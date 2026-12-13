@@ -22,7 +22,7 @@ Specifica della Qualità v1.0 (23/11/2026):
 """
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
 
 from django.db import transaction
@@ -40,6 +40,7 @@ from ..models import (
     ordinale_livello,
 )
 from ..models_richieste import ContatoreRichieste, RichiestaCompetenze
+from ..models_skillmatrix import SkillMatrixConfig
 from ..models_sessioni import ContatoreMatricola, SessioneEvento, SessioneFormativa, SessionePartecipante, SessioneRiga
 from . import competenze_catalogo, struttura_vista
 from . import mansionario_competenze as mc
@@ -122,17 +123,20 @@ def _righe_nuove(richiesta: R) -> list[dict]:
             out.append({"persona": pid, "catalogo_id": c.pk, "competenza_nome": c.nome[:150],
                         "livello_richiesto": richiesta.livello, "livello_oggi": oggi, "area_id": None})
         return out
-    noti = competenze_catalogo.livelli_noti(persona)
     mansione = richiesta.mansione
-    ab = rq.abilitazione(mansione, persona)
-    suoi = {v.voce_id: v.livello for v in ab.voci.all()} if ab is not None else {}
+    voci = list(mc.competenze(mansione))
     out = []
-    for voce in mc.competenze(mansione):
-        oggi = suoi.get(voce.pk) or ""
-        if not oggi and voce.catalogo_id:
-            oggi = (noti.get(voce.catalogo_id) or {}).get("livello", "")
-        out.append({"persona": persona, "voce": voce, "catalogo_id": voce.catalogo_id, "competenza_nome": voce.nome[:150],
-                    "livello_richiesto": voce.livello_minimo, "livello_oggi": oggi or "", "area_id": mansione.area_id})
+    for persona in richiesta.persone_ids:  # in gruppo: le stesse competenze per ogni persona
+        noti = competenze_catalogo.livelli_noti(persona)
+        ab = rq.abilitazione(mansione, persona)
+        suoi = {v.voce_id: v.livello for v in ab.voci.all()} if ab is not None else {}
+        for voce in voci:
+            oggi = suoi.get(voce.pk) or ""
+            if not oggi and voce.catalogo_id:
+                oggi = (noti.get(voce.catalogo_id) or {}).get("livello", "")
+            out.append({"persona": persona, "voce": voce, "catalogo_id": voce.catalogo_id,
+                        "competenza_nome": voce.nome[:150], "livello_richiesto": voce.livello_minimo,
+                        "livello_oggi": oggi or "", "area_id": mansione.area_id})
     return out
 
 
@@ -146,7 +150,7 @@ def apri(a, richiesta: R) -> S:
                                 aperta_da_nome=(a.nome or "")[:160])
     for pid in richiesta.persone_ids:
         Part.objects.create(sessione=sessione, legacy_anagrafica_id=pid)
-    gia = 0
+    gia = col_percorso = 0
     for i, dati in enumerate(_righe_nuove(richiesta)):
         presente = _basta(dati["livello_oggi"], dati["livello_richiesto"])
         gia += presente
@@ -161,8 +165,14 @@ def apri(a, richiesta: R) -> S:
         if not presente and riga.voce_id and riga.voce.corso_id:
             # Corso richiesto già completato dalla persona: l'edizione entra subito nella riga.
             _collega_edizione(riga, attore_nome=a.nome or "")
+        if not presente and riga.voce_id and riga.voce.giorni_previsti and not riga.fatta and not riga.fine_prevista:
+            # Percorso della mansione: la fine prevista nasce con la sessione (l'edizione, se c'è, ha già deciso).
+            riga.fine_prevista = timezone.localdate() + timedelta(days=riga.voce.giorni_previsti)
+            riga.save(update_fields=["fine_prevista"])
+            col_percorso += 1
     _evento(sessione, a, "Sessione aperta", dopo=sessione.get_stato_display(),
-            nota=f"Dalla richiesta {richiesta.codice}. Competenze già presenti: {gia}.")
+            nota=f"Dalla richiesta {richiesta.codice}. Competenze già presenti: {gia}."
+                 + (f" Fine prevista dal percorso della mansione: {col_percorso}." if col_percorso else ""))
     rq._evento(richiesta, a, "Sessione formativa aperta", dopo=sessione.codice)
     return sessione
 
@@ -874,20 +884,30 @@ def chiudi(a, sessione: S) -> S:
     for riga in sessione.righe.all():
         storia += _applica_competenza(a, riga, per_persona.get(riga.legacy_anagrafica_id, []))
     if richiesta.tipo == R.TIPO_AGGIUNTA:
-        ab = rq.abilitazione(richiesta.mansione, persona)
-        if ab is None:
-            raise SessioneNonValida("La persona non ha più la mansione in skill matrix: apri una nuova richiesta.")
-        prima = ab.livello
-        if not _basta(prima, richiesta.livello) or ab.stato != AbilitazioneMacchina.STATO_ATTIVA:
+        persone = richiesta.persone_ids
+        nomi = struttura_vista._nomi(persone) if len(persone) > 1 else {}
+        da_alzare = []
+        for pid in persone:  # prima il controllo su tutti: una sessione di gruppo si chiude per tutti o per nessuno
+            ab = rq.abilitazione(richiesta.mansione, pid)
+            if ab is None:
+                chi = nomi.get(pid) or "La persona"
+                raise SessioneNonValida(f"{chi} non ha più la mansione in skill matrix: apri una nuova richiesta.")
+            da_alzare.append((pid, ab))
+        for pid, ab in da_alzare:
+            prima = ab.livello
+            if _basta(prima, richiesta.livello) and ab.stato == AbilitazioneMacchina.STATO_ATTIVA:
+                continue
             ab.livello, ab.stato = richiesta.livello, AbilitazioneMacchina.STATO_ATTIVA
             ab.save(update_fields=["livello", "stato", "updated_at"])
             AbilitazioneMacchinaStorico.objects.create(
-                legacy_anagrafica_id=persona, asset_id=ab.asset_id, competenza_id=ab.competenza_id,
+                legacy_anagrafica_id=pid, asset_id=ab.asset_id, competenza_id=ab.competenza_id,
                 livello=ab.livello, data_rilevazione=timezone.localdate(),
                 fonte=AbilitazioneMacchinaStorico.FONTE_MANUALE,
                 note=f"Sessione {sessione.codice} chiusa (richiesta {richiesta.codice})"[:255])
-            storia.append(f"Mansione {richiesta.mansione.nome}: {prima or '—'} → {ab.livello}")
-            rq._evento(richiesta, a, "Skill matrix: livello della mansione", prima=prima or "—", dopo=ab.livello)
+            di_chi = f" ({nomi[pid]})" if nomi.get(pid) else ""
+            storia.append(f"Mansione {richiesta.mansione.nome}{di_chi}: {prima or '—'} → {ab.livello}")
+            rq._evento(richiesta, a, "Skill matrix: livello della mansione", prima=prima or "—", dopo=ab.livello,
+                       nota=nomi.get(pid, ""))
     if richiesta.onboarding:
         storia.append(_assegna_matricola(richiesta))
     adesso = timezone.now()
@@ -1166,3 +1186,55 @@ def togli_lezione(a, lezione) -> None:
         raise SessioneNonValida(motivo)
     _evento(sessione, a, "Lezione tolta", prima=f"{lezione.data:%d/%m/%Y} · {lezione.ore} ore", nota=lezione.argomento)
     lezione.delete()
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+# Promemoria giornaliero: righe oltre la fine prevista e sessioni ferme
+# ═══════════════════════════════════════════════════════════════════════════
+
+def chi_tocca(sessione: S) -> set[int]:
+    """Gli id anagrafica di chi deve fare la prossima mossa: stessi criteri di ``da_fare``."""
+    from . import capo_team
+
+    mancanti = [r for r in sessione.righe.all() if not r.fatta]
+    if mancanti:
+        capi = set()
+        for pid in {r.legacy_anagrafica_id for r in mancanti}:
+            capo = capo_team.capo_di(pid)
+            capi.add(getattr(capo, "legacy_id", None))
+        return capi - {None}
+    if not sessione.firma_approvatore_il:
+        return set(rq.titolari(sigla_firma(sessione)))
+    return {p.legacy_anagrafica_id for p in sessione.partecipanti.all() if not p.firmato}
+
+
+def promemoria(oggi=None) -> list[dict]:
+    """Che cosa ricordare oggi e a chi: una voce per sessione, niente viene inviato qui.
+
+    - righe oltre la fine prevista: il giorno dopo e poi ogni 7 giorni, a chi valuta;
+    - sessione senza movimenti da ``SkillMatrixConfig.sessione_ferma_giorni`` (0 = spento): quel giorno e
+      poi ogni 7, a chi tocca la prossima mossa.
+    """
+    from django.db.models import Max
+
+    from core.notifiche import giorno_di_promemoria
+
+    oggi = oggi or timezone.localdate()
+    soglia = int(SkillMatrixConfig.get_instance().sessione_ferma_giorni or 0)
+    aperte = list(S.objects.filter(stato__in=S.STATI_APERTI).select_related("richiesta__mansione", "richiesta__competenza")
+                  .prefetch_related("righe", "partecipanti").annotate(ultimo=Max("eventi__quando")))
+    out = []
+    for s in aperte:
+        tardi = [r for r in s.righe.all() if r.in_ritardo and giorno_di_promemoria((r.fine_prevista - oggi).days)]
+        if tardi:
+            nomi = ", ".join(r.competenza_nome for r in tardi[:3]) + (f" e altre {len(tardi) - 3}" if len(tardi) > 3 else "")
+            out.append({"sessione": s, "a": chi_tocca(s), "tipo": "ritardo",
+                        "testo": f"{s.codice}: {len(tardi)} competenz{'a' if len(tardi) == 1 else 'e'} oltre la fine "
+                                 f"prevista ({nomi}). Valuta o sposta la data."})
+            continue
+        ultimo = timezone.localtime(s.ultimo).date() if s.ultimo else timezone.localtime(s.aperta_il).date()
+        ferma = (oggi - ultimo).days
+        if soglia and ferma >= soglia and (ferma - soglia) % 7 == 0:
+            out.append({"sessione": s, "a": chi_tocca(s), "tipo": "ferma",
+                        "testo": f"{s.codice}: sessione formativa ferma da {ferma} giorni. {tocca_a(s)}."})
+    return out

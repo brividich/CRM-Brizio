@@ -64,10 +64,38 @@ def _codice(mansione: CompetenzaSkm, nome: str) -> str:
     return codice
 
 
+def _scrivi_percorso(voce: VoceMacchinaCatalogo, percorso: dict) -> None:
+    from decimal import Decimal, InvalidOperation
+
+    modalita = (percorso.get("modalita") or "").strip().upper()
+    if modalita and modalita not in dict(VoceMacchinaCatalogo.PERCORSO_CHOICES):
+        raise ValueError("Modalità del percorso non valida.")
+    ore = str(percorso.get("ore") or "").strip().replace(",", ".")
+    try:
+        ore = Decimal(ore) if ore else None
+    except InvalidOperation:
+        raise ValueError("Le ore previste sono un numero, es. 16 o 7,5.") from None
+    if ore is not None and not (0 < ore <= 2000):
+        raise ValueError("Le ore previste vanno da 0,5 a 2000.")
+    giorni = str(percorso.get("giorni") or "").strip()
+    if giorni and not giorni.isdigit():
+        raise ValueError("I giorni previsti sono un numero intero.")
+    giorni = int(giorni) if giorni else None
+    if giorni is not None and not (0 < giorni <= 730):
+        raise ValueError("I giorni previsti vanno da 1 a 730.")
+    if modalita == "C" and not voce.corso_id:
+        raise ValueError("Per un percorso «Corso» scegli il corso richiesto.")
+    voce.modalita_prevista = modalita
+    voce.ore_previste = ore
+    voce.giorni_previsti = giorni
+    voce.tutor_proposto = (percorso.get("tutor") or "").strip()[:160] if modalita in ("", "A") else ""
+
+
 @transaction.atomic
 def salva_competenza(mansione: CompetenzaSkm, *, voce: VoceMacchinaCatalogo | None = None, nome: str,
                      livello_minimo: str = "U", bloccante: bool = False, corso_id=None, qualifica_id=None,
-                     processo_id=None, ordine: int = 0) -> VoceMacchinaCatalogo:
+                     processo_id=None, ordine: int = 0, percorso: dict | None = None) -> VoceMacchinaCatalogo:
+    """``percorso`` (modalita, ore, giorni, tutor) si scrive solo se passato: import e struttura non lo toccano."""
     nome = (nome or "").strip()[:150]
     if not nome:
         raise ValueError("Il nome della competenza è obbligatorio.")
@@ -93,6 +121,8 @@ def salva_competenza(mansione: CompetenzaSkm, *, voce: VoceMacchinaCatalogo | No
     voce.processo_mpq_id = processo_id or None
     voce.ordine = int(ordine or 0)
     voce.attiva = True
+    if percorso is not None:
+        _scrivi_percorso(voce, percorso)
     voce.save()
     from .competenze_catalogo import collega
 

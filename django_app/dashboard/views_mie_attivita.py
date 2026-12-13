@@ -827,7 +827,7 @@ def _build_cose_da_gestire(request: HttpRequest, registro: list[dict] | None = N
         "icon": "🖊",
         "items": fonti.approvazioni(request),
         "all_url": _safe_url("procedure_refresh:modifiche") + "?mie=1",
-        "empty": "Nessuna modifica SGI, approvazione, richiesta di visita, spostamento date, segnalazione di modifica o rilevazione di sicurezza in attesa di te.",
+        "empty": "Nessuna modifica SGI, approvazione, richiesta di visita, spostamento date, richiesta o sessione formativa, segnalazione di modifica o rilevazione di sicurezza in attesa di te.",
     })
     smo = fonti.smo_da_gestire(request)
     if smo is not None:

@@ -276,6 +276,8 @@ def dettaglio(request, pk: int):
         "fabbisogno": fabbisogno, "da_formare": sum(1 for f in fabbisogno if not f["presente"]),
         "livello": esplora_semplice.livello(richiesta.livello), "legenda": esplora_semplice.LEGENDA,
         "sigla": svc.sigla_approva(richiesta), "motivo_non_decide": svc.motivo_non_decide(a, richiesta),
+        "puo_approva_apri": bool(a.gestione and not richiesta.senza_sessione and not sessione
+                                 and not sessioni.avviso_apertura(richiesta)),
         "eventi": list(richiesta.eventi.all()),
         "da": _da(request), "nome_da": _nome_da(_da(request)),
     })
@@ -288,7 +290,10 @@ def decidi(request, pk: int):
     richiesta = get_object_or_404(R, pk=pk)
     if not svc.puo_vedere(a, richiesta):
         raise Http404
-    approva = request.POST.get("azione") == "approva"
+    from .services import sessioni
+
+    azione = request.POST.get("azione")
+    approva = azione in ("approva", "approva_apri")
     url = reverse("anagrafica:richiesta", args=[richiesta.pk])
     try:
         richiesta = svc.decidi(a, richiesta, approva=approva, nota=request.POST.get("nota") or "")
@@ -301,4 +306,18 @@ def decidi(request, pk: int):
     esito = "approvata" if approva else "respinta"
     _notifica({richiesta.richiedente_legacy_id} - {a.legacy_id}, f"{richiesta.codice}: richiesta {esito}.", url)
     messages.success(request, f"Richiesta {richiesta.codice} {esito}.")
+    if azione == "approva_apri" and not sessioni.motivo_non_apre(a, richiesta) and not sessioni.avviso_apertura(richiesta):
+        # Chi approva ed è anche Qualità o HR apre la sessione nello stesso clic: stessi controlli di «Apri la sessione».
+        from . import views_sessioni
+
+        try:
+            s = sessioni.apri(a, richiesta)
+        except sessioni.SessioneNonValida as exc:
+            messages.error(request, str(exc))
+            return redirect(url)
+        log_action(request, "sessione_formativa_aperta", MODULE, {"sessione": s.codice, "richiesta": richiesta.codice},
+                   oggetto=s)
+        url = reverse("anagrafica:sessione", args=[s.pk])
+        _notifica(views_sessioni._persone_e_capi(richiesta) - {a.legacy_id}, f"{s.codice}: sessione formativa aperta.", url)
+        messages.success(request, f"Sessione {s.codice} aperta.")
     return redirect(url)

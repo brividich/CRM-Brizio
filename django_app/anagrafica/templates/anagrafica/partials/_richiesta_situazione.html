@@ -28,13 +28,13 @@
     </dl>
     {% if s.competenze %}
     <div class="rq-sit-tab" data-fm-table-skip="1" data-mcards-off><table class="es-s-tab">
-      <thead><tr><th>Competenza della mansione</th><th>Richiesto</th><th>Oggi</th></tr></thead>
+      <thead><tr><th>Competenza della mansione</th><th>Richiesto</th><th>Oggi</th><th title="Come la sessione formativa proporrà di acquisirla: si definisce in Mansionario, «Competenze richieste».">Percorso</th></tr></thead>
       <tbody>{% for c in s.competenze %}<tr{% if c.sotto or c.requisito %} class="rq-sit-manca"{% endif %}>
         <td>{{ c.nome }}{% if c.requisito %}<small>Manca: {{ c.requisito }}</small>{% endif %}</td>
-        <td>{{ c.minimo }}</td><td>{{ c.livello|default:"—" }}</td>
+        <td>{{ c.minimo }}</td><td>{{ c.livello|default:"—" }}</td><td>{{ c.percorso|default:"—" }}</td>
       </tr>{% endfor %}</tbody>
     </table></div>
-    <p class="rq-nota" style="margin:6px 0 0">{% if s.mancanti %}{{ s.mancanti }} competenz{{ s.mancanti|pluralize:"a,e" }} da colmare.{% else %}Nessuna competenza da colmare.{% endif %}</p>
+    <p class="rq-nota" style="margin:6px 0 0">{% if s.mancanti %}{{ s.mancanti }} competenz{{ s.mancanti|pluralize:"a,e" }} da colmare{% if s.ore_previste %} · {{ s.ore_previste }} ore previste{% endif %}{% if s.fine_prevista %} · aprendo oggi la sessione, fine prevista {{ s.fine_prevista|date:"d/m/Y" }}{% endif %}.{% else %}Nessuna competenza da colmare.{% endif %}</p>
     {% else %}
     <p class="rq-nota" style="margin:6px 0 0">La mansione non ha competenze caricate: vale il livello assegnato.</p>
     {% endif %}

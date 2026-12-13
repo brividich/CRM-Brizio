@@ -373,6 +373,17 @@ SCHEDULES: list[dict] = [
         "kwargs": {},
     },
     {
+        # Sessioni formative delle competenze: righe oltre la fine prevista (il giorno dopo, poi
+        # ogni 7 giorni) e sessioni ferme da N giorni (impostazioni Skill Matrix). Solo notifica
+        # in pagina a chi tocca; nessuna mail.
+        "name": "sessioni_formative_promemoria",
+        "func": "anagrafica.tasks.run_sessioni_formative_promemoria",
+        "schedule_type": "C",       # Schedule.CRON
+        "cron": "35 7 * * *",       # ogni mattina alle 07:35
+        "repeats": -1,
+        "kwargs": {},
+    },
+    {
         # Import dei saldi cedolini (ratei ferie/ROL/ex-festività) dal file XLSX
         # su SharePoint, il primo del mese a mezzanotte: il file a quell'ora
         # contiene già il mese appena chiuso. No-op se il link non è configurato
@@ -1497,6 +1508,7 @@ DIGEST_E_PROMEMORIA: dict[str, str] = {
     "elearning_reminders": "HR + notifica al discente",
     "formazione_giorno": "Amministrazione (destinatari del flusso)",
     "formazione_session_reminders": "Iscritti alle sessioni",
+    "sessioni_formative_promemoria": "Chi deve valutare, firmare o chiudere (notifica in pagina)",
     "formazione_audit_digest": "HR / amministratori",
     "idoneita_digest": "RSPP, medico competente, HR",
     "cambio_mansione_digest": "Destinatari cambio mansione",

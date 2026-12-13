@@ -86,6 +86,10 @@ class SkillMatrixConfig(models.Model):
         help_text="Giorni prima di prossima_revisione entro cui un reparto è "
                   "«in arrivo» nello scadenzario abilitazioni.",
     )
+    sessione_ferma_giorni = models.PositiveSmallIntegerField(
+        default=30, db_default=30,
+        help_text="Sessione formativa aperta senza movimenti da questi giorni: promemoria a chi tocca. 0 = spento.",
+    )
     soglia_uomo_solo = models.PositiveSmallIntegerField(
         default=2, help_text="Numero minimo di persone U/O per non essere a rischio "
                              "uomo-solo (MT CN 06 §8.2.2).",
@@ -493,6 +497,13 @@ class CompetenzaCatalogo(models.Model):
 # ---------------------------------------------------------------------------
 # Macchine "più voci" (catalogo voci per tipo macchina) — popolamento CAR
 # ---------------------------------------------------------------------------
+def ore_testo(ore) -> str:
+    """Ore senza zeri inutili e con la virgola: 16, 7,5."""
+    from decimal import Decimal
+
+    return f"{Decimal(str(ore)).normalize():f}".replace(".", ",")
+
+
 class VoceMacchinaCatalogo(models.Model):
     """Competenza valutabile: una voce di una mansione (es. set-up, programmazione BM).
 
@@ -532,6 +543,22 @@ class VoceMacchinaCatalogo(models.Model):
         "anagrafica.ProcessoQualificato", on_delete=models.SET_NULL, null=True, blank=True,
         related_name="competenze_mansione", help_text="Abilitazione MOD.128 da avere operativa.",
     )
+    # Percorso formativo: come si acquisisce di solito la competenza. La sessione formativa lo propone,
+    # il responsabile lo può cambiare riga per riga.
+    PERCORSO_CHOICES = [("P", "Pregressa"), ("A", "Apprendimento"), ("C", "Corso")]
+    modalita_prevista = models.CharField(
+        max_length=1, choices=PERCORSO_CHOICES, blank=True, default="", db_default="",
+        help_text="Modalità proposta nella sessione formativa.",
+    )
+    ore_previste = models.DecimalField(
+        max_digits=6, decimal_places=1, null=True, blank=True, help_text="Ore di apprendimento o di corso previste.",
+    )
+    giorni_previsti = models.PositiveSmallIntegerField(
+        null=True, blank=True, help_text="Giorni dall'apertura della sessione entro cui valutare la competenza.",
+    )
+    tutor_proposto = models.CharField(
+        max_length=160, blank=True, default="", db_default="", help_text="Tutor proposto per l'apprendimento.",
+    )
     ordine = models.PositiveSmallIntegerField(default=0)
     attiva = models.BooleanField(default=True)
     catalogo = models.ForeignKey(
@@ -546,6 +573,18 @@ class VoceMacchinaCatalogo(models.Model):
 
     def __str__(self) -> str:
         return self.nome
+
+    @property
+    def percorso(self) -> str:
+        """Il percorso in una riga: «Apprendimento · 16 ore · entro 30 giorni · tutor Rossi»; '' se non definito."""
+        pezzi = [self.get_modalita_prevista_display()] if self.modalita_prevista else []
+        if self.ore_previste:
+            pezzi.append(f"{ore_testo(self.ore_previste)} ore")
+        if self.giorni_previsti:
+            pezzi.append(f"entro {self.giorni_previsti} giorni")
+        if self.tutor_proposto:
+            pezzi.append(f"tutor {self.tutor_proposto}")
+        return " · ".join(pezzi)
 
 
 class AbilitazioneMacchinaVoce(models.Model):

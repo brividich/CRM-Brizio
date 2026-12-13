@@ -54,6 +54,7 @@ class RichiestaCompetenze(models.Model):
     ]
     TIPI_MANSIONE = (TIPO_AGGIUNTA, TIPO_SOSPENSIONE, TIPO_RIMOZIONE)
     TIPI_SENZA_SESSIONE = (TIPO_SOSPENSIONE, TIPO_RIMOZIONE)
+    TIPI_DI_GRUPPO = (TIPO_AGGIUNTA, TIPO_COMPETENZA)  # una richiesta e una sessione per più persone
 
     STATO_IN_APPROVAZIONE = "in_approvazione"
     STATO_APPROVATA = "approvata"
