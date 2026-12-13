@@ -810,3 +810,46 @@ class GruppoSuMansioneTests(_Scenario):
         for pid in (self.rossi, self.bianchi):
             ab = rq.abilitazione(self.torno, pid)
             self.assertEqual((ab.livello, ab.stato), ("U", AbilitazioneMacchina.STATO_ATTIVA))
+
+
+class GuidaERiepilogoTests(_Scenario):
+    """«Nuova richiesta» mostra il percorso previsto; chi approva ed è Qualità o HR apre la sessione nello stesso clic."""
+
+    def _come(self, attore):
+        self.client.force_login(attore.user)
+        return mock.patch("anagrafica.services.richieste.attore", return_value=attore)
+
+    def test_situazione_con_percorso_ore_e_fine_prevista(self):
+        mc.salva_competenza(self.torno, voce=self.v_misure, nome="Misure",
+                            percorso={"modalita": "A", "ore": "16", "giorni": "30"})
+        scelta = rq.situazione(self.hr, self.rossi, self.torno.pk)["scelta"]
+        per_nome = {c["nome"]: c["percorso"] for c in scelta["competenze"]}
+        self.assertEqual(per_nome["Misure"], "Apprendimento · 16 ore · entro 30 giorni")
+        self.assertEqual(scelta["ore_previste"], "16")
+        self.assertEqual(scelta["fine_prevista"], timezone.localdate() + timedelta(days=30))
+        with self._come(self.hr):
+            html = self.client.get(reverse("anagrafica:richiesta_nuova"),
+                                   {"persona": self.rossi, "mansione": self.torno.pk}).content.decode()
+        self.assertIn("16 ore previste", html)
+        self.assertIn("Apprendimento · 16 ore · entro 30 giorni", html)
+
+    def test_approva_e_apri_solo_per_chi_puo_entrambe(self):
+        richiesta = self._ram()
+        rdd_gestione = self._attore("rq_rdd_hr", self.verdi, sigle={"RDD"}, gestione=True)
+        with self._come(self.rdd):  # RDD senza gestione: approva, la sessione resta da aprire
+            self.assertNotContains(self.client.get(reverse("anagrafica:richiesta", args=[richiesta.pk])),
+                                   "Approva e apri la sessione")
+        with self._come(rdd_gestione):
+            self.assertContains(self.client.get(reverse("anagrafica:richiesta", args=[richiesta.pk])),
+                                "Approva e apri la sessione")
+            r = self.client.post(reverse("anagrafica:richiesta_decidi", args=[richiesta.pk]), {"azione": "approva_apri"})
+        s = S.objects.get(richiesta=richiesta)
+        self.assertRedirects(r, reverse("anagrafica:sessione", args=[s.pk]), fetch_redirect_response=False)
+
+    def test_approva_e_apri_da_chi_non_e_gestione_approva_soltanto(self):
+        richiesta = self._ram()
+        with self._come(self.rdd):
+            self.client.post(reverse("anagrafica:richiesta_decidi", args=[richiesta.pk]), {"azione": "approva_apri"})
+        richiesta.refresh_from_db()
+        self.assertEqual(richiesta.stato, R.STATO_APPROVATA)
+        self.assertFalse(S.objects.filter(richiesta=richiesta).exists())

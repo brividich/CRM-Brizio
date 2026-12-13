@@ -493,6 +493,13 @@ class CompetenzaCatalogo(models.Model):
 # ---------------------------------------------------------------------------
 # Macchine "più voci" (catalogo voci per tipo macchina) — popolamento CAR
 # ---------------------------------------------------------------------------
+def ore_testo(ore) -> str:
+    """Ore senza zeri inutili e con la virgola: 16, 7,5."""
+    from decimal import Decimal
+
+    return f"{Decimal(str(ore)).normalize():f}".replace(".", ",")
+
+
 class VoceMacchinaCatalogo(models.Model):
     """Competenza valutabile: una voce di una mansione (es. set-up, programmazione BM).
 
@@ -568,7 +575,7 @@ class VoceMacchinaCatalogo(models.Model):
         """Il percorso in una riga: «Apprendimento · 16 ore · entro 30 giorni · tutor Rossi»; '' se non definito."""
         pezzi = [self.get_modalita_prevista_display()] if self.modalita_prevista else []
         if self.ore_previste:
-            pezzi.append(f"{self.ore_previste:g} ore".replace(".", ","))
+            pezzi.append(f"{ore_testo(self.ore_previste)} ore")
         if self.giorni_previsti:
             pezzi.append(f"entro {self.giorni_previsti} giorni")
         if self.tutor_proposto:

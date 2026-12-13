@@ -20,6 +20,7 @@ All'approvazione:
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from datetime import timedelta
 
 from django.db import transaction
 from django.db.models import Q
@@ -34,6 +35,7 @@ from ..models import (
     LivelloSkm,
     ordinale_livello,
 )
+from ..models_skillmatrix import ore_testo
 from ..models_richieste import ContatoreRichieste, RichiestaCompetenze, RichiestaEvento, RichiestaPartecipante
 from . import competenze_catalogo, struttura_vista
 from . import mansionario_competenze as mc
@@ -184,16 +186,24 @@ def situazione(a: Attore, persona_id: int | None, mansione_id: int | None) -> di
                        "richiesta": aperta})
     if val is not None:
         competenze = [{"nome": v["voce"].nome, "livello": v["livello"], "minimo": v["minimo"], "sotto": v["sotto"],
-                       "requisito": v["requisito"]} for v in val.voci]
+                       "requisito": v["requisito"], "voce": v["voce"]} for v in val.voci]
     else:
-        competenze = [{"nome": v.nome, "livello": "", "minimo": v.livello_minimo, "sotto": True, "requisito": ""}
+        competenze = [{"nome": v.nome, "livello": "", "minimo": v.livello_minimo, "sotto": True, "requisito": "", "voce": v}
                       for v in mc.competenze(mansione)]
+    # Percorso della mansione sulle competenze da colmare: è ciò che la sessione formativa proporrà.
+    da_colmare = [c["voce"] for c in competenze if c["sotto"] or c["requisito"]]
+    for c in competenze:
+        c["percorso"] = c["voce"].percorso if (c["sotto"] or c["requisito"]) else ""
+    ore = sum((v.ore_previste for v in da_colmare if v.ore_previste), 0)
+    giorni = max((v.giorni_previsti for v in da_colmare if v.giorni_previsti), default=0)
     out["scelta"] = {
         "mansione": mansione, "ha": ab is not None, "livello": livello, "sospesa": bool(ab and ab.stato == AbilitazioneMacchina.STATO_SOSPESA),
         "esito": val.esito_label if val else "", "competenze": competenze,
         "mancanti": sum(1 for c in competenze if c["sotto"] or c["requisito"]),
         "livello_proposto": livello_successivo(livello) if not (ab and ab.stato == AbilitazioneMacchina.STATO_SOSPESA) else "",
         "avvisi": avvisi, "abilitazione": ab,
+        "ore_previste": ore_testo(ore) if ore else "",
+        "fine_prevista": timezone.localdate() + timedelta(days=giorni) if giorni else None,
     }
     return out
 

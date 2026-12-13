@@ -27,6 +27,11 @@ body.theme-dark .rq-altre label { color:var(--text); }
 .rq-sit-manca td:first-child { font-weight:600; }
 .rq-sit-h3 { font-size:12px; text-transform:uppercase; letter-spacing:.05em; color:#64748b; margin:14px 0 6px; }
 .rq-sit-h3 span { font-weight:400; }
+.rq-passo { display:flex; align-items:center; gap:8px; margin:6px 0 -2px; font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.04em; color:#475569; border-top:1px solid #e2e8f0; padding-top:12px; }
+.rq-passo:first-of-type { border-top:0; padding-top:0; }
+.rq-passo b { display:inline-grid; place-items:center; width:22px; height:22px; border-radius:50%; background:#1f87cd; color:#fff; font-size:12px; }
+.rq-passo span { font-weight:500; text-transform:none; letter-spacing:0; color:#64748b; }
+body.theme-dark .rq-passo { color:var(--text-muted,#94a3b8); border-color:var(--border); }
 .rq-sit-mansioni { display:grid; gap:4px; max-height:260px; overflow:auto; }
 .rq-sit-m { display:flex; justify-content:space-between; gap:10px; align-items:baseline; text-align:left; width:100%; border:1px solid #e2e8f0; background:#fff; border-radius:8px; padding:7px 10px; cursor:pointer; font:inherit; font-size:13px; color:#0f172a; }
 .rq-sit-m:hover { border-color:#1f87cd; } .rq-sit-m.is-scelta { border-color:#1f87cd; background:rgba(31,135,205,.08); }
@@ -54,6 +59,7 @@ body.theme-dark .rq-sit-m { background:var(--surface-alt,#0f1b2d); border-color:
     <form method="post" class="rq-form" id="rq-form">
       {% csrf_token %}
       {% if da %}<input type="hidden" name="da" value="{{ da }}">{% endif %}
+      <p class="rq-passo"><b>1</b> Che cosa e per chi</p>
       <fieldset>
         <legend>Tipo di richiesta:</legend>
         <div class="rq-scelte">
@@ -76,6 +82,7 @@ body.theme-dark .rq-sit-m { background:var(--surface-alt,#0f1b2d); border-color:
         </div>
       </div>
       {% endif %}
+      <p class="rq-passo"><b>2</b> Mansione o competenza <span>a destra: che cosa manca e il percorso previsto</span></p>
       <div data-rq-per="mansione">
         <label for="rq-mansione">Mansione:</label>
         <select name="mansione" id="rq-mansione">
@@ -98,6 +105,7 @@ body.theme-dark .rq-sit-m { background:var(--surface-alt,#0f1b2d); border-color:
           {% for c in competenze %}<option value="{{ c.id }}"{% if dati.competenza == c.id %} selected{% endif %}>{{ c.nome }}</option>{% endfor %}
         </select>
       </div>
+      <p class="rq-passo"><b>3</b> Livello e motivo</p>
       <fieldset data-rq-per="livello">
         <legend>Livello da raggiungere:</legend>
         <div class="rq-scelte">
@@ -108,6 +116,7 @@ body.theme-dark .rq-sit-m { background:var(--surface-alt,#0f1b2d); border-color:
         <label for="rq-motivo">Motivo: <span data-rq-per="motivo-obbligatorio">(obbligatorio per sospendere o rimuovere)</span></label>
         <textarea name="motivazione" id="rq-motivo" rows="3" maxlength="2000">{{ dati.motivazione }}</textarea>
       </div>
+      <p class="rq-passo"><b>4</b> Invio <span>poi approvazione e sessione formativa</span></p>
       <p class="rq-nota">Le richieste su mansioni le approva RDD, quelle su competenze MSO. Nessuno approva la propria richiesta.</p>
       <div><button type="submit" class="rq-btn rq-btn-p">Invia la richiesta</button></div>
     </form>
