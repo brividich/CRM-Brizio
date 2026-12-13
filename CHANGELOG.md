@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+## 1.34.0 - 2026-12-13
+
+### Release: versione 1.34.0
+- Bump di versione 1.33.0 → 1.34.0 con `tools/bump_version.py`. Il tag `prod-v1.34.0` va messo al deploy.
+
 ### Sessioni formative: percorso della mansione, formazione di gruppo, richiesta guidata, promemoria
 
 - Percorso formativo sulle «Competenze richieste» della mansione (`VoceMacchinaCatalogo.modalita_prevista`, `ore_previste`, `giorni_previsti`, `tutor_proposto`, mig anagrafica 0308; `mansionario_competenze.salva_competenza(percorso=…)`, `_mansionario_competenza_form.html`, colonna «Percorso formativo» in `mansionario_mansione.html`). All'apertura della sessione la fine prevista della riga nasce dai giorni del percorso (`sessioni.apri`); «Valuta» propone modalità, tutor e ore finché la riga non è assegnata (`sessione_dettaglio.html`). Import e struttura non toccano il percorso.
