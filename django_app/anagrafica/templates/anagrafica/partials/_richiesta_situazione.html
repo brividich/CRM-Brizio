@@ -30,7 +30,12 @@
     <div class="rq-sit-tab" data-fm-table-skip="1" data-mcards-off><table class="es-s-tab">
       <thead><tr><th>Competenza della mansione</th><th>Richiesto</th><th>Oggi</th><th title="Come la sessione formativa proporrà di acquisirla: si definisce in Mansionario, «Competenze richieste».">Percorso</th></tr></thead>
       <tbody>{% for c in s.competenze %}<tr{% if c.sotto or c.requisito %} class="rq-sit-manca"{% endif %}>
-        <td>{{ c.nome }}{% if c.requisito %}<small>Manca: {{ c.requisito }}</small>{% endif %}</td>
+        <td>{{ c.nome }}{% if c.requisito %}<small>Manca: {{ c.requisito }}</small>{% elif c.corso_manca %}<small>Corso richiesto: «{{ c.corso_manca.titolo }}» · mancante</small>{% endif %}
+          {% if c.corso_manca and c.iscrizione %}<small>Edizione {{ c.iscrizione.sessione.codice_sessione }}: {{ c.iscrizione.get_stato_display|lower }}</small>{% endif %}
+          {% if puo_iscrivere and c.da_iscrivere %}<form method="post" action="{% url 'anagrafica:formazione_rinnovo_da_scadenzario' %}" class="rq-sit-iscrivi" style="margin-top:4px">{% csrf_token %}
+            <input type="hidden" name="corso_id" value="{{ c.corso_manca.pk }}"><input type="hidden" name="dipendenti_selezionati" value="{{ sit.persona_id }}"><input type="hidden" name="back" value="{{ torna_qui }}">
+            <button type="submit" class="rq-btn rq-btn-s" title="Scegli un'edizione già pianificata del corso «{{ c.corso_manca.titolo }}» o creane una nuova, senza aspettare la sessione formativa. A corso completato la riga della sessione si compila da sola.">Iscrivi a un'edizione</button>
+          </form>{% endif %}</td>
         <td>{{ c.minimo }}</td><td>{{ c.livello|default:"—" }}</td><td>{{ c.percorso|default:"—" }}</td>
       </tr>{% endfor %}</tbody>
     </table></div>

@@ -177,7 +177,7 @@ def dettaglio(request, pk: int):
         "motivo_non_chiude": svc.motivo_non_chiude(a, s), "puo_chiudere_negativa": s.aperta and a.gestione,
         "eventi": list(s.eventi.all()), "corsi": TrainingCourse.objects.filter(is_active=True).only("pk", "codice", "titolo").order_by("titolo"),
         "modi": Riga.MODO_CHOICES, "verifiche": Riga.VERIFICA_CHOICES, "livelli": esplora_semplice.LEGENDA,
-        "oggi": timezone.localdate(), "edizioni": svc.edizioni_persona(s.richiesta.legacy_anagrafica_id),
+        "oggi": timezone.localdate(), "edizioni": svc.edizioni_partecipanti([s.richiesta.legacy_anagrafica_id] + [g.legacy_anagrafica_id for g in tutte]),
         "puo_iscrivere": s.aperta and _helpers._can_edit_formazione(request),
         "avviso_senza_competenze": svc.avviso_apertura(s.richiesta) if not tutte else "",
         "linea": svc.e_linea(s), "n_da_confermare": len(svc.da_confermare_linea(a, s)),

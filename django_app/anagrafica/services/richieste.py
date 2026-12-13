@@ -190,6 +190,16 @@ def situazione(a: Attore, persona_id: int | None, mansione_id: int | None) -> di
     else:
         competenze = [{"nome": v.nome, "livello": "", "minimo": v.livello_minimo, "sotto": True, "requisito": "", "voce": v}
                       for v in mc.competenze(mansione)]
+    # Corso richiesto che manca alla persona, con l'edizione a cui è già iscritta: da qui «Iscrivi a un'edizione».
+    from . import sessioni as _sessioni
+
+    req = mc.Requisiti({persona_id}, [c["voce"] for c in competenze])
+    for c in competenze:
+        voce = c["voce"]
+        manca = bool(voce.corso_id) and (persona_id, voce.corso_id) not in req.corsi_ok
+        c["corso_manca"] = voce.corso if manca else None
+        c["iscrizione"] = _sessioni.iscrizione_proposta(persona_id, voce.corso_id) if manca else None
+        c["da_iscrivere"] = manca and (c["iscrizione"] is None or c["iscrizione"].stato not in ("ISCRITTO", "IN_CORSO"))
     # Percorso della mansione sulle competenze da colmare: è ciò che la sessione formativa proporrà.
     da_colmare = [c["voce"] for c in competenze if c["sotto"] or c["requisito"]]
     for c in competenze:

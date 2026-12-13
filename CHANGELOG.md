@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Sessioni formative: edizioni per partecipante, «Iscrivi a un'edizione» dalla nuova richiesta
+
+- Sessione di gruppo: nel modale «Valuta» il menu «Edizione a cui la persona è iscritta» mostra le edizioni della persona della riga, non più solo quelle della prima (`sessioni.edizioni_partecipanti`, `views_sessioni.dettaglio`, `sessione_dettaglio.html`).
+- «Nuova richiesta», pannello «Situazione»: sotto la competenza il corso richiesto che manca e l'edizione a cui la persona è già iscritta; chi gestisce la formazione ha «Iscrivi a un'edizione» (stesso percorso della sessione formativa, `formazione_rinnovo_da_scadenzario`) e torna alla richiesta con tipo, persona e mansione già scelti (`richieste.situazione`, `views_richieste._situazione_ctx`, `_richiesta_situazione.html`, `richiesta_nuova.html`).
+- Test del menu Skill Matrix allineato al gruppo reale «Abilitazioni macchina» (`tests_skillmatrix_scadenzario.py`). Test: `tests_sessioni.EdizioniEIscrizioneTests`.
+
 ### Sessioni formative: percorso della mansione, formazione di gruppo, richiesta guidata, promemoria
 
 - Percorso formativo sulle «Competenze richieste» della mansione (`VoceMacchinaCatalogo.modalita_prevista`, `ore_previste`, `giorni_previsti`, `tutor_proposto`, mig anagrafica 0308; `mansionario_competenze.salva_competenza(percorso=…)`, `_mansionario_competenza_form.html`, colonna «Percorso formativo» in `mansionario_mansione.html`). All'apertura della sessione la fine prevista della riga nasce dai giorni del percorso (`sessioni.apri`); «Valuta» propone modalità, tutor e ore finché la riga non è assegnata (`sessione_dettaglio.html`). Import e struttura non toccano il percorso.
