@@ -5,6 +5,7 @@ from . import mail_action_views
 from . import silenzia_views
 from . import nc_views
 from . import controllo_views
+from . import flusso_views
 from . import incaricati_views
 from . import qualita_views
 from . import registro_views
@@ -73,6 +74,12 @@ urlpatterns = [
     path("api/anomalie/esiti", views.api_anomalie_esiti, name="api_anomalie_esiti"),
     path("api/anomalie/decisioni-coda", views.api_decisioni_coda, name="api_anomalie_decisioni_coda"),
     path("api/anomalie/esito", views.api_anomalie_esito, name="api_anomalie_esito"),
+    path("api/anomalie/risposta", flusso_views.api_risposta_registra, name="api_anomalie_risposta"),
+    path("api/anomalie/risposta/attesa", flusso_views.api_risposta_attesa, name="api_anomalie_risposta_attesa"),
+    path("api/anomalie/compito", flusso_views.api_compito_nuovo, name="api_anomalie_compito"),
+    path("api/anomalie/compito/fatto", flusso_views.api_compito_fatto, name="api_anomalie_compito_fatto"),
+    path("api/anomalie/qualita/risposta-vista", qualita_views.api_qualita_risposta_vista,
+         name="api_anomalie_qualita_risposta_vista"),
     path("api/anomalie/notifica-op", views.api_notifica_op, name="api_anomalie_notifica_op"),
     path("api/anomalie/seriali-op", views.api_seriali_op, name="api_anomalie_seriali_op"),
     path("api/anomalie/controlli", controllo_views.api_controlli, name="api_anomalie_controlli"),

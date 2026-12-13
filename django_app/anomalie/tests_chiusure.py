@@ -23,9 +23,11 @@ RISERVA = "Accettato con riserva ( necessario ripetere controlli successivi)"
 
 
 class RegolaTests(SimpleTestCase):
-    def test_numero_rdc_chiude_anche_in_attesa_del_cliente(self):
-        self.assertTrue(av.chiusura_automatica(True, "592/2026", True, True, CLIENTE))
-        self.assertTrue(av.chiusura_automatica(True, "590/2026", True, True, VARIANTE))
+    def test_numero_rdc_non_chiude_in_attesa_del_cliente(self):
+        # Dal 13/12: si aspetta la risposta; chiude «Registra risposta» o «Chiudi» a mano.
+        self.assertFalse(av.chiusura_automatica(True, "592/2026", True, True, CLIENTE))
+        self.assertFalse(av.chiusura_automatica(True, "590/2026", True, True, VARIANTE))
+        self.assertTrue(av.chiusura_automatica(True, "592/2026", True, True, "In attesa", risposta_registrata=True))
 
     def test_numero_rdc_non_chiude_senza_segnalato_o_con_chiarimenti(self):
         self.assertFalse(av.chiusura_automatica(True, "592/2026", True, False, CLIENTE))
@@ -97,11 +99,11 @@ class SalvaChiusureTests(_TabellaAnomalieMixin, TestCase):
         self.assertFalse(esito["success"])
         self.assertEqual(esito["error"], av.MSG_NOTA_STATO_IN_ATTESA)
 
-    def test_numero_rdc_chiude_in_attesa_del_cliente(self):
+    def test_numero_rdc_non_chiude_in_attesa_del_cliente(self):
         AnomaliaSchedaQualita.objects.create(anomalia_id=self.aid, op_titolo=OP, segnalato_cliente_il=timezone.now())
         riga = self._salva(aprire_rdc=True, numero_rdc="592/2026", segnalare=True, segnalato_cliente=True,
                            avanzamento=CLIENTE)
-        self.assertEqual(riga["chiudere"], 1)
+        self.assertEqual(riga["chiudere"], 0)
 
     def test_chiusura_chiude_le_richieste_e_riprende_l_ultima_decisione(self):
         AnomaliaActionLog.objects.create(anomalia_id=self.aid, op_id=OP, action="aggiorna", source="portal",

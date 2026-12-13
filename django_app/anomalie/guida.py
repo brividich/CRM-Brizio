@@ -483,11 +483,11 @@ SEZIONI: list[dict] = [
                 "Premi «Salva» (Ctrl+S) oppure «Salva e prossima» per passare subito alla successiva.",
             ]),
             ("ul", [
-                "Chiusura automatica: senza RDC, «Segnalato al cliente» / «Segnalato al terzista» chiudono l'anomalia "
-                "(ma non con «In attesa risposta cliente/terzista»); con «Aprire RDC» si chiude quando la qualità scrive "
-                "il numero RDC e le segnalazioni sono fatte, anche se si aspetta la risposta del cliente (si segue "
-                "nell'RDC). Una richiesta di informazioni aperta o «In attesa di ulteriori informazioni» la tengono "
-                "aperta. Senza spunte chiudono «Accetto lo stato», «Apertura ORE/RIPI» e «Accettato con riserva…», se "
+                "Chiusura automatica: dopo «Segnalato al cliente» / «Segnalato al terzista» l'anomalia resta aperta e "
+                "aspetta la risposta, anche con il numero RDC: la chiude «Registra risposta…» (o «Chiudi l'anomalia» a "
+                "mano, quando non serve aspettare). Con «Aprire RDC» senza segnalazioni si chiude quando la qualità "
+                "scrive il numero RDC. Una richiesta di informazioni aperta, un compito aperto o «In attesa di "
+                "ulteriori informazioni» la tengono aperta. Senza spunte chiudono «Accetto lo stato», «Apertura ORE/RIPI» e «Accettato con riserva…», se "
                 "in Configurazione «Il capocommessa può chiudere le anomalie» è acceso (di serie); con lo stesso "
                 "interruttore in «Poi passa a» ci sono «Chiudi l'anomalia» e, con «Segnalare al cliente» o «Segnala a "
                 "terzista» spuntati, «Segnala e chiudi l'anomalia» (registra la segnalazione come fatta e chiude in un "
@@ -495,10 +495,27 @@ SEZIONI: list[dict] = [
                 "«Chiudi l'anomalia» con una nota chiede lo stato di avanzamento: non si chiude «In attesa». Quando "
                 "l'anomalia si chiude, le richieste di informazioni ancora aperte si chiudono con lei; se lo stato era "
                 "«In attesa» riprende l'ultima decisione presa.",
-                "Per aspettare la risposta del cliente o del terzista scegli «In attesa risposta cliente» / «In attesa "
-                "risposta terzista»: l'anomalia resta aperta, in carico a chi ha fatto la segnalazione, le note già "
-                "scritte restano ferme in «Note già inviate» e compare il campo della risposta; poi si sceglie lo stato "
-                "definitivo.",
+                "Dopo «Segnalato» compare, in cima al blocco, la riga «In attesa della risposta del cliente» (o del "
+                "terzista): lo stato passa da solo a «In attesa risposta cliente/terzista», l'anomalia resta in carico a "
+                "chi ha fatto la segnalazione e le note già scritte restano ferme in «Note già inviate». In «attesa "
+                "entro» indica la data in cui ti aspetti la risposta: passata quella, chi ha segnalato riceve un "
+                "promemoria al giorno e la riga diventa «in ritardo».",
+                "Quando la risposta arriva premi «Registra risposta…»: scrivi cosa hanno risposto, scegli l'esito "
+                "(«Accetta così com'è», «Chiede una rilavorazione», «Non accetta: scarto», «Chiede altre informazioni», "
+                "«Altro») e come prosegue. «Chiudi l'anomalia» la chiude subito; «Affida il passo successivo» chiede "
+                "chi, entro quando e cosa deve fare: quella persona riceve notifica e mail e l'anomalia è in carico a "
+                "lei («Tocca a …»). Senza una delle due scelte la risposta non si registra.",
+                "Nelle finestre «Registra risposta…», «Segna fatto…», «Chiedi informazioni…» e nella risposta a una "
+                "richiesta c'è il campo «Allegati» (trascina i file nel riquadro, Ctrl+V oppure «Scegli file…»): la mail del cliente (.msg, .eml), foto, PDF, "
+                "report. I file finiscono fra gli allegati dell'anomalia; chi ha un compito può allegare anche se non "
+                "modifica l'OP.",
+                "Chi ha il compito, a lavoro finito, preme «Segna fatto…» e scrive cosa è stato fatto: l'anomalia "
+                "torna a chi gliel'ha affidato, che la chiude oppure usa «Affida un altro passo…». Un compito oltre la "
+                "scadenza manda un sollecito al giorno.",
+                "«Chiedi informazioni…» (o «Chiedi…» nel riquadro delle richieste): il capocommessa e il controllore "
+                "possono chiedere alla qualità, e fra loro, come la qualità chiede a loro. Si può indicare «Risposta "
+                "entro il». Quando rispondono l'anomalia torna a te con «Hai ricevuto risposta: decidi»: «Ho letto» la "
+                "toglie da quelle in carico per questo motivo.",
                 "Se la qualità ti chiede informazioni, in cima al blocco del capocommessa compare «La qualità ti "
                 "chiede» (una sola volta, con i destinatari: «a capocommessa e controllore»): premi «Rispondi», scrivi "
                 "e «Invia risposta»; la richiesta si chiude e l'anomalia torna alla qualità.",
@@ -571,13 +588,19 @@ SEZIONI: list[dict] = [
                 "«Salva» registra la decisione; «Chiudi l'anomalia» la chiude subito.",
             ]),
             ("ul", [
-                "Senza RDC le segnalazioni fatte chiudono l'anomalia; con RDC si chiude scrivendo il numero, anche con "
-                "«In attesa risposta cliente», purché non ci siano richieste di informazioni aperte. Prima di salvare la "
-                "pagina avvisa «Al salvataggio l'anomalia si chiude».",
-                "«Richiedi info aggiuntive…»: scegli capocommessa e/o controllore e scrivi cosa serve. Ricevono una "
-                "notifica e una mail con un link per rispondere senza accesso; l'avanzamento qualità diventa «In attesa "
-                "chiarimenti» e l'anomalia è in carico a loro finché non rispondono. La risposta torna a te con notifica "
-                "e mail, e lo stato torna «In attesa». Le richieste restano nel blocco con chi e quando.",
+                "Dopo «Segnalato» l'anomalia aspetta la risposta del cliente (o del terzista) anche se scrivi il "
+                "numero RDC: resta aperta, in carico a chi ha segnalato, finché non usi «Registra risposta…» nel blocco "
+                "del capocommessa (esito, poi «Chiudi l'anomalia» oppure «Affida il passo successivo» a una persona con "
+                "scadenza). Se non serve aspettare, «Chiudi l'anomalia» la chiude sul momento. Con «Aprire RDC» senza "
+                "segnalazioni il numero RDC chiude come prima; la pagina avvisa «Al salvataggio l'anomalia si chiude».",
+                "«Richiedi info aggiuntive…»: scegli capocommessa e/o controllore, scrivi cosa serve e, se vuoi, "
+                "«Risposta entro il». La mail porta la domanda nell'oggetto e nel titolo, chi chiede, entro quando e i "
+                "dati dell'anomalia (P/N, S/N, misure fuori tolleranza, dove sono i pezzi), con il link per rispondere "
+                "senza accesso. L'avanzamento qualità diventa «In attesa chiarimenti» e l'anomalia è in carico a loro "
+                "finché non rispondono; senza risposta parte un sollecito al giorno dalla data indicata (senza data, "
+                "dopo 3 giorni; al massimo 5). La risposta torna a te con notifica e mail e l'anomalia ricompare fra le "
+                "tue con «Hai ricevuto risposta: decidi». Anche capocommessa e controllore possono chiedere a te: la "
+                "richiesta compare in cima con «Rispondi».",
                 "La decisione qualità entra nel riepilogo delle modifiche dell'OP.",
             ]),
         ],
@@ -601,8 +624,9 @@ SEZIONI: list[dict] = [
                 ("Risoluzione", "dalla creazione alla chiusura (dopo una riapertura conta l'ultima chiusura)."),
             ]),
             ("passi", [
-                "Risposta del cliente o del terzista: con «In attesa risposta …» la scrive, nel suo blocco, chi ha fatto "
-                "la segnalazione (capocommessa o qualità). Qui restano le risposte registrate, con chi e quando.",
+                "Risposta del cliente o del terzista: si registra con «Registra risposta…» nel blocco del capocommessa "
+                "(capocommessa dell'OP o qualità), con l'esito e il passo successivo. Qui restano le risposte "
+                "registrate, con chi e quando.",
                 "Azione effettuata: con la decisione «Azione di recupero» il riquadro è già aperto; per le altre "
                 "anomalie aperte usa «+ Registra un'azione effettuata». Scegli l'azione (Rilavorato, Riparato, "
                 "Scartato, Reso al fornitore, Accettato in deroga), scrivi le note, allega foto o documenti.",

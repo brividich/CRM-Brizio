@@ -120,7 +120,8 @@ class DecisioneQualitaApiTests(_TabellaAnomalieMixin, TestCase):
         self.assertEqual(r.status_code, 200, r.content)
         self.scheda.refresh_from_db()
         self.assertEqual(self.scheda.segnalato_cliente_ruolo, "qualita")
-        self.assertEqual(self._riga()["chiudere"], 1)
+        # Segnalato: resta aperta e aspetta la risposta del cliente.
+        self.assertEqual((self._riga()["chiudere"], self._riga()["avanzamento"]), (0, av.AVANZAMENTO_RISPOSTA_CLIENTE))
 
     def test_chiudi_della_qualita(self):
         self._salva(aprire_rdc=True, avanzamento="In attesa", note="x")
@@ -136,7 +137,9 @@ class DecisioneQualitaApiTests(_TabellaAnomalieMixin, TestCase):
     def test_solo_la_qualita(self):
         with patch("anomalie.qualita_views.puo_decisione_qualita", return_value=False):
             self.assertEqual(self._post(qv.api_qualita_salva, avanzamento_qualita="").status_code, 403)
-            self.assertEqual(self._post(qv.api_qualita_richiedi_info, destinatari=["cc"], messaggio="?").status_code, 403)
+            # Né qualità, né capocommessa dell'OP, né autore: non può chiedere.
+            with patch("anomalie.views._can_edit_anomalie_for_op", return_value=False):
+                self.assertEqual(self._post(qv.api_qualita_richiedi_info, destinatari=["cc"], messaggio="?").status_code, 403)
 
     def test_richiesta_e_risposta_info(self):
         self._salva(aprire_rdc=True, avanzamento="In attesa", note="x")

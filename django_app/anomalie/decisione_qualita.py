@@ -28,6 +28,9 @@ RUOLO_CC = "cc"
 RUOLO_QUALITA = "qualita"
 RUOLO_CONTROLLORE = "controllore"
 RUOLO_CAR = "car"
+# Richiesta chiusa insieme all'anomalia, senza risposta (chiusura_service).
+RUOLO_RISPOSTA_CHIUSURA = "chiusura"
+NOMI_RUOLO_RICHIESTA = {"cc": "capocommessa", "controllore": "controllore", "qualita": "qualità"}
 
 
 def avanzamenti_qualita() -> list[str]:
@@ -96,13 +99,25 @@ def info_per_anomalie(ids) -> dict[int, dict]:
                     "avanzamento_qualita": s["avanzamento_qualita"] or "",
                     "passa_a": s["passa_a"] or "",
                     "passa_a_avanzamento": s["passa_a_avanzamento"] or "",
-                    "richiesta_aperta": [],
+                    "richiesta_aperta": [], "risposta_da_vedere": [], "compiti_aperti": [],
+                    "compiti_da_verificare": [], "risposta_cliente": False, "risposta_terzista": False,
                 }
             for r in AnomaliaRichiestaInfo.objects.filter(anomalia_id__in=blocco, risposta_il__isnull=True):
                 info = out.setdefault(r.anomalia_id, _info_vuota())
                 for d in r.destinatari or []:
                     if d not in info["richiesta_aperta"]:
                         info["richiesta_aperta"].append(d)
+            # Risposta arrivata e non ancora vista: l'anomalia torna a chi ha chiesto.
+            for r in AnomaliaRichiestaInfo.objects.filter(
+                    anomalia_id__in=blocco, risposta_il__isnull=False, vista_il__isnull=True,
+            ).exclude(risposta_ruolo=RUOLO_RISPOSTA_CHIUSURA):
+                info = out.setdefault(r.anomalia_id, _info_vuota())
+                ruolo = r.mittente_ruolo or RUOLO_QUALITA
+                if ruolo not in info["risposta_da_vedere"]:
+                    info["risposta_da_vedere"].append(ruolo)
+            from . import flusso
+
+            flusso.completa_info(blocco, out, _info_vuota)
             try:
                 for aid, inc in incaricati_per_anomalie(blocco).items():
                     out.setdefault(aid, _info_vuota())["incaricati"] = inc
@@ -117,7 +132,9 @@ def info_per_anomalie(ids) -> dict[int, dict]:
 def _info_vuota() -> dict:
     return {"segnala_terzista": False, "car_assegnati": [], "segnalato_cliente": False, "segnalato_terzista": False,
             "segnalato_cliente_ruolo": "", "segnalato_terzista_ruolo": "", "avanzamento_qualita": "",
-            "richiesta_aperta": [], "incaricati": {}, "passa_a": "", "passa_a_avanzamento": ""}
+            "richiesta_aperta": [], "incaricati": {}, "passa_a": "", "passa_a_avanzamento": "",
+            "risposta_da_vedere": [], "compiti_aperti": [], "compiti_da_verificare": [],
+            "risposta_cliente": False, "risposta_terzista": False}
 
 
 # ── A chi tocca ────────────────────────────────────────────────────────────
@@ -143,8 +160,13 @@ def ruoli_in_carico(row: dict, info: dict | None) -> set[str]:
     ruoli: set[str] = set()
     if info.get("car_assegnati"):
         ruoli.add(RUOLO_CAR)
-    if info.get("richiesta_aperta"):
-        return ruoli | set(info["richiesta_aperta"])
+    # Compito affidato dopo la risposta del cliente/terzista: tocca a quella persona;
+    # fatto il compito, a chi l'ha affidato finché non chiude o ne affida un altro.
+    persone = {f"p:{uid}" for uid in (info.get("compiti_aperti") or info.get("compiti_da_verificare") or [])}
+    if info.get("richiesta_aperta") or persone:
+        return ruoli | set(info.get("richiesta_aperta") or []) | persone
+    if info.get("risposta_da_vedere"):
+        return ruoli | set(info["risposta_da_vedere"])
     from .passa_a import ruolo_da, scelta_attiva
 
     scelta = scelta_attiva(row, info)
@@ -213,11 +235,17 @@ def richieste_payload(anomalia_id) -> list[dict]:
 
     out = []
     for r in AnomaliaRichiestaInfo.objects.filter(anomalia_id=int(anomalia_id)):
+        oggi = timezone.localdate()
         out.append({
             "id": r.pk, "destinatari": r.destinatari or [], "messaggio": r.messaggio,
             "da": r.richiesta_da_display, "il": timezone.localtime(r.created_at).strftime("%d/%m/%Y %H:%M"),
             "aperta": r.aperta, "risposta": r.risposta, "risposta_da": r.risposta_da_display,
             "risposta_il": timezone.localtime(r.risposta_il).strftime("%d/%m/%Y %H:%M") if r.risposta_il else "",
+            "mittente_ruolo": r.mittente_ruolo or RUOLO_QUALITA,
+            "scadenza": r.scadenza.strftime("%d/%m/%Y") if r.scadenza else "",
+            "in_ritardo": bool(r.aperta and r.scadenza and r.scadenza < oggi),
+            "solleciti": r.solleciti or 0,
+            "da_vedere": bool(r.risposta_il and not r.vista_il and r.risposta_ruolo != RUOLO_RISPOSTA_CHIUSURA),
         })
     return out
 
@@ -242,8 +270,8 @@ def registra_risposta_info(anomalia_id: int, testo: str, *, ruolo: str, chi: str
         r.risposta, r.risposta_da_display, r.risposta_ruolo, r.risposta_il = testo, (chi or "")[:200], ruolo, adesso
         r.save(update_fields=["risposta", "risposta_da_display", "risposta_ruolo", "risposta_il"])
         chiuse.append(r)
-    if chiuse and not AnomaliaRichiestaInfo.objects.filter(anomalia_id=int(anomalia_id),
-                                                           risposta_il__isnull=True).exists():
+    if chiuse and not AnomaliaRichiestaInfo.objects.filter(anomalia_id=int(anomalia_id), risposta_il__isnull=True,
+                                                           mittente_ruolo=RUOLO_QUALITA).exists():
         scheda, _ = get_or_create_scheda(int(anomalia_id))
         if scheda is not None and scheda.avanzamento_qualita.strip().lower() == AVANZAMENTO_CHIARIMENTI.lower():
             AnomaliaSchedaQualita.objects.filter(pk=scheda.pk).update(avanzamento_qualita="In attesa", updated_at=adesso)

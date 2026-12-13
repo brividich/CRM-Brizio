@@ -193,6 +193,11 @@ def _chiavi_ordinate(row, info, regole):
               "segn:terzista_fatto", "segn:car"):
         if _corrisponde(k, row, info):
             yield k
+    # Segnalato e risposta non ancora registrata: si aspetta anche se lo stato scelto è
+    # un altro. Dopo le righe «Segnalato…», così una regola scritta lì continua a valere.
+    for chi in ("cliente", "terzista"):
+        if info.get(f"segnalato_{chi}") and not info.get(f"risposta_{chi}"):
+            yield f"fase:attesa_{chi}"
     av = str(row.get("avanzamento") or "").strip()
     if av:
         yield f"avanzamento:{_cerca(regole, 'avanzamento:', av) or av}"

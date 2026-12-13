@@ -440,9 +440,10 @@
     if (chiarimenti || a === AVANZAMENTO_INFO.toLowerCase()) return false;
     if (segnalare && !segnalatoCli) return false;
     if (terzista && !segnalatoTer) return false;
-    if (isAprireRdc) return !!String(numRdc || '').trim();
+    // Segnalato: si aspetta la risposta (si registra dal portale, con «Registra risposta»).
+    if (segnalare || terzista) return false;
     if (STATI_RISPOSTA.indexOf(a) >= 0) return false;
-    if (segnalare || terzista) return true;
+    if (isAprireRdc) return !!String(numRdc || '').trim();
     return CC_PUO_CHIUDERE && (a === 'accetto lo stato' || a === 'apertura ore/ripi' || a.indexOf('accettato con riserva') === 0);
   }
   function el(prefix, id) { return document.getElementById(prefix + id); }
