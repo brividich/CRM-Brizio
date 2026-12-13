@@ -288,3 +288,21 @@ class MailRichiestaTests(_Api):
         righe = dict((k, v) for k, v in flusso.righe_contesto(ctx))
         self.assertEqual(righe["P/N"], "PN-DEMO-7")
         self.assertIn("rilevato 12,08", righe["Misura"])
+
+
+class AllegatiDelCompitoTests(TestCase):
+    """Chi ha un compito sull'anomalia allega la prova del lavoro, anche senza modificare l'OP."""
+
+    def _puo(self, legacy_id):
+        request = RequestFactory().post("/x")
+        with patch("anomalie.views._can_edit_anomalie_for_op", return_value=False), \
+                patch("anomalie.views._is_creatore_anomalia", return_value=False), \
+                patch("anomalie.views._request_legacy_user_id", return_value=legacy_id):
+            return av._can_attach_anomalia(request, 501, OP)
+
+    def test_solo_chi_ha_il_compito(self):
+        AnomaliaCompito.objects.create(anomalia_id=501, origine="cliente", esito="rilavora",
+                                       cosa="Ripassare il foro", assegnato_legacy_id=41, assegnato_nome="ROSSI MARIO")
+        self.assertTrue(self._puo(41))
+        self.assertFalse(self._puo(42))
+        self.assertFalse(self._puo(None))

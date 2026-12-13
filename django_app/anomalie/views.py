@@ -2178,8 +2178,21 @@ def _is_creatore_anomalia(request, local_id: int) -> bool:
 
 
 def _can_attach_anomalia(request, local_id: int, op_id: str) -> bool:
-    """Allegati di un'anomalia: chi modifica l'OP o chi l'ha aperta (foto del controllo)."""
-    return _can_edit_anomalie_for_op(request, op_id) or _is_creatore_anomalia(request, local_id)
+    """Allegati di un'anomalia: chi modifica l'OP, chi l'ha aperta (foto del controllo)
+    o chi ha un compito affidato su di lei."""
+    if _can_edit_anomalie_for_op(request, op_id) or _is_creatore_anomalia(request, local_id):
+        return True
+    # Chi ha (o ha avuto) un compito su questa anomalia allega la prova di cosa ha fatto.
+    me = _request_legacy_user_id(request)
+    if me is None:
+        return False
+    try:
+        from anomalie.quality_models import AnomaliaCompito
+
+        return AnomaliaCompito.objects.filter(anomalia_id=int(local_id), assegnato_legacy_id=int(me)).exists()
+    except Exception:
+        logger.warning("allegati: compiti non letti id=%s", local_id, exc_info=True)
+        return False
 
 
 def _riapre_su_op(request, op_id: str) -> bool:

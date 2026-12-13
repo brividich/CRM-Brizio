@@ -1359,6 +1359,7 @@
       // Compito: null | { tipo: "fatto"|"nuovo", id, cosa, nota, persona, scadenza, busy, err }
       const [compModal, setCompModal] = useState(null);
       const [personeCompito, setPersoneCompito] = useState(null);
+      const [rispFiles, setRispFiles] = useState([]);  // allegati della risposta a una richiesta di informazioni
       // «Applica la stessa decisione anche a…»: perimetro (solo questa, stesso blocco,
       // tutte le aperte dell'OP, scelte a mano), già decise escluse di serie, riepilogo
       // in un popup prima di salvare.
@@ -1837,6 +1838,49 @@
         setUploadingAttachments(false);
       };
 
+      // Allegati scelti in una finestra del flusso (risposta, compito, richiesta): si caricano
+      // dopo il salvataggio, fra gli allegati dell'anomalia. Ritorna "" oppure il testo dell'errore.
+      const caricaAllegatiPasso = async (files) => {
+        if (!files || !files.length || !sn.local_id) return "";
+        try {
+          const form = new FormData();
+          form.append("local_id", String(sn.local_id));
+          files.forEach((f) => form.append("files", f));
+          const ambito = (CAN_QUALITA || sn.qualita_mia) ? "qualita" : (canEditCurrentOp ? "decisione" : "");
+          if (ambito) form.append("ambito", ambito);
+          const r = await fetch(API.allegati_upload, { method: "POST", headers: { "X-CSRFToken": getCsrfToken() }, body: form, credentials: "same-origin" });
+          const d = await readJsonOrThrow(r, "Upload allegati");
+          if (Array.isArray(d.attachments)) setAttachments(d.attachments);
+          if (Array.isArray(d.errors) && d.errors.length) return d.errors.join(" | ");
+          if (!r.ok) return d.error || "upload non riuscito";
+          return "";
+        } catch (e) {
+          return e.message;
+        }
+      };
+      const esitoAllegati = (files, errore) => (!files || !files.length ? "" : errore ? ` · allegati non caricati: ${errore}` : ` · ${files.length} allegat${files.length === 1 ? "o" : "i"}`);
+      // Campo «Allegati» delle finestre: elenco dei file scelti, con «togli».
+      const campoAllegati = (files, onChange, etichetta = "Allegati") => (
+        <div className="ga-field ga-allega">
+          <FieldLabel>{etichetta}</FieldLabel>
+          <label className="ga-allega__scegli">
+            <input type="file" multiple hidden accept={ALLEGATI_ACCEPT}
+              onChange={(e) => { const nuovi = Array.from(e.target.files || []); e.target.value = ""; onChange([...(files || []), ...nuovi]); }} />
+            <span className="ga-btn ga-btn--ghost-dark ga-btn--xs">{Ico.clip} Scegli file…</span>
+            <span className="ga-hint">mail (.msg, .eml), foto, PDF, report: finiscono fra gli allegati dell'anomalia</span>
+          </label>
+          {(files || []).length > 0 && (
+            <div className="ga-allega__lista">
+              {files.map((f, i) => (
+                <span key={`${f.name}-${i}`} className="ga-allega__file">{f.name}
+                  <button type="button" className="ga-allega__x" aria-label={`Togli ${f.name}`} onClick={() => onChange(files.filter((_, j) => j !== i))}>×</button>
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+      );
+
       const handleDeleteAttachment = async (fileId) => {
         setConfirmDelete(null);
         if (!currentLocalId || !fileId) return;
@@ -2117,11 +2161,12 @@
         try {
           const d = await postJson(API.qualita_richiedi_info, { local_id: sn.local_id, destinatari, messaggio: infoModal.messaggio.trim(),
             come: infoModal.come, scadenza: infoModal.scadenza || "" }, "Richiesta informazioni");
+          const errAll = await caricaAllegatiPasso(infoModal.files);
           aggiornaSn({ richieste_info: d.richieste || [], in_carico_a_me: false,
             ...(d.avanzamento_qualita ? { avanzamento_qualita: d.avanzamento_qualita } : {}) });
           setInfoModal(null);
           const inv = d.invio || {};
-          flash({ ok: true, text: `Richiesta inviata${inv.inviate ? ` · ${inv.inviate} mail` : ""}${(inv.senza_email || []).length ? ` · senza email: ${inv.senza_email.join(", ")}` : ""}` }, 6000);
+          flash({ ok: !errAll, text: `Richiesta inviata${inv.inviate ? ` · ${inv.inviate} mail` : ""}${(inv.senza_email || []).length ? ` · senza email: ${inv.senza_email.join(", ")}` : ""}${esitoAllegati(infoModal.files, errAll)}` }, errAll ? 9000 : 6000);
           loadOrdini();
         } catch (e) {
           setInfoModal((m) => (m ? { ...m, busy: false, err: e.message } : m));
@@ -2209,9 +2254,11 @@
           const d = await postJson(API.qualita_rispondi_info, { local_id: sn.local_id, testo }, "Risposta alla richiesta");
           aggiornaSn({ richieste_info: d.richieste || [], ruoli_risposta: [], in_carico_a_me: false,
             ...(sn.avanzamento_qualita === AVANZAMENTO_CHIARIMENTI && !(d.richieste || []).some((r) => r.aperta) ? { avanzamento_qualita: "In attesa" } : {}) });
-          setRispInfo(""); setRispAperta(false);
+          const errAll = await caricaAllegatiPasso(rispFiles);
+          const nAll = rispFiles;
+          setRispInfo(""); setRispAperta(false); setRispFiles([]);
           if (!silenzioso) {
-            flash({ ok: true, text: "Risposta inviata · l'anomalia torna a chi ha chiesto" });
+            flash({ ok: !errAll, text: "Risposta inviata · l'anomalia torna a chi ha chiesto" + esitoAllegati(nAll, errAll) }, errAll ? 9000 : 5000);
             loadOrdini();
           }
           return true;
@@ -2224,7 +2271,7 @@
       // capocommessa, controllore) agli altri due.
       const apriRichiesta = () => {
         const come = (sn.ruoli_richiesta || [])[0] || "qualita";
-        setInfoModal({ come, cc: come === "qualita", controllore: false, qualita: come !== "qualita", messaggio: "", scadenza: "", busy: false, err: "" });
+        setInfoModal({ come, cc: come === "qualita", controllore: false, qualita: come !== "qualita", messaggio: "", scadenza: "", files: [], busy: false, err: "" });
       };
       const rispostaVista = async () => {
         try {
@@ -2280,8 +2327,9 @@
             {puoRispondere && rispAperta && (
               <div className="ga-richiesta__form ga-richieste__pieno">
                 <textarea className="ga-input" rows={2} autoFocus value={rispInfo} onChange={(e) => setRispInfo(e.target.value)} placeholder="Scrivi le informazioni richieste…" />
+                {campoAllegati(rispFiles, setRispFiles)}
                 <div className="ga-richiesta__azioni">
-                  <button type="button" className="ga-btn ga-btn--ghost-dark ga-btn--xs" onClick={() => { setRispAperta(false); setRispInfo(""); }}>Annulla</button>
+                  <button type="button" className="ga-btn ga-btn--ghost-dark ga-btn--xs" onClick={() => { setRispAperta(false); setRispInfo(""); setRispFiles([]); }}>Annulla</button>
                   <button type="button" className="ga-btn ga-btn--accent ga-btn--xs" disabled={!rispInfo.trim()} onClick={rispondiRichiesta}>Invia risposta</button>
                 </div>
               </div>
@@ -2303,7 +2351,7 @@
       };
       const apriRisposta = (chi) => {
         caricaPersoneCompito();
-        setRispModal({ chi, testo: "", esito: "", come: "", cosa: "", persona: "", scadenza: "", busy: false, err: "" });
+        setRispModal({ chi, testo: "", esito: "", come: "", cosa: "", persona: "", scadenza: "", files: [], busy: false, err: "" });
       };
       const applicaGiro = (d, extra = {}) => aggiornaSn({ compiti: d.compiti || [], risposte: d.risposte || [], attesa: d.attesa || {}, ...extra });
       const registraRisposta = async () => {
@@ -2318,13 +2366,14 @@
           const body = { local_id: sn.local_id, chi: m.chi, testo: m.testo.trim(), esito: m.esito, chiudi: m.come === "chiudi" };
           if (m.come === "compito") body.compito = { cosa: m.cosa.trim(), persona_id: m.persona, scadenza: m.scadenza || "" };
           const d = await postJson(API.risposta, body, "Risposta registrata");
+          const errAll = await caricaAllegatiPasso(m.files);
           applicaGiro(d, d.chiusa ? { chiudere: true, can_riaprire: true, in_carico_a_me: false }
             : { in_carico_a_me: false, ...(STATI_RISPOSTA.includes(statoCanonico(sn.avanzamento)) ? { avanzamento: "In attesa" } : {}) });
           setRispModal(null);
           setVersioneEsiti((v) => v + 1);
           const inv = d.invio || {};
-          flash({ ok: true, text: d.chiusa ? "Risposta registrata · anomalia chiusa"
-            : `Risposta registrata · compito affidato${inv.mail ? " · mail inviata" : inv.email === "" ? " · nessuna email in anagrafica" : ""}` }, 6000);
+          flash({ ok: !errAll, text: (d.chiusa ? "Risposta registrata · anomalia chiusa"
+            : `Risposta registrata · compito affidato${inv.mail ? " · mail inviata" : inv.email === "" ? " · nessuna email in anagrafica" : ""}`) + esitoAllegati(m.files, errAll) }, errAll ? 9000 : 6000);
           loadOrdini();
         } catch (e) {
           setRispModal((x) => (x ? { ...x, busy: false, err: e.message } : x));
@@ -2340,9 +2389,10 @@
           const d = m.tipo === "fatto"
             ? await postJson(API.compito_fatto, { id: m.id, nota: m.nota.trim() }, "Compito fatto")
             : await postJson(API.compito, { local_id: sn.local_id, compito: { cosa: m.cosa.trim(), persona_id: m.persona, scadenza: m.scadenza || "" } }, "Compito affidato");
+          const errAll = m.tipo === "fatto" ? await caricaAllegatiPasso(m.files) : "";
           applicaGiro(d, { in_carico_a_me: false });
           setCompModal(null);
-          flash({ ok: true, text: m.tipo === "fatto" ? "Compito fatto · l'anomalia torna a chi l'ha affidato" : "Compito affidato" });
+          flash({ ok: !errAll, text: (m.tipo === "fatto" ? "Compito fatto · l'anomalia torna a chi l'ha affidato" : "Compito affidato") + esitoAllegati(m.files, errAll) }, errAll ? 9000 : 5000);
           loadOrdini();
         } catch (e) {
           setCompModal((x) => (x ? { ...x, busy: false, err: e.message } : x));
@@ -2396,7 +2446,7 @@
                   <span className="ga-giro__t">{c.aperto ? `Tocca a ${c.a}` : `Fatto da ${c.fatto_da || c.a}`}</span>
                   <span className="ga-hint">{c.aperto ? <>affidato da {c.da} il {c.il}{c.scadenza ? <> · <span className={c.in_ritardo ? "ga-ritardo" : ""}>entro il {c.scadenza}{c.in_ritardo ? " · in ritardo" : ""}</span></> : ""}</> : `il ${c.fatto_il}`}</span>
                   {c.aperto && !sn.chiudere && (c.mio || gestisce) && (
-                    <button type="button" className="ga-btn ga-btn--accent ga-btn--xs" onClick={() => setCompModal({ tipo: "fatto", id: c.id, cosa: c.cosa, nota: "", busy: false, err: "" })}>Segna fatto…</button>
+                    <button type="button" className="ga-btn ga-btn--accent ga-btn--xs" onClick={() => setCompModal({ tipo: "fatto", id: c.id, cosa: c.cosa, nota: "", files: [], busy: false, err: "" })}>Segna fatto…</button>
                   )}
                 </div>
                 <div className="ga-compito__cosa">{c.cosa}</div>
@@ -3679,7 +3729,7 @@
                                     {chiudeQ && <div className="ga-note ga-note--ok">Al salvataggio l'anomalia si chiude.</div>}
                                     <div className="ga-qualita__acts">
                                       <button type="button" className="ga-btn ga-btn--ghost-dark" disabled={qBusy}
-                                        onClick={() => setInfoModal({ come: "qualita", cc: true, controllore: false, qualita: false, messaggio: "", scadenza: "", busy: false, err: "" })}>Richiedi info aggiuntive…</button>
+                                        onClick={() => setInfoModal({ come: "qualita", cc: true, controllore: false, qualita: false, messaggio: "", scadenza: "", files: [], busy: false, err: "" })}>Richiedi info aggiuntive…</button>
                                       <span className="ga-qualita__spacer" />
                                       <button type="button" className="ga-btn ga-btn--outline" disabled={qBusy} onClick={() => salvaQualita(false)}>{qBusy ? "Salvataggio…" : "Salva"}</button>
                                       <button type="button" className="ga-btn ga-btn--accent" disabled={qBusy} onClick={() => salvaQualita(true)}>Chiudi l'anomalia</button>
@@ -3929,6 +3979,7 @@
                 </div>
                 <textarea className="ga-input" rows={4} autoFocus value={infoModal.messaggio} placeholder="Cosa ti serve sapere? La domanda finisce nell'oggetto della mail."
                   onChange={(e) => setInfoModal({ ...infoModal, messaggio: e.target.value })} />
+                {campoAllegati(infoModal.files, (files) => setInfoModal({ ...infoModal, files }))}
                 <label className="ga-field ga-field--riga"><FieldLabel>Risposta entro il</FieldLabel>
                   <input type="date" className="ga-input ga-input--data" value={infoModal.scadenza} onChange={(e) => setInfoModal({ ...infoModal, scadenza: e.target.value })} />
                   <span className="ga-hint">passata la data parte un sollecito al giorno; senza data, dopo 3 giorni</span>
@@ -3955,6 +4006,7 @@
                     <textarea className="ga-input" rows={3} autoFocus value={m.testo} placeholder="Riferimento della mail, decisione, condizioni…"
                       onChange={(e) => set({ testo: e.target.value })} />
                   </label>
+                  {campoAllegati(m.files, (files) => set({ files }), "Allegati della risposta")}
                   <div className="ga-field"><FieldLabel>Esito</FieldLabel>
                     <div className="ga-scelte" role="radiogroup" aria-label="Esito della risposta">
                       {ESITI_RISPOSTA.map(([v, l]) => (
@@ -4015,6 +4067,7 @@
                         <textarea className="ga-input" rows={3} autoFocus value={m.nota} placeholder="Es. foro ripassato, ricontrollato in tolleranza"
                           onChange={(e) => set({ nota: e.target.value })} />
                       </label>
+                      {campoAllegati(m.files, (files) => set({ files }))}
                       <div className="ga-hint">L'anomalia torna a chi ti ha affidato il compito, che la chiude o affida il passo successivo.</div>
                     </>
                   ) : (

@@ -2315,6 +2315,7 @@ function GestioneAnomalie() {
   // Compito: null | { tipo: "fatto"|"nuovo", id, cosa, nota, persona, scadenza, busy, err }
   const [compModal, setCompModal] = useState(null);
   const [personeCompito, setPersoneCompito] = useState(null);
+  const [rispFiles, setRispFiles] = useState([]); // allegati della risposta a una richiesta di informazioni
   // «Applica la stessa decisione anche a…»: perimetro (solo questa, stesso blocco,
   // tutte le aperte dell'OP, scelte a mano), già decise escluse di serie, riepilogo
   // in un popup prima di salvare.
@@ -2892,6 +2893,65 @@ function GestioneAnomalie() {
     }
     setUploadingAttachments(false);
   };
+
+  // Allegati scelti in una finestra del flusso (risposta, compito, richiesta): si caricano
+  // dopo il salvataggio, fra gli allegati dell'anomalia. Ritorna "" oppure il testo dell'errore.
+  const caricaAllegatiPasso = async files => {
+    if (!files || !files.length || !sn.local_id) return "";
+    try {
+      const form = new FormData();
+      form.append("local_id", String(sn.local_id));
+      files.forEach(f => form.append("files", f));
+      const ambito = CAN_QUALITA || sn.qualita_mia ? "qualita" : canEditCurrentOp ? "decisione" : "";
+      if (ambito) form.append("ambito", ambito);
+      const r = await fetch(API.allegati_upload, {
+        method: "POST",
+        headers: {
+          "X-CSRFToken": getCsrfToken()
+        },
+        body: form,
+        credentials: "same-origin"
+      });
+      const d = await readJsonOrThrow(r, "Upload allegati");
+      if (Array.isArray(d.attachments)) setAttachments(d.attachments);
+      if (Array.isArray(d.errors) && d.errors.length) return d.errors.join(" | ");
+      if (!r.ok) return d.error || "upload non riuscito";
+      return "";
+    } catch (e) {
+      return e.message;
+    }
+  };
+  const esitoAllegati = (files, errore) => !files || !files.length ? "" : errore ? ` · allegati non caricati: ${errore}` : ` · ${files.length} allegat${files.length === 1 ? "o" : "i"}`;
+  // Campo «Allegati» delle finestre: elenco dei file scelti, con «togli».
+  const campoAllegati = (files, onChange, etichetta = "Allegati") => /*#__PURE__*/React.createElement("div", {
+    className: "ga-field ga-allega"
+  }, /*#__PURE__*/React.createElement(FieldLabel, null, etichetta), /*#__PURE__*/React.createElement("label", {
+    className: "ga-allega__scegli"
+  }, /*#__PURE__*/React.createElement("input", {
+    type: "file",
+    multiple: true,
+    hidden: true,
+    accept: ALLEGATI_ACCEPT,
+    onChange: e => {
+      const nuovi = Array.from(e.target.files || []);
+      e.target.value = "";
+      onChange([...(files || []), ...nuovi]);
+    }
+  }), /*#__PURE__*/React.createElement("span", {
+    className: "ga-btn ga-btn--ghost-dark ga-btn--xs"
+  }, Ico.clip, " Scegli file\u2026"), /*#__PURE__*/React.createElement("span", {
+    className: "ga-hint"
+  }, "mail (.msg, .eml), foto, PDF, report: finiscono fra gli allegati dell'anomalia")), (files || []).length > 0 && /*#__PURE__*/React.createElement("div", {
+    className: "ga-allega__lista"
+  }, files.map((f, i) => /*#__PURE__*/React.createElement("span", {
+    key: `${f.name}-${i}`,
+    className: "ga-allega__file"
+  }, f.name, /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    className: "ga-allega__x",
+    "aria-label": `Togli ${f.name}`,
+    onClick: () => onChange(files.filter((_, j) => j !== i))
+  }, "\xD7")))));
   const handleDeleteAttachment = async fileId => {
     setConfirmDelete(null);
     if (!currentLocalId || !fileId) return;
@@ -3425,6 +3485,7 @@ function GestioneAnomalie() {
         come: infoModal.come,
         scadenza: infoModal.scadenza || ""
       }, "Richiesta informazioni");
+      const errAll = await caricaAllegatiPasso(infoModal.files);
       aggiornaSn({
         richieste_info: d.richieste || [],
         in_carico_a_me: false,
@@ -3435,9 +3496,9 @@ function GestioneAnomalie() {
       setInfoModal(null);
       const inv = d.invio || {};
       flash({
-        ok: true,
-        text: `Richiesta inviata${inv.inviate ? ` · ${inv.inviate} mail` : ""}${(inv.senza_email || []).length ? ` · senza email: ${inv.senza_email.join(", ")}` : ""}`
-      }, 6000);
+        ok: !errAll,
+        text: `Richiesta inviata${inv.inviate ? ` · ${inv.inviate} mail` : ""}${(inv.senza_email || []).length ? ` · senza email: ${inv.senza_email.join(", ")}` : ""}${esitoAllegati(infoModal.files, errAll)}`
+      }, errAll ? 9000 : 6000);
       loadOrdini();
     } catch (e) {
       setInfoModal(m => m ? {
@@ -3629,13 +3690,16 @@ function GestioneAnomalie() {
           avanzamento_qualita: "In attesa"
         } : {})
       });
+      const errAll = await caricaAllegatiPasso(rispFiles);
+      const nAll = rispFiles;
       setRispInfo("");
       setRispAperta(false);
+      setRispFiles([]);
       if (!silenzioso) {
         flash({
-          ok: true,
-          text: "Risposta inviata · l'anomalia torna a chi ha chiesto"
-        });
+          ok: !errAll,
+          text: "Risposta inviata · l'anomalia torna a chi ha chiesto" + esitoAllegati(nAll, errAll)
+        }, errAll ? 9000 : 5000);
         loadOrdini();
       }
       return true;
@@ -3658,6 +3722,7 @@ function GestioneAnomalie() {
       qualita: come !== "qualita",
       messaggio: "",
       scadenza: "",
+      files: [],
       busy: false,
       err: ""
     });
@@ -3743,7 +3808,7 @@ function GestioneAnomalie() {
       value: rispInfo,
       onChange: e => setRispInfo(e.target.value),
       placeholder: "Scrivi le informazioni richieste\u2026"
-    }), /*#__PURE__*/React.createElement("div", {
+    }), campoAllegati(rispFiles, setRispFiles), /*#__PURE__*/React.createElement("div", {
       className: "ga-richiesta__azioni"
     }, /*#__PURE__*/React.createElement("button", {
       type: "button",
@@ -3751,6 +3816,7 @@ function GestioneAnomalie() {
       onClick: () => {
         setRispAperta(false);
         setRispInfo("");
+        setRispFiles([]);
       }
     }, "Annulla"), /*#__PURE__*/React.createElement("button", {
       type: "button",
@@ -3783,6 +3849,7 @@ function GestioneAnomalie() {
       cosa: "",
       persona: "",
       scadenza: "",
+      files: [],
       busy: false,
       err: ""
     });
@@ -3843,6 +3910,7 @@ function GestioneAnomalie() {
         scadenza: m.scadenza || ""
       };
       const d = await postJson(API.risposta, body, "Risposta registrata");
+      const errAll = await caricaAllegatiPasso(m.files);
       applicaGiro(d, d.chiusa ? {
         chiudere: true,
         can_riaprire: true,
@@ -3857,9 +3925,9 @@ function GestioneAnomalie() {
       setVersioneEsiti(v => v + 1);
       const inv = d.invio || {};
       flash({
-        ok: true,
-        text: d.chiusa ? "Risposta registrata · anomalia chiusa" : `Risposta registrata · compito affidato${inv.mail ? " · mail inviata" : inv.email === "" ? " · nessuna email in anagrafica" : ""}`
-      }, 6000);
+        ok: !errAll,
+        text: (d.chiusa ? "Risposta registrata · anomalia chiusa" : `Risposta registrata · compito affidato${inv.mail ? " · mail inviata" : inv.email === "" ? " · nessuna email in anagrafica" : ""}`) + esitoAllegati(m.files, errAll)
+      }, errAll ? 9000 : 6000);
       loadOrdini();
     } catch (e) {
       setRispModal(x => x ? {
@@ -3903,14 +3971,15 @@ function GestioneAnomalie() {
           scadenza: m.scadenza || ""
         }
       }, "Compito affidato");
+      const errAll = m.tipo === "fatto" ? await caricaAllegatiPasso(m.files) : "";
       applicaGiro(d, {
         in_carico_a_me: false
       });
       setCompModal(null);
       flash({
-        ok: true,
-        text: m.tipo === "fatto" ? "Compito fatto · l'anomalia torna a chi l'ha affidato" : "Compito affidato"
-      });
+        ok: !errAll,
+        text: (m.tipo === "fatto" ? "Compito fatto · l'anomalia torna a chi l'ha affidato" : "Compito affidato") + esitoAllegati(m.files, errAll)
+      }, errAll ? 9000 : 5000);
       loadOrdini();
     } catch (e) {
       setCompModal(x => x ? {
@@ -3998,6 +4067,7 @@ function GestioneAnomalie() {
         id: c.id,
         cosa: c.cosa,
         nota: "",
+        files: [],
         busy: false,
         err: ""
       })
@@ -5992,6 +6062,7 @@ function GestioneAnomalie() {
         qualita: false,
         messaggio: "",
         scadenza: "",
+        files: [],
         busy: false,
         err: ""
       })
@@ -6436,7 +6507,10 @@ function GestioneAnomalie() {
       ...infoModal,
       messaggio: e.target.value
     })
-  }), /*#__PURE__*/React.createElement("label", {
+  }), campoAllegati(infoModal.files, files => setInfoModal({
+    ...infoModal,
+    files
+  })), /*#__PURE__*/React.createElement("label", {
     className: "ga-field ga-field--riga"
   }, /*#__PURE__*/React.createElement(FieldLabel, null, "Risposta entro il"), /*#__PURE__*/React.createElement("input", {
     type: "date",
@@ -6490,7 +6564,9 @@ function GestioneAnomalie() {
       onChange: e => set({
         testo: e.target.value
       })
-    })), /*#__PURE__*/React.createElement("div", {
+    })), campoAllegati(m.files, files => set({
+      files
+    }), "Allegati della risposta"), /*#__PURE__*/React.createElement("div", {
       className: "ga-field"
     }, /*#__PURE__*/React.createElement(FieldLabel, null, "Esito"), /*#__PURE__*/React.createElement("div", {
       className: "ga-scelte",
@@ -6610,6 +6686,8 @@ function GestioneAnomalie() {
       onChange: e => set({
         nota: e.target.value
       })
+    })), campoAllegati(m.files, files => set({
+      files
     })), /*#__PURE__*/React.createElement("div", {
       className: "ga-hint"
     }, "L'anomalia torna a chi ti ha affidato il compito, che la chiude o affida il passo successivo.")) : /*#__PURE__*/React.createElement("div", {
