@@ -745,6 +745,8 @@ def mansionario_competenza_salva(request, mansione_id: int):
             bloccante=request.POST.get("bloccante") == "on",
             corso_id=_int_o_none(request.POST.get("corso")), qualifica_id=_int_o_none(request.POST.get("qualifica")),
             processo_id=_int_o_none(request.POST.get("processo_mpq")), ordine=_int_o_none(request.POST.get("ordine")) or 0,
+            percorso={"modalita": request.POST.get("modalita_prevista"), "ore": request.POST.get("ore_previste"),
+                      "giorni": request.POST.get("giorni_previsti"), "tutor": request.POST.get("tutor_proposto")},
         )
     except ValueError as exc:
         messages.error(request, str(exc))
@@ -752,6 +754,7 @@ def mansionario_competenza_salva(request, mansione_id: int):
     log_action(request, "mansionario_competenza", MODULE, {
         "mansione": mansione.pk, "competenza": voce.pk, "nome": voce.nome, "livello_minimo": voce.livello_minimo,
         "bloccante": voce.bloccante, "corso": voce.corso_id, "qualifica": voce.qualifica_id, "mod128": voce.processo_mpq_id,
+        "percorso": voce.percorso,
     }, oggetto=mansione)
     messages.success(request, f"Competenza «{voce.nome}» salvata.")
     return _alla_scheda(mansione.pk, "competenze")

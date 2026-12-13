@@ -20,6 +20,7 @@ All'approvazione:
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from datetime import timedelta
 
 from django.db import transaction
 from django.db.models import Q
@@ -34,6 +35,7 @@ from ..models import (
     LivelloSkm,
     ordinale_livello,
 )
+from ..models_skillmatrix import ore_testo
 from ..models_richieste import ContatoreRichieste, RichiestaCompetenze, RichiestaEvento, RichiestaPartecipante
 from . import competenze_catalogo, struttura_vista
 from . import mansionario_competenze as mc
@@ -184,16 +186,24 @@ def situazione(a: Attore, persona_id: int | None, mansione_id: int | None) -> di
                        "richiesta": aperta})
     if val is not None:
         competenze = [{"nome": v["voce"].nome, "livello": v["livello"], "minimo": v["minimo"], "sotto": v["sotto"],
-                       "requisito": v["requisito"]} for v in val.voci]
+                       "requisito": v["requisito"], "voce": v["voce"]} for v in val.voci]
     else:
-        competenze = [{"nome": v.nome, "livello": "", "minimo": v.livello_minimo, "sotto": True, "requisito": ""}
+        competenze = [{"nome": v.nome, "livello": "", "minimo": v.livello_minimo, "sotto": True, "requisito": "", "voce": v}
                       for v in mc.competenze(mansione)]
+    # Percorso della mansione sulle competenze da colmare: è ciò che la sessione formativa proporrà.
+    da_colmare = [c["voce"] for c in competenze if c["sotto"] or c["requisito"]]
+    for c in competenze:
+        c["percorso"] = c["voce"].percorso if (c["sotto"] or c["requisito"]) else ""
+    ore = sum((v.ore_previste for v in da_colmare if v.ore_previste), 0)
+    giorni = max((v.giorni_previsti for v in da_colmare if v.giorni_previsti), default=0)
     out["scelta"] = {
         "mansione": mansione, "ha": ab is not None, "livello": livello, "sospesa": bool(ab and ab.stato == AbilitazioneMacchina.STATO_SOSPESA),
         "esito": val.esito_label if val else "", "competenze": competenze,
         "mancanti": sum(1 for c in competenze if c["sotto"] or c["requisito"]),
         "livello_proposto": livello_successivo(livello) if not (ab and ab.stato == AbilitazioneMacchina.STATO_SOSPESA) else "",
         "avvisi": avvisi, "abilitazione": ab,
+        "ore_previste": ore_testo(ore) if ore else "",
+        "fine_prevista": timezone.localdate() + timedelta(days=giorni) if giorni else None,
     }
     return out
 
@@ -220,6 +230,15 @@ def _evento(richiesta: R, a: Attore, azione: str, *, prima: str = "", dopo: str 
 
 
 @transaction.atomic
+def _non_ha_gia(mansione, persona_id: int, livello: str, *, nome: bool = False) -> None:
+    """Un'assegnazione non si chiede per chi ha già la mansione attiva a quel livello o sopra."""
+    ab = abilitazione(mansione, persona_id)
+    if ab is not None and ab.stato == AbilitazioneMacchina.STATO_ATTIVA \
+            and ordinale_livello(ab.livello) >= ordinale_livello(livello):
+        chi = (struttura_vista._nomi([persona_id]).get(persona_id) or f"#{persona_id}") if nome else "La persona"
+        raise RichiestaNonValida(f"{chi} ha già la mansione a livello {ab.livello}.")
+
+
 def crea(a: Attore, *, tipo: str, persona_id: int, mansione_id=None, competenza_id=None, livello: str = "",
          motivazione: str = "", altre_persone=(), onboarding: bool = False, inquadramento: str = "") -> R:
     motivazione = (motivazione or "").strip()
@@ -240,9 +259,7 @@ def crea(a: Attore, *, tipo: str, persona_id: int, mansione_id=None, competenza_
         if tipo == R.TIPO_AGGIUNTA:
             if livello not in LIVELLI:
                 raise RichiestaNonValida("Scegli il livello da raggiungere.")
-            if ab is not None and ab.stato == AbilitazioneMacchina.STATO_ATTIVA \
-                    and ordinale_livello(ab.livello) >= ordinale_livello(livello):
-                raise RichiestaNonValida(f"La persona ha già la mansione a livello {ab.livello}.")
+            _non_ha_gia(mansione, persona_id, livello)
         else:
             livello = ""
             if ab is None:
@@ -269,10 +286,14 @@ def crea(a: Attore, *, tipo: str, persona_id: int, mansione_id=None, competenza_
     for pid in dict.fromkeys(int(x) for x in (altre_persone or ()) if x):
         if pid == persona_id:
             continue
-        if tipo != R.TIPO_COMPETENZA:
-            raise RichiestaNonValida("Più persone insieme solo per una richiesta di competenza.")
+        if tipo not in R.TIPI_DI_GRUPPO:
+            raise RichiestaNonValida("Più persone insieme solo per un'assegnazione di mansione o una competenza.")
+        if onboarding:
+            raise RichiestaNonValida("La formazione in ingresso si chiede per una persona alla volta: ognuno ha la sua matricola.")
         if pid not in in_forza() or tipo not in tipi_ammessi(a, pid):
             raise RichiestaNonValida("Una delle altre persone non è tra quelle per cui puoi chiedere.")
+        if tipo == R.TIPO_AGGIUNTA:
+            _non_ha_gia(mansione, pid, livello, nome=True)
         altre.append(pid)
 
     for pid in [persona_id, *altre]:
@@ -319,13 +340,16 @@ def _applica(richiesta: R, a: Attore) -> None:
     """Effetto dell'approvazione sulla skill matrix."""
     if richiesta.tipo == R.TIPO_COMPETENZA:
         return
-    ab = abilitazione(richiesta.mansione, richiesta.legacy_anagrafica_id)
     if richiesta.tipo == R.TIPO_AGGIUNTA:
-        if ab is None:
-            mstr.assegna(richiesta.mansione, legacy_anagrafica_id=richiesta.legacy_anagrafica_id,
-                         livello=LivelloSkm.IN_FORMAZIONE, user=a.user)
-            _evento(richiesta, a, "Skill matrix: mansione in formazione", prima="non assegnata", dopo="I")
+        persone = richiesta.persone_ids
+        nomi = struttura_vista._nomi(persone) if len(persone) > 1 else {}
+        for pid in persone:  # una richiesta di gruppo mette in formazione ogni persona
+            if abilitazione(richiesta.mansione, pid) is None:
+                mstr.assegna(richiesta.mansione, legacy_anagrafica_id=pid, livello=LivelloSkm.IN_FORMAZIONE, user=a.user)
+                _evento(richiesta, a, "Skill matrix: mansione in formazione", prima="non assegnata", dopo="I",
+                        nota=nomi.get(pid, ""))
         return
+    ab = abilitazione(richiesta.mansione, richiesta.legacy_anagrafica_id)
     if ab is None:
         raise RichiestaNonValida("La persona non ha più questa mansione: la richiesta va respinta.")
     oggi = timezone.localdate()

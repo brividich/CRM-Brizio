@@ -75,6 +75,8 @@ def _fonti(request, legacy_user) -> list[dict]:
     aggiungi("approvazioni", "approvazione", lambda: _approvazioni_flussi(request), _url("mie_attivita"))
     aggiungi("visite", "visita", lambda: len(fonti._richieste_visita(request)), _url("reception:annuncia") + "#le-tue-visite")
     aggiungi("spostamenti date", "spostamento date", lambda: len(fonti._spostamenti(request)), _url("tasks:mie_azioni"))
+    aggiungi("competenze", "competenza", lambda: fonti.competenze_da_decidere(request),
+             _url("anagrafica:richieste_da_fare"))
     aggiungi("modifiche SGI", "modifica SGI", lambda: len(fonti._modifiche_sgi(request)),
              _url("procedure_refresh:modifiche") + "?mie=1")
     aggiungi("segnalazioni di modifica", "segnalazione di modifica", lambda: len(fonti._segnalazioni_modifica(request)),

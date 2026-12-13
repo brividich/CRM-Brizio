@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from datetime import timedelta
+from decimal import Decimal
 from unittest import mock
 
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -17,7 +18,9 @@ from .models import (
     VoceMacchinaCatalogo,
 )
 from .models_richieste import RichiestaCompetenze as R
+from .models_skillmatrix import SkillMatrixConfig
 from .models_sessioni import SessioneEvento, SessioneFormativa as S, SessioneRiga as Riga
+from .services import mansionario_competenze as mc
 from .services import richieste as rq
 from .services import sessioni as svc
 from .tests_richieste import _Scenario as _ScenarioRichieste
@@ -310,9 +313,9 @@ class GruppoEStampeTests(_Scenario):
         with self.assertRaisesMessage(rq.RichiestaNonValida, "già una richiesta aperta uguale"):
             rq.crea(self.hr, tipo=R.TIPO_COMPETENZA, persona_id=self.verdi, competenza_id=self.disegno.pk, livello="U",
                     altre_persone=[self.bianchi])
-        with self.assertRaisesMessage(rq.RichiestaNonValida, "solo per una richiesta di competenza"):
-            rq.crea(self.hr, tipo=R.TIPO_AGGIUNTA, persona_id=self.rossi, mansione_id=self.fresa.pk, livello="O",
-                    altre_persone=[self.bianchi])
+        with self.assertRaisesMessage(rq.RichiestaNonValida, "solo per un'assegnazione di mansione o una competenza"):
+            rq.crea(self.capo, tipo=R.TIPO_SOSPENSIONE, persona_id=self.rossi, mansione_id=self.fresa.pk,
+                    motivazione="Fuori reparto", altre_persone=[self.bianchi])
         # Il responsabile di Rossi vede la richiesta anche se nel gruppo c'è chi non è del suo team.
         self.assertTrue(rq.puo_vedere(self.capo, r))
         s = svc.apri(self.hr, r)
@@ -718,3 +721,198 @@ class LezioniTests(_Scenario):
         self.assertFalse(s.lezioni.exists())
         with self._come(self.estraneo):
             self.assertEqual(self.client.post(reverse("anagrafica:sessione_lezione_aggiungi", args=[s.pk]), {}).status_code, 404)
+
+
+class PercorsoTests(_Scenario):
+    """Il percorso formativo della mansione (modalità, ore, giorni, tutor) proposto nella sessione."""
+
+    def test_salva_percorso_e_lo_riassume(self):
+        v = mc.salva_competenza(self.torno, voce=self.v_misure, nome="Misure", livello_minimo="U",
+                                percorso={"modalita": "a", "ore": "16", "giorni": "30", "tutor": " Tutor di prova "})
+        self.assertEqual((v.modalita_prevista, v.ore_previste, v.giorni_previsti, v.tutor_proposto),
+                         ("A", Decimal("16"), 30, "Tutor di prova"))
+        self.assertEqual(v.percorso, "Apprendimento · 16 ore · entro 30 giorni · tutor Tutor di prova")
+
+    def test_import_e_struttura_non_toccano_il_percorso(self):
+        mc.salva_competenza(self.torno, voce=self.v_misure, nome="Misure", percorso={"modalita": "A", "giorni": "30"})
+        v = mc.salva_competenza(self.torno, voce=self.v_misure, nome="Misure")  # come import e struttura: senza percorso
+        self.assertEqual((v.modalita_prevista, v.giorni_previsti), ("A", 30))
+
+    def test_percorso_non_valido(self):
+        for percorso, testo in (({"modalita": "X"}, "Modalità"), ({"ore": "tante"}, "ore previste"),
+                                ({"giorni": "0"}, "giorni previsti"), ({"modalita": "C"}, "corso richiesto")):
+            with self.assertRaisesMessage(ValueError, testo):
+                mc.salva_competenza(self.torno, voce=self.v_misure, nome="Misure", percorso=percorso)
+
+    def test_fine_prevista_nasce_con_la_sessione(self):
+        mc.salva_competenza(self.torno, voce=self.v_misure, nome="Misure", percorso={"modalita": "A", "giorni": "30"})
+        VoceMacchinaCatalogo.objects.filter(pk=self.v_setup.pk).update(giorni_previsti=10)
+        s = self._aperta()
+        self.assertEqual(self._riga(s, self.v_misure).fine_prevista, timezone.localdate() + timedelta(days=30))
+        self.assertIsNone(self._riga(s, self.v_setup).fine_prevista)  # già presente: niente da prevedere
+        self.assertIsNone(self._riga(s, self.v_disegno).fine_prevista)  # percorso non definito
+        self.assertEqual(svc.fine_prevista(s), timezone.localdate() + timedelta(days=30))
+        self.assertIn("Fine prevista dal percorso della mansione: 1.", s.eventi.get(azione="Sessione aperta").nota)
+
+    def test_il_modale_propone_il_percorso_finche_la_riga_non_e_assegnata(self):
+        mc.salva_competenza(self.torno, voce=self.v_misure, nome="Misure",
+                            percorso={"modalita": "A", "ore": "7,5", "tutor": "Tutor di prova"})
+        s = self._aperta()
+        with mock.patch("anagrafica.services.richieste.attore", return_value=self.capo):
+            self.client.force_login(self.capo.user)
+            html = self.client.get(reverse("anagrafica:sessione", args=[s.pk])).content.decode()
+        self.assertIn('data-p-modo="A" data-p-tutor="Tutor di prova" data-p-ore="7.5"', html)
+        svc.valuta(self.capo, self._riga(s, self.v_misure), modalita="P", livello="U",
+                   descrizione="Prova pratica", data_verifica=timezone.localdate())
+        with mock.patch("anagrafica.services.richieste.attore", return_value=self.capo):
+            html = self.client.get(reverse("anagrafica:sessione", args=[s.pk])).content.decode()
+        self.assertNotIn('data-p-modo="A"', html)
+
+
+class GruppoSuMansioneTests(_Scenario):
+    """Assegnazione di mansione a più persone: una richiesta, una sessione, righe e livelli per ciascuno."""
+
+    def _gruppo(self):
+        r = rq.crea(self.hr, tipo=R.TIPO_AGGIUNTA, persona_id=self.rossi, mansione_id=self.torno.pk, livello="U",
+                    altre_persone=[self.bianchi])
+        return rq.decidi(self.rdd, r, approva=True)
+
+    def test_approvazione_mette_in_formazione_ogni_persona(self):
+        r = self._gruppo()
+        self.assertEqual(r.persone_ids, [self.rossi, self.bianchi])
+        for pid in (self.rossi, self.bianchi):
+            self.assertEqual(rq.abilitazione(self.torno, pid).livello, "I")
+
+    def test_ingresso_e_chi_ha_gia_la_mansione_restano_fuori(self):
+        with self.assertRaisesMessage(rq.RichiestaNonValida, "una persona alla volta"):
+            rq.crea(self.hr, tipo=R.TIPO_AGGIUNTA, persona_id=self.rossi, mansione_id=self.torno.pk, livello="U",
+                    altre_persone=[self.bianchi], onboarding=True, inquadramento=R.INQ_OPERATORE)
+        AbilitazioneMacchina.objects.create(legacy_anagrafica_id=self.bianchi, competenza=self.torno, livello="O",
+                                            in_lista=True)
+        with self.assertRaisesMessage(rq.RichiestaNonValida, "ha già la mansione a livello O"):
+            rq.crea(self.hr, tipo=R.TIPO_AGGIUNTA, persona_id=self.rossi, mansione_id=self.torno.pk, livello="U",
+                    altre_persone=[self.bianchi])
+
+    def test_sessione_con_righe_per_persona_e_chiusura_per_tutti(self):
+        s = svc.apri(self.hr, self._gruppo())
+        self.assertEqual(s.partecipanti.count(), 2)
+        self.assertEqual(s.righe.count(), 6)  # tre competenze per due persone
+        oggi = timezone.localdate()
+        for riga in s.righe.all():
+            if not riga.fatta:
+                svc.valuta(self.hr, riga, modalita="P", livello=riga.livello_richiesto,
+                           descrizione="Prova pratica", data_verifica=oggi)
+        s = svc.firma_approvatore(self.rdd, s)
+        s = svc.firma_persona(self.persona, s)
+        self.assertIn("Manca la firma", svc.motivo_non_chiude(self.hr, s))
+        svc.firma_persona(self.hr, s, su_carta=True, data_firma=oggi, persona_id=self.bianchi)
+        s = svc.chiudi(self.hr, s)
+        self.assertEqual(s.stato, S.STATO_POSITIVA)
+        for pid in (self.rossi, self.bianchi):
+            ab = rq.abilitazione(self.torno, pid)
+            self.assertEqual((ab.livello, ab.stato), ("U", AbilitazioneMacchina.STATO_ATTIVA))
+
+
+class GuidaERiepilogoTests(_Scenario):
+    """«Nuova richiesta» mostra il percorso previsto; chi approva ed è Qualità o HR apre la sessione nello stesso clic."""
+
+    def _come(self, attore):
+        self.client.force_login(attore.user)
+        return mock.patch("anagrafica.services.richieste.attore", return_value=attore)
+
+    def test_situazione_con_percorso_ore_e_fine_prevista(self):
+        mc.salva_competenza(self.torno, voce=self.v_misure, nome="Misure",
+                            percorso={"modalita": "A", "ore": "16", "giorni": "30"})
+        scelta = rq.situazione(self.hr, self.rossi, self.torno.pk)["scelta"]
+        per_nome = {c["nome"]: c["percorso"] for c in scelta["competenze"]}
+        self.assertEqual(per_nome["Misure"], "Apprendimento · 16 ore · entro 30 giorni")
+        self.assertEqual(scelta["ore_previste"], "16")
+        self.assertEqual(scelta["fine_prevista"], timezone.localdate() + timedelta(days=30))
+        with self._come(self.hr):
+            html = self.client.get(reverse("anagrafica:richiesta_nuova"),
+                                   {"persona": self.rossi, "mansione": self.torno.pk}).content.decode()
+        self.assertIn("16 ore previste", html)
+        self.assertIn("Apprendimento · 16 ore · entro 30 giorni", html)
+
+    def test_approva_e_apri_solo_per_chi_puo_entrambe(self):
+        richiesta = self._ram()
+        rdd_gestione = self._attore("rq_rdd_hr", self.verdi, sigle={"RDD"}, gestione=True)
+        with self._come(self.rdd):  # RDD senza gestione: approva, la sessione resta da aprire
+            self.assertNotContains(self.client.get(reverse("anagrafica:richiesta", args=[richiesta.pk])),
+                                   "Approva e apri la sessione")
+        with self._come(rdd_gestione):
+            self.assertContains(self.client.get(reverse("anagrafica:richiesta", args=[richiesta.pk])),
+                                "Approva e apri la sessione")
+            r = self.client.post(reverse("anagrafica:richiesta_decidi", args=[richiesta.pk]), {"azione": "approva_apri"})
+        s = S.objects.get(richiesta=richiesta)
+        self.assertRedirects(r, reverse("anagrafica:sessione", args=[s.pk]), fetch_redirect_response=False)
+
+    def test_approva_e_apri_da_chi_non_e_gestione_approva_soltanto(self):
+        richiesta = self._ram()
+        with self._come(self.rdd):
+            self.client.post(reverse("anagrafica:richiesta_decidi", args=[richiesta.pk]), {"azione": "approva_apri"})
+        richiesta.refresh_from_db()
+        self.assertEqual(richiesta.stato, R.STATO_APPROVATA)
+        self.assertFalse(S.objects.filter(richiesta=richiesta).exists())
+
+
+class PromemoriaTests(_Scenario):
+    """Promemoria giornaliero e voci in «Le mie attività»."""
+
+    def test_riga_oltre_la_fine_prevista_al_responsabile(self):
+        s = self._aperta()
+        riga = self._riga(s, self.v_misure)
+        Riga.objects.filter(pk=riga.pk).update(fine_prevista=timezone.localdate() - timedelta(days=1))
+        voci = svc.promemoria()
+        self.assertEqual([(v["tipo"], v["a"]) for v in voci], [("ritardo", {self.bianchi})])
+        self.assertIn("1 competenza oltre la fine prevista (Misure)", voci[0]["testo"])
+        # Due giorni dopo la scadenza non si ripete: torna dopo una settimana.
+        self.assertEqual(svc.promemoria(timezone.localdate() + timedelta(days=1)), [])
+        self.assertEqual(len(svc.promemoria(timezone.localdate() + timedelta(days=7))), 1)
+
+    def test_sessione_ferma_da_soglia_e_spenta_a_zero(self):
+        s = self._aperta()
+        tra_30 = timezone.localdate() + timedelta(days=30)
+        self.assertEqual(svc.promemoria(), [])
+        voci = svc.promemoria(tra_30)
+        self.assertEqual([(v["tipo"], v["sessione"].pk) for v in voci], [("ferma", s.pk)])
+        self.assertIn("ferma da 30 giorni", voci[0]["testo"])
+        self.assertEqual(svc.promemoria(tra_30 + timedelta(days=1)), [])
+        cfg = SkillMatrixConfig.get_instance()
+        cfg.sessione_ferma_giorni = 0
+        cfg.save()
+        self.assertEqual(svc.promemoria(tra_30), [])
+
+    def test_comando_in_prova_non_invia(self):
+        from io import StringIO
+
+        from django.core.management import call_command
+
+        s = self._aperta()
+        Riga.objects.filter(pk=self._riga(s, self.v_misure).pk).update(fine_prevista=timezone.localdate() - timedelta(days=1))
+        fuori = StringIO()
+        with mock.patch("anagrafica.views_richieste._notifica") as invia:
+            call_command("sessioni_formative_promemoria", "--dry-run", stdout=fuori)
+            invia.assert_not_called()
+            call_command("sessioni_formative_promemoria", stdout=fuori)
+            invia.assert_called_once()
+        self.assertIn("[ritardo]", fuori.getvalue())
+
+    def test_le_mie_attivita_e_da_approvare(self):
+        from django.test import RequestFactory
+
+        from dashboard import mie_attivita_fonti as fonti
+
+        richiesta = self._ram()
+        req = RequestFactory().get("/")
+        req.user = self.rdd.user
+        with mock.patch("anagrafica.services.richieste.attore", return_value=self.rdd):
+            voci = fonti._competenze(req)
+            self.assertEqual([(v["code"], v["status"]) for v in voci], [(richiesta.codice, "Da approvare")])
+            self.assertEqual(fonti.competenze_da_decidere(req), 1)
+        s = svc.apri(self.hr, rq.decidi(self.rdd, richiesta, approva=True))
+        req.user = self.capo.user
+        with mock.patch("anagrafica.services.richieste.attore", return_value=self.capo):
+            voci = fonti._competenze(req)
+            self.assertEqual([(v["code"], v["status"]) for v in voci], [(s.codice, "Da valutare")])
+            self.assertEqual(fonti.competenze_da_decidere(req), 0)  # valutare non è una decisione da approvare

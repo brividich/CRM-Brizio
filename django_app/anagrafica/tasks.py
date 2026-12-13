@@ -394,6 +394,18 @@ def run_mpq_avviso_qualifiche() -> dict:
         raise
 
 
+def run_sessioni_formative_promemoria() -> dict:
+    """Promemoria giornaliero: sessioni formative in ritardo o ferme (solo notifica in pagina)."""
+    from django.core.management import call_command
+
+    try:
+        call_command("sessioni_formative_promemoria", verbosity=0)
+        return {"ok": True}
+    except Exception:
+        logger.exception("run_sessioni_formative_promemoria: eccezione inattesa")
+        raise
+
+
 # ── Cartella attestati: lettura e caricamento a blocchi ──────────────────────
 # Ogni passaggio lavora circa 80 s (timeout del worker 120 s) e, se resta lavoro,
 # si rimette in coda da solo. Le righe già fatte non si rifanno: un passaggio

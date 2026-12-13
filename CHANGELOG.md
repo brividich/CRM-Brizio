@@ -9,6 +9,15 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Sessioni formative: percorso della mansione, formazione di gruppo, richiesta guidata, promemoria
+
+- Percorso formativo sulle «Competenze richieste» della mansione (`VoceMacchinaCatalogo.modalita_prevista`, `ore_previste`, `giorni_previsti`, `tutor_proposto`, mig anagrafica 0308; `mansionario_competenze.salva_competenza(percorso=…)`, `_mansionario_competenza_form.html`, colonna «Percorso formativo» in `mansionario_mansione.html`). All'apertura della sessione la fine prevista della riga nasce dai giorni del percorso (`sessioni.apri`); «Valuta» propone modalità, tutor e ore finché la riga non è assegnata (`sessione_dettaglio.html`). Import e struttura non toccano il percorso.
+- Formazione di gruppo anche per l'assegnazione di mansione (`richieste.crea`, `_applica`, `sessioni._righe_nuove`, `sessioni.chiudi`, `RichiestaCompetenze.TIPI_DI_GRUPPO`): una richiesta e una sessione, righe, firme e livelli per persona; la chiusura vale per tutti o per nessuno. Esclusa la formazione in ingresso (una matricola per persona). Gli avvisi di apertura, firma e chiusura vanno a ogni partecipante e al suo responsabile (`views_sessioni._persone_e_capi`).
+- «Nuova richiesta» guidata in quattro passi (`richiesta_nuova.html`); il pannello «Situazione» mostra per ogni competenza da colmare il percorso previsto, il totale delle ore e la fine prevista (`richieste.situazione`, `_richiesta_situazione.html`). «Approva e apri la sessione» in un clic per chi approva ed è anche Qualità o HR (`views_richieste.decidi`, azione `approva_apri`): stessi controlli di «Apri la sessione formativa»; nessuno approva la propria richiesta, come prima.
+- Promemoria giornaliero `sessioni_formative_promemoria` (07:35, `automazioni/schedules.py`, `anagrafica/tasks.py`, comando con `--dry-run`): righe oltre la fine prevista (il giorno dopo, poi ogni 7 giorni) e sessioni senza movimenti da N giorni, solo notifica in pagina a chi tocca (`sessioni.promemoria`, `sessioni.chi_tocca`). Soglia «Sessione formativa ferma (giorni)» nelle impostazioni Skill Matrix (`SkillMatrixConfig.sessione_ferma_giorni`, predefinito 30, 0 = spento, mig anagrafica 0309).
+- Richieste da approvare e sessioni da valutare, firmare o chiudere in «Le mie attività» → «Approvazioni e richieste» (`dashboard/mie_attivita_fonti._competenze`); richieste da approvare e sessioni da firmare nel pulsante «N da approvare» (`dashboard/da_approvare.py`).
+- Test: `anagrafica/tests_sessioni.py` (`PercorsoTests`, `GruppoSuMansioneTests`, `GuidaERiepilogoTests`, `PromemoriaTests`).
+
 ### Scheda professionale e sessioni formative: velocità, robustezza, collegamenti con Formazione e Qualifiche
 
 - Velocità: i permessi delle pagine di Anagrafica (HR, formazione, visite, documenti riservati) si calcolano una volta per richiesta HTTP (`views/_helpers.py`, `_una_volta_per_richiesta`): circa 30 letture in meno per pagina in test. Scheda professionale da 89 a 53 letture (`scheda_professionale.Dati`), sessione formativa da 81 a 41 (righe e partecipanti letti una volta). Test di guardia sul numero di letture.

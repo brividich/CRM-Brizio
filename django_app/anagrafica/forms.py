@@ -1910,7 +1910,7 @@ class SkillMatrixConfigForm(forms.ModelForm):
             "soglia_operativa", "includi_car_come_riserva", "regola_multivoce",
             "soglia_uomo_solo", "soglia_concentrazione", "soglia_mansioni_persona",
             "finestra_continuita_mesi", "preavviso_continuita_mesi",
-            "periodicita_refresh_mesi", "preavviso_refresh_giorni",
+            "periodicita_refresh_mesi", "preavviso_refresh_giorni", "sessione_ferma_giorni",
             "etichetta_i", "etichetta_l", "etichetta_u", "etichetta_o",
         ]
         widgets = {
@@ -1924,11 +1924,25 @@ class SkillMatrixConfigForm(forms.ModelForm):
             "preavviso_continuita_mesi": forms.NumberInput(attrs={"class": "ana-input", "min": 0}),
             "periodicita_refresh_mesi": forms.NumberInput(attrs={"class": "ana-input", "min": 0}),
             "preavviso_refresh_giorni": forms.NumberInput(attrs={"class": "ana-input", "min": 0}),
+            "sessione_ferma_giorni": forms.NumberInput(attrs={"class": "ana-input", "min": 0, "max": 365}),
             "etichetta_i": forms.TextInput(attrs={"class": "ana-input"}),
             "etichetta_l": forms.TextInput(attrs={"class": "ana-input"}),
             "etichetta_u": forms.TextInput(attrs={"class": "ana-input"}),
             "etichetta_o": forms.TextInput(attrs={"class": "ana-input"}),
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Campo arrivato dopo: una pagina o un invio che non lo porta lascia il valore com'è.
+        self.fields["sessione_ferma_giorni"].required = False
+
+    def clean_sessione_ferma_giorni(self):
+        v = self.cleaned_data.get("sessione_ferma_giorni")
+        if v is None:
+            return self.instance.sessione_ferma_giorni if self.instance.pk else 30
+        if v > 365:
+            raise forms.ValidationError("Al massimo 365 giorni; 0 spegne il promemoria.")
+        return v
 
     def clean_soglia_uomo_solo(self):
         v = self.cleaned_data.get("soglia_uomo_solo")

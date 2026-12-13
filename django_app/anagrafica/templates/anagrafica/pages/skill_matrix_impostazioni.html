@@ -129,6 +129,11 @@ body.theme-dark .ana-input{border-color:var(--border)}
           {{ form.preavviso_refresh_giorni }}
           {{ form.preavviso_refresh_giorni.errors }}
         </div>
+        <div class="skc-field">
+          <label for="{{ form.sessione_ferma_giorni.id_for_label }}" title="Sessione formativa aperta senza movimenti da questi giorni: promemoria a chi tocca. 0 = spento.">Sessione formativa ferma (giorni)</label>
+          {{ form.sessione_ferma_giorni }}
+          {{ form.sessione_ferma_giorni.errors }}
+        </div>
       </div>
 
       <div class="skc-card">

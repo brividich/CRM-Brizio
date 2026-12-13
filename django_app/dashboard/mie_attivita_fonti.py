@@ -157,6 +157,40 @@ def _spostamenti(request) -> list[dict]:
     return out
 
 
+def _competenze(request) -> list[dict]:
+    """Anagrafica: richieste di mansione o competenza da approvare e sessioni formative che aspettano
+    l'utente (valutare, firmare, chiudere), con la fine prevista. Stesso elenco di «Da fare»."""
+    from anagrafica.services import richieste as rq
+    from anagrafica.services import sessioni
+
+    a = rq.attore(request)
+    out = []
+    for x in rq.da_fare(a)["da_approvare"][:MAX_PER_FONTE]:
+        r = x["richiesta"]
+        out.append({"code": r.codice, "title": _meta(r.get_tipo_display(), r.oggetto), "meta": x["persona"],
+                    "status": "Da approvare", "due": None, "url": _url("anagrafica:richiesta", r.pk)})
+    sf = sessioni.da_fare(a)
+    for chiave, stato in (("da_valutare", "Da valutare"), ("da_firmare", "Da firmare"),
+                          ("da_firmare_io", "Da firmare"), ("da_chiudere", "Da chiudere")):
+        for x in sf[chiave][:MAX_PER_FONTE]:
+            s = x["sessione"]
+            out.append({"code": s.codice, "title": _meta("Sessione formativa", s.richiesta.oggetto), "meta": x["persona"],
+                        "status": stato + (" · in ritardo" if x.get("in_ritardo") else ""),
+                        "due": x.get("fine_prevista"), "url": _url("anagrafica:sessione", s.pk)})
+    return out
+
+
+def competenze_da_decidere(request) -> int:
+    """Quante decisioni delle competenze aspettano proprio questo utente: richieste da approvare e
+    sessioni da firmare (per ruolo o come partecipante). Aprire e chiudere restano in «Da fare»."""
+    from anagrafica.services import richieste as rq
+    from anagrafica.services import sessioni
+
+    a = rq.attore(request)
+    sf = sessioni.da_fare(a)
+    return len(rq.da_fare(a)["da_approvare"]) + len(sf["da_firmare"]) + len(sf["da_firmare_io"])
+
+
 def _segnalazioni_modifica(request) -> list[dict]:
     """CN-SGI: segnalazioni di modifica dei documenti ancora da chiudere, per chi le gestisce
     (stessi destinatari dell'avviso) e può aprire l'elenco. Quelle prese in carico da un altro
@@ -231,6 +265,7 @@ def approvazioni(request) -> list[dict]:
             + _sicura("approvazioni automazioni", _approvazioni_automazioni, request)
             + _sicura("richieste di visita", _richieste_visita, request)
             + _sicura("spostamenti KICK-OFF", _spostamenti, request)
+            + _sicura("competenze e sessioni formative", _competenze, request)
             + _sicura("segnalazioni di modifica", _segnalazioni_modifica, request)
             + _sicura("rilevazioni di sicurezza", _incidenti, request))
 

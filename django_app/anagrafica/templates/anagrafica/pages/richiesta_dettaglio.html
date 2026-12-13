@@ -33,6 +33,7 @@
       <input type="text" name="nota" maxlength="500" placeholder="Nota (obbligatoria per respingere)" aria-label="Nota della decisione">
       <button type="submit" class="rq-btn" name="azione" value="respingi">Respingi</button>
       <button type="submit" class="rq-btn rq-btn-p" name="azione" value="approva">Approva</button>
+      {% if puo_approva_apri %}<button type="submit" class="rq-btn" name="azione" value="approva_apri" title="Approva e apre subito la sessione formativa, con una riga per ogni competenza">Approva e apri la sessione</button>{% endif %}
     </form>
     {% else %}
     <div><b>Tocca a {{ sigla }}: approvare o respingere la richiesta.</b><p>{{ motivo_non_decide }}</p></div>
