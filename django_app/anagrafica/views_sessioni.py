@@ -59,6 +59,12 @@ def _capo(persona_id: int) -> int | None:
         return None
 
 
+def _persone_e_capi(richiesta) -> set:
+    """Chi avvisare: ogni persona della richiesta (anche di gruppo) e il suo responsabile."""
+    persone = set(richiesta.persone_ids)
+    return persone | {_capo(p) for p in persone}
+
+
 def _scheda(s, riga: dict) -> dict:
     r = s.richiesta
     linea = r.tipo == R.TIPO_LINEA
@@ -189,8 +195,7 @@ def _esegui(request, s, azione, messaggio: str, *, log: str, notifica: str = "")
         return redirect(url)
     log_action(request, log, MODULE, {"sessione": s.codice, "stato": s.stato}, oggetto=s)
     if notifica:
-        persona = s.richiesta.legacy_anagrafica_id
-        _notifica({persona, _capo(persona)} - {rq.attore(request).legacy_id}, f"{s.codice}: {notifica}", url)
+        _notifica(_persone_e_capi(s.richiesta) - {rq.attore(request).legacy_id}, f"{s.codice}: {notifica}", url)
     messages.success(request, messaggio)
     return redirect(url)
 
@@ -210,8 +215,7 @@ def apri(request, richiesta_pk: int):
     log_action(request, "sessione_formativa_aperta", MODULE, {"sessione": s.codice, "richiesta": richiesta.codice},
                oggetto=s)
     url = reverse("anagrafica:sessione", args=[s.pk])
-    persona = richiesta.legacy_anagrafica_id
-    _notifica({persona, _capo(persona)} - {a.legacy_id}, f"{s.codice}: sessione formativa aperta.", url)
+    _notifica(_persone_e_capi(richiesta) - {a.legacy_id}, f"{s.codice}: sessione formativa aperta.", url)
     messages.success(request, f"Sessione {s.codice} aperta.")
     return redirect(url)
 

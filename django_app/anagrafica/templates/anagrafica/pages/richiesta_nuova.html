@@ -83,8 +83,8 @@ body.theme-dark .rq-sit-m { background:var(--surface-alt,#0f1b2d); border-color:
           {% for m in mansioni %}<option value="{{ m.id }}"{% if dati.mansione == m.id %} selected{% endif %}>{{ m.nome }}{% if m.reparto %} · {{ m.reparto }}{% endif %}</option>{% endfor %}
         </select>
       </div>
-      <div data-rq-per="competenza">
-        <label>Altre persone (facoltativo, per un corso collettivo):</label>
+      <div data-rq-per="gruppo">
+        <label>Altre persone (facoltativo, per una formazione di gruppo):</label>
         <input type="search" class="rq-cerca-persone" placeholder="Cerca una persona…" aria-label="Cerca tra le altre persone" data-rq-cerca-altre>
         <div class="rq-altre" data-fm-table-skip="1">
           {% for p in persone %}<label data-rq-altra="{{ p.nome|lower }}"><input type="checkbox" name="altre_persone" value="{{ p.id }}"{% if p.id in dati.altre %} checked{% endif %}> {{ p.nome }}</label>{% endfor %}
@@ -134,6 +134,7 @@ body.theme-dark .rq-sit-m { background:var(--surface-alt,#0f1b2d); border-color:
     var mansione = !tipo || suMansione.indexOf(tipo) !== -1;
     mostra('mansione', mansione);
     mostra('competenza', !!tipo && !mansione);
+    mostra('gruppo', !tipo || tipo === 'aggiunta' || tipo === 'competenza');
     mostra('livello', senzaLivello.indexOf(tipo) === -1);
     mostra('motivo-obbligatorio', senzaLivello.indexOf(tipo) !== -1);
   }

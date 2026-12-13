@@ -312,9 +312,9 @@ class GruppoEStampeTests(_Scenario):
         with self.assertRaisesMessage(rq.RichiestaNonValida, "già una richiesta aperta uguale"):
             rq.crea(self.hr, tipo=R.TIPO_COMPETENZA, persona_id=self.verdi, competenza_id=self.disegno.pk, livello="U",
                     altre_persone=[self.bianchi])
-        with self.assertRaisesMessage(rq.RichiestaNonValida, "solo per una richiesta di competenza"):
-            rq.crea(self.hr, tipo=R.TIPO_AGGIUNTA, persona_id=self.rossi, mansione_id=self.fresa.pk, livello="O",
-                    altre_persone=[self.bianchi])
+        with self.assertRaisesMessage(rq.RichiestaNonValida, "solo per un'assegnazione di mansione o una competenza"):
+            rq.crea(self.capo, tipo=R.TIPO_SOSPENSIONE, persona_id=self.rossi, mansione_id=self.fresa.pk,
+                    motivazione="Fuori reparto", altre_persone=[self.bianchi])
         # Il responsabile di Rossi vede la richiesta anche se nel gruppo c'è chi non è del suo team.
         self.assertTrue(rq.puo_vedere(self.capo, r))
         s = svc.apri(self.hr, r)
@@ -766,3 +766,47 @@ class PercorsoTests(_Scenario):
         with mock.patch("anagrafica.services.richieste.attore", return_value=self.capo):
             html = self.client.get(reverse("anagrafica:sessione", args=[s.pk])).content.decode()
         self.assertNotIn('data-p-modo="A"', html)
+
+
+class GruppoSuMansioneTests(_Scenario):
+    """Assegnazione di mansione a più persone: una richiesta, una sessione, righe e livelli per ciascuno."""
+
+    def _gruppo(self):
+        r = rq.crea(self.hr, tipo=R.TIPO_AGGIUNTA, persona_id=self.rossi, mansione_id=self.torno.pk, livello="U",
+                    altre_persone=[self.bianchi])
+        return rq.decidi(self.rdd, r, approva=True)
+
+    def test_approvazione_mette_in_formazione_ogni_persona(self):
+        r = self._gruppo()
+        self.assertEqual(r.persone_ids, [self.rossi, self.bianchi])
+        for pid in (self.rossi, self.bianchi):
+            self.assertEqual(rq.abilitazione(self.torno, pid).livello, "I")
+
+    def test_ingresso_e_chi_ha_gia_la_mansione_restano_fuori(self):
+        with self.assertRaisesMessage(rq.RichiestaNonValida, "una persona alla volta"):
+            rq.crea(self.hr, tipo=R.TIPO_AGGIUNTA, persona_id=self.rossi, mansione_id=self.torno.pk, livello="U",
+                    altre_persone=[self.bianchi], onboarding=True, inquadramento=R.INQ_OPERATORE)
+        AbilitazioneMacchina.objects.create(legacy_anagrafica_id=self.bianchi, competenza=self.torno, livello="O",
+                                            in_lista=True)
+        with self.assertRaisesMessage(rq.RichiestaNonValida, "ha già la mansione a livello O"):
+            rq.crea(self.hr, tipo=R.TIPO_AGGIUNTA, persona_id=self.rossi, mansione_id=self.torno.pk, livello="U",
+                    altre_persone=[self.bianchi])
+
+    def test_sessione_con_righe_per_persona_e_chiusura_per_tutti(self):
+        s = svc.apri(self.hr, self._gruppo())
+        self.assertEqual(s.partecipanti.count(), 2)
+        self.assertEqual(s.righe.count(), 6)  # tre competenze per due persone
+        oggi = timezone.localdate()
+        for riga in s.righe.all():
+            if not riga.fatta:
+                svc.valuta(self.hr, riga, modalita="P", livello=riga.livello_richiesto,
+                           descrizione="Prova pratica", data_verifica=oggi)
+        s = svc.firma_approvatore(self.rdd, s)
+        s = svc.firma_persona(self.persona, s)
+        self.assertIn("Manca la firma", svc.motivo_non_chiude(self.hr, s))
+        svc.firma_persona(self.hr, s, su_carta=True, data_firma=oggi, persona_id=self.bianchi)
+        s = svc.chiudi(self.hr, s)
+        self.assertEqual(s.stato, S.STATO_POSITIVA)
+        for pid in (self.rossi, self.bianchi):
+            ab = rq.abilitazione(self.torno, pid)
+            self.assertEqual((ab.livello, ab.stato), ("U", AbilitazioneMacchina.STATO_ATTIVA))

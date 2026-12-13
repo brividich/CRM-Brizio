@@ -122,17 +122,20 @@ def _righe_nuove(richiesta: R) -> list[dict]:
             out.append({"persona": pid, "catalogo_id": c.pk, "competenza_nome": c.nome[:150],
                         "livello_richiesto": richiesta.livello, "livello_oggi": oggi, "area_id": None})
         return out
-    noti = competenze_catalogo.livelli_noti(persona)
     mansione = richiesta.mansione
-    ab = rq.abilitazione(mansione, persona)
-    suoi = {v.voce_id: v.livello for v in ab.voci.all()} if ab is not None else {}
+    voci = list(mc.competenze(mansione))
     out = []
-    for voce in mc.competenze(mansione):
-        oggi = suoi.get(voce.pk) or ""
-        if not oggi and voce.catalogo_id:
-            oggi = (noti.get(voce.catalogo_id) or {}).get("livello", "")
-        out.append({"persona": persona, "voce": voce, "catalogo_id": voce.catalogo_id, "competenza_nome": voce.nome[:150],
-                    "livello_richiesto": voce.livello_minimo, "livello_oggi": oggi or "", "area_id": mansione.area_id})
+    for persona in richiesta.persone_ids:  # in gruppo: le stesse competenze per ogni persona
+        noti = competenze_catalogo.livelli_noti(persona)
+        ab = rq.abilitazione(mansione, persona)
+        suoi = {v.voce_id: v.livello for v in ab.voci.all()} if ab is not None else {}
+        for voce in voci:
+            oggi = suoi.get(voce.pk) or ""
+            if not oggi and voce.catalogo_id:
+                oggi = (noti.get(voce.catalogo_id) or {}).get("livello", "")
+            out.append({"persona": persona, "voce": voce, "catalogo_id": voce.catalogo_id,
+                        "competenza_nome": voce.nome[:150], "livello_richiesto": voce.livello_minimo,
+                        "livello_oggi": oggi or "", "area_id": mansione.area_id})
     return out
 
 
@@ -880,20 +883,30 @@ def chiudi(a, sessione: S) -> S:
     for riga in sessione.righe.all():
         storia += _applica_competenza(a, riga, per_persona.get(riga.legacy_anagrafica_id, []))
     if richiesta.tipo == R.TIPO_AGGIUNTA:
-        ab = rq.abilitazione(richiesta.mansione, persona)
-        if ab is None:
-            raise SessioneNonValida("La persona non ha più la mansione in skill matrix: apri una nuova richiesta.")
-        prima = ab.livello
-        if not _basta(prima, richiesta.livello) or ab.stato != AbilitazioneMacchina.STATO_ATTIVA:
+        persone = richiesta.persone_ids
+        nomi = struttura_vista._nomi(persone) if len(persone) > 1 else {}
+        da_alzare = []
+        for pid in persone:  # prima il controllo su tutti: una sessione di gruppo si chiude per tutti o per nessuno
+            ab = rq.abilitazione(richiesta.mansione, pid)
+            if ab is None:
+                chi = nomi.get(pid) or "La persona"
+                raise SessioneNonValida(f"{chi} non ha più la mansione in skill matrix: apri una nuova richiesta.")
+            da_alzare.append((pid, ab))
+        for pid, ab in da_alzare:
+            prima = ab.livello
+            if _basta(prima, richiesta.livello) and ab.stato == AbilitazioneMacchina.STATO_ATTIVA:
+                continue
             ab.livello, ab.stato = richiesta.livello, AbilitazioneMacchina.STATO_ATTIVA
             ab.save(update_fields=["livello", "stato", "updated_at"])
             AbilitazioneMacchinaStorico.objects.create(
-                legacy_anagrafica_id=persona, asset_id=ab.asset_id, competenza_id=ab.competenza_id,
+                legacy_anagrafica_id=pid, asset_id=ab.asset_id, competenza_id=ab.competenza_id,
                 livello=ab.livello, data_rilevazione=timezone.localdate(),
                 fonte=AbilitazioneMacchinaStorico.FONTE_MANUALE,
                 note=f"Sessione {sessione.codice} chiusa (richiesta {richiesta.codice})"[:255])
-            storia.append(f"Mansione {richiesta.mansione.nome}: {prima or '—'} → {ab.livello}")
-            rq._evento(richiesta, a, "Skill matrix: livello della mansione", prima=prima or "—", dopo=ab.livello)
+            di_chi = f" ({nomi[pid]})" if nomi.get(pid) else ""
+            storia.append(f"Mansione {richiesta.mansione.nome}{di_chi}: {prima or '—'} → {ab.livello}")
+            rq._evento(richiesta, a, "Skill matrix: livello della mansione", prima=prima or "—", dopo=ab.livello,
+                       nota=nomi.get(pid, ""))
     if richiesta.onboarding:
         storia.append(_assegna_matricola(richiesta))
     adesso = timezone.now()
