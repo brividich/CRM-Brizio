@@ -487,6 +487,10 @@ def _load_dipendenti_attivi_list() -> list[dict]:
     where_parts = ["COALESCE(nome, '') <> ''", "COALESCE(cognome, '') <> ''"]
     if "attivo" in cols:
         where_parts.append("attivo = 1")
+    if "matricola" in cols:
+        from anagrafica.services.esterni import sql_con_matricola
+
+        where_parts.append(sql_con_matricola())  # solo dipendenti CN: i collaboratori esterni non hanno assenze
     rows = _fetch_all_dict(
         f"SELECT {_quoted_columns(['id', 'nome', 'cognome'])} FROM anagrafica_dipendenti "
         f"WHERE {' AND '.join(where_parts)} ORDER BY cognome, nome"

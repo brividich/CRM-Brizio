@@ -1,0 +1,129 @@
+{% extends "core/base.html" %}
+{% load static %}
+{% load anagrafica_extras %}
+
+{% block title %}Collaboratori esterni | Anagrafica HR{% endblock %}
+
+{% block extra_head %}
+{% include "anagrafica/components/_hr_restyle.html" %}
+<link rel="stylesheet" href="{% static 'anagrafica/css/formazione_design.css' %}?v=16">
+<style>
+/* collaboratori_esterni_list — elementi specifici di pagina */
+.hr-search-bar { display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end;
+  background:#fff; border:1px solid #e2e8f0; border-radius:1rem; padding:14px 16px;
+  box-shadow:0 1px 2px rgba(15,23,42,.04); }
+.hr-field { display:flex; flex-direction:column; gap:4px; flex:1; min-width:160px; }
+.hr-field label { font-size:11px; font-weight:700; color:#64748b; text-transform:uppercase; letter-spacing:.05em; }
+.hr-input { border:1px solid #e2e8f0; border-radius:.6rem; padding:8px 12px; font-size:13px;
+  color:#0f172a; background:#f8fafc; outline:none; width:100%; box-sizing:border-box; }
+.hr-input:focus { border-color:#1f87cd; background:#fff; }
+.hr-notice { background:#fffbeb; border:1px solid #fde68a; border-radius:.7rem;
+  padding:10px 14px; font-size:13px; color:#92400e; }
+.hr-avatar { width:32px; height:32px; border-radius:50%; background:#e2e8f0; border:1px solid #cbd5e1;
+  display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; overflow:hidden; position:relative; }
+.hr-avatar-img { width:100%; height:100%; object-fit:cover; display:block; }
+.hr-avatar-fb::before { content:""; position:absolute; top:7px; left:10px; width:10px; height:10px;
+  border-radius:50%; background:#94a3b8; }
+.hr-avatar-fb::after { content:""; position:absolute; left:7px; bottom:5px; width:16px; height:10px;
+  border-radius:10px 10px 6px 6px; background:#94a3b8; }
+.hr-name-cell { display:flex; align-items:center; gap:10px; }
+.hr-pag { display:flex; align-items:center; justify-content:center; gap:8px; padding:14px; }
+.hr-pag span { font-size:13px; color:#64748b; }
+body.theme-dark .hr-search-bar { background:var(--surface); border-color:var(--border); }
+body.theme-dark .hr-field label { color:var(--text-light); }
+body.theme-dark .hr-input { background:var(--surface-alt); border-color:var(--border); color:var(--text); }
+body.theme-dark .hr-notice { background:rgba(146,64,14,.15); border-color:rgba(253,230,138,.3); color:#fde68a; }
+body.theme-dark .hr-pag span { color:var(--text-light); }
+  
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .hr-input:focus{background:var(--surface)}
+body.theme-dark .hr-avatar{background:var(--surface-alt,#0f1b2d);border-color:var(--border)}
+</style>
+{% endblock %}
+
+{% block subnav %}{% include "anagrafica/components/subnav.html" %}{% endblock %}
+
+{% block content %}
+{% include "anagrafica/components/_fm_icons.html" %}
+<div class="hr-shell">
+
+  <div class="hr-pagehead">
+    <div>
+      <div class="hr-pagehead-eyebrow">Anagrafica personale</div>
+      <h2 class="hr-pagehead-title">Collaboratori esterni</h2>
+      <p class="hr-pagehead-desc">Persone in anagrafica senza matricola (amministratore delegato, RSPP esterno, consulenti): non sono tra i dipendenti né nei conteggi dell'organico, ma hanno scheda, formazione, scadenze e visite.</p>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <a class="hr-btn hr-btn-outline" href="{% url 'anagrafica:dipendenti_list' %}">← Dipendenti</a>
+      {% include "anagrafica/partials/_guida_persone_link.html" with ancora="elenco" classe="hr-btn hr-btn-ghost" %}
+    </div>
+  </div>
+
+  {% include "anagrafica/components/flash_messages.html" %}
+
+  <form method="get" class="hr-search-bar">
+    <div class="hr-field">
+      <label>Cerca</label>
+      <input class="hr-input" type="text" name="q" value="{{ q }}" placeholder="Nome, cognome, username o reparto...">
+    </div>
+    <div style="display:flex;gap:8px;padding-top:20px;">
+      <button class="hr-btn hr-btn-primary" type="submit">Filtra</button>
+      <a class="hr-btn hr-btn-ghost" href="{% url 'anagrafica:collaboratori_esterni_list' %}">Reset</a>
+    </div>
+    <div style="display:flex;gap:8px;padding-top:20px;margin-left:auto;">
+      {% include "anagrafica/partials/_export_buttons.html" with export_key="collaboratori_esterni" %}
+    </div>
+  </form>
+
+  <div class="hr-card">
+    <div class="hr-card-head">
+      <div class="hr-card-title">{{ righe|length }} collaborator{{ righe|length|pluralize:"e,i" }} estern{{ righe|length|pluralize:"o,i" }}{% if q %} (filtrati){% endif %}</div>
+    </div>
+    <div style="overflow-x:auto;">
+      <table class="hr-table" data-table-id="anagrafica.collaboratori_esterni.list">
+        <thead>
+          <tr>
+            <th data-col="persona" data-col-label="Persona" data-col-type="text" data-col-sortable="1" data-col-filterable="1" data-col-locked="1">Persona</th>
+            <th data-col="ruolo" data-col-label="Ruolo" data-col-type="text" data-col-sortable="1" data-col-filterable="1">Ruolo</th>
+            <th data-col="reparto" data-col-label="Reparto" data-col-type="text" data-col-sortable="1" data-col-filterable="1">Reparto</th>
+            <th data-col="username" data-col-label="Username" data-col-type="text" data-col-sortable="1" data-col-filterable="1">Username</th>
+            <th data-col="account" data-col-label="Account portale" data-col-type="text" data-col-sortable="1" data-col-filterable="1">Account portale</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for dip in righe %}
+          <tr>
+            <td data-sort-value="{% nominativo_sort dip %}">
+              <div class="hr-name-cell">
+                <div class="hr-avatar{% if not dip.foto_url %} hr-avatar-fb{% endif %}" aria-hidden="true">
+                  {% if dip.foto_url %}<img class="hr-avatar-img" src="{{ dip.foto_url }}" alt="" loading="lazy" decoding="async">{% endif %}
+                </div>
+                <div style="font-weight:700;color:#0f172a;">{% nominativo dip %}</div>
+              </div>
+            </td>
+            <td>
+              {% if dip.ruoli %}{% for r in dip.ruoli %}<span class="hr-pill {% if r.principale %}blue{% else %}neutral{% endif %}">{{ r.nome }}</span> {% endfor %}
+              {% else %}{{ dip.ruolo_aziendale|default:"-" }}{% endif %}
+            </td>
+            <td>{{ dip.reparto|default:"-" }}</td>
+            <td><span class="hr-pill neutral">{{ dip.aliasusername|default:"-" }}</span></td>
+            <td>{% if dip.has_account %}<span class="hr-pill ok">Sì</span>{% else %}<span class="hr-pill neutral">No</span>{% endif %}</td>
+            <td>
+              {% if dip.legacy_id %}<a class="hr-btn hr-btn-outline hr-btn-sm" href="{% url 'anagrafica:dipendente_detail' dip.legacy_id %}" title="Scheda della persona">👤 Scheda</a>{% endif %}
+            </td>
+          </tr>
+          {% empty %}
+          <tr data-empty-row="1"><td colspan="6" class="hr-empty">Nessun collaboratore esterno: tutte le persone in forza hanno una matricola.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="hr-notice">
+    Diventa collaboratore esterno chi non ha una matricola nella scheda. Per riportare una persona tra i dipendenti basta indicarle la matricola.
+  </div>
+
+</div>
+{% endblock %}

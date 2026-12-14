@@ -9,6 +9,14 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Anagrafica: «Dipendenti» solo con matricola, collaboratori esterni a parte
+- Criterio unico `anagrafica/services/esterni.py`: dipendente CN = ha una matricola (anche DIR e somministrati); senza matricola = collaboratore esterno (CEO, RSPP esterno, consulenti).
+- Nuova pagina «Collaboratori esterni» (`/anagrafica/collaboratori-esterni/`, `views/dipendenti.py` `collaboratori_esterni_list`, template `collaboratori_esterni_list.html`, export `collaboratori_esterni` in `exports_persone.py`, migrazione `anagrafica 0313` per permesso e voce di menu) e riquadro «Collaboratori esterni» nell'elenco dipendenti.
+- Fuori dagli esterni: elenco ed export dipendenti (`_dipendenti_base_rows`, `build_dipendenti_rows` con `includi_esterni`), report dipendenti, conteggi per mansione (`views/struttura.py`, `views/configurazione.py`), organico (`services/conteggi_organico.py`), Reportistica (`reportistica/dati.py` `Dipendente.esterno`), carico mansioni e prospetto (`services/carico_mansioni.py`, `services/prospetto_struttura.py`), monte ore CCNL (`services/formazione_ccnl.py`), tendine assenze (`assenze/views/_helpers.py`, `assenze/hr.py`) e certificazione presenza (`assenze/views/richieste.py`), contesto AI anagrafica (`ai_assistant/tools.py`, esterni solo se chiesti).
+- Interruttore `ANAGRAFICA_ESTERNI_SENZA_MATRICOLA` (`config/settings/base.py`, acceso; spento in `config/settings/test.py` perché le fixture inseriscono persone senza matricola, riacceso nei test dei collaboratori esterni). Test `anagrafica/tests_kpi_link_persone.py` aggiornato al nuovo parametro.
+- Gli esterni restano cercabili (Ctrl+K, `services/ricerca_sezioni.py`) e in formazione, scadenze, visite, DPI, organigramma e timbri.
+- Guida «Persone e account», Centro guide (`core/guide_moduli/contenuti/anagrafica.py`), scheda `docs/moduli/anagrafica.md`; test `anagrafica/tests_collaboratori_esterni.py`.
+
 ### Formazione: corsi di aggiornamento, esonero, corsi archiviati, date degli attestati, qualifiche «non più da rinnovare»
 - Corso «Aggiornamento del corso» (`TrainingCourse.rinnova`, migrazione `anagrafica 0311`, campo nella pagina «Modifica corso»): l'aggiornamento rinnova il corso base, il completamento dell'uno vale per l'altro e l'obbligo è uno solo, sul corso base. `services/corsi_famiglia.py`; letto da `services/requisiti.py` (obblighi e ultimi completamenti) e `services/formazione_completamento.py` (scheda corso, Skill Matrix, Mansionario, Attestati sicurezza).
 - Esonero: l'ultima assegnazione «Esonerato» toglie l'obbligo del corso (prima l'esonerato restava «mai frequentato»); `TrainingAssignment` ricalcola le scadenze della persona (`segnali_scadenze.py`, che osserva anche `stato` e `rinnova` dei corsi).

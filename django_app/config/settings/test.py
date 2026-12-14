@@ -79,6 +79,9 @@ PASSWORD_HASHERS = [
 # the repo root, so the release baseline is declared explicitly.
 TEST_RUNNER = "config.test_runner.NovicromDiscoverRunner"
 DEFAULT_TEST_LABELS = ("core", "tasks", "attrezzature")
+# Le fixture inseriscono persone senza matricola: nei test sono dipendenti, salvo
+# i test dei collaboratori esterni che riaccendono il criterio con override_settings.
+ANAGRAFICA_ESTERNI_SENZA_MATRICOLA = False
 
 # Calendario unico (core.calendario_it): niente cache in memoria nei test, ogni test ha i suoi dati.
 CALENDARIO_CACHE_SECONDI = 0

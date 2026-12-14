@@ -594,7 +594,7 @@ def index(request):
 # Dipendenti (sola lettura — dati da legacy SQL Server)
 # ---------------------------------------------------------------------------
 
-def _dipendenti_base_rows() -> list[dict]:
+def _dipendenti_base_rows(*, includi_esterni: bool = False) -> list[dict]:
     """Righe dell'anagrafica in forza (legacy, deduplicate), pre-filtro.
 
     Esclude i rapporti cessati e risolve il reparto dalla **fonte unica
@@ -613,6 +613,12 @@ def _dipendenti_base_rows() -> list[dict]:
     # mai in questa lista: hanno una vista dedicata `ex_dipendenti_list`.
     cessati_ids = _helpers._cessati_legacy_ids()
     rows = [row for row in rows if int(row.get("id") or 0) not in cessati_ids]
+    # Dipendenti CN = con matricola. I collaboratori esterni (senza matricola)
+    # hanno la loro pagina ``collaboratori_esterni_list`` (vedi services.esterni).
+    if not includi_esterni:
+        from ..services.esterni import solo_dipendenti
+
+        rows = solo_dipendenti(rows)
 
     # Reparto/area CANONICI (precedenza sul testo legacy stantio).
     enrich_rows_reparto_canonico(rows)
@@ -750,6 +756,7 @@ def build_dipendenti_rows(
     *,
     apply_filters: bool = True,
     base_rows: list[dict] | None = None,
+    includi_esterni: bool = False,
 ) -> list[dict]:
     """Righe dell'elenco dipendenti (legacy + fallback reparto), filtrate e ordinate.
 
@@ -760,7 +767,7 @@ def build_dipendenti_rows(
     secondo fetch legacy; l'export, che non ha già una base, lascia che
     l'helper la calcoli da sé.
     """
-    rows = base_rows if base_rows is not None else _dipendenti_base_rows()
+    rows = base_rows if base_rows is not None else _dipendenti_base_rows(includi_esterni=includi_esterni)
     if _helpers._ruoli_attivi():
         # Ruoli: elenco ed export mostrano solo le schede visibili (propri / team / tutti).
         visibili = _schede_visibili(request)
@@ -983,6 +990,7 @@ def dipendenti_list(request):
     aree_sezione = sezioni_c.aree_visibili(request, [
         sezioni_c.Area("anagrafica:dipendente_create", "Nuovo dipendente", "Scheda vuota", icona="i-plus"),
         sezioni_c.Area("anagrafica:ex_dipendenti_list", "Ex dipendenti", "Rapporti cessati", icona="i-clock"),
+        sezioni_c.Area("anagrafica:collaboratori_esterni_list", "Collaboratori esterni", "Senza matricola: CEO, RSPP, consulenti", icona="i-users"),
         sezioni_c.Area("anagrafica:documenti_list", "Documenti", "Tutti i documenti HR", icona="i-doc"),
         sezioni_c.Area("anagrafica:organigramma", "Organigramma", "Albero e diagramma", icona="i-users"),
         sezioni_c.Area("anagrafica:aree_list", "Reparti", "Catalogo e capireparto", icona="i-building"),
@@ -1019,6 +1027,8 @@ def dipendenti_list(request):
             1 for row in fetch_anagrafica_rows(deduplicate=True)
             if int(row.get("id") or 0) in cessati_ids
         ) if cessati_ids else 0,
+        # Stesso insieme della pagina ``collaboratori_esterni_list``.
+        "n_esterni": len(_collaboratori_esterni_rows(request)),
         "vista": vista,
         "viste": viste_elenco.viste_per_utente(request),
         "colonne": colonne,
@@ -1103,6 +1113,67 @@ def ex_dipendenti_list(request):
         "page_obj": page,
         "q": q,
         "n_ex": len(cessati_ids),
+    })
+
+
+# ---------------------------------------------------------------------------
+# Collaboratori esterni — persone in forza senza matricola (CEO, RSPP, consulenti)
+# ---------------------------------------------------------------------------
+
+def _collaboratori_esterni_rows(request, *, q: str = "") -> list[dict]:
+    """Righe in forza senza matricola, nell'ambito del ruolo, ordinate (fonte unica di pagina, KPI ed export)."""
+    from ..services.esterni import solo_esterni
+
+    rows = solo_esterni(_dipendenti_base_rows(includi_esterni=True))
+    if _helpers._ruoli_attivi():
+        visibili = _schede_visibili(request)
+        if visibili is not None:
+            rows = [r for r in rows if int(r.get("id") or 0) in visibili]
+    if q:
+        q_norm = q.casefold()
+        rows = [
+            row for row in rows
+            if any(
+                q_norm in str(row.get(field) or "").strip().casefold()
+                for field in ("nome", "cognome", "aliasusername", "reparto")
+                if str(row.get(field) or "").strip()
+            )
+        ]
+    return _sort_dipendenti_rows(list(rows))
+
+
+@login_required
+def collaboratori_esterni_list(request):
+    """Collaboratori esterni: persone in anagrafica senza matricola.
+
+    Non sono dipendenti CN (l'elenco «Dipendenti» mostra solo chi ha una
+    matricola) e non entrano nei conteggi dell'organico, ma hanno la scheda
+    completa: formazione, scadenze, visite, documenti e account.
+    """
+    ensure_anagrafica_schema()
+    q = request.GET.get("q", "").strip()
+    rows = _collaboratori_esterni_rows(request, q=q)
+    ids = [int(r.get("id") or 0) for r in rows]
+    az_map = {
+        obj.legacy_anagrafica_id: obj
+        for obj in DipendenteAnagraficaAziendale.objects.filter(legacy_anagrafica_id__in=ids)
+    }
+    civile_map = {
+        int(obj.legacy_anagrafica_id): obj
+        for obj in DipendenteAnagraficaCivile.objects.filter(legacy_anagrafica_id__in=ids).only("legacy_anagrafica_id", "foto")
+    }
+    ruoli_map = ruoli_ricoperti_map(ids)
+    for row in rows:
+        legacy_id = int(row.get("id") or 0)
+        az = az_map.get(legacy_id)
+        row["legacy_id"] = legacy_id
+        row["foto_url"] = _foto_dipendente_url(civile_map.get(legacy_id), legacy_id, miniatura=True)
+        row["ruolo_aziendale"] = getattr(az, "ruolo_aziendale", "") or ""
+        row["ruoli"] = ruoli_map.get(legacy_id, [])
+        row["has_account"] = int(row.get("utente_id") or 0) > 0
+    return render(request, "anagrafica/pages/collaboratori_esterni_list.html", {
+        "righe": rows,
+        "q": q,
     })
 
 
@@ -5146,8 +5217,9 @@ def dipendenti_report(request):
     consenso_filter = request.GET.get("consenso_privacy", "").strip()
     cat_protetta_filter = request.GET.get("categoria_protetta", "").strip()
 
-    # Parte da tutti i dipendenti legacy
-    all_rows = fetch_anagrafica_rows(deduplicate=True)
+    # Parte da tutti i dipendenti legacy, senza i collaboratori esterni (senza matricola)
+    from anagrafica.services.esterni import solo_dipendenti
+    all_rows = solo_dipendenti(fetch_anagrafica_rows(deduplicate=True))
 
     # Filtro per testo su nome/cognome
     if q:

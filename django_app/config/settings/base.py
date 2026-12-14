@@ -113,6 +113,8 @@ def build_module_versions(default_version: str) -> dict[str, str]:
 
 MODULE_VERSIONS = build_module_versions(APP_VERSION)
 LEGACY_AUTH_ENABLED = env_bool("LEGACY_AUTH_ENABLED", True)
+# Persone senza matricola = collaboratori esterni, fuori da «Dipendenti» (anagrafica/services/esterni.py).
+ANAGRAFICA_ESTERNI_SENZA_MATRICOLA = True
 NAVIGATION_REGISTRY_ENABLED = env_bool("NAVIGATION_REGISTRY_ENABLED", True)
 NAVIGATION_LEGACY_FALLBACK_ENABLED = env_bool("NAVIGATION_LEGACY_FALLBACK_ENABLED", False)
 # Layer di presentazione per il branding moduli.

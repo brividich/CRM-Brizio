@@ -115,6 +115,14 @@ GUIDA = {
                       "forza (home e cruscotto), «Attivi» e organico per reparto dell'elenco, report Organico e "
                       "turnover, Assunzioni e cessazioni, Parità di genere, indici infortuni. L'elenco mostra il riquadro "
                       "«Fuori conteggio»; la scheda dice «Escluso» o «Conteggiato»."),
+                ("p", "«Persone › Dipendenti» elenca solo i dipendenti Novicrom: chi ha una matricola (operatori, "
+                      "impiegati tecnici «T», amministrativi «A», direzione «DIR», somministrati). Chi non ha matricola "
+                      "(amministratore delegato, RSPP esterno, consulenti) è un collaboratore esterno: sta nella pagina "
+                      "«Collaboratori esterni» (riquadro nell'elenco e voce di menu in Persone), si trova con la ricerca, "
+                      "ha scheda, formazione, scadenze, visite e DPI, ma è sempre fuori da organico, report del "
+                      "personale (Reportistica), conteggi per mansione, carico mansioni, monte ore CCNL ed elenchi delle "
+                      "assenze; l'assistente AI li conta solo se glieli chiedi. Per riportarlo tra i dipendenti basta "
+                      "scrivere la matricola nella scheda."),
                 ("p", "«Non inviare mail del portale» (pannello «✏ Modifica», scheda «Mail», con un motivo) serve per "
                       "chi ha chiesto di non ricevere comunicazioni via email: nessuna mail del portale, da qualunque "
                       "modulo (assenze, formazione, DPI, avvisi…), parte verso i suoi indirizzi (email di notifica, "

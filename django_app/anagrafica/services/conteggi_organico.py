@@ -8,6 +8,9 @@ l'unico punto da cui i contatori basati sulle righe legacy lo leggono (la
 reportistica lo legge da ``reportistica.dati.Dipendente.escluso_conteggi``).
 
 Le persone escluse restano in elenchi, scadenze, formazione, visite e DPI.
+
+Fuori dall'organico ci sono sempre anche i collaboratori esterni (persone senza
+matricola, vedi ``services.esterni``), con o senza il flag.
 """
 from __future__ import annotations
 
@@ -17,17 +20,19 @@ logger = logging.getLogger(__name__)
 
 
 def esclusi_dai_conteggi_ids() -> set[int]:
-    """Id legacy delle schede con «Escludi dai conteggi dell'organico»."""
+    """Id legacy fuori dall'organico: «Escludi dai conteggi dell'organico» + collaboratori esterni."""
     from ..models import DipendenteAnagraficaAziendale
+    from .esterni import esterni_ids
 
     try:
-        return set(
+        flag = set(
             DipendenteAnagraficaAziendale.objects.filter(escluso_dai_conteggi=True)
             .values_list("legacy_anagrafica_id", flat=True)
         )
     except Exception:
         logger.warning("conteggi organico: esclusioni non leggibili", exc_info=True)
-        return set()
+        flag = set()
+    return flag | esterni_ids()
 
 
 def _ids_riga(row: dict) -> set[int]:
