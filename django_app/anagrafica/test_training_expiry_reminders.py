@@ -48,7 +48,7 @@ class TrainingExpiryCommandTests(TestCase):
         # La notifica va all'utente della persona, non al suo numero di anagrafica.
         with patch("anagrafica.management.commands.send_training_expiry_reminders.utente_da_anagrafica",
                    side_effect=lambda legacy_id: legacy_id + 1000):
-            call_command("send_training_expiry_reminders", recipients=["hr@x.local"], stdout=out)
+            call_command("send_training_expiry_reminders", recipients=["hr@x.local"], sempre=True, stdout=out)
 
         self.assertEqual(len(mail.outbox), 1)
         self.assertEqual(mail.outbox[0].to, ["hr@x.local"])

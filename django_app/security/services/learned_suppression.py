@@ -16,7 +16,9 @@ Come funziona, in breve:
 5. Una riapertura manuale disattiva la regola e azzera il conteggio di quell'impronta.
 
 Guardrail (configurabili, attivi di default): mai per severità critica, CVE in CISA KEV,
-minacce/malware/ransomware/botnet; se l'evento è più grave delle disattivazioni l'alert nasce.
+minacce/malware/ransomware/botnet (le sole chiavette bloccate da WatchGuard non sono minacce); se l'evento è più
+grave delle disattivazioni l'alert nasce. Sempre esclusi gli eventi del Registro accessi che il suo catalogo non
+permette di silenziare (``registro_log.silenzi.NON_SILENZIABILI``).
 Le azioni massive contano una volta sola per impronta (``batch``).
 """
 from __future__ import annotations
@@ -54,7 +56,17 @@ FINGERPRINT_FIELDS = {
     "vpn_auth_allowed": ("user", "username", "source_ip"),
     "source_silent": ("source_code", "reason"),
     "possible_sender_spoofing": ("claimed_vendor", "sender_domain"),
+    # Controlli del portale (analisi SOC 14/12/2026): senza questi campi l'impronta era vuota e nessuna
+    # disattivazione insegnava nulla (750 disattivazioni, 1 sola regola appresa).
+    "pc_ciclo_vita": ("controllo", "pc"),
+    "registro_log": ("motivo", "host", "account"),
+    "entra_accesso": ("motivo", "upn", "app"),
+    "entra_audit": ("attivita", "target"),
+    "cve_sla_scaduta": ("cve", "host"),
+    "software_nuovo": ("inventory_key",),
 }
+# Campi che nel payload sono elenchi di testi (es. i destinatari di un'attività Entra): entrano nell'impronta ordinati.
+LIST_FIELDS = {"target"}
 DEFAULT_FINGERPRINT_FIELDS = (
     "type", "computer", "hostname", "device_name", "job_name", "cve", "affected_product", "user", "username", "source_ip",
 )
@@ -64,6 +76,7 @@ THREAT_KEYWORDS = ("malware", "ransomware", "threat", "minacc", "virus", "trojan
 SUBJECT_FIELDS = {
     "computer", "hostname", "device_name", "job_name", "nas_name", "cve", "affected_product", "user", "username",
     "source_ip", "firebox_name", "source_code", "claimed_vendor", "sender_domain",
+    "pc", "host", "account", "upn", "target", "inventory_key",
 }
 CVE_PATTERN = re.compile(r"CVE-\d{4}-\d{4,7}", re.I)
 KEV_CATALOG_MAX_AGE_HOURS = 48
@@ -96,6 +109,8 @@ def event_fingerprint(event):
     fields = {}
     for key in keys:
         value = payload.get(key)
+        if key in LIST_FIELDS and isinstance(value, list):
+            value = ", ".join(sorted(str(v).strip() for v in value if isinstance(v, (str, int)) and str(v).strip()))
         if value in (None, "", [], {}) or isinstance(value, (dict, list)):
             continue
         fields[key] = str(value).strip()[:255]
@@ -170,6 +185,12 @@ def effective_severity(event, alert=None):
 
 def _is_threat(event):
     payload = event.payload or {}
+    if event.event_type == "watchguard_alert_candidate":
+        from security.services.alert_doppioni import solo_dispositivi_bloccati
+
+        if solo_dispositivi_bloccati(payload):
+            # «devices blocked»: chiavette fermate dalla policy. Il tipo contiene «threat» ma non è una minaccia.
+            return False
     text = " ".join(_norm(payload.get(key)) for key in ("type", "title", "reason", "category", "threat", "detail"))
     text = f"{_norm(event.event_type)} {text}"
     return any(word in text for word in THREAT_KEYWORDS)
@@ -182,6 +203,11 @@ def guardrail_reason(event, *, severity=None):
         return "severità critica"
     if _norm(event.event_type) in soc_settings.text_list("soppressione.appresa.tipi_esclusi"):
         return f"tipo di evento escluso ({event.event_type})"
+    if event.event_type == "registro_log":
+        from registro_log.silenzi import NON_SILENZIABILI
+
+        if (event.payload or {}).get("motivo") in NON_SILENZIABILI:
+            return "categoria del Registro accessi mai silenziabile"
     if soc_settings.value("soppressione.appresa.escludi_minacce") and _is_threat(event):
         return "minaccia / malware rilevato"
     if soc_settings.value("soppressione.appresa.escludi_kev") and _is_kev(event):

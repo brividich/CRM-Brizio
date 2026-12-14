@@ -158,6 +158,7 @@ def email_item_cards(items: Sequence[dict]) -> str:
         ``{"text":.., "tone":..}``
       - ``note`` (opz.)
       - ``accent`` (opz.): colore barra laterale (default ``#1f5c91``)
+      - ``url`` (opz.): link «Apri nel portale» sotto la card (solo http/https o percorso «/»)
     Titolo/sottotitolo/nota sono escapati. Ritorna "" se la lista è vuota.
     """
     items = list(items or [])
@@ -189,6 +190,13 @@ def email_item_cards(items: Sequence[dict]) -> str:
             parts.append(
                 '<div style="margin-top:8px;font-size:13px;color:#64748b;'
                 'font-style:italic;">' + _html.escape(str(note)) + '</div>'
+            )
+        url = str(it.get("url") or "").strip()
+        if url and (url.startswith(("https://", "http://")) or url.startswith("/")):
+            parts.append(
+                '<div style="margin-top:8px;font-size:13px;"><a href="' + _html.escape(url, quote=True)
+                + '" style="color:#1f5c91;font-weight:600;text-decoration:none;">'
+                + _html.escape(str(it.get("url_label") or "Apri nel portale")) + ' &rarr;</a></div>'
             )
         accent = _safe_accent(it.get("accent"))
         cards.append(

@@ -753,19 +753,24 @@ def _build_scadenzario_voci(
 
     # ── Qualifiche ──────────────────────────────────────────────────────────
     if filtro_tipo in ("", "qualifica"):
+        # Scadenza utile (14/12/2026): una qualifica sospesa o revocata conta come scaduta dal giorno
+        # prima del blocco (``DipendenteQualifica.scadenza_utile``), quindi entra anche senza data di
+        # scadenza; la finestra si applica in Python sulla scadenza utile.
+        from django.db.models import Q as _Q
         qs_q = DipendenteQualifica.objects.select_related("tipo").filter(
-            data_scadenza__isnull=False
+            _Q(data_scadenza__isnull=False) | _Q(sospesa_dal__isnull=False) | _Q(revocata_il__isnull=False)
         ).exclude(legacy_anagrafica_id__in=cessati)
         if periodo:
-            qs_q = qs_q.filter(data_scadenza__range=periodo)
+            _dentro = lambda d: periodo[0] <= d <= periodo[1]  # noqa: E731
         elif filtro_stato == "scaduta":
-            qs_q = qs_q.filter(data_scadenza__lt=oggi)
+            _dentro = lambda d: d < oggi  # noqa: E731
         elif filtro_stato == "30":
-            qs_q = qs_q.filter(data_scadenza__gte=oggi, data_scadenza__lte=soglia_30)
+            _dentro = lambda d: oggi <= d <= soglia_30  # noqa: E731
         elif filtro_stato == "60":
-            qs_q = qs_q.filter(data_scadenza__gte=oggi, data_scadenza__lte=soglia_60)
+            _dentro = lambda d: oggi <= d <= soglia_60  # noqa: E731
         else:
-            qs_q = qs_q.filter(data_scadenza__lte=soglia_60)
+            _dentro = lambda d: d <= soglia_60  # noqa: E731
+        qs_q = [q for q in qs_q if (su := q.scadenza_utile(oggi)) is not None and _dentro(su)]
 
         # Solo la qualifica corrente per persona e tipo: un rinnovo registrato come
         # nuova riga non deve lasciare la vecchia «scaduta» (filtro in Python: un
@@ -784,7 +789,8 @@ def _build_scadenzario_voci(
             reparto = str(dip.get("reparto") or "").strip()
             if filtro_reparto and reparto.casefold() != filtro_reparto.casefold():
                 continue
-            delta = (q.data_scadenza - oggi).days
+            scad_q = q.scadenza_utile(oggi)
+            delta = (scad_q - oggi).days
             voci.append({
                 "kind":         "qualifica",
                 "kind_label":   "Qualifica",
@@ -795,7 +801,7 @@ def _build_scadenzario_voci(
                 "tipo_nome":    q.tipo.nome,
                 "tipo_id":      q.tipo_id,
                 "categoria":    q.tipo.get_categoria_display(),
-                "data_scadenza": q.data_scadenza,
+                "data_scadenza": scad_q,
                 "giorni":       delta,
                 "scaduta":      delta < 0,
             })

@@ -338,3 +338,56 @@ class ViewTests(_Base):
         response = self.client.get(reverse("security:soc_settings"))
         self.assertContains(response, "Soppressione appresa")
         self.assertContains(response, "disattivazioni")
+
+
+class ImpronteControlliPortaleTests(_Base):
+    """Analisi SOC 14/12/2026: impronte dei controlli del portale (dati sintetici)."""
+
+    def _entra(self, app="Office 365 Exchange Online", upn="svc.demo@example.test"):
+        return {"motivo": "protocollo", "upn": upn, "app": app, "severita": "medium", "etichetta": "Protocollo vecchio",
+                "dettaglio": "IMAP", "ip": "198.51.100.7", "quando": timezone.now().isoformat()}
+
+    def test_entra_accesso_learns_on_account_and_app(self):
+        self._dismiss(3, kind="accepted_risk", payload=self._entra(), event_type="entra_accesso", severity=Severity.MEDIUM)
+        rule = SecurityAlertSuppressionRule.objects.get(owner="system:learned")
+        self.assertEqual(set(rule.match_payload), {"motivo", "upn", "app"})
+        event, alert = self._alert_from_engine(payload=self._entra(), event_type="entra_accesso", severity=Severity.MEDIUM)
+        self.assertIsNone(alert)
+        self.assertTrue(event.suppressed)
+        _event, altra_app = self._alert_from_engine(payload=self._entra(app="App demo"), event_type="entra_accesso",
+                                                    severity=Severity.MEDIUM)
+        self.assertIsNotNone(altra_app)
+
+    def test_entra_audit_target_list_enters_fingerprint(self):
+        a = self._event({"attivita": "Consent to application", "target": ["App B", "App A"]}, event_type="entra_audit")
+        b = self._event({"attivita": "Consent to application", "target": ["App A", "App B"]}, event_type="entra_audit")
+        c = self._event({"attivita": "Consent to application", "target": ["App C"]}, event_type="entra_audit")
+        self.assertEqual(event_fingerprint(a).hash, event_fingerprint(b).hash)
+        self.assertNotEqual(event_fingerprint(a).hash, event_fingerprint(c).hash)
+        self.assertIsNone(event_fingerprint(self._event({"attivita": "Consent to application", "target": []}, event_type="entra_audit")))
+
+    def test_pc_ciclo_vita_and_cve_sla_fingerprints(self):
+        pc = event_fingerprint(self._event({"controllo": "epdr_ko", "pc": "PC-DEMO-01", "dettaglio": "x"}, event_type="pc_ciclo_vita"))
+        self.assertEqual(set(pc.fields), {"controllo", "pc"})
+        cve = event_fingerprint(self._event({"cve": "CVE-2099-0002", "host": "srv-demo", "giorni_ritardo": 4}, event_type="cve_sla_scaduta"))
+        self.assertEqual(set(cve.fields), {"cve", "host"})
+
+    def test_registro_log_non_silenziabili_never_learned(self):
+        from security.services.learned_suppression import guardrail_reason
+
+        audit = self._event({"motivo": "audit_modificato", "host": "pc-demo", "account": "demo\\utente"}, event_type="registro_log")
+        servizio = self._event({"motivo": "servizio_installato", "host": "pc-demo", "account": "demo\\utente"}, event_type="registro_log")
+        self.assertIn("mai silenziabile", guardrail_reason(audit, severity=Severity.HIGH))
+        self.assertEqual(guardrail_reason(servizio, severity=Severity.MEDIUM), "")
+        self.assertIsNotNone(event_fingerprint(servizio))
+
+    def test_usb_devices_blocked_is_not_a_threat_but_malware_is(self):
+        from security.services.learned_suppression import guardrail_reason
+
+        base = {"type": "watchguard_epdr_threat_detected", "computer": "PC-DEMO-01", "title": "Threats detected"}
+        usb = self._event({**base, "categories": [[3, "devices blocked"]]}, event_type="watchguard_alert_candidate",
+                          severity=Severity.HIGH)
+        malware = self._event({**base, "categories": [[3, "devices blocked"], [1, "malware"]]},
+                              event_type="watchguard_alert_candidate", severity=Severity.HIGH)
+        self.assertEqual(guardrail_reason(usb, severity=Severity.HIGH), "")
+        self.assertIn("minaccia", guardrail_reason(malware, severity=Severity.HIGH))

@@ -1108,9 +1108,14 @@ def segnala(ora=None) -> dict:
                     attesi[make_hash(source.pk, EVENT_TYPE, codice, v["chiave"])] = (codice, v)
     chiusi_a_mano = {a.dedup_hash for a in SecurityAlert.objects.filter(source=source, dedup_hash__in=list(attesi), status__in=STATI_CHIUSI_A_MANO)
                      .only("id", "dedup_hash", "decision_trace") if not (a.decision_trace or {}).get(FINE_EPISODIO)} if attesi else set()
+    # Evento già fermato da una soppressione (appresa o manuale) nelle ultime 24 h: non se ne crea uno nuovo a ogni
+    # giro orario, basta uno al giorno per tenere il conteggio dei colpi della regola.
+    soppressi = set(SecurityEventRecord.objects.filter(
+        source=source, event_type=EVENT_TYPE, suppressed=True, dedup_hash__in=list(attesi),
+        occurred_at__gte=ora - timedelta(hours=24)).values_list("dedup_hash", flat=True)) if attesi else set()
     nuovi = 0
     for dedup, (codice, v) in attesi.items():
-        if dedup in chiusi_a_mano or _active_alert(source, dedup):
+        if dedup in chiusi_a_mano or dedup in soppressi or _active_alert(source, dedup):
             continue
         _k, titolo, sev = ALERT_CONTROLLI[codice]
         SecurityEventRecord.objects.create(
