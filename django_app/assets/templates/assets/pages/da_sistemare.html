@@ -52,7 +52,9 @@
         <td>{% if a.asset_category_id %}{{ a.asset_category.label }}{% else %}—{% endif %}</td>
         <td>{{ a.get_asset_type_display }}</td>
         <td>{{ a.reparto|default:"—" }}</td>
-        {% if scelto.note %}<td class="rk-motivo">{{ a.nota_difetto }}</td>{% endif %}
+        {% if scelto.note %}<td class="rk-motivo">{{ a.nota_difetto }}{% if scelto.codice == codici.doppioni and puo_categorie %}{% for u in a.uguali %}
+          <form method="post" class="cura-riga">{% csrf_token %}<input type="hidden" name="azione" value="unisci"><input type="hidden" name="doppione" value="{{ a.id }}"><input type="hidden" name="giusto" value="{{ u.id }}">
+            <button class="rk-btn" type="submit" data-conferma="«{{ a.name }}» (#{{ a.asset_tag }}) viene eliminato: dispositivi collegati, punti rete, storico, documenti, manutenzioni e ticket passano a «{{ u.name }}» (#{{ u.asset_tag }}), che prende anche i campi che non ha. Non si torna indietro.">Unisci in «{{ u.name }}»</button></form>{% endfor %}{% endif %}</td>{% endif %}
         <td class="cura-stretto">{% if scelto.codice == codici.scheda %}<a class="rk-btn" href="{% url 'assets:work_machine_edit' a.id %}">Compila la scheda</a>{% else %}<a class="rk-btn" href="{% url 'assets:asset_edit' a.id %}">Modifica</a>{% endif %}</td>
       </tr>{% endfor %}</tbody>
     </table></div>

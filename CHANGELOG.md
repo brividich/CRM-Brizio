@@ -9,9 +9,16 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Asset › Da sistemare: «Unisci» due asset doppi
+- **Unisci** (`assets/services/unisci_asset.py`, azione `unisci` di `assets/views_anagrafica.da_sistemare`, pulsante «Unisci in «…»» nei Possibili doppioni di `pages/da_sistemare.html`; solo amministratore degli asset, audit `asset_unito`): tutto il collegato al doppione (trovato da `Asset._meta.related_objects`) passa all'asset giusto, i campi vuoti si completano, resta la nota «Unito da #…» e il doppione viene eliminato, in una transazione.
+- **Possibili doppioni** (`assets/services/qualita.py`): anche nomi di computer scritti diversi (`proposte_fonti.chiavi_nome`: troncati a 15 caratteri, «_»/«-», «-SRV», note fra parentesi; i nomi di più parole come «Tornio Mazak» restano fuori).
+- **WatchGuard e inventario software** (`security/services/software_inventory._link_assets` → `_asset_nome_simile`): senza asset con lo stesso nome, aggancia l'unico asset non dismesso con il nome scritto diverso (es. «197397_navigato» → «197397_NAVIGATOR»): niente più PC «da registrare» che sono già nel registro.
+- Guida in-app, Centro guide, `docs/moduli/assets.md`; test `assets/tests_unisci_asset.py`.
+
 ### Mansionario: percorso formativo nel riquadro «Competenze richieste»
 
 - Il percorso della competenza (modalità, ore, giorni, tutor) compare come riga piccola sotto il nome anche nel riquadro laterale dell'elenco Mansioni e in «Esplora la struttura» (`mansioni_semplice._competenze`, `esplora_semplice._competenze`, `_mansione_scheda.html`, `_esplora_semplice.html`); prima si vedeva solo nella pagina della mansione. Test: `tests_mansionario`.
+
 ### Ticket di segnalazione HUB IT-2026-0037…0040 (manutenzione)
 - **0040 Preventive fra le straordinarie**: Manutenzione › «Interventi straordinari» della scheda asset non mostra più gli OdL periodici (vecchio generatore a regole): stanno nei piani e si registrano da «Scadenze» (`assets/views/asset_detail.py`). In produzione restavano 202 OdL preventivi aperti di ago-set 2026; script di annullo con anteprima, transazione e riga di log per OdL in `docs/manutenzione/annulla_odl_preventivi_superati_20261214.sql` (199 da annullare, esclusi quelli legati a una scadenza).
 - **0038 Elimina più file**: nella barra «Sposta» dei Documenti asset il pulsante «Elimina N file» elimina in blocco i file spuntati, con conferma, stessi permessi di «Sposta» e una riga di audit `delete_asset_document` per file (`assets/views/asset_detail.py`, `asset_detail.html`).

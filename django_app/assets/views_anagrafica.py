@@ -177,6 +177,8 @@ def da_sistemare(request: HttpRequest) -> HttpResponse:
             else:
                 messages.warning(request, "Scegli il reparto dell'elenco con cui sostituire il valore.")
             return redirect(reverse("assets:da_sistemare") + f"?d={qualita.FUORI_ELENCO}")
+        if azione == "unisci":
+            return _unisci_doppione(request, visibili)
         if azione == "tipo":
             fatti = categoria_tipo.allinea_al_tipo_della_categoria(qualita.ids_tipo_da_allineare(visibili))
             log_action(request, "asset_tipo_allineato", "assets", {"asset": fatti})
@@ -191,6 +193,7 @@ def da_sistemare(request: HttpRequest) -> HttpResponse:
                  .order_by("name", "asset_tag"))
     for a in righe:
         a.nota_difetto = scelto.note.get(a.id, "")
+        a.uguali = scelto.altri.get(a.id, [])
     return render(request, "assets/pages/da_sistemare.html", {
         **_shell(request, "Da sistemare", "#da-sistemare"),
         "difetti": difetti,
@@ -200,8 +203,35 @@ def da_sistemare(request: HttpRequest) -> HttpResponse:
         "fuori_elenco": qualita.valori_fuori_elenco(visibili) if scelto.codice == qualita.FUORI_ELENCO else [],
         "reparti": qualita.reparti_in_elenco(),
         "codici": {"acronimo": qualita.ACRONIMO, "fuori_elenco": qualita.FUORI_ELENCO, "tipo": qualita.TIPO,
-                   "scheda": qualita.SCHEDA},
+                   "scheda": qualita.SCHEDA, "doppioni": qualita.DOPPIONI},
     })
+
+
+def _unisci_doppione(request: HttpRequest, visibili) -> HttpResponse:
+    """«Unisci»: il doppione passa tutto all'asset giusto e viene eliminato (solo amministratore degli asset)."""
+    from .services import unisci_asset
+    from .views import _is_assets_admin
+
+    torna = redirect(reverse("assets:da_sistemare") + f"?d={qualita.DOPPIONI}")
+    if not _is_assets_admin(request):
+        messages.error(request, "Unire due asset spetta all'amministratore del modulo Asset.")
+        return torna
+    doppione = visibili.filter(pk=request.POST.get("doppione") or 0).first()
+    giusto = visibili.filter(pk=request.POST.get("giusto") or 0).first()
+    if doppione is None or giusto is None:
+        messages.error(request, "Asset non trovato.")
+        return torna
+    try:
+        esito = unisci_asset.unisci(doppione, giusto, utente=request.user)
+    except ValueError as exc:
+        messages.error(request, str(exc))
+        return torna
+    log_action(request, "asset_unito", "assets", {"doppione": esito["doppione"], "giusto": giusto.asset_tag,
+                                                  "spostati": esito["spostati"], "completati": esito["completati"]})
+    spostati = ", ".join(f"{n} {cosa}" for cosa, n in esito["spostati"].items())
+    messages.success(request, f"«{esito['doppione']['name']}» unito in «{giusto.name}» ed eliminato"
+                              + (f": passati {spostati}" if spostati else "") + ".")
+    return torna
 
 
 # ── Riordina categorie ───────────────────────────────────────────────────────
