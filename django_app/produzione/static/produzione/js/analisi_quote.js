@@ -1125,11 +1125,15 @@
   function disegnaVista() {
     $$('[data-tab]').forEach(b => { b.classList.toggle('is-on', b.dataset.tab === S.tab); b.setAttribute('aria-selected', b.dataset.tab === S.tab ? 'true' : 'false'); });
     $$('[data-pane]').forEach(p => { p.hidden = p.dataset.pane !== S.tab; });
-    $('[data-corpo]').classList.toggle('is-largo', S.tab === 'mappa');
+    $('[data-corpo]').classList.toggle('is-largo', S.tab === 'mappa' || S.tab === 'disegno' || S.tab === 'fasi');
     $('[data-conta-cmp]').textContent = S.cmp.length || '';
     nascondiTooltip();
     const pane = $(`[data-pane="${S.tab}"]`);
-    ({ quota: vistaQuota, mappa: vistaMappa, confronto: vistaConfronto, pezzo: vistaPezzo })[S.tab](pane);
+    const anteprima = v => p => (window.AQAnteprima && window.AQAnteprima[v]
+      ? window.AQAnteprima[v](p, { D, info, S, vis, statoCpk, apriQuota, mostraTooltip, nascondiTooltip, el, sv, num, pct, dataIt, quoteFiltrate, urlReport })
+      : p.replaceChildren(el('p', { class: 'aq-vuoto', text: 'Anteprima non caricata.' })));
+    ({ quota: vistaQuota, mappa: vistaMappa, confronto: vistaConfronto, pezzo: vistaPezzo,
+       disegno: anteprima('disegno'), fasi: anteprima('fasi') })[S.tab](pane);
     salvaUrl();
   }
   function disegnaTutto() {
