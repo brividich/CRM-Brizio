@@ -39,13 +39,18 @@ def e_chi_ha_aperto(ticket: Ticket, *, user_id=None, legacy_id=None, email: str 
     return bool(email and (ticket.richiedente_email or "").strip().lower() == email.strip().lower())
 
 
-def stato_di_chiusura(ticket: Ticket, *, user_id=None, legacy_id=None, email: str = "") -> str:
-    """Chiudere vale «Chiuso» solo per chi ha aperto il ticket.
+def stato_di_chiusura(
+    ticket: Ticket, *, user_id=None, legacy_id=None, email: str = "", gestore: bool = False,
+) -> str:
+    """Chiudere vale «Chiuso» per chi ha aperto il ticket.
 
     Chiunque altro (tecnico, gestore, OdL) lo porta «Risolto»: la chiusura la
-    conferma chi l'ha aperto con «Confermo» (o lo riapre).
+    conferma chi l'ha aperto con «Confermo» (o lo riapre). Fa eccezione il
+    gestore del tipo su un ticket gia' «Risolto»: lo chiude lui (IT-2026-0039).
     """
     if e_chi_ha_aperto(ticket, user_id=user_id, legacy_id=legacy_id, email=email):
+        return StatoTicket.CHIUSO
+    if gestore and ticket.stato == StatoTicket.RISOLTO:
         return StatoTicket.CHIUSO
     return StatoTicket.RISOLTO
 
@@ -153,3 +158,35 @@ def cambia_stato_ticket(
     from . import avvisi
 
     avvisi.stato(ticket, vecchio=vecchio, nuovo_stato=nuovo_stato, autore_email=utente_email, nota=nota)
+
+
+def chiudi_risolti_scaduti(*, adesso=None) -> dict[str, int]:
+    """Chiude i ticket «Risolti» da piu' giorni di quelli impostati per il loro tipo.
+
+    I giorni stanno in ``TicketImpostazioni.chiusura_auto_giorni`` (0 = spenta).
+    Si conta da ``closed_at``, che si valorizza al passaggio a «Risolto».
+    Ritorna ``{tipo: chiusi}``.
+    """
+    from datetime import timedelta
+
+    from ..models import TicketImpostazioni
+
+    adesso = adesso or tz_now()
+    esito: dict[str, int] = {}
+    for cfg in TicketImpostazioni.objects.filter(chiusura_auto_giorni__gt=0):
+        giorni = int(cfg.chiusura_auto_giorni)
+        scaduti = Ticket.objects.filter(
+            tipo=cfg.tipo, stato=StatoTicket.RISOLTO, closed_at__lte=adesso - timedelta(days=giorni),
+        ).order_by("pk")
+        chiusi = 0
+        for ticket in scaduti:
+            try:
+                cambia_stato_ticket(
+                    ticket, StatoTicket.CHIUSO, utente_nome="Sistema",
+                    nota=f"Chiuso in automatico: risolto da piu' di {giorni} giorni senza conferma ne' riapertura.",
+                )
+                chiusi += 1
+            except Exception:
+                logger.exception("Ticket %s: chiusura automatica fallita", ticket.pk)
+        esito[cfg.tipo] = chiusi
+    return esito

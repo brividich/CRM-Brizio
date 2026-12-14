@@ -263,6 +263,10 @@ GUIDA = {
                     "qualificata compare l'avviso: alla chiusura passa a «Da valutare» e Qualità decide se riqualificarla.",
                     "Nei Documenti della scheda si caricano anche intere cartelle con sottocartelle e video .avi: "
                     "i file non ammessi vengono scartati ed elencati, gli altri entrano.",
+                    "Per eliminare più file insieme (chi gestisce le cartelle documento): spunta i file nella prima colonna "
+                    "(o «Seleziona tutti i file di «…»») e premi «Elimina N file» nella barra di «Sposta»; il portale chiede conferma. "
+                    "Nella scheda, Manutenzione › «Interventi straordinari» elenca solo straordinarie e ticket: le manutenzioni "
+                    "programmate stanno nei piani e si registrano da «Scadenze».",
                     "«+ Aggiungi cartella» nei Documenti crea di base una cartella «Solo questo asset» (segnata «solo qui»); "
                     "gli amministratori asset possono scegliere «Tutta la categoria». "
                     "In Impostazioni → Cartelle documento «Per chi vale» → «Solo <asset>» crea la cartella per un solo asset; "

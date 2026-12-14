@@ -57,6 +57,24 @@ class DocumentiPlusTests(TestCase):
         self.d2.refresh_from_db()
         self.assertEqual(self.d2.category, "verbali")
 
+    def test_elimina_selezionati(self):
+        """IT-2026-0038: i file spuntati si eliminano in blocco."""
+        html = self.client.get(self.url).content.decode()
+        self.assertIn("data-elimina-btn", html)
+        r = self.client.post(self.url, {
+            "action": "sposta_documenti", "elimina_selezionati": "1", "destinazione": "",
+            "document_ids": [self.d1.id, self.d2.id],
+        }, follow=True)
+        self.assertFalse(AssetDocument.objects.filter(pk__in=[self.d1.pk, self.d2.pk]).exists())
+        self.assertContains(r, "2 documenti eliminati")
+
+    def test_elimina_selezionati_senza_permesso(self):
+        altro = get_user_model().objects.create_user(username="docplus-base", password="x")
+        UserOnboarding.objects.update_or_create(user=altro, defaults={"completed": True})
+        self.client.force_login(altro)
+        self.client.post(self.url, {"action": "sposta_documenti", "elimina_selezionati": "1", "document_ids": [self.d1.id]})
+        self.assertTrue(AssetDocument.objects.filter(pk=self.d1.pk).exists())
+
     def test_rinomina_cartella_asset(self):
         self.client.post(self.url, {"action": "rinomina_cartella_asset", "folder_id": self.cartella.id, "folder_name": "Foto impianto"})
         self.cartella.refresh_from_db()
