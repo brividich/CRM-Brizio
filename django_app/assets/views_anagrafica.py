@@ -179,6 +179,8 @@ def da_sistemare(request: HttpRequest) -> HttpResponse:
             return redirect(reverse("assets:da_sistemare") + f"?d={qualita.FUORI_ELENCO}")
         if azione == "unisci":
             return _unisci_doppione(request, visibili)
+        if azione in ("correggi", "collega", "ignora", "segnala"):
+            return _controllo_fonti(request, visibili, azione)
         if azione == "tipo":
             fatti = categoria_tipo.allinea_al_tipo_della_categoria(qualita.ids_tipo_da_allineare(visibili))
             log_action(request, "asset_tipo_allineato", "assets", {"asset": fatti})
@@ -186,25 +188,60 @@ def da_sistemare(request: HttpRequest) -> HttpResponse:
             return redirect(reverse("assets:da_sistemare") + f"?d={qualita.TIPO}")
         return redirect("assets:da_sistemare")
 
-    difetti = qualita.difetti(visibili)
+    from .services import qualita_fonti
+
+    gruppi = [qualita_fonti.Gruppo("Scheda dell'asset", qualita.difetti(visibili)), *qualita_fonti.gruppi(visibili)]
+    difetti = [d for g in gruppi for d in g.difetti]
     scelto = next((d for d in difetti if d.codice == request.GET.get("d")), None) \
         or next((d for d in difetti if d.quanti), difetti[0])
-    righe = list(Asset.objects.filter(id__in=scelto.ids[:PER_PAGINA]).select_related("asset_category")
+    vedi_ignorati = bool(request.GET.get("ignorati")) and bool(scelto.ignorati)
+    ids = scelto.ignorati if vedi_ignorati else scelto.ids
+    righe = list(Asset.objects.filter(id__in=ids[:PER_PAGINA]).select_related("asset_category")
                  .order_by("name", "asset_tag"))
     for a in righe:
         a.nota_difetto = scelto.note.get(a.id, "")
         a.uguali = scelto.altri.get(a.id, [])
+        a.correzione = scelto.correzioni.get(a.id)
     return render(request, "assets/pages/da_sistemare.html", {
         **_shell(request, "Da sistemare", "#da-sistemare"),
+        "gruppi": gruppi,
         "difetti": difetti,
+        "vedi_ignorati": vedi_ignorati,
         "scelto": scelto,
         "righe": righe,
-        "oltre": max(0, scelto.quanti - PER_PAGINA),
+        "oltre": max(0, len(ids) - PER_PAGINA),
         "fuori_elenco": qualita.valori_fuori_elenco(visibili) if scelto.codice == qualita.FUORI_ELENCO else [],
         "reparti": qualita.reparti_in_elenco(),
         "codici": {"acronimo": qualita.ACRONIMO, "fuori_elenco": qualita.FUORI_ELENCO, "tipo": qualita.TIPO,
                    "scheda": qualita.SCHEDA, "doppioni": qualita.DOPPIONI},
     })
+
+
+def _controllo_fonti(request: HttpRequest, visibili, azione: str) -> HttpResponse:
+    """Correzioni e «Va bene così» dei controlli su fonti, rete, assegnazioni e coerenza (``qualita_fonti``)."""
+    from .services import qualita_fonti
+
+    codice = request.POST.get("codice", "")
+    torna = redirect(reverse("assets:da_sistemare") + f"?d={codice}")
+    if codice not in qualita_fonti.codici():
+        return torna
+    grezzo = str(request.POST.get("asset") or "")
+    asset_id = int(grezzo) if grezzo.isdigit() else 0
+    if azione == "correggi":
+        testo = qualita_fonti.correggi(visibili, codice, asset_id, utente=request.user)
+    elif azione == "collega":
+        testo = qualita_fonti.collega_intune(visibili, request.POST.get("chiave", ""), utente=request.user)
+    elif azione == "ignora":
+        testo = "Non verrà più segnalato qui." if qualita_fonti.ignora(visibili, codice, asset_id, utente=request.user) else ""
+    else:
+        testo = "Torna tra le segnalazioni." if qualita_fonti.segnala_di_nuovo(visibili, codice, asset_id) else ""
+    if testo:
+        log_action(request, f"asset_difetto_{azione}", "assets",
+                   {"codice": codice, "asset": asset_id, "chiave": request.POST.get("chiave", "")})
+        messages.success(request, testo)
+    else:
+        messages.warning(request, "Niente da fare: la segnalazione è cambiata, ricarica la pagina.")
+    return torna
 
 
 def _unisci_doppione(request: HttpRequest, visibili) -> HttpResponse:

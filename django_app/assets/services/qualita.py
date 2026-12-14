@@ -28,10 +28,15 @@ class Difetto:
     ids: list[int] = field(default_factory=list)
     note: dict[int, str] = field(default_factory=dict)  # dettaglio per asset (es. «uguale a …»)
     altri: dict[int, list[dict]] = field(default_factory=dict)  # doppioni: gli asset uguali a questo (per «Unisci»)
+    # Controlli di qualita_fonti.py: correzione certa per asset, righe che non sono asset, «Va bene così».
+    correzioni: dict[int, dict] = field(default_factory=dict)
+    voci: list[dict] = field(default_factory=list)
+    ignorati: list[int] = field(default_factory=list)
+    ignorabile: bool = False
 
     @property
     def quanti(self) -> int:
-        return len(self.ids)
+        return len(self.ids) + len(self.voci)
 
 
 def _chiave_nome(nome: str) -> str:
