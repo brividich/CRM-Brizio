@@ -246,3 +246,44 @@ class DatiTecniciERegoleTests(TestCase):
         P.objects.create(asset=self.asset, campo=P.CAMPO_MODELLO, valore_proposto="X", fonte="Intune",
                          chiave="sint-no", stato=P.SCARTATA, deciso_il=self.ora)
         self.assertEqual(proposte_fonti.suggerimenti(), [])
+
+
+class ErroriPrimoGiroTests(TestCase):
+    """Correzioni dopo il primo uso: doppioni per nome scritto diverso, agenti fermi, tipo, IP fra reti, partizione C:."""
+
+    def setUp(self):
+        self.ora = timezone.now()
+
+    def _wg(self, host, **extra):
+        extra.setdefault("ultima_connessione", self.ora)
+        return WatchGuardDispositivo.objects.create(device_id=f"wg-{host}", host=host.lower(), host_display=host, gestito=True, **extra)
+
+    def test_nomi_scritti_diversi_non_sono_pc_nuovi(self):
+        for nome in ("123456_NAVIGATORE", "654321-CONTURA", "SINT-SRV", "NBSINT1 (REPARTO)"):
+            Asset.objects.create(asset_tag=f"T-{nome[:8]}", name=nome, asset_type=Asset.TYPE_PC)
+        for host in ("123456_navigato", "654321_contura", "SINT", "nbsint1"):
+            self._wg(host)
+        self.assertEqual(proposte_fonti._da_registrare(self.ora), [])
+
+    def test_agente_fermo_non_si_registra_e_server_come_server(self):
+        self._wg("PC-SINT-FERMO", ultima_connessione=self.ora - timedelta(days=90))
+        self._wg("SRV-SINT-NUOVO", sistema="Windows Server 2019 Standard")
+        [c] = proposte_fonti._da_registrare(self.ora)
+        self.assertEqual((c["proposto"], c["dati"]["tipo"]), ("SRV-SINT-NUOVO", Asset.TYPE_SERVER))
+
+    def test_ip_di_unaltra_rete_e_disco_piu_piccolo_non_si_propongono(self):
+        a = Asset.objects.create(asset_tag="T-SINT-NB", name="NB-SINT", asset_type=Asset.TYPE_NOTEBOOK)
+        AssetEndpoint.objects.create(asset=a, endpoint_name="eth0", ip="10.99.1.30", vlan=1)
+        AssetEndpoint.objects.create(asset=Asset.objects.create(asset_tag="T-SINT-X", name="X-SINT"), endpoint_name="w", ip="10.99.2.5")
+        AssetITDetails.objects.create(asset=a, disco="1000GB")
+        DispositivoIntune.objects.create(intune_id="i-nb", nome="NB-SINT", asset=a, ultima_sync=self.ora,
+                                         disco_totale_bytes=202 * 1024 ** 3)
+        self._wg("NB-SINT", hub_asset=a, ip="10.99.2.40")
+        proposte_fonti.aggiorna(self.ora)
+        self.assertFalse(P.objects.filter(campo__in=[P.CAMPO_IP, P.CAMPO_DISCO]).exists())
+
+    def test_nome_minuscolo_di_watchguard_in_maiuscolo(self):
+        a = Asset.objects.create(asset_tag="T-SINT-TT", name="TOTEMSINT1", asset_type=Asset.TYPE_PC)
+        self._wg("totemsint2", hub_asset=a)
+        proposte_fonti.aggiorna(self.ora)
+        self.assertEqual(P.objects.get(campo=P.CAMPO_NOME).valore_proposto, "TOTEMSINT2")

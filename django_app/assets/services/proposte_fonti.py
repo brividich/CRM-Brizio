@@ -12,13 +12,16 @@ dispositivo con quello che le fonti dicono oggi:
 - **stato**: «In uso» che nessuna fonte vede da ``GIORNI_SPENTO`` giorni → «In magazzino»; tolto da Intune e non
   visto da nessuno → «Dismesso»; «In magazzino»/«In riparazione» visto acceso negli ultimi ``GIORNI_ATTIVO`` giorni
   → «In uso». Esclusi gli asset «fuori rete per scelta»;
-- **PC da registrare**: dispositivo attivo in Intune, o con l'agente WatchGuard, senza asset (né per collegamento,
-  né per nome, né per seriale) → «Crea asset» già compilato;
+- **PC da registrare**: dispositivo attivo in Intune, o con l'agente WatchGuard connesso negli ultimi
+  ``GIORNI_WG_REGISTRA`` giorni, senza asset (né per collegamento, né per seriale, né per nome anche scritto diverso:
+  :func:`chiavi_nome`) → «Crea asset» già compilato, con il tipo dedotto (server, notebook, PC);
 - **SNMP**: seriale, produttore e modello letti da stampanti e apparati collegati all'asset;
 - **dati tecnici** (:func:`_tecnici`): sistema operativo (solo la versione principale di Windows: 10, 11, Server),
-  RAM e disco (oltre ``TOLLERANZA_RAM`` / ``TOLLERANZA_DISCO``: GiB contro GB) da Intune, o WatchGuard per il
-  sistema; IP da WatchGuard solo nelle sottoreti dei punti rete già registrati (niente IP di casa) e visto negli
-  ultimi ``GIORNI_ATTIVO`` giorni; MAC Ethernet da Intune sull'unico punto rete dell'asset.
+  RAM (oltre ``TOLLERANZA_RAM``) da Intune; disco solo se Intune vede più spazio del registro oltre
+  ``TOLLERANZA_DISCO`` (Intune misura la partizione C:, che può essere più piccola del disco); sistema anche da
+  WatchGuard; IP da WatchGuard visto negli ultimi ``GIORNI_ATTIVO`` giorni solo nelle sottoreti dei punti rete già
+  registrati e, per cambiarlo, nella stessa sottorete del punto rete (cavo e Wi-Fi di un notebook sono reti diverse
+  con VLAN diverse); MAC Ethernet da Intune sull'unico punto rete dell'asset.
 
 Casi certi, applicati da soli (riga nello storico dell'asset, fonte «Integrazione»): un valore che va in un campo
 vuoto (assegnatario della persona di Intune, dato SNMP). Il nome con lo stesso seriale lo cambia già
@@ -47,6 +50,7 @@ GIORNI_APPLICATE = 7  # le applicate da sole restano in vista nella scheda dell'
 TOLLERANZA_RAM = 0.10  # Intune conta la RAM in GiB: 7,8 GB è un banco da 8
 TOLLERANZA_DISCO = 0.15  # un disco da 512 GB Intune lo vede da 476
 CONFERME_PER_SUGGERIRE = 5
+GIORNI_WG_REGISTRA = 30  # un agente WatchGuard fermo da più tempo è un PC spento o sostituito, non uno da registrare
 GIORNI_SUGGERIMENTO = 90
 
 
@@ -159,7 +163,9 @@ def _tecnici(a, d, wg, dettagli, endpoint, sottoreti, ora) -> list[dict]:
         for campo, valore, tolleranza in ((P.CAMPO_RAM, d.ram_label, TOLLERANZA_RAM),
                                           (P.CAMPO_DISCO, d.disco_label, TOLLERANZA_DISCO)):
             cur = (getattr(dettagli, campo) if dettagli else "") or ""
-            if valore and _lontani(gb(cur), gb(valore), tolleranza):
+            # Disco: Intune misura la partizione C:, quindi propone solo se vede più spazio di quello scritto.
+            piu_piccolo = campo == P.CAMPO_DISCO and (gb(valore) or 0) < (gb(cur) or 0)
+            if valore and not piu_piccolo and _lontani(gb(cur), gb(valore), tolleranza):
                 out.append(_proposta(a, campo, cur, valore, "Intune", f"Intune legge {valore} su «{d.nome}»"))
     elif wg:
         w = wg[0]
@@ -176,7 +182,7 @@ def _tecnici(a, d, wg, dettagli, endpoint, sottoreti, ora) -> list[dict]:
         prova = f"L'agente WatchGuard vede «{w.host_display or w.host}» su {ip}"
         con_ip = [e for e in endpoint if (e.ip or "").strip()]
         senza_ip = [e for e in endpoint if not (e.ip or "").strip()]
-        if len(con_ip) == 1:
+        if len(con_ip) == 1 and _sottorete(con_ip[0].ip) == _sottorete(ip):
             out.append(_proposta(a, P.CAMPO_IP, con_ip[0].ip, ip, "WatchGuard", prova,
                                  dati={"valore": ip, "endpoint_id": con_ip[0].pk}))
         elif not con_ip and len(senza_ip) <= 1:
@@ -243,6 +249,8 @@ def calcola(ora=None) -> list[dict]:
             n, (display, fonte) = next(iter(visti.items()))
             con_note = not NOME_HOST.match(attuale) and n in re.split(r"[^a-z0-9-]+", attuale)
             if not con_note:
+                if display == display.lower() and a.name == a.name.upper():
+                    display = display.upper()  # WatchGuard scrive a volte in minuscolo: si tiene lo stile del registro
                 prova = f"{fonte} vede il PC collegato a questo asset come «{display}»"
                 if attuale in vivi:
                     prova += f"; il nome «{a.name}» è ancora usato da un'altra macchina"
@@ -294,6 +302,37 @@ def calcola(ora=None) -> list[dict]:
     return out
 
 
+def chiavi_nome(nome) -> set[str]:
+    """I modi in cui le fonti possono scrivere il nome di un asset: senza note fra parentesi, «_» come «-», tagliato a
+    15 caratteri (nome NetBIOS di WatchGuard e AD), senza «-srv»/«-vm»/«-server»."""
+    from security.services.identita_pc import norm
+
+    n = re.sub(r"\(.*?\)", " ", norm(nome)).strip()
+    base = (n.split() or [""])[0].replace("_", "-")
+    if not base:
+        return set()
+    out = {base, base[:15]}
+    for suffisso in ("-srv", "-server", "-vm"):
+        if base.endswith(suffisso) and len(base) > len(suffisso):
+            out.add(base[:-len(suffisso)])
+    return out
+
+
+def _gia_nel_registro(nome, chiavi_asset: set) -> bool:
+    return bool(chiavi_nome(nome) & chiavi_asset)
+
+
+def tipo_dedotto(sistema: str = "", modello: str = "") -> str:
+    """Tipo dell'asset da creare: server dal sistema, notebook dal modello, altrimenti PC."""
+    from assets.models import Asset
+
+    if "server" in _testo(sistema):
+        return Asset.TYPE_SERVER
+    if re.search(r"notebook|laptop|probook|elitebook|zbook|latitude|thinkpad|surface|tablet", _testo(modello)):
+        return Asset.TYPE_NOTEBOOK
+    return Asset.TYPE_PC
+
+
 def _da_registrare(ora) -> list[dict]:
     """Dispositivi attivi in Intune, o con l'agente WatchGuard, che non hanno un asset nel registro."""
     from assets.models import Asset, DispositivoIntune, PropostaFonte as P
@@ -303,7 +342,7 @@ def _da_registrare(ora) -> list[dict]:
 
     nomi, seriali = set(), set()
     for nome, seriale in Asset.objects.values_list("name", "serial_number").iterator():
-        nomi.add(norm(nome))
+        nomi |= chiavi_nome(nome)
         if _seriale(seriale):
             seriali.add(_seriale(seriale))
     out, visti = [], set()
@@ -311,21 +350,25 @@ def _da_registrare(ora) -> list[dict]:
     persone = _persone_intune(liberi)
     for d in liberi:
         n = norm(d.nome)
-        if not n or n in nomi or n in visti or (_seriale(d.seriale) and _seriale(d.seriale) in seriali):
+        if not n or _gia_nel_registro(d.nome, nomi) or n in visti or (_seriale(d.seriale) and _seriale(d.seriale) in seriali):
             continue
         visti.add(n)
         persona = persone.get(d.pk, (None, ""))[0]
         dati = {"nome": d.nome, "seriale": d.seriale, "produttore": d.produttore, "modello": d.modello,
                 "intune_id": d.intune_id, "persona_id": persona.pk if persona else None,
+                "tipo": tipo_dedotto(f"{d.sistema} {d.versione_sistema}", d.modello),
                 "persona": nome_persona(persona) if persona else ""}
         prova = f"Attivo in Intune ({d.produttore} {d.modello}, seriale {d.seriale or 'non noto'})"
         out.append(_proposta(None, P.CREA, "", d.nome, "Intune", prova, dati=dati, chiave=_chiave("crea", "intune", d.intune_id)))
+    recente = ora - timedelta(days=GIORNI_WG_REGISTRA)
     for w in WatchGuardDispositivo.objects.filter(presente=True, gestito=True, hub_asset__isnull=True):
         n = norm(w.host)
-        if not n or n in nomi or n in visti:
+        visto = w.ultima_connessione or w.letto_il
+        if not n or _gia_nel_registro(w.host, nomi) or n in visti or visto is None or visto < recente:
             continue
         visti.add(n)
-        dati = {"nome": w.host_display or w.host, "wg_device_id": w.device_id, "sistema": w.sistema}
+        dati = {"nome": w.host_display or w.host, "wg_device_id": w.device_id, "sistema": w.sistema,
+                "tipo": tipo_dedotto(w.sistema)}
         out.append(_proposta(None, P.CREA, "", w.host_display or w.host, "WatchGuard",
                              f"Agente WatchGuard attivo ({w.sistema or 'sistema non noto'}), non in Intune", dati=dati,
                              chiave=_chiave("crea", "watchguard", w.device_id)))
@@ -413,7 +456,8 @@ def applica(p, *, utente=None, auto: bool = False, regola: bool = False):
             raise ValueError("Questa proposta è già stata decisa.")
         if p.campo == P.CREA:
             d = p.dati
-            asset = Asset(name=(d.get("nome") or "")[:255], asset_type=Asset.TYPE_PC, status=Asset.STATUS_IN_USE,
+            tipo = d.get("tipo") if d.get("tipo") in dict(Asset.TYPE_CHOICES) else Asset.TYPE_PC
+            asset = Asset(name=(d.get("nome") or "")[:255], asset_type=tipo, status=Asset.STATUS_IN_USE,
                           manufacturer=(d.get("produttore") or None), model=(d.get("modello") or None),
                           serial_number=(d.get("seriale") or None),
                           notes=f"Registrato dalle fonti ({p.fonte}) il {timezone.localdate():%d/%m/%Y}.")

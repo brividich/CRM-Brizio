@@ -45,7 +45,7 @@ GUIDA = {
                       "(«In uso» non visto da 60 giorni → «In magazzino», tolto da Intune → «Dismesso», in magazzino ma acceso → «In uso») e "
                       "PC da registrare. «Conferma selezionate» o «Scarta selezionate»; nella scheda asset il riquadro «Le fonti dicono». "
                       "Un valore che va in un campo vuoto si applica da solo ed è in «Applicate da sole» e nello storico. "
-                      "Anche i dati tecnici: sistema operativo (versione di Windows), RAM (oltre il 10%), disco (oltre il 15%), IP "
+                      "Anche i dati tecnici: sistema operativo (versione di Windows), RAM (oltre il 10%), disco (solo se Intune vede più spazio: misura la partizione C:), IP nella stessa sottorete, "
                       "dall'agente WatchGuard (solo sottoreti aziendali) e MAC Ethernet di Intune. «Scarta e non chiedere più» toglie "
                       "quel campo di quell'asset dalle proposte; l'amministratore degli asset può dire «Applica sempre» un campo da una "
                       "fonte (suggerito dopo 5 conferme senza scarti; mai per «PC da registrare» e «Stato»). Le regole sono in fondo "
