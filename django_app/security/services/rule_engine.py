@@ -1,4 +1,5 @@
 import logging
+from datetime import timedelta
 
 from django.db import IntegrityError, transaction
 from django.db.models import Count, F
@@ -1117,6 +1118,10 @@ def _evaluate_vpn(event):
     event.save(update_fields=["decision_trace"])
 
 
+RISCHIO_CRITICO_EPDR = "watchguard_epdr_critical_risk"
+RISCHIO_CRITICO_GIORNI = 7
+
+
 def _evaluate_watchguard_alert_candidate(event):
     payload = event.payload
     candidate_type = payload.get("type") or ""
@@ -1137,6 +1142,24 @@ def _evaluate_watchguard_alert_candidate(event):
             }
             event.save(update_fields=["decision_trace"])
             return
+    severity = rule.severity if rule else payload.get("severity", Severity.WARNING)
+    if candidate_type == RISCHIO_CRITICO_EPDR and _get_rule(candidate_type) is None:
+        # Analisi SOC 14/12/2026 (blocco 5): 55 alert Alti, 82% falsi positivi. Media (prima prendeva la severità
+        # della regola botnet di ripiego) e, dopo una chiusura, nessun alert nuovo per 7 giorni: il report lo ripete.
+        severity = Severity.MEDIUM
+        chiave = alert_doppioni.chiave_alert(event) or event.dedup_hash
+        chiuso = (SecurityAlert.objects.filter(source=event.source, dedup_hash=chiave, closed_at__gte=timezone.now()
+                                               - timedelta(days=RISCHIO_CRITICO_GIORNI))
+                  .exclude(status__in=ACTIVE_ALERT_STATUSES).order_by("-closed_at").first())
+        if chiuso is not None:
+            SecurityAlertActionLog.objects.create(alert=chiuso, action="ricorrenza_dopo_chiusura",
+                                                  details={"event_id": event.pk, "title": payload.get("title")})
+            event.decision_trace = {
+                "decision": "kpi_only", "alert_id": chiuso.pk,
+                "reason": f"Rischio critico già valutato nell'alert #{chiuso.pk}, chiuso da meno di {RISCHIO_CRITICO_GIORNI} giorni",
+            }
+            event.save(update_fields=["decision_trace"])
+            return
     trace = {
         "decision": "alert",
         "rule": "Candidato alert WatchGuard proposto dal parser (filtro anti-rumore)",
@@ -1149,7 +1172,7 @@ def _evaluate_watchguard_alert_candidate(event):
         source=event.source,
         event=event,
         title=payload.get("title") or "Alert WatchGuard da verificare",
-        severity=(rule.severity if rule else payload.get("severity", Severity.WARNING)),
+        severity=severity,
         dedup_hash=alert_doppioni.chiave_alert(event) or event.dedup_hash,
         decision_trace=trace,
         aggiorna_titolo=True,

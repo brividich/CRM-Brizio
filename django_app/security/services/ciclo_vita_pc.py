@@ -57,6 +57,12 @@ ALERT_CONTROLLI = {
 }
 
 
+# Ondata: da ONDATA_MIN PC nuovi nello stesso giro per lo stesso controllo (accensione di una regola, aggiornamento
+# di massa) nasce un alert riepilogativo con l'elenco, non uno per PC. Soglia dell'analisi SOC 14/12/2026 (blocco 5):
+# sistema_fuori 32 → 2, senza_chiave 28 → 1 negli ultimi 30 giorni.
+ONDATA_MIN = 10
+
+
 def norm(nome) -> str:
     return (nome or "").strip().lower().split(".")[0]
 
@@ -1113,23 +1119,60 @@ def segnala(ora=None) -> dict:
     soppressi = set(SecurityEventRecord.objects.filter(
         source=source, event_type=EVENT_TYPE, suppressed=True, dedup_hash__in=list(attesi),
         occurred_at__gte=ora - timedelta(hours=24)).values_list("dedup_hash", flat=True)) if attesi else set()
-    nuovi = 0
+    # PC già dentro un riepilogo aperto (o chiuso a mano finché il problema resta): niente alert singolo.
+    riepiloghi = [a for a in SecurityAlert.objects.filter(source=source, event__event_type=EVENT_TYPE,
+                                                          event__fingerprint__startswith="ondata|")
+                  .select_related("event")
+                  if a.status in ACTIVE_ALERT_STATUSES
+                  or (a.status in STATI_CHIUSI_A_MANO and not (a.decision_trace or {}).get(FINE_EPISODIO))]
+    coperti = {k for a in riepiloghi for k in (a.event.payload or {}).get("chiavi") or []}
+    da_creare: dict[str, list] = {}
     for dedup, (codice, v) in attesi.items():
-        if dedup in chiusi_a_mano or dedup in soppressi or _active_alert(source, dedup):
+        if dedup in chiusi_a_mano or dedup in soppressi or dedup in coperti or _active_alert(source, dedup):
             continue
+        da_creare.setdefault(codice, []).append((dedup, v))
+    nuovi = 0
+    for codice, voci in da_creare.items():
         _k, titolo, sev = ALERT_CONTROLLI[codice]
-        SecurityEventRecord.objects.create(
-            source=source, event_type=EVENT_TYPE, severity=sev, occurred_at=ora, fingerprint=dedup, dedup_hash=dedup,
-            payload={"controllo": codice, "titolo": f"{titolo}: {v['pc']}", "pc": v["pc"], "dettaglio": v["dettaglio"],
-                     "alert_candidate": True})
-        nuovi += 1
+        if len(voci) >= ONDATA_MIN:
+            pcs = sorted(v["pc"] for _d, v in voci)
+            impronta = f"ondata|{codice}|{ora:%Y%m%d%H%M}"
+            SecurityEventRecord.objects.create(
+                source=source, event_type=EVENT_TYPE, severity=sev, occurred_at=ora, fingerprint=impronta,
+                dedup_hash=make_hash(source.pk, EVENT_TYPE, impronta),
+                payload={"controllo": codice, "titolo": f"{titolo}: {len(pcs)} PC insieme (riepilogo)", "pc_elenco": pcs,
+                         "chiavi": [d for d, _v in voci], "dettaglio": f"Ondata di {len(pcs)} PC nello stesso controllo: "
+                         + ", ".join(pcs[:50]) + (" …" if len(pcs) > 50 else ""), "alert_candidate": True})
+            nuovi += 1
+            continue
+        for dedup, v in voci:
+            SecurityEventRecord.objects.create(
+                source=source, event_type=EVENT_TYPE, severity=sev, occurred_at=ora, fingerprint=dedup, dedup_hash=dedup,
+                payload={"controllo": codice, "titolo": f"{titolo}: {v['pc']}", "pc": v["pc"], "dettaglio": v["dettaglio"],
+                         "alert_candidate": True})
+            nuovi += 1
     chiusi = 0
-    for alert in SecurityAlert.objects.filter(source=source, status__in=ACTIVE_ALERT_STATUSES, event__event_type=EVENT_TYPE):
-        if alert.dedup_hash not in attesi:
+    for alert in SecurityAlert.objects.filter(source=source, status__in=ACTIVE_ALERT_STATUSES, event__event_type=EVENT_TYPE).select_related("event"):
+        chiavi = (alert.event.payload or {}).get("chiavi") if (alert.event.fingerprint or "").startswith("ondata|") else None
+        if chiavi is not None:
+            restano = [k for k in chiavi if k in attesi]
+            if not restano:
+                resolve_alert(alert, "Tutti i PC del riepilogo sono tornati a posto", rule_code=EVENT_TYPE)
+                chiusi += 1
+            else:
+                _k, titolo, _sev = ALERT_CONTROLLI.get(alert.event.payload.get("controllo"), ("", alert.title, ""))
+                nuovo = f"{titolo}: {len(restano)} di {len(chiavi)} PC ancora da sistemare (riepilogo)"[:255]
+                if alert.title != nuovo:
+                    alert.title = nuovo
+                    alert.save(update_fields=["title", "updated_at"])
+        elif alert.dedup_hash not in attesi:
             resolve_alert(alert, "Controllo del ciclo di vita del PC tornato a posto", rule_code=EVENT_TYPE)
             chiusi += 1
-    for alert in SecurityAlert.objects.filter(source=source, status__in=STATI_CHIUSI_A_MANO, event__event_type=EVENT_TYPE).only("id", "dedup_hash", "decision_trace"):
-        if alert.dedup_hash not in attesi and not (alert.decision_trace or {}).get(FINE_EPISODIO):
+    for alert in SecurityAlert.objects.filter(source=source, status__in=STATI_CHIUSI_A_MANO, event__event_type=EVENT_TYPE).select_related("event"):
+        if (alert.decision_trace or {}).get(FINE_EPISODIO):
+            continue
+        chiavi = (alert.event.payload or {}).get("chiavi") if (alert.event.fingerprint or "").startswith("ondata|") else None
+        if (not any(k in attesi for k in chiavi)) if chiavi is not None else alert.dedup_hash not in attesi:
             _segna_fine_episodio(alert)
     if nuovi:
         from security.services.rule_engine import evaluate_security_rules

@@ -180,6 +180,7 @@ def kv_items(value, limit=40):
 ACTION_LABELS = {
     "alert_created": "Alert creato",
     "alert_reused": "Nuova occorrenza sullo stesso alert",
+    "ricorrenza_dopo_chiusura": "Si è ripetuto dopo la chiusura (nessun alert nuovo entro 7 giorni)",
     "acknowledge": "Preso in carico",
     "acknowledged": "Preso in carico",
     "close": "Chiuso",
