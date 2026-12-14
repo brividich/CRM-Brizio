@@ -724,6 +724,15 @@ class SubnavTests(TestCase):
             "anagrafica:recruiting_sposta",
             "anagrafica:recruiting_offerta",
             "anagrafica:recruiting_offerta_esito",
+            # Diario, documenti e quadro L.68/99: POST o download, nessuna pagina.
+            "anagrafica:recruiting_allegato_carica",
+            "anagrafica:recruiting_allegato_scarica",
+            "anagrafica:recruiting_allegato_elimina",
+            "anagrafica:recruiting_evento_aggiungi",
+            "anagrafica:recruiting_evento_elimina",
+            "anagrafica:recruiting_l68_obbligo",
+            "anagrafica:recruiting_l68_allegato_carica",
+            "anagrafica:recruiting_l68_evento_aggiungi",
         }
         self.assertEqual(dichiarate - azioni - attivi, set())
 

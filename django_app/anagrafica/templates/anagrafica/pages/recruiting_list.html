@@ -6,7 +6,7 @@
 {% block extra_head %}
 {% include "anagrafica/components/_hr_restyle.html" %}
 <link rel="stylesheet" href="{% static 'anagrafica/css/formazione_design.css' %}?v=16">
-<link rel="stylesheet" href="{% static 'anagrafica/css/recruiting.css' %}?v=4">
+<link rel="stylesheet" href="{% static 'anagrafica/css/recruiting.css' %}?v=5">
 {% endblock %}
 
 {% block subnav %}{% include "anagrafica/components/subnav.html" %}{% endblock %}
@@ -107,6 +107,15 @@
           <label for="f-al">al</label>
           <input type="date" id="f-al" name="al" value="{{ filtri.al }}">
         </div>
+        {% if can_l68 %}
+        <div class="fmd-filtf">
+          <label for="f-l68">Categorie protette</label>
+          <select id="f-l68" name="l68">
+            <option value="">Tutti</option>
+            <option value="1" {% if filtri.l68 == "1" %}selected{% endif %}>Solo L.68/99</option>
+          </select>
+        </div>
+        {% endif %}
         <div class="fmd-filtf fmd-go">
           <button type="submit" class="fmd-btn fmd-btn-primary"><svg class="fmd-ico"><use href="#i-search"/></svg>Filtra</button>
           <a href="{% url 'anagrafica:recruiting_list' %}" class="fmd-btn fmd-btn-ghost">Azzera</a>
@@ -136,10 +145,11 @@
               <td>
                 <a class="fmd-data-link" href="{% url 'anagrafica:recruiting_detail' c.id %}">{{ c.etichetta }}</a>
                 {% if c.anagrafica_da_completare %}<span class="fmd-badge fmd-b-amber">Da completare</span>{% endif %}
+                {% if can_l68 and c.categoria_protetta %}<span class="fmd-badge fmd-b-violet" title="{{ c.get_categoria_protetta_display }}">L.68/99</span>{% endif %}
                 {% if c.localita %}<div class="fmd-cell-sub">{{ c.localita }}{% if c.provincia %} ({{ c.provincia }}){% endif %}</div>{% endif %}
               </td>
               <td>{{ c.mansione_cercata|default:"—" }}{% if c.posizione %}<div class="fmd-cell-sub">{{ c.posizione.titolo }}</div>{% endif %}</td>
-              <td class="fmd-muted">{{ c.get_canale_provenienza_display }}</td>
+              <td class="fmd-muted">{{ c.get_canale_provenienza_display }}{% if c.canale_dettaglio %}<div class="fmd-cell-sub">{{ c.canale_dettaglio }}</div>{% endif %}</td>
               <td class="fmd-nowrap fmd-muted">{{ c.data_primo_colloquio|date:"d-m-Y"|default:"—" }}</td>
               <td class="fmd-num">{% if c.punteggio_ponderato %}{{ c.punteggio_ponderato }}{% else %}<span class="fmd-muted">—</span>{% endif %}</td>
               <td>
