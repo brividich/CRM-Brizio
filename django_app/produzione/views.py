@@ -6,6 +6,7 @@ import os
 from datetime import timedelta
 from urllib.parse import urlencode
 
+from django.views.decorators.clickjacking import xframe_options_sameorigin
 from django import forms
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -493,6 +494,7 @@ def quote_cruscotto(request):
 
 @login_required
 @require_GET
+@xframe_options_sameorigin
 def quota(request, pk: int):
     """La pagina della quota: indirizzo stabile (id di ``QuotaCapacita``). In testa e in coda il riquadro della Qualità
     CMM (stato del processo, cambi, confronto fra OP, lettura); in mezzo l'analisi interattiva di Analisi quote su questa
@@ -508,7 +510,7 @@ def quota(request, pk: int):
     stato = {k: (request.GET.get(k) or "").strip()[:2000] for k in ("r", "per", "da", "a", "op", "rs", "tutte", "esclusi")}
     stato.update(prog=q.prog, q=q.quota_id, fin=cmm.finestra())
     return render(request, "produzione/quota.html", _ctx(
-        request, "pn", pn=q.pn, quota=q, pagina_quota=True, stato=stato, prog=q.prog, programmi=cmm.programmi_del_pn(q.pn),
+        request, "pn", pn=q.pn, quota=q, pagina_quota=True, stato=stato, incorporata=request.GET.get("incorporata") == "1", prog=q.prog, programmi=cmm.programmi_del_pn(q.pn),
         cartella=CartellaReportCMM.objects.filter(pn=q.pn).order_by("-letta_il").first(), attivo=cmm.attivo(), **dati))
 
 
@@ -799,7 +801,10 @@ def api_quota_pannello(request):
     op = op_db.per_titolo(report.op) if report.op and op_db.disponibile() else None
     testa = {"pn": report.pn, "sn": report.seriale, "op": report.op, "programma": report.programma,
              "data": report.data.strftime("%d/%m/%Y") if report.data else "", "report": reverse("produzione:report_cmm", args=[report.pk])}
+    # L'analisi interattiva della pagina della quota (filtri, zoom, note), da mostrare dentro il pannello.
+    viva = f"{reverse('produzione:quota', args=[quota['pk']])}?{urlencode({'incorporata': 1, 'r': report.pk})}" if quota.get("pk") else ""
     return JsonResponse({"success": True, "quota": quota, "testa": testa, "opzioni": {
+        "viva": viva,
         "quota": reverse("produzione:quota", args=[0]),
         "andamento": f"{reverse('produzione:pn_quote')}?{urlencode({'pn': report.pn, 'prog': report.programma_base, 'r': report.pk, 'q': misura.chiave, 'nom': f'{misura.nominale:.4f}'})}",
         "gestione": services.url_anomalie(report.op) if op else "",

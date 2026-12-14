@@ -5627,7 +5627,10 @@ function GestioneAnomalie() {
     "data-quota-pannello": sn.quote_cmm[ri],
     "data-titolo": "Analisi della quota",
     title: "Andamento, Cpk e storia della quota sugli ultimi pezzi del programma"
-  }, "Analisi quota"))), sn.tipo_difetto && /*#__PURE__*/React.createElement("div", {
+  }, "Analisi quota"), !(sn.quote_cmm || [])[ri] && sn.quadro_cmm && /*#__PURE__*/React.createElement("span", {
+    className: "ga-hint ga-ctrl__nolink",
+    title: "\xABAnalisi quota\xBB compare se la misura \xE8 stata presa dal report CMM (\xABApri segnalazione con N quote\xBB o \xAB+ Aggiungi\xBB dalle quote del pezzo) o se porta il nome della caratteristica (\xABcar. nome\xBB). Per collegarla: \xABQuote del pezzo\xBB qui sotto."
+  }, "non collegata al report CMM \u24D8"))), sn.tipo_difetto && /*#__PURE__*/React.createElement("div", {
     className: "ga-hint"
   }, "Tipo di difetto: ", sn.tipo_difetto), sn.quadro_cmm && /*#__PURE__*/React.createElement("div", {
     className: "ga-ctrl__cmm"

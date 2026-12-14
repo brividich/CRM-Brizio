@@ -60,7 +60,7 @@
       (q.ecc !== null ? "<span>Fuori di</span><b class='is-fuori'>" + num(q.ecc, 4, true) + "</b>" : "") +
       "<span>Tolleranza usata</span><b>" + (q.u === null ? "—" : q.u + "%") + "</b>" +
       "<span>Pezzo prima</span><b>" + num(q.prima) + "</b></div>" +
-      "<div class='prot-det-sez'>Andamento sul programma</div>" + carta(q) +
+      (o.compatto ? "" : "<div class='prot-det-sez'>Andamento sul programma</div>" + carta(q)) +
       "<div class='prot-indici'>" +
       indice("Cpk", q.cpk === null || q.cpk === undefined ? "—" : num(q.cpk, 2), cpkCl) +
       indice("Ppk", q.ppk === null || q.ppk === undefined ? "—" : num(q.ppk, 2), q.ppk === null || q.ppk === undefined ? "" : (q.ppk < 1 ? "is-ko" : (q.ppk < 1.33 ? "is-wa" : "is-ok"))) +
@@ -125,7 +125,15 @@
         var t = d.testa || {};
         var pezzo = "<div class='prot-lato-pezzo'><div><small>P/N</small>" + esc(t.pn) + "</div><div><small>S/N</small><b>" + esc(t.sn || "—") + "</b></div>" +
           "<div><small>OP</small>" + esc(t.op || "—") + "</div><div><small>Report</small><a href='" + esc(t.report) + "' target='_blank' rel='noopener'>" + esc(t.data || "apri") + "</a></div></div>";
-        corpo.innerHTML = pezzo + "<div class='prot-det prot-det-lato'>" + html(d.quota, Object.assign({ nuova: true }, d.opzioni || {})) + "</div>";
+        var o = d.opzioni || {};
+        if (o.viva) {
+          /* Quota con analisi: a sinistra il pezzo, a destra l'analisi interattiva della pagina della quota. */
+          lato.classList.add("is-largo", "is-vivo");
+          corpo.innerHTML = "<div class='prot-vivo-pezzo'>" + pezzo + "<div class='prot-det prot-det-lato'>" + html(d.quota, Object.assign({ nuova: true, compatto: true }, o)) + "</div></div>" +
+            "<iframe class='prot-vivo' title='Analisi interattiva della quota' src='" + esc(o.viva) + "'></iframe>";
+          return;
+        }
+        corpo.innerHTML = pezzo + "<div class='prot-det prot-det-lato'>" + html(d.quota, Object.assign({ nuova: true }, o)) + "</div>";
       })
       .catch(function (r) { errore(corpo, r); });
   }

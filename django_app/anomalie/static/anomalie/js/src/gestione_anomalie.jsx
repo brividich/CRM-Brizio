@@ -3366,6 +3366,8 @@
                               {(sn.quote_cmm || [])[ri] && <button type="button" className="ga-btn ga-btn--outline ga-btn--xs ga-ctrl__quota"
                                 data-quota-pannello={sn.quote_cmm[ri]} data-titolo="Analisi della quota"
                                 title="Andamento, Cpk e storia della quota sugli ultimi pezzi del programma">Analisi quota</button>}
+                              {!(sn.quote_cmm || [])[ri] && sn.quadro_cmm && <span className="ga-hint ga-ctrl__nolink"
+                                title="«Analisi quota» compare se la misura è stata presa dal report CMM («Apri segnalazione con N quote» o «+ Aggiungi» dalle quote del pezzo) o se porta il nome della caratteristica («car. nome»). Per collegarla: «Quote del pezzo» qui sotto.">non collegata al report CMM ⓘ</span>}
                             </div>
                           ))}
                           {sn.tipo_difetto && <div className="ga-hint">Tipo di difetto: {sn.tipo_difetto}</div>}
