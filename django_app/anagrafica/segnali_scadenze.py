@@ -43,6 +43,8 @@ PERSONA = [
     ("anagrafica", "AbilitazioneProcesso"),
     # In lista su una mansione lavorativa: può far scattare le regole per mansione lavorativa.
     ("anagrafica", "AbilitazioneMacchina"),
+    # Assegnazione «Esonerato»: toglie l'obbligo del corso alla persona.
+    ("anagrafica", "TrainingAssignment"),
 ]
 # Possono essere della persona o di tutti (regole, esposizioni): decide il record.
 MISTI = [
@@ -52,7 +54,7 @@ MISTI = [
 # Cataloghi: (app, modello, campi che contano; None = tutti).
 CATALOGHI = [
     ("anagrafica", "TipoVisitaMedica", ("durata_mesi", "categoria", "obbligatoria", "is_active", "eta_minima", "eta_massima")),
-    ("anagrafica", "TrainingCourse", ("validita_mesi", "is_active", "piano_id", "categoria_id", "obbligatorio")),
+    ("anagrafica", "TrainingCourse", ("validita_mesi", "is_active", "stato", "piano_id", "categoria_id", "obbligatorio", "rinnova_id")),
     ("anagrafica", "TrainingPlan", ("stato", "is_active")),
     ("anagrafica", "Mansione", ("nome", "is_active")),
     ("anagrafica", "FattoreRischio", None),

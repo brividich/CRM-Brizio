@@ -929,7 +929,7 @@ def _sicurezza_attestati_rows(request: HttpRequest, scope: str) -> list[dict]:
         "data": r["data"].strftime("%d/%m/%Y") if r["data"] else "",
         "scadenza": r["scadenza"].strftime("%d/%m/%Y") if r["scadenza"] else "",
         "stato": r["stato_label"], "ente": r["ente"], "numero": r["numero"],
-        "attestato": "Sì" if r["doc_id"] else "Manca",
+        "attestato": "Sì" if r["doc_id"] else ("Manca" if r["record_id"] else "Corso da frequentare"),
     } for r in svc.righe(filtri)]
 
 

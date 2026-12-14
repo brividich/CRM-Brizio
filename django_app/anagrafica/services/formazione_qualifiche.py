@@ -45,3 +45,34 @@ def allinea(user=None) -> int:
             qual.save(update_fields=["record_formazione"])
         n += 1
     return n
+
+
+def riallinea_da_record(record_ids) -> int:
+    """Le qualifiche nate da questi completamenti riprendono data e scadenza del record.
+
+    Serve dopo le correzioni di date fatte con ``update()`` (validità in blocco, «Porta alla data
+    reale», ``pulisci_scadenze_hr``), che non passano dai segnali: prima la qualifica restava con le
+    date vecchie. La scadenza si copia solo se il record ne ha una (altrimenti resta quella della
+    qualifica, che può venire dalla durata del tipo)."""
+    from ..models import DipendenteQualifica
+    from ..models_formazione import TrainingEmployeeRecord
+
+    ids = [int(i) for i in record_ids if i]
+    if not ids:
+        return 0
+    record = {r.pk: r for r in TrainingEmployeeRecord.objects.filter(pk__in=ids)
+              .only("pk", "data_completamento", "data_scadenza")}
+    n = 0
+    for q in DipendenteQualifica.objects.filter(record_formazione_id__in=list(record)):
+        r = record[q.record_formazione_id]
+        campi = []
+        if q.data_conseguimento != r.data_completamento:
+            q.data_conseguimento = r.data_completamento
+            campi.append("data_conseguimento")
+        if r.data_scadenza is not None and q.data_scadenza != r.data_scadenza:
+            q.data_scadenza = r.data_scadenza
+            campi.append("data_scadenza")
+        if campi:
+            q.save(update_fields=campi)
+            n += 1
+    return n

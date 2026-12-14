@@ -682,6 +682,24 @@ def _impostazioni_admin_check(request, tab: str | None = None):
 from ..scadenze_soglie import GIORNI_PREAVVISO_VISITE  # noqa: E402
 
 
+def scadenza_nello_stato(v: dict, stato: str) -> bool:
+    """Regola unica dei filtri di stato dello scadenzario (pagina, tessere, export):
+    «scaduta», «30» (urgente) o «90» (in scadenza; alias storico «60»). Soglie da
+    ``scadenze_soglie``; le visite mediche hanno la loro (``GIORNI_PREAVVISO_VISITE``)."""
+    from ..scadenze_soglie import GIORNI_PREAVVISO, GIORNI_URGENTE
+
+    if stato == "60":
+        stato = "90"
+    if stato == "scaduta":
+        return v["scaduta"]
+    if stato == "30":
+        return not v["scaduta"] and v["giorni"] <= GIORNI_URGENTE
+    if stato == "90":
+        limite = GIORNI_PREAVVISO_VISITE if v["kind"] == "visita" else GIORNI_PREAVVISO
+        return not v["scaduta"] and v["giorni"] <= limite
+    return True
+
+
 def _build_scadenzario_voci(
     request,
     *,
@@ -752,10 +770,15 @@ def _build_scadenzario_voci(
         # Solo la qualifica corrente per persona e tipo: un rinnovo registrato come
         # nuova riga non deve lasciare la vecchia «scaduta» (filtro in Python: un
         # IN con migliaia di id supererebbe il limite parametri di SQL Server).
-        from ..services.requisiti import id_qualifiche_correnti
+        from ..services.requisiti import id_qualifiche_correnti, qualifica_da_seguire
         correnti_q = id_qualifiche_correnti()
+        # Regola unica (02/12/2026) come home, cruscotto ed export: solo le qualifiche che la persona
+        # deve avere oggi (ruolo, mansione, processo, mansione di rischio), mai quelle segnate
+        # «non più da rinnovare». Prima lo scadenzario ripeteva la scadenza di qualifiche lasciate.
+        qs_q = [q for q in qs_q if q.pk in correnti_q]
+        serve_q = qualifica_da_seguire(oggi, {q.legacy_anagrafica_id for q in qs_q}) if qs_q else None
         for q in qs_q:
-            if q.pk not in correnti_q:
+            if not serve_q(q.legacy_anagrafica_id, q.tipo_id):
                 continue
             dip = dip_map.get(q.legacy_anagrafica_id, {})
             reparto = str(dip.get("reparto") or "").strip()

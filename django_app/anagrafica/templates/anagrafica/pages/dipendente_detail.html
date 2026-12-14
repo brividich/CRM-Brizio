@@ -1835,7 +1835,10 @@
                 {% else %}
                   <span style="background:#f1f5f9;color:#475569;padding:2px 7px;border-radius:999px;font-size:10px;font-weight:700;">Altro</span>
                 {% endif %}
-                {% if q.data_scadenza %}
+                {% if q.non_rinnovare_dal %}
+                  <span style="background:#f1f5f9;color:#475569;padding:2px 7px;border-radius:999px;font-size:10px;font-weight:700;" title="Deciso da {{ q.non_rinnovare_da|default:'—' }}: {{ q.non_rinnovare_motivo }}. Resta nello storico, senza scadenze né promemoria.">Non più da rinnovare dal {{ q.non_rinnovare_dal|date:"d-m-Y" }}</span>
+                {% endif %}
+                {% if q.data_scadenza and not q.non_rinnovare_dal %}
                   {% if q.non_richiesta %}
                     <span style="background:#f1f5f9;color:#475569;padding:2px 7px;border-radius:999px;font-size:10px;font-weight:700;" title="{% if q.motivo_nr %}{{ q.motivo_nr.spiegazione }}{% if q.motivo_nr.dettaglio %} {{ q.motivo_nr.dettaglio }}{% endif %}{% else %}Oggi nessun ruolo, mansione o processo la richiede: resta nello storico, senza allarme{% endif %}">{% if q.is_scaduta %}Scaduta{% else %}In scadenza{% endif %} · non richiesta oggi{% if q.motivo_nr %}: {{ q.motivo_nr.etichetta|lower }}{% endif %}</span>
                   {% elif q.is_scaduta %}
@@ -1926,6 +1929,21 @@
                   {% csrf_token %}
                   <button type="submit" class="dp-btn dp-btn-ghost dp-btn-xs" title="{% if q.verificata %}Rimuovi verifica HR{% else %}Segna come verificata (controllo HR){% endif %}">{% if q.verificata %}✓ Verificata{% else %}Verifica{% endif %}</button>
                 </form>
+                {% if q.non_rinnovare_dal %}
+                <form method="post" action="{% url 'anagrafica:dipendente_qualifica_non_rinnovare' legacy_id q.id %}" style="display:inline;">
+                  {% csrf_token %}
+                  <button type="submit" class="dp-btn dp-btn-ghost dp-btn-xs" title="Torna da seguire: scadenze e promemoria di nuovo attivi">Riattiva</button>
+                </form>
+                {% else %}
+                <details style="display:inline-block;position:relative;">
+                  <summary class="dp-btn dp-btn-ghost dp-btn-xs" style="list-style:none;cursor:pointer;" title="La persona non deve più mantenerla (es. RLS non rinnovato): resta nello storico, senza scadenze né promemoria">Non più da rinnovare</summary>
+                  <form method="post" action="{% url 'anagrafica:dipendente_qualifica_non_rinnovare' legacy_id q.id %}" style="display:flex;gap:6px;align-items:center;margin-top:6px;">
+                    {% csrf_token %}
+                    <input type="text" name="motivo" required maxlength="255" placeholder="Motivo (es. non più RLS dal 2025)" style="font-size:12px;padding:4px 8px;border:1px solid #cbd5e1;border-radius:6px;min-width:220px;">
+                    <button type="submit" class="dp-btn dp-btn-xs">Conferma</button>
+                  </form>
+                </details>
+                {% endif %}
                 <form method="post" action="{% url 'anagrafica:dipendente_qualifica_delete' legacy_id q.id %}" style="display:inline;">
                   {% csrf_token %}
                   <button type="submit" class="dp-btn dp-btn-danger dp-btn-xs" data-hub-confirm="Rimuovere la qualifica {{ q.tipo.nome }}?">🗑 Rimuovi</button>

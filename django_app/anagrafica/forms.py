@@ -517,7 +517,7 @@ class TrainingCourseForm(forms.ModelForm):
     class Meta:
         model = TrainingCourse
         fields = [
-            "piano", "tipo", "categoria", "qualifica", "qualifica_effetto", "titolo", "descrizione",
+            "piano", "tipo", "categoria", "qualifica", "qualifica_effetto", "rinnova", "titolo", "descrizione",
             "ente_formativo",
             "durata_ore_teorica", "validita_mesi",
             "obbligatorio", "obbligatoria_ccnl", "costo_unitario",
@@ -531,6 +531,7 @@ class TrainingCourseForm(forms.ModelForm):
             "categoria":          forms.Select(attrs=_FM_SELECT),
             "qualifica":          forms.Select(attrs=_FM_SELECT),
             "qualifica_effetto":  forms.Select(attrs=_FM_SELECT),
+            "rinnova":            forms.Select(attrs=_FM_SELECT),
             "ente_formativo":     forms.Select(attrs=_FM_SELECT),
             "fonte_obbligo":      forms.Select(attrs=_FM_SELECT),
             "riferimento_fonte":  forms.TextInput(attrs={**_FM, "placeholder": "es. Accordo Stato-Regioni 21/12/2011"}),
@@ -570,6 +571,13 @@ class TrainingCourseForm(forms.ModelForm):
         self.fields["qualifica"].empty_label = "— Nessuna (corso non legato a qualifica) —"
         # Base o aggiornamento: se il modulo non lo manda resta quello che il corso ha gia'.
         self.fields["qualifica_effetto"].required = False
+        # Corso base di cui questo è l'aggiornamento: mai sé stesso né un suo aggiornamento.
+        qs_base = TrainingCourse.objects.filter(is_active=True, rinnova__isnull=True).order_by("titolo")
+        if self.instance and self.instance.pk:
+            qs_base = qs_base.exclude(pk=self.instance.pk)
+        self.fields["rinnova"].queryset = qs_base
+        self.fields["rinnova"].required = False
+        self.fields["rinnova"].empty_label = "— Nessuno (corso a sé) —"
 
         self.fields["ente_formativo"].queryset = TrainingProvider.objects.filter(is_active=True).order_by("nome")
         self.fields["ente_formativo"].required = False
@@ -679,6 +687,15 @@ class TrainingCourseForm(forms.ModelForm):
                     TrainingRequirementRule.objects.filter(
                         corso=self.instance, is_active=True, is_mandatory=obbl, **{f"{target}__isnull": False})
                     .values_list(f"{target}_id", flat=True))
+
+    def clean_rinnova(self):
+        base = self.cleaned_data.get("rinnova")
+        if base is not None and self.instance and self.instance.pk:
+            if base.pk == self.instance.pk:
+                raise forms.ValidationError("Un corso non può essere l'aggiornamento di sé stesso.")
+            if self.instance.aggiornamenti.exists():
+                raise forms.ValidationError("Questo corso ha già degli aggiornamenti: è un corso base.")
+        return base
 
     def clean_qualifica_effetto(self):
         return (self.cleaned_data.get("qualifica_effetto") or getattr(self.instance, "qualifica_effetto", "")

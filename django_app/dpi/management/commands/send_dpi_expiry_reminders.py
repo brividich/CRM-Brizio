@@ -163,6 +163,12 @@ class Command(BaseCommand):
             .order_by("data_scadenza_stimata")
         )
 
+        # Ex dipendenti esclusi con la regola canonica (prima ricevevano promemoria i DPI di chi era uscito).
+        from anagrafica.services.in_forza import cessati_ids
+        cessati = cessati_ids(today)
+        scaduti = [c for c in scaduti if c.richiesta.richiedente_legacy_id not in cessati]
+        in_scadenza = [c for c in in_scadenza if c.richiesta.richiedente_legacy_id not in cessati]
+
         if not scaduti and not in_scadenza:
             self.stdout.write("Nessun DPI scaduto o in scadenza.")
             return

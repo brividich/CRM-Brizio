@@ -230,56 +230,89 @@ def chiudi_iscrizioni_elearning(record) -> int:
     return n
 
 
-def completamento_valido(corso, legacy_id, *, oggi=None):
-    """Il completamento valido più recente della persona per il corso, da qualunque strada; None se
-    non c'è o se è scaduto. Regola unica di «ha già fatto il corso»."""
-    from django.db.models import Q
+def ultimi_record_idonei(corsi_ids, legacy_ids, *, oggi=None) -> dict:
+    """``{(legacy_id, corso_id): TrainingEmployeeRecord}``: l'ULTIMO completamento idoneo della
+    persona per il corso, fatto entro oggi (gli annullati non contano). Base e aggiornamento della
+    stessa famiglia di rinnovo (``services/corsi_famiglia``) contano insieme.
+
+    Regola unica di tutto il portale (scelta del 14/12/2026, come per le visite): conta solo
+    l'ultimo completamento. Se l'ultimo è scaduto la persona è scaduta, anche se un record più
+    vecchio (es. di quando il corso era «una tantum») risulterebbe senza scadenza.
+    Stessa regola di ``services.requisiti.ultimi_completamenti`` (motore delle scadenze).
+    Query a blocchi di 1000 id (limite parametri di SQL Server)."""
     from django.utils import timezone
 
     from ..models_formazione import TrainingEmployeeRecord
+
+    from .corsi_famiglia import membri, radici
+
+    oggi = oggi or timezone.localdate()
+    corsi = sorted({int(c) for c in corsi_ids if c})
+    ids = sorted({int(i) for i in legacy_ids if i})
+    out: dict = {}
+    if not corsi or not ids:
+        return out
+    # Famiglie di rinnovo: base e aggiornamento contano insieme (vale l'ultimo dei due).
+    mappa = radici()
+    famiglie = membri(corsi, mappa)
+    richiesti_per_radice: dict[int, list[int]] = {}
+    for c in corsi:
+        richiesti_per_radice.setdefault(mappa.get(c, c), []).append(c)
+    tutti = sorted({m for gruppo in famiglie.values() for m in gruppo})
+    for i in range(0, len(ids), 1000):
+        for r in (TrainingEmployeeRecord.objects
+                  .filter(corso_id__in=tutti, legacy_anagrafica_id__in=ids[i:i + 1000], idoneo=True,
+                          data_completamento__lte=oggi)
+                  .order_by("-data_completamento", "-pk")):
+            for c in richiesti_per_radice.get(mappa.get(r.corso_id, r.corso_id), ()):
+                out.setdefault((r.legacy_anagrafica_id, c), r)
+    return out
+
+
+def record_in_vigore(record, oggi) -> bool:
+    """Il completamento è ancora valido a ``oggi`` (senza scadenza o non ancora scaduto)."""
+    return record is not None and (record.data_scadenza is None or record.data_scadenza >= oggi)
+
+
+def completamento_valido(corso, legacy_id, *, oggi=None):
+    """L'ultimo completamento idoneo della persona per il corso, se è ancora valido; None se non
+    c'è o se l'ultimo è scaduto. Regola unica di «ha già fatto il corso» (vedi
+    :func:`ultimi_record_idonei`)."""
+    from django.utils import timezone
 
     if not legacy_id or corso is None:
         return None
     oggi = oggi or timezone.localdate()
-    return (TrainingEmployeeRecord.objects
-            .filter(corso=corso, legacy_anagrafica_id=legacy_id, idoneo=True, data_completamento__lte=oggi)
-            .filter(Q(data_scadenza__isnull=True) | Q(data_scadenza__gte=oggi))
-            .order_by("-data_completamento", "-pk").first())
+    rec = ultimi_record_idonei([corso.pk], [legacy_id], oggi=oggi).get((int(legacy_id), corso.pk))
+    return rec if record_in_vigore(rec, oggi) else None
 
 
 def ids_con_completamento_valido(corso, legacy_ids, *, oggi=None) -> set[int]:
-    """Le persone (fra ``legacy_ids``) che hanno un completamento valido del corso."""
-    from django.db.models import Q
+    """Le persone (fra ``legacy_ids``) il cui ultimo completamento del corso è valido."""
     from django.utils import timezone
 
-    from ..models_formazione import TrainingEmployeeRecord
-
+    if corso is None:
+        return set()
     oggi = oggi or timezone.localdate()
-    return set(TrainingEmployeeRecord.objects
-               .filter(corso=corso, legacy_anagrafica_id__in=list(legacy_ids), idoneo=True,
-                       data_completamento__lte=oggi)
-               .filter(Q(data_scadenza__isnull=True) | Q(data_scadenza__gte=oggi))
-               .values_list("legacy_anagrafica_id", flat=True))
+    return {lid for (lid, _c), r in ultimi_record_idonei([corso.pk], legacy_ids, oggi=oggi).items()
+            if record_in_vigore(r, oggi)}
 
 
 def ids_in_regola(corso, legacy_ids, *, oggi=None) -> set[int]:
-    """Le persone (fra ``legacy_ids``) già in regola col corso: completamento valido che non scade
-    entro ``GIORNI_PREAVVISO`` (o senza scadenza). Non vanno riassegnate: non è ancora un rinnovo."""
+    """Le persone (fra ``legacy_ids``) già in regola col corso: l'ultimo completamento non scade
+    entro ``GIORNI_PREAVVISO`` (o non ha scadenza). Non vanno riassegnate: non è ancora un rinnovo."""
     from datetime import timedelta
 
-    from django.db.models import Q
     from django.utils import timezone
 
-    from ..models_formazione import TrainingEmployeeRecord
     from ..scadenze_soglie import GIORNI_PREAVVISO
 
+    if corso is None:
+        return set()
     oggi = oggi or timezone.localdate()
     oltre = oggi + timedelta(days=GIORNI_PREAVVISO)
-    return set(TrainingEmployeeRecord.objects
-               .filter(corso=corso, legacy_anagrafica_id__in=list(legacy_ids), idoneo=True,
-                       data_completamento__lte=oggi)
-               .filter(Q(data_scadenza__isnull=True) | Q(data_scadenza__gt=oltre))
-               .values_list("legacy_anagrafica_id", flat=True))
+    return {lid for (lid, _c), r in ultimi_record_idonei([corso.pk], legacy_ids, oggi=oggi).items()
+            if r.data_scadenza is None or r.data_scadenza > oltre}
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -388,7 +421,7 @@ def data_reale_edizione(sessione, legacy_id, *, oggi=None):
 def stati_persona_corso(corso, legacy_ids, *, iscrizioni=None, oggi=None) -> dict:
     """Lo stato persona × corso per molti dipendenti in poche query. Regola unica:
 
-    - COMPLETATO: c'è un completamento idoneo non scaduto (da qualunque strada);
+    - COMPLETATO: l'ULTIMO completamento idoneo (da qualunque strada) non è scaduto;
     - DA_REGISTRARE: verifica / test superato (aula, lezione online, e-learning, link aperto
       abbinato) più recente dell'ultimo completamento, ma senza completamento a libretto;
     - SCADUTO: l'ultimo completamento idoneo è scaduto;
@@ -415,17 +448,20 @@ def stati_persona_corso(corso, legacy_ids, *, iscrizioni=None, oggi=None) -> dic
     ultimo_idoneo: dict = {}
     ultimo_qualsiasi: dict = {}
     enr_con_record: set = set()
-    for r in (TrainingEmployeeRecord.objects.filter(corso=corso, legacy_anagrafica_id__in=ids,
+    from .corsi_famiglia import membri
+    famiglia = next(iter(membri([corso.pk]).values()))  # base e aggiornamenti contano insieme
+    for r in (TrainingEmployeeRecord.objects.filter(corso_id__in=famiglia, legacy_anagrafica_id__in=ids,
                                                     data_completamento__lte=oggi)
               .order_by("-data_completamento", "-pk")):
         lid = r.legacy_anagrafica_id
         if r.enrollment_id:
             enr_con_record.add(r.enrollment_id)
         ultimo_qualsiasi.setdefault(lid, r)
-        if r.idoneo:
-            ultimo_idoneo.setdefault(lid, r)
+        if r.idoneo and lid not in ultimo_idoneo:
+            ultimo_idoneo[lid] = r
+            # Regola unica (14/12/2026): vale solo l'ULTIMO completamento idoneo.
             if r.data_scadenza is None or r.data_scadenza >= oggi:
-                ultimo_valido.setdefault(lid, r)
+                ultimo_valido[lid] = r
 
     superata: dict = {}   # lid -> data della verifica superata più recente senza record (None se ignota)
     aperta: dict = {}     # lid -> "IN_CORSO" | "ISCRITTO"
@@ -516,32 +552,9 @@ def stato_persona_corso(corso, legacy_id, *, iscrizioni=None, oggi=None) -> Stat
 
 
 def ids_con_completamento_valido_multi(corsi_ids, legacy_ids, *, oggi=None) -> set[tuple[int, int]]:
-    """``{(legacy_id, corso_id)}`` con un completamento valido, per molti corsi e persone insieme.
-
-    Stessa regola di :func:`ids_con_completamento_valido` (idoneo, non annullato,
-    completato entro oggi, senza scadenza o non ancora scaduto) in poche query a
-    blocchi di 1000 id (limite parametri di SQL Server): per Mansionario e gate
-    Skill Matrix, che prima leggevano la cache ``TrainingDeadline``.
-    """
-    from django.db.models import Q
+    """``{(legacy_id, corso_id)}`` il cui ultimo completamento è valido, per molti corsi e persone
+    insieme (Mansionario, gate Skill Matrix). Stessa regola di :func:`ids_con_completamento_valido`."""
     from django.utils import timezone
 
-    from ..models_formazione import TrainingEmployeeRecord
-
     oggi = oggi or timezone.localdate()
-    corsi = sorted({int(c) for c in corsi_ids if c})
-    ids = sorted({int(i) for i in legacy_ids if i})
-    out: set[tuple[int, int]] = set()
-    if not corsi or not ids:
-        return out
-    for i in range(0, len(ids), 1000):
-        blocco = ids[i:i + 1000]
-        out.update(
-            TrainingEmployeeRecord.objects
-            .filter(corso_id__in=corsi, legacy_anagrafica_id__in=blocco, idoneo=True,
-                    data_completamento__lte=oggi)
-            .filter(Q(data_scadenza__isnull=True) | Q(data_scadenza__gte=oggi))
-            .values_list("legacy_anagrafica_id", "corso_id")
-            .distinct()
-        )
-    return out
+    return {k for k, r in ultimi_record_idonei(corsi_ids, legacy_ids, oggi=oggi).items() if record_in_vigore(r, oggi)}

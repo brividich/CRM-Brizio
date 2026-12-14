@@ -473,11 +473,15 @@ def imposta_validita(ids: list[int], mesi: str, *, riempi_scadenze: bool = False
         toccati = list(TrainingCourse.objects.filter(pk__in=ids).exclude(validita_mesi=mesi))
         n = TrainingCourse.objects.filter(pk__in=ids).update(validita_mesi=mesi)
         if riempi_scadenze and mesi:
+            riempiti = []
             for r in TrainingEmployeeRecord.objects.filter(corso_id__in=ids, data_scadenza__isnull=True,
                                                            idoneo=True).only("pk", "data_completamento"):
                 TrainingEmployeeRecord.objects.filter(pk=r.pk).update(
                     data_scadenza=_add_months(r.data_completamento, mesi))
+                riempiti.append(r.pk)
                 n_scadenze += 1
+            from .formazione_qualifiche import riallinea_da_record
+            riallinea_da_record(riempiti)
         TrainingDeadline.objects.filter(corso_id__in=ids).update(needs_refresh=True)
         _registra_versioni(toccati, user)
         # update() non manda segnali: il ricalcolo va chiesto, uno solo per tutto il blocco.

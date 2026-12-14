@@ -295,7 +295,31 @@ def qualifiche_richieste(legacy_ids, oggi: date | None = None) -> dict[int, dict
                     for lid in per_mansione.get(chiave, ()):
                         if lid in ids:
                             _aggiungi(out.setdefault(lid, {}), tipo_id, f"Mansione di rischio «{nome}»")
+    # «Non più da rinnovare» deciso sulla scheda: la qualifica non è più richiesta alla persona.
+    for lid, tipo_id in qualifiche_non_rinnovate(ids, oggi):
+        (out.get(lid) or {}).pop(tipo_id, None)
     return out
+
+
+def qualifiche_non_rinnovate(legacy_ids, oggi: date | None = None) -> set[tuple[int, int]]:
+    """``{(legacy_id, tipo_id)}`` la cui registrazione corrente (conseguita per ultima) è segnata
+    «non più da rinnovare» da una data già passata. Un rinnovo registrato dopo la riattiva."""
+    from django.utils import timezone
+
+    from anagrafica.models import DipendenteQualifica
+
+    oggi = oggi or timezone.localdate()
+    ids = sorted({int(i) for i in legacy_ids if i})
+    correnti: dict[tuple[int, int], tuple] = {}
+    for lid, tipo_id, conseguita, pk, dal in filtra_in(
+        DipendenteQualifica.objects.values_list("legacy_anagrafica_id", "tipo_id", "data_conseguimento", "pk",
+                                                "non_rinnovare_dal"),
+        "legacy_anagrafica_id", ids,
+    ):
+        ordine = (conseguita or date.min, pk)
+        if (lid, tipo_id) not in correnti or ordine > correnti[(lid, tipo_id)][0]:
+            correnti[(lid, tipo_id)] = (ordine, dal)
+    return {k for k, (_o, dal) in correnti.items() if dal is not None and dal <= oggi}
 
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -381,7 +405,8 @@ def requisiti_formazione(ctx, persone: dict) -> dict[int, dict[int, list[str]]]:
 
     # 4) Corsi con la spunta «Obbligatorio per tutti i dipendenti» (``TrainingCourse.obbligatorio``):
     #    valgono per ogni persona in forza, cosi' copertura, scadenzario e cruscotto la vedono.
-    obbligatori_tutti = list(TrainingCourse.objects.filter(obbligatorio=True, is_active=True).values_list("pk", flat=True))
+    obbligatori_tutti = list(TrainingCourse.objects.filter(obbligatorio=True, is_active=True)
+                            .exclude(stato="ARCHIVIATO").values_list("pk", flat=True))
     if obbligatori_tutti:
         for pid, p in persone.items():
             in_forza = getattr(p, "in_forza_al", None)
@@ -394,20 +419,49 @@ def requisiti_formazione(ctx, persone: dict) -> dict[int, dict[int, list[str]]]:
     id_piani = {pk for voci in piani_richiesti.values() for pk in voci}
     if id_piani:
         corsi_piano: dict[int, list[int]] = {}
-        for corso_id, piano_id in TrainingCourse.objects.filter(piano_id__in=id_piani, is_active=True).values_list("id", "piano_id"):
+        for corso_id, piano_id in TrainingCourse.objects.filter(piano_id__in=id_piani, is_active=True).exclude(stato="ARCHIVIATO").values_list("id", "piano_id"):
             corsi_piano.setdefault(piano_id, []).append(corso_id)
         for pid, voci in piani_richiesti.items():
             for piano_id, etichette in voci.items():
                 for corso_id in corsi_piano.get(piano_id, []):
                     for etichetta in etichette:
                         _aggiungi(richiesti[pid], corso_id, etichetta)
+
+    # Famiglie di rinnovo: l'obbligo su un aggiornamento è l'obbligo sul corso base.
+    from anagrafica.services.corsi_famiglia import radici
+    famiglia = radici()
+    if famiglia:
+        for pid, corsi in richiesti.items():
+            for corso_id in [c for c in corsi if c in famiglia]:
+                for origine in corsi.pop(corso_id):
+                    _aggiungi(corsi, famiglia[corso_id], origine)
+
+    # Esonero: se l'ultima assegnazione del corso alla persona è «Esonerato», l'obbligo non
+    # vale (prima l'esonerato restava «mai frequentato» in scadenzario, cruscotto e report).
+    from anagrafica.models_formazione import TrainingAssignment
+    ultimo_ciclo: dict[tuple[int, int], tuple[int, str]] = {}
+    for lid, corso_id, ciclo, stato in filtra_in(
+        TrainingAssignment.objects.values_list("legacy_anagrafica_id", "corso_id", "ciclo", "stato"),
+        "legacy_anagrafica_id", estesi,
+    ):
+        chiave = (ctx.canonico(lid), famiglia.get(corso_id, corso_id))
+        if chiave not in ultimo_ciclo or ciclo > ultimo_ciclo[chiave][0]:
+            ultimo_ciclo[chiave] = (ciclo, stato)
+    for (pid, corso_id), (_ciclo, stato) in ultimo_ciclo.items():
+        if stato == "ESONERATO" and pid in richiesti:
+            richiesti[pid].pop(corso_id, None)
     return richiesti
 
 
 def ultimi_completamenti(ctx, persone: dict) -> dict[tuple[int, int], tuple[date, date | None]]:
-    """Ultimo completamento idoneo per ``(persona, corso)``: (data completamento, scadenza)."""
+    """Ultimo completamento idoneo per ``(persona, corso)``: (data completamento, scadenza).
+
+    Il corso è la radice della famiglia di rinnovo (``services/corsi_famiglia``)."""
     from anagrafica.models_formazione import TrainingEmployeeRecord
 
+    from anagrafica.services.corsi_famiglia import radici
+
+    famiglia = radici()  # il completamento di un aggiornamento vale per il corso base
     out: dict[tuple[int, int], tuple[date, date | None]] = {}
     # Un completamento con data futura (sessione ancora pianificata, anno sbagliato)
     # non e' avvenuto: contandolo diventerebbe «l'ultimo» e coprirebbe quello vero.
@@ -416,7 +470,7 @@ def ultimi_completamenti(ctx, persone: dict) -> dict[tuple[int, int], tuple[date
         .values_list("legacy_anagrafica_id", "corso_id", "data_completamento", "data_scadenza"),
         "legacy_anagrafica_id", ctx.id_estesi(persone),
     ):
-        chiave = (ctx.canonico(lid), corso_id)
+        chiave = (ctx.canonico(lid), famiglia.get(corso_id, corso_id))
         if chiave[0] in persone:
             precedente = out.get(chiave)
             if precedente is None or completato >= precedente[0]:
@@ -452,7 +506,8 @@ def formazione(ctx, persone: dict, *, solo_obbligatori: bool = True) -> list[Voc
             continue
         ultimo = completamenti.get((pid, corso_id))
         if ultimo is None:
-            if not corso.is_active:
+            # Corso dismesso (spento o archiviato, es. accorpato a un gemello) e mai frequentato.
+            if not corso.is_active or corso.stato == "ARCHIVIATO":
                 continue  # corso dismesso e mai frequentato: non e' un obbligo esigibile
             voci.append(VoceFormazione(pid, corso, (pid, corso_id) in obbligatorie, origini))
             continue

@@ -387,6 +387,15 @@ class TrainingCourse(models.Model):
         max_length=15, choices=QUALIFICA_EFFETTO_CHOICES, default=EFFETTO_BASE,
         verbose_name="Tipo di corso per l'abilitazione",
     )
+    # Famiglia di rinnovo (14/12/2026): un corso di aggiornamento rinnova il corso base.
+    # Il completamento dell'uno vale come ultimo completamento dell'altro e l'obbligo è uno
+    # solo (quello del corso base): ``services/corsi_famiglia``.
+    rinnova            = models.ForeignKey(
+        "self", null=True, blank=True, on_delete=models.SET_NULL, related_name="aggiornamenti",
+        verbose_name="Aggiornamento del corso",
+        help_text="Se questo corso è l'aggiornamento di un altro (es. «Aggiornamento carrellisti» → «Carrellisti»): "
+                  "fare l'aggiornamento rinnova il corso base e i due non sono due obblighi distinti.",
+    )
     codice             = models.CharField(max_length=30, unique=True)
     titolo             = models.CharField(max_length=300)
     descrizione        = models.TextField(blank=True)
