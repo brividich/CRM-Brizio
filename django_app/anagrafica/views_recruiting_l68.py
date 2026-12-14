@@ -193,9 +193,16 @@ def _anno_richiesto(request) -> int:
 
 
 def righe_registro(anno: int | None) -> list[dict]:
-    """Le colonne del registro Excel, una riga per candidato (stessa fonte di pagina ed export)."""
+    """Le colonne del registro Excel, una riga per candidato (stessa fonte di pagina ed export).
+
+    Il n. progressivo segue l'ordine di arrivo (1 = il più vecchio); le righe escono
+    dalla più recente alla più lontana, quelle senza date in fondo.
+    """
+    import datetime as _dt
+
     righe = []
     candidati = list(l68_service.candidati_registro(anno).prefetch_related("eventi"))
+    candidati.sort(key=lambda c: (l68_service.data_registro(c) or _dt.date.min,))
     for indice, c in enumerate(candidati, start=1):
         eventi = sorted(c.eventi.all(), key=lambda e: (e.data, e.id))
         righe.append({
@@ -217,6 +224,7 @@ def righe_registro(anno: int | None) -> list[dict]:
             "assunzione": c.data_assunzione if c.stato == Candidato.STATO_ASSUNTO or c.data_assunzione else None,
             "stato": c.get_stato_display(),
         })
+    righe.reverse()
     return righe
 
 
