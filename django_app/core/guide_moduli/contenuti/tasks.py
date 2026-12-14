@@ -164,6 +164,7 @@ GUIDA = {
                 "Con Outlook raggiungibile la griglia segue il calendario vero della sala: le prenotazioni del portale cancellate o rifiutate in Outlook non contano, e il messaggio sotto la griglia le conta.",
                 "Se il messaggio dice «Outlook non legge il calendario di …», controlla in Impostazioni → «Sale riunioni» che la casella della sala sia giusta e che il permesso Graph Calendars.ReadWrite sia concesso.",
                 "Una sala senza casella Microsoft 365 vale solo nel portale: Outlook non la conosce.",
+                "Lo stato delle prenotazioni (confermata, rifiutata, cancellata in Outlook) si rilegge da solo ogni 2 ore con il flusso «sale_controllo_outlook» (Automazioni); «Verifica» lo rilegge subito.",
             ],
         },
         {

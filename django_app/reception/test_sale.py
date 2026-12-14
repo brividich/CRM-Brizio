@@ -208,3 +208,39 @@ class ConfigurazioneSaleTests(Base):
         self.client.post(self.url, {"nome": "sala prova"})
         self.client.post(self.url, {"nome": "Altra", "email": "non-valida"})
         self.assertEqual(MeetingRoom.objects.count(), 1)
+
+
+class StatoSalaVisiteTests(Base):
+    """Stato della sala sulle visite e «Verifica sala» (14/12/2026). Dati sintetici."""
+
+    def visita_in_outlook(self, risposta="none"):
+        v = self.visita()
+        type(v).objects.filter(pk=v.pk).update(outlook_event_id="EV9", outlook_organizer_email="referente@example.local",
+                                               sala_risposta=risposta)
+        v.refresh_from_db()
+        return v
+
+    def test_etichette(self):
+        self.assertEqual(sale.stato_sala(self.visita_in_outlook("declined"))[1], "danger")
+        self.assertEqual(sale.stato_sala(self.visita())[0], "Solo nel portale")
+
+    def test_verifica_sala_salva_la_risposta(self):
+        v = self.visita_in_outlook()
+        evento = {"attendees": [{"emailAddress": {"address": "sala.prova@example.local"}, "status": {"response": "accepted"}}]}
+        with patch(GRAPH_PRONTO, return_value=True), patch("core.outlook_calendar.get_event", return_value=evento):
+            r = self.client.post(reverse("reception:preregistrazione_azione", args=[v.pk]), {"azione": "verifica_sala"}, follow=True)
+        v.refresh_from_db()
+        self.assertEqual(v.sala_risposta, "accepted")
+        self.assertContains(r, "Sala confermata")
+
+    def test_controllo_periodico_sulle_visite(self):
+        from tasks.services.sale_controllo import controlla_prenotazioni_sale
+
+        v = self.visita_in_outlook("accepted")
+        with patch(GRAPH_PRONTO, return_value=True), \
+                patch("core.outlook_calendar.get_event", side_effect=RuntimeError("HTTP 404 · ErrorItemNotFound")), \
+                patch(MAIL, return_value=1) as posta:
+            esito = controlla_prenotazioni_sale()
+        v.refresh_from_db()
+        self.assertEqual((v.sala_risposta, esito["avvisi"]), ("cancellata", 1))
+        self.assertNotIn("Ospite Uno", posta.call_args.args[1])

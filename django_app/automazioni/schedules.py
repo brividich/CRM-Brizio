@@ -16,6 +16,14 @@ SCHEDULES: list[dict] = [
         "schedule_type": "I", "minutes": 15, "repeats": -1, "kwargs": {},
     },
     {
+        # SALE RIUNIONI — ogni 2 ore (7-19, lun-ven) rilegge da Outlook le prenotazioni future delle sale
+        # (KICK-OFF, visite, formazione): salva la risposta della sala e avvisa una volta chi aveva
+        # prenotato se la sala ha rifiutato o la prenotazione è stata cancellata in Outlook.
+        "name": "sale_controllo_outlook",
+        "func": "tasks.services.sale_controllo.controlla_prenotazioni_sale",
+        "schedule_type": "C", "cron": "0 7-19/2 * * 1-5", "repeats": -1, "kwargs": {},
+    },
+    {
         # Riprende le azioni post-decisione rimaste a meta' (crash/riavvio durante il ramo).
         "name": "approval_branch_recovery",
         "func": "automazioni.approval_links.recover_stuck_branches",

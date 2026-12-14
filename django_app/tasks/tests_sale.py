@@ -378,3 +378,65 @@ class ImpostazioniProtetteTests(SaleBase):
         self.assertNotEqual(risposta.status_code, 200)
         risposta = self.client.post(reverse("tasks:impostazioni"), {"tab": "sale", "sala_action": "nuova", "nome": "Abusiva"})
         self.assertFalse(MeetingRoom.objects.filter(nome="Abusiva").exists())
+
+
+class ControlloOutlookTests(SaleBase):
+    """14/12/2026: chi occupa la sala, risposta della sala e controllo ogni 2 ore. Dati sintetici."""
+
+    def test_griglia_mostra_chi_occupa_la_sala(self):
+        voci = [{"start": datetime(2026, 12, 1, 9, 0), "end": datetime(2026, 12, 1, 10, 0), "status": "busy", "subject": "Mario Prova"},
+                {"start": datetime(2026, 12, 1, 14, 0), "end": datetime(2026, 12, 1, 15, 0), "status": "tentative", "subject": ""}]
+        with patch("core.outlook_calendar.graph_ready", return_value=True), \
+                patch("core.outlook_calendar.get_schedule", return_value={"sala.prova@example.com": voci}):
+            dati = svc.disponibilita_giorno(date(2026, 12, 1), organizer_email="pm@example.com")
+        sala = next(s for s in dati["sale"] if s["nome"] == "Sala Prova")
+        self.assertEqual([b["titolo"] for b in sala["blocchi"]], ["Mario Prova", "Provvisoria in Outlook"])
+
+    def test_risposta_in_outlook(self):
+        evento = {"attendees": [{"emailAddress": {"address": "Sala.Prova@example.com"}, "status": {"response": "declined"}}]}
+        with patch("core.outlook_calendar.get_event", return_value=evento):
+            self.assertEqual(svc.risposta_in_outlook("sala.prova@example.com", "pm@example.com", "EV1"), "declined")
+        with patch("core.outlook_calendar.get_event", return_value={"isCancelled": True, "attendees": []}):
+            self.assertEqual(svc.risposta_in_outlook("sala.prova@example.com", "pm@example.com", "EV1"), "cancellata")
+        with patch("core.outlook_calendar.get_event", side_effect=RuntimeError("Outlook: HTTP 404 · ErrorItemNotFound")):
+            self.assertEqual(svc.risposta_in_outlook("sala.prova@example.com", "pm@example.com", "EV1"), "cancellata")
+        with patch("core.outlook_calendar.get_event", side_effect=RuntimeError("HTTP 503")):
+            with self.assertRaises(RuntimeError):
+                svc.risposta_in_outlook("sala.prova@example.com", "pm@example.com", "EV1")
+
+    def test_controllo_avvisa_una_volta_la_prenotazione_persa(self):
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        from .services.sale_controllo import controlla_prenotazioni_sale
+
+        m = self.incontro(data=timezone.localdate() + timedelta(days=2), outlook_event_id="EV1",
+                          outlook_organizer_email="pm@example.com", sala_risposta="accepted")
+        with patch("core.outlook_calendar.graph_ready", return_value=True), \
+                patch("core.outlook_calendar.get_event", side_effect=RuntimeError("HTTP 404 · ErrorItemNotFound")), \
+                patch("core.email_utils.send_hub_mail", return_value=1) as posta:
+            primo = controlla_prenotazioni_sale()
+            secondo = controlla_prenotazioni_sale()
+        m.refresh_from_db()
+        self.assertEqual(m.sala_risposta, "cancellata")
+        self.assertEqual((primo["perse"], primo["avvisi"], secondo["avvisi"]), (1, 1, 0))
+        self.assertEqual(posta.call_count, 1)
+        self.assertEqual(posta.call_args.args[2], ["pm@example.com"])
+
+    def test_controllo_con_outlook_giu_non_cambia_niente(self):
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        from .services.sale_controllo import controlla_prenotazioni_sale
+
+        m = self.incontro(data=timezone.localdate() + timedelta(days=2), outlook_event_id="EV1",
+                          outlook_organizer_email="pm@example.com", sala_risposta="accepted")
+        with patch("core.outlook_calendar.graph_ready", return_value=True), \
+                patch("core.outlook_calendar.get_event", side_effect=RuntimeError("HTTP 503")), \
+                patch("core.email_utils.send_hub_mail") as posta:
+            esito = controlla_prenotazioni_sale()
+        m.refresh_from_db()
+        self.assertEqual((m.sala_risposta, esito["errori"]), ("accepted", 1))
+        posta.assert_not_called()
