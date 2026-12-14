@@ -241,7 +241,7 @@ def parole_da_immagine(percorso_immagine: str, timeout: int = 120) -> list[Parol
             try:
                 subprocess.run(
                     [exe, str(ingresso), str(uscita), "-l", "ita+eng", "--psm", "11", "tsv"],
-                    check=True, capture_output=True, timeout=timeout, env=_ambiente(),
+                    check=True, capture_output=True, stdin=subprocess.DEVNULL, timeout=timeout, env=_ambiente(),
                 )
             except subprocess.TimeoutExpired:
                 raise ErroreLettura(f"La lettura ha superato {timeout} secondi ed è stata interrotta.") from None
@@ -250,7 +250,7 @@ def parole_da_immagine(percorso_immagine: str, timeout: int = 120) -> list[Parol
                 try:
                     subprocess.run(
                         [exe, str(ingresso), str(uscita), "-l", "ita", "--psm", "11", "tsv"],
-                        check=True, capture_output=True, timeout=timeout, env=_ambiente(),
+                        check=True, capture_output=True, stdin=subprocess.DEVNULL, timeout=timeout, env=_ambiente(),
                     )
                 except Exception as exc:
                     raise ErroreLettura("Il riconoscimento del testo è fallito su questa immagine.") from exc
