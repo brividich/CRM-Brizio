@@ -2039,7 +2039,8 @@ def _gs_riepilogo_tempi(tempi: list, totale_ms: int, q: str, *, seguito: bool = 
         "in_ritardo": in_ritardo,
         "errori": [t["nome"] for t in tempi if t["esito"] == "errore"],
         "per_gruppo": 5,
-        "attesa_s": float(getattr(settings, "GLOBAL_SEARCH_TIMEOUT_SECONDS", 3) or 3),
+        "attesa_s": float(getattr(settings, "GLOBAL_SEARCH_PRIMA_RISPOSTA_SECONDS", 0.5) or 0)
+        or float(getattr(settings, "GLOBAL_SEARCH_TIMEOUT_SECONDS", 3) or 3),
         "seguito": seguito,
         "dalla_memoria": False,
     }
@@ -2050,7 +2051,9 @@ def _gs_riepilogo_tempi(tempi: list, totale_ms: int, q: str, *, seguito: bool = 
     if lasciate:
         riepilogo["parole"] = lasciate
     soglia = int(getattr(settings, "GLOBAL_SEARCH_SLOW_LOG_MS", 1500) or 0)
-    if soglia and (totale_ms >= soglia or in_ritardo):
+    # Fonti ancora al lavoro alla prima risposta: è il funzionamento normale (GLOBAL_SEARCH_PRIMA_RISPOSTA_SECONDS),
+    # non si scrive. La riga resta per la ricerca lenta e per le fonti che mancano ancora al seguito.
+    if soglia and (totale_ms >= soglia or (in_ritardo and seguito)):
         logging.getLogger(__name__).warning(
             "ricerca globale lenta%s: %d ms, %d caratteri, %d fonti; più lente: %s; in ritardo: %s",
             " (fonti in arrivo)" if seguito else "", totale_ms, len(q), len(tempi),
@@ -2562,10 +2565,15 @@ def api_global_search(request):
         if visti[nome] > 1:
             tutte[i] = (f"{nome} ({visti[nome]})", b)
     if solo_fonti:
+        # Fonti in arrivo: al primo giro un'attesa corta (chi è quasi pronto non aspetta la più lenta), poi la lunga.
         tutte = [(nome, b) for nome, b in tutte if nome in solo_fonti]
-        attesa = float(getattr(settings, "GLOBAL_SEARCH_SEGUITO_SECONDS", 6) or 6)
+        if (request.GET.get("giro") or "") == "1":
+            attesa = float(getattr(settings, "GLOBAL_SEARCH_TIMEOUT_SECONDS", 3) or 3)
+        else:
+            attesa = float(getattr(settings, "GLOBAL_SEARCH_SEGUITO_SECONDS", 6) or 6)
     else:
-        attesa = None
+        # Prima risposta: parte con le fonti già pronte; le altre restano al lavoro e arrivano col seguito.
+        attesa = float(getattr(settings, "GLOBAL_SEARCH_PRIMA_RISPOSTA_SECONDS", 0.5) or 0) or None
     results = _esegui_blocchi_ricerca([_se_attuale(nome, b) for nome, b in tutte], tempi=tempi,
                                       attesa=attesa, chiave=chiave_domanda)
     fonti = _gs_riepilogo_tempi(tempi, int((_time.perf_counter() - inizio_ricerca) * 1000), q,

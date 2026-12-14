@@ -156,6 +156,26 @@ class RicercaModuloTests(TestCase):
         corto = self.client.get(reverse("assets:module_search"), {"q": "z", "format": "json"}).json()
         self.assertEqual(corto["groups"], [])
 
+    def test_suggerimenti_senza_contare_pagina_con_i_totali(self):
+        # 14/12: mentre si scrive non si conta (il COUNT legge tutta la tabella): oltre il limite il totale è «5+».
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        for n in range(7):
+            Asset.objects.create(asset_tag=f"OMEGA-{n}", name=f"Pressa omega {n}", status=Asset.STATUS_IN_USE)
+        with CaptureQueriesContext(connection) as viste:
+            data = self.client.get(reverse("assets:module_search"), {"q": "omega", "format": "json"}).json()
+        self.assertFalse([q["sql"] for q in viste if "COUNT(" in q["sql"].upper()])
+        asset = next(g for g in data["groups"] if g["key"] == "asset")
+        self.assertEqual((len(asset["hits"]), asset["total_label"]), (5, "5+"))
+        # Un gruppo sotto il limite resta col suo numero esatto.
+        zeta = self.client.get(reverse("assets:module_search"), {"q": "zeta", "format": "json"}).json()
+        self.assertEqual(next(g for g in zeta["groups"] if g["key"] == "asset")["total_label"], "1")
+        # La pagina «Tutti i risultati» conta davvero.
+        pagina = self.client.get(reverse("assets:module_search"), {"q": "omega"})
+        gruppo = next(g for g in pagina.context["groups"] if g.key == "asset")
+        self.assertEqual((gruppo.total, gruppo.total_label, gruppo.has_more), (7, "7", False))
+
     def test_il_campo_in_testa_punta_alla_ricerca_del_modulo(self):
         response = self.client.get(reverse("assets:maintenance_responsabile"))
         self.assertContains(response, f'action="{reverse("assets:module_search")}"')

@@ -413,8 +413,13 @@ DB_TESTI_LUNGHEZZA_FISSA = env_bool("DB_TESTI_LUNGHEZZA_FISSA", True)
 # Lo stesso fuori dalla ricerca, su tutta la connessione: "letture" (solo SELECT), "tutto" (anche scritture),
 # "no" (solo la ricerca).
 DB_TESTI_FISSI_OVUNQUE = env("DB_TESTI_FISSI_OVUNQUE", "letture")
+# Ricerca «Cerca o vai a…», tre attese. Prima risposta: dopo al massimo N secondi parte con le fonti già pronte
+# (prima si aspettava la più lenta fino a 3 s: bastava una fonte lenta perché ogni ricerca durasse 3 s). 0 = come
+# prima, si aspetta GLOBAL_SEARCH_TIMEOUT_SECONDS.
+GLOBAL_SEARCH_PRIMA_RISPOSTA_SECONDS = float(env("GLOBAL_SEARCH_PRIMA_RISPOSTA_SECONDS", "0.5") or "0")
+# Le fonti non ancora pronte la palette le richiede da sola, fino a due volte: la prima volta aspetta al massimo
+# GLOBAL_SEARCH_TIMEOUT_SECONDS, la seconda GLOBAL_SEARCH_SEGUITO_SECONDS. Poi le dà per «non hanno risposto».
 GLOBAL_SEARCH_TIMEOUT_SECONDS = float(env("GLOBAL_SEARCH_TIMEOUT_SECONDS", "3") or "3")
-# Fonti arrivate dopo la prima risposta: la palette le richiede (fino a due volte) e aspetta al massimo N secondi.
 GLOBAL_SEARCH_SEGUITO_SECONDS = float(env("GLOBAL_SEARCH_SEGUITO_SECONDS", "6") or "6")
 # Ricerca oltre questa soglia (o con fonti in ritardo): una riga nel log con le fonti più lente. 0 = mai.
 GLOBAL_SEARCH_SLOW_LOG_MS = int(env("GLOBAL_SEARCH_SLOW_LOG_MS", "1500") or "0")

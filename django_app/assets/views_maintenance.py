@@ -3201,7 +3201,7 @@ def module_search(request: HttpRequest) -> HttpResponse:
     from core.sql_testi_fissi import testi_a_lunghezza_fissa
 
     with testi_a_lunghezza_fissa():  # suggerimenti mentre si scrive: una lettera in più non ricompila
-        groups = search_service.search(request, term, limit=5 if wants_json else 25)
+        groups = search_service.search(request, term, limit=5 if wants_json else 25, count=not wants_json)
     if wants_json:
         return JsonResponse({
             "q": term,

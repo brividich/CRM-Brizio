@@ -93,7 +93,7 @@ class TempiPerFonteTests(SimpleTestCase):
                  {"nome": "Corsi", "ms": None, "n": 0, "esito": "in_ritardo"},
                  {"nome": "Asset", "ms": 20, "n": 0, "esito": "ok"}]
         with self.assertLogs("core.views", level="WARNING") as log:
-            r = views._gs_riepilogo_tempi(tempi, 1000, "pompa")
+            r = views._gs_riepilogo_tempi(tempi, 1000, "pompa", seguito=True)
         self.assertEqual(r["cercate"], 3)
         self.assertEqual(r["in_ritardo"], ["Corsi"])
         self.assertEqual(r["lente"][0], {"nome": "Ticket", "ms": 900})
@@ -120,6 +120,20 @@ class FontiInArrivoTests(SimpleTestCase):
     def setUp(self):
         views._GS_IN_CORSO.clear()
         self.addCleanup(views._GS_IN_CORSO.clear)
+
+    def test_la_prima_risposta_non_aspetta_la_fonte_lenta(self):
+        # 14/12: una fonte lenta non tiene ferme le altre; arriva dopo, con la richiesta delle fonti in arrivo.
+        tempi: list = []
+        chiave = ("u", "v", "domanda", "")
+        inizio = time.perf_counter()
+        out = views._esegui_blocchi_ricerca([("Veloce", _blocco("v")), ("Lenta", _blocco("l", attesa=0.8))],
+                                            tempi=tempi, attesa=0.1, chiave=chiave)
+        self.assertLess(time.perf_counter() - inizio, 0.6)
+        self.assertEqual(out, ["v"])
+        self.assertEqual({t["nome"]: t["esito"] for t in tempi}, {"Veloce": "ok", "Lenta": "in_ritardo"})
+        tempi2: list = []
+        out2 = views._esegui_blocchi_ricerca([("Lenta", _blocco("mai", attesa=5))], tempi=tempi2, attesa=3, chiave=chiave)
+        self.assertEqual(out2, ["l"])  # il lavoro già avviato, non uno nuovo
 
     def test_seconda_richiesta_riprende_il_lavoro_gia_avviato(self):
         chiamate = []
@@ -191,6 +205,37 @@ class FontiInArrivoApiTests(TestCase):
         self.assertEqual(dati["results"], [])
         self.assertEqual(dati["fonti"]["in_ritardo"], [])
         self.assertEqual(views._GS_RISULTATI, {})  # risposta incompleta: non va in memoria
+
+    def test_prima_risposta_con_fonti_al_lavoro_non_va_nel_log(self):
+        # 14/12: la prima risposta parte con le fonti pronte; quelle ancora al lavoro non sono un'anomalia.
+        tempi = [{"nome": "Report CMM", "ms": None, "n": 0, "esito": "in_ritardo"}]
+        with self.assertNoLogs("core.views", level="WARNING"):
+            r = views._gs_riepilogo_tempi(tempi, 510, "pompa")
+        self.assertEqual(r["in_ritardo"], ["Report CMM"])
+
+    def _attesa_usata(self, **params):
+        viste = []
+        vero = views._esegui_blocchi_ricerca
+
+        def spia(blocchi, tempi=None, **kw):
+            viste.append(kw.get("attesa"))
+            return vero(blocchi, tempi=tempi, **kw)
+
+        with mock.patch.object(views, "_esegui_blocchi_ricerca", side_effect=spia):
+            self._cerca(**params)
+        return viste[0]
+
+    @override_settings(GLOBAL_SEARCH_PRIMA_RISPOSTA_SECONDS=0.5, GLOBAL_SEARCH_TIMEOUT_SECONDS=3,
+                       GLOBAL_SEARCH_SEGUITO_SECONDS=6)
+    def test_tre_attese_prima_risposta_corta_poi_seguito(self):
+        self.assertEqual(self._attesa_usata(q="zzqqxx"), 0.5)
+        self.assertEqual(self._attesa_usata(q="zzqqxx", fonti=["Asset"], giro="1"), 3)
+        self.assertEqual(self._attesa_usata(q="zzqqxx", fonti=["Asset"], giro="2"), 6)
+        self.assertEqual(self._attesa_usata(q="zzqqxx", fonti=["Asset"]), 6)  # palette vecchia in memoria del browser
+
+    @override_settings(GLOBAL_SEARCH_PRIMA_RISPOSTA_SECONDS=0)
+    def test_prima_risposta_corta_spenta(self):
+        self.assertIsNone(self._attesa_usata(q="zzqqxx"))  # None = GLOBAL_SEARCH_TIMEOUT_SECONDS, come prima
 
     def test_log_senza_testo_cercato(self):
         tempi = [{"nome": "Report CMM", "ms": None, "n": 0, "esito": "in_ritardo"}]
