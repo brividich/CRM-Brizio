@@ -8,6 +8,8 @@
 {% block extra_head %}
 {% include "anagrafica/components/_hr_restyle.html" %}
 <link rel="stylesheet" href="{% static 'anagrafica/css/pagine/impostazioni.css' %}?v=20261112">
+<link rel="stylesheet" href="{% static 'core/css/menu_portale.css' %}">
+<link rel="stylesheet" href="{% static 'anagrafica/css/pagine/menu_modulo.css' %}?v=20261214">
 
 {% endblock %}
 
@@ -1549,359 +1551,85 @@
 
       <!-- ============= NAVIGAZIONE SUBNAV ============= -->
       <section class="imp-panel" data-panel="navigazione" id="tab-navigazione">
-
-        {# --- CATEGORIE (pilastri della barra) --- #}
-        <div class="imp-card">
-          <div class="imp-card-head">
-            <div>
-              <div class="imp-card-title">Pilastri del menu</div>
-              <div class="imp-card-sub">Raggruppano le voci in un menu a tendina; una voce senza pilastro sta direttamente nella barra.</div>
+        <div class="mp mm" id="menu-modulo"
+             data-admin="{% if is_admin %}1{% endif %}"
+             data-url-voce="{% url 'anagrafica:subnav_api_voce_salva' %}"
+             data-url-voce-elimina="{% url 'anagrafica:subnav_api_voce_elimina' %}"
+             data-url-pilastro="{% url 'anagrafica:subnav_api_pilastro_salva' %}"
+             data-url-pilastro-elimina="{% url 'anagrafica:subnav_api_pilastro_elimina' %}"
+             data-url-ordina="{% url 'anagrafica:subnav_api_ordina' %}">
+          <div class="mp-head">
+            <div class="mp-head-text">
+              <h2 class="mp-title">Menu del modulo</h2>
+              <p class="mp-sub">La barra di Anagrafica com'è: pilastri, sottogruppi e voci.{% if is_admin %} Trascina per riordinare, clicca per cambiare.{% endif %}</p>
             </div>
-          </div>
-
-          {% if subnav_categorie %}
-          <div class="imp-table-wrap">
-            <table class="imp-table" data-fm-hide-controls="1">
-              <thead>
-                <tr>
-                  <th>Pilastro</th>
-                  <th class="c">Icona</th>
-                  <th class="c">Ordine</th>
-                  <th title="Pagina aperta cliccando il testo del pilastro">Pagina di atterraggio</th>
-                  <th class="c">Stato</th>
-                  <th class="r">Azioni</th>
-                </tr>
-              </thead>
-              <tbody>
-                {% for c in subnav_categorie %}
-                <tr id="scat-row-{{ c.id }}">
-                  <td class="strong">{{ c.nome }}</td>
-                  <td class="c">{{ c.icona|default:"—" }}</td>
-                  <td class="num">{{ c.ordine }}</td>
-                  <td class="imp-code">{{ c.landing_url_value|default:"—" }}</td>
-                  <td class="c">{% if c.is_active %}<span class="imp-badge imp-badge-green">Attiva</span>{% else %}<span class="imp-badge imp-badge-gray">Inattiva</span>{% endif %}</td>
-                  <td class="r">
-                    {% if is_admin %}
-                    <button type="button" class="imp-btn imp-btn-ghost imp-btn-sm" data-modal="scat-edit-{{ c.id }}">Modifica</button>
-                    <form method="post" action="{% url 'anagrafica:subnav_categoria_delete' c.id %}">
-                      {% csrf_token %}
-                      <button type="submit" class="imp-btn imp-btn-danger imp-btn-sm" data-hub-confirm="Eliminare il pilastro «{{ c.nome }}»?">Elimina</button>
-                    </form>
-                    {% endif %}
-                  </td>
-                </tr>
-                {% endfor %}
-              </tbody>
-            </table>
-          </div>
-          {% else %}
-          <div class="imp-empty">Nessun pilastro: le voci appaiono direttamente nella barra.</div>
-          {% endif %}
-
-          {% if is_admin %}
-          {% for c in subnav_categorie %}
-          <div class="imp-modal-overlay" id="modal-scat-edit-{{ c.id }}">
-            <div class="imp-modal">
-              <button class="imp-modal-close" type="button" data-close-modal aria-label="Chiudi">×</button>
-              <div class="imp-modal-title">Modifica pilastro — {{ c.nome }}</div>
-              <form method="post" action="{% url 'anagrafica:subnav_categoria_edit' c.id %}">
-                {% csrf_token %}
-                <div class="imp-modal-body">
-                  <div class="imp-field">
-                    <label class="imp-label">Nome *</label>
-                    <input class="imp-input" type="text" name="nome" value="{{ c.nome }}" required maxlength="80">
-                  </div>
-                  <div class="imp-grid">
-                    <div class="imp-field">
-                      <label class="imp-label">Icona</label>
-                      <input class="imp-input" type="text" name="icona" value="{{ c.icona }}" maxlength="20" placeholder="🗂">
-                    </div>
-                    <div class="imp-field">
-                      <label class="imp-label">Ordine</label>
-                      <input class="imp-input" type="number" name="ordine" value="{{ c.ordine }}" min="0">
-                    </div>
-                    <div class="imp-field">
-                      <label class="imp-label">Stato</label>
-                      <select class="imp-select" name="is_active">
-                        <option value="1" {% if c.is_active %}selected{% endif %}>Attiva</option>
-                        <option value="0" {% if not c.is_active %}selected{% endif %}>Inattiva</option>
-                      </select>
-                    </div>
-                  </div>
-                  <div class="imp-field">
-                    <label class="imp-label" title="Clic sul testo del pilastro → questa pagina. Vuoto = solo menu a tendina.">Pagina di atterraggio</label>
-                    <select class="imp-select" aria-label="Pagina di atterraggio" data-route-pick="landing">
-                      <option value="">— Nessuna (solo menu a tendina) —</option>
-                      {% for name, label in subnav_route_choices %}
-                      <option value="{{ name }}" {% if c.landing_url_value == name %}selected{% endif %}>{{ label }}</option>
-                      {% endfor %}
-                    </select>
-                  </div>
-                  <div class="imp-grid-2">
-                    <div class="imp-field">
-                      <label class="imp-label">Destinazione</label>
-                      <input class="imp-input imp-input-code" type="text" name="landing_url_value" value="{{ c.landing_url_value }}" maxlength="255" placeholder="vuoto = solo menu a tendina">
-                    </div>
-                    <div class="imp-field">
-                      <label class="imp-label">Tipo</label>
-                      <select class="imp-select" name="landing_url_type">
-                        <option value="named" {% if c.landing_url_type == "named" %}selected{% endif %}>Nome view Django</option>
-                        <option value="raw" {% if c.landing_url_type == "raw" %}selected{% endif %}>URL / percorso diretto</option>
-                      </select>
-                    </div>
-                  </div>
-                </div>
-                <div class="imp-modal-footer">
-                  <button type="button" class="imp-btn imp-btn-ghost" data-close-modal>Annulla</button>
-                  <button type="submit" class="imp-btn imp-btn-primary">Salva</button>
-                </div>
-              </form>
+            {% if is_admin %}
+            <div class="mp-head-actions">
+              <button type="button" class="mp-btn mp-btn-light" id="mm-nuovo-pilastro">+ Nuovo pilastro</button>
+              <button type="button" class="mp-btn mp-btn-accent" id="mm-nuova-voce">+ Aggiungi una voce</button>
             </div>
+            {% endif %}
           </div>
-          {% endfor %}
 
-          <div class="imp-subsec">
-            <div class="imp-kicker">+ Nuovo pilastro</div>
-            <form method="post" action="{% url 'anagrafica:subnav_categoria_create' %}" class="imp-add-form" data-add-label="Nuovo pilastro">
-              {% csrf_token %}
-              <div class="imp-field">
-                <label class="imp-label">Nome *</label>
-                <input class="imp-input" type="text" name="nome" required maxlength="80" placeholder="es. HR, Sicurezza…">
+          <div class="mp-problemi" id="mm-problemi" hidden></div>
+
+          <div class="mp-barra-box">
+            <div class="mp-barra-testa">
+              <span>La barra di Anagrafica</span>
+              <span class="mp-nota">clicca un pilastro per aprirlo{% if is_admin %} · trascina per cambiare l'ordine{% endif %}</span>
+            </div>
+            <div class="mp-barra" id="mm-barra"></div>
+          </div>
+
+          <div class="mp-corpo">
+            <nav class="mp-albero" aria-label="Cosa c'è in ogni pilastro">
+              <div class="mp-albero-testa">
+                <span>Cosa c'è in ogni pilastro</span>
+                {% if is_admin %}<span class="mp-nota">trascina per riordinare</span>{% endif %}
               </div>
-              <div class="imp-field">
-                <label class="imp-label">Icona</label>
-                <input class="imp-input" type="text" name="icona" maxlength="20" placeholder="🗂">
-              </div>
-              <div class="imp-field">
-                <label class="imp-label">Ordine</label>
-                <input class="imp-input" type="number" name="ordine" value="10" min="0">
-              </div>
-              <div class="imp-field">
-                <label class="imp-label" title="Clic sul testo del pilastro → questa pagina. Vuoto = solo menu a tendina.">Pagina di atterraggio</label>
-                <select class="imp-select" aria-label="Pagina di atterraggio" data-route-pick="landing">
-                  <option value="">— Nessuna (solo menu a tendina) —</option>
-                  {% for name, label in subnav_route_choices %}
-                  <option value="{{ name }}">{{ label }}</option>
-                  {% endfor %}
-                </select>
-              </div>
-              <div class="imp-field">
-                <label class="imp-label">Destinazione</label>
-                <input class="imp-input imp-input-code" type="text" name="landing_url_value" maxlength="255" placeholder="vuoto = solo menu a tendina">
-              </div>
-              <div class="imp-field">
-                <label class="imp-label">Tipo</label>
-                <select class="imp-select" name="landing_url_type">
-                  <option value="named">Nome view Django</option>
-                  <option value="raw">URL / percorso diretto</option>
-                </select>
-              </div>
-              <div class="imp-field">
-                <button type="submit" class="imp-btn imp-btn-green">+ Crea pilastro</button>
+              <div id="mm-aree"></div>
+            </nav>
+            <section class="mp-scheda" id="mm-scheda" aria-live="polite"></section>
+          </div>
+
+          <datalist id="mm-pagine">
+            {% for name, label in subnav_route_choices %}<option value="{{ name }}">{{ label }}</option>{% endfor %}
+          </datalist>
+
+          <dialog class="mp-dialog" id="mm-dlg-voce" aria-label="Aggiungi una voce">
+            <form id="mm-form-voce">
+              <div class="mp-dialog-testa"><strong>Aggiungi una voce</strong><button type="button" class="mp-x" data-chiudi aria-label="Chiudi">×</button></div>
+              <label class="mp-campo">Nome nel menu<input type="text" name="nome" required maxlength="80"></label>
+              <label class="mp-campo">Pilastro<select name="pilastro" id="mm-voce-pilastro"></select></label>
+              <label class="mp-campo">Sottogruppo<input type="text" name="gruppo" maxlength="40" list="mm-voce-gruppi" placeholder="nessuno"><datalist id="mm-voce-gruppi"></datalist></label>
+              <label class="mp-campo">Pagina a cui porta
+                <input type="text" name="indirizzo" list="mm-pagine" required maxlength="255" placeholder="inizia a scrivere, es. anagrafica:… o /anagrafica/…">
+                <span class="mp-nota">Una pagina dall'elenco, un percorso del portale (/…) o un indirizzo esterno (https://…).</span>
+              </label>
+              <div class="mp-dialog-azioni">
+                <button type="button" class="mp-btn mp-btn-light" data-chiudi>Annulla</button>
+                <button type="submit" class="mp-btn mp-btn-primary">Aggiungi</button>
               </div>
             </form>
-          </div>
-          {% endif %}
-        </div>
+          </dialog>
 
-        {# --- VOCI --- #}
-        <div class="imp-card">
-          <div class="imp-card-head">
-            <div>
-              <div class="imp-card-title">Voci del menu</div>
-              <div class="imp-card-sub">Le voci di sistema (🔒) non si eliminano, ma si possono nascondere o spostare. Le voci tue possono puntare a qualsiasi pagina o indirizzo.</div>
-            </div>
-          </div>
-
-          <div class="imp-table-wrap">
-            <table class="imp-table" data-table-id="anagrafica-impostazioni-menu-voci" data-fm-hide-controls="1">
-              <thead>
-                <tr>
-                  <th>Voce</th>
-                  <th>Destinazione</th>
-                  <th>Pilastro</th>
-                  <th class="c">Ordine</th>
-                  <th class="c">Stato</th>
-                  <th class="r">Azioni</th>
-                </tr>
-              </thead>
-              <tbody>
-                {% for l in subnav_links %}
-                <tr id="slink-row-{{ l.id }}">
-                  <td class="strong">
-                    {% if l.icona %}{{ l.icona }} {% endif %}{{ l.etichetta }}
-                    {% if l.is_sistema %}<span title="Voce di sistema" class="imp-muted">🔒</span>{% endif %}
-                    {% if l.apri_nuova_tab %}<span title="Si apre in una nuova scheda" class="imp-muted">↗</span>{% endif %}
-                  </td>
-                  <td class="imp-code">{{ l.url_value }}</td>
-                  <td>{{ l.categoria.nome|default:"—" }}{% if l.gruppo %} <span class="imp-muted">· {{ l.gruppo }}</span>{% endif %}</td>
-                  <td class="num">{{ l.ordine }}</td>
-                  <td class="c">{% if l.is_active %}<span class="imp-badge imp-badge-green">Visibile</span>{% else %}<span class="imp-badge imp-badge-gray">Nascosta</span>{% endif %}</td>
-                  <td class="r">
-                    {% if is_admin %}
-                    <button type="button" class="imp-btn imp-btn-ghost imp-btn-sm" data-modal="slink-edit-{{ l.id }}">Modifica</button>
-                    {% if not l.is_sistema %}
-                    <form method="post" action="{% url 'anagrafica:subnav_link_delete' l.id %}">
-                      {% csrf_token %}
-                      <button type="submit" class="imp-btn imp-btn-danger imp-btn-sm" data-hub-confirm="Eliminare la voce «{{ l.etichetta }}»?">Elimina</button>
-                    </form>
-                    {% endif %}
-                    {% endif %}
-                  </td>
-                </tr>
-                {% empty %}
-                <tr><td colspan="6"><div class="imp-empty">Nessuna voce di menu.</div></td></tr>
-                {% endfor %}
-              </tbody>
-            </table>
-          </div>
-
-          {% if is_admin %}
-          {% for l in subnav_links %}
-          <div class="imp-modal-overlay" id="modal-slink-edit-{{ l.id }}">
-            <div class="imp-modal">
-              <button class="imp-modal-close" type="button" data-close-modal aria-label="Chiudi">×</button>
-              <div class="imp-modal-title">Modifica voce — {{ l.etichetta }}</div>
-              <form method="post" action="{% url 'anagrafica:subnav_link_edit' l.id %}">
-                {% csrf_token %}
-                <div class="imp-modal-body">
-                  <div class="imp-field">
-                    <label class="imp-label">Etichetta *</label>
-                    <input class="imp-input" type="text" name="etichetta" value="{{ l.etichetta }}" required maxlength="80">
-                  </div>
-                  {% if not l.is_sistema %}
-                  <div class="imp-field">
-                    <label class="imp-label">Destinazione</label>
-                    <select class="imp-select" aria-label="Pagina del modulo" data-route-pick="url">
-                      <option value="">— Scegli una pagina del modulo… —</option>
-                      {% for name, label in subnav_route_choices %}
-                      <option value="{{ name }}">{{ label }}</option>
-                      {% endfor %}
-                    </select>
-                  </div>
-                  <div class="imp-grid-2">
-                    <div class="imp-field">
-                      <label class="imp-label">Indirizzo</label>
-                      <input class="imp-input imp-input-code" type="text" name="url_value" value="{{ l.url_value }}" maxlength="255">
-                    </div>
-                    <div class="imp-field">
-                      <label class="imp-label">Tipo</label>
-                      <select class="imp-select" name="url_type" aria-label="Tipo di URL">
-                        <option value="named" {% if l.url_type == "named" %}selected{% endif %}>Nome view Django</option>
-                        <option value="raw" {% if l.url_type == "raw" %}selected{% endif %}>URL / percorso diretto</option>
-                      </select>
-                    </div>
-                  </div>
-                  {% else %}
-                  <div class="imp-field">
-                    <label class="imp-label">Destinazione <span class="imp-label-note">(voce di sistema, non modificabile)</span></label>
-                    <div class="imp-readonly">{{ l.url_value }}</div>
-                  </div>
-                  {% endif %}
-                  <div class="imp-grid">
-                    <div class="imp-field">
-                      <label class="imp-label">Pilastro</label>
-                      <select class="imp-select" name="categoria_id">
-                        <option value="">— Diretta (nella barra) —</option>
-                        {% for c in subnav_categorie %}
-                          <option value="{{ c.id }}" {% if l.categoria_id == c.id %}selected{% endif %}>{{ c.nome }}</option>
-                        {% endfor %}
-                      </select>
-                    </div>
-                    <div class="imp-field">
-                      <label class="imp-label" title="Intestazione di sezione nel menu a tendina (colonne).">Gruppo</label>
-                      <input class="imp-input" type="text" name="gruppo" value="{{ l.gruppo }}" maxlength="40" placeholder="es. Formazione">
-                    </div>
-                    <div class="imp-field">
-                      <label class="imp-label">Ordine</label>
-                      <input class="imp-input" type="number" name="ordine" value="{{ l.ordine }}" min="0">
-                    </div>
-                    <div class="imp-field">
-                      <label class="imp-label">Stato</label>
-                      <select class="imp-select" name="is_active">
-                        <option value="1" {% if l.is_active %}selected{% endif %}>Visibile</option>
-                        <option value="0" {% if not l.is_active %}selected{% endif %}>Nascosta</option>
-                      </select>
-                    </div>
-                    {% if l.icona is not None %}
-                    <div class="imp-field">
-                      <label class="imp-label">Icona</label>
-                      <input class="imp-input" type="text" name="icona" value="{{ l.icona }}" maxlength="20" placeholder="es. 🔗">
-                    </div>
-                    {% endif %}
-                  </div>
-                  <label class="imp-check"><input type="checkbox" name="apri_nuova_tab" value="1" {% if l.apri_nuova_tab %}checked{% endif %}> Apri in una nuova scheda</label>
-                </div>
-                <div class="imp-modal-footer">
-                  <button type="button" class="imp-btn imp-btn-ghost" data-close-modal>Annulla</button>
-                  <button type="submit" class="imp-btn imp-btn-primary">Salva</button>
-                </div>
-              </form>
-            </div>
-          </div>
-          {% endfor %}
-
-          {# Nuova voce #}
-          <div class="imp-subsec">
-            <div class="imp-kicker">+ Nuova voce di menu</div>
-            <form method="post" action="{% url 'anagrafica:subnav_link_create' %}" class="imp-add-form" data-add-label="Nuova voce">
-              {% csrf_token %}
-              <div class="imp-field">
-                <label class="imp-label">Etichetta *</label>
-                <input class="imp-input" type="text" name="etichetta" required maxlength="80" placeholder="es. Report mensile">
-              </div>
-              <div class="imp-field">
-                <label class="imp-label">Pagina del modulo</label>
-                <select class="imp-select" aria-label="Pagina del modulo" data-route-pick="url">
-                  <option value="">— Scegli una pagina… —</option>
-                  {% for name, label in subnav_route_choices %}
-                  <option value="{{ name }}">{{ label }}</option>
-                  {% endfor %}
-                </select>
-              </div>
-              <div class="imp-field">
-                <label class="imp-label">…oppure indirizzo *</label>
-                <input class="imp-input imp-input-code" type="text" name="url_value" required maxlength="255" placeholder="anagrafica:nome_view, /percorso/ o https://…">
-              </div>
-              <div class="imp-field">
-                <label class="imp-label">Tipo</label>
-                <select class="imp-select" name="url_type" aria-label="Tipo di URL">
-                  <option value="named">Nome view Django (es. anagrafica:retribuzioni_globale)</option>
-                  <option value="raw">URL / percorso diretto (es. /anagrafica/… o https://…)</option>
-                </select>
-              </div>
-              <div class="imp-field">
-                <label class="imp-label">Pilastro</label>
-                <select class="imp-select" name="categoria_id">
-                  <option value="">— Diretta —</option>
-                  {% for c in subnav_categorie %}
-                    <option value="{{ c.id }}">{{ c.nome }}</option>
-                  {% endfor %}
-                </select>
-              </div>
-              <div class="imp-field">
-                <label class="imp-label" title="Intestazione di sezione nel menu a tendina (colonne).">Gruppo</label>
-                <input class="imp-input" type="text" name="gruppo" maxlength="40" placeholder="es. Formazione">
-              </div>
-              <div class="imp-field">
-                <label class="imp-label">Icona</label>
-                <input class="imp-input" type="text" name="icona" maxlength="20" placeholder="🔗">
-              </div>
-              <div class="imp-field">
-                <label class="imp-label">Ordine</label>
-                <input class="imp-input" type="number" name="ordine" value="50" min="0">
-              </div>
-              <div class="imp-field">
-                <label class="imp-check"><input type="checkbox" name="apri_nuova_tab" value="1"> Nuova scheda</label>
-              </div>
-              <div class="imp-field">
-                <button type="submit" class="imp-btn imp-btn-green">+ Aggiungi voce</button>
+          <dialog class="mp-dialog" id="mm-dlg-pilastro" aria-label="Nuovo pilastro">
+            <form id="mm-form-pilastro">
+              <div class="mp-dialog-testa"><strong>Nuovo pilastro</strong><button type="button" class="mp-x" data-chiudi aria-label="Chiudi">×</button></div>
+              <label class="mp-campo">Nome del pilastro<input type="text" name="nome" required maxlength="80" placeholder="es. Formazione"></label>
+              <label class="mp-campo">Pagina che apre il clic sul nome
+                <input type="text" name="atterraggio" list="mm-pagine" maxlength="255" placeholder="vuota = apre solo la tendina">
+              </label>
+              <p class="mp-nota">Va in fondo alla barra e compare quando ci sposti almeno una voce.</p>
+              <div class="mp-dialog-azioni">
+                <button type="button" class="mp-btn mp-btn-light" data-chiudi>Annulla</button>
+                <button type="submit" class="mp-btn mp-btn-primary">Crea</button>
               </div>
             </form>
-          </div>
-          {% endif %}
-        </div>
+          </dialog>
 
+          {{ menu_modulo_dati|json_script:"mm-dati" }}
+        </div>
       </section>
 
       <!-- ============= ONBOARDING / OFFBOARDING ============= -->
@@ -2443,4 +2171,5 @@
 </script>
 
 <script src="{% static 'anagrafica/js/pagine/impostazioni.js' %}?v=20261112"></script>
+<script src="{% static 'anagrafica/js/pagine/menu_modulo.js' %}?v=20261214"></script>
 {% endblock %}

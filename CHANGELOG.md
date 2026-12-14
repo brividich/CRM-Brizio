@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Anagrafica › Impostazioni › Navigazione: editor del menu come il «Menu del portale» 
+
+- `anagrafica/views_menu_modulo.py` (nuovo), `anagrafica/urls.py` (`api/menu/*`), `anagrafica/views/configurazione.py`, `anagrafica/templates/anagrafica/pages/impostazioni.html`, `anagrafica/static/anagrafica/js/pagine/menu_modulo.js`, `anagrafica/static/anagrafica/css/pagine/menu_modulo.css`: le tabelle «Pilastri del menu» e «Voci del menu» diventano la barra di Anagrafica trascinabile, i pilastri richiudibili con i sottogruppi, la scheda a destra con anteprima della tendina e l'elenco «Da sistemare» (pagine sparite, due voci sulla stessa pagina, sottogruppi di una voce sola o spezzati, pilastri vuoti). Riordino rinumerato a blocchi di 100.
+- `anagrafica/tests_menu_modulo.py`: 8 test.
+
 ### SOC: ondata di PC in un solo alert, tolleranza sulle identità, rischio critico a media (blocco 5 dell'analisi)
 
 - `security/services/ciclo_vita_pc.py` (`segnala`): 10 o più PC nuovi nello stesso giro per lo stesso controllo = un alert riepilogativo con l'elenco (`ONDATA_MIN`); i PC dentro non aprono alert singoli, il titolo scende e si chiude da solo quando sono tutti a posto. 30 gg: `sistema_fuori` 32 → 2, `senza_chiave` 28 → 1 attesi.
