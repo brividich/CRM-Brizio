@@ -12,6 +12,7 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 ### Recruiting: Registro L.68/99 dal più recente
 
 - `anagrafica/services/recruiting_l68.py` (`data_registro`), `anagrafica/views_recruiting_l68.py` (`righe_registro`): il registro (pagina ed export) elenca i candidati dal più recente al più lontano (data CV → 1° colloquio → inserimento); il Rif resta il numero d'arrivo (1 = il più vecchio), le righe importate senza date in fondo. Guida (`core/guide_moduli/contenuti/anagrafica.py`) e test (`anagrafica/tests_recruiting_l68.py`) aggiornati. Niente migrazioni né statici.
+
 ### Anagrafica: menu riallineato (Organizzazione, Formazione + Qualifiche, Salute e sicurezza)
 
 - `anagrafica/migrations/0318_menu_riallineamento.py` (dati, voci riconosciute dalla pagina): Organizzazione = Struttura (con Mansionario) + Reparti e costi, clic sul nome → Panoramica, via il doppione «Skill Matrix»; Competenze diventa «Formazione» (Richieste e percorsi, Pianificazione, Corsi) e nasce «Qualifiche» (Qualifiche e certificati, Abilitazioni macchina, Processi MOD.128), via il doppione «Richieste di formazione»; Salute e sicurezza in tre colonne (Panoramica, Sorveglianza sanitaria, Mansioni e conformità); eliminati i pilastri vuoti e spenti.
