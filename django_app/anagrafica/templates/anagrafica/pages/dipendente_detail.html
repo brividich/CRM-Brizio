@@ -1835,10 +1835,15 @@
                 {% else %}
                   <span style="background:#f1f5f9;color:#475569;padding:2px 7px;border-radius:999px;font-size:10px;font-weight:700;">Altro</span>
                 {% endif %}
+                {% if q.revocata_il %}
+                  <span style="background:#fee2e2;color:#991b1b;padding:2px 7px;border-radius:999px;font-size:10px;font-weight:700;" title="Revocata da {{ q.revoca_da|default:'—' }}: {{ q.revoca_motivo }}. Non vale: conta come non valida in conformità, abilitazioni, Skill Matrix e MOD.128.">⛔ Revocata dal {{ q.revocata_il|date:"d-m-Y" }}</span>
+                {% elif q.sospesa_dal %}
+                  <span style="background:#fef3c7;color:#92400e;padding:2px 7px;border-radius:999px;font-size:10px;font-weight:700;" title="Sospesa da {{ q.sospensione_da|default:'—' }}: {{ q.sospensione_motivo }}. Nel periodo conta come non valida.">⏸ Sospesa dal {{ q.sospesa_dal|date:"d-m-Y" }}{% if q.sospesa_fino_al %} al {{ q.sospesa_fino_al|date:"d-m-Y" }}{% else %} fino a «Riattiva»{% endif %}{% if not q.blocco_attuale %} (non in corso oggi){% endif %}</span>
+                {% endif %}
                 {% if q.non_rinnovare_dal %}
                   <span style="background:#f1f5f9;color:#475569;padding:2px 7px;border-radius:999px;font-size:10px;font-weight:700;" title="Deciso da {{ q.non_rinnovare_da|default:'—' }}: {{ q.non_rinnovare_motivo }}. Resta nello storico, senza scadenze né promemoria.">Non più da rinnovare dal {{ q.non_rinnovare_dal|date:"d-m-Y" }}</span>
                 {% endif %}
-                {% if q.data_scadenza and not q.non_rinnovare_dal %}
+                {% if q.data_scadenza and not q.non_rinnovare_dal and not q.blocco_attuale %}
                   {% if q.non_richiesta %}
                     <span style="background:#f1f5f9;color:#475569;padding:2px 7px;border-radius:999px;font-size:10px;font-weight:700;" title="{% if q.motivo_nr %}{{ q.motivo_nr.spiegazione }}{% if q.motivo_nr.dettaglio %} {{ q.motivo_nr.dettaglio }}{% endif %}{% else %}Oggi nessun ruolo, mansione o processo la richiede: resta nello storico, senza allarme{% endif %}">{% if q.is_scaduta %}Scaduta{% else %}In scadenza{% endif %} · non richiesta oggi{% if q.motivo_nr %}: {{ q.motivo_nr.etichetta|lower }}{% endif %}</span>
                   {% elif q.is_scaduta %}
@@ -1929,6 +1934,24 @@
                   {% csrf_token %}
                   <button type="submit" class="dp-btn dp-btn-ghost dp-btn-xs" title="{% if q.verificata %}Rimuovi verifica HR{% else %}Segna come verificata (controllo HR){% endif %}">{% if q.verificata %}✓ Verificata{% else %}Verifica{% endif %}</button>
                 </form>
+                {% if q.revocata_il or q.sospesa_dal %}
+                <form method="post" action="{% url 'anagrafica:dipendente_qualifica_stato' legacy_id q.id %}" style="display:inline;">
+                  {% csrf_token %}<input type="hidden" name="azione" value="riattiva">
+                  <button type="submit" class="dp-btn dp-btn-ghost dp-btn-xs" title="Togli la sospensione o la revoca: la qualifica torna valida">Riattiva</button>
+                </form>
+                {% else %}
+                <details style="display:inline-block;position:relative;">
+                  <summary class="dp-btn dp-btn-ghost dp-btn-xs" style="list-style:none;cursor:pointer;" title="Sospesa: non vale per un periodo e poi torna valida. Revocata: non vale più, serve un nuovo conseguimento.">Sospendi / Revoca</summary>
+                  <form method="post" action="{% url 'anagrafica:dipendente_qualifica_stato' legacy_id q.id %}" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px;font-size:12px;">
+                    {% csrf_token %}
+                    <label>Azione <select name="azione" style="font-size:12px;"><option value="sospendi">Sospendi (temporanea)</option><option value="revoca">Revoca (definitiva)</option></select></label>
+                    <label>Dal <input type="date" name="dal" style="font-size:12px;" title="Solo per la sospensione; vuoto = oggi. La revoca vale da oggi."></label>
+                    <label>Fino al <input type="date" name="fino_al" style="font-size:12px;" title="Solo per la sospensione; vuoto = fino a «Riattiva»"></label>
+                    <input type="text" name="motivo" required maxlength="255" placeholder="Motivo (es. limitazione medica)" style="font-size:12px;padding:4px 8px;border:1px solid #cbd5e1;border-radius:6px;min-width:200px;">
+                    <button type="submit" class="dp-btn dp-btn-xs">Conferma</button>
+                  </form>
+                </details>
+                {% endif %}
                 {% if q.non_rinnovare_dal %}
                 <form method="post" action="{% url 'anagrafica:dipendente_qualifica_non_rinnovare' legacy_id q.id %}" style="display:inline;">
                   {% csrf_token %}

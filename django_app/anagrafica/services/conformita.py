@@ -242,6 +242,9 @@ def _qualifiche_batch(legacy_ids: list[int], ctx=None) -> dict[int, dict[str, An
             if q is None:
                 esiti.append(ESITO_WARN)
                 dettagli.append(f"{nomi_tipo.get(tipo_id, 'Qualifica')}: mancante")
+            elif (blocco := q.blocco(oggi)) is not None:
+                esiti.append(ESITO_KO)
+                dettagli.append(f"{q.tipo.nome}: {'revocata' if blocco[0] == 'REVOCATA' else 'sospesa'}")
             elif q.data_scadenza is None:
                 esiti.append(ESITO_OK)
             elif q.data_scadenza < oggi:

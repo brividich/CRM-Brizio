@@ -246,3 +246,48 @@ class QualificaNonRinnovareTests(TestCase):
         self.client.post(reverse("anagrafica:dipendente_qualifica_non_rinnovare", args=[951, self.q.pk]), {"motivo": " "})
         self.q.refresh_from_db()
         self.assertIsNone(self.q.non_rinnovare_dal)
+
+
+class QualificaSospesaRevocataTests(TestCase):
+    """Sospesa (temporanea) e revocata (definitiva): non valide, con avviso; Riattiva."""
+
+    def setUp(self):
+        from anagrafica.models import DipendenteQualifica, TipoQualifica
+        self.tipo = TipoQualifica.objects.create(nome="Carrellista sospendibile")
+        self.q = DipendenteQualifica.objects.create(
+            legacy_anagrafica_id=951, tipo=self.tipo, data_conseguimento=date(2024, 1, 1),
+            data_scadenza=timezone.localdate() + timedelta(days=900))
+        self.user = get_user_model().objects.create_superuser("qsr_admin", "qsr@example.invalid", "x")
+        self.client.force_login(self.user)
+
+    def _post(self, **dati):
+        from django.urls import reverse
+        return self.client.post(reverse("anagrafica:dipendente_qualifica_stato", args=[951, self.q.pk]), dati)
+
+    def test_sospensione_con_fine_poi_torna_valida(self):
+        oggi = timezone.localdate()
+        self._post(azione="sospendi", motivo="Limitazione medica", fino_al=(oggi + timedelta(days=30)).isoformat())
+        self.q.refresh_from_db()
+        self.assertEqual(self.q.blocco(oggi)[0], "SOSPESA")
+        self.assertTrue(self.q.is_scaduta)
+        self.assertIsNone(self.q.blocco(oggi + timedelta(days=31)))  # finita la sospensione torna valida
+        from anagrafica.services.skillmatrix_requisiti import SCADUTO, stati
+        col = {1: [{"tipo": "qualifica", "id": self.tipo.pk, "nome": "x", "voce": "x", "qualificante": True}]}
+        self.assertEqual(stati([951], col, oggi=oggi)[(951, "qualifica", self.tipo.pk)]["stato"], SCADUTO)
+
+    def test_revoca_e_riattiva(self):
+        self._post(azione="revoca", motivo="Uso improprio del mezzo")
+        self.q.refresh_from_db()
+        self.assertEqual(self.q.revocata_il, timezone.localdate())
+        self.assertEqual(self.q.blocco()[0], "REVOCATA")
+        self.assertFalse(self.q.in_scadenza)
+        self.assertTrue(self.q.is_scaduta)
+        self._post(azione="riattiva")
+        self.q.refresh_from_db()
+        self.assertIsNone(self.q.revocata_il)
+        self.assertFalse(self.q.is_scaduta)
+
+    def test_motivo_obbligatorio(self):
+        self._post(azione="revoca", motivo="")
+        self.q.refresh_from_db()
+        self.assertIsNone(self.q.revocata_il)
