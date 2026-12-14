@@ -47,6 +47,7 @@ from . import views_ricerca
 from . import views_organigramma_ufficiale as views_org_uff
 from . import views_organigramma_controllo
 from . import views_hrtools_confronto
+from . import views_registro_corsi
 from . import views_organigramma_firma as views_org_firma
 
 app_name = "anagrafica"
@@ -899,6 +900,7 @@ urlpatterns = [
     path("formazione/completamenti/<int:record_id>/annulla", views_formazione_integrita.formazione_record_annulla, name="formazione_record_annulla"),
     path("formazione/integrita/", views_formazione_integrita.formazione_integrita, name="formazione_integrita"),
     path("formazione/hrtools-confronto/", views_hrtools_confronto.hrtools_confronto, name="formazione_hrtools_confronto"),
+    path("formazione/registro-corsi/", views_registro_corsi.registro_corsi, name="formazione_registro_corsi"),
     path("formazione/corsi-doppi/", views_formazione_corsi_doppi.formazione_corsi_doppi, name="formazione_corsi_doppi"),
     path("formazione/corsi-doppi/<int:corso_id>/scheda/", views_formazione_corsi_doppi.formazione_corsi_doppi_scheda, name="formazione_corsi_doppi_scheda"),
     path("formazione/guida/", views_formazione_integrita.formazione_guida, name="formazione_guida"),
