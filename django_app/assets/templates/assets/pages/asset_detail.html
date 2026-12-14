@@ -1235,7 +1235,7 @@
                 <form method="post" class="af-doc-sposta" id="sposta-{{ key }}" data-sposta-form>
                   {% csrf_token %}
                   <input type="hidden" name="action" value="sposta_documenti">
-                  <span class="af-doc-sposta-conta" data-sposta-conta>Spunta i file qui sotto per spostarli</span>
+                  <span class="af-doc-sposta-conta" data-sposta-conta>Spunta i file qui sotto per spostarli o eliminarli</span>
                   <label>Cartella
                     <select name="destinazione" data-no-search>
                       <option value="">resta in «{{ label }}»</option>
@@ -1259,6 +1259,8 @@
                   </label>
                   <input type="text" name="asset_codice" maxlength="60" placeholder="codice asset" aria-label="Codice dell'asset di destinazione" hidden data-sposta-codice>
                   <button class="af-btn af-btn-secondary" type="submit" data-sposta-btn disabled>Sposta</button>
+                  <button class="af-btn af-btn-danger" type="submit" name="elimina_selezionati" value="1" formnovalidate data-elimina-btn disabled
+                          data-hub-confirm="Eliminare definitivamente i file selezionati? I file spariscono dall'archivio dell'asset e non si recuperano.">Elimina selezionati</button>
                 </form>
               {% endif %}
               {% if spec.altri_spostabili and can_manage_asset_doc_folders %}
@@ -1690,6 +1692,7 @@
   document.querySelectorAll("[data-sposta-form]").forEach(function (form) {
     var conta = form.querySelector("[data-sposta-conta]");
     var bottone = form.querySelector("[data-sposta-btn]");
+    var elimina = form.querySelector("[data-elimina-btn]");
     var modo = form.querySelector("[data-sposta-modo]");
     var sotto = form.querySelector("[data-sposta-sotto]");
     var asset = form.querySelector("[data-sposta-asset]");
@@ -1699,7 +1702,12 @@
       var n = Array.prototype.filter.call(caselle(), function (c) { return c.checked; }).length;
       bottone.disabled = n === 0;
       bottone.textContent = n ? "Sposta " + n + (n === 1 ? " file" : " file") : "Sposta";
-      conta.textContent = n ? n + (n === 1 ? " file selezionato" : " file selezionati") : "Spunta i file qui sotto per spostarli";
+      if (elimina) {
+        elimina.disabled = n === 0;
+        elimina.textContent = n ? "Elimina " + n + " file" : "Elimina selezionati";
+        elimina.setAttribute("data-hub-confirm", "Eliminare definitivamente " + (n === 1 ? "il file selezionato" : "i " + n + " file selezionati") + "? I file spariscono dall'archivio dell'asset e non si recuperano.");
+      }
+      conta.textContent = n ? n + (n === 1 ? " file selezionato" : " file selezionati") : "Spunta i file qui sotto per spostarli o eliminarli";
     };
     document.addEventListener("change", function (ev) {
       if (ev.target && ev.target.getAttribute && ev.target.getAttribute("form") === form.id) { aggiorna(); }

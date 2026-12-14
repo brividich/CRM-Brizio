@@ -594,6 +594,34 @@ def asset_detail(request: HttpRequest, id: int | None = None) -> HttpResponse:
             if not (_can_manage_asset_document_folders(request) or _can_edit_asset(request, asset.id)):
                 messages.error(request, "Permessi insufficienti per modificare i documenti di questo asset.")
                 return redirect("assets:asset_view", id=asset.id)
+            if action == "sposta_documenti" and request.POST.get("elimina_selezionati"):
+                # Stessa barra di «Sposta»: le caselle spuntate si eliminano in blocco.
+                ids = {_as_int(v, default=0) for v in request.POST.getlist("document_ids")}
+                documenti = list(asset.documents.filter(id__in=[i for i in ids if i > 0]))
+                if not documenti:
+                    messages.error(request, "Seleziona almeno un documento da eliminare.")
+                    return redirect("assets:asset_view", id=asset.id)
+                for document in documenti:
+                    doc_label = document.original_name or Path(document.file.name).name
+                    doc_category = document.category
+                    doc_id = document.id
+                    # Uno alla volta: AssetDocument.delete() toglie anche il file dall'archivio.
+                    _apply_asset_document_changes(asset, uploads={}, remove_ids={doc_id}, actor=request.user)
+                    log_action(
+                        request,
+                        "delete_asset_document",
+                        "assets",
+                        {
+                            "document_id": doc_id,
+                            "asset_id": asset.id,
+                            "category": doc_category,
+                            "filename": doc_label,
+                            "in_blocco": True,
+                        },
+                    )
+                n = len(documenti)
+                messages.success(request, f"{n} documento eliminato." if n == 1 else f"{n} documenti eliminati.")
+                return redirect("assets:asset_view", id=asset.id)
             if action == "sposta_documenti":
                 from ..services.documenti_asset import sposta
 
@@ -1128,8 +1156,16 @@ def asset_detail(request: HttpRequest, id: int | None = None) -> HttpResponse:
     maintenance_register = collect_asset_maintenance_register(asset, include_tickets=True)
     # Converti le righe del registro in formato compatibile con il template
     maintenance_rows_from_register = []
+    _man_gestibile = None
     for row in maintenance_register:
         if row["source"] == "TICKET":
+            # Chi gestisce i ticket MAN apre la gestione (asset, interventi), non la
+            # vista del richiedente, dove un ticket chiuso non si tocca.
+            if _man_gestibile is None:
+                from tickets.models import TipoTicket as _TTM
+                _man_gestibile = bool(_can_manage_ticket_type_for_asset_view(request, _TTM.MAN))
+            if _man_gestibile:
+                row["url"] = reverse("tickets:gestione_detail", kwargs={"pk": row["ticket"].pk})
             maintenance_rows_from_register.append({
                 "id": row["ticket"].id,
                 "title": row["title"],
@@ -1145,6 +1181,10 @@ def asset_detail(request: HttpRequest, id: int | None = None) -> HttpResponse:
                 "category": row["category"],
             })
         elif row["source"] == "WORKORDER":
+            # «Interventi straordinari»: le manutenzioni programmate vivono nei Piani
+            # e si registrano da «Scadenze»; gli OdL periodici qui erano doppioni.
+            if row["workorder"].origin == row["workorder"].ORIGIN_PERIODIC:
+                continue
             maintenance_rows_from_register.append({
                 "id": row["workorder"].id,
                 "title": row["title"],

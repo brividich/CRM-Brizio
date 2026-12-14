@@ -403,6 +403,29 @@
   </div>
 
 
+<!-- Chiusura automatica dei ticket risolti -->
+<div class="tkt-card" id="chiusura-auto">
+  <div class="tkt-card-header">
+    <div>
+      <div class="tkt-card-title">Chiusura automatica dei ticket risolti</div>
+      <div class="tkt-card-sub">
+        Un ticket «Risolto» che chi l'ha aperto non conferma né riapre si chiude da solo dopo questi giorni (ogni mattina alle 7:15). 0 = mai. I gestori possono comunque chiudere i risolti dalla gestione o in blocco dall'elenco.
+      </div>
+    </div>
+  </div>
+  <form method="post" style="padding:16px 18px;display:flex;gap:18px;flex-wrap:wrap;align-items:flex-end;">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="save_chiusura_auto">
+    <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700;color:#64748b;">Manutenzione (MAN), giorni
+      <input type="number" name="chiusura_auto_man" min="0" max="365" value="{{ cfg_man.chiusura_auto_giorni }}" style="width:110px;padding:7px 10px;border:1px solid #e2e8f0;border-radius:10px;font-size:13px;">
+    </label>
+    <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700;color:#64748b;">IT, giorni
+      <input type="number" name="chiusura_auto_it" min="0" max="365" value="{{ cfg_it.chiusura_auto_giorni }}" style="width:110px;padding:7px 10px;border:1px solid #e2e8f0;border-radius:10px;font-size:13px;">
+    </label>
+    <button type="submit" class="tkt-save-btn">Salva chiusura automatica</button>
+  </form>
+</div>
+
 <!-- Mappa asset nei ticket di manutenzione -->
 <div class="tkt-card" id="mappa-asset">
   <div class="tkt-card-header">

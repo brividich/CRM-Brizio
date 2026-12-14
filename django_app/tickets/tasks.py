@@ -274,3 +274,11 @@ def run_ticket_man_sharepoint_push() -> dict:
     from tickets.sharepoint_man import invia_subito
 
     return invia_subito()
+
+
+@system_job_run("tickets_auto_chiusura")
+def run_ticket_auto_chiusura() -> dict:
+    """Ogni mattina chiude i ticket «Risolti» oltre i giorni impostati per il tipo."""
+    from tickets.services.stato import chiudi_risolti_scaduti
+
+    return chiudi_risolti_scaduti()

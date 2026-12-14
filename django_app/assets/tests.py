@@ -7794,6 +7794,31 @@ class AssetMaintenanceRegisterTicketTests(TestCase):
         # Verifica che il WorkOrder appaia nel registro manutenzione
         self.assertContains(response, wo.title)
 
+    def test_interventi_straordinari_escludono_odl_periodici(self):
+        """IT-2026-0040: gli OdL del vecchio generatore stanno nei Piani, non fra le straordinarie."""
+        from .models import WorkOrder
+
+        WorkOrder.objects.create(
+            asset=self.asset,
+            kind=WorkOrder.KIND_PREVENTIVE,
+            origin=WorkOrder.ORIGIN_PERIODIC,
+            title="Preventiva generata zzq",
+            status=WorkOrder.STATUS_OPEN,
+        )
+        straordinaria = WorkOrder.objects.create(
+            asset=self.asset,
+            kind=WorkOrder.KIND_CORRECTIVE,
+            origin=WorkOrder.ORIGIN_MANUAL,
+            title="Guasto mandrino zzq",
+            status=WorkOrder.STATUS_OPEN,
+        )
+
+        self.client.force_login(self.user)
+        response = self.client.get(reverse("assets:asset_view", kwargs={"id": self.asset.id}))
+
+        rows = response.context["maintenance_rows"]
+        self.assertEqual([r["title"] for r in rows], [straordinaria.title])
+
     def test_asset_detail_maintenance_register_shows_both_workorders_and_tickets(self):
         """Verifica che il registro manutenzione mostri sia WorkOrder che ticket MAN."""
         from .models import WorkOrder

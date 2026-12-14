@@ -116,12 +116,13 @@ class ConfermaChiusuraTests(LavorazioneBase):
         ticket.refresh_from_db()
         self.assertEqual(ticket.stato, StatoTicket.RISOLTO)
 
-    def test_risolto_non_si_chiude_senza_conferma(self):
+    def test_risolto_lo_chiude_il_gestore(self):
+        # IT-2026-0039: un «Risolto» il gestore del tipo lo chiude senza attendere la conferma.
         ticket = self._ticket(stato=StatoTicket.RISOLTO)
         response = self._api(ticket, stato="CHIUSO")
-        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.status_code, 200)
         ticket.refresh_from_db()
-        self.assertEqual(ticket.stato, StatoTicket.RISOLTO)
+        self.assertEqual(ticket.stato, StatoTicket.CHIUSO)
 
     def test_richiedente_gestore_chiude_dal_cambio_stato(self):
         ticket = self._ticket(stato=StatoTicket.IN_CARICO, richiedente_email="tec@example.com")
@@ -138,10 +139,11 @@ class ConfermaChiusuraTests(LavorazioneBase):
             content_type="application/json",
         )
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json()["aggiornati"], 1)
+        self.assertEqual(response.json()["aggiornati"], 2)
         aperto.refresh_from_db()
         gia_risolto.refresh_from_db()
-        self.assertEqual((aperto.stato, gia_risolto.stato), (StatoTicket.RISOLTO, StatoTicket.RISOLTO))
+        # L'aperto passa a «Risolto» (lo conferma chi l'ha aperto), il risolto si chiude.
+        self.assertEqual((aperto.stato, gia_risolto.stato), (StatoTicket.RISOLTO, StatoTicket.CHIUSO))
 
 
 @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",

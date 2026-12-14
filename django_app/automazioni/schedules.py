@@ -1320,6 +1320,16 @@ SCHEDULES: list[dict] = [
         "kwargs": {},
     },
     {
+        # TICKETS — chiusura automatica dei «Risolti» dopo i giorni impostati per
+        # tipo (Impostazioni ticket; 0 = spenta). Richiesta IT-2026-0039.
+        "name": "tickets_auto_chiusura",
+        "func": "tickets.tasks.run_ticket_auto_chiusura",
+        "schedule_type": "C",       # Schedule.CRON
+        "cron": "15 7 * * *",       # ogni mattina alle 07:15
+        "repeats": -1,
+        "kwargs": {},
+    },
+    {
         # TICKETS — digest mattutino "i miei ticket di oggi" per assegnatario
         # (aperti in scadenza oggi o già scaduti).
         "name": "tickets_daily_digest",
