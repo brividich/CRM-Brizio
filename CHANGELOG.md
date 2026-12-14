@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Anomalie: il capocommessa decide anche le anomalie che ha aperto lui
+
+- `anomalie/views.py` `_decisione_su_propria_anomalia`: la regola «chi rileva non decide» (EN 9100 §8.7) non blocca più il capocommessa o il CAR dell'OP. Prima un capocommessa che apriva le anomalie sul proprio OP non poteva scriverne la nota, segnalarle al cliente, aprire l'RDC né chiuderle (errore «Hai aperto tu questa anomalia»). La decisione resta tracciata nell'audit come `anomalia_decisa_da_autore`; per tutti gli altri autori il divieto resta.
+- `anomalie/guida.py`, `core/guide_moduli/contenuti/anomalie.py` (nuovo problema con il messaggio d'errore), `docs/moduli/anomalie.md`: regola aggiornata.
+- Test: `core/tests_separazione_compiti.py` (capocommessa dell'OP decide, gli altri restano bloccati).
+
 ### Analisi SOC: rumore e segnale per regola (sola lettura, nessuna modifica al portale)
 
 - `docs/soc/analisi_30gg/`: ricognizione del modello dati del SOC (`00_ricognizione.md`), metriche per regola dal 26/09 al 14/12 (`metriche_regole.csv`, `alert_per_asset.csv`, `correlazioni_regole.csv`), report con diagnosi, framework comune delle politiche di alert e backtest (`01_report_analisi.md`, `backtest_regole*.csv`), piano d'intervento a blocchi con test di accettazione e pilota `epdr_ko` (`02_piano_intervento.md`), dati da raccogliere (`03_dati_mancanti.md`).

@@ -319,6 +319,16 @@ GUIDA = {
             ],
         },
         {
+            "sintomo": "Salvando esce «Hai aperto tu questa anomalia: la decisione la prende il capocommessa dell'OP o un'altra persona»",
+            "fare": [
+                "Con «Ruoli e permessi» acceso chi apre un'anomalia non ne decide note, segnalazione al cliente, RDC e "
+                "chiusura (chi rileva non decide, EN 9100 §8.7). Testo, S/N e avanzamento si correggono lo stesso.",
+                "Il capocommessa o il CAR dell'OP decide anche le anomalie che ha aperto lui: se l'errore esce a un "
+                "capocommessa, controlla che sia scritto come capocommessa (o CAR) di quell'OP con lo stesso nome dell'Anagrafica.",
+                "Negli altri casi la decisione la prende il capocommessa dell'OP: usa «Poi passa a» per affidargliela.",
+            ],
+        },
+        {
             "sintomo": "Il capocommessa non riceve la mail",
             "fare": [
                 "Configurazione → Notifiche: guarda «Ultimo invio» della mail e se il processo risulta spento.",

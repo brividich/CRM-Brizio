@@ -75,6 +75,26 @@ class AnomaliePropriaTests(PersoneMixin, TestCase):
         invariata = {"note_capocommessa": "", "segnalare_cliente": 0, "aprire_rdc": 0, "chiudere": 0}
         self.assertEqual(_decisione_su_propria_anomalia(1, self.COLS, invariata, self.autore), "")
 
+    def test_il_capocommessa_dell_op_decide_anche_le_sue(self):
+        from anomalie.views import _decisione_su_propria_anomalia
+
+        self.attiva_sistema(True)
+        decisione = {"note_capocommessa": "Rilavorare", "segnalare_cliente": 0, "aprire_rdc": 0, "chiudere": 1}
+        with mock.patch("anomalie.views._dati_op_per_permessi", return_value=("Autore anomalia", "", [])),                 mock.patch("anomalie.views._op_role_codes_da_persone", return_value=["CC"]),                 mock.patch("anomalie.views.log_action") as audit:
+            esito = _decisione_su_propria_anomalia(1, self.COLS, decisione, self.autore, request=mock.Mock(), op_id="OP/1")
+        self.assertEqual(esito, "")
+        self.assertEqual(audit.call_args[0][1], "anomalia_decisa_da_autore")
+        self.assertIn("chiudere", audit.call_args[0][3]["campi"])
+
+    def test_chi_non_e_cc_ne_car_dell_op_resta_bloccato(self):
+        from anomalie.views import _decisione_su_propria_anomalia
+
+        self.attiva_sistema(True)
+        decisione = {"note_capocommessa": "Rilavorare", "segnalare_cliente": 0, "aprire_rdc": 0, "chiudere": 1}
+        with mock.patch("anomalie.views._dati_op_per_permessi", return_value=("Altro capo", "", [])),                 mock.patch("anomalie.views._op_role_codes_da_persone", return_value=[]):
+            esito = _decisione_su_propria_anomalia(1, self.COLS, decisione, self.autore, request=mock.Mock(), op_id="OP/1")
+        self.assertIn("Hai aperto tu", esito)
+
     def test_a_sistema_spento_nessun_blocco(self):
         from anomalie.views import _decisione_su_propria_anomalia
 
