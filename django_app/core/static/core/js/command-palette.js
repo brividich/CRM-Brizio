@@ -84,11 +84,11 @@
     processo: "Processi qualificati", sapere: "Sapere", report: "Report", corso: "Corsi di formazione", mansione: "Mansioni", organizzazione: "Organizzazione", qualifica: "Qualifiche", fornitore: "Fornitori e ditte", specifica: "Specifiche cliente", sds: "Schede di sicurezza", glossario: "Glossario", attrezzatura: "Attrezzature", articolo: "Articoli P/N", audit: "Sistema di gestione", notizia: "Notizie", scadenza: "Scadenze", segnalazione: "Segnalazioni", rifiuto: "Registro rifiuti", assetcritico: "Asset critici", competenza: "Competenze", posizione: "Posizioni aperte", account_m365: "Account Microsoft 365", account_identita: "Account (AD, VPN, portale, badge)", gruppo_m365: "Gruppi mail"
   };
 
-  var timer = null, seq = 0, sel = -1, nodes = [];
+  var timer = null, sel = -1, nodes = [];
   var lastPages = [], lastData = null, lastDocs = null;
   // Risposte già ricevute in questa apertura: tornando indietro con Backspace o riscrivendo
   // la stessa parola il risultato è immediato, senza richiesta al server.
-  var apiCache = {}, docsCache = {}, apiCtrl = null, docsCtrl = null;
+  var apiCache = {}, docsCache = {};
   function abortable() { return typeof AbortController === "function" ? new AbortController() : null; }
 
   function esc(s) {
@@ -301,26 +301,54 @@
   }
 
   /* ── Ricerca ─────────────────────────────────────────────────────────── */
-  function search(q) {
-    if (!API_URL || q.length < 2) { lastData = { results: [] }; render(q); return; }
-    var my = ++seq;
-    searchDocs(q, my);
-    if (apiCache[q]) { lastData = apiCache[q]; render(q); seguito(q, 1); return; }
-    if (apiCtrl) apiCtrl.abort();
-    apiCtrl = abortable();
-    fetch(API_URL + "?q=" + encodeURIComponent(q), { headers: { "X-Requested-With": "XMLHttpRequest" }, signal: apiCtrl ? apiCtrl.signal : undefined })
+  /* Al massimo due richieste insieme per canale (dati, documenti). Chiudere dal browser la richiesta precedente non
+     ferma il server, che la porta comunque a termine: scrivendo, le ricerche si accavallavano (fino a 10 insieme in
+     produzione, misura dell'11/12/2026) e ognuna rallentava le altre. Ora con due già in viaggio l'ultima cosa
+     scritta aspetta e parte appena ne torna una; le intermedie non partono. Una richiesta ferma da più di
+     ATTESA_MAX ms non conta più. */
+  var INSIEME_MAX = 2, ATTESA_MAX = 4000;
+  function pocheAllaVolta(invia) {
+    var inViaggio = [], inCoda = null;
+    function chiedi(q) {
+      var adesso = Date.now();
+      inViaggio = inViaggio.filter(function (v) { return adesso - v.alle < ATTESA_MAX; });
+      if (inViaggio.some(function (v) { return v.q === q; })) return;  // la stessa domanda è già in viaggio
+      if (inViaggio.length >= INSIEME_MAX) { inCoda = q; return; }
+      var mia = { alle: adesso, q: q };
+      inViaggio.push(mia); inCoda = null;
+      invia(q, function () {
+        var i = inViaggio.indexOf(mia);
+        if (i !== -1) inViaggio.splice(i, 1);
+        var prossima = inCoda; inCoda = null;
+        if (prossima !== null && isOpen() && input.value.trim() === prossima) chiedi(prossima);
+      });
+    }
+    return chiedi;
+  }
+
+  var chiediDati = pocheAllaVolta(function (q, fine) {
+    fetch(API_URL + "?q=" + encodeURIComponent(q), { headers: { "X-Requested-With": "XMLHttpRequest" } })
       .then(function (r) { return r.ok ? r.json() : { results: [] }; })
       .then(function (data) {
         apiCache[q] = data || { results: [] };
-        if (my !== seq || input.value.trim() !== q) return;
-        lastData = apiCache[q];
-        rerender(q);
-        seguito(q, 1);
+        if (isOpen() && input.value.trim() === q) {
+          lastData = apiCache[q];
+          rerender(q);
+          seguito(q, 1);
+        }
+        fine();
       })
-      .catch(function (err) {
-        if (err && err.name === "AbortError") return;
-        if (my === seq) { lastData = { results: [] }; render(q); }
+      .catch(function () {
+        if (isOpen() && input.value.trim() === q) { lastData = { results: [] }; render(q); }
+        fine();
       });
+  });
+
+  function search(q) {
+    if (!API_URL || q.length < 2) { lastData = { results: [] }; render(q); return; }
+    searchDocs(q);
+    if (apiCache[q]) { lastData = apiCache[q]; render(q); seguito(q, 1); return; }
+    chiediDati(q);
   }
 
   function rerender(q) {
@@ -343,7 +371,7 @@
     dati.seguitoInCorso = true;
     if (seguitoCtrl) seguitoCtrl.abort();
     seguitoCtrl = abortable();
-    var url = API_URL + "?q=" + encodeURIComponent(q) + f.in_ritardo.map(function (n) { return "&fonti=" + encodeURIComponent(n); }).join("");
+    var url = API_URL + "?q=" + encodeURIComponent(q) + "&giro=" + giro + f.in_ritardo.map(function (n) { return "&fonti=" + encodeURIComponent(n); }).join("");
     fetch(url, { headers: { "X-Requested-With": "XMLHttpRequest" }, signal: seguitoCtrl ? seguitoCtrl.signal : undefined })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (extra) {
@@ -372,22 +400,24 @@
       });
   }
 
-  function searchDocs(q, my) {
-    if (!DOCS_URL || q.length < 3) { lastDocs = null; return; }
-    if (q in docsCache) { lastDocs = docsCache[q]; return; }
-    if (docsCtrl) docsCtrl.abort();
-    docsCtrl = abortable();
-    fetch(DOCS_URL + "?q=" + encodeURIComponent(q), { headers: { "X-Requested-With": "XMLHttpRequest", "Accept": "application/json" }, signal: docsCtrl ? docsCtrl.signal : undefined })
+  var chiediDocumenti = pocheAllaVolta(function (q, fine) {
+    fetch(DOCS_URL + "?q=" + encodeURIComponent(q), { headers: { "X-Requested-With": "XMLHttpRequest", "Accept": "application/json" } })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (data) {
         docsCache[q] = data && data.results ? data : null;
-        if (my !== seq || input.value.trim() !== q) return;
-        lastDocs = docsCache[q];
-        var keep = sel >= 0 && nodes[sel] ? nodes[sel].getAttribute("href") : null;
-        render(q);
-        if (keep) nodes.forEach(function (n, i) { if (n.getAttribute("href") === keep) setSelected(i); });
+        if (isOpen() && input.value.trim() === q) {
+          lastDocs = docsCache[q];
+          rerender(q);
+        }
+        fine();
       })
-      .catch(function () { /* senza documenti restano gli altri risultati */ });
+      .catch(function () { fine(); /* senza documenti restano gli altri risultati */ });
+  });
+
+  function searchDocs(q) {
+    if (!DOCS_URL || q.length < 3) { lastDocs = null; return; }
+    if (q in docsCache) { lastDocs = docsCache[q]; return; }
+    chiediDocumenti(q);
   }
 
   function remember(node) {
@@ -406,7 +436,7 @@
     lastFocus = document.activeElement;
     overlay.classList.add("gs-open");
     input.value = "";
-    seq++; lastPages = []; lastData = null; lastDocs = null; apiCache = {}; docsCache = {};
+    lastPages = []; lastData = null; lastDocs = null; apiCache = {}; docsCache = {};
     render("");
     input.focus();
   }
@@ -414,7 +444,6 @@
     if (!isOpen()) return;
     overlay.classList.remove("gs-open");
     clearTimeout(timer);
-    seq++;
     results.innerHTML = "";
     nodes = []; sel = -1;
     if (lastFocus && lastFocus.focus) lastFocus.focus();
@@ -423,7 +452,6 @@
   input.addEventListener("input", function () {
     clearTimeout(timer);
     var q = input.value.trim();
-    seq++;
     if (!q) { render(""); return; }
     lastPages = matchPages(q);
     // Come Spotlight: i risultati della parola precedente restano a video finché arrivano

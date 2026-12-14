@@ -405,8 +405,8 @@ GUIDA = {
     "problemi": [
         {
             "sintomo": "In Ctrl+K compare «N fonti in arrivo…» oppure «N fonti non hanno risposto»",
-            "perche": "la prima risposta aspetta al massimo 3 secondi; le fonti non ancora pronte si chiedono di nuovo da sole (fino a due volte, "
-                      "circa 6 secondi ciascuna) e i loro gruppi si aggiungono quando arrivano. «Non hanno risposto» vuol dire che anche dopo "
+            "perche": "la prima risposta parte dopo al massimo mezzo secondo con le fonti già pronte; le altre si chiedono di nuovo da sole (fino a due volte: "
+                      "circa 3 secondi la prima, 6 la seconda) e i loro gruppi si aggiungono quando arrivano. «Non hanno risposto» vuol dire che anche dopo "
                       "quell'attesa mancano: i loro risultati non sono nell'elenco.",
             "fare": [
                 "Apri «Dettagli» sotto i risultati per vedere quali fonti mancano.",

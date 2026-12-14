@@ -67,16 +67,23 @@ class SearchGroup:
     hits: list[SearchHit] = field(default_factory=list)
     total: int = 0
     more_url: str = ""
+    # Vero quando ce ne sono altri ma non si sono contati (suggerimenti mentre si scrive): il totale vale «N+».
+    more_uncounted: bool = False
 
     @property
     def has_more(self) -> bool:
-        return self.total > len(self.hits)
+        return self.more_uncounted or self.total > len(self.hits)
+
+    @property
+    def total_label(self) -> str:
+        return f"{self.total}+" if self.more_uncounted else str(self.total)
 
     def as_json(self) -> dict:
         return {
             "key": self.key,
             "label": self.label,
             "total": self.total,
+            "total_label": self.total_label,
             "more_url": self.more_url,
             "hits": [hit.as_json() for hit in self.hits],
         }
@@ -126,25 +133,35 @@ def _occurrence_state(occ: MaintenanceOccurrence, today: date) -> tuple[str, str
     return "Aperta", "badge-muted"
 
 
-def _group(key: str, label: str, queryset, build, *, limit: int, more_url: str = "") -> SearchGroup:
+def _group(key: str, label: str, queryset, build, *, limit: int, more_url: str = "",
+           count: bool = True) -> SearchGroup:
     # Prima le righe (una in più del limite): il COUNT serve solo se ce ne sono di più. Prima erano sempre due
     # scansioni per gruppo, anche per i gruppi vuoti (quasi tutti, mentre si scrive).
+    # ``count=False`` (suggerimenti): niente COUNT nemmeno allora. Le prime righe si fermano appena trovate,
+    # il COUNT deve leggere tutta la tabella: in produzione era la query più lenta della ricerca (misura
+    # dell'11/12/2026: 115-150 ms solo per contare i documenti). Il totale diventa «N+».
     righe = list(queryset[:limit + 1])
-    total = len(righe) if len(righe) <= limit else queryset.count()
+    oltre = len(righe) > limit
+    total = queryset.count() if (oltre and count) else min(len(righe), limit)
     hits = [build(obj) for obj in righe[:limit]]
-    return SearchGroup(key=key, label=label, hits=hits, total=total, more_url=more_url)
+    return SearchGroup(key=key, label=label, hits=hits, total=total, more_url=more_url,
+                       more_uncounted=oltre and not count)
 
 
-def search(request, term: str, *, limit: int = DEFAULT_LIMIT) -> list[SearchGroup]:
+def search(request, term: str, *, limit: int = DEFAULT_LIMIT, count: bool = True) -> list[SearchGroup]:
     """Gruppi di risultati per ``term``, nell'ordine in cui servono a chi lavora.
 
     I gruppi vuoti non si restituiscono. ``limit`` e' per gruppo: il totale reale
     resta in ``SearchGroup.total`` e ``more_url`` porta all'elenco completo quando
-    la pagina elenco sa filtrare per testo.
+    la pagina elenco sa filtrare per testo. ``count=False`` (suggerimenti mentre si
+    scrive): i gruppi con piu' righe del limite non si contano, il totale e' «N+».
     """
     term = (term or "").strip()
     if len(term) < MIN_LENGTH:
         return []
+    from functools import partial
+
+    gruppo = partial(_group, count=count)
     today = timezone.localdate()
     groups: list[SearchGroup] = []
 
@@ -165,7 +182,7 @@ def search(request, term: str, *, limit: int = DEFAULT_LIMIT) -> list[SearchGrou
             .select_related("asset_category")
             .order_by("asset_tag", "id")
         )
-        groups.append(_group(
+        groups.append(gruppo(
             "asset", "Asset", qs,
             lambda a: SearchHit(
                 title=_asset_label(a),
@@ -186,7 +203,7 @@ def search(request, term: str, *, limit: int = DEFAULT_LIMIT) -> list[SearchGrou
         qs = filtra_piani(request, MaintenanceInterventionTemplate.objects.all()).filter(
             testo_q(term, ("label", "code")) | Q(description__icontains=term)
         ).select_related("asset_category").order_by("label", "id")
-        groups.append(_group(
+        groups.append(gruppo(
             "plans", "Piani di manutenzione", qs,
             lambda p: SearchHit(
                 title=p.label,
@@ -227,12 +244,12 @@ def search(request, term: str, *, limit: int = DEFAULT_LIMIT) -> list[SearchGrou
             )
 
         admin_type = MaintenanceInterventionTemplate.TYPE_ADMINISTRATIVE
-        groups.append(_group(
+        groups.append(gruppo(
             "deadlines", "Scadenze di manutenzione",
             open_occ.exclude(plan__maintenance_type=admin_type), occ_hit,
             limit=limit, more_url=_with_q(scadenzario, term, window="", plan_type="ordinary"),
         ))
-        admin_group = _group(
+        admin_group = gruppo(
             "admin", "Scadenze amministrative",
             open_occ.filter(plan__maintenance_type=admin_type), occ_hit,
             limit=limit, more_url=_with_q(scadenzario, term, window="", plan_type="administrative"),
@@ -249,8 +266,11 @@ def search(request, term: str, *, limit: int = DEFAULT_LIMIT) -> list[SearchGrou
         )
         posto = max(0, limit - len(admin_group.hits))
         legacy_righe = list(legacy[:posto + 1])
-        legacy_total = len(legacy_righe) if len(legacy_righe) <= posto else legacy.count()
-        if legacy_total:
+        legacy_oltre = len(legacy_righe) > posto
+        legacy_total = legacy.count() if (legacy_oltre and count) else min(len(legacy_righe), posto)
+        if legacy_oltre and not count:
+            admin_group.more_uncounted = True
+        if legacy_total or legacy_oltre:
             admin_group.total += legacy_total
             for deadline in legacy_righe[:posto]:
                 late = deadline.due_date < today
@@ -292,7 +312,7 @@ def search(request, term: str, *, limit: int = DEFAULT_LIMIT) -> list[SearchGrou
                 when=timezone.localtime(wo.opened_at).date() if wo.opened_at else None,
             )
 
-        groups.append(_group("workorders", "Interventi", qs, wo_hit,
+        groups.append(gruppo("workorders", "Interventi", qs, wo_hit,
                              limit=limit, more_url=_with_q(wo_list, term, view="all")))
 
     # --- Segnalazioni (ticket di manutenzione) ------------------------------
@@ -312,7 +332,7 @@ def search(request, term: str, *, limit: int = DEFAULT_LIMIT) -> list[SearchGrou
                 .select_related("asset")
                 .order_by("-created_at", "-id")
             )
-            groups.append(_group(
+            groups.append(gruppo(
                 "tickets", "Segnalazioni", qs,
                 lambda t: SearchHit(
                     title=f"{t.numero_ticket} · {t.titolo}",
@@ -336,7 +356,7 @@ def search(request, term: str, *, limit: int = DEFAULT_LIMIT) -> list[SearchGrou
             .select_related("plan", "asset")
             .order_by("-completed_on", "-id")
         )
-        groups.append(_group(
+        groups.append(gruppo(
             "history", "Manutenzioni eseguite", qs,
             lambda occ: SearchHit(
                 title=occ.plan.label,
@@ -358,7 +378,7 @@ def search(request, term: str, *, limit: int = DEFAULT_LIMIT) -> list[SearchGrou
             .select_related("supplier", "asset")
             .order_by("end_date", "id")
         )
-        groups.append(_group(
+        groups.append(gruppo(
             "contracts", "Contratti di assistenza", qs,
             lambda c: SearchHit(
                 title=c.title or c.code or "Contratto di assistenza",
@@ -382,7 +402,7 @@ def search(request, term: str, *, limit: int = DEFAULT_LIMIT) -> list[SearchGrou
             .select_related("asset")
             .order_by("expiry_date", "id")
         )
-        groups.append(_group(
+        groups.append(gruppo(
             "licenses", "Licenze software", qs,
             lambda lic: SearchHit(
                 title=str(lic),
@@ -402,7 +422,7 @@ def search(request, term: str, *, limit: int = DEFAULT_LIMIT) -> list[SearchGrou
             .select_related("asset")
             .order_by("-id")
         )
-        groups.append(_group(
+        groups.append(gruppo(
             "documents", "Documenti", qs,
             lambda d: SearchHit(
                 title=d.original_name or d.get_category_display(),
@@ -413,4 +433,4 @@ def search(request, term: str, *, limit: int = DEFAULT_LIMIT) -> list[SearchGrou
             limit=limit,
         ))
 
-    return [group for group in groups if group.total]
+    return [group for group in groups if group.total or group.more_uncounted]
