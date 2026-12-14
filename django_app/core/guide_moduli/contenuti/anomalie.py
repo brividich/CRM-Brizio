@@ -278,6 +278,10 @@ GUIDA = {
             "sintomo": "In Gestione non vedo «Analisi quota» o «Quote del pezzo», o il pannello dice che serve un permesso",
             "fare": [
                 "I pulsanti compaiono solo se l'OP ha report CMM letti dalla cartella Collaudo e l'anomalia ha delle misure.",
+                "«non collegata al report CMM» accanto a una misura: è stata scritta a mano, non presa dal report. "
+                "Si collega da «Quote del pezzo» con «+ Aggiungi».",
+                "Il pannello di «Analisi quota» mostra l'analisi interattiva (filtri, zoom, note) solo per le quote "
+                "che hanno già un'analisi; per le altre restano i valori del pezzo e l'andamento.",
                 "Il pannello chiede il permesso di Controllo dimensionale: va dato al ruolo dei capocommessa.",
                 "«~» accanto a «Anomalia N» = anomalia nata prima del collegamento, riconosciuta dal nome della caratteristica e dal S/N.",
                 "«+ Aggiungi» non c'è sulle quote già in un'anomalia e non funziona su un'anomalia chiusa o che descrive un difetto.",

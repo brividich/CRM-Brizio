@@ -170,6 +170,18 @@ class RegistroQuoteTests(QuoteBase):
         self.assertNotContains(pagina, "Pagina della quota")              # ci siamo già
         self.assertNotContains(pagina, "{#")
         self.assertEqual(self.client.get(reverse("produzione:quota", args=[q.pk + 999])).status_code, 404)
+
+    def test_pagina_della_quota_incorporata_nel_pannello(self):
+        """Dentro il pannello di Gestione anomalie: senza cornice del portale e ammessa in un riquadro dello stesso sito."""
+        articoli.analizza(self.articolo)
+        q = QuotaCapacita.objects.get(pn="PN-ALFA-1")
+        intera = self.client.get(reverse("produzione:quota", args=[q.pk]))
+        dentro = self.client.get(reverse("produzione:quota", args=[q.pk]) + "?incorporata=1")
+        self.assertEqual(dentro.status_code, 200)
+        self.assertEqual(dentro["X-Frame-Options"], "SAMEORIGIN")
+        self.assertContains(dentro, "prod-incorporata")
+        self.assertNotContains(intera, "prod-incorporata")
+        self.assertContains(dentro, "data-analisi")
         # dalla scheda P/N e da Quote CMM si arriva alla pagina della quota
         scheda = self.client.get(reverse("produzione:pn", args=["PN-ALFA-1"]) + "?sez=qualita")
         self.assertContains(scheda, reverse("produzione:quota", args=[q.pk]))
