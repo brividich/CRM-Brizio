@@ -122,6 +122,8 @@ METADATA_ONLY_MODELS: frozenset[str] = frozenset({
     "anagrafica.attestaticartellanomina",  # 10/12/2026: nomine lette dalla cartella attestati (persona, incarico, data)
     "anagrafica.hrtoolsconfronto",  # 10/12/2026: confronto export HR TOOLS (conteggi)
     "anagrafica.hrtoolsconfrontoriga",  # 10/12/2026: righe export HR TOOLS da sistemare (nome e codice fiscale)
+    "anagrafica.registrocorsiconfronto",  # 14/12/2026: confronto registro corsi (conteggi)
+    "anagrafica.registrocorsiriga",  # 14/12/2026: differenze registro corsi/portale (codici, date, docente)
     "anagrafica.figlioacarico",
     "anagrafica.importazioneretributiva",
     "anagrafica.voceretributiva",
