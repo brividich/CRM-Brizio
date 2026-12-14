@@ -1,0 +1,58 @@
+﻿regola;politica;alert_prima;alert_dopo;variazione_pct;alte_critiche_prima;alte_critiche_dopo;alert_giorno_prima;alert_giorno_dopo;originali_coperti;originali_nel_report;originali_eliminati_rientrati;originali_in_attesa;non_valutati;non_valutati_tolti_dal_flusso;alert_veri;alert_veri_persi;ritardo_max_veri_h;decisioni_umane_prima
+registro_log:audit_modificato;TARA (server alta, PC media, 1 alert per macchina/giorno);3036;12;-1,00;3036;3;37,95;0,15;3036;0;0;0;2732;0;0;0;0,00;3036
+registro_log:servizio_installato;CONVERTI IN REPORT (alert solo server + servizio mai visto);1195;86;-0,93;0;0;14,94;1,07;86;1109;0;0;1195;1109;0;0;0,00;1195
+watchguard_alert_candidate:watchguard_epdr_threat_detected;CONVERTI IN REPORT;513;0;-1,00;513;0;6,41;0,00;0;513;0;0;2;2;0;0;0,00;513
+cve_sla_scaduta;FONDI per PC (1 alert per PC, CVE in elenco);462;73;-0,84;447;72;5,78;0,91;462;0;0;0;48;0;385;0;0,00;434
+vulnerability_finding;FONDI per CVE con cve_impact_confirmed;325;251;-0,23;325;251;4,06;3,14;325;0;0;0;53;0;82;0;0,00;135
+cve_impact_confirmed;MANTIENI (1 alert per CVE);269;269;0,00;269;269;3,36;3,36;269;0;0;0;85;0;20;0;0,00;269
+backup_job;MANTIENI + ricorrenza per job;186;85;-0,54;0;0;2,33;1,06;186;0;0;0;8;0;99;0;0,00;140
+software_nuovo;MANTIENI (invariata);59;59;0,00;0;0;0,74;0,74;59;0;0;0;6;0;0;0;0,00;59
+watchguard_alert_candidate:watchguard_epdr_critical_risk;DECLASSA a media + 1 alert per PC/7 gg;55;13;-0,76;55;0;0,69;0,16;55;0;0;0;1;0;0;0;0,00;55
+entra_accesso:protocollo;TARA (eccezione su impronta stabile dopo rischio accettato);53;26;-0,51;0;0;0,66;0,33;26;27;0;0;27;27;0;0;0,00;53
+pc_ciclo_vita:epdr_ko;SPLITTA + ondata + tolleranza G (72 h di partenza);51;17;-0,67;51;4;0,64;0,21;16;0;0;35;49;0;0;0;0,00;49
+entra_audit:ApplicationManagement;TARA (eccezione su impronta stabile);37;25;-0,32;0;0;0,46;0,31;25;12;0;0;5;3;0;0;0,00;37
+pc_ciclo_vita:sistema_fuori;TARA (ondata → 1 riepilogo);32;2;-0,94;32;2;0,40;0,03;32;0;0;0;32;0;0;0;0,00;32
+pc_ciclo_vita:senza_chiave;TARA (ondata → 1 riepilogo);28;1;-0,96;28;1;0,35;0,01;28;0;0;0;28;0;0;0;0,00;28
+entra_audit:UserManagement;TARA (eccezione su impronta stabile);24;24;0,00;0;0;0,30;0,30;24;0;0;0;1;0;0;0;0,00;24
+registro_log:interruzione;MANTIENI (invariata);21;21;0,00;0;0;0,26;0,26;21;0;0;0;21;0;0;0;0,00;21
+registro_log:criteri_dominio;MANTIENI (invariata);17;17;0,00;17;17;0,21;0,21;17;0;0;0;17;0;0;0;0,00;17
+watchguard_alert_candidate:watchguard_vpn_many_short_reconnects;CONVERTI IN REPORT;15;0;-1,00;15;0;0,19;0,00;0;15;0;0;1;1;0;0;0,00;15
+identita_controllo:vpn_senza;TARA (tolleranza 40 h);12;0;-1,00;0;0;0,15;0,00;0;0;12;0;0;0;0;0;0,00;0
+rete_sparito_in_orario;MANTIENI (invariata);12;12;0,00;0;0;0,15;0,15;12;0;0;0;12;0;0;0;0,00;12
+identita_controllo:fornitori;TARA (tolleranza 40 h);11;1;-0,91;11;1;0,14;0,01;1;0;10;0;1;0;0;0;0,00;1
+registro_log:account_creato;MANTIENI (invariata);10;10;0,00;0;0;0,12;0,12;10;0;0;0;10;0;0;0;0,00;10
+rete_non_dove_dichiarato;MANTIENI (invariata);10;10;0,00;0;0;0,12;0,12;10;0;0;0;10;0;0;0;0,00;10
+rete_vlan_fuori_posto;MANTIENI (invariata);10;10;0,00;0;0;0,12;0,12;10;0;0;0;10;0;0;0;0,00;10
+watchguard_alert_candidate:watchguard_epdr_unprotected_endpoints;FONDI con pc_ciclo_vita:senza_epdr (API);9;0;-1,00;9;0;0,11;0,00;0;9;0;0;0;0;0;0;0,00;9
+watchguard_alert_candidate:watchguard_epdr_malware_detected;MANTIENI (invariata);9;9;0,00;9;9;0,11;0,11;9;0;0;0;1;0;0;0;0,00;9
+registro_log:account_bloccato;MANTIENI (invariata);9;9;0,00;0;0;0,11;0,11;9;0;0;0;8;0;0;0;0,00;9
+watchguard_alert_candidate:watchguard_epdr_unmanaged_computers;FONDI con pc_ciclo_vita:senza_epdr (API);7;0;-1,00;7;0;0,09;0,00;0;7;0;0;1;1;0;0;0,00;7
+watchguard_alert_candidate:watchguard_botnet_blocked_aggregate;MANTIENI (invariata);7;7;0,00;7;7;0,09;0,09;7;0;0;0;1;0;0;0;0,00;7
+rete_dispositivo_nuovo;MANTIENI (invariata);7;7;0,00;0;0;0,09;0,09;7;0;0;0;4;0;0;0;0,00;7
+registro_log:senza_nomina;MANTIENI (invariata);6;6;0,00;0;0;0,07;0,07;6;0;0;0;6;0;0;0;0,00;6
+registro_log:promemoria;MANTIENI (invariata);6;6;0,00;0;0;0,07;0,07;6;0;0;0;4;0;0;0;0,00;4
+pc_ciclo_vita:senza_epdr;MANTIENI (invariata);4;4;0,00;4;4;0,05;0,05;4;0;0;0;2;0;0;0;0,00;2
+rete_vlan_diversa_dichiarata;MANTIENI (invariata);4;4;0,00;0;0;0,05;0,05;4;0;0;0;4;0;0;0;0,00;4
+pc_ciclo_vita:non_conforme;MANTIENI (invariata);4;4;0,00;0;0;0,05;0,05;4;0;0;0;2;0;0;0;0,00;2
+watchguard_alert_candidate:watchguard_vpn_long_session;MANTIENI (invariata);3;3;0,00;3;3;0,04;0,04;3;0;0;0;1;0;0;0;0,00;3
+defender_alert;MANTIENI (invariata);3;3;0,00;0;0;0,04;0,04;3;0;0;0;0;0;0;0;0,00;3
+login_bloccato;MANTIENI (invariata);3;3;0,00;0;0;0,04;0,04;3;0;0;0;0;0;0;0;0,00;3
+registro_log:gruppo_privilegiato;MANTIENI (invariata);3;3;0,00;3;3;0,04;0,04;3;0;0;0;3;0;0;0;0,00;3
+pc_nuovo_senza_protezione;MANTIENI (invariata);3;3;0,00;0;0;0,04;0,04;3;0;0;0;3;0;0;0;0,00;3
+possible_sender_spoofing;MANTIENI (invariata);2;2;0,00;0;0;0,03;0,03;2;0;0;0;0;0;0;0;0,00;2
+watchguard_alert_candidate:watchguard_vpn_repeated_denied;MANTIENI (invariata);2;2;0,00;2;2;0,03;0,03;2;0;0;0;0;0;0;0;0,00;2
+m365_account_cessato;MANTIENI (invariata);2;2;0,00;2;2;0,03;0,03;2;0;0;0;0;0;0;0;0,00;1
+vulnerability_finding:illeggibile;MANTIENI (invariata);2;2;0,00;2;2;0,03;0,03;2;0;0;0;1;0;1;0;0,00;2
+dipendenza_vulnerabile;MANTIENI (invariata);2;2;0,00;1;1;0,03;0,03;2;0;0;0;1;0;0;0;0,00;2
+apparato_irraggiungibile;MANTIENI (invariata);2;2;0,00;0;0;0,03;0,03;2;0;0;0;0;0;0;0;0,00;0
+registro_log:registro_cancellato;MANTIENI (invariata);2;2;0,00;2;2;0,03;0,03;2;0;0;0;2;0;0;0;0,00;2
+identita_controllo:cessati;MANTIENI (invariata);2;2;0,00;2;2;0,03;0,03;2;0;0;0;0;0;0;0;0,00;0
+asset_critico_prova;MANTIENI (invariata);2;2;0,00;0;0;0,03;0,03;2;0;0;0;0;0;0;0;0,00;0
+source_silent;MANTIENI (invariata);1;1;0,00;0;0;0,01;0,01;1;0;0;0;0;0;0;0;0,00;1
+watchguard_alert_candidate:watchguard_zero_day_apt_hit;MANTIENI (invariata);1;1;0,00;1;1;0,01;0,01;1;0;0;0;0;0;0;0;0,00;1
+registro_log:ad_cessato;MANTIENI (invariata);1;1;0,00;1;1;0,01;0,01;1;0;0;0;0;0;0;0;0,00;1
+watchguard_alert_candidate:watchguard_malware_blocked;MANTIENI (invariata);1;1;0,00;1;1;0,01;0,01;1;0;0;0;1;0;0;0;0,00;1
+entra_accesso:estero;MANTIENI (invariata);1;1;0,00;1;1;0,01;0,01;1;0;0;0;1;0;0;0;0,00;1
+veeam_malware;MANTIENI (invariata);1;1;0,00;1;1;0,01;0,01;1;0;0;0;1;0;0;0;0,00;1
+pc_ciclo_vita:riesame;MANTIENI (invariata);1;1;0,00;0;0;0,01;0,01;1;0;0;0;1;0;0;0;0,00;1
+pc_ciclo_vita:pc_fermo;MANTIENI (invariata);1;1;0,00;0;0;0,01;0,01;1;0;0;0;0;0;0;0;0,00;0

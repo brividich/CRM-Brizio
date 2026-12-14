@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Analisi SOC: rumore e segnale per regola (sola lettura, nessuna modifica al portale)
+
+- `docs/soc/analisi_30gg/`: ricognizione del modello dati del SOC (`00_ricognizione.md`), metriche per regola dal 26/09 al 14/12 (`metriche_regole.csv`, `alert_per_asset.csv`, `correlazioni_regole.csv`), report con diagnosi, framework comune delle politiche di alert e backtest (`01_report_analisi.md`, `backtest_regole*.csv`), piano d'intervento a blocchi con test di accettazione e pilota `epdr_ko` (`02_piano_intervento.md`), dati da raccogliere (`03_dati_mancanti.md`).
+- `scripts/soc_analysis/`: `estrai_dati.py` (estrazione in sola lettura con il profilo `prod_readonly`, file grezzo fuori dal repo), `analizza.py` (metriche), `backtest.py` (rigioco delle politiche proposte), `comune.py`. Parametrizzati sul periodo, per ripetere l'analisi tra 30 giorni.
+
 ### Formazione: «Registro corsi» allinea anche i codici, con «ex <vecchio numero>»
 - La pagina «Registro corsi» propone fra i casi certi il **cambio di codice** per i numeri del registro che il portale non conosce: la ripetizione di un corso prende il numero del registro come codice edizione (il corso resta lo stesso); il corso nato nel portale con un altro numero prende quello del registro, anche sui completamenti e quindi sugli attestati. Due corsi possono scambiarsi il numero nello stesso «Applica»; foto prima e «Ripristina com'era» come per gli altri campi (`anagrafica/services/registro_corsi.py`, `anagrafica/views_registro_corsi.py`, `templates/anagrafica/pages/formazione_registro_corsi.html`).
 - **Contatore dei codici corso**: se il registro ha già usato numeri dell'anno più alti, «Applica» lo sposta avanti (riga «Prossimo codice corso libero» nella prova a secco).
