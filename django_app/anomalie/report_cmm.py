@@ -306,13 +306,13 @@ def _ocr_linee(contenuto: bytes, timeout: int = 60, *, netto: bool = False) -> l
         uscita = Path(tmp) / "testo"
         try:
             subprocess.run([exe, str(ingresso), str(uscita), "-l", "eng", "--psm", "6", "tsv"],
-                           check=True, capture_output=True, timeout=timeout, env=_ambiente())
+                           check=True, capture_output=True, stdin=subprocess.DEVNULL, timeout=timeout, env=_ambiente())
         except subprocess.TimeoutExpired:
             raise ErroreReport("La lettura dell'immagine ha impiegato troppo ed è stata interrotta.") from None
         except subprocess.CalledProcessError:
             try:
                 subprocess.run([exe, str(ingresso), str(uscita), "--psm", "6", "tsv"],
-                               check=True, capture_output=True, timeout=timeout, env=_ambiente())
+                               check=True, capture_output=True, stdin=subprocess.DEVNULL, timeout=timeout, env=_ambiente())
             except Exception as exc:
                 raise ErroreReport("Il riconoscimento del testo è fallito su questa immagine.") from exc
         tsv = uscita.with_suffix(".tsv").read_text(encoding="utf-8", errors="replace")

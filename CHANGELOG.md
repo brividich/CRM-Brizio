@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### OCR (Tesseract) di nuovo funzionante nel portale in produzione
+
+- `anagrafica/services/referti_ocr.py`, `anomalie/report_cmm.py`, `assets/services/planimetria_lettura.py`, `assets/services/planimetria_pagina.py`: Tesseract avviato con `stdin=subprocess.DEVNULL`. Sotto IIS il processo web non ha uno stdin valido e `subprocess.run` falliva con «WinError 6 Handle non valido»: in prod non partivano la lettura delle fatture Copylab ristampate (Contatori › Riconciliazione), lo screenshot del report CMM (Anomalie), i referti scansionati, attestati/DDT e le planimetrie.
+- `core/test_lettura_documenti.py`: test che l'OCR passi `stdin=DEVNULL`.
+
 ### SOC: meno alert dal Registro accessi (blocco 3 dell'analisi)
 
 - `registro_log/ciclo.py` (`invia_al_soc`): criteri di audit modificati = un alert per macchina e giorno con il contatore (alto su DC/server, medio sui PC; sui PC chiusura automatica dopo 24 h senza eventi; «instabile» con 3 giorni su 7); servizio installato = alert solo su DC/server per un servizio mai visto nel parco in 30 giorni; criteri di dominio padre di servizi, gruppi privilegiati e account creati sullo stesso DC entro 1 h; interruzione della raccolta chiusa da sola quando riprende (`chiudi_alert_rientrati`). Soglie da `docs/soc/analisi_30gg/` (30 gg: audit 3.036 → 12 attesi, servizi 1.195 → 86).

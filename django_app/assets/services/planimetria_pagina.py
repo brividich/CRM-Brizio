@@ -448,13 +448,13 @@ def ocr_immagine(img, *, rotazioni=(0, 90, 270), timeout: int = 120) -> tuple[li
             uscita = Path(tmp) / f"r{ang}"
             try:
                 subprocess.run([exe, str(ingresso), str(uscita), "-l", "ita+eng", "--psm", "11", "tsv"],
-                               check=True, capture_output=True, timeout=timeout, env=env)
+                               check=True, capture_output=True, stdin=subprocess.DEVNULL, timeout=timeout, env=env)
             except subprocess.TimeoutExpired:
                 raise ErrorePagina(f"La lettura ha superato {timeout} secondi ed è stata interrotta.") from None
             except subprocess.CalledProcessError:
                 try:
                     subprocess.run([exe, str(ingresso), str(uscita), "-l", "ita", "--psm", "11", "tsv"],
-                                   check=True, capture_output=True, timeout=timeout, env=env)
+                                   check=True, capture_output=True, stdin=subprocess.DEVNULL, timeout=timeout, env=env)
                 except Exception as exc:
                     raise ErrorePagina("Il riconoscimento del testo è fallito su questa immagine.") from exc
             tsv = uscita.with_suffix(".tsv").read_text(encoding="utf-8", errors="replace")
@@ -566,7 +566,7 @@ def _ocr_simboli(page, simboli: list[Simbolo], rot, w, h) -> None:
                 file = Path(tmp) / "s.png"
                 maschera.rotate(ang, expand=True, fillcolor=255).save(file)
                 try:
-                    out = subprocess.run([exe, str(file), "stdout", "--psm", "7"], capture_output=True, text=True,
+                    out = subprocess.run([exe, str(file), "stdout", "--psm", "7"], capture_output=True, text=True, stdin=subprocess.DEVNULL,
                                          timeout=20, env=env).stdout
                 except Exception:
                     break
