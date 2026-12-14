@@ -9,6 +9,10 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Guida Anagrafica: richieste e sessioni formative allineate
+
+- `core/guide_moduli/contenuti/anagrafica.py`: «Nuova richiesta» in quattro passi con il pannello «Situazione», «Approva e apri la sessione», voce «Non arrivano i promemoria delle sessioni formative» nei problemi; tolta la nota superata «Le sessioni formative non sono ancora nel portale».
+
 ### Formazione: corsi di aggiornamento, esonero, corsi archiviati, date degli attestati, qualifiche «non più da rinnovare»
 - Corso «Aggiornamento del corso» (`TrainingCourse.rinnova`, migrazione `anagrafica 0311`, campo nella pagina «Modifica corso»): l'aggiornamento rinnova il corso base, il completamento dell'uno vale per l'altro e l'obbligo è uno solo, sul corso base. `services/corsi_famiglia.py`; letto da `services/requisiti.py` (obblighi e ultimi completamenti) e `services/formazione_completamento.py` (scheda corso, Skill Matrix, Mansionario, Attestati sicurezza).
 - Esonero: l'ultima assegnazione «Esonerato» toglie l'obbligo del corso (prima l'esonerato restava «mai frequentato»); `TrainingAssignment` ricalcola le scadenze della persona (`segnali_scadenze.py`, che osserva anche `stato` e `rinnova` dei corsi).
