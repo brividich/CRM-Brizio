@@ -3530,15 +3530,24 @@ def _anagrafica_context(request, prompt: str) -> RuntimeContext:
     from anagrafica.models import DipendenteAnagraficaAziendale
     from core.legacy_anagrafica import fetch_anagrafica_rows
 
+    from anagrafica.services.esterni import attivo as esterni_attivi, solo_dipendenti, solo_esterni
+
     rows = fetch_anagrafica_rows(deduplicate=True)
+    # Dipendenti CN = con matricola; i collaboratori esterni solo se chiesti.
+    chiede_esterni = bool(re.search(r"\b(estern[ioe]|collaborator[ei]|consulent[ei])\b", text))
+    if esterni_attivi():
+        rows = solo_esterni(rows) if chiede_esterni else solo_dipendenti(rows)
     legacy_ids = [int(row.get("id") or 0) for row in rows if int(row.get("id") or 0) > 0]
     aziendale_by_id = {
         item.legacy_anagrafica_id: item
         for item in DipendenteAnagraficaAziendale.objects.filter(legacy_anagrafica_id__in=legacy_ids)
     }
 
-    filters_for_context: list[str] = []
-    audit_filters: list[str] = []
+    filters_for_context: list[str] = [
+        "solo collaboratori esterni (senza matricola)" if chiede_esterni
+        else "solo dipendenti CN (con matricola), esclusi i collaboratori esterni"
+    ] if esterni_attivi() else []
+    audit_filters: list[str] = (["esterni" if chiede_esterni else "dipendenti_cn"] if esterni_attivi() else [])
 
     wants_privacy = "consenso" in text or "privacy" in text
     consent_filter: bool | None = None

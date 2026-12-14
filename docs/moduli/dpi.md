@@ -131,3 +131,5 @@ Logica in `dpi/report.py`, viste in `dpi/views_report.py`, gate `_is_gestore`, p
 **Numero richiesta (audit [50], 23/11/2026):** `_next_numero_dpi` usa `core.numeratori.prossimo_progressivo` (ordine numerico anche oltre 9999).
 
 **Chi approva (audit P13, 23/11/2026):** `flusso.approvatori_di` legge ogni fonte (area e reparto, responsabile effettivo, responsabili di area e reparto, preposti dell'area) separatamente: un errore toglie solo quella fonte e finisce nel log con `logger.exception`. Anche `_capo_regola_unica` e `_co_capi_regola_unica` registrano l'errore prima di ripiegare sulla regola di prima.
+
+- **Addestramento richiesto** (14/12/2026, migrazione 0021): sulla categoria si sceglie la qualifica di addestramento (DPI di III categoria, otoprotettori; D.Lgs. 81/2008 art. 77 c. 5). Chi ha in uso un DPI della categoria se la trova richiesta in scheda, scadenzario e promemoria; alla consegna avviso se manca, senza blocco.

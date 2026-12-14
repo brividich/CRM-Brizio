@@ -97,16 +97,19 @@ def qualifiche_list(request):
 
     oggi = tz.localdate()
 
+    from ..durate_normative import MESI_AGGIORNAMENTO as _M
+
+    # Durate dalla tabella unica (preposto 24, RLS 12: prima qui 60, contro l'import ASR).
     tipi_suggeriti = [
-        ("Patentino carrellista", "PROFESSIONALE", 60),
-        ("Primo soccorso", "SICUREZZA", 36),
-        ("Addetto antincendio (livello 1)", "SICUREZZA", 60),
-        ("Addetto antincendio (livello 2)", "SICUREZZA", 60),
-        ("Addetto antincendio (livello 3)", "SICUREZZA", 60),
-        ("RSPP", "SICUREZZA", 60),
-        ("RLS", "SICUREZZA", 60),
-        ("Preposto sicurezza", "SICUREZZA", 60),
-        ("Uso DPI anticaduta", "SICUREZZA", 60),
+        ("Patentino carrellista", "PROFESSIONALE", _M["carrellista"]),
+        ("Primo soccorso", "SICUREZZA", _M["primo_soccorso"]),
+        ("Addetto antincendio (livello 1)", "SICUREZZA", _M["antincendio"]),
+        ("Addetto antincendio (livello 2)", "SICUREZZA", _M["antincendio"]),
+        ("Addetto antincendio (livello 3)", "SICUREZZA", _M["antincendio"]),
+        ("RSPP", "SICUREZZA", _M["rspp"]),
+        ("RLS", "SICUREZZA", _M["rls"]),
+        ("Preposto sicurezza", "SICUREZZA", _M["preposto"]),
+        ("Uso DPI anticaduta", "SICUREZZA", _M["anticaduta"]),
     ]
 
     # Raggruppa tipi per categoria

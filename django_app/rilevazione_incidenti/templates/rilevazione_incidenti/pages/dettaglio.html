@@ -226,6 +226,9 @@ body.theme-dark .dps-ev-chiusura .dps-dot { background:#0fa596; border-color:#0f
           <button type="submit" class="dp-btn dp-btn-outline" title="Rimanda la scheda completa come alla creazione: destinatari e regole del flusso «Segnalazione di sicurezza - scheda completa»">Rimanda la scheda</button>
         </form>
         {% endif %}
+        {% if formazione_url %}
+        <a href="{{ formazione_url }}" class="dp-btn dp-btn-outline" title="Apre una richiesta di formazione già compilata con il riferimento a questa segnalazione: scegli persona e competenza">Richiedi formazione</a>
+        {% endif %}
         <a href="{% url 'rilevazione_incidenti:export_pdf' sp_id=sp_id %}" target="_blank" class="dp-btn dp-btn-pdf">Apri PDF</a>
         <a href="{% url 'rilevazione_incidenti:lista' %}" class="dp-btn dp-btn-outline">Torna alla lista</a>
       </div>

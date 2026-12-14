@@ -48,7 +48,8 @@ def _voce(titolo: str, url: str, meta: str = "", icona: str = "") -> dict:
 def _persone_visibili(request) -> list[dict]:
     from ..views import build_dipendenti_rows
 
-    return build_dipendenti_rows(request, apply_filters=False)
+    # Anche i collaboratori esterni si cercano: hanno una scheda.
+    return build_dipendenti_rows(request, apply_filters=False, includi_esterni=True)
 
 
 def _match_persona(r: dict, ql: str) -> bool:

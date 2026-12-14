@@ -309,7 +309,12 @@ def dipendenti_attivi() -> dict[int, dict]:
     if not {"id", "nome", "cognome"}.issubset(cols):
         return {}
     sel = [c for c in ("id", "nome", "cognome", "reparto") if c in cols]
-    where = "WHERE attivo = 1" if "attivo" in cols else ""
+    condizioni = ["attivo = 1"] if "attivo" in cols else []
+    if "matricola" in cols:
+        from anagrafica.services.esterni import sql_con_matricola
+
+        condizioni.append(sql_con_matricola())  # solo dipendenti CN, non i collaboratori esterni
+    where = ("WHERE " + " AND ".join(condizioni)) if condizioni else ""
     try:
         rows = _fetch(f"SELECT {', '.join(sel)} FROM anagrafica_dipendenti {where}", [])
     except Exception:

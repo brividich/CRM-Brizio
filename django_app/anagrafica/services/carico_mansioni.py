@@ -132,14 +132,19 @@ def calcola() -> Carico:
     soglia_ordinale = config.soglia_operativa_ordinale
     mansioni = {m.pk: m for m in CompetenzaSkm.objects.filter(tipo__in=TIPI_MANSIONE, attiva=True)
                 .select_related("area__centro_di_costo")}
-    in_forza = set(capo_team.mappa_capi())
-    alias = {i: p.id for p in carica_dipendenti() for i in p.tutti_gli_id}
+    # Il carico è del personale CN: le abilitazioni dei collaboratori esterni non pesano.
+    dipendenti = carica_dipendenti()
+    esterni = {i for p in dipendenti if p.esterno for i in p.tutti_gli_id}
+    in_forza = set(capo_team.mappa_capi()) - esterni
+    alias = {i: p.id for p in dipendenti for i in p.tutti_gli_id}
     c = Carico(config=config, in_forza=in_forza, alias=alias,
                per_mansione={mid: _riga_vuota(m) for mid, m in mansioni.items()})
     abil: dict = defaultdict(dict)
     for a in AbilitazioneMacchina.objects.filter(
             in_lista=True, stato=AbilitazioneMacchina.STATO_ATTIVA, competenza_id__in=list(mansioni)):
         pid = alias.get(a.legacy_anagrafica_id, a.legacy_anagrafica_id)
+        if pid in esterni:
+            continue
         if pid not in in_forza:
             c.cessati_in_lista += 1
             continue

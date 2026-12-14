@@ -350,3 +350,57 @@ class PromemoriaBloccoCTests(TestCase):
         self.assertIn("Anna Bianchi", mail.outbox[0].body)
         self.assertIn("Corso obbligatorio", mail.outbox[0].body)
         self.assertEqual(Notifica.objects.get(legacy_user_id=4980).url_azione, "/anagrafica/il-mio-team/")
+
+
+class SicurezzaBloccoDTests(TestCase):
+    """Blocco D: durate delle nomine da una tabella sola, DPI di III categoria → addestramento obbligatorio,
+    segnalazione di sicurezza → richiesta di formazione."""
+
+    def test_durate_nomine_uniche(self):
+        from anagrafica.durate_normative import MESI_AGGIORNAMENTO
+        from anagrafica.management.commands.import_asr import ABILITAZIONI
+        self.assertEqual(MESI_AGGIORNAMENTO["preposto"], 24)
+        self.assertEqual(MESI_AGGIORNAMENTO["rls"], 12)
+        self.assertEqual(ABILITAZIONI["RLS"][2], 12)
+        self.assertEqual(ABILITAZIONI["Preposto"][2], 24)
+
+    def test_dpi_terza_categoria_richiede_addestramento(self):
+        from anagrafica.models import TipoQualifica
+        from anagrafica.services.requisiti import qualifiche_richieste
+        from dpi.models import CategoriaDPI, ConsegnaDPI, RichiestaDPI, StatoRichiesta
+        tipo = TipoQualifica.objects.create(nome="Addestramento anticaduta")
+        cat = CategoriaDPI.objects.create(nome="Imbracatura", qualifica_addestramento=tipo)
+        r = RichiestaDPI.objects.create(numero="DPI-T-1", richiedente_nome="Tizio", richiedente_legacy_id=991,
+                                        categoria=cat, stato=StatoRichiesta.CONSEGNATA)
+        ConsegnaDPI.objects.create(richiesta=r, data_consegna=timezone.localdate())
+        richieste = qualifiche_richieste([991, 992])
+        self.assertEqual(richieste[991][tipo.pk], ["DPI «Imbracatura»"])
+        self.assertNotIn(992, richieste)
+
+    def test_avviso_alla_consegna_senza_addestramento(self):
+        from django.contrib.messages import get_messages
+        from django.contrib.messages.storage.fallback import FallbackStorage
+
+        from anagrafica.models import TipoQualifica
+        from dpi.models import CategoriaDPI, RichiestaDPI, StatoRichiesta
+        from dpi.views import _avviso_addestramento
+        tipo = TipoQualifica.objects.create(nome="Addestramento otoprotettori")
+        cat = CategoriaDPI.objects.create(nome="Cuffie", qualifica_addestramento=tipo)
+        r = RichiestaDPI.objects.create(numero="DPI-T-2", richiedente_nome="Caio", richiedente_legacy_id=993,
+                                        categoria=cat, stato=StatoRichiesta.INVIATA)
+        request = RequestFactory().get("/")
+        request.session = {}
+        request._messages = FallbackStorage(request)
+        _avviso_addestramento(request, r)
+        self.assertIn("Addestramento «Addestramento otoprotettori» manca per Caio",
+                      [str(m) for m in get_messages(request)][0])
+
+    def test_richiedi_formazione_dalla_segnalazione(self):
+        from rilevazione_incidenti.views import _richiesta_formazione_url
+        request = RequestFactory().get("/")
+        url = _richiesta_formazione_url(request, "12", {"Tipologia_scheda": "Near Miss", "SegnalatoDaLegacyId": 994},
+                                        True)
+        self.assertIn("/competenze/richieste/nuova/?", url)
+        self.assertIn("persona=994", url)
+        self.assertIn("Near+Miss", url)
+        self.assertEqual(_richiesta_formazione_url(request, "12", {"x": 1}, False), "")

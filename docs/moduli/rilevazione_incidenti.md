@@ -46,3 +46,5 @@ Con il sistema dei ruoli attivo ([PERMESSI_RUOLI.md](../ai/PERMESSI_RUOLI.md)) o
 **Audit 22/11/2026 (G1-G3):** TRIR su ore stimate in proporzione all'anno trascorso (`organico × 2000 × giorni trascorsi / giorni dell'anno`), con `trir_base` mostrata sotto l'indice; `active_headcount` restituisce `None` se l'anagrafica non risponde (avviso «Organico non disponibile»). «Elimina» archivia (`archiviata_il`/`archiviata_da`/`motivo_archiviazione`, migrazione 0009): il gestore `objects` esclude le archiviate, `tutte` le include; elenco «Eliminate» (`?archiviate=1`, solo RSPP/ASPP) e POST `<id>/ripristina/`. Con sorgente SharePoint la cancellazione resta, con il motivo nel registro azioni.
 
 **Elenco locale (audit P7, 23/11/2026):** `_fetch_items_local` carica area e punto della planimetria con `select_related` (prima fino a due query per riga).
+
+- **Richiedi formazione** (14/12/2026): nel dettaglio della segnalazione apre la richiesta di competenze (`/anagrafica/competenze/richieste/nuova/`) già compilata con il riferimento all'evento e il segnalante, se noto.

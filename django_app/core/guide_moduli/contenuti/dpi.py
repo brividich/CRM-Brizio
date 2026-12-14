@@ -282,6 +282,7 @@ GUIDA = {
                 ("ul", [
                     "«Conformità»: tutti i dipendenti attivi con l'esito «Mancante», «Scaduto», «In scadenza» (entro 30 giorni), «In regola» o «Nessun DPI dovuto». "
                     "Una persona conta in ogni stato che ha: con un DPI scaduto e uno mancante è in entrambi i numeri, e l'esito mostra il più grave. Clicca un numero in alto per filtrare, un nome per aprire il dettaglio. «Da sistemare» dice cosa manca e se c'è già una richiesta in corso.",
+                    "«Addestramento richiesto» sulla categoria (DPI di III categoria, otoprotettori: addestramento obbligatorio, D.Lgs. 81/2008 art. 77 c. 5): scegli la qualifica. Chi ha in uso un DPI di quella categoria se la trova richiesta nella scheda («Serve a: DPI …»), nello scadenzario e nei promemoria; alla consegna compare un avviso giallo se manca o non è valida, senza bloccare. "
                     "Un DPI è dovuto se la categoria ha «Obbligatoria nel report conformità» oppure se lo prevede la mansione di rischio della persona. "
                     "Nel dettaglio, la colonna «Perché» dice quale delle due: «Per tutti» o «Dalla mansione».",
                     "«Registro consegne»: cosa è stato consegnato, a chi e quando, con la ricevuta: «Firmata», «Confermata con badge», «Confermata (dopo 24 ore o via mail)», «Da confermare», «Contestata» o «Senza firma». "

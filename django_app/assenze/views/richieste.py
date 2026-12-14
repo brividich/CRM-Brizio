@@ -63,6 +63,10 @@ def _certificazione_presenza_dipendenti_attivi() -> list[str]:
     ]
     if "attivo" in select_cols:
         where_parts.append("attivo = 1")
+    if "matricola" in cols:
+        from anagrafica.services.esterni import sql_con_matricola
+
+        where_parts.append(sql_con_matricola())  # solo dipendenti CN
 
     rows = _helpers._fetch_all_dict(
         f"""

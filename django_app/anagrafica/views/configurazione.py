@@ -664,9 +664,10 @@ def impostazioni(request):
         from django.db import connections
         conn_name = "legacy" if "legacy" in connections else "default"
         with connections[conn_name].cursor() as cur:
+            from ..services.esterni import sql_con_matricola  # solo dipendenti CN, non gli esterni
             cur.execute(
                 "SELECT LOWER(mansione), COUNT(*) FROM anagrafica_dipendenti "
-                "WHERE mansione IS NOT NULL AND mansione != '' GROUP BY LOWER(mansione)"
+                f"WHERE mansione IS NOT NULL AND mansione != '' AND {sql_con_matricola()} GROUP BY LOWER(mansione)"
             )
             for row in cur.fetchall():
                 mansione_counts[row[0]] = row[1]

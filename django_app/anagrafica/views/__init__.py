@@ -256,6 +256,7 @@ from .dipendenti import (
     documento_dipendente_upload,
     documento_sposta_cartella,
     ex_dipendenti_list,
+    collaboratori_esterni_list,
     export_view,
     foto_dipendente,
     index,
