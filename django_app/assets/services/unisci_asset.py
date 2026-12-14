@@ -1,7 +1,7 @@
 """Unisci due asset doppi: tutto quello che è collegato al doppione passa all'asset giusto, poi il doppione si elimina.
 
 Usata da «Da sistemare › Possibili doppioni» (solo amministratore degli asset). Il collegato si trova da solo
-(``Asset._meta.related_objects``: dispositivi Intune e WatchGuard, punti rete, storico, documenti, manutenzioni,
+(:func:`relazioni`, anche quelle nascoste: dispositivi Intune e WatchGuard, punti rete, storico, documenti, manutenzioni,
 ticket, proposte dalle fonti…), così una tabella nuova collegata agli asset non va aggiunta qui a mano.
 
 - chiave esterna: la riga passa all'asset giusto; se lì esiste già (vincolo di unicità, es. lo stesso punto rete)
@@ -32,13 +32,22 @@ def _vuoto(v) -> bool:
 def anteprima(doppione, giusto) -> list[tuple[str, int]]:
     """``(cosa, quante righe)`` che passerebbero all'asset giusto (per il testo di conferma)."""
     out = []
-    for rel in doppione._meta.related_objects:
+    for rel in relazioni():
         if rel.many_to_many:
             continue
         n = rel.related_model._base_manager.filter(**{rel.field.name: doppione}).count()
         if n:
             out.append((str(rel.related_model._meta.verbose_name_plural), n))
     return out
+
+
+def relazioni() -> list:
+    """Tutte le tabelle che puntano a un asset, anche quelle senza nome inverso (``related_name="+"``, es. l'asset
+    proposto di un indirizzo IP, l'asset nuovo di una sostituzione PC), che ``_meta.related_objects`` non elenca."""
+    from assets.models import Asset
+
+    return [f for f in Asset._meta.get_fields(include_hidden=True)
+            if f.is_relation and f.auto_created and not f.concrete and not f.related_model._meta.auto_created]
 
 
 def _sposta_riga(qs, campo: str, giusto) -> bool:
@@ -100,7 +109,7 @@ def unisci(doppione, giusto, *, utente=None) -> dict:
     with transaction.atomic():
         doppione = Asset.objects.select_for_update().get(pk=doppione.pk)
         giusto = Asset.objects.select_for_update().get(pk=giusto.pk)
-        for rel in Asset._meta.related_objects:
+        for rel in relazioni():
             modello, campo = rel.related_model, rel.field.name
             nome = str(modello._meta.verbose_name_plural)
             if rel.many_to_many:
