@@ -286,7 +286,9 @@ GUIDA = {
                       "«Competenze richieste» → «Modifica»: modalità (P · Pregressa, A · Apprendimento, C · Corso), "
                       "ore previste, «Da valutare entro (giorni)» e tutor proposto. «Nuova richiesta» lo mostra nel "
                       "pannello «Situazione» con le ore totali e la fine prevista; la sessione lo propone in «Valuta» "
-                      "e scrive la fine prevista sulla riga. Il responsabile può sempre cambiarlo."),
+                      "e scrive la fine prevista sulla riga. Il responsabile può sempre cambiarlo. Si legge anche "
+                      "nell'elenco Mansioni e in «Esplora la struttura», nel riquadro «Competenze richieste», "
+                      "sotto il nome della competenza."),
                 ("p", "Più persone insieme: in «Nuova richiesta» il campo «Altre persone» vale per l'assegnazione di "
                       "mansione e per la competenza. Nasce una sola richiesta e una sola sessione; righe, firme e "
                       "livelli restano per persona. La formazione in ingresso si chiede per una persona alla volta."),

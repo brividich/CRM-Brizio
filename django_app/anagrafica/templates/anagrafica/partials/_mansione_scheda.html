@@ -11,7 +11,7 @@
   {% if r.competenze %}
   <div class="es-tab-wrap es-s-scorre" data-fm-table-skip="1" data-mcards-off><table class="es-s-tab">
     <thead><tr><th>Competenza</th><th>Livello richiesto</th></tr></thead>
-    <tbody>{% for c in r.competenze %}<tr><td><b>{{ c.nome }}</b>{% if c.bloccante %}<small>Bloccante: senza, la mansione non è operativa</small>{% endif %}</td><td>{% include "anagrafica/partials/_esplora_livello.html" with l=c.livello %}</td></tr>{% endfor %}</tbody>
+    <tbody>{% for c in r.competenze %}<tr><td><b>{{ c.nome }}</b>{% if c.bloccante %}<small>Bloccante: senza, la mansione non è operativa</small>{% endif %}{% if c.percorso %}<small>Percorso: {{ c.percorso }}</small>{% endif %}</td><td>{% include "anagrafica/partials/_esplora_livello.html" with l=c.livello %}</td></tr>{% endfor %}</tbody>
   </table></div>
   {% else %}<p class="es-s-vuoto">Nessuna competenza indicata per questa mansione.</p>{% endif %}
 </section>
