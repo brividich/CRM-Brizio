@@ -36,6 +36,9 @@ class CoreConfig(AppConfig):
 
         CharField.register_lookup(Contiene)
         TextField.register_lookup(Contiene)
+        from .sql_testi_fissi import collega_segnale as collega_testi_fissi
+
+        collega_testi_fissi()
         from .dispositivi import collega_segnale
 
         collega_segnale()

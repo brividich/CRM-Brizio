@@ -21,6 +21,13 @@ class ScaglioniTests(SimpleTestCase):
         self.assertEqual(scaglione("x" * 4000), 4000)
         self.assertIsNone(scaglione("x" * 4001))
 
+    def test_le_emoji_contano_doppio_come_su_sql_server(self):
+        self.assertEqual(scaglione("è" * 64), 64)
+        self.assertEqual(scaglione("\U0001F600" * 32), 64)
+        self.assertEqual(scaglione("\U0001F600" * 33), 256)
+        self.assertEqual(scaglione("\U0001F600" * 2000), 4000)
+        self.assertIsNone(scaglione("\U0001F600" * 2001))
+
     def test_misure_solo_per_i_testi(self):
         self.assertEqual(misure(["%ab%", 5, None, True, "x" * 300, b"x", "y" * 5000], "T"),
                          [("T", 64, 0), None, None, None, ("T", 1024, 0), None, None])
@@ -79,7 +86,8 @@ class SuDatabaseTests(TestCase):
                     .order_by("chiave").values_list("chiave", flat=True))
 
     def test_stessi_risultati_dentro_e_fuori_dal_blocco(self):
-        for testo in ("m", "M8", "m8 ", "bullone M8 inox", "prova_fissi", "x" * 70, "y" * 300, "é%_[", ""):
+        for testo in ("m", "M8", "m8 ", "bullone M8 inox", "prova_fissi", "x" * 70, "y" * 300, "é%_[", "",
+                      "\U0001F600" * 31, "\U0001F600" * 40, "\U0001F600" * 130):
             fuori = self._cerca(testo)
             with testi_a_lunghezza_fissa():
                 self.assertEqual(self._cerca(testo), fuori, testo)
@@ -129,3 +137,67 @@ class SuDatabaseTests(TestCase):
             self.assertEqual(connection.execute_wrappers, [])
         with override_settings(DB_TESTI_LUNGHEZZA_FISSA=True), testi_a_lunghezza_fissa():
             self.assertEqual(len(connection.execute_wrappers), 1)
+
+
+class FintaConnessione:
+    def __init__(self, vendor="microsoft", alias="default"):
+        self.vendor = vendor
+        self.alias = alias
+        self.execute_wrappers = []
+
+
+class OvunqueTests(SimpleTestCase):
+    """Fuori dalla ricerca: la dichiarazione a scaglioni agganciata a tutta la connessione."""
+
+    def _collega(self, **kw):
+        from core.sql_testi_fissi import collega_connessione
+
+        c = FintaConnessione(**kw)
+        collega_connessione(connection=c)
+        collega_connessione(connection=c)  # una riconnessione non la aggancia due volte
+        return c.execute_wrappers
+
+    def test_di_serie_solo_le_letture(self):
+        from django.conf import settings
+
+        from core.sql_testi_fissi import _dichiara_letture
+
+        self.assertEqual(settings.DB_TESTI_FISSI_OVUNQUE, "letture")
+        self.assertEqual(self._collega(), [_dichiara_letture])
+
+    @override_settings(DB_TESTI_FISSI_OVUNQUE="tutto")
+    def test_tutto(self):
+        self.assertEqual(self._collega(), [_dichiara])
+
+    def test_spenta_o_altro_database_non_aggancia_niente(self):
+        for valore in ("no", "", "boh"):
+            with override_settings(DB_TESTI_FISSI_OVUNQUE=valore):
+                self.assertEqual(self._collega(), [], valore)
+        with override_settings(DB_TESTI_LUNGHEZZA_FISSA=False):
+            self.assertEqual(self._collega(), [])
+        self.assertEqual(self._collega(vendor="sqlite"), [])
+        self.assertEqual(self._collega(alias="gestionale"), [])
+
+    def test_le_letture_si_le_scritture_no(self):
+        from core.sql_testi_fissi import _dichiara_letture
+
+        def chiamate(sql, params):
+            cursore = FintoCursore()
+            eseguite = []
+            _dichiara_letture(lambda *a: eseguite.append(a), sql, params, False, {"cursor": cursore})
+            self.assertEqual(len(eseguite), 1)
+            return len(cursore.chiamate)
+
+        self.assertEqual(chiamate("SELECT a FROM t WHERE a = %s", ["x"]), 2)
+        self.assertEqual(chiamate("select a FROM t WHERE a = %s", ["x"]), 2)
+        self.assertEqual(chiamate("SELECT a FROM t WHERE a = %s GROUP BY a", ["x"]), 0)
+        for sql in ("INSERT INTO t (a) VALUES (%s)", "UPDATE t SET a = %s", "DELETE FROM t WHERE a = %s",
+                    "SET NOCOUNT ON INSERT INTO t (a) VALUES (%s)", "MERGE t AS x USING (SELECT %s AS a) AS s ON 1 = 1"):
+            self.assertEqual(chiamate(sql, ["x"]), 0, sql)
+
+    def test_il_segnale_e_collegato(self):
+        from django.db.backends.signals import connection_created
+
+        from core.sql_testi_fissi import collega_connessione
+
+        self.assertTrue(any(r[1]() is collega_connessione for r in connection_created.receivers if r[1]() is not None))

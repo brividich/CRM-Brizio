@@ -410,6 +410,9 @@ GLOBAL_SEARCH_WORKERS = int(env("GLOBAL_SEARCH_WORKERS", "8") or "8")
 # Ricerca: i testi vanno a SQL Server con lunghezza dichiarata a scaglioni (core/sql_testi_fissi.py), così
 # una lettera in più non fa ricompilare le query di ogni fonte. False = come prima.
 DB_TESTI_LUNGHEZZA_FISSA = env_bool("DB_TESTI_LUNGHEZZA_FISSA", True)
+# Lo stesso fuori dalla ricerca, su tutta la connessione: "letture" (solo SELECT), "tutto" (anche scritture),
+# "no" (solo la ricerca).
+DB_TESTI_FISSI_OVUNQUE = env("DB_TESTI_FISSI_OVUNQUE", "letture")
 GLOBAL_SEARCH_TIMEOUT_SECONDS = float(env("GLOBAL_SEARCH_TIMEOUT_SECONDS", "3") or "3")
 # Fonti arrivate dopo la prima risposta: la palette le richiede (fino a due volte) e aspetta al massimo N secondi.
 GLOBAL_SEARCH_SEGUITO_SECONDS = float(env("GLOBAL_SEARCH_SEGUITO_SECONDS", "6") or "6")
