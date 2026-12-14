@@ -10,10 +10,23 @@
 <div class="rk-page">
   {% include "assets/partials/anagrafica_cura_nav.html" with cura="da_sistemare" %}
 
-  <div class="rk-kpi">
-    {% for d in difetti %}<a class="{% if d.quanti %}rk-kpi-warn{% else %}rk-kpi-ok{% endif %}{% if d.codice == scelto.codice %} rk-kpi-on{% endif %}" href="?d={{ d.codice }}" title="{{ d.aiuto }}">
-      <span class="rk-kpi-n">{{ d.quanti }}</span><span class="rk-kpi-l">{{ d.etichetta }}</span>
-    </a>{% endfor %}
+  <style>
+    .ds-gruppi{display:grid;gap:12px}
+    .ds-gruppo h2{margin:0 0 6px;font-size:var(--fs-sm,13px);text-transform:uppercase;letter-spacing:.04em;color:var(--text-mid,#64748b)}
+    .ds-gruppo h2 span{font-weight:600;text-transform:none;letter-spacing:0}
+    .ds-gruppo .rk-kpi{grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr))}
+    .ds-gruppo .rk-kpi>*{padding:8px 12px}
+    .ds-gruppo .rk-kpi-n{font-size:20px}
+  </style>
+  <div class="ds-gruppi">
+    {% for g in gruppi %}<section class="ds-gruppo" aria-label="{{ g.titolo }}">
+      <h2>{{ g.titolo }} <span>· {{ g.quanti }}</span></h2>
+      <div class="rk-kpi">
+        {% for d in g.difetti %}<a class="{% if d.quanti %}rk-kpi-warn{% else %}rk-kpi-ok{% endif %}{% if d.codice == scelto.codice %} rk-kpi-on{% endif %}" href="?d={{ d.codice }}" title="{{ d.aiuto }}">
+          <span class="rk-kpi-n">{{ d.quanti }}</span><span class="rk-kpi-l">{{ d.etichetta }}</span>
+        </a>{% endfor %}
+      </div>
+    </section>{% endfor %}
   </div>
 
   <section class="rk-card">
@@ -43,6 +56,22 @@
     </table></div>
     {% endif %}
 
+    {% if scelto.ignorati %}<p class="rk-note rk-gap">{% if vedi_ignorati %}Asset messi a «Va bene così»: {{ scelto.ignorati|length }}. <a href="?d={{ scelto.codice }}">Torna alle segnalazioni</a>{% else %}{{ scelto.ignorati|length }} asset messi a «Va bene così» non sono contati. <a href="?d={{ scelto.codice }}&amp;ignorati=1">Vedili</a>{% endif %}</p>{% endif %}
+
+    {% if scelto.voci %}
+    <div class="rk-table-wrap rk-gap"><table class="rk-table">
+      <thead><tr><th>Dispositivo</th><th>Fonte</th><th>Dettaglio</th><th></th></tr></thead>
+      <tbody>{% for v in scelto.voci %}<tr>
+        <td><strong>{{ v.nome }}</strong><span class="cura-sub">{{ v.dettaglio }}</span></td>
+        <td>{{ v.fonte }}</td>
+        <td class="rk-motivo">{{ v.nota }}</td>
+        <td class="cura-stretto">{% if v.asset_id %}<form method="post" class="cura-riga">{% csrf_token %}<input type="hidden" name="azione" value="collega"><input type="hidden" name="codice" value="{{ scelto.codice }}"><input type="hidden" name="chiave" value="{{ v.chiave }}">
+          <button class="rk-btn rk-btn-primary" type="submit" data-conferma="Il dispositivo «{{ v.nome }}» di Intune viene collegato all'asset «{{ v.asset_nome }}» (#{{ v.asset_tag }}).">Collega a «{{ v.asset_nome }}»</button></form>
+          {% else %}<a class="rk-btn" href="{% url 'assets:dalle_fonti' %}">Dalle fonti</a>{% endif %}</td>
+      </tr>{% endfor %}</tbody>
+    </table></div>
+    {% endif %}
+
     {% if righe %}
     <div class="rk-table-wrap rk-gap"><table class="rk-table">
       <thead><tr><th>Acronimo</th><th>Asset</th><th>Categoria</th><th>Tipo</th><th>Reparto</th>{% if scelto.note %}<th>Dettaglio</th>{% endif %}<th></th></tr></thead>
@@ -55,11 +84,15 @@
         {% if scelto.note %}<td class="rk-motivo">{{ a.nota_difetto }}{% if scelto.codice == codici.doppioni and puo_categorie %}{% for u in a.uguali %}
           <form method="post" class="cura-riga">{% csrf_token %}<input type="hidden" name="azione" value="unisci"><input type="hidden" name="doppione" value="{{ a.id }}"><input type="hidden" name="giusto" value="{{ u.id }}">
             <button class="rk-btn" type="submit" data-conferma="«{{ a.name }}» (#{{ a.asset_tag }}) viene eliminato: dispositivi collegati, punti rete, storico, documenti, manutenzioni e ticket passano a «{{ u.name }}» (#{{ u.asset_tag }}), che prende anche i campi che non ha. Non si torna indietro.">Unisci in «{{ u.name }}»</button></form>{% endfor %}{% endif %}</td>{% endif %}
-        <td class="cura-stretto">{% if scelto.codice == codici.scheda %}<a class="rk-btn" href="{% url 'assets:work_machine_edit' a.id %}">Compila la scheda</a>{% else %}<a class="rk-btn" href="{% url 'assets:asset_edit' a.id %}">Modifica</a>{% endif %}</td>
+        <td class="cura-stretto">{% if a.correzione and not vedi_ignorati %}<form method="post" class="cura-riga">{% csrf_token %}<input type="hidden" name="azione" value="correggi"><input type="hidden" name="codice" value="{{ scelto.codice }}"><input type="hidden" name="asset" value="{{ a.id }}">
+          <button class="rk-btn rk-btn-primary" type="submit" data-conferma="«{{ a.name }}» (#{{ a.asset_tag }}): {{ a.correzione.testo }}. La modifica resta nello storico dell'asset.">{{ a.correzione.testo }}</button></form>{% endif %}
+          {% if scelto.ignorabile %}<form method="post" class="cura-riga">{% csrf_token %}<input type="hidden" name="azione" value="{% if vedi_ignorati %}segnala{% else %}ignora{% endif %}"><input type="hidden" name="codice" value="{{ scelto.codice }}"><input type="hidden" name="asset" value="{{ a.id }}">
+          <button class="rk-btn" type="submit" title="{% if vedi_ignorati %}Torna a segnalarlo{% else %}È voluto: questo controllo non lo segnala più{% endif %}">{% if vedi_ignorati %}Segnala di nuovo{% else %}Va bene così{% endif %}</button></form>{% endif %}
+          {% if scelto.codice == codici.scheda %}<a class="rk-btn" href="{% url 'assets:work_machine_edit' a.id %}">Compila la scheda</a>{% else %}<a class="rk-btn" href="{% url 'assets:asset_edit' a.id %}">Modifica</a>{% endif %}</td>
       </tr>{% endfor %}</tbody>
     </table></div>
     {% if oltre %}<p class="rk-note rk-gap">Prime {{ righe|length }} righe di {{ scelto.quanti }}.</p>{% endif %}
-    {% else %}
+    {% elif not scelto.voci %}
     <p class="rk-ok rk-gap">Niente da sistemare qui.</p>
     {% endif %}
   </section>

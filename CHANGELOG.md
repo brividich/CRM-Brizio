@@ -87,6 +87,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 - Guide: `tasks/guida.py`, `fornitori/guida.py`, Centro guide `core/guide_moduli/contenuti/tasks.py` e `fornitori.py`; `docs/moduli/tasks.md`. Test: `tasks/tests_sale.py`, `reception/test_sale.py`.
 - Deploy: migrazione `reception 0016` + `collectstatic`.
 
+### Asset › Da sistemare: controlli su fonti, rete, assegnazioni e coerenza
+- **Nuovi gruppi** in `/assets/edit/da-sistemare/` (`assets/services/qualita_fonti.py`, `assets/views_anagrafica.py` `_controllo_fonti`, `pages/da_sistemare.html`): «Confronto con le fonti» (seriale e nome diversi da Intune/WatchGuard, dismesso ancora acceso, più dispositivi Intune, dispositivi senza asset), «Rete» (stesso IP/MAC, IP del registro su altro asset, VLAN diversa dalla rete, PC senza IP), «Assegnazioni» (persona cessata, fermo ma assegnato, più PC per persona, reparti diversi), «Coerenza dei dati» (tag e tipo, piano di manutenzione fuori posto, seriale mancante o finto, dati tecnici mancanti, date impossibili, produttore scritto diverso).
+- **Correzioni con un clic** dove sono certe (seriale da Intune, nome, tipo, togli assegnatario, togli dal piano, produttore su tutti, collega il dispositivo Intune), con conferma e storico; «Va bene così» / «Segnala di nuovo» per i casi voluti (modello `DifettoIgnorato`, migrazione `assets 0190`, classe A in `core/audit_policy_classe_a.py`). Audit `asset_difetto_correggi/collega/ignora/segnala`.
+- Guida in-app, Centro guide, `docs/moduli/assets.md`, `hub_tools/schema_db.py`; test `assets/tests_qualita_fonti.py`.
+- Deploy: migrazione `assets 0190`.
+
 ### Asset › Da sistemare: «Unisci» due asset doppi
 - **Unisci** (`assets/services/unisci_asset.py`, azione `unisci` di `assets/views_anagrafica.da_sistemare`, pulsante «Unisci in «…»» nei Possibili doppioni di `pages/da_sistemare.html`; solo amministratore degli asset, audit `asset_unito`): tutto il collegato al doppione (trovato da `Asset._meta.related_objects`) passa all'asset giusto, i campi vuoti si completano, resta la nota «Unito da #…» e il doppione viene eliminato, in una transazione.
 - **Possibili doppioni** (`assets/services/qualita.py`): anche nomi di computer scritti diversi (`proposte_fonti.chiavi_nome`: troncati a 15 caratteri, «_»/«-», «-SRV», note fra parentesi; i nomi di più parole come «Tornio Mazak» restano fuori).
