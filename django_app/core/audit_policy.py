@@ -133,6 +133,9 @@ METADATA_ONLY_MODELS: frozenset[str] = frozenset({
     "anagrafica.candidato",
     "anagrafica.candidatopunteggio",
     "anagrafica.candidatolog",
+    "anagrafica.recruitingallegato",  # 14/12/2026: documenti e mail del recruiting (L.68/99)
+    "anagrafica.recruitingevento",  # 14/12/2026: diario datato del recruiting (L.68/99)
+    "anagrafica.obbligol68anno",  # 14/12/2026: quadro obbligo L.68/99 per anno
     "assenze.certificazionepresenza",
     "dpi.consegnadpi",
     "ai_assistant.aiconversationmessage",

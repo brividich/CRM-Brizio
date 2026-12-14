@@ -45,7 +45,9 @@ logger = logging.getLogger(__name__)
 #   mpq_sgi_cerca → view).
 # Bump alla v23: scheda e azioni della Skill Matrix (skm_scheda → view, skm_azione → gestisci).
 # Bump alla v24: emissioni MOD.187 (elenco, firma, PDF → view; emetti → gestisci).
-_BOOTSTRAP_CACHE_KEY = "anagrafica_acl_bootstrap_v24"
+# Bump alla v25: categorie protette L.68/99 nel Recruiting (permesso anagrafica.recruiting.l68,
+#   registro e quadro d'obbligo → l68; diario e allegati del candidato → view/gestisci).
+_BOOTSTRAP_CACHE_KEY = "anagrafica_acl_bootstrap_v25"
 
 # ── ACL v2 canonico — Skill Matrix MOD.187 ─────────────────────────────────────
 # Rende le route Skill Matrix governabili da /admin-portale/acl-canonico/ (e
@@ -196,6 +198,10 @@ _MPQ_ROLE_GRANTS = {
 # `RecruitingPermission` (default ADMIN), come per le visite mediche.
 PERM_RECR_VIEW = "anagrafica.recruiting.view"
 PERM_RECR_MANAGE = "anagrafica.recruiting.manage"
+# Categorie protette L.68/99: categoria, invalidità, limitazioni, registro e quadro
+# d'obbligo sono dati particolari (GDPR art. 9). Permesso a parte, sommato al
+# Recruiting: chi non lo ha non vede né la sezione né le schede L.68/99 a diario.
+PERM_RECR_L68 = "anagrafica.recruiting.l68"
 
 _RECR_CANONICAL = {
     PERM_RECR_VIEW: {
@@ -205,6 +211,13 @@ _RECR_CANONICAL = {
     PERM_RECR_MANAGE: {
         "label": "Recruiting MOD. 05-01 - Gestisci",
         "description": "Data-entry schede/valutazioni, secondo colloquio, transizione a onboarding, criteri.",
+    },
+    PERM_RECR_L68: {
+        "label": "Recruiting - Categorie protette L.68/99",
+        "description": (
+            "Categoria protetta, invalidità e limitazioni del candidato, Registro L.68/99 e quadro "
+            "dell'obbligo; diario e allegati delle schede L.68/99. Si somma a Visualizza/Gestisci."
+        ),
     },
 }
 
@@ -233,12 +246,23 @@ _RECR_ROUTE_BINDINGS = {
     "anagrafica:recruiting_offerta_esito": PERM_RECR_MANAGE,
     "anagrafica:recruiting_posizione_create": PERM_RECR_MANAGE,
     "anagrafica:recruiting_posizione_edit": PERM_RECR_MANAGE,
+    # Diario e allegati (v25): il controllo L.68/99 sulle schede protette è nella view.
+    "anagrafica:recruiting_allegato_carica": PERM_RECR_MANAGE,
+    "anagrafica:recruiting_allegato_scarica": PERM_RECR_VIEW,
+    "anagrafica:recruiting_allegato_elimina": PERM_RECR_MANAGE,
+    "anagrafica:recruiting_evento_aggiungi": PERM_RECR_MANAGE,
+    "anagrafica:recruiting_evento_elimina": PERM_RECR_MANAGE,
+    # Registro L.68/99 e quadro d'obbligo (v25)
+    "anagrafica:recruiting_l68": PERM_RECR_L68,
+    "anagrafica:recruiting_l68_obbligo": PERM_RECR_L68,
+    "anagrafica:recruiting_l68_allegato_carica": PERM_RECR_L68,
+    "anagrafica:recruiting_l68_evento_aggiungi": PERM_RECR_L68,
 }
 
 # Grant di default (CREATE-ONLY: non sovrascrive le scelte fatte in ACL canonico).
 _RECR_ROLE_GRANTS = {
-    "admin": {PERM_RECR_VIEW, PERM_RECR_MANAGE},
-    "amministrazione": {PERM_RECR_VIEW, PERM_RECR_MANAGE},
+    "admin": {PERM_RECR_VIEW, PERM_RECR_MANAGE, PERM_RECR_L68},
+    "amministrazione": {PERM_RECR_VIEW, PERM_RECR_MANAGE, PERM_RECR_L68},
 }
 
 
@@ -642,7 +666,7 @@ def _bootstrap_recruiting_canonical() -> bool:
         roles = {int(r.id): _norm(r.nome) for r in Ruolo.objects.all()}
         for rid, rname in roles.items():
             grants = _RECR_ROLE_GRANTS.get(rname, set())
-            for code in (PERM_RECR_VIEW, PERM_RECR_MANAGE):
+            for code in (PERM_RECR_VIEW, PERM_RECR_MANAGE, PERM_RECR_L68):
                 _, created = RolePermissionGrant.objects.get_or_create(
                     legacy_role_id=rid, permission_id=code,
                     defaults={"enabled": code in grants, "note": "[RECR_BOOTSTRAP] default"},

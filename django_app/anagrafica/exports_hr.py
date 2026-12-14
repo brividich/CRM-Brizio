@@ -908,3 +908,84 @@ register(ExportSpec(
     dataset=_visite_copertura_rows,
     permission=_visite_gate(),
 ))
+
+
+# ── Registro categorie protette L.68/99 (Recruiting) ─────────────────────────
+
+def _recruiting_l68_gate() -> Callable[[HttpRequest], bool]:
+    """ACL della pagina + stesso controllo applicativo della view (dati particolari)."""
+    acl = acl_gate("/anagrafica/recruiting/l68/")
+
+    def _check(request: HttpRequest) -> bool:
+        from anagrafica.views_recruiting import can_l68
+
+        return bool(acl(request) and can_l68(request))
+
+    return _check
+
+
+def _recruiting_l68_anno(request: HttpRequest, scope: str) -> int | None:
+    if scope != "filtered":
+        return None
+    from django.utils import timezone
+
+    grezzo = (request.GET.get("anno") or "").strip()
+    return int(grezzo) if grezzo.isdigit() else timezone.localdate().year
+
+
+def _recruiting_l68_rows(request: HttpRequest, scope: str) -> list[dict]:
+    from anagrafica.views_recruiting_l68 import righe_registro
+
+    righe = []
+    for r in righe_registro(_recruiting_l68_anno(request, scope)):
+        c = r["candidato"]
+        righe.append({
+            "anno": c.anno_registro,
+            "rif": r["rif"],
+            "valutazione": r["valutazione"],
+            "colloquio": r["colloquio"],
+            "provenienza": r["provenienza"],
+            "candidato": r["nominativo"],
+            "mansione": r["mansione"],
+            "categoria": r["categoria"],
+            "invalidita": f"{r['invalidita']}%" if r["invalidita"] is not None else "",
+            "offerta": r["offerta"],
+            "nulla_osta_richiesto": c.l68_nulla_osta_richiesto_il,
+            "nulla_osta_rilasciato": c.l68_nulla_osta_rilasciato_il,
+            "feedback": r["feedback"],
+            "assunzione": r["assunzione"],
+            "stato": r["stato"],
+        })
+    return righe
+
+
+def _recruiting_l68_filters(request: HttpRequest) -> str:
+    anno = _recruiting_l68_anno(request, "filtered")
+    return f"Anno {anno}" if anno else ""
+
+
+register(ExportSpec(
+    key="recruiting_l68",
+    title="Registro categorie protette L.68/99",
+    sheet_title="Registro L.68-99",
+    columns=[
+        ("Anno", "anno"),
+        ("Rif", "rif"),
+        ("Valutazione", "valutazione"),
+        ("Data colloquio", "colloquio"),
+        ("Provenienza CV", "provenienza"),
+        ("Candidato", "candidato"),
+        ("Mansione", "mansione"),
+        ("Categoria", "categoria"),
+        ("Invalidità", "invalidita"),
+        ("Rif. offerta", "offerta"),
+        ("Nulla osta richiesto", "nulla_osta_richiesto"),
+        ("Nulla osta rilasciato", "nulla_osta_rilasciato"),
+        ("Feedback colloquio o valutazione CV", "feedback"),
+        ("Assunzione", "assunzione"),
+        ("Stato", "stato"),
+    ],
+    dataset=_recruiting_l68_rows,
+    filters_label=_recruiting_l68_filters,
+    permission=_recruiting_l68_gate(),
+))

@@ -242,6 +242,7 @@ MIME_PER_ESTENSIONE: dict[str, set[str]] = {
     ".doc": {"application/msword"} | _OLE,
     ".xls": {"application/vnd.ms-excel"} | _OLE,
     ".msg": {"application/vnd.ms-outlook", "application/x-msg"} | _OLE,
+    ".eml": {"message/rfc822", "text/plain"},
     ".pptx": {"application/vnd.openxmlformats-officedocument.presentationml.presentation"} | _OFFICE_ZIP,
     ".odp": {"application/vnd.oasis.opendocument.presentation"} | _OFFICE_ZIP,
     ".odt": {"application/vnd.oasis.opendocument.text"} | _OFFICE_ZIP,

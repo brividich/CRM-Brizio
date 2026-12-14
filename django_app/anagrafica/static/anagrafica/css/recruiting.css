@@ -233,3 +233,50 @@ body.theme-dark a.rcr-card-name:hover{color:#93c5fd}
   .rcr-scale { flex-wrap: wrap; }
   .rcr-actions { flex-wrap: wrap; }
 }
+
+/* ── Categorie protette L.68/99: anni del registro, diario, documenti ───── */
+.rcr-anni { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; }
+.rcr-anno {
+  padding: 5px 12px; border-radius: 999px; border: 1px solid var(--hub-line);
+  background: var(--hub-surface); color: var(--hub-muted);
+  font-size: 12.5px; font-weight: 700; text-decoration: none;
+}
+.rcr-anno:hover { border-color: var(--hub-neu-bd); color: var(--hub-navy); }
+.rcr-anno.on { background: var(--hub-cyan); border-color: var(--hub-cyan); color: #fff; }
+
+.rcr-ultimo { min-width: 240px; max-width: 360px; white-space: normal; font-size: 12.5px; line-height: 1.45; }
+
+.rcr-diario-form {
+  display: grid; grid-template-columns: 150px 150px minmax(220px, 1fr) auto;
+  gap: 12px; align-items: end; margin-bottom: 14px;
+}
+.rcr-diario-form textarea { min-height: 38px; }
+@media (max-width: 860px) { .rcr-diario-form { grid-template-columns: 1fr 1fr; } .rcr-diario-testo { grid-column: 1 / -1; } }
+
+.rcr-inline { display: inline; margin-left: 8px; }
+.rcr-link-btn {
+  border: 0; background: none; padding: 0; cursor: pointer;
+  font-size: 11px; font-weight: 700; color: var(--hub-muted); text-decoration: underline;
+}
+.rcr-link-btn:hover { color: var(--hub-danger-fg, #b42318); }
+.rcr-file-link { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; }
+
+.rcr-drop-form { margin-bottom: 14px; }
+.rcr-drop {
+  display: flex; flex-direction: column; align-items: center; gap: 4px; cursor: pointer;
+  padding: 18px 16px; border: 2px dashed var(--hub-line); border-radius: var(--hub-radius);
+  background: var(--hub-wash); color: var(--hub-muted); text-align: center; font-size: 13px;
+  transition: border-color .12s, background .12s;
+}
+.rcr-drop input { display: none; }
+.rcr-drop .fmd-ico { font-size: 20px; color: var(--hub-cyan); }
+.rcr-drop b { color: var(--hub-navy); }
+.rcr-drop-sub { font-size: 11.5px; }
+.rcr-drop:hover, .rcr-drop.sopra { border-color: var(--hub-cyan); background: var(--hub-blue-bg); }
+.rcr-drop.pieno { border-style: solid; border-color: var(--hub-cyan); }
+.rcr-drop-opts { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; margin-top: 10px; }
+.rcr-drop-desc { flex: 1 1 240px; }
+.rcr-drop-opts select { min-width: 190px; }
+
+.rcr-l68 { border-left: 3px solid var(--hub-violet, #7c3aed); }
+.rcr-obbligo-tab td:first-child { font-weight: 700; }
