@@ -1,6 +1,7 @@
 from django.urls import path
 
 from . import views
+from . import views_menu_modulo
 from . import views_dispense
 from . import views_formazione_giorno
 from . import views_attestati_sicurezza
@@ -253,6 +254,12 @@ urlpatterns = [
     path("subnav/link/nuovo", views.subnav_link_create, name="subnav_link_create"),
     path("subnav/link/<int:link_id>/modifica", views.subnav_link_edit, name="subnav_link_edit"),
     path("subnav/link/<int:link_id>/elimina", views.subnav_link_delete, name="subnav_link_delete"),
+    # Editor del menu (Impostazioni › Navigazione): API JSON
+    path("api/menu/voce/salva", views_menu_modulo.api_voce_salva, name="subnav_api_voce_salva"),
+    path("api/menu/voce/elimina", views_menu_modulo.api_voce_elimina, name="subnav_api_voce_elimina"),
+    path("api/menu/pilastro/salva", views_menu_modulo.api_pilastro_salva, name="subnav_api_pilastro_salva"),
+    path("api/menu/pilastro/elimina", views_menu_modulo.api_pilastro_elimina, name="subnav_api_pilastro_elimina"),
+    path("api/menu/ordina", views_menu_modulo.api_ordina, name="subnav_api_ordina"),
 
     # HTMX: partial righe DPI iniziali al cambio ruolo nel form di creazione
     path("htmx/dpi-iniziali-righe/", views.dipendente_dpi_iniziali_proposti, name="htmx_dpi_iniziali"),
