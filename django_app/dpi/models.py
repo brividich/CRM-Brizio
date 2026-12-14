@@ -77,6 +77,13 @@ class CategoriaDPI(models.Model):
         default=False,
         help_text="Categoria richiesta dal mansionario per il report conformita DPI",
     )
+    qualifica_addestramento = models.ForeignKey(
+        "anagrafica.TipoQualifica", null=True, blank=True, on_delete=models.SET_NULL, related_name="categorie_dpi",
+        verbose_name="Addestramento richiesto",
+        help_text="DPI di III categoria o otoprotettori: addestramento obbligatorio (D.Lgs. 81/2008 art. 77 c. 5). "
+                  "Chi ha in uso un DPI di questa categoria deve avere questa qualifica valida: entra nella "
+                  "scheda, nello scadenzario e nei promemoria; alla consegna compare un avviso se manca.",
+    )
     unita_misura = models.CharField(max_length=30, blank=True, default="pz")
     scorta_minima = models.PositiveIntegerField(default=0, help_text="Soglia minima in magazzino per segnalazione")
     avvisa_amministrazione_consegna = models.BooleanField(
