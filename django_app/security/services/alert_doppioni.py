@@ -91,8 +91,12 @@ def chiave_alert(event) -> str:
             return ""
         return make_hash(event.source_id, "alert", "backup_job", job, _norm(payload.get("device_name")))
     if event.event_type == "cve_sla_scaduta":
+        # Un alert per PC con le CVE oltre il termine nella timeline: il gesto che corregge (patch o riavvio del
+        # server) è uno per macchina (analisi SOC 14/12/2026, blocco 4). Senza PC: un alert per CVE, come prima.
+        host = _norm(payload.get("host"))
+        if host:
+            return make_hash(event.source_id, "alert", "cve_sla_scaduta_pc", host)
         cve = str(payload.get("cve") or "").upper()
-        # Un alert per CVE, non uno per PC: i PC oltre il termine sono nella sua timeline.
         return make_hash(event.source_id, "alert", "cve_sla_scaduta", cve) if cve else ""
     if event.event_type == "watchguard_alert_candidate":
         tipo = _norm(payload.get("type"))
@@ -198,6 +202,8 @@ def unisci_doppioni(apply: bool = False, escludi=()) -> list[dict]:
     gruppi = defaultdict(list)
     for alert in (SecurityAlert.objects.filter(status__in=ACTIVE_ALERT_STATUSES, event__event_type__in=TIPI_PER_SOGGETTO)
                   .exclude(pk__in=list(escludi)).select_related("event").order_by("created_at")):
+        if alert.event.event_type == "cve_sla_scaduta":
+            continue  # gli alert per CVE di prima del raggruppamento per PC si chiudono da soli (cve_sla.chiudi_rientrate)
         chiave = chiave_alert(alert.event)
         if chiave:
             gruppi[(alert.source_id, chiave)].append(alert)
