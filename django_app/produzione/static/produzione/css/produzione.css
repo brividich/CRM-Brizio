@@ -568,6 +568,14 @@ a.prod-dato:hover{background:var(--tbody-hover)}
 .prot-velo{position:fixed;inset:0;z-index:1199;background:rgba(15,23,42,.35)}
 .prot-lato{position:fixed;z-index:1200;top:0;right:0;bottom:0;width:min(420px,100%);display:flex;flex-direction:column;background:var(--surface);border-left:1px solid var(--border);box-shadow:-12px 0 32px rgba(15,23,42,.22)}
 .prot-lato.is-largo{width:min(1240px,100%)}
+.prot-lato.is-vivo{width:min(1500px,100%)}
+.prot-lato.is-vivo .prot-lato-corpo{flex:1;min-height:0;overflow:hidden;grid-template-columns:300px minmax(0,1fr);align-content:stretch}
+.prot-vivo-pezzo{overflow-y:auto;display:grid;gap:12px;align-content:start}
+.prot-vivo{width:100%;height:100%;border:1px solid var(--border);border-radius:10px;background:var(--surface)}
+@media (max-width:900px){.prot-lato.is-vivo .prot-lato-corpo{grid-template-columns:1fr;overflow-y:auto}.prot-vivo{height:80vh}}
+body.prod-incorporata{background:var(--surface)}
+body.prod-incorporata .main-wrap{margin:0!important;padding:0!important}
+body.prod-incorporata .content{padding:10px!important;margin:0!important;max-width:none!important}
 .prot-lato-testa{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px;background:var(--thead-bg);border-bottom:1px solid var(--border)}
 .prot-lato-corpo{overflow-y:auto;padding:12px;display:grid;gap:12px;align-content:start}
 .prot-lato .prot-det-lato{position:static;border-left:0;padding:0}
@@ -578,3 +586,7 @@ a.prod-dato:hover{background:var(--tbody-hover)}
 
 .prot-id-i{font-style:normal;display:inline-block;min-width:16px;font-weight:700;color:var(--text)}
 .prot-id-i.is-sigla{font-size:10.5px;font-weight:600;text-transform:uppercase;letter-spacing:.03em;color:var(--text-mid)}
+/* Simboli ID (tipo di caratteristica) leggibili: riquadro, glifo grande; le sigle (QUO, LUN) in grassetto. */
+.prot-id i,.prot-det-id i,.prot-id-i{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:24px;padding:0 4px;border:1px solid var(--border);border-radius:6px;background:var(--surface);font-size:18px;line-height:1;font-weight:700;color:var(--text);font-family:"Segoe UI Symbol","Cambria Math","Segoe UI",sans-serif}
+.prot-id i.is-sigla,.prot-id-i.is-sigla{font-size:11.5px;font-weight:800;letter-spacing:.02em;color:var(--text)}
+.prot-det-id i{margin-right:4px}
