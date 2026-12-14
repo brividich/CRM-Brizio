@@ -100,6 +100,15 @@ Lo stesso accesso (stessa persona, stesso tipo, stesso PC) entro 10 minuti compa
 
 Non si possono silenziare: **registro eventi cancellato**, **registro svuotato**, **criteri di audit modificati**, **aggiunta a un gruppo di amministratori**, **criteri del dominio cambiati**. Il messaggio dice: «… non si può silenziare: è un evento critico che resta sempre in vista». Account creati o eliminati si silenziano solo per un account preciso e mai se l'account è di un amministratore di sistema.
 
+### Come diventano alert nel SOC
+
+Gli eventi importanti diventano alert secondo gli interruttori di Impostazioni › Avvisi e automatismi. Alcune categorie sono raggruppate, per non riempire le Segnalazioni:
+
+- **Criteri di audit modificati**: un alert per macchina e giorno, con il numero di eventi nel titolo. È **alto** su controller di dominio e server (ruolo della fonte), **medio** sui PC. Sui PC si chiude da solo dopo 24 ore senza altri cambi; su DC e server resta aperto finché qualcuno lo guarda. Se la stessa macchina li cambia in almeno 3 giorni negli ultimi 7, il titolo dice **«instabile»**.
+- **Servizio installato**: alert solo su controller di dominio e server, e solo per un servizio che nel parco non si è visto installare negli ultimi 30 giorni. Gli altri restano qui nel registro e nei report.
+- **Criteri del dominio cambiati**: servizi installati, aggiunte a gruppi di amministratori e account creati sullo stesso controller di dominio entro un'ora finiscono nello **stesso alert** dei criteri.
+- **Raccolta interrotta**: l'alert si chiude da solo quando la raccolta riprende.
+
 ## Report
 
 Si sceglie il periodo con i chip **Mese**, **Trimestre**, **Anno** o **Personalizzato** (dal / al), poi **Applica**. Di serie il mese in corso; la fine non va mai oltre oggi. La riga sotto dice il periodo, il limite di **5000** righe per report e quanti giorni sono sigillati su quelli attesi.
