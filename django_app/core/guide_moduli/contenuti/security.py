@@ -62,6 +62,9 @@ GUIDA = {
                     "«Riapri le selezionate» con il perché obbligatorio. Da gestire: alert, ticket e incidenti per urgenza, clic sulla riga = pannello.",
                     "Pannelli: nel ticket «Cambia stato» (per chiudere serve l'esito), nell'incidente «Assegna a me», nel PC «Apri un ticket per questo PC». "
                     "Storico › Falsi positivi ricorrenti: «Crea soppressione» apre il modulo già compilato, da rivedere prima di salvare.",
+                    "Soppressione appresa: dopo 3 disattivazioni della stessa impronta l'alert non nasce più. Valgono anche per ciclo di vita dei PC "
+                    "(controllo e PC), Registro accessi (motivo, macchina, account), accessi e attività Entra, CVE oltre il termine e software nuovo. "
+                    "Mai per le categorie del Registro accessi non silenziabili; le sole chiavette bloccate da WatchGuard non contano come minaccia.",
                     "«Scarica CSV» accanto ai filtri di Segnalazioni, Alert, Ticket, Incidenti, Eventi, Accessi VPN, Dispositivi, Backup › Log "
                     "completo e Vulnerabilità (sul registro in Prove di ripristino): tutte le righe dei filtri scelti, anche oltre la pagina o il "
                     "taglio a video, colonne in italiano, celle protette dalle formule di Excel; ogni scarico resta nell'audit.",

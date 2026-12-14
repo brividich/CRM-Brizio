@@ -9,6 +9,13 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### SOC: la soppressione appresa impara anche dai controlli del portale
+
+- `security/services/learned_suppression.py`: impronte per ciclo di vita dei PC (`controllo`, `pc`), Registro accessi (`motivo`, `host`, `account`), accessi Entra (`motivo`, `upn`, `app`), attività Entra (`attivita`, `target`, elenco ordinato), CVE oltre il termine (`cve`, `host`), software nuovo (`inventory_key`). Prima l'impronta di questi alert era vuota: 750 disattivazioni in prod avevano creato 1 sola regola appresa (analisi `docs/soc/analisi_30gg/`, blocco 2).
+- Le notifiche WatchGuard con sole chiavette bloccate («devices blocked») non contano più come minaccia; le categorie del Registro accessi non silenziabili (`registro_log.silenzi.NON_SILENZIABILI`) non vengono mai soppresse.
+- `security/services/ciclo_vita_pc.py` (`segnala`): un evento già soppresso nelle ultime 24 h non si ricrea a ogni giro orario.
+- Guide: `security/guide/12_AUTOMATISMI_E_VULNERABILITA.md`, Centro guide `core/guide_moduli/contenuti/security.py`. Test: `test_learned_suppression.ImpronteControlliPortaleTests`, `test_ciclo_vita_pc`.
+
 ### Velocità: l'analisi delle quote CMM non fa più compilare a SQL Server 773 query diverse (1.403 s in otto ore)
 - **Causa dimostrata** (misura di produzione del 14/12/2026 ore 15:54, `ricerca_prod4.py`, sola lettura sul Query Store): delle 968 query con compilazione oltre mezzo secondo nelle ultime otto ore, **773 sono `UPDATE produzione_quotacapacita`**, 1.403 s su 1.915 in tutto, ai minuti :45-:55, con testi fino a 71.916 caratteri, 1.724 parametri e 850 `WHEN`. È il `bulk_update` di `produzione/articoli.analizza()`: 34 campi a lotti da 25 righe, un `CASE WHEN` per riga e per campo; ogni lotto ha testi e dati compressi di lunghezza diversa, quindi per SQL Server è ogni volta una query nuova (1,8 s di compilazione l'una, fino a 4,3 s), dentro la transazione che tiene ferme le quote del P/N.
 - `core/sql_testi_fissi.py`: nuova `aggiorna_righe(oggetti, campi)`, una `UPDATE` per riga sempre uguale con le lunghezze dichiarate a scaglioni; gli scaglioni ora valgono anche per i dati binari (fino a 8.000 byte = `varbinary(8000)`). Come `bulk_update` non chiama `save()` né i segnali e non apre una transazione sua.

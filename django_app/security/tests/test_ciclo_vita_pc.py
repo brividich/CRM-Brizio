@@ -211,6 +211,18 @@ class DotazioneEAlertTests(TestCase):
         alert.refresh_from_db()
         self.assertNotIn(alert.status, ("new", "open", "in_progress", "acknowledged"))
 
+    def test_evento_soppresso_non_si_ripete_a_ogni_giro(self):
+        from security.models import SecurityAlertSuppressionRule, SecurityEventRecord
+
+        SecurityAlertSuppressionRule.objects.create(name="Prova", event_type=cv.EVENT_TYPE, reason="Prova sintetica",
+                                                    conditions_json={"controllo": "senza_epdr"})
+        cv.segnala()
+        cv.segnala()
+        eventi = SecurityEventRecord.objects.filter(event_type=cv.EVENT_TYPE, payload__controllo="senza_epdr")
+        self.assertEqual(eventi.count(), 1)  # uno al giorno, non uno all'ora
+        self.assertTrue(eventi.get().suppressed)
+        self.assertFalse(SecurityAlert.objects.filter(source__name=cv.SOURCE_NAME, title__icontains="WatchGuard").exists())
+
     def test_quadro_senza_errori(self):
         q = cv.quadro()
         self.assertEqual([x["r"]["nome"] for x in q["dotazione"]], ["DESKTOP-AB12CD"])
