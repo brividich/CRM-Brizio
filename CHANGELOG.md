@@ -9,6 +9,10 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Controllo dimensionale: «Analisi quota» e «Quote dell'OP» dall'anomalia senza permesso a parte
+
+- Dall'anomalia «Analisi quota», «Quote del pezzo» e «Quote dell'OP» rispondevano «Permesso negato» a chi non è amministratore (es. ruolo Ingegneria): le due rotte `produzione:api_quota_pannello` e `produzione:op_quote` non erano collegate a un permesso e il portale ne aveva creato uno a parte (`produzione.quota_pannello.manage`) che nessun ruolo aveva. Ora usano «Controllo dimensionale - Elenco e scheda OP», di serie per tutti i ruoli (`produzione/acl_bootstrap.py`, chiave di bootstrap v11). Nuovo test `produzione/tests_acl_rotte.py`: ogni rotta del modulo deve avere un permesso.
+
 ### Velocità: un solo piano per query anche fuori dalla ricerca (testi dichiarati a scaglioni su tutta la connessione)
 - Misura in produzione del 14/12/2026 (`lunghezze_prod.py`, sola lettura): 9.187 piani in memoria (2,6 GB) per 3.668 query davvero diverse; 5.519 piani (1,1 GB) sono copie che cambiano solo per la lunghezza dichiarata dei testi. Nel Query Store le copie valgono 14.921 dei 35.181 secondi di compilazione registrati; in testa il controllo dei permessi (`permessi`, 129 copie, 3.143 s), la cache su tabella e `core_routepermissionbinding`. È la lentezza «la prima volta che apro una pagina».
 - Ora la dichiarazione a scaglioni della ricerca (64, 256, 1.024, 4.000) si aggancia a ogni connessione al database principale: `core.sql_testi_fissi.collega_connessione` sul segnale `connection_created`. Impostazione `DB_TESTI_FISSI_OVUNQUE`: `letture` (di serie: solo le SELECT), `tutto` (anche INSERT, UPDATE, DELETE), `no` (solo la ricerca, come prima). Non è una cache: valori e risultati non cambiano.
