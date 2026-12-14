@@ -221,7 +221,7 @@ GUIDA = {
             "id": "scheda-professionale",
             "titolo": "Scheda professionale del dipendente",
             "blocchi": [
-                ("p", "Organizzazione → Richieste → «Schede professionali». L'elenco ha una riga per persona con "
+                ("p", "Formazione → Richieste e percorsi → «Schede professionali». L'elenco ha una riga per persona con "
                       "ruolo, reparto, responsabile e mansioni (accanto alla mansione il livello). Qualità e HR "
                       "vedono tutti, il responsabile il suo team, ognuno sé stesso. La scheda di una persona si "
                       "apre anche da «Il mio team» («Scheda professionale») e da «La mia scheda»."),
@@ -269,7 +269,7 @@ GUIDA = {
             "titolo": "Linea di partenza (esperienza pregressa)",
             "blocchi": [
                 ("p", "Per chi è già in azienda si traccia una linea: quello che sa oggi viene riconosciuto come "
-                      "esperienza pregressa, in una sessione formativa senza richiesta. Organizzazione → Richieste → "
+                      "esperienza pregressa, in una sessione formativa senza richiesta. Formazione → Richieste e percorsi → "
                       "«Sessioni formative» → «Linea di partenza» (Qualità e HR)."),
                 ("def", [
                     ("Tracciare", "scegli un reparto: la tabella mostra, persona per persona, quante competenze "
@@ -291,8 +291,7 @@ GUIDA = {
             "id": "sessioni-formative",
             "titolo": "Sessioni formative: dalla richiesta approvata al nuovo livello",
             "blocchi": [
-                ("p", "Organizzazione → Richieste → «Sessioni formative» (la stessa pagina è anche in Competenze → "
-                      "Formazione). Una richiesta approvata di assegnazione di mansione o di acquisizione di competenza "
+                ("p", "Formazione → Richieste e percorsi → «Sessioni formative». Una richiesta approvata di assegnazione di mansione o di acquisizione di competenza "
                       "diventa una sessione formativa (SF-anno-numero): le competenze da acquisire, come, chi le "
                       "valuta e le firme di chiusura. Ogni competenza valutata positiva entra subito nella skill matrix; "
                       "il livello della mansione cambia quando la sessione si chiude. In alto «+ Nuova sessione formativa» (per chi gestisce la formazione) apre "
@@ -405,8 +404,8 @@ GUIDA = {
                 ]),
                 ("p", "Nel refresh delle abilitazioni ogni riga ha «Chiedi un livello più alto» e «Chiedi la "
                       "sospensione», che aprono la richiesta già compilata; le mansioni sospese non compaiono più nel "
-                      "refresh. In Competenze → Formazione la voce si chiama «Formazione su mansioni», per non "
-                      "confonderla con «Sessioni» (le edizioni dei corsi)."),
+                      "refresh. Nel menu Formazione «Sessioni formative» sta in "
+                      "«Richieste e percorsi», «Sessioni» (le edizioni dei corsi) in «Corsi»."),
                 ("p", "«Da fare» e la Dashboard mostrano a ognuno il suo passo: sessioni da aprire (Qualità, HR), "
                       "competenze da valutare (responsabile), sessioni da firmare (RDD, MSO), la propria formazione da "
                       "firmare (la persona), sessioni da chiudere (Qualità, HR)."),
@@ -809,7 +808,7 @@ GUIDA = {
                     "Corsi collegati: ogni corso è «Corso base» o «Aggiornamento» (campo «Tipo di corso per "
                     "l'abilitazione» nella scheda del corso). A chi manca l'abilitazione si propone il corso base, a "
                     "chi scade l'aggiornamento.",
-                    "«Qualifiche per reparto» (menu Competenze › Qualifiche e certificati › Per reparto): una riga per persona con le abilitazioni "
+                    "«Qualifiche per reparto» (menu Qualifiche › Qualifiche e certificati › Per reparto): una riga per persona con le abilitazioni "
                     "che ha e quelle che le servono; filtri «Reparto», «Abilitazione», «Stato»; «Stampa» fa un foglio "
                     "per reparto, «Esporta» scarica Excel o PDF.",
                     "Scheda dipendente, riquadro «Abilitazioni e qualifiche»: in alto «Le servono e non le ha», con il "
@@ -826,7 +825,7 @@ GUIDA = {
             "id": "conformita-quadro",
             "titolo": "Qualifiche e abilitazioni: le tre fonti di una persona affiancate",
             "blocchi": [
-                ("p", "Menu Competenze › Qualifiche e certificati › «Qualifiche e abilitazioni» (anche «Quadro completo» "
+                ("p", "Menu Qualifiche › Qualifiche e certificati › «Qualifiche e abilitazioni» (anche «Quadro completo» "
                       "nel riquadro «Abilitazioni e qualifiche» della scheda dipendente). Una riga per persona in forza, "
                       "nell'ambito del tuo ruolo, con tre colonne."),
                 ("ul", [
@@ -1203,7 +1202,7 @@ GUIDA = {
             "titolo": "Skill Matrix: gestione dalla matrice e PDF MOD.187",
             "blocchi": [
                 ("ul", [
-                    "Competenze → Abilitazioni → Abilitazioni macchina, oppure Organizzazione → Struttura → Skill Matrix (/anagrafica/skill-matrix/): colonne = macchine e processi, raggruppate per reparto con il capo reparto (CAR) sopra; persone raggruppate per reparto, il CAR per primo con il segno «CAR», l'orario (N, T1, T2) accanto al nome.",
+                    "Qualifiche → Abilitazioni macchina → «Skill Matrix MOD.187» (/anagrafica/skill-matrix/): colonne = macchine e processi, raggruppate per reparto con il capo reparto (CAR) sopra; persone raggruppate per reparto, il CAR per primo con il segno «CAR», l'orario (N, T1, T2) accanto al nome.",
                     "Filtri: reparto, «Cerca persona o colonna», «Solo da rivalutare», «Solo sospese», «Solo macchine», «Disponibili il» (assenze del giorno). Le tessere «Macchine scoperte», «Rischio uomo-solo» e «Da rivalutare» aprono la matrice filtrata.",
                     "Skill Matrix di una sola macchina o processo: clic sul nome della colonna (oppure, dalla scheda della macchina in Asset, riquadro «Operatori abilitati», «Apri la Skill Matrix della macchina →»). Restano solo quella colonna e le persone in lista, con accanto al livello «Stato» (Operativo, In addestramento, Sospesa, Da sospendere con il requisito che manca), «Richiesto» e «Prossima rivalutazione»; in testa in lista, operativi, livelli, «scoperta» o «rischio uomo-solo» e i link alla scheda della mansione e della macchina. «mostra tutta la matrice» torna alla vista intera; Esporta esce con la sola colonna. Una macchina senza mansione attiva abbinata lo dice in cima, con il link «Abbina le macchine». Il riquadro «Operatori abilitati» della macchina conta come la matrice: anche chi è in lista sulla sola mansione della macchina, senza i cessati.",
                     "Clic su una cella: scheda a destra con livello, livello richiesto, stato, prossima rivalutazione e storico. Con il permesso «Skill Matrix - Gestisci»: «Cambia livello» (motivo obbligatorio), «Sospendi» / «Riattiva», «Togli dalla lista» (motivo obbligatorio), «Rivalutazione al», «Orario della persona». Su una cella vuota «Chiedi l'abilitazione» e, su chi è già in lista sotto O, «Chiedi il livello più alto»: aprono la richiesta RAM già compilata con persona e mansione, che segue il flusso di sempre (approvazione RDD, sessione formativa con valutazione P/A/C, livello registrato alla chiusura); dalla matrice non si abilita più direttamente. Se una richiesta è già aperta la scheda la mostra con il suo stato. Ogni modifica scrive uno scatto nello storico con il motivo. Se la mansione ha le competenze definite il livello si cambia solo da «Valuta» nel Mansionario.",
@@ -1596,7 +1595,7 @@ GUIDA = {
                 ("p", "Accanto a ogni corso di «Cosa serve a una persona» il pulsante «↻ Iscrivi tutti (N)» apre una "
                       "sola sessione del corso con dentro tutte le persone abilitate (attive) scadute, mancanti o in "
                       "scadenza: compare a chi può gestire la Formazione."),
-                ("p", "«Matrice processi qualificati» (menu Competenze › Qualifiche, o dal cruscotto MOD.128) mostra "
+                ("p", "«Matrice processi qualificati» (menu Qualifiche › Processi MOD.128, o dal cruscotto MOD.128) mostra "
                       "chi può lavorare quale processo: una riga per persona, una colonna per processo attivo, con ✓ "
                       "qualificata, ! in scadenza entro 30 giorni, ✗ non qualificata o incompleta, – abilitazione "
                       "sospesa e il mese di scadenza. Filtri per cliente/ente e «Solo chi ha qualcosa da sistemare»; "
@@ -1667,7 +1666,7 @@ GUIDA = {
                       "processo, riquadro «Sezione dedicata», spunta «Crea sezione dedicata» e scrivi la sigla (es. "
                       "P11TF12: è il nome della voce di menu), il titolo della pagina (es. «Foratura su particolari "
                       "critici») e dove compare: Qualifiche e Asset, solo Qualifiche o solo Asset. Al salvataggio "
-                      "nascono le voci in Competenze › Qualifiche (accanto a «Processi qualificati») e/o nel menu "
+                      "nascono le voci in Qualifiche › Processi MOD.128 (accanto a «Processi qualificati») e/o nel menu "
                       "Asset (accanto a «PART 145»). Togliendo la spunta le voci spariscono, i dati restano. "
                       "Cambiando il titolo cambia anche la voce in Qualifiche, salvo che sia stata rinominata a mano "
                       "dal menu. Nel registro dei processi del cruscotto MOD.128 la sigla accanto al nome apre la "
@@ -1737,7 +1736,7 @@ GUIDA = {
                                           "compaiono le procedure SGI collegate al modulo «Processi qualificati "
                                           "(MOD.128)»: si collegano in Procedure › «Collegamenti ai moduli», dove i "
                                           "documenti usati come riferimento di un processo sono già proposti."),
-                    ("MOD.176 in officina", "voce in Competenze › Qualifiche: i registri utensili aperti a schede "
+                    ("MOD.176 in officina", "voce in Qualifiche › Processi MOD.128: i registri utensili aperti a schede "
                                             "grandi, adatte al tablet. Cerca il kit, l'utensile o il P/N, scrivi P/N, "
                                             "quantità, OP e matricola e premi «Registra». Con il TCP raggiunto la "
                                             "scheda diventa rossa e porta al registro per chiuderlo. Registrare "
@@ -2397,7 +2396,7 @@ GUIDA = {
             "id": "mansioni-rischio",
             "titolo": "Mansioni di rischio",
             "blocchi": [
-                ("p", "Il catalogo «Mansioni di rischio» (Salute e sicurezza → Rischi e mansioni) contiene i gruppi omogenei del "
+                ("p", "Il catalogo «Mansioni di rischio» (Salute e sicurezza → Mansioni e conformità) contiene i gruppi omogenei del "
                       "DVR, con gli stessi nomi usati dal medico competente nell'elenco idoneità (es. «ADDETTO MACCHINE UTENSILI»)."),
                 ("def", [
                     ("Requisiti", "per ogni mansione di rischio: DPI, visite del protocollo sanitario, livello di rischio ASR "
@@ -2418,7 +2417,7 @@ GUIDA = {
             "id": "mansionario",
             "titolo": "Mansionario",
             "blocchi": [
-                ("p", "Competenze → Skill Matrix → «Mansionario». La struttura è ruolo → mansione → persone. Una mansione "
+                ("p", "Organizzazione → Struttura → «Mansionario». La struttura è ruolo → mansione → persone. Una mansione "
                       "è una macchina o un processo: sono le colonne della skill matrix MOD.187."),
                 ("p", "La pagina si apre in vista semplice, «Mansioni»: un elenco con «Mansione», «Reparto», «Ruolo», "
                       "«Competenze», «Persone» e «Stato» («Completa», «Senza competenze», «Senza persone», «Da "
