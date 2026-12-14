@@ -14,10 +14,11 @@ Un solo punto per tutte le ricerche del modulo: la regola e' una sola.
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 
 from django.db.models import CharField, F, Func, Q, Value
-from django.db.models.lookups import IContains
+from django.db.models.functions import Substr
+from django.db.models.lookups import Exact, IContains
 
 # Separatori ignorati nel confronto «compatto».
 _SEPARATORI = (" ", "-", ".", "/", "_")
@@ -89,3 +90,63 @@ def testo_q(termine: str, campi: Iterable[str], *, compatti: Iterable[str] | Non
             tutte &= una
         risultato |= tutte
     return risultato
+
+
+_TOGLI_SEPARATORI = str.maketrans("", "", "".join(_SEPARATORI))
+
+
+def cercatore(termine: str) -> Callable[..., bool]:
+    """Le tre regole di ``testo_q`` applicate in Python: ``trova(valori, valori_compatti=None) -> bool``.
+
+    Serve dove i valori sono già in memoria (gli asset nella ricerca del modulo): la query resta semplice e
+    SQL Server non deve compilare cinque ``REPLACE`` annidati per colonna. Maiuscole e minuscole non contano,
+    gli accenti sì, come nel database.
+    """
+    termine = (termine or "").strip()
+    intero = termine.casefold()
+    compatto = compatta(termine).casefold()
+    elenco = [p.casefold() for p in parole(termine)]
+
+    def trova(valori, valori_compatti=None) -> bool:
+        if not intero:
+            return False
+        testi = [str(v).casefold() for v in valori if v]
+        if any(intero in t for t in testi):
+            return True
+        if len(compatto) >= 2:
+            for v in (valori if valori_compatti is None else valori_compatti):
+                if v and compatto in str(v).casefold().translate(_TOGLI_SEPARATORI):
+                    return True
+        return len(elenco) > 1 and all(any(p in t for t in testi) for p in elenco)
+
+    return trova
+
+
+_MAPPA_MAX = 200_000
+
+
+def ids_q(campo: str, ids: Iterable[int]) -> Q:
+    """``Q`` «``campo`` è uno di questi id», con una query che non cambia e non rallenta col numero di id.
+
+    Gli id viaggiano in un solo parametro, una riga di segni «0»/«1» (il segno in posizione ``id - primo + 1``
+    dice se l'id c'è): ``campo BETWEEN primo AND ultimo AND SUBSTRING(segni, campo - primo + 1, 1) = '1'``.
+    Per SQL Server è un confronto qualunque: lo compila in un attimo anche in ``OR`` con altre condizioni e
+    il testo della query è sempre lo stesso. Le alternative misurate in sviluppo il 14/12/2026 su una query
+    in ``OR`` con due ``LIKE``: ``IN`` con 2000 id = 14 s di compilazione; elenco JSON (``OPENJSON``) =
+    0,5-0,9 s a ogni esecuzione con 300-800 id; sottoquery con i ``REPLACE`` = 0,1-0,2 s di compilazione;
+    questa = 30 ms la prima volta e 6-10 ms dopo, con 4 come con 800 id.
+
+    Pensata per id vicini fra loro (gli asset sono poche migliaia): se fra il primo e l'ultimo ci sono più
+    di 200.000 posti torna all'``IN`` normale. Senza id: nessuna riga.
+    """
+    ids = {int(i) for i in ids}
+    if not ids:
+        return Q(pk__in=[])
+    primo, ultimo = min(ids), max(ids)
+    if ultimo - primo >= _MAPPA_MAX:
+        return Q(**{f"{campo}__in": sorted(ids)})
+    segni = bytearray(b"0") * (ultimo - primo + 1)
+    for i in ids:
+        segni[i - primo] = 49  # «1»
+    segno = Substr(Value(segni.decode("ascii"), output_field=CharField()), F(campo) - Value(primo - 1), 1)
+    return Q(**{f"{campo}__gte": primo, f"{campo}__lte": ultimo}) & Q(Exact(segno, Value("1")))
