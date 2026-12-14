@@ -29,7 +29,8 @@ def attivo() -> bool:
 
 def scaglione(testo: str) -> int | None:
     """La lunghezza da dichiarare per ``testo``; ``None`` oltre i 4.000 caratteri (resta come prima)."""
-    n = len(testo)
+    # SQL Server conta in unità UTF-16: un'emoji ne vale due, e un testo dichiarato troppo corto verrebbe troncato.
+    n = len(testo) if testo.isascii() else len(testo.encode("utf-16-le")) // 2
     for s in SCAGLIONI:
         if n <= s:
             return s
@@ -78,6 +79,45 @@ def _dichiara(execute, sql, params, many, context):
             pass
 
 
+def ovunque() -> str:
+    """``letture`` / ``tutto`` / ``""``: dove vale fuori dalla ricerca (``DB_TESTI_FISSI_OVUNQUE``)."""
+    valore = str(getattr(settings, "DB_TESTI_FISSI_OVUNQUE", "") or "").strip().lower()
+    return valore if valore in ("letture", "tutto") else ""
+
+
+def _dichiara_letture(execute, sql, params, many, context):
+    """Come ``_dichiara`` ma solo per le letture: INSERT, UPDATE, DELETE e MERGE partono come prima."""
+    if not params or sql[:7].upper() != "SELECT ":
+        return execute(sql, params, many, context)
+    return _dichiara(execute, sql, params, many, context)
+
+
+_OVUNQUE = {"letture": _dichiara_letture, "tutto": _dichiara}
+
+
+def collega_connessione(sender=None, connection=None, **_kwargs):
+    """A ogni connessione nuova a SQL Server (database ``default``) aggancia la dichiarazione a scaglioni.
+
+    Fuori dalla ricerca il guaio è lo stesso: il controllo dei permessi di una pagina cambia dichiarazione
+    con la lunghezza del nome del modulo, e SQL Server tiene un piano per ogni lunghezza (produzione,
+    14/12/2026: 9.187 piani in memoria per 3.668 query davvero diverse).
+    """
+    modo = ovunque()
+    if connection is None or not modo or not attivo():
+        return
+    if connection.vendor != "microsoft" or connection.alias != "default":
+        return
+    funzione = _OVUNQUE[modo]
+    if not any(w in connection.execute_wrappers for w in _OVUNQUE.values()):
+        connection.execute_wrappers.append(funzione)
+
+
+def collega_segnale():
+    from django.db.backends.signals import connection_created
+
+    connection_created.connect(collega_connessione, dispatch_uid="core.sql_testi_fissi")
+
+
 @contextmanager
 def testi_a_lunghezza_fissa(using: str = "default"):
     """Blocco (o decoratore) in cui i testi vanno a SQL Server con lunghezza dichiarata a scaglioni.
@@ -87,6 +127,9 @@ def testi_a_lunghezza_fissa(using: str = "default"):
     """
     connessione = connections[using]
     if connessione.vendor != "microsoft" or not attivo():
+        yield
+        return
+    if _dichiara in connessione.execute_wrappers:  # già agganciata a tutta la connessione
         yield
         return
     with connessione.execute_wrapper(_dichiara):
