@@ -9,6 +9,14 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Velocità: l'analisi delle quote CMM non fa più compilare a SQL Server 773 query diverse (1.403 s in otto ore)
+- **Causa dimostrata** (misura di produzione del 14/12/2026 ore 15:54, `ricerca_prod4.py`, sola lettura sul Query Store): delle 968 query con compilazione oltre mezzo secondo nelle ultime otto ore, **773 sono `UPDATE produzione_quotacapacita`**, 1.403 s su 1.915 in tutto, ai minuti :45-:55, con testi fino a 71.916 caratteri, 1.724 parametri e 850 `WHEN`. È il `bulk_update` di `produzione/articoli.analizza()`: 34 campi a lotti da 25 righe, un `CASE WHEN` per riga e per campo; ogni lotto ha testi e dati compressi di lunghezza diversa, quindi per SQL Server è ogni volta una query nuova (1,8 s di compilazione l'una, fino a 4,3 s), dentro la transazione che tiene ferme le quote del P/N.
+- `core/sql_testi_fissi.py`: nuova `aggiorna_righe(oggetti, campi)`, una `UPDATE` per riga sempre uguale con le lunghezze dichiarate a scaglioni; gli scaglioni ora valgono anche per i dati binari (fino a 8.000 byte = `varbinary(8000)`). Come `bulk_update` non chiama `save()` né i segnali e non apre una transazione sua.
+- `produzione/articoli.py` (`analizza`): le quote già esistenti si salvano con `aggiorna_righe` al posto di `bulk_update`. Stessi dati salvati, stessa riga (l'id della quota non cambia).
+- **Misurato in sviluppo** (SQL Server, copia temporanea della tabella con le stesse 34 colonne e 210 righe sintetiche, transazione annullata): `bulk_update` a lotti da 25 = 14-19 s per ~200 righe (80-100 ms a riga); una `UPDATE` per riga senza scaglioni 50-77 ms a riga; con gli scaglioni ma senza quelli binari 58 ms; **con `aggiorna_righe` 0,4 s per ~200 righe (2,3 ms a riga)**, 1,7 s la prima volta. Dati riletti identici, anche oltre gli 8.000 byte. **Da misurare in produzione dopo il deploy**: rilanciare `ricerca_prod4.py`, la voce `UPDATE produzione_quotacapacita` deve sparire.
+- Stessa causa, più piccola, ancora da correggere (stessa misura): `UPDATE security_watchguardpatch` 9 forme 29 s, `assets_macrete` 12 forme 19 s ogni quarto d'ora, `security_nomepc` 4 s, `assets_indirizzorete` 3 s.
+- Test: `core/tests_sql_testi_fissi.py` (dati binari, `aggiorna_righe`), `produzione/tests_veloce.py` (rifare l'analisi = una `UPDATE` per quota, senza `CASE`).
+
 ### Analisi SOC: rumore e segnale per regola (sola lettura, nessuna modifica al portale)
 
 - `docs/soc/analisi_30gg/`: ricognizione del modello dati del SOC (`00_ricognizione.md`), metriche per regola dal 26/09 al 14/12 (`metriche_regole.csv`, `alert_per_asset.csv`, `correlazioni_regole.csv`), report con diagnosi, framework comune delle politiche di alert e backtest (`01_report_analisi.md`, `backtest_regole*.csv`), piano d'intervento a blocchi con test di accettazione e pilota `epdr_ko` (`02_piano_intervento.md`), dati da raccogliere (`03_dati_mancanti.md`).

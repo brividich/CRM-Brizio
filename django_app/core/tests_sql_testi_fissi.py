@@ -6,7 +6,7 @@ from django.db.models import Count, Q
 from django.test import SimpleTestCase, TestCase, override_settings
 
 from core.models import SiteConfig
-from core.sql_testi_fissi import SCAGLIONI, _dichiara, misure, scaglione, testi_a_lunghezza_fissa
+from core.sql_testi_fissi import SCAGLIONI, _dichiara, aggiorna_righe, misure, scaglione, testi_a_lunghezza_fissa
 
 SQL_SERVER = connection.vendor == "microsoft"
 
@@ -35,6 +35,12 @@ class ScaglioniTests(SimpleTestCase):
     def test_senza_testi_la_query_resta_com_e(self):
         self.assertIsNone(misure([1, 2, None], "T"))
         self.assertIsNone(misure(["x" * 5000], "T"))
+
+    def test_i_dati_binari_fino_a_8000_byte_hanno_una_dichiarazione_sola(self):
+        self.assertEqual(misure([b"x", bytearray(b"y" * 8000), b"z" * 8001, 3, "ab"], "T", "B"),
+                         [("B", 8000, 0), ("B", 8000, 0), None, None, ("T", 64, 0)])
+        self.assertIsNone(misure([b"z" * 8001, 3], "T", "B"))
+        self.assertIsNone(misure([b"x"], "T"))        # senza il tipo binario resta com'era
 
 
 class FintoCursore:
@@ -84,6 +90,20 @@ class SuDatabaseTests(TestCase):
         return list(SiteConfig.objects.filter(Q(chiave__icontains=testo) | Q(valore__icontains=testo),
                                               chiave__startswith="prova_fissi_")
                     .order_by("chiave").values_list("chiave", flat=True))
+
+    def test_aggiorna_righe_una_update_per_riga_senza_case_when(self):
+        from django.test.utils import CaptureQueriesContext
+
+        righe = list(SiteConfig.objects.filter(chiave__startswith="prova_fissi_").order_by("chiave"))
+        for n, r in enumerate(righe):
+            r.valore = "nuovo valore " + "x" * (n * 80)
+        with CaptureQueriesContext(connection) as viste:
+            self.assertEqual(aggiorna_righe(righe, ["valore"]), 3)
+        self.assertEqual(len(viste), 3)
+        self.assertFalse(any("CASE" in q["sql"].upper() for q in viste))
+        self.assertEqual(list(SiteConfig.objects.filter(chiave__startswith="prova_fissi_").order_by("chiave")
+                              .values_list("valore", flat=True)), [r.valore for r in righe])
+        self.assertEqual(aggiorna_righe([], ["valore"]), 0)
 
     def test_stessi_risultati_dentro_e_fuori_dal_blocco(self):
         for testo in ("m", "M8", "m8 ", "bullone M8 inox", "prova_fissi", "x" * 70, "y" * 300, "é%_[", "",

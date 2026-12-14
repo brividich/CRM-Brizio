@@ -19,6 +19,7 @@ from django.db.models.functions import TruncMonth
 from django.utils import timezone
 
 from core import ordini_produzione as op_db
+from core.sql_testi_fissi import aggiorna_righe
 from tasks.identity import normalize_part_number
 
 from . import report_cmm_indice as cmm
@@ -244,7 +245,9 @@ def analizza(a: ArticoloPN) -> None:
         for i in range(0, len(sparite), 500):
             QuotaCapacita.objects.filter(pk__in=sparite[i:i + 500]).delete()
         QuotaCapacita.objects.bulk_create(nuove, batch_size=100)
-        QuotaCapacita.objects.bulk_update(cambiate, campi, batch_size=25)
+        # una UPDATE per riga e non ``bulk_update``: 34 campi × 25 righe erano 850 ``WHEN`` per query, ognuna nuova per
+        # SQL Server (1,8 s di compilazione l'una, dentro questa transazione: produzione, 14/12/2026)
+        aggiorna_righe(cambiate, campi)
         a.analisi_il = inizio
         a.analisi_finestra = finestra
         a.save(update_fields=["cpk_peggiore", "quote_non_capaci", "quote_deriva", "quote_fuori_ultimo", "rischio_max",

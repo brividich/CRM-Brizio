@@ -8,6 +8,13 @@ in produzione 198 query «nuove» in un minuto, uguali fra loro salvo quella lun
 Dentro ``testi_a_lunghezza_fissa()`` ogni testo è dichiarato per scaglioni (64, 256, 1.024, 4.000 caratteri):
 la stessa query con testi di lunghezza diversa riusa lo stesso piano. Non cambia né i valori né i risultati.
 
+Lo stesso vale per i dati binari (``varbinary``): fino a 8.000 byte sono dichiarati ``varbinary(8000)``.
+
+``aggiorna_righe()`` sostituisce ``bulk_update`` dove le righe sono tante o i campi molti: una ``UPDATE`` per
+riga, sempre uguale, con le lunghezze a scaglioni. ``bulk_update`` scrive un ``CASE WHEN`` per riga e per campo
+e ogni lotto è per SQL Server una query nuova: in produzione il 14/12/2026 l'analisi delle quote CMM (34 campi,
+lotti da 25 = 850 ``WHEN``) ha fatto compilare 773 query diverse in otto ore, 1,8 s l'una, 1.403 s in tutto.
+
 Non è una cache: non conserva dati, non può mostrare niente di vecchio.
 """
 from __future__ import annotations
@@ -21,6 +28,7 @@ from django.db import connections
 logger = logging.getLogger(__name__)
 
 SCAGLIONI = (64, 256, 1024, 4000)
+BINARIO_MAX = 8000
 
 
 def attivo() -> bool:
@@ -37,20 +45,23 @@ def scaglione(testo: str) -> int | None:
     return None
 
 
-def misure(params, tipo_testo) -> list | None:
-    """Per ogni parametro ``(tipo, lunghezza, 0)`` se è un testo fino a 4.000 caratteri, altrimenti ``None``.
+def misure(params, tipo_testo, tipo_binario=None) -> list | None:
+    """Per ogni parametro ``(tipo, lunghezza, 0)`` se è un testo fino a 4.000 caratteri o (con ``tipo_binario``)
+    un dato binario fino a 8.000 byte, altrimenti ``None``.
 
-    ``None`` in tutto se non c'è nessun testo da dichiarare (la query resta com'è).
+    ``None`` in tutto se non c'è niente da dichiarare (la query resta com'è).
     """
     out = []
     trovato = False
     for p in params:
-        s = scaglione(p) if isinstance(p, str) else None
-        if s is None:
-            out.append(None)
+        if isinstance(p, str):
+            s = scaglione(p)
+            out.append(None if s is None else (tipo_testo, s, 0))
+        elif tipo_binario is not None and isinstance(p, (bytes, bytearray)) and len(p) <= BINARIO_MAX:
+            out.append((tipo_binario, BINARIO_MAX, 0))
         else:
-            out.append((tipo_testo, s, 0))
-            trovato = True
+            out.append(None)
+        trovato = trovato or out[-1] is not None
     return out if trovato else None
 
 
@@ -61,7 +72,7 @@ def _dichiara(execute, sql, params, many, context):
     try:
         import pyodbc
 
-        da_dichiarare = misure(params, pyodbc.SQL_WVARCHAR)
+        da_dichiarare = misure(params, pyodbc.SQL_WVARCHAR, pyodbc.SQL_VARBINARY)
         cursore = context["cursor"]
         if da_dichiarare is not None:
             cursore.setinputsizes(da_dichiarare)
@@ -134,3 +145,19 @@ def testi_a_lunghezza_fissa(using: str = "default"):
         return
     with connessione.execute_wrapper(_dichiara):
         yield
+
+
+def aggiorna_righe(oggetti, campi, using: str = "default") -> int:
+    """Salva ``campi`` di ogni oggetto con una ``UPDATE`` per riga: al posto di ``bulk_update`` (vedi in testa).
+
+    Come ``bulk_update`` non chiama ``save()`` né i segnali e non apre una transazione sua. Misurato in sviluppo
+    il 14/12/2026 su una copia della tabella delle quote (34 campi, dati sintetici): ``bulk_update`` a lotti
+    da 25 = 80-100 ms a riga; una ``UPDATE`` per riga senza scaglioni = 50-77 ms; con gli scaglioni = 5 ms.
+    Ritorna quante righe ha trovato.
+    """
+    campi = list(campi)
+    fatte = 0
+    with testi_a_lunghezza_fissa(using):
+        for o in oggetti:
+            fatte += type(o)._base_manager.using(using).filter(pk=o.pk).update(**{c: getattr(o, c) for c in campi})
+    return fatte
