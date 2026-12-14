@@ -22,7 +22,7 @@ VOCI_SCADUTE = [
 
 class VociDelMenuTests(TestCase):
     def test_organizzazione_e_un_pilastro_con_le_sue_voci(self):
-        org = SubnavCategoriaAnagrafica.objects.get(landing_url_value="anagrafica:struttura_org")
+        org = SubnavCategoriaAnagrafica.objects.get(landing_url_value="anagrafica:organizzazione")  # 0318: clic = Panoramica
         voci = dict(SubnavLinkAnagrafica.objects.filter(categoria=org).values_list("url_value", "gruppo"))
         self.assertEqual(voci["anagrafica:struttura_org"], "Struttura")
         self.assertEqual(voci["anagrafica:mansionario"], "Struttura")
@@ -56,9 +56,10 @@ class DueLivelliTests(TestCase):
 
     def test_seconda_riga_con_sezioni_e_voci_del_pilastro_acceso(self):
         barra = self._barra(reverse("anagrafica:qualifiche_list"))
-        self.assertTrue(self._pilastro(barra, "Competenze")["active"])
+        # 0318: Competenze divisa in Formazione + Qualifiche.
+        self.assertTrue(self._pilastro(barra, "Qualifiche")["active"])
         self.assertEqual([s["titolo"] for s in barra["seconda"]["sezioni"]],
-                         ["Formazione", "Qualifiche e certificati", "Abilitazioni macchina", "Processi MOD.128"])
+                         ["Qualifiche e certificati", "Abilitazioni macchina", "Processi MOD.128"])
         self.assertEqual([s["titolo"] for s in barra["seconda"]["sezioni"] if s["active"]], ["Qualifiche e certificati"])
         self.assertIn("Catalogo", [v["label"] for v in barra["seconda"]["voci"]])
         self.assertNotIn("Corsi", [v["label"] for v in barra["seconda"]["voci"]])

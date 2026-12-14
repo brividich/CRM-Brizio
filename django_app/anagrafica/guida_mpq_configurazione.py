@@ -12,10 +12,10 @@ SOTTOTITOLO = "Processi qualificati (MOD.128) e sezione dedicata · esempio: P11
 SEZIONI: list[dict] = [
     {"id": "dove", "titolo": "Dove si trova", "blocchi": [
         ("def", [
-            ("Pagina con le persone in testa", "Anagrafica › Competenze › Qualifiche › voce con la sigla (es. "
+            ("Pagina con le persone in testa", "Anagrafica › Qualifiche › Processi MOD.128 › voce con la sigla (es. "
                                                "«P11TF12 – Foratura su particolari critici»)."),
             ("Pagina con macchine e utensili", "modulo Asset › menu a sinistra › voce con la sigla (sotto «PART 145»)."),
-            ("Pagina del processo", "Competenze › Qualifiche › Processi qualificati › «Registro processi "
+            ("Pagina del processo", "Qualifiche › Processi MOD.128 › Processi qualificati › «Registro processi "
                                     "qualificati» › nome del processo. Il bollino viola con la sigla apre la "
                                     "sezione dedicata."),
             ("Ricerca veloce", "Ctrl+K in qualsiasi pagina, poi scrivi la sigla (es. p11tf12)."),
@@ -33,7 +33,7 @@ SEZIONI: list[dict] = [
     ]},
     {"id": "processo", "titolo": "1. Il processo e la sezione dedicata", "blocchi": [
         ("passi", [
-            "Competenze › Qualifiche › Processi qualificati. Se il processo c'è già, aprilo e premi «Modifica»; "
+            "Qualifiche › Processi MOD.128 › Processi qualificati. Se il processo c'è già, aprilo e premi «Modifica»; "
             "altrimenti «Nuovo processo». Se esiste un processo simile, il portale lo segnala prima di salvare.",
             "Riquadro «Processo»: Cliente, Nome (es. «Foratura su particolari critici»), Regime (di solito "
             "«Cliente-specifico»).",
@@ -91,7 +91,7 @@ SEZIONI: list[dict] = [
     {"id": "officina", "titolo": "6. In officina: registro utensili (MOD.176)", "blocchi": [
         ("passi", [
             "Dal Technical Plan approvato: «Apri MOD.176» quando si monta un utensile o un kit.",
-            "Competenze › Qualifiche › «MOD.176 in officina» (pagina adatta al tablet): cerca il kit o il P/N, "
+            "Qualifiche › Processi MOD.128 › «MOD.176 in officina» (pagina adatta al tablet): cerca il kit o il P/N, "
             "scrivi P/N, OP, matricola e quantità e premi «Registra». Il portale avvisa al TCP.",
             "Al punto di cambio: nella pagina del registro, «Chiudi e consegna a IN1».",
         ]),

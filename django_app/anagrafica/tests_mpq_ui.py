@@ -143,8 +143,8 @@ class MpqSubnavSeedTests(TestCase):
         from .models import SubnavLinkAnagrafica
         link = SubnavLinkAnagrafica.objects.filter(url_value="anagrafica:mpq_cruscotto").first()
         self.assertIsNotNone(link)
-        self.assertEqual(link.categoria.nome, "Competenze")
-        self.assertEqual(link.gruppo, "Qualifiche")
+        self.assertEqual(link.categoria.nome, "Qualifiche")  # 0318
+        self.assertEqual(link.gruppo, "Processi MOD.128")
 
 
 @override_settings(LEGACY_AUTH_ENABLED=False, SECURE_SSL_REDIRECT=False)

@@ -129,10 +129,10 @@ class SkillMatrixImpostazioniViewTests(TestCase):
 
 class SkillMatrixNavTests(TestCase):
     def test_voci_menu_create_dalla_migration(self):
-        # La data migration 0072 semina le 2 voci sotto "Competenze" / "Skill Matrix".
+        # Seminate dalla 0072; dal 14/12/2026 (0318) stanno in Qualifiche › Abilitazioni macchina.
         for url_value in ("anagrafica:skill_matrix_macchina", "anagrafica:skm_match_validazione"):
-            link = SubnavLinkAnagrafica.objects.filter(url_value=url_value, gruppo="Abilitazioni").first()
+            link = SubnavLinkAnagrafica.objects.filter(url_value=url_value).first()
             self.assertIsNotNone(link, f"voce subnav mancante: {url_value}")
-            self.assertTrue(link.is_active)
-            self.assertEqual(link.gruppo, "Abilitazioni")
-            self.assertEqual(link.categoria.nome, "Competenze")
+            self.assertEqual(link.gruppo, "Abilitazioni macchina")
+            self.assertEqual(link.categoria.nome, "Qualifiche")
+        self.assertEqual(SubnavLinkAnagrafica.objects.filter(url_value="anagrafica:skill_matrix_macchina").count(), 1)

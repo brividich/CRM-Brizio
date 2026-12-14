@@ -306,14 +306,15 @@ class PagineTests(_Scenario):
         self.assertNotIn("Richieste da approvare", titoli)
 
     def test_voci_di_menu(self):
-        voci = dict(SubnavLinkAnagrafica.objects.filter(gruppo="Richieste").values_list("url_value", "etichetta"))
+        voci = dict(SubnavLinkAnagrafica.objects.filter(gruppo="Richieste e percorsi").values_list("url_value", "etichetta"))
         self.assertEqual(voci, {"anagrafica:richieste_da_fare": "Da fare", "anagrafica:richieste": "Richieste",
                                 "anagrafica:sessioni": "Sessioni formative",
                                 "anagrafica:schede_professionali": "Schede professionali"})
-        # Stanno in Organizzazione, accanto alla struttura: non nel pilastro della formazione.
-        struttura = SubnavLinkAnagrafica.objects.get(url_value="anagrafica:esplora_struttura")
-        pilastri = set(SubnavLinkAnagrafica.objects.filter(gruppo="Richieste").values_list("categoria_id", flat=True))
-        self.assertEqual(pilastri, {struttura.categoria_id})
+        # Dal 14/12/2026 (0318) stanno nel pilastro Formazione: sono pagine di /competenze/.
+        formazione = SubnavLinkAnagrafica.objects.get(url_value="anagrafica:formazione_dashboard")
+        pilastri = set(SubnavLinkAnagrafica.objects.filter(gruppo="Richieste e percorsi").values_list("categoria_id", flat=True))
+        self.assertEqual(pilastri, {formazione.categoria_id})
+        self.assertEqual(formazione.categoria.nome, "Formazione")
 
 
 class FiltroMansioneTests(_Scenario):
