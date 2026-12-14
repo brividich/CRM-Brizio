@@ -31,6 +31,8 @@ def _nuovo_token() -> str:
 __all__ = [
     "HrtoolsConfronto",
     "HrtoolsConfrontoRiga",
+    "RegistroCorsiConfronto",
+    "RegistroCorsiRiga",
     "AnagraficaFormazionePermission",
     "TrainingSnapshot",
     "TrainingPlan",
@@ -2794,3 +2796,72 @@ class HrtoolsConfrontoRiga(models.Model):
         verbose_name = "Riga confronto HR TOOLS"
         verbose_name_plural = "Righe confronto HR TOOLS"
         ordering = ["gruppo", "esito", "codice", "pk"]
+
+
+class RegistroCorsiConfronto(models.Model):
+    """Confronto del registro corsi (Excel «Estrazioni Corsi») con il portale (14/12/2026).
+
+    Il file si carica dalla pagina «Registro corsi»; ogni differenza allineabile è una
+    :class:`RegistroCorsiRiga`. «Applica» scrive solo i casi certi, le righe «a scelta» solo se
+    spuntate; prima salva una foto (``TrainingSnapshot`` di tipo ``REGISTRO_CORSI``) ripristinabile.
+    """
+
+    caricato_il = models.DateTimeField(auto_now_add=True)
+    caricato_da = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+                                    related_name="+")
+    nome_file = models.CharField(max_length=255, blank=True)
+    foglio = models.CharField(max_length=120, blank=True)
+    righe_totali = models.PositiveIntegerField(default=0)
+    conteggi = models.JSONField(default=dict, blank=True)
+    applicato_il = models.DateTimeField(null=True, blank=True)
+    applicato_da = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+                                     related_name="+")
+
+    class Meta:
+        verbose_name = "Confronto registro corsi"
+        verbose_name_plural = "Confronti registro corsi"
+        ordering = ["-caricato_il"]
+
+
+class RegistroCorsiRiga(models.Model):
+    """Una differenza fra il registro corsi e il portale: un campo di un'edizione o di un corso."""
+
+    AUTO = "AUTO"
+    SCELTA = "SCELTA"
+    MANO = "MANO"
+    GRUPPI = [
+        (AUTO, "In automatico"),
+        (SCELTA, "A tua scelta"),
+        (MANO, "A mano"),
+    ]
+    CAMPI = [
+        ("DOCENTE", "Docente"),
+        ("LUOGO", "Interno o esterno"),
+        ("FINE", "Data di fine"),
+        ("INIZIO", "Data di inizio"),
+        ("STATO", "Stato dell'edizione"),
+        ("ORE", "Durata in ore"),
+        ("TITOLO", "Titolo del corso"),
+        ("PIANO", "Piano formativo"),
+        ("ABBINAMENTO", "Corso o edizione non trovati"),
+    ]
+
+    confronto = models.ForeignKey(RegistroCorsiConfronto, on_delete=models.CASCADE, related_name="righe")
+    codice = models.CharField(max_length=40, blank=True, db_index=True)
+    corso_titolo = models.CharField(max_length=300, blank=True)
+    campo = models.CharField(max_length=12, choices=CAMPI, db_index=True)
+    gruppo = models.CharField(max_length=8, choices=GRUPPI, db_index=True)
+    corso_id_portale = models.IntegerField(null=True, blank=True)
+    sessione_id_portale = models.IntegerField(null=True, blank=True)
+    codice_sessione = models.CharField(max_length=40, blank=True)
+    prima = models.CharField(max_length=300, blank=True, help_text="Com'è nel portale.")
+    dopo = models.CharField(max_length=300, blank=True, help_text="Com'è nel registro.")
+    valori = models.JSONField(default=dict, blank=True, help_text="Valore di prima e valore da scrivere.")
+    nota = models.CharField(max_length=300, blank=True)
+    applicata_il = models.DateTimeField(null=True, blank=True)
+    giro = models.CharField(max_length=40, blank=True, default="", db_index=True)
+
+    class Meta:
+        verbose_name = "Riga confronto registro corsi"
+        verbose_name_plural = "Righe confronto registro corsi"
+        ordering = ["gruppo", "campo", "codice", "pk"]
