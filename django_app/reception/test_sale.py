@@ -46,6 +46,16 @@ class VerificaTests(Base):
         self.assertIn("già prenotata", sale.verifica(self.sala, self.domani, time(10, 30), time(11, 30)))
         self.assertEqual(sale.verifica(self.sala, self.domani, time(11, 0), time(12, 0)), "")
 
+    def test_visita_sparita_da_outlook_non_blocca(self):
+        v = self.visita()
+        type(v).objects.filter(pk=v.pk).update(outlook_event_id="EV9", outlook_organizer_email="referente@example.local")
+        with patch(GRAPH_PRONTO, return_value=True), \
+                patch("core.outlook_calendar.get_schedule", return_value={"sala.prova@example.local": []}):
+            self.assertEqual(sale.verifica(self.sala, self.domani, time(10, 30), time(11, 30)), "")
+            dati = disponibilita_giorno(self.domani, organizer_email="referente@example.local",
+                                        sale=[self.sala], blocchi_extra=sale.blocchi_visite(self.domani))
+        self.assertEqual(dati["sale"][0]["blocchi"], [])
+
     def test_senza_ora_non_si_prenota(self):
         self.assertIn("ora", sale.verifica(self.sala, self.domani, None, None))
 

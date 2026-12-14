@@ -5,6 +5,10 @@ Due fonti, sempre insieme:
 - Outlook (Graph ``getSchedule``): occupato/libero delle caselle delle sale e dei
   partecipanti, se l'integrazione è configurata e autorizzata.
 Un errore di Outlook non toglie mai la vista del portale.
+
+Quando Outlook risponde comanda il calendario vero della sala: una prenotazione del portale che
+era stata mandata in Outlook (ha l'evento) ma che nel calendario della sala non c'è più
+(cancellata, rifiutata, spostata) non occupa la sala, e la griglia lo dice.
 """
 from __future__ import annotations
 
@@ -72,40 +76,52 @@ def disponibilita_giorno(
     sue visite: il KICK-OFF non le vede, per lui la sala risulta occupata solo da Outlook)."""
     sale = list(sale_attive() if sale is None else sale)
     righe = {s.pk: {"id": s.pk, "nome": s.nome, "email": s.email, "capienza": s.capienza, "blocchi": []} for s in sale}
-    finestre_portale: dict[int, list[tuple[datetime, datetime]]] = {}
+    # Prenotazioni del portale per sala: (finestra, titolo, mandata in Outlook?).
+    portale: dict[int, list[tuple[tuple[datetime, datetime], str, bool]]] = {}
     for m in incontri_in_sala(giorno, escludi_id=escludi_id):
         finestra = finestra_incontro(m)
         if finestra is None or m.sala_id not in righe:
             continue
-        finestre_portale.setdefault(m.sala_id, []).append(finestra)
-        righe[m.sala_id]["blocchi"].append({
-            "inizio": _hhmm(finestra[0]), "fine": _hhmm(finestra[1]), "fonte": "portale",
-            "titolo": f"Incontro {m.numero} · {m.project.name}",
-        })
+        portale.setdefault(m.sala_id, []).append(
+            (finestra, f"Incontro {m.numero} · {m.project.name}", bool(m.outlook_event_id)))
     for v in list(blocchi_extra or []) + _blocchi_formazione(giorno):
         if v["sala_id"] not in righe:
             continue
-        finestre_portale.setdefault(v["sala_id"], []).append((v["inizio"], v["fine"]))
-        righe[v["sala_id"]]["blocchi"].append({
-            "inizio": _hhmm(v["inizio"]), "fine": _hhmm(v["fine"]), "fonte": "portale", "titolo": v["titolo"],
-        })
+        portale.setdefault(v["sala_id"], []).append(((v["inizio"], v["fine"]), v["titolo"], bool(v.get("organizzatore"))))
 
     esito = {
         "giorno": giorno.isoformat(), "ora_inizio": ORA_INIZIO, "ora_fine": ORA_FINE,
         "sale": list(righe.values()), "partecipanti": None, "outlook": "non_configurato", "outlook_msg": "",
     }
 
+    def metti_portale(letti: dict[int, list[tuple[datetime, datetime]]] | None = None) -> int:
+        """Blocchi del portale nella griglia; ``letti``: occupazioni Outlook delle sale lette. Ritorna gli scartati."""
+        scartati = 0
+        for sala_id, voci in portale.items():
+            outlook = (letti or {}).get(sala_id)
+            for finestra, titolo, in_outlook in voci:
+                if in_outlook and outlook is not None and not any(_si_sovrappone(finestra, o) for o in outlook):
+                    scartati += 1
+                    continue
+                righe[sala_id]["blocchi"].append({
+                    "inizio": _hhmm(finestra[0]), "fine": _hhmm(finestra[1]), "fonte": "portale", "titolo": titolo,
+                })
+        return scartati
+
     from core.outlook_calendar import get_schedule, graph_ready
 
     caselle_sale = {s.email.lower(): s.pk for s in sale if s.email}
     persone = [e for e in (partecipanti or []) if e and "@" in e][:15]
     if not graph_ready():
+        metti_portale()
         esito["outlook_msg"] = "Outlook non configurato sul server: vedi solo gli incontri del portale."
         return esito
     if not organizer_email:
+        metti_portale()
         esito["outlook_msg"] = "Manca un'email per interrogare Outlook: vedi solo gli incontri del portale."
         return esito
     if not caselle_sale and not persone:
+        metti_portale()
         esito["outlook"] = "ok"
         return esito
     inizio = datetime.combine(giorno, time(ORA_INIZIO))
@@ -120,23 +136,43 @@ def disponibilita_giorno(
         )
     except Exception as exc:
         logger.warning("Disponibilità sale da Outlook non letta (%s): %s", giorno, exc)
+        metti_portale()
         esito["outlook"] = "errore"
         esito["outlook_msg"] = "Outlook non risponde o non autorizza la lettura dei calendari: vedi solo gli incontri del portale."
         return esito
 
     esito["outlook"] = "ok"
+    avvisi = []
+    letti: dict[int, list[tuple[datetime, datetime]]] = {}
+    non_lette = []
     for casella, sala_id in caselle_sale.items():
-        for item in calendario.get(casella, []):
+        if casella not in calendario:
+            # getSchedule risponde con un errore per quella casella: la sala non è stata letta.
+            non_lette.append(righe[sala_id]["nome"])
+            continue
+        letti[sala_id] = [(item["start"], item["end"]) for item in calendario[casella]]
+        for item in calendario[casella]:
             finestra = (item["start"], item["end"])
-            # L'incontro che stai modificando e quelli del portale già sincronizzati non si contano due volte.
+            # L'incontro che stai modificando e quelli del portale già in Outlook non si contano due volte.
             if escluso and finestra == escluso:
                 continue
-            if any(finestra == f for f in finestre_portale.get(sala_id, [])):
+            if any(finestra == f for f, _t, _o in portale.get(sala_id, [])):
                 continue
             righe[sala_id]["blocchi"].append({
                 "inizio": _hhmm(item["start"]), "fine": _hhmm(item["end"]), "fonte": "outlook",
                 "titolo": "Occupata in Outlook" if item["status"] != "tentative" else "Provvisoria in Outlook",
             })
+    scartati = metti_portale(letti)
+    if scartati == 1:
+        avvisi.append("1 prenotazione del portale non è più nel calendario Outlook della sala "
+                      "(cancellata o rifiutata in Outlook): non occupa la sala.")
+    elif scartati:
+        avvisi.append(f"{scartati} prenotazioni del portale non sono più nel calendario Outlook della sala "
+                      "(cancellate o rifiutate in Outlook): non occupano la sala.")
+    if non_lette:
+        avvisi.append("Outlook non legge il calendario di " + ", ".join(non_lette)
+                      + ": per " + ("questa sala" if len(non_lette) == 1 else "queste sale") + " vedi solo il portale.")
+    esito["outlook_msg"] = " ".join(avvisi)
     if persone:
         nomi = _nomi_per_email(persone)
         blocchi = []
@@ -151,6 +187,30 @@ def disponibilita_giorno(
                 })
         esito["partecipanti"] = {"n": len(persone), "blocchi": blocchi}
     return esito
+
+
+def ancora_in_outlook(sala, finestra: tuple[datetime, datetime], organizzatore: str) -> bool:
+    """La prenotazione del portale c'è ancora nel calendario Outlook della sala? Nel dubbio sì.
+
+    Serve ai controlli «sala già prenotata»: una prenotazione cancellata o rifiutata in Outlook
+    non deve bloccare la sala. Senza Outlook, senza casella o con errore resta valida.
+    """
+    email = (getattr(sala, "email", "") or "").strip().lower()
+    if not (email and organizzatore and "@" in organizzatore):
+        return True
+    from core.outlook_calendar import get_schedule, graph_ready
+
+    if not graph_ready():
+        return True
+    try:
+        calendario = get_schedule(organizer_email=organizzatore, emails=[email], start=finestra[0], end=finestra[1])
+    except Exception as exc:  # noqa: BLE001 - nel dubbio la prenotazione resta
+        logger.warning("Sala %s: calendario Outlook non letto per il controllo: %s", getattr(sala, "pk", "?"), exc)
+        return True
+    voci = calendario.get(email)
+    if voci is None:
+        return True
+    return any(_si_sovrappone(finestra, (v["start"], v["end"])) for v in voci)
 
 
 def _nomi_per_email(emails: list[str]) -> dict[str, str]:
@@ -182,13 +242,17 @@ def conflitti_portale(meeting) -> list[str]:
     messaggi = []
     for altro in incontri_in_sala(meeting.data, escludi_id=meeting.pk).filter(sala_id=meeting.sala_id):
         f = finestra_incontro(altro)
-        if f and _si_sovrappone(finestra, f):
+        if f and _si_sovrappone(finestra, f) and (
+            not altro.outlook_event_id or ancora_in_outlook(meeting.sala, f, altro.outlook_organizer_email)
+        ):
             messaggi.append(
                 f"La sala {meeting.sala.nome} è già prenotata dalle {_hhmm(f[0])} alle {_hhmm(f[1])} "
                 f"per l'incontro {altro.numero} di {altro.project.name}."
             )
     for b in _blocchi_formazione(meeting.data):
-        if b["sala_id"] == meeting.sala_id and _si_sovrappone(finestra, (b["inizio"], b["fine"])):
+        if b["sala_id"] == meeting.sala_id and _si_sovrappone(finestra, (b["inizio"], b["fine"])) and (
+            not b.get("organizzatore") or ancora_in_outlook(meeting.sala, (b["inizio"], b["fine"]), b["organizzatore"])
+        ):
             messaggi.append(
                 f"La sala {meeting.sala.nome} è già prenotata dalle {_hhmm(b['inizio'])} alle {_hhmm(b['fine'])} "
                 f"per una giornata di formazione."
