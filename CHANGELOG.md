@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### SOC: «antivirus non attivo» diviso in tre controlli (blocco 1 dell'analisi)
+
+- `security/services/ciclo_vita_pc.py`: `epdr_ko` resta per la protezione spenta, in errore o senza licenza (alta); nuovi `epdr_motore` (motore non aggiornato, media, alert solo dopo 72 h: `EPDR_MOTORE_ORE`, prima vista in `SiteConfig` `ciclo_vita.epdr_motore.prima_vista`) e `epdr_silente` (non si collega, media, solo se Intune lo ha visto nelle ultime 24 h). Gli alert `epdr_ko` aperti per motore o PC muto si chiudono con la nota «Controllo diviso». Le ondate le raccoglie già il riepilogo del blocco 5. 30 gg: 51 alert alti → 17 attesi, alti → 4.
+- Verificata la traduzione di `protection_engine_update_status` sulla documentazione WatchGuard (0 non definito, 1 non aggiornato, 2 aggiornato, 3 in attesa di riavvio): corretta, nessun cambio. Niente modello `CondizioneAlert` né modalità ombra: 72 h resta il valore di partenza da rivedere.
+- `security/services/soc_settings.py`: interruttori `ciclo_vita.alert.epdr_motore` e `ciclo_vita.alert.epdr_silente` (accesi). Guide: `15_BACKUP_VPN_KPI_ASSET.md`, Centro guide. Test: `test_ciclo_vita_pc.EpdrDivisoTests`.
+
 ### SOC: ondata di PC in un solo alert, tolleranza sulle identità, rischio critico a media (blocco 5 dell'analisi)
 
 - `security/services/ciclo_vita_pc.py` (`segnala`): 10 o più PC nuovi nello stesso giro per lo stesso controllo = un alert riepilogativo con l'elenco (`ONDATA_MIN`); i PC dentro non aprono alert singoli, il titolo scende e si chiude da solo quando sono tutti a posto. 30 gg: `sistema_fuori` 32 → 2, `senza_chiave` 28 → 1 attesi.

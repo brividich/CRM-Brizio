@@ -229,6 +229,77 @@ class DotazioneEAlertTests(TestCase):
         self.assertIn(self.asset, q["date_mancanti"])
 
 
+class EpdrDivisoTests(TestCase):
+    """Analisi SOC 14/12/2026, blocco 1: «antivirus non attivo» diviso in tre controlli."""
+
+    def setUp(self):
+        self.asset = Asset.objects.create(name="DESKTOP-EP01", asset_type=Asset.TYPE_PC, serial_number="S-EP1")
+        self.d = DispositivoIntune.objects.create(intune_id="i-ep1", nome="DESKTOP-EP01", seriale="S-EP1", asset=self.asset,
+                                                  cifrato=True, conformita="compliant", sistema="Windows",
+                                                  ultima_sync=timezone.now())
+
+    def _wg(self, **campi):
+        WatchGuardDispositivo.objects.create(device_id="wg-ep1", host="desktop-ep01",
+                                             ultima_connessione=campi.pop("ultima_connessione", timezone.now()), **campi)
+
+    def _alert(self):
+        return SecurityAlert.objects.filter(source__name=cv.SOURCE_NAME, title__icontains="DESKTOP-EP01")
+
+    def test_protezione_spenta_alert_alto(self):
+        self._wg(protezione=2, motore_aggiornato=True)
+        cv.segnala()
+        alert = self._alert().get()
+        self.assertEqual(alert.severity, "high")
+        self.assertIn("antivirus non attivo", alert.title)
+
+    def test_motore_vecchio_alert_medio_solo_dopo_72_ore(self):
+        self._wg(protezione=1, motore_aggiornato=False)
+        ora = timezone.now()
+        cv.segnala(ora)
+        cv.segnala(ora + timedelta(hours=71))
+        self.assertFalse(self._alert().exists())
+        cv.segnala(ora + timedelta(hours=73))
+        alert = self._alert().get()
+        self.assertEqual(alert.severity, "medium")
+        self.assertIn("motore antivirus non aggiornato", alert.title)
+
+    def test_motore_che_rientra_nessun_alert(self):
+        self._wg(protezione=1, motore_aggiornato=False)
+        ora = timezone.now()
+        cv.segnala(ora)
+        WatchGuardDispositivo.objects.update(motore_aggiornato=True)
+        cv.segnala(ora + timedelta(hours=10))
+        WatchGuardDispositivo.objects.update(motore_aggiornato=False)
+        cv.segnala(ora + timedelta(hours=73))   # episodio nuovo: la tolleranza riparte
+        self.assertFalse(self._alert().exists())
+
+    def test_non_si_collega_alert_medio_solo_se_intune_lo_vede(self):
+        self._wg(protezione=1, motore_aggiornato=True, ultima_connessione=timezone.now() - timedelta(days=10))
+        cv.segnala()
+        self.assertEqual(self._alert().get().severity, "medium")
+        SecurityAlert.objects.all().delete()
+        DispositivoIntune.objects.update(ultima_sync=timezone.now() - timedelta(days=3))   # spento: nessuno lo vede
+        cv.segnala()
+        self.assertFalse(self._alert().exists())
+
+    def test_alert_vecchio_per_motore_si_chiude_con_la_nota(self):
+        from security.models import SecurityEventRecord
+        from security.services.dedup import make_hash
+
+        self._wg(protezione=1, motore_aggiornato=False)
+        source = cv._source()
+        dedup = make_hash(source.pk, cv.EVENT_TYPE, "epdr_ko", "desktop-ep01")
+        ev = SecurityEventRecord.objects.create(source=source, event_type=cv.EVENT_TYPE, severity="high",
+                                                occurred_at=timezone.now(), fingerprint=dedup, dedup_hash=dedup,
+                                                payload={"controllo": "epdr_ko", "pc": "DESKTOP-EP01"})
+        vecchio = SecurityAlert.objects.create(source=source, event=ev, severity="high", dedup_hash=dedup,
+                                               title="PC con l'antivirus non attivo o che non si collega: DESKTOP-EP01")
+        cv.segnala()
+        vecchio.refresh_from_db()
+        self.assertEqual(vecchio.status, "resolved")
+        self.assertIn("Controllo diviso", vecchio.status_reason)
+
+
 class OndataTests(TestCase):
     """Analisi SOC 14/12/2026, blocco 5: 15 PC insieme → 1 riepilogo; il 16° il giorno dopo → 1 alert singolo."""
 

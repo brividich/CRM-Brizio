@@ -62,6 +62,9 @@ GUIDA = {
                     "«Riapri le selezionate» con il perché obbligatorio. Da gestire: alert, ticket e incidenti per urgenza, clic sulla riga = pannello.",
                     "Pannelli: nel ticket «Cambia stato» (per chiudere serve l'esito), nell'incidente «Assegna a me», nel PC «Apri un ticket per questo PC». "
                     "Storico › Falsi positivi ricorrenti: «Crea soppressione» apre il modulo già compilato, da rivedere prima di salvare.",
+                    "Antivirus nel ciclo di vita dei PC: «non attivo» (protezione spenta, in errore, senza licenza) = alert alto; "
+                    "«motore non aggiornato» = medio e solo dopo 72 ore; «PC acceso che non si collega» = medio e solo se Intune "
+                    "lo ha visto nelle ultime 24 ore.",
                     "Registro accessi nel SOC: criteri di audit = un alert per macchina e giorno (alto su DC/server, medio sui PC, "
                     "che si chiude da solo dopo 24 ore senza altri cambi; «instabile» con 3 giorni su 7); servizio installato = alert "
                     "solo su DC/server e se mai visto nel parco in 30 giorni; criteri del dominio = un alert unico con servizi, gruppi "
