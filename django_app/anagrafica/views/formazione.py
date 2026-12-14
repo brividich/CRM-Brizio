@@ -4131,7 +4131,21 @@ def formazione_iscrizione_attestato_upload(request, sessione_id: int, iscrizione
             })
         from django.utils import timezone as _tz
         if not iscrizione.data_completamento:
-            iscrizione.data_completamento = _tz.localdate()
+            # Data vera del corso, non il giorno del caricamento (che spostava in avanti la
+            # scadenza dei mesi di ritardo): data di rilascio scritta nel modulo, poi ultima
+            # presenza / fine edizione breve, solo in mancanza di tutto oggi.
+            from ..services.formazione_completamento import data_reale_edizione
+            oggi = _tz.localdate()
+            try:
+                dal_modulo = date.fromisoformat((request.POST.get("data_rilascio") or "").strip())
+            except ValueError:
+                dal_modulo = None
+            if dal_modulo is not None and dal_modulo > oggi:
+                dal_modulo = None
+            iscrizione.data_completamento = (
+                dal_modulo
+                or data_reale_edizione(iscrizione.sessione, iscrizione.legacy_anagrafica_id, oggi=oggi)
+                or oggi)
         if iscrizione.idoneo is None:
             iscrizione.idoneo = True
         iscrizione.stato = "COMPLETATO"

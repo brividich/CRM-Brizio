@@ -45,7 +45,8 @@ def attestati_sicurezza(request):
     conteggi = {k: 0 for k, _ in svc.STATI}
     for r in righe:
         conteggi[r["stato"]] += 1
-    n_senza = sum(1 for r in righe if not r["doc_id"])
+    # «Senza attestato» = completamento senza file; i corsi mancanti non hanno completamento.
+    n_senza = sum(1 for r in righe if r["record_id"] and not r["doc_id"])
     pagina = Paginator(righe, PER_PAGINA).get_page(request.GET.get("p"))
     query = request.GET.copy()
     query.pop("p", None)
@@ -53,7 +54,7 @@ def attestati_sicurezza(request):
         "page_title": "Attestati sicurezza",
         "pagina": pagina,
         "n_righe": len(righe),
-        "n_con_file": len(righe) - n_senza,
+        "n_con_file": sum(1 for r in righe if r["doc_id"]),
         "n_senza": n_senza,
         "conteggi": [(k, v, conteggi[k]) for k, v in svc.STATI],
         "filtri": filtri,

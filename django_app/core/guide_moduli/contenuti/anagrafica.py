@@ -867,8 +867,10 @@ GUIDA = {
             "blocchi": [
                 ("p", "Salute e sicurezza → sezione «Attestati» (anche dal Cruscotto sicurezza): una riga per dipendente e corso di "
                       "sicurezza con l'ultimo completamento idoneo, la scadenza («Valido», «In scadenza» entro 90 giorni, «Scaduto», "
-                      "«Senza scadenza»), l'ente e l'attestato: «Apri» se il file è archiviato, «Manca» se non c'è (con il link "
-                      "all'attestato generato dal portale). Serve il permesso di vista della formazione."),
+                      "«Senza scadenza», «Mancante» = corso obbligatorio per la persona mai frequentato), l'ente e l'attestato: "
+                      "«Apri» se il file è archiviato, «Manca» se non c'è (con il link all'attestato generato dal portale), "
+                      "«Da frequentare» per i mancanti. Lo stato è lo stesso di scadenzario, cruscotto e report 45001: vale "
+                      "solo l'ultimo completamento, anche se uno più vecchio non aveva scadenza. Serve il permesso di vista della formazione."),
                 ("def", [
                     ("Corsi di sicurezza", "tipo del corso o piano formativo «Sicurezza», corso legato a un rischio della mansione, "
                                            "abilitazione di categoria Sicurezza, obbligo di legge o da Accordo Stato-Regioni. "
@@ -967,6 +969,11 @@ GUIDA = {
                 ("p", "Con completamenti registrati (attestati), edizioni completate o uso come modulo di un altro corso "
                       "non si elimina: Modifica corso › Stato «Archiviato». Archiviato spegne il corso (non più attivo): "
                       "esce da dashboard, copertura e scadenzario, che si ricalcolano subito; lo storico resta."),
+                ("p", "Corso di aggiornamento: in Modifica corso › Classificazione, «Aggiornamento del corso» = il corso base che "
+                      "rinnova (es. «Aggiornamento carrellisti» → «Carrellisti»). Il completamento dell'uno vale come ultimo "
+                      "completamento dell'altro e l'obbligo è uno solo, sul corso base: fare l'aggiornamento chiude il base "
+                      "scaduto in scadenzario, cruscotto, Skill Matrix e Attestati sicurezza. Un'assegnazione «Esonerato» "
+                      "toglie l'obbligo del corso alla persona."),
             ],
         },
         {
@@ -1130,6 +1137,7 @@ GUIDA = {
                     "«↻ Rinnova» (Scadenzario), «Rinnova» / «Registra la qualifica» (scheda della cella nella Matrice) e le voci non valide di «Per reparto» aprono il pannello a destra: Conseguita il, Scade il (calcolata dalla validità del catalogo, si può cambiare), Ente o docente, Numero, Livello, attestato (PDF o immagine) e Note. «Salva e resta qui» registra il rinnovo con lo storico della scheda persona e torna alla stessa pagina. Serve il permesso di modifica dell'anagrafica; senza, il link apre la scheda della persona.",
                     "Chi deve avere una qualifica: una sola regola per Matrice, Per reparto e scheda della qualifica: ruolo operativo, mansione del Mansionario, processo MOD.128 e mansione di rischio. La scheda della cella mostra «Richiesta da».",
                     "Qualifica scaduta di un ruolo lasciato: conta tra «scadute» e «in scadenza» (home, cruscotto HR e Qualifiche, scadenzario, export, report di conformità, scheda e libretto) solo se oggi la persona la deve avere: ruolo operativo in essere che la richiede, mansione del Mansionario, processo MOD.128 o mansione di rischio. Le altre restano nello storico in grigio, «Non richiesta oggi», senza «Rinnova»; lo scadenzario le mostra con il filtro «Non richieste oggi (cessati, senza regola, ruolo lasciato)», con il motivo sotto ogni riga. Perché un ruolo conti, collegalo alla qualifica dalla scheda della qualifica («Serve a») o dalla card del ruolo.",
+                    "«Non più da rinnovare» (scheda della persona › Qualifiche, es. RLS non rinnovato): scrivi il motivo e conferma. La qualifica resta nello storico con date e documenti, ma non è più richiesta alla persona: esce da scadenzario, promemoria, conformità e abilitazioni, con l'etichetta «Non più da rinnovare dal …». Se un ruolo, una mansione o un processo la richiedono ancora compare un avviso: chiudi anche quello. «Riattiva» la rimette da seguire; un rinnovo registrato dopo la riattiva da solo.",
                     "Scadenzario qualifiche e certificati: oltre alle qualifiche, le certificazioni individuali dei processi MOD.128 («Apri il processo →») e le rivalutazioni della Skill Matrix MOD.187 («Rivaluta →», apre la cella). Filtri «Tutto · Qualifica · Certificazione MOD.128 · Rivalutazione MOD.187»; filtrando per categoria o tipo restano solo le qualifiche. Il CSV ha la colonna Fonte.",
                     "Sessione di rinnovo: nella pagina della sessione «Trascina qui gli attestati, anche tutti insieme» abbina ogni file alla persona dal cognome nel nome del file (a parità di cognome anche dal nome); quelli che non si abbinano si caricano con «Carica» sulla riga. Accanto al titolo: quante persone sono ancora senza attestato. Ogni attestato resta «da verificare» dall'HR come quelli della scheda persona.",
                 ]),

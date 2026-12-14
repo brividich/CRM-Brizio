@@ -98,7 +98,7 @@ body.theme-dark .as-manca { color:#fcd34d; }
           <a href="{% url 'anagrafica:sicurezza_attestati' %}" class="hr-btn hr-btn-outline hr-btn-sm">Azzera</a>
         </div>
       </div>
-      <p class="as-criterio" style="padding:0 16px 14px;">Corsi di sicurezza: {{ criterio }}. Per persona e corso vale l'ultimo completamento idoneo; «In scadenza» = entro 90 giorni.
+      <p class="as-criterio" style="padding:0 16px 14px;">Corsi di sicurezza: {{ criterio }}. Per persona e corso vale l'ultimo completamento idoneo, con la stessa regola di scadenzario e cruscotto; «In scadenza» = entro 90 giorni; «Mancante» = corso obbligatorio per la persona mai frequentato.
         {% if not filtri.ex %}Ex dipendenti esclusi.{% endif %}</p>
     </form>
   </div>
@@ -137,12 +137,13 @@ body.theme-dark .as-manca { color:#fcd34d; }
             <td><a href="{% url 'anagrafica:formazione_corso_detail' r.corso_id %}" style="text-decoration:none;color:inherit;">{{ r.corso }}</a><div class="as-sub">{{ r.codice }}</div></td>
             <td data-value="{{ r.data|date:'Y-m-d' }}">{{ r.data|date:"d/m/Y" }}</td>
             <td data-value="{{ r.stato }}">
-              <span class="as-badge {% if r.stato == 'VALIDO' %}as-ok{% elif r.stato == 'IN_SCADENZA' %}as-warn{% elif r.stato == 'SCADUTO' %}as-ko{% else %}as-na{% endif %}"><span class="as-dot"></span>{{ r.stato_label }}</span>
+              <span class="as-badge {% if r.stato == 'VALIDO' %}as-ok{% elif r.stato == 'IN_SCADENZA' %}as-warn{% elif r.stato == 'SCADUTO' or r.stato == 'MANCANTE' %}as-ko{% else %}as-na{% endif %}"><span class="as-dot"></span>{{ r.stato_label }}</span>
               {% if r.scadenza %}<div class="as-sub">{{ r.scadenza|date:"d/m/Y" }}</div>{% endif %}
             </td>
             <td>{% firstof r.ente "—" %}{% if r.numero %}<div class="as-sub">N. {{ r.numero }}</div>{% endif %}</td>
             <td data-value="{% if r.doc_id %}1{% else %}0{% endif %}">
-              {% if r.doc_id %}<a class="hr-btn hr-btn-sm hr-btn-outline" href="{% url 'anagrafica:formazione_attestato_file' r.record_id %}" target="_blank" rel="noopener">Apri</a>
+              {% if not r.record_id %}<span class="as-sub" title="Corso di sicurezza obbligatorio per la persona e mai frequentato: iscrivila a un'edizione dalla scheda del corso">Da frequentare</span>
+              {% elif r.doc_id %}<a class="hr-btn hr-btn-sm hr-btn-outline" href="{% url 'anagrafica:formazione_attestato_file' r.record_id %}" target="_blank" rel="noopener">Apri</a>
               {% else %}<span class="as-manca" title="Completamento senza file: caricalo da «Leggi un attestato» (Dashboard formazione) o da Impostazioni › «Attestati da cartella»">Manca</span>
               <div class="as-sub"><a href="{% url 'anagrafica:attestato_formazione' r.record_id %}" target="_blank" rel="noopener" title="Attestato generato dal portale con i dati del completamento">attestato del portale</a></div>{% endif %}
             </td>

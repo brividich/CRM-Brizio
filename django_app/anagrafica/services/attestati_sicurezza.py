@@ -8,13 +8,14 @@ Corso di sicurezza (:func:`filtro_corsi_sicurezza`), regola scritta anche in pag
 - corso che rilascia un'abilitazione di categoria «Sicurezza» (``qualifica``);
 - obbligo da norma di legge o da Accordo Stato-Regioni (``fonte_obbligo``).
 
-Per ogni persona e corso vale l'ultimo completamento idoneo (non annullato): è quello che dice se
-la persona è in regola. Il file è l'attestato archiviato nel box documenti (``TrainingCertificate``).
+Stato e scadenza vengono dal motore unico dei requisiti (``services.requisiti.formazione``, regola
+dell'ultimo completamento idoneo, frequenza dei processi MOD.128 compresa): gli stessi numeri di
+scadenzario, cruscotto e report 45001. Compaiono anche i corsi di sicurezza obbligatori per la persona
+e mai frequentati («Mancante»). Il file è l'attestato archiviato nel box documenti (``TrainingCertificate``).
 """
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date
 
 from django.db.models import Q
 from django.utils import timezone
@@ -24,7 +25,11 @@ STATI = (
     ("IN_SCADENZA", "In scadenza"),
     ("SCADUTO", "Scaduto"),
     ("UNA_TANTUM", "Senza scadenza"),
+    ("MANCANTE", "Mancante"),
 )
+# Stato del motore dei requisiti → stato della pagina.
+_DA_MOTORE = {"VALIDO": "VALIDO", "IN_SCADENZA_30": "IN_SCADENZA", "IN_SCADENZA_90": "IN_SCADENZA",
+              "SCADUTO": "SCADUTO", "UNA_TANTUM": "UNA_TANTUM", "MAI_FREQUENTATO": "MANCANTE"}
 CRITERIO = ("tipo del corso o piano formativo «Sicurezza», corso legato a un rischio della mansione, "
             "abilitazione di sicurezza, obbligo di legge o da Accordo Stato-Regioni")
 
@@ -80,84 +85,70 @@ class Filtri:
         return " · ".join(parti)
 
 
-def _stato(scadenza: date | None, oggi: date) -> str:
-    from anagrafica.scadenze_soglie import GIORNI_PREAVVISO
-
-    if scadenza is None:
-        return "UNA_TANTUM"
-    if scadenza < oggi:
-        return "SCADUTO"
-    if (scadenza - oggi).days <= GIORNI_PREAVVISO:
-        return "IN_SCADENZA"
-    return "VALIDO"
-
-
 def righe(filtri: Filtri | None = None) -> list[dict]:
-    """Una riga per persona × corso di sicurezza (ultimo completamento idoneo)."""
+    """Una riga per persona × corso di sicurezza: corsi frequentati (ultimo completamento idoneo)
+    e corsi obbligatori mai frequentati. Stato dal motore unico dei requisiti."""
     from anagrafica.models_formazione import TrainingEmployeeRecord
-    from anagrafica.services.in_forza import cessati_ids
-    from core.legacy_anagrafica import fetch_anagrafica_rows
-    from core.naming import chiave_ordinamento, nome_completo
+    from anagrafica.services import requisiti
+    from anagrafica.reportistica.dati import filtra_in
 
     f = filtri or Filtri()
     oggi = timezone.localdate()
-    cessati = cessati_ids()
-    persone = {}
-    for r in fetch_anagrafica_rows(deduplicate=True):
-        try:
-            lid = int(r.get("id") or 0)
-        except (TypeError, ValueError):
-            continue
-        if lid > 0:
-            persone[lid] = {
-                "nome": nome_completo(r.get("nome") or "", r.get("cognome") or "") or f"#{lid}",
-                "ordine": chiave_ordinamento(r.get("nome") or "", r.get("cognome") or "") or f"#{lid}",
-                "reparto": str(r.get("reparto") or "").strip(),
-            }
-
-    qs = (TrainingEmployeeRecord.objects.filter(corso__in=corsi_sicurezza(), idoneo=True)
-          .select_related("corso", "attestato")
-          .order_by("legacy_anagrafica_id", "corso_id", "-data_completamento", "-id"))
+    ctx = requisiti.ambito(oggi)
+    persone = {p.id: p for p in ctx._tutti() if f.ex or p.in_forza_al(oggi)}
+    corsi = {c.pk: c for c in corsi_sicurezza()}
     if f.corso:
-        qs = qs.filter(corso_id=f.corso)
-    visti: set[tuple[int, int]] = set()
-    out = []
+        corsi = {k: v for k, v in corsi.items() if k == f.corso}
     q = f.q.casefold()
-    for rec in qs.iterator():
-        chiave = (rec.legacy_anagrafica_id, rec.corso_id)
-        if chiave in visti:
+    if q:
+        persone = {k: p for k, p in persone.items() if q in p.nominativo.casefold()}
+    if f.reparto:
+        persone = {k: p for k, p in persone.items() if (p.reparto or "").casefold() == f.reparto.casefold()}
+    if not persone or not corsi:
+        return []
+
+    # Il completamento che conta (per file, ente, numero): l'ultimo idoneo fatto entro oggi.
+    ultimo: dict[tuple[int, int], object] = {}
+    for rec in filtra_in(
+        TrainingEmployeeRecord.objects.filter(corso_id__in=list(corsi), idoneo=True, data_completamento__lte=oggi)
+        .select_related("attestato").order_by("-data_completamento", "-id"),
+        "legacy_anagrafica_id", ctx.id_estesi(persone),
+    ):
+        ultimo.setdefault((ctx.canonico(rec.legacy_anagrafica_id), rec.corso_id), rec)
+
+    out = []
+    for v in requisiti.formazione(ctx, persone, solo_obbligatori=False):
+        corso = corsi.get(v.corso.pk)
+        if corso is None:
             continue
-        visti.add(chiave)
-        lid = rec.legacy_anagrafica_id
-        cessato = lid in cessati
-        if cessato and not f.ex:
+        stato = _DA_MOTORE.get(v.stato, "VALIDO")
+        rec = ultimo.get((v.persona, corso.pk))
+        if stato != "MANCANTE" and rec is None:
             continue
-        p = persone.get(lid, {"nome": f"#{lid}", "ordine": f"#{lid}", "reparto": ""})
-        if q and q not in p["nome"].casefold():
-            continue
-        if f.reparto and p["reparto"].casefold() != f.reparto.casefold():
-            continue
-        cert = getattr(rec, "attestato", None)
+        cert = getattr(rec, "attestato", None) if rec is not None else None
         doc_id = cert.file_attestato_id if cert is not None else None
-        if f.senza_file and doc_id:
+        if f.senza_file and (doc_id or rec is None):
             continue
-        stato = _stato(rec.data_scadenza, oggi)
         if f.stato and stato != f.stato:
             continue
+        p = persone[v.persona]
+        cessato = not p.in_forza_al(oggi)
         out.append({
-            "legacy_id": lid,
-            "nome": p["nome"] + (" (ex)" if cessato else ""),
-            "ordine": p["ordine"],
-            "reparto": p["reparto"],
-            "corso_id": rec.corso_id,
-            "corso": rec.corso.titolo,
-            "codice": rec.corso.codice,
-            "record_id": rec.pk,
-            "data": rec.data_completamento,
-            "scadenza": rec.data_scadenza,
+            "legacy_id": v.persona,
+            "nome": p.nominativo + (" (ex)" if cessato else ""),
+            "ordine": p.nominativo or f"#{v.persona}",
+            "reparto": p.reparto or "",
+            "corso_id": corso.pk,
+            "corso": corso.titolo,
+            "codice": corso.codice,
+            "record_id": rec.pk if rec is not None else None,
+            "data": v.completato,
+            "scadenza": v.scadenza,
             "stato": stato,
             "stato_label": dict(STATI)[stato],
-            "ente": ((cert.rilasciato_da if cert is not None else "") or rec.teacher_name_snapshot or "").strip(),
+            "obbligatorio": v.obbligatorio,
+            "ente": ((cert.rilasciato_da if cert is not None else "")
+                     or (rec.teacher_name_snapshot if rec is not None else "") or "").strip(),
             "numero": (cert.numero_attestato if cert is not None else "") or "",
             "doc_id": doc_id,
         })

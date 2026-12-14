@@ -37,20 +37,6 @@ from core import naming
 from core.email_utils import invia_con_regole_flusso
 
 
-def _nominativi(legacy_ids: list[int]) -> dict[int, str]:
-    """Risolve {legacy_id: 'Cognome Nome'} dalla tabella legacy AnagraficaDipendente."""
-    from core.legacy_models import AnagraficaDipendente
-
-    out: dict[int, str] = {}
-    if not legacy_ids:
-        return out
-    for r in AnagraficaDipendente.objects.filter(id__in=legacy_ids).values("id", "cognome", "nome"):
-        cognome = str(r.get("cognome") or "").strip()
-        nome = str(r.get("nome") or "").strip()
-        out[r["id"]] = naming.nome_completo(nome, cognome) or f"#{r['id']}"
-    return out
-
-
 def _righe_html(righe: list[dict]) -> str:
     """Tabella HTML compatta coerente con base_email.html."""
     head = (
@@ -111,97 +97,53 @@ def _invia(*, destinatari: list[str], section_label: str, titolo: str,
     return {"sent": True, "count": len(righe), "to": destinatari}
 
 
-def _raccogli_visite(oggi, limite):
-    from anagrafica.models import VisitaMedica
+def _voci_scadenzario(oggi, limite, kind):
+    """Voci dello scadenzario HR (``_build_scadenzario_voci``) con scadenza in [oggi, limite].
 
-    qs = (
-        VisitaMedica.objects
-        .filter(data_scadenza__isnull=False, data_scadenza__gte=oggi, data_scadenza__lte=limite)
-        .values("legacy_anagrafica_id", "data_scadenza", "tipo__nome")
-        .order_by("data_scadenza")
-    )
-    rows = list(qs)
-    nomi = _nominativi([r["legacy_anagrafica_id"] for r in rows])
+    Stessa fonte della pagina: ultima visita per famiglia, qualifica corrente (un rinnovo
+    sostituisce la vecchia), ultimo contratto, ex dipendenti esclusi con la regola canonica.
+    Prima il report leggeva le tabelle grezze e mostrava come «in scadenza» cose già rinnovate."""
+    from anagrafica.views._helpers import _build_scadenzario_voci
+
+    voci = _build_scadenzario_voci(None, filtro_tipo=kind, periodo=(oggi, limite), tutte_le_fonti=True)
+    return [v for v in voci if v["kind"] == kind]
+
+
+def _nome_voce(v):
+    cognome = v.get("cognome") or ""
+    if cognome.startswith("ID "):
+        cognome = ""
+    return naming.nome_completo(v.get("nome") or "", cognome) or f"#{v.get('legacy_id')}"
+
+
+def _raccogli_visite(oggi, limite):
     return [
-        {
-            "dipendente": nomi.get(r["legacy_anagrafica_id"], f"#{r['legacy_anagrafica_id']}"),
-            "dettaglio": f"Visita medica — {r['tipo__nome'] or 'periodica'}",
-            "scadenza": r["data_scadenza"].strftime("%d-%m-%Y"),
-        }
-        for r in rows
+        {"dipendente": _nome_voce(v), "dettaglio": f"Visita medica — {v['tipo_nome'] or 'periodica'}",
+         "scadenza": v["data_scadenza"].strftime("%d-%m-%Y")}
+        for v in _voci_scadenzario(oggi, limite, "visita")
     ]
 
 
 def _raccogli_contratti(oggi, limite):
-    from anagrafica.models import DipendenteAnagraficaAziendale, StoricoContratto
-
-    righe: list[dict] = []
-    legacy_ids: set[int] = set()
-
-    contratti = list(
-        StoricoContratto.objects
-        .filter(data_fine__isnull=False, data_fine__gte=oggi, data_fine__lte=limite)
-        .values("legacy_anagrafica_id", "data_fine", "tipologia_contratto")
-        .order_by("data_fine")
-    )
-    prove = list(
-        DipendenteAnagraficaAziendale.objects
-        .filter(prova_data_fine__isnull=False, prova_data_fine__gte=oggi, prova_data_fine__lte=limite,
-                data_cessazione__isnull=True)
-        .values("legacy_anagrafica_id", "prova_data_fine")
-        .order_by("prova_data_fine")
-    )
-    legacy_ids.update(c["legacy_anagrafica_id"] for c in contratti if c["legacy_anagrafica_id"])
-    legacy_ids.update(p["legacy_anagrafica_id"] for p in prove if p["legacy_anagrafica_id"])
-    nomi = _nominativi(list(legacy_ids))
-
-    for c in contratti:
-        lid = c["legacy_anagrafica_id"]
-        tipo = (c["tipologia_contratto"] or "").strip() or "Tempo determinato"
-        righe.append({
-            "dipendente": nomi.get(lid, f"#{lid}"),
-            "dettaglio": f"Fine contratto — {tipo}",
-            "scadenza": c["data_fine"].strftime("%d-%m-%Y"),
-            "_sort": c["data_fine"],
-        })
-    for p in prove:
-        lid = p["legacy_anagrafica_id"]
-        righe.append({
-            "dipendente": nomi.get(lid, f"#{lid}"),
-            "dettaglio": "Fine periodo di prova",
-            "scadenza": p["prova_data_fine"].strftime("%d-%m-%Y"),
-            "_sort": p["prova_data_fine"],
-        })
-
-    righe.sort(key=lambda r: r["_sort"])
-    for r in righe:
-        r.pop("_sort", None)
+    righe = []
+    for v in _voci_scadenzario(oggi, limite, "contratto"):
+        descr = v["tipo_nome"]
+        if descr == "Fine periodo di prova":
+            dettaglio = descr
+        else:
+            dettaglio = "Fine contratto — " + (descr.removeprefix("Contratto ").strip() or "Tempo determinato")
+        righe.append({"dipendente": _nome_voce(v), "dettaglio": dettaglio,
+                      "scadenza": v["data_scadenza"].strftime("%d-%m-%Y")})
     return righe
 
 
 def _raccogli_qualifiche(oggi, limite):
-    """Qualifiche / abilitazioni con data_scadenza nella finestra [oggi, limite].
-
-    Coerente con visite/contratti: solo le scadenze *future* nei prossimi N giorni
-    (le già scadute sono gestite dallo scadenzario e dalla home "Cose da gestire").
-    """
-    from anagrafica.models import DipendenteQualifica
-
-    qs = (
-        DipendenteQualifica.objects
-        .filter(data_scadenza__isnull=False, data_scadenza__gte=oggi, data_scadenza__lte=limite)
-        .values("legacy_anagrafica_id", "data_scadenza", "tipo__nome")
-        .order_by("data_scadenza")
-    )
-    rows = list(qs)
-    nomi = _nominativi([r["legacy_anagrafica_id"] for r in rows])
+    """Qualifiche / abilitazioni correnti con scadenza nella finestra [oggi, limite]
+    (le già scadute sono nello scadenzario e in «Cose da gestire»)."""
     return [
-        {
-            "dipendente": nomi.get(r["legacy_anagrafica_id"], f"#{r['legacy_anagrafica_id']}"),
-            "dettaglio": f"Qualifica — {r['tipo__nome'] or 'abilitazione'}",
-            "scadenza": r["data_scadenza"].strftime("%d-%m-%Y"),
-        }
-        for r in rows
+        {"dipendente": _nome_voce(v), "dettaglio": f"Qualifica — {v['tipo_nome'] or 'abilitazione'}",
+         "scadenza": v["data_scadenza"].strftime("%d-%m-%Y")}
+        for v in _voci_scadenzario(oggi, limite, "qualifica")
     ]
 
 
