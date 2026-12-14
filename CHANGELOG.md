@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Anagrafica: menu riallineato (Organizzazione, Formazione + Qualifiche, Salute e sicurezza)
+
+- `anagrafica/migrations/0318_menu_riallineamento.py` (dati, voci riconosciute dalla pagina): Organizzazione = Struttura (con Mansionario) + Reparti e costi, clic sul nome → Panoramica, via il doppione «Skill Matrix»; Competenze diventa «Formazione» (Richieste e percorsi, Pianificazione, Corsi) e nasce «Qualifiche» (Qualifiche e certificati, Abilitazioni macchina, Processi MOD.128), via il doppione «Richieste di formazione»; Salute e sicurezza in tre colonne (Panoramica, Sorveglianza sanitaria, Mansioni e conformità); eliminati i pilastri vuoti e spenti.
+- Guide con i percorsi nuovi: `core/guide_moduli/contenuti/anagrafica.py`, `anagrafica/guida_mpq_configurazione.py`, `templates/anagrafica/pages/formazione_guida.html`, `scheda_professionale.html`. Test aggiornati: `tests_subnav_due_livelli`, `tests_richieste`, `tests_sessioni`, `tests_skillmatrix_ui`, `tests_skillmatrix_scadenze`, `tests_skillmatrix_refresh`, `tests_mpq_ui`.
+
 ### SOC: «antivirus non attivo» diviso in tre controlli (blocco 1 dell'analisi)
 
 - `security/services/ciclo_vita_pc.py`: `epdr_ko` resta per la protezione spenta, in errore o senza licenza (alta); nuovi `epdr_motore` (motore non aggiornato, media, alert solo dopo 72 h: `EPDR_MOTORE_ORE`, prima vista in `SiteConfig` `ciclo_vita.epdr_motore.prima_vista`) e `epdr_silente` (non si collega, media, solo se Intune lo ha visto nelle ultime 24 h). Gli alert `epdr_ko` aperti per motore o PC muto si chiudono con la nota «Controllo diviso». Le ondate le raccoglie già il riepilogo del blocco 5. 30 gg: 51 alert alti → 17 attesi, alti → 4.

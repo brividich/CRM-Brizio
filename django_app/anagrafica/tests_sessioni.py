@@ -265,26 +265,16 @@ class PagineTests(_Scenario):
                                  {"modalita": "A", "registro_mod040": SimpleUploadedFile("x.exe", b"MZ")}, follow=True)
             self.assertContains(r, "PDF o un&#x27;immagine")
 
-    def test_voci_di_menu_in_organizzazione_e_formazione(self):
+    def test_voce_di_menu_in_formazione_con_le_richieste(self):
         from .models import SubnavLinkAnagrafica
 
-        voci = SubnavLinkAnagrafica.objects.filter(url_value="anagrafica:sessioni", is_active=True)
-        # Accanto a «Richieste» in Organizzazione e accanto alle edizioni dei corsi in Formazione.
-        posti = {(v.categoria_id, v.gruppo) for v in voci}
-        for vicina in ("anagrafica:richieste", "anagrafica:formazione_sessioni_list"):
-            accanto = SubnavLinkAnagrafica.objects.filter(url_value=vicina).first()
-            if accanto is not None:
-                self.assertIn((accanto.categoria_id, accanto.gruppo), posti)
-        self.assertTrue(voci.exists())
-        # In Organizzazione «Sessioni formative»; in Formazione «Richieste di formazione», accanto a «Sessioni» dei corsi.
-        etichette = {(v.categoria_id, v.gruppo): v.etichetta for v in voci}
+        # Dal 14/12/2026 (0318, scelta dell'utente) una voce sola: Formazione › Richieste e percorsi.
+        voci = list(SubnavLinkAnagrafica.objects.filter(url_value="anagrafica:sessioni", is_active=True))
+        self.assertEqual(len(voci), 1)
+        self.assertEqual((voci[0].etichetta, voci[0].gruppo), ("Sessioni formative", "Richieste e percorsi"))
         richieste = SubnavLinkAnagrafica.objects.filter(url_value="anagrafica:richieste").first()
-        corsi = SubnavLinkAnagrafica.objects.filter(url_value="anagrafica:formazione_sessioni_list").first()
         if richieste is not None:
-            self.assertEqual(etichette[(richieste.categoria_id, richieste.gruppo)], "Sessioni formative")
-        if corsi is not None:
-            self.assertEqual(etichette[(corsi.categoria_id, corsi.gruppo)], "Richieste di formazione")
-
+            self.assertEqual(richieste.categoria_id, voci[0].categoria_id)
 
     def test_da_fare_e_dashboard_mostrano_le_sessioni(self):
         richiesta = self._approvata()

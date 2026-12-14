@@ -210,17 +210,12 @@ class EmissioneFirmaTests(TestCase):
 
 
 class VoceOrganizzazioneTests(TestCase):
-    def test_skill_matrix_anche_in_organizzazione(self):
+    def test_skill_matrix_solo_in_qualifiche(self):
         from .models import SubnavLinkAnagrafica
 
-        mansionario = SubnavLinkAnagrafica.objects.filter(url_value="anagrafica:mansionario").first()
-        if mansionario is None:
+        # 29/11 era anche in Organizzazione; il 14/12/2026 (0318) l'utente ha scelto di togliere il doppione.
+        voci = list(SubnavLinkAnagrafica.objects.filter(url_value="anagrafica:skill_matrix_macchina"))
+        if not voci:
             self.skipTest("database senza menu")
-        voce = SubnavLinkAnagrafica.objects.get(url_value="anagrafica:skill_matrix_macchina",
-                                                categoria=mansionario.categoria)
-        self.assertEqual(voce.etichetta, "Skill Matrix")
-        self.assertEqual(voce.gruppo, mansionario.gruppo)
-        self.assertTrue(voce.is_active)
-        # la voce di Competenze resta
-        self.assertTrue(SubnavLinkAnagrafica.objects.filter(url_value="anagrafica:skill_matrix_macchina")
-                        .exclude(categoria=mansionario.categoria).exists())
+        self.assertEqual(len(voci), 1)
+        self.assertEqual((voci[0].categoria.nome, voci[0].gruppo), ("Qualifiche", "Abilitazioni macchina"))
