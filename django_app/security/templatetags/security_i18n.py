@@ -398,3 +398,17 @@ def metric_label(value):
         return METRIC_LABELS[text]
     human = text.replace("_", " ").strip()
     return human[:1].upper() + human[1:]
+
+
+@register.simple_tag
+def motivi_chiusura_elenco():
+    """Motivi di chiusura degli alert (codice → etichetta, esito, aiuto), per i moduli di chiusura."""
+    from security.services.alert_lifecycle import MOTIVI_CHIUSURA
+
+    return MOTIVI_CHIUSURA
+
+
+@register.filter
+def motivo_da_esito(esito):
+    """Motivo proposto per un esito dell'AI (risolto → si è sistemato da solo, ecc.)."""
+    return {"resolved": "rientrato", "not_relevant": "atteso", "accepted_risk": "rischio", "false_positive": "falso"}.get(esito, "")

@@ -286,10 +286,10 @@ class ViewTests(_Base):
     def test_close_as_not_relevant_requires_reason(self):
         _event, alert = self._alert_from_engine()
         url = reverse("security:alert_action", args=[alert.pk, "close"])
-        self.client.post(url, {"outcome": "not_relevant", "reason": ""})
+        self.client.post(url, {"outcome": "not_relevant", "reason": "Server di laboratorio"})  # senza motivo dell'elenco
         alert.refresh_from_db()
         self.assertNotEqual(alert.status, Status.CLOSED)
-        self.client.post(url, {"outcome": "not_relevant", "reason": "Server di laboratorio"})
+        self.client.post(url, {"motivo": "atteso", "reason": "Server di laboratorio"})
         alert.refresh_from_db()
         self.assertEqual(alert.status, Status.CLOSED)
         self.assertEqual(SecurityAlertDismissal.objects.get().kind, "not_relevant")
@@ -302,9 +302,14 @@ class ViewTests(_Base):
 
     def test_bulk_false_positive_requires_reason(self):
         _event, alert = self._alert_from_engine()
-        self.client.post(reverse("security:alerts_bulk"), {"alert_ids": [alert.pk], "action": "false_positive", "reason": ""})
+        # Dal 14/12/2026 il motivo è quello dell'elenco («Falso allarme»): la nota scritta non serve più.
+        self.client.post(reverse("security:alerts_bulk"), {"alert_ids": [alert.pk], "action": "close", "reason": ""})
         alert.refresh_from_db()
         self.assertNotEqual(alert.status, Status.FALSE_POSITIVE)
+        self.client.post(reverse("security:alerts_bulk"), {"alert_ids": [alert.pk], "action": "close", "motivo": "falso"})
+        alert.refresh_from_db()
+        self.assertEqual(alert.status, Status.FALSE_POSITIVE)
+        self.assertEqual(alert.motivo_chiusura, "falso")
 
     def test_suppressions_page_filters_and_revoke(self):
         self._dismiss(3)
@@ -391,3 +396,36 @@ class ImpronteControlliPortaleTests(_Base):
                               event_type="watchguard_alert_candidate", severity=Severity.HIGH)
         self.assertEqual(guardrail_reason(usb, severity=Severity.HIGH), "")
         self.assertIn("minaccia", guardrail_reason(malware, severity=Severity.HIGH))
+
+
+class MotivoChiusuraTests(_Base):
+    """Analisi SOC 14/12/2026, blocco 6: chiusura a mano solo con un motivo dell'elenco."""
+
+    def test_corretto_chiede_cosa_hai_fatto_e_lo_registra(self):
+        _event, alert = self._alert_from_engine()
+        url = reverse("security:alert_action", args=[alert.pk, "close"])
+        self.client.post(url, {"motivo": "corretto"})
+        alert.refresh_from_db()
+        self.assertNotEqual(alert.status, Status.CLOSED)
+        self.client.post(url, {"motivo": "corretto", "azione": "Riavvio del server"})
+        alert.refresh_from_db()
+        self.assertEqual((alert.status, alert.motivo_chiusura), (Status.CLOSED, "corretto"))
+        self.assertIn("Riavvio del server", alert.status_reason)
+        log = alert.action_logs.filter(action="close").latest("created_at")
+        self.assertEqual((log.details["motivo"], log.details["azione"], log.details["outcome"]), ("corretto", "Riavvio del server", "resolved"))
+
+    def test_chiamata_ajax_senza_motivo_risponde_400_json(self):
+        _event, alert = self._alert_from_engine()
+        r = self.client.post(reverse("security:alert_action", args=[alert.pk, "close"]), {},
+                             HTTP_X_REQUESTED_WITH="XMLHttpRequest")
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("Scegli perché", r.json()["error"])
+
+    def test_riapertura_toglie_il_motivo(self):
+        _event, alert = self._alert_from_engine()
+        self.client.post(reverse("security:alert_action", args=[alert.pk, "close"]), {"motivo": "spento"})
+        alert.refresh_from_db()
+        self.assertEqual(alert.motivo_chiusura, "spento")
+        reopen_alert(alert, actor="analista", reason="Riacceso", user=self.user)
+        alert.refresh_from_db()
+        self.assertEqual(alert.motivo_chiusura, "")

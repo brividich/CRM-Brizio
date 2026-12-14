@@ -58,7 +58,7 @@ def prendi_in_carico(alerts, user):
     return fatti
 
 
-def chiudi(alerts, *, esito, motivo, user):
+def chiudi(alerts, *, esito, motivo, user, perche=""):
     """Chiude gli alert a nome della persona; i ticket di backup rimasti senza alert aperti si risolvono.
 
     Un'azione conta una volta sola per la soppressione appresa (stesso ``batch``).
@@ -74,7 +74,7 @@ def chiudi(alerts, *, esito, motivo, user):
     fatti = 0
     for alert in alerts:
         if alert.status in ACTIVE_ALERT_STATUSES:
-            _chiudi_uno(alert, esito, actor, motivo, batch, user)
+            _chiudi_uno(alert, esito, actor, motivo, batch, user, perche)
             fatti += 1
     return fatti
 

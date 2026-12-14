@@ -18,8 +18,8 @@
     <input type="hidden" name="kind" value="{{ kind }}"><input type="hidden" name="nome" value="{{ nome }}"><input type="hidden" name="giorni" value="{{ giorni }}">
     <input type="hidden" name="{% if kind == 'job' %}jobs{% else %}devices{% endif %}" value="{{ nome }}">
     <input type="hidden" name="action" value="close">
-    <select name="esito" aria-label="Come chiudere">{% for value, label in esiti %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select>
-    <input type="text" name="motivo" placeholder="Motivo (resta su ogni alert)" aria-label="Motivo" required>
+    {% include "security/partials/perche_chiusura_select.html" with scelto="" %}
+    <input type="text" name="motivo" maxlength="500" placeholder="Cosa hai fatto o perché (obbligatorio per Corretto e Rischio accettato)" aria-label="Nota di chiusura">
     <button type="submit" class="sec-button sec-button-primary" data-busy-label="Chiusura…">Chiudi {% if alerts|length == 1 %}l'alert{% else %}i {{ alerts|length }} alert{% endif %}</button>
   </form>
   {% if kind == "pc" and jobs|length > 1 %}<p class="sec-muted sec-small">Gli alert sono dei job {{ jobs|join:", " }}: un job condiviso vale per tutti i suoi dispositivi.</p>{% endif %}

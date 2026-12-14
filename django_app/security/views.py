@@ -3,7 +3,7 @@ from pathlib import Path
 from django.contrib import messages
 from django.contrib.auth.views import redirect_to_login
 from django.db.models import Count, Q
-from django.http import Http404, HttpResponseBadRequest, HttpResponseForbidden
+from django.http import Http404, HttpResponseBadRequest, HttpResponseForbidden, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -45,6 +45,8 @@ from .models import (
 )
 from .permissions import can_view_security_center
 from .services.alert_lifecycle import (
+    chiudi_con_motivo,
+    valida_motivo,
     ACTIVE_ALERT_STATUSES,
     CLOSE_OUTCOMES,
     TransizioneNonAmmessa,
@@ -439,19 +441,21 @@ def alert_gruppo_chiudi(request):
 
     if not can_view_security_center(request.user):
         return _security_center_denied(request)
-    motivo = request.POST.get("motivo", "").strip()[:500]
-    esito = request.POST.get("esito", "")
+    from security.services.alert_lifecycle import MOTIVI_CHIUSURA, leggi_perche
+
+    perche = request.POST.get("perche", "")
+    esito, motivo, errore = leggi_perche(perche, request.POST.get("motivo", ""))
     chiave = request.POST.get("chiave", "").strip()
     tipo = request.POST.get("tipo", "").strip()
     max_pk = request.POST.get("max_pk", "")
-    if not motivo:
-        messages.error(request, "Scrivi il motivo: resta su ogni alert chiuso.")
-    elif esito not in dict(alert_gruppi.ESITI) or not max_pk.isdigit() or not (chiave or tipo):
+    if errore:
+        messages.error(request, errore)
+    elif not max_pk.isdigit() or not (chiave or tipo):
         messages.error(request, "Richiesta non valida.")
     else:
-        fatti = alert_gruppi.chiudi(esito=esito, motivo=motivo, max_pk=int(max_pk), user=request.user, chiave=chiave, tipo=tipo)
+        fatti = alert_gruppi.chiudi(esito=esito, motivo=motivo, max_pk=int(max_pk), user=request.user, chiave=chiave, tipo=tipo, perche=perche)
         if fatti:
-            messages.success(request, f"{fatti} alert chius{'o' if fatti == 1 else 'i'} come «{dict(alert_gruppi.ESITI)[esito]}».")
+            messages.success(request, f"{fatti} alert chius{'o' if fatti == 1 else 'i'}: «{MOTIVI_CHIUSURA[perche][0]}».")
         else:
             messages.info(request, "Nessun alert da chiudere: erano già stati gestiti.")
     return redirect("security:alert_proposte")
@@ -567,10 +571,12 @@ def alert_action(request, pk, action):
     action = "false_positive" if action == "false-positive" else action
     actor = request.user.username if request.user.is_authenticated else "ui"
     reason = request.POST.get("reason", "").strip()
-    outcome = request.POST.get("outcome", "resolved")
+    motivo = request.POST.get("motivo", "").strip()
+    azione = request.POST.get("azione", "").strip()
     handlers = {
         "acknowledge": lambda: acknowledge_alert(alert, actor=actor, reason=reason),
-        "close": lambda: close_alert(alert, actor=actor, reason=reason, outcome=outcome, user=request.user),
+        # Chiusura a mano solo con un motivo dell'elenco (blocco 6 dell'analisi SOC): l'esito viene dal motivo.
+        "close": lambda: chiudi_con_motivo(alert, motivo, actor=actor, azione=azione, nota=reason, user=request.user),
         "false_positive": lambda: mark_false_positive(alert, actor=actor, reason=reason, user=request.user),
         "mute": lambda: mute_alert(alert, actor=actor, reason=reason, user=request.user),
         "snooze": lambda: snooze_alert(alert, _parse_snooze_until(request.POST.get("snooze_until")), actor=actor, reason=reason),
@@ -581,12 +587,17 @@ def alert_action(request, pk, action):
         return redirect("security:alert_detail", pk=alert.pk)
     # Le disattivazioni (falso positivo, non rilevante, rischio accettato, silenzia) chiedono
     # un motivo: alimentano la soppressione appresa e restano nella timeline.
-    is_dismissal = action in {"false_positive", "mute"} or (action == "close" and outcome in {"not_relevant", "accepted_risk"})
+    is_dismissal = action in {"false_positive", "mute"}
+    error = valida_motivo(motivo, azione, reason) if action == "close" else ""
     if is_dismissal and not reason:
         error = "Scrivi il motivo: serve a chi rilegge l'alert e alla soppressione appresa."
+    if error:
+        if request.headers.get("Accept", "").startswith("application/json") or request.headers.get("X-Requested-With") == "XMLHttpRequest":
+            return JsonResponse({"ok": False, "error": error}, status=400)
         if request.headers.get("HX-Request"):
             context = _alert_lifecycle_context(alert)
-            context.update({"alert": alert, "action_error": error})
+            # Il modulo torna con le scelte fatte: si corregge solo quello che manca.
+            context.update({"alert": alert, "action_error": error, "scelto": motivo, "nota": reason, "azione": azione})
             return render(request, "security/partials/alert_lifecycle_panel.html", context)
         messages.error(request, error)
         return redirect("security:alert_detail", pk=alert.pk)

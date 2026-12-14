@@ -80,5 +80,5 @@ class EstendiTests(TestCase):
             alert.refresh_from_db()
             self.assertEqual(alert.status, Status.CLOSED)
         r = self.client.get(back)
-        self.assertContains(r, 'value="accepted_risk"')
+        self.assertContains(r, 'value="rischio"')  # dal 14/12/2026 è un motivo di «Chiudi»
         self.assertContains(r, 'name="snooze_until"')

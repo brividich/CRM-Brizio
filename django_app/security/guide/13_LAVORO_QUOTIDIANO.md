@@ -98,13 +98,11 @@ Più in basso: il ticket collegato, la timeline di tutto ciò che è successo al
 | --- | --- |
 | Prendi in carico | Te ne occupi tu: nell'alert resta scritto chi l'ha preso in carico |
 | Posticipa (in coda: **Rimanda fino al…**) | Non si può fare nulla adesso: l'alert torna da gestire alla data scelta. Dalla coda si rimandano più alert insieme fino al giorno scelto |
-| Chiudi con esito «Risolto» | Il problema era vero ed è stato sistemato |
-| Chiudi con esito «Non rilevante» o «Rischio accettato» | Il problema c'è ma non va gestito, con il motivo |
-| Falso positivo | Non era un problema |
+| Chiudi | Si sceglie **perché**, con un clic: **Corretto** (si scrive cosa si è fatto), **Si è sistemato da solo**, **Normale, è voluto**, **Rischio accettato** (si scrive perché), **Falso allarme**, **Doppione**, **PC spento o fuori rete**. L'esito (risolto, non rilevante, rischio accettato, falso positivo) lo ricava il portale. Senza motivo l'alert non si chiude, anche in blocco: in Proposte AI, nel pannello dei backup e in «Chiudi insieme» lo stesso elenco è nella tendina «Perché lo chiudi?» |
 | Silenzia | Rumore noto su questo alert |
 | Riapri | Un alert chiuso va ripreso in mano |
 
-Falso positivo, «Non rilevante», «Rischio accettato» e Silenzia chiedono un motivo e contano per la **soppressione appresa**: dopo tre volte lo stesso alert non viene più aperto. Vedi il capitolo [Automatismi e vulnerabilità](/soc/docs/12-automatismi-e-vulnerabilita/#soppressione-appresa). Le differenze tra gli stati sono spiegate in [Ciclo di vita degli alert](/soc/docs/07-alert-lifecycle/).
+Falso allarme, Normale, Doppione, PC spento, Rischio accettato e Silenzia contano per la **soppressione appresa**: dopo tre volte lo stesso alert non viene più aperto. Vedi il capitolo [Automatismi e vulnerabilità](/soc/docs/12-automatismi-e-vulnerabilita/#soppressione-appresa). Le differenze tra gli stati sono spiegate in [Ciclo di vita degli alert](/soc/docs/07-alert-lifecycle/).
 
 ## Proposte di chiusura dell'AI
 

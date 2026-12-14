@@ -40,13 +40,13 @@ class BackupAzioniTests(TestCase):
 
     def test_close_needs_reason_then_closes_only_selected_jobs(self):
         url = reverse("security:backup_bulk_case")
-        self.client.post(url, {"jobs": ["BCK-PC-1", "BCK-PC-2"], "action": "close", "esito": "resolved"})
+        self.client.post(url, {"jobs": ["BCK-PC-1", "BCK-PC-2"], "action": "close", "perche": "corretto"})
         self.assertEqual(SecurityAlert.objects.filter(status=Status.OPEN).count(), 3)
-        self.client.post(url, {"jobs": ["BCK-PC-1", "BCK-PC-2"], "action": "close", "esito": "resolved", "motivo": "Job rifatti a mano"})
+        self.client.post(url, {"jobs": ["BCK-PC-1", "BCK-PC-2"], "action": "close", "perche": "corretto", "motivo": "Job rifatti a mano"})
         self.assertEqual(set(SecurityAlert.objects.filter(status=Status.OPEN).values_list("pk", flat=True)), {self.altro.pk})
 
     def test_close_from_pc_selection_uses_the_pc_jobs(self):
-        self.client.post(reverse("security:backup_bulk_case"), {"devices": ["PC-1"], "action": "close", "esito": "not_relevant", "motivo": "PC dismesso"})
+        self.client.post(reverse("security:backup_bulk_case"), {"devices": ["PC-1"], "action": "close", "perche": "atteso", "motivo": "PC dismesso"})
         self.a1.refresh_from_db()
         self.a2.refresh_from_db()
         self.assertNotEqual(self.a1.status, Status.OPEN)
@@ -69,9 +69,9 @@ class BackupAzioniTests(TestCase):
         self.assertContains(preview, "Alert di backup aperti")
         self.assertContains(preview, "PC-1")
         response = self.client.post(reverse("security:backup_pannello_azione"), {
-            "kind": "job", "nome": "BCK-PC-1", "jobs": "BCK-PC-1", "action": "close", "esito": "resolved", "motivo": "Rifatto",
+            "kind": "job", "nome": "BCK-PC-1", "jobs": "BCK-PC-1", "action": "close", "perche": "corretto", "motivo": "Rifatto",
         }, HTTP_HX_REQUEST="true")
-        self.assertContains(response, "1 alert chiuso come «Risolto».")
+        self.assertContains(response, "1 alert chiuso come «Corretto».")
         self.assertContains(response, "Nessun alert di backup aperto.")
         self.a1.refresh_from_db()
         self.assertNotEqual(self.a1.status, Status.OPEN)
@@ -84,8 +84,8 @@ class BackupAzioniTests(TestCase):
 
     def test_drawer_close_error_keeps_alerts_open(self):
         response = self.client.post(reverse("security:backup_pannello_azione"), {
-            "kind": "pc", "nome": "PC-2", "devices": "PC-2", "action": "close", "esito": "resolved", "motivo": "",
+            "kind": "pc", "nome": "PC-2", "devices": "PC-2", "action": "close", "perche": "corretto", "motivo": "",
         }, HTTP_HX_REQUEST="true")
-        self.assertContains(response, "Scrivi il motivo")
+        self.assertContains(response, "Scrivi cosa hai fatto")
         self.a2.refresh_from_db()
         self.assertEqual(self.a2.status, Status.OPEN)
