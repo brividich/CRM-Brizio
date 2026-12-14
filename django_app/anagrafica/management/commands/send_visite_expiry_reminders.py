@@ -4,6 +4,10 @@ Pattern speculare a ``dpi/management/commands/send_dpi_expiry_reminders.py``.
 Per ogni dipendente attivo calcola lo stato delle visite richieste in base
 ai ruoli operativi assegnati (``anagrafica.services.visite.stato_visite``)
 e produce un digest email per i responsabili + notifica al dipendente.
+
+Dal 14/12/2026 (``anagrafica.services.promemoria_scadenze``): nomi veri con link alla scheda,
+campanella del dipendente verso «La mia scheda» (non più l'elenco HR che non può aprire), mail
+all'HR il lunedì o quando una visita è a un giorno di promemoria (``--sempre`` per forzarla).
 """
 
 from __future__ import annotations
@@ -64,6 +68,8 @@ class Command(BaseCommand):
             "--recipients", nargs="*",
             help="Email destinatari (sovrascrive SiteConfig/ADMINS).",
         )
+        parser.add_argument("--sempre", action="store_true",
+                            help="Manda la mail anche se oggi non è lunedì e nessuna visita è a un giorno di promemoria.")
         parser.add_argument("--dry-run", action="store_true", help="Stampa senza inviare email.")
 
     def handle(self, *args, **options):
@@ -104,6 +110,13 @@ class Command(BaseCommand):
             self.stdout.write("Nessuna visita medica scaduta o in scadenza.")
             return
 
+        from anagrafica.services import promemoria_scadenze as ps
+
+        nomi = ps.nomi({lid for lid, _r in scadute + in_scadenza})
+
+        def _nome(lid):
+            return nomi.get(lid, f"#{lid}")
+
         lines = [
             f"NOVICROM HUB - Promemoria visite mediche del {today:%d-%m-%Y}",
             "=" * 60,
@@ -117,9 +130,9 @@ class Command(BaseCommand):
                 scad = row["data_scadenza"]
                 days_over = (today - scad).days if scad else 0
                 lines.append(
-                    f"  [{days_over}gg] dipendente #{legacy_id} - {tipo.nome}"
+                    f"  [{days_over}gg] {_nome(legacy_id)} - {tipo.nome}"
                     f" - scaduta il {scad:%d-%m-%Y}" if scad else
-                    f"  dipendente #{legacy_id} - {tipo.nome} - scaduta"
+                    f"  {_nome(legacy_id)} - {tipo.nome} - scaduta"
                 )
                 if not dry_run and scad and giorno_di_promemoria((scad - today).days, days):
                     invia_notifica(
@@ -127,7 +140,7 @@ class Command(BaseCommand):
                         "visita_scadenza",
                         f"Visita medica scaduta: {tipo.nome}"
                         + (f" dal {scad:%d-%m-%Y}." if scad else "."),
-                        "/anagrafica/dipendenti/",
+                        ps.URL_MIA_SCHEDA,
                     )
             lines.append("")
 
@@ -138,7 +151,7 @@ class Command(BaseCommand):
                 scad = row["data_scadenza"]
                 days_left = row.get("giorni_a_scadenza") or 0
                 lines.append(
-                    f"  [{days_left}gg] dipendente #{legacy_id} - {tipo.nome}"
+                    f"  [{days_left}gg] {_nome(legacy_id)} - {tipo.nome}"
                     f" - scadenza {scad:%d-%m-%Y}"
                 )
                 if not dry_run and giorno_di_promemoria(days_left, days):
@@ -146,9 +159,16 @@ class Command(BaseCommand):
                         utente_da_anagrafica(legacy_id),
                         "visita_scadenza",
                         f"Visita medica in scadenza tra {days_left} giorni: {tipo.nome}.",
-                        "/anagrafica/dipendenti/",
+                        ps.URL_MIA_SCHEDA,
                     )
             lines.append("")
+
+        giorni_voci = ([(r["data_scadenza"] - today).days for _l, r in scadute if r["data_scadenza"]]
+                       + [r.get("giorni_a_scadenza") for _l, r in in_scadenza])
+        if not dry_run and not options.get("sempre") and not ps.mail_hr_oggi(giorni_voci, days, today):
+            self.stdout.write("Mail non inviata oggi: nessuna visita a un giorno di promemoria (parte il lunedì"
+                              " con l'elenco completo). Notifiche ai dipendenti inviate.")
+            return
 
         body = "\n".join(lines)
         subject = (
@@ -169,8 +189,9 @@ class Command(BaseCommand):
             return
 
         scadute_cards = [{
-            "title": f"Dipendente #{legacy_id}",
+            "title": _nome(legacy_id),
             "subtitle": row["tipo"].nome,
+            "url": ps.url_persona(legacy_id, "visite-mediche"),
             "badge": scadenza_badge(
                 (today - row["data_scadenza"]).days if row["data_scadenza"] else None,
                 scaduto=True, label_scaduto="Scaduta"),
@@ -179,8 +200,9 @@ class Command(BaseCommand):
             "accent": "#dc2626",
         } for legacy_id, row in scadute]
         inscad_cards = [{
-            "title": f"Dipendente #{legacy_id}",
+            "title": _nome(legacy_id),
             "subtitle": row["tipo"].nome,
+            "url": ps.url_persona(legacy_id, "visite-mediche"),
             "badge": scadenza_badge(row.get("giorni_a_scadenza") or 0),
             "note": (f"Scadenza {row['data_scadenza']:%d-%m-%Y}"
                      if row["data_scadenza"] else ""),

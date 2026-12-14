@@ -38,6 +38,14 @@ MAIL_TASKS: dict[str, dict] = {
         "config_key": "training_reminder_emails",
         "label": "Reminder formazione obbligatoria in scadenza",
     },
+    "visite_mediche_digest": {
+        "config_key": "visite_mediche_digest_emails",
+        "label": "Digest mensile visite mediche (HR / medico competente)",
+    },
+    "formazione_audit_digest": {
+        "config_key": "formazione_audit_digest_emails",
+        "label": "Digest trimestrale formazione (audit ISO)",
+    },
     "elearning_reminders": {
         "config_key": "elearning_reminder_emails",
         "label": "Reminder micro-corsi e-learning",

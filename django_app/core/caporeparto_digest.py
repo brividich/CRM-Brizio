@@ -100,10 +100,13 @@ def capo_notification_email(capo_legacy_id: int) -> str:
         return ""
 
 
-def build_caporeparto_digest(capo_legacy_id: int) -> dict:
+def build_caporeparto_digest(capo_legacy_id: int, *, scadenze: list[dict] | None = None) -> dict:
     """Raccoglie DPI in attesa + incidenti aperti per un caporeparto.
 
-    Ritorna un dict serializzabile: ``{capo_legacy_id, email, reparti, dpi[], incidenti[], totale}``.
+    ``scadenze`` (14/12/2026): corsi obbligatori, visite e qualifiche del suo team scadute o in
+    scadenza, già scelte dal chiamante (``anagrafica.services.promemoria_scadenze.scadenze_team``).
+
+    Ritorna un dict serializzabile: ``{capo_legacy_id, email, reparti, dpi[], incidenti[], scadenze[], totale}``.
     Le liste contengono gli oggetti ORM (il command li formatta). Fail-safe per modulo.
     """
     reparti = reparto_names_for_capo(capo_legacy_id)
@@ -145,5 +148,6 @@ def build_caporeparto_digest(capo_legacy_id: int) -> dict:
         "reparti": reparti,
         "dpi": dpi_in_attesa,
         "incidenti": incidenti_aperti,
-        "totale": len(dpi_in_attesa) + len(incidenti_aperti),
+        "scadenze": list(scadenze or []),
+        "totale": len(dpi_in_attesa) + len(incidenti_aperti) + len(scadenze or []),
     }
