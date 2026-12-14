@@ -271,7 +271,11 @@
       method: "POST", body: new FormData(form), credentials: "same-origin",
       headers: { "X-CSRFToken": csrf(), "HX-Request": "true", "X-Requested-With": "XMLHttpRequest" }
     })
-      .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.text(); })
+      .then(function (r) {
+        if (r.ok) return r.text();
+        // 400 con {"error": "..."}: il server dice cosa manca (es. il motivo di chiusura); lo si mostra così com'è.
+        return r.json().catch(function () { return {}; }).then(function (d) { throw new Error(d && d.error ? d.error : ""); });
+      })
       .then(function (html) {
         if (target) { target.innerHTML = html; if (button) { button.disabled = false; if (button.dataset.label) button.textContent = button.dataset.label; } return; }
         changed = true;
@@ -279,9 +283,12 @@
         if (form.hasAttribute("data-drawer-replace")) { mostra(html); return; }
         return load(current ? current.getAttribute("data-preview") : form.getAttribute("data-reload"));
       })
-      .catch(function () {
+      .catch(function (err) {
         var box = target || drawerBody;
-        box.insertAdjacentHTML("afterbegin", '<p class="sec-action-result sec-error">Operazione non riuscita. Riprova dalla scheda completa.</p>');
+        var avviso = document.createElement("p");
+        avviso.className = "sec-action-result sec-error";
+        avviso.textContent = (err && err.message) || "Operazione non riuscita. Riprova dalla scheda completa.";
+        box.insertBefore(avviso, box.firstChild);
         if (button) button.disabled = false;
       });
   }

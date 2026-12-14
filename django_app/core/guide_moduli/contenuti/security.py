@@ -65,6 +65,8 @@ GUIDA = {
                     "Antivirus nel ciclo di vita dei PC: «non attivo» (protezione spenta, in errore, senza licenza) = alert alto; "
                     "«motore non aggiornato» = medio e solo dopo 72 ore; «PC acceso che non si collega» = medio e solo se Intune "
                     "lo ha visto nelle ultime 24 ore.",
+                    "Chiudere un alert: si sceglie perché con un clic (Corretto con cosa hai fatto, Si è sistemato da solo, Normale, "
+                    "Rischio accettato con il perché, Falso allarme, Doppione, PC spento o fuori rete); senza motivo non si chiude, anche in blocco.",
                     "Registro accessi nel SOC: criteri di audit = un alert per macchina e giorno (alto su DC/server, medio sui PC, "
                     "che si chiude da solo dopo 24 ore senza altri cambi; «instabile» con 3 giorni su 7); servizio installato = alert "
                     "solo su DC/server e se mai visto nel parco in 30 giorni; criteri del dominio = un alert unico con servizi, gruppi "

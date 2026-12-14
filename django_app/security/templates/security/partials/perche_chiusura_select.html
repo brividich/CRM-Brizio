@@ -1,0 +1,2 @@
+{% load security_i18n %}{% motivi_chiusura_elenco as motivi_chiusura %}{# Tendina dei motivi di chiusura per i moduli che chiudono più alert. Parametro: scelto. #}
+<select name="perche" required aria-label="Perché lo chiudi?"><option value="">Perché lo chiudi?</option>{% for codice, m in motivi_chiusura.items %}<option value="{{ codice }}"{% if codice == scelto %} selected{% endif %}>{{ m.0 }}</option>{% endfor %}</select>

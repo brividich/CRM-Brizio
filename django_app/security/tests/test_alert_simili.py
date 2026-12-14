@@ -104,12 +104,12 @@ class SimiliPannelloTests(_Base):
         a = self.cve_alert()
         b = self.cve_alert(host="PC-DEMO-02")
         url = reverse("security:alert_simili_chiudi", args=[a.pk])
-        r = self.client.post(url, {"criterio": "cve", "esito": "resolved", "motivo": "", "max_pk": b.pk}, HTTP_X_REQUESTED_WITH="XMLHttpRequest")
-        self.assertContains(r, "Scrivi il motivo")
+        r = self.client.post(url, {"criterio": "cve", "perche": "corretto", "motivo": "", "max_pk": b.pk}, HTTP_X_REQUESTED_WITH="XMLHttpRequest")
+        self.assertContains(r, "Scrivi cosa hai fatto")
         a.refresh_from_db()
         self.assertEqual(a.status, Status.NEW)
-        r = self.client.post(url, {"criterio": "cve", "esito": "resolved", "motivo": "Aggiornato", "max_pk": b.pk}, HTTP_X_REQUESTED_WITH="XMLHttpRequest")
-        self.assertContains(r, "2 alert chiusi come «Risolto»")
+        r = self.client.post(url, {"criterio": "cve", "perche": "corretto", "motivo": "Aggiornato", "max_pk": b.pk}, HTTP_X_REQUESTED_WITH="XMLHttpRequest")
+        self.assertContains(r, "2 alert chiusi come «Corretto»")
         self.assertNotContains(r, "Chiudi insieme")  # non più attivo
         for alert in (a, b):
             alert.refresh_from_db()
@@ -117,7 +117,7 @@ class SimiliPannelloTests(_Base):
 
     def test_chiusura_senza_ajax_torna_a_segnalazioni(self):
         a = self.cve_alert()
-        r = self.client.post(reverse("security:alert_simili_chiudi", args=[a.pk]), {"criterio": "cve", "esito": "false_positive", "motivo": "Non è installato", "max_pk": a.pk})
+        r = self.client.post(reverse("security:alert_simili_chiudi", args=[a.pk]), {"criterio": "cve", "perche": "falso", "motivo": "Non è installato", "max_pk": a.pk})
         self.assertRedirects(r, reverse("security:segnalazioni"), fetch_redirect_response=False)
         a.refresh_from_db()
         self.assertEqual(a.status, Status.FALSE_POSITIVE)
@@ -128,7 +128,7 @@ class SimiliPannelloTests(_Base):
         altro = get_user_model().objects.create(username="nessun_permesso")
         UserOnboarding.objects.create(user=altro, completed=True)
         self.client.force_login(altro)
-        r = self.client.post(reverse("security:alert_simili_chiudi", args=[a.pk]), {"criterio": "cve", "esito": "resolved", "motivo": "x"})
+        r = self.client.post(reverse("security:alert_simili_chiudi", args=[a.pk]), {"criterio": "cve", "perche": "corretto", "motivo": "x"})
         self.assertIn(r.status_code, (302, 403))
         a.refresh_from_db()
         self.assertEqual(a.status, Status.NEW)

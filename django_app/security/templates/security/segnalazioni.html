@@ -75,8 +75,6 @@
           <select name="action">
             <option value="acknowledge" data-kind="alert">Prendi in carico</option>
             <option value="close" data-kind="alert">Chiudi</option>
-            <option value="false_positive" data-kind="alert">Segna falso positivo</option>
-            <option value="accepted_risk" data-kind="alert">Accetta il rischio e chiudi</option>
             <option value="snooze" data-kind="alert">Rimanda fino al…</option>
             <option value="open_case" data-kind="alert">Apri un ticket con i selezionati</option>
             <option value="assign_me" data-kind="ticket">Assegna a me</option>
@@ -84,8 +82,10 @@
             <option value="owner_me" data-kind="incident">Diventa responsabile</option>
             <option value="status" data-kind="incident">Cambia stato</option>
           </select></label>
-        <label class="soc-selmenu-campo" data-show-for="acknowledge close false_positive accepted_risk snooze" data-kind="alert"><span>Motivo <em class="sec-muted">(obbligatorio per falso positivo e rischio accettato)</em></span>
-          <input type="text" name="reason" placeholder="Es. software installato dall'IT"></label>
+        <div class="soc-selmenu-campo" data-show-for="close" data-kind="alert">
+          {% include "security/partials/motivo_chiusura.html" with richiesto=False %}</div>
+        <label class="soc-selmenu-campo" data-show-for="acknowledge snooze" data-kind="alert"><span>Nota <em class="sec-muted">(facoltativa)</em></span>
+          <input type="text" name="reason" placeholder="Es. lo guardo domani"></label>
         <label class="soc-selmenu-campo" data-show-for="snooze" data-kind="alert"><span>Tornano in coda il</span>
           <input type="date" name="snooze_until"></label>
         <label class="soc-selmenu-campo" data-show-for="open_case" data-kind="alert"><span>Titolo del ticket <em class="sec-muted">(facoltativo)</em></span>
@@ -96,7 +96,7 @@
           <input type="text" name="reason"></label>
         <label class="soc-selmenu-campo" data-show-for="status" data-kind="incident"><span>Nuovo stato</span>
           <select name="status">{% for value, label in incident_stati %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></label>
-        <fieldset class="soc-selmenu-estendi" data-show-for="acknowledge close false_positive accepted_risk open_case" data-kind="alert">
+        <fieldset class="soc-selmenu-estendi" data-show-for="acknowledge close open_case" data-kind="alert">
           <legend>Applica anche a</legend>
           <label><input type="radio" name="includi" value="" checked> Solo i selezionati <span class="soc-selmenu-n" data-estendi-n="sel"></span></label>
           <label><input type="radio" name="includi" value="uguali"> Anche gli alert uguali <span class="soc-selmenu-n" data-estendi-n="uguali">…</span></label>

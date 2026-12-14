@@ -189,23 +189,20 @@ def alert_simili_chiudi(request, pk):
     from .services.alert_lifecycle import ACTIVE_ALERT_STATUSES
 
     alert = get_object_or_404(SecurityAlert.objects.select_related("source", "event", "event__asset"), pk=pk)
-    motivo = request.POST.get("motivo", "").strip()[:500]
-    esito = request.POST.get("esito", "")
+    from .services.alert_lifecycle import MOTIVI_CHIUSURA, leggi_perche
+
+    perche = request.POST.get("perche", "")
+    esito, motivo, errore = leggi_perche(perche, request.POST.get("motivo", ""))
     criterio = request.POST.get("criterio", "")
     max_pk = request.POST.get("max_pk", "")
-    errore = ""
-    if not motivo:
-        errore = "Scrivi il motivo: resta su ogni alert chiuso."
-    elif esito not in dict(alert_simili.ESITI):
-        errore = "Scegli come chiudere."
-    else:
+    if not errore:
         try:
             fatti = alert_simili.chiudi_simili(alert, criterio=criterio, esito=esito, motivo=motivo, user=request.user,
-                                               max_pk=int(max_pk) if max_pk.isdigit() else None)
+                                               max_pk=int(max_pk) if max_pk.isdigit() else None, perche=perche)
         except ValueError:
             errore = "Criterio non valido."
         else:
-            esito_label = dict(alert_simili.ESITI)[esito]
+            esito_label = MOTIVI_CHIUSURA[perche][0]
             messaggio = f"{fatti} alert chius{'o' if fatti == 1 else 'i'} come «{esito_label}»." if fatti else "Nessun alert da chiudere: erano già stati gestiti."
     if errore:
         if request.headers.get("HX-Request") or request.headers.get("X-Requested-With") == "XMLHttpRequest":
@@ -386,14 +383,14 @@ def _backup_alert_action(request, alerts):
     if action == "acknowledge":
         fatti = backup_azioni.prendi_in_carico(alerts, request.user)
         return (f"{fatti} alert pres{'o' if fatti == 1 else 'i'} in carico." if fatti else "Nessun alert nuovo da prendere in carico."), ""
-    esito = request.POST.get("esito", "")
-    motivo = request.POST.get("motivo", "").strip()[:500]
-    if esito not in dict(backup_azioni.ESITI):
-        return "", "Scegli come chiudere gli alert."
-    if not motivo:
-        return "", "Scrivi il motivo: resta su ogni alert chiuso."
-    fatti = backup_azioni.chiudi(alerts, esito=esito, motivo=motivo, user=request.user)
-    label = dict(backup_azioni.ESITI)[esito]
+    from .services.alert_lifecycle import MOTIVI_CHIUSURA, leggi_perche
+
+    perche = request.POST.get("perche", "")
+    esito, motivo, errore = leggi_perche(perche, request.POST.get("motivo", ""))
+    if errore:
+        return "", errore
+    fatti = backup_azioni.chiudi(alerts, esito=esito, motivo=motivo, user=request.user, perche=perche)
+    label = MOTIVI_CHIUSURA[perche][0]
     return (f"{fatti} alert chius{'o' if fatti == 1 else 'i'} come «{label}»." if fatti else "Nessun alert aperto da chiudere."), ""
 
 
