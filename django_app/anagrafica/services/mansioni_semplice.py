@@ -44,9 +44,11 @@ def vista_scelta(request) -> str:
 def _competenze(ids) -> dict[int, list[dict]]:
     out: dict[int, list[dict]] = {}
     for v in (VoceMacchinaCatalogo.objects.filter(mansione_id__in=ids, attiva=True)
-              .only("pk", "nome", "livello_minimo", "bloccante", "mansione_id").order_by("ordine", "pk")):
+              .only("pk", "nome", "livello_minimo", "bloccante", "mansione_id",
+                    "modalita_prevista", "ore_previste", "giorni_previsti", "tutor_proposto").order_by("ordine", "pk")):
         out.setdefault(v.mansione_id, []).append(
-            {"nome": v.nome, "livello": esplora_semplice.livello(v.livello_minimo), "bloccante": v.bloccante})
+            {"nome": v.nome, "livello": esplora_semplice.livello(v.livello_minimo), "bloccante": v.bloccante,
+             "percorso": v.percorso})
     return out
 
 

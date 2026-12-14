@@ -48,7 +48,7 @@
       <div class="es-tab-wrap es-s-scorre" data-fm-table-skip="1" data-mcards-off><table class="es-s-tab">
         <thead><tr><th>Competenza</th><th>Livello richiesto</th></tr></thead>
         <tbody>{% for c in semplice.competenze %}<tr{% if c.scelta %} class="is-scelta"{% endif %}>
-          <td><b>{{ c.nome }}</b>{% if c.bloccante %}<small>Bloccante: sotto il livello richiesto la persona non è abilitata</small>{% endif %}{% if c.requisito %}<small>Richiede: {{ c.requisito }}</small>{% endif %}</td>
+          <td><b>{{ c.nome }}</b>{% if c.bloccante %}<small>Bloccante: sotto il livello richiesto la persona non è abilitata</small>{% endif %}{% if c.requisito %}<small>Richiede: {{ c.requisito }}</small>{% endif %}{% if c.percorso %}<small>Percorso: {{ c.percorso }}</small>{% endif %}</td>
           <td>{% include "anagrafica/partials/_esplora_livello.html" with l=c.livello %}</td>
         </tr>{% endfor %}</tbody>
       </table></div>

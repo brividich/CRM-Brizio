@@ -9,6 +9,10 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Mansionario: percorso formativo nel riquadro «Competenze richieste»
+
+- Il percorso della competenza (modalità, ore, giorni, tutor) compare come riga piccola sotto il nome anche nel riquadro laterale dell'elenco Mansioni e in «Esplora la struttura» (`mansioni_semplice._competenze`, `esplora_semplice._competenze`, `_mansione_scheda.html`, `_esplora_semplice.html`); prima si vedeva solo nella pagina della mansione. Test: `tests_mansionario`.
+
 ### Sale riunioni: la disponibilità segue il calendario vero della sala
 - Segnalazione del 14/12/2026: la griglia delle sale non combaciava con Outlook. Confronto sul 15/12: Sala UT e Sala AMM uguali; in Sala infermeria il portale mostrava una visita delle 13:30 la cui prenotazione in Outlook non c'era più (cancellata o rifiutata): il portale non lo vedeva.
 - `tasks/services/sale.py`: quando Outlook risponde, una prenotazione del portale mandata in Outlook (incontro KICK-OFF, visita, giornata di formazione con evento) che nel calendario della sala non c'è più non occupa la sala; il messaggio sotto la griglia le conta. Le sale il cui calendario Outlook non si legge (errore per casella di `getSchedule`, prima scartato in silenzio e la sala sembrava libera) sono nominate nel messaggio. Nuova `ancora_in_outlook` (nel dubbio la prenotazione resta) usata da `conflitti_portale`, `reception/sale.py` (`verifica`, `blocchi_visite` con `organizzatore`) e `anagrafica/services/formazione_preparazione.py` (`blocchi_formazione`, controlli sala di Prepara sessione).
