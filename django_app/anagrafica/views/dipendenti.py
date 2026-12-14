@@ -2121,6 +2121,7 @@ def dipendente_detail(request, legacy_id: int):
         logger.warning("Scheda dipendente: qualifiche richieste non calcolabili", exc_info=True)
         _serve_q = None
     for q in qualifiche_dip:
+        q.blocco_attuale = q.blocco(oggi)  # («REVOCATA»|«SOSPESA», dal) o None
         q.non_richiesta = bool(_serve_q and (q.is_scaduta or q.in_scadenza)
                                and not _serve_q(q.legacy_anagrafica_id, q.tipo_id))
         q.motivo_nr = None
@@ -4354,6 +4355,75 @@ def dipendente_qualifica_non_rinnovare(request, legacy_id: int, q_id: int):
         messages.warning(request, f"La richiede ancora: {', '.join(ancora)}. Chiudi anche questo, "
                                   "altrimenti il ruolo resta assegnato senza la qualifica.")
     return redirect(f"{reverse('anagrafica:dipendente_detail', args=[legacy_id])}#qualifiche")
+
+
+@login_required
+@require_POST
+def dipendente_qualifica_stato(request, legacy_id: int, q_id: int):
+    """Sospendi / Revoca / Riattiva la qualifica corrente (14/12/2026). ACL: admin/HR.
+
+    - Sospesa: non vale da oggi (o dalla data scritta) fino a «Fino al» compreso o a «Riattiva»,
+      poi torna valida senza rifare il corso.
+    - Revocata: non vale più da oggi, definitivo; per riaverla serve un nuovo conseguimento.
+    Entrambe contano come «non valida» in conformità, abilitazioni, Skill Matrix e MOD.128 (avviso,
+    nessun blocco automatico). Motivo obbligatorio; tutto nel registro attività."""
+    from datetime import date as _date
+
+    from django.utils import timezone as _tz
+
+    torna = f"{reverse('anagrafica:dipendente_detail', args=[legacy_id])}#qualifiche"
+    if not (_helpers._is_anagrafica_admin(request) or _helpers._check_hr_permission(request)):
+        messages.error(request, "Permessi insufficienti per modificare la qualifica.")
+        return redirect(torna)
+    q = get_object_or_404(DipendenteQualifica.objects.select_related("tipo"), pk=q_id, legacy_anagrafica_id=legacy_id)
+    azione = request.POST.get("azione") or ""
+    chi = (request.user.get_full_name() or request.user.get_username())[:200]
+    oggi = _tz.localdate()
+
+    def _data(nome):
+        try:
+            return _date.fromisoformat((request.POST.get(nome) or "").strip())
+        except ValueError:
+            return None
+
+    if azione == "riattiva":
+        q.sospesa_dal = q.sospesa_fino_al = q.revocata_il = None
+        q.sospensione_motivo = q.sospensione_da = q.revoca_motivo = q.revoca_da = ""
+        msg = f"«{q.tipo.nome}» di nuovo valida (sospensione o revoca tolta)."
+    elif azione in ("sospendi", "revoca"):
+        motivo = (request.POST.get("motivo") or "").strip()[:255]
+        if not motivo:
+            messages.error(request, "Scrivi il motivo della sospensione o della revoca.")
+            return redirect(torna)
+        if azione == "sospendi":
+            dal = _data("dal") or oggi
+            fino = _data("fino_al")
+            if fino is not None and fino < dal:
+                messages.error(request, "«Fino al» non può essere prima dell'inizio della sospensione.")
+                return redirect(torna)
+            q.sospesa_dal, q.sospesa_fino_al, q.sospensione_motivo, q.sospensione_da = dal, fino, motivo, chi
+            msg = (f"«{q.tipo.nome}» sospesa dal {dal:%d/%m/%Y}"
+                   + (f" al {fino:%d/%m/%Y}" if fino else " fino a «Riattiva»") + ": non vale in questo periodo.")
+        else:
+            q.revocata_il, q.revoca_motivo, q.revoca_da = oggi, motivo, chi
+            msg = f"«{q.tipo.nome}» revocata: non vale più. Per riaverla registra un nuovo conseguimento."
+    else:
+        messages.error(request, "Azione non riconosciuta.")
+        return redirect(torna)
+    q.save(update_fields=["sospesa_dal", "sospesa_fino_al", "sospensione_motivo", "sospensione_da",
+                          "revocata_il", "revoca_motivo", "revoca_da"])
+    _helpers._audit_safe(request, f"qualifica_{azione}", "anagrafica", {
+        "qualifica_id": q.pk, "legacy_id": legacy_id, "tipo": q.tipo.nome,
+        "motivo": q.sospensione_motivo or q.revoca_motivo,
+        "dal": str(q.sospesa_dal or q.revocata_il or ""), "fino_al": str(q.sospesa_fino_al or "")})
+    messages.success(request, msg)
+    if azione != "riattiva":
+        from ..services.requisiti import qualifiche_richieste
+        ancora = (qualifiche_richieste([legacy_id]).get(legacy_id) or {}).get(q.tipo_id) or []
+        if ancora:
+            messages.warning(request, f"La richiede: {', '.join(ancora)}. Finché non è valida la persona risulta "
+                                      "non conforme lì (nessun blocco automatico).")
+    return redirect(torna)
 
 
 # ---------------------------------------------------------------------------

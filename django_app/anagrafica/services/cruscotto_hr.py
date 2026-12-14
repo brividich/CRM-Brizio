@@ -195,7 +195,7 @@ def calcola(
     serve = requisiti.qualifica_da_seguire(oggi, {q.legacy_anagrafica_id for q in correnti.values()})
     righe = []
     for (pid, _tipo), q in correnti.items():
-        tono = _tono_scadenza(q.data_scadenza, oggi)
+        tono = _tono_scadenza(q.scadenza_utile(oggi), oggi)  # revocata/sospesa = scaduta
         if tono and not serve(q.legacy_anagrafica_id, q.tipo_id):
             continue  # ruolo non più ricoperto (o mai richiesta): storico, non allarme
         if tono == "ko":
@@ -203,7 +203,7 @@ def calcola(
         elif tono == "warn":
             out.n_qualifiche_in_scadenza += 1
         if tono:
-            righe.append(Riga(pid, nomi[pid], q.tipo.nome, q.data_scadenza, tono, q.tipo_id))
+            righe.append(Riga(pid, nomi[pid], q.tipo.nome, q.scadenza_utile(oggi), tono, q.tipo_id))
     out.righe_qualifiche = _prime(righe)
 
     try:

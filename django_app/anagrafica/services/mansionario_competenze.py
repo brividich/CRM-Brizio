@@ -158,8 +158,10 @@ def _requisito_mancante(voce: VoceMacchinaCatalogo, legacy_id: int, oggi) -> str
         return f"corso «{voce.corso.titolo}»"
     if voce.qualifica_id:
         from ..models import DipendenteQualifica
-        valida = any(not q.is_scaduta for q in DipendenteQualifica.objects.filter(
-            legacy_anagrafica_id=legacy_id, tipo_id=voce.qualifica_id))
+        # La registrazione corrente (conseguita per ultima); revocata o sospesa non vale.
+        corrente = (DipendenteQualifica.objects.filter(legacy_anagrafica_id=legacy_id, tipo_id=voce.qualifica_id)
+                    .order_by("-data_conseguimento", "-pk").first())
+        valida = corrente is not None and not corrente.is_scaduta
         if not valida:
             return f"qualifica «{voce.qualifica.nome}»"
     if voce.processo_mpq_id:
@@ -198,12 +200,20 @@ class Requisiti:
             from .formazione_completamento import ids_con_completamento_valido_multi
             self.corsi_ok = ids_con_completamento_valido_multi(corsi, ids, oggi=self.oggi)
         if qualifiche:
-            self.qualifiche_ok = {
-                (lid, tid) for lid, tid, scad in DipendenteQualifica.objects.filter(
+            # Vale la registrazione corrente (conseguita per ultima) e la scadenza utile:
+            # revocata o sospesa non vale (``scadenza_utile_qualifica``).
+            from datetime import date as _date
+
+            from ..models import scadenza_utile_qualifica
+            correnti: dict = {}
+            for lid, tid, dc, pk, scad, sd, sf, rv in DipendenteQualifica.objects.filter(
                     legacy_anagrafica_id__in=ids, tipo_id__in=qualifiche,
-                ).values_list("legacy_anagrafica_id", "tipo_id", "data_scadenza")
-                if scad is None or scad >= self.oggi
-            }
+            ).values_list("legacy_anagrafica_id", "tipo_id", "data_conseguimento", "pk", "data_scadenza",
+                          "sospesa_dal", "sospesa_fino_al", "revocata_il"):
+                ordine = (dc or _date.min, pk)
+                if (lid, tid) not in correnti or ordine > correnti[(lid, tid)][0]:
+                    correnti[(lid, tid)] = (ordine, scadenza_utile_qualifica(scad, sd, sf, rv, self.oggi))
+            self.qualifiche_ok = {k for k, (_o, scad) in correnti.items() if scad is None or scad >= self.oggi}
         if processi:
             from .mpq_persone import qualificati
             self.mpq_ok = qualificati(ids, processi, oggi=self.oggi)

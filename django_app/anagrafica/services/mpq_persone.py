@@ -146,7 +146,8 @@ def _voce_qualifica(req, oggi, qualifiche):
     if q is None:
         return {"stato": "mancante", "scadenza": None, "ultima": None}
     ultima = q.data_conseguimento
-    scadenza = _prima(q.data_scadenza, req.scadenza_da(ultima))
+    # Revocata o sospesa = scaduta dal giorno prima del blocco (``scadenza_utile``).
+    scadenza = _prima(q.scadenza_utile(oggi), req.scadenza_da(ultima))
     return {"stato": _stato_da_scadenza(scadenza, oggi), "scadenza": scadenza, "ultima": ultima}
 
 
