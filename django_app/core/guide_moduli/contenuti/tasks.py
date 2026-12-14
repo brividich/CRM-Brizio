@@ -159,6 +159,14 @@ GUIDA = {
     ],
     "problemi": [
         {
+            "sintomo": "La disponibilità delle sale non combacia con il calendario Outlook",
+            "fare": [
+                "Con Outlook raggiungibile la griglia segue il calendario vero della sala: le prenotazioni del portale cancellate o rifiutate in Outlook non contano, e il messaggio sotto la griglia le conta.",
+                "Se il messaggio dice «Outlook non legge il calendario di …», controlla in Impostazioni → «Sale riunioni» che la casella della sala sia giusta e che il permesso Graph Calendars.ReadWrite sia concesso.",
+                "Una sala senza casella Microsoft 365 vale solo nel portale: Outlook non la conosce.",
+            ],
+        },
+        {
             "sintomo": "Una persona non vede un KICK-OFF",
             "fare": [
                 "Controlla che sia nel team della commessa, oppure convocata a un suo incontro.",

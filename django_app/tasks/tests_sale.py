@@ -132,6 +132,53 @@ class DisponibilitaTests(SaleBase):
         self.assertEqual(risposta["outlook"], "errore")
         self.assertTrue(any(s["blocchi"] for s in risposta["sale"]))
 
+    def test_prenotazione_sparita_da_outlook_non_occupa(self):
+        """Incontro mandato in Outlook ma cancellato/rifiutato: il calendario della sala comanda."""
+        self.incontro(outlook_event_id="EV1", outlook_organizer_email="pm@example.com")
+        with patch("core.outlook_calendar.graph_ready", return_value=True), \
+                patch("core.outlook_calendar.get_schedule", return_value={"sala.prova@example.com": []}):
+            risposta = self.client.get(self.url(data="2026-12-01"), HTTP_ACCEPT="application/json").json()
+        sala = next(s for s in risposta["sale"] if s["nome"] == "Sala Prova")
+        self.assertEqual(sala["blocchi"], [])
+        self.assertIn("non è più nel calendario Outlook", risposta["outlook_msg"])
+
+    def test_prenotazione_ancora_in_outlook_resta(self):
+        self.incontro(outlook_event_id="EV1", outlook_organizer_email="pm@example.com")
+        occupato = [{"start": datetime(2026, 12, 1, 10, 0), "end": datetime(2026, 12, 1, 11, 0), "status": "busy"}]
+        with patch("core.outlook_calendar.graph_ready", return_value=True), \
+                patch("core.outlook_calendar.get_schedule", return_value={"sala.prova@example.com": occupato}):
+            risposta = self.client.get(self.url(data="2026-12-01"), HTTP_ACCEPT="application/json").json()
+        sala = next(s for s in risposta["sale"] if s["nome"] == "Sala Prova")
+        self.assertEqual([(b["inizio"], b["fonte"]) for b in sala["blocchi"]], [("10:00", "portale")])
+        self.assertEqual(risposta["outlook_msg"], "")
+
+    def test_solo_portale_resta_anche_se_outlook_e_libero(self):
+        self.incontro()
+        with patch("core.outlook_calendar.graph_ready", return_value=True), \
+                patch("core.outlook_calendar.get_schedule", return_value={"sala.prova@example.com": []}):
+            risposta = self.client.get(self.url(data="2026-12-01"), HTTP_ACCEPT="application/json").json()
+        sala = next(s for s in risposta["sale"] if s["nome"] == "Sala Prova")
+        self.assertEqual(len(sala["blocchi"]), 1)
+
+    def test_sala_non_letta_da_outlook_si_dice(self):
+        self.incontro(outlook_event_id="EV1", outlook_organizer_email="pm@example.com")
+        with patch("core.outlook_calendar.graph_ready", return_value=True), \
+                patch("core.outlook_calendar.get_schedule", return_value={}):
+            risposta = self.client.get(self.url(data="2026-12-01"), HTTP_ACCEPT="application/json").json()
+        sala = next(s for s in risposta["sale"] if s["nome"] == "Sala Prova")
+        self.assertEqual(len(sala["blocchi"]), 1)
+        self.assertIn("Outlook non legge il calendario di Sala Prova", risposta["outlook_msg"])
+
+    def test_conflitti_ignora_incontro_sparito_da_outlook(self):
+        self.incontro(outlook_event_id="EV1", outlook_organizer_email="pm@example.com")
+        nuovo = self.incontro(ora=time(10, 30))
+        with patch("core.outlook_calendar.graph_ready", return_value=True), \
+                patch("core.outlook_calendar.get_schedule", return_value={"sala.prova@example.com": []}):
+            self.assertEqual(svc.conflitti_portale(nuovo), [])
+        with patch("core.outlook_calendar.graph_ready", return_value=True), \
+                patch("core.outlook_calendar.get_schedule", side_effect=RuntimeError("giù")):
+            self.assertTrue(svc.conflitti_portale(nuovo))
+
     def test_data_non_valida(self):
         self.assertEqual(self.client.get(self.url(data="x"), HTTP_ACCEPT="application/json").status_code, 400)
 

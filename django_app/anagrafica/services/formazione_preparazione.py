@@ -152,17 +152,22 @@ def _sala_altri_moduli(giorno: date, sala_id: int) -> list[tuple[tuple[datetime,
     """Incontri KICK-OFF e visite della reception nella stessa sala."""
     righe = []
     try:
-        from tasks.services.sale import finestra_incontro, incontri_in_sala
+        from tasks.services.sale import ancora_in_outlook, finestra_incontro, incontri_in_sala
         for m in incontri_in_sala(giorno).filter(sala_id=sala_id):
             f = finestra_incontro(m)
-            if f:
+            # Cancellato o rifiutato in Outlook: la sala è libera.
+            if f and (not m.outlook_event_id or ancora_in_outlook(m.sala, f, m.outlook_organizer_email)):
                 righe.append((f, f"un incontro KICK-OFF ({m.project.name})"))
     except Exception:  # noqa: BLE001
         logger.warning("Prepara sessione: incontri KICK-OFF non letti", exc_info=True)
     try:
         from reception.sale import blocchi_visite
+        from tasks.models import MeetingRoom
+        from tasks.services.sale import ancora_in_outlook
+        sala = MeetingRoom.objects.filter(pk=sala_id).first()
         for b in blocchi_visite(giorno):
-            if b["sala_id"] == sala_id:
+            if b["sala_id"] == sala_id and (
+                    not b["organizzatore"] or ancora_in_outlook(sala, (b["inizio"], b["fine"]), b["organizzatore"])):
                 righe.append(((b["inizio"], b["fine"]), "una visita ospiti"))
     except Exception:  # noqa: BLE001
         logger.warning("Prepara sessione: visite reception non lette", exc_info=True)
@@ -170,7 +175,8 @@ def _sala_altri_moduli(giorno: date, sala_id: int) -> list[tuple[tuple[datetime,
 
 
 def blocchi_formazione(giorno: date, *, escludi_sessione_id=None) -> list[dict]:
-    """``{sala_id, inizio, fine, titolo}`` delle giornate di formazione con sala."""
+    """``{sala_id, inizio, fine, titolo, organizzatore}`` delle giornate di formazione con sala.
+    ``organizzatore``: il calendario Outlook dell'evento, vuoto se la sala non è in Outlook."""
     qs = (
         TrainingLesson.objects.filter(data=giorno, sessione__sala__isnull=False)
         .exclude(sessione__stato="ANNULLATA").select_related("sessione", "sessione__corso")
@@ -180,7 +186,8 @@ def blocchi_formazione(giorno: date, *, escludi_sessione_id=None) -> list[dict]:
     return [
         {"sala_id": lz.sessione.sala_id, "inizio": _finestra(giorno, lz.ora_inizio, lz.ora_fine)[0],
          "fine": _finestra(giorno, lz.ora_inizio, lz.ora_fine)[1],
-         "titolo": f"Formazione · {lz.sessione.corso.titolo}"[:120]}
+         "titolo": f"Formazione · {lz.sessione.corso.titolo}"[:120],
+         "organizzatore": lz.outlook_organizer_email if lz.outlook_event_id else ""}
         for lz in qs
     ]
 
