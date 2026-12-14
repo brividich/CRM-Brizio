@@ -49,18 +49,20 @@
 </nav>
 
 <h2 class="rc-sez">Prova a secco</h2>
-{% if prova.totale %}
+{% if prova.totale or prova.contatore %}
   <table class="hub-tabella-densa rc-prova">
     <tbody>
       {% for nome, n in prova.per_campo %}<tr><td>{{ nome }}</td><td class="hub-num"><strong>{{ n }}</strong></td></tr>{% endfor %}
-      <tr><td>Edizioni e corsi toccati</td><td class="hub-num"><strong>{{ prova.edizioni }}</strong> e <strong>{{ prova.corsi }}</strong></td></tr>
+      {% if prova.totale %}<tr><td>Edizioni e corsi toccati</td><td class="hub-num"><strong>{{ prova.edizioni }}</strong> e <strong>{{ prova.corsi }}</strong></td></tr>{% endif %}
+      {% if prova.contatore %}<tr><td>Prossimo codice corso libero <small class="fmd-muted">oggi il portale darebbe {{ prova.contatore.anno|stringformat:"d"|slice:"2:" }}{{ prova.contatore.da|add:1|stringformat:"03d" }}, già usato nel registro</small></td><td class="hub-num">dopo il <strong>{{ prova.contatore.anno|stringformat:"d"|slice:"2:" }}{{ prova.contatore.a|stringformat:"03d" }}</strong></td></tr>{% endif %}
     </tbody>
   </table>
   <details class="hub-nota"><summary>Cosa succede premendo «Applica»</summary>
-    <p>Prima una foto ripristinabile delle edizioni e dei corsi toccati. Poi si scrivono solo i casi certi: il docente dove manca, «presso ente esterno» sulle edizioni chiuse segnate in sede, la data di fine quando nessuna giornata e nessun completamento resta fuori, «Completata» sulle edizioni chiuse nel registro senza iscritti in attesa di esito, le ore arrotondate o a zero. Niente viene creato o cancellato; una riga cambiata nel frattempo si salta.</p>
+    <p>Prima una foto ripristinabile delle edizioni e dei corsi toccati. I codici: l'edizione che nel registro ha un numero suo lo prende come codice edizione (il corso resta lo stesso); il corso registrato con un numero diverso prende quello del registro, anche sui completamenti e quindi sugli attestati. Il codice di prima resta visibile come «ex …» e si può cercare.</p>
+    <p> Poi si scrivono solo i casi certi: il docente dove manca, «presso ente esterno» sulle edizioni chiuse segnate in sede, la data di fine quando nessuna giornata e nessun completamento resta fuori, «Completata» sulle edizioni chiuse nel registro senza iscritti in attesa di esito, le ore arrotondate o a zero. Niente viene creato o cancellato; una riga cambiata nel frattempo si salta.</p>
   </details>
   <form method="post" class="hub-filtri">{% csrf_token %}<input type="hidden" name="confronto" value="{{ conf.pk }}">
-    <button class="hub-btn hub-btn--primario" name="azione" value="applica" type="submit" data-hub-confirm="Scrivere nel portale i {{ prova.totale }} valori certi del registro ({{ prova.edizioni }} edizioni, {{ prova.corsi }} corsi)? Prima si salva la foto.">Applica i {{ prova.totale }} casi certi (foto prima)</button>
+    <button class="hub-btn hub-btn--primario" name="azione" value="applica" type="submit" data-hub-confirm="Scrivere nel portale i {{ prova.totale }} valori certi del registro ({{ prova.edizioni }} edizioni, {{ prova.corsi }} corsi)? Prima si salva la foto.">{% if prova.totale %}Applica i {{ prova.totale }} casi certi (foto prima){% else %}Sposta avanti il contatore dei codici{% endif %}</button>
   </form>
 {% else %}
   <p class="fmd-muted">Nessun caso certo da scrivere.{% if prova.scelta %} Restano {{ prova.scelta }} righe a tua scelta nell'elenco.{% endif %}</p>

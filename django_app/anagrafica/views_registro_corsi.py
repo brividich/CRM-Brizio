@@ -58,6 +58,7 @@ def registro_corsi(request):
                 messages.success(request, f"Allineato: {esito['scritte']} valori scritti su {esito['edizioni']} edizioni e "
                                           f"{esito['corsi']} corsi"
                                           + (f"; {esito['saltate']} saltati perché cambiati nel frattempo" if esito["saltate"] else "")
+                                          + (f"; il prossimo corso nuovo parte dopo il numero {esito['contatore']}" if esito.get("contatore") else "")
                                           + ". «Ripristina com'era» riporta tutto indietro.")
             elif azione == "ripristina":
                 esito = rc.ripristina(conf, request.user)

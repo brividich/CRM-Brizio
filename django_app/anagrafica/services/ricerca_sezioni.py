@@ -207,8 +207,10 @@ def _g_formazione(request, q, ql) -> list[Gruppo]:
         return []
     g = Gruppo("corsi", "Corsi di formazione", "i-book",
                altro_url=reverse("anagrafica:formazione_ricerca") + "?q=")
-    for c in TrainingCourse.objects.filter(Q(titolo__icontains=q) | Q(codice__icontains=q)).order_by("titolo")[:LIMITE]:
-        g.voci.append(_voce(c.titolo, reverse("anagrafica:formazione_corso_detail", args=[c.pk]), c.codice, "i-book"))
+    for c in TrainingCourse.objects.filter(
+            Q(titolo__icontains=q) | Q(codice__icontains=q) | Q(codice_precedente__icontains=q)).order_by("titolo")[:LIMITE]:
+        sotto = f"{c.codice} · ex {c.codice_precedente}" if c.codice_precedente else c.codice
+        g.voci.append(_voce(c.titolo, reverse("anagrafica:formazione_corso_detail", args=[c.pk]), sotto, "i-book"))
     return [g]
 
 

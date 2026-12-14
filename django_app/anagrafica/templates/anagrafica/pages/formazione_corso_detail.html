@@ -22,7 +22,7 @@
     <div>
       <template data-hub-percorso-gerarchia>
         <a href="{% url 'anagrafica:formazione_piani_list' %}">Piani</a><span class="fmd-sep"> / </span>
-        <a href="{% url 'anagrafica:formazione_piano_detail' corso.piano.pk %}">{{ corso.piano.codice }}</a><span class="fmd-sep"> / </span><span class="fmd-cur">{{ corso.codice }}</span>
+        <a href="{% url 'anagrafica:formazione_piano_detail' corso.piano.pk %}">{{ corso.piano.codice }}</a><span class="fmd-sep"> / </span><span class="fmd-cur">{{ corso.codice }}</span>{% include 'anagrafica/components/_ex_codice.html' with codice=corso.codice_precedente %}
       </template>
       <h1><svg class="fmd-ico" style="font-size:24px;color:var(--fmd-cyan);"><use href="#i-book"/></svg>{{ corso.titolo }}</h1>
       <p class="fmd-ph-sub">
@@ -137,7 +137,7 @@
         <div class="csf-h"><strong>Con sessioni</strong><span class="fmd-badge fmd-b-grey">{{ m.n_sessioni }} session{{ m.n_sessioni|pluralize:"e,i" }}</span></div>
         <div class="fmd-muted">Date e partecipanti: in aula, presso un ente esterno, online in diretta o con slide + test.</div>
         {% for s in m.sessioni %}
-        <div class="csf-sess"><a href="{% url 'anagrafica:formazione_sessione_detail' s.pk %}">{{ s.codice_sessione }}</a><span class="fmd-muted">{{ s.get_modalita_display }} · {{ s.data_inizio|date:"d-m-Y" }}</span></div>
+        <div class="csf-sess"><span><a href="{% url 'anagrafica:formazione_sessione_detail' s.pk %}">{{ s.codice_sessione }}</a>{% include 'anagrafica/components/_ex_codice.html' with codice=s.codice_precedente %}</span><span class="fmd-muted">{{ s.get_modalita_display }} · {{ s.data_inizio|date:"d-m-Y" }}</span></div>
         {% endfor %}
         <div class="csf-act">
           {% if is_editor %}<a class="fmd-btn fmd-btn-navy" href="{% url 'anagrafica:formazione_sessione_create' %}?corso={{ corso.pk }}">+ Nuova sessione</a>{% endif %}
@@ -369,7 +369,7 @@
         {% for s in sessioni_list %}
         <tr>
           <td class="mono">
-            <a class="fm-link" href="{% url 'anagrafica:formazione_sessione_detail' s.pk %}">{{ s.codice_sessione }}</a>
+            <a class="fm-link" href="{% url 'anagrafica:formazione_sessione_detail' s.pk %}">{{ s.codice_sessione }}</a>{% include 'anagrafica/components/_ex_codice.html' with codice=s.codice_precedente %}
           </td>
           <td class="muted">{{ s.edizione|default:"—" }}</td>
           <td class="nowrap">{{ s.data_inizio|date:"d-m-Y" }}</td>

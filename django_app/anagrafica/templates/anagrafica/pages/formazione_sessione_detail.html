@@ -53,10 +53,10 @@ body.theme-dark .fm-static-sm{ background:var(--surface-alt,#17222f); border-col
         <a href="{% url 'anagrafica:formazione_sessioni_list' %}" style="color:#94a3b8;text-decoration:none;">Sessioni</a>
         &rsaquo;
         <a href="{% url 'anagrafica:formazione_corso_detail' sessione.corso.pk %}"
-           style="color:#94a3b8;text-decoration:none;">{{ sessione.corso.codice }}</a>
+           style="color:#94a3b8;text-decoration:none;">{{ sessione.corso.codice }}</a>{% include 'anagrafica/components/_ex_codice.html' with codice=sessione.corso.codice_precedente %}
         &rsaquo; {{ sessione.codice_sessione }}
       </div>
-      <h2 class="hr-pagehead-title">{{ sessione.codice_sessione }}</h2>
+      <h2 class="hr-pagehead-title">{{ sessione.codice_sessione }}{% include 'anagrafica/components/_ex_codice.html' with codice=sessione.codice_precedente %}</h2>
       <p class="hr-pagehead-desc">
         Corso: <strong>{{ sessione.corso.titolo }}</strong>
         &nbsp;·&nbsp;

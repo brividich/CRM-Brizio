@@ -291,7 +291,6 @@ def annulla_record(record, user, motivo: str, *, non_era_presente: bool = False)
             # abilitazione (base ↔ aggiornamento): prima si cercava solo nello stesso corso e
             # annullando un aggiornamento la qualifica restava con le date del record annullato.
             from django.db.models import Q
-            from django.utils import timezone
 
             from .corsi_famiglia import membri
             famiglia = set(next(iter(membri([record.corso_id]).values()))) if record.corso_id else set()

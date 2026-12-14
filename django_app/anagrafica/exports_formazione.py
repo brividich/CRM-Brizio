@@ -148,7 +148,7 @@ def _formazione_sessioni_qs(request: HttpRequest, scope: str):
                 pass
         if q_search:
             qs = qs.filter(
-                Q(codice_sessione__icontains=q_search)
+                Q(codice_sessione__icontains=q_search) | Q(codice_precedente__icontains=q_search)
                 | Q(corso__titolo__icontains=q_search)
                 | Q(sede__icontains=q_search)
             )
