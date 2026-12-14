@@ -7,7 +7,7 @@
 {% include "anagrafica/components/_hr_restyle.html" %}
 <link rel="stylesheet" href="{% static 'anagrafica/css/formazione_design.css' %}?v=16">
 {% include "core/components/_hub_formkit.html" %}
-<link rel="stylesheet" href="{% static 'anagrafica/css/recruiting.css' %}?v=4">
+<link rel="stylesheet" href="{% static 'anagrafica/css/recruiting.css' %}?v=5">
 {% endblock %}
 
 {% block subnav %}{% include "anagrafica/components/subnav.html" %}{% endblock %}
@@ -75,7 +75,8 @@
       <dl class="rcr-dl">
         <div><dt>Posizione aperta</dt><dd>{% if candidato.posizione %}<a href="{% url 'anagrafica:recruiting_posizione_detail' candidato.posizione.id %}">{{ candidato.posizione.titolo }}</a>{% else %}—{% endif %}</dd></div>
         <div><dt>Mansione cercata</dt><dd>{{ candidato.mansione_cercata|default:"—" }}</dd></div>
-        <div><dt>Canale</dt><dd>{{ candidato.get_canale_provenienza_display }}{% if candidato.canale_dettaglio %} · {{ candidato.canale_dettaglio }}{% endif %}</dd></div>
+        <div><dt>Provenienza</dt><dd>{{ candidato.get_canale_provenienza_display }}{% if candidato.canale_dettaglio %} · {{ candidato.canale_dettaglio }}{% endif %}</dd></div>
+        <div><dt>CV ricevuto / valutato</dt><dd>{{ candidato.data_valutazione_cv|date:"d-m-Y"|default:"—" }}</dd></div>
         <div><dt>Contatti</dt><dd>{{ candidato.cellulare|default:"—" }}{% if candidato.email %}<br>{{ candidato.email }}{% endif %}</dd></div>
         <div><dt>Località</dt><dd>{{ candidato.localita|default:"—" }}{% if candidato.provincia %} ({{ candidato.provincia }}){% endif %}</dd></div>
         <div><dt>Azienda attuale</dt><dd>{{ candidato.azienda_attuale|default:"—" }}</dd></div>
@@ -88,6 +89,31 @@
         <div><dt>1° colloquio</dt><dd>{{ candidato.data_primo_colloquio|date:"d-m-Y"|default:"—" }}</dd></div>
       </dl>
     </section>
+
+    {# Categoria protetta L.68/99: solo con il permesso dedicato #}
+    {% if can_l68 and candidato.is_categoria_protetta %}
+    <section class="fmd-panel fmd-block rcr-l68">
+      <div class="fmd-block-head">
+        <div class="fmd-block-title"><svg class="fmd-ico"><use href="#i-shield"/></svg>Categoria protetta L.68/99</div>
+        <a href="{% url 'anagrafica:recruiting_l68' %}?anno={{ candidato.anno_registro }}" class="fmd-block-aside">Registro {{ candidato.anno_registro }}</a>
+      </div>
+      <dl class="rcr-dl">
+        <div><dt>Categoria</dt><dd><span class="fmd-badge fmd-b-violet">{{ candidato.get_categoria_protetta_display }}</span></dd></div>
+        <div><dt>Invalidità</dt><dd>{% if candidato.invalidita_percentuale is not None %}{{ candidato.invalidita_percentuale }}%{% else %}—{% endif %}</dd></div>
+        <div><dt>Rif. offerta collocamento</dt><dd>{{ candidato.l68_offerta_rif|default:"—" }}</dd></div>
+        <div><dt>Nulla osta</dt><dd>
+          {% if candidato.l68_nulla_osta_rilasciato_il %}<span class="fmd-badge fmd-b-green">Rilasciato il {{ candidato.l68_nulla_osta_rilasciato_il|date:"d-m-Y" }}</span>
+          {% elif candidato.l68_nulla_osta_richiesto_il %}<span class="fmd-badge fmd-b-amber">Richiesto il {{ candidato.l68_nulla_osta_richiesto_il|date:"d-m-Y" }}</span>
+          {% else %}—{% endif %}
+        </dd></div>
+      </dl>
+      {% if candidato.limitazioni_l68 %}
+      <dl class="rcr-dl rcr-dl-full rcr-dl-gap">
+        <div><dt>Limitazioni / indicazioni per la mansione</dt><dd>{{ candidato.limitazioni_l68|linebreaksbr }}</dd></div>
+      </dl>
+      {% endif %}
+    </section>
+    {% endif %}
 
     {# Valutazione pesata #}
     <section class="fmd-panel fmd-block">
@@ -293,6 +319,13 @@
       </div>
       {% endif %}
     </section>
+    {% endif %}
+
+    {# Diario datato e documenti/mail (schede L.68/99: solo con il permesso dedicato) #}
+    {% if con_diario %}
+    {% url 'anagrafica:recruiting_evento_aggiungi' candidato.id as url_evento %}
+    {% url 'anagrafica:recruiting_allegato_carica' candidato.id as url_allegato %}
+    {% include "anagrafica/partials/_recruiting_diario_documenti.html" with puo_scrivere=can_manage %}
     {% endif %}
 
     {# Tracciabilità delle decisioni #}

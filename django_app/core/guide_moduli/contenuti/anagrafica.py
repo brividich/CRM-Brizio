@@ -2125,6 +2125,42 @@ GUIDA = {
             ],
         },
         {
+            "id": "recruiting-l68",
+            "titolo": "Recruiting: categorie protette L.68/99, diario, mail e documenti",
+            "blocchi": [
+                ("p", "Recruiting → scheda «L.68/99»: il registro dei candidati delle categorie protette per anno "
+                      "(le colonne del vecchio Excel: Rif, Valutazione, Colloquio, Provenienza CV, Candidato, Mansione, "
+                      "ultimo aggiornamento del diario, Nulla osta, Assunzione), il quadro dell'obbligo dell'anno e il "
+                      "diario con i documenti dell'azienda (PEC, prospetto, convenzioni). Tutto è facoltativo."),
+                ("passi", [
+                    "«Nuovo candidato L.68/99» apre la scheda con categoria «Iscritto L.68/99», canale «Collocamento "
+                    "mirato» e la data di oggi in «CV ricevuto / valutato il» (da quella data viene l'anno del registro; "
+                    "senza, il 1° colloquio, poi la data di inserimento).",
+                    "Nella scheda, sezione «Categoria protetta L.68/99»: categoria (Art. 1 · persona con disabilità, "
+                    "Art. 18 · altre categorie protette, oppure articolo da indicare), «Percentuale di invalidità», "
+                    "«Limitazioni / indicazioni per la mansione», «Rif. offerta collocamento mirato» (es. PI-275457), "
+                    "«Nulla osta richiesto il (PEC)» e «Nulla osta rilasciato il».",
+                    "«Società / ente che invia il candidato» è un campo libero (agenzia, collocamento mirato, ANMIC…): "
+                    "compare in elenco sotto il canale e nel registro come «Provenienza CV».",
+                    "«Diario»: data, tipo (Nota, Mail, PEC, Telefonata, Colloquio) e testo; resta scrivibile anche a "
+                    "iter chiuso.",
+                    "«Documenti e mail»: trascina i file nel riquadro (o clicca). Una mail .msg di Outlook o .eml porta "
+                    "da sola oggetto, mittente, destinatari e data, e crea la voce di diario (PEC se è posta "
+                    "certificata). Ammessi anche PDF, Word, Excel, immagini, testo.",
+                    "Quadro dell'obbligo, «Compila/Modifica»: base di computo, posti dovuti (calcolati: 15-35 "
+                    "computabili 1, 36-50 2, oltre 50 il 7% per l'art. 1; art. 18 da 51 a 150 uno, oltre l'1%; i "
+                    "numeri del prospetto, se scritti, prevalgono), coperti, posti in esonero, convenzione, data del "
+                    "prospetto informativo. «Posti scoperti» = dovuti − coperti − esonero.",
+                    "«Esporta ▾»: Excel o PDF del registro dell'anno («tutto» = tutti gli anni), con il diario completo "
+                    "nella colonna «Feedback».",
+                ]),
+                ("nota", "Dati particolari (salute): li vede solo chi ha il permesso «Recruiting - Categorie protette "
+                         "L.68/99» oltre al Recruiting. Senza, la sezione e il filtro «Categorie protette» non compaiono "
+                         "e diario e documenti delle schede L.68/99 restano nascosti. Consultazioni, scaricamenti e "
+                         "modifiche vanno nel registro attività."),
+            ],
+        },
+        {
             "id": "report-struttura",
             "titolo": "Report su ruoli, mansioni e capi",
             "blocchi": [
@@ -2606,6 +2642,22 @@ GUIDA = {
         },
     ],
     "problemi": [
+        {
+            "sintomo": "Trascinando una mail da Outlook nel riquadro «Documenti e mail» non succede nulla",
+            "perche": "alcune versioni di Outlook (il nuovo Outlook, Outlook sul web) non passano la mail al browser "
+                      "come file.",
+            "fare": [
+                "In Outlook: File › Salva con nome (formato .msg), poi trascina il file salvato nel riquadro.",
+                "Oppure trascina la mail sul desktop e da lì nel riquadro.",
+            ],
+        },
+        {
+            "sintomo": "Non vedo la scheda «L.68/99» né la categoria protetta del candidato",
+            "perche": "servono sia il Recruiting sia il permesso «Recruiting - Categorie protette L.68/99».",
+            "fare": [
+                "Chiedi all'amministratore di abilitare il permesso al tuo ruolo in Admin portale › ACL canonico.",
+            ],
+        },
         {
             "sintomo": "Non arrivano i promemoria delle sessioni formative",
             "perche": "il promemoria parte ogni mattina alle 07:35 solo se la sua pianificazione esiste, e avvisa solo "
