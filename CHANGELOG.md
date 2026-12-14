@@ -9,6 +9,13 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Velocità: un solo piano per query anche fuori dalla ricerca (testi dichiarati a scaglioni su tutta la connessione)
+- Misura in produzione del 14/12/2026 (`lunghezze_prod.py`, sola lettura): 9.187 piani in memoria (2,6 GB) per 3.668 query davvero diverse; 5.519 piani (1,1 GB) sono copie che cambiano solo per la lunghezza dichiarata dei testi. Nel Query Store le copie valgono 14.921 dei 35.181 secondi di compilazione registrati; in testa il controllo dei permessi (`permessi`, 129 copie, 3.143 s), la cache su tabella e `core_routepermissionbinding`. È la lentezza «la prima volta che apro una pagina».
+- Ora la dichiarazione a scaglioni della ricerca (64, 256, 1.024, 4.000) si aggancia a ogni connessione al database principale: `core.sql_testi_fissi.collega_connessione` sul segnale `connection_created`. Impostazione `DB_TESTI_FISSI_OVUNQUE`: `letture` (di serie: solo le SELECT), `tutto` (anche INSERT, UPDATE, DELETE), `no` (solo la ricerca, come prima). Non è una cache: valori e risultati non cambiano.
+- La lunghezza si conta come SQL Server (un'emoji vale due).
+- Misura in sviluppo su SQL Server: 16 letture uguali con testi di lunghezza diversa, 16 piani nuovi → 1; stesse pagine e stesse scritture di prova (testi lunghi, accenti, emoji, più righe) con esito identico nei tre modi. Limite della prova: il database di sviluppo è indietro di migrazioni, le pagine che si aprono sono poche.
+- File: `django_app/core/sql_testi_fissi.py`, `django_app/core/apps.py`, `django_app/config/settings/base.py`, `django_app/core/tests_sql_testi_fissi.py`, `docs/moduli/core.md`.
+
 ### Sessioni formative: edizioni per partecipante, «Iscrivi a un'edizione» dalla nuova richiesta
 
 - Sessione di gruppo: nel modale «Valuta» il menu «Edizione a cui la persona è iscritta» mostra le edizioni della persona della riga, non più solo quelle della prima (`sessioni.edizioni_partecipanti`, `views_sessioni.dettaglio`, `sessione_dettaglio.html`).
