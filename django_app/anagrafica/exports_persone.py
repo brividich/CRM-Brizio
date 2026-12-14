@@ -420,171 +420,42 @@ register(ExportSpec(
 # Le sorgenti gated a schermo restano gated: visite mediche (dati sanitari),
 # formazione e contratti entrano solo se l'utente può vederle nella pagina.
 # `scope=full` toglie i filtri della querystring ma NON allarga la finestra
-# temporale della lista (scadute + prossimi 60 giorni), che è la definizione
+# temporale della lista (scadute + prossimi 90 giorni, visite 60), che è la definizione
 # stessa dello scadenzario.
 
 def _scadenzario_rows(request: HttpRequest, scope: str) -> list[dict]:
-    from datetime import timedelta
-
-    from django.db.models import Max
+    """Le stesse voci della pagina (``_build_scadenzario_voci``: qualifiche correnti, ultima visita
+    per famiglia, cessati esclusi, ambito del ruolo, soglie uniche 30/90) con gli stessi filtri.
+    Prima l'export contava per conto suo (60 giorni, qualifiche rinnovate e cessati compresi)."""
+    from anagrafica.services import centro_filtro
+    from anagrafica.views import _helpers, _scadenzario_periodo
     from django.utils import timezone
 
-    from core.legacy_anagrafica import fetch_anagrafica_rows
-
-    from anagrafica.models import (
-        DipendenteAnagraficaAziendale,
-        DipendenteQualifica,
-        StoricoContratto,
-        VisitaMedica,
-    )
-    from anagrafica.models_formazione import TrainingDeadline
-    from anagrafica.views import (
-        _can_view_formazione,
-        _can_view_visite_mediche,
-        _check_hr_permission,
-        _scadenzario_periodo,
-    )
-
     oggi = timezone.localdate()
-    soglia_30 = oggi + timedelta(days=30)
-    soglia_60 = oggi + timedelta(days=60)
-
-    can_view_visite = _can_view_visite_mediche(request)
-    can_view_formazione = _can_view_formazione(request)
-    can_view_contratti = _check_hr_permission(request)
-
     filtered = scope == "filtered"
     filtro_tipo = (request.GET.get("tipo") or "") if filtered else ""
     filtro_stato = (request.GET.get("stato") or "") if filtered else ""
     filtro_reparto = (request.GET.get("reparto") or "").strip() if filtered else ""
     periodo = _scadenzario_periodo(request, oggi)[3] if filtered else None
+    filtro_centro = centro_filtro.leggi(request) if filtered else centro_filtro.Filtro()
 
-    def _finestra(qs):
-        if periodo:
-            return qs.filter(data_scadenza__range=periodo)
-        if filtro_stato == "scaduta":
-            return qs.filter(data_scadenza__lt=oggi)
-        if filtro_stato == "30":
-            return qs.filter(data_scadenza__gte=oggi, data_scadenza__lte=soglia_30)
-        if filtro_stato == "60":
-            return qs.filter(data_scadenza__gte=oggi, data_scadenza__lte=soglia_60)
-        return qs.filter(data_scadenza__lte=soglia_60)
-
-    dip_map = {
-        int(r["id"]): r
-        for r in fetch_anagrafica_rows(deduplicate=True)
-        if r.get("id")
-    }
-
-    voci: list[dict] = []
-    from anagrafica.services import centro_filtro
-
-    filtro_centro = centro_filtro.leggi(request) if scope == "filtered" else centro_filtro.Filtro()
-
-    def _add(kind_label: str, legacy_id: int, tipo_nome: str, data_scadenza):
-        if not filtro_centro.contiene(legacy_id):
-            return
-        dip = dip_map.get(legacy_id, {})
-        reparto = str(dip.get("reparto") or "").strip()
-        if filtro_reparto and reparto.casefold() != filtro_reparto.casefold():
-            return
-        giorni = (data_scadenza - oggi).days
-        voci.append({
-            "_giorni": giorni,
-            "dipendente": naming.nome_completo(dip.get("nome"), dip.get("cognome")) or f"ID {legacy_id}",
-            "reparto": reparto,
-            "tipo": kind_label,
-            "descrizione": tipo_nome,
-            "scadenza": _d(data_scadenza),
-            "stato": "Scaduta" if giorni < 0 else f"Scade in {giorni} giorni",
-        })
-
-    # Qualifiche
-    if filtro_tipo in ("", "qualifica"):
-        qs_q = _finestra(
-            DipendenteQualifica.objects.select_related("tipo")
-            .filter(data_scadenza__isnull=False)
-        )
-        for q in qs_q:
-            _add("Qualifica", q.legacy_anagrafica_id, q.tipo.nome, q.data_scadenza)
-
-    # Visite mediche (gated: dati sanitari)
-    if can_view_visite and filtro_tipo in ("", "visita"):
-        latest_ids = (
-            VisitaMedica.objects
-            .filter(data_scadenza__isnull=False)
-            .values("legacy_anagrafica_id", "tipo_id")
-            .annotate(max_id=Max("id"))
-            .values_list("max_id", flat=True)
-        )
-        qs_v = _finestra(VisitaMedica.objects.select_related("tipo").filter(id__in=latest_ids))
-        for v in qs_v:
-            _add("Visita medica", v.legacy_anagrafica_id, v.tipo.nome, v.data_scadenza)
-
-    # Formazione obbligatoria (gated)
-    if can_view_formazione and filtro_tipo in ("", "formazione"):
-        qs_f = _finestra(
-            TrainingDeadline.objects.select_related("corso")
-            .filter(is_required=True, data_scadenza__isnull=False)
-        )
-        for d in qs_f:
-            _add("Formazione", d.legacy_anagrafica_id, d.corso.titolo, d.data_scadenza)
-
-    # Contratti a termine e periodi di prova (gated: dato HR)
-    if can_view_contratti and filtro_tipo in ("", "contratto"):
-        cessati = set(
-            DipendenteAnagraficaAziendale.objects
-            .filter(data_cessazione__isnull=False)
-            .values_list("legacy_anagrafica_id", flat=True)
-        )
-        ultimo_contratto: dict[int, StoricoContratto] = {}
-        for c in (
-            StoricoContratto.objects
-            .filter(legacy_anagrafica_id__isnull=False)
-            .order_by("legacy_anagrafica_id", "-data_inizio", "-created_at")
-        ):
-            ultimo_contratto.setdefault(c.legacy_anagrafica_id, c)
-
-        scadenze: list[tuple[int, object, str]] = []
-        for legacy_id, c in ultimo_contratto.items():
-            if legacy_id in cessati or c.data_fine is None:
-                continue
-            tip = c.tipologia_contratto or "a termine"
-            scadenze.append((legacy_id, c.data_fine, f"Contratto {tip}"))
-        prova_rows = DipendenteAnagraficaAziendale.objects.filter(
-            data_cessazione__isnull=True,
-            prova_data_fine__isnull=False,
-            prova_data_fine__gte=oggi,
-        ).values_list("legacy_anagrafica_id", "prova_data_fine")
-        for legacy_id, fine_prova in prova_rows:
-            scadenze.append((legacy_id, fine_prova, "Fine periodo di prova"))
-
-        for legacy_id, data_fine, descrizione in scadenze:
-            if periodo:
-                if not (periodo[0] <= data_fine <= periodo[1]):
-                    continue
-            elif filtro_stato == "scaduta":
-                if data_fine >= oggi:
-                    continue
-            elif filtro_stato == "30":
-                if not (oggi <= data_fine <= soglia_30):
-                    continue
-            elif filtro_stato == "60":
-                if not (oggi <= data_fine <= soglia_60):
-                    continue
-            elif data_fine > soglia_60:
-                continue
-            _add("Contratto", legacy_id, descrizione, data_fine)
-
-    # Con un periodo lo stato si applica sopra (come la pagina e le sue tessere).
-    if periodo and filtro_stato == "scaduta":
-        voci = [v for v in voci if v["_giorni"] < 0]
-    elif periodo and filtro_stato in ("30", "60"):
-        voci = [v for v in voci if 0 <= v["_giorni"] <= int(filtro_stato)]
-    voci.sort(key=lambda v: v["_giorni"])
+    voci = _helpers._build_scadenzario_voci(
+        request, filtro_tipo=filtro_tipo, filtro_stato="", filtro_reparto=filtro_reparto, periodo=periodo)
+    out: list[dict] = []
     for v in voci:
-        v.pop("_giorni", None)
-    return voci
+        if not filtro_centro.contiene(v.get("legacy_id")):
+            continue
+        if filtro_stato and not _helpers.scadenza_nello_stato(v, filtro_stato):
+            continue
+        out.append({
+            "dipendente": naming.nome_completo(v.get("nome"), v.get("cognome")) or f"ID {v.get('legacy_id')}",
+            "reparto": v.get("reparto") or "",
+            "tipo": v["kind_label"],
+            "descrizione": v["tipo_nome"],
+            "scadenza": _d(v["data_scadenza"]),
+            "stato": "Scaduta" if v["giorni"] < 0 else f"Scade in {v['giorni']} giorni",
+        })
+    return out
 
 
 def _scadenzario_filters(request: HttpRequest) -> str:

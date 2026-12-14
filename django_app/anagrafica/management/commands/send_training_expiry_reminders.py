@@ -21,16 +21,13 @@ from core.permessi.identita import utente_da_anagrafica
 from anagrafica.services.email_digest import digest_fragment, scadenza_badge
 from anagrafica.services.reminders import get_reminder_recipients
 
-_IN_SCADENZA = ("IN_SCADENZA_30", "IN_SCADENZA_90")
-
-
 class Command(BaseCommand):
     help = "Digest email dei corsi obbligatori scaduti o in scadenza (+ notifica al dipendente)."
 
     def add_arguments(self, parser):
         parser.add_argument(
-            "--days", type=int, default=60,
-            help="Giorni di anticipo per i corsi in scadenza (default: 60).",
+            "--days", type=int, default=None,
+            help="Giorni di anticipo per i corsi in scadenza (default: GIORNI_PREAVVISO, 90).",
         )
         parser.add_argument(
             "--recipients", nargs="*",
@@ -39,20 +36,27 @@ class Command(BaseCommand):
         parser.add_argument("--dry-run", action="store_true", help="Stampa senza inviare.")
 
     def handle(self, *args, **options):
+        from datetime import timedelta
+
         from anagrafica.models_formazione import TrainingDeadline
+        from anagrafica.scadenze_soglie import GIORNI_PREAVVISO
+        from anagrafica.services.in_forza import cessati_ids
 
         today = timezone.localdate()
-        days = max(1, int(options.get("days") or 60))
+        days = max(1, int(options.get("days") or GIORNI_PREAVVISO))
         dry_run = bool(options.get("dry_run"))
         recipients = get_reminder_recipients("training_reminder_emails", options.get("recipients") or [])
 
-        base = TrainingDeadline.objects.filter(is_required=True).select_related("corso")
-        scadute = list(base.filter(stato_scadenza="SCADUTO").order_by("giorni_alla_scadenza"))
-        in_scadenza = list(
-            base.filter(stato_scadenza__in=_IN_SCADENZA, giorni_alla_scadenza__lte=days,
-                        giorni_alla_scadenza__gte=0)
-            .order_by("giorni_alla_scadenza")
-        )
+        # Stato dalle date rispetto a oggi, non dallo stato salvato nella cache (che vale
+        # solo se il ricalcolo notturno è girato); cessati esclusi con la regola canonica.
+        cessati = cessati_ids(today)
+        base = [d for d in TrainingDeadline.objects.filter(is_required=True, data_scadenza__isnull=False)
+                .select_related("corso").order_by("data_scadenza")
+                if d.legacy_anagrafica_id not in cessati]
+        for d in base:
+            d.giorni_alla_scadenza = (d.data_scadenza - today).days
+        scadute = [d for d in base if d.data_scadenza < today]
+        in_scadenza = [d for d in base if today <= d.data_scadenza <= today + timedelta(days=days)]
 
         if not scadute and not in_scadenza:
             self.stdout.write("Nessun corso obbligatorio scaduto o in scadenza.")

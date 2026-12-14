@@ -188,6 +188,8 @@ class Command(BaseCommand):
             })
             # update(): e' una correzione di dato, il ricalcolo lo fa il comando a fine lavoro.
             TrainingEmployeeRecord.objects.filter(pk=r.pk).update(data_scadenza=scadenza)
+            from anagrafica.services.formazione_qualifiche import riallinea_da_record
+            riallinea_da_record([r.pk])
             self.persone.add(r.legacy_anagrafica_id)
         for (codice, titolo, mesi), n in sorted(per_corso.items()):
             self.stdout.write(f"  corso {codice} «{titolo}»: {n} attestati → completamento + {mesi} mesi")

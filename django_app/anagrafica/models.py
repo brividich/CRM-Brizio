@@ -898,6 +898,11 @@ class DipendenteQualifica(models.Model):
         null=True, blank=True, related_name="qualifiche_verificate",
     )
     verificata_il = models.DateTimeField(null=True, blank=True)
+    # «Non più da rinnovare» (14/12/2026): la persona non deve più mantenere questa qualifica
+    # (es. RLS non rinnovato). Resta nello storico, ma niente scadenze, promemoria né «mancante».
+    non_rinnovare_dal = models.DateField(null=True, blank=True, verbose_name="Non più da rinnovare dal")
+    non_rinnovare_motivo = models.CharField(max_length=255, blank=True, default="")
+    non_rinnovare_da = models.CharField(max_length=200, blank=True, default="")
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

@@ -26,13 +26,12 @@ _ORDINE = {"ko": 0, "warn": 1, "ok": 2, "na": 3}
 
 def membri_team(responsabile_id: int) -> list[int]:
     """Persone in forza il cui responsabile effettivo è ``responsabile_id`` (mai sé stesso)."""
-    from anagrafica.models import DipendenteAnagraficaAziendale
     from anagrafica.services.reparto_canonico import build_responsabile_effettivo_map
 
-    cessati = set(
-        DipendenteAnagraficaAziendale.objects.filter(data_cessazione__isnull=False)
-        .values_list("legacy_anagrafica_id", flat=True)
-    )
+    from anagrafica.services.in_forza import cessati_ids
+
+    # Regola canonica: chi ha la cessazione futura è ancora in forza.
+    cessati = cessati_ids()
     from anagrafica.services import capo_team
 
     if capo_team.regola_unica_attiva():

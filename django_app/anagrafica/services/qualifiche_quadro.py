@@ -27,7 +27,10 @@ from ..reportistica.dati import filtra_in
 from ..scadenze_soglie import GIORNI_PREAVVISO
 
 CESSATO, SENZA_REGOLA, RUOLO_LASCIATO = "cessato", "senza_regola", "ruolo_lasciato"
+NON_RINNOVARE = "non_rinnovare"
 MOTIVI = {
+    NON_RINNOVARE: ("Non più da rinnovare", "Segnata sulla scheda della persona: la qualifica resta nello storico, "
+                                            "senza scadenze né promemoria. «Riattiva» la rimette da seguire."),
     CESSATO: ("Persona cessata", "Ha lasciato l'azienda: la qualifica resta nel fascicolo come storico."),
     SENZA_REGOLA: ("Nessuna regola «Serve a»",
                    "Questo tipo di qualifica non è collegato a nessun ruolo, mansione del Mansionario, processo "
@@ -173,9 +176,13 @@ def motivo_non_richiesta(coppie, *, oggi: date | None = None, regole: dict | Non
     da_spiegare = {c for c in coppie if c[0] not in cessati and c[1] in regole}
     tracce = _tracce_passate(da_spiegare, oggi)
     out: dict[tuple[int, int], dict] = {}
+    from .requisiti import qualifiche_non_rinnovate
+    non_rinnovare = qualifiche_non_rinnovate({lid for lid, _t in coppie}, oggi)
     for lid, tipo_id in coppie:
         if lid in cessati:
             codice, dettaglio = CESSATO, ""
+        elif (lid, tipo_id) in non_rinnovare:
+            codice, dettaglio = NON_RINNOVARE, ""
         elif tipo_id not in regole:
             codice, dettaglio = SENZA_REGOLA, ""
         else:
