@@ -490,6 +490,107 @@ class CicloTests(_ConArchivio):
         self.assertEqual(ciclo.esegui(), {"attivo": False})
 
 
+class SocMenoRumoreTests(TestCase):
+    """Analisi SOC 14/12/2026, blocco 3 (dati sintetici): meno alert dal Registro accessi, nessun segnale perso."""
+
+    def setUp(self):
+        from security.models import SecurityCenterSetting
+
+        for chiave in ("registro.alert.attivo", "registro.alert.audit_modificato", "registro.alert.servizio_installato",
+                       "registro.alert.criteri_dominio", "registro.alert.gruppo_privilegiato",
+                       "registro.alert.account_creato", "registro.alert.interruzioni"):
+            SecurityCenterSetting.objects.update_or_create(key=chiave, defaults={"value": True, "value_type": "bool",
+                                                                                 "category": "avvisi"})
+        self.dc = FonteLog.objects.create(nome="DC-DEMO", tipo=FonteLog.TIPO_WINDOWS, ruolo="dc", host="DC-DEMO")
+        self.pc = FonteLog.objects.create(nome="Tutti i PC", tipo=FonteLog.TIPO_WINDOWS, ruolo="pc", host="")
+        self.ora = timezone.now().replace(hour=12, minute=0)
+
+    def _ev(self, categoria, host, fonte, minuti=0, descrizione=""):
+        return EventoRegistro(quando=self.ora + timedelta(minutes=minuti), categoria=categoria, host=host,
+                              fonte_id=fonte.pk, account="sistema", descrizione=descrizione or categoria)
+
+    def _alert(self):
+        from security.models import SecurityAlert
+
+        return SecurityAlert.objects.filter(source__name="Registro accessi (log dei server)")
+
+    def test_ondata_audit_un_alert_medio_per_pc_con_contatore(self):
+        from security.models import Severity
+
+        from . import ciclo
+
+        EventoRegistro.objects.bulk_create([self._ev("audit_modificato", f"PC-DEMO-{p:02d}", self.pc, minuti=i % 600)
+                                            for p in range(10) for i in range(30)])
+        ciclo.invia_al_soc()
+        alert = self._alert()
+        self.assertEqual(alert.count(), 10)
+        self.assertEqual(set(alert.values_list("severity", flat=True)), {Severity.MEDIUM})
+        self.assertIn("30 eventi", alert.first().title)
+
+    def test_audit_su_dc_alto_e_aggiunte_sullo_stesso_alert(self):
+        from security.models import Severity
+
+        from . import ciclo
+
+        self._ev("audit_modificato", "DC-DEMO", self.dc).save()
+        ciclo.invia_al_soc()
+        self.assertEqual(self._alert().get().severity, Severity.HIGH)
+        self._ev("audit_modificato", "DC-DEMO", self.dc, minuti=5).save()
+        ciclo.invia_al_soc()
+        alert = self._alert().get()
+        self.assertIn("2 eventi", alert.title)
+
+    def test_audit_pc_si_chiude_dopo_24_ore_senza_eventi_il_dc_no(self):
+        from security.models import Status
+
+        from . import ciclo
+
+        EventoRegistro.objects.bulk_create([self._ev("audit_modificato", "PC-DEMO-01", self.pc, minuti=-26 * 60),
+                                            self._ev("audit_modificato", "DC-DEMO", self.dc, minuti=-26 * 60)])
+        ciclo.invia_al_soc()
+        stati = dict(self._alert().values_list("severity", "status"))
+        self.assertEqual(stati["medium"], Status.RESOLVED)
+        self.assertNotEqual(stati["high"], Status.RESOLVED)
+
+    def test_servizio_nuovo_su_server_si_sul_pc_no(self):
+        from . import ciclo
+
+        EventoRegistro.objects.bulk_create([
+            self._ev("servizio_installato", "DC-DEMO", self.dc, descrizione="Servizio «DemoAgent» installato"),
+            self._ev("servizio_installato", "PC-DEMO-01", self.pc, descrizione="Servizio «AltroDemo» installato"),
+        ])
+        ciclo.invia_al_soc()
+        self.assertEqual(self._alert().count(), 1)
+        self.assertIn("DemoAgent", self._alert().get().title)
+        # Lo stesso servizio su un altro server nei 30 giorni: già noto, niente alert.
+        EventoRegistro.objects.create(quando=self.ora + timedelta(hours=3), categoria="servizio_installato", host="SRV-DEMO",
+                                      fonte_id=self.dc.pk, descrizione="Servizio «DemoAgent» installato")
+        ciclo.invia_al_soc()
+        self.assertEqual(self._alert().count(), 1)
+
+    def test_criteri_dominio_padre_di_servizi_sullo_stesso_dc(self):
+        from . import ciclo
+
+        EventoRegistro.objects.bulk_create(
+            [self._ev("criteri_dominio", "DC-DEMO", self.dc)]
+            + [self._ev("servizio_installato", "DC-DEMO", self.dc, minuti=10 + i, descrizione=f"Servizio «Nuovo{i}» installato")
+               for i in range(3)])
+        ciclo.invia_al_soc()
+        self.assertEqual(self._alert().count(), 1)
+
+    def test_interruzione_si_chiude_quando_la_raccolta_riprende(self):
+        from security.models import Status
+
+        from . import ciclo
+
+        i = Interruzione.objects.create(motivo="fonte_muta", fonte_id=self.dc.pk, fonte_nome="DC-DEMO", dal=self.ora)
+        ciclo.invia_al_soc()
+        self.assertNotEqual(self._alert().get().status, Status.RESOLVED)
+        Interruzione.objects.filter(pk=i.pk).update(al=timezone.now())
+        ciclo.invia_al_soc()
+        self.assertEqual(self._alert().get().status, Status.RESOLVED)
+
+
 class AdTests(TestCase):
     def test_abbinamento_e_segnalazioni(self):
         from . import ad
