@@ -166,7 +166,7 @@ def get_event(*, target_email: str, event_id: str) -> dict[str, Any]:
     if not target_email or not event_id:
         raise RuntimeError("Outlook get: email o event_id mancanti.")
     url = f"{GRAPH_BASE_URL}/users/{quote(target_email, safe='')}/calendar/events/{quote(event_id, safe='')}"
-    response = requests.get(url, headers=_headers(), params={"$select": "id,attendees,webLink"}, timeout=20)
+    response = requests.get(url, headers=_headers(), params={"$select": "id,attendees,webLink,isCancelled"}, timeout=20)
     if response.status_code == 200:
         return response.json()
     _raise_graph_error(response)
@@ -188,7 +188,7 @@ def get_schedule(
 ) -> dict[str, list[dict[str, Any]]]:
     """Occupato/libero di persone e sale (``calendar/getSchedule``), ora locale italiana.
 
-    Ritorna ``{email: [{"start": datetime, "end": datetime, "status": "busy|tentative|oof|..."}]}``.
+    Ritorna ``{email: [{"start": datetime, "end": datetime, "status": "busy|tentative|oof|...", "subject": str}]}``.
     Le voci con errore Graph (cassetta inesistente, non autorizzata) non compaiono.
     Richiede ``Calendars.Read`` (o ReadWrite) come permesso applicativo.
     """
@@ -221,6 +221,8 @@ def get_schedule(
                 fine = datetime.fromisoformat(str(item["end"]["dateTime"])[:19])
             except (KeyError, ValueError):
                 continue
-            righe.append({"start": inizio, "end": fine, "status": stato})
+            # Per le sale l'oggetto è di solito il nome di chi ha prenotato (Exchange lo mette al posto del titolo).
+            righe.append({"start": inizio, "end": fine, "status": stato,
+                          "subject": str(item.get("subject") or "").strip()[:120]})
         esito[chi] = righe
     return esito

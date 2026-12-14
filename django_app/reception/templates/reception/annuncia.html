@@ -123,7 +123,7 @@
         {% for p in mie_visite %}
           <tr>
             <td>{{ p.ospite_nome }}{% if p.insieme %}<br><span class="rc-insieme">con {{ p.insieme|join:", " }}</span>{% endif %}</td><td>{{ p.ospite_azienda|default:"—" }}</td>
-            <td>{{ p.data_visita|date:"D d/m/Y"|default:"—" }}{% if p.ora_inizio %} {{ p.ora_inizio|time:"H:i" }}{% endif %}{% if p.sala %}<br><span class="rc-muted">{{ p.sala.nome }}</span>{% endif %}</td>
+            <td>{{ p.data_visita|date:"D d/m/Y"|default:"—" }}{% if p.ora_inizio %} {{ p.ora_inizio|time:"H:i" }}{% endif %}{% if p.sala %}<br><span class="rc-muted">{{ p.sala.nome }}</span>{% with st=p.stato_sala %}{% if st.0 %} <span class="rc-pill{% if st.1 == 'ok' %} rc-pill-ok{% elif st.1 == 'danger' %} rc-pill-ko{% elif st.1 == 'warn' %} rc-pill-warn{% endif %}">{{ st.0 }}</span>{% endif %}{% endwith %}{% if p.outlook_event_id %}<form class="rc-inline" method="post" action="{% url 'reception:annuncia_invito' p.pk %}">{% csrf_token %}<button class="rc-link" name="azione" value="verifica_sala" title="Rilegge da Outlook la risposta della sala">Verifica sala</button></form>{% endif %}{% endif %}</td>
             <td>{{ p.motivo|default:"—" }}</td>
             <td><span class="rc-pill">Atteso</span>{% if p.arrivati %} <span class="rc-pill rc-pill-ok">Arrivati {{ p.arrivati }} di {{ p.totale }}</span>{% endif %}<br><span class="rc-codice">{{ p.codice }}</span>
               <br><button type="button" class="rc-link" data-apri="#cambia-{{ p.pk }}">Cambia o annulla</button></td>

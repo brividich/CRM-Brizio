@@ -68,7 +68,9 @@
       var s = Math.max(minuti(b.inizio) - inizioGiorno, 0), f = Math.min(minuti(b.fine) - inizioGiorno, totale);
       if (f <= 0 || s >= totale) { return ''; }
       return '<span class="sl-b sl-b--' + (classe || b.fonte) + '" style="left:' + (s / totale * 100) + '%;width:' +
-        ((f - s) / totale * 100) + '%" title="' + esc(b.inizio + '–' + b.fine + ' ' + b.titolo) + '"></span>';
+        ((f - s) / totale * 100) + '%" title="' + esc(b.inizio + '–' + b.fine + ' ' + b.titolo) + '">' +
+        /* Chi occupa la sala scritto nel blocco (se ci sta); i partecipanti restano solo nel suggerimento. */
+        (b.fonte === 'outlook' || b.fonte === 'portale' ? esc(b.titolo) : '') + '</span>';
     }).join('');
   }
 
