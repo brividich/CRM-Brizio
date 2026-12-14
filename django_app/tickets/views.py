@@ -63,12 +63,18 @@ from .services import vista as vista_ticket
 logger = logging.getLogger(__name__)
 
 
-def _stato_chiusura(request, ticket: Ticket, richiesto: str = StatoTicket.CHIUSO) -> str:
-    """«Chiuso» chiesto da chi non ha aperto il ticket diventa «Risolto», da confermare."""
+def _stato_chiusura(request, ticket: Ticket, richiesto: str = StatoTicket.CHIUSO, *, gestore: bool = False) -> str:
+    """«Chiuso» chiesto da chi non ha aperto il ticket diventa «Risolto», da confermare.
+
+    ``gestore=True`` (chiamanti che hanno gia' verificato la gestione del tipo): un
+    ticket gia' «Risolto» il gestore lo chiude, senza aspettare la conferma.
+    """
     if richiesto != StatoTicket.CHIUSO:
         return richiesto
     _name, email, legacy_id = _legacy_identity(request)
-    return stato_di_chiusura(ticket, user_id=request.user.id, legacy_id=legacy_id, email=email)
+    return stato_di_chiusura(
+        ticket, user_id=request.user.id, legacy_id=legacy_id, email=email, gestore=gestore,
+    )
 
 TICKET_ALLOWED_UPLOAD_EXTENSIONS = {
     ".pdf", ".jpg", ".jpeg", ".png", ".gif", ".bmp",
@@ -2455,7 +2461,7 @@ def ticket_gestione_detail(request, pk: int):
         "apri_risolvi":     request.GET.get("azione") == "risolvi",
         "appena_chiuso":    request.GET.get("chiuso") == "1" and ticket.stato in (StatoTicket.CHIUSO, StatoTicket.RISOLTO),
         # Chiude davvero solo chi ha aperto il ticket; per gli altri «Risolto», da confermare.
-        "chiude_davvero":   _stato_chiusura(request, ticket) == StatoTicket.CHIUSO,
+        "chiude_davvero":   _stato_chiusura(request, ticket, gestore=True) == StatoTicket.CHIUSO,
     }
     if ctx["appena_chiuso"]:
         ctx["prossimo"] = _prossimo_ticket(ticket, name, email)
@@ -2577,6 +2583,20 @@ def ticket_impostazioni(request):
             cat.delete()
             log_action(request, "delete_categoria_ticket", "tickets", {"id": cat_id_value})
             messages.success(request, f"Categoria '{cat_label}' eliminata.")
+            return redirect_target
+
+        if action == "save_chiusura_auto":
+            valori = {}
+            for tipo in (TipoTicket.MAN, TipoTicket.IT):
+                giorni = _int_or_none(request.POST.get(f"chiusura_auto_{tipo.lower()}")) or 0
+                giorni = max(0, min(giorni, 365))
+                cfg = TicketImpostazioni.get_or_create_for(tipo)
+                if cfg.chiusura_auto_giorni != giorni:
+                    cfg.chiusura_auto_giorni = giorni
+                    cfg.save(update_fields=["chiusura_auto_giorni", "updated_at"])
+                valori[tipo] = giorni
+            log_action(request, "save_ticket_chiusura_auto", "tickets", valori)
+            messages.success(request, "Chiusura automatica dei ticket risolti salvata.")
             return redirect_target
 
         if action == "save_mappa_config":
@@ -2883,7 +2903,7 @@ def api_stato(request):
         return denied
     name, email, _ = _legacy_identity(request)
     richiesto = nuovo_stato
-    nuovo_stato = _stato_chiusura(request, ticket, nuovo_stato)
+    nuovo_stato = _stato_chiusura(request, ticket, nuovo_stato, gestore=True)
     if nuovo_stato == ticket.stato and richiesto != nuovo_stato:
         return _json_err("Il ticket è già «Risolto»: la chiusura la conferma chi l'ha aperto.", status=409)
     cambia_stato_ticket(
@@ -3148,6 +3168,7 @@ def api_asset(request):
         ticket_id = int(payload.get("ticket_id") or 0)
         asset_id  = payload.get("asset_id")           # int o null
         asset_lib = (payload.get("asset_descrizione_libera") or "").strip()[:300]
+        motivo    = (payload.get("motivo") or "").strip()[:300]
     except (json.JSONDecodeError, ValueError):
         return _json_err("Dati non validi")
 
@@ -3164,19 +3185,60 @@ def api_asset(request):
         except (ValueError, TypeError):
             pass
 
-    ticket.asset = asset_obj
-    ticket.asset_descrizione_libera = asset_lib if not asset_obj else ""
-    ticket.save(update_fields=["asset", "asset_descrizione_libera", "updated_at"])
+    vecchio = ticket.asset
+    cambia_asset = (vecchio.pk if vecchio else None) != (asset_obj.pk if asset_obj else None)
+    # Ticket gia' risolto o chiuso: l'asset si corregge (es. ticket aperto sulla
+    # macchina sbagliata), ma con un motivo che resta nello storico.
+    concluso = ticket.is_chiuso or ticket.stato == StatoTicket.RISOLTO
+    if concluso and cambia_asset and not motivo:
+        return _json_err("Il ticket e' gia' concluso: scrivi il motivo dello spostamento.")
+
+    def _etichetta(a):
+        return f"{a.name} [{a.asset_tag}]" if a else ""
+
+    with transaction.atomic():
+        ticket.asset = asset_obj
+        ticket.asset_descrizione_libera = asset_lib if not asset_obj else ""
+        ticket.save(update_fields=["asset", "asset_descrizione_libera", "updated_at"])
+        # Gli OdL nati dal ticket seguono il ticket, se stavano sul vecchio asset.
+        odl_spostati = []
+        if cambia_asset and vecchio is not None and asset_obj is not None:
+            odl = ticket.workorders_generati.filter(asset_id=vecchio.pk)
+            odl_spostati = list(odl.values_list("id", flat=True))
+            odl.update(asset=asset_obj)
 
     name, email, _ = _legacy_identity(request)
-    label = f"{asset_obj.name} [{asset_obj.asset_tag}]" if asset_obj else (asset_lib or "—")
+    label = _etichetta(asset_obj) or (asset_lib or "—")
+    if cambia_asset and vecchio is not None:
+        testo = f"Asset spostato da {_etichetta(vecchio)} a {label}"
+    else:
+        testo = f"Asset collegato: {label}"
+    if motivo:
+        testo += f" — motivo: {motivo}"
+    if odl_spostati:
+        testo += f" (spostati anche {len(odl_spostati)} OdL)"
     TicketCommento.objects.create(
         ticket=ticket,
         autore_nome=name,
         autore_email=email,
-        testo=f"Asset collegato: {label}",
+        testo=testo,
         is_interno=True,
     )
+    if cambia_asset:
+        log_action(
+            request,
+            "ticket_sposta_asset",
+            "tickets",
+            {
+                "ticket_id": ticket.pk,
+                "numero": ticket.numero_ticket,
+                "stato": ticket.stato,
+                "da_asset": vecchio.pk if vecchio else None,
+                "a_asset": asset_obj.pk if asset_obj else None,
+                "motivo": motivo,
+                "odl_spostati": odl_spostati,
+            },
+        )
 
     return JsonResponse({
         "ok":         True,
@@ -3787,31 +3849,16 @@ def api_bulk(request):
 
         richiesto = nuovo_stato
         for t in tickets:
-            nuovo_stato = _stato_chiusura(request, t, richiesto)
-            if nuovo_stato != richiesto and nuovo_stato == t.stato:
-                continue  # già «Risolto»: la chiusura la conferma chi l'ha aperto
-            label_nuovo = dict(StatoTicket.choices).get(nuovo_stato, nuovo_stato)
-            vecchio = t.stato
-            t.stato = nuovo_stato
-            if nuovo_stato in (StatoTicket.CHIUSO, StatoTicket.ANNULLATO, StatoTicket.RISOLTO):
-                if not t.closed_at:
-                    t.closed_at = tz_now()
-            else:
-                t.closed_at = None
-            t.save(update_fields=["stato", "closed_at", "updated_at"])
-            # Stessi avvisi del cambio di stato singolo (Risolto: chi l'ha aperto conferma o riapre).
-            avvisi_ticket.stato(t, vecchio=vecchio, nuovo_stato=nuovo_stato, autore_email=email, nota=nota)
-            testo_auto = f"Stato aggiornato (bulk): {dict(StatoTicket.choices).get(vecchio, vecchio)} → {label_nuovo}"
-            if nota:
-                testo_auto += f"\n{nota}"
-            TicketCommento.objects.create(
-                ticket=t, autore_nome=name, autore_email=email,
-                testo=testo_auto, is_interno=True,
+            # Gestore: i «Risolti» si chiudono (controllo periodico del reparto);
+            # gli altri passano a «Risolto» e li conferma chi li ha aperti.
+            nuovo_stato = _stato_chiusura(request, t, richiesto, gestore=True)
+            if nuovo_stato == t.stato:
+                continue
+            # Stesso percorso del cambio singolo: storico stati, commento, avvisi, SharePoint.
+            cambia_stato_ticket(
+                t, nuovo_stato, utente_nome=name, utente_email=email,
+                nota=("(in blocco) " + nota) if nota else "(in blocco)",
             )
-            try:
-                _update_ticket_sharepoint(t)
-            except Exception:
-                logger.exception("Ticket %s: sincronizzazione SharePoint fallita (bulk)", t.pk)
             aggiornati += 1
 
     # ── Assegna tecnico ───────────────────────────────────────────────────────

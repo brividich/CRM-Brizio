@@ -509,6 +509,8 @@ class TicketImpostazioni(models.Model):
     ]
     mappa_reparto_da    = models.CharField(max_length=10, choices=MAPPA_REPARTO_CHOICES,
                                            default=MAPPA_REPARTO_TESTO)
+    # Giorni in «Risolto» dopo i quali il ticket si chiude da solo. 0 = mai.
+    chiusura_auto_giorni = models.PositiveSmallIntegerField(default=0, db_default=0)
     updated_at          = models.DateTimeField(auto_now=True)
 
     class Meta:
