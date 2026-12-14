@@ -388,6 +388,14 @@ body.theme-dark .dpi-catalog-actions a{background:rgba(59,130,246,.18);color:#93
         <input type="checkbox" name="is_active" id="is-active" value="1"{% if cat_edit.is_active or not cat_edit %} checked{% endif %}>
         <label for="is-active" style="text-transform:none; font-size:13px; font-weight:600; margin:0;">Categoria attiva</label>
       </div>
+      <div class="dpi-field">
+        <label for="qualifica-addestramento">Addestramento richiesto (DPI di III categoria, otoprotettori)</label>
+        <select name="qualifica_addestramento" id="qualifica-addestramento">
+          <option value="">— Nessuno —</option>
+          {% for t in tipi_qualifica %}<option value="{{ t.pk }}"{% if cat_edit.qualifica_addestramento_id == t.pk %} selected{% endif %}>{{ t.nome }}</option>{% endfor %}
+        </select>
+        <small style="color:#64748b;">Chi ha in uso un DPI di questa categoria deve avere la qualifica valida (D.Lgs. 81/2008 art. 77 c. 5): entra nella scheda della persona, nello scadenzario e nei promemoria; alla consegna compare un avviso se manca.</small>
+      </div>
       <div class="dpi-field" style="display:flex; align-items:center; gap:8px;">
         <input type="checkbox" name="obbligatoria_mansionario" id="obbligatoria-mansionario" value="1"{% if cat_edit.obbligatoria_mansionario %} checked{% endif %}>
         <label for="obbligatoria-mansionario" style="text-transform:none; font-size:13px; font-weight:600; margin:0;">Obbligatoria nel report conformità</label>

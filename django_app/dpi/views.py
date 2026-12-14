@@ -332,12 +332,37 @@ def _catalog_select_related():
     }
 
 
+def _tipi_qualifica_attivi():
+    from anagrafica.models import TipoQualifica
+
+    return TipoQualifica.objects.filter(is_active=True).order_by("nome").only("pk", "nome")
+
+
+def _avviso_addestramento(request, richiesta) -> None:
+    """DPI di III categoria (``CategoriaDPI.qualifica_addestramento``): se la persona non ha la qualifica
+    valida, avviso a chi consegna. Nessun blocco: l'obbligo compare anche in scheda e scadenzario."""
+    tipo = getattr(richiesta.categoria, "qualifica_addestramento", None)
+    lid = richiesta.richiedente_legacy_id
+    if tipo is None or not lid:
+        return
+    from anagrafica.models import DipendenteQualifica
+
+    corrente = (DipendenteQualifica.objects.filter(legacy_anagrafica_id=lid, tipo=tipo)
+                .order_by("-data_conseguimento", "-pk").first())
+    if corrente is None or corrente.is_scaduta:
+        stato = "manca" if corrente is None else "non è valida (scaduta, sospesa o revocata)"
+        messages.warning(request, f"Addestramento «{tipo.nome}» {stato} per {richiesta.richiedente_nome}: "
+                                  "obbligatorio per i DPI di III categoria (D.Lgs. 81/2008 art. 77 c. 5). "
+                                  "Organizzalo prima dell'uso.")
+
+
 def _catalog_context(impost: DPIImpostazioni, **extra) -> dict:
     context = {
         "impost": impost,
         "categorie": CategoriaDPI.objects.all().order_by("order_index", "nome"),
         "categorie_attive": CategoriaDPI.objects.filter(is_active=True).order_by("order_index", "nome"),
         "icone_disponibili": ICONE_DPI_DISPONIBILI,
+        "tipi_qualifica": _tipi_qualifica_attivi(),
         "responsabili_raw": serialize_contact_people(
             impost.responsabili,
             fallback_name=impost.responsabile_nome,
@@ -1381,6 +1406,10 @@ def _registra_consegna(request, richiesta: RichiestaDPI, *, data_consegna, note:
         if not richiesta.modalita_negozio:
             movimento, residuo = magazzino.scarica_per_consegna(richiesta, data_consegna, user=request.user, motivo=motivo_giacenza)
     log_action(request, "consegna", "dpi", f"Consegnato DPI {richiesta.numero} in data {data_consegna}")
+    try:
+        _avviso_addestramento(request, richiesta)
+    except Exception:  # l'avviso non deve mai fermare la consegna
+        logger.warning("DPI: controllo addestramento non riuscito per %s", richiesta.numero, exc_info=True)
     if movimento is not None:
         log_action(request, "DPI_MAGAZZINO_SCARICO", "dpi", f"Scarico {movimento.quantita} x {movimento.modello.codice} per {richiesta.numero}")
     if in_sospeso_dal is None:
@@ -1531,6 +1560,7 @@ def categoria_edit(request, pk: int | None = None):
             "icona_emoji": normalizza_icona_dpi(request.POST.get("icona_emoji", "")),
             "vita_utile_giorni": _parse_optional_positive_int(request.POST.get("vita_utile_giorni")),
             "obbligatoria_mansionario": bool(request.POST.get("obbligatoria_mansionario")),
+            "qualifica_addestramento_id": _parse_optional_positive_int(request.POST.get("qualifica_addestramento")),
             "unita_misura": request.POST.get("unita_misura", "pz").strip() or "pz",
             "scorta_minima": _parse_optional_positive_int(request.POST.get("scorta_minima")) or 0,
             "avvisa_amministrazione_consegna": bool(request.POST.get("avvisa_amministrazione_consegna")),

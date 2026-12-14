@@ -192,7 +192,8 @@ def qualifiche_richieste(legacy_ids, oggi: date | None = None) -> dict[int, dict
     - processi qualificati MOD.128 con abilitazione attiva → requisiti persona di tipo
       qualifica bloccanti (stessa regola di ``mpq_persone.obblighi_richiesti``);
     - mansione di rischio della persona → qualifiche che la richiedono
-      (``TipoQualifica.mansioni_rischio``, regola del Mansionario). Dal 30/11/2026: prima
+      (``TipoQualifica.mansioni_rischio``, regola del Mansionario);
+    - DPI in uso di una categoria con addestramento obbligatorio (``CategoriaDPI.qualifica_addestramento``). Dal 30/11/2026: prima
       la contavano solo «Abilitazioni per reparto» e la scheda della qualifica, e
       «mancante» poteva cambiare da una pagina all'altra.
 
@@ -295,6 +296,23 @@ def qualifiche_richieste(legacy_ids, oggi: date | None = None) -> dict[int, dict
                     for lid in per_mansione.get(chiave, ()):
                         if lid in ids:
                             _aggiungi(out.setdefault(lid, {}), tipo_id, f"Mansione di rischio «{nome}»")
+    # 5) DPI di III categoria in uso (14/12/2026): la categoria indica l'addestramento obbligatorio
+    #    (D.Lgs. 81/2008 art. 77 c. 5); vale chi ha una consegna non sostituita di quella categoria.
+    try:
+        from dpi.models import ConsegnaDPI
+
+        for lid, tipo_id, nome in filtra_in(
+            ConsegnaDPI.objects.filter(sostituita_da__isnull=True,
+                                       richiesta__categoria__qualifica_addestramento__isnull=False)
+            .values_list("richiesta__richiedente_legacy_id", "richiesta__categoria__qualifica_addestramento_id",
+                         "richiesta__categoria__nome"),
+            "richiesta__richiedente_legacy_id", ids,
+        ):
+            if lid in ids:
+                _aggiungi(out.setdefault(lid, {}), tipo_id, f"DPI «{nome}»")
+    except Exception:
+        logger.warning("qualifiche richieste: DPI non risolvibili", exc_info=True)
+
     # «Non più da rinnovare» deciso sulla scheda: la qualifica non è più richiesta alla persona.
     for lid, tipo_id in qualifiche_non_rinnovate(ids, oggi):
         (out.get(lid) or {}).pop(tipo_id, None)

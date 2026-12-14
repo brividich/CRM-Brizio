@@ -45,26 +45,28 @@ from django.db import transaction
 from django.db.models import Count, F, Q
 from django.utils import timezone
 
+from anagrafica.durate_normative import MESI_AGGIORNAMENTO as _M
+
 # Per ogni colonna ASR: (alias per riconoscere un TipoQualifica GIÀ a catalogo,
 # nome canonico da creare se nessun alias matcha, durata_mesi rinnovo).
 # La durata è usata per CALCOLARE la scadenza della singola assegnazione
 # (anche se il tipo a catalogo ha durata 0). Gli alias evitano i doppioni con i
 # nomi reali già presenti (es. "CONDUZIONE CARRELLI…", "PREPOSTI", "BLS-D…").
 ABILITAZIONI = {
-    "Preposto":           (["prepost"], "Formazione Preposto", 24),
-    "RSPP":               (["rspp"], "RSPP", 60),
-    "RLS":                (["rls"], "RLS", 12),
-    "ASPP":               (["aspp"], "ASPP", 60),
+    "Preposto":           (["prepost"], "Formazione Preposto", _M["preposto"]),
+    "RSPP":               (["rspp"], "RSPP", _M["rspp"]),
+    "RLS":                (["rls"], "RLS", _M["rls"]),
+    "ASPP":               (["aspp"], "ASPP", _M["aspp"]),
     "DPI III CAT":        (["dpi iii", "dpi 3", "iii cat", "iii categoria"], "Addestramento DPI III categoria", 0),
-    "I° Soccorso":        (["primo soccorso", "soccorso"], "Primo soccorso", 36),
-    "I° Soccorso ":       (["primo soccorso", "soccorso"], "Primo soccorso", 36),
-    "Antincendio":        (["antincendio"], "Addetto antincendio", 60),
-    "Carrellisti":        (["carrell", "conduzione carrelli", "muletto"], "Carrellista / carrello elevatore", 60),
-    "Funi - Carroponti":  (["funi", "carropont"], "Funi e carroponti", 60),
-    "Piattaforme Aeree":  (["piattaform", "elevabil", "ple"], "Piattaforme aeree (PLE)", 60),
-    "PES PAV":            (["operatori elettric", "pes/pav", "pes pav", "pes ", "pav"], "PES/PAV/PEI", 60),
-    "PES PEI":            (["operatori elettric", "pes/pav", "pes pav", "pes ", "pei"], "PES/PAV/PEI", 60),
-    "BLSD":               (["blsd", "bls-d", "bls d"], "BLSD", 36),
+    "I° Soccorso":        (["primo soccorso", "soccorso"], "Primo soccorso", _M["primo_soccorso"]),
+    "I° Soccorso ":       (["primo soccorso", "soccorso"], "Primo soccorso", _M["primo_soccorso"]),
+    "Antincendio":        (["antincendio"], "Addetto antincendio", _M["antincendio"]),
+    "Carrellisti":        (["carrell", "conduzione carrelli", "muletto"], "Carrellista / carrello elevatore", _M["carrellista"]),
+    "Funi - Carroponti":  (["funi", "carropont"], "Funi e carroponti", _M["funi_carroponti"]),
+    "Piattaforme Aeree":  (["piattaform", "elevabil", "ple"], "Piattaforme aeree (PLE)", _M["ple"]),
+    "PES PAV":            (["operatori elettric", "pes/pav", "pes pav", "pes ", "pav"], "PES/PAV/PEI", _M["pes_pav"]),
+    "PES PEI":            (["operatori elettric", "pes/pav", "pes pav", "pes ", "pei"], "PES/PAV/PEI", _M["pes_pav"]),
+    "BLSD":               (["blsd", "bls-d", "bls d"], "BLSD", _M["blsd"]),
 }
 
 CORSO_LAVORATORI_ALIAS = ["formazione lavoratori", "corso lavoratori", "lavoratori (asr)"]

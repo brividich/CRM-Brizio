@@ -968,7 +968,27 @@ def dettaglio(request, sp_id):
         "b": _bool_field,
         "capa_items": capa_items,
         "capa_new_url": capa_new_url,
+        "formazione_url": _richiesta_formazione_url(request, sp_id, item_fields, can_edit_rspp or can_edit_preposto),
     })
+
+
+def _richiesta_formazione_url(request, sp_id, item_fields, puo: bool) -> str:
+    """«Richiedi formazione» (14/12/2026): la nuova richiesta di competenze già compilata con il riferimento
+    all'evento (persona = chi è indicato come segnalante, se in anagrafica). Vuoto senza dati o permesso."""
+    if not puo or not item_fields:
+        return ""
+    from urllib.parse import urlencode
+
+    from django.urls import reverse
+
+    tipo = str(item_fields.get("Tipologia_scheda") or "evento").strip()
+    motivo = (f"Formazione dopo la segnalazione di sicurezza #{sp_id} ({tipo}): "
+              f"{request.build_absolute_uri(reverse('rilevazione_incidenti:dettaglio', kwargs={'sp_id': sp_id}))}")
+    parametri = {"tipo": "competenza", "motivazione": motivo}
+    persona = item_fields.get("SegnalatoDaLegacyId")
+    if persona:
+        parametri["persona"] = persona
+    return f"{reverse('anagrafica:richiesta_nuova')}?{urlencode(parametri)}"
 
 
 def _capa_panel_context(request, sp_id, item_fields):
