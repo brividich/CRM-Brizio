@@ -406,7 +406,10 @@ ACL_BINDINGS_CACHE_SECONDS = int(env("ACL_BINDINGS_CACHE_SECONDS", "600") or "60
 # Ricerca «Cerca o vai a…»: fonti interrogate in parallelo (thread), attesa massima, risposta riusata
 # per la stessa domanda della stessa persona (0 = spento).
 GLOBAL_SEARCH_PARALLEL = env_bool("GLOBAL_SEARCH_PARALLEL", True)
-GLOBAL_SEARCH_WORKERS = int(env("GLOBAL_SEARCH_WORKERS", "8") or "8")
+# Fonti interrogate insieme, per processo. Erano 8: a caldo non serviva (in produzione le 49 fonti in fila durano
+# 0,35-0,4 s, insieme 0,7 s) e con query mai viste SQL Server ne compilava decine insieme, 22 s l'una invece di
+# 0,1-0,7 s (misura del 14/12/2026, ore 10:32). Con 3 una fonte lenta non ferma le altre e le compilazioni restano poche.
+GLOBAL_SEARCH_WORKERS = int(env("GLOBAL_SEARCH_WORKERS", "3") or "3")
 # Ricerca: i testi vanno a SQL Server con lunghezza dichiarata a scaglioni (core/sql_testi_fissi.py), così
 # una lettera in più non fa ricompilare le query di ogni fonte. False = come prima.
 DB_TESTI_LUNGHEZZA_FISSA = env_bool("DB_TESTI_LUNGHEZZA_FISSA", True)
