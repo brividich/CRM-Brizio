@@ -1906,7 +1906,7 @@ def _gs_esecutore():
             if _GS_ESECUTORE is None:
                 from concurrent.futures import ThreadPoolExecutor
 
-                n = max(1, int(getattr(settings, "GLOBAL_SEARCH_WORKERS", 8) or 8))
+                n = max(1, int(getattr(settings, "GLOBAL_SEARCH_WORKERS", 3) or 3))
                 _GS_ESECUTORE = ThreadPoolExecutor(max_workers=n, thread_name_prefix="ricerca")
     return _GS_ESECUTORE
 
