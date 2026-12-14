@@ -206,6 +206,10 @@ class Preregistrazione(models.Model):
     sala = models.ForeignKey("tasks.MeetingRoom", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     outlook_event_id = models.CharField(max_length=255, blank=True)
     outlook_organizer_email = models.CharField(max_length=255, blank=True)
+    # Risposta della sala all'evento Outlook (come ``KickoffMeeting.sala_risposta``, più ``cancellata``),
+    # riletta da «Verifica» e dal controllo periodico ``tasks.services.sale_controllo``. Null = mai letta.
+    sala_risposta = models.CharField(max_length=24, null=True, blank=True)
+    sala_risposta_at = models.DateTimeField(null=True, blank=True)
     # Ticket o OdL scelto annunciando l'ospite: all'ingresso diventa un collegamento della visita
     # (``fornitori.IngressoIntervento``, vedi ``reception.interventi``).
     ticket = models.ForeignKey("tickets.Ticket", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
@@ -218,6 +222,13 @@ class Preregistrazione(models.Model):
         ordering = ["-creata_il"]
         verbose_name = "Pre-registrazione"
         verbose_name_plural = "Pre-registrazioni"
+
+    @property
+    def stato_sala(self) -> tuple[str, str]:
+        """(etichetta, classe) della prenotazione della sala in Outlook (``reception.sale.stato_sala``)."""
+        from .sale import stato_sala
+
+        return stato_sala(self)
 
     def __str__(self) -> str:
         return self.codice

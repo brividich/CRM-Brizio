@@ -14,7 +14,8 @@
 .sl-r--ore .sl-t{height:16px;border:0;background:none;cursor:default}
 .sl-r--persone .sl-t{cursor:default}
 .sl-ora{position:absolute;top:0;font-size:10px;color:var(--text-mid,var(--text-light,#64748b));padding-left:2px}
-.sl-b{position:absolute;top:3px;bottom:3px;border-radius:4px}
+.sl-b{position:absolute;top:3px;bottom:3px;border-radius:4px;overflow:hidden;padding:0 5px;box-sizing:border-box;
+  color:#fff;font-size:11px;font-weight:600;line-height:18px;white-space:nowrap;text-overflow:ellipsis}
 .sl-b--portale,.sl-k--portale{background:#f59e0b}
 .sl-b--outlook,.sl-k--outlook{background:#ef4444}
 .sl-b--persona,.sl-k--persona{background:#94a3b8}

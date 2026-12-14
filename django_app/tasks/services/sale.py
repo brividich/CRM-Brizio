@@ -31,7 +31,10 @@ RISPOSTE = {
     "none": ("In attesa della risposta della sala", "info"),
     "notResponded": ("In attesa della risposta della sala", "info"),
     "organizer": ("Sala confermata", "ok"),
+    "cancellata": ("Prenotazione cancellata in Outlook: la sala è libera", "danger"),
 }
+# Risposte che vogliono dire «la sala non è più tua»: il controllo periodico avvisa chi aveva prenotato.
+RISPOSTE_PERSE = ("declined", "cancellata")
 
 
 def _hhmm(valore: datetime) -> str:
@@ -160,7 +163,7 @@ def disponibilita_giorno(
                 continue
             righe[sala_id]["blocchi"].append({
                 "inizio": _hhmm(item["start"]), "fine": _hhmm(item["end"]), "fonte": "outlook",
-                "titolo": "Occupata in Outlook" if item["status"] != "tentative" else "Provvisoria in Outlook",
+                "titolo": _titolo_outlook(item),
             })
     scartati = metti_portale(letti)
     if scartati == 1:
@@ -260,22 +263,46 @@ def conflitti_portale(meeting) -> list[str]:
     return messaggi
 
 
+def _titolo_outlook(item: dict) -> str:
+    """Chi occupa la sala secondo Outlook (per le sale l'oggetto è di solito chi ha prenotato)."""
+    chi = (item.get("subject") or "").strip()
+    provvisoria = item.get("status") == "tentative"
+    if not chi:
+        return "Provvisoria in Outlook" if provvisoria else "Occupata in Outlook"
+    return f"{chi} (provvisoria)" if provvisoria else chi
+
+
+def risposta_in_outlook(sala_email: str, organizzatore: str, event_id: str) -> str:
+    """Risposta della sala all'evento: ``accepted``, ``declined``…, ``cancellata`` se l'evento non c'è più
+    o è annullato. Solleva l'errore se Outlook non risponde (chi chiama decide)."""
+    from core.outlook_calendar import get_event
+
+    try:
+        evento = get_event(target_email=organizzatore, event_id=event_id)
+    except RuntimeError as exc:
+        if "HTTP 404" in str(exc):
+            return "cancellata"
+        raise
+    if evento.get("isCancelled"):
+        return "cancellata"
+    for att in evento.get("attendees") or []:
+        indirizzo = str((att.get("emailAddress") or {}).get("address") or "").lower()
+        if indirizzo == (sala_email or "").lower():
+            return str((att.get("status") or {}).get("response") or "none")
+    # La sala non è più fra gli invitati: per lei la prenotazione non c'è.
+    return "cancellata"
+
+
 def aggiorna_risposta_sala(meeting) -> tuple[str, str]:
     """Legge da Outlook la risposta della sala all'invito e la salva. Ritorna (etichetta, classe)."""
-    from core.outlook_calendar import get_event, graph_ready
+    from core.outlook_calendar import graph_ready
 
     sala = meeting.sala if meeting.sala_id else None
     if sala is None or not sala.email:
         return ("", "")
     if not (graph_ready() and meeting.outlook_event_id and meeting.outlook_organizer_email):
         return ("Sala non prenotata in Outlook", "warn")
-    evento = get_event(target_email=meeting.outlook_organizer_email, event_id=meeting.outlook_event_id)
-    risposta = "none"
-    for att in evento.get("attendees") or []:
-        indirizzo = str((att.get("emailAddress") or {}).get("address") or "").lower()
-        if indirizzo == sala.email.lower():
-            risposta = str((att.get("status") or {}).get("response") or "none")
-            break
+    risposta = risposta_in_outlook(sala.email, meeting.outlook_organizer_email, meeting.outlook_event_id)
     KickoffMeeting.objects.filter(pk=meeting.pk).update(sala_risposta=risposta, sala_risposta_at=timezone.now())
     meeting.sala_risposta = risposta
     return RISPOSTE.get(risposta, RISPOSTE["none"])

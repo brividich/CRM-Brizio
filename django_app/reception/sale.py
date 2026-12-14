@@ -6,6 +6,8 @@
   con la sala invitata come risorsa (come gli incontri KICK-OFF). Senza casella resta segnata
   solo nel portale.
 - ``libera``: alla cancellazione dell'invito l'evento Outlook si cancella e la sala torna libera.
+- ``stato_sala`` / ``aggiorna_risposta``: la risposta della sala (confermata, rifiutata, cancellata in
+  Outlook), riletta da «Verifica sala» e ogni due ore dal controllo ``tasks.services.sale_controllo``.
 - ``blocchi_visite``: le visite con sala di un giorno, per la griglia della reception (il KICK-OFF
   non le vede: per lui la sala risulta occupata da Outlook). Le giornate di formazione con sala le
   aggiunge la griglia stessa (``tasks.services.sale``) e le controlla ``verifica``.
@@ -127,8 +129,10 @@ def prenota(pre) -> tuple[str, str]:
         logger.warning("Reception: sala %s non prenotata in Outlook (prereg %s): %s", sala.pk, pre.pk, exc)
         return ("warning", f"Sala {sala.nome} segnata nel portale, ma Outlook non ha accettato la prenotazione: prenotala a mano.")
     type(pre).objects.filter(pk=pre.pk).update(outlook_event_id=str(evento.get("id") or "")[:255],
-                                                outlook_organizer_email=organizzatore[:255])
+                                                outlook_organizer_email=organizzatore[:255],
+                                                sala_risposta="none", sala_risposta_at=timezone.now())
     pre.outlook_event_id, pre.outlook_organizer_email = str(evento.get("id") or "")[:255], organizzatore[:255]
+    pre.sala_risposta = "none"
     return ("success", f"Sala {sala.nome} richiesta in Outlook dal calendario di {organizzatore}: se è già occupata la sala rifiuta e ti arriva la risposta.")
 
 
@@ -144,3 +148,28 @@ def libera(pre) -> None:
         delete_event(target_email=pre.outlook_organizer_email, event_id=pre.outlook_event_id)
     except Exception as exc:  # noqa: BLE001
         logger.warning("Reception: evento Outlook della prereg %s non cancellato: %s", pre.pk, exc)
+
+
+def stato_sala(pre) -> tuple[str, str]:
+    """(etichetta, classe) della prenotazione della sala, come nel KICK-OFF. Vuoto se non c'è niente da dire."""
+    from tasks.services.sale import RISPOSTE
+
+    if not pre.sala_id:
+        return ("", "")
+    if not pre.outlook_event_id:
+        return ("Solo nel portale", "info") if pre.sala and pre.sala.email else ("", "")
+    return RISPOSTE.get(pre.sala_risposta or "none", RISPOSTE["none"])
+
+
+def aggiorna_risposta(pre) -> str | None:
+    """Rilegge da Outlook la risposta della sala e la salva. None se Outlook non si può leggere."""
+    from core.outlook_calendar import graph_ready
+    from tasks.services.sale import risposta_in_outlook
+
+    sala = pre.sala
+    if not (sala and sala.email and pre.outlook_event_id and pre.outlook_organizer_email and graph_ready()):
+        return None
+    risposta = risposta_in_outlook(sala.email, pre.outlook_organizer_email, pre.outlook_event_id)
+    type(pre).objects.filter(pk=pre.pk).update(sala_risposta=risposta, sala_risposta_at=timezone.now())
+    pre.sala_risposta = risposta
+    return risposta
