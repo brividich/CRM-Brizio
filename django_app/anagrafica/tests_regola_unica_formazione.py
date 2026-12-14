@@ -117,7 +117,7 @@ class PromemoriaFormazioneTests(TestCase):
         DipendenteAnagraficaAziendale.objects.create(legacy_anagrafica_id=963,
                                                      data_cessazione=timezone.localdate() - timedelta(days=100))
         out = StringIO()
-        call_command("send_training_expiry_reminders", recipients=["hr@x.local"], stdout=out)
+        call_command("send_training_expiry_reminders", recipients=["hr@x.local"], sempre=True, stdout=out)
         self.assertEqual(len(mail.outbox), 1)
         self.assertIn("1 scaduti + 1 in scadenza", mail.outbox[0].subject)
 
@@ -291,3 +291,62 @@ class QualificaSospesaRevocataTests(TestCase):
         self._post(azione="revoca", motivo="")
         self.q.refresh_from_db()
         self.assertIsNone(self.q.revocata_il)
+
+
+class PromemoriaBloccoCTests(TestCase):
+    """Blocco C: nomi e link nelle mail, campanella verso «La mia scheda», mail HR solo il lunedì o a un
+    giorno di promemoria, scadenze del team nel riepilogo mattutino del capo."""
+
+    def setUp(self):
+        piano = TrainingPlan.objects.create(codice="PBC", nome="Piano blocco C")
+        self.corso = TrainingCourse.objects.create(piano=piano, codice="BC1", titolo="Antincendio",
+                                                   durata_ore_teorica=8)
+
+    def _scadenza(self, lid, giorni):
+        TrainingDeadline.objects.create(corso=self.corso, legacy_anagrafica_id=lid, stato_scadenza="VALIDO",
+                                        data_scadenza=timezone.localdate() + timedelta(days=giorni),
+                                        is_required=True)
+
+    def test_mail_hr_oggi(self):
+        from anagrafica.services.promemoria_scadenze import mail_hr_oggi
+        lunedi, martedi = date(2026, 12, 14), date(2026, 12, 15)
+        self.assertTrue(mail_hr_oggi([75], 90, lunedi))       # lunedì: elenco completo
+        self.assertFalse(mail_hr_oggi([75, -3], 90, martedi))  # nessun giorno di promemoria
+        self.assertTrue(mail_hr_oggi([75, 14], 90, martedi))   # 14 giorni = promemoria
+
+    def test_nomi_link_e_campanella_alla_mia_scheda(self):
+        from core.models import Notifica
+        self._scadenza(971, 14)
+        with patch("anagrafica.services.promemoria_scadenze.nomi", return_value={971: "Mario Rossi"}), \
+             patch("anagrafica.management.commands.send_training_expiry_reminders.utente_da_anagrafica",
+                   return_value=4971):
+            call_command("send_training_expiry_reminders", recipients=["hr@x.local"], sempre=True, stdout=StringIO())
+        html = mail.outbox[0].alternatives[0][0]
+        self.assertIn("Mario Rossi", html)
+        self.assertNotIn("Dipendente #971", html)
+        self.assertIn("/anagrafica/dipendenti/971/", html)
+        self.assertEqual(Notifica.objects.get(legacy_user_id=4971).url_azione, "/anagrafica/la-mia-scheda/")
+
+    def test_mail_hr_saltata_fuori_promemoria(self):
+        self._scadenza(972, 75)
+        with patch("anagrafica.services.promemoria_scadenze.mail_hr_oggi", return_value=False):
+            call_command("send_training_expiry_reminders", recipients=["hr@x.local"], stdout=StringIO())
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_scadenze_del_team_nel_riepilogo_del_capo(self):
+        # Importato prima del patch: il comando lega ``destinatari_legacy_ids`` al caricamento.
+        import core.management.commands.send_caporeparto_morning_digest  # noqa: F401
+        from core.models import Notifica
+        self._scadenza(973, 14)
+        with patch("anagrafica.services.promemoria_scadenze.team_per_capo", return_value={980: {973}}), \
+             patch("anagrafica.services.promemoria_scadenze.nomi", return_value={973: "Anna Bianchi"}), \
+             patch("core.caporeparto_digest.capo_notification_email", return_value="capo@x.local"), \
+             patch("core.management.commands.send_caporeparto_morning_digest.destinatari_legacy_ids",
+                   return_value=[]), \
+             patch("core.permessi.identita.utente_da_anagrafica", return_value=4980):
+            call_command("send_caporeparto_morning_digest", stdout=StringIO())
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ["capo@x.local"])
+        self.assertIn("Anna Bianchi", mail.outbox[0].body)
+        self.assertIn("Corso obbligatorio", mail.outbox[0].body)
+        self.assertEqual(Notifica.objects.get(legacy_user_id=4980).url_azione, "/anagrafica/il-mio-team/")

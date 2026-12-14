@@ -804,7 +804,12 @@ class ScadenzarioCessatiTests(TestCase):
                 corso=corso, legacy_anagrafica_id=lid,
                 data_scadenza=self.soon, is_required=True,
             )
-        ids = self._voci_ids()
+        # Qui conta solo il filtro cessati: la regola «qualifica da seguire» (ruolo/mansione che la
+        # richiede, 14/12/2026) è provata in tests_regola_unica_formazione.
+        from unittest import mock
+        with mock.patch("anagrafica.services.requisiti.qualifica_da_seguire",
+                        return_value=lambda _lid, _tipo: True):
+            ids = self._voci_ids()
         # Il cessato 910 non deve comparire in nessuna sorgente.
         self.assertNotIn(("qualifica", 910), ids)
         self.assertNotIn(("visita", 910), ids)

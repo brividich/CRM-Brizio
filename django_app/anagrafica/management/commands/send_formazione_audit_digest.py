@@ -13,8 +13,6 @@ from __future__ import annotations
 
 from datetime import timedelta
 
-from django.conf import settings
-from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand
 from django.utils import timezone
 
@@ -23,21 +21,11 @@ from anagrafica.services.email_digest import digest_fragment, scadenza_badge
 
 
 def _get_recipients(override: list[str] | None) -> list[str]:
-    if override:
-        return [e.strip() for e in override if e.strip()]
-    # TODO: sostituire con la fonte HR/RSPP reale.
-    recipients: list[str] = []
-    admins = getattr(settings, "ADMINS", ()) or ()
-    recipients.extend(str(email).strip() for _name, email in admins if str(email).strip())
-    if not recipients:
-        User = get_user_model()
-        recipients.extend(
-            User.objects.filter(is_active=True, is_superuser=True)
-            .exclude(email="")
-            .values_list("email", flat=True)
-            .distinct()
-        )
-    return sorted(set(recipients))
+    """Destinatari: override CLI → SiteConfig ``formazione_audit_digest_emails`` (Automazioni › Pianificati › Modifica) →
+    ADMINS → superuser (14/12/2026: prima solo ADMINS/superuser, non configurabili)."""
+    from anagrafica.services.reminders import get_reminder_recipients
+
+    return get_reminder_recipients("formazione_audit_digest_emails", override)
 
 
 class Command(BaseCommand):

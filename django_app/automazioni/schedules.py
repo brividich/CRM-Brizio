@@ -793,7 +793,7 @@ SCHEDULES: list[dict] = [
     {
         # ANAGRAFICA — digest trimestrale formazione (abilitazioni in scadenza) per
         # audit ISO. NB destinatari placeholder (admin/superuser) finché non si
-        # configura una fonte HR/RSPP dedicata.
+        # configura una fonte HR/RSPP dedicata. Dal 14/12/2026 destinatari configurabili (MAIL_TASKS).
         "name": "formazione_audit_digest",
         "func": "anagrafica.tasks.run_formazione_audit_digest",
         "schedule_type": "C",       # Schedule.CRON
@@ -804,7 +804,7 @@ SCHEDULES: list[dict] = [
     {
         # ANAGRAFICA — digest mensile visite mediche in scadenza (HR). In parte
         # ridondante con visite_expiry_reminders: disattivabile dalla Centrale di
-        # comando. Destinatari placeholder (admin/superuser).
+        # comando. Destinatari configurabili (MAIL_TASKS, dal 14/12/2026).
         "name": "visite_mediche_digest",
         "func": "anagrafica.tasks.run_visite_mediche_digest",
         "schedule_type": "C",       # Schedule.CRON
