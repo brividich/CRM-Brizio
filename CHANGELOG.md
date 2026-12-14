@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Anagrafica › Impostazioni › Navigazione: editor del menu come il «Menu del portale» (bozza sul ramo)
+
+- `anagrafica/views_menu_modulo.py` (nuovo), `anagrafica/urls.py` (`api/menu/*`), `anagrafica/views/configurazione.py`, `anagrafica/templates/anagrafica/pages/impostazioni.html`, `anagrafica/static/anagrafica/js/pagine/menu_modulo.js`, `anagrafica/static/anagrafica/css/pagine/menu_modulo.css`: le tabelle «Pilastri del menu» e «Voci del menu» diventano la barra di Anagrafica trascinabile, i pilastri richiudibili con i sottogruppi, la scheda a destra con anteprima della tendina e l'elenco «Da sistemare» (pagine sparite, due voci sulla stessa pagina, sottogruppi di una voce sola o spezzati, pilastri vuoti). Riordino rinumerato a blocchi di 100.
+- `anagrafica/tests_menu_modulo.py`: 8 test.
+
 ### SOC: CVE oltre il termine raggruppate per PC, contatore sui backup (blocco 4 dell'analisi)
 
 - `security/services/alert_doppioni.py`, `security/services/cve_sla.py`, `security/services/rule_engine.py`: «CVE oltre il termine» = un alert per PC con le CVE nella timeline (`chiave_pc`, `titolo_pc`, `_chiudi_per_pc`, riga «CVE rientrata nel termine»); la severità sale con una CVE sfruttata o critica; gli alert per CVE di prima si chiudono da soli come prima e `unisci_doppioni` non li tocca. Dati: 30 gg 48 → 5 attesi, intero periodo 462 → 73, nessun vero perso (`docs/soc/analisi_30gg/`).

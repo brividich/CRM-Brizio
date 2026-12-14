@@ -1071,6 +1071,7 @@ def impostazioni(request):
         "subnav_categorie": subnav_categorie,
         "subnav_links": subnav_links,
         "subnav_route_choices": subnav_route_choices,
+        "menu_modulo_dati": _menu_modulo_dati(subnav_route_choices),
         # Workflow onboarding/offboarding
         "workflow_campi": workflow_campi,
         "workflow_field_groups": workflow_field_groups,
@@ -1385,3 +1386,14 @@ def dipendente_dpi_iniziali_proposti(request):
         "anagrafica/partials/_dpi_iniziali_righe.html",
         {"righe": righe, "indici": list(range(len(righe)))},
     )
+
+
+def _menu_modulo_dati(route_choices):
+    """Dati dell'editor «Menu del modulo» (tab Navigazione); mai bloccante per la pagina."""
+    from ..views_menu_modulo import dati_menu
+
+    try:
+        return dati_menu(route_choices)
+    except Exception:  # noqa: BLE001
+        logger.exception("Impostazioni: dati del menu del modulo non calcolabili")
+        return {"barra": [], "voci": {}, "pilastri": {}, "da_sistemare": [], "pagine": []}

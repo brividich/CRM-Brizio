@@ -1,0 +1,14 @@
+/* Impostazioni › Navigazione (menu del modulo): la base è core/css/menu_portale.css (.mp-*).
+   Qui solo gli adattamenti al pannello delle impostazioni. */
+.mm .mp-title { font-size: 22px; }
+.mm .mp-scheda { top: 120px; }
+.mm .mp-cat.mm-spento { opacity: .65; border-style: dashed; }
+.mm .mp-voce-stato svg { flex-shrink: 0; }
+.mm .mp-voce-icona span, .mm .mp-cat-icona span, .mm .mp-scheda-icona span { line-height: 1; }
+.mm .mp-scheda-icona span { font-size: 24px; }
+.mm .mp-problema-testo div { margin-top: 4px; }
+.mm .mp-interruttore:disabled { cursor: default; }
+.mm .mm-caret { display: inline-flex; color: var(--text-light); transition: transform .15s; }
+.mm .mm-caret.aperto { transform: rotate(180deg); }
+.mm .mp-cat-corpo[hidden] { display: none; }
+.mm .mp-cat-testa[aria-expanded="false"] { border-bottom: 0; }
