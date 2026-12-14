@@ -447,9 +447,17 @@ GUIDA = {
                       "nella skill matrix a livello I (in formazione); il livello chiesto arriva solo alla chiusura "
                       "della sessione formativa. Sospensione e rimozione: la skill matrix si aggiorna subito e la "
                       "richiesta è «Evasa». Competenza: resta «Approvata» in attesa della sessione formativa."),
-                ("nota", "Le sessioni formative non sono ancora nel portale: una richiesta approvata di assegnazione o "
-                         "di competenza resta in attesa. Se non compare «Approva», controlla di avere il ruolo RDD o "
-                         "MSO nel catalogo dei ruoli e di non essere tu il richiedente."),
+                ("p", "«Nuova richiesta» è in quattro passi: «Che cosa e per chi», «Mansione o competenza», «Livello e "
+                      "motivo», «Invio». A destra, «Situazione» mostra le mansioni della persona e, sulla mansione "
+                      "scelta, ogni competenza con livello richiesto, livello di oggi e percorso previsto, il totale "
+                      "delle ore e la fine prevista. Se manca il corso richiesto lo dice sotto la competenza, con "
+                      "l'edizione a cui la persona è già iscritta; chi gestisce la formazione ha «Iscrivi a un'edizione»."),
+                ("p", "Chi approva ed è anche Qualità o HR trova «Approva e apri la sessione»: approva e apre la "
+                      "sessione formativa nello stesso clic. Gli altri approvano con «Approva» e la sessione la apre "
+                      "la Qualità o HR."),
+                ("nota", "Una richiesta approvata di assegnazione o di competenza diventa una sessione formativa (vedi "
+                         "«Sessioni formative»). Se non compare «Approva», controlla di avere il ruolo RDD o MSO nel "
+                         "catalogo dei ruoli e di non essere tu il richiedente."),
             ],
         },
         {
@@ -1152,6 +1160,7 @@ GUIDA = {
                     "Chi deve avere una qualifica: una sola regola per Matrice, Per reparto e scheda della qualifica: ruolo operativo, mansione del Mansionario, processo MOD.128 e mansione di rischio. La scheda della cella mostra «Richiesta da».",
                     "Qualifica scaduta di un ruolo lasciato: conta tra «scadute» e «in scadenza» (home, cruscotto HR e Qualifiche, scadenzario, export, report di conformità, scheda e libretto) solo se oggi la persona la deve avere: ruolo operativo in essere che la richiede, mansione del Mansionario, processo MOD.128 o mansione di rischio. Le altre restano nello storico in grigio, «Non richiesta oggi», senza «Rinnova»; lo scadenzario le mostra con il filtro «Non richieste oggi (cessati, senza regola, ruolo lasciato)», con il motivo sotto ogni riga. Perché un ruolo conti, collegalo alla qualifica dalla scheda della qualifica («Serve a») o dalla card del ruolo.",
                     "«Non più da rinnovare» (scheda della persona › Qualifiche, es. RLS non rinnovato): scrivi il motivo e conferma. La qualifica resta nello storico con date e documenti, ma non è più richiesta alla persona: esce da scadenzario, promemoria, conformità e abilitazioni, con l'etichetta «Non più da rinnovare dal …». Se un ruolo, una mansione o un processo la richiedono ancora compare un avviso: chiudi anche quello. «Riattiva» la rimette da seguire; un rinnovo registrato dopo la riattiva da solo.",
+                    "«Sospendi / Revoca» (scheda della persona › Qualifiche, motivo obbligatorio). «Sospendi»: la qualifica non vale dal giorno «Dal» (vuoto = oggi) fino a «Fino al» compreso (vuoto = fino a «Riattiva»), poi torna valida da sola senza rifare il corso (es. limitazione medica, mancato esercizio). «Revoca»: non vale più da oggi, in modo definitivo; per riaverla registra un nuovo conseguimento. In entrambi i casi conformità, abilitazioni, Skill Matrix, MOD.128 e cruscotto HR la contano come non valida, con l'etichetta «Sospesa» o «Revocata»; se un ruolo o una mansione la richiedono compare un avviso, ma nulla viene bloccato in automatico. «Riattiva» toglie sospensione o revoca.",
                     "Scadenzario qualifiche e certificati: oltre alle qualifiche, le certificazioni individuali dei processi MOD.128 («Apri il processo →») e le rivalutazioni della Skill Matrix MOD.187 («Rivaluta →», apre la cella). Filtri «Tutto · Qualifica · Certificazione MOD.128 · Rivalutazione MOD.187»; filtrando per categoria o tipo restano solo le qualifiche. Il CSV ha la colonna Fonte.",
                     "Sessione di rinnovo: nella pagina della sessione «Trascina qui gli attestati, anche tutti insieme» abbina ogni file alla persona dal cognome nel nome del file (a parità di cognome anche dal nome); quelli che non si abbinano si caricano con «Carica» sulla riga. Accanto al titolo: quante persone sono ancora senza attestato. Ogni attestato resta «da verificare» dall'HR come quelli della scheda persona.",
                 ]),
@@ -2597,6 +2606,17 @@ GUIDA = {
         },
     ],
     "problemi": [
+        {
+            "sintomo": "Non arrivano i promemoria delle sessioni formative",
+            "perche": "il promemoria parte ogni mattina alle 07:35 solo se la sua pianificazione esiste, e avvisa solo "
+                      "per competenze oltre la fine prevista o sessioni ferme oltre la soglia.",
+            "fare": [
+                "Impostazioni Skill Matrix: «Sessione formativa ferma (giorni)» non deve essere 0 (0 lo spegne).",
+                "Controlla che la riga abbia una «Fine prevista»: senza, la competenza non risulta in ritardo.",
+                "Chiedi all'amministratore di verificare la pianificazione «sessioni_formative_promemoria» (dopo un "
+                "aggiornamento si ricrea con setup_q_schedules).",
+            ],
+        },
         {
             "sintomo": "Non trovo un corso cercando il codice",
             "perche": "ci sono filtri attivi (Tipo, Come si fa, Piano…) e la ricerca cerca solo dentro quei filtri.",

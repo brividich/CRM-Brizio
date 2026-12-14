@@ -85,11 +85,13 @@ def stati(legacy_ids, per_colonna: dict[int, list[dict]], *, oggi: date) -> dict
         # Vale la registrazione conseguita per ultima (come ``requisiti.qualifiche_correnti``):
         # un rinnovo con scadenza più vicina sostituisce quella vecchia.
         corrente: dict[tuple, tuple] = {}
-        for lid, tid, dc, pk, ds in (DipendenteQualifica.objects
+        from ..models import scadenza_utile_qualifica
+        for lid, tid, dc, pk, ds, sd, sf, rv in (DipendenteQualifica.objects
                                      .filter(legacy_anagrafica_id__in=ids, tipo_id__in=qualifiche)
                                      .values_list("legacy_anagrafica_id", "tipo_id", "data_conseguimento", "pk",
-                                                  "data_scadenza")):
+                                                  "data_scadenza", "sospesa_dal", "sospesa_fino_al", "revocata_il")):
             k = (lid, tid)
+            ds = scadenza_utile_qualifica(ds, sd, sf, rv, oggi)  # revocata/sospesa = scaduta
             ordine = (dc or date.min, pk)
             if k not in corrente or ordine > corrente[k][0]:
                 corrente[k] = (ordine, ds)

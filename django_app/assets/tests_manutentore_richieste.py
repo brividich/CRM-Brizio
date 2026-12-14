@@ -7,7 +7,7 @@ from django.urls import reverse
 
 from assets.models import Asset, WorkOrder, WorkOrderAttachment
 from assets.services.module_search import search
-from assets.services.ricerca_flessibile import testo_q
+from assets.services.ricerca_flessibile import cercatore, ids_q, testo_q
 
 User = get_user_model()
 
@@ -33,6 +33,47 @@ class RicercaFlessibileTests(TestCase):
     def test_parole_in_qualunque_ordine(self):
         self.assertIn(self.spaziato.pk, self._trova("80 dixi"))
         self.assertNotIn(self.altro.pk, self._trova("dixi 80"))
+
+    def test_in_python_trova_gli_stessi_asset_della_query(self):
+        # 14/12/2026: nella ricerca del modulo gli asset si cercano in Python (la query con i REPLACE costava
+        # secondi di compilazione a SQL Server): le tre regole devono dare esattamente gli stessi asset.
+        Asset.objects.create(asset_tag="SYN_RF.5/A", name="Pressa òmega", internal_number="80-12", asset_type=Asset.TYPE_OTHER)
+        Asset.objects.create(asset_tag="SYN-RF-6", name="", internal_number="", asset_type=Asset.TYPE_OTHER)
+        righe = list(Asset.objects.values_list("pk", *_CAMPI))
+        for termine in ("dixi 80", "dixi80", "DIXI-80", "80 dixi", "tornio", "syn rf", "synrf5a", "SYN-RF", "80", "8012",
+                        "pressa òmega", "omega", "rettifica dixi", "x", "zz qq", "dixi 80 bis", "syn_rf"):
+            for compatti in (None, _CAMPI[:1]):
+                trova = cercatore(termine)
+                in_python = {r[0] for r in righe if trova(r[1:], None if compatti is None else r[1:2])}
+                in_sql = set(Asset.objects.filter(testo_q(termine, _CAMPI, compatti=compatti)).values_list("pk", flat=True))
+                self.assertEqual(in_python, in_sql, (termine, compatti))
+
+    def test_elenco_di_id(self):
+        self.assertEqual(set(Asset.objects.filter(ids_q("id", [self.altro.pk, self.spaziato.pk, self.altro.pk]))),
+                         {self.altro, self.spaziato})
+        self.assertFalse(Asset.objects.filter(ids_q("id", [])).exists())
+        ordine = WorkOrder.objects.create(asset=self.trattino, title="Prova sintetica")
+        self.assertEqual(list(WorkOrder.objects.filter(ids_q("asset__id", [self.trattino.pk]))), [ordine])
+        # in OR con un'altra condizione, senza id resta solo l'altra
+        self.assertEqual(Asset.objects.filter(ids_q("id", []) | testo_q("tornio", _CAMPI)).count(), 1)
+        self.assertEqual(Asset.objects.filter(ids_q("id", [self.attaccato.pk]) | testo_q("tornio", _CAMPI)).count(), 2)
+        # id sotto il primo e sopra l'ultimo dell'elenco non entrano; un asset senza riga collegata nemmeno
+        self.assertEqual(set(Asset.objects.filter(ids_q("id", [self.attaccato.pk, self.trattino.pk]))),
+                         {self.attaccato, self.trattino})
+        self.assertEqual(list(Asset.objects.filter(ids_q("id", [self.altro.pk + 50]))), [])
+        # id lontanissimi fra loro: torna all'IN normale, stesso risultato
+        self.assertEqual(list(Asset.objects.filter(ids_q("id", [self.altro.pk, self.altro.pk + 5_000_000]))), [self.altro])
+
+    def test_ricerca_del_modulo_trova_le_righe_dell_asset(self):
+        admin = User.objects.create_superuser(username="syn.rf.adm3", email="syn.rf3@example.com", password="x")
+        self.client.force_login(admin)
+        ordine = WorkOrder.objects.create(asset=self.attaccato, title="Cambio cinghia")
+        WorkOrder.objects.create(asset=self.altro, title="Altro lavoro")
+        request = self.client.get(reverse("assets:module_search"), {"q": "dixi 80"}).wsgi_request
+        gruppi = {g.key: g for g in search(request, "dixi 80")}
+        self.assertEqual(gruppi["asset"].total, 3)
+        self.assertEqual([h.title for h in gruppi["workorders"].hits], [f"#{ordine.pk} · Cambio cinghia"])
+        self.assertIn("lettura degli asset", request.fasi_ms)
 
     def test_ricerca_del_modulo(self):
         admin = User.objects.create_superuser(username="syn.rf.admin", email="syn.rf@example.com", password="x")

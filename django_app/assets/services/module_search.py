@@ -25,7 +25,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from ..registro_permessi import MODULO_INVENTARIO, MODULO_MANUTENZIONE
-from .ricerca_flessibile import testo_q
+from .ricerca_flessibile import cercatore, ids_q, testo_q
 from .visibilita import filtra_odl, filtra_per_asset, filtra_piani
 from ..models import (
     Asset,
@@ -111,15 +111,48 @@ def _asset_label(asset) -> str:
     return f"{tag} · {asset.name}" if tag and asset.name else (tag or asset.name or "")
 
 
-def _asset_q(term: str, prefix: str = "asset__", extra: tuple[str, ...] = ()) -> Q:
-    """Righe dell'asset che corrisponde al termine. Elastica: «dixi 80» trova anche «DIXI80» e «80 dixi».
+_CAMPI_ASSET = ("asset_tag", "name", "internal_number", "acronimo", "serial_number", "manufacturer", "model",
+                "reparto", "assignment_to")
 
-    Sottoquery sugli asset (``asset_id IN (SELECT id FROM asset WHERE …)``) invece del confronto sulla JOIN:
-    il confronto compatto (5 REPLACE annidati su 4 campi) si calcola una volta per asset e non per ogni riga
-    di scadenze, storico, interventi e documenti. In produzione la ricerca faceva circa 20 scansioni così e
-    impiegava 7,9 s in media (misura del 10/12/2026)."""
-    campi = ("asset_tag", "name", "internal_number", "acronimo", *extra)
-    return Q(**{f"{prefix}id__in": Asset.objects.filter(testo_q(term, campi, compatti=campi[:4])).values("id")})
+
+class _AssetTrovati:
+    """Gli asset che corrispondono al termine, cercati in Python su una sola lettura dei loro campi di testo.
+
+    Prima ogni gruppo (scadenze, storico, interventi, documenti…) portava dentro la sua query la ricerca
+    sugli asset: ``asset_id IN (SELECT id FROM asset WHERE …)`` con cinque ``REPLACE`` annidati su quattro
+    campi, in ``OR`` con il resto. SQL Server impiegava 0,3-0,7 s a **compilare** ognuna di quelle query e
+    3,4-4,4 s per una ricerca mai vista (misura di produzione del 14/12/2026); le ricompilava a ogni numero
+    di parole diverso e ogni volta che le statistiche della tabella asset si aggiornavano, e con più
+    ricerche insieme la compilazione arrivava a 22 s.
+
+    Ora gli asset si leggono una volta per ricerca con una query fissa (id e nove campi di testo: poche
+    migliaia di righe), le tre regole di ``ricerca_flessibile`` si applicano in Python (``cercatore``) e i
+    gruppi ricevono solo gli id trovati, in un parametro (``ids_q``). Nessuna memoria fra una ricerca e
+    l'altra: i dati sono sempre quelli del momento.
+    """
+
+    def __init__(self, term: str):
+        self._trova = cercatore(term)
+        self._righe: list[tuple] | None = None
+        self._fatti: dict[tuple, list[int]] = {}
+
+    def ids(self, campi: tuple[str, ...], compatti: tuple[str, ...]) -> list[int]:
+        chiave = (campi, compatti)
+        if chiave not in self._fatti:
+            if self._righe is None:
+                self._righe = list(Asset.objects.values_list("id", *_CAMPI_ASSET))
+            dove = [_CAMPI_ASSET.index(c) + 1 for c in campi]
+            dove_compatti = [_CAMPI_ASSET.index(c) + 1 for c in compatti]
+            self._fatti[chiave] = [
+                riga[0] for riga in self._righe
+                if self._trova([riga[k] for k in dove], [riga[k] for k in dove_compatti])
+            ]
+        return self._fatti[chiave]
+
+    def q(self, prefix: str = "asset__", extra: tuple[str, ...] = ()) -> Q:
+        """Righe dell'asset che corrisponde al termine. Elastica: «dixi 80» trova anche «DIXI80» e «80 dixi»."""
+        campi = ("asset_tag", "name", "internal_number", "acronimo", *extra)
+        return ids_q(f"{prefix}id", self.ids(campi, campi[:4]))
 
 
 def _occurrence_state(occ: MaintenanceOccurrence, today: date) -> tuple[str, str]:
@@ -170,6 +203,10 @@ def search(request, term: str, *, limit: int = DEFAULT_LIMIT, count: bool = True
         request.fasi_ms = fasi
     except Exception:
         pass
+    trovati = _AssetTrovati(term)
+
+    def _asset_q(_term: str = term, prefix: str = "asset__", extra: tuple[str, ...] = ()) -> Q:
+        return trovati.q(prefix, extra)
     gruppo = partial(_group, count=count, fasi=fasi)
     today = timezone.localdate()
     groups: list[SearchGroup] = []
@@ -179,15 +216,12 @@ def search(request, term: str, *, limit: int = DEFAULT_LIMIT, count: bool = True
     if _allows(request, asset_list):
         from .visibilita import filtra as filtra_visibili
 
+        inizio_asset = perf_counter()
+        ids_asset = trovati.ids(
+            _CAMPI_ASSET, ("asset_tag", "name", "internal_number", "acronimo", "serial_number", "model"))
+        fasi["lettura degli asset"] = int((perf_counter() - inizio_asset) * 1000)
         qs = (
-            filtra_visibili(request, Asset.objects).filter(
-                testo_q(
-                    term,
-                    ("asset_tag", "name", "internal_number", "acronimo", "serial_number", "manufacturer", "model",
-                     "reparto", "assignment_to"),
-                    compatti=("asset_tag", "name", "internal_number", "acronimo", "serial_number", "model"),
-                )
-            )
+            filtra_visibili(request, Asset.objects).filter(ids_q("id", ids_asset))
             .select_related("asset_category")
             .order_by("asset_tag", "id")
         )

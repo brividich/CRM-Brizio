@@ -190,6 +190,11 @@ def _stato_qualifica(q, oggi, soglia_30, soglia_60, serve):
     """Come ``_classifica_scadenza_qualifica``, ma scaduta/in scadenza di una qualifica che la
     persona non deve più avere (``requisiti.qualifica_da_seguire``) diventa «Non richiesta oggi»:
     storico, senza allarme e senza «Rinnova»."""
+    blocco = q.blocco(oggi)
+    if blocco is not None:  # revocata o sospesa: non vale, come una scaduta
+        if not serve(q.legacy_anagrafica_id, q.tipo_id):
+            return NON_RICHIESTA
+        return "scaduta", "Revocata" if blocco[0] == "REVOCATA" else "Sospesa"
     codice, etichetta = _classifica_scadenza_qualifica(q.data_scadenza, oggi, soglia_30, soglia_60)
     if codice in ("scaduta", "s30", "s60") and not serve(q.legacy_anagrafica_id, q.tipo_id):
         return NON_RICHIESTA
@@ -309,7 +314,7 @@ def qualifiche_dashboard(request):
             n_con_evidenza += 1
             if not q.verificata:
                 n_da_verificare += 1
-        d = q.data_scadenza
+        d = q.scadenza_utile(oggi)  # revocata/sospesa = scaduta
         if d is None:
             n_permanenti += 1
             n_valide += 1

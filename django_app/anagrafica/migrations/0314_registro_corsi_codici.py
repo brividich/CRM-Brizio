@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('anagrafica', '0312_qualifica_non_rinnovare'),
+        ('anagrafica', '0313_qualifica_sospesa_revocata'),
     ]
 
     operations = [
