@@ -533,6 +533,36 @@ GUIDA = {
             ],
         },
         {
+            "id": "formazione-registro-corsi",
+            "titolo": "Registro corsi: allineare il portale all'Excel del registro (prova a secco, foto, applica, ripristina)",
+            "blocchi": [
+                ("p", "Formazione › Integrità dati › «Registro corsi» (chi gestisce la formazione). Carica l'Excel del "
+                      "registro corsi («Estrazioni Corsi») e premi «Leggi e confronta»: la pagina sceglie da sola il "
+                      "foglio con le colonne del registro e più corsi dentro, e confronta ogni corso con il portale. "
+                      "Dove sono diversi vale il registro. Leggere non cambia niente."),
+                ("p", "Come si abbina: l'edizione è quella con il codice del corso e la data di inizio del registro, "
+                      "non annullata; il corso è quello con lo stesso codice e lo stesso titolo. Se nel portale quel "
+                      "codice ha un altro titolo, ore e piano non si confrontano."),
+                ("p", "Riquadri: «Già uguali»; «In automatico» (casi certi: docente mancante, «presso ente esterno» "
+                      "su un'edizione chiusa segnata in sede, data di fine diversa quando nessuna giornata e nessun "
+                      "completamento resta fuori dalle date del registro, «Completata» su un'edizione chiusa nel "
+                      "registro senza iscritti in attesa di esito, ore a zero o arrotondate); «A tua scelta» (si "
+                      "possono scrivere ma decidi tu riga per riga: ore molto diverse, titolo che cambia solo per "
+                      "maiuscole o punteggiatura, piano formativo, docente diverso, fine con giornate o completamenti "
+                      "fuori dalle nuove date); «A mano» (da qui non si scrivono: codice non presente nel portale, "
+                      "più edizioni con lo stesso codice, titolo diverso, edizione con iscritti senza esito, da "
+                      "chiudere dalla sua pagina)."),
+                ("p", "«Prova a secco» dice quanti valori verranno scritti, per tipo. «Applica i casi certi (foto "
+                      "prima)» salva la foto delle edizioni e dei corsi toccati e scrive solo il gruppo «In "
+                      "automatico». Per le righe «A tua scelta» filtra il gruppo, spunta quelle che vuoi e premi "
+                      "«Applica le righe spuntate (foto prima)». Niente viene creato o cancellato; una riga cambiata "
+                      "nel frattempo si salta. «Ripristina com'era» riporta indietro tutto ciò che il confronto ha scritto."),
+                ("p", "I corsi senza data nel registro e senza edizione nel portale non compaiono: non c'è niente da "
+                      "allineare. L'elenco si filtra per gruppo e per «Cosa cambia» e si cerca per codice, corso, "
+                      "docente o nota; corso ed edizione sono link."),
+            ],
+        },
+        {
             "id": "organigramma-controllo",
             "titolo": "Controllo organigramma: cosa non torna, com'era al…, registro delle modifiche",
             "blocchi": [

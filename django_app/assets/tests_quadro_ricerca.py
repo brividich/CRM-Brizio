@@ -176,6 +176,14 @@ class RicercaModuloTests(TestCase):
         gruppo = next(g for g in pagina.context["groups"] if g.key == "asset")
         self.assertEqual((gruppo.total, gruppo.total_label, gruppo.has_more), (7, "7", False))
 
+    def test_tempi_per_gruppo_nella_richiesta(self):
+        # 14/12: i tempi dei gruppi vanno nella richiesta lenta (monitoring), per sapere quale gruppo ha pesato.
+        risposta = self.client.get(reverse("assets:module_search"), {"q": "zeta", "format": "json"})
+        fasi = risposta.wsgi_request.fasi_ms
+        self.assertIn("gruppo Asset", fasi)
+        self.assertIn("gruppo Interventi", fasi)
+        self.assertTrue(all(isinstance(v, int) for v in fasi.values()))
+
     def test_il_campo_in_testa_punta_alla_ricerca_del_modulo(self):
         response = self.client.get(reverse("assets:maintenance_responsabile"))
         self.assertContains(response, f'action="{reverse("assets:module_search")}"')

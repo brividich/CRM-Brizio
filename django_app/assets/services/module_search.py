@@ -17,6 +17,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import date
+from time import perf_counter
 from urllib.parse import urlencode
 
 from django.db.models import Q
@@ -134,16 +135,19 @@ def _occurrence_state(occ: MaintenanceOccurrence, today: date) -> tuple[str, str
 
 
 def _group(key: str, label: str, queryset, build, *, limit: int, more_url: str = "",
-           count: bool = True) -> SearchGroup:
+           count: bool = True, fasi: dict | None = None) -> SearchGroup:
     # Prima le righe (una in più del limite): il COUNT serve solo se ce ne sono di più. Prima erano sempre due
     # scansioni per gruppo, anche per i gruppi vuoti (quasi tutti, mentre si scrive).
     # ``count=False`` (suggerimenti): niente COUNT nemmeno allora. Le prime righe si fermano appena trovate,
     # il COUNT deve leggere tutta la tabella: in produzione era la query più lenta della ricerca (misura
     # dell'11/12/2026: 115-150 ms solo per contare i documenti). Il totale diventa «N+».
+    inizio = perf_counter()
     righe = list(queryset[:limit + 1])
     oltre = len(righe) > limit
     total = queryset.count() if (oltre and count) else min(len(righe), limit)
     hits = [build(obj) for obj in righe[:limit]]
+    if fasi is not None:  # tempi per gruppo: finiscono nella richiesta lenta (monitoring), solo nomi e millisecondi
+        fasi[f"gruppo {label}"] = fasi.get(f"gruppo {label}", 0) + int((perf_counter() - inizio) * 1000)
     return SearchGroup(key=key, label=label, hits=hits, total=total, more_url=more_url,
                        more_uncounted=oltre and not count)
 
@@ -161,7 +165,12 @@ def search(request, term: str, *, limit: int = DEFAULT_LIMIT, count: bool = True
         return []
     from functools import partial
 
-    gruppo = partial(_group, count=count)
+    fasi: dict = {}
+    try:
+        request.fasi_ms = fasi
+    except Exception:
+        pass
+    gruppo = partial(_group, count=count, fasi=fasi)
     today = timezone.localdate()
     groups: list[SearchGroup] = []
 

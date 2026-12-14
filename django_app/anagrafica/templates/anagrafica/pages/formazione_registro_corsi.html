@@ -1,0 +1,123 @@
+{% extends "core/base.html" %}
+
+{% block title %}Registro corsi | Formazione{% endblock %}
+
+{% block extra_head %}{% load static %}{% include "anagrafica/components/_hr_restyle.html" %}
+<link rel="stylesheet" href="{% static 'anagrafica/css/formazione_design.css' %}?v=16">
+<style>
+.rc-sez{margin:18px 0 6px;font-size:15px;font-weight:700;}
+.rc-prova{max-width:620px;margin-bottom:6px;}
+.rc-prova td:last-child{width:7rem;}
+.rc-info{margin:0 0 6px;font-size:12.5px;}
+.rc-prima{color:var(--hub-testo-tenue,#6b7280);}
+.rc-dopo{font-weight:600;}
+</style>
+{% endblock %}
+
+{% block subnav %}{% include "anagrafica/components/subnav.html" %}{% endblock %}
+
+{% block content %}
+{% include "anagrafica/components/_fm_icons.html" %}
+<div class="fmd"><div class="fmd-wrap">
+
+<header class="hub-testata">
+  <div class="hub-testata__titolo">
+    <h1>Registro corsi</h1>
+    <p class="hub-testata__sotto">L'Excel del registro corsi contro il portale: dove sono diversi vale il registro. In automatico solo i casi certi.</p>
+  </div>
+  <div class="hub-testata__azioni">
+    <a class="hub-btn hub-btn--piatto" href="{% url 'guida_modulo' 'anagrafica' %}#formazione-registro-corsi" title="Come funziona questa pagina">? Guida</a>
+    <a class="hub-btn" href="{% url 'anagrafica:formazione_integrita' %}">Integrità dati</a>
+  </div>
+</header>
+
+<form method="post" enctype="multipart/form-data" class="hub-filtri">
+  {% csrf_token %}<input type="hidden" name="azione" value="carica">
+  <label>Excel del registro corsi (.xlsx) <input type="file" name="file" accept=".xlsx" required></label>
+  <button class="hub-btn hub-btn--primario" type="submit">Leggi e confronta</button>
+</form>
+
+{% if not conf %}
+  <p class="fmd-muted">Ancora nessun confronto: carica l'Excel del registro corsi.</p>
+{% else %}
+<p class="fmd-muted rc-info">Confronto del {{ conf.caricato_il|date:"d/m/Y H:i" }} · {{ conf.nome_file }} · foglio «{{ conf.foglio }}» · {{ conf.righe_totali }} corsi, {{ conf.conteggi.abbinate|default:0 }} con l'edizione trovata nel portale.</p>
+<nav class="hub-kpi-riga">
+  <span class="hub-kpi hub-kpi--ok{% if not conf.conteggi.uguali %} is-zero{% endif %}"><span class="hub-kpi__n">{{ conf.conteggi.uguali|default:0 }}</span><span class="hub-kpi__l">Già uguali<small>corsi senza differenze</small></span></span>
+  <a class="hub-kpi hub-kpi--info{% if not conta_gruppi.AUTO %} is-zero{% endif %}{% if filtri.gruppo == 'AUTO' %} is-active{% endif %}" href="?gruppo=AUTO#elenco"><span class="hub-kpi__n">{{ conta_gruppi.AUTO|default:0 }}</span><span class="hub-kpi__l">In automatico<small>casi certi</small></span></a>
+  <a class="hub-kpi hub-kpi--avviso{% if not conta_gruppi.SCELTA %} is-zero{% endif %}{% if filtri.gruppo == 'SCELTA' %} is-active{% endif %}" href="?gruppo=SCELTA#elenco"><span class="hub-kpi__n">{{ conta_gruppi.SCELTA|default:0 }}</span><span class="hub-kpi__l">A tua scelta<small>solo le righe spuntate</small></span></a>
+  <a class="hub-kpi hub-kpi--pericolo{% if not conta_gruppi.MANO %} is-zero{% endif %}{% if filtri.gruppo == 'MANO' %} is-active{% endif %}" href="?gruppo=MANO#elenco"><span class="hub-kpi__n">{{ conta_gruppi.MANO|default:0 }}</span><span class="hub-kpi__l">A mano<small>da qui non si scrivono</small></span></a>
+</nav>
+
+<h2 class="rc-sez">Prova a secco</h2>
+{% if prova.totale %}
+  <table class="hub-tabella-densa rc-prova">
+    <tbody>
+      {% for nome, n in prova.per_campo %}<tr><td>{{ nome }}</td><td class="hub-num"><strong>{{ n }}</strong></td></tr>{% endfor %}
+      <tr><td>Edizioni e corsi toccati</td><td class="hub-num"><strong>{{ prova.edizioni }}</strong> e <strong>{{ prova.corsi }}</strong></td></tr>
+    </tbody>
+  </table>
+  <details class="hub-nota"><summary>Cosa succede premendo «Applica»</summary>
+    <p>Prima una foto ripristinabile delle edizioni e dei corsi toccati. Poi si scrivono solo i casi certi: il docente dove manca, «presso ente esterno» sulle edizioni chiuse segnate in sede, la data di fine quando nessuna giornata e nessun completamento resta fuori, «Completata» sulle edizioni chiuse nel registro senza iscritti in attesa di esito, le ore arrotondate o a zero. Niente viene creato o cancellato; una riga cambiata nel frattempo si salta.</p>
+  </details>
+  <form method="post" class="hub-filtri">{% csrf_token %}<input type="hidden" name="confronto" value="{{ conf.pk }}">
+    <button class="hub-btn hub-btn--primario" name="azione" value="applica" type="submit" data-hub-confirm="Scrivere nel portale i {{ prova.totale }} valori certi del registro ({{ prova.edizioni }} edizioni, {{ prova.corsi }} corsi)? Prima si salva la foto.">Applica i {{ prova.totale }} casi certi (foto prima)</button>
+  </form>
+{% else %}
+  <p class="fmd-muted">Nessun caso certo da scrivere.{% if prova.scelta %} Restano {{ prova.scelta }} righe a tua scelta nell'elenco.{% endif %}</p>
+{% endif %}
+{% if prova.applicate %}
+  <p>Allineamento del {{ conf.applicato_il|date:"d/m/Y H:i" }}{% if conf.applicato_da %} di {% firstof conf.applicato_da.get_full_name conf.applicato_da.username %}{% endif %}: {{ prova.applicate }} valori scritti.</p>
+  <form method="post" class="hub-filtri">{% csrf_token %}<input type="hidden" name="confronto" value="{{ conf.pk }}">
+    <button class="hub-btn" name="azione" value="ripristina" type="submit" data-hub-confirm="Riportare edizioni e corsi com'erano prima dell'allineamento? Tornano indietro tutti i {{ prova.applicate }} valori scritti da questo confronto.">Ripristina com'era</button>
+  </form>
+{% endif %}
+
+<h2 class="rc-sez" id="elenco">Elenco · {{ n_filtrate }}</h2>
+<form method="get" class="hub-filtri" action="#elenco">
+  <label>Gruppo <select name="gruppo"><option value="">Tutti</option>{% for k, v in gruppi %}<option value="{{ k }}"{% if filtri.gruppo == k %} selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
+  <label>Cosa cambia <select name="campo"><option value="">Tutto</option>{% for k, v in campi %}<option value="{{ k }}"{% if filtri.campo == k %} selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
+  <label>Cerca <input type="search" name="q" value="{{ filtri.q }}" placeholder="codice, corso, docente, nota"></label>
+  <button class="hub-btn" type="submit">Filtra</button>
+  {% if filtri.gruppo or filtri.campo or filtri.q %}<a class="hub-btn hub-btn--piatto" href="?#elenco">Togli i filtri</a>{% endif %}
+</form>
+<form method="post">{% csrf_token %}<input type="hidden" name="confronto" value="{{ conf.pk }}">
+<div class="hub-tabella-scorri">
+<table class="hub-tabella-densa">
+  <thead><tr>
+    <th style="width:28px;">{% if ci_sono_scelte %}<input type="checkbox" class="js-rc-tutte" aria-label="Seleziona tutte le righe a scelta della pagina">{% endif %}</th>
+    <th>Codice</th><th>Corso</th><th>Edizione</th><th>Cosa cambia</th><th>Nel portale</th><th>Nel registro</th><th>Gruppo</th><th>Note</th>
+  </tr></thead>
+  <tbody>
+  {% for r in pagina %}
+    <tr>
+      <td>{% if r.gruppo == 'SCELTA' and not r.applicata_il %}<input type="checkbox" class="js-rc" name="riga" value="{{ r.pk }}" aria-label="Scegli la riga {{ r.codice }}">{% endif %}</td>
+      <td>{{ r.codice }}</td>
+      <td>{% if r.corso_id_portale %}<a href="{% url 'anagrafica:formazione_corso_detail' r.corso_id_portale %}">{{ r.corso_titolo }}</a>{% else %}{{ r.corso_titolo }}{% endif %}</td>
+      <td>{% if r.sessione_id_portale %}<a href="{% url 'anagrafica:formazione_sessione_detail' r.sessione_id_portale %}">{{ r.codice_sessione }}</a>{% else %}—{% endif %}</td>
+      <td>{{ r.get_campo_display }}</td>
+      <td class="rc-prima">{{ r.prima|default:"—" }}</td><td class="rc-dopo">{{ r.dopo|default:"—" }}</td>
+      <td>{{ r.get_gruppo_display }}{% if r.applicata_il %} · fatto{% endif %}</td><td><small>{{ r.nota }}</small></td>
+    </tr>
+  {% empty %}
+    <tr><td colspan="9" class="fmd-muted">Nessuna riga con questi filtri.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% if ci_sono_scelte %}<div class="hub-filtri" style="margin-top:10px;">
+  <button class="hub-btn hub-btn--primario" name="azione" value="applica_scelte" type="submit" data-hub-confirm="Scrivere nel portale le righe spuntate con il valore del registro? Prima si salva la foto.">Applica le righe spuntate (foto prima)</button>
+</div>{% endif %}
+</form>
+{% if pagina.has_other_pages %}<p class="hub-azioni-sotto">
+  {% if pagina.has_previous %}<a href="?gruppo={{ filtri.gruppo|urlencode }}&campo={{ filtri.campo|urlencode }}&q={{ filtri.q|urlencode }}&p={{ pagina.previous_page_number }}#elenco">‹ Precedenti</a>{% endif %}
+  Pagina {{ pagina.number }} di {{ pagina.paginator.num_pages }}
+  {% if pagina.has_next %}<a href="?gruppo={{ filtri.gruppo|urlencode }}&campo={{ filtri.campo|urlencode }}&q={{ filtri.q|urlencode }}&p={{ pagina.next_page_number }}#elenco">Successive ›</a>{% endif %}
+</p>{% endif %}
+<script>
+(function () { var t = document.querySelector(".js-rc-tutte"); if (t) t.addEventListener("change", function () {
+  document.querySelectorAll(".js-rc").forEach(function (c) { c.checked = t.checked; }); }); })();
+</script>
+{% endif %}
+
+</div></div>
+{% endblock %}

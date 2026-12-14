@@ -5,7 +5,7 @@ class Migration(migrations.Migration):
     """Qualifica «non più da rinnovare»: resta nello storico senza scadenze ripetute (14/12/2026)."""
 
     dependencies = [
-        ("anagrafica", "0310_corso_rinnova"),
+        ("anagrafica", "0311_corso_rinnova"),
     ]
 
     operations = [

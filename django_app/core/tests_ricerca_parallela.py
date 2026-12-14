@@ -206,6 +206,17 @@ class FontiInArrivoApiTests(TestCase):
         self.assertEqual(dati["fonti"]["in_ritardo"], [])
         self.assertEqual(views._GS_RISULTATI, {})  # risposta incompleta: non va in memoria
 
+    def test_la_richiesta_porta_le_fonti_piu_lente_per_la_segnalazione(self):
+        # 14/12: se la ricerca finisce fra le richieste lente, la segnalazione dice quali fonti hanno pesato.
+        req = RequestFactory().get("/api/search/", {"q": "zzqqxx"})
+        req.user = self.user
+        req.session = {}
+        views.api_global_search(req)
+        self.assertTrue(req.fasi_ms)
+        self.assertTrue(all(k.startswith(("fonte ", "non arrivata ")) and isinstance(v, int) for k, v in req.fasi_ms.items()))
+        self.assertLessEqual(len(req.fasi_ms), 13)
+        self.assertNotIn("zzqqxx", str(req.fasi_ms))  # mai il testo cercato
+
     def test_prima_risposta_con_fonti_al_lavoro_non_va_nel_log(self):
         # 14/12: la prima risposta parte con le fonti pronte; quelle ancora al lavoro non sono un'anomalia.
         tempi = [{"nome": "Report CMM", "ms": None, "n": 0, "esito": "in_ritardo"}]

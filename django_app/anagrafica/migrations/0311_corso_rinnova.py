@@ -6,7 +6,7 @@ class Migration(migrations.Migration):
     """Famiglia di rinnovo: un corso di aggiornamento rinnova il corso base (14/12/2026)."""
 
     dependencies = [
-        ("anagrafica", "0309_sessione_ferma_giorni"),
+        ("anagrafica", "0310_registro_corsi_confronto"),
     ]
 
     operations = [

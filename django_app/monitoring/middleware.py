@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import re
 from time import perf_counter
 
 from django.conf import settings
@@ -22,6 +23,40 @@ logger = logging.getLogger(__name__)
 # Eccezioni che Django trasforma in 400/403/404: non sono errori del portale.
 _ECCEZIONI_NON_500 = (Http404, PermissionDenied, SuspiciousOperation, BadRequest, MultiPartParserError)
 _ATTR_ECCEZIONE_REGISTRATA = "_monitoring_eccezione_registrata"
+_TABELLA = re.compile(r"""\b(?:FROM|INTO|UPDATE)\s+[\["`]?([A-Za-z0-9_]+)""")
+
+
+class _ContaSql:
+    """Quante query fa la richiesta e quanto durano: finisce nella richiesta lenta (``extra_json["sql"]``).
+
+    Così una richiesta lenta dice da sola se il tempo è andato nel database o altrove, e in quale tabella.
+    Conta solo la connessione del thread della richiesta: le fonti di «Cerca o vai a…» girano in altri thread
+    e portano i loro tempi in ``request.fasi_ms``. Della query più lenta resta solo il nome della tabella.
+    """
+
+    __slots__ = ("query", "ms", "piu_lenta_ms", "piu_lenta_sql")
+
+    def __init__(self):
+        self.query = 0
+        self.ms = 0.0
+        self.piu_lenta_ms = 0.0
+        self.piu_lenta_sql = ""
+
+    def __call__(self, execute, sql, params, many, context):
+        inizio = perf_counter()
+        try:
+            return execute(sql, params, many, context)
+        finally:
+            durata = (perf_counter() - inizio) * 1000
+            self.query += 1
+            self.ms += durata
+            if durata > self.piu_lenta_ms:
+                self.piu_lenta_ms, self.piu_lenta_sql = durata, sql
+
+    def riepilogo(self) -> dict:
+        trovata = _TABELLA.search(str(self.piu_lenta_sql or ""))
+        return {"query": self.query, "ms": int(self.ms), "piu_lenta_ms": int(self.piu_lenta_ms),
+                "piu_lenta_tabella": trovata.group(1) if trovata else ""}
 
 
 class IssueCaptureMiddleware:
@@ -46,14 +81,21 @@ class IssueCaptureMiddleware:
             return self.get_response(request)
 
         started = perf_counter()
+        conta = _ContaSql() if self.slow_request_threshold_ms > 0 else None
         try:
-            response = self.get_response(request)
+            if conta is None:
+                response = self.get_response(request)
+            else:
+                from django.db import connection
+
+                with connection.execute_wrapper(conta):
+                    response = self.get_response(request)
         except Exception as exc:
             self._safe_capture_exception(request, exc)
             raise
 
         elapsed_ms = int((perf_counter() - started) * 1000)
-        self._safe_capture_response(request, response, elapsed_ms)
+        self._safe_capture_response(request, response, elapsed_ms, conta)
         return response
 
     def process_exception(self, request, exception):
@@ -106,7 +148,7 @@ class IssueCaptureMiddleware:
             logger.exception("IssueCaptureMiddleware: registrazione eccezione fallita")
             return False
 
-    def _safe_capture_response(self, request, response, elapsed_ms: int) -> None:
+    def _safe_capture_response(self, request, response, elapsed_ms: int, conta: _ContaSql | None = None) -> None:
         try:
             status_code = int(getattr(response, "status_code", 200) or 200)
             event = build_request_event_context(request)
@@ -214,6 +256,8 @@ class IssueCaptureMiddleware:
                         # (es. accesso Windows: negoziazione, Active Directory, utente):
                         # nella richiesta lenta si vede subito quale ha pesato.
                         **({"fasi_ms": dict(getattr(request, "fasi_ms", {}))} if getattr(request, "fasi_ms", None) else {}),
+                        # Quanto del tempo è andato nel database (connessione della richiesta) e in quale tabella.
+                        **({"sql": conta.riepilogo()} if conta is not None else {}),
                     },
                     release_version=event["release_version"],
                     environment=event["environment"],
