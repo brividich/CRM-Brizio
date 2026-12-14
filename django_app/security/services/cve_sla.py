@@ -313,6 +313,10 @@ def segnala_scadute(oggi=None):
     oggi = oggi or timezone.localdate()
     source = impact_source()
     voci = scadute(oggi)
+    cve_per_pc = {}
+    for voce in voci:
+        if not voce["accettata"]:
+            cve_per_pc.setdefault(str(voce["host"]).lower(), set()).add(str(voce["cve"]).upper())
     creati = 0
     for voce in voci:
         if voce["accettata"]:
@@ -329,6 +333,7 @@ def segnala_scadute(oggi=None):
             "giorni_termine": giorni(voce["classe"]), "cvss": record.cvss, "kev": record.kev,
             "kev_due": record.kev_due.isoformat() if record.kev_due else None,
             "affected_product": voce["impatto"].installation.product_raw if voce["impatto"].installation_id else "",
+            "cve_sul_pc": len(cve_per_pc.get(str(voce["host"]).lower(), ())),
             "alert_candidate": True,
         }
         event = SecurityEventRecord.objects.create(
@@ -346,6 +351,54 @@ def segnala_scadute(oggi=None):
 def chiave_cve(source, cve):
     """Chiave dell'alert per CVE (uguale a ``alert_doppioni.chiave_alert`` per ``cve_sla_scaduta``)."""
     return make_hash(source.pk, "alert", EVENT_SLA, str(cve or "").upper())
+
+
+def chiave_pc(source, host):
+    """Chiave dell'alert per PC (uguale a ``alert_doppioni.chiave_alert`` per ``cve_sla_scaduta`` con il PC)."""
+    return make_hash(source.pk, "alert", "cve_sla_scaduta_pc", str(host or "").strip().lower())
+
+
+def _cve_per_azione(alert):
+    """Ultima azione per CVE nella timeline dell'alert per PC: {CVE: azione}."""
+    from security.models import SecurityAlertActionLog
+
+    stato = {}
+    for azione, dettagli in (SecurityAlertActionLog.objects.filter(alert=alert).order_by("created_at", "pk")
+                             .values_list("action", "details")):
+        if isinstance(dettagli, dict) and dettagli.get("cve"):
+            stato[str(dettagli["cve"]).upper()] = azione
+    return stato
+
+
+def _chiudi_per_pc(alert, host, ancora_cve, accettate):
+    """Alert per PC: ogni CVE che esce dal termine lascia una riga in timeline; senza più CVE si chiude."""
+    from security.models import SecurityAlertActionLog
+    from security.services.auto_resolution import resolve_alert
+
+    for cve, ultima in _cve_per_azione(alert).items():
+        if ultima != "cve_rientrata" and cve not in ancora_cve:
+            acc = next((v for v in accettate if str(v["cve"]).upper() == cve), None)
+            SecurityAlertActionLog.objects.create(alert=alert, action="cve_rientrata", actor="system", details={
+                "cve": cve, "host": host,
+                "come": "rischio accettato" if acc else "non più esposto al ricalcolo degli impatti (corretto, rimosso o escluso)",
+            })
+    if ancora_cve:
+        titolo = titolo_pc(host, len(ancora_cve))
+        if titolo != alert.title:
+            alert.title = titolo
+            alert.save(update_fields=["title", "updated_at"])
+        return False
+    reason = (f"{host}: nessuna CVE più oltre il termine di correzione"
+              + (" (rischio accettato sulle CVE rimaste)." if accettate else " (tutte corrette al ricalcolo degli impatti)."))
+    resolve_alert(alert, reason, rule_code=RULE_RIENTRO)
+    traccia.registra(traccia.CVE_TERMINE_RIENTRATO, {"cve": "", "host": host, "alert_id": alert.pk, "motivo": reason,
+                                                    "regola": RULE_RIENTRO}, oggetto=alert)
+    return True
+
+
+def titolo_pc(host, quante=None):
+    """Titolo dell'alert per PC: le CVE sono nella timeline, il numero si aggiorna a ogni ricalcolo."""
+    return (f"Oltre il termine di correzione su {host}" + (f": {quante} CVE" if quante else ""))[:255]
 
 
 def _host_per_azione(alert):
@@ -409,17 +462,26 @@ def chiudi_rientrate(voci_scadute=None, source=None):
     ancora = {_dedup(source, v) for v in voci if not v["accettata"]}
     accettate = {_dedup(source, v): v for v in voci if v["accettata"]}
     pc_per_cve, accettate_per_cve = {}, {}
+    cve_per_pc, accettate_per_pc = {}, {}
     for v in voci:
         cve = str(v["cve"]).upper()
+        host = str(v["host"]).lower()
         if v["accettata"]:
             accettate_per_cve.setdefault(cve, []).append(v)
+            accettate_per_pc.setdefault(host, []).append(v)
         else:
             pc_per_cve.setdefault(cve, set()).add(v["host"])
+            cve_per_pc.setdefault(host, set()).add(cve)
     chiusi = 0
     alerts = SecurityAlert.objects.filter(source=source, status__in=ACTIVE_ALERT_STATUSES, event__event_type=EVENT_SLA).select_related("event")
     for alert in alerts:
         payload = (alert.event.payload or {}) if alert.event_id else {}
         cve = str(payload.get("cve") or "").upper()
+        host = str(payload.get("host") or "").strip()
+        if host and alert.dedup_hash == chiave_pc(source, host):
+            chiusi += int(_chiudi_per_pc(alert, host, cve_per_pc.get(host.lower(), set()),
+                                         accettate_per_pc.get(host.lower(), [])))
+            continue
         if cve and alert.dedup_hash == chiave_cve(source, cve):
             chiusi += int(_chiudi_per_cve(alert, cve, pc_per_cve.get(cve, set()), accettate_per_cve.get(cve, [])))
             continue

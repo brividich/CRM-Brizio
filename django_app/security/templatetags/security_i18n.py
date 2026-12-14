@@ -208,6 +208,7 @@ ACTION_LABELS = {
     "cve_pc_risolto": "PC non più esposto alla CVE",
     "cve_termine_scaduto": "PC oltre il termine di correzione",
     "cve_pc_rientrato": "PC rientrato nel termine (corretto o rischio accettato)",
+    "cve_rientrata": "CVE rientrata nel termine (corretta o rischio accettato)",
     "closed_as_noise": "Chiuso: con le regole di adesso non sarebbe un alert",
     "closed_as_duplicate": "Chiuso come doppione",
     "alert_merged": "Unito un alert doppio",
