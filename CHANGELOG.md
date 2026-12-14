@@ -9,6 +9,13 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### SOC: CVE oltre il termine raggruppate per PC, contatore sui backup (blocco 4 dell'analisi)
+
+- `security/services/alert_doppioni.py`, `security/services/cve_sla.py`, `security/services/rule_engine.py`: «CVE oltre il termine» = un alert per PC con le CVE nella timeline (`chiave_pc`, `titolo_pc`, `_chiudi_per_pc`, riga «CVE rientrata nel termine»); la severità sale con una CVE sfruttata o critica; gli alert per CVE di prima si chiudono da soli come prima e `unisci_doppioni` non li tocca. Dati: 30 gg 48 → 5 attesi, intero periodo 462 → 73, nessun vero perso (`docs/soc/analisi_30gg/`).
+- Backup: il titolo dell'alert conta gli esiti negativi raccolti dal job finché è aperto («Retry N» compresi).
+- Già presenti dall'11/11 e non toccati: un alert per job dei backup, mail Defender sulla CVE già seguita dall'inventario come doppione.
+- `security/templatetags/security_i18n.py`: etichetta `cve_rientrata`. Guide: `12_AUTOMATISMI_E_VULNERABILITA.md`, `16_IMPOSTAZIONI_E_AI.md`, Centro guide. Test: `test_meno_rumore.CveOltreTermineTests`, `BackupTests`.
+
 ### SOC: meno alert dal Registro accessi (blocco 3 dell'analisi)
 
 - `registro_log/ciclo.py` (`invia_al_soc`): criteri di audit modificati = un alert per macchina e giorno con il contatore (alto su DC/server, medio sui PC; sui PC chiusura automatica dopo 24 h senza eventi; «instabile» con 3 giorni su 7); servizio installato = alert solo su DC/server per un servizio mai visto nel parco in 30 giorni; criteri di dominio padre di servizi, gruppi privilegiati e account creati sullo stesso DC entro 1 h; interruzione della raccolta chiusa da sola quando riprende (`chiudi_alert_rientrati`). Soglie da `docs/soc/analisi_30gg/` (30 gg: audit 3.036 → 12 attesi, servizi 1.195 → 86).

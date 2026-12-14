@@ -624,8 +624,10 @@ def _evaluate_cve_sla_scaduta(event):
         event.save(update_fields=["decision_trace"])
         _mark_rule_triggered(rule)
         return
+    titolo = (cve_sla.titolo_pc(payload["host"], payload.get("cve_sul_pc")) if payload.get("host")
+              else cve_sla.titolo_cve(payload))
     alert, alert_created = _get_or_create_active_alert(
-        source=event.source, event=event, title=cve_sla.titolo_cve(payload), severity=severity,
+        source=event.source, event=event, title=titolo, severity=severity,
         dedup_hash=alert_doppioni.chiave_alert(event), decision_trace=trace, aggiorna_titolo=True,
     )
     trace["alert_created"] = alert_created
@@ -1072,6 +1074,13 @@ def _evaluate_backup(event):
         action="alert_created" if alert_created else "alert_reused",
         details=trace,
     )
+    if not alert_created:
+        # Contatore delle ricorrenze: quante mail negative ha raccolto questo alert finché è aperto.
+        volte = SecurityAlertActionLog.objects.filter(alert=alert, action__in=("alert_created", "alert_reused")).count()
+        titolo = f"Backup da controllare: {alert_doppioni.job_base(event.payload.get('job_name'))} ({volte} esiti negativi)"[:255]
+        if volte > 1 and alert.title != titolo:
+            alert.title = titolo
+            alert.save(update_fields=["title", "updated_at"])
     _mark_rule_triggered(failed_rule)
 
 

@@ -102,41 +102,54 @@ class CveOltreTermineTests(_Base):
         self.impact = impact_source()
         self.record = SecurityCveRecord.objects.create(cve_id=CVE, cvss=7.5, severity="high")
 
-    def _sla(self, host):
+    def _sla(self, host, cve=CVE, sul_pc=None):
         return self._evento(cve_sla.EVENT_SLA, {
-            "cve": CVE, "host": host, "classe": "alta", "etichetta": "Alta", "scadenza": "2026-10-01", "giorni_ritardo": 10,
-            "affected_product": "programma-sintetico", "alert_candidate": True}, source=self.impact)
+            "cve": cve, "host": host, "classe": "alta", "etichetta": "Alta", "scadenza": "2026-10-01", "giorni_ritardo": 10,
+            "affected_product": "programma-sintetico", "cve_sul_pc": sul_pc, "alert_candidate": True}, source=self.impact)
 
-    def _esposto(self, host):
-        SecurityCveImpact.objects.create(cve=self.record, host=host, outcome=SecurityCveImpact.IMPACTS, explanation="sintetico",
+    def _esposto(self, host, cve=None):
+        record = self.record if cve is None else SecurityCveRecord.objects.get_or_create(
+            cve_id=cve, defaults={"cvss": 7.5, "severity": "high"})[0]
+        SecurityCveImpact.objects.create(cve=record, host=host, outcome=SecurityCveImpact.IMPACTS, explanation="sintetico",
                                          aperta_dal=timezone.now() - timedelta(days=60))
 
-    def test_un_alert_per_cve_e_i_pc_in_timeline(self):
-        evaluate_event(self._sla("pc-a"))
+    def test_un_alert_per_pc_con_le_cve_in_timeline(self):
+        """Analisi SOC 14/12/2026, blocco 4: 30 CVE scadute sullo stesso server → 1 alert con 30 righe."""
+        cves = [f"CVE-2099-{9000 + i}" for i in range(30)]
+        for cve in cves:
+            evaluate_event(self._sla("srv-a", cve, sul_pc=30))
         evaluate_event(self._sla("pc-b"))
-        alert = self.aperti().get()
-        self.assertIn(CVE, alert.title)
-        self.assertEqual(alert.dedup_hash, cve_sla.chiave_cve(self.impact, CVE))
-        self.assertTrue(SecurityAlertActionLog.objects.filter(alert=alert, action="cve_termine_scaduto",
-                                                              details__host="pc-b").exists())
+        self.assertEqual(self.aperti().count(), 2)
+        alert = self.aperti().get(dedup_hash=cve_sla.chiave_pc(self.impact, "srv-a"))
+        self.assertEqual(alert.title, "Oltre il termine di correzione su srv-a: 30 CVE")
+        self.assertEqual(set(cve_sla._cve_per_azione(alert)), set(cves))
 
-    def test_pc_corretto_lascia_traccia_e_l_ultimo_chiude(self):
-        self._esposto("pc-a")
-        self._esposto("pc-b")
-        evaluate_event(self._sla("pc-a"))
-        evaluate_event(self._sla("pc-b"))
+    def test_cve_corretta_lascia_traccia_e_l_ultima_chiude(self):
+        """La patch di 29 CVE su 30 lascia l'alert aperto con 1 CVE; l'ultima lo chiude."""
+        cves = [f"CVE-2099-{9000 + i}" for i in range(30)]
+        for cve in cves:
+            self._esposto("srv-a", cve)
+            evaluate_event(self._sla("srv-a", cve, sul_pc=30))
         alert = self.aperti().get()
-        SecurityCveImpact.objects.filter(host="pc-a").delete()   # pc-a aggiornato: non più esposto
+        SecurityCveImpact.objects.exclude(cve__cve_id=cves[-1]).delete()   # 29 corrette
         cve_sla.chiudi_rientrate()
         alert.refresh_from_db()
         self.assertIn(alert.status, APERTI)
-        self.assertTrue(alert.title.endswith(", 1 PC"))
-        self.assertTrue(SecurityAlertActionLog.objects.filter(alert=alert, action="cve_pc_rientrato", details__host="pc-a").exists())
+        self.assertTrue(alert.title.endswith(": 1 CVE"))
+        self.assertEqual(SecurityAlertActionLog.objects.filter(alert=alert, action="cve_rientrata").count(), 29)
         SecurityCveImpact.objects.all().delete()
         cve_sla.chiudi_rientrate()
         alert.refresh_from_db()
         self.assertEqual(alert.status, Status.RESOLVED)
-        self.assertEqual(SecurityAlertActionLog.objects.filter(alert=alert, action="cve_pc_rientrato").count(), 2)
+        self.assertEqual(SecurityAlertActionLog.objects.filter(alert=alert, action="cve_rientrata").count(), 30)
+
+    def test_alert_per_cve_di_prima_si_chiude_ancora_da_solo(self):
+        ev = self._sla("pc-a")
+        vecchio = SecurityAlert.objects.create(source=self.impact, event=ev, severity=Severity.MEDIUM,
+                                               dedup_hash=cve_sla.chiave_cve(self.impact, CVE), title=cve_sla.titolo_cve(ev.payload))
+        cve_sla.chiudi_rientrate()
+        vecchio.refresh_from_db()
+        self.assertEqual(vecchio.status, Status.RESOLVED)
 
     def test_cve_con_alert_impatto_va_nella_sua_timeline(self):
         ev = self._evento("cve_impact_confirmed", {"cve": CVE, "alert_candidate": True}, source=self.impact)
@@ -149,17 +162,14 @@ class CveOltreTermineTests(_Base):
         evento.refresh_from_db()
         self.assertEqual(evento.decision_trace["decision"], "merged")
 
-    def test_comando_unisce_gli_alert_vecchi_per_pc(self):
-        vecchi = []
+    def test_comando_non_unisce_gli_alert_oltre_il_termine(self):
+        """Gli alert vecchi (per CVE o per evento) si chiudono da soli: unirli per PC perderebbe gli altri PC."""
         for host in ("pc-a", "pc-b", "pc-c"):
             ev = self._sla(host)
-            vecchi.append(SecurityAlert.objects.create(source=self.impact, event=ev, severity=Severity.MEDIUM, dedup_hash=ev.dedup_hash,
-                                                       title=cve_sla.titolo_evento(ev.payload)))
+            SecurityAlert.objects.create(source=self.impact, event=ev, severity=Severity.MEDIUM, dedup_hash=ev.dedup_hash,
+                                         title=cve_sla.titolo_evento(ev.payload))
         call_command("security_unisci_doppioni", "--apply", stdout=StringIO())
-        tenuto = self.aperti().get()
-        self.assertEqual(tenuto.dedup_hash, cve_sla.chiave_cve(self.impact, CVE))
-        self.assertNotIn(" su pc-", tenuto.title)
-        self.assertEqual(set(cve_sla._host_per_azione(tenuto)), {"pc-a", "pc-b", "pc-c"})
+        self.assertEqual(self.aperti().count(), 3)
 
 
 class BackupTests(_Base):
@@ -169,6 +179,11 @@ class BackupTests(_Base):
         self.assertEqual(self.aperti().count(), 1)
         evaluate_event(self._evento("backup_job", {"job_name": "BCK-SINTETICO (Retry 2)", "device_name": "", "status": "completed"}))
         self.assertFalse(self.aperti().exists())
+
+    def test_contatore_delle_ricorrenze_nel_titolo(self):
+        for nome in ("BCK-SINTETICO", "BCK-SINTETICO (Retry 1)", "BCK-SINTETICO (Retry 3)"):
+            evaluate_event(self._evento("backup_job", {"job_name": nome, "device_name": "", "status": "failed"}))
+        self.assertEqual(self.aperti().get().title, "Backup da controllare: BCK-SINTETICO (3 esiti negativi)")
 
     def test_parser_toglie_il_retry_dal_nome(self):
         payload = parse_veeam_email("[Failed] BCK-SINTETICO (Retry 3) (2 objects)", "Veeam Backup\nBackup job: BCK-SINTETICO (Retry 3)\n")

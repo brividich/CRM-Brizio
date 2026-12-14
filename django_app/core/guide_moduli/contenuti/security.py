@@ -730,7 +730,7 @@ GUIDA = {
             "fare": [
                 "Ora i report via mail aprono un alert solo per PC (Endpoint Security) o per job di backup: le mail successive aggiornano lo stesso alert, con il conteggio dell'ultima mail; nel dettaglio, «Occorrenze» elenca tutte le mail.",
                 "Con Impostazioni › «Meno rumore» acceso (di serie) i dispositivi bloccati dalla policy (chiavette USB) non aprono alert: il conteggio per PC è in Dispositivi › Elenco, riquadro «Dispositivi bloccati dalla policy»; alert solo sopra la soglia scelta. Le minacce vere aprono sempre l'alert.",
-                "CVE oltre il termine: un alert per CVE (non per PC), oppure una riga nella timeline dell'alert «PC con versione vulnerabile» se c'è già; ogni PC corretto lascia «PC rientrato nel termine» e l'alert si chiude da solo quando non ne resta nessuno.",
+                "CVE oltre il termine: un alert per PC con le CVE nella timeline, oppure una riga nella timeline dell'alert «PC con versione vulnerabile» se c'è già; ogni CVE corretta lascia «CVE rientrata nel termine» e l'alert si chiude da solo quando non ne resta nessuna. Backup: il titolo conta gli esiti negativi del job finché l'alert è aperto.",
                 "Un backup completato dopo i fallimenti chiude l'alert del suo job da solo, anche se è un nuovo tentativo («Job (Retry 2)»). Le mail di Veeam sul malware nei backup aprono un solo alert alto «Veeam: malware nei backup», separato dai job.",
                 "Modifiche di Entra fatte da amministratori del portale o dagli autori fidati scritti in «Meno rumore»: niente alert, restano negli eventi.",
                 "Alert senza nuove occorrenze da 30 giorni (impostabile): proposta «Risolto» da confermare in Segnalazioni › Proposte AI.",
