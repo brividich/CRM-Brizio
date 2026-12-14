@@ -543,6 +543,20 @@ GUIDA = {
                 ("p", "Come si abbina: l'edizione è quella con il codice del corso e la data di inizio del registro, "
                       "non annullata; il corso è quello con lo stesso codice e lo stesso titolo. Se nel portale quel "
                       "codice ha un altro titolo, ore e piano non si confrontano."),
+                ("p", "Codici («Codice del corso o dell'edizione», fra i casi certi). Il registro dà un numero nuovo a "
+                      "ogni ripetizione di un corso; il portale la tiene come edizione del corso che c'era già. Per un "
+                      "codice del registro che il portale non conosce la pagina cerca l'edizione di un corso con lo "
+                      "stesso titolo che inizia lo stesso giorno (oppure finisce lo stesso giorno e inizia entro una "
+                      "settimana): se è una sola, prende il numero del registro come codice edizione e il corso resta "
+                      "lo stesso. Se invece quel corso ha solo quell'edizione e il suo codice nel registro è di un "
+                      "altro corso, è il corso ad avere il numero sbagliato: cambia codice il corso, anche sui "
+                      "completamenti e quindi sugli attestati. Due corsi possono scambiarsi il numero nello stesso "
+                      "«Applica». Il codice di prima resta accanto a quello nuovo come «ex …» nelle pagine di corso "
+                      "ed edizione e negli elenchi, e si può cercare (anche da Ctrl+K)."),
+                ("p", "Contatore: se il registro ha già usato numeri di quest'anno più alti dell'ultimo dato dal "
+                      "portale, la prova a secco mostra «Prossimo codice corso libero» e «Applica» sposta avanti il "
+                      "contatore, così un corso nuovo creato nel portale non prende un numero già del registro. Il "
+                      "contatore non torna indietro con «Ripristina com'era»."),
                 ("p", "Riquadri: «Già uguali»; «In automatico» (casi certi: docente mancante, «presso ente esterno» "
                       "su un'edizione chiusa segnata in sede, data di fine diversa quando nessuna giornata e nessun "
                       "completamento resta fuori dalle date del registro, «Completata» su un'edizione chiusa nel "

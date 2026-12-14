@@ -19,6 +19,16 @@ Tre gruppi (:class:`RegistroCorsiRiga`)
     * ``SCELTA`` — si possono scrivere, ma decide chi guarda: solo le righe spuntate;
     * ``MANO`` — non si scrivono da qui (corso non trovato, edizione non certa, iscritti senza esito).
 
+Codici (``CODICE``)
+    Il registro dà un numero nuovo a ogni ripetizione di un corso; il portale la tiene come edizione
+    del corso che c'era già. Per un codice del registro che il portale non conosce si cerca l'edizione
+    libera di un corso con lo stesso titolo che inizia nello stesso giorno (oppure finisce lo stesso
+    giorno e inizia entro una settimana): se è una sola, prende il numero del registro come codice
+    edizione. Se quel corso ha solo quell'edizione e il suo codice non è nel registro con quel titolo,
+    è il corso ad avere il numero sbagliato: cambia codice il corso. Il vecchio codice resta in
+    ``codice_precedente`` («ex 26054»). Il contatore dei codici corso si porta al numero più alto del
+    registro per l'anno in corso.
+
 Prima di scrivere si salva una foto (``TrainingSnapshot`` tipo ``REGISTRO_CORSI``) delle edizioni e
 dei corsi toccati; «Ripristina com'era» li riscrive. Ogni riga ricorda il valore di prima: se nel
 frattempo è cambiato, la riga si salta. Niente viene creato né cancellato.
@@ -112,9 +122,14 @@ def leggi(file) -> tuple[str, list[dict]]:
 
 
 def _codice_edizione(codice_sessione: str) -> str:
-    from .formazione_integrita import codice_edizione_hr
+    """«26043-20260807», «26079-26E1», «575-E1» → il codice del corso nel registro."""
+    return re.sub(r"-(\d{8}(-\d+)?|(\d{2})?E\d+)$", "", (codice_sessione or "").strip())
 
-    return codice_edizione_hr(codice_sessione)
+
+def _stesso_corso(a, b) -> bool:
+    """Stesso titolo a meno di maiuscole e punteggiatura, o uno dentro l'altro (titolo accorciato)."""
+    na, nb = _norm(a), _norm(b)
+    return bool(na) and (na == nb or (min(len(na), len(nb)) >= 15 and (na in nb or nb in na)))
 
 
 def differenze(righe: list[dict], oggi=None) -> tuple[list[dict], dict]:
@@ -130,17 +145,28 @@ def differenze(righe: list[dict], oggi=None) -> tuple[list[dict], dict]:
     )
     from .formazione_aula import STATI_APERTI
 
+    from ..models_formazione import TrainingCourseCodeCounter
+
     oggi = oggi or timezone.localdate()
     codici = {r["codice"] for r in righe}
-    corsi = {c.codice.strip(): c for c in TrainingCourse.objects.filter(codice__in=codici).select_related("piano")}
+    registro = {r["codice"]: r for r in righe}
+    tutti_corsi = list(TrainingCourse.objects.select_related("piano"))
+    corsi = {c.codice.strip(): c for c in tutti_corsi if c.codice.strip() in codici}
+    codice_di_corso = {c.codice.strip(): c.pk for c in tutti_corsi}
+    per_titolo = defaultdict(list)
+    for c in tutti_corsi:
+        if c.stato != "ARCHIVIATO":
+            per_titolo[_norm(c.titolo)].append(c)
     piani = {}
     for pl in TrainingPlan.objects.filter(is_active=True).exclude(stato="ARCHIVIATO").order_by("pk"):
         piani.setdefault(_norm(pl.nome), pl)
-    edizioni = defaultdict(list)
+    edizioni, per_corso = defaultdict(list), defaultdict(list)
     for s in TrainingSession.objects.exclude(stato="ANNULLATA").select_related("corso").order_by("data_inizio", "pk"):
+        per_corso[s.corso_id].append(s)
         cod = _codice_edizione(s.codice_sessione)
         if cod in codici:
             edizioni[cod].append(s)
+    codici_edizione = set(TrainingSession.objects.values_list("codice_sessione", flat=True))
     sids = [s.pk for v in edizioni.values() for s in v]
     aperti = Counter(TrainingEnrollment.objects.filter(sessione_id__in=sids, stato__in=STATI_APERTI)
                      .values_list("sessione_id", flat=True))
@@ -153,48 +179,133 @@ def differenze(righe: list[dict], oggi=None) -> tuple[list[dict], dict]:
     out: list[dict] = []
     conta = Counter()
 
-    def riga(r, campo, gruppo, prima, dopo, *, vp=None, vd=None, nota="", s=None, c=None):
+    def abbina(r, tolte=()):
+        """``(corso, edizioni vive, edizione scelta, corso in collisione)`` per una riga del registro."""
+        corso = corsi.get(r["codice"])
+        vive = [x for x in edizioni.get(r["codice"], []) if x.pk not in tolte]
+        collisione = None
+        if corso is not None and corso.stato != "ARCHIVIATO" and not _stesso_corso(corso.titolo, r["titolo"]):
+            # Nel portale questo codice è un altro corso: né lui né le sue edizioni sono la riga del registro.
+            collisione, vive, corso = corso, [x for x in vive if x.corso_id != corso.pk], None
+        if len(vive) == 1:
+            s = vive[0]
+        else:
+            stesse = [x for x in vive if r["inizio"] and x.data_inizio == r["inizio"]]
+            s = stesse[0] if len(stesse) == 1 else None
+        return corso, vive, s, collisione
+
+    # ── Codici: le edizioni già «prese» dal loro codice, poi i candidati per i codici sconosciuti ──
+    prese: set[int] = set()
+    for r in righe:
+        _, vive, s, _ = abbina(r)
+        if s is not None:
+            if r["inizio"] and s.data_inizio == r["inizio"]:
+                prese.add(s.pk)          # stessa data: è proprio lei
+        else:
+            prese.update(x.pk for x in vive)  # più edizioni, nessuna certa: non si toccano
+    rinumera_ed: dict[int, tuple] = {}     # edizione → (codice registro, nuovo codice edizione)
+    rinumera_corso: dict[int, tuple] = {}  # corso → (codice registro, edizione, nuovo codice edizione)
+    sistemati: set[str] = set()
+    for passata, r in [(p, r) for p in (1, 2) for r in righe]:
+        corso, vive, s, _ = abbina(r)
+        if vive or corso is not None or not r["inizio"] or r["codice"] in sistemati:
+            continue
+        libere = [x for c in per_titolo.get(_norm(r["titolo"]), []) for x in per_corso.get(c.pk, []) if x.pk not in prese]
+        if passata == 1:
+            scelte = [x for x in libere if x.data_inizio == r["inizio"]]
+        else:
+            scelte = [x for x in libere if r["fine"] and x.data_fine == r["fine"]
+                      and abs((x.data_inizio - r["inizio"]).days) <= 7]
+        if len(scelte) != 1:
+            continue
+        sistemati.add(r["codice"])
+        x, c = scelte[0], scelte[0].corso
+        nel_registro = registro.get(c.codice.strip())
+        legittimo = nel_registro is not None and _stesso_corso(nel_registro["titolo"], c.titolo)
+        if not legittimo and len(per_corso.get(c.pk, [])) == 1 and c.pk not in rinumera_corso:
+            vecchio = c.codice.strip()
+            nuovo = (r["codice"] + x.codice_sessione[len(vecchio):]) if x.codice_sessione.startswith(vecchio + "-") else x.codice_sessione
+            rinumera_corso[c.pk] = (r["codice"], x, nuovo[:40])
+        else:
+            base = f"{r['codice']}-{x.data_inizio:%Y%m%d}"[:36]
+            nuovo, n = base, 0
+            while nuovo in codici_edizione or any(v[1] == nuovo for v in rinumera_ed.values()):
+                n += 1
+                nuovo = f"{base}-{n}"
+            rinumera_ed[x.pk] = (r["codice"], nuovo)
+        prese.add(x.pk)
+    # Un corso prende il codice del registro solo se quel codice è libero o si libera nello stesso giro.
+    tolto = True
+    while tolto:
+        tolto = False
+        for pk, (cod, _x, _n) in list(rinumera_corso.items()):
+            occupante = codice_di_corso.get(cod)
+            if occupante is not None and occupante not in rinumera_corso:
+                del rinumera_corso[pk]
+                tolto = True
+    per_codice_ed = {v[0]: pk for pk, v in rinumera_ed.items()}
+    per_codice_corso = {v[0]: pk for pk, v in rinumera_corso.items()}
+    spostate = set(rinumera_ed) | {v[1].pk for v in rinumera_corso.values()}
+    per_pk = {x.pk: x for v in per_corso.values() for x in v}
+
+    def riga(r, campo, gruppo, prima, dopo, *, vp=None, vd=None, nota="", s=None, c=None, su=None, extra=None):
         corso = c or (s.corso if s is not None else None)
         out.append({
             "codice": r["codice"], "corso_titolo": r["titolo"], "campo": campo, "gruppo": gruppo,
             "corso_id_portale": corso.pk if corso else None, "sessione_id_portale": s.pk if s else None,
             "codice_sessione": s.codice_sessione if s else "", "prima": _t(prima)[:300], "dopo": _t(dopo)[:300],
-            "valori": {"prima": vp, "dopo": vd, "su": "sessione" if s is not None and campo not in CAMPI_CORSO else "corso"},
+            "valori": {"prima": vp, "dopo": vd, **(extra or {}),
+                       "su": su or ("sessione" if s is not None and campo not in CAMPI_CORSO else "corso")},
             "nota": nota[:300],
         })
 
     for r in righe:
         conta["corsi"] += 1
         n_prima = len(out)
-        vive = edizioni.get(r["codice"], [])
-        corso = corsi.get(r["codice"])
+        # Le edizioni che passano a un altro codice del registro non sono più di questa riga.
+        corso, vive, s, collisione = abbina(r, tolte=spostate)
+        if r["codice"] in per_codice_ed:
+            x = per_pk[per_codice_ed[r["codice"]]]
+            nuovo = rinumera_ed[x.pk][1]
+            riga(r, "CODICE", R.AUTO, x.codice_sessione, nuovo, vp=x.codice_sessione, vd=nuovo, s=x, su="sessione",
+                 nota=f"Nel registro questa ripetizione ha un numero suo. Il corso resta {x.corso.codice}.")
+            continue
+        if r["codice"] in per_codice_corso:
+            c = next(k for k in tutti_corsi if k.pk == per_codice_corso[r["codice"]])
+            _cod, x, nuovo = rinumera_corso[c.pk]
+            riga(r, "CODICE", R.AUTO, f"{c.codice} · edizione {x.codice_sessione}", f"{r['codice']} · edizione {nuovo}",
+                 vp=c.codice, vd=r["codice"], c=c, su="corso", extra={"edizioni": [[x.pk, x.codice_sessione, nuovo]]},
+                 nota="Il corso prende il numero del registro."
+                      + ("" if x.data_inizio == r["inizio"] else f" Inizio nel portale {_g(x.data_inizio)}, nel registro {_g(r['inizio'])}."))
+            continue
         if not vive and corso is None:
-            riga(r, "ABBINAMENTO", R.MANO, "", f"{_g(r['inizio'])} – {_g(r['fine'])}",
-                 nota="Codice non presente nel portale: forse il corso è registrato con un altro numero.")
+            if collisione is not None:
+                riga(r, "TITOLO", R.MANO, collisione.titolo, r["titolo"], c=collisione,
+                     nota="Titolo diverso: nel portale questo codice è un altro corso. Ore e piano non confrontati.")
+            else:
+                riga(r, "ABBINAMENTO", R.MANO, "", f"{_g(r['inizio'])} – {_g(r['fine'])}",
+                     nota="Codice non presente nel portale: forse il corso è registrato con un altro numero.")
             continue
 
         # ── Corso: ore, titolo, piano ────────────────────────────────────────
         if corso is not None and corso.stato != "ARCHIVIATO":
-            if _norm(corso.titolo) != _norm(r["titolo"]):
-                riga(r, "TITOLO", R.MANO, corso.titolo, r["titolo"], c=corso,
-                     nota="Titolo diverso: nel portale questo codice potrebbe essere un altro corso. Ore e piano non confrontati.")
-            else:
-                if corso.titolo.strip() != r["titolo"]:
-                    riga(r, "TITOLO", R.SCELTA, corso.titolo, r["titolo"], vp=corso.titolo, vd=r["titolo"], c=corso,
-                         nota="Cambiano solo maiuscole o punteggiatura.")
-                ore_p = Decimal(corso.durata_ore_teorica or 0).quantize(Decimal("0.01"))
-                if r["ore"] and r["ore"] != ore_p:
-                    # Certo solo se il registro è più preciso: nel portale zero, oppure ore intere arrotondate.
-                    certo = ore_p == 0 or (ore_p == ore_p.to_integral_value() and abs(r["ore"] - ore_p) < 1)
-                    riga(r, "ORE", R.AUTO if certo else R.SCELTA, f"{ore_p:f}", f"{r['ore']:f}", vp=str(ore_p), vd=str(r["ore"]),
-                         c=corso, nota="" if certo else "Ore diverse: controlla quale vale.")
-                if r["piano"] and _norm(corso.piano.nome) != _norm(r["piano"]):
-                    pl = piani.get(_norm(r["piano"]))
-                    if pl is not None:
-                        riga(r, "PIANO", R.SCELTA, corso.piano.nome, pl.nome, vp=corso.piano_id, vd=pl.pk, c=corso)
-                    else:
-                        riga(r, "PIANO", R.MANO, corso.piano.nome, r["piano"], c=corso,
-                             nota="Nel portale non c'è un piano formativo con questo nome.")
+            if corso.titolo.strip() != r["titolo"]:
+                riga(r, "TITOLO", R.SCELTA, corso.titolo, r["titolo"], vp=corso.titolo, vd=r["titolo"], c=corso,
+                     nota="Cambiano solo maiuscole o punteggiatura." if _norm(corso.titolo) == _norm(r["titolo"])
+                     else "Nel registro il titolo è più lungo o più corto.")
+            ore_p = Decimal(corso.durata_ore_teorica or 0).quantize(Decimal("0.01"))
+            if r["ore"] and r["ore"] != ore_p:
+                # Certo solo se il registro è più preciso: nel portale zero, oppure ore intere arrotondate.
+                certo = ore_p == 0 or (ore_p == ore_p.to_integral_value() and abs(r["ore"] - ore_p) < 1)
+                riga(r, "ORE", R.AUTO if certo else R.SCELTA, f"{ore_p:f}", f"{r['ore']:f}", vp=str(ore_p), vd=str(r["ore"]),
+                     c=corso, nota="" if certo else "Ore diverse: controlla quale vale.")
+            if r["piano"] and _norm(corso.piano.nome) != _norm(r["piano"]):
+                pl = piani.get(_norm(r["piano"]))
+                if pl is not None:
+                    riga(r, "PIANO", R.SCELTA, corso.piano.nome, pl.nome, vp=corso.piano_id, vd=pl.pk, c=corso)
+                else:
+                    riga(r, "PIANO", R.MANO, corso.piano.nome, r["piano"], c=corso,
+                         nota="Nel portale non c'è un piano formativo con questo nome.")
 
         # ── Edizione ─────────────────────────────────────────────────────────
         if not vive:
@@ -202,11 +313,6 @@ def differenze(righe: list[dict], oggi=None) -> tuple[list[dict], dict]:
             if len(out) == n_prima:
                 conta["uguali"] += 1
             continue
-        if len(vive) == 1:
-            s = vive[0]
-        else:
-            stesse = [x for x in vive if r["inizio"] and x.data_inizio == r["inizio"]]
-            s = stesse[0] if len(stesse) == 1 else None
         if s is None:
             riga(r, "ABBINAMENTO", R.MANO, "; ".join(f"{_g(x.data_inizio)} – {_g(x.data_fine)}" for x in vive[:5]),
                  f"{_g(r['inizio'])} – {_g(r['fine'])}", c=vive[0].corso,
@@ -263,6 +369,12 @@ def differenze(righe: list[dict], oggi=None) -> tuple[list[dict], dict]:
             conta["uguali"] += 1
 
     conteggi = {k: conta.get(k, 0) for k in ("corsi", "abbinate", "uguali", "senza_edizione")}
+    # Contatore dei codici corso: non deve restare indietro rispetto al registro dell'anno in corso.
+    yy = f"{oggi.year % 100:02d}"
+    numeri = [int(c[2:]) for c in codici if re.fullmatch(yy + r"\d{3}", c)]
+    ultimo = TrainingCourseCodeCounter.objects.filter(anno=oggi.year).values_list("ultimo", flat=True).first() or 0
+    if numeri and max(numeri) > ultimo:
+        conteggi["contatore"] = {"anno": oggi.year, "da": ultimo, "a": max(numeri)}
     conteggi["gruppi"] = dict(Counter(x["gruppo"] for x in out))
     conteggi["campi"] = {g: dict(Counter(x["campo"] for x in out if x["gruppo"] == g)) for g in (R.AUTO, R.SCELTA, R.MANO)}
     return out, conteggi
@@ -288,17 +400,63 @@ def prova(conf) -> dict:
 
     etichette = dict(R.CAMPI)
     auto = list(conf.righe.filter(gruppo=R.AUTO, applicata_il__isnull=True)
-                .values_list("campo", "sessione_id_portale", "corso_id_portale"))
-    conta = Counter(c for c, _, _ in auto)
+                .values_list("campo", "sessione_id_portale", "corso_id_portale", "valori"))
+    conta = Counter(c for c, *_ in auto)
     per_campo = [(etichette[c], conta[c]) for c, _ in R.CAMPI if conta.get(c)]
     return {
-        "per_campo": per_campo, "totale": len(auto),
-        "edizioni": len({s for c, s, _ in auto if c not in CAMPI_CORSO and s}),
-        "corsi": len({k for c, _, k in auto if c in CAMPI_CORSO and k}),
+        "per_campo": per_campo, "totale": len(auto), "contatore": _contatore_da_portare(conf),
+        "edizioni": len({s for _, s, _, v in auto if (v or {}).get("su") == "sessione" and s}
+                        | {e[0] for _, _, _, v in auto for e in (v or {}).get("edizioni", [])}),
+        "corsi": len({k for _, _, k, v in auto if (v or {}).get("su") == "corso" and k}),
         "scelta": conf.righe.filter(gruppo=R.SCELTA, applicata_il__isnull=True).count(),
         "mano": conf.righe.filter(gruppo=R.MANO).count(),
         "applicate": conf.righe.filter(applicata_il__isnull=False).count(),
     }
+
+
+def _contatore_da_portare(conf):
+    """``{"anno", "da", "a"}`` se il contatore dei codici corso è ancora più indietro del registro."""
+    from ..models_formazione import TrainingCourseCodeCounter
+
+    c = (conf.conteggi or {}).get("contatore")
+    if not c:
+        return None
+    ora = TrainingCourseCodeCounter.objects.filter(anno=c["anno"]).values_list("ultimo", flat=True).first() or 0
+    return {"anno": c["anno"], "da": ora, "a": c["a"]} if ora < c["a"] else None
+
+
+def _rinumera(x, sessioni, corsi) -> str:
+    """Scrive una riga ``CODICE``. ``"fatta"``, ``"saltata"`` oppure ``"aspetta"`` (il codice è ancora di
+    un altro corso che in questo stesso giro lo sta lasciando)."""
+    from ..models_formazione import TrainingCourse, TrainingEmployeeRecord, TrainingSession
+
+    vp, vd = x.valori.get("prima"), x.valori.get("dopo")
+
+    def edizione(s, vecchio, nuovo) -> bool:
+        if s is None or s.codice_sessione != vecchio or vecchio == nuovo:
+            return s is not None and vecchio == nuovo
+        if TrainingSession.objects.filter(codice_sessione=nuovo).exclude(pk=s.pk).exists():
+            return False
+        s.codice_precedente = s.codice_precedente or vecchio
+        s.codice_sessione = nuovo
+        s.save(update_fields=["codice_sessione", "codice_precedente", "updated_at"])
+        return True
+
+    if x.valori.get("su") == "sessione":
+        return "fatta" if edizione(sessioni.get(x.sessione_id_portale), vp, vd) else "saltata"
+    c = corsi.get(x.corso_id_portale)
+    if c is None or c.codice != vp:
+        return "saltata"
+    if TrainingCourse.objects.filter(codice=vd).exclude(pk=c.pk).exists():
+        return "aspetta"
+    c.codice_precedente = c.codice_precedente or vp
+    c.codice = vd
+    c.save(update_fields=["codice", "codice_precedente", "updated_at"])
+    # Il codice congelato sui completamenti è quello che stampa l'attestato: segue il corso.
+    TrainingEmployeeRecord._base_manager.filter(corso_id=c.pk, course_code_snapshot=vp).update(course_code_snapshot=vd)
+    for pk, vecchio, nuovo in x.valori.get("edizioni", []):
+        edizione(sessioni.get(pk), vecchio, nuovo)
+    return "fatta"
 
 
 def _ancora_certa(x, s, oggi) -> bool:
@@ -330,20 +488,26 @@ def applica(conf, user, *, righe_scelte=None) -> dict:
     # L'ordine conta: la fine prima dello stato (lo stato guarda la data di fine).
     ordine = {"FINE": 0, "STATO": 1}
     righe = sorted(qs, key=lambda x: (ordine.get(x.campo, 0), x.pk))
-    if not righe:
+    contatore = _contatore_da_portare(conf) if righe_scelte is None else None
+    if not righe and not contatore:
         raise ValueError("Niente da applicare.")
     oggi, adesso, giro = timezone.localdate(), timezone.now(), formazione_foto.nuovo_giro()
     esito = {"scritte": 0, "saltate": 0, "edizioni": 0, "corsi": 0}
     with transaction.atomic():
         sessioni = {s.pk: s for s in TrainingSession.objects.select_for_update().filter(
-            pk__in=[x.sessione_id_portale for x in righe if x.valori.get("su") == "sessione" and x.sessione_id_portale])}
+            pk__in=[x.sessione_id_portale for x in righe if x.valori.get("su") == "sessione" and x.sessione_id_portale]
+            + [e[0] for x in righe for e in x.valori.get("edizioni", [])])}
         corsi = {c.pk: c for c in TrainingCourse.objects.select_for_update().filter(
             pk__in=[x.corso_id_portale for x in righe if x.valori.get("su") == "corso" and x.corso_id_portale])}
-        formazione_foto.crea_foto(TIPO_FOTO, list(sessioni.values()) + list(corsi.values()), user=user, giro=giro,
-                                  etichetta=f"Registro corsi: {len(sessioni)} edizioni e {len(corsi)} corsi prima dell'allineamento")
+        if righe:
+            formazione_foto.crea_foto(TIPO_FOTO, list(sessioni.values()) + list(corsi.values()), user=user, giro=giro,
+                                      etichetta=f"Registro corsi: {len(sessioni)} edizioni e {len(corsi)} corsi prima dell'allineamento")
         toccati_s, toccati_c = defaultdict(set), defaultdict(set)
         fatte = []
+        codici_da_fare = [x for x in righe if x.campo == "CODICE"]
         for x in righe:
+            if x.campo == "CODICE":
+                continue
             vp, vd = x.valori.get("prima"), x.valori.get("dopo")
             if x.valori.get("su") == "sessione":
                 s = sessioni.get(x.sessione_id_portale)
@@ -376,6 +540,35 @@ def applica(conf, user, *, righe_scelte=None) -> dict:
             sessioni[pk].save(update_fields=sorted(campi) + ["updated_at"])
         for pk, campi in toccati_c.items():
             corsi[pk].save(update_fields=sorted(campi) + ["updated_at"])
+        # I codici per ultimi, a giri: un corso può prendere il codice che un altro lascia nello stesso lancio.
+        avanti = True
+        while codici_da_fare and avanti:
+            avanti = False
+            for x in list(codici_da_fare):
+                come = _rinumera(x, sessioni, corsi)
+                if come == "aspetta":
+                    continue
+                codici_da_fare.remove(x)
+                avanti = True
+                if come == "fatta":
+                    fatte.append(x.pk)
+                    if x.valori.get("su") == "sessione":
+                        toccati_s[x.sessione_id_portale].add("codice_sessione")
+                    else:
+                        toccati_c[x.corso_id_portale].add("codice")
+                        for e in x.valori.get("edizioni", []):
+                            toccati_s[e[0]].add("codice_sessione")
+                else:
+                    esito["saltate"] += 1
+        esito["saltate"] += len(codici_da_fare)  # codice ancora occupato da un altro corso
+        if contatore:
+            from ..models_formazione import TrainingCourseCodeCounter
+
+            riga_c, _ = TrainingCourseCodeCounter.objects.get_or_create(anno=contatore["anno"])
+            if riga_c.ultimo < contatore["a"]:
+                riga_c.ultimo = contatore["a"]
+                riga_c.save(update_fields=["ultimo"])
+                esito["contatore"] = contatore["a"]
         R.objects.filter(pk__in=fatte).update(applicata_il=adesso, giro=giro)
         esito.update(scritte=len(fatte), edizioni=len(toccati_s), corsi=len(toccati_c))
         conf.applicato_il, conf.applicato_da = adesso, user if getattr(user, "pk", None) else None
@@ -384,8 +577,12 @@ def applica(conf, user, *, righe_scelte=None) -> dict:
 
 
 def ripristina(conf, user) -> dict:
-    """Riporta edizioni e corsi com'erano prima di ogni «Applica» di questo confronto."""
-    from ..models_formazione import TrainingSnapshot
+    """Riporta edizioni e corsi com'erano prima di ogni «Applica» di questo confronto.
+
+    I codici cambiati si liberano prima (un nome provvisorio), così due corsi che si erano scambiati il
+    numero tornano ai loro senza urtare il vincolo di unicità. Il contatore dei codici corso non torna indietro."""
+    from ..models_formazione import (RegistroCorsiRiga as R, TrainingCourse, TrainingEmployeeRecord, TrainingSession,
+                                     TrainingSnapshot)
     from . import formazione_foto
 
     giri = set(conf.righe.exclude(giro="").values_list("giro", flat=True))
@@ -393,8 +590,25 @@ def ripristina(conf, user) -> dict:
                .values_list("pk", flat=True))
     if not ids:
         raise ValueError("Niente da ripristinare.")
-    esito = formazione_foto.ripristina(ids, user)
-    conf.righe.exclude(giro="").update(applicata_il=None, giro="")
-    conf.applicato_il, conf.applicato_da = None, None
-    conf.save(update_fields=["applicato_il", "applicato_da"])
+    with transaction.atomic():
+        for x in conf.righe.filter(campo="CODICE").exclude(giro=""):
+            if x.valori.get("su") == "corso":
+                TrainingCourse.objects.filter(pk=x.corso_id_portale, codice=x.valori.get("dopo")).update(
+                    codice=f"~rc{x.corso_id_portale}")
+                TrainingEmployeeRecord._base_manager.filter(
+                    corso_id=x.corso_id_portale, course_code_snapshot=x.valori.get("dopo")
+                ).update(course_code_snapshot=x.valori.get("prima"))
+                for pk, _vecchio, nuovo in x.valori.get("edizioni", []):
+                    TrainingSession.objects.filter(pk=pk, codice_sessione=nuovo).update(codice_sessione=f"~rc{pk}")
+            else:
+                TrainingSession.objects.filter(pk=x.sessione_id_portale, codice_sessione=x.valori.get("dopo")).update(
+                    codice_sessione=f"~rc{x.sessione_id_portale}")
+        esito = formazione_foto.ripristina(ids, user)
+        # Il ripristino può tirarsi dietro foto più recenti delle stesse righe (altri confronti): anche quelle tornano «da fare».
+        giri_fatti = set(TrainingSnapshot.objects.filter(pk__in=esito.get("ids", [])).values_list("giro", flat=True)) | giri
+        toccati = set(R.objects.filter(giro__in=giri_fatti).values_list("confronto_id", flat=True))
+        R.objects.filter(giro__in=giri_fatti).update(applicata_il=None, giro="")
+        from ..models_formazione import RegistroCorsiConfronto
+
+        RegistroCorsiConfronto.objects.filter(pk__in=toccati | {conf.pk}).update(applicato_il=None, applicato_da=None)
     return esito

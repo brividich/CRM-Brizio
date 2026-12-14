@@ -150,11 +150,13 @@ def q_ricerca(testo, *, per_parole: bool = False):
     # («base sicurezza» trova «Sicurezza base»). Senza, cerca la frase intera come sempre.
     for t in (parole(testo.strip()) if per_parole else [testo.strip()]):
         edizioni = TrainingSession.objects.filter(
-            Q(codice_sessione__icontains=t) | Q(docente_nome__icontains=t) | Q(docente__nome__icontains=t)
+            Q(codice_sessione__icontains=t) | Q(codice_precedente__icontains=t)
+            | Q(docente_nome__icontains=t) | Q(docente__nome__icontains=t)
             | Q(docente__ragione_sociale__icontains=t) | Q(docente__azienda__nome__icontains=t)
             | Q(docente_ente__nome__icontains=t)
         ).values("corso_id")
-        filtro &= (Q(codice__icontains=t) | Q(titolo__icontains=t) | Q(ente_formativo__nome__icontains=t)
+        filtro &= (Q(codice__icontains=t) | Q(codice_precedente__icontains=t) | Q(titolo__icontains=t)
+                   | Q(ente_formativo__nome__icontains=t)
                    | Q(piano__nome__icontains=t) | Q(pk__in=edizioni))
     return filtro
 
@@ -209,6 +211,11 @@ def corso_per_codice(testo):
     if corso is None:
         sessione = TrainingSession.objects.filter(codice_sessione__iexact=t).select_related("corso").first()
         corso = sessione.corso if sessione else None
+    if corso is None:  # il codice di prima dell'allineamento al registro («ex 26054»)
+        corso = TrainingCourse.objects.filter(codice_precedente__iexact=t).first()
+        if corso is None:
+            sessione = TrainingSession.objects.filter(codice_precedente__iexact=t).select_related("corso").first()
+            corso = sessione.corso if sessione else None
     return corso
 
 

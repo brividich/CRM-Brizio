@@ -71,7 +71,7 @@
                         hx-target="#fmd-exp-body-{{ c.pk }}"
                         hx-swap="innerHTML">▶</button>
               </td>
-              <td><span class="fmd-code">{{ c.codice }}</span></td>
+              <td><span class="fmd-code">{{ c.codice }}</span>{% include 'anagrafica/components/_ex_codice.html' with codice=c.codice_precedente %}</td>
               <td>
                 <a class="fmd-data-link" href="{% url 'anagrafica:formazione_corso_detail' c.pk %}">{{ c.titolo }}</a>
                 {% if not c.is_active %}<span class="fmd-muted" style="font-size:10.5px;margin-left:4px;">(inattivo)</span>{% endif %}

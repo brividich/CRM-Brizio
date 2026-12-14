@@ -9,6 +9,14 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Formazione: «Registro corsi» allinea anche i codici, con «ex <vecchio numero>»
+- La pagina «Registro corsi» propone fra i casi certi il **cambio di codice** per i numeri del registro che il portale non conosce: la ripetizione di un corso prende il numero del registro come codice edizione (il corso resta lo stesso); il corso nato nel portale con un altro numero prende quello del registro, anche sui completamenti e quindi sugli attestati. Due corsi possono scambiarsi il numero nello stesso «Applica»; foto prima e «Ripristina com'era» come per gli altri campi (`anagrafica/services/registro_corsi.py`, `anagrafica/views_registro_corsi.py`, `templates/anagrafica/pages/formazione_registro_corsi.html`).
+- **Contatore dei codici corso**: se il registro ha già usato numeri dell'anno più alti, «Applica» lo sposta avanti (riga «Prossimo codice corso libero» nella prova a secco).
+- **«ex <vecchio codice>»** accanto al codice nuovo nelle pagine di corso ed edizione, nell'elenco corsi e nell'elenco sessioni; il vecchio codice si trova nelle ricerche di corsi ed edizioni e in Ctrl+K (`TrainingCourse.codice_precedente`, `TrainingSession.codice_precedente`, migrazione `anagrafica 0313`, `templates/anagrafica/components/_ex_codice.html`, `services/formazione_catalogo.py`, `services/ricerca_sezioni.py`, `views/formazione.py`, `exports_formazione.py`).
+- Le edizioni con codice `<corso>-26E1` o `<corso>-E1` ora si abbinano al registro come quelle con la data.
+- **Fix «Annulla completamento»**: l'annullamento di un completamento (e il ripristino di una foto che ne annulla uno) andava in errore per un import locale di `timezone` aggiunto con gli aggiornamenti dei corsi (`anagrafica/services/formazione_integrita.py`).
+- Guide: «Guida» della formazione, Centro guide (Anagrafica › Registro corsi), `docs/moduli/anagrafica.md`. Test: `anagrafica/tests_registro_corsi.py`.
+
 ### Formazione: corsi di aggiornamento, esonero, corsi archiviati, date degli attestati, qualifiche «non più da rinnovare»
 - Corso «Aggiornamento del corso» (`TrainingCourse.rinnova`, migrazione `anagrafica 0311`, campo nella pagina «Modifica corso»): l'aggiornamento rinnova il corso base, il completamento dell'uno vale per l'altro e l'obbligo è uno solo, sul corso base. `services/corsi_famiglia.py`; letto da `services/requisiti.py` (obblighi e ultimi completamenti) e `services/formazione_completamento.py` (scheda corso, Skill Matrix, Mansionario, Attestati sicurezza).
 - Esonero: l'ultima assegnazione «Esonerato» toglie l'obbligo del corso (prima l'esonerato restava «mai frequentato»); `TrainingAssignment` ricalcola le scadenze della persona (`segnali_scadenze.py`, che osserva anche `stato` e `rinnova` dei corsi).

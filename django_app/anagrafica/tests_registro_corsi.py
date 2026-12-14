@@ -210,3 +210,121 @@ class RegistroCorsiTests(TestCase):
         self.assertContains(self.client.get(url), "Ripristina com'era")
         self.client.post(url, {"azione": "ripristina", "confronto": conf.pk})
         self.assertEqual(TrainingSession.objects.get(pk=self.s["100-20250310"].pk).docente_nome, "")
+
+
+class RegistroCorsiCodiciTests(TestCase):
+    """Codici: il corso registrato con un altro numero, la ripetizione che nel registro ha un numero suo,
+    il contatore dei codici corso, il vecchio codice che resta come «ex»."""
+
+    def setUp(self):
+        from django.utils import timezone
+
+        self.user = get_user_model().objects.create_superuser("rc2", "rc2@example.invalid", "x")
+        self.piano = TrainingPlan.objects.create(nome="NOVICROM", codice="P-NOVICROM", stato="ATTIVO", is_active=True)
+        self.anno = timezone.localdate().year
+        yy = self.yy = f"{self.anno % 100:02d}"
+        a = self.anno
+
+        def corso(codice, titolo):
+            return TrainingCourse.objects.create(piano=self.piano, codice=codice, titolo=titolo, durata_ore_teorica=2,
+                                                 stato="ATTIVO", is_active=True)
+
+        def edizione(c, codice, inizio, fine, stato="COMPLETATA"):
+            return TrainingSession.objects.create(corso=c, codice_sessione=codice, data_inizio=inizio, data_fine=fine,
+                                                  stato=stato, docente_nome="Docente Prova")
+
+        # Il corso «Modello» è nato nel portale con il numero che nel registro è di «Claims verdi».
+        self.modello = corso(f"{yy}054", "Formazione Modello Organizzativo")
+        self.ed_modello = edizione(self.modello, f"{yy}054-{yy}E1", date(a, 11, 25), date(a, 12, 30), "IN_CORSO")
+        self.verde = corso("P-VERDE-1", "Claims verdi e comunicazione")
+        self.ed_verde = edizione(self.verde, "P-VERDE-1-E1", date(a, 9, 1), date(a, 9, 1))
+        # «Corpi estranei»: la ripetizione di settembre nel registro ha un numero suo.
+        self.fod = corso(f"{yy}061", "Formazione Corpi Estranei")
+        self.ed_fod1 = edizione(self.fod, f"{yy}061-{a}0301", date(a, 3, 1), date(a, 3, 1))
+        self.ed_fod2 = edizione(self.fod, f"{yy}061-{a}0929", date(a, 9, 29), date(a, 9, 29))
+        self.rec = TrainingEmployeeRecord.objects.create(corso=self.modello, legacy_anagrafica_id=501, sessione=self.ed_modello,
+                                                         data_completamento=date(a, 12, 1), idoneo=True)
+        TrainingEmployeeRecord.objects.filter(pk=self.rec.pk).update(course_code_snapshot=f"{yy}054")
+        self.righe = [
+            _r(int(f"{yy}079"), "Formazione Modello Organizzativo", 2, "INTERNO", "Docente Prova", "APERTO", date(a, 11, 26), date(a, 12, 30)),
+            _r(int(f"{yy}054"), "Claims verdi e comunicazione", 2, "INTERNO", "Docente Prova", "CHIUSO", date(a, 9, 1), date(a, 9, 1)),
+            _r(int(f"{yy}061"), "Formazione Corpi Estranei", 2, "INTERNO", "Docente Prova", "CHIUSO", date(a, 3, 1), date(a, 3, 1)),
+            _r(int(f"{yy}069"), "Formazione Corpi Estranei", 2, "INTERNO", "Docente Prova", "CHIUSO", date(a, 9, 29), date(a, 9, 29)),
+            _r(int(f"{yy}058"), "Formazione Corpi Estranei", 2, "INTERNO", "Docente Prova", "CHIUSO", date(a, 9, 24), date(a, 9, 24)),
+        ]
+
+    def _analizza(self):
+        return rc.analizza(io.BytesIO(_excel(self.righe)), user=self.user, nome_file="registro.xlsx")
+
+    def test_codici_proposti_scritti_e_ripristinati(self):
+        from anagrafica.models_formazione import TrainingCourseCodeCounter
+        from anagrafica.services.formazione_catalogo import corso_per_codice
+
+        yy, a = self.yy, self.anno
+        conf = self._analizza()
+        codici = {x.codice: x for x in conf.righe.filter(campo="CODICE")}
+        self.assertEqual(sorted(codici), [f"{yy}054", f"{yy}069", f"{yy}079"])
+        self.assertTrue(all(x.gruppo == R.AUTO for x in codici.values()))
+        self.assertEqual((codici[f"{yy}069"].prima, codici[f"{yy}069"].dopo), (f"{yy}061-{a}0929", f"{yy}069-{a}0929"))
+        self.assertIn(f"25/11/{a}", codici[f"{yy}079"].nota)          # l'inizio diverso di un giorno è scritto
+        # La ripetizione del 24/09 non ha un'edizione che inizia quel giorno: resta a mano.
+        self.assertEqual(list(conf.righe.filter(gruppo=R.MANO).values_list("codice", "campo")), [(f"{yy}058", "ABBINAMENTO")])
+        p = rc.prova(conf)
+        self.assertEqual((p["edizioni"], p["corsi"]), (3, 2))
+        self.assertEqual(p["contatore"], {"anno": a, "da": 0, "a": 79})
+        self.assertEqual(TrainingCourse.objects.get(pk=self.modello.pk).codice, f"{yy}054")   # prova a secco
+
+        esito = rc.applica(conf, self.user)
+        self.assertEqual((esito["saltate"], esito["contatore"]), (0, 79))
+        modello, verde = TrainingCourse.objects.get(pk=self.modello.pk), TrainingCourse.objects.get(pk=self.verde.pk)
+        self.assertEqual((modello.codice, modello.codice_precedente), (f"{yy}079", f"{yy}054"))
+        self.assertEqual((verde.codice, verde.codice_precedente), (f"{yy}054", "P-VERDE-1"))
+        ed = TrainingSession.objects.get(pk=self.ed_modello.pk)
+        self.assertEqual((ed.codice_sessione, ed.codice_precedente), (f"{yy}079-{yy}E1", f"{yy}054-{yy}E1"))
+        self.assertEqual(TrainingSession.objects.get(pk=self.ed_verde.pk).codice_sessione, f"{yy}054-E1")
+        fod2 = TrainingSession.objects.get(pk=self.ed_fod2.pk)
+        self.assertEqual((fod2.codice_sessione, fod2.codice_precedente, fod2.corso_id), (f"{yy}069-{a}0929", f"{yy}061-{a}0929", self.fod.pk))
+        self.assertEqual(TrainingSession.objects.get(pk=self.ed_fod1.pk).codice_sessione, f"{yy}061-{a}0301")
+        self.assertEqual(TrainingCourse.objects.get(pk=self.fod.pk).codice, f"{yy}061")
+        self.assertEqual(TrainingEmployeeRecord.objects.get(pk=self.rec.pk).course_code_snapshot, f"{yy}079")
+        self.assertEqual(TrainingCourseCodeCounter.objects.get(anno=a).ultimo, 79)
+        # Il vecchio codice si cerca ancora.
+        self.assertEqual(corso_per_codice("P-VERDE-1"), verde)
+        self.assertEqual(corso_per_codice(f"{yy}061-{a}0929"), self.fod)
+
+        # Riletto il registro, i codici sono a posto.
+        dopo = self._analizza()
+        self.assertFalse(dopo.righe.filter(campo="CODICE").exists())
+        self.assertNotIn("contatore", dopo.conteggi)
+
+        rc.ripristina(conf, self.user)
+        modello, verde = TrainingCourse.objects.get(pk=self.modello.pk), TrainingCourse.objects.get(pk=self.verde.pk)
+        self.assertEqual((modello.codice, modello.codice_precedente), (f"{yy}054", ""))
+        self.assertEqual((verde.codice, verde.codice_precedente), ("P-VERDE-1", ""))
+        self.assertEqual(TrainingSession.objects.get(pk=self.ed_modello.pk).codice_sessione, f"{yy}054-{yy}E1")
+        self.assertEqual(TrainingSession.objects.get(pk=self.ed_fod2.pk).codice_sessione, f"{yy}061-{a}0929")
+        self.assertEqual(TrainingEmployeeRecord.objects.get(pk=self.rec.pk).course_code_snapshot, f"{yy}054")
+        self.assertEqual(rc.prova(conf)["totale"], 3)
+
+    def test_codice_occupato_da_un_corso_che_non_si_sposta(self):
+        """Se il corso che occupa il codice non ha dove andare, nessuno dei due cambia numero."""
+        yy = self.yy
+        self.righe = [r for r in self.righe if r[2] != int(f"{yy}079")]
+        conf = self._analizza()
+        self.assertFalse(conf.righe.filter(campo="CODICE", codice=f"{yy}054").exists())
+        self.assertEqual(conf.righe.get(codice=f"{yy}054").campo, "TITOLO")
+        self.assertEqual(conf.righe.get(codice=f"{yy}054").gruppo, R.MANO)
+
+    def test_pagine_mostrano_ex_e_contatore(self):
+        yy = self.yy
+        self.client.force_login(self.user)
+        url = reverse("anagrafica:formazione_registro_corsi")
+        conf = self._analizza()
+        risposta = self.client.get(url)
+        self.assertContains(risposta, "Prossimo codice corso libero")
+        self.assertContains(risposta, f"{yy}079</strong>")
+        self.client.post(url, {"azione": "applica", "confronto": conf.pk})
+        pagina = self.client.get(reverse("anagrafica:formazione_corso_detail", args=[self.verde.pk]))
+        self.assertContains(pagina, "ex P-VERDE-1")
+        pagina = self.client.get(reverse("anagrafica:formazione_sessione_detail", args=[self.ed_fod2.pk]))
+        self.assertContains(pagina, f"ex {yy}061-{self.anno}0929")
