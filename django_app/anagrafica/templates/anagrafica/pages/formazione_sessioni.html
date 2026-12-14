@@ -86,7 +86,7 @@
           {% for s in page_obj %}
             <tr>
               {% if is_editor %}<td><input type="checkbox" name="sel" value="{{ s.pk }}" class="dc-sel" aria-label="Seleziona {{ s.codice_sessione }}"></td>{% endif %}
-              <td><span class="fmd-code">{{ s.codice_sessione }}</span></td>
+              <td><span class="fmd-code">{{ s.codice_sessione }}</span>{% include 'anagrafica/components/_ex_codice.html' with codice=s.codice_precedente %}</td>
               <td>{{ s.corso.titolo|truncatechars:45 }}</td>
               <td class="fmd-nowrap">{{ s.data_fine|date:"d-m-Y" }}</td>
               <td><span class="fmd-badge {% if s.stato == 'IN_CORSO' %}fmd-b-amber{% else %}fmd-b-cyan{% endif %}">{{ s.get_stato_display }}</span></td>
@@ -133,7 +133,7 @@
           <tbody>
             {% for s in page_obj %}
             <tr>
-              <td><span class="fmd-code">{{ s.codice_sessione }}</span></td>
+              <td><span class="fmd-code">{{ s.codice_sessione }}</span>{% include 'anagrafica/components/_ex_codice.html' with codice=s.codice_precedente %}</td>
               <td><a class="fmd-data-link" href="{% url 'anagrafica:formazione_corso_detail' s.corso.pk %}">{{ s.corso.titolo|truncatechars:40 }}</a></td>
               <td class="fmd-muted">{{ s.corso.piano.nome|truncatechars:25 }}</td>
               <td class="fmd-nowrap" data-sort-value="{{ s.data_inizio|date:'Y-m-d' }}">{{ s.data_inizio|date:"d-m-Y" }}</td>

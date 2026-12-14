@@ -973,7 +973,7 @@ def formazione_ricerca(request):
         risultati["corsi"] = list(
             TrainingCourse.objects.select_related("piano", "ente_formativo")
             .filter(
-                Q(titolo__icontains=q) | Q(codice__icontains=q)
+                Q(titolo__icontains=q) | Q(codice__icontains=q) | Q(codice_precedente__icontains=q)
                 | Q(ente_formativo__nome__icontains=q)
             )
             .annotate(n_sessioni=_Count("sessioni", distinct=True))
@@ -993,7 +993,7 @@ def formazione_ricerca(request):
         risultati["sessioni"] = list(
             TrainingSession.objects.select_related("corso", "corso__ente_formativo", "docente_ente")
             .filter(
-                Q(codice_sessione__icontains=q) | Q(corso__titolo__icontains=q)
+                Q(codice_sessione__icontains=q) | Q(codice_precedente__icontains=q) | Q(corso__titolo__icontains=q)
                 | Q(sede__icontains=q)
                 | Q(docente__nome__icontains=q) | Q(docente_nome__icontains=q)
                 | Q(docente_ente__nome__icontains=q)
@@ -2910,6 +2910,7 @@ def formazione_sessioni_list(request):
     if q_search:
         qs = qs.filter(
             Q(codice_sessione__icontains=q_search) |
+            Q(codice_precedente__icontains=q_search) |
             Q(corso__titolo__icontains=q_search) |
             Q(sede__icontains=q_search)
         )
