@@ -837,8 +837,10 @@ GUIDA = {
             "blocchi": [
                 ("p", "Salute e sicurezza → sezione «Attestati» (anche dal Cruscotto sicurezza): una riga per dipendente e corso di "
                       "sicurezza con l'ultimo completamento idoneo, la scadenza («Valido», «In scadenza» entro 90 giorni, «Scaduto», "
-                      "«Senza scadenza»), l'ente e l'attestato: «Apri» se il file è archiviato, «Manca» se non c'è (con il link "
-                      "all'attestato generato dal portale). Serve il permesso di vista della formazione."),
+                      "«Senza scadenza», «Mancante» = corso obbligatorio per la persona mai frequentato), l'ente e l'attestato: "
+                      "«Apri» se il file è archiviato, «Manca» se non c'è (con il link all'attestato generato dal portale), "
+                      "«Da frequentare» per i mancanti. Lo stato è lo stesso di scadenzario, cruscotto e report 45001: vale "
+                      "solo l'ultimo completamento, anche se uno più vecchio non aveva scadenza. Serve il permesso di vista della formazione."),
                 ("def", [
                     ("Corsi di sicurezza", "tipo del corso o piano formativo «Sicurezza», corso legato a un rischio della mansione, "
                                            "abilitazione di categoria Sicurezza, obbligo di legge o da Accordo Stato-Regioni. "

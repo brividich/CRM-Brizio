@@ -71,33 +71,32 @@ def stati(legacy_ids, per_colonna: dict[int, list[dict]], *, oggi: date) -> dict
     if not ids or not reqs:
         return out
     if corsi:
-        from ..models_formazione import TrainingDeadline
-        from .formazione_completamento import ids_con_completamento_valido_multi
-        validi = ids_con_completamento_valido_multi(corsi, ids, oggi=oggi)
-        scad: dict[tuple, date | None] = {}
-        for lid, cid, ds in (TrainingDeadline.objects.filter(legacy_anagrafica_id__in=ids, corso_id__in=corsi)
-                             .values_list("legacy_anagrafica_id", "corso_id", "data_scadenza")):
-            k = (lid, cid)
-            if ds and (scad.get(k) is None or ds > scad[k]):
-                scad[k] = ds
+        # Regola unica (14/12/2026): stato e scadenza dall'ULTIMO completamento idoneo,
+        # come scadenzario e conformità (prima: validità da un record qualsiasi e data dalla cache).
+        from .formazione_completamento import record_in_vigore, ultimi_record_idonei
+        ultimi = ultimi_record_idonei(corsi, ids, oggi=oggi)
         for lid in ids:
             for cid in corsi:
-                s = scad.get((lid, cid))
-                out[(lid, "corso", cid)] = {"stato": _stato((lid, cid) in validi, s, oggi), "scadenza": s}
+                rec = ultimi.get((lid, cid))
+                s = rec.data_scadenza if rec is not None else None
+                out[(lid, "corso", cid)] = {"stato": _stato(record_in_vigore(rec, oggi), s, oggi), "scadenza": s}
     if qualifiche:
         from ..models import DipendenteQualifica
-        migliore: dict[tuple, tuple] = {}
-        for lid, tid, ds in (DipendenteQualifica.objects.filter(legacy_anagrafica_id__in=ids, tipo_id__in=qualifiche)
-                             .values_list("legacy_anagrafica_id", "tipo_id", "data_scadenza")):
+        # Vale la registrazione conseguita per ultima (come ``requisiti.qualifiche_correnti``):
+        # un rinnovo con scadenza più vicina sostituisce quella vecchia.
+        corrente: dict[tuple, tuple] = {}
+        for lid, tid, dc, pk, ds in (DipendenteQualifica.objects
+                                     .filter(legacy_anagrafica_id__in=ids, tipo_id__in=qualifiche)
+                                     .values_list("legacy_anagrafica_id", "tipo_id", "data_conseguimento", "pk",
+                                                  "data_scadenza")):
             k = (lid, tid)
-            # Senza scadenza vince; altrimenti la scadenza più lontana.
-            attuale = migliore.get(k)
-            if attuale is None or (attuale[0] is not None and (ds is None or ds > attuale[0])):
-                migliore[k] = (ds,)
+            ordine = (dc or date.min, pk)
+            if k not in corrente or ordine > corrente[k][0]:
+                corrente[k] = (ordine, ds)
         for lid in ids:
             for tid in qualifiche:
-                m = migliore.get((lid, tid))
-                ds = m[0] if m else None
+                m = corrente.get((lid, tid))
+                ds = m[1] if m else None
                 valido = m is not None and (ds is None or ds >= oggi)
                 out[(lid, "qualifica", tid)] = {"stato": _stato(valido, ds, oggi), "scadenza": ds}
     if processi:

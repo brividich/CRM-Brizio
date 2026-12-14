@@ -16,7 +16,7 @@ from django.utils import timezone
 from core.notifiche import giorno_di_promemoria, invia_notifica
 from core.permessi.identita import utente_da_anagrafica
 
-from anagrafica.models import DipendenteAnagraficaAziendale, DipendenteRuoloOperativo
+from anagrafica.models import DipendenteRuoloOperativo
 from anagrafica.services.email_digest import digest_fragment, scadenza_badge
 from anagrafica.services.reminders import get_reminder_recipients
 from anagrafica.services.visite import STATO_IN_SCADENZA, STATO_SCADUTA, stato_visite
@@ -45,11 +45,10 @@ def _dipendenti_attivi_legacy_ids() -> list[int]:
     )
     if not legacy_ids_con_ruoli:
         return []
-    cessati = set(
-        DipendenteAnagraficaAziendale.objects
-        .filter(data_cessazione__isnull=False, legacy_anagrafica_id__in=legacy_ids_con_ruoli)
-        .values_list("legacy_anagrafica_id", flat=True)
-    )
+    from anagrafica.services.in_forza import cessati_ids
+
+    # Regola canonica degli ex dipendenti (cessazione passata e non riassunti).
+    cessati = cessati_ids()
     return sorted(legacy_ids_con_ruoli - cessati)
 
 

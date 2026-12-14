@@ -484,19 +484,7 @@ def scadenzario(request):
     filtro_centro = centro_filtro.leggi(request)
     voci_base = [v for v in voci_base if filtro_centro.contiene(v.get("legacy_id"))]
 
-    from ..scadenze_soglie import GIORNI_PREAVVISO, GIORNI_URGENTE
-
-    def _nello_stato(v, stato: str) -> bool:
-        # Soglie uniche 30/90; le visite mediche hanno la loro (60 giorni).
-        if stato == "scaduta":
-            return v["scaduta"]
-        if stato == "30":
-            return not v["scaduta"] and v["giorni"] <= GIORNI_URGENTE
-        if stato == "90":
-            limite = (_helpers.GIORNI_PREAVVISO_VISITE if v["kind"] == "visita"
-                      else GIORNI_PREAVVISO)
-            return not v["scaduta"] and v["giorni"] <= limite
-        return True
+    _nello_stato = _helpers.scadenza_nello_stato
 
     if filtro_stato == "60":
         filtro_stato = "90"  # chiave storica dei link: «in scadenza»

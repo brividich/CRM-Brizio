@@ -682,6 +682,24 @@ def _impostazioni_admin_check(request, tab: str | None = None):
 from ..scadenze_soglie import GIORNI_PREAVVISO_VISITE  # noqa: E402
 
 
+def scadenza_nello_stato(v: dict, stato: str) -> bool:
+    """Regola unica dei filtri di stato dello scadenzario (pagina, tessere, export):
+    «scaduta», «30» (urgente) o «90» (in scadenza; alias storico «60»). Soglie da
+    ``scadenze_soglie``; le visite mediche hanno la loro (``GIORNI_PREAVVISO_VISITE``)."""
+    from ..scadenze_soglie import GIORNI_PREAVVISO, GIORNI_URGENTE
+
+    if stato == "60":
+        stato = "90"
+    if stato == "scaduta":
+        return v["scaduta"]
+    if stato == "30":
+        return not v["scaduta"] and v["giorni"] <= GIORNI_URGENTE
+    if stato == "90":
+        limite = GIORNI_PREAVVISO_VISITE if v["kind"] == "visita" else GIORNI_PREAVVISO
+        return not v["scaduta"] and v["giorni"] <= limite
+    return True
+
+
 def _build_scadenzario_voci(
     request,
     *,
