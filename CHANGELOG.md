@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Analisi SOC: rumore e segnale per regola (sola lettura, nessuna modifica al portale)
+
+- `docs/soc/analisi_30gg/`: ricognizione del modello dati del SOC (`00_ricognizione.md`), metriche per regola dal 26/09 al 14/12 (`metriche_regole.csv`, `alert_per_asset.csv`, `correlazioni_regole.csv`), report con diagnosi, framework comune delle politiche di alert e backtest (`01_report_analisi.md`, `backtest_regole*.csv`), piano d'intervento a blocchi con test di accettazione e pilota `epdr_ko` (`02_piano_intervento.md`), dati da raccogliere (`03_dati_mancanti.md`).
+- `scripts/soc_analysis/`: `estrai_dati.py` (estrazione in sola lettura con il profilo `prod_readonly`, file grezzo fuori dal repo), `analizza.py` (metriche), `backtest.py` (rigioco delle politiche proposte), `comune.py`. Parametrizzati sul periodo, per ripetere l'analisi tra 30 giorni.
+
 ### Guida Anagrafica: richieste e sessioni formative allineate
 
 - `core/guide_moduli/contenuti/anagrafica.py`: «Nuova richiesta» in quattro passi con il pannello «Situazione», «Approva e apri la sessione», voce «Non arrivano i promemoria delle sessioni formative» nei problemi; tolta la nota superata «Le sessioni formative non sono ancora nel portale».

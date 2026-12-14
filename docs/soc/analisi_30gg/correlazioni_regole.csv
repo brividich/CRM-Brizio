@@ -1,0 +1,12 @@
+﻿regola_a;regola_b;coppie_entro_1h;host_distinti;quota_alert_a_con_b;quota_alert_b_con_a
+registro_log:audit_modificato;registro_log:servizio_installato;7816;2;0,23;0,02
+registro_log:account_creato;registro_log:servizio_installato;365;6;0,80;0,21
+registro_log:criteri_dominio;registro_log:servizio_installato;128;1;0,94;0,01
+registro_log:gruppo_privilegiato;registro_log:servizio_installato;28;2;1,00;0,02
+registro_log:registro_cancellato;registro_log:servizio_installato;26;1;0,50;0,02
+registro_log:criteri_dominio;registro_log:gruppo_privilegiato;16;1;0,94;0,33
+registro_log:account_creato;registro_log:criteri_dominio;16;1;0,10;0,94
+registro_log:account_creato;registro_log:gruppo_privilegiato;3;2;0,30;1,00
+registro_log:registro_cancellato;registro_log:senza_nomina;1;1;0,50;0,17
+pc_ciclo_vita:epdr_ko;pc_ciclo_vita:non_conforme;1;1;0,02;0,25
+registro_log:account_bloccato;registro_log:account_creato;1;1;0,11;0,10
