@@ -9,6 +9,13 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### SOC: la soppressione appresa impara anche dai controlli del portale
+
+- `security/services/learned_suppression.py`: impronte per ciclo di vita dei PC (`controllo`, `pc`), Registro accessi (`motivo`, `host`, `account`), accessi Entra (`motivo`, `upn`, `app`), attività Entra (`attivita`, `target`, elenco ordinato), CVE oltre il termine (`cve`, `host`), software nuovo (`inventory_key`). Prima l'impronta di questi alert era vuota: 750 disattivazioni in prod avevano creato 1 sola regola appresa (analisi `docs/soc/analisi_30gg/`, blocco 2).
+- Le notifiche WatchGuard con sole chiavette bloccate («devices blocked») non contano più come minaccia; le categorie del Registro accessi non silenziabili (`registro_log.silenzi.NON_SILENZIABILI`) non vengono mai soppresse.
+- `security/services/ciclo_vita_pc.py` (`segnala`): un evento già soppresso nelle ultime 24 h non si ricrea a ogni giro orario.
+- Guide: `security/guide/12_AUTOMATISMI_E_VULNERABILITA.md`, Centro guide `core/guide_moduli/contenuti/security.py`. Test: `test_learned_suppression.ImpronteControlliPortaleTests`, `test_ciclo_vita_pc`.
+
 ### Analisi SOC: rumore e segnale per regola (sola lettura, nessuna modifica al portale)
 
 - `docs/soc/analisi_30gg/`: ricognizione del modello dati del SOC (`00_ricognizione.md`), metriche per regola dal 26/09 al 14/12 (`metriche_regole.csv`, `alert_per_asset.csv`, `correlazioni_regole.csv`), report con diagnosi, framework comune delle politiche di alert e backtest (`01_report_analisi.md`, `backtest_regole*.csv`), piano d'intervento a blocchi con test di accettazione e pilota `epdr_ko` (`02_piano_intervento.md`), dati da raccogliere (`03_dati_mancanti.md`).
