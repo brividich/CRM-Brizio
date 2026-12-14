@@ -135,7 +135,7 @@ Con il sistema dei ruoli attivo ([PERMESSI_RUOLI.md](../ai/PERMESSI_RUOLI.md)) i
 
 **Regole di salvataggio**: una nota del capocommessa non può lasciare l'anomalia «In attesa» (o senza stato): `_salva_riga_anomalia` risponde 400, la pagina della mail si ferma prima di usare il token. Conteggi OP: le anomalie si agganciano per `op_lookup_id` o, se NULL, per titolo; `_resolve_op_lookup_id` accetta gli id negativi degli OP creati nel portale (prima ogni salvataggio li azzerava). Filtro di partenza «Con aperte».
 
-- **Chi rileva non decide** (con il sistema dei ruoli acceso): `anomalie.views._decisione_su_propria_anomalia` impedisce all'autore (`created_by_user_id`) di cambiare note del capocommessa, segnalazione al cliente, RDC e chiusura.
+- **Chi rileva non decide** (con il sistema dei ruoli acceso): `anomalie.views._decisione_su_propria_anomalia` impedisce all'autore (`created_by_user_id`) di cambiare note del capocommessa, segnalazione al cliente, RDC e chiusura. Eccezione (14/12/2026): se l'autore è capocommessa o CAR dell'OP decide lui, con la voce di audit `anomalia_decisa_da_autore`.
 
 **NC Part 145** (ottobre 2026, anomalie 0019): `AnomaliaNC.part145` + azione `part145` nel dettaglio NC (pulsante «Segna come Part 145», chi può modificare la NC aperta; evento nello storico). Le NC Part 145 aperte compaiono nel Dossier PART 145 del modulo Asset (permesso `anomalie.nc.gestione`).
 
