@@ -14,6 +14,7 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 - **Possibili doppioni** (`assets/services/qualita.py`): anche nomi di computer scritti diversi (`proposte_fonti.chiavi_nome`: troncati a 15 caratteri, «_»/«-», «-SRV», note fra parentesi; i nomi di più parole come «Tornio Mazak» restano fuori).
 - **WatchGuard e inventario software** (`security/services/software_inventory._link_assets` → `_asset_nome_simile`): senza asset con lo stesso nome, aggancia l'unico asset non dismesso con il nome scritto diverso (es. «197397_navigato» → «197397_NAVIGATOR»): niente più PC «da registrare» che sono già nel registro.
 - Guida in-app, Centro guide, `docs/moduli/assets.md`; test `assets/tests_unisci_asset.py`.
+- Unisci sposta anche le relazioni senza nome inverso (`unisci_asset.relazioni`: asset proposto di un indirizzo IP, asset nuovo di una sostituzione PC), che `_meta.related_objects` non elenca: prima la cancellazione del doppione falliva.
 
 ### Mansionario: percorso formativo nel riquadro «Competenze richieste»
 
