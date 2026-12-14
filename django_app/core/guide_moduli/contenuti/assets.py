@@ -36,7 +36,7 @@ GUIDA = {
                       "salvare lo stesso. La sigla compare accanto al nome negli ordini di lavoro e Ctrl+K la trova."),
                 ("p", "«Da sistemare» (menu a sinistra, per chi può modificare gli asset) conta gli asset con un difetto: senza "
                       "acronimo, senza reparto, reparto fuori elenco, senza categoria, tipo diverso dalla categoria, macchina senza "
-                      "scheda macchina, possibili doppioni. Un clic sul riquadro li elenca. Da lì: «Correggi N asset» per i reparti "
+                      "scheda macchina, possibili doppioni (anche nomi di computer scritti diversi: «197397_navigato» e «197397_NAVIGATOR»; l'amministratore degli asset li unisce con «Unisci in «…»»: tutto passa all'asset giusto e il doppione viene eliminato). Un clic sul riquadro li elenca. Da lì: «Correggi N asset» per i reparti "
                       "fuori elenco, «Allinea N asset alla categoria» per il tipo, «Proponi acronimi», «Uniforma nomi» (propone "
                       "«Tipo Marca Modello», salva solo le righe spuntate) e «Aggiorna da Excel» (scarica l'anagrafica, correggi, "
                       "«Carica e confronta», poi «Salva N asset»: aggiorna solo asset esistenti riconosciuti dalla colonna Id)."),

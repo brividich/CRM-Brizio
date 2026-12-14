@@ -576,7 +576,24 @@ def _link_assets(host_norm):
             riga = (SoftwareInstallation.objects.filter(host=host_norm, hub_asset__isnull=False).exclude(hub_asset_id__in=vecchi)
                     .select_related("hub_asset").first())
             hub = riga.hub_asset if riga else None
+        if hub is None:
+            hub = _asset_nome_simile(host_norm, vecchi)
     return sec, hub
+
+
+def _asset_nome_simile(host_norm: str, esclusi) -> "Asset | None":
+    """L'unico asset non dismesso con lo stesso nome scritto diverso: «_» o «-», tagliato a 15 caratteri (NetBIOS),
+    con «-SRV» o note fra parentesi («197397_navigato» → «197397_NAVIGATOR», «arxivar» → «ARXIVAR-SRV»)."""
+    from assets.models import Asset
+    from assets.services.proposte_fonti import chiavi_nome
+
+    chiavi = chiavi_nome(host_norm)
+    if not chiavi or len(host_norm) < 4:
+        return None
+    prefisso = re.sub(r"[_-].*$", "", host_norm)[:6] or host_norm[:6]
+    trovati = [a for a in Asset.objects.filter(name__istartswith=prefisso).exclude(status=Asset.STATUS_RETIRED)
+               .exclude(pk__in=esclusi).only("id", "name", "status") if chiavi & chiavi_nome(a.name)]
+    return trovati[0] if len(trovati) == 1 else None
 
 
 CHUNK = 500  # SQL Server: massimo 2100 parametri per query

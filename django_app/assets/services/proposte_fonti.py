@@ -304,13 +304,14 @@ def calcola(ora=None) -> list[dict]:
 
 def chiavi_nome(nome) -> set[str]:
     """I modi in cui le fonti possono scrivere il nome di un asset: senza note fra parentesi, «_» come «-», tagliato a
-    15 caratteri (nome NetBIOS di WatchGuard e AD), senza «-srv»/«-vm»/«-server»."""
+    15 caratteri (nome NetBIOS di WatchGuard e AD), senza «-srv»/«-vm»/«-server». Vuoto se il nome, tolte le note,
+    non è una parola sola (non è il nome di un computer)."""
     from security.services.identita_pc import norm
 
-    n = re.sub(r"\(.*?\)", " ", norm(nome)).strip()
-    base = (n.split() or [""])[0].replace("_", "-")
-    if not base:
-        return set()
+    parole = re.sub(r"\(.*?\)", " ", norm(nome)).split()
+    if len(parole) != 1:
+        return set()  # «Tornio Mazak», «PC ufficio tecnico»: non è un nome di computer
+    base = parole[0].replace("_", "-")
     out = {base, base[:15]}
     for suffisso in ("-srv", "-server", "-vm"):
         if base.endswith(suffisso) and len(base) > len(suffisso):
