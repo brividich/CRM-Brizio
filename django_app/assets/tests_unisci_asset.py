@@ -6,7 +6,7 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from assets.models import Asset, AssetEndpoint, AssetITDetails, DispositivoIntune, PropostaFonte as P
+from assets.models import Asset, AssetEndpoint, IndirizzoRete, AssetITDetails, DispositivoIntune, PropostaFonte as P
 from assets.services import qualita, unisci_asset
 from security.models import WatchGuardDispositivo
 from security.services.software_inventory import _link_assets
@@ -18,6 +18,11 @@ class UnisciAssetTests(TestCase):
         self.doppio = Asset.objects.create(asset_tag="T-SINT-D", name="123456_navigato", asset_type=Asset.TYPE_PC,
                                            serial_number="SN-SINT-D", model="Modello Sintetico")
 
+    def _indirizzo(self) -> dict:
+        campi = {f.name for f in IndirizzoRete._meta.concrete_fields}
+        dati = {"ip": "10.99.3.9"} if "ip" in campi else {}
+        return dati
+
     def test_sposta_collegati_completa_ed_elimina(self):
         w = WatchGuardDispositivo.objects.create(device_id="wg-d", host="123456_navigato", hub_asset=self.doppio)
         d = DispositivoIntune.objects.create(intune_id="i-d", nome="123456_navigato", asset=self.doppio)
@@ -28,7 +33,10 @@ class UnisciAssetTests(TestCase):
         AssetITDetails.objects.create(asset=self.doppio, os="Windows 10", ram="16 GB")
         P.objects.create(asset=self.doppio, campo=P.CREA, valore_proposto="123456_navigato", fonte="WatchGuard",
                          chiave="sint-crea", stato=P.CONFERMATA)
+        ip = IndirizzoRete.objects.create(**self._indirizzo(), asset_proposto=self.doppio)
         esito = unisci_asset.unisci(self.doppio, self.giusto)
+        ip.refresh_from_db()
+        self.assertEqual(ip.asset_proposto_id, self.giusto.pk)  # relazione senza nome inverso
         self.assertFalse(Asset.objects.filter(pk=self.doppio.pk).exists())
         w.refresh_from_db(); d.refresh_from_db()
         self.assertEqual((w.hub_asset_id, d.asset_id), (self.giusto.pk, self.giusto.pk))
