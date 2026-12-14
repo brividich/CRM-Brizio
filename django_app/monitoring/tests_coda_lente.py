@@ -24,8 +24,16 @@ def _pagina_in_errore(request):
     return HttpResponse("errore gestito", status=500)
 
 
+def _pagina_con_query(request):
+    list(Issue.objects.all()[:1])
+    list(IssueOccurrence.objects.all()[:1])
+    request.fasi_ms = {"fonte Asset": 4200}
+    return HttpResponse("ok")
+
+
 urlpatterns = [
     path("prova/lenta/", _pagina, name="prova_lenta"),
+    path("prova/lenta-con-query/", _pagina_con_query, name="prova_lenta_query"),
     path("prova/errore/", _pagina_in_errore, name="prova_errore_lenta"),
 ]
 
@@ -80,6 +88,25 @@ class RichiestaLentaFuoriDallaRispostaTests(TestCase):
         self.assertEqual(riga.route_name, "prova_lenta")
         self.assertIn("5000 ms", riga.message)
         self.assertTrue(prima <= riga.occurred_at <= dopo)      # l'ora della richiesta, non della scrittura
+
+    @override_settings(MONITORING_SLOW_REQUEST_IN_BACKGROUND=True)
+    def test_la_richiesta_lenta_dice_quanto_tempo_nel_database_e_in_quali_fasi(self):
+        # 14/12: senza questo una ricerca da 9 s non diceva se il tempo era del database o del resto.
+        Client().get("/prova/lenta-con-query/")
+        self.assertEqual(coda_lente.svuota(), 1)
+        extra = IssueOccurrence.objects.get().extra_json
+        self.assertEqual(extra["sql"]["query"], 2)
+        self.assertEqual(extra["sql"]["ms"], 10000)             # orologio finto: 5 s a query
+        self.assertEqual(extra["sql"]["piu_lenta_ms"], 5000)
+        self.assertEqual(extra["sql"]["piu_lenta_tabella"], "monitoring_issue")   # solo il nome della tabella
+        self.assertEqual(extra["fasi_ms"], {"fonte Asset": 4200})
+
+    @override_settings(MONITORING_SLOW_REQUEST_IN_BACKGROUND=True)
+    def test_senza_query_il_riepilogo_resta_a_zero(self):
+        Client().get("/prova/lenta/")
+        coda_lente.svuota()
+        self.assertEqual(IssueOccurrence.objects.get().extra_json["sql"],
+                         {"query": 0, "ms": 0, "piu_lenta_ms": 0, "piu_lenta_tabella": ""})
 
     @override_settings(MONITORING_SLOW_REQUEST_IN_BACKGROUND=True)
     def test_piu_richieste_lente_una_segnalazione_tante_righe(self):

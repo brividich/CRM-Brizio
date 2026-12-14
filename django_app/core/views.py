@@ -2578,6 +2578,15 @@ def api_global_search(request):
                                       attesa=attesa, chiave=chiave_domanda)
     fonti = _gs_riepilogo_tempi(tempi, int((_time.perf_counter() - inizio_ricerca) * 1000), q,
                                 seguito=bool(solo_fonti))
+    # Se la richiesta finisce fra le lente, la segnalazione dice quali fonti hanno pesato (solo nomi e tempi).
+    try:
+        request.fasi_ms = {
+            **{f"fonte {t['nome']}": t["ms"] for t in sorted(
+                (t for t in tempi if t.get("ms") is not None), key=lambda t: -t["ms"])[:5]},
+            **{f"non arrivata {nome}": fonti["ms"] for nome in fonti["in_ritardo"][:8]},
+        }
+    except Exception:
+        pass
     superata = any(t["esito"] == "superata" for t in tempi)
 
     module_labels = {

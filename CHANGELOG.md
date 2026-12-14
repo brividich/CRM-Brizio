@@ -9,6 +9,13 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Monitoraggio: la richiesta lenta dice dove ha perso il tempo (database, fonte di ricerca, gruppo)
+- **Perché** (misura di produzione del 14/12/2026 ore 12:19, `ricerca_prod.py`): rifatte da sole o cinque insieme le ricerche durano 0,4-0,8 s (cinque ricerche asset insieme: 0,6-0,7 s l'una), ma nel portale con la 1.34.0 ne sono state registrate dieci da 3-11 s (asset 8,4-10,8 s; Ctrl+K 3,1 s e 6,1-6,3 s, cioè le attese massime di prima risposta e seguito). **L'accavallarsi delle richieste da solo non spiega quei tempi**: la voce qui sotto lo dava per causa, resta vero solo che riduce il carico. La segnalazione registrava solo la durata: non si poteva dire se il tempo era nel database o altrove.
+- `monitoring/middleware.py` (`_ContaSql`): ogni richiesta conta le sue query e il loro tempo; se finisce fra le lente, `extra_json["sql"]` porta numero di query, millisecondi nel database, durata della più lenta e nome della sua tabella (mai il testo della query né i valori). Conta la connessione della richiesta, non i thread delle fonti di Ctrl+K.
+- `core/views.api_global_search`: `request.fasi_ms` con le cinque fonti più lente e quelle non arrivate (nomi e millisecondi, mai il testo cercato). `assets/services/module_search.py`: `request.fasi_ms` con i millisecondi di ogni gruppo («gruppo Asset», «gruppo Documenti»…). Finiscono in `extra_json["fasi_ms"]` della richiesta lenta, come già per l'accesso Windows.
+- Misurato in produzione il 14/12 (stesso script): suggerimenti asset per una parola comune 807 ms con il conteggio dei totali → 384 ms senza (20 → 17 query; il solo COUNT dei documenti 156 ms). Per una parola che non esiste nessun guadagno (602 ms: non c'è niente da contare). Ctrl+K, 49 fonti una dopo l'altra: 344-418 ms, nessuna fonte oltre 100 ms.
+- Test `monitoring/tests_coda_lente.py`, `core/tests_ricerca_parallela.py`, `assets/tests_quadro_ricerca.py`; `docs/moduli/monitoring.md`. Nessuna migrazione, nessun file statico.
+
 ### Ticket: «✕ Rimuovi» dell'asset sui ticket conclusi sembrava non fare nulla
 - Segnalazione del 14/12/2026 dopo il deploy del 0037: su un ticket risolto o chiuso la rimozione chiede il motivo, ma il messaggio compariva in fondo al riquadro accanto a «Salva». Ora il campo del motivo sta subito sotto l'asset, il messaggio compare accanto a «✕ Rimuovi» e il campo prende il fuoco (`tickets/templates/tickets/pages/gestione_detail.html`); test in `tickets/tests_chiusura_e_sposta_asset.py`.
 
