@@ -16,6 +16,10 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 - `config/settings/base.py`, `core/views.py`: `GLOBAL_SEARCH_WORKERS` da 8 a **3** fonti interrogate insieme per processo. A caldo le 49 fonti in fila durano 0,35-0,4 s e insieme 0,7 s (misura di produzione delle 12:19): l'attesa non cresce; a freddo le compilazioni contemporanee restano poche. **Da confermare** in produzione con `ricerca_prod3.py` (parti F e G).
 - **Non ancora misurato in produzione**: il guadagno della ricerca asset (parte D dello stesso script, col codice nuovo). `django_app/assets/tests_manutentore_richieste.py`: tre test nuovi.
 
+### Guida Anagrafica: richieste e sessioni formative allineate
+
+- `core/guide_moduli/contenuti/anagrafica.py`: «Nuova richiesta» in quattro passi con il pannello «Situazione», «Approva e apri la sessione», voce «Non arrivano i promemoria delle sessioni formative» nei problemi; tolta la nota superata «Le sessioni formative non sono ancora nel portale».
+
 ### Formazione: corsi di aggiornamento, esonero, corsi archiviati, date degli attestati, qualifiche «non più da rinnovare»
 - Corso «Aggiornamento del corso» (`TrainingCourse.rinnova`, migrazione `anagrafica 0311`, campo nella pagina «Modifica corso»): l'aggiornamento rinnova il corso base, il completamento dell'uno vale per l'altro e l'obbligo è uno solo, sul corso base. `services/corsi_famiglia.py`; letto da `services/requisiti.py` (obblighi e ultimi completamenti) e `services/formazione_completamento.py` (scheda corso, Skill Matrix, Mansionario, Attestati sicurezza).
 - Esonero: l'ultima assegnazione «Esonerato» toglie l'obbligo del corso (prima l'esonerato restava «mai frequentato»); `TrainingAssignment` ricalcola le scadenze della persona (`segnali_scadenze.py`, che osserva anche `stato` e `rinnova` dei corsi).
