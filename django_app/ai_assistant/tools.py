@@ -40,6 +40,16 @@ class RuntimeToolSpec:
 
 RUNTIME_TOOL_CATALOG: tuple[RuntimeToolSpec, ...] = (
     RuntimeToolSpec(
+        key="mia_formazione",
+        label="La mia formazione",
+        domain="Formazione",
+        audit_tool="mia_formazione",
+        source_prefix="tool:formazione:mia",
+        status="enabled",
+        sample_prompt="quali corsi devo fare e quando mi scadono?",
+        privacy_note="Solo i corsi della persona collegata all'utente (come «La mia scheda»): mai quelli di altri.",
+    ),
+    RuntimeToolSpec(
         key="runtime_router",
         label="Router cross-dominio",
         domain="Brief operativo",
@@ -4002,6 +4012,49 @@ def _procedure_context(request, prompt: str) -> RuntimeContext:
     )
 
 
+_MIA_FORMAZIONE_RE = re.compile(
+    r"\b(miei corsi|mia formazione|mie scadenze|mio attestato|miei attestati|corsi (che )?devo|"
+    r"devo (fare|rifare|frequentare)|(mi )?scad[eo]n?o? .*cors|cors[oi] .*(mi )?scad)", re.I)
+
+
+def _mia_formazione_context(request, prompt: str) -> RuntimeContext:
+    """«La mia formazione» (14/12/2026): corsi da fare, in scadenza, validi e prossime edizioni della persona
+    collegata all'utente, con le stesse regole di «La mia scheda» (ultimo completamento, famiglie di
+    rinnovo, obblighi dal motore unico). Mai i dati di un'altra persona."""
+    if not _MIA_FORMAZIONE_RE.search(_norm_text(prompt)):
+        return RuntimeContext()
+    from anagrafica.views_mia_scheda import _formazione, _io
+
+    lid = _io(request) if getattr(request.user, "is_authenticated", False) else None
+    if lid is None:
+        return RuntimeContext(
+            text="DATI LIVE PORTALE - LA MIA FORMAZIONE\nL'utente non è collegato a una persona dell'anagrafica: "
+                 "non ci sono corsi suoi da mostrare.",
+            sources=("tool:formazione:mia:nessuna-persona",),
+            audit={"tool": "mia_formazione", "allowed": True, "reason": "no_persona"})
+    dati = _formazione(lid)
+    righe = ["DATI LIVE PORTALE - LA MIA FORMAZIONE (solo i corsi dell'utente; pagina «La mia scheda»)"]
+    if dati["da_fare"]:
+        righe.append("Corsi obbligatori da fare:")
+        righe += [f"- {v.corso.titolo}: {v.stato_label}"
+                  + (f", scadenza {v.scadenza:%d/%m/%Y}" if v.scadenza else "")
+                  + (f" (perché: {', '.join(v.origini)})" if v.origini else "") for v in dati["da_fare"]]
+    else:
+        righe.append("Nessun corso obbligatorio da fare o in scadenza.")
+    if dati["prossime"]:
+        righe.append("Prossime edizioni a cui è iscritto:")
+        righe += [f"- {e.sessione.corso.titolo}: dal {e.sessione.data_inizio:%d/%m/%Y} al {e.sessione.data_fine:%d/%m/%Y}"
+                  for e in dati["prossime"]]
+    if dati["correnti"]:
+        righe.append("Corsi fatti (ultimo completamento per corso):")
+        righe += [f"- {r.corso.titolo}: completato il {r.data_completamento:%d/%m/%Y}, "
+                  + (f"valido fino al {r.data_scadenza:%d/%m/%Y}" if r.data_scadenza else "senza scadenza")
+                  + (f" ({r.stato_label})" if r.stato_label else "") for r in dati["correnti"][:60]]
+    righe.append("Dettagli e attestati: /anagrafica/la-mia-scheda/")
+    return RuntimeContext(text="\n".join(righe), sources=("tool:formazione:mia",),
+                          audit={"tool": "mia_formazione", "allowed": True, "n_da_fare": len(dati["da_fare"])})
+
+
 def _notizie_context(request, prompt: str) -> RuntimeContext:
     if not _should_run(request, "notizie", _wants_notizie_context(prompt)):
         return RuntimeContext()
@@ -5060,6 +5113,7 @@ RUNTIME_TOOLS: tuple[RuntimeTool, ...] = (
     _sicurezza_context,
     _rischi_mansione_context,
     _report_dati_context,
+    _mia_formazione_context,
     _unavailable_domain_context,
 )
 
@@ -5091,6 +5145,7 @@ TOOL_MODULI: dict[RuntimeTool, tuple[str, ...]] = {
 }
 TOOL_SENZA_DATI_DI_MODULO = (
     _module_catalog_context, _permessi_context, _spiega_stato_context, _unavailable_domain_context,
+    _mia_formazione_context,  # solo i dati della persona stessa, come «La mia scheda»
 )
 
 

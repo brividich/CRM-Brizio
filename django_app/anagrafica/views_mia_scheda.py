@@ -9,6 +9,7 @@ percorso condiviso del middleware ACL perché il filtro è qui dentro.
 from __future__ import annotations
 
 import logging
+from datetime import date
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -51,13 +52,64 @@ def _visite(lid: int) -> list:
     )
 
 
-def _formazione(lid: int) -> list:
-    from anagrafica.models_formazione import TrainingEmployeeRecord
+_STATI_MIEI = {  # (etichetta, tono) dello stato di un corso, stessi codici di training_deadline_service
+    "VALIDO": ("Valido", "ok"), "UNA_TANTUM": ("Senza scadenza", "ok"),
+    "IN_SCADENZA_90": ("In scadenza", "warning"), "IN_SCADENZA_30": ("In scadenza", "warning"),
+    "SCADUTO": ("Scaduto", "danger"), "MAI_FREQUENTATO": ("Da frequentare", "danger"),
+}
 
-    return list(
-        TrainingEmployeeRecord.objects.filter(legacy_anagrafica_id=lid).select_related("corso")
-        .order_by("-data_completamento", "-id")[:100]
+
+def _formazione(lid: int) -> dict:
+    """Formazione della persona con le regole del portale (14/12/2026).
+
+    - ``correnti``: per ogni corso (aggiornamenti compresi nella famiglia del corso base) l'ultimo
+      completamento idoneo, con stato Valido / In scadenza / Scaduto: un corso rinnovato non appare
+      più «Scaduto» per la copia vecchia;
+    - ``storico``: le copie precedenti e i completamenti non idonei (senza attestato PDF);
+    - ``da_fare``: i corsi obbligatori per la persona mai fatti, scaduti o in scadenza (motore unico
+      ``requisiti.formazione``), con il perché;
+    - ``prossime``: le edizioni future a cui è iscritta.
+    """
+    from anagrafica.models_formazione import TrainingEmployeeRecord, TrainingEnrollment
+    from anagrafica.services import requisiti
+    from anagrafica.services.corsi_famiglia import radici
+    from anagrafica.services.training_deadline_service import _compute_stato
+
+    oggi = timezone.localdate()
+    mappa = radici()
+    correnti, storico, visti = [], [], set()
+    for r in (TrainingEmployeeRecord.objects.filter(legacy_anagrafica_id=lid, data_completamento__lte=oggi)
+              .select_related("corso", "attestato").order_by("-data_completamento", "-id")[:300]):
+        radice = mappa.get(r.corso_id, r.corso_id)
+        if r.idoneo and radice not in visti:
+            visti.add(radice)
+            codice, _g = _compute_stato(r.data_scadenza, r.corso.validita_mesi if r.corso_id else None, oggi)
+            r.stato_label, r.stato_tono = _STATI_MIEI.get(codice, ("", "neutral"))
+            correnti.append(r)
+        else:
+            storico.append(r)
+    for r in correnti + storico:
+        cert = getattr(r, "attestato", None)
+        r.ha_file = bool(cert is not None and cert.file_attestato_id)
+
+    da_fare = []
+    try:
+        ctx = requisiti.ambito(oggi)
+        persone = {p.id: p for p in ctx._tutti() if lid in p.tutti_gli_id}
+        for v in requisiti.formazione(ctx, persone):
+            if v.obbligatorio and v.stato in ("MAI_FREQUENTATO", "SCADUTO", "IN_SCADENZA_30", "IN_SCADENZA_90"):
+                v.stato_label, v.stato_tono = _STATI_MIEI[v.stato]
+                da_fare.append(v)
+        da_fare.sort(key=lambda v: (v.scadenza or date.min, v.corso.titolo))
+    except Exception:
+        logger.exception("La mia scheda: corsi da fare non calcolati per #%s", lid)
+
+    prossime = list(
+        TrainingEnrollment.objects.filter(legacy_anagrafica_id=lid, stato__in=("ISCRITTO", "IN_CORSO"),
+                                          sessione__data_fine__gte=oggi)
+        .select_related("sessione", "sessione__corso").order_by("sessione__data_inizio")[:20]
     )
+    return {"correnti": correnti, "storico": storico, "da_fare": da_fare, "prossime": prossime}
 
 
 def _cedolino(lid: int, competenza: str):
@@ -226,6 +278,14 @@ def mio_attestato(request, record_id: int):
     record = TrainingEmployeeRecord.objects.filter(pk=record_id).select_related("corso").first()
     if lid is None or record is None or int(record.legacy_anagrafica_id) != int(lid):
         raise Http404
+    if not record.idoneo:
+        raise Http404  # il PDF direbbe «Non idoneo»: niente attestato per un esito non superato
+    cert = getattr(record, "attestato", None)
+    doc = cert.file_attestato if cert is not None and cert.file_attestato_id else None
+    if doc is not None and doc.file and doc.legacy_anagrafica_id == lid:
+        # Attestato archiviato (quello vero dell'ente): prima del PDF generato.
+        from django.http import FileResponse
+        return FileResponse(doc.file.open("rb"), as_attachment=False, filename=doc.file.name.rsplit("/", 1)[-1])
     pdf = build_attestato_pdf_bytes(record)
     try:
         TrainingExportLog.objects.create(

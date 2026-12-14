@@ -404,3 +404,50 @@ class SicurezzaBloccoDTests(TestCase):
         self.assertIn("persona=994", url)
         self.assertIn("Near+Miss", url)
         self.assertEqual(_richiesta_formazione_url(request, "12", {"x": 1}, False), "")
+
+
+class PagineBloccoETests(TestCase):
+    """Blocco E: «La mia scheda» con il corso valido (rinnovo), niente PDF «Non idoneo», ricerca delle
+    sessioni formative, strumento AI «La mia formazione» solo sui dati propri."""
+
+    def setUp(self):
+        piano = TrainingPlan.objects.create(codice="PBE", nome="Piano blocco E")
+        self.corso = TrainingCourse.objects.create(piano=piano, codice="BE1", titolo="Carrellisti E",
+                                                   durata_ore_teorica=12, validita_mesi=60)
+        R = TrainingEmployeeRecord.objects
+        self.vecchio = R.create(corso=self.corso, legacy_anagrafica_id=995, data_completamento=date(2015, 1, 10),
+                                data_scadenza=date(2020, 1, 10), ore_frequentate=12)
+        self.nuovo = R.create(corso=self.corso, legacy_anagrafica_id=995, data_completamento=date(2024, 1, 10),
+                              data_scadenza=date(2029, 1, 10), ore_frequentate=12)
+        self.bocciato = R.create(corso=self.corso, legacy_anagrafica_id=995, data_completamento=date(2023, 5, 1),
+                                 ore_frequentate=12, idoneo=False)
+
+    def test_mia_scheda_conta_il_rinnovo(self):
+        from anagrafica.views_mia_scheda import _formazione
+        dati = _formazione(995)
+        self.assertEqual([r.pk for r in dati["correnti"]], [self.nuovo.pk])
+        self.assertEqual(dati["correnti"][0].stato_label, "Valido")
+        self.assertEqual({r.pk for r in dati["storico"]}, {self.vecchio.pk, self.bocciato.pk})
+
+    def test_attestato_non_idoneo_404(self):
+        from django.http import Http404
+
+        from anagrafica.views_mia_scheda import mio_attestato
+        request = RequestFactory().get("/")
+        request.user = get_user_model().objects.create_user("be_dip", "be@example.invalid", "x")
+        with patch("anagrafica.views_mia_scheda._io", return_value=995), self.assertRaises(Http404):
+            mio_attestato(request, self.bocciato.pk)
+
+    def test_ai_mia_formazione_solo_dati_propri(self):
+        from ai_assistant.tools import _mia_formazione_context
+        request = RequestFactory().get("/")
+        request.user = get_user_model().objects.create_user("be_ai", "ai@example.invalid", "x")
+        with patch("anagrafica.views_mia_scheda._io", return_value=995):
+            ctx = _mia_formazione_context(request, "quali sono i miei corsi?")
+        self.assertIn("Carrellisti E", ctx.text)
+        self.assertIn("valido fino al 10/01/2029", ctx.text)
+        self.assertEqual(_mia_formazione_context(request, "che tempo fa").text, "")
+
+    def test_fonte_sessioni_formative_registrata(self):
+        from anagrafica.ricerca_fonti import FONTI
+        self.assertIn("sessione_formativa", [f.chiave for f in FONTI])

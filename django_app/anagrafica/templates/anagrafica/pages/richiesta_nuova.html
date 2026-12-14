@@ -48,7 +48,7 @@ body.theme-dark .rq-sit-m { background:var(--surface-alt,#0f1b2d); border-color:
 <div class="hr-shell">
   <div class="rq-testa">
     <h1>Nuova richiesta</h1>
-    <div class="rq-azioni"><a class="rq-btn" href="{% if da %}{{ da }}{% else %}{% url 'anagrafica:richieste_da_fare' %}{% endif %}">Annulla</a></div>
+    <div class="rq-azioni">{% url 'guida_modulo' 'anagrafica' as guida_url %}<a class="rq-btn" href="{{ guida_url }}#richieste-competenze">? Guida</a><a class="rq-btn" href="{% if da %}{{ da }}{% else %}{% url 'anagrafica:richieste_da_fare' %}{% endif %}">Annulla</a></div>
   </div>
 
   {% if errore %}<p class="rq-errore" role="alert">{{ errore }}</p>{% endif %}
