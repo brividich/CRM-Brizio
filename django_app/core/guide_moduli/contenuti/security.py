@@ -459,7 +459,7 @@ GUIDA = {
                 ("p", "I controlli in cima: ex dipendenti con account attivi o usati, account di fornitori con contratto scaduto o senza "
                       "contratto, utenti VPN senza titolare, conflitti, proposte, senza titolare. I primi tre aprono anche un alert "
                       "(si spengono in Impostazioni › Registro identità, con la finestra in giorni): uno per account, uno per ditta per i "
-                      "fornitori. «Utenti del portale senza accessi» elenca gli attivi senza accessi da 90 giorni (o mai entrati), senza alert. "
+                      "fornitori; VPN senza titolare e fornitori solo se la condizione dura da almeno 40 ore. «Utenti del portale senza accessi» elenca gli attivi senza accessi da 90 giorni (o mai entrati), senza alert. "
                       "Excel, PDF e CSV della vista."),
                 ("def", [
                     ("Alert chiuso a mano", "non si riapre finché il problema resta lo stesso; se sparisce e poi torna nasce un alert nuovo."),

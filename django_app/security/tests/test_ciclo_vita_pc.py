@@ -229,6 +229,51 @@ class DotazioneEAlertTests(TestCase):
         self.assertIn(self.asset, q["date_mancanti"])
 
 
+class OndataTests(TestCase):
+    """Analisi SOC 14/12/2026, blocco 5: 15 PC insieme → 1 riepilogo; il 16° il giorno dopo → 1 alert singolo."""
+
+    def _voci(self, n):
+        return {"sistema_fuori": [{"chiave": f"pc-demo-{i:02d}", "pc": f"PC-DEMO-{i:02d}", "dettaglio": "Windows 10"}
+                                  for i in range(n)]}
+
+    def _segnala(self, n, ora):
+        from unittest import mock
+
+        with mock.patch.object(cv, "controlli", return_value=self._voci(n)):
+            return cv.segnala(ora)
+
+    def _aperti(self):
+        from security.services.alert_lifecycle import ACTIVE_ALERT_STATUSES
+
+        return SecurityAlert.objects.filter(source__name=cv.SOURCE_NAME, status__in=ACTIVE_ALERT_STATUSES)
+
+    def test_ondata_un_riepilogo_poi_alert_singolo(self):
+        ora = timezone.now()
+        self._segnala(15, ora)
+        self.assertEqual(self._aperti().count(), 1)
+        self.assertIn("15 PC insieme", self._aperti().get().title)
+        self._segnala(15, ora + timedelta(hours=1))   # giro dopo: nessun alert singolo per i PC del riepilogo
+        self.assertEqual(self._aperti().count(), 1)
+        self._segnala(16, ora + timedelta(days=1))
+        self.assertEqual(self._aperti().count(), 2)
+        self.assertTrue(self._aperti().filter(title__endswith="PC-DEMO-15").exists())
+
+    def test_riepilogo_scende_e_si_chiude(self):
+        ora = timezone.now()
+        self._segnala(12, ora)
+        riepilogo = self._aperti().get()
+        self._segnala(3, ora + timedelta(hours=1))
+        riepilogo.refresh_from_db()
+        self.assertIn("3 di 12 PC", riepilogo.title)
+        self._segnala(0, ora + timedelta(hours=2))
+        riepilogo.refresh_from_db()
+        self.assertEqual(riepilogo.status, "resolved")
+
+    def test_sotto_soglia_un_alert_per_pc(self):
+        self._segnala(9, timezone.now())
+        self.assertEqual(self._aperti().count(), 9)
+
+
 class PaginaTests(_Dati):
     def setUp(self):
         super().setUp()

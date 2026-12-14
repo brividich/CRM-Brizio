@@ -24,6 +24,10 @@ def _vpn(source, username, giorni_fa=1, action=SecurityVpnAccess.ACTION_ALLOWED,
 
 class _Dati(TestCase):
     def setUp(self):
+        # Le prove esistenti guardano l'alert subito: la tolleranza di 40 h ha la sua prova (ToleranzaTests).
+        patcher = mock.patch.object(identita, "TOLLERANZA_ORE", 0)
+        patcher.start()
+        self.addCleanup(patcher.stop)
         self.oggi = timezone.localdate()
         self.mario = AnagraficaDipendente.objects.create(nome="Mario", cognome="Sintetico", aliasusername="mario.sint",
                                                          email="mario.sint@esempio.invalid")
@@ -382,6 +386,39 @@ class GestioneAlertTests(PagineTests):
         self.assertEqual(voci.get(f"u{u.pk}"), "mai entrato nel portale")
         resp = self.client.get(reverse("security:identita_account") + "?c=portale_inattivi")
         self.assertContains(resp, "u.sint@esempio.invalid")
+
+
+class TolleranzaTests(_Dati):
+    """Analisi SOC 14/12/2026, blocco 5: utente VPN senza titolare = alert solo dopo 40 h."""
+
+    def setUp(self):
+        super().setUp()
+        patcher = mock.patch.object(identita, "TOLLERANZA_ORE", 40)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def _vpn_senza(self):
+        return SecurityEventRecord.objects.filter(event_type=identita.EVENT_TYPE, payload__controllo="vpn_senza")
+
+    def test_rientro_in_20_ore_nessun_alert(self):
+        self._aggiorna()
+        inizio = timezone.now()
+        identita.segnala(ora=inizio)
+        self.assertFalse(self._vpn_senza().exists())
+        riga = self._riga("vpn", "sconosciuto")
+        identita.assegna(riga, IdentitaAccount.TITOLARE_SERVIZIO, utente="t")   # sistemato entro 20 h
+        identita.segnala(ora=inizio + timedelta(hours=20))
+        identita.segnala(ora=inizio + timedelta(hours=41))
+        self.assertFalse(self._vpn_senza().filter(payload__identita_id=riga.pk).exists())
+
+    def test_condizione_che_dura_41_ore_alert(self):
+        self._aggiorna()
+        inizio = timezone.now()
+        identita.segnala(ora=inizio)
+        identita.segnala(ora=inizio + timedelta(hours=39))
+        self.assertFalse(self._vpn_senza().exists())
+        identita.segnala(ora=inizio + timedelta(hours=41))
+        self.assertTrue(self._vpn_senza().exists())
 
 
 class ProposteTests(_Dati):
