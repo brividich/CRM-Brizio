@@ -14,7 +14,8 @@ Gira nel qcluster, non nel raccoglitore: se il raccoglitore si ferma, qui ce ne 
 from __future__ import annotations
 
 import logging
-from datetime import timedelta
+import re
+from datetime import datetime, time, timedelta
 
 from django.db.models import Count
 from django.utils import timezone
@@ -171,6 +172,108 @@ ALERT_CATEGORIE = {
 # Accessi che contano per «fuori orario» e «senza nomina».
 CATEGORIE_ACCESSO = ("accesso", "accesso_privilegiato")
 
+# Analisi SOC 14/12/2026 (docs/soc/analisi_30gg, blocco 3). Le soglie vengono da lì.
+# Criteri di audit: un alert per macchina e giorno con il contatore; sui PC si chiude da solo dopo 24 h senza eventi.
+AUDIT_ORE_QUIETE = 24
+# «Instabile»: criteri di audit cambiati in almeno 3 giorni diversi negli ultimi 7.
+AUDIT_INSTABILE_GIORNI, AUDIT_INSTABILE_FINESTRA = 3, 7
+# Servizio installato: alert solo su DC/server e solo se nel parco non si è visto negli ultimi 30 giorni.
+SERVIZIO_GIORNI_NOTO = 30
+# Criteri di dominio cambiati = padre: servizi, gruppi privilegiati e account nuovi sullo stesso DC entro 1 h
+# finiscono nello stesso alert.
+CASCATA_DOMINIO = ("servizio_installato", "gruppo_privilegiato", "account_creato")
+CASCATA_FINESTRA = timedelta(hours=1)
+_SERVIZIO_NOME = re.compile(r"«(.+?)»")
+
+
+def _nome_servizio(descrizione: str) -> str:
+    m = _SERVIZIO_NOME.search(descrizione or "")
+    return m.group(1).strip() if m else ""
+
+
+def _servizio_noto(ev) -> bool:
+    """Lo stesso servizio si è già visto installare nel parco negli ultimi 30 giorni (su qualsiasi macchina)."""
+    from .models import EventoRegistro
+
+    nome = _nome_servizio(ev.descrizione)
+    if not nome:
+        return False
+    return EventoRegistro.objects.filter(
+        categoria="servizio_installato", id__lt=ev.pk, quando__gte=ev.quando - timedelta(days=SERVIZIO_GIORNI_NOTO),
+        descrizione__contains=f"«{nome}»").exists()
+
+
+def _padre_dominio(ev):
+    """Il primo cambio dei criteri di dominio sulla stessa macchina entro un'ora dall'evento (o None)."""
+    from .models import EventoRegistro
+
+    if not ev.host:
+        return None
+    return (EventoRegistro.objects.filter(categoria="criteri_dominio", host__iexact=ev.host,
+                                          quando__gte=ev.quando - CASCATA_FINESTRA, quando__lte=ev.quando + CASCATA_FINESTRA)
+            .order_by("quando", "id").first())
+
+
+def _audit_consolidato(source, gruppi: dict, server: set) -> int:
+    """Un evento SOC per macchina e giorno a ogni giro, tutti sullo stesso alert, con il contatore del giorno."""
+    from security.models import Severity
+
+    from .models import EventoRegistro
+
+    creati = 0
+    for (host, giorno), eventi in gruppi.items():
+        primo = eventi[0]
+        sul_server = any(e.fonte_id in server for e in eventi)
+        inizio = timezone.make_aware(datetime.combine(giorno, time.min))
+        nel_giorno = EventoRegistro.objects.filter(categoria="audit_modificato", host__iexact=host,
+                                                   quando__gte=inizio, quando__lt=inizio + timedelta(days=1)).count()
+        da = timezone.localtime() - timedelta(days=AUDIT_INSTABILE_FINESTRA)
+        giorni = {timezone.localtime(q).date() for q in EventoRegistro.objects.filter(
+            categoria="audit_modificato", host__iexact=host, quando__gte=da).values_list("quando", flat=True)}
+        instabile = len(giorni) >= AUDIT_INSTABILE_GIORNI
+        nome = primo.host or primo.fonte_nome
+        titolo = (f"Criteri di audit modificati su {nome}: {max(nel_giorno, len(eventi))} eventi il {giorno:%d/%m/%Y}"
+                  + (f" (instabile: {len(giorni)} giorni negli ultimi {AUDIT_INSTABILE_FINESTRA})" if instabile else ""))
+        creati += _evento_soc(
+            source, "audit_modificato", titolo, Severity.HIGH if sul_server else Severity.MEDIUM,
+            f"audit|{host}|{giorno:%Y%m%d}|{primo.pk}", primo.quando, {
+                "evento_id": primo.pk, "host": primo.host, "account": primo.account, "categoria": "audit_modificato",
+                "fonte": primo.fonte_nome, "eventi": len(eventi), "eventi_giorno": nel_giorno, "server": sul_server,
+                "instabile": instabile, "alert_chiave": f"audit|{host}|{giorno:%Y%m%d}", "aggiorna_titolo": True,
+            })
+    return creati
+
+
+def chiudi_alert_rientrati(source) -> int:
+    """Interruzione chiusa (raccolta ripresa) o audit di un PC fermo da 24 h → alert risolto dal sistema."""
+    from security.models import SecurityAlert
+    from security.services.alert_lifecycle import ACTIVE_ALERT_STATUSES
+    from security.services.auto_resolution import resolve_alert
+
+    from .models import Interruzione
+
+    chiusi = 0
+    ora = timezone.now()
+    from django.db.models import Q
+
+    attivi = (SecurityAlert.objects.filter(source=source, status__in=ACTIVE_ALERT_STATUSES, event__isnull=False)
+              .filter(Q(title__startswith="Registro accessi:") | Q(title__startswith="Criteri di audit modificati su"))
+              .select_related("event"))
+    for alert in attivi:
+        p = alert.event.payload or {}
+        if p.get("motivo") == "interruzione" and p.get("interruzione_id"):
+            i = Interruzione.objects.filter(pk=p["interruzione_id"]).first()
+            if i and i.al:
+                resolve_alert(alert, f"La raccolta è ripresa il {timezone.localtime(i.al):%d/%m/%Y %H:%M}.",
+                              evidence_event=alert.event, rule_code="registro_interruzione_rientrata")
+                chiusi += 1
+        elif (p.get("motivo") == "audit_modificato" and p.get("alert_chiave") and not p.get("server")
+              and alert.event.occurred_at < ora - timedelta(hours=AUDIT_ORE_QUIETE)):
+            resolve_alert(alert, f"Nessun cambio dei criteri di audit da {AUDIT_ORE_QUIETE} ore su questo PC.",
+                          evidence_event=alert.event, rule_code="registro_audit_quieto")
+            chiusi += 1
+    return chiusi
+
 
 def invia_al_soc() -> dict:
     """Eventi e interruzioni nuove → eventi del SOC. Senza interruttore generale non fa nulla."""
@@ -197,6 +300,7 @@ def invia_al_soc() -> dict:
         from .raccoglitore import privilegiati_senza_nomina
 
         senza_nomina = privilegiati_senza_nomina()
+    audit: dict = {}
     for ev in nuovi:
         if ev.categoria in regole.CATEGORIE_RISERVATE:
             # Eventi sull'attività delle persone: al SOC va solo la chiavetta su un server, senza dettagli.
@@ -210,6 +314,16 @@ def invia_al_soc() -> dict:
             continue  # silenziato dal Catalogo: nessun alert
         regola = ALERT_CATEGORIE.get(ev.categoria)
         da_mandare = bool(regola and soc_settings.value(regola[0]))
+        if da_mandare and ev.categoria == "audit_modificato":
+            chiave = ((ev.host or ev.fonte_nome or "?").lower(), timezone.localtime(ev.quando).date())
+            audit.setdefault(chiave, []).append(ev)
+            continue
+        padre = None
+        if ev.fonte_id in server and ev.categoria in CASCATA_DOMINIO + ("criteri_dominio",):
+            padre = _padre_dominio(ev)
+        if da_mandare and ev.categoria == "servizio_installato" and padre is None:
+            # Sui PC il servizio nuovo resta nel Registro accessi (report); al SOC solo se è un server e mai visto.
+            da_mandare = ev.fonte_id in server and not _servizio_noto(ev)
         if not da_mandare and ev.privilegiato and ev.fuori_orario and ev.categoria in CATEGORIE_ACCESSO:
             da_mandare, regola = bool(soc_settings.value("registro.alert.fuori_orario")), (None, "low")
         nome = (ev.account or "").split("\\")[-1].split("@")[0].lower()
@@ -224,13 +338,15 @@ def invia_al_soc() -> dict:
             from .spiegazioni import frase, spiegazione
 
             spiega = spiegazione(ev.categoria)
+            extra = {"alert_chiave": f"dominio|{ev.host.lower()}|{padre.pk}"} if padre is not None else {}
             creati += _evento_soc(source, ev.categoria, frase(ev),
                                   getattr(Severity, regola[1].upper(), regola[1]), f"ev|{ev.pk}", ev.quando, {
                                       "evento_id": ev.pk, "host": ev.host, "account": ev.account,
                                       "ip": ev.ip_origine, "categoria": ev.categoria, "fonte": ev.fonte_nome,
                                       "descrizione": spiega["cosa"], "quando_normale": spiega["normale"],
-                                      "cosa_fare": spiega["fare"],
+                                      "cosa_fare": spiega["fare"], **extra,
                                   })
+    creati += _audit_consolidato(source, audit, server)
     if nuovi:
         EventoRegistro.objects.filter(pk__lte=nuovi[-1].pk, inviato_soc=False).update(inviato_soc=True)
     # Accessi falliti a raffica sullo stesso account (ultimi 15 minuti)
@@ -284,7 +400,7 @@ def invia_al_soc() -> dict:
         from security.services.rule_engine import evaluate_security_rules
 
         evaluate_security_rules()
-    return {"eventi_soc": creati}
+    return {"eventi_soc": creati, "alert_rientrati": chiudi_alert_rientrati(source)}
 
 
 CHIAVE_COPIA = "registro_log.copia.ultimo_giro"

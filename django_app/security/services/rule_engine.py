@@ -457,11 +457,14 @@ def _evaluate_dipendenza_vulnerabile(event):
     _mark_rule_triggered(rule)
 
 
-def _alert_da_evento(event, title, severity, trace):
-    """Apre o riusa l'alert del SOC per un evento (stesso dedup), con traccia e notifica."""
+def _alert_da_evento(event, title, severity, trace, dedup_hash=None, aggiorna_titolo=False):
+    """Apre o riusa l'alert del SOC per un evento (stesso dedup), con traccia e notifica.
+
+    ``dedup_hash`` diverso da quello dell'evento = più eventi su un solo alert (es. una macchina in un giorno).
+    """
     alert, alert_created = _get_or_create_active_alert(
         source=event.source, event=event, title=title[:255], severity=severity,
-        dedup_hash=event.dedup_hash, decision_trace=trace,
+        dedup_hash=dedup_hash or event.dedup_hash, decision_trace=trace, aggiorna_titolo=aggiorna_titolo,
     )
     trace["alert_created"] = alert_created
     _store_alert_decision_trace(alert, trace, alert_created)
@@ -869,7 +872,16 @@ def _evaluate_registro_log(event):
         "account": payload.get("account"),
         "ip": payload.get("ip"),
     }
-    _alert_da_evento(event, payload.get("titolo") or "Registro accessi", event.severity, trace)
+    chiave = payload.get("alert_chiave")
+    dedup = None
+    if chiave:
+        # Eventi consolidati (audit per macchina e giorno, cascata dei criteri di dominio): un alert per chiave.
+        from security.services.dedup import make_hash
+
+        dedup = make_hash(event.source_id, "registro_log_alert", chiave)
+        trace["alert_chiave"] = chiave
+    _alert_da_evento(event, payload.get("titolo") or "Registro accessi", event.severity, trace,
+                     dedup_hash=dedup, aggiorna_titolo=bool(payload.get("aggiorna_titolo")))
 
 
 def _ticket_for_cve_impact(event, alert, evidence, payload, cve):
