@@ -23,7 +23,7 @@ from core.acl_bootstrap_base import run_bootstrap
 logger = logging.getLogger(__name__)
 
 MODULE = "produzione"
-_BOOTSTRAP_CACHE_KEY = "produzione_acl_bootstrap_v10"  # v10: pagina del pezzo
+_BOOTSTRAP_CACHE_KEY = "produzione_acl_bootstrap_v11"  # v11: pannello quota e quote dell'OP (Gestione anomalie)
 
 PERM_VIEW = "produzione.op.view"
 PERM_DOCUMENTI = "produzione.documenti.manage"
@@ -65,6 +65,9 @@ _ROUTE_BINDINGS = {
     "produzione:report_escludi": PERM_QUOTE,
     "produzione:quote_cruscotto": PERM_VIEW,
     "produzione:quota": PERM_VIEW,
+    # Aperti da Gestione anomalie («Analisi quota», «Quote del pezzo», «Quote dell'OP»): sola lettura.
+    "produzione:api_quota_pannello": PERM_VIEW,
+    "produzione:op_quote": PERM_VIEW,
     "produzione:api_quota_base": PERM_QUOTE,
     "produzione:quote_pdf": PERM_VIEW,
     "produzione:pn_leggi_report": PERM_VIEW,
