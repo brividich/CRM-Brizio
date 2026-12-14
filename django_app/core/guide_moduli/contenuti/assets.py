@@ -19,7 +19,8 @@ GUIDA = {
                     "della scheda), numero interno, seriale o IP e apri la scheda. Non serve scrivere il nome esatto: "
                     "«dixi 80» trova anche «DIXI80» e «Dixi-80» (spazi, trattini e punti non contano) e le parole "
                     "valgono in qualunque ordine («80 dixi»). Vale per la ricerca in testa al modulo, per gli elenchi "
-                    "e per la ricerca rapida delle tabelle.",
+                    "e per la ricerca rapida delle tabelle. Mentre scrivi nel campo in testa, un gruppo con più di 5 risultati "
+                    "mostra «5+»: il numero esatto è in «Tutti i risultati».",
                 ]),
                 ("p", "Il menu a sinistra è diviso per area: Inventario, Manutenzione e officina, IT e rete (licenze, software, "
                       "indirizzi IP, rack), Inventario per categoria; in fondo «Guida del modulo»."),
