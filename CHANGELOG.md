@@ -9,6 +9,10 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Recruiting: Registro L.68/99 dal più recente
+
+- `anagrafica/services/recruiting_l68.py` (`data_registro`), `anagrafica/views_recruiting_l68.py` (`righe_registro`): il registro (pagina ed export) elenca i candidati dal più recente al più lontano (data CV → 1° colloquio → inserimento); il Rif resta il numero d'arrivo (1 = il più vecchio), le righe importate senza date in fondo. Guida (`core/guide_moduli/contenuti/anagrafica.py`) e test (`anagrafica/tests_recruiting_l68.py`) aggiornati. Niente migrazioni né statici.
+
 ### SOC: CVE oltre il termine raggruppate per PC, contatore sui backup (blocco 4 dell'analisi)
 
 - `security/services/alert_doppioni.py`, `security/services/cve_sla.py`, `security/services/rule_engine.py`: «CVE oltre il termine» = un alert per PC con le CVE nella timeline (`chiave_pc`, `titolo_pc`, `_chiudi_per_pc`, riga «CVE rientrata nel termine»); la severità sale con una CVE sfruttata o critica; gli alert per CVE di prima si chiudono da soli come prima e `unisci_doppioni` non li tocca. Dati: 30 gg 48 → 5 attesi, intero periodo 462 → 73, nessun vero perso (`docs/soc/analisi_30gg/`).
