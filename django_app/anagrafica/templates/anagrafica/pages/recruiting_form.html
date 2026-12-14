@@ -7,7 +7,7 @@
 {% include "anagrafica/components/_hr_restyle.html" %}
 <link rel="stylesheet" href="{% static 'anagrafica/css/formazione_design.css' %}?v=16">
 {% include "core/components/_hub_formkit.html" %}
-<link rel="stylesheet" href="{% static 'anagrafica/css/recruiting.css' %}?v=4">
+<link rel="stylesheet" href="{% static 'anagrafica/css/recruiting.css' %}?v=5">
 {% endblock %}
 
 {% block subnav %}{% include "anagrafica/components/subnav.html" %}{% endblock %}
@@ -49,8 +49,24 @@
               {% include "core/forms/_field.html" with field=form.provincia %}
               {% include "core/forms/_field.html" with field=form.canale_provenienza %}
               {% include "core/forms/_field.html" with field=form.canale_dettaglio %}
+              {% include "core/forms/_field.html" with field=form.data_valutazione_cv %}
             </div>
           </div>
+
+          {% if form.con_l68 %}
+          <div class="hub-fsec">
+            <div class="hub-fsec-h"><svg class="fmd-ico"><use href="#i-shield"/></svg>Categoria protetta L.68/99</div>
+            <p class="hub-fsec-d">Tutto facoltativo. Visibile solo a chi ha il permesso «Categorie protette L.68/99».</p>
+            <div class="hub-form-grid">
+              {% include "core/forms/_field.html" with field=form.categoria_protetta %}
+              {% include "core/forms/_field.html" with field=form.invalidita_percentuale %}
+              {% include "core/forms/_field.html" with field=form.l68_offerta_rif %}
+              {% include "core/forms/_field.html" with field=form.l68_nulla_osta_richiesto_il %}
+              {% include "core/forms/_field.html" with field=form.l68_nulla_osta_rilasciato_il %}
+              <div class="hub-col-full">{% include "core/forms/_field.html" with field=form.limitazioni_l68 %}</div>
+            </div>
+          </div>
+          {% endif %}
 
           <div class="hub-fsec">
             <div class="hub-fsec-h"><svg class="fmd-ico"><use href="#i-building"/></svg>Situazione professionale</div>

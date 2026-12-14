@@ -8,7 +8,14 @@ from __future__ import annotations
 
 from django import forms
 
-from .models_recruiting import Candidato, PosizioneAperta, RecruitingCriterio
+from .models_recruiting import Candidato, ObbligoL68Anno, PosizioneAperta, RecruitingCriterio
+
+# Campi della sezione «Categoria protetta L.68/99»: presenti nel form solo per
+# chi ha il permesso ``anagrafica.recruiting.l68`` (vedi ``CandidatoForm``).
+CAMPI_L68 = (
+    "categoria_protetta", "invalidita_percentuale", "limitazioni_l68",
+    "l68_offerta_rif", "l68_nulla_osta_richiesto_il", "l68_nulla_osta_rilasciato_il",
+)
 
 
 class CandidatoForm(forms.ModelForm):
@@ -20,8 +27,10 @@ class CandidatoForm(forms.ModelForm):
             # Anagrafica e provenienza
             "cognome", "nome", "codice_riferimento",
             "cellulare", "email", "localita", "provincia",
-            "canale_provenienza", "canale_dettaglio",
+            "canale_provenienza", "canale_dettaglio", "data_valutazione_cv",
             "posizione",
+            # Categoria protetta L.68/99 (tolti dal form senza il permesso dedicato)
+            *CAMPI_L68,
             "mansione_cercata", "azienda_attuale", "mansione_attuale",
             "livello_contratto_attuale", "occupato_attualmente",
             # Informativi (mai a punteggio)
@@ -36,6 +45,12 @@ class CandidatoForm(forms.ModelForm):
         ]
         widgets = {
             "data_primo_colloquio": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+            "data_valutazione_cv": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+            "l68_nulla_osta_richiesto_il": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+            "l68_nulla_osta_rilasciato_il": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+            "limitazioni_l68": forms.Textarea(attrs={"rows": 2}),
+            "invalidita_percentuale": forms.NumberInput(attrs={"min": 0, "max": 100, "placeholder": "%"}),
+            "canale_dettaglio": forms.TextInput(attrs={"placeholder": "Es. ARTI Collocamento mirato, Adecco, ANMIC…"}),
             "motivo_cambio_lavoro": forms.Textarea(attrs={"rows": 3}),
             "note": forms.Textarea(attrs={"rows": 4}),
             "provincia": forms.TextInput(attrs={"maxlength": 4, "placeholder": "CN"}),
@@ -51,8 +66,14 @@ class CandidatoForm(forms.ModelForm):
             "codice_riferimento": "Progressivo del foglio HR, per riconciliare una scheda importata anonima.",
         }
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, con_l68: bool = False, **kwargs):
         super().__init__(*args, **kwargs)
+        # Senza il permesso L.68/99 i campi non esistono nemmeno: non si vedono
+        # e un POST costruito a mano non li può scrivere.
+        self.con_l68 = con_l68
+        if not con_l68:
+            for nome in CAMPI_L68:
+                self.fields.pop(nome, None)
         # Nome e cognome restano opzionali: una scheda può essere importata
         # anonima e completata dopo. Il modello li ha già blank=True (quindi il
         # form non li impone), ma lo si rende esplicito per non regredire se un
@@ -69,15 +90,42 @@ class CandidatoForm(forms.ModelForm):
         self.fields["posizione"].empty_label = "— Nessuna (candidatura spontanea) —"
         self.fields["posizione"].help_text = "La mansione cercata si compila dalla posizione se lasciata vuota."
 
+    def clean_l68_offerta_rif(self):
+        return (self.cleaned_data.get("l68_offerta_rif") or "").strip().upper()
+
+    def clean(self):
+        cleaned = self._clean_posizione()
+        richiesto = cleaned.get("l68_nulla_osta_richiesto_il")
+        rilasciato = cleaned.get("l68_nulla_osta_rilasciato_il")
+        if richiesto and rilasciato and rilasciato < richiesto:
+            self.add_error("l68_nulla_osta_rilasciato_il", "Il rilascio non può precedere la richiesta.")
+        return cleaned
+
     def clean_provincia(self):
         return (self.cleaned_data.get("provincia") or "").strip().upper()
 
-    def clean(self):
+    def _clean_posizione(self):
         cleaned = super().clean()
         posizione = cleaned.get("posizione")
         if posizione and not (cleaned.get("mansione_cercata") or "").strip():
             cleaned["mansione_cercata"] = posizione.mansione or posizione.titolo
         return cleaned
+
+
+class ObbligoL68Form(forms.ModelForm):
+    """Quadro dell'obbligo L.68/99 di un anno: tutto facoltativo."""
+
+    class Meta:
+        model = ObbligoL68Anno
+        fields = [
+            "base_computo", "dovuti_art1_manuale", "dovuti_art18_manuale",
+            "coperti_art1", "coperti_art18", "esonero_posti", "esonero_note",
+            "convenzione", "prospetto_inviato_il", "note",
+        ]
+        widgets = {
+            "prospetto_inviato_il": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+            "note": forms.Textarea(attrs={"rows": 3}),
+        }
 
 
 class PosizioneApertaForm(forms.ModelForm):

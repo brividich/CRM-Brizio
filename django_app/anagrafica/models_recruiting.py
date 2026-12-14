@@ -35,6 +35,8 @@ from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from core import naming
 
+from .storage import PrivateAnagraficaStorage
+
 __all__ = [
     "RecruitingCriterio",
     "PosizioneAperta",
@@ -42,6 +44,9 @@ __all__ = [
     "CandidatoPunteggio",
     "CandidatoLog",
     "RecruitingPermission",
+    "ObbligoL68Anno",
+    "RecruitingAllegato",
+    "RecruitingEvento",
 ]
 
 
@@ -202,6 +207,14 @@ class PosizioneAperta(models.Model):
         return (self.chiusa_il - self.data_richiesta).days
 
 
+def anno_da_riferimento(codice: str) -> int | None:
+    """Anno del foglio del Registro L.68/99 importato (riferimento ``L68-2024-7``)."""
+    parti = (codice or "").split("-")
+    if len(parti) >= 3 and parti[0] == "L68" and parti[1].isdigit() and len(parti[1]) == 4:
+        return int(parti[1])
+    return None
+
+
 class Candidato(models.Model):
     """Scheda candidato: anagrafica, esito CV, colloquio 1, colloquio 2, esito.
 
@@ -321,7 +334,48 @@ class Candidato(models.Model):
     )
     canale_dettaglio = models.CharField(
         max_length=160, blank=True, default="",
-        help_text="Nome agenzia, portale o segnalatore (se pertinente).",
+        verbose_name="Società / ente che invia il candidato",
+        help_text="Campo libero: agenzia, collocamento mirato, associazione, portale o segnalatore.",
+    )
+    data_valutazione_cv = models.DateField(
+        null=True, blank=True, db_index=True, verbose_name="CV ricevuto / valutato il",
+        help_text="Colonna «Valutazione» del registro: da qui l'anno del Registro L.68/99.",
+    )
+
+    # --- Categorie protette L. 68/99 (tutto facoltativo) --------------------
+    # Dati particolari (GDPR art. 9): li vede e modifica solo chi ha il permesso
+    # canonico ``anagrafica.recruiting.l68``; per gli altri la sezione non esiste.
+    CAT_NESSUNA = ""
+    CAT_L68 = "L68"
+    CAT_ART1 = "ART1"
+    CAT_ART18 = "ART18"
+    CATEGORIA_PROTETTA_CHOICES = [
+        (CAT_NESSUNA, "No / non indicata"),
+        (CAT_L68, "Iscritto L.68/99 (articolo da indicare)"),
+        (CAT_ART1, "Art. 1 · persona con disabilità"),
+        (CAT_ART18, "Art. 18 · altre categorie protette"),
+    ]
+    categoria_protetta = models.CharField(
+        max_length=8, choices=CATEGORIA_PROTETTA_CHOICES, blank=True, default="", db_index=True,
+        verbose_name="Categoria protetta L.68/99",
+    )
+    invalidita_percentuale = models.PositiveSmallIntegerField(
+        null=True, blank=True, validators=[MaxValueValidator(100)],
+        verbose_name="Percentuale di invalidità",
+    )
+    limitazioni_l68 = models.TextField(
+        blank=True, default="", verbose_name="Limitazioni / indicazioni per la mansione",
+        help_text="Es. niente sollevamento pesi, niente turni notturni. Serve a scegliere la mansione.",
+    )
+    l68_offerta_rif = models.CharField(
+        max_length=60, blank=True, default="", db_index=True,
+        verbose_name="Rif. offerta collocamento mirato", help_text="Es. PI-275457.",
+    )
+    l68_nulla_osta_richiesto_il = models.DateField(
+        null=True, blank=True, verbose_name="Nulla osta richiesto il (PEC)",
+    )
+    l68_nulla_osta_rilasciato_il = models.DateField(
+        null=True, blank=True, verbose_name="Nulla osta rilasciato il",
     )
 
     mansione_cercata = models.CharField(max_length=160, blank=True, default="", db_index=True)
@@ -458,6 +512,20 @@ class Candidato(models.Model):
         return self.stato == self.STATO_ANNULLATO
 
     @property
+    def is_categoria_protetta(self) -> bool:
+        return bool(self.categoria_protetta)
+
+    @property
+    def anno_registro(self) -> int:
+        """Anno del Registro L.68/99: valutazione CV, poi 1° colloquio, poi il foglio
+        d'origine dell'import (riferimento ``L68-<anno>-…``), poi l'inserimento."""
+        data = self.data_valutazione_cv or self.data_primo_colloquio
+        if data:
+            return data.year
+        anno = anno_da_riferimento(self.codice_riferimento)
+        return anno or self.created_at.year
+
+    @property
     def giorni_tra_colloqui(self) -> int | None:
         """Giorni tra primo e secondo colloquio (None se manca una delle due date)."""
         if not self.data_primo_colloquio or not self.data_secondo_colloquio:
@@ -581,3 +649,217 @@ class RecruitingPermission(models.Model):
     def get_instance(cls) -> "RecruitingPermission":
         obj, _ = cls.objects.get_or_create(pk=1, defaults={"accesso": cls.ACCESSO_ADMIN})
         return obj
+
+
+def _quota_art1(base: int) -> int:
+    """Posti per persone con disabilità (art. 3 L.68/99): 15-35 → 1, 36-50 → 2, oltre 7%.
+
+    Le frazioni oltre lo 0,50 contano come unità (art. 3 c. 1 DPR 333/2000).
+    """
+    if base < 15:
+        return 0
+    if base <= 35:
+        return 1
+    if base <= 50:
+        return 2
+    return _arrotonda_quota(Decimal(base) * Decimal("0.07"))
+
+
+def _quota_art18(base: int) -> int:
+    """Posti art. 18 c. 2: oltre 50 dipendenti l'1%, da 51 a 150 una unità."""
+    if base <= 50:
+        return 0
+    if base <= 150:
+        return 1
+    return _arrotonda_quota(Decimal(base) * Decimal("0.01"))
+
+
+def _arrotonda_quota(valore: Decimal) -> int:
+    intero = int(valore)
+    return intero + 1 if valore - intero > Decimal("0.5") else intero
+
+
+class ObbligoL68Anno(models.Model):
+    """Quadro dell'obbligo di assunzione L.68/99 dell'azienda per un anno.
+
+    I posti dovuti si calcolano dalla base di computo (art. 3 e art. 18); si
+    possono sovrascrivere a mano con i numeri del prospetto informativo, che
+    restano la fonte di verità. Tutti i campi sono facoltativi.
+    """
+
+    anno = models.PositiveSmallIntegerField(unique=True)
+    base_computo = models.PositiveIntegerField(
+        null=True, blank=True, verbose_name="Base di computo (dipendenti computabili)",
+    )
+    dovuti_art1_manuale = models.PositiveSmallIntegerField(
+        null=True, blank=True, verbose_name="Posti dovuti art. 1 (dal prospetto)",
+        help_text="Vuoto = calcolato dalla base di computo.",
+    )
+    dovuti_art18_manuale = models.PositiveSmallIntegerField(
+        null=True, blank=True, verbose_name="Posti dovuti art. 18 (dal prospetto)",
+        help_text="Vuoto = calcolato dalla base di computo.",
+    )
+    coperti_art1 = models.PositiveSmallIntegerField(null=True, blank=True, verbose_name="Coperti art. 1")
+    coperti_art18 = models.PositiveSmallIntegerField(null=True, blank=True, verbose_name="Coperti art. 18")
+    esonero_posti = models.PositiveSmallIntegerField(
+        null=True, blank=True, verbose_name="Posti in esonero parziale",
+    )
+    esonero_note = models.CharField(max_length=255, blank=True, default="", verbose_name="Esonero: estremi")
+    convenzione = models.CharField(
+        max_length=255, blank=True, default="", verbose_name="Convenzione / programma",
+        help_text="Es. convenzione art. 11, programma PIA, scadenze concordate.",
+    )
+    prospetto_inviato_il = models.DateField(
+        null=True, blank=True, verbose_name="Prospetto informativo inviato il",
+    )
+    note = models.TextField(blank=True, default="")
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True,
+        on_delete=models.SET_NULL, related_name="+",
+    )
+
+    class Meta:
+        ordering = ["-anno"]
+        verbose_name = "Obbligo L.68/99 (anno)"
+        verbose_name_plural = "Obblighi L.68/99 (per anno)"
+
+    def __str__(self) -> str:
+        return f"Obbligo L.68/99 {self.anno}"
+
+    @property
+    def dovuti_art1(self) -> int | None:
+        if self.dovuti_art1_manuale is not None:
+            return self.dovuti_art1_manuale
+        return _quota_art1(self.base_computo) if self.base_computo is not None else None
+
+    @property
+    def dovuti_art18(self) -> int | None:
+        if self.dovuti_art18_manuale is not None:
+            return self.dovuti_art18_manuale
+        return _quota_art18(self.base_computo) if self.base_computo is not None else None
+
+    @property
+    def scoperti_art1(self) -> int | None:
+        if self.dovuti_art1 is None or self.coperti_art1 is None:
+            return None
+        return max(0, self.dovuti_art1 - self.coperti_art1 - (self.esonero_posti or 0))
+
+    @property
+    def scoperti_art18(self) -> int | None:
+        if self.dovuti_art18 is None or self.coperti_art18 is None:
+            return None
+        return max(0, self.dovuti_art18 - self.coperti_art18)
+
+
+def _allegato_recruiting_upload_to(instance, filename: str) -> str:
+    from core.upload_mime import safe_filename
+
+    cartella = f"candidato_{instance.candidato_id}" if instance.candidato_id else f"obbligo_{instance.obbligo_id}"
+    return f"recruiting/{cartella}/{safe_filename(filename)}"
+
+
+class RecruitingAllegato(models.Model):
+    """Documento o mail del recruiting: di un candidato o del quadro d'obbligo di un anno.
+
+    Le mail (.msg/.eml) trascinate da Outlook conservano oggetto, mittente,
+    destinatari e data letti dal file. Il file vive nello storage privato e si
+    scarica solo dalla view protetta (permessi + audit).
+    """
+
+    TIPO_CV = "CV"
+    TIPO_MAIL = "MAIL"
+    TIPO_PEC = "PEC"
+    TIPO_DOCUMENTO = "DOCUMENTO"
+    TIPO_CHOICES = [
+        (TIPO_MAIL, "Mail"),
+        (TIPO_PEC, "PEC"),
+        (TIPO_CV, "Curriculum"),
+        (TIPO_DOCUMENTO, "Documento"),
+    ]
+
+    candidato = models.ForeignKey(
+        Candidato, null=True, blank=True, on_delete=models.CASCADE, related_name="allegati",
+    )
+    obbligo = models.ForeignKey(
+        ObbligoL68Anno, null=True, blank=True, on_delete=models.CASCADE, related_name="allegati",
+    )
+    tipo = models.CharField(max_length=10, choices=TIPO_CHOICES, default=TIPO_DOCUMENTO, db_index=True)
+    file = models.FileField(upload_to=_allegato_recruiting_upload_to, storage=PrivateAnagraficaStorage())
+    nome_originale = models.CharField(max_length=255, blank=True, default="")
+    tipo_mime = models.CharField(max_length=100, blank=True, default="")
+    dimensione_bytes = models.PositiveIntegerField(default=0)
+    descrizione = models.CharField(max_length=300, blank=True, default="")
+
+    mail_oggetto = models.CharField(max_length=300, blank=True, default="")
+    mail_mittente = models.CharField(max_length=300, blank=True, default="")
+    mail_destinatari = models.CharField(max_length=600, blank=True, default="")
+    mail_data = models.DateTimeField(null=True, blank=True)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+",
+    )
+    created_by_display = models.CharField(max_length=160, blank=True, default="")
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        verbose_name = "Allegato (Recruiting)"
+        verbose_name_plural = "Allegati (Recruiting)"
+
+    def __str__(self) -> str:
+        return self.mail_oggetto or self.descrizione or self.nome_originale or f"Allegato #{self.pk}"
+
+    @property
+    def titolo(self) -> str:
+        return self.mail_oggetto or self.descrizione or self.nome_originale
+
+
+class RecruitingEvento(models.Model):
+    """Voce datata del diario: richiesta colloquio, PEC, telefonata, rinuncia…
+
+    È la colonna «Feedback» del registro L.68/99 resa a voci. Una mail caricata
+    crea da sola la sua voce, collegata all'allegato.
+    """
+
+    TIPO_NOTA = "NOTA"
+    TIPO_MAIL = "MAIL"
+    TIPO_PEC = "PEC"
+    TIPO_TELEFONATA = "TELEFONATA"
+    TIPO_COLLOQUIO = "COLLOQUIO"
+    TIPO_CHOICES = [
+        (TIPO_NOTA, "Nota"),
+        (TIPO_MAIL, "Mail"),
+        (TIPO_PEC, "PEC"),
+        (TIPO_TELEFONATA, "Telefonata"),
+        (TIPO_COLLOQUIO, "Colloquio"),
+    ]
+
+    candidato = models.ForeignKey(
+        Candidato, null=True, blank=True, on_delete=models.CASCADE, related_name="eventi",
+    )
+    obbligo = models.ForeignKey(
+        ObbligoL68Anno, null=True, blank=True, on_delete=models.CASCADE, related_name="eventi",
+    )
+    data = models.DateField(db_index=True)
+    tipo = models.CharField(max_length=12, choices=TIPO_CHOICES, default=TIPO_NOTA)
+    testo = models.TextField()
+    allegato = models.ForeignKey(
+        RecruitingAllegato, null=True, blank=True, on_delete=models.SET_NULL, related_name="eventi",
+    )
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+",
+    )
+    created_by_display = models.CharField(max_length=160, blank=True, default="")
+
+    class Meta:
+        ordering = ["-data", "-id"]
+        verbose_name = "Voce di diario (Recruiting)"
+        verbose_name_plural = "Diario (Recruiting)"
+
+    def __str__(self) -> str:
+        return f"{self.data:%d-%m-%Y} {self.get_tipo_display()}"

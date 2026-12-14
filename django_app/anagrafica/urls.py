@@ -14,6 +14,7 @@ from . import views_mpq
 from . import views_mpq_qualifiche as views_mpq_q
 from . import views_mpq_utensili as views_mpq_u
 from . import views_recruiting
+from . import views_recruiting_l68
 from . import views_reportistica
 from . import views_reportistica_chat
 from . import views_cambio_mansione
@@ -651,6 +652,15 @@ urlpatterns = [
     path("recruiting/criteri/<int:criterio_id>/toggle/", views_recruiting.recruiting_criterio_toggle, name="recruiting_criterio_toggle"),
     path("recruiting/criteri/<int:criterio_id>/elimina/", views_recruiting.recruiting_criterio_delete, name="recruiting_criterio_delete"),
     path("recruiting/criteri/<int:criterio_id>/sposta/", views_recruiting.recruiting_criterio_move, name="recruiting_criterio_move"),
+    path("recruiting/l68/", views_recruiting_l68.recruiting_l68, name="recruiting_l68"),
+    path("recruiting/l68/<int:anno>/obbligo/", views_recruiting_l68.recruiting_l68_obbligo, name="recruiting_l68_obbligo"),
+    path("recruiting/l68/<int:anno>/allegati/", views_recruiting_l68.recruiting_l68_allegato_carica, name="recruiting_l68_allegato_carica"),
+    path("recruiting/l68/<int:anno>/diario/", views_recruiting_l68.recruiting_l68_evento_aggiungi, name="recruiting_l68_evento_aggiungi"),
+    path("recruiting/allegati/<int:allegato_id>/", views_recruiting_l68.recruiting_allegato_scarica, name="recruiting_allegato_scarica"),
+    path("recruiting/allegati/<int:allegato_id>/elimina/", views_recruiting_l68.recruiting_allegato_elimina, name="recruiting_allegato_elimina"),
+    path("recruiting/diario/<int:evento_id>/elimina/", views_recruiting_l68.recruiting_evento_elimina, name="recruiting_evento_elimina"),
+    path("recruiting/<int:candidato_id>/allegati/", views_recruiting_l68.recruiting_allegato_carica, name="recruiting_allegato_carica"),
+    path("recruiting/<int:candidato_id>/diario/", views_recruiting_l68.recruiting_evento_aggiungi, name="recruiting_evento_aggiungi"),
     path("recruiting/nuovo/", views_recruiting.recruiting_create, name="recruiting_create"),
     path("recruiting/<int:candidato_id>/", views_recruiting.recruiting_detail, name="recruiting_detail"),
     path("recruiting/<int:candidato_id>/modifica/", views_recruiting.recruiting_edit, name="recruiting_edit"),

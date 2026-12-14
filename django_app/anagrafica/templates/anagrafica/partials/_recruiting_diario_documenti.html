@@ -1,0 +1,148 @@
+{# Diario datato + documenti e mail. Parametri: eventi, allegati, url_evento, url_allegato, puo_scrivere, evento_tipi, allegato_tipi, oggi #}
+<section class="fmd-panel fmd-block" id="rcr-diario">
+  <div class="fmd-block-head">
+    <div class="fmd-block-title"><svg class="fmd-ico"><use href="#i-clock"/></svg>Diario</div>
+    <span class="fmd-count">{{ eventi|length }} voc{{ eventi|length|pluralize:"e,i" }}</span>
+  </div>
+
+  {% if puo_scrivere %}
+  <form method="post" action="{{ url_evento }}" class="rcr-diario-form">
+    {% csrf_token %}
+    <div class="hub-field">
+      <label for="rcr-ev-data">Data</label>
+      <input type="date" id="rcr-ev-data" name="data" value="{{ oggi|date:'Y-m-d' }}">
+    </div>
+    <div class="hub-field">
+      <label for="rcr-ev-tipo">Tipo</label>
+      <select id="rcr-ev-tipo" name="tipo">
+        {% for valore, etichetta in evento_tipi %}<option value="{{ valore }}">{{ etichetta }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="hub-field rcr-diario-testo">
+      <label for="rcr-ev-testo">Cosa è successo</label>
+      <textarea id="rcr-ev-testo" name="testo" rows="2" required placeholder="Es. richiesto colloquio, PEC al collocamento mirato, rinuncia del candidato…"></textarea>
+    </div>
+    <div class="rcr-diario-go">
+      <button type="submit" class="fmd-btn fmd-btn-primary"><svg class="fmd-ico"><use href="#i-check"/></svg>Aggiungi</button>
+    </div>
+  </form>
+  {% endif %}
+
+  {% if eventi %}
+  <div class="rcr-log">
+    {% for e in eventi %}
+    <div class="rcr-log-row">
+      <span class="rcr-log-when">{{ e.data|date:"d-m-Y" }}</span>
+      <span class="rcr-log-what">
+        <span class="fmd-badge {% if e.tipo == 'PEC' %}fmd-b-violet{% elif e.tipo == 'MAIL' %}fmd-b-cyan{% elif e.tipo == 'COLLOQUIO' %}fmd-b-green{% else %}fmd-b-grey{% endif %}">{{ e.get_tipo_display }}</span>
+        {{ e.testo|linebreaksbr }}
+        {% if e.allegato %}<div><a href="{% url 'anagrafica:recruiting_allegato_scarica' e.allegato.id %}" class="rcr-file-link"><svg class="fmd-ico"><use href="#i-doc"/></svg>{{ e.allegato.nome_originale }}</a></div>{% endif %}
+        <div class="rcr-log-who">{{ e.created_by_display|upper|default:"import" }}
+          {% if puo_scrivere %}
+          <form method="post" action="{% url 'anagrafica:recruiting_evento_elimina' e.id %}" class="rcr-inline"
+                data-hub-confirm="Eliminare questa voce dal diario?">
+            {% csrf_token %}<button type="submit" class="rcr-link-btn">elimina</button>
+          </form>
+          {% endif %}
+        </div>
+      </span>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="fmd-empty"><span class="fmd-et">Nessuna voce</span></div>
+  {% endif %}
+</section>
+
+<section class="fmd-panel fmd-block" id="rcr-documenti">
+  <div class="fmd-block-head">
+    <div class="fmd-block-title"><svg class="fmd-ico"><use href="#i-doc"/></svg>Documenti e mail</div>
+    <span class="fmd-count">{{ allegati|length }}</span>
+  </div>
+
+  {% if puo_scrivere %}
+  <form method="post" action="{{ url_allegato }}" enctype="multipart/form-data" class="rcr-drop-form" data-rcr-drop>
+    {% csrf_token %}
+    <label class="rcr-drop">
+      <input type="file" name="file" multiple accept=".msg,.eml,.pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png,.txt,.csv">
+      <svg class="fmd-ico"><use href="#i-plus"/></svg>
+      <span><b>Trascina qui mail e documenti</b> oppure clicca per sceglierli</span>
+      <span class="rcr-drop-sub">Mail .msg (Outlook) o .eml: oggetto, mittente e data vanno da soli nel diario · PDF, Word, Excel, immagini</span>
+    </label>
+    <div class="rcr-drop-opts">
+      <div class="hub-field">
+        <label for="rcr-al-tipo">Tipo</label>
+        <select id="rcr-al-tipo" name="tipo">
+          <option value="">Riconosci dal file</option>
+          {% for valore, etichetta in allegato_tipi %}<option value="{{ valore }}">{{ etichetta }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="hub-field rcr-drop-desc">
+        <label for="rcr-al-desc">Descrizione</label>
+        <input type="text" id="rcr-al-desc" name="descrizione" maxlength="300" placeholder="Facoltativa">
+      </div>
+      <button type="submit" class="fmd-btn fmd-btn-primary"><svg class="fmd-ico"><use href="#i-plus"/></svg>Carica</button>
+    </div>
+  </form>
+  {% endif %}
+
+  {% if allegati %}
+  <div class="fmd-tablewrap">
+    <table class="fmd-table">
+      <thead><tr><th>Documento</th><th>Tipo</th><th class="fmd-nowrap">Data</th><th>Da</th>{% if puo_scrivere %}<th></th>{% endif %}</tr></thead>
+      <tbody>
+        {% for a in allegati %}
+        <tr>
+          <td>
+            <a href="{% url 'anagrafica:recruiting_allegato_scarica' a.id %}" class="rcr-file-link"><svg class="fmd-ico"><use href="#i-doc"/></svg>{{ a.titolo }}</a>
+            {% if a.mail_oggetto or a.descrizione %}<div class="fmd-cell-sub">{{ a.nome_originale }}</div>{% endif %}
+          </td>
+          <td><span class="fmd-badge {% if a.tipo == 'PEC' %}fmd-b-violet{% elif a.tipo == 'MAIL' %}fmd-b-cyan{% else %}fmd-b-grey{% endif %}">{{ a.get_tipo_display }}</span></td>
+          <td class="fmd-nowrap">{% if a.mail_data %}{{ a.mail_data|date:"d-m-Y H:i" }}{% else %}{{ a.created_at|date:"d-m-Y" }}{% endif %}</td>
+          <td>{{ a.mail_mittente|default:a.created_by_display|default:"—" }}</td>
+          {% if puo_scrivere %}
+          <td class="fmd-nowrap">
+            <form method="post" action="{% url 'anagrafica:recruiting_allegato_elimina' a.id %}" class="rcr-inline"
+                  data-hub-confirm="Eliminare il documento? Le voci di diario collegate restano.">
+              {% csrf_token %}<button type="submit" class="rcr-link-btn">elimina</button>
+            </form>
+          </td>
+          {% endif %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="fmd-empty"><span class="fmd-et">Nessun documento</span></div>
+  {% endif %}
+</section>
+
+{% if puo_scrivere %}
+<script>
+(function () {
+  document.querySelectorAll('[data-rcr-drop]').forEach(function (form) {
+    var zona = form.querySelector('.rcr-drop');
+    var input = form.querySelector('input[type=file]');
+    var testo = zona.querySelector('b');
+    function mostra() {
+      var n = input.files.length;
+      if (n) { testo.textContent = n === 1 ? input.files[0].name : n + ' file pronti'; zona.classList.add('pieno'); }
+    }
+    input.addEventListener('change', mostra);
+    ['dragenter', 'dragover'].forEach(function (ev) {
+      zona.addEventListener(ev, function (e) { e.preventDefault(); zona.classList.add('sopra'); });
+    });
+    ['dragleave', 'drop'].forEach(function (ev) {
+      zona.addEventListener(ev, function (e) { e.preventDefault(); zona.classList.remove('sopra'); });
+    });
+    zona.addEventListener('drop', function (e) {
+      if (!e.dataTransfer || !e.dataTransfer.files.length) return;
+      input.files = e.dataTransfer.files;
+      mostra();
+      form.submit();
+    });
+  });
+})();
+</script>
+{% endif %}

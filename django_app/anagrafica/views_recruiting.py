@@ -45,7 +45,9 @@ from .models_recruiting import (
     Candidato,
     CandidatoPunteggio,
     PosizioneAperta,
+    RecruitingAllegato,
     RecruitingCriterio,
+    RecruitingEvento,
     RecruitingPermission,
 )
 from .services import recruiting as recruiting_service
@@ -107,6 +109,18 @@ def _can_manage_recruiting(request) -> bool:
     from .acl_bootstrap import PERM_RECR_MANAGE
 
     return _singleton_consente(request) and _acl_consente(request, PERM_RECR_MANAGE)
+
+
+def can_l68(request) -> bool:
+    """Categorie protette L.68/99: Recruiting visibile + permesso dedicato."""
+    from .acl_bootstrap import PERM_RECR_L68
+
+    return _can_view_recruiting(request) and _acl_consente(request, PERM_RECR_L68)
+
+
+def puo_vedere_diario(request, candidato: Candidato) -> bool:
+    """Diario e allegati di una scheda L.68/99 parlano di salute: servono i permessi L.68/99."""
+    return not candidato.is_categoria_protetta or can_l68(request)
 
 
 def _denied(request, azione: str = "consultare le schede candidato"):
@@ -178,6 +192,11 @@ def _filtra_candidati(request):
     if (request.GET.get("da_completare") or "").strip() == "1":
         qs = qs.filter(cognome="", nome="")
 
+    # Filtro categorie protette: solo per chi ha il permesso L.68/99, altrimenti
+    # il filtro stesso rivelerebbe chi appartiene alla categoria.
+    if (request.GET.get("l68") or "").strip() == "1" and can_l68(request):
+        qs = qs.exclude(categoria_protetta="")
+
     punteggio_min = (request.GET.get("punteggio_min") or "").strip()
     if punteggio_min:
         try:
@@ -206,6 +225,7 @@ def _filtri_correnti(request) -> dict:
         "punteggio_min": (request.GET.get("punteggio_min") or "").strip(),
         "dal": (request.GET.get("dal") or "").strip(),
         "al": (request.GET.get("al") or "").strip(),
+        "l68": (request.GET.get("l68") or "").strip(),
     }
 
 
@@ -227,6 +247,7 @@ def recruiting_list(request):
         "canale_choices": Candidato.CANALE_CHOICES,
         "giudizio_choices": Candidato.GIUDIZIO_CHOICES,
         "can_manage": _can_manage_recruiting(request),
+        "can_l68": can_l68(request),
         "n_in_corso": Candidato.objects.exclude(stato__in=Candidato.STATI_CHIUSI).count(),
         "n_in_database": Candidato.objects.filter(stato=Candidato.STATO_IN_DATABASE).count(),
         "n_assunti": Candidato.objects.filter(stato=Candidato.STATO_ASSUNTO).count(),
@@ -272,9 +293,10 @@ def recruiting_create(request):
         return _denied(request, "creare schede candidato")
 
     criteri = recruiting_service.criteri_attivi()
+    con_l68 = can_l68(request)
 
     if request.method == "POST":
-        form = CandidatoForm(request.POST)
+        form = CandidatoForm(request.POST, con_l68=con_l68)
         if form.is_valid():
             candidato = form.save(commit=False)
             candidato.created_by = request.user
@@ -302,7 +324,13 @@ def recruiting_create(request):
             posizione = PosizioneAperta.objects.filter(pk=int(posizione_id)).first()
             if posizione:
                 iniziali = {"posizione": posizione.pk, "mansione_cercata": posizione.mansione or posizione.titolo}
-        form = CandidatoForm(initial=iniziali)
+        if con_l68 and request.GET.get("l68") == "1":
+            iniziali.update({
+                "categoria_protetta": Candidato.CAT_L68,
+                "canale_provenienza": Candidato.CANALE_COLLOCAMENTO_MIRATO,
+                "data_valutazione_cv": timezone.localdate(),
+            })
+        form = CandidatoForm(initial=iniziali, con_l68=con_l68)
 
     return render(request, "anagrafica/pages/recruiting_form.html", {
         "form": form,
@@ -328,8 +356,16 @@ def recruiting_detail(request, candidato_id: int):
                       {"candidato_id": candidato.pk, "codice_riferimento": candidato.codice_riferimento},
                       chiave=f"candidato:{candidato.pk}", oggetto=candidato)
 
+    con_diario = puo_vedere_diario(request, candidato)
     return render(request, "anagrafica/pages/recruiting_detail.html", {
         "candidato": candidato,
+        "can_l68": can_l68(request),
+        "con_diario": con_diario,
+        "eventi": list(candidato.eventi.select_related("allegato")[:200]) if con_diario else [],
+        "allegati": list(candidato.allegati.all()) if con_diario else [],
+        "evento_tipi": RecruitingEvento.TIPO_CHOICES,
+        "allegato_tipi": RecruitingAllegato.TIPO_CHOICES,
+        "oggi": timezone.localdate(),
         "righe_criteri": _righe_criteri(criteri, candidato),
         "step2_form": CandidatoStep2Form(instance=candidato),
         "offerta_form": OffertaForm(initial={
@@ -366,7 +402,7 @@ def recruiting_edit(request, candidato_id: int):
     if request.method == "POST":
         giudizio_prima = candidato.giudizio_finale
         stato_prima = candidato.stato
-        form = CandidatoForm(request.POST, instance=candidato)
+        form = CandidatoForm(request.POST, instance=candidato, con_l68=can_l68(request))
         if form.is_valid():
             candidato = form.save(commit=False)
             candidato.updated_by = request.user
@@ -391,7 +427,7 @@ def recruiting_edit(request, candidato_id: int):
             return redirect("anagrafica:recruiting_detail", candidato_id=candidato.pk)
         messages.error(request, "Controlla i campi evidenziati.")
     else:
-        form = CandidatoForm(instance=candidato)
+        form = CandidatoForm(instance=candidato, con_l68=can_l68(request))
 
     return render(request, "anagrafica/pages/recruiting_form.html", {
         "form": form,
@@ -654,6 +690,7 @@ def recruiting_pipeline(request):
         "filtro_posizione": posizione_id,
         "q": q,
         "can_manage": _can_manage_recruiting(request),
+        "can_l68": can_l68(request),
         "stati_spostabili": [(s, brevi[s]) for s in recruiting_service.STATI_SPOSTABILI],
     })
 
@@ -712,6 +749,7 @@ def recruiting_posizioni(request):
         "filtro_stato": stato,
         "stato_choices": PosizioneAperta.STATO_CHOICES,
         "can_manage": _can_manage_recruiting(request),
+        "can_l68": can_l68(request),
     })
 
 
@@ -740,6 +778,7 @@ def recruiting_posizione_detail(request, posizione_id: int):
         "n_candidati": n_candidati,
         "fase": fase,
         "can_manage": _can_manage_recruiting(request),
+        "can_l68": can_l68(request),
     })
 
 
@@ -876,6 +915,7 @@ def recruiting_dashboard(request):
         "canale_choices": Candidato.CANALE_CHOICES,
         "criteri": recruiting_service.criteri_attivi(),
         "can_manage": _can_manage_recruiting(request),
+        "can_l68": can_l68(request),
     })
 
 
@@ -923,6 +963,7 @@ def recruiting_criteri(request):
             (c.peso_percentuale for c in criteri if c.is_active), start=0,
         ),
         "permessi": RecruitingPermission.get_instance(),
+        "can_l68": can_l68(request),
         "can_manage": True,
     })
 
