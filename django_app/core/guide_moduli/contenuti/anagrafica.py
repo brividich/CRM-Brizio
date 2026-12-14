@@ -1485,9 +1485,16 @@ GUIDA = {
                 ("p", "La scheda «Mansioni» mostra le mansioni di rischio (con «Catalogo completo →» per livello di rischio "
                       "e requisiti) e il numero di mansioni lavorative, con «Apri il Mansionario →»: le mansioni lavorative "
                       "(macchine e processi della skill matrix) si gestiscono lì."),
-                ("p", "«Menu del modulo» governa la barra in alto: i «pilastri» sono i menu a tendina (Persone, Competenze…), "
-                      "le «voci» sono i collegamenti. Le voci di sistema (🔒) non si eliminano ma si possono nascondere o spostare. "
-                      "Nella finestra di una voce, «Pagina del modulo» compila da sola la destinazione."),
+                ("p", "«Menu del modulo» (scheda Navigazione) mostra la barra di Anagrafica com'è: i «pilastri» sono i menu a "
+                      "tendina (Persone, Competenze…), le «voci» i collegamenti, raggruppati in sottogruppi (le colonne della "
+                      "tendina). Si trascinano pilastri e voci per cambiare l'ordine; un clic apre a destra la scheda con nome, "
+                      "icona, pilastro, sottogruppo, pagina e l'anteprima della tendina, e «Salva» la rende vera. «Nel menu» / "
+                      "«Tolta dal menu» nasconde una voce senza eliminarla; le voci di sistema (🔒) non si eliminano e non "
+                      "cambiano pagina."),
+                ("p", "In alto «Da sistemare» elenca cosa rende il menu confuso: pagine che non esistono più, due voci che "
+                      "portano alla stessa pagina, sottogruppi con una voce sola o spezzati in due colonne, pilastri vuoti o "
+                      "spenti. Un clic sul nome apre la scheda da correggere. Chi vede una voce lo decide la pagina: compare "
+                      "solo a chi può aprirla."),
                 ("p", "Un ruolo del catalogo può essere collegato a ruoli del portale (Amministrazione → «Ruoli e permessi», "
                       "matrice, «Dall'organigramma»): chi ricopre il ruolo riceve quei permessi da solo e li perde quando "
                       "lascia il ruolo. Assegnare o togliere un ruolo qui cambia quindi anche cosa la persona può fare nel portale."),
