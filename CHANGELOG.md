@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Analisi SOC: rumore e segnale per regola (sola lettura, nessuna modifica al portale)
+
+- `docs/soc/analisi_30gg/`: ricognizione del modello dati del SOC (`00_ricognizione.md`), metriche per regola dal 26/09 al 14/12 (`metriche_regole.csv`, `alert_per_asset.csv`, `correlazioni_regole.csv`), report con diagnosi, framework comune delle politiche di alert e backtest (`01_report_analisi.md`, `backtest_regole*.csv`), piano d'intervento a blocchi con test di accettazione e pilota `epdr_ko` (`02_piano_intervento.md`), dati da raccogliere (`03_dati_mancanti.md`).
+- `scripts/soc_analysis/`: `estrai_dati.py` (estrazione in sola lettura con il profilo `prod_readonly`, file grezzo fuori dal repo), `analizza.py` (metriche), `backtest.py` (rigioco delle politiche proposte), `comune.py`. Parametrizzati sul periodo, per ripetere l'analisi tra 30 giorni.
+
 ### Formazione: «Registro corsi» allinea anche i codici, con «ex <vecchio numero>»
 - La pagina «Registro corsi» propone fra i casi certi il **cambio di codice** per i numeri del registro che il portale non conosce: la ripetizione di un corso prende il numero del registro come codice edizione (il corso resta lo stesso); il corso nato nel portale con un altro numero prende quello del registro, anche sui completamenti e quindi sugli attestati. Due corsi possono scambiarsi il numero nello stesso «Applica»; foto prima e «Ripristina com'era» come per gli altri campi (`anagrafica/services/registro_corsi.py`, `anagrafica/views_registro_corsi.py`, `templates/anagrafica/pages/formazione_registro_corsi.html`).
 - **Contatore dei codici corso**: se il registro ha già usato numeri dell'anno più alti, «Applica» lo sposta avanti (riga «Prossimo codice corso libero» nella prova a secco).
@@ -81,6 +86,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 - Controllo ogni 2 ore (7-19, lun-ven), flusso «sale_controllo_outlook» (`automazioni/schedules.py`, `tasks/services/sale_controllo.py`): rilegge da Outlook le prenotazioni future di incontri KICK-OFF, visite e giornate di formazione, salva la risposta della sala e manda una mail una sola volta a chi aveva prenotato se la sala è rifiutata o la prenotazione cancellata (nella mail mai il nome dell'ospite). `tasks/services/sale.risposta_in_outlook` (404 / annullato / sala tolta = cancellata), usata anche da «Verifica» del KICK-OFF.
 - Guide: `tasks/guida.py`, `fornitori/guida.py`, Centro guide `core/guide_moduli/contenuti/tasks.py` e `fornitori.py`; `docs/moduli/tasks.md`. Test: `tasks/tests_sale.py`, `reception/test_sale.py`.
 - Deploy: migrazione `reception 0016` + `collectstatic`.
+
+### Asset › Da sistemare: controlli su fonti, rete, assegnazioni e coerenza
+- **Nuovi gruppi** in `/assets/edit/da-sistemare/` (`assets/services/qualita_fonti.py`, `assets/views_anagrafica.py` `_controllo_fonti`, `pages/da_sistemare.html`): «Confronto con le fonti» (seriale e nome diversi da Intune/WatchGuard, dismesso ancora acceso, più dispositivi Intune, dispositivi senza asset), «Rete» (stesso IP/MAC, IP del registro su altro asset, VLAN diversa dalla rete, PC senza IP), «Assegnazioni» (persona cessata, fermo ma assegnato, più PC per persona, reparti diversi), «Coerenza dei dati» (tag e tipo, piano di manutenzione fuori posto, seriale mancante o finto, dati tecnici mancanti, date impossibili, produttore scritto diverso).
+- **Correzioni con un clic** dove sono certe (seriale da Intune, nome, tipo, togli assegnatario, togli dal piano, produttore su tutti, collega il dispositivo Intune), con conferma e storico; «Va bene così» / «Segnala di nuovo» per i casi voluti (modello `DifettoIgnorato`, migrazione `assets 0190`, classe A in `core/audit_policy_classe_a.py`). Audit `asset_difetto_correggi/collega/ignora/segnala`.
+- Guida in-app, Centro guide, `docs/moduli/assets.md`, `hub_tools/schema_db.py`; test `assets/tests_qualita_fonti.py`.
+- Deploy: migrazione `assets 0190`.
 
 ### Asset › Da sistemare: «Unisci» due asset doppi
 - **Unisci** (`assets/services/unisci_asset.py`, azione `unisci` di `assets/views_anagrafica.da_sistemare`, pulsante «Unisci in «…»» nei Possibili doppioni di `pages/da_sistemare.html`; solo amministratore degli asset, audit `asset_unito`): tutto il collegato al doppione (trovato da `Asset._meta.related_objects`) passa all'asset giusto, i campi vuoti si completano, resta la nota «Unito da #…» e il doppione viene eliminato, in una transazione.

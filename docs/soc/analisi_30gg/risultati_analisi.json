@@ -1,0 +1,5570 @@
+{
+ "generato_il": "2026-12-14T14:23:27.186658+00:00",
+ "dati_estratti_il": "2026-12-14T14:21:53.800767+00:00",
+ "periodo": {
+  "dal": "2026-09-26T22:28:27.892903+02:00",
+  "al": "2026-12-14T15:21:53.800767+01:00"
+ },
+ "alert_totali": 6556,
+ "incidenti_registrati": 0,
+ "stati": {
+  "false_positive": 422,
+  "closed": 1620,
+  "resolved": 112,
+  "new": 4402
+ },
+ "gravita": {
+  "warning": 289,
+  "high": 4262,
+  "critical": 595,
+  "low": 4,
+  "medium": 1394,
+  "info": 12
+ },
+ "chiusi_in_blocco": 1738,
+ "sla_ore": {
+  "critical": 1,
+  "high": 4,
+  "medium": 24,
+  "low": 72
+ },
+ "regole": [
+  {
+   "regola": "registro_log:audit_modificato",
+   "sorgente": "Registro accessi (log dei server)",
+   "regola_testo": "Registro accessi: evento importante o interruzione della raccolta => alert",
+   "gravita_prevalente": "Alta",
+   "gravita": "Alta 3036",
+   "alert_totali": 3036,
+   "primo_alert": "2026-11-15",
+   "ultimo_alert": "2026-11-16",
+   "giorni_osservati": 28.7,
+   "alert_giorno_media": 105.82756498915595,
+   "alert_giorno_picco": 3028,
+   "giorno_picco": "2026-11-16",
+   "giorni_con_alert": 2,
+   "asset_distinti": 12,
+   "quota_top10pct_asset": 0.12384716732542819,
+   "ora_picco": 22,
+   "giorno_settimana_picco": "lun",
+   "quota_lunedi": 0.997364953886693,
+   "quota_fuori_orario": 1.0,
+   "pct_chiusi_operatore": 0.10013175230566534,
+   "pct_chiusi_ai": 0.0,
+   "pct_chiusi_auto": 0.0,
+   "pct_auto_rientro": 0.0,
+   "pct_auto_doppione": 0.0,
+   "pct_aperti": 0.8998682476943346,
+   "pct_incidente": 0.0,
+   "pct_falso_positivo": 0.09881422924901186,
+   "pct_chiusi_in_blocco": 0.09881422924901186,
+   "alert_azione_reale": 0,
+   "pct_azione_reale": 0.0,
+   "pct_autorisolti": 0.0,
+   "rientri_misurati": 0,
+   "rientro_p50_h": null,
+   "rientro_p75_h": null,
+   "rientro_p90_h": null,
+   "rientro_p95_h": null,
+   "mtta_mediana_h": 0.08974508930555555,
+   "mttr_mediana_h": 0.08974263430555554,
+   "pct_fuori_sla_presa_in_carico": 0.8998682476943346,
+   "asset_oltre_3_episodi": 12,
+   "max_episodi_stesso_asset": 376,
+   "alert_doppioni_contemporanei": 3015,
+   "alert_su_pc_non_visti_24h": "",
+   "decisioni_umane": 304,
+   "alert_da_decidere_a_mano": 3036,
+   "rapporto_segnale_rumore": 0.0,
+   "costo_operativo_alert": 3036,
+   "note_classi": "atteso_normale 304",
+   "_ore": {
+    "22": 3032,
+    "23": 4
+   },
+   "_giorni": {
+    "lun": 3028,
+    "dom": 8
+   },
+   "_top_asset": [
+    [
+     "PCSLUCHETTI.CNOVICROM.LOCAL",
+     376
+    ],
+    [
+     "PCSDANESI.CNOVICROM.LOCAL",
+     354
+    ],
+    [
+     "TOTEMFORNI.CNOVICROM.LOCAL",
+     330
+    ],
+    [
+     "PCLASIT.CNOVICROM.LOCAL",
+     312
+    ],
+    [
+     "PCKARDEXMAG2.CNOVICROM.LOCAL",
+     312
+    ],
+    [
+     "PCIMARICA.CNOVICROM.LOCAL",
+     310
+    ],
+    [
+     "PCDOORACCESS.CNOVICROM.LOCAL",
+     286
+    ],
+    [
+     "PCLOGSYS.CNOVICROM.LOCAL",
+     286
+    ],
+    [
+     "UTLIC.CNOVICROM.LOCAL",
+     264
+    ],
+    [
+     "TotemCN5.CNOVICROM.LOCAL",
+     198
+    ]
+   ],
+   "_per_giorno": {
+    "2026-11-15": 8,
+    "2026-11-16": 3028
+   }
+  },
+  {
+   "regola": "registro_log:servizio_installato",
+   "sorgente": "Registro accessi (log dei server)",
+   "regola_testo": "Registro accessi: evento importante o interruzione della raccolta => alert",
+   "gravita_prevalente": "Media",
+   "gravita": "Media 1195",
+   "alert_totali": 1195,
+   "primo_alert": "2026-11-16",
+   "ultimo_alert": "2026-12-14",
+   "giorni_osservati": 27.7,
+   "alert_giorno_media": 43.12286442003722,
+   "alert_giorno_picco": 131,
+   "giorno_picco": "2026-12-11",
+   "giorni_con_alert": 29,
+   "asset_distinti": 84,
+   "quota_top10pct_asset": 0.38661087866108784,
+   "ora_picco": 0,
+   "giorno_settimana_picco": "gio",
+   "quota_lunedi": 0.12468619246861924,
+   "quota_fuori_orario": 0.9606694560669456,
+   "pct_chiusi_operatore": 0.0,
+   "pct_chiusi_ai": 0.0,
+   "pct_chiusi_auto": 0.0,
+   "pct_auto_rientro": 0.0,
+   "pct_auto_doppione": 0.0,
+   "pct_aperti": 1.0,
+   "pct_incidente": 0.0,
+   "pct_falso_positivo": 0.0,
+   "pct_chiusi_in_blocco": 0.0,
+   "alert_azione_reale": 0,
+   "pct_azione_reale": 0.0,
+   "pct_autorisolti": 0.0,
+   "rientri_misurati": 0,
+   "rientro_p50_h": null,
+   "rientro_p75_h": null,
+   "rientro_p90_h": null,
+   "rientro_p95_h": null,
+   "mtta_mediana_h": null,
+   "mttr_mediana_h": null,
+   "pct_fuori_sla_presa_in_carico": 0.994979079497908,
+   "asset_oltre_3_episodi": 58,
+   "max_episodi_stesso_asset": 130,
+   "alert_doppioni_contemporanei": 1111,
+   "alert_su_pc_non_visti_24h": "",
+   "decisioni_umane": 0,
+   "alert_da_decidere_a_mano": 1195,
+   "rapporto_segnale_rumore": 0.0,
+   "costo_operativo_alert": 1195,
+   "note_classi": "",
+   "_ore": {
+    "0": 1028,
+    "6": 2,
+    "7": 19,
+    "8": 4,
+    "9": 5,
+    "10": 1,
+    "11": 9,
+    "13": 7,
+    "14": 2,
+    "15": 3,
+    "16": 13,
+    "17": 3,
+    "18": 1,
+    "19": 1,
+    "21": 1,
+    "22": 96
+   },
+   "_giorni": {
+    "lun": 149,
+    "mar": 185,
+    "mer": 157,
+    "gio": 214,
+    "ven": 212,
+    "sab": 117,
+    "dom": 161
+   },
+   "_top_asset": [
+    [
+     "NOVISRV.CNOVICROM.LOCAL",
+     130
+    ],
+    [
+     "NOVISQL2.CNOVICROM.LOCAL",
+     78
+    ],
+    [
+     "DESKTOP-4QQJT87.CNOVICROM.LOCAL",
+     57
+    ],
+    [
+     "pcsalaamm.CNOVICROM.LOCAL",
+     44
+    ],
+    [
+     "PCMMARINARI.CNOVICROM.LOCAL",
+     44
+    ],
+    [
+     "PCATEGHINI.CNOVICROM.LOCAL",
+     42
+    ],
+    [
+     "PCMDEI.CNOVICROM.LOCAL",
+     34
+    ],
+    [
+     "pcmlupi.CNOVICROM.LOCAL",
+     33
+    ],
+    [
+     "PCFGENTILE.CNOVICROM.LOCAL",
+     33
+    ],
+    [
+     "PCMANGIOLINI.CNOVICROM.LOCAL",
+     32
+    ]
+   ],
+   "_per_giorno": {
+    "2026-11-16": 95,
+    "2026-11-17": 80,
+    "2026-11-18": 7,
+    "2026-11-19": 60,
+    "2026-11-20": 44,
+    "2026-11-21": 27,
+    "2026-11-22": 11,
+    "2026-11-23": 9,
+    "2026-11-24": 76,
+    "2026-11-25": 40,
+    "2026-11-26": 24,
+    "2026-11-27": 21,
+    "2026-11-28": 16,
+    "2026-11-29": 11,
+    "2026-11-30": 32,
+    "2026-12-01": 21,
+    "2026-12-02": 23,
+    "2026-12-03": 8,
+    "2026-12-04": 16,
+    "2026-12-05": 24,
+    "2026-12-06": 129,
+    "2026-12-07": 7,
+    "2026-12-08": 8,
+    "2026-12-09": 87,
+    "2026-12-10": 122,
+    "2026-12-11": 131,
+    "2026-12-12": 50,
+    "2026-12-13": 10,
+    "2026-12-14": 6
+   }
+  },
+  {
+   "regola": "watchguard_alert_candidate:watchguard_epdr_threat_detected",
+   "sorgente": "Casella report fornitori (mail)",
+   "regola_testo": "WatchGuard parser-generated anti-noise alert candidate",
+   "gravita_prevalente": "Alta",
+   "gravita": "Alta 513",
+   "alert_totali": 513,
+   "primo_alert": "2026-10-01",
+   "ultimo_alert": "2026-12-03",
+   "giorni_osservati": 74.1,
+   "alert_giorno_media": 6.918451661778585,
+   "alert_giorno_picco": 192,
+   "giorno_picco": "2026-10-01",
+   "giorni_con_alert": 40,
+   "asset_distinti": 24,
+   "quota_top10pct_asset": 0.5224171539961013,
+   "ora_picco": 16,
+   "giorno_settimana_picco": "gio",
+   "quota_lunedi": 0.12475633528265107,
+   "quota_fuori_orario": 0.30994152046783624,
+   "pct_chiusi_operatore": 0.9961013645224172,
+   "pct_chiusi_ai": 0.0,
+   "pct_chiusi_auto": 0.0,
+   "pct_auto_rientro": 0.0,
+   "pct_auto_doppione": 0.0,
+   "pct_aperti": 0.003898635477582846,
+   "pct_incidente": 0.0,
+   "pct_falso_positivo": 0.01949317738791423,
+   "pct_chiusi_in_blocco": 0.9649122807017544,
+   "alert_azione_reale": 0,
+   "pct_azione_reale": 0.0,
+   "pct_autorisolti": 0.32943469785575047,
+   "rientri_misurati": 0,
+   "rientro_p50_h": null,
+   "rientro_p75_h": null,
+   "rientro_p90_h": null,
+   "rientro_p95_h": null,
+   "mtta_mediana_h": 656.3303152280556,
+   "mttr_mediana_h": 656.3303129497223,
+   "pct_fuori_sla_presa_in_carico": 0.9883040935672515,
+   "asset_oltre_3_episodi": 15,
+   "max_episodi_stesso_asset": 130,
+   "alert_doppioni_contemporanei": 344,
+   "alert_su_pc_non_visti_24h": "",
+   "decisioni_umane": 511,
+   "alert_da_decidere_a_mano": 513,
+   "rapporto_segnale_rumore": 0.0,
+   "costo_operativo_alert": 513,
+   "note_classi": "rumore_usb 338; autorisolto 169; altro 4",
+   "_ore": {
+    "0": 63,
+    "1": 7,
+    "2": 5,
+    "3": 3,
+    "4": 6,
+    "5": 2,
+    "6": 4,
+    "7": 9,
+    "8": 35,
+    "9": 17,
+    "10": 12,
+    "11": 14,
+    "12": 61,
+    "13": 11,
+    "14": 25,
+    "15": 46,
+    "16": 74,
+    "17": 62,
+    "18": 17,
+    "19": 8,
+    "20": 5,
+    "21": 8,
+    "22": 10,
+    "23": 9
+   },
+   "_giorni": {
+    "lun": 64,
+    "mar": 59,
+    "mer": 48,
+    "gio": 240,
+    "ven": 73,
+    "sab": 21,
+    "dom": 8
+   },
+   "_top_asset": [
+    [
+     "—",
+     138
+    ],
+    [
+     "TotemTorni",
+     130
+    ],
+    [
+     "PCTAMATO",
+     34
+    ],
+    [
+     "TOTEM-CNC2",
+     28
+    ],
+    [
+     "PCAGGIUSTAGGIO",
+     26
+    ],
+    [
+     "PCAMORELLI",
+     23
+    ],
+    [
+     "PCMMENICHETTI",
+     21
+    ],
+    [
+     "PCMBALDESCHI",
+     20
+    ],
+    [
+     "PCLCAPONE",
+     18
+    ],
+    [
+     "PCSLUCHETTI",
+     14
+    ]
+   ],
+   "_per_giorno": {
+    "2026-10-01": 192,
+    "2026-10-02": 5,
+    "2026-10-03": 2,
+    "2026-10-05": 6,
+    "2026-10-06": 6,
+    "2026-10-07": 4,
+    "2026-10-08": 2,
+    "2026-10-09": 2,
+    "2026-10-12": 10,
+    "2026-10-13": 6,
+    "2026-10-14": 1,
+    "2026-10-15": 5,
+    "2026-10-16": 4,
+    "2026-10-17": 2,
+    "2026-10-19": 14,
+    "2026-10-20": 6,
+    "2026-10-21": 5,
+    "2026-10-22": 7,
+    "2026-10-23": 13,
+    "2026-10-24": 2,
+    "2026-10-25": 2,
+    "2026-10-26": 2,
+    "2026-10-27": 8,
+    "2026-10-28": 9,
+    "2026-10-29": 14,
+    "2026-10-30": 25,
+    "2026-10-31": 6,
+    "2026-11-01": 3,
+    "2026-11-02": 15,
+    "2026-11-03": 19,
+    "2026-11-04": 15,
+    "2026-11-05": 19,
+    "2026-11-06": 23,
+    "2026-11-07": 9,
+    "2026-11-08": 3,
+    "2026-11-09": 17,
+    "2026-11-10": 14,
+    "2026-11-11": 14,
+    "2026-11-20": 1,
+    "2026-12-03": 1
+   }
+  },
+  {
+   "regola": "cve_sla_scaduta",
+   "sorgente": "Inventario software (impatto CVE)",
+   "regola_testo": "Esposizione a una CVE oltre il termine di correzione della sua classe => alert",
+   "gravita_prevalente": "Alta",
+   "gravita": "Alta 447; Media 15",
+   "alert_totali": 462,
+   "primo_alert": "2026-10-27",
+   "ultimo_alert": "2026-12-05",
+   "giorni_osservati": 48.2,
+   "alert_giorno_media": 9.586647698956032,
+   "alert_giorno_picco": 394,
+   "giorno_picco": "2026-11-08",
+   "giorni_con_alert": 13,
+   "asset_distinti": 66,
+   "quota_top10pct_asset": 0.8679653679653679,
+   "ora_picco": 0,
+   "giorno_settimana_picco": "dom",
+   "quota_lunedi": 0.02813852813852814,
+   "quota_fuori_orario": 0.9567099567099567,
+   "pct_chiusi_operatore": 0.8354978354978355,
+   "pct_chiusi_ai": 0.0,
+   "pct_chiusi_auto": 0.06060606060606061,
+   "pct_auto_rientro": 0.06060606060606061,
+   "pct_auto_doppione": 0.0,
+   "pct_aperti": 0.1038961038961039,
+   "pct_incidente": 0.0,
+   "pct_falso_positivo": 0.0,
+   "pct_chiusi_in_blocco": 0.8333333333333334,
+   "alert_azione_reale": 385,
+   "pct_azione_reale": 0.8333333333333334,
+   "pct_autorisolti": 0.06060606060606061,
+   "rientri_misurati": 28,
+   "rientro_p50_h": 55.23756456652778,
+   "rientro_p75_h": 55.238156197291666,
+   "rientro_p90_h": 55.2384961305,
+   "rientro_p95_h": 63.20931510649998,
+   "mtta_mediana_h": 190.51125859527775,
+   "mttr_mediana_h": 190.51076036847223,
+   "pct_fuori_sla_presa_in_carico": 1.0,
+   "asset_oltre_3_episodi": 6,
+   "max_episodi_stesso_asset": 162,
+   "alert_doppioni_contemporanei": 394,
+   "alert_su_pc_non_visti_24h": "",
+   "decisioni_umane": 386,
+   "alert_da_decidere_a_mano": 434,
+   "rapporto_segnale_rumore": 0.8333333333333334,
+   "costo_operativo_alert": 434,
+   "note_classi": "azione 385; nota_vuota 1",
+   "_ore": {
+    "0": 442,
+    "10": 20
+   },
+   "_giorni": {
+    "lun": 13,
+    "mar": 20,
+    "mer": 1,
+    "gio": 1,
+    "ven": 1,
+    "sab": 25,
+    "dom": 401
+   },
+   "_top_asset": [
+    [
+     "qliksense-srv",
+     162
+    ],
+    [
+     "novisolari",
+     124
+    ],
+    [
+     "arxivar",
+     45
+    ],
+    [
+     "novisql2",
+     41
+    ],
+    [
+     "pcparrini",
+     22
+    ],
+    [
+     "totemcnc1",
+     4
+    ],
+    [
+     "pcsalametrologica",
+     3
+    ],
+    [
+     "pclbova",
+     2
+    ],
+    [
+     "pcssmarrella",
+     2
+    ],
+    [
+     "matrix",
+     1
+    ]
+   ],
+   "_per_giorno": {
+    "2026-10-27": 20,
+    "2026-11-08": 394,
+    "2026-11-16": 2,
+    "2026-11-19": 1,
+    "2026-11-20": 1,
+    "2026-11-21": 18,
+    "2026-11-22": 5,
+    "2026-11-23": 8,
+    "2026-11-25": 1,
+    "2026-11-28": 4,
+    "2026-11-29": 2,
+    "2026-11-30": 3,
+    "2026-12-05": 3
+   }
+  },
+  {
+   "regola": "cve_impact_confirmed",
+   "sorgente": "Inventario software (impatto CVE)",
+   "regola_testo": "Inventario: PC con versione vulnerabile di una CVE critica o in CISA KEV => alert",
+   "gravita_prevalente": "Critica",
+   "gravita": "Critica 269",
+   "alert_totali": 269,
+   "primo_alert": "2026-10-12",
+   "ultimo_alert": "2026-12-11",
+   "giorni_osservati": 63.0,
+   "alert_giorno_media": 4.272220730997356,
+   "alert_giorno_picco": 79,
+   "giorno_picco": "2026-10-12",
+   "giorni_con_alert": 26,
+   "asset_distinti": 211,
+   "quota_top10pct_asset": 0.15613382899628253,
+   "ora_picco": 16,
+   "giorno_settimana_picco": "lun",
+   "quota_lunedi": 0.5055762081784386,
+   "quota_fuori_orario": 0.5799256505576208,
+   "pct_chiusi_operatore": 0.6840148698884758,
+   "pct_chiusi_ai": 0.0,
+   "pct_chiusi_auto": 0.0,
+   "pct_auto_rientro": 0.0,
+   "pct_auto_doppione": 0.0,
+   "pct_aperti": 0.3159851301115242,
+   "pct_incidente": 0.0,
+   "pct_falso_positivo": 0.0,
+   "pct_chiusi_in_blocco": 0.6840148698884758,
+   "alert_azione_reale": 20,
+   "pct_azione_reale": 0.07434944237918216,
+   "pct_autorisolti": 0.0,
+   "rientri_misurati": 0,
+   "rientro_p50_h": null,
+   "rientro_p75_h": null,
+   "rientro_p90_h": null,
+   "rientro_p95_h": null,
+   "mtta_mediana_h": 562.6665388240278,
+   "mttr_mediana_h": 562.6665364373611,
+   "pct_fuori_sla_presa_in_carico": 0.9553903345724907,
+   "asset_oltre_3_episodi": 0,
+   "max_episodi_stesso_asset": 2,
+   "alert_doppioni_contemporanei": 0,
+   "alert_su_pc_non_visti_24h": "",
+   "decisioni_umane": 184,
+   "alert_da_decidere_a_mano": 269,
+   "rapporto_segnale_rumore": 0.07434944237918216,
+   "costo_operativo_alert": 269,
+   "note_classi": "nota_incoerente 164; azione 20",
+   "_ore": {
+    "0": 32,
+    "1": 18,
+    "2": 4,
+    "4": 9,
+    "5": 3,
+    "6": 9,
+    "7": 3,
+    "9": 6,
+    "11": 2,
+    "12": 8,
+    "13": 11,
+    "14": 8,
+    "16": 58,
+    "17": 22,
+    "18": 8,
+    "19": 18,
+    "20": 19,
+    "21": 11,
+    "22": 12,
+    "23": 8
+   },
+   "_giorni": {
+    "lun": 136,
+    "mar": 13,
+    "mer": 43,
+    "gio": 21,
+    "ven": 50,
+    "sab": 6
+   },
+   "_top_asset": [
+    [
+     "CVE-2026-85880",
+     2
+    ],
+    [
+     "CVE-2026-75803",
+     2
+    ],
+    [
+     "CVE-2025-33073",
+     2
+    ],
+    [
+     "CVE-2026-100202",
+     2
+    ],
+    [
+     "CVE-2026-105008",
+     2
+    ],
+    [
+     "CVE-2026-105010",
+     2
+    ],
+    [
+     "CVE-2026-33824",
+     2
+    ],
+    [
+     "CVE-2026-42990",
+     2
+    ],
+    [
+     "CVE-2026-49172",
+     2
+    ],
+    [
+     "CVE-2026-49798",
+     2
+    ]
+   ],
+   "_per_giorno": {
+    "2026-10-12": 79,
+    "2026-10-13": 8,
+    "2026-10-14": 3,
+    "2026-10-19": 1,
+    "2026-10-20": 2,
+    "2026-10-21": 11,
+    "2026-10-23": 23,
+    "2026-10-27": 3,
+    "2026-10-28": 5,
+    "2026-10-29": 1,
+    "2026-10-30": 9,
+    "2026-10-31": 2,
+    "2026-11-04": 7,
+    "2026-11-05": 18,
+    "2026-11-06": 5,
+    "2026-11-11": 1,
+    "2026-11-13": 2,
+    "2026-11-14": 4,
+    "2026-11-16": 56,
+    "2026-11-19": 1,
+    "2026-11-20": 8,
+    "2026-11-25": 8,
+    "2026-12-02": 7,
+    "2026-12-03": 1,
+    "2026-12-09": 1,
+    "2026-12-11": 3
+   }
+  },
+  {
+   "regola": "backup_job",
+   "sorgente": "Casella report fornitori (mail)",
+   "regola_testo": "Backup missing/failed => alert + evidence",
+   "gravita_prevalente": "Attenzione",
+   "gravita": "Attenzione 186",
+   "alert_totali": 186,
+   "primo_alert": "2026-09-30",
+   "ultimo_alert": "2026-12-12",
+   "giorni_osservati": 74.9,
+   "alert_giorno_media": 2.481836637028049,
+   "alert_giorno_picco": 14,
+   "giorno_picco": "2026-10-01",
+   "giorni_con_alert": 47,
+   "asset_distinti": 45,
+   "quota_top10pct_asset": 0.43548387096774194,
+   "ora_picco": 0,
+   "giorno_settimana_picco": "lun",
+   "quota_lunedi": 0.1989247311827957,
+   "quota_fuori_orario": 0.6451612903225806,
+   "pct_chiusi_operatore": 0.7096774193548387,
+   "pct_chiusi_ai": 0.0,
+   "pct_chiusi_auto": 0.24731182795698925,
+   "pct_auto_rientro": 0.24731182795698925,
+   "pct_auto_doppione": 0.0,
+   "pct_aperti": 0.043010752688172046,
+   "pct_incidente": 0.0,
+   "pct_falso_positivo": 0.16666666666666666,
+   "pct_chiusi_in_blocco": 0.6774193548387096,
+   "alert_azione_reale": 99,
+   "pct_azione_reale": 0.532258064516129,
+   "pct_autorisolti": 0.24731182795698925,
+   "rientri_misurati": 46,
+   "rientro_p50_h": 115.49892446472222,
+   "rientro_p75_h": 209.91137690395834,
+   "rientro_p90_h": 334.2499956343056,
+   "rientro_p95_h": 473.37078260062503,
+   "mtta_mediana_h": 469.1757201608333,
+   "mttr_mediana_h": 350.6688414747222,
+   "pct_fuori_sla_presa_in_carico": 0.9651162790697675,
+   "asset_oltre_3_episodi": 14,
+   "max_episodi_stesso_asset": 33,
+   "alert_doppioni_contemporanei": 116,
+   "alert_su_pc_non_visti_24h": "",
+   "decisioni_umane": 132,
+   "alert_da_decidere_a_mano": 140,
+   "rapporto_segnale_rumore": 0.532258064516129,
+   "costo_operativo_alert": 140,
+   "note_classi": "rischio_con_rimedio 96; atteso_normale 22; pc_spento 11; azione 2; altro 1",
+   "_ore": {
+    "0": 53,
+    "1": 5,
+    "2": 8,
+    "3": 5,
+    "5": 1,
+    "7": 1,
+    "8": 14,
+    "9": 11,
+    "10": 4,
+    "11": 2,
+    "12": 10,
+    "13": 5,
+    "14": 3,
+    "15": 3,
+    "16": 7,
+    "17": 13,
+    "18": 4,
+    "19": 4,
+    "22": 11,
+    "23": 22
+   },
+   "_giorni": {
+    "lun": 37,
+    "mar": 31,
+    "mer": 36,
+    "gio": 33,
+    "ven": 17,
+    "sab": 13,
+    "dom": 19
+   },
+   "_top_asset": [
+    [
+     "BCK-LOGSYS",
+     33
+    ],
+    [
+     "Daily malware detection report (0 malware events for 0 workloads)",
+     20
+    ],
+    [
+     "Backup BMS - ORACLE - ARXIVAR - UXJ (Retry 3)",
+     16
+    ],
+    [
+     "BCK-PCPARRINI",
+     12
+    ],
+    [
+     "Potential malware activity detected (1 malware events)",
+     8
+    ],
+    [
+     "Daily malware detection report (1 malware events for 1 workloads)",
+     8
+    ],
+    [
+     "BCK-PCAAMMANATI",
+     7
+    ],
+    [
+     "Backup NOVISRV",
+     7
+    ],
+    [
+     "Backup QLIK - NOVISQL - NOVISOLARI - MATRIX (Retry 3)",
+     6
+    ],
+    [
+     "BCK-PC-LASIT",
+     6
+    ]
+   ],
+   "_per_giorno": {
+    "2026-09-30": 8,
+    "2026-10-01": 14,
+    "2026-10-03": 1,
+    "2026-10-05": 3,
+    "2026-10-06": 4,
+    "2026-10-07": 4,
+    "2026-10-08": 1,
+    "2026-10-12": 8,
+    "2026-10-13": 2,
+    "2026-10-14": 3,
+    "2026-10-15": 3,
+    "2026-10-16": 4,
+    "2026-10-17": 2,
+    "2026-10-19": 9,
+    "2026-10-20": 7,
+    "2026-10-21": 6,
+    "2026-10-22": 4,
+    "2026-10-23": 4,
+    "2026-10-24": 3,
+    "2026-10-25": 5,
+    "2026-10-26": 6,
+    "2026-10-27": 3,
+    "2026-10-28": 7,
+    "2026-10-29": 3,
+    "2026-10-30": 4,
+    "2026-10-31": 2,
+    "2026-11-01": 7,
+    "2026-11-02": 3,
+    "2026-11-03": 5,
+    "2026-11-04": 4,
+    "2026-11-05": 5,
+    "2026-11-06": 3,
+    "2026-11-07": 3,
+    "2026-11-08": 6,
+    "2026-11-09": 5,
+    "2026-11-10": 8,
+    "2026-11-11": 2,
+    "2026-11-12": 1,
+    "2026-11-16": 3,
+    "2026-11-17": 2,
+    "2026-11-18": 1,
+    "2026-11-19": 2,
+    "2026-11-20": 2,
+    "2026-11-21": 1,
+    "2026-11-22": 1,
+    "2026-12-02": 1,
+    "2026-12-12": 1
+   }
+  },
+  {
+   "regola": "vulnerability_finding",
+   "sorgente": "Casella report fornitori (mail)",
+   "regola_testo": "CVE Critical/CVSS >= 9/exposed_devices > 0",
+   "gravita_prevalente": "Critica",
+   "gravita": "Critica 325",
+   "alert_totali": 325,
+   "primo_alert": "2026-10-01",
+   "ultimo_alert": "2026-12-11",
+   "giorni_osservati": 74.6,
+   "alert_giorno_media": 4.358706799358552,
+   "alert_giorno_picco": 96,
+   "giorno_picco": "2026-10-01",
+   "giorni_con_alert": 29,
+   "asset_distinti": 325,
+   "quota_top10pct_asset": 0.09846153846153846,
+   "ora_picco": 15,
+   "giorno_settimana_picco": "ven",
+   "quota_lunedi": 0.003076923076923077,
+   "quota_fuori_orario": 0.5784615384615385,
+   "pct_chiusi_operatore": 0.2523076923076923,
+   "pct_chiusi_ai": 0.0,
+   "pct_chiusi_auto": 0.5846153846153846,
+   "pct_auto_rientro": 0.0,
+   "pct_auto_doppione": 0.5846153846153846,
+   "pct_aperti": 0.16307692307692306,
+   "pct_incidente": 0.0,
+   "pct_falso_positivo": 0.0,
+   "pct_chiusi_in_blocco": 0.2523076923076923,
+   "alert_azione_reale": 82,
+   "pct_azione_reale": 0.2523076923076923,
+   "pct_autorisolti": 0.0,
+   "rientri_misurati": 0,
+   "rientro_p50_h": null,
+   "rientro_p75_h": null,
+   "rientro_p90_h": null,
+   "rientro_p95_h": null,
+   "mtta_mediana_h": 673.2252075069443,
+   "mttr_mediana_h": 687.2518908875,
+   "pct_fuori_sla_presa_in_carico": 1.0,
+   "asset_oltre_3_episodi": 0,
+   "max_episodi_stesso_asset": 1,
+   "alert_doppioni_contemporanei": 0,
+   "alert_su_pc_non_visti_24h": "",
+   "decisioni_umane": 82,
+   "alert_da_decidere_a_mano": 135,
+   "rapporto_segnale_rumore": 0.2523076923076923,
+   "costo_operativo_alert": 135,
+   "note_classi": "azione 82",
+   "_ore": {
+    "0": 31,
+    "1": 1,
+    "2": 17,
+    "3": 6,
+    "4": 6,
+    "5": 24,
+    "6": 34,
+    "10": 2,
+    "11": 11,
+    "12": 25,
+    "14": 18,
+    "15": 54,
+    "16": 12,
+    "17": 18,
+    "18": 12,
+    "19": 11,
+    "20": 1,
+    "22": 14,
+    "23": 28
+   },
+   "_giorni": {
+    "lun": 1,
+    "mar": 19,
+    "mer": 97,
+    "gio": 99,
+    "ven": 105,
+    "sab": 3,
+    "dom": 1
+   },
+   "_top_asset": [
+    [
+     "CVE-2026-57092",
+     1
+    ],
+    [
+     "CVE-2026-49172",
+     1
+    ],
+    [
+     "CVE-2026-56188",
+     1
+    ],
+    [
+     "CVE-2026-50447",
+     1
+    ],
+    [
+     "CVE-2026-56190",
+     1
+    ],
+    [
+     "CVE-2026-42990",
+     1
+    ],
+    [
+     "CVE-2026-54990",
+     1
+    ],
+    [
+     "CVE-2026-50380",
+     1
+    ],
+    [
+     "CVE-2026-49798",
+     1
+    ],
+    [
+     "CVE-2026-15765",
+     1
+    ]
+   ],
+   "_per_giorno": {
+    "2026-10-01": 96,
+    "2026-10-02": 5,
+    "2026-10-03": 1,
+    "2026-10-06": 1,
+    "2026-10-07": 7,
+    "2026-10-09": 12,
+    "2026-10-14": 29,
+    "2026-10-16": 1,
+    "2026-10-21": 6,
+    "2026-10-22": 1,
+    "2026-10-23": 29,
+    "2026-10-25": 1,
+    "2026-10-27": 3,
+    "2026-10-28": 4,
+    "2026-10-30": 10,
+    "2026-10-31": 2,
+    "2026-11-02": 1,
+    "2026-11-04": 26,
+    "2026-11-06": 5,
+    "2026-11-10": 14,
+    "2026-11-11": 1,
+    "2026-11-13": 4,
+    "2026-11-18": 6,
+    "2026-11-20": 9,
+    "2026-11-24": 1,
+    "2026-11-25": 1,
+    "2026-12-09": 17,
+    "2026-12-10": 2,
+    "2026-12-11": 30
+   }
+  },
+  {
+   "regola": "software_nuovo",
+   "sorgente": "Inventario software (conformità)",
+   "regola_testo": "Inventario software: programma mai visto prima, senza decisione nel catalogo => alert",
+   "gravita_prevalente": "Attenzione",
+   "gravita": "Attenzione 59",
+   "alert_totali": 59,
+   "primo_alert": "2026-11-08",
+   "ultimo_alert": "2026-12-14",
+   "giorni_osservati": 35.7,
+   "alert_giorno_media": 1.6535992659070884,
+   "alert_giorno_picco": 30,
+   "giorno_picco": "2026-11-13",
+   "giorni_con_alert": 15,
+   "asset_distinti": 59,
+   "quota_top10pct_asset": 0.1016949152542373,
+   "ora_picco": 9,
+   "giorno_settimana_picco": "ven",
+   "quota_lunedi": 0.05084745762711865,
+   "quota_fuori_orario": 0.3728813559322034,
+   "pct_chiusi_operatore": 0.7796610169491526,
+   "pct_chiusi_ai": 0.11864406779661017,
+   "pct_chiusi_auto": 0.0,
+   "pct_auto_rientro": 0.0,
+   "pct_auto_doppione": 0.0,
+   "pct_aperti": 0.1016949152542373,
+   "pct_incidente": 0.0,
+   "pct_falso_positivo": 0.01694915254237288,
+   "pct_chiusi_in_blocco": 0.7627118644067796,
+   "alert_azione_reale": 0,
+   "pct_azione_reale": 0.0,
+   "pct_autorisolti": 0.11864406779661017,
+   "rientri_misurati": 0,
+   "rientro_p50_h": null,
+   "rientro_p75_h": null,
+   "rientro_p90_h": null,
+   "rientro_p95_h": null,
+   "mtta_mediana_h": 60.851528555555554,
+   "mttr_mediana_h": 60.85152295777778,
+   "pct_fuori_sla_presa_in_carico": 0.8983050847457628,
+   "asset_oltre_3_episodi": 0,
+   "max_episodi_stesso_asset": 1,
+   "alert_doppioni_contemporanei": 0,
+   "alert_su_pc_non_visti_24h": "",
+   "decisioni_umane": 53,
+   "alert_da_decidere_a_mano": 59,
+   "rapporto_segnale_rumore": 0.0,
+   "costo_operativo_alert": 59,
+   "note_classi": "atteso_normale 46; chiusura_ai 7",
+   "_ore": {
+    "6": 13,
+    "9": 30,
+    "13": 6,
+    "14": 1,
+    "23": 9
+   },
+   "_giorni": {
+    "lun": 3,
+    "mar": 2,
+    "mer": 6,
+    "gio": 4,
+    "ven": 33,
+    "dom": 11
+   },
+   "_top_asset": [
+    [
+     "microsoft|ms-resource://onedrive/resources/photosdisplayname",
+     1
+    ],
+    [
+     "microsoft|foto",
+     1
+    ],
+    [
+     "oracle|jre bundled",
+     1
+    ],
+    [
+     "nmap|nmap",
+     1
+    ],
+    [
+     "infocamere|infocamere lettura dispositivo-1.3.10",
+     1
+    ],
+    [
+     "keyv|keyv",
+     1
+    ],
+    [
+     "flat-cache|flat-cache",
+     1
+    ],
+    [
+     "file-entry-cache|file-entry-cache",
+     1
+    ],
+    [
+     "cacheable-request|cacheable-request",
+     1
+    ],
+    [
+     "microsoft|sql server 2025",
+     1
+    ]
+   ],
+   "_per_giorno": {
+    "2026-11-08": 9,
+    "2026-11-09": 1,
+    "2026-11-11": 3,
+    "2026-11-12": 2,
+    "2026-11-13": 30,
+    "2026-11-15": 1,
+    "2026-11-17": 1,
+    "2026-11-18": 1,
+    "2026-11-19": 2,
+    "2026-11-20": 1,
+    "2026-11-22": 1,
+    "2026-11-24": 1,
+    "2026-12-04": 2,
+    "2026-12-09": 2,
+    "2026-12-14": 2
+   }
+  },
+  {
+   "regola": "watchguard_alert_candidate:watchguard_epdr_critical_risk",
+   "sorgente": "Casella report fornitori (mail)",
+   "regola_testo": "WatchGuard parser-generated anti-noise alert candidate",
+   "gravita_prevalente": "Alta",
+   "gravita": "Alta 55",
+   "alert_totali": 55,
+   "primo_alert": "2026-10-01",
+   "ultimo_alert": "2026-12-11",
+   "giorni_osservati": 74.1,
+   "alert_giorno_media": 0.7417443902598521,
+   "alert_giorno_picco": 19,
+   "giorno_picco": "2026-10-01",
+   "giorni_con_alert": 32,
+   "asset_distinti": 0,
+   "quota_top10pct_asset": 1.0,
+   "ora_picco": 8,
+   "giorno_settimana_picco": "gio",
+   "quota_lunedi": 0.21818181818181817,
+   "quota_fuori_orario": 0.14545454545454545,
+   "pct_chiusi_operatore": 0.03636363636363636,
+   "pct_chiusi_ai": 0.9454545454545454,
+   "pct_chiusi_auto": 0.0,
+   "pct_auto_rientro": 0.0,
+   "pct_auto_doppione": 0.0,
+   "pct_aperti": 0.01818181818181818,
+   "pct_incidente": 0.0,
+   "pct_falso_positivo": 0.8181818181818182,
+   "pct_chiusi_in_blocco": 0.7090909090909091,
+   "alert_azione_reale": 0,
+   "pct_azione_reale": 0.0,
+   "pct_autorisolti": 0.9272727272727272,
+   "rientri_misurati": 0,
+   "rientro_p50_h": null,
+   "rientro_p75_h": null,
+   "rientro_p90_h": null,
+   "rientro_p95_h": null,
+   "mtta_mediana_h": 600.1591449897222,
+   "mttr_mediana_h": 600.1591407709723,
+   "pct_fuori_sla_presa_in_carico": 0.8181818181818182,
+   "asset_oltre_3_episodi": 0,
+   "max_episodi_stesso_asset": 0,
+   "alert_doppioni_contemporanei": 0,
+   "alert_su_pc_non_visti_24h": "",
+   "decisioni_umane": 54,
+   "alert_da_decidere_a_mano": 55,
+   "rapporto_segnale_rumore": 0.0,
+   "costo_operativo_alert": 55,
+   "note_classi": "chiusura_ai 52; rumore_usb 2",
+   "_ore": {
+    "8": 23,
+    "9": 10,
+    "10": 1,
+    "12": 4,
+    "14": 2,
+    "15": 2,
+    "16": 7,
+    "17": 6
+   },
+   "_giorni": {
+    "lun": 12,
+    "mar": 7,
+    "mer": 2,
+    "gio": 22,
+    "ven": 4,
+    "sab": 4,
+    "dom": 4
+   },
+   "_top_asset": [
+    [
+     "—",
+     55
+    ]
+   ],
+   "_per_giorno": {
+    "2026-10-01": 19,
+    "2026-10-03": 1,
+    "2026-10-05": 2,
+    "2026-10-06": 1,
+    "2026-10-09": 1,
+    "2026-10-12": 3,
+    "2026-10-13": 1,
+    "2026-10-14": 1,
+    "2026-10-15": 1,
+    "2026-10-16": 1,
+    "2026-10-19": 3,
+    "2026-10-20": 1,
+    "2026-10-24": 1,
+    "2026-10-25": 1,
+    "2026-10-28": 1,
+    "2026-10-29": 1,
+    "2026-11-01": 1,
+    "2026-11-02": 1,
+    "2026-11-03": 1,
+    "2026-11-07": 1,
+    "2026-11-08": 1,
+    "2026-11-09": 1,
+    "2026-11-10": 1,
+    "2026-11-13": 1,
+    "2026-11-16": 1,
+    "2026-11-17": 1,
+    "2026-11-19": 1,
+    "2026-11-21": 1,
+    "2026-11-23": 1,
+    "2026-11-24": 1,
+    "2026-11-29": 1,
+    "2026-12-11": 1
+   }
+  },
+  {
+   "regola": "entra_accesso:protocollo",
+   "sorgente": "Microsoft Entra ID (Graph)",
+   "regola_testo": "Entra ID: accesso sospetto (falliti a raffica, Paese non ammesso, protocollo vecchio) => alert",
+   "gravita_prevalente": "Media",
+   "gravita": "Media 53",
+   "alert_totali": 53,
+   "primo_alert": "2026-10-20",
+   "ultimo_alert": "2026-12-14",
+   "giorni_osservati": 54.9,
+   "alert_giorno_media": 0.9659358881644416,
+   "alert_giorno_picco": 1,
+   "giorno_picco": "2026-10-20",
+   "giorni_con_alert": 53,
+   "asset_distinti": 1,
+   "quota_top10pct_asset": 1.0,
+   "ora_picco": 7,
+   "giorno_settimana_picco": "mer",
+   "quota_lunedi": 0.11320754716981132,
+   "quota_fuori_orario": 0.8113207547169812,
+   "pct_chiusi_operatore": 0.49056603773584906,
+   "pct_chiusi_ai": 0.0,
+   "pct_chiusi_auto": 0.0,
+   "pct_auto_rientro": 0.0,
+   "pct_auto_doppione": 0.0,
+   "pct_aperti": 0.5094339622641509,
+   "pct_incidente": 0.0,
+   "pct_falso_positivo": 0.0,
+   "pct_chiusi_in_blocco": 0.49056603773584906,
+   "alert_azione_reale": 0,
+   "pct_azione_reale": 0.0,
+   "pct_autorisolti": 0.0,
+   "rientri_misurati": 0,
+   "rientro_p50_h": null,
+   "rientro_p75_h": null,
+   "rientro_p90_h": null,
+   "rientro_p95_h": null,
+   "mtta_mediana_h": 305.0189020929167,
+   "mttr_mediana_h": 305.0188990940278,
+   "pct_fuori_sla_presa_in_carico": 0.9622641509433962,
+   "asset_oltre_3_episodi": 1,
+   "max_episodi_stesso_asset": 53,
+   "alert_doppioni_contemporanei": 51,
+   "alert_su_pc_non_visti_24h": "",
+   "decisioni_umane": 26,
+   "alert_da_decidere_a_mano": 53,
+   "rapporto_segnale_rumore": 0.0,
+   "costo_operativo_alert": 53,
+   "note_classi": "atteso_normale 26",
+   "_ore": {
+    "0": 4,
+    "1": 1,
+    "2": 2,
+    "5": 2,
+    "6": 4,
+    "7": 9,
+    "8": 3,
+    "9": 3,
+    "10": 3,
+    "11": 4,
+    "13": 1,
+    "15": 1,
+    "16": 1,
+    "17": 3,
+    "18": 2,
+    "19": 3,
+    "21": 2,
+    "22": 4,
+    "23": 1
+   },
+   "_giorni": {
+    "lun": 6,
+    "mar": 7,
+    "mer": 8,
+    "gio": 8,
+    "ven": 8,
+    "sab": 8,
+    "dom": 8
+   },
+   "_top_asset": [
+    [
+     "U-86465cc2",
+     53
+    ]
+   ],
+   "_per_giorno": {
+    "2026-10-20": 1,
+    "2026-10-21": 1,
+    "2026-10-22": 1,
+    "2026-10-23": 1,
+    "2026-10-24": 1,
+    "2026-10-25": 1,
+    "2026-10-26": 1,
+    "2026-10-28": 1,
+    "2026-10-29": 1,
+    "2026-10-30": 1,
+    "2026-10-31": 1,
+    "2026-11-01": 1,
+    "2026-11-02": 1,
+    "2026-11-03": 1,
+    "2026-11-04": 1,
+    "2026-11-05": 1,
+    "2026-11-06": 1,
+    "2026-11-07": 1,
+    "2026-11-08": 1,
+    "2026-11-09": 1,
+    "2026-11-10": 1,
+    "2026-11-11": 1,
+    "2026-11-12": 1,
+    "2026-11-13": 1,
+    "2026-11-14": 1,
+    "2026-11-15": 1,
+    "2026-11-17": 1,
+    "2026-11-18": 1,
+    "2026-11-19": 1,
+    "2026-11-20": 1,
+    "2026-11-21": 1,
+    "2026-11-22": 1,
+    "2026-11-23": 1,
+    "2026-11-24": 1,
+    "2026-11-25": 1,
+    "2026-11-26": 1,
+    "2026-11-27": 1,
+    "2026-11-28": 1,
+    "2026-11-29": 1,
+    "2026-11-30": 1,
+    "2026-12-01": 1,
+    "2026-12-02": 1,
+    "2026-12-03": 1,
+    "2026-12-04": 1,
+    "2026-12-05": 1,
+    "2026-12-06": 1,
+    "2026-12-08": 1,
+    "2026-12-09": 1,
+    "2026-12-10": 1,
+    "2026-12-11": 1,
+    "2026-12-12": 1,
+    "2026-12-13": 1,
+    "2026-12-14": 1
+   }
+  },
+  {
+   "regola": "pc_ciclo_vita:epdr_ko",
+   "sorgente": "Ciclo di vita dei PC",
+   "regola_testo": "Ciclo di vita PC: epdr_ko => alert",
+   "gravita_prevalente": "Alta",
+   "gravita": "Alta 51",
+   "alert_totali": 51,
+   "primo_alert": "2026-12-09",
+   "ultimo_alert": "2026-12-14",
+   "giorni_osservati": 5.3,
+   "alert_giorno_media": 9.712116922909674,
+   "alert_giorno_picco": 34,
+   "giorno_picco": "2026-12-14",
+   "giorni_con_alert": 3,
+   "asset_distinti": 51,
+   "quota_top10pct_asset": 0.09803921568627451,
+   "ora_picco": 13,
+   "giorno_settimana_picco": "lun",
+   "quota_lunedi": 0.6666666666666666,
+   "quota_fuori_orario": 0.0196078431372549,
+   "pct_chiusi_operatore": 0.0,
+   "pct_chiusi_ai": 0.0,
+   "pct_chiusi_auto": 0.0392156862745098,
+   "pct_auto_rientro": 0.0392156862745098,
+   "pct_auto_doppione": 0.0,
+   "pct_aperti": 0.9607843137254902,
+   "pct_incidente": 0.0,
+   "pct_falso_positivo": 0.0,
+   "pct_chiusi_in_blocco": 0.0,
+   "alert_azione_reale": 0,
+   "pct_azione_reale": 0.0,
+   "pct_autorisolti": 0.0392156862745098,
+   "rientri_misurati": 2,
+   "rientro_p50_h": 48.49965087138889,
+   "rientro_p75_h": 49.75024182375,
+   "rientro_p90_h": 50.50059639516667,
+   "rientro_p95_h": 50.75071458563889,
+   "mtta_mediana_h": null,
+   "mttr_mediana_h": 48.49965087138889,
+   "pct_fuori_sla_presa_in_carico": 0.3333333333333333,
+   "asset_oltre_3_episodi": 0,
+   "max_episodi_stesso_asset": 1,
+   "alert_doppioni_contemporanei": 0,
+   "alert_su_pc_non_visti_24h": 2,
+   "decisioni_umane": 0,
+   "alert_da_decidere_a_mano": 49,
+   "rapporto_segnale_rumore": 0.0,
+   "costo_operativo_alert": 49,
+   "note_classi": "",
+   "_ore": {
+    "7": 1,
+    "9": 15,
+    "10": 1,
+    "13": 34
+   },
+   "_giorni": {
+    "lun": 34,
+    "mer": 16,
+    "sab": 1
+   },
+   "_top_asset": [
+    [
+     "PCAAMMANNATI",
+     1
+    ],
+    [
+     "PCMPARDOSSI",
+     1
+    ],
+    [
+     "PCPARRINI",
+     1
+    ],
+    [
+     "PCLOGSYS",
+     1
+    ],
+    [
+     "102016_prismo",
+     1
+    ],
+    [
+     "Z4PRISMO2",
+     1
+    ],
+    [
+     "PCBERRETTA",
+     1
+    ],
+    [
+     "PCMANGIOLINI",
+     1
+    ],
+    [
+     "PCSALAAMM",
+     1
+    ],
+    [
+     "pcsalametrologica",
+     1
+    ]
+   ],
+   "_per_giorno": {
+    "2026-12-09": 16,
+    "2026-12-12": 1,
+    "2026-12-14": 34
+   }
+  },
+  {
+   "regola": "entra_audit:ApplicationManagement",
+   "sorgente": "Microsoft Entra ID (Graph)",
+   "regola_testo": "Entra ID: attività amministrativa sorvegliata => alert",
+   "gravita_prevalente": "Media",
+   "gravita": "Media 37",
+   "alert_totali": 37,
+   "primo_alert": "2026-10-20",
+   "ultimo_alert": "2026-12-11",
+   "giorni_osservati": 55.1,
+   "alert_giorno_media": 0.6720711649452601,
+   "alert_giorno_picco": 19,
+   "giorno_picco": "2026-10-20",
+   "giorni_con_alert": 5,
+   "asset_distinti": 6,
+   "quota_top10pct_asset": 0.4864864864864865,
+   "ora_picco": 15,
+   "giorno_settimana_picco": "mar",
+   "quota_lunedi": 0.0,
+   "quota_fuori_orario": 0.0,
+   "pct_chiusi_operatore": 0.5135135135135135,
+   "pct_chiusi_ai": 0.35135135135135137,
+   "pct_chiusi_auto": 0.0,
+   "pct_auto_rientro": 0.0,
+   "pct_auto_doppione": 0.0,
+   "pct_aperti": 0.13513513513513514,
+   "pct_incidente": 0.0,
+   "pct_falso_positivo": 0.0,
+   "pct_chiusi_in_blocco": 0.5135135135135135,
+   "alert_azione_reale": 0,
+   "pct_azione_reale": 0.0,
+   "pct_autorisolti": 0.35135135135135137,
+   "rientri_misurati": 0,
+   "rientro_p50_h": null,
+   "rientro_p75_h": null,
+   "rientro_p90_h": null,
+   "rientro_p95_h": null,
+   "mtta_mediana_h": 631.0411148334722,
+   "mttr_mediana_h": 631.0411020480556,
+   "pct_fuori_sla_presa_in_carico": 0.6756756756756757,
+   "asset_oltre_3_episodi": 4,
+   "max_episodi_stesso_asset": 18,
+   "alert_doppioni_contemporanei": 28,
+   "alert_su_pc_non_visti_24h": "",
+   "decisioni_umane": 32,
+   "alert_da_decidere_a_mano": 37,
+   "rapporto_segnale_rumore": 0.0,
+   "costo_operativo_alert": 37,
+   "note_classi": "atteso_normale 19; chiusura_ai 13",
+   "_ore": {
+    "9": 2,
+    "11": 4,
+    "12": 8,
+    "15": 13,
+    "16": 8,
+    "17": 2
+   },
+   "_giorni": {
+    "mar": 19,
+    "mer": 10,
+    "gio": 6,
+    "ven": 2
+   },
+   "_top_asset": [
+    [
+     "U-c8cd2f87",
+     18
+    ],
+    [
+     "U-072aa879",
+     8
+    ],
+    [
+     "U-6abf7f32",
+     4
+    ],
+    [
+     "U-581f1fdf",
+     4
+    ],
+    [
+     "U-5057df21",
+     2
+    ],
+    [
+     "U-dd80253a",
+     1
+    ]
+   ],
+   "_per_giorno": {
+    "2026-10-20": 19,
+    "2026-12-02": 4,
+    "2026-12-09": 6,
+    "2026-12-10": 6,
+    "2026-12-11": 2
+   }
+  },
+  {
+   "regola": "pc_ciclo_vita:sistema_fuori",
+   "sorgente": "Ciclo di vita dei PC",
+   "regola_testo": "Ciclo di vita PC: sistema_fuori => alert",
+   "gravita_prevalente": "Alta",
+   "gravita": "Alta 32",
+   "alert_totali": 32,
+   "primo_alert": "2026-12-04",
+   "ultimo_alert": "2026-12-11",
+   "giorni_osservati": 10.3,
+   "alert_giorno_media": 3.1216140779940122,
+   "alert_giorno_picco": 31,
+   "giorno_picco": "2026-12-04",
+   "giorni_con_alert": 2,
+   "asset_distinti": 32,
+   "quota_top10pct_asset": 0.09375,
+   "ora_picco": 9,
+   "giorno_settimana_picco": "ven",
+   "quota_lunedi": 0.0,
+   "quota_fuori_orario": 0.03125,
+   "pct_chiusi_operatore": 0.0,
+   "pct_chiusi_ai": 0.0,
+   "pct_chiusi_auto": 0.0,
+   "pct_auto_rientro": 0.0,
+   "pct_auto_doppione": 0.0,
+   "pct_aperti": 1.0,
+   "pct_incidente": 0.0,
+   "pct_falso_positivo": 0.0,
+   "pct_chiusi_in_blocco": 0.0,
+   "alert_azione_reale": 0,
+   "pct_azione_reale": 0.0,
+   "pct_autorisolti": 0.0,
+   "rientri_misurati": 0,
+   "rientro_p50_h": null,
+   "rientro_p75_h": null,
+   "rientro_p90_h": null,
+   "rientro_p95_h": null,
+   "mtta_mediana_h": null,
+   "mttr_mediana_h": null,
+   "pct_fuori_sla_presa_in_carico": 1.0,
+   "asset_oltre_3_episodi": 0,
+   "max_episodi_stesso_asset": 1,
+   "alert_doppioni_contemporanei": 0,
+   "alert_su_pc_non_visti_24h": 0,
+   "decisioni_umane": 0,
+   "alert_da_decidere_a_mano": 32,
+   "rapporto_segnale_rumore": 0.0,
+   "costo_operativo_alert": 32,
+   "note_classi": "",
+   "_ore": {
+    "7": 1,
+    "9": 31
+   },
+   "_giorni": {
+    "ven": 32
+   },
+   "_top_asset": [
+    [
+     "PCLBOVA",
+     1
+    ],
+    [
+     "PCPARRINI",
+     1
+    ],
+    [
+     "TOTEM-CNC2",
+     1
+    ],
+    [
+     "PCATEGHINI",
+     1
+    ],
+    [
+     "PCBERRETTA",
+     1
+    ],
+    [
+     "NEW-PC-B",
+     1
+    ],
+    [
+     "PCAGGIUSTAGGIO",
+     1
+    ],
+    [
+     "PCMBATTINI",
+     1
+    ],
+    [
+     "PCPDIMAIO",
+     1
+    ],
+    [
+     "pcsalametrologica",
+     1
+    ]
+   ],
+   "_per_giorno": {
+    "2026-12-04": 31,
+    "2026-12-11": 1
+   }
+  },
+  {
+   "regola": "pc_ciclo_vita:senza_chiave",
+   "sorgente": "Ciclo di vita dei PC",
+   "regola_testo": "Ciclo di vita PC: senza_chiave => alert",
+   "gravita_prevalente": "Alta",
+   "gravita": "Alta 28",
+   "alert_totali": 28,
+   "primo_alert": "2026-12-09",
+   "ultimo_alert": "2026-12-09",
+   "giorni_osservati": 4.9,
+   "alert_giorno_media": 5.742234695913195,
+   "alert_giorno_picco": 28,
+   "giorno_picco": "2026-12-09",
+   "giorni_con_alert": 1,
+   "asset_distinti": 28,
+   "quota_top10pct_asset": 0.10714285714285714,
+   "ora_picco": 18,
+   "giorno_settimana_picco": "mer",
+   "quota_lunedi": 0.0,
+   "quota_fuori_orario": 1.0,
+   "pct_chiusi_operatore": 0.0,
+   "pct_chiusi_ai": 0.0,
+   "pct_chiusi_auto": 0.0,
+   "pct_auto_rientro": 0.0,
+   "pct_auto_doppione": 0.0,
+   "pct_aperti": 1.0,
+   "pct_incidente": 0.0,
+   "pct_falso_positivo": 0.0,
+   "pct_chiusi_in_blocco": 0.0,
+   "alert_azione_reale": 0,
+   "pct_azione_reale": 0.0,
+   "pct_autorisolti": 0.0,
+   "rientri_misurati": 0,
+   "rientro_p50_h": null,
+   "rientro_p75_h": null,
+   "rientro_p90_h": null,
+   "rientro_p95_h": null,
+   "mtta_mediana_h": null,
+   "mttr_mediana_h": null,
+   "pct_fuori_sla_presa_in_carico": 1.0,
+   "asset_oltre_3_episodi": 0,
+   "max_episodi_stesso_asset": 1,
+   "alert_doppioni_contemporanei": 0,
+   "alert_su_pc_non_visti_24h": 1,
+   "decisioni_umane": 0,
+   "alert_da_decidere_a_mano": 28,
+   "rapporto_segnale_rumore": 0.0,
+   "costo_operativo_alert": 28,
+   "note_classi": "",
+   "_ore": {
+    "18": 28
+   },
+   "_giorni": {
+    "mer": 28
+   },
+   "_top_asset": [
+    [
+     "PCATEGHINI",
+     1
+    ],
+    [
+     "PCBERRETTA",
+     1
+    ],
+    [
+     "PCGCELLAI",
+     1
+    ],
+    [
+     "PCISIMONCINI",
+     1
+    ],
+    [
+     "PCJNOVELLI",
+     1
+    ],
+    [
+     "PCLMANFREDA",
+     1
+    ],
+    [
+     "PCMANGIOLINI",
+     1
+    ],
+    [
+     "PCPIWEB",
+     1
+    ],
+    [
+     "PCSDIROSA",
+     1
+    ],
+    [
+     "PCSGENTILE",
+     1
+    ]
+   ],
+   "_per_giorno": {
+    "2026-12-09": 28
+   }
+  },
+  {
+   "regola": "entra_audit:UserManagement",
+   "sorgente": "Microsoft Entra ID (Graph)",
+   "regola_testo": "Entra ID: attività amministrativa sorvegliata => alert",
+   "gravita_prevalente": "Media",
+   "gravita": "Media 24",
+   "alert_totali": 24,
+   "primo_alert": "2026-10-20",
+   "ultimo_alert": "2026-12-02",
+   "giorni_osservati": 55.1,
+   "alert_giorno_media": 0.4359378105191416,
+   "alert_giorno_picco": 13,
+   "giorno_picco": "2026-10-20",
+   "giorni_con_alert": 6,
+   "asset_distinti": 11,
+   "quota_top10pct_asset": 0.4166666666666667,
+   "ora_picco": 15,
+   "giorno_settimana_picco": "mar",
+   "quota_lunedi": 0.0,
+   "quota_fuori_orario": 0.20833333333333334,
+   "pct_chiusi_operatore": 0.9166666666666666,
+   "pct_chiusi_ai": 0.041666666666666664,
+   "pct_chiusi_auto": 0.0,
+   "pct_auto_rientro": 0.0,
+   "pct_auto_doppione": 0.0,
+   "pct_aperti": 0.041666666666666664,
+   "pct_incidente": 0.0,
+   "pct_falso_positivo": 0.0,
+   "pct_chiusi_in_blocco": 0.9166666666666666,
+   "alert_azione_reale": 0,
+   "pct_azione_reale": 0.0,
+   "pct_autorisolti": 0.041666666666666664,
+   "rientri_misurati": 0,
+   "rientro_p50_h": null,
+   "rientro_p75_h": null,
+   "rientro_p90_h": null,
+   "rientro_p95_h": null,
+   "mtta_mediana_h": 632.348024283611,
+   "mttr_mediana_h": 632.348020988889,
+   "pct_fuori_sla_presa_in_carico": 0.9583333333333334,
+   "asset_oltre_3_episodi": 1,
+   "max_episodi_stesso_asset": 10,
+   "alert_doppioni_contemporanei": 13,
+   "alert_su_pc_non_visti_24h": "",
+   "decisioni_umane": 23,
+   "alert_da_decidere_a_mano": 24,
+   "rapporto_segnale_rumore": 0.0,
+   "costo_operativo_alert": 24,
+   "note_classi": "atteso_normale 22; chiusura_ai 1",
+   "_ore": {
+    "9": 1,
+    "11": 5,
+    "14": 4,
+    "15": 14
+   },
+   "_giorni": {
+    "mar": 16,
+    "mer": 1,
+    "gio": 2,
+    "dom": 5
+   },
+   "_top_asset": [
+    [
+     "U-84b86044",
+     10
+    ],
+    [
+     "U-c4df1824",
+     3
+    ],
+    [
+     "U-031fc963",
+     3
+    ],
+    [
+     "U-03f07daa",
+     1
+    ],
+    [
+     "U-7708b0ea",
+     1
+    ],
+    [
+     "U-34de3c56",
+     1
+    ],
+    [
+     "U-9a28c663",
+     1
+    ],
+    [
+     "U-6b05d694",
+     1
+    ],
+    [
+     "U-d3235e1f",
+     1
+    ],
+    [
+     "U-eceb7f5c",
+     1
+    ]
+   ],
+   "_per_giorno": {
+    "2026-10-20": 13,
+    "2026-10-27": 3,
+    "2026-11-01": 5,
+    "2026-11-05": 1,
+    "2026-11-19": 1,
+    "2026-12-02": 1
+   }
+  },
+  {
+   "regola": "registro_log:interruzione",
+   "sorgente": "Registro accessi (log dei server)",
+   "regola_testo": "Registro accessi: evento importante o interruzione della raccolta => alert",
+   "gravita_prevalente": "Media",
+   "gravita": "Media 21",
+   "alert_totali": 21,
+   "primo_alert": "2026-11-15",
+   "ultimo_alert": "2026-12-14",
+   "giorni_osservati": 28.7,
+   "alert_giorno_media": 0.7327196627497349,
+   "alert_giorno_picco": 5,
+   "giorno_picco": "2026-12-06",
+   "giorni_con_alert": 15,
+   "asset_distinti": 0,
+   "quota_top10pct_asset": 1.0,
+   "ora_picco": 0,
+   "giorno_settimana_picco": "dom",
+   "quota_lunedi": 0.14285714285714285,
+   "quota_fuori_orario": 1.0,
+   "pct_chiusi_operatore": 0.0,
+   "pct_chiusi_ai": 0.0,
+   "pct_chiusi_auto": 0.0,
+   "pct_auto_rientro": 0.0,
+   "pct_auto_doppione": 0.0,
+   "pct_aperti": 1.0,
+   "pct_incidente": 0.0,
+   "pct_falso_positivo": 0.0,
+   "pct_chiusi_in_blocco": 0.0,
+   "alert_azione_reale": 0,
+   "pct_azione_reale": 0.0,
+   "pct_autorisolti": 0.0,
+   "rientri_misurati": 0,
+   "rientro_p50_h": null,
+   "rientro_p75_h": null,
+   "rientro_p90_h": null,
+   "rientro_p95_h": null,
+   "mtta_mediana_h": null,
+   "mttr_mediana_h": null,
+   "pct_fuori_sla_presa_in_carico": 0.9523809523809523,
+   "asset_oltre_3_episodi": 0,
+   "max_episodi_stesso_asset": 0,
+   "alert_doppioni_contemporanei": 0,
+   "alert_su_pc_non_visti_24h": "",
+   "decisioni_umane": 0,
+   "alert_da_decidere_a_mano": 21,
+   "rapporto_segnale_rumore": 0.0,
+   "costo_operativo_alert": 21,
+   "note_classi": "",
+   "_ore": {
+    "0": 18,
+    "23": 3
+   },
+   "_giorni": {
+    "lun": 3,
+    "mar": 3,
+    "mer": 1,
+    "gio": 1,
+    "ven": 5,
+    "dom": 8
+   },
+   "_top_asset": [
+    [
+     "—",
+     21
+    ]
+   ],
+   "_per_giorno": {
+    "2026-11-15": 1,
+    "2026-11-17": 2,
+    "2026-11-20": 1,
+    "2026-11-22": 1,
+    "2026-11-24": 1,
+    "2026-11-27": 1,
+    "2026-11-29": 1,
+    "2026-11-30": 1,
+    "2026-12-02": 1,
+    "2026-12-03": 1,
+    "2026-12-04": 2,
+    "2026-12-06": 5,
+    "2026-12-07": 1,
+    "2026-12-11": 1,
+    "2026-12-14": 1
+   }
+  },
+  {
+   "regola": "registro_log:criteri_dominio",
+   "sorgente": "Registro accessi (log dei server)",
+   "regola_testo": "Registro accessi: evento importante o interruzione della raccolta => alert",
+   "gravita_prevalente": "Alta",
+   "gravita": "Alta 17",
+   "alert_totali": 17,
+   "primo_alert": "2026-12-10",
+   "ultimo_alert": "2026-12-12",
+   "giorni_osservati": 4.6,
+   "alert_giorno_media": 3.6692817246024605,
+   "alert_giorno_picco": 16,
+   "giorno_picco": "2026-12-12",
+   "giorni_con_alert": 2,
+   "asset_distinti": 2,
+   "quota_top10pct_asset": 0.9411764705882353,
+   "ora_picco": 0,
+   "giorno_settimana_picco": "sab",
+   "quota_lunedi": 0.0,
+   "quota_fuori_orario": 1.0,
+   "pct_chiusi_operatore": 0.0,
+   "pct_chiusi_ai": 0.0,
+   "pct_chiusi_auto": 0.0,
+   "pct_auto_rientro": 0.0,
+   "pct_auto_doppione": 0.0,
+   "pct_aperti": 1.0,
+   "pct_incidente": 0.0,
+   "pct_falso_positivo": 0.0,
+   "pct_chiusi_in_blocco": 0.0,
+   "alert_azione_reale": 0,
+   "pct_azione_reale": 0.0,
+   "pct_autorisolti": 0.0,
+   "rientri_misurati": 0,
+   "rientro_p50_h": null,
+   "rientro_p75_h": null,
+   "rientro_p90_h": null,
+   "rientro_p95_h": null,
+   "mtta_mediana_h": null,
+   "mttr_mediana_h": null,
+   "pct_fuori_sla_presa_in_carico": 1.0,
+   "asset_oltre_3_episodi": 1,
+   "max_episodi_stesso_asset": 16,
+   "alert_doppioni_contemporanei": 15,
+   "alert_su_pc_non_visti_24h": "",
+   "decisioni_umane": 0,
+   "alert_da_decidere_a_mano": 17,
+   "rapporto_segnale_rumore": 0.0,
+   "costo_operativo_alert": 17,
+   "note_classi": "",
+   "_ore": {
+    "0": 17
+   },
+   "_giorni": {
+    "gio": 1,
+    "sab": 16
+   },
+   "_top_asset": [
+    [
+     "NOVIPDC.CNOVICROM.LOCAL",
+     16
+    ],
+    [
+     "DC2.CNOVICROM.LOCAL",
+     1
+    ]
+   ],
+   "_per_giorno": {
+    "2026-12-10": 1,
+    "2026-12-12": 16
+   }
+  },
+  {
+   "regola": "watchguard_alert_candidate:watchguard_vpn_many_short_reconnects",
+   "sorgente": "Casella «avviso» (mail)",
+   "regola_testo": "WatchGuard parser-generated anti-noise alert candidate",
+   "gravita_prevalente": "Alta",
+   "gravita": "Alta 15",
+   "alert_totali": 15,
+   "primo_alert": "2026-09-29",
+   "ultimo_alert": "2026-11-22",
+   "giorni_osservati": 76.2,
+   "alert_giorno_media": 0.19689299202766675,
+   "alert_giorno_picco": 6,
+   "giorno_picco": "2026-10-01",
+   "giorni_con_alert": 8,
+   "asset_distinti": 0,
+   "quota_top10pct_asset": 1.0,
+   "ora_picco": 0,
+   "giorno_settimana_picco": "gio",
+   "quota_lunedi": 0.13333333333333333,
+   "quota_fuori_orario": 0.26666666666666666,
+   "pct_chiusi_operatore": 0.06666666666666667,
+   "pct_chiusi_ai": 0.8666666666666667,
+   "pct_chiusi_auto": 0.0,
+   "pct_auto_rientro": 0.0,
+   "pct_auto_doppione": 0.0,
+   "pct_aperti": 0.06666666666666667,
+   "pct_incidente": 0.0,
+   "pct_falso_positivo": 0.8666666666666667,
+   "pct_chiusi_in_blocco": 0.0,
+   "alert_azione_reale": 0,
+   "pct_azione_reale": 0.0,
+   "pct_autorisolti": 0.8666666666666667,
+   "rientri_misurati": 0,
+   "rientro_p50_h": null,
+   "rientro_p75_h": null,
+   "rientro_p90_h": null,
+   "rientro_p95_h": null,
+   "mtta_mediana_h": 717.971885968889,
+   "mttr_mediana_h": 717.9718803650001,
+   "pct_fuori_sla_presa_in_carico": 1.0,
+   "asset_oltre_3_episodi": 0,
+   "max_episodi_stesso_asset": 0,
+   "alert_doppioni_contemporanei": 0,
+   "alert_su_pc_non_visti_24h": "",
+   "decisioni_umane": 14,
+   "alert_da_decidere_a_mano": 15,
+   "rapporto_segnale_rumore": 0.0,
+   "costo_operativo_alert": 15,
+   "note_classi": "chiusura_ai 13; atteso_normale 1",
+   "_ore": {
+    "0": 4,
+    "8": 2,
+    "9": 2,
+    "10": 2,
+    "11": 1,
+    "12": 3,
+    "14": 1
+   },
+   "_giorni": {
+    "lun": 2,
+    "mar": 2,
+    "mer": 2,
+    "gio": 7,
+    "ven": 1,
+    "dom": 1
+   },
+   "_top_asset": [
+    [
+     "—",
+     15
+    ]
+   ],
+   "_per_giorno": {
+    "2026-09-29": 1,
+    "2026-10-01": 6,
+    "2026-10-12": 2,
+    "2026-10-22": 1,
+    "2026-10-27": 1,
+    "2026-10-28": 2,
+    "2026-10-30": 1,
+    "2026-11-22": 1
+   }
+  },
+  {
+   "regola": "rete_sparito_in_orario",
+   "sorgente": "Portale · accessi",
+   "regola_testo": "Portale: Dispositivo sempre acceso sparito in orario di lavoro => alert",
+   "gravita_prevalente": "Attenzione",
+   "gravita": "Attenzione 12",
+   "alert_totali": 12,
+   "primo_alert": "2026-12-09",
+   "ultimo_alert": "2026-12-14",
+   "giorni_osservati": 5.2,
+   "alert_giorno_media": 2.2974167818941074,
+   "alert_giorno_picco": 4,
+   "giorno_picco": "2026-12-09",
+   "giorni_con_alert": 5,
+   "asset_distinti": 0,
+   "quota_top10pct_asset": 1.0,
+   "ora_picco": 9,
+   "giorno_settimana_picco": "mer",
+   "quota_lunedi": 0.16666666666666666,
+   "quota_fuori_orario": 0.08333333333333333,
+   "pct_chiusi_operatore": 0.0,
+   "pct_chiusi_ai": 0.0,
+   "pct_chiusi_auto": 0.0,
+   "pct_auto_rientro": 0.0,
+   "pct_auto_doppione": 0.0,
+   "pct_aperti": 1.0,
+   "pct_incidente": 0.0,
+   "pct_falso_positivo": 0.0,
+   "pct_chiusi_in_blocco": 0.0,
+   "alert_azione_reale": 0,
+   "pct_azione_reale": 0.0,
+   "pct_autorisolti": 0.0,
+   "rientri_misurati": 0,
+   "rientro_p50_h": null,
+   "rientro_p75_h": null,
+   "rientro_p90_h": null,
+   "rientro_p95_h": null,
+   "mtta_mediana_h": null,
+   "mttr_mediana_h": null,
+   "pct_fuori_sla_presa_in_carico": 0.8333333333333334,
+   "asset_oltre_3_episodi": 0,
+   "max_episodi_stesso_asset": 0,
+   "alert_doppioni_contemporanei": 0,
+   "alert_su_pc_non_visti_24h": "",
+   "decisioni_umane": 0,
+   "alert_da_decidere_a_mano": 12,
+   "rapporto_segnale_rumore": 0.0,
+   "costo_operativo_alert": 12,
+   "note_classi": "",
+   "_ore": {
+    "8": 1,
+    "9": 4,
+    "10": 1,
+    "11": 2,
+    "13": 1,
+    "14": 1,
+    "17": 2
+   },
+   "_giorni": {
+    "lun": 2,
+    "mer": 4,
+    "gio": 3,
+    "ven": 2,
+    "sab": 1
+   },
+   "_top_asset": [
+    [
+     "—",
+     12
+    ]
+   ],
+   "_per_giorno": {
+    "2026-12-09": 4,
+    "2026-12-10": 3,
+    "2026-12-11": 2,
+    "2026-12-12": 1,
+    "2026-12-14": 2
+   }
+  },
+  {
+   "regola": "registro_log:account_creato",
+   "sorgente": "Registro accessi (log dei server)",
+   "regola_testo": "Registro accessi: evento importante o interruzione della raccolta => alert",
+   "gravita_prevalente": "Media",
+   "gravita": "Media 10",
+   "alert_totali": 10,
+   "primo_alert": "2026-12-06",
+   "ultimo_alert": "2026-12-12",
+   "giorni_osservati": 8.6,
+   "alert_giorno_media": 1.1576118218948546,
+   "alert_giorno_picco": 4,
+   "giorno_picco": "2026-12-10",
+   "giorni_con_alert": 5,
+   "asset_distinti": 7,
+   "quota_top10pct_asset": 0.3,
+   "ora_picco": 0,
+   "giorno_settimana_picco": "gio",
+   "quota_lunedi": 0.0,
+   "quota_fuori_orario": 1.0,
+   "pct_chiusi_operatore": 0.0,
+   "pct_chiusi_ai": 0.0,
+   "pct_chiusi_auto": 0.0,
+   "pct_auto_rientro": 0.0,
+   "pct_auto_doppione": 0.0,
+   "pct_aperti": 1.0,
+   "pct_incidente": 0.0,
+   "pct_falso_positivo": 0.0,
+   "pct_chiusi_in_blocco": 0.0,
+   "alert_azione_reale": 0,
+   "pct_azione_reale": 0.0,
+   "pct_autorisolti": 0.0,
+   "rientri_misurati": 0,
+   "rientro_p50_h": null,
+   "rientro_p75_h": null,
+   "rientro_p90_h": null,
+   "rientro_p95_h": null,
+   "mtta_mediana_h": null,
+   "mttr_mediana_h": null,
+   "pct_fuori_sla_presa_in_carico": 1.0,
+   "asset_oltre_3_episodi": 0,
+   "max_episodi_stesso_asset": 3,
+   "alert_doppioni_contemporanei": 3,
+   "alert_su_pc_non_visti_24h": "",
+   "decisioni_umane": 0,
+   "alert_da_decidere_a_mano": 10,
+   "rapporto_segnale_rumore": 0.0,
+   "costo_operativo_alert": 10,
+   "note_classi": "",
+   "_ore": {
+    "0": 10
+   },
+   "_giorni": {
+    "mer": 1,
+    "gio": 4,
+    "ven": 2,
+    "sab": 1,
+    "dom": 2
+   },
+   "_top_asset": [
+    [
+     "NOVIPDC.CNOVICROM.LOCAL",
+     3
+    ],
+    [
+     "NOVISRV.CNOVICROM.LOCAL",
+     2
+    ],
+    [
+     "NOVISQL2.CNOVICROM.LOCAL",
+     1
+    ],
+    [
+     "WIN-M9RPPP1K1LF",
+     1
+    ],
+    [
+     "NOVIBDC.CNOVICROM.LOCAL",
+     1
+    ],
+    [
+     "WIN-DH1TMCIMOIO",
+     1
+    ],
+    [
+     "NOVIAD.CNOVICROM.LOCAL",
+     1
+    ]
+   ],
+   "_per_giorno": {
+    "2026-12-06": 2,
+    "2026-12-09": 1,
+    "2026-12-10": 4,
+    "2026-12-11": 2,
+    "2026-12-12": 1
+   }
+  },
+  {
+   "regola": "rete_non_dove_dichiarato",
+   "sorgente": "Portale · accessi",
+   "regola_testo": "Portale: Asset non collegato alla porta dichiarata => alert",
+   "gravita_prevalente": "Info",
+   "gravita": "Info 10",
+   "alert_totali": 10,
+   "primo_alert": "2026-12-07",
+   "ultimo_alert": "2026-12-10",
+   "giorni_osservati": 7.0,
+   "alert_giorno_media": 1.429798330585036,
+   "alert_giorno_picco": 6,
+   "giorno_picco": "2026-12-07",
+   "giorni_con_alert": 3,
+   "asset_distinti": 0,
+   "quota_top10pct_asset": 1.0,
+   "ora_picco": 15,
+   "giorno_settimana_picco": "lun",
+   "quota_lunedi": 0.6,
+   "quota_fuori_orario": 0.1,
+   "pct_chiusi_operatore": 0.0,
+   "pct_chiusi_ai": 0.0,
+   "pct_chiusi_auto": 0.0,
+   "pct_auto_rientro": 0.0,
+   "pct_auto_doppione": 0.0,
+   "pct_aperti": 1.0,
+   "pct_incidente": 0.0,
+   "pct_falso_positivo": 0.0,
+   "pct_chiusi_in_blocco": 0.0,
+   "alert_azione_reale": 0,
+   "pct_azione_reale": 0.0,
+   "pct_autorisolti": 0.0,
+   "rientri_misurati": 0,
+   "rientro_p50_h": null,
+   "rientro_p75_h": null,
+   "rientro_p90_h": null,
+   "rientro_p95_h": null,
+   "mtta_mediana_h": null,
+   "mttr_mediana_h": null,
+   "pct_fuori_sla_presa_in_carico": 1.0,
+   "asset_oltre_3_episodi": 0,
+   "max_episodi_stesso_asset": 0,
+   "alert_doppioni_contemporanei": 0,
+   "alert_su_pc_non_visti_24h": "",
+   "decisioni_umane": 0,
+   "alert_da_decidere_a_mano": 10,
+   "rapporto_segnale_rumore": 0.0,
+   "costo_operativo_alert": 10,
+   "note_classi": "",
+   "_ore": {
+    "6": 1,
+    "8": 1,
+    "12": 1,
+    "14": 1,
+    "15": 6
+   },
+   "_giorni": {
+    "lun": 6,
+    "mer": 3,
+    "gio": 1
+   },
+   "_top_asset": [
+    [
+     "—",
+     10
+    ]
+   ],
+   "_per_giorno": {
+    "2026-12-07": 6,
+    "2026-12-09": 3,
+    "2026-12-10": 1
+   }
+  },
+  {
+   "regola": "rete_vlan_fuori_posto",
+   "sorgente": "Portale · accessi",
+   "regola_testo": "Portale: Dispositivo nella VLAN sbagliata => alert",
+   "gravita_prevalente": "Attenzione",
+   "gravita": "Attenzione 10",
+   "alert_totali": 10,
+   "primo_alert": "2026-12-09",
+   "ultimo_alert": "2026-12-14",
+   "giorni_osservati": 5.0,
+   "alert_giorno_media": 1.9816694080748611,
+   "alert_giorno_picco": 5,
+   "giorno_picco": "2026-12-10",
+   "giorni_con_alert": 4,
+   "asset_distinti": 0,
+   "quota_top10pct_asset": 1.0,
+   "ora_picco": 19,
+   "giorno_settimana_picco": "gio",
+   "quota_lunedi": 0.1,
+   "quota_fuori_orario": 0.6,
+   "pct_chiusi_operatore": 0.0,
+   "pct_chiusi_ai": 0.0,
+   "pct_chiusi_auto": 0.0,
+   "pct_auto_rientro": 0.0,
+   "pct_auto_doppione": 0.0,
+   "pct_aperti": 1.0,
+   "pct_incidente": 0.0,
+   "pct_falso_positivo": 0.0,
+   "pct_chiusi_in_blocco": 0.0,
+   "alert_azione_reale": 0,
+   "pct_azione_reale": 0.0,
+   "pct_autorisolti": 0.0,
+   "rientri_misurati": 0,
+   "rientro_p50_h": null,
+   "rientro_p75_h": null,
+   "rientro_p90_h": null,
+   "rientro_p95_h": null,
+   "mtta_mediana_h": null,
+   "mttr_mediana_h": null,
+   "pct_fuori_sla_presa_in_carico": 0.9,
+   "asset_oltre_3_episodi": 0,
+   "max_episodi_stesso_asset": 0,
+   "alert_doppioni_contemporanei": 0,
+   "alert_su_pc_non_visti_24h": "",
+   "decisioni_umane": 0,
+   "alert_da_decidere_a_mano": 10,
+   "rapporto_segnale_rumore": 0.0,
+   "costo_operativo_alert": 10,
+   "note_classi": "",
+   "_ore": {
+    "6": 3,
+    "10": 1,
+    "14": 1,
+    "15": 2,
+    "19": 3
+   },
+   "_giorni": {
+    "lun": 1,
+    "mer": 3,
+    "gio": 5,
+    "ven": 1
+   },
+   "_top_asset": [
+    [
+     "—",
+     10
+    ]
+   ],
+   "_per_giorno": {
+    "2026-12-09": 3,
+    "2026-12-10": 5,
+    "2026-12-11": 1,
+    "2026-12-14": 1
+   }
+  },
+  {
+   "regola": "watchguard_alert_candidate:watchguard_epdr_unprotected_endpoints",
+   "sorgente": "Casella report fornitori (mail)",
+   "regola_testo": "WatchGuard parser-generated anti-noise alert candidate",
+   "gravita_prevalente": "Alta",
+   "gravita": "Alta 9",
+   "alert_totali": 9,
+   "primo_alert": "2026-10-01",
+   "ultimo_alert": "2026-11-02",
+   "giorni_osservati": 74.1,
+   "alert_giorno_media": 0.12137635338995569,
+   "alert_giorno_picco": 5,
+   "giorno_picco": "2026-10-01",
+   "giorni_con_alert": 5,
+   "asset_distinti": 0,
+   "quota_top10pct_asset": 1.0,
+   "ora_picco": 8,
+   "giorno_settimana_picco": "gio",
+   "quota_lunedi": 0.1111111111111111,
+   "quota_fuori_orario": 0.2222222222222222,
+   "pct_chiusi_operatore": 0.0,
+   "pct_chiusi_ai": 1.0,
+   "pct_chiusi_auto": 0.0,
+   "pct_auto_rientro": 0.0,
+   "pct_auto_doppione": 0.0,
+   "pct_aperti": 0.0,
+   "pct_incidente": 0.0,
+   "pct_falso_positivo": 1.0,
+   "pct_chiusi_in_blocco": 0.0,
+   "alert_azione_reale": 0,
+   "pct_azione_reale": 0.0,
+   "pct_autorisolti": 1.0,
+   "rientri_misurati": 0,
+   "rientro_p50_h": null,
+   "rientro_p75_h": null,
+   "rientro_p90_h": null,
+   "rientro_p95_h": null,
+   "mtta_mediana_h": 823.1419507802779,
+   "mttr_mediana_h": 823.1419423966668,
+   "pct_fuori_sla_presa_in_carico": 1.0,
+   "asset_oltre_3_episodi": 0,
+   "max_episodi_stesso_asset": 0,
+   "alert_doppioni_contemporanei": 0,
+   "alert_su_pc_non_visti_24h": "",
+   "decisioni_umane": 9,
+   "alert_da_decidere_a_mano": 9,
+   "rapporto_segnale_rumore": 0.0,
+   "costo_operativo_alert": 9,
+   "note_classi": "chiusura_ai 9",
+   "_ore": {
+    "8": 3,
+    "9": 1,
+    "12": 2,
+    "16": 1,
+    "17": 2
+   },
+   "_giorni": {
+    "lun": 1,
+    "mer": 1,
+    "gio": 5,
+    "sab": 1,
+    "dom": 1
+   },
+   "_top_asset": [
+    [
+     "—",
+     9
+    ]
+   ],
+   "_per_giorno": {
+    "2026-10-01": 5,
+    "2026-10-03": 1,
+    "2026-10-28": 1,
+    "2026-11-01": 1,
+    "2026-11-02": 1
+   }
+  },
+  {
+   "regola": "watchguard_alert_candidate:watchguard_epdr_malware_detected",
+   "sorgente": "Casella report fornitori (mail)",
+   "regola_testo": "WatchGuard parser-generated anti-noise alert candidate",
+   "gravita_prevalente": "Alta",
+   "gravita": "Alta 9",
+   "alert_totali": 9,
+   "primo_alert": "2026-10-01",
+   "ultimo_alert": "2026-11-23",
+   "giorni_osservati": 74.0,
+   "alert_giorno_media": 0.12163336905304852,
+   "alert_giorno_picco": 3,
+   "giorno_picco": "2026-10-01",
+   "giorni_con_alert": 7,
+   "asset_distinti": 0,
+   "quota_top10pct_asset": 1.0,
+   "ora_picco": 8,
+   "giorno_settimana_picco": "lun",
+   "quota_lunedi": 0.4444444444444444,
+   "quota_fuori_orario": 0.0,
+   "pct_chiusi_operatore": 0.8888888888888888,
+   "pct_chiusi_ai": 0.0,
+   "pct_chiusi_auto": 0.0,
+   "pct_auto_rientro": 0.0,
+   "pct_auto_doppione": 0.0,
+   "pct_aperti": 0.1111111111111111,
+   "pct_incidente": 0.0,
+   "pct_falso_positivo": 0.0,
+   "pct_chiusi_in_blocco": 0.8888888888888888,
+   "alert_azione_reale": 0,
+   "pct_azione_reale": 0.0,
+   "pct_autorisolti": 0.0,
+   "rientri_misurati": 0,
+   "rientro_p50_h": null,
+   "rientro_p75_h": null,
+   "rientro_p90_h": null,
+   "rientro_p95_h": null,
+   "mtta_mediana_h": 902.119536455,
+   "mttr_mediana_h": 902.1195341902777,
+   "pct_fuori_sla_presa_in_carico": 1.0,
+   "asset_oltre_3_episodi": 0,
+   "max_episodi_stesso_asset": 0,
+   "alert_doppioni_contemporanei": 0,
+   "alert_su_pc_non_visti_24h": "",
+   "decisioni_umane": 8,
+   "alert_da_decidere_a_mano": 9,
+   "rapporto_segnale_rumore": 0.0,
+   "costo_operativo_alert": 9,
+   "note_classi": "rumore_usb 8",
+   "_ore": {
+    "8": 3,
+    "9": 2,
+    "10": 1,
+    "16": 1,
+    "17": 2
+   },
+   "_giorni": {
+    "lun": 4,
+    "mar": 1,
+    "gio": 3,
+    "ven": 1
+   },
+   "_top_asset": [
+    [
+     "—",
+     9
+    ]
+   ],
+   "_per_giorno": {
+    "2026-10-01": 3,
+    "2026-10-05": 1,
+    "2026-10-13": 1,
+    "2026-10-19": 1,
+    "2026-10-30": 1,
+    "2026-11-02": 1,
+    "2026-11-23": 1
+   }
+  },
+  {
+   "regola": "registro_log:account_bloccato",
+   "sorgente": "Registro accessi (log dei server)",
+   "regola_testo": "Registro accessi: evento importante o interruzione della raccolta => alert",
+   "gravita_prevalente": "Media",
+   "gravita": "Media 9",
+   "alert_totali": 9,
+   "primo_alert": "2026-11-17",
+   "ultimo_alert": "2026-12-11",
+   "giorni_osservati": 27.0,
+   "alert_giorno_media": 0.333411058861289,
+   "alert_giorno_picco": 4,
+   "giorno_picco": "2026-11-17",
+   "giorni_con_alert": 4,
+   "asset_distinti": 3,
+   "quota_top10pct_asset": 0.5555555555555556,
+   "ora_picco": 0,
+   "giorno_settimana_picco": "mar",
+   "quota_lunedi": 0.0,
+   "quota_fuori_orario": 0.5555555555555556,
+   "pct_chiusi_operatore": 0.1111111111111111,
+   "pct_chiusi_ai": 0.0,
+   "pct_chiusi_auto": 0.0,
+   "pct_auto_rientro": 0.0,
+   "pct_auto_doppione": 0.0,
+   "pct_aperti": 0.8888888888888888,
+   "pct_incidente": 0.0,
+   "pct_falso_positivo": 0.1111111111111111,
+   "pct_chiusi_in_blocco": 0.0,
+   "alert_azione_reale": 0,
+   "pct_azione_reale": 0.0,
+   "pct_autorisolti": 0.1111111111111111,
+   "rientri_misurati": 0,
+   "rientro_p50_h": null,
+   "rientro_p75_h": null,
+   "rientro_p90_h": null,
+   "rientro_p95_h": null,
+   "mtta_mediana_h": 166.05097269222222,
+   "mttr_mediana_h": 166.0509523402778,
+   "pct_fuori_sla_presa_in_carico": 1.0,
+   "asset_oltre_3_episodi": 1,
+   "max_episodi_stesso_asset": 5,
+   "alert_doppioni_contemporanei": 5,
+   "alert_su_pc_non_visti_24h": "",
+   "decisioni_umane": 1,
+   "alert_da_decidere_a_mano": 9,
+   "rapporto_segnale_rumore": 0.0,
+   "costo_operativo_alert": 9,
+   "note_classi": "autorisolto 1",
+   "_ore": {
+    "0": 5,
+    "15": 4
+   },
+   "_giorni": {
+    "mar": 6,
+    "gio": 1,
+    "ven": 2
+   },
+   "_top_asset": [
+    [
+     "DC2.CNOVICROM.LOCAL",
+     5
+    ],
+    [
+     "NOVIAD.CNOVICROM.LOCAL",
+     3
+    ],
+    [
+     "NOVIPDC.CNOVICROM.LOCAL",
+     1
+    ]
+   ],
+   "_per_giorno": {
+    "2026-11-17": 4,
+    "2026-11-24": 2,
+    "2026-11-26": 1,
+    "2026-12-11": 2
+   }
+  },
+  {
+   "regola": "watchguard_alert_candidate:watchguard_epdr_unmanaged_computers",
+   "sorgente": "Casella report fornitori (mail)",
+   "regola_testo": "WatchGuard parser-generated anti-noise alert candidate",
+   "gravita_prevalente": "Alta",
+   "gravita": "Alta 7",
+   "alert_totali": 7,
+   "primo_alert": "2026-10-01",
+   "ultimo_alert": "2026-12-10",
+   "giorni_osservati": 74.1,
+   "alert_giorno_media": 0.094403830947293,
+   "alert_giorno_picco": 1,
+   "giorno_picco": "2026-10-01",
+   "giorni_con_alert": 7,
+   "asset_distinti": 0,
+   "quota_top10pct_asset": 1.0,
+   "ora_picco": 8,
+   "giorno_settimana_picco": "gio",
+   "quota_lunedi": 0.2857142857142857,
+   "quota_fuori_orario": 0.0,
+   "pct_chiusi_operatore": 0.14285714285714285,
+   "pct_chiusi_ai": 0.7142857142857143,
+   "pct_chiusi_auto": 0.0,
+   "pct_auto_rientro": 0.0,
+   "pct_auto_doppione": 0.0,
+   "pct_aperti": 0.14285714285714285,
+   "pct_incidente": 0.0,
+   "pct_falso_positivo": 0.8571428571428571,
+   "pct_chiusi_in_blocco": 0.0,
+   "alert_azione_reale": 0,
+   "pct_azione_reale": 0.0,
+   "pct_autorisolti": 0.7142857142857143,
+   "rientri_misurati": 0,
+   "rientro_p50_h": null,
+   "rientro_p75_h": null,
+   "rientro_p90_h": null,
+   "rientro_p95_h": null,
+   "mtta_mediana_h": 734.4102697116666,
+   "mttr_mediana_h": 734.4102554465278,
+   "pct_fuori_sla_presa_in_carico": 0.8571428571428571,
+   "asset_oltre_3_episodi": 0,
+   "max_episodi_stesso_asset": 0,
+   "alert_doppioni_contemporanei": 0,
+   "alert_su_pc_non_visti_24h": "",
+   "decisioni_umane": 6,
+   "alert_da_decidere_a_mano": 7,
+   "rapporto_segnale_rumore": 0.0,
+   "costo_operativo_alert": 7,
+   "note_classi": "chiusura_ai 5; altro 1",
+   "_ore": {
+    "8": 3,
+    "9": 3,
+    "12": 1
+   },
+   "_giorni": {
+    "lun": 2,
+    "mar": 2,
+    "gio": 3
+   },
+   "_top_asset": [
+    [
+     "—",
+     7
+    ]
+   ],
+   "_per_giorno": {
+    "2026-10-01": 1,
+    "2026-10-05": 1,
+    "2026-10-06": 1,
+    "2026-10-08": 1,
+    "2026-10-13": 1,
+    "2026-10-19": 1,
+    "2026-12-10": 1
+   }
+  },
+  {
+   "regola": "watchguard_alert_candidate:watchguard_botnet_blocked_aggregate",
+   "sorgente": "Casella report fornitori (mail)",
+   "regola_testo": "WatchGuard parser-generated anti-noise alert candidate",
+   "gravita_prevalente": "Alta",
+   "gravita": "Alta 7",
+   "alert_totali": 7,
+   "primo_alert": "2026-10-01",
+   "ultimo_alert": "2026-11-18",
+   "giorni_osservati": 74.1,
+   "alert_giorno_media": 0.0945294943381974,
+   "alert_giorno_picco": 3,
+   "giorno_picco": "2026-10-01",
+   "giorni_con_alert": 5,
+   "asset_distinti": 1,
+   "quota_top10pct_asset": 1.0,
+   "ora_picco": 15,
+   "giorno_settimana_picco": "gio",
+   "quota_lunedi": 0.14285714285714285,
+   "quota_fuori_orario": 0.42857142857142855,
+   "pct_chiusi_operatore": 0.8571428571428571,
+   "pct_chiusi_ai": 0.0,
+   "pct_chiusi_auto": 0.0,
+   "pct_auto_rientro": 0.0,
+   "pct_auto_doppione": 0.0,
+   "pct_aperti": 0.14285714285714285,
+   "pct_incidente": 0.0,
+   "pct_falso_positivo": 0.0,
+   "pct_chiusi_in_blocco": 0.8571428571428571,
+   "alert_azione_reale": 0,
+   "pct_azione_reale": 0.0,
+   "pct_autorisolti": 0.0,
+   "rientri_misurati": 0,
+   "rientro_p50_h": null,
+   "rientro_p75_h": null,
+   "rientro_p90_h": null,
+   "rientro_p95_h": null,
+   "mtta_mediana_h": 901.2267291404166,
+   "mttr_mediana_h": 901.2267253772222,
+   "pct_fuori_sla_presa_in_carico": 1.0,
+   "asset_oltre_3_episodi": 1,
+   "max_episodi_stesso_asset": 7,
+   "alert_doppioni_contemporanei": 5,
+   "alert_su_pc_non_visti_24h": "",
+   "decisioni_umane": 6,
+   "alert_da_decidere_a_mano": 7,
+   "rapporto_segnale_rumore": 0.0,
+   "costo_operativo_alert": 7,
+   "note_classi": "rumore_usb 6",
+   "_ore": {
+    "3": 1,
+    "4": 1,
+    "8": 1,
+    "15": 2,
+    "17": 1,
+    "18": 1
+   },
+   "_giorni": {
+    "lun": 1,
+    "mer": 1,
+    "gio": 3,
+    "sab": 1,
+    "dom": 1
+   },
+   "_top_asset": [
+    [
+     "NovicromFW",
+     7
+    ]
+   ],
+   "_per_giorno": {
+    "2026-10-01": 3,
+    "2026-10-17": 1,
+    "2026-10-19": 1,
+    "2026-11-01": 1,
+    "2026-11-18": 1
+   }
+  },
+  {
+   "regola": "rete_dispositivo_nuovo",
+   "sorgente": "Portale · accessi",
+   "regola_testo": "Portale: Dispositivo sconosciuto nuovo in rete => alert",
+   "gravita_prevalente": "Attenzione",
+   "gravita": "Attenzione 7",
+   "alert_totali": 7,
+   "primo_alert": "2026-10-28",
+   "ultimo_alert": "2026-12-09",
+   "giorni_osservati": 47.1,
+   "alert_giorno_media": 0.14851224819277184,
+   "alert_giorno_picco": 2,
+   "giorno_picco": "2026-10-28",
+   "giorni_con_alert": 6,
+   "asset_distinti": 0,
+   "quota_top10pct_asset": 1.0,
+   "ora_picco": 14,
+   "giorno_settimana_picco": "mer",
+   "quota_lunedi": 0.14285714285714285,
+   "quota_fuori_orario": 0.14285714285714285,
+   "pct_chiusi_operatore": 0.42857142857142855,
+   "pct_chiusi_ai": 0.0,
+   "pct_chiusi_auto": 0.0,
+   "pct_auto_rientro": 0.0,
+   "pct_auto_doppione": 0.0,
+   "pct_aperti": 0.5714285714285714,
+   "pct_incidente": 0.0,
+   "pct_falso_positivo": 0.0,
+   "pct_chiusi_in_blocco": 0.0,
+   "alert_azione_reale": 0,
+   "pct_azione_reale": 0.0,
+   "pct_autorisolti": 0.0,
+   "rientri_misurati": 0,
+   "rientro_p50_h": null,
+   "rientro_p75_h": null,
+   "rientro_p90_h": null,
+   "rientro_p95_h": null,
+   "mtta_mediana_h": 439.4036346769444,
+   "mttr_mediana_h": 439.4036120352778,
+   "pct_fuori_sla_presa_in_carico": 1.0,
+   "asset_oltre_3_episodi": 0,
+   "max_episodi_stesso_asset": 0,
+   "alert_doppioni_contemporanei": 0,
+   "alert_su_pc_non_visti_24h": "",
+   "decisioni_umane": 3,
+   "alert_da_decidere_a_mano": 7,
+   "rapporto_segnale_rumore": 0.0,
+   "costo_operativo_alert": 7,
+   "note_classi": "altro 3",
+   "_ore": {
+    "12": 1,
+    "13": 2,
+    "14": 2,
+    "15": 1,
+    "21": 1
+   },
+   "_giorni": {
+    "lun": 1,
+    "mer": 3,
+    "gio": 2,
+    "ven": 1
+   },
+   "_top_asset": [
+    [
+     "—",
+     7
+    ]
+   ],
+   "_per_giorno": {
+    "2026-10-28": 2,
+    "2026-10-30": 1,
+    "2026-11-19": 1,
+    "2026-11-26": 1,
+    "2026-11-30": 1,
+    "2026-12-09": 1
+   }
+  },
+  {
+   "regola": "registro_log:senza_nomina",
+   "sorgente": "Registro accessi (log dei server)",
+   "regola_testo": "Registro accessi: evento importante o interruzione della raccolta => alert",
+   "gravita_prevalente": "Media",
+   "gravita": "Media 6",
+   "alert_totali": 6,
+   "primo_alert": "2026-12-03",
+   "ultimo_alert": "2026-12-12",
+   "giorni_osservati": 11.6,
+   "alert_giorno_media": 0.5157051907804696,
+   "alert_giorno_picco": 2,
+   "giorno_picco": "2026-12-03",
+   "giorni_con_alert": 3,
+   "asset_distinti": 2,
+   "quota_top10pct_asset": 0.6666666666666666,
+   "ora_picco": 0,
+   "giorno_settimana_picco": "gio",
+   "quota_lunedi": 0.0,
+   "quota_fuori_orario": 1.0,
+   "pct_chiusi_operatore": 0.0,
+   "pct_chiusi_ai": 0.0,
+   "pct_chiusi_auto": 0.0,
+   "pct_auto_rientro": 0.0,
+   "pct_auto_doppione": 0.0,
+   "pct_aperti": 1.0,
+   "pct_incidente": 0.0,
+   "pct_falso_positivo": 0.0,
+   "pct_chiusi_in_blocco": 0.0,
+   "alert_azione_reale": 0,
+   "pct_azione_reale": 0.0,
+   "pct_autorisolti": 0.0,
+   "rientri_misurati": 0,
+   "rientro_p50_h": null,
+   "rientro_p75_h": null,
+   "rientro_p90_h": null,
+   "rientro_p95_h": null,
+   "mtta_mediana_h": null,
+   "mttr_mediana_h": null,
+   "pct_fuori_sla_presa_in_carico": 1.0,
+   "asset_oltre_3_episodi": 1,
+   "max_episodi_stesso_asset": 4,
+   "alert_doppioni_contemporanei": 4,
+   "alert_su_pc_non_visti_24h": "",
+   "decisioni_umane": 0,
+   "alert_da_decidere_a_mano": 6,
+   "rapporto_segnale_rumore": 0.0,
+   "costo_operativo_alert": 6,
+   "note_classi": "",
+   "_ore": {
+    "0": 6
+   },
+   "_giorni": {
+    "gio": 4,
+    "sab": 2
+   },
+   "_top_asset": [
+    [
+     "NOVIAD.CNOVICROM.LOCAL",
+     4
+    ],
+    [
+     "DC2.CNOVICROM.LOCAL",
+     2
+    ]
+   ],
+   "_per_giorno": {
+    "2026-12-03": 2,
+    "2026-12-10": 2,
+    "2026-12-12": 2
+   }
+  },
+  {
+   "regola": "registro_log:promemoria",
+   "sorgente": "Registro accessi (log dei server)",
+   "regola_testo": "Registro accessi: evento importante o interruzione della raccolta => alert",
+   "gravita_prevalente": "Media",
+   "gravita": "Media 6",
+   "alert_totali": 6,
+   "primo_alert": "2026-12-05",
+   "ultimo_alert": "2026-12-14",
+   "giorni_osservati": 9.6,
+   "alert_giorno_media": 0.6227451134327483,
+   "alert_giorno_picco": 3,
+   "giorno_picco": "2026-12-05",
+   "giorni_con_alert": 4,
+   "asset_distinti": 0,
+   "quota_top10pct_asset": 1.0,
+   "ora_picco": 0,
+   "giorno_settimana_picco": "sab",
+   "quota_lunedi": 0.3333333333333333,
+   "quota_fuori_orario": 1.0,
+   "pct_chiusi_operatore": 0.0,
+   "pct_chiusi_ai": 0.0,
+   "pct_chiusi_auto": 0.3333333333333333,
+   "pct_auto_rientro": 0.3333333333333333,
+   "pct_auto_doppione": 0.0,
+   "pct_aperti": 0.6666666666666666,
+   "pct_incidente": 0.0,
+   "pct_falso_positivo": 0.0,
+   "pct_chiusi_in_blocco": 0.0,
+   "alert_azione_reale": 0,
+   "pct_azione_reale": 0.0,
+   "pct_autorisolti": 0.3333333333333333,
+   "rientri_misurati": 2,
+   "rientro_p50_h": 168.2527227511111,
+   "rientro_p75_h": 168.25272670666666,
+   "rientro_p90_h": 168.25272908,
+   "rientro_p95_h": 168.2527298711111,
+   "mtta_mediana_h": null,
+   "mttr_mediana_h": 168.2527227511111,
+   "pct_fuori_sla_presa_in_carico": 0.8333333333333334,
+   "asset_oltre_3_episodi": 0,
+   "max_episodi_stesso_asset": 0,
+   "alert_doppioni_contemporanei": 0,
+   "alert_su_pc_non_visti_24h": "",
+   "decisioni_umane": 0,
+   "alert_da_decidere_a_mano": 4,
+   "rapporto_segnale_rumore": 0.0,
+   "costo_operativo_alert": 4,
+   "note_classi": "",
+   "_ore": {
+    "0": 6
+   },
+   "_giorni": {
+    "lun": 2,
+    "sab": 3,
+    "dom": 1
+   },
+   "_top_asset": [
+    [
+     "—",
+     6
+    ]
+   ],
+   "_per_giorno": {
+    "2026-12-05": 3,
+    "2026-12-06": 1,
+    "2026-12-07": 1,
+    "2026-12-14": 1
+   }
+  },
+  {
+   "regola": "rete_vlan_diversa_dichiarata",
+   "sorgente": "Portale · accessi",
+   "regola_testo": "Portale: Asset in una VLAN diversa da quella dichiarata => alert",
+   "gravita_prevalente": "Attenzione",
+   "gravita": "Attenzione 4",
+   "alert_totali": 4,
+   "primo_alert": "2026-12-09",
+   "ultimo_alert": "2026-12-10",
+   "giorni_osservati": 5.3,
+   "alert_giorno_media": 0.7552423184164645,
+   "alert_giorno_picco": 2,
+   "giorno_picco": "2026-12-09",
+   "giorni_con_alert": 2,
+   "asset_distinti": 0,
+   "quota_top10pct_asset": 1.0,
+   "ora_picco": 8,
+   "giorno_settimana_picco": "mer",
+   "quota_lunedi": 0.0,
+   "quota_fuori_orario": 0.5,
+   "pct_chiusi_operatore": 0.0,
+   "pct_chiusi_ai": 0.0,
+   "pct_chiusi_auto": 0.0,
+   "pct_auto_rientro": 0.0,
+   "pct_auto_doppione": 0.0,
+   "pct_aperti": 1.0,
+   "pct_incidente": 0.0,
+   "pct_falso_positivo": 0.0,
+   "pct_chiusi_in_blocco": 0.0,
+   "alert_azione_reale": 0,
+   "pct_azione_reale": 0.0,
+   "pct_autorisolti": 0.0,
+   "rientri_misurati": 0,
+   "rientro_p50_h": null,
+   "rientro_p75_h": null,
+   "rientro_p90_h": null,
+   "rientro_p95_h": null,
+   "mtta_mediana_h": null,
+   "mttr_mediana_h": null,
+   "pct_fuori_sla_presa_in_carico": 1.0,
+   "asset_oltre_3_episodi": 0,
+   "max_episodi_stesso_asset": 0,
+   "alert_doppioni_contemporanei": 0,
+   "alert_su_pc_non_visti_24h": "",
+   "decisioni_umane": 0,
+   "alert_da_decidere_a_mano": 4,
+   "rapporto_segnale_rumore": 0.0,
+   "costo_operativo_alert": 4,
+   "note_classi": "",
+   "_ore": {
+    "6": 1,
+    "8": 1,
+    "12": 1,
+    "19": 1
+   },
+   "_giorni": {
+    "mer": 2,
+    "gio": 2
+   },
+   "_top_asset": [
+    [
+     "—",
+     4
+    ]
+   ],
+   "_per_giorno": {
+    "2026-12-09": 2,
+    "2026-12-10": 2
+   }
+  },
+  {
+   "regola": "watchguard_alert_candidate:watchguard_vpn_long_session",
+   "sorgente": "Casella report fornitori (mail)",
+   "regola_testo": "WatchGuard parser-generated anti-noise alert candidate",
+   "gravita_prevalente": "Alta",
+   "gravita": "Alta 3",
+   "alert_totali": 3,
+   "primo_alert": "2026-10-01",
+   "ultimo_alert": "2026-11-26",
+   "giorni_osservati": 74.6,
+   "alert_giorno_media": 0.04023420979494293,
+   "alert_giorno_picco": 2,
+   "giorno_picco": "2026-10-01",
+   "giorni_con_alert": 2,
+   "asset_distinti": 0,
+   "quota_top10pct_asset": 1.0,
+   "ora_picco": 2,
+   "giorno_settimana_picco": "gio",
+   "quota_lunedi": 0.0,
+   "quota_fuori_orario": 0.6666666666666666,
+   "pct_chiusi_operatore": 0.0,
+   "pct_chiusi_ai": 0.6666666666666666,
+   "pct_chiusi_auto": 0.0,
+   "pct_auto_rientro": 0.0,
+   "pct_auto_doppione": 0.0,
+   "pct_aperti": 0.3333333333333333,
+   "pct_incidente": 0.0,
+   "pct_falso_positivo": 0.6666666666666666,
+   "pct_chiusi_in_blocco": 0.0,
+   "alert_azione_reale": 0,
+   "pct_azione_reale": 0.0,
+   "pct_autorisolti": 0.6666666666666666,
+   "rientri_misurati": 0,
+   "rientro_p50_h": null,
+   "rientro_p75_h": null,
+   "rientro_p90_h": null,
+   "rientro_p95_h": null,
+   "mtta_mediana_h": 851.7275279315277,
+   "mttr_mediana_h": 851.7275123858333,
+   "pct_fuori_sla_presa_in_carico": 1.0,
+   "asset_oltre_3_episodi": 0,
+   "max_episodi_stesso_asset": 0,
+   "alert_doppioni_contemporanei": 0,
+   "alert_su_pc_non_visti_24h": "",
+   "decisioni_umane": 2,
+   "alert_da_decidere_a_mano": 3,
+   "rapporto_segnale_rumore": 0.0,
+   "costo_operativo_alert": 3,
+   "note_classi": "chiusura_ai 2",
+   "_ore": {
+    "0": 1,
+    "2": 1,
+    "17": 1
+   },
+   "_giorni": {
+    "gio": 3
+   },
+   "_top_asset": [
+    [
+     "—",
+     3
+    ]
+   ],
+   "_per_giorno": {
+    "2026-10-01": 2,
+    "2026-11-26": 1
+   }
+  },
+  {
+   "regola": "defender_alert",
+   "sorgente": "Microsoft Defender (Graph Security)",
+   "regola_testo": "Microsoft Defender: alert sopra la severità minima => alert",
+   "gravita_prevalente": "Bassa",
+   "gravita": "Bassa 3",
+   "alert_totali": 3,
+   "primo_alert": "2026-10-19",
+   "ultimo_alert": "2026-10-19",
+   "giorni_osservati": 56.1,
+   "alert_giorno_media": 0.053437859273326754,
+   "alert_giorno_picco": 3,
+   "giorno_picco": "2026-10-19",
+   "giorni_con_alert": 1,
+   "asset_distinti": 0,
+   "quota_top10pct_asset": 1.0,
+   "ora_picco": 13,
+   "giorno_settimana_picco": "lun",
+   "quota_lunedi": 1.0,
+   "quota_fuori_orario": 0.0,
+   "pct_chiusi_operatore": 1.0,
+   "pct_chiusi_ai": 0.0,
+   "pct_chiusi_auto": 0.0,
+   "pct_auto_rientro": 0.0,
+   "pct_auto_doppione": 0.0,
+   "pct_aperti": 0.0,
+   "pct_incidente": 0.0,
+   "pct_falso_positivo": 0.0,
+   "pct_chiusi_in_blocco": 0.0,
+   "alert_azione_reale": 0,
+   "pct_azione_reale": 0.0,
+   "pct_autorisolti": 1.0,
+   "rientri_misurati": 0,
+   "rientro_p50_h": null,
+   "rientro_p75_h": null,
+   "rientro_p90_h": null,
+   "rientro_p95_h": null,
+   "mtta_mediana_h": 658.5339112969444,
+   "mttr_mediana_h": 658.5339045416667,
+   "pct_fuori_sla_presa_in_carico": 1.0,
+   "asset_oltre_3_episodi": 0,
+   "max_episodi_stesso_asset": 0,
+   "alert_doppioni_contemporanei": 0,
+   "alert_su_pc_non_visti_24h": "",
+   "decisioni_umane": 3,
+   "alert_da_decidere_a_mano": 3,
+   "rapporto_segnale_rumore": 0.0,
+   "costo_operativo_alert": 3,
+   "note_classi": "autorisolto 3",
+   "_ore": {
+    "13": 3
+   },
+   "_giorni": {
+    "lun": 3
+   },
+   "_top_asset": [
+    [
+     "—",
+     3
+    ]
+   ],
+   "_per_giorno": {
+    "2026-10-19": 3
+   }
+  },
+  {
+   "regola": "login_bloccato",
+   "sorgente": "Portale · accessi",
+   "regola_testo": "Portale: Accesso al portale bloccato per troppe password sbagliate => alert",
+   "gravita_prevalente": "Attenzione",
+   "gravita": "Attenzione 3",
+   "alert_totali": 3,
+   "primo_alert": "2026-10-29",
+   "ultimo_alert": "2026-11-02",
+   "giorni_osservati": 46.1,
+   "alert_giorno_media": 0.06506588540213995,
+   "alert_giorno_picco": 1,
+   "giorno_picco": "2026-10-29",
+   "giorni_con_alert": 3,
+   "asset_distinti": 3,
+   "quota_top10pct_asset": 0.3333333333333333,
+   "ora_picco": 12,
+   "giorno_settimana_picco": "gio",
+   "quota_lunedi": 0.3333333333333333,
+   "quota_fuori_orario": 0.0,
+   "pct_chiusi_operatore": 1.0,
+   "pct_chiusi_ai": 0.0,
+   "pct_chiusi_auto": 0.0,
+   "pct_auto_rientro": 0.0,
+   "pct_auto_doppione": 0.0,
+   "pct_aperti": 0.0,
+   "pct_incidente": 0.0,
+   "pct_falso_positivo": 0.0,
+   "pct_chiusi_in_blocco": 0.0,
+   "alert_azione_reale": 0,
+   "pct_azione_reale": 0.0,
+   "pct_autorisolti": 0.0,
+   "rientri_misurati": 0,
+   "rientro_p50_h": null,
+   "rientro_p75_h": null,
+   "rientro_p90_h": null,
+   "rientro_p95_h": null,
+   "mtta_mediana_h": 392.17253204166667,
+   "mttr_mediana_h": 392.17252372027775,
+   "pct_fuori_sla_presa_in_carico": 1.0,
+   "asset_oltre_3_episodi": 0,
+   "max_episodi_stesso_asset": 1,
+   "alert_doppioni_contemporanei": 0,
+   "alert_su_pc_non_visti_24h": "",
+   "decisioni_umane": 3,
+   "alert_da_decidere_a_mano": 3,
+   "rapporto_segnale_rumore": 0.0,
+   "costo_operativo_alert": 3,
+   "note_classi": "atteso_normale 3",
+   "_ore": {
+    "12": 1,
+    "14": 1,
+    "15": 1
+   },
+   "_giorni": {
+    "lun": 1,
+    "gio": 1,
+    "ven": 1
+   },
+   "_top_asset": [
+    [
+     "10.0.0.129",
+     1
+    ],
+    [
+     "10.0.0.45",
+     1
+    ],
+    [
+     "10.0.0.130",
+     1
+    ]
+   ],
+   "_per_giorno": {
+    "2026-10-29": 1,
+    "2026-10-30": 1,
+    "2026-11-02": 1
+   }
+  },
+  {
+   "regola": "registro_log:gruppo_privilegiato",
+   "sorgente": "Registro accessi (log dei server)",
+   "regola_testo": "Registro accessi: evento importante o interruzione della raccolta => alert",
+   "gravita_prevalente": "Alta",
+   "gravita": "Alta 3",
+   "alert_totali": 3,
+   "primo_alert": "2026-12-10",
+   "ultimo_alert": "2026-12-12",
+   "giorni_osservati": 4.6,
+   "alert_giorno_media": 0.647519640644875,
+   "alert_giorno_picco": 2,
+   "giorno_picco": "2026-12-10",
+   "giorni_con_alert": 2,
+   "asset_distinti": 3,
+   "quota_top10pct_asset": 0.3333333333333333,
+   "ora_picco": 0,
+   "giorno_settimana_picco": "gio",
+   "quota_lunedi": 0.0,
+   "quota_fuori_orario": 1.0,
+   "pct_chiusi_operatore": 0.0,
+   "pct_chiusi_ai": 0.0,
+   "pct_chiusi_auto": 0.0,
+   "pct_auto_rientro": 0.0,
+   "pct_auto_doppione": 0.0,
+   "pct_aperti": 1.0,
+   "pct_incidente": 0.0,
+   "pct_falso_positivo": 0.0,
+   "pct_chiusi_in_blocco": 0.0,
+   "alert_azione_reale": 0,
+   "pct_azione_reale": 0.0,
+   "pct_autorisolti": 0.0,
+   "rientri_misurati": 0,
+   "rientro_p50_h": null,
+   "rientro_p75_h": null,
+   "rientro_p90_h": null,
+   "rientro_p95_h": null,
+   "mtta_mediana_h": null,
+   "mttr_mediana_h": null,
+   "pct_fuori_sla_presa_in_carico": 1.0,
+   "asset_oltre_3_episodi": 0,
+   "max_episodi_stesso_asset": 1,
+   "alert_doppioni_contemporanei": 0,
+   "alert_su_pc_non_visti_24h": "",
+   "decisioni_umane": 0,
+   "alert_da_decidere_a_mano": 3,
+   "rapporto_segnale_rumore": 0.0,
+   "costo_operativo_alert": 3,
+   "note_classi": "",
+   "_ore": {
+    "0": 3
+   },
+   "_giorni": {
+    "gio": 2,
+    "sab": 1
+   },
+   "_top_asset": [
+    [
+     "NOVIBDC",
+     1
+    ],
+    [
+     "NOVIPDC",
+     1
+    ],
+    [
+     "NOVIPDC.CNOVICROM.LOCAL",
+     1
+    ]
+   ],
+   "_per_giorno": {
+    "2026-12-10": 2,
+    "2026-12-12": 1
+   }
+  },
+  {
+   "regola": "pc_nuovo_senza_protezione",
+   "sorgente": "Portale · accessi",
+   "regola_testo": "Portale: Macchina nuova senza protezione => alert",
+   "gravita_prevalente": "Attenzione",
+   "gravita": "Attenzione 3",
+   "alert_totali": 3,
+   "primo_alert": "2026-12-10",
+   "ultimo_alert": "2026-12-10",
+   "giorni_osservati": 4.0,
+   "alert_giorno_media": 0.7591659124660445,
+   "alert_giorno_picco": 3,
+   "giorno_picco": "2026-12-10",
+   "giorni_con_alert": 1,
+   "asset_distinti": 0,
+   "quota_top10pct_asset": 1.0,
+   "ora_picco": 16,
+   "giorno_settimana_picco": "gio",
+   "quota_lunedi": 0.0,
+   "quota_fuori_orario": 0.0,
+   "pct_chiusi_operatore": 0.0,
+   "pct_chiusi_ai": 0.0,
+   "pct_chiusi_auto": 0.0,
+   "pct_auto_rientro": 0.0,
+   "pct_auto_doppione": 0.0,
+   "pct_aperti": 1.0,
+   "pct_incidente": 0.0,
+   "pct_falso_positivo": 0.0,
+   "pct_chiusi_in_blocco": 0.0,
+   "alert_azione_reale": 0,
+   "pct_azione_reale": 0.0,
+   "pct_autorisolti": 0.0,
+   "rientri_misurati": 0,
+   "rientro_p50_h": null,
+   "rientro_p75_h": null,
+   "rientro_p90_h": null,
+   "rientro_p95_h": null,
+   "mtta_mediana_h": null,
+   "mttr_mediana_h": null,
+   "pct_fuori_sla_presa_in_carico": 1.0,
+   "asset_oltre_3_episodi": 0,
+   "max_episodi_stesso_asset": 0,
+   "alert_doppioni_contemporanei": 0,
+   "alert_su_pc_non_visti_24h": "",
+   "decisioni_umane": 0,
+   "alert_da_decidere_a_mano": 3,
+   "rapporto_segnale_rumore": 0.0,
+   "costo_operativo_alert": 3,
+   "note_classi": "",
+   "_ore": {
+    "16": 3
+   },
+   "_giorni": {
+    "gio": 3
+   },
+   "_top_asset": [
+    [
+     "—",
+     3
+    ]
+   ],
+   "_per_giorno": {
+    "2026-12-10": 3
+   }
+  },
+  {
+   "regola": "possible_sender_spoofing",
+   "sorgente": "Casella report fornitori (mail)",
+   "regola_testo": "Vendor-looking report from untrusted sender => alert (not parsed)",
+   "gravita_prevalente": "Attenzione",
+   "gravita": "Attenzione 2",
+   "alert_totali": 2,
+   "primo_alert": "2026-09-29",
+   "ultimo_alert": "2026-09-30",
+   "giorni_osservati": 76.2,
+   "alert_giorno_media": 0.026255901453791364,
+   "alert_giorno_picco": 1,
+   "giorno_picco": "2026-09-29",
+   "giorni_con_alert": 2,
+   "asset_distinti": 0,
+   "quota_top10pct_asset": 1.0,
+   "ora_picco": 12,
+   "giorno_settimana_picco": "mar",
+   "quota_lunedi": 0.0,
+   "quota_fuori_orario": 0.0,
+   "pct_chiusi_operatore": 1.0,
+   "pct_chiusi_ai": 0.0,
+   "pct_chiusi_auto": 0.0,
+   "pct_auto_rientro": 0.0,
+   "pct_auto_doppione": 0.0,
+   "pct_aperti": 0.0,
+   "pct_incidente": 0.0,
+   "pct_falso_positivo": 0.5,
+   "pct_chiusi_in_blocco": 0.0,
+   "alert_azione_reale": 0,
+   "pct_azione_reale": 0.0,
+   "pct_autorisolti": 0.0,
+   "rientri_misurati": 0,
+   "rientro_p50_h": null,
+   "rientro_p75_h": null,
+   "rientro_p90_h": null,
+   "rientro_p95_h": null,
+   "mtta_mediana_h": 572.59907406375,
+   "mttr_mediana_h": 572.599065647361,
+   "pct_fuori_sla_presa_in_carico": 0.5,
+   "asset_oltre_3_episodi": 0,
+   "max_episodi_stesso_asset": 0,
+   "alert_doppioni_contemporanei": 0,
+   "alert_su_pc_non_visti_24h": "",
+   "decisioni_umane": 2,
+   "alert_da_decidere_a_mano": 2,
+   "rapporto_segnale_rumore": 0.0,
+   "costo_operativo_alert": 2,
+   "note_classi": "altro 2",
+   "_ore": {
+    "12": 1,
+    "17": 1
+   },
+   "_giorni": {
+    "mar": 1,
+    "mer": 1
+   },
+   "_top_asset": [
+    [
+     "—",
+     2
+    ]
+   ],
+   "_per_giorno": {
+    "2026-09-29": 1,
+    "2026-09-30": 1
+   }
+  },
+  {
+   "regola": "watchguard_alert_candidate:watchguard_vpn_repeated_denied",
+   "sorgente": "Casella report fornitori (mail)",
+   "regola_testo": "WatchGuard parser-generated anti-noise alert candidate",
+   "gravita_prevalente": "Alta",
+   "gravita": "Alta 2",
+   "alert_totali": 2,
+   "primo_alert": "2026-10-01",
+   "ultimo_alert": "2026-10-01",
+   "giorni_osservati": 74.3,
+   "alert_giorno_media": 0.026935762074548016,
+   "alert_giorno_picco": 2,
+   "giorno_picco": "2026-10-01",
+   "giorni_con_alert": 1,
+   "asset_distinti": 0,
+   "quota_top10pct_asset": 1.0,
+   "ora_picco": 10,
+   "giorno_settimana_picco": "gio",
+   "quota_lunedi": 0.0,
+   "quota_fuori_orario": 0.0,
+   "pct_chiusi_operatore": 0.0,
+   "pct_chiusi_ai": 1.0,
+   "pct_chiusi_auto": 0.0,
+   "pct_auto_rientro": 0.0,
+   "pct_auto_doppione": 0.0,
+   "pct_aperti": 0.0,
+   "pct_incidente": 0.0,
+   "pct_falso_positivo": 1.0,
+   "pct_chiusi_in_blocco": 0.0,
+   "alert_azione_reale": 0,
+   "pct_azione_reale": 0.0,
+   "pct_autorisolti": 1.0,
+   "rientri_misurati": 0,
+   "rientro_p50_h": null,
+   "rientro_p75_h": null,
+   "rientro_p90_h": null,
+   "rientro_p95_h": null,
+   "mtta_mediana_h": 823.5718073144444,
+   "mttr_mediana_h": 823.5717917708333,
+   "pct_fuori_sla_presa_in_carico": 1.0,
+   "asset_oltre_3_episodi": 0,
+   "max_episodi_stesso_asset": 0,
+   "alert_doppioni_contemporanei": 0,
+   "alert_su_pc_non_visti_24h": "",
+   "decisioni_umane": 2,
+   "alert_da_decidere_a_mano": 2,
+   "rapporto_segnale_rumore": 0.0,
+   "costo_operativo_alert": 2,
+   "note_classi": "chiusura_ai 2",
+   "_ore": {
+    "10": 2
+   },
+   "_giorni": {
+    "gio": 2
+   },
+   "_top_asset": [
+    [
+     "—",
+     2
+    ]
+   ],
+   "_per_giorno": {
+    "2026-10-01": 2
+   }
+  },
+  {
+   "regola": "vulnerability_finding:illeggibile",
+   "sorgente": "Casella report fornitori (mail)",
+   "regola_testo": "Critical vulnerability with unreadable exposed devices count => fail-closed manual review",
+   "gravita_prevalente": "Alta",
+   "gravita": "Alta 2",
+   "alert_totali": 2,
+   "primo_alert": "2026-11-03",
+   "ultimo_alert": "2026-11-17",
+   "giorni_osservati": 41.6,
+   "alert_giorno_media": 0.04812712723840604,
+   "alert_giorno_picco": 1,
+   "giorno_picco": "2026-11-03",
+   "giorni_con_alert": 2,
+   "asset_distinti": 2,
+   "quota_top10pct_asset": 0.5,
+   "ora_picco": 2,
+   "giorno_settimana_picco": "mar",
+   "quota_lunedi": 0.0,
+   "quota_fuori_orario": 1.0,
+   "pct_chiusi_operatore": 0.5,
+   "pct_chiusi_ai": 0.0,
+   "pct_chiusi_auto": 0.0,
+   "pct_auto_rientro": 0.0,
+   "pct_auto_doppione": 0.0,
+   "pct_aperti": 0.5,
+   "pct_incidente": 0.0,
+   "pct_falso_positivo": 0.0,
+   "pct_chiusi_in_blocco": 0.5,
+   "alert_azione_reale": 1,
+   "pct_azione_reale": 0.5,
+   "pct_autorisolti": 0.0,
+   "rientri_misurati": 0,
+   "rientro_p50_h": null,
+   "rientro_p75_h": null,
+   "rientro_p90_h": null,
+   "rientro_p95_h": null,
+   "mtta_mediana_h": 308.6154522077778,
+   "mttr_mediana_h": 308.6154490052778,
+   "pct_fuori_sla_presa_in_carico": 1.0,
+   "asset_oltre_3_episodi": 0,
+   "max_episodi_stesso_asset": 1,
+   "alert_doppioni_contemporanei": 0,
+   "alert_su_pc_non_visti_24h": "",
+   "decisioni_umane": 1,
+   "alert_da_decidere_a_mano": 2,
+   "rapporto_segnale_rumore": 0.5,
+   "costo_operativo_alert": 2,
+   "note_classi": "azione 1",
+   "_ore": {
+    "2": 1,
+    "21": 1
+   },
+   "_giorni": {
+    "mar": 2
+   },
+   "_top_asset": [
+    [
+     "CVE-2026-98432",
+     1
+    ],
+    [
+     "CVE-2026-114938",
+     1
+    ]
+   ],
+   "_per_giorno": {
+    "2026-11-03": 1,
+    "2026-11-17": 1
+   }
+  },
+  {
+   "regola": "dipendenza_vulnerabile",
+   "sorgente": "Dipendenze Python del portale (OSV)",
+   "regola_testo": "Libreria Python del portale con vulnerabilità note nel database OSV => alert",
+   "gravita_prevalente": "Bassa",
+   "gravita": "Bassa 1; Critica 1",
+   "alert_totali": 2,
+   "primo_alert": "2026-11-03",
+   "ultimo_alert": "2026-12-12",
+   "giorni_osservati": 41.3,
+   "alert_giorno_media": 0.048369506036777345,
+   "alert_giorno_picco": 1,
+   "giorno_picco": "2026-11-03",
+   "giorni_con_alert": 2,
+   "asset_distinti": 0,
+   "quota_top10pct_asset": 1.0,
+   "ora_picco": 7,
+   "giorno_settimana_picco": "mar",
+   "quota_lunedi": 0.0,
+   "quota_fuori_orario": 1.0,
+   "pct_chiusi_operatore": 0.5,
+   "pct_chiusi_ai": 0.0,
+   "pct_chiusi_auto": 0.0,
+   "pct_auto_rientro": 0.0,
+   "pct_auto_doppione": 0.0,
+   "pct_aperti": 0.5,
+   "pct_incidente": 0.0,
+   "pct_falso_positivo": 0.0,
+   "pct_chiusi_in_blocco": 0.0,
+   "alert_azione_reale": 0,
+   "pct_azione_reale": 0.0,
+   "pct_autorisolti": 0.0,
+   "rientri_misurati": 0,
+   "rientro_p50_h": null,
+   "rientro_p75_h": null,
+   "rientro_p90_h": null,
+   "rientro_p95_h": null,
+   "mtta_mediana_h": 303.6269373411111,
+   "mttr_mediana_h": 303.6269189947222,
+   "pct_fuori_sla_presa_in_carico": 1.0,
+   "asset_oltre_3_episodi": 0,
+   "max_episodi_stesso_asset": 0,
+   "alert_doppioni_contemporanei": 0,
+   "alert_su_pc_non_visti_24h": "",
+   "decisioni_umane": 1,
+   "alert_da_decidere_a_mano": 2,
+   "rapporto_segnale_rumore": 0.0,
+   "costo_operativo_alert": 2,
+   "note_classi": "atteso_normale 1",
+   "_ore": {
+    "7": 2
+   },
+   "_giorni": {
+    "mar": 1,
+    "sab": 1
+   },
+   "_top_asset": [
+    [
+     "—",
+     2
+    ]
+   ],
+   "_per_giorno": {
+    "2026-11-03": 1,
+    "2026-12-12": 1
+   }
+  },
+  {
+   "regola": "registro_log:registro_cancellato",
+   "sorgente": "Registro accessi (log dei server)",
+   "regola_testo": "Registro accessi: evento importante o interruzione della raccolta => alert",
+   "gravita_prevalente": "Alta",
+   "gravita": "Alta 2",
+   "alert_totali": 2,
+   "primo_alert": "2026-11-24",
+   "ultimo_alert": "2026-12-12",
+   "giorni_osservati": 20.6,
+   "alert_giorno_media": 0.09694052263465511,
+   "alert_giorno_picco": 1,
+   "giorno_picco": "2026-11-24",
+   "giorni_con_alert": 2,
+   "asset_distinti": 2,
+   "quota_top10pct_asset": 0.5,
+   "ora_picco": 0,
+   "giorno_settimana_picco": "mar",
+   "quota_lunedi": 0.0,
+   "quota_fuori_orario": 1.0,
+   "pct_chiusi_operatore": 0.0,
+   "pct_chiusi_ai": 0.0,
+   "pct_chiusi_auto": 0.0,
+   "pct_auto_rientro": 0.0,
+   "pct_auto_doppione": 0.0,
+   "pct_aperti": 1.0,
+   "pct_incidente": 0.0,
+   "pct_falso_positivo": 0.0,
+   "pct_chiusi_in_blocco": 0.0,
+   "alert_azione_reale": 0,
+   "pct_azione_reale": 0.0,
+   "pct_autorisolti": 0.0,
+   "rientri_misurati": 0,
+   "rientro_p50_h": null,
+   "rientro_p75_h": null,
+   "rientro_p90_h": null,
+   "rientro_p95_h": null,
+   "mtta_mediana_h": null,
+   "mttr_mediana_h": null,
+   "pct_fuori_sla_presa_in_carico": 1.0,
+   "asset_oltre_3_episodi": 0,
+   "max_episodi_stesso_asset": 1,
+   "alert_doppioni_contemporanei": 0,
+   "alert_su_pc_non_visti_24h": "",
+   "decisioni_umane": 0,
+   "alert_da_decidere_a_mano": 2,
+   "rapporto_segnale_rumore": 0.0,
+   "costo_operativo_alert": 2,
+   "note_classi": "",
+   "_ore": {
+    "0": 2
+   },
+   "_giorni": {
+    "mar": 1,
+    "sab": 1
+   },
+   "_top_asset": [
+    [
+     "140642_duramax1.CNOVICROM.LOCAL",
+     1
+    ],
+    [
+     "NOVIAD.CNOVICROM.LOCAL",
+     1
+    ]
+   ],
+   "_per_giorno": {
+    "2026-11-24": 1,
+    "2026-12-12": 1
+   }
+  },
+  {
+   "regola": "pc_ciclo_vita:senza_epdr",
+   "sorgente": "Ciclo di vita dei PC",
+   "regola_testo": "Ciclo di vita PC: senza_epdr => alert",
+   "gravita_prevalente": "Alta",
+   "gravita": "Alta 4",
+   "alert_totali": 4,
+   "primo_alert": "2026-12-04",
+   "ultimo_alert": "2026-12-04",
+   "giorni_osservati": 10.3,
+   "alert_giorno_media": 0.3902012756695225,
+   "alert_giorno_picco": 4,
+   "giorno_picco": "2026-12-04",
+   "giorni_con_alert": 1,
+   "asset_distinti": 4,
+   "quota_top10pct_asset": 0.25,
+   "ora_picco": 9,
+   "giorno_settimana_picco": "ven",
+   "quota_lunedi": 0.0,
+   "quota_fuori_orario": 0.0,
+   "pct_chiusi_operatore": 0.0,
+   "pct_chiusi_ai": 0.0,
+   "pct_chiusi_auto": 0.5,
+   "pct_auto_rientro": 0.5,
+   "pct_auto_doppione": 0.0,
+   "pct_aperti": 0.5,
+   "pct_incidente": 0.0,
+   "pct_falso_positivo": 0.0,
+   "pct_chiusi_in_blocco": 0.0,
+   "alert_azione_reale": 0,
+   "pct_azione_reale": 0.0,
+   "pct_autorisolti": 0.5,
+   "rientri_misurati": 2,
+   "rientro_p50_h": 142.9980774513889,
+   "rientro_p75_h": 154.49805943500002,
+   "rientro_p90_h": 161.39804862516667,
+   "rientro_p95_h": 163.6980450218889,
+   "mtta_mediana_h": null,
+   "mttr_mediana_h": 142.9980774513889,
+   "pct_fuori_sla_presa_in_carico": 1.0,
+   "asset_oltre_3_episodi": 0,
+   "max_episodi_stesso_asset": 1,
+   "alert_doppioni_contemporanei": 0,
+   "alert_su_pc_non_visti_24h": 1,
+   "decisioni_umane": 0,
+   "alert_da_decidere_a_mano": 2,
+   "rapporto_segnale_rumore": 0.0,
+   "costo_operativo_alert": 2,
+   "note_classi": "",
+   "_ore": {
+    "9": 4
+   },
+   "_giorni": {
+    "ven": 4
+   },
+   "_top_asset": [
+    [
+     "NBCQI",
+     1
+    ],
+    [
+     "NOTEBOOKCN2",
+     1
+    ],
+    [
+     "PCMBARBATO",
+     1
+    ],
+    [
+     "NBSGENTILE",
+     1
+    ]
+   ],
+   "_per_giorno": {
+    "2026-12-04": 4
+   }
+  },
+  {
+   "regola": "pc_ciclo_vita:non_conforme",
+   "sorgente": "Ciclo di vita dei PC",
+   "regola_testo": "Ciclo di vita PC: non_conforme => alert",
+   "gravita_prevalente": "Media",
+   "gravita": "Media 4",
+   "alert_totali": 4,
+   "primo_alert": "2026-12-09",
+   "ultimo_alert": "2026-12-09",
+   "giorni_osservati": 5.3,
+   "alert_giorno_media": 0.7617324263548829,
+   "alert_giorno_picco": 4,
+   "giorno_picco": "2026-12-09",
+   "giorni_con_alert": 1,
+   "asset_distinti": 4,
+   "quota_top10pct_asset": 0.25,
+   "ora_picco": 9,
+   "giorno_settimana_picco": "mer",
+   "quota_lunedi": 0.0,
+   "quota_fuori_orario": 0.0,
+   "pct_chiusi_operatore": 0.0,
+   "pct_chiusi_ai": 0.0,
+   "pct_chiusi_auto": 0.5,
+   "pct_auto_rientro": 0.5,
+   "pct_auto_doppione": 0.0,
+   "pct_aperti": 0.5,
+   "pct_incidente": 0.0,
+   "pct_falso_positivo": 0.0,
+   "pct_chiusi_in_blocco": 0.0,
+   "alert_azione_reale": 0,
+   "pct_azione_reale": 0.0,
+   "pct_autorisolti": 0.5,
+   "rientri_misurati": 2,
+   "rientro_p50_h": 45.99953190805556,
+   "rientro_p75_h": 45.99956224541667,
+   "rientro_p90_h": 45.99958044783334,
+   "rientro_p95_h": 45.99958651530556,
+   "mtta_mediana_h": null,
+   "mttr_mediana_h": 45.99953190805556,
+   "pct_fuori_sla_presa_in_carico": 1.0,
+   "asset_oltre_3_episodi": 0,
+   "max_episodi_stesso_asset": 1,
+   "alert_doppioni_contemporanei": 0,
+   "alert_su_pc_non_visti_24h": 1,
+   "decisioni_umane": 0,
+   "alert_da_decidere_a_mano": 2,
+   "rapporto_segnale_rumore": 0.0,
+   "costo_operativo_alert": 2,
+   "note_classi": "",
+   "_ore": {
+    "9": 4
+   },
+   "_giorni": {
+    "mer": 4
+   },
+   "_top_asset": [
+    [
+     "PCGAVANCINI",
+     1
+    ],
+    [
+     "NBCQI",
+     1
+    ],
+    [
+     "NOTEBOOKCN2",
+     1
+    ],
+    [
+     "PCMBARBATO",
+     1
+    ]
+   ],
+   "_per_giorno": {
+    "2026-12-09": 4
+   }
+  },
+  {
+   "regola": "source_silent",
+   "sorgente": "Casella «avviso» (mail)",
+   "regola_testo": "Source silent beyond expected cadence => alert",
+   "gravita_prevalente": "Attenzione",
+   "gravita": "Attenzione 1",
+   "alert_totali": 1,
+   "primo_alert": "2026-09-26",
+   "ultimo_alert": "2026-09-26",
+   "giorni_osservati": 78.7,
+   "alert_giorno_media": 0.012699148241395624,
+   "alert_giorno_picco": 1,
+   "giorno_picco": "2026-09-26",
+   "giorni_con_alert": 1,
+   "asset_distinti": 0,
+   "quota_top10pct_asset": 1.0,
+   "ora_picco": 22,
+   "giorno_settimana_picco": "sab",
+   "quota_lunedi": 0.0,
+   "quota_fuori_orario": 1.0,
+   "pct_chiusi_operatore": 1.0,
+   "pct_chiusi_ai": 0.0,
+   "pct_chiusi_auto": 0.0,
+   "pct_auto_rientro": 0.0,
+   "pct_auto_doppione": 0.0,
+   "pct_aperti": 0.0,
+   "pct_incidente": 0.0,
+   "pct_falso_positivo": 1.0,
+   "pct_chiusi_in_blocco": 0.0,
+   "alert_azione_reale": 0,
+   "pct_azione_reale": 0.0,
+   "pct_autorisolti": 0.0,
+   "rientri_misurati": 0,
+   "rientro_p50_h": null,
+   "rientro_p75_h": null,
+   "rientro_p90_h": null,
+   "rientro_p95_h": null,
+   "mtta_mediana_h": 0.9486914847222223,
+   "mttr_mediana_h": 0.9486961519444443,
+   "pct_fuori_sla_presa_in_carico": 0.0,
+   "asset_oltre_3_episodi": 0,
+   "max_episodi_stesso_asset": 0,
+   "alert_doppioni_contemporanei": 0,
+   "alert_su_pc_non_visti_24h": "",
+   "decisioni_umane": 1,
+   "alert_da_decidere_a_mano": 1,
+   "rapporto_segnale_rumore": 0.0,
+   "costo_operativo_alert": 1,
+   "note_classi": "altro 1",
+   "_ore": {
+    "22": 1
+   },
+   "_giorni": {
+    "sab": 1
+   },
+   "_top_asset": [
+    [
+     "—",
+     1
+    ]
+   ],
+   "_per_giorno": {
+    "2026-09-26": 1
+   }
+  },
+  {
+   "regola": "watchguard_alert_candidate:watchguard_zero_day_apt_hit",
+   "sorgente": "Casella «avviso» (mail)",
+   "regola_testo": "WatchGuard parser-generated anti-noise alert candidate",
+   "gravita_prevalente": "Alta",
+   "gravita": "Alta 1",
+   "alert_totali": 1,
+   "primo_alert": "2026-09-29",
+   "ultimo_alert": "2026-09-29",
+   "giorni_osservati": 76.2,
+   "alert_giorno_media": 0.01312619921680179,
+   "alert_giorno_picco": 1,
+   "giorno_picco": "2026-09-29",
+   "giorni_con_alert": 1,
+   "asset_distinti": 0,
+   "quota_top10pct_asset": 1.0,
+   "ora_picco": 11,
+   "giorno_settimana_picco": "mar",
+   "quota_lunedi": 0.0,
+   "quota_fuori_orario": 0.0,
+   "pct_chiusi_operatore": 1.0,
+   "pct_chiusi_ai": 0.0,
+   "pct_chiusi_auto": 0.0,
+   "pct_auto_rientro": 0.0,
+   "pct_auto_doppione": 0.0,
+   "pct_aperti": 0.0,
+   "pct_incidente": 0.0,
+   "pct_falso_positivo": 0.0,
+   "pct_chiusi_in_blocco": 0.0,
+   "alert_azione_reale": 0,
+   "pct_azione_reale": 0.0,
+   "pct_autorisolti": 0.0,
+   "rientri_misurati": 0,
+   "rientro_p50_h": null,
+   "rientro_p75_h": null,
+   "rientro_p90_h": null,
+   "rientro_p95_h": null,
+   "mtta_mediana_h": 1139.4324132072222,
+   "mttr_mediana_h": 1139.4324062894443,
+   "pct_fuori_sla_presa_in_carico": 1.0,
+   "asset_oltre_3_episodi": 0,
+   "max_episodi_stesso_asset": 0,
+   "alert_doppioni_contemporanei": 0,
+   "alert_su_pc_non_visti_24h": "",
+   "decisioni_umane": 1,
+   "alert_da_decidere_a_mano": 1,
+   "rapporto_segnale_rumore": 0.0,
+   "costo_operativo_alert": 1,
+   "note_classi": "atteso_normale 1",
+   "_ore": {
+    "11": 1
+   },
+   "_giorni": {
+    "mar": 1
+   },
+   "_top_asset": [
+    [
+     "—",
+     1
+    ]
+   ],
+   "_per_giorno": {
+    "2026-09-29": 1
+   }
+  },
+  {
+   "regola": "m365_account_cessato",
+   "sorgente": "Microsoft Entra ID (Graph)",
+   "regola_testo": "Account Microsoft 365 abilitato di una persona con data di cessazione passata => alert",
+   "gravita_prevalente": "Alta",
+   "gravita": "Alta 2",
+   "alert_totali": 2,
+   "primo_alert": "2026-10-20",
+   "ultimo_alert": "2026-11-16",
+   "giorni_osservati": 55.1,
+   "alert_giorno_media": 0.036328182120634746,
+   "alert_giorno_picco": 1,
+   "giorno_picco": "2026-10-20",
+   "giorni_con_alert": 2,
+   "asset_distinti": 1,
+   "quota_top10pct_asset": 1.0,
+   "ora_picco": 15,
+   "giorno_settimana_picco": "mar",
+   "quota_lunedi": 0.5,
+   "quota_fuori_orario": 0.5,
+   "pct_chiusi_operatore": 0.5,
+   "pct_chiusi_ai": 0.0,
+   "pct_chiusi_auto": 0.5,
+   "pct_auto_rientro": 0.5,
+   "pct_auto_doppione": 0.0,
+   "pct_aperti": 0.0,
+   "pct_incidente": 0.0,
+   "pct_falso_positivo": 0.0,
+   "pct_chiusi_in_blocco": 0.0,
+   "alert_azione_reale": 0,
+   "pct_azione_reale": 0.0,
+   "pct_autorisolti": 1.0,
+   "rientri_misurati": 1,
+   "rientro_p50_h": 12.497897693333334,
+   "rientro_p75_h": 12.497897693333334,
+   "rientro_p90_h": 12.497897693333334,
+   "rientro_p95_h": 12.497897693333334,
+   "mtta_mediana_h": 632.3329664755556,
+   "mttr_mediana_h": 322.4154225975,
+   "pct_fuori_sla_presa_in_carico": 1.0,
+   "asset_oltre_3_episodi": 0,
+   "max_episodi_stesso_asset": 2,
+   "alert_doppioni_contemporanei": 0,
+   "alert_su_pc_non_visti_24h": "",
+   "decisioni_umane": 1,
+   "alert_da_decidere_a_mano": 1,
+   "rapporto_segnale_rumore": 0.0,
+   "costo_operativo_alert": 1,
+   "note_classi": "autorisolto 1",
+   "_ore": {
+    "1": 1,
+    "15": 1
+   },
+   "_giorni": {
+    "lun": 1,
+    "mar": 1
+   },
+   "_top_asset": [
+    [
+     "U-5b1f67a7",
+     2
+    ]
+   ],
+   "_per_giorno": {
+    "2026-10-20": 1,
+    "2026-11-16": 1
+   }
+  },
+  {
+   "regola": "registro_log:ad_cessato",
+   "sorgente": "Registro accessi (log dei server)",
+   "regola_testo": "Registro accessi: evento importante o interruzione della raccolta => alert",
+   "gravita_prevalente": "Alta",
+   "gravita": "Alta 1",
+   "alert_totali": 1,
+   "primo_alert": "2026-10-27",
+   "ultimo_alert": "2026-10-27",
+   "giorni_osservati": 47.7,
+   "alert_giorno_media": 0.02096350612601773,
+   "alert_giorno_picco": 1,
+   "giorno_picco": "2026-10-27",
+   "giorni_con_alert": 1,
+   "asset_distinti": 0,
+   "quota_top10pct_asset": 1.0,
+   "ora_picco": 22,
+   "giorno_settimana_picco": "mar",
+   "quota_lunedi": 0.0,
+   "quota_fuori_orario": 1.0,
+   "pct_chiusi_operatore": 1.0,
+   "pct_chiusi_ai": 0.0,
+   "pct_chiusi_auto": 0.0,
+   "pct_auto_rientro": 0.0,
+   "pct_auto_doppione": 0.0,
+   "pct_aperti": 0.0,
+   "pct_incidente": 0.0,
+   "pct_falso_positivo": 0.0,
+   "pct_chiusi_in_blocco": 0.0,
+   "alert_azione_reale": 0,
+   "pct_azione_reale": 0.0,
+   "pct_autorisolti": 0.0,
+   "rientri_misurati": 0,
+   "rientro_p50_h": null,
+   "rientro_p75_h": null,
+   "rientro_p90_h": null,
+   "rientro_p95_h": null,
+   "mtta_mediana_h": 455.8634687788889,
+   "mttr_mediana_h": 455.8634450013889,
+   "pct_fuori_sla_presa_in_carico": 1.0,
+   "asset_oltre_3_episodi": 0,
+   "max_episodi_stesso_asset": 0,
+   "alert_doppioni_contemporanei": 0,
+   "alert_su_pc_non_visti_24h": "",
+   "decisioni_umane": 1,
+   "alert_da_decidere_a_mano": 1,
+   "rapporto_segnale_rumore": 0.0,
+   "costo_operativo_alert": 1,
+   "note_classi": "altro 1",
+   "_ore": {
+    "22": 1
+   },
+   "_giorni": {
+    "mar": 1
+   },
+   "_top_asset": [
+    [
+     "—",
+     1
+    ]
+   ],
+   "_per_giorno": {
+    "2026-10-27": 1
+   }
+  },
+  {
+   "regola": "watchguard_alert_candidate:watchguard_malware_blocked",
+   "sorgente": "Casella report fornitori (mail)",
+   "regola_testo": "Candidato alert WatchGuard proposto dal parser (filtro anti-rumore)",
+   "gravita_prevalente": "Alta",
+   "gravita": "Alta 1",
+   "alert_totali": 1,
+   "primo_alert": "2026-11-20",
+   "ultimo_alert": "2026-11-20",
+   "giorni_osservati": 24.6,
+   "alert_giorno_media": 0.040699501957665286,
+   "alert_giorno_picco": 1,
+   "giorno_picco": "2026-11-20",
+   "giorni_con_alert": 1,
+   "asset_distinti": 1,
+   "quota_top10pct_asset": 1.0,
+   "ora_picco": 1,
+   "giorno_settimana_picco": "ven",
+   "quota_lunedi": 0.0,
+   "quota_fuori_orario": 1.0,
+   "pct_chiusi_operatore": 0.0,
+   "pct_chiusi_ai": 0.0,
+   "pct_chiusi_auto": 0.0,
+   "pct_auto_rientro": 0.0,
+   "pct_auto_doppione": 0.0,
+   "pct_aperti": 1.0,
+   "pct_incidente": 0.0,
+   "pct_falso_positivo": 0.0,
+   "pct_chiusi_in_blocco": 0.0,
+   "alert_azione_reale": 0,
+   "pct_azione_reale": 0.0,
+   "pct_autorisolti": 0.0,
+   "rientri_misurati": 0,
+   "rientro_p50_h": null,
+   "rientro_p75_h": null,
+   "rientro_p90_h": null,
+   "rientro_p95_h": null,
+   "mtta_mediana_h": null,
+   "mttr_mediana_h": null,
+   "pct_fuori_sla_presa_in_carico": 1.0,
+   "asset_oltre_3_episodi": 0,
+   "max_episodi_stesso_asset": 1,
+   "alert_doppioni_contemporanei": 0,
+   "alert_su_pc_non_visti_24h": "",
+   "decisioni_umane": 0,
+   "alert_da_decidere_a_mano": 1,
+   "rapporto_segnale_rumore": 0.0,
+   "costo_operativo_alert": 1,
+   "note_classi": "",
+   "_ore": {
+    "1": 1
+   },
+   "_giorni": {
+    "ven": 1
+   },
+   "_top_asset": [
+    [
+     "NovicromFW",
+     1
+    ]
+   ],
+   "_per_giorno": {
+    "2026-11-20": 1
+   }
+  },
+  {
+   "regola": "entra_accesso:estero",
+   "sorgente": "Microsoft Entra ID (Graph)",
+   "regola_testo": "Entra ID: accesso sospetto (falliti a raffica, Paese non ammesso, protocollo vecchio) => alert",
+   "gravita_prevalente": "Alta",
+   "gravita": "Alta 1",
+   "alert_totali": 1,
+   "primo_alert": "2026-11-24",
+   "ultimo_alert": "2026-11-24",
+   "giorni_osservati": 20.0,
+   "alert_giorno_media": 0.049988830825456715,
+   "alert_giorno_picco": 1,
+   "giorno_picco": "2026-11-24",
+   "giorni_con_alert": 1,
+   "asset_distinti": 1,
+   "quota_top10pct_asset": 1.0,
+   "ora_picco": 15,
+   "giorno_settimana_picco": "mar",
+   "quota_lunedi": 0.0,
+   "quota_fuori_orario": 0.0,
+   "pct_chiusi_operatore": 0.0,
+   "pct_chiusi_ai": 0.0,
+   "pct_chiusi_auto": 0.0,
+   "pct_auto_rientro": 0.0,
+   "pct_auto_doppione": 0.0,
+   "pct_aperti": 1.0,
+   "pct_incidente": 0.0,
+   "pct_falso_positivo": 0.0,
+   "pct_chiusi_in_blocco": 0.0,
+   "alert_azione_reale": 0,
+   "pct_azione_reale": 0.0,
+   "pct_autorisolti": 0.0,
+   "rientri_misurati": 0,
+   "rientro_p50_h": null,
+   "rientro_p75_h": null,
+   "rientro_p90_h": null,
+   "rientro_p95_h": null,
+   "mtta_mediana_h": null,
+   "mttr_mediana_h": null,
+   "pct_fuori_sla_presa_in_carico": 1.0,
+   "asset_oltre_3_episodi": 0,
+   "max_episodi_stesso_asset": 1,
+   "alert_doppioni_contemporanei": 0,
+   "alert_su_pc_non_visti_24h": "",
+   "decisioni_umane": 0,
+   "alert_da_decidere_a_mano": 1,
+   "rapporto_segnale_rumore": 0.0,
+   "costo_operativo_alert": 1,
+   "note_classi": "",
+   "_ore": {
+    "15": 1
+   },
+   "_giorni": {
+    "mar": 1
+   },
+   "_top_asset": [
+    [
+     "U-daa179a1",
+     1
+    ]
+   ],
+   "_per_giorno": {
+    "2026-11-24": 1
+   }
+  },
+  {
+   "regola": "veeam_malware",
+   "sorgente": "Casella report fornitori (mail)",
+   "regola_testo": "Veeam: malware rilevato nei backup => alert alto (non si chiude da solo)",
+   "gravita_prevalente": "Alta",
+   "gravita": "Alta 1",
+   "alert_totali": 1,
+   "primo_alert": "2026-11-18",
+   "ultimo_alert": "2026-11-18",
+   "giorni_osservati": 25.7,
+   "alert_giorno_media": 0.03894891896082176,
+   "alert_giorno_picco": 1,
+   "giorno_picco": "2026-11-18",
+   "giorni_con_alert": 1,
+   "asset_distinti": 0,
+   "quota_top10pct_asset": 1.0,
+   "ora_picco": 23,
+   "giorno_settimana_picco": "mer",
+   "quota_lunedi": 0.0,
+   "quota_fuori_orario": 1.0,
+   "pct_chiusi_operatore": 0.0,
+   "pct_chiusi_ai": 0.0,
+   "pct_chiusi_auto": 0.0,
+   "pct_auto_rientro": 0.0,
+   "pct_auto_doppione": 0.0,
+   "pct_aperti": 1.0,
+   "pct_incidente": 0.0,
+   "pct_falso_positivo": 0.0,
+   "pct_chiusi_in_blocco": 0.0,
+   "alert_azione_reale": 0,
+   "pct_azione_reale": 0.0,
+   "pct_autorisolti": 0.0,
+   "rientri_misurati": 0,
+   "rientro_p50_h": null,
+   "rientro_p75_h": null,
+   "rientro_p90_h": null,
+   "rientro_p95_h": null,
+   "mtta_mediana_h": null,
+   "mttr_mediana_h": null,
+   "pct_fuori_sla_presa_in_carico": 1.0,
+   "asset_oltre_3_episodi": 0,
+   "max_episodi_stesso_asset": 0,
+   "alert_doppioni_contemporanei": 0,
+   "alert_su_pc_non_visti_24h": "",
+   "decisioni_umane": 0,
+   "alert_da_decidere_a_mano": 1,
+   "rapporto_segnale_rumore": 0.0,
+   "costo_operativo_alert": 1,
+   "note_classi": "",
+   "_ore": {
+    "23": 1
+   },
+   "_giorni": {
+    "mer": 1
+   },
+   "_top_asset": [
+    [
+     "—",
+     1
+    ]
+   ],
+   "_per_giorno": {
+    "2026-11-18": 1
+   }
+  },
+  {
+   "regola": "identita_controllo:fornitori",
+   "sorgente": "Registro identità",
+   "regola_testo": "Registro identità: Accesso di un fornitore senza contratto valido => alert",
+   "gravita_prevalente": "Alta",
+   "gravita": "Alta 11",
+   "alert_totali": 11,
+   "primo_alert": "2026-12-04",
+   "ultimo_alert": "2026-12-05",
+   "giorni_osservati": 10.4,
+   "alert_giorno_media": 1.0587372771195234,
+   "alert_giorno_picco": 10,
+   "giorno_picco": "2026-12-04",
+   "giorni_con_alert": 2,
+   "asset_distinti": 11,
+   "quota_top10pct_asset": 0.09090909090909091,
+   "ora_picco": 6,
+   "giorno_settimana_picco": "ven",
+   "quota_lunedi": 0.0,
+   "quota_fuori_orario": 1.0,
+   "pct_chiusi_operatore": 0.0,
+   "pct_chiusi_ai": 0.0,
+   "pct_chiusi_auto": 0.9090909090909091,
+   "pct_auto_rientro": 0.9090909090909091,
+   "pct_auto_doppione": 0.0,
+   "pct_aperti": 0.09090909090909091,
+   "pct_incidente": 0.0,
+   "pct_falso_positivo": 0.0,
+   "pct_chiusi_in_blocco": 0.0,
+   "alert_azione_reale": 0,
+   "pct_azione_reale": 0.0,
+   "pct_autorisolti": 0.9090909090909091,
+   "rientri_misurati": 10,
+   "rientro_p50_h": 23.84427113041667,
+   "rientro_p75_h": 23.84443693840278,
+   "rientro_p90_h": 23.844537214888888,
+   "rientro_p95_h": 23.84458066813889,
+   "mtta_mediana_h": null,
+   "mttr_mediana_h": 23.84427113041667,
+   "pct_fuori_sla_presa_in_carico": 1.0,
+   "asset_oltre_3_episodi": 0,
+   "max_episodi_stesso_asset": 1,
+   "alert_doppioni_contemporanei": 0,
+   "alert_su_pc_non_visti_24h": "",
+   "decisioni_umane": 0,
+   "alert_da_decidere_a_mano": 1,
+   "rapporto_segnale_rumore": 0.0,
+   "costo_operativo_alert": 1,
+   "note_classi": "",
+   "_ore": {
+    "6": 11
+   },
+   "_giorni": {
+    "ven": 10,
+    "sab": 1
+   },
+   "_top_asset": [
+    [
+     "U-db7b6d94",
+     1
+    ],
+    [
+     "U-a15949d6",
+     1
+    ],
+    [
+     "U-3fa64bf0",
+     1
+    ],
+    [
+     "U-dc760d0c",
+     1
+    ],
+    [
+     "U-41ff781c",
+     1
+    ],
+    [
+     "U-ecd42960",
+     1
+    ],
+    [
+     "U-4943818f",
+     1
+    ],
+    [
+     "U-466dd020",
+     1
+    ],
+    [
+     "U-0137d4d8",
+     1
+    ],
+    [
+     "U-654efea2",
+     1
+    ]
+   ],
+   "_per_giorno": {
+    "2026-12-04": 10,
+    "2026-12-05": 1
+   }
+  },
+  {
+   "regola": "pc_ciclo_vita:riesame",
+   "sorgente": "Ciclo di vita dei PC",
+   "regola_testo": "Ciclo di vita PC: riesame => alert",
+   "gravita_prevalente": "Media",
+   "gravita": "Media 1",
+   "alert_totali": 1,
+   "primo_alert": "2026-12-07",
+   "ultimo_alert": "2026-12-07",
+   "giorni_osservati": 7.0,
+   "alert_giorno_media": 0.14283992592299896,
+   "alert_giorno_picco": 1,
+   "giorno_picco": "2026-12-07",
+   "giorni_con_alert": 1,
+   "asset_distinti": 1,
+   "quota_top10pct_asset": 1.0,
+   "ora_picco": 15,
+   "giorno_settimana_picco": "lun",
+   "quota_lunedi": 1.0,
+   "quota_fuori_orario": 0.0,
+   "pct_chiusi_operatore": 0.0,
+   "pct_chiusi_ai": 0.0,
+   "pct_chiusi_auto": 0.0,
+   "pct_auto_rientro": 0.0,
+   "pct_auto_doppione": 0.0,
+   "pct_aperti": 1.0,
+   "pct_incidente": 0.0,
+   "pct_falso_positivo": 0.0,
+   "pct_chiusi_in_blocco": 0.0,
+   "alert_azione_reale": 0,
+   "pct_azione_reale": 0.0,
+   "pct_autorisolti": 0.0,
+   "rientri_misurati": 0,
+   "rientro_p50_h": null,
+   "rientro_p75_h": null,
+   "rientro_p90_h": null,
+   "rientro_p95_h": null,
+   "mtta_mediana_h": null,
+   "mttr_mediana_h": null,
+   "pct_fuori_sla_presa_in_carico": 1.0,
+   "asset_oltre_3_episodi": 0,
+   "max_episodi_stesso_asset": 1,
+   "alert_doppioni_contemporanei": 0,
+   "alert_su_pc_non_visti_24h": 0,
+   "decisioni_umane": 0,
+   "alert_da_decidere_a_mano": 1,
+   "rapporto_segnale_rumore": 0.0,
+   "costo_operativo_alert": 1,
+   "note_classi": "",
+   "_ore": {
+    "15": 1
+   },
+   "_giorni": {
+    "lun": 1
+   },
+   "_top_asset": [
+    [
+     "Inventario dei dispositivi",
+     1
+    ]
+   ],
+   "_per_giorno": {
+    "2026-12-07": 1
+   }
+  },
+  {
+   "regola": "apparato_irraggiungibile",
+   "sorgente": "Contatori IT · apparati di rete",
+   "regola_testo": "Apparato di rete senza risposta SNMP per più controlli consecutivi => alert",
+   "gravita_prevalente": "Attenzione",
+   "gravita": "Attenzione 2",
+   "alert_totali": 2,
+   "primo_alert": "2026-11-11",
+   "ultimo_alert": "2026-11-11",
+   "giorni_osservati": 32.9,
+   "alert_giorno_media": 0.06076342928615272,
+   "alert_giorno_picco": 2,
+   "giorno_picco": "2026-11-11",
+   "giorni_con_alert": 1,
+   "asset_distinti": 2,
+   "quota_top10pct_asset": 0.5,
+   "ora_picco": 17,
+   "giorno_settimana_picco": "mer",
+   "quota_lunedi": 0.0,
+   "quota_fuori_orario": 0.5,
+   "pct_chiusi_operatore": 0.0,
+   "pct_chiusi_ai": 0.0,
+   "pct_chiusi_auto": 1.0,
+   "pct_auto_rientro": 1.0,
+   "pct_auto_doppione": 0.0,
+   "pct_aperti": 0.0,
+   "pct_incidente": 0.0,
+   "pct_falso_positivo": 0.0,
+   "pct_chiusi_in_blocco": 0.0,
+   "alert_azione_reale": 0,
+   "pct_azione_reale": 0.0,
+   "pct_autorisolti": 1.0,
+   "rientri_misurati": 2,
+   "rientro_p50_h": 0.046866057777777775,
+   "rientro_p75_h": 0.07026285444444444,
+   "rientro_p90_h": 0.08430093244444443,
+   "rientro_p95_h": 0.08898029177777776,
+   "mtta_mediana_h": null,
+   "mttr_mediana_h": 0.046866057777777775,
+   "pct_fuori_sla_presa_in_carico": 0.0,
+   "asset_oltre_3_episodi": 0,
+   "max_episodi_stesso_asset": 1,
+   "alert_doppioni_contemporanei": 0,
+   "alert_su_pc_non_visti_24h": "",
+   "decisioni_umane": 0,
+   "alert_da_decidere_a_mano": 0,
+   "rapporto_segnale_rumore": 0.0,
+   "costo_operativo_alert": 0,
+   "note_classi": "",
+   "_ore": {
+    "17": 1,
+    "18": 1
+   },
+   "_giorni": {
+    "mer": 2
+   },
+   "_top_asset": [
+    [
+     "IT-SRV-CZJ850003N",
+     1
+    ],
+    [
+     "IT-SRV-CZJ84907KV",
+     1
+    ]
+   ],
+   "_per_giorno": {
+    "2026-11-11": 2
+   }
+  },
+  {
+   "regola": "identita_controllo:cessati",
+   "sorgente": "Registro identità",
+   "regola_testo": "Registro identità: Ex dipendente: account ancora in uso => alert",
+   "gravita_prevalente": "Alta",
+   "gravita": "Alta 2",
+   "alert_totali": 2,
+   "primo_alert": "2026-12-03",
+   "ultimo_alert": "2026-12-03",
+   "giorni_osservati": 11.0,
+   "alert_giorno_media": 0.1819115738602672,
+   "alert_giorno_picco": 2,
+   "giorno_picco": "2026-12-03",
+   "giorni_con_alert": 1,
+   "asset_distinti": 2,
+   "quota_top10pct_asset": 0.5,
+   "ora_picco": 15,
+   "giorno_settimana_picco": "gio",
+   "quota_lunedi": 0.0,
+   "quota_fuori_orario": 0.0,
+   "pct_chiusi_operatore": 0.0,
+   "pct_chiusi_ai": 0.0,
+   "pct_chiusi_auto": 1.0,
+   "pct_auto_rientro": 1.0,
+   "pct_auto_doppione": 0.0,
+   "pct_aperti": 0.0,
+   "pct_incidente": 0.0,
+   "pct_falso_positivo": 0.0,
+   "pct_chiusi_in_blocco": 0.0,
+   "alert_azione_reale": 0,
+   "pct_azione_reale": 0.0,
+   "pct_autorisolti": 1.0,
+   "rientri_misurati": 2,
+   "rientro_p50_h": 14.350386096944444,
+   "rientro_p75_h": 14.35041649875,
+   "rientro_p90_h": 14.350434739833332,
+   "rientro_p95_h": 14.350440820194445,
+   "mtta_mediana_h": null,
+   "mttr_mediana_h": 14.350386096944444,
+   "pct_fuori_sla_presa_in_carico": 1.0,
+   "asset_oltre_3_episodi": 0,
+   "max_episodi_stesso_asset": 1,
+   "alert_doppioni_contemporanei": 0,
+   "alert_su_pc_non_visti_24h": "",
+   "decisioni_umane": 0,
+   "alert_da_decidere_a_mano": 0,
+   "rapporto_segnale_rumore": 0.0,
+   "costo_operativo_alert": 0,
+   "note_classi": "",
+   "_ore": {
+    "15": 2
+   },
+   "_giorni": {
+    "gio": 2
+   },
+   "_top_asset": [
+    [
+     "anag:291",
+     1
+    ],
+    [
+     "anag:196",
+     1
+    ]
+   ],
+   "_per_giorno": {
+    "2026-12-03": 2
+   }
+  },
+  {
+   "regola": "identita_controllo:vpn_senza",
+   "sorgente": "Registro identità",
+   "regola_testo": "Registro identità: Utente VPN senza titolare => alert",
+   "gravita_prevalente": "Media",
+   "gravita": "Media 12",
+   "alert_totali": 12,
+   "primo_alert": "2026-12-03",
+   "ultimo_alert": "2026-12-03",
+   "giorni_osservati": 11.0,
+   "alert_giorno_media": 1.0914706147017883,
+   "alert_giorno_picco": 12,
+   "giorno_picco": "2026-12-03",
+   "giorni_con_alert": 1,
+   "asset_distinti": 12,
+   "quota_top10pct_asset": 0.08333333333333333,
+   "ora_picco": 15,
+   "giorno_settimana_picco": "gio",
+   "quota_lunedi": 0.0,
+   "quota_fuori_orario": 0.0,
+   "pct_chiusi_operatore": 0.0,
+   "pct_chiusi_ai": 0.0,
+   "pct_chiusi_auto": 1.0,
+   "pct_auto_rientro": 1.0,
+   "pct_auto_doppione": 0.0,
+   "pct_aperti": 0.0,
+   "pct_incidente": 0.0,
+   "pct_falso_positivo": 0.0,
+   "pct_chiusi_in_blocco": 0.0,
+   "alert_azione_reale": 0,
+   "pct_azione_reale": 0.0,
+   "pct_autorisolti": 1.0,
+   "rientri_misurati": 12,
+   "rientro_p50_h": 14.349911738888888,
+   "rientro_p75_h": 38.35489111583334,
+   "rientro_p90_h": 38.35492883,
+   "rientro_p95_h": 38.35493434681944,
+   "mtta_mediana_h": null,
+   "mttr_mediana_h": 14.349911738888888,
+   "pct_fuori_sla_presa_in_carico": 1.0,
+   "asset_oltre_3_episodi": 0,
+   "max_episodi_stesso_asset": 1,
+   "alert_doppioni_contemporanei": 0,
+   "alert_su_pc_non_visti_24h": "",
+   "decisioni_umane": 0,
+   "alert_da_decidere_a_mano": 0,
+   "rapporto_segnale_rumore": 0.0,
+   "costo_operativo_alert": 0,
+   "note_classi": "",
+   "_ore": {
+    "15": 12
+   },
+   "_giorni": {
+    "gio": 12
+   },
+   "_top_asset": [
+    [
+     "U-dc760d0c",
+     1
+    ],
+    [
+     "U-558752a9",
+     1
+    ],
+    [
+     "U-a47a2086",
+     1
+    ],
+    [
+     "U-8dcee259",
+     1
+    ],
+    [
+     "U-1c7a623b",
+     1
+    ],
+    [
+     "U-41ff781c",
+     1
+    ],
+    [
+     "U-ecd42960",
+     1
+    ],
+    [
+     "U-72805249",
+     1
+    ],
+    [
+     "U-4943818f",
+     1
+    ],
+    [
+     "U-466dd020",
+     1
+    ]
+   ],
+   "_per_giorno": {
+    "2026-12-03": 12
+   }
+  },
+  {
+   "regola": "asset_critico_prova",
+   "sorgente": "Contatori IT · asset critici",
+   "regola_testo": "Prova dell'allarme della sorveglianza asset critici",
+   "gravita_prevalente": "Info",
+   "gravita": "Info 2",
+   "alert_totali": 2,
+   "primo_alert": "2026-12-04",
+   "ultimo_alert": "2026-12-09",
+   "giorni_osservati": 10.2,
+   "alert_giorno_media": 0.1959406122933771,
+   "alert_giorno_picco": 1,
+   "giorno_picco": "2026-12-04",
+   "giorni_con_alert": 2,
+   "asset_distinti": 0,
+   "quota_top10pct_asset": 1.0,
+   "ora_picco": 10,
+   "giorno_settimana_picco": "ven",
+   "quota_lunedi": 0.0,
+   "quota_fuori_orario": 0.0,
+   "pct_chiusi_operatore": 0.0,
+   "pct_chiusi_ai": 0.0,
+   "pct_chiusi_auto": 1.0,
+   "pct_auto_rientro": 1.0,
+   "pct_auto_doppione": 0.0,
+   "pct_aperti": 0.0,
+   "pct_incidente": 0.0,
+   "pct_falso_positivo": 0.0,
+   "pct_chiusi_in_blocco": 0.0,
+   "alert_azione_reale": 0,
+   "pct_azione_reale": 0.0,
+   "pct_autorisolti": 1.0,
+   "rientri_misurati": 2,
+   "rientro_p50_h": 9.570708333333334e-05,
+   "rientro_p75_h": 9.703409722222222e-05,
+   "rientro_p90_h": 9.783030555555557e-05,
+   "rientro_p95_h": 9.809570833333334e-05,
+   "mtta_mediana_h": null,
+   "mttr_mediana_h": 9.570708333333334e-05,
+   "pct_fuori_sla_presa_in_carico": 0.0,
+   "asset_oltre_3_episodi": 0,
+   "max_episodi_stesso_asset": 0,
+   "alert_doppioni_contemporanei": 0,
+   "alert_su_pc_non_visti_24h": "",
+   "decisioni_umane": 0,
+   "alert_da_decidere_a_mano": 0,
+   "rapporto_segnale_rumore": 0.0,
+   "costo_operativo_alert": 0,
+   "note_classi": "",
+   "_ore": {
+    "10": 1,
+    "15": 1
+   },
+   "_giorni": {
+    "mer": 1,
+    "ven": 1
+   },
+   "_top_asset": [
+    [
+     "—",
+     2
+    ]
+   ],
+   "_per_giorno": {
+    "2026-12-04": 1,
+    "2026-12-09": 1
+   }
+  },
+  {
+   "regola": "pc_ciclo_vita:pc_fermo",
+   "sorgente": "Ciclo di vita dei PC",
+   "regola_testo": "Ciclo di vita PC: pc_fermo => alert",
+   "gravita_prevalente": "Media",
+   "gravita": "Media 1",
+   "alert_totali": 1,
+   "primo_alert": "2026-12-09",
+   "ultimo_alert": "2026-12-09",
+   "giorni_osservati": 5.0,
+   "alert_giorno_media": 0.19995359403349355,
+   "alert_giorno_picco": 1,
+   "giorno_picco": "2026-12-09",
+   "giorni_con_alert": 1,
+   "asset_distinti": 1,
+   "quota_top10pct_asset": 1.0,
+   "ora_picco": 15,
+   "giorno_settimana_picco": "mer",
+   "quota_lunedi": 0.0,
+   "quota_fuori_orario": 0.0,
+   "pct_chiusi_operatore": 0.0,
+   "pct_chiusi_ai": 0.0,
+   "pct_chiusi_auto": 1.0,
+   "pct_auto_rientro": 1.0,
+   "pct_auto_doppione": 0.0,
+   "pct_aperti": 0.0,
+   "pct_incidente": 0.0,
+   "pct_falso_positivo": 0.0,
+   "pct_chiusi_in_blocco": 0.0,
+   "alert_azione_reale": 0,
+   "pct_azione_reale": 0.0,
+   "pct_autorisolti": 1.0,
+   "rientri_misurati": 1,
+   "rientro_p50_h": 39.99911387972222,
+   "rientro_p75_h": 39.99911387972222,
+   "rientro_p90_h": 39.99911387972222,
+   "rientro_p95_h": 39.99911387972222,
+   "mtta_mediana_h": null,
+   "mttr_mediana_h": 39.99911387972222,
+   "pct_fuori_sla_presa_in_carico": 1.0,
+   "asset_oltre_3_episodi": 0,
+   "max_episodi_stesso_asset": 1,
+   "alert_doppioni_contemporanei": 0,
+   "alert_su_pc_non_visti_24h": 0,
+   "decisioni_umane": 0,
+   "alert_da_decidere_a_mano": 0,
+   "rapporto_segnale_rumore": 0.0,
+   "costo_operativo_alert": 0,
+   "note_classi": "",
+   "_ore": {
+    "15": 1
+   },
+   "_giorni": {
+    "mer": 1
+   },
+   "_top_asset": [
+    [
+     "#IT-PC-CZC8117DHC PCLBOVA",
+     1
+    ]
+   ],
+   "_per_giorno": {
+    "2026-12-09": 1
+   }
+  }
+ ],
+ "mai_scattate": [
+  {
+   "regola": "registro_log:configurazione",
+   "interruttore": "registro.alert.configurazione",
+   "etichetta": "Configurazione modificata su un apparato (SSH abilitato, lockdown spento…)",
+   "default": false
+  },
+  {
+   "regola": "registro_log:falliti",
+   "interruttore": "registro.alert.falliti",
+   "etichetta": "Accessi non riusciti a raffica sullo stesso account",
+   "default": true
+  },
+  {
+   "regola": "registro_log:file_massivi",
+   "interruttore": "registro.alert.file_massivi",
+   "etichetta": "File eliminati, modificati o copiati su chiavetta a raffica dallo stesso account",
+   "default": true
+  },
+  {
+   "regola": "registro_log:usb_server",
+   "interruttore": "registro.alert.usb_server",
+   "etichetta": "Dispositivo USB collegato a un server o a un controller di dominio",
+   "default": true
+  },
+  {
+   "regola": "config:watchguard_vpn_denied_gt_0",
+   "interruttore": "SecurityAlertRuleConfig",
+   "etichetta": "WatchGuard VPN denied > 0",
+   "default": ""
+  },
+  {
+   "regola": "config:watchguard_vpn_new_ip_detected",
+   "interruttore": "SecurityAlertRuleConfig",
+   "etichetta": "WatchGuard VPN new IP detected",
+   "default": ""
+  },
+  {
+   "regola": "config:watchguard_sdwan_loss_gt_threshold",
+   "interruttore": "SecurityAlertRuleConfig",
+   "etichetta": "WatchGuard SD-WAN loss threshold",
+   "default": ""
+  },
+  {
+   "regola": "config:backup_missing_expected_job",
+   "interruttore": "SecurityAlertRuleConfig",
+   "etichetta": "Backup missing expected job",
+   "default": ""
+  },
+  {
+   "regola": "config:backup_duration_anomaly",
+   "interruttore": "SecurityAlertRuleConfig",
+   "etichetta": "Backup duration anomaly",
+   "default": ""
+  },
+  {
+   "regola": "config:backup_transferred_size_anomaly",
+   "interruttore": "SecurityAlertRuleConfig",
+   "etichetta": "Backup transferred size anomaly",
+   "default": ""
+  }
+ ],
+ "impostazioni_diverse_dal_default": [
+  {
+   "chiave": "registro.alert.attivo",
+   "valore": true,
+   "default": false,
+   "etichetta": "Manda al SOC gli eventi del Registro accessi"
+  },
+  {
+   "chiave": "registro.alert.account_creato",
+   "valore": true,
+   "default": false,
+   "etichetta": "Account creato in Active Directory"
+  },
+  {
+   "chiave": "registro.alert.account_bloccato",
+   "valore": true,
+   "default": false,
+   "etichetta": "Account bloccato per troppi tentativi"
+  },
+  {
+   "chiave": "registro.alert.servizio_installato",
+   "valore": true,
+   "default": false,
+   "etichetta": "Servizio nuovo installato su un server"
+  },
+  {
+   "chiave": "registro.alert.configurazione",
+   "valore": true,
+   "default": false,
+   "etichetta": "Configurazione modificata su un apparato (SSH abilitato, lockdown spento…)"
+  }
+ ],
+ "soppressioni": [
+  {
+   "id": 1,
+   "name": "Appresa: Eventi job di backup — Daily malware detection report (0 malware events for 0 workloads)",
+   "event_type": "backup_job",
+   "scope_type": "learned_fingerprint",
+   "is_active": true,
+   "hit_count": 1,
+   "created_at": "2026-11-10T15:02:00.706297+00:00",
+   "expires_at": "2027-05-09T15:02:00.704014+00:00",
+   "owner": "system:learned"
+  }
+ ],
+ "eventi_per_tipo": [
+  {
+   "event_type": "rete_vlan_fuori_posto",
+   "soppresso": false,
+   "n": 10
+  },
+  {
+   "event_type": "backup_job",
+   "soppresso": true,
+   "n": 1
+  },
+  {
+   "event_type": "rete_sparito_in_orario",
+   "soppresso": false,
+   "n": 12
+  },
+  {
+   "event_type": "vulnerability_finding",
+   "soppresso": false,
+   "n": 433
+  },
+  {
+   "event_type": "watchguard_report_summary",
+   "soppresso": false,
+   "n": 2336
+  },
+  {
+   "event_type": "possible_sender_spoofing",
+   "soppresso": false,
+   "n": 4
+  },
+  {
+   "event_type": "cve_sla_scaduta",
+   "soppresso": false,
+   "n": 1678
+  },
+  {
+   "event_type": "defender_incident",
+   "soppresso": false,
+   "n": 2
+  },
+  {
+   "event_type": "veeam_malware",
+   "soppresso": false,
+   "n": 22
+  },
+  {
+   "event_type": "cve_impact_confirmed",
+   "soppresso": false,
+   "n": 407
+  },
+  {
+   "event_type": "login_bloccato",
+   "soppresso": false,
+   "n": 3
+  },
+  {
+   "event_type": "registro_log",
+   "soppresso": false,
+   "n": 4306
+  },
+  {
+   "event_type": "pc_nuovo_senza_protezione",
+   "soppresso": false,
+   "n": 3
+  },
+  {
+   "event_type": "identita_controllo",
+   "soppresso": false,
+   "n": 25
+  },
+  {
+   "event_type": "source_silent",
+   "soppresso": false,
+   "n": 1
+  },
+  {
+   "event_type": "rete_dispositivo_nuovo",
+   "soppresso": false,
+   "n": 7
+  },
+  {
+   "event_type": "pc_ciclo_vita",
+   "soppresso": false,
+   "n": 121
+  },
+  {
+   "event_type": "entra_accesso",
+   "soppresso": false,
+   "n": 54
+  },
+  {
+   "event_type": "m365_account_cessato",
+   "soppresso": false,
+   "n": 2
+  },
+  {
+   "event_type": "dipendenza_vulnerabile",
+   "soppresso": false,
+   "n": 2
+  },
+  {
+   "event_type": "apparato_irraggiungibile",
+   "soppresso": false,
+   "n": 2
+  },
+  {
+   "event_type": "pc_rinominato",
+   "soppresso": false,
+   "n": 3
+  },
+  {
+   "event_type": "rete_vlan_diversa_dichiarata",
+   "soppresso": false,
+   "n": 4
+  },
+  {
+   "event_type": "impersonazione_avviata",
+   "soppresso": false,
+   "n": 72
+  },
+  {
+   "event_type": "rete_non_dove_dichiarato",
+   "soppresso": false,
+   "n": 10
+  },
+  {
+   "event_type": "software_nuovo",
+   "soppresso": false,
+   "n": 59
+  },
+  {
+   "event_type": "watchguard_alert_candidate",
+   "soppresso": false,
+   "n": 876
+  },
+  {
+   "event_type": "backup_job",
+   "soppresso": false,
+   "n": 1411
+  },
+  {
+   "event_type": "entra_audit",
+   "soppresso": false,
+   "n": 66
+  },
+  {
+   "event_type": "apparato_raggiungibile",
+   "soppresso": false,
+   "n": 2
+  },
+  {
+   "event_type": "defender_alert",
+   "soppresso": false,
+   "n": 4
+  },
+  {
+   "event_type": "accesso_nuovo_dispositivo",
+   "soppresso": false,
+   "n": 169
+  },
+  {
+   "event_type": "asset_critico_prova",
+   "soppresso": false,
+   "n": 2
+  }
+ ],
+ "regole_config": [
+  {
+   "code": "defender_critical_cve_cvss_gte_9",
+   "name": "Defender critical CVE CVSS >= 9",
+   "enabled": true,
+   "source_type": "microsoft_defender",
+   "metric_name": "cvss",
+   "condition_operator": "gte",
+   "threshold_value": "9",
+   "severity": "critical",
+   "cooldown_minutes": 60,
+   "dedup_window_minutes": 1440,
+   "trigger_count": 377,
+   "last_triggered_at": "2026-12-11T05:55:17.083738+00:00"
+  },
+  {
+   "code": "defender_critical_cve_exposed_devices_gt_0",
+   "name": "Defender exposed devices > 0",
+   "enabled": true,
+   "source_type": "microsoft_defender",
+   "metric_name": "exposed_devices",
+   "condition_operator": "gt",
+   "threshold_value": "0",
+   "severity": "critical",
+   "cooldown_minutes": 60,
+   "dedup_window_minutes": 1440,
+   "trigger_count": 377,
+   "last_triggered_at": "2026-12-11T05:55:17.093315+00:00"
+  },
+  {
+   "code": "watchguard_vpn_denied_gt_0",
+   "name": "WatchGuard VPN denied > 0",
+   "enabled": true,
+   "source_type": "watchguard",
+   "metric_name": "vpn_denied_count",
+   "condition_operator": "gt",
+   "threshold_value": "0",
+   "severity": "warning",
+   "cooldown_minutes": 60,
+   "dedup_window_minutes": 1440,
+   "trigger_count": 0,
+   "last_triggered_at": null
+  },
+  {
+   "code": "watchguard_vpn_new_ip_detected",
+   "name": "WatchGuard VPN new IP detected",
+   "enabled": true,
+   "source_type": "watchguard",
+   "metric_name": "new_ip_detected",
+   "condition_operator": "eq",
+   "threshold_value": "true",
+   "severity": "warning",
+   "cooldown_minutes": 60,
+   "dedup_window_minutes": 1440,
+   "trigger_count": 0,
+   "last_triggered_at": null
+  },
+  {
+   "code": "watchguard_botnet_detected_gt_baseline",
+   "name": "WatchGuard botnet above baseline",
+   "enabled": true,
+   "source_type": "watchguard",
+   "metric_name": "botnet_detected_count",
+   "condition_operator": "baseline_deviation",
+   "threshold_value": "1",
+   "severity": "high",
+   "cooldown_minutes": 60,
+   "dedup_window_minutes": 1440,
+   "trigger_count": 675,
+   "last_triggered_at": "2026-12-14T00:25:08.381500+00:00"
+  },
+  {
+   "code": "watchguard_sdwan_loss_gt_threshold",
+   "name": "WatchGuard SD-WAN loss threshold",
+   "enabled": true,
+   "source_type": "watchguard",
+   "metric_name": "packet_loss_percent",
+   "condition_operator": "gt",
+   "threshold_value": "5",
+   "severity": "warning",
+   "cooldown_minutes": 60,
+   "dedup_window_minutes": 1440,
+   "trigger_count": 0,
+   "last_triggered_at": null
+  },
+  {
+   "code": "backup_failed_gt_0",
+   "name": "Backup failed > 0",
+   "enabled": true,
+   "source_type": "synology_backup",
+   "metric_name": "backup_failed_count",
+   "condition_operator": "gt",
+   "threshold_value": "0",
+   "severity": "warning",
+   "cooldown_minutes": 60,
+   "dedup_window_minutes": 1440,
+   "trigger_count": 224,
+   "last_triggered_at": "2026-12-14T10:25:25.394188+00:00"
+  },
+  {
+   "code": "backup_missing_expected_job",
+   "name": "Backup missing expected job",
+   "enabled": true,
+   "source_type": "synology_backup",
+   "metric_name": "missing_jobs",
+   "condition_operator": "gt",
+   "threshold_value": "0",
+   "severity": "warning",
+   "cooldown_minutes": 60,
+   "dedup_window_minutes": 1440,
+   "trigger_count": 0,
+   "last_triggered_at": null
+  },
+  {
+   "code": "backup_duration_anomaly",
+   "name": "Backup duration anomaly",
+   "enabled": true,
+   "source_type": "synology_backup",
+   "metric_name": "duration_minutes",
+   "condition_operator": "gt",
+   "threshold_value": "0",
+   "severity": "warning",
+   "cooldown_minutes": 60,
+   "dedup_window_minutes": 1440,
+   "trigger_count": 0,
+   "last_triggered_at": null
+  },
+  {
+   "code": "backup_transferred_size_anomaly",
+   "name": "Backup transferred size anomaly",
+   "enabled": true,
+   "source_type": "synology_backup",
+   "metric_name": "transferred_size_gb",
+   "condition_operator": "baseline_deviation",
+   "threshold_value": "0",
+   "severity": "warning",
+   "cooldown_minutes": 60,
+   "dedup_window_minutes": 1440,
+   "trigger_count": 0,
+   "last_triggered_at": null
+  },
+  {
+   "code": "possible_sender_spoofing",
+   "name": "Possible sender spoofing (vendor report from untrusted sender)",
+   "enabled": true,
+   "source_type": "mailbox",
+   "metric_name": "untrusted_sender",
+   "condition_operator": "eq",
+   "threshold_value": "true",
+   "severity": "warning",
+   "cooldown_minutes": 60,
+   "dedup_window_minutes": 1440,
+   "trigger_count": 4,
+   "last_triggered_at": "2026-09-30T15:42:17.862333+00:00"
+  }
+ ],
+ "watchguard_oggi": {
+  "pc_gestiti": 92,
+  "stati": {
+   "protezione=1|motore_aggiornato=False": 59,
+   "protezione=1|motore_aggiornato=True": 26,
+   "protezione=5|motore_aggiornato=None": 5,
+   "protezione=3|motore_aggiornato=False": 1,
+   "protezione=2|motore_aggiornato=False": 1
+  },
+  "letture_ore_utc": {
+   "12": 51,
+   "05": 59,
+   "20": 1,
+   "11": 2,
+   "04": 1,
+   "10": 1
+  }
+ },
+ "correlazioni_top": [
+  {
+   "regola_a": "registro_log:audit_modificato",
+   "regola_b": "registro_log:servizio_installato",
+   "coppie_entro_1h": 7816,
+   "host_distinti": 2,
+   "quota_alert_a_con_b": 0.2259552042160738,
+   "quota_alert_b_con_a": 0.02092050209205021
+  },
+  {
+   "regola_a": "registro_log:account_creato",
+   "regola_b": "registro_log:servizio_installato",
+   "coppie_entro_1h": 365,
+   "host_distinti": 6,
+   "quota_alert_a_con_b": 0.8,
+   "quota_alert_b_con_a": 0.20669456066945607
+  },
+  {
+   "regola_a": "registro_log:criteri_dominio",
+   "regola_b": "registro_log:servizio_installato",
+   "coppie_entro_1h": 128,
+   "host_distinti": 1,
+   "quota_alert_a_con_b": 0.9411764705882353,
+   "quota_alert_b_con_a": 0.0066945606694560665
+  },
+  {
+   "regola_a": "registro_log:gruppo_privilegiato",
+   "regola_b": "registro_log:servizio_installato",
+   "coppie_entro_1h": 28,
+   "host_distinti": 2,
+   "quota_alert_a_con_b": 1.0,
+   "quota_alert_b_con_a": 0.023430962343096235
+  },
+  {
+   "regola_a": "registro_log:registro_cancellato",
+   "regola_b": "registro_log:servizio_installato",
+   "coppie_entro_1h": 26,
+   "host_distinti": 1,
+   "quota_alert_a_con_b": 0.5,
+   "quota_alert_b_con_a": 0.021757322175732216
+  },
+  {
+   "regola_a": "registro_log:criteri_dominio",
+   "regola_b": "registro_log:gruppo_privilegiato",
+   "coppie_entro_1h": 16,
+   "host_distinti": 1,
+   "quota_alert_a_con_b": 0.9411764705882353,
+   "quota_alert_b_con_a": 0.3333333333333333
+  },
+  {
+   "regola_a": "registro_log:account_creato",
+   "regola_b": "registro_log:criteri_dominio",
+   "coppie_entro_1h": 16,
+   "host_distinti": 1,
+   "quota_alert_a_con_b": 0.1,
+   "quota_alert_b_con_a": 0.9411764705882353
+  },
+  {
+   "regola_a": "registro_log:account_creato",
+   "regola_b": "registro_log:gruppo_privilegiato",
+   "coppie_entro_1h": 3,
+   "host_distinti": 2,
+   "quota_alert_a_con_b": 0.3,
+   "quota_alert_b_con_a": 1.0
+  },
+  {
+   "regola_a": "registro_log:registro_cancellato",
+   "regola_b": "registro_log:senza_nomina",
+   "coppie_entro_1h": 1,
+   "host_distinti": 1,
+   "quota_alert_a_con_b": 0.5,
+   "quota_alert_b_con_a": 0.16666666666666666
+  },
+  {
+   "regola_a": "pc_ciclo_vita:epdr_ko",
+   "regola_b": "pc_ciclo_vita:non_conforme",
+   "coppie_entro_1h": 1,
+   "host_distinti": 1,
+   "quota_alert_a_con_b": 0.0196078431372549,
+   "quota_alert_b_con_a": 0.25
+  },
+  {
+   "regola_a": "registro_log:account_bloccato",
+   "regola_b": "registro_log:account_creato",
+   "coppie_entro_1h": 1,
+   "host_distinti": 1,
+   "quota_alert_a_con_b": 0.1111111111111111,
+   "quota_alert_b_con_a": 0.1
+  }
+ ]
+}
