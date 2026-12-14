@@ -1,4 +1,4 @@
-{# Alert aperti per tipo e per gruppo: una decisione per gruppo, con la proposta dell'AI se c'è. #}
+{% load security_i18n %}{# Alert aperti per tipo e per gruppo: una decisione per gruppo, con la proposta dell'AI se c'è. #}
 {% for t in tipi %}
 <details class="agr-tipo"{% if forloop.first %} open{% endif %}>
   <summary>
@@ -9,8 +9,8 @@
   {% if t.n_gruppi > 1 %}
   <form method="post" action="{% url 'security:alert_gruppo_chiudi' %}" class="prop-form agr-form agr-form-tipo">
     {% csrf_token %}<input type="hidden" name="tipo" value="{{ t.tipo }}"><input type="hidden" name="max_pk" value="{{ t.max_pk }}">
-    <select name="esito" aria-label="Esito per tutto il tipo">{% for codice, label in esiti %}<option value="{{ codice }}">{{ label }}</option>{% endfor %}</select>
-    <input type="text" name="motivo" maxlength="500" required placeholder="Perché chiudi tutti questi alert?" aria-label="Motivo per tutto il tipo">
+    {% include "security/partials/perche_chiusura_select.html" with scelto="" %}
+    <input type="text" name="motivo" maxlength="500" placeholder="Cosa hai fatto o perché (obbligatorio per Corretto e Rischio accettato)" aria-label="Nota per tutto il tipo">
     <button type="submit" class="sec-button">Chiudi tutti i {{ t.n }}</button>
   </form>
   {% endif %}
@@ -38,8 +38,8 @@
       <div class="prop-azioni">
         <form method="post" action="{% url 'security:alert_gruppo_chiudi' %}" class="prop-form agr-form">
           {% csrf_token %}<input type="hidden" name="chiave" value="{{ g.chiave }}"><input type="hidden" name="max_pk" value="{{ g.max_pk }}">
-          <select name="esito" aria-label="Esito">{% for codice, label in esiti %}<option value="{{ codice }}"{% if codice == g.esito_scelto %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
-          <input type="text" name="motivo" maxlength="500" required value="{{ g.motivo }}" placeholder="Motivo di chiusura" aria-label="Motivo di chiusura">
+          {% include "security/partials/perche_chiusura_select.html" with scelto=g.proposta.esito|motivo_da_esito %}
+          <input type="text" name="motivo" maxlength="500" placeholder="Cosa hai fatto o perché (obbligatorio per Corretto e Rischio accettato)" value="{{ g.motivo }}" aria-label="Nota di chiusura">
           <button type="submit" class="sec-button-primary">Chiudi {% if g.n > 1 %}i {{ g.n }} alert{% else %}l'alert{% endif %}</button>
         </form>
         {% if g.proposta %}

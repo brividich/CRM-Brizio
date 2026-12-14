@@ -98,7 +98,7 @@ Più in basso: il ticket collegato, la timeline di tutto ciò che è successo al
 | --- | --- |
 | Prendi in carico | Te ne occupi tu: nell'alert resta scritto chi l'ha preso in carico |
 | Posticipa (in coda: **Rimanda fino al…**) | Non si può fare nulla adesso: l'alert torna da gestire alla data scelta. Dalla coda si rimandano più alert insieme fino al giorno scelto |
-| Chiudi | Si sceglie **perché**, con un clic: **Corretto** (si scrive cosa si è fatto), **Si è sistemato da solo**, **Normale, è voluto**, **Rischio accettato** (si scrive perché), **Falso allarme**, **Doppione**, **PC spento o fuori rete**. L'esito (risolto, non rilevante, rischio accettato, falso positivo) lo ricava il portale. Senza motivo l'alert non si chiude, anche in blocco |
+| Chiudi | Si sceglie **perché**, con un clic: **Corretto** (si scrive cosa si è fatto), **Si è sistemato da solo**, **Normale, è voluto**, **Rischio accettato** (si scrive perché), **Falso allarme**, **Doppione**, **PC spento o fuori rete**. L'esito (risolto, non rilevante, rischio accettato, falso positivo) lo ricava il portale. Senza motivo l'alert non si chiude, anche in blocco: in Proposte AI, nel pannello dei backup e in «Chiudi insieme» lo stesso elenco è nella tendina «Perché lo chiudi?» |
 | Silenzia | Rumore noto su questo alert |
 | Riapri | Un alert chiuso va ripreso in mano |
 

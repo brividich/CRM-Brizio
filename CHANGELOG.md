@@ -14,6 +14,7 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 - `security/models.py` + migrazione `security 0062`: `SecurityAlert.motivo_chiusura`. `security/services/alert_lifecycle.py`: `MOTIVI_CHIUSURA` (7 motivi), `valida_motivo`, `chiudi_con_motivo`; l'esito viene dal motivo, `details.motivo`/`details.azione` nell'ActionLog; una riapertura toglie il motivo.
 - `security/views.py`, `security/views_cases.py`: chiusura a mano e in blocco solo con un motivo dell'elenco (JSON 400 per le chiamate AJAX); niente più «Chiusura massiva» con nota libera; «Falso positivo» e «Rischio accettato» in blocco sono due motivi di «Chiudi».
 - Template: `partials/motivo_chiusura.html` (pillole, «Cosa hai fatto» solo con «Corretto»), scheda alert, anteprima laterale, Segnalazioni, elenco alert, proposta dell'AI; `templatetags/security_i18n.py` (`motivi_chiusura_elenco`, `motivo_da_esito`); `security.css`. `core/static/core/js/hub-bulk-pannello.js`: l'anteprima mostra l'errore del server.
+- Stesso elenco (tendina «Perché lo chiudi?», `partials/perche_chiusura_select.html`, `alert_lifecycle.leggi_perche`) in Proposte AI «Chiudi tutti», pannello e barra dei backup, «Chiudi insieme» dei simili: `views.py`, `views_live.py`, `alert_gruppi.py`, `alert_simili.py`, `backup_azioni.py`.
 - Guide: `13_LAVORO_QUOTIDIANO.md`, Centro guide. Test: `test_learned_suppression.MotivoChiusuraTests` e prove aggiornate.
 
 ### SOC: ondata di PC in un solo alert, tolleranza sulle identità, rischio critico a media (blocco 5 dell'analisi)

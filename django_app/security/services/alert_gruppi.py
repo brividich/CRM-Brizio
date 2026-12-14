@@ -147,22 +147,22 @@ def per_pagina():
     return {"tipi": righe, "n_gruppi": len(gruppi), "n_alert": sum(g["n"] for g in gruppi), "esiti": ESITI}
 
 
-def _chiudi_uno(alert, esito, actor, motivo, batch, user):
+def _chiudi_uno(alert, esito, actor, motivo, batch, user, perche=""):
     from security.services.alert_lifecycle import TransizioneNonAmmessa, close_alert, mark_false_positive
     from security.services.auto_resolution import _cases_of, maybe_resolve_case
 
     try:
         if esito == "false_positive":
-            mark_false_positive(alert, actor=actor, reason=motivo, batch=batch, user=user)
+            mark_false_positive(alert, actor=actor, reason=motivo, batch=batch, user=user, motivo=perche or "falso")
         else:
-            close_alert(alert, actor=actor, reason=motivo, outcome=esito, batch=batch, user=user)
+            close_alert(alert, actor=actor, reason=motivo, outcome=esito, batch=batch, user=user, motivo=perche)
     except TransizioneNonAmmessa:
         return  # gia' chiuso da un altro operatore nel frattempo
     for case in _cases_of(alert):
         maybe_resolve_case(case)
 
 
-def chiudi(*, esito, motivo, max_pk, user, chiave="", tipo=""):
+def chiudi(*, esito, motivo, max_pk, user, chiave="", tipo="", perche=""):
     """Chiude gli alert di un gruppo o di un tipo, a nome della persona. Ritorna quanti ne ha chiusi.
 
     ``max_pk`` è il più recente che la persona aveva davanti: un alert arrivato dopo resta aperto.
@@ -177,6 +177,6 @@ def chiudi(*, esito, motivo, max_pk, user, chiave="", tipo=""):
         if (chiave and gruppo["chiave"] != chiave) or (tipo and gruppo["tipo"] != tipo):
             continue
         for alert in gruppo["alert"]:
-            _chiudi_uno(alert, esito, actor, motivo, batch, user)
+            _chiudi_uno(alert, esito, actor, motivo, batch, user, perche)
             fatti += 1
     return fatti

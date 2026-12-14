@@ -104,6 +104,20 @@ def testo_motivo(motivo: str, azione: str = "", nota: str = "") -> str:
     return testo + (f". {nota.strip()}" if nota.strip() else "")
 
 
+def leggi_perche(perche: str, testo: str):
+    """Moduli che chiudono più alert («Chiudi tutti», backup, simili): select ``perche`` + un campo di testo.
+
+    Ritorna (esito, testo da salvare, errore). Il testo vale «cosa hai fatto» per Corretto e «perché» per il resto.
+    """
+    perche, testo = (perche or "").strip(), (testo or "").strip()[:500]
+    errore = valida_motivo(perche, testo, testo)
+    if errore:
+        return "", "", errore
+    if perche == "corretto":
+        return MOTIVI_CHIUSURA[perche][1], testo_motivo(perche, azione=testo), ""
+    return MOTIVI_CHIUSURA[perche][1], testo_motivo(perche, nota=testo), ""
+
+
 def chiudi_con_motivo(alert, motivo, actor="system", azione="", nota="", batch="", user=None):
     """Chiude con un motivo dell'elenco; l'esito (risolto, non rilevante, rischio, falso positivo) viene dal motivo."""
     esito = MOTIVI_CHIUSURA[motivo][1]

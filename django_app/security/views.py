@@ -441,19 +441,21 @@ def alert_gruppo_chiudi(request):
 
     if not can_view_security_center(request.user):
         return _security_center_denied(request)
-    motivo = request.POST.get("motivo", "").strip()[:500]
-    esito = request.POST.get("esito", "")
+    from security.services.alert_lifecycle import MOTIVI_CHIUSURA, leggi_perche
+
+    perche = request.POST.get("perche", "")
+    esito, motivo, errore = leggi_perche(perche, request.POST.get("motivo", ""))
     chiave = request.POST.get("chiave", "").strip()
     tipo = request.POST.get("tipo", "").strip()
     max_pk = request.POST.get("max_pk", "")
-    if not motivo:
-        messages.error(request, "Scrivi il motivo: resta su ogni alert chiuso.")
-    elif esito not in dict(alert_gruppi.ESITI) or not max_pk.isdigit() or not (chiave or tipo):
+    if errore:
+        messages.error(request, errore)
+    elif not max_pk.isdigit() or not (chiave or tipo):
         messages.error(request, "Richiesta non valida.")
     else:
-        fatti = alert_gruppi.chiudi(esito=esito, motivo=motivo, max_pk=int(max_pk), user=request.user, chiave=chiave, tipo=tipo)
+        fatti = alert_gruppi.chiudi(esito=esito, motivo=motivo, max_pk=int(max_pk), user=request.user, chiave=chiave, tipo=tipo, perche=perche)
         if fatti:
-            messages.success(request, f"{fatti} alert chius{'o' if fatti == 1 else 'i'} come «{dict(alert_gruppi.ESITI)[esito]}».")
+            messages.success(request, f"{fatti} alert chius{'o' if fatti == 1 else 'i'}: «{MOTIVI_CHIUSURA[perche][0]}».")
         else:
             messages.info(request, "Nessun alert da chiudere: erano già stati gestiti.")
     return redirect("security:alert_proposte")
