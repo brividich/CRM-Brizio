@@ -62,6 +62,10 @@ GUIDA = {
                     "«Riapri le selezionate» con il perché obbligatorio. Da gestire: alert, ticket e incidenti per urgenza, clic sulla riga = pannello.",
                     "Pannelli: nel ticket «Cambia stato» (per chiudere serve l'esito), nell'incidente «Assegna a me», nel PC «Apri un ticket per questo PC». "
                     "Storico › Falsi positivi ricorrenti: «Crea soppressione» apre il modulo già compilato, da rivedere prima di salvare.",
+                    "Registro accessi nel SOC: criteri di audit = un alert per macchina e giorno (alto su DC/server, medio sui PC, "
+                    "che si chiude da solo dopo 24 ore senza altri cambi; «instabile» con 3 giorni su 7); servizio installato = alert "
+                    "solo su DC/server e se mai visto nel parco in 30 giorni; criteri del dominio = un alert unico con servizi, gruppi "
+                    "e account dello stesso DC entro un'ora; raccolta interrotta = si chiude quando riprende.",
                     "Soppressione appresa: dopo 3 disattivazioni della stessa impronta l'alert non nasce più. Valgono anche per ciclo di vita dei PC "
                     "(controllo e PC), Registro accessi (motivo, macchina, account), accessi e attività Entra, CVE oltre il termine e software nuovo. "
                     "Mai per le categorie del Registro accessi non silenziabili; le sole chiavette bloccate da WatchGuard non contano come minaccia.",

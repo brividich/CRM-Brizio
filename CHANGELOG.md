@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### SOC: meno alert dal Registro accessi (blocco 3 dell'analisi)
+
+- `registro_log/ciclo.py` (`invia_al_soc`): criteri di audit modificati = un alert per macchina e giorno con il contatore (alto su DC/server, medio sui PC; sui PC chiusura automatica dopo 24 h senza eventi; «instabile» con 3 giorni su 7); servizio installato = alert solo su DC/server per un servizio mai visto nel parco in 30 giorni; criteri di dominio padre di servizi, gruppi privilegiati e account creati sullo stesso DC entro 1 h; interruzione della raccolta chiusa da sola quando riprende (`chiudi_alert_rientrati`). Soglie da `docs/soc/analisi_30gg/` (30 gg: audit 3.036 → 12 attesi, servizi 1.195 → 86).
+- `security/services/rule_engine.py`: `_alert_da_evento` accetta un dedup dell'alert diverso da quello dell'evento (`alert_chiave` nel payload del Registro accessi).
+- Guide: `security/guide/18_REGISTRO_ACCESSI.md` («Come diventano alert nel SOC»), Centro guide `core/guide_moduli/contenuti/security.py`. Test: `registro_log.tests.SocMenoRumoreTests`.
+
 ### SOC: la soppressione appresa impara anche dai controlli del portale
 
 - `security/services/learned_suppression.py`: impronte per ciclo di vita dei PC (`controllo`, `pc`), Registro accessi (`motivo`, `host`, `account`), accessi Entra (`motivo`, `upn`, `app`), attività Entra (`attivita`, `target`, elenco ordinato), CVE oltre il termine (`cve`, `host`), software nuovo (`inventory_key`). Prima l'impronta di questi alert era vuota: 750 disattivazioni in prod avevano creato 1 sola regola appresa (analisi `docs/soc/analisi_30gg/`, blocco 2).
