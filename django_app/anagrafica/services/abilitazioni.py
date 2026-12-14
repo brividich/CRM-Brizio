@@ -167,7 +167,8 @@ def quadro(legacy_ids=None, *, oggi: date | None = None, solo_richieste: bool = 
         motivi = servono.get(lid, {}).get(tipo_id, [])
         if solo_richieste and not motivi:
             continue
-        stato = stato_di(q.data_scadenza, oggi)
+        # Revocata o sospesa = scaduta dal giorno prima (``DipendenteQualifica.scadenza_utile``).
+        stato = stato_di(q.scadenza_utile(oggi), oggi)
         out.setdefault(lid, []).append(_voce(per_id[tipo_id], stato, q, motivi, corsi))
     for lid, per_tipo in servono.items():
         if lid not in ids:
@@ -184,6 +185,7 @@ def _voce(tipo, stato: str, q, motivi: list[str], corsi: dict) -> dict:
     return {
         "tipo": tipo, "nome": tipo.nome, "stato": stato, "etichetta": ETICHETTE[stato], "tono": TONI[stato],
         "scadenza": q.data_scadenza if q else None, "conseguita": q.data_conseguimento if q else None,
+        "blocco": q.blocco() if q else None,
         "motivi": list(motivi), "richiesta": bool(motivi), "qualifica": q,
         "corso": corso_per(corsi.get(tipo.pk, {}), stato) if stato != VALIDA else None,
     }
@@ -239,7 +241,7 @@ def abilitati_asset(asset, *, oggi: date | None = None, nomi: dict | None = None
     nomi = nomi or {}
     persone = []
     for lid, qs in per_persona.items():
-        stati = [stato_di(q.data_scadenza, oggi) for q in qs]
+        stati = [stato_di(q.scadenza_utile(oggi), oggi) for q in qs]
         completo = len(qs) == len(tipi)
         if SCADUTA in stati:
             stato = SCADUTA
@@ -249,7 +251,7 @@ def abilitati_asset(asset, *, oggi: date | None = None, nomi: dict | None = None
             stato = IN_SCADENZA
         else:
             stato = VALIDA
-        scadenze = [q.data_scadenza for q in qs if q.data_scadenza]
+        scadenze = [q.scadenza_utile(oggi) for q in qs if q.scadenza_utile(oggi)]
         persone.append({"legacy_id": lid, "nome": nomi.get(lid, f"#{lid}"), "stato": stato,
                         "etichetta": "Incompleta" if stato == MANCANTE else ETICHETTE[stato], "tono": TONI[stato],
                         "scadenza": min(scadenze) if scadenze else None, "puo": stato in (VALIDA, IN_SCADENZA)})

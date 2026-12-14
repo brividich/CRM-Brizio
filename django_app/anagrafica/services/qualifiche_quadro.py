@@ -272,7 +272,7 @@ def quadro(legacy_ids, *, oggi: date | None = None) -> dict[int, dict]:
         k: v for k, v in abilitazioni.correnti().items() if k[0] in set(ids)}
     richieste = qualifiche_richieste(ids, oggi=oggi)
     non_rich = {(lid, t) for (lid, t), q in possedute.items()
-                if _stato(q.data_scadenza, oggi) in (SCADUTA, IN_SCADENZA) and t not in richieste.get(lid, {})}
+                if _stato(q.scadenza_utile(oggi), oggi) in (SCADUTA, IN_SCADENZA) and t not in richieste.get(lid, {})}
     motivi = motivo_non_richiesta(non_rich, oggi=oggi)
     processi = _processi(ids, oggi)
 
@@ -282,10 +282,11 @@ def quadro(legacy_ids, *, oggi: date | None = None) -> dict[int, dict]:
     for (lid, tipo_id), q in possedute.items():
         if lid not in out:
             continue
-        stato = NON_RICHIESTA if (lid, tipo_id) in non_rich else _stato(q.data_scadenza, oggi)
+        stato = NON_RICHIESTA if (lid, tipo_id) in non_rich else _stato(q.scadenza_utile(oggi), oggi)
         out[lid]["qualifiche"].append({
             "q": q, "tipo": q.tipo, "nome": q.tipo.nome, "stato": stato, "etichetta": ETICHETTE[stato],
             "tono": TONI[stato], "scadenza": q.data_scadenza, "motivo": motivi.get((lid, tipo_id)),
+            "blocco": q.blocco(oggi),
             "richiesta_da": richieste.get(lid, {}).get(tipo_id, []),
         })
     from ..models import TipoQualifica
@@ -297,7 +298,7 @@ def quadro(legacy_ids, *, oggi: date | None = None) -> dict[int, dict]:
             continue
         for tipo_id, origini in per_tipo.items():
             q = possedute.get((lid, tipo_id))
-            stato = MANCANTE if q is None else _stato(q.data_scadenza, oggi)
+            stato = MANCANTE if q is None else _stato(q.scadenza_utile(oggi), oggi)
             out[lid]["requisiti"].append({
                 "tipo_id": tipo_id, "nome": nomi_tipo.get(tipo_id, f"#{tipo_id}"), "origini": list(origini),
                 "stato": stato, "etichetta": ETICHETTE[stato], "tono": TONI[stato],

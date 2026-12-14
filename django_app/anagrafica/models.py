@@ -835,6 +835,28 @@ def _dipendente_qualifica_evidenza_upload_to(instance, filename: str) -> str:
     )
 
 
+def blocco_qualifica(sospesa_dal, sospesa_fino_al, revocata_il, oggi=None):
+    """Revoca o sospensione in corso a ``oggi``: ``(codice, dal)`` o None (vedi ``DipendenteQualifica``)."""
+    oggi = oggi or timezone.localdate()
+    if revocata_il and revocata_il <= oggi:
+        return ("REVOCATA", revocata_il)
+    if sospesa_dal and sospesa_dal <= oggi and (sospesa_fino_al is None or sospesa_fino_al >= oggi):
+        return ("SOSPESA", sospesa_dal)
+    return None
+
+
+def scadenza_utile_qualifica(data_scadenza, sospesa_dal, sospesa_fino_al, revocata_il, oggi=None):
+    """Scadenza effettiva: con revoca o sospensione in corso la qualifica conta come scaduta dal giorno
+    prima del blocco (stessa regola per gli elenchi letti con ``values_list``)."""
+    from datetime import timedelta
+
+    b = blocco_qualifica(sospesa_dal, sospesa_fino_al, revocata_il, oggi)
+    if b is None:
+        return data_scadenza
+    fine = b[1] - timedelta(days=1)
+    return min(data_scadenza, fine) if data_scadenza else fine
+
+
 class DipendenteQualifica(models.Model):
     """Qualifica/certificazione assegnata a un dipendente (via ID legacy anagrafica)."""
     legacy_anagrafica_id = models.IntegerField(db_index=True)
@@ -903,6 +925,17 @@ class DipendenteQualifica(models.Model):
     non_rinnovare_dal = models.DateField(null=True, blank=True, verbose_name="Non più da rinnovare dal")
     non_rinnovare_motivo = models.CharField(max_length=255, blank=True, default="")
     non_rinnovare_da = models.CharField(max_length=200, blank=True, default="")
+    # Sospesa (14/12/2026): non vale da ``sospesa_dal`` fino a ``sospesa_fino_al`` compreso (vuoto =
+    # fino a «Riattiva»), poi torna valida senza rifare il corso (es. limitazione medica, mancato esercizio).
+    sospesa_dal = models.DateField(null=True, blank=True)
+    sospesa_fino_al = models.DateField(null=True, blank=True)
+    sospensione_motivo = models.CharField(max_length=255, blank=True, default="")
+    sospensione_da = models.CharField(max_length=200, blank=True, default="")
+    # Revocata: non vale più da ``revocata_il``, definitivo; per riaverla serve un nuovo conseguimento
+    # (che diventa la registrazione corrente).
+    revocata_il = models.DateField(null=True, blank=True)
+    revoca_motivo = models.CharField(max_length=255, blank=True, default="")
+    revoca_da = models.CharField(max_length=200, blank=True, default="")
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -913,22 +946,34 @@ class DipendenteQualifica(models.Model):
     def __str__(self) -> str:
         return f"[{self.legacy_anagrafica_id}] {self.tipo.nome}"
 
+    def blocco(self, oggi=None):
+        """``("REVOCATA"|"SOSPESA", dal)`` se oggi la qualifica non vale per revoca o sospensione, altrimenti None."""
+        return blocco_qualifica(self.sospesa_dal, self.sospesa_fino_al, self.revocata_il, oggi)
+
+    def scadenza_utile(self, oggi=None):
+        """Scadenza da usare negli stati (valida / in scadenza / scaduta): revocata o sospesa = scaduta
+        dal giorno prima del blocco. Regola unica per conformità, abilitazioni, Skill Matrix, MOD.128."""
+        return scadenza_utile_qualifica(self.data_scadenza, self.sospesa_dal, self.sospesa_fino_al,
+                                        self.revocata_il, oggi)
+
     @property
     def is_scaduta(self) -> bool:
-        if self.data_scadenza is None:
+        scadenza = self.scadenza_utile()
+        if scadenza is None:
             return False
-        return self.data_scadenza < timezone.localdate()
+        return scadenza < timezone.localdate()
 
     @property
     def in_scadenza(self) -> bool:
         """Scade entro la soglia «in scadenza» (scadenze_soglie, 90 giorni) e non è ancora scaduta."""
-        if self.data_scadenza is None:
+        scadenza = self.scadenza_utile()
+        if scadenza is None:
             return False
         from datetime import timedelta
 
         from .scadenze_soglie import GIORNI_PREAVVISO
         oggi = timezone.localdate()
-        return oggi <= self.data_scadenza <= oggi + timedelta(days=GIORNI_PREAVVISO)
+        return oggi <= scadenza <= oggi + timedelta(days=GIORNI_PREAVVISO)
 
 
 class QualificaSessione(models.Model):
