@@ -276,3 +276,27 @@ class AlertFermiTests(_Base):
         self._alert(40)
         set_setting("rumore.fermi.giorni", 0)
         self.assertEqual(alert_fermi.proponi_chiusura(), 0)
+
+
+class RischioCriticoTests(_Base):
+    """Analisi SOC 14/12/2026, blocco 5: rischio critico di Endpoint Security = Media, niente alert nuovo per 7 giorni."""
+
+    def _rischio(self, n=3):
+        return self._evento("watchguard_alert_candidate", {
+            "vendor": "watchguard", "alert_candidate": True, "type": "watchguard_epdr_critical_risk", "severity": "warning",
+            "title": f"{n} computer a rischio critico", "reason": "Rischio aziendale", "count": n})
+
+    def test_media_e_nessun_alert_nuovo_entro_7_giorni_dalla_chiusura(self):
+        evaluate_event(self._rischio())
+        alert = self.aperti().get()
+        self.assertEqual(alert.severity, Severity.MEDIUM)
+        alert.status, alert.closed_at = Status.CLOSED, timezone.now()
+        alert.save(update_fields=["status", "closed_at"])
+        evento = self._rischio(4)
+        evaluate_event(evento)
+        self.assertFalse(self.aperti().exists())
+        evento.refresh_from_db()
+        self.assertEqual(evento.decision_trace["decision"], "kpi_only")
+        SecurityAlert.objects.filter(pk=alert.pk).update(closed_at=timezone.now() - timedelta(days=8))
+        evaluate_event(self._rischio(5))
+        self.assertEqual(self.aperti().count(), 1)

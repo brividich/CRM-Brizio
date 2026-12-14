@@ -9,6 +9,14 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### SOC: ondata di PC in un solo alert, tolleranza sulle identità, rischio critico a media (blocco 5 dell'analisi)
+
+- `security/services/ciclo_vita_pc.py` (`segnala`): 10 o più PC nuovi nello stesso giro per lo stesso controllo = un alert riepilogativo con l'elenco (`ONDATA_MIN`); i PC dentro non aprono alert singoli, il titolo scende e si chiude da solo quando sono tutti a posto. 30 gg: `sistema_fuori` 32 → 2, `senza_chiave` 28 → 1 attesi.
+- `security/services/identita.py` (`segnala`): utenti VPN senza titolare e fornitori senza contratto aprono l'alert solo dopo 40 h (`TOLLERANZA_ORE`; rientro più lungo osservato 38,4 h; prima vista in `SiteConfig` `identita.alert.prima_vista`). 30 gg: 23 → 1 attesi.
+- `security/services/rule_engine.py`: `watchguard_epdr_critical_risk` a gravità media (prima prendeva quella della regola botnet di ripiego) e nessun alert nuovo entro 7 giorni dalla chiusura (azione `ricorrenza_dopo_chiusura`).
+- Non fatti, perché negli ultimi 30 giorni valgono 1-2 alert: report per USB e riconnessioni VPN, fusione dei «computer non gestiti» via mail con `senza_epdr`. Il blocco 1 (`epdr_ko`, modello `CondizioneAlert`) resta da fare.
+- Guide: `15_BACKUP_VPN_KPI_ASSET.md`, `16_IMPOSTAZIONI_E_AI.md`, `20_PERSONE.md`, Centro guide. Test: `test_ciclo_vita_pc.OndataTests`, `test_identita.TolleranzaTests`, `test_meno_rumore.RischioCriticoTests`.
+
 ### SOC: CVE oltre il termine raggruppate per PC, contatore sui backup (blocco 4 dell'analisi)
 
 - `security/services/alert_doppioni.py`, `security/services/cve_sla.py`, `security/services/rule_engine.py`: «CVE oltre il termine» = un alert per PC con le CVE nella timeline (`chiave_pc`, `titolo_pc`, `_chiudi_per_pc`, riga «CVE rientrata nel termine»); la severità sale con una CVE sfruttata o critica; gli alert per CVE di prima si chiudono da soli come prima e `unisci_doppioni` non li tocca. Dati: 30 gg 48 → 5 attesi, intero periodo 462 → 73, nessun vero perso (`docs/soc/analisi_30gg/`).
