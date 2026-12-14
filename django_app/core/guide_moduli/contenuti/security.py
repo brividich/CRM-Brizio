@@ -62,6 +62,8 @@ GUIDA = {
                     "«Riapri le selezionate» con il perché obbligatorio. Da gestire: alert, ticket e incidenti per urgenza, clic sulla riga = pannello.",
                     "Pannelli: nel ticket «Cambia stato» (per chiudere serve l'esito), nell'incidente «Assegna a me», nel PC «Apri un ticket per questo PC». "
                     "Storico › Falsi positivi ricorrenti: «Crea soppressione» apre il modulo già compilato, da rivedere prima di salvare.",
+                    "Chiudere un alert: si sceglie perché con un clic (Corretto con cosa hai fatto, Si è sistemato da solo, Normale, "
+                    "Rischio accettato con il perché, Falso allarme, Doppione, PC spento o fuori rete); senza motivo non si chiude, anche in blocco.",
                     "Registro accessi nel SOC: criteri di audit = un alert per macchina e giorno (alto su DC/server, medio sui PC, "
                     "che si chiude da solo dopo 24 ore senza altri cambi; «instabile» con 3 giorni su 7); servizio installato = alert "
                     "solo su DC/server e se mai visto nel parco in 30 giorni; criteri del dominio = un alert unico con servizi, gruppi "

@@ -186,8 +186,11 @@ class BulkAlertTests(_Base):
 
     def test_bulk_close(self):
         alerts = [self._alert(), self._alert(status=Status.ACKNOWLEDGED)]
-        self.client.post(reverse("security:alerts_bulk"), {"alert_ids": [a.pk for a in alerts], "action": "close", "reason": "Rumore"})
-        self.assertEqual(SecurityAlert.objects.filter(status=Status.CLOSED).count(), 2)
+        url = reverse("security:alerts_bulk")
+        self.client.post(url, {"alert_ids": [a.pk for a in alerts], "action": "close", "reason": "Rumore"})
+        self.assertEqual(SecurityAlert.objects.filter(status=Status.CLOSED).count(), 0)  # senza motivo: rifiutata
+        self.client.post(url, {"alert_ids": [a.pk for a in alerts], "action": "close", "motivo": "atteso", "reason": "Rumore"})
+        self.assertEqual(SecurityAlert.objects.filter(status=Status.CLOSED, motivo_chiusura="atteso").count(), 2)
 
     def test_bulk_open_case_and_add_to_case(self):
         a1, a2, a3 = self._alert(), self._alert(), self._alert()

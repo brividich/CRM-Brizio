@@ -961,3 +961,15 @@ body.theme-dark .soc-module .sec-btn-link:hover{color:#93c5fd}
   .soc-module .sec-strip-side { grid-column: 1 / -1; justify-content: flex-start; }
 }
 @media (max-width: 520px) { .soc-module .sec-fact-grid--3 { grid-template-columns: 1fr; } }
+
+/* Motivo di chiusura degli alert (blocco 6 dell'analisi SOC, 14/12/2026): un clic sul motivo, come i filtri a pillola. */
+.soc-module .sec-motivi { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; min-width: 0; }
+.soc-module .sec-motivi legend { font-weight: 700; padding: 0; margin-bottom: 6px; }
+.soc-module .sec-motivi .sec-chip-row { margin-bottom: 0; }
+.soc-module .sec-motivo { cursor: pointer; user-select: none; }
+.soc-module .sec-motivo input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.soc-module .sec-motivo:has(input:checked) { border-color: var(--primary-mid); box-shadow: inset 0 0 0 1px var(--primary-mid); background: var(--primary-soft, transparent); font-weight: 700; }
+.soc-module .sec-motivo:has(input:focus-visible) { outline: 2px solid var(--primary-mid); outline-offset: 2px; }
+.soc-module .sec-motivo-azione, .soc-module .sec-motivo-nota { display: grid; gap: 4px; font-weight: 600; }
+.soc-module .sec-motivo-azione { display: none; }
+.soc-module .sec-motivi:has(input[value="corretto"]:checked) .sec-motivo-azione { display: grid; }

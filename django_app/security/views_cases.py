@@ -12,7 +12,14 @@ from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_POST
 
 from .models import SecurityAlert, SecurityCaseTask, SecurityRemediationTicket, Severity, Status
-from .services.alert_lifecycle import ACTIVE_ALERT_STATUSES, TransizioneNonAmmessa, acknowledge_alert, close_alert, mark_false_positive, snooze_alert
+from .services.alert_lifecycle import (
+    ACTIVE_ALERT_STATUSES,
+    TransizioneNonAmmessa,
+    acknowledge_alert,
+    chiudi_con_motivo,
+    snooze_alert,
+    valida_motivo,
+)
 from .services.cases import (
     ACTIVE_CASE_STATUSES,
     CASE_STATUSES,
@@ -390,12 +397,16 @@ def alerts_bulk(request):
 
     # Le disattivazioni (falso positivo) chiedono un motivo vero; un'azione massiva conta una
     # volta sola per la soppressione appresa (stesso ``batch``).
-    if action == "false_positive" and not reason:
-        messages.error(request, "Per marcare come falso positivo scrivi il motivo.")
-        return redirect(back)
-    if action == "accepted_risk" and len(reason) < 10:
-        messages.error(request, "Per accettare il rischio scrivi il motivo (almeno 10 caratteri): resta nella chiusura dell'alert.")
-        return redirect(back)
+    # Chiusure in blocco solo con un motivo dell'elenco (blocco 6 dell'analisi SOC): niente più «Chiusura massiva»
+    # con nota libera. «Falso positivo» e «Rischio accettato» di prima sono due motivi.
+    motivo = {"false_positive": "falso", "accepted_risk": "rischio"}.get(action, request.POST.get("motivo", "").strip())
+    azione = request.POST.get("azione", "").strip()
+    if action in ("close", "false_positive", "accepted_risk"):
+        errore = valida_motivo(motivo, azione, reason)
+        if errore:
+            messages.error(request, errore)
+            return redirect(back)
+        action = "close"
     until = None
     if action == "snooze":
         from django.utils import timezone
@@ -410,11 +421,8 @@ def alerts_bulk(request):
     batch = f"bulk-{uuid.uuid4().hex[:20]}"
     handlers = {
         "acknowledge": (lambda alert: acknowledge_alert(alert, actor=actor, reason=reason or "Presa in carico massiva"), {Status.NEW, Status.OPEN}),
-        "close": (lambda alert: close_alert(alert, actor=actor, reason=reason or "Chiusura massiva"), set(ACTIVE_ALERT_STATUSES)),
-        # Chiusura con esito «Rischio accettato» (n.33): stesso motivo scritto su tutti gli alert scelti.
-        "accepted_risk": (lambda alert: close_alert(alert, actor=actor, reason=reason, outcome="accepted_risk", batch=batch, user=request.user),
-                          set(ACTIVE_ALERT_STATUSES)),
-        "false_positive": (lambda alert: mark_false_positive(alert, actor=actor, reason=reason, batch=batch, user=request.user), set(ACTIVE_ALERT_STATUSES)),
+        "close": (lambda alert: chiudi_con_motivo(alert, motivo, actor=actor, azione=azione, nota=reason, batch=batch, user=request.user),
+                  set(ACTIVE_ALERT_STATUSES)),
         # Come «Posticipa» della scheda alert: solo alert attivi non già rimandati.
         "snooze": (lambda alert: snooze_alert(alert, until, actor=actor, reason=reason or "Rimando massivo"), set(ACTIVE_ALERT_STATUSES) - {Status.SNOOZED}),
     }

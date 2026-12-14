@@ -76,32 +76,77 @@ CLOSE_OUTCOMES = {
 }
 
 
-def close_alert(alert, actor="system", reason="", outcome="resolved", batch="", user=None):
+# Motivo di chiusura scelto da un elenco: codice → (etichetta, esito, aiuto). L'esito tecnico lo ricava il portale.
+MOTIVI_CHIUSURA = {
+    "corretto": ("Corretto", "resolved", "Hai fatto qualcosa: patch, riavvio, reinstallazione, configurazione."),
+    "rientrato": ("Si è sistemato da solo", "resolved", "Il problema non c'è più senza interventi."),
+    "atteso": ("Normale, è voluto", "not_relevant", "Policy, manutenzione o attività prevista."),
+    "rischio": ("Rischio accettato", "accepted_risk", "Lo sappiamo e lo teniamo così: scrivi perché."),
+    "falso": ("Falso allarme", "false_positive", "Il rilevamento ha sbagliato."),
+    "doppione": ("Doppione", "not_relevant", "Lo stesso problema è già in un altro alert."),
+    "spento": ("PC spento o fuori rete", "not_relevant", "Il dispositivo non era raggiungibile."),
+}
+
+
+def valida_motivo(motivo: str, azione: str = "", nota: str = "") -> str:
+    """Errore da mostrare (o "") per una chiusura con motivo."""
+    if motivo not in MOTIVI_CHIUSURA:
+        return "Scegli perché lo chiudi."
+    if motivo == "corretto" and len(azione.strip()) < 3:
+        return "Scrivi cosa hai fatto (es. «patch installata», «riavvio»)."
+    if motivo == "rischio" and len(nota.strip()) < 10:
+        return "Per accettare il rischio scrivi perché (almeno 10 caratteri)."
+    return ""
+
+
+def testo_motivo(motivo: str, azione: str = "", nota: str = "") -> str:
+    testo = MOTIVI_CHIUSURA[motivo][0] + (f": {azione.strip()}" if azione.strip() else "")
+    return testo + (f". {nota.strip()}" if nota.strip() else "")
+
+
+def chiudi_con_motivo(alert, motivo, actor="system", azione="", nota="", batch="", user=None):
+    """Chiude con un motivo dell'elenco; l'esito (risolto, non rilevante, rischio, falso positivo) viene dal motivo."""
+    esito = MOTIVI_CHIUSURA[motivo][1]
+    reason = testo_motivo(motivo, azione, nota)
+    if esito == "false_positive":
+        return mark_false_positive(alert, actor=actor, reason=reason, batch=batch, user=user, motivo=motivo)
+    return close_alert(alert, actor=actor, reason=reason, outcome=esito, batch=batch, user=user, motivo=motivo, azione=azione)
+
+
+def close_alert(alert, actor="system", reason="", outcome="resolved", batch="", user=None, motivo="", azione=""):
     outcome = outcome if outcome in CLOSE_OUTCOMES else "resolved"
+    extra = {"outcome": outcome}
+    if motivo:
+        extra["motivo"] = motivo
+        if azione.strip():
+            extra["azione"] = azione.strip()
     alert = _transition_alert(
         alert,
         new_status=Status.CLOSED,
         action="close",
         actor=actor,
         reason=reason,
-        extra_details={"outcome": outcome},
+        extra_details=extra,
         closed_at=timezone.now(),
         snoozed_until=None,
+        motivo_chiusura=motivo,
     )
     if outcome != "resolved":
         _record_dismissal(alert, outcome, actor, reason, batch, user)
     return alert
 
 
-def mark_false_positive(alert, actor="system", reason="", batch="", user=None):
+def mark_false_positive(alert, actor="system", reason="", batch="", user=None, motivo="falso"):
     alert = _transition_alert(
         alert,
         new_status=Status.FALSE_POSITIVE,
         action="false_positive",
         actor=actor,
         reason=reason,
+        extra_details={"motivo": motivo},
         closed_at=timezone.now(),
         snoozed_until=None,
+        motivo_chiusura=motivo,
     )
     _record_dismissal(alert, "false_positive", actor, reason, batch, user)
     return alert
@@ -176,12 +221,14 @@ def _transition_alert_bloccato(alert, new_status, action, actor, reason="", extr
     old_status = attuale.status
     alert.status = new_status
     alert.status_reason = reason or ""
+    alert.motivo_chiusura = ""  # resta solo sulle chiusure con motivo; una riapertura lo toglie
     for field_name, value in field_updates.items():
         setattr(alert, field_name, value)
     alert.save(
         update_fields=[
             "status",
             "status_reason",
+            "motivo_chiusura",
             "acknowledged_at",
             "closed_at",
             "snoozed_until",

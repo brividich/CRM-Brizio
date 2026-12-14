@@ -9,6 +9,13 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### SOC: motivo di chiusura degli alert da un elenco (blocco 6 dell'analisi)
+
+- `security/models.py` + migrazione `security 0062`: `SecurityAlert.motivo_chiusura`. `security/services/alert_lifecycle.py`: `MOTIVI_CHIUSURA` (7 motivi), `valida_motivo`, `chiudi_con_motivo`; l'esito viene dal motivo, `details.motivo`/`details.azione` nell'ActionLog; una riapertura toglie il motivo.
+- `security/views.py`, `security/views_cases.py`: chiusura a mano e in blocco solo con un motivo dell'elenco (JSON 400 per le chiamate AJAX); niente più «Chiusura massiva» con nota libera; «Falso positivo» e «Rischio accettato» in blocco sono due motivi di «Chiudi».
+- Template: `partials/motivo_chiusura.html` (pillole, «Cosa hai fatto» solo con «Corretto»), scheda alert, anteprima laterale, Segnalazioni, elenco alert, proposta dell'AI; `templatetags/security_i18n.py` (`motivi_chiusura_elenco`, `motivo_da_esito`); `security.css`. `core/static/core/js/hub-bulk-pannello.js`: l'anteprima mostra l'errore del server.
+- Guide: `13_LAVORO_QUOTIDIANO.md`, Centro guide. Test: `test_learned_suppression.MotivoChiusuraTests` e prove aggiornate.
+
 ### SOC: ondata di PC in un solo alert, tolleranza sulle identità, rischio critico a media (blocco 5 dell'analisi)
 
 - `security/services/ciclo_vita_pc.py` (`segnala`): 10 o più PC nuovi nello stesso giro per lo stesso controllo = un alert riepilogativo con l'elenco (`ONDATA_MIN`); i PC dentro non aprono alert singoli, il titolo scende e si chiude da solo quando sono tutti a posto. 30 gg: `sistema_fuori` 32 → 2, `senza_chiave` 28 → 1 attesi.

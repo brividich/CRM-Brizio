@@ -21,8 +21,7 @@
 {% if active %}
 <div class="pv-actions">
   <form method="post" action="{% url 'security:alert_action' alert.pk 'acknowledge' %}" data-drawer-form>{% csrf_token %}<button type="submit" class="sec-button">Prendi in carico</button></form>
-  <form method="post" action="{% url 'security:alert_action' alert.pk 'false-positive' %}" data-drawer-form>{% csrf_token %}<input type="hidden" name="reason" value="Falso positivo (dall'anteprima)"><button type="submit" class="sec-button">Falso positivo</button></form>
-  <form method="post" action="{% url 'security:alert_action' alert.pk 'close' %}" data-drawer-form class="pv-reason">{% csrf_token %}<input type="text" name="reason" placeholder="Motivo della chiusura" aria-label="Motivo della chiusura"><button type="submit" class="sec-button">Chiudi solo questo</button></form>
+  <form method="post" action="{% url 'security:alert_action' alert.pk 'close' %}" data-drawer-form class="pv-reason">{% csrf_token %}{% include "security/partials/motivo_chiusura.html" %}<button type="submit" class="sec-button sec-button-primary">Chiudi solo questo</button></form>
 </div>
 {% endif %}
 {% if simili %}
