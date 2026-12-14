@@ -99,21 +99,61 @@
       <section class="hr-card ms-wide" aria-labelledby="ms-formazione">
         <div class="hr-card-head"><div>
           <div class="hr-card-title" id="ms-formazione">Formazione e attestati</div>
-          <div class="hr-card-desc">Corsi completati: il nome apre il corso con le dispense, «Attestato» apre il PDF.</div>
+          <div class="hr-card-desc">Per ogni corso conta l'ultimo completamento superato (un aggiornamento rinnova il corso base). Il nome apre il corso con le dispense, «Attestato» apre l'attestato archiviato o, se manca, il PDF del portale.</div>
         </div>{% if legacy_id %}<a class="hr-btn hr-btn-outline hr-btn-sm" href="{% url 'anagrafica:scheda_professionale' legacy_id %}">La mia scheda professionale</a>{% endif %}</div>
-        {% if formazione %}
+        {% if formazione.da_fare %}
+        <div class="hr-card-desc" style="margin:4px 0 6px;font-weight:600;">Da fare ({{ formazione.da_fare|length }})</div>
         <div class="ms-table-wrap"><table class="hr-table">
-          <thead><tr><th>Corso</th><th>Completato il</th><th>Valido fino al</th><th></th></tr></thead>
-          <tbody>{% for r in formazione %}
+          <thead><tr><th>Corso obbligatorio</th><th>Stato</th><th>Scadenza</th><th>Perché</th></tr></thead>
+          <tbody>{% for v in formazione.da_fare %}
             <tr>
-              <td>{% if r.corso_id %}<a href="{% url 'anagrafica:dispense_corso' r.corso_id %}">{{ r.corso.titolo|default:r.corso }}</a>{% else %}{{ r.corso.titolo|default:r.corso }}{% endif %}</td>
-              <td>{{ r.data_completamento|date:"d/m/Y" }}</td>
-              <td>{{ r.data_scadenza|date:"d/m/Y"|default:"senza scadenza" }}{% if r.data_scadenza and r.data_scadenza < oggi %} {% include "anagrafica/components/hr_pill.html" with tone="danger" label="Scaduto" %}{% endif %}</td>
-              <td><a class="hr-btn hr-btn-outline hr-btn-sm" href="{% url 'anagrafica:mio_attestato' r.pk %}" target="_blank" rel="noopener">Attestato</a></td>
+              <td><a href="{% url 'anagrafica:dispense_corso' v.corso.pk %}">{{ v.corso.titolo }}</a></td>
+              <td>{% include "anagrafica/components/hr_pill.html" with tone=v.stato_tono label=v.stato_label %}</td>
+              <td>{{ v.scadenza|date:"d/m/Y"|default:"—" }}</td>
+              <td class="ms-muted">{{ v.origini|join:", " }}</td>
             </tr>
           {% endfor %}</tbody>
         </table></div>
-        {% else %}{% include "anagrafica/components/hr_empty.html" with title="Nessun corso registrato" %}{% endif %}
+        {% endif %}
+        {% if formazione.prossime %}
+        <div class="hr-card-desc" style="margin:10px 0 6px;font-weight:600;">Prossime edizioni a cui sei iscritto</div>
+        <div class="ms-table-wrap"><table class="hr-table">
+          <thead><tr><th>Corso</th><th>Dal</th><th>Al</th></tr></thead>
+          <tbody>{% for e in formazione.prossime %}
+            <tr><td>{{ e.sessione.corso.titolo|default:e.sessione }}</td><td>{{ e.sessione.data_inizio|date:"d/m/Y" }}</td><td>{{ e.sessione.data_fine|date:"d/m/Y" }}</td></tr>
+          {% endfor %}</tbody>
+        </table></div>
+        {% endif %}
+        {% if formazione.correnti %}
+        <div class="hr-card-desc" style="margin:10px 0 6px;font-weight:600;">I miei corsi</div>
+        <div class="ms-table-wrap"><table class="hr-table">
+          <thead><tr><th>Corso</th><th>Completato il</th><th>Valido fino al</th><th>Stato</th><th></th></tr></thead>
+          <tbody>{% for r in formazione.correnti %}
+            <tr>
+              <td>{% if r.corso_id %}<a href="{% url 'anagrafica:dispense_corso' r.corso_id %}">{{ r.corso.titolo|default:r.corso }}</a>{% else %}{{ r.corso.titolo|default:r.corso }}{% endif %}</td>
+              <td>{{ r.data_completamento|date:"d/m/Y" }}</td>
+              <td>{{ r.data_scadenza|date:"d/m/Y"|default:"senza scadenza" }}</td>
+              <td>{% if r.stato_label %}{% include "anagrafica/components/hr_pill.html" with tone=r.stato_tono label=r.stato_label %}{% endif %}</td>
+              <td><a class="hr-btn hr-btn-outline hr-btn-sm" href="{% url 'anagrafica:mio_attestato' r.pk %}" target="_blank" rel="noopener">Attestato{% if r.ha_file %} archiviato{% endif %}</a></td>
+            </tr>
+          {% endfor %}</tbody>
+        </table></div>
+        {% if formazione.storico %}
+        <details style="margin-top:8px;"><summary class="ms-muted" style="cursor:pointer;">Storico: completamenti precedenti o non superati ({{ formazione.storico|length }})</summary>
+          <div class="ms-table-wrap"><table class="hr-table">
+            <thead><tr><th>Corso</th><th>Completato il</th><th>Esito</th><th></th></tr></thead>
+            <tbody>{% for r in formazione.storico %}
+              <tr>
+                <td>{{ r.corso.titolo|default:r.corso }}</td>
+                <td>{{ r.data_completamento|date:"d/m/Y" }}</td>
+                <td>{% if r.idoneo %}Sostituito da un completamento più recente{% else %}Non superato{% endif %}</td>
+                <td>{% if r.idoneo %}<a class="hr-btn hr-btn-outline hr-btn-sm" href="{% url 'anagrafica:mio_attestato' r.pk %}" target="_blank" rel="noopener">Attestato</a>{% endif %}</td>
+              </tr>
+            {% endfor %}</tbody>
+          </table></div>
+        </details>
+        {% endif %}
+        {% elif not formazione.da_fare %}{% include "anagrafica/components/hr_empty.html" with title="Nessun corso registrato" %}{% endif %}
       </section>
 
       <section class="hr-card ms-wide" aria-labelledby="ms-cedolino">

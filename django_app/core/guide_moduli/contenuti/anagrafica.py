@@ -163,6 +163,13 @@ GUIDA = {
                       "idoneità (il referto e le prescrizioni restano all'ufficio HR); i corsi completati con il PDF "
                       "dell'«Attestato»; le voci del cedolino (ultimi sei mesi importati); le ultime richieste DPI, con "
                       "«Tutti i miei DPI»."),
+                ("p", "Formazione: «Da fare» elenca i corsi obbligatori per te mai fatti, scaduti o in scadenza, con il "
+                      "perché (ruolo, mansione…); «Prossime edizioni» quelle a cui sei iscritto; «I miei corsi» per ogni "
+                      "corso l'ultimo completamento superato con lo stato (Valido, In scadenza, Scaduto): un corso "
+                      "rinnovato non compare più come scaduto. «Attestato» apre l'attestato archiviato dell'ente se c'è, "
+                      "altrimenti il PDF del portale; i completamenti vecchi o non superati sono sotto «Storico» (per un "
+                      "corso non superato non c'è attestato). All'assistente puoi chiedere «quali corsi devo fare?»: "
+                      "risponde solo con i tuoi."),
                 ("p", "In fondo, «I tuoi dati personali»: «⬇ Scarica i miei dati» scarica un file ZIP con tutto quello che "
                       "il portale ha su di te (dati.json, una tabella CSV per sezione da aprire con Excel e LEGGIMI.txt): "
                       "dati anagrafici e bancari, rapporto di lavoro, figli a carico, visite (tipo, date, giudizio), "
@@ -518,8 +525,11 @@ GUIDA = {
         },
         {
             "id": "formazione-hrtools",
-            "titolo": "Confronto HR TOOLS: prova a secco, foto, applica, ripristina, elenco «Da sistemare»",
+            "titolo": "Confronto HR TOOLS (archivio storico): prova a secco, foto, applica, ripristina, elenco «Da sistemare»",
             "blocchi": [
+                ("p", "HR TOOLS non si usa più: l'export del 12/11/2026 è una foto ferma dei dati di allora, utile solo "
+                      "per controllare e recuperare lo storico. Il dato vivo è il portale: i corsi nuovi, le correzioni "
+                      "e gli attestati si registrano qui, mai in HR TOOLS."),
                 ("p", "Formazione › Integrità dati › «Confronto HR TOOLS» (chi gestisce la formazione). Carica il file "
                       "courses-person.xlsx dell'export e premi «Leggi e confronta»: ogni riga è confrontata con il portale "
                       "(persona per codice fiscale, corso, edizione con la stessa data di inizio, iscrizione, completamento). "

@@ -1486,8 +1486,42 @@ class FontePosizioni(Fonte):
             )
 
 
+class FonteSessioniFormative(Fonte):
+    """Le sessioni formative (richiesta di competenze → formazione): codice, richiesta, stato (14/12/2026).
+
+    Ognuno trova solo le sessioni che vede nella pagina (``services.sessioni.visibili``: il capo il suo
+    team, HR e Qualità tutte). Niente ``brani``: l'indice dell'assistente è comune a tutti, mentre qui
+    chi vede cosa dipende dalla persona.
+    """
+
+    chiave = "sessione_formativa"
+    tipo = "corso"
+    etichetta = "Sessione formativa"
+    limite = 5
+    modello_firma = ("anagrafica.SessioneFormativa", "")
+
+    def puo_vedere(self, request) -> bool:
+        return _acl(request, reverse("anagrafica:sessioni"))
+
+    def cerca(self, request, q: str) -> list[dict]:
+        from .services import richieste as rq
+        from .services import sessioni as svc
+
+        qs = (svc.visibili(rq.attore(request)).select_related("richiesta")
+              .filter(q_parole(q, ("codice", "richiesta__codice", "richiesta__motivazione")))
+              .order_by("-aperta_il"))
+        return [{
+            "label": f"{s.codice} · richiesta {s.richiesta.codice}",
+            "sub": " · ".join(x for x in (s.get_stato_display(), s.richiesta.get_tipo_display(),
+                                           _data(s.aperta_il.date()) if s.aperta_il else "") if x),
+            "preview": (s.richiesta.motivazione or "")[:160],
+            "url": reverse("anagrafica:sessione", args=[s.pk]),
+        } for s in qs[: self.limite]]
+
+
 FONTI = [
     FonteCorsi(),
+    FonteSessioniFormative(),
     FonteEdizioni(),
     FonteMansioniRischio(),
     FonteMansioniLavorative(),
