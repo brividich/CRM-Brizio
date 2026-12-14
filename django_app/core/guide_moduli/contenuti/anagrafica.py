@@ -2156,7 +2156,9 @@ GUIDA = {
                 ("p", "Recruiting → scheda «L.68/99»: il registro dei candidati delle categorie protette per anno "
                       "(le colonne del vecchio Excel: Rif, Valutazione, Colloquio, Provenienza CV, Candidato, Mansione, "
                       "ultimo aggiornamento del diario, Nulla osta, Assunzione), il quadro dell'obbligo dell'anno e il "
-                      "diario con i documenti dell'azienda (PEC, prospetto, convenzioni). Tutto è facoltativo."),
+                      "diario con i documenti dell'azienda (PEC, prospetto, convenzioni). Le righe vanno dalla più recente "
+                      "alla più lontana (data CV, altrimenti 1° colloquio); il Rif resta il numero d'arrivo, 1 = il più "
+                      "vecchio; le righe importate senza date stanno in fondo. Tutto è facoltativo."),
                 ("passi", [
                     "«Nuovo candidato L.68/99» apre la scheda con categoria «Iscritto L.68/99», canale «Collocamento "
                     "mirato» e la data di oggi in «CV ricevuto / valutato il» (da quella data viene l'anno del registro; "

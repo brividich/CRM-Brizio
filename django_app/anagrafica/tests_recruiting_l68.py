@@ -291,6 +291,13 @@ class ImportRegistroTests(TestCase):
         self.assertEqual((vecchio.stato, vecchio.anno_registro, vecchio.canale_provenienza),
                          (Candidato.STATO_IN_DATABASE, 2024, Candidato.CANALE_AGENZIA))
         self.assertEqual(list(l68.candidati_registro(2024)), [vecchio])
+        # Registro: dal più recente al più lontano, n. progressivo in ordine di arrivo.
+        from .views_recruiting_l68 import righe_registro
+
+        righe = righe_registro(2026)
+        date_righe = [l68.data_registro(r["candidato"]) or date.min for r in righe]
+        self.assertEqual(date_righe, sorted(date_righe, reverse=True))
+        self.assertEqual([r["rif"] for r in righe], list(range(len(righe), 0, -1)))
         # Reimport: nessun doppione.
         esito = importa_workbook(self._wb())
         self.assertEqual((esito["creati"], esito["saltati"]), (0, 4))
