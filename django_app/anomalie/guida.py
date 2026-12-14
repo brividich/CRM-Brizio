@@ -40,7 +40,8 @@ SEZIONI: list[dict] = [
                 "Il capocommessa riceve una mail con il link e decide anomalia per anomalia: avanzamento, RDC, "
                 "segnalazione al cliente, note. Il CAR è in copia. Con il sistema «Ruoli e permessi» acceso chi ha "
                 "aperto l'anomalia non ne decide note, segnalazione al cliente, RDC e chiusura: la decisione la "
-                "prende un'altra persona (chi rileva non decide, EN 9100 §8.7).",
+                "prende un'altra persona (chi rileva non decide, EN 9100 §8.7). Fa eccezione il capocommessa (o il "
+                "CAR) dell'OP: decide anche le anomalie che ha aperto lui, e lo storico lo registra.",
                 "L'operatore che ha segnalato riceve una mail con la decisione e una notifica nel portale.",
                 "Le anomalie chiuse restano consultabili; statistiche, estrazioni e non conformità raccolgono lo storico.",
             ]),

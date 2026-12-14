@@ -5182,12 +5182,15 @@ def _insert_anomalia_return_id(cursor, quoted_cols: str, placeholders: str, para
 _CAMPI_DECISIONE = ("note_capocommessa", "segnalare_cliente", "aprire_rdc", "chiudere")
 
 
-def _decisione_su_propria_anomalia(local_pk_id, cols, writable: dict, legacy_user) -> str:
+def _decisione_su_propria_anomalia(local_pk_id, cols, writable: dict, legacy_user, *, request=None, op_id: str = "") -> str:
     """Messaggio d'errore se l'autore dell'anomalia prova a deciderla, altrimenti "".
 
     Separazione dei compiti (EN 9100 §8.7): chi rileva la non conformità non ne
     decide la disposizione. Vale con il sistema dei ruoli acceso, come nei DPI e
     nelle assenze; le altre modifiche (descrizione, seriale, avanzamento) restano.
+    Eccezione: il capocommessa (o CAR) dell'OP decide anche le anomalie che ha
+    aperto lui, perché la disposizione spetta comunque a lui; resta tracciato
+    nell'audit come «decisa da chi l'ha aperta».
     """
     from core.permessi import sistema_ruoli_attivo
 
@@ -5215,8 +5218,17 @@ def _decisione_su_propria_anomalia(local_pk_id, cols, writable: dict, legacy_use
     cambiati = [c for c, prima in zip(campi, riga[1:]) if norma(c, prima) != norma(c, writable.get(c))]
     if not cambiati:
         return ""
+    if request is not None and op_id:
+        capocommessa, incaricato, _creatori = _dati_op_per_permessi(op_id)
+        ruoli = _op_role_codes_da_persone(request, capocommessa, incaricato)
+        if ruoli:
+            log_action(request, "anomalia_decisa_da_autore", "anomalie", {
+                "local_id": local_pk_id, "op_id": op_id, "campi": cambiati,
+                "ruolo_su_op": sorted(str(r) for r in ruoli),
+            })
+            return ""
     return ("Hai aperto tu questa anomalia: la decisione (note del capocommessa, segnalazione al cliente, "
-            "RDC, chiusura) la prende un'altra persona.")
+            "RDC, chiusura) la prende il capocommessa dell'OP o un'altra persona.")
 
 
 def _nota_con_stato_in_attesa(note, avanzamento) -> bool:
@@ -5505,7 +5517,7 @@ def _salva_riga_anomalia(request, data: dict, *, notifica_debounce: bool = True,
                     return {"success": False, "error": MSG_SERVE_AZIONE, "status": 400}
         except DatabaseError:
             logger.warning("api_salva: lettura stato precedente fallita id=%s", local_pk_id, exc_info=True)
-        errore = _decisione_su_propria_anomalia(local_pk_id, cols, writable, legacy_user)
+        errore = _decisione_su_propria_anomalia(local_pk_id, cols, writable, legacy_user, request=request, op_id=op_id)
         if errore:
             return {"success": False, "error": errore, "status": 403}
 
