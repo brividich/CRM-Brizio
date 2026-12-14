@@ -58,12 +58,14 @@ def _blocchi_formazione(giorno: date) -> list[dict]:
 
 
 def blocchi_visite(giorno: date) -> list[dict]:
-    """``{sala_id, inizio, fine, titolo}`` delle visite con sala: nel titolo solo il referente, mai l'ospite."""
+    """``{sala_id, inizio, fine, titolo, organizzatore}`` delle visite con sala: nel titolo solo il referente,
+    mai l'ospite. ``organizzatore``: il calendario Outlook dell'evento, vuoto se la sala non è in Outlook."""
     righe = []
     for p in _visite_con_sala(giorno):
         f = finestra(p.data_visita, p.ora_inizio, p.ora_fine)
         if f:
-            righe.append({"sala_id": p.sala_id, "inizio": f[0], "fine": f[1], "titolo": f"Visita ospiti · {p.referente_nome}"})
+            righe.append({"sala_id": p.sala_id, "inizio": f[0], "fine": f[1], "titolo": f"Visita ospiti · {p.referente_nome}",
+                          "organizzatore": p.outlook_organizer_email if p.outlook_event_id else ""})
     return righe
 
 
@@ -72,18 +74,22 @@ def verifica(sala, giorno: date | None, inizio: time | None, fine: time | None, 
     f = finestra(giorno, inizio, fine)
     if f is None:
         return "Per prenotare la sala servono il giorno e l'ora di arrivo."
-    from tasks.services.sale import finestra_incontro, incontri_in_sala
+    from tasks.services.sale import ancora_in_outlook, finestra_incontro, incontri_in_sala
 
+    # Le prenotazioni cancellate o rifiutate in Outlook non bloccano la sala (ancora_in_outlook).
     for m in incontri_in_sala(giorno).filter(sala_id=sala.pk):
         altro = finestra_incontro(m)
-        if altro and f[0] < altro[1] and altro[0] < f[1]:
+        if altro and f[0] < altro[1] and altro[0] < f[1] and (
+                not m.outlook_event_id or ancora_in_outlook(sala, altro, m.outlook_organizer_email)):
             return f"La sala {sala.nome} è già prenotata dalle {altro[0]:%H:%M} alle {altro[1]:%H:%M} per un incontro KICK-OFF."
     for b in _blocchi_formazione(giorno):
-        if b["sala_id"] == sala.pk and f[0] < b["fine"] and b["inizio"] < f[1]:
+        if b["sala_id"] == sala.pk and f[0] < b["fine"] and b["inizio"] < f[1] and (
+                not b.get("organizzatore") or ancora_in_outlook(sala, (b["inizio"], b["fine"]), b["organizzatore"])):
             return f"La sala {sala.nome} è già prenotata dalle {b['inizio']:%H:%M} alle {b['fine']:%H:%M} per una giornata di formazione."
     for p in _visite_con_sala(giorno, escludi_pk=escludi_pk).filter(sala_id=sala.pk):
         altro = finestra(p.data_visita, p.ora_inizio, p.ora_fine)
-        if altro and f[0] < altro[1] and altro[0] < f[1]:
+        if altro and f[0] < altro[1] and altro[0] < f[1] and (
+                not p.outlook_event_id or ancora_in_outlook(sala, altro, p.outlook_organizer_email)):
             return f"La sala {sala.nome} è già prenotata dalle {altro[0]:%H:%M} alle {altro[1]:%H:%M} per una visita di {p.referente_nome}."
     return ""
 

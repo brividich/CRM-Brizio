@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Sale riunioni: la disponibilità segue il calendario vero della sala
+- Segnalazione del 14/12/2026: la griglia delle sale non combaciava con Outlook. Confronto sul 15/12: Sala UT e Sala AMM uguali; in Sala infermeria il portale mostrava una visita delle 13:30 la cui prenotazione in Outlook non c'era più (cancellata o rifiutata): il portale non lo vedeva.
+- `tasks/services/sale.py`: quando Outlook risponde, una prenotazione del portale mandata in Outlook (incontro KICK-OFF, visita, giornata di formazione con evento) che nel calendario della sala non c'è più non occupa la sala; il messaggio sotto la griglia le conta. Le sale il cui calendario Outlook non si legge (errore per casella di `getSchedule`, prima scartato in silenzio e la sala sembrava libera) sono nominate nel messaggio. Nuova `ancora_in_outlook` (nel dubbio la prenotazione resta) usata da `conflitti_portale`, `reception/sale.py` (`verifica`, `blocchi_visite` con `organizzatore`) e `anagrafica/services/formazione_preparazione.py` (`blocchi_formazione`, controlli sala di Prepara sessione).
+- Guide: `tasks/guida.py` (Disponibilità del giorno), Centro guide `core/guide_moduli/contenuti/tasks.py` (problema «non combacia con Outlook»), `docs/moduli/tasks.md`. Test: `tasks/tests_sale.py`, `reception/test_sale.py`. Nessuna migrazione, nessun file statico.
+
 ### Controllo dimensionale: «Analisi quota» e «Quote dell'OP» dall'anomalia senza permesso a parte
 
 - Dall'anomalia «Analisi quota», «Quote del pezzo» e «Quote dell'OP» rispondevano «Permesso negato» a chi non è amministratore (es. ruolo Ingegneria): le due rotte `produzione:api_quota_pannello` e `produzione:op_quote` non erano collegate a un permesso e il portale ne aveva creato uno a parte (`produzione.quota_pannello.manage`) che nessun ruolo aveva. Ora usano «Controllo dimensionale - Elenco e scheda OP», di serie per tutti i ruoli (`produzione/acl_bootstrap.py`, chiave di bootstrap v11). Nuovo test `produzione/tests_acl_rotte.py`: ogni rotta del modulo deve avere un permesso.
