@@ -192,6 +192,7 @@ urlpatterns = [
     path("dipendenti/<int:legacy_id>/qualifiche/<int:q_id>/evidenza", views.dipendente_qualifica_evidenza, name="dipendente_qualifica_evidenza"),
     path("dipendenti/<int:legacy_id>/qualifiche/<int:q_id>/storico/<int:storico_id>/evidenza", views.dipendente_qualifica_storico_evidenza, name="dipendente_qualifica_storico_evidenza"),
     path("dipendenti/<int:legacy_id>/qualifiche/<int:q_id>/verifica", views.dipendente_qualifica_verifica, name="dipendente_qualifica_verifica"),
+    path("dipendenti/<int:legacy_id>/qualifiche/<int:q_id>/non-rinnovare", views.dipendente_qualifica_non_rinnovare, name="dipendente_qualifica_non_rinnovare"),
 
     # Dashboard globale visite mediche
     path("visite-mediche/", views.visite_mediche_dashboard, name="visite_mediche_dashboard"),

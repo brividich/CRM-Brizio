@@ -232,7 +232,8 @@ def chiudi_iscrizioni_elearning(record) -> int:
 
 def ultimi_record_idonei(corsi_ids, legacy_ids, *, oggi=None) -> dict:
     """``{(legacy_id, corso_id): TrainingEmployeeRecord}``: l'ULTIMO completamento idoneo della
-    persona per il corso, fatto entro oggi (gli annullati non contano).
+    persona per il corso, fatto entro oggi (gli annullati non contano). Base e aggiornamento della
+    stessa famiglia di rinnovo (``services/corsi_famiglia``) contano insieme.
 
     Regola unica di tutto il portale (scelta del 14/12/2026, come per le visite): conta solo
     l'ultimo completamento. Se l'ultimo è scaduto la persona è scaduta, anche se un record più
@@ -243,18 +244,28 @@ def ultimi_record_idonei(corsi_ids, legacy_ids, *, oggi=None) -> dict:
 
     from ..models_formazione import TrainingEmployeeRecord
 
+    from .corsi_famiglia import membri, radici
+
     oggi = oggi or timezone.localdate()
     corsi = sorted({int(c) for c in corsi_ids if c})
     ids = sorted({int(i) for i in legacy_ids if i})
     out: dict = {}
     if not corsi or not ids:
         return out
+    # Famiglie di rinnovo: base e aggiornamento contano insieme (vale l'ultimo dei due).
+    mappa = radici()
+    famiglie = membri(corsi, mappa)
+    richiesti_per_radice: dict[int, list[int]] = {}
+    for c in corsi:
+        richiesti_per_radice.setdefault(mappa.get(c, c), []).append(c)
+    tutti = sorted({m for gruppo in famiglie.values() for m in gruppo})
     for i in range(0, len(ids), 1000):
         for r in (TrainingEmployeeRecord.objects
-                  .filter(corso_id__in=corsi, legacy_anagrafica_id__in=ids[i:i + 1000], idoneo=True,
+                  .filter(corso_id__in=tutti, legacy_anagrafica_id__in=ids[i:i + 1000], idoneo=True,
                           data_completamento__lte=oggi)
                   .order_by("-data_completamento", "-pk")):
-            out.setdefault((r.legacy_anagrafica_id, r.corso_id), r)
+            for c in richiesti_per_radice.get(mappa.get(r.corso_id, r.corso_id), ()):
+                out.setdefault((r.legacy_anagrafica_id, c), r)
     return out
 
 
@@ -437,7 +448,9 @@ def stati_persona_corso(corso, legacy_ids, *, iscrizioni=None, oggi=None) -> dic
     ultimo_idoneo: dict = {}
     ultimo_qualsiasi: dict = {}
     enr_con_record: set = set()
-    for r in (TrainingEmployeeRecord.objects.filter(corso=corso, legacy_anagrafica_id__in=ids,
+    from .corsi_famiglia import membri
+    famiglia = next(iter(membri([corso.pk]).values()))  # base e aggiornamenti contano insieme
+    for r in (TrainingEmployeeRecord.objects.filter(corso_id__in=famiglia, legacy_anagrafica_id__in=ids,
                                                     data_completamento__lte=oggi)
               .order_by("-data_completamento", "-pk")):
         lid = r.legacy_anagrafica_id

@@ -61,7 +61,7 @@ def _corsi_per_categoria(categoria_ids: set[int]) -> dict[int, list[TrainingCour
     if categoria_ids:
         for corso in (
             TrainingCourse.objects
-            .filter(categoria_id__in=categoria_ids, is_active=True)
+            .filter(categoria_id__in=categoria_ids, is_active=True).exclude(stato="ARCHIVIATO")
             .select_related("piano")
         ):
             out.setdefault(corso.categoria_id, []).append(corso)

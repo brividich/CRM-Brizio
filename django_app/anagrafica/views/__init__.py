@@ -229,6 +229,7 @@ from .dipendenti import (
     dipendente_qualifica_delete,
     dipendente_qualifica_evidenza,
     dipendente_qualifica_storico_evidenza,
+    dipendente_qualifica_non_rinnovare,
     dipendente_qualifica_verifica,
     dipendente_retribuzione_voce_add,
     dipendente_retribuzione_voce_delete,

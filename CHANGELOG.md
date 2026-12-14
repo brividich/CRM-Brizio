@@ -9,6 +9,16 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Formazione: corsi di aggiornamento, esonero, corsi archiviati, date degli attestati, qualifiche «non più da rinnovare»
+- Corso «Aggiornamento del corso» (`TrainingCourse.rinnova`, migrazione `anagrafica 0310`, campo nella pagina «Modifica corso»): l'aggiornamento rinnova il corso base, il completamento dell'uno vale per l'altro e l'obbligo è uno solo, sul corso base. `services/corsi_famiglia.py`; letto da `services/requisiti.py` (obblighi e ultimi completamenti) e `services/formazione_completamento.py` (scheda corso, Skill Matrix, Mansionario, Attestati sicurezza).
+- Esonero: l'ultima assegnazione «Esonerato» toglie l'obbligo del corso (prima l'esonerato restava «mai frequentato»); `TrainingAssignment` ricalcola le scadenze della persona (`segnali_scadenze.py`, che osserva anche `stato` e `rinnova` dei corsi).
+- Corsi archiviati (es. accorpati a un gemello) mai frequentati non sono più un obbligo (`requisiti.py`, `mansionario.py`).
+- Attestato caricato su un'iscrizione senza data: il completamento prende la data di rilascio scritta nel modulo, poi l'ultima presenza o la fine dell'edizione breve; oggi solo in mancanza di tutto (prima sempre oggi: la scadenza slittava in avanti). `views/formazione.py`.
+- Annullando un completamento la qualifica riprende la prova precedente anche da un altro corso della stessa famiglia o abilitazione (`services/formazione_integrita.py`); dopo le correzioni di date in blocco (validità, «Porta alla data reale», `pulisci_scadenze_hr`) le qualifiche nate da quei completamenti si riallineano (`formazione_qualifiche.riallinea_da_record`).
+- Qualifica «Non più da rinnovare» (es. RLS non rinnovato) sulla scheda della persona, con motivo obbligatorio e «Riattiva»: resta nello storico, ma non è più richiesta (scadenzario, promemoria, conformità, abilitazioni); se un ruolo la richiede ancora lo si avvisa. `DipendenteQualifica.non_rinnovare_dal/_motivo/_da` (migrazione `anagrafica 0311`), vista `dipendente_qualifica_non_rinnovare`, `requisiti.qualifiche_non_rinnovate`, motivo «Non più da rinnovare» in `qualifiche_quadro`, template `dipendente_detail.html`.
+- Scadenzario HR: le qualifiche seguono la regola unica `qualifica_da_seguire` come home, cruscotto ed export (prima ripeteva la scadenza di qualifiche lasciate) (`views/_helpers._build_scadenzario_voci`).
+- Test: `anagrafica/tests_regola_unica_formazione.py`.
+
 ### Formazione: una sola regola per «corso valido» (ultimo completamento) in tutto il portale
 - Regola scelta il 14/12/2026: vale solo l'ULTIMO completamento idoneo (come le visite). Prima scheda corso, iscritti, Skill Matrix e Mansionario accettavano un completamento qualsiasi non scaduto, mentre scadenzario e conformità guardavano l'ultimo: la stessa persona poteva risultare valida e scaduta. `anagrafica/services/formazione_completamento.py` (`ultimi_record_idonei`, `record_in_vigore`, `completamento_valido`, `ids_con_completamento_valido[_multi]`, `ids_in_regola`, `stati_persona_corso`).
 - Skill Matrix: stato e data dallo stesso record; qualifica = registrazione conseguita per ultima (`services/skillmatrix_requisiti.py`).

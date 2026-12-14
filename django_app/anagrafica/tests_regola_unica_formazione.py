@@ -137,3 +137,112 @@ class ExportScadenzarioTests(TestCase):
         with _anagrafica():
             righe = _scadenzario_rows(request, "full")
         self.assertEqual([(r["tipo"], r["descrizione"]) for r in righe], [("Formazione", "Antincendio")])
+
+
+class FamigliaRinnovoTests(TestCase):
+    """Blocco B: l'aggiornamento rinnova il corso base; un solo obbligo; esonero; corsi archiviati."""
+
+    @classmethod
+    def setUpTestData(cls):
+        piano = TrainingPlan.objects.create(codice="PFR", nome="Piano famiglia")
+        cls.base = TrainingCourse.objects.create(piano=piano, codice="FR-B", titolo="Carrellisti base",
+                                                 durata_ore_teorica=12, validita_mesi=60, obbligatorio=True)
+        cls.agg = TrainingCourse.objects.create(piano=piano, codice="FR-A", titolo="Carrellisti aggiornamento",
+                                                durata_ore_teorica=4, validita_mesi=60, obbligatorio=True,
+                                                rinnova=cls.base)
+        oggi = timezone.localdate()
+        R = TrainingEmployeeRecord.objects
+        R.create(corso=cls.base, legacy_anagrafica_id=951, data_completamento=date(2015, 1, 1),
+                 data_scadenza=date(2020, 1, 1), ore_frequentate=12)
+        cls.rinnovo = R.create(corso=cls.agg, legacy_anagrafica_id=951, data_completamento=oggi - timedelta(days=10),
+                               data_scadenza=oggi + timedelta(days=1800), ore_frequentate=4)
+
+    def _voci(self):
+        from anagrafica.services import requisiti
+        ctx = requisiti.ambito()
+        with _anagrafica():
+            persone = {p.id: p for p in ctx._tutti()}
+            return {(v.persona, v.corso.pk): v for v in requisiti.formazione(ctx, persone)}
+
+    def test_aggiornamento_rinnova_il_base_e_l_obbligo_e_uno(self):
+        voci = self._voci()
+        self.assertNotIn((951, self.agg.pk), voci)          # niente secondo obbligo sull'aggiornamento
+        self.assertEqual(voci[(951, self.base.pk)].stato, "VALIDO")
+        self.assertEqual(voci[(952, self.base.pk)].stato, "MAI_FREQUENTATO")
+        self.assertEqual(fc.completamento_valido(self.base, 951), self.rinnovo)
+        self.assertEqual(fc.stati_persona_corso(self.base, [951])[951].codice, fc.COMPLETATO)
+
+    def test_esonero_toglie_l_obbligo(self):
+        from anagrafica.models_formazione import TrainingAssignment
+        TrainingAssignment.objects.create(corso=self.base, legacy_anagrafica_id=952, stato="ESONERATO")
+        self.assertNotIn((952, self.base.pk), self._voci())
+
+    def test_corso_archiviato_mai_frequentato_non_e_un_obbligo(self):
+        TrainingCourse.objects.filter(pk=self.base.pk).update(stato="ARCHIVIATO")
+        self.assertNotIn((952, self.base.pk), self._voci())
+
+    def test_qualifiche_riallineate_dopo_correzione_date(self):
+        from anagrafica.models import DipendenteQualifica, TipoQualifica
+        from anagrafica.services.formazione_qualifiche import riallinea_da_record
+        tipo = TipoQualifica.objects.create(nome="Carrellista sintetico")
+        q = DipendenteQualifica.objects.create(legacy_anagrafica_id=951, tipo=tipo, record_formazione=self.rinnovo,
+                                               data_conseguimento=date(2000, 1, 1), data_scadenza=date(2001, 1, 1))
+        self.assertEqual(riallinea_da_record([self.rinnovo.pk]), 1)
+        q.refresh_from_db()
+        self.assertEqual((q.data_conseguimento, q.data_scadenza),
+                         (self.rinnovo.data_completamento, self.rinnovo.data_scadenza))
+
+
+class QualificaNonRinnovareTests(TestCase):
+    """Qualifica «non più da rinnovare» (es. RLS non rinnovato): storico sì, scadenze ripetute no."""
+
+    def setUp(self):
+        from anagrafica.models import (
+            DipendenteQualifica,
+            DipendenteRuoloOperativo,
+            RuoloOperativo,
+            RuoloQualifica,
+            TipoQualifica,
+        )
+        self.tipo = TipoQualifica.objects.create(nome="RLS sintetico")
+        ruolo = RuoloOperativo.objects.create(nome="RLS ruolo sintetico")
+        RuoloQualifica.objects.create(ruolo=ruolo, qualifica=self.tipo, obbligatoria=True)
+        DipendenteRuoloOperativo.objects.create(legacy_anagrafica_id=951, ruolo=ruolo)
+        self.q = DipendenteQualifica.objects.create(
+            legacy_anagrafica_id=951, tipo=self.tipo, data_conseguimento=date(2019, 1, 1),
+            data_scadenza=timezone.localdate() - timedelta(days=200))
+        self.user = get_user_model().objects.create_superuser("qnr_admin", "qnr@example.invalid", "x")
+        self.client.force_login(self.user)
+
+    def _scadenzario_qualifiche(self):
+        from anagrafica.views._helpers import _build_scadenzario_voci
+        with _anagrafica():
+            return [v for v in _build_scadenzario_voci(None, filtro_tipo="qualifica", tutte_le_fonti=True)
+                    if v["legacy_id"] == 951]
+
+    def test_non_rinnovare_toglie_obbligo_e_scadenza_e_riattiva(self):
+        from django.urls import reverse
+
+        from anagrafica.services.requisiti import qualifiche_richieste
+        self.assertIn(self.tipo.pk, qualifiche_richieste([951]).get(951, {}))
+        self.assertEqual(len(self._scadenzario_qualifiche()), 1)
+
+        url = reverse("anagrafica:dipendente_qualifica_non_rinnovare", args=[951, self.q.pk])
+        r = self.client.post(url, {"motivo": "Non più RLS dal 2025"}, follow=True)
+        self.q.refresh_from_db()
+        self.assertEqual(self.q.non_rinnovare_dal, timezone.localdate())
+        self.assertEqual(self.q.non_rinnovare_motivo, "Non più RLS dal 2025")
+        self.assertContains(r, "La richiede ancora")          # il ruolo RLS è ancora assegnato
+        self.assertNotIn(self.tipo.pk, qualifiche_richieste([951]).get(951, {}))
+        self.assertEqual(self._scadenzario_qualifiche(), [])
+
+        self.client.post(url)                                  # Riattiva
+        self.q.refresh_from_db()
+        self.assertIsNone(self.q.non_rinnovare_dal)
+        self.assertEqual(len(self._scadenzario_qualifiche()), 1)
+
+    def test_motivo_obbligatorio(self):
+        from django.urls import reverse
+        self.client.post(reverse("anagrafica:dipendente_qualifica_non_rinnovare", args=[951, self.q.pk]), {"motivo": " "})
+        self.q.refresh_from_db()
+        self.assertIsNone(self.q.non_rinnovare_dal)

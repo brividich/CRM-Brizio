@@ -287,9 +287,20 @@ def annulla_record(record, user, motivo: str, *, non_era_presente: bool = False)
                 riepilogo["assegnazione_riaperta"] = ultima.pk
 
         for qual in DipendenteQualifica.objects.filter(record_formazione_id=record.pk):
+            # La prova precedente può stare su un altro corso che rilascia o rinnova la stessa
+            # abilitazione (base ↔ aggiornamento): prima si cercava solo nello stesso corso e
+            # annullando un aggiornamento la qualifica restava con le date del record annullato.
+            from django.db.models import Q
+            from django.utils import timezone
+
+            from .corsi_famiglia import membri
+            famiglia = set(next(iter(membri([record.corso_id]).values()))) if record.corso_id else set()
             precedente = (
                 TrainingEmployeeRecord.objects
-                .filter(corso_id=record.corso_id, legacy_anagrafica_id=record.legacy_anagrafica_id, idoneo=True)
+                .filter(Q(corso_id__in=famiglia) | Q(corso__qualifica_id=qual.tipo_id),
+                        legacy_anagrafica_id=record.legacy_anagrafica_id, idoneo=True,
+                        data_completamento__lte=timezone.localdate())
+                .exclude(pk=record.pk)
                 .order_by("-data_completamento", "-id").first()
             )
             if precedente is not None:
@@ -682,6 +693,8 @@ def _scrivi_data_reale(record, nuova, user, oggi) -> None:
     TrainingEmployeeRecord.objects.filter(pk=record.pk).update(**campi)
     TrainingDeadline.objects.filter(corso_id=record.corso_id, legacy_anagrafica_id=record.legacy_anagrafica_id
                                     ).update(needs_refresh=True)
+    from .formazione_qualifiche import riallinea_da_record
+    riallinea_da_record([record.pk])
 
 
 def porta_alle_date_reali(records, user, *, commit: bool) -> dict:

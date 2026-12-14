@@ -4314,6 +4314,48 @@ def dipendente_qualifica_verifica(request, legacy_id: int, q_id: int):
     return redirect("anagrafica:dipendente_detail", legacy_id=legacy_id)
 
 
+@login_required
+@require_POST
+def dipendente_qualifica_non_rinnovare(request, legacy_id: int, q_id: int):
+    """«Non più da rinnovare» / «Riattiva» sulla qualifica corrente (14/12/2026). ACL: admin/HR.
+
+    La qualifica resta nello storico; scadenzario, promemoria, conformità e abilitazioni non la
+    chiedono più. Se un ruolo, una mansione o un processo la richiedono ancora lo si dice: va chiuso
+    anche quello, altrimenti la persona risulta senza una qualifica che il ruolo vuole."""
+    from django.utils import timezone as _tz
+
+    if not (_helpers._is_anagrafica_admin(request) or _helpers._check_hr_permission(request)):
+        messages.error(request, "Permessi insufficienti per modificare la qualifica.")
+        return redirect("anagrafica:dipendente_detail", legacy_id=legacy_id)
+    q = get_object_or_404(DipendenteQualifica.objects.select_related("tipo"), pk=q_id, legacy_anagrafica_id=legacy_id)
+    if q.non_rinnovare_dal:
+        q.non_rinnovare_dal = None
+        q.non_rinnovare_motivo = ""
+        q.non_rinnovare_da = ""
+        q.save(update_fields=["non_rinnovare_dal", "non_rinnovare_motivo", "non_rinnovare_da"])
+        _helpers._audit_safe(request, "qualifica_riattivata", "anagrafica",
+                             {"qualifica_id": q.pk, "legacy_id": legacy_id, "tipo": q.tipo.nome})
+        messages.success(request, f"«{q.tipo.nome}» di nuovo da seguire: scadenze e promemoria tornano attivi.")
+        return redirect(f"{reverse('anagrafica:dipendente_detail', args=[legacy_id])}#qualifiche")
+    motivo = (request.POST.get("motivo") or "").strip()[:255]
+    if not motivo:
+        messages.error(request, "Scrivi il motivo (es. «non più RLS dal 2025»).")
+        return redirect(f"{reverse('anagrafica:dipendente_detail', args=[legacy_id])}#qualifiche")
+    from ..services.requisiti import qualifiche_richieste
+    ancora = (qualifiche_richieste([legacy_id]).get(legacy_id) or {}).get(q.tipo_id) or []
+    q.non_rinnovare_dal = _tz.localdate()
+    q.non_rinnovare_motivo = motivo
+    q.non_rinnovare_da = (request.user.get_full_name() or request.user.get_username())[:200]
+    q.save(update_fields=["non_rinnovare_dal", "non_rinnovare_motivo", "non_rinnovare_da"])
+    _helpers._audit_safe(request, "qualifica_non_rinnovare", "anagrafica", {
+        "qualifica_id": q.pk, "legacy_id": legacy_id, "tipo": q.tipo.nome, "motivo": motivo, "richiesta_da": ancora})
+    messages.success(request, f"«{q.tipo.nome}» non più da rinnovare: resta nello storico, senza scadenze né promemoria.")
+    if ancora:
+        messages.warning(request, f"La richiede ancora: {', '.join(ancora)}. Chiudi anche questo, "
+                                  "altrimenti il ruolo resta assegnato senza la qualifica.")
+    return redirect(f"{reverse('anagrafica:dipendente_detail', args=[legacy_id])}#qualifiche")
+
+
 # ---------------------------------------------------------------------------
 # Anagrafica civile e aziendale — salvataggio
 # ---------------------------------------------------------------------------

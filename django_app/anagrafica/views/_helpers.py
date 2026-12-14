@@ -770,10 +770,15 @@ def _build_scadenzario_voci(
         # Solo la qualifica corrente per persona e tipo: un rinnovo registrato come
         # nuova riga non deve lasciare la vecchia «scaduta» (filtro in Python: un
         # IN con migliaia di id supererebbe il limite parametri di SQL Server).
-        from ..services.requisiti import id_qualifiche_correnti
+        from ..services.requisiti import id_qualifiche_correnti, qualifica_da_seguire
         correnti_q = id_qualifiche_correnti()
+        # Regola unica (02/12/2026) come home, cruscotto ed export: solo le qualifiche che la persona
+        # deve avere oggi (ruolo, mansione, processo, mansione di rischio), mai quelle segnate
+        # «non più da rinnovare». Prima lo scadenzario ripeteva la scadenza di qualifiche lasciate.
+        qs_q = [q for q in qs_q if q.pk in correnti_q]
+        serve_q = qualifica_da_seguire(oggi, {q.legacy_anagrafica_id for q in qs_q}) if qs_q else None
         for q in qs_q:
-            if q.pk not in correnti_q:
+            if not serve_q(q.legacy_anagrafica_id, q.tipo_id):
                 continue
             dip = dip_map.get(q.legacy_anagrafica_id, {})
             reparto = str(dip.get("reparto") or "").strip()
