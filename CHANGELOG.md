@@ -9,6 +9,8 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+- **Stato operativo con la formazione e diario preposto collegato** (14/12/2026): `stato_operativo.calcola(..., con_formazione=True)` aggiunge «Formazione obbligatoria da completare» (Avviso, mai blocco) per corsi obbligatori scaduti o mai fatti (cache `TrainingDeadline`) e qualifiche richieste mancanti, scadute, sospese o revocate; il motivo non è sanitario e si vede anche senza permesso visite. Acceso solo nel pannello Sicurezza della scheda (`views_mansioni_rischio`) e nell'organigramma del rischio; mail del cambio mansione e contatori restano sulla visita. Diario preposto: «Lavoratore coinvolto» (`SegnalazionePreposto.lavoratore_legacy_id/_nome`, migrazione `diario_preposto 0008`), dettaglio con link alla scheda e «Richiedi formazione» (richiesta di competenze precompilata), segnalazioni del lavoratore nel pannello Sicurezza della sua scheda. Guide: Centro guide `#stato-operativo`, diario preposto (in-app e Centro guide). Test `anagrafica.tests_stato_operativo_formazione`.
+
 ### SOC: meno alert dal Registro accessi (blocco 3 dell'analisi)
 
 - `registro_log/ciclo.py` (`invia_al_soc`): criteri di audit modificati = un alert per macchina e giorno con il contatore (alto su DC/server, medio sui PC; sui PC chiusura automatica dopo 24 h senza eventi; «instabile» con 3 giorni su 7); servizio installato = alert solo su DC/server per un servizio mai visto nel parco in 30 giorni; criteri di dominio padre di servizi, gruppi privilegiati e account creati sullo stesso DC entro 1 h; interruzione della raccolta chiusa da sola quando riprende (`chiudi_alert_rientrati`). Soglie da `docs/soc/analisi_30gg/` (30 gg: audit 3.036 → 12 attesi, servizi 1.195 → 86).

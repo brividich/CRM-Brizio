@@ -65,3 +65,5 @@ Con il sistema dei ruoli attivo ([PERMESSI_RUOLI.md](../ai/PERMESSI_RUOLI.md)) l
 **Audit 22/11/2026 (D1):** «In ritardo» confronta il giorno del fatto con il giorno dell'inserimento in ora italiana (`_locale`), non in UTC.
 
 **Ripristino con motivo (audit P6, 23/11/2026):** «Ripristina» chiede il motivo (5-500 caratteri, stesso form dell'eliminazione); `log_action` `segnalazione_ripristinata` salva motivo, data e motivo dell'eliminazione, e la storia della segnalazione mostra il motivo accanto a «Ripristinata nel registro». Eliminazione e ripristino erano già nella cronologia automatica.
+
+- **Lavoratore coinvolto** (14/12/2026, migrazione 0008): campo facoltativo scelto dall'anagrafica; la segnalazione compare nel pannello Sicurezza della scheda della persona e il dettaglio ha «Richiedi formazione» (richiesta di competenze precompilata).

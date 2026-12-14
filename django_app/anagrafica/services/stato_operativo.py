@@ -15,6 +15,11 @@ Due cause rendono una persona **non idonea a operare**:
 2. **Giudizio di non idoneità** (temporanea o definitiva) sull'ultima visita
    corrente: blocca sempre, in qualunque modalità.
 
+Con ``con_formazione=True`` (pagine della persona e organigramma del rischio, 14/12/2026) entra anche
+la **formazione**: un corso obbligatorio scaduto o mai fatto, o una qualifica richiesta mancante,
+scaduta, sospesa o revocata, dà **Avviso** (mai blocco). Non è un dato sanitario: il motivo si vede
+anche senza il permesso visite. Le mail del cambio mansione e i contatori restano sulla sola visita.
+
 Lo stato è **calcolato**, non salvato: non può restare indietro rispetto ai
 dati. **Privacy:** ``etichetta`` e ``codice`` sono mostrabili a chi gestisce il
 personale (preposti compresi); il *perché* (``motivi``) è un dato derivato da
@@ -36,6 +41,8 @@ NON_IDONEO = "NON_IDONEO_OPERARE"
 
 MOTIVO_VISITA_MANCANTE = "VISITA_MANCANTE"
 MOTIVO_GIUDIZIO = "GIUDIZIO_NON_IDONEITA"
+MOTIVO_FORMAZIONE = "FORMAZIONE"
+MOTIVI_SANITARI = (MOTIVO_VISITA_MANCANTE, MOTIVO_GIUDIZIO)
 
 ESITI_NON_IDONEI = ("NON_IDONEO_TEMP", "NON_IDONEO_DEF")
 
@@ -53,6 +60,7 @@ class StatoOperativo:
     motivi: list[str] = field(default_factory=list)
     adempimenti_ids: list[int] = field(default_factory=list)
     deroga: object | None = None
+    formazione: list[str] = field(default_factory=list)  # «Corso X scaduto», «Qualifica Y mancante»
 
     @property
     def bloccante(self) -> bool:
@@ -68,21 +76,66 @@ class StatoOperativo:
         un dato derivato da quello sanitario (GDPR art. 9)."""
         if self.codice == OK:
             return ""
-        if can_view_visite:
+        if can_view_visite or not any(m in MOTIVI_SANITARI for m in self.motivi):
             return self.etichetta
         return ETICHETTA_NEUTRA_BLOCCO if self.bloccante else ETICHETTA_NEUTRA_AVVISO
 
     def motivi_visibili(self, can_view_visite: bool) -> list[str]:
-        if not can_view_visite:
-            return []
         testi = {
             MOTIVO_VISITA_MANCANTE: "Visita al cambio mansione non ancora registrata alla decorrenza",
             MOTIVO_GIUDIZIO: "Giudizio di non idoneità sull'ultima visita",
         }
-        return [testi.get(m, m) for m in self.motivi]
+        out = [testi.get(m, m) for m in self.motivi if m in MOTIVI_SANITARI] if can_view_visite else []
+        return out + list(self.formazione)  # la formazione non è un dato sanitario
 
 
-def calcola(legacy_ids: Iterable[int] | None = None, *, giorno: date | None = None) -> dict[int, StatoOperativo]:
+def _formazione_da_fare(ids: list[int] | None, giorno: date) -> dict[int, list[str]]:
+    """``{persona: [testi]}``: corsi obbligatori scaduti o mai fatti (cache ``TrainingDeadline``, la stessa
+    dello scadenzario) e qualifiche richieste mancanti o non valide (scaduta, sospesa, revocata)."""
+    from ..models import DipendenteQualifica
+    from ..models_formazione import TrainingDeadline
+    from .in_forza import cessati_ids
+    from .requisiti import qualifiche_richieste
+
+    cessati = cessati_ids(giorno)
+    out: dict[int, list[str]] = {}
+    qs = (TrainingDeadline.objects.filter(is_required=True, corso__is_active=True)
+          .exclude(corso__stato="ARCHIVIATO").select_related("corso"))
+    if ids is not None:
+        qs = qs.filter(legacy_anagrafica_id__in=ids)
+    for d in qs:
+        if d.legacy_anagrafica_id in cessati:
+            continue
+        if d.stato_scadenza == "MAI_FREQUENTATO" and d.data_ultimo_completamento is None:
+            out.setdefault(d.legacy_anagrafica_id, []).append(f"Corso obbligatorio da fare: {d.corso.titolo}")
+        elif d.data_scadenza and d.data_scadenza < giorno:
+            out.setdefault(d.legacy_anagrafica_id, []).append(
+                f"Corso obbligatorio scaduto il {d.data_scadenza:%d/%m/%Y}: {d.corso.titolo}")
+    persone = ids if ids is not None else sorted(
+        set(DipendenteQualifica.objects.values_list("legacy_anagrafica_id", flat=True)) | set(out))
+    richieste = qualifiche_richieste([p for p in persone if p not in cessati], oggi=giorno)
+    if richieste:
+        correnti: dict[tuple[int, int], DipendenteQualifica] = {}
+        for q in (DipendenteQualifica.objects.filter(legacy_anagrafica_id__in=list(richieste))
+                  .select_related("tipo").order_by("data_conseguimento", "pk")):
+            correnti[(q.legacy_anagrafica_id, q.tipo_id)] = q  # l'ultima conseguita vince
+        from ..models import TipoQualifica
+        nomi = dict(TipoQualifica.objects.filter(
+            pk__in={t for v in richieste.values() for t in v}).values_list("pk", "nome"))
+        for lid, tipi in richieste.items():
+            for tipo_id in tipi:
+                q = correnti.get((lid, tipo_id))
+                if q is None:
+                    out.setdefault(lid, []).append(f"Qualifica richiesta mancante: {nomi.get(tipo_id, tipo_id)}")
+                elif (su := q.scadenza_utile(giorno)) is not None and su < giorno:
+                    b = q.blocco(giorno)
+                    stato = {"REVOCATA": "revocata", "SOSPESA": "sospesa"}.get(b[0], "") if b else "scaduta"
+                    out.setdefault(lid, []).append(f"Qualifica {stato}: {q.tipo.nome}")
+    return out
+
+
+def calcola(legacy_ids: Iterable[int] | None = None, *, giorno: date | None = None,
+            con_formazione: bool = False) -> dict[int, StatoOperativo]:
     """Stato operativo delle persone con qualcosa da segnalare (le altre sono OK).
 
     ``legacy_ids`` None = tutti. Query costanti: adempimenti aperti scaduti,
@@ -119,8 +172,14 @@ def calcola(legacy_ids: Iterable[int] | None = None, *, giorno: date | None = No
         .values_list("legacy_anagrafica_id", flat=True)
     ) if correnti else set()
 
+    formazione = _formazione_da_fare(ids, giorno) if con_formazione else {}
+
     out: dict[int, StatoOperativo] = {}
-    for lid in set(per_persona) | non_idonei:
+    for lid in set(per_persona) | non_idonei | set(formazione):
+        if lid not in per_persona and lid not in non_idonei:
+            out[lid] = StatoOperativo(legacy_id=lid, codice=AVVISO, etichetta="Formazione obbligatoria da completare",
+                                      motivi=[MOTIVO_FORMAZIONE], formazione=formazione[lid])
+            continue
         stato = StatoOperativo(legacy_id=lid, adempimenti_ids=per_persona.get(lid, []))
         if lid in per_persona:
             stato.motivi.append(MOTIVO_VISITA_MANCANTE)
@@ -135,14 +194,18 @@ def calcola(legacy_ids: Iterable[int] | None = None, *, giorno: date | None = No
             stato.etichetta = f"In deroga fino al {deroghe[lid].valida_fino:%d/%m/%Y}"
         else:
             stato.codice, stato.etichetta = NON_IDONEO, "Non idoneo a operare: visita mancante"
+        if lid in formazione:
+            stato.motivi.append(MOTIVO_FORMAZIONE)
+            stato.formazione = formazione[lid]
         out[lid] = stato
     return out
 
 
-def stato_persona(legacy_ids: Iterable[int], *, giorno: date | None = None) -> StatoOperativo:
+def stato_persona(legacy_ids: Iterable[int], *, giorno: date | None = None,
+                  con_formazione: bool = False) -> StatoOperativo:
     """Stato di una persona (tutti i suoi id legacy): il più grave fra gli id."""
     ids = [int(i) for i in legacy_ids]
-    stati = list(calcola(ids, giorno=giorno).values())
+    stati = list(calcola(ids, giorno=giorno, con_formazione=con_formazione).values())
     if not stati:
         return StatoOperativo(legacy_id=ids[0] if ids else 0)
     ordine = {NON_IDONEO: 0, DEROGA: 1, AVVISO: 2, OK: 3}
@@ -153,6 +216,7 @@ def stato_persona(legacy_ids: Iterable[int], *, giorno: date | None = None) -> S
             if motivo not in peggiore.motivi:
                 peggiore.motivi.append(motivo)
         peggiore.adempimenti_ids.extend(altro.adempimenti_ids)
+        peggiore.formazione.extend(t for t in altro.formazione if t not in peggiore.formazione)
     return peggiore
 
 

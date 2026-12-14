@@ -166,7 +166,7 @@ def dipendente_sicurezza_panel(request, legacy_id: int):
 
     can_view_visite = _can_view_visite_mediche(request)
     det = mansionario.requisiti_dipendente_dettaglio(legacy_id)
-    stato = stato_operativo.stato_persona([legacy_id])
+    stato = stato_operativo.stato_persona([legacy_id], con_formazione=True)
     stato.etichetta_mostrata = stato.etichetta_visibile(can_view_visite)
     # Idoneità con prescrizioni/limitazioni sulle visite correnti, da leggere
     # rispetto alla mansione attuale: solo con il permesso visite.
@@ -200,8 +200,24 @@ def dipendente_sicurezza_panel(request, legacy_id: int):
         "config": ConfigSicurezzaOperativa.load(),
         "mansioni_rischio_opts": list(Mansione.objects.filter(is_active=True).order_by("nome")),
         "timeline": eventi_sicurezza.timeline([legacy_id], limite=40),
+        "diario": _segnalazioni_diario(request, legacy_id),
         "oggi": timezone.localdate(),
     })
+
+
+def _segnalazioni_diario(request, legacy_id: int) -> list:
+    """Segnalazioni del diario preposto sul lavoratore (14/12/2026), con le regole di vista del diario."""
+    try:
+        from diario_preposto.models import SegnalazionePreposto
+        from diario_preposto.views import _can_view, _filtra_visibili
+
+        if not _can_view(request):
+            return []
+        qs = SegnalazionePreposto.objects.filter(lavoratore_legacy_id=legacy_id, eliminata_il__isnull=True)
+        return list(_filtra_visibili(request, qs).order_by("-data_segnalazione")[:10])
+    except Exception:
+        logger.warning("Pannello sicurezza: diario preposto non letto per #%s", legacy_id, exc_info=True)
+        return []
 
 
 def _torna(legacy_id):

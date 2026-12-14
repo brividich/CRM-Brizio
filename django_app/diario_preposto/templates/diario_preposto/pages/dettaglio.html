@@ -63,6 +63,10 @@
           <div class="val">{{ segnalazione.chi_segnala|default:"-" }}</div>
         </div>
         <div class="dp-field">
+          <label>Lavoratore coinvolto</label>
+          <div class="val">{% if segnalazione.lavoratore_legacy_id %}<a href="{% url 'anagrafica:dipendente_detail' segnalazione.lavoratore_legacy_id %}">{{ segnalazione.lavoratore_nome|default:segnalazione.lavoratore_legacy_id }}</a>{% else %}-{% endif %}</div>
+        </div>
+        <div class="dp-field">
           <label>Data segnalazione</label>
           <div class="val">{{ segnalazione.data_segnalazione|date:"d-m-Y H:i" }}</div>
         </div>
@@ -106,6 +110,9 @@
       <div class="dp-actions">
         {% if can_write %}
         <a href="{% url 'diario_preposto:modifica' segnalazione.pk %}" class="dp-btn dp-btn-primary">Modifica</a>
+        {% endif %}
+        {% if formazione_url %}
+        <a href="{{ formazione_url }}" class="dp-btn dp-btn-outline" title="Apre una richiesta di formazione già compilata con il lavoratore e il riferimento a questa segnalazione">Richiedi formazione</a>
         {% endif %}
         {% if can_delete %}
         <form method="post" action="{% url 'diario_preposto:elimina' segnalazione.pk %}" class="dp-elimina-box"

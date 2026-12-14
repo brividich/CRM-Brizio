@@ -152,6 +152,16 @@ body.theme-dark .sp-tl time{color:var(--text-light)}
 {% endif %}
 {% endif %}
 
+{% if diario %}
+<div class="sp-sez">Segnalazioni del diario preposto</div>
+<ul class="sp-tl">
+  {% for s in diario %}
+  <li><time datetime="{{ s.data_segnalazione|date:'c' }}">{{ s.data_segnalazione|date:"d/m/Y H:i" }}</time>
+    <div><a href="{% url 'diario_preposto:dettaglio' s.pk %}"><strong>{{ s.codice_identificativo }}</strong> — {{ s.titolo }}</a><br><small style="color:#64748b;">{{ s.preposto|upper|default:"—" }}</small></div></li>
+  {% endfor %}
+</ul>
+{% endif %}
+
 {# ── Timeline sicurezza ──────────────────────────────────────────────── #}
 <div class="sp-sez">Timeline sicurezza</div>
 {% if timeline %}
