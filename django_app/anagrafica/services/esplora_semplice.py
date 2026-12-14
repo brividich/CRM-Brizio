@@ -111,7 +111,7 @@ def _requisito(voce) -> str:
 
 
 def _competenze(m, voce_scelta) -> list[dict]:
-    return [{"nome": v.nome, "livello": livello(v.livello_minimo), "bloccante": v.bloccante,
+    return [{"nome": v.nome, "livello": livello(v.livello_minimo), "bloccante": v.bloccante, "percorso": v.percorso,
              "requisito": _requisito(v), "scelta": voce_scelta is not None and v.pk == voce_scelta.pk}
             for v in mc.competenze(m)]
 
