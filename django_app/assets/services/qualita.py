@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from django.utils import timezone
 
 from ..models import Asset, AssetListOption
+from .proposte_fonti import chiavi_nome
 from .responsabile_asset import TIPI_REPARTO
 
 ACRONIMO, REPARTO, FUORI_ELENCO, CATEGORIA, TIPO, SCHEDA, DOPPIONI = (
@@ -26,6 +27,7 @@ class Difetto:
     aiuto: str
     ids: list[int] = field(default_factory=list)
     note: dict[int, str] = field(default_factory=dict)  # dettaglio per asset (es. «uguale a …»)
+    altri: dict[int, list[dict]] = field(default_factory=dict)  # doppioni: gli asset uguali a questo (per «Unisci»)
 
     @property
     def quanti(self) -> int:
@@ -49,7 +51,7 @@ def difetti(qs) -> list[Difetto]:
 
     righe = list(
         qs.exclude(status=Asset.STATUS_RETIRED).values(
-            "id", "name", "acronimo", "serial_number", "reparto", "asset_type",
+            "id", "name", "asset_tag", "acronimo", "serial_number", "reparto", "asset_type",
             "asset_category_id", "asset_category__base_asset_type", "work_machine__id",
         )
     )
@@ -87,8 +89,14 @@ def difetti(qs) -> list[Difetto]:
                               ("acronimo", (r["acronimo"] or "").strip().casefold())):
             if chiave:
                 gruppi.setdefault((campo, chiave), []).append(r)
+        # Nome di computer scritto diverso: «197397_navigato» / «197397_NAVIGATOR», «ARXIVAR» / «ARXIVAR-SRV».
+        for chiave in chiavi_nome(r["name"]):
+            gruppi.setdefault(("nome", "host:" + chiave), []).append(r)
     doppi = out[DOPPIONI]
     for (campo, _chiave), membri in gruppi.items():
+        if len(membri) < 2:
+            continue
+        membri = list({m["id"]: m for m in membri}.values())
         if len(membri) < 2:
             continue
         for r in membri:
@@ -97,6 +105,10 @@ def difetti(qs) -> list[Difetto]:
             if r["id"] not in doppi.note:
                 doppi.ids.append(r["id"])
                 doppi.note[r["id"]] = testo
+            noti = {x["id"] for x in doppi.altri.get(r["id"], [])}
+            doppi.altri.setdefault(r["id"], []).extend(
+                {"id": m["id"], "name": m["name"], "asset_tag": m.get("asset_tag", "")} for m in membri
+                if m["id"] != r["id"] and m["id"] not in noti)
     return list(out.values())
 
 
