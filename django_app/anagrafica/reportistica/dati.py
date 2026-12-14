@@ -52,6 +52,9 @@ class Dipendente:
     # Scheda con «Escludi dai conteggi dell'organico» (CEO, RSPP esterno...):
     # la persona resta negli elenchi ma non entra in organico, turnover e indici.
     escluso_conteggi: bool = False
+    # Collaboratore esterno (senza matricola, vedi ``services.esterni``): fuori
+    # dai report del personale e dall'organico.
+    esterno: bool = False
 
     @property
     def tutti_gli_id(self) -> tuple[int, ...]:
@@ -241,6 +244,7 @@ def _id_fusi(row: dict) -> tuple[int, ...]:
 def carica_dipendenti() -> list[Dipendente]:
     """Tutti i dipendenti (deduplicati) con dati aziendali e civili essenziali."""
     from anagrafica.models import DipendenteAnagraficaAziendale, DipendenteAnagraficaCivile
+    from anagrafica.services.esterni import e_esterno
     from anagrafica.services.reparto_canonico import enrich_rows_reparto_canonico
     from anagrafica.templatetags.anagrafica_extras import matricola_fmt
     from core.legacy_anagrafica import fetch_anagrafica_rows
@@ -292,7 +296,8 @@ def carica_dipendenti() -> list[Dipendente]:
             attivo_legacy=bool(row.get("attivo", True)),
             ids=fusi,
             area_aziendale_id=az.area_aziendale_id if az else None,
-            escluso_conteggi=any(az_map[i].escluso_dai_conteggi for i in fusi if i in az_map),
+            escluso_conteggi=e_esterno(row) or any(az_map[i].escluso_dai_conteggi for i in fusi if i in az_map),
+            esterno=e_esterno(row),
         ))
     out.sort(key=lambda d: d.nominativo.casefold())
     return out
@@ -335,6 +340,9 @@ class Contesto:
             con_qualifica = self._con_qualifica(p.qualifiche) if p.qualifiche else None
             out = []
             for dip in self._tutti():
+                # I report sono del personale CN: i collaboratori esterni non entrano.
+                if dip.esterno:
+                    continue
                 if dip.id in escludi or (persone and dip.id not in persone):
                     continue
                 if reparti and dip.reparto.casefold() not in reparti:

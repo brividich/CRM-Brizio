@@ -86,6 +86,7 @@ def righe_dipendenti(
     finestra e stato verso il monte ore. Usata dalla dashboard e dall'export:
     stessi filtri, stesso risultato.
     """
+    from .esterni import e_esterno
     from .reparto_canonico import enrich_rows_reparto_canonico
 
     dal, al, aggregato = monte_ore_dipendenti(al=al)
@@ -99,6 +100,8 @@ def righe_dipendenti(
         except (TypeError, ValueError):
             continue
         if not lid or lid in cessati or not r.get("attivo", True):
+            continue
+        if e_esterno(r):  # il monte ore CCNL vale per i dipendenti, non per i collaboratori esterni
             continue
         reparto = (r.get("reparto") or "").strip()
         if reparto:

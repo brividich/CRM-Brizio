@@ -48,7 +48,7 @@ class DipendentiKpiTests(_Admin):
     def setUp(self):
         super().setUp()
         for patch in (
-            mock.patch("anagrafica.views.dipendenti._dipendenti_base_rows", side_effect=lambda: [dict(r) for r in RIGHE]),
+            mock.patch("anagrafica.views.dipendenti._dipendenti_base_rows", side_effect=lambda **kw: [dict(r) for r in RIGHE]),
             mock.patch("anagrafica.views._helpers._cessati_legacy_ids", return_value=set()),
             mock.patch("anagrafica.services.conteggi_organico.esclusi_dai_conteggi_ids", return_value={2}),
         ):

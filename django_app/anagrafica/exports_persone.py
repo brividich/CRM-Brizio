@@ -242,6 +242,46 @@ register(ExportSpec(
 ))
 
 
+# ── Collaboratori esterni ────────────────────────────────────────────────────
+# Stesse righe di `views.collaboratori_esterni_list` (fonte `_collaboratori_esterni_rows`).
+
+def _collaboratori_esterni_rows(request: HttpRequest, scope: str) -> list[dict]:
+    from anagrafica.models import DipendenteAnagraficaAziendale
+    from anagrafica.views.dipendenti import _collaboratori_esterni_rows as righe
+
+    q_text = (request.GET.get("q") or "").strip() if scope == "filtered" else ""
+    rows = righe(request, q=q_text)
+    ruoli = dict(
+        DipendenteAnagraficaAziendale.objects
+        .filter(legacy_anagrafica_id__in=[int(r.get("id") or 0) for r in rows])
+        .values_list("legacy_anagrafica_id", "ruolo_aziendale")
+    )
+    return [{
+        "persona": naming.nome_completo(row.get("nome"), row.get("cognome")),
+        "ruolo": ruoli.get(int(row.get("id") or 0)) or "",
+        "reparto": str(row.get("reparto") or "").strip(),
+        "username": str(row.get("aliasusername") or "").strip(),
+        "account": "Sì" if int(row.get("utente_id") or 0) > 0 else "No",
+    } for row in rows]
+
+
+register(ExportSpec(
+    key="collaboratori_esterni",
+    title="Collaboratori esterni",
+    sheet_title="Collaboratori esterni",
+    columns=[
+        ("Persona", "persona"),
+        ("Ruolo", "ruolo"),
+        ("Reparto", "reparto"),
+        ("Username", "username"),
+        ("Account portale", "account"),
+    ],
+    dataset=_collaboratori_esterni_rows,
+    filters_label=_ex_dipendenti_filters,
+    permission=acl_gate("/anagrafica/collaboratori-esterni/"),
+))
+
+
 # ── Archivio documentale ─────────────────────────────────────────────────────
 # Filtri e colonne rispecchiano `views.documenti_list` (cartella / q / anno).
 # Le cartelle riservate (`solo_admin`) restano escluse a chi non ha il permesso

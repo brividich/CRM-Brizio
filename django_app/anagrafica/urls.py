@@ -67,6 +67,7 @@ urlpatterns = [
 
     # Ex dipendenti (rapporto cessato) — vista dedicata
     path("ex-dipendenti/", views.ex_dipendenti_list, name="ex_dipendenti_list"),
+    path("collaboratori-esterni/", views.collaboratori_esterni_list, name="collaboratori_esterni_list"),
 
     # NOTE: i fornitori sono ora gestiti dal modulo dedicato `fornitori`
     # (URL prefix /fornitori/). Vedere `fornitori/urls.py`.

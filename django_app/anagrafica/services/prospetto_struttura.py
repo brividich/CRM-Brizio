@@ -70,6 +70,8 @@ class Base:
         self.ruoli = d.ruoli
         dipendenti = carica_dipendenti()
         self.alias = {i: p.id for p in dipendenti for i in p.tutti_gli_id}
+        # Carico e costi sono del personale CN: i collaboratori esterni non pesano.
+        esterni = {i for p in dipendenti if p.esterno for i in p.tutti_gli_id}
         self.nomi = {p.id: p.nominativo for p in dipendenti}
         self.mansione_rischio = {p.id: p.mansione for p in dipendenti}
         self.principale = dict(DipendenteAnagraficaAziendale.objects.exclude(ruolo_aziendale="").values_list(
@@ -86,6 +88,8 @@ class Base:
         for a in AbilitazioneMacchina.objects.filter(
                 in_lista=True, stato=AbilitazioneMacchina.STATO_ATTIVA, competenza_id__in=list(self.mansioni)):
             pid = self.alias.get(a.legacy_anagrafica_id, a.legacy_anagrafica_id)
+            if pid in esterni:
+                continue
             if pid not in d.in_forza:
                 self.cessati_in_lista += 1
                 continue
