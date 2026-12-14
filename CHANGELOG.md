@@ -9,6 +9,13 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Sale riunioni: chi occupa la sala, stato sulle visite, controllo ogni 2 ore
+- Griglia «Disponibilità del giorno»: nei blocchi c'è scritto chi occupa la sala (Outlook: oggetto dell'evento della sala, di solito chi ha prenotato; portale: incontro o visita). `core/outlook_calendar.get_schedule` restituisce `subject`; `tasks/static/tasks/js/sale_disponibilita.js`, `tasks/static/tasks/css/sale_disponibilita.css`.
+- Visite della reception: stato della sala in «Inviti» e in «Le tue visite» («Sala confermata», «In attesa…», «Sala rifiutata: è già occupata», «Prenotazione cancellata in Outlook: la sala è libera», «Solo nel portale») e pulsante «Verifica sala» (azione `verifica_sala` sulle viste esistenti, nessun permesso nuovo). `Preregistrazione.sala_risposta`/`sala_risposta_at` (migrazione `reception 0016`, colonne nullable); `reception/sale.py` (`stato_sala`, `aggiorna_risposta`), `reception/views.py`, `reception/views_richieste.py`, template `preregistrazioni.html`, `annuncia.html`, `_stile.html`.
+- Controllo ogni 2 ore (7-19, lun-ven), flusso «sale_controllo_outlook» (`automazioni/schedules.py`, `tasks/services/sale_controllo.py`): rilegge da Outlook le prenotazioni future di incontri KICK-OFF, visite e giornate di formazione, salva la risposta della sala e manda una mail una sola volta a chi aveva prenotato se la sala è rifiutata o la prenotazione cancellata (nella mail mai il nome dell'ospite). `tasks/services/sale.risposta_in_outlook` (404 / annullato / sala tolta = cancellata), usata anche da «Verifica» del KICK-OFF.
+- Guide: `tasks/guida.py`, `fornitori/guida.py`, Centro guide `core/guide_moduli/contenuti/tasks.py` e `fornitori.py`; `docs/moduli/tasks.md`. Test: `tasks/tests_sale.py`, `reception/test_sale.py`.
+- Deploy: migrazione `reception 0016` + `collectstatic`.
+
 ### Asset › Da sistemare: «Unisci» due asset doppi
 - **Unisci** (`assets/services/unisci_asset.py`, azione `unisci` di `assets/views_anagrafica.da_sistemare`, pulsante «Unisci in «…»» nei Possibili doppioni di `pages/da_sistemare.html`; solo amministratore degli asset, audit `asset_unito`): tutto il collegato al doppione (trovato da `Asset._meta.related_objects`) passa all'asset giusto, i campi vuoti si completano, resta la nota «Unito da #…» e il doppione viene eliminato, in una transazione.
 - **Possibili doppioni** (`assets/services/qualita.py`): anche nomi di computer scritti diversi (`proposte_fonti.chiavi_nome`: troncati a 15 caratteri, «_»/«-», «-SRV», note fra parentesi; i nomi di più parole come «Tornio Mazak» restano fuori).

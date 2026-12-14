@@ -214,14 +214,20 @@ def annuncia_invito(request, pk):
         _annulla_inviti(request, inviti, resta)
     elif azione == "giorno":
         _sposta_inviti(request, inviti, resta)
+    elif azione == "verifica_sala":
+        from .views import verifica_sala
+
+        verifica_sala(request, next((p for p in inviti if p.sala_id), pre))
     return redirect(f"{reverse('reception:annuncia')}#le-tue-visite")
 
 
 def _passa_sala(da: Preregistrazione, a: Preregistrazione) -> None:
     """La sala (e l'evento Outlook) dell'invito multiplo sta sul primo: se lui esce, passa a chi resta."""
     Preregistrazione.objects.filter(pk=a.pk).update(sala=da.sala_id, outlook_event_id=da.outlook_event_id,
-                                                    outlook_organizer_email=da.outlook_organizer_email)
+                                                    outlook_organizer_email=da.outlook_organizer_email,
+                                                    sala_risposta=da.sala_risposta, sala_risposta_at=da.sala_risposta_at)
     da.sala, da.outlook_event_id, da.outlook_organizer_email = None, "", ""
+    da.sala_risposta, da.sala_risposta_at = None, None
 
 
 def _annulla_inviti(request, inviti, resta) -> None:
@@ -263,6 +269,7 @@ def _sposta_inviti(request, inviti, resta) -> None:
             # La prenotazione del giorno vecchio si cancella; la stessa sala si riprenota se è libera.
             sale.libera(p)
             p.outlook_event_id, p.outlook_organizer_email = "", ""
+            p.sala_risposta, p.sala_risposta_at = None, None
             if errore := sale.verifica(p.sala, giorno, ini, fine, escludi_pk=p.pk):
                 messages.warning(request, f"Sala {p.sala.nome} non riprenotata: {errore}")
                 p.sala = None

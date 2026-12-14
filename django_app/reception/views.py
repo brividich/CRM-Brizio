@@ -292,6 +292,21 @@ def sala_dal_post(request, giorno, inizio, fine, *, escludi_pk=None):
     return (None, errore) if errore else (scelta, "")
 
 
+def verifica_sala(request, pre) -> None:
+    """«Verifica sala»: rilegge da Outlook la risposta della sala e la dice."""
+    try:
+        risposta = sale.aggiorna_risposta(pre)
+    except Exception:  # noqa: BLE001
+        messages.warning(request, "Outlook non risponde: riprova più tardi.")
+        return
+    if risposta is None:
+        messages.info(request, "Questa sala non è prenotata in Outlook: vale solo nel portale.")
+        return
+    etichetta, classe = sale.stato_sala(pre)
+    {"ok": messages.success, "danger": messages.warning}.get(classe, messages.info)(request, f"{pre.sala.nome}: {etichetta}.")
+    log_action(request, "reception_sala_verifica", "reception", {"preregistrazione": pre.pk, "risposta": risposta})
+
+
 def prenota_sala(request, pre) -> None:
     livello, testo = sale.prenota(pre)
     if testo:
@@ -321,6 +336,8 @@ def preregistrazione_azione(request, pk):
         pre.delete()
         log_action(request, "reception_preregistrazione_eliminata", "reception", {"preregistrazione": pk})
         messages.success(request, "Pre-registrazione eliminata.")
+    elif request.POST.get("azione") == "verifica_sala":
+        verifica_sala(request, pre)
     elif _manda_invito(request, pre):
         messages.success(request, f"Invito rimandato a {pre.ospite_email}.")
     return redirect("reception:preregistrazioni")
