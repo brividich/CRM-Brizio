@@ -78,6 +78,25 @@ class VeloceBase(QuoteBase):
 
 
 class BaseSalvataTests(VeloceBase):
+    def test_rifare_l_analisi_aggiorna_le_quote_una_per_riga(self):
+        # 14/12/2026: ``bulk_update`` (un CASE WHEN per riga e per campo) costava a SQL Server 1,8 s di compilazione a lotto
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        self.serie(30)
+        articoli.analizza(ArticoloPN.objects.create(pn="PN-ALFA-1"))
+        q = QuotaCapacita.objects.get(pn="PN-ALFA-1")
+        self.serie(5, da=30, seme=4)
+        with CaptureQueriesContext(connection) as viste:
+            articoli.analizza(ArticoloPN.objects.get(pn="PN-ALFA-1"))
+        aggiornamenti = [x["sql"] for x in viste if x["sql"].upper().startswith("UPDATE") and "quotacapacita" in x["sql"]]
+        self.assertEqual(len(aggiornamenti), 1)
+        self.assertNotIn("CASE", aggiornamenti[0].upper())
+        dopo = QuotaCapacita.objects.get(pn="PN-ALFA-1")
+        self.assertEqual(dopo.pk, q.pk)                 # stessa riga, aggiornata in posto
+        self.assertTrue(dopo.dati_z)
+        self.assertGreater(dopo.aggiornato_il, q.aggiornato_il)
+
     def test_la_base_resta_fissa_e_si_rifa_con_la_tolleranza(self):
         self.serie(30)
         a = ArticoloPN.objects.create(pn="PN-ALFA-1")

@@ -41,6 +41,15 @@ GUIDA = {
                       "fuori elenco, «Allinea N asset alla categoria» per il tipo, «Proponi acronimi», «Uniforma nomi» (propone "
                       "«Tipo Marca Modello», salva solo le righe spuntate) e «Aggiorna da Excel» (scarica l'anagrafica, correggi, "
                       "«Carica e confronta», poi «Salva N asset»: aggiorna solo asset esistenti riconosciuti dalla colonna Id)."),
+                ("p", "Sotto la scheda dell'asset «Da sistemare» ha altri quattro gruppi. «Confronto con le fonti»: seriale diverso da "
+                      "Intune («Usa …»), nome diverso dalle fonti («Chiama «…»»), dismesso ma ancora acceso (visto negli ultimi 15 "
+                      "giorni), più dispositivi Intune, dispositivi senza asset («Collega a «…»» se un asset ha lo stesso seriale o "
+                      "nome; WatchGuard si ricollega da solo per nome). «Rete»: stesso IP o MAC su più asset, IP che il registro dà a "
+                      "un altro asset, VLAN diversa dalla rete /24, PC in uso senza IP. «Assegnazioni»: persona cessata, fermo ma "
+                      "assegnato («Togli l'assegnatario»), persona con più PC, reparti diversi. «Coerenza dei dati»: tag e tipo "
+                      "diversi («Metti tipo …»), piano di manutenzione fuori posto («Togli da «…»»), senza seriale o seriale finto, "
+                      "dati tecnici mancanti, date impossibili, produttore scritto diverso («… → … su tutti»). Ogni correzione resta "
+                      "nello storico; «Va bene così» toglie un caso voluto da quel controllo, «Segnala di nuovo» lo rimette."),
                 ("p", "«Dalle fonti» (menu a sinistra, accanto a «Da sistemare»): Intune, WatchGuard, Active Directory e SNMP propongono "
                       "i cambi degli asset collegati: nome, seriale, produttore, modello, assegnatario (utente principale di Intune), stato "
                       "(«In uso» non visto da 60 giorni → «In magazzino», tolto da Intune → «Dismesso», in magazzino ma acceso → «In uso») e "
@@ -771,6 +780,22 @@ GUIDA = {
         },
     ],
     "problemi": [
+        {
+            "sintomo": "Un PC dismesso compare in «Dismesso ma ancora acceso» (Da sistemare)",
+            "perche": "Intune o WatchGuard l'hanno visto negli ultimi 15 giorni: la macchina è accesa.",
+            "fare": [
+                "Se è stata riassegnata o è in CED in attesa, mettila «In magazzino».",
+                "Se è spenta per sempre, toglila da Intune e da WatchGuard.",
+            ],
+        },
+        {
+            "sintomo": "In «Dispositivi senza asset» manca il pulsante «Collega a «…»»",
+            "perche": "seriale e nome portano ad asset diversi, oppure nessun asset corrisponde.",
+            "fare": [
+                "Controlla l'etichetta della macchina e correggi seriale o nome dell'asset giusto.",
+                "Se l'asset non c'è, registralo da «Dalle fonti».",
+            ],
+        },
         {
             "sintomo": "Un numero del cruscotto asset non coincideva con lo Scadenzario o con Gestione ticket",
             "perche": "cruscotto ed elenchi ora usano le stesse regole: lo Scadenzario mostra solo gli asset che il tuo ruolo vede e comprende i piani periodici non ancora convertiti («Piano periodico da convertire»).",

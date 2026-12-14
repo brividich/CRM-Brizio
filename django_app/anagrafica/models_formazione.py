@@ -397,6 +397,9 @@ class TrainingCourse(models.Model):
                   "fare l'aggiornamento rinnova il corso base e i due non sono due obblighi distinti.",
     )
     codice             = models.CharField(max_length=30, unique=True)
+    # Il codice che il corso aveva prima dell'allineamento al registro corsi: si mostra come «ex 26054».
+    # db_default: la colonna nasce con un valore anche per il codice vecchio ancora attivo durante il deploy.
+    codice_precedente  = models.CharField(max_length=40, blank=True, default="", db_default="")
     titolo             = models.CharField(max_length=300)
     descrizione        = models.TextField(blank=True)
     ente_formativo     = models.ForeignKey(
@@ -1072,6 +1075,8 @@ class TrainingSession(models.Model):
 
     corso           = models.ForeignKey(TrainingCourse, on_delete=models.PROTECT, related_name="sessioni")
     codice_sessione = models.CharField(max_length=40, unique=True)
+    codice_precedente = models.CharField(max_length=40, blank=True, default="", db_default="",
+                                         help_text="Codice prima dell'allineamento al registro corsi («ex …»).")
     stato           = models.CharField(max_length=15, choices=STATO_CHOICES, default="PIANIFICATA")
     modalita        = models.CharField(max_length=10, choices=MODALITA_CHOICES, default="IN_SEDE")
     data_inizio     = models.DateField()
@@ -2852,6 +2857,7 @@ class RegistroCorsiRiga(models.Model):
         ("ORE", "Durata in ore"),
         ("TITOLO", "Titolo del corso"),
         ("PIANO", "Piano formativo"),
+        ("CODICE", "Codice del corso o dell'edizione"),
         ("ABBINAMENTO", "Corso o edizione non trovati"),
     ]
 

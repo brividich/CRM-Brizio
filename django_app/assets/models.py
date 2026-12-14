@@ -6367,3 +6367,24 @@ class RegolaFonte(models.Model):
         dove = f" su {self.asset}" if self.asset_id else ""
         return f"{self.get_azione_display()}: {self.get_campo_display()} da {self.fonte or 'qualsiasi fonte'}{dove}"
 
+
+class DifettoIgnorato(models.Model):
+    """«Va bene così» su «Da sistemare»: quel controllo non segnala più quell'asset (``services/qualita_fonti.py``).
+
+    Serve per i casi voluti (un PC condiviso assegnato a una persona, due PC della stessa persona). Si toglie dalla
+    stessa pagina con «Segnala di nuovo»."""
+
+    codice = models.CharField(max_length=40, db_index=True)
+    asset = models.ForeignKey(Asset, on_delete=models.CASCADE, related_name="difetti_ignorati")
+    creato_da = models.CharField(max_length=150, blank=True, default="")
+    creato_il = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["codice", "asset_id"]
+        verbose_name = "Difetto ignorato"
+        verbose_name_plural = "Difetti ignorati"
+        constraints = [models.UniqueConstraint(fields=["codice", "asset"], name="uniq_difetto_ignorato")]
+
+    def __str__(self):
+        return f"{self.codice} · {self.asset}"
+

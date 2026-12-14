@@ -12,7 +12,16 @@ Le pagine si trovano nel menu del SOC: **Dispositivi › Esposizione** (terza ri
 
 ### Come funziona
 
-1. Ogni alert ha un'**impronta**: sorgente, tipo di evento e i campi che identificano il soggetto (per esempio job e dispositivo per un backup, CVE e prodotto per una vulnerabilità, utente o IP per la VPN). Data, ora, numeri di riga e conteggi non fanno parte dell'impronta.
+1. Ogni alert ha un'**impronta**: sorgente, tipo di evento e i campi che identificano il soggetto. Data, ora, numeri di riga e conteggi non fanno parte dell'impronta. Esempi:
+   - backup: job e dispositivo;
+   - vulnerabilità: CVE e prodotto;
+   - VPN: utente o IP;
+   - ciclo di vita dei PC: controllo e PC;
+   - Registro accessi: motivo, macchina e account;
+   - accessi Entra: motivo, account e applicazione;
+   - attività Entra: attività e oggetti coinvolti;
+   - CVE oltre il termine: CVE e PC;
+   - software nuovo: il programma.
 2. Quando qualcuno **disattiva** un alert, la disattivazione viene contata su quell'impronta.
 3. Alla **terza disattivazione in 90 giorni** nasce da sola una regola di soppressione sull'impronta esatta. Soglia e finestra si cambiano in Impostazioni.
 4. Dalla **quarta occorrenza** l'alert non nasce più: l'evento resta comunque registrato in **Eventi › Soppressi**, con la regola che lo ha fermato.
@@ -40,7 +49,8 @@ La soppressione appresa **non scatta mai** in questi casi (impostazioni attive d
 
 - **severità critica**, anche quando l'evento arriva come «alto» ma ha un punteggio CVSS di 9 o più;
 - **CVE sfruttate** (presenti nel catalogo CISA KEV). Se il catalogo KEV non è aggiornato da più di 48 ore, il sistema si comporta come se la CVE fosse sfruttata;
-- **minacce**: malware, ransomware, botnet e simili;
+- **minacce**: malware, ransomware, botnet e simili. Le notifiche di WatchGuard che riportano **solo chiavette bloccate** («devices blocked») non sono minacce: la policy ha funzionato, e dopo tre disattivazioni sullo stesso PC smettono di aprire alert;
+- **Registro accessi**: le categorie che il catalogo dei silenzi non permette di silenziare (registro cancellato o svuotato, criteri di audit modificati, gruppi privilegiati, criteri di dominio) fanno sempre nascere l'alert;
 - **aggravamento**: se un'occorrenza arriva con severità più alta di quelle disattivate, l'alert nasce comunque;
 - **impronte troppo generiche**: se l'alert non ha un campo che identifica il soggetto (dispositivo, utente, prodotto…), non si impara nulla;
 - **tipi di evento esclusi**: elenco libero in Impostazioni.
@@ -532,7 +542,12 @@ Si accendono e si spengono in **Configurazione › Avvisi e automatismi › Soft
 
 ## Domande frequenti
 
-**Ho disattivato tre volte lo stesso alert ma la regola non è nata.** Controlla nella scheda dell'alert il conteggio e il motivo: probabilmente l'alert è critico, riguarda una CVE sfruttata o una minaccia, il tipo è escluso, oppure nessuna delle tre disattivazioni è stata fatta da chi ha il permesso di configurazione.
+**Ho disattivato tre volte lo stesso alert ma la regola non è nata.** Controlla nella scheda dell'alert il conteggio e il motivo. Le cause possibili:
+
+- l'alert è critico, riguarda una CVE sfruttata o una minaccia, oppure il tipo è escluso;
+- è una categoria del Registro accessi mai silenziabile;
+- nessuna delle tre disattivazioni è stata fatta da chi ha il permesso di configurazione;
+- le tre disattivazioni sono state fatte con una sola **azione in blocco**, che conta una volta sola.
 
 **Una soppressione appresa nasconde un problema vero.** Riapri l'alert o promuovi l'evento soppresso: la regola si spegne subito e il conteggio riparte. Per spegnere del tutto la funzione: Configurazione › Avvisi e automatismi › Soppressione appresa.
 

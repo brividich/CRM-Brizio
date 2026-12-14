@@ -590,3 +590,9 @@ body.prod-incorporata .content{padding:10px!important;margin:0!important;max-wid
 .prot-id i,.prot-det-id i,.prot-id-i{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:24px;padding:0 4px;border:1px solid var(--border);border-radius:6px;background:var(--surface);font-size:18px;line-height:1;font-weight:700;color:var(--text);font-family:"Segoe UI Symbol","Cambria Math","Segoe UI",sans-serif}
 .prot-id i.is-sigla,.prot-id-i.is-sigla{font-size:11.5px;font-weight:800;letter-spacing:.02em;color:var(--text)}
 .prot-det-id i{margin-right:4px}
+
+/* Quota già segnalata: niente casella, la freccia porta all'anomalia. */
+.prot-gia{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:6px;border:1px solid var(--border);background:var(--surface);color:var(--accent,#ff6a00);font-weight:800;text-decoration:none;line-height:1}
+.prot-gia:hover{background:var(--accent,#ff6a00);color:#fff;border-color:var(--accent,#ff6a00)}
+/* «Apri segnalazione con N quote» resta nascosto finché non si sceglie una quota. */
+.prod-btn[hidden],.prot-filtro[hidden]{display:none!important}
