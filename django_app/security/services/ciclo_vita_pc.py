@@ -50,12 +50,24 @@ ALERT_CONTROLLI = {
     "senza_onedrive": ("ciclo_vita.alert.senza_onedrive", "PC con i dati dell'utente fuori da OneDrive", "low"),
     "consegna": ("ciclo_vita.alert.consegna", "Dispositivo assegnato senza verbale di consegna", "low"),
     "usb_vietata": ("ciclo_vita.alert.usb_vietata", "Chiavette USB collegate dove sono bloccate", "medium"),
-    "epdr_ko": ("ciclo_vita.alert.epdr_ko", "PC con l'antivirus non attivo o che non si collega", "high"),
+    # Diviso il 14/12/2026 (analisi SOC, blocco 1): protezione spenta = alta; motore vecchio e PC che non si collega
+    # = media, con le loro regole. Il codice «epdr_ko» resta per la protezione, così gli alert aperti proseguono.
+    "epdr_ko": ("ciclo_vita.alert.epdr_ko", "PC con l'antivirus non attivo", "high"),
+    "epdr_motore": ("ciclo_vita.alert.epdr_motore", "PC con il motore antivirus non aggiornato", "medium"),
+    "epdr_silente": ("ciclo_vita.alert.epdr_silente", "PC acceso che non si collega a WatchGuard", "medium"),
     "configurazione": ("ciclo_vita.alert.configurazione", "PC con impostazioni di sicurezza di Intune in errore", "medium"),
     "pc_fermo": ("ciclo_vita.alert.pc_fermo", "PC assegnato che nessuna fonte vede da giorni", "medium"),
     "verbale_da_firmare": ("ciclo_vita.alert.verbale_da_firmare", "Consegna senza il verbale firmato", "low"),
 }
 
+
+# Motore antivirus non aggiornato: alert solo se il PC resta indietro oltre EPDR_MOTORE_ORE (i rilasci di WatchGuard
+# arrivano a ondate e rientrano da soli). 72 h è il valore di partenza dell'analisi: da rivedere coi rientri osservati.
+EPDR_MOTORE_ORE = 72
+CHIAVE_MOTORE_PRIMA_VISTA = "ciclo_vita.epdr_motore.prima_vista"
+# PC che non si collega a WatchGuard: alert solo se un'altra fonte (Intune) lo ha visto nelle ultime 24 h; se nessuno
+# lo vede è spento e se ne occupa «PC assegnato che nessuna fonte vede da giorni».
+EPDR_SILENTE_VISTO_ORE = 24
 
 # Ondata: da ONDATA_MIN PC nuovi nello stesso giro per lo stesso controllo (accensione di una regola, aggiornamento
 # di massa) nasce un alert riepilogativo con l'elenco, non uno per PC. Soglia dell'analisi SOC 14/12/2026 (blocco 5):
@@ -1022,8 +1034,16 @@ def controlli(ora=None) -> dict[str, list[dict]]:
                 out["non_cifrato"].append({"chiave": r["key"], "pc": r["nome"], "dettaglio": "Intune segnala il dispositivo mobile non cifrato."})
             continue
         v = voce_epdr(r, ctx, ora)
-        if v["ok"] is False and r["key"] in ctx["wg"]:
-            out["epdr_ko"].append({"chiave": r["key"], "pc": r["nome"], "dettaglio": v["testo"][:1].upper() + v["testo"][1:] + "."})
+        w = (ctx.get("wg") or {}).get(r["key"])
+        if v["ok"] is False and w is not None:
+            voce = {"chiave": r["key"], "pc": r["nome"], "dettaglio": v["testo"][:1].upper() + v["testo"][1:] + "."}
+            if w.protezione != 1:
+                out["epdr_ko"].append(voce)
+            elif w.motore_aggiornato is False:
+                out["epdr_motore"].append(voce)
+            elif d is not None and d.ultima_sync and d.ultima_sync >= ora - timedelta(hours=EPDR_SILENTE_VISTO_ORE):
+                voce["dettaglio"] += f" Intune lo ha visto il {timezone.localtime(d.ultima_sync):%d/%m/%Y %H:%M}: è acceso."
+                out["epdr_silente"].append(voce)
         if d is not None and not r["watchguard"] and r["key"] not in ctx["wg"]:
             out["senza_epdr"].append({"chiave": r["key"], "pc": r["nome"], "dettaglio": "Gestito da Intune ma WatchGuard EPDR non lo vede."})
         if d is not None and d.cifrato is False:
@@ -1091,6 +1111,32 @@ def controlli(ora=None) -> dict[str, list[dict]]:
     return out
 
 
+def _motore_in_tolleranza(attesi: dict, ora) -> set:
+    """Chiavi «motore non aggiornato» viste da meno di EPDR_MOTORE_ORE: ricorda la prima vista, dimentica i rientri."""
+    import json
+
+    from core.models import SiteConfig
+
+    try:
+        viste = json.loads(SiteConfig.get(CHIAVE_MOTORE_PRIMA_VISTA, "") or "{}")
+    except (TypeError, ValueError):
+        viste = {}
+    nuove, dentro = {}, set()
+    for dedup, (codice, _v) in attesi.items():
+        if codice != "epdr_motore":
+            continue
+        try:
+            prima = datetime.fromisoformat(viste[dedup]) if dedup in viste else ora
+        except ValueError:
+            prima = ora
+        nuove[dedup] = prima.isoformat()
+        if ora - prima < timedelta(hours=EPDR_MOTORE_ORE):
+            dentro.add(dedup)
+    if nuove != viste:
+        SiteConfig.set(CHIAVE_MOTORE_PRIMA_VISTA, json.dumps(nuove), "Prima vista dei PC col motore antivirus non aggiornato")
+    return dentro
+
+
 def segnala(ora=None) -> dict:
     """Un alert per PC e controllo acceso; si chiude da solo quando il PC torna a posto. Un alert chiuso a mano
     non si riapre finché il problema resta (stessa regola del Registro identità)."""
@@ -1116,6 +1162,9 @@ def segnala(ora=None) -> dict:
                      .only("id", "dedup_hash", "decision_trace") if not (a.decision_trace or {}).get(FINE_EPISODIO)} if attesi else set()
     # Evento già fermato da una soppressione (appresa o manuale) nelle ultime 24 h: non se ne crea uno nuovo a ogni
     # giro orario, basta uno al giorno per tenere il conteggio dei colpi della regola.
+    in_tolleranza = _motore_in_tolleranza(attesi, ora)
+    # Dal 14/12/2026 «epdr_ko» è diviso: gli alert aperti per motore vecchio o PC muto si chiudono con questa nota.
+    divisi = {v["chiave"] for d, (c, v) in attesi.items() if c in ("epdr_motore", "epdr_silente")}
     soppressi = set(SecurityEventRecord.objects.filter(
         source=source, event_type=EVENT_TYPE, suppressed=True, dedup_hash__in=list(attesi),
         occurred_at__gte=ora - timedelta(hours=24)).values_list("dedup_hash", flat=True)) if attesi else set()
@@ -1128,7 +1177,8 @@ def segnala(ora=None) -> dict:
     coperti = {k for a in riepiloghi for k in (a.event.payload or {}).get("chiavi") or []}
     da_creare: dict[str, list] = {}
     for dedup, (codice, v) in attesi.items():
-        if dedup in chiusi_a_mano or dedup in soppressi or dedup in coperti or _active_alert(source, dedup):
+        if (dedup in chiusi_a_mano or dedup in soppressi or dedup in coperti or dedup in in_tolleranza
+                or _active_alert(source, dedup)):
             continue
         da_creare.setdefault(codice, []).append((dedup, v))
     nuovi = 0
@@ -1166,7 +1216,14 @@ def segnala(ora=None) -> dict:
                     alert.title = nuovo
                     alert.save(update_fields=["title", "updated_at"])
         elif alert.dedup_hash not in attesi:
-            resolve_alert(alert, "Controllo del ciclo di vita del PC tornato a posto", rule_code=EVENT_TYPE)
+            p = alert.event.payload or {}
+            if p.get("controllo") == "epdr_ko" and any(make_hash(source.pk, EVENT_TYPE, "epdr_ko", k) == alert.dedup_hash
+                                                       for k in divisi):
+                motivo = ("Controllo diviso: la protezione è attiva; il PC ora è seguito da «motore antivirus non "
+                          "aggiornato» o «PC acceso che non si collega a WatchGuard», con gravità media.")
+            else:
+                motivo = "Controllo del ciclo di vita del PC tornato a posto"
+            resolve_alert(alert, motivo, rule_code=EVENT_TYPE)
             chiusi += 1
     for alert in SecurityAlert.objects.filter(source=source, status__in=STATI_CHIUSI_A_MANO, event__event_type=EVENT_TYPE).select_related("event"):
         if (alert.decision_trace or {}).get(FINE_EPISODIO):

@@ -132,7 +132,9 @@ class AntivirusTests(TestCase):
         self.assertFalse(v["ok"])
         self.assertIn("non si collega", v["testo"])
         c = cv.controlli(self.ora)
-        self.assertEqual([x["chiave"] for x in c["epdr_ko"]], ["pcavsint"])
+        # Dal 14/12/2026 il PC che non si collega non è «antivirus non attivo» ma «epdr_silente» (Intune lo vede adesso).
+        self.assertEqual(c["epdr_ko"], [])
+        self.assertEqual([x["chiave"] for x in c["epdr_silente"]], ["pcavsint"])
         self.assertEqual(c["senza_epdr"], [])  # nell'elenco di WatchGuard: non è «senza antivirus»
 
 

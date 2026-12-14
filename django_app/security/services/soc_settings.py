@@ -454,9 +454,15 @@ SECTIONS = [
             Option("ciclo_vita.alert.usb_vietata", True, "Chiavette USB collegate dove sono bloccate",
                    "Solo con il criterio «bloccati»: un alert unico con il numero dei PC che hanno visto una chiavetta "
                    "negli ultimi 30 giorni, senza nomi (dati riservati del Registro accessi)."),
-            Option("ciclo_vita.alert.epdr_ko", True, "PC con l'antivirus non attivo o che non si collega",
-                   "Nella console WatchGuard la protezione del PC è disattivata, in errore, senza licenza o col motore vecchio, "
-                   "oppure il PC non si collega da più dei giorni qui sotto (ISO 27001 A.8.7)."),
+            Option("ciclo_vita.alert.epdr_ko", True, "PC con l'antivirus non attivo",
+                   "Nella console WatchGuard la protezione del PC è disattivata, in errore, senza licenza o non installata "
+                   "(ISO 27001 A.8.7). Gravità alta."),
+            Option("ciclo_vita.alert.epdr_motore", True, "PC con il motore antivirus non aggiornato",
+                   "Protezione attiva ma motore vecchio da più di 72 ore: i rilasci di WatchGuard arrivano a ondate e di solito "
+                   "rientrano da soli. Gravità media."),
+            Option("ciclo_vita.alert.epdr_silente", True, "PC acceso che non si collega a WatchGuard",
+                   "Nessun contatto con la console da più dei giorni qui sotto, ma Intune lo ha visto nelle ultime 24 ore. "
+                   "Se nessuna fonte lo vede è spento: lo segue «PC assegnato che nessuna fonte vede». Gravità media."),
             Option("ciclo_vita.alert.configurazione", True, "PC con impostazioni di sicurezza di Intune in errore",
                    "Un profilo di configurazione di Intune è in errore o in conflitto sul PC (ISO 27001 A.8.9). Serve il permesso "
                    "Graph facoltativo DeviceManagementConfiguration.Read.All."),
