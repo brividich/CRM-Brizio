@@ -49,6 +49,22 @@ class SpostaAssetTicketConclusoTests(LavorazioneBase):
         self.assertIn("aperto sulla macchina sbagliata", commento.testo)
         self.assertTrue(AuditLog.objects.filter(azione="ticket_sposta_asset").exists())
 
+    def test_motivo_vicino_a_rimuovi_su_ticket_concluso(self):
+        """«✕ Rimuovi» su un ticket chiuso: messaggio e motivo accanto al pulsante, non in fondo."""
+        t = self._ticket(asset=self.vecchio, stato=StatoTicket.CHIUSO)
+        html = self.client.get(reverse("tickets:gestione_detail", args=[t.pk])).content.decode()
+        self.assertLess(html.index('id="ag-clear"'), html.index('id="ag-clear-msg"'))
+        self.assertLess(html.index('id="ag-clear-msg"'), html.index('id="ag-motivo"'))
+        self.assertLess(html.index('id="ag-motivo"'), html.index('id="ag-search"'))
+        r = self.client.post(
+            reverse("tickets:api_asset"),
+            data=json.dumps({"ticket_id": t.pk, "asset_id": None, "motivo": "doppione"}),
+            content_type="application/json",
+        )
+        self.assertTrue(r.json()["ok"])
+        t.refresh_from_db()
+        self.assertIsNone(t.asset_id)
+
     def test_ticket_aperto_non_chiede_motivo(self):
         t = self._ticket(asset=self.vecchio)
         self.assertTrue(self._sposta(t).json()["ok"])

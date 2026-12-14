@@ -9,6 +9,9 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Ticket: «✕ Rimuovi» dell'asset sui ticket conclusi sembrava non fare nulla
+- Segnalazione del 14/12/2026 dopo il deploy del 0037: su un ticket risolto o chiuso la rimozione chiede il motivo, ma il messaggio compariva in fondo al riquadro accanto a «Salva». Ora il campo del motivo sta subito sotto l'asset, il messaggio compare accanto a «✕ Rimuovi» e il campo prende il fuoco (`tickets/templates/tickets/pages/gestione_detail.html`); test in `tickets/tests_chiusura_e_sposta_asset.py`.
+
 ### Velocità: le due ricerche non si accavallano più mentre si scrive (Ctrl+K e «Cerca nel modulo» degli asset)
 - **Causa** (misure di produzione del 10-11/12/2026): una ricerca asset rifatta da sola dura circa 0,7 s, ma registrata mentre la persona scriveva durava 5-28 s; le ricerche lente arrivavano a raffiche (102 lente, la raffica più grande 8 insieme; Ctrl+K 43 lente, raffica da 10). Il browser chiudeva la richiesta precedente a ogni lettera, ma il server la portava comunque a termine: più ricerche della stessa persona giravano insieme e si rallentavano a vicenda. In più Ctrl+K aspettava la fonte più lenta fino a 3 s prima di mostrare qualunque risultato (media delle lente dell'11/12 pomeriggio: 3,3 s).
 - **Al massimo due richieste insieme** (`core/static/core/js/command-palette.js` `pocheAllaVolta`, dati e documenti; `assets/templates/assets/base_shell.html` `suggest`): con due ricerche già in viaggio l'ultima cosa scritta aspetta e parte appena ne torna una, le intermedie non partono; la stessa domanda non parte due volte. Una richiesta ferma da più di 4 s non conta più. Le richieste non si chiudono più a vuoto: ogni risposta resta in memoria e si vede se corrisponde a quello che è scritto. Nel campo degli asset le risposte già avute si riusano per 60 s nella stessa pagina (cancella e riscrivi): poi si richiedono; ricaricare la pagina le azzera.
