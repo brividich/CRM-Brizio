@@ -373,7 +373,7 @@
         <div style="flex:1;min-width:200px;">
           <div class="field" style="margin-bottom:12px;">
             <label>Carica nuovo logo</label>
-            <input type="file" id="logo-file-input" accept=".png,.jpg,.jpeg,.gif,.svg,.webp" style="padding:6px 0;">
+            <input type="file" id="logo-file-input" data-trascina accept=".png,.jpg,.jpeg,.gif,.svg,.webp" style="padding:6px 0;">
           </div>
           <div style="display:flex;gap:10px;flex-wrap:wrap;">
             <button class="btn btn-sm" id="btn-logo-upload" type="button">Carica e salva</button>
@@ -414,7 +414,7 @@
       <div>
         <div class="field" style="margin-bottom:10px;">
           <label>Carica nuovo template (.html)</label>
-          <input type="file" id="tpl-file-input" accept=".html" style="padding:6px 0;">
+          <input type="file" id="tpl-file-input" data-trascina accept=".html" style="padding:6px 0;">
         </div>
         <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
           <button class="btn btn-sm" id="btn-tpl-upload" type="button">Valida e carica</button>
@@ -1264,4 +1264,5 @@
 <script src="{% static 'anomalie/js/pagine/anomalie_configurazione.js' %}?v=20261121"></script>
 <script src="{% static 'anomalie/js/pagine/anomalie_configurazione-2.js' %}?v=20261112"></script>
 <script src="{% static 'anomalie/js/pagine/anomalie_configurazione-3.js' %}?v=20261112"></script>
+<script src="{% static 'anomalie/js/campo_file_trascina.js' %}?v=20261215" defer></script>
 {% endblock %}

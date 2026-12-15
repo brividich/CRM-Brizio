@@ -242,7 +242,7 @@
                 <div class="field-wide allegati-dec">
                   <div class="field-label">Allegati della decisione</div>
                   Foto, PDF, documenti o la mail salvata (.msg, .eml). Si caricano alla conferma finale.
-                  <input type="file" name="allegati_{{ a.id }}" form="form-globale" multiple
+                  <input type="file" name="allegati_{{ a.id }}" form="form-globale" multiple data-trascina
                          accept=".jpg,.jpeg,.png,.gif,.bmp,.webp,.pdf,.doc,.docx,.xls,.xlsx,.xlsm,.csv,.msg,.eml,.mp4">
                 </div>
                 {% if a.richieste_cc %}
@@ -868,5 +868,6 @@
     return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
   }
 </script>
+<script src="{% static 'anomalie/js/campo_file_trascina.js' %}?v=20261215" defer></script>
 </body>
 </html>

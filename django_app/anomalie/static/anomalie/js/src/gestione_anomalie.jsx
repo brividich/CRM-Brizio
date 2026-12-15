@@ -408,8 +408,8 @@
           onDragLeave={() => setOver(false)}
           onDrop={(e) => { e.preventDefault(); setOver(false); if (!disabled) aggiungi(Array.from(e.dataTransfer.files || [])); }}
           onPaste={(e) => {
-            const fs = Array.from((e.clipboardData && e.clipboardData.items) || []).filter((it) => it.kind === "file").map((it) => it.getAsFile()).filter(Boolean);
-            if (fs.length && !disabled) { e.preventDefault(); aggiungi(nomeAppunti(fs)); }
+            const fs = fileDaAppunti(e);
+            if (fs.length && !disabled) { e.preventDefault(); aggiungi(fs); }
           }}>
           <input ref={ref} type="file" multiple hidden accept={ESITI_ACCEPT}
             onChange={(e) => { const f = Array.from(e.target.files || []); e.target.value = ""; aggiungi(f); }} />
@@ -1140,6 +1140,9 @@
       return Number.isNaN(d.getTime()) ? "" : d.toLocaleDateString("it-IT", { day: "2-digit", month: "2-digit", year: "2-digit" });
     };
     const ALLEGATI_ACCEPT = ".jpg,.jpeg,.png,.gif,.bmp,.webp,.pdf,.doc,.docx,.xls,.xlsx,.xlsm,.csv,.msg,.eml";
+    // File presi dagli appunti (Ctrl+V): screenshot, foto o file copiati da Esplora risorse.
+    const fileDaAppunti = (e) => nomeAppunti(Array.from((e.clipboardData && e.clipboardData.items) || [])
+      .filter((it) => it.kind === "file").map((it) => it.getAsFile()).filter(Boolean));
     const nomeAppunti = (files) => files.map((f, i) => {
       if (f.name && !/^image\.\w+$/i.test(f.name)) return f;
       const d = new Date();
@@ -1288,6 +1291,8 @@
       const [fotoAttesa, setFotoAttesa] = useState(null);  // { dir, localId, idx, origine }: lightbox in viaggio verso un'altra anomalia
       const [allegatiDi, setAllegatiDi] = useState(null);  // local_id degli allegati caricati
       const [dropOver, setDropOver] = useState(false);
+      const [dropOverDec, setDropOverDec] = useState(false);
+      const [dropOverQ, setDropOverQ] = useState(false);
       const [confirmDelete, setConfirmDelete] = useState(null);
 
       // ── Mobile / tablet ──
@@ -1866,14 +1871,14 @@
           onDragLeave={(e) => { e.currentTarget.classList.remove("is-over"); }}
           onDrop={(e) => { e.preventDefault(); e.stopPropagation(); e.currentTarget.classList.remove("is-over");
             const nuovi = Array.from(e.dataTransfer.files || []); if (nuovi.length) onChange([...(files || []), ...nuovi]); }}
-          onPaste={(e) => { const nuovi = Array.from((e.clipboardData && e.clipboardData.files) || []);
+          onPaste={(e) => { const nuovi = fileDaAppunti(e);
             if (nuovi.length) { e.preventDefault(); onChange([...(files || []), ...nuovi]); } }}>
           <FieldLabel>{etichetta}</FieldLabel>
           <label className="ga-allega__scegli">
             <input type="file" multiple hidden accept={ALLEGATI_ACCEPT}
               onChange={(e) => { const nuovi = Array.from(e.target.files || []); e.target.value = ""; onChange([...(files || []), ...nuovi]); }} />
             <span className="ga-btn ga-btn--ghost-dark ga-btn--xs">{Ico.clip} Scegli file…</span>
-            <span className="ga-hint">Trascina qui i file, oppure Ctrl+V: mail (.msg, .eml), foto, PDF, report. Finiscono fra gli allegati dell'anomalia</span>
+            <span className="ga-hint">Trascina qui i file, oppure clicca qui e premi Ctrl+V: mail (.msg, .eml), foto, PDF, report. Finiscono fra gli allegati dell'anomalia</span>
           </label>
           {(files || []).length > 0 && (
             <div className="ga-allega__lista">
@@ -3394,8 +3399,8 @@
                         onDragLeave={() => setDropOver(false)}
                         onDrop={(e) => { e.preventDefault(); setDropOver(false); if (canEditCurrentOp) uploadFiles(Array.from(e.dataTransfer.files || [])); }}
                         onPaste={(e) => {
-                          const files = Array.from((e.clipboardData && e.clipboardData.items) || []).filter((it) => it.kind === "file").map((it) => it.getAsFile()).filter(Boolean);
-                          if (files.length && canEditCurrentOp) { e.preventDefault(); uploadFiles(nomeAppunti(files)); }
+                          const files = fileDaAppunti(e);
+                          if (files.length && canEditCurrentOp) { e.preventDefault(); uploadFiles(files); }
                         }}
                       >
                         <input ref={fileInputRef} type="file" multiple hidden accept={ALLEGATI_ACCEPT}
@@ -3518,16 +3523,22 @@
                             {" "}Il CAR dell'OP riceve comunque il riepilogo delle modifiche, come sempre.</div>
                         </div>
                       )}
-                      <div className="ga-att ga-att--dec"
-                        onDragOver={(e) => { if (canEditCurrentOp && sn.local_id) e.preventDefault(); }}
-                        onDrop={(e) => { e.preventDefault(); if (canEditCurrentOp && sn.local_id) uploadFiles(Array.from(e.dataTransfer.files || []), "decisione"); }}>
+                      <div className={`ga-att ga-att--dec${dropOverDec ? " is-over" : ""}`}
+                        tabIndex={canEditCurrentOp && sn.local_id ? 0 : -1}
+                        onDragOver={(e) => { if (canEditCurrentOp && sn.local_id) { e.preventDefault(); setDropOverDec(true); } }}
+                        onDragLeave={() => setDropOverDec(false)}
+                        onDrop={(e) => { e.preventDefault(); setDropOverDec(false); if (canEditCurrentOp && sn.local_id) uploadFiles(Array.from(e.dataTransfer.files || []), "decisione"); }}
+                        onPaste={(e) => {
+                          const files = fileDaAppunti(e);
+                          if (files.length && canEditCurrentOp && sn.local_id) { e.preventDefault(); uploadFiles(files, "decisione"); }
+                        }}>
                         <input ref={fileInputDecRef} type="file" multiple hidden accept={ALLEGATI_ACCEPT}
                           onChange={(e) => { const f = Array.from(e.target.files || []); e.target.value = ""; uploadFiles(f, "decisione"); }} />
                         <div className="ga-att__head">
                           <span className="ga-card__sub">{Ico.clip} Allegati della decisione {attDecisione.length ? `(${attDecisione.length})` : ""}</span>
                           {canEditCurrentOp && sn.local_id && (
                             <span className="ga-hint">
-                              {uploadingAttachments ? "Caricamento…" : <>Trascina qui o <button type="button" className="ga-link" onClick={() => fileInputDecRef.current && fileInputDecRef.current.click()}>sfoglia</button></>}
+                              {uploadingAttachments ? "Caricamento…" : <>Trascina qui, <button type="button" className="ga-link" onClick={() => fileInputDecRef.current && fileInputDecRef.current.click()}>sfoglia</button> o clicca e premi Ctrl+V</>}
                             </span>
                           )}
                         </div>
@@ -3709,14 +3720,20 @@
                                   <textarea className="ga-input" rows={3} value={qNote} onChange={(e) => setQNote(e.target.value)} disabled={!puo}
                                     placeholder="Valutazione, riferimenti RDC, indicazioni…" />
                                 </div>
-                                <div className="ga-att ga-att--dec"
-                                  onDragOver={(e) => { if (puo) e.preventDefault(); }}
-                                  onDrop={(e) => { e.preventDefault(); if (puo) uploadFiles(Array.from(e.dataTransfer.files || []), "qualita"); }}>
+                                <div className={`ga-att ga-att--dec${dropOverQ ? " is-over" : ""}`}
+                                  tabIndex={puo ? 0 : -1}
+                                  onDragOver={(e) => { if (puo) { e.preventDefault(); setDropOverQ(true); } }}
+                                  onDragLeave={() => setDropOverQ(false)}
+                                  onDrop={(e) => { e.preventDefault(); setDropOverQ(false); if (puo) uploadFiles(Array.from(e.dataTransfer.files || []), "qualita"); }}
+                                  onPaste={(e) => {
+                                    const files = fileDaAppunti(e);
+                                    if (files.length && puo) { e.preventDefault(); uploadFiles(files, "qualita"); }
+                                  }}>
                                   <input ref={fileInputQRef} type="file" multiple hidden accept={ALLEGATI_ACCEPT}
                                     onChange={(e) => { const f = Array.from(e.target.files || []); e.target.value = ""; uploadFiles(f, "qualita"); }} />
                                   <div className="ga-att__head">
                                     <span className="ga-card__sub">{Ico.clip} Allegati della qualità {attQualita.length ? `(${attQualita.length})` : ""}</span>
-                                    {puo && <span className="ga-hint">{uploadingAttachments ? "Caricamento…" : <>Trascina qui o <button type="button" className="ga-link" onClick={() => fileInputQRef.current && fileInputQRef.current.click()}>sfoglia</button></>}</span>}
+                                    {puo && <span className="ga-hint">{uploadingAttachments ? "Caricamento…" : <>Trascina qui, <button type="button" className="ga-link" onClick={() => fileInputQRef.current && fileInputQRef.current.click()}>sfoglia</button> o clicca e premi Ctrl+V</>}</span>}
                                   </div>
                                   {attQualita.length === 0 ? <div className="ga-hint">Nessun allegato della qualità.</div> : renderAttGrid(attQualita)}
                                 </div>

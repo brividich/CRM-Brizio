@@ -42,7 +42,7 @@
         <label for="risposta_{{ v.a.id }}">La tua risposta</label>
         <textarea id="risposta_{{ v.a.id }}" name="risposta_{{ v.a.id }}" placeholder="Scrivi le informazioni richieste..."></textarea>
         <label for="allegati_{{ v.a.id }}">Allegati (foto, PDF, mail .msg / .eml)</label>
-        <input id="allegati_{{ v.a.id }}" type="file" name="allegati_{{ v.a.id }}" multiple
+        <input id="allegati_{{ v.a.id }}" type="file" name="allegati_{{ v.a.id }}" multiple data-trascina
                accept=".jpg,.jpeg,.png,.gif,.bmp,.webp,.pdf,.doc,.docx,.xls,.xlsx,.xlsm,.csv,.msg,.eml,.mp4">
       </section>
       {% endfor %}
@@ -53,5 +53,6 @@
     <p class="vuoto">Nessuna richiesta aperta: qualcuno ha già risposto, oppure la richiesta è stata chiusa.</p>
     {% endif %}
   </main>
+<script src="{% static 'anomalie/js/campo_file_trascina.js' %}?v=20261215" defer></script>
 </body>
 </html>

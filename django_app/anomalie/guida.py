@@ -471,7 +471,7 @@ SEZIONI: list[dict] = [
                 "si registra da sola l'azione effettuata («Modifica … · SMO-…»), ricevi la notifica «SMO chiusa: anomalia "
                 "da chiudere» e compare «SMO chiusa conforme dal CQU: puoi chiudere l'anomalia». L'anomalia non si chiude "
                 "da sola: la chiudi tu con «Chiudi l'anomalia».",
-                "Se servono, carica documenti o foto in «Allegati della decisione» (trascina o «sfoglia»), anche la mail "
+                "Se servono, carica documenti o foto in «Allegati della decisione» (trascina, «sfoglia» oppure clicca nel riquadro e premi Ctrl+V), anche la mail "
                 "salvata (.msg o .eml): restano separati dagli allegati della segnalazione e da quelli della qualità.",
                 "Scegli l'«Avanzamento» e, sotto, «Poi passa a»: un pulsante per chi prende l'anomalia dopo la tua "
                 "decisione («Capocommessa», «CAR dell'OP», «Controllore», «Qualità», «Altra persona…») oppure "
@@ -585,7 +585,8 @@ SEZIONI: list[dict] = [
                 "chiarimenti»; «— nessuno stato —» lascia vuoto) e scrivi le «Note della qualità».",
                 "Se il capocommessa non ha fatto la segnalazione, spunta tu «Segnalato al cliente» / «Segnalato al "
                 "terzista».",
-                "Carica gli allegati della qualità (anche mail .msg ed .eml).",
+                "Carica gli allegati della qualità (anche mail .msg ed .eml): trascinali nel riquadro, «sfoglia» oppure "
+                "clicca nel riquadro e premi Ctrl+V.",
                 "«Salva» registra la decisione; «Chiudi l'anomalia» la chiude subito.",
             ]),
             ("ul", [
@@ -721,7 +722,8 @@ SEZIONI: list[dict] = [
                 "Tutte), cerca per OP, P/N o protocollo e ha «Solo le mie» e «Con azioni scadute».",
                 "Nella scheda: «Azioni di contenimento», analisi delle cause (5 perché, Ishikawa o documento esterno) con "
                 "«Causa radice», azioni correttive con responsabile e scadenza, verifica di efficacia, allegati e storico. "
-                "Ogni sezione ha il suo pulsante di salvataggio.",
+                "Ogni sezione ha il suo pulsante di salvataggio. L'allegato si sceglie con «Scegli file», si trascina "
+                "nel riquadro o si incolla con Ctrl+V.",
                 "«Proponi analisi e azioni» chiede all'AI una proposta: non salva nulla.",
                 "Sotto ogni azione correttiva, «+ SMO» apre una scheda modifica lavorazione (MOD.003) già compilata con "
                 "P/N, OP, protocollo e azione, per modifiche ad attrezzatura, programma o ciclo; le SMO collegate compaiono "
