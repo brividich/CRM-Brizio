@@ -5,36 +5,10 @@
 {% block page_icon %}!{% endblock %}
 {% block page_marker %}Scheda alert{% endblock %}
 {% block page_title %}{{ alert.title }}{% endblock %}
+{% block extra_head %}{{ block.super }}{% load static %}<link rel="stylesheet" href="{% static 'security/soc-rete-tech.css' %}?v=20261215a">{% endblock %}
 
 {% block soc_content %}
 <p><a class="sec-button" href="{% url 'security:alerts_list' %}">&lt; Torna alla coda alert</a></p>
-
-<section class="sec-panel ai-panel" id="ai-explain">
-  <div class="sec-section-head">
-    <h2>In parole semplici</h2>
-    <form method="post" action="{% url 'security:alert_explain' alert.pk %}" hx-post="{% url 'security:alert_explain' alert.pk %}" hx-target="#ai-explain-body">
-      {% csrf_token %}<button class="sec-button-primary" type="submit" data-busy-label="Sto chiedendo all'AI locale…">Spiega con l'AI</button>
-    </form>
-  </div>
-  <div id="ai-explain-body">
-    {% if ai %}{% include "security/partials/ai_explanation.html" %}{% else %}<p class="sec-muted">L'AI locale dell'azienda (nessun dato esce dalla rete) spiega cosa è successo, perché è scattato l'alert, quanto è urgente e cosa fare, tenendo conto dello storico qui sotto: accessi, precedenti, alert chiusi o scartati. Ci vuole qualche secondo.</p>{% endif %}
-  </div>
-</section>
-
-{% if can_act %}
-<section class="sec-panel ai-panel" id="ai-risolvi">
-  <div class="sec-section-head">
-    <h2>Come risolverlo</h2>
-    <form class="ai-ask" method="post" action="{% url 'security:alert_resolve' alert.pk %}" hx-post="{% url 'security:alert_resolve' alert.pk %}" hx-target="#ai-risolvi-body">
-      {% csrf_token %}{% include "security/partials/ai_casella_web.html" %}<button class="sec-button-primary" type="submit" data-busy-label="L'AI sta cercando la soluzione…">Proponi la soluzione</button>
-    </form>
-  </div>
-  {% if proposta_ai %}<p class="sec-small"><strong>Proposta automatica dell'AI</strong> (dai report arrivati dopo l'alert e dalle decisioni passate) · <a href="{% url 'security:alert_proposte' %}">tutte le proposte</a></p>{% include "security/partials/alert_proposta.html" with p=proposta_ai mostra_alert=False %}{% endif %}
-  <div id="ai-risolvi-body">
-    {% if ai_risoluzione %}{% with ai=ai_risoluzione %}{% include "security/partials/alert_ai_risoluzione.html" %}{% endwith %}{% else %}<p class="sec-muted">L'AI locale propone la causa probabile, i passi per risolvere, come verificare e l'esito di chiusura, partendo dalla procedura standard e da come sono stati chiusi gli alert simili. Il modulo di chiusura arriva già compilato: chiude solo quando confermi.</p>{% endif %}
-  </div>
-</section>
-{% endif %}
 
 <section class="sec-detail-hero">
   <div class="sec-panel">
@@ -54,15 +28,18 @@
     {% if collegati %}{% with c=collegati %}
     <h3 class="sec-subhead">Collegato a</h3>
     <div class="sec-fact-grid">
+      {% if c.pc or c.asset or c.persona_id or c.persona_nome or c.account %}
       <div class="sec-fact"><span>PC</span><strong>{% if c.pc %}<a href="{% url 'security:pc_detail' %}?nome={{ c.pc|urlencode }}">{{ c.pc }}</a>{% else %}<span class="sec-muted">nessuno</span>{% endif %}</strong></div>
       <div class="sec-fact"><span>Asset</span><strong>{% if c.asset %}<a href="{% url 'assets:asset_view' c.asset.pk %}">{{ c.asset }}</a>{% else %}<span class="sec-muted">{% if c.pc %}PC non collegato al registro{% else %}—{% endif %}</span>{% endif %}</strong></div>
       <div class="sec-fact"><span>Persona</span><strong>{% if c.persona_id %}<a href="{% url 'anagrafica:dipendente_detail' c.persona_id %}" data-preview="{% url 'security:identita_pannello' %}?anagrafica={{ c.persona_id }}">{{ c.persona_nome }}</a>{% elif c.persona_nome %}{{ c.persona_nome }}{% elif c.account and not c.fornitore %}<a href="{% url 'security:identita_pannello' %}?nome={{ c.account|urlencode }}" data-preview="{% url 'security:identita_pannello' %}?nome={{ c.account|urlencode }}">{{ c.account }}</a> <span class="sec-badge warning">senza titolare</span>{% else %}<span class="sec-muted">—</span>{% endif %}{% if c.origine_persona %}<small class="sec-muted" style="display:block">da {{ c.origine_persona }}</small>{% endif %}</strong></div>
+      {% endif %}
       {% if c.fornitore %}<div class="sec-fact"><span>Fornitore</span><strong><a href="{% url 'fornitori:fornitore_detail' c.fornitore.pk %}#tab-accessi-it" data-preview="{% url 'security:identita_pannello' %}?fornitore={{ c.fornitore.pk }}">{{ c.fornitore.ragione_sociale }}</a></strong></div>{% endif %}
       <div class="sec-fact"><span>Incidente</span><strong>{% for i in c.incidenti %}<a href="{% url 'security:incident_detail' i.pk %}">{{ i.code }}</a>{% if not forloop.last %}, {% endif %}{% empty %}<form method="post" action="{% url 'security:incident_from_alert' alert.pk %}" style="display:inline">{% csrf_token %}<button type="submit" class="sec-button" title="Registro incidenti NIS2/GDPR: eredita titolo, severità, data e PC">Apri incidente</button></form>{% endfor %}</strong></div>
     </div>
     {% endwith %}{% endif %}
 
-    <h3 class="sec-subhead">Perché è stato generato</h3>
+    <h3 class="sec-subhead">Cosa è successo</h3>
+    {% if etichetta_evento or regola_testo %}<p><strong>Controllo:</strong> {% firstof etichetta_evento regola_testo %}{% if regola_testo and etichetta_evento and regola_testo != etichetta_evento %} <small class="sec-muted">(regola «{{ regola_testo }}»)</small>{% endif %}</p>{% endif %}
     {% if vulnerability.cve %}
       <p>Vulnerabilità <strong class="critical">{{ vulnerability.cve }}</strong> su {{ vulnerability.exposed_devices|default_if_none:"-" }} dispositivi esposti{% if vulnerability.prima %} secondo l'ultima mail di Defender ({{ vulnerability.ultima_mail|date:"d/m H:i" }}; prima: {{ vulnerability.prima|join:" → " }}){% endif %}. Prodotto: {{ vulnerability.affected_product|default:"-" }}. CVSS {{ vulnerability.cvss|default:"-" }}.</p>
       {% with d=vulnerability.defender %}{% if d %}
@@ -70,15 +47,12 @@
         {% else %}<p class="sec-muted">I PC non si vedono: {{ d.motivo }}</p>{% endif %}
       {% endif %}{% endwith %}
     {% endif %}
-    {% with rows=alert.decision_trace|kv_items %}
-      {% if rows %}
-        <dl class="sec-kv">
-          {% for label, value in rows %}<dt>{{ label }}</dt><dd>{{ value }}</dd>{% endfor %}
-        </dl>
-      {% else %}
-        <p class="sec-muted">Il motore regole non ha registrato il dettaglio della decisione per questo alert.</p>
-      {% endif %}
-    {% endwith %}
+    {% if perche_righe %}
+      <dl class="sec-kv">{% for label, value in perche_righe %}<dt>{{ label }}</dt><dd>{{ value }}</dd>{% endfor %}</dl>
+    {% elif not vulnerability.cve %}
+      <p class="sec-muted">L'evento non ha portato altri dettagli oltre al titolo.</p>
+    {% endif %}
+    {% if soggetto.mostra %}{% include "security/partials/alert_dispositivo.html" %}{% endif %}
   </div>
 
   {% include "security/partials/alert_lifecycle_panel.html" %}
@@ -125,6 +99,33 @@
   </div>
 </section>
 
+<section class="sec-panel ai-panel" id="ai-explain" style="margin-top: 12px;">
+  <div class="sec-section-head">
+    <h2>In parole semplici</h2>
+    <form method="post" action="{% url 'security:alert_explain' alert.pk %}" hx-post="{% url 'security:alert_explain' alert.pk %}" hx-target="#ai-explain-body">
+      {% csrf_token %}<button class="sec-button-primary" type="submit" data-busy-label="Sto chiedendo all'AI locale…">Spiega con l'AI</button>
+    </form>
+  </div>
+  <div id="ai-explain-body">
+    {% if ai %}{% include "security/partials/ai_explanation.html" %}{% else %}<p class="sec-muted">L'AI locale dell'azienda (nessun dato esce dalla rete) spiega cosa è successo, perché è scattato l'alert, quanto è urgente e cosa fare, tenendo conto dello storico qui sotto: accessi, precedenti, alert chiusi o scartati. Ci vuole qualche secondo.</p>{% endif %}
+  </div>
+</section>
+
+{% if can_act %}
+<section class="sec-panel ai-panel" id="ai-risolvi" style="margin-top: 12px;">
+  <div class="sec-section-head">
+    <h2>Come risolverlo</h2>
+    <form class="ai-ask" method="post" action="{% url 'security:alert_resolve' alert.pk %}" hx-post="{% url 'security:alert_resolve' alert.pk %}" hx-target="#ai-risolvi-body">
+      {% csrf_token %}{% include "security/partials/ai_casella_web.html" %}<button class="sec-button-primary" type="submit" data-busy-label="L'AI sta cercando la soluzione…">Proponi la soluzione</button>
+    </form>
+  </div>
+  {% if proposta_ai %}<p class="sec-small"><strong>Proposta automatica dell'AI</strong> (dai report arrivati dopo l'alert e dalle decisioni passate) · <a href="{% url 'security:alert_proposte' %}">tutte le proposte</a></p>{% include "security/partials/alert_proposta.html" with p=proposta_ai mostra_alert=False %}{% endif %}
+  <div id="ai-risolvi-body">
+    {% if ai_risoluzione %}{% with ai=ai_risoluzione %}{% include "security/partials/alert_ai_risoluzione.html" %}{% endwith %}{% else %}<p class="sec-muted">L'AI locale propone la causa probabile, i passi per risolvere, come verificare e l'esito di chiusura, partendo dalla procedura standard e da come sono stati chiusi gli alert simili. Il modulo di chiusura arriva già compilato: chiude solo quando confermi.</p>{% endif %}
+  </div>
+</section>
+{% endif %}
+
 <section class="sec-grid sec-two-col" style="margin-top: 12px;">
   <div class="sec-panel">
     <div class="sec-section-head"><h2>Ticket</h2><a href="{% url 'security:tickets_list' %}">Tutti i ticket</a></div>
@@ -170,6 +171,7 @@
   </div>
 </section>
 
+{% if occurrences|length > 1 %}
 <section class="sec-panel" style="margin-top: 12px;">
   <div class="sec-section-head"><h2>Occorrenze</h2><span class="sec-badge">{{ occurrences|length }}</span></div>
   <div class="sec-table-wrap">
@@ -190,7 +192,9 @@
     </table>
   </div>
 </section>
+{% endif %}
 
+{% if evidence or source_report %}
 <section class="sec-grid sec-two-col" style="margin-top: 12px;">
   <div class="sec-panel">
     <div class="sec-section-head"><h2>Evidenze correlate</h2></div>
@@ -220,4 +224,5 @@
     {% endif %}
   </div>
 </section>
+{% endif %}
 {% endblock %}

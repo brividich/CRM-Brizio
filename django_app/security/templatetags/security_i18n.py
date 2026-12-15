@@ -126,8 +126,61 @@ KV_LABELS = {
     "last_report_at": "Ultimo report",
     "organization": "Organizzazione",
     "detail": "Dettaglio",
+    # Eventi del portale (rete, PC, identità, registro log): chiavi in italiano.
+    "mac": "MAC",
+    "ip": "IP",
+    "tipo": "Tipo",
+    "visto": "Visto l'ultima volta",
+    "switch": "Switch",
+    "porta": "Porta",
+    "vlan": "VLAN",
+    "vlan_previste": "VLAN previste",
+    "vlan_dichiarate": "VLAN dichiarate",
+    "dichiarata": "Porta dichiarata",
+    "ambito": "Ambito DHCP",
+    "nome": "Nome",
+    "asset": "Asset",
+    "asset_tag": "Codice asset",
+    "utente": "Utente",
+    "upn": "Account",
+    "account": "Account",
+    "host": "Computer",
+    "pc": "PC",
+    "computer": "Computer",
+    "app": "Applicazione",
+    "quando": "Quando",
+    "motivo": "Motivo",
+    "categoria": "Categoria",
+    "fonte": "Fonte",
+    "sistema": "Sistema",
+    "dal": "Dal",
+    "controllo": "Controllo",
+    "descrizione": "Descrizione",
+    "cosa_fare": "Cosa fare",
+    "quando_normale": "Quando è normale",
+    "evento_id": "ID evento",
+    "severita": "Gravità",
+    "esito": "Esito",
+    "autore": "Autore",
+    "target": "Oggetto",
+    "attivita": "Attività",
+    "titolare": "Titolare",
+    "scadenza": "Scadenza",
+    "giorni_ritardo": "Giorni di ritardo",
+    "aperta_dal": "Aperta dal",
+    "product": "Prodotto",
+    "hosts": "Computer",
+    "host_count": "Quanti computer",
+    "computer_name": "Computer",
+    "firebox_name": "Firebox",
+    "count": "Quante volte",
+    "threshold": "Soglia",
 }
-KV_HIDDEN = {"alert_created", "dedup_hash", "raw_body_hash", "raw_excerpt_hash", "fingerprint", "raw_excerpt"}
+# Interni o già nel titolo della scheda: non si ripetono fra i dettagli.
+KV_HIDDEN = {"alert_created", "dedup_hash", "raw_body_hash", "raw_excerpt_hash", "fingerprint", "raw_excerpt",
+             "alert_candidate", "evento_portale", "titolo", "etichetta", "dedup_key", "source_message_id",
+             "cvss_unparsed", "severity_unrecognized", "exposed_devices_unparsed", "parser_name", "identita_id",
+             "fornitore_id", "anagrafica_id", "audit_id", "interruzione_id"}
 
 
 def _pretty_datetime(text):
@@ -159,10 +212,16 @@ def kv_items(value, limit=40):
     if not isinstance(value, dict):
         return []
     rows = []
+    if isinstance(value.get("dettaglio"), dict):
+        # «dettaglio» annidato (eventi del portale): le sue voci valgono come le altre, non come JSON.
+        value = {**{k: v for k, v in value.items() if k != "dettaglio"},
+                 **{k: v for k, v in value["dettaglio"].items() if value.get(k) in (None, "", [], {})}}
     for key, raw in value.items():
         if key in KV_HIDDEN or raw in (None, "", [], {}):
             continue
-        if isinstance(raw, (dict, list)):
+        if isinstance(raw, list) and all(isinstance(x, (str, int, float)) for x in raw):
+            text = ", ".join(str(x) for x in raw)
+        elif isinstance(raw, (dict, list)):
             text = json.dumps(raw, ensure_ascii=False, default=str)
         elif isinstance(raw, bool):
             text = "sì" if raw else "no"

@@ -14,6 +14,12 @@ Area **SOC IT - CN** · URL `/soc/` · codice [`django_app/security/`](../../dja
 
 - **Asset critici di Contatori IT (03/12/2026)**: eventi `asset_critico_giu` / `asset_critico_su` / `asset_critico_prova` dalla fonte «Contatori IT · asset critici» (`contatori/sorveglianza.py`), valutati subito con `evaluate_event`: un alert per asset (dedup per asset), chiuso da `resolve_alert` al ripristino; la prova dell'allarme apre e chiude un alert.
 
+## Scheda alert leggibile: «Cosa è successo» e «Il dispositivo» (15/12/2026)
+
+- `/soc/alerts/<id>/` in ordine: testata e «Collegato a», **Cosa è successo** (controllo in parole da `etichetta` o dalla regola senza «Portale:» e «=> alert», dati dell'evento in chiaro), **Il dispositivo**, Cosa sappiamo / Come rispondere, AI (Spiega, Come risolverlo), ticket e timeline. Occorrenze solo se più di una; evidenze e report d'origine solo se ci sono.
+- `security/services/alert_soggetto.py`: dal payload (anche `dettaglio` annidato) e dalla traccia prende MAC, IP e nomi di computer (`pc`, `host`, `computer`…). MAC → `rete_presenze.scheda_dispositivo` (nome e fonte, IP, produttore, asset, porta allora/adesso, VLAN, storico 7 giorni, fatti). IP interno senza MAC → `IndirizzoRete`; con il MAC nell'evento l'IP non aggiunge dispositivi (lease passato ad altri). Nome → DHCP/DNS, punti rete dell'asset (server a IP fisso), `MacRete.ultimo_nome`, WatchGuard, Intune. IP pubblico = «esterno», e con soli IP esterni il riquadro non compare (`mostra`). Massimo 3 dispositivi; errori → riquadro assente, scheda aperta.
+- `kv_items` (anche Occorrenze e scheda evento): `dettaglio` annidato appiattito, etichette italiane per le chiavi del portale, liste semplici separate da virgola, nascoste le chiavi interne (`alert_candidate`, `evento_portale`, `titolo`, `etichetta`, id interni). `investigation.entities` legge anche `dettaglio`, `utente`/`upn`, `pc`/`host`.
+
 ## Regole grafiche comuni nel SOC (09/12/2026)
 
 - Testata di tutte le pagine più bassa (titolo e ricerca su una riga, menu e sottomenu più bassi) e barra di stato con i 4 indicatori compatti: `security/static/security/soc-regole.css`, ultimo CSS di `_base_soc.html`.
