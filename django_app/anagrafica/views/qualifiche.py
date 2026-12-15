@@ -1324,14 +1324,19 @@ def qualifica_sessione_create(request):
                 ente=ente, note=note, created_by=request.user,
             )
             scad_eff = sess.scadenza_effettiva
+            gia_recenti = 0
             for lid in ids:
-                _helpers._upsert_dipendente_qualifica(
-                    lid, tipo, data_cons, scad_eff, user=request.user, sessione=sess,
+                qual, _ = _helpers._upsert_dipendente_qualifica(
+                    lid, tipo, data_cons, scad_eff, user=request.user, sessione=sess, non_indietro=True,
                 )
+                gia_recenti += int(getattr(qual, "gia_piu_recente", False))
         messages.success(
             request,
-            f'Sessione «{tipo.nome}» del {data_cons:%d/%m/%Y}: {len(ids)} qualifiche registrate/rinnovate.',
+            f'Sessione «{tipo.nome}» del {data_cons:%d/%m/%Y}: {len(ids) - gia_recenti} qualifiche registrate/rinnovate.',
         )
+        if gia_recenti:
+            messages.info(request, f"{gia_recenti} person{'a' if gia_recenti == 1 else 'e'} con la qualifica già "
+                                   "conseguita dopo questa data: la loro qualifica non cambia.")
         return redirect("anagrafica:qualifica_sessione_detail", sessione_id=sess.id)
 
     # ---- Pagina unica (GET) — form + candidati caricati dinamicamente ----
@@ -1403,11 +1408,14 @@ def qualifica_sessione_partecipante_add(request, sessione_id: int):
     except (ValueError, TypeError):
         lid = 0
     if lid > 0:
-        _helpers._upsert_dipendente_qualifica(
+        qual, _ = _helpers._upsert_dipendente_qualifica(
             lid, sess.tipo, sess.data_conseguimento, sess.scadenza_effettiva,
-            user=request.user, sessione=sess,
+            user=request.user, sessione=sess, non_indietro=True,
         )
-        messages.success(request, "Partecipante aggiunto alla sessione.")
+        if getattr(qual, "gia_piu_recente", False):
+            messages.info(request, "La persona ha già la qualifica conseguita dopo questa sessione: non cambia.")
+        else:
+            messages.success(request, "Partecipante aggiunto alla sessione.")
     else:
         messages.error(request, "Dipendente non valido.")
     return redirect("anagrafica:qualifica_sessione_detail", sessione_id=sessione_id)

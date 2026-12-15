@@ -39,7 +39,8 @@ def allinea(user=None) -> int:
     for r in da_allineare():
         qual, _creata = _upsert_dipendente_qualifica(
             r.legacy_anagrafica_id, r.corso.qualifica, r.data_completamento, r.data_scadenza, user=user,
-            note=f"Dal completamento del corso {r.corso.codice} del {r.data_completamento:%d-%m-%Y}")
+            note=f"Dal completamento del corso {r.corso.codice} del {r.data_completamento:%d-%m-%Y}",
+            non_indietro=True)
         if qual.record_formazione_id != r.pk:
             qual.record_formazione = r
             qual.save(update_fields=["record_formazione"])

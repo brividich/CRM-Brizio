@@ -46,7 +46,7 @@ def dopo_completamento(record, user=None, *, storico: bool = False) -> None:
             from ..views._helpers import _upsert_dipendente_qualifica
             with transaction.atomic():
                 qual, _ = _upsert_dipendente_qualifica(legacy_id, corso.qualifica, record.data_completamento,
-                                                       record.data_scadenza, user=user)
+                                                       record.data_scadenza, user=user, non_indietro=True)
                 if qual.record_formazione_id != record.pk:
                     qual.record_formazione = record
                     qual.save(update_fields=["record_formazione"])

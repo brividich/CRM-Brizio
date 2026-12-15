@@ -497,7 +497,8 @@ def _ambiti_context(ruoli) -> dict:
 def _upsert_dipendente_qualifica(legacy_id, tipo, data_conseguimento, data_scadenza,
                                  *, note="", user=None, sessione=None,
                                  numero=None, livello=None, ente=None,
-                                 documento=None, documento_nome=None, origine=None):
+                                 documento=None, documento_nome=None, origine=None,
+                                 non_indietro=False):
     """Crea o aggiorna la qualifica corrente di un dipendente per un tipo.
 
     Convenzione (come ``import_asr``): una sola ``DipendenteQualifica`` corrente
@@ -517,6 +518,15 @@ def _upsert_dipendente_qualifica(legacy_id, tipo, data_conseguimento, data_scade
         .order_by("-data_conseguimento", "-id").first()
     )
     created = obj is None
+    # ``non_indietro``: chi registra in blocco (sessioni, completamenti, import) non riporta la
+    # qualifica a una data più vecchia di quella che ha già. Il 02/12/2026 attestati storici
+    # caricati dalla cartella hanno fatto «scadere» 63 qualifiche già rinnovate. La modifica a
+    # mano dalla scheda persona resta libera (correzione di una data sbagliata).
+    obj_piu_recente = (not created and non_indietro and data_conseguimento is not None
+                       and obj.data_conseguimento is not None and obj.data_conseguimento > data_conseguimento)
+    if obj_piu_recente:
+        obj.gia_piu_recente = True
+        return obj, False
     if obj is None:
         obj = DipendenteQualifica(legacy_anagrafica_id=legacy_id, tipo=tipo)
     obj.data_conseguimento = data_conseguimento

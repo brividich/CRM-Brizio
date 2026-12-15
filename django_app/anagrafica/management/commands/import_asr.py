@@ -124,6 +124,16 @@ def _add_months(d: date, months: int) -> date:
     return add(d, months)
 
 
+def _alias_in(testo, aliases) -> bool:
+    """L'alias deve iniziare una parola del titolo, non stare in mezzo a un'altra.
+
+    Con ``icontains`` «ple» trovava «compilation»/«complete» e «pei» trovava «europei»:
+    il 01/12/2026 la qualifica PLE è finita su un corso di ordini di lavoro e la PES su
+    un corso di sostenibilità. L'alias resta un prefisso («carrell» → «carrellista»)."""
+    t = str(testo or "").casefold()
+    return any(re.search(r"(?<!\w)" + re.escape(a.strip().casefold()), t) for a in aliases if a.strip())
+
+
 class Command(BaseCommand):
     help = "Importa la matrice formazione/abilitazioni ASR (Excel) nelle qualifiche dipendente."
 
@@ -269,9 +279,10 @@ class Command(BaseCommand):
             altrimenti crea il tipo canonico. Evita i doppioni col catalogo reale."""
             if canonical in tipi_cache:
                 return tipi_cache[canonical]
-            q = reduce(or_, (Q(nome__icontains=a) for a in aliases))
-            t = (TipoQualifica.objects.filter(q)
-                 .annotate(_n=Count("assegnazioni")).order_by("-_n", "id").first())
+            q = reduce(or_, (Q(nome__icontains=a.strip()) for a in aliases))
+            t = next((x for x in TipoQualifica.objects.filter(q)
+                      .annotate(_n=Count("assegnazioni")).order_by("-_n", "id")
+                      if _alias_in(x.nome, aliases)), None)
             if t is None and not dry:
                 t = TipoQualifica.objects.create(
                     nome=canonical, categoria=TipoQualifica.CAT_SICUREZZA, durata_mesi=durata,
@@ -290,9 +301,16 @@ class Command(BaseCommand):
             if canonical in corso_cache:
                 c = corso_cache[canonical]
             else:
-                q = reduce(or_, (Q(titolo__icontains=a) for a in aliases))
-                c = (TrainingCourse.objects.filter(q)
-                     .annotate(_n=Count("record_completamenti")).order_by("-_n", "id").first())
+                # Prima il corso che rilascia già quella qualifica, poi il titolo (a inizio parola).
+                c = None
+                if tipo is not None and getattr(tipo, "pk", None):
+                    c = (TrainingCourse.objects.filter(qualifica=tipo)
+                         .annotate(_n=Count("record_completamenti")).order_by("-_n", "id").first())
+                if c is None:
+                    q = reduce(or_, (Q(titolo__icontains=a.strip()) for a in aliases))
+                    c = next((x for x in TrainingCourse.objects.filter(q)
+                              .annotate(_n=Count("record_completamenti")).order_by("-_n", "id")
+                              if _alias_in(x.titolo, aliases)), None)
                 if c is not None:
                     counters["corsi_match"] += 1
                 else:
@@ -415,6 +433,12 @@ class Command(BaseCommand):
             if len(esistenti) > 1 and (lid, tipo.pk) not in doppie_viste:
                 doppie_viste.add((lid, tipo.pk))
                 counters["qualifiche_doppie"] = counters.get("qualifiche_doppie", 0) + 1
+            # Il file è una foto a una data: se il portale ha già un conseguimento più recente
+            # (rinnovo registrato dopo), la qualifica resta com'è e non torna indietro.
+            nuova = defaults.get("data_conseguimento")
+            if esistenti and nuova and esistenti[0].data_conseguimento and esistenti[0].data_conseguimento > nuova:
+                counters["qualifiche_piu_recenti"] = counters.get("qualifiche_piu_recenti", 0) + 1
+                return
             if dry:
                 return
             if esistenti:
@@ -557,6 +581,9 @@ class Command(BaseCommand):
                 self.stdout.write(self.style.WARNING(
                     f"    Qualifiche doppie (stessa persona e tipo): {counters['qualifiche_doppie']}"
                     " · si aggiorna la più recente, le altre restano da sistemare a mano"))
+            if counters.get("qualifiche_piu_recenti"):
+                self.stdout.write(f"    Già più recenti nel portale (lasciate com'erano): "
+                                  f"{counters['qualifiche_piu_recenti']}")
         if not skip_c:
             self.stdout.write(self.style.MIGRATE_HEADING("  -- Formazione (modulo Corsi) --"))
             self.stdout.write(f"    Corsi riusati (match): {counters['corsi_match']} · "
