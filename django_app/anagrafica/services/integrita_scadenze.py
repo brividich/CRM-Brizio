@@ -173,7 +173,9 @@ class _Verifica:
         from anagrafica.services.training_deadline_service import _compute_stato
 
         a = "formazione"
-        recs = self._qs(TrainingEmployeeRecord.objects.select_related("corso"))
+        from anagrafica.services.formazione_completamento import alla_fine_edizione_in_corso
+
+        recs = self._qs(TrainingEmployeeRecord.objects.select_related("corso", "sessione"))
 
         def desc(r):
             return (f"attestato #{r.pk} persona {r.legacy_anagrafica_id} corso {r.corso.codice} "
@@ -189,7 +191,7 @@ class _Verifica:
                 senza.append(f"{desc(r)}: il corso vale {vc} mesi, atteso {_d(_add_months(r.data_completamento, vc))}")
             if r.data_scadenza and r.data_scadenza < r.data_completamento:
                 prima.append(f"{desc(r)}: scade il {_d(r.data_scadenza)}")
-            if r.data_completamento > self.oggi:
+            if r.data_completamento > self.oggi and not alla_fine_edizione_in_corso(r, self.oggi):
                 futuro.append(desc(r) + (f" (sessione #{r.sessione_id})" if r.sessione_id else ""))
         righe = []
         for rs in una_tantum_con_scad.values():
@@ -204,7 +206,8 @@ class _Verifica:
         self.add(a, "Attestati senza scadenza di corsi con validita'", "avviso", senza)
         self.add(a, "Attestati che scadono prima del completamento", "errore", prima)
         self.add(a, "Completamenti con data nel futuro", "errore", futuro,
-                 "Correggere la data (o la sessione): finche' e' futura il motore non li conta.")
+                 "Correggere la data (o la sessione): finche' e' futura il motore non li conta. "
+                 "Non conta quelli alla fine di un'edizione lunga gia' iniziata (corso annuale).")
         self.add(a, "Attestati doppi (persona, corso, data)", "errore",
                  [f"persona {k[0]}, corso #{k[1]}, {_d(k[2])}: id {ids}" for k, ids in self._gruppi(
                      recs, lambda r: (r.legacy_anagrafica_id, r.corso_id, r.data_completamento)).items()],
