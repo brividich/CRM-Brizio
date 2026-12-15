@@ -1789,6 +1789,9 @@ def formazione_corso_detail(request, corso_id: int):
             "idoneo": rec.idoneo if rec is not None else None,
             "attestato_doc_id": _doc_attestato.get(rec.pk) if rec is not None else None,
             "attestato_record_id": rec.pk if rec is not None else None,
+            # Registrato con «Registra completamento senza sessione»: si annulla da qui (con una
+            # sessione si annulla dagli iscritti dell'edizione).
+            "record_diretto_id": rec.pk if rec is not None and not rec.sessione_id else None,
         })
     dipendenti_iscritti.sort(key=lambda x: ordine_dip.get(x["legacy_id"], x["nome"]).lower())
     n_dipendenti_iscritti = len(dipendenti_iscritti)

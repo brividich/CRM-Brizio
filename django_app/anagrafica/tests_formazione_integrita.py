@@ -242,6 +242,30 @@ class AnnullamentoTests(_Base):
         with self.assertRaises(fi.EdizioneChiusa):
             fi.annulla_record(rec, self.user, "x")
 
+    def test_annullamento_completamento_senza_sessione_torna_al_corso(self):
+        """«Registra completamento senza sessione» sulla persona sbagliata: si annulla dalla
+        pagina del corso (pulsante «Annulla compl.») e si torna lì."""
+        rec = TrainingEmployeeRecord.objects.create(corso=self.corso, legacy_anagrafica_id=502,
+                                                    data_completamento=IERI)
+        pagina = reverse("anagrafica:formazione_corso_detail", args=[self.corso.pk])
+        url = reverse("anagrafica:formazione_record_annulla", args=[rec.pk])
+        risposta = self.client.post(url, {"motivo": "Persona sbagliata", "next": pagina})
+        self.assertRedirects(risposta, pagina, fetch_redirect_response=False)
+        self.assertFalse(TrainingEmployeeRecord.objects.filter(pk=rec.pk).exists())
+        self.assertEqual(TrainingEmployeeRecord.tutti.get(pk=rec.pk).annullato_motivo, "Persona sbagliata")
+
+    def test_pagina_corso_mostra_annulla_per_completamento_senza_sessione(self):
+        from unittest import mock
+
+        rec = TrainingEmployeeRecord.objects.create(corso=self.corso, legacy_anagrafica_id=503,
+                                                    data_completamento=IERI)
+        persone = {"ids": {503}, "cessati": set(), "n_sessioni": {}, "n_idonei": {503: 1},
+                   "stati": {503: type("St", (), {"codice": "COMPLETATO", "etichetta": "Completato",
+                                                  "record": rec})()}}
+        with mock.patch("anagrafica.services.formazione_catalogo.persone_del_corso", return_value=persone):
+            html = self.client.get(reverse("anagrafica:formazione_corso_detail", args=[self.corso.pk])).content.decode()
+        self.assertIn(reverse("anagrafica:formazione_record_annulla", args=[rec.pk]), html)
+
 
 @override_settings(LEGACY_AUTH_ENABLED=False)
 class ApprovazioneTests(_Base):
