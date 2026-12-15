@@ -1,0 +1,72 @@
+.bal{--ok:#15803d;--warn:#b45309;--crit:#b91c1c;--man:#64748b;--blu:#1d4ed8}
+.bal-banner{background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;padding:9px 14px;font-size:13px;color:#7c2d12;margin:10px 0 12px}
+.bal-barra{display:flex;flex-wrap:wrap;align-items:center;gap:14px;background:var(--surface,#fff);border:1px solid var(--border,#e2e8f0);border-radius:12px;padding:12px 16px}
+.bal-barra .bal-campo{display:flex;flex-direction:column;gap:4px}
+.bal-barra label,.bal-et{font-size:12px;font-weight:700;color:var(--text-mid,#475569)}
+.bal-seg{display:inline-flex;border:1px solid var(--border,#e2e8f0);border-radius:8px;overflow:hidden}
+.bal-seg button{border:0;background:#fff;padding:7px 12px;font:inherit;font-size:13px;cursor:pointer;border-right:1px solid var(--border,#e2e8f0);color:var(--text,#0f172a)}
+.bal-seg button:last-child{border-right:0}
+.bal-seg button.is-on{background:#0f172a;color:#fff;font-weight:700}
+.bal-file{font-size:13px;color:var(--text,#0f172a)}
+.bal-file small{display:block;color:var(--text-mid,#64748b);font-size:12px}
+.bal-conti{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto}
+.bal-conto{border:1px solid var(--border,#e2e8f0);border-radius:10px;padding:6px 12px;min-width:92px;background:#fff}
+.bal-conto b{display:block;font-size:20px;line-height:1.1}
+.bal-conto span{font-size:11.5px;color:var(--text-mid,#64748b)}
+.bal-conto.is-ok b{color:var(--ok)}.bal-conto.is-warn b{color:var(--warn)}.bal-conto.is-crit b{color:var(--crit)}.bal-conto.is-man b{color:var(--man)}
+.bal-letto{font-size:12.5px;color:var(--text-mid,#475569);margin:8px 2px 0}
+.bal-avviso{background:#fef2f2;border:1px solid #fecaca;color:#7f1d1d;border-radius:10px;padding:8px 12px;font-size:13px;margin-top:8px}
+.bal-layout{display:grid;grid-template-columns:minmax(0,1fr) 430px;gap:14px;margin-top:12px;align-items:start}
+@media (max-width:1200px){.bal-layout{grid-template-columns:1fr}}
+.bal-tela{background:#fff;border:1px solid var(--border,#e2e8f0);border-radius:12px;padding:10px;position:relative}
+.bal-strum{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}
+.bal-strum .prod-btn{padding:6px 11px;font-size:13px}
+.bal-strum .prod-btn.is-on{background:#0f172a;color:#fff;border-color:#0f172a}
+.bal-strum .bal-sp{flex:1}
+.bal-chk{display:inline-flex;align-items:center;gap:6px;font-size:13px;cursor:pointer}
+.bal-svg{width:100%;height:auto;display:block;border:1px solid #e5e7eb;border-radius:8px;background:#fff;touch-action:none;user-select:none;aspect-ratio:1190/842}
+.bal-svg.is-aggiungi{cursor:crosshair}
+.bal-svg .b-cerchio{fill:#fff;stroke-width:1.7;cursor:grab}
+.bal-svg .b-num{font:700 9.5px Arial,sans-serif;text-anchor:middle;pointer-events:none}
+.bal-svg .b-filo{stroke-width:.8}
+.bal-svg .b-zona{fill:transparent;stroke-width:.8;stroke-dasharray:3 2;opacity:0}
+.bal-svg g.is-sel .b-zona,.bal-svg g:hover .b-zona{opacity:1}
+.bal-svg g.is-sel .b-cerchio{stroke-width:3;filter:drop-shadow(0 0 3px rgba(29,78,216,.6))}
+.bal-svg .b-scartato{fill:rgba(148,163,184,.12);stroke:#94a3b8;stroke-width:.7;stroke-dasharray:2 2;cursor:copy}
+.bal-svg .b-scartato:hover{fill:rgba(29,78,216,.12);stroke:var(--blu)}
+.bal-leg{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:var(--text-mid,#475569);margin-top:8px}
+.bal-leg span{display:inline-flex;align-items:center;gap:5px}
+.bal-leg i{width:13px;height:13px;border-radius:50%;border:2px solid;display:inline-block;background:#fff}
+.bal-lato{display:flex;flex-direction:column;gap:12px}
+.bal-card{background:#fff;border:1px solid var(--border,#e2e8f0);border-radius:12px;padding:12px 14px}
+.bal-card h3{font-size:15px;margin:0 0 8px;display:flex;align-items:center;gap:8px}
+.bal-card h3 .bal-n{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;border:2px solid;font-size:12.5px}
+.bal-form{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px 10px}
+.bal-form .bal-f{display:flex;flex-direction:column;gap:3px}
+.bal-form .bal-f.is-larga{grid-column:1/-1}
+.bal-form input,.bal-form select{font:inherit;font-size:13px;padding:6px 8px;border:1px solid var(--border,#cbd5e1);border-radius:7px;background:#fff;min-width:0}
+.bal-form small{font-size:11.5px;color:var(--text-mid,#64748b)}
+.bal-stato{display:inline-block;font-size:11.5px;font-weight:700;border-radius:999px;padding:2px 9px;border:1px solid}
+.bal-stato.is-ok{color:var(--ok);border-color:#86efac;background:#f0fdf4}
+.bal-stato.is-warn{color:var(--warn);border-color:#fcd34d;background:#fffbeb}
+.bal-stato.is-crit{color:var(--crit);border-color:#fca5a5;background:#fef2f2}
+.bal-stato.is-man{color:var(--man);border-color:#cbd5e1;background:#f8fafc}
+.bal-azioni{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.bal-tab{width:100%;border-collapse:collapse;font-size:12.5px}
+.bal-tab th,.bal-tab td{padding:5px 6px;border-bottom:1px solid var(--border,#e2e8f0);text-align:left;font-variant-numeric:tabular-nums;vertical-align:top}
+.bal-tab th{background:var(--thead-bg,#f8fafc);font-size:10.5px;text-transform:uppercase;letter-spacing:.03em;color:var(--text-mid,#64748b)}
+.bal-tab tr{cursor:pointer}.bal-tab tbody tr:hover td{background:var(--tbody-hover,#f1f5f9)}
+.bal-tab tr.is-sel td{background:#eff6ff}
+.bal-tab tr.is-tolto td{opacity:.45;text-decoration:line-through}
+.bal-tab .bal-pallino{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;border:2px solid;font-size:10.5px;font-weight:700}
+.bal-scroll{max-height:430px;overflow:auto}
+.bal-vuoto{color:var(--text-mid,#64748b);font-size:13px;margin:0}
+.bal-elenco{margin:0;padding-left:18px;font-size:13px}
+.bal-elenco li{margin:2px 0}
+.bal-ok{color:var(--ok);font-weight:700;font-size:13px;margin:0}
+.bal-layout{grid-template-columns:minmax(0,1fr) 390px}
+.bal-lato,.bal-card{min-width:0}
+.bal .bal-form input,.bal .bal-form select{width:100%;box-sizing:border-box;margin:0}
+.bal .bal-chk{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:7px;grid-column:1/-1;font-weight:400;text-align:left}
+.bal .bal-chk input{width:auto;margin:0;flex:none}
+.bal-strum .bal-chk{grid-column:auto}
