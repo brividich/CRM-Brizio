@@ -178,3 +178,67 @@ class ParserProdottoTests(TestCase):
 
         testo = "CVE-2099-0006 Severity Critical CVSS 9.8 Exposed devices 1 Affected products Microsoft .net Framework [Facebook] [Twitter]"
         self.assertEqual(_extract_product(testo), "Microsoft .net Framework")
+
+
+class WatchguardUsbTests(_Base):
+    def test_nessun_blocco_da_24_ore_chiude(self):
+        a = self.alert("watchguard_alert_candidate", {"computer": "PC-DEMO-21", "title": "2 devices blocked"},
+                       quando=timezone.now() - timedelta(hours=30), title="Endpoint Security: 2 devices blocked su PC-DEMO-21")
+        self.assertEqual(riverifica.riverifica(a, self.user).stato, riverifica.RIENTRATO)
+        a.refresh_from_db()
+        self.assertEqual(a.status, Status.RESOLVED)
+
+    def test_blocco_recente_resta(self):
+        a = self.alert("watchguard_alert_candidate", {"computer": "PC-DEMO-22", "title": "1 devices blocked"},
+                       quando=timezone.now() - timedelta(hours=3), title="Endpoint Security: 1 devices blocked su PC-DEMO-22")
+        esito = riverifica.riverifica(a, self.user)
+        self.assertEqual(esito.stato, riverifica.PRESENTE)
+        self.assertIn("dopo 24 ore", esito.testo)
+
+    def test_malware_resta_evento(self):
+        a = self.alert("watchguard_alert_candidate", {"computer": "PC-DEMO-23", "title": "3 malware urls blocked"},
+                       quando=timezone.now() - timedelta(days=3), title="Endpoint Security: 3 malware urls blocked su PC-DEMO-23")
+        self.assertEqual(riverifica.riverifica(a, self.user).stato, riverifica.NON_VERIFICABILE)
+
+
+class ReteTests(_Base):
+    def _rete(self, tipo, **dettaglio):
+        return self.alert(tipo, {"evento_portale": True, "dettaglio": {"mac": "aa:bb:cc:00:00:01", **dettaglio}})
+
+    def _stato(self, **d):
+        base = {"in_rete": True, "sparito": False, "fuori_posto": False, "vlan": 20, "switch": "SW-DEMO", "porta": "Gi1/0/5",
+                "visto": timezone.now()}
+        return mock.patch("security.services.riverifica._stato_mac", return_value={**base, **d})
+
+    def test_sparito_tornato_in_rete(self):
+        a = self._rete("rete_sparito_in_orario")
+        with self._stato():
+            self.assertEqual(riverifica.riverifica(a, self.user).stato, riverifica.RIENTRATO)
+
+    def test_sparito_ancora_assente(self):
+        a = self._rete("rete_sparito_in_orario")
+        with self._stato(in_rete=False, sparito=True):
+            self.assertEqual(riverifica.riverifica(a, self.user).stato, riverifica.PRESENTE)
+
+    def test_vlan_sbagliata(self):
+        a = self._rete("rete_vlan_fuori_posto")
+        with self._stato(fuori_posto=True):
+            self.assertEqual(riverifica.riverifica(a, self.user).stato, riverifica.PRESENTE)
+        with self._stato(fuori_posto=False):
+            self.assertEqual(riverifica.riverifica(a, self.user).stato, riverifica.RIENTRATO)
+
+    def test_spento_non_si_puo_dire(self):
+        a = self._rete("rete_vlan_fuori_posto")
+        with self._stato(in_rete=False):
+            self.assertEqual(riverifica.riverifica(a, self.user).stato, riverifica.NON_VERIFICABILE)
+
+    def test_dispositivo_nuovo_ancora_senza_asset(self):
+        a = self._rete("rete_dispositivo_nuovo")
+        self.assertEqual(riverifica.riverifica(a, self.user).stato, riverifica.PRESENTE)
+
+    def test_giro_automatico_li_chiude(self):
+        a = self._rete("rete_sparito_in_orario")
+        with self._stato(), _impostazioni(riverifica__auto__attivo=True):
+            self.assertEqual(riverifica.giro()["rientrati"], 1)
+        a.refresh_from_db()
+        self.assertEqual(a.status, Status.RESOLVED)
