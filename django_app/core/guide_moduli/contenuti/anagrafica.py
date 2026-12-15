@@ -1117,7 +1117,9 @@ GUIDA = {
                     "persona, non la fine dell'edizione; se nel gestionale la fine è prima dell'inizio, il completamento "
                     "prende la data dell'edizione corretta.",
                     "Una qualifica non torna indietro: un completamento più vecchio di quella già registrata (import "
-                    "storico, attestato dalla cartella) non cambia la data di conseguimento.",
+                    "storico, attestato dalla cartella, import ASR, sessione di qualifica con una data passata) non cambia la "
+                    "data di conseguimento; la sessione dice quante persone avevano già un rinnovo più recente. Resta "
+                    "libera solo la correzione a mano dalla scheda persona.",
                     "Integrità dati → «Dopo la cessazione» (dentro «Completamenti prima dell'assunzione»): corsi datati dopo la "
                     "fine del rapporto. Per i corsi fuori dal periodo di lavoro: «Seleziona quelli in edizioni interne», "
                     "«Prova a secco» (dice quanti verrebbero annullati, non scrive niente), «Annulla con motivo (foto prima)»: "
