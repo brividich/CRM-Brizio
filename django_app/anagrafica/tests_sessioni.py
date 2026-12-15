@@ -432,12 +432,12 @@ class RefreshEIngressoTests(_Scenario):
         cnt.attivo, cnt.ultimo = True, 41
         cnt.save()
         s = chiudi_ingresso(self._crea_mansione("Montaggio M7", self.in1, self.op))
-        self.assertEqual(svc.matricola_di(self.rossi), "CNO0042")
+        self.assertEqual(svc.matricola_di(self.rossi), "CNO42")
         cnt.refresh_from_db()
         self.assertEqual(cnt.ultimo, 42)
         # Una matricola presente non si cambia più.
         chiudi_ingresso(self._crea_mansione("Montaggio M8", self.in1, self.op))
-        self.assertEqual(svc.matricola_di(self.rossi), "CNO0042")
+        self.assertEqual(svc.matricola_di(self.rossi), "CNO42")
 
 
 class TempiDiversiTests(_Scenario):
