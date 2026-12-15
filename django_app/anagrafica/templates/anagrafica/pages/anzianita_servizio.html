@@ -81,10 +81,24 @@ body.theme-dark .az-check, body.theme-dark .az-legenda { color:var(--text-light)
       </select>
     </div>
     <div>
+      <label class="az-filter-label" for="az-anniv">Anniversario</label>
+      <select name="anniversario" id="az-anniv" class="az-input" title="Chi compie questi anni di servizio nell'anno scelto">
+        <option value="">— Tutti —</option>
+        {% for n in anniversari %}<option value="{{ n }}" {% if filtri.anniversario == n %}selected{% endif %}>{{ n }}° anno</option>{% endfor %}
+      </select>
+    </div>
+    <div>
       <label class="az-filter-label" for="az-cat">Qualifica</label>
       <select name="categoria" id="az-cat" class="az-input">
         <option value="">— Tutte —</option>
         {% for val, label in categorie %}<option value="{{ val }}" {% if filtri.categoria == val %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+    </div>
+    <div>
+      <label class="az-filter-label" for="az-sesso">Sesso</label>
+      <select name="sesso" id="az-sesso" class="az-input">
+        <option value="">— Tutti —</option>
+        {% for val, label in sessi %}<option value="{{ val }}" {% if filtri.sesso == val %}selected{% endif %}>{{ label }}</option>{% endfor %}
       </select>
     </div>
     <div>
@@ -111,8 +125,7 @@ body.theme-dark .az-check, body.theme-dark .az-legenda { color:var(--text-light)
       <table class="az-table">
         <thead>
           <tr>
-            <th>Cognome</th>
-            <th>Nome</th>
+            <th>Dipendente</th>
             <th>Qualifica</th>
             <th>Prima assunzione</th>
             <th title="Anni compiuti al 31/12/{{ anno }} (per i cessati, alla cessazione)">Anni al {{ anno }}</th>
@@ -124,8 +137,7 @@ body.theme-dark .az-check, body.theme-dark .az-legenda { color:var(--text-light)
         <tbody>
           {% for r in righe %}
           <tr class="az-tr{% if r.cessato %} az-cessato{% endif %}">
-            <td><a href="{% url 'anagrafica:dipendente_detail' r.legacy_id %}" style="color:#1f87cd;text-decoration:none;font-weight:600;">{{ r.cognome }}</a></td>
-            <td>{{ r.nome }}</td>
+            <td><a href="{% url 'anagrafica:dipendente_detail' r.legacy_id %}" style="color:#1f87cd;text-decoration:none;font-weight:600;">{{ r.nome_completo }}</a></td>
             <td>{{ r.anz.qualifica|default:"—" }}</td>
             <td>
               {{ r.anz.data_inizio|date:"d/m/Y"|default:"—" }}

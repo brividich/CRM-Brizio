@@ -621,8 +621,7 @@ def _anzianita_rows(request: HttpRequest, scope: str) -> list[dict]:
     for r in anzianita_righe(filtri):
         anz = r["anz"]
         riga = {
-            "cognome": r["cognome"],
-            "nome": r["nome"],
+            "dipendente": r["nome_completo"],
             "qualifica": anz.qualifica,
             "prima_assunzione": anz.data_inizio.strftime("%d/%m/%Y") if anz.data_inizio else "",
             "anni": r["anni_servizio"] if r["anni_servizio"] is not None else "",
@@ -640,6 +639,12 @@ def _anzianita_filters(request: HttpRequest) -> str:
 
     f = anzianita_filtri(request)
     parts = [f"Anno: {f['anno']}"]
+    if f["anniversario"]:
+        parts.append(f"Anniversario: {f['anniversario']}° anno")
+    if f["sesso"]:
+        from anagrafica.models import DipendenteAnagraficaCivile
+
+        parts.append("Sesso: " + dict(DipendenteAnagraficaCivile.GENERE_CHOICES).get(f["sesso"], f["sesso"]))
     if f["categoria"]:
         parts.append("Qualifica: " + dict(CATEGORIE)[f["categoria"]])
     if f["q"]:
@@ -654,7 +659,7 @@ def _anzianita_filters(request: HttpRequest) -> str:
 def _anzianita_columns() -> list[tuple[str, str]]:
     from anagrafica.services.anzianita import TRAGUARDI
 
-    cols = [("Cognome", "cognome"), ("Nome", "nome"), ("Qualifica", "qualifica"),
+    cols = [("Dipendente", "dipendente"), ("Qualifica", "qualifica"),
             ("Prima assunzione", "prima_assunzione"), ("Anni di servizio", "anni"), ("Cessazione", "cessazione")]
     for t in TRAGUARDI:
         extra = f"€ {t.premio} impiegati" if t.premio else f"{t.nota}, tutti"

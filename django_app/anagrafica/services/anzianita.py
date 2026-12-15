@@ -23,6 +23,9 @@ CAT_DIRIGENTE = "dirigente"
 CAT_ALTRO = ""
 CAT_TUTTI = "tutti"
 
+# Anniversari selezionabili: chi compie N anni di servizio nell'anno scelto.
+ANNIVERSARI = list(range(5, 50, 5))
+
 CATEGORIE = [(CAT_IMPIEGATO, "Impiegati"), (CAT_OPERAIO, "Operai"), (CAT_DIRIGENTE, "Dirigenti")]
 
 
@@ -162,6 +165,8 @@ def carica(*, includi_cessati: bool = False) -> list[dict]:
         for a in DipendenteAnagraficaAziendale.objects.values(
             "legacy_anagrafica_id", "data_prima_assunzione", "data_cessazione", "tipologia_contratto", "area")
     }
+    genere = dict(DipendenteAnagraficaCivile.objects.exclude(genere="").values_list(
+        "legacy_anagrafica_id", "genere"))
     cf_to_id = {
         (c["codice_fiscale"] or "").strip().upper(): c["legacy_anagrafica_id"]
         for c in DipendenteAnagraficaCivile.objects.exclude(codice_fiscale="").values(
@@ -197,6 +202,7 @@ def carica(*, includi_cessati: bool = False) -> list[dict]:
             "nome": (p["nome"] or "").strip().upper(),
             "nome_completo": naming.nome_completo(p["nome"], p["cognome"]),
             "reparto": (p["reparto"] or scheda.get("area") or "").strip(),
+            "sesso": genere.get(lid, ""),
             "cessato": cessato,
             "anz": anz,
         })
