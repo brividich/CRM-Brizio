@@ -466,6 +466,7 @@ from .qualifiche import (
     tipo_qualifica_detail,
     tipo_qualifica_edit,
 )
+from .anzianita import anzianita_servizio  # noqa: E402,F401
 from .retribuzioni import (
     cedolini_import,
     contratti_import,

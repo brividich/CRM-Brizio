@@ -1,0 +1,204 @@
+"""Anzianità di servizio: data di prima assunzione e anni dei premi di anzianità.
+
+La data di partenza è la **prima assunzione diretta in Novicrom**: il primo
+contratto dello storico contrattuale che non sia un tirocinio, uno stage, una
+collaborazione o una somministrazione (il somministrato è dipendente
+dell'agenzia). Determinato, indeterminato e apprendistato contano.
+La «data prima assunzione» della scheda vale solo se più vecchia dello storico
+(storico incompleto) e se non coincide con l'inizio di un contratto escluso.
+
+Premi (tabella dell'amministrazione): impiegati al 15° anno (€ 150) e al 20°
+anno (€ 200); 25° anno a Natale per tutti (nella tabella la lista «Operai»
+comprende anche gli impiegati assunti dal 2000 in poi). L'anno del traguardo è l'anno di
+prima assunzione + gli anni del premio.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from datetime import date
+
+CAT_IMPIEGATO = "impiegato"
+CAT_OPERAIO = "operaio"
+CAT_DIRIGENTE = "dirigente"
+CAT_ALTRO = ""
+CAT_TUTTI = "tutti"
+
+CATEGORIE = [(CAT_IMPIEGATO, "Impiegati"), (CAT_OPERAIO, "Operai"), (CAT_DIRIGENTE, "Dirigenti")]
+
+
+@dataclass(frozen=True)
+class Traguardo:
+    anni: int
+    categoria: str
+    premio: int | None
+    nota: str = ""
+
+    @property
+    def chiave(self) -> str:
+        return f"{self.categoria}_{self.anni}"
+
+    @property
+    def titolo(self) -> str:
+        return f"{self.anni}°"
+
+
+TRAGUARDI = [
+    Traguardo(15, CAT_IMPIEGATO, 150),
+    Traguardo(20, CAT_IMPIEGATO, 200),
+    Traguardo(25, CAT_TUTTI, None, "a Natale"),
+]
+
+# Tipologie e qualifiche che non fanno anzianità in Novicrom.
+TIPOLOGIE_ESCLUSE = {"SOMMINISTRAZIONE", "STAGE", "TIROCINIO", "COLLABORAZIONE"}
+QUALIFICHE_ESCLUSE = ("TIROCIN", "STAGE", "STAGISTA", "COLLABORATOR", "FORMAZIONE")
+
+
+def contratto_escluso(tipologia: str, qualifica: str) -> str:
+    """Motivo dell'esclusione del contratto dall'anzianità ('' se conta)."""
+    t = (tipologia or "").strip().upper()
+    q = (qualifica or "").strip().upper()
+    if t in TIPOLOGIE_ESCLUSE:
+        return "somministrazione" if t == "SOMMINISTRAZIONE" else t.lower()
+    for k in QUALIFICHE_ESCLUSE:
+        if k in q:
+            return "tirocinio" if k == "TIROCIN" else q.lower()
+    return ""
+
+
+def categoria_da_qualifica(qualifica: str) -> str:
+    q = (qualifica or "").strip().upper()
+    if "OPERAI" in q:
+        return CAT_OPERAIO
+    if "IMPIE" in q:  # anche il refuso «IMPIEAGATO» del gestionale
+        return CAT_IMPIEGATO
+    if "DIRIGENT" in q:
+        return CAT_DIRIGENTE
+    return CAT_ALTRO
+
+
+def etichetta_qualifica(qualifica: str) -> str:
+    q = (qualifica or "").strip()
+    if not q:
+        return ""
+    q = q.upper().replace("IMPIEAGATO", "IMPIEGATO")
+    return q[:1] + q[1:].lower()
+
+
+@dataclass
+class Anzianita:
+    legacy_id: int
+    data_inizio: date | None
+    fonte: str  # "storico" | "scheda" | ""
+    qualifica: str
+    categoria: str
+    esclusi: list = field(default_factory=list)  # [(motivo, data_inizio)]
+    data_scheda: date | None = None
+
+    def anni_al(self, giorno: date) -> int | None:
+        if not self.data_inizio:
+            return None
+        anni = giorno.year - self.data_inizio.year
+        if (giorno.month, giorno.day) < (self.data_inizio.month, self.data_inizio.day):
+            anni -= 1
+        return max(anni, 0)
+
+    def traguardi(self) -> dict:
+        """{chiave traguardo: anno} per i premi della sua categoria."""
+        if not self.data_inizio:
+            return {}
+        return {t.chiave: self.data_inizio.year + t.anni for t in TRAGUARDI if t.categoria in (self.categoria, CAT_TUTTI)}
+
+    @property
+    def diversa_da_scheda(self) -> bool:
+        return bool(self.data_scheda and self.data_inizio and self.data_scheda != self.data_inizio)
+
+
+def calcola(contratti: list[dict], data_prima_assunzione: date | None, legacy_id: int) -> Anzianita:
+    """Anzianità di una persona dai suoi contratti (dict con data_inizio,
+    tipologia_contratto, qualifica_nome) e dalla data prima assunzione della scheda."""
+    validi, esclusi = [], []
+    for c in contratti:
+        motivo = contratto_escluso(c.get("tipologia_contratto"), c.get("qualifica_nome"))
+        if motivo:
+            esclusi.append((motivo, c["data_inizio"]))
+        else:
+            validi.append(c)
+    validi.sort(key=lambda c: c["data_inizio"])
+    esclusi.sort(key=lambda e: e[1])
+
+    inizio, fonte = (validi[0]["data_inizio"], "storico") if validi else (None, "")
+    date_escluse = {d for _, d in esclusi}
+    if data_prima_assunzione and data_prima_assunzione not in date_escluse:
+        if inizio is None or data_prima_assunzione < inizio:
+            # Storico incompleto o assente: vale la scheda (la data non è
+            # l'inizio di un tirocinio o di una somministrazione dello storico).
+            inizio, fonte = data_prima_assunzione, "scheda"
+
+    ultimo = max(validi, key=lambda c: c["data_inizio"]) if validi else (
+        max(contratti, key=lambda c: c["data_inizio"]) if contratti else None)
+    qualifica = (ultimo or {}).get("qualifica_nome") or ""
+    return Anzianita(
+        legacy_id=legacy_id, data_inizio=inizio, fonte=fonte,
+        qualifica=etichetta_qualifica(qualifica), categoria=categoria_da_qualifica(qualifica),
+        esclusi=[e for e in esclusi if inizio is None or e[1] < inizio],
+        data_scheda=data_prima_assunzione,
+    )
+
+
+def carica(*, includi_cessati: bool = False) -> list[dict]:
+    """Righe della pagina: una per dipendente CN, con nome, stato e anzianità.
+
+    Esclusi i collaboratori esterni (senza matricola) e chi oggi è in
+    somministrazione (non è assunto da Novicrom)."""
+    from core import naming
+    from core.legacy_models import AnagraficaDipendente
+
+    from anagrafica.models import DipendenteAnagraficaAziendale, DipendenteAnagraficaCivile, StoricoContratto
+    from anagrafica.services.esterni import esterni_ids
+
+    esterni = esterni_ids()
+    schede = {
+        a["legacy_anagrafica_id"]: a
+        for a in DipendenteAnagraficaAziendale.objects.values(
+            "legacy_anagrafica_id", "data_prima_assunzione", "data_cessazione", "tipologia_contratto", "area")
+    }
+    cf_to_id = {
+        (c["codice_fiscale"] or "").strip().upper(): c["legacy_anagrafica_id"]
+        for c in DipendenteAnagraficaCivile.objects.exclude(codice_fiscale="").values(
+            "codice_fiscale", "legacy_anagrafica_id")
+    }
+    contratti: dict[int, list] = {}
+    for c in StoricoContratto.objects.values(
+            "legacy_anagrafica_id", "tax_code", "data_inizio", "tipologia_contratto", "qualifica_nome"):
+        lid = c["legacy_anagrafica_id"] or cf_to_id.get((c["tax_code"] or "").strip().upper())
+        if lid:
+            contratti.setdefault(lid, []).append(c)
+
+    ids = set(schede) | set(contratti)
+    persone = {
+        d["id"]: d for d in AnagraficaDipendente.objects.filter(id__in=ids).values(
+            "id", "nome", "cognome", "reparto")
+    }
+    righe = []
+    for lid in ids:
+        if lid in esterni or lid not in persone:
+            continue
+        scheda = schede.get(lid) or {}
+        cessato = scheda.get("data_cessazione")
+        if cessato and not includi_cessati:
+            continue
+        if (scheda.get("tipologia_contratto") or "").upper() == "SOMMINISTRAZIONE":
+            continue
+        anz = calcola(contratti.get(lid, []), scheda.get("data_prima_assunzione"), lid)
+        p = persone[lid]
+        righe.append({
+            "legacy_id": lid,
+            "cognome": (p["cognome"] or "").strip().upper(),
+            "nome": (p["nome"] or "").strip().upper(),
+            "nome_completo": naming.nome_completo(p["nome"], p["cognome"]),
+            "reparto": (p["reparto"] or scheda.get("area") or "").strip(),
+            "cessato": cessato,
+            "anz": anz,
+        })
+    righe.sort(key=lambda r: (r["anz"].data_inizio or date.max, r["cognome"], r["nome"]))
+    return righe

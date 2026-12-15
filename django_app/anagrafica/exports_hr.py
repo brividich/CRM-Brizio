@@ -603,6 +603,76 @@ register(ExportSpec(
 ))
 
 
+# ── Anzianità di servizio (15/12/2026) ───────────────────────────────────────
+# Stessa pipeline della pagina (`views.anzianita.anzianita_righe`): «risultati
+# filtrati» = anno, qualifica, ricerca, solo traguardi nell'anno, cessati.
+
+def _anzianita_rows(request: HttpRequest, scope: str) -> list[dict]:
+    from django.http import QueryDict
+
+    from anagrafica.views.anzianita import anzianita_filtri, anzianita_righe
+
+    filtri = anzianita_filtri(request)
+    if scope == "full":
+        from types import SimpleNamespace
+
+        filtri = anzianita_filtri(SimpleNamespace(GET=QueryDict("cessati=1")))
+    rows = []
+    for r in anzianita_righe(filtri):
+        anz = r["anz"]
+        riga = {
+            "cognome": r["cognome"],
+            "nome": r["nome"],
+            "qualifica": anz.qualifica,
+            "prima_assunzione": anz.data_inizio.strftime("%d/%m/%Y") if anz.data_inizio else "",
+            "anni": r["anni_servizio"] if r["anni_servizio"] is not None else "",
+            "cessazione": r["cessato"].strftime("%d/%m/%Y") if r["cessato"] else "",
+        }
+        for c in r["celle"]:
+            riga[c["traguardo"].chiave] = c["anno"] or ""
+        rows.append(riga)
+    return rows
+
+
+def _anzianita_filters(request: HttpRequest) -> str:
+    from anagrafica.services.anzianita import CATEGORIE
+    from anagrafica.views.anzianita import anzianita_filtri
+
+    f = anzianita_filtri(request)
+    parts = [f"Anno: {f['anno']}"]
+    if f["categoria"]:
+        parts.append("Qualifica: " + dict(CATEGORIE)[f["categoria"]])
+    if f["q"]:
+        parts.append(f"Ricerca: {f['q']}")
+    if f["solo_anno"]:
+        parts.append("Solo con traguardo nell'anno")
+    if f["cessati"]:
+        parts.append("Con i cessati")
+    return " · ".join(parts)
+
+
+def _anzianita_columns() -> list[tuple[str, str]]:
+    from anagrafica.services.anzianita import TRAGUARDI
+
+    cols = [("Cognome", "cognome"), ("Nome", "nome"), ("Qualifica", "qualifica"),
+            ("Prima assunzione", "prima_assunzione"), ("Anni di servizio", "anni"), ("Cessazione", "cessazione")]
+    for t in TRAGUARDI:
+        extra = f"€ {t.premio} impiegati" if t.premio else f"{t.nota}, tutti"
+        cols.append((f"{t.titolo} anno ({extra})", t.chiave))
+    return cols
+
+
+register(ExportSpec(
+    key="anzianita_servizio",
+    title="Anzianità di servizio",
+    sheet_title="Anzianità",
+    columns=_anzianita_columns(),
+    dataset=_anzianita_rows,
+    filters_label=_anzianita_filters,
+    permission=_hr_gate("/anagrafica/anzianita/"),
+))
+
+
 # ── Costo orario (27/10/2026) ─────────────────────────────────────────────────
 # Stessa pipeline della pagina (`views_coefficienti._righe_costo`): «risultati
 # filtrati» = mese, reparto e ricerca della pagina; «tutto» = tutti i mesi.

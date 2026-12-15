@@ -1,0 +1,149 @@
+{% extends "core/base.html" %}
+{% load static %}
+
+{% block title %}Anzianità di servizio | Anagrafica HR{% endblock %}
+
+{% block extra_head %}
+{% include "anagrafica/components/_hr_restyle.html" %}
+<link rel="stylesheet" href="{% static 'anagrafica/css/formazione_design.css' %}?v=16">
+<style>
+.az-page { display:flex; flex-direction:column; gap:14px; }
+.az-btn { display:inline-flex; align-items:center; gap:6px; padding:8px 14px; border-radius:11px; font-size:13px; font-weight:700; cursor:pointer; text-decoration:none; border:1px solid transparent; }
+.az-btn-primary { background:#0c2545; color:#fff; }
+.az-btn-ghost { background:#f1f5f9; color:#334155; border-color:#e2e8f0; }
+.az-filter-bar { background:#fff; border:1px solid #e2e8f0; border-radius:16px; padding:14px 18px; display:flex; gap:14px; align-items:flex-end; flex-wrap:wrap; }
+.az-filter-label { font-size:10px; font-weight:700; color:#64748b; text-transform:uppercase; letter-spacing:.04em; display:block; margin-bottom:4px; }
+.az-input { padding:7px 10px; border:1px solid #cbd5e1; border-radius:7px; font-size:13px; min-width:130px; }
+.az-check { display:flex; align-items:center; gap:6px; font-size:13px; color:#334155; padding-bottom:8px; }
+.az-card { background:#fff; border:1px solid #e2e8f0; border-radius:16px; overflow:hidden; }
+.az-table { width:100%; border-collapse:separate; border-spacing:0; font-size:12.5px; }
+.az-table th { background:#f8fafc; padding:7px 10px; text-align:left; font-size:10px; font-weight:700; color:#64748b; text-transform:uppercase; letter-spacing:.04em; border-bottom:2px solid #e2e8f0; white-space:nowrap; }
+.az-table th.az-tg { text-align:center; background:#fff7ed; color:#9a3412; }
+.az-table th.az-tg small { display:block; font-size:9.5px; font-weight:600; text-transform:none; letter-spacing:0; color:#c2410c; }
+.az-table td { padding:6px 10px; border-bottom:1px solid #f1f5f9; white-space:nowrap; }
+.az-table td.az-num { text-align:center; font-variant-numeric:tabular-nums; }
+.az-tr:hover td { background:#f8fafc; }
+.az-cessato td { color:#94a3b8; text-decoration:line-through; }
+.az-cessato td .az-badge { text-decoration:none; }
+.az-anno { background:#dbeafe !important; color:#1e40af; font-weight:800; box-shadow:inset 0 -2px 0 #3b82f6; }
+.az-passato { color:#94a3b8; }
+.az-na { color:#cbd5e1; }
+.az-badge { display:inline-block; margin-left:6px; padding:0 6px; border-radius:8px; font-size:10px; font-weight:700; background:#fef3c7; color:#92400e; cursor:help; }
+.az-legenda { display:flex; gap:14px; flex-wrap:wrap; padding:8px 14px; font-size:11.5px; color:#64748b; border-bottom:1px solid #e2e8f0; }
+.az-legenda i { display:inline-block; width:14px; height:10px; border-radius:3px; margin-right:5px; vertical-align:-1px; }
+.az-empty { padding:40px 24px; text-align:center; color:#94a3b8; font-size:14px; }
+body.theme-dark .az-filter-bar, body.theme-dark .az-card { background:var(--surface); border-color:var(--border); }
+body.theme-dark .az-table th { background:var(--surface-alt,#0f1b2d); color:var(--text-light); border-color:var(--border); }
+body.theme-dark .az-table th.az-tg { background:rgba(249,115,22,.15); color:#fdba74; }
+body.theme-dark .az-table td { border-color:var(--border); }
+body.theme-dark .az-tr:hover td { background:var(--surface-alt,#0f1b2d); }
+body.theme-dark .az-anno { background:rgba(59,130,246,.25) !important; color:#93c5fd; }
+body.theme-dark .az-input { border-color:var(--border); }
+body.theme-dark .az-btn-ghost { background:var(--surface-alt,#0f1b2d); color:var(--text); border-color:var(--border); }
+body.theme-dark .az-check, body.theme-dark .az-legenda { color:var(--text-light); border-color:var(--border); }
+</style>
+{% endblock %}
+
+{% block subnav %}{% include "anagrafica/components/subnav.html" %}{% endblock %}
+
+{% block content %}
+{% include "anagrafica/components/_fm_icons.html" %}
+<div class="az-page">
+  <div class="fmd">
+    <section class="fmd-hero">
+      <div class="fmd-hero-bg" aria-hidden="true"></div>
+      <div class="fmd-hero-inner">
+        <div>
+          <div class="fmd-hero-eyebrow"><span class="fmd-dot"></span>Anagrafica HR · Amministrazione</div>
+          <h1><svg class="fmd-ico fmd-cap"><use href="#i-calendar"/></svg>Anzianità di servizio</h1>
+          <p class="fmd-sub">Anni di servizio dalla prima assunzione in Novicrom (tirocini, stage, collaborazioni e somministrazione esclusi) e anno dei premi di anzianità.</p>
+          <div class="fmd-hero-actions">
+            <a class="fmd-btn-template" href="{% url 'anagrafica:retribuzioni_globale' %}"><svg class="fmd-ico"><use href="#i-coins"/></svg>Cedolini</a>
+            <a class="fmd-btn-template" href="{% url 'anagrafica:ratei_list' %}"><svg class="fmd-ico"><use href="#i-calendar"/></svg>Ferie e permessi</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="fmd-kpi fmd-kpi-auto" aria-label="Anzianità in sintesi">
+      {% for k in kpi %}
+        {% include "anagrafica/components/_kpi_tile.html" with tono=k.tono icona=k.icona valore=k.valore label=k.label sub=k.sub url=k.url title=k.title %}
+      {% endfor %}
+    </section>
+  </div>
+
+  <form method="get" id="az-filter-form" class="az-filter-bar">
+    <div>
+      <label class="az-filter-label" for="az-anno">Anno</label>
+      <select name="anno" id="az-anno" class="az-input">
+        {% for y in anni %}<option value="{{ y }}" {% if y == anno %}selected{% endif %}>{{ y }}</option>{% endfor %}
+        {% if anno not in anni %}<option value="{{ anno }}" selected>{{ anno }}</option>{% endif %}
+      </select>
+    </div>
+    <div>
+      <label class="az-filter-label" for="az-cat">Qualifica</label>
+      <select name="categoria" id="az-cat" class="az-input">
+        <option value="">— Tutte —</option>
+        {% for val, label in categorie %}<option value="{{ val }}" {% if filtri.categoria == val %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+    </div>
+    <div>
+      <label class="az-filter-label" for="az-q">Dipendente</label>
+      <input type="search" name="q" id="az-q" class="az-input" style="min-width:200px;" value="{{ filtri.q }}" placeholder="Cognome o nome…">
+    </div>
+    <label class="az-check"><input type="checkbox" name="solo_anno" value="1" {% if filtri.solo_anno %}checked{% endif %}> Solo con traguardo nell'anno</label>
+    <label class="az-check"><input type="checkbox" name="cessati" value="1" {% if filtri.cessati %}checked{% endif %}> Mostra cessati</label>
+    <div style="display:flex;gap:6px;align-items:center;">
+      <button type="submit" class="az-btn az-btn-primary">Filtra</button>
+      {% include "anagrafica/partials/_export_buttons.html" with export_key="anzianita_servizio" %}
+      {% if filtri_attivi %}<a href="{% url 'anagrafica:anzianita_servizio' %}" class="az-btn az-btn-ghost">✕ Reset</a>{% endif %}
+    </div>
+  </form>
+
+  <div class="az-card" id="az-tabella">
+    {% if righe %}
+    <div class="az-legenda">
+      <span><i class="az-anno"></i>traguardo nel {{ anno }}</span>
+      <span><i style="background:#e2e8f0"></i>anno in grigio = traguardo già passato</span>
+      <span><span class="az-badge" style="margin:0">!</span> data diversa da quella della scheda o contratti esclusi prima (tirocinio, somministrazione…): passa sopra per i dettagli</span>
+    </div>
+    <div style="overflow-x:auto;">
+      <table class="az-table">
+        <thead>
+          <tr>
+            <th>Cognome</th>
+            <th>Nome</th>
+            <th>Qualifica</th>
+            <th>Prima assunzione</th>
+            <th title="Anni compiuti al 31/12/{{ anno }} (per i cessati, alla cessazione)">Anni al {{ anno }}</th>
+            {% for t in traguardi %}
+            <th class="az-tg">{{ t.titolo }} anno<small>{% if t.premio %}€ {{ t.premio }} · impiegati{% else %}{{ t.nota }} · tutti{% endif %}</small></th>
+            {% endfor %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in righe %}
+          <tr class="az-tr{% if r.cessato %} az-cessato{% endif %}">
+            <td><a href="{% url 'anagrafica:dipendente_detail' r.legacy_id %}" style="color:#1f87cd;text-decoration:none;font-weight:600;">{{ r.cognome }}</a></td>
+            <td>{{ r.nome }}</td>
+            <td>{{ r.anz.qualifica|default:"—" }}</td>
+            <td>
+              {{ r.anz.data_inizio|date:"d/m/Y"|default:"—" }}
+              {% if r.anz.diversa_da_scheda or r.anz.esclusi %}<span class="az-badge" title="{% if r.anz.diversa_da_scheda %}Scheda: prima assunzione {{ r.anz.data_scheda|date:'d/m/Y' }}. {% endif %}{% if r.anz.fonte == 'scheda' %}Data presa dalla scheda (storico contratti incompleto). {% else %}Data dal primo contratto dello storico. {% endif %}{% for m, d in r.anz.esclusi %}Escluso: {{ m }} dal {{ d|date:'d/m/Y' }}. {% endfor %}">!</span>{% endif %}
+              {% if r.cessato %}<span class="az-badge" style="background:#f1f5f9;color:#64748b;">cessato {{ r.cessato|date:"d/m/Y" }}</span>{% endif %}
+            </td>
+            <td class="az-num">{{ r.anni_servizio|default_if_none:"—" }}</td>
+            {% for c in r.celle %}
+            <td class="az-num{% if c.stato == 'anno' %} az-anno{% elif c.stato == 'passato' %} az-passato{% endif %}">{% if c.anno %}{{ c.anno }}{% else %}<span class="az-na">—</span>{% endif %}</td>
+            {% endfor %}
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="az-empty">Nessun dipendente{% if filtri_attivi %} con i filtri selezionati{% endif %}.</div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
