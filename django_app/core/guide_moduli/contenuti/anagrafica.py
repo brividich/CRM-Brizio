@@ -2711,6 +2711,15 @@ GUIDA = {
     ],
     "problemi": [
         {
+            "sintomo": "Ho registrato un completamento senza sessione sulla persona sbagliata",
+            "perche": "con «Registra completamento senza sessione» il completamento non ha un'edizione, quindi non "
+                      "compare tra gli iscritti di nessuna sessione.",
+            "fare": [
+                "Apri il corso: nella tabella delle persone premi «Annulla compl.» sulla riga sbagliata e scrivi il motivo.",
+                "Poi registra il completamento sulla persona giusta con «Registra completamento senza sessione».",
+            ],
+        },
+        {
             "sintomo": "Trascinando una mail da Outlook nel riquadro «Documenti e mail» non succede nulla",
             "perche": "alcune versioni di Outlook (il nuovo Outlook, Outlook sul web) non passano la mail al browser "
                       "come file.",

@@ -447,6 +447,20 @@
           </td>
           <td class="nowrap">
             <a class="hr-btn hr-btn-sm" href="{% url 'anagrafica:dipendente_detail' d.legacy_id %}">Scheda</a>
+            {% if is_editor and d.record_diretto_id %}
+              <details style="display:inline-block;">
+                <summary class="hr-btn hr-btn-sm hr-btn-danger" style="list-style:none;cursor:pointer;"
+                         title="Completamento registrato senza sessione: annullalo indicando il motivo (non si cancella)">Annulla compl.</summary>
+                <form method="post" action="{% url 'anagrafica:formazione_record_annulla' d.record_diretto_id %}"
+                      style="display:flex;gap:6px;margin-top:6px;">
+                  {% csrf_token %}
+                  <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                  <input type="text" name="motivo" required maxlength="500" class="fm-input"
+                         placeholder="Motivo dell'annullamento" aria-label="Motivo dell'annullamento">
+                  <button type="submit" class="hr-btn hr-btn-sm hr-btn-danger">Conferma</button>
+                </form>
+              </details>
+            {% endif %}
           </td>
         </tr>
         {% endfor %}
