@@ -92,7 +92,8 @@ GUIDA = {
                       "come testo in un cerchio del PDF si mettono da soli; gli altri li mette chi gestisce le quote CMM "
                       "(«Da posizionare» → «Dov'è il N?» → clic) e l'AI interna rilegge il numero nel punto: se legge altro "
                       "chiede conferma sul ritaglio, se non risponde resta «da verificare». Gli altri vedono il disegno solo "
-                      "quando ogni numero è sistemato o segnato «non è sul disegno»."),
+                      "quando ogni numero è sistemato o segnato «non è sul disegno». Sulle scansioni l'AI cerca i ballon in "
+                      "background e propone i punti in arancione; il clic resta della persona."),
                 ("p", "Filtri anche per misure (ultima per S/N o tutte), report scelti a mano ed esclusi. Quote in deriva "
                       "(retta sugli ultimi 20 pezzi, stima dei pezzi al limite), segnali di controllo (oltre 3σ, 9 dallo stesso "
                       "lato, 6 in salita/discesa), eventi (cambio revisione, note), bandierine delle anomalie, quote unite fra "
@@ -175,6 +176,7 @@ GUIDA = {
                       "CMM»), oppure nella cartella del P/N fra i disegni non c'è un PDF in una sottocartella con BALLON nel "
                       "nome, oppure l'utente del portale non legge la cartella dei disegni.",
             "fare": ["Chi gestisce le quote CMM: scheda «Disegno» › «Da posizionare» e completa i numeri.",
+                     "Scansione con «Ricerca dell'AI ferma»: controlla il server AI (o che sul server sia installato OpenCV) e premi «Cerca i ballon con l'AI».",
                      "Metti il ballonato in <P/N>\\BALLONATI e premi «Rileggi il disegno».",
                      "Un numero rimasto «da verificare»: «Riverifica con l'AI» quando il server AI risponde."],
         },

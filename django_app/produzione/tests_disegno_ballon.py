@@ -173,6 +173,93 @@ class VisibilitaTests(DisegnoBase):
 
 
 
+def _scansione(percorso: str) -> None:
+    """Scansione inventata (solo immagine, A4 orizzontale): ballon «12» e «14» come anelli a mano, una linea e un
+    rettangolo che non sono ballon."""
+    import io
+
+    import fitz
+    from PIL import Image, ImageDraw, ImageFont
+
+    k = 200 / 72
+    im = Image.new("L", (int(600 * k), int(400 * k)), 255)
+    d = ImageDraw.Draw(im)
+    font = ImageFont.load_default(int(9 * k))
+    for (x, y), testo in (((100, 100), "12"), ((400, 300), "14")):
+        r = 12 * k
+        d.ellipse([x * k - r, y * k - r, x * k + r, y * k + r], outline=0, width=4)
+        d.text((x * k, y * k), testo, fill=0, font=font, anchor="mm")
+    d.line([20 * k, 200 * k, 580 * k, 200 * k], fill=0, width=3)
+    d.rectangle([250 * k, 60 * k, 330 * k, 120 * k], outline=0, width=3)
+    b = io.BytesIO()
+    im.save(b, "PNG")
+    doc = fitz.open()
+    doc.new_page(width=600, height=400).insert_image(fitz.Rect(0, 0, 600, 400), stream=b.getvalue())
+    doc.save(percorso)
+
+
+class ScansioneTests(DisegnoBase):
+    """Scansione: OpenCV trova i cerchi, l'AI (finta) legge il numero, restano solo proposte."""
+
+    def setUp(self):
+        super().setUp()
+        self.file = os.path.join(self.radice, PN, "BALLONATI", "BALLONATO PN-ALFA-1.pdf")
+        _scansione(self.file)
+        self.coda = mock.patch("django_q.tasks.async_task")
+        self.accodati = self.coda.start()
+        self.addCleanup(self.coda.stop)
+
+    def test_cerchi_trovati_sulla_scansione(self):
+        import fitz
+
+        with fitz.open(self.file) as doc:
+            c = db.cerchi_scansione(doc)
+        punti = sorted((round(x), round(y)) for _p, x, y, _r in c)
+        self.assertEqual(len(c), 2, punti)
+        self.assertTrue(all(abs(x - ax) <= 3 and abs(y - ay) <= 3 for (x, y), (ax, ay) in zip(punti, [(100, 100), (400, 300)])), punti)
+
+    def test_ricerca_in_background_e_proposte(self):
+        d = db.leggi(PN)
+        self.assertEqual((d.tipo, d.ricerca_stato), ("immagine", "coda"))
+        self.assertEqual(self.accodati.call_args[0][:2], ("produzione.tasks.run_cerca_ballon", PN))
+        self.assertFalse(PosizioneBallon.objects.filter(disegno=d).exists())        # una scansione non mette niente da sola
+        letture = iter(["012", "Il numero è 99"])
+        with mock.patch.object(db, "leggi_ai", side_effect=lambda png: next(letture)):
+            esito = db.cerca_passo(PN)
+        self.assertEqual((esito["stato"], esito["letti"], esito["proposte"]), ("fatta", 2, 1))
+        d.refresh_from_db()
+        self.assertEqual(db.proposte(d, "12"), [[0, d.ricerca_candidati[0][1], d.ricerca_candidati[0][2]]])
+        self.assertEqual(db.proposte(d, "99"), [])                                   # risposta che non è solo un numero
+        self.assertFalse(PosizioneBallon.objects.filter(disegno=d).exists())        # proposte, mai posizioni
+        st = self.client.get(reverse("produzione:api_disegno"), {"pn": PN}).json()["ricerca"]
+        self.assertEqual((st["stato"], st["proposte"]), ("fatta", 1))
+
+    def test_ai_che_non_risponde_ferma_la_ricerca(self):
+        db.leggi(PN)
+        with mock.patch.object(db, "leggi_ai", side_effect=db.AINonDisponibile("spenta")):
+            self.assertEqual(db.cerca_passo(PN)["stato"], "errore")
+        self.assertIn("non risponde", DisegnoBallonato.objects.get(pn=PN).ricerca_errore)
+
+    def test_passo_a_tempo_riaccoda_il_seguito(self):
+        db.leggi(PN)
+        with mock.patch.object(db, "leggi_ai", return_value="NO"):
+            esito = db.cerca_passo(PN, secondi=0)
+        self.assertEqual((esito["stato"], esito["letti"]), ("corso", 0))
+        self.assertEqual(self.accodati.call_count, 2)
+
+    def test_file_nuovo_azzera_le_proposte(self):
+        d = db.leggi(PN)
+        with mock.patch.object(db, "leggi_ai", return_value="12"):
+            db.cerca_passo(PN)
+        os.utime(self.file, (1, 1))
+        d = db.leggi(PN)
+        self.assertEqual((d.ricerca_stato, d.ricerca_proposte), ("coda", []))
+
+    def test_pulsante_cerca(self):
+        db.leggi(PN)
+        self.assertEqual(self.azione(azione="cerca").json()["esito"], "in coda")
+
+
 class PaginaTests(QuoteBase):
     def test_scheda_nella_pagina_analisi(self):
         self.report("SN1", [("12,00 D10", 10.0, 10.0, 0.02, -0.02)])

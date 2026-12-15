@@ -201,6 +201,12 @@ SEZIONI: list[dict] = [
                   "sistemato chi non prepara vede solo «Disegno da preparare: X di Y». Ogni posizione resta con chi l'ha "
                   "messa e quando; se nella cartella arriva un ballonato nuovo («Rileggi il disegno») le posizioni a mano "
                   "di prima si disattivano. In caso di dubbio fa fede il disegno originale."),
+            ("p", "Disegni scansionati: alla prima apertura l'AI interna cerca i ballon in background (qualche minuto per "
+                  "foglio; la scheda dice «L'AI sta cercando i ballon: X di Y cerchi letti»). Trova i cerchi sull'immagine e "
+                  "legge il numero dentro ciascuno con la stessa domanda del controllo del clic: in «Dov'è il N?» i cerchi "
+                  "arancioni sono i punti dove ha letto N. Sono solo proposte: il punto lo conferma chi prepara, col clic. "
+                  "«Cerca i ballon con l'AI» rifà la ricerca; un ballonato nuovo nella cartella la rifà da sé. Non tutti i "
+                  "ballon vengono trovati (cerchi attaccati alle linee, ballon vicinissimi): quelli si cercano a occhio."),
             ("p", "Tolleranza usata: per le quote con nominale 0 e solo limite superiore (planarità, rotondità, "
                   "posizione, concentricità…) conta da 0 al limite, e il Cpk è (limite − media) / 3σ; per le altre conta "
                   "dal centro della zona di tolleranza. Una quota è il nome scritto nel report col suo nominale: se il "
