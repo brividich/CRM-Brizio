@@ -38,6 +38,9 @@ DPI_PAGINA = 110                # immagine della pagina nel browser
 DPI_RITAGLIO = 300              # ritaglio letto dall'AI
 LATO_RITAGLIO = 26              # mezzo lato del ritaglio in punti (circa 9 mm)
 TIMEOUT_AI = 60
+DPI_RICERCA = 200               # immagine su cui si cercano i cerchi delle scansioni
+SECONDI_PASSO = 600             # un passo della ricerca in background (il cluster ridà i lavori dopo 1000 s)
+_BLOCCO_RICERCA = "produzione_disegno_ricerca:{}"
 PROMPT_AI = ("Nell'immagine c'è un ritaglio di un disegno tecnico. Al centro dovrebbe esserci un ballon: un numero "
              "scritto dentro un cerchio (a volte con una lettera, es. 142A). Rispondi SOLO con quel numero. "
              "Se al centro non c'è un numero dentro un cerchio rispondi NO.")
@@ -228,6 +231,9 @@ def leggi(pn: str, utente=None):
     with transaction.atomic():
         d.percorso, d.modificato_il, d.pagine, d.errore, d.letto_il = percorso, modificato, pagine, "", timezone.now()
         d.tipo = DisegnoBallonato.Tipo.TESTO if ha_testo else DisegnoBallonato.Tipo.IMMAGINE
+        if cambiato:                    # altra revisione: le proposte di prima non valgono più
+            d.ricerca_stato, d.ricerca_candidati, d.ricerca_letti, d.ricerca_proposte = "", [], 0, []
+            d.ricerca_errore, d.ricerca_il = "", None
         d.save()
         attive = PosizioneBallon.objects.filter(disegno=d, attiva=True)
         if cambiato:
@@ -240,6 +246,8 @@ def leggi(pn: str, utente=None):
                 p, x, y, r = dove[0]
                 PosizioneBallon.objects.create(disegno=d, numero=n, pagina=p, x=x, y=y, raggio=r,
                                                fonte=PosizioneBallon.Fonte.PDF, creata_da=utente)
+    if d.tipo == DisegnoBallonato.Tipo.IMMAGINE and not d.ricerca_stato:
+        accoda_ricerca(d)
     return d
 
 
@@ -248,7 +256,11 @@ def proposte(d, numero: str) -> list[list[float]]:
     Non sono dati: diventano una posizione solo con il clic e il controllo."""
     import fitz
 
-    if not d.percorso or d.tipo != d.Tipo.TESTO:
+    if not d.percorso:
+        return []
+    if d.tipo == d.Tipo.IMMAGINE:          # scansione: dove l'AI ha letto quel numero dentro un cerchio
+        return [[p[0], p[1], p[2]] for p in (d.ricerca_proposte or []) if p[3] == numero][:20]
+    if d.tipo != d.Tipo.TESTO:
         return []
     out = []
     try:
@@ -279,6 +291,133 @@ def ritaglio(d, pagina: int, x: float, y: float, lato: float = LATO_RITAGLIO) ->
         pg = doc[pagina]
         clip = fitz.Rect(x - lato, y - lato, x + lato, y + lato) & pg.rect
         return pg.get_pixmap(dpi=DPI_RITAGLIO, clip=clip).tobytes("png")
+
+
+# ── ricerca dei ballon sulle scansioni ────────────────────────────────────────────────────────────────────
+
+def cerchi_scansione(doc) -> list[list[float]]:
+    """Candidati ballon su un PDF senza testo: segni chiusi circa rotondi o ovali di 4-16 mm con dentro un po'
+    d'inchiostro, più i cerchi attaccati a linee di richiamo (Hough con verifica dell'anello). Coordinate in punti
+    della pagina già ruotata. Sono solo candidati: il numero lo legge l'AI, la posizione la conferma una persona."""
+    import math
+
+    import cv2
+    import fitz
+    import numpy as np
+
+    mm = DPI_RICERCA / 25.4
+    ang = np.linspace(0, 2 * np.pi, 90, endpoint=False)
+    out: list[list[float]] = []
+    for ip, pg in enumerate(doc):
+        pix = pg.get_pixmap(dpi=DPI_RICERCA, colorspace=fitz.csGRAY)
+        g = np.frombuffer(pix.samples, np.uint8).reshape(pix.height, pix.width)
+        b = cv2.adaptiveThreshold(g, 255, cv2.ADAPTIVE_THRESH_MEAN_C, cv2.THRESH_BINARY_INV, 31, 15)
+        b = cv2.morphologyEx(b, cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8))
+        pagina: list[list[float]] = []
+
+        def aggiungi(x, y, r):
+            X, Y = round(float(x) * 72 / DPI_RICERCA, 1), round(float(y) * 72 / DPI_RICERCA, 1)
+            if not any(math.hypot(c[1] - X, c[2] - Y) < 6 for c in pagina):
+                pagina.append([ip, X, Y, round(float(r) * 72 / DPI_RICERCA, 1)])
+
+        contorni, gerarchia = cv2.findContours(b, cv2.RETR_CCOMP, cv2.CHAIN_APPROX_NONE)
+        for i, c in enumerate(contorni):
+            if gerarchia[0][i][3] >= 0:
+                continue
+            x, y, w, h = cv2.boundingRect(c)
+            if not (4 * mm <= w <= 16 * mm and 4 * mm <= h <= 11 * mm and 0.75 <= w / h <= 2.3):
+                continue
+            area, per = cv2.contourArea(c), cv2.arcLength(c, True)
+            tondo = 4 * math.pi * area / (per * per) if per else 0
+            inchiostro = b[y:y + h, x:x + w].mean() / 255
+            if area / (w * h) >= 0.68 and tondo >= 0.70 and 0.12 <= inchiostro <= 0.55:
+                aggiungi(x + w / 2, y + h / 2, max(w, h) / 2)
+        bd = cv2.dilate(b, np.ones((5, 5), np.uint8))
+        hc = cv2.HoughCircles(cv2.GaussianBlur(g, (5, 5), 1.2), cv2.HOUGH_GRADIENT, dp=1.5, minDist=int(4 * mm),
+                              param1=100, param2=30, minRadius=int(2 * mm), maxRadius=int(5.5 * mm))
+        for x, y, r in (hc[0] if hc is not None else []):
+            px = lambda k: np.clip((x + k * r * np.cos(ang)).astype(int), 0, b.shape[1] - 1)
+            py = lambda k: np.clip((y + k * r * np.sin(ang)).astype(int), 0, b.shape[0] - 1)
+            anello = (bd[py(1), px(1)] > 0).mean()
+            fuori = b[py(1.35), px(1.35)].mean() / 255
+            k = int(r * 0.55)
+            dentro = b[max(0, int(y) - k):int(y) + k, max(0, int(x) - k):int(x) + k]
+            inchiostro = dentro.mean() / 255 if dentro.size else 0
+            if anello >= 0.80 and 0.08 <= inchiostro <= 0.55 and fuori <= 0.5:
+                aggiungi(x, y, r)
+        out += pagina
+    return out
+
+
+def accoda_ricerca(d, subito: bool = False) -> bool:
+    """Accoda la ricerca dei ballon di una scansione (una volta sola per file); ``False`` se non serve o è in corso."""
+    from django_q.tasks import async_task
+
+    if not d.percorso or d.tipo != d.Tipo.IMMAGINE or not modello_ai():
+        return False
+    if d.ricerca_stato in ("coda", "corso") and not subito:
+        return False
+    if subito or d.ricerca_stato in ("fatta", "errore"):
+        d.ricerca_candidati, d.ricerca_letti, d.ricerca_proposte, d.ricerca_il = [], 0, [], None
+    d.ricerca_stato, d.ricerca_errore = "coda", ""
+    d.save(update_fields=["ricerca_stato", "ricerca_errore", "ricerca_candidati", "ricerca_letti", "ricerca_proposte", "ricerca_il"])
+    async_task("produzione.tasks.run_cerca_ballon", d.pn, q_options={"timeout": SECONDI_PASSO + 300})
+    return True
+
+
+def cerca_passo(pn: str, secondi: int = SECONDI_PASSO) -> dict:
+    """Un passo della ricerca: al primo trova i cerchi, poi legge con l'AI i candidati per ``secondi`` e salva;
+    se ne restano accoda il passo dopo. Le letture usano lo stesso ritaglio e la stessa domanda del controllo del
+    clic, e contano solo se sono esattamente un numero."""
+    import time
+
+    import fitz
+    from django_q.tasks import async_task
+
+    from .models import DisegnoBallonato
+
+    if not cache.add(_BLOCCO_RICERCA.format(pn), 1, secondi + 300):
+        return {"saltato": "ricerca già in corso"}
+    try:
+        d = DisegnoBallonato.objects.filter(pn=pn).first()
+        if not d or not d.percorso or d.tipo != d.Tipo.IMMAGINE or d.ricerca_stato not in ("coda", "corso"):
+            return {"saltato": "niente da cercare"}
+        fine = time.monotonic() + secondi
+        try:
+            with fitz.open(d.percorso) as doc:
+                if d.ricerca_stato == "coda":
+                    d.ricerca_candidati, d.ricerca_letti, d.ricerca_proposte = cerchi_scansione(doc), 0, []
+                    d.ricerca_stato = "corso"
+                    d.save(update_fields=["ricerca_candidati", "ricerca_letti", "ricerca_proposte", "ricerca_stato"])
+                cand, prop = d.ricerca_candidati, list(d.ricerca_proposte)
+                while d.ricerca_letti < len(cand) and time.monotonic() < fine:
+                    p, x, y, _r = cand[d.ricerca_letti]
+                    pg = doc[int(p)]
+                    clip = fitz.Rect(x - LATO_RITAGLIO, y - LATO_RITAGLIO, x + LATO_RITAGLIO, y + LATO_RITAGLIO) & pg.rect
+                    n = normalizza_numero(leggi_ai(pg.get_pixmap(dpi=DPI_RITAGLIO, clip=clip).tobytes("png")))
+                    if n:
+                        prop.append([int(p), x, y, n])
+                    d.ricerca_letti += 1
+                    if d.ricerca_letti % 10 == 0:
+                        d.ricerca_proposte = prop
+                        d.save(update_fields=["ricerca_letti", "ricerca_proposte"])
+        except ImportError:
+            d.ricerca_stato, d.ricerca_errore = "errore", "Sul server manca OpenCV (opencv-python-headless)."
+        except AINonDisponibile as exc:
+            d.ricerca_stato, d.ricerca_errore = "errore", f"L'AI interna non risponde: {exc}"[:300]
+        except Exception as exc:  # file sparito, PDF rotto: la ricerca si ferma, la pagina lo dice
+            logger.warning("Ricerca ballon %s interrotta: %s", pn, exc)
+            d.ricerca_stato, d.ricerca_errore = "errore", f"Ricerca interrotta: {exc}"[:300]
+        else:
+            d.ricerca_proposte = prop
+            if d.ricerca_letti >= len(cand):
+                d.ricerca_stato, d.ricerca_il = "fatta", timezone.now()
+        d.save(update_fields=["ricerca_stato", "ricerca_errore", "ricerca_letti", "ricerca_proposte", "ricerca_il"])
+    finally:
+        cache.delete(_BLOCCO_RICERCA.format(pn))
+    if d.ricerca_stato == "corso":
+        async_task("produzione.tasks.run_cerca_ballon", pn, q_options={"timeout": SECONDI_PASSO + 300})
+    return {"stato": d.ricerca_stato, "letti": d.ricerca_letti, "candidati": len(d.ricerca_candidati), "proposte": len(d.ricerca_proposte)}
 
 
 # ── AI interna ────────────────────────────────────────────────────────────────────────────────────────────
@@ -336,6 +475,12 @@ def stato(pn: str) -> dict:
         "letto_il": timezone.localtime(d.letto_il).strftime("%d/%m/%Y %H:%M") if d and d.letto_il else "",
         "numeri": righe, "fatti": fatti, "totale": len(righe), "completo": bool(righe) and fatti == len(righe),
         "ai": bool(modello_ai() and getattr(settings, "OLLAMA_BASE_URL", "")),
+        "ricerca": {
+            "stato": d.ricerca_stato if d else "", "letti": d.ricerca_letti if d else 0,
+            "candidati": len(d.ricerca_candidati) if d else 0, "errore": d.ricerca_errore if d else "",
+            "proposte": len({p[3] for p in d.ricerca_proposte if p[3] in numeri}) if d else 0,
+            "il": timezone.localtime(d.ricerca_il).strftime("%d/%m/%Y %H:%M") if d and d.ricerca_il else "",
+        },
     }
 
 

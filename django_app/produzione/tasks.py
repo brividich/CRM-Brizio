@@ -100,3 +100,11 @@ def accoda_lettura_pn(pn: str) -> bool:
         return False
     async_task("produzione.tasks.run_leggi_pn", pn, q_options={"timeout": TIMEOUT})
     return True
+
+
+def run_cerca_ballon(pn: str):
+    """Ricerca dei ballon su una scansione, a passi: ogni passo resta sotto i 1000 s del «retry» del cluster e
+    accoda il successivo finché non ha letto tutti i candidati."""
+    from . import disegni_ballon
+
+    return disegni_ballon.cerca_passo(pn)
