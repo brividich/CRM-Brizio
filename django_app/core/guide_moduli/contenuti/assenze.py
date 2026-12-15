@@ -401,7 +401,7 @@ GUIDA = {
             "sintomo": "Non riesco a cambiare il capo reparto nella richiesta",
             "perche": "in Impostazioni → «Cambio capo reparto» c'è un elenco di persone abilitate e tu non ci sei.",
             "fare": [
-                "Invia la richiesta al capo assegnato: passa al suo superiore solo se il capo è assente in tutti i giorni richiesti. Un permesso ripetuto ha un solo approvatore per tutti i giorni.",
+                "Invia la richiesta al capo assegnato, anche se in quei giorni è assente: non passa al suo superiore. Un permesso ripetuto ha un solo approvatore per tutti i giorni.",
                 "Chi amministra il modulo può aggiungerti in Impostazioni → «Cambio capo reparto» (serve un utente collegato all'anagrafica).",
             ],
         },

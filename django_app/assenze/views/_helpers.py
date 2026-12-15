@@ -3668,23 +3668,16 @@ def _effective_capo_option(
 ) -> tuple[str, bool]:
     """Caporeparto autoritativo per la richiesta: ``(option, escalated)``.
 
-    Risolve il caporeparto ASSEGNATO al dipendente e, **se e solo se** quel
-    caporeparto risulta assente (assenza approvata) in TUTTI i giorni della
-    richiesta (``request_days``, o il solo ``request_day``), lo sostituisce col
-    superiore: se il capo c'è anche un solo giorno, approva lui. Fail-safe: in
-    caso di dubbio ritorna il caporeparto assegnato senza escalation.
+    È sempre il caporeparto ASSEGNATO al dipendente, anche se in quei giorni è
+    assente: dal 15/12/2026 la richiesta non passa più al superiore (deciso
+    dall'utente: la mail deve arrivare al caporeparto). ``escalated`` resta
+    nella firma per compatibilità ed è sempre ``False``; ``request_day`` e
+    ``request_days`` non cambiano più l'approvatore.
     """
-    giorni = [g for g in (request_days or [request_day]) if g is not None]
     base = _resolve_default_capo_for_user(
         name=name, email=email, username=username, capi=capi, legacy_user_id=legacy_user_id,
     )
-    if not base:
-        return "", False
-    capo = _find_capo_dict_for_option(base, capi)
-    if capo is None or not giorni or not all(_capo_absent_on(capo, g) for g in giorni):
-        return base, False
-    sup = _superior_capo_option(_as_int(capo.get("AnagraficaLegacyId")), capi)
-    return (sup, True) if sup else (base, False)
+    return (base or ""), False
 
 
 def _load_motivazioni_local(limit: int = 30) -> list[str]:
