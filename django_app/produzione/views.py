@@ -27,7 +27,7 @@ from tasks.tech_paths import normalizza_percorso
 
 from . import articoli
 from . import guida as guida_mod
-from . import nuovo_op, segnalazioni, services
+from . import disegni_ballon, nuovo_op, segnalazioni, services
 from . import report_cmm_indice as cmm
 from . import report_cmm_pagine as pagine_cmm
 from .acl_bootstrap import PERM_ARTICOLI, PERM_DOCUMENTI, PERM_IMPOSTAZIONI, PERM_QUOTE, PERM_VIEW
@@ -253,6 +253,7 @@ def pn_quote(request):
     return render(request, "produzione/quote.html", _ctx(
         request, "pn", pn=pn, programmi=programmi, prog=prog, stato=stato, url_smo_nuova=_url_smo_nuova(request),
         cartella=CartellaReportCMM.objects.filter(pn=pn).order_by("-letta_il").first(), attivo=cmm.attivo(),
+        disegni_attivi=disegni_ballon.attivo(),
     ))
 
 
@@ -992,3 +993,131 @@ def pezzo(request):
         request, "pn", op=op, url_anomalia=url_anomalia, url_pn=services.url_pn(pn),
         query_base=urlencode({"pn": pn, "sn": dati["sn"]}), ids_confronto="&".join(f"r={c.pk}" for c in dati["colonne"][-6:]),
         **dati))
+
+
+# ── Disegno ballonato (anteprima): scheda «Disegno» di Analisi quote ─────────────────────────────────────────
+
+def _disegno_o_errore(request, pn: str):
+    from . import disegni_ballon as db
+    from .models import DisegnoBallonato
+
+    if not db.attivo():
+        return None, _json_err("La cartella dei disegni non è impostata (PRODUZIONE_DISEGNI_ROOT).", 404)
+    d = DisegnoBallonato.objects.filter(pn=pn).first()
+    if d is None or not d.letto_il:
+        d = db.leggi(pn, request.user)
+    return d, None
+
+
+@require_GET
+def api_disegno(request):
+    """Stato del disegno ballonato del P/N: pagine, numeri CMM richiesti e posizioni. Risponde sempre in JSON.
+
+    Chi non prepara i disegni vede le pagine solo quando ogni numero è sistemato (niente disegni a metà)."""
+    from tasks.identity import normalize_part_number
+
+    from . import disegni_ballon as db
+
+    if not request.user.is_authenticated:
+        return _json_err("Autenticazione richiesta.", 401)
+    pn = normalize_part_number(request.GET.get("pn") or "")
+    if not pn:
+        return _json_err("Serve il P/N.")
+    d, err = _disegno_o_errore(request, pn)
+    if err:
+        return err
+    puo = request_has_permission_code(request, PERM_QUOTE)
+    numero = db.normalizza_numero(request.GET.get("proposte") or "")
+    if numero:
+        return JsonResponse({"ok": True, "proposte": db.proposte(d, numero) if puo else []})
+    st = db.stato(pn)
+    st["puo_preparare"] = puo
+    if not st["completo"] and not puo:
+        st["pagine"] = []
+        for r in st["numeri"]:
+            r["pos"] = None
+    return JsonResponse(st)
+
+
+@require_GET
+def api_disegno_pagina(request):
+    """Immagine PNG di una pagina del disegno ballonato (dalla share, mai salvata altrove)."""
+    from tasks.identity import normalize_part_number
+
+    from . import disegni_ballon as db
+
+    if not request.user.is_authenticated:
+        return _json_err("Autenticazione richiesta.", 401)
+    pn = normalize_part_number(request.GET.get("pn") or "")
+    d, err = _disegno_o_errore(request, pn)
+    if err:
+        return err
+    try:
+        pagina = int(request.GET.get("p") or 0)
+    except ValueError:
+        return _json_err("Pagina non valida.")
+    if not d.percorso or not 0 <= pagina < len(d.pagine):
+        return _json_err("Pagina non trovata.", 404)
+    if not request_has_permission_code(request, PERM_QUOTE) and not db.stato(pn)["completo"]:
+        return _json_err("Il disegno è ancora da preparare.", 403)
+    try:
+        png = db.immagine_pagina(d, pagina)
+    except Exception as exc:
+        logger.warning("Disegno %s pagina %s non leggibile: %s", pn, pagina, exc)
+        return _json_err("Il disegno non si legge dalla cartella dei disegni.", 502)
+    risposta = HttpResponse(png, content_type="image/png")
+    risposta["Cache-Control"] = "private, max-age=600"
+    return risposta
+
+
+@require_POST
+def api_disegno_azione(request):
+    """Chi gestisce le quote CMM prepara il disegno: mette, segna «non è sul disegno», toglie, rilegge, riverifica."""
+    from tasks.identity import normalize_part_number
+
+    from . import disegni_ballon as db
+
+    if not request.user.is_authenticated:
+        return _json_err("Autenticazione richiesta.", 401)
+    if not request_has_permission_code(request, PERM_QUOTE):
+        return _json_err("Serve il permesso «Gestire le quote CMM».", 403)
+    corpo = _json_corpo(request)
+    pn = normalize_part_number(corpo.get("pn") or "")
+    azione = str(corpo.get("azione") or "")
+    if not pn:
+        return _json_err("Serve il P/N.")
+    d, err = _disegno_o_errore(request, pn)
+    if err:
+        return err
+    if azione == "rileggi":
+        d = db.leggi(pn, request.user)
+        log_action(request, "produzione_disegno_rileggi", "produzione", {"pn": pn, "file": os.path.basename(d.percorso)})
+        return JsonResponse({"ok": True, "esito": "letto", "errore": d.errore})
+    if azione == "riverifica":
+        esito = db.riverifica(d, request.user)
+        log_action(request, "produzione_disegno_riverifica", "produzione", {"pn": pn, **esito})
+        return JsonResponse({"ok": True, "esito": "riverificato", **esito})
+    numero = db.normalizza_numero(str(corpo.get("numero") or ""))
+    if not numero or numero not in db.numeri_cmm(pn):
+        return _json_err("Il numero non è fra quelli delle quote CMM in uso di questo P/N.")
+    if not d.percorso:
+        return _json_err(d.errore or "Disegno non trovato.", 404)
+    if azione == "metti":
+        try:
+            esito = db.metti(d, numero, int(corpo.get("pagina") or 0), float(corpo.get("x")), float(corpo.get("y")),
+                             request.user, conferma_diversa=bool(corpo.get("conferma")))
+        except (TypeError, ValueError) as exc:
+            return _json_err(str(exc) or "Punto non valido.")
+        if esito["esito"] != "chiedi":
+            log_action(request, "produzione_disegno_ballon", "produzione",
+                       {"pn": pn, "numero": numero, "pagina": corpo.get("pagina"), "esito": esito["esito"], "lettura_ai": esito["lettura_ai"]})
+        return JsonResponse({"ok": True, **esito})
+    if azione == "assente":
+        db.non_sul_disegno(d, numero, request.user)
+        log_action(request, "produzione_disegno_ballon", "produzione", {"pn": pn, "numero": numero, "esito": "non sul disegno"})
+        return JsonResponse({"ok": True, "esito": "assente"})
+    if azione == "togli":
+        db.togli(d, numero, request.user)
+        log_action(request, "produzione_disegno_ballon", "produzione", {"pn": pn, "numero": numero, "esito": "tolto"})
+        return JsonResponse({"ok": True, "esito": "tolto"})
+    return _json_err("Azione sconosciuta.")

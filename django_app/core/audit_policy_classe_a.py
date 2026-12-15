@@ -23,7 +23,7 @@ BUSINESS_FULL_MODELS: frozenset[str] = frozenset({
     "security.allegatodestino",  # prova allegata alla dismissione (certificato, formulario RAEE) con impronta SHA-256
     # produzione (5)
     "produzione.aliasquotacmm", "produzione.documentoop", "produzione.impostazioniquotecmm",
-    "produzione.notaquotacmm", "produzione.tipodocumento",
+    "produzione.notaquotacmm", "produzione.tipodocumento", "produzione.disegnoballonato", "produzione.posizioneballon",
     # registro_log (14)
     "registro_log.amministratoresistema", "registro_log.apparatoinfra", "registro_log.eventoregistro",
     "registro_log.fontelog", "registro_log.impostazioni", "registro_log.indagine", "registro_log.interruzione",

@@ -59,6 +59,7 @@
     <button type="button" role="tab" data-tab="mappa">Mappa</button>
     <button type="button" role="tab" data-tab="confronto">Confronto <span class="aq-conta" data-conta-cmp></span></button>
     <button type="button" role="tab" data-tab="pezzo">Pezzo</button>
+    {% if disegni_attivi %}<button type="button" role="tab" data-tab="disegno">Disegno <span class="aqd-badge">anteprima</span></button>{% endif %}
   </div>
 
   <div class="aq-layout" data-corpo>
@@ -82,6 +83,7 @@
       <div class="aq-pane" data-pane="mappa" hidden></div>
       <div class="aq-pane" data-pane="confronto" hidden></div>
       <div class="aq-pane" data-pane="pezzo" hidden></div>
+      <div class="aq-pane" data-pane="disegno" hidden></div>
     </section>
   </div>
   <div class="aq-tooltip" data-tooltip role="tooltip" hidden></div>
