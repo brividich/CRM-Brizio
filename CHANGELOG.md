@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Anomalie: trascina e incolla (Ctrl+V) in tutti i campi allegati
+- `anomalie/static/anomalie/js/src/gestione_anomalie.jsx` (+ bundle ricompilato): «Allegati della decisione» e «Allegati della qualità» accettano anche Ctrl+V (prima solo trascina/sfoglia) ed evidenziano il riquadro al trascinamento; campo «Allegati» delle finestre (risposta, compito, richiesta) incolla anche gli screenshot con nome datato; funzione unica `fileDaAppunti`.
+- `anomalie/static/anomalie/js/campo_file_trascina.js` (nuovo): riquadro trascina + Ctrl+V per gli `input[type=file][data-trascina]`, con elenco dei file e «×», controllo dei tipi ammessi; riscrive `input.files`, quindi form e invio restano quelli di prima.
+- Usato in `mail_action_form.html` (allegati della decisione dal link mail), `mail_action_rispondi.html` (risposta alle richieste), `nc_dettaglio.html` (allegati NC) e `anomalie_configurazione.html` (logo e template report).
+- Guide: `anomalie/guida.py`, `core/guide_moduli/contenuti/anomalie.py`.
+
 - **Stato operativo con la formazione e diario preposto collegato** (14/12/2026): `stato_operativo.calcola(..., con_formazione=True)` aggiunge «Formazione obbligatoria da completare» (Avviso, mai blocco) per corsi obbligatori scaduti o mai fatti (cache `TrainingDeadline`) e qualifiche richieste mancanti, scadute, sospese o revocate; il motivo non è sanitario e si vede anche senza permesso visite. Acceso solo nel pannello Sicurezza della scheda (`views_mansioni_rischio`) e nell'organigramma del rischio; mail del cambio mansione e contatori restano sulla visita. Diario preposto: «Lavoratore coinvolto» (`SegnalazionePreposto.lavoratore_legacy_id/_nome`, migrazione `diario_preposto 0008`), dettaglio con link alla scheda e «Richiedi formazione» (richiesta di competenze precompilata), segnalazioni del lavoratore nel pannello Sicurezza della sua scheda. Guide: Centro guide `#stato-operativo`, diario preposto (in-app e Centro guide). Test `anagrafica.tests_stato_operativo_formazione`.
 
 ### Velocità: patch WatchGuard, MAC e indirizzi di rete, nomi dei PC salvati senza `bulk_update`
