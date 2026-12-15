@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+## 1.35.0 - 2026-12-15
+
+### Release: versione 1.35.0
+- Bump di versione 1.34.0 → 1.35.0 con `tools/bump_version.py`. Il tag `prod-v1.35.0` va messo al deploy.
+
 - **Qualifiche: nessun ritorno a una data più vecchia, import ASR più preciso** (15/12/2026): riallineamento formazione/scadenze (file ASR, cartella `_CORSI_ NOMINE`, export HR TOOLS e produzione, analisi in sola lettura). Il 02/12 gli attestati storici caricati dalla cartella avevano riportato 63 qualifiche a date più vecchie (42 risultavano scadute) e l'import ASR aveva collegato la qualifica PLE a un corso «Complete compilation…» e la PES a un corso «… europei …». `views/_helpers._upsert_dipendente_qualifica(..., non_indietro=True)`: completamenti (`services/formazione_completamento.py`), «Allinea dai corsi fatti» (`services/formazione_qualifiche.py`), sessione di qualifica e partecipante aggiunto (`views/qualifiche.py`, messaggio con le persone già rinnovate) non riportano indietro la qualifica; la modifica a mano dalla scheda resta libera. `management/commands/import_asr.py`: alias a inizio parola (`_alias_in`), prima il corso che rilascia già la qualifica, nessuna sovrascrittura delle qualifiche più recenti (contate nel riepilogo). Centro guide anagrafica aggiornato. Test `anagrafica.tests_qualifica_non_indietro`.
 
 - **Stato operativo con la formazione e diario preposto collegato** (14/12/2026): `stato_operativo.calcola(..., con_formazione=True)` aggiunge «Formazione obbligatoria da completare» (Avviso, mai blocco) per corsi obbligatori scaduti o mai fatti (cache `TrainingDeadline`) e qualifiche richieste mancanti, scadute, sospese o revocate; il motivo non è sanitario e si vede anche senza permesso visite. Acceso solo nel pannello Sicurezza della scheda (`views_mansioni_rischio`) e nell'organigramma del rischio; mail del cambio mansione e contatori restano sulla visita. Diario preposto: «Lavoratore coinvolto» (`SegnalazionePreposto.lavoratore_legacy_id/_nome`, migrazione `diario_preposto 0008`), dettaglio con link alla scheda e «Richiedi formazione» (richiesta di competenze precompilata), segnalazioni del lavoratore nel pannello Sicurezza della sua scheda. Guide: Centro guide `#stato-operativo`, diario preposto (in-app e Centro guide). Test `anagrafica.tests_stato_operativo_formazione`.
@@ -257,6 +262,7 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 - Sessione di gruppo: nel modale «Valuta» il menu «Edizione a cui la persona è iscritta» mostra le edizioni della persona della riga, non più solo quelle della prima (`sessioni.edizioni_partecipanti`, `views_sessioni.dettaglio`, `sessione_dettaglio.html`).
 - «Nuova richiesta», pannello «Situazione»: sotto la competenza il corso richiesto che manca e l'edizione a cui la persona è già iscritta; chi gestisce la formazione ha «Iscrivi a un'edizione» (stesso percorso della sessione formativa, `formazione_rinnovo_da_scadenzario`) e torna alla richiesta con tipo, persona e mansione già scelti (`richieste.situazione`, `views_richieste._situazione_ctx`, `_richiesta_situazione.html`, `richiesta_nuova.html`).
 - Test del menu Skill Matrix allineato al gruppo reale «Abilitazioni macchina» (`tests_skillmatrix_scadenzario.py`). Test: `tests_sessioni.EdizioniEIscrizioneTests`.
+
 ## 1.34.0 - 2026-12-13
 
 ### Release: versione 1.34.0
