@@ -38,19 +38,8 @@
   {% if can_close %}
     <form class="sec-grid" style="margin-top: 10px;" method="post" action="{% url 'security:alert_action' alert.pk 'close' %}" hx-post="{% url 'security:alert_action' alert.pk 'close' %}" hx-target="#alert-lifecycle-panel" hx-swap="outerHTML">
       {% csrf_token %}
-      <label>Esito
-        <select name="outcome">{% for value, label in close_outcomes.items %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select>
-      </label>
-      <label>Motivo <input type="text" name="reason" placeholder="Obbligatorio se non rilevante o rischio accettato"></label>
-      <button type="submit">Chiudi</button>
-    </form>
-  {% endif %}
-
-  {% if can_mark_false_positive %}
-    <form class="sec-grid" style="margin-top: 10px;" method="post" action="{% url 'security:alert_action' alert.pk 'false_positive' %}" hx-post="{% url 'security:alert_action' alert.pk 'false_positive' %}" hx-target="#alert-lifecycle-panel" hx-swap="outerHTML">
-      {% csrf_token %}
-      <label>Motivo <input type="text" name="reason" required placeholder="Perché è un falso positivo"></label>
-      <button type="submit">Falso positivo</button>
+      {% include "security/partials/motivo_chiusura.html" %}
+      <button type="submit" class="sec-button-primary">Chiudi</button>
     </form>
   {% endif %}
   {% if can_mute %}

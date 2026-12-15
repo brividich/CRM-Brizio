@@ -144,7 +144,7 @@ body.theme-dark .sp-cart .es-s-h .sp-altre { background:var(--surface); border-c
         <td>{% if q.mancante %}—{% elif q.verificata %}Verificata da HR{% elif q.documento %}Documento caricato, da verificare{% else %}Nessun documento{% endif %}</td>
       </tr>{% endfor %}</tbody>
     </table></div>
-    <p class="sp-nota">Le qualifiche non passano da una sessione formativa: contano rilascio, scadenza ed evidenza. Si gestiscono in <a class="sp-c" href="{% url 'anagrafica:qualifiche_list' %}">Competenze → Qualifiche</a>.</p>
+    <p class="sp-nota">Le qualifiche non passano da una sessione formativa: contano rilascio, scadenza ed evidenza. Si gestiscono in <a class="sp-c" href="{% url 'anagrafica:qualifiche_list' %}">Qualifiche → Catalogo</a>.</p>
     {% else %}<p class="sp-nota">Nessuna qualifica registrata.</p>{% endif %}
   </section>
 

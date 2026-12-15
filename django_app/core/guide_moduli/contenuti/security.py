@@ -62,6 +62,11 @@ GUIDA = {
                     "«Riapri le selezionate» con il perché obbligatorio. Da gestire: alert, ticket e incidenti per urgenza, clic sulla riga = pannello.",
                     "Pannelli: nel ticket «Cambia stato» (per chiudere serve l'esito), nell'incidente «Assegna a me», nel PC «Apri un ticket per questo PC». "
                     "Storico › Falsi positivi ricorrenti: «Crea soppressione» apre il modulo già compilato, da rivedere prima di salvare.",
+                    "Antivirus nel ciclo di vita dei PC: «non attivo» (protezione spenta, in errore, senza licenza) = alert alto; "
+                    "«motore non aggiornato» = medio e solo dopo 72 ore; «PC acceso che non si collega» = medio e solo se Intune "
+                    "lo ha visto nelle ultime 24 ore.",
+                    "Chiudere un alert: si sceglie perché con un clic (Corretto con cosa hai fatto, Si è sistemato da solo, Normale, "
+                    "Rischio accettato con il perché, Falso allarme, Doppione, PC spento o fuori rete); senza motivo non si chiude, anche in blocco.",
                     "Registro accessi nel SOC: criteri di audit = un alert per macchina e giorno (alto su DC/server, medio sui PC, "
                     "che si chiude da solo dopo 24 ore senza altri cambi; «instabile» con 3 giorni su 7); servizio installato = alert "
                     "solo su DC/server e se mai visto nel parco in 30 giorni; criteri del dominio = un alert unico con servizi, gruppi "
@@ -459,7 +464,7 @@ GUIDA = {
                 ("p", "I controlli in cima: ex dipendenti con account attivi o usati, account di fornitori con contratto scaduto o senza "
                       "contratto, utenti VPN senza titolare, conflitti, proposte, senza titolare. I primi tre aprono anche un alert "
                       "(si spengono in Impostazioni › Registro identità, con la finestra in giorni): uno per account, uno per ditta per i "
-                      "fornitori. «Utenti del portale senza accessi» elenca gli attivi senza accessi da 90 giorni (o mai entrati), senza alert. "
+                      "fornitori; VPN senza titolare e fornitori solo se la condizione dura da almeno 40 ore. «Utenti del portale senza accessi» elenca gli attivi senza accessi da 90 giorni (o mai entrati), senza alert. "
                       "Excel, PDF e CSV della vista."),
                 ("def", [
                     ("Alert chiuso a mano", "non si riapre finché il problema resta lo stesso; se sparisce e poi torna nasce un alert nuovo."),

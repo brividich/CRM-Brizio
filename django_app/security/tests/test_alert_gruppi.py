@@ -72,19 +72,19 @@ class ChiusuraTests(_Base):
         gruppo = next(g for g in alert_gruppi.gruppi_aperti() if g["n"] == 2)
         nuovo = self.alert({"computer": "PC-DEMO-01"})
         r = self.client.post(reverse("security:alert_gruppo_chiudi"), {
-            "chiave": gruppo["chiave"], "max_pk": gruppo["max_pk"], "esito": "not_relevant", "motivo": "Blocchi attesi"})
+            "chiave": gruppo["chiave"], "max_pk": gruppo["max_pk"], "perche": "atteso", "motivo": "Blocchi attesi"})
         self.assertEqual(r.status_code, 302)
         for alert, stato in ((a, Status.CLOSED), (b, Status.CLOSED), (altro, Status.NEW), (nuovo, Status.NEW)):
             alert.refresh_from_db()
             self.assertEqual(alert.status, stato)
-        self.assertEqual(a.status_reason, "Blocchi attesi")
+        self.assertEqual(a.status_reason, "Normale, è voluto. Blocchi attesi")
 
     def test_chiude_tutto_il_tipo(self):
         self.alert({"computer": "PC-DEMO-01"})
         self.alert({"computer": "PC-DEMO-02"})
         fuori = self.alert({"computer": "PC-DEMO-01"}, tipo="backup_job")
         tipo = alert_gruppi.tipo_di(SecurityAlert.objects.exclude(pk=fuori.pk).first())[0]
-        self.client.post(reverse("security:alert_gruppo_chiudi"), {"tipo": tipo, "max_pk": fuori.pk, "esito": "resolved", "motivo": "Rientrato"})
+        self.client.post(reverse("security:alert_gruppo_chiudi"), {"tipo": tipo, "max_pk": fuori.pk, "perche": "corretto", "motivo": "Rientrato"})
         self.assertEqual(SecurityAlert.objects.filter(status=Status.NEW).count(), 1)
         fuori.refresh_from_db()
         self.assertEqual(fuori.status, Status.NEW)
@@ -92,13 +92,13 @@ class ChiusuraTests(_Base):
     def test_senza_motivo_non_chiude(self):
         self.alert({"computer": "PC-DEMO-01"})
         gruppo = alert_gruppi.gruppi_aperti()[0]
-        self.client.post(reverse("security:alert_gruppo_chiudi"), {"chiave": gruppo["chiave"], "max_pk": gruppo["max_pk"], "esito": "resolved", "motivo": " "})
+        self.client.post(reverse("security:alert_gruppo_chiudi"), {"chiave": gruppo["chiave"], "max_pk": gruppo["max_pk"], "perche": "corretto", "motivo": " "})
         self.assertEqual(SecurityAlert.objects.filter(status=Status.NEW).count(), 1)
 
     def test_falso_positivo(self):
         a = self.alert({"computer": "PC-DEMO-01"})
         gruppo = alert_gruppi.gruppi_aperti()[0]
-        self.client.post(reverse("security:alert_gruppo_chiudi"), {"chiave": gruppo["chiave"], "max_pk": gruppo["max_pk"], "esito": "false_positive", "motivo": "Test"})
+        self.client.post(reverse("security:alert_gruppo_chiudi"), {"chiave": gruppo["chiave"], "max_pk": gruppo["max_pk"], "perche": "falso", "motivo": "Test"})
         a.refresh_from_db()
         self.assertEqual(a.status, Status.FALSE_POSITIVE)
 
@@ -106,7 +106,7 @@ class ChiusuraTests(_Base):
         self.alert({"computer": "PC-DEMO-01"})
         gruppo = alert_gruppi.gruppi_aperti()[0]
         with mock.patch("security.views.can_view_security_center", return_value=False):
-            self.client.post(reverse("security:alert_gruppo_chiudi"), {"chiave": gruppo["chiave"], "max_pk": gruppo["max_pk"], "esito": "resolved", "motivo": "x"})
+            self.client.post(reverse("security:alert_gruppo_chiudi"), {"chiave": gruppo["chiave"], "max_pk": gruppo["max_pk"], "perche": "corretto", "motivo": "x"})
         self.assertEqual(SecurityAlert.objects.filter(status=Status.NEW).count(), 1)
 
     def test_pagina(self):
@@ -174,3 +174,15 @@ class AiPerGruppoTests(_Base):
         for alert, stato in ((recente, Status.CLOSED), (normale, Status.CLOSED), (critico, Status.NEW)):
             alert.refresh_from_db()
             self.assertEqual(alert.status, stato)
+
+
+class PercheGruppoTests(TestCase):
+    """Blocco 6 (14/12/2026): anche «Chiudi tutti» vuole un motivo dell'elenco e lo registra sull'alert."""
+
+    def test_leggi_perche(self):
+        from security.services.alert_lifecycle import leggi_perche
+
+        self.assertEqual(leggi_perche("", "testo")[2], "Scegli perché lo chiudi.")
+        self.assertEqual(leggi_perche("rischio", "corto")[2][:24], "Per accettare il rischio")
+        self.assertEqual(leggi_perche("corretto", "Patch KB"), ("resolved", "Corretto: Patch KB", ""))
+        self.assertEqual(leggi_perche("spento", "")[:2], ("not_relevant", "PC spento o fuori rete"))

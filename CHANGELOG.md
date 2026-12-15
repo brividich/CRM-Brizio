@@ -11,6 +11,42 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 - **Stato operativo con la formazione e diario preposto collegato** (14/12/2026): `stato_operativo.calcola(..., con_formazione=True)` aggiunge «Formazione obbligatoria da completare» (Avviso, mai blocco) per corsi obbligatori scaduti o mai fatti (cache `TrainingDeadline`) e qualifiche richieste mancanti, scadute, sospese o revocate; il motivo non è sanitario e si vede anche senza permesso visite. Acceso solo nel pannello Sicurezza della scheda (`views_mansioni_rischio`) e nell'organigramma del rischio; mail del cambio mansione e contatori restano sulla visita. Diario preposto: «Lavoratore coinvolto» (`SegnalazionePreposto.lavoratore_legacy_id/_nome`, migrazione `diario_preposto 0008`), dettaglio con link alla scheda e «Richiedi formazione» (richiesta di competenze precompilata), segnalazioni del lavoratore nel pannello Sicurezza della sua scheda. Guide: Centro guide `#stato-operativo`, diario preposto (in-app e Centro guide). Test `anagrafica.tests_stato_operativo_formazione`.
 
+### SOC: motivo di chiusura degli alert da un elenco (blocco 6 dell'analisi)
+
+- `security/models.py` + migrazione `security 0062`: `SecurityAlert.motivo_chiusura`. `security/services/alert_lifecycle.py`: `MOTIVI_CHIUSURA` (7 motivi), `valida_motivo`, `chiudi_con_motivo`; l'esito viene dal motivo, `details.motivo`/`details.azione` nell'ActionLog; una riapertura toglie il motivo.
+- `security/views.py`, `security/views_cases.py`: chiusura a mano e in blocco solo con un motivo dell'elenco (JSON 400 per le chiamate AJAX); niente più «Chiusura massiva» con nota libera; «Falso positivo» e «Rischio accettato» in blocco sono due motivi di «Chiudi».
+- Template: `partials/motivo_chiusura.html` (pillole, «Cosa hai fatto» solo con «Corretto»), scheda alert, anteprima laterale, Segnalazioni, elenco alert, proposta dell'AI; `templatetags/security_i18n.py` (`motivi_chiusura_elenco`, `motivo_da_esito`); `security.css`. `core/static/core/js/hub-bulk-pannello.js`: l'anteprima mostra l'errore del server.
+- Stesso elenco (tendina «Perché lo chiudi?», `partials/perche_chiusura_select.html`, `alert_lifecycle.leggi_perche`) in Proposte AI «Chiudi tutti», pannello e barra dei backup, «Chiudi insieme» dei simili: `views.py`, `views_live.py`, `alert_gruppi.py`, `alert_simili.py`, `backup_azioni.py`.
+- Guide: `13_LAVORO_QUOTIDIANO.md`, Centro guide. Test: `test_learned_suppression.MotivoChiusuraTests` e prove aggiornate.
+
+### Recruiting: Registro L.68/99 dal più recente
+
+- `anagrafica/services/recruiting_l68.py` (`data_registro`), `anagrafica/views_recruiting_l68.py` (`righe_registro`): il registro (pagina ed export) elenca i candidati dal più recente al più lontano (data CV → 1° colloquio → inserimento); il Rif resta il numero d'arrivo (1 = il più vecchio), le righe importate senza date in fondo. Guida (`core/guide_moduli/contenuti/anagrafica.py`) e test (`anagrafica/tests_recruiting_l68.py`) aggiornati. Niente migrazioni né statici.
+
+### Anagrafica: menu riallineato (Organizzazione, Formazione + Qualifiche, Salute e sicurezza)
+
+- `anagrafica/migrations/0318_menu_riallineamento.py` (dati, voci riconosciute dalla pagina): Organizzazione = Struttura (con Mansionario) + Reparti e costi, clic sul nome → Panoramica, via il doppione «Skill Matrix»; Competenze diventa «Formazione» (Richieste e percorsi, Pianificazione, Corsi) e nasce «Qualifiche» (Qualifiche e certificati, Abilitazioni macchina, Processi MOD.128), via il doppione «Richieste di formazione»; Salute e sicurezza in tre colonne (Panoramica, Sorveglianza sanitaria, Mansioni e conformità); eliminati i pilastri vuoti e spenti.
+- Guide con i percorsi nuovi: `core/guide_moduli/contenuti/anagrafica.py`, `anagrafica/guida_mpq_configurazione.py`, `templates/anagrafica/pages/formazione_guida.html`, `scheda_professionale.html`. Test aggiornati: `tests_subnav_due_livelli`, `tests_richieste`, `tests_sessioni`, `tests_skillmatrix_ui`, `tests_skillmatrix_scadenze`, `tests_skillmatrix_refresh`, `tests_mpq_ui`.
+
+### SOC: «antivirus non attivo» diviso in tre controlli (blocco 1 dell'analisi)
+
+- `security/services/ciclo_vita_pc.py`: `epdr_ko` resta per la protezione spenta, in errore o senza licenza (alta); nuovi `epdr_motore` (motore non aggiornato, media, alert solo dopo 72 h: `EPDR_MOTORE_ORE`, prima vista in `SiteConfig` `ciclo_vita.epdr_motore.prima_vista`) e `epdr_silente` (non si collega, media, solo se Intune lo ha visto nelle ultime 24 h). Gli alert `epdr_ko` aperti per motore o PC muto si chiudono con la nota «Controllo diviso». Le ondate le raccoglie già il riepilogo del blocco 5. 30 gg: 51 alert alti → 17 attesi, alti → 4.
+- Verificata la traduzione di `protection_engine_update_status` sulla documentazione WatchGuard (0 non definito, 1 non aggiornato, 2 aggiornato, 3 in attesa di riavvio): corretta, nessun cambio. Niente modello `CondizioneAlert` né modalità ombra: 72 h resta il valore di partenza da rivedere.
+- `security/services/soc_settings.py`: interruttori `ciclo_vita.alert.epdr_motore` e `ciclo_vita.alert.epdr_silente` (accesi). Guide: `15_BACKUP_VPN_KPI_ASSET.md`, Centro guide. Test: `test_ciclo_vita_pc.EpdrDivisoTests`.
+
+### Anagrafica › Impostazioni › Navigazione: editor del menu come il «Menu del portale» 
+
+- `anagrafica/views_menu_modulo.py` (nuovo), `anagrafica/urls.py` (`api/menu/*`), `anagrafica/views/configurazione.py`, `anagrafica/templates/anagrafica/pages/impostazioni.html`, `anagrafica/static/anagrafica/js/pagine/menu_modulo.js`, `anagrafica/static/anagrafica/css/pagine/menu_modulo.css`: le tabelle «Pilastri del menu» e «Voci del menu» diventano la barra di Anagrafica trascinabile, i pilastri richiudibili con i sottogruppi, la scheda a destra con anteprima della tendina e l'elenco «Da sistemare» (pagine sparite, due voci sulla stessa pagina, sottogruppi di una voce sola o spezzati, pilastri vuoti). Riordino rinumerato a blocchi di 100.
+- `anagrafica/tests_menu_modulo.py`: 8 test.
+
+### SOC: ondata di PC in un solo alert, tolleranza sulle identità, rischio critico a media (blocco 5 dell'analisi)
+
+- `security/services/ciclo_vita_pc.py` (`segnala`): 10 o più PC nuovi nello stesso giro per lo stesso controllo = un alert riepilogativo con l'elenco (`ONDATA_MIN`); i PC dentro non aprono alert singoli, il titolo scende e si chiude da solo quando sono tutti a posto. 30 gg: `sistema_fuori` 32 → 2, `senza_chiave` 28 → 1 attesi.
+- `security/services/identita.py` (`segnala`): utenti VPN senza titolare e fornitori senza contratto aprono l'alert solo dopo 40 h (`TOLLERANZA_ORE`; rientro più lungo osservato 38,4 h; prima vista in `SiteConfig` `identita.alert.prima_vista`). 30 gg: 23 → 1 attesi.
+- `security/services/rule_engine.py`: `watchguard_epdr_critical_risk` a gravità media (prima prendeva quella della regola botnet di ripiego) e nessun alert nuovo entro 7 giorni dalla chiusura (azione `ricorrenza_dopo_chiusura`).
+- Non fatti, perché negli ultimi 30 giorni valgono 1-2 alert: report per USB e riconnessioni VPN, fusione dei «computer non gestiti» via mail con `senza_epdr`. Il blocco 1 (`epdr_ko`, modello `CondizioneAlert`) resta da fare.
+- Guide: `15_BACKUP_VPN_KPI_ASSET.md`, `16_IMPOSTAZIONI_E_AI.md`, `20_PERSONE.md`, Centro guide. Test: `test_ciclo_vita_pc.OndataTests`, `test_identita.TolleranzaTests`, `test_meno_rumore.RischioCriticoTests`.
+
 ### SOC: CVE oltre il termine raggruppate per PC, contatore sui backup (blocco 4 dell'analisi)
 
 - `security/services/alert_doppioni.py`, `security/services/cve_sla.py`, `security/services/rule_engine.py`: «CVE oltre il termine» = un alert per PC con le CVE nella timeline (`chiave_pc`, `titolo_pc`, `_chiudi_per_pc`, riga «CVE rientrata nel termine»); la severità sale con una CVE sfruttata o critica; gli alert per CVE di prima si chiudono da soli come prima e `unisci_doppioni` non li tocca. Dati: 30 gg 48 → 5 attesi, intero periodo 462 → 73, nessun vero perso (`docs/soc/analisi_30gg/`).

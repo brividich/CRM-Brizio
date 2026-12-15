@@ -155,7 +155,7 @@ def simili(alert):
     return {"contesto": ctx, "criteri": out, "max_pk": max_pk}
 
 
-def chiudi_simili(alert, *, criterio, esito, motivo, user, max_pk=None):
+def chiudi_simili(alert, *, criterio, esito, motivo, user, max_pk=None, perche=""):
     """Chiude l'alert e i suoi simili aperti secondo ``criterio``, a nome della persona. Ritorna quanti ne ha chiusi.
 
     ``max_pk`` è il più recente che la persona aveva davanti: un alert arrivato dopo resta aperto.
@@ -176,5 +176,5 @@ def chiudi_simili(alert, *, criterio, esito, motivo, user, max_pk=None):
     actor = getattr(user, "username", "") or "ui"
     batch = f"simili-{uuid.uuid4().hex[:20]}"
     for a in da_chiudere:
-        _chiudi_uno(a, esito, actor, motivo, batch, user)
+        _chiudi_uno(a, esito, actor, motivo, batch, user, perche)
     return len(da_chiudere)

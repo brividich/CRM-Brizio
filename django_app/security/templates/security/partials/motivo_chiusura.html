@@ -1,0 +1,15 @@
+{% comment %}Motivo di chiusura da un elenco (blocco 6 dell'analisi SOC, 14/12/2026): un clic sul motivo, l'esito lo ricava il
+portale. «Cosa hai fatto» compare solo con «Corretto»; la nota serve sempre, obbligatoria solo per il rischio accettato.
+Parametri: scelto (codice preselezionato), nota (testo iniziale), richiesto (default sì).{% endcomment %}
+{% load security_i18n %}{% motivi_chiusura_elenco as motivi_chiusura %}
+<fieldset class="sec-motivi" data-motivi>
+  <legend>Perché lo chiudi?</legend>
+  <div class="sec-chip-row">
+    {% for codice, m in motivi_chiusura.items %}
+      <label class="sec-chip sec-motivo" title="{{ m.2 }}"><input type="radio" name="motivo" value="{{ codice }}"{% if codice == scelto %} checked{% endif %}{% if richiesto != False %} required{% endif %}> {{ m.0 }}</label>
+    {% endfor %}
+  </div>
+  <label class="sec-motivo-azione">Cosa hai fatto <input type="text" name="azione" maxlength="200" value="{{ azione|default:'' }}" placeholder="Es. patch installata, riavvio, agente reinstallato"></label>
+  <label class="sec-motivo-nota">Nota <span class="sec-muted sec-small">(obbligatoria per il rischio accettato)</span>
+    <input type="text" name="reason" maxlength="500" value="{{ nota|default:'' }}" placeholder="Facoltativa"></label>
+</fieldset>

@@ -153,7 +153,7 @@ class AlertTests(_Base):
             response = self.client.post(reverse("security:alert_resolve", args=[alert.pk]), HTTP_HX_REQUEST="true")
         self.assertContains(response, "Come risolvere")
         self.assertNotContains(response, "ESITO:")
-        self.assertContains(response, '<option value="resolved" selected>')
+        self.assertContains(response, '<option value="rientrato" selected>')  # «risolto» dell'AI = si è sistemato
         self.assertContains(response, 'value="Aggiornato il programma alla versione corretta."')
         alert.refresh_from_db()
         self.assertEqual(alert.status, Status.NEW)

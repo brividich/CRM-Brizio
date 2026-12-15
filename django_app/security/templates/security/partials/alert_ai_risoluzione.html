@@ -1,3 +1,4 @@
+{% load security_i18n %}
 {# Proposta dell'AI per risolvere e chiudere l'alert: il modulo è precompilato ma chiude solo se la persona conferma. #}
 {% include "security/partials/ai_explanation.html" %}
 {% if ai.ok and ai.proposta and can_act %}
@@ -14,10 +15,12 @@
     <form class="sec-grid ai-chiusura" method="post" action="{% url 'security:alert_action' alert.pk 'close' %}" hx-post="{% url 'security:alert_action' alert.pk 'close' %}" hx-target="#alert-lifecycle-panel" hx-swap="outerHTML">
       {% csrf_token %}
       <p class="sec-small"><strong>Proposta dell'AI per la chiusura.</strong> Chiudi solo dopo aver fatto i passi e verificato: puoi cambiare esito e motivo.</p>
-      <label>Esito
-        <select name="outcome">{% for value, label in close_outcomes.items %}<option value="{{ value }}"{% if value == ai.proposta.esito %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+      <label>Perché lo chiudi
+        {% motivi_chiusura_elenco as motivi_chiusura %}{% with scelto=ai.proposta.esito|motivo_da_esito %}
+        <select name="motivo">{% for codice, m in motivi_chiusura.items %}<option value="{{ codice }}"{% if codice == scelto %} selected{% endif %}>{{ m.0 }}</option>{% endfor %}</select>{% endwith %}
       </label>
-      <label>Motivo <input type="text" name="reason" maxlength="255" value="{{ ai.proposta.motivo }}"></label>
+      <label>Cosa hai fatto <span class="sec-muted sec-small">(se «Corretto»)</span> <input type="text" name="azione" maxlength="200"></label>
+      <label>Nota <input type="text" name="reason" maxlength="255" value="{{ ai.proposta.motivo }}"></label>
       <button type="submit">Chiudi l'alert</button>
     </form>
   {% endif %}

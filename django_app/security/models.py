@@ -388,6 +388,10 @@ class SecurityAlert(models.Model):
     closed_at = models.DateTimeField(null=True, blank=True)
     snoozed_until = models.DateTimeField(null=True, blank=True)
     status_reason = models.TextField(blank=True)
+    # Perché è stato chiuso a mano, scelto da un elenco (services.alert_lifecycle.MOTIVI_CHIUSURA): «azione fatta» o
+    # «rientrato da solo» non si distinguevano dal testo libero (analisi SOC 14/12/2026, blocco 6). Vuoto = chiusura
+    # automatica, riaperto o chiuso prima del 14/12/2026.
+    motivo_chiusura = models.CharField(max_length=20, blank=True, default="", db_index=True)
     owner = models.CharField(max_length=120, blank=True)
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
     updated_at = models.DateTimeField(auto_now=True)

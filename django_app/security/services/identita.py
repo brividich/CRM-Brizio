@@ -946,6 +946,40 @@ def _chiudi_superati(source, attesi: set, motivo: str) -> int:
     return chiusi
 
 
+# Tolleranza: questi controlli aprono l'alert solo se la condizione dura da almeno TOLLERANZA_ORE. Analisi SOC
+# 14/12/2026 (blocco 5): il rientro più lungo osservato è 38,4 h (ritardi di sincronizzazione), 23 alert → 1 in 30 gg.
+TOLLERANZA_CONTROLLI = ("vpn_senza", "fornitori")
+TOLLERANZA_ORE = 40
+CHIAVE_PRIMA_VISTA = "identita.alert.prima_vista"
+
+
+def _in_tolleranza(attesi: dict, ora) -> set:
+    """Chiavi ancora dentro la tolleranza (vista da meno di TOLLERANZA_ORE). Ricorda la prima vista; dimentica i rientri."""
+    import json
+    from datetime import datetime
+
+    from core.models import SiteConfig
+
+    try:
+        viste = json.loads(SiteConfig.get(CHIAVE_PRIMA_VISTA, "") or "{}")
+    except (TypeError, ValueError):
+        viste = {}
+    nuove, dentro = {}, set()
+    for dedup, (codice, _voci) in attesi.items():
+        if codice not in TOLLERANZA_CONTROLLI:
+            continue
+        try:
+            prima = datetime.fromisoformat(viste[dedup]) if dedup in viste else ora
+        except ValueError:
+            prima = ora
+        nuove[dedup] = prima.isoformat()
+        if ora - prima < timedelta(hours=TOLLERANZA_ORE):
+            dentro.add(dedup)
+    if nuove != viste:
+        SiteConfig.set(CHIAVE_PRIMA_VISTA, json.dumps(nuove), "Prima vista dei controlli del Registro identità con tolleranza")
+    return dentro
+
+
 def segnala(ora=None) -> dict:
     """Alert dei controlli gravi accesi: uno per account (per ditta nel controllo fornitori).
 
@@ -963,16 +997,18 @@ def segnala(ora=None) -> dict:
     source = _source()
     attesi = _attesi(source, controlli(), accesi)
     gia_chiusi = _chiusi_a_mano(source, attesi)
+    in_attesa = _in_tolleranza(attesi, ora)
     nuovi = 0
     for dedup, (codice, voci) in attesi.items():
-        if dedup in gia_chiusi or _active_alert(source, dedup):
+        if dedup in gia_chiusi or dedup in in_attesa or _active_alert(source, dedup):
             continue
         SecurityEventRecord.objects.create(
             source=source, event_type=EVENT_TYPE, severity=ALERT_CONTROLLI[codice][2], occurred_at=ora,
             fingerprint=dedup, dedup_hash=dedup, payload=_payload(codice, voci))
         nuovi += 1
     chiusi = _chiudi_superati(source, set(attesi), "Controllo del Registro identità tornato a posto")
-    return {"eventi": nuovi, "chiusi": chiusi, "aperti": len(attesi), "chiusi_a_mano": len(gia_chiusi)}
+    return {"eventi": nuovi, "chiusi": chiusi, "aperti": len(attesi), "chiusi_a_mano": len(gia_chiusi),
+            "in_tolleranza": len(in_attesa)}
 
 
 def riallinea(motivo: str, dati: dict | None = None) -> int:

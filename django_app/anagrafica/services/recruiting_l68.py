@@ -280,6 +280,20 @@ def candidati_registro(anno: int | None):
     return qs.order_by("data_valutazione_cv", "data_primo_colloquio", "created_at", "id")
 
 
+def data_registro(c: Candidato):
+    """Data con cui il candidato entra nel registro: CV → 1° colloquio → inserimento.
+
+    Le righe importate senza date (codice «L68-…») non hanno una data vera: vanno in fondo.
+    """
+    if c.data_valutazione_cv:
+        return c.data_valutazione_cv
+    if c.data_primo_colloquio:
+        return c.data_primo_colloquio
+    if (c.codice_riferimento or "").startswith("L68-") or not c.created_at:
+        return None
+    return timezone.localtime(c.created_at).date()
+
+
 def anni_registro() -> list[int]:
     """Anni con almeno un candidato L.68/99 o un quadro d'obbligo, più l'anno in corso."""
     anni = {timezone.localdate().year}
@@ -291,5 +305,5 @@ def anni_registro() -> list[int]:
 
 __all__ = [
     "ESTENSIONI_ALLEGATI", "UploadMimeValidationError", "aggiungi_evento", "anni_registro",
-    "candidati_l68", "candidati_registro", "elimina_allegato", "leggi_mail", "salva_allegato",
+    "candidati_l68", "candidati_registro", "data_registro", "elimina_allegato", "leggi_mail", "salva_allegato",
 ]
