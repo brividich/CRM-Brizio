@@ -65,3 +65,18 @@ class LetturaTests(SimpleTestCase):
         self.assertTrue(ld.contiene_parola(t, "SIC-01"))
         self.assertFalse(ld.contiene_parola(t, "SIC-0"))
         self.assertFalse(ld.contiene_parola(t, "ROSS"))
+
+
+class TesseractSenzaConsoleTests(SimpleTestCase):
+    """Sotto IIS il processo web non ha uno stdin valido: senza ``stdin=DEVNULL``
+    Popen fallisce con «WinError 6 Handle non valido» e l'OCR non parte mai."""
+
+    def test_ocr_passa_stdin_devnull(self):
+        import subprocess
+
+        from anagrafica.services import referti_ocr
+
+        with patch.object(referti_ocr, "percorso_tesseract", return_value="tesseract"), \
+                patch.object(referti_ocr.subprocess, "run") as run:
+            referti_ocr.ocr_immagine(b"png")
+        self.assertIs(run.call_args.kwargs.get("stdin"), subprocess.DEVNULL)

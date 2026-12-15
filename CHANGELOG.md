@@ -11,6 +11,18 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 - **Stato operativo con la formazione e diario preposto collegato** (14/12/2026): `stato_operativo.calcola(..., con_formazione=True)` aggiunge «Formazione obbligatoria da completare» (Avviso, mai blocco) per corsi obbligatori scaduti o mai fatti (cache `TrainingDeadline`) e qualifiche richieste mancanti, scadute, sospese o revocate; il motivo non è sanitario e si vede anche senza permesso visite. Acceso solo nel pannello Sicurezza della scheda (`views_mansioni_rischio`) e nell'organigramma del rischio; mail del cambio mansione e contatori restano sulla visita. Diario preposto: «Lavoratore coinvolto» (`SegnalazionePreposto.lavoratore_legacy_id/_nome`, migrazione `diario_preposto 0008`), dettaglio con link alla scheda e «Richiedi formazione» (richiesta di competenze precompilata), segnalazioni del lavoratore nel pannello Sicurezza della sua scheda. Guide: Centro guide `#stato-operativo`, diario preposto (in-app e Centro guide). Test `anagrafica.tests_stato_operativo_formazione`.
 
+### SOC: CVE oltre il termine raggruppate per PC, contatore sui backup (blocco 4 dell'analisi)
+
+- `security/services/alert_doppioni.py`, `security/services/cve_sla.py`, `security/services/rule_engine.py`: «CVE oltre il termine» = un alert per PC con le CVE nella timeline (`chiave_pc`, `titolo_pc`, `_chiudi_per_pc`, riga «CVE rientrata nel termine»); la severità sale con una CVE sfruttata o critica; gli alert per CVE di prima si chiudono da soli come prima e `unisci_doppioni` non li tocca. Dati: 30 gg 48 → 5 attesi, intero periodo 462 → 73, nessun vero perso (`docs/soc/analisi_30gg/`).
+- Backup: il titolo dell'alert conta gli esiti negativi raccolti dal job finché è aperto («Retry N» compresi).
+- Già presenti dall'11/11 e non toccati: un alert per job dei backup, mail Defender sulla CVE già seguita dall'inventario come doppione.
+- `security/templatetags/security_i18n.py`: etichetta `cve_rientrata`. Guide: `12_AUTOMATISMI_E_VULNERABILITA.md`, `16_IMPOSTAZIONI_E_AI.md`, Centro guide. Test: `test_meno_rumore.CveOltreTermineTests`, `BackupTests`.
+
+### OCR (Tesseract) di nuovo funzionante nel portale in produzione
+
+- `anagrafica/services/referti_ocr.py`, `anomalie/report_cmm.py`, `assets/services/planimetria_lettura.py`, `assets/services/planimetria_pagina.py`: Tesseract avviato con `stdin=subprocess.DEVNULL`. Sotto IIS il processo web non ha uno stdin valido e `subprocess.run` falliva con «WinError 6 Handle non valido»: in prod non partivano la lettura delle fatture Copylab ristampate (Contatori › Riconciliazione), lo screenshot del report CMM (Anomalie), i referti scansionati, attestati/DDT e le planimetrie.
+- `core/test_lettura_documenti.py`: test che l'OCR passi `stdin=DEVNULL`.
+
 ### SOC: meno alert dal Registro accessi (blocco 3 dell'analisi)
 
 - `registro_log/ciclo.py` (`invia_al_soc`): criteri di audit modificati = un alert per macchina e giorno con il contatore (alto su DC/server, medio sui PC; sui PC chiusura automatica dopo 24 h senza eventi; «instabile» con 3 giorni su 7); servizio installato = alert solo su DC/server per un servizio mai visto nel parco in 30 giorni; criteri di dominio padre di servizi, gruppi privilegiati e account creati sullo stesso DC entro 1 h; interruzione della raccolta chiusa da sola quando riprende (`chiudi_alert_rientrati`). Soglie da `docs/soc/analisi_30gg/` (30 gg: audit 3.036 → 12 attesi, servizi 1.195 → 86).

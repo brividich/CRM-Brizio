@@ -154,7 +154,7 @@ def _ocr(png: bytes, *, lingua: str, psm: int, timeout: int) -> str:
         try:
             subprocess.run(
                 [exe, str(ingresso), str(uscita), "-l", lingua, "--psm", str(psm)],
-                check=True, capture_output=True, timeout=timeout, env=_ambiente(),
+                check=True, capture_output=True, stdin=subprocess.DEVNULL, timeout=timeout, env=_ambiente(),
             )
         except subprocess.TimeoutExpired:
             raise ErroreLettura(
