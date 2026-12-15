@@ -67,7 +67,8 @@ GUIDA = {
                     "lo ha visto nelle ultime 24 ore.",
                     "Riverifica: c'è ancora? (scheda, pannello laterale, Azioni in Segnalazioni) rifà il controllo con i dati di adesso: "
                     "se il problema non c'è più l'alert si chiude da solo, altrimenti dice da quale dato e di quando, con «Rileggi» per la fonte. "
-                    "Gli eventi (accessi, blocchi USB, modifiche in Entra) non si riverificano.",
+                    "Blocchi USB di WatchGuard: si chiudono da soli dopo 24 ore senza nuovi blocchi; avvisi di rete: si rileggono dagli switch. "
+                    "Malware, accessi e modifiche in Entra restano eventi da valutare.",
                     "Chiudere un alert: si sceglie perché con un clic (Corretto con cosa hai fatto, Si è sistemato da solo, Normale, "
                     "Rischio accettato con il perché, Falso allarme, Doppione, PC spento o fuori rete); senza motivo non si chiude, anche in blocco.",
                     "Registro accessi nel SOC: criteri di audit = un alert per macchina e giorno (alto su DC/server, medio sui PC, "

@@ -656,11 +656,15 @@ SECTIONS = [
         "title": "Riverifica degli alert e letture ferme",
         "intro": "«Riverifica» rifà il controllo di un alert con i dati di adesso: se il problema non c'è più l'alert si chiude da solo "
                  "(«Si è sistemato da solo»), altrimenti dice da quale dato e di quando. Una volta l'ora il SOC la fa da solo sugli alert "
-                 "delle mail di Defender (con i PC letti da Defender) e dei backup (esecuzione riuscita dopo il fallimento): gli altri "
+                 "delle mail di Defender (con i PC letti da Defender), dei backup (esecuzione riuscita dopo il fallimento), di WatchGuard "
+                 "«devices blocked» (nessun nuovo blocco nelle ore qui sotto) e della rete (stato attuale del MAC negli switch): gli altri "
                  "tipi hanno già la loro chiusura automatica. Una lettura che non riesce più volte di fila manda un avviso su Telegram.",
         "options": [
             Option("riverifica.auto.attivo", True, "Riverifica automatica ogni ora",
                    "Spento: gli alert si riverificano solo con il pulsante."),
+            Option("riverifica.usb.ore", 24, "WatchGuard «devices blocked»: chiudi dopo",
+                   "Il blocco di una chiavetta è l'antivirus che funziona: se non si ripete per queste ore l'alert si chiude da solo.",
+                   "int", min_value=1, max_value=720, unit="ore"),
             Option("letture.avviso.telegram", True, "Avviso su Telegram quando una lettura non riesce",
                    "Un messaggio quando una lettura fallisce le volte di fila qui sotto, uno quando torna a posto. Serve il bot "
                    "configurato nel .env del server (TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID). Il messaggio dice solo quale lettura e l'errore."),

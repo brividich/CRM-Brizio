@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### SOC: Riverifica anche per rete e blocchi USB di WatchGuard
+
+- `security/services/riverifica.py`: WatchGuard «devices blocked» si chiude dopo `riverifica.usb.ore` (24) ore senza nuovi blocchi (malware, botnet, VPN restano eventi); avvisi di rete (`rete_sparito_in_orario`, `rete_vlan_fuori_posto`, `rete_vlan_diversa_dichiarata`, `rete_non_dove_dichiarato`, `rete_dispositivo_nuovo`, `rete_mac_doppio`, `rete_dismesso_in_rete`) riletti dallo stato attuale del MAC (`rete_presenze.stato_dispositivi`, punti rete, DHCP); tutti nel giro automatico orario.
+- `soc_settings.py`: opzione `riverifica.usb.ore`. Guide `13_LAVORO_QUOTIDIANO.md`, Centro guide. Test `test_riverifica.WatchguardUsbTests`, `ReteTests`.
+
 ### SOC: Riverifica degli alert, avviso Telegram delle letture ferme, scheda delle CVE dalle mail di Defender
 
 - `security/services/riverifica.py` (nuovo): «c'è ancora?» per tipo di alert (ciclo di vita PC, Registro identità, Registro accessi, CVE oltre il termine, PC con versione vulnerabile, CVE delle mail di Defender con i PC letti da Defender, backup, programmi nuovi); rientrato = chiusura «Si è sistemato da solo» con la prova, presente = dato e data della fonte con «Rileggi», eventi = non verificabili. Passo `riverifica` nel ciclo SOC (una volta l'ora, mail di Defender e backup). Opzione `riverifica.auto.attivo`.

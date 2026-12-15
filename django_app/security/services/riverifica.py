@@ -12,7 +12,8 @@ I controlli riusano le chiusure automatiche che già esistono nei moduli (ciclo 
 Registro accessi…): «Riverifica» le fa girare subito invece di aspettare il giro pianificato.
 
 Lo stesso controllo gira da solo nel ciclo del SOC (``giro``, una volta l'ora) per i tipi che non hanno una chiusura
-propria: CVE delle mail di Defender (con i PC letti da Defender) e backup (un'esecuzione riuscita dopo il fallimento).
+propria: CVE delle mail di Defender (con i PC letti da Defender), backup (un'esecuzione riuscita dopo il fallimento),
+WatchGuard «devices blocked» (nessun nuovo blocco da 24 ore) e avvisi di rete (stato attuale del MAC negli switch).
 """
 from __future__ import annotations
 
@@ -242,6 +243,143 @@ def _software_nuovo(alert) -> Esito:
                  [fonte("watchguard"), fonte("defender_software")], ("watchguard", "defender_software"))
 
 
+# --- WatchGuard: dispositivi USB bloccati -----------------------------------------------------
+
+def _usb_bloccata(alert) -> bool:
+    p = alert.event.payload or {}
+    testo = f"{alert.title} {p.get('title') or ''} {p.get('type') or ''}".lower()
+    return "devices blocked" in testo or "device blocked" in testo
+
+
+def _watchguard(alert) -> Esito:
+    """«N devices blocked»: è il blocco che funziona. Si chiude dopo ``riverifica.usb.ore`` ore senza nuovi blocchi."""
+    from security.services import soc_settings
+    from security.services.alert_doppioni import occorrenze
+
+    if not _usb_bloccata(alert):
+        return _evento(alert)
+    ore = int(soc_settings.value("riverifica.usb.ore") or 24)
+    ultima = occorrenze(alert).order_by("-occurred_at").values_list("occurred_at", flat=True).first() or alert.event.occurred_at
+    quando = f"{timezone.localtime(ultima):%d/%m/%Y %H:%M}" if ultima else "-"
+    if ultima and ultima < timezone.now() - timedelta(hours=ore):
+        return Esito(RIENTRATO, f"Nessun nuovo blocco di dispositivi da {ore} ore (ultimo il {quando}): l'antivirus ha bloccato e non si è ripetuto.")
+    return Esito(PRESENTE, f"Ultimo blocco il {quando}: si chiude da solo dopo {ore} ore senza nuovi blocchi.",
+                 [fonte("watchguard"), fonte("caselle")], ("caselle",))
+
+
+# --- Rete: tabella MAC degli switch e DHCP --------------------------------------------------------
+
+def _dettaglio(alert) -> dict:
+    return ((alert.event.payload or {}).get("dettaglio") or {}) if alert.event_id else {}
+
+
+def _stato_mac(mac: str):
+    from assets.services.rete_presenze import stato_dispositivi
+
+    stato = stato_dispositivi([mac]) if mac else []
+    return stato[0] if stato else None
+
+
+def _dove(d) -> str:
+    visto = f" (visto il {timezone.localtime(d['visto']):%d/%m %H:%M})" if d.get("visto") else ""
+    return f"{d.get('switch') or '?'} {d.get('porta') or ''}, VLAN {d.get('vlan') if d.get('vlan') is not None else '?'}{visto}".strip()
+
+
+def _rete_sparito(alert) -> Esito:
+    d = _stato_mac(_dettaglio(alert).get("mac", ""))
+    if d is None:
+        return Esito(NON_VERIFICABILE, "Il MAC non è più nella tabella degli switch.", [fonte("tabella_mac")], ("tabella_mac",))
+    if d["in_rete"] and not d["sparito"]:
+        return Esito(RIENTRATO, f"Di nuovo in rete: {_dove(d)}.")
+    return Esito(PRESENTE, "Ancora non visto dagli switch.", [_dove(d), fonte("tabella_mac")], ("tabella_mac",))
+
+
+def _rete_vlan_fuori_posto(alert) -> Esito:
+    d = _stato_mac(_dettaglio(alert).get("mac", ""))
+    if d is None or not d["in_rete"]:
+        return Esito(NON_VERIFICABILE, "Il dispositivo non è in rete adesso: la VLAN si potrà controllare quando si ricollega.",
+                     [fonte("tabella_mac")], ("tabella_mac",))
+    if not d["fuori_posto"]:
+        return Esito(RIENTRATO, f"Ora è nella VLAN prevista: {_dove(d)}.")
+    return Esito(PRESENTE, f"Ancora nella VLAN sbagliata: {_dove(d)}.", [fonte("tabella_mac")], ("tabella_mac",))
+
+
+def _endpoint_dichiarati(asset_id):
+    from assets.models import AssetEndpoint
+
+    return list(AssetEndpoint.objects.filter(asset_id=asset_id)) if asset_id else []
+
+
+def _rete_vlan_dichiarata(alert) -> Esito:
+    det = _dettaglio(alert)
+    d = _stato_mac(det.get("mac", ""))
+    if d is None or not d["in_rete"]:
+        return Esito(NON_VERIFICABILE, "Il dispositivo non è in rete adesso.", [fonte("tabella_mac")], ("tabella_mac",))
+    dichiarate = sorted({e.vlan for e in _endpoint_dichiarati(det.get("asset")) if e.vlan})
+    if not dichiarate or d["vlan"] in dichiarate:
+        return Esito(RIENTRATO, f"VLAN vista {d['vlan']} uguale a quella dichiarata nel punto rete." if dichiarate
+                     else "Il punto rete non dichiara più una VLAN.")
+    return Esito(PRESENTE, f"VLAN vista {d['vlan']}, dichiarata {', '.join(map(str, dichiarate))}.",
+                 [_dove(d), fonte("tabella_mac")], ("tabella_mac",))
+
+
+def _rete_non_dove_dichiarato(alert) -> Esito:
+    from assets.services import rete_presenze as rp
+    from assets.services.rete_switch import collegamenti
+
+    det = _dettaglio(alert)
+    d = _stato_mac(det.get("mac", ""))
+    if d is None or not d["in_rete"]:
+        return Esito(NON_VERIFICABILE, "Il dispositivo non è in rete adesso.", [fonte("tabella_mac")], ("tabella_mac",))
+    con_porta = [e for e in _endpoint_dichiarati(det.get("asset")) if e.switch_port]
+    mac = (det.get("mac") or "").lower()
+    ep = next((e for e in con_porta if (e.mac or "").lower() == mac), None) or (con_porta[0] if len(con_porta) == 1 else None)
+    if ep is None:
+        return Esito(RIENTRATO, "Il punto rete dell'asset non dichiara più una porta da confrontare.")
+    switch_dich = {k: c.switch for k, c in collegamenti([ep]).items()}.get(ep.pk)
+    c = rp.confronta_dichiarata(ep, switch_dich, d.get("switch") or "", d.get("porta") or "")
+    if c and c["esito"] == "uguale":
+        return Esito(RIENTRATO, f"Ora è sulla porta dichiarata {ep.switch_port}.")
+    if c is None:
+        return Esito(NON_VERIFICABILE, "La porta dichiarata non si può confrontare con quella vista.", [_dove(d)], ("tabella_mac",))
+    return Esito(PRESENTE, f"Punto rete {ep.switch_port}, visto su {d.get('switch')} {d.get('porta')}.",
+                 [fonte("tabella_mac")], ("tabella_mac",))
+
+
+def _rete_dispositivo_nuovo(alert) -> Esito:
+    from assets.models import IndirizzoRete
+
+    mac = _dettaglio(alert).get("mac", "")
+    riga = IndirizzoRete.objects.filter(mac=mac).order_by("-nel_dhcp", "-ultima_vista").first() if mac else None
+    if riga is not None and riga.asset_id:
+        return Esito(RIENTRATO, "Il dispositivo è stato collegato a un asset del registro.")
+    return Esito(PRESENTE, "Il dispositivo non è ancora collegato a nessun asset: censiscilo da Asset › Dalle fonti.",
+                 [fonte("rete_windows")], ("rete_windows",))
+
+
+def _rete_mac_doppio(alert) -> Esito:
+    from assets.services.rete_presenze import _righe_mac
+
+    righe = list(_righe_mac(_dettaglio(alert).get("mac", "")))
+    if len(righe) <= 1:
+        return Esito(RIENTRATO, "Il MAC ora è su una sola porta degli switch.")
+    return Esito(PRESENTE, "Ancora su più porte: " + ", ".join(sorted(f"{r.dispositivo.nome} {r.porta}" for r in righe)) + ".",
+                 [fonte("tabella_mac")], ("tabella_mac",))
+
+
+def _rete_dismesso(alert) -> Esito:
+    from assets.models import Asset
+
+    det = _dettaglio(alert)
+    asset = Asset.objects.filter(pk=det.get("asset")).first() if det.get("asset") else None
+    if asset is not None and asset.status != Asset.STATUS_RETIRED:
+        return Esito(RIENTRATO, "L'asset non è più dismesso nel registro.")
+    d = _stato_mac(det.get("mac", ""))
+    if d is None or not d["in_rete"]:
+        return Esito(RIENTRATO, "Il MAC dell'asset dismesso non è più collegato.")
+    return Esito(PRESENTE, f"Il MAC dell'asset dismesso è ancora collegato: {_dove(d)}.", [fonte("tabella_mac")], ("tabella_mac",))
+
+
 def _evento(alert) -> Esito:
     from security.services.alert_doppioni import occorrenze
 
@@ -261,9 +399,19 @@ CONTROLLI = {
     "vulnerability_finding": (None, _cve_mail_defender),
     "backup_job": (None, _backup),
     "software_nuovo": (_giro_software_nuovo, _software_nuovo),
+    "watchguard_alert_candidate": (None, _watchguard),
+    "rete_sparito_in_orario": (None, _rete_sparito),
+    "rete_vlan_fuori_posto": (None, _rete_vlan_fuori_posto),
+    "rete_vlan_diversa_dichiarata": (None, _rete_vlan_dichiarata),
+    "rete_non_dove_dichiarato": (None, _rete_non_dove_dichiarato),
+    "rete_dispositivo_nuovo": (None, _rete_dispositivo_nuovo),
+    "rete_mac_doppio": (None, _rete_mac_doppio),
+    "rete_dismesso_in_rete": (None, _rete_dismesso),
 }
 # Tipi che la riverifica automatica controlla alert per alert: gli altri hanno già la loro chiusura nel giro del modulo.
-AUTOMATICI = ("vulnerability_finding", "backup_job")
+AUTOMATICI = ("vulnerability_finding", "backup_job", "watchguard_alert_candidate", "rete_sparito_in_orario",
+              "rete_vlan_fuori_posto", "rete_vlan_diversa_dichiarata", "rete_non_dove_dichiarato", "rete_dispositivo_nuovo",
+              "rete_mac_doppio", "rete_dismesso_in_rete")
 
 
 def verificabile(alert) -> bool:
