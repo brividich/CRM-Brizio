@@ -110,6 +110,7 @@ body.theme-dark .az-check, body.theme-dark .az-legenda { color:var(--text-light)
     <div style="display:flex;gap:6px;align-items:center;">
       <button type="submit" class="az-btn az-btn-primary">Filtra</button>
       {% include "anagrafica/partials/_export_buttons.html" with export_key="anzianita_servizio" %}
+      <a class="az-btn az-btn-ghost" href="{% url 'anagrafica:anzianita_report_pdf' %}{% if request.GET %}?{{ request.GET.urlencode }}{% endif %}" target="_blank" rel="noopener" title="Report impaginato: sintesi, premi dell'anno, prossimi anni ed elenco, con i filtri attivi">📄 Report PDF</a>
       {% if filtri_attivi %}<a href="{% url 'anagrafica:anzianita_servizio' %}" class="az-btn az-btn-ghost">✕ Reset</a>{% endif %}
     </div>
   </form>
