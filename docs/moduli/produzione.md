@@ -25,6 +25,15 @@ Ogni OP con i suoi documenti di produzione. Gli OP sono la tabella legacy `ordin
   - Riquadro «Report CMM» nelle schede del P/N (conteggi e ultimi 8) e dell'OP (report di quell'OP).
 - **Impostazioni** (`/produzione/impostazioni/`): tipi di documento (`TipoDocumento`), seminati dalla migrazione `0002`.
 
+### Disegno ballonato in Analisi quote (anteprima, 15/12/2026)
+
+- Scheda «Disegno» di Analisi quote (`aq_disegno.js`, agganciata a `analisi_quote.js` con `window.AQDisegno`), visibile se `PRODUZIONE_DISEGNI_ROOT` è impostata (default = `SMO_ARCHIVIO_CARTACEO_ROOT`, `\\novisrv\Area Produzione\DISEGNI`).
+- `disegni_ballon.py`: `trova_ballonato` (cartella del P/N, sottocartelle fino a 3 livelli con BALLON nel percorso o nel nome, il PDF più recente; fra file dello stesso giorno quello con il testo), `numeri_cmm` (numero davanti al nome della quota, programmi in uso), `leggi` (pagine già ruotate; numeri come testo dentro un tracciato quasi circolare, una volta sola → `PosizioneBallon` fonte `pdf`), `metti` / `non_sul_disegno` / `togli` / `riverifica`, `stato`.
+- Modelli `DisegnoBallonato` (P/N, percorso, data del file, tipo testo/immagine, pagine) e `PosizioneBallon` (numero, pagina, x/y in punti, fonte `pdf`/`mano`, stato `valida`/`verifica`/`assente`, lettura dell'AI, «confermata diversa», attiva, chi e quando, chi l'ha tolta). Migrazione `0018`.
+- Regole: posizione a mano valida solo se l'AI interna legge lo stesso numero nel ritaglio (300 dpi, ±26 pt) o con seconda conferma esplicita; AI spenta o irraggiungibile = `verifica`. Il confronto accetta solo una risposta che sia esattamente un numero (`normalizza_numero`). `api_disegno` toglie pagine e posizioni a chi non ha `produzione.quote.manage` finché il disegno non è completo; `api_disegno_pagina` risponde 403 nello stesso caso. Se il file del ballonato cambia, `leggi` disattiva tutte le posizioni di prima.
+- Rotte: `api/disegno/` e `api/disegno/pagina/` (`produzione.op.view`), `api/disegno/azione/` (`produzione.quote.manage`, POST JSON `azione` = `metti`, `assente`, `togli`, `rileggi`, `riverifica`). Le pagine si disegnano dal PDF a ogni richiesta (110 dpi, cache privata 10 minuti nel browser), nessuna copia sul server.
+- Da fare: proposte dell'AI sulle scansioni (oggi solo i cerchi arancioni sui PDF con testo), confronto con il piano 1factory, modello 3D CALYPSO.
+
 Un documento cita l'OP col suo titolo, come anomalie e FAI. FAI, programmi e KICK-OFF rispettano i permessi del modulo KICK-OFF.
 
 ### Report CMM nel formato vecchio (26/11/2026)

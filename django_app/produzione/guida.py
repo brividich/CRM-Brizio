@@ -185,7 +185,22 @@ SEZIONI: list[dict] = [
                  "limite), per vedere se si muovono insieme. «Le 4 più critiche» le sceglie da sé."),
                 ("Pezzo", "tutte le quote di un S/N come barre in % della tolleranza, rosse se fuori; «Confronta con» "
                  "aggiunge un secondo S/N (rombo). Clic su una riga: l'andamento di quella quota."),
+                ("Disegno (anteprima)", "il disegno ballonato del P/N (cartella dei disegni, sottocartella con BALLON nel "
+                 "nome) con un cerchio su ogni numero delle quote CMM dei programmi in uso, colorato dallo stato della quota "
+                 "nel programma scelto in alto (verde capace, arancio al limite, rosso non capace o fuori, blu pochi dati, "
+                 "grigio quota di un altro programma). Clic su un ballon: le quote con quel numero e «Apri» la quota. "
+                 "Rotella = zoom, trascina = sposta, menu dei fogli se sono più di uno."),
             ]),
+            ("p", "Disegno, come nasce (anteprima): i numeri scritti come testo dentro un cerchio del PDF, una volta sola, "
+                  "si mettono da soli. Gli altri (scansioni, numeri ripetuti) li mette chi ha il permesso «Gestire le quote "
+                  "CMM»: «Da posizionare N» → «Dov'è il N?» → clic sul punto (sui PDF con testo i cerchi arancioni sono "
+                  "dove il numero compare). L'AI interna rilegge il numero nel ritaglio: se legge lo stesso numero la "
+                  "posizione vale, se legge altro mostra il ritaglio e chiede «Sì, è il N» oppure «No, riprovo», se non "
+                  "risponde la posizione resta «da verificare» (tratteggiata, «Riverifica con l'AI»). «Non è sul disegno» "
+                  "per le quote senza ballon; «Sposta» e «Togli dal disegno» dal ballon scelto. Finché un numero non è "
+                  "sistemato chi non prepara vede solo «Disegno da preparare: X di Y». Ogni posizione resta con chi l'ha "
+                  "messa e quando; se nella cartella arriva un ballonato nuovo («Rileggi il disegno») le posizioni a mano "
+                  "di prima si disattivano. In caso di dubbio fa fede il disegno originale."),
             ("p", "Tolleranza usata: per le quote con nominale 0 e solo limite superiore (planarità, rotondità, "
                   "posizione, concentricità…) conta da 0 al limite, e il Cpk è (limite − media) / 3σ; per le altre conta "
                   "dal centro della zona di tolleranza. Una quota è il nome scritto nel report col suo nominale: se il "

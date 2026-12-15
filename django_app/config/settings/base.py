@@ -1057,6 +1057,9 @@ SMO_ARCHIVIO_CARTACEO_ROOT = env("SMO_ARCHIVIO_CARTACEO_ROOT", r"\\novisrv\Area 
 # Modello di visione (sul server Ollama interno OLLAMA_BASE_URL) che propone la trascrizione delle SMO
 # cartacee scritte a mano: le scansioni non escono dall'azienda. Vuoto = lettura con l'AI spenta.
 SMO_AI_MODELLO_VISIONE = env("SMO_AI_MODELLO_VISIONE", "qwen3-vl:8b-instruct")
+# Disegni ballonati per la scheda «Disegno» (anteprima) di Analisi quote: <radice>\<P/N>\...BALLON...\*.pdf.
+# Il portale la legge soltanto. Di solito è la stessa cartella dell'archivio SMO. Vuota = scheda spenta.
+PRODUZIONE_DISEGNI_ROOT = env("PRODUZIONE_DISEGNI_ROOT", SMO_ARCHIVIO_CARTACEO_ROOT)
 # Prova a confronto della lettura (n.45-47, comando ``confronto_lettura_smo``): al massimo 20 SMO già trascritte
 # lette anche da Claude Sonnet 5.5. Le scansioni ESCONO dall'azienda: spenta di default, si accende solo con l'ok
 # aziendale. La chiave sta solo nel .env del server, mai nel codice.
