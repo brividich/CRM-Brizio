@@ -1284,6 +1284,9 @@ def _retribuzioni_globale_context(request) -> dict:
     qs = VoceRetributiva.objects.all()
     if has_filters:
         qs = qs.filter(tax_code__in=allowed)
+    # Senza filtro mensilità: serve al confronto con il mese precedente anche
+    # quando la tabella mostra una sola mensilità.
+    qs_tutti_i_mesi = qs
     if filtro_periodo:
         try:
             anno, mese, giorno = filtro_periodo.split("-")
@@ -1336,6 +1339,7 @@ def _retribuzioni_globale_context(request) -> dict:
 
     return {
         "qs": qs,
+        "qs_tutti_i_mesi": qs_tutti_i_mesi,
         "colonne": colonne,
         "gruppi": gruppi,
         "group_rows": group_rows,
@@ -1356,48 +1360,112 @@ def _retribuzioni_globale_context(request) -> dict:
     }
 
 
-def _retribuzioni_globale_rows(ctx: dict, groups: list) -> list:
-    """Per un sottoinsieme di righe-gruppo costruisce le righe pivot effettive.
+def _voci_effettive(voci: list) -> dict:
+    """Voci valide di un dipendente in un mese, per pay_item_key: vale
+    l'importazione CSV piu' recente, le voci manuali fanno override."""
+    manuali = [v for v in voci if v.manuale]
+    csv_voci = [v for v in voci if not v.manuale]
+    if csv_voci:
+        latest = max((v.importazione for v in csv_voci), key=lambda i: i.data_importazione)
+        csv_voci = [v for v in csv_voci if v.importazione_id == latest.id]
+    manuale_keys = {v.pay_item_key for v in manuali}
+    eff = {v.pay_item_key: v for v in csv_voci if v.pay_item_key not in manuale_keys}
+    eff.update({v.pay_item_key: v for v in manuali})
+    return eff
 
-    Applica la stessa regola di merge della scheda dipendente: per ogni mese vale
-    l'importazione CSV piu' recente, le voci manuali fanno override sullo stesso
-    pay_item_key."""
-    colonne = ctx["colonne"]
-    qs = ctx["qs"]
-    tax_set = {g["tax_code"] for g in groups}
-    date_set = {g["data_competenza"] for g in groups}
-    key_set = {(g["tax_code"], g["data_competenza"]) for g in groups}
 
+def _voci_per_gruppo(qs, keys: set) -> dict:
+    """{(tax_code, data_competenza): [voci]} per le coppie richieste."""
     bucket: dict = {}
+    if not keys:
+        return bucket
+    tax_set = {k[0] for k in keys}
+    date_set = {k[1] for k in keys}
     for v in (
         qs.filter(tax_code__in=tax_set, data_competenza__in=date_set)
         .select_related("importazione")
     ):
         kk = (v.tax_code, v.data_competenza)
-        if kk in key_set:
+        if kk in keys:
             bucket.setdefault(kk, []).append(v)
+    return bucket
+
+
+def _mese_precedente(qs, groups: list) -> dict:
+    """{(tax_code, data_competenza): data del mese precedente presente} per ogni
+    riga-gruppo: la mensilità caricata piu' recente prima di quella della riga."""
+    if not groups:
+        return {}
+    tax_set = {g["tax_code"] for g in groups}
+    max_data = max(g["data_competenza"] for g in groups)
+    date_per_cf: dict = {}
+    for r in (
+        qs.filter(tax_code__in=tax_set, data_competenza__lt=max_data)
+        .values("tax_code", "data_competenza").distinct()
+    ):
+        date_per_cf.setdefault(r["tax_code"], set()).add(r["data_competenza"])
+    out: dict = {}
+    for g in groups:
+        prima = [d for d in date_per_cf.get(g["tax_code"], ()) if d < g["data_competenza"]]
+        if prima:
+            out[(g["tax_code"], g["data_competenza"])] = max(prima)
+    return out
+
+
+def _retribuzioni_globale_rows(ctx: dict, groups: list, confronta: bool = False) -> list:
+    """Per un sottoinsieme di righe-gruppo costruisce le righe pivot effettive.
+
+    Applica la stessa regola di merge della scheda dipendente: per ogni mese vale
+    l'importazione CSV piu' recente, le voci manuali fanno override sullo stesso
+    pay_item_key. Con ``confronta`` ogni cella dice anche se l'importo e' cambiato
+    rispetto al mese precedente dello stesso dipendente (anche se quel mese non
+    e' nella pagina o e' escluso dal filtro mensilità)."""
+    colonne = ctx["colonne"]
+    key_set = {(g["tax_code"], g["data_competenza"]) for g in groups}
+    bucket = _voci_per_gruppo(ctx["qs"], key_set)
+
+    prec_data: dict = {}
+    prec_eff: dict = {}
+    if confronta:
+        qs_all = ctx.get("qs_tutti_i_mesi", ctx["qs"])
+        prec_data = _mese_precedente(qs_all, groups)
+        prec_keys = {(k[0], d) for k, d in prec_data.items()}
+        prec_bucket = _voci_per_gruppo(qs_all, prec_keys)
+        prec_eff = {k: _voci_effettive(v) for k, v in prec_bucket.items()}
 
     rows: list = []
     for g in groups:
         cf = g["tax_code"]
         kk = (cf, g["data_competenza"])
         gv = bucket.get(kk, [])
-        manuali = [v for v in gv if v.manuale]
-        csv_voci = [v for v in gv if not v.manuale]
-        if csv_voci:
-            latest = max((v.importazione for v in csv_voci), key=lambda i: i.data_importazione)
-            csv_voci = [v for v in csv_voci if v.importazione_id == latest.id]
-        manuale_keys = {v.pay_item_key for v in manuali}
-        eff = {v.pay_item_key: v for v in csv_voci if v.pay_item_key not in manuale_keys}
-        eff.update({v.pay_item_key: v for v in manuali})
+        eff = _voci_effettive(gv)
+        d_prec = prec_data.get(kk)
+        eff_prec = prec_eff.get((cf, d_prec)) if d_prec else None
 
         celle = []
         for col in colonne:
             v = eff.get(col["key"])
+            importo = v.importo if v else None
+            variazione = ""
+            importo_prec = None
+            if eff_prec is not None:
+                vp = eff_prec.get(col["key"])
+                importo_prec = vp.importo if vp else None
+                if importo != importo_prec:
+                    if importo is None:
+                        variazione = "tolta"
+                    elif importo_prec is None:
+                        variazione = "nuova"
+                    elif importo > importo_prec:
+                        variazione = "su"
+                    else:
+                        variazione = "giu"
             celle.append({
-                "importo": v.importo if v else None,
+                "importo": importo,
                 "manuale": bool(v and v.manuale),
                 "is_totale": col["categoria"] == "totale",
+                "variazione": variazione,
+                "importo_prec": importo_prec,
             })
         sesso = ctx["_sesso"](cf)
         rows.append({
@@ -1408,6 +1476,8 @@ def _retribuzioni_globale_rows(ctx: dict, groups: list) -> list:
             "livello": ctx["_livello"](cf),
             "sesso": _GENERE_LABEL.get(sesso, sesso),
             "data_competenza": g["data_competenza"],
+            "data_prec": d_prec,
+            "n_variate": sum(1 for c in celle if c["variazione"]),
             "celle": celle,
         })
     return rows
@@ -1435,7 +1505,7 @@ def retribuzioni_globale(request):
 
     paginator = Paginator(ctx["group_rows"], 40)
     page_obj = paginator.get_page(request.GET.get("page", 1))
-    rows = _retribuzioni_globale_rows(ctx, list(page_obj.object_list))
+    rows = _retribuzioni_globale_rows(ctx, list(page_obj.object_list), confronta=True)
 
     # Solo cedolini: contratti, ferie/permessi e scadenze hanno le loro pagine
     # (Scadenzario, «Ferie e permessi», Impostazioni → Amministrazione e import).
