@@ -100,12 +100,10 @@ def candidati(nome: str, cognome: str, attivi: list[dict] | None = None) -> list
 
 
 def norm_matricola(valore: str) -> str:
-    """Matricola confrontabile: maiuscole, solo lettere e cifre, senza zeri iniziali.
-
-    ``t 138``, ``T138`` e ``000000T138`` danno ``T138``; ``0000CNO123`` dà ``CNO123``."""
-    import re
-    testo = re.sub(r"[^A-Z0-9]", "", str(valore or "").upper())
-    return testo.lstrip("0") or ("0" if testo else "")
+    """Matricola confrontabile (``core.matricole.chiave_matricola``): ``CNO 2051``, ``2051`` e
+    ``0000002051`` danno ``2051``; ``t 138`` e ``000000T138`` danno ``T138``."""
+    from core.matricole import chiave_matricola
+    return chiave_matricola(valore)
 
 
 def matricole_attive(ids: set[int]) -> dict[int, set[str]]:
@@ -235,6 +233,11 @@ def abbina(risposta, legacy_id: int, *, user=None, stato: str = "MANUALE") -> No
         risposta.abbinata_il = timezone.now()
         risposta.record = _completa(risposta, legacy_id, user) if risposta.superato else None
         risposta.save(update_fields=["legacy_anagrafica_id", "stato", "abbinata_da", "abbinata_il", "record"])
+        # La registrazione dal link segue la risposta: senza, la gestione la mostra ancora «da abbinare».
+        if risposta.partecipazione_id:
+            from ..models_elearning import TrainingElearningPartecipazioneAperta as P
+            P.objects.filter(pk=risposta.partecipazione_id, legacy_anagrafica_id__isnull=True).update(
+                legacy_anagrafica_id=legacy_id, nota_abbinamento="")
 
 
 def scarta(risposta, *, user, nota: str = "") -> None:

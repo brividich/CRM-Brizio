@@ -862,7 +862,8 @@ def _assegna_matricola(richiesta: R) -> str:
     contatore = ContatoreMatricola.objects.select_for_update().filter(prefisso=prefisso).first() if prefisso else None
     if contatore is None or not contatore.attivo:
         return f"Matricola da assegnare: il contatore {prefisso or '—'} non è attivo."
-    codice = contatore.prossima()
+    from core.matricole import matricola_canonica
+    codice = matricola_canonica(contatore.prossima())
     with connection.cursor() as cursor:
         cursor.execute("UPDATE anagrafica_dipendenti SET matricola = %s WHERE id = %s AND (matricola IS NULL OR matricola = '')",
                        [codice, persona])
