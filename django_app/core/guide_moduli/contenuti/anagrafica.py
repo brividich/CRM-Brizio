@@ -61,9 +61,10 @@ GUIDA = {
                                                "le persone che il tuo ruolo vede (propri, team o tutti); la formazione "
                                                "compare solo a chi ha il permesso formazione. Le qualifiche contano solo "
                                                "l'ultima per persona e tipo, senza gli ex dipendenti."),
-                    ("Amministrazione", "due pagine: «Cedolini» (voci retributive del mese, con l'importazione del CSV "
-                                        "dello studio paghe in fondo) e «Ferie e permessi» (saldi ferie, ROL ed ex festività, "
-                                        "con l'importazione del file cedolini, anche da SharePoint, in fondo). L'import dei "
+                    ("Amministrazione", "tre pagine: «Cedolini» (voci retributive del mese, con l'importazione del CSV "
+                                        "dello studio paghe in fondo), «Ferie e permessi» (saldi ferie, ROL ed ex festività, "
+                                        "con l'importazione del file cedolini, anche da SharePoint, in fondo) e «Anzianità di "
+                                        "servizio» (prima assunzione e anno dei premi di anzianità). L'import dei "
                                         "contratti è in Impostazioni → Amministrazione e import."),
                     ("Report", "reportistica componibile ed export."),
                     ("Impostazioni", "cataloghi (ruoli, mansioni di rischio, aree, reparti) e permessi HR."),
@@ -1352,6 +1353,7 @@ GUIDA = {
                     ("Salute e sicurezza", "una scheda per mansione di rischio; con il permesso HR la barra dice quante persone sono in regola con tutti gli obblighi."),
                     ("Visite mediche", "una scheda per tipo di visita: in regola, entro 60 giorni, scadute, senza visita. Mai esiti o giudizi."),
                     ("Cedolini", "solo i cedolini: ultima mensilità, mensilità in archivio, dipendenti, righe e le righe dell'ultimo import (arancione se ne ha scartate; il clic porta alla sezione «Importazione»), poi la vista globale: ogni cella cambiata rispetto al mese precedente dello stesso dipendente è colorata (verde aumentata, rossa diminuita, blu voce nuova, grigia voce sparita; passando sopra si vede il valore di prima) e accanto al periodo c'è il numero di voci cambiate. Contratti e scadenze stanno nello Scadenzario, i saldi in «Ferie e permessi»."),
+                    ("Anzianità di servizio", "una riga per dipendente CN in forza con la prima assunzione in Novicrom e l'anno dei premi: 15° anno (€ 150) e 20° anno (€ 200) per gli impiegati, 25° anno a Natale per tutti. La prima assunzione è il primo contratto dello storico contrattuale che non sia tirocinio, stage, collaborazione o somministrazione (determinato e apprendistato contano); la «data prima assunzione» della scheda vale solo se è più vecchia dello storico. Il punto esclamativo accanto alla data dice che è diversa da quella della scheda o che prima c'erano contratti esclusi (passa sopra per vederli). Filtri: anno (i traguardi di quell'anno sono in blu, quelli già passati in grigio), qualifica, ricerca, «Solo con traguardo nell'anno», «Mostra cessati» (barrati). I numeri in alto contano i traguardi dell'anno e il totale dei premi in euro. Esclusi i collaboratori esterni e chi oggi è in somministrazione. «Esporta» scarica Excel o PDF con gli stessi filtri."),
                     ("Report", "una scheda per modello con le generazioni degli ultimi 30 giorni e i pulsanti Genera, Modifica, Duplica."),
                 ]),
                 ("p", "Sopra le schede, i pulsanti filtrano (per categoria, livello di rischio, norma…) e cambiano l'ordine. "
