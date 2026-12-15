@@ -251,3 +251,33 @@ class DateDaCorreggereTests(_Base):
         from anagrafica.models_formazione import TrainingSnapshot
         self.assertTrue(TrainingSnapshot.objects.filter(tipo=fi.TIPO_FOTO_DATE).exists())
         self.assertContains(self.client.get(url), "Date all&#x27;ultima presenza")
+
+
+class FineEdizioneAnnualeTests(_Base):
+    """15/12/2026: il 31/12 di un'edizione annuale in corso non è una data «nel futuro»."""
+
+    def _alla_fine(self, s):
+        r = TrainingEmployeeRecord.objects.create(corso=self.corso, sessione=s, legacy_anagrafica_id=PID,
+                                                  data_completamento=OGGI)
+        TrainingEmployeeRecord.objects.filter(pk=r.pk).update(data_completamento=s.data_fine,
+                                                                numero_protocollo="ATT-PROVA-1")
+        r.refresh_from_db()
+        return r
+
+    def test_fine_edizione_in_corso_non_e_futuro_e_si_conferma(self):
+        s = self._annuale(OGGI - timedelta(days=300), OGGI + timedelta(days=16))
+        r = self._alla_fine(s)
+        self.assertTrue(fc.alla_fine_edizione_in_corso(r))
+        self.assertEqual(fi.record_futuri(), [])
+        righe = fi.record_date_da_correggere()
+        self.assertEqual([x.pk for x in righe], [r.pk])
+        self.assertEqual(righe[0].perche, fi.MOTIVO_FINE_LUNGA)
+        self.assertTrue(righe[0].confermabile)
+        self.assertEqual(fi.conferma_date_fine([r.pk], self.user)["confermati"], 1)
+        self.assertEqual(fi.record_date_da_correggere(), [])
+
+    def test_edizione_non_iniziata_resta_futuro(self):
+        s = self._annuale(OGGI + timedelta(days=5), OGGI + timedelta(days=200))
+        r = self._alla_fine(s)
+        self.assertFalse(fc.alla_fine_edizione_in_corso(r))
+        self.assertEqual([x.pk for x in fi.record_futuri()], [r.pk])

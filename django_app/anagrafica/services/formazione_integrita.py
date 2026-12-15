@@ -434,9 +434,15 @@ def controlli_integrita(oggi: date | None = None) -> list[Controllo]:
                          "che tiene il più collegato e lascia a mano i casi dubbi.",
                          doppi.count(), [], False, "media"))
 
-    qs = TrainingEmployeeRecord.objects.filter(data_completamento__gt=oggi)
+    from .formazione_completamento import alla_fine_edizione_in_corso
+
+    futuri = TrainingEmployeeRecord.objects.filter(data_completamento__gt=oggi).select_related("sessione")
+    qs = TrainingEmployeeRecord.objects.filter(
+        pk__in=[r.pk for r in futuri if not alla_fine_edizione_in_corso(r, oggi)])
     out.append(Controllo("record_futuri", "Completamenti con data futura", "MT CN 06 §9.2",
-                         "Un completamento non può essere avvenuto dopo oggi: correggere la data o annullarlo.",
+                         "Un completamento non può essere avvenuto dopo oggi: correggere la data o annullarlo. "
+                         "Non conta quelli datati alla fine di un'edizione lunga già iniziata (es. 31/12 "
+                         "di un corso annuale): sono in «Date da correggere», dove si confermano.",
                          qs.count(), _esempi(qs), False, "alta"))
 
     qs = TrainingEmployeeRecord.objects.filter(sessione__isnull=False, data_completamento__lt=F("sessione__data_inizio"))
@@ -579,9 +585,9 @@ MOTIVO_FINE_LUNGA = "alla fine di un'edizione lunga"
 
 
 def _perche_data_sbagliata(r, oggi) -> str:
-    from .formazione_completamento import edizione_lunga
+    from .formazione_completamento import alla_fine_edizione_in_corso, edizione_lunga
 
-    if r.data_completamento > oggi:
+    if r.data_completamento > oggi and not alla_fine_edizione_in_corso(r, oggi):
         return MOTIVO_FUTURO
     s = r.sessione
     if s is not None and edizione_lunga(s) and r.data_completamento == s.data_fine:

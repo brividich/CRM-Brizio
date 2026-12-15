@@ -9,6 +9,13 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Formazione: il 31/12 di un corso annuale in corso non è più «data nel futuro»
+
+- `anagrafica/services/formazione_completamento.py`: `alla_fine_edizione_in_corso` (data = fine di un'edizione lunga già iniziata).
+- `anagrafica/services/formazione_integrita.py`: «Date da correggere» la classifica «alla fine di un'edizione lunga» (si conferma con «Va bene così» anche con l'attestato emesso); il controllo «Completamenti con data futura» non la conta.
+- `anagrafica/services/integrita_scadenze.py`: «Completamenti con data nel futuro» idem.
+- Guida in-app (`formazione_guida.html`, `formazione_integrita.html`), Centro guide (`core/guide_moduli/contenuti/anagrafica.py`), `docs/moduli/anagrafica.md`; test `anagrafica/tests_formazione_date_reali.py` (`FineEdizioneAnnualeTests`).
+
 ### SOC: Riverifica anche per rete e blocchi USB di WatchGuard
 
 - `security/services/riverifica.py`: WatchGuard «devices blocked» si chiude dopo `riverifica.usb.ore` (24) ore senza nuovi blocchi (malware, botnet, VPN restano eventi); avvisi di rete (`rete_sparito_in_orario`, `rete_vlan_fuori_posto`, `rete_vlan_diversa_dichiarata`, `rete_non_dove_dichiarato`, `rete_dispositivo_nuovo`, `rete_mac_doppio`, `rete_dismesso_in_rete`) riletti dallo stato attuale del MAC (`rete_presenze.stato_dispositivi`, punti rete, DHCP); tutti nel giro automatico orario.
