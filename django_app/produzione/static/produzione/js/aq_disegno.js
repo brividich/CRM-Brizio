@@ -11,7 +11,7 @@
   const RANK = { crit: 4, warn: 3, muto: 2, ok: 1, altro: 0 };
 
   let S = null;            // stato del disegno dal server ({pn, ...})
-  let caricando = null, pag = 0, vb = null, piazza = null, sel = null, chiedi = null, msg = '', prop = null;
+  let attesa = null, caricando = null, pag = 0, vb = null, piazza = null, sel = null, chiedi = null, msg = '', prop = null;
 
   window.AQDisegno = function (pane, ctx) {
     const { el, sv, root } = ctx, pn = root.dataset.pn, api = root.dataset.apiDisegno;
@@ -52,6 +52,17 @@
     const [W, H] = S.pagine[pag];
     if (!vb) vb = [0, 0, W, H];
 
+    // ── ricerca dei ballon sulle scansioni (in background) ──
+    const R = S.ricerca || {};
+    const ricerca = !S.puo_preparare || S.tipo !== 'immagine' ? null
+      : R.stato === 'coda' ? `L'AI cercherà i ballon su questa scansione fra poco: le proposte (cerchi arancioni in «Dov'è il N?») arrivano da sole.`
+      : R.stato === 'corso' ? `L'AI sta cercando i ballon: ${R.letti} di ${R.candidati} cerchi letti, proposte per ${R.proposte} numeri finora.`
+      : R.stato === 'fatta' ? `Ricerca dell'AI del ${R.il}: proposte per ${R.proposte} numeri CMM. Sono solo proposte: il punto lo confermi tu col clic.`
+      : R.stato === 'errore' ? `Ricerca dell'AI ferma: ${R.errore}` : null;
+    if (['coda', 'corso'].includes(R.stato) && !attesa) {
+      attesa = setTimeout(() => { attesa = null; if (!piazza && !chiedi && pane.isConnected && pane.offsetParent) { S = null; ridisegna(); } }, 30000);
+    }
+
     // ── testata ──
     const testa = el('div', { class: 'aq-card-head aqd-testa' },
       el('h2', {}, 'Disegno ballonato', el('small', { text: `${S.file} · ${S.fatti} di ${S.totale} numeri CMM sistemati` + (S.completo ? '' : ' · da completare') })),
@@ -62,6 +73,7 @@
       return el('div', { class: 'aqd-azioni' },
         resto ? el('button', { type: 'button', class: 'aq-chip aqd-dapos' + (piazza ? ' is-on' : ''), onclick: () => piazza ? (piazza = null, ridisegna()) : posiziona(daPos()[0]) }, 'Da posizionare ', el('b', { text: String(resto) })) : null,
         daVerif ? el('button', { type: 'button', class: 'aq-chip', title: 'L\'AI non rispondeva quando sono state messe', onclick: () => azione({ azione: 'riverifica' }, j => { msg = `Riverifica: ${j.confermate} confermate, ${j.diverse} con lettura diversa.`; ricarica(); }) }, `Riverifica con l'AI (${daVerif})`) : null,
+        S.tipo === 'immagine' && S.ai && !['coda', 'corso'].includes((S.ricerca || {}).stato) ? el('button', { type: 'button', class: 'aq-chip', title: 'Rifà da capo la ricerca dei ballon sulla scansione (in background, qualche minuto per foglio)', onclick: () => azione({ azione: 'cerca' }, () => { msg = 'Ricerca dei ballon accodata: le proposte arrivano da sole.'; ricarica(); }) }, `Cerca i ballon con l'AI`) : null,
         el('button', { type: 'button', class: 'aq-chip', title: 'Cerca di nuovo il file nella cartella dei disegni e rilegge i numeri scritti come testo', onclick: () => azione({ azione: 'rileggi' }, j => { msg = j.errore || 'Disegno riletto.'; ricarica(); }) }, 'Rileggi il disegno'));
     }
 
@@ -72,7 +84,7 @@
     }
     function posiziona(n) {
       piazza = n; sel = null; chiedi = null; prop = null;
-      if (S.tipo === 'testo') fetch(`${api}?pn=${encodeURIComponent(pn)}&proposte=${encodeURIComponent(n)}`, { credentials: 'same-origin' })
+      if (S.tipo === 'testo' || (S.tipo === 'immagine' && S.ricerca && S.ricerca.proposte)) fetch(`${api}?pn=${encodeURIComponent(pn)}&proposte=${encodeURIComponent(n)}`, { credentials: 'same-origin' })
         .then(r => r.json()).then(j => { if (piazza !== n) return; prop = j.proposte || []; const qui = prop.filter(c => c[0] === pag); if (!qui.length && prop.length) { pag = prop[0][0]; vb = null; } ridisegna(); });
       ridisegna();
     }
@@ -180,7 +192,7 @@
     const leg = el('div', { class: 'aq-legenda' }, ...Object.keys(COL).map(k => el('span', {}, el('i', { class: 'aqd-pal', style: `border-color:${COL[k]};background:${COL[k]}44` }), ETI[k])),
       el('span', { text: 'Colori dal programma scelto in alto. Rotella = zoom, trascina = sposta.' }));
 
-    const tela = el('div', { class: 'aq-card aqd-tela' }, testa, msg ? el('p', { class: 'aqd-msg', text: msg }) : null, fascia, comandi, el('div', { class: 'aqd-cornice' }, s), leg, riep);
+    const tela = el('div', { class: 'aq-card aqd-tela' }, testa, ricerca ? el('p', { class: 'aqd-ricerca' + (R.stato === 'errore' ? ' is-err' : ''), text: ricerca }) : null, msg ? el('p', { class: 'aqd-msg', text: msg }) : null, fascia, comandi, el('div', { class: 'aqd-cornice' }, s), leg, riep);
     pane.replaceChildren(avviso, el('div', { class: 'aqd-griglia' + (scheda ? ' con-scheda' : '') }, tela, scheda));
     msg = '';
   };

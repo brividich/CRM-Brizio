@@ -1093,6 +1093,13 @@ def api_disegno_azione(request):
         d = db.leggi(pn, request.user)
         log_action(request, "produzione_disegno_rileggi", "produzione", {"pn": pn, "file": os.path.basename(d.percorso)})
         return JsonResponse({"ok": True, "esito": "letto", "errore": d.errore})
+    if azione == "cerca":
+        if d.tipo != d.Tipo.IMMAGINE:
+            return _json_err("La ricerca con l'AI serve solo per i disegni scansionati.")
+        if not db.accoda_ricerca(d, subito=True):
+            return _json_err("AI interna non impostata: la ricerca non può partire.")
+        log_action(request, "produzione_disegno_cerca", "produzione", {"pn": pn})
+        return JsonResponse({"ok": True, "esito": "in coda"})
     if azione == "riverifica":
         esito = db.riverifica(d, request.user)
         log_action(request, "produzione_disegno_riverifica", "produzione", {"pn": pn, **esito})

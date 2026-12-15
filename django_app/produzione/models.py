@@ -356,6 +356,14 @@ class DisegnoBallonato(models.Model):
     pagine = models.JSONField(default=list, blank=True, help_text="[[larghezza, altezza], …] in punti, già ruotate.")
     errore = models.CharField(max_length=300, blank=True, default="")
     letto_il = models.DateTimeField(null=True, blank=True)
+    # Ricerca dei ballon sulle scansioni (``disegni_ballon.cerca_passo``): cerchi trovati sull'immagine e numero che
+    # l'AI interna legge dentro ciascuno. Sono solo proposte per chi posiziona: mai posizioni.
+    ricerca_stato = models.CharField(max_length=10, blank=True, default="", help_text="'' | coda | corso | fatta | errore")
+    ricerca_candidati = models.JSONField(default=list, blank=True, help_text="[[pagina, x, y, raggio], …] cerchi trovati.")
+    ricerca_letti = models.PositiveIntegerField(default=0, help_text="Candidati già letti dall'AI.")
+    ricerca_proposte = models.JSONField(default=list, blank=True, help_text="[[pagina, x, y, numero letto], …]")
+    ricerca_errore = models.CharField(max_length=300, blank=True, default="")
+    ricerca_il = models.DateTimeField(null=True, blank=True, help_text="Fine della ricerca.")
 
     class Meta:
         verbose_name = "Disegno ballonato"
