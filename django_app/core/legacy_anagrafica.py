@@ -5,6 +5,7 @@ import logging
 from django.db import connections, transaction
 
 from . import naming
+from .matricole import chiave_matricola, matricola_canonica
 from .legacy_utils import legacy_table_columns
 
 logger = logging.getLogger(__name__)
@@ -163,7 +164,7 @@ def _codici_fiscali_per_id(ids) -> dict[int, str]:
 def _codici_identita(row: dict, cf_map: dict[int, str]) -> dict[str, str]:
     """Codici che distinguono due omonimi: CF e matricola, se valorizzati."""
     codici = {"cf": cf_map.get(int(row.get("id") or 0), "")}
-    codici["matricola"] = _normalized_key(_row_text(row, "matricola"))
+    codici["matricola"] = chiave_matricola(_row_text(row, "matricola"))
     return {k: v for k, v in codici.items() if v}
 
 
@@ -580,7 +581,7 @@ def upsert_anagrafica_dipendente(
         "reparto": str(reparto or "").strip(),
         "mansione": str(mansione or "").strip(),
         "ruolo": str(ruolo or "").strip(),
-        "matricola": str(matricola or "").strip(),
+        "matricola": matricola_canonica(matricola),  # forma unica «CNO…» (core.matricole)
         "email": str(email or "").strip(),
         "email_notifica": resolve_notification_email(
             email=email,
