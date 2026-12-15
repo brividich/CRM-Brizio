@@ -35,6 +35,7 @@ import re
 from datetime import timedelta
 
 from django.utils import timezone
+from core.sql_testi_fissi import aggiorna_righe
 
 logger = logging.getLogger(__name__)
 
@@ -220,7 +221,7 @@ def registra_nomi(ora=None) -> int:
         r.macs = sorted(set(r.macs or []) | set(dati["macs"]))[:20]
         cambiati.append(r)
     NomePc.objects.bulk_create(nuovi, batch_size=200)
-    NomePc.objects.bulk_update(cambiati, ["ultimo_visto", "nome_display", "seriale", "entra_device_id", "macs"], batch_size=200)
+    aggiorna_righe(cambiati, ["ultimo_visto", "nome_display", "seriale", "entra_device_id", "macs"])
     return len(nuovi)
 
 

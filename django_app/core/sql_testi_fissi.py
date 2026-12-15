@@ -150,14 +150,22 @@ def testi_a_lunghezza_fissa(using: str = "default"):
 def aggiorna_righe(oggetti, campi, using: str = "default") -> int:
     """Salva ``campi`` di ogni oggetto con una ``UPDATE`` per riga: al posto di ``bulk_update`` (vedi in testa).
 
-    Come ``bulk_update`` non chiama ``save()`` né i segnali e non apre una transazione sua. Misurato in sviluppo
-    il 14/12/2026 su una copia della tabella delle quote (34 campi, dati sintetici): ``bulk_update`` a lotti
-    da 25 = 80-100 ms a riga; una ``UPDATE`` per riga senza scaglioni = 50-77 ms; con gli scaglioni = 5 ms.
-    Ritorna quante righe ha trovato.
+    Come ``bulk_update``: niente ``save()`` né segnali, tutte le righe in una transazione, le chiavi esterne
+    salvate per id (``campo_id``) senza leggere l'oggetto collegato. Misurato in sviluppo il 14-15/12/2026 su
+    una copia della tabella delle quote (dati sintetici): 34 campi, 200 righe, ``bulk_update`` a lotti da 25 =
+    80-100 ms a riga, ``aggiorna_righe`` 2,3 ms; 5 campi, 2.000 righe, ``bulk_update`` a lotti da 200 = 6-7 ms
+    a riga, ``bulk_update`` con gli scaglioni 1,5 ms, ``aggiorna_righe`` 1,1 ms. Ritorna quante righe ha trovato.
     """
-    campi = list(campi)
+    from django.db import transaction
+
+    oggetti = list(oggetti)
+    if not oggetti:
+        return 0
+    meta = type(oggetti[0])._meta
+    nomi = [meta.get_field(c).attname for c in campi]
+    gestore = type(oggetti[0])._base_manager.using(using)
     fatte = 0
-    with testi_a_lunghezza_fissa(using):
+    with transaction.atomic(using=using, savepoint=False), testi_a_lunghezza_fissa(using):
         for o in oggetti:
-            fatte += type(o)._base_manager.using(using).filter(pk=o.pk).update(**{c: getattr(o, c) for c in campi})
+            fatte += gestore.filter(pk=o.pk).update(**{n: getattr(o, n) for n in nomi})
     return fatte

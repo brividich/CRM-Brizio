@@ -40,6 +40,7 @@ from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
 from .mac import normalizza_mac
+from core.sql_testi_fissi import aggiorna_righe
 
 logger = logging.getLogger(__name__)
 
@@ -302,7 +303,7 @@ def salva_dhcp(server: str, dati: dict, ora=None) -> dict:
         riga.ultima_vista = ora
         riga.aggiornato_il = adesso
     IndirizzoRete.objects.bulk_create(nuove, batch_size=200)
-    IndirizzoRete.objects.bulk_update(cambiate, CAMPI_DHCP, batch_size=200)
+    aggiorna_righe(cambiate, CAMPI_DHCP)
     # Spariti calcolati qui, sulle chiavi: un NOT IN con migliaia di IP supera i 2100 parametri di SQL Server.
     spariti_pk = [pk for pk, ip in IndirizzoRete.objects.filter(server_dhcp=server, nel_dhcp=True)
                   .values_list("pk", "ip") if ip not in visti]
@@ -350,7 +351,7 @@ def ricorda_mac(leases: list[dict], ora=None) -> list[str]:
             voce.ultima_vista, voce.ultimo_ip, voce.ultimo_nome = ora, ip or voce.ultimo_ip, nome or voce.ultimo_nome
             da_aggiornare.append(voce)
     MacRete.objects.bulk_create(da_creare, batch_size=200)
-    MacRete.objects.bulk_update(da_aggiornare, ["ultima_vista", "ultimo_ip", "ultimo_nome"], batch_size=200)
+    aggiorna_righe(da_aggiornare, ["ultima_vista", "ultimo_ip", "ultimo_nome"])
     return nuovi
 
 
@@ -445,7 +446,7 @@ def salva_dns(record: list[dict], ora=None) -> dict:
         riga.ultima_vista = ora
         riga.aggiornato_il = adesso
     IndirizzoRete.objects.bulk_create(nuove, batch_size=200)
-    IndirizzoRete.objects.bulk_update(cambiate, CAMPI_DNS, batch_size=200)
+    aggiorna_righe(cambiate, CAMPI_DNS)
     # Spariti sulle chiavi, in Python: niente NOT IN oltre i 2100 parametri di SQL Server.
     spariti_pk = [pk for pk, ip in IndirizzoRete.objects.filter(nel_dns=True).values_list("pk", "ip") if ip not in per_ip]
     spariti = sum(IndirizzoRete.objects.filter(pk__in=blocco).update(nel_dns=False) for blocco in _a_blocchi(spariti_pk))
