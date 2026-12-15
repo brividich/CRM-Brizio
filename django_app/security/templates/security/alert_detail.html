@@ -43,7 +43,7 @@
       <span class="sec-code" title="{{ alert.dedup_hash }}">#{{ alert.short_dedup_hash }}</span>
     </div>
     <div class="sec-fact-grid">
-      <div class="sec-fact"><span>Sorgente</span><strong>{{ alert.source.name }}</strong></div>
+      <div class="sec-fact"><span>Sorgente</span><strong>{{ alert|nome_sorgente }}</strong></div>
       <div class="sec-fact"><span>Responsabile</span><strong>{{ alert.owner|default:"Non assegnato" }}</strong></div>
       <div class="sec-fact"><span>Creato il</span><strong>{{ alert.created_at|date:"d M Y, H:i" }}</strong></div>
       <div class="sec-fact"><span>Presa in carico</span><strong>{% if triage.presa_in_carico_at %}{{ triage.presa_in_carico_at|date:"d M Y, H:i" }} <small class="sec-muted">({{ triage.ore_presa_in_carico }} h, obiettivo {{ triage.target_ore }} h{% if triage.in_ritardo %}, in ritardo{% endif %})</small>{% else %}<span class="{% if triage.in_ritardo %}sec-error{% else %}sec-muted{% endif %}">non ancora (entro {{ triage.scadenza|date:"d/m H:i" }})</span>{% endif %}</strong></div>
@@ -64,7 +64,11 @@
 
     <h3 class="sec-subhead">Perché è stato generato</h3>
     {% if vulnerability.cve %}
-      <p>Vulnerabilità <strong class="critical">{{ vulnerability.cve }}</strong> su {{ vulnerability.exposed_devices|default:"-" }} dispositivi esposti. Prodotto: {{ vulnerability.affected_product|default:"-" }}. CVSS {{ vulnerability.cvss|default:"-" }}.</p>
+      <p>Vulnerabilità <strong class="critical">{{ vulnerability.cve }}</strong> su {{ vulnerability.exposed_devices|default_if_none:"-" }} dispositivi esposti{% if vulnerability.prima %} secondo l'ultima mail di Defender ({{ vulnerability.ultima_mail|date:"d/m H:i" }}; prima: {{ vulnerability.prima|join:" → " }}){% endif %}. Prodotto: {{ vulnerability.affected_product|default:"-" }}. CVSS {{ vulnerability.cvss|default:"-" }}.</p>
+      {% with d=vulnerability.defender %}{% if d %}
+        {% if d.letta %}<p>PC con questa CVE secondo Defender (lettura del {{ d.letta|date:"d/m H:i" }}): {% for pc in d.pc %}<a href="{% url 'security:pc_detail' %}?nome={{ pc|urlencode }}">{{ pc }}</a>{% if not forloop.last %}, {% endif %}{% empty %}<strong>nessuno</strong>: la CVE non risulta più sui PC.{% endfor %}</p>
+        {% else %}<p class="sec-muted">I PC non si vedono: {{ d.motivo }}</p>{% endif %}
+      {% endif %}{% endwith %}
     {% endif %}
     {% with rows=alert.decision_trace|kv_items %}
       {% if rows %}

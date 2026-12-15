@@ -117,6 +117,8 @@ Ogni scheda dice:
 
 **Esegui ora** fa partire subito un giro (serve il permesso di configurazione del SOC). Il giro va nella coda dei lavori in background: la pagina si aggiorna da sola ogni pochi secondi finché non ha finito. Il pulsante è spento se la lettura è spenta, se manca la configurazione o se un giro è già in corso (anche un doppio clic non fa partire due giri). Un giro a mano rispetta gli interruttori: una lettura spenta si accende in **Avvisi e automatismi**.
 
+**Avviso su Telegram**: quando una lettura non riesce 3 giri di fila (numero in Impostazioni › «Riverifica degli alert e letture ferme») parte un messaggio sul gruppo Telegram del portale con il nome della lettura e l'ultimo errore; un secondo messaggio quando torna a posto. Un messaggio per serie, non uno a giro. Serve il bot nel .env del server (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`).
+
 Se un giro resta «Interrotta» il servizio dei lavori in background (qcluster) è fermo o è stato riavviato a metà: va controllato in Amministrazione › Monitoring.
 
 In fondo alla pagina **Ultimi giri, tutte le letture** elenca gli ultimi 30 giri. I giri automatici con la lettura spenta non si registrano; per ogni lettura si tengono tutti i giri dell'ultimo mese più altri 300 più vecchi.

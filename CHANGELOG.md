@@ -9,6 +9,15 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### SOC: Riverifica degli alert, avviso Telegram delle letture ferme, scheda delle CVE dalle mail di Defender
+
+- `security/services/riverifica.py` (nuovo): «c'è ancora?» per tipo di alert (ciclo di vita PC, Registro identità, Registro accessi, CVE oltre il termine, PC con versione vulnerabile, CVE delle mail di Defender con i PC letti da Defender, backup, programmi nuovi); rientrato = chiusura «Si è sistemato da solo» con la prova, presente = dato e data della fonte con «Rileggi», eventi = non verificabili. Passo `riverifica` nel ciclo SOC (una volta l'ora, mail di Defender e backup). Opzione `riverifica.auto.attivo`.
+- `views.py` (`alert_riverifica`, `_vulnerabilita_scheda`), `urls_hub.py`/`urls.py`, `views_cases.py` (azione in blocco `riverifica`), `views_work.py` (`lettura_esegui` torna a `next`), template `partials/riverifica_esito.html`, `alert_lifecycle_panel.html`, `preview_alert.html`, `segnalazioni.html`, `alert_detail.html`; `security.css`; `templatetags/security_i18n.py` (`nome_sorgente`, `nome_lettura`, etichetta `riverifica`).
+- `services/letture.py`: `avvisa_se_ferma` manda su Telegram un messaggio quando una lettura non riesce `letture.avviso.volte` giri di fila (default 3) e uno quando torna a posto; opzioni in `soc_settings.py` (sezione «Riverifica degli alert e letture ferme»).
+- Scheda CVE dalle mail: numero di dispositivi dell'ultima mail con la storia, PC secondo Defender o perché non si vedono, sorgente «Mail di Microsoft Defender» invece del nome della casella; `rule_engine.py` aggiorna il numero nella traccia; parser `microsoft_defender_vulnerability_notification_email_parser.py` legge «Affected products» senza due punti.
+- `auto_resolution.resolve_alert`: le chiusure del sistema registrano il motivo «rientrato».
+- Guide: `13_LAVORO_QUOTIDIANO.md`, `16_IMPOSTAZIONI_E_AI.md`, `05_DEFENDER_ADDON.md` (permessi WindowsDefenderATP), Centro guide. Test: `security/tests/test_riverifica.py`.
+
 ### Anomalie: trascina e incolla (Ctrl+V) in tutti i campi allegati
 - `anomalie/static/anomalie/js/src/gestione_anomalie.jsx` (+ bundle ricompilato): «Allegati della decisione» e «Allegati della qualità» accettano anche Ctrl+V (prima solo trascina/sfoglia) ed evidenziano il riquadro al trascinamento; campo «Allegati» delle finestre (risposta, compito, richiesta) incolla anche gli screenshot con nome datato; funzione unica `fileDaAppunti`.
 - `anomalie/static/anomalie/js/campo_file_trascina.js` (nuovo): riquadro trascina + Ctrl+V per gli `input[type=file][data-trascina]`, con elenco dei file e «×», controllo dei tipi ammessi; riscrive `input.files`, quindi form e invio restano quelli di prima.

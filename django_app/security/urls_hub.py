@@ -70,6 +70,7 @@ urlpatterns = [
     path("alerts/<int:pk>/", _guard(views.alert_detail), name="alert_detail"),
     path("alerts/<int:pk>/actions/<slug:action>/", _guard(views.alert_action), name="alert_action"),
     path("alerts/<int:pk>/spiega/", views.alert_explain, name="alert_explain"),
+    path("alerts/<int:pk>/riverifica/", _guard(views.alert_riverifica), name="alert_riverifica"),
     path("alerts/<int:pk>/risolvi/", views.alert_resolve, name="alert_resolve"),
     path("alerts/<int:pk>/cve/escludi-pc/", _guard(views.alert_cve_escludi_pc), name="alert_cve_escludi_pc"),
     path("alerts/<int:pk>/simili/chiudi/", _guard(views_live.alert_simili_chiudi), name="alert_simili_chiudi"),

@@ -1480,4 +1480,10 @@ def lettura_esegui(request, codice):
         raise Http404
     ok, testo = letture.accoda(codice, request.user)
     (messages.success if ok else messages.error)(request, testo)
+    # «Rileggi» dalla riverifica di un alert: si torna alla scheda dell'alert.
+    torna = request.POST.get("next", "")
+    from django.utils.http import url_has_allowed_host_and_scheme
+
+    if torna and url_has_allowed_host_and_scheme(torna, allowed_hosts={request.get_host()}, require_https=request.is_secure()):
+        return redirect(torna)
     return redirect(reverse("security:letture") + f"#lettura-{codice}")

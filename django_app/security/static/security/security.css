@@ -973,3 +973,13 @@ body.theme-dark .soc-module .sec-btn-link:hover{color:#93c5fd}
 .soc-module .sec-motivo-azione, .soc-module .sec-motivo-nota { display: grid; gap: 4px; font-weight: 600; }
 .soc-module .sec-motivo-azione { display: none; }
 .soc-module .sec-motivi:has(input[value="corretto"]:checked) .sec-motivo-azione { display: grid; }
+
+/* Riverifica di un alert (15/12/2026): esito sotto il pulsante. */
+.sec-riverifica { margin-top: 8px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--sec-line); border-left-width: 4px; }
+.sec-riverifica p { margin: 0 0 4px; }
+.sec-riverifica ul { margin: 4px 0 0 18px; padding: 0; }
+.sec-riverifica-rientrato { border-left-color: var(--sec-green); }
+.sec-riverifica-presente { border-left-color: var(--sec-orange); }
+.sec-riverifica-non_verificabile { border-left-color: var(--sec-muted); }
+.sec-riverifica-rileggi { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
+.sec-riverifica-rileggi form { margin: 0; }

@@ -101,6 +101,19 @@ Più in basso: il ticket collegato, la timeline di tutto ciò che è successo al
 | Chiudi | Si sceglie **perché**, con un clic: **Corretto** (si scrive cosa si è fatto), **Si è sistemato da solo**, **Normale, è voluto**, **Rischio accettato** (si scrive perché), **Falso allarme**, **Doppione**, **PC spento o fuori rete**. L'esito (risolto, non rilevante, rischio accettato, falso positivo) lo ricava il portale. Senza motivo l'alert non si chiude, anche in blocco: in Proposte AI, nel pannello dei backup e in «Chiudi insieme» lo stesso elenco è nella tendina «Perché lo chiudi?» |
 | Silenzia | Rumore noto su questo alert |
 | Riapri | Un alert chiuso va ripreso in mano |
+| Riverifica: c'è ancora? | Prima di chiudere a mano: rifà il controllo con i dati di adesso (vedi sotto) |
+
+### Riverifica: c'è ancora?
+
+**Riverifica** (scheda dell'alert, pannello laterale e, per più alert, **Azioni › Riverifica** in Segnalazioni) rifà il controllo di quel tipo di alert con i dati che il portale ha adesso. Risponde in tre modi:
+
+- **Non c'è più**: l'alert si chiude da solo con il motivo «Si è sistemato da solo» e la prova (es. «Backup completato correttamente il 14/12», «Defender non la vede più su nessun PC»).
+- **C'è ancora**: dice da quale dato e di quando (es. «Google Chrome 129.0… letta da WatchGuard il 15/12 09:43»). Se hai appena aggiornato, il dato nuovo arriva con la prossima lettura: **Rileggi «…»** la fa partire subito, poi riverifica.
+- **Non verificabile**: l'alert è un evento (un accesso, un blocco USB, una modifica in Entra) e non c'è uno stato da rileggere, oppure la fonte non risponde (es. la lettura delle CVE di Defender senza permesso).
+
+Cosa rilegge, per tipo: ciclo di vita dei PC (Intune e WatchGuard), Registro identità, Registro accessi (raccolta ripresa, audit fermo da 24 ore), CVE oltre il termine e PC con versione vulnerabile (inventario software), CVE delle mail di Defender (PC letti da Defender), backup (un'esecuzione riuscita dopo il fallimento), programmi nuovi (decisione nel Catalogo o programma sparito). Ogni riverifica resta nella timeline dell'alert.
+
+Una volta l'ora il SOC fa la riverifica da solo sugli alert delle mail di Defender e dei backup; gli altri tipi hanno già la loro chiusura automatica nel giro del modulo. Interruttore in Impostazioni › «Riverifica degli alert e letture ferme».
 
 Falso allarme, Normale, Doppione, PC spento, Rischio accettato e Silenzia contano per la **soppressione appresa**: dopo tre volte lo stesso alert non viene più aperto. Vedi il capitolo [Automatismi e vulnerabilità](/soc/docs/12-automatismi-e-vulnerabilita/#soppressione-appresa). Le differenze tra gli stati sono spiegate in [Ciclo di vita degli alert](/soc/docs/07-alert-lifecycle/).
 
