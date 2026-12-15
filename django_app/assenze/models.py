@@ -327,8 +327,8 @@ class CapoFissoDipendente(models.Model):
     """Capo fisso di un dipendente: prende il posto di quello dell'organigramma.
 
     Le nuove richieste del dipendente vanno a questo capo, che le vede e le
-    approva lui solo (si registra ``AssenzaCapoScelto``). Se il capo fisso è
-    assente quel giorno, vale il passaggio al suo superiore.
+    approva lui solo (si registra ``AssenzaCapoScelto``), anche se è assente
+    in quei giorni.
     """
 
     dipendente_legacy_anagrafica_id = models.IntegerField(unique=True, db_index=True)

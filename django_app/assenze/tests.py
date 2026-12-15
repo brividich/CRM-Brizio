@@ -1801,7 +1801,7 @@ class RiconciliazioneViewTests(TestCase):
 
 
 class AssenzeCaporepartoEscalationTests(TestCase):
-    """Fase 3: caporeparto autoritativo + escalation al superiore se assente."""
+    """Fase 3: caporeparto autoritativo, anche se assente (niente superiore dal 15/12/2026)."""
 
     def _capi(self):
         return [
@@ -1834,7 +1834,8 @@ class AssenzeCaporepartoEscalationTests(TestCase):
 
     @patch("assenze.views._helpers._resolve_default_capo_for_user", return_value="capoa@example.com")
     @patch("assenze.views._helpers._capo_absent_on", return_value=True)
-    def test_escalates_to_superior_when_capo_absent(self, _mock_absent, _mock_base):
+    def test_capo_absent_stays_with_capo(self, _mock_absent, _mock_base):
+        """Dal 15/12/2026 la richiesta resta al caporeparto anche se è assente."""
         from datetime import date
         from anagrafica.models import DipendenteAnagraficaAziendale
         from assenze.views import _effective_capo_option
@@ -1844,8 +1845,8 @@ class AssenzeCaporepartoEscalationTests(TestCase):
             name="X", email="x@e.com", username="x", legacy_user_id=1,
             capi=self._capi(), request_day=date(2026, 7, 15),
         )
-        self.assertEqual(opt, "superb@example.com")
-        self.assertTrue(escalated)
+        self.assertEqual(opt, "capoa@example.com")
+        self.assertFalse(escalated)
 
     @patch("assenze.views._helpers._resolve_default_capo_for_user", return_value="capoa@example.com")
     @patch("assenze.views._helpers._capo_absent_on", return_value=True)
@@ -1880,7 +1881,7 @@ class AssenzeCaporepartoEscalationTests(TestCase):
 
     @patch("assenze.views._helpers._resolve_default_capo_for_user", return_value="capoa@example.com")
     @patch("assenze.views._helpers._capo_absent_on", return_value=True)
-    def test_periodo_capo_assente_tutti_i_giorni_passa_al_superiore(self, _mock_absent, _mock_base):
+    def test_periodo_capo_assente_tutti_i_giorni_resta_al_capo(self, _mock_absent, _mock_base):
         from datetime import date
         from anagrafica.models import DipendenteAnagraficaAziendale
         from assenze.views import _effective_capo_option
@@ -1890,8 +1891,8 @@ class AssenzeCaporepartoEscalationTests(TestCase):
             name="X", email="x@e.com", username="x", legacy_user_id=1, capi=self._capi(),
             request_days=[date(2026, 7, 13), date(2026, 7, 14)],
         )
-        self.assertEqual(opt, "superb@example.com")
-        self.assertTrue(escalated)
+        self.assertEqual(opt, "capoa@example.com")
+        self.assertFalse(escalated)
 
     def test_giorni_periodo_salta_il_fine_settimana(self):
         from datetime import datetime
