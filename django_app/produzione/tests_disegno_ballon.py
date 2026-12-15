@@ -189,6 +189,10 @@ def _scansione(percorso: str) -> None:
         r = 12 * k
         d.ellipse([x * k - r, y * k - r, x * k + r, y * k + r], outline=0, width=4)
         d.text((x * k, y * k), testo, fill=0, font=font, anchor="mm")
+    # «16»: ovale toccato dalla linea di richiamo (contorno esterno non tondo, interno sì)
+    d.ellipse([200 * k, 280 * k, 236 * k, 304 * k], outline=0, width=4)
+    d.text((218 * k, 292 * k), "16", fill=0, font=font, anchor="mm")
+    d.line([236 * k, 292 * k, 300 * k, 340 * k], fill=0, width=3)
     d.line([20 * k, 200 * k, 580 * k, 200 * k], fill=0, width=3)
     d.rectangle([250 * k, 60 * k, 330 * k, 120 * k], outline=0, width=3)
     b = io.BytesIO()
@@ -215,18 +219,18 @@ class ScansioneTests(DisegnoBase):
         with fitz.open(self.file) as doc:
             c = db.cerchi_scansione(doc)
         punti = sorted((round(x), round(y)) for _p, x, y, _r in c)
-        self.assertEqual(len(c), 2, punti)
-        self.assertTrue(all(abs(x - ax) <= 3 and abs(y - ay) <= 3 for (x, y), (ax, ay) in zip(punti, [(100, 100), (400, 300)])), punti)
+        self.assertEqual(len(c), 3, punti)
+        self.assertTrue(all(abs(x - ax) <= 3 and abs(y - ay) <= 3 for (x, y), (ax, ay) in zip(punti, [(100, 100), (218, 292), (400, 300)])), punti)
 
     def test_ricerca_in_background_e_proposte(self):
         d = db.leggi(PN)
         self.assertEqual((d.tipo, d.ricerca_stato), ("immagine", "coda"))
         self.assertEqual(self.accodati.call_args[0][:2], ("produzione.tasks.run_cerca_ballon", PN))
         self.assertFalse(PosizioneBallon.objects.filter(disegno=d).exists())        # una scansione non mette niente da sola
-        letture = iter(["012", "Il numero è 99"])
+        letture = iter(["012", "Il numero è 99", "NO"])
         with mock.patch.object(db, "leggi_ai", side_effect=lambda png: next(letture)):
             esito = db.cerca_passo(PN)
-        self.assertEqual((esito["stato"], esito["letti"], esito["proposte"]), ("fatta", 2, 1))
+        self.assertEqual((esito["stato"], esito["letti"], esito["proposte"]), ("fatta", 3, 1))
         d.refresh_from_db()
         self.assertEqual(db.proposte(d, "12"), [[0, d.ricerca_candidati[0][1], d.ricerca_candidati[0][2]]])
         self.assertEqual(db.proposte(d, "99"), [])                                   # risposta che non è solo un numero

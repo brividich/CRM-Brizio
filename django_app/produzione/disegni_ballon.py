@@ -345,8 +345,101 @@ def cerchi_scansione(doc) -> list[list[float]]:
             inchiostro = dentro.mean() / 255 if dentro.size else 0
             if anello >= 0.80 and 0.08 <= inchiostro <= 0.55 and fuori <= 0.5:
                 aggiungi(x, y, r)
+        _ovali_con_richiamo(b, mm, aggiungi)
+        _senza_linee(b, mm, aggiungi)
+        _matita(g, mm, aggiungi)
         out += pagina
     return out
+
+
+def _ellisse(c, mm: float, larghezza: tuple, altezza: tuple, allungamento: float, pieno: float):
+    """Riquadro del contorno se è un'ellisse della misura giusta (area ≈ quella dell'ellisse adattata), altrimenti None."""
+    import math
+
+    import cv2
+
+    if len(c) < 12:
+        return None
+    x, y, w, h = cv2.boundingRect(c)
+    if not (larghezza[0] * mm <= w <= larghezza[1] * mm and altezza[0] * mm <= h <= altezza[1] * mm
+            and 1 / allungamento <= w / h <= allungamento):
+        return None
+    (_ex, _ey), (ea, eb), _an = cv2.fitEllipse(c)
+    area_ellisse = math.pi * ea * eb / 4
+    if area_ellisse <= 0 or not (pieno <= cv2.contourArea(c) / area_ellisse <= 1.08):
+        return None
+    return x, y, w, h
+
+
+def _ovali_con_richiamo(b, mm: float, aggiungi) -> None:
+    """Ovali con attaccata la linea di richiamo: il contorno esterno non è tondo, ma l'interno dell'anello sì.
+    Si tiene il buco a forma d'ellisse con l'inchiostro tutto attorno (anello) e poco inchiostro poco più fuori."""
+    import math
+
+    import cv2
+    import numpy as np
+
+    contorni, gerarchia = cv2.findContours(b, cv2.RETR_CCOMP, cv2.CHAIN_APPROX_NONE)
+    t = np.linspace(0, 2 * np.pi, 72, endpoint=False)
+    for i, c in enumerate(contorni):
+        if gerarchia[0][i][3] < 0:
+            continue
+        box = _ellisse(c, mm, (3, 15), (3, 9), 2.6, 0.88)
+        if not box:
+            continue
+        x, y, w, h = box
+        dentro = b[y + h // 4:y + 3 * h // 4, x + w // 4:x + 3 * w // 4]
+        inchiostro = dentro.mean() / 255 if dentro.size else 0
+        (ex, ey), (ea, eb), an = cv2.fitEllipse(c)
+        ca, sa = math.cos(math.radians(an)), math.sin(math.radians(an))
+
+        def giro(k):
+            px = ex + k * (ea / 2 * np.cos(t) * ca - eb / 2 * np.sin(t) * sa)
+            py = ey + k * (ea / 2 * np.cos(t) * sa + eb / 2 * np.sin(t) * ca)
+            return b[np.clip(py.astype(int), 0, b.shape[0] - 1), np.clip(px.astype(int), 0, b.shape[1] - 1)] > 0
+
+        anello = max(giro(1.0 + d).mean() for d in (0.06, 0.12, 0.18))
+        if 0.08 <= inchiostro <= 0.6 and anello >= 0.70 and giro(1.6).mean() <= 0.5:
+            aggiungi(x + w / 2, y + h / 2, max(w, h) / 2)
+
+
+def _senza_linee(b, mm: float, aggiungi) -> None:
+    """Toglie le linee lunghe (orizzontali, verticali, oblique) e riguarda i contorni esterni: ballon toccati o
+    attraversati da una linea."""
+    import cv2
+    import numpy as np
+
+    linee = np.zeros_like(b)
+    for k in (cv2.getStructuringElement(cv2.MORPH_RECT, (int(12 * mm), 1)), cv2.getStructuringElement(cv2.MORPH_RECT, (1, int(12 * mm)))):
+        linee |= cv2.morphologyEx(b, cv2.MORPH_OPEN, k)
+    hl = cv2.HoughLinesP(b, 1, np.pi / 180, 80, minLineLength=int(12 * mm), maxLineGap=3)
+    for x1, y1, x2, y2 in (np.asarray(hl).reshape(-1, 4) if hl is not None else []):
+        cv2.line(linee, (int(x1), int(y1)), (int(x2), int(y2)), 255, 3)
+    pulita = cv2.morphologyEx(cv2.subtract(b, linee), cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8))
+    _esterni(pulita, mm, aggiungi, 0.10, 0.55)
+
+
+def _matita(g, mm: float, aggiungi) -> None:
+    """Matita sottile o anello appena aperto: soglia più sensibile e chiusura più larga."""
+    import cv2
+    import numpy as np
+
+    b = cv2.adaptiveThreshold(g, 255, cv2.ADAPTIVE_THRESH_MEAN_C, cv2.THRESH_BINARY_INV, 31, 7)
+    _esterni(cv2.morphologyEx(b, cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8)), mm, aggiungi, 0.10, 0.6)
+
+
+def _esterni(b, mm: float, aggiungi, minimo: float, massimo: float) -> None:
+    import cv2
+
+    contorni, gerarchia = cv2.findContours(b, cv2.RETR_CCOMP, cv2.CHAIN_APPROX_NONE)
+    for i, c in enumerate(contorni):
+        if gerarchia[0][i][3] >= 0:
+            continue
+        box = _ellisse(c, mm, (4, 16), (4, 11), 2.4, 0.85)
+        if box:
+            x, y, w, h = box
+            if minimo <= b[y:y + h, x:x + w].mean() / 255 <= massimo:
+                aggiungi(x + w / 2, y + h / 2, max(w, h) / 2)
 
 
 def accoda_ricerca(d, subito: bool = False) -> bool:
