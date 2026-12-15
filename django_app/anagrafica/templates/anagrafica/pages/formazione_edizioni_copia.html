@@ -1,0 +1,96 @@
+{% extends "core/base.html" %}
+
+{% block title %}Edizioni copia | Formazione{% endblock %}
+
+{% block extra_head %}{% load static %}{% include "anagrafica/components/_hr_restyle.html" %}
+<link rel="stylesheet" href="{% static 'anagrafica/css/formazione_design.css' %}?v=16">
+<style>
+.ec-sez{margin:18px 0 6px;font-size:15px;font-weight:700;}
+.ec-vera{font-weight:600;}
+.ec-tenue{color:var(--hub-testo-tenue,#6b7280);}
+.ec-gruppo td{border-top:2px solid var(--hub-bordo,#e5e7eb);}
+</style>
+{% endblock %}
+
+{% block subnav %}{% include "anagrafica/components/subnav.html" %}{% endblock %}
+
+{% block content %}
+{% include "anagrafica/components/_fm_icons.html" %}
+<div class="fmd"><div class="fmd-wrap">
+
+<header class="hub-testata">
+  <div class="hub-testata__titolo">
+    <h1>Edizioni copia</h1>
+    <p class="hub-testata__sotto">Edizioni doppie rimaste da import e accorpamenti: stessi iscritti dell'edizione vera, nessun completamento.</p>
+  </div>
+  <div class="hub-testata__azioni">
+    <a class="hub-btn hub-btn--piatto" href="{% url 'guida_modulo' 'anagrafica' %}#formazione-edizioni-copia" title="Come funziona questa pagina">? Guida</a>
+    <a class="hub-btn" href="{% url 'anagrafica:formazione_integrita' %}">Integrità dati</a>
+  </div>
+</header>
+
+<nav class="hub-kpi-riga">
+  <span class="hub-kpi hub-kpi--info{% if not certe %} is-zero{% endif %}"><span class="hub-kpi__n">{{ certe }}</span><span class="hub-kpi__l">Copie certe<small>si annullano con il pulsante</small></span></span>
+  <span class="hub-kpi hub-kpi--avviso{% if not da_guardare %} is-zero{% endif %}"><span class="hub-kpi__n">{{ da_guardare }}</span><span class="hub-kpi__l">Da guardare<small>da qui non si toccano</small></span></span>
+</nav>
+
+{% if certe %}
+<details class="hub-nota"><summary>Cosa succede premendo «Annulla»</summary>
+  <p>Prima una foto ripristinabile delle edizioni e delle iscrizioni toccate. Poi ogni copia certa diventa «Annullata» e i suoi iscritti «Ritirato» con la nota «edizione copia annullata». L'edizione vera, i completamenti, gli attestati e le giornate non cambiano. Si ricalcolano le scadenze delle persone toccate.</p>
+  <p>Una copia è certa se nel gruppo c'è una sola edizione con completamenti, la copia non ne ha nessuno (nemmeno annullato), non è approvata, non ha lezioni online aperte, nessuno vi ha superato la verifica e chi è iscritto è anche nell'edizione vera.</p>
+</details>
+<form method="post" class="hub-filtri">{% csrf_token %}
+  <button class="hub-btn hub-btn--primario" name="azione" value="annulla" type="submit" data-hub-confirm="Annullare le {{ certe }} edizioni copia certe? Prima si salva la foto.">Annulla le {{ certe }} copie certe (foto prima)</button>
+</form>
+{% elif not da_guardare %}
+<p class="fmd-muted">Nessuna edizione copia.</p>
+{% endif %}
+
+{% if gruppi %}
+<h2 class="ec-sez">Elenco · {{ gruppi|length }} cors{{ gruppi|length|pluralize:"o,i" }}</h2>
+<div class="hub-tabella-scorri">
+<table class="hub-tabella-densa">
+  <thead><tr><th>Corso</th><th>Edizione</th><th>Date</th><th class="hub-num">Iscritti</th><th class="hub-num">Completamenti</th><th class="hub-num">Giornate</th><th>Esito</th></tr></thead>
+  <tbody>
+  {% for g in gruppi %}
+    {% for v in g.vere %}
+    <tr{% if forloop.first %} class="ec-gruppo"{% endif %}>
+      <td>{% if forloop.first %}<a href="{% url 'anagrafica:formazione_corso_detail' g.corso.pk %}">{{ g.corso.titolo|truncatechars:50 }}</a> <span class="fmd-code">{{ g.corso.codice }}</span>{% endif %}</td>
+      <td class="ec-vera"><a href="{% url 'anagrafica:formazione_sessione_detail' v.s.pk %}">{{ v.s.codice_sessione }}</a></td>
+      <td>{{ v.s.data_inizio|date:"d/m/Y" }} – {{ v.s.data_fine|date:"d/m/Y" }}</td>
+      <td class="hub-num">{{ v.iscritti }}</td><td class="hub-num">{{ v.completamenti }}</td><td class="hub-num">{{ v.lezioni }}</td>
+      <td>Edizione vera</td>
+    </tr>
+    {% endfor %}
+    {% for c in g.copie %}
+    <tr>
+      <td></td>
+      <td><a href="{% url 'anagrafica:formazione_sessione_detail' c.s.pk %}">{{ c.s.codice_sessione }}</a></td>
+      <td class="ec-tenue">{{ c.s.data_inizio|date:"d/m/Y" }} – {{ c.s.data_fine|date:"d/m/Y" }}</td>
+      <td class="hub-num">{{ c.iscritti }}</td><td class="hub-num ec-tenue">0</td><td class="hub-num">{{ c.lezioni }}</td>
+      <td>{% if c.certa %}Copia certa{% else %}Da guardare: {{ c.motivo }}{% endif %}</td>
+    </tr>
+    {% endfor %}
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endif %}
+
+{% if giri %}
+<h2 class="ec-sez">Annullamenti fatti</h2>
+<table class="hub-tabella-densa" style="max-width:760px;">
+  <tbody>
+  {% for g in giri %}
+    <tr>
+      <td>{{ g.creato_il|date:"d/m/Y H:i" }}{% if g.creato_da %} · {% firstof g.creato_da.get_full_name g.creato_da.username %}{% endif %}</td>
+      <td>{% for f in g.foto %}{{ f.etichetta }}{% endfor %}</td>
+      <td>{% if g.ripristinate %}Ripristinato{% else %}<form method="post">{% csrf_token %}<input type="hidden" name="giro" value="{{ g.giro }}"><button class="hub-btn" name="azione" value="ripristina" type="submit" data-hub-confirm="Riportare queste edizioni e iscrizioni com'erano prima dell'annullamento?">Ripristina</button></form>{% endif %}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+
+</div></div>
+{% endblock %}

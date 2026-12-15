@@ -558,6 +558,28 @@ GUIDA = {
             ],
         },
         {
+            "id": "formazione-edizioni-copia",
+            "titolo": "Edizioni copia: togliere le edizioni doppie (prova a secco, foto, annulla, ripristina)",
+            "blocchi": [
+                ("p", "Formazione › Integrità dati › «Edizioni copia» (chi gestisce la formazione). Elenca le "
+                      "edizioni doppie rimaste da import e accorpamenti: stesso corso e stesso codice di un'edizione "
+                      "con completamenti (l'«Edizione vera»), nessun completamento loro, e il codice dell'edizione vera "
+                      "più «-1», «-2» oppure lo stesso giorno d'inizio. Un'edizione che non le assomiglia, come la "
+                      "ripetizione dell'anno dopo, non compare. Aprire la pagina non cambia niente."),
+                ("p", "«Copie certe»: nel gruppo c'è una sola edizione con completamenti; la copia non ne ha "
+                      "nessuno, nemmeno annullato; non è approvata; non ha una lezione online o un test d'aula aperti; "
+                      "nessuno vi ha superato la verifica; chi è iscritto alla copia è anche nell'edizione vera. "
+                      "Le altre sono «Da guardare», con il motivo, e si sistemano a mano."),
+                ("p", "«Annulla le N copie certe (foto prima)»: salva la foto di edizioni e iscrizioni, mette le "
+                      "copie «Annullata» e i loro iscritti «Ritirato» con la nota «edizione copia annullata», "
+                      "ricalcola le scadenze delle persone toccate. Edizione vera, completamenti, attestati e giornate "
+                      "non cambiano. In «Annullamenti fatti» il pulsante «Ripristina» riporta tutto com'era."),
+                ("p", "Problemi: una copia resta «Da guardare» per «completamenti annullati» quando qualcuno ha già "
+                      "annullato un completamento lì; controlla l'edizione e, se è davvero una copia, eliminala o "
+                      "annullala a mano."),
+            ],
+        },
+        {
             "id": "formazione-registro-corsi",
             "titolo": "Registro corsi: allineare il portale all'Excel del registro (prova a secco, foto, applica, ripristina)",
             "blocchi": [
