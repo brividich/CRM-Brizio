@@ -15,6 +15,12 @@ from ..services import anzianita as A
 from . import _helpers
 
 
+def _genere_choices():
+    from ..models import DipendenteAnagraficaCivile
+
+    return DipendenteAnagraficaCivile.GENERE_CHOICES
+
+
 def anzianita_filtri(request) -> dict:
     oggi = timezone.localdate()
     try:
@@ -25,8 +31,19 @@ def anzianita_filtri(request) -> dict:
     categoria = (request.GET.get("categoria") or "").strip()
     if categoria not in dict(A.CATEGORIE):
         categoria = ""
+    try:
+        anniversario = int(request.GET.get("anniversario") or 0)
+    except ValueError:
+        anniversario = 0
+    if anniversario not in A.ANNIVERSARI:
+        anniversario = 0
+    sesso = (request.GET.get("sesso") or "").strip()
+    if sesso not in dict(_genere_choices()):
+        sesso = ""
     return {
         "anno": anno,
+        "anniversario": anniversario,
+        "sesso": sesso,
         "categoria": categoria,
         "q": (request.GET.get("q") or "").strip(),
         "solo_anno": request.GET.get("solo_anno") == "1",
@@ -45,6 +62,11 @@ def anzianita_righe(filtri: dict) -> list[dict]:
         if filtri["categoria"] and anz.categoria != filtri["categoria"]:
             continue
         if q and q not in f"{r['cognome']} {r['nome']}".casefold():
+            continue
+        if filtri["sesso"] and r["sesso"] != filtri["sesso"]:
+            continue
+        if filtri["anniversario"] and not (
+                anz.data_inizio and anz.data_inizio.year + filtri["anniversario"] == anno):
             continue
         anni_traguardo = anz.traguardi()
         celle = []
@@ -104,9 +126,11 @@ def anzianita_servizio(request):
         "filtri": filtri,
         "traguardi": A.TRAGUARDI,
         "categorie": A.CATEGORIE,
+        "anniversari": A.ANNIVERSARI,
+        "sessi": _genere_choices(),
         "anni": list(range(oggi.year - 5, oggi.year + 11)),
         "anno": anno,
         "kpi": kpi,
-        "filtri_attivi": bool(filtri["categoria"] or filtri["q"] or filtri["solo_anno"] or filtri["cessati"]
+        "filtri_attivi": bool(filtri["categoria"] or filtri["q"] or filtri["anniversario"] or filtri["sesso"] or filtri["solo_anno"] or filtri["cessati"]
                               or anno != oggi.year),
     })

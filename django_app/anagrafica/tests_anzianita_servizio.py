@@ -86,8 +86,20 @@ class PaginaTests(TestCase):
         req = RequestFactory().get("/", {"anno": "2026"})
         req.user = self.admin
         rows = EXPORT_SPECS["anzianita_servizio"].dataset(req, "filtered")
-        verdi = next(x for x in rows if x["cognome"] == "VERDI")
+        verdi = next(x for x in rows if x["dipendente"] == "VERDI LUCA")
         self.assertEqual((verdi["prima_assunzione"], verdi["impiegato_15"]), ("01/02/2011", 2026))
+
+    def test_filtri_anniversario_e_sesso(self):
+        from anagrafica.models import DipendenteAnagraficaCivile
+
+        DipendenteAnagraficaCivile.objects.create(legacy_anagrafica_id=self.op.id, genere="F")
+        self.client.force_login(self.admin)
+        url = reverse("anagrafica:anzianita_servizio")
+        r = self.client.get(url, {"anno": 2026, "anniversario": 15})
+        self.assertEqual([x["cognome"] for x in r.context["righe"]], ["VERDI"])
+        r = self.client.get(url, {"anno": 2026, "sesso": "F"})
+        self.assertEqual([x["cognome"] for x in r.context["righe"]], ["NERI"])
+        self.assertContains(r, "NERI ANNA")
 
     def test_senza_permesso_hr(self):
         u = get_user_model().objects.create_user("semplice_anz", "s@example.invalid", "x")
