@@ -130,6 +130,50 @@ _CONFRONTO_TOTALI = (("BN totale", "a4_bn", ("a4_bn", "a3_bn")),
 _GRAVITA = {"ok": 0, "warn": 1, "danger": 2}
 
 
+def _letture_alla_chiusura(macchine, trimestre, chiusura):
+    """Per ogni macchina la lettura interna da confrontare con una fattura chiusa il
+    giorno `chiusura`: la trimestrale o la mensile SNMP del giorno dopo (presa entro
+    ``GIORNI_RECUPERO_MENSILE`` giorni), quella piu' vicina alla chiusura.
+
+    Il fornitore non chiude per forza a fine trimestre (COPYLAB: set-nov): la
+    trimestrale presa con «Leggi MFC ora» a inizio mese puo' cadere settimane prima
+    della chiusura e far sembrare fatturate copie che la macchina non mostra.
+    A pari distanza vince la trimestrale (puo' essere manuale o corretta a mano).
+    La mensile torna come LetturaContatori non salvata (fonte SNMP, data reale).
+    """
+    from datetime import datetime, time
+    trimestrali = {l.macchina_id: l for l in LetturaContatori.objects.filter(
+        trimestre=trimestre, macchina__in=macchine)}
+    if not chiusura:
+        return trimestrali
+    giorno_dopo = chiusura + timedelta(days=1)
+    mensili = {}
+    if giorno_dopo.day == 1:
+        limite = timezone.make_aware(datetime.combine(
+            giorno_dopo + timedelta(days=GIORNI_RECUPERO_MENSILE), time(0, 0)))
+        mensili = {l.macchina_id: l for l in LetturaMensileContatori.objects.filter(
+            macchina__in=macchine, mese=giorno_dopo, rilevata_il__lt=limite)}
+    out = {}
+    for m in macchine:
+        # (distanza in giorni dalla chiusura, lettura); la mensile del giorno dopo
+        # e' presa a mezzanotte: vale come lettura del giorno di chiusura
+        scelte = []
+        if m.id in trimestrali:
+            t = trimestrali[m.id]
+            scelte.append((abs((t.data - chiusura).days), t))
+        if m.id in mensili:
+            mens = mensili[m.id]
+            data = timezone.localtime(mens.rilevata_il).date()
+            scelte.append((abs((data - giorno_dopo).days), LetturaContatori(
+                macchina=m, trimestre=trimestre, fonte=LetturaContatori.Fonte.SNMP, data=data,
+                note=f"Lettura mensile del {mens.mese:%m/%Y}",
+                **{c: getattr(mens, c) for c in CAMPI})))
+        if scelte:
+            # min() tiene la prima a pari distanza: la trimestrale
+            out[m.id] = min(scelte, key=lambda x: x[0])[1]
+    return out
+
+
 def riconcilia(trimestre):
     """
     Ritorna (righe, riepilogo) per un trimestre.
@@ -146,9 +190,8 @@ def riconcilia(trimestre):
         confronto = _CONFRONTO_TOTALI if totali else _CONFRONTO_FORMATO
         for rf in fattura.righe.all():
             macchine = _macchine_per_contratto(rf.contratto, trimestre)
-            # letture interne del trimestre per le macchine di questo contratto
-            letture = {l.macchina_id: l for l in LetturaContatori.objects.filter(
-                trimestre=trimestre, macchina__in=macchine)}
+            # lettura interna piu' vicina alla chiusura del fornitore per ogni macchina
+            letture = _letture_alla_chiusura(macchine, trimestre, fattura.periodo_al)
             pool = len(macchine) > 1
             mancanti = [m for m in macchine if m.id not in letture]
             completo = bool(macchine) and not mancanti
