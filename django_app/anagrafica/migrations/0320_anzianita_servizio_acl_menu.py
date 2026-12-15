@@ -6,7 +6,7 @@ permessi», nello stesso pilastro e gruppo. Idempotente.
 """
 from django.db import migrations
 
-NOTA = "[ANZIANITA_0319] copiato da anagrafica:ratei_list"
+NOTA = "[ANZIANITA_0320] copiato da anagrafica:ratei_list"
 ROTTA = "anagrafica:anzianita_servizio"
 ETICHETTA = "Anzianità di servizio"
 SORELLE = ("anagrafica:ratei_list", "anagrafica:retribuzioni_globale")
@@ -54,7 +54,7 @@ def indietro(apps, schema_editor):
 class Migration(migrations.Migration):
 
     dependencies = [
-        ("anagrafica", "0318_menu_riallineamento"),
+        ("anagrafica", "0319_matricole_forma_cno"),
         ("core", "0090_dispositivi_accesso"),
     ]
 

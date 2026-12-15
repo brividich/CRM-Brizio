@@ -124,6 +124,9 @@ GUIDA = {
                       "personale (Reportistica), conteggi per mansione, carico mansioni, monte ore CCNL ed elenchi delle "
                       "assenze; l'assistente AI li conta solo se glieli chiedi. Per riportarlo tra i dipendenti basta "
                       "scrivere la matricola nella scheda."),
+                ("p", "La matricola si salva sempre come sul badge: «CNO» + numero senza zeri (CNO2051, CNOT123, "
+                      "CNODIR001), comunque la scrivi. Nei confronti (timbrature, link aperto, QR d'aula) «CNO», spazi e "
+                      "zeri iniziali non contano: «CNO 2051», «2051» e «0000002051» sono la stessa persona."),
                 ("p", "«Non inviare mail del portale» (pannello «✏ Modifica», scheda «Mail», con un motivo) serve per "
                       "chi ha chiesto di non ricevere comunicazioni via email: nessuna mail del portale, da qualunque "
                       "modulo (assenze, formazione, DPI, avvisi…), parte verso i suoi indirizzi (email di notifica, "
@@ -1301,8 +1304,8 @@ GUIDA = {
                       "«Matricola» (il tempo parte da lì), poi slide e video in ordine e il quiz; «consulta il materiale» apre "
                       "liberamente presentazioni e video, senza sbloccare il quiz. Il link è in evidenza nella scheda del corso e "
                       "nelle sue sessioni."),
-                ("p", "Se matricola e cognome indicano lo stesso dipendente attivo (maiuscole, spazi e zeri iniziali della matricola "
-                      "non contano) il quiz si abbina da solo; con la matricola di un'altra persona resta «Da abbinare» con il motivo. "
+                ("p", "Se matricola e cognome indicano lo stesso dipendente attivo (maiuscole, spazi, «CNO» e zeri iniziali della "
+                      "matricola non contano: «CNO 2051» = «2051») il quiz si abbina da solo; con la matricola di un'altra persona resta «Da abbinare» con il motivo. "
                       "Senza matricola riconosciuta vale nome e cognome solo per chi non ha matricole registrate. Il quiz si "
                       "abbina da solo e, se superato, il corso va sulla scheda come un e-learning con login. Altrimenti la riga resta "
                       "«Da abbinare»: «Abbina» sceglie la persona; «Correggi» sposta un abbinamento sbagliato (il completamento "

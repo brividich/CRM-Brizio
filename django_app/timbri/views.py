@@ -255,9 +255,10 @@ def _find_legacy_employee(*, lookup_value, label_value, matricola_value) -> dict
 
     rows = _legacy_employee_rows()
     if matricola:
-        search_matricola = matricola.casefold()
+        # «0000002051» del CSV e «CNO2051» dell'anagrafica sono la stessa matricola.
+        from core.matricole import stessa_matricola
         for row in rows:
-            if _field_to_text(row.get("matricola")).casefold() == search_matricola:
+            if stessa_matricola(row.get("matricola"), matricola):
                 return row
 
     if label:

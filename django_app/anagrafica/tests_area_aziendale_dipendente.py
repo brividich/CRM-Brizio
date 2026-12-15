@@ -251,7 +251,7 @@ class DipendenteMatricolaSetTests(TestCase):
             {"matricola": "CNO 0042"},
         )
         self.assertEqual(resp.status_code, 302)
-        self.assertEqual(self._matricola(), "CNO 0042")
+        self.assertEqual(self._matricola(), "CNO42")
 
     def test_matricola_registra_storico_cambiamento(self):
         from .models import DipendenteCambiamentoOrganizzativo

@@ -149,7 +149,7 @@ class DatiBaseModificabiliTest(TestCase):
         self.client.force_login(self.admin)
         resp = self.client.post(self.url, {"nome": "Mario", "cognome": "Prova", "matricola": "CNO 0042"})
         self.assertIn("#anagrafica-aziendale", resp["Location"])
-        self.assertEqual(self._riga()["matricola"], "CNO 0042")
+        self.assertEqual(self._riga()["matricola"], "CNO42")
 
 
 @override_settings(LEGACY_AUTH_ENABLED=False, SECURE_SSL_REDIRECT=False)
@@ -190,7 +190,7 @@ class PannelloModificaAziendaleTest(TestCase):
         self.assertIn("#anagrafica-aziendale", resp["Location"])
         riga = fetch_anagrafica_rows(ids=[self.legacy_id])[0]
         # Nome e username scritti in due passi: nessuno dei due annulla l'altro.
-        self.assertEqual((riga["nome"], riga["matricola"], riga["aliasusername"]), ("MARCO", "CNO 0042", "m.prova2"))
+        self.assertEqual((riga["nome"], riga["matricola"], riga["aliasusername"]), ("MARCO", "CNO42", "m.prova2"))
         self.az.refresh_from_db()
         self.assertEqual((self.az.taglia_scarpe, self.az.badge), ("44", "412"))
         self.assertEqual(self.az.capo_eccezione_legacy_id, 77)
