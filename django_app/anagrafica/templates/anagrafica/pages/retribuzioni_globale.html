@@ -25,9 +25,7 @@
 
 /* Multi-select dipendente con ricerca */
 .rg-dip-wrap { position:relative; min-width:240px; max-width:320px; }
-.rg-dip-search { width:100%; padding:7px 10px; border:1px solid #cbd5e1; border-radius:7px 7px 0 0; font-size:13px; box-sizing:border-box; }
-.rg-dip-search:focus { outline:none; border-color:#1f87cd; box-shadow:0 0 0 3px rgba(31,92,145,.14); }
-.rg-dip-select { width:100%; border:1px solid #cbd5e1; border-top:none; border-radius:0 0 7px 7px; font-size:13px; min-height:110px; max-height:160px; box-sizing:border-box; }
+.rg-dip-select { width:100%; border:1px solid #cbd5e1; border-radius:7px; font-size:13px; min-height:110px; max-height:160px; box-sizing:border-box; }
 .rg-dip-select:focus { outline:none; border-color:#1f87cd; box-shadow:0 0 0 3px rgba(31,92,145,.14); }
 
 /* Tabella */
@@ -54,6 +52,24 @@
 .rg-cat-altro     { background:#f8fafc; color:#475569; }
 .rg-td-totale { font-weight:700; }
 
+/* Variazioni rispetto al mese precedente dello stesso dipendente */
+.rg-var-su   { background:#dcfce7; color:#166534; box-shadow:inset 0 -2px 0 #22c55e; }
+.rg-var-giu  { background:#fee2e2; color:#991b1b; box-shadow:inset 0 -2px 0 #ef4444; }
+.rg-var-nuova{ background:#dbeafe; color:#1e40af; box-shadow:inset 0 -2px 0 #3b82f6; }
+.rg-var-tolta{ background:#f1f5f9; box-shadow:inset 0 -2px 0 #94a3b8; }
+.rg-var-tolta span { color:#64748b !important; }
+.rg-tr:hover .rg-td.rg-var-su { background:#bbf7d0; }
+.rg-tr:hover .rg-td.rg-var-giu { background:#fecaca; }
+.rg-tr:hover .rg-td.rg-var-nuova { background:#bfdbfe; }
+.rg-legenda { display:flex; gap:14px; flex-wrap:wrap; align-items:center; padding:8px 14px; font-size:11.5px; color:#64748b; border-bottom:1px solid #e2e8f0; }
+.rg-legenda i { display:inline-block; width:14px; height:10px; border-radius:3px; margin-right:5px; vertical-align:-1px; }
+.rg-nvar { display:inline-block; margin-left:5px; padding:0 5px; border-radius:8px; background:#fef3c7; color:#92400e; font-size:9.5px; font-weight:700; }
+body.theme-dark .rg-var-su{background:rgba(34,197,94,.22);color:#86efac}
+body.theme-dark .rg-var-giu{background:rgba(239,68,68,.22);color:#fca5a5}
+body.theme-dark .rg-var-nuova{background:rgba(59,130,246,.22);color:#93c5fd}
+body.theme-dark .rg-var-tolta{background:var(--surface-alt,#0f1b2d)}
+body.theme-dark .rg-legenda{color:var(--text-light);border-color:var(--border)}
+
 /* Paginazione */
 .rg-pager { display:flex; gap:6px; justify-content:center; padding:14px; flex-wrap:wrap; }
 .rg-page-btn { display:inline-block; text-decoration:none; padding:5px 12px; border-radius:7px; border:1px solid #e2e8f0; font-size:13px; font-weight:600; color:#334155; background:#f8fafc; cursor:pointer; }
@@ -67,7 +83,6 @@ body.theme-dark .rg-btn-ghost:hover{background:var(--surface-alt,#0f1b2d)}
 body.theme-dark .rg-filter-bar{background:var(--surface);border-color:var(--border)}
 body.theme-dark .rg-filter-label{color:var(--text-light)}
 body.theme-dark .rg-filter-input{border-color:var(--border)}
-body.theme-dark .rg-dip-search{border-color:var(--border)}
 body.theme-dark .rg-dip-select{border-color:var(--border)}
 body.theme-dark .rg-card{background:var(--surface);border-color:var(--border)}
 body.theme-dark .rg-th-pin{background:var(--surface-alt,#0f1b2d);border-color:var(--border);color:var(--text-light)}
@@ -154,7 +169,6 @@ body.theme-dark .rg-page-btn:hover{background:var(--surface-alt,#0f1b2d)}
     <!-- Dipendente (multi-select con ricerca) -->
     <div class="rg-dip-wrap">
       <label class="rg-filter-label">Dipendente</label>
-      <input type="text" id="rg-dip-search" class="rg-dip-search" placeholder="Cerca per cognome…" autocomplete="off">
       <select name="dipendente" id="rg-dip-select" multiple class="rg-dip-select" aria-label="Filtra per dipendente">
         {% for d in dipendenti_options %}
         <option value="{{ d.cf }}" {% if d.cf in filtro_dipendenti %}selected{% endif %}>{{ d.nome }}</option>
@@ -210,6 +224,13 @@ body.theme-dark .rg-page-btn:hover{background:var(--surface-alt,#0f1b2d)}
   <!-- Tabella -->
   <div class="rg-card" id="rg-tabella">
     {% if rows %}
+    <div class="rg-legenda" aria-label="Legenda variazioni">
+      <span>Celle evidenziate = importo diverso dal mese precedente dello stesso dipendente (passa sopra per il valore di prima):</span>
+      <span><i class="rg-var-su"></i>aumentato</span>
+      <span><i class="rg-var-giu"></i>diminuito</span>
+      <span><i class="rg-var-nuova"></i>voce nuova</span>
+      <span><i class="rg-var-tolta"></i>voce non più presente</span>
+    </div>
     <div class="rg-scroll">
       <table class="rg-table">
         <thead>
@@ -239,12 +260,12 @@ body.theme-dark .rg-page-btn:hover{background:var(--surface-alt,#0f1b2d)}
                 {{ r.nome }}
               {% endif %}
             </td>
-            <td class="rg-td-fix">{{ r.data_competenza|date:"m-Y" }}</td>
+            <td class="rg-td-fix" title="{% if r.data_prec %}Confronto con {{ r.data_prec|date:'m-Y' }}: {{ r.n_variate }} voc{{ r.n_variate|pluralize:'e,i' }} cambiat{{ r.n_variate|pluralize:'a,e' }}{% else %}Nessun mese precedente da confrontare{% endif %}">{{ r.data_competenza|date:"m-Y" }}{% if r.n_variate %}<span class="rg-nvar">{{ r.n_variate }}</span>{% endif %}</td>
             <td class="rg-td-fix">{{ r.reparto|default:"—" }}</td>
             <td class="rg-td-fix">{{ r.livello|default:"—" }}</td>
             <td class="rg-td-fix">{{ r.sesso|default:"—" }}</td>
             {% for cell in r.celle %}
-            <td class="rg-td{% if cell.is_totale %} rg-td-totale{% endif %}{% if cell.manuale %} rg-manuale{% endif %}">
+            <td class="rg-td{% if cell.is_totale %} rg-td-totale{% endif %}{% if cell.manuale %} rg-manuale{% endif %}{% if cell.variazione %} rg-var-{{ cell.variazione }}{% endif %}"{% if cell.variazione %} title="{{ r.data_prec|date:'m-Y' }}: {% if cell.importo_prec is not None %}{{ cell.importo_prec|floatformat:2 }}{% else %}assente{% endif %}"{% endif %}>
               {% if cell.importo is not None %}{{ cell.importo|floatformat:2 }}{% else %}<span style="color:#cbd5e1;">—</span>{% endif %}
             </td>
             {% endfor %}
@@ -291,14 +312,6 @@ body.theme-dark .rg-page-btn:hover{background:var(--surface-alt,#0f1b2d)}
 </div>
 
 <script>
-/* Ricerca live nel multi-select dipendenti */
-document.getElementById('rg-dip-search').addEventListener('input', function () {
-  var q = this.value.toLowerCase();
-  document.querySelectorAll('#rg-dip-select option').forEach(function (opt) {
-    opt.style.display = opt.text.toLowerCase().indexOf(q) >= 0 ? '' : 'none';
-  });
-});
-
 /* Export Excel con i filtri attivi */
 function rgExport() {
   var form = document.getElementById('rg-filter-form');
