@@ -509,10 +509,10 @@ const FileEsito = ({
       if (!disabled) aggiungi(Array.from(e.dataTransfer.files || []));
     },
     onPaste: e => {
-      const fs = Array.from(e.clipboardData && e.clipboardData.items || []).filter(it => it.kind === "file").map(it => it.getAsFile()).filter(Boolean);
+      const fs = fileDaAppunti(e);
       if (fs.length && !disabled) {
         e.preventDefault();
-        aggiungi(nomeAppunti(fs));
+        aggiungi(fs);
       }
     }
   }, /*#__PURE__*/React.createElement("input", {
@@ -1876,6 +1876,8 @@ const fmtData = iso => {
   });
 };
 const ALLEGATI_ACCEPT = ".jpg,.jpeg,.png,.gif,.bmp,.webp,.pdf,.doc,.docx,.xls,.xlsx,.xlsm,.csv,.msg,.eml";
+// File presi dagli appunti (Ctrl+V): screenshot, foto o file copiati da Esplora risorse.
+const fileDaAppunti = e => nomeAppunti(Array.from(e.clipboardData && e.clipboardData.items || []).filter(it => it.kind === "file").map(it => it.getAsFile()).filter(Boolean));
 const nomeAppunti = files => files.map((f, i) => {
   if (f.name && !/^image\.\w+$/i.test(f.name)) return f;
   const d = new Date();
@@ -2231,6 +2233,8 @@ function GestioneAnomalie() {
   const [fotoAttesa, setFotoAttesa] = useState(null); // { dir, localId, idx, origine }: lightbox in viaggio verso un'altra anomalia
   const [allegatiDi, setAllegatiDi] = useState(null); // local_id degli allegati caricati
   const [dropOver, setDropOver] = useState(false);
+  const [dropOverDec, setDropOverDec] = useState(false);
+  const [dropOverQ, setDropOverQ] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(null);
 
   // ── Mobile / tablet ──
@@ -2942,7 +2946,7 @@ function GestioneAnomalie() {
       if (nuovi.length) onChange([...(files || []), ...nuovi]);
     },
     onPaste: e => {
-      const nuovi = Array.from(e.clipboardData && e.clipboardData.files || []);
+      const nuovi = fileDaAppunti(e);
       if (nuovi.length) {
         e.preventDefault();
         onChange([...(files || []), ...nuovi]);
@@ -2964,7 +2968,7 @@ function GestioneAnomalie() {
     className: "ga-btn ga-btn--ghost-dark ga-btn--xs"
   }, Ico.clip, " Scegli file\u2026"), /*#__PURE__*/React.createElement("span", {
     className: "ga-hint"
-  }, "Trascina qui i file, oppure Ctrl+V: mail (.msg, .eml), foto, PDF, report. Finiscono fra gli allegati dell'anomalia")), (files || []).length > 0 && /*#__PURE__*/React.createElement("div", {
+  }, "Trascina qui i file, oppure clicca qui e premi Ctrl+V: mail (.msg, .eml), foto, PDF, report. Finiscono fra gli allegati dell'anomalia")), (files || []).length > 0 && /*#__PURE__*/React.createElement("div", {
     className: "ga-allega__lista"
   }, files.map((f, i) => /*#__PURE__*/React.createElement("span", {
     key: `${f.name}-${i}`,
@@ -5661,10 +5665,10 @@ function GestioneAnomalie() {
       if (canEditCurrentOp) uploadFiles(Array.from(e.dataTransfer.files || []));
     },
     onPaste: e => {
-      const files = Array.from(e.clipboardData && e.clipboardData.items || []).filter(it => it.kind === "file").map(it => it.getAsFile()).filter(Boolean);
+      const files = fileDaAppunti(e);
       if (files.length && canEditCurrentOp) {
         e.preventDefault();
-        uploadFiles(nomeAppunti(files));
+        uploadFiles(files);
       }
     }
   }, /*#__PURE__*/React.createElement("input", {
@@ -5809,13 +5813,26 @@ function GestioneAnomalie() {
   }, nome, isCarDellOp(nome) ? " · CAR dell'OP" : ""))), /*#__PURE__*/React.createElement("div", {
     className: "ga-hint"
   }, carScelti.length ? `Al salvataggio la mail «Segnala a CAR» va solo a: ${carScelti.join(", ")} (chi l'ha già ricevuta non la riceve di nuovo).` : "Scegli almeno un CAR: senza scelta la segnalazione non parte.", " ", "Il CAR dell'OP riceve comunque il riepilogo delle modifiche, come sempre.")), /*#__PURE__*/React.createElement("div", {
-    className: "ga-att ga-att--dec",
+    className: `ga-att ga-att--dec${dropOverDec ? " is-over" : ""}`,
+    tabIndex: canEditCurrentOp && sn.local_id ? 0 : -1,
     onDragOver: e => {
-      if (canEditCurrentOp && sn.local_id) e.preventDefault();
+      if (canEditCurrentOp && sn.local_id) {
+        e.preventDefault();
+        setDropOverDec(true);
+      }
     },
+    onDragLeave: () => setDropOverDec(false),
     onDrop: e => {
       e.preventDefault();
+      setDropOverDec(false);
       if (canEditCurrentOp && sn.local_id) uploadFiles(Array.from(e.dataTransfer.files || []), "decisione");
+    },
+    onPaste: e => {
+      const files = fileDaAppunti(e);
+      if (files.length && canEditCurrentOp && sn.local_id) {
+        e.preventDefault();
+        uploadFiles(files, "decisione");
+      }
     }
   }, /*#__PURE__*/React.createElement("input", {
     ref: fileInputDecRef,
@@ -5834,11 +5851,11 @@ function GestioneAnomalie() {
     className: "ga-card__sub"
   }, Ico.clip, " Allegati della decisione ", attDecisione.length ? `(${attDecisione.length})` : ""), canEditCurrentOp && sn.local_id && /*#__PURE__*/React.createElement("span", {
     className: "ga-hint"
-  }, uploadingAttachments ? "Caricamento…" : /*#__PURE__*/React.createElement(React.Fragment, null, "Trascina qui o ", /*#__PURE__*/React.createElement("button", {
+  }, uploadingAttachments ? "Caricamento…" : /*#__PURE__*/React.createElement(React.Fragment, null, "Trascina qui, ", /*#__PURE__*/React.createElement("button", {
     type: "button",
     className: "ga-link",
     onClick: () => fileInputDecRef.current && fileInputDecRef.current.click()
-  }, "sfoglia")))), attDecisione.length === 0 ? /*#__PURE__*/React.createElement("div", {
+  }, "sfoglia"), " o clicca e premi Ctrl+V"))), attDecisione.length === 0 ? /*#__PURE__*/React.createElement("div", {
     className: "ga-hint"
   }, "Nessun allegato alla decisione.") : renderAttGrid(attDecisione)), /*#__PURE__*/React.createElement("div", {
     className: "ga-grid2"
@@ -6027,13 +6044,26 @@ function GestioneAnomalie() {
       disabled: !puo,
       placeholder: "Valutazione, riferimenti RDC, indicazioni\u2026"
     })), /*#__PURE__*/React.createElement("div", {
-      className: "ga-att ga-att--dec",
+      className: `ga-att ga-att--dec${dropOverQ ? " is-over" : ""}`,
+      tabIndex: puo ? 0 : -1,
       onDragOver: e => {
-        if (puo) e.preventDefault();
+        if (puo) {
+          e.preventDefault();
+          setDropOverQ(true);
+        }
       },
+      onDragLeave: () => setDropOverQ(false),
       onDrop: e => {
         e.preventDefault();
+        setDropOverQ(false);
         if (puo) uploadFiles(Array.from(e.dataTransfer.files || []), "qualita");
+      },
+      onPaste: e => {
+        const files = fileDaAppunti(e);
+        if (files.length && puo) {
+          e.preventDefault();
+          uploadFiles(files, "qualita");
+        }
       }
     }, /*#__PURE__*/React.createElement("input", {
       ref: fileInputQRef,
@@ -6052,11 +6082,11 @@ function GestioneAnomalie() {
       className: "ga-card__sub"
     }, Ico.clip, " Allegati della qualit\xE0 ", attQualita.length ? `(${attQualita.length})` : ""), puo && /*#__PURE__*/React.createElement("span", {
       className: "ga-hint"
-    }, uploadingAttachments ? "Caricamento…" : /*#__PURE__*/React.createElement(React.Fragment, null, "Trascina qui o ", /*#__PURE__*/React.createElement("button", {
+    }, uploadingAttachments ? "Caricamento…" : /*#__PURE__*/React.createElement(React.Fragment, null, "Trascina qui, ", /*#__PURE__*/React.createElement("button", {
       type: "button",
       className: "ga-link",
       onClick: () => fileInputQRef.current && fileInputQRef.current.click()
-    }, "sfoglia")))), attQualita.length === 0 ? /*#__PURE__*/React.createElement("div", {
+    }, "sfoglia"), " o clicca e premi Ctrl+V"))), attQualita.length === 0 ? /*#__PURE__*/React.createElement("div", {
       className: "ga-hint"
     }, "Nessun allegato della qualit\xE0.") : renderAttGrid(attQualita)), (sn.richieste_info || []).length > 0 && /*#__PURE__*/React.createElement("div", {
       className: "ga-richieste"

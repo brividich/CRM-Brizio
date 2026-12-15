@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Anomalie: trascina e incolla (Ctrl+V) in tutti i campi allegati
+- `anomalie/static/anomalie/js/src/gestione_anomalie.jsx` (+ bundle ricompilato): «Allegati della decisione» e «Allegati della qualità» accettano anche Ctrl+V (prima solo trascina/sfoglia) ed evidenziano il riquadro al trascinamento; campo «Allegati» delle finestre (risposta, compito, richiesta) incolla anche gli screenshot con nome datato; funzione unica `fileDaAppunti`.
+- `anomalie/static/anomalie/js/campo_file_trascina.js` (nuovo): riquadro trascina + Ctrl+V per gli `input[type=file][data-trascina]`, con elenco dei file e «×», controllo dei tipi ammessi; riscrive `input.files`, quindi form e invio restano quelli di prima.
+- Usato in `mail_action_form.html` (allegati della decisione dal link mail), `mail_action_rispondi.html` (risposta alle richieste), `nc_dettaglio.html` (allegati NC) e `anomalie_configurazione.html` (logo e template report).
+- Guide: `anomalie/guida.py`, `core/guide_moduli/contenuti/anomalie.py`.
+
 ## 1.35.0 - 2026-12-15
 
 ### Release: versione 1.35.0
