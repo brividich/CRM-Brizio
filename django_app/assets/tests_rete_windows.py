@@ -425,11 +425,20 @@ class AffidabilitaGiroTests(TestCase):
         self.assertEqual(svc.salva_dns(record, ORA)["indirizzi"], 2200)
         self.assertEqual(svc.salva_dns(record[:5], ORA)["spariti"], 2195)
 
-    def test_aggiornamento_a_blocchi_senza_query_per_riga(self):
+    def test_aggiornamento_una_update_semplice_per_riga(self):
+        # Fino al 15/12/2026 a blocchi (``bulk_update``): un CASE WHEN per riga e per campo, che SQL Server ricompilava a
+        # ogni giro (1,7 s per blocco in produzione). Ora una UPDATE per riga sempre uguale (``aggiorna_righe``): su SQL Server
+        # 1,1 ms a riga contro 6-7 (2.000 righe, sviluppo), ben dentro il tempo massimo della lettura della rete.
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
         leases = [_lease(f"10.2.0.{i}", f"02:00:00:00:01:{i:02x}", f"pc{i}") for i in range(1, 60)]
         svc.salva_dhcp("dhcp-sint", _dhcp(leases), ORA)
-        with self.assertNumQueries(12):
+        with CaptureQueriesContext(connection) as viste:
             svc.salva_dhcp("dhcp-sint", _dhcp(leases), ORA + timedelta(hours=1))
+        aggiornamenti = [q["sql"] for q in viste if q["sql"].upper().startswith("UPDATE")]
+        self.assertFalse(any("CASE" in q.upper() for q in aggiornamenti))
+        self.assertEqual(len(viste), 10 + 2 * 59)               # una UPDATE per indirizzo e una per MAC; il resto fisso
         riga = IndirizzoRete.objects.get(ip="10.2.0.5")
         self.assertEqual(riga.ultima_vista, ORA + timedelta(hours=1))
         self.assertEqual(riga.mac, "02:00:00:00:01:05")

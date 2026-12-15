@@ -29,6 +29,7 @@ from django.utils import timezone
 from . import rete_grafici
 from .mac import normalizza_mac
 from .rete_windows import mac_casuale
+from core.sql_testi_fissi import aggiorna_righe
 
 logger = logging.getLogger(__name__)
 
@@ -397,7 +398,7 @@ def aggiorna(ora=None, *, arp: dict | None = None) -> dict:
         voce.visto_switch_il, voce.switch_nome, voce.porta, voce.vlan = ora, sw, r.porta[:120], r.vlan
         da_aggiornare.append(voce)
     MacRete.objects.bulk_create(da_creare, batch_size=200)
-    MacRete.objects.bulk_update(da_aggiornare, campi, batch_size=200)
+    aggiorna_righe(da_aggiornare, campi)
     _arp_fuori_accesso(arp, set(per_mac), ora)
     _registra_spostamenti(spostamenti, ora)
     _scrivi_storico(per_mac, ora)
@@ -431,7 +432,7 @@ def _arp_fuori_accesso(arp: dict, gia: set, ora) -> None:
         voci = list(MacRete.objects.filter(mac__in=resto[i:i + 500]))
         for v in voci:
             v.ip_arp, v.ip_arp_il = arp[v.mac], ora
-        MacRete.objects.bulk_update(voci, ["ip_arp", "ip_arp_il"], batch_size=200)
+        aggiorna_righe(voci, ["ip_arp", "ip_arp_il"])
 
 
 def _registra_spostamenti(spostamenti: list, ora) -> None:
