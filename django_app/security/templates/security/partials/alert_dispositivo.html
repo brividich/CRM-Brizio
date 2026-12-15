@@ -1,0 +1,55 @@
+{% comment %}Scheda alert › «Il dispositivo»: il MAC/IP dell'evento risolto con i dati di rete (security/services/alert_soggetto.py).{% endcomment %}
+<div class="al-disp">
+  <h3 class="sec-subhead">{% if soggetto.dispositivi|length > 1 %}I dispositivi{% else %}Il dispositivo{% endif %} <small class="sec-muted">dai dati di rete del portale: switch, DHCP, Intune, WatchGuard, asset</small></h3>
+  {% for s in soggetto.dispositivi %}{% with d=s.d %}
+  <article class="al-disp-card">
+    <div class="al-disp-head">
+      <div>
+        <h3 class="al-disp-nome">{% if d.nome_breve %}{{ d.nome_breve }}{% else %}Dispositivo senza nome{% endif %}</h3>
+        <p class="al-disp-sub sec-code">{% if d.ip_testo %}{{ d.ip_testo }} · {% endif %}{{ d.mac }}{% if d.produttore %} · {{ d.produttore|truncatechars:48 }}{% endif %}</p>
+      </div>
+      <div class="al-disp-badges">
+        <span class="sec-badge">{{ d.etichetta }}</span>
+        {% if d.in_rete %}<span class="sec-badge sec-badge-success">In rete adesso</span>{% else %}<span class="sec-badge sec-badge-warning">Non in rete adesso</span>{% endif %}
+        {% if d.sconosciuto %}<span class="sec-badge critical">Sconosciuto</span>{% endif %}
+        {% if d.fuori_posto %}<span class="sec-badge high">VLAN sbagliata</span>{% endif %}
+        {% if d.doppio %}<span class="sec-badge critical">Stesso MAC su due porte</span>{% endif %}
+      </div>
+    </div>
+    <div class="sec-fact-grid">
+      <div class="sec-fact"><span>Indirizzo IP</span><strong class="sec-code">{% if d.ip_testo %}{{ d.ip_testo }}{% else %}<span class="sec-muted">non noto</span>{% endif %}</strong>{% if d.ip and d.ip.nel_dhcp %}<small class="sec-muted">dal DHCP{% if d.ip.ambito %} · {{ d.ip.ambito }}{% endif %}</small>{% endif %}</div>
+      <div class="sec-fact"><span>Nome</span><strong>{% if d.nome %}{{ d.nome }}{% else %}<span class="sec-muted">nessuna fonte lo conosce</span>{% endif %}</strong>{% if d.fonte_nome %}<small class="sec-muted">da {{ d.fonte_nome }}</small>{% endif %}</div>
+      <div class="sec-fact"><span>Produttore</span><strong>{% if d.produttore %}{{ d.produttore }}{% else %}<span class="sec-muted">non riconosciuto</span>{% endif %}</strong><small class="sec-muted">{{ d.etichetta }}{% if d.motivo %} · {{ d.motivo }}{% endif %}</small></div>
+      <div class="sec-fact"><span>Asset</span><strong>{% if d.asset %}<a href="{% url 'assets:asset_view' d.asset.pk %}">{{ d.asset.asset_tag }} · {{ d.asset.name }}</a>{% else %}<span class="sec-muted">non censito</span>{% endif %}</strong>{% if d.asset.reparto %}<small class="sec-muted">{{ d.asset.reparto }}</small>{% elif not d.asset and d.ip and puo_creare_asset %}<small><a href="{% url 'assets:asset_create' %}?da_rete={{ d.ip.pk }}">Crea asset</a></small>{% endif %}</div>
+      {% if s.allora.switch %}<div class="sec-fact"><span>Dove era (nell'alert)</span><strong class="sec-code">{{ s.allora.switch }} · {{ s.allora.porta }}</strong>{% if s.allora.vlan != None and s.allora.vlan != "" %}<small class="sec-muted">VLAN {{ s.allora.vlan }}</small>{% endif %}</div>{% endif %}
+      <div class="sec-fact"><span>Dove è adesso</span><strong class="sec-code">{% if d.in_rete %}{{ d.switch }} · {{ d.porta }}{% else %}<span class="sec-muted">non collegato</span>{% endif %}</strong><small class="sec-muted">{% if d.in_rete %}{% if s.cambiato_posto %}<span class="sec-error">porta diversa da quella dell'alert</span> · {% endif %}{% endif %}{% if d.visto %}ultima lettura {{ d.visto|date:"d/m H:i" }}{% else %}mai visto sugli switch{% endif %}</small></div>
+      <div class="sec-fact"><span>VLAN</span><strong>{% if d.vlan != None %}{{ d.vlan }}{% else %}<span class="sec-muted">—</span>{% endif %}</strong>{% if d.vlan_previste %}<small class="sec-muted">prevista {{ d.vlan_previste|join:", " }}</small>{% endif %}</div>
+    </div>
+
+    <p class="al-disp-titoletto"><strong>In rete negli ultimi 7 giorni</strong> <small class="sec-muted">{{ s.storico.giorni_presente }} giorni su 7 · ore {{ s.storico.ore.0 }}–{{ s.storico.ore|last|add:1 }}</small></p>
+    <div class="rh-storico" role="table" aria-label="Presenza sugli switch negli ultimi 7 giorni, ora per ora">
+      <div class="rh-giorno rh-intestazione" aria-hidden="true"><span class="rh-data"></span><span class="rh-ore">{% for h in s.storico.ore %}<b>{% if h|divisibleby:3 %}{{ h }}{% endif %}</b>{% endfor %}</span><span class="rh-info"></span></div>
+      {% for g in s.storico.giorni %}
+      <div class="rh-giorno" role="row">
+        <span class="rh-data" role="rowheader">{{ g.giorno|date:"D d/m" }}</span>
+        <span class="rh-ore">{% for on in g.ore %}<i class="{% if on %}is-on{% endif %}"></i>{% endfor %}</span>
+        <span class="rh-info">{% if g.presente %}{{ g.n_ore }} h{% if g.porte %} · {{ g.porte|join:", " }}{% endif %}{% if g.vlan %} · VLAN {{ g.vlan|join:", " }}{% endif %}{% else %}—{% endif %}</span>
+        {% if g.cambi %}<span class="rh-cambi">cambiato: {{ g.cambi|join:" · " }}</span>{% endif %}
+      </div>
+      {% endfor %}
+    </div>
+    <p class="sec-small sec-muted">Un quadratino per ora: pieno = visto sulle porte d'accesso degli switch in quell'ora.{% if not s.acceso_sempre %} I PC e i telefoni la sera si spengono: i buchi sono normali.{% endif %}</p>
+    {% if s.fatti %}<ul class="al-disp-fatti">{% for testo, quando in s.fatti %}<li><strong>{{ quando|date:"d/m/Y H:i" }}</strong> · {{ testo }}</li>{% endfor %}</ul>{% endif %}
+    <p class="al-disp-azioni">
+      {% if d.in_rete %}<a class="sec-button" href="{% url 'security:rete_adesso' %}?vista=tecnica#porta-{{ d.mac|slugify }}">Vedi la porta adesso</a>{% endif %}
+      <a class="sec-button" href="{% url 'security:rete_indirizzi' %}?q={{ d.mac|urlencode }}">Indirizzi IP del dispositivo</a>
+      <a class="sec-button" href="{% url 'security:rete_spostamenti' %}?q={{ d.mac|urlencode }}">Spostamenti</a>
+    </p>
+  </article>
+  {% endwith %}{% endfor %}
+  {% for r in soggetto.ip %}
+  <div class="sec-fact-grid al-disp-ip">
+    <div class="sec-fact"><span>Indirizzo IP</span><strong class="sec-code">{{ r.ip }}</strong><small class="sec-muted">{% if r.esterno %}esterno: arriva da internet, non è un dispositivo dell'azienda{% elif r.nome %}interno · {{ r.nome }}{% else %}interno, ma nessun dispositivo noto ha questo IP{% endif %}</small></div>
+  </div>
+  {% endfor %}
+</div>

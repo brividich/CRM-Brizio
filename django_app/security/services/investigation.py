@@ -166,6 +166,9 @@ def playbook(alert):
 def entities(alert):
     """IP, utente, computer, job di backup e CVE citati dall'alert."""
     payload = _payload(alert)
+    if isinstance(payload.get("dettaglio"), dict):
+        # Gli eventi del portale (rete, PC, identità) tengono i dati in «dettaglio»: valgono come quelli in cima.
+        payload = {**payload["dettaglio"], **{k: v for k, v in payload.items() if v not in ("", None, [], {})}}
     title = alert.title or ""
     ip = str(payload.get("source_ip") or payload.get("ip") or "").strip()
     if not ip:
@@ -177,8 +180,9 @@ def entities(alert):
         cve = match.group(0).upper() if match else ""
     return {
         "ip": ip,
-        "user": str(payload.get("user") or payload.get("username") or "").strip(),
-        "computer": str(payload.get("computer") or payload.get("device_name") or payload.get("hostname") or "").strip(),
+        "user": str(payload.get("user") or payload.get("username") or payload.get("utente") or payload.get("upn") or "").strip(),
+        "computer": str(payload.get("computer") or payload.get("device_name") or payload.get("hostname")
+                        or payload.get("pc") or payload.get("host") or "").strip(),
         "job": str(payload.get("job_name") or "").strip(),
         "cve": cve,
     }
