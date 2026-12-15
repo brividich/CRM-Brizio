@@ -9,6 +9,13 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Velocità: patch WatchGuard, MAC e indirizzi di rete, nomi dei PC salvati senza `bulk_update`
+- **Misura di produzione** (15/12/2026 ore 08:29, `ricerca_prod4.py`, ultime 8 ore, dopo il deploy delle 17:49 del 14/12): `UPDATE produzione_quotacapacita` **sparita** dalle compilazioni lente (era 773 forme e 1.403 s nelle 8 ore precedenti; da riconfermare in orario di lavoro, perché l'analisi delle quote gira di giorno); compilazioni oltre mezzo secondo in tutto 140 s (erano 1.915 s, ma su ore di lavoro). Le prime della lista ora sono quattro `bulk_update` con lo stesso difetto: `security_watchguardpatch` 33 s (864 `WHEN`, alle 06:14), `security_nomepc` 12 s, `assets_macrete` 11 s (ogni quarto d'ora), `assets_indirizzorete` 10 s.
+- `core/sql_testi_fissi.aggiorna_righe` ora si comporta come `bulk_update` anche su transazione (tutte le righe insieme) e chiavi esterne (salvate per id, senza leggere l'oggetto collegato).
+- Al posto di `bulk_update`: `security/services/watchguard_api.py` (`sincronizza_patch`), `security/services/identita_pc.py` (nomi dei PC), `assets/services/rete_windows.py` (lease DHCP, record DNS, MAC dalle tabelle ARP), `assets/services/rete_presenze.py` (MAC sugli switch e IP dall'ARP).
+- **Misurato in sviluppo** (SQL Server, tabella temporanea, 2.000 righe sintetiche, 5 campi): `bulk_update` a lotti da 200 = 12-14 s (6-7 ms a riga); `bulk_update` con lunghezze a scaglioni 3 s; `aggiorna_righe` 2,1-2,3 s (1,1 ms a riga). Più query (una per riga) ma ognuna già compilata.
+- Test: `assets/tests_rete_windows.py` (il test «a blocchi senza query per riga» diventa «una UPDATE semplice per riga, senza CASE»).
+
 ### SOC: motivo di chiusura degli alert da un elenco (blocco 6 dell'analisi)
 
 - `security/models.py` + migrazione `security 0062`: `SecurityAlert.motivo_chiusura`. `security/services/alert_lifecycle.py`: `MOTIVI_CHIUSURA` (7 motivi), `valida_motivo`, `chiudi_con_motivo`; l'esito viene dal motivo, `details.motivo`/`details.azione` nell'ActionLog; una riapertura toglie il motivo.

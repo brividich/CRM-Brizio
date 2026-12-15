@@ -43,6 +43,7 @@ from security.models import (
 )
 from security.services import secret_box, soc_settings
 from security.services.patch_kb import kb_da_testo
+from core.sql_testi_fissi import aggiorna_righe
 
 logger = logging.getLogger(__name__)
 
@@ -595,7 +596,7 @@ def sincronizza_patch(now=None, *, righe: list[dict] | None = None, client=None)
     if da_creare:
         WatchGuardPatch.objects.bulk_create(da_creare, batch_size=BLOCCO)
     if da_aggiornare:
-        WatchGuardPatch.objects.bulk_update(da_aggiornare, CAMPI_PATCH, batch_size=BLOCCO)
+        aggiorna_righe(da_aggiornare, CAMPI_PATCH)
     # Le patch viste in questo giro hanno vista_il = now: chiuse le altre, senza elenco di id nella query.
     chiuse = WatchGuardPatch.objects.filter(presente=True, vista_il__lt=now).update(presente=False, chiusa_il=now)
     try:
