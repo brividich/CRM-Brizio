@@ -1797,9 +1797,8 @@ def invio_placeholder(request):
             )
 
     # Caporeparto AUTORITATIVO lato server: quello assegnato al dipendente (il
-    # campo del form è bloccato). Se quel caporeparto è assente nel giorno della
-    # richiesta, l'approvazione passa al suo superiore. Fallback al valore del
-    # form solo se il server non riesce a risolvere (compatibilità).
+    # campo del form è bloccato), anche se in quei giorni è assente. Fallback al
+    # valore del form solo se il server non riesce a risolvere (compatibilità).
     capi_options = _helpers._load_capi_options()
     capo_username = "" if inserting_for_other else request.user.get_username()
 
@@ -1824,7 +1823,7 @@ def invio_placeholder(request):
 
         # Chi puo' scegliere il caporeparto (elenco di Impostazioni, vuoto = tutti) invia
         # al capo selezionato, purche' sia fra quelli configurati. Se lascia quello
-        # assegnato, resta valida l'escalation al superiore per assenza del capo.
+        # assegnato, approva il capo assegnato.
         capo_scelto = False
         if perms.get("can_choose_capo") and capo_raw:
             chosen = _helpers._find_capo_dict_for_option(capo_raw, capi_options)
@@ -1841,7 +1840,7 @@ def invio_placeholder(request):
                 capo_escalated = False
                 capo_scelto = True
         # Capo fisso (Impostazioni): la richiesta la vede e la approva solo lui
-        # (o il suo superiore se è assente), non il capo dell'organigramma.
+        # (anche se è assente), non il capo dell'organigramma.
         if capo_fisso is not None and capo_effective and capo_final == capo_effective:
             capo_scelto = True
         return capo_final, capo_escalated, capo_scelto
@@ -1851,8 +1850,8 @@ def invio_placeholder(request):
     )
 
     # Un solo approvatore per tutta la richiesta (anche per il permesso ripetuto,
-    # dove la decisione sulla prima vale per tutti i giorni): passa al superiore
-    # solo se il caporeparto è assente in TUTTI i giorni richiesti.
+    # dove la decisione sulla prima vale per tutti i giorni): il caporeparto
+    # assegnato, anche se assente.
     giorni_richiesta = giorni if ripetuto else _helpers._giorni_periodo(dt_start, dt_end)
     capo = _capo_del_periodo(giorni_richiesta)
     if capo is None:

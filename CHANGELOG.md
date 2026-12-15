@@ -9,6 +9,8 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+- **Assenze: niente più passaggio al superiore se il caporeparto è assente** (`assenze/views/_helpers.py` `_effective_capo_option`, `assenze/views/richieste.py`, `assenze/models.py`, `assenze/templates/assenze/pages/impostazioni.html`, `assenze/templates/assenze/partials/_richiesta_campo_capo.html`, `core/guide_moduli/contenuti/assenze.py`, `assenze/tests.py`, `docs/moduli/assenze.md`): la richiesta di approvazione va sempre al caporeparto assegnato (o al capo fisso), anche se è assente in tutti i giorni richiesti. Prima passava al suo superiore e la mail arrivava a una persona che il dipendente non si aspettava.
+
 ### Formazione: il 31/12 di un corso annuale in corso non è più «data nel futuro»
 
 - `anagrafica/services/formazione_completamento.py`: `alla_fine_edizione_in_corso` (data = fine di un'edizione lunga già iniziata).
