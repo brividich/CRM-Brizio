@@ -33,3 +33,4 @@
 .aqd-n.is-assente{border-color:#94a3b8;color:#64748b;text-decoration:line-through}
 .aqd-n.is-manca{border-color:#f97316;color:#9a3412;border-style:dashed}
 .aqd-preparare h2{margin:0 0 6px}
+.aqd-ricerca{margin:6px 0;padding:6px 10px;border-radius:8px;background:#fff7ed;color:#9a3412;font-size:.86rem}.aqd-ricerca.is-err{background:#fef2f2;color:#991b1b}
