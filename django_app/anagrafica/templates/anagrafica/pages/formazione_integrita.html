@@ -56,6 +56,7 @@ body.theme-dark .fint-perche tr.fint-sel td{ background:rgba(254,243,199,.08); }
       <div class="fmd-pagehead-actions">
         <a class="fmd-btn-template" href="{% url 'anagrafica:formazione_hrtools_confronto' %}" title="Archivio storico: l'export HR TOOLS del 12/11/2026 (non si usa più) contro il portale: prova a secco, foto, applica, ripristina, elenco «Da sistemare»">Confronto HR TOOLS (storico)</a>
         <a class="fmd-btn-template" href="{% url 'anagrafica:formazione_registro_corsi' %}" title="Excel del registro corsi contro il portale: docenti, date, ore e stato; prova a secco, foto, applica, ripristina">Registro corsi</a>
+        <a class="fmd-btn-template" href="{% url 'anagrafica:formazione_edizioni_copia' %}" title="Edizioni doppie con gli stessi iscritti dell'edizione vera e nessun completamento: prova a secco, annulla con foto, ripristina">Edizioni copia</a>
         {% include "anagrafica/partials/_formazione_guida_link.html" with ancora="integrita" %}
       </div>
     </div>
