@@ -101,8 +101,17 @@ class PaginaTests(TestCase):
         self.assertEqual([x["cognome"] for x in r.context["righe"]], ["NERI"])
         self.assertContains(r, "NERI ANNA")
 
+    def test_report_pdf(self):
+        self.client.force_login(self.admin)
+        r = self.client.get(reverse("anagrafica:anzianita_report_pdf"), {"anno": 2026})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r["Content-Type"], "application/pdf")
+        self.assertTrue(r.content.startswith(b"%PDF"))
+
     def test_senza_permesso_hr(self):
         u = get_user_model().objects.create_user("semplice_anz", "s@example.invalid", "x")
         self.client.force_login(u)
         r = self.client.get(reverse("anagrafica:anzianita_servizio"))
+        self.assertNotEqual(r.status_code, 200)
+        r = self.client.get(reverse("anagrafica:anzianita_report_pdf"))
         self.assertNotEqual(r.status_code, 200)
