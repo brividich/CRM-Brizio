@@ -134,3 +134,21 @@ def anzianita_servizio(request):
         "filtri_attivi": bool(filtri["categoria"] or filtri["q"] or filtri["anniversario"] or filtri["sesso"] or filtri["solo_anno"] or filtri["cessati"]
                               or anno != oggi.year),
     })
+
+
+@login_required
+def anzianita_report_pdf(request):
+    """Report PDF CN HUB con gli stessi filtri della pagina."""
+    from django.http import HttpResponse
+
+    from ..exports_hr import _anzianita_filters
+    from ..services.anzianita_pdf import build_pdf
+
+    if not _helpers._check_hr_permission(request):
+        messages.error(request, "Accesso non autorizzato ai dati HR.")
+        return redirect("anagrafica:index")
+    filtri = anzianita_filtri(request)
+    pdf = build_pdf(anzianita_righe(filtri), filtri, _anzianita_filters(request))
+    resp = HttpResponse(pdf, content_type="application/pdf")
+    resp["Content-Disposition"] = f'inline; filename="anzianita_servizio_{filtri["anno"]}.pdf"'
+    return resp
