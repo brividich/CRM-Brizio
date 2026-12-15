@@ -23,6 +23,7 @@ SEZIONI: list[dict] = [
                 ("Codice", "ogni segnalazione riceve un codice DP-anno-numero (es. DP-2026-0012). Non cambia mai "
                  "e non viene mai riusato, neanche se la segnalazione è eliminata."),
                 ("Preposto / Chi segnala", "la persona che ha inserito la segnalazione, presa dal tuo accesso."),
+                ("Lavoratore coinvolto", "facoltativo, scelto dall'anagrafica: la segnalazione compare nella sua scheda e «Richiedi formazione» apre una richiesta già compilata."),
                 ("Storia della segnalazione", "a destra nella scheda (sotto, da telefono): dal fatto a oggi, chi ha "
                  "registrato, modificato (campo per campo), eliminato o ripristinato la segnalazione, chi ha aggiunto, "
                  "tolto o scaricato allegati e quali notifiche sono partite o non sono partite."),

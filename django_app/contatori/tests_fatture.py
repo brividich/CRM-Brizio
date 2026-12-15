@@ -164,3 +164,50 @@ class RiconciliazioneTotaliTests(_AuthedClientMixin, TestCase):
         r = self.client.get(reverse("contatori:guida"))
         self.assertContains(r, "Più MFC sullo stesso contratto (pool)")
         self.assertContains(r, "COPIE EFFETTUATE COLORE")
+
+
+class RiconciliazioneChiusuraFornitoreTests(TestCase):
+    """Fornitore che chiude a fine novembre: conta la lettura piu' vicina alla chiusura."""
+
+    def setUp(self):
+        from datetime import datetime
+        from django.utils import timezone
+        from .models import LetturaMensileContatori
+        self.m = Macchina.objects.create(reparto="Prove C", matricola="SYN-TC1", contratto="K-N")
+        self.f = Fattura.objects.create(numero="CL-2", data=date(2026, 12, 5), fornitore="COPYLAB",
+                                        dettaglio=Fattura.Dettaglio.TOTALI, trimestre="2026-Q4",
+                                        periodo_al=date(2026, 11, 30))
+        RigaFattura.objects.create(fattura=self.f, contratto="K-N", a4_bn=1000, a4_col=500)
+        # «Leggi MFC ora» a inizio novembre: trimestrale provvisoria, 28 giorni prima
+        LetturaContatori.objects.create(macchina=self.m, trimestre="2026-Q4", data=date(2026, 11, 2),
+                                        fonte=LetturaContatori.Fonte.SNMP, a4_bn=900, a4_col=450)
+        self.mensile = LetturaMensileContatori.objects.create(
+            macchina=self.m, mese=date(2026, 12, 1), a4_bn=1010, a3_bn=0, a4_col=505, a3_col=0,
+            rilevata_il=timezone.make_aware(datetime(2026, 12, 1, 0, 1)))
+
+    def test_usa_la_mensile_del_giorno_dopo_la_chiusura(self):
+        righe, riepilogo = services.riconcilia("2026-Q4")
+        self.assertEqual([(r["ns"], r["scarto"]) for r in righe], [(1010, 10), (505, 5)])
+        self.assertEqual(riepilogo["anomalie"], 0)
+        x = riepilogo["gruppi"][0]["macchine"][0]
+        self.assertEqual((x["lettura"].data, x["giorni"]), (date(2026, 12, 1), 1))
+
+    def test_trimestrale_alla_chiusura_vince_sulla_mensile(self):
+        LetturaContatori.objects.filter(macchina=self.m).update(
+            data=date(2026, 11, 30), fonte=LetturaContatori.Fonte.MANUALE, a4_bn=1001, a4_col=501)
+        righe, _ = services.riconcilia("2026-Q4")
+        self.assertEqual([r["ns"] for r in righe], [1001, 501])
+
+    def test_mensile_presa_troppo_tardi_non_conta(self):
+        from datetime import datetime
+        from django.utils import timezone
+        self.mensile.rilevata_il = timezone.make_aware(datetime(2026, 12, 12, 9, 0))
+        self.mensile.save()
+        righe, _ = services.riconcilia("2026-Q4")
+        self.assertEqual([r["ns"] for r in righe], [900, 450])
+
+    def test_senza_trimestrale_basta_la_mensile(self):
+        LetturaContatori.objects.filter(macchina=self.m).delete()
+        righe, riepilogo = services.riconcilia("2026-Q4")
+        self.assertEqual([r["ns"] for r in righe], [1010, 505])
+        self.assertEqual(riepilogo["letture_mancanti"], 0)

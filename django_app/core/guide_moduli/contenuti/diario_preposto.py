@@ -15,6 +15,7 @@ GUIDA = {
                     "Apri Diario preposto e clicca «+ Nuova segnalazione».",
                     "Controlla la «Data segnalazione» (è già quella di adesso; non può essere nel futuro).",
                     "Scrivi un «Titolo» breve, per esempio «Carrello senza cintura in reparto 2».",
+                    "Se riguarda un lavoratore, sceglilo in «Lavoratore coinvolto» (facoltativo): la segnalazione compare nella sua scheda (sezione Sicurezza) e nel dettaglio trovi «Richiedi formazione», che apre una richiesta già compilata.",
                     "Nella «Descrizione» scrivi cosa hai visto, dove e chi era coinvolto.",
                     "Aggiungi le foto o i documenti negli allegati.",
                     "Clicca «Salva segnalazione».",

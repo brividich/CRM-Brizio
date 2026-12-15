@@ -378,3 +378,5 @@ Scadenzario (pagina, «Cose da gestire», badge subnav) ristretto a `_schede_vis
 **Audit [50]/[56] (23/11/2026):** `mpq_utensili.nuova_revisione` blocca il Technical Plan mentre calcola il numero di revisione; il «Documento firmato» dell'approvazione è validato (PDF, JPG, PNG, DOC, DOCX). `valida_documento` delega al validatore unico di core.
 
 - **La mia scheda › Formazione** (14/12/2026): «Da fare», «Prossime edizioni», «I miei corsi» (ultimo completamento superato, stato), «Storico»; attestato archiviato prima del PDF, nessun attestato per i non superati. Ctrl+K «Sessione formativa»; assistente «La mia formazione» (solo dati propri). HR TOOLS = archivio storico (export 12/11/2026).
+
+- **Stato operativo con la formazione** (14/12/2026): nel pannello Sicurezza della scheda e nell'organigramma del rischio corsi obbligatori scaduti o mai fatti e qualifiche richieste non valide danno l'avviso «Formazione obbligatoria da completare» (mai blocco); sotto, le segnalazioni del diario preposto sul lavoratore.

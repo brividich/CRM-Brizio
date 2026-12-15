@@ -162,6 +162,10 @@ body.theme-dark .dp-btn-outline:hover{background:var(--surface-alt,#0f1b2d);colo
         </div>
 
         <div class="dp-field-group">
+          <label for="{{ form.lavoratore.id_for_label }}">{{ form.lavoratore.label }}</label>
+          {{ form.lavoratore }}
+          <small style="color:#64748b;display:block;margin-bottom:10px;">{{ form.lavoratore.help_text }}</small>
+          {{ form.lavoratore.errors }}
           <label for="{{ form.descrizione.id_for_label }}">{{ form.descrizione.label }} *</label>
           {{ form.descrizione }}
           {{ form.descrizione.errors }}
