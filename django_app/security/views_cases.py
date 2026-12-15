@@ -381,6 +381,17 @@ def alerts_bulk(request):
         max_pk = request.POST.get("max_pk", "")
         alerts = alert_estendi.con_estensione(alerts, includi, max_pk=int(max_pk) if max_pk.isdigit() else None)
 
+    if action == "riverifica":
+        # «Riverifica»: rifà il controllo di ogni alert aperto; quelli che non hanno più il problema si chiudono da soli.
+        from security.services import riverifica
+
+        aperti = [a for a in alerts if a.status in ACTIVE_ALERT_STATUSES][:riverifica.MAX_PER_GIRO]
+        c = riverifica.riverifica_molti(aperti, request.user)
+        messages.success(request, f"Riverificati {len(aperti)} alert: {c[riverifica.RIENTRATO]} non hanno più il problema e sono "
+                                  f"stati chiusi, {c[riverifica.PRESENTE]} ce l'hanno ancora, {c[riverifica.NON_VERIFICABILE]} "
+                                  "non si possono riverificare (eventi). Il dettaglio è nella timeline di ogni alert.")
+        return redirect(back)
+
     if action == "open_case":
         case = open_case_from_alerts(alerts, user=request.user, title=request.POST.get("title", ""), assignee=request.user)
         messages.success(request, f"Caso #{case.pk} aperto con {len(alerts)} alert e assegnato a te.")

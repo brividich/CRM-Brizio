@@ -1,0 +1,11 @@
+{% load security_i18n %}{# Esito di «Riverifica» (scheda alert e pannello laterale). #}
+<div class="sec-riverifica sec-riverifica-{{ esito.stato }}" role="status">
+  <p><strong>{{ esito.etichetta }}.</strong> {{ esito.testo }}{% if esito.stato == "rientrato" %} L'alert è stato chiuso: «Si è sistemato da solo». <a href="{% url 'security:alert_detail' alert.pk %}">Ricarica la scheda</a>{% endif %}</p>
+  {% if esito.prove %}<ul class="sec-small">{% for p in esito.prove %}<li>{{ p }}</li>{% endfor %}</ul>{% endif %}
+  {% if esito.rileggi and esito.stato != "rientrato" %}
+  <div class="sec-riverifica-rileggi">
+    <span class="sec-small sec-muted">{% if esito.stato == "presente" %}Dati vecchi? Rileggi la fonte, poi riverifica:{% else %}Sistemata la fonte, rileggila e riverifica:{% endif %}</span>
+    {% for codice in esito.rileggi %}<form method="post" action="{% url 'security:lettura_esegui' codice %}">{% csrf_token %}<input type="hidden" name="next" value="{% url 'security:alert_detail' alert.pk %}"><button type="submit" class="sec-button sec-small">Rileggi {{ codice|nome_lettura }}</button></form>{% endfor %}
+  </div>
+  {% endif %}
+</div>

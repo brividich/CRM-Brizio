@@ -210,6 +210,7 @@ ACTION_LABELS = {
     "cve_termine_scaduto": "PC oltre il termine di correzione",
     "cve_pc_rientrato": "PC rientrato nel termine (corretto o rischio accettato)",
     "cve_rientrata": "CVE rientrata nel termine (corretta o rischio accettato)",
+    "riverifica": "Riverifica (c'è ancora?)",
     "closed_as_noise": "Chiuso: con le regole di adesso non sarebbe un alert",
     "closed_as_duplicate": "Chiuso come doppione",
     "alert_merged": "Unito un alert doppio",
@@ -406,6 +407,31 @@ def motivi_chiusura_elenco():
     from security.services.alert_lifecycle import MOTIVI_CHIUSURA
 
     return MOTIVI_CHIUSURA
+
+
+SORGENTI_MAIL = {"microsoft_defender": "Microsoft Defender", "watchguard": "WatchGuard", "veeam": "Veeam",
+                 "acronis": "Acronis", "firebox": "WatchGuard Firebox"}
+
+
+@register.filter
+def nome_lettura(codice):
+    """«WatchGuard Endpoint Security» per «watchguard» (registro delle letture del SOC)."""
+    from security.services.letture import PER_CODICE
+
+    return f"«{PER_CODICE[codice].nome}»" if codice in PER_CODICE else codice
+
+
+@register.filter
+def nome_sorgente(alert):
+    """Nome della sorgente da mostrare. Le caselle dei report portano il nome di chi le possiede: si dice da chi viene la mail."""
+    source = getattr(alert, "source", None)
+    if source is None:
+        return "-"
+    if source.source_type != "email":
+        return source.name
+    payload = (alert.event.payload or {}) if getattr(alert, "event_id", None) else {}
+    chi = str(payload.get("source") or payload.get("vendor") or "").lower()
+    return f"Mail di {SORGENTI_MAIL[chi]}" if chi in SORGENTI_MAIL else "Mail dei report"
 
 
 @register.filter

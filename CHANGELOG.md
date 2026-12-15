@@ -9,6 +9,15 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### SOC: Riverifica degli alert, avviso Telegram delle letture ferme, scheda delle CVE dalle mail di Defender
+
+- `security/services/riverifica.py` (nuovo): «c'è ancora?» per tipo di alert (ciclo di vita PC, Registro identità, Registro accessi, CVE oltre il termine, PC con versione vulnerabile, CVE delle mail di Defender con i PC letti da Defender, backup, programmi nuovi); rientrato = chiusura «Si è sistemato da solo» con la prova, presente = dato e data della fonte con «Rileggi», eventi = non verificabili. Passo `riverifica` nel ciclo SOC (una volta l'ora, mail di Defender e backup). Opzione `riverifica.auto.attivo`.
+- `views.py` (`alert_riverifica`, `_vulnerabilita_scheda`), `urls_hub.py`/`urls.py`, `views_cases.py` (azione in blocco `riverifica`), `views_work.py` (`lettura_esegui` torna a `next`), template `partials/riverifica_esito.html`, `alert_lifecycle_panel.html`, `preview_alert.html`, `segnalazioni.html`, `alert_detail.html`; `security.css`; `templatetags/security_i18n.py` (`nome_sorgente`, `nome_lettura`, etichetta `riverifica`).
+- `services/letture.py`: `avvisa_se_ferma` manda su Telegram un messaggio quando una lettura non riesce `letture.avviso.volte` giri di fila (default 3) e uno quando torna a posto; opzioni in `soc_settings.py` (sezione «Riverifica degli alert e letture ferme»).
+- Scheda CVE dalle mail: numero di dispositivi dell'ultima mail con la storia, PC secondo Defender o perché non si vedono, sorgente «Mail di Microsoft Defender» invece del nome della casella; `rule_engine.py` aggiorna il numero nella traccia; parser `microsoft_defender_vulnerability_notification_email_parser.py` legge «Affected products» senza due punti.
+- `auto_resolution.resolve_alert`: le chiusure del sistema registrano il motivo «rientrato».
+- Guide: `13_LAVORO_QUOTIDIANO.md`, `16_IMPOSTAZIONI_E_AI.md`, `05_DEFENDER_ADDON.md` (permessi WindowsDefenderATP), Centro guide. Test: `security/tests/test_riverifica.py`.
+
 - **Stato operativo con la formazione e diario preposto collegato** (14/12/2026): `stato_operativo.calcola(..., con_formazione=True)` aggiunge «Formazione obbligatoria da completare» (Avviso, mai blocco) per corsi obbligatori scaduti o mai fatti (cache `TrainingDeadline`) e qualifiche richieste mancanti, scadute, sospese o revocate; il motivo non è sanitario e si vede anche senza permesso visite. Acceso solo nel pannello Sicurezza della scheda (`views_mansioni_rischio`) e nell'organigramma del rischio; mail del cambio mansione e contatori restano sulla visita. Diario preposto: «Lavoratore coinvolto» (`SegnalazionePreposto.lavoratore_legacy_id/_nome`, migrazione `diario_preposto 0008`), dettaglio con link alla scheda e «Richiedi formazione» (richiesta di competenze precompilata), segnalazioni del lavoratore nel pannello Sicurezza della sua scheda. Guide: Centro guide `#stato-operativo`, diario preposto (in-app e Centro guide). Test `anagrafica.tests_stato_operativo_formazione`.
 
 ### Velocità: patch WatchGuard, MAC e indirizzi di rete, nomi dei PC salvati senza `bulk_update`
