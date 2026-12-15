@@ -1682,6 +1682,17 @@ def formazione_corso_modo_online(request, corso_id: int):
     return redirect(reverse("anagrafica:formazione_corso_detail", args=[corso.pk]) + "#come-si-fa")
 
 
+def _registro_persone(corso) -> dict:
+    """Registro persone del corso (scheda «Risultati»): stessa tabella della gestione e-learning."""
+    from ..services import elearning_corso_gestione as gestione
+    try:
+        righe = gestione.righe_risultati(corso)
+    except Exception:
+        logger.exception("Registro persone del corso %s non calcolato", corso.pk)
+        righe = []
+    return {"righe": righe, "num": gestione.numeri(righe)}
+
+
 @login_required
 def formazione_corso_detail(request, corso_id: int):
     if not _helpers._can_view_formazione(request):
@@ -1897,6 +1908,7 @@ def formazione_corso_detail(request, corso_id: int):
         "is_editor": is_editor,
         "tutti_corsi": TrainingCourse.objects.exclude(pk=corso_id).filter(is_active=True).order_by("titolo"),
         "candidati_assegnazione": candidati_assegnazione,
+        **_registro_persone(corso),
         "assegnazione_pool_filtrato": assegnazione_pool_filtrato,
         "completamento_form": completamento_form,
         "dipendenti_pool": dipendenti_pool,
