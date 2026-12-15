@@ -13,16 +13,21 @@ SEZIONI: list[dict] = [
         "titolo": "A cosa serve",
         "blocchi": [
             ("p", "La riconciliazione confronta, per ogni trimestre, le letture dei contatori stampate "
-                  "nella fattura del fornitore con le letture interne delle stesse MFC. La lettura interna "
-                  "è fatta qualche giorno dopo la chiusura del fornitore, quindi deve essere maggiore o "
-                  "uguale: se è minore, il fornitore ha fatturato copie che la macchina non mostra."),
+                  "nella fattura del fornitore con le letture interne delle stesse MFC. Per ogni MFC si usa "
+                  "la lettura più vicina alla chiusura del fornitore: la lettura del trimestre oppure la "
+                  "lettura mensile SNMP del giorno dopo la chiusura (presa entro il giorno 7); a pari "
+                  "distanza vale quella del trimestre. Così un fornitore che chiude a fine novembre viene "
+                  "confrontato con la lettura del 1° dicembre, non con una di inizio novembre. La lettura "
+                  "interna deve essere maggiore o uguale: se è minore, il fornitore ha fatturato copie che "
+                  "la macchina non mostra."),
             ("def", [
                 ("Scarto", "interno − fornitore. Negativo = da controllare."),
                 ("OK esatto", "interno uguale al fornitore."),
                 ("OK (stampe nel ritardo)", "interno maggiore: sono le copie fatte tra la chiusura del "
                                             "fornitore e la lettura interna."),
                 ("Da controllare: fornitore > interno", "il fornitore dichiara più copie della macchina."),
-                ("lettura interna mancante", "almeno una MFC del contratto non ha la lettura del trimestre."),
+                ("lettura interna mancante", "almeno una MFC del contratto non ha né la lettura del trimestre "
+                                             "né la mensile del giorno dopo la chiusura."),
             ]),
         ],
     },

@@ -18,6 +18,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 - **Misurato in sviluppo** (SQL Server, tabella temporanea, 2.000 righe sintetiche, 5 campi): `bulk_update` a lotti da 200 = 12-14 s (6-7 ms a riga); `bulk_update` con lunghezze a scaglioni 3 s; `aggiorna_righe` 2,1-2,3 s (1,1 ms a riga). Più query (una per riga) ma ognuna già compilata.
 - Test: `assets/tests_rete_windows.py` (il test «a blocchi senza query per riga» diventa «una UPDATE semplice per riga, senza CASE»).
 
+### Contatori: riconciliazione con la lettura più vicina alla chiusura del fornitore
+
+- `contatori/services.py` (`_letture_alla_chiusura`, usata da `riconcilia`): per ogni MFC la riconciliazione prende la lettura più vicina alla chiusura della fattura, cioè la trimestrale oppure la mensile SNMP del giorno dopo la chiusura (presa entro il giorno 7). A pari distanza vince la trimestrale. Prima usava solo la trimestrale: con COPYLAB, che chiude il 30/11, il confronto avveniva con la lettura di «Leggi MFC ora» del 1-2/11 e segnava migliaia di copie «fatturate in più» che non lo erano. Nessuna migrazione, nessuna scrittura: la mensile è solo letta.
+- `contatori/guida.py`: la guida della riconciliazione spiega quale lettura si usa. `docs/moduli/contatori.md` aggiornato.
+- Test: `contatori/tests_fatture.py` (`RiconciliazioneChiusuraFornitoreTests`).
+
 ### SOC: motivo di chiusura degli alert da un elenco (blocco 6 dell'analisi)
 
 - `security/models.py` + migrazione `security 0062`: `SecurityAlert.motivo_chiusura`. `security/services/alert_lifecycle.py`: `MOTIVI_CHIUSURA` (7 motivi), `valida_motivo`, `chiudi_con_motivo`; l'esito viene dal motivo, `details.motivo`/`details.azione` nell'ActionLog; una riapertura toglie il motivo.
