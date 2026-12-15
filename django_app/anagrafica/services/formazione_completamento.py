@@ -381,6 +381,18 @@ def edizione_lunga(sessione) -> bool:
     return (sessione.data_fine - sessione.data_inizio).days > GIORNI_EDIZIONE_BREVE
 
 
+def alla_fine_edizione_in_corso(record, oggi=None) -> bool:
+    """Completamento datato alla fine della sua edizione lunga (es. 31/12 della formazione NC
+    annuale) mentre l'edizione è già iniziata: la data è nel futuro solo perché l'edizione non è
+    ancora finita, non è un errore di digitazione. I controlli «data nel futuro» non lo contano."""
+    from django.utils import timezone
+
+    s = getattr(record, "sessione", None)
+    oggi = oggi or timezone.localdate()
+    return bool(s is not None and edizione_lunga(s) and record.data_completamento == s.data_fine
+                and s.data_inizio <= oggi)
+
+
 def ultima_presenza(sessione_id, legacy_id, *, oggi=None):
     """Giorno dell'ultima lezione dell'edizione a cui la persona era presente (anche in parte),
     mai dopo oggi. None se nel registro non c'è nessuna presenza."""
