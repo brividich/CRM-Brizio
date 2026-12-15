@@ -290,6 +290,33 @@ def _vulnerabilita_scheda(alert, payload) -> dict:
     return dati
 
 
+def _alert_cosa_e_chi(request, alert, payload) -> dict:
+    """«Cosa è successo» in parole (regola + dettagli leggibili) e «Il dispositivo» risolto dai dati di rete."""
+    from security.services import alert_soggetto
+    from security.templatetags.security_i18n import kv_items
+
+    righe = kv_items(payload)
+    traccia = alert.decision_trace if isinstance(alert.decision_trace, dict) else {}
+    gia = {k for k in payload} | set((payload.get("dettaglio") or {}) if isinstance(payload.get("dettaglio"), dict) else ())
+    righe += kv_items({k: v for k, v in traccia.items() if k not in gia and k not in {"rule", "decision", "dettaglio"}})
+    try:
+        soggetto = alert_soggetto.analizza(alert)
+    except Exception:  # noqa: BLE001 - il riquadro è un di più: la scheda si apre lo stesso
+        import logging
+
+        logging.getLogger(__name__).exception("Dispositivo dell'alert %s non risolto", alert.pk)
+        soggetto = None
+    try:
+        from assets.views_rete import _puo_creare_asset
+
+        puo_creare_asset = _puo_creare_asset(request)
+    except Exception:  # noqa: BLE001 - modulo asset assente
+        puo_creare_asset = False
+    return {"perche_righe": righe, "regola_testo": alert_soggetto.regola(alert),
+            "etichetta_evento": str(payload.get("etichetta") or ""), "soggetto": soggetto,
+            "puo_creare_asset": puo_creare_asset}
+
+
 @ensure_csrf_cookie
 def alert_detail(request, pk, ai=None, ai_risoluzione=None):
     alert = get_object_or_404(SecurityAlert.objects.select_related("source", "event"), pk=pk)
@@ -332,6 +359,7 @@ def alert_detail(request, pk, ai=None, ai_risoluzione=None):
     from security.services.investigation import playbook, precedents, related_facts
 
     context.update({"facts": related_facts(alert), "history": precedents(alert), "book": playbook(alert)})
+    context.update(_alert_cosa_e_chi(request, alert, payload))
     # ISO 27001 5.25 (tempi di presa in carico) e 5.28 (integrità e custodia delle evidenze).
     from security.services import evidenze, triage_tempi
 

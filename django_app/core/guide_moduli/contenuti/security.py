@@ -485,6 +485,10 @@ GUIDA = {
                     "Il nome di una persona o di un account VPN è cliccabile anche nella cronologia VPN, nel Registro accessi e nella scheda "
                     "del dipendente («Account e accessi»); lo trovi anche con Ctrl+K.",
                 ]),
+                ("p", "Scheda dell'alert: in testa «Cosa è successo» (il controllo scattato in parole e i dati dell'evento in chiaro), "
+                      "poi «Il dispositivo»: il MAC, l'IP o il nome di computer dell'evento risolto con i dati di rete (nome, IP, "
+                      "produttore, asset, dove era e dove è adesso, VLAN, presenza ora per ora negli ultimi 7 giorni). Le "
+                      "sezioni vuote (occorrenze singole, evidenze, report) non compaiono; l'AI sta sotto i fatti."),
                 ("p", "Collegamenti: la scheda dell'alert mostra «Collegato a» (PC, asset, persona, fornitore) e «Apri incidente»; "
                       "l'incidente elenca i PC coinvolti; la scheda PC confronta l'utente di Intune con l'assegnatario dell'asset "
                       "(«Fonti in disaccordo», «Assegna l'asset a …») e mostra i ticket dell'asset; il ticket SOC ha «Apri il ticket "
@@ -639,6 +643,16 @@ GUIDA = {
         },
     ],
     "problemi": [
+        {
+            "sintomo": "La scheda di un alert di rete non mostra né IP né nome del dispositivo",
+            "perche": "L'evento porta solo il MAC: il riquadro «Il dispositivo» lo cerca in switch, DHCP, Intune, WatchGuard e "
+                      "punti rete degli asset. Se nessuna fonte conosce quel MAC (apparati con IP fisso, access point, "
+                      "dispositivi mai passati dal DHCP) restano produttore, porta, VLAN e storico, con «non noto».",
+            "fare": [
+                "Guarda produttore e porta nel riquadro: spesso bastano per capire che apparato è.",
+                "Censiscilo come asset con il MAC in un punto rete: da lì in poi nome e IP compaiono in tutte le schede.",
+            ],
+        },
         {
             "sintomo": "Un alert «Vulnerabilità critica esposta» non ha nessun PC collegato",
             "perche": "la mail di Defender dice solo quanti PC sono esposti; i nomi arrivano dalla lettura «CVE viste da Defender», "
