@@ -206,7 +206,7 @@ SEZIONI: list[dict] = [
                   "legge il numero dentro ciascuno con la stessa domanda del controllo del clic: in «Dov'è il N?» i cerchi "
                   "arancioni sono i punti dove ha letto N. Sono solo proposte: il punto lo conferma chi prepara, col clic. "
                   "«Cerca i ballon con l'AI» rifà la ricerca; un ballonato nuovo nella cartella la rifà da sé. Non tutti i "
-                  "ballon vengono trovati (cerchi attaccati alle linee, ballon vicinissimi): quelli si cercano a occhio."),
+                  "ballon vengono trovati (ballon vicinissimi, numero attaccato all'anello): quelli si cercano a occhio."),
             ("p", "Tolleranza usata: per le quote con nominale 0 e solo limite superiore (planarità, rotondità, "
                   "posizione, concentricità…) conta da 0 al limite, e il Cpk è (limite − media) / 3σ; per le altre conta "
                   "dal centro della zona di tolleranza. Una quota è il nome scritto nel report col suo nominale: se il "
