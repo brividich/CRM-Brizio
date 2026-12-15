@@ -57,7 +57,7 @@ def costruisci(*, fattore_id: int | None = None, solo_attive: bool = True,
                    "reparto": r.get("reparto") or "", "mansione": str(r.get("mansione") or "").strip()}
         per_id[lid] = persona
         per_nome.setdefault(persona["mansione"].casefold(), []).append(persona)
-    stati = stato_operativo.calcola(list(per_id))
+    stati = stato_operativo.calcola(list(per_id), con_formazione=True)
     ricavate = mansionario.mansioni_rischio_ricavate(list(per_id))
     override = mansionario.override_validi(list(per_id), timezone.localdate())
 

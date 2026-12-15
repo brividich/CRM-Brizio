@@ -599,6 +599,20 @@ def ispezione_nuova(request):
 
 
 @login_required
+def _richiesta_formazione_url(request, segnalazione) -> str:
+    """«Richiedi formazione» (14/12/2026): richiesta di competenze precompilata con il lavoratore coinvolto e
+    il riferimento alla segnalazione. Solo con un lavoratore scelto e per chi può scrivere nel diario."""
+    if not segnalazione.lavoratore_legacy_id or segnalazione.is_eliminata or not _can_write(request):
+        return ""
+    from urllib.parse import urlencode
+
+    motivo = (f"Formazione dopo la segnalazione del diario preposto {segnalazione.codice_identificativo} "
+              f"(«{segnalazione.titolo}»): "
+              f"{request.build_absolute_uri(reverse('diario_preposto:dettaglio', args=[segnalazione.pk]))}")
+    return (f"{reverse('anagrafica:richiesta_nuova')}?"
+            f"{urlencode({'tipo': 'competenza', 'persona': segnalazione.lavoratore_legacy_id, 'motivazione': motivo})}")
+
+
 def dettaglio(request, pk):
     from .scheda import infografica
     from .storyline import costruisci_storyline
@@ -621,6 +635,7 @@ def dettaglio(request, pk):
         "diario_preposto/pages/dettaglio.html",
         {
             "segnalazione": segnalazione,
+            "formazione_url": _richiesta_formazione_url(request, segnalazione),
             "allegati": allegati,
             "can_write": can_write,
             "can_delete": can_delete,

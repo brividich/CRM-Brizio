@@ -26,6 +26,40 @@ class SegnalazioneForm(forms.ModelForm):
     # Versione letta all'apertura della modifica (updated_at): se al salvataggio
     # non coincide più, un altro utente ha salvato nel frattempo.
     versione = forms.CharField(required=False, widget=forms.HiddenInput)
+    lavoratore = forms.TypedChoiceField(
+        label="Lavoratore coinvolto", required=False, coerce=int, empty_value=None,
+        help_text="Facoltativo: la segnalazione compare nella scheda della persona e può aprire una richiesta "
+                  "di formazione.",
+        widget=forms.Select(attrs={"class": "form-control"}),
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        from core import naming
+        from core.legacy_anagrafica import fetch_anagrafica_rows
+
+        try:
+            righe = [r for r in fetch_anagrafica_rows(deduplicate=True) if r.get("attivo", True)]
+        except Exception:
+            righe = []
+        scelte = sorted(((int(r["id"]), naming.nome_completo(r.get("nome"), r.get("cognome"))) for r in righe
+                         if r.get("id")), key=lambda x: x[1].casefold())
+        attuale = getattr(self.instance, "lavoratore_legacy_id", None)
+        if attuale and attuale not in {i for i, _ in scelte}:  # ex dipendente già scelto: resta selezionabile
+            scelte.append((attuale, self.instance.lavoratore_nome or f"#{attuale}"))
+        self.fields["lavoratore"].choices = [("", "— Nessuno —"), *scelte]
+        self._nomi_lavoratori = dict(scelte)
+        if attuale and not self.is_bound:
+            self.initial["lavoratore"] = attuale
+
+    def save(self, commit=True):
+        obj = super().save(commit=False)
+        lid = self.cleaned_data.get("lavoratore")
+        obj.lavoratore_legacy_id = lid
+        obj.lavoratore_nome = (self._nomi_lavoratori.get(lid, "") if lid else "")[:200]
+        if commit:
+            obj.save()
+        return obj
 
     class Meta:
         model = SegnalazionePreposto

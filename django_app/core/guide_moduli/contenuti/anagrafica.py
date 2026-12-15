@@ -901,6 +901,19 @@ GUIDA = {
             ],
         },
         {
+            "id": "stato-operativo",
+            "titolo": "Stato operativo della persona (scheda › Sicurezza)",
+            "blocchi": [
+                ("p", "Il riquadro in cima alla sezione Sicurezza della scheda dice se la persona può operare nella "
+                      "mansione. «Non idoneo a operare» viene solo dalla visita medica (giudizio di non idoneità, o "
+                      "visita del cambio mansione mancante secondo la regola scelta). «Formazione obbligatoria da "
+                      "completare» è un avviso, mai un blocco: un corso obbligatorio scaduto o mai fatto, o una "
+                      "qualifica richiesta mancante, scaduta, sospesa o revocata; l'elenco sotto dice quali. La "
+                      "formazione la vede anche chi non ha il permesso visite. Sotto compaiono le segnalazioni del "
+                      "diario preposto che riguardano la persona."),
+            ],
+        },
+        {
             "id": "attestati-sicurezza",
             "titolo": "Attestati sicurezza (ISO 45001)",
             "blocchi": [

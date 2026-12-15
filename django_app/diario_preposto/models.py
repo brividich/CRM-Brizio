@@ -69,6 +69,10 @@ class SegnalazionePreposto(models.Model):
     descrizione = models.TextField()
     preposto = models.CharField(max_length=200, blank=True)
     chi_segnala = models.CharField(max_length=200, blank=True)
+    # Lavoratore a cui si riferisce la segnalazione (14/12/2026): scelto dall'anagrafica, così la
+    # segnalazione compare nella sua scheda e può aprire una richiesta di formazione. Facoltativo.
+    lavoratore_legacy_id = models.IntegerField("Lavoratore coinvolto", null=True, blank=True, db_index=True)
+    lavoratore_nome = models.CharField(max_length=200, blank=True, default="")
     creato_da = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         null=True,
