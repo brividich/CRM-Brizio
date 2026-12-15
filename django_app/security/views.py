@@ -267,6 +267,29 @@ def _querystring_without(request, key):
     return params.urlencode()
 
 
+def _vulnerabilita_scheda(alert, payload) -> dict:
+    """Dati della CVE per «Perché è stato generato»: ultimo numero di dispositivi, storia delle mail, PC secondo Defender."""
+    dati = {"cve": payload.get("cve"), "cvss": payload.get("cvss"), "affected_product": payload.get("affected_product"),
+            "exposed_devices": payload.get("exposed_devices")}
+    if not (alert.event_id and alert.event.event_type == "vulnerability_finding" and dati["cve"]):
+        return dati
+    if dati["affected_product"] in ("", None, "Unknown product") and payload.get("raw_excerpt"):
+        # Mail lette prima del 15/12/2026: il prodotto c'era nel testo ma il parser non lo riconosceva.
+        from security.parsers.microsoft_defender_vulnerability_notification_email_parser import _extract_product
+
+        dati["affected_product"] = _extract_product(payload["raw_excerpt"]) or dati["affected_product"]
+    eventi = list(SecurityEventRecord.objects.filter(source_id=alert.source_id, dedup_hash=alert.dedup_hash,
+                                                     event_type="vulnerability_finding")
+                  .order_by("occurred_at").values_list("occurred_at", "payload"))[-12:]
+    if len(eventi) > 1:
+        dati["ultima_mail"] = eventi[-1][0]
+        dati["prima"] = ["?" if (p or {}).get("exposed_devices") is None else str((p or {}).get("exposed_devices")) for _q, p in eventi[:-1]]
+    from security.services import riverifica
+
+    dati["defender"] = riverifica.pc_defender_per_cve(dati["cve"])
+    return dati
+
+
 @ensure_csrf_cookie
 def alert_detail(request, pk, ai=None, ai_risoluzione=None):
     alert = get_object_or_404(SecurityAlert.objects.select_related("source", "event"), pk=pk)
@@ -288,13 +311,11 @@ def alert_detail(request, pk, ai=None, ai_risoluzione=None):
         "occurrences": occurrences,
         "action_logs": action_logs,
         "source_report": alert.event.report if alert.event_id else None,
-        "vulnerability": {
-            "cve": payload.get("cve"),
-            "cvss": payload.get("cvss"),
-            "affected_product": payload.get("affected_product"),
-            "exposed_devices": payload.get("exposed_devices"),
-        },
+        "vulnerability": _vulnerabilita_scheda(alert, payload),
     }
+    if alert.event_id and alert.event.event_type == "vulnerability_finding" and isinstance(alert.decision_trace, dict):
+        # La traccia tiene il numero della prima mail; la scheda mostra quello dell'ultima (copia, non si salva).
+        alert.decision_trace = {**alert.decision_trace, "exposed_devices": payload.get("exposed_devices")}
     context.update(_alert_lifecycle_context(alert))
     from security.services.ai_proposte import proposta_aperta
 
@@ -394,6 +415,21 @@ def alert_cve_escludi_pc(request, pk):
         messages.error(request, str(exc))
     else:
         messages.success(request, "PC di nuovo nella verifica." if annulla else "PC escluso dalla verifica: resta scritto nella timeline.")
+    return redirect("security:alert_detail", pk=alert.pk)
+
+
+@require_POST
+def alert_riverifica(request, pk):
+    """«Riverifica»: rifà il controllo con i dati di adesso; se il problema non c'è più l'alert si chiude da solo."""
+    from security.services import riverifica
+
+    if not can_view_security_center(request.user):
+        return _security_center_denied(request)
+    alert = get_object_or_404(SecurityAlert.objects.select_related("source", "event"), pk=pk)
+    esito = riverifica.riverifica(alert, request.user)
+    if request.headers.get("HX-Request") or request.headers.get("X-Requested-With") == "XMLHttpRequest":
+        return render(request, "security/partials/riverifica_esito.html", {"esito": esito, "alert": alert})
+    (messages.success if esito.stato == riverifica.RIENTRATO else messages.info)(request, f"{esito.etichetta}: {esito.testo}")
     return redirect("security:alert_detail", pk=alert.pk)
 
 

@@ -75,6 +75,13 @@ def _termini_correzione_cve():
             "cve_doppie_chiuse": doppie}
 
 
+def _riverifica():
+    """Riverifica automatica (una volta l'ora) degli alert senza chiusura propria: CVE delle mail di Defender, backup."""
+    from security.services import riverifica
+
+    return riverifica.giro()
+
+
 def _alert_fermi():
     """Alert senza nuove occorrenze da «rumore.fermi.giorni» giorni: proposta di chiusura da confermare."""
     from security.services import alert_fermi
@@ -315,6 +322,7 @@ def run_security_cycle_task():
         ("kpis", build_daily_kpi_snapshots),
         ("rientri", _periodic_recoveries),
         ("alert_fermi", _alert_fermi),
+        ("riverifica", _riverifica),
         ("pulizia_inventario", _cleanup_inventory_previews),
         ("iso", _iso_incidenti),
         ("avvisi", _scheduled_notifications),

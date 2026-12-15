@@ -176,6 +176,10 @@ def _evaluate_vulnerability(event):
         )
         trace["alert_created"] = alert_created
         _store_alert_decision_trace(alert, trace, alert_created)
+        if not alert_created:
+            # Il numero in cima alla traccia è quello che si legge nella scheda: deve essere l'ultimo, non il primo.
+            alert.decision_trace["exposed_devices"] = payload.get("exposed_devices")
+            alert.save(update_fields=["decision_trace", "updated_at"])
         event.decision_trace = trace
         event.save(update_fields=["decision_trace"])
         evidence = build_evidence_container(event.source, alert.title, alert=alert, event=event, decision_trace=trace)

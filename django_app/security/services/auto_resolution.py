@@ -135,7 +135,8 @@ def resolve_alert(alert, reason, evidence_event=None, evidence_ref="", rule_code
     alert.status_reason = reason
     alert.closed_at = now
     alert.snoozed_until = None
-    alert.save(update_fields=["status", "status_reason", "closed_at", "snoozed_until", "updated_at"])
+    alert.motivo_chiusura = "rientrato"  # chiusura del sistema = «Si è sistemato da solo» (statistiche dei motivi)
+    alert.save(update_fields=["status", "status_reason", "closed_at", "snoozed_until", "updated_at", "motivo_chiusura"])
     details = {"old_status": old_status, "new_status": Status.RESOLVED, "reason": reason, "actor": AUTO_ACTOR}
     if rule_code:
         details["rule"] = rule_code

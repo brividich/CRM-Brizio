@@ -21,6 +21,8 @@
 {% if active %}
 <div class="pv-actions">
   <form method="post" action="{% url 'security:alert_action' alert.pk 'acknowledge' %}" data-drawer-form>{% csrf_token %}<button type="submit" class="sec-button">Prendi in carico</button></form>
+  <form method="post" action="{% url 'security:alert_riverifica' alert.pk %}" data-drawer-form data-drawer-target="#pv-riverifica-out">{% csrf_token %}<button type="submit" class="sec-button" data-busy-label="Controllo in corso…" title="Rifà il controllo con i dati di adesso: se il problema non c'è più, l'alert si chiude da solo">Riverifica</button></form>
+  <div id="pv-riverifica-out" aria-live="polite"></div>
   <form method="post" action="{% url 'security:alert_action' alert.pk 'close' %}" data-drawer-form class="pv-reason">{% csrf_token %}{% include "security/partials/motivo_chiusura.html" %}<button type="submit" class="sec-button sec-button-primary">Chiudi solo questo</button></form>
 </div>
 {% endif %}

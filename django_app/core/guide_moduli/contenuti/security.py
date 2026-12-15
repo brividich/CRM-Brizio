@@ -65,6 +65,9 @@ GUIDA = {
                     "Antivirus nel ciclo di vita dei PC: «non attivo» (protezione spenta, in errore, senza licenza) = alert alto; "
                     "«motore non aggiornato» = medio e solo dopo 72 ore; «PC acceso che non si collega» = medio e solo se Intune "
                     "lo ha visto nelle ultime 24 ore.",
+                    "Riverifica: c'è ancora? (scheda, pannello laterale, Azioni in Segnalazioni) rifà il controllo con i dati di adesso: "
+                    "se il problema non c'è più l'alert si chiude da solo, altrimenti dice da quale dato e di quando, con «Rileggi» per la fonte. "
+                    "Gli eventi (accessi, blocchi USB, modifiche in Entra) non si riverificano.",
                     "Chiudere un alert: si sceglie perché con un clic (Corretto con cosa hai fatto, Si è sistemato da solo, Normale, "
                     "Rischio accettato con il perché, Falso allarme, Doppione, PC spento o fuori rete); senza motivo non si chiude, anche in blocco.",
                     "Registro accessi nel SOC: criteri di audit = un alert per macchina e giorno (alto su DC/server, medio sui PC, "
@@ -635,6 +638,16 @@ GUIDA = {
         },
     ],
     "problemi": [
+        {
+            "sintomo": "Un alert «Vulnerabilità critica esposta» non ha nessun PC collegato",
+            "perche": "la mail di Defender dice solo quanti PC sono esposti; i nomi arrivano dalla lettura «CVE viste da Defender», "
+                      "che senza i permessi dell'API WindowsDefenderATP risponde 403.",
+            "fare": [
+                "In Microsoft Entra, sull'app del portale: Autorizzazioni API › Aggiungi › API usate dall'organizzazione › WindowsDefenderATP › "
+                "Autorizzazioni dell'applicazione › Vulnerability.Read.All e Machine.Read.All › Concedi consenso amministratore.",
+                "Impostazioni › Letture automatiche › «CVE viste da Defender» › «Esegui ora», poi «Riverifica» sull'alert.",
+            ],
+        },
         {
             "sintomo": "Ho rinominato un PC ma in Dispositivi compaiono due righe, o l'asset ha ancora il nome vecchio",
             "perche": "la rinomina si riconosce dal codice della fonte o dall'hardware: con solo un MAC in comune (docking, adattatori) il portale chiede conferma.",

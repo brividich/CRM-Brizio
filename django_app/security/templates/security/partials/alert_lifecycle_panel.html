@@ -27,6 +27,14 @@
 
   {% if action_error %}<p class="sec-message sec-error" role="alert">{{ action_error }}</p>{% endif %}
 
+  {% if can_close %}
+    <form style="margin-top: 10px;" method="post" action="{% url 'security:alert_riverifica' alert.pk %}" hx-post="{% url 'security:alert_riverifica' alert.pk %}" hx-target="#riverifica-out" hx-swap="innerHTML">
+      {% csrf_token %}
+      <button type="submit" class="sec-button" title="Rifà il controllo con i dati di adesso: se il problema non c'è più, l'alert si chiude da solo" data-busy-label="Controllo in corso…">Riverifica: c'è ancora?</button>
+    </form>
+    <div id="riverifica-out" aria-live="polite"></div>
+  {% endif %}
+
   {% if learning.rule %}
     <p class="sec-badge sec-badge-muted" title="{{ learning.rule.reason }}">Soppressione appresa attiva fino al {{ learning.rule.expires_at|date:"d/m/Y" }}: le prossime occorrenze non creano alert.</p>
   {% elif learning.next_creates_rule %}

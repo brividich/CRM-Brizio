@@ -311,6 +311,7 @@ def esegui(codice: str, *, log_id: int | None = None, rilancia: bool = False):
         log.stato, log.messaggio, log.riepilogo = SecurityLetturaLog.ERRORE, f"{type(exc).__name__}: {exc}"[:1000], {}
         log.finita_il = timezone.now()
         log.save()
+        avvisa_se_ferma(codice)
         if rilancia:
             raise
         return {"ok": False, "errore": log.messaggio}
@@ -325,8 +326,63 @@ def esegui(codice: str, *, log_id: int | None = None, rilancia: bool = False):
     except (TypeError, ValueError):  # risultato non serializzabile: si tiene il testo
         log.riepilogo = {"valore": str(risultato)[:500]}
         log.save()
+    avvisa_se_ferma(codice)
     _pulisci(codice)
     return risultato
+
+
+CHIAVE_AVVISO = "soc.letture.avviso_telegram"  # {codice: id del primo giro fallito della serie già segnalata}
+
+
+def avvisa_se_ferma(codice: str) -> str:
+    """Telegram quando una lettura fallisce ``letture.avviso.volte`` giri di fila, e quando torna a posto.
+
+    Un messaggio per serie: la serie già segnalata si ricorda in SiteConfig. Ritorna "ferma", "ripresa" o "".
+    Mai un'eccezione: l'avviso è un di più rispetto al registro dei giri.
+    """
+    import json
+
+    from core.models import SiteConfig
+
+    from security.services import soc_settings
+
+    try:
+        if not soc_settings.value("letture.avviso.telegram"):
+            return ""
+        volte = int(soc_settings.value("letture.avviso.volte") or 3)
+        ultimi = list(SecurityLetturaLog.objects.filter(codice=codice, finita_il__isnull=False)
+                      .exclude(stato=SecurityLetturaLog.SPENTA).order_by("-finita_il", "-pk")[:volte])
+        segnalate = json.loads(SiteConfig.get(CHIAVE_AVVISO, "") or "{}")
+        nome = PER_CODICE[codice].nome if codice in PER_CODICE else codice
+        if not ultimi:
+            return ""
+        if ultimi[0].stato != SecurityLetturaLog.ERRORE:
+            if codice not in segnalate:
+                return ""
+            segnalate.pop(codice)
+            SiteConfig.set(CHIAVE_AVVISO, json.dumps(segnalate), "Letture del SOC ferme già segnalate su Telegram")
+            _telegram(f"SOC · ✅ lettura «{nome}» di nuovo a posto ({timezone.localtime(ultimi[0].finita_il):%d/%m %H:%M}).")
+            return "ripresa"
+        if len(ultimi) < volte or any(x.stato != SecurityLetturaLog.ERRORE for x in ultimi) or codice in segnalate:
+            return ""
+        segnalate[codice] = ultimi[-1].pk
+        SiteConfig.set(CHIAVE_AVVISO, json.dumps(segnalate), "Letture del SOC ferme già segnalate su Telegram")
+        dal = timezone.localtime(ultimi[-1].avviata_il or ultimi[-1].finita_il)
+        _telegram(f"SOC · ⚠️ lettura «{nome}» non riuscita {volte} volte di fila (dal {dal:%d/%m %H:%M}).\n"
+                  f"Ultimo errore: {(ultimi[0].messaggio or '-')[:400]}\n"
+                  "Dettagli: Security Center › Impostazioni › Letture automatiche.")
+        return "ferma"
+    except Exception:  # noqa: BLE001
+        logger.exception("Avviso della lettura %s ferma non riuscito", codice)
+        return ""
+
+
+def _telegram(testo: str) -> None:
+    from core.telegram import invia
+
+    inviato, motivo = invia(testo)
+    if not inviato:
+        logger.warning("Avviso Telegram delle letture non inviato: %s", motivo)
 
 
 def esegui_da_coda(codice: str, log_id: int):

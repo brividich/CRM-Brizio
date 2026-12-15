@@ -66,6 +66,7 @@ urlpatterns = [
     path("security/alerts/", views.alerts_list, name="alerts_list"),
     path("security/alerts/<int:pk>/", views.alert_detail, name="alert_detail"),
     path("security/alerts/<int:pk>/actions/<slug:action>/", views.alert_action, name="alert_action"),
+    path("security/alerts/<int:pk>/riverifica/", views.alert_riverifica, name="alert_riverifica"),
     path("security/tickets/", views.tickets_list, name="tickets_list"),
     path("security/inbox/", views.inbox_page, name="inbox"),
     path("security/kpis/", views.kpis_page, name="kpis"),
