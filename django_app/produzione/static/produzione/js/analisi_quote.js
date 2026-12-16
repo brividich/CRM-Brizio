@@ -1132,7 +1132,8 @@
     nascondiTooltip();
     const pane = $(`[data-pane="${S.tab}"]`);
     // Disegno ballonato (anteprima): in aq_disegno.js, con gli aiuti di questa pagina.
-    const disegno = p => (window.AQDisegno ? window.AQDisegno(p, { el, sv, root, info, statoCpk, apriQuota, mostraTooltip, nascondiTooltip, csrf })
+    const disegno = p => (window.AQDisegno ? window.AQDisegno(p, { el, sv, root, info, statoCpk, apriQuota, mostraTooltip, nascondiTooltip, csrf,
+      vedi3d: qid => { S.vai3d = qid; S.tab = 'modello'; disegnaTutto(); } })
       : p.replaceChildren(el('p', { class: 'aq-vuoto', text: 'Scheda non caricata.' })));
     // Modello 3D dal programma CALYPSO (anteprima): in aq_modello3d.js.
     const filtroEt = [S.filtro !== 'tutte' ? (FILTRI.find(x => x[0] === S.filtro) || FILTRI[0])[1] : '', S.cerca ? `«${S.cerca}»` : ''].filter(Boolean).join(' + ');
