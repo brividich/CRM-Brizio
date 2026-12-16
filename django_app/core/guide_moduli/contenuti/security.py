@@ -308,6 +308,10 @@ GUIDA = {
                 ("p", "Senza, ogni CVE di Windows lascia tutti i PC Windows «da verificare» e i PC con il nome lungo di WatchGuard non "
                       "vengono confrontati. Prima di accenderla: manage.py cve_windows_anteprima (non scrive niente) dice quanti esiti "
                       "cambiano e quante CVE apriranno un alert al primo ricalcolo."),
+                ("p", ".NET Framework: l'inventario riporta la versione del componente (2.0.0.0, 4.0.0.0…), che non cambia con gli "
+                      "aggiornamenti di Windows Update. Con «.NET Framework: decide Defender, non la versione» acceso (di serie) le CVE "
+                      "di .NET non si abbinano per versione: un PC impatta solo se Defender vede la CVE su quel PC. Prima quasi tutti i "
+                      "PC risultavano vulnerabili a CVE del 2012-2013 corrette da anni."),
             ],
         },
         {
