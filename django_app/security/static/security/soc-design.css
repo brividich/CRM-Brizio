@@ -468,3 +468,13 @@ body.theme-dark .soc-module .prop-esito-warn { color: #fcd34d; }
 .soc-module .iso-riga .iso-ev { font-size: 12px; white-space: nowrap; }
 .soc-module .iso-pannello .lt-read-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
 .soc-module .iso-pannello .iso-frase { margin: 6px 0; }
+
+/* Letture: cosa fare per un errore noto, account usati dal portale (services/letture_salute.py) */
+.soc-module .lt-cosa { margin: 0; padding: 8px 10px; border-radius: 8px; border: 1px dashed var(--border); font-size: 13px; }
+.soc-module a.lt-sum { text-decoration: none; color: inherit; }
+.soc-module .lt-account { margin: 0 0 14px; padding: 10px 14px; border: 1px solid var(--border); border-radius: 10px; }
+.soc-module .lt-account summary { cursor: pointer; }
+.soc-module .lt-account ul { margin: 8px 0; padding-left: 18px; }
+.soc-module .lt-account li { margin: 2px 0; }
+.soc-module .lt-account li.is-in_scadenza, .soc-module .lt-account li.is-scaduta, .soc-module .lt-account li.is-disattivato { color: var(--danger); }
+.soc-module .lt-account li.is-non_trovato { color: var(--text-mid); }

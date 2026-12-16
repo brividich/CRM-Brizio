@@ -38,6 +38,8 @@ def da_correggere(request):
         return _denied(request)
     from .services import da_correggere as svc
 
+    if request.GET.get("per") == "aggiornamento":
+        return _piano_aggiornamenti(request)
     tutte = svc.righe()
     vista = request.GET.get("vista", "")
     vista = vista if vista in dict(svc.VISTE) else ""
@@ -53,6 +55,36 @@ def da_correggere(request):
         "vista": vista, "q": q, "chips": chips, "oggi": timezone.localdate(), "limite": RIGHE_PER_PAGINA,
         "fonti": (svc.FONTE_PATCH, svc.FONTE_CVE),
     })
+
+
+def _piano_aggiornamenti(request):
+    """Da correggere › Per aggiornamento: una riga per programma, dal gesto che chiude più alert."""
+    from .services import piano_aggiornamenti as pa
+
+    dati = pa.piano(aggiorna=request.GET.get("aggiorna") == "1")
+    q = (request.GET.get("q") or "").strip()[:100]
+    righe = dati["righe"]
+    if q:
+        ql = q.lower()
+        righe = [r for r in righe if ql in r["nome"].lower() or any(ql in p["nome"].lower() for p in r["pc"])
+                 or any(ql == c.lower() for c in r["cve"])]
+    if request.GET.get("formato") == "csv":
+        return _piano_csv(request, righe)
+    return render(request, "security/da_correggere_piano.html", {
+        "d": dati, "righe": righe, "q": q, "trovate": len(righe), "totale": len(dati["righe"]),
+        "con_alert": sum(1 for r in dati["righe"] if r["n_alert"]),
+    })
+
+
+def _piano_csv(request, righe):
+    from .services import esporta_csv
+
+    intestazione = ["Programma", "Cosa fare", "PC", "Elenco PC", "Versioni installate", "CVE", "CVE sfruttate (KEV)",
+                    "CVE oltre il termine", "Alert aperti collegati", "Fonti"]
+    dati = [[r["nome"], r["cosa"], r["n_pc"], ", ".join(p["nome"] for p in r["pc"]), ", ".join(r["versioni"]), r["n_cve"],
+             r["n_kev"], r["n_oltre"], r["n_alert"], ", ".join(r["fonti"])] for r in righe]
+    return esporta_csv.risposta(request, "piano-aggiornamenti", intestazione, dati, azione="soc_piano_aggiornamenti_export",
+                                filtri={"q": request.GET.get("q", "")})
 
 
 def tempi_correzione(request):
