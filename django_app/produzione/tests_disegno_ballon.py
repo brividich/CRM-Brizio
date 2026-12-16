@@ -147,15 +147,15 @@ class VisibilitaTests(DisegnoBase):
 
         self.client.force_login(_create_user_with_legacy(username="prod-op3", legacy_user_id=684, role_id=2, role_name="operatore"))
 
-    def test_incompleto_non_si_mostra_a_chi_non_prepara(self):
+    def test_si_mostra_a_tutti_con_quello_che_ricava_da_solo(self):
+        # nessun passo manuale: il disegno si vede subito con i ballon messi in automatico, gli altri numeri senza punto
         db.leggi(PN)
         self._operatore()
         with mock.patch("produzione.views.request_has_permission_code", side_effect=lambda r, c: c != "produzione.quote.manage"):
             st = self.client.get(reverse("produzione:api_disegno"), {"pn": PN}).json()
-            self.assertEqual((st["pagine"], st["completo"], st["puo_preparare"]), ([], False, False))
-            self.assertTrue(all(r["pos"] is None for r in st["numeri"]))
-            self.assertEqual(self.client.get(reverse("produzione:api_disegno_pagina"), {"pn": PN, "p": 0}).status_code, 403)
-            self.assertEqual(self.azione(azione="assente", numero="13").status_code, 403)
+            self.assertEqual((st["pagine"], st["completo"], st["puo_preparare"], st["sul_disegno"]), ([[600.0, 400.0]], False, False, 1))
+            self.assertEqual(self.client.get(reverse("produzione:api_disegno_pagina"), {"pn": PN, "p": 0}).status_code, 200)
+            self.assertEqual(self.azione(azione="assente", numero="13").status_code, 403)      # correggere resta di chi gestisce
 
     def test_completo_si_mostra_a_tutti(self):
         db.leggi(PN)
@@ -252,9 +252,30 @@ class ScansioneTests(DisegnoBase):
         self.assertEqual(db.proposte(d, "54"), [[0, c2[1], c2[2], 0]])
         self.assertEqual(db.proposte(d, "254"), [[0, c2[1], c2[2], 0]])
         self.assertEqual(db.proposte(d, "99"), [])                                   # risposta che non è solo un numero
-        self.assertFalse(PosizioneBallon.objects.filter(disegno=d).exists())        # proposte, mai posizioni
+        # il 12 (due letture uguali, unico punto, numero CMM) va da solo sul disegno; il 54/254 incerto no
+        self.assertEqual(list(PosizioneBallon.objects.filter(disegno=d, attiva=True).values_list("numero", "fonte")), [("12", "ai")])
         st = self.client.get(reverse("produzione:api_disegno"), {"pn": PN}).json()["ricerca"]
         self.assertEqual((st["stato"], st["proposte"], st["sicure"]), ("fatta", 1, 1))   # solo i numeri CMM
+
+    def test_automatiche_solo_se_sicure_e_uniche(self):
+        p = lambda pg, x, n, s=1: [pg, x, 10.0, n, s]
+        numeri = {"12", "13", "14", "15", "16"}
+        prop = [p(0, 10, "12"),                                   # sicura, unica → sì
+                p(0, 50, "13"), p(0, 90, "13"),                   # due punti → no
+                p(0, 130, "14"), p(0, 170, "14", 0),              # sicura ma letta incerta altrove → no
+                p(0, 210, "15"), p(0, 212, "16"),                 # stesso punto, due numeri sicuri → nessuno
+                p(0, 250, "99")]                                  # non è un numero CMM
+        self.assertEqual(db.automatiche(prop, numeri), {"12": [0, 10, 10.0]})
+
+    def test_correzione_vince_sulla_lettura(self):
+        d = db.leggi(PN)
+        letture = iter(["12", "12", "NO", "NO"])
+        with mock.patch.object(db, "leggi_ai", side_effect=lambda png: next(letture)):
+            db.cerca_passo(PN)
+        db.togli(d, "12", self.admin)                             # una persona lo toglie: la rilettura non lo rimette
+        d.refresh_from_db()
+        self.assertEqual(db.metti_automatiche(d), 0)
+        self.assertFalse(PosizioneBallon.objects.filter(disegno=d, attiva=True).exists())
 
     def test_una_sola_lettura_non_basta(self):
         db.leggi(PN)
