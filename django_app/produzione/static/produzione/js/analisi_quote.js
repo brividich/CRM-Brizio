@@ -1139,7 +1139,7 @@
     const vai = S.vai3d; S.vai3d = null;
     const modello = p => (window.AQModello3D ? window.AQModello3D(p, { el, root, info, statoCpk, apriQuota, prog: S.prog, filtrate: quoteFiltrate(), filtroEt, vai, sparkline, num, csrf,
       pezzi: D.report.map((r, i) => ({ ri: i, id: r[0], sn: r[1], op: r[2], data: dataIt(r[3]), fuori: r[5] })).filter(p => vis[p.ri]).reverse(),
-      snScelto: S.sn, scegliSn: v => { S.sn = v; salvaUrl(); } })
+      snScelto: S.sn, scegliSn: v => { S.sn = v; salvaUrl(); }, v3d: iniziale.v3d || '' })
       : p.replaceChildren(el('p', { class: 'aq-vuoto', text: 'Scheda non caricata.' })));
     ({ quota: vistaQuota, mappa: vistaMappa, confronto: vistaConfronto, pezzo: vistaPezzo, disegno, modello })[S.tab](pane);
     salvaUrl();

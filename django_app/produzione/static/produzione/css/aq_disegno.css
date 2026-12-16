@@ -65,3 +65,8 @@
 .m3d-riga:hover,.m3d-riga:focus-visible,.m3d-riga.is-sel{background:#eff6ff}.m3d-riga b{min-width:34px}.m3d-riga span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#475569}
 .m3d-b.is-acceso{outline:3px solid #f59e0b;outline-offset:2px;transform:translate(-50%,-50%) scale(1.25)}
 [data-pane="modello"]:fullscreen .m3d-lato{top:12px;max-height:calc(100vh - 24px)}
+.m3d-cv.is-misura{cursor:crosshair}
+.m3d-punto{position:absolute;transform:translate(-50%,-50%);width:18px;height:18px;border-radius:50%;background:#0f172a;color:#fff;font:700 10px/18px system-ui,sans-serif;text-align:center;pointer-events:none;box-shadow:0 0 0 2px #fff}
+.m3d-lettura{font:12px/1.4 ui-monospace,Consolas,monospace;color:#0f172a}.m3d-lettura:empty{display:none}
+.m3d-link{width:100%;max-width:640px;height:26px;font:12px ui-monospace,Consolas,monospace;border:1px solid #cbd5e1;border-radius:6px;padding:0 6px}
+.m3d-tend{color:#b45309}.m3d-valori .m3d-tend{flex-basis:100%;font-size:12px;margin:0}.m3d-riga:has(small.m3d-tend){flex-wrap:wrap;row-gap:0}.m3d-riga small.m3d-tend{flex-basis:100%;padding-left:42px;font-size:11px}.m3d-riga small.m3d-tend:empty{display:none}
