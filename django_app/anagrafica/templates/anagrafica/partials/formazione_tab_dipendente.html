@@ -137,7 +137,7 @@
                 <input type="hidden" name="corso_id" value="{{ sc.corso_id }}">
                 <input type="hidden" name="dipendenti_selezionati" value="{{ legacy_id }}">
                 <input type="hidden" name="back" value="{{ request.get_full_path }}">
-                <button type="submit" class="fmd-act" title="Crea la sessione di rinnovo con questa persona già iscritta">↻ Rinnova</button>
+                <button type="submit" class="fmd-act" title="Crea l'edizione di rinnovo con questa persona già iscritta">↻ Rinnova</button>
               </form>
               {% endif %}
             </td>
@@ -210,7 +210,7 @@
                 <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;font-size:12px;">
                   <div><span style="color:#94a3b8;font-weight:600;">Versione:</span> {{ rec.course_version_snapshot|default:"—" }}</div>
                   <div><span style="color:#94a3b8;font-weight:600;">Docente:</span> {{ rec.teacher_name_snapshot|default:"—" }}</div>
-                  <div><span style="color:#94a3b8;font-weight:600;">Sessione:</span> {{ rec.session_code_snapshot|default:"—" }}</div>
+                  <div><span style="color:#94a3b8;font-weight:600;">Edizione:</span> {{ rec.session_code_snapshot|default:"—" }}</div>
                   <div><span style="color:#94a3b8;font-weight:600;">% Presenza:</span>
                     {% if rec.percentuale_presenza %}{{ rec.percentuale_presenza }}%{% else %}—{% endif %}</div>
                   <div><span style="color:#94a3b8;font-weight:600;">Validità:</span>

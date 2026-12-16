@@ -501,6 +501,22 @@ def _my_efficacia(request) -> list[dict]:
     } for v in elenco[:12]]
 
 
+def _my_da_chiudere(request) -> list[dict]:
+    """Edizioni finite e non chiuse (chi gestisce la formazione): stessa regola dell'elenco «Da chiudere»."""
+    try:
+        from anagrafica.views._helpers import _can_edit_formazione
+        if not _can_edit_formazione(request):
+            return []
+        from anagrafica.services.formazione_aula import da_chiudere
+        return [{"code": s.codice_sessione, "title": s.corso.titolo[:60], "meta": "Edizione da chiudere",
+                 "status": f"finita il {s.data_fine:%d/%m/%Y}" if s.data_fine else "",
+                 "due": s.data_fine,
+                 "url": _safe_url("anagrafica:formazione_aula_chiudi", s.pk)}
+                for s in da_chiudere().select_related("corso").order_by("data_fine", "id")[:10]]
+    except Exception:
+        return []
+
+
 def _my_mod040(request) -> list[dict]:
     """Edizioni chiuse da approvare e verifiche «assenza NC» a 6 mesi (MSM/MSO, MT CN 06 §9.3)."""
     try:
@@ -784,6 +800,15 @@ def _build_cose_da_gestire(request: HttpRequest, registro: list[dict] | None = N
             "items": _my_efficacia(request),
             "all_url": _safe_url("anagrafica:formazione_efficacia") + "?mie=1",
             "empty": "Nessuna valutazione di efficacia da fare.",
+        },
+        {
+            "key": "edizioni_da_chiudere",
+            "label": "Edizioni da chiudere",
+            "tone": "warning",
+            "icon": "🗓",
+            "items": _my_da_chiudere(request),
+            "all_url": _safe_url("anagrafica:formazione_sessioni_list") + "?da_chiudere=1",
+            "empty": "Nessuna edizione finita da chiudere.",
         },
         {
             "key": "mod040",

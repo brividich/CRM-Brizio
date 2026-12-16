@@ -71,7 +71,7 @@ def conflitti_persone(sessione, lezioni, anagrafica_ids) -> dict[int, list[str]]
         from assenze.availability import assenze_per_anagrafica
         assenze = assenze_per_anagrafica(ids, inizio, fine)
     except Exception:  # noqa: BLE001 - l'avviso manca, il percorso continua
-        logger.warning("Prepara sessione: assenze non lette", exc_info=True)
+        logger.warning("Prepara edizione: assenze non lette", exc_info=True)
         assenze = {}
     for lid, righe in assenze.items():
         for r in righe:
@@ -159,7 +159,7 @@ def _sala_altri_moduli(giorno: date, sala_id: int) -> list[tuple[tuple[datetime,
             if f and (not m.outlook_event_id or ancora_in_outlook(m.sala, f, m.outlook_organizer_email)):
                 righe.append((f, f"un incontro KICK-OFF ({m.project.name})"))
     except Exception:  # noqa: BLE001
-        logger.warning("Prepara sessione: incontri KICK-OFF non letti", exc_info=True)
+        logger.warning("Prepara edizione: incontri KICK-OFF non letti", exc_info=True)
     try:
         from reception.sale import blocchi_visite
         from tasks.models import MeetingRoom
@@ -170,7 +170,7 @@ def _sala_altri_moduli(giorno: date, sala_id: int) -> list[tuple[tuple[datetime,
                     not b["organizzatore"] or ancora_in_outlook(sala, (b["inizio"], b["fine"]), b["organizzatore"])):
                 righe.append(((b["inizio"], b["fine"]), "una visita ospiti"))
     except Exception:  # noqa: BLE001
-        logger.warning("Prepara sessione: visite reception non lette", exc_info=True)
+        logger.warning("Prepara edizione: visite reception non lette", exc_info=True)
     return righe
 
 
@@ -338,7 +338,7 @@ def prenota_sala(sessione, organizzatore: str) -> tuple[str, str]:
     for lz in sessione.lezioni.filter(outlook_event_id="").order_by("data", "ora_inizio"):
         payload = {
             "subject": f"Formazione: {sessione.corso.titolo} ({sessione.codice_sessione})"[:255],
-            "body": {"contentType": "HTML", "content": f"<p>Giornata {lz.numero} della sessione formativa "
+            "body": {"contentType": "HTML", "content": f"<p>Giornata {lz.numero} dell'edizione formativa "
                                                          f"<strong>{sessione.codice_sessione}</strong>, prenotata dal NOVICROM HUB.</p>"},
             "start": {"dateTime": datetime.combine(lz.data, lz.ora_inizio).strftime("%Y-%m-%dT%H:%M:%S"), "timeZone": FUSO_OUTLOOK},
             "end": {"dateTime": datetime.combine(lz.data, lz.ora_fine).strftime("%Y-%m-%dT%H:%M:%S"), "timeZone": FUSO_OUTLOOK},

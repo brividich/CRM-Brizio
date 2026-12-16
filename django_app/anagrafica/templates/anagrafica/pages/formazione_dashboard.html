@@ -24,7 +24,7 @@
         <div>
           <div class="fmd-hero-eyebrow"><span class="fmd-dot"></span>Anagrafica HR · Formazione</div>
           <h1><svg class="fmd-ico fmd-cap"><use href="#i-cap"/></svg>Formazione aziendale</h1>
-          <p class="fmd-sub">Piani formativi, corsi, sessioni e scadenze in un'unica vista. Aggiornato al {{ oggi|date:"d-m-Y" }}.</p>
+          <p class="fmd-sub">Piani formativi, corsi, edizioni e scadenze in un'unica vista. Aggiornato al {{ oggi|date:"d-m-Y" }}.</p>
           <div class="fmd-hero-actions">
             {% if can_edit_formazione %}
             <a class="fmd-btn-template" href="{% url 'anagrafica:formazione_dashboard' %}?vista=leggi-attestato" title="Carica l'attestato di un ente esterno: il portale propone dipendente, corso e date">
@@ -52,7 +52,7 @@
           <span class="fmd-search">
             <svg class="fmd-ico"><use href="#i-search"/></svg>
             <input type="search" name="q"
-                   placeholder="Cerca corsi, sessioni, docenti, enti formativi, argomenti, dipendenti…"
+                   placeholder="Cerca corsi, edizioni, docenti, enti formativi, argomenti, dipendenti…"
                    autocomplete="off" aria-label="Cerca nella formazione"
                    hx-get="{% url 'anagrafica:formazione_ricerca' %}?suggest=1"
                    hx-trigger="keyup changed delay:250ms, search, focus"
@@ -82,7 +82,7 @@
       <div class="fmd-alert-body">
         <div class="fmd-alert-t">Le scadenze della formazione non sono ancora calcolate.</div>
         <div class="fmd-alert-m">
-          Per ora i numeri di scadenza restano a 0: si riempiono quando si registrano corsi e sessioni.
+          Per ora i numeri di scadenza restano a 0: si riempiono quando si registrano corsi ed edizioni.
           Per ricalcolarle subito: Scadenzario → «Ricalcola scadenze».
         </div>
       </div>
@@ -170,7 +170,7 @@
           </span>
           <span class="fmd-cc-foot">
             {% if r.prossima %}<span>Prossima: {{ r.prossima.data_inizio|date:"d-m-Y" }} · {{ r.prossima.n_iscritti }} iscritt{{ r.prossima.n_iscritti|pluralize:"o,i" }}</span>
-            {% else %}<span class="fmd-muted">Nessuna sessione pianificata</span>{% endif %}
+            {% else %}<span class="fmd-muted">Nessuna edizione pianificata</span>{% endif %}
             <span class="fmd-cc-go">Scadenzario →</span>
           </span>
         </a>
@@ -311,7 +311,7 @@
       <div class="fmd-arealist">
         <a class="fmd-arealist-i" href="{% url 'anagrafica:formazione_sessioni_list' %}?stato=IN_CORSO">
           <span class="fmd-area-ic"><svg class="fmd-ico"><use href="#i-calendar"/></svg></span>
-          <span class="fmd-area-body"><span class="fmd-area-title">In corso: {{ edizioni_in_corso }}</span><span class="fmd-area-desc">Sessioni con stato «In corso»</span></span>
+          <span class="fmd-area-body"><span class="fmd-area-title">In corso: {{ edizioni_in_corso }}</span><span class="fmd-area-desc">Edizioni con stato «In corso»</span></span>
         </a>
         <a class="fmd-arealist-i" href="{% url 'anagrafica:formazione_sessioni_list' %}?da_chiudere=1">
           <span class="fmd-area-ic"><svg class="fmd-ico"><use href="#i-alarm"/></svg></span>

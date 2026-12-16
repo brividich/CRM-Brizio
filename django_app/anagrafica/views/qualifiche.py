@@ -1318,6 +1318,24 @@ def qualifica_sessione_create(request):
             messages.warning(request, "Nessun dipendente selezionato.")
             return redirect("anagrafica:qualifica_sessione_create")
 
+        # Qualifica rilasciata da un corso: il rinnovo è un'edizione di quel corso, non una
+        # registrazione a parte (services/qualifica_rinnovo). La qualifica si rinnova alla chiusura.
+        from ..services.qualifica_rinnovo import dividi_per_corso
+        gruppi = dividi_per_corso(tipo, ids)
+        if gruppi:
+            corso, ids_corso = gruppi[0]
+            back = _helpers.back_sicuro(request, request.POST.get("back"))
+            request.session["rinnovo_preselect"] = {"corso": corso.pk, "ids": ids_corso, "back": back}
+            messages.info(request, f"«{tipo.nome}» si rinnova con il corso {corso.codice} «{corso.titolo}»: "
+                                   f"{len(ids_corso)} person{'a' if len(ids_corso) == 1 else 'e'} da iscrivere. Scegli "
+                                   "un'edizione già pianificata o crea la nuova: alla chiusura dell'edizione la "
+                                   "qualifica si rinnova da sola.")
+            for altro, ids_altro in gruppi[1:]:
+                messages.warning(request, f"{len(ids_altro)} person{'a' if len(ids_altro) == 1 else 'e'} senza la "
+                                          f"qualifica vanno al corso {altro.codice} «{altro.titolo}»: dopo questa "
+                                          "edizione ripeti il rinnovo per loro.")
+            return redirect(f"{reverse('anagrafica:formazione_sessione_create')}?corso={corso.pk}&rinnovo=1")
+
         with transaction.atomic():
             sess = QualificaSessione.objects.create(
                 tipo=tipo, data_conseguimento=data_cons, data_scadenza=data_scad,
@@ -1352,6 +1370,7 @@ def qualifica_sessione_create(request):
     return render(request, "anagrafica/pages/qualifica_sessione_create.html", {
         "tipi": tipi, "oggi": oggi,
         "pre_tipo": pre_tipo, "candidati": candidati, "n_pre": n_pre,
+        "corsi_rinnovo": _corsi_rinnovo(pre_tipo),
         "dipendenti_picker": _helpers._dipendenti_picker_rows(),
     })
 
@@ -1371,8 +1390,15 @@ def qualifica_sessione_candidati(request):
     candidati = _build_candidati_qualifica(tipo, _tz.localdate()) if tipo else []
     n_pre = sum(1 for c in candidati if c["preselect"])
     return render(request, "anagrafica/pages/_qualifica_candidati.html", {
-        "tipo": tipo, "candidati": candidati, "n_pre": n_pre,
+        "tipo": tipo, "candidati": candidati, "n_pre": n_pre, "corsi_rinnovo": _corsi_rinnovo(tipo),
     })
+
+
+def _corsi_rinnovo(tipo) -> list:
+    if tipo is None:
+        return []
+    from ..services.qualifica_rinnovo import corsi_del_tipo
+    return list(corsi_del_tipo(tipo).values())
 
 
 @login_required
@@ -1387,13 +1413,46 @@ def qualifica_sessione_detail(request, sessione_id: int):
     n_senza_attestato = sum(1 for r in rows if not r["q"].documento)
     rows.sort(key=lambda r: ordine.get(r["q"].legacy_anagrafica_id, r["nome"]).casefold())
     is_admin = _helpers._qualifiche_can_edit(request)
+    from ..services.qualifica_rinnovo import corsi_del_tipo, edizioni_vicine
+    vicine = [] if sess.training_session_id else list(edizioni_vicine(sess)[:5])
     return render(request, "anagrafica/pages/qualifica_sessione_detail.html", {
         "sess": sess,
+        "edizioni_vicine": vicine,
+        "corsi_rinnovo": list(corsi_del_tipo(sess.tipo).values()),
         "rows": rows,
         "n_senza_attestato": n_senza_attestato,
         "is_admin": is_admin,
         "dipendenti_picker": _helpers._dipendenti_picker_rows() if is_admin else [],
     })
+
+
+@login_required
+@require_POST
+def qualifica_sessione_collega(request, sessione_id: int):
+    """La sessione di qualifica è un'edizione del corso che la rilascia: le lega (stesso evento)."""
+    if not _helpers._qualifiche_can_edit(request):
+        messages.error(request, "Permessi insufficienti.")
+        return redirect("anagrafica:qualifica_sessione_detail", sessione_id=sessione_id)
+    from ..models_formazione import TrainingSession
+    from ..services.qualifica_rinnovo import collega
+    sess = get_object_or_404(QualificaSessione.objects.select_related("tipo"), pk=sessione_id)
+    edizione = get_object_or_404(TrainingSession.objects.select_related("corso"), pk=request.POST.get("edizione_id") or 0)
+    try:
+        esito = collega(sess, edizione)
+    except ValueError as exc:
+        messages.error(request, str(exc))
+        return redirect("anagrafica:qualifica_sessione_detail", sessione_id=sessione_id)
+    testo = f"Sessione collegata all'edizione {edizione.codice_sessione}."
+    if esito["iscritti_ora"]:
+        testo += f" {len(esito['iscritti_ora'])} partecipant{'e' if len(esito['iscritti_ora']) == 1 else 'i'} iscritt{'o' if len(esito['iscritti_ora']) == 1 else 'i'} all'edizione."
+    messages.success(request, testo)
+    if esito["non_iscritti"]:
+        messages.warning(request, f"{len(esito['non_iscritti'])} partecipant{'e' if len(esito['non_iscritti']) == 1 else 'i'} "
+                                  "non risulta fra gli iscritti dell'edizione, che è chiusa: per aggiungerl"
+                                  f"{'o' if len(esito['non_iscritti']) == 1 else 'i'} riapri l'edizione.")
+    _helpers._audit_safe(request, "qualifica_sessione_collega", "anagrafica",
+                         {"sessione_id": sess.pk, "edizione_id": edizione.pk, **esito})
+    return redirect("anagrafica:qualifica_sessione_detail", sessione_id=sessione_id)
 
 
 @login_required

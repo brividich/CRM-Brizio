@@ -763,12 +763,9 @@ def build_fascicolo_sessione_pdf_bytes(sessione) -> bytes:
     if corso.qualifica_id:
         meta.append(["Qualifica rilasciata", str(corso.qualifica)])
     try:
-        regola = corso.regola_superamento
-        meta.append([
-            "Regola di superamento",
-            f"presenza minima {regola.presenza_minima_percentuale}%"
-            + (" + verifica finale" if regola.richiede_esame_finale else ""),
-        ])
+        from .formazione_regola import regola_effettiva
+        regola = regola_effettiva(corso)
+        meta.append(["Regola di superamento", f"{regola.descrizione} ({regola.fonte_display})"])
     except Exception:
         pass
     story += section_heading("Progettazione del corso", theme, styles)
@@ -938,7 +935,8 @@ def build_fascicolo_sessione_pdf_bytes(sessione) -> bytes:
             "Completo" if senza_esito == 0 else f"Mancante su {senza_esito} di {len(iscrizioni)}",
         ))
         try:
-            if corso.regola_superamento.richiede_esame_finale:
+            from .formazione_regola import regola_effettiva
+            if regola_effettiva(corso).esame_finale:
                 senza_ver = sum(1 for i in iscrizioni if i.verifica_superata is None)
                 controlli.append((
                     "Verifica finale registrata (richiesta dal corso)",

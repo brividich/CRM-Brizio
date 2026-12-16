@@ -134,6 +134,10 @@ class AttestatoFormazioneConfig(models.Model):
         default=3,
         help_text="MT CN 06 §9.5: mesi dopo cui valutare l'efficacia dei corsi in aula che non hanno un tipo "
                   "(0 = non richiesta). Il tipo di corso e la regola del corso vincono.")
+    presenza_minima_generale = models.PositiveSmallIntegerField(
+        default=90, db_default=90,
+        help_text="Frequenza minima (%) per i corsi senza regola propria e con un tipo che non la indica. "
+                  "La regola del corso e il tipo di corso vincono.")
     intestazione_eyebrow     = models.CharField(max_length=80, default="Formazione interna")
     sezione_label            = models.CharField(max_length=120, default="NOVICROM HUB · Attestazione formativa")
     titolo_partecipazione    = models.CharField(max_length=120, default="Attestato di partecipazione")
@@ -316,6 +320,15 @@ class TrainingCourseType(models.Model):
         default=3, verbose_name="Valuta l'efficacia dopo (mesi)",
         help_text="MT CN 06 §9.5: dopo quanti mesi il responsabile di reparto valuta l'efficacia dei corsi in aula "
                   "di questo tipo. 0 = non richiesta. La regola del singolo corso, se indicata, vince.")
+    # Regola di superamento ereditata dai corsi del tipo che non ne hanno una propria
+    # (16/12/2026: solo 3 corsi su 791 avevano la regola). Ordine: corso → tipo → generale,
+    # vedi services.formazione_regola.regola_effettiva.
+    presenza_minima_pct = models.PositiveSmallIntegerField(
+        null=True, blank=True, verbose_name="Presenza minima (%)",
+        help_text="Frequenza minima per superare i corsi di questo tipo. Vuoto = quella generale.")
+    richiede_esame_finale = models.BooleanField(
+        default=False, db_default=False, verbose_name="Verifica finale obbligatoria",
+        help_text="I corsi di questo tipo si superano solo con la verifica di apprendimento registrata.")
 
     class Meta:
         ordering = ["ordine", "nome"]
@@ -1173,6 +1186,15 @@ class TrainingSession(models.Model):
     # Mesi dopo la fine dell'edizione per la verifica NC del MOD.040.
     MESI_VERIFICA_NC = 6
 
+    # Oltre questi giorni fra inizio e fine l'edizione è «continua» (es. annuale): ognuno la
+    # finisce in un giorno suo e si registra man mano, l'edizione resta aperta fino alla fine.
+    GIORNI_EDIZIONE_CONTINUA = 60
+
+    @property
+    def is_continua(self) -> bool:
+        return bool(self.data_inizio and self.data_fine
+                    and (self.data_fine - self.data_inizio).days > self.GIORNI_EDIZIONE_CONTINUA)
+
     @property
     def is_approvata(self) -> bool:
         return self.approvata_il is not None
@@ -1207,8 +1229,9 @@ class TrainingSession(models.Model):
 
     @property
     def ore_pianificate(self) -> float:
-        """Monte ore formative della sessione = somma delle durate nette delle lezioni."""
-        return round(sum(lz.durata_ore for lz in self.lezioni.all()), 2)
+        """Monte ore formative di un partecipante = somma delle durate nette delle lezioni;
+        con i gruppi dentro l'edizione, quelle del gruppo più lungo (ognuno ne segue uno)."""
+        return ore_per_partecipante(self.lezioni.all())
 
     @property
     def erogatore_display(self) -> str:
@@ -1253,11 +1276,26 @@ class TrainingSession(models.Model):
 # LEZIONE
 # ─────────────────────────────────────────────────────────────
 
+def ore_per_partecipante(lezioni) -> float:
+    """Ore nette che segue una persona: tutte le giornate, o il gruppo più lungo se divise."""
+    comuni, gruppi = 0.0, {}
+    for lz in lezioni:
+        if lz.gruppo:
+            gruppi[lz.gruppo] = gruppi.get(lz.gruppo, 0.0) + float(lz.durata_ore)
+        else:
+            comuni += float(lz.durata_ore)
+    return round(comuni + max(gruppi.values(), default=0.0), 2)
+
+
 class TrainingLesson(models.Model):
     """Singola lezione di una sessione."""
 
     sessione     = models.ForeignKey(TrainingSession, on_delete=models.CASCADE, related_name="lezioni")
     numero       = models.PositiveSmallIntegerField(default=1)
+    # Gruppo dentro l'edizione (16/12/2026): 1, 2, … quando gli iscritti non stanno tutti
+    # nella stessa aula. Vuoto = giornata di tutti. Chi è nel gruppo N ha come turni le
+    # giornate del gruppo N (``services.formazione_gruppi``).
+    gruppo       = models.PositiveSmallIntegerField(null=True, blank=True)
     data         = models.DateField()
     ora_inizio   = models.TimeField()
     ora_fine     = models.TimeField()

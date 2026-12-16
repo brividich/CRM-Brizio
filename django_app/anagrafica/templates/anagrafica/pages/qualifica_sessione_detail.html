@@ -65,6 +65,27 @@ body.theme-dark .qs-btn-danger{background:rgba(229,62,62,.16);color:#fca5a5}
     {% if sess.note %}<div style="margin-top:12px;font-size:13px;color:#475569;">📝 {{ sess.note }}</div>{% endif %}
   </div>
 
+  {% if sess.training_session %}
+  <div class="qs-card qs-link-ok">🎓 È l'edizione <a href="{% url 'anagrafica:formazione_sessione_detail' sess.training_session_id %}"><strong>{{ sess.training_session.codice_sessione }}</strong></a> del corso {{ sess.training_session.corso.codice }} «{{ sess.training_session.corso.titolo }}»: presenze, verifica e attestati stanno lì.</div>
+  {% elif corsi_rinnovo %}
+  <div class="qs-card qs-link-warn">
+    <div style="font-weight:700;margin-bottom:4px;">«{{ sess.tipo.nome }}» si rinnova con il corso {% for c in corsi_rinnovo %}{{ c.codice }}{% if not forloop.last %} / {% endif %}{% endfor %}</div>
+    {% if edizioni_vicine %}
+      <div style="font-size:13px;margin-bottom:8px;">Questa sessione sembra lo stesso evento di un'edizione del corso: collegale, così il rinnovo resta registrato una volta sola.</div>
+      {% for e in edizioni_vicine %}
+      <form method="post" action="{% url 'anagrafica:qualifica_sessione_collega' sess.id %}" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:6px;">{% csrf_token %}
+        <input type="hidden" name="edizione_id" value="{{ e.pk }}">
+        <a href="{% url 'anagrafica:formazione_sessione_detail' e.pk %}"><strong>{{ e.codice_sessione }}</strong></a>
+        <span style="font-size:12.5px;color:#64748b;">{{ e.data_inizio|date:"d-m-Y" }}{% if e.data_fine != e.data_inizio %} → {{ e.data_fine|date:"d-m-Y" }}{% endif %} · {{ e.iscrizioni.count }} iscritt{{ e.iscrizioni.count|pluralize:"o,i" }} · {{ e.stato_effettivo_display }}</span>
+        {% if is_admin %}<button type="submit" class="qs-btn qs-btn-primary qs-btn-sm">Collega a questa edizione</button>{% endif %}
+      </form>
+      {% endfor %}
+    {% else %}
+      <div style="font-size:13px;">Nessuna edizione del corso vicina a questa data. I prossimi rinnovi passano dall'edizione del corso.</div>
+    {% endif %}
+  </div>
+  {% endif %}
+
   <div class="qs-card">
     <div style="font-weight:700;margin-bottom:10px;">Partecipanti{% if n_senza_attestato %} <span style="font-weight:600;font-size:12px;color:#b45309;">· {{ n_senza_attestato }} senza attestato</span>{% endif %}</div>
     {% if rows %}
@@ -114,6 +135,8 @@ body.theme-dark .qs-btn-danger{background:rgba(229,62,62,.16);color:#fca5a5}
   </div>
 </div>
 <style>
+.qs-link-ok{border-color:#bbf7d0;background:#f0fdf4;font-size:13px}.qs-link-warn{border-color:#fed7aa;background:#fff7ed}
+body.theme-dark .qs-link-ok{background:rgba(22,163,74,.12)}body.theme-dark .qs-link-warn{background:rgba(255,107,0,.10)}
 .qs-drop{display:block;border:2px dashed #93c5fd;background:#eff6ff;border-radius:10px;padding:12px;text-align:center;color:#1f5f99;cursor:pointer;position:relative;margin:0 0 12px;font-size:12.5px}
 .qs-drop input{position:absolute;inset:0;opacity:0;cursor:pointer}
 .qs-drop b{display:block;font-size:13px}

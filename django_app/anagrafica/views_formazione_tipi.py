@@ -39,12 +39,24 @@ def formazione_tipi_corso(request):
         "is_editor": _helpers._can_edit_formazione(request),
         "modifica": request.GET.get("modifica") or "",
         "efficacia_senza_tipo": _efficacia_senza_tipo(),
+        "presenza_generale": _presenza_generale(),
+        "n_con_regola_corso": _n_con_regola_corso(),
     })
 
 
 def _n_senza_tipo() -> int:
     from .services.formazione_catalogo import n_corsi_senza_tipo
     return n_corsi_senza_tipo()
+
+
+def _presenza_generale() -> int:
+    from .services.formazione_regola import presenza_minima_generale
+    return presenza_minima_generale()
+
+
+def _n_con_regola_corso() -> int:
+    from .models_formazione import TrainingCompletionRule
+    return TrainingCompletionRule.objects.filter(is_active=True).count()
 
 
 def _efficacia_senza_tipo() -> int:
@@ -77,6 +89,12 @@ def formazione_tipi_corso_azione(request):
             mesi = (p.get("efficacia_mesi") or "").strip()
             if mesi.isdigit():
                 tipo.efficacia_mesi = min(int(mesi), 36)
+            if "presenza_minima_pct" in p:
+                pres = (p.get("presenza_minima_pct") or "").strip()
+                if pres and not pres.isdigit():
+                    raise servizio.TipiError("Presenza minima: un numero da 0 a 100, o vuoto per quella generale.")
+                tipo.presenza_minima_pct = min(int(pres), 100) if pres else None
+                tipo.richiede_esame_finale = p.get("richiede_esame_finale") == "1"
             tipo.save()
             messages.success(request, f"Tipo «{tipo.nome}» salvato.")
         elif azione == "efficacia_senza_tipo":
@@ -89,6 +107,15 @@ def formazione_tipi_corso_azione(request):
             cfg.save(update_fields=["efficacia_mesi_senza_tipo"])
             messages.success(request, "Corsi senza tipo: " + (f"efficacia dopo {cfg.efficacia_mesi_senza_tipo} mesi."
                                                               if cfg.efficacia_mesi_senza_tipo else "efficacia non richiesta."))
+        elif azione == "presenza_generale":
+            from .models_formazione import AttestatoFormazioneConfig
+            pres = (p.get("presenza_minima") or "").strip()
+            if not pres.isdigit() or int(pres) > 100:
+                raise servizio.TipiError("Scrivi la presenza minima generale, da 0 a 100.")
+            cfg = AttestatoFormazioneConfig.get_instance()
+            cfg.presenza_minima_generale = int(pres)
+            cfg.save(update_fields=["presenza_minima_generale"])
+            messages.success(request, f"Corsi senza regola propria e senza soglia del tipo: presenza minima {cfg.presenza_minima_generale}%.")
         elif azione == "elimina":
             tipo = get_object_or_404(TrainingCourseType, pk=p.get("tipo_id") or 0)
             n = tipo.corsi.count()

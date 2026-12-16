@@ -24,7 +24,7 @@
       <div style="max-width:460px;">
         {% if ultimo.superato %}
           {% if completata %}Il corso «{{ sessione.corso.titolo }}» è registrato nel tuo libretto formativo.
-          {% else %}Presenza ed esito sono registrati sulla sessione {{ sessione.codice_sessione }}. Il responsabile della formazione registra poi il completamento nel tuo libretto.{% endif %}
+          {% else %}Presenza ed esito sono registrati sull'edizione {{ sessione.codice_sessione }}. Il responsabile della formazione registra poi il completamento nel tuo libretto.{% endif %}
         {% elif rimasti == 0 %}
           Hai usato tutti i tentativi. Il responsabile della formazione vede il tuo risultato e può concedertene un altro.
         {% else %}

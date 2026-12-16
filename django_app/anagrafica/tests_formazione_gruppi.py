@@ -13,6 +13,11 @@ non solo quelle del proprio gruppo, penalizzando chi frequenta regolarmente il s
 gruppo. Con "gruppo = sessione", il denominatore è scoped per costruzione: i test
 `PercentualePresenzaPerGruppoTests` lo dimostrano end-to-end.
 
+Dal 16/12/2026 «Dividi in gruppi» (pagina dell'edizione, percorso Prepara, nuovo corso) usa
+i gruppi dentro l'edizione (``services.formazione_gruppi``): giornate per gruppo e turni, con
+la percentuale già misurata sulle sole giornate del turno. ``dividi_in_gruppi`` resta per le
+edizioni gemelle storiche e i suoi test qui sotto.
+
 Nota ambiente: `LEGACY_AUTH_ENABLED=False` evita che il middleware ACL neghi tutto
 ai non-superuser (vedi memoria assets_test_legacy_auth_disabled).
 """
@@ -207,19 +212,21 @@ class DividiInGruppiViewTests(TestCase):
         return reverse("anagrafica:formazione_sessione_dividi_gruppi", args=[(sessione or self.sess).pk])
 
     def test_divide_e_reindirizza_al_gruppo_sorgente(self):
+        n_lezioni = self.sess.lezioni.count()
         resp = self.client.post(self._url(), {"n_gruppi": "2", "giorni_tra_gruppi": "0"})
         self.assertEqual(resp.status_code, 302)
         self.assertIn(f"/sessioni/{self.sess.pk}/", resp["Location"])
-        self.assertEqual(TrainingSession.objects.filter(corso=self.corso).count(), 2)
+        # Una sola edizione: le giornate raddoppiano, divise fra Gruppo 1 e Gruppo 2.
+        self.assertEqual(TrainingSession.objects.filter(corso=self.corso).count(), 1)
+        self.assertEqual(sorted(set(self.sess.lezioni.values_list("gruppo", flat=True))), [1, 2])
+        self.assertEqual(self.sess.lezioni.count(), 2 * n_lezioni)
 
     def test_dettaglio_sessione_mostra_edizione_e_gemelle(self):
-        self.client.post(self._url(), {"n_gruppi": "2", "giorni_tra_gruppi": "0", "edizione": "Edizione test"})
+        self.client.post(self._url(), {"n_gruppi": "2", "giorni_tra_gruppi": "0"})
         body = self.client.get(
             reverse("anagrafica:formazione_sessione_detail", args=[self.sess.pk])
         ).content.decode()
-        self.assertIn("Edizione test", body)
-        gruppo2 = TrainingSession.objects.filter(corso=self.corso).exclude(pk=self.sess.pk).get()
-        self.assertIn(gruppo2.codice_sessione, body)
+        self.assertIn("Gruppo 2", body)
 
     def test_presenze_gia_registrate_bloccano_con_messaggio(self):
         lz = self.sess.lezioni.first()
@@ -261,10 +268,9 @@ class WizardCorsoConGruppiTests(TestCase):
         })
         self.assertEqual(resp.status_code, 302)
         corso = TrainingCourse.objects.get(titolo="Corso con gruppi")
-        self.assertEqual(corso.sessioni.count(), 3)
-        for sess in corso.sessioni.all():
-            self.assertEqual(sess.lezioni.count(), 1)
-            self.assertTrue(sess.edizione)
+        self.assertEqual(corso.sessioni.count(), 1)
+        sess = corso.sessioni.get()
+        self.assertEqual(sorted(sess.lezioni.values_list("gruppo", flat=True)), [1, 2, 3])
 
     def test_n_gruppi_default_crea_una_sola_sessione(self):
         resp = self.client.post(reverse("anagrafica:formazione_corso_create"), {

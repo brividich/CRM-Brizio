@@ -488,13 +488,13 @@ def controlli_integrita(oggi: date | None = None) -> list[Controllo]:
     qs = da_chiudere(oggi)
     out.append(_sessione(Controllo("pianificate_passate", "Edizioni finite e non chiuse", "MT CN 06 §9.1",
                          "L'edizione è finita (le online: lezione scaduta) ma risulta ancora pianificata o in "
-                         "corso: sono le stesse dell'elenco «Da chiudere» delle Sessioni.",
+                         "corso: sono le stesse dell'elenco «Da chiudere» delle Edizioni.",
                          qs.count(), _esempi(qs), False, "bassa"), qs))
 
     qs = da_chiudere(oggi).filter(modalita="ONLINE")
     out.append(_sessione(Controllo("online_scadute_aperte", "Edizioni online scadute ancora aperte", "MT CN 06 §9.2",
                          "La lezione online è scaduta: «Chiudi l'edizione» registra chi ha superato il test e "
-                         "chiude la sessione.", qs.count(), _esempi(qs), False, "bassa"), qs))
+                         "chiude l'edizione.", qs.count(), _esempi(qs), False, "bassa"), qs))
 
     qs = TrainingSession.objects.filter(q_da_approvare())
     out.append(_sessione(Controllo("completate_non_approvate", "Edizioni completate da approvare (MOD.040)", "MT CN 06 §9.3",

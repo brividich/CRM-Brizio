@@ -32,7 +32,7 @@ body.theme-dark .fm-mini-grid td{color:#cbd5e1;border-color:#1e293b}
   <div class="hr-pagehead">
     <div>
       <div class="hr-pagehead-eyebrow">
-        <a href="{% url 'anagrafica:formazione_sessioni_list' %}" style="color:#94a3b8;text-decoration:none;">Sessioni</a>
+        <a href="{% url 'anagrafica:formazione_sessioni_list' %}" style="color:#94a3b8;text-decoration:none;">Edizioni</a>
         &rsaquo;
         <a href="{% url 'anagrafica:formazione_corso_detail' sessione.corso.pk %}" style="color:#94a3b8;text-decoration:none;">{{ sessione.corso.codice }}</a>
         &rsaquo;
@@ -49,7 +49,7 @@ body.theme-dark .fm-mini-grid td{color:#cbd5e1;border-color:#1e293b}
     {% if is_editor %}
     <div style="display:flex;gap:8px;flex-wrap:wrap;">
       <form method="post" action="{% url 'anagrafica:formazione_sessione_attestati' sessione.pk %}" style="margin:0;"
-            data-hub-confirm="Generare e archiviare nel box documenti gli attestati di tutti i completati di questa sessione?">
+            data-hub-confirm="Generare e archiviare nel box documenti gli attestati di tutti i completati di questa edizione?">
         {% csrf_token %}
         <button type="submit" class="hr-btn hr-btn-ghost"
                 title="Genera e archivia gli attestati di tutti i partecipanti completati">🏅 Attestati completati</button>
@@ -74,17 +74,17 @@ body.theme-dark .fm-mini-grid td{color:#cbd5e1;border-color:#1e293b}
 
   {# ── KPI mini ────────────────────────────────────────────────────────────── #}
   <div class="hr-metric-grid" style="margin-bottom:20px;">
-    <a class="hr-metric kpi-link" href="#sessione-iscrizioni" title="Vai all'elenco delle iscrizioni alla sessione">
+    <a class="hr-metric kpi-link" href="#sessione-iscrizioni" title="Vai all'elenco delle iscrizioni all'edizione">
       <div class="hr-metric-ico blue">👥</div>
       <div class="hr-metric-body">
         <div class="hr-metric-top">
           <span class="hr-metric-lbl">Iscritti</span>
           <span class="hr-metric-val">{{ iscrizioni|length }}</span>
         </div>
-        <div class="hr-metric-sub">Dipendenti iscritti alla sessione</div>
+        <div class="hr-metric-sub">Dipendenti iscritti all'edizione</div>
       </div>
     </a>
-    <a class="hr-metric kpi-link" href="{% url 'anagrafica:formazione_sessione_detail' sessione.pk %}#sessione-lezioni" title="Apri le lezioni pianificate della sessione">
+    <a class="hr-metric kpi-link" href="{% url 'anagrafica:formazione_sessione_detail' sessione.pk %}#sessione-lezioni" title="Apri le lezioni pianificate dell'edizione">
       <div class="hr-metric-ico green">📖</div>
       <div class="hr-metric-body">
         <div class="hr-metric-top">
@@ -94,11 +94,11 @@ body.theme-dark .fm-mini-grid td{color:#cbd5e1;border-color:#1e293b}
         <div class="hr-metric-sub">Lezioni pianificate</div>
       </div>
     </a>
-    <a class="hr-metric kpi-link" href="{% url 'anagrafica:formazione_sessione_detail' sessione.pk %}" title="Apri il dettaglio della sessione, dove se ne gestisce lo stato">
+    <a class="hr-metric kpi-link" href="{% url 'anagrafica:formazione_sessione_detail' sessione.pk %}" title="Apri il dettaglio dell'edizione, dove se ne gestisce lo stato">
       <div class="hr-metric-ico amber">📅</div>
       <div class="hr-metric-body">
         <div class="hr-metric-top">
-          <span class="hr-metric-lbl">Stato sessione</span>
+          <span class="hr-metric-lbl">Stato edizione</span>
           <span class="hr-metric-val" style="font-size:12px;">
             {% with st=sessione.stato_effettivo %}{% if st == "COMPLETATA" %}<span class="fm-pill fm-pill-valid">Completata</span>
             {% elif st == "IN_CORSO" %}<span class="fm-pill fm-pill-warning">In corso</span>
@@ -418,7 +418,7 @@ body.theme-dark .fm-mini-grid td{color:#cbd5e1;border-color:#1e293b}
     </div>
     {% else %}
     <div style="padding:24px 16px;font-size:13px;color:#94a3b8;text-align:center;">
-      Nessun dipendente iscritto a questa sessione.
+      Nessun dipendente iscritto a questa edizione.
       {% if is_editor %}
       <br><span style="margin-top:6px;display:inline-block;">
         Usa <strong>+ Aggiungi iscritti</strong> per iscrivere più dipendenti insieme.
