@@ -97,7 +97,10 @@ GUIDA = {
                       "l'ultimo valore con i limiti e il mini-andamento. Sotto, per ogni quota non sul modello, il motivo. "
                       "Il 3D usa tutta la larghezza; «Schermo intero» (Esc per uscire). Cercando un ballon la vista si mette "
                       "lungo l'asse del foro o davanti alla faccia. I modelli grandi si preparano in background; in Quote CMM "
-                      "la sezione «Modelli 3D in background» mostra lo stato dei lavori."),
+                      "la sezione «Modelli 3D in background» mostra lo stato dei lavori. «Colori: pezzo» colora i segni col "
+                      "valore di un S/N (dentro, oltre l'80% della tolleranza, fuori, non misurata); «Taglio» X/Y/Z apre il "
+                      "pezzo con un piano; «Immagine» scarica la vista in PNG; l'elenco «Sul modello» a destra ordina i segni "
+                      "dal più grave (passaci sopra = si accende, clic = ci vai)."),
                 ("p", "Scheda «Disegno» (anteprima): il disegno ballonato del P/N con un cerchio sui numeri delle quote CMM, "
                       "colorato dallo stato della quota nel programma scelto; clic = le quote con quel numero. I numeri scritti "
                       "come testo in un cerchio del PDF si mettono da soli; gli altri li mette chi gestisce le quote CMM "

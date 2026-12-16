@@ -203,7 +203,12 @@ SEZIONI: list[dict] = [
                  "si preparano in background: compare «Modello grande, preparato in background: in coda / in calcolo da N s». "
                  "Sotto il titolo: quando è stato preparato e in quanti secondi; chi gestisce le quote CMM ha «Ricalcola» "
                  "(dopo una modifica al programma CALYPSO). In Quote CMM, sezione «Modelli 3D in background»: stato degli "
-                 "ultimi lavori ed eventuali errori, e «Prepara i programmi recenti»."),
+                 "ultimi lavori ed eventuali errori, e «Prepara i programmi recenti». Seconda riga: «Colori» = stato della "
+                 "quota (Cpk) oppure un pezzo (S/N): verde dentro, arancio oltre l'80% della tolleranza, rosso fuori, grigio "
+                 "non misurata, e nella scheda il valore di quel pezzo; «Taglio» X/Y/Z con il cursore taglia il pezzo con un "
+                 "piano (si vedono fori e facce interne; «Inverti» tiene l'altra metà, i segni tagliati via spariscono); "
+                 "«Immagine» scarica un PNG della vista con i ballon, P/N, programma, colori e data. A destra «Sul modello»: "
+                 "i segni dal più grave, passandoci sopra si accende il segno, clic = ci si va."),
                 ("Disegno (anteprima)", "il disegno ballonato del P/N (cartella dei disegni, sottocartella con BALLON nel "
                  "nome) con un cerchio su ogni numero delle quote CMM dei programmi in uso, colorato dallo stato della quota "
                  "nel programma scelto in alto (verde capace, arancio al limite, rosso non capace o fuori, blu pochi dati, "

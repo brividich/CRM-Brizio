@@ -9,6 +9,10 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Analisi quote › 3D: taglio, colori per pezzo, elenco a lato, immagine (16/12/2026)
+- `produzione/static/produzione/js/aq_modello3d.js`: «Colori» = stato della quota (Cpk) o un pezzo (S/N, dentro / oltre l'80% / fuori / non misurata, valore del pezzo nella scheda); «Taglio» X/Y/Z con cursore e «Inverti» (piano negli shader, segni tagliati via nascosti); elenco «Sul modello» a destra dal più grave (passaggio = segno acceso, clic = vai); «Immagine» = PNG della vista con ballon e titolo. `analisi_quote.js`: pezzi visibili e S/N scelto passati al 3D. `css/aq_disegno.css`, statici `v=20261216e`.
+- Guide (`produzione/guida.py`, Centro guide), `docs/moduli/produzione.md`.
+
 ### Test: base del DB di test aggiornata da sola, giro da ~45 a ~10 s (16/12/2026)
 - `django_app/config/test_runner.py`: sceglie la base compatibile con meno migrazioni da applicare fra `db_base.sqlite3` e lo storico `db_base_<data>.sqlite3`; salva da sola una base nuova quando un giro applica ≥10 migrazioni tutte in `origin/main` (ne tiene 4); con la base in pari salta `migrate` ed emette solo `post_migrate`; elenco delle migrazioni dai file invece del `MigrationLoader` (−6 s). La base era ferma al 02/12 (105 migrazioni a ogni giro). `PN_TEST_DB_AUTO_BASE=0` spegne il salvataggio. Test `core/test_test_runner_basi.py`; docs `docs/ai/06_TESTING_AND_QUALITY_GATES.md`.
 
