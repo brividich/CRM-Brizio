@@ -154,7 +154,7 @@ body.theme-dark .elg-chip[aria-pressed=true]{background:#93c5fd;border-color:#93
 
     {# ── Assegnazioni ──────────────────────────────────────────────────── #}
     <div class="elg-pane" data-pane="assegnazioni" role="tabpanel" hidden>
-      <section class="fmd-panel">
+      <section class="fmd-panel" style="padding:14px 16px;">
         <div class="fmd-toolbar">
           <span class="fmd-block-title"><svg class="fmd-ico"><use href="#i-clipboard"/></svg> Assegnazioni (obbligo) <span class="fmd-count">{{ assegnazioni|length }}</span></span>
           <span class="fmd-spacer" style="flex:1;"></span>
@@ -162,23 +162,39 @@ body.theme-dark .elg-chip[aria-pressed=true]{background:#93c5fd;border-color:#93
         </div>
         <p class="fmd-fhelp" style="margin:0 0 10px;">Chi è assegnato deve completare il corso: lo trova tra le sue attività e in cima a «Corsi online». {% if corso.elearning_self_service %}Il corso è aperto a tutti i dipendenti come facoltativo: le assegnazioni lo rendono obbligatorio per chi scegli.{% else %}Il corso <strong>non è aperto a tutti</strong>: con il login lo vede solo chi è assegnato (chi non ha l'utente usa il link aperto). Per aprirlo a tutti come facoltativo: <a href="{% url 'anagrafica:elearning_impostazioni_corsi' %}?q={{ corso.codice|urlencode }}">Impostazioni e-learning → Corsi</a> → «Solo assegnati» diventa «Aperto a tutti».{% endif %}</p>
         {% if assegnazioni %}
-        <div class="fmd-tablewrap">
-          <table class="fmd-table">
-            <thead><tr><th>Dipendente</th><th>Stato</th><th>Scadenza</th>{% if is_editor %}<th class="fmd-nowrap"></th>{% endif %}</tr></thead>
+        <div class="rgc-toolbar" data-asg>
+          <button type="button" class="rgc-chip" data-asg-f="" aria-pressed="true">Tutte<span class="n">{{ assegnazioni|length }}</span></button>
+          <button type="button" class="rgc-chip" data-asg-f="aperta" aria-pressed="false">Da fare</button>
+          <button type="button" class="rgc-chip" data-asg-f="ritardo" aria-pressed="false">In ritardo</button>
+          <button type="button" class="rgc-chip" data-asg-f="ripetere" aria-pressed="false">Da ripetere</button>
+          <button type="button" class="rgc-chip" data-asg-f="chiusa" aria-pressed="false">Chiuse</button>
+          <span class="fmd-search" style="flex:1;min-width:180px;"><svg class="fmd-ico"><use href="#i-search"/></svg><input type="search" data-asg-cerca placeholder="Cerca persona o reparto…" aria-label="Cerca persona o reparto"></span>
+        </div>
+        <div class="fmd-tablewrap" data-fm-table-skip="1">
+          <table class="fmd-table rgc-tab" data-asg-tab>
+            <thead><tr><th>Persona</th><th>Stato</th><th>Assegnata</th><th>Entro il</th><th>Completato il</th><th>Nota</th>{% if is_editor %}<th></th>{% endif %}</tr></thead>
             <tbody>
               {% for a in assegnazioni %}
-              <tr>
-                <td>{{ a.nome }}</td>
-                <td>{% if a.stato == "COMPLETATO" %}<span class="fmd-badge fmd-b-green">Completato</span>{% elif a.stato == "ESONERATO" %}<span class="fmd-badge fmd-b-grey">Esonerato</span>{% else %}<span class="fmd-badge fmd-b-amber">{{ a.get_stato_display }}</span>{% endif %}</td>
-                <td>{{ a.due_date|date:"d-m-Y"|default:"—" }}</td>
-                {% if is_editor %}<td class="fmd-nowrap" style="text-align:right;">{% if a.stato != "COMPLETATO" %}
+              <tr data-lid="{{ a.legacy_anagrafica_id }}" data-cerca="{{ a.nome|lower }} {{ a.reparto|lower }}"
+                  data-aperta="{% if a.aperta %}1{% endif %}" data-ritardo="{% if a.in_ritardo %}1{% endif %}" data-ripetere="{% if a.ripetere and a.aperta %}1{% endif %}">
+                <td><strong>{{ a.nome }}</strong>{% if a.reparto %}<span class="rgc-m">{{ a.reparto }}</span>{% endif %}{% if a.ciclo > 1 %}<span class="rgc-m" title="Ciclo di formazione">{{ a.ciclo }}° ciclo</span>{% endif %}</td>
+                <td><span class="fmd-badge fmd-b-{{ a.tono }}">{{ a.etichetta }}</span></td>
+                <td>{{ a.data_assegnazione|date:"d/m/Y" }}<span class="rgc-m">{{ a.chi }}</span></td>
+                <td{% if a.in_ritardo %} style="color:#c2410c;font-weight:600;" title="In ritardo"{% endif %}>{{ a.due_date|date:"d/m/Y"|default:"—" }}</td>
+                <td>{{ a.completato_il|date:"d/m/Y"|default:"—" }}</td>
+                <td style="max-width:280px;overflow:hidden;text-overflow:ellipsis;" title="{{ a.motivo }}">{% if a.ripetere %}<span class="rgc-w" style="margin:0 4px 0 0;">da ripetere</span>{% endif %}{{ a.motivo|default:"" }}</td>
+                {% if is_editor %}<td style="text-align:right;">{% if a.aperta %}
                   <form method="post" action="{% url 'anagrafica:formazione_elearning_unassign' corso.pk a.pk %}" data-hub-confirm="Togliere l'assegnazione a {{ a.nome }}?" style="display:inline;">
                     {% csrf_token %}<button type="submit" class="fmd-btn fmd-btn-ghost fmd-btn-mini" style="color:#c0392b;">Togli</button></form>{% endif %}</td>{% endif %}
               </tr>
               {% endfor %}
             </tbody>
           </table>
+          <p class="fmd-muted" data-asg-vuoto style="margin:10px 0 0;" hidden>Nessuna assegnazione con questi filtri.</p>
         </div>
+        <p class="fmd-fhelp" style="margin:8px 0 0;">Clic su una riga: cronologia della persona, come nella scheda «Risultati».</p>
+        {% else %}
+        <div class="fmd-empty"><span class="fmd-et">Nessuna assegnazione</span><span class="fmd-em">«Assegna dipendenti» rende il corso obbligatorio per le persone scelte, con un termine facoltativo.</span></div>
         {% endif %}
       </section>
     </div>
@@ -228,7 +244,7 @@ body.theme-dark .elg-chip[aria-pressed=true]{background:#93c5fd;border-color:#93
       {% if partecipazioni %}
       <div style="margin-top:16px;font-weight:700;color:var(--fmd-navy,#0c2545);">Chi lo sta facendo dal link aperto <span class="fmd-count">{{ partecipazioni|length }}</span>{% if n_in_corso_aperto %} <span class="fmd-badge fmd-b-amber">{{ n_in_corso_aperto }} in corso</span>{% endif %}</div>
       <div class="fmd-tablewrap" data-fm-table-skip="1" style="margin-top:8px;">
-        <table class="fmd-table">
+        <table class="fmd-table rgc-tab">
           <thead><tr><th>Persona</th><th>Abbinata a</th><th>Slide</th><th class="fmd-c">Tempo</th><th>Ultimo accesso</th><th>Stato</th></tr></thead>
           <tbody>
           {% for p in partecipazioni %}
@@ -249,7 +265,7 @@ body.theme-dark .elg-chip[aria-pressed=true]{background:#93c5fd;border-color:#93
       {% if risposte_aperte %}
       <div style="margin-top:16px;font-weight:700;color:var(--fmd-navy,#0c2545);">Quiz consegnati</div>
       <div class="fmd-tablewrap" style="margin-top:14px;">
-        <table class="fmd-table">
+        <table class="fmd-table rgc-tab">
           <thead><tr><th>Nome scritto</th><th>Inviato</th><th>Quiz</th><th>Abbinamento</th>{% if is_editor %}<th class="fmd-nowrap">Controllo</th>{% endif %}</tr></thead>
           <tbody>
           {% for r in risposte_aperte %}
@@ -372,6 +388,36 @@ body.theme-dark .elg-chip[aria-pressed=true]{background:#93c5fd;border-color:#93
   }); });
   var iniziale = "{{ scheda|escapejs }}" || (location.hash === '#link-aperto' ? 'link' : '');
   if (iniziale && document.querySelector('.elg-tab[data-tab="' + iniziale + '"]')) apri(iniziale);
+
+  // Assegnazioni: filtri, ricerca, clic = cronologia (stesso riquadro del registro).
+  (function () {
+    var tab = document.querySelector('[data-asg-tab]'); if (!tab) return;
+    var f = '', q = document.querySelector('[data-asg-cerca]'), chips = document.querySelectorAll('[data-asg-f]');
+    function filtra() {
+      var t = (q.value || '').trim().toLowerCase(), vis = 0;
+      tab.querySelectorAll('tbody tr').forEach(function (tr) {
+        var ok = (!f || (f === 'aperta' ? tr.dataset.aperta === '1' : f === 'chiusa' ? tr.dataset.aperta !== '1'
+                 : f === 'ritardo' ? tr.dataset.ritardo === '1' : tr.dataset.ripetere === '1'))
+              && (!t || tr.dataset.cerca.indexOf(t) !== -1);
+        tr.hidden = !ok; if (ok) vis++;
+      });
+      document.querySelector('[data-asg-vuoto]').hidden = vis > 0;
+    }
+    var righeA = tab.querySelectorAll('tbody tr'), conta = {aperta: 0, ritardo: 0, ripetere: 0, chiusa: 0};
+    righeA.forEach(function (tr) { if (tr.dataset.aperta === '1') conta.aperta++; else conta.chiusa++;
+      if (tr.dataset.ritardo === '1') conta.ritardo++; if (tr.dataset.ripetere === '1') conta.ripetere++; });
+    chips.forEach(function (c) { var k = c.dataset.asgF; if (!k) return;
+      if (!conta[k]) { c.hidden = true; return; }
+      var n = document.createElement('span'); n.className = 'n'; n.textContent = conta[k]; c.appendChild(n); });
+    chips.forEach(function (c) { c.addEventListener('click', function () {
+      f = c.dataset.asgF; chips.forEach(function (x) { x.setAttribute('aria-pressed', x === c ? 'true' : 'false'); }); filtra(); }); });
+    q.addEventListener('input', filtra);
+    tab.querySelectorAll('tbody tr').forEach(function (tr) { tr.addEventListener('click', function (e) {
+      if (e.target.closest('form,button,a')) return;
+      var riga = document.querySelector('[data-registro-corso] tbody tr[data-lid="' + tr.dataset.lid + '"]');
+      if (riga) riga.click();
+    }); });
+  })();
 
   // Pannello «Assegna».
   var side = document.getElementById('elg-assegna'), mask = document.getElementById('elg-mask');

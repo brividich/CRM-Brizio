@@ -1073,6 +1073,8 @@ GUIDA = {
                     ("Cronologia", "clic su una riga: riquadro laterale con i fatti per ciclo (assegnazione, primo e ultimo accesso, "
                                    "tentativi del quiz, edizioni, completamento con attestato e versione, annullamenti) e le azioni "
                                    "«Fai ripetere», «Assegna» (tenuti non assegnati), «Sblocca tentativi», «Scheda persona»."),
+                    ("Assegnazioni", "righe compatte con lo stato dei Risultati, chi ha assegnato e quando, «Entro il» in arancione se superato, "
+                                     "nota «da ripetere» con motivo e ciclo; filtri Da fare, In ritardo, Da ripetere, Chiuse e ricerca; clic = cronologia."),
                     ("Fai ripetere", "per chi ha già fatto il corso (anche più persone selezionate): motivo obbligatorio, «Entro il» "
                                      "facoltativo e la scelta «Resta valido fino al nuovo» oppure «Non vale più da oggi» (annullato con "
                                      "il motivo). Si apre un nuovo ciclo: la persona rifà il corso da capo, quiz compreso; il completamento "

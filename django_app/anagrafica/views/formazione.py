@@ -5864,6 +5864,41 @@ def formazione_elearning_hub(request):
     })
 
 
+def _arricchisci_assegnazioni(assegnazioni, righe) -> None:
+    """Scheda «Assegnazioni»: stessi stati del registro, reparto, chi e quando, ritardo, «Da ripetere».
+
+    Lo stato del registro vale solo per l'ultimo ciclo della persona: i cicli chiusi mostrano il loro."""
+    from ..services import elearning_corso_gestione as gestione
+    from ..services.formazione_completamento import PREFISSO_RIPETERE
+    oggi = django_timezone.localdate()
+    per_lid = {r["legacy_id"]: r for r in righe if r.get("legacy_id")}
+    ultimo = {}
+    for a in assegnazioni:
+        if a.ciclo >= ultimo.get(a.legacy_anagrafica_id, 0):
+            ultimo[a.legacy_anagrafica_id] = a.ciclo
+    for a in assegnazioni:
+        r = per_lid.get(a.legacy_anagrafica_id) or {}
+        a.reparto = r.get("reparto", "")
+        a.aperta = a.stato not in ("COMPLETATO", "ESONERATO")
+        a.in_ritardo = bool(a.aperta and a.due_date and a.due_date < oggi)
+        nota = a.note or ""
+        a.ripetere = nota.startswith(PREFISSO_RIPETERE)
+        a.motivo = nota[len(PREFISSO_RIPETERE):].strip() if a.ripetere else nota
+        u = a.assigned_by
+        a.chi = (f"{(u.first_name or '')[:1]}. {u.last_name}".strip(". ") if u and u.last_name
+                 else (u.username if u else "automatica"))
+        if r and a.ciclo == ultimo.get(a.legacy_anagrafica_id):
+            a.etichetta, a.tono, a.filtro = r["etichetta"], r["tono"], r["stato"]
+            a.completato_il = r.get("completato_il")
+        elif a.stato == "ESONERATO":
+            a.etichetta, a.tono, a.filtro, a.completato_il = "Esonerato", "grey", gestione.ESONERATO, None
+        else:
+            a.etichetta, a.tono, a.filtro, a.completato_il = a.get_stato_display(), (
+                "green" if a.stato == "COMPLETATO" else "amber"), (
+                gestione.COMPLETATO if a.stato == "COMPLETATO" else gestione.DA_INIZIARE), None
+    assegnazioni.sort(key=lambda a: (not a.aperta, not a.in_ritardo, (a.nome or "").lower(), -a.ciclo))
+
+
 @login_required
 def formazione_elearning_manage(request, corso_id: int):
     """Cabina di regia di un singolo micro-corso e-learning: contenuti, iscritti & esiti,
@@ -5883,11 +5918,10 @@ def formazione_elearning_manage(request, corso_id: int):
     is_editor = _helpers._can_edit_formazione(request)
 
     # Assegnazioni (obbligo) del corso; il pannello «Assegna» usa gestione.persone_assegnabili.
-    assegnazioni = list(TrainingAssignment.objects.filter(corso=corso))
+    assegnazioni = list(TrainingAssignment.objects.filter(corso=corso).select_related("assigned_by"))
     nomi = _helpers._build_nomi_map() if (assegnazioni or is_editor) else {}
     for a in assegnazioni:
         a.nome = nomi.get(a.legacy_anagrafica_id, f"#{a.legacy_anagrafica_id}")
-    assegnazioni.sort(key=lambda a: (a.nome or "").lower())
 
     # Storico delle versioni con i completamenti registrati su ciascuna.
     from django.db.models import Count as _Count
@@ -5924,6 +5958,7 @@ def formazione_elearning_manage(request, corso_id: int):
                         .exclude(area="").values_list("area", flat=True)}, key=str.lower)
 
     righe = gestione.righe_risultati(corso)
+    _arricchisci_assegnazioni(assegnazioni, righe)
     assegnabili_pannello = gestione.persone_assegnabili(corso) if is_editor else []
     return render(request, "anagrafica/pages/formazione_elearning_manage.html", {
         "partecipazioni": partecipazioni,

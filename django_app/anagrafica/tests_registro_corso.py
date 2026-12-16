@@ -121,6 +121,9 @@ class VisteTests(_Base):
                                                               note__startswith=PREFISSO_RIPETERE).exists())
             pagina = self.client.get(reverse("anagrafica:formazione_elearning_manage", args=[self.corso.pk]))
             self.assertContains(pagina, "Da ripetere")
+            self.assertContains(pagina, "data-asg-tab")
+            self.assertContains(pagina, 'data-ripetere="1"')
+            self.assertContains(pagina, "da rifare")
             aula = self.client.get(reverse("anagrafica:formazione_corso_detail", args=[self.corso.pk]))
             self.assertContains(aula, 'data-corso-tab="risultati"')
 
