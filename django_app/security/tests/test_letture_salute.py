@@ -121,3 +121,23 @@ class InterrottiTests(TestCase):
         self.assertEqual(vecchio.finita_il, vecchio.avviata_il)
         self.assertIn("Interrotta", vecchio.messaggio)
         self.assertEqual(recente.stato, SecurityLetturaLog.IN_CORSO)
+
+
+class VeeamConfrontoTests(TestCase):
+    def test_conta_solo_i_report_veeam(self):
+        from security.models import BackupJobRecord, SecuritySource
+        from security.services import veeam_api
+
+        api = veeam_api.veeam_source()
+        mail, _ = SecuritySource.objects.get_or_create(name="Casella backup demo", defaults={"vendor": "mailbox"})
+        ora = timezone.now() - timedelta(days=1)
+        for i in range(30):
+            BackupJobRecord.objects.create(source=mail, job_name=f"BCK-DEMO-{i}", status="completed", started_at=ora,
+                                           dedup_hash=f"syn-{i}", payload={"vendor": "synology"})
+        _giro("veeam", {"sessioni_lette": 0})
+        self.assertIsNone(ls.veeam_confronto())  # Synology non conta
+        for i in range(25):
+            BackupJobRecord.objects.create(source=mail, job_name="Replication DEMO", status="completed", started_at=ora,
+                                           dedup_hash=f"vee-{i}", payload={"vendor": "veeam"})
+        self.assertEqual(ls.veeam_confronto()["da_mail"], 25)
+        self.assertNotEqual(api.pk, mail.pk)

@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### SOC: job di backup fermi + confronto Veeam solo con i report Veeam
+
+- `security/services/backup_center.py`: `job_fermo` (almeno 3 esecuzioni in 30 giorni, ferma da più del doppio dell'intervallo abituale e della soglia dei backup; esclusi «(Retry N)», job una tantum ed eventi senza oggetti protetti), riga «Job fermo» in Da controllare e `kpi.jobs_fermi`; `proactive_alerts.py`: avviso «[SOC] Job di backup fermo» (`job_fermi`). I report per job di Veeam non elencano i server: un Veeam fermo dal 04/12/2026 non compariva da nessuna parte.
+- `letture_salute.veeam_confronto`: conta solo i report con vendor Veeam (nella casella arrivano anche quelli Synology).
+- Guida `15_BACKUP_VPN_KPI_ASSET.md`, Centro guide. Test `test_backup_job_fermi.py`, `test_letture_salute.py`.
+
 ### Anomalie: una mail sola per le anomalie affidate alla stessa persona (16/12/2026)
 - «Cambia incaricato» e «Passa a» non mandano più una mail per ogni anomalia: la notifica nel portale resta immediata, la mail parte dopo 10 minuti senza nuove affidate, una per persona e OP con l'elenco (oggetto «OP X — N anomalie affidate a te»; con una sola resta «OP X — AN-… affidata a te»). Un'anomalia riaffidata ad altri o tornata di serie prima dell'invio non compare; invio fallito ritentato fino a 5 volte. Il messaggio dopo il cambio dice «mail tra 10 minuti».
 - File: `anomalie/incaricati.py` (`avvisa` in coda, `invia_affidate_in_attesa`, `MINUTI_ATTESA_MAIL`), `anomalie/quality_models.py` + `models.py` (`AnomaliaAffidataInAttesa`), `anomalie/migrations/0038_mail_affidate_in_attesa.py`, `anomalie/tasks.py` (chiamata nel task di ogni minuto `anomalie_pending_notifications`), `anomalie/passa_a.py`, `anomalie/incaricati_views.py`, `static/anomalie/js/src/gestione_anomalie.jsx` + bundle, test `anomalie/tests_affidate_mail.py`; guide `anomalie/guida.py`, Centro guide, `docs/moduli/anomalie.md`.

@@ -15,7 +15,9 @@ La pagina **Backup** legge i report dei backup già arrivati (Synology Active Ba
 
 ### Da controllare
 
-L'elenco delle cose da sistemare: job attesi mancanti, PC con l'ultimo backup fallito, PC senza un backup riuscito recente. Se è vuoto, tutti i PC hanno un backup riuscito recente.
+L'elenco delle cose da sistemare: job attesi mancanti, **job fermi**, PC con l'ultimo backup fallito, PC senza un backup riuscito recente. Se è vuoto, tutti i PC hanno un backup riuscito recente e tutti i job girano.
+
+**Job fermo**: un job che girava con regolarità (almeno 3 esecuzioni negli ultimi 30 giorni) e non gira da più del doppio del suo intervallo abituale, e comunque da più dei giorni impostati in Impostazioni per i backup. Esempio: «Job «Replication ERP»: nessuna esecuzione da 12 giorni · di solito ogni 12 ore». Vale per i job i cui report non elencano i PC (i report per job di Veeam): per gli altri c'è già il controllo per PC. Non contano i tentativi «(Retry N)», i job una tantum e i messaggi senza oggetti protetti (eventi di connessione, riepiloghi). Con gli avvisi dei backup accesi parte anche un avviso «[SOC] Job di backup fermo», una volta per job e ultima esecuzione.
 
 ### Per PC e server
 

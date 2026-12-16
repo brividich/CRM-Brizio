@@ -133,7 +133,26 @@ def check_backups(now=None):
         # Lo stato include l'ultimo riuscito: dopo un nuovo backup riuscito l'avviso può ripartire.
         dedup = make_hash("backup", row["name"].casefold(), item["reason"], row["last_ok"].isoformat() if row["last_ok"] else "", row["last_at"].isoformat() if item["reason"] == "failed" else "")
         sent += _send(channels, event_kind=EVENT_BACKUP, severity=Severity.HIGH, dedup_hash=dedup, subject=subject, body=body)
+    for job in job_fermi(now):
+        body = "\n".join([
+            f"Il job non gira da {job['giorni_fermo']} giorni (di solito ogni {job['ritmo']}).",
+            f"Job             : {job['name']}",
+            f"Ultima esecuzione: {timezone.localtime(job['last_at']):%d/%m/%Y %H:%M} ({job['last_label']})",
+            "Controlla la console di backup: servizio fermo, job disattivato o report che non arrivano più.",
+            "",
+            _link("/soc/backup/"),
+        ])
+        dedup = make_hash("backup_job_fermo", job["name"].casefold(), job["last_at"].isoformat())
+        sent += _send(channels, event_kind=EVENT_BACKUP, severity=Severity.HIGH, dedup_hash=dedup,
+                      subject=f"[SOC] Job di backup fermo: {job['name']}", body=body)
     return sent
+
+
+def job_fermi(now=None):
+    """Job senza dispositivi nel report che non girano più (vedi ``backup_center.job_fermo``)."""
+    from security.services.backup_center import overview
+
+    return [r for r in overview(30, now)["jobs"] if r["fermo"] and not r["devices"]]
 
 
 # --- Report periodico ---------------------------------------------------------------------
