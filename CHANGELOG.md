@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### SOC: Da correggere › Per aggiornamento (piano aggiornamenti)
+
+- Nuovo `security/services/piano_aggiornamenti.py`: una riga per programma (raggruppato come nel Catalogo; Windows per edizione) con cosa fare (versione che corregge dai range NVD del CPE del programma che contengono la versione installata, Windows Update + KB di Defender), PC, CVE/KEV/oltre il termine e alert CVE aperti collegati; CVE degli alert senza programma nell'inventario prese da Defender; quanti aggiornamenti chiudono l'80% degli alert. Cache 5 minuti, nuovo tentativo sui deadlock col ricalcolo CVE.
+- `views_riordino.da_correggere` (`?per=aggiornamento`, CSV), template `da_correggere_piano.html`, interruttore `partials/da_correggere_viste.html` anche nella vista per PC; dalla riga «Riverifica gli alert» e «Apri un caso» (azioni in blocco esistenti). `security.css`.
+- Guida `13_LAVORO_QUOTIDIANO.md` (Piano aggiornamenti), Centro guide. Test `test_piano_aggiornamenti.py`.
+
 ### Pacchetto: git trovato anche con PATH vecchio (16/12/2026)
 - `pacchetto.ps1`: se `git` non è nel PATH della finestra (aperta prima di un aggiornamento di Git o con ambiente ridotto), lo cerca in `Program Files\Git\cmd` (anche x86 e installazione utente) e lo aggiunge al PATH del processo, così vale anche per `package-release.ps1`; avviso giallo, e se git non c'è proprio si ferma con un messaggio chiaro invece di «'git' non è riconosciuto».
 

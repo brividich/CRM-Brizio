@@ -1,0 +1,5 @@
+{# Da correggere: le due viste (per PC / per aggiornamento). attiva = "pc" | "aggiornamento" #}
+<nav class="sec-viste" aria-label="Come vedere cosa correggere">
+  <a href="{% url 'security:da_correggere' %}"{% if attiva == "pc" %} class="is-active" aria-current="page"{% endif %}>Per PC<small>quali macchine sono indietro</small></a>
+  <a href="{% url 'security:da_correggere' %}?per=aggiornamento"{% if attiva == "aggiornamento" %} class="is-active" aria-current="page"{% endif %}>Per aggiornamento<small>quale gesto chiude più alert</small></a>
+</nav>

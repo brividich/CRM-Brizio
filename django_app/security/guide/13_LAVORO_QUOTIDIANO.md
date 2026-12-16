@@ -117,6 +117,19 @@ Una volta l'ora il SOC fa la riverifica da solo sugli alert delle mail di Defend
 
 Falso allarme, Normale, Doppione, PC spento, Rischio accettato e Silenzia contano per la **soppressione appresa**: dopo tre volte lo stesso alert non viene più aperto. Vedi il capitolo [Automatismi e vulnerabilità](/soc/docs/12-automatismi-e-vulnerabilita/#soppressione-appresa). Le differenze tra gli stati sono spiegate in [Ciclo di vita degli alert](/soc/docs/07-alert-lifecycle/).
 
+## Piano aggiornamenti
+
+**Dispositivi › Esposizione › Da correggere › Per aggiornamento** mette in fila i gesti, non le CVE: una riga per programma da aggiornare, dal gesto che chiude più alert. In alto: quanti alert CVE sono aperti e **quanti aggiornamenti, presi dall'alto, ne chiudono 8 su 10**.
+
+Ogni riga dice:
+
+- **Cosa fare**: «Aggiorna alla versione X o successiva» (la versione da cui l'NVD dice corrette le CVE *di quel programma*, solo i range che contengono la versione installata), «Installa gli aggiornamenti di Windows (Windows Update) e riavvia» per Windows (con i KB che indica Defender, se li indica) oppure «Aggiorna all'ultima versione» quando l'NVD non lo dice;
+- **PC**, **CVE** (con quante sfruttate, KEV, e quante oltre il termine) e **alert** aperti che seguono quelle CVE, con la percentuale cumulata («78% con i precedenti»).
+
+Aprendo la riga: i PC con la versione installata (prima quelli oltre il termine), le CVE e due pulsanti: **Riverifica gli alert** (hai già aggiornato? rifà il controllo e chiude quelli rientrati) e **Apri un caso** (un caso con quegli alert, assegnato a te, per seguire il lavoro o passarlo a un collega). **Scarica CSV** dà il piano intero; **Ricalcola** lo rifà subito (altrimenti resta valido 5 minuti).
+
+Le fonti sono le stesse della vista «Per PC»: le CVE con esito «Impatta» dell'inventario (senza rischio accettato), raggruppate come nel Catalogo software, e, per le CVE degli alert che l'inventario non collega a un programma (le mail di Defender), il programma che indica Defender. Windows è una riga per edizione (Windows 11, Windows Server 2019…). Un alert che riguarda due programmi (es. una CVE di Chromium su Chrome e Edge) si chiude quando sono aggiornati tutti e due.
+
 ## Proposte di chiusura dell'AI
 
 **Segnalazioni › Proposte AI** è il punto da cui smaltire gli alert aperti: sono raggruppati, e l'AI locale lavora sui gruppi. In testa conta gli alert **da decidere**: gli aperti senza i rimandati e i silenziati, che hanno già una decisione a tempo; per questo il numero può essere più basso degli alert aperti di Segnalazioni.
