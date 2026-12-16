@@ -144,6 +144,17 @@ class PagineTests(ArchivioBase):
         self.assertEqual((vuoto["report"], vuoto["totale"]), ([], 0))
         self.assertEqual(self.client.get(reverse("produzione:api_quote"), {"pn": "PN-ALFA-1"}).status_code, 400)
 
+    def test_api_quote_compressa_se_il_browser_la_accetta(self):
+        import gzip
+        import json
+
+        q = {"pn": "PN-ALFA-1", "prog": "PRG_PROVA"}
+        chiaro = self.client.get(reverse("produzione:api_quote"), q)
+        self.assertFalse(chiaro.has_header("Content-Encoding"))
+        r = self.client.get(reverse("produzione:api_quote"), q, HTTP_ACCEPT_ENCODING="gzip, deflate")
+        self.assertEqual(r["Content-Encoding"], "gzip")
+        self.assertEqual(json.loads(gzip.decompress(r.content)), chiaro.json())
+
     def test_api_quote_json_anche_per_chi_non_e_entrato(self):
         self.client.logout()
         r = self.client.get(reverse("produzione:api_quote"), {"pn": "PN-ALFA-1", "prog": "PRG_PROVA"})

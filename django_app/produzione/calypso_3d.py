@@ -32,8 +32,9 @@ TOLL_PUNTO = 0.5                # mm: punto sulla superficie
 TOLL_MEZZO = 0.05               # mm: differenza ammessa fra le due distanze di un piano di mezzo
 MAX_ASSE = 150                  # mm: raggio massimo di un cilindro cercato attorno a una retta
 MAX_MEZZO = 150                 # mm: oltre, la faccia opposta non conta
-VERSIONE = 4                    # cambia la chiave della cache quando cambia la lettura
+VERSIONE = 5                    # cambia la chiave della cache quando cambia la lettura
 _NOME = re.compile(r"#\('(.+?)' ' ->'\s*$")
+_IDENT = re.compile(r"#identifier: '([^']*)'?")
 
 
 def chiave_nome(nome: str) -> str:
@@ -156,6 +157,47 @@ def _posizione(L: list[str], j: int, fine: int):
     return (v if None not in v else None), (n if None not in n else None)
 
 
+def _vettore(L: list[str], j: int):
+    v = []
+    for k in range(j, min(j + 12, len(L))):
+        m = re.match(r"#([xyz]): (\S+)", L[k])
+        if m:
+            v.append(_num(m.group(2)))
+        if len(v) == 3:
+            return v
+    return None
+
+
+def _posizione_pcs(L: list[str], j: int, fine: int):
+    """Geometria in un sistema di coordinate proprio (``#OMDefinePCS``, es. «ROT. -15°»): il punto nel sistema del
+    pezzo è quello che CALYPSO tiene in ``#cache:`` (``localPCS``, ``vector``); la normale è scritta nel sistema
+    proprio, quindi si provano quella e le due letture della matrice della cache: la verifica sul modello sceglie."""
+    import numpy as np
+
+    def dopo(riga, da):
+        for i in range(da, min(j + 400, fine)):
+            if _NOME.match(L[i]):          # geometria successiva: questa non ha la cache
+                return None
+            if L[i] == riga:
+                return i
+        return None
+
+    k = {"v": dopo("#vector:", j)}
+    k["nv"] = dopo("#normVector:", k["v"]) if k["v"] else None
+    k["c"] = dopo("#cache:", k["nv"]) if k["nv"] else None
+    k["m"] = dopo("#matrix:", k["c"]) if k["c"] else None
+    k["pv"] = dopo("#vector:", k["m"]) if k["m"] else None
+    if k["pv"] is None:
+        return None, None, []
+    righe = [r.split()[1:] for r in L[k["m"]:k["pv"]] if r.startswith("#Array ") and len(r.split()) == 4]
+    p, n = _vettore(L, k["pv"]), _vettore(L, k["nv"])
+    if p is None or n is None or len(righe) != 3:
+        return None, None, []
+    R = np.array([[_num(x) for x in r] for r in righe])
+    alt = [[float(x) for x in R @ n], [float(x) for x in R.T @ n]]
+    return p, n, alt
+
+
 def _indice(L: list[str], riga: str) -> int | None:
     return next((i for i, r in enumerate(L) if r == riga), None)
 
@@ -174,7 +216,7 @@ def caratteristiche(L: list[str]) -> list[dict]:
             out.append(cur)
             continue
         if cur is not None:
-            m = re.match(r"#identifier: '(.+?)'", L[k])
+            m = _IDENT.match(L[k])
             if m and L[k - 1].startswith("#OMCfElement") and m.group(1) not in cur["elem"]:
                 cur["elem"].append(m.group(1))
     return out
@@ -187,16 +229,19 @@ def _blocchi_geo(L: list[str], a: int, b: int, cad: dict) -> None:
         m = _NOME.match(L[i])
         if m and i + 2 < b and re.match(r"#OMGeo\w+", L[i + 2]):
             tipo = L[i + 2].split()[0][6:]                    # Plane, Cylinder, Circle, Line3d, Point, 2Planes…
-            j, v, n, r = i + 3, None, None, None
+            j, v, n, r, alt = i + 3, None, None, None, []
             while j < b and not _NOME.match(L[j]) and j - i < 3000:
                 if L[j] == "#location:" and v is None:
-                    v, n = _posizione(L, j, b)
+                    if "#OMDefinePCS" in L[j + 1:j + 8]:
+                        v, n, alt = _posizione_pcs(L, j, b)
+                    else:
+                        v, n = _posizione(L, j, b)
                 mm = re.match(r"#radius: (\S+)", L[j])
                 if mm and r is None:
                     r = _num(mm.group(1))
                 j += 1
             if v and m.group(1) not in cad:
-                cad[m.group(1)] = {"p": v, "n": n, "r": r, "tipo": tipo}
+                cad[m.group(1)] = {"p": v, "n": n, "r": r, "tipo": tipo, **({"na": alt} if alt else {})}
             i = j
             continue
         i += 1
@@ -213,8 +258,8 @@ def geometrie_cad(L: list[str]) -> dict:
     rif, cur = {}, None
     for i in range(g1 or 0, len(L)):
         if L[i].startswith("#OMMGeometry"):
-            cur = next((re.match(r"#identifier: '(.+?)'", L[j]).group(1) for j in range(i, min(i + 4, len(L)))
-                        if L[j].startswith("#identifier:")), cur)
+            # anche i nomi spezzati su due righe (es. «CLOSED_SHELL\n#128»): prima facevano fallire tutto il programma
+            cur = next((m.group(1) for j in range(i, min(i + 4, len(L))) if (m := _IDENT.match(L[j]))), cur)
         m = re.match(r"#referencedGeometry: '(.+?)'", L[i])
         if m and cur and cur not in rif and m.group(1) in cad:
             rif[cur] = cad[m.group(1)]
@@ -360,7 +405,9 @@ class _Modello:
         per almeno mezzo giro, in settori da 10°, a ±40 mm dal punto lungo l'asse."""
         np = self.np
         a = np.array(direzione, float)
-        a /= np.linalg.norm(a) or 1
+        if not np.linalg.norm(a) > 1e-9:
+            return None
+        a /= np.linalg.norm(a)
         p = np.array(p, float)
         vic = self.gT.vicini(p, float(np.hypot(40, MAX_ASSE)))
         m = vic[np.abs(self.n[vic] @ a) < 0.05]
@@ -427,8 +474,18 @@ class _Modello:
         return (dd[i], q[i], n[i]) if dd[i] <= dmin else (dmin, vj, None)
 
     def verifica(self, g, t):
-        """Posizione verificata di una geometria (punto, normale, raggio, asse) traslata di t, oppure None."""
+        """Posizione verificata di una geometria (punto, normale, raggio, asse) traslata di t, oppure None. Con un
+        sistema di coordinate proprio si provano anche le normali alternative (``na``)."""
+        for n in [g.get("n")] + list(g.get("na") or []):
+            ris = self._verifica(dict(g, n=n), t)
+            if ris is not None:
+                return ris
+        return None
+
+    def _verifica(self, g, t):
         np = self.np
+        if g.get("n") is not None and not np.linalg.norm(np.array(g["n"], float)) > 1e-9:
+            g = dict(g, n=None)
         p = np.array(g["p"], float) + t
         tipo = g.get("tipo", "")
         if tipo.startswith("Line") and g.get("n"):
@@ -447,7 +504,17 @@ class _Modello:
         if g.get("r") and g.get("n"):
             c = self.foro(p, g["n"], g["r"])
             if c is None:
-                return None
+                # stesso asse, diametro diverso (boccola, filetto, lamatura, modello con il preforo): la posizione è
+                # certa perché l'asse del programma è proprio l'asse di un cilindro del modello
+                ris = self.asse(p, g["n"])
+                if ris is None:
+                    return None
+                c, rm = ris
+                _d, q, nr = self.vicino(c)
+                return {"p": [round(float(x), 2) for x in q], "c": [round(float(x), 2) for x in c],
+                        "n": [round(float(x), 4) for x in (nr if nr is not None else g["n"])],
+                        "asse": [round(float(x), 4) for x in g["n"]], "r": round(float(rm), 3),
+                        "rp": round(float(g["r"]), 3), "come": "coassiale"}
             _d, q, nr = self.vicino(c)
             return {"p": [round(float(x), 2) for x in q], "c": [round(float(x), 2) for x in c],
                     "n": [round(float(x), 4) for x in (nr if nr is not None else g["n"])],
@@ -725,8 +792,10 @@ def _calcola(percorso: str, T=None) -> dict:
 
     for c in car:
         el = [x for x in c["elem"] if x in pos]
-        # prima fori, facce e punti; assi e piani di mezzo solo se l'elemento non ha altro (spesso sono riferimenti)
-        e = scegli(c, [x for x in el if pos[x]["come"] not in ("asse", "mezzo")]) or scegli(c, el)
+        # prima fori, facce e punti; assi, piani di mezzo e fori coassiali di diametro diverso solo se l'elemento
+        # non ha altro (spesso sono riferimenti)
+        e = (scegli(c, [x for x in el if pos[x]["come"] not in ("asse", "mezzo", "coassiale")])
+             or scegli(c, [x for x in el if pos[x]["come"] != "coassiale"]) or scegli(c, el))
         out.append({"nome": c["nome"], "chiave": chiave_nome(c["nome"]), "elemento": e, "pos": pos.get(e),
                     "motivo": "" if e else motivo(c["elem"])})
     mn, mx = T.reshape(-1, 3).min(0), T.reshape(-1, 3).max(0)

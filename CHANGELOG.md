@@ -9,6 +9,13 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Produzione › Analisi quote › 3D: più quote sul modello, tendenza, scorri pezzi, misura, link alla vista; dati compressi
+
+- `produzione/calypso_3d.py`: copertura dal 76% all'81% su 110 programmi veri, posizioni già mostrate invariate. Nomi CALYPSO su due righe non fanno più fallire il programma; fori coassiali di diametro diverso (boccola, filetto, lamatura) posizionati sull'asse con i due diametri; geometrie in un sistema di coordinate proprio lette dalla cache CALYPSO e verificate sul modello; `VERSIONE` 5.
+- `static/produzione/js/aq_modello3d.js`, `analisi_quote.js`, `css/aq_disegno.css`: «Colori: tendenza fra i pezzi» (deriva degli ultimi 20), ◀ ▶ e «Scorri» sui pezzi, «Misura» fra due punti o due ballon, «Link» alla vista (parametro `v3d`), vista WebGL non più ricreata a ogni clic; statici `v=20261216f`.
+- `produzione/views.py`: `api_quote` e `api_quote_candidati` compresse con gzip (IIS non comprime le risposte dinamiche: 4,0 → 0,6 MB su 100.000 misure); `v3d` nello stato della pagina. `report_cmm_indice.dati_programma`: ciclo più leggero, risultato identico.
+- Test: `tests_modello3d` (coassiale, sistema proprio, nome su due righe, priorità), `tests_report_cmm` (gzip). Guide (`produzione/guida.py`, Centro guide) e `docs/moduli/produzione.md`.
+
 ### SOC: Backup › Server (server senza backup) + Situazione › Da fare a mano + tabella macchine dei report Veeam
 
 - `security/parsers/veeam_backup_email_parser.py`: la tabella «Name Status …» si legge anche con le colonne allineate a spazi (prima solo tabulazioni: `objects` sempre vuoto e server Veeam assenti in «Per PC e server»); migrazione dati `security/0063_veeam_oggetti_dai_report` rilegge i report già arrivati.

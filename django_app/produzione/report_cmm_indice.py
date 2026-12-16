@@ -654,12 +654,38 @@ def dati_programma(pn: str, prog: str, da: date | None = None, a: date | None = 
             misure = misure.filter(report__data__lte=a)
         colonne = ("report_id", "chiave", "nominale", "nome", "sezione", "tipo", "indice", "misurato", "tol_sup",
                    "tol_inf", "fuori", "fuori_di", "da_verificare")
+        # ciclo principale senza chiamate per riga (100.000 misure: da ~0,9 a ~0,4 s): id della quota calcolato una
+        # volta per chiave e nominale, nome/sezione/tipo/ordine presi dall'ultima riga come prima (q.update a ogni riga)
+        ids: dict = {}
+        ultimo: dict = {}
+        tolleranze: dict = {}
+        get_ri = indice.get
+
+        def rnd(v):
+            return None if v is None else round(v if type(v) is float else float(v), 6)
+
         for rid, chiave, nom, nome, sezione, tipo, ind, x, ts, ti, fuori, fdi, dv in misure.values_list(*colonne).order_by(
                 "report__data", "report_id", "indice"):
-            qid = id_quota(chiave, nom)
+            qid = ids.get((chiave, nom))
+            if qid is None:
+                qid = ids[(chiave, nom)] = id_quota(chiave, nom)
             if qid in origini_stesso_prog:
                 continue          # arriva con l'alias, sotto la destinazione
-            aggiungi(qid, rid, nome, sezione, tipo, ind, x, ts, ti, fuori, fdi, dv, nom)
+            ri = get_ri(rid)
+            if ri is None:
+                continue
+            lista = valori.get(qid)
+            if lista is None:
+                quote[qid] = {"id": qid, "nominale": round(nom, 6), "unite": []}
+                lista = valori[qid] = []
+            ultimo[qid] = (nome, sezione, tipo, ind)
+            t = tolleranze.get((ts, ti))           # le tolleranze si ripetono: arrotondate una volta
+            if t is None:
+                t = tolleranze[(ts, ti)] = (rnd(ts), rnd(ti))
+            lista.append([ri, round(x, 6) if type(x) is float else rnd(x), t[0], t[1], 1 if fuori else 0,
+                          None if fdi is None else rnd(fdi), 1 if dv else 0])
+        for qid, (nome, sezione, tipo, ind) in ultimo.items():
+            quote[qid].update(nome=nome, sezione=sezione, tipo=tipo, ordine=ind)
         for al, m in misure_alias:
             dest_chiave, dest_nom = _split_quota(al.quota_destinazione)
             for rid, chiave, nom, nome, sezione, tipo, ind, x, ts, ti, fuori, fdi, dv in m.values_list(*colonne):
