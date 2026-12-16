@@ -3,9 +3,12 @@
    WebGL senza librerie. Chiamata da analisi_quote.js: window.AQModello3D(pane, ctx). */
 (function () {
   'use strict';
-  const COL = { ok: '#15803d', warn: '#b45309', crit: '#b91c1c', muto: '#2563eb' };
+  const COL = { ok: '#15803d', warn: '#b45309', crit: '#b91c1c', muto: '#2563eb', nd: '#94a3b8' };
   const ETI = { ok: 'Capace', warn: 'Al limite', crit: 'Non capace o fuori', muto: 'Pochi dati' };
-  const RANK = { crit: 3, warn: 2, muto: 1, ok: 0 };
+  // «Colori: pezzo»: il valore di quel S/N in % della tolleranza (come la scheda Pezzo)
+  const ETI_PEZZO = { ok: 'Dentro', warn: 'Oltre l\u201980% della tolleranza', crit: 'Fuori', nd: 'Non misurata' };
+  const SOGLIA_PEZZO = 0.8;
+  const RANK = { crit: 3, warn: 2, muto: 1, ok: 0, nd: -1 };
   const chiave = s => String(s || '').replace(/#/g, ' ').replace(/\s+/g, ' ').trim().toUpperCase();
   const NUM = /^\s*0*(\d{1,4})([A-Z]?)(?=[,._ ]|$)/;
   const numeroDi = s => { const m = NUM.exec(String(s || '').toUpperCase()); return m ? m[1] + m[2] : ''; };
@@ -16,6 +19,8 @@
   let sel = null;
   let cercato = '', iTrov = -1, rifocus = false, trasparente = false;
   const nascosti = new Set();       // stati (colori) nascosti dalla legenda
+  let colori = 'cpk';               // 'cpk' = stato della quota; 'pezzo' = valore del S/N scelto
+  const taglio = { asse: '', t: 0.5, inv: false };   // piano di taglio: asse x/y/z, posizione 0-1 nell'ingombro
   const COME = {
     foro: p => `Foro Ø ${(p.r * 2).toFixed(2).replace('.', ',')} mm sul modello.`,
     asse: p => `Asse di un cilindro Ø ${(p.r * 2).toFixed(2).replace('.', ',')} mm del modello.`,
@@ -76,9 +81,19 @@
       const g = gruppi.get(o.c.elemento) || gruppi.set(o.c.elemento, { id: o.c.elemento, pos: o.c.pos, xs: [] }).get(o.c.elemento);
       g.xs.push(o.x);
     });
+    const pezzi = ctx.pezzi || [];
+    const pezzo = colori === 'pezzo' ? (pezzi.find(p => p.id === ctx.snScelto) || pezzi[0] || null) : null;
+    const valoreDi = x => (pezzo ? x.pts.find(p => p.ri === pezzo.ri) : x.pts[x.pts.length - 1]);
+    const statoQ = x => {
+      if (!pezzo) return (ctx.statoCpk(x.s) || { c: 'muto' }).c;
+      const v = valoreDi(x);
+      if (!v || v.u === null || v.u === undefined) return v && v.f ? 'crit' : 'nd';
+      return v.f || Math.abs(v.u) > 1 ? 'crit' : Math.abs(v.u) > SOGLIA_PEZZO ? 'warn' : 'ok';
+    };
+    const etichette = pezzo ? ETI_PEZZO : ETI;
     const segni = [...gruppi.values()].map(g => {
-      const stati = g.xs.map(x => (ctx.statoCpk(x.s) || { c: 'muto' }).c);
-      const c = stati.reduce((a, b) => RANK[b] > RANK[a] ? b : a, 'ok');
+      const stati = g.xs.map(statoQ);
+      const c = stati.reduce((a, b) => RANK[b] > RANK[a] ? b : a, stati[0]);
       const nums = [...new Set(g.xs.map(x => numeroDi(x.q.nome)).filter(Boolean))];
       return Object.assign(g, { c, etichetta: nums.length ? nums.slice(0, 2).join(' ') + (nums.length > 2 ? '…' : '') : '•' });
     });
@@ -118,19 +133,38 @@
         el('button', { type: 'button', class: 'aq-chip', 'aria-pressed': trasparente ? 'true' : 'false', text: 'Trasparente', title: 'Pezzo semitrasparente: si vedono i segni dietro o dentro',
           onclick: e => { trasparente = !trasparente; e.currentTarget.setAttribute('aria-pressed', trasparente ? 'true' : 'false'); if (vista) vista.trasparenza(trasparente); } })));
     const box = el('div', { class: 'm3d-box' });
+    const scegliPezzo = el('select', { class: 'm3d-sel', 'aria-label': 'Colori dei segni', title: 'Colori dei segni: stato della quota (Cpk) o valore di un pezzo',
+      onchange: e => { const v = e.target.value; if (v === 'cpk') colori = 'cpk'; else { colori = 'pezzo'; ctx.snScelto = +v; if (ctx.scegliSn) ctx.scegliSn(+v); } ridisegna(); } },
+      el('option', { value: 'cpk', text: 'Colori: stato della quota (Cpk)', selected: !pezzo }),
+      ...pezzi.map(p => el('option', { value: String(p.id), selected: !!pezzo && p.id === pezzo.id, text: `Colori: pezzo ${p.sn}${p.op ? ` · ${p.op}` : ''} · ${p.data}${p.fuori ? ` · ${p.fuori} fuori` : ''}` })));
+    const cursore = el('input', { type: 'range', class: 'm3d-cursore', min: '0', max: '1000', value: String(Math.round(taglio.t * 1000)), 'aria-label': 'Posizione del taglio', hidden: !taglio.asse,
+      oninput: e => { taglio.t = +e.target.value / 1000; if (vista) vista.taglia(taglio); } });
+    const barra = el('div', { class: 'm3d-barra' },
+      pezzi.length ? scegliPezzo : null,
+      el('span', { class: 'm3d-et', text: 'Taglio' }),
+      ...[['No', ''], ['X', 'x'], ['Y', 'y'], ['Z', 'z']].map(([t, a]) => el('button', { type: 'button', class: 'aq-chip', 'aria-pressed': taglio.asse === a ? 'true' : 'false', text: t,
+        title: a ? `Taglia il pezzo con un piano perpendicolare a ${t}: si vedono fori e facce interne` : 'Nessun taglio',
+        onclick: () => { taglio.asse = a; ridisegna(); } })),
+      cursore,
+      taglio.asse ? el('button', { type: 'button', class: 'aq-chip', 'aria-pressed': taglio.inv ? 'true' : 'false', text: 'Inverti', title: 'Tiene l\u2019altra metà del pezzo',
+        onclick: e => { taglio.inv = !taglio.inv; e.currentTarget.setAttribute('aria-pressed', taglio.inv ? 'true' : 'false'); if (vista) vista.taglia(taglio); } }) : null,
+      el('span', { class: 'prot-spazio m3d-spazio' }),
+      el('button', { type: 'button', class: 'aq-chip', text: 'Immagine', title: 'Scarica la vista attuale con i ballon (PNG)',
+        onclick: () => vista && vista.immagine(`3D ${pn} · ${D.programma} · ${pezzo ? `pezzo ${pezzo.sn} · ${pezzo.data}` : 'stato delle quote (Cpk)'}${ctx.filtroEt ? ` · filtro: ${ctx.filtroEt}` : ''} · ${new Date().toLocaleString('it-IT')}`,
+          `3D_${pn}_${D.programma}${pezzo ? `_${pezzo.sn}` : ''}.png`.replace(/[^\w.\-]+/g, '_')) }));
     const conta = c => segni.filter(s => s.c === c).length;
-    const leg = el('div', { class: 'aq-legenda' }, ...Object.keys(ETI).map(c => el('button', {
+    const leg = el('div', { class: 'aq-legenda' }, ...Object.keys(etichette).map(c => el('button', {
       type: 'button', class: 'm3d-stato', 'aria-pressed': nascosti.has(c) ? 'false' : 'true', title: nascosti.has(c) ? 'Mostra questi segni' : 'Nascondi questi segni',
       onclick: () => { if (nascosti.has(c)) nascosti.delete(c); else nascosti.add(c); ridisegna(); },
-    }, el('i', { class: 'aqd-pal', style: `border-color:${COL[c]};background:${COL[c]}44` }), `${ETI[c]} (${conta(c)})`)),
+    }, el('i', { class: 'aqd-pal', style: `border-color:${COL[c]};background:${COL[c]}44` }), `${etichette[c]} (${conta(c)})`)),
       el('span', { class: 'aqd-msg', text: 'Clic su uno stato = nascondi/mostra. «+N» = segni vicini raggruppati: clic per avvicinarsi. Trascina = ruota, Maiusc+trascina o tasto destro = sposta, rotella = zoom.' }));
     const g = sel && gruppi.get(sel);
     const scheda = g ? el('div', { class: 'aq-card aqd-scheda' },
       el('div', { class: 'aq-card-head' }, el('h3', { text: `Elemento ${g.id}` }), el('button', { type: 'button', class: 'aq-chip', text: 'Chiudi', onclick: () => { sel = null; ridisegna(); } })),
-      el('ul', { class: 'aqd-quote m3d-valori' }, g.xs.map(x => { const st = ctx.statoCpk(x.s) || { c: 'muto', t: 'Pochi dati' };
-        const u = x.pts[x.pts.length - 1], fmt = v => (ctx.num ? ctx.num(v, 3) : String(v));
+      el('ul', { class: 'aqd-quote m3d-valori' }, g.xs.map(x => { const st = pezzo ? { c: statoQ(x), t: ETI_PEZZO[statoQ(x)] } : (ctx.statoCpk(x.s) || { c: 'muto', t: 'Pochi dati' });
+        const u = valoreDi(x), fmt = v => (ctx.num ? ctx.num(v, 3) : String(v));
         return el('li', {}, el('span', { class: `aq-stato is-${st.c}`, text: st.t }), el('a', { href: '#', text: x.q.nome, onclick: e => { e.preventDefault(); ctx.apriQuota(x.q.id); } }),
-          u ? el('span', { class: 'm3d-val' + (u.f ? ' is-fuori' : ''), title: `Ultimo valore (${x.pts.length} misure). Nominale ${fmt(x.q.nominale)}, tolleranza ${fmt(u.ti)} / +${fmt(u.ts)}`,
+          u ? el('span', { class: 'm3d-val' + (u.f ? ' is-fuori' : ''), title: `${pezzo ? `Valore del pezzo ${pezzo.sn}` : 'Ultimo valore'} (${x.pts.length} misure). Nominale ${fmt(x.q.nominale)}, tolleranza ${fmt(u.ti)} / +${fmt(u.ts)}`,
             text: `${fmt(u.x)}  (${fmt(u.lsl)} ÷ ${fmt(u.usl)})` }) : null,
           ctx.sparkline && x.pts.length > 1 ? ctx.sparkline(x) : null); })),
       el('p', { class: 'aqd-msg', text: (COME[g.pos.come] || COME[g.pos.r ? 'foro' : 'faccia'])(g.pos) })) : null;
@@ -140,12 +174,24 @@
       el('ul', { class: 'aqd-quote m3d-non' }, [...nonSul, ...senza].map(x => { const c = perChiave.get(chiave(x.q.nome));
         return el('li', {}, el('a', { href: '#', text: x.q.nome, onclick: e => { e.preventDefault(); ctx.apriQuota(x.q.id); } }),
           el('span', { class: 'aqd-msg', text: c ? (c.motivo || '') : 'Nel programma CALYPSO non c\u2019è una caratteristica con questo nome.' })); }))) : null;
-    const tela = el('div', { class: 'aq-card aqd-tela' }, testa, el('div', { class: 'm3d-sotto' }, esito, avvisoVai), box, leg, elenco);
-    pane.replaceChildren(avviso, el('div', { class: 'aqd-griglia' + (scheda ? ' con-scheda' : '') }, tela, scheda));
+    // elenco a lato: i segni sul modello dal più grave; passandoci sopra si accende il segno, clic = ci si va
+    const ordinati = mostrati.slice().sort((a, b) => RANK[b.c] - RANK[a.c] || (parseInt(a.etichetta, 10) || 1e9) - (parseInt(b.etichetta, 10) || 1e9));
+    const elencoLato = el('div', { class: 'aq-card m3d-elenco' },
+      el('div', { class: 'aq-card-head' }, el('h3', { text: `Sul modello (${ordinati.length})` })),
+      ordinati.length ? el('ul', { class: 'm3d-righe' }, ordinati.map(sg => el('li', {},
+        el('button', { type: 'button', class: 'm3d-riga' + (sel === sg.id ? ' is-sel' : ''), title: sg.xs.map(x => x.q.nome).join('\n'),
+          onmouseenter: () => vista && vista.accendi(sg.id), onmouseleave: () => vista && vista.accendi(null), onfocus: () => vista && vista.accendi(sg.id), onblur: () => vista && vista.accendi(null),
+          onclick: () => vista && vista.vai(sg) },
+          el('i', { class: 'aqd-pal', style: `border-color:${COL[sg.c]};background:${COL[sg.c]}44` }),
+          el('b', { text: sg.etichetta }),
+          el('span', { text: sg.xs.map(x => x.q.nome).slice(0, 2).join(' · ') + (sg.xs.length > 2 ? ` +${sg.xs.length - 2}` : '') }))))) :
+        el('p', { class: 'aqd-msg', text: 'Nessun segno con questi filtri.' }));
+    const tela = el('div', { class: 'aq-card aqd-tela' }, testa, barra, el('div', { class: 'm3d-sotto' }, esito, avvisoVai), box, leg, elenco);
+    pane.replaceChildren(avviso, el('div', { class: 'aqd-griglia con-scheda' }, tela, el('div', { class: 'm3d-lato' }, scheda, elencoLato)));
     let vista = null;
     requestAnimationFrame(() => {
       vista = crea(box, mesh[k], k, mostrati, {
-        colore: s => COL[s.c], selezionato: sel, trovati: new Set(trovati.map(s => s.id)), trasparente,
+        colore: s => COL[s.c], selezionato: sel, trovati: new Set(trovati.map(s => s.id)), trasparente, taglio, acceso: null,
         clic: s => { sel = sel === s.id ? null : s.id; ridisegna(); },
         scegli: s => { sel = s.id; rifocus = true; ridisegna(); },
       });
@@ -174,7 +220,7 @@
         for (let c = 0; c < 3; c++) { min[c] = Math.min(min[c], P[i + j + c]); max[c] = Math.max(max[c], P[i + j + c]); }
       }
     }
-    return { P, N, centro: min.map((v, c) => (v + max[c]) / 2), raggio: Math.hypot(max[0] - min[0], max[1] - min[1], max[2] - min[2]) / 2 || 1 };
+    return { P, N, min, max, centro: min.map((v, c) => (v + max[c]) / 2), raggio: Math.hypot(max[0] - min[0], max[1] - min[1], max[2] - min[2]) / 2 || 1 };
   }
   const mul = (a, b) => { const o = new Float32Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) { let s = 0; for (let k = 0; k < 4; k++) s += a[k * 4 + r] * b[c * 4 + k]; o[c * 4 + r] = s; } return o; };
   const prosp = (f, asp, n, l) => { const t = 1 / Math.tan(f / 2); return new Float32Array([t / asp, 0, 0, 0, 0, t, 0, 0, 0, 0, (l + n) / (n - l), -1, 0, 0, 2 * l * n / (n - l), 0]); };
@@ -194,17 +240,24 @@
     if (!gl) { box.textContent = 'WebGL non disponibile in questo browser.'; return null; }
     const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); return o; };
     const pr = gl.createProgram();
-    gl.attachShader(pr, sh(gl.VERTEX_SHADER, 'attribute vec3 p;attribute vec3 n;uniform mat4 m;uniform vec3 e;varying float l;void main(){gl_Position=m*vec4(p,1.0);vec3 v=normalize(e-p);l=abs(dot(n,v));}'));
-    gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, 'precision mediump float;varying float l;uniform float a;void main(){vec3 c=vec3(0.60,0.63,0.80);gl_FragColor=vec4(c*(0.35+0.65*l)+vec3(0.12)*pow(l,24.0),a);}'));
+    gl.attachShader(pr, sh(gl.VERTEX_SHADER, 'attribute vec3 p;attribute vec3 n;uniform mat4 m;uniform vec3 e;varying float l;varying vec3 w;void main(){gl_Position=m*vec4(p,1.0);vec3 v=normalize(e-p);l=abs(dot(n,v));w=p;}'));
+    gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, 'precision highp float;varying float l;varying vec3 w;uniform float a;uniform vec4 t;void main(){if(dot(vec4(w,1.0),t)>0.0)discard;vec3 c=vec3(0.60,0.63,0.80);gl_FragColor=vec4(c*(0.35+0.65*l)+vec3(0.12)*pow(l,24.0),a);}'));
     gl.linkProgram(pr);
     const prL = gl.createProgram();
-    gl.attachShader(prL, sh(gl.VERTEX_SHADER, 'attribute vec3 p;uniform mat4 m;void main(){gl_Position=m*vec4(p,1.0);gl_Position.z-=0.002*gl_Position.w;}'));
-    gl.attachShader(prL, sh(gl.FRAGMENT_SHADER, 'precision mediump float;uniform vec3 c;void main(){gl_FragColor=vec4(c,1.0);}'));
+    gl.attachShader(prL, sh(gl.VERTEX_SHADER, 'attribute vec3 p;uniform mat4 m;varying vec3 w;void main(){gl_Position=m*vec4(p,1.0);gl_Position.z-=0.002*gl_Position.w;w=p;}'));
+    gl.attachShader(prL, sh(gl.FRAGMENT_SHADER, 'precision highp float;uniform vec3 c;uniform vec4 t;varying vec3 w;void main(){if(dot(vec4(w,1.0),t)>0.0)discard;gl_FragColor=vec4(c,1.0);}'));
     gl.linkProgram(prL);
     const bP = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, bP); gl.bufferData(gl.ARRAY_BUFFER, G.P, gl.STATIC_DRAW);
     const bN = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, bN); gl.bufferData(gl.ARRAY_BUFFER, G.N, gl.STATIC_DRAW);
     const aP = gl.getAttribLocation(pr, 'p'), aN = gl.getAttribLocation(pr, 'n'), aL = gl.getAttribLocation(prL, 'p');
-    const uA = gl.getUniformLocation(pr, 'a');
+    const uA = gl.getUniformLocation(pr, 'a'), uT = gl.getUniformLocation(pr, 't'), uLT = gl.getUniformLocation(prL, 't');
+    // piano di taglio come (n, -d): si scarta ciò che sta dalla parte positiva
+    const piano = () => {
+      const a = { x: 0, y: 1, z: 2 }[op.taglio.asse];
+      if (a === undefined) return [0, 0, 0, -1];
+      const v = G.min[a] + op.taglio.t * (G.max[a] - G.min[a]), sg = op.taglio.inv ? -1 : 1, n = [0, 0, 0]; n[a] = sg;
+      return [...n, -sg * v];
+    };
     const uM = gl.getUniformLocation(pr, 'm'), uE = gl.getUniformLocation(pr, 'e'), uLM = gl.getUniformLocation(prL, 'm'), uLC = gl.getUniformLocation(prL, 'c');
     gl.enable(gl.DEPTH_TEST); gl.clearColor(1, 1, 1, 1);
     // anello attorno ai fori
@@ -239,12 +292,13 @@
       gl.useProgram(pr);
       gl.bindBuffer(gl.ARRAY_BUFFER, bP); gl.enableVertexAttribArray(aP); gl.vertexAttribPointer(aP, 3, gl.FLOAT, false, 0, 0);
       gl.bindBuffer(gl.ARRAY_BUFFER, bN); gl.enableVertexAttribArray(aN); gl.vertexAttribPointer(aN, 3, gl.FLOAT, false, 0, 0);
-      gl.uniformMatrix4fv(uM, false, M); gl.uniform3fv(uE, e); gl.uniform1f(uA, op.trasparente ? 0.35 : 1.0);
+      const T = piano();
+      gl.uniformMatrix4fv(uM, false, M); gl.uniform3fv(uE, e); gl.uniform4fv(uT, T); gl.uniform1f(uA, op.trasparente ? 0.35 : 1.0);
       if (op.trasparente) { gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); gl.depthMask(false); }
       gl.drawArrays(gl.TRIANGLES, 0, G.P.length / 3);
       gl.depthMask(true); gl.disable(gl.BLEND);
       gl.disableVertexAttribArray(aN);
-      gl.useProgram(prL); gl.uniformMatrix4fv(uLM, false, M);
+      gl.useProgram(prL); gl.uniformMatrix4fv(uLM, false, M); gl.uniform4fv(uLT, T);
       anelli.forEach(({ s, b }) => {
         const col = op.selezionato === s.id ? '#1d4ed8' : op.colore(s);
         gl.uniform3fv(uLC, [1, 3, 5].map(i => parseInt(col.slice(i, i + 2), 16) / 255));
@@ -255,14 +309,14 @@
         const { s, b } = o;
         const p = s.pos.c || s.pos.p, x = M[0] * p[0] + M[4] * p[1] + M[8] * p[2] + M[12], y = M[1] * p[0] + M[5] * p[1] + M[9] * p[2] + M[13], ww = M[3] * p[0] + M[7] * p[1] + M[11] * p[2] + M[15];
         o.gruppo = [];
-        if (ww <= 0) { b.hidden = true; return; }
+        if (ww <= 0 || T[0] * p[0] + T[1] * p[1] + T[2] * p[2] + T[3] > 0) { b.hidden = true; return; }   // dietro la camera o tagliato via
         const v = [e[0] - p[0], e[1] - p[1], e[2] - p[2]], lv = Math.hypot(...v), nr = s.pos.n || [0, 0, 0];
         o.x = (x / ww + 1) / 2 * w; o.y = (1 - y / ww) / 2 * h; o.d = lv;
         o.dietro = !op.trasparente && !s.pos.r && s.pos.come !== 'mezzo' && (nr[0] * v[0] + nr[1] * v[1] + nr[2] * v[2]) / lv < -0.15;
         vis.push(o);
       });
       // segni che si sovrappongono a video: uno solo (il più grave, poi il più vicino) con «+N»
-      const imp = o => (op.selezionato === o.s.id ? 100 : 0) + (op.trovati.has(o.s.id) ? 50 : 0) + (o.dietro ? 0 : 10) + RANK[o.s.c];
+      const imp = o => (op.acceso === o.s.id ? 200 : 0) + (op.selezionato === o.s.id ? 100 : 0) + (op.trovati.has(o.s.id) ? 50 : 0) + (o.dietro ? 0 : 10) + RANK[o.s.c];
       vis.sort((a, b) => imp(b) - imp(a) || a.d - b.d);
       const capi = [];
       vis.forEach(o => {
@@ -280,6 +334,7 @@
         b.style.borderColor = col; b.style.background = col + '33'; b.style.zIndex = String(Math.round(100000 - o.d));
         b.classList.toggle('is-sel', op.selezionato === s.id);
         b.classList.toggle('is-trovato', op.trovati.has(s.id));
+        b.classList.toggle('is-acceso', op.acceso === s.id);
         b.classList.toggle('is-gruppo', n > 1);
         b.classList.toggle('is-dietro', o.dietro && n === 1);
       });
@@ -302,6 +357,31 @@
     disegna();
     return {
       evidenzia(ids) { op.trovati = ids; requestAnimationFrame(disegna); },
+      taglia(t) { op.taglio = t; requestAnimationFrame(disegna); },
+      accendi(id) { op.acceso = id; requestAnimationFrame(disegna); },
+      immagine(titolo, nome) {
+        // la tela WebGL si legge subito dopo averla disegnata; i ballon (HTML) si ridisegnano sopra; striscia col titolo
+        disegna();
+        const dpr = window.devicePixelRatio || 1, H0 = Math.round(34 * dpr), out = document.createElement('canvas');
+        out.width = cv.width; out.height = cv.height + H0;
+        const c2 = out.getContext('2d');
+        c2.fillStyle = '#fff'; c2.fillRect(0, 0, out.width, out.height);
+        c2.drawImage(cv, 0, H0);
+        c2.fillStyle = '#0f172a'; c2.font = `600 ${13 * dpr}px system-ui, sans-serif`; c2.textBaseline = 'middle';
+        c2.fillText(titolo, 10 * dpr, H0 / 2, out.width - 20 * dpr);
+        c2.font = `600 ${11 * dpr}px system-ui, sans-serif`;
+        bottoni.forEach(({ b }) => {
+          if (b.hidden) return;
+          const x = parseFloat(b.style.left) * dpr, y = parseFloat(b.style.top) * dpr + H0, tw = c2.measureText(b.textContent).width, w = Math.max(22 * dpr, tw + 12 * dpr), h = 22 * dpr;
+          c2.globalAlpha = b.classList.contains('is-dietro') ? 0.4 : 1;
+          c2.beginPath(); c2.roundRect(x - w / 2, y - h / 2, w, h, h / 2);
+          c2.fillStyle = '#fff'; c2.fill(); c2.fillStyle = b.style.backgroundColor || '#fff'; c2.fill();
+          c2.lineWidth = 2 * dpr; c2.strokeStyle = b.style.borderColor; c2.stroke();
+          c2.fillStyle = '#0f172a'; c2.textAlign = 'center'; c2.fillText(b.textContent, x, y + 0.5 * dpr); c2.textAlign = 'left';
+        });
+        c2.globalAlpha = 1;
+        out.toBlob(bl => { if (!bl) return; const a = document.createElement('a'); a.href = URL.createObjectURL(bl); a.download = nome; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }, 'image/png');
+      },
       trasparenza(si) { op.trasparente = si; requestAnimationFrame(disegna); },
       vedi(v) {
         const [yaw, pitch] = { sopra: [0, 1.5], davanti: [0, 0], lato: [Math.PI / 2, 0] }[v];
