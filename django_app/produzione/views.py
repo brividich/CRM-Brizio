@@ -1181,6 +1181,32 @@ def api_modello3d_mesh(request):
     return risposta
 
 
+@login_required
+@require_GET
+def modello3d_segnala(request):
+    """«Segnala anomalia» dalla scheda di un elemento del 3D: apre l'apertura della segnalazione sull'OP del report
+    scelto con le quote dell'elemento già spuntate (``?op_id=…&quote=<report>:<indice>,…``, come Controllo
+    dimensionale). Senza OP nell'elenco degli ordini, porta al report."""
+    from .models import MisuraCMM
+
+    report = get_object_or_404(ReportCMM, pk=request.GET.get("report") if (request.GET.get("report") or "").isdigit() else 0)
+    indici = []
+    for qid in (request.GET.get("q") or "").split("~")[:50]:
+        chiave, nom = cmm._split_quota(qid)
+        i = (MisuraCMM.objects.filter(report=report, chiave=chiave, nominale__gte=nom - 5e-5, nominale__lte=nom + 5e-5)
+             .values_list("indice", flat=True).first())
+        if i is not None and i not in indici:
+            indici.append(i)
+    op = op_db.per_titolo(report.op) if report.op and op_db.disponibile() else None
+    if not op:
+        messages.warning(request, f"L'OP «{report.op or '—'}» del pezzo non è nell'elenco degli ordini: segnala dal report.")
+        return redirect("produzione:report_cmm", pk=report.pk)
+    q = {"op_id": op["id"]}
+    if indici:
+        q["quote"] = ",".join(f"{report.pk}:{i}" for i in indici)
+    return redirect(f"{reverse('apertura_segnalazione')}?{urlencode(q)}")
+
+
 @require_POST
 def api_modello3d_ricalcola(request):
     """Chi gestisce le quote CMM rifà il 3D di un P/N e programma (dopo una modifica al programma CALYPSO)."""

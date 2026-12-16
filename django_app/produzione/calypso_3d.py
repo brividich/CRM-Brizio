@@ -32,7 +32,7 @@ TOLL_PUNTO = 0.5                # mm: punto sulla superficie
 TOLL_MEZZO = 0.05               # mm: differenza ammessa fra le due distanze di un piano di mezzo
 MAX_ASSE = 150                  # mm: raggio massimo di un cilindro cercato attorno a una retta
 MAX_MEZZO = 150                 # mm: oltre, la faccia opposta non conta
-VERSIONE = 5                    # cambia la chiave della cache quando cambia la lettura
+VERSIONE = 6                    # cambia la chiave della cache quando cambia la lettura
 _NOME = re.compile(r"#\('(.+?)' ' ->'\s*$")
 _IDENT = re.compile(r"#identifier: '([^']*)'?")
 
@@ -538,6 +538,97 @@ class _Modello:
                 "come": "punto"}
 
 
+# ── elementi costruiti ──────────────────────────────────────────────────────────────────────────────────
+
+COSTRUZIONI = {"OMGeoIntersect": "intersezione", "OMGeoSym": "simmetria", "OMGeoPerp": "perpendicolare",
+               "OMGeoProjection": "proiezione"}
+
+
+def costruzioni(L: list[str]) -> dict:
+    """Elementi costruiti del programma: ``{elemento: (tipo, [elementi di partenza in ordine])}`` dal blocco
+    ``#technology:`` di ogni ``#OMMGeometry`` (solo i tipi di ``COSTRUZIONI``)."""
+    out, cur = {}, None
+    for i, r in enumerate(L):
+        if r.startswith("#OMMGeometry"):
+            m = _IDENT.match(L[i + 1]) if i + 1 < len(L) else None
+            cur = m.group(1) if m else None
+        elif r == "#technology:" and cur and cur not in out and i + 2 < len(L):
+            tipo = L[i + 2].split()[0][1:] if L[i + 2].startswith("#OMGeo") else ""
+            if tipo not in COSTRUZIONI:
+                continue
+            src = []
+            for j in range(i + 3, min(i + 800, len(L))):
+                if L[j].startswith("#OMMGeometry"):
+                    break
+                m = _IDENT.match(L[j])
+                if m and m.group(1) != cur and m.group(1) not in src:
+                    src.append(m.group(1))
+            out[cur] = (COSTRUZIONI[tipo], src)
+    return out
+
+
+def _linea(q):
+    return (q["c"], q["asse"]) if q.get("c") and q.get("asse") else None
+
+
+def _piano(q):
+    return (q["p"], q["n"]) if q.get("come") in ("faccia", "mezzo") and q.get("n") else None
+
+
+def _punto(q):
+    return q.get("c") or q.get("p")
+
+
+def costruito(tipo: str, q: list[dict]):
+    """Posizione esatta di un elemento costruito dalle posizioni verificate degli elementi di partenza, o None se
+    il calcolo non è esatto con quello che si sa (es. intersezione di due piani = una retta, non un punto)."""
+    import numpy as np
+
+    if len(q) < 2:
+        return None
+    a, b = q[0], q[1]
+    ris = n = None
+    if tipo == "intersezione":                       # asse (foro, cilindro, retta) ∩ piano = un punto
+        li, pi = (_linea(a), _piano(b)) if _linea(a) else (_linea(b), _piano(a))
+        la, lb = _linea(a), _linea(b)
+        if la and lb:                                # due assi: solo se si incontrano davvero (entro 0,05 mm)
+            c1, d1, c2, d2 = (np.array(v, float) for v in (*la, *lb))
+            w = np.cross(d1, d2)
+            if np.linalg.norm(w) > 0.1:
+                w /= np.linalg.norm(w)
+                if abs(float((c2 - c1) @ w)) < 0.05:
+                    A = np.array([d1, -d2]).T
+                    t = np.linalg.lstsq(A, c2 - c1, rcond=None)[0]
+                    ris, n = c1 + d1 * t[0], w
+        elif li and pi:
+            c, d = np.array(li[0], float), np.array(li[1], float)
+            p0, nn = np.array(pi[0], float), np.array(pi[1], float)
+            den = float(d @ nn)
+            if abs(den) > 0.1:
+                ris, n = c + d * float((p0 - c) @ nn) / den, nn
+    elif tipo == "simmetria":                        # due piani paralleli o due punti/assi: il punto di mezzo
+        pa, pb = _piano(a), _piano(b)
+        if pa and pb:
+            if abs(float(np.dot(pa[1], pb[1]))) > 0.999:
+                ris, n = (np.array(pa[0], float) + np.array(pb[0], float)) / 2, np.array(pa[1], float)
+        elif not pa and not pb:
+            ris = (np.array(_punto(a), float) + np.array(_punto(b), float)) / 2
+            n = np.array(a.get("asse") or a.get("n") or (0, 0, 1), float)
+    elif tipo == "perpendicolare":                   # dal punto del primo elemento, perpendicolare al secondo
+        if not _piano(a) and (_piano(b) or _linea(b)):
+            ris = np.array(_punto(a), float)
+            n = np.array((_piano(b) or _linea(b))[1], float)
+    elif tipo == "proiezione":                       # punto del primo proiettato sul piano del secondo
+        pb = _piano(b)
+        if pb and not _piano(a):
+            p, nn = np.array(_punto(a), float), np.array(pb[1], float)
+            ris, n = p - nn * float((p - np.array(pb[0], float)) @ nn), nn
+    if ris is None:
+        return None
+    return {"p": [round(float(x), 2) for x in ris], "n": [round(float(x), 4) for x in n], "come": "costruito",
+            "tipo": tipo, "da": [x.get("_nome", "") for x in (a, b)]}
+
+
 def _chiave(percorso: str) -> str:
     def mt(n):
         return int(os.path.getmtime(os.path.join(percorso, n)))
@@ -765,6 +856,29 @@ def _calcola(percorso: str, T=None) -> dict:
     # faccia ci sono davvero lì la posizione è quella. Misure e altri allineamenti no: su pezzi con fori uguali
     # uno spostamento sbagliato fa cadere un foro su un altro foro dello stesso diametro (prova 16/12: 41 su 85).
     pos = {e: r for e in elementi if e in rif and (r := M.verifica(rif[e], zero))}
+    # elementi costruiti (intersezioni, simmetrie, perpendicolari, proiezioni): dagli elementi di partenza
+    # verificati sul modello, anche a catena (simmetria di due intersezioni), solo se il calcolo è esatto
+    cos = costruzioni(L)
+    verificati: dict = {}
+
+    def di(e: str, prof: int = 0):
+        if e in pos:
+            return pos[e]
+        if e in verificati:
+            return verificati[e]
+        verificati[e] = None
+        if e in rif:
+            verificati[e] = M.verifica(rif[e], zero)
+        elif e in cos and prof < 4:
+            tipo, src = cos[e]
+            noti = [s for s in src if s in rif or s in cos][:2]     # non i nomi di gruppi, sicurezze, punti di rif.
+            q = [dict(x, _nome=s) for s in noti if (x := di(s, prof + 1))]
+            verificati[e] = costruito(tipo, q) if len(q) == len(noti) == 2 else None
+        return verificati[e]
+
+    for e in elementi:
+        if e not in pos and e not in rif and e in cos and (r := di(e)):
+            pos[e] = r
     motivi = {}
 
     def motivo(elem: list[str]) -> str:
@@ -773,6 +887,11 @@ def _calcola(percorso: str, T=None) -> dict:
             return "Nel programma non ha elementi."
         con = [x for x in elem if x in rif]
         if not con:
+            k = next((x for x in elem if x in cos), None)
+            if k:
+                tipo, src = cos[k]
+                return (f"Elemento costruito ({tipo} di {' e '.join(src[:2]) or '?'}): gli elementi di partenza non sono "
+                        "tutti sul modello, o da loro non si ricava un punto esatto.")
             return "Elemento costruito senza geometria CAD nel programma."
         x = con[0]
         if x not in motivi:
@@ -794,8 +913,8 @@ def _calcola(percorso: str, T=None) -> dict:
         el = [x for x in c["elem"] if x in pos]
         # prima fori, facce e punti; assi, piani di mezzo e fori coassiali di diametro diverso solo se l'elemento
         # non ha altro (spesso sono riferimenti)
-        e = (scegli(c, [x for x in el if pos[x]["come"] not in ("asse", "mezzo", "coassiale")])
-             or scegli(c, [x for x in el if pos[x]["come"] != "coassiale"]) or scegli(c, el))
+        e = (scegli(c, [x for x in el if pos[x]["come"] not in ("asse", "mezzo", "coassiale", "costruito")])
+             or scegli(c, [x for x in el if pos[x]["come"] not in ("coassiale", "costruito")]) or scegli(c, el))
         out.append({"nome": c["nome"], "chiave": chiave_nome(c["nome"]), "elemento": e, "pos": pos.get(e),
                     "motivo": "" if e else motivo(c["elem"])})
     mn, mx = T.reshape(-1, 3).min(0), T.reshape(-1, 3).max(0)

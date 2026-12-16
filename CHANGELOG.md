@@ -9,6 +9,13 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Produzione › Analisi quote › 3D giro 7: elementi costruiti, confronto fra due pezzi, un OP contro gli altri, segnala anomalia dal ballon
+
+- `produzione/calypso_3d.py`: intersezioni, simmetrie, perpendicolari e proiezioni del programma calcolate in modo esatto dagli elementi verificati sul modello (+33 quote su 110 programmi veri, nessuna posizione cambiata); motivo più chiaro per i costruiti non calcolabili; `VERSIONE` 6.
+- `static/produzione/js/aq_modello3d.js`, `css/aq_disegno.css`: «Colori: differenza fra due pezzi» (A → B), «Colori: un OP contro gli altri», pulsante «Segnala anomalia · S/N» nella scheda dell'elemento; statici `v=20261216g`.
+- `produzione/views.py`, `urls.py`, `acl_bootstrap.py` (v15), `_analisi_attr.html`: rotta `quote/modello3d/segnala/` che apre l'apertura della segnalazione sull'OP del pezzo con le quote già spuntate.
+- Test `tests_modello3d` (costruiti, segnala); guide e `docs/moduli/produzione.md`.
+
 ### Produzione › Analisi quote › 3D: più quote sul modello, tendenza, scorri pezzi, misura, link alla vista; dati compressi
 
 - `produzione/calypso_3d.py`: copertura dal 76% all'81% su 110 programmi veri, posizioni già mostrate invariate. Nomi CALYPSO su due righe non fanno più fallire il programma; fori coassiali di diametro diverso (boccola, filetto, lamatura) posizionati sull'asse con i due diametri; geometrie in un sistema di coordinate proprio lette dalla cache CALYPSO e verificate sul modello; `VERSIONE` 5.

@@ -216,7 +216,15 @@ SEZIONI: list[dict] = [
                  "(fra due ballon è la distanza fra i centri degli elementi; sulla superficie è indicativa); Esc ricomincia. "
                  "«Link» copia un indirizzo che riapre la stessa vista (inquadratura, taglio, colori, pezzo, elemento "
                  "scelto). Una quota misurata su una boccola o un filetto (diametro diverso dal foro del modello, stesso "
-                 "asse) ora è sul modello, e la scheda dice i due diametri."),
+                 "asse) ora è sul modello, e la scheda dice i due diametri. «Colori: differenza fra due pezzi»: scegli A e "
+                 "B, rosso se la quota è cambiata più di metà tolleranza, arancio più di un quarto, verde simile, grigio "
+                 "non misurata in uno dei due; la scheda mostra A → B e la differenza in % della tolleranza. «Colori: un OP "
+                 "contro gli altri»: la media dei pezzi dell'OP scelto contro la media degli altri (almeno 3 pezzi per "
+                 "parte), rosso oltre un quarto di tolleranza, arancio oltre un decimo. Nella scheda dell'elemento «Segnala "
+                 "anomalia · S/N» apre la segnalazione sull'OP di quel pezzo con le quote dell'elemento già spuntate (solo "
+                 "quelle fuori, se ce ne sono) e mette negli appunti il link alla vista, da incollare nella descrizione; se "
+                 "l'OP non è nell'elenco degli ordini porta al report. Intersezioni, simmetrie, perpendicolari e proiezioni "
+                 "costruite nel programma sono sul modello quando si calcolano in modo esatto dagli elementi verificati."),
                 ("Disegno (anteprima)", "il disegno ballonato del P/N (cartella dei disegni, sottocartella con BALLON nel "
                  "nome) con un cerchio su ogni numero delle quote CMM dei programmi in uso, colorato dallo stato della quota "
                  "nel programma scelto in alto (verde capace, arancio al limite, rosso non capace o fuori, blu pochi dati, "
