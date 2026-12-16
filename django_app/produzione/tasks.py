@@ -100,3 +100,19 @@ def accoda_lettura_pn(pn: str) -> bool:
         return False
     async_task("produzione.tasks.run_leggi_pn", pn, q_options={"timeout": TIMEOUT})
     return True
+
+
+def run_cerca_ballon(pn: str):
+    """Ricerca dei ballon su una scansione, a passi: ogni passo resta sotto i 1000 s del «retry» del cluster e
+    accoda il successivo finché non ha letto tutti i candidati."""
+    from . import disegni_ballon
+
+    return disegni_ballon.cerca_passo(pn)
+
+
+def run_modello3d(pn: str, prog: str, forza: bool = False):
+    """Analisi quote › 3D: posizioni sul modello e modello compresso preparati prima che qualcuno apra la scheda
+    (stato in ``Modello3D``)."""
+    from . import calypso_3d
+
+    return calypso_3d.prepara(pn, prog, forza)

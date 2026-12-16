@@ -399,7 +399,9 @@ SEZIONI: list[dict] = [
                 "faceva chi la aveva (decidere al posto del capocommessa, la decisione qualità al posto della "
                 "qualità). Chi la aveva non la vede più fra le sue. Resta sua finché l'anomalia è in mano a quel "
                 "ruolo; quando passa al passo successivo decide la tabella «Chi ha in carico l'anomalia».",
-                "L'incaricato riceve una notifica nel portale e una mail con la nota e il link; le richieste di "
+                "L'incaricato riceve subito una notifica nel portale; la mail con la nota e il link parte dopo 10 "
+                "minuti senza nuove affidate, una sola per persona e OP con tutte le anomalie affidate nel frattempo "
+                "(una riaffidata ad altri prima dell'invio non compare). Le richieste di "
                 "informazioni della qualità al capocommessa o al controllore vanno a lui.",
                 "Nella riga «In carico» l'incaricato ha il bordo viola; un incarico per un ruolo che oggi non ha "
                 "l'anomalia compare tratteggiato con «· subentra quando tocca al …» (per esempio al controllore, se la "

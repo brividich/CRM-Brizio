@@ -2,6 +2,8 @@
 <div class="lt-summary" data-running="{% if in_corso %}1{% else %}0{% endif %}">
   <div class="lt-sum is-ok"><strong>{{ conteggi.accese }}</strong><span>letture attive</span></div>
   <div class="lt-sum{% if conteggi.errori %} is-ko{% endif %}"><strong>{{ conteggi.errori }}</strong><span>da sistemare</span></div>
+  {% if conteggi.poco %}<a class="lt-sum is-warn" href="#salute-letture"><strong>{{ conteggi.poco }}</strong><span>leggono meno del solito</span></a>{% endif %}
+  {% if salute.account_problemi %}<a class="lt-sum is-ko" href="#account-portale"><strong>{{ salute.account_problemi|length }}</strong><span>account del portale da sistemare</span></a>{% endif %}
   <div class="lt-sum"><strong>{{ conteggi.spente }}</strong><span>spente</span></div>
   {% if in_corso %}<div class="lt-sum is-run"><span class="lt-spin" aria-hidden="true"></span><span>giro in corso: la pagina si aggiorna da sola</span></div>{% endif %}
 </div>
@@ -24,6 +26,16 @@
   </div>
 </section>
 
+{% if salute.account %}
+<details class="lt-account" id="account-portale"{% if salute.account_problemi %} open{% endif %}>
+  <summary><strong>Account usati dal portale</strong> <span class="sec-small sec-muted">— se la password scade o l'account si ferma, le letture non riescono più{% if salute.account_problemi %} · <span class="lt-st is-errore">{{ salute.account_problemi|length }} da sistemare</span>{% endif %}</span></summary>
+  <ul>{% for a in salute.account %}
+    <li class="is-{{ a.stato }}"><strong>{{ a.sam }}</strong> <small>{{ a.uso }}</small> · {{ a.testo }}</li>
+  {% endfor %}</ul>
+  <p class="sec-small sec-muted">Dalla fotografia del Registro accessi (lettura «Registro AD»). Altri account si aggiungono in <a href="{% url 'security:soc_settings' %}#riverifica">Avvisi e automatismi › Riverifica e salute delle letture</a>.</p>
+</details>
+{% endif %}
+
 {% for g in gruppi %}
 <section class="lt-group">
   <h2 class="lt-group-title">{{ g.nome }}</h2>
@@ -42,8 +54,10 @@
       </dl>
       {% if s.manca %}<p class="lt-warn">{{ s.manca }}</p>{% endif %}
       {% if u.bloccato %}<p class="lt-warn">Il giro partito il {{ u.avviata_il|date:"d/m H:i" }} non ha mai finito: il servizio dei lavori in background (qcluster) potrebbe essere fermo.</p>{% endif %}
+      {% if s.poco and not s.corre %}<p class="lt-warn" id="salute-letture">Riuscita, ma con molti meno dati del solito: {% for p in s.poco %}<strong>{{ p.valore }}</strong> {{ p.etichetta }}{% if "contro" not in p.etichetta %} (di solito {{ p.solito }}){% endif %}{% if not forloop.last %}; {% endif %}{% endfor %}. Controlla la fonte: credenziali con meno permessi, filtro cambiato o server diverso.</p>{% endif %}
       {% if u and not s.corre %}
         {% if u.messaggio and u.stato != "spenta" and not u.errore_in_righe %}<p class="lt-err">{{ u.messaggio }}</p>{% endif %}
+        {% if u.consiglio %}<p class="lt-cosa"><strong>Cosa fare:</strong> {{ u.consiglio }}</p>{% endif %}
         {% if u.righe %}
           <div class="lt-read">
             {% for r in u.righe %}

@@ -87,6 +87,24 @@ GUIDA = {
                       "(tutte le quote × tutti i report, colore = tolleranza usata), Confronto (fino a 6 quote in % "
                       "della tolleranza) e Pezzo (tutte le quote di un S/N, confrontabile con un altro). «Esporta CSV» "
                       "con i filtri attivi; l'indirizzo conserva la vista."),
+                ("p", "Scheda «3D» (anteprima): il modello del pezzo dal programma CALYPSO nella cartella Collaudo, con "
+                      "un segno sulle quote CMM la cui caratteristica ha una posizione verificata sul modello (foro, faccia, "
+                      "asse di un cilindro o piano di mezzo fra due facce presenti davvero), colorato dallo stato della quota; "
+                      "le altre sono elencate a parte. Segue il filtro e la ricerca della pagina; i segni vicini si raggruppano "
+                      "(«+N», clic per avvicinarsi); la casella «Ballon o quota…» trova un elemento; clic su uno stato della "
+                      "legenda = nascondi/mostra; dalla scheda di una quota, «Vedi sul 3D» apre il suo elemento. «Sopra», «Davanti», «Lato» "
+                      "cambiano vista; «Trasparente» mostra i segni dietro e dentro il pezzo. Clic su un segno: per ogni quota "
+                      "l'ultimo valore con i limiti e il mini-andamento. Sotto, per ogni quota non sul modello, il motivo. "
+                      "Il 3D usa tutta la larghezza; «Schermo intero» (Esc per uscire). Cercando un ballon la vista si mette "
+                      "lungo l'asse del foro o davanti alla faccia. I modelli grandi si preparano in background; in Quote CMM "
+                      "la sezione «Modelli 3D in background» mostra lo stato dei lavori."),
+                ("p", "Scheda «Disegno» (anteprima): il disegno ballonato del P/N con un cerchio sui numeri delle quote CMM, "
+                      "colorato dallo stato della quota nel programma scelto; clic = le quote con quel numero. I numeri scritti "
+                      "come testo in un cerchio del PDF si mettono da soli; gli altri li mette chi gestisce le quote CMM "
+                      "(«Da posizionare» → «Dov'è il N?» → clic) e l'AI interna rilegge il numero nel punto: se legge altro "
+                      "chiede conferma sul ritaglio, se non risponde resta «da verificare». Gli altri vedono il disegno solo "
+                      "quando ogni numero è sistemato o segnato «non è sul disegno». Sulle scansioni l'AI cerca i ballon in "
+                      "background e propone i punti in arancione; il clic resta della persona."),
                 ("p", "Filtri anche per misure (ultima per S/N o tutte), report scelti a mano ed esclusi. Quote in deriva "
                       "(retta sugli ultimi 20 pezzi, stima dei pezzi al limite), segnali di controllo (oltre 3σ, 9 dallo stesso "
                       "lato, 6 in salita/discesa), eventi (cambio revisione, note), bandierine delle anomalie, quote unite fra "
@@ -163,6 +181,29 @@ GUIDA = {
         },
     ],
     "problemi": [
+        {
+            "sintomo": "La scheda «3D» dice che non c'è un programma CALYPSO con il modello",
+            "perche": "nella cartella Collaudo del P/N non c'è la cartella del programma dell'ultimo report del programma "
+                      "scelto, oppure manca il file del modello (model.fct): il programma è stato fatto senza CAD.",
+            "fare": ["Controlla in Collaudo\\<P/N> che la cartella del programma CALYPSO abbia il nome del programma del report.",
+                     "Molte quote «Non sul modello» è normale: si mostrano solo le posizioni verificate sulla geometria CAD.",
+                     "Se dice «troppi da leggere», il modello ha più di 1.500.000 triangoli; oltre 450.000 si vede semplificato.",
+                     "I modelli grandi si preparano in background quando arriva un report nuovo, col giro dei report "
+                     "(10 programmi recenti per volta) o alla prima apertura; poi restano pronti finché il programma "
+                     "CALYPSO non cambia. Se la coda dei lavori è ferma, dopo 90 secondi la pagina li calcola da sola.",
+                     "Stato ed errori dei lavori: Quote CMM › «Modelli 3D in background». Un errore resta finché il "
+                     "programma non cambia: chi gestisce le quote CMM può premere «Riprova» o «Ricalcola»."],
+        },
+        {
+            "sintomo": "La scheda «Disegno» dice «Disegno da preparare» o «non c'è un disegno ballonato»",
+            "perche": "non tutti i numeri delle quote CMM sono sul disegno (li mette chi ha il permesso «Gestire le quote "
+                      "CMM»), oppure nella cartella del P/N fra i disegni non c'è un PDF in una sottocartella con BALLON nel "
+                      "nome, oppure l'utente del portale non legge la cartella dei disegni.",
+            "fare": ["Chi gestisce le quote CMM: scheda «Disegno» › «Da posizionare» e completa i numeri.",
+                     "Scansione con «Ricerca dell'AI ferma»: controlla il server AI (o che sul server sia installato OpenCV) e premi «Cerca i ballon con l'AI».",
+                     "Metti il ballonato in <P/N>\\BALLONATI e premi «Rileggi il disegno».",
+                     "Un numero rimasto «da verificare»: «Riverifica con l'AI» quando il server AI risponde."],
+        },
         {
             "sintomo": "Gli avvisi delle quote CMM non arrivano",
             "perche": "nessun destinatario scelto, interruttori spenti, oppure il report era già stato letto prima (avvisa solo i "

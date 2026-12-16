@@ -1,0 +1,56 @@
+/* Analisi quote › scheda «Disegno» (anteprima): disegno ballonato con i ballon delle quote CMM. */
+.aqd-badge{display:inline-block;margin-left:4px;padding:1px 6px;border-radius:999px;background:#fff7ed;color:#9a3412;border:1px solid #fdba74;font-size:10.5px;font-weight:800;text-transform:uppercase;letter-spacing:.03em;vertical-align:1px}
+.aqd-anteprima{display:flex;gap:6px;align-items:baseline;background:#fff7ed;border:1px solid #fdba74;color:#7c2d12;border-radius:10px;padding:8px 12px;margin:0 0 10px;font-size:12.5px}
+.aqd-anteprima b{text-transform:uppercase;font-size:11px;letter-spacing:.04em}
+.aqd-tela{display:flex;flex-direction:column;gap:8px}
+.aqd-testa{display:flex;align-items:flex-start;gap:10px;flex-wrap:wrap}
+.aqd-azioni{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-left:auto}
+.aqd-dapos{border-color:#fdba74;color:#9a3412}.aqd-dapos.is-on{background:#f97316;color:#fff;border-color:#f97316}
+.aqd-comandi{display:flex;gap:6px;align-items:center}.aqd-sp{flex:1}
+.aqd-fogli{min-height:32px;border:1px solid var(--border);border-radius:9px;padding:0 8px;font:inherit;font-size:13px;font-weight:700;background:var(--surface);color:var(--text)}
+.aqd-cornice{border:1px solid var(--border);border-radius:10px;overflow:hidden;background:#fff}
+.aqd-svg{display:block;width:100%;height:calc(100vh - 330px);min-height:460px;cursor:grab;touch-action:none}
+.aqd-svg.is-piazza{cursor:crosshair}
+.aqd-b{cursor:pointer}.aqd-b:hover circle,.aqd-b.is-sel circle{fill-opacity:.55}
+.aqd-b.is-sel circle{stroke:#f97316}
+.aqd-cand circle{fill:rgba(249,115,22,.06);stroke:#f97316;stroke-width:2.5;stroke-dasharray:5 3;cursor:pointer;vector-effect:non-scaling-stroke}
+.aqd-cand:hover circle{fill:rgba(249,115,22,.3)}
+.aqd-piazza{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#fff7ed;border:1px solid #fdba74;border-radius:10px;padding:8px 12px;font-size:13px}
+.aqd-piazza b{font-size:15px;color:#9a3412}.aqd-piazza small{color:var(--text-mid)}
+.aqd-piazza.is-chiedi{background:#fef2f2;border-color:#fca5a5}.aqd-piazza.is-chiedi b{color:#991b1b}
+.aqd-piazza img{width:140px;height:140px;object-fit:contain;background:#fff;border:1px solid var(--border);border-radius:8px}
+.aqd-msg{margin:0;font-size:12.5px;color:var(--text-mid)}
+.aqd-attenzione{margin:0 0 8px;padding:6px 10px;border-radius:8px;background:#fffbeb;border:1px solid #fde68a;color:#92400e;font-size:12.5px}
+.aqd-griglia{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-items:start}.aqd-griglia.con-scheda{grid-template-columns:minmax(0,1fr) 360px}
+.aqd-scheda{position:sticky;top:76px}
+.aqd-quote{list-style:none;margin:0 0 8px;padding:0;display:flex;flex-direction:column;gap:4px}.aqd-quote li{display:flex;gap:8px;align-items:center;font-size:13px}
+.aqd-pal{display:inline-block;width:11px;height:11px;border-radius:50%;border:2px solid;margin-right:4px;vertical-align:-1px}
+.aqd-numeri{display:flex;flex-wrap:wrap;gap:4px;align-items:center}.aqd-numeri summary{width:100%;cursor:pointer;margin-bottom:4px}
+.aqd-et{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;color:var(--text-mid);margin-right:4px}
+.aqd-n{min-width:34px;padding:2px 6px;border-radius:999px;border:1.5px solid;font:700 12px/1.4 inherit;font-family:inherit;cursor:pointer;background:var(--surface)}
+.aqd-n.is-valida{border-color:#15803d;color:#14532d;background:#dcfce7}
+.aqd-n.is-verifica{border-color:#b45309;color:#92400e;background:#fffbeb;border-style:dashed}
+.aqd-n.is-assente{border-color:#94a3b8;color:#64748b;text-decoration:line-through}
+.aqd-n.is-manca{border-color:#f97316;color:#9a3412;border-style:dashed}
+.aqd-preparare h2{margin:0 0 6px}
+.aqd-ricerca{margin:6px 0;padding:6px 10px;border-radius:8px;background:#fff7ed;color:#9a3412;font-size:.86rem}.aqd-ricerca.is-err{background:#fef2f2;color:#991b1b}
+/* Analisi quote › 3D (anteprima) */
+.m3d-box{position:relative;isolation:isolate;height:max(480px,calc(100vh - 190px));border:1px solid #e2e8f0;border-radius:10px;overflow:hidden;background:#fff;touch-action:none}
+.prod.aq.aq-pagina-intera{max-width:none}
+[data-pane="modello"]:fullscreen{background:var(--bg,#f8fafc);padding:12px;overflow:auto}
+[data-pane="modello"]:fullscreen .aqd-anteprima{display:none}
+[data-pane="modello"]:fullscreen .m3d-box{height:calc(100vh - 130px)}
+[data-pane="modello"]:fullscreen .aqd-scheda{top:12px}
+.m3d-cv{width:100%;height:100%;display:block;cursor:grab}.m3d-cv:active{cursor:grabbing}
+.m3d-ov{position:absolute;inset:0;pointer-events:none}
+.m3d-b{position:absolute;transform:translate(-50%,-50%);pointer-events:auto;min-width:22px;height:22px;padding:0 5px;border:2px solid;border-radius:11px;font:600 11px/18px system-ui,sans-serif;color:#0f172a;cursor:pointer;white-space:nowrap}
+.m3d-b.is-dietro{opacity:.35}.m3d-b.is-sel{outline:3px solid #1d4ed8;outline-offset:1px}
+.m3d-b.is-gruppo{border-style:double;border-width:3px}.m3d-b.is-trovato{outline:3px solid #f59e0b;outline-offset:1px}
+.m3d-cerca{width:150px;height:28px;padding:0 8px;border:1px solid #cbd5e1;border-radius:6px;font:inherit;font-size:13px}
+.m3d-sotto{display:flex;gap:12px;flex-wrap:wrap;min-height:0}.m3d-sotto:empty{display:none}
+.m3d-stato{display:inline-flex;align-items:center;gap:6px;border:0;background:none;padding:2px 4px;font:inherit;font-size:12px;color:inherit;cursor:pointer;border-radius:4px}
+.m3d-stato[aria-pressed="false"]{opacity:.4;text-decoration:line-through}.m3d-stato:hover{background:#f1f5f9}
+.m3d-valori li{flex-wrap:wrap}.m3d-val{margin-left:auto;font:12px/1.3 ui-monospace,Consolas,monospace;color:#334155;white-space:nowrap}.m3d-val.is-fuori{color:#b91c1c;font-weight:600}
+.m3d-non li{flex-wrap:wrap}.m3d-non .aqd-msg{flex-basis:100%;margin:0 0 4px 0;font-size:12px}
+.aq-chip[aria-pressed="true"]{background:#1e3a8a;color:#fff;border-color:#1e3a8a}
+.m3d-lavoro{display:block;margin-top:2px;color:#64748b}.m3d-ricalcola{margin-left:8px;border:0;background:none;padding:0;color:#1d4ed8;text-decoration:underline;cursor:pointer;font:inherit}

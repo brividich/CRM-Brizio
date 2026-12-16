@@ -29,6 +29,11 @@ GUIDA = {
                     "Guarda «Da guardare adesso»: le cose più gravi sono in cima.",
                     "Apri un allarme: «Spiega con l'AI» lo spiega in parole semplici, «Cosa sappiamo» mostra lo storico.",
                     "«Proponi la soluzione» dà causa probabile, passi e verifica, e prepara il modulo di chiusura con esito e motivo: chiudi tu, dopo aver controllato.",
+                    "Letture automatiche: sotto un errore noto c'è «Cosa fare» (password LDAP cambiata, DHCP/DNS spostato, Veeam fermo, chiave NVD); "
+                    "una lettura che riesce ma legge molto meno del solito diventa gialla e avvisa su Telegram; il riquadro «Account usati dal portale» "
+                    "avvisa 15 giorni prima che scada la password dell'account di servizio.",
+                    "Da dove cominciare ad aggiornare: Dispositivi › Esposizione › Da correggere › «Per aggiornamento» mette una riga per programma "
+                    "(cosa fare, quali PC, quanti alert chiude) e dice quanti aggiornamenti chiudono l'80% degli alert CVE; dalla riga «Riverifica gli alert» e «Apri un caso».",
                     "Per correggere una CVE: Dispositivi › Esposizione › «Da correggere» (una riga per PC con patch e CVE) › scheda della CVE › «Apri il lavoro di correzione» crea un caso con un'attività per PC, che si spunta e si chiude da solo quando l'inventario vede la correzione.",
                     "In Segnalazioni › «Da gestire» (chip rapidi Aperte, Urgenti, In scadenza, Alert, Ticket, Incidenti, Senza responsabile) seleziona più righe con le caselle (un tipo alla volta: alert, ticket o incidenti) e usa la barra in basso: «Azioni ▾» apre il pannello a tendina con prendi in carico, chiudi, falso positivo, accetta il rischio e chiudi (motivo di almeno 10 caratteri), rimanda fino a un giorno, apri un ticket (per i ticket assegna o cambia stato) e «Applica anche a» gli alert uguali (stesso titolo su altri PC o utenti) o simili (stesso tipo di evento), con il numero di alert che aggiunge. Dall'anteprima di un alert il riquadro «Alert simili» dice quanti altri alert aperti hanno la stessa CVE, lo stesso software o lo stesso PC, e come sono già stati chiusi gli altri (esito, chi, quando, motivo): con «Chiudi insieme» li chiudi tutti con un motivo solo.",
                     "Apri Segnalazioni › «Proposte AI»: gli alert aperti sono raggruppati per tipo e per PC, job o utente, e con «Chiudi i N alert» decidi una volta per tutto il gruppo, con il motivo. Ogni 15 minuti l'AI confronta gli alert aperti con i report arrivati dopo e con le vostre decisioni, "
@@ -485,6 +490,10 @@ GUIDA = {
                     "Il nome di una persona o di un account VPN è cliccabile anche nella cronologia VPN, nel Registro accessi e nella scheda "
                     "del dipendente («Account e accessi»); lo trovi anche con Ctrl+K.",
                 ]),
+                ("p", "Scheda dell'alert: in testa «Cosa è successo» (il controllo scattato in parole e i dati dell'evento in chiaro), "
+                      "poi «Il dispositivo»: il MAC, l'IP o il nome di computer dell'evento risolto con i dati di rete (nome, IP, "
+                      "produttore, asset, dove era e dove è adesso, VLAN, presenza ora per ora negli ultimi 7 giorni). Le "
+                      "sezioni vuote (occorrenze singole, evidenze, report) non compaiono; l'AI sta sotto i fatti."),
                 ("p", "Collegamenti: la scheda dell'alert mostra «Collegato a» (PC, asset, persona, fornitore) e «Apri incidente»; "
                       "l'incidente elenca i PC coinvolti; la scheda PC confronta l'utente di Intune con l'assegnatario dell'asset "
                       "(«Fonti in disaccordo», «Assegna l'asset a …») e mostra i ticket dell'asset; il ticket SOC ha «Apri il ticket "
@@ -639,6 +648,16 @@ GUIDA = {
         },
     ],
     "problemi": [
+        {
+            "sintomo": "La scheda di un alert di rete non mostra né IP né nome del dispositivo",
+            "perche": "L'evento porta solo il MAC: il riquadro «Il dispositivo» lo cerca in switch, DHCP, Intune, WatchGuard e "
+                      "punti rete degli asset. Se nessuna fonte conosce quel MAC (apparati con IP fisso, access point, "
+                      "dispositivi mai passati dal DHCP) restano produttore, porta, VLAN e storico, con «non noto».",
+            "fare": [
+                "Guarda produttore e porta nel riquadro: spesso bastano per capire che apparato è.",
+                "Censiscilo come asset con il MAC in un punto rete: da lì in poi nome e IP compaiono in tutte le schede.",
+            ],
+        },
         {
             "sintomo": "Un alert «Vulnerabilità critica esposta» non ha nessun PC collegato",
             "perche": "la mail di Defender dice solo quanti PC sono esposti; i nomi arrivano dalla lettura «CVE viste da Defender», "

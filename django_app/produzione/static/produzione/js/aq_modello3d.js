@@ -1,0 +1,333 @@
+/* Analisi quote › 3D (anteprima): il modello del pezzo dal programma CALYPSO del programma scelto, con un segno su
+   ogni caratteristica che ha una quota CMM e una posizione verificata sul modello (foro o faccia presenti davvero).
+   WebGL senza librerie. Chiamata da analisi_quote.js: window.AQModello3D(pane, ctx). */
+(function () {
+  'use strict';
+  const COL = { ok: '#15803d', warn: '#b45309', crit: '#b91c1c', muto: '#2563eb' };
+  const ETI = { ok: 'Capace', warn: 'Al limite', crit: 'Non capace o fuori', muto: 'Pochi dati' };
+  const RANK = { crit: 3, warn: 2, muto: 1, ok: 0 };
+  const chiave = s => String(s || '').replace(/#/g, ' ').replace(/\s+/g, ' ').trim().toUpperCase();
+  const NUM = /^\s*0*(\d{1,4})([A-Z]?)(?=[,._ ]|$)/;
+  const numeroDi = s => { const m = NUM.exec(String(s || '').toUpperCase()); return m ? m[1] + m[2] : ''; };
+
+  const dati = {};          // `${pn}|${prog}` → risposta del server (o promessa)
+  const mesh = {};          // `${pn}|${prog}` → { P, N, centro, raggio }
+  const camere = {};
+  let sel = null;
+  let cercato = '', iTrov = -1, rifocus = false, trasparente = false;
+  const nascosti = new Set();       // stati (colori) nascosti dalla legenda
+  const COME = {
+    foro: p => `Foro Ø ${(p.r * 2).toFixed(2).replace('.', ',')} mm sul modello.`,
+    asse: p => `Asse di un cilindro Ø ${(p.r * 2).toFixed(2).replace('.', ',')} mm del modello.`,
+    mezzo: p => `Piano di mezzo: due facce parallele a ${String(p.d).replace('.', ',')} mm dai due lati.`,
+    faccia: () => 'Faccia del modello.',
+    punto: () => 'Punto sulla superficie del modello.',
+  };
+
+  window.AQModello3D = function (pane, ctx) {
+    const { el, root } = ctx, pn = root.dataset.pn, prog = ctx.prog, k = `${pn}|${prog}`;
+    const ridisegna = () => window.AQModello3D(pane, ctx);
+    if (!pane.dataset.m3dSchermo) {        // «Schermo intero» ↔ «Esci»: solo il testo del pulsante, la tela si adatta da sola
+      pane.dataset.m3dSchermo = '1';
+      document.addEventListener('fullscreenchange', () => { const b = pane.querySelector('.m3d-schermo'); if (b) b.textContent = document.fullscreenElement === pane ? 'Esci (Esc)' : 'Schermo intero'; });
+    }
+    const avviso = el('div', { class: 'aqd-anteprima' }, el('b', { text: 'Anteprima' }), ' Il modello e le posizioni vengono dal programma CALYPSO nella cartella Collaudo. Si mostrano solo le caratteristiche il cui foro o la cui faccia esistono davvero lì sul modello; le altre sono elencate sotto. In caso di dubbio fa fede il programma.');
+    if (!prog) { pane.replaceChildren(avviso, el('p', { class: 'aq-vuoto', text: 'Scegli un programma in alto.' })); return; }
+    const D = dati[k];
+    if (!D || D.then || D.attesa) {
+      // modello grande non ancora calcolato: il server lo prepara in background, qui si richiede ogni 4 s;
+      // dopo 90 s (coda ferma?) si chiede di calcolarlo subito
+      const carica = t0 => {
+        const q = new URLSearchParams({ pn, prog });
+        if (Date.now() - t0 > 90000) q.set('subito', '1');
+        dati[k] = fetch(`${root.dataset.apiModello3d}?${q}`, { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+          .then(r => r.json()).catch(() => ({ ok: false, error: 'Il modello non si carica.' }))
+          .then(j => (j.ok ? fetch(`${root.dataset.apiModello3dMesh}?${new URLSearchParams({ pn, prog, v: j.versione || '' })}`, { credentials: 'same-origin' }).then(r => r.ok ? r.arrayBuffer() : null).then(b => { if (b) mesh[k] = geometria(b); else { j.ok = false; j.error = 'Il modello non si carica.'; } return j; }) : j))
+          .then(j => {
+            if (j.in_corso) { dati[k] = { attesa: true, t0, lavoro: j.lavoro }; setTimeout(() => carica(t0), 4000); }
+            else dati[k] = j;
+            if (pane.isConnected) ridisegna();
+          });
+      };
+      if (!D) carica(Date.now());
+      const L = D && D.attesa ? (D.lavoro || {}) : null;
+      pane.replaceChildren(avviso, el('p', { class: 'aq-vuoto', text: L
+        ? `Modello grande, preparato in background: ${L.stato === 'corso' ? `in calcolo da ${L.trascorsi} s` : `in coda da ${L.trascorsi || 0} s`}. Poi resta pronto finché il programma CALYPSO non cambia.`
+        : 'Carico il modello dal programma CALYPSO…' }));
+      return;
+    }
+    const ricalcola = () => fetch(root.dataset.apiModello3dRicalcola, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-CSRFToken': ctx.csrf ? ctx.csrf() : '' }, body: JSON.stringify({ pn, prog }) })
+      .then(r => r.json()).catch(() => ({})).then(() => { delete dati[k]; delete mesh[k]; ridisegna(); });
+    if (!D.ok) {
+      pane.replaceChildren(avviso, el('p', { class: 'aq-vuoto', text: D.error || 'Modello non disponibile.' }),
+        D.puo_ricalcolare && root.dataset.apiModello3dRicalcola ? el('button', { type: 'button', class: 'aq-chip', text: 'Riprova', onclick: ricalcola }) : null);
+      return;
+    }
+
+    // quote CMM del programma scelto ↔ caratteristiche del programma CALYPSO (stesso nome)
+    // solo le quote del filtro e della ricerca della pagina (come Mappa e Pezzo)
+    const base = ctx.filtrate || ctx.info;
+    const perChiave = new Map(D.caratteristiche.map(c => [c.chiave, c]));
+    const quote = base.map(x => ({ x, c: perChiave.get(chiave(x.q.nome)) })).filter(o => o.c);
+    const senza = base.filter(x => !perChiave.has(chiave(x.q.nome)));
+    const gruppi = new Map();                     // elemento → segno sul modello con le sue quote
+    quote.forEach(o => {
+      if (!o.c.pos) return;
+      const g = gruppi.get(o.c.elemento) || gruppi.set(o.c.elemento, { id: o.c.elemento, pos: o.c.pos, xs: [] }).get(o.c.elemento);
+      g.xs.push(o.x);
+    });
+    const segni = [...gruppi.values()].map(g => {
+      const stati = g.xs.map(x => (ctx.statoCpk(x.s) || { c: 'muto' }).c);
+      const c = stati.reduce((a, b) => RANK[b] > RANK[a] ? b : a, 'ok');
+      const nums = [...new Set(g.xs.map(x => numeroDi(x.q.nome)).filter(Boolean))];
+      return Object.assign(g, { c, etichetta: nums.length ? nums.slice(0, 2).join(' ') + (nums.length > 2 ? '…' : '') : '•' });
+    });
+    const conPos = quote.filter(o => o.c.pos).length;
+    const mostrati = segni.filter(s => !nascosti.has(s.c));
+    // «Vedi sul 3D» dalla scheda di una quota: si apre il suo elemento
+    let vaiA = null, avvisoVai = null;
+    if (ctx.vai) {
+      const x = ctx.info.find(i => i.q.id === ctx.vai);
+      ctx.vai = null;                 // solo alla prima apertura, non a ogni ridisegno
+      const s = x && segni.find(g => g.xs.includes(x));
+      if (s) { sel = s.id; vaiA = s; nascosti.delete(s.c); if (!mostrati.includes(s)) mostrati.push(s); }
+      else if (x) avvisoVai = el('p', { class: 'aqd-msg', text: `«${x.q.nome}» non è sul modello${base.includes(x) ? '' : ' (o è esclusa dal filtro della pagina)'}: vedi l'elenco sotto.` });
+    }
+
+    const trovaIn = t => { t = t.trim().toUpperCase(); if (!t) return [];
+      return mostrati.filter(s => s.xs.some(x => numeroDi(x.q.nome) === t.replace(/^0+/, '') || x.q.nome.toUpperCase().includes(t))); };
+    let trovati = trovaIn(cercato);
+    const esito = el('span', { class: 'aqd-msg m3d-esito' });
+    const mostraEsito = () => { esito.textContent = !cercato.trim() ? '' : trovati.length ? `${trovati.length} ${trovati.length === 1 ? 'elemento' : 'elementi'}${trovati.length > 1 ? ' · Invio = successivo' : ''}` : 'Non sul modello'; };
+    const cerca = el('input', { type: 'search', class: 'm3d-cerca', placeholder: 'Ballon o quota…', value: cercato, 'aria-label': 'Cerca un ballon o una quota sul modello',
+      oninput: e => { cercato = e.target.value; trovati = trovaIn(cercato); iTrov = -1; mostraEsito(); if (vista) vista.evidenzia(new Set(trovati.map(s => s.id))); },
+      onkeydown: e => { if (e.key !== 'Enter' || !trovati.length || !vista) return; e.preventDefault(); iTrov = (iTrov + 1) % trovati.length; vista.vai(trovati[iTrov]); } });
+    mostraEsito();
+    const testa = el('div', { class: 'aq-card-head aqd-testa' },
+      el('h2', {}, 'Modello 3D', el('small', { text: `${D.programma} · ${conPos} di ${base.length} quote sul modello${ctx.filtroEt ? ` · filtro: ${ctx.filtroEt}` : ''}` }),
+        D.lavoro && D.lavoro.finito ? el('small', { class: 'm3d-lavoro', text: `Preparato il ${D.lavoro.finito} in ${String(D.lavoro.secondi).replace('.', ',')} s${D.lavoro.mostrati && D.lavoro.mostrati < D.lavoro.triangoli ? ` · a video ${D.lavoro.mostrati.toLocaleString('it-IT')} triangoli su ${D.lavoro.triangoli.toLocaleString('it-IT')}` : ''}` },
+          D.puo_ricalcolare && root.dataset.apiModello3dRicalcola ? el('button', { type: 'button', class: 'm3d-ricalcola', text: 'Ricalcola', title: 'Rifà posizioni e modello (dopo una modifica al programma CALYPSO)', onclick: ricalcola }) : null) : null),
+      el('div', { class: 'aqd-azioni' },
+        cerca,
+        el('button', { type: 'button', class: 'aq-chip', text: '+', onclick: () => vista && vista.zoom(1 / 1.3) }),
+        el('button', { type: 'button', class: 'aq-chip', text: '−', onclick: () => vista && vista.zoom(1.3) }),
+        el('button', { type: 'button', class: 'aq-chip', text: 'Adatta', onclick: () => vista && vista.tutto() }),
+        ...[['Sopra', 'sopra'], ['Davanti', 'davanti'], ['Lato', 'lato']].map(([t, v]) => el('button', { type: 'button', class: 'aq-chip', text: t, title: `Vista da ${t.toLowerCase()}`, onclick: () => vista && vista.vedi(v) })),
+        document.fullscreenEnabled ? el('button', { type: 'button', class: 'aq-chip m3d-schermo', text: document.fullscreenElement === pane ? 'Esci (Esc)' : 'Schermo intero', title: 'Il modello su tutto lo schermo (Esc per uscire)',
+          onclick: () => (document.fullscreenElement === pane ? document.exitFullscreen() : pane.requestFullscreen().catch(() => {})) }) : null,
+        el('button', { type: 'button', class: 'aq-chip', 'aria-pressed': trasparente ? 'true' : 'false', text: 'Trasparente', title: 'Pezzo semitrasparente: si vedono i segni dietro o dentro',
+          onclick: e => { trasparente = !trasparente; e.currentTarget.setAttribute('aria-pressed', trasparente ? 'true' : 'false'); if (vista) vista.trasparenza(trasparente); } })));
+    const box = el('div', { class: 'm3d-box' });
+    const conta = c => segni.filter(s => s.c === c).length;
+    const leg = el('div', { class: 'aq-legenda' }, ...Object.keys(ETI).map(c => el('button', {
+      type: 'button', class: 'm3d-stato', 'aria-pressed': nascosti.has(c) ? 'false' : 'true', title: nascosti.has(c) ? 'Mostra questi segni' : 'Nascondi questi segni',
+      onclick: () => { if (nascosti.has(c)) nascosti.delete(c); else nascosti.add(c); ridisegna(); },
+    }, el('i', { class: 'aqd-pal', style: `border-color:${COL[c]};background:${COL[c]}44` }), `${ETI[c]} (${conta(c)})`)),
+      el('span', { class: 'aqd-msg', text: 'Clic su uno stato = nascondi/mostra. «+N» = segni vicini raggruppati: clic per avvicinarsi. Trascina = ruota, Maiusc+trascina o tasto destro = sposta, rotella = zoom.' }));
+    const g = sel && gruppi.get(sel);
+    const scheda = g ? el('div', { class: 'aq-card aqd-scheda' },
+      el('div', { class: 'aq-card-head' }, el('h3', { text: `Elemento ${g.id}` }), el('button', { type: 'button', class: 'aq-chip', text: 'Chiudi', onclick: () => { sel = null; ridisegna(); } })),
+      el('ul', { class: 'aqd-quote m3d-valori' }, g.xs.map(x => { const st = ctx.statoCpk(x.s) || { c: 'muto', t: 'Pochi dati' };
+        const u = x.pts[x.pts.length - 1], fmt = v => (ctx.num ? ctx.num(v, 3) : String(v));
+        return el('li', {}, el('span', { class: `aq-stato is-${st.c}`, text: st.t }), el('a', { href: '#', text: x.q.nome, onclick: e => { e.preventDefault(); ctx.apriQuota(x.q.id); } }),
+          u ? el('span', { class: 'm3d-val' + (u.f ? ' is-fuori' : ''), title: `Ultimo valore (${x.pts.length} misure). Nominale ${fmt(x.q.nominale)}, tolleranza ${fmt(u.ti)} / +${fmt(u.ts)}`,
+            text: `${fmt(u.x)}  (${fmt(u.lsl)} ÷ ${fmt(u.usl)})` }) : null,
+          ctx.sparkline && x.pts.length > 1 ? ctx.sparkline(x) : null); })),
+      el('p', { class: 'aqd-msg', text: (COME[g.pos.come] || COME[g.pos.r ? 'foro' : 'faccia'])(g.pos) })) : null;
+    const nonSul = quote.filter(o => !o.c.pos).map(o => o.x);
+    const elenco = (nonSul.length || senza.length) ? el('details', { class: 'aqd-numeri' },
+      el('summary', { class: 'aqd-et', text: `Non sul modello: ${nonSul.length} con posizione non verificata, ${senza.length} senza caratteristica con lo stesso nome nel programma CALYPSO` }),
+      el('ul', { class: 'aqd-quote m3d-non' }, [...nonSul, ...senza].map(x => { const c = perChiave.get(chiave(x.q.nome));
+        return el('li', {}, el('a', { href: '#', text: x.q.nome, onclick: e => { e.preventDefault(); ctx.apriQuota(x.q.id); } }),
+          el('span', { class: 'aqd-msg', text: c ? (c.motivo || '') : 'Nel programma CALYPSO non c\u2019è una caratteristica con questo nome.' })); }))) : null;
+    const tela = el('div', { class: 'aq-card aqd-tela' }, testa, el('div', { class: 'm3d-sotto' }, esito, avvisoVai), box, leg, elenco);
+    pane.replaceChildren(avviso, el('div', { class: 'aqd-griglia' + (scheda ? ' con-scheda' : '') }, tela, scheda));
+    let vista = null;
+    requestAnimationFrame(() => {
+      vista = crea(box, mesh[k], k, mostrati, {
+        colore: s => COL[s.c], selezionato: sel, trovati: new Set(trovati.map(s => s.id)), trasparente,
+        clic: s => { sel = sel === s.id ? null : s.id; ridisegna(); },
+        scegli: s => { sel = s.id; rifocus = true; ridisegna(); },
+      });
+      if (vista && vaiA) vista.vai(vaiA, true);
+      if (rifocus) { rifocus = false; cerca.focus(); cerca.setSelectionRange(cerca.value.length, cerca.value.length); }
+    });
+  };
+
+  // «M3D2»: n, minimo e passo (float32 ×3), coordinate uint16; altrimenti float32 come prima
+  function decodifica(buf) {
+    const dv = new DataView(buf);
+    if (buf.byteLength < 32 || dv.getUint32(0, false) !== 0x4D334432) return new Float32Array(buf);
+    const n = dv.getUint32(4, true), mn = [8, 12, 16].map(o => dv.getFloat32(o, true)), pa = [20, 24, 28].map(o => dv.getFloat32(o, true));
+    const q = new Uint16Array(buf, 32, n * 9), P = new Float32Array(n * 9);
+    for (let i = 0; i < q.length; i++) { const c = i % 3; P[i] = mn[c] + q[i] * pa[c]; }
+    return P;
+  }
+  function geometria(buf) {
+    const P = decodifica(buf), N = new Float32Array(P.length);
+    const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
+    for (let i = 0; i < P.length; i += 9) {
+      const ax = P[i + 3] - P[i], ay = P[i + 4] - P[i + 1], az = P[i + 5] - P[i + 2], bx = P[i + 6] - P[i], by = P[i + 7] - P[i + 1], bz = P[i + 8] - P[i + 2];
+      let nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx; const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
+      for (let j = 0; j < 9; j += 3) {
+        N[i + j] = nx; N[i + j + 1] = ny; N[i + j + 2] = nz;
+        for (let c = 0; c < 3; c++) { min[c] = Math.min(min[c], P[i + j + c]); max[c] = Math.max(max[c], P[i + j + c]); }
+      }
+    }
+    return { P, N, centro: min.map((v, c) => (v + max[c]) / 2), raggio: Math.hypot(max[0] - min[0], max[1] - min[1], max[2] - min[2]) / 2 || 1 };
+  }
+  const mul = (a, b) => { const o = new Float32Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) { let s = 0; for (let k = 0; k < 4; k++) s += a[k * 4 + r] * b[c * 4 + k]; o[c * 4 + r] = s; } return o; };
+  const prosp = (f, asp, n, l) => { const t = 1 / Math.tan(f / 2); return new Float32Array([t / asp, 0, 0, 0, 0, t, 0, 0, 0, 0, (l + n) / (n - l), -1, 0, 0, 2 * l * n / (n - l), 0]); };
+  function guarda(e, p, su) {
+    let zx = e[0] - p[0], zy = e[1] - p[1], zz = e[2] - p[2]; let l = Math.hypot(zx, zy, zz); zx /= l; zy /= l; zz /= l;
+    let xx = su[1] * zz - su[2] * zy, xy = su[2] * zx - su[0] * zz, xz = su[0] * zy - su[1] * zx; l = Math.hypot(xx, xy, xz) || 1; xx /= l; xy /= l; xz /= l;
+    const yx = zy * xz - zz * xy, yy = zz * xx - zx * xz, yz = zx * xy - zy * xx;
+    return new Float32Array([xx, yx, zx, 0, xy, yy, zy, 0, xz, yz, zz, 0, -(xx * e[0] + xy * e[1] + xz * e[2]), -(yx * e[0] + yy * e[1] + yz * e[2]), -(zx * e[0] + zy * e[1] + zz * e[2]), 1]);
+  }
+
+  function crea(box, G, k, segni, op) {
+    const cam = camere[k] || (camere[k] = { yaw: -0.9, pitch: 0.55, dist: G.raggio * 2.5, target: G.centro.slice() });
+    const cv = document.createElement('canvas'); cv.className = 'm3d-cv';
+    const ov = document.createElement('div'); ov.className = 'm3d-ov';
+    box.replaceChildren(cv, ov);
+    const gl = cv.getContext('webgl', { antialias: true });
+    if (!gl) { box.textContent = 'WebGL non disponibile in questo browser.'; return null; }
+    const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); return o; };
+    const pr = gl.createProgram();
+    gl.attachShader(pr, sh(gl.VERTEX_SHADER, 'attribute vec3 p;attribute vec3 n;uniform mat4 m;uniform vec3 e;varying float l;void main(){gl_Position=m*vec4(p,1.0);vec3 v=normalize(e-p);l=abs(dot(n,v));}'));
+    gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, 'precision mediump float;varying float l;uniform float a;void main(){vec3 c=vec3(0.60,0.63,0.80);gl_FragColor=vec4(c*(0.35+0.65*l)+vec3(0.12)*pow(l,24.0),a);}'));
+    gl.linkProgram(pr);
+    const prL = gl.createProgram();
+    gl.attachShader(prL, sh(gl.VERTEX_SHADER, 'attribute vec3 p;uniform mat4 m;void main(){gl_Position=m*vec4(p,1.0);gl_Position.z-=0.002*gl_Position.w;}'));
+    gl.attachShader(prL, sh(gl.FRAGMENT_SHADER, 'precision mediump float;uniform vec3 c;void main(){gl_FragColor=vec4(c,1.0);}'));
+    gl.linkProgram(prL);
+    const bP = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, bP); gl.bufferData(gl.ARRAY_BUFFER, G.P, gl.STATIC_DRAW);
+    const bN = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, bN); gl.bufferData(gl.ARRAY_BUFFER, G.N, gl.STATIC_DRAW);
+    const aP = gl.getAttribLocation(pr, 'p'), aN = gl.getAttribLocation(pr, 'n'), aL = gl.getAttribLocation(prL, 'p');
+    const uA = gl.getUniformLocation(pr, 'a');
+    const uM = gl.getUniformLocation(pr, 'm'), uE = gl.getUniformLocation(pr, 'e'), uLM = gl.getUniformLocation(prL, 'm'), uLC = gl.getUniformLocation(prL, 'c');
+    gl.enable(gl.DEPTH_TEST); gl.clearColor(1, 1, 1, 1);
+    // anello attorno ai fori
+    const anelli = segni.filter(s => s.pos.r && s.pos.asse && s.pos.c).map(s => {
+      const a = s.pos.asse, la = Math.hypot(...a), ax = a.map(v => v / la), t = Math.abs(ax[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0];
+      let u = [ax[1] * t[2] - ax[2] * t[1], ax[2] * t[0] - ax[0] * t[2], ax[0] * t[1] - ax[1] * t[0]]; const lu = Math.hypot(...u); u = u.map(v => v / lu);
+      const w = [ax[1] * u[2] - ax[2] * u[1], ax[2] * u[0] - ax[0] * u[2], ax[0] * u[1] - ax[1] * u[0]], pts = [];
+      for (let i = 0; i < 48; i++) { const f = i / 48 * Math.PI * 2, cs = Math.cos(f) * s.pos.r, sn = Math.sin(f) * s.pos.r; for (let c = 0; c < 3; c++) pts.push(s.pos.c[c] + u[c] * cs + w[c] * sn); }
+      const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(pts), gl.STATIC_DRAW); return { s, b };
+    });
+    const bottoni = segni.map(s => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'm3d-b';
+      const o = { s, b, gruppo: [] };
+      b.addEventListener('click', ev => {
+        ev.stopPropagation();
+        if (o.gruppo.length > 1) {         // segni raggruppati: ci si avvicina finché non si separano
+          const pp = o.gruppo.map(g => g.s.pos.c || g.s.pos.p);
+          cam.target = [0, 1, 2].map(c => pp.reduce((a, q) => a + q[c], 0) / pp.length);
+          cam.dist = Math.max(G.raggio * 0.08, cam.dist * 0.45); requestAnimationFrame(disegna);
+        } else op.clic(s);
+      });
+      ov.append(b); return o;
+    });
+    function disegna() {
+      const w = box.clientWidth, h = box.clientHeight, dpr = window.devicePixelRatio || 1;
+      if (!w || !h) return;
+      if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+      gl.viewport(0, 0, cv.width, cv.height); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      const t = cam.target, cp = Math.cos(cam.pitch);
+      const e = [t[0] + cam.dist * cp * Math.sin(cam.yaw), t[1] + cam.dist * cp * Math.cos(cam.yaw), t[2] + cam.dist * Math.sin(cam.pitch)];
+      const M = mul(prosp(0.7, w / h, G.raggio * 0.05, G.raggio * 10), guarda(e, t, [0, 0, 1]));
+      gl.useProgram(pr);
+      gl.bindBuffer(gl.ARRAY_BUFFER, bP); gl.enableVertexAttribArray(aP); gl.vertexAttribPointer(aP, 3, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, bN); gl.enableVertexAttribArray(aN); gl.vertexAttribPointer(aN, 3, gl.FLOAT, false, 0, 0);
+      gl.uniformMatrix4fv(uM, false, M); gl.uniform3fv(uE, e); gl.uniform1f(uA, op.trasparente ? 0.35 : 1.0);
+      if (op.trasparente) { gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); gl.depthMask(false); }
+      gl.drawArrays(gl.TRIANGLES, 0, G.P.length / 3);
+      gl.depthMask(true); gl.disable(gl.BLEND);
+      gl.disableVertexAttribArray(aN);
+      gl.useProgram(prL); gl.uniformMatrix4fv(uLM, false, M);
+      anelli.forEach(({ s, b }) => {
+        const col = op.selezionato === s.id ? '#1d4ed8' : op.colore(s);
+        gl.uniform3fv(uLC, [1, 3, 5].map(i => parseInt(col.slice(i, i + 2), 16) / 255));
+        gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.enableVertexAttribArray(aL); gl.vertexAttribPointer(aL, 3, gl.FLOAT, false, 0, 0); gl.drawArrays(gl.LINE_LOOP, 0, 48);
+      });
+      const vis = [];
+      bottoni.forEach(o => {
+        const { s, b } = o;
+        const p = s.pos.c || s.pos.p, x = M[0] * p[0] + M[4] * p[1] + M[8] * p[2] + M[12], y = M[1] * p[0] + M[5] * p[1] + M[9] * p[2] + M[13], ww = M[3] * p[0] + M[7] * p[1] + M[11] * p[2] + M[15];
+        o.gruppo = [];
+        if (ww <= 0) { b.hidden = true; return; }
+        const v = [e[0] - p[0], e[1] - p[1], e[2] - p[2]], lv = Math.hypot(...v), nr = s.pos.n || [0, 0, 0];
+        o.x = (x / ww + 1) / 2 * w; o.y = (1 - y / ww) / 2 * h; o.d = lv;
+        o.dietro = !op.trasparente && !s.pos.r && s.pos.come !== 'mezzo' && (nr[0] * v[0] + nr[1] * v[1] + nr[2] * v[2]) / lv < -0.15;
+        vis.push(o);
+      });
+      // segni che si sovrappongono a video: uno solo (il più grave, poi il più vicino) con «+N»
+      const imp = o => (op.selezionato === o.s.id ? 100 : 0) + (op.trovati.has(o.s.id) ? 50 : 0) + (o.dietro ? 0 : 10) + RANK[o.s.c];
+      vis.sort((a, b) => imp(b) - imp(a) || a.d - b.d);
+      const capi = [];
+      vis.forEach(o => {
+        const c = capi.find(q => Math.abs(q.x - o.x) < 30 && Math.abs(q.y - o.y) < 20);
+        if (c) { c.gruppo.push(o); o.b.hidden = true; } else { o.gruppo = [o]; capi.push(o); }
+      });
+      capi.forEach(o => {
+        const { s, b } = o, n = o.gruppo.length;
+        const peggiore = o.gruppo.reduce((a, q) => RANK[q.s.c] > RANK[a.s.c] ? q : a, o).s;
+        const col = op.colore(peggiore);
+        b.hidden = false;
+        b.textContent = s.etichetta + (n > 1 ? ` +${n - 1}` : '');
+        b.title = o.gruppo.flatMap(q => q.s.xs.map(x => x.q.nome)).join('\n') + (n > 1 ? '\n(clic per avvicinarsi)' : '');
+        b.style.left = o.x + 'px'; b.style.top = o.y + 'px';
+        b.style.borderColor = col; b.style.background = col + '33'; b.style.zIndex = String(Math.round(100000 - o.d));
+        b.classList.toggle('is-sel', op.selezionato === s.id);
+        b.classList.toggle('is-trovato', op.trovati.has(s.id));
+        b.classList.toggle('is-gruppo', n > 1);
+        b.classList.toggle('is-dietro', o.dietro && n === 1);
+      });
+    }
+    let drag = null;
+    cv.addEventListener('pointerdown', ev => { drag = { x: ev.clientX, y: ev.clientY, yaw: cam.yaw, pitch: cam.pitch, t: cam.target.slice(), pan: ev.button === 2 || ev.shiftKey }; cv.setPointerCapture(ev.pointerId); });
+    cv.addEventListener('pointermove', ev => {
+      if (!drag) return; const dx = ev.clientX - drag.x, dy = ev.clientY - drag.y;
+      if (drag.pan) {
+        const kk = cam.dist / box.clientHeight * 0.8, cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw), sp = Math.sin(cam.pitch), cp = Math.cos(cam.pitch);
+        const dx3 = [-cy, sy, 0], up = [-sp * sy, -sp * cy, cp];
+        cam.target = drag.t.map((v, i) => v - (dx3[i] * dx - up[i] * dy) * kk);
+      } else { cam.yaw = drag.yaw - dx * 0.008; cam.pitch = Math.max(-1.5, Math.min(1.5, drag.pitch + dy * 0.008)); }
+      requestAnimationFrame(disegna);
+    });
+    cv.addEventListener('pointerup', () => { drag = null; });
+    cv.addEventListener('contextmenu', ev => ev.preventDefault());
+    cv.addEventListener('wheel', ev => { ev.preventDefault(); cam.dist = Math.max(G.raggio * 0.15, Math.min(G.raggio * 8, cam.dist * (ev.deltaY > 0 ? 1.15 : 1 / 1.15))); requestAnimationFrame(disegna); }, { passive: false });
+    new ResizeObserver(() => requestAnimationFrame(disegna)).observe(box);
+    disegna();
+    return {
+      evidenzia(ids) { op.trovati = ids; requestAnimationFrame(disegna); },
+      trasparenza(si) { op.trasparente = si; requestAnimationFrame(disegna); },
+      vedi(v) {
+        const [yaw, pitch] = { sopra: [0, 1.5], davanti: [0, 0], lato: [Math.PI / 2, 0] }[v];
+        cam.yaw = yaw; cam.pitch = pitch; cam.target = G.centro.slice(); cam.dist = G.raggio * 2.5; requestAnimationFrame(disegna);
+      },
+      vai(s, subito) {
+        // si guarda l'elemento dal lato libero: lungo l'asse per fori e cilindri (un foro dentro il pezzo dal lato
+        // si vedrebbe solo la parete), lungo la normale per le facce; distanza che lascia vedere ciò che c'è intorno
+        const t = (s.pos.c || s.pos.p).slice(), ax = s.pos.asse || s.pos.n;
+        cam.target = t;
+        if (ax && Math.hypot(...ax) > 0.5) {
+          let d = ax.slice();
+          if (s.pos.asse) {                 // asse: verso l'esterno del pezzo (dal centro del pezzo verso l'elemento)
+            const v = [0, 1, 2].map(c => t[c] - G.centro[c]);
+            if (d[0] * v[0] + d[1] * v[1] + d[2] * v[2] < 0) d = d.map(x => -x);
+          }
+          const l = Math.hypot(...d); d = d.map(x => x / l);
+          cam.pitch = Math.max(-1.5, Math.min(1.5, Math.asin(Math.max(-1, Math.min(1, d[2])))));
+          if (Math.abs(d[2]) < 0.999) cam.yaw = Math.atan2(d[0], d[1]);
+        }
+        cam.dist = Math.max(G.raggio * 0.35, Math.min(G.raggio * 1.2, (s.pos.r || 0) * 5));
+        if (!subito) { op.scegli(s); return; }
+        requestAnimationFrame(disegna);
+      },
+      tutto() { cam.target = G.centro.slice(); cam.dist = G.raggio * 2.5; requestAnimationFrame(disegna); },
+      zoom(f) { cam.dist = Math.max(G.raggio * 0.15, Math.min(G.raggio * 8, cam.dist * f)); requestAnimationFrame(disegna); },
+    };
+  }
+})();

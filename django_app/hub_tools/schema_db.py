@@ -36,7 +36,7 @@ APP_INFO: dict[str, tuple[str, str, str]] = {
     "produzione": ("Operations", "#0d9488", "Controllo dimensionale: scheda dell'OP (tabella legacy ordini_produzione, letta) con i documenti "
                    "di produzione registrati e i tipi decisi in Impostazioni; FAI, programmi CAM/CMM e anomalie letti dai loro moduli; "
                    "archivio dei report CMM letti dalla share Collaudo (report e misure, esclusioni, note, quote unite, impostazioni avvisi) per l'analisi delle quote; "
-                   "anagrafica dei P/N (produzione_articolopn: descrizione, cliente, disegno, stato e riepilogo precalcolato del catalogo, rischio e salute), registro delle quote (produzione_quotacapacita: Cpk, Ppk, verdetto, rischio, programma in uso, base fissa dei limiti di controllo e analisi completa compressa; per Quote CMM, pagina della quota, scheda P/N e confronto fra P/N)"),
+                   "anagrafica dei P/N (produzione_articolopn: descrizione, cliente, disegno, stato e riepilogo precalcolato del catalogo, rischio e salute), registro delle quote (produzione_quotacapacita: Cpk, Ppk, verdetto, rischio, programma in uso, base fissa dei limiti di controllo e analisi completa compressa; per Quote CMM, pagina della quota, scheda P/N e confronto fra P/N); disegno ballonato del P/N e posizioni dei ballon delle quote CMM per la scheda «Disegno» (anteprima) di Analisi quote (produzione_disegnoballonato con le proposte dell'AI sulle scansioni, produzione_posizioneballon con chi e quando); preparazione in background della scheda «3D» (produzione_modello3d: stato del lavoro, numeri e posizioni calcolate dal programma CALYPSO)"),
     "smo": ("Operations", "#ea580c", "SMO - Schede modifica lavorazione (MOD.003): scheda con articolo, tipologia (attrezzatura, programma, ciclo), "
             "motivazione, descrizione, metodo di controllo, tre firme (redattore, esecutore, CQU) e collegamenti a NC/azioni correttive "
             "di Gestione anomalie e a quote CMM; eventi immutabili, allegati cifrati, firme con le immagini del Registro timbri "
@@ -110,7 +110,7 @@ CONNESSIONI_ESTERNE: list[dict] = [
     {
         "nome": "Share dei report CMM (Collaudo)",
         "cosa": "Cartella di rete con i report CMM CALYPSO in PDF, una cartella per P/N e dentro una per OP. L'HUB la legge soltanto: ogni ora i PDF nuovi o cambiati finiscono nell'archivio delle misure; il PDF resta sulla share e si apre dal portale.",
-        "chi": "Controllo dimensionale → Andamento quote, report CMM nelle schede P/N e OP; Gestione anomalie → pannello «Dal report CMM (PDF)» aperto da un report dell'archivio.",
+        "chi": "Controllo dimensionale → Andamento quote, report CMM nelle schede P/N e OP, Analisi quote › 3D (anteprima: dalla cartella del programma CALYPSO legge model.fct e inspection; sul server restano solo le posizioni calcolate e il modello compresso per il browser in media_private); Gestione anomalie → pannello «Dal report CMM (PDF)» aperto da un report dell'archivio.",
         "config": "PRODUZIONE_REPORT_CMM_ROOT (vuota = spenta), PRODUZIONE_REPORT_CMM_MINUTI; lavoro pianificato produzione_report_cmm_giro; statistiche e indici nella manutenzione notturna di tutto il database (db_maintenance, 00:30); misure CMM in cluster (report_id, id) compresse PAGE; lettura NTFS+SMB per l'utente del portale e di qcluster.",
         "controllo": "Andamento quote di un P/N: «Cartella non leggibile» o «Report letti il …»; manage.py leggi_report_cmm --pn <P/N>.",
     },
@@ -120,6 +120,20 @@ CONNESSIONI_ESTERNE: list[dict] = [
         "chi": "SMO → Archivio cartaceo, scheda P/N (sezione SMO), suggerimenti del programma nella Nuova SMO, Ctrl+K, assistente AI.",
         "config": "SMO_ARCHIVIO_CARTACEO_ROOT (vuota = spenta), TESSERACT_CMD/TESSDATA_PREFIX per l'OCR (facoltativo); lavoro django-q smo.tasks.run_leggi_archivio dal pulsante «Leggi l'archivio» delle Impostazioni SMO; lettura NTFS+SMB per l'utente del portale e di qcluster.",
         "controllo": "Impostazioni SMO › Archivio cartaceo: esito dell'ultima lettura («Cartella dell'archivio non raggiungibile» se manca l'accesso).",
+    },
+    {
+        "nome": "Cartella dei disegni: disegni ballonati (Analisi quote › Disegno, anteprima)",
+        "cosa": "Stessa cartella dei disegni: l'HUB legge soltanto il PDF ballonato più recente del P/N (sottocartella con BALLON nel nome) quando si apre la scheda «Disegno» o si preme «Rileggi il disegno»; salva percorso, data e misure delle pagine (produzione_disegnoballonato) e le posizioni dei numeri delle quote CMM (produzione_posizioneballon, mai cancellate: disattivate con chi e quando). Le pagine si disegnano dalla share a ogni richiesta, non si salvano.",
+        "chi": "Controllo dimensionale → Analisi quote, scheda «Disegno».",
+        "config": "PRODUZIONE_DISEGNI_ROOT (di default uguale a SMO_ARCHIVIO_CARTACEO_ROOT; vuota = scheda spenta); lettura NTFS+SMB per l'utente del portale.",
+        "controllo": "Analisi quote › Disegno: nome del file in testata, oppure il messaggio «non c'è un disegno ballonato» / «Cartella dei disegni non raggiungibile».",
+    },
+    {
+        "nome": "Server AI interno: controllo dei ballon messi a mano sul disegno",
+        "cosa": "Sulle scansioni, in background (django-q produzione.tasks.run_cerca_ballon, a passi di 10 minuti), i cerchi trovati con OpenCV vanno uno a uno al modello, che legge il numero: diventano proposte (produzione_disegnoballonato.ricerca_proposte), mai posizioni. Quando una persona mette un numero sul disegno ballonato, un ritaglio di circa 2 cm attorno al punto va al modello di visione su Ollama (rete interna), che risponde con il numero che legge. Uguale = posizione valida; diverso = la pagina chiede conferma sul ritaglio; nessuna risposta = posizione «da verificare». Le immagini non escono dall'azienda.",
+        "chi": "Controllo dimensionale → Analisi quote › Disegno («Dov'è il N?», «Riverifica con l'AI»).",
+        "config": "OLLAMA_BASE_URL, SMO_AI_MODELLO_VISIONE (default qwen3-vl:8b-instruct; vuoto = controllo spento, posizioni da verificare).",
+        "controllo": "Messaggio dopo il clic: «l'AI legge …» oppure «l'AI non risponde: resta da verificare».",
     },
     {
         "nome": "Server AI interno: lettura delle SMO cartacee scritte a mano",

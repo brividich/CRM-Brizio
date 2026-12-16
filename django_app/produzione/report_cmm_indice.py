@@ -256,7 +256,22 @@ def _leggi_report(cartella: CartellaReportCMM, percorso: str, file: str, dimensi
                 fuori_di=r.get("fuori_di") if r.get("fuori") else None, da_verificare=bool(r.get("da_verificare")),
             ) for n, r in enumerate(righe)
         ], batch_size=500)
+    if esistente is None and report.pn and report.programma_base and not report.errore:
+        transaction.on_commit(lambda: _prepara_3d(report.pn, report.programma_base))
     return report
+
+
+def _prepara_3d(pn: str, prog: str) -> None:
+    """Report nuovo: le posizioni del modello 3D si ricalcolano in background (il programma può essere cambiato)."""
+    from django.core.cache import cache
+
+    from . import calypso_3d
+
+    try:
+        cache.delete(f"produzione_calypso3d_cartella:{pn}:{prog}")
+        calypso_3d.accoda(pn, prog, motivo="report nuovo")
+    except Exception:  # il 3D non deve mai fermare la lettura dei report
+        logger.exception("report CMM: 3D non accodato per %s %s", pn, prog)
 
 
 # Colonne lette per confrontare i report noti di una cartella con i file sul disco (ordine usato in leggi_cartella).
@@ -377,6 +392,14 @@ def giro(minuti: int | None = None) -> dict:
         tot["compresse"] = comprimi_vecchie(60)          # le analisi salvate nel vecchio formato, un po' per giro
     except Exception:  # pragma: no cover - il catalogo non deve fermare la lettura dei report
         logger.exception("report CMM: sincronizzazione degli articoli")
+    # Scheda 3D di Analisi quote: preparata in background per i programmi con report recenti (10 per giro)
+    try:
+        from . import calypso_3d
+
+        tot["modelli3d"] = calypso_3d.prepara_recenti(10)
+        tot["modelli3d_tolti"] = calypso_3d.pulisci_file()
+    except Exception:  # il 3D non deve fermare la lettura dei report
+        logger.exception("report CMM: preparazione dei modelli 3D")
     return tot
 
 

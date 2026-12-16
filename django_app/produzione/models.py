@@ -338,3 +338,114 @@ class QuotaCapacita(models.Model):
 
     def __str__(self) -> str:
         return f"{self.pn} {self.prog} {self.nome}"
+
+
+class DisegnoBallonato(models.Model):
+    """Il disegno ballonato di un P/N letto dalla cartella dei disegni (``disegni_ballon``): file, pagine e tipo.
+
+    Anteprima «Disegno» di Analisi quote. Il PDF resta sulla share: qui solo percorso, data e misure delle pagine."""
+
+    class Tipo(models.TextChoices):
+        TESTO = "testo", "PDF con i numeri come testo"
+        IMMAGINE = "immagine", "Scansione o testo in tratti"
+
+    pn = models.CharField(max_length=100, unique=True, verbose_name="P/N")
+    percorso = models.CharField(max_length=500, blank=True, default="", help_text="File sulla share (vuoto = non trovato).")
+    modificato_il = models.DateTimeField(null=True, blank=True, help_text="Data del file quando è stato letto.")
+    tipo = models.CharField(max_length=10, choices=Tipo.choices, blank=True, default="")
+    pagine = models.JSONField(default=list, blank=True, help_text="[[larghezza, altezza], …] in punti, già ruotate.")
+    errore = models.CharField(max_length=300, blank=True, default="")
+    letto_il = models.DateTimeField(null=True, blank=True)
+    # Ricerca dei ballon sulle scansioni (``disegni_ballon.cerca_passo``): cerchi trovati sull'immagine e numero che
+    # l'AI interna legge dentro ciascuno. Sono solo proposte per chi posiziona: mai posizioni.
+    ricerca_stato = models.CharField(max_length=10, blank=True, default="", help_text="'' | coda | corso | fatta | errore")
+    ricerca_candidati = models.JSONField(default=list, blank=True, help_text="[[pagina, x, y, raggio], …] cerchi trovati.")
+    ricerca_letti = models.PositiveIntegerField(default=0, help_text="Candidati già letti dall'AI.")
+    ricerca_proposte = models.JSONField(default=list, blank=True, help_text="[[pagina, x, y, numero letto], …]")
+    ricerca_errore = models.CharField(max_length=300, blank=True, default="")
+    ricerca_il = models.DateTimeField(null=True, blank=True, help_text="Fine della ricerca.")
+
+    class Meta:
+        verbose_name = "Disegno ballonato"
+        verbose_name_plural = "Disegni ballonati"
+
+    def __str__(self):
+        return self.pn
+
+
+class PosizioneBallon(models.Model):
+    """Dove sta un ballon (numero della quota CMM) sul disegno. Mai cancellata: chi la cambia la disattiva e ne crea
+    una nuova, così resta chi ha messo cosa e quando.
+
+    Valida solo se letta come testo in un cerchio del PDF, oppure messa da una persona e confermata dalla lettura
+    dell'AI nel punto (o confermata di nuovo a mano quando l'AI legge altro)."""
+
+    class Fonte(models.TextChoices):
+        PDF = "pdf", "Testo del PDF dentro un cerchio"
+        MANO = "mano", "Messa a mano"
+
+    class Stato(models.TextChoices):
+        VALIDA = "valida", "Valida"
+        DA_VERIFICARE = "verifica", "Da verificare (AI non raggiungibile)"
+        NON_SUL_DISEGNO = "assente", "Non è sul disegno"
+
+    disegno = models.ForeignKey(DisegnoBallonato, on_delete=models.CASCADE, related_name="posizioni")
+    numero = models.CharField(max_length=10)
+    pagina = models.PositiveSmallIntegerField(default=0)
+    x = models.FloatField(default=0)
+    y = models.FloatField(default=0)
+    raggio = models.FloatField(default=8)
+    fonte = models.CharField(max_length=6, choices=Fonte.choices)
+    stato = models.CharField(max_length=10, choices=Stato.choices, default=Stato.VALIDA)
+    lettura_ai = models.CharField(max_length=40, blank=True, default="", help_text="Quello che l'AI legge nel punto.")
+    confermata_diversa = models.BooleanField(default=False, help_text="L'AI leggeva altro e la persona ha confermato lo stesso.")
+    attiva = models.BooleanField(default=True)
+    creata_da = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    creata_il = models.DateTimeField(auto_now_add=True)
+    tolta_da = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    tolta_il = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        verbose_name = "Posizione di un ballon"
+        verbose_name_plural = "Posizioni dei ballon"
+        indexes = [models.Index(fields=["disegno", "attiva"], name="prod_posb_dis_att")]
+
+
+class Modello3D(models.Model):
+    """Preparazione in background della scheda «3D» di Analisi quote per un P/N e un programma (``calypso_3d``):
+    stato del lavoro, numeri e posizioni calcolate (restano anche se la cache si svuota). Il modello compresso
+    per il browser è un file nella cartella privata del server; il programma CALYPSO resta sulla share."""
+
+    class Stato(models.TextChoices):
+        CODA = "coda", "In coda"
+        CORSO = "corso", "In calcolo"
+        PRONTO = "pronto", "Pronto"
+        ERRORE = "errore", "Errore"
+        VUOTO = "vuoto", "Senza programma CALYPSO"
+
+    pn = models.CharField(max_length=100, verbose_name="P/N")
+    programma = models.CharField(max_length=200, help_text="Programma base (come in Analisi quote).")
+    cartella = models.CharField(max_length=500, blank=True, default="", help_text="Cartella del programma CALYPSO.")
+    chiave = models.CharField(max_length=600, blank=True, default="", help_text="Versione dei file letti (cambia se cambiano).")
+    stato = models.CharField(max_length=10, choices=Stato.choices, default=Stato.CODA)
+    motivo = models.CharField(max_length=40, blank=True, default="", help_text="Chi l'ha chiesto: report nuovo, apertura, giro, a mano.")
+    triangoli = models.PositiveIntegerField(default=0)
+    mostrati = models.PositiveIntegerField(default=0, help_text="Triangoli mandati al browser (semplificato oltre 450.000).")
+    caratteristiche = models.PositiveIntegerField(default=0)
+    posizionate = models.PositiveIntegerField(default=0)
+    secondi = models.FloatField(default=0)
+    byte_modello = models.PositiveIntegerField(default=0, help_text="Peso del modello compresso per il browser.")
+    errore = models.CharField(max_length=300, blank=True, default="")
+    dati = models.JSONField(default=dict, blank=True, help_text="Posizioni calcolate (le stesse della cache).")
+    richiesto_il = models.DateTimeField(null=True, blank=True)
+    iniziato_il = models.DateTimeField(null=True, blank=True)
+    finito_il = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        verbose_name = "Modello 3D preparato"
+        verbose_name_plural = "Modelli 3D preparati"
+        constraints = [models.UniqueConstraint(fields=["pn", "programma"], name="prod_m3d_pn_prog")]
+        indexes = [models.Index(fields=["stato", "richiesto_il"], name="prod_m3d_stato")]
+
+    def __str__(self) -> str:
+        return f"{self.pn} · {self.programma} · {self.get_stato_display()}"

@@ -65,7 +65,8 @@ class AlertDetailTest(_Base):
             decision_trace={"decision": "alert", "rule": "Backup missing/failed => alert", "backup_status": "failed", "alert_created": True},
         )
         html = self.client.get(reverse("security:alert_detail", args=[alert.pk])).content.decode()
-        self.assertIn("Backup missing/failed =&gt; alert", html)
+        self.assertIn("Backup missing/failed", html)
+        self.assertNotIn("=&gt; alert", html)  # la regola in parole, senza il gergo del motore
         self.assertIn("Esito backup", html)
         self.assertNotIn("{&#x27;", html)  # niente dict Python grezzo
         self.assertNotIn("raw_body_hash", html)

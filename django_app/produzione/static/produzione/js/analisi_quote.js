@@ -28,7 +28,7 @@
   const S = {
     prog: iniziale.prog || '', per: iniziale.per === 'tutto' ? '' : (iniziale.per || 'fin'), fin: +iniziale.fin || 30, da: iniziale.da || '', a: iniziale.a || '',
     ops: new Set((iniziale.op || '').split('~').filter(Boolean)), sn: /^\d+$/.test(iniziale.r || '') ? +iniziale.r : null,
-    tab: ['quota', 'mappa', 'confronto', 'pezzo'].includes(iniziale.tab) ? iniziale.tab : 'quota',
+    tab: (['quota', 'mappa', 'confronto', 'pezzo'].includes(iniziale.tab) || (['disegno', 'modello'].includes(iniziale.tab) && document.querySelector(`[data-tab="${iniziale.tab}"]`))) ? iniziale.tab : 'quota',
     q: iniziale.q || '', nom: iniziale.nom || '', cmp: (iniziale.cmp || '').split('~').filter(Boolean),
     filtro: iniziale.f || 'tutte', ord: iniziale.ord || '', cerca: '',
     media: true, sigma: false, perOp: false, scala: 'valore', zoom: null, pezzo2: null,
@@ -726,6 +726,8 @@
         toggle('Colori per OP', 'perOp', 'Colora i punti dei 3 OP più recenti'),
         toggle('Segnali', 'segnali', 'Evidenzia i segnali di controllo statistico'),
         S.zoom ? el('button', { type: 'button', class: 'aq-toggle', onclick: () => { S.zoom = null; disegnaVista(); } }, 'Reimposta zoom') : null,
+        !solo && document.querySelector('[data-tab="modello"]') ? el('button', { type: 'button', class: 'aq-toggle', title: `Apri la scheda 3D centrata sull'elemento di questa quota`,
+          onclick: () => { S.vai3d = x.q.id; S.tab = 'modello'; disegnaTutto(); } }, 'Vedi sul 3D') : null,
         ultimoRep ? el('a', { class: 'aq-link', href: urlReport(ultimoRep[0]) }, 'Ultimo report') : null,
         !solo && x.q.pk && root.dataset.urlQuota ? el('a', { class: 'aq-link', href: root.dataset.urlQuota.replace(/0\/?$/, `${x.q.pk}/`) }, 'Pagina della quota') : null)));
     if (x.s.i0) {
@@ -1125,11 +1127,19 @@
   function disegnaVista() {
     $$('[data-tab]').forEach(b => { b.classList.toggle('is-on', b.dataset.tab === S.tab); b.setAttribute('aria-selected', b.dataset.tab === S.tab ? 'true' : 'false'); });
     $$('[data-pane]').forEach(p => { p.hidden = p.dataset.pane !== S.tab; });
-    $('[data-corpo]').classList.toggle('is-largo', S.tab === 'mappa');
+    $('[data-corpo]').classList.toggle('is-largo', ['mappa', 'disegno', 'modello'].includes(S.tab));
     $('[data-conta-cmp]').textContent = S.cmp.length || '';
     nascondiTooltip();
     const pane = $(`[data-pane="${S.tab}"]`);
-    ({ quota: vistaQuota, mappa: vistaMappa, confronto: vistaConfronto, pezzo: vistaPezzo })[S.tab](pane);
+    // Disegno ballonato (anteprima): in aq_disegno.js, con gli aiuti di questa pagina.
+    const disegno = p => (window.AQDisegno ? window.AQDisegno(p, { el, sv, root, info, statoCpk, apriQuota, mostraTooltip, nascondiTooltip, csrf })
+      : p.replaceChildren(el('p', { class: 'aq-vuoto', text: 'Scheda non caricata.' })));
+    // Modello 3D dal programma CALYPSO (anteprima): in aq_modello3d.js.
+    const filtroEt = [S.filtro !== 'tutte' ? (FILTRI.find(x => x[0] === S.filtro) || FILTRI[0])[1] : '', S.cerca ? `«${S.cerca}»` : ''].filter(Boolean).join(' + ');
+    const vai = S.vai3d; S.vai3d = null;
+    const modello = p => (window.AQModello3D ? window.AQModello3D(p, { el, root, info, statoCpk, apriQuota, prog: S.prog, filtrate: quoteFiltrate(), filtroEt, vai, sparkline, num, csrf })
+      : p.replaceChildren(el('p', { class: 'aq-vuoto', text: 'Scheda non caricata.' })));
+    ({ quota: vistaQuota, mappa: vistaMappa, confronto: vistaConfronto, pezzo: vistaPezzo, disegno, modello })[S.tab](pane);
     salvaUrl();
   }
   function disegnaTutto() {
@@ -1138,6 +1148,7 @@
     disegnaKpi();
     if (solo) S.tab = 'quota';
     if (!solo && S.tab === 'quota' && !info.some(x => x.q.id === S.q && x.pts.length)) { const f = quoteFiltrate()[0]; S.q = f ? f.q.id : ''; }
+    root.classList.toggle('aq-pagina-intera', S.tab === 'modello');   // il 3D usa tutta la larghezza della pagina
     disegnaLista();
     disegnaVista();
   }

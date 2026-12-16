@@ -132,7 +132,8 @@ def avvisa(*, local_id: int, dest: str, chi: str, nota: str = "", escludi=None) 
                 continue
             r = avvisa_incaricato(anomalia_id=local_id, op_id=str(row.get("ex_op_nominativo") or "").strip(),
                                   ruolo=ruolo_da(dest), persona_id=uid, chi=chi, nota=nota,
-                                  seriale=str(row.get("seriale") or ""), descrizione=str(row.get("descrizione") or ""))
+                                  seriale=str(row.get("seriale") or ""), descrizione=str(row.get("descrizione") or ""),
+                                  verifica_incarico=False)
             esito["avvisati"] += 1
             if not r.get("email"):
                 esito["senza_email"] += 1

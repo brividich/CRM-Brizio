@@ -27,7 +27,7 @@ from tasks.tech_paths import normalizza_percorso
 
 from . import articoli
 from . import guida as guida_mod
-from . import nuovo_op, segnalazioni, services
+from . import disegni_ballon, nuovo_op, segnalazioni, services
 from . import report_cmm_indice as cmm
 from . import report_cmm_pagine as pagine_cmm
 from .acl_bootstrap import PERM_ARTICOLI, PERM_DOCUMENTI, PERM_IMPOSTAZIONI, PERM_QUOTE, PERM_VIEW
@@ -253,6 +253,7 @@ def pn_quote(request):
     return render(request, "produzione/quote.html", _ctx(
         request, "pn", pn=pn, programmi=programmi, prog=prog, stato=stato, url_smo_nuova=_url_smo_nuova(request),
         cartella=CartellaReportCMM.objects.filter(pn=pn).order_by("-letta_il").first(), attivo=cmm.attivo(),
+        disegni_attivi=disegni_ballon.attivo(), modello3d_attivo=cmm.attivo(),
     ))
 
 
@@ -452,6 +453,7 @@ FILTRI_MAPPA = {
 RIGHE_MAPPA = 200      # righe della mappa in pagina: oltre, la ricerca per P/N
 QUANTE_ANOMALIE = 15   # anomalie da aprire in pagina (le più recenti)
 MAX_CARATTERISTICHE = 200
+MAX_MODELLI3D = 15     # lavori 3D mostrati nel cruscotto (i più recenti)
 
 
 @login_required
@@ -459,7 +461,9 @@ MAX_CARATTERISTICHE = 200
 def quote_cruscotto(request):
     """Quote CMM di tutti i P/N, dalla salute più bassa: mappa, anomalie da aprire (solo report nuovi), quote da
     guardare e la stessa caratteristica su P/N diversi (``?car=``)."""
-    from .models import QuotaCapacita
+    from django.db.models import Count
+
+    from .models import Modello3D, QuotaCapacita
 
     righe = cmm.cruscotto()
     filtro = request.GET.get("f") or "guardare"
@@ -489,6 +493,8 @@ def quote_cruscotto(request):
         tot={"pn": len(attivi), "fuori": sum(1 for r in attivi if r["fuori_rec"]), "cpk": sum(r["cpk_bassi"] for r in attivi),
              "deriva": sum(r["deriva"] for r in attivi)},
         oggi=ReportCMM.objects.filter(letto_il__date=timezone.localdate(), righe__gt=0).count(), attivo=cmm.attivo(),
+        modelli3d=list(Modello3D.objects.order_by("-richiesto_il", "-pk").defer("dati")[:MAX_MODELLI3D]),
+        modelli3d_conta={r["stato"]: r["n"] for r in Modello3D.objects.values("stato").annotate(n=Count("pk"))},
     ))
 
 
@@ -992,3 +998,274 @@ def pezzo(request):
         request, "pn", op=op, url_anomalia=url_anomalia, url_pn=services.url_pn(pn),
         query_base=urlencode({"pn": pn, "sn": dati["sn"]}), ids_confronto="&".join(f"r={c.pk}" for c in dati["colonne"][-6:]),
         **dati))
+
+
+# ── Disegno ballonato (anteprima): scheda «Disegno» di Analisi quote ─────────────────────────────────────────
+
+def _disegno_o_errore(request, pn: str):
+    from . import disegni_ballon as db
+    from .models import DisegnoBallonato
+
+    if not db.attivo():
+        return None, _json_err("La cartella dei disegni non è impostata (PRODUZIONE_DISEGNI_ROOT).", 404)
+    d = DisegnoBallonato.objects.filter(pn=pn).first()
+    if d is None or not d.letto_il:
+        d = db.leggi(pn, request.user)
+    return d, None
+
+
+@require_GET
+def api_disegno(request):
+    """Stato del disegno ballonato del P/N: pagine, numeri CMM richiesti e posizioni. Risponde sempre in JSON.
+
+    Chi non prepara i disegni vede le pagine solo quando ogni numero è sistemato (niente disegni a metà)."""
+    from tasks.identity import normalize_part_number
+
+    from . import disegni_ballon as db
+
+    if not request.user.is_authenticated:
+        return _json_err("Autenticazione richiesta.", 401)
+    pn = normalize_part_number(request.GET.get("pn") or "")
+    if not pn:
+        return _json_err("Serve il P/N.")
+    d, err = _disegno_o_errore(request, pn)
+    if err:
+        return err
+    puo = request_has_permission_code(request, PERM_QUOTE)
+    numero = db.normalizza_numero(request.GET.get("proposte") or "")
+    if numero:
+        return JsonResponse({"ok": True, "proposte": db.proposte(d, numero) if puo else []})
+    st = db.stato(pn)
+    st["puo_preparare"] = puo
+    if not st["completo"] and not puo:
+        st["pagine"] = []
+        for r in st["numeri"]:
+            r["pos"] = None
+    return JsonResponse(st)
+
+
+@require_GET
+def api_disegno_pagina(request):
+    """Immagine PNG di una pagina del disegno ballonato (dalla share, mai salvata altrove)."""
+    from tasks.identity import normalize_part_number
+
+    from . import disegni_ballon as db
+
+    if not request.user.is_authenticated:
+        return _json_err("Autenticazione richiesta.", 401)
+    pn = normalize_part_number(request.GET.get("pn") or "")
+    d, err = _disegno_o_errore(request, pn)
+    if err:
+        return err
+    try:
+        pagina = int(request.GET.get("p") or 0)
+    except ValueError:
+        return _json_err("Pagina non valida.")
+    if not d.percorso or not 0 <= pagina < len(d.pagine):
+        return _json_err("Pagina non trovata.", 404)
+    if not request_has_permission_code(request, PERM_QUOTE) and not db.stato(pn)["completo"]:
+        return _json_err("Il disegno è ancora da preparare.", 403)
+    try:
+        png = db.immagine_pagina(d, pagina)
+    except Exception as exc:
+        logger.warning("Disegno %s pagina %s non leggibile: %s", pn, pagina, exc)
+        return _json_err("Il disegno non si legge dalla cartella dei disegni.", 502)
+    risposta = HttpResponse(png, content_type="image/png")
+    risposta["Cache-Control"] = "private, max-age=600"
+    return risposta
+
+
+def _programma_3d(request):
+    """(pn, prog, cartella del programma CALYPSO) oppure (…, risposta d'errore JSON)."""
+    from tasks.identity import normalize_part_number
+
+    from . import calypso_3d
+
+    if not request.user.is_authenticated:
+        return None, None, None, _json_err("Autenticazione richiesta.", 401)
+    pn = normalize_part_number(request.GET.get("pn") or "")
+    prog = (request.GET.get("prog") or "").strip()
+    if not pn or not prog:
+        return pn, prog, None, _json_err("Servono P/N e programma.")
+    try:
+        cartella = calypso_3d.cartella_programma(pn, prog)
+    except OSError as exc:
+        logger.warning("Programma CALYPSO %s %s non raggiungibile: %s", pn, prog, exc)
+        return pn, prog, None, _json_err("La cartella Collaudo non è raggiungibile.", 502)
+    if not cartella:
+        return pn, prog, None, JsonResponse({"ok": False, "vuoto": True, "error": "Per questo programma non c'è un programma CALYPSO con il modello 3D nella cartella Collaudo del P/N."})
+    return pn, prog, cartella, None
+
+
+def _info_lavoro(rec) -> dict | None:
+    if rec is None:
+        return None
+    from django.utils import timezone
+
+    def quando(d):
+        return timezone.localtime(d).strftime("%d/%m/%Y %H:%M") if d else ""
+    trascorsi = int((timezone.now() - (rec.iniziato_il if rec.stato == "corso" else rec.richiesto_il)).total_seconds()) \
+        if rec.stato in ("coda", "corso") and (rec.iniziato_il or rec.richiesto_il) else 0
+    return {"stato": rec.stato, "stato_testo": rec.get_stato_display(), "motivo": rec.motivo, "finito": quando(rec.finito_il),
+            "secondi": rec.secondi, "triangoli": rec.triangoli, "mostrati": rec.mostrati, "byte": rec.byte_modello,
+            "errore": rec.errore, "trascorsi": max(trascorsi, 0)}
+
+
+@require_GET
+def api_modello3d(request):
+    """Caratteristiche del programma CALYPSO con la posizione verificata sul modello 3D (anteprima). Se non sono
+    pronte: modello piccolo = si preparano subito; grande = lavoro in background e risposta «in_corso»."""
+    from . import calypso_3d
+
+    pn, prog, cartella, err = _programma_3d(request)
+    if err:
+        return err
+    puo = request_has_permission_code(request, PERM_QUOTE)
+    try:
+        dati = calypso_3d.gia_calcolate(cartella)
+        rec = calypso_3d.lavoro(pn, prog)
+        if dati is None:
+            subito = request.GET.get("subito") == "1"
+            if not subito and not calypso_3d.piccolo(cartella):
+                if not calypso_3d.attivo_ora(rec):
+                    if rec and rec.stato == "errore" and rec.chiave == calypso_3d._chiave(cartella)[:600]:
+                        return JsonResponse({"ok": False, "error": f"Il modello non si prepara: {rec.errore}", "lavoro": _info_lavoro(rec), "puo_ricalcolare": puo})
+                    calypso_3d.accoda(pn, prog, motivo="apertura")
+                    rec = calypso_3d.lavoro(pn, prog)
+                return JsonResponse({"ok": False, "in_corso": True, "pn": pn, "prog": prog, "lavoro": _info_lavoro(rec)})
+            calypso_3d.prepara(pn, prog)
+            rec = calypso_3d.lavoro(pn, prog)
+            dati = calypso_3d.gia_calcolate(cartella)
+            if dati is None:
+                return _json_err(f"Il programma CALYPSO non si legge: {rec.errore if rec else ''}", 502)
+    except (OSError, ValueError) as exc:
+        logger.warning("Modello 3D %s %s non leggibile: %s", pn, prog, exc)
+        return _json_err(f"Il programma CALYPSO non si legge: {exc}", 502)
+    return JsonResponse({"ok": True, "pn": pn, "prog": prog, **dati, "versione": calypso_3d.versione(cartella),
+                         "lavoro": _info_lavoro(rec), "puo_ricalcolare": puo})
+
+
+@require_GET
+def api_modello3d_mesh(request):
+    """Il modello compresso per il browser (formato «M3D2» con gzip, file nella cartella privata del server,
+    rifatto se il programma cambia). ETag: il browser lo riusa finché il programma non cambia."""
+    import gzip
+
+    from django.http import FileResponse, HttpResponseNotModified
+
+    from . import calypso_3d
+
+    pn, prog, cartella, err = _programma_3d(request)
+    if err:
+        return err if err.status_code != 200 else _json_err("Modello non trovato.", 404)
+    try:
+        f, _n = calypso_3d.file_modello(cartella)
+    except (OSError, ValueError) as exc:
+        logger.warning("Modello 3D %s %s non leggibile: %s", pn, prog, exc)
+        return _json_err("Il modello del programma CALYPSO non si legge.", 502)
+    etag = '"%s"' % os.path.basename(f).split(".")[0]
+    if request.headers.get("If-None-Match") == etag:
+        risposta = HttpResponseNotModified()
+    elif "gzip" in request.headers.get("Accept-Encoding", ""):
+        risposta = FileResponse(open(f, "rb"), content_type="application/octet-stream")
+        risposta["Content-Encoding"] = "gzip"
+    else:
+        with gzip.open(f, "rb") as g:
+            risposta = HttpResponse(g.read(), content_type="application/octet-stream")
+    risposta["ETag"] = etag
+    risposta["Cache-Control"] = "private, max-age=604800"
+    risposta["Vary"] = "Accept-Encoding"
+    return risposta
+
+
+@require_POST
+def api_modello3d_ricalcola(request):
+    """Chi gestisce le quote CMM rifà il 3D di un P/N e programma (dopo una modifica al programma CALYPSO)."""
+    from tasks.identity import normalize_part_number
+
+    from . import calypso_3d
+
+    if not request.user.is_authenticated:
+        return _json_err("Autenticazione richiesta.", 401)
+    if not request_has_permission_code(request, PERM_QUOTE):
+        return _json_err("Serve il permesso «Gestire le quote CMM».", 403)
+    corpo = _json_corpo(request)
+    pn, prog = normalize_part_number(corpo.get("pn") or ""), str(corpo.get("prog") or "").strip()
+    if not pn or not prog:
+        return _json_err("Servono P/N e programma.")
+    accodato = calypso_3d.accoda(pn, prog, motivo="a mano", forza=True)
+    log_action(request, "produzione_modello3d_ricalcola", "produzione", {"pn": pn, "prog": prog, "accodato": accodato})
+    return JsonResponse({"ok": True, "accodato": accodato, "lavoro": _info_lavoro(calypso_3d.lavoro(pn, prog))})
+
+
+@login_required
+@require_POST
+def modelli3d_prepara(request):
+    """Cruscotto Quote CMM: accoda il 3D dei programmi con report recenti che non l'hanno ancora pronto."""
+    from . import calypso_3d
+
+    _richiede(request, PERM_QUOTE)
+    n = calypso_3d.prepara_recenti(quanti=50)
+    log_action(request, "produzione_modelli3d_prepara", "produzione", {"accodati": n})
+    messages.success(request, f"Modelli 3D accodati: {n}." if n else "Nessun modello 3D da preparare: sono già pronti o in coda.")
+    return redirect(reverse("produzione:quote_cruscotto") + "#modelli3d")
+
+
+@require_POST
+def api_disegno_azione(request):
+    """Chi gestisce le quote CMM prepara il disegno: mette, segna «non è sul disegno», toglie, rilegge, riverifica."""
+    from tasks.identity import normalize_part_number
+
+    from . import disegni_ballon as db
+
+    if not request.user.is_authenticated:
+        return _json_err("Autenticazione richiesta.", 401)
+    if not request_has_permission_code(request, PERM_QUOTE):
+        return _json_err("Serve il permesso «Gestire le quote CMM».", 403)
+    corpo = _json_corpo(request)
+    pn = normalize_part_number(corpo.get("pn") or "")
+    azione = str(corpo.get("azione") or "")
+    if not pn:
+        return _json_err("Serve il P/N.")
+    d, err = _disegno_o_errore(request, pn)
+    if err:
+        return err
+    if azione == "rileggi":
+        d = db.leggi(pn, request.user)
+        log_action(request, "produzione_disegno_rileggi", "produzione", {"pn": pn, "file": os.path.basename(d.percorso)})
+        return JsonResponse({"ok": True, "esito": "letto", "errore": d.errore})
+    if azione == "cerca":
+        if d.tipo != d.Tipo.IMMAGINE:
+            return _json_err("La ricerca con l'AI serve solo per i disegni scansionati.")
+        if not db.accoda_ricerca(d, subito=True):
+            return _json_err("AI interna non impostata: la ricerca non può partire.")
+        log_action(request, "produzione_disegno_cerca", "produzione", {"pn": pn})
+        return JsonResponse({"ok": True, "esito": "in coda"})
+    if azione == "riverifica":
+        esito = db.riverifica(d, request.user)
+        log_action(request, "produzione_disegno_riverifica", "produzione", {"pn": pn, **esito})
+        return JsonResponse({"ok": True, "esito": "riverificato", **esito})
+    numero = db.normalizza_numero(str(corpo.get("numero") or ""))
+    if not numero or numero not in db.numeri_cmm(pn):
+        return _json_err("Il numero non è fra quelli delle quote CMM in uso di questo P/N.")
+    if not d.percorso:
+        return _json_err(d.errore or "Disegno non trovato.", 404)
+    if azione == "metti":
+        try:
+            esito = db.metti(d, numero, int(corpo.get("pagina") or 0), float(corpo.get("x")), float(corpo.get("y")),
+                             request.user, conferma_diversa=bool(corpo.get("conferma")))
+        except (TypeError, ValueError) as exc:
+            return _json_err(str(exc) or "Punto non valido.")
+        if esito["esito"] != "chiedi":
+            log_action(request, "produzione_disegno_ballon", "produzione",
+                       {"pn": pn, "numero": numero, "pagina": corpo.get("pagina"), "esito": esito["esito"], "lettura_ai": esito["lettura_ai"]})
+        return JsonResponse({"ok": True, **esito})
+    if azione == "assente":
+        db.non_sul_disegno(d, numero, request.user)
+        log_action(request, "produzione_disegno_ballon", "produzione", {"pn": pn, "numero": numero, "esito": "non sul disegno"})
+        return JsonResponse({"ok": True, "esito": "assente"})
+    if azione == "togli":
+        db.togli(d, numero, request.user)
+        log_action(request, "produzione_disegno_ballon", "produzione", {"pn": pn, "numero": numero, "esito": "tolto"})
+        return JsonResponse({"ok": True, "esito": "tolto"})
+    return _json_err("Azione sconosciuta.")

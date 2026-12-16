@@ -43,6 +43,7 @@ mssql-python==1.16.0        # via mssql-django
 mssql-python-odbc==18.6.2.2  # via mssql-python
 mssql-python-rs==0.3.0      # via mssql-python
 numpy==2.2.6              # via -r requirements.in (lettura planimetrie verifiche periodiche)
+opencv-python-headless==5.1.0.95  # via -r requirements.in
 openpyxl==3.1.5           # via -r requirements.in
 packaging==26.3           # via -r requirements.in
 pillow==13.0.0            # via -r requirements.in, qrcode, reportlab

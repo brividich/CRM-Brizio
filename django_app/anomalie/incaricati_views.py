@@ -125,6 +125,8 @@ def api_incaricato_cambia(request):
         "in_carico_a_me": dq.in_carico_a_me(io, row, info),
         "puo_cambiare_incaricato": inc.puo_cambiare(request, row, info),
         "mail": bool(avviso.get("mail")),
+        "mail_in_coda": bool(avviso.get("mail_in_coda")),
+        "mail_minuti": avviso.get("minuti") or 0,
         "senza_email": bool(dopo) and not avviso.get("email"),
     })
 

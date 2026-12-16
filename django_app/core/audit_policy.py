@@ -73,6 +73,7 @@ TECHNICAL_EXCLUDED_MODELS: frozenset[str] = frozenset({
     "produzione.reportcmm",               # riletto dalla share (l'esclusione a mano ha la sua voce)
     "produzione.misuracmm",               # misure del report, ricreate a ogni rilettura
     "produzione.quotacapacita",           # analisi calcolata dal giro
+    "produzione.modello3d",               # 3D preparato in background dal programma CALYPSO (rifatto se cambia)
     # v6 (29/11/2026): gli altri scrittori automatici misurati in produzione dal 25/11, nessuna persona dietro.
     "registro_log.attivitaraccolta",      # è già il diario del raccoglitore (62.000 righe in quattro giorni)
     "security.watchguardaggiornamento",   # riletto da WatchGuard: cancellato e riscritto per ogni PC a ogni giro

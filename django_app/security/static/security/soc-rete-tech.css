@@ -530,3 +530,18 @@ body.theme-dark .soc-module .g-vlan-num { color: var(--g-neon); background: var(
 body.theme-dark .soc-module .g-proposte { background: rgba(59, 130, 246, .10); }
 .soc-module .g-titolo-link { margin-left: auto; font-size: 12.5px; font-weight: 600; text-decoration: none; }
 .soc-module .g-titolo-link:hover { text-decoration: underline; }
+
+/* Scheda alert › «Il dispositivo» (partials/alert_dispositivo.html) */
+.soc-module .al-disp-card + .al-disp-card { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border, #e2e8f0); }
+.soc-module .al-disp-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 8px 16px; margin-bottom: 10px; }
+.soc-module .al-disp-nome { margin: 0; font-family: var(--cy-mono, monospace); font-size: 1.15rem; letter-spacing: 0.02em; }
+.soc-module .al-disp-sub { margin: 2px 0 0; color: var(--text-mid, #475569); }
+.soc-module .al-disp-badges { display: flex; flex-wrap: wrap; gap: 6px; }
+.soc-module .al-disp .sec-fact small { display: block; margin-top: 3px; font-size: var(--fs-xs, 12px); }
+.soc-module .al-disp .rh-storico { margin-top: 6px; }
+.soc-module .al-disp-fatti { margin: 8px 0 0; padding-left: 18px; font-size: var(--fs-sm, 13px); }
+.soc-module .al-disp-azioni { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; }
+.soc-module .al-disp-ip { margin-top: 10px; }
+.soc-module .al-disp { margin-top: 18px; }
+.soc-module .al-disp > .sec-subhead small { font-weight: 400; text-transform: none; letter-spacing: 0; }
+.soc-module .al-disp-titoletto { margin: 14px 0 0; }

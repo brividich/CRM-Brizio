@@ -89,7 +89,8 @@ GUIDA = {
                       ".eml; un secondo link permette di rispondere alle richieste della qualità senza accesso."),
                 ("p", "La riga «In carico» del dettaglio dice a chi tocca l'anomalia. Capocommessa e CAR dell'OP, i CAR "
                       "segnalati e gli amministratori possono «Cambia incaricato»: scelgono la persona e l'anomalia "
-                      "passa subito a lei al posto di chi la aveva (notifica e mail, «In carico a me», può fare quello "
+                      "passa subito a lei al posto di chi la aveva (notifica subito; la mail parte dopo 10 minuti senza "
+                      "nuove affidate, una sola per persona e OP; «In carico a me», può fare quello "
                       "che faceva lui, compresa la decisione qualità); «Torna di serie» lo toglie. Il "
                       "capocommessa si cambia da «Cambia» nella scheda dell'OP (o da «Cambia incaricato» quando "
                       "l'anomalia è in mano al capocommessa): di serie vale per tutto l'OP, anche per le anomalie "

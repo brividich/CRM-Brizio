@@ -967,6 +967,7 @@ urlpatterns = [
     # Ratei ferie/ROL/ex-festività — lista aggregata + export
     path("ratei/", views.ratei_list, name="ratei_list"),
     path("anzianita/", views.anzianita_servizio, name="anzianita_servizio"),
+    path("anzianita/report.pdf", views.anzianita_report_pdf, name="anzianita_report_pdf"),
     path("ratei/export/", views.ratei_export, name="ratei_export"),
 
     # Pannello impostazioni — catalogo cataloghi e permessi del modulo anagrafica

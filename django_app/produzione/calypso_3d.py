@@ -1,0 +1,735 @@
+"""Modello 3D del pezzo dal programma CALYPSO (Analisi quote › 3D, anteprima). Solo lettura dalla share Collaudo.
+
+Il programma CALYPSO di un report (``ReportCMM.programma``) è una cartella con:
+- ``model.fct``: i triangoli del modello CAD (k colori a 0x50 da 12 byte l'uno, poi n e record da 82 byte:
+  3 normali+punti float32);
+- ``inspection``: testo Smalltalk con le caratteristiche (``#controlFeatures:``: nome → elementi), le geometrie CAD
+  (``#geometry:``) e per ogni elemento misurato la geometria CAD di riferimento (``#referencedGeometry:``);
+- ``actuals``: gli elementi misurati.
+
+La posizione di una caratteristica è quella della geometria CAD di riferimento del suo elemento, **verificata sul
+modello**: un foro deve esistere davvero (vertici a distanza r dall'asse), un piano deve avere una faccia complanare,
+un punto deve stare sulla superficie, un piano di mezzo (simmetria) deve avere due facce parallele alla stessa
+distanza dai due lati, una retta deve essere l'asse di un cilindro del modello. Geometrie in altri sistemi di allineamento (definiti da elementi, non da
+numeri) e misure non si usano: una posizione non verificata non si mostra.
+"""
+from __future__ import annotations
+
+import logging
+import os
+import re
+import struct
+
+from django.core.cache import cache
+
+logger = logging.getLogger(__name__)
+
+MAX_TRIANGOLI = 1_500_000       # oltre, il modello non si legge
+SOGLIA_SUBITO = 12_000_000      # byte di model.fct: fin qui si calcola mentre si aspetta, oltre in background
+MAX_MOSTRATI = 450_000          # oltre, al browser va un modello semplificato (le verifiche usano sempre quello intero)
+TOLL_RAGGIO = 0.3               # mm: vertici del foro a questa distanza dal raggio
+TOLL_PUNTO = 0.5                # mm: punto sulla superficie
+TOLL_MEZZO = 0.05               # mm: differenza ammessa fra le due distanze di un piano di mezzo
+MAX_ASSE = 150                  # mm: raggio massimo di un cilindro cercato attorno a una retta
+MAX_MEZZO = 150                 # mm: oltre, la faccia opposta non conta
+VERSIONE = 4                    # cambia la chiave della cache quando cambia la lettura
+_NOME = re.compile(r"#\('(.+?)' ' ->'\s*$")
+
+
+def chiave_nome(nome: str) -> str:
+    """Nome di caratteristica/quota confrontabile: maiuscole, senza «#», spazi unici."""
+    return re.sub(r"\s+", " ", (nome or "").replace("#", " ")).strip().upper()
+
+
+def _num(s: str) -> float:
+    return float(s.rstrip(")").rstrip("d").replace("d", "e"))
+
+
+# ── cartella del programma ─────────────────────────────────────────────────────────────────────────────────
+
+def cartella_programma(pn: str, prog: str) -> str | None:
+    """Cartella CALYPSO del programma usato dall'ultimo report del P/N per quel programma (``programma_base``).
+    In cache 1 ora (la ricerca scorre la cartella Collaudo del P/N sulla share)."""
+    chiave = f"produzione_calypso3d_cartella:{pn}:{prog}"
+    trovata = cache.get(chiave)
+    if trovata is None:
+        trovata = _cerca_cartella(pn, prog) or ""
+        cache.set(chiave, trovata, 3600 if trovata else 600)
+    return trovata or None
+
+
+def _cerca_cartella(pn: str, prog: str) -> str | None:
+    from . import report_cmm_indice as indice
+    from .models import ReportCMM
+
+    nome = (ReportCMM.objects.filter(pn=pn, programma_base=prog).exclude(programma="").order_by("-data", "-pk")
+            .values_list("programma", flat=True).first())
+    if not nome:
+        return None
+    base = indice.cartella_del_pn(pn)
+    if not base or not os.path.isdir(base):
+        return None
+    trovate = []
+    for radice, cartelle, _file in os.walk(base):
+        prof = os.path.relpath(radice, base).count(os.sep)
+        for c in cartelle:
+            if c.upper() == nome.upper():
+                p = os.path.join(radice, c)
+                if os.path.isfile(os.path.join(p, "inspection")) and os.path.isfile(os.path.join(p, "model.fct")):
+                    trovate.append(p)
+        if prof >= 3:
+            cartelle[:] = []
+    trovate.sort(key=lambda p: ("SUPERAT" in p.upper(), -os.path.getmtime(os.path.join(p, "inspection"))))
+    return trovate[0] if trovate else None
+
+
+# ── lettura ────────────────────────────────────────────────────────────────────────────────────────────────
+
+def triangoli(percorso: str):
+    """Triangoli del modello come array numpy (n, 3, 3) float32."""
+    import numpy as np
+
+    with open(os.path.join(percorso, "model.fct"), "rb") as f:
+        b = f.read()
+    k = struct.unpack_from("<I", b, 0x50)[0] if len(b) >= 0x58 else 0      # colori (12 byte l'uno) prima dei triangoli
+    if not 0 < k < 10_000:
+        raise ValueError("model.fct non leggibile.")
+    o = 0x54 + 12 * k
+    n = struct.unpack_from("<I", b, o)[0] if o + 4 <= len(b) else 0
+    if n <= 0 or o + 4 + n * 82 > len(b):
+        raise ValueError("model.fct non leggibile.")
+    if n > MAX_TRIANGOLI:
+        raise ValueError(f"Il modello ha {n:,} triangoli: troppi da leggere (massimo {MAX_TRIANGOLI:,}).".replace(",", "."))
+    rec = np.frombuffer(b, dtype=np.uint8, count=n * 82, offset=o + 4).reshape(n, 82)
+    f = rec[:, 4:76].copy().view("<f4").reshape(n, 3, 6)        # per vertice: normale(3) + punto(3)
+    return f[:, :, 3:6].astype(np.float32)
+
+
+def semplifica(T, massimo: int = MAX_MOSTRATI):
+    """Meno triangoli per il browser: i vertici vicini (griglia sempre più larga) si fondono e i triangoli che
+    diventano degeneri si tolgono. Solo per vedere: posizioni e verifiche usano il modello intero."""
+    import numpy as np
+
+    if len(T) <= massimo:
+        return T
+    V = T.reshape(-1, 3).astype(np.float64)
+    mn, mx = V.min(0), V.max(0)
+    diag = float(np.linalg.norm(mx - mn)) or 1.0
+    passo = diag / 4000
+    while True:
+        q = np.floor((V - mn) / passo).astype(np.int64)
+        chiave = (q[:, 0] * 1_000_003 + q[:, 1]) * 1_000_033 + q[:, 2]
+        _u, idx = np.unique(chiave, return_inverse=True)
+        idx = idx.reshape(-1, 3)
+        buoni = (idx[:, 0] != idx[:, 1]) & (idx[:, 1] != idx[:, 2]) & (idx[:, 0] != idx[:, 2])
+        if buoni.sum() <= massimo or passo > diag / 50:
+            break
+        passo *= 1.5
+    somma = np.zeros((len(_u), 3))
+    np.add.at(somma, idx.reshape(-1), V)
+    medi = somma / np.bincount(idx.reshape(-1), minlength=len(_u))[:, None]
+    return medi[idx[buoni]].astype(np.float32)
+
+
+def mesh_bytes(percorso: str) -> bytes:
+    """Vertici dei triangoli (float32, 9 per triangolo) semplificati oltre MAX_MOSTRATI (formato di prima)."""
+    return semplifica(triangoli(percorso)).astype("<f4").tobytes()
+
+
+def _righe(percorso: str, nome: str) -> list[str]:
+    with open(os.path.join(percorso, nome), encoding="latin-1") as f:
+        return [r.strip() for r in f.read().split("\n")]
+
+
+def _posizione(L: list[str], j: int, fine: int):
+    """Dal blocco ``#location:`` in j: punto e normale/asse."""
+    v, n, cur = [None] * 3, [None] * 3, None
+    cur = v
+    for k in range(j, min(j + 40, fine)):
+        if L[k].startswith("#normVector"):
+            cur = n
+        m = re.match(r"#([xyz]): (\S+)", L[k])
+        if m and cur["xyz".index(m.group(1))] is None:
+            cur["xyz".index(m.group(1))] = _num(m.group(2))
+        if None not in n:
+            break
+    return (v if None not in v else None), (n if None not in n else None)
+
+
+def _indice(L: list[str], riga: str) -> int | None:
+    return next((i for i, r in enumerate(L) if r == riga), None)
+
+
+def caratteristiche(L: list[str]) -> list[dict]:
+    """Caratteristiche di ``#controlFeatures:``: nome ed elementi a cui si riferiscono."""
+    a, b = _indice(L, "#controlFeatures:"), _indice(L, "#constructedGeo:")
+    if a is None:
+        return []
+    b = b or len(L)
+    out, cur = [], None
+    for k in range(a, b):
+        m = _NOME.match(L[k])
+        if m and k + 2 < b and (L[k + 1].startswith("#OMCF") or (L[k + 1] == "#(" and L[k + 2].startswith("#OMCF"))):
+            cur = {"nome": m.group(1), "elem": []}
+            out.append(cur)
+            continue
+        if cur is not None:
+            m = re.match(r"#identifier: '(.+?)'", L[k])
+            if m and L[k - 1].startswith("#OMCfElement") and m.group(1) not in cur["elem"]:
+                cur["elem"].append(m.group(1))
+    return out
+
+
+def _blocchi_geo(L: list[str], a: int, b: int, cad: dict) -> None:
+    """Geometrie ``#('Nome' ' ->' #( #OMGeo…`` fra le righe a e b (le prime trovate valgono)."""
+    i = a
+    while i < b:
+        m = _NOME.match(L[i])
+        if m and i + 2 < b and re.match(r"#OMGeo\w+", L[i + 2]):
+            tipo = L[i + 2].split()[0][6:]                    # Plane, Cylinder, Circle, Line3d, Point, 2Planes…
+            j, v, n, r = i + 3, None, None, None
+            while j < b and not _NOME.match(L[j]) and j - i < 3000:
+                if L[j] == "#location:" and v is None:
+                    v, n = _posizione(L, j, b)
+                mm = re.match(r"#radius: (\S+)", L[j])
+                if mm and r is None:
+                    r = _num(mm.group(1))
+                j += 1
+            if v and m.group(1) not in cad:
+                cad[m.group(1)] = {"p": v, "n": n, "r": r, "tipo": tipo}
+            i = j
+            continue
+        i += 1
+
+
+def geometrie_cad(L: list[str]) -> dict:
+    """Geometrie CAD (``#geometry:``, poi quelle costruite: piani di mezzo, assi) e, per elemento misurato, quella
+    di riferimento."""
+    g0, g1 = _indice(L, "#geometry:"), _indice(L, "#controlFeatures:")
+    cad = {}
+    if g0 is not None and g1 is not None:
+        _blocchi_geo(L, g0, g1, cad)
+        _blocchi_geo(L, g1, len(L), cad)
+    rif, cur = {}, None
+    for i in range(g1 or 0, len(L)):
+        if L[i].startswith("#OMMGeometry"):
+            cur = next((re.match(r"#identifier: '(.+?)'", L[j]).group(1) for j in range(i, min(i + 4, len(L)))
+                        if L[j].startswith("#identifier:")), cur)
+        m = re.match(r"#referencedGeometry: '(.+?)'", L[i])
+        if m and cur and cur not in rif and m.group(1) in cad:
+            rif[cur] = cad[m.group(1)]
+    return rif
+
+
+def misurati(L: list[str]) -> dict:
+    """Elementi di ``actuals``: posizione, asse e raggio misurati."""
+    out = {}
+    for k, r in enumerate(L):
+        m = _NOME.match(r)
+        if not (m and k + 2 < len(L) and (L[k + 1].startswith("#OMActualGeo") or L[k + 2].startswith("#OMActualGeo"))):
+            continue
+        v = n = raggio = None
+        for j in range(k + 1, min(k + 400, len(L))):
+            if j > k + 3 and (L[j].startswith("#OMActualGeo") or _NOME.match(L[j])):
+                break
+            if L[j] == "#location:" and v is None:
+                v, n = _posizione(L, j, len(L))
+            mm = re.match(r"#radius: (\S+)", L[j])
+            if mm and raggio is None:
+                raggio = _num(mm.group(1))
+        if v:
+            out[m.group(1)] = {"p": v, "n": n, "r": raggio}
+    return out
+
+
+# ── verifica sul modello ─────────────────────────────────────────────────────────────────────────────────
+
+class _Griglia:
+    """Indice spaziale a celle cubiche: ``vicini(p, R)`` dà gli indici dei punti nelle celle che coprono la sfera di
+    raggio R (un sovrainsieme: il chiamante filtra in modo esatto). ``sempre`` = indici restituiti comunque (i
+    triangoli più grandi di una cella)."""
+
+    def __init__(self, np, P, cella: float, sempre=None):
+        self.np, self.cella = np, float(cella)
+        self.mn = P.min(0) if len(P) else np.zeros(3)
+        q = np.floor((P - self.mn) / self.cella).astype(np.int64)
+        self.dim = q.max(0) + 1 if len(P) else np.ones(3, np.int64)
+        chiavi = (q[:, 0] * self.dim[1] + q[:, 1]) * self.dim[2] + q[:, 2]
+        self.ordine = np.argsort(chiavi, kind="stable")
+        self.chiavi = chiavi[self.ordine]
+        self.sempre = np.asarray(sempre if sempre is not None else [], dtype=np.int64)
+
+    def vicini(self, p, R: float):
+        np = self.np
+        lo = np.maximum(np.floor((np.asarray(p) - R - self.mn) / self.cella).astype(np.int64), 0)
+        hi = np.minimum(np.floor((np.asarray(p) + R - self.mn) / self.cella).astype(np.int64), self.dim - 1)
+        if (hi < lo).any():
+            return self.sempre
+        xs, ys = np.arange(lo[0], hi[0] + 1), np.arange(lo[1], hi[1] + 1)
+        base = ((xs[:, None] * self.dim[1] + ys[None, :]) * self.dim[2]).ravel()
+        da = np.searchsorted(self.chiavi, base + lo[2], "left")
+        a = np.searchsorted(self.chiavi, base + hi[2], "right")
+        pezzi = [self.ordine[i:j] for i, j in zip(da, a) if j > i]
+        if len(self.sempre):
+            pezzi.append(self.sempre)
+        return np.concatenate(pezzi) if pezzi else np.zeros(0, np.int64)
+
+
+class _Modello:
+    def __init__(self, T):
+        import numpy as np
+
+        A, B, C = T[:, 0].astype(float), T[:, 1].astype(float), T[:, 2].astype(float)
+        n = np.cross(B - A, C - A)
+        nn = np.linalg.norm(n, axis=1)
+        ok = nn > 1e-9
+        self.A, self.B, self.C = A[ok], B[ok], C[ok]
+        self.n = n[ok] / nn[ok][:, None]
+        self.area = nn[ok] / 2
+        self.ctr = (self.A + self.B + self.C) / 3
+        self.rag = np.sqrt(np.maximum.reduce([((X - self.ctr) ** 2).sum(1) for X in (self.A, self.B, self.C)]))
+        # vertici distinti, esattamente come np.unique(…, axis=0) (stesso insieme e stesso ordine) ma ~4 volte più
+        # veloce: ordinamento sui bit dei float32 (+0.0 toglie i -0.0), poi in ordine x, y, z
+        F = np.ascontiguousarray(T.reshape(-1, 3), dtype=np.float32) + np.float32(0.0)
+        bit = F.view(np.uint32)
+        o = np.lexsort((bit[:, 2], (bit[:, 0].astype(np.uint64) << np.uint64(32)) | bit[:, 1].astype(np.uint64)))
+        F = F[o]
+        tieni = np.ones(len(F), bool)
+        tieni[1:] = (F[1:] != F[:-1]).any(1)
+        V = F[tieni].astype(float)
+        self.V = V[np.lexsort((V[:, 2], V[:, 1], V[:, 0]))]
+        # indici spaziali: le verifiche guardano solo i dintorni del punto (prima ogni verifica scorreva tutto)
+        diag = float(np.linalg.norm(self.V.max(0) - self.V.min(0))) if len(self.V) else 1.0
+        self.cella = max(diag / 80, 4.0)
+        self.gV = _Griglia(np, self.V, self.cella)
+        grandi = np.nonzero(self.rag > self.cella)[0]
+        self.gT = _Griglia(np, self.ctr, self.cella, sempre=grandi)
+        self.np = np
+
+    def foro(self, p, asse, r):
+        """Centro del foro se attorno all'asse ci sono davvero vertici a distanza r, altrimenti None."""
+        np = self.np
+        a = np.array(asse, float)
+        a /= np.linalg.norm(a) or 1
+        V = self.V[self.gV.vicini(p, float(np.hypot(40, r + TOLL_RAGGIO)) + 1e-6)]
+        w = V - np.array(p, float)
+        t = w @ a
+        rr = np.linalg.norm(w - np.outer(t, a), axis=1)
+        m = (np.abs(rr - r) < TOLL_RAGGIO) & (np.abs(t) < 40)
+        if m.sum() <= 5:
+            return None
+        return np.array(p, float) + a * float(np.median(t[m]))
+
+    def piano(self, p, normale):
+        np = self.np
+        nn = np.array(normale, float)
+        nn /= np.linalg.norm(nn) or 1
+        m = (np.abs((self.ctr - np.array(p, float)) @ nn) < 0.05) & (np.abs(self.n @ nn) > 0.995)
+        if self.area[m].sum() < 4:
+            return None
+        c = (self.ctr[m] * self.area[m][:, None]).sum(0) / self.area[m].sum()
+        return self.ctr[m][int(np.argmin(np.linalg.norm(self.ctr[m] - c, axis=1)))], nn
+
+    def _colpo(self, p, d):
+        """Distanza lungo d dalla prima faccia perpendicolare a d colpita partendo da p (o None)."""
+        np = self.np
+        den = self.n @ d
+        ok = np.abs(den) > 0.995
+        if not ok.any():
+            return None
+        t = ((self.A[ok] - p) * self.n[ok]).sum(1) / den[ok]
+        q = p + np.outer(t, d)
+        A, B, C, n = self.A[ok], self.B[ok], self.C[ok], self.n[ok]
+        dentro = lambda X, Y: (np.cross(Y - X, q - X) * n).sum(1) >= -1e-6
+        h = dentro(A, B) & dentro(B, C) & dentro(C, A) & (t > 1e-3) & (t < MAX_MEZZO)
+        return float(t[h].min()) if h.any() else None
+
+    def mezzo(self, p, normale):
+        """Piano di mezzo (simmetria): due facce parallele alla stessa distanza dai due lati. Distanza o None."""
+        np = self.np
+        nn = np.array(normale, float)
+        nn /= np.linalg.norm(nn) or 1
+        p = np.array(p, float)
+        a, b = self._colpo(p, nn), self._colpo(p, -nn)
+        if a is None or b is None or abs(a - b) > TOLL_MEZZO:
+            return None
+        return (a + b) / 2
+
+    def asse(self, p, direzione):
+        """Retta che è l'asse di un cilindro del modello: (centro, raggio) o None. Il cilindro deve essere chiuso
+        per almeno mezzo giro, in settori da 10°, a ±40 mm dal punto lungo l'asse."""
+        np = self.np
+        a = np.array(direzione, float)
+        a /= np.linalg.norm(a) or 1
+        p = np.array(p, float)
+        vic = self.gT.vicini(p, float(np.hypot(40, MAX_ASSE)))
+        m = vic[np.abs(self.n[vic] @ a) < 0.05]
+        w = self.ctr[m] - p
+        t = w @ a
+        rad = w - np.outer(t, a)
+        rr = np.linalg.norm(rad, axis=1)
+        k = (np.abs(t) < 40) & (rr > 0.2) & (rr <= MAX_ASSE)
+        if not k.any():
+            return None
+        radiale = np.abs((rad[k] / rr[k][:, None] * self.n[m][k]).sum(1)) > 0.98
+        rr, t, rad = rr[k][radiale], t[k][radiale], rad[k][radiale]
+        if not len(rr):
+            return None
+        u = np.cross(a, [1, 0, 0] if abs(a[0]) < 0.9 else [0, 1, 0])
+        u /= np.linalg.norm(u)
+        v = np.cross(a, u)
+        ang = np.round(np.arctan2(rad @ v, rad @ u) / (np.pi / 18))
+        # filtro veloce: settori occupati per decimi di mm, finestra di ±3 decimi (contiene sempre |rr - r0| < 0,3);
+        # poi il controllo esatto solo sui raggi che possono arrivare a mezzo giro
+        rb = np.round(rr * 10).astype(np.int64)
+        occ = np.zeros((rb.max() + 8, 37), bool)
+        occ[rb + 3, (ang.astype(np.int64) + 18) % 37] = True
+        fin = occ.copy()
+        for d in (1, 2, 3, 4, 5, 6):
+            fin[d:] |= occ[:-d]
+        possibili = set(np.nonzero(fin.sum(1) >= 18)[0] - 3)
+        for r0 in np.unique(np.round(rr, 1)):
+            if int(round(r0 * 10)) not in possibili:
+                continue
+            s = np.abs(rr - r0) < TOLL_RAGGIO
+            if len(np.unique(ang[s])) >= 18:
+                return p + a * float(np.median(t[s])), float(np.median(rr[s]))
+        return None
+
+    def vicino(self, p):
+        """Distanza dalla superficie, punto più vicino e normale (o None se il più vicino è un vertice)."""
+        np = self.np
+        p = np.array(p, float)
+        # vertice più vicino: si allarga la ricerca finché il più vicino trovato sta dentro la sfera cercata
+        R = self.cella
+        while True:
+            iv = self.gV.vicini(p, R)
+            if len(iv):
+                dv = np.sqrt(((self.V[iv] - p) ** 2).sum(1))
+                j = int(dv.argmin())
+                if dv[j] <= R or R > 1e5:
+                    dmin, vj = float(dv[j]), self.V[iv[j]]
+                    break
+            elif R > 1e5:
+                return np.inf, p, None
+            R *= 2
+        # solo i triangoli che possono avere un punto più vicino del vertice più vicino
+        vt = self.gT.vicini(p, dmin + self.cella)
+        k = vt[np.sqrt(((self.ctr[vt] - p) ** 2).sum(1)) - self.rag[vt] <= dmin + 1e-9]
+        if not len(k):
+            return dmin, vj, None
+        A, B, C, n = self.A[k], self.B[k], self.C[k], self.n[k]
+        d = ((p - A) * n).sum(1)
+        q = p - d[:, None] * n
+        dentro = lambda X, Y: (np.cross(Y - X, q - X) * n).sum(1) >= -1e-6
+        dd = np.where(dentro(A, B) & dentro(B, C) & dentro(C, A), np.abs(d), np.inf)
+        i = int(dd.argmin())
+        return (dd[i], q[i], n[i]) if dd[i] <= dmin else (dmin, vj, None)
+
+    def verifica(self, g, t):
+        """Posizione verificata di una geometria (punto, normale, raggio, asse) traslata di t, oppure None."""
+        np = self.np
+        p = np.array(g["p"], float) + t
+        tipo = g.get("tipo", "")
+        if tipo.startswith("Line") and g.get("n"):
+            ris = self.asse(p, g["n"])
+            if ris is None:                    # non è un asse: vale se il punto della retta sta sulla superficie
+                d, q, nr = self.vicino(p)
+                if d >= TOLL_PUNTO:
+                    return None
+                return {"p": [round(float(x), 2) for x in q],
+                        "n": [round(float(x), 4) for x in (nr if nr is not None else (0, 0, 1))], "come": "punto"}
+            c, r = ris
+            _d, q, nr = self.vicino(c)
+            return {"p": [round(float(x), 2) for x in q], "c": [round(float(x), 2) for x in c],
+                    "n": [round(float(x), 4) for x in (nr if nr is not None else g["n"])],
+                    "asse": [round(float(x), 4) for x in g["n"]], "r": round(r, 3), "come": "asse"}
+        if g.get("r") and g.get("n"):
+            c = self.foro(p, g["n"], g["r"])
+            if c is None:
+                return None
+            _d, q, nr = self.vicino(c)
+            return {"p": [round(float(x), 2) for x in q], "c": [round(float(x), 2) for x in c],
+                    "n": [round(float(x), 4) for x in (nr if nr is not None else g["n"])],
+                    "asse": [round(float(x), 4) for x in g["n"]], "r": round(float(g["r"]), 3), "come": "foro"}
+        if g.get("n"):
+            ris = self.piano(p, g["n"])
+            if ris is not None:
+                q, nn = ris
+                return {"p": [round(float(x), 2) for x in q], "n": [round(float(x), 4) for x in nn], "come": "faccia"}
+            if tipo != "Plane":
+                return None
+            d = self.mezzo(p, g["n"])          # piano di simmetria: nessuna faccia lì, ma due alla stessa distanza
+            if d is None:
+                return None
+            return {"p": [round(float(x), 2) for x in p], "n": [round(float(x), 4) for x in g["n"]],
+                    "come": "mezzo", "d": round(d, 2)}
+        d, q, nr = self.vicino(p)
+        if d >= TOLL_PUNTO:
+            return None
+        return {"p": [round(float(x), 2) for x in q], "n": [round(float(x), 4) for x in (nr if nr is not None else (0, 0, 1))],
+                "come": "punto"}
+
+
+def _chiave(percorso: str) -> str:
+    def mt(n):
+        return int(os.path.getmtime(os.path.join(percorso, n)))
+    return f"produzione_calypso3d:{VERSIONE}:{percorso}:{mt('inspection')}:{mt('actuals') if os.path.exists(os.path.join(percorso, 'actuals')) else 0}:{mt('model.fct')}"
+
+
+def gia_calcolate(percorso: str) -> dict | None:
+    """Posizioni già pronte (cache, poi il lavoro salvato con la stessa versione dei file) o None."""
+    chiave = _chiave(percorso)
+    dati = cache.get(chiave)
+    if dati is None:
+        from .models import Modello3D
+
+        rec = Modello3D.objects.filter(chiave=chiave, stato=Modello3D.Stato.PRONTO).only("dati").first()
+        if rec and rec.dati:
+            dati = rec.dati
+            cache.set(chiave, dati, 7 * 24 * 3600)
+    return dati
+
+
+def posizioni(percorso: str, T=None) -> dict:
+    """Caratteristiche del programma con la posizione verificata sul modello (o senza). In cache per file."""
+    chiave = _chiave(percorso)
+    dati = cache.get(chiave)
+    if dati is None:
+        dati = _calcola(percorso, T)
+        cache.set(chiave, dati, 7 * 24 * 3600)
+    return dati
+
+
+def piccolo(percorso: str) -> bool:
+    """Modello che si calcola in un paio di secondi mentre si aspetta."""
+    return os.path.getsize(os.path.join(percorso, "model.fct")) <= SOGLIA_SUBITO
+
+
+# ── modello compresso per il browser ───────────────────────────────────────────────────────────────────
+
+def compatto(T) -> bytes:
+    """Triangoli in formato compatto: «M3D2», n, minimo e passo (float32 ×3), poi le coordinate in uint16 (9 per
+    triangolo). Metà dei byte del float32; con gzip circa un quinto. Passo = ingombro / 65535 (≤ 0,01 mm per un
+    pezzo di 600 mm): serve solo a vedere, le posizioni si calcolano sul modello intero."""
+    import numpy as np
+
+    V = T.reshape(-1, 3).astype(np.float64)
+    mn = V.min(0) if len(V) else np.zeros(3)
+    passo = np.maximum((V.max(0) - mn) / 65535.0 if len(V) else np.ones(3), 1e-9)
+    q = np.clip(np.round((V - mn) / passo), 0, 65535).astype("<u2")
+    testa = b"M3D2" + struct.pack("<I", len(T)) + struct.pack("<3f", *mn) + struct.pack("<3f", *passo)
+    return testa + q.tobytes()
+
+
+def cartella_file() -> str:
+    from django.conf import settings
+
+    d = getattr(settings, "PRODUZIONE_3D_DIR", "") or os.path.join(str(settings.MEDIA_ROOT.parent), "media_private", "produzione_3d")
+    os.makedirs(d, exist_ok=True)
+    return d
+
+
+def file_modello(percorso: str, T=None) -> tuple[str, int]:
+    """File del modello compresso per la versione attuale dei file del programma (creato se manca) e triangoli
+    mostrati. Il nome viene dalla chiave: se il programma cambia, cambia il file."""
+    import gzip
+
+    f = os.path.join(cartella_file(), versione(percorso) + ".m3d.gz")
+    if os.path.isfile(f):
+        with gzip.open(f, "rb") as g:
+            testa = g.read(8)
+        return f, struct.unpack_from("<I", testa, 4)[0]
+    S = semplifica(T if T is not None else triangoli(percorso))
+    corpo = gzip.compress(compatto(S), 6)
+    tmp = f + ".tmp"
+    with open(tmp, "wb") as g:
+        g.write(corpo)
+    os.replace(tmp, f)
+    return f, int(len(S))
+
+
+def versione(percorso: str) -> str:
+    """Impronta della versione dei file del programma: va nell'indirizzo del modello, così il browser lo tiene
+    in cache finché il programma non cambia."""
+    import hashlib
+
+    return hashlib.sha1(_chiave(percorso).encode("utf-8")).hexdigest()[:32]
+
+
+def pulisci_file(giorni: int = 14) -> int:
+    """Toglie i modelli compressi non usati da ``giorni`` (versioni vecchie dei programmi)."""
+    import time
+
+    tolti, limite = 0, time.time() - giorni * 86400
+    for n in os.listdir(cartella_file()):
+        f = os.path.join(cartella_file(), n)
+        try:
+            if n.endswith((".m3d.gz", ".tmp")) and os.path.getatime(f) < limite and os.path.getmtime(f) < limite:
+                os.remove(f)
+                tolti += 1
+        except OSError:
+            pass
+    return tolti
+
+
+# ── lavori in background ───────────────────────────────────────────────────────────────────────────────
+
+SCADENZA_CODA = 900             # s: un lavoro «in coda» o «in calcolo» più vecchio si considera fermo
+
+
+def lavoro(pn: str, prog: str):
+    from .models import Modello3D
+
+    return Modello3D.objects.filter(pn=pn, programma=prog).first()
+
+
+def attivo_ora(rec) -> bool:
+    from django.utils import timezone
+
+    return bool(rec and rec.stato in ("coda", "corso") and rec.richiesto_il
+                and (timezone.now() - rec.richiesto_il).total_seconds() < SCADENZA_CODA)
+
+
+def accoda(pn: str, prog: str, motivo: str = "apertura", forza: bool = False) -> bool:
+    """Prepara il 3D in background (uno alla volta per P/N e programma); ``forza`` = rifà anche se pronto."""
+    from django.utils import timezone
+    from django_q.tasks import async_task
+
+    from .models import Modello3D
+
+    rec, _n = Modello3D.objects.get_or_create(pn=pn, programma=prog)
+    if attivo_ora(rec):
+        return False
+    rec.stato, rec.motivo, rec.richiesto_il, rec.errore = Modello3D.Stato.CODA, motivo[:40], timezone.now(), ""
+    rec.save(update_fields=["stato", "motivo", "richiesto_il", "errore"])
+    try:
+        async_task("produzione.tasks.run_modello3d", pn, prog, forza, q_options={"timeout": SCADENZA_CODA})
+    except Exception:  # coda non disponibile: si calcolerà all'apertura
+        logger.exception("Modello 3D %s %s: non accodato", pn, prog)
+        rec.stato, rec.errore = Modello3D.Stato.ERRORE, "La coda dei lavori non è disponibile."
+        rec.save(update_fields=["stato", "errore"])
+        return False
+    return True
+
+
+def prepara(pn: str, prog: str, forza: bool = False) -> bool:
+    """Il lavoro: trova il programma CALYPSO, calcola le posizioni, scrive il modello compresso, salva i numeri."""
+    import time
+
+    from django.utils import timezone
+
+    from .models import Modello3D
+
+    rec, _n = Modello3D.objects.get_or_create(pn=pn, programma=prog)
+    rec.stato, rec.iniziato_il, rec.errore = Modello3D.Stato.CORSO, timezone.now(), ""
+    rec.richiesto_il = rec.richiesto_il or rec.iniziato_il
+    rec.save(update_fields=["stato", "iniziato_il", "richiesto_il", "errore"])
+    t0 = time.monotonic()
+    try:
+        if forza:
+            cache.delete(f"produzione_calypso3d_cartella:{pn}:{prog}")
+        cartella = cartella_programma(pn, prog)
+        if not cartella:
+            rec.stato, rec.cartella, rec.dati = Modello3D.Stato.VUOTO, "", {}
+            return False
+        T = triangoli(cartella)
+        chiave = _chiave(cartella)
+        if forza:
+            cache.delete(chiave)
+        dati = posizioni(cartella, T)
+        f, mostrati = file_modello(cartella, T)
+        rec.stato, rec.cartella, rec.chiave, rec.dati = Modello3D.Stato.PRONTO, cartella[:500], chiave[:600], dati
+        rec.triangoli, rec.mostrati = dati["triangoli"], mostrati
+        rec.caratteristiche = len(dati["caratteristiche"])
+        rec.posizionate = sum(1 for c in dati["caratteristiche"] if c["pos"])
+        rec.byte_modello = os.path.getsize(f)
+        return True
+    except (OSError, ValueError) as exc:
+        logger.warning("Modello 3D %s %s non preparato: %s", pn, prog, exc)
+        rec.stato, rec.errore = Modello3D.Stato.ERRORE, str(exc)[:300]
+        return False
+    except Exception as exc:  # un programma strano non deve lasciare il lavoro «in calcolo» per sempre
+        logger.exception("Modello 3D %s %s: errore", pn, prog)
+        rec.stato, rec.errore = Modello3D.Stato.ERRORE, f"Errore di lettura: {type(exc).__name__}"
+        return False
+    finally:
+        rec.secondi, rec.finito_il = round(time.monotonic() - t0, 1), timezone.now()
+        rec.save()
+
+
+def prepara_recenti(quanti: int = 10, giorni: int = 30) -> int:
+    """Giro dei report: accoda i P/N e programmi con report negli ultimi ``giorni`` il cui 3D manca o è più vecchio
+    dell'ultimo report (al massimo ``quanti`` per giro, dal report più recente)."""
+    from datetime import timedelta
+
+    from django.db.models import Max
+    from django.utils import timezone
+
+    from .models import Modello3D, ReportCMM
+
+    da = timezone.localdate() - timedelta(days=giorni)
+    recenti = (ReportCMM.objects.filter(data__gte=da, errore="").exclude(programma_base="")
+               .values("pn", "programma_base").annotate(ultimo=Max("data")).order_by("-ultimo"))
+    fatti = {(m.pn, m.programma): m for m in Modello3D.objects.all().only("pn", "programma", "stato", "finito_il", "richiesto_il")}
+    accodati = 0
+    for r in recenti:
+        if accodati >= quanti:
+            break
+        m = fatti.get((r["pn"], r["programma_base"]))
+        if m and (attivo_ora(m) or (m.finito_il and timezone.localtime(m.finito_il).date() >= r["ultimo"])):
+            continue
+        if accoda(r["pn"], r["programma_base"], motivo="giro"):
+            accodati += 1
+    return accodati
+
+
+def _calcola(percorso: str, T=None) -> dict:
+    import numpy as np
+
+    T = triangoli(percorso) if T is None else T
+    M = _Modello(T)
+    L = _righe(percorso, "inspection")
+    car = caratteristiche(L)
+    rif = geometrie_cad(L)
+    elementi = sorted({e for c in car for e in c["elem"]})
+    zero = np.zeros(3)
+    # Solo la geometria CAD di riferimento, senza spostamenti: è presa dal modello stesso, quindi se il foro o la
+    # faccia ci sono davvero lì la posizione è quella. Misure e altri allineamenti no: su pezzi con fori uguali
+    # uno spostamento sbagliato fa cadere un foro su un altro foro dello stesso diametro (prova 16/12: 41 su 85).
+    pos = {e: r for e in elementi if e in rif and (r := M.verifica(rif[e], zero))}
+    motivi = {}
+
+    def motivo(elem: list[str]) -> str:
+        """Perché una caratteristica non è sul modello, in parole semplici."""
+        if not elem:
+            return "Nel programma non ha elementi."
+        con = [x for x in elem if x in rif]
+        if not con:
+            return "Elemento costruito senza geometria CAD nel programma."
+        x = con[0]
+        if x not in motivi:
+            g, testo = rif[x], "La geometria del programma non si trova sul modello in quel punto (altro allineamento o modello diverso)."
+            if g.get("r") and g.get("n"):
+                ris = M.asse(np.array(g["p"], float), g["n"])
+                if ris:
+                    testo = (f"Sul modello il foro è Ø {ris[1] * 2:.2f} mm, nel programma Ø {g['r'] * 2:.2f} mm: "
+                             "non si mostra perché non coincide.").replace(".", ",", 2)
+            motivi[x] = testo
+        return motivi[x]
+
+    out = []
+    def scegli(c, el):
+        el2 = [x for x in el if not (x.startswith("Cerchio-") and x.endswith("-"))] or el     # non i riferimenti -A-
+        return (el2[-1] if len(c["elem"]) > 1 else el2[0]) if el2 else None
+
+    for c in car:
+        el = [x for x in c["elem"] if x in pos]
+        # prima fori, facce e punti; assi e piani di mezzo solo se l'elemento non ha altro (spesso sono riferimenti)
+        e = scegli(c, [x for x in el if pos[x]["come"] not in ("asse", "mezzo")]) or scegli(c, el)
+        out.append({"nome": c["nome"], "chiave": chiave_nome(c["nome"]), "elemento": e, "pos": pos.get(e),
+                    "motivo": "" if e else motivo(c["elem"])})
+    mn, mx = T.reshape(-1, 3).min(0), T.reshape(-1, 3).max(0)
+    return {"programma": os.path.basename(percorso), "triangoli": int(len(T)), "caratteristiche": out,
+            "elementi": len(elementi), "posizionati": len(pos),
+            "box": [[round(float(x), 2) for x in mn], [round(float(x), 2) for x in mx]]}

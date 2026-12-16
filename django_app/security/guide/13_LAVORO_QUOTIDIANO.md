@@ -82,15 +82,15 @@ La **Coda alert** è l'elenco di ciò che il motore ha giudicato un problema. Fi
 
 ### Leggere un alert
 
-La scheda dell'alert risponde a quattro domande:
+La scheda dell'alert va dall'alto in basso così:
 
-- **In parole semplici**: premi **Spiega con l'AI** per avere cosa è successo, perché è scattato, quanto è urgente e cosa fare. L'AI tiene conto dello storico mostrato nella pagina.
-- **Come risolverlo**: se l'AI ha già esaminato l'alert in automatico, in cima c'è la sua **Proposta automatica** (esito, motivo, prove) con **Conferma e chiudi** e **Scarta** (sezione «Proposte di chiusura dell'AI» qui sotto). **Proponi la soluzione** dà la causa probabile, i passi per risolvere (dalla procedura standard e da come sono stati chiusi gli alert simili) e come verificare. Sotto arriva il modulo di chiusura già compilato con l'esito proposto (Risolto, Non rilevante, Rischio accettato o Falso positivo) e il motivo: correggilo se serve e chiudi solo dopo aver fatto i passi. Con **Cerca anche sul web** l'AI legge anche gli avvisi ufficiali sui codici CVE, KB o d'errore dell'alert (capitolo «Impostazioni e AI»).
-- **Perché è stato generato**: la regola che è scattata e i valori che l'hanno fatta scattare.
+- **Cosa è successo**: in testa gravità, stato, quando è nato e la presa in carico; sotto «Collegato a» (PC, asset, persona, fornitore, incidente), il **Controllo** che è scattato scritto in parole e i dati dell'evento in chiaro (MAC, switch, porta, VLAN, utente, computer, ora…), senza voci vuote né codici interni.
+- **Il dispositivo**: se l'evento cita un MAC, un IP o il nome di un computer, il portale lo risolve con i dati di rete (switch, DHCP, Intune, WatchGuard, punti rete degli asset): nome e da dove viene, indirizzo IP, produttore e che cos'è, asset collegato (o «Crea asset»), dove era nell'alert e dove è adesso, VLAN, presenza ora per ora negli ultimi 7 giorni e i fatti salienti (prima volta in rete, cambi di porta). Se il lease DHCP di quell'IP è passato a un altro dispositivo, il riquadro resta sul MAC dell'evento. Un IP esterno (da internet) non ha riquadro: è già in «Cosa sappiamo» con gli accessi da quell'indirizzo.
 - **Cosa sappiamo dagli altri dati del portale**: gli stessi indirizzi, utenti, PC o job incrociati con lo storico (accessi VPN, backup, asset), i precedenti e gli alert simili già chiusi o scartati.
 - **Come rispondere**: la procedura consigliata per quel tipo di alert. **Apri ticket con questi passi** crea il ticket con i passi già come attività.
+- **In parole semplici** e **Come risolverlo** (AI): **Spiega con l'AI** dice cosa è successo, perché è scattato, quanto è urgente e cosa fare, tenendo conto dello storico della pagina. Se l'AI ha già esaminato l'alert, c'è la sua **Proposta automatica** (esito, motivo, prove) con **Conferma e chiudi** e **Scarta** (sezione «Proposte di chiusura dell'AI» qui sotto). **Proponi la soluzione** dà la causa probabile, i passi per risolvere e come verificare, con il modulo di chiusura già compilato (Risolto, Non rilevante, Rischio accettato o Falso positivo): correggilo se serve e chiudi solo dopo aver fatto i passi. Con **Cerca anche sul web** l'AI legge anche gli avvisi ufficiali sui codici CVE, KB o d'errore (capitolo «Impostazioni e AI»).
 
-Più in basso: il ticket collegato, la timeline di tutto ciò che è successo all'alert, le occorrenze, le evidenze e il report da cui è nato.
+Più in basso: il ticket collegato e la timeline dell'alert. Le occorrenze compaiono solo se l'evento si è ripetuto; evidenze e report d'origine solo se ci sono.
 
 ### Le azioni
 
@@ -113,9 +113,22 @@ Più in basso: il ticket collegato, la timeline di tutto ciò che è successo al
 
 Cosa rilegge, per tipo: ciclo di vita dei PC (Intune e WatchGuard), Registro identità, Registro accessi (raccolta ripresa, audit fermo da 24 ore), CVE oltre il termine e PC con versione vulnerabile (inventario software), CVE delle mail di Defender (PC letti da Defender), backup (un'esecuzione riuscita dopo il fallimento), programmi nuovi (decisione nel Catalogo o programma sparito), WatchGuard «devices blocked» (chiavetta bloccata: si chiude dopo 24 ore senza nuovi blocchi), avvisi di rete (stato attuale del MAC negli switch: di nuovo in rete, VLAN giusta, porta dichiarata, dispositivo collegato a un asset, MAC su una sola porta). Un dispositivo di rete spento è «non verificabile» finché non si ricollega. Malware, botnet e VPN restano eventi da valutare. Ogni riverifica resta nella timeline dell'alert.
 
-Una volta l'ora il SOC fa la riverifica da solo sugli alert delle mail di Defender, dei backup, di WatchGuard «devices blocked» e della rete; gli altri tipi hanno già la loro chiusura automatica nel giro del modulo. Le ore per i blocchi USB (24) si cambiano nella stessa sezione. Interruttore in Impostazioni › «Riverifica degli alert e letture ferme».
+Una volta l'ora il SOC fa la riverifica da solo sugli alert delle mail di Defender, dei backup, di WatchGuard «devices blocked» e della rete; gli altri tipi hanno già la loro chiusura automatica nel giro del modulo. Le ore per i blocchi USB (24) si cambiano nella stessa sezione. Interruttore in Impostazioni › «Riverifica degli alert e salute delle letture».
 
 Falso allarme, Normale, Doppione, PC spento, Rischio accettato e Silenzia contano per la **soppressione appresa**: dopo tre volte lo stesso alert non viene più aperto. Vedi il capitolo [Automatismi e vulnerabilità](/soc/docs/12-automatismi-e-vulnerabilita/#soppressione-appresa). Le differenze tra gli stati sono spiegate in [Ciclo di vita degli alert](/soc/docs/07-alert-lifecycle/).
+
+## Piano aggiornamenti
+
+**Dispositivi › Esposizione › Da correggere › Per aggiornamento** mette in fila i gesti, non le CVE: una riga per programma da aggiornare, dal gesto che chiude più alert. In alto: quanti alert CVE sono aperti e **quanti aggiornamenti, presi dall'alto, ne chiudono 8 su 10**.
+
+Ogni riga dice:
+
+- **Cosa fare**: «Aggiorna alla versione X o successiva» (la versione da cui l'NVD dice corrette le CVE *di quel programma*, solo i range che contengono la versione installata), «Installa gli aggiornamenti di Windows (Windows Update) e riavvia» per Windows (con i KB che indica Defender, se li indica) oppure «Aggiorna all'ultima versione» quando l'NVD non lo dice;
+- **PC**, **CVE** (con quante sfruttate, KEV, e quante oltre il termine) e **alert** aperti che seguono quelle CVE, con la percentuale cumulata («78% con i precedenti»).
+
+Aprendo la riga: i PC con la versione installata (prima quelli oltre il termine), le CVE e due pulsanti: **Riverifica gli alert** (hai già aggiornato? rifà il controllo e chiude quelli rientrati) e **Apri un caso** (un caso con quegli alert, assegnato a te, per seguire il lavoro o passarlo a un collega). **Scarica CSV** dà il piano intero; **Ricalcola** lo rifà subito (altrimenti resta valido 5 minuti).
+
+Le fonti sono le stesse della vista «Per PC»: le CVE con esito «Impatta» dell'inventario (senza rischio accettato), raggruppate come nel Catalogo software, e, per le CVE degli alert che l'inventario non collega a un programma (le mail di Defender), il programma che indica Defender. Windows è una riga per edizione (Windows 11, Windows Server 2019…). Un alert che riguarda due programmi (es. una CVE di Chromium su Chrome e Edge) si chiude quando sono aggiornati tutti e due.
 
 ## Proposte di chiusura dell'AI
 
