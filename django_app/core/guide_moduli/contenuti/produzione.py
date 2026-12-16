@@ -100,7 +100,9 @@ GUIDA = {
                       "la sezione «Modelli 3D in background» mostra lo stato dei lavori. «Colori: pezzo» colora i segni col "
                       "valore di un S/N (dentro, oltre l'80% della tolleranza, fuori, non misurata); «Taglio» X/Y/Z apre il "
                       "pezzo con un piano; «Immagine» scarica la vista in PNG; l'elenco «Sul modello» a destra ordina i segni "
-                      "dal più grave (passaci sopra = si accende, clic = ci vai)."),
+                      "dal più grave (passaci sopra = si accende, clic = ci vai). «Colori: tendenza» colora per deriva "
+                      "(rosso al limite entro 10 pezzi, arancio in deriva, verde stabile); ◀ ▶ e «Scorri» passano da un pezzo "
+                      "all'altro; «Misura» dà la distanza fra due punti o due ballon; «Link» copia l'indirizzo della vista."),
                 ("p", "Scheda «Disegno» (anteprima): il disegno ballonato del P/N con un cerchio sui numeri delle quote CMM, "
                       "colorato dallo stato della quota nel programma scelto; clic = le quote con quel numero. I numeri scritti "
                       "come testo in un cerchio del PDF si mettono da soli; gli altri li mette chi gestisce le quote CMM "

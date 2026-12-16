@@ -7,6 +7,7 @@ from datetime import timedelta
 from urllib.parse import urlencode
 
 from django.views.decorators.clickjacking import xframe_options_sameorigin
+from django.views.decorators.gzip import gzip_page
 from django import forms
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -247,7 +248,7 @@ def pn_quote(request):
     if prog not in {p["programma_base"] for p in programmi}:
         prog = programmi[0]["programma_base"] if programmi else ""
     stato = {k: (request.GET.get(k) or "").strip()[:2000] for k in ("q", "nom", "r", "tab", "per", "da", "a", "op", "cmp", "f", "ord",
-                                                                   "rs", "tutte", "esclusi")}
+                                                                   "rs", "tutte", "esclusi", "v3d")}
     stato["fin"] = cmm.finestra()
     stato["prog"] = prog
     return render(request, "produzione/quote.html", _ctx(
@@ -267,6 +268,7 @@ def _data_get(request, chiave: str):
 
 
 @require_GET
+@gzip_page          # IIS non comprime le risposte dinamiche: un P/N grande sono MB di JSON (solo misure, nessun token)
 def api_quote(request):
     """Misure di un programma del P/N in JSON (pagina «Analisi quote»). Risponde sempre in JSON."""
     from tasks.identity import normalize_part_number
@@ -309,6 +311,7 @@ def _json_err(msg: str, status: int = 400):
 
 
 @require_GET
+@gzip_page
 def api_quote_candidati(request):
     """Tutte le quote dei programmi del P/N, per «È la stessa quota di…»."""
     from django.db.models import Max
