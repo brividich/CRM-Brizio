@@ -15,7 +15,9 @@ La pagina **Backup** legge i report dei backup già arrivati (Synology Active Ba
 
 ### Da controllare
 
-L'elenco delle cose da sistemare: job attesi mancanti, PC con l'ultimo backup fallito, PC senza un backup riuscito recente. Se è vuoto, tutti i PC hanno un backup riuscito recente.
+L'elenco delle cose da sistemare: job attesi mancanti, **job fermi**, PC con l'ultimo backup fallito, PC senza un backup riuscito recente. Se è vuoto, tutti i PC hanno un backup riuscito recente e tutti i job girano.
+
+**Job fermo**: un job che girava con regolarità (almeno 3 esecuzioni negli ultimi 30 giorni) e non gira da più del doppio del suo intervallo abituale, e comunque da più dei giorni impostati in Impostazioni per i backup. Esempio: «Job «Replication ERP»: nessuna esecuzione da 12 giorni · di solito ogni 12 ore». Vale per i job i cui report non elencano i PC (i report per job di Veeam): per gli altri c'è già il controllo per PC. Non contano i tentativi «(Retry N)», i job una tantum e i messaggi senza oggetti protetti (eventi di connessione, riepiloghi). Con gli avvisi dei backup accesi parte anche un avviso «[SOC] Job di backup fermo», una volta per job e ultima esecuzione.
 
 ### Per PC e server
 
@@ -24,6 +26,16 @@ Una riga per dispositivo, con in cima i casi peggiori. La **striscia** mostra le
 ### Per job
 
 Una riga per job di backup. Un clic su una riga apre il **pannello laterale** del job: esecuzioni, dispositivi, alert aperti e ticket. Dal pannello si lavora senza lasciare la pagina: **Prendo in carico** gli alert del job, oppure **Chiudi** scegliendo come (Risolto, Non rilevante, Rischio accettato, Falso positivo) e scrivendo il motivo, che resta su ogni alert. **Apri un ticket** crea il ticket del job con dentro i suoi alert.
+
+### Server e backup
+
+**Backup › Server** risponde a «ogni server è in un backup recente?». I server sono quelli con sistema operativo Windows Server nell'inventario del software (WatchGuard o Defender) e gli asset di tipo Server o Macchina virtuale; i backup sono le macchine elencate nei report degli ultimi 30 giorni. In alto i conteggi: **senza backup**, **backup fallito o fermo** (nessun backup riuscito da più dei giorni impostati), **con backup recente**, **senza backup per scelta**.
+
+Nei report c'è il nome della VM, non sempre quello del server: l'abbinamento automatico prova il nome uguale, il nome tra parentesi delle repliche (es. «_15_10.0.0.10 (novisrv2018)») e poi un nome che contiene l'altro, di almeno 5 lettere (es. MATRIX → SRVMATRIX, segnato «simile»: controllalo). Con il permesso di configurazione del SOC, **Correggi** sulla riga: «È nel backup come…» sceglie la macchina giusta dall'elenco, «Non serve backup perché…» toglie il server dal conteggio con il motivo (resta scritto), «Torna automatico» annulla la scelta. Le scelte finiscono nel registro delle modifiche alla configurazione. In fondo, chiuso, l'elenco delle macchine dei backup non abbinate a nessun server.
+
+I server senza backup o con il backup fermo compaiono anche in cima a **Da controllare** della Panoramica e nel riquadro **Da fare a mano** della Situazione.
+
+Fino al 16/12/2026 la tabella delle macchine delle mail di Veeam non veniva letta (colonne allineate con spazi invece che con tabulazioni): i server Veeam non comparivano in «Per PC e server». La correzione rilegge anche i report già arrivati (migrazione del deploy).
 
 ### Più righe insieme
 

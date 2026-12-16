@@ -32,5 +32,5 @@ def indietro(apps, schema_editor):
 
 
 class Migration(migrations.Migration):
-    dependencies = [("anagrafica", "0321_regola_superamento_per_tipo"), ("core", "0034_permissiondefinition_rolepermissiongrant_and_more")]
+    dependencies = [("anagrafica", "0322_regola_superamento_per_tipo"), ("core", "0034_permissiondefinition_rolepermissiongrant_and_more")]
     operations = [migrations.RunPython(avanti, indietro)]

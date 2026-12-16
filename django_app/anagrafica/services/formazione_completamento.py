@@ -22,6 +22,10 @@ from django.db import transaction
 
 logger = logging.getLogger(__name__)
 
+#: Nota dell'assegnazione aperta da «Fai ripetere» (registro persone del corso): il completamento
+#: valido di prima non si riusa, la persona rifà il corso da capo e ne nasce uno nuovo.
+PREFISSO_RIPETERE = "Da ripetere:"
+
 
 def dopo_completamento(record, user=None, *, storico: bool = False) -> None:
     if record is None:
@@ -160,6 +164,10 @@ def chiudi_aperti(record) -> None:
     ).exclude(stato__in=("COMPLETATO", "ESONERATO"))
     if not copre_oltre_preavviso(record):
         aperte = aperte.filter(data_assegnazione__lte=record.data_completamento)
+    # «Fai ripetere» si chiude solo con un completamento fatto da quel giorno in poi.
+    from django.db.models import Q
+    aperte = aperte.exclude(Q(note__startswith=PREFISSO_RIPETERE)
+                            & Q(data_assegnazione__gt=record.data_completamento))
     aperte.update(stato="COMPLETATO")
     chiudi_iscrizioni_elearning(record)
     from .sessione_online import completa_iscrizioni_da_record
@@ -172,7 +180,8 @@ def completamento_riusabile(corso, legacy_id, *, oggi=None):
 
     - non c'è un completamento valido;
     - scade entro ``GIORNI_PREAVVISO`` (è un rinnovo);
-    - c'è un'assegnazione aperta del corso nata dopo quel completamento (rinnovo assegnato)."""
+    - c'è un'assegnazione aperta del corso nata dopo quel completamento (rinnovo assegnato) o aperta
+      da «Fai ripetere» (anche lo stesso giorno del completamento)."""
     from datetime import timedelta
 
     from django.utils import timezone
@@ -186,8 +195,9 @@ def completamento_riusabile(corso, legacy_id, *, oggi=None):
         return None
     if rec.data_scadenza is not None and rec.data_scadenza <= oggi + timedelta(days=GIORNI_PREAVVISO):
         return None
-    if (TrainingAssignment.objects.filter(corso=corso, legacy_anagrafica_id=legacy_id,
-                                          data_assegnazione__gt=rec.data_completamento)
+    from django.db.models import Q
+    if (TrainingAssignment.objects.filter(corso=corso, legacy_anagrafica_id=legacy_id)
+            .filter(Q(data_assegnazione__gt=rec.data_completamento) | Q(note__startswith=PREFISSO_RIPETERE))
             .exclude(stato__in=("COMPLETATO", "ESONERATO")).exists()):
         return None
     return rec

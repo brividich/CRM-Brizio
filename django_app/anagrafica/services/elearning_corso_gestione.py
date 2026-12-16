@@ -9,14 +9,28 @@
 """
 from __future__ import annotations
 
+import logging
+
 from django.utils import timezone
+
+logger = logging.getLogger(__name__)
 
 DA_INIZIARE, IN_CORSO, COMPLETATO, NON_SUPERATO, ESONERATO = (
     "da_iniziare", "in_corso", "completato", "non_superato", "esonerato")
+SCADUTO, DA_RIPETERE, DA_ABBINARE = "scaduto", "da_ripetere", "da_abbinare"
 ETICHETTE = {DA_INIZIARE: "Da iniziare", IN_CORSO: "In corso", COMPLETATO: "Completato",
-             NON_SUPERATO: "Non superato", ESONERATO: "Esonerato"}
-TONI = {DA_INIZIARE: "grey", IN_CORSO: "amber", COMPLETATO: "green", NON_SUPERATO: "orange", ESONERATO: "grey"}
-ORDINE = [NON_SUPERATO, IN_CORSO, DA_INIZIARE, COMPLETATO, ESONERATO]
+             NON_SUPERATO: "Non superato", SCADUTO: "Scaduto", DA_RIPETERE: "Da ripetere",
+             ESONERATO: "Esonerato", DA_ABBINARE: "Da abbinare"}
+TONI = {DA_INIZIARE: "amber", IN_CORSO: "cyan", COMPLETATO: "green", NON_SUPERATO: "orange", SCADUTO: "red",
+        DA_RIPETERE: "violet", ESONERATO: "grey", DA_ABBINARE: "amber"}
+ORDINE = [DA_ABBINARE, NON_SUPERATO, DA_RIPETERE, IN_CORSO, DA_INIZIARE, SCADUTO, COMPLETATO, ESONERATO]
+
+# Da dove arriva il completamento (colonna «Come»): portale e link aperto sono entrambi «Online».
+ONLINE, AULA, A_MANO, IMPORT = "online", "aula", "mano", "import"
+COME = {ONLINE: "Online", AULA: "In aula", A_MANO: "Registrato a mano", IMPORT: "Import storico"}
+
+# Nota con cui «Fai ripetere» apre la nuova assegnazione: la riconoscono stato, riuso e cronologia.
+from .formazione_completamento import PREFISSO_RIPETERE  # noqa: E402
 
 
 def _anagrafica(ids) -> dict[int, dict]:
@@ -90,61 +104,128 @@ def stato_corso(corso, *, n_slide: int, n_domande: int, n_invalid: int, link) ->
 # Risultati per persona
 # ─────────────────────────────────────────────────────────────────────────────
 
+def tenuti_con_origini(corso) -> dict[int, list[str]]:
+    """``{legacy_id: [origini]}`` delle persone in forza *tenute* al corso, dal motore dei requisiti
+    (lo stesso di scadenzario, conformità e scheda corso: mansione, rischi, regole, processi MOD.128,
+    «Obbligatorio per tutti»). Fail-safe: un errore del motore non blocca la pagina."""
+    try:
+        from . import requisiti
+        from .training_eligibility import _dipendenti_attivi, _persone_motore
+        oggi = timezone.localdate()
+        ctx = requisiti.ambito(oggi)
+        persone = _persone_motore(_dipendenti_attivi(), ctx, oggi)
+        if not persone:
+            return {}
+        out = {}
+        for pid, corsi in requisiti.requisiti_formazione(ctx, persone).items():
+            if corso.pk in corsi:
+                out[pid] = list(corsi[corso.pk] or [])
+        return out
+    except Exception:
+        logger.exception("Tenuti al corso %s non calcolati", getattr(corso, "pk", None))
+        return {}
+
+
+def origine_record(rec, record_da_link: set[int] | None = None) -> tuple[str, str]:
+    """Da dove arriva un completamento: (``tipo``, ``dettaglio``). ``tipo`` è una chiave di ``COME``.
+
+    Portale e link aperto sono la stessa cosa per chi guarda («Online»): cambia solo il dettaglio."""
+    calc = rec.completion_calculation_snapshot_json or {}
+    if calc.get("modalita") == "ELEARNING":
+        return ONLINE, ("link aperto" if record_da_link and rec.pk in record_da_link else "portale")
+    if rec.sessione_id:
+        codice = rec.session_code_snapshot or getattr(rec.sessione, "codice_sessione", "") or ""
+        if getattr(rec.sessione, "modalita", "") in ("ONLINE", "REMOTO"):
+            return ONLINE, f"edizione {codice}".strip()
+        return AULA, codice
+    origine = calc.get("origine") or ""
+    if origine == "REGISTRAZIONE_DIRETTA":
+        return A_MANO, rec.teacher_name_snapshot or "senza edizione"
+    if origine == "CARTELLA":
+        return IMPORT, "attestato da cartella"
+    return IMPORT, "storico"
+
+
+def _perche(a, origini, cfg_aperto: bool) -> tuple[str, str, str]:
+    """(``tipo``, testo breve, dettaglio) del motivo per cui la persona deve fare il corso."""
+    if a is not None and a.stato != "ESONERATO":
+        if (a.note or "").startswith(PREFISSO_RIPETERE):
+            motivo = "da ripetere: " + a.note[len(PREFISSO_RIPETERE):].strip()
+            return ("tenuto", origini[0], motivo) if origini else ("assegnato", "Assegnato", motivo)
+        chi = ""
+        if a.assigned_by_id:
+            u = a.assigned_by
+            chi = (f"{(u.first_name or '')[:1]}. {u.last_name}".strip(". ") if u.last_name else u.username)
+        quando = a.data_assegnazione.strftime("%d/%m") if a.data_assegnazione else ""
+        return "assegnato", "Assegnato", " il ".join(x for x in (chi, quando) if x)
+    if origini:
+        return "tenuto", origini[0], "; ".join(origini[1:])
+    return "facoltativo", "Facoltativo", "aperto a tutti" if cfg_aperto else ""
+
+
 def righe_risultati(corso) -> list[dict]:
-    from ..models_formazione import TrainingAssignment, TrainingElearningEnrollment
+    """Una riga per persona: tenuti al corso (motore dei requisiti), assegnati, iscritti (e-learning,
+    link aperto, edizioni), chi ha un completamento; più una riga per ogni quiz del link aperto ancora
+    da abbinare. Stessa tabella per corsi e-learning e d'aula."""
+    from ..models_elearning import TrainingElearningPartecipazioneAperta, TrainingElearningRispostaAperta
+    from ..models_formazione import (
+        TrainingAssignment,
+        TrainingElearningEnrollment,
+        TrainingEmployeeRecord,
+        TrainingEnrollment,
+    )
     from .elearning_quiz import tentativi_rimasti
     from .elearning_regole import regola_corso
-
-    from ..models_elearning import TrainingElearningRispostaAperta
-    from ..models_formazione import TrainingEmployeeRecord
-
     from .formazione_completamento import COMPLETATO as P_COMPLETATO
     from .formazione_completamento import DA_REGISTRARE as P_DA_REGISTRARE
     from .formazione_completamento import SCADUTO as P_SCADUTO
     from .formazione_completamento import stati_persona_corso
 
     assegnazioni = {}
-    for a in TrainingAssignment.objects.filter(corso=corso).order_by("ciclo", "pk"):
+    for a in TrainingAssignment.objects.filter(corso=corso).select_related("assigned_by").order_by("ciclo", "pk"):
         assegnazioni[a.legacy_anagrafica_id] = a  # vince l'ultimo ciclo
     iscrizioni = {}
     for e in TrainingElearningEnrollment.objects.filter(corso=corso).order_by("ciclo"):
         iscrizioni[e.legacy_anagrafica_id] = e  # vince l'ultimo ciclo
-    # Chi ha un completamento (anche link aperto o aula, senza iscrizione): compare fra le righe;
-    # conta come completato solo se idoneo e non scaduto (regola unica stato persona × corso).
+    edizioni = {}
+    for en in (TrainingEnrollment.objects.filter(sessione__corso=corso).select_related("sessione")
+               .order_by("sessione__data_inizio", "pk")):
+        edizioni[en.legacy_anagrafica_id] = en  # vince l'ultima edizione
     record_validi = set(TrainingEmployeeRecord.objects.filter(corso=corso)
                         .values_list("legacy_anagrafica_id", flat=True))
-    da_link = set(TrainingElearningRispostaAperta.objects.filter(corso=corso, record__isnull=False)
-                  .values_list("legacy_anagrafica_id", flat=True))
-    from ..models_elearning import TrainingElearningPartecipazioneAperta
+    da_link_rec = set(TrainingElearningRispostaAperta.objects.filter(corso=corso, record__isnull=False)
+                      .values_list("record_id", flat=True))
     aperte = {}
     for pa in (TrainingElearningPartecipazioneAperta.objects.filter(corso=corso, legacy_anagrafica_id__isnull=False)
                .order_by("registrato_il")):
         aperte[pa.legacy_anagrafica_id] = pa
-    ids = set(assegnazioni) | set(iscrizioni) | set(record_validi) | set(aperte)
+    tenuti = tenuti_con_origini(corso)
+    ids = set(assegnazioni) | set(iscrizioni) | set(edizioni) | record_validi | set(aperte) | set(tenuti)
     anag, azi = _anagrafica(ids), _aziendale(ids)
-    regola = regola_corso(corso)
+    regola = regola_corso(corso) if corso.is_elearning else None
     oggi = timezone.localdate()
     stati_p = stati_persona_corso(corso, ids, oggi=oggi)
-    # Ex dipendenti: restano nell'elenco (storico) ma fuori da totali, percentuali e ritardi.
     from .training_eligibility import _cessati_ids
     cessati = _cessati_ids() & ids
+    cfg_aperto = bool(getattr(corso, "elearning_self_service", False))
+    n_slide_corso = corso.slides.filter(is_active=True).count() if corso.is_elearning else 0
     righe = []
     for lid in ids:
-        a, e = assegnazioni.get(lid), iscrizioni.get(lid)
+        a, e, en = assegnazioni.get(lid), iscrizioni.get(lid), edizioni.get(lid)
         sp = stati_p.get(lid)
-        rec = sp.record if sp is not None and sp.codice == P_COMPLETATO else None
+        rec = sp.record if sp is not None else None
+        rec_valido = rec if sp is not None and sp.codice == P_COMPLETATO else None
         aperta = a is not None and a.stato not in ("COMPLETATO", "ESONERATO")
-        # L'iscrizione e-learning conta solo se è del ciclo dell'assegnazione (o più recente).
-        if e is not None and a is not None and e.ciclo < a.ciclo:
-            e_ciclo = None
-        else:
-            e_ciclo = e
+        ripetere = aperta and (a.note or "").startswith(PREFISSO_RIPETERE)
+        e_ciclo = None if (e is not None and a is not None and e.ciclo < a.ciclo) else e
         etichetta = ""
         if a is not None and a.stato == "ESONERATO":
             stato = ESONERATO
-        elif rec is not None and not aperta:
+        elif ripetere:
+            stato = DA_RIPETERE
+        elif rec_valido is not None and not aperta:
             stato = COMPLETATO
-        elif e_ciclo is not None and e_ciclo.stato == "COMPLETATO" and rec is not None:
+        elif e_ciclo is not None and e_ciclo.stato == "COMPLETATO" and rec_valido is not None:
             stato = COMPLETATO
         elif sp is not None and sp.codice == P_DA_REGISTRARE:
             stato, etichetta = IN_CORSO, "Da registrare"
@@ -155,58 +236,107 @@ def righe_risultati(corso) -> list[dict]:
         elif e_ciclo is not None and e_ciclo.stato != "COMPLETATO" and (
                 e_ciclo.stato == "IN_CORSO" or e_ciclo.ultima_slide_ordine):
             stato = IN_CORSO
+        elif en is not None and en.stato in ("ISCRITTO", "IN_CORSO") and not en.sessione.is_approvata:
+            stato = IN_CORSO
+        elif sp is not None and sp.codice == P_SCADUTO and not aperta:
+            stato = SCADUTO
         else:
             stato = DA_INIZIARE
-            if sp is not None and sp.codice == P_SCADUTO and not aperta:
-                etichetta = "Scaduto"
         r = anag.get(lid, {})
         tot = (e.n_slide_totali if e else 0) or 0
         viste = (e.ultima_slide_ordine if e else 0) or 0
         pa = aperte.get(lid)
         if e is None and pa is not None:
-            tot = corso.slides.filter(is_active=True).count()
+            tot = n_slide_corso
             viste = len(pa.slide_viste or {})
-        scadenza = a.due_date if a else None
+        # Da dove: il completamento che conta; senza, la strada su cui la persona sta lavorando.
+        come, come_det = "", ""
+        if rec is not None and stato in (COMPLETATO, SCADUTO, DA_RIPETERE):
+            come, come_det = origine_record(rec, da_link_rec)
+        elif e is not None and (e.ultima_slide_ordine or e.n_tentativi):
+            come, come_det = ONLINE, "portale"
+        elif pa is not None:
+            come, come_det = ONLINE, "link aperto"
+        elif en is not None and stato == IN_CORSO:
+            come, come_det = (ONLINE if en.sessione.modalita in ("ONLINE", "REMOTO") else AULA), \
+                f"iscritto {en.sessione.codice_sessione}"
+        perche_tipo, perche, perche_det = _perche(a, tenuti.get(lid), cfg_aperto)
+        if a is not None and a.stato == "ESONERATO":
+            perche_tipo, perche, perche_det = ("tenuto" if lid in tenuti else "facoltativo"), \
+                (tenuti[lid][0] if lid in tenuti else "Esonerato"), a.note or ""
+        # Tenuto ma senza nessun aggancio: nessuno gli ha chiesto niente, quindi niente promemoria.
+        scoperto = (lid in tenuti and not aperta and stato in (DA_INIZIARE, SCADUTO)
+                    and not (en is not None and en.stato in ("ISCRITTO", "IN_CORSO")) and lid not in cessati)
+        scadenza = a.due_date if aperta else None
         righe.append({
             "legacy_id": lid,
             "nome": _nome(r, lid),
             "reparto": azi.get(lid, {}).get("reparto") or r.get("reparto") or "",
+            "mansione": r.get("mansione") or "",
             "assegnato": a is not None,
             "assegnazione": a,
+            "perche_tipo": perche_tipo, "perche": perche, "perche_det": perche_det,
+            "tenuto": lid in tenuti,
+            "scoperto": scoperto,
             "scadenza": scadenza,
             "in_ritardo": bool(scadenza and scadenza < oggi and stato not in (COMPLETATO, ESONERATO)
                                and lid not in cessati),
             "cessato": lid in cessati,
             "stato": stato, "etichetta": etichetta or ETICHETTE[stato], "tono": TONI[stato],
             "enrollment": e,
+            "edizione": en,
             "slide": f"{viste}/{tot}" if tot else "—",
             "slide_pct": min(100, round(100 * viste / tot)) if tot else (100 if stato == COMPLETATO else 0),
             "best": e.best_punteggio_pct if e else None,
             "tentativi": e.n_tentativi if e else 0,
             "minuti": round((e.secondi_accreditati or 0) / 60) if e else (round((pa.secondi or 0) / 60) if pa else 0),
-            "completato_il": (rec.data_completamento if rec is not None else None) if stato == COMPLETATO else None,
-            "da_link_aperto": lid in da_link or lid in aperte,
-            "esauriti": bool(e and e.stato != "COMPLETATO" and tentativi_rimasti(e, regola) == 0),
+            "completato_il": rec.data_completamento if rec is not None and stato in (COMPLETATO, SCADUTO, DA_RIPETERE) else None,
+            "valido_fino": rec.data_scadenza if rec is not None and stato in (COMPLETATO, SCADUTO, DA_RIPETERE) else None,
+            "come": come, "come_label": COME.get(come, ""), "come_det": come_det,
+            "da_link_aperto": come_det == "link aperto",
+            "esauriti": bool(regola and e and e.stato != "COMPLETATO" and tentativi_rimasti(e, regola) == 0),
             "ha_utente": bool(r.get("utente_id")),
+            "ripetibile": rec is not None and stato in (COMPLETATO, SCADUTO, NON_SUPERATO),
+        })
+    # Quiz arrivati dal link aperto con un nome che non porta a un solo dipendente.
+    for ra in TrainingElearningRispostaAperta.objects.filter(
+            corso=corso, stato=TrainingElearningRispostaAperta.DA_ABBINARE).order_by("-inviato_il")[:200]:
+        righe.append({
+            "legacy_id": None, "risposta_id": ra.pk,
+            "nome": f"{ra.cognome.upper()} {ra.nome}".strip() + " (nome scritto)",
+            "reparto": "", "mansione": "", "assegnato": False, "assegnazione": None,
+            "perche_tipo": "link", "perche": "Link aperto", "perche_det": "", "tenuto": False, "scoperto": False,
+            "scadenza": None, "in_ritardo": False, "cessato": False,
+            "stato": DA_ABBINARE, "etichetta": ETICHETTE[DA_ABBINARE], "tono": TONI[DA_ABBINARE],
+            "enrollment": None, "edizione": None, "slide": "—", "slide_pct": 100 if ra.superato else 0,
+            "best": ra.punteggio_pct, "tentativi": 1, "minuti": 0, "completato_il": None, "valido_fino": None,
+            "come": ONLINE, "come_label": COME[ONLINE], "come_det": "link aperto", "da_link_aperto": True,
+            "esauriti": False, "ha_utente": False, "ripetibile": False,
         })
     righe.sort(key=lambda x: (ORDINE.index(x["stato"]), not x["in_ritardo"], x["nome"]))
     return righe
 
 
 def numeri(righe: list[dict]) -> dict:
-    """Numeri della pagina del corso: solo persone in forza (gli ex dipendenti non contano)."""
-    righe = [r for r in righe if not r.get("cessato")]
+    """Numeri della pagina del corso: solo persone in forza (gli ex dipendenti non contano) e
+    senza i quiz da abbinare (non sono ancora una persona)."""
+    da_abbinare = sum(1 for r in righe if r["stato"] == DA_ABBINARE)
+    righe = [r for r in righe if not r.get("cessato") and r["stato"] != DA_ABBINARE]
     conta = {k: 0 for k in ETICHETTE}
     for r in righe:
         conta[r["stato"]] += 1
+    conta[DA_ABBINARE] = da_abbinare
     tot = len(righe) - conta[ESONERATO]
-    iniziati = sum(1 for r in righe if r["stato"] in (IN_CORSO, COMPLETATO, NON_SUPERATO))
+    iniziati = sum(1 for r in righe if r["stato"] in (IN_CORSO, COMPLETATO, NON_SUPERATO, DA_RIPETERE))
     punteggi = [float(r["best"]) for r in righe if r["best"] is not None]
     tentati = [r["tentativi"] for r in righe if r["tentativi"]]
     minuti = [r["minuti"] for r in righe if r["minuti"]]
     return {
         "persone": tot,
+        "righe": len(righe) + da_abbinare,
         "assegnati": sum(1 for r in righe if r["assegnato"]),
+        "tenuti": sum(1 for r in righe if r["tenuto"]),
+        "scoperti": sum(1 for r in righe if r["scoperto"]),
         "conta": conta,
         "iniziati": iniziati,
         "completati_pct": round(100 * conta[COMPLETATO] / tot) if tot else 0,
@@ -334,11 +464,14 @@ def _d(v):
 
 def export_esiti(corso):
     righe = righe_risultati(corso)
-    intest = ["Persona", "Reparto", "Assegnato", "Scadenza", "Stato", "Slide", "Miglior punteggio %",
-              "Tentativi", "Minuti", "Completato il"]
-    dati = [[r["nome"], r["reparto"], "Sì" if r["assegnato"] else "No", _d(r["scadenza"]),
-             r["etichetta"] + (" (in ritardo)" if r["in_ritardo"] else ""), r["slide"],
-             r["best"] if r["best"] is not None else "", r["tentativi"], r["minuti"], _d(r["completato_il"])]
+    intest = ["Persona", "Reparto", "Perché", "Stato", "Come", "Slide", "Miglior punteggio %", "Tentativi", "Minuti",
+              "Completato il", "Valido fino al", "Entro il"]
+    dati = [[r["nome"], r["reparto"], " · ".join(x for x in (r["perche"], r["perche_det"]) if x)
+             + (" (non assegnato)" if r["scoperto"] else ""),
+             r["etichetta"] + (" (in ritardo)" if r["in_ritardo"] else ""),
+             " · ".join(x for x in (r["come_label"], r["come_det"]) if x), r["slide"],
+             r["best"] if r["best"] is not None else "", r["tentativi"], r["minuti"], _d(r["completato_il"]),
+             _d(r["valido_fino"]), _d(r["scadenza"])]
             for r in righe]
     return "Esiti per persona", intest, dati
 

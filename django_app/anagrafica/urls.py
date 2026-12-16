@@ -35,6 +35,7 @@ from . import views_mia_scheda
 from . import views_retention
 from . import views_titoli_studio
 from . import views_elearning
+from . import views_registro_corso
 from . import views_sessione_online
 from . import views_aula
 from . import views_locandina
@@ -750,6 +751,10 @@ urlpatterns = [
     path("formazione/elearning/<int:corso_id>/assegnazioni/<int:assignment_id>/rimuovi", views.formazione_elearning_unassign, name="formazione_elearning_unassign"),
     # Autore (gestione contenuti)
     path("formazione/corsi/<int:corso_id>/elearning/", views.formazione_corso_elearning, name="formazione_corso_elearning"),
+    path("formazione/corsi/<int:corso_id>/registro/persona/<int:legacy_id>", views_registro_corso.registro_corso_persona,
+         name="registro_corso_persona"),
+    path("formazione/corsi/<int:corso_id>/registro/ripeti", views_registro_corso.registro_corso_ripeti,
+         name="registro_corso_ripeti"),
     path("formazione/corsi/<int:corso_id>/elearning/slide/salva", views.formazione_slide_save, name="formazione_slide_save"),
     path("formazione/corsi/<int:corso_id>/elearning/slide/importa", views.formazione_slide_import, name="formazione_slide_import"),
     path("formazione/corsi/<int:corso_id>/elearning/slide/<int:slide_id>/elimina", views.formazione_slide_delete, name="formazione_slide_delete"),

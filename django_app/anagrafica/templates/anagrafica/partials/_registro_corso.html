@@ -1,0 +1,211 @@
+{# Registro persone del corso: stessa tabella per e-learning (scheda «Risultati» della gestione) e aula #}
+{# (scheda «Risultati» del corso). Contesto: corso, righe, num, is_editor; facoltativi export_voci, link_scheda. #}
+<style>
+.rgc-tab th{padding:7px 10px!important}
+.rgc-tab td{padding:4px 10px!important;line-height:1.3;font-size:13px;white-space:nowrap;vertical-align:middle}
+.rgc-tab td .fmd-badge{padding:1px 8px;font-size:11.5px}
+.rgc-tab input[type=checkbox]{width:15px;height:15px;min-height:0;margin:0;vertical-align:middle}
+.rgc-tab tbody tr{cursor:pointer}
+.rgc-tab tbody tr:hover td{background:var(--surface-alt,#f4f7fa)}
+.rgc-tab tr[hidden]{display:none}
+.rgc-sel{width:30px;text-align:center}
+[data-registro-corso] .fmd-search input{height:36px;border:1px solid var(--fmd-line,#e2e8f0)!important;border-radius:8px;padding:0 12px 0 34px!important;background:var(--surface,#fff);box-shadow:none}
+.rgc-m{color:var(--text-mid,#64748b);font-size:12px;margin-left:6px}
+.rgc-w{color:#c2410c;font-size:11.5px;margin-left:6px}
+.rgc-mb{display:inline-block;width:56px;height:4px;border-radius:2px;background:#e8edf3;vertical-align:middle;margin-right:6px;overflow:hidden}
+.rgc-mb>span{display:block;height:4px;background:#22a35a}.rgc-mb.in>span{background:#3b82f6}
+.rgc-toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.rgc-chip{border:1px solid var(--border,#d7e0ea);background:var(--surface,#fff);border-radius:999px;padding:5px 12px;font:inherit;font-size:12.5px;cursor:pointer;color:var(--text,#1a202c)}
+.rgc-chip[aria-pressed=true]{background:var(--fmd-navy,#0c2545);border-color:var(--fmd-navy,#0c2545);color:#fff}
+.rgc-chip .n{opacity:.7;margin-left:3px}
+.rgc-bulk{display:flex;gap:10px;align-items:center;padding:6px 12px;border-radius:10px;background:#eef4fb;margin-bottom:10px;font-size:13px}
+.rgc-bulk[hidden]{display:none}
+.rgc-mask{position:fixed;inset:0;background:rgba(12,37,69,.35);z-index:900}
+.rgc-side{position:fixed;top:0;right:0;bottom:0;width:min(560px,100%);background:var(--surface,#fff);z-index:901;display:flex;flex-direction:column;box-shadow:-8px 0 24px rgba(15,23,42,.15)}
+.rgc-side[hidden],.rgc-mask[hidden]{display:none}
+.rgc-side-h{padding:16px 20px;border-bottom:1px solid var(--border,#e2e8f0);display:flex;justify-content:space-between;gap:10px}
+.rgc-side-b{flex:1;overflow:auto;padding:14px 20px}
+.rgc-side-f{padding:12px 20px;border-top:1px solid var(--border,#e2e8f0);display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+.rgc-x{width:32px;height:32px;border-radius:8px;border:0;background:#f1f5f9;font-size:18px;cursor:pointer;color:#334155}
+.rgc-dati{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:16px}
+.rgc-dato{background:var(--surface-alt,#f4f7fa);border-radius:10px;padding:8px 12px}
+.rgc-dato span{display:block;font-size:11.5px;color:var(--text-mid,#64748b)}
+.rgc-dato b{font-size:14px;color:var(--fmd-navy,#0c2545)}
+.rgc-ciclo{font-size:11.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--text-mid,#64748b);margin:4px 0 10px}
+.rgc-crono{list-style:none;margin:0 0 8px;padding:0 0 0 18px;border-left:2px solid #e2e8f0}
+.rgc-crono li{position:relative;padding:0 0 14px 6px}
+.rgc-crono li::before{content:"";position:absolute;left:-25px;top:3px;width:10px;height:10px;border-radius:50%;background:#cbd5e1;border:2px solid #fff}
+.rgc-crono li.ok::before{background:#22a35a}.rgc-crono li.ko::before{background:#f97316}.rgc-crono li.info::before{background:#3b82f6}
+.rgc-crono .q{font-size:12px;color:var(--text-mid,#64748b)}
+.rgc-crono .t{font-weight:600;font-size:13.5px}
+.rgc-crono .d{font-size:12.5px;color:var(--text-mid,#4a5568);white-space:normal}
+.rgc-scelta{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--border,#e2e8f0);border-radius:10px;margin-bottom:8px;cursor:pointer;font-size:13px}
+.rgc-scelta input{margin-top:3px}
+.rgc-scelta small{display:block;color:var(--text-mid,#64748b);font-size:12px}
+body.theme-dark .rgc-bulk{background:rgba(255,255,255,.06)}
+body.theme-dark .rgc-chip[aria-pressed=true]{background:#93c5fd;border-color:#93c5fd;color:#0b1220}
+body.theme-dark .rgc-x{background:rgba(255,255,255,.08);color:var(--text)}
+</style>
+
+<div data-registro-corso data-url-persona="{% url 'anagrafica:registro_corso_persona' corso.pk 0 %}" data-link-scheda="{{ link_scheda|default:'' }}">
+  <div class="rgc-toolbar">
+    <button type="button" class="rgc-chip" data-filtro="" aria-pressed="true">Tutti<span class="n">{{ num.righe }}</span></button>
+    {% if num.conta.da_iniziare %}<button type="button" class="rgc-chip" data-filtro="da_iniziare" aria-pressed="false">Da iniziare<span class="n">{{ num.conta.da_iniziare }}</span></button>{% endif %}
+    {% if num.conta.in_corso %}<button type="button" class="rgc-chip" data-filtro="in_corso" aria-pressed="false">In corso<span class="n">{{ num.conta.in_corso }}</span></button>{% endif %}
+    {% if num.conta.completato %}<button type="button" class="rgc-chip" data-filtro="completato" aria-pressed="false">Completati<span class="n">{{ num.conta.completato }}</span></button>{% endif %}
+    {% if num.conta.scaduto %}<button type="button" class="rgc-chip" data-filtro="scaduto" aria-pressed="false">Scaduti<span class="n">{{ num.conta.scaduto }}</span></button>{% endif %}
+    {% if num.conta.non_superato %}<button type="button" class="rgc-chip" data-filtro="non_superato" aria-pressed="false">Non superati<span class="n">{{ num.conta.non_superato }}</span></button>{% endif %}
+    {% if num.conta.da_ripetere %}<button type="button" class="rgc-chip" data-filtro="da_ripetere" aria-pressed="false">Da ripetere<span class="n">{{ num.conta.da_ripetere }}</span></button>{% endif %}
+    {% if num.conta.esonerato %}<button type="button" class="rgc-chip" data-filtro="esonerato" aria-pressed="false">Esonerati<span class="n">{{ num.conta.esonerato }}</span></button>{% endif %}
+    {% if num.conta.da_abbinare %}<button type="button" class="rgc-chip" data-filtro="da_abbinare" aria-pressed="false">Da abbinare<span class="n">{{ num.conta.da_abbinare }}</span></button>{% endif %}
+    {% if num.in_ritardo %}<button type="button" class="rgc-chip" data-filtro="ritardo" aria-pressed="false">In ritardo<span class="n">{{ num.in_ritardo }}</span></button>{% endif %}
+    {% if num.scoperti %}<button type="button" class="rgc-chip" data-filtro="scoperto" aria-pressed="false" title="Tenuti al corso (mansione, rischi, regole) senza assegnazione né iscrizione: nessuno glielo ha chiesto">Non assegnati<span class="n">{{ num.scoperti }}</span></button>{% endif %}
+    <span class="fmd-search" style="flex:1;min-width:180px;"><svg class="fmd-ico"><use href="#i-search"/></svg><input type="search" data-rgc-cerca placeholder="Cerca persona o reparto…" aria-label="Cerca persona o reparto"></span>
+    <select data-rgc-perche class="fm-input" style="width:auto;min-width:150px;" aria-label="Perché lo deve fare">
+      <option value="">Tutti i motivi</option><option value="tenuto">Per mansione / requisito</option><option value="assegnato">Assegnati</option><option value="facoltativo">Facoltativi</option></select>
+    {% if export_voci %}
+    <details class="elg-menu">
+      <summary class="fmd-btn fmd-btn-ghost"><svg class="fmd-ico"><use href="#i-download"/></svg>Esporta</summary>
+      <div class="elg-menu-box">
+        {% for chiave, nome in export_voci %}
+        <div class="elg-menu-row"><span>{{ nome }}</span><span style="display:flex;gap:6px;">
+          <a href="?export={{ chiave }}&formato=xlsx">Excel</a><a href="?export={{ chiave }}&formato=pdf">PDF</a></span></div>
+        {% endfor %}
+      </div>
+    </details>
+    {% endif %}
+  </div>
+
+  {% if is_editor %}
+  <div class="rgc-bulk" data-rgc-bulk hidden><b data-rgc-bulk-n>0</b>&nbsp;selezionati
+    <span style="flex:1;"></span>
+    <button type="button" class="fmd-btn fmd-btn-ghost fmd-btn-mini" data-rgc-ripeti-sel><svg class="fmd-ico"><use href="#i-refresh"/></svg>Fai ripetere</button>
+  </div>
+  {% endif %}
+
+  {% if righe %}
+  <div class="fmd-tablewrap" data-fm-table-skip="1">
+    <table class="fmd-table rgc-tab">
+      <thead><tr>{% if is_editor %}<th class="rgc-sel"><input type="checkbox" data-rgc-tutti aria-label="Seleziona tutti"></th>{% endif %}
+        <th>Persona</th><th>Perché</th><th>Stato</th><th>{% if corso.is_elearning %}Slide · quiz{% else %}Edizione{% endif %}</th><th>Come</th>
+        <th>Completato il</th><th>Valido fino al</th><th>Entro il</th></tr></thead>
+      <tbody>
+      {% for r in righe %}
+        <tr data-stato="{{ r.stato }}" data-ritardo="{% if r.in_ritardo %}1{% endif %}" data-scoperto="{% if r.scoperto %}1{% endif %}"
+            data-perche="{{ r.perche_tipo }}" data-cerca="{{ r.nome|lower }} {{ r.reparto|lower }} {{ r.mansione|lower }}"
+            data-lid="{{ r.legacy_id|default:'' }}" data-ripetibile="{% if r.ripetibile %}1{% endif %}" data-nome="{{ r.nome }}">
+          {% if is_editor %}<td class="rgc-sel">{% if r.legacy_id %}<input type="checkbox" class="rgc-cb" value="{{ r.legacy_id }}" aria-label="Seleziona {{ r.nome }}">{% endif %}</td>{% endif %}
+          <td><strong>{{ r.nome }}</strong>{% if r.reparto %}<span class="rgc-m">{{ r.reparto }}</span>{% endif %}{% if r.cessato %} <span class="fmd-badge fmd-b-grey" title="Ex dipendente: non conta nei numeri del corso">Cessato</span>{% endif %}</td>
+          <td title="{{ r.perche_det }}">{{ r.perche }}{% if r.perche_tipo == "assegnato" and r.perche_det and r.stato != "da_ripetere" %}<span class="rgc-m">{{ r.perche_det }}</span>{% endif %}{% if r.scoperto %}<span class="rgc-w" title="Tenuto al corso ma senza assegnazione né iscrizione: non riceve promemoria">{% if corso.is_elearning %}non assegnato{% else %}non iscritto{% endif %}</span>{% endif %}</td>
+          <td><span class="fmd-badge fmd-b-{{ r.tono }}">{{ r.etichetta }}</span>{% if r.esauriti %}<span class="rgc-w">tentativi esauriti</span>{% endif %}</td>
+          <td>{% if corso.is_elearning %}{% if r.slide != "—" %}<span class="rgc-mb{% if r.slide_pct < 100 %} in{% endif %}"><span style="width:{{ r.slide_pct }}%"></span></span>{{ r.slide }}{% else %}—{% endif %}{% if r.best is not None %} · {{ r.best|floatformat:0 }}%{% endif %}{% if r.tentativi > 1 %}<span class="rgc-m">{{ r.tentativi }} tent.</span>{% endif %}
+              {% else %}{% if r.edizione %}{{ r.edizione.sessione.codice_sessione }}<span class="rgc-m">{{ r.edizione.get_stato_display|lower }}</span>{% else %}—{% endif %}{% endif %}</td>
+          <td>{% if r.come %}{{ r.come_label }}{% if r.come_det %}<span class="rgc-m">{{ r.come_det }}</span>{% endif %}{% else %}—{% endif %}</td>
+          <td>{{ r.completato_il|date:"d/m/Y"|default:"—" }}</td>
+          <td{% if r.stato == "scaduto" %} style="color:#c53030;font-weight:600;"{% endif %}>{% if r.completato_il %}{{ r.valido_fino|date:"d/m/Y"|default:"senza scadenza" }}{% else %}—{% endif %}</td>
+          <td{% if r.in_ritardo %} style="color:#c2410c;font-weight:600;" title="In ritardo"{% endif %}>{{ r.scadenza|date:"d/m/Y"|default:"—" }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    <p class="fmd-muted" data-rgc-vuoto style="margin:10px 0 0;" hidden>Nessuna persona con questi filtri.</p>
+  </div>
+  {% else %}
+  <div class="fmd-empty">
+    <span class="fmd-et">Ancora nessuna persona</span>
+    <span class="fmd-em">Qui compaiono chi è tenuto al corso, chi è assegnato o iscritto e chi l'ha fatto, da qualunque strada.</span>
+  </div>
+  {% endif %}
+
+  <div class="rgc-mask" data-rgc-mask hidden></div>
+  <aside class="rgc-side" data-rgc-side role="dialog" aria-label="Persona" hidden>
+    <div data-rgc-side-corpo style="display:flex;flex-direction:column;height:100%;"></div>
+  </aside>
+
+  {% if is_editor %}
+  <template data-rgc-ripeti-tpl>
+    <form method="post" action="{% url 'anagrafica:registro_corso_ripeti' corso.pk %}" style="display:flex;flex-direction:column;height:100%;">
+      {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+      <div data-rgc-ids></div>
+      <div class="rgc-side-h"><div><div class="fmd-block-title" style="font-size:16px;">Fai ripetere il corso</div>
+        <div class="fmd-muted" style="font-size:12.5px;" data-rgc-chi></div></div>
+        <button type="button" class="rgc-x" data-rgc-chiudi aria-label="Chiudi">×</button></div>
+      <div class="rgc-side-b">
+        <p class="fmd-fhelp" style="margin:0 0 12px;">Si apre un nuovo ciclo: {% if corso.is_elearning %}la persona ritrova il corso fra le sue attività e in «Corsi online» (o dal link aperto) e lo rifà da capo, quiz compreso{% else %}la persona va iscritta a una nuova edizione{% endif %}. Il completamento di prima resta nella cronologia.</p>
+        <label class="fmd-field" style="display:block;margin-bottom:12px;"><span>Motivo (obbligatorio, resta nello storico)</span>
+          <textarea name="motivo" class="fm-input" rows="2" required maxlength="1500" style="width:100%;" placeholder="Es. completato in pochi minuti, contenuti non seguiti"></textarea></label>
+        <label class="fmd-field" style="display:block;margin-bottom:14px;"><span>Entro il (facoltativo)</span><input type="date" name="due_date" class="fm-input"></label>
+        <div style="font-weight:700;font-size:13px;margin-bottom:6px;">Il completamento di adesso…</div>
+        <label class="rgc-scelta"><input type="radio" name="effetto" value="resta" checked><span>Resta valido fino al nuovo<small>Scadenze e idoneità non cambiano; se il nuovo non arriva entro la data, va in ritardo.</small></span></label>
+        <label class="rgc-scelta"><input type="radio" name="effetto" value="annulla"><span>Non vale più da oggi<small>Viene annullato con il motivo (resta leggibile); scadenze e qualifica collegata si ricalcolano subito.</small></span></label>
+        {% if corso.is_elearning %}<label style="display:flex;gap:8px;align-items:center;font-size:13px;margin-top:10px;"><input type="checkbox" name="avvisa" value="1" checked> Avvisa con una notifica del portale (chi ha l'utente)</label>{% endif %}
+      </div>
+      <div class="rgc-side-f"><button type="button" class="fmd-btn fmd-btn-ghost" data-rgc-chiudi>Annulla</button>
+        <button type="submit" class="fmd-btn fmd-btn-primary"><svg class="fmd-ico"><use href="#i-refresh"/></svg>Fai ripetere</button></div>
+    </form>
+  </template>
+  {% endif %}
+</div>
+
+<script>
+(function () {
+  var box = document.querySelector('[data-registro-corso]'); if (!box) return;
+  var filtro = '', cerca = box.querySelector('[data-rgc-cerca]'), perche = box.querySelector('[data-rgc-perche]');
+  var righe = box.querySelectorAll('.rgc-tab tbody tr');
+  function filtra() {
+    var q = (cerca.value || '').trim().toLowerCase(), p = perche.value, vis = 0;
+    righe.forEach(function (tr) {
+      var okF = !filtro || (filtro === 'ritardo' ? tr.dataset.ritardo === '1' : filtro === 'scoperto' ? tr.dataset.scoperto === '1' : tr.dataset.stato === filtro);
+      var ok = okF && (!p || tr.dataset.perche === p) && (!q || tr.dataset.cerca.indexOf(q) !== -1);
+      tr.hidden = !ok; if (ok) vis++;
+    });
+    var v = box.querySelector('[data-rgc-vuoto]'); if (v) v.hidden = vis > 0;
+  }
+  box.querySelectorAll('.rgc-chip[data-filtro]').forEach(function (c) { c.addEventListener('click', function () {
+    filtro = c.dataset.filtro; box.querySelectorAll('.rgc-chip[data-filtro]').forEach(function (x) { x.setAttribute('aria-pressed', x === c ? 'true' : 'false'); }); filtra();
+  }); });
+  cerca.addEventListener('input', filtra); perche.addEventListener('change', filtra);
+
+  var side = box.querySelector('[data-rgc-side]'), mask = box.querySelector('[data-rgc-mask]'), corpo = box.querySelector('[data-rgc-side-corpo]');
+  function apri(html) { corpo.innerHTML = html; side.hidden = false; mask.hidden = false; }
+  function chiudi() { side.hidden = true; mask.hidden = true; }
+  mask.addEventListener('click', chiudi);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !side.hidden) chiudi(); });
+  side.addEventListener('click', function (e) {
+    if (e.target.closest('[data-rgc-chiudi]')) chiudi();
+    var r = e.target.closest('[data-rgc-ripeti]'); if (r) ripeti([[r.dataset.rgcRipeti, r.dataset.nome]]);
+  });
+  function ripeti(persone) {
+    var tpl = box.querySelector('[data-rgc-ripeti-tpl]'); if (!tpl) return;
+    apri(tpl.innerHTML);
+    var ids = corpo.querySelector('[data-rgc-ids]');
+    persone.forEach(function (p) { var i = document.createElement('input'); i.type = 'hidden'; i.name = 'dipendenti_selezionati'; i.value = p[0]; ids.appendChild(i); });
+    corpo.querySelector('[data-rgc-chi]').textContent = persone.length === 1 ? persone[0][1] : persone.length + ' persone: ' + persone.map(function (p) { return p[1]; }).join(', ');
+    corpo.querySelector('textarea').focus();
+  }
+  righe.forEach(function (tr) { tr.addEventListener('click', function (e) {
+    if (e.target.closest('input,a,button,details')) return;
+    if (!tr.dataset.lid) { if (box.dataset.linkScheda) location.href = box.dataset.linkScheda; return; }
+    apri('<div class="rgc-side-b fmd-muted">Caricamento…</div>');
+    var url = box.dataset.urlPersona.replace(/\/0$/, '/' + tr.dataset.lid) + '?next=' + encodeURIComponent(location.pathname + location.search);
+    fetch(url, { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+      .then(function (r) { return r.text().then(function (t) { return r.ok ? t : '<div class="rgc-side-b">' + t + '</div>'; }); })
+      .then(apri).catch(function () { apri('<div class="rgc-side-b">Cronologia non disponibile.</div>'); });
+  }); });
+
+  var bulk = box.querySelector('[data-rgc-bulk]');
+  function conta() { if (!bulk) return; var n = box.querySelectorAll('.rgc-cb:checked').length; bulk.hidden = !n; bulk.querySelector('[data-rgc-bulk-n]').textContent = n; }
+  box.addEventListener('change', function (e) {
+    if (e.target.matches('[data-rgc-tutti]')) box.querySelectorAll('.rgc-cb').forEach(function (c) { if (!c.closest('tr').hidden) c.checked = e.target.checked; });
+    if (e.target.matches('.rgc-cb,[data-rgc-tutti]')) conta();
+  });
+  var bs = box.querySelector('[data-rgc-ripeti-sel]');
+  if (bs) bs.addEventListener('click', function () {
+    var sel = [], salt = 0;
+    box.querySelectorAll('.rgc-cb:checked').forEach(function (c) { var tr = c.closest('tr'); if (tr.dataset.ripetibile === '1') sel.push([c.value, tr.dataset.nome]); else salt++; });
+    if (!sel.length) { apri('<div class="rgc-side-h"><div class="fmd-block-title">Fai ripetere il corso</div><button type="button" class="rgc-x" data-rgc-chiudi aria-label="Chiudi">×</button></div><div class="rgc-side-b">Nessuna delle persone selezionate ha già fatto il corso: per loro serve «Assegna».</div>'); return; }
+    ripeti(sel);
+    if (salt) { var p = document.createElement('p'); p.className = 'fmd-muted'; p.style.margin = '0 0 10px'; p.textContent = salt + ' selezionati esclusi: non hanno ancora fatto il corso.'; corpo.querySelector('.rgc-side-b').prepend(p); }
+  });
+})();
+</script>

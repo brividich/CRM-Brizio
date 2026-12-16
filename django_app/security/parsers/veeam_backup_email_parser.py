@@ -213,16 +213,34 @@ def _size(label, body):
     return _parse_size_gb((amount, unit))
 
 
+_ORA = r"\d{1,2}:\d{2}:\d{2}(?:\s*\(\+\d+\))?"
+_DIM = r"[\d.,]+\s*[KMGT]?B"
+# Le colonne arrivano separate da tabulazioni o, più spesso, da spazi (la mail HTML convertita in testo
+# allinea le colonne): si riconosce la riga dallo stato e dagli orari, non dal separatore.
+_RIGA = re.compile(
+    rf"^(?P<name>\S.*?)\s+(?P<status>Success|Warning|Failed|Error)\s+(?P<start>{_ORA})\s+(?P<end>{_ORA})"
+    rf"(?:\s+(?P<size>{_DIM})\s+(?P<read>{_DIM})\s+(?P<transferred>{_DIM}))?(?:\s+(?P<duration>\d+:\d{{2}}:\d{{2}}))?"
+    rf"\s*(?P<details>.*)$", re.I)
+
+
 def _objects(body):
-    """Righe della tabella «Name Status Start time End time Size Read Transferred Duration»."""
+    """Righe della tabella «Name Status Start time End time Size Read Transferred Duration Details»."""
     rows = []
-    for line in body.splitlines():
+    for line in (body or "").splitlines():
         cells = [cell.strip() for cell in line.split("\t")]
-        if len(cells) >= 8 and cells[1].lower() in ("success", "warning", "failed", "error"):
+        if len(cells) >= 8 and cells[1].lower() in _STATUS_MAP:
             rows.append({
                 "name": cells[0], "status": _STATUS_MAP[cells[1].lower()], "start": cells[2], "end": cells[3],
                 "size": cells[4], "read": cells[5], "transferred": cells[6], "duration": cells[7],
                 "details": cells[8] if len(cells) > 8 else "",
+            })
+            continue
+        m = _RIGA.match(line.strip())
+        if m:
+            rows.append({
+                "name": m["name"].strip(), "status": _STATUS_MAP[m["status"].lower()], "start": m["start"], "end": m["end"],
+                "size": m["size"] or "", "read": m["read"] or "", "transferred": m["transferred"] or "",
+                "duration": m["duration"] or "", "details": (m["details"] or "").strip(),
             })
     return rows
 

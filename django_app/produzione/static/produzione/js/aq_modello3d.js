@@ -3,9 +3,15 @@
    WebGL senza librerie. Chiamata da analisi_quote.js: window.AQModello3D(pane, ctx). */
 (function () {
   'use strict';
-  const COL = { ok: '#15803d', warn: '#b45309', crit: '#b91c1c', muto: '#2563eb' };
+  const COL = { ok: '#15803d', warn: '#b45309', crit: '#b91c1c', muto: '#2563eb', nd: '#94a3b8' };
   const ETI = { ok: 'Capace', warn: 'Al limite', crit: 'Non capace o fuori', muto: 'Pochi dati' };
-  const RANK = { crit: 3, warn: 2, muto: 1, ok: 0 };
+  // «Colori: pezzo»: il valore di quel S/N in % della tolleranza (come la scheda Pezzo)
+  const ETI_PEZZO = { ok: 'Dentro', warn: 'Oltre l\u201980% della tolleranza', crit: 'Fuori', nd: 'Non misurata' };
+  const SOGLIA_PEZZO = 0.8;
+  // «Colori: tendenza»: la deriva degli ultimi 20 valori (la stessa del grafico della quota)
+  const ETI_TEND = { crit: 'Al limite entro 10 pezzi', warn: 'In deriva verso un limite', ok: 'Stabile', nd: 'Meno di 10 misure' };
+  const PEZZI_VICINO = 10;
+  const RANK = { crit: 3, warn: 2, muto: 1, ok: 0, nd: -1 };
   const chiave = s => String(s || '').replace(/#/g, ' ').replace(/\s+/g, ' ').trim().toUpperCase();
   const NUM = /^\s*0*(\d{1,4})([A-Z]?)(?=[,._ ]|$)/;
   const numeroDi = s => { const m = NUM.exec(String(s || '').toUpperCase()); return m ? m[1] + m[2] : ''; };
@@ -16,17 +22,36 @@
   let sel = null;
   let cercato = '', iTrov = -1, rifocus = false, trasparente = false;
   const nascosti = new Set();       // stati (colori) nascosti dalla legenda
+  let colori = 'cpk';               // 'cpk' = stato della quota; 'tendenza' = deriva; 'pezzo' = valore del S/N scelto
+  const taglio = { asse: '', t: 0.5, inv: false };   // piano di taglio: asse x/y/z, posizione 0-1 nell'ingombro
+  const viste = {};         // `${pn}|${prog}` → { box, G, api }: la vista WebGL resta viva fra un disegno e l'altro
+  const misure = {};        // `${pn}|${prog}` → punti della misura [{ p, et }]
+  let misurando = false;
+  let scorre = null;        // timer di «Scorri i pezzi»
+  let v3dPendente = null, v3dVisto = false;    // vista arrivata da un link (parametro v3d), applicata una volta
   const COME = {
     foro: p => `Foro Ø ${(p.r * 2).toFixed(2).replace('.', ',')} mm sul modello.`,
     asse: p => `Asse di un cilindro Ø ${(p.r * 2).toFixed(2).replace('.', ',')} mm del modello.`,
     mezzo: p => `Piano di mezzo: due facce parallele a ${String(p.d).replace('.', ',')} mm dai due lati.`,
     faccia: () => 'Faccia del modello.',
     punto: () => 'Punto sulla superficie del modello.',
+    coassiale: p => `Sullo stesso asse di un foro Ø ${(p.r * 2).toFixed(2).replace('.', ',')} mm del modello (nel programma Ø ${(p.rp * 2).toFixed(2).replace('.', ',')} mm: boccola, filetto, lamatura o preforo).`,
   };
+  const mm = v => v.toFixed(3).replace('.', ',');
+  // stato della vista nel link: camera, taglio, elemento scelto, colori, trasparenza
+  function leggiV3d(t) { try { const o = JSON.parse(t); return o && typeof o === 'object' ? o : null; } catch (e) { return null; } }
+  function copia(testo) {
+    if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(testo).then(() => true, () => false);
+    const a = document.createElement('textarea'); a.value = testo; a.style.position = 'fixed'; a.style.opacity = '0'; document.body.append(a); a.select();
+    let ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    a.remove(); return Promise.resolve(ok);
+  }
 
   window.AQModello3D = function (pane, ctx) {
     const { el, root } = ctx, pn = root.dataset.pn, prog = ctx.prog, k = `${pn}|${prog}`;
     const ridisegna = () => window.AQModello3D(pane, ctx);
+    if (ctx.v3d && !v3dVisto) { v3dVisto = true; v3dPendente = leggiV3d(ctx.v3d); }
+    if (scorre && !pane.isConnected) { clearInterval(scorre); scorre = null; }
     if (!pane.dataset.m3dSchermo) {        // «Schermo intero» ↔ «Esci»: solo il testo del pulsante, la tela si adatta da sola
       pane.dataset.m3dSchermo = '1';
       document.addEventListener('fullscreenchange', () => { const b = pane.querySelector('.m3d-schermo'); if (b) b.textContent = document.fullscreenElement === pane ? 'Esci (Esc)' : 'Schermo intero'; });
@@ -57,13 +82,21 @@
       return;
     }
     const ricalcola = () => fetch(root.dataset.apiModello3dRicalcola, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-CSRFToken': ctx.csrf ? ctx.csrf() : '' }, body: JSON.stringify({ pn, prog }) })
-      .then(r => r.json()).catch(() => ({})).then(() => { delete dati[k]; delete mesh[k]; ridisegna(); });
+      .then(r => r.json()).catch(() => ({})).then(() => { delete dati[k]; delete mesh[k]; delete viste[k]; ridisegna(); });
     if (!D.ok) {
       pane.replaceChildren(avviso, el('p', { class: 'aq-vuoto', text: D.error || 'Modello non disponibile.' }),
         D.puo_ricalcolare && root.dataset.apiModello3dRicalcola ? el('button', { type: 'button', class: 'aq-chip', text: 'Riprova', onclick: ricalcola }) : null);
       return;
     }
 
+    if (v3dPendente) {          // link «Copia link alla vista»: si riapre com'era
+      const o = v3dPendente; v3dPendente = null;
+      if (Array.isArray(o.c) && o.c.length === 6 && o.c.every(Number.isFinite)) camere[k] = { yaw: o.c[0], pitch: o.c[1], dist: o.c[2], target: o.c.slice(3) };
+      if (o.t && ['x', 'y', 'z'].includes(o.t[0])) Object.assign(taglio, { asse: o.t[0], t: Math.max(0, Math.min(1, +o.t[1] || 0.5)), inv: !!o.t[2] });
+      if (['cpk', 'tendenza', 'pezzo'].includes(o.k)) colori = o.k;
+      trasparente = !!o.tr;
+      if (typeof o.e === 'string') sel = o.e;
+    }
     // quote CMM del programma scelto ↔ caratteristiche del programma CALYPSO (stesso nome)
     // solo le quote del filtro e della ricerca della pagina (come Mappa e Pezzo)
     const base = ctx.filtrate || ctx.info;
@@ -76,9 +109,22 @@
       const g = gruppi.get(o.c.elemento) || gruppi.set(o.c.elemento, { id: o.c.elemento, pos: o.c.pos, xs: [] }).get(o.c.elemento);
       g.xs.push(o.x);
     });
+    const pezzi = ctx.pezzi || [];
+    const pezzo = colori === 'pezzo' ? (pezzi.find(p => p.id === ctx.snScelto) || pezzi[0] || null) : null;
+    const tendenza = colori === 'tendenza';
+    const valoreDi = x => (pezzo ? x.pts.find(p => p.ri === pezzo.ri) : x.pts[x.pts.length - 1]);
+    const statoQ = x => {
+      if (tendenza) return x.deriva ? (x.deriva.pezzi <= PEZZI_VICINO ? 'crit' : 'warn') : x.pts.length >= 10 ? 'ok' : 'nd';
+      if (!pezzo) return (ctx.statoCpk(x.s) || { c: 'muto' }).c;
+      const v = valoreDi(x);
+      if (!v || v.u === null || v.u === undefined) return v && v.f ? 'crit' : 'nd';
+      return v.f || Math.abs(v.u) > 1 ? 'crit' : Math.abs(v.u) > SOGLIA_PEZZO ? 'warn' : 'ok';
+    };
+    const etichette = pezzo ? ETI_PEZZO : tendenza ? ETI_TEND : ETI;
+    const testoTend = x => (x.deriva ? `in deriva verso il limite ${x.deriva.verso === 'sup' ? 'superiore' : 'inferiore'}${x.deriva.pezzi ? `: al limite tra ~${x.deriva.pezzi} pezzi` : ': già al limite'}` : x.pts.length >= 10 ? 'stabile' : 'meno di 10 misure');
     const segni = [...gruppi.values()].map(g => {
-      const stati = g.xs.map(x => (ctx.statoCpk(x.s) || { c: 'muto' }).c);
-      const c = stati.reduce((a, b) => RANK[b] > RANK[a] ? b : a, 'ok');
+      const stati = g.xs.map(statoQ);
+      const c = stati.reduce((a, b) => RANK[b] > RANK[a] ? b : a, stati[0]);
       const nums = [...new Set(g.xs.map(x => numeroDi(x.q.nome)).filter(Boolean))];
       return Object.assign(g, { c, etichetta: nums.length ? nums.slice(0, 2).join(' ') + (nums.length > 2 ? '…' : '') : '•' });
     });
@@ -117,22 +163,75 @@
           onclick: () => (document.fullscreenElement === pane ? document.exitFullscreen() : pane.requestFullscreen().catch(() => {})) }) : null,
         el('button', { type: 'button', class: 'aq-chip', 'aria-pressed': trasparente ? 'true' : 'false', text: 'Trasparente', title: 'Pezzo semitrasparente: si vedono i segni dietro o dentro',
           onclick: e => { trasparente = !trasparente; e.currentTarget.setAttribute('aria-pressed', trasparente ? 'true' : 'false'); if (vista) vista.trasparenza(trasparente); } })));
-    const box = el('div', { class: 'm3d-box' });
+    const V = viste[k] && viste[k].G === mesh[k] ? viste[k] : null;
+    const box = V ? V.box : el('div', { class: 'm3d-box' });
+    const scegliPezzo = el('select', { class: 'm3d-sel', 'aria-label': 'Colori dei segni', title: 'Colori dei segni: stato della quota (Cpk) o valore di un pezzo',
+      onchange: e => { const v = e.target.value; fermaScorri(); if (v === 'cpk' || v === 'tendenza') colori = v; else { colori = 'pezzo'; ctx.snScelto = +v; if (ctx.scegliSn) ctx.scegliSn(+v); } ridisegna(); } },
+      el('option', { value: 'cpk', text: 'Colori: stato della quota (Cpk)', selected: colori === 'cpk' }),
+      el('option', { value: 'tendenza', text: 'Colori: tendenza fra i pezzi (deriva)', selected: tendenza }),
+      ...pezzi.map(p => el('option', { value: String(p.id), selected: !!pezzo && p.id === pezzo.id, text: `Colori: pezzo ${p.sn}${p.op ? ` · ${p.op}` : ''} · ${p.data}${p.fuori ? ` · ${p.fuori} fuori` : ''}` })));
+    // «Scorri i pezzi»: ◀ più vecchio, ▶ più nuovo, «Scorri» dal più vecchio al più nuovo (pezzi: dal più nuovo)
+    const iPezzo = pezzo ? pezzi.indexOf(pezzo) : -1;
+    const vaiPezzo = i => { if (!pezzi.length) return false; i = Math.max(0, Math.min(pezzi.length - 1, i)); colori = 'pezzo'; ctx.snScelto = pezzi[i].id; if (ctx.scegliSn) ctx.scegliSn(pezzi[i].id); ridisegna(); return i > 0; };
+    function fermaScorri() { if (scorre) { clearInterval(scorre); scorre = null; } }
+    const scorri = () => {
+      if (scorre) { fermaScorri(); ridisegna(); return; }
+      let i = iPezzo > 0 ? iPezzo : pezzi.length - 1;
+      scorre = setInterval(() => { if (!pane.isConnected || colori !== 'pezzo') { fermaScorri(); return; } i -= 1; if (!vaiPezzo(i)) { fermaScorri(); ridisegna(); } }, 1300);
+      vaiPezzo(i);
+    };
+    const passi = pezzi.length > 1 ? [
+      el('button', { type: 'button', class: 'aq-chip', text: '◀', title: 'Pezzo precedente (più vecchio)', disabled: iPezzo === pezzi.length - 1, onclick: () => { fermaScorri(); vaiPezzo(iPezzo < 0 ? 0 : iPezzo + 1); } }),
+      el('button', { type: 'button', class: 'aq-chip', text: '▶', title: 'Pezzo successivo (più nuovo)', disabled: iPezzo === 0, onclick: () => { fermaScorri(); vaiPezzo(iPezzo < 0 ? 0 : iPezzo - 1); } }),
+      el('button', { type: 'button', class: 'aq-chip', 'aria-pressed': scorre ? 'true' : 'false', text: scorre ? '⏸ Ferma' : '⏵ Scorri', title: 'Passa da un pezzo al successivo, dal più vecchio al più nuovo, e guarda cambiare i colori', onclick: scorri }),
+      pezzo ? el('span', { class: 'aqd-msg', text: `${pezzi.length - iPezzo} di ${pezzi.length}` }) : null] : [];
+    const lettura = el('span', { class: 'aqd-msg m3d-lettura', 'aria-live': 'polite' });
+    const linkVista = () => {
+      const c = vista ? vista.camera() : camere[k];
+      const o = { c: c ? [c.yaw, c.pitch, c.dist, ...c.target].map(v => +v.toFixed(3)) : null, k: colori, tr: trasparente ? 1 : 0 };
+      if (taglio.asse) o.t = [taglio.asse, +taglio.t.toFixed(3), taglio.inv ? 1 : 0];
+      if (sel) o.e = sel;
+      const u = new URL(location.href); u.searchParams.set('tab', 'modello'); u.searchParams.set('v3d', JSON.stringify(o));
+      if (pezzo) u.searchParams.set('r', String(pezzo.id));
+      const testo = u.toString();
+      copia(testo).then(ok => { lettura.textContent = ok ? 'Link alla vista copiato: incollalo in un\u2019anomalia o in una mail interna.' : 'Copia non riuscita: seleziona il link qui sotto.';
+        if (!ok) { const i = el('input', { class: 'm3d-link', value: testo, readonly: true }); lettura.after(i); i.select(); } });
+    };
+    const cursore = el('input', { type: 'range', class: 'm3d-cursore', min: '0', max: '1000', value: String(Math.round(taglio.t * 1000)), 'aria-label': 'Posizione del taglio', hidden: !taglio.asse,
+      oninput: e => { taglio.t = +e.target.value / 1000; if (vista) vista.taglia(taglio); } });
+    const barra = el('div', { class: 'm3d-barra' },
+      pezzi.length ? scegliPezzo : null,
+      ...passi,
+      el('span', { class: 'm3d-et', text: 'Taglio' }),
+      ...[['No', ''], ['X', 'x'], ['Y', 'y'], ['Z', 'z']].map(([t, a]) => el('button', { type: 'button', class: 'aq-chip', 'aria-pressed': taglio.asse === a ? 'true' : 'false', text: t,
+        title: a ? `Taglia il pezzo con un piano perpendicolare a ${t}: si vedono fori e facce interne` : 'Nessun taglio',
+        onclick: () => { taglio.asse = a; ridisegna(); } })),
+      cursore,
+      taglio.asse ? el('button', { type: 'button', class: 'aq-chip', 'aria-pressed': taglio.inv ? 'true' : 'false', text: 'Inverti', title: 'Tiene l\u2019altra metà del pezzo',
+        onclick: e => { taglio.inv = !taglio.inv; e.currentTarget.setAttribute('aria-pressed', taglio.inv ? 'true' : 'false'); if (vista) vista.taglia(taglio); } }) : null,
+      el('span', { class: 'prot-spazio m3d-spazio' }),
+      el('button', { type: 'button', class: 'aq-chip', 'aria-pressed': misurando ? 'true' : 'false', text: 'Misura', title: 'Clic su due punti del modello (o su due ballon): distanza in mm. Esc o di nuovo «Misura» per finire',
+        onclick: e => { misurando = !misurando; e.currentTarget.setAttribute('aria-pressed', misurando ? 'true' : 'false'); if (!misurando) misure[k] = []; if (vista) vista.misura(misurando); } }),
+      el('button', { type: 'button', class: 'aq-chip', text: 'Link', title: 'Copia un link che riapre questa vista (inquadratura, taglio, colori, elemento scelto)', onclick: linkVista }),
+      el('button', { type: 'button', class: 'aq-chip', text: 'Immagine', title: 'Scarica la vista attuale con i ballon (PNG)',
+        onclick: () => vista && vista.immagine(`3D ${pn} · ${D.programma} · ${pezzo ? `pezzo ${pezzo.sn} · ${pezzo.data}` : 'stato delle quote (Cpk)'}${ctx.filtroEt ? ` · filtro: ${ctx.filtroEt}` : ''} · ${new Date().toLocaleString('it-IT')}`,
+          `3D_${pn}_${D.programma}${pezzo ? `_${pezzo.sn}` : ''}.png`.replace(/[^\w.\-]+/g, '_')) }));
     const conta = c => segni.filter(s => s.c === c).length;
-    const leg = el('div', { class: 'aq-legenda' }, ...Object.keys(ETI).map(c => el('button', {
+    const leg = el('div', { class: 'aq-legenda' }, ...Object.keys(etichette).map(c => el('button', {
       type: 'button', class: 'm3d-stato', 'aria-pressed': nascosti.has(c) ? 'false' : 'true', title: nascosti.has(c) ? 'Mostra questi segni' : 'Nascondi questi segni',
       onclick: () => { if (nascosti.has(c)) nascosti.delete(c); else nascosti.add(c); ridisegna(); },
-    }, el('i', { class: 'aqd-pal', style: `border-color:${COL[c]};background:${COL[c]}44` }), `${ETI[c]} (${conta(c)})`)),
+    }, el('i', { class: 'aqd-pal', style: `border-color:${COL[c]};background:${COL[c]}44` }), `${etichette[c]} (${conta(c)})`)),
       el('span', { class: 'aqd-msg', text: 'Clic su uno stato = nascondi/mostra. «+N» = segni vicini raggruppati: clic per avvicinarsi. Trascina = ruota, Maiusc+trascina o tasto destro = sposta, rotella = zoom.' }));
     const g = sel && gruppi.get(sel);
     const scheda = g ? el('div', { class: 'aq-card aqd-scheda' },
       el('div', { class: 'aq-card-head' }, el('h3', { text: `Elemento ${g.id}` }), el('button', { type: 'button', class: 'aq-chip', text: 'Chiudi', onclick: () => { sel = null; ridisegna(); } })),
-      el('ul', { class: 'aqd-quote m3d-valori' }, g.xs.map(x => { const st = ctx.statoCpk(x.s) || { c: 'muto', t: 'Pochi dati' };
-        const u = x.pts[x.pts.length - 1], fmt = v => (ctx.num ? ctx.num(v, 3) : String(v));
+      el('ul', { class: 'aqd-quote m3d-valori' }, g.xs.map(x => { const st = pezzo || tendenza ? { c: statoQ(x), t: etichette[statoQ(x)] } : (ctx.statoCpk(x.s) || { c: 'muto', t: 'Pochi dati' });
+        const u = valoreDi(x), fmt = v => (ctx.num ? ctx.num(v, 3) : String(v));
         return el('li', {}, el('span', { class: `aq-stato is-${st.c}`, text: st.t }), el('a', { href: '#', text: x.q.nome, onclick: e => { e.preventDefault(); ctx.apriQuota(x.q.id); } }),
-          u ? el('span', { class: 'm3d-val' + (u.f ? ' is-fuori' : ''), title: `Ultimo valore (${x.pts.length} misure). Nominale ${fmt(x.q.nominale)}, tolleranza ${fmt(u.ti)} / +${fmt(u.ts)}`,
+          u ? el('span', { class: 'm3d-val' + (u.f ? ' is-fuori' : ''), title: `${pezzo ? `Valore del pezzo ${pezzo.sn}` : 'Ultimo valore'} (${x.pts.length} misure). Nominale ${fmt(x.q.nominale)}, tolleranza ${fmt(u.ti)} / +${fmt(u.ts)}`,
             text: `${fmt(u.x)}  (${fmt(u.lsl)} ÷ ${fmt(u.usl)})` }) : null,
-          ctx.sparkline && x.pts.length > 1 ? ctx.sparkline(x) : null); })),
+          ctx.sparkline && x.pts.length > 1 ? ctx.sparkline(x) : null,
+          tendenza ? el('span', { class: 'aqd-msg m3d-tend', text: testoTend(x) }) : null); })),
       el('p', { class: 'aqd-msg', text: (COME[g.pos.come] || COME[g.pos.r ? 'foro' : 'faccia'])(g.pos) })) : null;
     const nonSul = quote.filter(o => !o.c.pos).map(o => o.x);
     const elenco = (nonSul.length || senza.length) ? el('details', { class: 'aqd-numeri' },
@@ -140,18 +239,37 @@
       el('ul', { class: 'aqd-quote m3d-non' }, [...nonSul, ...senza].map(x => { const c = perChiave.get(chiave(x.q.nome));
         return el('li', {}, el('a', { href: '#', text: x.q.nome, onclick: e => { e.preventDefault(); ctx.apriQuota(x.q.id); } }),
           el('span', { class: 'aqd-msg', text: c ? (c.motivo || '') : 'Nel programma CALYPSO non c\u2019è una caratteristica con questo nome.' })); }))) : null;
-    const tela = el('div', { class: 'aq-card aqd-tela' }, testa, el('div', { class: 'm3d-sotto' }, esito, avvisoVai), box, leg, elenco);
-    pane.replaceChildren(avviso, el('div', { class: 'aqd-griglia' + (scheda ? ' con-scheda' : '') }, tela, scheda));
-    let vista = null;
-    requestAnimationFrame(() => {
-      vista = crea(box, mesh[k], k, mostrati, {
-        colore: s => COL[s.c], selezionato: sel, trovati: new Set(trovati.map(s => s.id)), trasparente,
-        clic: s => { sel = sel === s.id ? null : s.id; ridisegna(); },
-        scegli: s => { sel = s.id; rifocus = true; ridisegna(); },
-      });
+    // elenco a lato: i segni sul modello dal più grave; passandoci sopra si accende il segno, clic = ci si va
+    const ordinati = mostrati.slice().sort((a, b) => RANK[b.c] - RANK[a.c] || (parseInt(a.etichetta, 10) || 1e9) - (parseInt(b.etichetta, 10) || 1e9));
+    const elencoLato = el('div', { class: 'aq-card m3d-elenco' },
+      el('div', { class: 'aq-card-head' }, el('h3', { text: `Sul modello (${ordinati.length})` })),
+      ordinati.length ? el('ul', { class: 'm3d-righe' }, ordinati.map(sg => el('li', {},
+        el('button', { type: 'button', class: 'm3d-riga' + (sel === sg.id ? ' is-sel' : ''), title: sg.xs.map(x => x.q.nome).join('\n'),
+          onmouseenter: () => vista && vista.accendi(sg.id), onmouseleave: () => vista && vista.accendi(null), onfocus: () => vista && vista.accendi(sg.id), onblur: () => vista && vista.accendi(null),
+          onclick: () => vista && vista.vai(sg) },
+          el('i', { class: 'aqd-pal', style: `border-color:${COL[sg.c]};background:${COL[sg.c]}44` }),
+          el('b', { text: sg.etichetta }),
+          el('span', { text: sg.xs.map(x => x.q.nome).slice(0, 2).join(' · ') + (sg.xs.length > 2 ? ` +${sg.xs.length - 2}` : '') }),
+          tendenza ? el('small', { class: 'm3d-tend', text: sg.xs.map(testoTend).find(t => t.startsWith('in deriva')) || '' }) : null)))) :
+        el('p', { class: 'aqd-msg', text: 'Nessun segno con questi filtri.' }));
+    const tela = el('div', { class: 'aq-card aqd-tela' }, testa, barra, el('div', { class: 'm3d-sotto' }, esito, avvisoVai, lettura), box, leg, elenco);
+    pane.replaceChildren(avviso, el('div', { class: 'aqd-griglia con-scheda' }, tela, el('div', { class: 'm3d-lato' }, scheda, elencoLato)));
+    let vista = V ? V.api : null;
+    const op = {
+      colore: s => COL[s.c], selezionato: sel, trovati: new Set(trovati.map(s => s.id)), trasparente, taglio, acceso: null, misura: misurando,
+      clic: s => { sel = sel === s.id ? null : s.id; ridisegna(); },
+      scegli: s => { sel = s.id; rifocus = true; ridisegna(); },
+      punti: misure[k] || (misure[k] = []),
+      letto: testo => { lettura.textContent = testo; },
+    };
+    const dopo = () => {
       if (vista && vaiA) vista.vai(vaiA, true);
       if (rifocus) { rifocus = false; cerca.focus(); cerca.setSelectionRange(cerca.value.length, cerca.value.length); }
-    });
+    };
+    // la vista WebGL si crea una volta per modello: ai disegni successivi si aggiornano solo segni e opzioni
+    // (prima ogni clic ricaricava tutti i triangoli nella scheda video)
+    if (vista) { vista.aggiorna(mostrati, op); dopo(); }
+    else requestAnimationFrame(() => { vista = crea(box, mesh[k], k, mostrati, op); if (vista) viste[k] = { box, G: mesh[k], api: vista }; dopo(); });
   };
 
   // «M3D2»: n, minimo e passo (float32 ×3), coordinate uint16; altrimenti float32 come prima
@@ -174,7 +292,7 @@
         for (let c = 0; c < 3; c++) { min[c] = Math.min(min[c], P[i + j + c]); max[c] = Math.max(max[c], P[i + j + c]); }
       }
     }
-    return { P, N, centro: min.map((v, c) => (v + max[c]) / 2), raggio: Math.hypot(max[0] - min[0], max[1] - min[1], max[2] - min[2]) / 2 || 1 };
+    return { P, N, min, max, centro: min.map((v, c) => (v + max[c]) / 2), raggio: Math.hypot(max[0] - min[0], max[1] - min[1], max[2] - min[2]) / 2 || 1 };
   }
   const mul = (a, b) => { const o = new Float32Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) { let s = 0; for (let k = 0; k < 4; k++) s += a[k * 4 + r] * b[c * 4 + k]; o[c * 4 + r] = s; } return o; };
   const prosp = (f, asp, n, l) => { const t = 1 / Math.tan(f / 2); return new Float32Array([t / asp, 0, 0, 0, 0, t, 0, 0, 0, 0, (l + n) / (n - l), -1, 0, 0, 2 * l * n / (n - l), 0]); };
@@ -194,32 +312,46 @@
     if (!gl) { box.textContent = 'WebGL non disponibile in questo browser.'; return null; }
     const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); return o; };
     const pr = gl.createProgram();
-    gl.attachShader(pr, sh(gl.VERTEX_SHADER, 'attribute vec3 p;attribute vec3 n;uniform mat4 m;uniform vec3 e;varying float l;void main(){gl_Position=m*vec4(p,1.0);vec3 v=normalize(e-p);l=abs(dot(n,v));}'));
-    gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, 'precision mediump float;varying float l;uniform float a;void main(){vec3 c=vec3(0.60,0.63,0.80);gl_FragColor=vec4(c*(0.35+0.65*l)+vec3(0.12)*pow(l,24.0),a);}'));
+    gl.attachShader(pr, sh(gl.VERTEX_SHADER, 'attribute vec3 p;attribute vec3 n;uniform mat4 m;uniform vec3 e;varying float l;varying vec3 w;void main(){gl_Position=m*vec4(p,1.0);vec3 v=normalize(e-p);l=abs(dot(n,v));w=p;}'));
+    gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, 'precision highp float;varying float l;varying vec3 w;uniform float a;uniform vec4 t;void main(){if(dot(vec4(w,1.0),t)>0.0)discard;vec3 c=vec3(0.60,0.63,0.80);gl_FragColor=vec4(c*(0.35+0.65*l)+vec3(0.12)*pow(l,24.0),a);}'));
     gl.linkProgram(pr);
     const prL = gl.createProgram();
-    gl.attachShader(prL, sh(gl.VERTEX_SHADER, 'attribute vec3 p;uniform mat4 m;void main(){gl_Position=m*vec4(p,1.0);gl_Position.z-=0.002*gl_Position.w;}'));
-    gl.attachShader(prL, sh(gl.FRAGMENT_SHADER, 'precision mediump float;uniform vec3 c;void main(){gl_FragColor=vec4(c,1.0);}'));
+    gl.attachShader(prL, sh(gl.VERTEX_SHADER, 'attribute vec3 p;uniform mat4 m;varying vec3 w;void main(){gl_Position=m*vec4(p,1.0);gl_Position.z-=0.002*gl_Position.w;w=p;}'));
+    gl.attachShader(prL, sh(gl.FRAGMENT_SHADER, 'precision highp float;uniform vec3 c;uniform vec4 t;varying vec3 w;void main(){if(dot(vec4(w,1.0),t)>0.0)discard;gl_FragColor=vec4(c,1.0);}'));
     gl.linkProgram(prL);
     const bP = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, bP); gl.bufferData(gl.ARRAY_BUFFER, G.P, gl.STATIC_DRAW);
     const bN = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, bN); gl.bufferData(gl.ARRAY_BUFFER, G.N, gl.STATIC_DRAW);
     const aP = gl.getAttribLocation(pr, 'p'), aN = gl.getAttribLocation(pr, 'n'), aL = gl.getAttribLocation(prL, 'p');
-    const uA = gl.getUniformLocation(pr, 'a');
+    const uA = gl.getUniformLocation(pr, 'a'), uT = gl.getUniformLocation(pr, 't'), uLT = gl.getUniformLocation(prL, 't');
+    // piano di taglio come (n, -d): si scarta ciò che sta dalla parte positiva
+    const piano = () => {
+      const a = { x: 0, y: 1, z: 2 }[op.taglio.asse];
+      if (a === undefined) return [0, 0, 0, -1];
+      const v = G.min[a] + op.taglio.t * (G.max[a] - G.min[a]), sg = op.taglio.inv ? -1 : 1, n = [0, 0, 0]; n[a] = sg;
+      return [...n, -sg * v];
+    };
     const uM = gl.getUniformLocation(pr, 'm'), uE = gl.getUniformLocation(pr, 'e'), uLM = gl.getUniformLocation(prL, 'm'), uLC = gl.getUniformLocation(prL, 'c');
     gl.enable(gl.DEPTH_TEST); gl.clearColor(1, 1, 1, 1);
-    // anello attorno ai fori
-    const anelli = segni.filter(s => s.pos.r && s.pos.asse && s.pos.c).map(s => {
+    // anello attorno ai fori; segni e anelli si rifanno con imposta() senza ricreare la vista
+    let anelli = [], bottoni = [];
+    const bMis = gl.createBuffer();
+    const imposta = nuovi => {
+    segni = nuovi;
+    anelli.forEach(a => gl.deleteBuffer(a.b));
+    anelli = segni.filter(s => s.pos.r && s.pos.asse && s.pos.c).map(s => {
       const a = s.pos.asse, la = Math.hypot(...a), ax = a.map(v => v / la), t = Math.abs(ax[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0];
       let u = [ax[1] * t[2] - ax[2] * t[1], ax[2] * t[0] - ax[0] * t[2], ax[0] * t[1] - ax[1] * t[0]]; const lu = Math.hypot(...u); u = u.map(v => v / lu);
       const w = [ax[1] * u[2] - ax[2] * u[1], ax[2] * u[0] - ax[0] * u[2], ax[0] * u[1] - ax[1] * u[0]], pts = [];
       for (let i = 0; i < 48; i++) { const f = i / 48 * Math.PI * 2, cs = Math.cos(f) * s.pos.r, sn = Math.sin(f) * s.pos.r; for (let c = 0; c < 3; c++) pts.push(s.pos.c[c] + u[c] * cs + w[c] * sn); }
       const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(pts), gl.STATIC_DRAW); return { s, b };
     });
-    const bottoni = segni.map(s => {
+    ov.replaceChildren();
+    bottoni = segni.map(s => {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'm3d-b';
       const o = { s, b, gruppo: [] };
       b.addEventListener('click', ev => {
         ev.stopPropagation();
+        if (op.misura) { aggiungiPunto((s.pos.c || s.pos.p).slice(), s.etichetta); return; }   // misura fra centri di ballon
         if (o.gruppo.length > 1) {         // segni raggruppati: ci si avvicina finché non si separano
           const pp = o.gruppo.map(g => g.s.pos.c || g.s.pos.p);
           cam.target = [0, 1, 2].map(c => pp.reduce((a, q) => a + q[c], 0) / pp.length);
@@ -228,10 +360,62 @@
       });
       ov.append(b); return o;
     });
+    };
+    // misura: due punti (sul modello o centri di ballon), linea sempre visibile, distanza e scarti
+    const puntiDiv = [];
+    function aggiornaMisura() {
+      const P = op.punti;
+      gl.bindBuffer(gl.ARRAY_BUFFER, bMis); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(P.length === 2 ? [...P[0].p, ...P[1].p] : [0, 0, 0, 0, 0, 0]), gl.DYNAMIC_DRAW);
+      while (puntiDiv.length < 2) { const d = document.createElement('span'); d.className = 'm3d-punto'; puntiDiv.push(d); }
+      puntiDiv.forEach((d, i) => { if (i < P.length) { d.textContent = i ? 'B' : 'A'; ov.append(d); } else d.remove(); });
+      const f3 = p => p.map(mm).join(' ; ');
+      if (!op.misura) op.letto('');
+      else if (!P.length) op.letto('Misura: clic sul primo punto del modello (o su un ballon).');
+      else if (P.length === 1) op.letto(`A ${P[0].et ? `ballon ${P[0].et} ` : ''}(${f3(P[0].p)}): clic sul secondo punto.`);
+      else {
+        const d = [0, 1, 2].map(c => P[1].p[c] - P[0].p[c]);
+        op.letto(`A→B ${mm(Math.hypot(...d))} mm · ΔX ${mm(d[0])} · ΔY ${mm(d[1])} · ΔZ ${mm(d[2])}${P.some(q => !q.et) ? ' · punto preso sulla superficie a video: indicativo' : ' · fra i centri dei ballon'}`);
+      }
+    }
+    function aggiungiPunto(p, et) {
+      if (op.punti.length >= 2) op.punti.length = 0;
+      op.punti.push({ p, et: et || '' });
+      aggiornaMisura(); requestAnimationFrame(disegna);
+    }
+    // raggio dal punto dello schermo: primo triangolo colpito (Möller-Trumbore) dalla parte non tagliata
+    function colpisci(cx, cy) {
+      const w = box.clientWidth, h = box.clientHeight, t = cam.target, cp = Math.cos(cam.pitch);
+      const e = [t[0] + cam.dist * cp * Math.sin(cam.yaw), t[1] + cam.dist * cp * Math.cos(cam.yaw), t[2] + cam.dist * Math.sin(cam.pitch)];
+      let z = [e[0] - t[0], e[1] - t[1], e[2] - t[2]]; let l = Math.hypot(...z); z = z.map(v => v / l);
+      let x = [-z[1], z[0], 0]; l = Math.hypot(...x) || 1; x = x.map(v => v / l);     // su × z con su = (0, 0, 1)
+      if (Math.hypot(z[0], z[1]) < 1e-9) x = [1, 0, 0];
+      const y = [z[1] * x[2] - z[2] * x[1], z[2] * x[0] - z[0] * x[2], z[0] * x[1] - z[1] * x[0]];
+      const tf = Math.tan(0.35), nx = (cx / w) * 2 - 1, ny = 1 - (cy / h) * 2;
+      const d = [0, 1, 2].map(c => -z[c] + nx * tf * (w / h) * x[c] + ny * tf * y[c]);
+      const P = G.P, T = piano();
+      let best = Infinity;
+      for (let i = 0; i < P.length; i += 9) {
+        const e1x = P[i + 3] - P[i], e1y = P[i + 4] - P[i + 1], e1z = P[i + 5] - P[i + 2], e2x = P[i + 6] - P[i], e2y = P[i + 7] - P[i + 1], e2z = P[i + 8] - P[i + 2];
+        const px = d[1] * e2z - d[2] * e2y, py = d[2] * e2x - d[0] * e2z, pz = d[0] * e2y - d[1] * e2x, det = e1x * px + e1y * py + e1z * pz;
+        if (Math.abs(det) < 1e-12) continue;
+        const inv = 1 / det, sx = e[0] - P[i], sy = e[1] - P[i + 1], sz = e[2] - P[i + 2], u = (sx * px + sy * py + sz * pz) * inv;
+        if (u < 0 || u > 1) continue;
+        const qx = sy * e1z - sz * e1y, qy = sz * e1x - sx * e1z, qz = sx * e1y - sy * e1x, v = (d[0] * qx + d[1] * qy + d[2] * qz) * inv;
+        if (v < 0 || u + v > 1) continue;
+        const tt = (e2x * qx + e2y * qy + e2z * qz) * inv;
+        if (tt <= 0 || tt >= best) continue;
+        const hx = e[0] + d[0] * tt, hy = e[1] + d[1] * tt, hz = e[2] + d[2] * tt;
+        if (T[0] * hx + T[1] * hy + T[2] * hz + T[3] > 0) continue;
+        best = tt;
+      }
+      return best < Infinity ? d.map((v, c) => e[c] + v * best) : null;
+    }
+    imposta(segni);
     function disegna() {
       const w = box.clientWidth, h = box.clientHeight, dpr = window.devicePixelRatio || 1;
       if (!w || !h) return;
       if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+      cv.classList.toggle('is-misura', !!op.misura);
       gl.viewport(0, 0, cv.width, cv.height); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       const t = cam.target, cp = Math.cos(cam.pitch);
       const e = [t[0] + cam.dist * cp * Math.sin(cam.yaw), t[1] + cam.dist * cp * Math.cos(cam.yaw), t[2] + cam.dist * Math.sin(cam.pitch)];
@@ -239,30 +423,41 @@
       gl.useProgram(pr);
       gl.bindBuffer(gl.ARRAY_BUFFER, bP); gl.enableVertexAttribArray(aP); gl.vertexAttribPointer(aP, 3, gl.FLOAT, false, 0, 0);
       gl.bindBuffer(gl.ARRAY_BUFFER, bN); gl.enableVertexAttribArray(aN); gl.vertexAttribPointer(aN, 3, gl.FLOAT, false, 0, 0);
-      gl.uniformMatrix4fv(uM, false, M); gl.uniform3fv(uE, e); gl.uniform1f(uA, op.trasparente ? 0.35 : 1.0);
+      const T = piano();
+      gl.uniformMatrix4fv(uM, false, M); gl.uniform3fv(uE, e); gl.uniform4fv(uT, T); gl.uniform1f(uA, op.trasparente ? 0.35 : 1.0);
       if (op.trasparente) { gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); gl.depthMask(false); }
       gl.drawArrays(gl.TRIANGLES, 0, G.P.length / 3);
       gl.depthMask(true); gl.disable(gl.BLEND);
       gl.disableVertexAttribArray(aN);
-      gl.useProgram(prL); gl.uniformMatrix4fv(uLM, false, M);
+      gl.useProgram(prL); gl.uniformMatrix4fv(uLM, false, M); gl.uniform4fv(uLT, T);
       anelli.forEach(({ s, b }) => {
         const col = op.selezionato === s.id ? '#1d4ed8' : op.colore(s);
         gl.uniform3fv(uLC, [1, 3, 5].map(i => parseInt(col.slice(i, i + 2), 16) / 255));
         gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.enableVertexAttribArray(aL); gl.vertexAttribPointer(aL, 3, gl.FLOAT, false, 0, 0); gl.drawArrays(gl.LINE_LOOP, 0, 48);
       });
+      if (op.punti.length) {
+        const proietta = p => { const x = M[0] * p[0] + M[4] * p[1] + M[8] * p[2] + M[12], y = M[1] * p[0] + M[5] * p[1] + M[9] * p[2] + M[13], ww = M[3] * p[0] + M[7] * p[1] + M[11] * p[2] + M[15];
+          return ww > 0 ? [(x / ww + 1) / 2 * w, (1 - y / ww) / 2 * h] : null; };
+        if (op.punti.length === 2) {
+          gl.disable(gl.DEPTH_TEST); gl.uniform4fv(uLT, [0, 0, 0, -1]); gl.uniform3fv(uLC, [0.06, 0.09, 0.16]);
+          gl.bindBuffer(gl.ARRAY_BUFFER, bMis); gl.enableVertexAttribArray(aL); gl.vertexAttribPointer(aL, 3, gl.FLOAT, false, 0, 0); gl.drawArrays(gl.LINES, 0, 2);
+          gl.enable(gl.DEPTH_TEST);
+        }
+        op.punti.forEach((q, i) => { const s2 = proietta(q.p), d = puntiDiv[i]; if (!d) return; d.hidden = !s2; if (s2) { d.style.left = s2[0] + 'px'; d.style.top = s2[1] + 'px'; } });
+      }
       const vis = [];
       bottoni.forEach(o => {
         const { s, b } = o;
         const p = s.pos.c || s.pos.p, x = M[0] * p[0] + M[4] * p[1] + M[8] * p[2] + M[12], y = M[1] * p[0] + M[5] * p[1] + M[9] * p[2] + M[13], ww = M[3] * p[0] + M[7] * p[1] + M[11] * p[2] + M[15];
         o.gruppo = [];
-        if (ww <= 0) { b.hidden = true; return; }
+        if (ww <= 0 || T[0] * p[0] + T[1] * p[1] + T[2] * p[2] + T[3] > 0) { b.hidden = true; return; }   // dietro la camera o tagliato via
         const v = [e[0] - p[0], e[1] - p[1], e[2] - p[2]], lv = Math.hypot(...v), nr = s.pos.n || [0, 0, 0];
         o.x = (x / ww + 1) / 2 * w; o.y = (1 - y / ww) / 2 * h; o.d = lv;
         o.dietro = !op.trasparente && !s.pos.r && s.pos.come !== 'mezzo' && (nr[0] * v[0] + nr[1] * v[1] + nr[2] * v[2]) / lv < -0.15;
         vis.push(o);
       });
       // segni che si sovrappongono a video: uno solo (il più grave, poi il più vicino) con «+N»
-      const imp = o => (op.selezionato === o.s.id ? 100 : 0) + (op.trovati.has(o.s.id) ? 50 : 0) + (o.dietro ? 0 : 10) + RANK[o.s.c];
+      const imp = o => (op.acceso === o.s.id ? 200 : 0) + (op.selezionato === o.s.id ? 100 : 0) + (op.trovati.has(o.s.id) ? 50 : 0) + (o.dietro ? 0 : 10) + RANK[o.s.c];
       vis.sort((a, b) => imp(b) - imp(a) || a.d - b.d);
       const capi = [];
       vis.forEach(o => {
@@ -280,6 +475,7 @@
         b.style.borderColor = col; b.style.background = col + '33'; b.style.zIndex = String(Math.round(100000 - o.d));
         b.classList.toggle('is-sel', op.selezionato === s.id);
         b.classList.toggle('is-trovato', op.trovati.has(s.id));
+        b.classList.toggle('is-acceso', op.acceso === s.id);
         b.classList.toggle('is-gruppo', n > 1);
         b.classList.toggle('is-dietro', o.dietro && n === 1);
       });
@@ -295,13 +491,48 @@
       } else { cam.yaw = drag.yaw - dx * 0.008; cam.pitch = Math.max(-1.5, Math.min(1.5, drag.pitch + dy * 0.008)); }
       requestAnimationFrame(disegna);
     });
-    cv.addEventListener('pointerup', () => { drag = null; });
+    cv.addEventListener('pointerup', ev => {
+      const d = drag; drag = null;
+      if (!d || !op.misura || d.pan || Math.hypot(ev.clientX - d.x, ev.clientY - d.y) > 4) return;
+      const r = cv.getBoundingClientRect(), p = colpisci(ev.clientX - r.left, ev.clientY - r.top);
+      if (p) aggiungiPunto(p, ''); else op.letto('Lì non c\u2019è il pezzo: clic su una superficie del modello (o su un ballon).');
+    });
+    window.addEventListener('keydown', ev => { if (ev.key === 'Escape' && op.misura && box.isConnected) { op.punti.length = 0; aggiornaMisura(); requestAnimationFrame(disegna); } });
     cv.addEventListener('contextmenu', ev => ev.preventDefault());
     cv.addEventListener('wheel', ev => { ev.preventDefault(); cam.dist = Math.max(G.raggio * 0.15, Math.min(G.raggio * 8, cam.dist * (ev.deltaY > 0 ? 1.15 : 1 / 1.15))); requestAnimationFrame(disegna); }, { passive: false });
     new ResizeObserver(() => requestAnimationFrame(disegna)).observe(box);
+    aggiornaMisura();
     disegna();
     return {
+      aggiorna(nuovi, nop) { op = nop; imposta(nuovi); aggiornaMisura(); requestAnimationFrame(disegna); },
+      camera() { return cam; },
+      misura(si) { op.misura = si; if (!si) op.punti.length = 0; aggiornaMisura(); requestAnimationFrame(disegna); },
       evidenzia(ids) { op.trovati = ids; requestAnimationFrame(disegna); },
+      taglia(t) { op.taglio = t; requestAnimationFrame(disegna); },
+      accendi(id) { op.acceso = id; requestAnimationFrame(disegna); },
+      immagine(titolo, nome) {
+        // la tela WebGL si legge subito dopo averla disegnata; i ballon (HTML) si ridisegnano sopra; striscia col titolo
+        disegna();
+        const dpr = window.devicePixelRatio || 1, H0 = Math.round(34 * dpr), out = document.createElement('canvas');
+        out.width = cv.width; out.height = cv.height + H0;
+        const c2 = out.getContext('2d');
+        c2.fillStyle = '#fff'; c2.fillRect(0, 0, out.width, out.height);
+        c2.drawImage(cv, 0, H0);
+        c2.fillStyle = '#0f172a'; c2.font = `600 ${13 * dpr}px system-ui, sans-serif`; c2.textBaseline = 'middle';
+        c2.fillText(titolo, 10 * dpr, H0 / 2, out.width - 20 * dpr);
+        c2.font = `600 ${11 * dpr}px system-ui, sans-serif`;
+        bottoni.forEach(({ b }) => {
+          if (b.hidden) return;
+          const x = parseFloat(b.style.left) * dpr, y = parseFloat(b.style.top) * dpr + H0, tw = c2.measureText(b.textContent).width, w = Math.max(22 * dpr, tw + 12 * dpr), h = 22 * dpr;
+          c2.globalAlpha = b.classList.contains('is-dietro') ? 0.4 : 1;
+          c2.beginPath(); c2.roundRect(x - w / 2, y - h / 2, w, h, h / 2);
+          c2.fillStyle = '#fff'; c2.fill(); c2.fillStyle = b.style.backgroundColor || '#fff'; c2.fill();
+          c2.lineWidth = 2 * dpr; c2.strokeStyle = b.style.borderColor; c2.stroke();
+          c2.fillStyle = '#0f172a'; c2.textAlign = 'center'; c2.fillText(b.textContent, x, y + 0.5 * dpr); c2.textAlign = 'left';
+        });
+        c2.globalAlpha = 1;
+        out.toBlob(bl => { if (!bl) return; const a = document.createElement('a'); a.href = URL.createObjectURL(bl); a.download = nome; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }, 'image/png');
+      },
       trasparenza(si) { op.trasparente = si; requestAnimationFrame(disegna); },
       vedi(v) {
         const [yaw, pitch] = { sopra: [0, 1.5], davanti: [0, 0], lato: [Math.PI / 2, 0] }[v];

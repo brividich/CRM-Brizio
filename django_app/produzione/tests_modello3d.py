@@ -218,6 +218,112 @@ def programma(cartella: str, colori: int = 1) -> str:
     return cartella
 
 
+# Giro 6: foro di diametro diverso sullo stesso asse, geometria in un sistema di coordinate proprio (PCS, punto nella
+# cache), nome spezzato su due righe; si aggiungono al programma di prova senza toccare quelli sopra.
+GEO_GIRO6 = """#('CilindroBoccola' ' ->'
+#(
+#OMGeoCylinder
+#location:
+#(
+#OMGeoLocation
+#vector:
+#x: 10.0
+#y: 10.0
+#z: 5.0)
+#normVector:
+#x: 0.0
+#y: 0.0
+#z: 1.0)
+#radius: 3.0d)
+#('CilindroPCS' ' ->'
+#(
+#OMGeoCylinder
+#location:
+#(
+#OMGeoLocation
+#'container$' 'container'
+#referenceSystem:
+#(
+#OMDefinePCS
+#identifier: 'ROT. -15'
+#specialFunctions:
+#(
+#OMDefPCSRotation
+#rotation: -0.26179938779915d
+#axis: 3))
+#vector:
+#Vector
+#x: 120.0d
+#y: 130.0d
+#z: 5.0d)
+#normVector:
+#DirectionVector
+#x: 0.0d
+#y: 0.0d
+#z: 1.0d)
+#cache:
+#(
+#OMGeoCache
+#localPCS:
+#(
+#OMWPSystem
+#matrix:
+#(
+#RotaryMatrix
+#rows:
+#(
+#Array
+#Array 1.0d 0.0d 0.0d)
+#Array 0.0d 1.0d 0.0d)
+#Array 0.0d 0.0d 1.0d)))
+#vector:
+#Vector
+#x: 10.0d
+#y: 10.0d
+#z: 5.0d)
+#spaceAxis: 3)))
+#radius: 2.0d)
+"""
+CAR_GIRO6 = """#('040,00 Boccola' ' ->'
+#(
+#OMCFDiameter
+#OMCfElement
+#identifier: 'Boccola'
+#('041,00 Foro PCS' ' ->'
+#(
+#OMCFDiameter
+#OMCfElement
+#identifier: 'Foro-PCS'
+#('042,00 Foro e boccola' ' ->'
+#(
+#OMCFDiameter
+#OMCfElement
+#identifier: 'Foro-B'
+#OMCfElement
+#identifier: 'Boccola'
+"""
+MIS_GIRO6 = """#OMMGeometry
+#identifier: 'Boccola'
+#referencedGeometry: 'CilindroBoccola'
+#OMMGeometry
+#identifier: 'Foro-PCS'
+#referencedGeometry: 'CilindroPCS'
+#OMMGeometry
+#identifier: 'CLOSED_SHELL
+#128'
+#referencedGeometry: 'Piano1'
+"""
+
+
+def programma_giro6(cartella: str) -> str:
+    programma(cartella)
+    testo = (INSPECTION.replace("#controlFeatures:\n", GEO_GIRO6 + "#controlFeatures:\n" + CAR_GIRO6)
+             .replace("#measurement:\n", "#measurement:\n" + MIS_GIRO6))
+    with open(os.path.join(cartella, "inspection"), "w", encoding="latin-1") as f:
+        f.write(testo)
+    return cartella
+
+
 class LetturaTests(SimpleTestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp()
@@ -251,6 +357,23 @@ class LetturaTests(SimpleTestCase):
         # fra una faccia e un asse (spesso il riferimento) si sceglie la faccia
         self.assertEqual(per["034,00 Piano rispetto asse"]["elemento"], "Piano-A")
         self.assertEqual((d["elementi"], d["posizionati"]), (7, 5))
+
+    def test_coassiale_pcs_e_nomi_su_due_righe(self):
+        p = programma_giro6(os.path.join(self.dir, "70_PN-GIRO6_REV0"))
+        d = c3._calcola(p)                    # il nome «CLOSED_SHELL⏎#128» prima faceva fallire tutto il programma
+        per = {c["nome"]: c for c in d["caratteristiche"]}
+        # Ø6 nel programma, Ø4 sul modello, stesso asse: posizione certa, con i due diametri
+        boc = per["040,00 Boccola"]["pos"]
+        self.assertEqual((boc["come"], boc["c"][:2], boc["rp"]), ("coassiale", [10.0, 10.0], 3.0))
+        self.assertAlmostEqual(boc["r"], 2.0, delta=0.05)
+        # sistema proprio: il punto è quello della cache (10, 10, 5), non quello locale (120, 130, 5)
+        pcs = per["041,00 Foro PCS"]["pos"]
+        self.assertEqual((pcs["come"], pcs["c"][:2], pcs["r"]), ("foro", [10.0, 10.0], 2.0))
+        # fra un foro e un coassiale si sceglie il foro, anche se il coassiale è l'ultimo elemento
+        self.assertEqual(per["042,00 Foro e boccola"]["elemento"], "Foro-B")
+        # quelli di prima non cambiano
+        self.assertEqual(per["034,00 Piano rispetto asse"]["elemento"], "Piano-A")
+        self.assertEqual(per["015,00 ## Dia"]["pos"], c3._calcola(self.p)["caratteristiche"][1]["pos"])
 
     def test_motivo_se_non_sul_modello(self):
         d = c3._calcola(self.p)

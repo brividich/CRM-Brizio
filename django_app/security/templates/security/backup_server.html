@@ -1,0 +1,55 @@
+{% extends "security/_base_soc.html" %}
+
+{% block title %}Server e backup | Security Center AI{% endblock %}
+{% block page_icon %}B{% endblock %}
+{% block page_marker %}Backup{% endblock %}
+{% block page_title %}Server e backup{% endblock %}
+
+{% block soc_content %}
+{% include "security/partials/backup_subnav.html" with active="server" %}
+
+<section class="sec-panel bs-testa">
+  <div class="bs-numeri">
+    <div class="bs-num{% if conteggi.senza %} is-ko{% endif %}"><strong>{{ conteggi.senza }}</strong><span>senza backup</span></div>
+    <div class="bs-num{% if conteggi.fallito or conteggi.vecchio %} is-warn{% endif %}"><strong>{{ conteggi.fallito|add:conteggi.vecchio }}</strong><span>backup fallito o fermo da oltre {{ stale_days }} giorni</span></div>
+    <div class="bs-num is-ok"><strong>{{ conteggi.ok }}</strong><span>con backup recente</span></div>
+    <div class="bs-num"><strong>{{ conteggi.non_serve }}</strong><span>senza backup per scelta</span></div>
+  </div>
+  <p class="sec-small sec-muted">Server dall'inventario (sistema operativo Windows Server) e dagli asset di tipo Server o Macchina virtuale, confrontati con le macchine dei report di backup degli ultimi 30 giorni. Nei report c'è il nome della VM: se l'abbinamento automatico sbaglia o non trova, correggilo dalla riga. <a href="{% url 'security:doc_detail' '15-backup-vpn-kpi-asset' %}#server-e-backup">? Guida</a></p>
+</section>
+
+<section class="sec-panel" style="margin-top: 12px;">
+  <div class="sec-table-wrap">
+    <table class="sec-table bs-tabella">
+      <thead><tr><th>Server</th><th>Nel backup come</th><th>Stato</th><th>Ultimo riuscito</th><th>Job</th>{% if can_edit %}<th></th>{% endif %}</tr></thead>
+      <tbody>
+      {% for r in righe %}
+        <tr id="{{ r.server|lower }}" class="bs-{{ r.stato }}">
+          <td><strong>{{ r.server }}</strong> <small class="sec-muted">{{ r.fonti|join:", " }}</small></td>
+          <td>{% if r.backup %}{{ r.backup.name }}{% if r.come == "simile" %} <span class="sec-badge" title="Abbinato perché un nome contiene l'altro: controlla">simile</span>{% elif r.come == "scelto" %} <span class="sec-badge" title="Scelto a mano">scelto</span>{% endif %}{% elif r.stato == "non_serve" %}<span class="sec-muted">— {{ r.motivo }}</span>{% else %}<span class="sec-muted">non trovato</span>{% endif %}</td>
+          <td>{% if r.stato == "senza" %}<span class="sec-badge sec-badge-critical">Senza backup</span>{% elif r.stato == "fallito" %}<span class="sec-badge sec-badge-critical">Ultimo fallito</span>{% elif r.stato == "vecchio" %}<span class="sec-badge sec-badge-warning">Fermo</span>{% elif r.stato == "ok" %}<span class="sec-badge sec-badge-success">Recente</span>{% else %}<span class="sec-badge">Non serve</span>{% endif %}</td>
+          <td class="sec-nowrap">{% if r.backup.last_ok %}{{ r.backup.last_ok|date:"d/m H:i" }} <small class="sec-muted">({% if r.backup.days_since_ok == 0 %}oggi{% else %}{{ r.backup.days_since_ok }} g fa{% endif %})</small>{% elif r.backup %}<span class="bk-late">mai nel periodo</span>{% else %}—{% endif %}</td>
+          <td><small>{% if r.backup %}{{ r.backup.jobs|join:", " }}{% endif %}</small></td>
+          {% if can_edit %}<td>
+            <details class="bs-azioni"><summary class="sec-button">Correggi</summary>
+              <form method="post">{% csrf_token %}<input type="hidden" name="server" value="{{ r.server }}"><input type="hidden" name="azione" value="abbina">
+                <label>È nel backup come <select name="come" required><option value="">scegli…</option>{% for m in macchine_backup %}<option value="{{ m }}"{% if r.backup.name == m %} selected{% endif %}>{{ m }}</option>{% endfor %}</select></label>
+                <button class="sec-button sec-button-primary" type="submit">Abbina</button>
+              </form>
+              <form method="post">{% csrf_token %}<input type="hidden" name="server" value="{{ r.server }}"><input type="hidden" name="azione" value="non_serve">
+                <label>Non serve backup perché <input type="text" name="motivo" required maxlength="300" placeholder="es. server di prova, dismesso, dati altrove" value="{{ r.motivo }}"></label>
+                <button class="sec-button" type="submit">Salva</button>
+              </form>
+              {% if r.scelta %}<form method="post">{% csrf_token %}<input type="hidden" name="server" value="{{ r.server }}"><input type="hidden" name="azione" value="automatico"><button class="sec-button" type="submit">Torna automatico</button></form>{% endif %}
+            </details>
+          </td>{% endif %}
+        </tr>
+      {% empty %}
+        <tr><td colspan="6" class="sec-empty">Nessun server conosciuto: servono l'inventario del software (WatchGuard o Defender) o asset di tipo Server.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if macchine_libere %}<details class="sec-small sec-muted"><summary>Nei backup ma non abbinate a nessun server ({{ macchine_libere|length }}): PC, repository o VM con un nome diverso</summary>{{ macchine_libere|join:", " }}</details>{% endif %}
+</section>
+{% endblock %}

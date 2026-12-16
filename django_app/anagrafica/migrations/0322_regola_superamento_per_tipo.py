@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('anagrafica', '0320_anzianita_servizio_acl_menu'),
+        ('anagrafica', '0321_registro_corso_acl'),
     ]
 
     operations = [
