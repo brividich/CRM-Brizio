@@ -1,0 +1,41 @@
+{# Riquadro laterale del registro persone del corso: dati, cronologia per ciclo, azioni. #}
+<div class="rgc-side-h">
+  <div><div class="fmd-block-title" style="font-size:16px;">{{ r.nome }}</div>
+    <div class="fmd-muted" style="font-size:12.5px;">{{ r.reparto|default:"—" }}{% if r.mansione %} · {{ r.mansione }}{% endif %}</div></div>
+  <button type="button" class="rgc-x" data-rgc-chiudi aria-label="Chiudi">×</button>
+</div>
+<div class="rgc-side-b">
+  <div class="rgc-dati">
+    <div class="rgc-dato"><span>Perché lo deve fare</span><b>{{ r.perche }}</b>{% if r.perche_det %}<div class="fmd-muted" style="font-size:12px;">{{ r.perche_det }}</div>{% endif %}</div>
+    <div class="rgc-dato"><span>Stato</span><b><span class="fmd-badge fmd-b-{{ r.tono }}">{{ r.etichetta }}</span></b>{% if r.scoperto %}<div style="font-size:12px;color:#c2410c;">tenuto ma {% if corso.is_elearning %}non assegnato{% else %}non iscritto{% endif %}: nessun promemoria</div>{% endif %}</div>
+    <div class="rgc-dato"><span>Come l'ha fatto</span><b>{% if r.come %}{{ r.come_label }}{% if r.come_det %} · {{ r.come_det }}{% endif %}{% else %}—{% endif %}</b></div>
+    <div class="rgc-dato"><span>Valido fino al</span><b>{% if r.completato_il %}{{ r.valido_fino|date:"d/m/Y"|default:"senza scadenza" }}{% else %}—{% endif %}</b>{% if r.scadenza %}<div class="fmd-muted" style="font-size:12px;">da fare entro il {{ r.scadenza|date:"d/m/Y" }}</div>{% endif %}</div>
+  </div>
+  {% for c in cicli %}
+    <div class="rgc-ciclo">{% if c.numero %}Ciclo {{ c.numero }}{% if c.corrente %} · in corso{% endif %}{% else %}Cronologia{% endif %}</div>
+    <ol class="rgc-crono">
+      {% for e in c.eventi %}
+      <li class="{{ e.tono }}"><div class="q">{% if e.quando %}{% if e.con_ora %}{{ e.quando|date:"d/m/Y H:i" }}{% else %}{{ e.quando|date:"d/m/Y" }}{% endif %}{% endif %}</div>
+        <div class="t">{{ e.titolo }}</div>{% if e.dettaglio %}<div class="d">{{ e.dettaglio }}</div>{% endif %}</li>
+      {% endfor %}
+    </ol>
+  {% empty %}
+    <p class="fmd-muted">{% if r.tenuto %}Tenuto al corso ({{ r.perche }}), ma ancora nessuna assegnazione, iscrizione o completamento.{% else %}Nessun evento registrato.{% endif %}</p>
+  {% endfor %}
+</div>
+<div class="rgc-side-f">
+  {% if is_editor %}
+    {% if r.esauriti and r.enrollment %}
+    <form method="post" action="{% url 'anagrafica:formazione_elearning_sblocca' corso.pk r.enrollment.pk %}" style="display:flex;gap:6px;">
+      {% csrf_token %}<input name="motivo" class="fm-input" required maxlength="300" placeholder="Motivo dello sblocco" aria-label="Motivo dello sblocco">
+      <button type="submit" class="fmd-btn fmd-btn-ghost">Sblocca tentativi</button></form>
+    {% endif %}
+    {% if r.scoperto and corso.is_elearning %}
+    <form method="post" action="{% url 'anagrafica:formazione_elearning_assign' corso.pk %}">
+      {% csrf_token %}<input type="hidden" name="dipendenti_selezionati" value="{{ r.legacy_id }}">
+      <button type="submit" class="fmd-btn fmd-btn-ghost"><svg class="fmd-ico"><use href="#i-plus"/></svg>Assegna</button></form>
+    {% endif %}
+    {% if r.ripetibile %}<button type="button" class="fmd-btn fmd-btn-primary" data-rgc-ripeti="{{ r.legacy_id }}" data-nome="{{ r.nome }}"><svg class="fmd-ico"><use href="#i-refresh"/></svg>Fai ripetere</button>{% endif %}
+  {% endif %}
+  <a class="fmd-btn fmd-btn-ghost" href="{% url 'anagrafica:dipendente_detail' r.legacy_id %}">Scheda persona</a>
+</div>

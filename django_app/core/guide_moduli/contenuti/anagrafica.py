@@ -1056,15 +1056,29 @@ GUIDA = {
         },
         {
             "id": "elearning-pagina-corso",
-            "titolo": "Pagina di un corso online: stato, risultati, assegnazioni",
+            "titolo": "Pagina di un corso online: stato, risultati, cronologia, «Fai ripetere»",
             "blocchi": [
                 ("p", "Gestione e-learning → corso. In alto «Visibile ai dipendenti» o «Non visibile ai dipendenti» con i controlli: "
                       "slide, quiz (domande con la risposta giusta), pubblicazione e link aperto («funzionante» o perché no). Basta "
                       "«Pubblica»: la conferma RSPP delle regole FAD è facoltativa."),
                 ("def", [
-                    ("Risultati", "una riga per persona, assegnata o no; «Da iniziare» = assegnata e mai aperto, «In ritardo» = oltre "
-                                  "la scadenza. Indicatori, filtri, ricerca, «Domande sbagliate più spesso» ed «Esporta» (Excel o PDF: "
-                                  "esiti, registro dei completamenti, analisi delle domande, risposte dal link aperto)."),
+                    ("Risultati", "una riga compatta per persona: chi è tenuto al corso (mansione, rischi, regole, «Obbligatorio "
+                                  "per tutti»), chi è assegnato o iscritto, chi l'ha fatto da qualunque strada e i quiz del link "
+                                  "aperto «Da abbinare». Colonne: «Perché» (requisito, «Assegnato» con chi e quando, «Da ripetere», "
+                                  "«Facoltativo»; «non assegnato» in arancio = tenuto ma nessuno gliel'ha chiesto, niente promemoria), "
+                                  "Stato (Da iniziare, In corso, Completato, Scaduto, Non superato, Da ripetere, Esonerato, Da abbinare), "
+                                  "«Come» (Online · portale o link aperto, In aula · edizione, Registrato a mano, Import storico), "
+                                  "«Completato il», «Valido fino al», «Entro il» (termine dell'assegnazione; in arancio se in ritardo). "
+                                  "Filtri per stato e per motivo, ricerca, «Esporta» (Excel o PDF)."),
+                    ("Cronologia", "clic su una riga: riquadro laterale con i fatti per ciclo (assegnazione, primo e ultimo accesso, "
+                                   "tentativi del quiz, edizioni, completamento con attestato e versione, annullamenti) e le azioni "
+                                   "«Fai ripetere», «Assegna» (tenuti non assegnati), «Sblocca tentativi», «Scheda persona»."),
+                    ("Assegnazioni", "righe compatte con lo stato dei Risultati, chi ha assegnato e quando, «Entro il» in arancione se superato, "
+                                     "nota «da ripetere» con motivo e ciclo; filtri Da fare, In ritardo, Da ripetere, Chiuse e ricerca; clic = cronologia."),
+                    ("Fai ripetere", "per chi ha già fatto il corso (anche più persone selezionate): motivo obbligatorio, «Entro il» "
+                                     "facoltativo e la scelta «Resta valido fino al nuovo» oppure «Non vale più da oggi» (annullato con "
+                                     "il motivo). Si apre un nuovo ciclo: la persona rifà il corso da capo, quiz compreso; il completamento "
+                                     "di prima resta nella cronologia."),
                     ("Assegnazioni", "«Assegna dipendenti» apre il pannello laterale con filtri per reparto, area, mansione, "
                                      "«Seleziona tutti» i filtrati, contatore e scadenza."),
                     ("Link aperto", "indirizzo e QR per chi non ha l'utente; quiz da abbinare."),

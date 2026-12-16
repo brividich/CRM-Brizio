@@ -90,7 +90,7 @@ class CorsoOnlineTests(_Base):
                                                    n_slide_totali=1, ultima_slide_ordine=1)
         righe = {r["legacy_id"]: r for r in g.righe_risultati(self.corso)}
         self.assertEqual(righe[1]["stato"], g.COMPLETATO)
-        self.assertEqual((righe[2]["stato"], righe[2]["etichetta"]), (g.DA_INIZIARE, "Scaduto"))
+        self.assertEqual((righe[2]["stato"], righe[2]["etichetta"]), (g.SCADUTO, "Scaduto"))
         # Iscrizione e-learning «completata» senza completamento a libretto: da registrare, non completato.
         self.assertEqual((righe[3]["stato"], righe[3]["etichetta"]), (g.IN_CORSO, "Da registrare"))
 

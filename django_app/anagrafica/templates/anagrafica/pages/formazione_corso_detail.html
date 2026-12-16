@@ -173,6 +173,7 @@
   {# ── Schede: la pagina era una colonna di dieci form. Ora: cosa serve ogni giorno in Panoramica, il resto per tema. #}
   <nav class="corso-tabs" aria-label="Sezioni del corso">
     <a href="#panoramica" data-corso-tab="panoramica" class="on">Panoramica</a>
+    <a href="#risultati" data-corso-tab="risultati" title="Chi deve fare il corso, chi l'ha fatto, quando e da dove">Risultati <span class="fm-count">{{ num.righe }}</span></a>
     {% if is_editor %}<a href="#persone" data-corso-tab="persone" title="Persone tenute al corso, non ancora a posto e non assegnate">Da assegnare <span class="fm-count">{{ candidati_assegnazione|length }}</span></a>{% endif %}
     <a href="#contenuti" data-corso-tab="contenuti">Contenuti</a>
     <a href="#superamento" data-corso-tab="superamento">Regola di superamento</a>
@@ -476,6 +477,11 @@
 
   </div>
 
+  <div data-corso-panel="risultati" hidden>
+    <section class="fmd-panel" style="padding:14px 16px;margin-bottom:16px;">
+      {% include "anagrafica/partials/_registro_corso.html" %}
+    </section>
+  </div>
   <div data-corso-panel="persone" hidden>
 {# ── Assegna dipendenti al corso (primo anello corso→sessione) ──────────── #}
 {% if is_editor %}
