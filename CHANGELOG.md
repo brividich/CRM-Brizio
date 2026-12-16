@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+## 1.36.0 - 2026-12-16
+
+### Release: versione 1.36.0
+- Bump di versione 1.35.0 → 1.36.0 con `tools/bump_version.py`. Il tag `prod-v1.36.0` va messo al deploy.
+
 ### Produzione › Analisi quote › Disegno: ballon messi in automatico, niente lavoro manuale
 
 - `produzione/disegni_ballon.py`: `automatiche` + `metti_automatiche`: sulle scansioni il portale mette da solo i ballon letti uguali due volte e presenti in un punto solo (su 2 scansioni vere con 357 ballon confermati: 158 messi, 0 sbagliati); le correzioni di una persona vincono. Stato con `sul_disegno` e `dall_ai`.
