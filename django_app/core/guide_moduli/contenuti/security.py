@@ -29,6 +29,9 @@ GUIDA = {
                     "Guarda «Da guardare adesso»: le cose più gravi sono in cima.",
                     "Apri un allarme: «Spiega con l'AI» lo spiega in parole semplici, «Cosa sappiamo» mostra lo storico.",
                     "«Proponi la soluzione» dà causa probabile, passi e verifica, e prepara il modulo di chiusura con esito e motivo: chiudi tu, dopo aver controllato.",
+                    "Letture automatiche: sotto un errore noto c'è «Cosa fare» (password LDAP cambiata, DHCP/DNS spostato, Veeam fermo, chiave NVD); "
+                    "una lettura che riesce ma legge molto meno del solito diventa gialla e avvisa su Telegram; il riquadro «Account usati dal portale» "
+                    "avvisa 15 giorni prima che scada la password dell'account di servizio.",
                     "Da dove cominciare ad aggiornare: Dispositivi › Esposizione › Da correggere › «Per aggiornamento» mette una riga per programma "
                     "(cosa fare, quali PC, quanti alert chiude) e dice quanti aggiornamenti chiudono l'80% degli alert CVE; dalla riga «Riverifica gli alert» e «Apri un caso».",
                     "Per correggere una CVE: Dispositivi › Esposizione › «Da correggere» (una riga per PC con patch e CVE) › scheda della CVE › «Apri il lavoro di correzione» crea un caso con un'attività per PC, che si spunta e si chiude da solo quando l'inventario vede la correzione.",

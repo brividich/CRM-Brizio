@@ -295,6 +295,7 @@ def esegui(codice: str, *, log_id: int | None = None, rilancia: bool = False):
     che la scrivono nel loro esito).
     """
     lettura = PER_CODICE[codice]
+    chiudi_interrotti(codice)
     log = SecurityLetturaLog.objects.filter(pk=log_id).first() if log_id else None
     if log is None:
         if in_corso(codice):
@@ -327,8 +328,31 @@ def esegui(codice: str, *, log_id: int | None = None, rilancia: bool = False):
         log.riepilogo = {"valore": str(risultato)[:500]}
         log.save()
     avvisa_se_ferma(codice)
+    if stato in (SecurityLetturaLog.OK, SecurityLetturaLog.PARZIALE):
+        try:
+            from security.services.letture_salute import controlla
+
+            controlla(codice, log)
+        except Exception:  # noqa: BLE001 - il controllo di salute non tocca il giro già registrato
+            logger.exception("Salute della lettura %s non controllata", codice)
     _pulisci(codice)
     return risultato
+
+
+INTERROTTO_DOPO_MINUTI = 60  # oltre il timeout della coda (10 minuti): il giro non finirà più
+
+
+def chiudi_interrotti(codice: str | None = None) -> int:
+    """I giri rimasti «in coda» o «in corso» da più di un'ora diventano «non riuscita: interrotta» (qcluster
+    riavviato a metà giro). La fine si mette uguale all'inizio: l'avviso delle letture ferme li conta al loro posto."""
+    from django.db.models import F
+
+    qs = SecurityLetturaLog.objects.filter(stato__in=(SecurityLetturaLog.CODA, SecurityLetturaLog.IN_CORSO),
+                                           avviata_il__lt=timezone.now() - timedelta(minutes=INTERROTTO_DOPO_MINUTI))
+    if codice:
+        qs = qs.filter(codice=codice)
+    return qs.update(stato=SecurityLetturaLog.ERRORE, finita_il=F("avviata_il"),
+                     messaggio="Interrotta: il giro non è finito (servizio dei lavori in background riavviato o bloccato).")
 
 
 CHIAVE_AVVISO = "soc.letture.avviso_telegram"  # {codice: id del primo giro fallito della serie già segnalata}
@@ -370,10 +394,20 @@ def avvisa_se_ferma(codice: str) -> str:
         dal = timezone.localtime(ultimi[-1].avviata_il or ultimi[-1].finita_il)
         _telegram(f"SOC · ⚠️ lettura «{nome}» non riuscita {volte} volte di fila (dal {dal:%d/%m %H:%M}).\n"
                   f"Ultimo errore: {(ultimi[0].messaggio or '-')[:400]}\n"
-                  "Dettagli: Security Center › Impostazioni › Letture automatiche.")
+                  + (f"Cosa fare: {cosa}\n" if (cosa := _consiglio(codice, ultimi[0])) else "")
+                  + "Dettagli: Security Center › Impostazioni › Letture automatiche.")
         return "ferma"
     except Exception:  # noqa: BLE001
         logger.exception("Avviso della lettura %s ferma non riuscito", codice)
+        return ""
+
+
+def _consiglio(codice: str, log) -> str:
+    try:
+        from security.services.letture_salute import consiglio
+
+        return consiglio(codice, log.messaggio, log.riepilogo)
+    except Exception:  # noqa: BLE001
         return ""
 
 
@@ -490,6 +524,7 @@ def righe_riepilogo(riepilogo) -> list[dict]:
 def _arricchisci(log):
     log.righe = righe_riepilogo(log.riepilogo)
     log.errore_in_righe = any(r.get("errore") for r in log.righe)
+    log.consiglio = _consiglio(log.codice, log) if log.stato in (SecurityLetturaLog.ERRORE, SecurityLetturaLog.PARZIALE) else ""
     log.lettura = PER_CODICE.get(log.codice)
     adesso = timezone.now()
     log.bloccato = (log.stato in (SecurityLetturaLog.CODA, SecurityLetturaLog.IN_CORSO)
@@ -545,4 +580,20 @@ def stato_pagina() -> dict:
         "totale": len(schede),
     }
     recenti = [_arricchisci(x) for x in SecurityLetturaLog.objects.select_related("utente").order_by("-avviata_il")[:30]]
-    return {"gruppi": gruppi, "in_corso": in_corso_ora, "conteggi": conteggi, "recenti": recenti}
+    try:
+        from security.services import letture_salute
+
+        salute = letture_salute.riepilogo()
+    except Exception:  # noqa: BLE001 - la pagina delle letture resta su anche senza il controllo di salute
+        logger.exception("Salute delle letture non calcolata")
+        salute = {"poco": {}, "veeam": None, "account": [], "account_problemi": []}
+    for scheda in schede:
+        scheda["poco"] = salute["poco"].get(scheda["lettura"].codice, [])
+        if scheda["lettura"].codice == "veeam" and salute["veeam"]:
+            v = salute["veeam"]
+            scheda["poco"] = scheda["poco"] + [{"etichetta": f"backup in {v['giorni']} giorni, contro {v['da_mail']} arrivati per mail",
+                                                "valore": v["diretti"], "solito": v["da_mail"]}]
+        if scheda["poco"] and scheda["tono"] == "ok":
+            scheda["tono"] = "warn"
+    conteggi["poco"] = sum(1 for s in schede if s["poco"])
+    return {"gruppi": gruppi, "in_corso": in_corso_ora, "conteggi": conteggi, "recenti": recenti, "salute": salute}

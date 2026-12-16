@@ -117,7 +117,23 @@ Ogni scheda dice:
 
 **Esegui ora** fa partire subito un giro (serve il permesso di configurazione del SOC). Il giro va nella coda dei lavori in background: la pagina si aggiorna da sola ogni pochi secondi finché non ha finito. Il pulsante è spento se la lettura è spenta, se manca la configurazione o se un giro è già in corso (anche un doppio clic non fa partire due giri). Un giro a mano rispetta gli interruttori: una lettura spenta si accende in **Avvisi e automatismi**.
 
-**Avviso su Telegram**: quando una lettura non riesce 3 giri di fila (numero in Impostazioni › «Riverifica degli alert e letture ferme») parte un messaggio sul gruppo Telegram del portale con il nome della lettura e l'ultimo errore; un secondo messaggio quando torna a posto. Un messaggio per serie, non uno a giro. Serve il bot nel .env del server (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`).
+**Avviso su Telegram**: quando una lettura non riesce 3 giri di fila (numero in Impostazioni › «Riverifica degli alert e salute delle letture») parte un messaggio sul gruppo Telegram del portale con il nome della lettura, l'ultimo errore e, se la causa è nota, cosa fare; un secondo messaggio quando torna a posto. Un messaggio per serie, non uno a giro. Serve il bot nel .env del server (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`).
+
+### Cosa fare, per gli errori noti
+
+Sotto l'errore la scheda della lettura dice **Cosa fare** quando la causa è riconoscibile: password dell'account di servizio LDAP non accettata (codici AD 52e, 775 bloccato, 532 scaduta, 533 disattivato, 773 da cambiare) con il rimando ad Amministrazione › LDAP e al riavvio di app pool e qcluster; server DHCP che non risponde come DHCP o server DNS senza la zona (errore 1753) con il rimando ad Asset › Indirizzi IP › «Server DHCP e DNS»; Veeam che non risponde sulla porta 9419; permessi Defender mancanti (403); ricalcolo CVE lento senza chiave NVD (circa 15 CVE l'ora: con la chiave gratuita in Vulnerabilità › Software e CPE dieci volte di più); AI locale che non risponde; credenziali di un apparato non accettate.
+
+### Legge meno del solito
+
+Una lettura può riuscire e portare quasi niente (credenziali con meno permessi, filtro cambiato, server diverso). Per ogni lettura il SOC tiene d'occhio uno o due numeri (PC e programmi di Defender e WatchGuard, account e computer di AD, indirizzi DHCP e DNS, dispositivi di Entra e Intune, account di Microsoft 365, MAC degli switch…) e li confronta con la mediana degli ultimi 10 giri riusciti: sotto il 50% (impostabile) la scheda diventa gialla con «Riuscita, ma con molti meno dati del solito: 10 PC (di solito 64)», in alto compare il conteggio e parte un avviso su Telegram (uno, più uno quando torna normale). Le mediane sotto 10 non si confrontano. Per **Veeam** il confronto è con i backup arrivati per mail negli ultimi 7 giorni: se la lettura diretta ne vede meno di un quarto, il portale è probabilmente collegato a un altro server Veeam o l'utente vede solo alcuni job.
+
+### Account usati dal portale
+
+Il riquadro **Account usati dal portale** (in cima alla pagina, aperto se c'è qualcosa da sistemare) elenca l'account di servizio LDAP, l'utente di Veeam (se di dominio), l'utente che fa girare le letture e quelli aggiunti in «Altri account da controllare», con lo stato dalla fotografia del Registro accessi: password che non scade, data di scadenza (ultimo cambio + durata massima delle password del dominio, letta da AD a ogni giro del Registro AD), in scadenza entro 15 giorni (impostabile), scaduta, account disattivato. Per quelli da sistemare parte un avviso su Telegram, una volta per stato.
+
+### Giri interrotti
+
+Un giro rimasto «in corso» o «in coda» per più di un'ora (servizio dei lavori in background riavviato a metà) diventa «Non riuscita» con il messaggio «Interrotta» al giro successivo della stessa lettura: lo storico non resta con giri aperti per sempre.
 
 Se un giro resta «Interrotta» il servizio dei lavori in background (qcluster) è fermo o è stato riavviato a metà: va controllato in Amministrazione › Monitoring.
 
