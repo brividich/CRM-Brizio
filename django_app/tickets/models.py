@@ -453,6 +453,11 @@ class TicketAllegato(models.Model):
     validato_da_nome   = models.CharField(max_length=200, blank=True)
     validato_at        = models.DateTimeField(null=True, blank=True)
     nota_validazione   = models.CharField(max_length=500, blank=True)
+    # Copia nei Documenti dell'asset (Interventi › Ticket <numero>) fatta alla
+    # chiusura del ticket: id dell'AssetDocument creato, vuoto se non copiato.
+    # Niente FK: il documento si puo' spostare o cancellare dall'asset senza
+    # toccare il ticket, e l'allegato non viene ricopiato.
+    copiato_in_asset_doc_id = models.PositiveIntegerField(null=True, blank=True)
 
     class Meta:
         ordering = ["uploaded_at"]

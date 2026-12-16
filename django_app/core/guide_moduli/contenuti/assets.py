@@ -273,6 +273,8 @@ GUIDA = {
                     "qualificata compare l'avviso: alla chiusura passa a «Da valutare» e Qualità decide se riqualificarla.",
                     "Nei Documenti della scheda si caricano anche intere cartelle con sottocartelle e video .avi: "
                     "i file non ammessi vengono scartati ed elencati, gli altri entrano.",
+                    "Alla chiusura di un ticket collegato all'asset i suoi allegati validati arrivano da soli in "
+                    "«Interventi» › «Ticket <numero>» (sono copie: si spostano o eliminano come gli altri documenti).",
                     "Per eliminare più file insieme (chi gestisce le cartelle documento): spunta i file nella prima colonna "
                     "(o «Seleziona tutti i file di «…»») e premi «Elimina N file» nella barra di «Sposta»; il portale chiede conferma. "
                     "Nella scheda, Manutenzione › «Interventi straordinari» elenca solo straordinarie e ticket: le manutenzioni "
