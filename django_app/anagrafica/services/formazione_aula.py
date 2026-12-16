@@ -417,6 +417,8 @@ def proposta(sessione) -> list[RigaChiusura]:
             r.proposto, r.motivo = "ASSENTE", "test non fatto entro la scadenza della lezione"
         elif esame and test_ok is not True:
             r.motivo = "il corso chiede la verifica finale: manca il test"
+        elif not ha_lezioni and sessione.modalita == "ESTERNO":
+            r.motivo = "carica l'attestato dell'ente: chiude l'esito della persona"
         elif not ha_lezioni and test_ok is not True:
             r.motivo = "nessuna giornata registrata: decidi tu"
         else:
@@ -448,7 +450,8 @@ class EsitoChiusura:
     chiusa: bool = False
 
 
-def chiudi(sessione, user, esiti: dict[int, str], carta: dict[int, str] | None = None) -> EsitoChiusura:
+def chiudi(sessione, user, esiti: dict[int, str], carta: dict[int, str] | None = None,
+           date: dict | None = None) -> EsitoChiusura:
     """Applica gli esiti scelti; se nessuno resta aperto la sessione diventa «Completata»."""
     from ..views.formazione import _crea_employee_record, _motivi_blocco_completamento
     from .formazione_integrita import nome_utente
@@ -493,6 +496,7 @@ def chiudi(sessione, user, esiti: dict[int, str], carta: dict[int, str] | None =
                 # L'ultima presenza della persona, non la fine dell'edizione: in un'edizione
                 # annuale la fine (31/12) non dice quando ha fatto il corso (analisi 10/12/2026).
                 e.data_completamento = (e.data_completamento
+                                        or _data_scelta(sessione, (date or {}).get(e.pk), oggi)
                                         or ultima_presenza(sessione.pk, e.legacy_anagrafica_id, oggi=oggi)
                                         or data_c)
                 e.save(update_fields=["stato", "idoneo", "data_completamento", "updated_at"])
@@ -523,6 +527,18 @@ def chiudi(sessione, user, esiti: dict[int, str], carta: dict[int, str] | None =
             sessione.chiusa_da_nome = nome_utente(user)[:160]
             sessione.save(update_fields=["chiusa_il", "chiusa_da_nome", "updated_at"])
     return out
+
+
+def _data_scelta(sessione, valore, oggi):
+    """Data di completamento scritta a mano (edizione continua): solo fra inizio e oggi."""
+    from datetime import date as _date
+    try:
+        d = valore if isinstance(valore, _date) else _date.fromisoformat(str(valore or "").strip())
+    except ValueError:
+        return None
+    if d > oggi or (sessione.data_inizio and d < sessione.data_inizio):
+        return None
+    return d
 
 
 def _spegni_online(sessione) -> None:

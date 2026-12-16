@@ -166,8 +166,9 @@ def chiudi(request, sessione_id: int):
             return redirect("anagrafica:formazione_sessione_detail", sessione_id=sessione_id)
         esiti = {int(k[6:]): v for k, v in request.POST.items() if k.startswith("esito_") and k[6:].isdigit()}
         carta = {int(k[6:]): v for k, v in request.POST.items() if k.startswith("carta_") and k[6:].isdigit()}
+        date = {int(k[5:]): v for k, v in request.POST.items() if k.startswith("data_") and k[5:].isdigit() and v}
         try:
-            out = aula.chiudi(sessione, request.user, esiti, carta)
+            out = aula.chiudi(sessione, request.user, esiti, carta, date)
         except aula.AulaError as exc:
             messages.error(request, str(exc))
             return redirect("anagrafica:formazione_aula_chiudi", sessione_id=sessione_id)
@@ -178,7 +179,8 @@ def chiudi(request, sessione_id: int):
                                       "registrati sulle schede. L'approvazione MOD.040 è tra le attività di MSM/MSO.")
             return redirect("anagrafica:formazione_sessione_detail", sessione_id=sessione_id)
         messages.info(request, f"Salvato. Restano {out.aperti} person{'a' if out.aperti == 1 else 'e'} senza esito: "
-                               "l'edizione si chiude quando tutti ne hanno uno.")
+                               + ("le registri man mano che finiscono, l'edizione resta aperta." if sessione.is_continua
+                                  else "l'edizione si chiude quando tutti ne hanno uno."))
         return redirect("anagrafica:formazione_aula_chiudi", sessione_id=sessione_id)
     righe = aula.proposta(sessione)
     soglia_pres, esame, soglia_test = aula._soglie(sessione)
@@ -196,6 +198,9 @@ def chiudi(request, sessione_id: int):
         "mesi_eff": mesi_eff,
         "data_eff": aggiungi_mesi(min(sessione.data_fine, _oggi()), mesi_eff) if mesi_eff and sessione.data_fine else None,
         "approvata": sessione.is_approvata,
+        "continua": sessione.is_continua,
+        "esterno": sessione.modalita == "ESTERNO" and not sessione.lezioni.exists(),
+        "oggi": _oggi(),
         "giornate_vuote": [] if sessione.is_approvata else _giornate_vuote_con_nomi(sessione, righe),
     })
 

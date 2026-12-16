@@ -1186,6 +1186,15 @@ class TrainingSession(models.Model):
     # Mesi dopo la fine dell'edizione per la verifica NC del MOD.040.
     MESI_VERIFICA_NC = 6
 
+    # Oltre questi giorni fra inizio e fine l'edizione è «continua» (es. annuale): ognuno la
+    # finisce in un giorno suo e si registra man mano, l'edizione resta aperta fino alla fine.
+    GIORNI_EDIZIONE_CONTINUA = 60
+
+    @property
+    def is_continua(self) -> bool:
+        return bool(self.data_inizio and self.data_fine
+                    and (self.data_fine - self.data_inizio).days > self.GIORNI_EDIZIONE_CONTINUA)
+
     @property
     def is_approvata(self) -> bool:
         return self.approvata_il is not None

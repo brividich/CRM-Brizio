@@ -4098,6 +4098,14 @@ def formazione_iscrizione_edit(request, sessione_id: int, iscrizione_id: int):
     return redirect("anagrafica:formazione_sessione_iscritti", sessione_id=sessione_id)
 
 
+def _torna_iscritti(request, sessione_id: int):
+    """Torna agli iscritti, o alla pagina dell'edizione da cui si è partiti (es. «Chiudi l'edizione»)."""
+    nxt = request.POST.get("next") or ""
+    if nxt.startswith(f"/anagrafica/formazione/sessioni/{sessione_id}/") and "//" not in nxt:
+        return redirect(nxt)
+    return redirect("anagrafica:formazione_sessione_iscritti", sessione_id=sessione_id)
+
+
 @login_required
 @require_POST
 def formazione_iscrizione_attestato_upload(request, sessione_id: int, iscrizione_id: int):
@@ -4107,7 +4115,7 @@ def formazione_iscrizione_attestato_upload(request, sessione_id: int, iscrizione
     gating conformità (verifica/frequenza), forzabile con force=1 (tracciato)."""
     if not _helpers._can_edit_formazione(request):
         messages.error(request, "Non hai i permessi per gestire le iscrizioni.")
-        return redirect("anagrafica:formazione_sessione_iscritti", sessione_id=sessione_id)
+        return _torna_iscritti(request, sessione_id)
     if (blocco := _redirect_se_edizione_chiusa(request, sessione_id, "iscritti", livello="approvata")) is not None:
         return blocco
     iscrizione = get_object_or_404(
@@ -4118,14 +4126,14 @@ def formazione_iscrizione_attestato_upload(request, sessione_id: int, iscrizione
     uploaded = request.FILES.get("file")
     if not uploaded:
         messages.error(request, "Seleziona l'attestato da caricare.")
-        return redirect("anagrafica:formazione_sessione_iscritti", sessione_id=sessione_id)
+        return _torna_iscritti(request, sessione_id)
     # SEC: tipo verificato dal contenuto, senza ripiego sul Content-Type del browser.
     from ..services.upload_documenti import UploadMimeValidationError, valida_documento
     try:
         mime = valida_documento(uploaded, _helpers._ALLOWED_DOC_EXTENSIONS)
     except UploadMimeValidationError as exc:
         messages.error(request, f"File rifiutato: {exc} Ammessi: PDF, immagini (JPG, PNG, WEBP), DOC/DOCX, XLS/XLSX.")
-        return redirect("anagrafica:formazione_sessione_iscritti", sessione_id=sessione_id)
+        return _torna_iscritti(request, sessione_id)
 
     force = request.POST.get("force") == "1"
     # Gating conformità (se non già completata)
@@ -4137,7 +4145,7 @@ def formazione_iscrizione_attestato_upload(request, sessione_id: int, iscrizione
                 "Chiusura bloccata: " + "; ".join(motivi)
                 + ". Conferma la forzatura per chiudere comunque.",
             )
-            return redirect("anagrafica:formazione_sessione_iscritti", sessione_id=sessione_id)
+            return _torna_iscritti(request, sessione_id)
         if motivi and force:
             _helpers._audit_safe(request, "formazione_completamento_forzato", "formazione", {
                 "sessione_id": sessione_id, "iscrizione_id": iscrizione.pk,
@@ -4170,7 +4178,7 @@ def formazione_iscrizione_attestato_upload(request, sessione_id: int, iscrizione
         record = getattr(iscrizione, "record_completamento", None)
     if record is None:
         messages.error(request, "Impossibile registrare il completamento.")
-        return redirect("anagrafica:formazione_sessione_iscritti", sessione_id=sessione_id)
+        return _torna_iscritti(request, sessione_id)
 
     rilasciato_da = (request.POST.get("rilasciato_da") or "").strip()[:200]
     numero = (request.POST.get("numero_attestato") or "").strip()[:100]
@@ -4216,7 +4224,7 @@ def formazione_iscrizione_attestato_upload(request, sessione_id: int, iscrizione
     except Exception:
         logger.exception("Upload attestato organizzatore fallito (iscrizione %s)", iscrizione.pk)
         messages.error(request, "Errore durante l'archiviazione dell'attestato.")
-    return redirect("anagrafica:formazione_sessione_iscritti", sessione_id=sessione_id)
+    return _torna_iscritti(request, sessione_id)
 
 
 @login_required

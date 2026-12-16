@@ -16,6 +16,8 @@ body.theme-dark .au-sel,body.theme-dark .au-carta{background:#0f172a;border-colo
 .au-gv-p label{display:inline-flex;align-items:center;gap:6px;font-size:13px;cursor:pointer}
 .au-gv-p input:not(:checked)+span{color:#b91c1c;text-decoration:line-through}
 body.theme-dark .au-gv-g{border-color:#334155}
+.au-att{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:6px}
+.au-att input[type=file]{font-size:12px;max-width:210px}
 </style>
 {% endblock %}
 {% block subnav %}{% include "anagrafica/components/subnav.html" %}{% endblock %}
@@ -26,7 +28,7 @@ body.theme-dark .au-gv-g{border-color:#334155}
     <div>
       <div class="hr-pagehead-eyebrow"><a href="{% url 'anagrafica:formazione_sessioni_list' %}" style="color:#94a3b8;text-decoration:none;">Edizioni</a> &rsaquo; <a href="{% url 'anagrafica:formazione_sessione_detail' sessione.pk %}" style="color:#94a3b8;text-decoration:none;">{{ sessione.codice_sessione }}</a> &rsaquo; Chiudi l'edizione</div>
       <h2 class="hr-pagehead-title">Chiudi l'edizione · {{ sessione.corso.titolo }}</h2>
-      <p class="hr-pagehead-desc">Esiti proposti dalle presenze (minimo {{ soglia_pres }}%){% if esame %} e dalla verifica finale, che il corso richiede{% endif %}. Cambia solo quelli che non tornano.</p>
+      <p class="hr-pagehead-desc">{% if esterno %}Corso presso l'ente: carica l'attestato di ognuno, chiude il suo esito con la data di rilascio. Chi non l'ha fatto: «Assente» o «Ritirato».{% else %}Esiti proposti dalle presenze (minimo {{ soglia_pres }}%){% if esame %} e dalla verifica finale, che il corso richiede{% endif %}. Cambia solo quelli che non tornano.{% endif %}{% if continua %} <strong>Edizione continua</strong> ({{ sessione.data_inizio|date:"d/m/Y" }}–{{ sessione.data_fine|date:"d/m/Y" }}): registra chi ha finito con la sua data, gli altri restano «Da decidere» e l'edizione resta aperta.{% endif %}</p>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;"><a class="hr-btn hr-btn-ghost" href="{% url 'anagrafica:formazione_guida' %}#aula">? Guida</a></div>
   </div>
@@ -69,7 +71,11 @@ body.theme-dark .au-gv-g{border-color:#334155}
             {% else %}—{% endif %}</td>
         <td>{% if r.finale %}<span class="fm-pill {% if r.proposto == 'COMPLETATO' %}fm-pill-valid{% else %}fm-pill-missing{% endif %}">{{ r.enrollment.get_stato_display }}</span>
             {% else %}<select class="au-sel" name="esito_{{ r.enrollment.pk }}" aria-label="Esito di {{ r.nome }}"{% if approvata %} disabled{% endif %}>
-              {% for v, l in ESITI %}<option value="{{ v }}"{% if v == r.proposto %} selected{% endif %}>{{ l }}</option>{% endfor %}</select>{% endif %}</td>
+              {% for v, l in ESITI %}<option value="{{ v }}"{% if v == r.proposto %} selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+              {% if continua and not approvata %}<label class="au-mot" style="display:block;margin-top:4px;">finito il <input class="au-carta" style="width:140px;" type="date" name="data_{{ r.enrollment.pk }}" min="{{ sessione.data_inizio|date:'Y-m-d' }}" max="{{ oggi|date:'Y-m-d' }}" aria-label="Data in cui {{ r.nome }} ha finito"></label>{% endif %}
+              {% if esterno and not approvata %}<div class="au-att"><input type="file" name="file" form="att-{{ r.enrollment.pk }}" accept=".pdf,.jpg,.jpeg,.png" aria-label="Attestato di {{ r.nome }}" required>
+                <input class="au-carta" style="width:140px;" type="date" name="data_rilascio" form="att-{{ r.enrollment.pk }}" max="{{ oggi|date:'Y-m-d' }}" aria-label="Data di rilascio dell'attestato di {{ r.nome }}" title="Data di rilascio">
+                <button class="hr-btn hr-btn-sm hr-btn-outline" type="submit" form="att-{{ r.enrollment.pk }}">Carica attestato</button></div>{% endif %}{% endif %}</td>
       </tr>
     {% empty %}<tr><td colspan="5" style="color:#94a3b8;">Nessun iscritto.</td></tr>{% endfor %}
     </tbody></table></div>
@@ -85,5 +91,8 @@ body.theme-dark .au-gv-g{border-color:#334155}
     {% if not approvata %}<div style="margin-top:12px;"><button class="hr-btn hr-btn-primary" type="submit">Chiudi l'edizione</button></div>{% endif %}
   </div>
   </form>
+  {% if esterno and not approvata %}{% for r in righe %}{% if not r.finale %}
+  <form id="att-{{ r.enrollment.pk }}" method="post" enctype="multipart/form-data" action="{% url 'anagrafica:formazione_iscrizione_attestato_upload' sessione.pk r.enrollment.pk %}" hidden>{% csrf_token %}<input type="hidden" name="next" value="{{ request.path }}"></form>
+  {% endif %}{% endfor %}{% endif %}
 </div>
 {% endblock %}

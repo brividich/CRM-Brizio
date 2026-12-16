@@ -65,3 +65,42 @@ class PresenzeEccezioneTests(_Base):
         self.client.post(reverse("anagrafica:formazione_presenze_eccezione", args=[self.s.pk]),
                          {"visto": [f"{self.lz.pk}-{A}"], "presente": [f"{self.lz.pk}-{A}"]})
         self.assertFalse(TrainingLessonAttendance.objects.filter(lezione=self.lz).exists())
+
+
+class EdizioneContinuaEsternoTests(_Base):
+    def test_continua_completa_con_la_data_di_ognuno_e_resta_aperta(self):
+        from datetime import date as _date
+        oggi = timezone.localdate()
+        self.s.data_inizio = oggi - timedelta(days=200)
+        self.s.data_fine = oggi + timedelta(days=100)
+        self.s.save()
+        self.lz.delete()
+        self.assertTrue(self.s.is_continua)
+        url = reverse("anagrafica:formazione_aula_chiudi", args=[self.s.pk])
+        self.assertContains(self.client.get(url), "Edizione continua")
+        quando = oggi - timedelta(days=30)
+        self.client.post(url, {f"esito_{self.ea.pk}": "COMPLETATO", f"data_{self.ea.pk}": quando.isoformat()})
+        self.ea.refresh_from_db()
+        self.s.refresh_from_db()
+        self.assertEqual((self.ea.stato, self.ea.data_completamento), ("COMPLETATO", quando))
+        self.assertNotEqual(self.s.stato, "COMPLETATA")
+        # Data futura o prima dell'inizio: ignorata.
+        self.assertIsNone(aula._data_scelta(self.s, (oggi + timedelta(days=1)).isoformat(), oggi))
+        self.assertIsNone(aula._data_scelta(self.s, _date(2000, 1, 1), oggi))
+
+    def test_esterno_carica_attestato_dalla_chiusura(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        self.s.modalita = "ESTERNO"
+        self.s.data_inizio = self.s.data_fine = timezone.localdate() - timedelta(days=3)
+        self.s.save()
+        self.lz.delete()
+        url = reverse("anagrafica:formazione_aula_chiudi", args=[self.s.pk])
+        r = self.client.get(url)
+        self.assertContains(r, "Carica attestato")
+        self.assertContains(r, "carica l&#x27;attestato dell&#x27;ente")
+        pdf = SimpleUploadedFile("att.pdf", b"%PDF-1.4\n%%EOF\n", content_type="application/pdf")
+        r = self.client.post(reverse("anagrafica:formazione_iscrizione_attestato_upload", args=[self.s.pk, self.ea.pk]),
+                             {"file": pdf, "data_rilascio": self.s.data_fine.isoformat(), "next": url})
+        self.assertRedirects(r, url, fetch_redirect_response=False)
+        self.ea.refresh_from_db()
+        self.assertEqual((self.ea.stato, self.ea.data_completamento), ("COMPLETATO", self.s.data_fine))

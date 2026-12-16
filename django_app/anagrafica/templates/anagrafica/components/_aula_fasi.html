@@ -55,12 +55,12 @@ body.theme-dark .af-t,body.theme-dark .af-body h3{color:#e2e8f0}
       <a class="hr-btn hr-btn-ghost" href="{% url 'anagrafica:formazione_sessione_locandina' sessione.pk %}">Locandina</a>{% endif %}
     </div>
   {% elif aula_fase == "durante" %}
-    <div><h3>{% if aula_lezione_oggi %}Giornata {{ aula_lezione_oggi.numero }} · oggi {{ aula_lezione_oggi.ora_inizio|time:"H:i" }}–{{ aula_lezione_oggi.ora_fine|time:"H:i" }}{% else %}Edizione in corso{% endif %}</h3>
-      <p>{% if aula_lezione_oggi %}{{ aula_firme_oggi }} di {{ n_iscritti }} hanno firmato l'ingresso{% if aula_test_aperto %} · test aperto{% endif %}{% else %}Oggi non ci sono giornate: le presenze si segnano dalla tabella delle lezioni.{% endif %}</p></div>
+    <div><h3>{% if aula_lezione_oggi %}Giornata {{ aula_lezione_oggi.numero }} · oggi {{ aula_lezione_oggi.ora_inizio|time:"H:i" }}–{{ aula_lezione_oggi.ora_fine|time:"H:i" }}{% elif sessione.is_continua %}Edizione continua fino al {{ sessione.data_fine|date:"d/m/Y" }}{% else %}Edizione in corso{% endif %}</h3>
+      <p>{% if aula_lezione_oggi %}{{ aula_firme_oggi }} di {{ n_iscritti }} hanno firmato l'ingresso{% if aula_test_aperto %} · test aperto{% endif %}{% elif sessione.is_continua %}Ognuno la finisce in un giorno suo: «Registra chi ha finito» chiude il suo esito con la sua data, l'edizione resta aperta.{% else %}Oggi non ci sono giornate: le presenze si segnano dalla tabella delle lezioni.{% endif %}</p></div>
     <div class="af-az">
       {% if aula_lezione_oggi %}<a class="hr-btn hr-btn-primary" href="{% url 'anagrafica:formazione_lezione_presenze' sessione.pk aula_lezione_oggi.pk %}">Presenze di oggi</a>{% endif %}
       {% if is_editor %}<a class="hr-btn hr-btn-outline" href="{% url 'anagrafica:formazione_aula_qr' sessione.pk %}">QR d'aula e test</a>
-      <a class="hr-btn hr-btn-ghost" href="{% url 'anagrafica:formazione_aula_chiudi' sessione.pk %}">Chiudi l'edizione</a>{% endif %}
+      <a class="hr-btn {% if sessione.is_continua %}hr-btn-outline{% else %}hr-btn-ghost{% endif %}" href="{% url 'anagrafica:formazione_aula_chiudi' sessione.pk %}">{% if sessione.is_continua %}Registra chi ha finito{% else %}Chiudi l'edizione{% endif %}</a>{% endif %}
     </div>
   {% else %}
     <div><h3>{% if sessione.is_approvata %}Edizione approvata{% elif sessione.stato == "COMPLETATA" %}Edizione chiusa: manca l'approvazione MOD.040{% elif aula_online %}La lezione online è scaduta: chiudi l'edizione{% else %}L'edizione è finita: chiudila{% endif %}</h3>
