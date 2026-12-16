@@ -866,6 +866,7 @@ urlpatterns = [
     # Sessioni in aula (25/11/2026): presenze in un tocco, QR d'aula, test dal telefono, chiusura, efficacia
     path("formazione/sessioni/<int:sessione_id>/lezioni/<int:lezione_id>/presenze/tutti", views_aula.presenze_tutti, name="formazione_presenze_tutti"),
     path("formazione/sessioni/<int:sessione_id>/lezioni/<int:lezione_id>/presenze/rapida", views_aula.presenza_rapida, name="formazione_presenza_rapida"),
+    path("formazione/sessioni/<int:sessione_id>/presenze/eccezione", views_aula.presenze_eccezione, name="formazione_presenze_eccezione"),
     path("formazione/sessioni/<int:sessione_id>/aula/qr", views_aula.qr, name="formazione_aula_qr"),
     path("formazione/sessioni/<int:sessione_id>/locandina/", views_locandina.sessione_locandina,
          name="formazione_sessione_locandina"),

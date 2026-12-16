@@ -196,7 +196,52 @@ def chiudi(request, sessione_id: int):
         "mesi_eff": mesi_eff,
         "data_eff": aggiungi_mesi(min(sessione.data_fine, _oggi()), mesi_eff) if mesi_eff and sessione.data_fine else None,
         "approvata": sessione.is_approvata,
+        "giornate_vuote": [] if sessione.is_approvata else _giornate_vuote_con_nomi(sessione, righe),
     })
+
+
+def _giornate_vuote_con_nomi(sessione, righe):
+    giornate = aula.giornate_senza_presenze(sessione)
+    nomi = {r.enrollment.legacy_anagrafica_id: r.nome for r in righe}
+    for g in giornate:
+        for e in g.attesi:
+            e.nome = nomi.get(e.legacy_anagrafica_id, f"#{e.legacy_anagrafica_id}")
+    return giornate
+
+
+def _coppie(valori) -> set[tuple[int, int]]:
+    out = set()
+    for v in valori:
+        a, _, b = (v or "").partition("-")
+        if a.isdigit() and b.isdigit():
+            out.add((int(a), int(b)))
+    return out
+
+
+@login_required
+@require_POST
+def presenze_eccezione(request, sessione_id: int):
+    """Giornate senza presenze confermate in un colpo: tutti presenti tranne i tolti."""
+    sessione = get_object_or_404(TrainingSession.objects.select_related("corso"), pk=sessione_id)
+    if not _puo(request) or _blocco(request, sessione):
+        messages.error(request, "Non puoi modificare le presenze di questa edizione.")
+        return redirect("anagrafica:formazione_aula_chiudi", sessione_id=sessione_id)
+    from .services.formazione_integrita import EdizioneChiusa
+    try:
+        n_pres, n_ass = aula.presenze_per_eccezione(sessione, request.user, _coppie(request.POST.getlist("visto")),
+                                                    _coppie(request.POST.getlist("presente")))
+    except (aula.AulaError, EdizioneChiusa) as exc:
+        messages.error(request, str(exc))
+        return redirect("anagrafica:formazione_aula_chiudi", sessione_id=sessione_id)
+    if n_pres or n_ass:
+        from .views.formazione import _audit_formazione
+        _audit_formazione(request, "presenze_per_eccezione",
+                          {"sessione_id": sessione_id, "presenti": n_pres, "assenti": n_ass})
+        messages.success(request, f"Presenze registrate: {n_pres} present{'e' if n_pres == 1 else 'i'}, "
+                                  f"{n_ass} assent{'e' if n_ass == 1 else 'i'}. Gli esiti qui sotto ne tengono conto.")
+    else:
+        messages.info(request, "Niente da registrare: le giornate hanno già le loro presenze.")
+    return redirect("anagrafica:formazione_aula_chiudi", sessione_id=sessione_id)
 
 
 def _oggi():

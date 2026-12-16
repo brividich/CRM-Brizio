@@ -9,6 +9,13 @@
 .au-mot{font-size:12px;color:#64748b}
 .au-cosa{margin:6px 0 0;padding-left:18px;color:#475569;font-size:13.5px;line-height:1.6}
 body.theme-dark .au-sel,body.theme-dark .au-carta{background:#0f172a;border-color:#334155;color:#e2e8f0}
+.au-gv{display:grid;gap:12px}
+.au-gv-g{border:1px solid #e2e8f0;border-radius:10px;padding:10px 14px}
+.au-gv-h{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-weight:600;font-size:13.5px}
+.au-gv-p{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:8px}
+.au-gv-p label{display:inline-flex;align-items:center;gap:6px;font-size:13px;cursor:pointer}
+.au-gv-p input:not(:checked)+span{color:#b91c1c;text-decoration:line-through}
+body.theme-dark .au-gv-g{border-color:#334155}
 </style>
 {% endblock %}
 {% block subnav %}{% include "anagrafica/components/subnav.html" %}{% endblock %}
@@ -24,6 +31,28 @@ body.theme-dark .au-sel,body.theme-dark .au-carta{background:#0f172a;border-colo
     <div style="display:flex;gap:8px;flex-wrap:wrap;"><a class="hr-btn hr-btn-ghost" href="{% url 'anagrafica:formazione_guida' %}#aula">? Guida</a></div>
   </div>
   {% if approvata %}<div class="fm-cache-banner" role="status">🔒 Edizione approvata: per cambiare gli esiti va riaperta dalla pagina dell'edizione.</div>{% endif %}
+  {% if giornate_vuote %}
+  <form method="post" action="{% url 'anagrafica:formazione_presenze_eccezione' sessione.pk %}" class="hr-card" style="padding:16px 20px;">{% csrf_token %}
+    <div class="hr-card-head" style="padding:0 0 8px;"><div class="hr-card-title">Giornate senza presenze ({{ giornate_vuote|length }})</div>
+      <span class="au-mot">Tutti presenti: togli la spunta solo a chi mancava</span></div>
+    <div class="au-gv">
+    {% for g in giornate_vuote %}
+      <div class="au-gv-g">
+        <div class="au-gv-h"><span>Giornata {{ g.lezione.numero }} · {{ g.lezione.data|date:"d/m/Y" }}{% if g.lezione.ora_inizio %} {{ g.lezione.ora_inizio|time:"H:i" }}–{{ g.lezione.ora_fine|time:"H:i" }}{% endif %}</span>
+          {% if g.foglio %}<span class="fm-pill fm-pill-valid" title="Foglio firme della giornata acquisito il {{ g.foglio.acquisito_il|date:'d/m/Y' }}: è la prova della presenza">foglio firme acquisito</span>{% else %}<span class="au-mot">foglio firme non acquisito: conservalo in cartella</span>{% endif %}</div>
+        <div class="au-gv-p">
+        {% for e in g.attesi %}
+          <input type="hidden" name="visto" value="{{ g.lezione.pk }}-{{ e.legacy_anagrafica_id }}">
+          <label><input type="checkbox" name="presente" value="{{ g.lezione.pk }}-{{ e.legacy_anagrafica_id }}" checked><span>{{ e.nome }}</span></label>
+        {% endfor %}
+        </div>
+      </div>
+    {% endfor %}
+    </div>
+    <div style="margin-top:12px;"><button class="hr-btn hr-btn-primary" type="submit">Registra le presenze</button>
+      <span class="au-mot" style="margin-left:8px;">Ritardi e uscite anticipate si segnano dalla pagina «Presenze» della giornata.</span></div>
+  </form>
+  {% endif %}
   <form method="post">{% csrf_token %}
   <div class="hr-card">
     <div class="hr-card-head"><div class="hr-card-title">Partecipanti</div>

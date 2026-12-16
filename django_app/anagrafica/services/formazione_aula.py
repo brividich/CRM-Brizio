@@ -223,6 +223,75 @@ def segna(lezione, enrollment, stato: str, user, ingresso=None, uscita=None) -> 
     return p
 
 
+
+# ── Presenze per eccezione ─────────────────────────────────────────────────
+# Le giornate passate senza nessuna presenza tengono ferma la chiusura («nessuna
+# presenza registrata»). Qui la persona conferma la giornata in un colpo: tutti
+# presenti tranne quelli che toglie. Resta un atto di una persona (registrato_da),
+# mai una presunzione del portale.
+
+@dataclass
+class GiornataVuota:
+    lezione: TrainingLesson
+    attesi: list  # [TrainingEnrollment]
+    foglio: object = None  # TrainingSignatureSheet acquisito, se c'è: è la prova della giornata
+
+
+def giornate_senza_presenze(sessione, oggi=None) -> list[GiornataVuota]:
+    """Giornate già svolte dell'edizione senza nessuna presenza registrata, con i loro attesi."""
+    from ..models_formazione import TrainingSignatureSheet
+    from .training_turni import iscritti_attesi_lezione
+
+    oggi = oggi or timezone.localdate()
+    lezioni = [l for l in sessione.lezioni.exclude(presenze__isnull=False).order_by("data", "ora_inizio", "numero")
+               if not l.data or l.data <= oggi]
+    if not lezioni:
+        return []
+    tutte = [e for e in sessione.iscrizioni.order_by("legacy_anagrafica_id") if e.stato not in STATI_FINALI]
+    fogli = {}
+    for f in (TrainingSignatureSheet.objects.filter(lezione__in=lezioni, stato="ACQUISITO")
+              .order_by("-acquisito_il", "-pk")):
+        fogli.setdefault(f.lezione_id, f)
+    out = []
+    for l in lezioni:
+        attesi = iscritti_attesi_lezione(sessione, l, tutte)
+        if attesi:
+            out.append(GiornataVuota(l, attesi, fogli.get(l.pk)))
+    return out
+
+
+def presenze_per_eccezione(sessione, user, visti: set[tuple[int, int]], presenti: set[tuple[int, int]],
+                           oggi=None) -> tuple[int, int]:
+    """Registra le giornate vuote per le coppie ``(lezione_id, legacy_id)`` che la persona ha visto:
+    PRESENTE se spuntata, ASSENTE_INGIUST se tolta. Chi non era a video, e le giornate che nel
+    frattempo hanno avuto una presenza, non si toccano. Ritorna (presenti, assenti)."""
+    _verifica_aperta(sessione)
+    from .formazione_integrita import verifica_edizione_modificabile
+    verifica_edizione_modificabile(sessione)
+    n_pres = n_ass = 0
+    toccati = {}
+    with transaction.atomic():
+        for g in giornate_senza_presenze(sessione, oggi):
+            righe = []
+            for e in g.attesi:
+                coppia = (g.lezione.pk, e.legacy_anagrafica_id)
+                if coppia not in visti:
+                    continue
+                assente = coppia not in presenti
+                righe.append(TrainingLessonAttendance(
+                    lezione=g.lezione, legacy_anagrafica_id=e.legacy_anagrafica_id, enrollment=e,
+                    stato_presenza="ASSENTE_INGIUST" if assente else "PRESENTE",
+                    ore_effettive=Decimal("0") if assente else None, registrato_da=user))
+                n_ass += assente
+                n_pres += not assente
+                toccati[e.pk] = e
+            TrainingLessonAttendance.objects.bulk_create(righe)
+    if toccati:
+        from ..views.formazione import _ricalcola_presenze_iscrizioni
+        _ricalcola_presenze_iscrizioni(sessione, list(toccati.values()))
+    return n_pres, n_ass
+
+
 # ─────────────────────────────────────────────────────────────────────────────
 # Test in aula (motore della lezione online, senza slide)
 # ─────────────────────────────────────────────────────────────────────────────
@@ -339,7 +408,7 @@ def proposta(sessione) -> list[RigaChiusura]:
             r.proposto = "RITIRATO"
             r.motivo = f"già completato il {rec_altrove.data_completamento:%d/%m/%Y} (altra strada)"
         elif ha_lezioni and e.legacy_anagrafica_id not in con_presenze:
-            r.motivo = "nessuna presenza registrata"
+            r.motivo = "nessuna presenza registrata: conferma le giornate qui sopra"
         elif ha_lezioni and pct is not None and pct < soglia_pres:
             r.proposto, r.motivo = "ASSENTE", f"presenza {pct:.0f}% sotto il {soglia_pres}%"
         elif test_ok is False:
