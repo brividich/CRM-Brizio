@@ -21,6 +21,7 @@ from __future__ import annotations
 
 from django.conf import settings
 from django.db import models
+from django.utils import timezone
 
 
 class AnomaliaTipoDifetto(models.Model):
@@ -682,3 +683,37 @@ class AnomaliaOpIncaricato(models.Model):
 
     def __str__(self) -> str:
         return f"OP {self.op_id} {self.ruolo}: {self.nome}"
+
+
+class AnomaliaAffidataInAttesa(models.Model):
+    """Mail «anomalia affidata a te» in attesa: una riga per anomalia affidata.
+
+    Le anomalie affidate alla stessa persona sullo stesso OP partono in una mail
+    sola quando passano ``incaricati.MINUTI_ATTESA_MAIL`` minuti senza nuove
+    affidate (vedi ``incaricati.invia_affidate_in_attesa``). La notifica nel
+    portale resta immediata."""
+
+    legacy_user_id = models.IntegerField(db_index=True)
+    op_key = models.CharField(max_length=200, db_index=True)
+    op_id = models.CharField(max_length=200, blank=True, default="")
+    anomalia_id = models.IntegerField()
+    ruolo = models.CharField(max_length=16, blank=True, default="")
+    seriale = models.CharField(max_length=200, blank=True, default="")
+    descrizione = models.CharField(max_length=500, blank=True, default="")
+    nota = models.CharField(max_length=500, blank=True, default="")
+    da = models.CharField(max_length=200, blank=True, default="")
+    # «Cambia incaricato»: prima dell'invio si controlla che sia ancora sua.
+    # «Passa a» non registra un incaricato: lì non si controlla.
+    verifica_incarico = models.BooleanField(default=True)
+    creato_il = models.DateTimeField(default=timezone.now, db_index=True)
+    inviato_il = models.DateTimeField(null=True, blank=True, db_index=True)
+    tentativi = models.PositiveSmallIntegerField(default=0)
+    errore = models.CharField(max_length=500, blank=True, default="")
+
+    class Meta:
+        verbose_name = "Mail di anomalia affidata in attesa"
+        verbose_name_plural = "Mail di anomalie affidate in attesa"
+        ordering = ["creato_il", "id"]
+
+    def __str__(self) -> str:
+        return f"OP {self.op_id} #{self.anomalia_id} → {self.legacy_user_id}"

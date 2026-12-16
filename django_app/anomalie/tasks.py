@@ -27,8 +27,19 @@ def run_anomalie_pending_notifications(threshold_minutes: int = 5) -> dict:
         threshold_minutes = riepilogo_decisioni_minuti()
     except Exception:
         logger.exception("run_anomalie_pending_notifications: errore ignorato")
+    # Mail unica «anomalie affidate a te» per persona e OP (attesa propria, 10 minuti).
+    affidate = {}
+    try:
+        from anomalie.incaricati import invia_affidate_in_attesa
+
+        affidate = invia_affidate_in_attesa()
+        if affidate.get("fallite") or affidate.get("abbandonate"):
+            logger.warning("run_anomalie_pending_notifications: affidate %s", affidate)
+    except Exception:
+        logger.exception("run_anomalie_pending_notifications: mail affidate non inviate")
     try:
         result = flush_pending_update_notifications(threshold_minutes=threshold_minutes)
+        result["affidate"] = affidate
         if result.get("sent"):
             logger.info(
                 "run_anomalie_pending_notifications: inviate=%s controllate=%s",
