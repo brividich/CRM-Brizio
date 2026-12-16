@@ -98,6 +98,10 @@ def _scrivi_principale(legacy_id: int, nome: str, *, user=None) -> None:
     if user is not None:
         az.updated_by = user
     az.save(update_fields=["ruolo_aziendale", "updated_by", "updated_at"])
+    # Il nuovo principale porta la persona nel reparto fisico del ruolo, se indicato.
+    from .ruolo_reparto_fisico import allinea_persona
+
+    allinea_persona(legacy_id, nome, user=user)
 
 
 def dopo_assegnazione(legacy_id: int, ruolo: RuoloOperativo, *, user=None) -> bool:
