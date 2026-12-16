@@ -9,6 +9,18 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### SOC: salute delle letture (legge meno del solito, cosa fare, account del portale, giri interrotti)
+
+- Nuovo `security/services/letture_salute.py`: confronto di uno o due numeri per lettura con la mediana degli ultimi 10 giri riusciti (sotto `salute.poco.percento`), confronto Veeam diretto / mail dei report (7 giorni), «cosa fare» per gli errori noti (LDAP 52e/775/532/533/701/773/525, DHCP/DNS spostati o 1753, Veeam 9419, 403 Defender, NVD senza chiave, Ollama, credenziali apparati), stato degli account usati dal portale (servizio LDAP, utente Veeam, utente delle letture, `salute.account.altri`) con scadenza della password; avvisi Telegram una volta per problema.
+- `letture.py`: `chiudi_interrotti` (giri in corso da oltre un'ora → «Interrotta»), controllo di salute dopo ogni giro riuscito, «Cosa fare» nella scheda e nel messaggio Telegram della lettura ferma; `registro_log/ad.py` legge `maxPwdAge` del dominio (`giorni_max_password`). Opzioni nuove in `soc_settings.py` (sezione rinominata «Riverifica degli alert e salute delle letture»). Template `partials/letture_contenuto.html`, `soc-design.css`.
+- Guida `16_IMPOSTAZIONI_E_AI.md`, Centro guide. Test `test_letture_salute.py`.
+
+### SOC: Da correggere › Per aggiornamento (piano aggiornamenti)
+
+- Nuovo `security/services/piano_aggiornamenti.py`: una riga per programma (raggruppato come nel Catalogo; Windows per edizione) con cosa fare (versione che corregge dai range NVD del CPE del programma che contengono la versione installata, Windows Update + KB di Defender), PC, CVE/KEV/oltre il termine e alert CVE aperti collegati; CVE degli alert senza programma nell'inventario prese da Defender; quanti aggiornamenti chiudono l'80% degli alert. Cache 5 minuti, nuovo tentativo sui deadlock col ricalcolo CVE.
+- `views_riordino.da_correggere` (`?per=aggiornamento`, CSV), template `da_correggere_piano.html`, interruttore `partials/da_correggere_viste.html` anche nella vista per PC; dalla riga «Riverifica gli alert» e «Apri un caso» (azioni in blocco esistenti). `security.css`.
+- Guida `13_LAVORO_QUOTIDIANO.md` (Piano aggiornamenti), Centro guide. Test `test_piano_aggiornamenti.py`.
+
 ### Pacchetto: git trovato anche con PATH vecchio (16/12/2026)
 - `pacchetto.ps1`: se `git` non è nel PATH della finestra (aperta prima di un aggiornamento di Git o con ambiente ridotto), lo cerca in `Program Files\Git\cmd` (anche x86 e installazione utente) e lo aggiunge al PATH del processo, così vale anche per `package-release.ps1`; avviso giallo, e se git non c'è proprio si ferma con un messaggio chiaro invece di «'git' non è riconosciuto».
 

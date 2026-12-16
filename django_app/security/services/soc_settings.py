@@ -653,12 +653,14 @@ SECTIONS = [
     },
     {
         "code": "riverifica",
-        "title": "Riverifica degli alert e letture ferme",
+        "title": "Riverifica degli alert e salute delle letture",
         "intro": "«Riverifica» rifà il controllo di un alert con i dati di adesso: se il problema non c'è più l'alert si chiude da solo "
                  "(«Si è sistemato da solo»), altrimenti dice da quale dato e di quando. Una volta l'ora il SOC la fa da solo sugli alert "
                  "delle mail di Defender (con i PC letti da Defender), dei backup (esecuzione riuscita dopo il fallimento), di WatchGuard "
                  "«devices blocked» (nessun nuovo blocco nelle ore qui sotto) e della rete (stato attuale del MAC negli switch): gli altri "
-                 "tipi hanno già la loro chiusura automatica. Una lettura che non riesce più volte di fila manda un avviso su Telegram.",
+                 "tipi hanno già la loro chiusura automatica. Una lettura che non riesce più volte di fila manda un avviso su Telegram; "
+                 "lo stesso quando riesce ma legge molto meno del solito e quando la password di un account usato dal portale sta per "
+                 "scadere.",
         "options": [
             Option("riverifica.auto.attivo", True, "Riverifica automatica ogni ora",
                    "Spento: gli alert si riverificano solo con il pulsante."),
@@ -669,6 +671,17 @@ SECTIONS = [
                    "Un messaggio quando una lettura fallisce le volte di fila qui sotto, uno quando torna a posto. Serve il bot "
                    "configurato nel .env del server (TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID). Il messaggio dice solo quale lettura e l'errore."),
             Option("letture.avviso.volte", 3, "Dopo quanti giri falliti di fila", "", "int", min_value=2, max_value=20, unit="giri"),
+            Option("salute.poco.attivo", True, "Segnala le letture che leggono molto meno del solito",
+                   "Per ogni lettura uno o due numeri (PC, account, programmi, indirizzi…) confrontati con la mediana degli ultimi "
+                   "10 giri riusciti; per Veeam anche i backup visti contro quelli arrivati per mail."),
+            Option("salute.poco.percento", 50, "«Molto meno» vuol dire sotto il", "", "int", min_value=10, max_value=90,
+                   unit="% del solito"),
+            Option("salute.account.giorni", 15, "Avvisa prima che scada la password di un account del portale",
+                   "Account di servizio LDAP, utente Veeam, utente che fa girare le letture: dalla fotografia del Registro accessi "
+                   "e dalla durata delle password del dominio.", "int", min_value=1, max_value=90, unit="giorni prima"),
+            Option("salute.account.altri", "", "Altri account da controllare",
+                   "Nomi di accesso separati da virgola (es. hubcn, svc-backup): gli account con cui girano servizi del portale.",
+                   "text"),
         ],
     },
     {

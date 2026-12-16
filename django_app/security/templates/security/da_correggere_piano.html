@@ -1,0 +1,75 @@
+{% extends "security/_base_soc.html" %}
+{# Dispositivi › Esposizione › Da correggere › Per aggiornamento: services/piano_aggiornamenti.py. Una riga per programma. #}
+
+{% block title %}Da correggere: per aggiornamento | Security Center AI{% endblock %}
+{% block page_marker %}Dispositivi{% endblock %}
+{% block page_title %}Da correggere{% endblock %}
+
+{% block soc_content %}
+{% include "security/partials/da_correggere_viste.html" with attiva="aggiornamento" %}
+{% url 'security:da_correggere' as base %}
+<section class="sec-panel sec-piano-testa">
+  <div class="sec-facts">
+    <div class="sec-fact"><span>Alert CVE aperti</span><strong>{{ d.alert_totali }}</strong></div>
+    <div class="sec-fact{% if d.primi_80 %} is-good{% endif %}" title="Quanti aggiornamenti, presi dall'alto, chiudono 8 alert CVE su 10"><span>Aggiornamenti per chiuderne l'80%</span><strong>{{ d.primi_80|default:"—" }}</strong></div>
+    <div class="sec-fact"><span>Programmi da aggiornare</span><strong>{{ totale }}</strong></div>
+    <div class="sec-fact"><span>PC coinvolti</span><strong>{{ d.pc_totali }}</strong></div>
+  </div>
+  <form class="sec-filter-bar" method="get">
+    <input type="hidden" name="per" value="aggiornamento">
+    <label>Cerca <input type="search" name="q" value="{{ q }}" placeholder="programma, PC o CVE"></label>
+    <button class="sec-button-primary" type="submit">Filtra</button>
+    {% if q %}<a class="sec-button" href="{{ base }}?per=aggiornamento">Reimposta</a>{% endif %}
+    <span class="sec-small sec-muted sec-push">Calcolato alle {{ d.calcolato_il|date:"H:i" }} · <a href="{{ base }}?per=aggiornamento&amp;aggiorna=1{% if q %}&amp;q={{ q|urlencode }}{% endif %}">Ricalcola</a> · <a href="{{ base }}?per=aggiornamento&amp;formato=csv{% if q %}&amp;q={{ q|urlencode }}{% endif %}">Scarica CSV</a> · <a href="{% url 'security:doc_detail' '13-lavoro-quotidiano' %}#piano-aggiornamenti">? Guida</a></span>
+  </form>
+</section>
+
+<section class="sec-panel" style="margin-top: 12px;">
+  <div class="sec-section-head">
+    <h2>Cosa aggiornare, dal gesto che chiude più alert</h2>
+    <span class="sec-badge">{{ trovate }} programm{{ trovate|pluralize:"a,i" }}{% if trovate != totale %} su {{ totale }}{% endif %}</span>
+  </div>
+  <p class="sec-muted sec-small">Aggiorna il programma sui PC elencati: la mattina dopo inventario e Defender vedono la versione nuova e la Riverifica chiude da sola gli alert. «Alert» conta quelli aperti che seguono le CVE del programma; un alert su più programmi (es. Chrome e Edge) si chiude quando sono aggiornati tutti.</p>
+  {% if righe %}
+  <ol class="sec-piano">
+  {% for r in righe %}
+    <li class="sec-piano-voce{% if r.n_kev %} is-kev{% elif r.n_oltre %} is-oltre{% endif %}">
+      <details>
+        <summary>
+          <span class="sec-piano-n">{{ forloop.counter }}</span>
+          <span class="sec-piano-nome"><strong>{{ r.nome }}</strong>{% for f in r.fonti %} <span class="sec-badge">{{ f }}</span>{% endfor %}<small>{{ r.cosa }}</small></span>
+          <span class="sec-piano-num" title="PC con il programma vulnerabile"><strong>{{ r.n_pc }}</strong> PC</span>
+          <span class="sec-piano-num" title="CVE del programma su questi PC"><strong>{{ r.n_cve }}</strong> CVE{% if r.n_kev %} <span class="sec-badge critical" title="Sfruttate attivamente (CISA KEV)">{{ r.n_kev }} KEV</span>{% endif %}{% if r.n_oltre %} <span class="sec-badge high" title="CVE oltre il termine di correzione">{{ r.n_oltre }} oltre il termine</span>{% endif %}</span>
+          <span class="sec-piano-num" title="Alert aperti che seguono queste CVE"><strong>{{ r.n_alert }}</strong> alert{% if r.n_alert and d.alert_totali %}<small>{% widthratio r.cumulata d.alert_totali 100 %}% con i precedenti</small>{% endif %}</span>
+        </summary>
+        <div class="sec-piano-dettaglio">
+          <div>
+            <h3>PC da aggiornare</h3>
+            <ul class="sec-piano-pc">
+              {% for p in r.pc %}<li><a href="{% url 'security:pc_detail' %}?nome={{ p.nome|urlencode }}" data-preview="{% url 'security:preview_pc' %}?nome={{ p.nome|urlencode }}">{{ p.nome }}</a> <small>{{ p.versioni|join:", "|default:"versione non letta" }}</small>{% if p.oltre %} <span class="sec-badge high">oltre il termine</span>{% endif %}</li>{% endfor %}
+            </ul>
+          </div>
+          <div>
+            <h3>CVE ({{ r.n_cve }})</h3>
+            <p class="sec-small">{% for c in r.cve|slice:":12" %}<a href="{% url 'security:cve_detail' c %}">{{ c }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}{% if r.n_cve > 12 %} e altre {{ r.n_cve|add:"-12" }}{% endif %}</p>
+            {% if r.n_alert %}
+            <form method="post" action="{% url 'security:alerts_bulk' %}" class="sec-piano-azioni">
+              {% csrf_token %}
+              {% for id in r.alert_ids %}<input type="hidden" name="alert_ids" value="{{ id }}">{% endfor %}
+              <input type="hidden" name="next" value="{{ base }}?per=aggiornamento&amp;aggiorna=1">
+              <input type="hidden" name="title" value="Aggiornare {{ r.nome }} su {{ r.n_pc }} PC">
+              <button class="sec-button-primary" type="submit" name="action" value="riverifica" title="Hai già aggiornato? Rifà il controllo e chiude gli alert che non hanno più il problema">Riverifica gli alert ({{ r.n_alert }})</button>
+              <button class="sec-button" type="submit" name="action" value="open_case" title="Un caso con questi alert, assegnato a te: per seguire il lavoro o passarlo a un collega">Apri un caso</button>
+            </form>
+            {% else %}<p class="sec-small sec-muted">Nessun alert aperto: le CVE sono sotto la soglia degli alert, ma restano da correggere.</p>{% endif %}
+          </div>
+        </div>
+      </details>
+    </li>
+  {% endfor %}
+  </ol>
+  {% else %}
+    <p class="sec-empty">{% if q %}Nessun programma con «{{ q }}».{% else %}Niente da aggiornare: nessuna CVE aperta sui programmi dell'inventario.{% endif %}</p>
+  {% endif %}
+</section>
+{% endblock %}
