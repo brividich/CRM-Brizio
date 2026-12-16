@@ -56,8 +56,8 @@
     const R = S.ricerca || {};
     const ricerca = !S.puo_preparare || S.tipo !== 'immagine' ? null
       : R.stato === 'coda' ? `L'AI cercherà i ballon su questa scansione fra poco: le proposte (cerchi arancioni in «Dov'è il N?») arrivano da sole.`
-      : R.stato === 'corso' ? `L'AI sta cercando i ballon: ${R.letti} di ${R.candidati} cerchi letti, proposte per ${R.proposte} numeri finora.`
-      : R.stato === 'fatta' ? `Ricerca dell'AI del ${R.il}: proposte per ${R.proposte} numeri CMM. Sono solo proposte: il punto lo confermi tu col clic.`
+      : R.stato === 'corso' ? `L'AI sta cercando i ballon: ${R.letti} di ${R.candidati} cerchi letti, proposte per ${R.proposte} numeri finora (sicure: ${R.sicure || 0}).`
+      : R.stato === 'fatta' ? `Ricerca dell'AI del ${R.il}: proposte per ${R.proposte} numeri CMM, sicure per ${R.sicure || 0} (le due letture dell'AI coincidono), le altre incerte (cerchio tratteggiato). Sono solo proposte: il punto lo confermi tu col clic.`
       : R.stato === 'errore' ? `Ricerca dell'AI ferma: ${R.errore}` : null;
     if (['coda', 'corso'].includes(R.stato) && !attesa) {
       attesa = setTimeout(() => { attesa = null; if (!piazza && !chiedi && pane.isConnected && pane.offsetParent) { S = null; ridisegna(); } }, 30000);
@@ -121,7 +121,8 @@
       s.append(g);
     });
     if (piazza && prop) prop.filter(c => c[0] === pag).forEach(c => {
-      const g = sv('g', { class: 'aqd-cand' }); g.append(sv('circle', { cx: c[1], cy: c[2], r: rBase * 1.8 }));
+      const g = sv('g', { class: c[3] === 0 ? 'aqd-cand is-incerta' : 'aqd-cand' }); g.append(sv('circle', { cx: c[1], cy: c[2], r: rBase * 1.8 }));
+      if (c[3] === 0) g.append(sv('title', {}, `Lettura incerta: le due letture dell'AI non coincidono. Controlla bene prima di cliccare.`));
       g.addEventListener('click', ev => { ev.stopPropagation(); metti(piazza, pag, c[1], c[2]); });
       s.append(g);
     });
@@ -157,10 +158,10 @@
         el('button', { type: 'button', class: 'prod-btn', text: `Sì, è il ${chiedi.n}`, onclick: () => { const c = chiedi; chiedi = null; metti(c.n, c.p, c.x, c.y, true); } }),
         el('button', { type: 'button', class: 'aq-chip', text: 'No, riprovo', onclick: () => { chiedi = null; ridisegna(); } }));
     } else if (piazza) {
-      const resto = daPos(), nq = prop ? prop.filter(c => c[0] === pag).length : 0;
+      const resto = daPos(), qui = prop ? prop.filter(c => c[0] === pag) : [], nq = qui.length, ni = qui.filter(c => c[3] === 0).length;
       fascia = el('div', { class: 'aqd-piazza' },
         el('b', { text: `Dov'è il ${piazza}?` }),
-        el('span', { text: nq ? 'Clic sul cerchio arancione giusto, oppure sul punto del disegno.' : 'Clic sul punto del disegno dove si trova (rotella = zoom, trascina = sposta).' }),
+        el('span', { text: nq ? (ni ? `Clic sul cerchio arancione giusto, oppure sul punto del disegno. ${ni === nq ? (nq === 1 ? 'Il cerchio è tratteggiato' : 'I cerchi sono tratteggiati') : `${ni} cerchi su ${nq} sono tratteggiati`}: lettura incerta dell'AI, controlla il numero.` : 'Clic sul cerchio arancione giusto, oppure sul punto del disegno.') : 'Clic sul punto del disegno dove si trova (rotella = zoom, trascina = sposta).' }),
         el('span', { class: 'aqd-sp' }),
         el('small', { text: `${resto.indexOf(piazza) + 1} di ${resto.length}` }),
         el('button', { type: 'button', class: 'aq-chip', text: 'Salta', onclick: () => { const i = resto.indexOf(piazza); posiziona(resto[(i + 1) % resto.length]); } }),

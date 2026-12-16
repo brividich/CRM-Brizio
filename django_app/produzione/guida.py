@@ -243,8 +243,11 @@ SEZIONI: list[dict] = [
                   "di prima si disattivano. In caso di dubbio fa fede il disegno originale."),
             ("p", "Disegni scansionati: alla prima apertura l'AI interna cerca i ballon in background (qualche minuto per "
                   "foglio; la scheda dice «L'AI sta cercando i ballon: X di Y cerchi letti»). Trova i cerchi sull'immagine e "
-                  "legge il numero dentro ciascuno con la stessa domanda del controllo del clic: in «Dov'è il N?» i cerchi "
-                  "arancioni sono i punti dove ha letto N. Sono solo proposte: il punto lo conferma chi prepara, col clic. "
+                  "legge il numero dentro ciascuno due volte, su un ritaglio largo e su uno stretto centrati sul cerchio (bianco "
+                  "attorno, così non legge i numeri vicini; matita chiara scurita). In «Dov'è il N?» il cerchio arancione pieno "
+                  "è una proposta sicura (le due letture dicono N), quello tratteggiato chiaro è incerto (una lettura dice N, "
+                  "l'altra un numero diverso, es. 54 e 254): controllalo bene. Se una lettura non vede un numero non c'è "
+                  "proposta. Sono solo proposte: il punto lo conferma chi prepara, col clic. "
                   "«Cerca i ballon con l'AI» rifà la ricerca; un ballonato nuovo nella cartella la rifà da sé. Non tutti i "
                   "ballon vengono trovati (ballon vicinissimi, numero attaccato all'anello): quelli si cercano a occhio."),
             ("p", "Tolleranza usata: per le quote con nominale 0 e solo limite superiore (planarità, rotondità, "

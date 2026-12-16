@@ -13,7 +13,7 @@
 .aqd-svg.is-piazza{cursor:crosshair}
 .aqd-b{cursor:pointer}.aqd-b:hover circle,.aqd-b.is-sel circle{fill-opacity:.55}
 .aqd-b.is-sel circle{stroke:#f97316}
-.aqd-cand circle{fill:rgba(249,115,22,.06);stroke:#f97316;stroke-width:2.5;stroke-dasharray:5 3;cursor:pointer;vector-effect:non-scaling-stroke}
+.aqd-cand circle{fill:rgba(249,115,22,.08);stroke:#f97316;stroke-width:3;cursor:pointer;vector-effect:non-scaling-stroke}.aqd-cand.is-incerta circle{fill:rgba(249,115,22,.03);stroke:#fb923c;stroke-width:2.5;stroke-dasharray:4 4}
 .aqd-cand:hover circle{fill:rgba(249,115,22,.3)}
 .aqd-piazza{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#fff7ed;border:1px solid #fdba74;border-radius:10px;padding:8px 12px;font-size:13px}
 .aqd-piazza b{font-size:15px;color:#9a3412}.aqd-piazza small{color:var(--text-mid)}
