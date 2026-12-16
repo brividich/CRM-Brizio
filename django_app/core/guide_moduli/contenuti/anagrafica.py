@@ -2405,6 +2405,14 @@ GUIDA = {
                       "editor. Reparto: aree con persone e responsabili, macchine, co-responsabili; l'amministrazione lo "
                       "rinomina da qui (aggiorna anche schede, anagrafica, macchine, timbri, pratiche aperte). Esc o un "
                       "clic fuori chiude la scheda; l'indirizzo #scheda-ruolo-N si può condividere."),
+                ("p", "Reparto fisico del ruolo: la sezione «Reparto fisico» della scheda di un ruolo dice dove lavora "
+                      "chi lo ricopre, che può essere diverso da dove il ruolo riporta (FAIM e FAIO riportano alla Qualità "
+                      "ma lavorano nel Controllo). Si sceglie in «Modifica» → «Reparto fisico», fra le aree dei reparti. "
+                      "Al salvataggio chi ha il ruolo come principale viene spostato in quell'area, con lo spostamento "
+                      "nello storico della scheda; lo stesso succede quando il ruolo diventa il principale di qualcuno "
+                      "(scheda dipendente, «Cambio ruolo in blocco»). Le liste e le stampe per reparto leggono la scheda, "
+                      "quindi seguono. Chi ha il ruolo solo come secondario resta nel suo reparto. Se qualcuno è stato "
+                      "spostato altrove dopo, la sezione lo elenca e il pulsante «Sposta N persone in …» lo riporta lì."),
                 ("nota", "Rinominare un ruolo dal catalogo dei ruoli ora riscrive anche il «Ruolo aziendale» delle schede "
                          "e tiene il nome di prima fra i nomi precedenti."),
                 ("nota", "Rinominare una mansione di rischio (Impostazioni → Mansioni) è sicuro: il nome di prima resta fra "
@@ -2738,6 +2746,15 @@ GUIDA = {
         },
     ],
     "problemi": [
+        {
+            "sintomo": "Nella lista per reparto una persona esce nel reparto a cui riporta il suo ruolo e non dove lavora",
+            "perche": "le liste per reparto leggono il reparto della scheda del dipendente. Se il ruolo riporta a un "
+                      "altro reparto (es. FAIM sotto la Qualità) e la scheda è stata compilata da lì, la persona esce lì.",
+            "fare": [
+                "Struttura organizzativa → apri la scheda del ruolo → «Modifica» → «Reparto fisico»: scegli dove lavora davvero e «Salva».",
+                "Chi ha il ruolo come principale viene spostato; se la sezione «Reparto fisico» elenca ancora qualcuno, premi «Sposta N persone in …».",
+            ],
+        },
         {
             "sintomo": "Ho registrato un completamento senza edizione sulla persona sbagliata",
             "perche": "con «Registra completamento senza edizione» il completamento non ha un'edizione, quindi non "

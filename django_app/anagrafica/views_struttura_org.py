@@ -126,7 +126,9 @@ def struttura_ruolo_salva(request, ruolo_id: int):
         return _nega(request, "Sigla e classificazione dei ruoli le cambia l'amministrazione dell'anagrafica.")
     from .services import struttura_ruoli
 
-    ruolo = get_object_or_404(RuoloOperativo, pk=ruolo_id)
+    ruolo = get_object_or_404(RuoloOperativo.objects.select_related("area_fisica"), pk=ruolo_id)
+    if request.POST.get("solo_allinea"):  # pulsante «Allinea» della scheda: nessun altro campo cambia
+        return _allinea_reparto_fisico(request, ruolo)
     classe = request.POST.get("classe") or ""
     if classe not in dict(RuoloOperativo.CLASSE_CHOICES):
         classe = ""
@@ -150,11 +152,39 @@ def struttura_ruolo_salva(request, ruolo_id: int):
             giro, passo = giro.riporta_a, passo + 1
         ruolo.riporta_a = capo
         campi.append("riporta_a")
+    area_cambiata = False
+    if "area_fisica" in request.POST:  # dalla scheda del ruolo
+        area_id = _int_o_none(request.POST.get("area_fisica"))
+        area = (AreaAziendale.objects.filter(pk=area_id, is_active=True, reparto__isnull=False).first()
+                if area_id else None)
+        area_cambiata = (area.pk if area else None) != ruolo.area_fisica_id
+        ruolo.area_fisica = area
+        campi.append("area_fisica")
     ruolo.save(update_fields=campi)
     log_action(request, "struttura_ruolo_salva", MODULE, {"ruolo": ruolo.pk, "nome": ruolo.nome, "sigla": ruolo.sigla,
-               "classe": classe, "riporta_a": ruolo.riporta_a_id}, oggetto=ruolo)
+               "classe": classe, "riporta_a": ruolo.riporta_a_id, "area_fisica": ruolo.area_fisica_id}, oggetto=ruolo)
     messages.success(request, f"Ruolo «{ruolo.etichetta}» aggiornato.")
+    if area_cambiata and ruolo.area_fisica_id:
+        return _allinea_reparto_fisico(request, ruolo)
     return _torna("ruoli")
+
+
+def _allinea_reparto_fisico(request, ruolo: RuoloOperativo):
+    """Porta nel reparto fisico del ruolo chi lo ha come principale (spostamento storicizzato)."""
+    from .services import ruolo_reparto_fisico as rf
+
+    if not ruolo.area_fisica_id:
+        messages.error(request, "Il ruolo non ha un reparto fisico: indicalo prima di allineare.")
+    else:
+        spostati = rf.allinea_ruolo(ruolo, user=request.user)
+        log_action(request, "struttura_ruolo_allinea_reparto", MODULE,
+                   {"ruolo": ruolo.pk, "area_fisica": ruolo.area_fisica_id, "spostati": spostati}, oggetto=ruolo)
+        if spostati:
+            messages.success(request, f"{spostati} person{'a spostata' if spostati == 1 else 'e spostate'} in "
+                             f"«{ruolo.area_fisica.nome}»: lo spostamento è nello storico della scheda.")
+        else:
+            messages.info(request, f"Chi ha «{ruolo.etichetta}» come ruolo principale è già in «{ruolo.area_fisica.nome}».")
+    return redirect(reverse("anagrafica:struttura_org") + f"#scheda-ruolo-{ruolo.pk}")
 
 
 def _vede_accessi(request) -> bool:
@@ -263,9 +293,12 @@ def struttura_scheda_ruolo(request, ruolo_id: int):
         return _nega(request, "Non hai accesso alla struttura organizzativa.")
     from .services import struttura_schede as schede
 
-    ruolo = get_object_or_404(RuoloOperativo.objects.select_related("ambito", "riporta_a"), pk=ruolo_id)
+    ruolo = get_object_or_404(RuoloOperativo.objects.select_related("ambito", "riporta_a", "area_fisica__reparto"),
+                              pk=ruolo_id)
     ctx = schede.scheda_ruolo(ruolo)
     ctx.update({"classi": RuoloOperativo.CLASSE_CHOICES,
+                "aree_opts": list(AreaAziendale.objects.filter(is_active=True, reparto__isnull=False)
+                                  .select_related("reparto").order_by("reparto__nome", "nome")),
                 "ruoli_opts": list(RuoloOperativo.objects.filter(is_active=True).exclude(pk=ruolo.pk).order_by("nome"))})
     return _scheda(request, "ruolo", ctx)
 

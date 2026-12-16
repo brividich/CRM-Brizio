@@ -9,6 +9,15 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Anagrafica › Struttura: reparto fisico del ruolo
+
+- Il ruolo ha un «Reparto fisico» (dove lavora chi lo ricopre), separato da dove riporta: FAIM/FAIO riportano alla Qualità ma lavorano nel Controllo, e nelle liste per reparto uscivano in Qualità.
+- `anagrafica/models.py` + migrazione `0325_ruolo_area_fisica`: `RuoloOperativo.area_fisica` (FK `AreaAziendale`, facoltativa).
+- `anagrafica/services/ruolo_reparto_fisico.py` (nuovo): titolari principali, chi è da allineare, spostamento con `struttura_aree.sposta_persona` (scheda, testo legacy, storico).
+- `anagrafica/services/ruoli_sync.py`: il ruolo che diventa principale porta la persona nel suo reparto fisico; `anagrafica/services/ruoli_in_blocco.py`: idem per «Sostituisci» con decorrenza non futura.
+- `anagrafica/views_struttura_org.py`, `services/struttura_schede.py`, `templates/anagrafica/partials/struttura_scheda_ruolo.html`: sezione «Reparto fisico» nella scheda del ruolo, campo in «Modifica», elenco di chi sta altrove e pulsante «Sposta N persone in …».
+- Guida (`core/guide_moduli/contenuti/anagrafica.py`, uso + problemi), `docs/moduli/anagrafica.md`, test `anagrafica/tests_ruolo_reparto_fisico.py`.
+
 ### SOC › CVE di .NET Framework: decide Defender, non la versione
 
 - `security/services/cve_impact.py`: i criteri NVD `microsoft:.net_framework` (`AGGIORNATI_DA_WINDOWS_UPDATE`) non si confrontano più con la versione dell'inventario, che è quella del componente (2.0.0.0, 3.5.0.0, 4.0.0.0) e non cambia con le patch di Windows Update: un PC impatta solo se Defender vede la CVE (`_aggiungi_defender`). In produzione (simulazione in sola lettura) 19 CVE del 2012-2013 davano 507 «impatta» su 62 PC; dopo restano 18, tutti segnalati da Defender (es. Silverlight su un PC). I 6 alert «62 PC con versione vulnerabile di .net framework» scendono a 1 PC; gli altri escono come «Rivalutata».
