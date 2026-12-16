@@ -53,6 +53,8 @@ GUIDA = {
                     "Incidente risolto o chiuso: compila «Lezioni apprese» (causa, cosa ha funzionato, cosa migliorare) e le azioni correttive con responsabile e scadenza. Finché manca, l'incidente dice «Riesame mancante» e dopo 7 giorni arriva un promemoria; nessuna chiusura viene bloccata.",
                     "Evidenze di un alert: «Verifica integrità» ricalcola l'impronta SHA-256 e dice se sono integre o alterate; «Esporta» scarica tutto con la catena di custodia.",
                     "Backup › Da controllare: anche i job fermi (girava ogni giorno e non gira da più del doppio del solito), con avviso «Job di backup fermo». "
+                    "Backup › Server: ogni server (Windows Server dall'inventario, asset Server/VM) con il backup che lo copre; «Correggi» abbina il nome della VM o segna «non serve backup» con il motivo. "
+                    "Situazione › Da fare a mano: le cose che solo una persona può sistemare (lettura ferma, password in scadenza, job o server senza backup, chiave NVD), ognuna con il link; spariscono da sole quando sono a posto. "
                     "Backup › Prove di ripristino: registra ogni prova di ripristino; una fallita apre un alert, una in ritardo oltre i 90 giorni manda un promemoria. "
                     "L'allegato (facoltativo, max 10 MB) può essere PDF, PNG/JPG, TXT/LOG/CSV, Word o Excel e il contenuto deve corrispondere all'estensione.",
                     "Backup: clic su un PC o su un job apre il pannello laterale con gli alert di backup aperti, «Prendo in carico» e «Chiudi» (esito e motivo); "

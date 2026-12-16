@@ -117,6 +117,10 @@ Una volta l'ora il SOC fa la riverifica da solo sugli alert delle mail di Defend
 
 Falso allarme, Normale, Doppione, PC spento, Rischio accettato e Silenzia contano per la **soppressione appresa**: dopo tre volte lo stesso alert non viene più aperto. Vedi il capitolo [Automatismi e vulnerabilità](/soc/docs/12-automatismi-e-vulnerabilita/#soppressione-appresa). Le differenze tra gli stati sono spiegate in [Ciclo di vita degli alert](/soc/docs/07-alert-lifecycle/).
 
+## Da fare a mano
+
+Nella **Situazione**, sopra la Sintesi del giorno, il riquadro **Da fare a mano** elenca le cose che il portale non può sistemare da solo, ognuna con il pulsante che porta dove si sistema: letture automatiche che non riescono (con il «cosa fare» quando la causa è nota, es. password dell'account di servizio cambiata), letture che leggono molto meno del solito, account usati dal portale con la password in scadenza o scaduta, job di backup fermi, server senza backup o con il backup fermo, chiave NVD mancante. In rosso le più gravi. Non c'è niente da spuntare: una voce sparisce quando il problema non c'è più (il riquadro si ricalcola ogni 5 minuti); se è vuoto, il riquadro non compare.
+
 ## Piano aggiornamenti
 
 **Dispositivi › Esposizione › Da correggere › Per aggiornamento** mette in fila i gesti, non le CVE: una riga per programma da aggiornare, dal gesto che chiude più alert. In alto: quanti alert CVE sono aperti e **quanti aggiornamenti, presi dall'alto, ne chiudono 8 su 10**.

@@ -1018,3 +1018,27 @@ body.theme-dark .soc-module .sec-btn-link:hover{color:#93c5fd}
 .sec-piano-testa .sec-filter-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 @media (max-width: 900px) { .sec-piano-testa .sec-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .sec-piano-testa .sec-filter-bar label { display: flex; align-items: center; gap: 6px; }
+
+/* Backup › Server (services/backup_server.py) */
+.bs-testa .bs-numeri { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 8px; }
+.bs-num { display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; border: 1px solid var(--border); border-radius: 10px; }
+.bs-num strong { font-size: 24px; line-height: 1.1; }
+.bs-num span { font-size: 12px; color: var(--text-mid); }
+.bs-num.is-ko strong { color: var(--danger); }
+.bs-num.is-warn strong { color: #b7791f; }
+.bs-num.is-ok strong { color: var(--success, #15803d); }
+.bs-azioni summary { list-style: none; cursor: pointer; }
+.bs-azioni summary::-webkit-details-marker { display: none; }
+.bs-azioni[open] { min-width: 320px; }
+.bs-azioni form { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+.bs-azioni label { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; }
+.bs-tabella tr.bs-senza td:first-child { box-shadow: inset 3px 0 0 var(--danger); }
+@media (max-width: 900px) { .bs-testa .bs-numeri { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Situazione › Da fare a mano (services/azioni_sospese.py) */
+.ov-dafare-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.ov-dafare-list li { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; align-items: center; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; border-left: 3px solid #d97706; }
+.ov-dafare-list li.lvl-high { border-left-color: var(--danger); }
+.ov-dafare-list li strong { grid-column: 1; font-size: 13px; }
+.ov-dafare-list li small { grid-column: 1; color: var(--text-mid); font-size: 12px; overflow-wrap: anywhere; }
+.ov-dafare-list li .sec-button { grid-column: 2; grid-row: 1 / span 2; white-space: nowrap; }

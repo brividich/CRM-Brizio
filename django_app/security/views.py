@@ -121,8 +121,21 @@ def dashboard(request):
         "secure_score": _secure_score(),
         "trend": build_trend(today=today),
         "source_rows": source_status_rows(),
+        "da_fare": _da_fare(),
     }
     return render(request, "security/dashboard.html", context)
+
+
+def _da_fare():
+    from security.services import azioni_sospese
+
+    try:
+        return azioni_sospese.elenco()
+    except Exception:  # noqa: BLE001 - la Situazione resta su
+        import logging
+
+        logging.getLogger(__name__).exception("Da fare a mano non calcolato")
+        return []
 
 
 @ensure_csrf_cookie

@@ -27,6 +27,7 @@ def backup_overview(request):
     data = svc.overview(days)
     query = request.GET.get("q", "").strip()
     devices = data["devices"]
+    data = {**data, "findings": _server_da_sistemare() + data["findings"]}
     solo_ko = request.GET.get("stato") == "ko"
     if solo_ko:
         devices = [row for row in devices if row["stale"] or row["last_status"] == svc.FAIL]
@@ -43,6 +44,27 @@ def backup_overview(request):
         "veeam": veeam_api.panel(),
         "esiti": ESITI,
     })
+
+
+def _server_da_sistemare() -> list[dict]:
+    """In cima a «Da controllare»: i server senza backup o con il backup fermo (Backup › Server)."""
+    from django.urls import reverse
+
+    from .services import backup_server as bs
+
+    try:
+        dati = bs.copertura()
+    except Exception:  # noqa: BLE001 - la panoramica resta su
+        return []
+    righe = [r for r in dati["righe"] if r["stato"] in ("senza", "fallito", "vecchio")]
+    if not righe:
+        return []
+    senza = [r["server"] for r in righe if r["stato"] == "senza"]
+    altri = [r["server"] for r in righe if r["stato"] != "senza"]
+    titolo = (f"{len(senza)} server senza backup" if senza else "") + (" · " if senza and altri else "") + \
+             (f"{len(altri)} con il backup fallito o fermo" if altri else "")
+    return [{"level": "high", "title": titolo, "detail": ", ".join(senza + altri)[:300], "device": "",
+             "url": reverse("security:backup_server")}]
 
 
 def backup_device(request):
@@ -148,3 +170,36 @@ def backup_ripristino_allegato(request, pk):
     if not prova.allegato:
         raise Http404
     return FileResponse(prova.allegato.open("rb"), as_attachment=True, filename=prova.allegato.name.rsplit("/", 1)[-1])
+
+
+def backup_server(request):
+    """Backup › Server: ogni server conosciuto è in un backup recente? Abbinamento correggibile dal portale."""
+    if not can_view_security_center(request.user):
+        return _denied(request)
+    from django.contrib import messages
+    from django.shortcuts import redirect
+
+    from .services import backup_server as bs
+    from .services.configuration import can_configure_soc
+
+    puo = can_configure_soc(request)
+    if request.method == "POST":
+        if not puo:
+            return _denied(request)
+        server = request.POST.get("server", "").strip()
+        azione = request.POST.get("azione", "")
+        if server:
+            if azione == "abbina" and request.POST.get("come", "").strip():
+                bs.salva_abbinamento(server, come=request.POST["come"], actor=request.user)
+                messages.success(request, f"{server}: abbinato a «{request.POST['come'].strip()}».")
+            elif azione == "non_serve" and request.POST.get("motivo", "").strip():
+                bs.salva_abbinamento(server, non_serve=request.POST["motivo"], actor=request.user)
+                messages.success(request, f"{server}: segnato come «non serve backup».")
+            elif azione == "automatico":
+                bs.salva_abbinamento(server, actor=request.user)
+                messages.success(request, f"{server}: torna all'abbinamento automatico.")
+            else:
+                messages.error(request, "Scegli il nome nel backup o scrivi il motivo.")
+        return redirect(request.path + "#" + server.lower())
+    dati = bs.copertura()
+    return render(request, "security/backup_server.html", {**dati, "can_edit": puo, "stale_days": svc.stale_days()})

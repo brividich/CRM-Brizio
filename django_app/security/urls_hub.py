@@ -167,6 +167,7 @@ urlpatterns = [
     path("backup/", views_backup.backup_overview, name="backup"),
     path("backup/dispositivo/", views_backup.backup_device, name="backup_device"),
     path("backup/log/", views_backup.backup_log, name="backup_log"),
+    path("backup/server/", views_backup.backup_server, name="backup_server"),
     path("report/", views_report.report_page, name="report"),
     path("report/pdf/", views_report.report_pdf, name="report_pdf"),
     path("report/iso27001/", views_report.iso27001_page, name="iso27001"),

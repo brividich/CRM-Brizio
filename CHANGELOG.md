@@ -9,6 +9,13 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### SOC: Backup › Server (server senza backup) + Situazione › Da fare a mano + tabella macchine dei report Veeam
+
+- `security/parsers/veeam_backup_email_parser.py`: la tabella «Name Status …» si legge anche con le colonne allineate a spazi (prima solo tabulazioni: `objects` sempre vuoto e server Veeam assenti in «Per PC e server»); migrazione dati `security/0063_veeam_oggetti_dai_report` rilegge i report già arrivati.
+- Nuovo `security/services/backup_server.py` + pagina `/soc/backup/server/` (`views_backup.backup_server`, `backup_server.html`, voce «Server» nel sottomenu Backup): server dall'inventario (Windows Server) e asset Server/VM contro le macchine dei backup di 30 giorni, abbinamento automatico (uguale, tra parentesi, contenuto ≥5 lettere) correggibile dal portale (`backup.server.abbinamenti`, con audit); riga in cima a «Da controllare».
+- Nuovo `security/services/azioni_sospese.py` + riquadro «Da fare a mano» in Situazione (`views.dashboard`, `dashboard.html`): letture non riuscite con il cosa fare, letture che leggono poco, account del portale, job fermi, server senza backup, chiave NVD. Ancora `#nvd` in Software e CPE. `security.css`.
+- Guide `13_LAVORO_QUOTIDIANO.md`, `15_BACKUP_VPN_KPI_ASSET.md`, Centro guide. Test `test_backup_server.py`.
+
 ### SOC: job di backup fermi + confronto Veeam solo con i report Veeam
 
 - `security/services/backup_center.py`: `job_fermo` (almeno 3 esecuzioni in 30 giorni, ferma da più del doppio dell'intervallo abituale e della soglia dei backup; esclusi «(Retry N)», job una tantum ed eventi senza oggetti protetti), riga «Job fermo» in Da controllare e `kpi.jobs_fermi`; `proactive_alerts.py`: avviso «[SOC] Job di backup fermo» (`job_fermi`). I report per job di Veeam non elencano i server: un Veeam fermo dal 04/12/2026 non compariva da nessuna parte.
