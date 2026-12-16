@@ -154,6 +154,10 @@ def cambia_stato_ticket(
 
         ticket_id = ticket.pk
         transaction.on_commit(lambda: _sync_sharepoint(ticket_id))
+        if nuovo_stato == StatoTicket.CHIUSO and ticket.asset_id:
+            from .archivio_asset import archivia_dopo_commit
+
+            archivia_dopo_commit(ticket_id)
 
     from . import avvisi
 

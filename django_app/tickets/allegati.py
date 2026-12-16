@@ -271,3 +271,8 @@ def valida_allegato(allegato: TicketAllegato, *, esito: str, nome: str, email: s
         from .services import avvisi
 
         avvisi.allegato_rifiutato(allegato, nota=nota, autore_email=email or "")
+    elif allegato.ticket.stato == StatoTicket.CHIUSO and allegato.ticket.asset_id:
+        # Validato a ticket gia' chiuso: va nei Documenti dell'asset come gli altri.
+        from .services.archivio_asset import archivia_dopo_commit
+
+        archivia_dopo_commit(allegato.ticket_id)
