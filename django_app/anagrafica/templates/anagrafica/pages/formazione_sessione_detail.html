@@ -1,7 +1,7 @@
 {% extends "core/base.html" %}
 {% load static %}
 
-{% block title %}{{ sessione.codice_sessione }} | Sessione | Anagrafica HR{% endblock %}
+{% block title %}{{ sessione.codice_sessione }} | Edizione | Anagrafica HR{% endblock %}
 
 {% block extra_head %}
 {% include "anagrafica/components/_hr_restyle.html" %}
@@ -50,7 +50,7 @@ body.theme-dark .fm-static-sm{ background:var(--surface-alt,#17222f); border-col
   <div class="hr-pagehead">
     <div>
       <div class="hr-pagehead-eyebrow">
-        <a href="{% url 'anagrafica:formazione_sessioni_list' %}" style="color:#94a3b8;text-decoration:none;">Sessioni</a>
+        <a href="{% url 'anagrafica:formazione_sessioni_list' %}" style="color:#94a3b8;text-decoration:none;">Edizioni</a>
         &rsaquo;
         <a href="{% url 'anagrafica:formazione_corso_detail' sessione.corso.pk %}"
            style="color:#94a3b8;text-decoration:none;">{{ sessione.corso.codice }}</a>{% include 'anagrafica/components/_ex_codice.html' with codice=sessione.corso.codice_precedente %}
@@ -85,10 +85,10 @@ body.theme-dark .fm-static-sm{ background:var(--surface-alt,#17222f); border-col
       </button>
       <button class="hr-btn hr-btn-primary"
               onclick="document.getElementById('modal-edit-sessione').style.display='flex'">
-        Modifica sessione
+        Modifica edizione
       </button>
       <form method="post" action="{% url 'anagrafica:formazione_sessione_delete' sessione.pk %}"
-            data-hub-confirm="Eliminare la sessione «{{ sessione.codice_sessione }}»?">
+            data-hub-confirm="Eliminare l'edizione «{{ sessione.codice_sessione }}»?">
         {% csrf_token %}
         <button type="submit" class="hr-btn hr-btn-danger">Elimina</button>
       </form>
@@ -135,9 +135,9 @@ body.theme-dark .fm-static-sm{ background:var(--surface-alt,#17222f); border-col
       <div class="fm-section-title">⑂ Dividi in gruppi</div>
     </div>
     <div style="padding:8px 16px 4px;font-size:12px;color:#64748b;">
-      Utile quando l'aula (o il turno) non contiene tutti gli iscritti insieme: crea N−1 sessioni
+      Utile quando l'aula (o il turno) non contiene tutti gli iscritti insieme: crea N−1 edizioni
       gemelle con lo stesso programma di lezioni e vi sposta gli iscritti (a rotazione). Questa
-      sessione resta il primo gruppo. Va fatto <strong>prima</strong> di registrare le presenze.
+      edizione resta il primo gruppo. Va fatto <strong>prima</strong> di registrare le presenze.
     </div>
     <form method="post" action="{% url 'anagrafica:formazione_sessione_dividi_gruppi' sessione.pk %}"
           class="fm-inline-form" style="flex-direction:column;align-items:stretch;padding:0 16px 16px;">
@@ -149,7 +149,7 @@ body.theme-dark .fm-static-sm{ background:var(--surface-alt,#17222f); border-col
       </div>
       <div style="display:flex;justify-content:flex-end;margin-top:8px;">
         <button type="submit" class="hr-btn hr-btn-primary"
-                data-hub-confirm="Dividere gli iscritti attuali di questa sessione in più gruppi?">
+                data-hub-confirm="Dividere gli iscritti attuali di questa edizione in più gruppi?">
           ⑂ Dividi
         </button>
       </div>
@@ -169,7 +169,7 @@ body.theme-dark .fm-static-sm{ background:var(--surface-alt,#17222f); border-col
         <div class="hr-metric-sub">{{ sessione.get_modalita_display }}</div>
       </div>
     </div>
-    <a class="hr-metric kpi-link" href="{% url 'anagrafica:formazione_sessione_iscritti' sessione.pk %}" title="Apri l'elenco degli iscritti alla sessione">
+    <a class="hr-metric kpi-link" href="{% url 'anagrafica:formazione_sessione_iscritti' sessione.pk %}" title="Apri l'elenco degli iscritti all'edizione">
       <div class="hr-metric-ico navy">👥</div>
       <div class="hr-metric-body">
         <div class="hr-metric-top">
@@ -211,7 +211,7 @@ body.theme-dark .fm-static-sm{ background:var(--surface-alt,#17222f); border-col
     </a>
     {% endif %}
     {% if sessione.docente_id %}{% url 'anagrafica:formazione_istruttore_detail' sessione.docente_id as erogatore_url %}{% elif sessione.docente_ente_id %}{% url 'anagrafica:formazione_azienda_detail' sessione.docente_ente_id as erogatore_url %}{% elif sessione.corso.ente_formativo_id %}{% url 'anagrafica:formazione_azienda_detail' sessione.corso.ente_formativo_id as erogatore_url %}{% endif %}
-    {% if erogatore_url %}<a class="hr-metric kpi-link" href="{{ erogatore_url }}" title="Apri la scheda del docente o dell'ente che ha erogato la sessione">{% else %}<div class="hr-metric">{% endif %}
+    {% if erogatore_url %}<a class="hr-metric kpi-link" href="{{ erogatore_url }}" title="Apri la scheda del docente o dell'ente che ha erogato l'edizione">{% else %}<div class="hr-metric">{% endif %}
       <div class="hr-metric-ico amber">👤</div>
       <div class="hr-metric-body">
         <div class="hr-metric-top">
@@ -580,7 +580,7 @@ body.theme-dark .fm-static-sm{ background:var(--surface-alt,#17222f); border-col
 
   {% if sessione.note %}
   <div style="margin-top:14px;padding:14px 18px;background:#f8fafc;border-radius:10px;font-size:13px;color:#334155;">
-    <strong>Note sessione:</strong><br>{{ sessione.note|linebreaksbr }}
+    <strong>Note edizione:</strong><br>{{ sessione.note|linebreaksbr }}
   </div>
   {% endif %}
 
@@ -591,7 +591,7 @@ body.theme-dark .fm-static-sm{ background:var(--surface-alt,#17222f); border-col
 <div id="modal-edit-sessione" style="display:none;position:fixed;inset:0;z-index:1000;align-items:center;justify-content:center;background:rgba(0,0,0,.4);">
   <div style="background:#fff;border-radius:12px;padding:28px 32px;width:640px;max-width:95vw;max-height:calc(90 * var(--vh, 1vh));overflow-y:auto;">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;">
-      <strong style="font-size:16px;">Modifica sessione</strong>
+      <strong style="font-size:16px;">Modifica edizione</strong>
       <button onclick="document.getElementById('modal-edit-sessione').style.display='none'"
               style="background:none;border:none;font-size:20px;cursor:pointer;">×</button>
     </div>

@@ -17,13 +17,13 @@ body.theme-dark .au-sel,body.theme-dark .au-carta{background:#0f172a;border-colo
   {% include "anagrafica/components/flash_messages.html" %}
   <div class="hr-pagehead">
     <div>
-      <div class="hr-pagehead-eyebrow"><a href="{% url 'anagrafica:formazione_sessioni_list' %}" style="color:#94a3b8;text-decoration:none;">Sessioni</a> &rsaquo; <a href="{% url 'anagrafica:formazione_sessione_detail' sessione.pk %}" style="color:#94a3b8;text-decoration:none;">{{ sessione.codice_sessione }}</a> &rsaquo; Chiudi l'edizione</div>
+      <div class="hr-pagehead-eyebrow"><a href="{% url 'anagrafica:formazione_sessioni_list' %}" style="color:#94a3b8;text-decoration:none;">Edizioni</a> &rsaquo; <a href="{% url 'anagrafica:formazione_sessione_detail' sessione.pk %}" style="color:#94a3b8;text-decoration:none;">{{ sessione.codice_sessione }}</a> &rsaquo; Chiudi l'edizione</div>
       <h2 class="hr-pagehead-title">Chiudi l'edizione · {{ sessione.corso.titolo }}</h2>
       <p class="hr-pagehead-desc">Esiti proposti dalle presenze (minimo {{ soglia_pres }}%){% if esame %} e dalla verifica finale, che il corso richiede{% endif %}. Cambia solo quelli che non tornano.</p>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;"><a class="hr-btn hr-btn-ghost" href="{% url 'anagrafica:formazione_guida' %}#aula">? Guida</a></div>
   </div>
-  {% if approvata %}<div class="fm-cache-banner" role="status">🔒 Edizione approvata: per cambiare gli esiti va riaperta dalla pagina della sessione.</div>{% endif %}
+  {% if approvata %}<div class="fm-cache-banner" role="status">🔒 Edizione approvata: per cambiare gli esiti va riaperta dalla pagina dell'edizione.</div>{% endif %}
   <form method="post">{% csrf_token %}
   <div class="hr-card">
     <div class="hr-card-head"><div class="hr-card-title">Partecipanti</div>
@@ -50,7 +50,7 @@ body.theme-dark .au-sel,body.theme-dark .au-carta{background:#0f172a;border-colo
     <ul class="au-cosa">
       <li>chi è «Completato» riceve il completamento sulla scheda e l'attestato archiviato; il test su carta (soglia {{ soglia_test }}%) viene registrato sull'iscrizione;</li>
       {% if mesi_eff %}<li>la valutazione di efficacia va al responsabile di reparto entro il {{ data_eff|date:"d/m/Y" }} ({{ mesi_eff }} mesi, dal tipo di corso o dalla regola del corso);</li>{% endif %}
-      <li>quando tutti hanno un esito la sessione diventa «Completata» e l'approvazione MOD.040 compare tra le attività di MSM/MSO;</li>
+      <li>quando tutti hanno un esito l'edizione diventa «Completata» e l'approvazione MOD.040 compare tra le attività di MSM/MSO;</li>
       <li>chi resta «Da decidere» tiene aperta l'edizione: puoi tornare qui quando vuoi.</li>
     </ul>
     {% if not approvata %}<div style="margin-top:12px;"><button class="hr-btn hr-btn-primary" type="submit">Chiudi l'edizione</button></div>{% endif %}

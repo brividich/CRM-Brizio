@@ -9,6 +9,9 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Formazione: «Edizione» al posto di «Sessione» per l'erogazione di un corso (16/12/2026)
+- Una sola parola per `TrainingSession` in pagine, messaggi e guida: «Edizioni» nel menu (migrazione dati `anagrafica 0322_menu_edizioni`, solo se l'etichetta è ancora di serie), elenco, scheda, preparazione, aula, lezione online, iscritti, presenze, chiusura, corso, docente, scadenzario, ricerca (31 template, messaggi in `views/formazione.py`, `views_aula.py`, `views_sessione_prepara.py`, `services/formazione_aula.py`, `formazione_integrita.py`, `formazione_pianificazione.py`, `formazione_preparazione.py`, `sessione_online.py`; Centro guide › Anagrafica). Restano «Sessioni formative» delle competenze (RAM/RAC), «sessione di rinnovo» delle qualifiche senza corso e le sessioni di studio dell'e-learning. Codice, URL e nomi dei campi invariati. Corretto anche il plurale «sessionei» nei risultati di ricerca.
+
 ### Qualifiche: il rinnovo di una qualifica rilasciata da un corso passa dall'edizione del corso (16/12/2026)
 - Nuovo `anagrafica/services/qualifica_rinnovo.py`: `dividi_per_corso` (aggiornamento a chi ha la qualifica, base agli altri), `edizioni_vicine` (±7 giorni), `collega`. In prod la sessione qualifica n. 1 (RLS, 02/12) era lo stesso evento dell'edizione 25095-26E1.
 - `views/qualifiche.py`: «Nuova sessione di rinnovo» con un corso attivo che rilascia la qualifica non crea più una `QualificaSessione`, porta le persone nel flusso «nuova edizione / edizione già pianificata» (`rinnovo_preselect`); resta per le qualifiche senza corso. Nuova vista `qualifica_sessione_collega` (`qualifiche/sessioni/<id>/collega`): lega la sessione all'edizione (`training_session`) e iscrive chi manca se l'edizione è aperta.

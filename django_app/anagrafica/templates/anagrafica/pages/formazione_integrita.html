@@ -91,7 +91,7 @@ body.theme-dark .fint-perche tr.fint-sel td{ background:rgba(254,243,199,.08); }
         {% for c in controlli %}
           <tr class="{% if not c.n %}fint-ok{% endif %}">
             <td><strong>{{ c.titolo }}</strong><br><span class="fint-esempi">{{ c.spiegazione }}</span>
-              {% if c.n and c.sessioni %}<br><span class="fint-esempi">Esempi: {% for sid, cod in c.sessioni %}<a href="{% url 'anagrafica:formazione_sessione_detail' sid %}" title="Apri la sessione">{{ cod }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</span>
+              {% if c.n and c.sessioni %}<br><span class="fint-esempi">Esempi: {% for sid, cod in c.sessioni %}<a href="{% url 'anagrafica:formazione_sessione_detail' sid %}" title="Apri l'edizione">{{ cod }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</span>
               {% elif c.n and c.esempi %}<br><span class="fint-esempi">Esempi (id): {{ c.esempi|join:", " }}</span>{% endif %}</td>
             <td>{{ c.riferimento }}</td>
             <td><span class="fint-badge fint-{{ c.gravita }}">{{ c.gravita }}</span></td>

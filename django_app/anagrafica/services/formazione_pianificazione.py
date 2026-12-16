@@ -370,7 +370,7 @@ def crea_sessione_unica(
         data_fine = date_puntuali[-1]
     if data_inizio is None:
         raise ValueError(
-            "Serve una data: indica la data della sessione oppure un elenco di date puntuali."
+            "Serve una data: indica la data dell'edizione oppure un elenco di date puntuali."
         )
     if data_fine and data_fine < data_inizio:
         raise ValueError("La data di fine non può precedere la data di inizio.")
@@ -454,11 +454,11 @@ def dividi_in_gruppi(
 
     n_gruppi = int(n_gruppi)
     if n_gruppi < 2:
-        raise ValueError("Servono almeno 2 gruppi per dividere una sessione.")
+        raise ValueError("Servono almeno 2 gruppi per dividere un'edizione.")
 
     if TrainingLessonAttendance.objects.filter(lezione__sessione=sessione_sorgente).exists():
         raise ValueError(
-            "Questa sessione ha già presenze registrate: dividerla ora sposterebbe "
+            "Questa edizione ha già presenze registrate: dividerla ora sposterebbe "
             "iscritti su lezioni diverse da quelle in cui sono stati firmati presenti. "
             "Dividi i gruppi prima di iniziare a registrare le presenze."
         )

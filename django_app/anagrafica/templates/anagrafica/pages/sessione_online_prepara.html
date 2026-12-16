@@ -16,12 +16,12 @@
   <div class="hr-pagehead">
     <div>
       <div class="hr-pagehead-eyebrow">
-        <a href="{% url 'anagrafica:formazione_sessioni_list' %}" style="color:#94a3b8;text-decoration:none;">Sessioni</a> ›
+        <a href="{% url 'anagrafica:formazione_sessioni_list' %}" style="color:#94a3b8;text-decoration:none;">Edizioni</a> ›
         <a href="{% url 'anagrafica:formazione_corso_detail' sessione.corso.pk %}" style="color:#94a3b8;text-decoration:none;">{{ sessione.corso.codice }}</a> ›
         <a href="{% url 'anagrafica:formazione_sessione_detail' sessione.pk %}" style="color:#94a3b8;text-decoration:none;">{{ sessione.codice_sessione }}</a> › Lezione online
       </div>
       <h2 class="hr-pagehead-title">Lezione online per {{ sessione.codice_sessione }}</h2>
-      <p class="hr-pagehead-desc">Corso: <strong>{{ sessione.corso.titolo }}</strong> · {% if cfg.materiale_corso %}usa slide, video e domande del corso.{% else %}niente corso nuovo: slide e test valgono solo per questa sessione.{% endif %}</p>
+      <p class="hr-pagehead-desc">Corso: <strong>{{ sessione.corso.titolo }}</strong> · {% if cfg.materiale_corso %}usa slide, video e domande del corso.{% else %}niente corso nuovo: slide e test valgono solo per questa edizione.{% endif %}</p>
     </div>
     <div class="so-actions">
       {% include "anagrafica/partials/_formazione_guida_link.html" with ancora="lezione-online" %}
@@ -49,13 +49,13 @@
             {% if cfg.materiale_corso %}<span class="so-pill success">Scelto</span>{% endif %}
           </button>
           <button type="submit" name="materiale_corso" value="0" class="so-step{% if not cfg.materiale_corso %} is-next{% endif %}" style="text-align:left;cursor:pointer;font:inherit;">
-            <strong>Slide e test propri della sessione</strong>
-            <span class="so-muted">Carichi un PowerPoint/PDF e scrivi le domande solo per questa sessione.</span>
+            <strong>Slide e test propri dell'edizione</strong>
+            <span class="so-muted">Carichi un PowerPoint/PDF e scrivi le domande solo per questa edizione.</span>
             {% if not cfg.materiale_corso %}<span class="so-pill success">Scelto</span>{% endif %}
           </button>
         </form>
         {% if cfg.materiale_corso %}
-        <div class="so-banner ok">La sessione usa il materiale del corso: per cambiarlo vai a <a href="{% url 'anagrafica:formazione_corso_elearning' sessione.corso.pk %}">Slide e quiz del corso</a>. Valgono i moduli «Nel percorso».</div>
+        <div class="so-banner ok">L'edizione usa il materiale del corso: per cambiarlo vai a <a href="{% url 'anagrafica:formazione_corso_elearning' sessione.corso.pk %}">Slide e quiz del corso</a>. Valgono i moduli «Nel percorso».</div>
         {% else %}
         <form method="post" enctype="multipart/form-data" action="{% url 'anagrafica:sessione_online_slide_importa' sessione.pk %}" class="so-drop">
           {% csrf_token %}<input type="hidden" name="next" value="{{ qui }}">
@@ -103,7 +103,7 @@
         {% endif %}
       </div>
       <div class="so-foot">
-        <a class="hr-btn hr-btn-ghost" href="{% url 'anagrafica:formazione_sessione_detail' sessione.pk %}">Torna alla sessione</a>
+        <a class="hr-btn hr-btn-ghost" href="{% url 'anagrafica:formazione_sessione_detail' sessione.pk %}">Torna all'edizione</a>
         <a class="hr-btn hr-btn-primary" href="?passo=test">Avanti: test finale</a>
       </div>
 
@@ -149,7 +149,7 @@
               <tr><td>{{ r.nome }}</td><td class="so-muted">{{ r.reparto }}</td>
                 <td>{% if r.ha_utente %}Notifica nel portale{% else %}<span class="so-ko">senza utente del portale: avvisalo voi</span>{% endif %}</td>
                 <td>{% if r.link_inviato %}<span class="so-pill success">Avvisato {{ r.link_inviato|date:"d-m" }}</span>{% else %}<span class="so-pill neutral">Da avvisare</span>{% endif %}</td></tr>
-              {% empty %}<tr><td colspan="4" class="so-muted">Nessun iscritto alla sessione.</td></tr>
+              {% empty %}<tr><td colspan="4" class="so-muted">Nessun iscritto all'edizione.</td></tr>
               {% endfor %}
               </tbody>
             </table>

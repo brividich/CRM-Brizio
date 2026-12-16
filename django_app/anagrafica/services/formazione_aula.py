@@ -63,7 +63,7 @@ def sessione_da_token(tok: str) -> TrainingSession | None:
 
 def _verifica_aperta(sessione) -> None:
     if sessione.stato in ("ANNULLATA", "COMPLETATA") or sessione.is_approvata:
-        raise AulaError("La sessione è chiusa: firme e test non si registrano più.")
+        raise AulaError("L'edizione è chiusa: firme e test non si registrano più.")
 
 
 def _dt(data, ora) -> datetime:
@@ -103,7 +103,7 @@ def identifica(sessione, matricola: str, cognome: str) -> TrainingEnrollment:
     per_id = {e.legacy_anagrafica_id: e for e in iscritti}
     trovati = [lid for lid, ms in matricole_attive(set(per_id)).items() if mat in ms]
     if not trovati:
-        raise AulaError("Questa matricola non è tra gli iscritti alla sessione: avvisa il docente.")
+        raise AulaError("Questa matricola non è tra gli iscritti all'edizione: avvisa il docente.")
     nomi = _helpers._build_nomi_map()
     for lid in trovati:
         if chiave_testo(nomi.get(lid, "")).startswith(ck) or ck in chiave_testo(nomi.get(lid, "")).split():

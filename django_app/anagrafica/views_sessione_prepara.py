@@ -72,7 +72,7 @@ def stato_preparazione(sessione, *, n_lezioni: int | None = None, n_iscritti: in
 def _blocco(request, sessione):
     """Redirect se la sessione non si può preparare, altrimenti None."""
     if not _helpers._can_edit_formazione(request):
-        messages.error(request, "Non hai i permessi per preparare sessioni formative.")
+        messages.error(request, "Non hai i permessi per preparare edizioni formative.")
         return redirect("anagrafica:formazione_sessione_detail", sessione_id=sessione.pk)
     if sessione.modalita == "ONLINE":
         return redirect("anagrafica:sessione_online_prepara", sessione_id=sessione.pk)
@@ -357,7 +357,7 @@ def _dividi(request, sessione, audit):
     from .services.formazione_pianificazione import dividi_in_gruppi
 
     if len(prep.gruppi_edizione(sessione)) > 1:
-        messages.error(request, "La sessione è già divisa in gruppi: sposta le persone fra i gruppi esistenti.")
+        messages.error(request, "L'edizione è già divisa in gruppi: sposta le persone fra i gruppi esistenti.")
         return _torna(request, sessione, "gruppi")
     try:
         n = int(request.POST.get("n_gruppi") or 0)

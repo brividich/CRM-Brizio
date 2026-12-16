@@ -87,7 +87,7 @@
   {# ── KPI mini ────────────────────────────────────────────────────────────── #}
   <section class="fmd-kpi" style="grid-template-columns:repeat(3,1fr);margin-bottom:16px;">
     <div class="fmd-mtr fmd-t-cyan"><span class="fmd-ribbon"></span><div class="fmd-mtr-top"><span class="fmd-mtr-ic"><svg class="fmd-ico"><use href="#i-clock"/></svg></span><span class="fmd-mtr-val">{{ corso.durata_ore_teorica }}h</span></div><div class="fmd-mtr-lbl">Durata teorica</div><div class="fmd-mtr-sub">{% if corso.validita_mesi %}Rinnovo ogni {{ corso.validita_mesi }} mesi{% else %}Una tantum{% endif %}</div></div>
-    <a class="fmd-mtr fmd-t-navy kpi-link" href="{% url 'anagrafica:formazione_sessioni_list' %}?corso={{ corso.pk }}&amp;stato=NON_ANNULLATE" title="Apri l'elenco filtrato: le sessioni del corso, annullate escluse"><span class="fmd-ribbon"></span><div class="fmd-mtr-top"><span class="fmd-mtr-ic"><svg class="fmd-ico"><use href="#i-calendar"/></svg></span><span class="fmd-mtr-val">{{ n_sessioni }}</span></div><div class="fmd-mtr-lbl">Sessioni</div><div class="fmd-mtr-sub">{{ sessioni_sub }}</div></a>
+    <a class="fmd-mtr fmd-t-navy kpi-link" href="{% url 'anagrafica:formazione_sessioni_list' %}?corso={{ corso.pk }}&amp;stato=NON_ANNULLATE" title="Apri l'elenco filtrato: le edizioni del corso, annullate escluse"><span class="fmd-ribbon"></span><div class="fmd-mtr-top"><span class="fmd-mtr-ic"><svg class="fmd-ico"><use href="#i-calendar"/></svg></span><span class="fmd-mtr-val">{{ n_sessioni }}</span></div><div class="fmd-mtr-lbl">Edizioni</div><div class="fmd-mtr-sub">{{ sessioni_sub }}</div></a>
     <a class="fmd-mtr fmd-t-green kpi-link" href="#corso-dipendenti" title="Completamenti idonei registrati, rinnovi ed ex dipendenti compresi: vai alle persone del corso"><span class="fmd-ribbon"></span><div class="fmd-mtr-top"><span class="fmd-mtr-ic"><svg class="fmd-ico"><use href="#i-check"/></svg></span><span class="fmd-mtr-val">{{ n_completamenti }}</span></div><div class="fmd-mtr-lbl">Completamenti</div><div class="fmd-mtr-sub">Idonei, rinnovi compresi</div></a>
   </section>
 
@@ -123,32 +123,32 @@
           {% elif m.online %}<span class="fmd-badge fmd-b-amber">Acceso · {% if not m.n_slide %}mancano le slide{% else %}corso non pubblicato{% endif %}</span>
           {% else %}<span class="fmd-badge fmd-b-grey">Spento</span>{% endif %}</div>
         <div class="fmd-muted">Sempre aperto in «I miei corsi online»: chi è assegnato lo trova tra le sue attività, chi non ha l'utente usa il link aperto.</div>
-        {% if m.online %}<div class="csf-num"><span><b>{{ m.assegnati }}</b> assegnat{{ m.assegnati|pluralize:"o,i" }}</span><span title="Persone con il corso valido, da qualunque strada: aula, sessioni, link aperto, online"><b>{{ m.completati_validi }}</b> con il corso valido</span>{% if m.dal_link_aperto %}<span><b>{{ m.dal_link_aperto }}</b> dal link aperto</span>{% endif %}</div>{% endif %}
+        {% if m.online %}<div class="csf-num"><span><b>{{ m.assegnati }}</b> assegnat{{ m.assegnati|pluralize:"o,i" }}</span><span title="Persone con il corso valido, da qualunque strada: aula, edizioni, link aperto, online"><b>{{ m.completati_validi }}</b> con il corso valido</span>{% if m.dal_link_aperto %}<span><b>{{ m.dal_link_aperto }}</b> dal link aperto</span>{% endif %}</div>{% endif %}
         <div class="csf-act">
           {% if m.online %}<a class="fmd-btn fmd-btn-navy" href="{% url 'anagrafica:formazione_elearning_manage' corso.pk %}">Risultati e assegnazioni</a>{% endif %}
           {% if is_editor %}
-          <form method="post" action="{% url 'anagrafica:formazione_corso_modo_online' corso.pk %}" style="display:inline;"{% if m.online %} data-hub-confirm="Spegnere l'online? Il corso sparisce da «I miei corsi online» e il link aperto smette di funzionare; completamenti, sessioni e pubblicazione per l'aula restano."{% endif %}>
+          <form method="post" action="{% url 'anagrafica:formazione_corso_modo_online' corso.pk %}" style="display:inline;"{% if m.online %} data-hub-confirm="Spegnere l'online? Il corso sparisce da «I miei corsi online» e il link aperto smette di funzionare; completamenti, edizioni e pubblicazione per l'aula restano."{% endif %}>
             {% csrf_token %}<button type="submit" class="fmd-btn {% if m.online %}fmd-btn-ghost{% else %}fmd-btn-primary{% endif %}" name="azione" value="{% if m.online %}spegni{% else %}accendi{% endif %}">{% if m.online %}Spegni online{% else %}Accendi online{% endif %}</button>
           </form>
           {% endif %}
         </div>
       </div>
       <div class="csf-box">
-        <div class="csf-h"><strong>Con sessioni</strong><span class="fmd-badge fmd-b-grey">{{ m.n_sessioni }} session{{ m.n_sessioni|pluralize:"e,i" }}</span></div>
+        <div class="csf-h"><strong>Con edizioni</strong><span class="fmd-badge fmd-b-grey">{{ m.n_sessioni }} edizion{{ m.n_sessioni|pluralize:"e,i" }}</span></div>
         <div class="fmd-muted">Date e partecipanti: in aula, presso un ente esterno, online in diretta o con slide + test.</div>
         {% for s in m.sessioni %}
         <div class="csf-sess"><span><a href="{% url 'anagrafica:formazione_sessione_detail' s.pk %}">{{ s.codice_sessione }}</a>{% include 'anagrafica/components/_ex_codice.html' with codice=s.codice_precedente %}</span><span class="fmd-muted">{{ s.get_modalita_display }} · {{ s.data_inizio|date:"d-m-Y" }}</span></div>
         {% endfor %}
         <div class="csf-act">
-          {% if is_editor %}<a class="fmd-btn fmd-btn-navy" href="{% url 'anagrafica:formazione_sessione_create' %}?corso={{ corso.pk }}">+ Nuova sessione</a>{% endif %}
-          {% if m.n_sessioni %}<a class="fmd-btn fmd-btn-ghost" href="{% url 'anagrafica:formazione_sessioni_list' %}?corso={{ corso.pk }}&amp;stato=NON_ANNULLATE">Tutte le sessioni</a>{% endif %}
+          {% if is_editor %}<a class="fmd-btn fmd-btn-navy" href="{% url 'anagrafica:formazione_sessione_create' %}?corso={{ corso.pk }}">+ Nuova edizione</a>{% endif %}
+          {% if m.n_sessioni %}<a class="fmd-btn fmd-btn-ghost" href="{% url 'anagrafica:formazione_sessioni_list' %}?corso={{ corso.pk }}&amp;stato=NON_ANNULLATE">Tutte le edizioni</a>{% endif %}
         </div>
       </div>
     </div>
     <div class="csf-cont">
       <div class="csf-cell"><small>Slide del corso</small><b>{{ m.n_slide }}</b></div>
       <div class="csf-cell"><small>Domande del test</small><b>{{ m.n_domande }}</b>{% if m.n_invalid %} <span class="fmd-badge fmd-b-amber">{{ m.n_invalid }} da sistemare</span>{% endif %}</div>
-      <div class="csf-cell"><small>Slide e test si caricano una volta</small><span class="fmd-muted" style="font-size:12.5px;">Li usano l'online sempre aperto e le sessioni «Slide + test».</span>
+      <div class="csf-cell"><small>Slide e test si caricano una volta</small><span class="fmd-muted" style="font-size:12.5px;">Li usano l'online sempre aperto e le edizioni «Slide + test».</span>
         {% if is_editor %}<div style="margin-top:6px;"><a class="fmd-btn fmd-btn-ghost fmd-btn-mini" href="{% url 'anagrafica:formazione_corso_elearning' corso.pk %}">{% if m.n_slide %}Modifica slide e test{% else %}Carica slide e test{% endif %}</a></div>{% endif %}</div>
     </div>
   </section>
@@ -163,7 +163,7 @@
     <div style="display:flex;gap:9px;flex-wrap:wrap;">
       <a class="fmd-btn fmd-btn-ghost" href="{% url 'anagrafica:formazione_corso_report_iscritti_csv' corso.pk %}" title="Le persone del corso con lo stato della scheda, % presenza e completamenti idonei; ex dipendenti in fondo (CSV)"><svg class="fmd-ico"><use href="#i-doc"/></svg>Elenco persone del corso (CSV)</a>
       <a class="fmd-btn fmd-btn-ghost" href="{% url 'anagrafica:formazione_corso_attestati_zip' corso.pk %}" title="ZIP con l'attestato dell'ultimo completamento valido di ogni persona"><svg class="fmd-ico"><use href="#i-award"/></svg>Attestati validi (ZIP)</a>
-      <a class="fmd-btn fmd-btn-ghost" href="{% url 'anagrafica:formazione_corso_registri_pdf' corso.pk %}" target="_blank" rel="noopener" title="Foglio firme delle lezioni da oggi in poi delle sessioni pianificate o in corso, pronto da firmare"><svg class="fmd-ico"><use href="#i-doc"/></svg>Fogli firme delle prossime lezioni (PDF)</a>
+      <a class="fmd-btn fmd-btn-ghost" href="{% url 'anagrafica:formazione_corso_registri_pdf' corso.pk %}" target="_blank" rel="noopener" title="Foglio firme delle lezioni da oggi in poi delle edizioni pianificate o in corso, pronto da firmare"><svg class="fmd-ico"><use href="#i-doc"/></svg>Fogli firme delle prossime lezioni (PDF)</a>
       <a class="fmd-btn fmd-btn-ghost" href="{% url 'anagrafica:formazione_scadenzario' %}?corso={{ corso.pk }}{% if not obbligo_catalogo %}&amp;obbligatori=0{% endif %}" title="Scaduti, in scadenza e mai frequentati"><svg class="fmd-ico"><use href="#i-alarm"/></svg>Report conformità</a>
     </div>
   </section>
@@ -337,11 +337,11 @@
 <div class="hr-card fm-section">
   <div class="fm-section-head">
     <div class="fm-section-title">
-      🗓 Sessioni del corso <span class="fm-count">{{ n_sessioni }}</span>
+      🗓 Edizioni del corso <span class="fm-count">{{ n_sessioni }}</span>
     </div>
     {% if is_editor %}
     <a class="hr-btn hr-btn-sm hr-btn-primary"
-       href="{% url 'anagrafica:formazione_sessione_create' %}?corso={{ corso.pk }}">+ Nuova sessione</a>
+       href="{% url 'anagrafica:formazione_sessione_create' %}?corso={{ corso.pk }}">+ Nuova edizione</a>
     {% endif %}
   </div>
   {% if sessioni_list %}
@@ -389,13 +389,13 @@
     </table>
   </div>
   {% if n_sessioni > 100 %}
-  <div class="fm-empty">Mostrate le 100 sessioni più recenti su {{ n_sessioni }} totali.</div>
+  <div class="fm-empty">Mostrate le 100 edizioni più recenti su {{ n_sessioni }} totali.</div>
   {% endif %}
   {% else %}
   <div class="fm-empty">
-    Nessuna sessione registrata per questo corso — e non è un problema:
+    Nessuna edizione registrata per questo corso — e non è un problema:
     un corso può restare a catalogo, oppure essere stato frequentato altrove.
-    In quel caso registra il completamento qui sotto, senza sessione né registro presenze.
+    In quel caso registra il completamento qui sotto, senza edizione né registro presenze.
   </div>
   {% endif %}
 </div>
@@ -417,7 +417,7 @@
           <th data-col="stato" data-col-label="Stato" data-col-type="select"
               data-col-options='[["COMPLETATO","Completato"],["SCADUTO","Scaduto"],["DA_REGISTRARE","Da registrare"],["IN_CORSO","In corso"],["DA_FARE","Da fare"]]'
               data-col-sortable="1" data-col-filterable="1">Stato</th>
-          <th class="num" data-col="sessioni" data-col-label="Sessioni" data-col-type="number" data-col-sortable="1" data-col-filterable="1">Sessioni</th>
+          <th class="num" data-col="sessioni" data-col-label="Edizioni" data-col-type="number" data-col-sortable="1" data-col-filterable="1">Edizioni</th>
           <th class="num" data-col="completati" data-col-label="Completati" data-col-type="number" data-col-sortable="1" data-col-filterable="1" title="Completamenti idonei, rinnovi compresi">Completati</th>
           <th class="nowrap" data-col="ultimo" data-col-label="Ultimo completamento" data-col-type="date" data-col-sortable="1" data-col-filterable="1">Ultimo completamento</th>
           <th data-col="idoneo" data-col-label="Idoneo" data-col-type="bool" data-col-sortable="1" data-col-filterable="1">Idoneo</th>
@@ -450,7 +450,7 @@
             {% if is_editor and d.record_diretto_id %}
               <details style="display:inline-block;">
                 <summary class="hr-btn hr-btn-sm hr-btn-danger" style="list-style:none;cursor:pointer;"
-                         title="Completamento registrato senza sessione: annullalo indicando il motivo (non si cancella)">Annulla compl.</summary>
+                         title="Completamento registrato senza edizione: annullalo indicando il motivo (non si cancella)">Annulla compl.</summary>
                 <form method="post" action="{% url 'anagrafica:formazione_record_annulla' d.record_diretto_id %}"
                       style="display:flex;gap:6px;margin-top:6px;">
                   {% csrf_token %}
@@ -530,11 +530,11 @@
 {% if is_editor and completamento_form %}
 <div class="hr-card fm-section">
   <div class="fm-section-head">
-    <div class="fm-section-title">✅ Registra completamento senza sessione</div>
+    <div class="fm-section-title">✅ Registra completamento senza edizione</div>
     <div class="muted" style="font-size:11px;">
       Per corsi già frequentati presso enti esterni o recuperati dallo storico:
       il record va a libretto e nello scadenzario come gli altri, senza inventare
-      una sessione e un registro presenze mai esistiti.
+      un'edizione e un registro presenze mai esistiti.
     </div>
   </div>
   <form method="post" action="{% url 'anagrafica:formazione_corso_completamento_diretto' corso.pk %}">

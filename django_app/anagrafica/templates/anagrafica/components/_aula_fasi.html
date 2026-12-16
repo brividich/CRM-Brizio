@@ -15,7 +15,7 @@ body.theme-dark .af-step,body.theme-dark .af-body{background:#111c33;border-colo
 body.theme-dark .af-step.on{background:rgba(255,107,0,.12)}
 body.theme-dark .af-t,body.theme-dark .af-body h3{color:#e2e8f0}
 </style>
-{% if aula_fase != "annullata" %}<div class="af" role="list" aria-label="Fasi della sessione">
+{% if aula_fase != "annullata" %}<div class="af" role="list" aria-label="Fasi dell'edizione">
   <div class="af-step{% if aula_fase == 'prima' %} on{% else %} fatto{% endif %}" role="listitem">
     <span class="af-t"><span class="af-n">{% if aula_fase == 'prima' %}1{% else %}✓{% endif %}</span>Prima</span>
     {% if aula_online %}<span class="af-d">{{ n_iscritti }} iscritt{{ n_iscritti|pluralize:"o,i" }} · slide e test da preparare e pubblicare</span>
@@ -46,7 +46,7 @@ body.theme-dark .af-t,body.theme-dark .af-body h3{color:#e2e8f0}
       <a class="hr-btn hr-btn-outline" href="{% url 'anagrafica:formazione_sessione_iscritti' sessione.pk %}">Iscritti</a>
     </div>
   {% elif aula_fase == "prima" %}
-    <div><h3>Prepara la sessione</h3><p>{% if preparazione %}Mancano ancora {% for p in preparazione.mancanti %}{% if p == "giornate" %}le giornate{% else %}gli iscritti{% endif %}{% if not forloop.last %} e {% endif %}{% endfor %}: riprendi da dove eri.{% else %}Iscrivi i partecipanti e genera le giornate; il giorno della lezione qui compaiono presenze e QR d'aula.{% endif %}</p></div>
+    <div><h3>Prepara l'edizione</h3><p>{% if preparazione %}Mancano ancora {% for p in preparazione.mancanti %}{% if p == "giornate" %}le giornate{% else %}gli iscritti{% endif %}{% if not forloop.last %} e {% endif %}{% endfor %}: riprendi da dove eri.{% else %}Iscrivi i partecipanti e genera le giornate; il giorno della lezione qui compaiono presenze e QR d'aula.{% endif %}</p></div>
     <div class="af-az">
       {% if preparazione and is_editor %}<a class="hr-btn hr-btn-primary" href="{% url 'anagrafica:formazione_sessione_prepara' sessione.pk %}">Riprendi la preparazione</a>{% endif %}
       <a class="hr-btn hr-btn-outline" href="{% url 'anagrafica:formazione_sessione_iscritti' sessione.pk %}">Iscritti</a>
@@ -55,7 +55,7 @@ body.theme-dark .af-t,body.theme-dark .af-body h3{color:#e2e8f0}
       <a class="hr-btn hr-btn-ghost" href="{% url 'anagrafica:formazione_sessione_locandina' sessione.pk %}">Locandina</a>{% endif %}
     </div>
   {% elif aula_fase == "durante" %}
-    <div><h3>{% if aula_lezione_oggi %}Giornata {{ aula_lezione_oggi.numero }} · oggi {{ aula_lezione_oggi.ora_inizio|time:"H:i" }}–{{ aula_lezione_oggi.ora_fine|time:"H:i" }}{% else %}Sessione in corso{% endif %}</h3>
+    <div><h3>{% if aula_lezione_oggi %}Giornata {{ aula_lezione_oggi.numero }} · oggi {{ aula_lezione_oggi.ora_inizio|time:"H:i" }}–{{ aula_lezione_oggi.ora_fine|time:"H:i" }}{% else %}Edizione in corso{% endif %}</h3>
       <p>{% if aula_lezione_oggi %}{{ aula_firme_oggi }} di {{ n_iscritti }} hanno firmato l'ingresso{% if aula_test_aperto %} · test aperto{% endif %}{% else %}Oggi non ci sono giornate: le presenze si segnano dalla tabella delle lezioni.{% endif %}</p></div>
     <div class="af-az">
       {% if aula_lezione_oggi %}<a class="hr-btn hr-btn-primary" href="{% url 'anagrafica:formazione_lezione_presenze' sessione.pk aula_lezione_oggi.pk %}">Presenze di oggi</a>{% endif %}
@@ -63,8 +63,8 @@ body.theme-dark .af-t,body.theme-dark .af-body h3{color:#e2e8f0}
       <a class="hr-btn hr-btn-ghost" href="{% url 'anagrafica:formazione_aula_chiudi' sessione.pk %}">Chiudi l'edizione</a>{% endif %}
     </div>
   {% else %}
-    <div><h3>{% if sessione.is_approvata %}Edizione approvata{% elif sessione.stato == "COMPLETATA" %}Edizione chiusa: manca l'approvazione MOD.040{% elif aula_online %}La lezione online è scaduta: chiudi l'edizione{% else %}La sessione è finita: chiudila{% endif %}</h3>
-      <p>{% if sessione.stato == "COMPLETATA" %}{% if sessione.chiusa_il %}Chiusa da {{ sessione.chiusa_da_nome|default:"—" }} il {{ sessione.chiusa_il|date:"d/m/Y" }}. {% endif %}Approvazione e verifica NC qui sotto.{% elif aula_online %}Chi ha superato il test va a libretto, chi non l'ha fatto risulta assente: una conferma chiude la sessione.{% else %}Esiti proposti da presenze e test: una conferma registra completamenti e attestati.{% endif %}</p></div>
+    <div><h3>{% if sessione.is_approvata %}Edizione approvata{% elif sessione.stato == "COMPLETATA" %}Edizione chiusa: manca l'approvazione MOD.040{% elif aula_online %}La lezione online è scaduta: chiudi l'edizione{% else %}L'edizione è finita: chiudila{% endif %}</h3>
+      <p>{% if sessione.stato == "COMPLETATA" %}{% if sessione.chiusa_il %}Chiusa da {{ sessione.chiusa_da_nome|default:"—" }} il {{ sessione.chiusa_il|date:"d/m/Y" }}. {% endif %}Approvazione e verifica NC qui sotto.{% elif aula_online %}Chi ha superato il test va a libretto, chi non l'ha fatto risulta assente: una conferma chiude l'edizione.{% else %}Esiti proposti da presenze e test: una conferma registra completamenti e attestati.{% endif %}</p></div>
     <div class="af-az">
       {% if gestore and not sessione.is_approvata %}<a class="hr-btn {% if sessione.stato == 'COMPLETATA' %}hr-btn-outline{% else %}hr-btn-primary{% endif %}" href="{% url 'anagrafica:formazione_aula_chiudi' sessione.pk %}">{% if sessione.stato == "COMPLETATA" %}Rivedi gli esiti{% else %}Chiudi l'edizione{% endif %}</a>{% endif %}
     </div>

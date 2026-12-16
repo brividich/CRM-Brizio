@@ -93,7 +93,7 @@ def _url_qr(request, sessione) -> str:
 def qr(request, sessione_id: int):
     sessione = get_object_or_404(TrainingSession.objects.select_related("corso"), pk=sessione_id)
     if not _puo(request):
-        messages.error(request, "Non hai i permessi per gestire la sessione.")
+        messages.error(request, "Non hai i permessi per gestire l'edizione.")
         return redirect("anagrafica:formazione_sessione_detail", sessione_id=sessione_id)
     lezione = aula.lezione_di_oggi(sessione)
     presenze = []
@@ -211,13 +211,13 @@ def _oggi():
 def da_chiudere_azione(request):
     torna = reverse("anagrafica:formazione_sessioni_list") + "?da_chiudere=1"
     if not _puo(request):
-        messages.error(request, "Non hai i permessi per chiudere le sessioni.")
+        messages.error(request, "Non hai i permessi per chiudere le edizioni.")
         return redirect(torna)
     ids = [int(x) for x in request.POST.getlist("sel") if str(x).isdigit()]
     azione = request.POST.get("azione")
     sessioni = list(aula.da_chiudere().filter(pk__in=ids))
     if not sessioni:
-        messages.info(request, "Seleziona almeno una sessione.")
+        messages.info(request, "Seleziona almeno un'edizione.")
         return redirect(torna)
     chiuse, parziali, annullate, ritirati, errori = 0, 0, 0, 0, []
     for s in sessioni:
@@ -235,10 +235,10 @@ def da_chiudere_azione(request):
             logger.exception("Chiusura in blocco: sessione %s", s.pk)
             errori.append(f"{s.codice_sessione}: errore imprevisto, aprila e chiudila a mano.")
     if azione == "annulla":
-        messages.success(request, f"{annullate} sessioni annullate." + (
+        messages.success(request, f"{annullate} edizioni annullate." + (
             f" {ritirati} iscrizioni ancora aperte sono passate a «Ritirato»." if ritirati else ""))
     else:
-        messages.success(request, f"{chiuse} sessioni chiuse." + (
+        messages.success(request, f"{chiuse} edizioni chiuse." + (
             f" {parziali} restano aperte perché qualcuno non ha un esito proponibile: aprile e decidi." if parziali else ""))
     for e in errori[:8]:
         messages.warning(request, e)

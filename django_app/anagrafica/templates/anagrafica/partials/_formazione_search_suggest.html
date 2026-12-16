@@ -11,7 +11,7 @@
     </div>
     {% endfor %}
   {% endif %}
-  {% if risultati.sessioni %}<div class="fmd-suggest-cat">Sessioni</div>
+  {% if risultati.sessioni %}<div class="fmd-suggest-cat">Edizioni</div>
     {% for s in risultati.sessioni|slice:":4" %}
     <a class="fmd-suggest-item" href="{% url 'anagrafica:formazione_sessione_detail' s.pk %}">
       <span class="fmd-suggest-ic"><svg class="fmd-ico"><use href="#i-calendar"/></svg></span>
