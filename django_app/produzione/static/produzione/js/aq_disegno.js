@@ -1,6 +1,7 @@
 /* Analisi quote › scheda «Disegno» (ANTEPRIMA): il disegno ballonato del P/N con i ballon colorati dallo stato
-   della quota CMM del programma scelto. Chi gestisce le quote CMM lo prepara: «Dov'è il N?», clic sul punto,
-   l'AI interna rilegge il numero lì (se legge altro chiede conferma). Il disegno si mostra a tutti solo completo.
+   della quota CMM del programma scelto. I ballon li mette il portale da solo (testo del PDF; sulle scansioni due
+   letture uguali dell'AI interna); le quote senza ballon sul disegno rimandano al 3D. Nessun passo manuale: chi
+   gestisce le quote CMM può solo correggere un ballon (Sposta, Togli dal disegno).
    Chiamata da analisi_quote.js: window.AQDisegno(pane, ctx). */
 (function () {
   'use strict';
@@ -27,16 +28,11 @@
     }
     const ricarica = () => { S = null; ridisegna(); };
     const avviso = el('div', { class: 'aqd-anteprima' }, el('b', { text: 'Anteprima' }),
-      el('span', { text: ' Le posizioni dei ballon le mette chi gestisce le quote CMM e l\'AI interna le ricontrolla. Il disegno si vede da tutti solo quando ogni numero CMM è sistemato. In caso di dubbio fa fede il disegno originale.' }));
+      el('span', { text: ' I ballon li mette il portale da solo: dal testo del PDF o, sulle scansioni, dove due letture dell\'AI interna danno lo stesso numero in un punto solo. Le quote che non trovano posto sono elencate sotto il disegno, con il rimando al 3D. In caso di dubbio fa fede il disegno originale.' }));
     if (!S.ok) { pane.replaceChildren(avviso, el('div', { class: 'aq-card' }, el('p', { class: 'aq-vuoto', text: S.error || 'Disegno non disponibile.' }))); return; }
     if (!S.totale) { pane.replaceChildren(avviso, el('div', { class: 'aq-card' }, el('p', { class: 'aq-vuoto', text: 'Le quote CMM di questo P/N non hanno il numero del ballon davanti al nome: non c\'è niente da mettere sul disegno.' }))); return; }
     if (!S.file) { pane.replaceChildren(avviso, el('div', { class: 'aq-card' }, el('p', { class: 'aq-vuoto', text: S.errore || 'Disegno ballonato non trovato.' }), S.puo_preparare ? azioniTesta() : null)); return; }
-    if (!S.pagine.length) {
-      pane.replaceChildren(avviso, el('div', { class: 'aq-card aqd-preparare' },
-        el('h2', {}, 'Disegno da preparare'),
-        el('p', { text: `${S.fatti} di ${S.totale} numeri CMM sono già sul disegno. Lo prepara chi ha il permesso «Gestire le quote CMM»: quando è completo compare qui.` })));
-      return;
-    }
+    if (!S.pagine.length) { pane.replaceChildren(avviso, el('div', { class: 'aq-card' }, el('p', { class: 'aq-vuoto', text: 'Il disegno ballonato non si legge.' }))); return; }
 
     // ── numeri CMM del programma scelto ↔ ballon ──
     const perNumero = new Map();
@@ -46,7 +42,6 @@
       if (!xs.length) return 'altro';
       return xs.map(x => (ctx.statoCpk(x.s) || { c: 'muto' }).c).reduce((a, b) => RANK[b] > RANK[a] ? b : a, 'ok');
     };
-    const daPos = () => S.numeri.filter(r => !r.stato).map(r => r.n);
     const daVerif = S.numeri.filter(r => r.stato === 'verifica').length;
     if (pag >= S.pagine.length) pag = 0;
     const [W, H] = S.pagine[pag];
@@ -54,26 +49,24 @@
 
     // ── ricerca dei ballon sulle scansioni (in background) ──
     const R = S.ricerca || {};
-    const ricerca = !S.puo_preparare || S.tipo !== 'immagine' ? null
-      : R.stato === 'coda' ? `L'AI cercherà i ballon su questa scansione fra poco: le proposte (cerchi arancioni in «Dov'è il N?») arrivano da sole.`
-      : R.stato === 'corso' ? `L'AI sta cercando i ballon: ${R.letti} di ${R.candidati} cerchi letti, proposte per ${R.proposte} numeri finora (sicure: ${R.sicure || 0}).`
-      : R.stato === 'fatta' ? `Ricerca dell'AI del ${R.il}: proposte per ${R.proposte} numeri CMM, sicure per ${R.sicure || 0} (le due letture dell'AI coincidono), le altre incerte (cerchio tratteggiato). Sono solo proposte: il punto lo confermi tu col clic.`
-      : R.stato === 'errore' ? `Ricerca dell'AI ferma: ${R.errore}` : null;
+    const ricerca = S.tipo !== 'immagine' ? null
+      : R.stato === 'coda' ? `Disegno scansionato: l'AI interna leggerà i ballon fra poco, compaiono da soli.`
+      : R.stato === 'corso' ? `L'AI interna sta leggendo i ballon della scansione (${R.letti} di ${R.candidati} cerchi): compaiono da soli alla fine.`
+      : R.stato === 'fatta' ? `Scansione letta dall'AI il ${R.il}: ${S.dall_ai || 0} ballon messi (due letture uguali, numero in un punto solo). Gli altri numeri non si leggono con sicurezza: le loro quote sono sotto, con il 3D.`
+      : R.stato === 'errore' && S.puo_preparare ? `Lettura dell'AI ferma: ${R.errore}` : null;
     if (['coda', 'corso'].includes(R.stato) && !attesa) {
       attesa = setTimeout(() => { attesa = null; if (!piazza && !chiedi && pane.isConnected && pane.offsetParent) { S = null; ridisegna(); } }, 30000);
     }
 
     // ── testata ──
     const testa = el('div', { class: 'aq-card-head aqd-testa' },
-      el('h2', {}, 'Disegno ballonato', el('small', { text: `${S.file} · ${S.fatti} di ${S.totale} numeri CMM sistemati` + (S.completo ? '' : ' · da completare') })),
+      el('h2', {}, 'Disegno ballonato', el('small', { text: `${S.file} · ${S.sul_disegno} di ${S.totale} numeri CMM sul disegno` })),
       S.puo_preparare ? azioniTesta() : null);
 
     function azioniTesta() {
-      const resto = daPos().length;
       return el('div', { class: 'aqd-azioni' },
-        resto ? el('button', { type: 'button', class: 'aq-chip aqd-dapos' + (piazza ? ' is-on' : ''), onclick: () => piazza ? (piazza = null, ridisegna()) : posiziona(daPos()[0]) }, 'Da posizionare ', el('b', { text: String(resto) })) : null,
         daVerif ? el('button', { type: 'button', class: 'aq-chip', title: 'L\'AI non rispondeva quando sono state messe', onclick: () => azione({ azione: 'riverifica' }, j => { msg = `Riverifica: ${j.confermate} confermate, ${j.diverse} con lettura diversa.`; ricarica(); }) }, `Riverifica con l'AI (${daVerif})`) : null,
-        S.tipo === 'immagine' && S.ai && !['coda', 'corso'].includes((S.ricerca || {}).stato) ? el('button', { type: 'button', class: 'aq-chip', title: 'Rifà da capo la ricerca dei ballon sulla scansione (in background, qualche minuto per foglio)', onclick: () => azione({ azione: 'cerca' }, () => { msg = 'Ricerca dei ballon accodata: le proposte arrivano da sole.'; ricarica(); }) }, `Cerca i ballon con l'AI`) : null,
+        S.tipo === 'immagine' && S.ai && !['coda', 'corso'].includes((S.ricerca || {}).stato) ? el('button', { type: 'button', class: 'aq-chip', title: 'Rifà da capo la ricerca dei ballon sulla scansione (in background, qualche minuto per foglio)', onclick: () => azione({ azione: 'cerca' }, () => { msg = 'Lettura dei ballon accodata: compaiono da soli.'; ricarica(); }) }, `Rileggi i ballon con l'AI`) : null,
         el('button', { type: 'button', class: 'aq-chip', title: 'Cerca di nuovo il file nella cartella dei disegni e rilegge i numeri scritti come testo', onclick: () => azione({ azione: 'rileggi' }, j => { msg = j.errore || 'Disegno riletto.'; ricarica(); }) }, 'Rileggi il disegno'));
     }
 
@@ -88,16 +81,13 @@
         .then(r => r.json()).then(j => { if (piazza !== n) return; prop = j.proposte || []; const qui = prop.filter(c => c[0] === pag); if (!qui.length && prop.length) { pag = prop[0][0]; vb = null; } ridisegna(); });
       ridisegna();
     }
-    function prossimo(n) {
-      const r = daPos().filter(m => m !== n); const dopo = r.find(m => parseInt(m, 10) > parseInt(n, 10)) || r[0];
-      if (dopo) posiziona(dopo); else { piazza = null; prop = null; msg = 'Tutti i numeri CMM sono sistemati.'; }
-    }
+    function prossimo() { piazza = null; prop = null; }
     function metti(n, p, x, y, conferma) {
       msg = 'Controllo con l\'AI…'; ridisegna();
       azione({ azione: 'metti', numero: n, pagina: p, x, y, conferma: !!conferma }, j => {
         if (j.esito === 'chiedi') { chiedi = { n, p, x, y, lettura: j.lettura_ai, img: j.ritaglio }; msg = ''; ridisegna(); return; }
         chiedi = null;
-        msg = j.esito === 'verifica' ? `Il ${n} è messo ma l'AI non risponde: resta da verificare.` : `Il ${n} è messo (l'AI legge «${j.lettura_ai}»).`;
+        msg = j.esito === 'verifica' ? `Il ${n} è spostato ma l'AI non risponde: resta da verificare.` : `Il ${n} è spostato (l'AI legge «${j.lettura_ai}»).`;
         const r = S.numeri.find(z => z.n === n); if (r) r.stato = j.esito;
         prossimo(n); S = null; ridisegna();
       });
@@ -158,15 +148,13 @@
         el('button', { type: 'button', class: 'prod-btn', text: `Sì, è il ${chiedi.n}`, onclick: () => { const c = chiedi; chiedi = null; metti(c.n, c.p, c.x, c.y, true); } }),
         el('button', { type: 'button', class: 'aq-chip', text: 'No, riprovo', onclick: () => { chiedi = null; ridisegna(); } }));
     } else if (piazza) {
-      const resto = daPos(), qui = prop ? prop.filter(c => c[0] === pag) : [], nq = qui.length, ni = qui.filter(c => c[3] === 0).length;
+      const qui = prop ? prop.filter(c => c[0] === pag) : [], nq = qui.length, ni = qui.filter(c => c[3] === 0).length;
       fascia = el('div', { class: 'aqd-piazza' },
-        el('b', { text: `Dov'è il ${piazza}?` }),
+        el('b', { text: `Correggi il ${piazza}: dov'è?` }),
         el('span', { text: nq ? (ni ? `Clic sul cerchio arancione giusto, oppure sul punto del disegno. ${ni === nq ? (nq === 1 ? 'Il cerchio è tratteggiato' : 'I cerchi sono tratteggiati') : `${ni} cerchi su ${nq} sono tratteggiati`}: lettura incerta dell'AI, controlla il numero.` : 'Clic sul cerchio arancione giusto, oppure sul punto del disegno.') : 'Clic sul punto del disegno dove si trova (rotella = zoom, trascina = sposta).' }),
         el('span', { class: 'aqd-sp' }),
-        el('small', { text: `${resto.indexOf(piazza) + 1} di ${resto.length}` }),
-        el('button', { type: 'button', class: 'aq-chip', text: 'Salta', onclick: () => { const i = resto.indexOf(piazza); posiziona(resto[(i + 1) % resto.length]); } }),
         el('button', { type: 'button', class: 'aq-chip', text: 'Non è sul disegno', title: 'La quota non ha un ballon in questo disegno', onclick: () => { const n = piazza; azione({ azione: 'assente', numero: n }, () => { msg = `Il ${n} è segnato «non è sul disegno».`; prossimo(n); S = null; ridisegna(); }); } }),
-        el('button', { type: 'button', class: 'aq-chip', text: 'Fine', onclick: () => { piazza = null; prop = null; ridisegna(); } }));
+        el('button', { type: 'button', class: 'aq-chip', text: 'Annulla', onclick: () => { piazza = null; prop = null; ridisegna(); } }));
     }
 
     // ── ballon scelto ──
@@ -174,7 +162,7 @@
     if (sel && !piazza) {
       const r = S.numeri.find(z => z.n === sel), xs = perNumero.get(sel) || [];
       scheda = el('div', { class: 'aq-card aqd-scheda' },
-        el('div', { class: 'aq-card-head' }, el('h2', {}, `Ballon ${sel}`, el('small', { text: `${r.fonte === 'pdf' ? 'Letto dal testo del PDF' : 'Messo da ' + r.da} il ${r.il}` + (r.lettura_ai ? ` · l'AI legge «${r.lettura_ai}»` : '') })),
+        el('div', { class: 'aq-card-head' }, el('h2', {}, `Ballon ${sel}`, el('small', { text: `${r.fonte === 'pdf' ? 'Letto dal testo del PDF' : r.fonte === 'ai' ? 'Letto dall\'AI (due letture uguali)' : 'Corretto da ' + r.da} il ${r.il}` + (r.lettura_ai ? ` · l'AI legge «${r.lettura_ai}»` : '') })),
           el('button', { type: 'button', class: 'aq-x', title: 'Chiudi', onclick: () => { sel = null; ridisegna(); } }, '✕')),
         r.diversa ? el('p', { class: 'aqd-attenzione', text: `L'AI leggeva «${r.lettura_ai}»: la posizione è stata confermata a mano.` }) : null,
         r.stato === 'verifica' ? el('p', { class: 'aqd-attenzione', text: 'Da verificare: l\'AI non rispondeva quando è stato messo.' }) : null,
@@ -186,10 +174,14 @@
           el('button', { type: 'button', class: 'aq-chip', text: 'Togli dal disegno', onclick: () => { const n = sel; sel = null; azione({ azione: 'togli', numero: n }, () => { msg = `Il ${n} è tolto dal disegno.`; ricarica(); }); } })) : null);
     }
 
-    // ── riepilogo dei numeri (per chi prepara) ──
-    const riep = S.puo_preparare ? el('details', { class: 'aqd-numeri', open: S.completo ? null : true }, el('summary', { class: 'aqd-et', text: `Numeri CMM (${S.fatti} di ${S.totale} sistemati)` }),
-      S.numeri.map(r => el('button', { type: 'button', class: 'aqd-n is-' + (r.stato || 'manca'), title: r.stato === 'assente' ? 'Non è sul disegno' : r.stato === 'verifica' ? 'Da verificare' : r.stato ? 'Sul disegno' : 'Da posizionare',
-        onclick: () => { if (!r.stato || r.stato === 'assente') { posiziona(r.n); return; } piazza = null; sel = r.n; pag = r.pos[0]; vb = null; ridisegna(); } }, r.n))) : null;
+    // ── quote senza ballon sul disegno: si vedono sul 3D ──
+    const senza = S.numeri.filter(r => !r.pos);
+    const riep = senza.length ? el('details', { class: 'aqd-numeri' },
+      el('summary', { class: 'aqd-et', text: `Non sul disegno (${senza.length} ${senza.length === 1 ? "numero CMM" : "numeri CMM"}): apri la quota sul 3D` }),
+      senza.map(r => { const xs = perNumero.get(r.n) || [];
+        return el('button', { type: 'button', class: 'aqd-n is-manca', disabled: xs.length ? null : true,
+          title: xs.length ? `${xs.map(x => x.q.nome).join(' · ')} — apre sul 3D` : `Quote in un altro programma del P/N (${r.quote.join(', ')})`,
+          onclick: () => ctx.vedi3d && xs.length && ctx.vedi3d(xs[0].q.id) }, r.n); })) : null;
     const leg = el('div', { class: 'aq-legenda' }, ...Object.keys(COL).map(k => el('span', {}, el('i', { class: 'aqd-pal', style: `border-color:${COL[k]};background:${COL[k]}44` }), ETI[k])),
       el('span', { text: 'Colori dal programma scelto in alto. Rotella = zoom, trascina = sposta.' }));
 

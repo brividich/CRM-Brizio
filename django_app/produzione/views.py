@@ -1039,11 +1039,7 @@ def api_disegno(request):
     if numero:
         return JsonResponse({"ok": True, "proposte": db.proposte(d, numero) if puo else []})
     st = db.stato(pn)
-    st["puo_preparare"] = puo
-    if not st["completo"] and not puo:
-        st["pagine"] = []
-        for r in st["numeri"]:
-            r["pos"] = None
+    st["puo_preparare"] = puo          # può correggere un ballon (spostarlo o toglierlo); nessun passo obbligato
     return JsonResponse(st)
 
 
@@ -1066,8 +1062,6 @@ def api_disegno_pagina(request):
         return _json_err("Pagina non valida.")
     if not d.percorso or not 0 <= pagina < len(d.pagine):
         return _json_err("Pagina non trovata.", 404)
-    if not request_has_permission_code(request, PERM_QUOTE) and not db.stato(pn)["completo"]:
-        return _json_err("Il disegno è ancora da preparare.", 403)
     try:
         png = db.immagine_pagina(d, pagina)
     except Exception as exc:

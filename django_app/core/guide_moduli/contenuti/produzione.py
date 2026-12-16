@@ -106,13 +106,10 @@ GUIDA = {
                       "«Colori: differenza fra due pezzi» (A → B) e «un OP contro gli altri» mostrano cosa è cambiato; "
                       "«Segnala anomalia» nella scheda dell'elemento apre la segnalazione con le quote già scelte."),
                 ("p", "Scheda «Disegno» (anteprima): il disegno ballonato del P/N con un cerchio sui numeri delle quote CMM, "
-                      "colorato dallo stato della quota nel programma scelto; clic = le quote con quel numero. I numeri scritti "
-                      "come testo in un cerchio del PDF si mettono da soli; gli altri li mette chi gestisce le quote CMM "
-                      "(«Da posizionare» → «Dov'è il N?» → clic) e l'AI interna rilegge il numero nel punto: se legge altro "
-                      "chiede conferma sul ritaglio, se non risponde resta «da verificare». Gli altri vedono il disegno solo "
-                      "quando ogni numero è sistemato o segnato «non è sul disegno». Sulle scansioni l'AI cerca i ballon in "
-                      "background, legge ogni cerchio due volte e propone i punti in arancione (pieno = le due letture coincidono, "
-                      "tratteggiato = incerto); il clic resta della persona."),
+                      "colorato dallo stato della quota nel programma scelto; clic = le quote con quel numero. I ballon li mette "
+                      "il portale da solo: testo del PDF dentro un cerchio, oppure sulle scansioni due letture uguali dell'AI "
+                      "interna con il numero in un punto solo. I numeri non trovati sono in «Non sul disegno» e aprono la "
+                      "quota sul 3D. Chi gestisce le quote CMM può solo correggere («Sposta», «Togli dal disegno»)."),
                 ("p", "Filtri anche per misure (ultima per S/N o tutte), report scelti a mano ed esclusi. Quote in deriva "
                       "(retta sugli ultimi 20 pezzi, stima dei pezzi al limite), segnali di controllo (oltre 3σ, 9 dallo stesso "
                       "lato, 6 in salita/discesa), eventi (cambio revisione, note), bandierine delle anomalie, quote unite fra "
@@ -203,12 +200,11 @@ GUIDA = {
                      "programma non cambia: chi gestisce le quote CMM può premere «Riprova» o «Ricalcola»."],
         },
         {
-            "sintomo": "La scheda «Disegno» dice «Disegno da preparare» o «non c'è un disegno ballonato»",
-            "perche": "non tutti i numeri delle quote CMM sono sul disegno (li mette chi ha il permesso «Gestire le quote "
-                      "CMM»), oppure nella cartella del P/N fra i disegni non c'è un PDF in una sottocartella con BALLON nel "
-                      "nome, oppure l'utente del portale non legge la cartella dei disegni.",
-            "fare": ["Chi gestisce le quote CMM: scheda «Disegno» › «Da posizionare» e completa i numeri.",
-                     "Scansione con «Ricerca dell'AI ferma»: controlla il server AI (o che sul server sia installato OpenCV) e premi «Cerca i ballon con l'AI».",
+            "sintomo": "La scheda «Disegno» dice «non c'è un disegno ballonato» o molti numeri sono in «Non sul disegno»",
+            "perche": "nella cartella del P/N fra i disegni non c'è un PDF in una sottocartella con BALLON nel nome, oppure "
+                      "l'utente del portale non legge la cartella dei disegni; sulle scansioni l'AI mette solo i numeri che "
+                      "legge con sicurezza (due letture uguali, in un punto solo): gli altri restano sul 3D.",
+            "fare": ["Scansione con «Lettura dell'AI ferma»: controlla il server AI (o che sul server sia installato OpenCV) e premi «Rileggi i ballon con l'AI».",
                      "Metti il ballonato in <P/N>\\BALLONATI e premi «Rileggi il disegno».",
                      "Un numero rimasto «da verificare»: «Riverifica con l'AI» quando il server AI risponde."],
         },

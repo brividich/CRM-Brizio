@@ -383,6 +383,7 @@ class PosizioneBallon(models.Model):
     class Fonte(models.TextChoices):
         PDF = "pdf", "Testo del PDF dentro un cerchio"
         MANO = "mano", "Messa a mano"
+        AI = "ai", "Letto dall'AI (due letture uguali)"
 
     class Stato(models.TextChoices):
         VALIDA = "valida", "Valida"

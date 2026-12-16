@@ -491,6 +491,54 @@ def _proposte_candidato(doc, c) -> list[list]:
     return [[int(p), x, y, a, 0], [int(p), x, y, b, 0]]
 
 
+VICINO_PT = 8.0                 # due letture più vicine di così sono lo stesso punto
+
+
+def automatiche(proposte: list, numeri) -> dict[str, list]:
+    """Le proposte della ricerca che il portale mette da solo: ``{numero: [pagina, x, y]}``. Solo numeri CMM, solo
+    letture sicure (due letture uguali), il numero in un punto solo del disegno, nessuna altra lettura dello stesso
+    numero altrove (nemmeno incerta) e nessuna lettura sicura di un altro numero nello stesso punto."""
+    import math
+
+    vicini = lambda a, b: a[0] == b[0] and math.hypot(a[1] - b[1], a[2] - b[2]) < VICINO_PT
+    out = {}
+    for n in numeri:
+        dove = [p for p in proposte if p[3] == n]
+        sicure = [p for p in dove if len(p) > 4 and p[4]]
+        if not sicure:
+            continue
+        luogo = sicure[0]
+        if any(not vicini(p, luogo) for p in dove):
+            continue
+        if any(p[3] != n and len(p) > 4 and p[4] and vicini(p, luogo) for p in proposte):
+            continue
+        out[n] = [int(luogo[0]), luogo[1], luogo[2]]
+    return out
+
+
+def metti_automatiche(d) -> int:
+    """Mette sul disegno le posizioni lette dall'AI (``automatiche``) e toglie quelle messe dall'AI in una ricerca di
+    prima. Le posizioni messe o tolte da una persona restano: la correzione vince sulla lettura."""
+    from .models import PosizioneBallon
+
+    with transaction.atomic():
+        PosizioneBallon.objects.filter(disegno=d, attiva=True, fonte=PosizioneBallon.Fonte.AI).update(attiva=False, tolta_il=timezone.now())
+        gia = set(PosizioneBallon.objects.filter(disegno=d, attiva=True).values_list("numero", flat=True))
+        corretti = PosizioneBallon.objects.filter(disegno=d, attiva=False, tolta_da__isnull=False, fonte=PosizioneBallon.Fonte.AI)
+        if d.modificato_il:             # solo le correzioni su questa revisione del disegno
+            corretti = corretti.filter(tolta_il__gte=d.modificato_il)
+        corretti = set(corretti.values_list("numero", flat=True))
+        messe = 0
+        for n, (p, x, y) in automatiche(d.ricerca_proposte or [], set(numeri_cmm(d.pn))).items():
+            if n in gia or n in corretti:
+                continue
+            r = next((c[3] for c in d.ricerca_candidati if c[0] == p and abs(c[1] - x) < 0.5 and abs(c[2] - y) < 0.5), 8)
+            PosizioneBallon.objects.create(disegno=d, numero=n, pagina=p, x=x, y=y, raggio=r, lettura_ai=n,
+                                           fonte=PosizioneBallon.Fonte.AI)
+            messe += 1
+    return messe
+
+
 def accoda_ricerca(d, subito: bool = False) -> bool:
     """Accoda la ricerca dei ballon di una scansione (una volta sola per file); ``False`` se non serve o è in corso."""
     from django_q.tasks import async_task
@@ -550,6 +598,8 @@ def cerca_passo(pn: str, secondi: int = SECONDI_PASSO) -> dict:
             if d.ricerca_letti >= len(cand):
                 d.ricerca_stato, d.ricerca_il = "fatta", timezone.now()
         d.save(update_fields=["ricerca_stato", "ricerca_errore", "ricerca_letti", "ricerca_proposte", "ricerca_il"])
+        if d.ricerca_stato == "fatta":
+            metti_automatiche(d)
     finally:
         cache.delete(_BLOCCO_RICERCA.format(pn))
     if d.ricerca_stato == "corso":
@@ -602,7 +652,8 @@ def stato(pn: str) -> dict:
             "pos": [p.pagina, p.x, p.y, p.raggio] if p and p.stato != PosizioneBallon.Stato.NON_SUL_DISEGNO else None,
             "stato": p.stato if p else "", "fonte": p.fonte if p else "",
             "lettura_ai": p.lettura_ai if p else "", "diversa": bool(p and p.confermata_diversa),
-            "da": (p.creata_da.get_full_name() or p.creata_da.get_username()) if p and p.creata_da else ("lettura del PDF" if p else ""),
+            "da": (p.creata_da.get_full_name() or p.creata_da.get_username()) if p and p.creata_da
+            else ("lettura dell'AI" if p and p.fonte == PosizioneBallon.Fonte.AI else "lettura del PDF" if p else ""),
             "il": timezone.localtime(p.creata_il).strftime("%d/%m/%Y %H:%M") if p else "",
         })
     return {
@@ -611,6 +662,8 @@ def stato(pn: str) -> dict:
         "errore": d.errore if d else "", "pagine": d.pagine if d and d.percorso else [],
         "letto_il": timezone.localtime(d.letto_il).strftime("%d/%m/%Y %H:%M") if d and d.letto_il else "",
         "numeri": righe, "fatti": fatti, "totale": len(righe), "completo": bool(righe) and fatti == len(righe),
+        "sul_disegno": sum(1 for r in righe if r["pos"]),
+        "dall_ai": sum(1 for r in righe if r["pos"] and r["fonte"] == PosizioneBallon.Fonte.AI),
         "ai": bool(modello_ai() and getattr(settings, "OLLAMA_BASE_URL", "")),
         "ricerca": {
             "stato": d.ricerca_stato if d else "", "letti": d.ricerca_letti if d else 0,
