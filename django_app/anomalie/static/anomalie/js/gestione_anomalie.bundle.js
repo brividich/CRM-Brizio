@@ -3690,7 +3690,7 @@ function GestioneAnomalie() {
       setIncModal(null);
       flash({
         ok: true,
-        text: diSerie ? "Il ruolo torna a chi lo ha di serie" : `Incaricato cambiato${d.mail ? " · mail inviata" : ""}${d.senza_email ? " · nessuna email in anagrafica" : ""}`
+        text: diSerie ? "Il ruolo torna a chi lo ha di serie" : `Incaricato cambiato${d.mail ? " · mail inviata" : ""}${d.mail_in_coda ? ` · mail tra ${d.mail_minuti} minuti, una sola con le altre affidate dell'OP` : ""}${d.senza_email ? " · nessuna email in anagrafica" : ""}`
       }, 6000);
       loadOrdini();
     } catch (e) {

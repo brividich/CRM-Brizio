@@ -2252,7 +2252,7 @@
             puo_cambiare_incaricato: d.puo_cambiare_incaricato !== false });
           setIncModal(null);
           flash({ ok: true, text: diSerie ? "Il ruolo torna a chi lo ha di serie"
-            : `Incaricato cambiato${d.mail ? " · mail inviata" : ""}${d.senza_email ? " · nessuna email in anagrafica" : ""}` }, 6000);
+            : `Incaricato cambiato${d.mail ? " · mail inviata" : ""}${d.mail_in_coda ? ` · mail tra ${d.mail_minuti} minuti, una sola con le altre affidate dell'OP` : ""}${d.senza_email ? " · nessuna email in anagrafica" : ""}` }, 6000);
           loadOrdini();
         } catch (e) {
           setIncModal((m) => (m ? { ...m, busy: false, err: e.message } : m));

@@ -195,4 +195,5 @@ from .quality_models import (  # noqa: E402,F401
     AnomaliaDescrizione,
     AnomaliaDescrizioneAllegato,
     AnomaliaTipoDifetto,
+    AnomaliaAffidataInAttesa,
 )

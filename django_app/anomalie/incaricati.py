@@ -498,14 +498,24 @@ def avvisa_op(*, op_id: str, persona_id: int, chi: str, nota: str = "", righe: l
     return esito
 
 
+# Le anomalie affidate alla stessa persona sullo stesso OP partono in una mail sola
+# quando passano questi minuti senza nuove affidate (controllo ogni minuto nel task
+# ``anomalie_pending_notifications``).
+MINUTI_ATTESA_MAIL = 10
+# Oltre questi invii falliti la riga si abbandona (resta nel registro con l'errore).
+MAX_TENTATIVI_MAIL = 5
+
+
 def avvisa(*, anomalia_id: int, op_id: str, ruolo: str, persona_id: int, chi: str, nota: str = "",
-           seriale: str = "", descrizione: str = "") -> dict:
-    """Notifica in-app e mail al nuovo incaricato. Mai bloccante."""
+           seriale: str = "", descrizione: str = "", verifica_incarico: bool = True) -> dict:
+    """Notifica in-app subito al nuovo incaricato; la mail va in coda e parte unica
+    per persona e OP dopo ``MINUTI_ATTESA_MAIL`` minuti senza nuove affidate. Mai bloccante."""
 
-    from .automazioni_service import _render_mail, _send, contatto_operatore, op_portal_link, op_url
+    from .automazioni_service import contatto_operatore, op_url
     from .codice import codice_anomalia
+    from .quality_models import AnomaliaAffidataInAttesa
 
-    esito = {"mail": False, "email": ""}
+    esito = {"mail": False, "email": "", "mail_in_coda": False, "minuti": MINUTI_ATTESA_MAIL}
     codice = codice_anomalia(anomalia_id) or "—"
     try:
         _invia_notifica(
@@ -515,24 +525,118 @@ def avvisa(*, anomalia_id: int, op_id: str, ruolo: str, persona_id: int, chi: st
         )
     except Exception:
         logger.warning("incaricato: notifica non creata id=%s", anomalia_id, exc_info=True)
-    email, nome = contatto_operatore(persona_id)
+    email, _nome = contatto_operatore(persona_id)
     esito["email"] = email
     if not email:
         return esito
+    # Una riga per anomalia e persona: riaffidarla prima dell'invio aggiorna la riga.
+    AnomaliaAffidataInAttesa.objects.filter(
+        anomalia_id=int(anomalia_id), legacy_user_id=int(persona_id), inviato_il__isnull=True,
+    ).delete()
+    AnomaliaAffidataInAttesa.objects.create(
+        legacy_user_id=int(persona_id), op_key=op_key(op_id), op_id=str(op_id or "")[:200],
+        anomalia_id=int(anomalia_id), ruolo=str(ruolo or "")[:16], seriale=str(seriale or "")[:200],
+        descrizione=str(descrizione or "")[:500], nota=str(nota or "")[:500], da=str(chi or "")[:200],
+        verifica_incarico=bool(verifica_incarico),
+    )
+    esito["mail_in_coda"] = True
+    return esito
+
+
+def _ancora_sua(riga) -> bool:
+    """L'anomalia è ancora affidata a quella persona (non riaffidata né tornata di serie)."""
+    from .quality_models import AnomaliaIncaricato
+
+    if not riga.verifica_incarico:
+        return True
+    return AnomaliaIncaricato.objects.filter(
+        anomalia_id=riga.anomalia_id, ruolo=riga.ruolo, legacy_user_id=riga.legacy_user_id,
+    ).exists()
+
+
+def _mail_affidate(persona_id: int, op_id: str, righe: list) -> bool:
+    from .automazioni_service import _render_mail, _send, contatto_operatore, op_portal_link
+    from .codice import codice_anomalia
+
+    email, nome = contatto_operatore(persona_id)
+    if not email:
+        return True  # niente indirizzo: non c'è niente da ritentare
     link = op_portal_link(op_id)
-    subject = f"[Novicrom Hub] OP {op_id} — {codice} affidata a te"
-    lines = [f"{chi} ti ha affidato l'anomalia {codice} dell'OP {op_id}: ora è in carico a te.", "",
-             f"  • S/N {seriale or '—'} · {(descrizione or '—')[:160]}"]
-    if nota:
-        lines.append(f"  Nota: {nota[:300]}")
+    n = len(righe)
+    chi = sorted({r.da for r in righe if r.da})
+    da = " e ".join(chi) if len(chi) <= 2 else f"{', '.join(chi[:-1])} e {chi[-1]}"
+    da = da or "Qualcuno"
+    rows = [[codice_anomalia(r.anomalia_id) or "—", r.seriale or "—", (r.descrizione or "—")[:160], r.nota or "—"]
+            for r in righe]
+    if n == 1:
+        subject = f"[Novicrom Hub] OP {op_id} — {rows[0][0]} affidata a te"
+        title = f"{rows[0][0]} ora è in carico a te"
+        cosa = "ti ha affidato questa anomalia"
+    else:
+        subject = f"[Novicrom Hub] OP {op_id} — {n} anomalie affidate a te"
+        title = f"{n} anomalie dell'OP {op_id} ora sono in carico a te"
+        cosa = f"ti {'hanno' if len(chi) > 1 else 'ha'} affidato {n} anomalie"
+    lines = [f"{da} {cosa} dell'OP {op_id}: ora {'è' if n == 1 else 'sono'} in carico a te.", ""]
+    for c, sn, d, nota in rows:
+        lines.append(f"  • {c} · S/N {sn} · {d}")
+        if nota != "—":
+            lines.append(f"    Nota: {nota[:300]}")
     if link:
         lines += ["", f"Gestione anomalie: {link}"]
     html = _render_mail(
-        badge="Anomalia affidata a te", eyebrow=f"OP {op_id}", title=f"{codice} ora è in carico a te",
-        intro=f"{'Buongiorno ' + nome + ', ' if nome else ''}{chi} ti ha affidato questa anomalia: ora è in carico a te.",
-        columns=["ID", "S/N", "Anomalia", "Nota"], rows=[[codice, seriale or "—", (descrizione or "—")[:160], nota or "—"]],
+        badge="Anomalia affidata a te" if n == 1 else "Anomalie affidate a te", eyebrow=f"OP {op_id}", title=title,
+        intro=f"{'Buongiorno ' + nome + ', ' if nome else ''}{da} {cosa}: ora {'è' if n == 1 else 'sono'} in carico a te.",
+        columns=["ID", "S/N", "Anomalia", "Nota"], rows=rows,
         cta_url=link, cta_label="Apri in Gestione anomalie",
     )
-    esito["mail"] = bool(_send(kind="anomalia_incaricato", subject=subject, lines=lines, html=html, to=[email],
-                               op_id=op_id, context={"anomalia_id": anomalia_id, "ruolo": ruolo, "da": chi}))
-    return esito
+    return bool(_send(kind="anomalia_incaricato", subject=subject, lines=lines, html=html, to=[email],
+                      op_id=op_id, context={"anomalie_id": [r.anomalia_id for r in righe], "da": chi}))
+
+
+def invia_affidate_in_attesa(*, minuti: int = MINUTI_ATTESA_MAIL, now=None) -> dict:
+    """Manda una mail per persona e OP con le anomalie affidate e ferme da ``minuti``
+    (contati dall'ultima affidata del gruppo). Salta quelle nel frattempo riaffidate
+    o tornate di serie."""
+
+    from datetime import timedelta
+
+    from .quality_models import AnomaliaAffidataInAttesa
+
+    now = now or timezone.now()
+    out = {"inviate": 0, "anomalie": 0, "fallite": 0, "abbandonate": 0, "saltate": 0}
+    gruppi: dict[tuple[int, str], list] = {}
+    for r in AnomaliaAffidataInAttesa.objects.filter(inviato_il__isnull=True).order_by("creato_il", "id"):
+        gruppi.setdefault((r.legacy_user_id, r.op_key), []).append(r)
+    limite = now - timedelta(minutes=int(minuti))
+    for (persona_id, _k), righe in gruppi.items():
+        if max(r.creato_il for r in righe) > limite:
+            continue  # ancora affidate in arrivo: si aspetta
+        valide = [r for r in righe if _ancora_sua(r)]
+        superate = [r.id for r in righe if r not in valide]
+        if superate:
+            AnomaliaAffidataInAttesa.objects.filter(id__in=superate).update(inviato_il=now, errore="non più sua")
+            out["saltate"] += len(superate)
+        if not valide:
+            continue
+        try:
+            ok = _mail_affidate(persona_id, valide[-1].op_id, valide)
+            errore = "" if ok else "invio non riuscito"
+        except Exception as exc:
+            logger.warning("affidate in attesa: mail non inviata persona=%s", persona_id, exc_info=True)
+            ok, errore = False, str(exc)[:500]
+        ids = [r.id for r in valide]
+        if ok:
+            AnomaliaAffidataInAttesa.objects.filter(id__in=ids).update(inviato_il=now)
+            out["inviate"] += 1
+            out["anomalie"] += len(ids)
+            continue
+        tentativi = max(r.tentativi for r in valide) + 1
+        if tentativi >= MAX_TENTATIVI_MAIL:
+            AnomaliaAffidataInAttesa.objects.filter(id__in=ids).update(
+                tentativi=tentativi, errore=errore, inviato_il=now)
+            out["abbandonate"] += 1
+            logger.error("affidate in attesa: abbandonata dopo %s tentativi persona=%s", tentativi, persona_id)
+        else:
+            AnomaliaAffidataInAttesa.objects.filter(id__in=ids).update(tentativi=tentativi, errore=errore)
+            out["fallite"] += 1
+    return out
