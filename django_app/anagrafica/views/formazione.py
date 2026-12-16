@@ -2300,10 +2300,14 @@ def formazione_corso_req_rule_delete(request, corso_id: int, rule_id: int):
 @login_required
 @require_POST
 def formazione_corso_assegna(request, corso_id: int):
-    """Assegna in blocco dei dipendenti al corso (TrainingAssignment, stato ASSEGNATO).
+    """«Iscrivi al corso» (iscrizione unica con canale, 16/12/2026).
 
-    Primo anello del ciclo corso→sessione: chi è assegnato al corso viene poi proposto
-    in cima ai candidati delle sue edizioni. Idempotente (unique_together corso×dip)."""
+    - ``canale=edizione``: le persone vanno in un'edizione (aula, ente esterno, diretta): si
+      apre la scelta fra le edizioni in programma o una nuova, già con loro preselezionati
+      (stesso percorso dei rinnovi dallo scadenzario);
+    - altrimenti assegnazione (TrainingAssignment, stato ASSEGNATO): per un corso online è
+      l'edizione online sempre aperta («I miei corsi online»), per gli altri resta proposta
+      in cima ai candidati delle prossime edizioni. Idempotente (corso×dip×ciclo)."""
     if not _helpers._can_edit_formazione(request):
         messages.error(request, "Non hai i permessi per assegnare corsi.")
         return redirect("anagrafica:formazione_corso_detail", corso_id=corso_id)
@@ -2326,6 +2330,17 @@ def formazione_corso_assegna(request, corso_id: int):
     from ..services.formazione_completamento import ids_in_regola
     in_regola = ids_in_regola(corso, ids)
     ids = [lid for lid in ids if lid not in in_regola]
+    gia = f" {len(in_regola)} già in regola, non iscritt{'o' if len(in_regola) == 1 else 'i'}." if in_regola else ""
+    if request.POST.get("canale") == "edizione":
+        if not ids:
+            messages.info(request, gia.strip() or "Nessun dipendente da iscrivere.")
+            return redirect("anagrafica:formazione_corso_detail", corso_id=corso_id)
+        back = reverse("anagrafica:formazione_corso_detail", args=[corso.pk])
+        request.session["rinnovo_preselect"] = {"corso": corso.pk, "ids": ids, "back": back}
+        n = len(ids)
+        messages.info(request, f"{n} dipendent{'e' if n == 1 else 'i'} da iscrivere: scegli un'edizione già "
+                               f"pianificata oppure compila la nuova edizione.{gia}")
+        return redirect(f"{reverse('anagrafica:formazione_sessione_create')}?corso={corso.pk}&rinnovo=1")
     n_new = 0
     for lid in ids:
         _, created = TrainingAssignment.objects.get_or_create(
@@ -2338,7 +2353,6 @@ def formazione_corso_assegna(request, corso_id: int):
         )
         if created:
             n_new += 1
-    gia = f" {len(in_regola)} già in regola, non assegnati." if in_regola else ""
     if n_new:
         messages.success(request, f"{n_new} dipendenti assegnati al corso.{gia}")
     elif in_regola and not ids:

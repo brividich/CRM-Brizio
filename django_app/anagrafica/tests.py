@@ -2517,6 +2517,19 @@ class FormazioneFlussoTests(TestCase):
             TrainingAssignment.objects.filter(corso=corso, legacy_anagrafica_id=711).count(), 1
         )
 
+    def test_corso_iscrivi_canale_edizione_apre_la_scelta_con_preselezione(self):
+        from .models_formazione import TrainingAssignment
+        piano = self._piano()
+        corso = self._corso(piano, "CE", "Corso iscrivi")
+        resp = self.client.post(
+            reverse("anagrafica:formazione_corso_assegna", args=[corso.pk]),
+            {"dipendenti_selezionati": ["711", "712"], "canale": "edizione"},
+        )
+        self.assertEqual(resp.status_code, 302)
+        self.assertIn(f"corso={corso.pk}&rinnovo=1", resp["Location"])
+        self.assertEqual(self.client.session["rinnovo_preselect"]["ids"], [711, 712])
+        self.assertFalse(TrainingAssignment.objects.filter(corso=corso).exists())
+
     # ── Turni: assegnazione iscritto×lezione e filtro registro ───────────────
     def test_turni_filtrano_iscritti_attesi(self):
         from datetime import date, time

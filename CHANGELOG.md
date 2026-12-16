@@ -9,6 +9,9 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Formazione: «Iscrivi al corso» con il canale (16/12/2026)
+- Nella scheda del corso «Assegna dipendenti al corso» diventa **«➕ Iscrivi al corso»**: si spuntano le persone e si sceglie il canale. «In un'edizione» (aula, ente esterno, diretta) apre la scelta fra edizioni in programma o nuova con le persone preselezionate (stesso percorso dei rinnovi dallo scadenzario); «Online, sempre aperto» (corsi online) o «Da pianificare» (gli altri) crea l'assegnazione come prima. Chi è in regola è saltato in entrambi i casi. File: `views/formazione.py` (`formazione_corso_assegna`, parametro `canale`), `formazione_corso_detail.html`, guida formazione, Centro guide, test in `tests.py`.
+
 ### Formazione: edizioni continue ed esterne senza giornate (16/12/2026)
 - **Edizione continua** (`TrainingSession.is_continua`: più di 60 giorni fra inizio e fine, es. annuale; in produzione 227 edizioni, 15 in corso): la pagina dell'edizione dice «Edizione continua fino al …» e «Registra chi ha finito»; in «Chiudi l'edizione» ogni riga ha «finito il» (fra l'inizio e oggi, `formazione_aula._data_scelta`) che diventa la data di completamento. Chi non ha finito resta «Da decidere» e l'edizione resta aperta.
 - **Presso ente esterno senza giornate**: «Chiudi l'edizione» propone di caricare l'attestato dell'ente e ha «Carica attestato» con la data di rilascio su ogni riga (stesso caricamento di Iscritti, che ora torna alla pagina di partenza con `next`).
