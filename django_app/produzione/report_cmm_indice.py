@@ -269,7 +269,7 @@ def _prepara_3d(pn: str, prog: str) -> None:
 
     try:
         cache.delete(f"produzione_calypso3d_cartella:{pn}:{prog}")
-        calypso_3d.accoda(pn, prog)
+        calypso_3d.accoda(pn, prog, motivo="report nuovo")
     except Exception:  # il 3D non deve mai fermare la lettura dei report
         logger.exception("report CMM: 3D non accodato per %s %s", pn, prog)
 
@@ -392,6 +392,14 @@ def giro(minuti: int | None = None) -> dict:
         tot["compresse"] = comprimi_vecchie(60)          # le analisi salvate nel vecchio formato, un po' per giro
     except Exception:  # pragma: no cover - il catalogo non deve fermare la lettura dei report
         logger.exception("report CMM: sincronizzazione degli articoli")
+    # Scheda 3D di Analisi quote: preparata in background per i programmi con report recenti (10 per giro)
+    try:
+        from . import calypso_3d
+
+        tot["modelli3d"] = calypso_3d.prepara_recenti(10)
+        tot["modelli3d_tolti"] = calypso_3d.pulisci_file()
+    except Exception:  # il 3D non deve fermare la lettura dei report
+        logger.exception("report CMM: preparazione dei modelli 3D")
     return tot
 
 
