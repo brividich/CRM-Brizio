@@ -217,6 +217,12 @@ Nella spiegazione compare «Release riconosciuta dalla build: Windows 11 24H2».
 
 **Prima di accenderla** si lancia sul server `manage.py cve_windows_anteprima`: dice, senza scrivere niente, quanti esiti cambiano e quali CVE aprirebbero un alert (PC che diventano «impatta» su CVE critiche o sfruttate). Al primo ricalcolo dopo l'accensione quegli alert si aprono tutti insieme: è previsto, sono esposizioni vere.
 
+### .NET Framework: decide Defender
+
+L'inventario riporta per .NET Framework la versione del **componente** (`2.0.0.0`, `3.5.0.0`, `4.0.0.0`, `4.8.1.0`), che resta uguale dopo gli aggiornamenti: le correzioni arrivano con Windows Update. Le CVE vecchie descrivono .NET per versione («= 2.0», «= 4.0»), quindi il confronto faceva risultare vulnerabili quasi tutti i PC a CVE del 2012-2013 corrette da anni.
+
+Con **.NET Framework: decide Defender, non la versione** acceso (Impostazioni › Avvisi e automatismi › Impatto CVE sugli asset, acceso di serie) i criteri `microsoft:.net_framework` non si confrontano per versione: un PC impatta solo se Defender vede la CVE su quel PC. I PC usciti compaiono fra le uscite come «Rivalutata»: non sono correzioni. Gli altri prodotti della stessa CVE (per esempio Silverlight) si valutano come sempre.
+
 ### Proposte dell'AI locale sui casi da verificare
 
 I casi «da verificare» bloccano la chiusura automatica delle CVE. L'AI locale del portale (lo stesso server interno dell'Assistente AI: nessun dato esce dall'azienda) può esaminarli e **proporre** una risposta; decide sempre una persona.

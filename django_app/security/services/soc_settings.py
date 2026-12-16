@@ -194,6 +194,11 @@ SECTIONS = [
                    "Abbina ogni PC Windows solo ai criteri NVD della sua release (21H2, 24H2, Server 2022…), letta dalla build "
                    "(10.0.26200 = Windows 11 25H2). Le release che la CVE non elenca risultano «non impatta». Senza, ogni CVE di "
                    "Windows lascia tutti i PC Windows «da verificare». Prima di accenderla: manage.py cve_windows_anteprima."),
+            Option("cve.dotnet.da_defender", True, ".NET Framework: decide Defender, non la versione",
+                   "L'inventario riporta la versione del componente (2.0.0.0, 3.5.0.0, 4.0.0.0…), che non cambia con gli "
+                   "aggiornamenti: le correzioni di .NET Framework arrivano con Windows Update. Accesa, le CVE di .NET Framework "
+                   "non si abbinano per versione (che farebbe risultare vulnerabili tutti i PC a CVE del 2012-2013) e vale "
+                   "solo quello che Defender vede PC per PC."),
         ],
     },
     {

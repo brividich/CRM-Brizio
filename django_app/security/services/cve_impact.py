@@ -44,6 +44,11 @@ QUEUED_KEY = "security:cve_recompute:accodato"
 RERUN_KEY = "security:cve_recompute:da_rifare"
 LOCK_TTL = 900
 
+# Componenti di Windows aggiornati da Windows Update: la versione nell'inventario (2.0.0.0, 4.0.0.0…) è quella del
+# componente e resta uguale dopo le patch, quindi il confronto con i criteri NVD («= 2.0») non prova niente.
+# Con ``cve.dotnet.da_defender`` decide solo Defender, PC per PC (``_aggiungi_defender``).
+AGGIORNATI_DA_WINDOWS_UPDATE = frozenset({("microsoft", ".net_framework")})
+
 
 def freshness_days():
     return soc_settings.value("cve.inventario.freschezza_giorni")
@@ -176,6 +181,7 @@ class Contesto:
         # None = come da impostazione; True/False forzato (anteprima di windows_build).
         self.windows_per_build = (bool(soc_settings.value("cve.windows.per_build")) if windows_per_build is None
                                   else bool(windows_per_build))
+        self.dotnet_da_defender = bool(soc_settings.value("cve.dotnet.da_defender"))
         self.defender = defaultdict(list)
         from security.services import defender_vuln
 
@@ -210,6 +216,8 @@ def evaluate(record, today=None, ctx=None):
         pair = (criterion.get("vendor", "").lower(), criterion.get("product", "").lower())
         if criteri_windows and pair[0] == "microsoft" and windows_build.famiglia_cpe(pair[1]):
             continue  # i criteri di Windows li abbina _valuta_windows, PC per PC sulla sua release
+        if pair in AGGIORNATI_DA_WINDOWS_UPDATE and ctx.dotnet_da_defender:
+            continue  # versione del componente, non delle patch: decide Defender
         products = ctx.mappings.get(pair, [])
         if products:
             for install in ctx.installazioni_di(products):

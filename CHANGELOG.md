@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### SOC › CVE di .NET Framework: decide Defender, non la versione
+
+- `security/services/cve_impact.py`: i criteri NVD `microsoft:.net_framework` (`AGGIORNATI_DA_WINDOWS_UPDATE`) non si confrontano più con la versione dell'inventario, che è quella del componente (2.0.0.0, 3.5.0.0, 4.0.0.0) e non cambia con le patch di Windows Update: un PC impatta solo se Defender vede la CVE (`_aggiungi_defender`). In produzione (simulazione in sola lettura) 19 CVE del 2012-2013 davano 507 «impatta» su 62 PC; dopo restano 18, tutti segnalati da Defender (es. Silverlight su un PC). I 6 alert «62 PC con versione vulnerabile di .net framework» scendono a 1 PC; gli altri escono come «Rivalutata».
+- `security/services/soc_settings.py`: opzione `cve.dotnet.da_defender` («.NET Framework: decide Defender, non la versione», accesa) per tornare al confronto per versione.
+- Guida `security/guide/12_AUTOMATISMI_E_VULNERABILITA.md` e Centro guide `core/guide_moduli/contenuti/security.py`; test `security/tests/test_cve_dotnet.py`. Nessuna migrazione.
+
 ### Assenze: una sola assenza per giorno, niente più permessi giornalieri doppi
 
 - `assenze/views/_helpers.py`: `_assenza_sovrapposta` + messaggio; `_validate_business_rules` respinge Ferie/Permesso/Malattia sovrapposte a un'altra non rifiutata della stessa persona (inserimento, permesso ripetuto, modifica dal calendario e dal portale).
