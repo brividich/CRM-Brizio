@@ -429,6 +429,10 @@ def _registra_cambio_stato(ticket: Ticket, da: str, a: str) -> None:
         ticket=ticket, autore_nome=AUTORE_SYNC, is_interno=True,
         testo=f"Stato aggiornato da SharePoint: {labels.get(da, da)} → {labels.get(a, a)}",
     )
+    if a == StatoTicket.CHIUSO and ticket.asset_id:
+        from .services.archivio_asset import archivia_dopo_commit
+
+        archivia_dopo_commit(ticket.pk)
 
 
 def _applica(item: dict, cache_asset: dict, *, completa: bool = False) -> str:

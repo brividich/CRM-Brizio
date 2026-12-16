@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Ticket › allegati copiati nei Documenti dell'asset alla chiusura
+
+- Quando un ticket IT o di manutenzione collegato a un asset passa a «Chiuso», gli allegati validati (foto, rapportini, documenti) vengono copiati nei Documenti dell'asset, cartella «Interventi», sottocartella «Ticket <numero>». Restano anche nel ticket; da validare e rifiutati esclusi; uno validato a ticket chiuso si copia allora; riaprire e richiudere copia solo i nuovi. Copia riletta e verificata (SHA-256); commento interno nel ticket con l'esito.
+- File: `tickets/services/archivio_asset.py` (nuovo), `tickets/services/stato.py`, `tickets/sharepoint_man.py`, `tickets/allegati.py`, `tickets/models.py` + migrazione `tickets 0019_allegato_copiato_in_asset`, `tickets/tests_archivio_asset.py`, guide (`core/guide_moduli/contenuti/tickets.py`, `core/guide_moduli/contenuti/assets.py`, `assets/templates/assets/pages/guida.html`), `docs/moduli/tickets.md`.
+
 ### Anagrafica › Struttura: reparto fisico del ruolo
 
 - Il ruolo ha un «Reparto fisico» (dove lavora chi lo ricopre), separato da dove riporta: FAIM/FAIO riportano alla Qualità ma lavorano nel Controllo, e nelle liste per reparto uscivano in Qualità.
