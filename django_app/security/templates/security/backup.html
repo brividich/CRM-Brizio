@@ -86,7 +86,7 @@
     <ul class="vpn-findings">
       {% for f in findings|slice:":8" %}
         <li class="{{ f.level }}">
-          {% if f.device %}<a href="{% url 'security:pc_detail' %}?nome={{ f.device|urlencode }}"><strong>{{ f.title }}</strong></a>{% else %}<a href="{% url 'security:admin_config_backups' %}"><strong>{{ f.title }}</strong></a>{% endif %}
+          {% if f.url %}<a href="{{ f.url }}"><strong>{{ f.title }}</strong></a>{% elif f.device %}<a href="{% url 'security:pc_detail' %}?nome={{ f.device|urlencode }}"><strong>{{ f.title }}</strong></a>{% else %}<a href="{% url 'security:admin_config_backups' %}"><strong>{{ f.title }}</strong></a>{% endif %}
           <small>{{ f.detail }}</small>
         </li>
       {% endfor %}

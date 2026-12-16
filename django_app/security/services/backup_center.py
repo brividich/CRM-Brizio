@@ -212,7 +212,7 @@ def overview(days=30, now=None):
     # senza questo controllo un job fermo non compare da nessuna parte (Veeam fermo dal 04/12/2026, visto il 16/12).
     findings += [
         {"level": "high", "title": f"Job «{r['name']}»: nessuna esecuzione da {r['giorni_fermo']} giorni",
-         "detail": f"ultima {r['last_at']:%d/%m %H:%M} · di solito ogni {r['ritmo']}", "device": ""}
+         "detail": f"ultima {r['last_at']:%d/%m %H:%M} · di solito ogni {r['ritmo']}", "device": "", "url": "#job"}
         for r in job_rows if r["fermo"] and not r["devices"]
     ]
     findings += [
