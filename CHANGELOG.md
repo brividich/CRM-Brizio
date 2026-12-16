@@ -9,6 +9,15 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Anagrafica › Struttura: reparto fisico del ruolo
+
+- Il ruolo ha un «Reparto fisico» (dove lavora chi lo ricopre), separato da dove riporta: FAIM/FAIO riportano alla Qualità ma lavorano nel Controllo, e nelle liste per reparto uscivano in Qualità.
+- `anagrafica/models.py` + migrazione `0325_ruolo_area_fisica`: `RuoloOperativo.area_fisica` (FK `AreaAziendale`, facoltativa).
+- `anagrafica/services/ruolo_reparto_fisico.py` (nuovo): titolari principali, chi è da allineare, spostamento con `struttura_aree.sposta_persona` (scheda, testo legacy, storico).
+- `anagrafica/services/ruoli_sync.py`: il ruolo che diventa principale porta la persona nel suo reparto fisico; `anagrafica/services/ruoli_in_blocco.py`: idem per «Sostituisci» con decorrenza non futura.
+- `anagrafica/views_struttura_org.py`, `services/struttura_schede.py`, `templates/anagrafica/partials/struttura_scheda_ruolo.html`: sezione «Reparto fisico» nella scheda del ruolo, campo in «Modifica», elenco di chi sta altrove e pulsante «Sposta N persone in …».
+- Guida (`core/guide_moduli/contenuti/anagrafica.py`, uso + problemi), `docs/moduli/anagrafica.md`, test `anagrafica/tests_ruolo_reparto_fisico.py`.
+
 ### Produzione › Analisi quote › 3D giro 7: elementi costruiti, confronto fra due pezzi, un OP contro gli altri, segnala anomalia dal ballon
 
 - `produzione/calypso_3d.py`: intersezioni, simmetrie, perpendicolari e proiezioni del programma calcolate in modo esatto dagli elementi verificati sul modello (+33 quote su 110 programmi veri, nessuna posizione cambiata); motivo più chiaro per i costruiti non calcolabili; `VERSIONE` 6.

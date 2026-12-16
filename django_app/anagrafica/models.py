@@ -471,6 +471,19 @@ class RuoloOperativo(models.Model):
         verbose_name="Riporta a",
         help_text="Ruolo sovraordinato nella gerarchia (es. i capireparto riportano al coordinamento). Relazione tra RUOLI, non tra persone.",
     )
+    # Dove lavora davvero chi ricopre il ruolo: può differire dalla posizione
+    # funzionale (FAIM/FAIO riportano alla Qualità ma stanno nel Controllo).
+    # Chi ha il ruolo come principale riceve quest'area nella scheda
+    # (services.ruolo_reparto_fisico); le liste per reparto leggono la scheda.
+    area_fisica = models.ForeignKey(
+        "anagrafica.AreaAziendale",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="ruoli_fisici",
+        verbose_name="Reparto fisico",
+        help_text="Area/reparto dove lavora chi ricopre il ruolo. Vuoto = nessun allineamento automatico.",
+    )
     # Ruoli del portale che chi ricopre questo ruolo riceve in automatico
     # (core.permessi.organigramma). Mai un ruolo amministratore: quello si
     # assegna solo a mano. Si modifica dalla pagina «Ruoli e permessi».

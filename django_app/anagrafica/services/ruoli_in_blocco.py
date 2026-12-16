@@ -179,6 +179,11 @@ def _applica_una(lid: int, p: dict, ruolo: RuoloOperativo, modo: str, data, note
 
         crea_assegnazione(lid, data_inizio=data, ruolo_aziendale=ruolo.nome,
                           note=(note or "Cambio ruolo in blocco")[:500], user=user)
+        if data <= timezone.localdate():  # un cambio futuro sposta la persona alla decorrenza, non oggi
+            from .ruolo_reparto_fisico import allinea_persona
+
+            if allinea_persona(lid, ruolo.nome, user=user):
+                return f"spostato anche nel reparto fisico del ruolo ({ruolo.area_fisica.nome})"
         return ""
     ruoli_sync.chiudi_assegnazione(lid, ruolo.nome, data_fine=data)
     if ruoli_sync.ruolo_principale(lid).casefold() == ruolo.nome.casefold():

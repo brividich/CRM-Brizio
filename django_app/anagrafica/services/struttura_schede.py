@@ -42,6 +42,8 @@ def _righe(testo: str) -> list[str]:
 def scheda_ruolo(ruolo: RuoloOperativo) -> dict:
     from sistema_gestione.models import Processo
 
+    from . import ruolo_reparto_fisico as rf
+
     assegnazioni = list(_attivi_ruolo().filter(ruolo=ruolo).values_list("legacy_anagrafica_id", flat=True))
     mansioni = list(CompetenzaSkm.objects.filter(ruoli=ruolo, tipo__in=TIPI_MANSIONE, attiva=True)
                     .select_related("area", "reparto").order_by("display"))
@@ -57,6 +59,8 @@ def scheda_ruolo(ruolo: RuoloOperativo) -> dict:
         "sotto": list(RuoloOperativo.objects.filter(riporta_a=ruolo, is_active=True).order_by("nome")),
         # Accessi al portale che il ruolo concede a chi lo ricopre (ruoli del portale collegati).
         "accessi": list(ruolo.profili_permessi.order_by("label")),
+        # Reparto fisico: chi lo ha come principale ma nella scheda sta altrove.
+        "da_allineare": _persone(az.legacy_anagrafica_id for az in rf.da_allineare(ruolo)),
     }
 
 
