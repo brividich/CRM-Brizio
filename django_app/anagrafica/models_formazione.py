@@ -134,6 +134,10 @@ class AttestatoFormazioneConfig(models.Model):
         default=3,
         help_text="MT CN 06 §9.5: mesi dopo cui valutare l'efficacia dei corsi in aula che non hanno un tipo "
                   "(0 = non richiesta). Il tipo di corso e la regola del corso vincono.")
+    presenza_minima_generale = models.PositiveSmallIntegerField(
+        default=90, db_default=90,
+        help_text="Frequenza minima (%) per i corsi senza regola propria e con un tipo che non la indica. "
+                  "La regola del corso e il tipo di corso vincono.")
     intestazione_eyebrow     = models.CharField(max_length=80, default="Formazione interna")
     sezione_label            = models.CharField(max_length=120, default="NOVICROM HUB · Attestazione formativa")
     titolo_partecipazione    = models.CharField(max_length=120, default="Attestato di partecipazione")
@@ -316,6 +320,15 @@ class TrainingCourseType(models.Model):
         default=3, verbose_name="Valuta l'efficacia dopo (mesi)",
         help_text="MT CN 06 §9.5: dopo quanti mesi il responsabile di reparto valuta l'efficacia dei corsi in aula "
                   "di questo tipo. 0 = non richiesta. La regola del singolo corso, se indicata, vince.")
+    # Regola di superamento ereditata dai corsi del tipo che non ne hanno una propria
+    # (16/12/2026: solo 3 corsi su 791 avevano la regola). Ordine: corso → tipo → generale,
+    # vedi services.formazione_regola.regola_effettiva.
+    presenza_minima_pct = models.PositiveSmallIntegerField(
+        null=True, blank=True, verbose_name="Presenza minima (%)",
+        help_text="Frequenza minima per superare i corsi di questo tipo. Vuoto = quella generale.")
+    richiede_esame_finale = models.BooleanField(
+        default=False, db_default=False, verbose_name="Verifica finale obbligatoria",
+        help_text="I corsi di questo tipo si superano solo con la verifica di apprendimento registrata.")
 
     class Meta:
         ordering = ["ordine", "nome"]

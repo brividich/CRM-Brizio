@@ -1883,6 +1883,7 @@ def formazione_corso_detail(request, corso_id: int):
         "mansioni_da_competenze": list(mansioni_da_competenze.values()),
         "regole": regole,
         "completion_rule": completion_rule,
+        "regola_effettiva": _regola_effettiva(corso),
         "n_sessioni": n_sessioni,
         "n_completamenti": n_completamenti,
         "sessioni_list": sessioni_list,
@@ -3637,25 +3638,34 @@ def _ricalcola_presenze_iscrizioni(sessione, iscrizioni) -> None:
         TrainingEnrollment.objects.bulk_update(iscrizioni, ["ore_frequentate", "percentuale_presenza"])
 
 
+def _regola_effettiva(corso):
+    from ..services.formazione_regola import regola_effettiva
+    return regola_effettiva(corso)
+
+
 def _motivi_blocco_completamento(iscrizione: TrainingEnrollment) -> list[str]:
     """Motivi che impediscono un completamento *conforme* (Accordo Stato-Regioni 2025),
-    secondo la regola di superamento del corso: verifica finale non superata e/o
-    frequenza sotto la soglia minima. Lista vuota = nessun blocco (o nessuna regola)."""
-    corso = iscrizione.sessione.corso
-    try:
-        regola = corso.regola_superamento
-    except TrainingCompletionRule.DoesNotExist:
-        return []
+    secondo la regola di superamento effettiva (corso → tipo di corso → generale,
+    ``services.formazione_regola``): verifica finale non superata e/o frequenza sotto
+    la soglia minima. Lista vuota = nessun blocco.
+
+    La frequenza si controlla solo se c'è un dato di presenza: un corso esterno chiuso con
+    l'attestato, senza giornate a registro, non viene bloccato per una presenza che non esiste."""
+    from ..services.formazione_regola import regola_effettiva
+
+    regola = regola_effettiva(iscrizione.sessione.corso)
     motivi: list[str] = []
-    if regola.richiede_esame_finale and iscrizione.verifica_superata is not True:
-        motivi.append("verifica finale di apprendimento non superata o non registrata")
-    soglia = regola.presenza_minima_percentuale or 0
+    if regola.esame_finale and iscrizione.verifica_superata is not True:
+        motivi.append("verifica finale di apprendimento non superata o non registrata"
+                      f" (richiesta da {regola.fonte_display})")
+    soglia = regola.presenza_minima
     if soglia:
         perc = iscrizione.percentuale_presenza
         if perc is None:
             perc = _helpers._calcola_percentuale_presenza(iscrizione)
         if perc is not None and float(perc) < float(soglia):
-            motivi.append(f"frequenza {float(perc):.0f}% inferiore al minimo richiesto ({soglia}%)")
+            motivi.append(f"frequenza {float(perc):.0f}% inferiore al minimo richiesto ({soglia}%,"
+                          f" {regola.fonte_display})")
     return motivi
 
 
@@ -3688,15 +3698,12 @@ def _crea_employee_record(enrollment: TrainingEnrollment, created_by) -> Trainin
     if corso.validita_mesi:
         data_scadenza = _helpers._add_months(data_completamento, corso.validita_mesi)
 
+    from ..services.formazione_regola import regola_effettiva
+    rule_json = regola_effettiva(corso).as_snapshot()
     try:
-        completion_rule = corso.regola_superamento
-        rule_json = {
-            "ore_minime": completion_rule.ore_minime_percentuale,
-            "presenza_minima": completion_rule.presenza_minima_percentuale,
-            "esame": completion_rule.richiede_esame_finale,
-        }
+        rule_json["ore_minime"] = corso.regola_superamento.ore_minime_percentuale
     except TrainingCompletionRule.DoesNotExist:
-        rule_json = {}
+        pass
 
     record = TrainingEmployeeRecord.objects.create(
         corso=corso,

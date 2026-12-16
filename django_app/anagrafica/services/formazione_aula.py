@@ -274,13 +274,9 @@ class RigaChiusura:
 def _soglie(sessione) -> tuple[int, bool, int]:
     """(soglia presenza %, esame richiesto, soglia test %)."""
     from .sessione_online import config
-    soglia_pres, esame = SOGLIA_PRESENZA_PREDEFINITA, False
-    try:
-        regola = sessione.corso.regola_superamento
-        soglia_pres = int(regola.presenza_minima_percentuale or SOGLIA_PRESENZA_PREDEFINITA)
-        esame = bool(regola.richiede_esame_finale)
-    except Exception:
-        pass
+    from .formazione_regola import regola_effettiva
+    regola = regola_effettiva(sessione.corso)
+    soglia_pres, esame = regola.presenza_minima, regola.esame_finale
     cfg = config(sessione)
     return soglia_pres, esame, int(cfg.soglia_pct if cfg else 60)
 

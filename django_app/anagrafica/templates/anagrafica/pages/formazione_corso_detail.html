@@ -863,6 +863,7 @@
         <div class="fm-section-head">
           <div class="fm-section-title">🎯 Regola di superamento</div>
         </div>
+        {% if regola_effettiva %}<div style="padding:10px 14px 0;font-size:12.5px;">Si applica: <strong>{{ regola_effettiva.descrizione }}</strong> <span class="muted">· da {{ regola_effettiva.fonte_display }}{% if regola_effettiva.fonte != "corso" %} (<a href="{% url 'anagrafica:formazione_tipi_corso' %}">Tipi di corso</a>){% endif %}</span></div>{% endif %}
         {% if is_editor %}
         <form method="post" action="{% url 'anagrafica:formazione_corso_completion_rule_save' corso.pk %}">
           {% csrf_token %}

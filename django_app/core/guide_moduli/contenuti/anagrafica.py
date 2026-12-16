@@ -1030,7 +1030,9 @@ GUIDA = {
                                         "Con il codice esatto di un corso o di un'edizione, Invio o «Cerca» apre la scheda."),
                     ("Tipi di corso", "Formazione → Tipi di corso: tipi e colori, «Tipo per piano» per dare il tipo a tutti i corsi "
                                       "di un piano, «Piani da rivedere» per accorpare i piani doppi (corsi, regole e assegnazioni "
-                                      "passano al piano scelto, il vecchio si disattiva) o segnarli «Non sono doppi»."),
+                                      "passano al piano scelto, il vecchio si disattiva) o segnarli «Non sono doppi». "
+                                      "Colonna «Per superarlo»: presenza minima e verifica finale che valgono per i corsi "
+                                      "del tipo senza regola propria (Modifica sul tipo; vuoto = presenza minima generale)."),
                     ("I miei corsi online", "per il dipendente: Da fare per scadenza, Altri corsi disponibili, Completati."),
                     ("Corso solo online", "Formazione → E-learning → «Nuovo corso e-learning»: il corso nasce online, senza "
                                           "edizioni d'aula, e dopo il salvataggio si apre subito la pagina di slide e test."),
@@ -1127,6 +1129,12 @@ GUIDA = {
                     "scadenze, qualifica, assegnazioni e sessioni online dello stesso corso chiuse.",
                     "Elenco Corsi: «Assegna tipo» e «Imposta validità» in blocco; filtro «Una tantum da rivedere».",
                     "Corsi senza tipo: efficacia dopo 3 mesi (modificabile in Tipi di corso).",
+                    "Regola di superamento, una sola per tutto il portale (chiusura d'aula, completamento a mano, lezione "
+                    "online, attestato, MOD.040): vale quella del corso se attiva, altrimenti quella del tipo di corso, "
+                    "altrimenti la «Presenza minima generale» (90% di base, in Tipi di corso). La scheda corso › Regola "
+                    "di superamento dice «Si applica: …» e da dove viene. Sotto soglia il completamento si blocca con "
+                    "il motivo e si può forzare (resta nel registro attività); un corso senza giornate a registro "
+                    "(es. ente esterno con attestato) non si blocca per la presenza.",
                     "Qualifiche → «Allinea dai corsi fatti»: qualifiche dei completamenti precedenti al collegamento.",
                     "Integrità dati → «Date da correggere»: completamenti nel futuro o alla fine di un'edizione lunga "
                     "(es. 31/12 della formazione NC annuale). Seleziona, «Prova a secco» (dice cosa farebbe, non cambia "

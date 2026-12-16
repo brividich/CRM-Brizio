@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Formazione: regola di superamento per tipo di corso, una sola lettura (16/12/2026)
+- Nuovo `anagrafica/services/formazione_regola.py` (`regola_effettiva`): regola del corso se attiva → tipo di corso → «Presenza minima generale» (90% di base). Prima la chiusura d'aula usava il 90% senza regola, il completamento a mano e la lezione online nessuna soglia, con 3 corsi su 791 dotati di regola.
+- `models_formazione.py`: `TrainingCourseType.presenza_minima_pct` e `richiede_esame_finale`, `AttestatoFormazioneConfig.presenza_minima_generale`; migrazione `anagrafica 0321_regola_superamento_per_tipo` (colonne con `db_default`).
+- Usata da `services/formazione_aula.py` (`_soglie`), `views/formazione.py` (`_motivi_blocco_completamento`, motivo con la fonte; snapshot `completion_rule_snapshot_json` con `fonte`), `services/attestato_pdf.py` (MOD.040/fascicolo); scheda corso › Regola di superamento mostra «Si applica: … · da …».
+- Tipi di corso (`views_formazione_tipi.py`, `formazione_tipi_corso.html`): colonna «Per superarlo», campi presenza minima e verifica finale sul tipo, riquadro «Presenza minima generale». Guida: Centro guide › Anagrafica. Test `tests_formazione_regola.py`.
+
 ### Pacchetto: git trovato anche con PATH vecchio (16/12/2026)
 - `pacchetto.ps1`: se `git` non è nel PATH della finestra (aperta prima di un aggiornamento di Git o con ambiente ridotto), lo cerca in `Program Files\Git\cmd` (anche x86 e installazione utente) e lo aggiunge al PATH del processo, così vale anche per `package-release.ps1`; avviso giallo, e se git non c'è proprio si ferma con un messaggio chiaro invece di «'git' non è riconosciuto».
 
