@@ -400,7 +400,7 @@ def formazione_sessione_attestati(request, sessione_id: int):
     if not records:
         messages.info(
             request,
-            "Nessun completamento registrato per questa sessione: nessun attestato da archiviare.",
+            "Nessun completamento registrato per questa edizione: nessun attestato da archiviare.",
         )
     else:
         messages.success(
@@ -649,7 +649,7 @@ def formazione_corso_report_iscritti_csv(request, corso_id: int):
     response["Content-Disposition"] = f'attachment; filename="corso_{corso.codice}_persone.csv"'
     response.write("\ufeff")
     writer = safe_csv_writer(response, delimiter=";")
-    writer.writerow(["Dipendente", "ID anagrafica", "In forza", "Stato", "Sessioni", "Completamenti",
+    writer.writerow(["Dipendente", "ID anagrafica", "In forza", "Stato", "Edizioni", "Completamenti",
                      "Completamenti idonei", "% presenza", "Idoneo", "Ultimo completamento", "Scadenza"])
     righe = sorted(pers["ids"], key=lambda lid: (lid in pers["cessati"], ordine.get(lid, f"#{lid}").casefold()))
     for lid in righe:
@@ -1465,8 +1465,8 @@ def formazione_corso_create(request):
                             user=request.user,
                         )
                         if n_gruppi > 1:
-                            from ..services.formazione_pianificazione import dividi_in_gruppi
-                            dividi_in_gruppi(sessione, n_gruppi=n_gruppi, user=request.user)
+                            from ..services.formazione_gruppi import dividi as dividi_gruppi
+                            dividi_gruppi(sessione, n_gruppi, request.user)
             except ValueError as exc:
                 # Il form copre gia' questi casi: ci si arriva solo con una POST
                 # costruita a mano. Meglio un messaggio comprensibile di un 500.
@@ -1474,10 +1474,10 @@ def formazione_corso_create(request):
             else:
                 if sessione is not None:
                     n_lez = sessione.lezioni.count()
-                    extra_gruppi = f' in {n_gruppi} gruppi paralleli' if n_gruppi > 1 else ""
+                    extra_gruppi = f' divisa in {n_gruppi} gruppi' if n_gruppi > 1 else ""
                     messages.success(
                         request,
-                        f'Corso "{corso.titolo}" creato con la sessione {sessione.codice_sessione}{extra_gruppi} '
+                        f'Corso "{corso.titolo}" creato con l\'edizione {sessione.codice_sessione}{extra_gruppi} '
                         f'({n_lez} giornat{"a" if n_lez == 1 else "e"} a gruppo, {sessione.ore_pianificate:g} ore formative).',
                     )
                     return redirect("anagrafica:formazione_sessione_detail", sessione_id=sessione.pk)
@@ -1748,7 +1748,7 @@ def formazione_corso_detail(request, corso_id: int):
     sessioni_sub = " · ".join(
         f"{_stati_sess[k]} {uno if _stati_sess[k] == 1 else tanti}"
         for k, uno, tanti in _nomi_stato if _stati_sess.get(k)
-    ) or "Nessuna sessione"
+    ) or "Nessuna edizione"
     # Completamenti idonei (rinnovi ed ex dipendenti compresi): un «non idoneo» non è un completamento.
     n_completamenti = TrainingEmployeeRecord.objects.filter(corso=corso, idoneo=True).count()
 
@@ -1894,6 +1894,7 @@ def formazione_corso_detail(request, corso_id: int):
         "mansioni_da_competenze": list(mansioni_da_competenze.values()),
         "regole": regole,
         "completion_rule": completion_rule,
+        "regola_effettiva": _regola_effettiva(corso),
         "n_sessioni": n_sessioni,
         "n_completamenti": n_completamenti,
         "sessioni_list": sessioni_list,
@@ -2114,7 +2115,7 @@ def formazione_sessione_argomento_add(request, sessione_id: int):
     """Argomento integrato dall'edizione: nasce con ``aggiunto=True`` e per questo
     sopravvive a una ricopiatura del programma dal corso."""
     if not _helpers._can_edit_formazione(request):
-        messages.error(request, "Non hai i permessi per modificare sessioni formative.")
+        messages.error(request, "Non hai i permessi per modificare edizioni formative.")
         return redirect("anagrafica:formazione_sessione_detail", sessione_id=sessione_id)
     if (blocco := _redirect_se_edizione_chiusa(request, sessione_id, "detail", livello="chiusa")) is not None:
         return blocco
@@ -2140,7 +2141,7 @@ def formazione_sessione_argomento_add(request, sessione_id: int):
 @require_POST
 def formazione_sessione_argomento_delete(request, sessione_id: int, arg_id: int):
     if not _helpers._can_edit_formazione(request):
-        messages.error(request, "Non hai i permessi per modificare sessioni formative.")
+        messages.error(request, "Non hai i permessi per modificare edizioni formative.")
         return redirect("anagrafica:formazione_sessione_detail", sessione_id=sessione_id)
     if (blocco := _redirect_se_edizione_chiusa(request, sessione_id, "detail", livello="chiusa")) is not None:
         return blocco
@@ -2155,7 +2156,7 @@ def formazione_sessione_argomento_delete(request, sessione_id: int, arg_id: int)
 def formazione_sessione_programma_riprendi(request, sessione_id: int):
     """Riporta nell'edizione il programma del corso. Le integrazioni restano."""
     if not _helpers._can_edit_formazione(request):
-        messages.error(request, "Non hai i permessi per modificare sessioni formative.")
+        messages.error(request, "Non hai i permessi per modificare edizioni formative.")
         return redirect("anagrafica:formazione_sessione_detail", sessione_id=sessione_id)
     if (blocco := _redirect_se_edizione_chiusa(request, sessione_id, "detail", livello="chiusa")) is not None:
         return blocco
@@ -2175,7 +2176,7 @@ def formazione_sessione_programma_riprendi(request, sessione_id: int):
 def formazione_sessione_argomento_giornate(request, sessione_id: int, arg_id: int):
     """In quali giornate l'argomento è stato svolto: è il confronto previsto/erogato."""
     if not _helpers._can_edit_formazione(request):
-        messages.error(request, "Non hai i permessi per modificare sessioni formative.")
+        messages.error(request, "Non hai i permessi per modificare edizioni formative.")
         return redirect("anagrafica:formazione_sessione_detail", sessione_id=sessione_id)
     if (blocco := _redirect_se_edizione_chiusa(request, sessione_id, "detail", livello="chiusa")) is not None:
         return blocco
@@ -2311,10 +2312,14 @@ def formazione_corso_req_rule_delete(request, corso_id: int, rule_id: int):
 @login_required
 @require_POST
 def formazione_corso_assegna(request, corso_id: int):
-    """Assegna in blocco dei dipendenti al corso (TrainingAssignment, stato ASSEGNATO).
+    """«Iscrivi al corso» (iscrizione unica con canale, 16/12/2026).
 
-    Primo anello del ciclo corso→sessione: chi è assegnato al corso viene poi proposto
-    in cima ai candidati delle sue edizioni. Idempotente (unique_together corso×dip)."""
+    - ``canale=edizione``: le persone vanno in un'edizione (aula, ente esterno, diretta): si
+      apre la scelta fra le edizioni in programma o una nuova, già con loro preselezionati
+      (stesso percorso dei rinnovi dallo scadenzario);
+    - altrimenti assegnazione (TrainingAssignment, stato ASSEGNATO): per un corso online è
+      l'edizione online sempre aperta («I miei corsi online»), per gli altri resta proposta
+      in cima ai candidati delle prossime edizioni. Idempotente (corso×dip×ciclo)."""
     if not _helpers._can_edit_formazione(request):
         messages.error(request, "Non hai i permessi per assegnare corsi.")
         return redirect("anagrafica:formazione_corso_detail", corso_id=corso_id)
@@ -2337,6 +2342,17 @@ def formazione_corso_assegna(request, corso_id: int):
     from ..services.formazione_completamento import ids_in_regola
     in_regola = ids_in_regola(corso, ids)
     ids = [lid for lid in ids if lid not in in_regola]
+    gia = f" {len(in_regola)} già in regola, non iscritt{'o' if len(in_regola) == 1 else 'i'}." if in_regola else ""
+    if request.POST.get("canale") == "edizione":
+        if not ids:
+            messages.info(request, gia.strip() or "Nessun dipendente da iscrivere.")
+            return redirect("anagrafica:formazione_corso_detail", corso_id=corso_id)
+        back = reverse("anagrafica:formazione_corso_detail", args=[corso.pk])
+        request.session["rinnovo_preselect"] = {"corso": corso.pk, "ids": ids, "back": back}
+        n = len(ids)
+        messages.info(request, f"{n} dipendent{'e' if n == 1 else 'i'} da iscrivere: scegli un'edizione già "
+                               f"pianificata oppure compila la nuova edizione.{gia}")
+        return redirect(f"{reverse('anagrafica:formazione_sessione_create')}?corso={corso.pk}&rinnovo=1")
     n_new = 0
     for lid in ids:
         _, created = TrainingAssignment.objects.get_or_create(
@@ -2349,7 +2365,6 @@ def formazione_corso_assegna(request, corso_id: int):
         )
         if created:
             n_new += 1
-    gia = f" {len(in_regola)} già in regola, non assegnati." if in_regola else ""
     if n_new:
         messages.success(request, f"{n_new} dipendenti assegnati al corso.{gia}")
     elif in_regola and not ids:
@@ -2861,7 +2876,7 @@ def formazione_istruttore_delete(request, istruttore_id: int):
     if istr.sessioni.exists() or istr.lezioni.exists():
         istr.is_active = False
         istr.save()
-        messages.warning(request, f'Istruttore "{istr.nome}" disattivato (ha sessioni/lezioni associate).')
+        messages.warning(request, f'Istruttore "{istr.nome}" disattivato (ha edizioni/lezioni associate).')
     else:
         nome = istr.nome
         istr.delete()
@@ -2996,7 +3011,7 @@ def formazione_rinnovo_da_scadenzario(request):
     request.session["rinnovo_preselect"] = {"corso": corso.pk, "ids": ids, "back": back}
     n = len(ids)
     messages.info(request, f"{n} dipendent{'e' if n == 1 else 'i'} da iscrivere: scegli un'edizione già "
-                           "pianificata oppure compila la nuova sessione.")
+                           "pianificata oppure compila la nuova edizione.")
     return redirect(f"{reverse('anagrafica:formazione_sessione_create')}?corso={corso.pk}&rinnovo=1")
 
 
@@ -3076,7 +3091,7 @@ def _ultime_edizioni_per_corso() -> dict:
 @login_required
 def formazione_sessione_create(request):
     if not _helpers._can_edit_formazione(request):
-        messages.error(request, "Non hai i permessi per creare sessioni formative.")
+        messages.error(request, "Non hai i permessi per creare edizioni formative.")
         return redirect("anagrafica:formazione_sessioni_list")
     if request.method == "POST":
         form = TrainingSessionForm(request.POST)
@@ -3110,14 +3125,14 @@ def formazione_sessione_create(request):
             if pre and pre.get("corso") == sessione.corso_id and pre.get("ids"):
                 n_new = _iscrivi_preselezione(request, sessione)
                 request.session.pop("rinnovo_preselect", None)
-                messages.success(request, f'Sessione "{sessione.codice_sessione}" creata; {n_new} dipendenti iscritti.')
+                messages.success(request, f'Edizione "{sessione.codice_sessione}" creata; {n_new} dipendenti iscritti.')
                 return _agli_iscritti(sessione, pre.get("back") or "")
             if sessione.modalita == "ONLINE":
-                messages.success(request, f'Sessione "{sessione.codice_sessione}" creata: ora slide, test e invio.')
+                messages.success(request, f'Edizione "{sessione.codice_sessione}" creata: ora slide, test e invio.')
                 return redirect("anagrafica:sessione_online_prepara", sessione_id=sessione.pk)
             # Percorso guidato: giornate, iscritti e «pronta» uno dopo l'altro,
             # senza ripartire ogni volta dalla pagina della sessione.
-            messages.success(request, f'Sessione "{sessione.codice_sessione}" creata: ora giornate e iscritti.')
+            messages.success(request, f'Edizione "{sessione.codice_sessione}" creata: ora giornate e iscritti.')
             return redirect("anagrafica:formazione_sessione_prepara", sessione_id=sessione.pk)
     else:
         initial = {}
@@ -3216,7 +3231,8 @@ def formazione_sessione_detail(request, sessione_id: int):
 
     # Monte ore pianificato vs durata teorica del corso: lo scostamento è il primo
     # segnale che il calendario non regge (pausa dimenticata, giornata mancante).
-    ore_pianificate = round(sum(lz.durata_ore for lz in lezioni), 2)
+    from ..models_formazione import ore_per_partecipante
+    ore_pianificate = ore_per_partecipante(lezioni)
     ore_teoriche = float(sessione.corso.durata_ore_teorica or 0)
     ore_scostamento = round(ore_pianificate - ore_teoriche, 2) if ore_teoriche else 0.0
 
@@ -3244,6 +3260,8 @@ def formazione_sessione_detail(request, sessione_id: int):
         "motivo_blocco": motivo_blocco_edizione(sessione),
         "requisiti_approvazione": requisiti_approvazione(sessione),
         "verifica_nc_scaduta": bool(dovuta and dovuta <= django_timezone.localdate()),
+        "verifica_nc": _proposta_verifica_nc(sessione) if (can_approve and sessione.is_approvata
+                                                          and not sessione.verifica_nc_esito) else None,
         "sessione":     sessione,
         "lezioni":      lezioni,
         "prossimo_numero_lezione": prossimo_numero_lezione,
@@ -3351,7 +3369,7 @@ def _risposte_lezione_online(request, sessione):
 @require_POST
 def formazione_sessione_edit(request, sessione_id: int):
     if not _helpers._can_edit_formazione(request):
-        messages.error(request, "Non hai i permessi per modificare sessioni formative.")
+        messages.error(request, "Non hai i permessi per modificare edizioni formative.")
         return redirect("anagrafica:formazione_sessioni_list")
     if (blocco := _redirect_se_edizione_chiusa(request, sessione_id, "detail", livello="chiusa")) is not None:
         return blocco
@@ -3359,7 +3377,7 @@ def formazione_sessione_edit(request, sessione_id: int):
     form = TrainingSessionForm(request.POST, instance=sessione)
     if form.is_valid():
         form.save()
-        messages.success(request, f'Sessione "{sessione.codice_sessione}" aggiornata.')
+        messages.success(request, f'Edizione "{sessione.codice_sessione}" aggiornata.')
     else:
         for field_errors in form.errors.values():
             for err in field_errors:
@@ -3371,7 +3389,7 @@ def formazione_sessione_edit(request, sessione_id: int):
 @require_POST
 def formazione_sessione_delete(request, sessione_id: int):
     if not _helpers._can_edit_formazione(request):
-        messages.error(request, "Non hai i permessi per eliminare sessioni formative.")
+        messages.error(request, "Non hai i permessi per eliminare edizioni formative.")
         return redirect("anagrafica:formazione_sessioni_list")
     if (blocco := _redirect_se_edizione_chiusa(request, sessione_id, "detail", livello="approvata")) is not None:
         return blocco
@@ -3379,8 +3397,8 @@ def formazione_sessione_delete(request, sessione_id: int):
     if sessione.iscrizioni.exists():
         messages.error(
             request,
-            f'La sessione "{sessione.codice_sessione}" ha iscrizioni. '
-            "Rimuovi prima gli iscritti o annulla la sessione.",
+            f'L\'edizione "{sessione.codice_sessione}" ha iscrizioni. '
+            "Rimuovi prima gli iscritti o annulla l'edizione.",
         )
         return redirect("anagrafica:formazione_sessione_detail", sessione_id=sessione_id)
     corso_id = sessione.corso_id
@@ -3391,7 +3409,7 @@ def formazione_sessione_delete(request, sessione_id: int):
         "sessione_id": sessione_id, "codice_sessione": codice,
         "corso_id": corso_id, "lezioni_eliminate": n_lezioni,
     })
-    messages.success(request, f'Sessione "{codice}" eliminata.')
+    messages.success(request, f'Edizione "{codice}" eliminata.')
     return redirect("anagrafica:formazione_corso_detail", corso_id=corso_id)
 
 
@@ -3401,7 +3419,7 @@ def formazione_sessione_delete(request, sessione_id: int):
 @require_POST
 def formazione_lezione_add(request, sessione_id: int):
     if not _helpers._can_edit_formazione(request):
-        messages.error(request, "Non hai i permessi per modificare sessioni formative.")
+        messages.error(request, "Non hai i permessi per modificare edizioni formative.")
         return _dopo_azione(request, "anagrafica:formazione_sessione_detail", sessione_id)
     if (blocco := _redirect_se_edizione_chiusa(request, sessione_id, "detail", livello="chiusa")) is not None:
         return blocco
@@ -3424,7 +3442,7 @@ def formazione_lezione_add(request, sessione_id: int):
 @require_POST
 def formazione_lezione_edit(request, sessione_id: int, lezione_id: int):
     if not _helpers._can_edit_formazione(request):
-        messages.error(request, "Non hai i permessi per modificare sessioni formative.")
+        messages.error(request, "Non hai i permessi per modificare edizioni formative.")
         return redirect("anagrafica:formazione_sessione_detail", sessione_id=sessione_id)
     if (blocco := _redirect_se_edizione_chiusa(request, sessione_id, "detail", livello="chiusa")) is not None:
         return blocco
@@ -3447,7 +3465,7 @@ def formazione_lezione_edit(request, sessione_id: int, lezione_id: int):
 @require_POST
 def formazione_lezione_delete(request, sessione_id: int, lezione_id: int):
     if not _helpers._can_edit_formazione(request):
-        messages.error(request, "Non hai i permessi per modificare sessioni formative.")
+        messages.error(request, "Non hai i permessi per modificare edizioni formative.")
         return _dopo_azione(request, "anagrafica:formazione_sessione_detail", sessione_id)
     if (blocco := _redirect_se_edizione_chiusa(request, sessione_id, "detail", livello="chiusa")) is not None:
         return blocco
@@ -3476,7 +3494,7 @@ def formazione_lezioni_genera(request, sessione_id: int):
     dalle ore formative. Salta i giorni che hanno già una lezione, così si può
     rilanciare dopo aver allungato la sessione."""
     if not _helpers._can_edit_formazione(request):
-        messages.error(request, "Non hai i permessi per modificare sessioni formative.")
+        messages.error(request, "Non hai i permessi per modificare edizioni formative.")
         return _dopo_azione(request, "anagrafica:formazione_sessione_detail", sessione_id)
     if (blocco := _redirect_se_edizione_chiusa(request, sessione_id, "detail", livello="chiusa")) is not None:
         return blocco
@@ -3548,11 +3566,10 @@ def formazione_sessione_dividi_gruppi(request, sessione_id: int):
 
     Caso reale: 10 iscritti su un'unica sessione, ma l'aula (o il turno) non li
     contiene tutti insieme — servono 2 gruppi da 5, ciascuno con il proprio
-    calendario. Ogni gruppo È una sessione a sé (stesso corso, programma clonato);
-    l'``edizione`` è solo l'etichetta che li tiene collegati in UI. Vedi
-    services.formazione_pianificazione.dividi_in_gruppi."""
+    calendario. Dal 16/12/2026 i gruppi stanno dentro l'edizione (giornate per gruppo
+    e turni): vedi services.formazione_gruppi."""
     if not _helpers._can_edit_formazione(request):
-        messages.error(request, "Non hai i permessi per modificare sessioni formative.")
+        messages.error(request, "Non hai i permessi per modificare edizioni formative.")
         return redirect("anagrafica:formazione_sessione_detail", sessione_id=sessione_id)
     if (blocco := _redirect_se_edizione_chiusa(request, sessione_id, "detail", livello="chiusa")) is not None:
         return blocco
@@ -3564,24 +3581,19 @@ def formazione_sessione_dividi_gruppi(request, sessione_id: int):
                 messages.error(request, err)
         return redirect("anagrafica:formazione_sessione_detail", sessione_id=sessione_id)
 
-    from ..services.formazione_pianificazione import dividi_in_gruppi
+    from ..services.formazione_gruppi import dividi as dividi_gruppi
     cd = form.cleaned_data
     try:
-        gruppi = dividi_in_gruppi(
-            sessione,
-            n_gruppi=cd["n_gruppi"],
-            edizione=cd.get("edizione") or "",
-            giorni_tra_gruppi=cd.get("giorni_tra_gruppi") or 0,
-            user=request.user,
-        )
+        gruppi = dividi_gruppi(sessione, cd["n_gruppi"], request.user,
+                               giorni_tra_gruppi=cd.get("giorni_tra_gruppi") or 0)
     except ValueError as exc:
         messages.error(request, str(exc))
         return redirect("anagrafica:formazione_sessione_detail", sessione_id=sessione_id)
 
-    codici = ", ".join(g.codice_sessione for g in gruppi)
     messages.success(
         request,
-        f'Divisa in {len(gruppi)} gruppi (edizione «{gruppi[0].edizione}»): {codici}.',
+        f"Divisa in {len(gruppi)} gruppi dentro l'edizione: ognuno ha le sue giornate, "
+        "registro e chiusura restano uno.",
     )
     return redirect("anagrafica:formazione_sessione_detail", sessione_id=sessione_id)
 
@@ -3630,6 +3642,12 @@ def _redirect_se_edizione_chiusa(request, sessione_id: int, dest: str = "detail"
     return redirect("anagrafica:formazione_sessione_detail", sessione_id=sessione_id)
 
 
+def _proposta_verifica_nc(sessione) -> dict:
+    from ..services.formazione_verifica_nc import proposta
+    esito, elenco = proposta(sessione)
+    return {"esito": esito, "elenco": elenco}
+
+
 def _ricalcola_presenza_enrollment(enrollment: TrainingEnrollment) -> None:
     """Ricalcola e salva ore_frequentate e percentuale_presenza dell'iscrizione dalle
     presenze registrate sulle giornate attese (quelle del suo turno, se ne ha uno)."""
@@ -3649,25 +3667,34 @@ def _ricalcola_presenze_iscrizioni(sessione, iscrizioni) -> None:
         TrainingEnrollment.objects.bulk_update(iscrizioni, ["ore_frequentate", "percentuale_presenza"])
 
 
+def _regola_effettiva(corso):
+    from ..services.formazione_regola import regola_effettiva
+    return regola_effettiva(corso)
+
+
 def _motivi_blocco_completamento(iscrizione: TrainingEnrollment) -> list[str]:
     """Motivi che impediscono un completamento *conforme* (Accordo Stato-Regioni 2025),
-    secondo la regola di superamento del corso: verifica finale non superata e/o
-    frequenza sotto la soglia minima. Lista vuota = nessun blocco (o nessuna regola)."""
-    corso = iscrizione.sessione.corso
-    try:
-        regola = corso.regola_superamento
-    except TrainingCompletionRule.DoesNotExist:
-        return []
+    secondo la regola di superamento effettiva (corso → tipo di corso → generale,
+    ``services.formazione_regola``): verifica finale non superata e/o frequenza sotto
+    la soglia minima. Lista vuota = nessun blocco.
+
+    La frequenza si controlla solo se c'è un dato di presenza: un corso esterno chiuso con
+    l'attestato, senza giornate a registro, non viene bloccato per una presenza che non esiste."""
+    from ..services.formazione_regola import regola_effettiva
+
+    regola = regola_effettiva(iscrizione.sessione.corso)
     motivi: list[str] = []
-    if regola.richiede_esame_finale and iscrizione.verifica_superata is not True:
-        motivi.append("verifica finale di apprendimento non superata o non registrata")
-    soglia = regola.presenza_minima_percentuale or 0
+    if regola.esame_finale and iscrizione.verifica_superata is not True:
+        motivi.append("verifica finale di apprendimento non superata o non registrata"
+                      f" (richiesta da {regola.fonte_display})")
+    soglia = regola.presenza_minima
     if soglia:
         perc = iscrizione.percentuale_presenza
         if perc is None:
             perc = _helpers._calcola_percentuale_presenza(iscrizione)
         if perc is not None and float(perc) < float(soglia):
-            motivi.append(f"frequenza {float(perc):.0f}% inferiore al minimo richiesto ({soglia}%)")
+            motivi.append(f"frequenza {float(perc):.0f}% inferiore al minimo richiesto ({soglia}%,"
+                          f" {regola.fonte_display})")
     return motivi
 
 
@@ -3700,15 +3727,12 @@ def _crea_employee_record(enrollment: TrainingEnrollment, created_by) -> Trainin
     if corso.validita_mesi:
         data_scadenza = _helpers._add_months(data_completamento, corso.validita_mesi)
 
+    from ..services.formazione_regola import regola_effettiva
+    rule_json = regola_effettiva(corso).as_snapshot()
     try:
-        completion_rule = corso.regola_superamento
-        rule_json = {
-            "ore_minime": completion_rule.ore_minime_percentuale,
-            "presenza_minima": completion_rule.presenza_minima_percentuale,
-            "esame": completion_rule.richiede_esame_finale,
-        }
+        rule_json["ore_minime"] = corso.regola_superamento.ore_minime_percentuale
     except TrainingCompletionRule.DoesNotExist:
-        rule_json = {}
+        pass
 
     record = TrainingEmployeeRecord.objects.create(
         corso=corso,
@@ -3853,7 +3877,7 @@ def formazione_corso_completamento_diretto(request, corso_id: int):
         messages.success(
             request,
             f"{n_new} completament{'o' if n_new == 1 else 'i'} registrat"
-            f"{'o' if n_new == 1 else 'i'} senza sessione.",
+            f"{'o' if n_new == 1 else 'i'} senza edizione.",
         )
     else:
         messages.info(request, "Nessun nuovo completamento: erano già tutti a libretto per quella data.")
@@ -4044,9 +4068,9 @@ def formazione_iscrizione_add(request, sessione_id: int):
     if created:
         nomi = _helpers._build_nomi_map()
         nome = nomi.get(legacy_id, f"#{legacy_id}")
-        messages.success(request, f'Dipendente "{nome}" iscritto alla sessione.')
+        messages.success(request, f'Dipendente "{nome}" iscritto all\'edizione.')
     else:
-        messages.warning(request, "Dipendente già iscritto a questa sessione.")
+        messages.warning(request, "Dipendente già iscritto a questa edizione.")
     return _dopo_azione(request, "anagrafica:formazione_sessione_iscritti", sessione_id)
 
 
@@ -4100,6 +4124,14 @@ def formazione_iscrizione_edit(request, sessione_id: int, iscrizione_id: int):
     return redirect("anagrafica:formazione_sessione_iscritti", sessione_id=sessione_id)
 
 
+def _torna_iscritti(request, sessione_id: int):
+    """Torna agli iscritti, o alla pagina dell'edizione da cui si è partiti (es. «Chiudi l'edizione»)."""
+    nxt = request.POST.get("next") or ""
+    if nxt.startswith(f"/anagrafica/formazione/sessioni/{sessione_id}/") and "//" not in nxt:
+        return redirect(nxt)
+    return redirect("anagrafica:formazione_sessione_iscritti", sessione_id=sessione_id)
+
+
 @login_required
 @require_POST
 def formazione_iscrizione_attestato_upload(request, sessione_id: int, iscrizione_id: int):
@@ -4109,7 +4141,7 @@ def formazione_iscrizione_attestato_upload(request, sessione_id: int, iscrizione
     gating conformità (verifica/frequenza), forzabile con force=1 (tracciato)."""
     if not _helpers._can_edit_formazione(request):
         messages.error(request, "Non hai i permessi per gestire le iscrizioni.")
-        return redirect("anagrafica:formazione_sessione_iscritti", sessione_id=sessione_id)
+        return _torna_iscritti(request, sessione_id)
     if (blocco := _redirect_se_edizione_chiusa(request, sessione_id, "iscritti", livello="approvata")) is not None:
         return blocco
     iscrizione = get_object_or_404(
@@ -4120,14 +4152,14 @@ def formazione_iscrizione_attestato_upload(request, sessione_id: int, iscrizione
     uploaded = request.FILES.get("file")
     if not uploaded:
         messages.error(request, "Seleziona l'attestato da caricare.")
-        return redirect("anagrafica:formazione_sessione_iscritti", sessione_id=sessione_id)
+        return _torna_iscritti(request, sessione_id)
     # SEC: tipo verificato dal contenuto, senza ripiego sul Content-Type del browser.
     from ..services.upload_documenti import UploadMimeValidationError, valida_documento
     try:
         mime = valida_documento(uploaded, _helpers._ALLOWED_DOC_EXTENSIONS)
     except UploadMimeValidationError as exc:
         messages.error(request, f"File rifiutato: {exc} Ammessi: PDF, immagini (JPG, PNG, WEBP), DOC/DOCX, XLS/XLSX.")
-        return redirect("anagrafica:formazione_sessione_iscritti", sessione_id=sessione_id)
+        return _torna_iscritti(request, sessione_id)
 
     force = request.POST.get("force") == "1"
     # Gating conformità (se non già completata)
@@ -4139,7 +4171,7 @@ def formazione_iscrizione_attestato_upload(request, sessione_id: int, iscrizione
                 "Chiusura bloccata: " + "; ".join(motivi)
                 + ". Conferma la forzatura per chiudere comunque.",
             )
-            return redirect("anagrafica:formazione_sessione_iscritti", sessione_id=sessione_id)
+            return _torna_iscritti(request, sessione_id)
         if motivi and force:
             _helpers._audit_safe(request, "formazione_completamento_forzato", "formazione", {
                 "sessione_id": sessione_id, "iscrizione_id": iscrizione.pk,
@@ -4172,7 +4204,7 @@ def formazione_iscrizione_attestato_upload(request, sessione_id: int, iscrizione
         record = getattr(iscrizione, "record_completamento", None)
     if record is None:
         messages.error(request, "Impossibile registrare il completamento.")
-        return redirect("anagrafica:formazione_sessione_iscritti", sessione_id=sessione_id)
+        return _torna_iscritti(request, sessione_id)
 
     rilasciato_da = (request.POST.get("rilasciato_da") or "").strip()[:200]
     numero = (request.POST.get("numero_attestato") or "").strip()[:100]
@@ -4218,7 +4250,7 @@ def formazione_iscrizione_attestato_upload(request, sessione_id: int, iscrizione
     except Exception:
         logger.exception("Upload attestato organizzatore fallito (iscrizione %s)", iscrizione.pk)
         messages.error(request, "Errore durante l'archiviazione dell'attestato.")
-    return redirect("anagrafica:formazione_sessione_iscritti", sessione_id=sessione_id)
+    return _torna_iscritti(request, sessione_id)
 
 
 @login_required
@@ -5288,7 +5320,7 @@ def formazione_plan(request, legacy_id: int | None = None):
             "tipo":   "CORSO",
             "tipo_label": "Corso",
             "titolo": f"{s.corso.codice} — {s.corso.titolo[:60]}",
-            "sub":    f"Sessione {s.codice_sessione} · {s.stato_effettivo_display}",
+            "sub":    f"Edizione {s.codice_sessione} · {s.stato_effettivo_display}",
             "url":    f"/anagrafica/formazione/sessioni/{s.pk}/",
             "stato":  s.stato_effettivo,
             "badge":  s.stato_effettivo.lower(),

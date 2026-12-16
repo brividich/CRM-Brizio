@@ -110,7 +110,7 @@ class PreparaSessioneTests(TestCase):
         self.assertTrue(stato_preparazione(self.sess)["completa"])
         self.assertNotContains(self.client.get(detail), "Riprendi la preparazione")
         r = self.client.get(self._url())
-        self.assertContains(r, "Sessione pronta")
+        self.assertContains(r, "Edizione pronta")
         self.assertContains(r, "QR d'aula")
 
     def test_edizione_completata_non_si_prepara(self):

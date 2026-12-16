@@ -182,7 +182,7 @@ def cosa_manca(sessione, cfg=None) -> list[str]:
     elif any(problema_domanda(d) for d in tutte):
         manca.append("ci sono domande da sistemare (risposta giusta mancante o meno di due risposte)")
     if not iscrizioni(sessione).exists():
-        manca.append("nessun iscritto alla sessione")
+        manca.append("nessun iscritto all'edizione")
     cfg = cfg or config(sessione)
     if cfg and cfg.scadenza and cfg.disponibile_dal and cfg.scadenza < cfg.disponibile_dal:
         manca.append("la scadenza è prima della data di apertura")
@@ -420,15 +420,15 @@ def motivo_accesso_negato(sessione, cfg, enrollment, *, anteprima: bool) -> str:
     if cfg is None or not cfg.pubblicata:
         return "La lezione online non è ancora stata pubblicata."
     if enrollment is None:
-        return "Non risulti iscritto a questa sessione."
+        return "Non risulti iscritto a questa edizione."
     if enrollment.stato in STATI_ESCLUSI:
-        return "La tua iscrizione a questa sessione è stata ritirata."
+        return "La tua iscrizione a questa edizione è stata ritirata."
     if sessione.stato == "ANNULLATA":
-        return "La sessione è stata annullata."
+        return "L'edizione è stata annullata."
     if sessione.stato == "COMPLETATA" or sessione.is_approvata:
-        return "La sessione è chiusa: la lezione online non è più disponibile."
+        return "L'edizione è chiusa: la lezione online non è più disponibile."
     if enrollment.stato in ESITI_FINALI_NEGATIVI:
-        return "Per questa sessione hai già un esito registrato: la lezione online non è più disponibile."
+        return "Per questa edizione hai già un esito registrato: la lezione online non è più disponibile."
     oggi = timezone.localdate()
     if cfg.disponibile_dal and oggi < cfg.disponibile_dal:
         return f"La lezione sarà disponibile dal {cfg.disponibile_dal:%d-%m-%Y}."

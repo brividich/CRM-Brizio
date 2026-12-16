@@ -343,6 +343,7 @@ urlpatterns = [
     path("qualifiche/sessioni/candidati", views.qualifica_sessione_candidati, name="qualifica_sessione_candidati"),
     path("qualifiche/sessioni/<int:sessione_id>/", views.qualifica_sessione_detail, name="qualifica_sessione_detail"),
     path("qualifiche/sessioni/<int:sessione_id>/report.csv", views.qualifica_sessione_report_csv, name="qualifica_sessione_report_csv"),
+    path("qualifiche/sessioni/<int:sessione_id>/collega", views.qualifica_sessione_collega, name="qualifica_sessione_collega"),
     path("qualifiche/sessioni/<int:sessione_id>/elimina", views.qualifica_sessione_delete, name="qualifica_sessione_delete"),
     path("qualifiche/sessioni/<int:sessione_id>/attestati", views.qualifica_sessione_attestati, name="qualifica_sessione_attestati"),
     path("qualifiche/sessioni/<int:sessione_id>/partecipante/aggiungi", views.qualifica_sessione_partecipante_add, name="qualifica_sessione_partecipante_add"),
@@ -870,6 +871,7 @@ urlpatterns = [
     # Sessioni in aula (25/11/2026): presenze in un tocco, QR d'aula, test dal telefono, chiusura, efficacia
     path("formazione/sessioni/<int:sessione_id>/lezioni/<int:lezione_id>/presenze/tutti", views_aula.presenze_tutti, name="formazione_presenze_tutti"),
     path("formazione/sessioni/<int:sessione_id>/lezioni/<int:lezione_id>/presenze/rapida", views_aula.presenza_rapida, name="formazione_presenza_rapida"),
+    path("formazione/sessioni/<int:sessione_id>/presenze/eccezione", views_aula.presenze_eccezione, name="formazione_presenze_eccezione"),
     path("formazione/sessioni/<int:sessione_id>/aula/qr", views_aula.qr, name="formazione_aula_qr"),
     path("formazione/sessioni/<int:sessione_id>/locandina/", views_locandina.sessione_locandina,
          name="formazione_sessione_locandina"),

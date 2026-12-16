@@ -36,7 +36,7 @@ body.theme-dark .au-seg{border-color:#334155}body.theme-dark .au-seg button{back
   <div class="hr-pagehead">
     <div>
       <div class="hr-pagehead-eyebrow">
-        <a href="{% url 'anagrafica:formazione_sessioni_list' %}" style="color:#94a3b8;text-decoration:none;">Sessioni</a>
+        <a href="{% url 'anagrafica:formazione_sessioni_list' %}" style="color:#94a3b8;text-decoration:none;">Edizioni</a>
         &rsaquo;
         <a href="{% url 'anagrafica:formazione_sessione_detail' sessione.pk %}" style="color:#94a3b8;text-decoration:none;">{{ sessione.codice_sessione }}</a>
         &rsaquo;
@@ -85,7 +85,7 @@ body.theme-dark .au-seg{border-color:#334155}body.theme-dark .au-seg button{back
           <span class="hr-metric-lbl">Partecipanti</span>
           <span class="hr-metric-val">{{ righe|length }}</span>
         </div>
-        <div class="hr-metric-sub">Iscritti alla sessione</div>
+        <div class="hr-metric-sub">Iscritti all'edizione</div>
       </div>
     </a>
     <a class="hr-metric kpi-link" href="#lezione-registro" title="Vai al registro presenze: le righe con una presenza registrata sono questo numero">
@@ -98,7 +98,7 @@ body.theme-dark .au-seg{border-color:#334155}body.theme-dark .au-seg button{back
         <div class="hr-metric-sub">Con presenza registrata</div>
       </div>
     </a>
-    <a class="hr-metric kpi-link" href="{% url 'anagrafica:formazione_sessione_detail' sessione.pk %}#sessione-lezioni" title="Apri le lezioni della sessione, dove si gestiscono orari e durata">
+    <a class="hr-metric kpi-link" href="{% url 'anagrafica:formazione_sessione_detail' sessione.pk %}#sessione-lezioni" title="Apri le lezioni dell'edizione, dove si gestiscono orari e durata">
       <div class="hr-metric-ico amber">⏱</div>
       <div class="hr-metric-body">
         <div class="hr-metric-top">
@@ -108,7 +108,7 @@ body.theme-dark .au-seg{border-color:#334155}body.theme-dark .au-seg button{back
         <div class="hr-metric-sub">{{ lezione.ora_inizio|time:"H:i" }} – {{ lezione.ora_fine|time:"H:i" }}</div>
       </div>
     </a>
-    <a class="hr-metric kpi-link" href="{% url 'anagrafica:formazione_sessione_detail' sessione.pk %}#sessione-lezioni" title="Apri le lezioni della sessione, dove si gestisce la data">
+    <a class="hr-metric kpi-link" href="{% url 'anagrafica:formazione_sessione_detail' sessione.pk %}#sessione-lezioni" title="Apri le lezioni dell'edizione, dove si gestisce la data">
       <div class="hr-metric-ico navy">📅</div>
       <div class="hr-metric-body">
         <div class="hr-metric-top">
@@ -345,7 +345,7 @@ body.theme-dark .au-seg{border-color:#334155}body.theme-dark .au-seg button{back
     </div>
     {% else %}
     <div style="padding:24px 16px;font-size:13px;color:#94a3b8;text-align:center;">
-      Nessun dipendente iscritto a questa sessione.
+      Nessun dipendente iscritto a questa edizione.
     </div>
     {% endif %}
   </div>
@@ -411,7 +411,7 @@ body.theme-dark .au-seg{border-color:#334155}body.theme-dark .au-seg button{back
     <a href="{% url 'anagrafica:formazione_sessione_iscritti' sessione.pk %}"
        style="font-size:13px;color:#3b82f6;text-decoration:none;">← Torna alla lista iscritti</a>
     <a href="{% url 'anagrafica:formazione_sessione_detail' sessione.pk %}"
-       style="font-size:13px;color:#3b82f6;text-decoration:none;">← Dettaglio sessione</a>
+       style="font-size:13px;color:#3b82f6;text-decoration:none;">← Dettaglio edizione</a>
   </div>
 
 </div>

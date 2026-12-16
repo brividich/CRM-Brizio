@@ -4,6 +4,10 @@ Renderizzato sia inline (deep-link ?tipo=) sia via HTMX al cambio del select.
 Le checkbox (name=dipendenti_selezionati) vivono dentro il <form> della pagina.
 {% endcomment %}
 {% if tipo %}
+  {% if corsi_rinnovo %}
+  <div class="qs-corso-rinnovo" role="note">🎓 «{{ tipo.nome }}» si rinnova con il corso {% for c in corsi_rinnovo %}<strong>{{ c.codice }}</strong> «{{ c.titolo }}»{% if c.qualifica_effetto == "AGGIORNAMENTO" %} (aggiornamento){% elif corsi_rinnovo|length > 1 %} (base){% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}.
+    Selezionate le persone, «Continua» le porta in un'edizione del corso (già pianificata o nuova): la qualifica si rinnova alla chiusura dell'edizione, con presenze e attestato.</div>
+  {% endif %}
   <div class="qs-cand-bar">
     <div class="qs-cand-meta">
       <strong>{{ candidati|length }}</strong> {% if candidati|length == 1 %}dipendente detiene{% else %}dipendenti detengono{% endif %} «{{ tipo.nome }}»
@@ -54,3 +58,5 @@ Le checkbox (name=dipendenti_selezionati) vivono dentro il <form> della pagina.
 {% else %}
   <div class="qs-empty-cand">👆 Seleziona un tipo di qualifica per vedere chi è da rinnovare.</div>
 {% endif %}
+<style>.qs-corso-rinnovo{border:1px solid #fed7aa;background:#fff7ed;border-radius:10px;padding:10px 12px;font-size:13px;margin-bottom:10px;color:#7c2d12}
+body.theme-dark .qs-corso-rinnovo{background:rgba(255,107,0,.10);color:var(--text)}</style>

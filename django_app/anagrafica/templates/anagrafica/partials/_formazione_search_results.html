@@ -4,7 +4,7 @@
   <div class="fmd-empty">
     <span class="fmd-ebadge" style="background:#e8f3fb;color:#1f87cd;"><svg class="fmd-ico"><use href="#i-search"/></svg></span>
     <span class="fmd-et">Inizia a cercare</span>
-    <span class="fmd-em">Digita un termine per trovare corsi, sessioni, piani, qualifiche, docenti, aziende formative, argomenti del programma, dipendenti e attestati.</span>
+    <span class="fmd-em">Digita un termine per trovare corsi, edizioni, piani, qualifiche, docenti, aziende formative, argomenti del programma, dipendenti e attestati.</span>
   </div>
 </section>
 {% elif totale == 0 %}
@@ -44,7 +44,7 @@
 {% if risultati.sessioni %}
 <section class="fmd-panel fmd-block">
   <div class="fmd-block-head">
-    <div class="fmd-block-title"><svg class="fmd-ico"><use href="#i-calendar"/></svg>Sessioni <span class="fmd-count">{{ risultati.sessioni|length }}</span></div>
+    <div class="fmd-block-title"><svg class="fmd-ico"><use href="#i-calendar"/></svg>Edizioni <span class="fmd-count">{{ risultati.sessioni|length }}</span></div>
   </div>
   <div class="fmd-areas">
     {% for s in risultati.sessioni %}
@@ -114,7 +114,7 @@
           <span class="fmd-area-desc">
             {% if i.tipo == "INTERNO" %}Interno{% else %}Esterno{% endif %}
             {% if i.ente %} · {{ i.ente|truncatechars:40 }}{% endif %}
-            · {{ i.n_sessioni }} sessione{{ i.n_sessioni|pluralize:",i" }} da titolare
+            · {{ i.n_sessioni }} edizion{{ i.n_sessioni|pluralize:"e,i" }} da titolare
             {% if i.n_lezioni %} · {{ i.n_lezioni }} lezion{{ i.n_lezioni|pluralize:"e,i" }}{% endif %}
           </span>
         </a>

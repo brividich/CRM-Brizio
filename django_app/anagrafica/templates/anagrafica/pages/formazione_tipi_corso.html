@@ -53,17 +53,19 @@ body.theme-dark .tc-banner{background:rgba(214,158,46,.12);color:#fcd34d;border-
             {% if n_senza_tipo %}<a class="fmd-badge fmd-b-amber" href="{% url 'anagrafica:formazione_corsi_list' %}?tipo=nessuno" title="Apri l'elenco corsi filtrato: senza tipo">{{ n_senza_tipo }} corsi senza tipo</a>{% endif %}</div>
           <div class="fmd-tablewrap" data-fm-table-skip="1">
             <table class="fmd-table">
-              <thead><tr><th>Tipo</th><th class="fmd-r">Corsi</th><th class="fmd-r">Obbligatori</th><th class="fmd-r" title="MT CN 06 §9.5: dopo quanti mesi il responsabile di reparto valuta l'efficacia dei corsi in aula">Efficacia dopo</th>{% if is_editor %}<th></th>{% endif %}</tr></thead>
+              <thead><tr><th>Tipo</th><th class="fmd-r">Corsi</th><th class="fmd-r">Obbligatori</th><th class="fmd-r" title="Regola di superamento dei corsi del tipo che non ne hanno una propria">Per superarlo</th><th class="fmd-r" title="MT CN 06 §9.5: dopo quanti mesi il responsabile di reparto valuta l'efficacia dei corsi in aula">Efficacia dopo</th>{% if is_editor %}<th></th>{% endif %}</tr></thead>
               <tbody>
               {% for t in tipi %}
                 {% if is_editor and modifica == t.pk|stringformat:"s" %}
-                <tr><td colspan="5">
+                <tr><td colspan="6">
                   <form method="post" action="{% url 'anagrafica:formazione_tipi_corso_azione' %}" class="tc-form">
                     {% csrf_token %}<input type="hidden" name="azione" value="modifica"><input type="hidden" name="tipo_id" value="{{ t.pk }}">
                     <label>Nome<input name="nome" value="{{ t.nome }}" maxlength="80" required></label>
                     <label>Cosa comprende<input name="descrizione" value="{{ t.descrizione }}" maxlength="200"></label>
                     <label>Colore<input type="color" name="colore" value="{{ t.colore }}"></label>
                     <label>Efficacia dopo (mesi, 0 = no)<input type="number" name="efficacia_mesi" min="0" max="36" value="{{ t.efficacia_mesi }}" style="width:90px;"></label>
+                    <label title="Vale per i corsi del tipo senza regola propria. Vuoto = la presenza minima generale ({{ presenza_generale }}%).">Presenza minima (%)<input type="number" name="presenza_minima_pct" min="0" max="100" value="{{ t.presenza_minima_pct|default_if_none:'' }}" placeholder="{{ presenza_generale }}" style="width:90px;"></label>
+                    <label style="flex-direction:row;align-items:center;gap:6px;"><input type="checkbox" name="richiede_esame_finale" value="1"{% if t.richiede_esame_finale %} checked{% endif %}> Verifica finale obbligatoria</label>
                     <span class="tc-mini"><button class="fmd-btn fmd-btn-primary" type="submit">Salva</button><a class="fmd-btn fmd-btn-ghost" href="?">Annulla</a></span>
                   </form>
                 </td></tr>
@@ -72,6 +74,7 @@ body.theme-dark .tc-banner{background:rgba(214,158,46,.12);color:#fcd34d;border-
                   <td><span class="tc-dot" style="background:{{ t.colore }};"></span><strong>{{ t.nome }}</strong>{% if t.descrizione %}<div class="fmd-muted" style="font-size:12px;margin-left:19px;">{{ t.descrizione }}</div>{% endif %}</td>
                   <td class="fmd-r fmd-num"><a href="{% url 'anagrafica:formazione_corsi_list' %}?tipo={{ t.pk }}">{{ t.n_corsi }}</a></td>
                   <td class="fmd-r fmd-num">{% if t.n_obbligatori %}<a href="{% url 'anagrafica:formazione_corsi_list' %}?tipo={{ t.pk }}&amp;obbligatorio=1" title="Obbligatori per tutti o per mansione, ruolo, processo">{{ t.n_obbligatori }}</a>{% else %}0{% endif %}</td>
+                  <td class="fmd-r fmd-num">{% if t.presenza_minima_pct is not None %}{{ t.presenza_minima_pct }}%{% else %}<span class="fmd-muted" title="Presenza minima generale">{{ presenza_generale }}%</span>{% endif %}{% if t.richiede_esame_finale %} + verifica{% endif %}</td>
                   <td class="fmd-r fmd-num">{% if t.efficacia_mesi %}{{ t.efficacia_mesi }} mesi{% else %}<span class="fmd-muted">non richiesta</span>{% endif %}</td>
                   {% if is_editor %}<td class="fmd-nowrap" style="text-align:right;">
                     <a class="fmd-btn fmd-btn-ghost fmd-btn-mini" href="?modifica={{ t.pk }}">Modifica</a>
@@ -91,6 +94,13 @@ body.theme-dark .tc-banner{background:rgba(214,158,46,.12);color:#fcd34d;border-
             <span style="font-size:13px;font-weight:600;">Corsi senza tipo: efficacia dopo</span>
             <input type="number" name="efficacia_mesi" min="0" max="36" value="{{ efficacia_senza_tipo }}" class="fmd-select" style="width:80px;" aria-label="Mesi per i corsi senza tipo">
             <span class="fmd-muted" style="font-size:12.5px;">mesi (0 = non richiesta)</span>
+            <button class="fmd-btn fmd-btn-ghost" type="submit" style="padding:5px 12px;">Salva</button>
+          </form>
+          <form method="post" action="{% url 'anagrafica:formazione_tipi_corso_azione' %}" style="margin-top:8px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;border:1px dashed var(--border,#d7e0ea);border-radius:10px;" title="Ordine: regola del corso, poi tipo di corso, poi questa">
+            {% csrf_token %}<input type="hidden" name="azione" value="presenza_generale">
+            <span style="font-size:13px;font-weight:600;">Presenza minima generale</span>
+            <input type="number" name="presenza_minima" min="0" max="100" value="{{ presenza_generale }}" class="fmd-select" style="width:80px;" aria-label="Presenza minima generale in percentuale">
+            <span class="fmd-muted" style="font-size:12.5px;">% per i corsi senza regola propria e senza soglia del tipo ({{ n_con_regola_corso }} cors{{ n_con_regola_corso|pluralize:"o ha,i hanno" }} una regola propria)</span>
             <button class="fmd-btn fmd-btn-ghost" type="submit" style="padding:5px 12px;">Salva</button>
           </form>
           <form method="post" action="{% url 'anagrafica:formazione_tipi_corso_azione' %}" class="tc-form" style="margin-top:12px;">

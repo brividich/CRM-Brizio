@@ -17,7 +17,7 @@ Contesto: sessione, online (views_sessione_online.contesto_gestione), gestore, p
       <p class="so-sub">
         {% if cfg.pubblicata %}Pubblicata il {{ cfg.pubblicata_il|date:"d-m-Y H:i" }}{% if cfg.pubblicata_da_nome %} da {{ cfg.pubblicata_da_nome }}{% endif %} · {% endif %}
         {% if cfg.disponibile_dal %}aperta dal {{ cfg.disponibile_dal|date:"d-m-Y" }}{% endif %}{% if cfg.scadenza %} fino al {{ cfg.scadenza|date:"d-m-Y" }}{% endif %}
-        {% if not cfg %}Gli iscritti ricevono una notifica nel portale, guardano le slide e fanno il test: l'esito va sull'iscrizione a questa sessione.{% endif %}
+        {% if not cfg %}Gli iscritti ricevono una notifica nel portale, guardano le slide e fanno il test: l'esito va sull'iscrizione a questa edizione.{% endif %}
       </p>
     </div>
     <div class="so-actions">
@@ -44,7 +44,7 @@ Contesto: sessione, online (views_sessione_online.contesto_gestione), gestore, p
     <div class="so-banner"><strong>Per pubblicare manca:</strong> {{ online.manca|join:"; " }}.</div>
     {% endif %}
     {% if cfg and not cfg.materiale_corso and sessione.corso.is_elearning and online.slide_corso %}
-    <div class="so-banner"><strong>Due materiali diversi.</strong> Questa lezione usa slide e domande copiate nella sessione; il corso online e il link aperto usano quelle del corso ({{ online.slide_corso }} slide, {{ online.domande_corso }} domande). Chi completa da lì risulta comunque completato qui. Per avere un solo materiale: {% if gestore and not sessione.is_approvata %}<a href="{% url 'anagrafica:sessione_online_prepara' sessione.pk %}?passo=slide">Modifica → «Usa il materiale del corso»</a>{% else %}«Usa il materiale del corso» nella preparazione{% endif %}.</div>
+    <div class="so-banner"><strong>Due materiali diversi.</strong> Questa lezione usa slide e domande copiate nell'edizione; il corso online e il link aperto usano quelle del corso ({{ online.slide_corso }} slide, {{ online.domande_corso }} domande). Chi completa da lì risulta comunque completato qui. Per avere un solo materiale: {% if gestore and not sessione.is_approvata %}<a href="{% url 'anagrafica:sessione_online_prepara' sessione.pk %}?passo=slide">Modifica → «Usa il materiale del corso»</a>{% else %}«Usa il materiale del corso» nella preparazione{% endif %}.</div>
     {% endif %}
 
     <div class="so-grid3">

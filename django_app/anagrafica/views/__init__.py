@@ -438,6 +438,7 @@ from .qualifiche import (
     dpi_tipo_delete,
     dpi_tipo_edit,
     qualifica_sessione_candidati,
+    qualifica_sessione_collega,
     qualifica_sessione_create,
     qualifica_sessione_delete,
     qualifica_sessione_detail,

@@ -63,7 +63,7 @@ def sessione_da_token(tok: str) -> TrainingSession | None:
 
 def _verifica_aperta(sessione) -> None:
     if sessione.stato in ("ANNULLATA", "COMPLETATA") or sessione.is_approvata:
-        raise AulaError("La sessione è chiusa: firme e test non si registrano più.")
+        raise AulaError("L'edizione è chiusa: firme e test non si registrano più.")
 
 
 def _dt(data, ora) -> datetime:
@@ -103,7 +103,7 @@ def identifica(sessione, matricola: str, cognome: str) -> TrainingEnrollment:
     per_id = {e.legacy_anagrafica_id: e for e in iscritti}
     trovati = [lid for lid, ms in matricole_attive(set(per_id)).items() if mat in ms]
     if not trovati:
-        raise AulaError("Questa matricola non è tra gli iscritti alla sessione: avvisa il docente.")
+        raise AulaError("Questa matricola non è tra gli iscritti all'edizione: avvisa il docente.")
     nomi = _helpers._build_nomi_map()
     for lid in trovati:
         if chiave_testo(nomi.get(lid, "")).startswith(ck) or ck in chiave_testo(nomi.get(lid, "")).split():
@@ -223,6 +223,75 @@ def segna(lezione, enrollment, stato: str, user, ingresso=None, uscita=None) -> 
     return p
 
 
+
+# ── Presenze per eccezione ─────────────────────────────────────────────────
+# Le giornate passate senza nessuna presenza tengono ferma la chiusura («nessuna
+# presenza registrata»). Qui la persona conferma la giornata in un colpo: tutti
+# presenti tranne quelli che toglie. Resta un atto di una persona (registrato_da),
+# mai una presunzione del portale.
+
+@dataclass
+class GiornataVuota:
+    lezione: TrainingLesson
+    attesi: list  # [TrainingEnrollment]
+    foglio: object = None  # TrainingSignatureSheet acquisito, se c'è: è la prova della giornata
+
+
+def giornate_senza_presenze(sessione, oggi=None) -> list[GiornataVuota]:
+    """Giornate già svolte dell'edizione senza nessuna presenza registrata, con i loro attesi."""
+    from ..models_formazione import TrainingSignatureSheet
+    from .training_turni import iscritti_attesi_lezione
+
+    oggi = oggi or timezone.localdate()
+    lezioni = [l for l in sessione.lezioni.exclude(presenze__isnull=False).order_by("data", "ora_inizio", "numero")
+               if not l.data or l.data <= oggi]
+    if not lezioni:
+        return []
+    tutte = [e for e in sessione.iscrizioni.order_by("legacy_anagrafica_id") if e.stato not in STATI_FINALI]
+    fogli = {}
+    for f in (TrainingSignatureSheet.objects.filter(lezione__in=lezioni, stato="ACQUISITO")
+              .order_by("-acquisito_il", "-pk")):
+        fogli.setdefault(f.lezione_id, f)
+    out = []
+    for l in lezioni:
+        attesi = iscritti_attesi_lezione(sessione, l, tutte)
+        if attesi:
+            out.append(GiornataVuota(l, attesi, fogli.get(l.pk)))
+    return out
+
+
+def presenze_per_eccezione(sessione, user, visti: set[tuple[int, int]], presenti: set[tuple[int, int]],
+                           oggi=None) -> tuple[int, int]:
+    """Registra le giornate vuote per le coppie ``(lezione_id, legacy_id)`` che la persona ha visto:
+    PRESENTE se spuntata, ASSENTE_INGIUST se tolta. Chi non era a video, e le giornate che nel
+    frattempo hanno avuto una presenza, non si toccano. Ritorna (presenti, assenti)."""
+    _verifica_aperta(sessione)
+    from .formazione_integrita import verifica_edizione_modificabile
+    verifica_edizione_modificabile(sessione)
+    n_pres = n_ass = 0
+    toccati = {}
+    with transaction.atomic():
+        for g in giornate_senza_presenze(sessione, oggi):
+            righe = []
+            for e in g.attesi:
+                coppia = (g.lezione.pk, e.legacy_anagrafica_id)
+                if coppia not in visti:
+                    continue
+                assente = coppia not in presenti
+                righe.append(TrainingLessonAttendance(
+                    lezione=g.lezione, legacy_anagrafica_id=e.legacy_anagrafica_id, enrollment=e,
+                    stato_presenza="ASSENTE_INGIUST" if assente else "PRESENTE",
+                    ore_effettive=Decimal("0") if assente else None, registrato_da=user))
+                n_ass += assente
+                n_pres += not assente
+                toccati[e.pk] = e
+            TrainingLessonAttendance.objects.bulk_create(righe)
+    if toccati:
+        from ..views.formazione import _ricalcola_presenze_iscrizioni
+        _ricalcola_presenze_iscrizioni(sessione, list(toccati.values()))
+    return n_pres, n_ass
+
+
 # ─────────────────────────────────────────────────────────────────────────────
 # Test in aula (motore della lezione online, senza slide)
 # ─────────────────────────────────────────────────────────────────────────────
@@ -274,13 +343,9 @@ class RigaChiusura:
 def _soglie(sessione) -> tuple[int, bool, int]:
     """(soglia presenza %, esame richiesto, soglia test %)."""
     from .sessione_online import config
-    soglia_pres, esame = SOGLIA_PRESENZA_PREDEFINITA, False
-    try:
-        regola = sessione.corso.regola_superamento
-        soglia_pres = int(regola.presenza_minima_percentuale or SOGLIA_PRESENZA_PREDEFINITA)
-        esame = bool(regola.richiede_esame_finale)
-    except Exception:
-        pass
+    from .formazione_regola import regola_effettiva
+    regola = regola_effettiva(sessione.corso)
+    soglia_pres, esame = regola.presenza_minima, regola.esame_finale
     cfg = config(sessione)
     return soglia_pres, esame, int(cfg.soglia_pct if cfg else 60)
 
@@ -343,7 +408,7 @@ def proposta(sessione) -> list[RigaChiusura]:
             r.proposto = "RITIRATO"
             r.motivo = f"già completato il {rec_altrove.data_completamento:%d/%m/%Y} (altra strada)"
         elif ha_lezioni and e.legacy_anagrafica_id not in con_presenze:
-            r.motivo = "nessuna presenza registrata"
+            r.motivo = "nessuna presenza registrata: conferma le giornate qui sopra"
         elif ha_lezioni and pct is not None and pct < soglia_pres:
             r.proposto, r.motivo = "ASSENTE", f"presenza {pct:.0f}% sotto il {soglia_pres}%"
         elif test_ok is False:
@@ -352,6 +417,8 @@ def proposta(sessione) -> list[RigaChiusura]:
             r.proposto, r.motivo = "ASSENTE", "test non fatto entro la scadenza della lezione"
         elif esame and test_ok is not True:
             r.motivo = "il corso chiede la verifica finale: manca il test"
+        elif not ha_lezioni and sessione.modalita == "ESTERNO":
+            r.motivo = "carica l'attestato dell'ente: chiude l'esito della persona"
         elif not ha_lezioni and test_ok is not True:
             r.motivo = "nessuna giornata registrata: decidi tu"
         else:
@@ -383,7 +450,8 @@ class EsitoChiusura:
     chiusa: bool = False
 
 
-def chiudi(sessione, user, esiti: dict[int, str], carta: dict[int, str] | None = None) -> EsitoChiusura:
+def chiudi(sessione, user, esiti: dict[int, str], carta: dict[int, str] | None = None,
+           date: dict | None = None) -> EsitoChiusura:
     """Applica gli esiti scelti; se nessuno resta aperto la sessione diventa «Completata»."""
     from ..views.formazione import _crea_employee_record, _motivi_blocco_completamento
     from .formazione_integrita import nome_utente
@@ -428,6 +496,7 @@ def chiudi(sessione, user, esiti: dict[int, str], carta: dict[int, str] | None =
                 # L'ultima presenza della persona, non la fine dell'edizione: in un'edizione
                 # annuale la fine (31/12) non dice quando ha fatto il corso (analisi 10/12/2026).
                 e.data_completamento = (e.data_completamento
+                                        or _data_scelta(sessione, (date or {}).get(e.pk), oggi)
                                         or ultima_presenza(sessione.pk, e.legacy_anagrafica_id, oggi=oggi)
                                         or data_c)
                 e.save(update_fields=["stato", "idoneo", "data_completamento", "updated_at"])
@@ -458,6 +527,18 @@ def chiudi(sessione, user, esiti: dict[int, str], carta: dict[int, str] | None =
             sessione.chiusa_da_nome = nome_utente(user)[:160]
             sessione.save(update_fields=["chiusa_il", "chiusa_da_nome", "updated_at"])
     return out
+
+
+def _data_scelta(sessione, valore, oggi):
+    """Data di completamento scritta a mano (edizione continua): solo fra inizio e oggi."""
+    from datetime import date as _date
+    try:
+        d = valore if isinstance(valore, _date) else _date.fromisoformat(str(valore or "").strip())
+    except ValueError:
+        return None
+    if d > oggi or (sessione.data_inizio and d < sessione.data_inizio):
+        return None
+    return d
 
 
 def _spegni_online(sessione) -> None:

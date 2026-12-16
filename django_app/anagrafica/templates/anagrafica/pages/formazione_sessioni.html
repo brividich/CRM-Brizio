@@ -1,7 +1,7 @@
 {% extends "core/base.html" %}
 {% load static %}
 
-{% block title %}Sessioni Formative | Anagrafica HR{% endblock %}
+{% block title %}Edizioni | Anagrafica HR{% endblock %}
 
 {% block extra_head %}
 {% include "anagrafica/components/_hr_restyle.html" %}
@@ -19,14 +19,14 @@
 
     <div class="fmd-pagehead">
       <div>
-        <template data-hub-percorso-gerarchia><a href="{% url 'anagrafica:formazione_dashboard' %}">Formazione</a><span class="fmd-sep"> / </span><span class="fmd-cur">Sessioni</span></template>
-        <h1><svg class="fmd-ico" style="font-size:24px;color:var(--fmd-cyan);"><use href="#i-calendar"/></svg>Sessioni <span class="fmd-count">{{ page_obj.paginator.count }}</span></h1>
+        <template data-hub-percorso-gerarchia><a href="{% url 'anagrafica:formazione_dashboard' %}">Formazione</a><span class="fmd-sep"> / </span><span class="fmd-cur">Edizioni</span></template>
+        <h1><svg class="fmd-ico" style="font-size:24px;color:var(--fmd-cyan);"><use href="#i-calendar"/></svg>Edizioni <span class="fmd-count">{{ page_obj.paginator.count }}</span></h1>
         <p class="fmd-ph-sub">Edizioni dei corsi · lezioni · iscritti · presenze.</p>
       </div>
       {% if is_editor %}
       <div class="fmd-pagehead-actions">
         <a href="{% url 'anagrafica:formazione_sessione_create' %}" class="fmd-btn fmd-btn-primary">
-          <svg class="fmd-ico"><use href="#i-plus"/></svg>Nuova sessione
+          <svg class="fmd-ico"><use href="#i-plus"/></svg>Nuova edizione
         </a>
       </div>
       {% endif %}
@@ -59,7 +59,7 @@
         </select>
         <button type="submit" class="fmd-btn fmd-btn-primary"><svg class="fmd-ico"><use href="#i-filter"/></svg>Filtra</button>
         <a href="{% url 'anagrafica:formazione_sessioni_list' %}" class="fmd-btn fmd-btn-ghost">Reset</a>
-        {% if n_da_chiudere %}<a href="{% if da_chiudere %}{% url 'anagrafica:formazione_sessioni_list' %}{% else %}?da_chiudere=1{% endif %}" class="fmd-btn {% if da_chiudere %}fmd-btn-primary{% else %}fmd-btn-ghost{% endif %}" title="Sessioni finite che risultano ancora pianificate o in corso">Da chiudere <span class="fmd-badge fmd-b-amber">{{ n_da_chiudere }}</span></a>{% endif %}
+        {% if n_da_chiudere %}<a href="{% if da_chiudere %}{% url 'anagrafica:formazione_sessioni_list' %}{% else %}?da_chiudere=1{% endif %}" class="fmd-btn {% if da_chiudere %}fmd-btn-primary{% else %}fmd-btn-ghost{% endif %}" title="Edizioni finite che risultano ancora pianificate o in corso">Da chiudere <span class="fmd-badge fmd-b-amber">{{ n_da_chiudere }}</span></a>{% endif %}
         {% if n_da_approvare %}<a href="{% if da_approvare %}{% url 'anagrafica:formazione_sessioni_list' %}{% else %}?da_approvare=1{% endif %}" class="fmd-btn {% if da_approvare %}fmd-btn-primary{% else %}fmd-btn-ghost{% endif %}" title="Edizioni completate in attesa dell'approvazione MOD.040 di MSM/MSO">Da approvare <span class="fmd-badge fmd-b-cyan">{{ n_da_approvare }}</span></a>{% endif %}
         {% if da_chiudere %}<input type="hidden" name="da_chiudere" value="1">{% endif %}
         {% if da_approvare %}<input type="hidden" name="da_approvare" value="1">{% endif %}
@@ -70,7 +70,7 @@
 
       {% if da_chiudere and page_obj %}
       <form method="post" action="{% url 'anagrafica:formazione_da_chiudere_azione' %}" id="dc-form">{% csrf_token %}
-      <p class="fmd-muted" style="margin:4px 0 10px;">Sessioni finite che risultano ancora pianificate o in corso (le online dopo la scadenza della lezione). «Chiudi» applica gli esiti che il portale sa proporre dalle presenze e dai test; chi non ha un esito proponibile tiene aperta la sessione (aprila e decidi). «Annulla» vale solo per le sessioni senza completamenti.</p>
+      <p class="fmd-muted" style="margin:4px 0 10px;">Edizioni finite che risultano ancora pianificate o in corso (le online dopo la scadenza della lezione). «Chiudi» applica gli esiti che il portale sa proporre dalle presenze e dai test; chi non ha un esito proponibile tiene aperta l'edizione (aprila e decidi). «Annulla» vale solo per le edizioni senza completamenti.</p>
       {% if is_editor %}<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
         <button class="fmd-btn fmd-btn-primary" name="azione" value="chiudi" type="submit" id="dc-chiudi"
                 data-hub-confirm="Chiudere le edizioni selezionate? Il portale applica gli esiti che sa proporre da presenze e test e registra i completamenti."
@@ -158,7 +158,7 @@
 
       {% if page_obj %}
       <div class="fmd-tfoot">
-        <span class="fmd-info">Pagina {{ page_obj.number }} di {{ page_obj.paginator.num_pages }} · {{ page_obj.paginator.count }} sessioni</span>
+        <span class="fmd-info">Pagina {{ page_obj.number }} di {{ page_obj.paginator.num_pages }} · {{ page_obj.paginator.count }} edizioni</span>
         {% if page_obj.paginator.num_pages > 1 %}
         <div class="fmd-pager">
           {% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}&corso={{ filtro_corso }}&stato={{ filtro_stato }}&anno={{ filtro_anno }}&modalita={{ filtro_modalita }}&q={{ q_search|urlencode }}{% if da_chiudere %}&da_chiudere=1{% endif %}{% if da_approvare %}&da_approvare=1{% endif %}">‹</a>{% endif %}
@@ -170,7 +170,7 @@
       {% else %}
       <div class="fmd-empty">
         <span class="fmd-ebadge" style="background:#eef2f7;color:#94a3b8;"><svg class="fmd-ico"><use href="#i-calendar"/></svg></span>
-        <span class="fmd-et">Nessuna sessione trovata</span>
+        <span class="fmd-et">Nessuna edizione trovata</span>
         <span class="fmd-em">Modifica i filtri oppure pianifica una nuova edizione.</span>
       </div>
       {% endif %}

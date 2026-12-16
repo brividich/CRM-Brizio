@@ -49,7 +49,7 @@
       <span class="fmd-alert-ic"><svg class="fmd-ico"><use href="#i-alert-cir"/></svg></span>
       <div class="fmd-alert-body">
         <div class="fmd-alert-t">Le scadenze della formazione non sono ancora calcolate.</div>
-        <div class="fmd-alert-m">Si riempiono quando si registrano corsi e sessioni.{% if is_editor %} Per ricalcolarle subito usa «Ricalcola scadenze» in alto.{% endif %}</div>
+        <div class="fmd-alert-m">Si riempiono quando si registrano corsi ed edizioni.{% if is_editor %} Per ricalcolarle subito usa «Ricalcola scadenze» in alto.{% endif %}</div>
       </div>
     </div>
     {% endif %}
@@ -109,7 +109,7 @@
 
       {% if page_obj.object_list %}
       {% if is_editor and not filtro_corso and page_obj.object_list %}
-      <p class="fmd-muted" style="font-size:12px;margin:0 0 8px;">«↻ Rinnova» crea la sessione per una persona. Per rinnovare più persone insieme, filtra per corso{% if corsi_list %}: {% for c in corsi_list %}<a class="fmd-data-link" href="?corso={{ c.pk }}{{ filtro_centro.suffisso }}">{{ c.codice }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}{% endif %}.</p>
+      <p class="fmd-muted" style="font-size:12px;margin:0 0 8px;">«↻ Rinnova» crea l'edizione per una persona. Per rinnovare più persone insieme, filtra per corso{% if corsi_list %}: {% for c in corsi_list %}<a class="fmd-data-link" href="?corso={{ c.pk }}{{ filtro_centro.suffisso }}">{{ c.codice }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}{% endif %}.</p>
       {% endif %}
       {% if is_editor and filtro_corso %}
       {# Selezione dipendenti → sessione di rinnovo (batch per-corso: richiede un corso filtrato). #}
@@ -118,7 +118,7 @@
         <input type="hidden" name="corso_id" value="{{ filtro_corso }}">
         <input type="hidden" name="back" value="anagrafica:formazione_scadenzario">
         <div style="display:flex;justify-content:flex-end;margin-bottom:8px;">
-          <button type="submit" class="fmd-btn fmd-btn-primary" style="font-size:12px;"><svg class="fmd-ico"><use href="#i-refresh"/></svg>Crea sessione di rinnovo con i selezionati</button>
+          <button type="submit" class="fmd-btn fmd-btn-primary" style="font-size:12px;"><svg class="fmd-ico"><use href="#i-refresh"/></svg>Crea edizione di rinnovo con i selezionati</button>
         </div>
       {% endif %}
       <div class="fmd-tablewrap">
@@ -166,7 +166,7 @@
                 {% endif %}
               </td>
               <td class="fmd-c">{% if sc.is_required %}<span class="fmd-badge fmd-b-red">Sì</span>{% else %}<span class="fmd-muted">—</span>{% endif %}</td>
-              {% if is_editor %}<td class="fmd-act-cell">{% if sc.stato_scadenza == "SCADUTO" or sc.stato_scadenza == "IN_SCADENZA_30" or sc.stato_scadenza == "IN_SCADENZA_90" or sc.stato_scadenza == "MAI_FREQUENTATO" %}{% if filtro_corso %}<button type="submit" class="fmd-act" name="dipendenti_selezionati" value="{{ sc.legacy_anagrafica_id }}" title="Crea la sessione di rinnovo con questa persona (e gli altri già selezionati)">↻ Rinnova</button>{% else %}{% include "anagrafica/partials/_formazione_rinnova_btn.html" with corso_id=sc.corso.pk legacy_id=sc.legacy_anagrafica_id back="anagrafica:formazione_scadenzario" titolo_corso=sc.corso.titolo %}{% endif %}{% endif %}</td>{% endif %}
+              {% if is_editor %}<td class="fmd-act-cell">{% if sc.stato_scadenza == "SCADUTO" or sc.stato_scadenza == "IN_SCADENZA_30" or sc.stato_scadenza == "IN_SCADENZA_90" or sc.stato_scadenza == "MAI_FREQUENTATO" %}{% if filtro_corso %}<button type="submit" class="fmd-act" name="dipendenti_selezionati" value="{{ sc.legacy_anagrafica_id }}" title="Crea l'edizione di rinnovo con questa persona (e gli altri già selezionati)">↻ Rinnova</button>{% else %}{% include "anagrafica/partials/_formazione_rinnova_btn.html" with corso_id=sc.corso.pk legacy_id=sc.legacy_anagrafica_id back="anagrafica:formazione_scadenzario" titolo_corso=sc.corso.titolo %}{% endif %}{% endif %}</td>{% endif %}
             </tr>
             {% endfor %}
           </tbody>

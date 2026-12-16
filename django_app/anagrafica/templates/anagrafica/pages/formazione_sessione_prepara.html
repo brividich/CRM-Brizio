@@ -117,13 +117,13 @@ body.theme-dark .sp-hint.warn{background:rgba(251,191,36,.12);color:#fbbf24}
       <div>
         <template data-hub-percorso-gerarchia>
           <a href="{% url 'anagrafica:formazione_dashboard' %}">Formazione</a><span class="fmd-sep"> / </span>
-          <a href="{% url 'anagrafica:formazione_sessioni_list' %}">Sessioni</a><span class="fmd-sep"> / </span>
+          <a href="{% url 'anagrafica:formazione_sessioni_list' %}">Edizioni</a><span class="fmd-sep"> / </span>
           <a href="{% url 'anagrafica:formazione_sessione_detail' sessione.pk %}">{{ sessione.codice_sessione }}</a><span class="fmd-sep"> / </span>
           <span class="fmd-cur">Prepara</span>
         </template>
         <h1>
           <svg class="fmd-ico" style="font-size:24px;color:var(--fmd-cyan);"><use href="#i-cal-clock"/></svg>
-          Prepara la sessione
+          Prepara l'edizione
         </h1>
         <div class="fmd-muted" style="font-size:13px;">{{ sessione.corso.titolo }} · <b>{{ sessione.codice_sessione }}</b> · {{ sessione.get_modalita_display }}</div>
       </div>
@@ -143,8 +143,8 @@ body.theme-dark .sp-hint.warn{background:rgba(251,191,36,.12);color:#fbbf24}
         <div class="sp-main">
 
         {% if passo == "dati" %}
-          <h2>{{ n_passo }} · Dati della sessione</h2>
-          <div class="sp-hint ok">✓ Sessione creata: programma e materiale scelti sono stati copiati dal corso.</div>
+          <h2>{{ n_passo }} · Dati dell'edizione</h2>
+          <div class="sp-hint ok">✓ Edizione creata: programma e materiale scelti sono stati copiati dal corso.</div>
           <div class="sp-tbl" data-table-enhanced="0"><table class="hr-table">
             <tbody>
               <tr><th style="width:150px;">Corso</th><td>{{ sessione.corso.titolo }}</td></tr>
@@ -197,7 +197,7 @@ body.theme-dark .sp-hint.warn{background:rgba(251,191,36,.12);color:#fbbf24}
             <tbody>
               {% for lz in lezioni %}
               <tr>
-                <td>{{ lz.numero }}</td>
+                <td>{{ lz.numero }}{% if lz.gruppo %} <small class="fmd-muted">G{{ lz.gruppo }}</small>{% endif %}</td>
                 <td>{{ lz.data|date:"D d-m-Y" }}{% if lz.avvisi %}<div class="sp-av">{% for a in lz.avvisi %}<span>{{ a }}</span>{% endfor %}</div>{% endif %}</td>
                 <td>{{ lz.ora_inizio|time:"H:i" }}–{{ lz.ora_fine|time:"H:i" }}</td>
                 <td>{{ lz.pausa_minuti|default:0 }}′</td>
@@ -351,8 +351,8 @@ body.theme-dark .sp-hint.warn{background:rgba(251,191,36,.12);color:#fbbf24}
           {% include "anagrafica/components/_prepara_gruppi.html" %}
 
         {% else %}
-          <h2>{{ n_passo }} · {% if stato.completa %}Sessione pronta{% else %}Quasi pronta{% endif %}</h2>
-          {% if not stato.completa %}<div class="sp-hint warn">Manca: {{ mancanti_etichette|join:", " }}. Puoi completarlo ora o più tardi: la pagina della sessione ti ricorda dove eri.</div>{% endif %}
+          <h2>{{ n_passo }} · {% if stato.completa %}Edizione pronta{% else %}Quasi pronta{% endif %}</h2>
+          {% if not stato.completa %}<div class="sp-hint warn">Manca: {{ mancanti_etichette|join:", " }}. Puoi completarlo ora o più tardi: la pagina dell'edizione ti ricorda dove eri.</div>{% endif %}
           <ul class="sp-pronta">
             {% if "giornate" in stato.passi %}
             <li class="{% if lezioni %}ok{% else %}no{% endif %}"><span><span class="sp-ic">{% if lezioni %}✓{% else %}!{% endif %}</span>
@@ -377,8 +377,7 @@ body.theme-dark .sp-hint.warn{background:rgba(251,191,36,.12);color:#fbbf24}
           <ul class="sp-pronta">
             {% for g in riepilogo_gruppi %}
             <li class="{% if g.n and g.lezioni %}ok{% else %}no{% endif %}"><span><span class="sp-ic">{% if g.n and g.lezioni %}✓{% else %}!{% endif %}</span>
-              <b>Gruppo {{ forloop.counter }}</b> · {{ g.sessione.codice_sessione }} · {{ g.n }} person{{ g.n|pluralize:"a,e" }} · {{ g.lezioni }} giornat{{ g.lezioni|pluralize:"a,e" }}{% if g.attuale %} <small>(questa)</small>{% endif %}</span>
-              {% if not g.attuale %}<a class="hr-btn hr-btn-sm hr-btn-outline" href="{% url 'anagrafica:formazione_sessione_prepara' g.sessione.pk %}">Apri</a>{% endif %}</li>
+              <b>{{ g.nome }}</b> · {{ g.quando }} · {{ g.n }} person{{ g.n|pluralize:"a,e" }} · {{ g.lezioni }} giornat{{ g.lezioni|pluralize:"a,e" }}</span></li>
             {% endfor %}
           </ul>
           {% endif %}
@@ -392,7 +391,7 @@ body.theme-dark .sp-hint.warn{background:rgba(251,191,36,.12);color:#fbbf24}
           {% elif sessione.modalita == "ESTERNO" %}
           <div class="sp-hint">A corso finito carica l'attestato di ogni iscritto dalla pagina iscritti e chiudi l'esito.</div>
           {% elif sessione.modalita == "REMOTO" %}
-          <div class="sp-hint">Il link della diretta va nel campo «Sede» della sessione{% if sessione.sede %}: {{ sessione.sede }}{% endif %}.</div>
+          <div class="sp-hint">Il link della diretta va nel campo «Sede» dell'edizione{% if sessione.sede %}: {{ sessione.sede }}{% endif %}.</div>
           {% endif %}
         {% endif %}
         </div>
@@ -407,7 +406,7 @@ body.theme-dark .sp-hint.warn{background:rgba(251,191,36,.12);color:#fbbf24}
             {% if sessione.sala %}<div class="sp-kv"><span>Sala</span><b>{{ sessione.sala.nome }}</b></div>{% endif %}
             {% if n_gruppi_edizione > 1 %}<div class="sp-kv"><span>Gruppi</span><b>{{ n_gruppi_edizione }}</b></div>{% endif %}
           </div>
-          <div class="sp-hint">Tutto si salva subito: puoi uscire e riprendere dalla pagina della sessione.</div>
+          <div class="sp-hint">Tutto si salva subito: puoi uscire e riprendere dalla pagina dell'edizione.</div>
         </aside>
       </div>
 
@@ -417,7 +416,7 @@ body.theme-dark .sp-hint.warn{background:rgba(251,191,36,.12);color:#fbbf24}
         {% if passo_succ %}
           <a class="hr-btn hr-btn-primary" href="?passo={{ passo_succ }}">{% if passo == "dati" or passo == "gruppi" or passo == "giornate" and lezioni or passo == "iscritti" and iscrizioni %}Avanti{% else %}Salta per ora{% endif %} →</a>
         {% else %}
-          <a class="hr-btn hr-btn-primary" href="{% url 'anagrafica:formazione_sessione_detail' sessione.pk %}">Vai alla sessione</a>
+          <a class="hr-btn hr-btn-primary" href="{% url 'anagrafica:formazione_sessione_detail' sessione.pk %}">Vai all'edizione</a>
         {% endif %}
       </div>
     </section>

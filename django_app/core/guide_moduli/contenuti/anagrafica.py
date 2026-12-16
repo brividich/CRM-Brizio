@@ -14,9 +14,9 @@ GUIDA = {
     "uso": [
         {
             "id": "lezione-online-partecipante",
-            "titolo": "Lezione online di una sessione: slide e test",
+            "titolo": "Lezione online di un'edizione: slide e test",
             "blocchi": [
-                ("p", "Se sei iscritto a una sessione con lezione online ricevi una notifica nel portale (il portale non "
+                ("p", "Se sei iscritto a un'edizione con lezione online ricevi una notifica nel portale (il portale non "
                       "manda email: l'eventuale mail arriva dall'azienda). La trovi anche in «Le mie attività» e in "
                       "Formazione → I miei corsi online."),
                 ("ul", [
@@ -27,7 +27,7 @@ GUIDA = {
                     "Superi il test con la percentuale indicata (di solito 70%). Se non lo superi puoi riprovare finché "
                     "hai tentativi; finiti quelli, il responsabile della formazione può concedertene un altro.",
                 ]),
-                ("nota", "Superato il test, presenza ed esito sono registrati sulla sessione; il corso entra nel tuo "
+                ("nota", "Superato il test, presenza ed esito sono registrati sull'edizione; il corso entra nel tuo "
                          "libretto quando il responsabile registra il completamento."),
             ],
         },
@@ -788,7 +788,7 @@ GUIDA = {
                 ("ul", [
                     "Visita medica → apre «Nuova giornata di visite» già sul tipo giusto (chi ha visita scaduta o mancante è proposto come candidato).",
                     "Qualifica → apre «Nuova sessione di rinnovo» del tipo (solo per chi gestisce le qualifiche).",
-                    "Formazione → porta nella creazione della sessione del corso con la persona già iscritta (serve il permesso di modifica della formazione). In fondo alla pagina resta la selezione multipla per corso.",
+                    "Formazione → porta nella creazione dell'edizione del corso con la persona già iscritta (serve il permesso di modifica della formazione). In fondo alla pagina resta la selezione multipla per corso.",
                     "Contratto → apre una finestra già compilata dall'ultimo contratto: inizio il giorno dopo la scadenza, stessa tipologia, livello e qualifica; la data di fine vuota vuol dire tempo indeterminato. Al salvataggio il contratto precedente resta nello storico della scheda e si torna allo scadenzario (solo utenti HR).",
                     "Fine periodo di prova → «Apri scheda» sulla sezione Contratto: la prova non si rinnova, si conferma o si trasforma da lì.",
                 ]),
@@ -893,7 +893,7 @@ GUIDA = {
                     "nelle barre «Obblighi del personale» le voci «In scadenza», «Scaduti» e «Da acquisire» aprono il "
                     "Libretto sanitario nella vista per requisito; «Mansioni da guardare» porta al Mansionario già "
                     "filtrato (scoperte, uomo solo, concentrate).",
-                    "Libretto sanitario, vista per requisito: colonna «Azione» con «↻ Rinnova» per i corsi (sessione "
+                    "Libretto sanitario, vista per requisito: colonna «Azione» con «↻ Rinnova» per i corsi (edizione "
                     "con la persona già iscritta), «+ Visita» per le visite (giornata di visite sul tipo giusto), "
                     "«↻ Rinnova» per le qualifiche e «Apri DPI» per i DPI. Il pulsante compare solo a chi ha il permesso.",
                     "Conformità alla mansione: i badge Formazione, Visite, Qualifiche e DPI aprono la scheda della "
@@ -1017,9 +1017,9 @@ GUIDA = {
             "blocchi": [
                 ("p", "Il corso dice cosa si impara; come si fa lo dice il riquadro «Come si fa questo corso» nella sua scheda: "
                       "«Online quando si vuole» (sempre aperto: Accendi/Spegni; visibile quando è pubblicato e ha almeno una slide) "
-                      "e «Con sessioni». Slide e test del corso valgono per entrambi."),
+                      "e «Con edizioni». Slide e test del corso valgono per entrambi."),
                 ("def", [
-                    ("Modalità delle sessioni", "In aula, in azienda · Presso ente esterno · Online in diretta · Online: slide + "
+                    ("Modalità delle edizioni", "In aula, in azienda · Presso ente esterno · Online in diretta · Online: slide + "
                                                 "test · Misto: aula + test online."),
                     ("Elenco Corsi", "filtri «Come si fa» con i conteggi e «Tipo» (anche «Senza tipo»)."),
                     ("Cerca nei corsi", "guarda codice, titolo, ente, piano e, dalle edizioni, codice edizione, docente ed ente "
@@ -1030,7 +1030,9 @@ GUIDA = {
                                         "Con il codice esatto di un corso o di un'edizione, Invio o «Cerca» apre la scheda."),
                     ("Tipi di corso", "Formazione → Tipi di corso: tipi e colori, «Tipo per piano» per dare il tipo a tutti i corsi "
                                       "di un piano, «Piani da rivedere» per accorpare i piani doppi (corsi, regole e assegnazioni "
-                                      "passano al piano scelto, il vecchio si disattiva) o segnarli «Non sono doppi»."),
+                                      "passano al piano scelto, il vecchio si disattiva) o segnarli «Non sono doppi». "
+                                      "Colonna «Per superarlo»: presenza minima e verifica finale che valgono per i corsi "
+                                      "del tipo senza regola propria (Modifica sul tipo; vuoto = presenza minima generale)."),
                     ("I miei corsi online", "per il dipendente: Da fare per scadenza, Altri corsi disponibili, Completati."),
                     ("Corso solo online", "Formazione → E-learning → «Nuovo corso e-learning»: il corso nasce online, senza "
                                           "edizioni d'aula, e dopo il salvataggio si apre subito la pagina di slide e test."),
@@ -1107,7 +1109,7 @@ GUIDA = {
                     "Stato edizione non modificabile a mano: «Chiudi l'edizione», «Annulla», «Riapri» con motivo.",
                     "Annulla: iscritti «Ritirato»; rifiutato con completamenti o verifiche superate.",
                     "Chiusura: proposti «Ritirato» ex dipendenti e chi ha già il corso; presenza sul turno della persona.",
-                    "Un completamento chiude rinnovi solo se valido; «Assegna» salta chi è in regola; rinnovo a 90 giorni.",
+                    "Un completamento chiude rinnovi solo se valido; «Iscrivi al corso» (canale: in un'edizione / online sempre aperto o da pianificare) salta chi è in regola; rinnovo a 90 giorni.",
                     "Assegnazione automatica: chi è iscritto a un'edizione aperta del corso non riceve anche l'assegnazione.",
                     "Link aperto: tentativi e tempo del quiz rispettati; «Quiz superati da abbinare» in Corsi online.",
                     "«Obbligatorio»: «Sì · per tutti» o «Sì · per mansione/ruolo/processo»; Scadenzario → «Ricalcola scadenze».",
@@ -1126,7 +1128,7 @@ GUIDA = {
                     "«Obbligatorio per tutti i dipendenti» sul corso = obbligo per ogni persona in forza; senza obblighi la "
                     "Copertura dice «Nessun obbligo configurato».",
                     "Edizioni: «In corso» da sole il giorno d'inizio; online con fasi e «Chiudi l'edizione» dopo la scadenza; "
-                    "«Da approvare» in Sessioni per il MOD.040.",
+                    "«Da approvare» in Edizioni per il MOD.040.",
                     "Matrice qualifiche: «mancante» solo se richiesta; scheda qualifica: «Richiesta a, ma mancante».",
                     "Libretto con qualifiche correnti e processi MOD.128; «Spegni online» non tocca l'aula.",
                 ]),
@@ -1138,9 +1140,15 @@ GUIDA = {
             "blocchi": [
                 ("ul", [
                     "Ogni strada (aula, online, diretto, e-learning, link aperto, import) chiude il corso nello stesso modo: "
-                    "scadenze, qualifica, assegnazioni e sessioni online dello stesso corso chiuse.",
+                    "scadenze, qualifica, assegnazioni ed edizioni online dello stesso corso chiuse.",
                     "Elenco Corsi: «Assegna tipo» e «Imposta validità» in blocco; filtro «Una tantum da rivedere».",
                     "Corsi senza tipo: efficacia dopo 3 mesi (modificabile in Tipi di corso).",
+                    "Regola di superamento, una sola per tutto il portale (chiusura d'aula, completamento a mano, lezione "
+                    "online, attestato, MOD.040): vale quella del corso se attiva, altrimenti quella del tipo di corso, "
+                    "altrimenti la «Presenza minima generale» (90% di base, in Tipi di corso). La scheda corso › Regola "
+                    "di superamento dice «Si applica: …» e da dove viene. Sotto soglia il completamento si blocca con "
+                    "il motivo e si può forzare (resta nel registro attività); un corso senza giornate a registro "
+                    "(es. ente esterno con attestato) non si blocca per la presenza.",
                     "Qualifiche → «Allinea dai corsi fatti»: qualifiche dei completamenti precedenti al collegamento.",
                     "Integrità dati → «Date da correggere»: completamenti nel futuro o alla fine di un'edizione lunga "
                     "(es. 31/12 della formazione NC annuale). Seleziona, «Prova a secco» (dice cosa farebbe, non cambia "
@@ -1208,19 +1216,19 @@ GUIDA = {
         },
         {
             "id": "sessione-prepara",
-            "titolo": "Nuova sessione passo passo: giornate, sala, iscritti, gruppi, pronta",
+            "titolo": "Nuova edizione passo passo: giornate, sala, iscritti, gruppi, pronta",
             "blocchi": [
                 ("ul", [
                     "Nel form di creazione «↺ Come l'ultima edizione» riprende modalità, sede, sala e docente.",
-                    "Dopo «Crea sessione» si apre «Prepara la sessione» con i passi Dati · Giornate · Iscritti · Gruppi (se serve) · Pronta (ente esterno: Dati · Iscritti · Pronta).",
+                    "Dopo «Crea edizione» si apre «Prepara l'edizione» con i passi Dati · Giornate · Iscritti · Gruppi (se serve) · Pronta (ente esterno: Dati · Iscritti · Pronta).",
                     "Giornate: sala aziendale con i posti (si gestiscono in Reception → Configurazione → Sale) e «Prenota la sala» in Outlook giornata per giornata; avvisi se sala o docente sono già occupati; «Copia le giornate» dall'edizione precedente; «Programma per giornata».",
                     "Iscritti: avvisi di ferie/assenze e di altri corsi nelle stesse ore; avviso se gli iscritti superano i posti della sala.",
-                    "Gruppi: quanti (2–8), proposta a rotazione / per reparto / per mansione, calendario «stesso giorno orari diversi», «giorni diversi stesso orario» o «libero»; persone spostate trascinandole nella lavagna o in blocco dalla tabella.",
+                    "Gruppi: quanti (2–8), proposta a rotazione / per reparto / per mansione, calendario «stesso giorno orari diversi», «giorni diversi stesso orario» o «libero»; persone spostate trascinandole nella lavagna o in blocco dalla tabella. L'edizione resta una: giornate per gruppo («Gruppo N»), ognuno atteso solo alle sue; registro, chiusura e MOD.040 unici; chi si iscrive dopo va nel Gruppo 1.",
                     "Giornate: orario-tipo, pausa e giorni della settimana → «Genera le giornate»; «Aggiungi una giornata singola» per una data sparsa; confronto con le ore del corso.",
                     "Iscritti: «Da formare per questo corso» con già spuntati scaduti e in scadenza → «Iscrivi i selezionati»; «Aggiungi un'altra persona» per gli altri.",
                     "Pronta: cosa manca e, in aula, foglio firme, QR d'aula e locandina.",
-                    "«Salta per ora» non perde niente; finché mancano giornate o iscritti la sessione mostra «Riprendi la preparazione».",
-                    "Le sessioni «Online: slide + test» usano il loro percorso: slide, test, invio.",
+                    "«Salta per ora» non perde niente; finché mancano giornate o iscritti l'edizione mostra «Riprendi la preparazione».",
+                    "Le edizioni «Online: slide + test» usano il loro percorso: slide, test, invio.",
                 ]),
             ],
         },
@@ -1236,6 +1244,7 @@ GUIDA = {
                     "Promemoria delle scadenze: chi gestisce la formazione riceve la mail il lunedì con l'elenco completo (corsi obbligatori e qualifiche da seguire) e gli altri giorni solo se una scadenza è a 90, 14, 7, 1 giorni o è appena passata; ogni riga ha il nome e il link «Apri nel portale». La persona riceve la notifica in campanella che apre «La mia scheda». Il capo trova «Scadenze del team» nel riepilogo del mattino (scadute o entro 30 giorni; le visite solo come «Visita medica») e una notifica che apre «Il mio team». Destinatari: Automazioni › Pianificati › Modifica.",
                     "«Sospendi / Revoca» (scheda della persona › Qualifiche, motivo obbligatorio). «Sospendi»: la qualifica non vale dal giorno «Dal» (vuoto = oggi) fino a «Fino al» compreso (vuoto = fino a «Riattiva»), poi torna valida da sola senza rifare il corso (es. limitazione medica, mancato esercizio). «Revoca»: non vale più da oggi, in modo definitivo; per riaverla registra un nuovo conseguimento. In entrambi i casi conformità, abilitazioni, Skill Matrix, MOD.128 e cruscotto HR la contano come non valida, con l'etichetta «Sospesa» o «Revocata»; se un ruolo o una mansione la richiedono compare un avviso, ma nulla viene bloccato in automatico. «Riattiva» toglie sospensione o revoca.",
                     "Scadenzario qualifiche e certificati: oltre alle qualifiche, le certificazioni individuali dei processi MOD.128 («Apri il processo →») e le rivalutazioni della Skill Matrix MOD.187 («Rivaluta →», apre la cella). Filtri «Tutto · Qualifica · Certificazione MOD.128 · Rivalutazione MOD.187»; filtrando per categoria o tipo restano solo le qualifiche. Il CSV ha la colonna Fonte.",
+                    "Rinnovo di una qualifica che un corso rilascia (es. RLS, carrellisti): «Rinnova» / «Sessione di rinnovo» porta le persone scelte in un'edizione del corso (aggiornamento a chi ha già la qualifica, corso base agli altri), già pianificata o nuova; la qualifica si rinnova da sola alla chiusura dell'edizione, con presenze e attestato. La sessione di sole qualifiche resta per le qualifiche che nessun corso rilascia. Una sessione vecchia che è lo stesso evento di un'edizione mostra «Collega a questa edizione»: la lega e iscrive all'edizione chi manca (se l'edizione è chiusa lo segnala).",
                     "Sessione di rinnovo: nella pagina della sessione «Trascina qui gli attestati, anche tutti insieme» abbina ogni file alla persona dal cognome nel nome del file (a parità di cognome anche dal nome); quelli che non si abbinano si caricano con «Carica» sulla riga. Accanto al titolo: quante persone sono ancora senza attestato. Ogni attestato resta «da verificare» dall'HR come quelli della scheda persona.",
                 ]),
             ],
@@ -1274,15 +1283,18 @@ GUIDA = {
         },
         {
             "id": "sessioni-aula",
-            "titolo": "Sessioni in aula: presenze, QR d'aula, chiusura, efficacia",
+            "titolo": "Edizioni in aula: presenze, QR d'aula, chiusura, efficacia",
             "blocchi": [
                 ("ul", [
-                    "La sessione è divisa in Prima · Durante · Dopo, con le azioni di ogni fase in cima alla pagina.",
+                    "L'edizione è divisa in Prima · Durante · Dopo, con le azioni di ogni fase in cima alla pagina.",
                     "«Tutti presenti» e poi Presente / Ritardo-uscita / Assente su ogni riga.",
                     "QR d'aula: firma d'ingresso e uscita dal telefono con matricola e cognome, da 30' prima a 30' dopo la lezione.",
-                    "«Apri il test ora»: test finale dal telefono con lo stesso QR (domande della sessione o del corso).",
+                    "«Apri il test ora»: test finale dal telefono con lo stesso QR (domande dell'edizione o del corso).",
                     "«Chiudi l'edizione»: esiti proposti da presenze e test, test su carta in percentuale, completamenti e attestati.",
-                    "Elenco Sessioni → «Da chiudere»: sessioni finite ancora aperte, chiusura o annullamento in blocco.",
+                    "Elenco Edizioni → «Da chiudere»: edizioni finite ancora aperte, chiusura o annullamento in blocco.",
+                    "«Le mie attività»: «Edizioni da chiudere» per chi gestisce la formazione; verifica NC a 6 mesi con le NC di Anomalie del periodo (causa Manodopera o formazione) e «Sì, nessuna NC» proposto se non ce ne sono.",
+                    "Edizione continua (oltre 60 giorni, es. annuale): «Registra chi ha finito» con la data di ognuno, l'edizione resta aperta. Presso ente esterno senza giornate: «Carica attestato» riga per riga in «Chiudi l'edizione».",
+                    "«Chiudi l'edizione» → «Giornate senza presenze»: tutti gli attesi già spuntati, togli solo chi mancava e «Registra le presenze» (Presente / Assente ingiustificato, esiti ricalcolati).",
                     "Efficacia: dopo i mesi del tipo di corso (predefinito 3) il capo valuta in Formazione → Efficacia o da «Le mie attività».",
                     "Nessuna email ai partecipanti.",
                 ]),
@@ -1299,10 +1311,10 @@ GUIDA = {
                     "«Da guardare fino in fondo»: serve almeno il 90% del video, contano i secondi guardati davvero.",
                     "«Consulta il materiale»: indice di presentazioni e video da leggere liberamente, con login o dal link aperto.",
                     "Locandina con QR (A4, da stampare): dal link pubblico del corso o dell'edizione, dalla lezione online o "
-                    "dalle fasi della sessione in aula; QR del link aperto, della firma in aula o della lezione nel portale.",
+                    "dalle fasi dell'edizione in aula; QR del link aperto, della firma in aula o della lezione nel portale.",
                     "Video o slide a scelta: riquadro «Moduli», un modulo «Solo percorso video» e uno «Solo percorso slide»; "
                     "all'inizio il discente sceglie «Guarda il video» o «Segui le slide», stesso quiz.",
-                    "Lezione online di sessione: «Usa il materiale del corso» usa slide, video e domande del corso senza copie.",
+                    "Lezione online di edizione: «Usa il materiale del corso» usa slide, video e domande del corso senza copie.",
                     "Link aperto: la partecipazione si vede nella scheda «Link aperto» (avanzamento, minuti, abbinamento); "
                     "codice per riprendere da un altro telefono; QR per reparto; «Chiedi il PIN a chi ce l'ha».",
                 ]),
@@ -1317,7 +1329,7 @@ GUIDA = {
                       "internet senza login, solo con il corso pubblicato. Prima la persona si registra con «Nome», «Cognome» e "
                       "«Matricola» (il tempo parte da lì), poi slide e video in ordine e il quiz; «consulta il materiale» apre "
                       "liberamente presentazioni e video, senza sbloccare il quiz. Il link è in evidenza nella scheda del corso e "
-                      "nelle sue sessioni."),
+                      "nelle sue edizioni."),
                 ("p", "Se matricola e cognome indicano lo stesso dipendente attivo (maiuscole, spazi, «CNO» e zeri iniziali della "
                       "matricola non contano: «CNO 2051» = «2051») il quiz si abbina da solo; con la matricola di un'altra persona resta «Da abbinare» con il motivo. "
                       "Senza matricola riconosciuta vale nome e cognome solo per chi non ha matricole registrate. Il quiz si "
@@ -1328,7 +1340,7 @@ GUIDA = {
                       "per email. Dallo stesso telefono il corso riprende da solo per 30 giorni dalla prima slide non vista; chi si "
                       "registra di nuovo con la stessa matricola riprende invece di ricominciare; da un altro telefono codice e cognome."),
                 ("p", "Un corso, un completamento: chi lo completa dal link aperto o dal portale risulta completato anche nella "
-                      "sessione online dello stesso corso a cui è iscritto; in «I miei corsi online» il corso compare una volta sola."),
+                      "edizione online dello stesso corso a cui è iscritto; in «I miei corsi online» il corso compare una volta sola."),
                 ("p", "«Nuovo link» cambia l'indirizzo (quello vecchio e il QR stampato smettono di funzionare), «Spegni» lo chiude, "
                       "«Valido fino al» gli dà una scadenza."),
             ],
@@ -1365,7 +1377,7 @@ GUIDA = {
                 ("def", [
                     ("Persone", "prima l'elenco dei dipendenti, subito sotto i numeri; poi una scheda per reparto con l'organico per tipo di contratto (il clic filtra l'elenco)."),
                     ("Ingressi (Cruscotto recruiting)", "una scheda per posizione aperta con i candidati per fase dell'iter; sotto, gli onboarding aperti."),
-                    ("Formazione", "una scheda per corso obbligatorio con la copertura e la prossima sessione."),
+                    ("Formazione", "una scheda per corso obbligatorio con la copertura e la prossima edizione."),
                     ("Qualifiche", "si filtra anche per centro di costo, come Formazione e Visite; una scheda per tipo di qualifica: valide, entro 60 e 30 giorni, scadute; il clic apre lo scadenzario del tipo."),
                     ("Salute e sicurezza", "una scheda per mansione di rischio; con il permesso HR la barra dice quante persone sono in regola con tutti gli obblighi."),
                     ("Visite mediche", "una scheda per tipo di visita: in regola, entro 60 giorni, scadute, senza visita. Mai esiti o giudizi."),
@@ -1443,12 +1455,12 @@ GUIDA = {
         },
         {
             "id": "lezione-online-sessione",
-            "titolo": "Lezione online di una sessione (slide + test), senza corso nuovo",
+            "titolo": "Lezione online di un'edizione (slide + test), senza corso nuovo",
             "blocchi": [
-                ("p", "Una sessione di un corso che esiste già può avere una lezione online: slide e test valgono solo "
-                      "per quella sessione e gli iscritti la seguono quando possono. Si crea la sessione con modalità "
+                ("p", "Un'edizione di un corso che esiste già può avere una lezione online: slide e test valgono solo "
+                      "per quell'edizione e gli iscritti la seguono quando possono. Si crea l'edizione con modalità "
                       "«Online: slide + test» (il portale apre subito la preparazione), oppure dalla pagina di "
-                      "qualsiasi sessione con il pulsante «Lezione online»."),
+                      "qualsiasi edizione con il pulsante «Lezione online»."),
                 ("def", [
                     ("1 · Slide", "carica un PowerPoint o un PDF (ogni pagina diventa una slide) o «Copia le slide del "
                                   "corso»; riordina con le frecce. Nessun tempo minimo sulla slide."),
@@ -1456,13 +1468,13 @@ GUIDA = {
                                         "tutte. «Aggiungi più domande insieme»: dal corso, incollate da Word (riga vuota "
                                         "tra le domande, * davanti alla giusta) o da Excel. Soglia proposta: il punteggio "
                                         "minimo del corso (70% se non c'è); tentativi: 2 (0 = senza limite)."),
-                    ("3 · Iscritti e scadenza", "date di apertura e scadenza (proposte: inizio e fine della sessione), "
+                    ("3 · Iscritti e scadenza", "date di apertura e scadenza (proposte: inizio e fine dell'edizione), "
                                                 "notifica di promemoria facoltativa (0 giorni = spenta, è il valore proposto). "
                                                 "«Pubblica e avvisa nel portale» manda solo la notifica nel portale: "
                                                 "nessuna email, la mail ai partecipanti la mandate voi copiando il link; "
                                                 "ripubblicando, la notifica va solo a chi non l'ha ancora ricevuta."),
                 ]),
-                ("p", "Nella pagina della sessione il riquadro «Lezione online» mostra: chi ha finito, chi ha iniziato, "
+                ("p", "Nella pagina dell'edizione il riquadro «Lezione online» mostra: chi ha finito, chi ha iniziato, "
                       "punteggio medio, superati al primo tentativo, tempo medio sulle slide contro il minimo previsto, "
                       "quanti sono da registrare a libretto e quanti hanno finito i tentativi; per ogni persona slide "
                       "viste, minuti, tentativi e miglior punteggio, ultimo accesso («fermo da N giorni» dopo 3 giorni), "
@@ -1650,7 +1662,7 @@ GUIDA = {
                       "Mansionario che chiede un processo MOD.128 ora richiede la persona qualificata (colonna "
                       "«Qualifica»), non solo abilitata."),
                 ("p", "Accanto a ogni corso di «Cosa serve a una persona» il pulsante «↻ Iscrivi tutti (N)» apre una "
-                      "sola sessione del corso con dentro tutte le persone abilitate (attive) scadute, mancanti o in "
+                      "sola edizione del corso con dentro tutte le persone abilitate (attive) scadute, mancanti o in "
                       "scadenza: compare a chi può gestire la Formazione."),
                 ("p", "«Matrice processi qualificati» (menu Qualifiche › Processi MOD.128, o dal cruscotto MOD.128) mostra "
                       "chi può lavorare quale processo: una riga per persona, una colonna per processo attivo, con ✓ "
@@ -2612,7 +2624,7 @@ GUIDA = {
                     ("Cosa manca, cliccabile", "nella scheda persona del Mansionario e nelle «Lacune di "
                                                "competenza» ogni competenza in «Cosa manca» apre la sua scheda. Le "
                                                "Lacune hanno anche «Cosa fare»: «↻ Iscrivi a …» quando manca un corso "
-                                               "(crea la sessione con la persona già iscritta) e «Valuta», che apre la "
+                                               "(crea l'edizione con la persona già iscritta) e «Valuta», che apre la "
                                                "mansione. Nella scheda corso le competenze che lo chiedono portano "
                                                "alla loro scheda."),
                     ("Mansione di rischio ↔ mansioni", "la pagina dei requisiti di una mansione di rischio mostra "
@@ -2727,9 +2739,9 @@ GUIDA = {
     ],
     "problemi": [
         {
-            "sintomo": "Ho registrato un completamento senza sessione sulla persona sbagliata",
-            "perche": "con «Registra completamento senza sessione» il completamento non ha un'edizione, quindi non "
-                      "compare tra gli iscritti di nessuna sessione.",
+            "sintomo": "Ho registrato un completamento senza edizione sulla persona sbagliata",
+            "perche": "con «Registra completamento senza edizione» il completamento non ha un'edizione, quindi non "
+                      "compare tra gli iscritti di nessuna edizione.",
             "fare": [
                 "Apri il corso: nella tabella delle persone premi «Annulla compl.» sulla riga sbagliata e scrivi il motivo.",
                 "Poi registra il completamento sulla persona giusta con «Registra completamento senza sessione».",

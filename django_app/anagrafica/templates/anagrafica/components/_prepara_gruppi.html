@@ -28,7 +28,7 @@
   <div class="sp-modi" role="radiogroup" aria-label="Calendario dei gruppi">
     <label class="sp-modo"><input type="radio" name="modello" value="orari" checked><span><b>Stesso giorno, orari diversi</b>Mattina / pomeriggio: stesse date, il gruppo dopo inizia più tardi.<span id="sp-orari" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;"></span></span></label>
     <label class="sp-modo"><input type="radio" name="modello" value="giorni"><span><b>Giorni diversi, stesso orario</b>Ogni gruppo parte <input type="number" name="giorni" min="1" max="60" value="{{ lavagna.giornate }}" style="width:52px;" class="fm-input"> giorni lavorativi dopo il precedente.</span></label>
-    <label class="sp-modo"><input type="radio" name="modello" value="libero"><span><b>Calendario libero</b>I gruppi nascono senza giornate: le metti tu, gruppo per gruppo, con il generatore.</span></label>
+    <label class="sp-modo"><input type="radio" name="modello" value="libero"><span><b>Calendario libero</b>Ogni gruppo riceve una copia delle giornate con le stesse date: poi le cambi tu, gruppo per gruppo.</span></label>
   </div>
   {% endif %}
 

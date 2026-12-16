@@ -2,7 +2,7 @@
 {% load static %}
 {% load anagrafica_extras %}
 
-{% block title %}{% if modo == "crea" %}Nuova sessione{% else %}Modifica sessione{% endif %} | Formazione HR{% endblock %}
+{% block title %}{% if modo == "crea" %}Nuova edizione{% else %}Modifica edizione{% endif %} | Formazione HR{% endblock %}
 
 {% block extra_head %}
 {% include "anagrafica/components/_hr_restyle.html" %}
@@ -23,12 +23,12 @@
       <div>
         <template data-hub-percorso-gerarchia>
           <a href="{% url 'anagrafica:formazione_dashboard' %}">Formazione</a><span class="fmd-sep"> / </span>
-          <a href="{% url 'anagrafica:formazione_sessioni_list' %}">Sessioni</a><span class="fmd-sep"> / </span>
+          <a href="{% url 'anagrafica:formazione_sessioni_list' %}">Edizioni</a><span class="fmd-sep"> / </span>
           <span class="fmd-cur">{% if modo == "crea" %}Nuova{% else %}Modifica{% endif %}</span>
         </template>
         <h1>
           <svg class="fmd-ico" style="font-size:24px;color:var(--fmd-cyan);"><use href="#i-cal-clock"/></svg>
-          {% if modo == "crea" %}Nuova sessione formativa{% else %}Modifica sessione{% endif %}
+          {% if modo == "crea" %}Nuova edizione formativa{% else %}Modifica edizione{% endif %}
         </h1>
       </div>
     </div>
@@ -103,7 +103,7 @@
           <label class="sf-modo"><input type="radio" name="{{ form.modalita.html_name }}" value="{{ valore }}"{% if form.modalita.value == valore %} checked{% endif %} required>
             <span><strong>{{ etichetta }}</strong><small>{% for k, v in modalita_aiuto.items %}{% if k == valore %}{{ v }}{% endif %}{% endfor %}</small></span></label>
           {% endif %}{% endfor %}
-          <div class="sf-modo sf-modo-nota"><span><strong>Vuoi che sia sempre aperto?</strong><small>Non serve una sessione: accendi «Online quando si vuole» nella pagina del corso.</small></span></div>
+          <div class="sf-modo sf-modo-nota"><span><strong>Vuoi che sia sempre aperto?</strong><small>Non serve un'edizione: accendi «Online quando si vuole» nella pagina del corso.</small></span></div>
         </div>
         {% for err in form.modalita.errors %}<div class="fmd-ferr">{{ err }}</div>{% endfor %}
       </div>
@@ -151,7 +151,7 @@
         <span class="fmd-spacer"></span>
         <a href="{% if rinnovo.back %}{{ rinnovo.back }}{% else %}{% url 'anagrafica:formazione_sessioni_list' %}{% endif %}" class="fmd-btn fmd-btn-ghost">Annulla</a>
         <button type="submit" class="fmd-btn fmd-btn-primary">
-          <svg class="fmd-ico"><use href="#i-check"/></svg>{% if modo == "crea" %}Crea sessione{% else %}Salva modifiche{% endif %}
+          <svg class="fmd-ico"><use href="#i-check"/></svg>{% if modo == "crea" %}Crea edizione{% else %}Salva modifiche{% endif %}
         </button>
       </div>
     </form>
