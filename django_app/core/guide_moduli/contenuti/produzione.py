@@ -111,7 +111,8 @@ GUIDA = {
                       "(«Da posizionare» → «Dov'è il N?» → clic) e l'AI interna rilegge il numero nel punto: se legge altro "
                       "chiede conferma sul ritaglio, se non risponde resta «da verificare». Gli altri vedono il disegno solo "
                       "quando ogni numero è sistemato o segnato «non è sul disegno». Sulle scansioni l'AI cerca i ballon in "
-                      "background e propone i punti in arancione; il clic resta della persona."),
+                      "background, legge ogni cerchio due volte e propone i punti in arancione (pieno = le due letture coincidono, "
+                      "tratteggiato = incerto); il clic resta della persona."),
                 ("p", "Filtri anche per misure (ultima per S/N o tutte), report scelti a mano ed esclusi. Quote in deriva "
                       "(retta sugli ultimi 20 pezzi, stima dei pezzi al limite), segnali di controllo (oltre 3σ, 9 dallo stesso "
                       "lato, 6 in salita/discesa), eventi (cambio revisione, note), bandierine delle anomalie, quote unite fra "

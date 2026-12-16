@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Produzione › Analisi quote › Disegno: ricerca dei ballon sulle scansioni più precisa (doppia lettura AI)
+
+- `produzione/disegni_ballon.py`: ogni cerchio candidato è letto due volte su ritagli centrati e mascherati (largo e stretto, contrasto per la matita); proposta sicura solo se le letture coincidono, incerta se danno due numeri diversi. Su 2 scansioni vere con 357 ballon confermati: proposte sbagliate da 40 su 165 a 6 su 117.
+- `static/produzione/js/aq_disegno.js`, `css/aq_disegno.css`: cerchio arancione pieno = sicura, tratteggiato chiaro = incerta; stato «N sicure». Statici `v=20261216h`.
+- Test `tests_disegno_ballon` (ritaglio mascherato, doppia lettura, lettura singola scartata); guide e `docs/moduli/produzione.md`.
+
 ### Produzione › Analisi quote › 3D giro 7: elementi costruiti, confronto fra due pezzi, un OP contro gli altri, segnala anomalia dal ballon
 
 - `produzione/calypso_3d.py`: intersezioni, simmetrie, perpendicolari e proiezioni del programma calcolate in modo esatto dagli elementi verificati sul modello (+33 quote su 110 programmi veri, nessuna posizione cambiata); motivo più chiaro per i costruiti non calcolabili; `VERSIONE` 6.
