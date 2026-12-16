@@ -63,39 +63,43 @@ class PreparaGruppiTests(TestCase):
         for i, p in enumerate(self.pp):
             dati[f"a_{p.pk}"] = "0" if i < 2 else "1"
         self._azione("dividi", dati)
-        self.sess.refresh_from_db()
-        gemella = self.sess.sessioni_gemelle().get()
-        self.assertEqual(sorted(gemella.iscrizioni.values_list("legacy_anagrafica_id", flat=True)),
-                         sorted(p.pk for p in self.pp[2:]))
-        lz = list(gemella.lezioni.order_by("data"))
-        self.assertEqual([(x.data, x.ora_inizio, x.ora_fine) for x in lz],
+        from .services import formazione_gruppi as fg
+        self.assertFalse(self.sess.sessioni_gemelle().exists())  # niente edizioni gemelle
+        g1, g2 = fg.gruppi(self.sess)
+        self.assertEqual(sorted(e.legacy_anagrafica_id for e in g2.iscrizioni), sorted(p.pk for p in self.pp[2:]))
+        self.assertEqual([(x.data, x.ora_inizio, x.ora_fine) for x in g2.lezioni],
                          [(self.lun, time(13), time(17)), (self.lun + timedelta(days=1), time(13), time(17))])
+        self.assertEqual(self.sess.ore_pianificate, 8.0)  # ognuno segue un gruppo solo
+        # Registro della giornata: attesi solo quelli del gruppo.
+        from .services.training_turni import iscritti_attesi_lezione
+        self.assertEqual(sorted(e.legacy_anagrafica_id for e in iscritti_attesi_lezione(self.sess, g2.lezioni[0])),
+                         sorted(p.pk for p in self.pp[2:]))
 
     def test_dividi_giorni_lavorativi_e_libero(self):
         self.assertEqual(aggiungi_lavorativi(self.lun + timedelta(days=4), 1), self.lun + timedelta(days=7))
         self._azione("dividi", {"n_gruppi": "3", "modello": "libero"})
-        self.sess.refresh_from_db()
-        gemelle = list(self.sess.sessioni_gemelle())
-        self.assertEqual(len(gemelle), 2)
-        self.assertFalse(TrainingLesson.objects.filter(sessione__in=gemelle).exists())
+        from .services import formazione_gruppi as fg
+        gruppi = fg.gruppi(self.sess)
+        self.assertEqual(len(gruppi), 3)
+        self.assertEqual({tuple(x.data for x in g.lezioni) for g in gruppi}, {(self.lun, self.lun + timedelta(days=1))})
 
     def test_dividi_oltre_mezzanotte_non_crea_niente(self):
         self._azione("dividi", {"n_gruppi": "2", "modello": "orari", "ora_1": "22:00"})
-        self.assertFalse(self.sess.sessioni_gemelle().exists())
+        self.assertEqual(self.sess.lezioni.count(), 2)
+        self.assertFalse(self.sess.lezioni.filter(gruppo__isnull=False).exists())
 
     def test_sposta_fra_gruppi_e_chi_ha_firmato_resta(self):
         self._azione("dividi", {"n_gruppi": "2", "modello": "giorni", "giorni": "2"})
-        self.sess.refresh_from_db()
-        gemella = self.sess.sessioni_gemelle().get()
-        resta = self.sess.iscrizioni.first()
-        TrainingLessonAttendance.objects.create(lezione=self.sess.lezioni.first(),
+        from .services import formazione_gruppi as fg
+        g1, _g2 = fg.gruppi(self.sess)
+        resta, altra = g1.iscrizioni[0], g1.iscrizioni[1]
+        TrainingLessonAttendance.objects.create(lezione=g1.lezioni[0],
                                                 legacy_anagrafica_id=resta.legacy_anagrafica_id, stato_presenza="PRESENTE")
-        altra = self.sess.iscrizioni.exclude(pk=resta.pk).first()
-        self._azione("sposta", {f"m_{resta.pk}": gemella.pk, f"m_{altra.pk}": gemella.pk})
-        resta.refresh_from_db()
-        altra.refresh_from_db()
-        self.assertEqual(resta.sessione_id, self.sess.pk)
-        self.assertEqual(altra.sessione_id, gemella.pk)
+        self._azione("sposta", {f"m_{resta.pk}": 2, f"m_{altra.pk}": 2})
+        self.assertEqual(fg.gruppo_di(self.sess, resta), 1)
+        self.assertEqual(fg.gruppo_di(self.sess, altra), 2)
+        r = self.client.get(reverse("anagrafica:formazione_sessione_prepara", args=[self.sess.pk]) + "?passo=gruppi")
+        self.assertContains(r, "divisa in 2 gruppi")
 
     def test_sala_scelta_posti_e_occupata(self):
         self._azione("sala", {"sala": self.sala.pk})

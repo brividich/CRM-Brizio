@@ -1220,8 +1220,9 @@ class TrainingSession(models.Model):
 
     @property
     def ore_pianificate(self) -> float:
-        """Monte ore formative della sessione = somma delle durate nette delle lezioni."""
-        return round(sum(lz.durata_ore for lz in self.lezioni.all()), 2)
+        """Monte ore formative di un partecipante = somma delle durate nette delle lezioni;
+        con i gruppi dentro l'edizione, quelle del gruppo più lungo (ognuno ne segue uno)."""
+        return ore_per_partecipante(self.lezioni.all())
 
     @property
     def erogatore_display(self) -> str:
@@ -1266,11 +1267,26 @@ class TrainingSession(models.Model):
 # LEZIONE
 # ─────────────────────────────────────────────────────────────
 
+def ore_per_partecipante(lezioni) -> float:
+    """Ore nette che segue una persona: tutte le giornate, o il gruppo più lungo se divise."""
+    comuni, gruppi = 0.0, {}
+    for lz in lezioni:
+        if lz.gruppo:
+            gruppi[lz.gruppo] = gruppi.get(lz.gruppo, 0.0) + float(lz.durata_ore)
+        else:
+            comuni += float(lz.durata_ore)
+    return round(comuni + max(gruppi.values(), default=0.0), 2)
+
+
 class TrainingLesson(models.Model):
     """Singola lezione di una sessione."""
 
     sessione     = models.ForeignKey(TrainingSession, on_delete=models.CASCADE, related_name="lezioni")
     numero       = models.PositiveSmallIntegerField(default=1)
+    # Gruppo dentro l'edizione (16/12/2026): 1, 2, … quando gli iscritti non stanno tutti
+    # nella stessa aula. Vuoto = giornata di tutti. Chi è nel gruppo N ha come turni le
+    # giornate del gruppo N (``services.formazione_gruppi``).
+    gruppo       = models.PositiveSmallIntegerField(null=True, blank=True)
     data         = models.DateField()
     ora_inizio   = models.TimeField()
     ora_fine     = models.TimeField()

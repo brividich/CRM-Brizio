@@ -1465,8 +1465,8 @@ def formazione_corso_create(request):
                             user=request.user,
                         )
                         if n_gruppi > 1:
-                            from ..services.formazione_pianificazione import dividi_in_gruppi
-                            dividi_in_gruppi(sessione, n_gruppi=n_gruppi, user=request.user)
+                            from ..services.formazione_gruppi import dividi as dividi_gruppi
+                            dividi_gruppi(sessione, n_gruppi, request.user)
             except ValueError as exc:
                 # Il form copre gia' questi casi: ci si arriva solo con una POST
                 # costruita a mano. Meglio un messaggio comprensibile di un 500.
@@ -1474,7 +1474,7 @@ def formazione_corso_create(request):
             else:
                 if sessione is not None:
                     n_lez = sessione.lezioni.count()
-                    extra_gruppi = f' in {n_gruppi} gruppi paralleli' if n_gruppi > 1 else ""
+                    extra_gruppi = f' divisa in {n_gruppi} gruppi' if n_gruppi > 1 else ""
                     messages.success(
                         request,
                         f'Corso "{corso.titolo}" creato con l\'edizione {sessione.codice_sessione}{extra_gruppi} '
@@ -3205,7 +3205,8 @@ def formazione_sessione_detail(request, sessione_id: int):
 
     # Monte ore pianificato vs durata teorica del corso: lo scostamento è il primo
     # segnale che il calendario non regge (pausa dimenticata, giornata mancante).
-    ore_pianificate = round(sum(lz.durata_ore for lz in lezioni), 2)
+    from ..models_formazione import ore_per_partecipante
+    ore_pianificate = ore_per_partecipante(lezioni)
     ore_teoriche = float(sessione.corso.durata_ore_teorica or 0)
     ore_scostamento = round(ore_pianificate - ore_teoriche, 2) if ore_teoriche else 0.0
 
@@ -3539,9 +3540,8 @@ def formazione_sessione_dividi_gruppi(request, sessione_id: int):
 
     Caso reale: 10 iscritti su un'unica sessione, ma l'aula (o il turno) non li
     contiene tutti insieme — servono 2 gruppi da 5, ciascuno con il proprio
-    calendario. Ogni gruppo È una sessione a sé (stesso corso, programma clonato);
-    l'``edizione`` è solo l'etichetta che li tiene collegati in UI. Vedi
-    services.formazione_pianificazione.dividi_in_gruppi."""
+    calendario. Dal 16/12/2026 i gruppi stanno dentro l'edizione (giornate per gruppo
+    e turni): vedi services.formazione_gruppi."""
     if not _helpers._can_edit_formazione(request):
         messages.error(request, "Non hai i permessi per modificare edizioni formative.")
         return redirect("anagrafica:formazione_sessione_detail", sessione_id=sessione_id)
@@ -3555,24 +3555,19 @@ def formazione_sessione_dividi_gruppi(request, sessione_id: int):
                 messages.error(request, err)
         return redirect("anagrafica:formazione_sessione_detail", sessione_id=sessione_id)
 
-    from ..services.formazione_pianificazione import dividi_in_gruppi
+    from ..services.formazione_gruppi import dividi as dividi_gruppi
     cd = form.cleaned_data
     try:
-        gruppi = dividi_in_gruppi(
-            sessione,
-            n_gruppi=cd["n_gruppi"],
-            edizione=cd.get("edizione") or "",
-            giorni_tra_gruppi=cd.get("giorni_tra_gruppi") or 0,
-            user=request.user,
-        )
+        gruppi = dividi_gruppi(sessione, cd["n_gruppi"], request.user,
+                               giorni_tra_gruppi=cd.get("giorni_tra_gruppi") or 0)
     except ValueError as exc:
         messages.error(request, str(exc))
         return redirect("anagrafica:formazione_sessione_detail", sessione_id=sessione_id)
 
-    codici = ", ".join(g.codice_sessione for g in gruppi)
     messages.success(
         request,
-        f'Divisa in {len(gruppi)} gruppi (edizione «{gruppi[0].edizione}»): {codici}.',
+        f"Divisa in {len(gruppi)} gruppi dentro l'edizione: ognuno ha le sue giornate, "
+        "registro e chiusura restano uno.",
     )
     return redirect("anagrafica:formazione_sessione_detail", sessione_id=sessione_id)
 

@@ -197,7 +197,7 @@ body.theme-dark .sp-hint.warn{background:rgba(251,191,36,.12);color:#fbbf24}
             <tbody>
               {% for lz in lezioni %}
               <tr>
-                <td>{{ lz.numero }}</td>
+                <td>{{ lz.numero }}{% if lz.gruppo %} <small class="fmd-muted">G{{ lz.gruppo }}</small>{% endif %}</td>
                 <td>{{ lz.data|date:"D d-m-Y" }}{% if lz.avvisi %}<div class="sp-av">{% for a in lz.avvisi %}<span>{{ a }}</span>{% endfor %}</div>{% endif %}</td>
                 <td>{{ lz.ora_inizio|time:"H:i" }}–{{ lz.ora_fine|time:"H:i" }}</td>
                 <td>{{ lz.pausa_minuti|default:0 }}′</td>
@@ -377,8 +377,7 @@ body.theme-dark .sp-hint.warn{background:rgba(251,191,36,.12);color:#fbbf24}
           <ul class="sp-pronta">
             {% for g in riepilogo_gruppi %}
             <li class="{% if g.n and g.lezioni %}ok{% else %}no{% endif %}"><span><span class="sp-ic">{% if g.n and g.lezioni %}✓{% else %}!{% endif %}</span>
-              <b>Gruppo {{ forloop.counter }}</b> · {{ g.sessione.codice_sessione }} · {{ g.n }} person{{ g.n|pluralize:"a,e" }} · {{ g.lezioni }} giornat{{ g.lezioni|pluralize:"a,e" }}{% if g.attuale %} <small>(questa)</small>{% endif %}</span>
-              {% if not g.attuale %}<a class="hr-btn hr-btn-sm hr-btn-outline" href="{% url 'anagrafica:formazione_sessione_prepara' g.sessione.pk %}">Apri</a>{% endif %}</li>
+              <b>{{ g.nome }}</b> · {{ g.quando }} · {{ g.n }} person{{ g.n|pluralize:"a,e" }} · {{ g.lezioni }} giornat{{ g.lezioni|pluralize:"a,e" }}</span></li>
             {% endfor %}
           </ul>
           {% endif %}

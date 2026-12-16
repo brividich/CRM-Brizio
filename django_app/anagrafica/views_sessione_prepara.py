@@ -58,7 +58,8 @@ def stato_preparazione(sessione, *, n_lezioni: int | None = None, n_iscritti: in
     passi = passi_per(sessione)
     fatti = {"dati": True, "giornate": n_lezioni > 0, "iscritti": n_iscritti > 0}
     if "gruppi" in passi:
-        fatti["gruppi"] = bool(sessione.edizione) and sessione.sessioni_gemelle().exists()
+        from .services.formazione_gruppi import divisa
+        fatti["gruppi"] = divisa(sessione)
     mancanti = [p for p in passi if p != "pronta" and p not in FACOLTATIVI and not fatti.get(p)]
     return {
         "passi": passi,
@@ -109,14 +110,16 @@ def formazione_sessione_prepara(request, sessione_id: int):
         passo = stato["primo_mancante"]
     idx = passi.index(passo)
 
-    ore_pianificate = round(sum(lz.durata_ore for lz in lezioni), 2)
+    from .models_formazione import ore_per_partecipante
+    from .services import formazione_gruppi as fg
+    ore_pianificate = ore_per_partecipante(lezioni)
     ore_teoriche = float(sessione.corso.durata_ore_teorica or 0)
     nomi = _helpers._build_nomi_map()
     for isc in iscrizioni:
         isc.nome = nomi.get(isc.legacy_anagrafica_id, f"#{isc.legacy_anagrafica_id}")
     iscrizioni.sort(key=lambda i: i.nome.lower())
     posti = sessione.sala.capienza if sessione.sala_id and sessione.sala.capienza else 0
-    gruppi = prep.gruppi_edizione(sessione) if "gruppi" in passi else [sessione]
+    gruppi = fg.gruppi(sessione) if "gruppi" in passi else []
 
     ctx = {
         "sessione": sessione,
@@ -144,6 +147,7 @@ def formazione_sessione_prepara(request, sessione_id: int):
         "oltre_posti": bool(posti and len(iscrizioni) > posti),
         "gruppi_suggeriti": max(2, math.ceil(len(iscrizioni) / posti)) if posti and len(iscrizioni) > posti else 2,
         "n_gruppi_edizione": len(gruppi),
+        "gruppi_edizione": gruppi,
         "prenotazione": prep.stato_prenotazione(sessione, lezioni),
     }
 
@@ -201,28 +205,25 @@ def formazione_sessione_prepara(request, sessione_id: int):
         ctx["n_iscritti_conflitto"] = len(prep.conflitti_persone(sessione, lezioni, ids)) if ids else 0
         ctx["n_avvisi_giornate"] = len(prep.conflitti_lezioni(sessione, lezioni))
         if len(gruppi) > 1:
-            ctx["riepilogo_gruppi"] = [
-                {"sessione": g, "n": g.iscrizioni.exclude(stato="RITIRATO").count(), "lezioni": g.lezioni.count(),
-                 "attuale": g.pk == sessione.pk}
-                for g in gruppi
-            ]
+            ctx["riepilogo_gruppi"] = [{"nome": g.nome, "n": len(g.iscrizioni), "lezioni": len(g.lezioni),
+                                        "quando": g.quando} for g in gruppi]
     return render(request, "anagrafica/pages/formazione_sessione_prepara.html", ctx)
 
 
 def _contesto_gruppi(sessione, gruppi, lezioni, nomi) -> dict:
-    """Dati della lavagna dei gruppi (trascina e rilascia + tabella a scelta multipla)."""
+    """Dati della lavagna dei gruppi (trascina e rilascia + tabella a scelta multipla).
+
+    I gruppi stanno dentro l'edizione (``formazione_gruppi``): colonna = numero del gruppo."""
     divisa = len(gruppi) > 1
-    iscrizioni = list(
-        sessione.iscrizioni.model.objects.filter(sessione__in=gruppi).exclude(stato="RITIRATO")
-        .order_by("legacy_anagrafica_id")
-    )
-    firmati = set(
-        TrainingLessonAttendance.objects.filter(lezione__sessione__in=gruppi)
-        .values_list("lezione__sessione_id", "legacy_anagrafica_id")
-    )
-    firmate = {i.pk for i in iscrizioni if (i.sessione_id, i.legacy_anagrafica_id) in firmati}
+    if divisa:
+        posizione = {e.pk: n for n, g in enumerate(gruppi) for e in g.iscrizioni}
+        iscrizioni = [e for g in gruppi for e in g.iscrizioni]
+    else:
+        iscrizioni = list(sessione.iscrizioni.exclude(stato="RITIRATO").order_by("legacy_anagrafica_id"))
+        posizione = {}
+    firmati = set(TrainingLessonAttendance.objects.filter(lezione__sessione=sessione)
+                  .values_list("legacy_anagrafica_id", flat=True))
     info = _persone_info({i.legacy_anagrafica_id for i in iscrizioni})
-    posizione = {g.pk: n for n, g in enumerate(gruppi)}
     persone = []
     for isc in iscrizioni:
         dati = info.get(isc.legacy_anagrafica_id, {})
@@ -230,20 +231,14 @@ def _contesto_gruppi(sessione, gruppi, lezioni, nomi) -> dict:
             "id": isc.pk, "lid": isc.legacy_anagrafica_id,
             "nome": nomi.get(isc.legacy_anagrafica_id, f"#{isc.legacy_anagrafica_id}"),
             "reparto": dati.get("reparto", ""), "mansione": dati.get("mansione", ""),
-            "g": posizione.get(isc.sessione_id, 0), "bloccata": isc.pk in firmate,
+            "g": posizione.get(isc.pk, 0), "bloccata": isc.legacy_anagrafica_id in firmati,
         })
     persone.sort(key=lambda p: p["nome"].lower())
-    colonne = []
-    for n, g in enumerate(gruppi):
-        lz = list(g.lezioni.order_by("data", "ora_inizio")) if g.pk != sessione.pk else lezioni
-        colonne.append({
-            "id": g.pk, "nome": f"Gruppo {n + 1}", "codice": g.codice_sessione,
-            "giornate": len(lz), "ore": round(sum(x.durata_ore for x in lz), 2),
-            "quando": (f"{lz[0].data:%d/%m}" + (f"–{lz[-1].data:%d/%m}" if lz[-1].data != lz[0].data else "")
-                       + f" · {lz[0].ora_inizio:%H:%M}–{lz[0].ora_fine:%H:%M}") if lz else "senza giornate",
-            "prepara": reverse("anagrafica:formazione_sessione_prepara", args=[g.pk]) + "?passo=giornate",
-            "attuale": g.pk == sessione.pk,
-        })
+    colonne = [{"id": g.n, "nome": g.nome,
+                "codice": f"{len(g.lezioni)} giornat{'a' if len(g.lezioni) == 1 else 'e'} · {g.ore:g} h",
+                "quando": g.quando, "prepara": "", "attuale": True} for g in gruppi]
+    if not divisa:
+        lezioni = [lz for lz in lezioni if not lz.gruppo]
     prima = lezioni[0] if lezioni else None
     durata = 0
     if prima:
@@ -340,7 +335,8 @@ def formazione_sessione_prepara_azione(request, sessione_id: int, azione: str):
         for chiave, valore in request.POST.items():
             if chiave.startswith("m_") and chiave[2:].isdigit() and str(valore).isdigit():
                 mappa[int(chiave[2:])] = int(valore)
-        n, avvisi = prep.sposta_iscritti(sessione, mappa)
+        from .services.formazione_gruppi import sposta
+        n, avvisi = sposta(sessione, mappa, request.user)
         for a in avvisi:
             messages.warning(request, a)
         if n:
@@ -354,17 +350,14 @@ def formazione_sessione_prepara_azione(request, sessione_id: int, azione: str):
 
 
 def _dividi(request, sessione, audit):
-    from .services.formazione_pianificazione import dividi_in_gruppi
+    from .services import formazione_gruppi as fg
 
-    if len(prep.gruppi_edizione(sessione)) > 1:
-        messages.error(request, "L'edizione è già divisa in gruppi: sposta le persone fra i gruppi esistenti.")
-        return _torna(request, sessione, "gruppi")
     try:
         n = int(request.POST.get("n_gruppi") or 0)
     except ValueError:
         n = 0
-    if not 2 <= n <= MAX_GRUPPI:
-        messages.error(request, f"I gruppi vanno da 2 a {MAX_GRUPPI}.")
+    if not 2 <= n <= fg.MAX_GRUPPI:
+        messages.error(request, f"I gruppi vanno da 2 a {fg.MAX_GRUPPI}.")
         return _torna(request, sessione, "gruppi")
     modello = request.POST.get("modello") or "giorni"
     assegnazione = {}
@@ -389,16 +382,14 @@ def _dividi(request, sessione, audit):
         messages.error(request, "Calendario dei gruppi non riconosciuto.")
         return _torna(request, sessione, "gruppi")
     try:
-        gruppi = dividi_in_gruppi(
-            sessione, n_gruppi=n, giorni_tra_gruppi=giorni, user=request.user,
-            assegnazione=assegnazione, orari_gruppi=orari, copia_lezioni=modello != "libero",
-            giorni_lavorativi=True,
-        )
+        gruppi = fg.dividi(sessione, n, request.user, assegnazione=assegnazione or None,
+                           giorni_tra_gruppi=giorni, orari_gruppi=orari)
     except ValueError as exc:
         messages.error(request, str(exc))
         return _torna(request, sessione, "gruppi")
     audit(request, "sessione_divisa_in_gruppi", {
-        "sessione_id": sessione.pk, "gruppi": [g.pk for g in gruppi], "modello": modello})
-    messages.success(request, f"Divisa in {len(gruppi)} gruppi: {', '.join(g.codice_sessione for g in gruppi)}."
-                     + (" Ora metti le giornate di ogni gruppo." if modello == "libero" else ""))
+        "sessione_id": sessione.pk, "gruppi": len(gruppi), "modello": modello})
+    messages.success(request, f"Divisa in {len(gruppi)} gruppi dentro l'edizione {sessione.codice_sessione}: "
+                              "ognuno ha le sue giornate, registro e chiusura restano uno."
+                     + (" Ora sistema le giornate di ogni gruppo." if modello == "libero" else ""))
     return _torna(request, sessione, "gruppi")

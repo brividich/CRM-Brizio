@@ -9,6 +9,10 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Formazione: gruppi dentro l'edizione invece di edizioni gemelle (16/12/2026)
+- «Dividi in gruppi» (percorso «Prepara l'edizione», pagina dell'edizione, nuovo corso con N gruppi) non crea più un'edizione per gruppo: l'edizione resta **una**, le giornate si copiano per gruppo (`TrainingLesson.gruppo`, migrazione `anagrafica 0323_lezione_gruppo`) e ogni iscritto ha come turni le giornate del suo gruppo. Registro presenze, foglio firme e percentuale contano solo le giornate del proprio gruppo; chiusura, MOD.040 e attestati sono uno. Ore dell'edizione = quelle di un gruppo (`ore_per_partecipante`). Chi si iscrive dopo la divisione e non ha turni sta nel Gruppo 1 (`training_turni.mappa_turni_sessione`). In produzione non c'erano edizioni gemelle (letto il 16/12): nessun dato da spostare.
+- File: `services/formazione_gruppi.py` (nuovo: `gruppi`, `dividi`, `sposta`), `services/training_turni.py`, `models_formazione.py`, `views_sessione_prepara.py`, `views/formazione.py`, `_prepara_gruppi.html`, `formazione_sessione_prepara.html`, `formazione_sessione_detail.html` («Gruppo N» sulle giornate), guida formazione, Centro guide; test `tests_formazione_gruppi.py`, `tests_sessione_prepara_gruppi.py`, `tests_sessione_prepara.py` («Edizione pronta»).
+
 ### Formazione: «Da fare» in «Le mie attività» e verifica NC proposta da Anomalie (16/12/2026)
 - «Le mie attività» ha la sezione **Edizioni da chiudere** per chi gestisce la formazione (stessa regola dell'elenco «Da chiudere», link diretto a «Chiudi l'edizione»), accanto a efficacia e MOD.040 che c'erano già: le cose da fare della formazione stanno in un posto (`dashboard/views_mie_attivita.py` `_my_da_chiudere`).
 - **Verifica assenza NC a 6 mesi**: nella pagina dell'edizione approvata l'esito è proposto dalle NC di Anomalie aperte nel periodo (`services/formazione_verifica_nc.py`): elencate quelle con causa Ishikawa «Manodopera» o con l'analisi che parla di formazione; nessuna → proposto «Sì, nessuna NC». Non registra niente da solo (`views/formazione.py`, `_formazione_chiusura_panel.html`).

@@ -126,25 +126,24 @@ body.theme-dark .fm-static-sm{ background:var(--surface-alt,#17222f); border-col
 
   {% if is_editor %}
   {% comment %}
-  Divide gli iscritti già presenti fra N gruppi: ognuno diventa una sessione a
-  sé con il programma clonato. Blocca (messaggio d'errore) se ci sono già
-  presenze registrate — a quel punto spostare qualcuno romperebbe il registro.
+  Divide gli iscritti già presenti fra N gruppi dentro l'edizione (giornate per gruppo
+  e turni, services.formazione_gruppi). Bloccato se ci sono già presenze registrate.
   {% endcomment %}
   <div id="panel-dividi-gruppi" class="hr-card fm-section" style="display:none;margin-bottom:16px;">
     <div class="fm-section-head">
       <div class="fm-section-title">⑂ Dividi in gruppi</div>
     </div>
     <div style="padding:8px 16px 4px;font-size:12px;color:#64748b;">
-      Utile quando l'aula (o il turno) non contiene tutti gli iscritti insieme: crea N−1 edizioni
-      gemelle con lo stesso programma di lezioni e vi sposta gli iscritti (a rotazione). Questa
-      edizione resta il primo gruppo. Va fatto <strong>prima</strong> di registrare le presenze.
+      Utile quando l'aula (o il turno) non contiene tutti gli iscritti insieme: l'edizione resta una,
+      ogni gruppo riceve una copia delle giornate (spostate dello sfasamento) e gli iscritti vanno a
+      rotazione; registro, chiusura e MOD.040 restano uno. Va fatto <strong>prima</strong> di registrare
+      le presenze. Per scegliere chi va dove usa «Prepara l'edizione» → Gruppi.
     </div>
     <form method="post" action="{% url 'anagrafica:formazione_sessione_dividi_gruppi' sessione.pk %}"
           class="fm-inline-form" style="flex-direction:column;align-items:stretch;padding:0 16px 16px;">
       {% csrf_token %}
-      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;">
+      <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px;">
         <div class="fm-f"><label>Numero di gruppi *</label>{{ dividi_form.n_gruppi }}</div>
-        <div class="fm-f"><label>Edizione</label>{{ dividi_form.edizione }}</div>
         <div class="fm-f"><label>Sfasamento (giorni)</label>{{ dividi_form.giorni_tra_gruppi }}</div>
       </div>
       <div style="display:flex;justify-content:flex-end;margin-top:8px;">
@@ -393,7 +392,7 @@ body.theme-dark .fm-static-sm{ background:var(--surface-alt,#17222f); border-col
         <tbody>
           {% for lz in lezioni %}
           <tr>
-            <td class="num">{{ lz.numero }}</td>
+            <td class="num">{{ lz.numero }}{% if lz.gruppo %}<div style="font-size:11px;color:#64748b;white-space:nowrap;">Gruppo {{ lz.gruppo }}</div>{% endif %}</td>
             <td class="nowrap">{{ lz.data|date:"d-m-Y" }}</td>
             <td class="nowrap muted">{{ lz.ora_inizio|time:"H:i" }}</td>
             <td class="nowrap muted">{{ lz.ora_fine|time:"H:i" }}</td>

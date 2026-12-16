@@ -14,7 +14,8 @@ from __future__ import annotations
 def mappa_turni_sessione(sessione) -> dict[int, set[int]]:
     """``{enrollment_id: {lezione_id, ...}}`` per gli iscritti che hanno turni espliciti.
 
-    Gli iscritti assenti dalla mappa sono quelli "su tutte le lezioni" (default).
+    Gli iscritti assenti dalla mappa sono quelli "su tutte le lezioni" (default); in
+    un'edizione divisa in gruppi chi non ha turni è nel Gruppo 1.
     """
     from ..models_formazione import TrainingEnrollmentLesson
 
@@ -25,6 +26,16 @@ def mappa_turni_sessione(sessione) -> dict[int, set[int]]:
         .values_list("enrollment_id", "lezione_id")
     ):
         out.setdefault(enr_id, set()).add(lez_id)
+    # Edizione divisa in gruppi (``formazione_gruppi``): chi non ha turni sta nel Gruppo 1
+    # più le giornate comuni, non in tutte le giornate di tutti i gruppi.
+    from ..models_formazione import TrainingLesson
+    righe = list(TrainingLesson.objects.filter(sessione=sessione).values_list("pk", "gruppo"))
+    numeri = [g for _, g in righe if g]
+    if numeri:
+        primo = min(numeri)
+        base = {pk for pk, g in righe if g in (None, primo)}
+        for enr_id in (sessione.iscrizioni.exclude(pk__in=list(out)).values_list("pk", flat=True)):
+            out[enr_id] = set(base)
     return out
 
 
