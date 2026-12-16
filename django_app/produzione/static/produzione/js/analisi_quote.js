@@ -28,7 +28,7 @@
   const S = {
     prog: iniziale.prog || '', per: iniziale.per === 'tutto' ? '' : (iniziale.per || 'fin'), fin: +iniziale.fin || 30, da: iniziale.da || '', a: iniziale.a || '',
     ops: new Set((iniziale.op || '').split('~').filter(Boolean)), sn: /^\d+$/.test(iniziale.r || '') ? +iniziale.r : null,
-    tab: (['quota', 'mappa', 'confronto', 'pezzo'].includes(iniziale.tab) || (iniziale.tab === 'disegno' && document.querySelector('[data-tab="disegno"]'))) ? iniziale.tab : 'quota',
+    tab: (['quota', 'mappa', 'confronto', 'pezzo'].includes(iniziale.tab) || (['disegno', 'modello'].includes(iniziale.tab) && document.querySelector(`[data-tab="${iniziale.tab}"]`))) ? iniziale.tab : 'quota',
     q: iniziale.q || '', nom: iniziale.nom || '', cmp: (iniziale.cmp || '').split('~').filter(Boolean),
     filtro: iniziale.f || 'tutte', ord: iniziale.ord || '', cerca: '',
     media: true, sigma: false, perOp: false, scala: 'valore', zoom: null, pezzo2: null,
@@ -1125,14 +1125,17 @@
   function disegnaVista() {
     $$('[data-tab]').forEach(b => { b.classList.toggle('is-on', b.dataset.tab === S.tab); b.setAttribute('aria-selected', b.dataset.tab === S.tab ? 'true' : 'false'); });
     $$('[data-pane]').forEach(p => { p.hidden = p.dataset.pane !== S.tab; });
-    $('[data-corpo]').classList.toggle('is-largo', S.tab === 'mappa' || S.tab === 'disegno');
+    $('[data-corpo]').classList.toggle('is-largo', ['mappa', 'disegno', 'modello'].includes(S.tab));
     $('[data-conta-cmp]').textContent = S.cmp.length || '';
     nascondiTooltip();
     const pane = $(`[data-pane="${S.tab}"]`);
     // Disegno ballonato (anteprima): in aq_disegno.js, con gli aiuti di questa pagina.
     const disegno = p => (window.AQDisegno ? window.AQDisegno(p, { el, sv, root, info, statoCpk, apriQuota, mostraTooltip, nascondiTooltip, csrf })
       : p.replaceChildren(el('p', { class: 'aq-vuoto', text: 'Scheda non caricata.' })));
-    ({ quota: vistaQuota, mappa: vistaMappa, confronto: vistaConfronto, pezzo: vistaPezzo, disegno })[S.tab](pane);
+    // Modello 3D dal programma CALYPSO (anteprima): in aq_modello3d.js.
+    const modello = p => (window.AQModello3D ? window.AQModello3D(p, { el, root, info, statoCpk, apriQuota, prog: S.prog })
+      : p.replaceChildren(el('p', { class: 'aq-vuoto', text: 'Scheda non caricata.' })));
+    ({ quota: vistaQuota, mappa: vistaMappa, confronto: vistaConfronto, pezzo: vistaPezzo, disegno, modello })[S.tab](pane);
     salvaUrl();
   }
   function disegnaTutto() {

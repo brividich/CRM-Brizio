@@ -185,6 +185,12 @@ SEZIONI: list[dict] = [
                  "limite), per vedere se si muovono insieme. «Le 4 più critiche» le sceglie da sé."),
                 ("Pezzo", "tutte le quote di un S/N come barre in % della tolleranza, rosse se fuori; «Confronta con» "
                  "aggiunge un secondo S/N (rombo). Clic su una riga: l'andamento di quella quota."),
+                ("3D (anteprima)", "il modello del pezzo preso dal programma CALYPSO del programma scelto in alto (cartella "
+                 "Collaudo del P/N, il programma dell'ultimo report), con un segno su ogni quota CMM che ha una "
+                 "caratteristica con lo stesso nome nel programma e una posizione verificata sul modello: il foro o la "
+                 "faccia della geometria CAD devono esistere davvero lì. Le altre sono elencate sotto («Non sul modello»). "
+                 "Colori come nella Mappa; clic su un segno = le quote di quell'elemento e «Apri». Trascina = ruota, "
+                 "Maiusc+trascina o tasto destro = sposta, rotella = zoom, «Adatta» = tutto il pezzo."),
                 ("Disegno (anteprima)", "il disegno ballonato del P/N (cartella dei disegni, sottocartella con BALLON nel "
                  "nome) con un cerchio su ogni numero delle quote CMM dei programmi in uso, colorato dallo stato della quota "
                  "nel programma scelto in alto (verde capace, arancio al limite, rosso non capace o fuori, blu pochi dati, "
