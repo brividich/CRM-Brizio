@@ -726,6 +726,8 @@
         toggle('Colori per OP', 'perOp', 'Colora i punti dei 3 OP più recenti'),
         toggle('Segnali', 'segnali', 'Evidenzia i segnali di controllo statistico'),
         S.zoom ? el('button', { type: 'button', class: 'aq-toggle', onclick: () => { S.zoom = null; disegnaVista(); } }, 'Reimposta zoom') : null,
+        !solo && document.querySelector('[data-tab="modello"]') ? el('button', { type: 'button', class: 'aq-toggle', title: `Apri la scheda 3D centrata sull'elemento di questa quota`,
+          onclick: () => { S.vai3d = x.q.id; S.tab = 'modello'; disegnaTutto(); } }, 'Vedi sul 3D') : null,
         ultimoRep ? el('a', { class: 'aq-link', href: urlReport(ultimoRep[0]) }, 'Ultimo report') : null,
         !solo && x.q.pk && root.dataset.urlQuota ? el('a', { class: 'aq-link', href: root.dataset.urlQuota.replace(/0\/?$/, `${x.q.pk}/`) }, 'Pagina della quota') : null)));
     if (x.s.i0) {
@@ -1133,7 +1135,9 @@
     const disegno = p => (window.AQDisegno ? window.AQDisegno(p, { el, sv, root, info, statoCpk, apriQuota, mostraTooltip, nascondiTooltip, csrf })
       : p.replaceChildren(el('p', { class: 'aq-vuoto', text: 'Scheda non caricata.' })));
     // Modello 3D dal programma CALYPSO (anteprima): in aq_modello3d.js.
-    const modello = p => (window.AQModello3D ? window.AQModello3D(p, { el, root, info, statoCpk, apriQuota, prog: S.prog })
+    const filtroEt = [S.filtro !== 'tutte' ? (FILTRI.find(x => x[0] === S.filtro) || FILTRI[0])[1] : '', S.cerca ? `«${S.cerca}»` : ''].filter(Boolean).join(' + ');
+    const vai = S.vai3d; S.vai3d = null;
+    const modello = p => (window.AQModello3D ? window.AQModello3D(p, { el, root, info, statoCpk, apriQuota, prog: S.prog, filtrate: quoteFiltrate(), filtroEt, vai })
       : p.replaceChildren(el('p', { class: 'aq-vuoto', text: 'Scheda non caricata.' })));
     ({ quota: vistaQuota, mappa: vistaMappa, confronto: vistaConfronto, pezzo: vistaPezzo, disegno, modello })[S.tab](pane);
     salvaUrl();

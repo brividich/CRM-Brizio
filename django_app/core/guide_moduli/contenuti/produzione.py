@@ -88,8 +88,11 @@ GUIDA = {
                       "della tolleranza) e Pezzo (tutte le quote di un S/N, confrontabile con un altro). «Esporta CSV» "
                       "con i filtri attivi; l'indirizzo conserva la vista."),
                 ("p", "Scheda «3D» (anteprima): il modello del pezzo dal programma CALYPSO nella cartella Collaudo, con "
-                      "un segno sulle quote CMM la cui caratteristica ha una posizione verificata sul modello (foro o faccia "
-                      "presenti davvero), colorato dallo stato della quota; le altre sono elencate a parte."),
+                      "un segno sulle quote CMM la cui caratteristica ha una posizione verificata sul modello (foro, faccia, "
+                      "asse di un cilindro o piano di mezzo fra due facce presenti davvero), colorato dallo stato della quota; "
+                      "le altre sono elencate a parte. Segue il filtro e la ricerca della pagina; i segni vicini si raggruppano "
+                      "(«+N», clic per avvicinarsi); la casella «Ballon o quota…» trova un elemento; clic su uno stato della "
+                      "legenda = nascondi/mostra; dalla scheda di una quota, «Vedi sul 3D» apre il suo elemento."),
                 ("p", "Scheda «Disegno» (anteprima): il disegno ballonato del P/N con un cerchio sui numeri delle quote CMM, "
                       "colorato dallo stato della quota nel programma scelto; clic = le quote con quel numero. I numeri scritti "
                       "come testo in un cerchio del PDF si mettono da soli; gli altri li mette chi gestisce le quote CMM "
@@ -178,7 +181,9 @@ GUIDA = {
             "perche": "nella cartella Collaudo del P/N non c'è la cartella del programma dell'ultimo report del programma "
                       "scelto, oppure manca il file del modello (model.fct): il programma è stato fatto senza CAD.",
             "fare": ["Controlla in Collaudo\\<P/N> che la cartella del programma CALYPSO abbia il nome del programma del report.",
-                     "Molte quote «Non sul modello» è normale: si mostrano solo le posizioni verificate sulla geometria CAD."],
+                     "Molte quote «Non sul modello» è normale: si mostrano solo le posizioni verificate sulla geometria CAD.",
+                     "Se dice «troppi da leggere», il modello ha più di 1.500.000 triangoli; oltre 450.000 si vede semplificato.",
+                     "La prima apertura di un modello grande può richiedere 10-30 secondi, poi resta in memoria 7 giorni."],
         },
         {
             "sintomo": "La scheda «Disegno» dice «Disegno da preparare» o «non c'è un disegno ballonato»",
