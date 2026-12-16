@@ -342,6 +342,7 @@ urlpatterns = [
     path("qualifiche/sessioni/candidati", views.qualifica_sessione_candidati, name="qualifica_sessione_candidati"),
     path("qualifiche/sessioni/<int:sessione_id>/", views.qualifica_sessione_detail, name="qualifica_sessione_detail"),
     path("qualifiche/sessioni/<int:sessione_id>/report.csv", views.qualifica_sessione_report_csv, name="qualifica_sessione_report_csv"),
+    path("qualifiche/sessioni/<int:sessione_id>/collega", views.qualifica_sessione_collega, name="qualifica_sessione_collega"),
     path("qualifiche/sessioni/<int:sessione_id>/elimina", views.qualifica_sessione_delete, name="qualifica_sessione_delete"),
     path("qualifiche/sessioni/<int:sessione_id>/attestati", views.qualifica_sessione_attestati, name="qualifica_sessione_attestati"),
     path("qualifiche/sessioni/<int:sessione_id>/partecipante/aggiungi", views.qualifica_sessione_partecipante_add, name="qualifica_sessione_partecipante_add"),

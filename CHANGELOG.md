@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Qualifiche: il rinnovo di una qualifica rilasciata da un corso passa dall'edizione del corso (16/12/2026)
+- Nuovo `anagrafica/services/qualifica_rinnovo.py`: `dividi_per_corso` (aggiornamento a chi ha la qualifica, base agli altri), `edizioni_vicine` (±7 giorni), `collega`. In prod la sessione qualifica n. 1 (RLS, 02/12) era lo stesso evento dell'edizione 25095-26E1.
+- `views/qualifiche.py`: «Nuova sessione di rinnovo» con un corso attivo che rilascia la qualifica non crea più una `QualificaSessione`, porta le persone nel flusso «nuova edizione / edizione già pianificata» (`rinnovo_preselect`); resta per le qualifiche senza corso. Nuova vista `qualifica_sessione_collega` (`qualifiche/sessioni/<id>/collega`): lega la sessione all'edizione (`training_session`) e iscrive chi manca se l'edizione è aperta.
+- Template `qualifica_sessione_detail.html` (riquadro «È l'edizione …» / «Collega a questa edizione»), `_qualifica_candidati.html` (avviso «si rinnova con il corso …»), `qualifica_sessione_create.html` (pulsante «Continua»). Guida: Centro guide › Anagrafica. Test `tests_qualifica_rinnovo_corso.py`.
+
 ### Formazione: regola di superamento per tipo di corso, una sola lettura (16/12/2026)
 - Nuovo `anagrafica/services/formazione_regola.py` (`regola_effettiva`): regola del corso se attiva → tipo di corso → «Presenza minima generale» (90% di base). Prima la chiusura d'aula usava il 90% senza regola, il completamento a mano e la lezione online nessuna soglia, con 3 corsi su 791 dotati di regola.
 - `models_formazione.py`: `TrainingCourseType.presenza_minima_pct` e `richiede_esame_finale`, `AttestatoFormazioneConfig.presenza_minima_generale`; migrazione `anagrafica 0321_regola_superamento_per_tipo` (colonne con `db_default`).
