@@ -14,6 +14,15 @@
   const mesh = {};          // `${pn}|${prog}` → { P, N, centro, raggio }
   const camere = {};
   let sel = null;
+  let cercato = '', iTrov = -1, rifocus = false;
+  const nascosti = new Set();       // stati (colori) nascosti dalla legenda
+  const COME = {
+    foro: p => `Foro Ø ${(p.r * 2).toFixed(2)} mm sul modello.`,
+    asse: p => `Asse di un cilindro Ø ${(p.r * 2).toFixed(2)} mm del modello.`,
+    mezzo: p => `Piano di mezzo: due facce parallele a ${String(p.d).replace('.', ',')} mm dai due lati.`,
+    faccia: () => 'Faccia del modello.',
+    punto: () => 'Punto sulla superficie del modello.',
+  };
 
   window.AQModello3D = function (pane, ctx) {
     const { el, root } = ctx, pn = root.dataset.pn, prog = ctx.prog, k = `${pn}|${prog}`;
@@ -35,9 +44,11 @@
     if (!D.ok) { pane.replaceChildren(avviso, el('p', { class: 'aq-vuoto', text: D.error || 'Modello non disponibile.' })); return; }
 
     // quote CMM del programma scelto ↔ caratteristiche del programma CALYPSO (stesso nome)
+    // solo le quote del filtro e della ricerca della pagina (come Mappa e Pezzo)
+    const base = ctx.filtrate || ctx.info;
     const perChiave = new Map(D.caratteristiche.map(c => [c.chiave, c]));
-    const quote = ctx.info.map(x => ({ x, c: perChiave.get(chiave(x.q.nome)) })).filter(o => o.c);
-    const senza = ctx.info.filter(x => !perChiave.has(chiave(x.q.nome)));
+    const quote = base.map(x => ({ x, c: perChiave.get(chiave(x.q.nome)) })).filter(o => o.c);
+    const senza = base.filter(x => !perChiave.has(chiave(x.q.nome)));
     const gruppi = new Map();                     // elemento → segno sul modello con le sue quote
     quote.forEach(o => {
       if (!o.c.pos) return;
@@ -51,34 +62,61 @@
       return Object.assign(g, { c, etichetta: nums.length ? nums.slice(0, 2).join(' ') + (nums.length > 2 ? '…' : '') : '•' });
     });
     const conPos = quote.filter(o => o.c.pos).length;
+    const mostrati = segni.filter(s => !nascosti.has(s.c));
+    // «Vedi sul 3D» dalla scheda di una quota: si apre il suo elemento
+    let vaiA = null, avvisoVai = null;
+    if (ctx.vai) {
+      const x = ctx.info.find(i => i.q.id === ctx.vai);
+      ctx.vai = null;                 // solo alla prima apertura, non a ogni ridisegno
+      const s = x && segni.find(g => g.xs.includes(x));
+      if (s) { sel = s.id; vaiA = s; nascosti.delete(s.c); if (!mostrati.includes(s)) mostrati.push(s); }
+      else if (x) avvisoVai = el('p', { class: 'aqd-msg', text: `«${x.q.nome}» non è sul modello${base.includes(x) ? '' : ' (o è esclusa dal filtro della pagina)'}: vedi l'elenco sotto.` });
+    }
 
+    const trovaIn = t => { t = t.trim().toUpperCase(); if (!t) return [];
+      return mostrati.filter(s => s.xs.some(x => numeroDi(x.q.nome) === t.replace(/^0+/, '') || x.q.nome.toUpperCase().includes(t))); };
+    let trovati = trovaIn(cercato);
+    const esito = el('span', { class: 'aqd-msg m3d-esito' });
+    const mostraEsito = () => { esito.textContent = !cercato.trim() ? '' : trovati.length ? `${trovati.length} ${trovati.length === 1 ? 'elemento' : 'elementi'}${trovati.length > 1 ? ' · Invio = successivo' : ''}` : 'Non sul modello'; };
+    const cerca = el('input', { type: 'search', class: 'm3d-cerca', placeholder: 'Ballon o quota…', value: cercato, 'aria-label': 'Cerca un ballon o una quota sul modello',
+      oninput: e => { cercato = e.target.value; trovati = trovaIn(cercato); iTrov = -1; mostraEsito(); if (vista) vista.evidenzia(new Set(trovati.map(s => s.id))); },
+      onkeydown: e => { if (e.key !== 'Enter' || !trovati.length || !vista) return; e.preventDefault(); iTrov = (iTrov + 1) % trovati.length; vista.vai(trovati[iTrov]); } });
+    mostraEsito();
     const testa = el('div', { class: 'aq-card-head aqd-testa' },
-      el('h2', {}, 'Modello 3D', el('small', { text: `${D.programma} · ${conPos} di ${ctx.info.length} quote sul modello` })),
+      el('h2', {}, 'Modello 3D', el('small', { text: `${D.programma} · ${conPos} di ${base.length} quote sul modello${ctx.filtroEt ? ` · filtro: ${ctx.filtroEt}` : ''}` })),
       el('div', { class: 'aqd-azioni' },
+        cerca,
         el('button', { type: 'button', class: 'aq-chip', text: '+', onclick: () => vista && vista.zoom(1 / 1.3) }),
         el('button', { type: 'button', class: 'aq-chip', text: '−', onclick: () => vista && vista.zoom(1.3) }),
         el('button', { type: 'button', class: 'aq-chip', text: 'Adatta', onclick: () => vista && vista.tutto() })));
     const box = el('div', { class: 'm3d-box' });
-    const leg = el('div', { class: 'aq-legenda' }, ...Object.keys(ETI).map(c => el('span', {}, el('i', { class: 'aqd-pal', style: `border-color:${COL[c]};background:${COL[c]}44` }), ETI[c])),
-      el('span', { class: 'aqd-msg', text: 'Colori dal programma scelto in alto. Trascina = ruota, Maiusc+trascina o tasto destro = sposta, rotella = zoom.' }));
+    const conta = c => segni.filter(s => s.c === c).length;
+    const leg = el('div', { class: 'aq-legenda' }, ...Object.keys(ETI).map(c => el('button', {
+      type: 'button', class: 'm3d-stato', 'aria-pressed': nascosti.has(c) ? 'false' : 'true', title: nascosti.has(c) ? 'Mostra questi segni' : 'Nascondi questi segni',
+      onclick: () => { if (nascosti.has(c)) nascosti.delete(c); else nascosti.add(c); ridisegna(); },
+    }, el('i', { class: 'aqd-pal', style: `border-color:${COL[c]};background:${COL[c]}44` }), `${ETI[c]} (${conta(c)})`)),
+      el('span', { class: 'aqd-msg', text: 'Clic su uno stato = nascondi/mostra. «+N» = segni vicini raggruppati: clic per avvicinarsi. Trascina = ruota, Maiusc+trascina o tasto destro = sposta, rotella = zoom.' }));
     const g = sel && gruppi.get(sel);
     const scheda = g ? el('div', { class: 'aq-card aqd-scheda' },
       el('div', { class: 'aq-card-head' }, el('h3', { text: `Elemento ${g.id}` }), el('button', { type: 'button', class: 'aq-chip', text: 'Chiudi', onclick: () => { sel = null; ridisegna(); } })),
       el('ul', { class: 'aqd-quote' }, g.xs.map(x => { const st = ctx.statoCpk(x.s) || { c: 'muto', t: 'Pochi dati' };
         return el('li', {}, el('span', { class: `aq-stato is-${st.c}`, text: st.t }), el('a', { href: '#', text: x.q.nome, onclick: e => { e.preventDefault(); ctx.apriQuota(x.q.id); } })); })),
-      g.pos.r ? el('p', { class: 'aqd-msg', text: `Foro Ø ${(g.pos.r * 2).toFixed(2)} mm sul modello.` }) : null) : null;
+      el('p', { class: 'aqd-msg', text: (COME[g.pos.come] || COME[g.pos.r ? 'foro' : 'faccia'])(g.pos) })) : null;
     const nonSul = quote.filter(o => !o.c.pos).map(o => o.x);
     const elenco = (nonSul.length || senza.length) ? el('details', { class: 'aqd-numeri' },
       el('summary', { class: 'aqd-et', text: `Non sul modello: ${nonSul.length} con posizione non verificata, ${senza.length} senza caratteristica con lo stesso nome nel programma CALYPSO` }),
       el('ul', { class: 'aqd-quote' }, [...nonSul, ...senza].map(x => el('li', {}, el('a', { href: '#', text: x.q.nome, onclick: e => { e.preventDefault(); ctx.apriQuota(x.q.id); } }))))) : null;
-    const tela = el('div', { class: 'aq-card aqd-tela' }, testa, box, leg, elenco);
+    const tela = el('div', { class: 'aq-card aqd-tela' }, testa, el('div', { class: 'm3d-sotto' }, esito, avvisoVai), box, leg, elenco);
     pane.replaceChildren(avviso, el('div', { class: 'aqd-griglia' + (scheda ? ' con-scheda' : '') }, tela, scheda));
     let vista = null;
     requestAnimationFrame(() => {
-      vista = crea(box, mesh[k], k, segni, {
-        colore: s => COL[s.c], selezionato: sel,
+      vista = crea(box, mesh[k], k, mostrati, {
+        colore: s => COL[s.c], selezionato: sel, trovati: new Set(trovati.map(s => s.id)),
         clic: s => { sel = sel === s.id ? null : s.id; ridisegna(); },
+        scegli: s => { sel = s.id; rifocus = true; ridisegna(); },
       });
+      if (vista && vaiA) vista.vai(vaiA, true);
+      if (rifocus) { rifocus = false; cerca.focus(); cerca.setSelectionRange(cerca.value.length, cerca.value.length); }
     });
   };
 
@@ -134,10 +172,17 @@
       const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(pts), gl.STATIC_DRAW); return { s, b };
     });
     const bottoni = segni.map(s => {
-      const b = document.createElement('button'); b.type = 'button'; b.className = 'm3d-b'; b.textContent = s.etichetta;
-      b.title = s.xs.map(x => x.q.nome).join('\n');
-      b.addEventListener('click', ev => { ev.stopPropagation(); op.clic(s); });
-      ov.append(b); return { s, b };
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'm3d-b';
+      const o = { s, b, gruppo: [] };
+      b.addEventListener('click', ev => {
+        ev.stopPropagation();
+        if (o.gruppo.length > 1) {         // segni raggruppati: ci si avvicina finché non si separano
+          const pp = o.gruppo.map(g => g.s.pos.c || g.s.pos.p);
+          cam.target = [0, 1, 2].map(c => pp.reduce((a, q) => a + q[c], 0) / pp.length);
+          cam.dist = Math.max(G.raggio * 0.08, cam.dist * 0.45); requestAnimationFrame(disegna);
+        } else op.clic(s);
+      });
+      ov.append(b); return o;
     });
     function disegna() {
       const w = box.clientWidth, h = box.clientHeight, dpr = window.devicePixelRatio || 1;
@@ -159,17 +204,38 @@
         gl.uniform3fv(uLC, [1, 3, 5].map(i => parseInt(col.slice(i, i + 2), 16) / 255));
         gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.enableVertexAttribArray(aL); gl.vertexAttribPointer(aL, 3, gl.FLOAT, false, 0, 0); gl.drawArrays(gl.LINE_LOOP, 0, 48);
       });
-      bottoni.forEach(({ s, b }) => {
+      const vis = [];
+      bottoni.forEach(o => {
+        const { s, b } = o;
         const p = s.pos.c || s.pos.p, x = M[0] * p[0] + M[4] * p[1] + M[8] * p[2] + M[12], y = M[1] * p[0] + M[5] * p[1] + M[9] * p[2] + M[13], ww = M[3] * p[0] + M[7] * p[1] + M[11] * p[2] + M[15];
+        o.gruppo = [];
         if (ww <= 0) { b.hidden = true; return; }
-        b.hidden = false;
         const v = [e[0] - p[0], e[1] - p[1], e[2] - p[2]], lv = Math.hypot(...v), nr = s.pos.n || [0, 0, 0];
-        const verso = (nr[0] * v[0] + nr[1] * v[1] + nr[2] * v[2]) / lv;
-        const col = op.colore(s);
-        b.style.left = ((x / ww + 1) / 2 * w) + 'px'; b.style.top = ((1 - y / ww) / 2 * h) + 'px';
-        b.style.borderColor = col; b.style.background = col + '33'; b.style.zIndex = String(Math.round(100000 - lv));
+        o.x = (x / ww + 1) / 2 * w; o.y = (1 - y / ww) / 2 * h; o.d = lv;
+        o.dietro = !s.pos.r && s.pos.come !== 'mezzo' && (nr[0] * v[0] + nr[1] * v[1] + nr[2] * v[2]) / lv < -0.15;
+        vis.push(o);
+      });
+      // segni che si sovrappongono a video: uno solo (il più grave, poi il più vicino) con «+N»
+      const imp = o => (op.selezionato === o.s.id ? 100 : 0) + (op.trovati.has(o.s.id) ? 50 : 0) + (o.dietro ? 0 : 10) + RANK[o.s.c];
+      vis.sort((a, b) => imp(b) - imp(a) || a.d - b.d);
+      const capi = [];
+      vis.forEach(o => {
+        const c = capi.find(q => Math.abs(q.x - o.x) < 30 && Math.abs(q.y - o.y) < 20);
+        if (c) { c.gruppo.push(o); o.b.hidden = true; } else { o.gruppo = [o]; capi.push(o); }
+      });
+      capi.forEach(o => {
+        const { s, b } = o, n = o.gruppo.length;
+        const peggiore = o.gruppo.reduce((a, q) => RANK[q.s.c] > RANK[a.s.c] ? q : a, o).s;
+        const col = op.colore(peggiore);
+        b.hidden = false;
+        b.textContent = s.etichetta + (n > 1 ? ` +${n - 1}` : '');
+        b.title = o.gruppo.flatMap(q => q.s.xs.map(x => x.q.nome)).join('\n') + (n > 1 ? '\n(clic per avvicinarsi)' : '');
+        b.style.left = o.x + 'px'; b.style.top = o.y + 'px';
+        b.style.borderColor = col; b.style.background = col + '33'; b.style.zIndex = String(Math.round(100000 - o.d));
         b.classList.toggle('is-sel', op.selezionato === s.id);
-        b.classList.toggle('is-dietro', !s.pos.r && verso < -0.15);
+        b.classList.toggle('is-trovato', op.trovati.has(s.id));
+        b.classList.toggle('is-gruppo', n > 1);
+        b.classList.toggle('is-dietro', o.dietro && n === 1);
       });
     }
     let drag = null;
@@ -189,6 +255,12 @@
     new ResizeObserver(() => requestAnimationFrame(disegna)).observe(box);
     disegna();
     return {
+      evidenzia(ids) { op.trovati = ids; requestAnimationFrame(disegna); },
+      vai(s, subito) {
+        cam.target = (s.pos.c || s.pos.p).slice(); cam.dist = Math.min(cam.dist, G.raggio * 0.7);
+        if (!subito) { op.scegli(s); return; }
+        requestAnimationFrame(disegna);
+      },
       tutto() { cam.target = G.centro.slice(); cam.dist = G.raggio * 2.5; requestAnimationFrame(disegna); },
       zoom(f) { cam.dist = Math.max(G.raggio * 0.15, Math.min(G.raggio * 8, cam.dist * f)); requestAnimationFrame(disegna); },
     };

@@ -187,10 +187,14 @@ SEZIONI: list[dict] = [
                  "aggiunge un secondo S/N (rombo). Clic su una riga: l'andamento di quella quota."),
                 ("3D (anteprima)", "il modello del pezzo preso dal programma CALYPSO del programma scelto in alto (cartella "
                  "Collaudo del P/N, il programma dell'ultimo report), con un segno su ogni quota CMM che ha una "
-                 "caratteristica con lo stesso nome nel programma e una posizione verificata sul modello: il foro o la "
-                 "faccia della geometria CAD devono esistere davvero lì. Le altre sono elencate sotto («Non sul modello»). "
-                 "Colori come nella Mappa; clic su un segno = le quote di quell'elemento e «Apri». Trascina = ruota, "
-                 "Maiusc+trascina o tasto destro = sposta, rotella = zoom, «Adatta» = tutto il pezzo."),
+                 "caratteristica con lo stesso nome nel programma e una posizione verificata sul modello: il foro, la "
+                 "faccia, l'asse di un cilindro o il piano di mezzo (due facce parallele alla stessa distanza) della geometria "
+                 "CAD devono esistere davvero lì. Le altre sono elencate sotto («Non sul modello»). Vale il filtro della "
+                 "pagina (es. «Andate fuori»). Colori come nella Mappa; clic su uno stato della legenda = nascondi/mostra quei "
+                 "segni. Segni vicini a video = uno solo con «+N»: clic per avvicinarsi. «Ballon o quota…» = cerca, Invio = "
+                 "il successivo. Clic su un segno = le quote di quell'elemento e «Apri»; dalla scheda di una quota «Vedi sul "
+                 "3D» apre il suo elemento. Trascina = ruota, Maiusc+trascina o tasto destro = sposta, rotella = zoom, "
+                 "«Adatta» = tutto il pezzo."),
                 ("Disegno (anteprima)", "il disegno ballonato del P/N (cartella dei disegni, sottocartella con BALLON nel "
                  "nome) con un cerchio su ogni numero delle quote CMM dei programmi in uso, colorato dallo stato della quota "
                  "nel programma scelto in alto (verde capace, arancio al limite, rosso non capace o fuori, blu pochi dati, "
