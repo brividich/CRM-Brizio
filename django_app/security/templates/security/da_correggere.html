@@ -6,6 +6,7 @@
 {% block page_title %}Da correggere{% endblock %}
 
 {% block soc_content %}
+{% include "security/partials/da_correggere_viste.html" with attiva="pc" %}
 <section class="sec-panel">
   <div class="sec-chip-row" aria-label="Quali PC">
     {% for chip in chips %}

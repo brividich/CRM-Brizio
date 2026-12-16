@@ -3,6 +3,8 @@ Programma CALYPSO inventato: un blocco 20×20×10 con un foro Ø4 al centro, pi�
 assi)."""
 from __future__ import annotations
 
+import gzip
+import json
 import math
 import os
 import shutil
@@ -11,10 +13,11 @@ import tempfile
 from unittest import mock
 
 from django.core.cache import cache
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, override_settings
 from django.urls import reverse
 
 from . import calypso_3d as c3
+from .models import Modello3D
 from .tests import ProduzioneBase
 
 INSPECTION = """#Dictionary
@@ -249,6 +252,12 @@ class LetturaTests(SimpleTestCase):
         self.assertEqual(per["034,00 Piano rispetto asse"]["elemento"], "Piano-A")
         self.assertEqual((d["elementi"], d["posizionati"]), (7, 5))
 
+    def test_motivo_se_non_sul_modello(self):
+        d = c3._calcola(self.p)
+        per = {c["nome"]: c for c in d["caratteristiche"]}
+        self.assertIn("non si trova sul modello", per["020,00 Altro allineamento"]["motivo"])
+        self.assertEqual(per["012,00 Planarità"]["motivo"], "")
+
     def test_piu_colori_prima_dei_triangoli(self):
         p = programma(os.path.join(self.dir, "70_PN-BETA_REV0"), colori=3)
         self.assertEqual(c3.triangoli(p).shape, (4 + 48, 3, 3))
@@ -275,48 +284,112 @@ class VisteTests(ProduzioneBase):
         self.dir = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.dir, True)
         self.p = programma(os.path.join(self.dir, "70_PN-ALFA_REV0"))
+        impostazioni = override_settings(PRODUZIONE_3D_DIR=os.path.join(self.dir, "cache3d"))
+        impostazioni.enable()
+        self.addCleanup(impostazioni.disable)
+        self.cartella = mock.patch.object(c3, "cartella_programma", return_value=self.p)
+        self.cartella.start()
+        self.addCleanup(self.cartella.stop)
 
-    def test_caratteristiche_e_modello(self):
-        with mock.patch.object(c3, "cartella_programma", return_value=self.p):
-            r = self.client.get(reverse("produzione:api_modello3d"), {"pn": "PN-ALFA", "prog": "70_PN-ALFA"})
-            m = self.client.get(reverse("produzione:api_modello3d_mesh"), {"pn": "PN-ALFA", "prog": "70_PN-ALFA"})
-        j = r.json()
+    def get(self, nome="api_modello3d", **extra):
+        return self.client.get(reverse(f"produzione:{nome}"), {"pn": "PN-ALFA", "prog": "70_PN-ALFA", **extra.pop("q", {})}, **extra)
+
+    def test_caratteristiche_e_modello_compresso(self):
+        j = self.get().json()
         self.assertTrue(j["ok"])
         self.assertEqual((j["programma"], j["posizionati"]), ("70_PN-ALFA_REV0", 5))
-        self.assertEqual((m.status_code, m["Content-Type"], len(m.content)), (200, "application/octet-stream", 52 * 36))
+        self.assertEqual(j["lavoro"]["stato"], "pronto")                 # piccolo: preparato subito, e registrato
+        m = Modello3D.objects.get(pn="PN-ALFA", programma="70_PN-ALFA")
+        self.assertEqual((m.stato, m.triangoli, m.posizionate, m.motivo), ("pronto", 52, 6, ""))
+        # senza gzip: «M3D2», 52 triangoli, coordinate uint16 entro 0,01 mm
+        r = self.get("api_modello3d_mesh", q={"v": j["versione"]})
+        corpo = b"".join(r.streaming_content) if r.streaming else r.content
+        self.assertEqual((r.status_code, corpo[:4], struct.unpack_from("<I", corpo, 4)[0], len(corpo)), (200, b"M3D2", 52, 32 + 52 * 18))
+        mn, passo = struct.unpack_from("<3f", corpo, 8), struct.unpack_from("<3f", corpo, 20)
+        q = struct.unpack_from("<9H", corpo, 32)
+        vero = c3.triangoli(self.p)[0].reshape(-1)
+        for i in range(9):
+            self.assertAlmostEqual(mn[i % 3] + q[i] * passo[i % 3], float(vero[i]), delta=0.01)
+        # con gzip: lo stesso file compresso, ETag = versione, poi 304
+        r = self.get("api_modello3d_mesh", HTTP_ACCEPT_ENCODING="gzip, deflate")
+        self.assertEqual((r["Content-Encoding"], r["ETag"]), ("gzip", f'"{j["versione"]}"'))
+        self.assertEqual(gzip.decompress(b"".join(r.streaming_content))[:4], b"M3D2")
+        self.assertEqual(self.get("api_modello3d_mesh", HTTP_IF_NONE_MATCH=r["ETag"]).status_code, 304)
+
+    def test_modello_grande_in_background(self):
+        with mock.patch.object(c3, "SOGLIA_SUBITO", 10), mock.patch("django_q.tasks.async_task") as coda:
+            j = self.get().json()
+            self.assertEqual((j["ok"], j["in_corso"], j["lavoro"]["stato"]), (False, True, "coda"))
+            coda.assert_called_once_with("produzione.tasks.run_modello3d", "PN-ALFA", "70_PN-ALFA", False, q_options={"timeout": 900})
+            self.get()
+            self.assertEqual(coda.call_count, 1)                    # già in coda: non si accoda di nuovo
+            self.assertTrue(c3.prepara("PN-ALFA", "70_PN-ALFA"))
+            cache.clear()                                           # anche a cache vuota restano pronte nel lavoro salvato
+            j = self.get().json()
+        self.assertTrue(j["ok"])
+        m = Modello3D.objects.get()
+        self.assertEqual((m.stato, m.motivo, m.posizionate), ("pronto", "apertura", 6))
+        self.assertTrue(os.path.isfile(os.path.join(self.dir, "cache3d", j["versione"] + ".m3d.gz")))
+
+    def test_errore_registrato_e_non_riaccodato(self):
+        with open(os.path.join(self.p, "model.fct"), "r+b") as f:
+            f.seek(0x50)
+            f.write(struct.pack("<I", 0))
+        self.assertFalse(c3.prepara("PN-ALFA", "70_PN-ALFA"))
+        m = Modello3D.objects.get()
+        self.assertEqual(m.stato, "errore")
+        self.assertIn("non leggibile", m.errore)
+        with mock.patch.object(c3, "SOGLIA_SUBITO", 10), mock.patch("django_q.tasks.async_task") as coda:
+            m.chiave = c3._chiave(self.p)
+            m.save()
+            j = self.get().json()
+        self.assertFalse(j["ok"])
+        self.assertIn("non si prepara", j["error"])
+        coda.assert_not_called()
+
+    def test_subito_dopo_lunga_attesa(self):
+        with mock.patch.object(c3, "SOGLIA_SUBITO", 10):
+            self.assertTrue(self.get(q={"subito": "1"}).json()["ok"])
+
+    def test_programmi_recenti_dal_giro(self):
+        from django.utils import timezone
+
+        from .models import CartellaReportCMM, ReportCMM
+
+        cart = CartellaReportCMM.objects.create(pn="PN-ALFA", percorso="C:/finto/PN-ALFA")
+        for i, prog in enumerate(["70_PN-ALFA", "80_PN-ALFA"]):
+            ReportCMM.objects.create(cartella=cart, pn="PN-ALFA", percorso=f"C:/finto/{i}.pdf", file=f"{i}.pdf",
+                                     programma=prog + "_REV0", programma_base=prog, data=timezone.localdate())
+        with mock.patch("django_q.tasks.async_task") as coda:
+            self.assertEqual(c3.prepara_recenti(10), 2)
+            self.assertEqual(c3.prepara_recenti(10), 0)              # già in coda
+            self.assertEqual(coda.call_count, 2)
+        c3.prepara("PN-ALFA", "70_PN-ALFA")
+        Modello3D.objects.filter(programma="80_PN-ALFA").update(stato="pronto", finito_il=timezone.now())
+        with mock.patch("django_q.tasks.async_task") as coda:
+            self.assertEqual(c3.prepara_recenti(10), 0)              # pronti dopo l'ultimo report
+        self.assertEqual(self.client.get(reverse("produzione:quote_cruscotto")).status_code, 200)
+
+    def test_ricalcola_solo_chi_gestisce_le_quote(self):
+        from tasks.tests_utils import _create_user_with_legacy
+
+        with mock.patch("django_q.tasks.async_task") as coda:
+            r = self.client.post(reverse("produzione:api_modello3d_ricalcola"), json.dumps({"pn": "PN-ALFA", "prog": "70_PN-ALFA"}),
+                                 content_type="application/json")
+            self.assertEqual((r.status_code, r.json()["accodato"]), (200, True))
+            coda.assert_called_once_with("produzione.tasks.run_modello3d", "PN-ALFA", "70_PN-ALFA", True, q_options={"timeout": 900})
+            self.client.force_login(_create_user_with_legacy(username="prod-op9", legacy_user_id=689, role_id=2, role_name="operatore"))
+            r = self.client.post(reverse("produzione:api_modello3d_ricalcola"), json.dumps({"pn": "PN-ALFA", "prog": "70_PN-ALFA"}),
+                                 content_type="application/json")
+        self.assertEqual(r.status_code, 403)
 
     def test_senza_programma(self):
         with mock.patch.object(c3, "cartella_programma", return_value=None):
-            j = self.client.get(reverse("produzione:api_modello3d"), {"pn": "PN-ALFA", "prog": "70_PN-ALFA"}).json()
-            m = self.client.get(reverse("produzione:api_modello3d_mesh"), {"pn": "PN-ALFA", "prog": "70_PN-ALFA"})
+            j = self.get().json()
+            m = self.get("api_modello3d_mesh")
         self.assertFalse(j["ok"])
         self.assertIn("CALYPSO", j["error"])
         self.assertEqual(m.status_code, 404)
-
-    def test_modello_grande_in_background(self):
-        # sopra la soglia il primo accesso accoda il calcolo e risponde «in corso»; il lavoro lo mette in cache
-        with mock.patch.object(c3, "cartella_programma", return_value=self.p), mock.patch.object(c3, "SOGLIA_SUBITO", 10), \
-                mock.patch("django_q.tasks.async_task") as coda:
-            j = self.client.get(reverse("produzione:api_modello3d"), {"pn": "PN-ALFA", "prog": "70_PN-ALFA"}).json()
-            self.assertEqual((j["ok"], j["in_corso"]), (False, True))
-            coda.assert_called_once_with("produzione.tasks.run_modello3d", "PN-ALFA", "70_PN-ALFA", q_options={"timeout": 900})
-            self.client.get(reverse("produzione:api_modello3d"), {"pn": "PN-ALFA", "prog": "70_PN-ALFA"})
-            self.assertEqual(coda.call_count, 1)                    # già in coda: non si accoda di nuovo
-            self.assertTrue(c3.prepara("PN-ALFA", "70_PN-ALFA"))
-            self.assertFalse(c3.in_corso("PN-ALFA", "70_PN-ALFA"))
-            j = self.client.get(reverse("produzione:api_modello3d"), {"pn": "PN-ALFA", "prog": "70_PN-ALFA"}).json()
-        self.assertTrue(j["ok"])
-
-    def test_subito_dopo_lunga_attesa(self):
-        with mock.patch.object(c3, "cartella_programma", return_value=self.p), mock.patch.object(c3, "SOGLIA_SUBITO", 10):
-            j = self.client.get(reverse("produzione:api_modello3d"), {"pn": "PN-ALFA", "prog": "70_PN-ALFA", "subito": "1"}).json()
-        self.assertTrue(j["ok"])
-
-    def test_motivo_se_non_sul_modello(self):
-        d = c3._calcola(self.p)
-        per = {c["nome"]: c for c in d["caratteristiche"]}
-        self.assertIn("non si trova sul modello", per["020,00 Altro allineamento"]["motivo"])
-        self.assertEqual(per["012,00 Planarità"]["motivo"], "")
 
     def test_serve_il_login(self):
         self.client.logout()

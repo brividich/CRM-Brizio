@@ -131,12 +131,48 @@ def leggi() -> tuple[list[dict], dict[str, list[str]]]:
                 sam = str(_valore(m.get("sAMAccountName")) or "").lower()
                 if sam:
                     gruppi.setdefault(sam, []).append(str(cn))
+        _salva_durata_password(conn)
         return utenti, gruppi
     finally:
         try:
             conn.unbind()
         except Exception:  # noqa: BLE001
             pass
+
+
+def _salva_durata_password(conn) -> None:
+    """Durata massima delle password del dominio (``maxPwdAge`` della radice): serve all'avviso «password in
+    scadenza» degli account usati dal portale. 0 o «mai» = le password non scadono."""
+    from core.ldap_conn import ldap_paged_search
+    from core.models import SiteConfig
+    from ldap3 import BASE
+
+    try:
+        righe = ldap_paged_search(conn, search_base=settings.LDAP_BASE_DN, search_filter="(objectClass=*)",
+                                  attributes=["maxPwdAge"], search_scope=BASE)
+        giorni = giorni_max_password(_valore((righe[0].get("attributes") or {}).get("maxPwdAge")) if righe else None)
+        SiteConfig.set("registro.ad.password_giorni", str(giorni or 0), "Durata massima delle password del dominio (giorni)")
+    except Exception:  # noqa: BLE001 - è un di più: gli account sono già letti
+        logger.warning("Durata delle password del dominio non letta", exc_info=True)
+
+
+def giorni_max_password(v) -> int | None:
+    """``maxPwdAge``: timedelta (ldap3 con lo schema) o intervalli da 100 ns, negativi; None = non scadono."""
+    from datetime import timedelta as _td
+
+    if v in (None, "", 0, "0"):
+        return None
+    if isinstance(v, _td):
+        giorni = abs(v).days
+    else:
+        try:
+            n = abs(int(str(v).strip()))
+        except ValueError:
+            return None
+        if n >= 2 ** 63 - 1:
+            return None
+        giorni = int(n / 10_000_000 / 86400)
+    return giorni or None
 
 
 def _persone():
