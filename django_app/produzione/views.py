@@ -453,6 +453,7 @@ FILTRI_MAPPA = {
 RIGHE_MAPPA = 200      # righe della mappa in pagina: oltre, la ricerca per P/N
 QUANTE_ANOMALIE = 15   # anomalie da aprire in pagina (le più recenti)
 MAX_CARATTERISTICHE = 200
+MAX_MODELLI3D = 15     # lavori 3D mostrati nel cruscotto (i più recenti)
 
 
 @login_required
@@ -460,7 +461,9 @@ MAX_CARATTERISTICHE = 200
 def quote_cruscotto(request):
     """Quote CMM di tutti i P/N, dalla salute più bassa: mappa, anomalie da aprire (solo report nuovi), quote da
     guardare e la stessa caratteristica su P/N diversi (``?car=``)."""
-    from .models import QuotaCapacita
+    from django.db.models import Count
+
+    from .models import Modello3D, QuotaCapacita
 
     righe = cmm.cruscotto()
     filtro = request.GET.get("f") or "guardare"
@@ -490,6 +493,8 @@ def quote_cruscotto(request):
         tot={"pn": len(attivi), "fuori": sum(1 for r in attivi if r["fuori_rec"]), "cpk": sum(r["cpk_bassi"] for r in attivi),
              "deriva": sum(r["deriva"] for r in attivi)},
         oggi=ReportCMM.objects.filter(letto_il__date=timezone.localdate(), righe__gt=0).count(), attivo=cmm.attivo(),
+        modelli3d=list(Modello3D.objects.order_by("-richiesto_il", "-pk").defer("dati")[:MAX_MODELLI3D]),
+        modelli3d_conta={r["stato"]: r["n"] for r in Modello3D.objects.values("stato").annotate(n=Count("pk"))},
     ))
 
 
@@ -1092,45 +1097,118 @@ def _programma_3d(request):
     return pn, prog, cartella, None
 
 
+def _info_lavoro(rec) -> dict | None:
+    if rec is None:
+        return None
+    from django.utils import timezone
+
+    def quando(d):
+        return timezone.localtime(d).strftime("%d/%m/%Y %H:%M") if d else ""
+    trascorsi = int((timezone.now() - (rec.iniziato_il if rec.stato == "corso" else rec.richiesto_il)).total_seconds()) \
+        if rec.stato in ("coda", "corso") and (rec.iniziato_il or rec.richiesto_il) else 0
+    return {"stato": rec.stato, "stato_testo": rec.get_stato_display(), "motivo": rec.motivo, "finito": quando(rec.finito_il),
+            "secondi": rec.secondi, "triangoli": rec.triangoli, "mostrati": rec.mostrati, "byte": rec.byte_modello,
+            "errore": rec.errore, "trascorsi": max(trascorsi, 0)}
+
+
 @require_GET
 def api_modello3d(request):
-    """Caratteristiche del programma CALYPSO con la posizione verificata sul modello 3D (anteprima)."""
+    """Caratteristiche del programma CALYPSO con la posizione verificata sul modello 3D (anteprima). Se non sono
+    pronte: modello piccolo = si preparano subito; grande = lavoro in background e risposta «in_corso»."""
     from . import calypso_3d
 
     pn, prog, cartella, err = _programma_3d(request)
     if err:
         return err
+    puo = request_has_permission_code(request, PERM_QUOTE)
     try:
         dati = calypso_3d.gia_calcolate(cartella)
+        rec = calypso_3d.lavoro(pn, prog)
         if dati is None:
-            # modello grande: si calcola in background e la pagina richiede fra poco; «subito» = dopo una lunga attesa
-            if not calypso_3d.piccolo(cartella) and request.GET.get("subito") != "1":
-                if not calypso_3d.in_corso(pn, prog):
-                    calypso_3d.accoda(pn, prog)
-                return JsonResponse({"ok": False, "in_corso": True, "pn": pn, "prog": prog})
-            dati = calypso_3d.posizioni(cartella)
+            subito = request.GET.get("subito") == "1"
+            if not subito and not calypso_3d.piccolo(cartella):
+                if not calypso_3d.attivo_ora(rec):
+                    if rec and rec.stato == "errore" and rec.chiave == calypso_3d._chiave(cartella)[:600]:
+                        return JsonResponse({"ok": False, "error": f"Il modello non si prepara: {rec.errore}", "lavoro": _info_lavoro(rec), "puo_ricalcolare": puo})
+                    calypso_3d.accoda(pn, prog, motivo="apertura")
+                    rec = calypso_3d.lavoro(pn, prog)
+                return JsonResponse({"ok": False, "in_corso": True, "pn": pn, "prog": prog, "lavoro": _info_lavoro(rec)})
+            calypso_3d.prepara(pn, prog)
+            rec = calypso_3d.lavoro(pn, prog)
+            dati = calypso_3d.gia_calcolate(cartella)
+            if dati is None:
+                return _json_err(f"Il programma CALYPSO non si legge: {rec.errore if rec else ''}", 502)
     except (OSError, ValueError) as exc:
         logger.warning("Modello 3D %s %s non leggibile: %s", pn, prog, exc)
         return _json_err(f"Il programma CALYPSO non si legge: {exc}", 502)
-    return JsonResponse({"ok": True, "pn": pn, "prog": prog, **dati})
+    return JsonResponse({"ok": True, "pn": pn, "prog": prog, **dati, "versione": calypso_3d.versione(cartella),
+                         "lavoro": _info_lavoro(rec), "puo_ricalcolare": puo})
 
 
 @require_GET
 def api_modello3d_mesh(request):
-    """Triangoli del modello (float32, 9 per triangolo) letti dal programma CALYPSO, mai salvati altrove."""
+    """Il modello compresso per il browser (formato «M3D2» con gzip, file nella cartella privata del server,
+    rifatto se il programma cambia). ETag: il browser lo riusa finché il programma non cambia."""
+    import gzip
+
+    from django.http import FileResponse, HttpResponseNotModified
+
     from . import calypso_3d
 
     pn, prog, cartella, err = _programma_3d(request)
     if err:
         return err if err.status_code != 200 else _json_err("Modello non trovato.", 404)
     try:
-        corpo = calypso_3d.mesh_bytes(cartella)
+        f, _n = calypso_3d.file_modello(cartella)
     except (OSError, ValueError) as exc:
         logger.warning("Modello 3D %s %s non leggibile: %s", pn, prog, exc)
         return _json_err("Il modello del programma CALYPSO non si legge.", 502)
-    risposta = HttpResponse(corpo, content_type="application/octet-stream")
-    risposta["Cache-Control"] = "private, max-age=3600"
+    etag = '"%s"' % os.path.basename(f).split(".")[0]
+    if request.headers.get("If-None-Match") == etag:
+        risposta = HttpResponseNotModified()
+    elif "gzip" in request.headers.get("Accept-Encoding", ""):
+        risposta = FileResponse(open(f, "rb"), content_type="application/octet-stream")
+        risposta["Content-Encoding"] = "gzip"
+    else:
+        with gzip.open(f, "rb") as g:
+            risposta = HttpResponse(g.read(), content_type="application/octet-stream")
+    risposta["ETag"] = etag
+    risposta["Cache-Control"] = "private, max-age=604800"
+    risposta["Vary"] = "Accept-Encoding"
     return risposta
+
+
+@require_POST
+def api_modello3d_ricalcola(request):
+    """Chi gestisce le quote CMM rifà il 3D di un P/N e programma (dopo una modifica al programma CALYPSO)."""
+    from tasks.identity import normalize_part_number
+
+    from . import calypso_3d
+
+    if not request.user.is_authenticated:
+        return _json_err("Autenticazione richiesta.", 401)
+    if not request_has_permission_code(request, PERM_QUOTE):
+        return _json_err("Serve il permesso «Gestire le quote CMM».", 403)
+    corpo = _json_corpo(request)
+    pn, prog = normalize_part_number(corpo.get("pn") or ""), str(corpo.get("prog") or "").strip()
+    if not pn or not prog:
+        return _json_err("Servono P/N e programma.")
+    accodato = calypso_3d.accoda(pn, prog, motivo="a mano", forza=True)
+    log_action(request, "produzione_modello3d_ricalcola", "produzione", {"pn": pn, "prog": prog, "accodato": accodato})
+    return JsonResponse({"ok": True, "accodato": accodato, "lavoro": _info_lavoro(calypso_3d.lavoro(pn, prog))})
+
+
+@login_required
+@require_POST
+def modelli3d_prepara(request):
+    """Cruscotto Quote CMM: accoda il 3D dei programmi con report recenti che non l'hanno ancora pronto."""
+    from . import calypso_3d
+
+    _richiede(request, PERM_QUOTE)
+    n = calypso_3d.prepara_recenti(quanti=50)
+    log_action(request, "produzione_modelli3d_prepara", "produzione", {"accodati": n})
+    messages.success(request, f"Modelli 3D accodati: {n}." if n else "Nessun modello 3D da preparare: sono già pronti o in coda.")
+    return redirect(reverse("produzione:quote_cruscotto") + "#modelli3d")
 
 
 @require_POST
