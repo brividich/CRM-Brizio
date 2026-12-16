@@ -25,6 +25,13 @@ Ogni OP con i suoi documenti di produzione. Gli OP sono la tabella legacy `ordin
   - Riquadro «Report CMM» nelle schede del P/N (conteggi e ultimi 8) e dell'OP (report di quell'OP).
 - **Impostazioni** (`/produzione/impostazioni/`): tipi di documento (`TipoDocumento`), seminati dalla migrazione `0002`.
 
+### Modello 3D CALYPSO in Analisi quote (anteprima, 16/12/2026)
+
+- Scheda «3D» (`aq_modello3d.js`, WebGL senza librerie; `window.AQModello3D` da `analisi_quote.js`), visibile se la share dei report CMM è attiva.
+- `calypso_3d.py`: `cartella_programma` (cartella `ReportCMM.programma` dell'ultimo report del programma scelto, sotto la cartella Collaudo del P/N, fino a 3 livelli, quelle non in SUPERATI prima; servono `inspection` e `model.fct`), `triangoli`/`mesh_bytes` (model.fct: n a 0x60, record da 82 byte, massimo 400.000 triangoli), `caratteristiche` (`#controlFeatures:` nome → elementi), `geometrie_cad` (`#geometry:` + `#referencedGeometry:` di ogni elemento), `posizioni` (in cache per data dei file).
+- Regola: la posizione di una caratteristica è la geometria CAD di riferimento del suo elemento **senza spostamenti**, solo se sul modello c'è davvero (foro: più di 5 vertici a r ± 0,3 mm dall'asse; piano: facce complanari per almeno 4 mm²; punto: a meno di 0,5 mm dalla superficie). Misure (`actuals`) e geometrie in altri allineamenti non si usano: la prova del 16/12 con spostamenti ricavati dai dati ne metteva 41 su 85 su un altro foro dello stesso diametro. Programma vero 70_4312018-01_EF_ZP: 62 elementi su 102, 101 caratteristiche su 151.
+- Abbinamento quota ↔ caratteristica per nome (`chiave_nome`: maiuscole, senza «#», spazi unici). Rotte `api/modello3d/` (JSON) e `api/modello3d/mesh/` (float32, cache privata 1 ora), `produzione.op.view`; bootstrap ACL v13.
+
 ### Disegno ballonato in Analisi quote (anteprima, 15/12/2026)
 
 - Scheda «Disegno» di Analisi quote (`aq_disegno.js`, agganciata a `analisi_quote.js` con `window.AQDisegno`), visibile se `PRODUZIONE_DISEGNI_ROOT` è impostata (default = `SMO_ARCHIVIO_CARTACEO_ROOT`, `\\novisrv\Area Produzione\DISEGNI`).
@@ -34,7 +41,7 @@ Ogni OP con i suoi documenti di produzione. Gli OP sono la tabella legacy `ordin
 - Rotte: `api/disegno/` e `api/disegno/pagina/` (`produzione.op.view`), `api/disegno/azione/` (`produzione.quote.manage`, POST JSON `azione` = `metti`, `assente`, `togli`, `rileggi`, `riverifica`). Le pagine si disegnano dal PDF a ogni richiesta (110 dpi, cache privata 10 minuti nel browser), nessuna copia sul server.
 - **Scansioni** (migrazione `0019`, dipendenza `opencv-python-headless`): `cerchi_scansione` trova i candidati (contorni chiusi rotondi/ovali 4-16 mm con inchiostro dentro + `HoughCircles` con verifica dell'anello, a 200 dpi); `cerca_passo` (task `produzione.tasks.run_cerca_ballon`, passi da 600 s che si riaccodano: il `retry` del cluster è 1000 s) legge ogni candidato con `leggi_ai` e lo stesso ritaglio del controllo del clic, e salva in `DisegnoBallonato.ricerca_*` solo le letture che sono esattamente un numero. Parte da sola alla prima lettura di un PDF senza testo e quando cambia il file; azione `cerca` (pulsante «Cerca i ballon con l'AI») la rifà. `proposte()` le restituisce per «Dov'è il N?». Prova sulle scansioni vere: 3G6310A00532 271 candidati in 1,5 s, 34 proposte di cui 29 giuste (43 ballon); senza OpenCV la ricerca si ferma con «manca OpenCV».
 - Rilevatori aggiunti (16/12): `_ovali_con_richiamo` (interno dell'anello a forma d'ellisse con l'inchiostro attorno: ovali con la linea di richiamo attaccata), `_senza_linee` (toglie le linee lunghe e riguarda i contorni), `_matita` (soglia più sensibile per la matita sottile). Scansioni vere: 3G6310A00532 39/43 ballon fra i candidati (era 37), 3G6320A10433 285/314 (era 249); le letture dei candidati nuovi danno 35 proposte giuste e 10 sbagliate.
-- Da fare: ballon vicinissimi o con il numero fuso all'anello, confronto con il piano 1factory, modello 3D CALYPSO.
+- Da fare: ballon vicinissimi o con il numero fuso all'anello, confronto con il piano 1factory (sorgente da decidere: API o scarico dal sito).
 
 Un documento cita l'OP col suo titolo, come anomalie e FAI. FAI, programmi e KICK-OFF rispettano i permessi del modulo KICK-OFF.
 

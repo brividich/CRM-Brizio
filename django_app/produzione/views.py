@@ -253,7 +253,7 @@ def pn_quote(request):
     return render(request, "produzione/quote.html", _ctx(
         request, "pn", pn=pn, programmi=programmi, prog=prog, stato=stato, url_smo_nuova=_url_smo_nuova(request),
         cartella=CartellaReportCMM.objects.filter(pn=pn).order_by("-letta_il").first(), attivo=cmm.attivo(),
-        disegni_attivi=disegni_ballon.attivo(),
+        disegni_attivi=disegni_ballon.attivo(), modello3d_attivo=cmm.attivo(),
     ))
 
 
@@ -1067,6 +1067,62 @@ def api_disegno_pagina(request):
         return _json_err("Il disegno non si legge dalla cartella dei disegni.", 502)
     risposta = HttpResponse(png, content_type="image/png")
     risposta["Cache-Control"] = "private, max-age=600"
+    return risposta
+
+
+def _programma_3d(request):
+    """(pn, prog, cartella del programma CALYPSO) oppure (…, risposta d'errore JSON)."""
+    from tasks.identity import normalize_part_number
+
+    from . import calypso_3d
+
+    if not request.user.is_authenticated:
+        return None, None, None, _json_err("Autenticazione richiesta.", 401)
+    pn = normalize_part_number(request.GET.get("pn") or "")
+    prog = (request.GET.get("prog") or "").strip()
+    if not pn or not prog:
+        return pn, prog, None, _json_err("Servono P/N e programma.")
+    try:
+        cartella = calypso_3d.cartella_programma(pn, prog)
+    except OSError as exc:
+        logger.warning("Programma CALYPSO %s %s non raggiungibile: %s", pn, prog, exc)
+        return pn, prog, None, _json_err("La cartella Collaudo non è raggiungibile.", 502)
+    if not cartella:
+        return pn, prog, None, JsonResponse({"ok": False, "vuoto": True, "error": "Per questo programma non c'è un programma CALYPSO con il modello 3D nella cartella Collaudo del P/N."})
+    return pn, prog, cartella, None
+
+
+@require_GET
+def api_modello3d(request):
+    """Caratteristiche del programma CALYPSO con la posizione verificata sul modello 3D (anteprima)."""
+    from . import calypso_3d
+
+    pn, prog, cartella, err = _programma_3d(request)
+    if err:
+        return err
+    try:
+        dati = calypso_3d.posizioni(cartella)
+    except (OSError, ValueError) as exc:
+        logger.warning("Modello 3D %s %s non leggibile: %s", pn, prog, exc)
+        return _json_err(f"Il programma CALYPSO non si legge: {exc}", 502)
+    return JsonResponse({"ok": True, "pn": pn, "prog": prog, **dati})
+
+
+@require_GET
+def api_modello3d_mesh(request):
+    """Triangoli del modello (float32, 9 per triangolo) letti dal programma CALYPSO, mai salvati altrove."""
+    from . import calypso_3d
+
+    pn, prog, cartella, err = _programma_3d(request)
+    if err:
+        return err if err.status_code != 200 else _json_err("Modello non trovato.", 404)
+    try:
+        corpo = calypso_3d.mesh_bytes(cartella)
+    except (OSError, ValueError) as exc:
+        logger.warning("Modello 3D %s %s non leggibile: %s", pn, prog, exc)
+        return _json_err("Il modello del programma CALYPSO non si legge.", 502)
+    risposta = HttpResponse(corpo, content_type="application/octet-stream")
+    risposta["Cache-Control"] = "private, max-age=3600"
     return risposta
 
 

@@ -110,7 +110,7 @@ CONNESSIONI_ESTERNE: list[dict] = [
     {
         "nome": "Share dei report CMM (Collaudo)",
         "cosa": "Cartella di rete con i report CMM CALYPSO in PDF, una cartella per P/N e dentro una per OP. L'HUB la legge soltanto: ogni ora i PDF nuovi o cambiati finiscono nell'archivio delle misure; il PDF resta sulla share e si apre dal portale.",
-        "chi": "Controllo dimensionale → Andamento quote, report CMM nelle schede P/N e OP; Gestione anomalie → pannello «Dal report CMM (PDF)» aperto da un report dell'archivio.",
+        "chi": "Controllo dimensionale → Andamento quote, report CMM nelle schede P/N e OP, Analisi quote › 3D (anteprima: dalla cartella del programma CALYPSO legge model.fct e inspection, nessuna copia salvata); Gestione anomalie → pannello «Dal report CMM (PDF)» aperto da un report dell'archivio.",
         "config": "PRODUZIONE_REPORT_CMM_ROOT (vuota = spenta), PRODUZIONE_REPORT_CMM_MINUTI; lavoro pianificato produzione_report_cmm_giro; statistiche e indici nella manutenzione notturna di tutto il database (db_maintenance, 00:30); misure CMM in cluster (report_id, id) compresse PAGE; lettura NTFS+SMB per l'utente del portale e di qcluster.",
         "controllo": "Andamento quote di un P/N: «Cartella non leggibile» o «Report letti il …»; manage.py leggi_report_cmm --pn <P/N>.",
     },

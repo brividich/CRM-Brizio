@@ -87,6 +87,9 @@ GUIDA = {
                       "(tutte le quote × tutti i report, colore = tolleranza usata), Confronto (fino a 6 quote in % "
                       "della tolleranza) e Pezzo (tutte le quote di un S/N, confrontabile con un altro). «Esporta CSV» "
                       "con i filtri attivi; l'indirizzo conserva la vista."),
+                ("p", "Scheda «3D» (anteprima): il modello del pezzo dal programma CALYPSO nella cartella Collaudo, con "
+                      "un segno sulle quote CMM la cui caratteristica ha una posizione verificata sul modello (foro o faccia "
+                      "presenti davvero), colorato dallo stato della quota; le altre sono elencate a parte."),
                 ("p", "Scheda «Disegno» (anteprima): il disegno ballonato del P/N con un cerchio sui numeri delle quote CMM, "
                       "colorato dallo stato della quota nel programma scelto; clic = le quote con quel numero. I numeri scritti "
                       "come testo in un cerchio del PDF si mettono da soli; gli altri li mette chi gestisce le quote CMM "
@@ -170,6 +173,13 @@ GUIDA = {
         },
     ],
     "problemi": [
+        {
+            "sintomo": "La scheda «3D» dice che non c'è un programma CALYPSO con il modello",
+            "perche": "nella cartella Collaudo del P/N non c'è la cartella del programma dell'ultimo report del programma "
+                      "scelto, oppure manca il file del modello (model.fct): il programma è stato fatto senza CAD.",
+            "fare": ["Controlla in Collaudo\\<P/N> che la cartella del programma CALYPSO abbia il nome del programma del report.",
+                     "Molte quote «Non sul modello» è normale: si mostrano solo le posizioni verificate sulla geometria CAD."],
+        },
         {
             "sintomo": "La scheda «Disegno» dice «Disegno da preparare» o «non c'è un disegno ballonato»",
             "perche": "non tutti i numeri delle quote CMM sono sul disegno (li mette chi ha il permesso «Gestire le quote "
