@@ -409,3 +409,43 @@ class PosizioneBallon(models.Model):
         verbose_name = "Posizione di un ballon"
         verbose_name_plural = "Posizioni dei ballon"
         indexes = [models.Index(fields=["disegno", "attiva"], name="prod_posb_dis_att")]
+
+
+class Modello3D(models.Model):
+    """Preparazione in background della scheda «3D» di Analisi quote per un P/N e un programma (``calypso_3d``):
+    stato del lavoro, numeri e posizioni calcolate (restano anche se la cache si svuota). Il modello compresso
+    per il browser è un file nella cartella privata del server; il programma CALYPSO resta sulla share."""
+
+    class Stato(models.TextChoices):
+        CODA = "coda", "In coda"
+        CORSO = "corso", "In calcolo"
+        PRONTO = "pronto", "Pronto"
+        ERRORE = "errore", "Errore"
+        VUOTO = "vuoto", "Senza programma CALYPSO"
+
+    pn = models.CharField(max_length=100, verbose_name="P/N")
+    programma = models.CharField(max_length=200, help_text="Programma base (come in Analisi quote).")
+    cartella = models.CharField(max_length=500, blank=True, default="", help_text="Cartella del programma CALYPSO.")
+    chiave = models.CharField(max_length=600, blank=True, default="", help_text="Versione dei file letti (cambia se cambiano).")
+    stato = models.CharField(max_length=10, choices=Stato.choices, default=Stato.CODA)
+    motivo = models.CharField(max_length=40, blank=True, default="", help_text="Chi l'ha chiesto: report nuovo, apertura, giro, a mano.")
+    triangoli = models.PositiveIntegerField(default=0)
+    mostrati = models.PositiveIntegerField(default=0, help_text="Triangoli mandati al browser (semplificato oltre 450.000).")
+    caratteristiche = models.PositiveIntegerField(default=0)
+    posizionate = models.PositiveIntegerField(default=0)
+    secondi = models.FloatField(default=0)
+    byte_modello = models.PositiveIntegerField(default=0, help_text="Peso del modello compresso per il browser.")
+    errore = models.CharField(max_length=300, blank=True, default="")
+    dati = models.JSONField(default=dict, blank=True, help_text="Posizioni calcolate (le stesse della cache).")
+    richiesto_il = models.DateTimeField(null=True, blank=True)
+    iniziato_il = models.DateTimeField(null=True, blank=True)
+    finito_il = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        verbose_name = "Modello 3D preparato"
+        verbose_name_plural = "Modelli 3D preparati"
+        constraints = [models.UniqueConstraint(fields=["pn", "programma"], name="prod_m3d_pn_prog")]
+        indexes = [models.Index(fields=["stato", "richiesto_il"], name="prod_m3d_stato")]
+
+    def __str__(self) -> str:
+        return f"{self.pn} · {self.programma} · {self.get_stato_display()}"

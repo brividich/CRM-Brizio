@@ -197,8 +197,13 @@ SEZIONI: list[dict] = [
                  "«Adatta» = tutto il pezzo, «Sopra»/«Davanti»/«Lato» = viste fisse, «Trasparente» = si vedono i segni "
                  "dietro e dentro. Nella scheda di un segno: ultimo valore di ogni quota con i limiti (rosso se fuori) e "
                  "mini-andamento. In «Non sul modello» c'è il motivo di ogni quota (es. «Sul modello il foro è Ø 4,20 mm, "
-                 "nel programma Ø 3,20 mm»). I modelli grandi (model.fct oltre 12 MB) si calcolano in background: la "
-                 "prima volta compare «Modello grande: calcolo le posizioni…»."),
+                 "nel programma Ø 3,20 mm»). Il 3D usa tutta la larghezza della pagina; «Schermo intero» lo porta su tutto "
+                 "lo schermo (Esc per uscire). Cercando un ballon o con «Vedi sul 3D» la vista si mette lungo l'asse del foro "
+                 "o davanti alla faccia, così si vede anche un foro dentro il pezzo. I modelli grandi (model.fct oltre 12 MB) "
+                 "si preparano in background: compare «Modello grande, preparato in background: in coda / in calcolo da N s». "
+                 "Sotto il titolo: quando è stato preparato e in quanti secondi; chi gestisce le quote CMM ha «Ricalcola» "
+                 "(dopo una modifica al programma CALYPSO). In Quote CMM, sezione «Modelli 3D in background»: stato degli "
+                 "ultimi lavori ed eventuali errori, e «Prepara i programmi recenti»."),
                 ("Disegno (anteprima)", "il disegno ballonato del P/N (cartella dei disegni, sottocartella con BALLON nel "
                  "nome) con un cerchio su ogni numero delle quote CMM dei programmi in uso, colorato dallo stato della quota "
                  "nel programma scelto in alto (verde capace, arancio al limite, rosso non capace o fuori, blu pochi dati, "

@@ -30,8 +30,9 @@ MAX_MOSTRATI = 450_000          # oltre, al browser va un modello semplificato (
 TOLL_RAGGIO = 0.3               # mm: vertici del foro a questa distanza dal raggio
 TOLL_PUNTO = 0.5                # mm: punto sulla superficie
 TOLL_MEZZO = 0.05               # mm: differenza ammessa fra le due distanze di un piano di mezzo
+MAX_ASSE = 150                  # mm: raggio massimo di un cilindro cercato attorno a una retta
 MAX_MEZZO = 150                 # mm: oltre, la faccia opposta non conta
-VERSIONE = 3                    # cambia la chiave della cache quando cambia la lettura
+VERSIONE = 4                    # cambia la chiave della cache quando cambia la lettura
 _NOME = re.compile(r"#\('(.+?)' ' ->'\s*$")
 
 
@@ -131,7 +132,7 @@ def semplifica(T, massimo: int = MAX_MOSTRATI):
 
 
 def mesh_bytes(percorso: str) -> bytes:
-    """Vertici dei triangoli (float32, 9 per triangolo) per il browser; semplificato oltre MAX_MOSTRATI."""
+    """Vertici dei triangoli (float32, 9 per triangolo) semplificati oltre MAX_MOSTRATI (formato di prima)."""
     return semplifica(triangoli(percorso)).astype("<f4").tobytes()
 
 
@@ -243,6 +244,37 @@ def misurati(L: list[str]) -> dict:
 
 # ── verifica sul modello ─────────────────────────────────────────────────────────────────────────────────
 
+class _Griglia:
+    """Indice spaziale a celle cubiche: ``vicini(p, R)`` dà gli indici dei punti nelle celle che coprono la sfera di
+    raggio R (un sovrainsieme: il chiamante filtra in modo esatto). ``sempre`` = indici restituiti comunque (i
+    triangoli più grandi di una cella)."""
+
+    def __init__(self, np, P, cella: float, sempre=None):
+        self.np, self.cella = np, float(cella)
+        self.mn = P.min(0) if len(P) else np.zeros(3)
+        q = np.floor((P - self.mn) / self.cella).astype(np.int64)
+        self.dim = q.max(0) + 1 if len(P) else np.ones(3, np.int64)
+        chiavi = (q[:, 0] * self.dim[1] + q[:, 1]) * self.dim[2] + q[:, 2]
+        self.ordine = np.argsort(chiavi, kind="stable")
+        self.chiavi = chiavi[self.ordine]
+        self.sempre = np.asarray(sempre if sempre is not None else [], dtype=np.int64)
+
+    def vicini(self, p, R: float):
+        np = self.np
+        lo = np.maximum(np.floor((np.asarray(p) - R - self.mn) / self.cella).astype(np.int64), 0)
+        hi = np.minimum(np.floor((np.asarray(p) + R - self.mn) / self.cella).astype(np.int64), self.dim - 1)
+        if (hi < lo).any():
+            return self.sempre
+        xs, ys = np.arange(lo[0], hi[0] + 1), np.arange(lo[1], hi[1] + 1)
+        base = ((xs[:, None] * self.dim[1] + ys[None, :]) * self.dim[2]).ravel()
+        da = np.searchsorted(self.chiavi, base + lo[2], "left")
+        a = np.searchsorted(self.chiavi, base + hi[2], "right")
+        pezzi = [self.ordine[i:j] for i, j in zip(da, a) if j > i]
+        if len(self.sempre):
+            pezzi.append(self.sempre)
+        return np.concatenate(pezzi) if pezzi else np.zeros(0, np.int64)
+
+
 class _Modello:
     def __init__(self, T):
         import numpy as np
@@ -256,7 +288,22 @@ class _Modello:
         self.area = nn[ok] / 2
         self.ctr = (self.A + self.B + self.C) / 3
         self.rag = np.sqrt(np.maximum.reduce([((X - self.ctr) ** 2).sum(1) for X in (self.A, self.B, self.C)]))
-        self.V = np.unique(T.reshape(-1, 3).astype(float), axis=0)
+        # vertici distinti, esattamente come np.unique(…, axis=0) (stesso insieme e stesso ordine) ma ~4 volte più
+        # veloce: ordinamento sui bit dei float32 (+0.0 toglie i -0.0), poi in ordine x, y, z
+        F = np.ascontiguousarray(T.reshape(-1, 3), dtype=np.float32) + np.float32(0.0)
+        bit = F.view(np.uint32)
+        o = np.lexsort((bit[:, 2], (bit[:, 0].astype(np.uint64) << np.uint64(32)) | bit[:, 1].astype(np.uint64)))
+        F = F[o]
+        tieni = np.ones(len(F), bool)
+        tieni[1:] = (F[1:] != F[:-1]).any(1)
+        V = F[tieni].astype(float)
+        self.V = V[np.lexsort((V[:, 2], V[:, 1], V[:, 0]))]
+        # indici spaziali: le verifiche guardano solo i dintorni del punto (prima ogni verifica scorreva tutto)
+        diag = float(np.linalg.norm(self.V.max(0) - self.V.min(0))) if len(self.V) else 1.0
+        self.cella = max(diag / 80, 4.0)
+        self.gV = _Griglia(np, self.V, self.cella)
+        grandi = np.nonzero(self.rag > self.cella)[0]
+        self.gT = _Griglia(np, self.ctr, self.cella, sempre=grandi)
         self.np = np
 
     def foro(self, p, asse, r):
@@ -264,7 +311,8 @@ class _Modello:
         np = self.np
         a = np.array(asse, float)
         a /= np.linalg.norm(a) or 1
-        w = self.V - np.array(p, float)
+        V = self.V[self.gV.vicini(p, float(np.hypot(40, r + TOLL_RAGGIO)) + 1e-6)]
+        w = V - np.array(p, float)
         t = w @ a
         rr = np.linalg.norm(w - np.outer(t, a), axis=1)
         m = (np.abs(rr - r) < TOLL_RAGGIO) & (np.abs(t) < 40)
@@ -314,12 +362,13 @@ class _Modello:
         a = np.array(direzione, float)
         a /= np.linalg.norm(a) or 1
         p = np.array(p, float)
-        m = np.abs(self.n @ a) < 0.05
+        vic = self.gT.vicini(p, float(np.hypot(40, MAX_ASSE)))
+        m = vic[np.abs(self.n[vic] @ a) < 0.05]
         w = self.ctr[m] - p
         t = w @ a
         rad = w - np.outer(t, a)
         rr = np.linalg.norm(rad, axis=1)
-        k = (np.abs(t) < 40) & (rr > 0.2)
+        k = (np.abs(t) < 40) & (rr > 0.2) & (rr <= MAX_ASSE)
         if not k.any():
             return None
         radiale = np.abs((rad[k] / rr[k][:, None] * self.n[m][k]).sum(1)) > 0.98
@@ -330,7 +379,18 @@ class _Modello:
         u /= np.linalg.norm(u)
         v = np.cross(a, u)
         ang = np.round(np.arctan2(rad @ v, rad @ u) / (np.pi / 18))
+        # filtro veloce: settori occupati per decimi di mm, finestra di ±3 decimi (contiene sempre |rr - r0| < 0,3);
+        # poi il controllo esatto solo sui raggi che possono arrivare a mezzo giro
+        rb = np.round(rr * 10).astype(np.int64)
+        occ = np.zeros((rb.max() + 8, 37), bool)
+        occ[rb + 3, (ang.astype(np.int64) + 18) % 37] = True
+        fin = occ.copy()
+        for d in (1, 2, 3, 4, 5, 6):
+            fin[d:] |= occ[:-d]
+        possibili = set(np.nonzero(fin.sum(1) >= 18)[0] - 3)
         for r0 in np.unique(np.round(rr, 1)):
+            if int(round(r0 * 10)) not in possibili:
+                continue
             s = np.abs(rr - r0) < TOLL_RAGGIO
             if len(np.unique(ang[s])) >= 18:
                 return p + a * float(np.median(t[s])), float(np.median(rr[s]))
@@ -340,19 +400,31 @@ class _Modello:
         """Distanza dalla superficie, punto più vicino e normale (o None se il più vicino è un vertice)."""
         np = self.np
         p = np.array(p, float)
-        dv = np.sqrt(((self.V - p) ** 2).sum(1))
-        j = int(dv.argmin())
+        # vertice più vicino: si allarga la ricerca finché il più vicino trovato sta dentro la sfera cercata
+        R = self.cella
+        while True:
+            iv = self.gV.vicini(p, R)
+            if len(iv):
+                dv = np.sqrt(((self.V[iv] - p) ** 2).sum(1))
+                j = int(dv.argmin())
+                if dv[j] <= R or R > 1e5:
+                    dmin, vj = float(dv[j]), self.V[iv[j]]
+                    break
+            elif R > 1e5:
+                return np.inf, p, None
+            R *= 2
         # solo i triangoli che possono avere un punto più vicino del vertice più vicino
-        k = np.nonzero(np.sqrt(((self.ctr - p) ** 2).sum(1)) - self.rag <= dv[j] + 1e-9)[0]
+        vt = self.gT.vicini(p, dmin + self.cella)
+        k = vt[np.sqrt(((self.ctr[vt] - p) ** 2).sum(1)) - self.rag[vt] <= dmin + 1e-9]
         if not len(k):
-            return dv[j], self.V[j], None
+            return dmin, vj, None
         A, B, C, n = self.A[k], self.B[k], self.C[k], self.n[k]
         d = ((p - A) * n).sum(1)
         q = p - d[:, None] * n
         dentro = lambda X, Y: (np.cross(Y - X, q - X) * n).sum(1) >= -1e-6
         dd = np.where(dentro(A, B) & dentro(B, C) & dentro(C, A), np.abs(d), np.inf)
         i = int(dd.argmin())
-        return (dd[i], q[i], n[i]) if dd[i] <= dv[j] else (dv[j], self.V[j], None)
+        return (dd[i], q[i], n[i]) if dd[i] <= dmin else (dmin, vj, None)
 
     def verifica(self, g, t):
         """Posizione verificata di una geometria (punto, normale, raggio, asse) traslata di t, oppure None."""
@@ -406,67 +478,216 @@ def _chiave(percorso: str) -> str:
 
 
 def gia_calcolate(percorso: str) -> dict | None:
-    """Posizioni già in cache (o None): la scheda si apre subito."""
-    return cache.get(_chiave(percorso))
+    """Posizioni già pronte (cache, poi il lavoro salvato con la stessa versione dei file) o None."""
+    chiave = _chiave(percorso)
+    dati = cache.get(chiave)
+    if dati is None:
+        from .models import Modello3D
+
+        rec = Modello3D.objects.filter(chiave=chiave, stato=Modello3D.Stato.PRONTO).only("dati").first()
+        if rec and rec.dati:
+            dati = rec.dati
+            cache.set(chiave, dati, 7 * 24 * 3600)
+    return dati
 
 
-def posizioni(percorso: str) -> dict:
+def posizioni(percorso: str, T=None) -> dict:
     """Caratteristiche del programma con la posizione verificata sul modello (o senza). In cache per file."""
     chiave = _chiave(percorso)
     dati = cache.get(chiave)
     if dati is None:
-        dati = _calcola(percorso)
+        dati = _calcola(percorso, T)
         cache.set(chiave, dati, 7 * 24 * 3600)
     return dati
 
 
 def piccolo(percorso: str) -> bool:
-    """Modello che si calcola in un paio di secondi mentre si aspetta (fino a ~150.000 triangoli)."""
+    """Modello che si calcola in un paio di secondi mentre si aspetta."""
     return os.path.getsize(os.path.join(percorso, "model.fct")) <= SOGLIA_SUBITO
 
 
-def _blocco(pn: str, prog: str) -> str:
-    return f"produzione_calypso3d_coda:{pn}:{prog}"
+# ── modello compresso per il browser ───────────────────────────────────────────────────────────────────
+
+def compatto(T) -> bytes:
+    """Triangoli in formato compatto: «M3D2», n, minimo e passo (float32 ×3), poi le coordinate in uint16 (9 per
+    triangolo). Metà dei byte del float32; con gzip circa un quinto. Passo = ingombro / 65535 (≤ 0,01 mm per un
+    pezzo di 600 mm): serve solo a vedere, le posizioni si calcolano sul modello intero."""
+    import numpy as np
+
+    V = T.reshape(-1, 3).astype(np.float64)
+    mn = V.min(0) if len(V) else np.zeros(3)
+    passo = np.maximum((V.max(0) - mn) / 65535.0 if len(V) else np.ones(3), 1e-9)
+    q = np.clip(np.round((V - mn) / passo), 0, 65535).astype("<u2")
+    testa = b"M3D2" + struct.pack("<I", len(T)) + struct.pack("<3f", *mn) + struct.pack("<3f", *passo)
+    return testa + q.tobytes()
 
 
-def in_corso(pn: str, prog: str) -> bool:
-    return cache.get(_blocco(pn, prog)) is not None
+def cartella_file() -> str:
+    from django.conf import settings
+
+    d = getattr(settings, "PRODUZIONE_3D_DIR", "") or os.path.join(str(settings.MEDIA_ROOT.parent), "media_private", "produzione_3d")
+    os.makedirs(d, exist_ok=True)
+    return d
 
 
-def accoda(pn: str, prog: str) -> bool:
-    """Calcolo delle posizioni in background (una volta sola alla volta per P/N e programma)."""
+def file_modello(percorso: str, T=None) -> tuple[str, int]:
+    """File del modello compresso per la versione attuale dei file del programma (creato se manca) e triangoli
+    mostrati. Il nome viene dalla chiave: se il programma cambia, cambia il file."""
+    import gzip
+
+    f = os.path.join(cartella_file(), versione(percorso) + ".m3d.gz")
+    if os.path.isfile(f):
+        with gzip.open(f, "rb") as g:
+            testa = g.read(8)
+        return f, struct.unpack_from("<I", testa, 4)[0]
+    S = semplifica(T if T is not None else triangoli(percorso))
+    corpo = gzip.compress(compatto(S), 6)
+    tmp = f + ".tmp"
+    with open(tmp, "wb") as g:
+        g.write(corpo)
+    os.replace(tmp, f)
+    return f, int(len(S))
+
+
+def versione(percorso: str) -> str:
+    """Impronta della versione dei file del programma: va nell'indirizzo del modello, così il browser lo tiene
+    in cache finché il programma non cambia."""
+    import hashlib
+
+    return hashlib.sha1(_chiave(percorso).encode("utf-8")).hexdigest()[:32]
+
+
+def pulisci_file(giorni: int = 14) -> int:
+    """Toglie i modelli compressi non usati da ``giorni`` (versioni vecchie dei programmi)."""
+    import time
+
+    tolti, limite = 0, time.time() - giorni * 86400
+    for n in os.listdir(cartella_file()):
+        f = os.path.join(cartella_file(), n)
+        try:
+            if n.endswith((".m3d.gz", ".tmp")) and os.path.getatime(f) < limite and os.path.getmtime(f) < limite:
+                os.remove(f)
+                tolti += 1
+        except OSError:
+            pass
+    return tolti
+
+
+# ── lavori in background ───────────────────────────────────────────────────────────────────────────────
+
+SCADENZA_CODA = 900             # s: un lavoro «in coda» o «in calcolo» più vecchio si considera fermo
+
+
+def lavoro(pn: str, prog: str):
+    from .models import Modello3D
+
+    return Modello3D.objects.filter(pn=pn, programma=prog).first()
+
+
+def attivo_ora(rec) -> bool:
+    from django.utils import timezone
+
+    return bool(rec and rec.stato in ("coda", "corso") and rec.richiesto_il
+                and (timezone.now() - rec.richiesto_il).total_seconds() < SCADENZA_CODA)
+
+
+def accoda(pn: str, prog: str, motivo: str = "apertura", forza: bool = False) -> bool:
+    """Prepara il 3D in background (uno alla volta per P/N e programma); ``forza`` = rifà anche se pronto."""
+    from django.utils import timezone
     from django_q.tasks import async_task
 
-    if not cache.add(_blocco(pn, prog), 1, 900):
+    from .models import Modello3D
+
+    rec, _n = Modello3D.objects.get_or_create(pn=pn, programma=prog)
+    if attivo_ora(rec):
         return False
+    rec.stato, rec.motivo, rec.richiesto_il, rec.errore = Modello3D.Stato.CODA, motivo[:40], timezone.now(), ""
+    rec.save(update_fields=["stato", "motivo", "richiesto_il", "errore"])
     try:
-        async_task("produzione.tasks.run_modello3d", pn, prog, q_options={"timeout": 900})
+        async_task("produzione.tasks.run_modello3d", pn, prog, forza, q_options={"timeout": SCADENZA_CODA})
     except Exception:  # coda non disponibile: si calcolerà all'apertura
-        cache.delete(_blocco(pn, prog))
         logger.exception("Modello 3D %s %s: non accodato", pn, prog)
+        rec.stato, rec.errore = Modello3D.Stato.ERRORE, "La coda dei lavori non è disponibile."
+        rec.save(update_fields=["stato", "errore"])
         return False
     return True
 
 
-def prepara(pn: str, prog: str) -> bool:
-    """Lavoro in background: trova il programma CALYPSO e calcola le posizioni (restano in cache 7 giorni)."""
+def prepara(pn: str, prog: str, forza: bool = False) -> bool:
+    """Il lavoro: trova il programma CALYPSO, calcola le posizioni, scrive il modello compresso, salva i numeri."""
+    import time
+
+    from django.utils import timezone
+
+    from .models import Modello3D
+
+    rec, _n = Modello3D.objects.get_or_create(pn=pn, programma=prog)
+    rec.stato, rec.iniziato_il, rec.errore = Modello3D.Stato.CORSO, timezone.now(), ""
+    rec.richiesto_il = rec.richiesto_il or rec.iniziato_il
+    rec.save(update_fields=["stato", "iniziato_il", "richiesto_il", "errore"])
+    t0 = time.monotonic()
     try:
+        if forza:
+            cache.delete(f"produzione_calypso3d_cartella:{pn}:{prog}")
         cartella = cartella_programma(pn, prog)
         if not cartella:
+            rec.stato, rec.cartella, rec.dati = Modello3D.Stato.VUOTO, "", {}
             return False
-        posizioni(cartella)
+        T = triangoli(cartella)
+        chiave = _chiave(cartella)
+        if forza:
+            cache.delete(chiave)
+        dati = posizioni(cartella, T)
+        f, mostrati = file_modello(cartella, T)
+        rec.stato, rec.cartella, rec.chiave, rec.dati = Modello3D.Stato.PRONTO, cartella[:500], chiave[:600], dati
+        rec.triangoli, rec.mostrati = dati["triangoli"], mostrati
+        rec.caratteristiche = len(dati["caratteristiche"])
+        rec.posizionate = sum(1 for c in dati["caratteristiche"] if c["pos"])
+        rec.byte_modello = os.path.getsize(f)
         return True
     except (OSError, ValueError) as exc:
         logger.warning("Modello 3D %s %s non preparato: %s", pn, prog, exc)
+        rec.stato, rec.errore = Modello3D.Stato.ERRORE, str(exc)[:300]
+        return False
+    except Exception as exc:  # un programma strano non deve lasciare il lavoro «in calcolo» per sempre
+        logger.exception("Modello 3D %s %s: errore", pn, prog)
+        rec.stato, rec.errore = Modello3D.Stato.ERRORE, f"Errore di lettura: {type(exc).__name__}"
         return False
     finally:
-        cache.delete(_blocco(pn, prog))
+        rec.secondi, rec.finito_il = round(time.monotonic() - t0, 1), timezone.now()
+        rec.save()
 
 
-def _calcola(percorso: str) -> dict:
+def prepara_recenti(quanti: int = 10, giorni: int = 30) -> int:
+    """Giro dei report: accoda i P/N e programmi con report negli ultimi ``giorni`` il cui 3D manca o è più vecchio
+    dell'ultimo report (al massimo ``quanti`` per giro, dal report più recente)."""
+    from datetime import timedelta
+
+    from django.db.models import Max
+    from django.utils import timezone
+
+    from .models import Modello3D, ReportCMM
+
+    da = timezone.localdate() - timedelta(days=giorni)
+    recenti = (ReportCMM.objects.filter(data__gte=da, errore="").exclude(programma_base="")
+               .values("pn", "programma_base").annotate(ultimo=Max("data")).order_by("-ultimo"))
+    fatti = {(m.pn, m.programma): m for m in Modello3D.objects.all().only("pn", "programma", "stato", "finito_il", "richiesto_il")}
+    accodati = 0
+    for r in recenti:
+        if accodati >= quanti:
+            break
+        m = fatti.get((r["pn"], r["programma_base"]))
+        if m and (attivo_ora(m) or (m.finito_il and timezone.localtime(m.finito_il).date() >= r["ultimo"])):
+            continue
+        if accoda(r["pn"], r["programma_base"], motivo="giro"):
+            accodati += 1
+    return accodati
+
+
+def _calcola(percorso: str, T=None) -> dict:
     import numpy as np
 
-    T = triangoli(percorso)
+    T = triangoli(percorso) if T is None else T
     M = _Modello(T)
     L = _righe(percorso, "inspection")
     car = caratteristiche(L)

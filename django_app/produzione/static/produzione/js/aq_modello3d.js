@@ -27,6 +27,10 @@
   window.AQModello3D = function (pane, ctx) {
     const { el, root } = ctx, pn = root.dataset.pn, prog = ctx.prog, k = `${pn}|${prog}`;
     const ridisegna = () => window.AQModello3D(pane, ctx);
+    if (!pane.dataset.m3dSchermo) {        // «Schermo intero» ↔ «Esci»: solo il testo del pulsante, la tela si adatta da sola
+      pane.dataset.m3dSchermo = '1';
+      document.addEventListener('fullscreenchange', () => { const b = pane.querySelector('.m3d-schermo'); if (b) b.textContent = document.fullscreenElement === pane ? 'Esci (Esc)' : 'Schermo intero'; });
+    }
     const avviso = el('div', { class: 'aqd-anteprima' }, el('b', { text: 'Anteprima' }), ' Il modello e le posizioni vengono dal programma CALYPSO nella cartella Collaudo. Si mostrano solo le caratteristiche il cui foro o la cui faccia esistono davvero lì sul modello; le altre sono elencate sotto. In caso di dubbio fa fede il programma.');
     if (!prog) { pane.replaceChildren(avviso, el('p', { class: 'aq-vuoto', text: 'Scegli un programma in alto.' })); return; }
     const D = dati[k];
@@ -38,21 +42,27 @@
         if (Date.now() - t0 > 90000) q.set('subito', '1');
         dati[k] = fetch(`${root.dataset.apiModello3d}?${q}`, { credentials: 'same-origin', headers: { Accept: 'application/json' } })
           .then(r => r.json()).catch(() => ({ ok: false, error: 'Il modello non si carica.' }))
-          .then(j => (j.ok ? fetch(`${root.dataset.apiModello3dMesh}?${new URLSearchParams({ pn, prog })}`, { credentials: 'same-origin' }).then(r => r.ok ? r.arrayBuffer() : null).then(b => { if (b) mesh[k] = geometria(b); else { j.ok = false; j.error = 'Il modello non si carica.'; } return j; }) : j))
+          .then(j => (j.ok ? fetch(`${root.dataset.apiModello3dMesh}?${new URLSearchParams({ pn, prog, v: j.versione || '' })}`, { credentials: 'same-origin' }).then(r => r.ok ? r.arrayBuffer() : null).then(b => { if (b) mesh[k] = geometria(b); else { j.ok = false; j.error = 'Il modello non si carica.'; } return j; }) : j))
           .then(j => {
-            if (j.in_corso) { dati[k] = { attesa: true, t0 }; setTimeout(() => carica(t0), 4000); }
+            if (j.in_corso) { dati[k] = { attesa: true, t0, lavoro: j.lavoro }; setTimeout(() => carica(t0), 4000); }
             else dati[k] = j;
             if (pane.isConnected) ridisegna();
           });
       };
       if (!D) carica(Date.now());
-      const sec = D && D.attesa ? Math.round((Date.now() - D.t0) / 1000) : 0;
-      pane.replaceChildren(avviso, el('p', { class: 'aq-vuoto', text: D && D.attesa
-        ? `Modello grande: calcolo le posizioni sul modello (solo la prima volta, poi resta pronto per 7 giorni)… ${sec} s`
+      const L = D && D.attesa ? (D.lavoro || {}) : null;
+      pane.replaceChildren(avviso, el('p', { class: 'aq-vuoto', text: L
+        ? `Modello grande, preparato in background: ${L.stato === 'corso' ? `in calcolo da ${L.trascorsi} s` : `in coda da ${L.trascorsi || 0} s`}. Poi resta pronto finché il programma CALYPSO non cambia.`
         : 'Carico il modello dal programma CALYPSO…' }));
       return;
     }
-    if (!D.ok) { pane.replaceChildren(avviso, el('p', { class: 'aq-vuoto', text: D.error || 'Modello non disponibile.' })); return; }
+    const ricalcola = () => fetch(root.dataset.apiModello3dRicalcola, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-CSRFToken': ctx.csrf ? ctx.csrf() : '' }, body: JSON.stringify({ pn, prog }) })
+      .then(r => r.json()).catch(() => ({})).then(() => { delete dati[k]; delete mesh[k]; ridisegna(); });
+    if (!D.ok) {
+      pane.replaceChildren(avviso, el('p', { class: 'aq-vuoto', text: D.error || 'Modello non disponibile.' }),
+        D.puo_ricalcolare && root.dataset.apiModello3dRicalcola ? el('button', { type: 'button', class: 'aq-chip', text: 'Riprova', onclick: ricalcola }) : null);
+      return;
+    }
 
     // quote CMM del programma scelto ↔ caratteristiche del programma CALYPSO (stesso nome)
     // solo le quote del filtro e della ricerca della pagina (come Mappa e Pezzo)
@@ -94,13 +104,17 @@
       onkeydown: e => { if (e.key !== 'Enter' || !trovati.length || !vista) return; e.preventDefault(); iTrov = (iTrov + 1) % trovati.length; vista.vai(trovati[iTrov]); } });
     mostraEsito();
     const testa = el('div', { class: 'aq-card-head aqd-testa' },
-      el('h2', {}, 'Modello 3D', el('small', { text: `${D.programma} · ${conPos} di ${base.length} quote sul modello${ctx.filtroEt ? ` · filtro: ${ctx.filtroEt}` : ''}` })),
+      el('h2', {}, 'Modello 3D', el('small', { text: `${D.programma} · ${conPos} di ${base.length} quote sul modello${ctx.filtroEt ? ` · filtro: ${ctx.filtroEt}` : ''}` }),
+        D.lavoro && D.lavoro.finito ? el('small', { class: 'm3d-lavoro', text: `Preparato il ${D.lavoro.finito} in ${String(D.lavoro.secondi).replace('.', ',')} s${D.lavoro.mostrati && D.lavoro.mostrati < D.lavoro.triangoli ? ` · a video ${D.lavoro.mostrati.toLocaleString('it-IT')} triangoli su ${D.lavoro.triangoli.toLocaleString('it-IT')}` : ''}` },
+          D.puo_ricalcolare && root.dataset.apiModello3dRicalcola ? el('button', { type: 'button', class: 'm3d-ricalcola', text: 'Ricalcola', title: 'Rifà posizioni e modello (dopo una modifica al programma CALYPSO)', onclick: ricalcola }) : null) : null),
       el('div', { class: 'aqd-azioni' },
         cerca,
         el('button', { type: 'button', class: 'aq-chip', text: '+', onclick: () => vista && vista.zoom(1 / 1.3) }),
         el('button', { type: 'button', class: 'aq-chip', text: '−', onclick: () => vista && vista.zoom(1.3) }),
         el('button', { type: 'button', class: 'aq-chip', text: 'Adatta', onclick: () => vista && vista.tutto() }),
         ...[['Sopra', 'sopra'], ['Davanti', 'davanti'], ['Lato', 'lato']].map(([t, v]) => el('button', { type: 'button', class: 'aq-chip', text: t, title: `Vista da ${t.toLowerCase()}`, onclick: () => vista && vista.vedi(v) })),
+        document.fullscreenEnabled ? el('button', { type: 'button', class: 'aq-chip m3d-schermo', text: document.fullscreenElement === pane ? 'Esci (Esc)' : 'Schermo intero', title: 'Il modello su tutto lo schermo (Esc per uscire)',
+          onclick: () => (document.fullscreenElement === pane ? document.exitFullscreen() : pane.requestFullscreen().catch(() => {})) }) : null,
         el('button', { type: 'button', class: 'aq-chip', 'aria-pressed': trasparente ? 'true' : 'false', text: 'Trasparente', title: 'Pezzo semitrasparente: si vedono i segni dietro o dentro',
           onclick: e => { trasparente = !trasparente; e.currentTarget.setAttribute('aria-pressed', trasparente ? 'true' : 'false'); if (vista) vista.trasparenza(trasparente); } })));
     const box = el('div', { class: 'm3d-box' });
@@ -140,8 +154,17 @@
     });
   };
 
+  // «M3D2»: n, minimo e passo (float32 ×3), coordinate uint16; altrimenti float32 come prima
+  function decodifica(buf) {
+    const dv = new DataView(buf);
+    if (buf.byteLength < 32 || dv.getUint32(0, false) !== 0x4D334432) return new Float32Array(buf);
+    const n = dv.getUint32(4, true), mn = [8, 12, 16].map(o => dv.getFloat32(o, true)), pa = [20, 24, 28].map(o => dv.getFloat32(o, true));
+    const q = new Uint16Array(buf, 32, n * 9), P = new Float32Array(n * 9);
+    for (let i = 0; i < q.length; i++) { const c = i % 3; P[i] = mn[c] + q[i] * pa[c]; }
+    return P;
+  }
   function geometria(buf) {
-    const P = new Float32Array(buf), N = new Float32Array(P.length);
+    const P = decodifica(buf), N = new Float32Array(P.length);
     const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
     for (let i = 0; i < P.length; i += 9) {
       const ax = P[i + 3] - P[i], ay = P[i + 4] - P[i + 1], az = P[i + 5] - P[i + 2], bx = P[i + 6] - P[i], by = P[i + 7] - P[i + 1], bz = P[i + 8] - P[i + 2];
@@ -285,7 +308,21 @@
         cam.yaw = yaw; cam.pitch = pitch; cam.target = G.centro.slice(); cam.dist = G.raggio * 2.5; requestAnimationFrame(disegna);
       },
       vai(s, subito) {
-        cam.target = (s.pos.c || s.pos.p).slice(); cam.dist = Math.min(cam.dist, G.raggio * 0.7);
+        // si guarda l'elemento dal lato libero: lungo l'asse per fori e cilindri (un foro dentro il pezzo dal lato
+        // si vedrebbe solo la parete), lungo la normale per le facce; distanza che lascia vedere ciò che c'è intorno
+        const t = (s.pos.c || s.pos.p).slice(), ax = s.pos.asse || s.pos.n;
+        cam.target = t;
+        if (ax && Math.hypot(...ax) > 0.5) {
+          let d = ax.slice();
+          if (s.pos.asse) {                 // asse: verso l'esterno del pezzo (dal centro del pezzo verso l'elemento)
+            const v = [0, 1, 2].map(c => t[c] - G.centro[c]);
+            if (d[0] * v[0] + d[1] * v[1] + d[2] * v[2] < 0) d = d.map(x => -x);
+          }
+          const l = Math.hypot(...d); d = d.map(x => x / l);
+          cam.pitch = Math.max(-1.5, Math.min(1.5, Math.asin(Math.max(-1, Math.min(1, d[2])))));
+          if (Math.abs(d[2]) < 0.999) cam.yaw = Math.atan2(d[0], d[1]);
+        }
+        cam.dist = Math.max(G.raggio * 0.35, Math.min(G.raggio * 1.2, (s.pos.r || 0) * 5));
         if (!subito) { op.scegli(s); return; }
         requestAnimationFrame(disegna);
       },
