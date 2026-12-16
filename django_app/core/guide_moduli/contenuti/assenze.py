@@ -57,6 +57,10 @@ GUIDA = {
                 ("nota", "Se l'ora di fine è prima dell'ora di inizio il portale la corregge da solo a inizio + 30 minuti e te lo dice: controlla prima di inviare."),
                 ("nota", "Una richiesta identica a una già inviata (stessa persona, tipo, inizio e fine, non rifiutata) non parte due volte: "
                          "il portale dice «Questa richiesta è già stata inviata il …» e rimanda a «Le mie richieste»."),
+                ("nota", "Un giorno ha una sola assenza: ferie, permesso o malattia che si sovrappongono a un'altra già presente "
+                         "per la stessa persona (non rifiutata) non si salvano. Il portale dice «Per questa persona c'è già …» "
+                         "con il periodo: modifica quella richiesta invece di aggiungerne un'altra. Un'assenza su più giorni "
+                         "resta una sola richiesta continua; due permessi in orari diversi dello stesso giorno restano possibili."),
             ],
         },
         {

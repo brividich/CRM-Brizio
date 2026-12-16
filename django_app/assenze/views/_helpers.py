@@ -1045,6 +1045,73 @@ def _count_flessibilita_week(
     return count
 
 
+_TIPI_UNO_PER_PERIODO = {"Ferie", "Permesso", "Malattia"}
+
+
+def _assenza_sovrapposta(
+    *,
+    person_name: str,
+    person_email: str,
+    dt_start: datetime,
+    dt_end: datetime,
+    exclude_item_id: int | None = None,
+) -> dict | None:
+    """Ferie, permesso o malattia della stessa persona che si sovrappone a [inizio, fine).
+
+    Un'assenza su più giorni è una sola richiesta continua: sullo stesso periodo
+    non ne può nascere un'altra (le rifiutate non contano). Persona per nome
+    (``copia_nome``); l'email solo se il nome manca, perché in alcune righe
+    legacy ``email_esterna`` è di chi ha inserito.
+    """
+    if dt_start is None or dt_end is None or not (person_name or person_email):
+        return None
+    if not _table_exists("assenze"):
+        return None
+    if person_name:
+        who_sql, who_param = "UPPER(LTRIM(RTRIM(COALESCE(copia_nome,'')))) = UPPER(%s)", person_name.strip()
+    elif person_email:
+        who_sql, who_param = "UPPER(LTRIM(RTRIM(COALESCE(email_esterna,'')))) = UPPER(%s)", person_email.strip()
+    else:
+        return None
+    cols = legacy_table_columns("assenze")
+    if not {"id", "tipo_assenza", "data_inizio", "data_fine", "copia_nome" if person_name else "email_esterna"} <= set(cols):
+        return None
+    select_cols = [c for c in ("id", "tipo_assenza", "data_inizio", "data_fine", "consenso", "moderation_status") if c in cols]
+    rows = _fetch_all_dict(
+        f"SELECT {_quoted_columns(select_cols)} FROM assenze "
+        f"WHERE {who_sql} AND data_inizio < %s AND data_fine > %s ORDER BY data_inizio",
+        [who_param, dt_end, dt_start],
+    )
+    for row in rows:
+        rid = _as_int(row.get("id"))
+        if exclude_item_id is not None and rid == _as_int(exclude_item_id):
+            continue
+        if _norm_tipo(row.get("tipo_assenza")) not in _TIPI_UNO_PER_PERIODO:
+            continue
+        stato, _label = _effective_status(row.get("consenso"), row.get("moderation_status"), default_pending=True)
+        if stato == 1:  # rifiutata
+            continue
+        return row
+    return None
+
+
+def _messaggio_sovrapposta(row: dict) -> str:
+    tipo = _norm_tipo(row.get("tipo_assenza"))
+    inizio, fine = row.get("data_inizio"), row.get("data_fine")
+    if isinstance(inizio, datetime) and isinstance(fine, datetime):
+        if inizio.date() == fine.date():
+            periodo = f"il {inizio:%d/%m/%Y} {inizio:%H:%M}-{fine:%H:%M}"
+        else:
+            periodo = f"dal {inizio:%d/%m/%Y} al {fine:%d/%m/%Y}"
+    else:
+        periodo = "in questo periodo"
+    _stato, label = _effective_status(row.get("consenso"), row.get("moderation_status"), default_pending=True)
+    return (
+        f"Per questa persona c'è già {tipo.lower()} {periodo} ({label.lower()}): "
+        "un giorno può avere una sola assenza. Modifica quella richiesta invece di aggiungerne un'altra."
+    )
+
+
 def _anagrafica_id_for_assenza_row(row: dict) -> int | None:
     """Id anagrafica del dipendente di una riga `assenze` (per le regole per-persona)."""
     if not row:
@@ -1225,6 +1292,16 @@ def _validate_business_rules(
 
     tipo_ui = _norm_tipo(tipo)
     warning = ""
+    if tipo_ui in _TIPI_UNO_PER_PERIODO:
+        gia = _assenza_sovrapposta(
+            person_name=person_name,
+            person_email=person_email,
+            dt_start=dt_start,
+            dt_end=dt_end,
+            exclude_item_id=exclude_item_id,
+        )
+        if gia:
+            return _messaggio_sovrapposta(gia), ""
     if tipo_ui == "Permesso":
         if dt_start.date() != dt_end.date():
             return "Il permesso deve iniziare e finire nello stesso giorno.", ""

@@ -2680,3 +2680,56 @@ class CapoSceltoTests(TestCase):
             self.assertTrue(views._can_manage_record(object(), row))
         with mock.patch.object(views._helpers, "_assenze_permissions", return_value={**base, "legacy_user_id": 7, "can_update_any": True}):
             self.assertTrue(views._can_manage_record(object(), row))
+
+
+class AssenzeUnaSolaPerGiornoTests(SimpleTestCase):
+    """Ferie, permesso e malattia: sullo stesso periodo della stessa persona ce n'è una sola."""
+
+    def _dt(self, s):
+        return datetime.strptime(s, "%Y-%m-%d %H:%M")
+
+    def _valida(self, tipo, inizio, fine, righe, exclude=None):
+        with patch("assenze.views._helpers._table_exists", return_value=True), \
+                patch("assenze.views._helpers.legacy_table_columns",
+                      return_value={"id", "copia_nome", "tipo_assenza", "data_inizio", "data_fine", "consenso", "moderation_status"}), \
+                patch("assenze.views._helpers._fetch_all_dict", return_value=righe) as fetch:
+            err, _ = _validate_business_rules(
+                tipo=tipo, dt_start=self._dt(inizio), dt_end=self._dt(fine),
+                person_name="PAUSATA ALESSANDRO", exclude_item_id=exclude,
+            )
+        return err, fetch
+
+    def _riga(self, rid, tipo, inizio, fine, stato=0):
+        return {"id": rid, "tipo_assenza": tipo, "data_inizio": self._dt(inizio), "data_fine": self._dt(fine),
+                "consenso": "", "moderation_status": stato}
+
+    def test_permesso_dentro_ferie_approvate_respinto(self):
+        ferie = self._riga(9961, "Ferie", "2026-12-23 00:00", "2026-12-31 23:59")
+        err, _ = self._valida("Permesso", "2026-12-23 06:00", "2026-12-23 14:00", [ferie])
+        self.assertIn("già ferie dal 23/12/2026 al 31/12/2026", err)
+
+    def test_ferie_sopra_malattia_respinte(self):
+        malattia = self._riga(1, "Malattia", "2026-12-02 00:00", "2026-12-04 23:59")
+        err, _ = self._valida("Ferie", "2026-12-03 00:00", "2026-12-05 23:59", [malattia])
+        self.assertIn("già malattia", err)
+
+    def test_richiesta_rifiutata_non_conta(self):
+        rifiutata = self._riga(2, "Ferie", "2026-12-23 00:00", "2026-12-31 23:59", stato=1)
+        err, _ = self._valida("Permesso", "2026-12-23 06:00", "2026-12-23 14:00", [rifiutata])
+        self.assertEqual(err, "")
+
+    def test_modifica_della_stessa_richiesta_ok(self):
+        ferie = self._riga(9961, "Ferie", "2026-12-23 00:00", "2026-12-31 23:59")
+        err, _ = self._valida("Ferie", "2026-12-23 00:00", "2026-12-30 23:59", [ferie], exclude=9961)
+        self.assertEqual(err, "")
+
+    def test_flessibilita_e_certifica_presenza_non_bloccano(self):
+        flex = self._riga(3, "Flessibilità", "2026-12-23 07:00", "2026-12-23 16:00")
+        err, _ = self._valida("Permesso", "2026-12-23 14:00", "2026-12-23 16:00", [flex])
+        self.assertEqual(err, "")
+
+    def test_cerca_solo_le_sovrapposte(self):
+        _err, fetch = self._valida("Permesso", "2026-12-23 06:00", "2026-12-23 14:00", [])
+        sql, params = fetch.call_args[0]
+        self.assertIn("data_inizio < %s AND data_fine > %s", sql)
+        self.assertEqual(params, ["PAUSATA ALESSANDRO", self._dt("2026-12-23 14:00"), self._dt("2026-12-23 06:00")])

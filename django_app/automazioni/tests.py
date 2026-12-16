@@ -5211,6 +5211,7 @@ ORDER BY data_inizio
             )
             return cursor.fetchall()
 
+    @patch("automazioni.services.SPLIT_ASSENZA_SCRIVE_RIGHE", True)
     @patch("automazioni.services.get_source_definition")
     def test_split_assenza_giornaliera_creates_daily_derived_rows(self, mock_source):
         mock_source.return_value = {"table_name": self.table_name}
@@ -5233,6 +5234,7 @@ ORDER BY data_inizio
         self.assertIn("2026-06-03", str(rows[1][6]))
         self.assertIn("17:00", str(rows[1][7]))
 
+    @patch("automazioni.services.SPLIT_ASSENZA_SCRIVE_RIGHE", True)
     @patch("automazioni.services.get_source_definition")
     def test_split_assenza_giornaliera_is_idempotent(self, mock_source):
         mock_source.return_value = {"table_name": self.table_name}
@@ -5245,6 +5247,16 @@ ORDER BY data_inizio
         self.assertIn("inseriti=0", second["result_message"])
         self.assertIn("saltati=2", second["result_message"])
         self.assertEqual(len(self._rows()), 2)
+
+    @patch("automazioni.services.get_source_definition")
+    def test_split_assenza_giornaliera_spento_non_crea_doppioni(self, mock_source):
+        mock_source.return_value = {"table_name": self.table_name}
+
+        result = execute_action(self._action(), self._payload(), run_log=None)
+
+        self.assertEqual(result["status"], AutomationActionLogStatus.SUCCESS)
+        self.assertIn("Divisione per giorno disattivata", result["result_message"])
+        self.assertEqual(self._rows(), [])
 
 
 class AutomationRunRuleExecutorIntegrationTests(TestCase):

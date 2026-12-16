@@ -3591,6 +3591,12 @@ def _assenza_split_row_exists(
         return cursor.fetchone() is not None
 
 
+# Spento il 16/12/2026: ogni riga creata era un doppione della richiesta che
+# la generava (regola «Inserimento con salta approvazione» e ramo «approvata»
+# dei flussi importati da Power Automate). Resta il passaggio, non scrive.
+SPLIT_ASSENZA_SCRIVE_RIGHE = False
+
+
 def execute_split_assenza_giornaliera(
     *,
     config: dict[str, Any],
@@ -3610,6 +3616,11 @@ def execute_split_assenza_giornaliera(
     rows, day_source = _build_assenza_split_rows(config, payload_context, column_map)
     if not rows:
         return {"planned": 0, "inserted": 0, "skipped": 0, "day_source": day_source}
+    if not SPLIT_ASSENZA_SCRIVE_RIGHE:
+        # Un'assenza su più giorni resta una sola richiesta continua: le righe
+        # «una per giorno» (tipo fisso, es. «Permesso») si sovrapponevano alla
+        # richiesta stessa e comparivano doppie in calendario e nei conteggi.
+        return {"planned": len(rows), "inserted": 0, "skipped": len(rows), "day_source": day_source, "disattivato": True}
 
     inserted = 0
     skipped = 0
@@ -5272,11 +5283,17 @@ def _execute_action(
                 payload_context=payload_context,
                 source_code=source_code,
             )
-            result_message = (
-                "Split assenza giornaliera completato: "
-                f"pianificati={result['planned']}, inseriti={result['inserted']}, "
-                f"saltati={result['skipped']} (sorgente giorni={result['day_source']})."
-            )
+            if result.get("disattivato"):
+                result_message = (
+                    "Divisione per giorno disattivata: l'assenza resta una sola richiesta "
+                    f"({result['planned']} righe giornaliere non create)."
+                )
+            else:
+                result_message = (
+                    "Split assenza giornaliera completato: "
+                    f"pianificati={result['planned']}, inseriti={result['inserted']}, "
+                    f"saltati={result['skipped']} (sorgente giorni={result['day_source']})."
+                )
             action_log = _create_action_log(
                 run_log=run_log,
                 action=action,
