@@ -1,5 +1,6 @@
 """Modello 3D dal programma CALYPSO (anteprima): lettura, verifica delle posizioni sul modello, viste.
-Programma CALYPSO inventato: un blocco 20×20×10 con un foro Ø4 al centro."""
+Programma CALYPSO inventato: un blocco 20×20×10 con un foro Ø4 al centro, più geometrie costruite (piani di mezzo,
+assi)."""
 from __future__ import annotations
 
 import math
@@ -77,7 +78,90 @@ INSPECTION = """#Dictionary
 #OMCFFlatness
 #OMCfElement
 #identifier: 'Piano-Z'
+#('030,00 Simmetria' ' ->'
+#(
+#OMCFSymmetryNewVol2
+#OMCfElement
+#identifier: 'Simmetria1'
+#('031,00 Non simmetrico' ' ->'
+#(
+#OMCFSymmetryNewVol2
+#OMCfElement
+#identifier: 'Simmetria2'
+#('032,00 Asse' ' ->'
+#(
+#OMCFabsolute
+#OMCfElement
+#identifier: 'Asse1'
+#('033,00 Linea' ' ->'
+#(
+#OMCFabsolute
+#OMCfElement
+#identifier: 'Linea1'
+#('034,00 Piano rispetto asse' ' ->'
+#(
+#OMCFPerpendicularityRec
+#OMCfElement
+#identifier: 'Piano-A'
+#OMCfElement
+#identifier: 'Asse1'
 #constructedGeo:
+#('Mezzo1' ' ->'
+#(
+#OMGeoPlane
+#location:
+#(
+#OMGeoLocation
+#vector:
+#x: 5.0
+#y: 5.0
+#z: 5.0)
+#normVector:
+#x: 0.0
+#y: 0.0
+#z: 1.0)
+#('Mezzo2' ' ->'
+#(
+#OMGeoPlane
+#location:
+#(
+#OMGeoLocation
+#vector:
+#x: 5.0
+#y: 5.0
+#z: 4.0)
+#normVector:
+#x: 0.0
+#y: 0.0
+#z: 1.0)
+#('Retta1' ' ->'
+#(
+#OMGeoLine3d
+#location:
+#(
+#OMGeoLocation
+#vector:
+#x: 10.0
+#y: 10.0
+#z: 5.0)
+#normVector:
+#x: 0.0
+#y: 0.0
+#z: 1.0)
+#('Retta2' ' ->'
+#(
+#OMGeoLine3d
+#location:
+#(
+#OMGeoLocation
+#vector:
+#x: 5.0
+#y: 5.0
+#z: 10.0)
+#normVector:
+#x: 1.0
+#y: 0.0
+#z: 0.0)
 #measurement:
 #OMMGeometry
 #identifier: 'Piano-A'
@@ -88,6 +172,18 @@ INSPECTION = """#Dictionary
 #OMMGeometry
 #identifier: 'Piano-Z'
 #referencedGeometry: 'PianoLontano'
+#OMMGeometry
+#identifier: 'Simmetria1'
+#referencedGeometry: 'Mezzo1'
+#OMMGeometry
+#identifier: 'Simmetria2'
+#referencedGeometry: 'Mezzo2'
+#OMMGeometry
+#identifier: 'Asse1'
+#referencedGeometry: 'Retta1'
+#OMMGeometry
+#identifier: 'Linea1'
+#referencedGeometry: 'Retta2'
 """
 
 
@@ -103,12 +199,12 @@ def _triangoli():
     return t
 
 
-def programma(cartella: str) -> str:
+def programma(cartella: str, colori: int = 1) -> str:
     os.makedirs(cartella, exist_ok=True)
     with open(os.path.join(cartella, "inspection"), "w", encoding="latin-1") as f:
         f.write(INSPECTION)
     tri = _triangoli()
-    corpo = bytearray(0x60) + struct.pack("<I", len(tri))
+    corpo = bytearray(0x50) + struct.pack("<I", colori) + bytes(12 * colori) + struct.pack("<I", len(tri))
     for a, b, c in tri:
         corpo += struct.pack("<I", 3)
         for v in (a, b, c):
@@ -141,7 +237,28 @@ class LetturaTests(SimpleTestCase):
         self.assertEqual((foro["r"], foro["c"][:2]), (2.0, [10.0, 10.0]))
         # piano in un altro sistema di allineamento (z = 386,5): sul modello non c'è, quindi niente posizione
         self.assertIsNone(per["020,00 Altro allineamento"]["pos"])
-        self.assertEqual((d["elementi"], d["posizionati"]), (3, 2))
+        # piano di mezzo: nessuna faccia a z=5, ma due facce parallele a 5 mm dai due lati
+        mezzo = per["030,00 Simmetria"]["pos"]
+        self.assertEqual((mezzo["come"], mezzo["d"], mezzo["p"]), ("mezzo", 5.0, [5.0, 5.0, 5.0]))
+        self.assertIsNone(per["031,00 Non simmetrico"]["pos"])           # a z=4: 4 mm sotto e 6 sopra
+        asse = per["032,00 Asse"]["pos"]
+        self.assertEqual((asse["come"], asse["c"][:2]), ("asse", [10.0, 10.0]))
+        self.assertAlmostEqual(asse["r"], 2.0, delta=0.05)
+        self.assertEqual(per["033,00 Linea"]["pos"]["come"], "punto")     # non è un asse, ma sta sulla faccia
+        # fra una faccia e un asse (spesso il riferimento) si sceglie la faccia
+        self.assertEqual(per["034,00 Piano rispetto asse"]["elemento"], "Piano-A")
+        self.assertEqual((d["elementi"], d["posizionati"]), (7, 5))
+
+    def test_piu_colori_prima_dei_triangoli(self):
+        p = programma(os.path.join(self.dir, "70_PN-BETA_REV0"), colori=3)
+        self.assertEqual(c3.triangoli(p).shape, (4 + 48, 3, 3))
+
+    def test_semplifica_solo_per_il_browser(self):
+        T = c3.triangoli(self.p)
+        self.assertIs(c3.semplifica(T, massimo=1000), T)
+        S = c3.semplifica(T, massimo=20)          # vertici vicini fusi: meno triangoli, mai zero
+        self.assertLess(len(S), len(T))
+        self.assertGreater(len(S), 0)
 
     def test_modello_troppo_grande_o_rotto(self):
         with open(os.path.join(self.p, "model.fct"), "r+b") as f:
@@ -165,7 +282,7 @@ class VisteTests(ProduzioneBase):
             m = self.client.get(reverse("produzione:api_modello3d_mesh"), {"pn": "PN-ALFA", "prog": "70_PN-ALFA"})
         j = r.json()
         self.assertTrue(j["ok"])
-        self.assertEqual((j["programma"], j["posizionati"]), ("70_PN-ALFA_REV0", 2))
+        self.assertEqual((j["programma"], j["posizionati"]), ("70_PN-ALFA_REV0", 5))
         self.assertEqual((m.status_code, m["Content-Type"], len(m.content)), (200, "application/octet-stream", 52 * 36))
 
     def test_senza_programma(self):
