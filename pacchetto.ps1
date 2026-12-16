@@ -58,6 +58,19 @@ function Invoke-Git {
 
 # ---------------------------------------------------------------------------
 Write-Passo 1 "Checkout principale"
+# Finestra con PATH vecchio o ridotto: git c'e' ma non si trova. Lo aggiungo al PATH
+# di questo processo, cosi' vale anche per package-release.ps1 e gli script figli.
+if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
+    $cartelleGit = @(
+        @($env:ProgramFiles, ${env:ProgramFiles(x86)}) | Where-Object { $_ } | ForEach-Object { Join-Path $_ "Git\cmd" }
+        if ($env:LOCALAPPDATA) { Join-Path $env:LOCALAPPDATA "Programs\Git\cmd" }
+    ) | Where-Object { Test-Path (Join-Path $_ "git.exe") }
+    if (-not $cartelleGit) {
+        Stop-Pacchetto "git non trovato: non e' nel PATH di questa finestra ne' in Program Files. Installa Git for Windows o apri una nuova finestra."
+    }
+    $env:Path = "$(@($cartelleGit)[0]);$env:Path"
+    Write-Avviso "git non era nel PATH di questa finestra: uso $(@($cartelleGit)[0])\git.exe (apri una nuova finestra per sistemare)."
+}
 $primo = (& git -C $PSScriptRoot worktree list --porcelain 2>$null | Select-Object -First 1)
 if (-not $primo -or -not $primo.StartsWith("worktree ")) { Stop-Pacchetto "non trovo il repository git a partire da $PSScriptRoot." }
 $script:Repo = (Resolve-Path ($primo.Substring(9).Trim())).Path
