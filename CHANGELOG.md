@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Assenze: una sola assenza per giorno, niente più permessi giornalieri doppi
+
+- `assenze/views/_helpers.py`: `_assenza_sovrapposta` + messaggio; `_validate_business_rules` respinge Ferie/Permesso/Malattia sovrapposte a un'altra non rifiutata della stessa persona (inserimento, permesso ripetuto, modifica dal calendario e dal portale).
+- `automazioni/services.py`: «Split assenza giornaliera» spento (`SPLIT_ASSENZA_SCRIVE_RIGHE = False`): non crea più un «Permesso» per giorno sopra le assenze di più giorni inserite con salta approvazione o approvate; il registro dice «Divisione per giorno disattivata».
+- Test: `assenze/tests.py` (`AssenzeUnaSolaPerGiornoTests`), `automazioni/tests.py` (split spento). Guida: `core/guide_moduli/contenuti/assenze.py`; scheda `docs/moduli/assenze.md`. Nessuna migrazione, niente collectstatic.
+
 ### Produzione › Analisi quote › 3D giro 7: elementi costruiti, confronto fra due pezzi, un OP contro gli altri, segnala anomalia dal ballon
 
 - `produzione/calypso_3d.py`: intersezioni, simmetrie, perpendicolari e proiezioni del programma calcolate in modo esatto dagli elementi verificati sul modello (+33 quote su 110 programmi veri, nessuna posizione cambiata); motivo più chiaro per i costruiti non calcolabili; `VERSIONE` 6.
