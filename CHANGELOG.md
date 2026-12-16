@@ -9,6 +9,9 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Pacchetto: git trovato anche con PATH vecchio (16/12/2026)
+- `pacchetto.ps1`: se `git` non è nel PATH della finestra (aperta prima di un aggiornamento di Git o con ambiente ridotto), lo cerca in `Program Files\Git\cmd` (anche x86 e installazione utente) e lo aggiunge al PATH del processo, così vale anche per `package-release.ps1`; avviso giallo, e se git non c'è proprio si ferma con un messaggio chiaro invece di «'git' non è riconosciuto».
+
 ### Produzione › Analisi quote › 3D (anteprima): più modelli, più quote, segni leggibili (16/12/2026)
 - `produzione/calypso_3d.py`: model.fct con più colori nell'intestazione (prima metà dei programmi non si leggeva); fino a 1.500.000 triangoli, oltre 450.000 il browser riceve un modello semplificato (`semplifica`), le verifiche usano quello intero; geometrie costruite lette; piani di mezzo verificati con due facce parallele alla stessa distanza, rette verificate come asse di un cilindro o punto sulla superficie; fra più elementi si preferiscono fori/facce/punti; ricerca del punto più vicino più veloce; cache VERSIONE 3. 4312018-01: 101 → 111 caratteristiche, nessuna posizione cambiata su 9 programmi.
 - `static/produzione/js/aq_modello3d.js`, `analisi_quote.js`, `css/aq_disegno.css`: segni sovrapposti raggruppati con «+N» (clic = avvicina), ricerca «Ballon o quota…», legenda cliccabile per nascondere uno stato, filtro e ricerca della pagina applicati, «Vedi sul 3D» nella scheda quota, descrizione dell'elemento (foro, asse, piano di mezzo, faccia, punto).
