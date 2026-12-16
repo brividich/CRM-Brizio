@@ -9,6 +9,9 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Test: base del DB di test aggiornata da sola, giro da ~45 a ~10 s (16/12/2026)
+- `django_app/config/test_runner.py`: sceglie la base compatibile con meno migrazioni da applicare fra `db_base.sqlite3` e lo storico `db_base_<data>.sqlite3`; salva da sola una base nuova quando un giro applica ≥10 migrazioni tutte in `origin/main` (ne tiene 4); con la base in pari salta `migrate` ed emette solo `post_migrate`; elenco delle migrazioni dai file invece del `MigrationLoader` (−6 s). La base era ferma al 02/12 (105 migrazioni a ogni giro). `PN_TEST_DB_AUTO_BASE=0` spegne il salvataggio. Test `core/test_test_runner_basi.py`; docs `docs/ai/06_TESTING_AND_QUALITY_GATES.md`.
+
 ### SOC: salute delle letture (legge meno del solito, cosa fare, account del portale, giri interrotti)
 
 - Nuovo `security/services/letture_salute.py`: confronto di uno o due numeri per lettura con la mediana degli ultimi 10 giri riusciti (sotto `salute.poco.percento`), confronto Veeam diretto / mail dei report (7 giorni), «cosa fare» per gli errori noti (LDAP 52e/775/532/533/701/773/525, DHCP/DNS spostati o 1753, Veeam 9419, 403 Defender, NVD senza chiave, Ollama, credenziali apparati), stato degli account usati dal portale (servizio LDAP, utente Veeam, utente delle letture, `salute.account.altri`) con scadenza della password; avvisi Telegram una volta per problema.
