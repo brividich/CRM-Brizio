@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Produzione › Analisi quote › Disegno: ricerca dei ballon sulle scansioni più precisa (doppia lettura AI)
+
+- `produzione/disegni_ballon.py`: ogni cerchio candidato è letto due volte su ritagli centrati e mascherati (largo e stretto, contrasto per la matita); proposta sicura solo se le letture coincidono, incerta se danno due numeri diversi. Su 2 scansioni vere con 357 ballon confermati: proposte sbagliate da 40 su 165 a 6 su 117.
+- `static/produzione/js/aq_disegno.js`, `css/aq_disegno.css`: cerchio arancione pieno = sicura, tratteggiato chiaro = incerta; stato «N sicure». Statici `v=20261216h`.
+- Test `tests_disegno_ballon` (ritaglio mascherato, doppia lettura, lettura singola scartata); guide e `docs/moduli/produzione.md`.
+
 ### Ticket › allegati copiati nei Documenti dell'asset alla chiusura
 
 - Quando un ticket IT o di manutenzione collegato a un asset passa a «Chiuso», gli allegati validati (foto, rapportini, documenti) vengono copiati nei Documenti dell'asset, cartella «Interventi», sottocartella «Ticket <numero>». Restano anche nel ticket; da validare e rifiutati esclusi; uno validato a ticket chiuso si copia allora; riaprire e richiudere copia solo i nuovi. Copia riletta e verificata (SHA-256); commento interno nel ticket con l'esito.
