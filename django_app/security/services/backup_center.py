@@ -153,7 +153,11 @@ def overview(days=30, now=None):
         job = jobs.setdefault(record.job_name, {
             "name": record.job_name, "vendor": payload.get("vendor") or "", "nas": payload.get("nas_name") or "",
             "runs": 0, "ok": 0, "warn": 0, "fail": 0, "gb": [], "seconds": [], "last": None, "last_ok": None, "devices": set(),
+            "times": [], "con_oggetti": False,
         })
+        job["times"].append(when(record))
+        # Job vero (con oggetti protetti) e non eventi o riepiloghi arrivati nella stessa casella.
+        job["con_oggetti"] = job["con_oggetti"] or bool(record.protected_items) or _numero(payload.get("objects_total")) > 0
         job["runs"] += 1
         job["ok"] += record.status == OK
         job["warn"] += record.status == WARN
@@ -184,6 +188,8 @@ def overview(days=30, now=None):
             "ok": job["ok"], "warn": job["warn"], "fail": job["fail"], "rate": _rate(job["ok"], job["runs"]),
             "avg_gb": _mean(job["gb"]), "avg_minutes": (_mean(job["seconds"]) or 0) / 60 if _mean(job["seconds"]) else None,
             "last_status": last.status, "last_at": when(last), "last_ok": job["last_ok"], "devices": len(job["devices"]),
+            **(job_fermo(job["name"], job["times"], now, threshold) if job["con_oggetti"]
+               else {"fermo": False, "giorni_fermo": None, "ritmo": ""}),
             "tone": STATUS_TONES.get(last.status, "muted"),
             "last_label": STATUS_LABELS.get(last.status, last.status),
         })
@@ -201,6 +207,13 @@ def overview(days=30, now=None):
         {"level": "high", "title": f"Backup atteso non arrivato: {m['job_name']}",
          "detail": f"{m['device_name'] + ' · ' if m.get('device_name') else ''}nessun esito nelle ultime {m['config'].missing_after_hours} ore", "device": ""}
         for m in missing
+    ]
+    # Job senza dispositivi nel report (Veeam: i report per job non elencano i server) che non girano più:
+    # senza questo controllo un job fermo non compare da nessuna parte (Veeam fermo dal 04/12/2026, visto il 16/12).
+    findings += [
+        {"level": "high", "title": f"Job «{r['name']}»: nessuna esecuzione da {r['giorni_fermo']} giorni",
+         "detail": f"ultima {r['last_at']:%d/%m %H:%M} · di solito ogni {r['ritmo']}", "device": ""}
+        for r in job_rows if r["fermo"] and not r["devices"]
     ]
     findings += [
         {"level": "high", "title": f"{r['name']}: ultimo backup fallito", "detail": f"{r['last_at']:%d/%m %H:%M} · {', '.join(r['jobs'])}", "device": r["name"]}
@@ -227,6 +240,7 @@ def overview(days=30, now=None):
             "devices_stale": sum(1 for r in device_rows if r["stale"]),
             "devices_failing": sum(1 for r in device_rows if r["last_status"] == FAIL),
             "jobs": len(job_rows),
+            "jobs_fermi": sum(1 for r in job_rows if r["fermo"] and not r["devices"]),
             "missing": len(missing),
         },
         "devices": device_rows,
@@ -234,6 +248,41 @@ def overview(days=30, now=None):
         "missing": missing,
         "daily": daily_chart(records, days, now),
     }
+
+
+_TENTATIVO_O_UNA_TANTUM = re.compile(r"\(Retry \d+\)\s*$|Configuration Job \(", re.I)
+
+
+def _numero(valore) -> int:
+    try:
+        return int(float(valore))
+    except (TypeError, ValueError):
+        return 0
+
+
+def _ritmo(ore: float) -> str:
+    if ore < 36:
+        return "giorno" if ore >= 18 else f"{max(1, round(ore))} ore"
+    giorni = round(ore / 24)
+    return "settimana" if 6 <= giorni <= 8 else f"{giorni} giorni"
+
+
+def job_fermo(nome, tempi, now, threshold=STALE_DAYS) -> dict:
+    """Un job che girava con regolarità e da un po' non gira più: «fermo» se dall'ultima esecuzione sono passati
+    più di ``threshold`` giorni e più del doppio del suo intervallo abituale (mediana fra un'esecuzione e
+    l'altra). Servono almeno 3 esecuzioni nel periodo; i tentativi «(Retry N)» e i job una tantum non contano."""
+    from statistics import median
+
+    tempi = sorted(t for t in tempi if t)
+    vuoto = {"fermo": False, "giorni_fermo": None, "ritmo": ""}
+    if len(tempi) < 3 or _TENTATIVO_O_UNA_TANTUM.search(nome or ""):
+        return vuoto
+    intervallo_ore = median((b - a).total_seconds() / 3600 for a, b in zip(tempi, tempi[1:]))
+    if intervallo_ore <= 0:
+        return vuoto
+    fermo_da = now - tempi[-1]
+    limite_ore = max(threshold * 24, 2 * intervallo_ore)
+    return {"fermo": fermo_da.total_seconds() / 3600 > limite_ore, "giorni_fermo": fermo_da.days, "ritmo": _ritmo(intervallo_ore)}
 
 
 def _device_row(dev, now, threshold=STALE_DAYS):

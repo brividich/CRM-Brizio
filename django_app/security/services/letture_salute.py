@@ -117,7 +117,9 @@ def veeam_confronto(giorni: int = 7) -> dict | None:
         fonte = veeam_api.veeam_source()
     except Exception:  # noqa: BLE001
         return None
-    da_mail = BackupJobRecord.objects.filter(started_at__gte=dal).exclude(source=fonte).count()
+    # Solo i report di Veeam: nella stessa casella arrivano anche quelli di Synology (16/12: 92 su 92).
+    da_mail = sum(1 for p in BackupJobRecord.objects.filter(started_at__gte=dal).exclude(source=fonte)
+                  .values_list("payload", flat=True) if (p or {}).get("vendor") == "veeam")
     # Sessioni lette: i giri si sovrappongono di 48 ore, quindi la somma è un tetto (mai meno del vero).
     diretti = sum(int((g.riepilogo or {}).get("sessioni_lette") or 0) for g in giri)
     if da_mail < 20 or diretti * 4 >= da_mail:
