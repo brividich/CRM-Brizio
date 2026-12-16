@@ -41,6 +41,18 @@
     {% endif %}
   </div>
   <div class="ov-side">
+    {% if da_fare %}
+    <div class="sec-panel ov-dafare" id="ov-da-fare">
+      <div class="sec-section-head"><h2>Da fare a mano</h2><span class="sec-badge">{{ da_fare|length }}</span></div>
+      <p class="sec-muted sec-small" style="margin-top:0">Cose che il portale non può sistemare da solo. Ogni voce sparisce quando il problema non c'è più.</p>
+      <ul class="ov-dafare-list">
+        {% for v in da_fare|slice:":8" %}
+          <li class="lvl-{{ v.livello }}"><strong>{{ v.titolo }}</strong><small>{{ v.cosa }}</small><a class="sec-button" href="{{ v.url }}">{{ v.etichetta }} &#8594;</a></li>
+        {% endfor %}
+      </ul>
+      {% if da_fare|length > 8 %}<p class="sec-muted sec-small">e altre {{ da_fare|length|add:-8 }}.</p>{% endif %}
+    </div>
+    {% endif %}
     <div class="sec-panel ai-panel" id="ov-brief">
       <div class="sec-section-head">
         <h2>Sintesi del giorno</h2>
