@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Formazione: «Da fare» in «Le mie attività» e verifica NC proposta da Anomalie (16/12/2026)
+- «Le mie attività» ha la sezione **Edizioni da chiudere** per chi gestisce la formazione (stessa regola dell'elenco «Da chiudere», link diretto a «Chiudi l'edizione»), accanto a efficacia e MOD.040 che c'erano già: le cose da fare della formazione stanno in un posto (`dashboard/views_mie_attivita.py` `_my_da_chiudere`).
+- **Verifica assenza NC a 6 mesi**: nella pagina dell'edizione approvata l'esito è proposto dalle NC di Anomalie aperte nel periodo (`services/formazione_verifica_nc.py`): elencate quelle con causa Ishikawa «Manodopera» o con l'analisi che parla di formazione; nessuna → proposto «Sì, nessuna NC». Non registra niente da solo (`views/formazione.py`, `_formazione_chiusura_panel.html`).
+- Guida formazione, Centro guide, `tests_formazione_da_fare.py`, `dashboard/tests.py` (chiave nuova).
+
 ### Formazione: presenze per eccezione alla chiusura dell'edizione (16/12/2026)
 - «Chiudi l'edizione» mostra in alto le **giornate già svolte senza nessuna presenza**, con tutti gli attesi spuntati: si toglie solo chi mancava e «Registra le presenze» scrive Presente / Assente ingiustificato in un colpo, ricalcola ore e percentuali e gli esiti proposti. Indica se il foglio firme della giornata è acquisito (la prova). Solo le persone viste a video, solo le giornate ancora vuote; edizione chiusa o approvata intoccabile; audit `presenze_per_eccezione`. Prima queste edizioni restavano ferme su «nessuna presenza registrata».
 - File: `services/formazione_aula.py` (`giornate_senza_presenze`, `presenze_per_eccezione`), `views_aula.py` (`presenze_eccezione`), `urls.py` (`formazione_presenze_eccezione`), `formazione_aula_chiudi.html`, migrazione `anagrafica 0322` (permesso della rotta copiato da `formazione_presenza_set`), guida formazione, Centro guide, `tests_formazione_presenze_eccezione.py`.

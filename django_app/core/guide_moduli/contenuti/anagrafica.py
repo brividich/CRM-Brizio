@@ -1278,6 +1278,7 @@ GUIDA = {
                     "«Apri il test ora»: test finale dal telefono con lo stesso QR (domande dell'edizione o del corso).",
                     "«Chiudi l'edizione»: esiti proposti da presenze e test, test su carta in percentuale, completamenti e attestati.",
                     "Elenco Edizioni → «Da chiudere»: edizioni finite ancora aperte, chiusura o annullamento in blocco.",
+                    "«Le mie attività»: «Edizioni da chiudere» per chi gestisce la formazione; verifica NC a 6 mesi con le NC di Anomalie del periodo (causa Manodopera o formazione) e «Sì, nessuna NC» proposto se non ce ne sono.",
                     "«Chiudi l'edizione» → «Giornate senza presenze»: tutti gli attesi già spuntati, togli solo chi mancava e «Registra le presenze» (Presente / Assente ingiustificato, esiti ricalcolati).",
                     "Efficacia: dopo i mesi del tipo di corso (predefinito 3) il capo valuta in Formazione → Efficacia o da «Le mie attività».",
                     "Nessuna email ai partecipanti.",
