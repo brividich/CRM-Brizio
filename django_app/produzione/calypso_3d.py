@@ -25,6 +25,7 @@ from django.core.cache import cache
 logger = logging.getLogger(__name__)
 
 MAX_TRIANGOLI = 1_500_000       # oltre, il modello non si legge
+SOGLIA_SUBITO = 12_000_000      # byte di model.fct: fin qui si calcola mentre si aspetta, oltre in background
 MAX_MOSTRATI = 450_000          # oltre, al browser va un modello semplificato (le verifiche usano sempre quello intero)
 TOLL_RAGGIO = 0.3               # mm: vertici del foro a questa distanza dal raggio
 TOLL_PUNTO = 0.5                # mm: punto sulla superficie
@@ -46,7 +47,17 @@ def _num(s: str) -> float:
 # ── cartella del programma ─────────────────────────────────────────────────────────────────────────────────
 
 def cartella_programma(pn: str, prog: str) -> str | None:
-    """Cartella CALYPSO del programma usato dall'ultimo report del P/N per quel programma (``programma_base``)."""
+    """Cartella CALYPSO del programma usato dall'ultimo report del P/N per quel programma (``programma_base``).
+    In cache 1 ora (la ricerca scorre la cartella Collaudo del P/N sulla share)."""
+    chiave = f"produzione_calypso3d_cartella:{pn}:{prog}"
+    trovata = cache.get(chiave)
+    if trovata is None:
+        trovata = _cerca_cartella(pn, prog) or ""
+        cache.set(chiave, trovata, 3600 if trovata else 600)
+    return trovata or None
+
+
+def _cerca_cartella(pn: str, prog: str) -> str | None:
     from . import report_cmm_indice as indice
     from .models import ReportCMM
 
@@ -388,16 +399,68 @@ class _Modello:
                 "come": "punto"}
 
 
-def posizioni(percorso: str) -> dict:
-    """Caratteristiche del programma con la posizione verificata sul modello (o senza). In cache per file."""
+def _chiave(percorso: str) -> str:
     def mt(n):
         return int(os.path.getmtime(os.path.join(percorso, n)))
-    chiave = f"produzione_calypso3d:{VERSIONE}:{percorso}:{mt('inspection')}:{mt('actuals') if os.path.exists(os.path.join(percorso, 'actuals')) else 0}:{mt('model.fct')}"
+    return f"produzione_calypso3d:{VERSIONE}:{percorso}:{mt('inspection')}:{mt('actuals') if os.path.exists(os.path.join(percorso, 'actuals')) else 0}:{mt('model.fct')}"
+
+
+def gia_calcolate(percorso: str) -> dict | None:
+    """Posizioni già in cache (o None): la scheda si apre subito."""
+    return cache.get(_chiave(percorso))
+
+
+def posizioni(percorso: str) -> dict:
+    """Caratteristiche del programma con la posizione verificata sul modello (o senza). In cache per file."""
+    chiave = _chiave(percorso)
     dati = cache.get(chiave)
     if dati is None:
         dati = _calcola(percorso)
         cache.set(chiave, dati, 7 * 24 * 3600)
     return dati
+
+
+def piccolo(percorso: str) -> bool:
+    """Modello che si calcola in un paio di secondi mentre si aspetta (fino a ~150.000 triangoli)."""
+    return os.path.getsize(os.path.join(percorso, "model.fct")) <= SOGLIA_SUBITO
+
+
+def _blocco(pn: str, prog: str) -> str:
+    return f"produzione_calypso3d_coda:{pn}:{prog}"
+
+
+def in_corso(pn: str, prog: str) -> bool:
+    return cache.get(_blocco(pn, prog)) is not None
+
+
+def accoda(pn: str, prog: str) -> bool:
+    """Calcolo delle posizioni in background (una volta sola alla volta per P/N e programma)."""
+    from django_q.tasks import async_task
+
+    if not cache.add(_blocco(pn, prog), 1, 900):
+        return False
+    try:
+        async_task("produzione.tasks.run_modello3d", pn, prog, q_options={"timeout": 900})
+    except Exception:  # coda non disponibile: si calcolerà all'apertura
+        cache.delete(_blocco(pn, prog))
+        logger.exception("Modello 3D %s %s: non accodato", pn, prog)
+        return False
+    return True
+
+
+def prepara(pn: str, prog: str) -> bool:
+    """Lavoro in background: trova il programma CALYPSO e calcola le posizioni (restano in cache 7 giorni)."""
+    try:
+        cartella = cartella_programma(pn, prog)
+        if not cartella:
+            return False
+        posizioni(cartella)
+        return True
+    except (OSError, ValueError) as exc:
+        logger.warning("Modello 3D %s %s non preparato: %s", pn, prog, exc)
+        return False
+    finally:
+        cache.delete(_blocco(pn, prog))
 
 
 def _calcola(percorso: str) -> dict:
@@ -414,6 +477,26 @@ def _calcola(percorso: str) -> dict:
     # faccia ci sono davvero lì la posizione è quella. Misure e altri allineamenti no: su pezzi con fori uguali
     # uno spostamento sbagliato fa cadere un foro su un altro foro dello stesso diametro (prova 16/12: 41 su 85).
     pos = {e: r for e in elementi if e in rif and (r := M.verifica(rif[e], zero))}
+    motivi = {}
+
+    def motivo(elem: list[str]) -> str:
+        """Perché una caratteristica non è sul modello, in parole semplici."""
+        if not elem:
+            return "Nel programma non ha elementi."
+        con = [x for x in elem if x in rif]
+        if not con:
+            return "Elemento costruito senza geometria CAD nel programma."
+        x = con[0]
+        if x not in motivi:
+            g, testo = rif[x], "La geometria del programma non si trova sul modello in quel punto (altro allineamento o modello diverso)."
+            if g.get("r") and g.get("n"):
+                ris = M.asse(np.array(g["p"], float), g["n"])
+                if ris:
+                    testo = (f"Sul modello il foro è Ø {ris[1] * 2:.2f} mm, nel programma Ø {g['r'] * 2:.2f} mm: "
+                             "non si mostra perché non coincide.").replace(".", ",", 2)
+            motivi[x] = testo
+        return motivi[x]
+
     out = []
     def scegli(c, el):
         el2 = [x for x in el if not (x.startswith("Cerchio-") and x.endswith("-"))] or el     # non i riferimenti -A-
@@ -423,7 +506,8 @@ def _calcola(percorso: str) -> dict:
         el = [x for x in c["elem"] if x in pos]
         # prima fori, facce e punti; assi e piani di mezzo solo se l'elemento non ha altro (spesso sono riferimenti)
         e = scegli(c, [x for x in el if pos[x]["come"] not in ("asse", "mezzo")]) or scegli(c, el)
-        out.append({"nome": c["nome"], "chiave": chiave_nome(c["nome"]), "elemento": e, "pos": pos.get(e)})
+        out.append({"nome": c["nome"], "chiave": chiave_nome(c["nome"]), "elemento": e, "pos": pos.get(e),
+                    "motivo": "" if e else motivo(c["elem"])})
     mn, mx = T.reshape(-1, 3).min(0), T.reshape(-1, 3).max(0)
     return {"programma": os.path.basename(percorso), "triangoli": int(len(T)), "caratteristiche": out,
             "elementi": len(elementi), "posizionati": len(pos),

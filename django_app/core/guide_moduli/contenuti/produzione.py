@@ -92,7 +92,9 @@ GUIDA = {
                       "asse di un cilindro o piano di mezzo fra due facce presenti davvero), colorato dallo stato della quota; "
                       "le altre sono elencate a parte. Segue il filtro e la ricerca della pagina; i segni vicini si raggruppano "
                       "(«+N», clic per avvicinarsi); la casella «Ballon o quota…» trova un elemento; clic su uno stato della "
-                      "legenda = nascondi/mostra; dalla scheda di una quota, «Vedi sul 3D» apre il suo elemento."),
+                      "legenda = nascondi/mostra; dalla scheda di una quota, «Vedi sul 3D» apre il suo elemento. «Sopra», «Davanti», «Lato» "
+                      "cambiano vista; «Trasparente» mostra i segni dietro e dentro il pezzo. Clic su un segno: per ogni quota "
+                      "l'ultimo valore con i limiti e il mini-andamento. Sotto, per ogni quota non sul modello, il motivo."),
                 ("p", "Scheda «Disegno» (anteprima): il disegno ballonato del P/N con un cerchio sui numeri delle quote CMM, "
                       "colorato dallo stato della quota nel programma scelto; clic = le quote con quel numero. I numeri scritti "
                       "come testo in un cerchio del PDF si mettono da soli; gli altri li mette chi gestisce le quote CMM "
@@ -183,7 +185,9 @@ GUIDA = {
             "fare": ["Controlla in Collaudo\\<P/N> che la cartella del programma CALYPSO abbia il nome del programma del report.",
                      "Molte quote «Non sul modello» è normale: si mostrano solo le posizioni verificate sulla geometria CAD.",
                      "Se dice «troppi da leggere», il modello ha più di 1.500.000 triangoli; oltre 450.000 si vede semplificato.",
-                     "La prima apertura di un modello grande può richiedere 10-30 secondi, poi resta in memoria 7 giorni."],
+                     "I modelli grandi si preparano in background quando arriva un report nuovo o alla prima apertura "
+                     "(«Modello grande: calcolo le posizioni…»); poi restano pronti 7 giorni. Se la coda dei lavori è "
+                     "ferma, dopo 90 secondi la pagina li calcola da sola."],
         },
         {
             "sintomo": "La scheda «Disegno» dice «Disegno da preparare» o «non c'è un disegno ballonato»",

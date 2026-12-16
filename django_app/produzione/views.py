@@ -1101,7 +1101,14 @@ def api_modello3d(request):
     if err:
         return err
     try:
-        dati = calypso_3d.posizioni(cartella)
+        dati = calypso_3d.gia_calcolate(cartella)
+        if dati is None:
+            # modello grande: si calcola in background e la pagina richiede fra poco; «subito» = dopo una lunga attesa
+            if not calypso_3d.piccolo(cartella) and request.GET.get("subito") != "1":
+                if not calypso_3d.in_corso(pn, prog):
+                    calypso_3d.accoda(pn, prog)
+                return JsonResponse({"ok": False, "in_corso": True, "pn": pn, "prog": prog})
+            dati = calypso_3d.posizioni(cartella)
     except (OSError, ValueError) as exc:
         logger.warning("Modello 3D %s %s non leggibile: %s", pn, prog, exc)
         return _json_err(f"Il programma CALYPSO non si legge: {exc}", 502)

@@ -108,3 +108,10 @@ def run_cerca_ballon(pn: str):
     from . import disegni_ballon
 
     return disegni_ballon.cerca_passo(pn)
+
+
+def run_modello3d(pn: str, prog: str):
+    """Analisi quote › 3D: posizioni delle caratteristiche sul modello calcolate prima che qualcuno apra la scheda."""
+    from . import calypso_3d
+
+    return calypso_3d.prepara(pn, prog)
