@@ -194,7 +194,11 @@ SEZIONI: list[dict] = [
                  "segni. Segni vicini a video = uno solo con «+N»: clic per avvicinarsi. «Ballon o quota…» = cerca, Invio = "
                  "il successivo. Clic su un segno = le quote di quell'elemento e «Apri»; dalla scheda di una quota «Vedi sul "
                  "3D» apre il suo elemento. Trascina = ruota, Maiusc+trascina o tasto destro = sposta, rotella = zoom, "
-                 "«Adatta» = tutto il pezzo."),
+                 "«Adatta» = tutto il pezzo, «Sopra»/«Davanti»/«Lato» = viste fisse, «Trasparente» = si vedono i segni "
+                 "dietro e dentro. Nella scheda di un segno: ultimo valore di ogni quota con i limiti (rosso se fuori) e "
+                 "mini-andamento. In «Non sul modello» c'è il motivo di ogni quota (es. «Sul modello il foro è Ø 4,20 mm, "
+                 "nel programma Ø 3,20 mm»). I modelli grandi (model.fct oltre 12 MB) si calcolano in background: la "
+                 "prima volta compare «Modello grande: calcolo le posizioni…»."),
                 ("Disegno (anteprima)", "il disegno ballonato del P/N (cartella dei disegni, sottocartella con BALLON nel "
                  "nome) con un cerchio su ogni numero delle quote CMM dei programmi in uso, colorato dallo stato della quota "
                  "nel programma scelto in alto (verde capace, arancio al limite, rosso non capace o fuori, blu pochi dati, "

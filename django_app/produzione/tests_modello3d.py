@@ -293,6 +293,31 @@ class VisteTests(ProduzioneBase):
         self.assertIn("CALYPSO", j["error"])
         self.assertEqual(m.status_code, 404)
 
+    def test_modello_grande_in_background(self):
+        # sopra la soglia il primo accesso accoda il calcolo e risponde «in corso»; il lavoro lo mette in cache
+        with mock.patch.object(c3, "cartella_programma", return_value=self.p), mock.patch.object(c3, "SOGLIA_SUBITO", 10), \
+                mock.patch("django_q.tasks.async_task") as coda:
+            j = self.client.get(reverse("produzione:api_modello3d"), {"pn": "PN-ALFA", "prog": "70_PN-ALFA"}).json()
+            self.assertEqual((j["ok"], j["in_corso"]), (False, True))
+            coda.assert_called_once_with("produzione.tasks.run_modello3d", "PN-ALFA", "70_PN-ALFA", q_options={"timeout": 900})
+            self.client.get(reverse("produzione:api_modello3d"), {"pn": "PN-ALFA", "prog": "70_PN-ALFA"})
+            self.assertEqual(coda.call_count, 1)                    # già in coda: non si accoda di nuovo
+            self.assertTrue(c3.prepara("PN-ALFA", "70_PN-ALFA"))
+            self.assertFalse(c3.in_corso("PN-ALFA", "70_PN-ALFA"))
+            j = self.client.get(reverse("produzione:api_modello3d"), {"pn": "PN-ALFA", "prog": "70_PN-ALFA"}).json()
+        self.assertTrue(j["ok"])
+
+    def test_subito_dopo_lunga_attesa(self):
+        with mock.patch.object(c3, "cartella_programma", return_value=self.p), mock.patch.object(c3, "SOGLIA_SUBITO", 10):
+            j = self.client.get(reverse("produzione:api_modello3d"), {"pn": "PN-ALFA", "prog": "70_PN-ALFA", "subito": "1"}).json()
+        self.assertTrue(j["ok"])
+
+    def test_motivo_se_non_sul_modello(self):
+        d = c3._calcola(self.p)
+        per = {c["nome"]: c for c in d["caratteristiche"]}
+        self.assertIn("non si trova sul modello", per["020,00 Altro allineamento"]["motivo"])
+        self.assertEqual(per["012,00 Planarità"]["motivo"], "")
+
     def test_serve_il_login(self):
         self.client.logout()
         r = self.client.get(reverse("produzione:api_modello3d"), {"pn": "PN-ALFA", "prog": "X"})

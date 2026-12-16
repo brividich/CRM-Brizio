@@ -1137,7 +1137,7 @@
     // Modello 3D dal programma CALYPSO (anteprima): in aq_modello3d.js.
     const filtroEt = [S.filtro !== 'tutte' ? (FILTRI.find(x => x[0] === S.filtro) || FILTRI[0])[1] : '', S.cerca ? `«${S.cerca}»` : ''].filter(Boolean).join(' + ');
     const vai = S.vai3d; S.vai3d = null;
-    const modello = p => (window.AQModello3D ? window.AQModello3D(p, { el, root, info, statoCpk, apriQuota, prog: S.prog, filtrate: quoteFiltrate(), filtroEt, vai })
+    const modello = p => (window.AQModello3D ? window.AQModello3D(p, { el, root, info, statoCpk, apriQuota, prog: S.prog, filtrate: quoteFiltrate(), filtroEt, vai, sparkline, num })
       : p.replaceChildren(el('p', { class: 'aq-vuoto', text: 'Scheda non caricata.' })));
     ({ quota: vistaQuota, mappa: vistaMappa, confronto: vistaConfronto, pezzo: vistaPezzo, disegno, modello })[S.tab](pane);
     salvaUrl();
