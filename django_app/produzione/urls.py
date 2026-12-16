@@ -20,6 +20,7 @@ urlpatterns = [
     path("api/modello3d/", views.api_modello3d, name="api_modello3d"),
     path("api/modello3d/mesh/", views.api_modello3d_mesh, name="api_modello3d_mesh"),
     path("api/modello3d/ricalcola/", views.api_modello3d_ricalcola, name="api_modello3d_ricalcola"),
+    path("quote/modello3d/segnala/", views.modello3d_segnala, name="modello3d_segnala"),
     path("quote/modelli3d/prepara/", views.modelli3d_prepara, name="modelli3d_prepara"),
     path("api/quote/alias/<int:pk>/elimina/", views.api_quote_alias_elimina, name="api_quote_alias_elimina"),
     path("quote/", views.quote_cruscotto, name="quote_cruscotto"),
