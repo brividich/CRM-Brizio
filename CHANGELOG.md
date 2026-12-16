@@ -9,6 +9,13 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Produzione › Analisi quote › 3D giro 7: elementi costruiti, confronto fra due pezzi, un OP contro gli altri, segnala anomalia dal ballon
+
+- `produzione/calypso_3d.py`: intersezioni, simmetrie, perpendicolari e proiezioni del programma calcolate in modo esatto dagli elementi verificati sul modello (+33 quote su 110 programmi veri, nessuna posizione cambiata); motivo più chiaro per i costruiti non calcolabili; `VERSIONE` 6.
+- `static/produzione/js/aq_modello3d.js`, `css/aq_disegno.css`: «Colori: differenza fra due pezzi» (A → B), «Colori: un OP contro gli altri», pulsante «Segnala anomalia · S/N» nella scheda dell'elemento; statici `v=20261216g`.
+- `produzione/views.py`, `urls.py`, `acl_bootstrap.py` (v15), `_analisi_attr.html`: rotta `quote/modello3d/segnala/` che apre l'apertura della segnalazione sull'OP del pezzo con le quote già spuntate.
+- Test `tests_modello3d` (costruiti, segnala); guide e `docs/moduli/produzione.md`.
+
 ### Formazione: «Iscrivi al corso» con il canale (16/12/2026)
 - Nella scheda del corso «Assegna dipendenti al corso» diventa **«➕ Iscrivi al corso»**: si spuntano le persone e si sceglie il canale. «In un'edizione» (aula, ente esterno, diretta) apre la scelta fra edizioni in programma o nuova con le persone preselezionate (stesso percorso dei rinnovi dallo scadenzario); «Online, sempre aperto» (corsi online) o «Da pianificare» (gli altri) crea l'assegnazione come prima. Chi è in regola è saltato in entrambi i casi. File: `views/formazione.py` (`formazione_corso_assegna`, parametro `canale`), `formazione_corso_detail.html`, guida formazione, Centro guide, test in `tests.py`.
 

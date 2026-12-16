@@ -315,6 +315,62 @@ MIS_GIRO6 = """#OMMGeometry
 """
 
 
+# Giro 7: elementi costruiti. Intersezione dell'asse del foro (Retta1, asse verificato) con la faccia superiore
+# (Piano1): punto esatto (10, 10, 10). Intersezione di due piani: è una retta, quindi nessuna posizione.
+CAR_GIRO7 = """#('050,00 Posizione DIN' ' ->'
+#(
+#OMCFabsolute
+#OMCfElement
+#identifier: 'Intersezione1'
+#('051,00 Due piani' ' ->'
+#(
+#OMCFabsolute
+#OMCfElement
+#identifier: 'Intersezione2'
+"""
+MIS_GIRO7 = """#OMMGeometry
+#identifier: 'Intersezione1'
+#referencedGeometry: 'Point1'
+#technology:
+#(
+#OMGeoIntersect
+#identifier: 'Intersezione1'
+#element1:
+#(
+#OMGeoIntersectionElement
+#identifier: 'Asse1'
+#element2:
+#(
+#OMGeoIntersectionElement
+#identifier: 'Piano-A'
+#identifier: 'sg'
+#OMMGeometry
+#identifier: 'Intersezione2'
+#referencedGeometry: 'Point2'
+#technology:
+#(
+#OMGeoIntersect
+#identifier: 'Intersezione2'
+#element1:
+#(
+#OMGeoIntersectionElement
+#identifier: 'Piano-A'
+#element2:
+#(
+#OMGeoIntersectionElement
+#identifier: 'Simmetria1'
+"""
+
+
+def programma_giro7(cartella: str) -> str:
+    programma(cartella)
+    testo = (INSPECTION.replace("#constructedGeo:\n", CAR_GIRO7 + "#constructedGeo:\n")
+             .replace("#measurement:\n", "#measurement:\n" + MIS_GIRO7))
+    with open(os.path.join(cartella, "inspection"), "w", encoding="latin-1") as f:
+        f.write(testo)
+    return cartella
+
+
 def programma_giro6(cartella: str) -> str:
     programma(cartella)
     testo = (INSPECTION.replace("#controlFeatures:\n", GEO_GIRO6 + "#controlFeatures:\n" + CAR_GIRO6)
@@ -374,6 +430,20 @@ class LetturaTests(SimpleTestCase):
         # quelli di prima non cambiano
         self.assertEqual(per["034,00 Piano rispetto asse"]["elemento"], "Piano-A")
         self.assertEqual(per["015,00 ## Dia"]["pos"], c3._calcola(self.p)["caratteristiche"][1]["pos"])
+
+    def test_elementi_costruiti_solo_se_esatti(self):
+        p = programma_giro7(os.path.join(self.dir, "70_PN-GIRO7_REV0"))
+        d = c3._calcola(p)
+        per = {c["nome"]: c for c in d["caratteristiche"]}
+        inter = per["050,00 Posizione DIN"]["pos"]
+        self.assertEqual((inter["come"], inter["tipo"], inter["da"]), ("costruito", "intersezione", ["Asse1", "Piano-A"]))
+        self.assertEqual([round(v, 1) for v in inter["p"]], [10.0, 10.0, 10.0])
+        # due piani si incontrano in una retta: niente punto, e il motivo lo dice
+        self.assertIsNone(per["051,00 Due piani"]["pos"])
+        self.assertIn("intersezione di Piano-A e Simmetria1", per["051,00 Due piani"]["motivo"])
+        # quelli di prima non cambiano
+        prima = {c["nome"]: c["pos"] for c in c3._calcola(self.p)["caratteristiche"]}
+        self.assertTrue(all(per[n]["pos"] == v for n, v in prima.items()))
 
     def test_motivo_se_non_sul_modello(self):
         d = c3._calcola(self.p)
@@ -505,6 +575,27 @@ class VisteTests(ProduzioneBase):
             r = self.client.post(reverse("produzione:api_modello3d_ricalcola"), json.dumps({"pn": "PN-ALFA", "prog": "70_PN-ALFA"}),
                                  content_type="application/json")
         self.assertEqual(r.status_code, 403)
+
+    def test_segnala_dal_3d(self):
+        from .models import CartellaReportCMM, MisuraCMM, ReportCMM
+
+        c = CartellaReportCMM.objects.create(pn="PN-SEGN-1", percorso="C:/finto/PN-SEGN-1")
+        r = ReportCMM.objects.create(cartella=c, pn="PN-SEGN-1", op="OP/2026/77", percorso="C:/finto/1.pdf", file="1.pdf",
+                                     programma="PRG_REV0", programma_base="PRG", seriale="SN1", righe=1)
+        MisuraCMM.objects.create(report=r, indice=4, nome="015,00 Dia", chiave="015,00DIA", tipo="diameter", misurato=4.1,
+                                 nominale=4.0, tol_sup=0.05, tol_inf=-0.05, fuori=True, sezione="QUOTE")
+        url = reverse("produzione:modello3d_segnala")
+        with mock.patch("produzione.views.op_db.disponibile", return_value=True), \
+                mock.patch("produzione.views.op_db.per_titolo", return_value={"id": 321}):
+            risp = self.client.get(url, {"report": r.pk, "q": "015,00DIA|4.0000~ALTRA|1.0"})
+        self.assertEqual(risp.status_code, 302)
+        self.assertEqual(risp["Location"], f"{reverse('apertura_segnalazione')}?op_id=321&quote={r.pk}%3A4")
+        # OP non nell'elenco degli ordini: al report, con l'avviso
+        with mock.patch("produzione.views.op_db.disponibile", return_value=True), \
+                mock.patch("produzione.views.op_db.per_titolo", return_value=None):
+            risp = self.client.get(url, {"report": r.pk, "q": "015,00DIA|4.0000"})
+        self.assertEqual(risp["Location"], reverse("produzione:report_cmm", args=[r.pk]))
+        self.assertEqual(self.client.get(url, {"report": "x"}).status_code, 404)
 
     def test_senza_programma(self):
         with mock.patch.object(c3, "cartella_programma", return_value=None):

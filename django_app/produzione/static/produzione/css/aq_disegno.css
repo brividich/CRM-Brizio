@@ -70,3 +70,4 @@
 .m3d-lettura{font:12px/1.4 ui-monospace,Consolas,monospace;color:#0f172a}.m3d-lettura:empty{display:none}
 .m3d-link{width:100%;max-width:640px;height:26px;font:12px ui-monospace,Consolas,monospace;border:1px solid #cbd5e1;border-radius:6px;padding:0 6px}
 .m3d-tend{color:#b45309}.m3d-valori .m3d-tend{flex-basis:100%;font-size:12px;margin:0}.m3d-riga:has(small.m3d-tend){flex-wrap:wrap;row-gap:0}.m3d-riga small.m3d-tend{flex-basis:100%;padding-left:42px;font-size:11px}.m3d-riga small.m3d-tend:empty{display:none}
+.m3d-sel-corto{max-width:220px}.m3d-segnala{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0 0}.m3d-segnala a{text-decoration:none}

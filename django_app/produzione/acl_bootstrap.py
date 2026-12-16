@@ -23,7 +23,7 @@ from core.acl_bootstrap_base import run_bootstrap
 logger = logging.getLogger(__name__)
 
 MODULE = "produzione"
-_BOOTSTRAP_CACHE_KEY = "produzione_acl_bootstrap_v14"  # v14: 3D in background (ricalcola, prepara dal cruscotto)
+_BOOTSTRAP_CACHE_KEY = "produzione_acl_bootstrap_v15"  # v15: segnala anomalia dal 3D
 
 PERM_VIEW = "produzione.op.view"
 PERM_DOCUMENTI = "produzione.documenti.manage"
@@ -68,6 +68,7 @@ _ROUTE_BINDINGS = {
     "produzione:api_modello3d": PERM_VIEW,
     "produzione:api_modello3d_mesh": PERM_VIEW,
     "produzione:api_modello3d_ricalcola": PERM_QUOTE,
+    "produzione:modello3d_segnala": PERM_VIEW,
     "produzione:modelli3d_prepara": PERM_QUOTE,
     "produzione:api_quote_alias_elimina": PERM_QUOTE,
     "produzione:report_escludi": PERM_QUOTE,

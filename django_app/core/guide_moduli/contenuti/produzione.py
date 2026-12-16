@@ -102,7 +102,9 @@ GUIDA = {
                       "pezzo con un piano; «Immagine» scarica la vista in PNG; l'elenco «Sul modello» a destra ordina i segni "
                       "dal più grave (passaci sopra = si accende, clic = ci vai). «Colori: tendenza» colora per deriva "
                       "(rosso al limite entro 10 pezzi, arancio in deriva, verde stabile); ◀ ▶ e «Scorri» passano da un pezzo "
-                      "all'altro; «Misura» dà la distanza fra due punti o due ballon; «Link» copia l'indirizzo della vista."),
+                      "all'altro; «Misura» dà la distanza fra due punti o due ballon; «Link» copia l'indirizzo della vista. "
+                      "«Colori: differenza fra due pezzi» (A → B) e «un OP contro gli altri» mostrano cosa è cambiato; "
+                      "«Segnala anomalia» nella scheda dell'elemento apre la segnalazione con le quote già scelte."),
                 ("p", "Scheda «Disegno» (anteprima): il disegno ballonato del P/N con un cerchio sui numeri delle quote CMM, "
                       "colorato dallo stato della quota nel programma scelto; clic = le quote con quel numero. I numeri scritti "
                       "come testo in un cerchio del PDF si mettono da soli; gli altri li mette chi gestisce le quote CMM "
