@@ -26,7 +26,7 @@ GUIDA = {
             "blocchi": [
                 ("passi", [
                     "Apri il Security Center: la «Panoramica IT» dice in una riga se va tutto bene.",
-                    "Guarda «Da guardare adesso»: le cose più gravi sono in cima.",
+                    "Guarda «Cosa fare oggi»: un problema per riga, dal più urgente, con perché, cosa fare, su quali PC e quanti alert chiude.",
                     "Apri un allarme: «Spiega con l'AI» lo spiega in parole semplici, «Cosa sappiamo» mostra lo storico.",
                     "«Proponi la soluzione» dà causa probabile, passi e verifica, e prepara il modulo di chiusura con esito e motivo: chiudi tu, dopo aver controllato.",
                     "Letture automatiche: sotto un errore noto c'è «Cosa fare» (password LDAP cambiata, DHCP/DNS spostato, Veeam fermo, chiave NVD); "
@@ -54,7 +54,7 @@ GUIDA = {
                     "Evidenze di un alert: «Verifica integrità» ricalcola l'impronta SHA-256 e dice se sono integre o alterate; «Esporta» scarica tutto con la catena di custodia.",
                     "Backup › Da controllare: anche i job fermi (girava ogni giorno e non gira da più del doppio del solito), con avviso «Job di backup fermo». "
                     "Backup › Server: ogni server (Windows Server dall'inventario, asset Server/VM) con il backup che lo copre; «Correggi» abbina il nome della VM o segna «non serve backup» con il motivo. "
-                    "Situazione › Da fare a mano: le cose che solo una persona può sistemare (lettura ferma, password in scadenza, job o server senza backup, chiave NVD), ognuna con il link; spariscono da sole quando sono a posto. "
+                    "Situazione › Cosa fare oggi: un solo elenco al posto di Da guardare adesso e Da fare a mano: backup, programmi da aggiornare (uno per riga dal piano), alert da decidere, letture ferme, password in scadenza, chiave NVD; ogni riga dice perché, cosa fare, dove e quanti alert chiude, e sparisce da sola quando è a posto. "
                     "Backup › Prove di ripristino: registra ogni prova di ripristino; una fallita apre un alert, una in ritardo oltre i 90 giorni manda un promemoria. "
                     "L'allegato (facoltativo, max 10 MB) può essere PDF, PNG/JPG, TXT/LOG/CSV, Word o Excel e il contenuto deve corrispondere all'estensione.",
                     "Backup: clic su un PC o su un job apre il pannello laterale con gli alert di backup aperti, «Prendo in carico» e «Chiudi» (esito e motivo); "
@@ -284,7 +284,7 @@ GUIDA = {
             "titolo": "Quando l'aggiornamento ha corretto la CVE: l'alert si chiude con le prove",
             "blocchi": [
                 ("p", "L'alert «PC con versione vulnerabile» di una CVE critica o sfruttata segue i PC a ogni ricalcolo: il titolo dice "
-                      "«3 PC su 5 ancora con versione vulnerabile» e ogni PC che esce lascia una voce nella timeline (aggiornato da 1.2 a 1.4 "
+                      "«Prodotto: 3 PC su 5 ancora da aggiornare» e ogni PC che esce lascia una voce nella timeline (aggiornato da 1.2 a 1.4 "
                       "il tal giorno, con le prove). Il riquadro «Chiusura con prove» nella scheda dell'alert mostra lo stato di ogni PC."),
                 ("p", "Si chiude da solo (regola «CVE critica corretta con prove», accesa) quando nessun PC è più impattato né da verificare "
                       "e ogni PC che era esposto ha due prove concordi tra: inventario recente con la versione corretta o il programma "

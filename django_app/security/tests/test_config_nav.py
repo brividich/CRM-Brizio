@@ -21,7 +21,8 @@ class ConfigNavTests(TestCase):
 
     def test_sette_voci_nel_menu(self):
         _html, menu, sub = self._menu("dashboard")
-        self.assertEqual(sub, "")  # Situazione è una pagina sola: niente seconda riga
+        self.assertIn('aria-current="page">Panoramica</a>', sub)  # Situazione: Panoramica e Cosa fare oggi
+        self.assertIn(">Cosa fare oggi</a>", sub)
         voci = ["Situazione", "Segnalazioni", "Dispositivi", "Persone e accessi", "Registro accessi", "Conformità e report", "Impostazioni"]
         self.assertEqual(menu.count('class="soc-tab'), 7)
         posizioni = [menu.index(f"<span>{v}</span>") for v in voci]

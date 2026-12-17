@@ -16,7 +16,7 @@
   {% endif %}
   <div class="agr-lista">
     {% for g in t.gruppi %}
-    <article class="prop-card agr-gruppo">
+    <article class="prop-card agr-gruppo" id="g-{{ g.chiave }}">
       <header class="prop-head">
         <span class="sec-badge agr-sev agr-sev-{{ g.severita }}">{{ g.severita }}</span>
         <strong>{{ g.soggetto|default:g.titolo|truncatechars:80 }}</strong>

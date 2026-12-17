@@ -455,7 +455,7 @@ Si accende e si spegne in **Configurazione › Avvisi e automatismi › Impatto 
 
 «Come so che l'aggiornamento (patch management o Windows Update) ha davvero corretto la CVE segnalata, così che l'alert si chiuda da solo?» Il giro si chiude così.
 
-**Il titolo segue i PC.** A ogni ricalcolo degli impatti l'alert dice quanti PC restano: «CVE-X sfruttata attivamente (CISA KEV): 3 PC su 5 ancora con versione vulnerabile di Prodotto». Ogni PC che esce lascia una voce nella timeline dell'alert, con quello che si sapeva in quel momento: «PC-01: aggiornato da 1.2 a 1.4 il 27/10/2026, prove: inventario del 27/10/2026 + patch WatchGuard «…» installata (aggiornato e confermato)».
+**Il titolo segue i PC.** A ogni ricalcolo degli impatti l'alert dice quanti PC restano: «Prodotto: 3 PC su 5 ancora da aggiornare · CVE-X sfruttata attivamente (CISA KEV)» (prima il programma, cioè cosa aggiornare). Ogni PC che esce lascia una voce nella timeline dell'alert, con quello che si sapeva in quel momento: «PC-01: aggiornato da 1.2 a 1.4 il 27/10/2026, prove: inventario del 27/10/2026 + patch WatchGuard «…» installata (aggiornato e confermato)».
 
 **Il riquadro «Chiusura con prove»** nella scheda dell'alert mostra lo stato di ogni PC che è stato esposto:
 
