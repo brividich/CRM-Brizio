@@ -618,4 +618,4 @@ class SezioniTests(TestCase):
         self.assertEqual((len(gruppi), gruppi[0]["n"], gruppi[0]["oggetto"]), (1, 2, "\\\\*\\Dati"))
         self.assertEqual(sezioni.categorie("amministratori"), tuple(regole.CATEGORIE))
         self.assertEqual(list(regole.SEZIONI), ["accessi", "falliti", "share", "amministratori", "account", "sistema",
-                                                "m365", "apparati"])
+                                                "firewall", "m365", "apparati"])

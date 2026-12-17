@@ -54,7 +54,23 @@ CATEGORIE: dict[str, tuple[str, str]] = {
     "m365_criteri": ("Criteri di Microsoft 365 modificati", "warning"),
     "m365_amministrazione": ("Operazione amministrativa in Microsoft 365", "info"),
     "hub_amministrazione": ("Operazione amministrativa nel portale NOVICROM HUB", "info"),
+    # Firewall WatchGuard Firebox (regole_firebox.py): sicurezza della rete, VPN, collegamenti, licenze
+    "fw_intrusione": ("Intrusione rilevata dall'IPS del firewall", "warning"),
+    "fw_virus": ("Virus o malware fermato dal firewall", "high"),
+    "fw_apt": ("Minaccia avanzata rilevata da APT Blocker", "high"),
+    "fw_botnet": ("Traffico verso una botnet bloccato dal firewall", "high"),
+    "fw_reputazione": ("Sito con cattiva reputazione bloccato dal firewall", "info"),
+    "fw_dnswatch": ("Dominio pericoloso bloccato da DNSWatch", "warning"),
+    "fw_attacco": ("Attacco di rete respinto dal firewall (flood, scansione, spoofing)", "warning"),
+    "fw_host_bloccato": ("Indirizzo bloccato temporaneamente dal firewall", "info"),
+    "vpn_tunnel": ("Tunnel VPN tra sedi: cambio di stato o errore", "warning"),
+    "fw_wan": ("Collegamento internet o interfaccia del firewall: cambio di stato", "warning"),
+    "fw_cluster": ("Cluster del firewall: cambio di ruolo o failover", "warning"),
+    "fw_licenza": ("Licenza o certificato del firewall scaduto o in scadenza", "warning"),
 }
+# Le categorie del firewall, nell'ordine in cui le mostra la sezione «Firewall e VPN».
+CATEGORIE_FIREWALL = ("fw_intrusione", "fw_virus", "fw_apt", "fw_botnet", "fw_dnswatch", "fw_reputazione", "fw_attacco",
+                      "fw_host_bloccato", "vpn_tunnel", "fw_wan", "fw_cluster", "fw_licenza")
 # Eventi sull'attività delle persone: archiviati e indicizzati, ma visibili solo dentro un'indagine motivata.
 CATEGORIE_RISERVATE = ("file_letto", "file_modificato", "file_eliminato", "file_permessi", "stampa", "usb_collegato",
                        "usb_file_scritto", "usb_file_letto", "usb_file_eliminato")
@@ -94,7 +110,7 @@ MOTIVI_KERBEROS = {
 
 # Si alza quando cambia cosa entra nell'elenco: all'avvio il raccoglitore ricataloga dall'archivio
 # gli ultimi giorni (vedi ``Raccoglitore.ricataloga_se_serve``).
-VERSIONE_REGOLE = 7
+VERSIONE_REGOLE = 8
 GIORNI_RICATALOGO = 31
 
 # Sezioni dell'elenco (PROGETTO §4): codice → (etichetta, categorie). Le sezioni senza categorie sono
@@ -113,6 +129,7 @@ SEZIONI = {
     "sistema": ("Sistema e log", ("registro_cancellato", "registro_svuotato", "audit_modificato", "servizio_installato",
                                   "attivita_pianificata", "ora_modificata", "avvio_arresto", "configurazione",
                                   "comando_privilegiato")),
+    "firewall": ("Firewall e VPN", CATEGORIE_FIREWALL),
     "m365": ("Microsoft 365", ()),
     "apparati": ("Apparati", ()),
 }
@@ -860,6 +877,10 @@ _RFC5424 = re.compile(r"^1 (\S+) (\S+) (\S+) (\S+) (\S+) (?:-|(?:\[.*?\])+) ?(.*
 _RFC3164 = re.compile(r"^([A-Z][a-z]{2} [ \d]\d \d\d:\d\d:\d\d) (\S+) ([^:\[\s]+)(?:\[\d+\])?: ?(.*)$", re.S)
 # ESXi e molti apparati: come RFC 3164 ma con l'ora ISO 8601 (senza il «1» di RFC 5424).
 _ISO3164 = re.compile(r"^(\d{4}-\d\d-\d\dT\S+) (\S+) ([^:\[\s]+)(?:\[\d+\])?: ?(.*)$", re.S)
+# WatchGuard Firebox: «Dec 17 10:15:02 M270 80BA0000000AA (2026-12-17T09:15:02) firewall: msg_id=…». Il numero di
+# serie e l'ora tra parentesi (UTC) ci sono se nel Firebox sono accese le due opzioni del syslog.
+_FIREBOX = re.compile(r"^([A-Z][a-z]{2} [ \d]\d \d\d:\d\d:\d\d) (\S+) (?:([0-9A-F]{10,16}) )?"
+                      r"(?:\((\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)\) )?([\w.-]+)(?:\[\d+\])?: ?(.*)$", re.S)
 
 
 def parse_syslog(raw: bytes, ip: str) -> dict:
@@ -876,6 +897,12 @@ def parse_syslog(raw: bytes, ip: str) -> dict:
     if r:
         d.update(t=r.group(1), host=r.group(2) if r.group(2) != "-" else "", app=r.group(3) if r.group(3) != "-" else "",
                  msg=r.group(6))
+        return d
+    r = _FIREBOX.match(corpo) if "msg_id=" in corpo else None
+    if r:
+        d.update(t=f"{r.group(4)}Z" if r.group(4) else r.group(1), host=r.group(2), app=r.group(5), msg=r.group(6))
+        if r.group(3):
+            d["seriale"] = r.group(3)
         return d
     r = _RFC3164.match(corpo) or _ISO3164.match(corpo)
     if r:
@@ -985,7 +1012,14 @@ REGOLE_SYSLOG: tuple[RegolaSyslog, ...] = (
 
 
 def classifica_syslog(d: dict) -> Indice | None:
+    from . import regole_firebox
+
     msg = (d.get("msg") or d.get("raw") or "")[:2000]
+    firebox = regole_firebox.classifica(msg)
+    if firebox is regole_firebox.SOLO_ARCHIVIO:
+        return None
+    if firebox is not None:
+        return firebox
     for regola in REGOLE_SYSLOG:
         m = regola.regex.search(msg)
         if not m:
