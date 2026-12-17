@@ -9,6 +9,8 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### SOC: analisi dell'integrazione WatchGuard (solo documentazione)
+- `docs/soc/watchguard_integrazione_analisi.md`: stato attuale (API Endpoint, mail, syslog, SNMP), difetti trovati, cosa offrono API Endpoint/ThreatSync/Firebox/PSIRT, piano in fasi.
 ### SOC › Cosa fare oggi: un elenco solo, un problema per riga, testi semplici
 
 - Nuova pagina **Situazione › Cosa fare oggi** (`/soc/oggi/`, `security:cosa_fare_oggi`, `security/services/cosa_fare.py`, `templates/security/cosa_fare_oggi.html`, `partials/cosa_fare_lista.html`): una riga per problema reale con urgenza (Subito / In settimana / Quando puoi), titolo con il gesto («Aggiorna Google Chrome su 6 PC», «Togli Microsoft Silverlight da PCSSMARRELLA», «Fai ripartire il backup di 6 server»), Perché, Cosa fare, Dove e quanti alert chiude, con il pulsante dove si fa. Unisce incidenti in scadenza, backup (server fermi/senza backup, job fermi, report mancanti, PC ko), piano aggiornamenti (primi 12 programmi), alert da decidere non coperti dal piano (uno per gruppo, con la proposta dell'AI), vulnerabilità Defender non verificabili, letture/account/chiave NVD e gli altri punti della Situazione. Nomi PC uniformi (senza dominio), versioni tolte dai nomi dei programmi, programmi a fine supporto (Silverlight, Flash, IE, QuickTime, Teams classic) da togliere invece che aggiornare. Cache 5 minuti, «Ricalcola».
