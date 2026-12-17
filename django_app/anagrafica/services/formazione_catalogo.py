@@ -387,11 +387,14 @@ def motivi_blocco_eliminazione(corso) -> list[str]:
     iscrizioni e-learning, partecipazioni al link aperto, uso come modulo di un altro corso.
 
     Le prime tre sono PROTECT (prima: errore 500), le altre CASCADE (prima: cancellate in silenzio)."""
-    from ..models_formazione import TrainingElearningEnrollment
+    from ..models_formazione import TrainingElearningEnrollment, TrainingEmployeeRecord
 
+    # ``tutti``: anche un completamento annullato resta (MT CN 08 §7.3) e blocca la cancellazione.
     controlli = [
         (corso.sessioni.exists(), "sessioni"),
-        (corso.record_completamenti.exists(), "completamenti registrati"),
+        (TrainingEmployeeRecord.objects.filter(corso=corso).exists(), "completamenti registrati"),
+        (TrainingEmployeeRecord.tutti.filter(corso=corso, annullato_il__isnull=False).exists(),
+         "completamenti annullati (restano per tracciabilità)"),
         (corso.assegnazioni.exists(), "assegnazioni"),
         (TrainingElearningEnrollment.objects.filter(corso=corso).exists(), "iscrizioni e-learning"),
         (corso.partecipazioni_aperte.exists(), "partecipazioni dal link aperto"),
@@ -400,13 +403,20 @@ def motivi_blocco_eliminazione(corso) -> list[str]:
     return [testo for presente, testo in controlli if presente]
 
 
+def consiglio_archivio(corso) -> str:
+    """Cosa fare quando non si può eliminare: archiviare, o niente se lo è già."""
+    if corso.stato == "ARCHIVIATO":
+        return "È già archiviato: resta così, fuori dalle liste, con il suo storico."
+    return "Archivia il corso (Modifica corso › Stato «Archiviato»): lo storico resta."
+
+
 def anteprima_eliminazione_prova(corso) -> dict:
     """Cosa cancella «Elimina corso di prova» e cosa lo impedisce.
 
     Un corso di prova si porta dietro edizioni vuote, assegnazioni a tutti e iscrizioni
     e-learning: si cancellano insieme al corso. Un completamento registrato (attestato,
     anche da e-learning) o un'edizione completata sono storico vero: lì si archivia."""
-    from ..models_formazione import TrainingElearningEnrollment, TrainingEnrollment
+    from ..models_formazione import TrainingElearningEnrollment, TrainingEmployeeRecord, TrainingEnrollment
 
     sessioni = corso.sessioni.all()
     da_cancellare = [
@@ -419,7 +429,9 @@ def anteprima_eliminazione_prova(corso) -> dict:
         ("domande del test", corso.quiz_domande.count()),
     ]
     blocchi = [testo for presente, testo in [
-        (corso.record_completamenti.exists(), "ha completamenti registrati (attestati)"),
+        (TrainingEmployeeRecord.objects.filter(corso=corso).exists(), "ha completamenti registrati (attestati)"),
+        (TrainingEmployeeRecord.tutti.filter(corso=corso, annullato_il__isnull=False).exists(),
+         "ha completamenti annullati, che restano per tracciabilità"),
         (sessioni.filter(stato="COMPLETATA").exists(), "ha edizioni completate"),
         (corso.usato_come_modulo.exists(), "è usato come modulo di un altro corso"),
     ] if presente]
@@ -435,7 +447,7 @@ def elimina_corso_prova(corso) -> dict:
 
     anteprima = anteprima_eliminazione_prova(corso)
     if anteprima["blocchi"]:
-        raise CatalogoError(f"Il corso {', '.join(anteprima['blocchi'])}: non si può eliminare. Archivialo.")
+        raise CatalogoError(f"Il corso {', '.join(anteprima['blocchi'])}: non si può eliminare. {consiglio_archivio(corso)}")
     try:
         with transaction.atomic():
             for sessione in corso.sessioni.all():
@@ -444,7 +456,7 @@ def elimina_corso_prova(corso) -> dict:
             corso.delete()
             ricalcola_dopo_commit(None)
     except ProtectedError as exc:
-        raise CatalogoError("Il corso è collegato ad altri dati: non si può eliminare. Archivialo.") from exc
+        raise CatalogoError(f"Il corso è collegato ad altri dati: non si può eliminare. {consiglio_archivio(corso)}") from exc
     return anteprima
 
 

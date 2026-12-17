@@ -9,6 +9,9 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Formazione: eliminare un corso con completamenti annullati (16/12/2026)
+- «Elimina» su un corso che aveva solo completamenti annullati passava il controllo e finiva su «è collegato ad altri dati… Archivia il corso», anche se il corso era già archiviato. Ora anche i completamenti annullati bloccano in anticipo, con il motivo «completamenti annullati (restano per tracciabilità)» (MT CN 08 §7.3). Lo stesso vale per «Elimina corso di prova». Su un corso già archiviato il messaggio dice che resta così, senza chiedere di archiviarlo. File: `services/formazione_catalogo.py` (`motivi_blocco_eliminazione`, `anteprima_eliminazione_prova`, nuovo `consiglio_archivio`), `views/formazione.py` (`formazione_corso_delete`), `tests_remediation_r3.py`, Centro guide, `docs/moduli/anagrafica.md`.
+
 ### Ticket › allegati copiati nei Documenti dell'asset alla chiusura
 
 - Quando un ticket IT o di manutenzione collegato a un asset passa a «Chiuso», gli allegati validati (foto, rapportini, documenti) vengono copiati nei Documenti dell'asset, cartella «Interventi», sottocartella «Ticket <numero>». Restano anche nel ticket; da validare e rifiutati esclusi; uno validato a ticket chiuso si copia allora; riaprire e richiudere copia solo i nuovi. Copia riletta e verificata (SHA-256); commento interno nel ticket con l'esito.
