@@ -29,12 +29,12 @@ class CalcoloTests(SimpleTestCase):
         self.assertEqual(a.fonte, "storico")
         self.assertEqual(a.categoria, A.CAT_IMPIEGATO)
         self.assertEqual([m for m, _ in a.esclusi], ["tirocinio", "somministrazione"])
-        self.assertEqual(a.traguardi(), {"impiegato_15": 2026, "impiegato_20": 2031, "tutti_25": 2036})
+        self.assertEqual(a.traguardi(), {"tutti_15": 2026, "tutti_20": 2031, "tutti_25": 2036})
 
     def test_scheda_vale_se_storico_incompleto(self):
         a = A.calcola([_c(date(2005, 1, 1))], date(2001, 6, 1), 1)
         self.assertEqual((a.data_inizio, a.fonte), (date(2001, 6, 1), "scheda"))
-        self.assertEqual(a.traguardi(), {"tutti_25": 2026})  # operaio: solo il 25°
+        self.assertEqual(a.traguardi(), {"tutti_15": 2016, "tutti_20": 2021, "tutti_25": 2026})  # premi anche agli operai
 
     def test_refuso_e_apprendista(self):
         self.assertEqual(A.categoria_da_qualifica("IMPIEAGATO AMMINISTRATIVO"), A.CAT_IMPIEGATO)
@@ -79,8 +79,9 @@ class PaginaTests(TestCase):
         self.assertEqual(kpi["Premi 2026"], "€ 150")
         self.assertEqual(kpi["25° anno nel 2026"], 1)
         neri = next(x for x in r.context["righe"] if x["cognome"] == "NERI")
-        self.assertEqual([c["stato"] for c in neri["celle"]], ["non_previsto", "non_previsto", "anno"])
-        self.assertContains(r, "non previsto")
+        # Operaio assunto nel 2001: anche il 15° e il 20° (premi per tutti).
+        self.assertEqual([(c["anno"], c["stato"]) for c in neri["celle"]],
+                         [(2016, "passato"), (2021, "passato"), (2026, "anno")])
 
     def test_export(self):
         from anagrafica.exports import EXPORT_SPECS
@@ -90,7 +91,7 @@ class PaginaTests(TestCase):
         req.user = self.admin
         rows = EXPORT_SPECS["anzianita_servizio"].dataset(req, "filtered")
         verdi = next(x for x in rows if x["dipendente"] == "VERDI LUCA")
-        self.assertEqual((verdi["prima_assunzione"], verdi["impiegato_15"]), ("01/02/2011", 2026))
+        self.assertEqual((verdi["prima_assunzione"], verdi["tutti_15"]), ("01/02/2011", 2026))
 
     def test_filtri_anniversario_e_sesso(self):
         from anagrafica.models import DipendenteAnagraficaCivile

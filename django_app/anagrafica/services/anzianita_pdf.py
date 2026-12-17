@@ -63,7 +63,7 @@ def build_pdf(righe: list[dict], filtri: dict, filtri_label: str = "") -> bytes:
            (str(len({r["legacy_id"] for r, _ in nell_anno})), f"TRAGUARDI {anno}", "persone con un premio")]
     for t in A.TRAGUARDI:
         n = sum(1 for _, c in nell_anno if c["traguardo"].chiave == t.chiave)
-        kpi.append((str(n), f"{t.titolo} ANNO", _euro(t.premio) + " · impiegati" if t.premio else f"{t.nota} · tutti"))
+        kpi.append((str(n), f"{t.titolo} ANNO", _euro(t.premio) + " · tutti" if t.premio else f"{t.nota} · tutti"))
     kpi.append((_euro(premi), f"PREMI {anno}", "15° e 20° anno"))
     celle = [[P(v, kpi_num), P(l, kpi_lbl), P(s, kpi_sub)] for v, l, s in kpi]
     w = larghezza / len(celle)
@@ -88,7 +88,7 @@ def build_pdf(righe: list[dict], filtri: dict, filtri_label: str = "") -> bytes:
         chi = sorted((r for r, c in nell_anno if c["traguardo"].chiave == t.chiave), key=lambda r: r["nome_completo"])
         if not chi:
             continue
-        titolo = f"{t.titolo} anno di servizio · " + (f"{_euro(t.premio)} a testa (impiegati)" if t.premio
+        titolo = f"{t.titolo} anno di servizio · " + (f"{_euro(t.premio)} a testa" if t.premio
                                                      else f"{t.nota} (tutti)")
         rows = [[P(h, st["table_header"]) for h in ("Dipendente", "Qualifica", "Prima assunzione", "Premio")]]
         rows += [[P(r["nome_completo"], st["cell"]), P(r["anz"].qualifica or "—", st["cell"]),
@@ -134,7 +134,7 @@ def build_pdf(righe: list[dict], filtri: dict, filtri_label: str = "") -> bytes:
                 P("—" if r["anni_servizio"] is None else str(r["anni_servizio"]), cell_c)]
         for j, c in enumerate(r["celle"]):
             if not c["anno"]:
-                riga.append(P("n.p." if c["stato"] == "non_previsto" else "—", cell_cm))
+                riga.append(P("—", cell_cm))
                 continue
             stile = cell_cb if c["stato"] == "anno" else (cell_cm if c["stato"] == "passato" else cell_c)
             riga.append(P(str(c["anno"]), stile))
@@ -144,7 +144,7 @@ def build_pdf(righe: list[dict], filtri: dict, filtri_label: str = "") -> bytes:
     if len(rows) > 1:
         story.append(data_table(rows, theme, col_widths=[None, 112, 62, 42, 38, 38, 38], repeat_rows=1,
                                 extra_style=extra))
-        story.append(P(f"Evidenziati i traguardi del {anno}; in grigio quelli già raggiunti; n.p. = premio non previsto (solo impiegati).", small))
+        story.append(P(f"Evidenziati i traguardi del {anno}; in grigio quelli già raggiunti.", small))
     else:
         story.append(P("Nessun dipendente con i filtri scelti.", st["body"]))
 
@@ -154,7 +154,7 @@ def build_pdf(righe: list[dict], filtri: dict, filtri_label: str = "") -> bytes:
         "La prima assunzione è l'inizio del primo contratto dello storico contrattuale che non sia tirocinio, "
         "stage, collaborazione o somministrazione; determinato e apprendistato contano. La data di prima "
         "assunzione della scheda vale solo se più vecchia dello storico. Premi: 15° anno (€ 150) e 20° anno "
-        "(€ 200) per gli impiegati, 25° anno a Natale per tutti. Esclusi i collaboratori esterni e chi oggi è in "
+        "(€ 200) e 25° anno a Natale, per operai e impiegati. Esclusi i collaboratori esterni e chi oggi è in "
         "somministrazione. Gli anni di servizio sono contati al 31/12 dell'anno scelto.", small))
 
     draw = header_footer_callback(theme, title="ANZIANITÀ DI SERVIZIO", subtitle=f"Premi di anzianità {anno}")
