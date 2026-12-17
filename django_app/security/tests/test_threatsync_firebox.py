@@ -122,6 +122,21 @@ class FireboxReportsTests(TestCase):
         with mock.patch.object(wg, "get", side_effect=self._finto_get):
             self.assertEqual(fr.leggi_giorno(date(2026, 12, 16))["eventi"], 0)
 
+    def test_client_esterno_o_uguale_alla_voce_non_apre_alert(self):
+        def finto(percorso, params=None, **kw):
+            vista, filtro = params["view"], params.get("filter")
+            if vista == "top_blocked_clients" and filtro == "top_blocked_botnet_sites":
+                return {"data": [{"name": "203.0.113.7", "connections": 9}, {"name": "8.8.4.4", "connections": 3}]}
+            if vista == "top_blocked_botnet_sites":
+                return {"data": [{"name": "203.0.113.7", "connections": 9}]}
+            return {"data": []}
+
+        with mock.patch.object(wg, "get", side_effect=finto):
+            out = fr.leggi_giorno(date(2026, 12, 16))
+        self.assertEqual((out["client_risaliti"], out["eventi"]), (2, 0))
+        self.assertTrue(fr.client_interno("10.0.0.5") and fr.client_interno("PC-SINT-05"))
+        self.assertFalse(fr.client_interno("203.0.113.7") or fr.client_interno("10.0.0.5", "10.0.0.5"))
+
     def test_date_in_utc_e_risposte_nei_due_formati(self):
         inizio, fine = fr.periodo(date(2026, 12, 16))
         self.assertRegex(inizio, r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d$")  # formato accettato da WatchGuard: senza Z
