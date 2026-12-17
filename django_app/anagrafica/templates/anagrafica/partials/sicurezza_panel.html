@@ -42,7 +42,9 @@ body.theme-dark .sp-add>summary{color:#60a5fa}
 body.theme-dark .sp-tl time{color:var(--text-light)}
 </style>
 
+{% if parte != 'mansioni' %}
 {# ── Stato operativo ─────────────────────────────────────────────────── #}
+{% if mostra_stato %}
 <div class="sp-stato {% if stato.bloccante %}sp-stato-ko{% elif stato.codice != 'OK' %}sp-stato-warn{% else %}sp-stato-ok{% endif %}" role="status">
   <div>
     <strong>{% if stato.codice == 'OK' %}Può operare nella mansione{% else %}{{ stato.etichetta_mostrata }}{% endif %}</strong>
@@ -50,6 +52,7 @@ body.theme-dark .sp-tl time{color:var(--text-light)}
     {% if stato.deroga and can_view_visite %}<div style="margin-top:4px;">Deroga: {{ stato.deroga.motivo }} (autorizzata il {{ stato.deroga.autorizzato_il|date:"d/m/Y" }})</div>{% endif %}
   </div>
 </div>
+{% endif %}
 
 {% if puo_sorveglianza and config.modalita_visita_mancante == 'DEROGA_AMMESSA' and 'VISITA_MANCANTE' in stato.motivi and not stato.deroga %}
 <form method="post" action="{% url 'anagrafica:dipendente_deroga_aggiungi' legacy_id %}" class="sp-form" aria-label="Concedi deroga">
@@ -84,6 +87,9 @@ body.theme-dark .sp-tl time{color:var(--text-light)}
 </div>
 {% endif %}
 
+{% endif %}
+
+{% if parte != 'stato' %}
 {# ── Mansioni di rischio della persona: anagrafica + mansioni svolte + aggiunte − esclusioni ── #}
 <div class="sp-sez">Mansioni di rischio</div>
 <div class="sp-mr">
@@ -106,7 +112,7 @@ body.theme-dark .sp-tl time{color:var(--text-light)}
 
 {# ── Aggiunte ed esclusioni individuali ── #}
 {% if override or mansioni_rischio_opts %}
-<div class="sp-sez">Aggiunte ed esclusioni individuali</div>
+{% if override or not parte %}<div class="sp-sez">Aggiunte ed esclusioni individuali</div>{% endif %}
 {% if override %}
 <table class="sp-tab">
   <thead><tr><th>Mansione di rischio</th><th>Tipo</th><th>Periodo</th><th>Motivo</th><th>Da</th><th></th></tr></thead>
@@ -131,7 +137,7 @@ body.theme-dark .sp-tl time{color:var(--text-light)}
   {% endfor %}
   </tbody>
 </table>
-{% else %}<div style="color:#94a3b8;">Nessuna.</div>{% endif %}
+{% elif not parte %}<div style="color:#94a3b8;">Nessuna.</div>{% endif %}
 
 {% if puo_sorveglianza %}
 <details class="sp-add"><summary>+ Aggiungi o escludi una mansione di rischio</summary>
@@ -163,7 +169,7 @@ body.theme-dark .sp-tl time{color:var(--text-light)}
 {% endif %}
 
 {# ── Timeline sicurezza ──────────────────────────────────────────────── #}
-<div class="sp-sez">Timeline sicurezza</div>
+{% if timeline or not parte %}<div class="sp-sez">Timeline sicurezza</div>{% endif %}
 {% if timeline %}
 <ul class="sp-tl">
   {% for ev in timeline %}
@@ -171,5 +177,6 @@ body.theme-dark .sp-tl time{color:var(--text-light)}
     <div><strong>{{ ev.get_tipo_display }}</strong> — {{ ev.descrizione }}{% if ev.payload.motivo and can_view_visite %} <span style="color:#64748b;">({{ ev.payload.motivo }})</span>{% endif %}<br><small style="color:#64748b;">{{ ev.actor_display|upper|default:"Sistema" }}{% if ev.data_effetto %} · effetto {{ ev.data_effetto|date:"d/m/Y" }}{% endif %}</small></div></li>
   {% endfor %}
 </ul>
-{% else %}<div style="color:#94a3b8;">Nessun evento registrato.</div>{% endif %}
+{% elif not parte %}<div style="color:#94a3b8;">Nessun evento registrato.</div>{% endif %}
+{% endif %}
 </div>

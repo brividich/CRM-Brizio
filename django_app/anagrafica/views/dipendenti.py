@@ -6355,8 +6355,9 @@ def dipendente_conformita_panel(request, legacy_id: int):
         stato = conformita_service.stato_conformita(
             legacy_id, include_visite_dettaglio=can_view_visite, mansione=mansione_nome,
         )
+        sintesi = conformita_service.riepilogo(stato)
         return render(request, "anagrafica/partials/conformita_badge.html",
-                      {"esito": stato.get("complessivo") or "na"})
+                      {"esito": sintesi["esito"], "etichetta": sintesi["etichetta"]})
     return render(
         request, "anagrafica/partials/conformita_panel.html",
         _build_conformita_panel_ctx(request, legacy_id),
@@ -6366,36 +6367,47 @@ def dipendente_conformita_panel(request, legacy_id: int):
 def _build_conformita_panel_ctx(request, legacy_id: int) -> dict:
     """Context del pannello conformità + profilo di rischio derivato (A2)."""
     can_view_visite = _helpers._can_view_visite_mediche(request)
+    # Parti della scheda (Riepilogo, 16/12/2026): «sintesi» = giudizio, elenco Da fare e
+    # bollini; «profilo» = profilo di rischio e visite facoltative nella sezione richiudibile.
+    # Senza parte: il pannello intero (compatibilita').
+    parte = (request.POST.get("parte") or request.GET.get("parte") or "").strip()
+    if parte not in ("sintesi", "profilo"):
+        parte = ""
     mansione_nome = (
         AnagraficaDipendente.objects
         .filter(id=legacy_id).values_list("mansione", flat=True).first()
     ) or ""
-    stato = conformita_service.stato_conformita(
+    stato = None if parte == "profilo" else conformita_service.stato_conformita(
         legacy_id,
         include_visite_dettaglio=can_view_visite,
         mansione=mansione_nome,
     )
     mansione_obj = mansionario_service.mansione_per_nome(mansione_nome)
+    _, is_admin = _helpers._ensure_admin(request)
+    from ..models_rischi import EsposizioneRischio, FattoreRischio
+    con_profilo = parte != "sintesi"
     # Profilo di rischio DERIVATO ("mansione di rischio" a vista): unione dei requisiti
     # della mansione lavorativa + esposizioni di area + esposizioni dirette al dipendente.
     requisiti_rischio = mansionario_service.requisiti_dipendente(
         legacy_id, mansione_nome=mansione_nome
-    )
-    from ..models_rischi import EsposizioneRischio, FattoreRischio
+    ) if con_profilo else {}
     esposizioni_dirette = list(
         EsposizioneRischio.objects
         .filter(legacy_anagrafica_id=legacy_id, is_active=True)
         .select_related("fattore")
-    )
-    _, is_admin = _helpers._ensure_admin(request)
+    ) if con_profilo else []
     visite_facoltative = list(
         DipendenteVisitaFacoltativa.objects
         .filter(legacy_anagrafica_id=legacy_id, is_active=True)
         .select_related("tipo_visita")
-    ) if can_view_visite else []
+    ) if can_view_visite and con_profilo else []
+    is_admin_profilo = is_admin and con_profilo
     return {
         "legacy_id": legacy_id,
+        "parte": parte,
+        "cf_id": "conformita-profilo" if parte == "profilo" else "conformita-panel",
         "stato": stato,
+        "riepilogo": conformita_service.riepilogo(stato) if stato is not None else None,
         "mansione_nome": mansione_nome,
         "mansione_id": mansione_obj.id if mansione_obj else None,
         "can_view_visite": can_view_visite,
@@ -6404,14 +6416,14 @@ def _build_conformita_panel_ctx(request, legacy_id: int) -> dict:
         "is_admin": is_admin,
         "fattori_disponibili": (
             list(FattoreRischio.objects.filter(is_active=True).order_by("nome"))
-            if is_admin else []
+            if is_admin_profilo else []
         ),
         "visite_facoltative": visite_facoltative,
         "tipi_visita_disponibili": (
             list(TipoVisitaMedica.objects.filter(is_active=True).order_by("nome"))
-            if is_admin and can_view_visite else []
+            if is_admin_profilo and can_view_visite else []
         ),
-        "mostra_pannello_visite_facoltative": can_view_visite and (visite_facoltative or is_admin),
+        "mostra_pannello_visite_facoltative": can_view_visite and (visite_facoltative or is_admin_profilo),
     }
 
 

@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Scheda dipendente › Riepilogo: un riquadro «Idoneità e scadenze» al posto di tre
+
+- «Mansioni di rischio e stato operativo», «Scadenze di questa scheda» e «Conformità alla mansione» diventano un riquadro solo. Le stesse voci uscivano fino a tre volte (stato operativo, «Idoneità › Da soddisfare», riquadro Formazione) con tre giudizi diversi; ora un giudizio unico e un elenco «Da fare» con una riga per cosa, stato preciso («Mai fatto», «Scade il …», «Scaduto il …», «Sospesa/Revocata») e «Richiesto da» (origine). «Da completare» quando c'è solo roba mai fatta: prima diceva «Adempimenti in scadenza» e sembrava scaduta. I quattro riquadri dei domini diventano bollini cliccabili; mansioni di rischio, aggiunte/esclusioni, profilo di rischio, visite facoltative, diario e timeline nella sezione richiudibile «Mansione di rischio e profilo» (parti vuote nascoste). L'avviso di stato operativo compare solo per visita del cambio mansione, giudizio di non idoneità o deroga. Il semaforo in testata usa lo stesso giudizio.
+- File: `anagrafica/services/conformita.py` (voci strutturate, `elenco_da_fare()`, `riepilogo()`), `anagrafica/views/dipendenti.py` (`?parte=sintesi|profilo`, bollino), `anagrafica/views_mansioni_rischio.py` (`?parte=stato|mansioni`), `anagrafica/templates/anagrafica/pages/dipendente_detail.html`, `anagrafica/templates/anagrafica/partials/conformita_panel.html`, `anagrafica/templates/anagrafica/partials/sicurezza_panel.html`, `anagrafica/templates/anagrafica/partials/conformita_badge.html`, `anagrafica/tests_riepilogo_idoneita.py` (nuovo), `core/guide_moduli/contenuti/anagrafica.py`, `docs/moduli/anagrafica.md`. Nessuna migrazione, niente collectstatic.
+
 ### Formazione: eliminare un corso con completamenti annullati (16/12/2026)
 - «Elimina» su un corso che aveva solo completamenti annullati passava il controllo e finiva su «è collegato ad altri dati… Archivia il corso», anche se il corso era già archiviato. Ora anche i completamenti annullati bloccano in anticipo, con il motivo «completamenti annullati (restano per tracciabilità)» (MT CN 08 §7.3). Lo stesso vale per «Elimina corso di prova». Su un corso già archiviato il messaggio dice che resta così, senza chiedere di archiviarlo. File: `services/formazione_catalogo.py` (`motivi_blocco_eliminazione`, `anteprima_eliminazione_prova`, nuovo `consiglio_archivio`), `views/formazione.py` (`formazione_corso_delete`), `tests_remediation_r3.py`, Centro guide, `docs/moduli/anagrafica.md`.
 ## 1.36.0 - 2026-12-16
@@ -29,7 +34,6 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 - `produzione/disegni_ballon.py`: ogni cerchio candidato è letto due volte su ritagli centrati e mascherati (largo e stretto, contrasto per la matita); proposta sicura solo se le letture coincidono, incerta se danno due numeri diversi. Su 2 scansioni vere con 357 ballon confermati: proposte sbagliate da 40 su 165 a 6 su 117.
 - `static/produzione/js/aq_disegno.js`, `css/aq_disegno.css`: cerchio arancione pieno = sicura, tratteggiato chiaro = incerta; stato «N sicure». Statici `v=20261216h`.
 - Test `tests_disegno_ballon` (ritaglio mascherato, doppia lettura, lettura singola scartata); guide e `docs/moduli/produzione.md`.
-
 ### Ticket › allegati copiati nei Documenti dell'asset alla chiusura
 
 - Quando un ticket IT o di manutenzione collegato a un asset passa a «Chiuso», gli allegati validati (foto, rapportini, documenti) vengono copiati nei Documenti dell'asset, cartella «Interventi», sottocartella «Ticket <numero>». Restano anche nel ticket; da validare e rifiutati esclusi; uno validato a ticket chiuso si copia allora; riaprire e richiudere copia solo i nuovi. Copia riletta e verificata (SHA-256); commento interno nel ticket con l'esito.

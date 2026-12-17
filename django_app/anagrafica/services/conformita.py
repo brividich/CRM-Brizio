@@ -60,8 +60,23 @@ def _peggiore(esiti: Iterable[str]) -> str:
     return max(esiti, key=lambda e: _PESO.get(e, 0))
 
 
-def _dominio(esito: str, dettagli: list[str]) -> dict[str, Any]:
-    return {"esito": esito, "dettagli": dettagli}
+def _dominio(esito: str, dettagli: list[str], voci: list[dict] | None = None) -> dict[str, Any]:
+    return {"esito": esito, "dettagli": dettagli, "voci": voci or []}
+
+
+# Stato di una voce da sistemare (elenco «Da fare» della scheda dipendente, 16/12/2026).
+MANCANTE = "mancante"
+SCADUTO = "scaduto"
+IN_SCADENZA = "in_scadenza"
+BLOCCATA = "bloccata"  # qualifica sospesa o revocata
+
+_PESO_VOCE = {IN_SCADENZA: 1, MANCANTE: 2, SCADUTO: 3, BLOCCATA: 3}
+
+
+def _voce(dominio: str, nome: str, stato: str, data=None, origini=None, nota: str = "") -> dict[str, Any]:
+    """Una cosa da sistemare: dominio (formazione/visite/qualifiche/dpi), nome, stato, data, origini."""
+    return {"dominio": dominio, "nome": nome, "stato": stato, "data": data,
+            "origini": list(dict.fromkeys(origini or [])), "nota": nota}
 
 
 def _persone(legacy_ids: list[int], mansioni_per_legacy: dict[int, str] | None = None, ctx=None):
@@ -121,21 +136,25 @@ def _formazione_batch(legacy_ids: list[int], voci: dict[int, list] | None = None
     for legacy_id, elenco in voci.items():
         if not elenco:
             continue
-        esiti, dettagli = [], []
+        esiti, dettagli, da_fare = [], [], []
         for v in elenco:
+            origini, scadenza = getattr(v, "origini", None), getattr(v, "scadenza", None)
             if v.stato == "SCADUTO":
                 esiti.append(ESITO_KO)
                 dettagli.append(f"{v.corso.titolo}: scaduto")
+                da_fare.append(_voce("formazione", v.corso.titolo, SCADUTO, scadenza, origini))
             elif v.stato == "MAI_FREQUENTATO":
                 # Obbligo mai adempiuto: avviso «mancante», come la lente idoneità.
                 esiti.append(ESITO_WARN)
                 dettagli.append(f"{v.corso.titolo}: mancante")
+                da_fare.append(_voce("formazione", v.corso.titolo, MANCANTE, None, origini))
             elif v.stato in ("IN_SCADENZA_30", "IN_SCADENZA_90"):
                 esiti.append(ESITO_WARN)
                 dettagli.append(f"{v.corso.titolo}: in scadenza")
+                da_fare.append(_voce("formazione", v.corso.titolo, IN_SCADENZA, scadenza, origini))
             else:
                 esiti.append(ESITO_OK)
-        out[legacy_id] = _dominio(_peggiore(esiti), dettagli)
+        out[legacy_id] = _dominio(_peggiore(esiti), dettagli, da_fare)
     return out
 
 
@@ -186,9 +205,11 @@ def _visite_batch(legacy_ids: list[int], include_dettaglio: bool,
     for legacy_id, elenco in voci.items():
         if not elenco:
             continue
-        esiti, dettagli = [], []
+        esiti, dettagli, da_fare = [], [], []
         for v in elenco:
             etichetta = v.tipo_da_mostrare.nome if include_dettaglio else "Visita richiesta"
+            # Le origini (mansione, fattori di rischio) solo a chi vede il dettaglio visite.
+            origini = getattr(v, "origini", None) if include_dettaglio else []
             if v.ultima is None:
                 # Visita mai registrata = dato mancante, non scaduto.
                 esiti.append(ESITO_NA)
@@ -197,12 +218,14 @@ def _visite_batch(legacy_ids: list[int], include_dettaglio: bool,
             elif v.scadenza < oggi:
                 esiti.append(ESITO_KO)
                 dettagli.append(f"{etichetta}: scaduta")
+                da_fare.append(_voce("visite", etichetta, SCADUTO, v.scadenza, origini))
             elif (v.scadenza - oggi).days <= SOGLIA_WARN_GIORNI:
                 esiti.append(ESITO_WARN)
                 dettagli.append(f"{etichetta}: in scadenza")
+                da_fare.append(_voce("visite", etichetta, IN_SCADENZA, v.scadenza, origini))
             else:
                 esiti.append(ESITO_OK)
-        out[legacy_id] = _dominio(_peggiore(esiti), dettagli)
+        out[legacy_id] = _dominio(_peggiore(esiti), dettagli, da_fare)
     return out
 
 
@@ -236,26 +259,32 @@ def _qualifiche_batch(legacy_ids: list[int], ctx=None) -> dict[int, dict[str, An
         if not tipi_richiesti:
             continue
         possedute = per_pid.get(persona.id) or {}
-        esiti, dettagli = [], []
-        for tipo_id in tipi_richiesti:
+        esiti, dettagli, da_fare = [], [], []
+        for tipo_id, origini in tipi_richiesti.items():
             q = possedute.get(tipo_id)
             if q is None:
+                nome = nomi_tipo.get(tipo_id, "Qualifica")
                 esiti.append(ESITO_WARN)
-                dettagli.append(f"{nomi_tipo.get(tipo_id, 'Qualifica')}: mancante")
+                dettagli.append(f"{nome}: mancante")
+                da_fare.append(_voce("qualifiche", nome, MANCANTE, None, origini))
             elif (blocco := q.blocco(oggi)) is not None:
+                parola = "revocata" if blocco[0] == "REVOCATA" else "sospesa"
                 esiti.append(ESITO_KO)
-                dettagli.append(f"{q.tipo.nome}: {'revocata' if blocco[0] == 'REVOCATA' else 'sospesa'}")
+                dettagli.append(f"{q.tipo.nome}: {parola}")
+                da_fare.append(_voce("qualifiche", q.tipo.nome, BLOCCATA, None, origini, nota=parola))
             elif q.data_scadenza is None:
                 esiti.append(ESITO_OK)
             elif q.data_scadenza < oggi:
                 esiti.append(ESITO_KO)
                 dettagli.append(f"{q.tipo.nome}: scaduta")
+                da_fare.append(_voce("qualifiche", q.tipo.nome, SCADUTO, q.data_scadenza, origini))
             elif q.data_scadenza <= soglia:
                 esiti.append(ESITO_WARN)
                 dettagli.append(f"{q.tipo.nome}: in scadenza")
+                da_fare.append(_voce("qualifiche", q.tipo.nome, IN_SCADENZA, q.data_scadenza, origini))
             else:
                 esiti.append(ESITO_OK)
-        out[legacy_id] = _dominio(_peggiore(esiti), dettagli)
+        out[legacy_id] = _dominio(_peggiore(esiti), dettagli, da_fare)
     return out
 
 
@@ -284,7 +313,7 @@ def _dpi_batch(legacy_ids: list[int]) -> dict[int, dict[str, Any]]:
     oggi = timezone.localdate()
     out: dict[int, dict[str, Any]] = {}
     for legacy_id in legacy_ids:
-        esiti, dettagli = [], []
+        esiti, dettagli, da_fare = [], [], []
         for categoria in categorie:
             consegna = consegna_per_dip_cat.get((legacy_id, categoria.pk))
             if consegna is None:
@@ -293,20 +322,22 @@ def _dpi_batch(legacy_ids: list[int]) -> dict[int, dict[str, Any]]:
             elif consegna.data_scadenza_stimata and consegna.data_scadenza_stimata < oggi:
                 esiti.append(ESITO_KO)
                 dettagli.append(f"{categoria.nome}: scaduto")
+                da_fare.append(_voce("dpi", categoria.nome, SCADUTO, consegna.data_scadenza_stimata))
             elif (
                 consegna.data_scadenza_stimata
                 and (consegna.data_scadenza_stimata - oggi).days <= SOGLIA_WARN_GIORNI
             ):
                 esiti.append(ESITO_WARN)
                 dettagli.append(f"{categoria.nome}: in scadenza")
+                da_fare.append(_voce("dpi", categoria.nome, IN_SCADENZA, consegna.data_scadenza_stimata))
             else:
                 esiti.append(ESITO_OK)
-        out[legacy_id] = _dominio(_peggiore(esiti), dettagli)
+        out[legacy_id] = _dominio(_peggiore(esiti), dettagli, da_fare)
     return out
 
 
 def _idoneita_vuota() -> dict[str, Any]:
-    return {"esito": ESITO_NA, "mancanti": [], "scaduti": []}
+    return {"esito": ESITO_NA, "mancanti": [], "scaduti": [], "voci": []}
 
 
 def _idoneita_batch(
@@ -345,12 +376,14 @@ def _idoneita_batch(
     except Exception:
         proc_req = {}
     dpi_req: dict[int, list] = {}
+    dpi_origini: dict[tuple[int, int], list[str]] = {}
     for legacy_id, persona in richiesti.items():
-        voci_dpi = [c for nome in nomi_rischio.get(legacy_id, [])
+        voci_dpi = [(c, f"Mansione di rischio «{nome}»") for nome in nomi_rischio.get(legacy_id, [])
                     for c in (req_dpi_nome.get(nome.casefold()) or {}).get("dpi") or []]
-        voci_dpi += list((proc_req.get(legacy_id) or {}).get("dpi") or [])
+        voci_dpi += [(c, "Processo qualificato") for c in (proc_req.get(legacy_id) or {}).get("dpi") or []]
         visti, unici = set(), []
-        for categoria in voci_dpi:
+        for categoria, origine in voci_dpi:
+            dpi_origini.setdefault((legacy_id, categoria.pk), []).append(origine)
             if categoria.pk not in visti:
                 visti.add(categoria.pk)
                 unici.append(categoria)
@@ -364,15 +397,19 @@ def _idoneita_batch(
         esiti: list[str] = []
         mancanti: list[str] = []
         scaduti: list[str] = []
+        voci: list[dict] = []
 
         for categoria in dpi_req.get(legacy_id, []):
+            origini_dpi = dpi_origini.get((legacy_id, categoria.pk))
             consegna = consegne.get((legacy_id, categoria.pk))
             if consegna is None:
                 esiti.append(ESITO_WARN)
                 mancanti.append(f"DPI: {categoria.nome}")
+                voci.append(_voce("dpi", categoria.nome, MANCANTE, None, origini_dpi))
             elif consegna.data_scadenza_stimata and consegna.data_scadenza_stimata < oggi:
                 esiti.append(ESITO_KO)
                 scaduti.append(f"DPI: {categoria.nome}")
+                voci.append(_voce("dpi", categoria.nome, SCADUTO, consegna.data_scadenza_stimata, origini_dpi))
             elif (
                 consegna.data_scadenza_stimata
                 and (consegna.data_scadenza_stimata - oggi).days <= SOGLIA_WARN_GIORNI
@@ -383,14 +420,17 @@ def _idoneita_batch(
 
         for v in visite.get(legacy_id, []):
             etichetta = v.tipo_da_mostrare.nome if include_visite_dettaglio else "Visita richiesta"
+            origini_visita = getattr(v, "origini", None) if include_visite_dettaglio else []
             if v.ultima is None:
                 esiti.append(ESITO_WARN)
                 mancanti.append(f"Visita: {etichetta}")
+                voci.append(_voce("visite", etichetta, MANCANTE, None, origini_visita))
             elif v.scadenza is None:
                 esiti.append(ESITO_OK)
             elif v.scadenza < oggi:
                 esiti.append(ESITO_KO)
                 scaduti.append(f"Visita: {etichetta}")
+                voci.append(_voce("visite", etichetta, SCADUTO, v.scadenza, origini_visita))
             elif (v.scadenza - oggi).days <= SOGLIA_WARN_GIORNI:
                 esiti.append(ESITO_WARN)
             else:
@@ -400,9 +440,11 @@ def _idoneita_batch(
             if v.stato == "MAI_FREQUENTATO":
                 esiti.append(ESITO_WARN)
                 mancanti.append(f"Corso: {v.corso.titolo}")
+                voci.append(_voce("formazione", v.corso.titolo, MANCANTE, None, getattr(v, "origini", None)))
             elif v.stato == "SCADUTO":
                 esiti.append(ESITO_KO)
                 scaduti.append(f"Corso: {v.corso.titolo}")
+                voci.append(_voce("formazione", v.corso.titolo, SCADUTO, getattr(v, "scadenza", None), getattr(v, "origini", None)))
             elif v.stato in ("IN_SCADENZA_30", "IN_SCADENZA_90"):
                 esiti.append(ESITO_WARN)
             else:
@@ -412,6 +454,7 @@ def _idoneita_batch(
             "esito": _peggiore(esiti),
             "mancanti": mancanti,
             "scaduti": scaduti,
+            "voci": voci,
         }
     return out
 
@@ -500,3 +543,81 @@ def stato_conformita(
         "qualifiche": _dominio(ESITO_NA, []),
         "dpi": _dominio(ESITO_NA, []),
     })
+
+
+# ── Scheda dipendente › Riepilogo: un elenco «Da fare» e un giudizio solo (16/12/2026) ──
+# Prima la stessa cosa usciva tre volte (stato operativo, «Idoneità › Da soddisfare» e
+# riquadro del dominio) con tre giudizi diversi; ora domini e idoneità confluiscono qui.
+
+DOMINI = (
+    ("formazione", "Formazione", "📚", "formazione", "scheda-formazione"),
+    ("visite", "Visite mediche", "🏥", "visite", "visite-mediche"),
+    ("qualifiche", "Qualifiche", "🎓", "auto", "qualifiche"),
+    ("dpi", "DPI", "🦺", "dotazioni", "dpi"),
+)
+_ORDINE_DOMINIO = {chiave: i for i, (chiave, *_resto) in enumerate(DOMINI)}
+_ESITO_VOCE = {SCADUTO: ESITO_KO, BLOCCATA: ESITO_KO, MANCANTE: ESITO_WARN, IN_SCADENZA: ESITO_WARN}
+
+
+def elenco_da_fare(stato: dict[str, Any]) -> list[dict[str, Any]]:
+    """Le voci da sistemare di ``stato_conformita``, una per cosa (dominio + nome).
+
+    Unisce le voci dei quattro domini e quelle dell'idoneità alla mansione (che conta
+    anche visite e DPI mai registrati). Se la stessa cosa compare in più punti vale lo
+    stato peggiore e le origini si sommano. Ordine: scaduti, mancanti, in scadenza.
+    """
+    unite: dict[tuple[str, str], dict[str, Any]] = {}
+    sorgenti = [stato.get(chiave) or {} for chiave, *_resto in DOMINI] + [stato.get("idoneita") or {}]
+    for sorgente in sorgenti:
+        for v in sorgente.get("voci") or []:
+            chiave = (v["dominio"], v["nome"].casefold())
+            gia = unite.get(chiave)
+            if gia is None:
+                unite[chiave] = {**v, "origini": list(v["origini"])}
+                continue
+            if _PESO_VOCE.get(v["stato"], 0) > _PESO_VOCE.get(gia["stato"], 0):
+                gia.update(stato=v["stato"], data=v["data"], nota=v["nota"])
+            for o in v["origini"]:
+                if o not in gia["origini"]:
+                    gia["origini"].append(o)
+    return sorted(unite.values(), key=lambda v: (-_PESO_VOCE.get(v["stato"], 0),
+                                                  _ORDINE_DOMINIO.get(v["dominio"], 9), v["nome"].casefold()))
+
+
+def riepilogo(stato: dict[str, Any]) -> dict[str, Any]:
+    """Giudizio unico, conteggi e bollini per dominio della scheda dipendente.
+
+    ``esito``: ko se qualcosa è scaduto, sospeso o revocato; warn se manca o sta per
+    scadere; altrimenti l'esito complessivo. ``etichetta`` distingue «Da completare»
+    (obblighi mai adempiuti) da «In scadenza» (c'è, ma scade entro la soglia).
+    """
+    voci = elenco_da_fare(stato)
+    n = {s: sum(1 for v in voci if v["stato"] == s) for s in (SCADUTO, BLOCCATA, MANCANTE, IN_SCADENZA)}
+    base = [stato.get("complessivo") or ESITO_NA, (stato.get("idoneita") or {}).get("esito") or ESITO_NA]
+    esito = _peggiore(base + [_ESITO_VOCE[v["stato"]] for v in voci])
+    if esito == ESITO_KO:
+        etichetta = "Non conforme — verificare"
+    elif esito == ESITO_WARN:
+        etichetta = "Da completare" if n[MANCANTE] else "In scadenza"
+    elif esito == ESITO_OK:
+        etichetta = "In regola con la mansione"
+    else:
+        etichetta = "Nessun requisito applicabile"
+    parti = []
+    if n[SCADUTO]:
+        parti.append(f"{n[SCADUTO]} scadut{'o' if n[SCADUTO] == 1 else 'i'}")
+    if n[BLOCCATA]:
+        parti.append(f"{n[BLOCCATA]} sospes{'a' if n[BLOCCATA] == 1 else 'e'} o revocat{'a' if n[BLOCCATA] == 1 else 'e'}")
+    if n[MANCANTE]:
+        parti.append(f"{n[MANCANTE]} mai fatt{'o' if n[MANCANTE] == 1 else 'i'}")
+    if n[IN_SCADENZA]:
+        parti.append(f"{n[IN_SCADENZA]} in scadenza")
+    domini = []
+    for chiave, titolo, icona, vai, ancora in DOMINI:
+        proprie = [v for v in voci if v["dominio"] == chiave]
+        esito_dom = _peggiore([(stato.get(chiave) or {}).get("esito") or ESITO_NA]
+                              + [_ESITO_VOCE[v["stato"]] for v in proprie])
+        domini.append({"chiave": chiave, "titolo": titolo, "icona": icona, "vai": vai, "ancora": ancora,
+                       "esito": esito_dom, "n": len(proprie)})
+    return {"esito": esito, "etichetta": etichetta, "sintesi": " · ".join(parti),
+            "voci": voci, "domini": domini, "conteggi": n}

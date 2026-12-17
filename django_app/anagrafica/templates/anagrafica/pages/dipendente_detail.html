@@ -315,36 +315,52 @@
     </div>
   </div>
 
-  <!-- MANSIONI DI RISCHIO + STATO OPERATIVO + TIMELINE SICUREZZA (prompt 04) -->
-  <div class="dp-card" data-tab="riepilogo">
+  <!-- IDONEITÀ E SCADENZE (16/12/2026): stato operativo, conformità e scadenze in un riquadro solo.
+       Giudizio unico + elenco «Da fare» senza doppioni + bollini per dominio; mansioni di rischio,
+       profilo di rischio, aggiunte/esclusioni e timeline nella sezione richiudibile in fondo. -->
+  <div class="dp-card" data-tab="riepilogo" id="conformita">
     <div class="dp-card-head">
-      <div class="dp-card-title">🛡 Mansioni di rischio e stato operativo</div>
+      <div class="dp-card-title">✅ Idoneità e scadenze</div>
+      <a class="dp-btn dp-btn-ghost dp-btn-sm" href="{% url 'anagrafica:dipendente_libretto_sanitario' legacy_id %}" target="_blank" rel="noopener" title="Libretto sanitario aziendale: tutti i requisiti della mansione con origine, scadenza e stato (stampabile)">🩺 Libretto sanitario</a>
     </div>
     <div class="dp-card-body">
-      <div hx-get="{% url 'anagrafica:dipendente_sicurezza_panel' legacy_id %}"
+      <div hx-get="{% url 'anagrafica:dipendente_sicurezza_panel' legacy_id %}?parte=stato" hx-trigger="load" hx-swap="innerHTML"></div>
+      <div hx-get="{% url 'anagrafica:dipendente_conformita_panel' legacy_id %}?parte=sintesi"
            hx-trigger="load"
            hx-swap="innerHTML">
         <span style="font-size:13px;color:#94a3b8;">Caricamento…</span>
       </div>
+      {% include "scadenzario/components/riquadro.html" with fonti="hr" %}
+      <details class="dp-mr" id="mansione-rischio">
+        <summary>🛡 Mansione di rischio e profilo{% if dip.mansione %} <span class="dp-mr-sub">· {{ dip.mansione }}</span>{% endif %}<span class="dp-mr-sub"> — aggiunte ed esclusioni, profilo di rischio, timeline</span></summary>
+        <div hx-get="{% url 'anagrafica:dipendente_sicurezza_panel' legacy_id %}?parte=mansioni" hx-trigger="toggle once from:#mansione-rischio" hx-swap="innerHTML">
+          <span style="font-size:13px;color:#94a3b8;">Caricamento…</span>
+        </div>
+        <div hx-get="{% url 'anagrafica:dipendente_conformita_panel' legacy_id %}?parte=profilo" hx-trigger="toggle once from:#mansione-rischio" hx-swap="innerHTML"></div>
+      </details>
     </div>
   </div>
-
-  <div data-tab="riepilogo">{% include "scadenzario/components/riquadro.html" with fonti="hr" %}</div>
-
-  <!-- CONFORMITÀ (semaforo idoneità alla mansione) -->
-  <div class="dp-card" data-tab="riepilogo" id="conformita">
-    <div class="dp-card-head">
-      <div class="dp-card-title">✅ Conformità alla mansione</div>
-      <a class="dp-btn dp-btn-ghost dp-btn-sm" href="{% url 'anagrafica:dipendente_libretto_sanitario' legacy_id %}" target="_blank" rel="noopener" title="Libretto sanitario aziendale: tutti i requisiti della mansione con origine, scadenza e stato (stampabile)">🩺 Libretto sanitario</a>
-    </div>
-    <div class="dp-card-body">
-      <div hx-get="{% url 'anagrafica:dipendente_conformita_panel' legacy_id %}"
-           hx-trigger="load"
-           hx-swap="innerHTML">
-        <span style="font-size:13px;color:#94a3b8;">Caricamento conformità…</span>
-      </div>
-    </div>
-  </div>
+  <style>
+    .dp-mr { margin-top:12px; border-top:1px solid #eef2f7; padding-top:10px; }
+    .dp-mr > summary { cursor:pointer; font-weight:700; font-size:13px; color:#334155; }
+    .dp-mr-sub { font-weight:500; color:#64748b; }
+    .dp-mr[open] > summary { margin-bottom:8px; }
+    body.theme-dark .dp-mr { border-color:var(--border); }
+    body.theme-dark .dp-mr > summary { color:var(--text); }
+    body.theme-dark .dp-mr-sub { color:var(--text-light); }
+  </style>
+  <script>
+  (function () {
+    // La sezione resta aperta dopo «Registra», «Revoca» e simili (ricarica della pagina).
+    var d = document.getElementById("mansione-rischio"), k = "dp-mansione-rischio-aperta";
+    if (!d) return;
+    d.addEventListener("toggle", function () { try { sessionStorage.setItem(k, d.open ? "1" : "0"); } catch (e) {} });
+    // Dopo «load»: htmx ha gia' agganciato il caricamento al «toggle».
+    window.addEventListener("load", function () {
+      try { if (sessionStorage.getItem(k) === "1") d.open = true; } catch (e) {}
+    });
+  })();
+  </script>
 
   <!-- ANAGRAFICA AZIENDALE (spostata nella tab Anagrafica) -->
   {% if is_admin %}
