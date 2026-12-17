@@ -774,6 +774,17 @@ def _v_5_11(dal, al):
     return _esito(OK, "Nessun dispositivo assegnato a chi ha lasciato l'azienda.", numeri, ev)
 
 
+def cifratura_watchguard():
+    """% dei PC con agente WatchGuard cifrati, fra quelli per cui WatchGuard dà uno stato (attributo «encryption»
+    di /devices: serve il modulo Full Encryption); None se nessuno ne ha uno."""
+    from security.models import WatchGuardDispositivo
+
+    stati = [d.cifrato for d in WatchGuardDispositivo.objects.filter(gestito=True, presente=True, cifratura__isnull=False)
+             .only("cifratura")]
+    valutati = [x for x in stati if x is not None]
+    return _pct(sum(1 for x in valutati if x), len(valutati)) if valutati else None
+
+
 def _v_8_1(dal, al):
     """Dispositivi degli utenti: dotazione minima (cifratura, chiave, LAPS, Windows aggiornato) e smarriti/rubati."""
     ev = [_evidenza("Dotazione minima", "security:pc_ciclo_vita")]
@@ -787,6 +798,11 @@ def _v_8_1(dal, al):
     frase = f"Dotazione minima completa sul {pct}% dei {k['dispositivi']} dispositivi"
     if k["cifrati_pct"] is not None:
         frase += f"; cifrati {k['cifrati_pct']}%"
+    wg_cifrati = cifratura_watchguard()
+    if wg_cifrati is not None:
+        # Solo informativo (8.24 Uso della crittografia): con WatchGuard Full Encryption lo stato arriva anche da lì.
+        numeri["cifrati_watchguard_pct"] = wg_cifrati
+        frase += f"; cifrati secondo WatchGuard {wg_cifrati}%"
     if k["smarriti_rubati_aperti"]:
         frase += f"; {k['smarriti_rubati_aperti']} smarriti o rubati da chiudere"
     if pct < 80 or (k["cifrati_pct"] is not None and k["cifrati_pct"] < 90):

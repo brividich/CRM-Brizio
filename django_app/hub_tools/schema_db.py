@@ -78,7 +78,7 @@ APP_INFO: dict[str, tuple[str, str, str]] = {
                  "del rischio ISO 27001 8.8 in security_securityaccettazionerischio), incidenti, backup; ISO 27001: riesame "
                  "degli incidenti e azioni correttive (security_securityincidentreview, security_securitycorrectiveaction), catena di custodia "
                  "delle evidenze (security_securityevidencecustody), prove di ripristino dei backup (security_backuprestoretest), "
-                 "pacchetti mensili di evidenze (security_securitypacchettoiso, PDF nello storage privato); aggiornamenti KB installati letti da WatchGuard (security_watchguardaggiornamento) e fotografia notturna dell'indice di postura dei PC (security_posturagiorno); "
+                 "pacchetti mensili di evidenze (security_securitypacchettoiso, PDF nello storage privato); aggiornamenti KB installati letti da WatchGuard (security_watchguardaggiornamento), rilevamenti per PC e licenze dall'API WatchGuard (security_watchguardrilevamento, security_watchguardlicenza) e fotografia notturna dell'indice di postura dei PC (security_posturagiorno); "
                  "account e UPN collegati ai ticket per le segnalazioni della scheda persona (security_soggettoticket) e singoli accessi a "
                  "Microsoft 365 letti da Graph signIns (security_accessom365: dati personali minimi, app, Paese, città, IP, esito, tenuti 30 giorni, "
                  "visibili solo con «Consultare il registro accessi»)"),
@@ -343,10 +343,10 @@ CONNESSIONI_ESTERNE: list[dict] = [
     },
     {
         "nome": "WatchGuard Cloud (API Endpoint Security)",
-        "cosa": "Lettura dei PC con agente (protezione, ultima connessione, MAC), dei dispositivi in rete senza agente, del software installato e delle patch mancanti con l'esito dei task di installazione. Sola lettura.",
-        "chi": "Security Center → Dispositivi › Patch e protezione, Patch installate, Tempi delle patch; inventario software (fonte WatchGuard), pannello CVE, riga «Visto da» e riquadro «Patch» della scheda asset. Tabelle security_watchguarddispositivo, security_watchguardpatch, security_watchguardpatchgiorno (fotografia giornaliera delle patch mancanti), security_watchguardtask e security_watchguardtaskesito (storico dei task di installazione della console, pagina Installazioni da console).",
-        "config": "SOC › Impostazioni › «Credenziali API WatchGuard» (URL API della regione, ID account, Access ID, password, API Key da Managed Access; cifrate nel database) e interruttori «WatchGuard Endpoint Security (API)».",
-        "controllo": "«Prova la connessione» nelle Impostazioni o manage.py soc_api_sync --prova; esito del task watchguard_api_sync.",
+        "cosa": "Lettura dei PC con agente (protezione, ultima connessione, MAC, cifratura, seriale del BIOS, rischio), dei dispositivi in rete senza agente, delle licenze, del software installato, delle patch mancanti con l'esito dei task di installazione e, ogni 30 minuti, dei rilevamenti per PC delle ultime 24 ore (/securityevents). Sola lettura; gestisce il limite di 200.000 chiamate al giorno (429).",
+        "chi": "Security Center → Dispositivi › Patch e protezione, Patch installate, Tempi delle patch; inventario software (fonte WatchGuard), pannello CVE, riga «Visto da» e riquadro «Patch» della scheda asset; scheda PC › Protezione (rilevamenti, cifratura, rischio). Tabelle security_watchguarddispositivo, security_watchguardpatch, security_watchguardpatchgiorno (fotografia giornaliera delle patch mancanti), security_watchguardtask e security_watchguardtaskesito (storico dei task di installazione della console, pagina Installazioni da console), security_watchguardrilevamento (rilevamenti per PC, uno per evento) e security_watchguardlicenza (licenze con scadenza).",
+        "config": "SOC › Impostazioni › «Credenziali API WatchGuard» (URL API della regione, ID account, Access ID, password, API Key da Managed Access; cifrate nel database) e interruttori «WatchGuard Endpoint Security (API)» (rilevamenti spenti di serie; seriale del BIOS, rischio e licenze accesi ma girano solo con un'altra lettura WatchGuard accesa).",
+        "controllo": "«Prova la connessione» nelle Impostazioni o manage.py soc_api_sync --prova; esito dei task watchguard_api_sync e watchguard_eventi_sync in Letture automatiche.",
     },
     {
         "nome": "Posta in uscita (SMTP)",

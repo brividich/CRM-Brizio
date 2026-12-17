@@ -260,18 +260,29 @@ GUIDA = {
                 ("p", "Dispositivi › «Patch installate»: lo storico delle patch chiuse, con PC, CVE corrette e motivo "
                       "(«Installata» se lo dice un task WatchGuard, «Non più segnalata da WatchGuard», «PC non più in WatchGuard»). "
                       "Filtri per periodo, motivo e testo; «Scarica CSV» esporta tutte le righe del filtro."),
+                ("p", "Con «Leggi i rilevamenti per PC» acceso (Impostazioni › «WatchGuard Endpoint Security (API)», spento di serie) "
+                      "ogni 30 minuti arrivano dall'API i rilevamenti delle ultime 24 ore: un alert per tipo e PC (malware, exploit e "
+                      "indicatori di attacco alti, phishing, URL malevoli, intrusioni e attacchi di rete medi, PUP bassi; connessioni e "
+                      "dispositivi bloccati solo conteggi) e la mail «Threats detected» non fa più doppioni. Nella scheda PC › "
+                      "Protezione: «Rilevamenti degli ultimi 30 giorni», «Cifratura (WatchGuard)», «Rischio WatchGuard» e «Seriale "
+                      "BIOS». In Patch e protezione la riga «Licenze …» con usate, libere e scadenza; alert a 60 e 30 giorni."),
                 ("p", "Dispositivi › «Installazioni da console»: lo storico dei task di installazione patch lanciati dalla console "
                       "WatchGuard, con PC, riuscite, errori e in attesa; aprendo un task, l'esito per PC. Si legge ogni ora dalle 07:40 "
                       "alle 19:40 (lun-ven) con l'interruttore «Patch»; i task restano nel SOC anche se cancellati dalla console. "
                       "Quando un task finisce si rileggono subito patch e software: le CVE si ricalcolano e gli alert si chiudono "
                       "con le solite prove. Aprendo il task, per ogni PC le CVE della patch: Corretta, Ancora vulnerabile, Da "
-                      "verificare, Non nel calcolo del SOC."),
+                      "verificare, Non nel calcolo del SOC. In alto il riquadro «Errori di installazione · ultimi 30 giorni», "
+                      "«Per PC» o «Per patch» (errore di download, di installazione, di disinstallazione, di download manuale; conta "
+                      "l'ultimo esito di ogni PC e patch per task) con «Ancora mancante»; la colonna «Programmato il» è la data di "
+                      "pubblicazione del task in WatchGuard."),
                 ("p", "Dispositivi › «Tempi delle patch»: ogni patch mancante ha un termine da «pubblicata il» secondo la classe "
                       "(corregge una CVE sfruttata 7 giorni, critica 14, importante 30, moderata e altre 90; si cambiano in Impostazioni › "
                       "«Patch: tempi di installazione»). La pagina mostra il tempo medio di installazione e quante entro il termine per "
                       "classe, l'andamento settimanale di installate e mancanti, e le patch ferme (oltre il termine o con l'installazione "
                       "fallita) con CSV. Con l'interruttore acceso (spento di default) ogni patch oltre il termine apre un alert che si chiude "
-                      "da solo. Gli stessi numeri sono nel report periodico, nel controllo ISO 8.8 e nel riquadro «Patch» della scheda asset."),
+                      "da solo. Gli stessi numeri sono nel report periodico, nel controllo ISO 8.8 e nel riquadro «Patch» della scheda asset. "
+                      "Una «pubblicata il» prima del 1990 (WatchGuard manda 1601-01-01 quando non la sa) è sconosciuta: la patch non ha "
+                      "termine e non conta oltre il termine."),
                 ("p", "Dispositivi › «Librerie del portale»: le vulnerabilità note nelle librerie Python del portale, confrontate ogni "
                       "mattina alle 06:50 con il database pubblico OSV (lo stesso di pip-audit). Per ogni libreria: versione installata, "
                       "gravità, vulnerabilità e «Aggiornare almeno a». Si chiudono da sole dopo l'aggiornamento nell'ambiente del portale "

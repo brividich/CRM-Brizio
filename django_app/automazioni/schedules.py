@@ -1008,6 +1008,16 @@ SCHEDULES: list[dict] = [
         "kwargs": {"q_options": {"timeout": 600}},
     },
     {
+        # SOC — WatchGuard Cloud (API): rilevamenti per PC delle ultime 24 ore (/securityevents), al posto della
+        # mail «Threats detected». Gira solo con «Leggi i rilevamenti per PC» acceso in /soc/impostazioni/.
+        "name": "watchguard_eventi_sync",
+        "func": "security.tasks.run_watchguard_eventi_task",
+        "schedule_type": "C",       # Schedule.CRON
+        "cron": "*/30 * * * *",     # ogni 30 minuti
+        "repeats": -1,
+        "kwargs": {"q_options": {"timeout": 300}},
+    },
+    {
         # SOC — WatchGuard Cloud (API): solo i task di installazione patch, ogni ora in orario di lavoro,
         # così l'esito di un'installazione lanciata dalla console arriva in giornata. Interruttore «Patch».
         "name": "watchguard_task_sync",

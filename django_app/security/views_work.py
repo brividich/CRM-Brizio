@@ -1241,6 +1241,8 @@ def watchguard_pc(request):
     query = urlencode({k: v for k, v in parametri.items() if v})
     filtrato = bool(q or filtri["criticita"] or filtri["kev"] or filtri["errori"] or filtri["nascondi_comprese"])
     attivi = {k: soc_settings.value(f"watchguard.api.{k}") for k in ("dispositivi", "software", "patch")}
+    from .models import WatchGuardLicenza
+
     return render(request, "security/watchguard_pc.html", {
         "configurato": wg.configurato(), "attivi": attivi,
         "ultima": max((d.letto_il for d in dispositivi), default=None),
@@ -1251,6 +1253,7 @@ def watchguard_pc(request):
                   "errori": errori_qs.count(), "kev": sum(1 for g in patch if g["kev"]),
                   "pc_kev": sum(1 for x in per_pc if x["kev"]), "gestiti": len(gestiti)},
         "ferme": dati["ferme"], "can_edit": can_manage_security_config(request.user),
+        "licenze": list(WatchGuardLicenza.objects.filter(presente=True)),
     })
 
 
@@ -1338,9 +1341,11 @@ def watchguard_task(request):
 
     evidenza = watchguard_api.evidenza_cve(scelto, esiti) if scelto is not None and esiti else None
     ultima = WatchGuardTask.objects.order_by("-letto_il").values_list("letto_il", flat=True).first()
+    vista_errori = request.GET.get("errori") or "pc"
     return render(request, "security/watchguard_task.html", {
         "tasks": tasks[:200], "conteggio": tasks.count(), "q": q, "totali": totali, "scelto": scelto, "esiti": esiti,
         "evidenza": evidenza, "ultima": ultima, "attivo": soc_settings.value("watchguard.api.patch"),
+        "errori_inst": watchguard_api.errori_installazione(q=q), "vista_errori": "patch" if vista_errori == "patch" else "pc",
     })
 
 

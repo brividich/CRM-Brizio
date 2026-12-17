@@ -98,6 +98,9 @@ TECHNICAL_EXCLUDED_MODELS: frozenset[str] = frozenset({
     "assets.spostamentorete", "assets.retegiorno",
     # 10/12/2026: storico dei nomi dei PC, riscritto dopo ogni lettura di Intune, WatchGuard e AD; è già uno storico.
     "security.nomepc",
+    # 17/12/2026: letture dell'API WatchGuard Cloud, scritte dai giri pianificati, nessuna persona dietro.
+    "security.watchguardrilevamento",     # rilevamenti per PC (securityevents), ognuno è anche un evento del SOC
+    "security.watchguardlicenza",         # licenze dell'account, rilette a ogni giro
 })
 
 EXCLUDED_MODELS: frozenset[str] = _LEGACY_EXCLUDED_MODELS | TECHNICAL_EXCLUDED_MODELS
@@ -210,7 +213,8 @@ IGNORED_FIELDS: dict[str, frozenset[str]] = {
     "anagrafica.trainingscanintakeconfig": frozenset({"ultima_esecuzione"}),
     "anagrafica.refertointakeconfig": frozenset({"ultima_esecuzione"}),
     "security.watchguardpatch": frozenset({"vista_il"}),
-    "security.watchguarddispositivo": frozenset({"letto_il", "ultima_connessione"}),
+    "security.watchguarddispositivo": frozenset({"letto_il", "ultima_connessione", "hardware_letto_il", "rischio_letto_il",
+                                                 "rischi"}),
     "security.securitymailboxsource": frozenset({"last_run_at"}),
     "contatori.macchina": frozenset({"snmp_ultimo_controllo", "dati_stampante_il", "dati_stampante"}),
     # v6: riepilogo del P/N ricalcolato dal giro dei report CMM e dalla sincronizzazione del catalogo

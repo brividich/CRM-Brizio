@@ -95,18 +95,28 @@ def _giorno_locale(valore: datetime) -> date:
     return timezone.localtime(valore).date()
 
 
+DATA_MINIMA = date(1990, 1, 1)
+
+
+def rilascio(p: WatchGuardPatch) -> date | None:
+    """«Pubblicata il» attendibile: prima del 1990 è lo «zero» di Windows (1601-01-01), cioè data sconosciuta."""
+    return p.rilasciata_il if p.rilasciata_il and p.rilasciata_il >= DATA_MINIMA else None
+
+
 def scadenza(p: WatchGuardPatch, cls: str, termini: dict) -> date | None:
     """Termine di installazione: «pubblicata il» + i giorni della classe; ``None`` senza data di pubblicazione."""
-    if not p.rilasciata_il:
+    pubblicata = rilascio(p)
+    if not pubblicata:
         return None
-    return p.rilasciata_il + timedelta(days=termini[cls])
+    return pubblicata + timedelta(days=termini[cls])
 
 
 def giorni_installazione(p: WatchGuardPatch) -> int | None:
     """Giorni da «pubblicata il» a «chiusa il» (mai negativi); ``None`` se manca una delle due date."""
-    if not (p.rilasciata_il and p.chiusa_il):
+    pubblicata = rilascio(p)
+    if not (pubblicata and p.chiusa_il):
         return None
-    return max((_giorno(p.chiusa_il) - p.rilasciata_il).days, 0)
+    return max((_giorno(p.chiusa_il) - pubblicata).days, 0)
 
 
 def stato(p: WatchGuardPatch, kev: set, termini: dict, oggi: date) -> dict:

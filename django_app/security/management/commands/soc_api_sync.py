@@ -61,7 +61,9 @@ class Command(BaseCommand):
         if not wg.configurato():
             self.stdout.write(self.style.WARNING("WatchGuard: credenziali API non configurate."))
             return
-        for nome, passo in (("PC", wg.sincronizza_dispositivi), ("software", wg.sincronizza_software),
+        for nome, passo in (("PC", wg.sincronizza_dispositivi), ("seriale del BIOS", wg.sincronizza_hardware),
+                            ("rischio", wg.sincronizza_rischio), ("licenze", wg.sincronizza_licenze),
+                            ("software", wg.sincronizza_software),
                             ("patch", wg.sincronizza_patch), ("task", wg.sincronizza_task),
                             ("sostituzioni KB Microsoft", patch_kb.sincronizza_msrc)):
             try:

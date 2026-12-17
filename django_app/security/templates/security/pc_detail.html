@@ -233,6 +233,11 @@
           <div class="is-{% if wg.isolato %}critical{% else %}success{% endif %}"><span>Isolamento</span><strong>{% if wg.isolato %}Isolato{% else %}In rete{% endif %}</strong></div>
           <div class="is-{% if pc.wg_vecchio %}warning{% else %}success{% endif %}"><span>Ultima connessione</span><strong>{{ wg.ultima_connessione|date:"d/m H:i"|default:"—" }}</strong></div>
           <div class="is-muted"><span>Agente</span><strong class="pcs-mono">{{ wg.agente|default:"—" }}</strong></div>
+          {% if wg.gestito %}
+          <div class="is-{% if wg.cifrato %}success{% elif wg.cifrato is False %}critical{% else %}muted{% endif %}"><span>Cifratura (WatchGuard)</span><strong>{{ wg.cifratura_label }}</strong></div>
+          {% if wg.rischio_letto_il %}<div class="is-{% if wg.rischio == 40 %}critical{% elif wg.rischio == 30 %}warning{% elif wg.rischio == 20 %}warning{% else %}success{% endif %}"><span>Rischio WatchGuard</span><strong>{{ wg.rischio_label|default:"—" }}</strong></div>{% endif %}
+          {% if wg.seriale_bios %}<div class="is-muted"><span>Seriale BIOS</span><strong class="pcs-mono">{{ wg.seriale_bios }}</strong></div>{% endif %}
+          {% endif %}
         </div>
         {% if not wg.gestito %}<p class="pcs-note">Visto in rete dalla sonda {{ wg.sonda|default:"WatchGuard" }}{% if wg.produttore_scheda %} (scheda {{ wg.produttore_scheda }}){% endif %}: installa l'agente per proteggerlo.</p>{% endif %}
       {% else %}<p class="pcs-empty">WatchGuard non conosce questo dispositivo: nessun agente installato.</p>{% endif %}
@@ -249,6 +254,24 @@
       {% else %}<p class="pcs-empty">Il dispositivo non è registrato in Intune.</p>{% endif %}
     </div>
   </div>
+  {% if pc.wg_rilevamenti %}
+  <div class="pcs-card" id="pcs-wg-rilevamenti">
+    <div class="pcs-card-head"><div><span class="pcs-card-kicker">WatchGuard Endpoint Security · API</span><h2>Rilevamenti degli ultimi 30 giorni</h2></div><span class="pcs-chip is-warning">{{ pc.wg_rilevamenti|length }}</span></div>
+    <table class="pcs-table" data-table-enhanced="0">
+      <thead><tr><th>Quando</th><th>Tipo</th><th>Minaccia o regola</th><th>Cosa ha fatto la protezione</th></tr></thead>
+      <tbody>
+      {% for r in pc.wg_rilevamenti %}
+        <tr>
+          <td class="pcs-mono">{{ r.quando|date:"d/m/Y H:i"|default:"—" }}</td>
+          <td>{{ r.tipo_label }}</td>
+          <td>{{ r.nome|default:"—" }}{% if r.percorso %}<br><small class="pcs-mono">{{ r.percorso|truncatechars:80 }}</small>{% endif %}</td>
+          <td>{{ r.azione_label|default:"—" }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
   <div class="pcs-card">
     <div class="pcs-card-head"><div><span class="pcs-card-kicker">Rilevamenti</span><h2>Minacce e segnalazioni endpoint</h2></div></div>
     <ul class="pcs-list">

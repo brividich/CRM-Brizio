@@ -274,7 +274,7 @@ class TaskPatchTests(TestCase):
         with mock.patch.object(watchguard_api, "get", side_effect=finto_get):
             self.assertEqual(watchguard_api.sincronizza_task(),
                              {"task": 1, "letti": 1, "invariati": 0, "esiti": 1, "oltre_limite": 0,
-                              "errori": [], "in_errore": 0})
+                              "errori": [], "in_errore": 0, "date_completate": 0})
         self.assertEqual(WatchGuardPatch.objects.get().esito_label, "Errore di installazione")
         task = WatchGuardTask.objects.get(task_id="t1")
         self.assertEqual((task.pc, task.errori, task.riuscite, task.in_attesa, task.completo), (1, 1, 0, 0, True))  # esecuzione di ieri: oltre 24 h, non si rilegge

@@ -25,6 +25,54 @@
   </form>
 </section>
 
+{% if errori_inst.totale %}
+<section class="sec-panel" style="margin-top: 12px;" id="errori-installazione">
+  <div class="sec-section-head"><h2>Errori di installazione · ultimi {{ errori_inst.giorni }} giorni</h2>
+    <span class="sec-muted sec-small">{{ errori_inst.totale }} su {{ errori_inst.esiti_totali }} esiti (l'ultimo di ogni PC e patch per task)</span>
+  </div>
+  <div class="sec-fact-grid">
+    {% for label, n in errori_inst.per_esito %}<div class="sec-fact"><span>{{ label }}</span><strong>{{ n }}</strong></div>{% endfor %}
+  </div>
+  <p class="sec-small" style="margin-top: 8px;">
+    <a class="sec-button{% if vista_errori == 'pc' %} sec-button-primary{% endif %}" href="?errori=pc&amp;q={{ q|urlencode }}#errori-installazione">Per PC</a>
+    <a class="sec-button{% if vista_errori == 'patch' %} sec-button-primary{% endif %}" href="?errori=patch&amp;q={{ q|urlencode }}#errori-installazione">Per patch</a>
+  </p>
+  <div class="sec-table-wrap">
+  {% if vista_errori == 'patch' %}
+    <table class="sec-table">
+      <thead><tr><th>Patch</th><th>PC con errore</th><th>Esiti</th><th>Ancora mancante</th></tr></thead>
+      <tbody>
+      {% for pa in errori_inst.per_patch|slice:":50" %}
+        <tr>
+          <td>{{ pa.nome }}</td>
+          <td data-sort-value="{{ pa.pc|length }}"><span class="sec-badge high">{{ pa.pc|length }}</span> <small class="sec-muted">{{ pa.pc|slice:":5"|join:", " }}{% if pa.pc|length > 5 %} e altri {{ pa.pc|length|add:"-5" }}{% endif %}</small></td>
+          <td>{% for label, n in pa.esiti %}{{ label }} ({{ n }}){% if not forloop.last %}, {% endif %}{% endfor %}</td>
+          <td>{% if pa.ancora_mancante %}su {{ pa.ancora_mancante }} PC{% else %}<span class="sec-muted">no</span>{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <table class="sec-table" data-preview-scope>
+      <thead><tr><th>PC</th><th>Errori</th><th>Patch non installate</th><th>Ancora mancanti</th><th>Ultimo errore</th></tr></thead>
+      <tbody>
+      {% for pc in errori_inst.per_pc|slice:":50" %}
+        <tr>
+          <td><a href="{% url 'security:pc_detail' %}?nome={{ pc.nome|urlencode }}" data-preview="{% url 'security:preview_pc' %}?nome={{ pc.nome|urlencode }}">{{ pc.nome }}</a></td>
+          <td data-sort-value="{{ pc.errori }}"><span class="sec-badge high">{{ pc.errori }}</span></td>
+          <td><small>{{ pc.patch|slice:":3"|join:", " }}{% if pc.patch|length > 3 %} <span class="sec-muted">e altre {{ pc.patch|length|add:"-3" }}</span>{% endif %}</small></td>
+          <td>{{ pc.ancora_mancanti }}</td>
+          <td class="sec-nowrap" data-sort-value="{{ pc.ultimo|date:'Y-m-d H:i' }}">{{ pc.ultimo|date:"d/m/Y H:i" }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  {% endif %}
+  </div>
+  <p class="sec-small sec-muted">Gli errori si risolvono dalla console WatchGuard (nuovo task o installazione a mano dal link della patch): l'API non crea task.</p>
+</section>
+{% endif %}
+
 {% if scelto %}
 <section class="sec-panel" style="margin-top: 12px;">
   <div class="sec-section-head"><h2>{{ scelto.nome|default:scelto.task_id }}</h2>
@@ -74,11 +122,12 @@
   {% if tasks %}
   <div class="sec-table-wrap">
     <table class="sec-table">
-      <thead><tr><th>Ultima esecuzione</th><th>Task</th><th>PC</th><th>Riuscite</th><th>Errori</th><th>In attesa</th><th>Verifica</th></tr></thead>
+      <thead><tr><th>Ultima esecuzione</th><th>Programmato il</th><th>Task</th><th>PC</th><th>Riuscite</th><th>Errori</th><th>In attesa</th><th>Verifica</th></tr></thead>
       <tbody>
       {% for t in tasks %}
         <tr{% if scelto and scelto.pk == t.pk %} class="is-selected"{% endif %}>
           <td class="sec-nowrap" data-sort-value="{{ t.ultimo_job_il|date:'Y-m-d H:i' }}">{{ t.ultimo_job_il|date:"d/m/Y H:i" }}</td>
+          <td class="sec-nowrap" data-sort-value="{{ t.creato_il|date:'Y-m-d H:i' }}">{{ t.creato_il|date:"d/m/Y H:i"|default:"—" }}</td>
           <td><a href="?task={{ t.pk }}&amp;q={{ q|urlencode }}">{{ t.nome|default:t.task_id }}</a></td>
           <td>{{ t.pc }}</td>
           <td>{{ t.riuscite }}</td>

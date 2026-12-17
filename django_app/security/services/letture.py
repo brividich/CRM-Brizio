@@ -85,11 +85,16 @@ LETTURE = (
             "ogni mattina alle 06:35", "security.services.persone_m365:run", requisito="graph",
             dati_url="security:persone_utenti", dati_label="Utenti"),
     Lettura("watchguard", "WatchGuard Endpoint Security", "WatchGuard",
-            "PC con lo stato della protezione, dispositivi in rete senza agente, software dei PC e patch mancanti; "
-            "se acceso, quali KB Microsoft ne sostituiscono altre (Security Update Guide).",
+            "PC con lo stato della protezione, la cifratura, il seriale del BIOS e il rischio, dispositivi in rete senza agente, "
+            "licenze, software dei PC e patch mancanti; se acceso, quali KB Microsoft ne sostituiscono altre (Security Update Guide).",
             "alle 06:10 e alle 13:10", "security.services.watchguard_api:run",
             ("watchguard.api.dispositivi", "watchguard.api.software", "watchguard.api.patch"), "watchguard",
             "security:watchguard_pc", "Patch e protezione", lunga=True),
+    Lettura("watchguard_eventi", "Rilevamenti per PC di WatchGuard", "WatchGuard",
+            "Malware, PUP, exploit, phishing, URL malevoli, intrusioni, indicatori di attacco e attacchi di rete delle ultime "
+            "24 ore, PC per PC, dall'API Endpoint Security: un alert per tipo e PC. Sostituisce la mail «Threats detected».",
+            "ogni 30 minuti", "security.services.watchguard_eventi:run", ("watchguard.api.eventi",), "watchguard",
+            "security:alerts_list", "Alert"),
     Lettura("watchguard_task", "Installazioni da console WatchGuard", "WatchGuard",
             "Task di installazione patch lanciati dalla console WatchGuard con l'esito per PC: lo storico resta nel SOC.",
             "ogni ora dalle 07:40 alle 19:40, lun-ven", "security.services.watchguard_api:run_task",
@@ -469,6 +474,9 @@ ETICHETTE = {
     # WatchGuard
     "dispositivi": "PC e protezione", "software": "Software", "patch": "Patch", "task": "Task di installazione",
     "senza_agente": "senza agente", "spariti": "non più visti", "chiuse": "chiuse", "patch_aggiornate": "esiti aggiornati",
+    "hardware": "Seriale del BIOS", "collegati_da_seriale": "collegati all'asset dal seriale", "rischio": "Rischio per PC",
+    "critici": "a rischio critico", "licenze": "Licenze", "avvisi": "avvisi di scadenza", "rinnovate": "rinnovate",
+    "date_completate": "date dei task completate", "tipi": "Tipi di rilevamento", "nuovi": "nuovi",
     # Defender / Entra
     "incidenti_letti": "incidenti letti", "eventi_incidenti": "eventi da incidenti", "salvate": "vulnerabilità",
     "account": "Account ex dipendenti", "audit": "Modifiche amministrative", "accessi": "Accessi",
