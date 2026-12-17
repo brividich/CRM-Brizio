@@ -12,8 +12,9 @@ Stesse credenziali dell'API Endpoint Security (``watchguard_api``).
   aprono un alert per PC e categoria (evento ``firebox_client_bloccato``).
 * Righe salvate in ``FireboxReportRiga`` (una per giorno, vista, filtro e voce).
 
-Incertezze (nessuna credenziale in sviluppo, campi non verificati su dati reali): il formato di ``startDate`` ed
-``endDate`` non è documentato (si manda ISO 8601 in UTC, ``2026-12-16T00:00:00Z``); la risposta ha nello schema
+Incertezze (nessuna credenziale in sviluppo, campi non verificati su dati reali): ``startDate`` ed ``endDate``
+vogliono ``AAAA-MM-GGTHH:MM:SS`` senza fuso né millisecondi (provato in prod il 17/12: ``Z``, ``+00:00``, millisecondi,
+epoch e sola data danno 400 «not valid date format»); si manda l'ora UTC; la risposta ha nello schema
 ``data.records`` e nell'esempio ``data`` come lista: si accettano entrambi; ``bytes`` e ``connections`` sono
 stringhe nello schema e numeri nell'esempio; il ``name`` dei client può essere un IP o un nome; l'API vale per i
 Firebox registrati in WatchGuard Cloud (per uno gestito localmente che manda solo i log non è garantito).
@@ -67,7 +68,7 @@ def source():
 
 
 def _iso(dt: datetime) -> str:
-    return dt.astimezone(dt_timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return dt.astimezone(dt_timezone.utc).strftime("%Y-%m-%dT%H:%M:%S")
 
 
 def periodo(giorno) -> tuple[str, str]:
