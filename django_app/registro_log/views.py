@@ -472,7 +472,7 @@ def fonti(request):
     if request.GET.get("modifica", "").isdigit():
         modifica = FonteLog.objects.filter(pk=int(request.GET["modifica"])).first()
     form_imp = ImpostazioniForm(instance=imp)
-    form_fonte = FonteForm(instance=modifica) if modifica else FonteForm(initial={"tipo": FonteLog.TIPO_WINDOWS, "ruolo": "dc"})
+    form_fonte = FonteForm(instance=modifica) if modifica else FonteForm(initial=_fonte_iniziale(request))
     prova = None
     if request.method == "POST":
         if not puo:
@@ -565,6 +565,23 @@ def fonti(request):
         "letture": _letture(), "letture_cost": _letture_costanti(),
         "sconosciuti": sorted(sconosciuti.items(), key=lambda x: -int(x[1].get("messaggi", 0)))[:20],
     })
+
+
+def _fonte_iniziale(request) -> dict:
+    """Modulo «Aggiungi una fonte» già compilato: ``?nuova=firewall`` (Firebox via syslog) o ``?nuova=syslog``,
+    con ``&ip=`` dall'elenco degli indirizzi che mandano syslog senza essere in una fonte."""
+    import ipaddress
+
+    nuova = request.GET.get("nuova", "")
+    try:
+        ip = str(ipaddress.ip_address(request.GET.get("ip", "").strip()))
+    except ValueError:
+        ip = ""
+    if nuova == "firewall":
+        return {"tipo": FonteLog.TIPO_SYSLOG, "ruolo": "firewall", "nome": "Firewall WatchGuard", "indirizzi_ip": ip}
+    if nuova == "syslog":
+        return {"tipo": FonteLog.TIPO_SYSLOG, "ruolo": "altro", "indirizzi_ip": ip}
+    return {"tipo": FonteLog.TIPO_WINDOWS, "ruolo": "dc"}
 
 
 def _letture() -> list[dict]:

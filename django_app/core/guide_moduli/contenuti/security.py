@@ -381,7 +381,7 @@ GUIDA = {
                     "in Consulta esattamente le volte contate).",
                     "«Consulta»: una casella per persona, account, PC, IP o testo; se riconosce un account, un PC o un IP apre la giornata "
                     "(ex «Persona o PC»). Sezioni Accessi, Falliti ai dispositivi, Share negate, Amministratori di dominio, Account e gruppi, "
-                    "Sistema e log, Microsoft 365, Apparati; filtri Periodo, Esito, Mostra (anche «Da guardare»), Tipo di evento, Fonte, "
+                    "Sistema e log, Firewall e VPN, Microsoft 365, Apparati; filtri Periodo, Esito, Mostra (anche «Da guardare»), Tipo di evento, Fonte, "
                     "«Anche i silenziati».",
                     "Export del risultato: Excel e CSV fino a 20.000 righe, PDF al massimo 2000; in testa i filtri.",
                     "«Report»: periodo Mese, Trimestre, Anno o Personalizzato; nove report (al massimo 5000 righe ciascuno) in PDF ed Excel con "
@@ -585,6 +585,14 @@ GUIDA = {
                     "Il raccoglitore è un servizio di Windows: deployment/scripts/install-registro-log-task.ps1 (stesso account del "
                     "qcluster). Conservazione per flusso (vedi sotto), seconda copia su cartella di rete o SharePoint. Alert nel SOC: sezione "
                     "«Registro accessi» di Avvisi e automatismi. ESXi/vCenter e iLO/iDRAC in «Server e virtualizzazione».",
+                    "Firewall WatchGuard Firebox: Fonti › «Aggiungi il firewall WatchGuard» (fonte syslog già compilata, IP del Firebox); "
+                    "nella Web UI del Firebox System › Logging › Syslog Server: IP del server del portale, porta 514, formato Syslog, "
+                    "spunte «The time stamp» e «The serial number of the device», categorie Alarm ed Event (Traffic solo se si vuole "
+                    "l'archivio del traffico, Diagnostic no), «Send a log message» nelle policy con IPS, antivirus, APT, DNSWatch e "
+                    "Botnet Detection. Il syslog di Fireware non è cifrato: solo sulla rete interna o di gestione. Le righe vanno nella "
+                    "sezione «Firewall e VPN»; alert «Firewall: …» per PC e giorno (minacce), tunnel VPN giù oltre 15 minuti, interfacce "
+                    "giù oltre 5, collegamenti, cluster e licenze (interruttori registro.alert.fw_* in Avvisi e automatismi); gli accessi "
+                    "Mobile VPN SSL entrano subito nello storico VPN, senza doppioni con il report CSV del giorno dopo.",
                     "Registro accessi come BusinessLog: fonte «Tutti i PC del dominio» (elenco da Active Directory, ogni PC "
                     "acceso letto ogni 10 minuti, pagina «PC» per stato ed esclusioni), «Cartelle sorvegliate» sul file server "
                     "(percorso | letture, scritture, eliminazioni), file copiati su chiavetta con «Controlla Archivio rimovibile». "

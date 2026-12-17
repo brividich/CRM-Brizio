@@ -346,3 +346,26 @@ class VpnInTempoRealeTests(_ConArchivio):
         from . import sezioni
 
         self.assertEqual(sezioni.filtra(EventoRegistro.objects.all(), "firewall").count(), 1)
+
+
+class FonteFirewallTests(_ConArchivio):
+    def test_aggiungi_il_firewall_con_modulo_compilato_e_istruzioni(self):
+        import json
+
+        from django.urls import reverse
+
+        from core.models import SiteConfig
+
+        from .tests_interfaccia import _utente
+
+        self.client.force_login(_utente("admin.fw", is_staff=True, is_superuser=True))
+        SiteConfig.set("registro_log.syslog_sconosciuti", json.dumps({"192.0.2.1": {"messaggi": 12}}))
+        url = reverse("security:registro_log_fonti")
+        r = self.client.get(url)
+        self.assertContains(r, "?nuova=firewall&amp;ip=192.0.2.1#nuova")
+        r = self.client.get(url, {"nuova": "firewall", "ip": "192.0.2.1"})
+        iniziale = r.context["form_fonte"].initial
+        self.assertEqual((iniziale["tipo"], iniziale["ruolo"], iniziale["indirizzi_ip"]), ("syslog", "firewall", "192.0.2.1"))
+        self.assertContains(r, "System › Logging › Syslog Server")
+        self.assertContains(r, "non è cifrato")
+        self.assertEqual(self.client.get(url, {"nuova": "firewall", "ip": "non-un-ip"}).context["form_fonte"].initial["indirizzi_ip"], "")
