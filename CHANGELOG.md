@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Menu del portale: «Proponi scorciatoie» e istantanee del menu
+- Pulsante «Proponi scorciatoie»: riempie le scorciatoie «Dentro <voce>» delle voci che non ne hanno (Assenze, DPI, SOC, RENTRI, Asset…), con i nomi dei menu dei moduli; le voci già compilate restano. Proposte per pagina di arrivo in `admin_portale/scorciatoie_proposte.py`.
+- Riquadro «Istantanee del menu»: salva una foto con nota, elenco delle ultime 15, «Ripristina» con foto automatica di prima. Foto automatica anche prima di «Proponi scorciatoie».
+- Ripristino sicuro (`core/navigation_registry.py`): prima cancellava e ricreava tutte le voci perdendo categorie e scelte personali; ora aggiorna le voci per codice, ripristina le categorie e toglie dal menu (senza cancellarle) quelle nate dopo. Le foto ora includono categorie e categoria di ogni voce.
+- File: `admin_portale/views/menu_portale.py`, `admin_portale/urls.py`, `admin_portale/scorciatoie_proposte.py`, `admin_portale/templates/admin_portale/pages/menu_portale.html`, `core/static/core/css/menu_portale.css`, `core/navigation_registry.py`, guida `core/guide_moduli/contenuti/amministrazione.py`, `docs/moduli/admin_portale.md`, test `admin_portale/tests_menu_istantanee.py`.
+
 ### Barra in alto: la colonna «Dentro <voce>» cambia con la voce sotto il mouse
 - Nelle tendine la colonna grigia di destra non è più fissa su Anagrafica: passando su «Assenze», «Refresh procedure» ecc. mostra le loro scorciatoie (quelle scelte in «Menu del portale»); una voce senza scorciatoie mostra «Apri <voce>». All'apertura si vede quella della pagina in cui sei, altrimenti la prima che ne ha. Più voci con scorciatoie = sempre una sola colonna in più, non una per voce.
 - File: `core/topbar_extra.py` (`_colonne_dentro`: codice + `aperto`, `cols_totali` +1), `core/templates/core/components/topnav.html`, `_topnav_dropdown_item.html` (`data-dentro-voce`), `core/static/core/js/topnav.js` (`mostraDentro`, frecce che saltano i pannelli nascosti, «Altro» senza segnaposto), `core/static/core/css/theme.css`, `core/templates/core/base.html` (versione css), anteprima in `core/static/core/js/menu_portale.js` + `menu_portale.css`, guida `core/guide_moduli/contenuti/amministrazione.py`, `docs/moduli/core.md`, test `core/tests_topbar_extra.py`.

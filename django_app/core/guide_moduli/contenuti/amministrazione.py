@@ -94,6 +94,14 @@ GUIDA = {
                                                "la colonna è una sola e cambia con la voce su cui passi col mouse (all'apertura mostra quella della pagina in cui sei, "
                                                "altrimenti la prima che ne ha); una voce senza scorciatoie mostra solo «Apri <voce>». Ognuno vede solo quelle che può aprire, "
                                                "solo pagine del portale, niente indirizzi esterni."),
+                    ("Proponi scorciatoie", "pulsante in alto: riempie le scorciatoie «Dentro …» delle voci che non ne hanno ancora "
+                                            "(es. DPI → Il mio storico, Gestione richieste, Banco consegne, Magazzino, Report), con i nomi dei menu dei moduli. "
+                                            "Le voci già compilate restano come sono; prima si salva da solo un'istantanea «Prima di «Proponi scorciatoie»». "
+                                            "Poi le correggi nella scheda di ogni voce."),
+                    ("Istantanee del menu", "riquadro sotto il titolo: «Salva istantanea» (con una nota) fa una foto di barra, tendine, categorie, "
+                                            "scorciatoie e ruoli; l'elenco mostra le ultime 15. «Ripristina» riporta il menu com'era: prima salva da solo "
+                                            "una foto di com'è adesso, quindi si torna sempre indietro. Le voci nate dopo la foto non si cancellano, si tolgono "
+                                            "dal menu; le scelte personali sul menu restano."),
                     ("Da completare", "pallino vuoto a sinistra e riquadro tratteggiato nella scheda: la voce sta in una tendina ma le manca l'icona o la descrizione."),
                     ("Link esterni", "una voce che porta a un sito esterno (https://…) senza permesso la vedono tutti. Per limitarla, nella sua scheda "
                                      "«Chi vede il link esterno» scegli un permesso: la vede chi ha quel permesso in «Ruoli e permessi» "

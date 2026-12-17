@@ -16,6 +16,7 @@ from core.acl_v2 import (
 from core.legacy_cache import normalize_legacy_path
 from core.module_registry import navigation_code_label_map
 from core.models import (
+    ModuleCategory,
     NavigationItem,
     NavigationRoleAccess,
     NavigationSnapshot,
@@ -640,7 +641,7 @@ def get_topbar_nodes(
 
 def export_navigation_state() -> dict:
     items_payload = []
-    for item in NavigationItem.objects.all().order_by("section", "order", "id"):
+    for item in NavigationItem.objects.select_related("category").order_by("section", "order", "id"):
         items_payload.append(
             {
                 "code": item.code,
@@ -659,8 +660,13 @@ def export_navigation_state() -> dict:
                 "active_patterns": item.active_patterns or "",
                 "description": item.description,
                 "scorciatoie": list(item.scorciatoie or []),
+                "category_key": item.category.key if item.category_id else "",
             }
         )
+    categories_payload = [
+        {"key": c.key, "label": c.label, "icon": c.icon or "", "topbar_color": c.topbar_color, "order": c.order}
+        for c in ModuleCategory.objects.all().order_by("order", "key")
+    ]
     access_payload = []
     for acc in NavigationRoleAccess.objects.select_related("item").all().order_by("item__code", "legacy_role_id"):
         access_payload.append(
@@ -670,7 +676,7 @@ def export_navigation_state() -> dict:
                 "can_view": bool(acc.can_view),
             }
         )
-    return {"items": items_payload, "role_access": access_payload}
+    return {"items": items_payload, "role_access": access_payload, "categories": categories_payload}
 
 
 def publish_navigation_snapshot(*, created_by=None, note: str = "") -> NavigationSnapshot:
@@ -744,15 +750,36 @@ def get_admin_subnav_nodes(current_view_name: str) -> list[NavigationNode]:
     return nodes
 
 
-def restore_navigation_snapshot(snapshot: NavigationSnapshot) -> None:
+def restore_navigation_snapshot(snapshot: NavigationSnapshot) -> dict:
+    """Riporta il menu com'era nello snapshot, aggiornando le voci al loro posto.
+
+    Le voci si ritrovano per codice: restano gli stessi record, quindi le scelte
+    personali (``UserNavigationOverride``) non si perdono. Le voci nate dopo lo
+    snapshot non si cancellano: si tolgono dal menu (``is_visible=False``).
+    Categorie: si ripristinano per chiave; quelle nate dopo restano (vuote).
+    Snapshot vecchi senza categorie: la categoria delle voci resta quella di oggi.
+    """
     payload = snapshot.payload if isinstance(snapshot.payload, dict) else {}
     items_payload = payload.get("items") if isinstance(payload.get("items"), list) else []
     access_payload = payload.get("role_access") if isinstance(payload.get("role_access"), list) else []
+    categories_payload = payload.get("categories") if isinstance(payload.get("categories"), list) else None
 
+    esito = {"aggiornate": 0, "ricreate": 0, "nascoste": 0}
     with transaction.atomic():
-        NavigationRoleAccess.objects.all().delete()
-        NavigationItem.objects.all().delete()
+        cat_map: dict[str, ModuleCategory] = {c.key: c for c in ModuleCategory.objects.all()}
+        for row in categories_payload or []:
+            key = str((row or {}).get("key") or "").strip() if isinstance(row, dict) else ""
+            if not key:
+                continue
+            cat = cat_map.get(key) or ModuleCategory(key=key)
+            cat.label = str(row.get("label") or key)[:80]
+            cat.icon = str(row.get("icon") or "")[:500]
+            cat.topbar_color = str(row.get("topbar_color") or cat.topbar_color or "#1e3a5f")[:20]
+            cat.order = _safe_int(row.get("order"), 100)
+            cat.save()
+            cat_map[key] = cat
 
+        esistenti = {i.code: i for i in NavigationItem.objects.all()}
         item_map: dict[str, NavigationItem] = {}
         for row in items_payload:
             if not isinstance(row, dict):
@@ -760,26 +787,39 @@ def restore_navigation_snapshot(snapshot: NavigationSnapshot) -> None:
             code = str(row.get("code") or "").strip()
             if not code:
                 continue
-            item = NavigationItem.objects.create(
-                code=code,
-                label=str(row.get("label") or code),
-                section=str(row.get("section") or "topbar"),
-                parent_code=str(row.get("parent_code") or "").strip(),
-                route_name=str(row.get("route_name") or "").strip(),
-                url_path=str(row.get("url_path") or "").strip(),
-                required_permission_code=normalize_permission_code(str(row.get("required_permission_code") or "")),
-                order=_safe_int(row.get("order"), 100),
-                is_visible=bool(row.get("is_visible", True)),
-                is_enabled=bool(row.get("is_enabled", True)),
-                open_in_new_tab=bool(row.get("open_in_new_tab", False)),
-                icon=str(row.get("icon") or "").strip(),
-                group=str(row.get("group") or "").strip(),
-                active_patterns=str(row.get("active_patterns") or "").strip(),
-                description=str(row.get("description") or "").strip(),
-                scorciatoie=row.get("scorciatoie") if isinstance(row.get("scorciatoie"), list) else [],
-            )
+            item = esistenti.get(code)
+            if item is None:
+                item = NavigationItem(code=code)
+                esito["ricreate"] += 1
+            else:
+                esito["aggiornate"] += 1
+            item.label = str(row.get("label") or code)
+            item.section = str(row.get("section") or "topbar")
+            item.parent_code = str(row.get("parent_code") or "").strip()
+            item.route_name = str(row.get("route_name") or "").strip()
+            item.url_path = str(row.get("url_path") or "").strip()
+            item.required_permission_code = normalize_permission_code(str(row.get("required_permission_code") or ""))
+            item.order = _safe_int(row.get("order"), 100)
+            item.is_visible = bool(row.get("is_visible", True))
+            item.is_enabled = bool(row.get("is_enabled", True))
+            item.open_in_new_tab = bool(row.get("open_in_new_tab", False))
+            item.icon = str(row.get("icon") or "").strip()
+            item.group = str(row.get("group") or "").strip()
+            item.active_patterns = str(row.get("active_patterns") or "").strip()
+            item.description = str(row.get("description") or "").strip()
+            item.scorciatoie = row.get("scorciatoie") if isinstance(row.get("scorciatoie"), list) else []
+            if categories_payload is not None:
+                item.category = cat_map.get(str(row.get("category_key") or "").strip())
+            item.save()
             item_map[code] = item
 
+        for code, item in esistenti.items():
+            if code not in item_map and item.is_visible:
+                item.is_visible = False
+                item.save(update_fields=["is_visible", "updated_at"])
+                esito["nascoste"] += 1
+
+        NavigationRoleAccess.objects.filter(item__in=list(item_map.values())).delete()
         for row in access_payload:
             if not isinstance(row, dict):
                 continue
@@ -792,9 +832,10 @@ def restore_navigation_snapshot(snapshot: NavigationSnapshot) -> None:
                 legacy_role_id = int(role_id)
             except Exception:
                 continue
-            NavigationRoleAccess.objects.create(
+            NavigationRoleAccess.objects.get_or_create(
                 item=item,
                 legacy_role_id=legacy_role_id,
-                can_view=bool(row.get("can_view", True)),
+                defaults={"can_view": bool(row.get("can_view", True))},
             )
         transaction.on_commit(bump_navigation_registry_version)
+    return esito

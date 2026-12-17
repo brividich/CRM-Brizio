@@ -4,7 +4,7 @@
 {% block title %}Menu del portale | Admin Portale{% endblock %}
 
 {% block extra_head %}
-<link rel="stylesheet" href="{% static 'core/css/menu_portale.css' %}?v=20261217">
+<link rel="stylesheet" href="{% static 'core/css/menu_portale.css' %}?v=20261217c">
 {% endblock %}
 
 {% block content %}
@@ -31,6 +31,12 @@
     <div class="mp-head-actions">
       <a class="mp-link" href="{% url 'guida_modulo' 'amministrazione' %}#menu-portale">? Guida</a>
       <a class="mp-btn mp-btn-light" href="{% url 'admin_portale:navigation_builder_avanzato' %}">Strumenti avanzati</a>
+      <form method="post" action="{% url 'admin_portale:menu_proponi_scorciatoie' %}" class="mp-form-inline"
+            data-hub-confirm="Aggiungere le scorciatoie proposte alle voci che non ne hanno? Quelle già compilate restano come sono; poi puoi correggerle voce per voce."
+            data-hub-confirm-ok="Proponi" data-hub-confirm-tone="primary">
+        {% csrf_token %}
+        <button type="submit" class="mp-btn mp-btn-light" title="Riempie le scorciatoie «Dentro …» delle voci che non ne hanno">Proponi scorciatoie</button>
+      </form>
       <button type="button" class="mp-btn mp-btn-light" id="mp-aggiungi-cat">+ Nuova categoria</button>
       <button type="button" class="mp-btn mp-btn-accent" id="mp-aggiungi">+ Aggiungi una voce</button>
     </div>
@@ -51,6 +57,39 @@
       <div class="mp-cerca-esiti" id="mp-persona-esiti" hidden></div>
     </div>
   </div>
+
+  <details class="mp-snap"{% if snapshot_aperto %} open{% endif %}>
+    <summary><strong>Istantanee del menu</strong> <span class="mp-nota">{% if snapshots %}ultima: v{{ snapshots.0.version }} del {{ snapshots.0.created_at|date:"d/m/Y H:i" }}{% else %}nessuna ancora{% endif %}</span></summary>
+    <p class="mp-nota">Una foto di barra, tendine, categorie, scorciatoie e ruoli. «Ripristina» riporta il menu com'era in quella foto; prima ne salva una di com'è adesso, così si torna indietro. Le scelte personali sul menu restano.</p>
+    <form method="post" action="{% url 'admin_portale:menu_snapshot_salva' %}" class="mp-snap-nuova">
+      {% csrf_token %}
+      <input type="text" name="nota" maxlength="200" placeholder="Nota, es. prima di riordinare Qualità" aria-label="Nota dell'istantanea">
+      <button type="submit" class="mp-btn mp-btn-primary">Salva istantanea</button>
+    </form>
+    {% if snapshots %}
+      <table class="mp-snap-tab">
+        <thead><tr><th>Versione</th><th>Quando</th><th>Chi</th><th>Nota</th><th></th></tr></thead>
+        <tbody>
+          {% for s in snapshots %}
+            <tr>
+              <td>v{{ s.version }}</td>
+              <td>{{ s.created_at|date:"d/m/Y H:i" }}</td>
+              <td>{{ s.created_by.get_full_name|default:s.created_by.username|default:"—" }}</td>
+              <td>{{ s.note|default:"—" }}</td>
+              <td>
+                <form method="post" action="{% url 'admin_portale:menu_snapshot_ripristina' s.id %}"
+                      data-hub-confirm="Riportare il menu com'era nella v{{ s.version }} del {{ s.created_at|date:'d/m/Y H:i' }}? Prima si salva un'istantanea di com'è adesso."
+                      data-hub-confirm-ok="Ripristina" data-hub-confirm-tone="danger">
+                  {% csrf_token %}
+                  <button type="submit" class="mp-btn mp-btn-light">Ripristina</button>
+                </form>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% endif %}
+  </details>
 
   <div class="mp-problemi" id="mp-problemi" hidden></div>
 
