@@ -65,6 +65,14 @@ class IstantaneeTests(_Base):
         self.assertContains(pagina, "prima")
 
 
+    def test_pagina_si_apre_con_istantanea_senza_autore(self):
+        # Le istantanee salvate da comandi o dal vecchio «Pubblica» non hanno autore: la pagina dava errore 500.
+        publish_navigation_snapshot(note="senza autore")
+        pagina = self.client.get(reverse("admin_portale:navigation_builder"))
+        self.assertEqual(pagina.status_code, 200)
+        self.assertContains(pagina, "senza autore")
+
+
 class ProponiScorciatoieTests(_Base):
     def test_riempie_solo_le_voci_vuote(self):
         piena = NavigationItem.objects.create(

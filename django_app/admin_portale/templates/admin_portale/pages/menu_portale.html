@@ -74,7 +74,7 @@
             <tr>
               <td>v{{ s.version }}</td>
               <td>{{ s.created_at|date:"d/m/Y H:i" }}</td>
-              <td>{{ s.created_by.get_full_name|default:s.created_by.username|default:"—" }}</td>
+              <td>{% if s.created_by %}{{ s.created_by.get_full_name|default:s.created_by.username }}{% else %}—{% endif %}</td>
               <td>{{ s.note|default:"—" }}</td>
               <td>
                 <form method="post" action="{% url 'admin_portale:menu_snapshot_ripristina' s.id %}"
