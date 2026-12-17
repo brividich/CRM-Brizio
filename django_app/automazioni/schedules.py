@@ -1041,6 +1041,16 @@ SCHEDULES: list[dict] = [
         "kwargs": {"q_options": {"timeout": 600}},
     },
     {
+        # SOC — avvisi PSIRT WatchGuard (feed RSS pubblico) contro Fireware dei Firebox e agente dei PC.
+        # Interruttore «psirt.watchguard.attivo» spento di default: spento il giro non fa nulla e non si registra.
+        "name": "security_psirt_watchguard",
+        "func": "security.tasks.psirt_watchguard_task",
+        "schedule_type": "C",       # Schedule.CRON
+        "cron": "5 7 * * *",        # ogni mattina alle 07:05
+        "repeats": -1,
+        "kwargs": {"q_options": {"timeout": 600}},
+    },
+    {
         # CONTATORI — tabella MAC degli switch «Rete» (sola lettura): a quale porta è collegato ogni PC.
         "name": "contatori_tabella_mac",
         "func": "contatori.tasks.run_tabella_mac",

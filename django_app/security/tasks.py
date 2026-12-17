@@ -219,6 +219,13 @@ def dipendenze_portale_task():
     return letture.esegui("dipendenze_portale")
 
 
+def psirt_watchguard_task():
+    """Avvisi PSIRT WatchGuard contro le versioni installate (schedule `security_psirt_watchguard`, lettura `psirt_watchguard`)."""
+    from security.services import letture
+
+    return letture.esegui("psirt_watchguard")
+
+
 def persone_m365_task():
     """Account e gruppi di Microsoft 365 (schedule `security_persone_m365`, lettura `persone_m365`).
 

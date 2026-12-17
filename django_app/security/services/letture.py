@@ -94,6 +94,12 @@ LETTURE = (
             "Task di installazione patch lanciati dalla console WatchGuard con l'esito per PC: lo storico resta nel SOC.",
             "ogni ora dalle 07:40 alle 19:40, lun-ven", "security.services.watchguard_api:run_task",
             ("watchguard.api.patch",), "watchguard", "security:watchguard_task", "Installazioni da console"),
+    Lettura("psirt_watchguard", "Avvisi di sicurezza WatchGuard (PSIRT)", "WatchGuard",
+            "Avvisi nuovi del feed pubblico psirt.watchguard.com confrontati con la versione Fireware dei Firebox "
+            "(Contatori IT) e con l'agente WatchGuard dei PC: alert solo se una versione installata è colpita. "
+            "Serve l'accesso a Internet verso psirt.watchguard.com.",
+            "ogni mattina alle 07:05", "security.services.psirt_watchguard:run", ("psirt.watchguard.attivo",),
+            dati_url="security:alerts_list", dati_label="Alert", lunga=True),
     Lettura("veeam", "Backup da Veeam (API)", "Backup",
             "Sessioni di backup concluse con l'esito di ogni macchina e lo spazio dei repository, dall'API REST di Veeam.",
             "ogni 15 minuti", "security.services.veeam_api:run", ("veeam.api.attivo",), "veeam",
