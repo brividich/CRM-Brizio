@@ -32,6 +32,22 @@
 .az-legenda { display:flex; gap:14px; flex-wrap:wrap; padding:8px 14px; font-size:11.5px; color:#64748b; border-bottom:1px solid #e2e8f0; }
 .az-legenda i { display:inline-block; width:14px; height:10px; border-radius:3px; margin-right:5px; vertical-align:-1px; }
 .az-empty { padding:40px 24px; text-align:center; color:#94a3b8; font-size:14px; }
+.az-edit { border:0; background:none; cursor:pointer; color:#94a3b8; font-size:12px; padding:0 4px; }
+.az-edit:hover { color:#1f87cd; }
+.az-manuale { background:#ede9fe; color:#5b21b6; }
+.az-modal-bg { position:fixed; inset:0; background:rgba(15,23,42,.45); display:none; align-items:center; justify-content:center; z-index:1000; }
+.az-modal-bg.open { display:flex; }
+.az-modal { background:#fff; border-radius:16px; padding:20px 22px; width:min(640px,94vw); max-height:88vh; overflow:auto; box-shadow:0 20px 50px rgba(15,23,42,.3); }
+.az-modal h3 { margin:0 0 4px; font-size:17px; }
+.az-modal .az-sub { font-size:12.5px; color:#64748b; margin-bottom:12px; }
+.az-modal table { width:100%; border-collapse:collapse; font-size:12.5px; margin-bottom:12px; }
+.az-modal th { text-align:left; font-size:10px; text-transform:uppercase; color:#64748b; padding:6px 8px; border-bottom:2px solid #e2e8f0; }
+.az-modal td { padding:6px 8px; border-bottom:1px solid #f1f5f9; }
+.az-modal .az-no td { color:#94a3b8; }
+.az-modal-actions { display:flex; gap:8px; justify-content:flex-end; margin-top:12px; flex-wrap:wrap; }
+.az-modal label.az-filter-label { margin-top:8px; }
+body.theme-dark .az-modal { background:var(--surface); color:var(--text); }
+body.theme-dark .az-modal th, body.theme-dark .az-modal td { border-color:var(--border); }
 body.theme-dark .az-filter-bar, body.theme-dark .az-card { background:var(--surface); border-color:var(--border); }
 body.theme-dark .az-table th { background:var(--surface-alt,#0f1b2d); color:var(--text-light); border-color:var(--border); }
 body.theme-dark .az-table th.az-tg { background:rgba(249,115,22,.15); color:#fdba74; }
@@ -56,10 +72,11 @@ body.theme-dark .az-check, body.theme-dark .az-legenda { color:var(--text-light)
         <div>
           <div class="fmd-hero-eyebrow"><span class="fmd-dot"></span>Anagrafica HR · Amministrazione</div>
           <h1><svg class="fmd-ico fmd-cap"><use href="#i-calendar"/></svg>Anzianità di servizio</h1>
-          <p class="fmd-sub">Anni di servizio dalla prima assunzione in Novicrom (tirocini, stage, collaborazioni e somministrazione esclusi) e anno dei premi di anzianità.</p>
+          <p class="fmd-sub">Anni di servizio dalla prima assunzione in Novicrom (i tipi di contratto che contano si scelgono in «Regole contratti»; la data si corregge sulla singola persona con ✎) e anno dei premi di anzianità.</p>
           <div class="fmd-hero-actions">
             <a class="fmd-btn-template" href="{% url 'anagrafica:retribuzioni_globale' %}"><svg class="fmd-ico"><use href="#i-coins"/></svg>Cedolini</a>
             <a class="fmd-btn-template" href="{% url 'anagrafica:ratei_list' %}"><svg class="fmd-ico"><use href="#i-calendar"/></svg>Ferie e permessi</a>
+            <button type="button" class="fmd-btn-template" onclick="azApri('az-regole')" title="Quali tipi di contratto contano per l'anzianità">⚙ Regole contratti</button>
           </div>
         </div>
       </div>
@@ -127,6 +144,7 @@ body.theme-dark .az-check, body.theme-dark .az-legenda { color:var(--text-light)
     <div class="az-legenda">
       <span><i class="az-anno"></i>traguardo nel {{ anno }}</span>
       <span><i style="background:#e2e8f0"></i>anno in grigio = traguardo già passato</span>
+      <span><span class="az-badge az-manuale" style="margin:0">manuale</span> data corretta a mano (✎ per cambiarla)</span>
       <span><span class="az-badge" style="margin:0">!</span> data diversa da quella della scheda o contratti esclusi prima (tirocinio, somministrazione…): passa sopra per i dettagli</span>
     </div>
     <div style="overflow-x:auto;">
@@ -149,6 +167,8 @@ body.theme-dark .az-check, body.theme-dark .az-legenda { color:var(--text-light)
             <td>{{ r.anz.qualifica|default:"—" }}</td>
             <td>
               {{ r.anz.data_inizio|date:"d/m/Y"|default:"—" }}
+              {% if r.anz.correzione %}<span class="az-badge az-manuale" title="Corretta a mano ({{ r.anz.correzione.aggiornato_il|date:'d/m/Y' }}): {{ r.anz.correzione.nota }}{% if r.anz.data_calcolata %} · calcolata: {{ r.anz.data_calcolata|date:'d/m/Y' }}{% endif %}">manuale</span>{% endif %}
+              <button type="button" class="az-edit" onclick="azCorreggi({{ r.legacy_id }})" title="Correggi la data da cui parte l'anzianità">✎</button>
               {% if r.anz.diversa_da_scheda or r.anz.esclusi %}<span class="az-badge" title="{% if r.anz.diversa_da_scheda %}Scheda: prima assunzione {{ r.anz.data_scheda|date:'d/m/Y' }}. {% endif %}{% if r.anz.fonte == 'scheda' %}Data presa dalla scheda (storico contratti incompleto). {% else %}Data dal primo contratto dello storico. {% endif %}{% for m, d in r.anz.esclusi %}Escluso: {{ m }} dal {{ d|date:'d/m/Y' }}. {% endfor %}">!</span>{% endif %}
               {% if r.cessato %}<span class="az-badge" style="background:#f1f5f9;color:#64748b;">cessato {{ r.cessato|date:"d/m/Y" }}</span>{% endif %}
             </td>
@@ -166,4 +186,97 @@ body.theme-dark .az-check, body.theme-dark .az-legenda { color:var(--text-light)
     {% endif %}
   </div>
 </div>
+
+<div class="az-modal-bg" id="az-regole" onclick="if(event.target===this)azChiudi(this.id)">
+  <div class="az-modal" role="dialog" aria-modal="true" aria-labelledby="az-regole-t">
+    <h3 id="az-regole-t">Regole contratti</h3>
+    <div class="az-sub">Quali tipi di contratto contano per l'anzianità di servizio. Vale per tutti: alla conferma la pagina si ricalcola. Le correzioni fatte a mano sulle singole persone restano.</div>
+    <form method="post">{% csrf_token %}
+      <input type="hidden" name="azione" value="regole"><input type="hidden" name="qs" value="{{ request.GET.urlencode }}">
+      <table data-fm-table-skip="1">
+        <thead><tr><th>Tipo di contratto</th><th style="text-align:right">Contratti nello storico</th><th style="text-align:center">Conta</th></tr></thead>
+        <tbody>
+          {% for g in regole %}
+          <tr><td>{{ g.tipo|lower|capfirst }}{% if g.conta != g.predefinito %} <span class="az-badge az-manuale" title="Diverso dal predefinito">modificata</span>{% endif %}</td>
+              <td style="text-align:right">{{ g.n }}</td>
+              <td style="text-align:center"><input type="checkbox" name="conta" value="{{ g.tipo }}" {% if g.conta %}checked{% endif %} aria-label="{{ g.tipo }} conta"></td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      <div class="az-sub">Il tipo viene dalla tipologia del contratto o, se è vuota, dalla qualifica (tirocinante, collaboratore, apprendista…). Predefinito: non contano somministrazione, tirocinio, stage, collaborazione e formazione.</div>
+      <div class="az-modal-actions">
+        <button type="button" class="az-btn az-btn-ghost" onclick="azChiudi('az-regole')">Annulla</button>
+        <button type="submit" class="az-btn az-btn-primary">Salva regole</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="az-modal-bg" id="az-corr" onclick="if(event.target===this)azChiudi(this.id)">
+  <div class="az-modal" role="dialog" aria-modal="true" aria-labelledby="az-corr-t">
+    <h3 id="az-corr-t">Correggi anzianità</h3>
+    <div class="az-sub" id="az-corr-sub"></div>
+    <table data-fm-table-skip="1">
+      <thead><tr><th>Inizio contratto</th><th>Tipo</th><th>Qualifica</th><th>Per l'anzianità</th><th></th></tr></thead>
+      <tbody id="az-corr-contratti"></tbody>
+    </table>
+    <form method="post" id="az-corr-form">{% csrf_token %}
+      <input type="hidden" name="azione" value="correzione"><input type="hidden" name="qs" value="{{ request.GET.urlencode }}">
+      <input type="hidden" name="legacy_id" id="az-corr-id">
+      <label class="az-filter-label" for="az-corr-data">L'anzianità parte dal</label>
+      <input type="date" name="data_inizio" id="az-corr-data" class="az-input" required>
+      <label class="az-filter-label" for="az-corr-nota">Nota (perché)</label>
+      <input type="text" name="nota" id="az-corr-nota" class="az-input" style="width:100%" maxlength="300" required placeholder="Es. il tirocinio del 2009 conta per accordo aziendale">
+      <div class="az-modal-actions">
+        <button type="button" class="az-btn az-btn-ghost" id="az-corr-rimuovi" onclick="azRimuovi()">Togli la correzione</button>
+        <button type="button" class="az-btn az-btn-ghost" onclick="azChiudi('az-corr')">Annulla</button>
+        <button type="submit" class="az-btn az-btn-primary">Salva</button>
+      </div>
+    </form>
+    <form method="post" id="az-rimuovi-form" style="display:none">{% csrf_token %}
+      <input type="hidden" name="azione" value="rimuovi_correzione"><input type="hidden" name="qs" value="{{ request.GET.urlencode }}">
+      <input type="hidden" name="legacy_id" id="az-rimuovi-id">
+    </form>
+  </div>
+</div>
+{{ dati_correzione|json_script:"az-dati" }}
+<script nonce="{{ csp_nonce }}">
+(function () {
+  const dati = JSON.parse(document.getElementById('az-dati').textContent);
+  window.azApri = id => document.getElementById(id).classList.add('open');
+  window.azChiudi = id => document.getElementById(id).classList.remove('open');
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('.az-modal-bg.open').forEach(m => m.classList.remove('open')); });
+  window.azCorreggi = function (id) {
+    const d = dati[String(id)];
+    if (!d) return;
+    document.getElementById('az-corr-id').value = id;
+    document.getElementById('az-rimuovi-id').value = id;
+    document.getElementById('az-corr-sub').textContent = d.nome + ' · data calcolata: ' + (d.calcolata || 'nessuna') + (d.correzione ? ' · oggi corretta a mano' : '');
+    const tb = document.getElementById('az-corr-contratti');
+    tb.replaceChildren();
+    if (!d.contratti.length) {
+      const tr = tb.insertRow(); const td = tr.insertCell(); td.colSpan = 5; td.textContent = 'Nessun contratto nello storico.';
+    }
+    d.contratti.forEach(c => {
+      const tr = tb.insertRow();
+      if (!c.conta) tr.className = 'az-no';
+      [c.data, c.tipo, c.qualifica || '—', c.conta ? 'conta' : 'non conta'].forEach(v => { tr.insertCell().textContent = v; });
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'az-btn az-btn-ghost'; b.style.padding = '3px 8px'; b.textContent = 'Parti da qui';
+      b.onclick = () => { document.getElementById('az-corr-data').value = c.iso; document.getElementById('az-corr-nota').focus(); };
+      tr.insertCell().appendChild(b);
+    });
+    const iso = d.correzione || (d.calcolata ? d.calcolata.split('/').reverse().join('-') : '');
+    document.getElementById('az-corr-data').value = iso;
+    document.getElementById('az-corr-nota').value = d.nota || '';
+    document.getElementById('az-corr-rimuovi').style.display = d.correzione ? '' : 'none';
+    azApri('az-corr');
+  };
+  window.azRimuovi = function () {
+    hubConfirm('Togliere la correzione? Torna la data calcolata dai contratti.').then(si => {
+      if (si) document.getElementById('az-rimuovi-form').submit();
+    });
+  };
+})();
+</script>
 {% endblock %}

@@ -51,20 +51,53 @@ TRAGUARDI = [
 ]
 
 # Tipologie e qualifiche che non fanno anzianità in Novicrom.
-TIPOLOGIE_ESCLUSE = {"SOMMINISTRAZIONE", "STAGE", "TIROCINIO", "COLLABORAZIONE"}
-QUALIFICHE_ESCLUSE = ("TIROCIN", "STAGE", "STAGISTA", "COLLABORATOR", "FORMAZIONE")
+# Tipi di contratto. Nello storico il tipo sta nella tipologia (determinato,
+# somministrazione…) oppure solo nella qualifica (tirocinante, collaboratore,
+# apprendista): ``tipo_contratto`` li riduce a un solo nome. Quali tipi contano
+# per l'anzianità si decide dalla pagina (``AnzianitaRegolaContratto``); un
+# tipo senza regola segue ``TIPI_ESCLUSI_PREDEFINITI``.
+TIPO_SOMMINISTRAZIONE = "SOMMINISTRAZIONE"
+TIPO_TIROCINIO = "TIROCINIO"
+TIPO_STAGE = "STAGE"
+TIPO_COLLABORAZIONE = "COLLABORAZIONE"
+TIPO_FORMAZIONE = "FORMAZIONE"
+TIPO_APPRENDISTATO = "APPRENDISTATO"
+TIPO_NON_INDICATO = "NON INDICATO"
+TIPI_ESCLUSI_PREDEFINITI = frozenset({TIPO_SOMMINISTRAZIONE, TIPO_TIROCINIO, TIPO_STAGE, TIPO_COLLABORAZIONE,
+                                      TIPO_FORMAZIONE})
+# Parte della qualifica → tipo (la tipologia vuota non dice niente).
+_TIPO_DA_QUALIFICA = (("TIROCIN", TIPO_TIROCINIO), ("STAGE", TIPO_STAGE), ("STAGISTA", TIPO_STAGE),
+                      ("COLLABORATOR", TIPO_COLLABORAZIONE), ("FORMAZIONE", TIPO_FORMAZIONE),
+                      ("APPRENDIST", TIPO_APPRENDISTATO))
 
 
-def contratto_escluso(tipologia: str, qualifica: str) -> str:
-    """Motivo dell'esclusione del contratto dall'anzianità ('' se conta)."""
+def tipo_contratto(tipologia: str, qualifica: str) -> str:
+    """Nome unico del tipo di contratto, dalla tipologia o dalla qualifica."""
     t = (tipologia or "").strip().upper()
     q = (qualifica or "").strip().upper()
-    if t in TIPOLOGIE_ESCLUSE:
-        return "somministrazione" if t == "SOMMINISTRAZIONE" else t.lower()
-    for k in QUALIFICHE_ESCLUSE:
-        if k in q:
-            return "tirocinio" if k == "TIROCIN" else q.lower()
-    return ""
+    if t == TIPO_SOMMINISTRAZIONE or t in TIPI_ESCLUSI_PREDEFINITI:
+        return t
+    for parte, tipo in _TIPO_DA_QUALIFICA:
+        if parte in q:
+            return tipo
+    return t or TIPO_NON_INDICATO
+
+
+def contratto_escluso(tipologia: str, qualifica: str, tipi_esclusi=None) -> str:
+    """Motivo dell'esclusione del contratto dall'anzianità ('' se conta)."""
+    tipo = tipo_contratto(tipologia, qualifica)
+    esclusi = TIPI_ESCLUSI_PREDEFINITI if tipi_esclusi is None else tipi_esclusi
+    return tipo.lower() if tipo in esclusi else ""
+
+
+def tipi_esclusi_attivi() -> frozenset:
+    """Tipi che non contano: predefiniti, corretti dalle regole salvate nella pagina."""
+    from anagrafica.models import AnzianitaRegolaContratto
+
+    esclusi = set(TIPI_ESCLUSI_PREDEFINITI)
+    for tipo, conta in AnzianitaRegolaContratto.objects.values_list("tipo", "conta"):
+        (esclusi.discard if conta else esclusi.add)(tipo)
+    return frozenset(esclusi)
 
 
 def categoria_da_qualifica(qualifica: str) -> str:
@@ -90,11 +123,14 @@ def etichetta_qualifica(qualifica: str) -> str:
 class Anzianita:
     legacy_id: int
     data_inizio: date | None
-    fonte: str  # "storico" | "scheda" | ""
+    fonte: str  # "storico" | "scheda" | "manuale" | ""
     qualifica: str
     categoria: str
     esclusi: list = field(default_factory=list)  # [(motivo, data_inizio)]
     data_scheda: date | None = None
+    data_calcolata: date | None = None  # senza la correzione manuale
+    correzione: object = None  # AnzianitaCorrezione, se c'è
+    contratti: list = field(default_factory=list)  # [{data_inizio, tipo, qualifica, conta}]
 
     def anni_al(self, giorno: date) -> int | None:
         if not self.data_inizio:
@@ -115,12 +151,19 @@ class Anzianita:
         return bool(self.data_scheda and self.data_inizio and self.data_scheda != self.data_inizio)
 
 
-def calcola(contratti: list[dict], data_prima_assunzione: date | None, legacy_id: int) -> Anzianita:
+def calcola(contratti: list[dict], data_prima_assunzione: date | None, legacy_id: int, *,
+            tipi_esclusi=None, correzione=None) -> Anzianita:
     """Anzianità di una persona dai suoi contratti (dict con data_inizio,
-    tipologia_contratto, qualifica_nome) e dalla data prima assunzione della scheda."""
-    validi, esclusi = [], []
-    for c in contratti:
-        motivo = contratto_escluso(c.get("tipologia_contratto"), c.get("qualifica_nome"))
+    tipologia_contratto, qualifica_nome) e dalla data prima assunzione della scheda.
+
+    ``tipi_esclusi``: tipi che non contano (default i predefiniti);
+    ``correzione``: ``AnzianitaCorrezione`` della persona, la cui data vince."""
+    validi, esclusi, elenco = [], [], []
+    for c in sorted(contratti, key=lambda c: c["data_inizio"]):
+        motivo = contratto_escluso(c.get("tipologia_contratto"), c.get("qualifica_nome"), tipi_esclusi)
+        elenco.append({"data_inizio": c["data_inizio"], "conta": not motivo,
+                       "tipo": tipo_contratto(c.get("tipologia_contratto"), c.get("qualifica_nome")),
+                       "qualifica": etichetta_qualifica(c.get("qualifica_nome") or "")})
         if motivo:
             esclusi.append((motivo, c["data_inizio"]))
         else:
@@ -136,6 +179,10 @@ def calcola(contratti: list[dict], data_prima_assunzione: date | None, legacy_id
             # l'inizio di un tirocinio o di una somministrazione dello storico).
             inizio, fonte = data_prima_assunzione, "scheda"
 
+    calcolata = inizio
+    if correzione is not None:
+        inizio, fonte = correzione.data_inizio, "manuale"
+
     ultimo = max(validi, key=lambda c: c["data_inizio"]) if validi else (
         max(contratti, key=lambda c: c["data_inizio"]) if contratti else None)
     qualifica = (ultimo or {}).get("qualifica_nome") or ""
@@ -143,7 +190,7 @@ def calcola(contratti: list[dict], data_prima_assunzione: date | None, legacy_id
         legacy_id=legacy_id, data_inizio=inizio, fonte=fonte,
         qualifica=etichetta_qualifica(qualifica), categoria=categoria_da_qualifica(qualifica),
         esclusi=[e for e in esclusi if inizio is None or e[1] < inizio],
-        data_scheda=data_prima_assunzione,
+        data_scheda=data_prima_assunzione, data_calcolata=calcolata, correzione=correzione, contratti=elenco,
     )
 
 
@@ -155,7 +202,9 @@ def carica(*, includi_cessati: bool = False) -> list[dict]:
     from core import naming
     from core.legacy_models import AnagraficaDipendente
 
-    from anagrafica.models import DipendenteAnagraficaAziendale, DipendenteAnagraficaCivile, StoricoContratto
+    from anagrafica.models import (
+        AnzianitaCorrezione, DipendenteAnagraficaAziendale, DipendenteAnagraficaCivile, StoricoContratto,
+    )
     from anagrafica.services.esterni import esterni_ids
 
     esterni = esterni_ids()
@@ -178,6 +227,8 @@ def carica(*, includi_cessati: bool = False) -> list[dict]:
         if lid:
             contratti.setdefault(lid, []).append(c)
 
+    tipi_esclusi = tipi_esclusi_attivi()
+    correzioni = {c.legacy_anagrafica_id: c for c in AnzianitaCorrezione.objects.all()}
     ids = set(schede) | set(contratti)
     persone = {
         d["id"]: d for d in AnagraficaDipendente.objects.filter(id__in=ids).values(
@@ -193,7 +244,8 @@ def carica(*, includi_cessati: bool = False) -> list[dict]:
             continue
         if (scheda.get("tipologia_contratto") or "").upper() == "SOMMINISTRAZIONE":
             continue
-        anz = calcola(contratti.get(lid, []), scheda.get("data_prima_assunzione"), lid)
+        anz = calcola(contratti.get(lid, []), scheda.get("data_prima_assunzione"), lid,
+                      tipi_esclusi=tipi_esclusi, correzione=correzioni.get(lid))
         p = persone[lid]
         righe.append({
             "legacy_id": lid,

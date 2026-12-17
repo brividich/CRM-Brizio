@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Anzianità di servizio: regole contratti e correzione per persona (17/12/2026)
+- `anagrafica/models_anzianita.py` (mig `0326`): `AnzianitaRegolaContratto` (tipo di contratto → conta sì/no) e `AnzianitaCorrezione` (data di partenza scelta a mano per una persona, con nota). Classe A in `core/audit_policy_classe_a.py`; `hub_tools/schema_db.py`.
+- `anagrafica/services/anzianita.py`: `tipo_contratto` ricava il tipo dalla tipologia o, se vuota, dalla qualifica (tirocinante, collaboratore, apprendista); i tipi esclusi vengono dalle regole salvate (predefinito invariato: somministrazione, tirocinio, stage, collaborazione, formazione); la correzione vince sul calcolo (`fonte="manuale"`, resta `data_calcolata`).
+- `anagrafica/views/anzianita.py`, `anzianita_servizio.html`: pulsante «⚙ Regole contratti» (popup centrale con tipi, numero di contratti e spunta «Conta») e matita ✎ su ogni riga (popup «Correggi anzianità»: contratti della persona, «Parti da qui», data, nota obbligatoria, «Togli la correzione»); badge «manuale». Salvataggi in POST sulla stessa pagina (stesso permesso HR), con `log_action`. Guida in `core/guide_moduli/contenuti/anagrafica.py`, `docs/moduli/anagrafica.md`. Test in `anagrafica/tests_anzianita_servizio.py`.
+
 ### SOC: report del Firebox, alert solo per i PC interni (17/12/2026)
 - `security/services/firebox_reports_api.py`: `client_interno()` — l'alert «ha contattato botnet/malware» si apre solo per client con IP interno (10/8, 172.16/12, 192.168/16, 100.64/10, IPv6 locali) o con un nome; un IP pubblico o uguale alla voce resta nelle righe del report. In prod il primo giro (14-16/12) aveva aperto 15 alert alti con l'IP esterno della botnet come «client»: scansioni da fuori bloccate, non PC interni.
 - `security/tests/test_threatsync_firebox.py`: test del client esterno.

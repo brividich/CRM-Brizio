@@ -10,6 +10,7 @@ from django.contrib import messages
 from django.http import QueryDict
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import redirect, render
+from django.urls import reverse
 from django.utils import timezone
 
 from ..services import anzianita as A
@@ -113,11 +114,122 @@ def anzianita_righe(filtri: dict) -> list[dict]:
     return righe
 
 
+def _regole_contratti() -> list[dict]:
+    """Tipi di contratto dello storico (più i predefiniti) con «conta» e numero di contratti."""
+    from collections import Counter
+
+    from ..models import AnzianitaRegolaContratto, StoricoContratto
+
+    n = Counter(A.tipo_contratto(t, q) for t, q in StoricoContratto.objects.values_list(
+        "tipologia_contratto", "qualifica_nome"))
+    salvate = dict(AnzianitaRegolaContratto.objects.values_list("tipo", "conta"))
+    tipi = sorted(set(n) | set(A.TIPI_ESCLUSI_PREDEFINITI) | set(salvate))
+    return [{
+        "tipo": t, "n": n.get(t, 0),
+        "conta": salvate.get(t, t not in A.TIPI_ESCLUSI_PREDEFINITI),
+        "predefinito": t not in A.TIPI_ESCLUSI_PREDEFINITI,
+    } for t in tipi]
+
+
+def _torna(request):
+    qs = (request.POST.get("qs") or "").lstrip("?")
+    url = reverse("anagrafica:anzianita_servizio")
+    # Solo la query string della pagina: niente redirect verso altri indirizzi.
+    if qs and "//" not in qs and "\\" not in qs:
+        url += "?" + qs
+    return redirect(url + "#az-tabella")
+
+
+def _salva(request):
+    """POST della pagina: regole per tipo di contratto e correzioni per persona."""
+    from datetime import datetime
+
+    from core.audit import log_action
+
+    from ..models import AnzianitaCorrezione, AnzianitaRegolaContratto
+
+    azione = request.POST.get("azione")
+    if azione == "regole":
+        conta = set(request.POST.getlist("conta"))
+        cambi = {}
+        for r in _regole_contratti():
+            nuovo = r["tipo"] in conta
+            if nuovo != r["conta"]:
+                cambi[r["tipo"]] = {"prima": "conta" if r["conta"] else "non conta",
+                                    "dopo": "conta" if nuovo else "non conta"}
+                AnzianitaRegolaContratto.objects.update_or_create(
+                    tipo=r["tipo"], defaults={"conta": nuovo, "aggiornato_da": request.user})
+        if cambi:
+            log_action(request, "ANZIANITA_REGOLE_CONTRATTI", "anagrafica", {"modifiche": cambi})
+            messages.success(request, "Regole salvate: anzianità ricalcolata per tutti.")
+        else:
+            messages.info(request, "Nessuna modifica alle regole.")
+        return _torna(request)
+
+    try:
+        lid = int(request.POST.get("legacy_id") or 0)
+    except ValueError:
+        lid = 0
+    if not lid:
+        messages.error(request, "Dipendente non indicato.")
+        return _torna(request)
+    attuale = AnzianitaCorrezione.objects.filter(legacy_anagrafica_id=lid).first()
+    if azione == "rimuovi_correzione":
+        if attuale:
+            log_action(request, "ANZIANITA_CORREZIONE_RIMOSSA", "anagrafica",
+                       {"dipendente_id": lid, "data": f"{attuale.data_inizio:%d/%m/%Y}", "nota": attuale.nota},
+                       oggetto_tipo="dipendente", oggetto_id=str(lid))
+            attuale.delete()
+            messages.success(request, "Correzione tolta: torna la data calcolata.")
+        return _torna(request)
+    if azione == "correzione":
+        nota = (request.POST.get("nota") or "").strip()[:300]
+        try:
+            giorno = datetime.strptime(request.POST.get("data_inizio") or "", "%Y-%m-%d").date()
+        except ValueError:
+            giorno = None
+        if not giorno or not nota:
+            messages.error(request, "Servono la data da cui parte l'anzianità e una nota.")
+            return _torna(request)
+        if giorno > timezone.localdate():
+            messages.error(request, "La data non può essere nel futuro.")
+            return _torna(request)
+        AnzianitaCorrezione.objects.update_or_create(
+            legacy_anagrafica_id=lid, defaults={"data_inizio": giorno, "nota": nota, "aggiornato_da": request.user})
+        log_action(request, "ANZIANITA_CORREZIONE", "anagrafica",
+                   {"dipendente_id": lid, "prima": f"{attuale.data_inizio:%d/%m/%Y}" if attuale else "",
+                    "dopo": f"{giorno:%d/%m/%Y}", "nota": nota},
+                   oggetto_tipo="dipendente", oggetto_id=str(lid))
+        messages.success(request, "Data di partenza dell'anzianità corretta.")
+        return _torna(request)
+    messages.error(request, "Azione non riconosciuta.")
+    return _torna(request)
+
+
+def _dati_correzione(righe: list[dict]) -> dict:
+    """Per il popup «Correggi»: contratti e date di ogni persona dell'elenco."""
+    out = {}
+    for r in righe:
+        anz = r["anz"]
+        out[str(r["legacy_id"])] = {
+            "nome": r["nome_completo"],
+            "calcolata": f"{anz.data_calcolata:%d/%m/%Y}" if anz.data_calcolata else "",
+            "correzione": f"{anz.correzione.data_inizio:%Y-%m-%d}" if anz.correzione else "",
+            "nota": anz.correzione.nota if anz.correzione else "",
+            "contratti": [{"data": f"{c['data_inizio']:%d/%m/%Y}", "iso": f"{c['data_inizio']:%Y-%m-%d}",
+                           "tipo": c["tipo"].capitalize(), "qualifica": c["qualifica"], "conta": c["conta"]}
+                          for c in anz.contratti],
+        }
+    return out
+
+
 @login_required
 def anzianita_servizio(request):
     if not _helpers._check_hr_permission(request):
         messages.error(request, "Accesso non autorizzato ai dati HR.")
         return redirect("anagrafica:index")
+    if request.method == "POST":
+        return _salva(request)
 
     filtri = anzianita_filtri(request)
     righe = anzianita_righe(filtri)
@@ -176,6 +288,8 @@ def anzianita_servizio(request):
         "anni": list(range(oggi.year - 5, oggi.year + 11)),
         "anno": anno,
         "kpi": kpi,
+        "regole": _regole_contratti(),
+        "dati_correzione": _dati_correzione(righe),
         "filtri_attivi": bool(filtri["traguardo"] or filtri["categoria"] or filtri["q"] or filtri["anniversario"] or filtri["sesso"] or filtri["solo_anno"] or filtri["cessati"]
                               or anno != oggi.year),
     })
