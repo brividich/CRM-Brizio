@@ -167,7 +167,7 @@ def invia_avvisi_attivita(*, oggi: date | None = None, dry_run: bool = False) ->
         try:
             send_hub_mail(
                 f"[SCADENZA] {s.titolo} - {s.data_scadenza:%d/%m/%Y}", corpo, s.destinatari,
-                title="Promemoria scadenza", email_type="Scadenzario",
+                title="Promemoria scadenza", email_type="Scadenzario", avviso_scadenza=True,
                 badge="Scaduta" if giorni < 0 else "In scadenza", section_label=s.categoria.nome,
             )
             AvvisoInviato.objects.create(scadenza=s, categoria=s.categoria, destinatari=", ".join(s.destinatari),
@@ -223,7 +223,7 @@ def invia_riepiloghi_categorie(*, oggi: date | None = None, dry_run: bool = Fals
         try:
             send_hub_mail(
                 f"[RIEPILOGO SCADENZE] {cat.nome} - prossimi {finestra} giorni", testo + f"\n\n{link}", cat.destinatari,
-                title="Riepilogo scadenze", email_type="Scadenzario", section_label=cat.nome,
+                title="Riepilogo scadenze", email_type="Scadenzario", avviso_scadenza=True, section_label=cat.nome,
                 body_html_fragment=frammento,
             )
             AvvisoInviato.objects.create(tipo=AvvisoInviato.TIPO_RIEPILOGO, categoria=cat,

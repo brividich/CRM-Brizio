@@ -920,6 +920,7 @@ def notifica_scadenze(*, oggi=None, override=None, fail_silently: bool = True) -
         email_type="Qualità",
         badge="PART 145",
         section_label="Dossier PART 145",
+        avviso_scadenza=True,
         body_html_fragment=f"<p style='margin:0 0 14px;'>{escape(testo)}</p>{tabella}",
         fail_silently=fail_silently,
     )

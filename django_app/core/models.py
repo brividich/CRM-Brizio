@@ -1680,6 +1680,12 @@ class AccessGroup(models.Model):
         default=False,
         help_text="Vede ed esporta i dati di tutti i moduli (es. Direzione), senza poter modificare.",
     )
+    # Chi ha il ruolo vede le scadenze come dicono i permessi ma non ne riceve gli
+    # avvisi (mail, notifiche, «Le mie scadenze»): core.permessi.avvisi_scadenze.
+    senza_avvisi_scadenze = models.BooleanField(
+        default=False,
+        help_text="Non riceve avvisi di scadenza (mail, notifiche, home), pur vedendo le scadenze.",
+    )
     preset = models.CharField(
         max_length=40,
         blank=True,

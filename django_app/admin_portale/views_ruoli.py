@@ -768,6 +768,7 @@ def ruoli_portale_ruolo(request, ruolo_id: int | None = None):
         "priority": _int(request.POST.get("priority")) or 100,
         "amministratore": request.POST.get("amministratore") == "1",
         "vede_tutto": request.POST.get("vede_tutto") == "1",
+        "senza_avvisi_scadenze": request.POST.get("senza_avvisi_scadenze") == "1",
         "is_active": request.POST.get("is_active", "1") == "1",
     }
     if not dati["label"]:

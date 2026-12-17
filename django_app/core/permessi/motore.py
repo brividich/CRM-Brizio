@@ -143,6 +143,7 @@ class _Ruolo:
     priority: int
     vede_tutto: bool
     amministratore: bool
+    senza_avvisi_scadenze: bool = False
 
 
 @dataclass
@@ -248,6 +249,7 @@ def contesto_per(soggetto) -> ContestoPermessi:
             priority=int(g.priority or 0),
             vede_tutto=bool(g.vede_tutto),
             amministratore=bool(g.amministratore),
+            senza_avvisi_scadenze=bool(getattr(g, "senza_avvisi_scadenze", False)),
         )
         for g in gruppi
     ]

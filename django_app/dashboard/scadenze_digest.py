@@ -67,7 +67,7 @@ def _card(v) -> dict:
 
 def invia_digest_utente(canali, *, oggi: date | None = None, dry_run: bool = False) -> str:
     """Manda il riepilogo a un utente. Ritorna l'esito: inviato / vuoto / gia_inviato /
-    senza_email / errore."""
+    senza_email / senza_avvisi / errore."""
     from anagrafica.services.email_digest import digest_fragment
     from core.email_utils import send_hub_mail
 
@@ -77,6 +77,10 @@ def invia_digest_utente(canali, *, oggi: date | None = None, dry_run: bool = Fal
     user = canali.user
     if not user.is_active:
         return "vuoto"
+    from core.permessi.avvisi_scadenze import utente_senza_avvisi
+
+    if utente_senza_avvisi(user):
+        return "senza_avvisi"
     email = _email_utente(user)
     if not email:
         return "senza_email"
