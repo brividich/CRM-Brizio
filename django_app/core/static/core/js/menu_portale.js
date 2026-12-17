@@ -565,7 +565,7 @@
   }
 
   /* La tendina come la disegna la barra in alto (topnav.html): sottogruppi in colonne,
-     icona e descrizione sotto il nome, a destra le colonne «Dentro <voce>».
+     icona e descrizione sotto il nome, a destra una colonna «Dentro <voce>» che segue la voce sotto il mouse.
      «prova» = {id, nome, descrizione, icona_html, scorciatoie}: la voce che stai modificando. */
   function anteprimaTendina(c, prova) {
     function dati(id) {
@@ -575,6 +575,15 @@
     var ids = c.voci.slice();
     if (prova && ids.indexOf(prova.id) < 0) ids.push(prova.id);
     var box = el("div", { "class": "mp-td", "aria-label": "Anteprima della tendina «" + c.nome + "»" });
+    var pannelli = {};
+    function mostra(id) {
+      if (!lato) return;
+      var p = pannelli[id];
+      lato.innerHTML = "";
+      if (p) { lato.appendChild(p); return; }
+      lato.appendChild(el("div", { "class": "mp-td-testa", testo: "Dentro " + dati(id).nome }));
+      lato.appendChild(el("div", { "class": "mp-td-voce mp-td-scorciatoia sbiadita" }, [el("span", { "class": "mp-td-nome", testo: "Apri " + dati(id).nome })]));
+    }
     sezioni(ids).forEach(function (s) {
       var col = el("div", { "class": "mp-td-col" });
       if (s.nome) col.appendChild(el("div", { "class": "mp-td-testa", testo: s.nome }));
@@ -582,7 +591,8 @@
         var v = dati(id);
         var visibile = inBarra(voci[id]) || (prova && prova.id === id);
         col.appendChild(el("button", { type: "button", "class": "mp-td-voce" + (visibile ? "" : " sbiadita") + (prova && prova.id === id ? " in-modifica" : ""),
-          title: visibile ? "" : "Non compare a chi stai guardando", onclick: function () { scegli("voce", id, true); } }, [
+          title: visibile ? "" : "Non compare a chi stai guardando", onclick: function () { scegli("voce", id, true); },
+          onmouseenter: function () { mostra(id); }, onfocus: function () { mostra(id); } }, [
           el("span", { "class": "mp-td-icona", html: v.icona ? (v.icona_html || "") : "" }),
           el("span", { "class": "mp-td-txt" }, [
             el("span", { "class": "mp-td-nome", testo: v.nome }),
@@ -592,13 +602,21 @@
       });
       box.appendChild(col);
     });
+    var primo = null;
     ids.forEach(function (id) {
       var v = dati(id);
       var sc = (v.scorciatoie || []).filter(function (x) { return x.label && x.indirizzo; });
-      if (!sc.length || !v.visibile) return;
-      box.appendChild(el("div", { "class": "mp-td-col mp-td-lato" }, [el("div", { "class": "mp-td-testa", testo: "Dentro " + v.nome })].concat(
-        sc.map(function (x) { return el("div", { "class": "mp-td-voce mp-td-scorciatoia" + (x.rotta ? " sbiadita" : ""), title: x.indirizzo }, [el("span", { "class": "mp-td-nome", testo: x.label })]); }))));
+      if (!sc.length || !(v.visibile || (prova && prova.id === id))) return;
+      var f = document.createDocumentFragment();
+      [el("div", { "class": "mp-td-testa", testo: "Dentro " + v.nome })].concat(
+        sc.map(function (x) { return el("div", { "class": "mp-td-voce mp-td-scorciatoia" + (x.rotta ? " sbiadita" : ""), title: x.indirizzo }, [el("span", { "class": "mp-td-nome", testo: x.label })]); })
+      ).forEach(function (n) { f.appendChild(n); });
+      pannelli[id] = el("div", { "class": "mp-td-pannello" }, [f]);
+      if (primo === null) primo = id;
     });
+    /* Una sola colonna, come nella barra: si vede il pannello della voce sotto il mouse. */
+    var lato = primo === null ? null : el("div", { "class": "mp-td-col mp-td-lato", title: "Passa col mouse sulle voci: cambia come nella barra" });
+    if (lato) { box.appendChild(lato); mostra(prova && pannelli[prova.id] ? prova.id : primo); }
     return box;
   }
 

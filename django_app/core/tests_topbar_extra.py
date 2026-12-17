@@ -112,8 +112,23 @@ class ArricchisciTests(TestCase):
             grp = res["topbar_groups"][0]
             self.assertEqual(grp["cols_totali"], grp["cols"] + 1)
             self.assertEqual(list(grp["dentro"]), [
-                {"titolo": "Dentro Area", "voci": [{"label": "Cruscotto", "href": reverse("dashboard_home")}]},
+                {"codice": "area-x", "titolo": "Dentro Area", "aperto": True,
+                 "voci": [{"label": "Cruscotto", "href": reverse("dashboard_home")}]},
             ])
+
+    def test_piu_voci_con_scorciatoie_una_sola_colonna_aperta_quella_attiva(self):
+        prima = voce("Prima", "prima", "/prima/", cat="persone")
+        seconda = voce("Seconda", "seconda", "/seconda/", cat="persone")
+        seconda.active = True
+        for v in (prima, seconda):
+            v.scorciatoie = ({"label": "Cruscotto", "route_name": "dashboard_home"},)
+        with patch("core.middleware.acl_allows_path", return_value=True), patch(
+            "anagrafica.subnav_gates.section_gate_allows", return_value=True
+        ):
+            grp = self._risultato([prima, seconda])["topbar_groups"][0]
+            self.assertEqual(grp["cols_totali"], grp["cols"] + 1)
+            self.assertEqual([(c["codice"], c["aperto"]) for c in grp["dentro"]],
+                             [("prima", False), ("seconda", True)])
 
     def test_scorciatoia_che_la_persona_non_puo_aprire_non_compare(self):
         item = voce("Area", "area-x", "/area/", cat="persone")

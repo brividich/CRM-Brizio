@@ -1,4 +1,4 @@
-"""Topbar: griglia «Moduli», tendina «Preferiti», colonne «Dentro <voce>» delle tendine.
+"""Topbar: griglia «Moduli», tendina «Preferiti», pannello «Dentro <voce>» delle tendine.
 
 La stessa griglia disegna la stanza «Moduli» della home (``griglia_menu``): il menu comanda, la home
 non ha un elenco suo. Tutto nasce da ``topbar_groups``, già filtrato per permessi. Unica aggiunta: l'area «Sapere» della
@@ -127,11 +127,18 @@ def _scorciatoie_visibili(request, item) -> list[dict]:
 
 
 def _colonne_dentro(request, items) -> list[dict]:
+    """Un pannello per voce con scorciatoie: la tendina ne mostra uno, quello della voce sotto il mouse.
+
+    Aperto all'inizio: quello della pagina in cui si è, altrimenti il primo.
+    """
     colonne = []
     for item in items:
         voci = _scorciatoie_visibili(request, item)
         if voci:
-            colonne.append({"titolo": f"Dentro {item.label}", "voci": voci})
+            colonne.append({"codice": item.codice, "titolo": f"Dentro {item.label}", "voci": voci,
+                            "aperto": bool(getattr(item, "active", False))})
+    if colonne and not any(c["aperto"] for c in colonne):
+        colonne[0]["aperto"] = True
     return colonne
 
 
@@ -248,7 +255,8 @@ def arricchisci_topbar(request, result: dict) -> None:
             con_scorciatoie = [i for i in grp["items"] if getattr(i, "scorciatoie", None)]
             if con_scorciatoie:
                 grp["dentro"] = SimpleLazyObject(lambda items=con_scorciatoie: _colonne_dentro(request, items))
-                grp["cols_totali"] = grp["cols"] + len(con_scorciatoie)
+                # Una sola colonna in più: il pannello cambia con la voce sotto il mouse.
+                grp["cols_totali"] = grp["cols"] + 1
         elif grp["item"].codice == CODICE_ICONA:
             grp["in_icona"] = True
             result["topbar_icona_suggerimenti"] = grp["item"]
