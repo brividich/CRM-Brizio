@@ -11,6 +11,24 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ### Formazione: eliminare un corso con completamenti annullati (16/12/2026)
 - «Elimina» su un corso che aveva solo completamenti annullati passava il controllo e finiva su «è collegato ad altri dati… Archivia il corso», anche se il corso era già archiviato. Ora anche i completamenti annullati bloccano in anticipo, con il motivo «completamenti annullati (restano per tracciabilità)» (MT CN 08 §7.3). Lo stesso vale per «Elimina corso di prova». Su un corso già archiviato il messaggio dice che resta così, senza chiedere di archiviarlo. File: `services/formazione_catalogo.py` (`motivi_blocco_eliminazione`, `anteprima_eliminazione_prova`, nuovo `consiglio_archivio`), `views/formazione.py` (`formazione_corso_delete`), `tests_remediation_r3.py`, Centro guide, `docs/moduli/anagrafica.md`.
+## 1.36.0 - 2026-12-16
+
+### Release: versione 1.36.0
+- Bump di versione 1.35.0 → 1.36.0 con `tools/bump_version.py`. Il tag `prod-v1.36.0` va messo al deploy.
+
+### Produzione › Analisi quote › Disegno: ballon messi in automatico, niente lavoro manuale
+
+- `produzione/disegni_ballon.py`: `automatiche` + `metti_automatiche`: sulle scansioni il portale mette da solo i ballon letti uguali due volte e presenti in un punto solo (su 2 scansioni vere con 357 ballon confermati: 158 messi, 0 sbagliati); le correzioni di una persona vincono. Stato con `sul_disegno` e `dall_ai`.
+- `produzione/models.py` + migrazione `0021_posizione_ballon_fonte_ai`: fonte «Letto dall'AI».
+- `produzione/views.py`: il disegno si vede subito a tutti, niente più blocco «da preparare».
+- `static/produzione/js/aq_disegno.js`, `analisi_quote.js`: tolti «Da posizionare» e il conteggio «da completare»; «Non sul disegno» con il rimando della quota al 3D; a mano solo «Sposta» e «Togli dal disegno». Statici `v=20261216i`.
+- Test `tests_disegno_ballon`; guida, Centro guide, `docs/moduli/produzione.md`.
+
+### Produzione › Analisi quote › Disegno: ricerca dei ballon sulle scansioni più precisa (doppia lettura AI)
+
+- `produzione/disegni_ballon.py`: ogni cerchio candidato è letto due volte su ritagli centrati e mascherati (largo e stretto, contrasto per la matita); proposta sicura solo se le letture coincidono, incerta se danno due numeri diversi. Su 2 scansioni vere con 357 ballon confermati: proposte sbagliate da 40 su 165 a 6 su 117.
+- `static/produzione/js/aq_disegno.js`, `css/aq_disegno.css`: cerchio arancione pieno = sicura, tratteggiato chiaro = incerta; stato «N sicure». Statici `v=20261216h`.
+- Test `tests_disegno_ballon` (ritaglio mascherato, doppia lettura, lettura singola scartata); guide e `docs/moduli/produzione.md`.
 
 ### Ticket › allegati copiati nei Documenti dell'asset alla chiusura
 

@@ -147,15 +147,15 @@ class VisibilitaTests(DisegnoBase):
 
         self.client.force_login(_create_user_with_legacy(username="prod-op3", legacy_user_id=684, role_id=2, role_name="operatore"))
 
-    def test_incompleto_non_si_mostra_a_chi_non_prepara(self):
+    def test_si_mostra_a_tutti_con_quello_che_ricava_da_solo(self):
+        # nessun passo manuale: il disegno si vede subito con i ballon messi in automatico, gli altri numeri senza punto
         db.leggi(PN)
         self._operatore()
         with mock.patch("produzione.views.request_has_permission_code", side_effect=lambda r, c: c != "produzione.quote.manage"):
             st = self.client.get(reverse("produzione:api_disegno"), {"pn": PN}).json()
-            self.assertEqual((st["pagine"], st["completo"], st["puo_preparare"]), ([], False, False))
-            self.assertTrue(all(r["pos"] is None for r in st["numeri"]))
-            self.assertEqual(self.client.get(reverse("produzione:api_disegno_pagina"), {"pn": PN, "p": 0}).status_code, 403)
-            self.assertEqual(self.azione(azione="assente", numero="13").status_code, 403)
+            self.assertEqual((st["pagine"], st["completo"], st["puo_preparare"], st["sul_disegno"]), ([[600.0, 400.0]], False, False, 1))
+            self.assertEqual(self.client.get(reverse("produzione:api_disegno_pagina"), {"pn": PN, "p": 0}).status_code, 200)
+            self.assertEqual(self.azione(azione="assente", numero="13").status_code, 403)      # correggere resta di chi gestisce
 
     def test_completo_si_mostra_a_tutti(self):
         db.leggi(PN)
@@ -222,21 +222,66 @@ class ScansioneTests(DisegnoBase):
         self.assertEqual(len(c), 3, punti)
         self.assertTrue(all(abs(x - ax) <= 3 and abs(y - ay) <= 3 for (x, y), (ax, ay) in zip(punti, [(100, 100), (218, 292), (400, 300)])), punti)
 
+    def test_ritaglio_ballon_centrato_e_mascherato(self):
+        import cv2
+        import fitz
+        import numpy as np
+
+        doc = fitz.open()
+        pg = doc.new_page(width=300, height=300)
+        pg.draw_circle((100, 100), 10, color=(0.6, 0.6, 0.6), width=1)               # matita chiara
+        pg.draw_rect(fitz.Rect(118, 90, 130, 110), color=(0, 0, 0), fill=(0, 0, 0))  # testo vicino
+        g = cv2.imdecode(np.frombuffer(db.ritaglio_ballon(pg, 100, 100, 10), np.uint8), cv2.IMREAD_GRAYSCALE)
+        h, w = g.shape
+        self.assertTrue((g[:, int(w * 0.92):] == 255).all())                          # fuori dal cerchio: bianco
+        self.assertLess(int(g[h // 2, int(w * (0.5 + 10 / 32))]), 120)                # l'anello chiaro diventa scuro
+
     def test_ricerca_in_background_e_proposte(self):
         d = db.leggi(PN)
         self.assertEqual((d.tipo, d.ricerca_stato), ("immagine", "coda"))
         self.assertEqual(self.accodati.call_args[0][:2], ("produzione.tasks.run_cerca_ballon", PN))
         self.assertFalse(PosizioneBallon.objects.filter(disegno=d).exists())        # una scansione non mette niente da sola
-        letture = iter(["012", "Il numero è 99", "NO"])
+        # due letture per candidato (la seconda solo se la prima è un numero): uguali → sicura, diverse → due incerte
+        letture = iter(["012", "12", "Il numero è 99", "54", "254"])
         with mock.patch.object(db, "leggi_ai", side_effect=lambda png: next(letture)):
             esito = db.cerca_passo(PN)
-        self.assertEqual((esito["stato"], esito["letti"], esito["proposte"]), ("fatta", 3, 1))
+        self.assertEqual((esito["stato"], esito["letti"], esito["proposte"]), ("fatta", 3, 3))
         d.refresh_from_db()
-        self.assertEqual(db.proposte(d, "12"), [[0, d.ricerca_candidati[0][1], d.ricerca_candidati[0][2]]])
+        c0, c2 = d.ricerca_candidati[0], d.ricerca_candidati[2]
+        self.assertEqual(db.proposte(d, "12"), [[0, c0[1], c0[2], 1]])
+        self.assertEqual(db.proposte(d, "54"), [[0, c2[1], c2[2], 0]])
+        self.assertEqual(db.proposte(d, "254"), [[0, c2[1], c2[2], 0]])
         self.assertEqual(db.proposte(d, "99"), [])                                   # risposta che non è solo un numero
-        self.assertFalse(PosizioneBallon.objects.filter(disegno=d).exists())        # proposte, mai posizioni
+        # il 12 (due letture uguali, unico punto, numero CMM) va da solo sul disegno; il 54/254 incerto no
+        self.assertEqual(list(PosizioneBallon.objects.filter(disegno=d, attiva=True).values_list("numero", "fonte")), [("12", "ai")])
         st = self.client.get(reverse("produzione:api_disegno"), {"pn": PN}).json()["ricerca"]
-        self.assertEqual((st["stato"], st["proposte"]), ("fatta", 1))
+        self.assertEqual((st["stato"], st["proposte"], st["sicure"]), ("fatta", 1, 1))   # solo i numeri CMM
+
+    def test_automatiche_solo_se_sicure_e_uniche(self):
+        p = lambda pg, x, n, s=1: [pg, x, 10.0, n, s]
+        numeri = {"12", "13", "14", "15", "16"}
+        prop = [p(0, 10, "12"),                                   # sicura, unica → sì
+                p(0, 50, "13"), p(0, 90, "13"),                   # due punti → no
+                p(0, 130, "14"), p(0, 170, "14", 0),              # sicura ma letta incerta altrove → no
+                p(0, 210, "15"), p(0, 212, "16"),                 # stesso punto, due numeri sicuri → nessuno
+                p(0, 250, "99")]                                  # non è un numero CMM
+        self.assertEqual(db.automatiche(prop, numeri), {"12": [0, 10, 10.0]})
+
+    def test_correzione_vince_sulla_lettura(self):
+        d = db.leggi(PN)
+        letture = iter(["12", "12", "NO", "NO"])
+        with mock.patch.object(db, "leggi_ai", side_effect=lambda png: next(letture)):
+            db.cerca_passo(PN)
+        db.togli(d, "12", self.admin)                             # una persona lo toglie: la rilettura non lo rimette
+        d.refresh_from_db()
+        self.assertEqual(db.metti_automatiche(d), 0)
+        self.assertFalse(PosizioneBallon.objects.filter(disegno=d, attiva=True).exists())
+
+    def test_una_sola_lettura_non_basta(self):
+        db.leggi(PN)
+        letture = iter(["12", "NO", "NO", "NO"])
+        with mock.patch.object(db, "leggi_ai", side_effect=lambda png: next(letture)):
+            self.assertEqual(db.cerca_passo(PN)["proposte"], 0)
 
     def test_ai_che_non_risponde_ferma_la_ricerca(self):
         db.leggi(PN)

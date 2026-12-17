@@ -253,13 +253,15 @@ def leggi(pn: str, utente=None):
 
 def proposte(d, numero: str) -> list[list[float]]:
     """Dove il numero compare come testo nel PDF (anche più volte o fuori da un cerchio): aiuto a chi posiziona.
-    Non sono dati: diventano una posizione solo con il clic e il controllo."""
+    Non sono dati: diventano una posizione solo con il clic e il controllo. Sulle scansioni ``[pagina, x, y, sicura]``:
+    sicura (1) se le due letture dell'AI coincidono, incerta (0) se non coincidono, prima le sicure."""
     import fitz
 
     if not d.percorso:
         return []
     if d.tipo == d.Tipo.IMMAGINE:          # scansione: dove l'AI ha letto quel numero dentro un cerchio
-        return [[p[0], p[1], p[2]] for p in (d.ricerca_proposte or []) if p[3] == numero][:20]
+        tutte = [[p[0], p[1], p[2], p[4] if len(p) > 4 else 0] for p in (d.ricerca_proposte or []) if p[3] == numero]
+        return sorted(tutte, key=lambda p: -p[3])[:20]
     if d.tipo != d.Tipo.TESTO:
         return []
     out = []
@@ -269,7 +271,7 @@ def proposte(d, numero: str) -> list[list[float]]:
                 for w in pg.get_text("words"):
                     if NUMERO_LETTO.match(w[4].strip().upper()) and normalizza_numero(w[4]) == numero:
                         c = fitz.Point((w[0] + w[2]) / 2, (w[1] + w[3]) / 2) * pg.rotation_matrix
-                        out.append([i, round(c.x, 1), round(c.y, 1)])
+                        out.append([i, round(c.x, 1), round(c.y, 1), 1])
     except Exception:
         return []
     return out[:20]
@@ -291,6 +293,32 @@ def ritaglio(d, pagina: int, x: float, y: float, lato: float = LATO_RITAGLIO) ->
         pg = doc[pagina]
         clip = fitz.Rect(x - lato, y - lato, x + lato, y + lato) & pg.rect
         return pg.get_pixmap(dpi=DPI_RITAGLIO, clip=clip).tobytes("png")
+
+
+def ritaglio_ballon(pg, x: float, y: float, r: float, lato: float = 1.6, maschera: float = 1.25,
+                    minimo: float = 8.0) -> bytes:
+    """Ritaglio di un candidato della ricerca letto dall'AI: centrato sul cerchio e grande in proporzione al raggio
+    (``lato`` raggi), bianco oltre ``maschera`` raggi (così l'AI non legge i numeri vicini) e tratti chiari scuriti
+    (matita). Due misure: stretto (default) e largo (``RITAGLIO_LARGO``, per ovali piccoli con tre cifre)."""
+    import cv2
+    import fitz
+    import numpy as np
+
+    r = max(float(r), minimo)
+    raggio_maschera = maschera
+    lato = r * lato
+    dpi = int(max(DPI_RITAGLIO, min(600, DPI_RITAGLIO * LATO_RITAGLIO / lato)))
+    clip = fitz.Rect(x - lato, y - lato, x + lato, y + lato) & pg.rect
+    pix = pg.get_pixmap(dpi=dpi, clip=clip, colorspace=fitz.csGRAY)
+    g = np.frombuffer(pix.samples, np.uint8).reshape(pix.height, pix.width).copy()
+    s = dpi / 72
+    fuori = np.zeros_like(g)
+    cv2.circle(fuori, (int((x - clip.x0) * s), int((y - clip.y0) * s)), int(r * raggio_maschera * s), 255, -1)
+    g[fuori == 0] = 255
+    basso = float(np.percentile(g, 1))
+    g = np.clip((g.astype(float) - basso) / max(255 - basso, 1.0), 0, 1)
+    g = (255 * g ** 2.2).astype(np.uint8)
+    return cv2.imencode(".png", g)[1].tobytes()
 
 
 # ── ricerca dei ballon sulle scansioni ────────────────────────────────────────────────────────────────────
@@ -442,6 +470,75 @@ def _esterni(b, mm: float, aggiungi, minimo: float, massimo: float) -> None:
                 aggiungi(x + w / 2, y + h / 2, max(w, h) / 2)
 
 
+RITAGLIO_LARGO = {"lato": 2.0, "maschera": 1.7, "minimo": 11.0}
+
+
+def _proposte_candidato(doc, c) -> list[list]:
+    """Due letture dello stesso candidato, ritaglio largo e ritaglio stretto (la seconda solo se la prima è un numero).
+    Coincidono → una proposta sicura; due numeri diversi → due proposte incerte; una sola lettura → niente (su due
+    disegni veri quasi sempre rumore). Prova su 2 disegni scansionati con 357 ballon confermati a mano: col ritaglio
+    fisso di prima 125 proposte giuste e 40 sbagliate, con le due letture concordi 111 giuste e 6 sbagliate."""
+    p, x, y, r = c
+    pg = doc[int(p)]
+    a = normalizza_numero(leggi_ai(ritaglio_ballon(pg, x, y, r, **RITAGLIO_LARGO)))
+    if not a:
+        return []
+    b = normalizza_numero(leggi_ai(ritaglio_ballon(pg, x, y, r)))
+    if not b:
+        return []
+    if a == b:
+        return [[int(p), x, y, a, 1]]
+    return [[int(p), x, y, a, 0], [int(p), x, y, b, 0]]
+
+
+VICINO_PT = 8.0                 # due letture più vicine di così sono lo stesso punto
+
+
+def automatiche(proposte: list, numeri) -> dict[str, list]:
+    """Le proposte della ricerca che il portale mette da solo: ``{numero: [pagina, x, y]}``. Solo numeri CMM, solo
+    letture sicure (due letture uguali), il numero in un punto solo del disegno, nessuna altra lettura dello stesso
+    numero altrove (nemmeno incerta) e nessuna lettura sicura di un altro numero nello stesso punto."""
+    import math
+
+    vicini = lambda a, b: a[0] == b[0] and math.hypot(a[1] - b[1], a[2] - b[2]) < VICINO_PT
+    out = {}
+    for n in numeri:
+        dove = [p for p in proposte if p[3] == n]
+        sicure = [p for p in dove if len(p) > 4 and p[4]]
+        if not sicure:
+            continue
+        luogo = sicure[0]
+        if any(not vicini(p, luogo) for p in dove):
+            continue
+        if any(p[3] != n and len(p) > 4 and p[4] and vicini(p, luogo) for p in proposte):
+            continue
+        out[n] = [int(luogo[0]), luogo[1], luogo[2]]
+    return out
+
+
+def metti_automatiche(d) -> int:
+    """Mette sul disegno le posizioni lette dall'AI (``automatiche``) e toglie quelle messe dall'AI in una ricerca di
+    prima. Le posizioni messe o tolte da una persona restano: la correzione vince sulla lettura."""
+    from .models import PosizioneBallon
+
+    with transaction.atomic():
+        PosizioneBallon.objects.filter(disegno=d, attiva=True, fonte=PosizioneBallon.Fonte.AI).update(attiva=False, tolta_il=timezone.now())
+        gia = set(PosizioneBallon.objects.filter(disegno=d, attiva=True).values_list("numero", flat=True))
+        corretti = PosizioneBallon.objects.filter(disegno=d, attiva=False, tolta_da__isnull=False, fonte=PosizioneBallon.Fonte.AI)
+        if d.modificato_il:             # solo le correzioni su questa revisione del disegno
+            corretti = corretti.filter(tolta_il__gte=d.modificato_il)
+        corretti = set(corretti.values_list("numero", flat=True))
+        messe = 0
+        for n, (p, x, y) in automatiche(d.ricerca_proposte or [], set(numeri_cmm(d.pn))).items():
+            if n in gia or n in corretti:
+                continue
+            r = next((c[3] for c in d.ricerca_candidati if c[0] == p and abs(c[1] - x) < 0.5 and abs(c[2] - y) < 0.5), 8)
+            PosizioneBallon.objects.create(disegno=d, numero=n, pagina=p, x=x, y=y, raggio=r, lettura_ai=n,
+                                           fonte=PosizioneBallon.Fonte.AI)
+            messe += 1
+    return messe
+
+
 def accoda_ricerca(d, subito: bool = False) -> bool:
     """Accoda la ricerca dei ballon di una scansione (una volta sola per file); ``False`` se non serve o è in corso."""
     from django_q.tasks import async_task
@@ -460,8 +557,8 @@ def accoda_ricerca(d, subito: bool = False) -> bool:
 
 def cerca_passo(pn: str, secondi: int = SECONDI_PASSO) -> dict:
     """Un passo della ricerca: al primo trova i cerchi, poi legge con l'AI i candidati per ``secondi`` e salva;
-    se ne restano accoda il passo dopo. Le letture usano lo stesso ritaglio e la stessa domanda del controllo del
-    clic, e contano solo se sono esattamente un numero."""
+    se ne restano accoda il passo dopo. Ogni candidato si legge con la domanda del controllo del clic su un
+    ritaglio centrato e mascherato (``ritaglio_ballon``); la lettura conta solo se è esattamente un numero."""
     import time
 
     import fitz
@@ -484,12 +581,7 @@ def cerca_passo(pn: str, secondi: int = SECONDI_PASSO) -> dict:
                     d.save(update_fields=["ricerca_candidati", "ricerca_letti", "ricerca_proposte", "ricerca_stato"])
                 cand, prop = d.ricerca_candidati, list(d.ricerca_proposte)
                 while d.ricerca_letti < len(cand) and time.monotonic() < fine:
-                    p, x, y, _r = cand[d.ricerca_letti]
-                    pg = doc[int(p)]
-                    clip = fitz.Rect(x - LATO_RITAGLIO, y - LATO_RITAGLIO, x + LATO_RITAGLIO, y + LATO_RITAGLIO) & pg.rect
-                    n = normalizza_numero(leggi_ai(pg.get_pixmap(dpi=DPI_RITAGLIO, clip=clip).tobytes("png")))
-                    if n:
-                        prop.append([int(p), x, y, n])
+                    prop += _proposte_candidato(doc, cand[d.ricerca_letti])
                     d.ricerca_letti += 1
                     if d.ricerca_letti % 10 == 0:
                         d.ricerca_proposte = prop
@@ -506,6 +598,8 @@ def cerca_passo(pn: str, secondi: int = SECONDI_PASSO) -> dict:
             if d.ricerca_letti >= len(cand):
                 d.ricerca_stato, d.ricerca_il = "fatta", timezone.now()
         d.save(update_fields=["ricerca_stato", "ricerca_errore", "ricerca_letti", "ricerca_proposte", "ricerca_il"])
+        if d.ricerca_stato == "fatta":
+            metti_automatiche(d)
     finally:
         cache.delete(_BLOCCO_RICERCA.format(pn))
     if d.ricerca_stato == "corso":
@@ -558,7 +652,8 @@ def stato(pn: str) -> dict:
             "pos": [p.pagina, p.x, p.y, p.raggio] if p and p.stato != PosizioneBallon.Stato.NON_SUL_DISEGNO else None,
             "stato": p.stato if p else "", "fonte": p.fonte if p else "",
             "lettura_ai": p.lettura_ai if p else "", "diversa": bool(p and p.confermata_diversa),
-            "da": (p.creata_da.get_full_name() or p.creata_da.get_username()) if p and p.creata_da else ("lettura del PDF" if p else ""),
+            "da": (p.creata_da.get_full_name() or p.creata_da.get_username()) if p and p.creata_da
+            else ("lettura dell'AI" if p and p.fonte == PosizioneBallon.Fonte.AI else "lettura del PDF" if p else ""),
             "il": timezone.localtime(p.creata_il).strftime("%d/%m/%Y %H:%M") if p else "",
         })
     return {
@@ -567,11 +662,14 @@ def stato(pn: str) -> dict:
         "errore": d.errore if d else "", "pagine": d.pagine if d and d.percorso else [],
         "letto_il": timezone.localtime(d.letto_il).strftime("%d/%m/%Y %H:%M") if d and d.letto_il else "",
         "numeri": righe, "fatti": fatti, "totale": len(righe), "completo": bool(righe) and fatti == len(righe),
+        "sul_disegno": sum(1 for r in righe if r["pos"]),
+        "dall_ai": sum(1 for r in righe if r["pos"] and r["fonte"] == PosizioneBallon.Fonte.AI),
         "ai": bool(modello_ai() and getattr(settings, "OLLAMA_BASE_URL", "")),
         "ricerca": {
             "stato": d.ricerca_stato if d else "", "letti": d.ricerca_letti if d else 0,
             "candidati": len(d.ricerca_candidati) if d else 0, "errore": d.ricerca_errore if d else "",
             "proposte": len({p[3] for p in d.ricerca_proposte if p[3] in numeri}) if d else 0,
+            "sicure": len({p[3] for p in d.ricerca_proposte if p[3] in numeri and len(p) > 4 and p[4]}) if d else 0,
             "il": timezone.localtime(d.ricerca_il).strftime("%d/%m/%Y %H:%M") if d and d.ricerca_il else "",
         },
     }

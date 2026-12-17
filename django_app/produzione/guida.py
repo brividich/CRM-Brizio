@@ -231,22 +231,17 @@ SEZIONI: list[dict] = [
                  "grigio quota di un altro programma). Clic su un ballon: le quote con quel numero e «Apri» la quota. "
                  "Rotella = zoom, trascina = sposta, menu dei fogli se sono più di uno."),
             ]),
-            ("p", "Disegno, come nasce (anteprima): i numeri scritti come testo dentro un cerchio del PDF, una volta sola, "
-                  "si mettono da soli. Gli altri (scansioni, numeri ripetuti) li mette chi ha il permesso «Gestire le quote "
-                  "CMM»: «Da posizionare N» → «Dov'è il N?» → clic sul punto (sui PDF con testo i cerchi arancioni sono "
-                  "dove il numero compare). L'AI interna rilegge il numero nel ritaglio: se legge lo stesso numero la "
-                  "posizione vale, se legge altro mostra il ritaglio e chiede «Sì, è il N» oppure «No, riprovo», se non "
-                  "risponde la posizione resta «da verificare» (tratteggiata, «Riverifica con l'AI»). «Non è sul disegno» "
-                  "per le quote senza ballon; «Sposta» e «Togli dal disegno» dal ballon scelto. Finché un numero non è "
-                  "sistemato chi non prepara vede solo «Disegno da preparare: X di Y». Ogni posizione resta con chi l'ha "
-                  "messa e quando; se nella cartella arriva un ballonato nuovo («Rileggi il disegno») le posizioni a mano "
-                  "di prima si disattivano. In caso di dubbio fa fede il disegno originale."),
-            ("p", "Disegni scansionati: alla prima apertura l'AI interna cerca i ballon in background (qualche minuto per "
-                  "foglio; la scheda dice «L'AI sta cercando i ballon: X di Y cerchi letti»). Trova i cerchi sull'immagine e "
-                  "legge il numero dentro ciascuno con la stessa domanda del controllo del clic: in «Dov'è il N?» i cerchi "
-                  "arancioni sono i punti dove ha letto N. Sono solo proposte: il punto lo conferma chi prepara, col clic. "
-                  "«Cerca i ballon con l'AI» rifà la ricerca; un ballonato nuovo nella cartella la rifà da sé. Non tutti i "
-                  "ballon vengono trovati (ballon vicinissimi, numero attaccato all'anello): quelli si cercano a occhio."),
+            ("p", "Disegno, come nasce (anteprima): i ballon li mette il portale da solo, nessuno deve posizionarli. Sui "
+                  "PDF con testo valgono i numeri scritti dentro un cerchio, una volta sola. Sulle scansioni l'AI interna, in "
+                  "background alla prima apertura, trova i cerchi e legge ogni numero due volte (ritaglio largo e stretto, "
+                  "centrati e con il bianco attorno): il ballon va sul disegno solo se le due letture danno lo stesso numero "
+                  "CMM e quel numero compare in un punto solo del disegno (su due scansioni vere con 357 ballon confermati: "
+                  "158 messi, nessuno sbagliato). Gli altri numeri sono in «Non sul disegno», sotto il disegno: clic sul "
+                  "numero = la sua quota sul 3D. Il disegno si vede subito, con quello che il portale ricava da solo."),
+            ("p", "Correzione (facoltativa, chi ha il permesso «Gestire le quote CMM»): clic su un ballon sbagliato › «Sposta» "
+                  "(clic sul punto giusto, l'AI rilegge il numero lì) o «Togli dal disegno». La correzione vince: una rilettura "
+                  "dell'AI non rimette un ballon tolto a mano. «Rileggi i ballon con l'AI» rifà la lettura della scansione; un "
+                  "ballonato nuovo nella cartella la rifà da sé. In caso di dubbio fa fede il disegno originale."),
             ("p", "Tolleranza usata: per le quote con nominale 0 e solo limite superiore (planarità, rotondità, "
                   "posizione, concentricità…) conta da 0 al limite, e il Cpk è (limite − media) / 3σ; per le altre conta "
                   "dal centro della zona di tolleranza. Una quota è il nome scritto nel report col suo nominale: se il "
