@@ -97,6 +97,10 @@ class SegnaliTests(SimpleTestCase):
         self.assertLess(spc.rischio_prossimo(centrata, 40.0, 40.025, 40.0), 0.001)
         al_limite = _serie(2, 30, 40.0015, 0.002)
         self.assertGreater(spc.rischio_prossimo(al_limite, 40.0, 40.025, 40.0), 0.2)
+        # quota senza tolleranza (coordinata del report): nessun rischio, non il 100%
+        self.assertIsNone(spc.rischio_prossimo(centrata, 40.0125, 40.0125, 40.0125))
+        senza = spc.capacita(centrata, 40.0125, 40.0125, 40.0125)
+        self.assertEqual((senza["cpk"], senza["verdetto"]), (None, None))
 
     def test_forchetta_pezzi(self):
         basso, alto = spc.pezzi_al_limite(0.02, 0.005, 0.6)
@@ -147,6 +151,7 @@ class UgualeAlJavaScriptTests(SimpleTestCase):
             {"xs": [round(0.005 * random.Random(13).weibullvariate(1, 1.8) + 0.0001 * i, 5) for i in range(40)],
              "lsl": 0.0, "usl": 0.02, "nom": 0.0},
             {"xs": _serie(14, 40, 10, 0.01, salto=(25, 0.012)), "lsl": 9.95, "usl": 10.05, "nom": 10.0},
+            {"xs": _serie(15, 30, 88.27, 0.004), "lsl": 88.279, "usl": 88.279, "nom": 88.279},   # senza tolleranza
         ]
         script = JS.read_text(encoding="utf-8") + "\nconst casi = " + json.dumps(casi) + ";\n" + """
 const out = casi.map(c => {
@@ -167,7 +172,11 @@ console.log(JSON.stringify(out));
                 self.assertAlmostEqual(cap[k_py], j[k_js], places=6, msg=(k_py, c["xs"][:3]))
             self.assertEqual((cap["metodo"], cap["verdetto"]), (j["metodo"], j["verdetto"]))
             self.assertEqual([[str(g["regola"]), g["da"], g["a"]] for g in spc.segnali(c["xs"])], j["segnali"])
-            self.assertAlmostEqual(spc.rischio_prossimo(c["xs"], c["lsl"], c["usl"], c["nom"]), j["rischio"], places=6)
+            rischio = spc.rischio_prossimo(c["xs"], c["lsl"], c["usl"], c["nom"])
+            if rischio is None:
+                self.assertIsNone(j["rischio"])
+            else:
+                self.assertAlmostEqual(rischio, j["rischio"], places=6)
             self.assertEqual([p["indice"] for p in spc.punti_cambio(c["xs"])], j["cambi"])
             d = spc.deriva([spc.usata(x, c["nom"], c["lsl"], c["usl"]) for x in c["xs"]])
             self.assertEqual(d is None, j["deriva"] is None)

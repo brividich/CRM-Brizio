@@ -119,6 +119,7 @@
   const statoCpk = s => !s || s.indice === null || s.indice === undefined ? null
     : s.verdetto === 'capace' ? { c: 'ok', t: 'Capace' } : s.verdetto === 'al limite' ? { c: 'warn', t: 'Al limite' }
     : s.verdetto === 'non capace' ? { c: 'crit', t: 'Non capace' } : { c: 'muto', t: 'Pochi dati' };
+  const scalaPct = x => S.scala === 'pct' && !(x && x.senza);   // senza tolleranza: sempre i valori
   const vicina = s => s.n && !s.ultimo.f && s.ultimo.u !== null && Math.abs(s.ultimo.u) >= SPC.TOLLERANZA_AL_LIMITE;
 
   /* ── stato nell'indirizzo (link condivisibili) ───────────────────────── */
@@ -215,7 +216,9 @@
       }
       const s = statistiche(pts, q);
       const oggi = s.i0 ? pts.slice(s.i0) : pts;
-      return { q, qi, pts, s, deriva: deriva(oggi.map(p => p.u)),
+      // senza tolleranza: valore che il report stampa senza limiti (coordinate di una posizione), solo andamento
+      const senza = pts.length > 0 && pts.every(p => p.usl - p.lsl <= 0);
+      return { q, qi, pts, s, senza, deriva: deriva(oggi.map(p => p.u)),
         segnali: segnali(oggi.map(p => p.x), rifBase(q, oggi)).map(g => Object.assign({}, g, { da: g.da + s.i0, a: g.a + s.i0 })) };
     });
   }
@@ -406,7 +409,8 @@
         onclick: () => apriQuota(x.q.id), onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); apriQuota(x.q.id); } } },
         cb,
         el('div', { class: 'aq-voce-nome' }, el('b', {}, iconaId(x.q.tipo), x.q.nome), el('small', {}, `${S.ord ? (x.q.sezione || '') + ' · ' : ''}nom. ${num(x.q.nominale)}`,
-          x.deriva ? el('span', { class: 'aq-mini is-warn', text: 'deriva' }) : null, x.q.unite && x.q.unite.length ? el('span', { class: 'aq-mini', text: 'unita' }) : null)),
+          x.deriva ? el('span', { class: 'aq-mini is-warn', text: 'deriva' }) : null,
+          x.senza ? el('span', { class: 'aq-mini', text: 'senza toll.', title: 'Valore senza tolleranze nel report: solo andamento' }) : null, x.q.unite && x.q.unite.length ? el('span', { class: 'aq-mini', text: 'unita' }) : null)),
         sparkline(x), badge(x));
       box.append(voce);
     });
@@ -445,14 +449,14 @@
   function graficoQuota(box, x) {
     const pts = x.pts.filter(p => nelZoom(p.ri));
     const W = Math.max(420, box.clientWidth || 800), H = 340, L = 66, R = 18, T = 14, B = 46;
-    const pc = S.scala === 'pct';
+    const pc = scalaPct(x);
     const val = p => pc ? p.u * 100 : p.x;
     const s = statistiche(pts, x.q);
     let lo = Infinity, hi = -Infinity;
     const infPc = p => p.uni ? 0 : -100;
     pts.forEach(p => {
       const v = val(p); if (v === null || !isFinite(v)) return;
-      lo = Math.min(lo, v, pc ? infPc(p) : p.lsl); hi = Math.max(hi, v, pc ? 100 : p.usl);
+      lo = Math.min(lo, v, pc ? infPc(p) : x.senza ? v : p.lsl); hi = Math.max(hi, v, pc ? 100 : x.senza ? v : p.usl);
     });
     if (S.sigma && s.controllo && !pc) { lo = Math.min(lo, s.controllo.lci); hi = Math.max(hi, s.controllo.lcs); }
     if (!isFinite(lo)) { lo = -1; hi = 1; }
@@ -474,10 +478,12 @@
       // banda di tolleranza (i limiti possono cambiare fra le revisioni)
       const sup = pts.map((p, i) => `${X(i)},${Y(pc ? 100 : p.usl)}`);
       const inf = pts.map((p, i) => `${X(i)},${Y(pc ? infPc(p) : p.lsl)}`).reverse();
-      svg.append(sv('polygon', { class: 'g-banda', points: n > 1 ? [...sup, ...inf].join(' ') : `${L},${Y(pc ? 100 : pts[0].usl)} ${W - R},${Y(pc ? 100 : pts[0].usl)} ${W - R},${Y(pc ? infPc(pts[0]) : pts[0].lsl)} ${L},${Y(pc ? infPc(pts[0]) : pts[0].lsl)}` }));
+      if (!x.senza) svg.append(sv('polygon', { class: 'g-banda', points: n > 1 ? [...sup, ...inf].join(' ') : `${L},${Y(pc ? 100 : pts[0].usl)} ${W - R},${Y(pc ? 100 : pts[0].usl)} ${W - R},${Y(pc ? infPc(pts[0]) : pts[0].lsl)} ${L},${Y(pc ? infPc(pts[0]) : pts[0].lsl)}` }));
       const linea = f => n > 1 ? pts.map((p, i) => `${X(i)},${Y(f(p))}`).join(' ') : `${L},${Y(f(pts[0]))} ${W - R},${Y(f(pts[0]))}`;
-      svg.append(sv('polyline', { class: 'g-limite', points: linea(p => pc ? 100 : p.usl) }));
-      svg.append(sv('polyline', { class: 'g-limite', points: linea(p => pc ? infPc(p) : p.lsl) }));
+      if (!x.senza) {
+        svg.append(sv('polyline', { class: 'g-limite', points: linea(p => pc ? 100 : p.usl) }));
+        svg.append(sv('polyline', { class: 'g-limite', points: linea(p => pc ? infPc(p) : p.lsl) }));
+      }
       const uNom = p => (usata(x.q.nominale, x.q.nominale, p.lsl, p.usl) ?? 0) * 100;
       svg.append(sv('polyline', { class: 'g-nominale', points: linea(p => pc ? uNom(p) : x.q.nominale) }));
       if (S.media && s.n && !pc) svg.append(sv('line', { class: 'g-media', x1: L, x2: W - R, y1: Y(s.media), y2: Y(s.media) }));
@@ -652,7 +658,7 @@
   function istogramma(box, x, dominio) {
     const pts = x.pts.filter(p => nelZoom(p.ri) && dominio.val(p) !== null && isFinite(dominio.val(p)));
     const W = 230, H = 340, L = 10, R = 10, T = 14, B = 46;
-    const pc = S.scala === 'pct';
+    const pc = scalaPct(x);
     const svg = sv('svg', { class: 'aq-svg', viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': `Distribuzione di ${x.q.nome}` });
     if (pts.length < 2) { box.replaceChildren(svg); return; }
     const ult = pts[pts.length - 1];
@@ -669,7 +675,7 @@
     conta.forEach((c, i) => {
       if (!c) return;
       const v0 = lo + i * passo, v1 = v0 + passo, centro = (v0 + v1) / 2;
-      const fuori = centro < LSL || centro > USL;
+      const fuori = !x.senza && (centro < LSL || centro > USL);
       const y0 = Y(v1) + 1, h = Math.max(1, Y(v0) - Y(v1) - 2);
       const b = sv('rect', { class: `g-barra${fuori ? ' is-fuori' : ''}`, x: L, y: y0, width: Math.max(2, Xc(c) - L), height: h, rx: 2 });
       const fv = v => pc ? `${Math.round(v)}%` : num(v);
@@ -677,7 +683,7 @@
       b.addEventListener('pointerleave', nascondiTooltip);
       svg.append(b);
     });
-    [LSL, USL].forEach(v => svg.append(sv('line', { class: 'g-limite', x1: L, x2: W - R, y1: Y(v), y2: Y(v) })));
+    if (!x.senza) [LSL, USL].forEach(v => svg.append(sv('line', { class: 'g-limite', x1: L, x2: W - R, y1: Y(v), y2: Y(v) })));
     if (!pc) {
       svg.append(sv('line', { class: 'g-nominale', x1: L, x2: W - R, y1: Y(x.q.nominale), y2: Y(x.q.nominale) }));
       const m = statistiche(pts).media;
@@ -719,7 +725,8 @@
     card.append(el('div', { class: 'aq-card-head' },
       el('h2', {}, solo ? null : iconaId(x.q.tipo), solo ? '' : x.q.nome, el('small', { text: [x.q.sezione, (SIMBOLI_ID[String(x.q.tipo || '').toLowerCase().replace(/[^a-z]/g, '')] || [])[1] || x.q.tipo, `nominale ${num(x.q.nominale)}`].filter(Boolean).join(' · ') })),
       el('div', { class: 'aq-opzioni' },
-        el('button', { type: 'button', class: 'aq-toggle', 'aria-pressed': S.scala === 'pct' ? 'true' : 'false', title: 'Mostra quanta tolleranza usa ogni misura: 0 = centro, ±100% = limite',
+        x.senza ? el('span', { class: 'aq-badge', text: 'Senza tolleranza', title: 'Il report stampa questo valore senza tolleranze: se ne segue l\'andamento, non si giudica fuori né si calcola il Cpk' })
+        : el('button', { type: 'button', class: 'aq-toggle', 'aria-pressed': S.scala === 'pct' ? 'true' : 'false', title: 'Mostra quanta tolleranza usa ogni misura: 0 = centro, ±100% = limite',
           onclick: () => { S.scala = S.scala === 'pct' ? 'valore' : 'pct'; disegnaVista(); } }, '% tolleranza'),
         toggle('Media', 'media', 'Linea della media'),
         toggle('Limiti di controllo', 'sigma', 'LCS e LCI fissi: centro ± 3σ di breve periodo della base di 25 pezzi (carta I-MR)'),
@@ -742,7 +749,7 @@
           el('b', { text: d.pezzi ? `al ritmo attuale ci arriva tra circa ${d.pezzi} pezzi` : 'la tendenza è già al limite' }),
           ` (retta sugli ultimi ${d.n} pezzi, ${pct(Math.abs(d.pendenza) * d.n)} della tolleranza in quei pezzi). Controllare usura utensile o correzioni.`)));
     }
-    if ((S.sigma || solo) && S.scala !== 'pct') card.append(rigaBase(x));
+    if ((S.sigma || solo) && !scalaPct(x)) card.append(rigaBase(x));
     if (x.q.unite && x.q.unite.length) {
       card.append(el('div', { class: 'aq-unite' }, 'Unite qui: ', ...x.q.unite.map(u => el('span', { class: 'aq-chip-unita' }, `${u.nome} · ${u.prog}`,
         puoQuote ? el('button', { type: 'button', title: 'Separa', 'aria-label': `Separa ${u.nome}`, onclick: async () => {
@@ -759,25 +766,26 @@
     if (dominio) istogramma(hbox, x, dominio);
     const st = statoCpk(s);
     const t = (et, v, sub, cls) => el('div', { class: `aq-tile${cls ? ' ' + cls : ''}` }, el('span', { text: et }), el('b', { text: v }), sub || null);
-    const ic = s.cpk_basso !== null && s.cpk_basso !== undefined ? `${num(s.cpk_basso, 2)} – ${num(s.cpk_alto, 2)} (95%)` : 'servono 5 misure';
+    const ic = x.senza ? 'senza tolleranza' : s.cpk_basso !== null && s.cpk_basso !== undefined ? `${num(s.cpk_basso, 2)} – ${num(s.cpk_alto, 2)} (95%)` : 'servono 5 misure';
     tiles.append(
       t('Misure', `${s.n || 0}`, S.zoom ? el('small', { text: 'nello zoom' }) : null),
       t('Fuori', `${s.nFuori || 0}`, el('small', { text: s.n ? pct(s.nFuori / s.n) : '' }), s.nFuori ? 'is-allerta' : ''),
       t('Media', num(s.media), el('small', { text: s.n ? `scarto dal nom. ${segno(s.media - x.q.nominale)}` : '' })),
       t('Sigma breve', num(s.sigma_breve), el('small', { text: `σ totale ${num(s.sd)}`, title: 'σ di breve periodo (escursioni mobili / 1,128) e di tutti i pezzi' })),
       t('Cpk', num(s.cpk, 2), el('small', { text: ic, title: 'Capacità della macchina (σ di breve periodo); intervallo sul peggiore fra Cpk e Ppk' })),
-      t('Ppk', num(s.ppk, 2), st ? el('span', { class: `aq-stato is-${st.c}`, text: st.t + (s.metodo === 'percentili' ? ' · percentili' : '') }) : el('small', { text: 'servono 5 misure' })),
+      t('Ppk', num(s.ppk, 2), st ? el('span', { class: `aq-stato is-${st.c}`, text: st.t + (s.metodo === 'percentili' ? ' · percentili' : '') }) : el('small', { text: x.senza ? 'senza tolleranza' : 'servono 5 misure' })),
       t('Rischio', s.rischio === null || s.rischio === undefined ? '—' : `${Math.round(s.rischio * 100)}%`, el('small', { text: 'prossimo pezzo fuori' }), s.rischio >= 0.1 ? 'is-allerta' : ''),
-      t('Ultima', s.n ? num(s.ultimo.x) : '—', s.n ? el('small', { text: `${D.report[s.ultimo.ri][1]} · ${s.ultimo.u === null ? '—' : pct(Math.abs(s.ultimo.u))} toll.`, title: 'S/N · tolleranza usata' }) : null, s.n && s.ultimo.f ? 'is-allerta' : ''),
+      t('Ultima', s.n ? num(s.ultimo.x) : '—', s.n ? el('small', { text: x.senza ? `${D.report[s.ultimo.ri][1]} · scarto ${segno(s.ultimo.x - x.q.nominale)}` : `${D.report[s.ultimo.ri][1]} · ${s.ultimo.u === null ? '—' : pct(Math.abs(s.ultimo.u))} toll.`, title: 'S/N · tolleranza usata' }) : null, s.n && s.ultimo.f ? 'is-allerta' : ''),
     );
-    legenda.append(el('span', {}, el('i'), 'Rilevato'), el('span', {}, el('i', { class: 'is-punto' }), 'Fuori tolleranza'),
-      el('span', {}, el('i', { class: 'is-banda' }), 'Zona di tolleranza'), el('span', {}, el('i', { class: 'is-limite' }), 'Limiti'),
-      el('span', {}, el('i', { class: 'is-nominale' }), 'Nominale'));
-    if (S.media && S.scala !== 'pct') legenda.append(el('span', {}, el('i', { class: 'is-media' }), 'Media'));
-    if (S.sigma && S.scala !== 'pct') legenda.append(el('span', {}, el('i', { class: 'is-sigma' }), 'Limiti di controllo'));
+    legenda.append(el('span', {}, el('i'), 'Rilevato'));
+    if (!x.senza) legenda.append(el('span', {}, el('i', { class: 'is-punto' }), 'Fuori tolleranza'),
+      el('span', {}, el('i', { class: 'is-banda' }), 'Zona di tolleranza'), el('span', {}, el('i', { class: 'is-limite' }), 'Limiti'));
+    legenda.append(el('span', {}, el('i', { class: 'is-nominale' }), 'Nominale'));
+    if (S.media && !scalaPct(x)) legenda.append(el('span', {}, el('i', { class: 'is-media' }), 'Media'));
+    if (S.sigma && !scalaPct(x)) legenda.append(el('span', {}, el('i', { class: 'is-sigma' }), 'Limiti di controllo'));
     if (colori) colori.m.forEach((c, op) => legenda.append(el('span', {}, el('i', { style: `border-top-color:${c};border-top-width:8px;width:8px;border-radius:50%` }), op)));
     if (x.deriva && !S.zoom) legenda.append(el('span', {}, el('i', { class: 'is-deriva' }), 'Tendenza'));
-    if (S.segnali && x.segnali.length && S.scala !== 'pct') legenda.append(el('span', {}, el('i', { class: 'is-segnale' }), 'Segnale di controllo'));
+    if (S.segnali && x.segnali.length && !scalaPct(x)) legenda.append(el('span', {}, el('i', { class: 'is-segnale' }), 'Segnale di controllo'));
     if (x.pts.some(p => (D.anomalie || {})[p.ri])) legenda.append(el('span', {}, el('b', { class: 'aq-rosso', text: '⚑ ' }), 'Segnalazione di anomalia'));
     legenda.append(el('span', { text: 'Trascina sul grafico per ingrandire.' }));
     if (S.segnali && x.segnali.length) {

@@ -9,6 +9,13 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Report CMM: registrati anche i valori senza tolleranza (17/12/2026)
+- `anomalie/report_cmm.py`: le righe del PDF con rilevato, nominale e Diff coerenti ma senza «Pos Tol»/«Neg Tol» (coordinate di una posizione, es. «1762,00_250 Pos P5.Y» e «.Z») non si scartano più: tolleranze a 0 e `senza_tolleranza`, mai fuori, niente eccedenza. Nel formato vecchio la coordinata senza nome («X» in colonna ID) prende il nome della quota sopra («064,00 X»). In segnalazione la misura ha il solo nominale (`dettaglio_controllo.frase_misura`: «nom. 88.279 rilevato 88.2622»), senza limiti né giudizio.
+- `produzione/report_cmm_indice.py`: `LETTORE = 3` e `va_riletto()`: il giro rilegge anche i report già con quote letti dal lettore 1-2 (`RILEGGI_ANCHE_CON_QUOTE`), così compaiono le coordinate nello storico. `MisuraCMM.senza_tolleranza` (`tol_sup == tol_inf`), nessuna migrazione.
+- `produzione/spc.py` + `static/produzione/js/spc.js`: `rischio_prossimo` = nessuno senza banda di tolleranza (prima 100%).
+- Protocollo del report e quadro quote: «senza tolleranza» al posto delle tolleranze; Analisi quote (`analisi_quote.js`): etichetta «senza toll.», niente fascia/limiti né «% tolleranza», Cpk/Ppk «senza tolleranza»; pannelli laterali (`protocollo.js`, `quota_pannello.js`) senza fascia né LS/LI.
+- Test: `anomalie/tests_report_cmm.py`, `produzione/tests_report_cmm.py`, `produzione/tests_spc.py`.
+
 ### SOC: report del Firebox, alert solo per i PC interni (17/12/2026)
 - `security/services/firebox_reports_api.py`: `client_interno()` — l'alert «ha contattato botnet/malware» si apre solo per client con IP interno (10/8, 172.16/12, 192.168/16, 100.64/10, IPv6 locali) o con un nome; un IP pubblico o uguale alla voce resta nelle righe del report. In prod il primo giro (14-16/12) aveva aperto 15 alert alti con l'IP esterno della botnet come «client»: scansioni da fuori bloccate, non PC interni.
 - `security/tests/test_threatsync_firebox.py`: test del client esterno.

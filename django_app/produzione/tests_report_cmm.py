@@ -86,16 +86,38 @@ class LetturaTests(ArchivioBase):
         self.scrivi("101_OP-2014-23000_ZP_SN002.pdf", _pdf_formato_vecchio("SN002"))
         cmm.leggi_pn("PN-ALFA-1")
         r = ReportCMM.objects.get(seriale="SN002")
-        self.assertEqual((r.righe, r.fuori, r.lettore, r.data.isoformat()), (6, 3, cmm.LETTORE, "2014-11-21"))
+        self.assertEqual((r.righe, r.fuori, r.lettore, r.data.isoformat()), (7, 3, cmm.LETTORE, "2014-11-21"))
         # Come se l'avesse letto il lettore di prima (nessuna quota): si rilegge anche se il file è uguale.
         ReportCMM.objects.filter(pk=r.pk).update(righe=0, fuori=0, lettore=1)
         r.misure.all().delete()
         self.assertTrue(ReportCMM.objects.get(pk=r.pk).da_rileggere)
         self.assertEqual(cmm.leggi_pn("PN-ALFA-1")["letti"], 1)
         r.refresh_from_db()
-        self.assertEqual((r.righe, r.lettore, r.misure.count()), (6, cmm.LETTORE, 6))
+        self.assertEqual((r.righe, r.lettore, r.misure.count()), (7, cmm.LETTORE, 7))
         self.assertFalse(r.da_rileggere)
         self.assertEqual(cmm.leggi_pn("PN-ALFA-1")["invariati"], 1)               # poi resta com'è
+
+    def test_coordinate_senza_tolleranza_e_rilettura_dei_report_con_quote(self):
+        self.scrivi("101_OP-2014-23000_ZP_SN002.pdf", _pdf_formato_vecchio("SN002"))
+        cmm.leggi_pn("PN-ALFA-1")
+        r = ReportCMM.objects.get(seriale="SN002")
+        x = r.misure.get(nome="064,00 X")
+        self.assertTrue(x.senza_tolleranza)
+        self.assertFalse(x.fuori or x.da_verificare)
+        self.assertEqual((x.tol_sup, x.tol_inf), (0.0, 0.0))
+        self.assertFalse(r.misure.get(nome="064,00").senza_tolleranza)
+        # Letto dal lettore 2 (senza le coordinate): si rilegge anche se ha già quote.
+        x.delete()
+        ReportCMM.objects.filter(pk=r.pk).update(righe=6, lettore=2)
+        self.assertTrue(ReportCMM.objects.get(pk=r.pk).da_rileggere)
+        self.assertEqual(cmm.leggi_pn("PN-ALFA-1")["letti"], 1)
+        self.assertTrue(r.misure.filter(nome="064,00 X").exists())
+        pagina = self.client.get(reverse("produzione:report_cmm", args=[r.pk]))
+        self.assertContains(pagina, "senza tolleranza")
+        riga = next(x for x in pagina.context["righe"] if x["m"].nome == "064,00 X")
+        self.assertEqual(riga["stato"], "ok")
+        self.assertIsNone(riga["u"])
+        self.assertIsNone(riga["g"])
 
     def test_giro_e_cartella_mancante(self):
         self.scrivi("210_OP-2026-100_ZPN_SN001_A.pdf", _pdf_report_sintetico("SN001"))

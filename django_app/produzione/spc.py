@@ -362,8 +362,8 @@ def segnali(xs, base=None, rif=None):
 def rischio_prossimo(xs, lsl, usl, nominale=None, pendenza_x=0.0):
     """Probabilità che il prossimo pezzo esca: livello attuale = EWMA della serie (più la pendenza della deriva,
     in unità della quota), dispersione = σ di breve periodo; per forma e posizione la coda della Weibull."""
-    if len(xs) < MIN_CAPACITA:
-        return None
+    if len(xs) < MIN_CAPACITA or usl - lsl <= 0:
+        return None          # quota senza tolleranza (coordinata del report): nessun limite da superare
     sb = sigma_breve(xs) or dev_std(xs)
     valori, _a = ewma(xs, xs[0], sb)
     livello = valori[-1] + (pendenza_x or 0.0)
