@@ -147,4 +147,5 @@ BUSINESS_FULL_MODELS: frozenset[str] = frozenset({
     "anagrafica.utensilecritico", "anagrafica.valutazionecompetenzastorico", "anagrafica.verificamacchina",
     "anagrafica.verificamacchinamisura", "anagrafica.visitasessione", "anagrafica.vistaelenco",
     "anagrafica.vocemacchinacatalogo",
+    "anagrafica.anzianitaregolacontratto", "anagrafica.anzianitacorrezione",
 })
