@@ -50,14 +50,47 @@
     r.addEventListener("click", function () { mostra(r.getAttribute("data-i"), false); });
     r.addEventListener("keydown", function (e) {
       var k = righe.indexOf(r);
-      if (e.key === "ArrowDown" && k < righe.length - 1) { e.preventDefault(); mostra(righe[k + 1].getAttribute("data-i"), true); }
-      else if (e.key === "ArrowUp" && k > 0) { e.preventDefault(); mostra(righe[k - 1].getAttribute("data-i"), true); }
+      var vicina = function (passo) { for (var j = k + passo; j >= 0 && j < righe.length; j += passo) if (!righe[j].hidden) return righe[j]; return null; };
+      var giu = e.key === "ArrowDown" ? vicina(1) : null, su = e.key === "ArrowUp" ? vicina(-1) : null;
+      if (giu) { e.preventDefault(); mostra(giu.getAttribute("data-i"), true); }
+      else if (su) { e.preventDefault(); mostra(su.getAttribute("data-i"), true); }
       else if (e.key === "Enter") { mostra(r.getAttribute("data-i"), false); }
     });
   });
   Array.prototype.forEach.call(foglie, function (f) {
     f.addEventListener("click", function (e) { e.preventDefault(); mostra(f.getAttribute("data-i"), true); });
   });
+
+  /* Cerca quota: nome della quota o del suo gruppo; nasconde righe, foglie e gruppi senza risultati. */
+  var cercaQ = sez.querySelector("[data-prot-cerca]");
+  function cercaQuote() {
+    var t = cercaQ.value.trim().toLowerCase().replace(/\s+/g, " ");
+    var ok = {};
+    righe.forEach(function (r) {
+      var tb = r.closest("tbody"), gruppo = tb && tb.querySelector(".prot-gruppo th");
+      var nome = r.querySelector("td.l b");
+      var testo = ((nome ? nome.textContent : "") + " " + (gruppo ? gruppo.textContent : "")).toLowerCase();
+      r.hidden = !!t && testo.indexOf(t) < 0;
+      if (!r.hidden) ok[r.getAttribute("data-i")] = 1;
+    });
+    Array.prototype.forEach.call(sez.querySelectorAll(".prot-tab tbody"), function (tb) {
+      tb.hidden = !!t && !tb.querySelector(".prot-riga:not([hidden])");
+    });
+    var nodo = null, visibili = 0;
+    var chiudi = function () { if (nodo) nodo.hidden = !!t && !visibili; };
+    Array.prototype.forEach.call(sez.querySelectorAll(".prot-albero > .prot-nodo, .prot-albero > .prot-foglia"), function (el) {
+      if (el.classList.contains("prot-nodo")) { chiudi(); nodo = el; visibili = 0; return; }
+      el.hidden = !!t && !ok[el.getAttribute("data-i")];
+      if (!el.hidden) visibili++;
+    });
+    chiudi();
+    var prima = righe.filter(function (r) { return !r.hidden; })[0];
+    if (t && prima && !righe.some(function (r) { return !r.hidden && r.classList.contains("is-sel"); })) mostra(prima.getAttribute("data-i"), false);
+  }
+  if (cercaQ) {
+    cercaQ.addEventListener("input", cercaQuote);
+    cercaQ.addEventListener("keydown", function (e) { if (e.key === "Escape") { cercaQ.value = ""; cercaQuote(); } });
+  }
 
   var KEY = "nhub.prot.compatta";
   var bott = sez.querySelector("[data-prot-densita]");

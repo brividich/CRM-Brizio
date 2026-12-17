@@ -301,7 +301,8 @@ SEZIONI: list[dict] = [
                   "quote fuori, DA VERIFICARE se il calcolo e l'eccedenza stampata non coincidono, OK, ESCLUSO se tolto "
                   "dall'analisi; accanto P/N, S/N, OP, programma, data e quote (fuori, al limite, totale)."),
             ("p", "Sotto, il «Protocollo» in tre parti. A sinistra «Quote» per gruppo del report, con l'icona di ognuna (✓ "
-                  "dentro, ! al limite oltre l'80% della tolleranza, ✕ fuori, ? da verificare): un clic porta alla quota. Al "
+                  "dentro, ! al limite oltre l'80% della tolleranza, ✕ fuori, ? da verificare): un clic porta alla quota; «Cerca "
+                  "quota» nella barra filtra per nome o gruppo (Esc la svuota). Al "
                   "centro la tabella nell'ordine del report: Nominale, Toll. sup, Toll. inf, Misurato, Deviazione (misurato − "
                   "nominale), «Grafico», «Fuori di» (di quanto supera il limite) e «Usata» (quanto della metà tolleranza è "
                   "consumato: 100% = al limite). Il grafico mostra la zona di tolleranza fra i due limiti, la fascia fino "

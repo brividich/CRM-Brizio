@@ -9,6 +9,9 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Report CMM: «Cerca quota» nel protocollo (17/12/2026)
+- `produzione/templates/produzione/report_cmm.html` + `static/produzione/js/protocollo.js`: casella «Cerca quota (nome o gruppo)» nella barra del protocollo; filtra al volo righe, gruppi ed elenco a sinistra, seleziona la prima trovata, Esc svuota; ↑ ↓ saltano le righe nascoste. `produzione.css`: `[hidden]` vince sul display di righe e foglie.
+
 ### Report CMM: registrati anche i valori senza tolleranza (17/12/2026)
 - `anomalie/report_cmm.py`: le righe del PDF con rilevato, nominale e Diff coerenti ma senza «Pos Tol»/«Neg Tol» (coordinate di una posizione, es. «1762,00_250 Pos P5.Y» e «.Z») non si scartano più: tolleranze a 0 e `senza_tolleranza`, mai fuori, niente eccedenza. Nel formato vecchio la coordinata senza nome («X» in colonna ID) prende il nome della quota sopra («064,00 X»). In segnalazione la misura ha il solo nominale (`dettaglio_controllo.frase_misura`: «nom. 88.279 rilevato 88.2622»), senza limiti né giudizio.
 - `produzione/report_cmm_indice.py`: `LETTORE = 3` e `va_riletto()`: il giro rilegge anche i report già con quote letti dal lettore 1-2 (`RILEGGI_ANCHE_CON_QUOTE`), così compaiono le coordinate nello storico. `MisuraCMM.senza_tolleranza` (`tol_sup == tol_inf`), nessuna migrazione.
