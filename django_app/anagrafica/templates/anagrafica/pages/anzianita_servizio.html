@@ -27,7 +27,7 @@
 .az-cessato td .az-badge { text-decoration:none; }
 .az-anno { background:#dbeafe !important; color:#1e40af; font-weight:800; box-shadow:inset 0 -2px 0 #3b82f6; }
 .az-passato { color:#94a3b8; }
-.az-na { color:#cbd5e1; }
+.az-na { color:#94a3b8; font-size:11px; cursor:help; }
 .az-badge { display:inline-block; margin-left:6px; padding:0 6px; border-radius:8px; font-size:10px; font-weight:700; background:#fef3c7; color:#92400e; cursor:help; }
 .az-legenda { display:flex; gap:14px; flex-wrap:wrap; padding:8px 14px; font-size:11.5px; color:#64748b; border-bottom:1px solid #e2e8f0; }
 .az-legenda i { display:inline-block; width:14px; height:10px; border-radius:3px; margin-right:5px; vertical-align:-1px; }
@@ -127,6 +127,7 @@ body.theme-dark .az-check, body.theme-dark .az-legenda { color:var(--text-light)
     <div class="az-legenda">
       <span><i class="az-anno"></i>traguardo nel {{ anno }}</span>
       <span><i style="background:#e2e8f0"></i>anno in grigio = traguardo già passato</span>
+      <span>«non previsto» = premio solo per gli impiegati</span>
       <span><span class="az-badge" style="margin:0">!</span> data diversa da quella della scheda o contratti esclusi prima (tirocinio, somministrazione…): passa sopra per i dettagli</span>
     </div>
     <div style="overflow-x:auto;">
@@ -154,7 +155,7 @@ body.theme-dark .az-check, body.theme-dark .az-legenda { color:var(--text-light)
             </td>
             <td class="az-num">{{ r.anni_servizio|default_if_none:"—" }}</td>
             {% for c in r.celle %}
-            <td class="az-num{% if c.stato == 'anno' %} az-anno{% elif c.stato == 'passato' %} az-passato{% endif %}">{% if c.anno %}{{ c.anno }}{% else %}<span class="az-na">—</span>{% endif %}</td>
+            <td class="az-num{% if c.stato == 'anno' %} az-anno{% elif c.stato == 'passato' %} az-passato{% endif %}">{% if c.anno %}{{ c.anno }}{% elif c.stato == 'non_previsto' %}<span class="az-na" title="Premio previsto solo per gli impiegati (qualifica: {{ r.anz.qualifica|default:'non impiegato' }})">non previsto</span>{% else %}<span class="az-na" title="Manca la data di prima assunzione">—</span>{% endif %}</td>
             {% endfor %}
           </tr>
           {% endfor %}

@@ -78,6 +78,9 @@ class PaginaTests(TestCase):
         kpi = {k["label"]: k["valore"] for k in r.context["kpi"]}
         self.assertEqual(kpi["Premi 2026"], "€ 150")
         self.assertEqual(kpi["25° anno nel 2026"], 1)
+        neri = next(x for x in r.context["righe"] if x["cognome"] == "NERI")
+        self.assertEqual([c["stato"] for c in neri["celle"]], ["non_previsto", "non_previsto", "anno"])
+        self.assertContains(r, "non previsto")
 
     def test_export(self):
         from anagrafica.exports import EXPORT_SPECS
