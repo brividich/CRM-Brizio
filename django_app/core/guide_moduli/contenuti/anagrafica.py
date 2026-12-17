@@ -85,8 +85,21 @@ GUIDA = {
             "titolo": "La scheda del dipendente",
             "blocchi": [
                 ("p", "In alto trovi lo stato della persona: «In forza», «Uscita in corso» o «Cessato il …», e il semaforo "
-                      "di conformità alla mansione (In regola con la mansione / Adempimenti in scadenza / Non conforme — "
-                      "verificare): un clic porta al dettaglio nel Riepilogo."),
+                      "di conformità alla mansione (In regola con la mansione / Da completare / In scadenza / Non "
+                      "conforme — verificare): un clic porta al riquadro «Idoneità e scadenze» del Riepilogo."),
+                ("p", "Riepilogo › «✅ Idoneità e scadenze»: un giudizio solo e, sotto, l'elenco «Da fare» con una riga "
+                      "per cosa (corso, visita, qualifica, DPI) anche se la richiedono più regole. Ogni riga dice lo "
+                      "stato — «Mai fatto» (mai registrato), «Scade il …» (entro 90 giorni per corsi e qualifiche, 60 per "
+                      "visite e DPI), «Scaduto il …», «Sospesa»/«Revocata» — e «Richiesto da» (es. «Corso obbligatorio "
+                      "per tutti», «Mansione «X»», «Ruolo «Y»»). «Da completare» vuol dire che c'è solo roba mai fatta o in "
+                      "scadenza; «Non conforme» che qualcosa è scaduto, sospeso o revocato. I bollini Formazione, Visite "
+                      "mediche, Qualifiche e DPI aprono la scheda giusta. Sopra compare un avviso solo se manca la visita "
+                      "del cambio mansione, c'è un giudizio di non idoneità o una deroga; sotto ci sono le «Scadenze di "
+                      "questa scheda» con «Me ne occupo io»."),
+                ("p", "In fondo al riquadro, «🛡 Mansione di rischio e profilo» si apre al clic: mansioni di rischio e "
+                      "da dove vengono, aggiunte ed esclusioni individuali, profilo di rischio (fattori, DPI, visite, "
+                      "esposizioni dirette), visite facoltative, segnalazioni del diario preposto e timeline sicurezza. "
+                      "Le parti vuote non compaiono; dopo «Registra» o «Revoca» la sezione resta aperta."),
                 ("p", "«🔀 Cambia mansione» apre il modulo «Nuovo spostamento» nella scheda Anagrafica, con il cursore "
                       "sulla mansione. Le azioni che chiudono o sospendono il rapporto (Avvia uscita dipendente…, "
                       "Disattiva account, Rimetti in forza) sono nel menu «Azioni ▾»: l'uscita si compila in una finestra "
@@ -900,8 +913,8 @@ GUIDA = {
                     "persona sulla sezione giusta. Conta le stesse persone della dashboard: senza i cessati e solo le "
                     "schede che il ruolo può vedere. Dalla pagina di una mansione di rischio, «Conformità / Idoneità» "
                     "mostra solo chi ha quella mansione (in alto «mostra tutti» per togliere il filtro).",
-                    "Scheda dipendente, riquadro conformità: sotto ogni area non in regola «Vai alla sezione per "
-                    "sistemare →» apre la scheda giusta (Formazione, Visite mediche, Qualifiche, Dotazioni/DPI).",
+                    "Scheda dipendente, riquadro «Idoneità e scadenze»: i bollini Formazione, Visite mediche, "
+                    "Qualifiche e DPI (con quante cose ci sono da sistemare) aprono la scheda giusta.",
                     "Qualifiche: la scheda del tipo, l'elenco e la «Matrice qualifiche» contano solo la qualifica "
                     "corrente di ogni persona (un rinnovo registrato a parte non lascia la vecchia «scaduta») e "
                     "niente cessati: gli stessi numeri del cruscotto e dello scadenzario. I corsi della qualifica si "

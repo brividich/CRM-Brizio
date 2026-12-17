@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Scheda dipendente › Riepilogo: un riquadro «Idoneità e scadenze» al posto di tre
+
+- «Mansioni di rischio e stato operativo», «Scadenze di questa scheda» e «Conformità alla mansione» diventano un riquadro solo. Le stesse voci uscivano fino a tre volte (stato operativo, «Idoneità › Da soddisfare», riquadro Formazione) con tre giudizi diversi; ora un giudizio unico e un elenco «Da fare» con una riga per cosa, stato preciso («Mai fatto», «Scade il …», «Scaduto il …», «Sospesa/Revocata») e «Richiesto da» (origine). «Da completare» quando c'è solo roba mai fatta: prima diceva «Adempimenti in scadenza» e sembrava scaduta. I quattro riquadri dei domini diventano bollini cliccabili; mansioni di rischio, aggiunte/esclusioni, profilo di rischio, visite facoltative, diario e timeline nella sezione richiudibile «Mansione di rischio e profilo» (parti vuote nascoste). L'avviso di stato operativo compare solo per visita del cambio mansione, giudizio di non idoneità o deroga. Il semaforo in testata usa lo stesso giudizio.
+- File: `anagrafica/services/conformita.py` (voci strutturate, `elenco_da_fare()`, `riepilogo()`), `anagrafica/views/dipendenti.py` (`?parte=sintesi|profilo`, bollino), `anagrafica/views_mansioni_rischio.py` (`?parte=stato|mansioni`), `anagrafica/templates/anagrafica/pages/dipendente_detail.html`, `anagrafica/templates/anagrafica/partials/conformita_panel.html`, `anagrafica/templates/anagrafica/partials/sicurezza_panel.html`, `anagrafica/templates/anagrafica/partials/conformita_badge.html`, `anagrafica/tests_riepilogo_idoneita.py` (nuovo), `core/guide_moduli/contenuti/anagrafica.py`, `docs/moduli/anagrafica.md`. Nessuna migrazione, niente collectstatic.
+
 ### Ticket › allegati copiati nei Documenti dell'asset alla chiusura
 
 - Quando un ticket IT o di manutenzione collegato a un asset passa a «Chiuso», gli allegati validati (foto, rapportini, documenti) vengono copiati nei Documenti dell'asset, cartella «Interventi», sottocartella «Ticket <numero>». Restano anche nel ticket; da validare e rifiutati esclusi; uno validato a ticket chiuso si copia allora; riaprire e richiudere copia solo i nuovi. Copia riletta e verificata (SHA-256); commento interno nel ticket con l'esito.
