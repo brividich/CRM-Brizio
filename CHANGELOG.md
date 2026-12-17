@@ -9,6 +9,9 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### SOC: analisi dell'integrazione WatchGuard (solo documentazione)
+- `docs/soc/watchguard_integrazione_analisi.md`: stato attuale (API Endpoint, mail, syslog, SNMP), difetti trovati, cosa offrono API Endpoint/ThreatSync/Firebox/PSIRT, piano in fasi.
+
 ### Barra in alto: la colonna «Dentro <voce>» cambia con la voce sotto il mouse
 - Nelle tendine la colonna grigia di destra non è più fissa su Anagrafica: passando su «Assenze», «Refresh procedure» ecc. mostra le loro scorciatoie (quelle scelte in «Menu del portale»); una voce senza scorciatoie mostra «Apri <voce>». All'apertura si vede quella della pagina in cui sei, altrimenti la prima che ne ha. Più voci con scorciatoie = sempre una sola colonna in più, non una per voce.
 - File: `core/topbar_extra.py` (`_colonne_dentro`: codice + `aperto`, `cols_totali` +1), `core/templates/core/components/topnav.html`, `_topnav_dropdown_item.html` (`data-dentro-voce`), `core/static/core/js/topnav.js` (`mostraDentro`, frecce che saltano i pannelli nascosti, «Altro» senza segnaposto), `core/static/core/css/theme.css`, `core/templates/core/base.html` (versione css), anteprima in `core/static/core/js/menu_portale.js` + `menu_portale.css`, guida `core/guide_moduli/contenuti/amministrazione.py`, `docs/moduli/core.md`, test `core/tests_topbar_extra.py`.
