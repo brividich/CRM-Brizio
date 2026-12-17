@@ -263,6 +263,7 @@ def send_hub_mail(
     fail_silently: bool = False,
     footer_line: str = "",
     inline_images: list | None = None,
+    avviso_scadenza: bool = False,
 ) -> int:
     """
     Invia una email con layout grafico NOVICROM HUB.
@@ -274,9 +275,16 @@ def send_hub_mail(
     cc: lista opzionale di indirizzi in copia conoscenza.
     inline_images: tuple ``(cid, content, mimetype)`` mostrate nel corpo con ``<img src="cid:<cid>">``
                    dentro ``body_html_fragment`` (es. il QR di un invito), non come allegati.
+    avviso_scadenza: promemoria o riepilogo di scadenze: toglie da A e CC chi ha un ruolo
+                     del portale «senza avvisi di scadenza» (core.permessi.avvisi_scadenze).
     """
     if not from_email:
         from_email = getattr(settings, "DEFAULT_FROM_EMAIL", "") or None
+
+    if avviso_scadenza:
+        recipients, cc, bloccata = _senza_ruoli_esclusi(subject, recipients, cc, email_type)
+        if bloccata:
+            return 0
 
     # Passaggio «Invia mail» del flusso gestito in esecuzione (Automazioni): destinatari
     # aggiunti/tolti, oggetto, testo, mail spenta. Fuori da un flusso non cambia niente.
@@ -332,6 +340,22 @@ def send_hub_mail(
     return inviate
 
 
+def _senza_ruoli_esclusi(subject, recipients, cc, email_type: str):
+    """Toglie i ruoli «senza avvisi di scadenza»; ``bloccata`` se non resta nessuno in A."""
+    from core.permessi.avvisi_scadenze import togli_senza_avvisi
+
+    a, tolti_a = togli_senza_avvisi(recipients)
+    copia, tolti_cc = togli_senza_avvisi(cc)
+    tolti = tolti_a + tolti_cc
+    if tolti:
+        logger.info("Avviso di scadenza «%s»: tolti %d destinatari con ruolo senza avvisi", subject, len(tolti))
+    if tolti_a and not a:
+        _registra_invio(subject, tolti_a, tolti_cc, email_type,
+                        errore="Non inviata: i destinatari hanno un ruolo senza avvisi di scadenza.")
+        return a, copia, True
+    return a, copia, False
+
+
 def _registra_invio(subject, recipients, cc, email_type: str, *, errore: str = "") -> None:
     """Automazioni → «Mail inviate»: ogni mail del portale, promemoria compresi. Non blocca mai l'invio."""
     try:
@@ -342,15 +366,21 @@ def _registra_invio(subject, recipients, cc, email_type: str, *, errore: str = "
         logger.warning("Mail non scritta nel registro", exc_info=True)
 
 
-def invia_con_regole_flusso(msg, *, fail_silently: bool = False) -> int:
+def invia_con_regole_flusso(msg, *, fail_silently: bool = False, avviso_scadenza: bool = False) -> int:
     """Invia un ``EmailMessage`` già costruito applicando il passaggio «Invia mail» del flusso gestito.
 
     Per le mail che non passano da :func:`send_hub_mail` (assenze, RENTRI, report scadenze, SOC):
     dentro un flusso valgono A/CC aggiunti, esclusi, oggetto, testo prima/nota e mail spenta;
     fuori da un flusso è un normale ``msg.send``. Ritorna 0 se una regola ferma la mail.
+    ``avviso_scadenza`` come in :func:`send_hub_mail`.
     """
     import re
     from html import escape
+
+    if avviso_scadenza:
+        msg.to, msg.cc, bloccata = _senza_ruoli_esclusi(msg.subject, list(msg.to or []), list(msg.cc or []), "Scadenze")
+        if bloccata:
+            return 0
 
     try:
         from automazioni.mail_config import personalizza_invio

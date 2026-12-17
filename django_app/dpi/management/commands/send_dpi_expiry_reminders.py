@@ -111,7 +111,7 @@ def _avvisa_responsabili(consegne, today, days, *, dry_run, stdout) -> int:
             continue
         send_hub_mail(
             oggetto, "\n".join(righe), [email],
-            email_type="DPI", section_label="Reminder scadenze", fail_silently=True,
+            email_type="DPI", section_label="Reminder scadenze", fail_silently=True, avviso_scadenza=True,
         )
         inviate += 1
     return inviate
@@ -237,6 +237,7 @@ class Command(BaseCommand):
             subject, body, recipients,
             email_type="DPI",
             section_label="Reminder scadenze",
+            avviso_scadenza=True,
             body_html_fragment=fragment,
             footer_note=footer,
             fail_silently=False,

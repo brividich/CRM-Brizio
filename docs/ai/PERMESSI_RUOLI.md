@@ -9,6 +9,9 @@ Sede del codice: `django_app/core/permessi/`. Pagina di gestione:
 - **Ruolo** = `core.AccessGroup` (gruppi già esistenti). `priority` è l'**ordine** del ruolo.
   Flag: `amministratore` (vede e fa tutto, vale come admin legacy ovunque),
   `vede_tutto` (vede ed esporta ogni modulo, anche futuro, senza modificare: Direzione),
+  `senza_avvisi_scadenze` (core 0122, «Nessun avviso di scadenza»: vede le scadenze ma non ne riceve avvisi;
+  regola unica `core.permessi.avvisi_scadenze`: `send_hub_mail`/`invia_con_regole_flusso(avviso_scadenza=True)`
+  tolgono l'indirizzo, `invia_notifica` salta i `TIPI_NOTIFICA_SCADENZA`; home, digest e Outlook saltano la persona),
   `preset` (da quale preset nasce).
 - **Persona → ruoli**: `AccessGroupMembership` (N ruoli per persona), assegnati **a mano**
   dalla scheda «Persone». Il ruolo base `dipendente` («Operatore») vale senza iscrizione **solo per chi

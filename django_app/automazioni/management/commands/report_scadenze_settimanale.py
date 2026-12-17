@@ -93,7 +93,7 @@ def _invia(*, destinatari: list[str], section_label: str, titolo: str,
     from_email = getattr(settings, "DEFAULT_FROM_EMAIL", "") or None
     message = EmailMultiAlternatives(subject=subject, body=text_body, from_email=from_email, to=destinatari)
     message.attach_alternative(html_body, "text/html")
-    invia_con_regole_flusso(message)
+    invia_con_regole_flusso(message, avviso_scadenza=True)
     return {"sent": True, "count": len(righe), "to": destinatari}
 
 

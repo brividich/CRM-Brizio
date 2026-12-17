@@ -85,6 +85,7 @@ GUIDA = {
                     ("Quali scadenze", "«Tutti»: ogni scadenza della voce. «Propri»: quelle legate alla persona (la sua visita, l'azione o l'attività di cui è responsabile, l'asset assegnato a lei o del reparto che guida). «Propri e del team»: anche quelle del suo team. Le scadenze senza una persona collegata passano solo con «Tutti». Non toglie niente a chi ha già il permesso del modulo: per limitarlo usa «Solo chi è nelle regole»."),
                     ("Vede e gestisce", "solo per le scadenze generiche: inserisce, modifica e rinnova le attività della categoria. Vale sempre su tutta la voce."),
                     ("Chi gestisce questo pannello", "gli amministratori sempre; qui si aggiungono altri ruoli o persone."),
+                    ("Nessun avviso di scadenza", "proprietà del ruolo del portale (Ruoli e permessi → Matrice dei ruoli): chi lo ha vede le scadenze ma il suo indirizzo è tolto dagli avvisi e dai riepiloghi, non riceve la notifica da responsabile, «Le mie scadenze», il riepilogo mattutino né il calendario Outlook."),
                 ]),
                 ("nota", "Le visite mediche sono dati sanitari: una regola sulle visite le mostra anche a chi non apre il modulo, "
                          "quindi concedile solo a medico competente, RSPP e HR. Ogni modifica del pannello resta nel registro attività."),
@@ -126,7 +127,7 @@ GUIDA = {
         },
         {
             "sintomo": "Non arrivano gli avvisi di un'attività",
-            "perche": "L'avviso mail va solo ai destinatari; il responsabile riceve la notifica nel portale. Nessun destinatario sull'attività (in quel caso resta solo il riepilogo mensile della categoria), attività o categoria sospesa, fuori preavviso, oppure scaduta in una categoria che non avvisa dopo la scadenza.",
+            "perche": "L'avviso mail va solo ai destinatari; il responsabile riceve la notifica nel portale. Nessun destinatario sull'attività (in quel caso resta solo il riepilogo mensile della categoria), attività o categoria sospesa, fuori preavviso, oppure scaduta in una categoria che non avvisa dopo la scadenza. Chi ha un ruolo «Nessun avviso di scadenza» viene tolto dai destinatari.",
             "fare": ["Apri «Avvisi»: l'anteprima mostra se partirà al prossimo invio.", "Controlla la scheda dell'attività.", "Controlla che il task «scadenzario_avvisi_attivita» sia attivo nella Centrale di comando."],
         },
     ],
