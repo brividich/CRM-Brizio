@@ -15,7 +15,9 @@
   function toggleBtnOf(host) { return host.querySelector('.nav-dropdown-btn, .nav-user'); }
   function items(host) {
     var m = menuOf(host);
-    return m ? Array.prototype.slice.call(m.querySelectorAll('a[role="menuitem"], button[role="menuitem"]')) : [];
+    return m ? Array.prototype.filter.call(m.querySelectorAll('a[role="menuitem"], button[role="menuitem"]'), function(a){
+      return !a.closest('[hidden]');
+    }) : [];
   }
   function closeAll(except) {
     nav.querySelectorAll('.nav-dropdown.open, .nav-user-menu.open').forEach(function(el){
@@ -77,6 +79,33 @@
       list[i].focus();
     }
     if (!onToggle && e.key === 'Tab' && !mqMobile.matches) closeHost(host, false);
+  });
+
+  /* ── Pannello «Dentro <voce>»: segue la voce sotto il mouse (o col tasto Tab/frecce) ── */
+  function mostraDentro(voce) {
+    var col = voce.closest('.nav-dropdown-menu').querySelector('[data-dentro-col]');
+    if (!col) return;
+    var codice = voce.getAttribute('data-dentro-voce');
+    var scelto = null;
+    col.querySelectorAll('[data-dentro]').forEach(function(p){ if (p.getAttribute('data-dentro') === codice) scelto = p; });
+    var vuoto = col.querySelector('[data-dentro-vuoto]');
+    if (!scelto && vuoto) {
+      var label = (voce.querySelector('.nav-label') || voce).textContent.trim();
+      vuoto.querySelector('[data-dentro-titolo]').textContent = 'Dentro ' + label;
+      var apri = vuoto.querySelector('[data-dentro-apri]');
+      apri.href = voce.getAttribute('href');
+      if (voce.target) { apri.target = voce.target; apri.rel = 'noopener'; } else { apri.removeAttribute('target'); apri.removeAttribute('rel'); }
+      apri.querySelector('.nav-label').textContent = 'Apri ' + label;
+      vuoto.setAttribute('aria-label', 'Dentro ' + label);
+      scelto = vuoto;
+    }
+    Array.prototype.forEach.call(col.children, function(p){ p.hidden = p !== scelto; });
+  }
+  ['mouseover', 'focusin'].forEach(function(tipo){
+    nav.addEventListener(tipo, function(e){
+      var voce = e.target.closest && e.target.closest('[data-dentro-voce]');
+      if (voce) mostraDentro(voce);
+    });
   });
 
   document.addEventListener('click', function(e){
@@ -172,6 +201,7 @@
         head.textContent = el.querySelector('.nav-dropdown-btn .nav-label').textContent.trim();
         moreMenu.appendChild(head);
         el.querySelectorAll('.nav-dd-head, .nav-dropdown-item').forEach(function(n){
+          if (n.closest('[data-dentro-vuoto]')) return;
           if (n.classList.contains('nav-dd-head')) {
             var sub = document.createElement('div');
             sub.className = 'nav-more-subhead';

@@ -87,12 +87,22 @@
                 {% for item in grp.items %}{% include "core/components/_topnav_dropdown_item.html" %}{% endfor %}
               </div>
             {% endif %}
-            {% for col in grp.dentro %}
-              <div class="nav-dd-section nav-dd-side" role="group" aria-label="{{ col.titolo }}">
-                <div class="nav-dd-head" aria-hidden="true">{{ col.titolo }}</div>
-                {% for d in col.voci %}<a class="nav-dropdown-item" href="{{ d.href }}" role="menuitem"><span class="nav-label">{{ d.label }}</span></a>{% endfor %}
+            {% if grp.dentro %}
+              {# Un pannello per voce: si vede quello della voce sotto il mouse (topnav.js). #}
+              <div class="nav-dd-side-col" data-dentro-col>
+                {% for col in grp.dentro %}
+                  <div class="nav-dd-section nav-dd-side" role="group" aria-label="{{ col.titolo }}" data-dentro="{{ col.codice }}"{% if not col.aperto %} hidden{% endif %}>
+                    <div class="nav-dd-head" aria-hidden="true">{{ col.titolo }}</div>
+                    {% for d in col.voci %}<a class="nav-dropdown-item" href="{{ d.href }}" role="menuitem"><span class="nav-label">{{ d.label }}</span></a>{% endfor %}
+                  </div>
+                {% endfor %}
+                {# Voce senza scorciatoie: il pannello porta alla voce stessa. #}
+                <div class="nav-dd-section nav-dd-side nav-dd-side-vuoto" role="group" data-dentro-vuoto hidden>
+                  <div class="nav-dd-head" aria-hidden="true" data-dentro-titolo></div>
+                  <a class="nav-dropdown-item" href="#" role="menuitem" data-dentro-apri><span class="nav-label"></span></a>
+                </div>
               </div>
-            {% endfor %}
+            {% endif %}
           </div>
         </div>
       {% elif grp.in_icona %}
@@ -262,4 +272,4 @@
 </nav>
 {% endif %}
 
-<script src="{% static 'core/js/topnav.js' %}?v=20261112"></script>
+<script src="{% static 'core/js/topnav.js' %}?v=20261217"></script>

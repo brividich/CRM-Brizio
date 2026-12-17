@@ -4,7 +4,7 @@
 {% block title %}Menu del portale | Admin Portale{% endblock %}
 
 {% block extra_head %}
-<link rel="stylesheet" href="{% static 'core/css/menu_portale.css' %}">
+<link rel="stylesheet" href="{% static 'core/css/menu_portale.css' %}?v=20261217">
 {% endblock %}
 
 {% block content %}
@@ -121,5 +121,5 @@
 
   {{ dati|json_script:"mp-dati" }}
 </div>
-<script src="{% static 'core/js/menu_portale.js' %}"></script>
+<script src="{% static 'core/js/menu_portale.js' %}?v=20261217"></script>
 {% endblock %}

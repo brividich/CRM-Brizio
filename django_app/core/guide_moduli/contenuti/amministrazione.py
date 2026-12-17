@@ -90,8 +90,10 @@ GUIDA = {
                                        "Sotto, «Anteprima della tendina» si aggiorna mentre scrivi (la voce in modifica è tratteggiata). Poi «Salva»."),
                     ("Scorciatoie «Dentro …»", "nella scheda di una voce della barra, «Scorciatoie nella tendina»: nome e pagina del portale "
                                                "(es. Anagrafica → Elenco dipendenti, Organigramma, Formazione, Scadenzario HR), con ↑ ↓ per l'ordine e il cestino per toglierle, "
-                                               "al massimo 8. Compaiono in una colonna grigia «Dentro <voce>» a destra della tendina, solo se la voce sta in una tendina, "
-                                               "e ognuno vede solo quelle che può aprire. Solo pagine del portale, niente indirizzi esterni."),
+                                               "al massimo 8. Compaiono nella colonna grigia «Dentro <voce>» a destra della tendina, solo se la voce sta in una tendina: "
+                                               "la colonna è una sola e cambia con la voce su cui passi col mouse (all'apertura mostra quella della pagina in cui sei, "
+                                               "altrimenti la prima che ne ha); una voce senza scorciatoie mostra solo «Apri <voce>». Ognuno vede solo quelle che può aprire, "
+                                               "solo pagine del portale, niente indirizzi esterni."),
                     ("Da completare", "pallino vuoto a sinistra e riquadro tratteggiato nella scheda: la voce sta in una tendina ma le manca l'icona o la descrizione."),
                     ("Link esterni", "una voce che porta a un sito esterno (https://…) senza permesso la vedono tutti. Per limitarla, nella sua scheda "
                                      "«Chi vede il link esterno» scegli un permesso: la vede chi ha quel permesso in «Ruoli e permessi» "
