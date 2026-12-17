@@ -155,6 +155,7 @@
 .mp-td { display: flex; align-items: flex-start; gap: 6px; width: fit-content; max-width: 100%; overflow-x: auto; padding: 8px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); box-shadow: var(--shadow); }
 .mp-td-col { display: flex; flex-direction: column; min-width: 200px; max-width: 250px; }
 .mp-td-lato { background: color-mix(in srgb, var(--text) 4%, transparent); border-radius: 8px; padding-bottom: 6px; }
+.mp-td-pannello { display: flex; flex-direction: column; }
 .mp-td-testa { padding: 8px 12px 4px; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--text-light); }
 .mp-td-voce { display: flex; align-items: flex-start; gap: 10px; width: 100%; padding: 8px 12px; border: 0; border-radius: 8px; background: transparent; color: var(--text); font: inherit; font-size: 14px; font-weight: 500; text-align: left; cursor: pointer; }
 .mp-td-voce:hover { background: var(--surface-alt, #f1f5f9); }
