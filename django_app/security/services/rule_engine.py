@@ -2,7 +2,7 @@ import logging
 from datetime import timedelta
 
 from django.db import IntegrityError, transaction
-from django.db.models import Count, F
+from django.db.models import F
 from django.utils import timezone
 
 from security.models import SecurityAlert, SecurityAlertActionLog, SecurityAlertRuleConfig, SecurityAlertSuppressionRule, SecurityEventRecord, Severity
@@ -1089,47 +1089,23 @@ def _evaluate_backup(event):
     _mark_rule_triggered(failed_rule)
 
 
-def _evaluate_vpn(event):
-    window_start = timezone.now() - timezone.timedelta(hours=1)
-    count = SecurityEventRecord.objects.filter(
-        source=event.source,
-        event_type=event.event_type,
-        occurred_at__gte=window_start,
-    ).aggregate(total=Count("id"))["total"]
-    threshold = int(event.payload.get("threshold", 10))
-    if count > threshold:
-        trace = {"decision": "alert", "rule": "Picco di riconnessioni VPN oltre la soglia", "count": count, "threshold": threshold}
-        alert, alert_created = _get_or_create_active_alert(
-            source=event.source,
-            event=event,
-            title="Picco di autenticazioni VPN",
-            severity=Severity.WARNING,
-            dedup_hash=event.dedup_hash,
-            decision_trace=trace,
-        )
-        trace["alert_created"] = alert_created
-        _store_alert_decision_trace(alert, trace, alert_created)
-        SecurityAlertActionLog.objects.create(
-            alert=alert,
-            action="alert_created" if alert_created else "alert_reused",
-            details=trace,
-        )
-        if alert_created:
-            notify_alert_created(alert)
-        event.decision_trace = trace
-    else:
-        event.decision_trace = {"decision": "kpi_only", "reason": "Volume VPN sotto la soglia", "count": count, "threshold": threshold}
-    event.save(update_fields=["decision_trace"])
-
-
 RISCHIO_CRITICO_EPDR = "watchguard_epdr_critical_risk"
 RISCHIO_CRITICO_GIORNI = 7
+
+
+def _gravita_candidato(payload) -> str:
+    """Gravità proposta dal parser (``severity`` del candidato), se è una del SOC; altrimenti media."""
+    valore = str((payload or {}).get("severity") or "").strip().lower()
+    return valore if valore in Severity.values else Severity.MEDIUM
 
 
 def _evaluate_watchguard_alert_candidate(event):
     payload = event.payload
     candidate_type = payload.get("type") or ""
-    rule = _get_rule(candidate_type) or _get_rule("watchguard_botnet_detected_gt_baseline")
+    rule_propria = _get_rule(candidate_type)
+    # La regola botnet resta l'interruttore generale dei candidati senza regola propria (spenta = solo KPI),
+    # ma non dà più la sua gravità «high»: quella viene dal candidato (analisi WatchGuard 17/12/2026).
+    rule = rule_propria or _get_rule("watchguard_botnet_detected_gt_baseline")
     if rule and not rule.enabled:
         event.decision_trace = {"decision": "kpi_only", "reason": "Regola sugli alert WatchGuard disattivata", "rule": rule.code}
         event.save(update_fields=["decision_trace"])
@@ -1146,8 +1122,8 @@ def _evaluate_watchguard_alert_candidate(event):
             }
             event.save(update_fields=["decision_trace"])
             return
-    severity = rule.severity if rule else payload.get("severity", Severity.WARNING)
-    if candidate_type == RISCHIO_CRITICO_EPDR and _get_rule(candidate_type) is None:
+    severity = rule_propria.severity if rule_propria else _gravita_candidato(payload)
+    if candidate_type == RISCHIO_CRITICO_EPDR and rule_propria is None:
         # Analisi SOC 14/12/2026 (blocco 5): 55 alert Alti, 82% falsi positivi. Media (prima prendeva la severità
         # della regola botnet di ripiego) e, dopo una chiusura, nessun alert nuovo per 7 giorni: il report lo ripete.
         severity = Severity.MEDIUM
@@ -1335,8 +1311,8 @@ def _as_number(value, kind):
 _HANDLERS = {
     "vulnerability_finding": _evaluate_vulnerability,
     "backup_job": _evaluate_backup,
-    "vpn_auth_denied": _evaluate_vpn,
-    "vpn_auth_allowed": _evaluate_vpn,
+    # «vpn_auth_denied/allowed» tolti il 17/12/2026: nessun parser li produceva. Gli accessi VPN dei report
+    # vanno nello storico (``vpn_access`` → SecurityVpnAccess, services/vpn_history.py).
     "watchguard_alert_candidate": _evaluate_watchguard_alert_candidate,
     "source_silent": _evaluate_source_silent,
     "possible_sender_spoofing": _evaluate_sender_spoofing,

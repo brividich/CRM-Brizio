@@ -1338,9 +1338,11 @@ def watchguard_task(request):
 
     evidenza = watchguard_api.evidenza_cve(scelto, esiti) if scelto is not None and esiti else None
     ultima = WatchGuardTask.objects.order_by("-letto_il").values_list("letto_il", flat=True).first()
+    vista_errori = request.GET.get("errori") or "pc"
     return render(request, "security/watchguard_task.html", {
         "tasks": tasks[:200], "conteggio": tasks.count(), "q": q, "totali": totali, "scelto": scelto, "esiti": esiti,
         "evidenza": evidenza, "ultima": ultima, "attivo": soc_settings.value("watchguard.api.patch"),
+        "errori_inst": watchguard_api.errori_installazione(q=q), "vista_errori": "patch" if vista_errori == "patch" else "pc",
     })
 
 

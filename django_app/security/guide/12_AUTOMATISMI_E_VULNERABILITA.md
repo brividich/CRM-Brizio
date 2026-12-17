@@ -380,6 +380,8 @@ Pagina **Dispositivi › Esposizione › Console WatchGuard**: i task di install
 
 - **Quando si legge**: ogni ora dalle 07:40 alle 19:40, dal lunedì al venerdì, e insieme alla lettura completa delle 06:10 e 13:10. Serve l'interruttore «Patch» della sezione «WatchGuard Endpoint Security (API)». Si leggono i task con un'esecuzione negli ultimi 30 giorni, fino a 300 per giro, le ultime 10 esecuzioni di ciascuno. Se WatchGuard non risponde su un task (es. «Risposta 502»), si riprova una volta; poi quel task si salta e resta com'era fino al giro dopo, gli altri si leggono lo stesso: in **Letture** il giro risulta «parziale» con il nome del task. Se i primi 5 task sono tutti in errore il giro si ferma: è WatchGuard a non rispondere.
 - **Per ogni task**: PC coinvolti, **Riuscite**, **Errori** (errore di download, di installazione, di disinstallazione) e **In attesa** (il PC non ha ancora risposto: il task in WatchGuard è «In progress»). Un PC riprovato in un'esecuzione successiva conta una volta, con l'ultimo esito.
+- **Errori di installazione · ultimi 30 giorni** (in alto, solo se ce ne sono): **Per PC** o **Per patch**, con gli esiti errore di download, di installazione, di disinstallazione e di download manuale. Conta l'ultimo esito di ogni PC e patch per task; «Ancora mancante» dice se la patch è ancora da installare. Si risolvono dalla console WatchGuard.
+- **Programmato il**: la data di pubblicazione del task in WatchGuard (o l'inizio della programmazione); WatchGuard non dà una data di creazione.
 - **Aprendo un task**: l'esito per PC e patch, prima gli errori, poi i PC in attesa.
 - Un task con tutti gli esiti e l'ultima esecuzione più vecchia di 24 ore non si rilegge più: resta com'è nello storico.
 

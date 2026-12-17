@@ -14,6 +14,19 @@ Area **SOC IT - CN** · URL `/soc/` · codice [`django_app/security/`](../../dja
 
 - **Asset critici di Contatori IT (03/12/2026)**: eventi `asset_critico_giu` / `asset_critico_su` / `asset_critico_prova` dalla fonte «Contatori IT · asset critici» (`contatori/sorveglianza.py`), valutati subito con `evaluate_event`: un alert per asset (dedup per asset), chiuso da `resolve_alert` al ripristino; la prova dell'allarme apre e chiude un alert.
 
+## WatchGuard Cloud: correzioni dell'integrazione (17/12/2026)
+
+Analisi completa in `docs/soc/watchguard_integrazione_analisi.md` (ramo dell'analisi). Campi allineati alla specifica ufficiale «Endpoint Security Management API» 1.5.2 (`management-1.5.2.yaml`).
+
+- **Task di patch** (`services/watchguard_api.py`): niente più nomi di campo indovinati (`_primo` tolto). `nome_task` = `name` o `description`; `data_task` = `schedule.publish_date` o `schedule.start_date` (la specifica non ha una data di creazione) con `is_local_time`; `WatchGuardTask.creato_il` si riempie anche per i task già completi dall'elenco `/tasks` (`completa_date_task`), o con `/taskdetails/6/{id}` per al più `DETTAGLI_MAX` task a giro. Esecuzioni (`_jobs`): `id`, `date`, `is_local_time`; prima chiamata senza parametri come prima, a pagine con `get_all` se la risposta ha `total_items` maggiore delle righe; doppioni per `id` contano una volta. La pagina «Console WatchGuard» mostra la colonna «Programmato il».
+- **Errori di installazione**: `watchguard_api.errori_installazione(giorni=30)` (esiti 3, 4, 7, 8 sull'ultimo esito di ogni task/PC/patch) per PC e per patch, con «Ancora mancante»; riquadro in cima alla pagina «Console WatchGuard» (`?errori=pc|patch`).
+- **Date 1601**: `data_attendibile` scarta al salvataggio le «pubblicata il» prima del 1990; `patch_sla.rilascio()` le ignora in `scadenza` e `giorni_installazione`; migrazione `0064_watchguard_correzioni_dati` azzera quelle già salvate.
+- **Limite di chiamate**: `Client.get` gestisce `429` con `Retry-After` (fino a `LIMITE_ATTESA_MAX` = 30 s si aspetta e si riprova una volta; oltre, `_FERMO` blocca le chiamate del processo fino ad allora con un messaggio che cita il limite di 200.000/giorno). `Client.get(..., base=...)` serve anche le basi `BASE_THREATSYNC` e `BASE_FIREBOX_REPORTS` con le stesse credenziali.
+- **Gravità dei candidati mail** (`rule_engine._evaluate_watchguard_alert_candidate`): con una regola propria vale la sua gravità; senza, quella del candidato (`_gravita_candidato`: `severity` del payload se è una gravità del SOC, altrimenti media). La regola botnet resta l'interruttore generale (spenta = solo KPI) ma non dà più «high» a tutti.
+- **Regole e handler orfani**: tolti gli handler `vpn_auth_denied/allowed` (nessun produttore: gli accessi VPN dei report vanno in `SecurityVpnAccess`); autoconfig senza «WatchGuard VPN new IP detected» e con le metriche vere (`watchguard_sslvpn_denied_count`, `watchguard_botnet_detected_count`, `watchguard_sdwan_loss_avg`), aggiornate dalla `0064` sulle regole che avevano ancora il nome di serie.
+- Mappature verificate sulla specifica: `protection_engine_update_status` 1 = non aggiornato, 2 = aggiornato, 3 = attende il riavvio (aggiornato); `isolation_state` 1 = isolato, 2 = isolamento in corso (isolato), 3 = in rimozione.
+- Guida `security/guide/04_WATCHGUARD_ADDON.md` riscritta. Test `security/tests/test_watchguard_correzioni.py`.
+
 ## Scheda alert leggibile: «Cosa è successo» e «Il dispositivo» (15/12/2026)
 
 - `/soc/alerts/<id>/` in ordine: testata e «Collegato a», **Cosa è successo** (controllo in parole da `etichetta` o dalla regola senza «Portale:» e «=> alert», dati dell'evento in chiaro), **Il dispositivo**, Cosa sappiamo / Come rispondere, AI (Spiega, Come risolverlo), ticket e timeline. Occorrenze solo se più di una; evidenze e report d'origine solo se ci sono.

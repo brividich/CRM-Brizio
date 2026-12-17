@@ -27,7 +27,7 @@ import logging
 import re
 import time
 from collections import Counter
-from datetime import timedelta, timezone as dt_timezone
+from datetime import date, timedelta, timezone as dt_timezone
 
 from django.db import transaction
 from django.utils import timezone
@@ -57,6 +57,9 @@ URL_API_RE = re.compile(r"^https://api\.[a-z0-9-]+\.cloud\.watchguard\.com$")
 _URL_INCOLLATO_RE = re.compile(r"^(https://api\.[a-z0-9-]+\.cloud\.watchguard\.com)(/rest|/oauth/token)?/?$")
 ACCOUNT_RE = re.compile(r"^(ACC-\d+|WGC-\d-[0-9a-zA-Z]+)$")
 BASE = "/rest/endpoint-security/management/api/v1/accounts/{account}"
+# Stesse credenziali (token OAuth + API Key), altre API di WatchGuard Cloud: sola lettura.
+BASE_THREATSYNC = "/rest/threatsync/management/v1/{account}"
+BASE_FIREBOX_REPORTS = "/rest/firebox/reports/v1/report/{account}"
 TIMEOUT = 30
 TASK_ERRORI_MAX = 5  # task di fila in errore senza nessuno letto: WatchGuard è giù, il giro si ferma
 RIPROVA_SECONDI = 3  # pausa prima del secondo tentativo su 502/503/504 (gateway WatchGuard)
@@ -69,6 +72,9 @@ TASK_MAX = 300     # task letti per giro (i completi non costano chiamate: si sa
 TASK_JOB_MAX = 10  # esecuzioni per task (le ultime)
 TASK_ORE_STABILE = 24  # un task con tutti gli esiti e l'ultima esecuzione più vecchia di così non si rilegge
 VERIFICA_GIORNI = 2    # un task finito più di recente fa rileggere subito patch e software (ricalcolo CVE)
+LIMITE_ATTESA_MAX = 30  # 429: con Retry-After fino a 30 s si aspetta e si riprova; oltre, chiamate ferme fino ad allora
+DETTAGLI_MAX = 20      # task senza data di programmazione letti con /taskdetails per giro (di solito nessuno)
+DATA_MINIMA = date(1990, 1, 1)  # date più vecchie = sconosciute (WatchGuard manda 1601-01-01, lo «zero» di Windows)
 
 
 class WatchGuardError(RuntimeError):
@@ -155,6 +161,35 @@ def cancella_credenziali(actor=None) -> None:
 # --- Chiamate ----------------------------------------------------------------------------------
 
 _TOKEN: dict = {}
+_FERMO: dict = {"fino": 0.0}  # 429 con attesa lunga: nessuna chiamata fino a quest'ora (time.time()) nel processo
+
+
+def _retry_after(resp) -> int:
+    """Secondi di ``Retry-After`` (numero o data HTTP); 60 se manca o non si legge."""
+    from email.utils import parsedate_to_datetime
+
+    headers = getattr(resp, "headers", None)
+    valore = str(headers.get("Retry-After") or "").strip() if hasattr(headers, "get") else ""
+    if valore.isdigit():
+        return int(valore)
+    try:
+        quando = parsedate_to_datetime(valore)
+        return max(int(quando.timestamp() - time.time()), 0)
+    except (TypeError, ValueError, IndexError):
+        return 60
+
+
+def _messaggio_limite(attesa: int, cosa: str) -> str:
+    ore, minuti = divmod(max(attesa, 0) // 60, 60)
+    dopo = f"{ore} h {minuti} min" if ore else f"{max(minuti, 1)} min"
+    return (f"WatchGuard ha risposto 429 su {cosa}: raggiunto il limite di chiamate dell'API Key (200.000 al giorno). "
+            f"Le letture riprendono fra circa {dopo}.")
+
+
+def _fermo_per_limite() -> None:
+    resta = _FERMO["fino"] - time.time()
+    if resta > 0:
+        raise WatchGuardError(_messaggio_limite(int(resta), "chiamata saltata"), 429)
 
 
 def _chi_risponde(resp) -> str:
@@ -246,12 +281,19 @@ class Client:
         _TOKEN[chiave] = (tok, time.time() + durata)
         return tok
 
-    def get(self, percorso: str, params: dict | None = None):
+    def get(self, percorso: str, params: dict | None = None, *, base: str | None = None):
+        """GET su ``base`` (di serie Endpoint Security) + ``percorso``; ``{account}`` nella base = ID account.
+
+        ThreatSync e Firebox Reports usano le stesse credenziali con un'altra base (``BASE_THREATSYNC``,
+        ``BASE_FIREBOX_REPORTS``). Un ``429`` (limite di 200.000 chiamate al giorno per API key) con
+        ``Retry-After`` breve si riprova una volta; se l'attesa è lunga le chiamate si fermano fino ad allora.
+        """
         import requests
 
         cfg = self.cfg
-        url = cfg["url_api"] + BASE.format(account=cfg["account_id"]) + percorso
-        rinnovato = riprovato = False
+        _fermo_per_limite()
+        url = cfg["url_api"] + (base or BASE).format(account=cfg["account_id"]) + percorso
+        rinnovato = riprovato = limite = False
         while True:
             try:
                 resp = self.http.get(url, params=params, timeout=TIMEOUT, headers={
@@ -266,6 +308,14 @@ class Client:
                 riprovato = True  # gateway di WatchGuard momentaneamente giù: un secondo tentativo dopo una pausa
                 time.sleep(RIPROVA_SECONDI)
                 continue
+            if resp.status_code == 429:
+                attesa = _retry_after(resp)
+                if not limite and attesa <= LIMITE_ATTESA_MAX:
+                    limite = True  # limite per secondo/minuto: una pausa breve e un solo nuovo tentativo
+                    time.sleep(attesa)
+                    continue
+                _FERMO["fino"] = time.time() + max(attesa, LIMITE_ATTESA_MAX)
+                raise WatchGuardError(_messaggio_limite(attesa, percorso), 429)
             break
         chi = _chi_risponde(resp)
         if resp.status_code == 407:
@@ -276,7 +326,8 @@ class Client:
             _TOKEN.pop((cfg["url_api"], cfg["access_id"]), None)
             raise WatchGuardError("WatchGuard ha risposto 401 anche con un token nuovo: API Key non valida.", 401)
         if resp.status_code == 403:
-            raise WatchGuardError("WatchGuard ha risposto 403: l'API Key o l'account non hanno accesso a Endpoint Security.", 403)
+            prodotto = {BASE_THREATSYNC: "ThreatSync", BASE_FIREBOX_REPORTS: "Firebox Reports"}.get(base, "Endpoint Security")
+            raise WatchGuardError(f"WatchGuard ha risposto 403: l'API Key o l'account non hanno accesso a {prodotto}.", 403)
         if resp.status_code == 404:
             raise WatchGuardError("WatchGuard ha risposto 404: controlla l'ID account.", 404)
         if resp.status_code >= 400:
@@ -290,12 +341,13 @@ class Client:
             logger.debug("WatchGuard: chiusura della sessione non riuscita")
 
 
-def get(percorso: str, params: dict | None = None, *, cfg: dict | None = None, client: Client | None = None):
+def get(percorso: str, params: dict | None = None, *, cfg: dict | None = None, client: Client | None = None,
+        base: str | None = None):
     if client is not None:
-        return client.get(percorso, params)
+        return client.get(percorso, params, base=base)
     c = Client(cfg)
     try:
-        return c.get(percorso, params)
+        return c.get(percorso, params, base=base)
     finally:
         c.close()
 
@@ -351,6 +403,11 @@ def _quando(valore):
 
 def _giorno(valore):
     return parse_date(str(valore)[:10]) if valore else None
+
+
+def data_attendibile(giorno):
+    """``None`` per le date prima del 1990: WatchGuard manda 1601-01-01 (lo zero di Windows) quando non la sa."""
+    return giorno if giorno is not None and giorno >= DATA_MINIMA else None
 
 
 class _Asset:
@@ -568,7 +625,7 @@ def sincronizza_patch(now=None, *, righe: list[dict] | None = None, client=None)
             "host": host, "host_display": str(r.get("host_name") or "")[:255], "hub_asset": asset_di(host),
             "nome": str(r.get("patch_name") or patch_id)[:500], "programma": str(r.get("program_name") or "")[:255],
             "versione": str(r.get("program_version") or "")[:120],
-            "produttore": str(r.get("vendor_name") or "")[:255], "rilasciata_il": _giorno(r.get("patch_release_date")),
+            "produttore": str(r.get("vendor_name") or "")[:255], "rilasciata_il": data_attendibile(_giorno(r.get("patch_release_date"))),
             "criticita": r.get("patch_criticality"), "di_sistema": r.get("patch_type") == 1,
             "disponibilita": r.get("patch_installation_availability"), "cve": _cve_testo(r.get("patch_cve_ids")),
             "kb": kb_da_testo(r.get("patch_name"), r.get("local_filename")),
@@ -608,13 +665,28 @@ def sincronizza_patch(now=None, *, righe: list[dict] | None = None, client=None)
     return {"patch": len(lette), "chiuse": chiuse}
 
 
-def _primo(d: dict, *chiavi):
-    """Primo valore non vuoto fra più nomi di campo (l'API non è documentata su tutti i campi dei task)."""
-    for k in chiavi:
-        v = d.get(k)
-        if v not in (None, ""):
-            return v
-    return None
+def _quando_task(valore, locale=False):
+    """Data di task ed esecuzioni: ``is_local_time`` = ora locale del portale se la stringa non ha fuso."""
+    if not valore:
+        return None
+    dt = parse_datetime(str(valore))
+    if dt is not None and timezone.is_naive(dt):
+        dt = timezone.make_aware(dt, timezone.get_current_timezone() if locale else dt_timezone.utc)
+    return dt
+
+
+def data_task(t: dict):
+    """Quando è stato programmato il task (specifica 1.5.2: nessuna «data di creazione»).
+
+    ``schedule.publish_date`` (pubblicazione) o, se manca, ``schedule.start_date`` (inizio della programmazione).
+    """
+    sched = t.get("schedule") if isinstance(t.get("schedule"), dict) else {}
+    valore = sched.get("publish_date") or sched.get("start_date")
+    return _quando_task(valore, bool(sched.get("is_local_time")))
+
+
+def nome_task(t: dict) -> str:
+    return str(t.get("name") or t.get("description") or "")[:500]
 
 
 def _esito(valore):
@@ -626,10 +698,24 @@ def _esito(valore):
 
 
 def _jobs(task_id, client):
-    dati = get(f"/tasks/{TASK_PATCH}/{task_id}/jobs", client=client) or []
+    """Esecuzioni del task (``tasks_jobs_output``: ``id``, ``date``, ``is_local_time``), le ultime ``TASK_JOB_MAX``.
+
+    La specifica dà un array senza paginazione (prima chiamata senza parametri, come sempre); se WatchGuard
+    risponde a pagine (``data`` con ``total_items`` maggiore delle righe) ``get_all`` le legge tutte. Le esecuzioni ripetute fra una pagina e l'altra contano una volta.
+    """
+    percorso = f"/tasks/{TASK_PATCH}/{task_id}/jobs"
+    dati = get(percorso, client=client) or []
     righe = dati.get("data") if isinstance(dati, dict) else dati
-    righe = [j for j in righe or [] if isinstance(j, dict) and j.get("id") not in (None, "")]
-    return sorted(righe, key=lambda j: str(_primo(j, "date", "start_date", "creation_date") or ""))[-TASK_JOB_MAX:]
+    righe = [j for j in righe or [] if isinstance(j, dict)]
+    totale = dati.get("total_items") if isinstance(dati, dict) else None
+    if isinstance(totale, int) and totale > len(righe):
+        righe = get_all(percorso, client=client)  # risposta a pagine: si leggono tutte
+    per_id = {}
+    for j in righe:
+        if j.get("id") not in (None, ""):
+            per_id[str(j["id"])] = j
+    return sorted(per_id.values(), key=lambda j: (_quando_task(j.get("date"), bool(j.get("is_local_time")))
+                                                 or timezone.now(), str(j["id"])))[-TASK_JOB_MAX:]
 
 
 def _salva_task(t: dict, now, client, asset_di) -> tuple[WatchGuardTask, int]:
@@ -639,13 +725,13 @@ def _salva_task(t: dict, now, client, asset_di) -> tuple[WatchGuardTask, int]:
     task_id = str(t.get("id"))[:120]
     stato = t.get("status") if isinstance(t.get("status"), dict) else {}
     task, _ = WatchGuardTask.objects.get_or_create(task_id=task_id)
-    task.nome = str(_primo(t, "name", "task_name", "description") or "")[:500]
-    task.creato_il = _quando(_primo(t, "creation_date", "created_date", "date")) or task.creato_il
+    task.nome = nome_task(t) or task.nome
+    task.creato_il = data_task(t) or task.creato_il
     task.ultimo_job_il = _quando(stato.get("last_job_date")) or task.ultimo_job_il
     salvati = 0
     for job in _jobs(task_id, client):  # dal più vecchio: l'ultimo esito vince
         job_id = str(job["id"])[:120]
-        job_il = _quando(_primo(job, "date", "start_date", "creation_date"))
+        job_il = _quando_task(job.get("date"), bool(job.get("is_local_time")))
         for r in get_all(f"/tasks/{TASK_PATCH}/{task_id}/jobs/{job_id}/results", client=client):
             info = r.get("patch_info") if isinstance(r.get("patch_info"), dict) else {}
             host = _host(r.get("host_name"))
@@ -707,7 +793,7 @@ def sincronizza_task(now=None, *, client=None) -> dict:
         except WatchGuardError as exc:
             # Un task che WatchGuard non serve (502 su /jobs) non ferma gli altri: resta com'era e si riprova al giro dopo.
             logger.warning("WatchGuard task %s: %s", t.get("id"), exc)
-            nome = str(_primo(t, "name", "task_name", "description") or t.get("id"))[:80]
+            nome = (nome_task(t) or str(t.get("id")))[:80]
             errori.append(f"«{nome}»: {str(exc)[:160]}")
             if len(errori) >= TASK_ERRORI_MAX and letti == 0:
                 raise WatchGuardError(f"I primi {len(errori)} task sono tutti in errore, giro fermato. Primo: {errori[0]}") from exc
@@ -716,8 +802,41 @@ def sincronizza_task(now=None, *, client=None) -> dict:
         esiti += n
     if errori and letti == 0:
         raise WatchGuardError(f"Nessun task letto, {len(errori)} in errore. Primo: {errori[0]}")
+    date_ok = completa_date_task(tasks, client=client)
     return {"task": len(recenti), "letti": letti, "invariati": saltati, "esiti": esiti,
-            "oltre_limite": max(0, len(recenti) - TASK_MAX), "errori": errori[:10], "in_errore": len(errori)}
+            "oltre_limite": max(0, len(recenti) - TASK_MAX), "errori": errori[:10], "in_errore": len(errori),
+            "date_completate": date_ok}
+
+
+_SENZA_DATA: set = set()
+
+
+def completa_date_task(tasks: list[dict], *, client=None) -> int:
+    """Data di programmazione sui task già nello storico che non l'hanno (prima del 17/12/2026 restava vuota).
+
+    I task completi non si rileggono: la data arriva dall'elenco ``/tasks`` (``schedule``) senza chiamate in più;
+    se l'elenco non la porta, ``/taskdetails/6/{id}`` per al più ``DETTAGLI_MAX`` task a giro.
+    """
+    vuoti = set(WatchGuardTask.objects.filter(creato_il__isnull=True).values_list("task_id", flat=True)[:5000])
+    if not vuoti:
+        return 0
+    fatti = dettagli = 0
+    for t in tasks:
+        task_id = str(t.get("id") or "")[:120]
+        if task_id not in vuoti:
+            continue
+        quando = data_task(t)
+        if quando is None and dettagli < DETTAGLI_MAX and task_id not in _SENZA_DATA:
+            dettagli += 1
+            try:
+                quando = data_task(get(f"/taskdetails/{TASK_PATCH}/{task_id}", client=client) or {})
+            except WatchGuardError as exc:
+                logger.info("WatchGuard taskdetails %s: %s", task_id, exc)
+            if quando is None:
+                _SENZA_DATA.add(task_id)  # neanche il dettaglio la dà: non si richiede più in questo processo
+        if quando is not None:
+            fatti += WatchGuardTask.objects.filter(task_id=task_id, creato_il__isnull=True).update(creato_il=quando)
+    return fatti
 
 
 def task_da_verificare():
@@ -822,6 +941,61 @@ def patch_aperte_per_cve(cve_ids, hosts=None) -> dict:
         for p in out.values():
             p.compresa = incluse.get(p.pk)
     return out
+
+
+ERRORI_GIORNI = 30
+
+
+def errori_installazione(giorni: int = ERRORI_GIORNI, q: str = "") -> dict:
+    """Errori di installazione dei task (esiti 3, 4, 7, 8) degli ultimi ``giorni``, per PC e per patch.
+
+    Conta l'ultimo esito di ogni (task, PC, patch): un PC riprovato con successo in un'esecuzione successiva
+    dello stesso task non è un errore. ``ancora_mancante`` = la patch è ancora fra le mancanti del PC.
+    """
+    from security.models import WatchGuardTaskEsito
+
+    dal = timezone.now() - timedelta(days=giorni)
+    qs = WatchGuardTaskEsito.objects.filter(task__ultimo_job_il__gte=dal)
+    if q:
+        from django.db.models import Q
+
+        qs = qs.filter(Q(host__icontains=q) | Q(patch_nome__icontains=q) | Q(host_display__icontains=q))
+    ultimi: dict = {}
+    for e in qs.order_by("job_il", "pk").only("task_id", "host", "host_display", "patch_nome", "esito", "esito_il",
+                                              "job_il", "hub_asset_id"):
+        ultimi[(e.task_id, e.host, e.patch_nome)] = e
+    errori = [e for e in ultimi.values() if e.esito in WatchGuardPatch.ESITI_ERRORE]
+    mancanti = set(WatchGuardPatch.objects.filter(presente=True, host__in=sorted({e.host for e in errori})[:500])
+                   .values_list("host", "nome"))
+    per_pc: dict = {}
+    per_patch: dict = {}
+    per_esito = Counter()
+    for e in errori:
+        per_esito[e.esito] += 1
+        quando = e.esito_il or e.job_il
+        pc = per_pc.setdefault(e.host, {"host": e.host, "nome": e.host_display or e.host, "errori": 0, "patch": set(),
+                                        "ultimo": None, "ancora_mancanti": 0})
+        pc["errori"] += 1
+        pc["patch"].add(e.patch_nome)
+        pc["ultimo"] = max(filter(None, (pc["ultimo"], quando)), default=None)
+        pc["ancora_mancanti"] += (e.host, e.patch_nome) in mancanti
+        pa = per_patch.setdefault(e.patch_nome, {"nome": e.patch_nome or "—", "errori": 0, "pc": set(), "esiti": Counter(),
+                                                 "ancora_mancante": 0})
+        pa["errori"] += 1
+        pa["pc"].add(e.host_display or e.host)
+        pa["esiti"][WatchGuardPatch.ESITI.get(e.esito, "")] += 1
+        pa["ancora_mancante"] += (e.host, e.patch_nome) in mancanti
+    for pc in per_pc.values():
+        pc["patch"] = sorted(pc["patch"])
+    for pa in per_patch.values():
+        pa["pc"] = sorted(pa["pc"])
+        pa["esiti"] = pa["esiti"].most_common()
+    return {
+        "giorni": giorni, "totale": len(errori), "esiti_totali": len(ultimi),
+        "per_esito": [(WatchGuardPatch.ESITI[k], n) for k, n in per_esito.most_common()],
+        "per_pc": sorted(per_pc.values(), key=lambda x: (-x["errori"], x["nome"])),
+        "per_patch": sorted(per_patch.values(), key=lambda x: (-len(x["pc"]), x["nome"])),
+    }
 
 
 CVE_STATI = {"corretta": ("Corretta", "low"), "vulnerabile": ("Ancora vulnerabile", "high"),
