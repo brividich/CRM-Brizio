@@ -596,3 +596,4 @@ body.prod-incorporata .content{padding:10px!important;margin:0!important;max-wid
 .prot-gia:hover{background:var(--accent,#ff6a00);color:#fff;border-color:var(--accent,#ff6a00)}
 /* «Apri segnalazione con N quote» resta nascosto finché non si sceglie una quota. */
 .prod-btn[hidden],.prot-filtro[hidden]{display:none!important}
+.prot-albero [hidden],.prot-tab [hidden]{display:none!important}   /* «Cerca quota» del protocollo */
