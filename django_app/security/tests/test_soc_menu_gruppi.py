@@ -60,10 +60,11 @@ class MenuGruppiTests(TestCase):
         self.assertIn('class="active" aria-current="page">Librerie del portale</a>', sub)
         self.assertIn(">ISO 27001</a>", sub)
 
-    def test_segnalazioni_tre_schede_e_pagine_di_dettaglio_dentro_da_gestire(self):
+    def test_segnalazioni_quattro_schede_e_pagine_di_dettaglio_dentro_da_gestire(self):
+        # Da gestire, Proposte AI, ThreatSync (fase 5 WatchGuard, 17/12/2026), Eventi grezzi.
         for route in ("segnalazioni", "alerts_list", "tickets_list", "incidents"):
             sub, _terza = self._sottomenu(route)
-            self.assertEqual(sub.count("<a "), 3, route)
+            self.assertEqual(sub.count("<a "), 4, route)
             self.assertIn('class="active" aria-current="page">Da gestire</a>', sub, route)
         sub, _terza = self._sottomenu("events")
         self.assertIn('class="active" aria-current="page">Eventi grezzi</a>', sub)

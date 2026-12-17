@@ -64,6 +64,26 @@ I nomi dei campi sono quelli della specifica ufficiale «Endpoint Security Manag
 
 WatchGuard ammette 200.000 chiamate al giorno per API Key. Se risponde `429`, il SOC aspetta il tempo indicato (fino a 30 secondi) e riprova una volta; se l'attesa è più lunga, le letture si fermano fino ad allora e il giro lo scrive nell'esito.
 
+## ThreatSync (API)
+
+Con «Leggi gli incidenti ThreatSync» acceso (Impostazioni › Avvisi e automatismi › «WatchGuard ThreatSync e report del Firebox (API)», spento di serie) ogni 15 minuti il SOC legge gli incidenti di ThreatSync degli ultimi 30 giorni («Finestra di lettura») con le stesse credenziali API di WatchGuard.
+
+- **Un alert per incidente** («ThreatSync: <tipo> su <PC>»), con la gravità di ThreatSync (bassa, media, alta, critica). Quando l'incidente cambia su WatchGuard l'alert si aggiorna; quando è **chiuso** su WatchGuard l'alert si chiude da solo.
+- Pagina **Segnalazioni › ThreatSync**: elenco con filtri Stato (Aperti, Tutti, Nuovo, Letto, Chiuso), Gravità e Cerca; il dettaglio mostra entità coinvolte, azioni di WatchGuard, l'alert del SOC e il pulsante «Apri la console WatchGuard Cloud».
+- **Sola lettura**: il SOC non cambia lo stato degli incidenti e non lancia azioni (isolamento, blocchi): si fanno dalla console, il SOC rilegge.
+- «Leggi la sintesi AI di ThreatSync» (spento): riassunto e azioni consigliate dell'AI di WatchGuard. WatchGuard la dà solo a un Access ID di lettura-scrittura; con uno di sola lettura il giro scrive «risponde 403» e continua.
+- Finché la lettura riesce (un giro riuscito nelle ultime 2 ore) le mail di ThreatSync restano conteggi: niente doppioni.
+- Non verificato su dati reali: il nome del PC dentro le entità non ha un campo documentato; se manca resta l'IP o «—».
+
+## Report del Firebox (API)
+
+Con «Leggi i report del Firebox» acceso (stesso riquadro, spento di serie) ogni mattina alle 07:20 il SOC legge dal Security Dashboard di WatchGuard Cloud le classifiche del giorno prima (e dei giorni mancanti degli ultimi 3): attacchi, malware, siti botnet, malware avanzato (APT), Paesi e client bloccati, prime 50 voci.
+
+- Pagina **Dispositivi › Rete e VPN › Report del Firebox**: una tabella per classifica, giorno a scelta.
+- Per le prime 5 voci di botnet, malware e APT il SOC chiede quali client le hanno contattate e li collega al PC: prima l'IP visto da WatchGuard Endpoint, poi il DHCP. Con «Alert per i PC che contattano botnet o malware» (acceso, vale solo a lettura accesa) apre **un alert per PC e categoria** (botnet e APT alta, malware media).
+- Il traffico è già **bloccato** dal Firebox: l'alert dice che sul PC c'è qualcosa che prova a uscire, da controllare.
+- Limiti: serve un Firebox registrato in WatchGuard Cloud che manda lì i log; il formato delle date dell'API non è documentato (il SOC manda le date in UTC); l'IP è collegato al PC che lo ha adesso.
+
 ## Mail dei report
 
 Le mail di WatchGuard Cloud (EPDR «Threats detected», Executive Summary Dimension/Firebox, autenticazioni Allowed/Denied, Zero-Day/APT, SD-WAN, interfacce, ThreatSync) passano dai parser in `security/parsers/watchguard/`. Ogni report diventa un riepilogo con le cifre lette; i fatti da guardare diventano **candidati di alert**.
@@ -94,3 +114,4 @@ Tutte spente di serie. Gli accessi VPN dei report vanno nello storico VPN (Dispo
 
 - L'API Endpoint Security è in sola lettura: niente isolamento, scansioni o task dal portale.
 - Il SOC lavora su report e letture periodiche, non sui log in tempo reale del Firebox.
+- ThreatSync e report del Firebox sono in sola lettura: nessuna azione né cambio di stato verso WatchGuard.

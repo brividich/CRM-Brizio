@@ -1874,6 +1874,82 @@ class WatchGuardLicenza(models.Model):
         return (self.scadenza - timezone.localdate()).days if self.scadenza else None
 
 
+class ThreatSyncIncidente(models.Model):
+    """Incidente di WatchGuard ThreatSync (XDR) letto dall'API «ThreatSync Management», sola lettura
+    (``services/threatsync_api.py``). Lo stato si cambia dalla console di WatchGuard Cloud."""
+
+    STATI = {"new": "Nuovo", "read": "Letto", "closed": "Chiuso"}
+    GRAVITA = {"low": "Bassa", "medium": "Media", "high": "Alta", "critical": "Critica"}
+
+    incident_id = models.CharField(max_length=120, unique=True)
+    categoria = models.CharField(max_length=120, blank=True, default="")
+    tipo = models.CharField(max_length=200, blank=True, default="")
+    creato_il = models.DateTimeField(null=True, blank=True, db_index=True)
+    punteggio = models.IntegerField(null=True, blank=True)
+    gravita = models.CharField(max_length=20, blank=True, default="")
+    descrizione = models.TextField(blank=True, default="")
+    rimediato = models.BooleanField(null=True, blank=True)
+    stato = models.CharField(max_length=20, blank=True, default="", db_index=True)
+    aggiornato_il = models.DateTimeField(null=True, blank=True)
+    aggiornato_da = models.CharField(max_length=20, blank=True, default="", help_text="«sistema» o «operatore»: niente nomi")
+    host = models.CharField(max_length=255, blank=True, default="", db_index=True)
+    host_display = models.CharField(max_length=255, blank=True, default="")
+    ip = models.CharField(max_length=64, blank=True, default="")
+    hub_asset = models.ForeignKey("assets.Asset", on_delete=models.SET_NULL, null=True, blank=True,
+                                  related_name="threatsync_incidenti", db_index=False)
+    entita = models.JSONField(default=list, blank=True)
+    azioni = models.JSONField(default=list, blank=True)
+    ai_sintesi = models.JSONField(default=dict, blank=True)
+    ai_letta_il = models.DateTimeField(null=True, blank=True)
+    letto_il = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["-creato_il"]
+        verbose_name = "Incidente ThreatSync"
+        verbose_name_plural = "Incidenti ThreatSync"
+
+    def __str__(self):
+        return f"{self.incident_id} {self.tipo}"[:120]
+
+    @property
+    def stato_label(self):
+        return self.STATI.get(self.stato, self.stato or "—")
+
+    @property
+    def gravita_label(self):
+        return self.GRAVITA.get(self.gravita, self.gravita or "—")
+
+    @property
+    def aperto(self):
+        return self.stato != "closed"
+
+
+class FireboxReportRiga(models.Model):
+    """Una voce di una classifica del Firebox (API «Firebox Reports», ``services/firebox_reports_api.py``):
+    per giorno, vista (``top_blocked_…``) ed eventuale filtro (client di una voce botnet/malware)."""
+
+    giorno = models.DateField()
+    report = models.CharField(max_length=20, default="security")
+    vista = models.CharField(max_length=60)
+    filtro = models.CharField(max_length=60, blank=True, default="")
+    filtro_valore = models.CharField(max_length=255, blank=True, default="")
+    posizione = models.PositiveIntegerField(default=0)
+    nome = models.CharField(max_length=500)
+    dettaglio = models.CharField(max_length=500, blank=True, default="")
+    connessioni = models.BigIntegerField(null=True, blank=True)
+    byte = models.BigIntegerField(null=True, blank=True)
+    letto_il = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["giorno", "vista", "posizione"]
+        indexes = [models.Index(fields=["giorno", "report", "vista"], name="sec_fbx_rep_giorno_vista")]
+        verbose_name = "Voce di report del Firebox"
+        verbose_name_plural = "Voci di report del Firebox"
+
+    def __str__(self):
+        return f"{self.giorno} {self.vista} {self.nome}"[:120]
+
+
 class WatchGuardPatch(models.Model):
     """Patch pubblicata e non ancora installata su un PC (WatchGuard Patch Management, ``patchavailability``).
 

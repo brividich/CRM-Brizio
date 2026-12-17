@@ -95,6 +95,15 @@ LETTURE = (
             "24 ore, PC per PC, dall'API Endpoint Security: un alert per tipo e PC. Sostituisce la mail «Threats detected».",
             "ogni 30 minuti", "security.services.watchguard_eventi:run", ("watchguard.api.eventi",), "watchguard",
             "security:alerts_list", "Alert"),
+    Lettura("threatsync", "Incidenti ThreatSync (API)", "WatchGuard",
+            "Incidenti dell'XDR di WatchGuard Cloud: un alert per incidente, chiuso quando l'incidente è chiuso su WatchGuard. "
+            "Sola lettura.", "ogni 15 minuti", "security.services.threatsync_api:run", ("threatsync.api.attivo",), "watchguard",
+            "security:threatsync", "Incidenti ThreatSync"),
+    Lettura("firebox_reports", "Report del Firebox (API)", "WatchGuard",
+            "Classifiche del giorno prima dal Security Dashboard di WatchGuard Cloud (attacchi, malware, botnet, APT, Paesi, "
+            "client bloccati) e alert per i PC che hanno contattato botnet o malware.",
+            "ogni mattina alle 07:20", "security.services.firebox_reports_api:run", ("firebox.reports.attivo",), "watchguard",
+            "security:firebox_report", "Report del Firebox"),
     Lettura("watchguard_task", "Installazioni da console WatchGuard", "WatchGuard",
             "Task di installazione patch lanciati dalla console WatchGuard con l'esito per PC: lo storico resta nel SOC.",
             "ogni ora dalle 07:40 alle 19:40, lun-ven", "security.services.watchguard_api:run_task",
@@ -471,6 +480,8 @@ ETICHETTE = {
     "hardware": "Seriale del BIOS", "collegati_da_seriale": "collegati all'asset dal seriale", "rischio": "Rischio per PC",
     "critici": "a rischio critico", "licenze": "Licenze", "avvisi": "avvisi di scadenza", "rinnovate": "rinnovate",
     "date_completate": "date dei task completate", "tipi": "Tipi di rilevamento", "nuovi": "nuovi",
+    "incidenti": "Incidenti", "cambiati": "cambiati", "riletti": "Incidenti aperti riletti", "sintesi_ai": "Sintesi AI",
+    "giorni": "giorni letti", "client_risaliti": "client risaliti", "cambiati_stato": "cambi di stato",
     # Defender / Entra
     "incidenti_letti": "incidenti letti", "eventi_incidenti": "eventi da incidenti", "salvate": "vulnerabilità",
     "account": "Account ex dipendenti", "audit": "Modifiche amministrative", "accessi": "Accessi",

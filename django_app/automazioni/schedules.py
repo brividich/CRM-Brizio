@@ -1018,6 +1018,26 @@ SCHEDULES: list[dict] = [
         "kwargs": {"q_options": {"timeout": 300}},
     },
     {
+        # SOC — WatchGuard ThreatSync (API, sola lettura): incidenti XDR ogni 15 minuti. Interruttore
+        # «Leggi gli incidenti ThreatSync» in /soc/impostazioni/ (spento di serie: il giro esce subito).
+        "name": "threatsync_sync",
+        "func": "security.tasks.run_threatsync_task",
+        "schedule_type": "C",       # Schedule.CRON
+        "cron": "*/15 * * * *",
+        "repeats": -1,
+        "kwargs": {"q_options": {"timeout": 300}},
+    },
+    {
+        # SOC — WatchGuard Firebox Reports (API, sola lettura): classifiche del giorno prima ogni mattina.
+        # Interruttore «Leggi i report del Firebox» (spento di serie).
+        "name": "firebox_reports_sync",
+        "func": "security.tasks.run_firebox_reports_task",
+        "schedule_type": "C",       # Schedule.CRON
+        "cron": "20 7 * * *",
+        "repeats": -1,
+        "kwargs": {"q_options": {"timeout": 600}},
+    },
+    {
         # SOC — WatchGuard Cloud (API): solo i task di installazione patch, ogni ora in orario di lavoro,
         # così l'esito di un'installazione lanciata dalla console arriva in giornata. Interruttore «Patch».
         "name": "watchguard_task_sync",
