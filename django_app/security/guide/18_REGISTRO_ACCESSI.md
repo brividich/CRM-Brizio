@@ -62,7 +62,7 @@ Una casella sola: **Persona, account, PC, indirizzo IP o testo** (es. `mrossi`, 
 
 **La giornata.** Se la ricerca riconosce un account, un PC o un IP si apre la scheda scura in alto (per un account: nome dall'anagrafica, «Amministratore», account disabilitato, persona cessata, gruppi privilegiati) con **Primo accesso del giorno**, **Sistemi usati · 7 giorni** (per un PC o un IP: **Persone**) e **Non riusciti · 7 giorni**. Sotto la giornata in ordine di ora, con frecce e calendario per cambiare giorno, e a lato **PC e sistemi usati** (o **Chi ha fatto accesso**) negli ultimi 7 giorni. File, stampe e USB non compaiono mai: si consultano solo dentro un'indagine. Pulsanti **Scheda utente** e **Account AD**.
 
-**Sezioni** (chip con il numero del periodo): **Tutti**, **Accessi**, **Falliti ai dispositivi**, **Share negate**, **Amministratori di dominio**, **Account e gruppi**, **Sistema e log**, **Microsoft 365**, **Apparati**. «Amministratori di dominio» non è un tipo di evento: mostra tutto ciò che hanno fatto gli account privilegiati o con nomina, qualunque cosa sia. «Microsoft 365» e «Apparati» mostrano tutto ciò che arriva da quelle fonti. I vecchi indirizzi `?sezione=syslog` aprono «Apparati».
+**Sezioni** (chip con il numero del periodo): **Tutti**, **Accessi**, **Falliti ai dispositivi**, **Share negate**, **Amministratori di dominio**, **Account e gruppi**, **Sistema e log**, **Firewall e VPN**, **Microsoft 365**, **Apparati**. «Amministratori di dominio» non è un tipo di evento: mostra tutto ciò che hanno fatto gli account privilegiati o con nomina, qualunque cosa sia. «Microsoft 365» e «Apparati» mostrano tutto ciò che arriva da quelle fonti. I vecchi indirizzi `?sezione=syslog` aprono «Apparati».
 
 **Filtri**: **Periodo** (Ultime 24 ore, 7 giorni, 30 giorni, 90 giorni, Un anno), **Esito** (Tutti, Riusciti, Non riusciti), **Mostra** (Tutti, Solo amministratori, Fuori orario, Critici, Da guardare), **Tipo di evento**, **Fonte**, **Anche i silenziati**. Sotto i filtri una riga dice in parole quali sono attivi e quanti eventi sono silenziati. Nell'indirizzo `?account=` si può ripetere (più account della stessa persona) e trova anche `DOMINIO\nome`; `?host=` trova anche il nome completo con il dominio. Gli stessi filtri valgono per gli export, i riquadri e i report.
 
@@ -89,6 +89,7 @@ Il resto resta solo nell'archivio sigillato.
 - SQL Server: accessi non riusciti (18456 con il motivo), accessi di `sa` e degli amministratori, SQL Server Audit (33205), se acceso sulla fonte.
 - Registro eventi cancellato, criteri di audit modificati, servizi installati, attività pianificate, orologio cambiato, avvii e arresti (solo quando li fa una persona, non Windows da sé).
 - Syslog: accessi SSH e alla console di gestione (ESXi, vCenter, switch Cisco e Aruba, WatchGuard Firebox, Synology DSM, iLO, iDRAC), accessi rifiutati, SSH o shell abilitati, `sudo`, configurazioni cambiate.
+- Firewall WatchGuard Firebox (sezione **Firewall e VPN**, riconosciuti dal Message ID di Fireware o, se manca, dal testo): **intrusioni IPS**, **virus** del Gateway AntiVirus, **minacce APT**, **traffico verso una botnet**, **domini pericolosi** (DNSWatch), **siti con cattiva reputazione**, **attacchi di rete respinti** (flood, scansioni, spoofing), **indirizzi bloccati temporaneamente**, **tunnel VPN tra sedi** su/giù ed errori IKEv2, **interfacce e collegamenti internet** (link, controllo del link, SD-WAN), **cluster**, **licenze e certificati** scaduti o in scadenza, configurazione cambiata, autenticazioni degli utenti (anche VPN) e accessi **Mobile VPN with SSL**. Per le minacce l'indirizzo è quello del PC interno. Il traffico normale (consentito e negato) resta solo nell'archivio.
 - Microsoft 365: modifiche amministrative (ruoli, utenti, gruppi, criteri, app), accessi non riusciti, accessi degli amministratori, **accesso da un Paese mai visto per l'account**.
 - NOVICROM HUB: operazioni amministrative del portale (permessi, utenti, gruppi, impostazioni, impersonazioni, accessi degli amministratori e accessi non riusciti).
 
@@ -108,6 +109,7 @@ Gli eventi importanti diventano alert secondo gli interruttori di Impostazioni �
 - **Servizio installato**: alert solo su controller di dominio e server, e solo per un servizio che nel parco non si è visto installare negli ultimi 30 giorni. Gli altri restano qui nel registro e nei report.
 - **Criteri del dominio cambiati**: servizi installati, aggiunte a gruppi di amministratori e account creati sullo stesso controller di dominio entro un'ora finiscono nello **stesso alert** dei criteri.
 - **Raccolta interrotta**: l'alert si chiude da solo quando la raccolta riprende.
+- **Firewall** (titoli che iniziano con «Firewall:»): minacce **un alert per PC, tipo e giorno** con il numero di rilevamenti e il nome del PC (da WatchGuard Endpoint Security o dal DHCP); **tunnel VPN giù** da più di 15 minuti e **interfaccia giù** da più di 5 (si chiudono da soli quando il Firebox scrive che sono tornati su); controllo del link e SD-WAN, e cluster, un alert al giorno (chiuso dopo 24 ore senza nuovi problemi); **licenze** scadute (alto) o in scadenza entro 30 giorni (medio), un alert per licenza al mese.
 
 ## Report
 
@@ -224,7 +226,17 @@ Con il raccoglitore fermo calo e ritardo non si segnalano: c'è già l'interruzi
 - **Server Windows (lettura diretta)**: il server del portale legge i registri del server indicato, senza agent. Serve l'account del raccoglitore nel gruppo **Event Log Readers** e la regola firewall «Gestione remota registro eventi (RPC)». «Cosa leggere»: **Accessi e amministrazione** (consigliato) o **Tutto il registro**. Due interruttori in più: **Server SQL: accessi a SQL Server** (legge anche il registro Application) e **Biglietti Kerberos rifiutati (4769)** (solo controller di dominio, spento di serie perché rumoroso).
 - **Tutti i PC del dominio**: come BusinessLog, il raccoglitore legge ogni PC (vedi «PC del dominio»).
 - **Eventi inoltrati (WEF)**: una sola fonte per tutti i server che inoltrano a questo.
-- **Syslog**: ESXi, switch, firewall, NAS, iLO/iDRAC e Linux mandano i messaggi al server del portale; solo dagli indirizzi IP scritti nella fonte.
+- **Syslog**: ESXi, switch, firewall, NAS, iLO/iDRAC e Linux mandano i messaggi al server del portale; solo dagli indirizzi IP scritti nella fonte. Per il firewall c'è **Aggiungi il firewall WatchGuard** (fonte syslog già compilata con «Che cos'è» = Firewall); gli indirizzi che mandano syslog senza essere in una fonte hanno **Aggiungi come firewall** e **come altro apparato**.
+
+**Firewall WatchGuard Firebox (Fireware 12.x), passo per passo:**
+
+1. Qui: **Aggiungi il firewall WatchGuard**, scrivere l'indirizzo IP da cui il Firebox manda i log e salvare; in Impostazioni deve essere acceso **Ricevi syslog** (porta 514).
+2. Nella Web UI del Firebox: **System › Logging › Syslog Server**, spuntare «Send log messages to these syslog servers», **Add**: IP del server del portale, porta **514**, formato **Syslog** (non IBM LEEF), spunte **The time stamp** e **The serial number of the device**.
+3. Categorie (facility): **Alarm** (Local0) ed **Event** (Local2) sempre; **Traffic** (Local1) solo se si vuole l'archivio del traffico (molte righe, restano solo nell'archivio); **Diagnostic** (Local3) e **Performance** (Local4) no.
+4. Nelle policy verso internet e nei proxy HTTP/HTTPS/SMTP attivare **Send a log message** per IPS, Gateway AntiVirus, APT Blocker, DNSWatch e Botnet Detection.
+5. Salvare la configurazione del Firebox: entro pochi minuti la fonte passa a «Riceve» e la sezione **Firewall e VPN** si riempie. Gli accessi Mobile VPN SSL entrano anche nello **storico VPN** del SOC in tempo reale; il report CSV del giorno dopo non li duplica (stesso utente, IP e ora entro 5 minuti) e completa la fine della sessione se manca.
+
+**Il syslog di Fireware non è cifrato**: mandarlo solo sulla rete interna o di gestione, mai attraverso internet. Il Firebox accetta fino a 3 server syslog, quindi questo convive con WatchGuard Cloud.
 - **Microsoft 365 / Entra ID**: nessuna lettura in più, prende le righe che il SOC legge già da Entra. Si crea come le altre (basta una); servono, in Impostazioni › Avvisi e automatismi, **«Leggi le modifiche amministrative di Entra»** e/o **«Segnala gli accessi sospetti a Microsoft 365»**.
 - **NOVICROM HUB**: le operazioni amministrative dell'audit del portale. Si crea come le altre (basta una).
 
@@ -312,7 +324,8 @@ Impostazioni › Avvisi e automatismi, sezione **Registro accessi**: interruttor
 - **Accessi negati a raffica sulla stessa cartella condivisa**, con **Accessi negati in un'ora** (di serie 5);
 - **Accesso di un account privilegiato senza nomina** (un alert al giorno per account; esclusi account di servizio e raccoglitori);
 - **Criteri del dominio cambiati (password, blocco account, Kerberos)**;
-- **Accesso a Microsoft 365 da un Paese mai visto per l'account** (serve la fonte «Microsoft 365» e la lettura degli accessi di Entra).
+- **Accesso a Microsoft 365 da un Paese mai visto per l'account** (serve la fonte «Microsoft 365» e la lettura degli accessi di Entra);
+- **Firewall**: **minacce per PC** (IPS, antivirus, APT, botnet, DNSWatch; acceso) con **Rilevamenti per PC in un giorno** (di serie 1); **anche i siti con cattiva reputazione** (spento); **tunnel VPN tra sedi giù** (acceso) con **Tunnel giù da almeno** (15 minuti); **interfacce scollegate e collegamenti internet con problemi** (acceso) con **Interfaccia giù da almeno** (5 minuti); **cambio di ruolo o failover del cluster** (acceso); **licenze e certificati scaduti o in scadenza entro 30 giorni** (acceso); **attacchi di rete respinti** (spento) con **Attacchi respinti in un giorno** (di serie 100). La **configurazione del firewall modificata** segue l'interruttore «Configurazione modificata su un apparato».
 
 Il controllo gira ogni 5 minuti; ogni evento apre al massimo un alert.
 
@@ -334,4 +347,6 @@ Il controllo gira ogni 5 minuti; ogni evento apre al massimo un alert.
 - **Nessun criterio del dominio o GPO**: sui controller di dominio mancano «Modifiche al servizio directory» con la SACL o «Modifica criteri di autenticazione».
 - **PC sempre «Mai letti» o «Errore»**: regole del firewall non attive sui PC o account senza permesso sul registro Security.
 - **Syslog: nessun messaggio**: porta non aperta nel firewall del server del portale o indirizzo dell'apparato diverso da quello della fonte.
+- **Firewall che «Riceve» ma la sezione Firewall e VPN resta vuota**: nel Firebox mancano le categorie Alarm ed Event, o le policy non hanno «Send a log message» per i servizi di sicurezza. Il traffico da solo non entra nel catalogo.
+- **Minacce con l'IP ma senza il nome del PC**: l'IP non è tra i PC letti da WatchGuard Endpoint Security né nel DHCP/DNS.
 - **Account AD vuoti**: connessione LDAP del portale non configurata nel Setup Wizard.

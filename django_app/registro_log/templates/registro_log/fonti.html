@@ -34,7 +34,7 @@
 {% endif %}
 
 <section class="sec-panel" id="fonti">
-  <div class="sec-section-head"><h2>Fonti</h2>{% if puo_configurare %}<a class="sec-button sec-button-primary" href="?nuova=1#nuova">Aggiungi una fonte</a>{% endif %}</div>
+  <div class="sec-section-head"><h2>Fonti</h2>{% if puo_configurare %}<span><a class="sec-button" href="?nuova=firewall#nuova" title="Fonte syslog con «Che cos'è» = Firewall, già compilata">Aggiungi il firewall WatchGuard</a> <a class="sec-button sec-button-primary" href="?nuova=1#nuova">Aggiungi una fonte</a></span>{% endif %}</div>
   {% if fonti %}
   <div class="sec-table-wrap"><table class="sec-table sec-table-compact" data-table-enhanced="0">
     <thead><tr><th>Stato</th><th>Nome</th><th>Come</th><th>Ultimo messaggio</th><th>Oggi</th><th></th></tr></thead>
@@ -62,7 +62,7 @@
   {% endif %}
   {% if sconosciuti %}
     <details class="rl-aiuto"><summary>{{ sconosciuti|length }} indirizz{{ sconosciuti|length|pluralize:"o,i" }} mandano syslog ma non sono in nessuna fonte (ultimi 7 giorni)</summary>
-      <ul>{% for ip, v in sconosciuti %}<li><strong>{{ ip }}</strong>: {{ v.messaggi }} messaggi ignorati</li>{% endfor %}</ul>
+      <ul>{% for ip, v in sconosciuti %}<li><strong>{{ ip }}</strong>: {{ v.messaggi }} messaggi ignorati{% if puo_configurare %} · <a href="?nuova=firewall&amp;ip={{ ip|urlencode }}#nuova">Aggiungi come firewall</a> · <a href="?nuova=syslog&amp;ip={{ ip|urlencode }}#nuova">come altro apparato</a>{% endif %}</li>{% endfor %}</ul>
       <p class="sec-muted sec-small">Se è un apparato vostro, aggiungetelo come fonte syslog con questo indirizzo: da quel momento i suoi messaggi vengono archiviati.</p>
     </details>
   {% endif %}
@@ -103,6 +103,16 @@
     </div></fieldset>
     <div class="rl-azioni-form"><button class="sec-button sec-button-primary" type="submit">Salva la fonte</button>{% if modifica %}<a class="sec-button" href="{% url 'security:registro_log_fonti' %}#nuova">Annulla</a>{% endif %}</div>
   </form>
+  <details class="rl-aiuto" id="firebox"{% if request.GET.nuova == "firewall" %} open{% endif %}><summary>Firewall WatchGuard Firebox (Fireware 12.x): come mandare il syslog</summary>
+    <ol>
+      <li>Qui: <strong>Aggiungi il firewall WatchGuard</strong>, con l'indirizzo IP da cui il Firebox manda i log (di solito quello dell'interfaccia interna verso il server del portale) e salvare. In <strong>Impostazioni</strong> deve essere acceso «Ricevi syslog» (porta {{ imp.syslog_porta }}{% if imp.syslog_tcp %}, UDP e TCP{% else %}, UDP{% endif %}).</li>
+      <li>Nella Web UI del Firebox: <strong>System › Logging › Syslog Server</strong>, spunta «Send log messages to these syslog servers», <strong>Add</strong>: IP del server del portale, porta <strong>{{ imp.syslog_porta }}</strong>, formato <strong>Syslog</strong> (non IBM LEEF), spunte <strong>The time stamp</strong> e <strong>The serial number of the device</strong>.</li>
+      <li>Nello stesso riquadro, le categorie (facility): <strong>Alarm</strong> (Local0) e <strong>Event</strong> (Local2) sempre; <strong>Traffic</strong> (Local1) solo se si vuole l'archivio del traffico (molte righe, restano solo nell'archivio); <strong>Diagnostic</strong> (Local3) no; <strong>Performance</strong> (Local4) no.</li>
+      <li>Nelle policy che contano (in uscita verso internet, proxy HTTP/HTTPS/SMTP) attivare <strong>Send a log message</strong> per i servizi di sicurezza (IPS, Gateway AntiVirus, APT Blocker, DNSWatch, Botnet Detection): senza, le minacce bloccate non arrivano.</li>
+      <li>Salvare la configurazione sul Firebox. Entro pochi minuti la fonte passa a «Riceve»: in Consulta › sezione <strong>Firewall e VPN</strong> compaiono minacce, tunnel, collegamenti e licenze; gli accessi Mobile VPN SSL vanno anche nello storico VPN del SOC.</li>
+    </ol>
+    <p class="sec-muted sec-small"><strong>Attenzione:</strong> il syslog di Fireware non è cifrato (niente TLS). Mandarlo solo sulla rete interna o di gestione, mai attraverso internet. Il firewall manda fino a 3 server syslog: questo può stare accanto a WatchGuard Cloud.</p>
+  </details>
   <details class="rl-aiuto"><summary>Server Windows e controller di dominio: cosa preparare</summary>
     <ol>
       <li>Sul controller di dominio aggiungere l'account con cui gira il raccoglitore (lo stesso del qcluster) al gruppo di dominio <strong>Event Log Readers</strong>; sugli altri server al gruppo locale con lo stesso nome.</li>

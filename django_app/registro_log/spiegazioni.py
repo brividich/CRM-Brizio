@@ -10,6 +10,82 @@ from . import regole
 
 # categoria → (cosa vuol dire, quando è normale, cosa fare)
 SPIEGAZIONI: dict[str, tuple[str, str, str]] = {
+    # Firewall WatchGuard Firebox
+    "fw_intrusione": (
+        "Il servizio IPS del firewall ha riconosciuto nel traffico la firma di un attacco (sfruttamento di una "
+        "vulnerabilità, comando malevolo, scansione) e di solito l'ha bloccato.",
+        "Qualche rilevamento verso i siti pubblicati da internet è normale: c'è chi prova sempre. Da un PC interno verso "
+        "internet è raro.",
+        "Se l'indirizzo è un PC interno, controllarlo con l'antivirus (scansione completa) e chiedere alla persona cosa "
+        "stava facendo. Se l'esito è «lasciata passare», verificare subito il PC.",
+    ),
+    "fw_virus": (
+        "Il Gateway AntiVirus del firewall ha trovato un virus o un malware in un file scaricato o in una mail.",
+        "Il firewall l'ha fermato prima che arrivasse al PC: è il suo lavoro. Capita con siti compromessi o mail di phishing.",
+        "Guardare quale PC e quale sito: se lo stesso PC ne prende spesso, fare una scansione completa e controllare "
+        "le estensioni del browser e i programmi installati.",
+    ),
+    "fw_apt": (
+        "APT Blocker ha analizzato un file nella sandbox di WatchGuard e lo ha giudicato una minaccia avanzata "
+        "(malware nuovo, non ancora nelle firme dell'antivirus).",
+        "Raro. Un livello basso può essere un programma sospetto ma innocuo.",
+        "Livello alto o file lasciato passare: isolare il PC dalla console di WatchGuard Endpoint Security, fare una "
+        "scansione e cercare il file sugli altri PC.",
+    ),
+    "fw_botnet": (
+        "Un PC ha provato a parlare con un indirizzo che WatchGuard conosce come server di comando di una botnet: il "
+        "firewall ha bloccato la connessione.",
+        "Non è normale: di solito vuol dire che sul PC gira qualcosa di infetto.",
+        "Isolare il PC, fare una scansione completa con l'antivirus e cambiare le password usate su quel PC.",
+    ),
+    "fw_reputazione": (
+        "Il firewall ha bloccato un sito con un punteggio di reputazione pessimo (Reputation Enabled Defense).",
+        "Capita navigando: pubblicità e siti compromessi.",
+        "Nulla, salvo che lo stesso PC ne accumuli tanti: allora va controllato.",
+    ),
+    "fw_dnswatch": (
+        "Il PC ha cercato un dominio che DNSWatch conosce come pericoloso (phishing, malware, botnet): il firewall lo ha "
+        "dirottato su una pagina di blocco.",
+        "Capita a chi clicca un link in una mail di phishing; più volte dallo stesso PC senza che nessuno navighi vuol "
+        "dire che un programma sul PC cerca quel dominio.",
+        "Chiedere alla persona se ha cliccato un link; se no, fare una scansione completa del PC.",
+    ),
+    "fw_attacco": (
+        "Il firewall ha respinto un attacco di rete dall'esterno: flood (tanti pacchetti per saturare la linea), "
+        "scansione di indirizzi o porte, indirizzi falsificati.",
+        "Normale per chi è su internet: scansioni automatiche arrivano ogni giorno.",
+        "Nulla se il firewall le ha respinte. Un flood che dura molto o una scansione dall'interno vanno guardati.",
+    ),
+    "fw_host_bloccato": (
+        "Il firewall ha messo temporaneamente un indirizzo nella lista nera (o lo ha tolto alla scadenza), per esempio "
+        "dopo un attacco o troppi accessi sbagliati.",
+        "Normale per gli indirizzi di internet che fanno scansioni.",
+        "Guardare i blocchi per accessi sbagliati al firewall e la lista piena: vuol dire che qualcuno insiste.",
+    ),
+    "vpn_tunnel": (
+        "Un tunnel VPN tra le sedi (BOVPN) è caduto o è tornato su, oppure la negoziazione con l'altra parte non è riuscita.",
+        "Brevi cadute di notte o durante la manutenzione della linea capitano; gli errori di negoziazione da indirizzi "
+        "sconosciuti sono tentativi da internet.",
+        "Un tunnel giù per più di qualche minuto ferma il lavoro tra le sedi: controllare la linea e il firewall dall'altra parte.",
+    ),
+    "fw_wan": (
+        "È cambiato lo stato di un collegamento del firewall: interfaccia scollegata o ricollegata, linea internet che "
+        "non risponde ai controlli, passaggio su un'altra linea (SD-WAN).",
+        "Capita con i lavori sulla linea o sul cablaggio.",
+        "Una linea internet giù va segnalata all'operatore; un'interfaccia interna scollegata va controllata sul posto.",
+    ),
+    "fw_cluster": (
+        "I due firewall del cluster si sono scambiati il ruolo: quello attivo è cambiato.",
+        "Normale se lo ha chiesto un amministratore o durante un aggiornamento.",
+        "Se nessuno lo ha chiesto, il firewall attivo ha avuto un problema: controllarlo e guardare i log di sistema.",
+    ),
+    "fw_licenza": (
+        "Una licenza del firewall (LiveSecurity, IPS, antivirus, APT, DNSWatch…) o un suo certificato è scaduto o sta "
+        "per scadere.",
+        "Il promemoria arriva per tempo, mesi prima della scadenza.",
+        "Rinnovare la licenza: quando scade, il servizio smette di aggiornarsi e la protezione cala senza avvisi.",
+    ),
+
     "share_negata": (
         "Qualcuno ha provato ad aprire o modificare una cartella condivisa del file server senza averne il permesso.",
         "Capita qualche volta: un collegamento vecchio, un programma che cerca un file, una cartella appena spostata.",
@@ -199,6 +275,9 @@ SEZIONI_TESTO = {
     "share": "Accessi negati alle cartelle condivise del file server: chi, quale cartella, cosa voleva fare, da quale PC.",
     "amministratori": "Tutto ciò che hanno fatto gli account privilegiati e gli amministratori di sistema nominati, "
                       "qualunque sistema e tipo di evento.",
+    "firewall": "Cosa ha visto il firewall WatchGuard: intrusioni, virus e minacce bloccate per PC, attacchi dall'esterno, "
+                "tunnel VPN tra sedi, collegamenti internet, cluster e licenze in scadenza. Il traffico normale resta "
+                "solo nell'archivio.",
     "m365": "Modifiche amministrative di Microsoft 365 e accessi non riusciti, degli amministratori o da un Paese nuovo.",
     "apparati": "Gli eventi riconosciuti dagli apparati di rete e dai server non Windows (vCenter, ESXi, iLO, iDRAC, "
                 "firewall, switch, NAS, Linux).",
@@ -284,7 +363,8 @@ def frase(ev) -> str:
     if c in ("account_creato", "account_eliminato", "account_modificato", "gruppo_privilegiato", "gruppo_modificato",
              "audit_modificato", "attivita_pianificata", "ora_modificata", "servizio_installato", "registro_cancellato",
              "registro_svuotato", "oggetto_ad", "gpo_modificata", "criteri_dominio", "credenziali_esplicite",
-             "m365_criteri", "m365_amministrazione", "hub_amministrazione", "share_negata", "accesso_insolito"):
+             "m365_criteri", "m365_amministrazione", "hub_amministrazione", "share_negata", "accesso_insolito") \
+            or c in regole.CATEGORIE_FIREWALL:
         return f"{ev.descrizione} (su {sistema})." if sistema else f"{ev.descrizione}."
     if c == "avvio_arresto":
         return f"{sistema or 'Il sistema'}: {(ev.descrizione or '').lower()}."
