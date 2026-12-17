@@ -170,7 +170,9 @@ def frase_misura(m: dict) -> str:
     # Ø e R bastano da soli («Ø 12.000/12.018»); gli altri simboli accompagnano il nome.
     testa = simbolo if simbolo in ("Ø", "R") and not m.get("nome") else f"{simbolo} {nome}".strip()
     modo = m.get("modo") or "minmax"
-    if modo == "minmax":
+    if modo == "minmax" and not m.get("a") and not m.get("b") and m.get("nom"):
+        tol = f"nom. {m['nom']}"          # valore senza tolleranze nel report CMM
+    elif modo == "minmax":
         tol = f"{m.get('a') or '?'}/{m.get('b') or '?'}"
     elif modo == "pm":
         tol = f"{m.get('nom') or '?'} ±{m.get('a') or '?'}" if not m.get("b") or m.get("b") == m.get("a") \

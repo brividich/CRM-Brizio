@@ -34,8 +34,8 @@
         "<text x='" + (sx - 3) + "' y='" + (y(v) + 3).toFixed(1) + "' text-anchor='end'>" + et + "</text>";
     }
     return "<svg class='prot-carta' viewBox='0 0 " + w + " " + h + "' preserveAspectRatio='none' role='img' aria-label='Andamento sugli ultimi " + s.length + " pezzi'>" +
-      "<rect class='fascia' x='" + sx + "' y='" + y(q.usl).toFixed(1) + "' width='" + (w - sx - dx) + "' height='" + (y(q.lsl) - y(q.usl)).toFixed(1) + "'/>" +
-      riga(q.usl, "lim", "LS") + riga(q.lsl, "lim", "LI") +
+      (q.usl - q.lsl <= 0 ? "" : "<rect class='fascia' x='" + sx + "' y='" + y(q.usl).toFixed(1) + "' width='" + (w - sx - dx) + "' height='" + (y(q.lsl) - y(q.usl)).toFixed(1) + "'/>" +
+      riga(q.usl, "lim", "LS") + riga(q.lsl, "lim", "LI")) +   // senza tolleranza: niente fascia né limiti
       riga(media, "med", Math.min(Math.abs(y(media) - y(q.usl)), Math.abs(y(media) - y(q.lsl))) < 10 ? "" : "x̄") +
       "<polyline class='linea' points='" + pts + "'/>" + punti +
       "<text x='" + (w - dx) + "' y='" + (h - 3) + "' text-anchor='end'>ultimi " + s.length + " pezzi →</text></svg>";
@@ -54,7 +54,7 @@
       (q.idt ? "<p class='prot-det-id'>" + (q.idt.simbolo ? "<i aria-hidden='true'>" + esc(q.idt.simbolo) + "</i> " : "") + esc(q.idt.nome) + "</p>" : "") +
       segnalazioni(q, o) +
       "<div class='prot-kv'><span>Nominale</span><b>" + num(q.nom) + "</b>" +
-      "<span>Tolleranza sup / inf</span><b>" + num(q.sup, 4, true) + " / " + num(q.inf, 4, true) + "</b>" +
+      "<span>Tolleranza sup / inf</span><b>" + (q.sup === q.inf ? "senza tolleranza" : num(q.sup, 4, true) + " / " + num(q.inf, 4, true)) + "</b>" +
       "<span>Misurato</span><b class='" + (q.stato === "fuori" ? "is-fuori" : "") + "'>" + num(q.x) + "</b>" +
       "<span>Deviazione</span><b>" + num(q.dev, 4, true) + "</b>" +
       (q.ecc !== null ? "<span>Fuori di</span><b class='is-fuori'>" + num(q.ecc, 4, true) + "</b>" : "") +

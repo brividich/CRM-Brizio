@@ -170,7 +170,9 @@ SEZIONI: list[dict] = [
                   "valori e quante volte sono andate fuori (o il Cpk). Filtri: Tutte, Andate fuori, Sotto obiettivo, Vicine al "
                   "limite (ultima misura dentro ma oltre l'80% della tolleranza), Da verificare; «Cerca» per nome o "
                   "gruppo; «Ordina» come nel report, per volte fuori, Cpk peggiore, vicinanza al limite o nome. La "
-                  "casella accanto a una quota la mette nel Confronto (fino a 6)."),
+                  "casella accanto a una quota la mette nel Confronto (fino a 6). «senza toll.» = valore che il report "
+                  "stampa senza tolleranze (es. le coordinate Y e Z di una posizione): se ne segue l'andamento, ma non va "
+                  "mai fuori e non ha Cpk."),
             ("def", [
                 ("Quota", "statistiche (misure, fuori, media e scarto dal nominale, deviazione standard σ, Cp, Cpk con "
                  "Capace ≥ 1,33 / Al limite 1–1,33 / Non capace < 1, min÷max, ultima misura) e grafico con zona di "

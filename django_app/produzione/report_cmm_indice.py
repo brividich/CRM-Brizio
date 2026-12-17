@@ -22,6 +22,7 @@ from datetime import date, datetime
 
 from django.conf import settings
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from tasks.identity import normalize_part_number
@@ -49,7 +50,15 @@ _NON_STAMPABILI = re.compile(r"[^\w\s./-]", re.U)
 # Versione del lettore dei PDF (anomalie.report_cmm.leggi_pdf). Va alzata quando il lettore impara un formato
 # nuovo: i report rimasti senza quote con una versione più vecchia si rileggono anche se il file non è cambiato.
 # 2 = formato vecchio dei report (CALYPSO con novaPDF, «Aktual», fino al 2024).
-LETTORE = 2
+# 3 = anche i valori senza tolleranze (coordinate di una posizione «Pos P5.Y», «Pos P5.Z»).
+LETTORE = 3
+# I report già con quote letti prima di questa versione si rileggono anche loro: il lettore ne trova di nuove.
+RILEGGI_ANCHE_CON_QUOTE = 3
+
+
+def va_riletto(righe: int, lettore: int) -> bool:
+    """Report letto da un lettore più vecchio che il giro deve rileggere anche se il file non è cambiato."""
+    return lettore < LETTORE and (not righe or lettore < RILEGGI_ANCHE_CON_QUOTE)
 
 
 def radice() -> str:
@@ -300,7 +309,7 @@ def leggi_cartella(pn: str, percorso: str, scadenza: float | None = None) -> dic
         for p, f, dim, mtime, base in _pdf_della_cartella(percorso, scadenza):
             visti.add(p[:500])
             noto = noti.get(p[:500])
-            if noto and noto[2] == dim and abs(noto[3] - mtime) < 1 and (noto[4] or noto[5] >= LETTORE):
+            if noto and noto[2] == dim and abs(noto[3] - mtime) < 1 and not va_riletto(noto[4], noto[5]):
                 stat["invariati"] += 1
                 continue
             if scadenza and time.monotonic() > scadenza:
@@ -356,8 +365,8 @@ def giro(minuti: int | None = None) -> dict:
     minuti = minuti or int(getattr(settings, "PRODUZIONE_REPORT_CMM_MINUTI", 15) or 15)
     scadenza = time.monotonic() + minuti * 60
     lette = {c.percorso: c.letta_il for c in CartellaReportCMM.objects.all()}
-    da_rileggere = set(ReportCMM.objects.filter(righe=0, lettore__lt=LETTORE, errore="")
-                       .values_list("cartella__percorso", flat=True).distinct())
+    da_rileggere = set(ReportCMM.objects.filter(Q(righe=0, lettore__lt=LETTORE) | Q(lettore__lt=RILEGGI_ANCHE_CON_QUOTE),
+                                                errore="").values_list("cartella__percorso", flat=True).distinct())
     cartelle = cartelle_pn()
     # Mai lette prima; poi quelle cambiate dopo l'ultima lettura; poi quelle con report da rileggere; poi
     # dalla lettura più vecchia.

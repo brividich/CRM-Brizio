@@ -144,8 +144,8 @@
       "' r='" + (ultimo ? 4.5 : 3) + "'><title>" + num(p[0]) + "</title></circle>";
   }).join("");
   box.innerHTML = "<svg class='prot-carta prot-carta-grande' viewBox='0 0 " + w + " " + h + "' role='img' aria-label='Carta di controllo di " + String(q.nome).replace(/'/g, "") + "'>" +
-    "<rect class='fascia' x='" + sx + "' y='" + y(q.usl).toFixed(1) + "' width='" + (w - sx - dx) + "' height='" + (y(q.lsl) - y(q.usl)).toFixed(1) + "'/>" +
-    riga(q.usl, "lim", "LS") + riga(q.lsl, "lim", "LI") +
+    (q.usl - q.lsl <= 0 ? "" : "<rect class='fascia' x='" + sx + "' y='" + y(q.usl).toFixed(1) + "' width='" + (w - sx - dx) + "' height='" + (y(q.lsl) - y(q.usl)).toFixed(1) + "'/>" +
+    riga(q.usl, "lim", "LS") + riga(q.lsl, "lim", "LI")) +   // senza tolleranza: niente fascia né limiti
     riga(media, "med", Math.min(Math.abs(y(media) - y(q.usl)), Math.abs(y(media) - y(q.lsl))) < 12 ? "" : "x̄") +
     controllo() + cambi() + tolCambio() + segnaliCarta() +
     "<polyline class='linea' points='" + pts + "'/>" + punti +

@@ -245,7 +245,7 @@ var SPC = (function () {
   }
 
   function rischioProssimo(xs, lsl, usl, nom, pendenzaX) {
-    if (xs.length < MIN_CAPACITA) return null;
+    if (xs.length < MIN_CAPACITA || usl - lsl <= 0) return null;   // senza tolleranza: nessun limite
     var sb = sigmaBreve(xs) || devStd(xs);
     var e = ewma(xs, xs[0], sb), livello = e.valori[e.valori.length - 1] + (pendenzaX || 0);
     if (unilaterale(nom, lsl, usl)) {

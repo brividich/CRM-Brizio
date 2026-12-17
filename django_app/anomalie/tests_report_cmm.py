@@ -296,6 +296,16 @@ def _pdf_casi_reali() -> bytes:
         scrivi(x, 384, v)
     riga(408, "822,00 Forma-Sup1", "105 - Profile of a surface", ("0,0486", "0,0000", "0,0500", "0,0000", "0,0486"))
     riga(430, "Wrap", "Length", ("10,0100", "10,0000", "0,1000", "-0,1000", "0,0100"))
+    # posizione con le coordinate stampate senza tolleranze (Pos Tol / Neg Tol vuote)
+    scrivi(28, 452, "POSIZIONE ASSI P5")
+    riga(474, "1762,00_250 Pos P5", "Position", ("0,0342", "0,0000", "0,0600", "0,0000", "0,0342"))
+    scrivi(51, 490, "1762,00_250 Pos P5.Y")
+    for x, v in ((261, "88,2622"), (324, "88,2790"), (479, "-0,0168")):
+        scrivi(x, 490, v)
+    scrivi(51, 506, "1762,00_250 Pos P5.Z")
+    for x, v in ((261, "64,8154"), (324, "64,8120"), (479, "0,0034")):
+        scrivi(x, 506, v)
+    scrivi(51, 522, "Nota 12,0000")                                   # testo con un numero: non è una misura
     dati = doc.tobytes()
     doc.close()
     return dati
@@ -336,6 +346,25 @@ class CasiRealiPdfTests(SimpleTestCase):
 
     def test_profile_of_a_surface(self):
         self.assertEqual(self.righe["822,00 Forma-Sup1"]["car"], "profilo")
+
+    def test_coordinate_senza_tolleranza_registrate(self):
+        y, z = self.righe["1762,00_250 Pos P5.Y"], self.righe["1762,00_250 Pos P5.Z"]
+        self.assertTrue(y["senza_tolleranza"])
+        self.assertEqual((y["misurato"], y["nominale"], y["tol_sup"], y["tol_inf"]), (88.2622, 88.279, 0.0, 0.0))
+        self.assertEqual(y["scostamento"], -0.0168)
+        self.assertFalse(y["fuori"] or z["fuori"] or y["da_verificare"] or z["da_verificare"])
+        self.assertIsNone(y["eccedenza"])
+        self.assertEqual(y["sezione"], "POSIZIONE ASSI P5")
+        self.assertFalse(self.righe["1762,00_250 Pos P5"]["senza_tolleranza"])
+        self.assertNotIn("Nota", " ".join(self.righe))
+
+    def test_coordinate_in_segnalazione_con_il_solo_nominale(self):
+        from anomalie.dettaglio_controllo import esito_misura, frase_misura
+
+        y = self.righe["1762,00_250 Pos P5.Y"]
+        self.assertEqual((y["modo"], y["nom"], y["a"], y["b"], y["ril"]), ("minmax", "88.279", "", "", "88.2622"))
+        self.assertIsNone(esito_misura(y)["fuori"])          # niente limiti: non si giudica
+        self.assertIn("nom. 88.279 rilevato 88.2622", frase_misura(y))
 
     def test_ocr_toll_inferiore_senza_segno_resta_negativa(self):
         p = rc.proposta_misura({"nome": "1", "tipo": "length", "misurato": 4.9, "nominale": 5.0, "tol_sup": 0.1,
@@ -405,7 +434,8 @@ class FormatoVecchioPdfTests(SimpleTestCase):
         self.assertEqual(t["odl"], "23000")
 
     def test_righe_e_colonne(self):
-        self.assertEqual(list(self.righe), ["005,00", "063,00", "064,00", "070,00", "071,00", "002,00"])
+        self.assertEqual(list(self.righe), ["005,00", "063,00", "064,00", "064,00 X", "070,00", "071,00", "002,00"])
+        self.assertTrue(self.righe["064,00 X"]["senza_tolleranza"])   # coordinata senza nome: prende quello della quota
         self.assertFalse(any(r["da_verificare"] for r in self.righe.values()))
         self.assertEqual(self.righe["063,00"]["sezione"], "DIAMETRO -F-")
 

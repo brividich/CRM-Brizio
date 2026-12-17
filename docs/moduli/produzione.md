@@ -54,6 +54,10 @@ Ogni OP con i suoi documenti di produzione. Gli OP sono la tabella legacy `ordin
 
 Un documento cita l'OP col suo titolo, come anomalie e FAI. FAI, programmi e KICK-OFF rispettano i permessi del modulo KICK-OFF.
 
+### Valori senza tolleranza nei report CMM (17/12/2026)
+
+- Le righe con rilevato, nominale e Diff ma senza tolleranze (coordinate di una posizione: «… Pos P5.Y», «… Pos P5.Z») si registrano come quote «senza tolleranza» (`tol_sup = tol_inf = 0`): andamento, media, σ e segnali sì; fuori, Cpk/Ppk, rischio e «% tolleranza» no. Anche in Gestione anomalie, con il solo nominale. Lettore 3: il giro rilegge da sé tutti i report letti prima.
+
 ### Report CMM nel formato vecchio (26/11/2026)
 
 - `anomalie.report_cmm`: la riga d'intestazione «Name ID Aktual Nominal pos Tol neg Tol Diff <--|-->» (CALYPSO con novaPDF, 2014-2024) vale come quella nuova (`_SINONIMI_COLONNE`, `col["vecchio"]`). Nel formato vecchio «neg Tol» vuota = tolleranza unilaterale (0); con nominale 0 e «neg Tol» positiva è la tolleranza effettiva della posizione (bonus di massimo materiale): `tol_sup = max(pos, neg)`, `tol_inf = 0`. Nella colonna «<--|-->» la barretta grafica si ignora, il numero è l'eccedenza. Testata anche in italiano («Nome piano», «No. di disegno», «Ordine», «Numero pezzo incrementale», «Commento:», «Firma:»). Verificato su 325 report veri (25 per anno, 2012-2024, solo lettura): 22.560 quote, 4 da verificare, eccedenza stampata = fuori calcolato; 120 report del formato nuovo invariati.
