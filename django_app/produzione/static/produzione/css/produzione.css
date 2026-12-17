@@ -1,5 +1,5 @@
 /* Ordini di produzione: elenco OP e scheda con i documenti di produzione. Solo token del tema. */
-.prod{width:100%;box-sizing:border-box;max-width:1320px;margin:0 auto;padding:18px 16px 40px;color:var(--text)}
+.prod{width:100%;box-sizing:border-box;max-width:1920px;margin:0 auto;padding:18px 16px 40px;color:var(--text)}
 .prod-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:12px;margin-bottom:14px}
 .prod-head h1{margin:0;font-size:24px;font-weight:800;display:flex;flex-wrap:wrap;align-items:center;gap:10px}
 .prod-head p{margin:4px 0 0;color:var(--text-mid);font-size:13.5px}
@@ -314,7 +314,7 @@ a.prod-dato:hover{background:var(--tbody-hover)}
 .prod-cronologia li.is-escluso:before{background:var(--border)}
 .prod-matrice-sn a{color:var(--text)}
 /* Protocollo del report CMM: testata con l'esito, albero dei gruppi, tabella fitta con grafico di deviazione, dettaglio */
-.prod-largo{max-width:1680px}
+.prod-largo{max-width:1920px}   /* tutto il modulo fino a Full HD, oltre centrato */
 .prot-esito{display:flex;flex-wrap:wrap;align-items:stretch;background:var(--surface);border:1px solid var(--border);border-radius:14px;overflow:hidden;margin-bottom:14px}
 .prot-timbro{display:flex;flex-direction:column;justify-content:center;align-items:center;min-width:130px;padding:8px 16px;color:#fff;background:var(--text-mid)}
 .prot-timbro small{font-size:10.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;opacity:.85}
@@ -334,7 +334,7 @@ a.prod-dato:hover{background:var(--tbody-hover)}
 .prot-filtro:hover{border-color:var(--accent)}
 .prot-filtro.is-on,.prot-filtro[aria-pressed=true]{background:var(--text);border-color:var(--text);color:var(--surface)}
 .prot-spazio{flex:1}
-.prot-corpo{display:grid;grid-template-columns:230px minmax(0,1fr) 330px;align-items:start}
+.prot-corpo{display:grid;grid-template-columns:clamp(230px,14vw,290px) minmax(0,1fr) clamp(330px,20vw,420px);align-items:start}
 .prot-albero{position:sticky;top:70px;max-height:calc(100vh - 90px);overflow:auto;padding:8px 0;border-right:1px solid var(--border);background:var(--thead-bg)}
 .prot-albero h3{margin:4px 12px 6px;font-size:10.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--text-mid)}
 .prot-nodo{display:flex;align-items:center;gap:7px;padding:5px 12px 3px;font-size:12.5px}
@@ -404,7 +404,8 @@ a.prod-dato:hover{background:var(--tbody-hover)}
 .prot-legenda i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
 .prot-legenda i.z{background:color-mix(in srgb,var(--success,#16a34a) 20%,transparent)}.prot-legenda i.a{background:color-mix(in srgb,var(--success,#16a34a) 34%,transparent)}
 .prot-legenda i.ok{background:var(--success,#16a34a)}.prot-legenda i.li{background:var(--warning,#d97706)}.prot-legenda i.fu{background:var(--danger,#dc2626)}
-@media (max-width:1380px){.prot-corpo{grid-template-columns:200px minmax(0,1fr)}.prot-det{grid-column:1/-1;position:static;border-left:0;border-top:1px solid var(--border)}.prot-det .prot-kv,.prot-det .prot-indici,.prot-det .prot-carta{max-width:520px}}
+@media (max-width:1380px){.prot-corpo{grid-template-columns:190px minmax(0,1fr) 290px}}   /* dettaglio sempre a destra */
+@media (max-width:1100px){.prot-corpo{grid-template-columns:200px minmax(0,1fr)}.prot-det{grid-column:1/-1;position:static;border-left:0;border-top:1px solid var(--border)}.prot-det .prot-kv,.prot-det .prot-indici,.prot-det .prot-carta{max-width:520px}}
 @media (max-width:900px){.prot-corpo{grid-template-columns:1fr}.prot-albero{display:none}.prot-campo{flex:1 1 40%}}
 /* Pagina del pezzo: multi-protocollo (matrice quote × report) */
 .prot-corpo-2{grid-template-columns:230px minmax(0,1fr)}
@@ -597,3 +598,4 @@ body.prod-incorporata .content{padding:10px!important;margin:0!important;max-wid
 /* «Apri segnalazione con N quote» resta nascosto finché non si sceglie una quota. */
 .prod-btn[hidden],.prot-filtro[hidden]{display:none!important}
 .prot-albero [hidden],.prot-tab [hidden]{display:none!important}   /* «Cerca quota» del protocollo */
+.content:has(> .prod){width:min(100%,1968px)}   /* il portale centra a 1680 px: il modulo arriva a 1920 px + margini */

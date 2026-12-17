@@ -64,7 +64,7 @@ button.aq-tile:hover{background:var(--tbody-hover)}
 .aq-conta:empty{display:none}
 
 /* Layout: elenco quote a sinistra, vista a destra */
-.aq-layout{display:grid;grid-template-columns:330px minmax(0,1fr);gap:14px;align-items:start}
+.aq-layout{display:grid;grid-template-columns:clamp(330px,22vw,440px) minmax(0,1fr);gap:14px;align-items:start}
 .aq-layout.is-largo{grid-template-columns:minmax(0,1fr)}
 .aq-layout.is-largo .aq-lato{display:none}
 @media (max-width:1100px){.aq-layout{grid-template-columns:minmax(0,1fr)}.aq-lato{position:static;max-height:420px}}
