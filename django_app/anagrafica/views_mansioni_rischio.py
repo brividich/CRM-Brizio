@@ -186,12 +186,25 @@ def dipendente_sicurezza_panel(request, legacy_id: int):
     from .services.mansionario import mansione_per_nome
 
     mansione_catalogo = mansione_per_nome(nome_mansione)
+    # Parti della scheda (Riepilogo, 16/12/2026): «stato» = solo l'avviso su visita del cambio
+    # mansione, giudizio o deroga (la formazione da fare e' gia' nell'elenco «Da fare» della
+    # conformita'); «mansioni» = mansioni di rischio, aggiunte/esclusioni, diario e timeline.
+    parte = (request.GET.get("parte") or "").strip()
+    if parte not in ("stato", "mansioni"):
+        parte = ""
+    motivi = stato.motivi_visibili(can_view_visite)
+    mostra_stato = True
+    if parte == "stato":
+        motivi = [m for m in motivi if m not in stato.formazione]
+        mostra_stato = bool(set(stato.motivi) - {stato_operativo.MOTIVO_FORMAZIONE}) or stato.deroga is not None
     return render(request, "anagrafica/partials/sicurezza_panel.html", {
         "legacy_id": legacy_id,
+        "parte": parte,
+        "mostra_stato": mostra_stato,
         "det": det,
         "mansione_catalogo": mansione_catalogo,
         "stato": stato,
-        "motivi": stato.motivi_visibili(can_view_visite),
+        "motivi": motivi,
         "can_view_visite": can_view_visite,
         "idoneita_condizionate": idoneita_condizionate,
         "puo_sorveglianza": _puo_sorveglianza(request),
