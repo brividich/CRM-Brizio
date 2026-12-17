@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Anzianità di servizio: regole contratti e correzione per persona (17/12/2026)
+- `anagrafica/models_anzianita.py` (mig `0326`): `AnzianitaRegolaContratto` (tipo di contratto → conta sì/no) e `AnzianitaCorrezione` (data di partenza scelta a mano per una persona, con nota). Classe A in `core/audit_policy_classe_a.py`; `hub_tools/schema_db.py`.
+- `anagrafica/services/anzianita.py`: `tipo_contratto` ricava il tipo dalla tipologia o, se vuota, dalla qualifica (tirocinante, collaboratore, apprendista); i tipi esclusi vengono dalle regole salvate (predefinito invariato: somministrazione, tirocinio, stage, collaborazione, formazione); la correzione vince sul calcolo (`fonte="manuale"`, resta `data_calcolata`).
+- `anagrafica/views/anzianita.py`, `anzianita_servizio.html`: pulsante «⚙ Regole contratti» (popup centrale con tipi, numero di contratti e spunta «Conta») e matita ✎ su ogni riga (popup «Correggi anzianità»: contratti della persona, «Parti da qui», data, nota obbligatoria, «Togli la correzione»); badge «manuale». Salvataggi in POST sulla stessa pagina (stesso permesso HR), con `log_action`. Guida in `core/guide_moduli/contenuti/anagrafica.py`, `docs/moduli/anagrafica.md`. Test in `anagrafica/tests_anzianita_servizio.py`.
+
 ### Report CMM: «Cerca quota» nel protocollo (17/12/2026)
 - `produzione/templates/produzione/report_cmm.html` + `static/produzione/js/protocollo.js`: casella «Cerca quota (nome o gruppo)» nella barra del protocollo; filtra al volo righe, gruppi ed elenco a sinistra, seleziona la prima trovata, Esc svuota; ↑ ↓ saltano le righe nascoste. `produzione.css`: `[hidden]` vince sul display di righe e foglie.
 

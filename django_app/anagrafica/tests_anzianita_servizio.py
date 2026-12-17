@@ -41,6 +41,23 @@ class CalcoloTests(SimpleTestCase):
         self.assertEqual(A.categoria_da_qualifica("APPRENDISTA OPERAIO"), A.CAT_OPERAIO)
         self.assertEqual(A.etichetta_qualifica("IMPIEAGATO AMMINISTRATIVO"), "Impiegato amministrativo")
 
+    def test_tipo_dalla_qualifica_e_regole(self):
+        self.assertEqual(A.tipo_contratto("", "TIROCINANTE PROVINCIA"), A.TIPO_TIROCINIO)
+        self.assertEqual(A.tipo_contratto("INDETERMINATO", "APPRENDISTA OPERAIO"), A.TIPO_APPRENDISTATO)
+        self.assertEqual(A.tipo_contratto("", ""), A.TIPO_NON_INDICATO)
+        contratti = [_c(date(2009, 1, 1), "", "TIROCINANTE PROVINCIA"), _c(date(2011, 2, 1))]
+        self.assertEqual(A.calcola(contratti, None, 1).data_inizio, date(2011, 2, 1))
+        # Se il tirocinio conta, l'anzianità parte da lì.
+        a = A.calcola(contratti, None, 1, tipi_esclusi=A.TIPI_ESCLUSI_PREDEFINITI - {A.TIPO_TIROCINIO})
+        self.assertEqual((a.data_inizio, a.esclusi), (date(2009, 1, 1), []))
+
+    def test_correzione_vince(self):
+        from types import SimpleNamespace
+
+        corr = SimpleNamespace(data_inizio=date(2005, 3, 1), nota="accordo")
+        a = A.calcola([_c(date(2011, 2, 1))], None, 1, correzione=corr)
+        self.assertEqual((a.data_inizio, a.fonte, a.data_calcolata), (date(2005, 3, 1), "manuale", date(2011, 2, 1)))
+
     def test_anni_al(self):
         a = A.calcola([_c(date(2011, 7, 1))], None, 1)
         self.assertEqual(a.anni_al(date(2026, 6, 30)), 14)
@@ -125,6 +142,50 @@ class PaginaTests(TestCase):
             if isinstance(k["valore"], int):
                 self.assertEqual(k["valore"], len(nomi), k["label"])
 
+    def test_regole_dalla_pagina(self):
+        from anagrafica.models import AnzianitaRegolaContratto
+        from core.models import AuditLog
+
+        StoricoContratto.objects.create(legacy_anagrafica_id=self.imp.id, data_inizio=date(2008, 9, 1),
+                                        tipologia_contratto="", qualifica_nome="TIROCINANTE PROVINCIA")
+        self.client.force_login(self.admin)
+        url = reverse("anagrafica:anzianita_servizio")
+        r = self.client.get(url, {"anno": 2026})
+        verdi = next(x for x in r.context["righe"] if x["cognome"] == "VERDI")
+        self.assertEqual(verdi["anz"].data_inizio, date(2011, 2, 1))
+        tipi = {g["tipo"]: g["conta"] for g in r.context["regole"]}
+        self.assertFalse(tipi["TIROCINIO"])
+        conta = [t for t, c in tipi.items() if c] + ["TIROCINIO"]
+        r = self.client.post(url, {"azione": "regole", "conta": conta, "qs": "anno=2026"})
+        self.assertRedirects(r, url + "?anno=2026#az-tabella", fetch_redirect_response=False)
+        self.assertTrue(AnzianitaRegolaContratto.objects.get(tipo="TIROCINIO").conta)
+        self.assertTrue(AuditLog.objects.filter(azione="ANZIANITA_REGOLE_CONTRATTI").exists())
+        r = self.client.get(url, {"anno": 2026})
+        verdi = next(x for x in r.context["righe"] if x["cognome"] == "VERDI")
+        self.assertEqual(verdi["anz"].data_inizio, date(2008, 9, 1))
+
+    def test_correzione_e_rimozione(self):
+        from anagrafica.models import AnzianitaCorrezione
+
+        self.client.force_login(self.admin)
+        url = reverse("anagrafica:anzianita_servizio")
+        r = self.client.post(url, {"azione": "correzione", "legacy_id": self.op.id, "data_inizio": "2000-01-10", "nota": ""})
+        self.assertFalse(AnzianitaCorrezione.objects.exists())  # nota obbligatoria
+        self.client.post(url, {"azione": "correzione", "legacy_id": self.op.id, "data_inizio": "2000-01-10",
+                               "nota": "periodo precedente riconosciuto"})
+        r = self.client.get(url, {"anno": 2026})
+        neri = next(x for x in r.context["righe"] if x["cognome"] == "NERI")
+        self.assertEqual((neri["anz"].data_inizio, neri["anz"].fonte), (date(2000, 1, 10), "manuale"))
+        self.assertContains(r, "manuale")
+        self.client.post(url, {"azione": "rimuovi_correzione", "legacy_id": self.op.id})
+        self.assertFalse(AnzianitaCorrezione.objects.exists())
+
+    def test_redirect_solo_sulla_pagina(self):
+        self.client.force_login(self.admin)
+        url = reverse("anagrafica:anzianita_servizio")
+        r = self.client.post(url, {"azione": "regole", "conta": [], "qs": "//evil.example"})
+        self.assertEqual(r["Location"], url + "#az-tabella")
+
     def test_report_pdf(self):
         self.client.force_login(self.admin)
         r = self.client.get(reverse("anagrafica:anzianita_report_pdf"), {"anno": 2026})
@@ -139,3 +200,8 @@ class PaginaTests(TestCase):
         self.assertNotEqual(r.status_code, 200)
         r = self.client.get(reverse("anagrafica:anzianita_report_pdf"))
         self.assertNotEqual(r.status_code, 200)
+        from anagrafica.models import AnzianitaCorrezione
+
+        self.client.post(reverse("anagrafica:anzianita_servizio"),
+                         {"azione": "correzione", "legacy_id": 1, "data_inizio": "2000-01-01", "nota": "x"})
+        self.assertFalse(AnzianitaCorrezione.objects.exists())
