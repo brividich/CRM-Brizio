@@ -1137,6 +1137,11 @@ def _coperto_da_api(candidate_type: str) -> str:
 
         if watchguard_eventi.api_copre():
             return "Rilevamenti letti dall'API di WatchGuard (Rilevamenti per PC): la mail «Threats detected» resta un conteggio"
+    if candidate_type.startswith("watchguard_threatsync_"):
+        from security.services import threatsync_api
+
+        if threatsync_api.api_copre():
+            return "Incidenti ThreatSync letti dall'API (un alert per incidente): la mail di ThreatSync resta un conteggio"
     return ""
 
 
@@ -1169,6 +1174,41 @@ def _evaluate_watchguard_licenza(event):
              "prodotto": payload.get("prodotto"), "scadenza": payload.get("scadenza"), "soglia": payload.get("soglia")}
     _alert_da_evento(event, f"Licenza WatchGuard «{payload.get('prodotto')}» {quando} ({payload.get('scadenza')})",
                      event.severity or Severity.MEDIUM, trace, aggiorna_titolo=True)
+
+
+def _evaluate_threatsync_incidente(event):
+    """Incidente ThreatSync dall'API (``threatsync_api``): un alert per incidente, aggiornato a ogni cambio e chiuso
+    quando l'incidente è ``closed`` su WatchGuard (la chiusura si fa in console: il SOC non scrive su WatchGuard)."""
+    from security.services.alert_lifecycle import ACTIVE_ALERT_STATUSES
+    from security.services.auto_resolution import resolve_alert
+
+    payload = event.payload or {}
+    incidente = payload.get("incident_id") or ""
+    if payload.get("stato_threatsync") == "closed":
+        aperti = SecurityAlert.objects.filter(dedup_hash=event.dedup_hash, status__in=ACTIVE_ALERT_STATUSES)
+        for alert in aperti:
+            resolve_alert(alert, "Incidente chiuso su WatchGuard ThreatSync", evidence_event=event,
+                          rule_code="threatsync_incidente_chiuso")
+        event.decision_trace = {"decision": "resolved" if aperti else "kpi_only", "incident_id": incidente,
+                                "reason": "Incidente chiuso su ThreatSync"}
+        event.save(update_fields=["decision_trace"])
+        return
+    dove = payload.get("computer") or payload.get("ip") or ""
+    titolo = f"ThreatSync: {payload.get('tipo') or payload.get('categoria') or 'incidente'}" + (f" su {dove}" if dove else "")
+    trace = {"decision": "alert", "rule": "Incidente ThreatSync aperto => alert", "incident_id": incidente,
+             "stato": payload.get("stato_threatsync"), "punteggio": payload.get("punteggio")}
+    _alert_da_evento(event, titolo[:255], event.severity or Severity.MEDIUM, trace, dedup_hash=event.dedup_hash,
+                     aggiorna_titolo=True)
+
+
+def _evaluate_firebox_client_bloccato(event):
+    """PC che il Firebox ha bloccato verso botnet, malware o APT (report del giorno): un alert per PC e categoria."""
+    payload = event.payload or {}
+    chi = payload.get("computer") or payload.get("ip") or payload.get("client") or "client sconosciuto"
+    titolo = f"Firebox: {chi} ha contattato {payload.get('categoria') or 'una minaccia'} (bloccato)"
+    trace = {"decision": "alert", "rule": "Client bloccato dal Firebox verso botnet/malware => alert",
+             "giorno": payload.get("giorno"), "voce": payload.get("voce"), "collegato_da": payload.get("collegato_da")}
+    _alert_da_evento(event, titolo[:255], event.severity or Severity.MEDIUM, trace, dedup_hash=event.dedup_hash)
 
 
 def _gravita_candidato(payload) -> str:
@@ -1399,6 +1439,8 @@ _HANDLERS = {
     "watchguard_alert_candidate": _evaluate_watchguard_alert_candidate,
     "watchguard_rilevamento": _evaluate_watchguard_rilevamento,
     "watchguard_licenza": _evaluate_watchguard_licenza,
+    "threatsync_incidente": _evaluate_threatsync_incidente,
+    "firebox_client_bloccato": _evaluate_firebox_client_bloccato,
     "source_silent": _evaluate_source_silent,
     "possible_sender_spoofing": _evaluate_sender_spoofing,
     "cve_impact_confirmed": _evaluate_cve_impact,

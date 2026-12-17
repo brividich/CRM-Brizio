@@ -4,7 +4,7 @@
 > Fonte unica: `django_app/automazioni/schedules.py`. **Non modificare a mano**:
 > si rigenera identico a ogni aggiunta di un'automazione (e a ogni deploy via `setup_q_schedules`).
 
-**Totale automazioni disponibili:** 135
+**Totale automazioni disponibili:** 141
 
 Ogni automazione è un task periodico gestito da django-q2 e può essere **disattivata** dalla Centrale di comando (Monitoring → ScheduleControl) senza toccare il codice.
 
@@ -76,7 +76,7 @@ Ogni automazione è un task periodico gestito da django-q2 e può essere **disat
 
 - **Quando gira:** il giorno 1 di gen/apr/lug/ott del mese, alle 08:00
 - **Task eseguito:** `anagrafica.tasks.run_formazione_audit_digest`
-- **Cosa fa:** ANAGRAFICA — digest trimestrale formazione (abilitazioni in scadenza) per audit ISO. NB destinatari placeholder (admin/superuser) finché non si configura una fonte HR/RSPP dedicata.
+- **Cosa fa:** ANAGRAFICA — digest trimestrale formazione (abilitazioni in scadenza) per audit ISO. NB destinatari placeholder (admin/superuser) finché non si configura una fonte HR/RSPP dedicata. Dal 14/12/2026 destinatari configurabili (MAIL_TASKS).
 
 ### `formazione_giorno`
 
@@ -120,6 +120,12 @@ Ogni automazione è un task periodico gestito da django-q2 e può essere **disat
 - **Task eseguito:** `anagrafica.tasks.run_mpq_avviso_qualifiche`
 - **Cosa fa:** ANAGRAFICA — MOD.128: persone dei processi qualificati non in regola o in scadenza entro 60 giorni (requisiti per ruolo) e macchine qualificate sospese, da valutare o in scadenza. A Qualità, destinatari MOD.128. Nessuna voce = nessuna mail.
 
+### `sessioni_formative_promemoria`
+
+- **Quando gira:** ogni giorno, alle 07:35
+- **Task eseguito:** `anagrafica.tasks.run_sessioni_formative_promemoria`
+- **Cosa fa:** Sessioni formative delle competenze: righe oltre la fine prevista (il giorno dopo, poi ogni 7 giorni) e sessioni ferme da N giorni (impostazioni Skill Matrix). Solo notifica in pagina a chi tocca; nessuna mail.
+
 ### `training_expiry_reminders`
 
 - **Quando gira:** ogni giorno, alle 08:05
@@ -136,7 +142,7 @@ Ogni automazione è un task periodico gestito da django-q2 e può essere **disat
 
 - **Quando gira:** il giorno 1 del mese, alle 08:00
 - **Task eseguito:** `anagrafica.tasks.run_visite_mediche_digest`
-- **Cosa fa:** ANAGRAFICA — digest mensile visite mediche in scadenza (HR). In parte ridondante con visite_expiry_reminders: disattivabile dalla Centrale di comando. Destinatari placeholder (admin/superuser).
+- **Cosa fa:** ANAGRAFICA — digest mensile visite mediche in scadenza (HR). In parte ridondante con visite_expiry_reminders: disattivabile dalla Centrale di comando. Destinatari configurabili (MAIL_TASKS, dal 14/12/2026).
 
 ## Assets · Manutenzione
 
@@ -241,6 +247,12 @@ Ogni automazione è un task periodico gestito da django-q2 e può essere **disat
 - **Cosa fa:** RENTRI — alert registri non confermati/inviati oltre soglia, agli admin. Da attivare dove il modulo RENTRI è operativo.
 
 ## Ticket · Assistenza/Manutenzione
+
+### `tickets_auto_chiusura`
+
+- **Quando gira:** ogni giorno, alle 07:15
+- **Task eseguito:** `tickets.tasks.run_ticket_auto_chiusura`
+- **Cosa fa:** TICKETS — chiusura automatica dei «Risolti» dopo i giorni impostati per tipo (Impostazioni ticket; 0 = spenta). Richiesta IT-2026-0039.
 
 ### `tickets_daily_digest`
 
@@ -409,6 +421,12 @@ Ogni automazione è un task periodico gestito da django-q2 e può essere **disat
 - **Cosa fa:** Warmup del modello chat Ollama: pre-carica i pesi in memoria così la prima richiesta utente non paga il cold start (causa principale dei timeout «Timeout dopo Ns durante la risposta di Ollama»). Cadenza < del keep_alive (default 30m): ogni run rinnova il timer, il modello resta sempre caldo SENZA dover toccare l'.env. Fail-safe / no-op se l'AI è disabilitata o il provider è Open WebUI (keep_alive è primitiva Ollama).
 
 ## KICK-OFF · Attività
+
+### `sale_controllo_outlook`
+
+- **Quando gira:** da lun a ven, (0 7-19/2)
+- **Task eseguito:** `tasks.services.sale_controllo.controlla_prenotazioni_sale`
+- **Cosa fa:** SALE RIUNIONI — ogni 2 ore (7-19, lun-ven) rilegge da Outlook le prenotazioni future delle sale (KICK-OFF, visite, formazione): salva la risposta della sala e avvisa una volta chi aveva prenotato se la sala ha rifiutato o la prenotazione è stata cancellata in Outlook.
 
 ### `tasks_meetings_digest`
 
@@ -605,6 +623,12 @@ Ogni automazione è un task periodico gestito da django-q2 e può essere **disat
 - **Quando gira:** ogni giorno, alle 06:25
 - **Task eseguito:** `security.tasks.run_defender_vulnerabilita_task`
 - **Cosa fa:** SOC — CVE viste da Defender, accanto al calcolo del SOC nel pannello CVE. Gira solo con «Confronta le CVE con Defender» acceso in /soc/impostazioni/.
+
+### `firebox_reports_sync`
+
+- **Quando gira:** ogni giorno, alle 07:20
+- **Task eseguito:** `security.tasks.run_firebox_reports_task`
+- **Cosa fa:** SOC — WatchGuard Firebox Reports (API, sola lettura): classifiche del giorno prima ogni mattina. Interruttore «Leggi i report del Firebox» (spento di serie).
 
 ### `fornitori_avvisi_ditte_attese`
 
@@ -834,11 +858,23 @@ Ogni automazione è un task periodico gestito da django-q2 e può essere **disat
 - **Task eseguito:** `suggestion_corner.tasks.run_suggestion_corner_reminders`
 - **Cosa fa:** SUGGESTION CORNER — solleciti DO/CHECK + escalation (§3)
 
+### `threatsync_sync`
+
+- **Quando gira:** ogni giorno, ogni 15 minuti
+- **Task eseguito:** `security.tasks.run_threatsync_task`
+- **Cosa fa:** SOC — WatchGuard ThreatSync (API, sola lettura): incidenti XDR ogni 15 minuti. Interruttore «Leggi gli incidenti ThreatSync» in /soc/impostazioni/ (spento di serie: il giro esce subito).
+
 ### `watchguard_api_sync`
 
 - **Quando gira:** ogni giorno, (10 6,13)
 - **Task eseguito:** `security.tasks.run_watchguard_api_task`
 - **Cosa fa:** SOC — WatchGuard Cloud (API): PC e protezione, software, patch mancanti. Ogni parte gira solo con il suo interruttore in /soc/impostazioni/ e le credenziali API salvate.
+
+### `watchguard_eventi_sync`
+
+- **Quando gira:** ogni giorno, ogni 30 minuti
+- **Task eseguito:** `security.tasks.run_watchguard_eventi_task`
+- **Cosa fa:** SOC — WatchGuard Cloud (API): rilevamenti per PC delle ultime 24 ore (/securityevents), al posto della mail «Threats detected». Gira solo con «Leggi i rilevamenti per PC» acceso in /soc/impostazioni/.
 
 ### `watchguard_task_sync`
 

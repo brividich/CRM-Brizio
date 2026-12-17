@@ -671,6 +671,30 @@ SECTIONS = [
         ],
     },
     {
+        "code": "threatsync",
+        "title": "WatchGuard ThreatSync e report del Firebox (API)",
+        "intro": "Altre letture da WatchGuard Cloud con le stesse credenziali API. Sola lettura: gli incidenti si chiudono e le "
+                 "azioni si lanciano dalla console di WatchGuard Cloud, il SOC rilegge lo stato.",
+        "channels_optional": True,
+        "active_any": ("threatsync.api.attivo", "firebox.reports.attivo"),
+        "options": [
+            Option("threatsync.api.attivo", False, "Leggi gli incidenti ThreatSync",
+                   "Ogni 15 minuti gli incidenti ThreatSync (XDR): un alert per incidente, aggiornato quando cambia e chiuso quando "
+                   "l'incidente è chiuso su WatchGuard. Finché la lettura riesce, le mail di ThreatSync non aprono alert."),
+            Option("threatsync.giorni", 30, "Finestra di lettura", "Giorni di incidenti riletti a ogni giro.", "int",
+                   min_value=1, max_value=90),
+            Option("threatsync.ai_sintesi", False, "Leggi la sintesi AI di ThreatSync",
+                   "Riassunto e azioni consigliate scritti dall'AI di WatchGuard per gli incidenti aperti. WatchGuard la dà solo "
+                   "a un Access ID di lettura-scrittura: con uno di sola lettura la lettura lo dice e non si ferma."),
+            Option("firebox.reports.attivo", False, "Leggi i report del Firebox",
+                   "Ogni mattina le classifiche del giorno prima: attacchi, malware, siti botnet, malware avanzato (APT), Paesi e "
+                   "client bloccati. Serve un Firebox registrato in WatchGuard Cloud che manda lì i log."),
+            Option("firebox.reports.alert", True, "Alert per i PC che contattano botnet o malware",
+                   "Per le prime voci di botnet, malware e APT il SOC chiede quali client le hanno contattate e apre un alert per "
+                   "PC (botnet e APT alta, malware media). Vale solo con «Leggi i report del Firebox» acceso."),
+        ],
+    },
+    {
         "code": "ai_sintesi",
         "title": "Sintesi del giorno già pronta",
         "intro": "L'AI locale prepara la «Sintesi del giorno» della Panoramica ogni 30 minuti nelle ore di lavoro, solo quando "

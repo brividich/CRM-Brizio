@@ -78,7 +78,7 @@ APP_INFO: dict[str, tuple[str, str, str]] = {
                  "del rischio ISO 27001 8.8 in security_securityaccettazionerischio), incidenti, backup; ISO 27001: riesame "
                  "degli incidenti e azioni correttive (security_securityincidentreview, security_securitycorrectiveaction), catena di custodia "
                  "delle evidenze (security_securityevidencecustody), prove di ripristino dei backup (security_backuprestoretest), "
-                 "pacchetti mensili di evidenze (security_securitypacchettoiso, PDF nello storage privato); aggiornamenti KB installati letti da WatchGuard (security_watchguardaggiornamento), rilevamenti per PC e licenze dall'API WatchGuard (security_watchguardrilevamento, security_watchguardlicenza) e fotografia notturna dell'indice di postura dei PC (security_posturagiorno); "
+                 "pacchetti mensili di evidenze (security_securitypacchettoiso, PDF nello storage privato); aggiornamenti KB installati letti da WatchGuard (security_watchguardaggiornamento), rilevamenti per PC e licenze dall'API WatchGuard (security_watchguardrilevamento, security_watchguardlicenza), incidenti ThreatSync (security_threatsyncincidente) e classifiche giornaliere del Firebox (security_fireboxreportriga) e fotografia notturna dell'indice di postura dei PC (security_posturagiorno); "
                  "account e UPN collegati ai ticket per le segnalazioni della scheda persona (security_soggettoticket) e singoli accessi a "
                  "Microsoft 365 letti da Graph signIns (security_accessom365: dati personali minimi, app, Paese, città, IP, esito, tenuti 30 giorni, "
                  "visibili solo con «Consultare il registro accessi»)"),
@@ -347,6 +347,20 @@ CONNESSIONI_ESTERNE: list[dict] = [
         "chi": "Security Center → Dispositivi › Patch e protezione, Patch installate, Tempi delle patch; inventario software (fonte WatchGuard), pannello CVE, riga «Visto da» e riquadro «Patch» della scheda asset; scheda PC › Protezione (rilevamenti, cifratura, rischio). Tabelle security_watchguarddispositivo, security_watchguardpatch, security_watchguardpatchgiorno (fotografia giornaliera delle patch mancanti), security_watchguardtask e security_watchguardtaskesito (storico dei task di installazione della console, pagina Installazioni da console), security_watchguardrilevamento (rilevamenti per PC, uno per evento) e security_watchguardlicenza (licenze con scadenza).",
         "config": "SOC › Impostazioni › «Credenziali API WatchGuard» (URL API della regione, ID account, Access ID, password, API Key da Managed Access; cifrate nel database) e interruttori «WatchGuard Endpoint Security (API)» (rilevamenti spenti di serie; seriale del BIOS, rischio e licenze accesi ma girano solo con un'altra lettura WatchGuard accesa).",
         "controllo": "«Prova la connessione» nelle Impostazioni o manage.py soc_api_sync --prova; esito dei task watchguard_api_sync e watchguard_eventi_sync in Letture automatiche.",
+    },
+    {
+        "nome": "WatchGuard Cloud (API ThreatSync Management)",
+        "cosa": "Lettura degli incidenti ThreatSync (XDR) ogni 15 minuti, con dettaglio e, se acceso, la sintesi AI di WatchGuard. Sola lettura: nessun cambio di stato né azione verso WatchGuard.",
+        "chi": "Security Center → Segnalazioni › ThreatSync; un alert per incidente, chiuso quando l'incidente è chiuso su WatchGuard. Tabella security_threatsyncincidente.",
+        "config": "Stesse credenziali API di WatchGuard; interruttori «Leggi gli incidenti ThreatSync» e «Leggi la sintesi AI di ThreatSync» in SOC › Impostazioni › «WatchGuard ThreatSync e report del Firebox (API)» (spenti di serie).",
+        "controllo": "manage.py soc_api_sync --solo threatsync --prova; esito del task threatsync_sync in Letture automatiche.",
+    },
+    {
+        "nome": "WatchGuard Cloud (API Firebox Reports)",
+        "cosa": "Ogni mattina le classifiche del Security Dashboard del Firebox del giorno prima (attacchi, malware, botnet, APT, Paesi, client bloccati) e i client delle prime voci di botnet/malware. Sola lettura.",
+        "chi": "Security Center → Dispositivi › Rete e VPN › Report del Firebox; alert per PC che contattano botnet o malware. Tabella security_fireboxreportriga.",
+        "config": "Stesse credenziali API di WatchGuard; interruttori «Leggi i report del Firebox» (spento) e «Alert per i PC che contattano botnet o malware» in SOC › Impostazioni.",
+        "controllo": "manage.py soc_api_sync --solo firebox_reports --prova; esito del task firebox_reports_sync in Letture automatiche.",
     },
     {
         "nome": "Posta in uscita (SMTP)",

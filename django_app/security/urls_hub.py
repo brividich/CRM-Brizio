@@ -7,7 +7,7 @@ API REST e mailbox-admin restano fuori (arrivano più avanti).
 from django.http import JsonResponse
 from django.urls import path
 
-from . import api, views, views_backup, views_cases, views_events, views_incidents, views_report, views_live, views_automation, views_soc, views_suppressions, views_vuln, views_work, views_persone, views_riordino, views_identita, views_ciclo_vita
+from . import api, views, views_backup, views_cases, views_events, views_incidents, views_report, views_live, views_automation, views_soc, views_suppressions, views_vuln, views_work, views_persone, views_riordino, views_identita, views_ciclo_vita, views_wg_cloud
 
 from .permissions import soc_view_required as _guard
 from registro_log import views as registro_views
@@ -136,6 +136,9 @@ urlpatterns = [
     path("dispositivi/patch/ai/", views_work.watchguard_patch_ai, name="watchguard_patch_ai"),
     path("dispositivi/patch/installate/", views_work.watchguard_patch_installate, name="watchguard_patch_installate"),
     path("dispositivi/patch/task/", views_work.watchguard_task, name="watchguard_task"),
+    path("segnalazioni/threatsync/", _guard(views_wg_cloud.threatsync), name="threatsync"),
+    path("segnalazioni/threatsync/<int:pk>/", _guard(views_wg_cloud.threatsync_detail), name="threatsync_detail"),
+    path("dispositivi/rete/firebox/", _guard(views_wg_cloud.firebox_report), name="firebox_report"),
     path("dispositivi/patch/tempi/", views_work.watchguard_patch_tempi, name="watchguard_patch_tempi"),
     path("dispositivi/librerie-portale/", views_work.dipendenze_portale, name="dipendenze_portale"),
     # Riordino del menu (PROGETTO.md §6): pagine che accorpano quelle esistenti.

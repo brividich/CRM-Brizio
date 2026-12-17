@@ -101,6 +101,8 @@ TECHNICAL_EXCLUDED_MODELS: frozenset[str] = frozenset({
     # 17/12/2026: letture dell'API WatchGuard Cloud, scritte dai giri pianificati, nessuna persona dietro.
     "security.watchguardrilevamento",     # rilevamenti per PC (securityevents), ognuno è anche un evento del SOC
     "security.watchguardlicenza",         # licenze dell'account, rilette a ogni giro
+    "security.threatsyncincidente",       # incidenti ThreatSync riletti dall'API (lo storico è negli eventi)
+    "security.fireboxreportriga",         # classifiche giornaliere del Firebox
 })
 
 EXCLUDED_MODELS: frozenset[str] = _LEGACY_EXCLUDED_MODELS | TECHNICAL_EXCLUDED_MODELS

@@ -32,6 +32,7 @@ MENU = [
         ("Da gestire", "segnalazioni", ("segnalazioni", "my_work", "alerts_list", "alert_detail", "tickets_list", "case_detail",
                                         "case_create", "incidents", "incident_create", "incident_detail", "incident_edit"), False),
         ("Proposte AI", "alert_proposte", ("alert_proposte",), False),
+        ("ThreatSync", "threatsync", ("threatsync", "threatsync_detail"), False),
         ("Eventi grezzi", "events", ("events", "event_detail"), False),
     ]),
     ("Dispositivi", "pc_copertura", [
@@ -44,7 +45,7 @@ MENU = [
         ("Backup", "backup", ("backup", "backup_device", "backup_log", "backup_ripristini"), False),
         ("Software", "software_soc", ("software_soc",), False),
         ("Rete e VPN", "rete_adesso", ("rete_adesso", "rete_avvisi", "rete_indirizzi", "rete_macchine", "rete_vlan", "rete_spostamenti",
-                                              "vpn_history"), False),
+                                              "vpn_history", "firebox_report"), False),
     ]),
     ("Persone e accessi", "persone_utenti", [
         ("Utenti", "persone_utenti", ("persone_utenti", "persona_utente"), False),
@@ -118,6 +119,7 @@ GRUPPI = {
         ("VLAN", "rete_vlan", ("rete_vlan",)),
         ("Spostamenti", "rete_spostamenti", ("rete_spostamenti",)),
         ("Accessi VPN", "vpn_history", ("vpn_history",)),
+        ("Report del Firebox", "firebox_report", ("firebox_report",)),
     ],
     "Salute dei dati": [
         ("Per fonte", "salute_dati", ("salute_dati",)),

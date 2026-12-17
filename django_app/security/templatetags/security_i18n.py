@@ -309,6 +309,8 @@ METRIC_LABELS = {
     "veeam_malware": "Malware nei backup (Veeam)",
     "watchguard_rilevamento": "Rilevamenti WatchGuard (API)",
     "watchguard_licenza": "Licenze WatchGuard in scadenza",
+    "threatsync_incidente": "Incidenti ThreatSync (API)",
+    "firebox_client_bloccato": "PC bloccati dal Firebox verso botnet o malware",
     "vpn_auth_denied": "Accessi VPN negati",
     "vpn_auth_allowed": "Accessi VPN consentiti",
     "vpn_denied_count": "Accessi VPN negati",

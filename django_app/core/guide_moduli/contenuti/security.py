@@ -266,6 +266,11 @@ GUIDA = {
                       "dispositivi bloccati solo conteggi) e la mail «Threats detected» non fa più doppioni. Nella scheda PC › "
                       "Protezione: «Rilevamenti degli ultimi 30 giorni», «Cifratura (WatchGuard)», «Rischio WatchGuard» e «Seriale "
                       "BIOS». In Patch e protezione la riga «Licenze …» con usate, libere e scadenza; alert a 60 e 30 giorni."),
+                ("p", "ThreatSync e Firebox (Impostazioni › «WatchGuard ThreatSync e report del Firebox (API)», spenti di serie, "
+                      "sola lettura): «Leggi gli incidenti ThreatSync» apre un alert per incidente e lo chiude quando l'incidente è "
+                      "chiuso su WatchGuard (pagina Segnalazioni › ThreatSync); «Leggi i report del Firebox» porta ogni mattina le "
+                      "classifiche del giorno prima in Dispositivi › Rete e VPN › «Report del Firebox» e apre un alert per i PC che "
+                      "hanno contattato botnet o malware."),
                 ("p", "Dispositivi › «Installazioni da console»: lo storico dei task di installazione patch lanciati dalla console "
                       "WatchGuard, con PC, riuscite, errori e in attesa; aprendo un task, l'esito per PC. Si legge ogni ora dalle 07:40 "
                       "alle 19:40 (lun-ven) con l'interruttore «Patch»; i task restano nel SOC anche se cancellati dalla console. "
