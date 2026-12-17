@@ -124,10 +124,22 @@ class FireboxReportsTests(TestCase):
 
     def test_date_in_utc_e_risposte_nei_due_formati(self):
         inizio, fine = fr.periodo(date(2026, 12, 16))
-        self.assertTrue(inizio.endswith("Z") and fine.endswith("Z"))
+        self.assertRegex(inizio, r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d$")  # formato accettato da WatchGuard: senza Z
+        self.assertRegex(fine, r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d$")
         self.assertEqual(fr.righe_risposta({"data": [{"name": "a"}]}), [{"name": "a"}])
         self.assertEqual(fr.righe_risposta({"data": {"records": [{"name": "b"}]}}), [{"name": "b"}])
         self.assertEqual(fr.righe_risposta({}), [])
+
+    def test_errore_400_riporta_il_motivo_di_watchguard(self):
+        risposta = mock.Mock(status_code=400, headers={"Content-Type": "application/json"})
+        risposta.json.return_value = {"type": "invalid_request_error", "message": "not valid date format"}
+        client = wg.Client({"url_api": "https://api.usa.cloud.watchguard.com", "account_id": "ACC-SINT", "access_id": "a",
+                            "password": "p", "api_key": "k"})
+        with mock.patch.object(client, "_token", return_value="t"), mock.patch.object(client.http, "get", return_value=risposta):
+            with self.assertRaises(wg.WatchGuardError) as ctx:
+                client.get("/security", base=wg.BASE_FIREBOX_REPORTS)
+        self.assertEqual(ctx.exception.status, 400)
+        self.assertIn("not valid date format", str(ctx.exception))
 
     def test_alert_spento(self):
         soc_settings.save({"firebox.reports.alert": False}, None)

@@ -222,6 +222,16 @@ def _errore_rete(exc, cosa: str) -> WatchGuardError:
                            "a internet del server e il proxy.")
 
 
+def _motivo(resp) -> str:
+    """Il ``message`` dell'errore di WatchGuard (es. «not valid date format»), se la risposta lo porta."""
+    try:
+        dati = resp.json()
+    except Exception:  # noqa: BLE001 - corpo assente o non JSON: nessun motivo
+        return ""
+    msg = dati.get("message") or dati.get("detail") or dati.get("error") if isinstance(dati, dict) else ""
+    return f" Motivo: «{str(msg)[:200]}»." if msg else ""
+
+
 def _json(resp, cosa: str):
     try:
         return resp.json()
@@ -331,7 +341,7 @@ class Client:
         if resp.status_code == 404:
             raise WatchGuardError("WatchGuard ha risposto 404: controlla l'ID account.", 404)
         if resp.status_code >= 400:
-            raise WatchGuardError(f"WatchGuard ha risposto {resp.status_code} su {percorso}.", resp.status_code)
+            raise WatchGuardError(f"WatchGuard ha risposto {resp.status_code} su {percorso}.{_motivo(resp)}", resp.status_code)
         return _json(resp, percorso)
 
     def close(self) -> None:
