@@ -628,7 +628,7 @@ def _anzianita_rows(request: HttpRequest, scope: str) -> list[dict]:
             "cessazione": r["cessato"].strftime("%d/%m/%Y") if r["cessato"] else "",
         }
         for c in r["celle"]:
-            riga[c["traguardo"].chiave] = c["anno"] or ("non previsto" if c["stato"] == "non_previsto" else "")
+            riga[c["traguardo"].chiave] = c["anno"] or ""
         rows.append(riga)
     return rows
 
@@ -666,7 +666,7 @@ def _anzianita_columns() -> list[tuple[str, str]]:
     cols = [("Dipendente", "dipendente"), ("Qualifica", "qualifica"),
             ("Prima assunzione", "prima_assunzione"), ("Anni di servizio", "anni"), ("Cessazione", "cessazione")]
     for t in TRAGUARDI:
-        extra = f"€ {t.premio} impiegati" if t.premio else f"{t.nota}, tutti"
+        extra = f"€ {t.premio}, tutti" if t.premio else f"{t.nota}, tutti"
         cols.append((f"{t.titolo} anno ({extra})", t.chiave))
     return cols
 

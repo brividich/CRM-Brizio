@@ -97,10 +97,6 @@ def anzianita_righe(filtri: dict) -> list[dict]:
             stato = ""
             if y is not None:
                 stato = "anno" if y == anno else ("passato" if y < anno else "futuro")
-            elif not anz.data_inizio:
-                stato = "senza_data"
-            else:
-                stato = "non_previsto"
             celle.append({"traguardo": t, "anno": y, "stato": stato})
         nell_anno = [c for c in celle if c["stato"] == "anno"]
         if filtri["solo_anno"] and not nell_anno:
@@ -162,11 +158,11 @@ def anzianita_servizio(request):
         t = k["t"]
         kpi.append({"tono": "violet", "icona": "i-calendar", "valore": k["n"],
                     "label": f"{t.titolo} anno nel {anno}",
-                    "sub": f"€ {t.premio} · impiegati" if t.premio else f"{t.nota} · tutti",
+                    "sub": f"€ {t.premio} · tutti" if t.premio else f"{t.nota} · tutti",
                     "url": link(solo_anno=None, traguardo=t.chiave),
                     "title": f"Solo chi compie il {t.titolo} anno nel {anno}"})
     kpi.append({"tono": "green", "icona": "i-coins", "valore": f"€ {premi_anno}", "label": f"Premi {anno}",
-                "sub": "15° e 20° anno degli impiegati", "url": link(solo_anno=None, traguardo=TRAGUARDO_PREMI),
+                "sub": "15° e 20° anno", "url": link(solo_anno=None, traguardo=TRAGUARDO_PREMI),
                 "title": f"Solo chi prende un premio nel {anno}"})
     oggi = timezone.localdate()
     return render(request, "anagrafica/pages/anzianita_servizio.html", {
