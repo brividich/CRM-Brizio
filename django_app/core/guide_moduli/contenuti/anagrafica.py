@@ -1046,7 +1046,7 @@ GUIDA = {
                 ("p", "Nella scheda del corso «Elimina». Se il corso ha edizioni, assegnazioni o iscrizioni si apre una finestra "
                       "con quello che verrebbe cancellato (edizioni, iscritti, assegnazioni, iscrizioni e-learning, slide, "
                       "domande) e il pulsante «Elimina corso di prova». Resta nel registro attività."),
-                ("p", "Con completamenti registrati (attestati), edizioni completate o uso come modulo di un altro corso "
+                ("p", "Con completamenti registrati (attestati, anche annullati: restano per tracciabilità), edizioni completate o uso come modulo di un altro corso "
                       "non si elimina: Modifica corso › Stato «Archiviato». Archiviato spegne il corso (non più attivo): "
                       "esce da dashboard, copertura e scadenzario, che si ricalcolano subito; lo storico resta."),
                 ("p", "Corso di aggiornamento: in Modifica corso › Classificazione, «Aggiornamento del corso» = il corso base che "
