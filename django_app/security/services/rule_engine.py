@@ -84,6 +84,8 @@ def _evaluate_event(event, suppressions=None):
     handler = _HANDLERS.get(event.event_type)
     if handler is None and (event.payload or {}).get("evento_portale"):
         handler = _evaluate_evento_portale
+    if handler is None and event.event_type.startswith(("firebox_", "psirt_watchguard")):
+        handler = _evaluate_controllo_watchguard
     if handler:
         handler(event)
     else:
@@ -512,6 +514,41 @@ def _evaluate_apparato_raggiungibile(event):
         trace["alert_id"] = alert.pk
     event.decision_trace = trace
     event.save(update_fields=["decision_trace"])
+
+
+# Interruttore dell'alert per famiglia di eventi WatchGuard (contatori.firebox, psirt_watchguard).
+_INTERRUTTORI_WATCHGUARD = (("firebox_", "firebox.alert.attivo"), ("psirt_watchguard", "psirt.watchguard.alert"))
+
+
+def _evaluate_controllo_watchguard(event):
+    """Controlli dei Firebox (SNMP) e avvisi PSIRT WatchGuard: un alert per condizione, chiuso dal rientro.
+
+    Chi crea l'evento decide se è candidato ad alert (``alert_candidate``: soglie e interruttori di
+    dettaglio stanno in /soc/impostazioni/); un evento ``rientro`` chiude l'alert con lo stesso dedup.
+    """
+    from security.services.auto_resolution import resolve_alert
+
+    payload = event.payload or {}
+    if payload.get("rientro"):
+        alert = _active_alert(event.source, event.dedup_hash)
+        trace = {"decision": "resolved_upstream", "reason": payload.get("dettaglio") or "Condizione rientrata"}
+        if alert is not None:
+            resolve_alert(alert, f"Rientrato: {payload.get('dettaglio') or payload.get('titolo')}"[:500],
+                          evidence_event=event, rule_code=event.event_type)
+            trace["alert_id"] = alert.pk
+        event.decision_trace = trace
+        event.save(update_fields=["decision_trace"])
+        return
+    chiave = next((k for prefisso, k in _INTERRUTTORI_WATCHGUARD if event.event_type.startswith(prefisso)), "")
+    if not payload.get("alert_candidate") or (chiave and not soc_settings_value(chiave)):
+        event.decision_trace = {"decision": "kpi_only",
+                                "reason": "Evento informativo o alert spento in /soc/impostazioni/ (WatchGuard)"}
+        event.save(update_fields=["decision_trace"])
+        return
+    trace = {"decision": "alert", "rule": f"WatchGuard: {event.event_type} => alert",
+             "apparato": payload.get("apparato"), "dettaglio": payload.get("dettaglio"),
+             "valore": payload.get("valore"), "advisory": payload.get("advisory")}
+    _alert_da_evento(event, payload.get("titolo") or event.event_type, event.severity, trace)
 
 
 def _evaluate_asset_critico_giu(event):

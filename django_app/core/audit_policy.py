@@ -65,6 +65,7 @@ TECHNICAL_EXCLUDED_MODELS: frozenset[str] = frozenset({
     # v4 (12/11/2026): misurati in produzione nell'ultima settimana, nessuna persona dietro.
     "registro_log.statoraccoglitore",     # battito del raccoglitore (10.000 righe a settimana)
     "contatori.valoresnmp",               # letture SNMP, cancellate a ogni giro (7.700 a settimana)
+    "contatori.advisorywatchguard",       # avvisi PSIRT WatchGuard letti dal feed (task); il giro sta in SecurityLetturaLog
     "security.securityalertactionlog",    # è già il registro delle azioni sugli alert
     # v5 (29/11/2026): lettura dei report CMM, misurati in produzione negli ultimi 3 giorni: 510.000 «Modifica» e
     # 80.000 «Eliminazione» (circa 120 MB al giorno) dal giro orario, nessuna persona dietro. Le azioni delle persone
@@ -161,7 +162,7 @@ IGNORED_FIELDS: dict[str, frozenset[str]] = {
         # scritti a ogni interrogazione SNMP (contatori/services.py)
         "snmp_stato", "snmp_ultimo_controllo", "snmp_tempo_risposta_ms",
         "snmp_ultimo_errore", "sys_name", "sys_description", "sys_object_id",
-        "sys_uptime_seconds", "firmware_rilevato_il",
+        "sys_uptime_seconds", "firmware_rilevato_il", "avvisi_soc",
     }),
     "security.securitycverecord": frozenset({
         "nvd_fetched_at", "impact_computed_at", "epss", "epss_percentile", "nvd_error",

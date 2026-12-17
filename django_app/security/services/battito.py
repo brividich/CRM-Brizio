@@ -52,6 +52,7 @@ SCHEDULE_DI_LETTURA = {
     "ai_proposte": ("security_ai_proposte", None),
     "pacchetto_iso": ("security_pacchetto_iso", None),
     "dipendenze_portale": ("security_dipendenze_portale", None),
+    "psirt_watchguard": ("security_psirt_watchguard", None),
 }
 
 

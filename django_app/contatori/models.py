@@ -440,6 +440,9 @@ class DispositivoSNMP(models.Model):
                                 help_text="Versione firmware dell'ultima lettura riuscita (sonda «Firmware» o sysDescr).")
     firmware_fonte = models.CharField(max_length=120, blank=True)
     firmware_rilevato_il = models.DateTimeField(null=True, blank=True)
+    avvisi_soc = models.JSONField(
+        default=dict, blank=True,
+        help_text="Condizioni aperte segnalate al SOC (contatori.firebox): un evento solo al cambio di stato.")
     creato_il = models.DateTimeField(auto_now_add=True)
     aggiornato_il = models.DateTimeField(auto_now=True)
 
@@ -649,6 +652,43 @@ class FirmwareSNMP(models.Model):
 
     def __str__(self):
         return f"{self.dispositivo} {self.versione}"
+
+
+class AdvisoryWatchGuard(models.Model):
+    """Avviso di sicurezza del PSIRT WatchGuard letto dal feed (``security.services.psirt_watchguard``).
+
+    Il feed e le pagine sono dati non fidati: si salva solo ciò che è stato letto in modo affidabile,
+    altrimenti lo stato resta «da verificare». ``colpiti`` dice quali versioni installate sono colpite:
+    per i Firebox id e nome del dispositivo, per i PC solo versione dell'agente e quanti PC (mai i nomi).
+    """
+
+    class Stato(models.TextChoices):
+        APPLICABILE = "APPLICABILE", "Colpisce una versione installata"
+        NON_APPLICABILE = "NON_APPL", "Non colpisce le versioni installate"
+        DA_VERIFICARE = "VERIFICARE", "Da verificare"
+
+    codice = models.CharField(max_length=40, unique=True, help_text="Es. CVE-2026-12345 o WGSA-2026-00001.")
+    titolo = models.CharField(max_length=300)
+    url = models.URLField(max_length=300)
+    pubblicata_il = models.DateTimeField(null=True, blank=True)
+    cvss = models.DecimalField(max_digits=3, decimal_places=1, null=True, blank=True)
+    gravita = models.CharField(max_length=20, blank=True, help_text="Livello scritto nell'avviso (Critical, High…).")
+    cve = models.CharField(max_length=300, blank=True)
+    prodotti = models.JSONField(default=list, blank=True,
+                                help_text="[{prodotto, piattaforma, colpite, non_colpite}] come scritti nell'avviso.")
+    stato = models.CharField(max_length=12, choices=Stato.choices, default=Stato.DA_VERIFICARE, db_index=True)
+    motivo = models.CharField(max_length=300, blank=True)
+    colpiti = models.JSONField(default=list, blank=True)
+    letta_il = models.DateTimeField(auto_now_add=True)
+    valutata_il = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-pubblicata_il", "-pk"]
+        verbose_name = "Avviso PSIRT WatchGuard"
+        verbose_name_plural = "Avvisi PSIRT WatchGuard"
+
+    def __str__(self):
+        return f"{self.codice} {self.titolo[:60]}"
 
 
 class ValoreSNMP(models.Model):

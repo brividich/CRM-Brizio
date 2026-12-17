@@ -56,7 +56,7 @@ APP_INFO: dict[str, tuple[str, str, str]] = {
     "anomalie": ("Operations", "#eab308", "Anomalie per OP e seriali"),
     "gestione_carichi_macchina": ("Operations", "#0891b2", "Pianificazione carichi macchina"),
     "checklist_operativa": ("Operations", "#0d9488", "Checklist di chiusura aziendale; «Da fare il» per voce con promemoria, sollecito e ALLARME (checklist_operativa_checklistimpostazioni: soglie e destinatari dell allarme, riga unica)"),
-    "contatori": ("Operations", "#7c3aed", "Contatori IT: MFC e monitor SNMP; porte di firewall e switch descritte a mano per la topologia (contatori_portaapparato); sorveglianza degli asset critici con controlli incrociati, presa in carico, ticket della caduta, rapporto mensile e storico delle cadute (contatori_sorveglianzaasset, contatori_eventosorveglianza, contatori_impostazionisorveglianza, contatori_controllosnmp; collegamento a tickets_ticket e al flusso Teams di automazioni)"),
+    "contatori": ("Operations", "#7c3aed", "Contatori IT: MFC e monitor SNMP; porte di firewall e switch descritte a mano per la topologia (contatori_portaapparato); sorveglianza degli asset critici con controlli incrociati, presa in carico, ticket della caduta, rapporto mensile e storico delle cadute (contatori_sorveglianzaasset, contatori_eventosorveglianza, contatori_impostazionisorveglianza, contatori_controllosnmp; collegamento a tickets_ticket e al flusso Teams di automazioni); avvisi PSIRT WatchGuard confrontati con Fireware e agente (contatori_advisorywatchguard)"),
     "planimetria": ("Operations", "#a3a3a3", "Ponte verso le planimetrie di assets"),
     "diario_preposto": ("Sicurezza sul lavoro", "#ef4444", "Diario del preposto e ispezioni"),
     "rilevazione_incidenti": ("Sicurezza sul lavoro", "#f43f5e", "Incidenti, near miss, situazioni pericolose"),
@@ -232,6 +232,13 @@ CONNESSIONI_ESTERNE: list[dict] = [
         "chi": "Security Center (security.services.dipendenze_portale, schedule security_dipendenze_portale).",
         "config": "Interruttori in /soc/impostazioni/ › «Librerie del portale»; accesso HTTPS in uscita verso api.osv.dev (eventuale proxy da HTTPS_PROXY).",
         "controllo": "SOC › Impostazioni › Letture automatiche › «Librerie Python del portale (OSV)»; Battito del SOC.",
+    },
+    {
+        "nome": "WatchGuard PSIRT (avvisi di sicurezza, feed RSS pubblico)",
+        "cosa": "Ogni mattina alle 07:05, se acceso, il SOC legge https://psirt.watchguard.com/feeds/rss.xml e la pagina di ogni avviso nuovo (prodotto, versioni colpite, CVSS, CVE). Non manda dati: solo GET pubbliche, testi trattati come non fidati.",
+        "chi": "Security Center (security.services.psirt_watchguard, schedule security_psirt_watchguard); avvisi salvati in contatori_advisorywatchguard e confrontati con il Fireware dei Firebox (Contatori IT) e con l'agente WatchGuard dei PC.",
+        "config": "Interruttori «Leggi gli avvisi PSIRT di WatchGuard ogni mattina» (spento di default) e «Alert per gli avvisi PSIRT…» in /soc/impostazioni/ › «Firebox WatchGuard»; accesso HTTPS in uscita verso psirt.watchguard.com (eventuale proxy da HTTPS_PROXY).",
+        "controllo": "SOC › Impostazioni › Letture automatiche › «Avvisi di sicurezza WatchGuard (PSIRT)»; Battito del SOC; scheda del Firebox in Contatori IT.",
     },
     {
         "nome": "Microsoft Security Update Guide (API CVRF)",

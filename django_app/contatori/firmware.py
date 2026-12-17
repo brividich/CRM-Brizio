@@ -2,8 +2,10 @@
 
 Fonti, dalla piu' affidabile:
 
-1. una sonda di testo il cui nome contiene «firmware» (preset Kyocera, iLO, ...);
-2. il sysDescr, dove molti apparati scrivono la versione («... Version 15.2(4)E10»,
+1. per i WatchGuard Firebox la sonda «Versione Fireware» (``wgSoftwareVersion``): versione della
+   partizione attiva, senza build (``contatori.firebox``);
+2. una sonda di testo il cui nome contiene «firmware» (preset Kyocera, iLO, ...);
+3. il sysDescr, dove molti apparati scrivono la versione («... Version 15.2(4)E10»,
    «... Firmware 2.5.1»).
 
 Lo storico tiene una riga per versione (prima e ultima volta vista): un cambio di
@@ -41,6 +43,11 @@ def da_sys_description(sys_description: str) -> str:
 
 def estrai(sys_description: str, esiti) -> tuple[str, str]:
     """``(versione, fonte)`` da sonde (``[{"sonda", "testo", ...}]``) e sysDescr."""
+    from .firebox import firmware_da_esiti
+
+    versione, fonte = firmware_da_esiti(esiti)
+    if versione:
+        return versione, fonte
     for esito in esiti:
         sonda = esito.get("sonda")
         testo = _pulisci(esito.get("testo"))

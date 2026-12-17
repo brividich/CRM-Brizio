@@ -1,0 +1,25 @@
+{% comment %}Riquadro «Firebox WatchGuard» della scheda dispositivo: dati salvati dall'ultima interrogazione (contatori.firebox.quadro).{% endcomment %}
+{% if firebox %}{% with fb=firebox %}
+<section class="panel sic-app" id="firebox">
+  <div class="panel-head"><div><h2>Firebox WatchGuard</h2><p>Fireware delle due partizioni, firme, LiveSecurity, tunnel e avvisi PSIRT, dall'ultima interrogazione.</p></div>{% if fb.soc %}<div class="spacer"></div><a class="btn ghost small" href="{% url 'security:alerts_list' %}">Alert nel SOC</a>{% endif %}</div>
+  {% for a in fb.aperte %}<div class="banner warn"><strong>{{ a.titolo }}</strong> · {{ a.dettaglio }}{% if a.dal %} · segnalato al SOC{% endif %}</div>{% endfor %}
+  <div class="table-wrap"><table class="compatta" data-fm-table-skip="1"><tbody>
+    <tr><th>Fireware attivo</th><td>{% if fb.versioni.attiva %}<span class="mono">{{ fb.versioni.attiva }}</span>{% if fb.versioni.build_attiva %} <span class="muted">build {{ fb.versioni.build_attiva }}</span>{% endif %}{% else %}<span class="muted">non letto{% if fb.versioni.grezzo %}: «{{ fb.versioni.grezzo }}»{% endif %}</span>{% endif %}</td></tr>
+    <tr><th>Partizione di backup</th><td>{% if fb.versioni.backup %}<span class="mono">{{ fb.versioni.backup }}</span>{% if fb.versioni.build_backup %} <span class="muted">build {{ fb.versioni.build_backup }}</span>{% endif %} <span class="muted">· non in esecuzione: non conta per CVE e avvisi</span>{% else %}<span class="muted">—</span>{% endif %}</td></tr>
+    <tr><th>Firme antivirus (GAV)</th><td>{% if fb.gav.data %}{{ fb.gav.data|date:"d/m/Y" }} <span class="{% if fb.gav.giorni > fb.soglie.firme_giorni %}health-warning{% else %}muted{% endif %}">({{ fb.gav.giorni }} giorni fa)</span>{% endif %} <span class="muted mono">{{ fb.gav.testo|default:"non letto"|truncatechars:80 }}</span></td></tr>
+    <tr><th>Firme IPS</th><td>{% if fb.ips.data %}{{ fb.ips.data|date:"d/m/Y" }} <span class="{% if fb.ips.giorni > fb.soglie.firme_giorni %}health-warning{% else %}muted{% endif %}">({{ fb.ips.giorni }} giorni fa)</span>{% endif %} <span class="muted mono">{{ fb.ips.testo|default:"non letto"|truncatechars:80 }}</span></td></tr>
+    <tr><th>LiveSecurity</th><td>{% if fb.livesecurity.data %}scade il {{ fb.livesecurity.data|date:"d/m/Y" }} <span class="{% if fb.livesecurity.giorni <= fb.soglie.livesecurity_critico %}health-error{% elif fb.livesecurity.giorni <= fb.soglie.livesecurity_avviso %}health-warning{% else %}muted{% endif %}">({% if fb.livesecurity.giorni < 0 %}scaduto{% else %}tra {{ fb.livesecurity.giorni }} giorni{% endif %})</span>{% else %}<span class="muted mono">{{ fb.livesecurity.testo|default:"non letto"|truncatechars:80 }}</span>{% endif %}</td></tr>
+    <tr><th>Tunnel IPsec attivi</th><td>{% if fb.tunnel is not None %}{{ fb.tunnel|floatformat:0 }}{% if fb.soglie.tunnel_minimo %} <span class="muted">(minimo atteso {{ fb.soglie.tunnel_minimo }})</span>{% endif %}{% else %}<span class="muted">non letto</span>{% endif %}</td></tr>
+    <tr><th>CPU 1 / 5 / 15 minuti</th><td>{% if fb.cpu5 is not None %}{{ fb.cpu1|floatformat:1|default:"—" }}% · <strong>{{ fb.cpu5|floatformat:1 }}%</strong> · {{ fb.cpu15|floatformat:1|default:"—" }}% <span class="muted">(avviso sopra {{ fb.cpu5_soglia|floatformat:0 }}% per {{ fb.soglie.cpu_controlli }} controlli)</span>{% else %}<span class="muted">non letta</span>{% endif %}</td></tr>
+    {% if fb.cluster is not None %}<tr><th>FireCluster</th><td>{% if fb.cluster == 1 %}attivo{% else %}non attivo{% endif %}</td></tr>{% endif %}
+  </tbody></table></div>
+  {% if fb.oid_mancanti %}<p class="muted sic-nota">Sonde del profilo Firebox non ancora su questo apparato: {{ fb.oid_mancanti|join:", " }}. Si aggiungono alla prossima interrogazione se il profilo le ha; altrimenti «Verifica OID».</p>{% endif %}
+  {% if fb.cpu_deprecata %}<p class="muted sic-nota">La sonda «wgSystemCpuUtil» (.6.3.4) è deprecata da WatchGuard e vale sempre 0: usa «CPU media 5 minuti».</p>{% endif %}
+  <h3 class="centrale-sub">Avvisi PSIRT che colpiscono questo Firebox</h3>
+  {% if fb.advisory %}
+  <div class="table-wrap"><table class="compatta" data-fm-table-skip="1"><thead><tr><th>Avviso</th><th class="num">CVSS</th><th>Versioni colpite</th><th>Pubblicato</th></tr></thead><tbody>
+    {% for a in fb.advisory %}<tr><td><a class="plain mono" href="{{ a.url }}" target="_blank" rel="noopener noreferrer">{{ a.codice }}</a> <span class="muted">{{ a.titolo|truncatechars:90 }}</span></td><td class="num"><span class="pill {% if a.cvss >= 9 %}danger{% elif a.cvss >= 7 %}warn{% endif %}">{{ a.cvss|default:"—" }}</span></td><td class="muted">{% for p in a.prodotti %}{% if "ireware" in p.prodotto %}{{ p.piattaforma }}: {{ p.colpite }}{% if not forloop.last %}; {% endif %}{% endif %}{% endfor %}</td><td>{{ a.pubblicata_il|date:"d/m/Y" }}</td></tr>{% endfor %}
+  </tbody></table></div>
+  {% else %}<p class="muted sic-nota">Nessun avviso PSIRT letto colpisce il Fireware attivo. La lettura «Avvisi di sicurezza WatchGuard (PSIRT)» si accende in SOC › Impostazioni › «Firebox WatchGuard».</p>{% endif %}
+</section>
+{% endwith %}{% endif %}

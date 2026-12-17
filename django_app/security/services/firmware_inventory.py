@@ -23,24 +23,40 @@ def _host(dispositivo) -> str:
     return str(dispositivo.host or "").strip().lower()
 
 
+def _prodotto(dispositivo) -> tuple[str, str]:
+    """(produttore, prodotto) per l'inventario.
+
+    I WatchGuard Firebox hanno tutti lo stesso sistema, Fireware (CPE ``watchguard:fireware``): una sola
+    mappatura CPE vale per ogni modello e il modello non serve. Gli altri: «<modello> firmware».
+    """
+    try:
+        from contatori.firebox import e_firebox
+
+        if e_firebox(dispositivo):
+            return "WatchGuard", "Fireware"
+    except ImportError:  # pragma: no cover - contatori non installato
+        pass
+    modello = (dispositivo.modello or "").strip()
+    return (dispositivo.produttore or ""), (f"{modello} firmware" if modello else "")
+
+
 def sincronizza_dispositivo(dispositivo) -> SoftwareInstallation | None:
     """Upsert del firmware corrente; ``None`` se mancano modello o versione."""
     host = _host(dispositivo)
     versione = (dispositivo.firmware or "").strip()
-    modello = (dispositivo.modello or "").strip()
+    produttore, product_raw = _prodotto(dispositivo)
     with transaction.atomic():
-        if not (host and versione and modello):
+        if not (host and versione and product_raw):
             SoftwareInstallation.objects.filter(source_kind=KIND, host=host, still_detected=True).update(still_detected=False)
             return None
-        product_raw = f"{modello} firmware"
-        vendor = normalize_vendor(dispositivo.produttore or "")
+        vendor = normalize_vendor(produttore)
         product = normalize_product(product_raw, version=versione)
         key = installation_key(KIND, host, vendor, product, versione)
         now = timezone.now()
         oggi = timezone.localdate()
         riga, creata = SoftwareInstallation.objects.get_or_create(dedup_key=key, defaults={
             "source_kind": KIND, "host": host, "host_display": (dispositivo.nome or host)[:255],
-            "vendor_raw": (dispositivo.produttore or "")[:255], "product_raw": product_raw[:255],
+            "vendor_raw": produttore[:255], "product_raw": product_raw[:255],
             "vendor": vendor, "product": product, "version_raw": versione[:120],
             "version_norm": normalize_version(versione), "hub_asset_id": dispositivo.asset_id,
             "detected_at": now, "seen_at": now, "last_seen_at": now, "last_inventory_date": oggi,

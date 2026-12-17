@@ -585,6 +585,44 @@ SECTIONS = [
         ],
     },
     {
+        "code": "firebox",
+        "title": "Firebox WatchGuard (SNMP e avvisi PSIRT)",
+        "intro": "Controlli sui Firebox monitorati via SNMP in Contatori IT, a ogni interrogazione (ogni 5 minuti): un evento "
+                 "nella sorgente «Contatori IT · apparati di rete» solo quando una condizione si apre o rientra; il rientro "
+                 "chiude l'alert. Più gli avvisi di sicurezza del PSIRT WatchGuard confrontati con le versioni installate.",
+        "channels_optional": True,
+        "options": [
+            Option("firebox.eventi.attivo", True, "Controlla i Firebox a ogni interrogazione SNMP"),
+            Option("firebox.alert.attivo", True, "Apri un alert per ogni condizione",
+                   "Spento: restano eventi (KPI) senza alert."),
+            Option("firebox.firme.giorni", 3, "Firme GAV/IPS ferme da più di",
+                   "Giorni dall'ultimo aggiornamento delle firme antivirus (GAV) o IPS letto dal Firebox.",
+                   "int", min_value=1, max_value=60, unit="giorni"),
+            Option("firebox.livesecurity.giorni_avviso", 60, "LiveSecurity: avviso a",
+                   "Giorni alla scadenza dell'abbonamento LiveSecurity (feature key) per il primo avviso (attenzione).",
+                   "int", min_value=1, max_value=365, unit="giorni"),
+            Option("firebox.livesecurity.giorni_critico", 30, "LiveSecurity: avviso grave a",
+                   "Giorni alla scadenza per il secondo avviso, di gravità alta.", "int", min_value=1, max_value=365,
+                   unit="giorni"),
+            Option("firebox.tunnel.minimo", 0, "Tunnel IPsec minimi attesi",
+                   "Sotto questo numero per due interrogazioni di fila nasce l'avviso. 0 = solo quando scendono a zero "
+                   "dopo che nell'ultima settimana ce n'erano.", "int", min_value=0, max_value=500, unit="tunnel"),
+            Option("firebox.cpu.controlli", 3, "CPU alta per",
+                   "Interrogazioni di fila con la CPU media 5 minuti sopra la soglia «attenzione» della sonda (80% di "
+                   "default) prima dell'avviso. 0 = mai.", "int", min_value=0, max_value=24, unit="controlli"),
+            Option("firebox.riavvio.alert", True, "Alert quando il Firebox si riavvia",
+                   "Riconosciuto dall'uptime SNMP che riparte: vale anche per il riavvio del solo agente SNMP."),
+            Option("firebox.firmware_cambiato.alert", False, "Alert quando cambia la versione Fireware",
+                   "Spento: il cambio resta un evento informativo nel registro eventi."),
+            Option("psirt.watchguard.attivo", False, "Leggi gli avvisi PSIRT di WatchGuard ogni mattina",
+                   "Feed pubblico psirt.watchguard.com: ogni avviso nuovo viene confrontato con la versione Fireware dei "
+                   "Firebox e con la versione dell'agente WatchGuard dei PC. Serve l'accesso a Internet verso "
+                   "psirt.watchguard.com."),
+            Option("psirt.watchguard.alert", True, "Alert per gli avvisi PSIRT che colpiscono una versione installata",
+                   "Gravità dal CVSS dell'avviso; si chiude da solo quando nessuna versione installata è più colpita."),
+        ],
+    },
+    {
         "code": "portale",
         "title": "Eventi di sicurezza del portale",
         "intro": "Momenti del portale che il SOC deve vedere: accessi bloccati, PIN delle postazioni condivise bloccati, "
