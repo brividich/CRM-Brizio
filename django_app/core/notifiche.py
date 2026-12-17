@@ -48,6 +48,14 @@ def invia_notifica(
             messaggio,
         )
         return
+    # Ruolo del portale «senza avvisi di scadenza» (es. Direzione): niente promemoria.
+    try:
+        from core.permessi.avvisi_scadenze import notifica_da_saltare
+
+        if notifica_da_saltare(tipo, legacy_user_id):
+            return
+    except Exception:
+        logger.exception("avvisi scadenze: controllo ruolo fallito (tipo=%s): invio comunque", tipo)
     # Rispetta gli interruttori notifiche (admin globale + preferenza utente):
     # unico chokepoint in-app → copre tutti i moduli. Fail-open in caso di errore.
     try:

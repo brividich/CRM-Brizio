@@ -95,7 +95,7 @@ class Command(BaseCommand):
         from core.email_utils import send_hub_mail
         send_hub_mail(
             subject, body, recipients,
-            email_type="Anagrafica", section_label="Digest visite mediche",
+            email_type="Anagrafica", section_label="Digest visite mediche", avviso_scadenza=True,
             body_html_fragment=fragment, fail_silently=False,
         )
         self.stdout.write(self.style.SUCCESS(f"Digest inviato a {len(recipients)} destinatari ({len(in_scadenza)} visite)."))

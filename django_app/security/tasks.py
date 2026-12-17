@@ -219,6 +219,13 @@ def dipendenze_portale_task():
     return letture.esegui("dipendenze_portale")
 
 
+def psirt_watchguard_task():
+    """Avvisi PSIRT WatchGuard contro le versioni installate (schedule `security_psirt_watchguard`, lettura `psirt_watchguard`)."""
+    from security.services import letture
+
+    return letture.esegui("psirt_watchguard")
+
+
 def persone_m365_task():
     """Account e gruppi di Microsoft 365 (schedule `security_persone_m365`, lettura `persone_m365`).
 
@@ -355,6 +362,27 @@ def run_watchguard_api_task() -> dict:
     from security.services import letture
 
     return letture.esegui("watchguard")
+
+
+def run_threatsync_task() -> dict:
+    """Incidenti ThreatSync da WatchGuard Cloud, ogni 15 minuti (``services.threatsync_api``)."""
+    from security.services import letture
+
+    return letture.esegui("threatsync")
+
+
+def run_firebox_reports_task() -> dict:
+    """Report del Firebox da WatchGuard Cloud, ogni mattina (``services.firebox_reports_api``)."""
+    from security.services import letture
+
+    return letture.esegui("firebox_reports")
+
+
+def run_watchguard_eventi_task() -> dict:
+    """Rilevamenti per PC da WatchGuard Cloud, ogni 30 minuti (``services.watchguard_eventi``)."""
+    from security.services import letture
+
+    return letture.esegui("watchguard_eventi")
 
 
 def run_watchguard_task_task() -> dict:

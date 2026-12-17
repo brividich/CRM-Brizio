@@ -1301,6 +1301,7 @@ def dispositivo_snmp_detail(request, pk):
         for c in ((ultima.dati_stampante or {}).get("consumabili") or []) if ultima else []:
             c["stima"] = per_indice.get(c.get("indice"))  # solo in memoria, non si salva
     disponibilita = services.disponibilita_dispositivo(dispositivo)
+    from . import firebox
     from .presentazione import vista as vista_apparato
 
     return render(request, "contatori/snmp_dispositivo_detail.html", {
@@ -1323,6 +1324,8 @@ def dispositivo_snmp_detail(request, pk):
         "ultima_ko": dispositivo.rilevazioni.filter(stato=StatoSNMP.ERROR).order_by("-rilevata_il").first(),
         **_licenze_software_asset(dispositivo.asset, dispositivo, "snmp", request),
         "firmware_storico": list(dispositivo.firmware_storico.all()[:20]),
+        # Firebox WatchGuard: firmware delle due partizioni, firme, LiveSecurity, tunnel, avvisi PSIRT (dati salvati).
+        "firebox": firebox.quadro(dispositivo, sonde, request),
         "disponibilita": disponibilita,
         "periodi_disponibilita": (("24h", "ultime 24 ore"), ("7g", "ultimi 7 giorni")),
         **_porte_switch(dispositivo),

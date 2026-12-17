@@ -85,15 +85,35 @@ LETTURE = (
             "ogni mattina alle 06:35", "security.services.persone_m365:run", requisito="graph",
             dati_url="security:persone_utenti", dati_label="Utenti"),
     Lettura("watchguard", "WatchGuard Endpoint Security", "WatchGuard",
-            "PC con lo stato della protezione, dispositivi in rete senza agente, software dei PC e patch mancanti; "
-            "se acceso, quali KB Microsoft ne sostituiscono altre (Security Update Guide).",
+            "PC con lo stato della protezione, la cifratura, il seriale del BIOS e il rischio, dispositivi in rete senza agente, "
+            "licenze, software dei PC e patch mancanti; se acceso, quali KB Microsoft ne sostituiscono altre (Security Update Guide).",
             "alle 06:10 e alle 13:10", "security.services.watchguard_api:run",
             ("watchguard.api.dispositivi", "watchguard.api.software", "watchguard.api.patch"), "watchguard",
             "security:watchguard_pc", "Patch e protezione", lunga=True),
+    Lettura("watchguard_eventi", "Rilevamenti per PC di WatchGuard", "WatchGuard",
+            "Malware, PUP, exploit, phishing, URL malevoli, intrusioni, indicatori di attacco e attacchi di rete delle ultime "
+            "24 ore, PC per PC, dall'API Endpoint Security: un alert per tipo e PC. Sostituisce la mail «Threats detected».",
+            "ogni 30 minuti", "security.services.watchguard_eventi:run", ("watchguard.api.eventi",), "watchguard",
+            "security:alerts_list", "Alert"),
+    Lettura("threatsync", "Incidenti ThreatSync (API)", "WatchGuard",
+            "Incidenti dell'XDR di WatchGuard Cloud: un alert per incidente, chiuso quando l'incidente è chiuso su WatchGuard. "
+            "Sola lettura.", "ogni 15 minuti", "security.services.threatsync_api:run", ("threatsync.api.attivo",), "watchguard",
+            "security:threatsync", "Incidenti ThreatSync"),
+    Lettura("firebox_reports", "Report del Firebox (API)", "WatchGuard",
+            "Classifiche del giorno prima dal Security Dashboard di WatchGuard Cloud (attacchi, malware, botnet, APT, Paesi, "
+            "client bloccati) e alert per i PC che hanno contattato botnet o malware.",
+            "ogni mattina alle 07:20", "security.services.firebox_reports_api:run", ("firebox.reports.attivo",), "watchguard",
+            "security:firebox_report", "Report del Firebox"),
     Lettura("watchguard_task", "Installazioni da console WatchGuard", "WatchGuard",
             "Task di installazione patch lanciati dalla console WatchGuard con l'esito per PC: lo storico resta nel SOC.",
             "ogni ora dalle 07:40 alle 19:40, lun-ven", "security.services.watchguard_api:run_task",
             ("watchguard.api.patch",), "watchguard", "security:watchguard_task", "Installazioni da console"),
+    Lettura("psirt_watchguard", "Avvisi di sicurezza WatchGuard (PSIRT)", "WatchGuard",
+            "Avvisi nuovi del feed pubblico psirt.watchguard.com confrontati con la versione Fireware dei Firebox "
+            "(Contatori IT) e con l'agente WatchGuard dei PC: alert solo se una versione installata è colpita. "
+            "Serve l'accesso a Internet verso psirt.watchguard.com.",
+            "ogni mattina alle 07:05", "security.services.psirt_watchguard:run", ("psirt.watchguard.attivo",),
+            dati_url="security:alerts_list", dati_label="Alert", lunga=True),
     Lettura("veeam", "Backup da Veeam (API)", "Backup",
             "Sessioni di backup concluse con l'esito di ogni macchina e lo spazio dei repository, dall'API REST di Veeam.",
             "ogni 15 minuti", "security.services.veeam_api:run", ("veeam.api.attivo",), "veeam",
@@ -463,6 +483,11 @@ ETICHETTE = {
     # WatchGuard
     "dispositivi": "PC e protezione", "software": "Software", "patch": "Patch", "task": "Task di installazione",
     "senza_agente": "senza agente", "spariti": "non più visti", "chiuse": "chiuse", "patch_aggiornate": "esiti aggiornati",
+    "hardware": "Seriale del BIOS", "collegati_da_seriale": "collegati all'asset dal seriale", "rischio": "Rischio per PC",
+    "critici": "a rischio critico", "licenze": "Licenze", "avvisi": "avvisi di scadenza", "rinnovate": "rinnovate",
+    "date_completate": "date dei task completate", "tipi": "Tipi di rilevamento", "nuovi": "nuovi",
+    "incidenti": "Incidenti", "cambiati": "cambiati", "riletti": "Incidenti aperti riletti", "sintesi_ai": "Sintesi AI",
+    "giorni": "giorni letti", "client_risaliti": "client risaliti", "cambiati_stato": "cambi di stato",
     # Defender / Entra
     "incidenti_letti": "incidenti letti", "eventi_incidenti": "eventi da incidenti", "salvate": "vulnerabilità",
     "account": "Account ex dipendenti", "audit": "Modifiche amministrative", "accessi": "Accessi",

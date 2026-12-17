@@ -1,0 +1,61 @@
+{% extends "security/_base_soc.html" %}
+{# Incidenti ThreatSync letti dall'API (services/threatsync_api.py, views_wg_cloud.threatsync). Sola lettura. #}
+
+{% block title %}Incidenti ThreatSync | Security Center AI{% endblock %}
+{% block page_marker %}Segnalazioni{% endblock %}
+{% block page_title %}Incidenti ThreatSync{% endblock %}
+
+{% block soc_content %}
+{% if not attivo %}
+<section class="sec-panel sec-callout sec-callout-warning" style="margin-bottom: 12px;">
+  <strong>Lettura spenta.</strong>
+  {% if can_edit %}Accendi «Leggi gli incidenti ThreatSync» in <a href="{% url 'security:soc_settings' %}#threatsync">Impostazioni › Avvisi e automatismi</a> (stesse credenziali API di WatchGuard).{% else %}Chiedi a chi configura il SOC di accendere la lettura di ThreatSync.{% endif %}
+</section>
+{% endif %}
+<section class="sec-panel">
+  <div class="sec-fact-grid">
+    <div class="sec-fact"><span>Aperti</span><strong>{{ conta.aperti }}</strong></div>
+    <div class="sec-fact"><span>Aperti alti o critici</span><strong>{{ conta.alte }}</strong></div>
+    <div class="sec-fact"><span>Letti in tutto</span><strong>{{ conta.totale }}</strong></div>
+    <div class="sec-fact"><span>Ultima lettura</span><strong>{% if ultima %}{{ ultima.avviata_il|date:"d/m H:i" }}{% else %}—{% endif %}</strong>{% if ultima %} <small class="sec-muted">{{ ultima.get_stato_display }}</small>{% endif %}</div>
+  </div>
+  <form class="sec-filter-bar" method="get" style="margin-top: 10px;">
+    <label>Stato <select name="stato">
+      <option value="aperti"{% if stato == "aperti" %} selected{% endif %}>Aperti</option>
+      <option value="tutti"{% if stato == "tutti" %} selected{% endif %}>Tutti</option>
+      {% for k, v in stati.items %}<option value="{{ k }}"{% if stato == k %} selected{% endif %}>{{ v }}</option>{% endfor %}
+    </select></label>
+    <label>Gravità <select name="gravita"><option value="">Tutte</option>{% for k, v in gravita_scelte.items %}<option value="{{ k }}"{% if gravita == k %} selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
+    <label>Cerca <input type="search" name="q" value="{{ q }}" placeholder="tipo, PC, IP o id"></label>
+    <button class="sec-button-primary" type="submit">Filtra</button>
+    <a class="sec-button" href="{{ console_url }}" target="_blank" rel="noopener">Apri la console WatchGuard Cloud</a>
+  </form>
+  <p class="sec-muted sec-small">Sola lettura: chiudi l'incidente o lancia le azioni dalla console di WatchGuard Cloud; al giro dopo il SOC chiude l'alert da solo. <a href="{% url 'security:letture' %}#lettura-threatsync">Giri ed «Esegui ora»</a></p>
+</section>
+
+<section class="sec-panel" style="margin-top: 12px;">
+  <div class="sec-table-wrap">
+    <table class="sec-table">
+      <thead><tr><th>Creato</th><th>Gravità</th><th>Punteggio</th><th>Tipo</th><th>PC o IP</th><th>Stato</th><th>Rimediato</th></tr></thead>
+      <tbody>
+      {% for i in incidenti %}
+        <tr>
+          <td class="sec-nowrap">{{ i.creato_il|date:"d/m/Y H:i"|default:"—" }}</td>
+          <td><span class="sec-badge {% if i.gravita == 'critical' %}critical{% elif i.gravita == 'high' %}high{% elif i.gravita == 'medium' %}medium{% else %}muted{% endif %}">{{ i.gravita_label }}</span></td>
+          <td>{{ i.punteggio|default:"—" }}</td>
+          <td><a href="{% url 'security:threatsync_detail' i.pk %}">{{ i.tipo|default:i.categoria|default:i.incident_id }}</a>{% if i.categoria and i.tipo %}<br><small class="sec-muted">{{ i.categoria }}</small>{% endif %}</td>
+          <td>{% if i.host_display %}<a href="{% url 'security:pc_detail' %}?nome={{ i.host_display|urlencode }}">{{ i.host_display }}</a>{% elif i.ip %}<span class="sec-mono">{{ i.ip }}</span>{% else %}<span class="sec-muted">—</span>{% endif %}</td>
+          <td>{{ i.stato_label }}</td>
+          <td>{% if i.rimediato %}sì{% elif i.rimediato is False %}no{% else %}<span class="sec-muted">—</span>{% endif %}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="7" class="sec-muted">Nessun incidente{% if stato == "aperti" %} aperto{% endif %}.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if pagina.paginator.num_pages > 1 %}
+  <div class="sec-actions">{% if pagina.has_previous %}<a class="sec-button" href="{% querystring page=pagina.previous_page_number %}">‹ Precedenti</a>{% endif %}<span class="sec-small">pagina {{ pagina.number }} di {{ pagina.paginator.num_pages }}</span>{% if pagina.has_next %}<a class="sec-button" href="{% querystring page=pagina.next_page_number %}">Successive ›</a>{% endif %}</div>
+  {% endif %}
+</section>
+{% endblock %}

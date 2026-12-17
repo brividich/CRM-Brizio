@@ -232,6 +232,7 @@
           <div class="acl-actions" style="margin-bottom:10px;">
             <label class="rp-check"><input type="checkbox" name="amministratore" value="1"{% if ruolo.amministratore %} checked{% endif %}> Amministratore (vede e fa tutto)</label>
             <label class="rp-check"><input type="checkbox" name="vede_tutto" value="1"{% if ruolo.vede_tutto %} checked{% endif %}> Vede ed esporta tutto, senza modificare</label>
+            <label class="rp-check" title="Vede le scadenze come dicono i permessi, ma non riceve mail di promemoria e riepilogo, notifiche di scadenza, «Le mie scadenze» in home, riepilogo mattutino e calendario Outlook."><input type="checkbox" name="senza_avvisi_scadenze" value="1"{% if ruolo.senza_avvisi_scadenze %} checked{% endif %}> Nessun avviso di scadenza</label>
             <label class="rp-check"><input type="hidden" name="is_active" value="0"><input type="checkbox" name="is_active" value="1"{% if ruolo.is_active %} checked{% endif %}> Attivo</label>
           </div>
           <div class="acl-actions">
@@ -285,6 +286,9 @@
         <div class="acl-flash warning">Questo ruolo è <strong>amministratore</strong>: vede e fa tutto su ogni modulo, la matrice sotto non conta.</div>
       {% elif ruolo.vede_tutto %}
         <div class="acl-flash">Questo ruolo <strong>vede ed esporta tutto</strong> su ogni modulo, anche futuro. Qui sotto aggiungi solo altre azioni.</div>
+      {% endif %}
+      {% if ruolo.senza_avvisi_scadenze %}
+        <div class="acl-flash">Chi ha questo ruolo <strong>non riceve avvisi di scadenza</strong>: niente mail di promemoria o riepilogo, notifiche di scadenza, «Le mie scadenze» in home, riepilogo mattutino né calendario Outlook. Le scadenze le vede comunque nello Scadenzario.</div>
       {% endif %}
 
       <div class="rp-legend">
@@ -916,7 +920,7 @@
         <tbody>
         {% for r in riepilogo_ruoli %}
           <tr>
-            <td><strong>{{ r.ruolo.label }}</strong>{% if r.ruolo.amministratore %} <span class="acl-chip">amministratore</span>{% endif %}{% if r.vede_tutto %} <span class="acl-chip">vede tutto</span>{% endif %}</td>
+            <td><strong>{{ r.ruolo.label }}</strong>{% if r.ruolo.amministratore %} <span class="acl-chip">amministratore</span>{% endif %}{% if r.vede_tutto %} <span class="acl-chip">vede tutto</span>{% endif %}{% if r.ruolo.senza_avvisi_scadenze %} <span class="acl-chip">senza avvisi scadenze</span>{% endif %}</td>
             <td>{% for v in r.voci %}<span class="acl-chip{% if v.valore == 'no' %} unset{% endif %}">{{ v.label }}: {{ v.valore }}</span> {% empty %}<span class="acl-muted">— nessuna cella impostata{% if r.vede_tutto %} (solo lettura per «vede tutto»){% endif %}</span>{% endfor %}</td>
           </tr>
         {% endfor %}

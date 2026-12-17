@@ -260,18 +260,34 @@ GUIDA = {
                 ("p", "Dispositivi › «Patch installate»: lo storico delle patch chiuse, con PC, CVE corrette e motivo "
                       "(«Installata» se lo dice un task WatchGuard, «Non più segnalata da WatchGuard», «PC non più in WatchGuard»). "
                       "Filtri per periodo, motivo e testo; «Scarica CSV» esporta tutte le righe del filtro."),
+                ("p", "Con «Leggi i rilevamenti per PC» acceso (Impostazioni › «WatchGuard Endpoint Security (API)», spento di serie) "
+                      "ogni 30 minuti arrivano dall'API i rilevamenti delle ultime 24 ore: un alert per tipo e PC (malware, exploit e "
+                      "indicatori di attacco alti, phishing, URL malevoli, intrusioni e attacchi di rete medi, PUP bassi; connessioni e "
+                      "dispositivi bloccati solo conteggi) e la mail «Threats detected» non fa più doppioni. Nella scheda PC › "
+                      "Protezione: «Rilevamenti degli ultimi 30 giorni», «Cifratura (WatchGuard)», «Rischio WatchGuard» e «Seriale "
+                      "BIOS». In Patch e protezione la riga «Licenze …» con usate, libere e scadenza; alert a 60 e 30 giorni."),
+                ("p", "ThreatSync e Firebox (Impostazioni › «WatchGuard ThreatSync e report del Firebox (API)», spenti di serie, "
+                      "sola lettura): «Leggi gli incidenti ThreatSync» apre un alert per incidente e lo chiude quando l'incidente è "
+                      "chiuso su WatchGuard (pagina Segnalazioni › ThreatSync); «Leggi i report del Firebox» porta ogni mattina le "
+                      "classifiche del giorno prima in Dispositivi › Rete e VPN › «Report del Firebox» e apre un alert per i PC che "
+                      "hanno contattato botnet o malware."),
                 ("p", "Dispositivi › «Installazioni da console»: lo storico dei task di installazione patch lanciati dalla console "
                       "WatchGuard, con PC, riuscite, errori e in attesa; aprendo un task, l'esito per PC. Si legge ogni ora dalle 07:40 "
                       "alle 19:40 (lun-ven) con l'interruttore «Patch»; i task restano nel SOC anche se cancellati dalla console. "
                       "Quando un task finisce si rileggono subito patch e software: le CVE si ricalcolano e gli alert si chiudono "
                       "con le solite prove. Aprendo il task, per ogni PC le CVE della patch: Corretta, Ancora vulnerabile, Da "
-                      "verificare, Non nel calcolo del SOC."),
+                      "verificare, Non nel calcolo del SOC. In alto il riquadro «Errori di installazione · ultimi 30 giorni», "
+                      "«Per PC» o «Per patch» (errore di download, di installazione, di disinstallazione, di download manuale; conta "
+                      "l'ultimo esito di ogni PC e patch per task) con «Ancora mancante»; la colonna «Programmato il» è la data di "
+                      "pubblicazione del task in WatchGuard."),
                 ("p", "Dispositivi › «Tempi delle patch»: ogni patch mancante ha un termine da «pubblicata il» secondo la classe "
                       "(corregge una CVE sfruttata 7 giorni, critica 14, importante 30, moderata e altre 90; si cambiano in Impostazioni › "
                       "«Patch: tempi di installazione»). La pagina mostra il tempo medio di installazione e quante entro il termine per "
                       "classe, l'andamento settimanale di installate e mancanti, e le patch ferme (oltre il termine o con l'installazione "
                       "fallita) con CSV. Con l'interruttore acceso (spento di default) ogni patch oltre il termine apre un alert che si chiude "
-                      "da solo. Gli stessi numeri sono nel report periodico, nel controllo ISO 8.8 e nel riquadro «Patch» della scheda asset."),
+                      "da solo. Gli stessi numeri sono nel report periodico, nel controllo ISO 8.8 e nel riquadro «Patch» della scheda asset. "
+                      "Una «pubblicata il» prima del 1990 (WatchGuard manda 1601-01-01 quando non la sa) è sconosciuta: la patch non ha "
+                      "termine e non conta oltre il termine."),
                 ("p", "Dispositivi › «Librerie del portale»: le vulnerabilità note nelle librerie Python del portale, confrontate ogni "
                       "mattina alle 06:50 con il database pubblico OSV (lo stesso di pip-audit). Per ogni libreria: versione installata, "
                       "gravità, vulnerabilità e «Aggiornare almeno a». Si chiudono da sole dopo l'aggiornamento nell'ambiente del portale "
@@ -381,7 +397,7 @@ GUIDA = {
                     "in Consulta esattamente le volte contate).",
                     "«Consulta»: una casella per persona, account, PC, IP o testo; se riconosce un account, un PC o un IP apre la giornata "
                     "(ex «Persona o PC»). Sezioni Accessi, Falliti ai dispositivi, Share negate, Amministratori di dominio, Account e gruppi, "
-                    "Sistema e log, Microsoft 365, Apparati; filtri Periodo, Esito, Mostra (anche «Da guardare»), Tipo di evento, Fonte, "
+                    "Sistema e log, Firewall e VPN, Microsoft 365, Apparati; filtri Periodo, Esito, Mostra (anche «Da guardare»), Tipo di evento, Fonte, "
                     "«Anche i silenziati».",
                     "Export del risultato: Excel e CSV fino a 20.000 righe, PDF al massimo 2000; in testa i filtri.",
                     "«Report»: periodo Mese, Trimestre, Anno o Personalizzato; nove report (al massimo 5000 righe ciascuno) in PDF ed Excel con "
@@ -565,6 +581,14 @@ GUIDA = {
                     "Access ID e password di sola lettura, API Key; ID account da My Account), poi «Prova la connessione» e gli interruttori "
                     "«WatchGuard Endpoint Security (API)»: PC e protezione, software (al posto dell'export), patch. Girano alle 06:10 e 13:10; "
                     "a mano: manage.py soc_api_sync --solo watchguard.",
+                    "Avvisi PSIRT di WatchGuard: interruttore «Leggi gli avvisi PSIRT di WatchGuard ogni mattina» in Impostazioni › "
+                    "«Firebox WatchGuard» (spento di default; serve l'accesso a psirt.watchguard.com). Alle 07:05 ogni avviso nuovo viene "
+                    "confrontato con il Fireware dei Firebox (Contatori IT) e con l'agente WatchGuard dei PC: alert solo se una versione "
+                    "installata è colpita (gravità dal CVSS: da 9 critica, da 7 alta, da 4 media), chiuso da solo dopo l'aggiornamento. "
+                    "Avvisi su EPDR o con la tabella delle versioni illeggibile restano «da verificare».",
+                    "Firebox (Contatori IT): firme GAV/IPS ferme da più di 3 giorni, LiveSecurity che scade entro 60 giorni (alta entro 30), "
+                    "tunnel IPsec scesi a zero per due controlli, CPU media 5 minuti sopra l'80% per 3 controlli, riavvio: un alert per "
+                    "condizione, chiuso quando rientra. Soglie in Impostazioni › «Firebox WatchGuard».",
                     "Impostazioni › «Panoramica»: tutte le pagine di configurazione divise per compito (dati, alert, avvisi, controllo), "
                     "ognuna con il suo stato, e in cima «Da sistemare» con le cose da fare.",
                     "Impostazioni › «Letture automatiche»: una scheda per ogni lettura (caselle, Defender, Entra, Secure Score, Intune, "
@@ -585,6 +609,14 @@ GUIDA = {
                     "Il raccoglitore è un servizio di Windows: deployment/scripts/install-registro-log-task.ps1 (stesso account del "
                     "qcluster). Conservazione per flusso (vedi sotto), seconda copia su cartella di rete o SharePoint. Alert nel SOC: sezione "
                     "«Registro accessi» di Avvisi e automatismi. ESXi/vCenter e iLO/iDRAC in «Server e virtualizzazione».",
+                    "Firewall WatchGuard Firebox: Fonti › «Aggiungi il firewall WatchGuard» (fonte syslog già compilata, IP del Firebox); "
+                    "nella Web UI del Firebox System › Logging › Syslog Server: IP del server del portale, porta 514, formato Syslog, "
+                    "spunte «The time stamp» e «The serial number of the device», categorie Alarm ed Event (Traffic solo se si vuole "
+                    "l'archivio del traffico, Diagnostic no), «Send a log message» nelle policy con IPS, antivirus, APT, DNSWatch e "
+                    "Botnet Detection. Il syslog di Fireware non è cifrato: solo sulla rete interna o di gestione. Le righe vanno nella "
+                    "sezione «Firewall e VPN»; alert «Firewall: …» per PC e giorno (minacce), tunnel VPN giù oltre 15 minuti, interfacce "
+                    "giù oltre 5, collegamenti, cluster e licenze (interruttori registro.alert.fw_* in Avvisi e automatismi); gli accessi "
+                    "Mobile VPN SSL entrano subito nello storico VPN, senza doppioni con il report CSV del giorno dopo.",
                     "Registro accessi come BusinessLog: fonte «Tutti i PC del dominio» (elenco da Active Directory, ogni PC "
                     "acceso letto ogni 10 minuti, pagina «PC» per stato ed esclusioni), «Cartelle sorvegliate» sul file server "
                     "(percorso | letture, scritture, eliminazioni), file copiati su chiavetta con «Controlla Archivio rimovibile». "

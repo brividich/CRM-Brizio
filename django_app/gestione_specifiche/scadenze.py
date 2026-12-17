@@ -99,7 +99,7 @@ def _notifica(users, *, oggetto: str, messaggio: str, url: str, tipo: str = "gen
                 send_hub_mail(
                     subject=oggetto, body_text=messaggio, recipients=[email],
                     title=oggetto, email_type="Scadenze",
-                    section_label="Gestione Specifiche",
+                    section_label="Gestione Specifiche", avviso_scadenza=True,
                     body_html_fragment=fragment, fail_silently=True,
                 )
             except Exception as exc:

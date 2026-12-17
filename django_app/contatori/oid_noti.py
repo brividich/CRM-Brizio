@@ -105,6 +105,13 @@ OID_NOTI = {
     "1.3.6.1.4.1.3097.6.3.78.0": ("CPU media 5 minuti", "%", "0.01", "PRIMO", ""),
     "1.3.6.1.4.1.3097.6.3.79.0": ("CPU media 15 minuti", "%", "0.01", "PRIMO", ""),
     "1.3.6.1.4.1.3097.6.3.80.0": ("Connessioni attive", "connessioni", "1", "PRIMO", ""),
+    "1.3.6.1.4.1.3097.6.3.4.0": ("CPU (deprecato, vale sempre 0)", "", "1", "PRIMO", ""),
+    # WATCHGUARD-INFO-SYSTEM-MIB, IPSEC-TUNNEL-MIB, CLUSTER (contatori.firebox legge questi nomi)
+    "1.3.6.1.4.1.3097.6.1.3.0": ("Firme antivirus (GAV)", "", "1", "PRIMO", ""),
+    "1.3.6.1.4.1.3097.6.1.4.0": ("Firme IPS", "", "1", "PRIMO", ""),
+    "1.3.6.1.4.1.3097.6.1.5.0": ("Scadenza LiveSecurity", "", "1", "PRIMO", ""),
+    "1.3.6.1.4.1.3097.6.5.1.1.0": ("Tunnel IPsec attivi", "tunnel", "1", "PRIMO", ""),
+    "1.3.6.1.4.1.3097.6.6.1.0": ("FireCluster attivo", "", "1", "PRIMO", "0=No, 1=Sì"),
     # HPE Aruba / ProCurve (ArubaOS-Switch)
     "1.3.6.1.4.1.11.2.14.11.5.1.9.6.1.0": ("CPU", "%", "1", "PRIMO", ""),
     "1.3.6.1.4.1.11.2.14.11.5.1.1.2.1.1.1.5": ("Memoria totale", "byte", "1", "SOMMA", ""),

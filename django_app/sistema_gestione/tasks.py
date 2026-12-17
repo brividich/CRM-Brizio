@@ -166,6 +166,7 @@ def run_scadenze_audit_esterni() -> dict:
             subject=f"Certificazioni e audit esterni: {len(righe)} scadenze",
             body_text="Scadenze delle certificazioni e degli audit esterni:\n" + "\n".join(righe),
             recipients=destinatari, title="Certificazioni e audit esterni", email_type="Sistema di gestione",
+            avviso_scadenza=True,
         )
     except Exception:
         logger.exception("Avviso scadenze audit esterni non inviato")

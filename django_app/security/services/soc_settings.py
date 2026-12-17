@@ -371,6 +371,30 @@ SECTIONS = [
             Option("registro.alert.usb_server", True, "Dispositivo USB collegato a un server o a un controller di dominio"),
             Option("registro.alert.interruzioni", True, "Raccolta interrotta o archivio non integro",
                    "Raccoglitore fermo, fonte senza messaggi, lettura non riuscita, eventi sovrascritti, verifica dell'archivio fallita."),
+            # Firewall WatchGuard Firebox via syslog (registro_log.firebox_soc)
+            Option("registro.alert.fw_minacce", True, "Firewall: minacce per PC (IPS, antivirus, APT, botnet, DNSWatch)",
+                   "Un alert per PC, tipo di minaccia e giorno, con il nome del PC da WatchGuard Endpoint Security o dal DHCP."),
+            Option("registro.alert.fw_minacce_soglia", 1, "Rilevamenti per PC in un giorno",
+                   "Quanti rilevamenti dello stesso tipo sullo stesso PC nello stesso giorno aprono l'alert.", "int",
+                   min_value=1, max_value=1000),
+            Option("registro.alert.fw_reputazione", False, "Firewall: anche i siti con cattiva reputazione",
+                   "Bloccati dal proxy (Reputation Enabled Defense): capitano navigando, di solito restano nel catalogo."),
+            Option("registro.alert.fw_tunnel", True, "Firewall: tunnel VPN tra sedi giù",
+                   "Si chiude da solo quando il Firebox scrive che il tunnel è tornato su."),
+            Option("registro.alert.fw_tunnel_minuti", 15, "Tunnel giù da almeno", "", "int", min_value=1, max_value=1440,
+                   unit="minuti"),
+            Option("registro.alert.fw_wan", True, "Firewall: interfacce scollegate e collegamenti internet con problemi",
+                   "Interfaccia giù oltre i minuti qui sotto (si chiude quando torna su); controllo del link e SD-WAN: un "
+                   "alert per collegamento al giorno, chiuso dopo 24 ore senza problemi."),
+            Option("registro.alert.fw_wan_minuti", 5, "Interfaccia giù da almeno", "", "int", min_value=1, max_value=1440,
+                   unit="minuti"),
+            Option("registro.alert.fw_cluster", True, "Firewall: cambio di ruolo o failover del cluster"),
+            Option("registro.alert.fw_licenze", True, "Firewall: licenze e certificati scaduti o in scadenza entro 30 giorni",
+                   "Un alert per licenza al mese."),
+            Option("registro.alert.fw_attacchi", False, "Firewall: attacchi di rete respinti (flood, scansioni, spoofing)",
+                   "Un alert al giorno oltre la soglia. Spento di serie: le scansioni da internet arrivano ogni giorno."),
+            Option("registro.alert.fw_attacchi_soglia", 100, "Attacchi respinti in un giorno", "", "int", min_value=1,
+                   max_value=100000),
         ],
     },
     {
@@ -561,6 +585,44 @@ SECTIONS = [
         ],
     },
     {
+        "code": "firebox",
+        "title": "Firebox WatchGuard (SNMP e avvisi PSIRT)",
+        "intro": "Controlli sui Firebox monitorati via SNMP in Contatori IT, a ogni interrogazione (ogni 5 minuti): un evento "
+                 "nella sorgente «Contatori IT · apparati di rete» solo quando una condizione si apre o rientra; il rientro "
+                 "chiude l'alert. Più gli avvisi di sicurezza del PSIRT WatchGuard confrontati con le versioni installate.",
+        "channels_optional": True,
+        "options": [
+            Option("firebox.eventi.attivo", True, "Controlla i Firebox a ogni interrogazione SNMP"),
+            Option("firebox.alert.attivo", True, "Apri un alert per ogni condizione",
+                   "Spento: restano eventi (KPI) senza alert."),
+            Option("firebox.firme.giorni", 3, "Firme GAV/IPS ferme da più di",
+                   "Giorni dall'ultimo aggiornamento delle firme antivirus (GAV) o IPS letto dal Firebox.",
+                   "int", min_value=1, max_value=60, unit="giorni"),
+            Option("firebox.livesecurity.giorni_avviso", 60, "LiveSecurity: avviso a",
+                   "Giorni alla scadenza dell'abbonamento LiveSecurity (feature key) per il primo avviso (attenzione).",
+                   "int", min_value=1, max_value=365, unit="giorni"),
+            Option("firebox.livesecurity.giorni_critico", 30, "LiveSecurity: avviso grave a",
+                   "Giorni alla scadenza per il secondo avviso, di gravità alta.", "int", min_value=1, max_value=365,
+                   unit="giorni"),
+            Option("firebox.tunnel.minimo", 0, "Tunnel IPsec minimi attesi",
+                   "Sotto questo numero per due interrogazioni di fila nasce l'avviso. 0 = solo quando scendono a zero "
+                   "dopo che nell'ultima settimana ce n'erano.", "int", min_value=0, max_value=500, unit="tunnel"),
+            Option("firebox.cpu.controlli", 3, "CPU alta per",
+                   "Interrogazioni di fila con la CPU media 5 minuti sopra la soglia «attenzione» della sonda (80% di "
+                   "default) prima dell'avviso. 0 = mai.", "int", min_value=0, max_value=24, unit="controlli"),
+            Option("firebox.riavvio.alert", True, "Alert quando il Firebox si riavvia",
+                   "Riconosciuto dall'uptime SNMP che riparte: vale anche per il riavvio del solo agente SNMP."),
+            Option("firebox.firmware_cambiato.alert", False, "Alert quando cambia la versione Fireware",
+                   "Spento: il cambio resta un evento informativo nel registro eventi."),
+            Option("psirt.watchguard.attivo", False, "Leggi gli avvisi PSIRT di WatchGuard ogni mattina",
+                   "Feed pubblico psirt.watchguard.com: ogni avviso nuovo viene confrontato con la versione Fireware dei "
+                   "Firebox e con la versione dell'agente WatchGuard dei PC. Serve l'accesso a Internet verso "
+                   "psirt.watchguard.com."),
+            Option("psirt.watchguard.alert", True, "Alert per gli avvisi PSIRT che colpiscono una versione installata",
+                   "Gravità dal CVSS dell'avviso; si chiude da solo quando nessuna versione installata è più colpita."),
+        ],
+    },
+    {
         "code": "portale",
         "title": "Eventi di sicurezza del portale",
         "intro": "Momenti del portale che il SOC deve vedere: accessi bloccati, PIN delle postazioni condivise bloccati, "
@@ -578,7 +640,8 @@ SECTIONS = [
         "intro": "Letture dall'API di WatchGuard Cloud, al posto degli export a mano. Servono le credenziali API (riquadro sotto). "
                  "Girano alle 06:10 e alle 13:10. Sola lettura: le patch si installano dalla console WatchGuard.",
         "channels_optional": True,
-        "active_any": True,
+        # La sezione è «accesa» se è accesa una lettura vera: le letture in più (accese di serie) non contano.
+        "active_any": ("watchguard.api.dispositivi", "watchguard.api.software", "watchguard.api.patch", "watchguard.api.eventi"),
         "options": [
             Option("watchguard.api.dispositivi", False, "Leggi i PC e lo stato della protezione",
                    "Agente, protezione, ultima connessione e MAC di ogni PC; anche i dispositivi trovati in rete senza agente."),
@@ -591,6 +654,44 @@ SECTIONS = [
                    "Legge dal Security Update Guide di Microsoft (api.msrc.microsoft.com, pubblico) quale KB sostituisce quale: "
                    "le patch mancanti già comprese in un aggiornamento più recente lo dicono. Serve «Leggi le patch mancanti» "
                    "e l'accesso a internet verso api.msrc.microsoft.com. I cumulativi di Windows si riconoscono anche senza, dal build."),
+            Option("watchguard.api.eventi", False, "Leggi i rilevamenti per PC (al posto della mail «Threats detected»)",
+                   "Ogni 30 minuti malware, PUP, exploit, phishing, URL malevoli, intrusioni, indicatori di attacco e attacchi di rete "
+                   "delle ultime 24 ore, PC per PC: un alert per tipo e PC. Connessioni e dispositivi bloccati restano conteggi. "
+                   "Finché la lettura riesce, la mail «Threats detected» non apre alert (niente doppioni)."),
+            Option("watchguard.api.hardware", True, "Leggi il seriale del BIOS dei PC",
+                   "Una volta a settimana per PC, insieme a «PC e protezione»: il seriale collega il PC all'asset anche se il nome è "
+                   "diverso, e non propone di registrare un PC che è già nel registro con quel seriale."),
+            Option("watchguard.api.rischio", True, "Leggi il rischio per PC",
+                   "Livello di rischio di WatchGuard (medio, alto, critico) per PC, insieme a «PC e protezione»: compare nella scheda "
+                   "del PC e toglie punti all'indice di postura."),
+            Option("watchguard.api.licenze", True, "Leggi le licenze",
+                   "Licenze usate, libere e scadenza, a ogni giro di WatchGuard."),
+            Option("watchguard.licenze.alert", True, "Avvisa quando le licenze stanno per scadere",
+                   "Un alert a 60 giorni (media), a 30 (alta) e alla scadenza (critica); si chiude da solo al rinnovo."),
+        ],
+    },
+    {
+        "code": "threatsync",
+        "title": "WatchGuard ThreatSync e report del Firebox (API)",
+        "intro": "Altre letture da WatchGuard Cloud con le stesse credenziali API. Sola lettura: gli incidenti si chiudono e le "
+                 "azioni si lanciano dalla console di WatchGuard Cloud, il SOC rilegge lo stato.",
+        "channels_optional": True,
+        "active_any": ("threatsync.api.attivo", "firebox.reports.attivo"),
+        "options": [
+            Option("threatsync.api.attivo", False, "Leggi gli incidenti ThreatSync",
+                   "Ogni 15 minuti gli incidenti ThreatSync (XDR): un alert per incidente, aggiornato quando cambia e chiuso quando "
+                   "l'incidente è chiuso su WatchGuard. Finché la lettura riesce, le mail di ThreatSync non aprono alert."),
+            Option("threatsync.giorni", 30, "Finestra di lettura", "Giorni di incidenti riletti a ogni giro.", "int",
+                   min_value=1, max_value=90),
+            Option("threatsync.ai_sintesi", False, "Leggi la sintesi AI di ThreatSync",
+                   "Riassunto e azioni consigliate scritti dall'AI di WatchGuard per gli incidenti aperti. WatchGuard la dà solo "
+                   "a un Access ID di lettura-scrittura: con uno di sola lettura la lettura lo dice e non si ferma."),
+            Option("firebox.reports.attivo", False, "Leggi i report del Firebox",
+                   "Ogni mattina le classifiche del giorno prima: attacchi, malware, siti botnet, malware avanzato (APT), Paesi e "
+                   "client bloccati. Serve un Firebox registrato in WatchGuard Cloud che manda lì i log."),
+            Option("firebox.reports.alert", True, "Alert per i PC che contattano botnet o malware",
+                   "Per le prime voci di botnet, malware e APT il SOC chiede quali client le hanno contattate e apre un alert per "
+                   "PC (botnet e APT alta, malware media). Vale solo con «Leggi i report del Firebox» acceso."),
         ],
     },
     {
@@ -857,6 +958,16 @@ def save(values, actor):
     return changed
 
 
+def _sezione_attiva(section) -> bool:
+    """``active_any``: True = basta un interruttore acceso; tupla = solo quelli elencati contano."""
+    quali = section.get("active_any")
+    if isinstance(quali, (tuple, list)):
+        return any(value(k) for k in quali)
+    if quali:
+        return any(value(o.key) for o in section["options"] if o.kind == "bool")
+    return value(next(o.key for o in section["options"] if o.kind == "bool"))
+
+
 def form_sections():
     """Sezioni con i valori correnti, pronte per il template."""
     out = []
@@ -867,7 +978,6 @@ def form_sections():
                 {"option": option, "name": option.key.replace(".", "__"), "value": value(option.key)}
                 for option in section["options"]
             ],
-            "active": (any(value(o.key) for o in section["options"] if o.kind == "bool") if section.get("active_any")
-                       else value(next(o.key for o in section["options"] if o.kind == "bool"))),
+            "active": _sezione_attiva(section),
         })
     return out

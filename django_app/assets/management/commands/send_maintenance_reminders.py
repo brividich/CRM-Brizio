@@ -519,6 +519,7 @@ class Command(BaseCommand):
                 subject, body, recipients,
                 email_type="Assets",
                 section_label="Reminder manutenzione",
+                avviso_scadenza=True,
                 body_html_fragment=fragment,
                 footer_note=footer,
                 fail_silently=False,

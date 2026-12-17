@@ -2203,7 +2203,10 @@ def _hub_kpi_cards(ctx: dict, request=None) -> list[dict]:
             logger.exception("Dashboard: KPI «dpi» non calcolato")
 
     # ── Scadenze asset: registro aziendale, solo per gli amministratori ──
-    if is_admin:
+    # (non a chi ha un ruolo «senza avvisi di scadenza»: core.permessi.avvisi_scadenze)
+    from core.permessi.avvisi_scadenze import utente_senza_avvisi
+
+    if is_admin and not utente_senza_avvisi(request):
         try:
             import datetime
 

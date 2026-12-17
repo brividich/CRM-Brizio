@@ -980,6 +980,8 @@ def interroga_dispositivo(dispositivo):
         soc.valuta(dispositivo)
         return rilevazione
 
+    # Valori della lettura precedente, per i controlli Firebox (cambio firmware, riavvio).
+    firmware_prima, uptime_prima = dispositivo.firmware, dispositivo.sys_uptime_seconds
     sys_name = _testo(valori.get(SYS_NAME))
     sys_description = _testo(valori.get(SYS_DESCR))
     sys_object_id = _testo(valori.get(SYS_OBJECT_ID))
@@ -1099,8 +1101,11 @@ def interroga_dispositivo(dispositivo):
             })
             continue
         if sonda.tipo_valore == SondaSNMP.TipoValore.TESTO:
+            from .firebox import data_ora_snmp
+
             esiti.append({
-                "sonda": sonda, "numero": None, "testo": _testo(grezzo),
+                # DateAndTime (es. scadenza LiveSecurity dei Firebox) arriva in binario: in chiaro come data.
+                "sonda": sonda, "numero": None, "testo": data_ora_snmp(grezzo) or _testo(grezzo),
                 "stato": StatoSNMP.OK, "errore": "",
             })
             continue
@@ -1186,6 +1191,9 @@ def interroga_dispositivo(dispositivo):
         *update_fields,
     ])
     soc.valuta(dispositivo)
+    from . import firebox
+
+    firebox.valuta(dispositivo, esiti, firmware_prima=firmware_prima, uptime_prima=uptime_prima)
     return rilevazione
 
 

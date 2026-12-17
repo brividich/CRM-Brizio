@@ -15,6 +15,12 @@ from security.services.dedup import make_hash
 
 _BATCH = 200
 
+# Storico in tempo reale dal syslog del Firebox (registro_log.firebox_soc): stessa tabella, sorgente propria.
+# Un accesso visto dal syslog e poi dal report CSV del giorno dopo resta una riga sola se utente, IP e ora
+# coincidono entro la tolleranza.
+SORGENTE_SYSLOG = "WatchGuard Firebox (syslog)"
+VPN_TOLLERANZA = timedelta(minutes=5)
+
 # Soglie dei segnali «Da controllare»: le stesse dei parser dove esistono.
 DENIED_BURST = 10          # rifiuti dallo stesso IP
 DENIED_THEN_OK = 5         # rifiuti seguiti da un accesso riuscito dallo stesso IP
@@ -128,9 +134,46 @@ def persist_vpn_accesses(source, report, payloads):
         known.update(
             SecurityVpnAccess.objects.filter(source=source, dedup_hash__in=keys[i:i + _BATCH]).values_list("dedup_hash", flat=True)
         )
-    new_rows = [row for digest, row in candidates.items() if digest not in known]
+    new_rows = _senza_doppioni_syslog(source, [row for digest, row in candidates.items() if digest not in known])
     SecurityVpnAccess.objects.bulk_create(new_rows, batch_size=_BATCH)
     return len(new_rows)
+
+
+def _utente_normale(nome):
+    return (nome or "").strip().split("\\")[-1].split("@")[0].lower()
+
+
+def _senza_doppioni_syslog(source, rows):
+    """Toglie le righe del report già arrivate in tempo reale dal syslog del Firebox (una riga syslog per riga CSV).
+
+    Se la riga del syslog non ha ancora la fine della sessione, la prende dal report.
+    """
+    from security.models import SecuritySource
+
+    syslog = SecuritySource.objects.filter(name=SORGENTE_SYSLOG).first()
+    datate = [r for r in rows if r.login_at is not None]
+    if syslog is None or syslog.pk == getattr(source, "pk", None) or not datate:
+        return rows
+    dal = min(r.login_at for r in datate) - VPN_TOLLERANZA
+    al = max(r.login_at for r in datate) + VPN_TOLLERANZA
+    liberi = list(SecurityVpnAccess.objects.filter(source=syslog, login_at__gte=dal, login_at__lte=al))
+    if not liberi:
+        return rows
+    tenute = []
+    for row in rows:
+        gemella = None
+        if row.login_at is not None:
+            gemella = next((s for s in liberi if s.action == row.action and s.source_ip == row.source_ip
+                            and _utente_normale(s.username) == _utente_normale(row.username)
+                            and abs(s.login_at - row.login_at) <= VPN_TOLLERANZA), None)
+        if gemella is None:
+            tenute.append(row)
+            continue
+        liberi.remove(gemella)
+        if gemella.logout_at is None and row.logout_at is not None:
+            gemella.logout_at, gemella.duration_seconds = row.logout_at, row.duration_seconds
+            gemella.save(update_fields=["logout_at", "duration_seconds"])
+    return tenute
 
 
 def vpn_day_stats(day, source_id=None):

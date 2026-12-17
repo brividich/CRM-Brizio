@@ -1,0 +1,78 @@
+{% extends "security/_base_soc.html" %}
+{# Dettaglio di un incidente ThreatSync (views_wg_cloud.threatsync_detail). Sola lettura. #}
+
+{% block title %}Incidente ThreatSync | Security Center AI{% endblock %}
+{% block page_marker %}Segnalazioni{% endblock %}
+{% block page_title %}{{ inc.tipo|default:"Incidente ThreatSync" }}{% endblock %}
+
+{% block soc_content %}
+<p class="sec-small"><a href="{% url 'security:threatsync' %}">‹ Incidenti ThreatSync</a></p>
+<section class="sec-panel">
+  <div class="sec-fact-grid">
+    <div class="sec-fact"><span>Gravità</span><strong><span class="sec-badge {% if inc.gravita == 'critical' %}critical{% elif inc.gravita == 'high' %}high{% elif inc.gravita == 'medium' %}medium{% else %}muted{% endif %}">{{ inc.gravita_label }}</span></strong></div>
+    <div class="sec-fact"><span>Punteggio</span><strong>{{ inc.punteggio|default:"—" }}</strong></div>
+    <div class="sec-fact"><span>Stato su WatchGuard</span><strong>{{ inc.stato_label }}</strong>{% if inc.aggiornato_da %} <small class="sec-muted">da {{ inc.aggiornato_da }}</small>{% endif %}</div>
+    <div class="sec-fact"><span>Rimediato</span><strong>{% if inc.rimediato %}sì{% elif inc.rimediato is False %}no{% else %}—{% endif %}</strong></div>
+    <div class="sec-fact"><span>Creato</span><strong>{{ inc.creato_il|date:"d/m/Y H:i"|default:"—" }}</strong></div>
+    <div class="sec-fact"><span>Ultimo aggiornamento</span><strong>{{ inc.aggiornato_il|date:"d/m/Y H:i"|default:"—" }}</strong></div>
+    <div class="sec-fact"><span>PC o IP</span><strong>{% if inc.host_display %}<a href="{% url 'security:pc_detail' %}?nome={{ inc.host_display|urlencode }}">{{ inc.host_display }}</a>{% else %}{{ inc.ip|default:"—" }}{% endif %}</strong></div>
+    <div class="sec-fact"><span>Alert del SOC</span><strong>{% if alert %}<a href="{% url 'security:alert_detail' alert.pk %}">#{{ alert.pk }} · {{ alert.get_status_display }}</a>{% else %}—{% endif %}</strong></div>
+  </div>
+  {% if inc.descrizione %}<p style="margin-top: 10px;">{{ inc.descrizione|linebreaksbr }}</p>{% endif %}
+  <p class="sec-small sec-muted">Categoria {{ inc.categoria|default:"—" }} · id <span class="sec-mono">{{ inc.incident_id }}</span> · letto il {{ inc.letto_il|date:"d/m/Y H:i" }} ·
+    <a href="{{ console_url }}" target="_blank" rel="noopener">Apri la console WatchGuard Cloud</a> (chiusura e azioni si fanno lì)</p>
+</section>
+
+{% if inc.ai_sintesi %}
+<section class="sec-panel" style="margin-top: 12px;">
+  <div class="sec-section-head"><h2>Sintesi AI di ThreatSync</h2><span class="sec-muted sec-small">scritta da WatchGuard{% if inc.ai_sintesi.generata_il %}, {{ inc.ai_sintesi.generata_il }}{% endif %}</span></div>
+  {% if inc.ai_sintesi.stato == "ready" %}
+    {% if inc.ai_sintesi.titolo %}<p><strong>{{ inc.ai_sintesi.titolo }}</strong></p>{% endif %}
+    {% if inc.ai_sintesi.descrizione %}<p>{{ inc.ai_sintesi.descrizione|linebreaksbr }}</p>{% endif %}
+    {% if inc.ai_sintesi.azioni %}<p><em>Azioni già fatte:</em> {{ inc.ai_sintesi.azioni }}</p>{% endif %}
+    {% if inc.ai_sintesi.consigli %}<ul>{% for c in inc.ai_sintesi.consigli %}<li>{% if c.azione %}<strong>{{ c.azione }}</strong>: {% endif %}{{ c.perche }}</li>{% endfor %}</ul>{% endif %}
+  {% else %}
+    <p class="sec-muted">Sintesi non disponibile ({{ inc.ai_sintesi.stato|default:"stato sconosciuto" }}{% if inc.ai_sintesi.motivo %}: {{ inc.ai_sintesi.motivo }}{% endif %}).</p>
+  {% endif %}
+</section>
+{% elif ai_attiva %}
+<section class="sec-panel" style="margin-top: 12px;"><p class="sec-muted">Sintesi AI di ThreatSync non ancora letta per questo incidente.</p></section>
+{% endif %}
+
+<section class="sec-panel" style="margin-top: 12px;">
+  <div class="sec-section-head"><h2>Entità coinvolte</h2></div>
+  <div class="sec-table-wrap">
+    <table class="sec-table">
+      <thead><tr><th>Tipo</th><th>Dettagli della minaccia</th><th>Azioni consigliate</th><th>Azione eseguita</th></tr></thead>
+      <tbody>
+      {% for e in inc.entita %}
+        <tr>
+          <td>{{ e.type|default:"—" }}</td>
+          <td>{% if e.threatDetails %}{% for k, v in e.threatDetails.items %}{% if v %}<small>{{ k }}: <span class="sec-mono">{{ v|truncatechars:80 }}</span></small><br>{% endif %}{% endfor %}{% else %}<span class="sec-muted">—</span>{% endif %}</td>
+          <td>{{ e.recommendedActions|join:", "|default:"—" }}</td>
+          <td>{% if e.actionPerformed %}{% for k, v in e.actionPerformed.items %}<small>{{ k }}: {{ v }}</small><br>{% endfor %}{% else %}<span class="sec-muted">—</span>{% endif %}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="4" class="sec-muted">Nessuna entità nei dati letti.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+{% if inc.azioni %}
+<section class="sec-panel" style="margin-top: 12px;">
+  <div class="sec-section-head"><h2>Azioni di WatchGuard</h2></div>
+  <div class="sec-table-wrap">
+    <table class="sec-table">
+      <thead><tr><th>Comando</th><th>Tipo</th><th>Stato</th><th>Creata</th></tr></thead>
+      <tbody>
+      {% for a in inc.azioni %}
+        <tr><td>{{ a.command|default:"—" }}</td><td>{{ a.type|default:"—" }}</td><td>{{ a.status|default:"—" }}</td><td class="sec-nowrap">{{ a.creationTime|default:"—" }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

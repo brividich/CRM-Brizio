@@ -155,7 +155,7 @@ class Command(BaseCommand):
                 to=destinatari,
             )
             msg.attach_alternative(wrapped_html, "text/html")
-            sent = invia_con_regole_flusso(msg)
+            sent = invia_con_regole_flusso(msg, avviso_scadenza=True)
             if sent:
                 self.stdout.write(
                     self.style.SUCCESS(f"Email inviata a {', '.join(destinatari)} — {totale} segnalazioni.")

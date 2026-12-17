@@ -1,0 +1,54 @@
+{% extends "security/_base_soc.html" %}
+{# Classifiche del Firebox dall'API Firebox Reports (services/firebox_reports_api.py, views_wg_cloud.firebox_report). #}
+
+{% block title %}Report del Firebox | Security Center AI{% endblock %}
+{% block page_marker %}Dispositivi{% endblock %}
+{% block page_title %}Report del Firebox{% endblock %}
+
+{% block soc_content %}
+{% if not attivo %}
+<section class="sec-panel sec-callout sec-callout-warning" style="margin-bottom: 12px;">
+  <strong>Lettura spenta.</strong>
+  {% if can_edit %}Accendi «Leggi i report del Firebox» in <a href="{% url 'security:soc_settings' %}#threatsync">Impostazioni › Avvisi e automatismi</a> (stesse credenziali API di WatchGuard).{% else %}Chiedi a chi configura il SOC di accendere la lettura dei report del Firebox.{% endif %}
+</section>
+{% endif %}
+<section class="sec-panel">
+  <form class="sec-filter-bar" method="get">
+    <label>Giorno <select name="giorno">{% for g in giorni_letti %}<option value="{{ g|date:'Y-m-d' }}"{% if g == giorno %} selected{% endif %}>{{ g|date:"D d/m/Y" }}</option>{% empty %}<option value="">nessun giorno letto</option>{% endfor %}</select></label>
+    <button class="sec-button-primary" type="submit">Mostra</button>
+  </form>
+  <p class="sec-muted sec-small">Dal Security Dashboard di WatchGuard Cloud: traffico <strong>bloccato</strong> dal Firebox, il giorno prima, prime 50 voci per classifica. Per le prime 5 voci di botnet, malware e APT il SOC chiede quali client le hanno contattate e li collega al PC (IP visto da WatchGuard, poi dal DHCP).
+  {% if ultima %}Ultima lettura {{ ultima.avviata_il|date:"d/m H:i" }} ({{ ultima.get_stato_display|lower }}).{% endif %} <a href="{% url 'security:letture' %}#lettura-firebox_reports">Giri ed «Esegui ora»</a></p>
+</section>
+
+{% if giorno %}
+<div class="sec-two-col" style="margin-top: 12px;">
+{% for v in viste %}
+  <section class="sec-panel" id="vista-{{ v.codice }}">
+    <div class="sec-section-head"><h2>{{ v.etichetta }}</h2><span class="sec-muted sec-small">{{ v.voci|length }} voci{% if andamento|length %} · 30 giorni: {% for k, n in andamento.items %}{% if k == v.codice %}{{ n|default:0 }} connessioni{% endif %}{% endfor %}{% endif %}</span></div>
+    {% if v.voci %}
+    <div class="sec-table-wrap">
+      <table class="sec-table">
+        <thead><tr><th>#</th><th>Voce</th><th>Connessioni</th>{% if v.risale %}<th>Client</th>{% endif %}</tr></thead>
+        <tbody>
+        {% for r in v.voci|slice:":20" %}
+          <tr>
+            <td>{{ r.posizione }}</td>
+            <td>{{ r.nome|truncatechars:70 }}{% if r.dettaglio %}<br><small class="sec-muted">{{ r.dettaglio|truncatechars:70 }}</small>{% endif %}</td>
+            <td>{{ r.connessioni|default:"—" }}</td>
+            {% if v.risale %}<td>{% for c in r.clienti %}{% if c.pc.host_display %}<a href="{% url 'security:pc_detail' %}?nome={{ c.pc.host_display|urlencode }}">{{ c.pc.host_display }}</a>{% else %}<span class="sec-mono">{{ c.riga.nome }}</span>{% endif %}{% if c.riga.connessioni %} <small class="sec-muted">({{ c.riga.connessioni }})</small>{% endif %}{% if not forloop.last %}, {% endif %}{% empty %}<span class="sec-muted">—</span>{% endfor %}</td>{% endif %}
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="sec-muted">Nessuna voce bloccata.</p>
+    {% endif %}
+  </section>
+{% endfor %}
+</div>
+{% else %}
+<section class="sec-panel" style="margin-top: 12px;"><p class="sec-muted">Nessun report del Firebox ancora letto.</p></section>
+{% endif %}
+{% endblock %}

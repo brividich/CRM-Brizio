@@ -411,7 +411,7 @@ class RaccoglitoreTests(_ConArchivio):
                          .context["pagina"].paginator.count, 2)
         self.assertEqual({s["codice"]: s["n"] for s in r.context["sezioni"]},
                          {"": 4, "accessi": 2, "falliti": 1, "share": 0, "amministratori": 0, "account": 1,
-                          "sistema": 0, "m365": 0, "apparati": 0})
+                          "sistema": 0, "firewall": 0, "m365": 0, "apparati": 0})
         vecchio = self.client.get(url, {"giorni": "1", "vista": "falliti"})  # link di prima
         self.assertEqual(vecchio.context["sezione"], "falliti")
         self.assertEqual(self.client.get(url, {"giorni": "1", "sezione": "syslog"}).context["sezione"], "apparati")

@@ -272,7 +272,9 @@ def chiudi_alert_rientrati(source) -> int:
             resolve_alert(alert, f"Nessun cambio dei criteri di audit da {AUDIT_ORE_QUIETE} ore su questo PC.",
                           evidence_event=alert.event, rule_code="registro_audit_quieto")
             chiusi += 1
-    return chiusi
+    from .firebox_soc import chiudi_rientrati
+
+    return chiusi + chiudi_rientrati(source)
 
 
 def invia_al_soc() -> dict:
@@ -301,6 +303,7 @@ def invia_al_soc() -> dict:
 
         senza_nomina = privilegiati_senza_nomina()
     audit: dict = {}
+    firewall: list = []
     for ev in nuovi:
         if ev.categoria in regole.CATEGORIE_RISERVATE:
             # Eventi sull'attività delle persone: al SOC va solo la chiavetta su un server, senza dettagli.
@@ -312,6 +315,9 @@ def invia_al_soc() -> dict:
                                    descrizione=ev.descrizione, privilegiato=ev.privilegiato,
                                    account_target=ev.account_target, ads=ads):
             continue  # silenziato dal Catalogo: nessun alert
+        if ev.categoria in regole.CATEGORIE_FIREWALL:
+            firewall.append(ev)  # firebox_soc: un alert per PC e giorno, tunnel, collegamenti, licenze
+            continue
         regola = ALERT_CATEGORIE.get(ev.categoria)
         da_mandare = bool(regola and soc_settings.value(regola[0]))
         if da_mandare and ev.categoria == "audit_modificato":
@@ -347,6 +353,9 @@ def invia_al_soc() -> dict:
                                       "cosa_fare": spiega["fare"], **extra,
                                   })
     creati += _audit_consolidato(source, audit, server)
+    from . import firebox_soc
+
+    creati += firebox_soc.invia(source, firewall) + firebox_soc.controlla_stati(source)
     if nuovi:
         EventoRegistro.objects.filter(pk__lte=nuovi[-1].pk, inviato_soc=False).update(inviato_soc=True)
     # Accessi falliti a raffica sullo stesso account (ultimi 15 minuti)
@@ -495,7 +504,10 @@ def esegui() -> dict:
     if not Impostazioni.corrente().attivo:
         return {"attivo": False}
     esito: dict = {"attivo": True}
-    for nome, passo in (("raccoglitore", controlla_raccoglitore), ("fonti", controlla_fonti), ("portale", _accoda_hub)):
+    from .firebox_soc import sincronizza_vpn
+
+    for nome, passo in (("raccoglitore", controlla_raccoglitore), ("fonti", controlla_fonti), ("portale", _accoda_hub),
+                        ("vpn_firebox", sincronizza_vpn)):
         try:
             esito[nome] = passo()
         except Exception as exc:  # noqa: BLE001 - i passi sono indipendenti

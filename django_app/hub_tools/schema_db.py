@@ -56,7 +56,7 @@ APP_INFO: dict[str, tuple[str, str, str]] = {
     "anomalie": ("Operations", "#eab308", "Anomalie per OP e seriali"),
     "gestione_carichi_macchina": ("Operations", "#0891b2", "Pianificazione carichi macchina"),
     "checklist_operativa": ("Operations", "#0d9488", "Checklist di chiusura aziendale; «Da fare il» per voce con promemoria, sollecito e ALLARME (checklist_operativa_checklistimpostazioni: soglie e destinatari dell allarme, riga unica)"),
-    "contatori": ("Operations", "#7c3aed", "Contatori IT: MFC e monitor SNMP; porte di firewall e switch descritte a mano per la topologia (contatori_portaapparato); sorveglianza degli asset critici con controlli incrociati, presa in carico, ticket della caduta, rapporto mensile e storico delle cadute (contatori_sorveglianzaasset, contatori_eventosorveglianza, contatori_impostazionisorveglianza, contatori_controllosnmp; collegamento a tickets_ticket e al flusso Teams di automazioni)"),
+    "contatori": ("Operations", "#7c3aed", "Contatori IT: MFC e monitor SNMP; porte di firewall e switch descritte a mano per la topologia (contatori_portaapparato); sorveglianza degli asset critici con controlli incrociati, presa in carico, ticket della caduta, rapporto mensile e storico delle cadute (contatori_sorveglianzaasset, contatori_eventosorveglianza, contatori_impostazionisorveglianza, contatori_controllosnmp; collegamento a tickets_ticket e al flusso Teams di automazioni); avvisi PSIRT WatchGuard confrontati con Fireware e agente (contatori_advisorywatchguard)"),
     "planimetria": ("Operations", "#a3a3a3", "Ponte verso le planimetrie di assets"),
     "diario_preposto": ("Sicurezza sul lavoro", "#ef4444", "Diario del preposto e ispezioni"),
     "rilevazione_incidenti": ("Sicurezza sul lavoro", "#f43f5e", "Incidenti, near miss, situazioni pericolose"),
@@ -78,7 +78,7 @@ APP_INFO: dict[str, tuple[str, str, str]] = {
                  "del rischio ISO 27001 8.8 in security_securityaccettazionerischio), incidenti, backup; ISO 27001: riesame "
                  "degli incidenti e azioni correttive (security_securityincidentreview, security_securitycorrectiveaction), catena di custodia "
                  "delle evidenze (security_securityevidencecustody), prove di ripristino dei backup (security_backuprestoretest), "
-                 "pacchetti mensili di evidenze (security_securitypacchettoiso, PDF nello storage privato); aggiornamenti KB installati letti da WatchGuard (security_watchguardaggiornamento) e fotografia notturna dell'indice di postura dei PC (security_posturagiorno); "
+                 "pacchetti mensili di evidenze (security_securitypacchettoiso, PDF nello storage privato); aggiornamenti KB installati letti da WatchGuard (security_watchguardaggiornamento), rilevamenti per PC e licenze dall'API WatchGuard (security_watchguardrilevamento, security_watchguardlicenza), incidenti ThreatSync (security_threatsyncincidente) e classifiche giornaliere del Firebox (security_fireboxreportriga) e fotografia notturna dell'indice di postura dei PC (security_posturagiorno); "
                  "account e UPN collegati ai ticket per le segnalazioni della scheda persona (security_soggettoticket) e singoli accessi a "
                  "Microsoft 365 letti da Graph signIns (security_accessom365: dati personali minimi, app, Paese, città, IP, esito, tenuti 30 giorni, "
                  "visibili solo con «Consultare il registro accessi»)"),
@@ -234,6 +234,13 @@ CONNESSIONI_ESTERNE: list[dict] = [
         "controllo": "SOC › Impostazioni › Letture automatiche › «Librerie Python del portale (OSV)»; Battito del SOC.",
     },
     {
+        "nome": "WatchGuard PSIRT (avvisi di sicurezza, feed RSS pubblico)",
+        "cosa": "Ogni mattina alle 07:05, se acceso, il SOC legge https://psirt.watchguard.com/feeds/rss.xml e la pagina di ogni avviso nuovo (prodotto, versioni colpite, CVSS, CVE). Non manda dati: solo GET pubbliche, testi trattati come non fidati.",
+        "chi": "Security Center (security.services.psirt_watchguard, schedule security_psirt_watchguard); avvisi salvati in contatori_advisorywatchguard e confrontati con il Fireware dei Firebox (Contatori IT) e con l'agente WatchGuard dei PC.",
+        "config": "Interruttori «Leggi gli avvisi PSIRT di WatchGuard ogni mattina» (spento di default) e «Alert per gli avvisi PSIRT…» in /soc/impostazioni/ › «Firebox WatchGuard»; accesso HTTPS in uscita verso psirt.watchguard.com (eventuale proxy da HTTPS_PROXY).",
+        "controllo": "SOC › Impostazioni › Letture automatiche › «Avvisi di sicurezza WatchGuard (PSIRT)»; Battito del SOC; scheda del Firebox in Contatori IT.",
+    },
+    {
         "nome": "Microsoft Security Update Guide (API CVRF)",
         "cosa": "Alle 06:10 e alle 13:10, nel giro WatchGuard, il SOC legge da https://api.msrc.microsoft.com/cvrf/v3.0 (pubblica, senza chiave) i documenti mensili dell'ultimo anno, solo se Microsoft li ha aggiornati e al massimo una volta al giorno: quale KB sostituisce quale. Non manda dati.",
         "chi": "Security Center → Patch e protezione («Compresa in KB…»), riquadro «Patch» della scheda asset, pannello CVE. Tabelle security_microsoftkbsostituzione e security_microsoftcvrfmese (security.services.patch_kb).",
@@ -288,7 +295,8 @@ CONNESSIONI_ESTERNE: list[dict] = [
         "cosa": "Il raccoglitore (manage.py registro_log, task RegistroLog_<ambiente>) legge il registro eventi dei server Windows "
                 "con wevtutil (RPC, sola lettura), come BusinessLog anche di tutti i PC del dominio (elenco da AD, tabella "
                 "Postazione), o gli eventi inoltrati (WEF), e riceve syslog in UDP/TCP 514 da ESXi, switch, "
-                "firewall, NAS, iLO/iDRAC (solo dagli IP scritti nelle fonti); legge anche il registro Application dei server SQL (se acceso sulla fonte), "
+                "firewall, NAS, iLO/iDRAC (solo dagli IP scritti nelle fonti; dal Firebox WatchGuard minacce, tunnel, collegamenti, "
+                "licenze e login Mobile VPN SSL, questi ultimi anche in security_securityvpnaccess); legge anche il registro Application dei server SQL (se acceso sulla fonte), "
                 "le righe di Microsoft 365 già lette dal SOC da Graph e le operazioni amministrative di core.AuditLog (fonte «NOVICROM HUB»). "
                 "Tutto in un archivio di file giornalieri per flusso (AAAA/MM/<flusso>/), sigillati con HMAC-SHA256 se c'è la chiave "
                 "(cartella privata o scelta nelle impostazioni), copiati su una cartella di rete e/o SharePoint. Ogni 6 ore legge gli "
@@ -335,10 +343,24 @@ CONNESSIONI_ESTERNE: list[dict] = [
     },
     {
         "nome": "WatchGuard Cloud (API Endpoint Security)",
-        "cosa": "Lettura dei PC con agente (protezione, ultima connessione, MAC), dei dispositivi in rete senza agente, del software installato e delle patch mancanti con l'esito dei task di installazione. Sola lettura.",
-        "chi": "Security Center → Dispositivi › Patch e protezione, Patch installate, Tempi delle patch; inventario software (fonte WatchGuard), pannello CVE, riga «Visto da» e riquadro «Patch» della scheda asset. Tabelle security_watchguarddispositivo, security_watchguardpatch, security_watchguardpatchgiorno (fotografia giornaliera delle patch mancanti), security_watchguardtask e security_watchguardtaskesito (storico dei task di installazione della console, pagina Installazioni da console).",
-        "config": "SOC › Impostazioni › «Credenziali API WatchGuard» (URL API della regione, ID account, Access ID, password, API Key da Managed Access; cifrate nel database) e interruttori «WatchGuard Endpoint Security (API)».",
-        "controllo": "«Prova la connessione» nelle Impostazioni o manage.py soc_api_sync --prova; esito del task watchguard_api_sync.",
+        "cosa": "Lettura dei PC con agente (protezione, ultima connessione, MAC, cifratura, seriale del BIOS, rischio), dei dispositivi in rete senza agente, delle licenze, del software installato, delle patch mancanti con l'esito dei task di installazione e, ogni 30 minuti, dei rilevamenti per PC delle ultime 24 ore (/securityevents). Sola lettura; gestisce il limite di 200.000 chiamate al giorno (429).",
+        "chi": "Security Center → Dispositivi › Patch e protezione, Patch installate, Tempi delle patch; inventario software (fonte WatchGuard), pannello CVE, riga «Visto da» e riquadro «Patch» della scheda asset; scheda PC › Protezione (rilevamenti, cifratura, rischio). Tabelle security_watchguarddispositivo, security_watchguardpatch, security_watchguardpatchgiorno (fotografia giornaliera delle patch mancanti), security_watchguardtask e security_watchguardtaskesito (storico dei task di installazione della console, pagina Installazioni da console), security_watchguardrilevamento (rilevamenti per PC, uno per evento) e security_watchguardlicenza (licenze con scadenza).",
+        "config": "SOC › Impostazioni › «Credenziali API WatchGuard» (URL API della regione, ID account, Access ID, password, API Key da Managed Access; cifrate nel database) e interruttori «WatchGuard Endpoint Security (API)» (rilevamenti spenti di serie; seriale del BIOS, rischio e licenze accesi ma girano solo con un'altra lettura WatchGuard accesa).",
+        "controllo": "«Prova la connessione» nelle Impostazioni o manage.py soc_api_sync --prova; esito dei task watchguard_api_sync e watchguard_eventi_sync in Letture automatiche.",
+    },
+    {
+        "nome": "WatchGuard Cloud (API ThreatSync Management)",
+        "cosa": "Lettura degli incidenti ThreatSync (XDR) ogni 15 minuti, con dettaglio e, se acceso, la sintesi AI di WatchGuard. Sola lettura: nessun cambio di stato né azione verso WatchGuard.",
+        "chi": "Security Center → Segnalazioni › ThreatSync; un alert per incidente, chiuso quando l'incidente è chiuso su WatchGuard. Tabella security_threatsyncincidente.",
+        "config": "Stesse credenziali API di WatchGuard; interruttori «Leggi gli incidenti ThreatSync» e «Leggi la sintesi AI di ThreatSync» in SOC › Impostazioni › «WatchGuard ThreatSync e report del Firebox (API)» (spenti di serie).",
+        "controllo": "manage.py soc_api_sync --solo threatsync --prova; esito del task threatsync_sync in Letture automatiche.",
+    },
+    {
+        "nome": "WatchGuard Cloud (API Firebox Reports)",
+        "cosa": "Ogni mattina le classifiche del Security Dashboard del Firebox del giorno prima (attacchi, malware, botnet, APT, Paesi, client bloccati) e i client delle prime voci di botnet/malware. Sola lettura.",
+        "chi": "Security Center → Dispositivi › Rete e VPN › Report del Firebox; alert per PC che contattano botnet o malware. Tabella security_fireboxreportriga.",
+        "config": "Stesse credenziali API di WatchGuard; interruttori «Leggi i report del Firebox» (spento) e «Alert per i PC che contattano botnet o malware» in SOC › Impostazioni.",
+        "controllo": "manage.py soc_api_sync --solo firebox_reports --prova; esito del task firebox_reports_sync in Letture automatiche.",
     },
     {
         "nome": "Posta in uscita (SMTP)",

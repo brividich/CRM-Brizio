@@ -1008,6 +1008,36 @@ SCHEDULES: list[dict] = [
         "kwargs": {"q_options": {"timeout": 600}},
     },
     {
+        # SOC — WatchGuard Cloud (API): rilevamenti per PC delle ultime 24 ore (/securityevents), al posto della
+        # mail «Threats detected». Gira solo con «Leggi i rilevamenti per PC» acceso in /soc/impostazioni/.
+        "name": "watchguard_eventi_sync",
+        "func": "security.tasks.run_watchguard_eventi_task",
+        "schedule_type": "C",       # Schedule.CRON
+        "cron": "*/30 * * * *",     # ogni 30 minuti
+        "repeats": -1,
+        "kwargs": {"q_options": {"timeout": 300}},
+    },
+    {
+        # SOC — WatchGuard ThreatSync (API, sola lettura): incidenti XDR ogni 15 minuti. Interruttore
+        # «Leggi gli incidenti ThreatSync» in /soc/impostazioni/ (spento di serie: il giro esce subito).
+        "name": "threatsync_sync",
+        "func": "security.tasks.run_threatsync_task",
+        "schedule_type": "C",       # Schedule.CRON
+        "cron": "*/15 * * * *",
+        "repeats": -1,
+        "kwargs": {"q_options": {"timeout": 300}},
+    },
+    {
+        # SOC — WatchGuard Firebox Reports (API, sola lettura): classifiche del giorno prima ogni mattina.
+        # Interruttore «Leggi i report del Firebox» (spento di serie).
+        "name": "firebox_reports_sync",
+        "func": "security.tasks.run_firebox_reports_task",
+        "schedule_type": "C",       # Schedule.CRON
+        "cron": "20 7 * * *",
+        "repeats": -1,
+        "kwargs": {"q_options": {"timeout": 600}},
+    },
+    {
         # SOC — WatchGuard Cloud (API): solo i task di installazione patch, ogni ora in orario di lavoro,
         # così l'esito di un'installazione lanciata dalla console arriva in giornata. Interruttore «Patch».
         "name": "watchguard_task_sync",
@@ -1037,6 +1067,16 @@ SCHEDULES: list[dict] = [
         "func": "security.tasks.dipendenze_portale_task",
         "schedule_type": "C",       # Schedule.CRON
         "cron": "50 6 * * *",       # ogni mattina alle 06:50
+        "repeats": -1,
+        "kwargs": {"q_options": {"timeout": 600}},
+    },
+    {
+        # SOC — avvisi PSIRT WatchGuard (feed RSS pubblico) contro Fireware dei Firebox e agente dei PC.
+        # Interruttore «psirt.watchguard.attivo» spento di default: spento il giro non fa nulla e non si registra.
+        "name": "security_psirt_watchguard",
+        "func": "security.tasks.psirt_watchguard_task",
+        "schedule_type": "C",       # Schedule.CRON
+        "cron": "5 7 * * *",        # ogni mattina alle 07:05
         "repeats": -1,
         "kwargs": {"q_options": {"timeout": 600}},
     },

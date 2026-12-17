@@ -568,6 +568,11 @@ def _mie_scadenze(request: HttpRequest) -> list[dict]:
     user_id = getattr(request.user, "id", None)
     if not user_id:
         return []
+    from core.permessi.avvisi_scadenze import utente_senza_avvisi
+
+    # Ruolo del portale «senza avvisi di scadenza» (es. Direzione): le vede nello Scadenzario, qui no.
+    if utente_senza_avvisi(request):
+        return []
     chiave = f"scadenzario:mie:v3:{user_id}"
     salvate = cache.get(chiave)
     if salvate is not None:

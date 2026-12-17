@@ -220,6 +220,7 @@ class Command(BaseCommand):
             subject, body, recipients,
             email_type="Anagrafica HR",
             section_label="Reminder visite mediche",
+            avviso_scadenza=True,
             body_html_fragment=fragment,
             footer_note=footer,
             fail_silently=False,

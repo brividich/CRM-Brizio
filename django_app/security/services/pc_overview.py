@@ -174,6 +174,7 @@ def pc_scheda(name, days=90):
         "alert": postura.alert_per_pc(key).get(key, (0, 0)) if key else (0, 0),
         "cve": (data["cve_uniche"], data["cve_gravi"]),
         "wg": postura.stato_wg(wg, now),
+        "wg_rischio": postura.rischio_wg(wg),
         "intune": intune.problemi_label if intune else [],
         "sistema": sistema,
         "patch": (patch_critiche, len(patch)),
@@ -198,6 +199,7 @@ def pc_scheda(name, days=90):
         **_timeline_giorni(_timeline(data, patch_errori, wg)),
         "wg": wg,
         "wg_vecchio": wg_vecchio,
+        "wg_rilevamenti": _rilevamenti_wg(key),
         "patch": patch[:PATCH_IN_SCHEDA],
         "patch_count": len(patch),
         "patch_critiche": patch_critiche,
@@ -211,11 +213,19 @@ def pc_scheda(name, days=90):
         "produttore": produttore,
         "modello": modello,
         "produttore_modello": " ".join(x for x in (produttore, modello) if x),
-        "seriale": (intune.seriale if intune else "") or (getattr(asset, "serial_number", "") or ""),
+        "seriale": (intune.seriale if intune else "") or (getattr(asset, "serial_number", "") or "")
+                   or (wg.seriale_bios if wg else ""),
         "sistema_nome": (intune.sistema if intune else "") or (wg.sistema if wg else ""),
         "segnalazioni": segnalazioni,
         "vpn_utente": _ultima_vpn(intune.utente_upn if intune else ""),
     }
+
+
+def _rilevamenti_wg(key):
+    """Rilevamenti dell'API WatchGuard sul PC negli ultimi 30 giorni (``watchguard_eventi.per_pc``)."""
+    from security.services import watchguard_eventi
+
+    return watchguard_eventi.per_pc(key)
 
 
 def _host_registro(name):

@@ -264,8 +264,10 @@ def svuota_utente(canali) -> int:
 
 
 def sincronizza_tutti(*, oggi: date | None = None) -> dict:
-    """Schedule ``scadenze_outlook_sync``: allinea chi ha scelto il calendario, svuota chi l'ha spento."""
+    """Schedule ``scadenze_outlook_sync``: allinea chi ha scelto il calendario, svuota chi l'ha spento
+    o ha un ruolo «senza avvisi di scadenza»."""
     from core import m365_graph
+    from core.permessi.avvisi_scadenze import utente_senza_avvisi
     from core.models import NotificaCanali, ScadenzaOutlook
 
     import time
@@ -282,7 +284,7 @@ def sincronizza_tutti(*, oggi: date | None = None) -> dict:
         if time.monotonic() > scadenza:
             esito["interrotto"] = "tempo del giro finito: le altre persone al prossimo giro"
             break
-        if not canali.outlook_scadenze:
+        if not canali.outlook_scadenze or utente_senza_avvisi(canali.user):
             if canali.user_id in con_righe:
                 try:
                     svuota_utente(canali)

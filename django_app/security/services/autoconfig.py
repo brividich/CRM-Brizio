@@ -81,10 +81,11 @@ SOURCES = [
 ALERT_RULES = [
     ("defender_critical_cve_cvss_gte_9", "Defender critical CVE CVSS >= 9", "microsoft_defender", "cvss", "gte", "9", "critical", True),
     ("defender_critical_cve_exposed_devices_gt_0", "Defender exposed devices > 0", "microsoft_defender", "exposed_devices", "gt", "0", "critical", True),
-    ("watchguard_vpn_denied_gt_0", "WatchGuard VPN denied > 0", "watchguard", "vpn_denied_count", "gt", "0", "warning", False),
-    ("watchguard_vpn_new_ip_detected", "WatchGuard VPN new IP detected", "watchguard", "new_ip_detected", "eq", "true", "warning", False),
-    ("watchguard_botnet_detected_gt_baseline", "WatchGuard botnet above baseline", "watchguard", "botnet_detected_count", "baseline_deviation", "1", "high", False),
-    ("watchguard_sdwan_loss_gt_threshold", "WatchGuard SD-WAN loss threshold", "watchguard", "packet_loss_percent", "gt", "5", "warning", False),
+    # Metriche WatchGuard allineate il 17/12/2026 a quelle che i parser producono davvero (migrazione 0064);
+    # «VPN new IP detected» tolta: nessun parser la calcola (i nuovi IP VPN li vede lo storico VPN).
+    ("watchguard_vpn_denied_gt_0", "WatchGuard VPN denied > 0", "watchguard", "watchguard_sslvpn_denied_count", "gt", "0", "warning", False),
+    ("watchguard_botnet_detected_gt_baseline", "WatchGuard botnet above baseline", "watchguard", "watchguard_botnet_detected_count", "baseline_deviation", "1", "high", False),
+    ("watchguard_sdwan_loss_gt_threshold", "WatchGuard SD-WAN loss threshold", "watchguard", "watchguard_sdwan_loss_avg", "gt", "5", "warning", False),
     ("backup_failed_gt_0", "Backup failed > 0", "synology_backup", "backup_failed_count", "gt", "0", "warning", True),
     ("backup_missing_expected_job", "Backup missing expected job", "synology_backup", "missing_jobs", "gt", "0", "warning", True),
     ("backup_duration_anomaly", "Backup duration anomaly", "synology_backup", "duration_minutes", "gt", "0", "warning", False),
