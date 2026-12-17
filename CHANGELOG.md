@@ -9,6 +9,10 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Fixed
+- `anagrafica/templates/anagrafica/pages/dipendente_retribuzioni.html`: nello storico retributivo del dipendente le colonne che non entravano nello schermo (es. «Cottimo») finivano piegate nel dettaglio ▸ della riga («+10» accanto a «Data retribuzione»); la tabella pivot ora ha `data-fm-autofit="0" data-fm-fold="0"` e scorre di lato con tutte le colonne, come l'export.
+- `anagrafica/views/anzianita.py`, `anzianita_servizio.html`, `services/anzianita_pdf.py`, `exports_hr.py`: nelle colonne 15°/20° anno le celle di operai e dirigenti mostrano «non previsto» (n.p. nel PDF) invece di «—», con spiegazione al passaggio; «—» resta solo se manca la data di prima assunzione. Guida in `core/guide_moduli/contenuti/anagrafica.py`.
+
 ### SOC: report del Firebox, formato delle date accettato da WatchGuard (17/12/2026)
 - `security/services/firebox_reports_api.py`: `startDate`/`endDate` in `AAAA-MM-GGTHH:MM:SS` (UTC, senza «Z»): con la «Z» l'API rispondeva 400 «not valid date format» (provato in prod 17/12, l'unico formato accettato).
 - `security/services/watchguard_api.py`: gli errori 4xx riportano il motivo dato da WatchGuard (`message`).

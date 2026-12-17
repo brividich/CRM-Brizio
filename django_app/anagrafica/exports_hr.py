@@ -628,7 +628,7 @@ def _anzianita_rows(request: HttpRequest, scope: str) -> list[dict]:
             "cessazione": r["cessato"].strftime("%d/%m/%Y") if r["cessato"] else "",
         }
         for c in r["celle"]:
-            riga[c["traguardo"].chiave] = c["anno"] or ""
+            riga[c["traguardo"].chiave] = c["anno"] or ("non previsto" if c["stato"] == "non_previsto" else "")
         rows.append(riga)
     return rows
 

@@ -97,6 +97,10 @@ def anzianita_righe(filtri: dict) -> list[dict]:
             stato = ""
             if y is not None:
                 stato = "anno" if y == anno else ("passato" if y < anno else "futuro")
+            elif not anz.data_inizio:
+                stato = "senza_data"
+            else:
+                stato = "non_previsto"
             celle.append({"traguardo": t, "anno": y, "stato": stato})
         nell_anno = [c for c in celle if c["stato"] == "anno"]
         if filtri["solo_anno"] and not nell_anno:
