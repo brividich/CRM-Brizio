@@ -74,11 +74,11 @@ class _Base(TestCase):
 
 class ProgressoTests(_Base):
     def test_titolo_e_timeline_seguono_i_pc_che_escono(self):
-        self.assertIn("2 PC con versione vulnerabile", self.alert.title)
+        self.assertIn("2 PC da aggiornare", self.alert.title)
         self._aggiorna("pc-ch-01")
         cve_impact.recompute(self.record)
         self.alert.refresh_from_db()
-        self.assertIn("1 PC su 2 ancora con versione vulnerabile", self.alert.title)
+        self.assertIn("1 PC su 2 ancora da aggiornare", self.alert.title)
         self.assertIn(self.alert.status, auto_resolution.ACTIVE_ALERT_STATUSES)
         log = SecurityAlertActionLog.objects.get(alert=self.alert, action=cve_chiusura.AZIONE_PC_RISOLTO)
         self.assertEqual((log.details["host"], log.details["versione_prima"], log.details["versione_dopo"]), ("pc-ch-01", "1.0", "2.1"))

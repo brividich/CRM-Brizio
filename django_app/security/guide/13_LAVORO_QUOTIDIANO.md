@@ -22,7 +22,7 @@ La scheda **Configurazione** di Impostazioni (la vecchia Panoramica delle impost
 
 ## Da dove partire
 
-1. Apri **Situazione › Panoramica**. In alto c'è il verdetto della giornata con il numero delle segnalazioni aperte (le urgenti sono nella barra di stato), sotto l'elenco **Da guardare adesso**, ordinato dal più grave: notifiche NIS2/GDPR in scadenza, alert critici, PC con backup ko, computer senza protezione, CVE gravi sui nostri PC, sorgenti che non mandano più report. Ogni voce porta al dettaglio. A destra la sintesi dell'AI e le **Fonti dati**, con l'ora dell'ultimo report di ogni casella.
+1. Apri **Situazione › Panoramica**. In alto c'è il verdetto della giornata con il numero delle segnalazioni aperte (le urgenti sono nella barra di stato), sotto le prime righe di **Cosa fare oggi** (vedi sotto), dalla più urgente, ognuna con il pulsante che porta dove si fa. A destra la sintesi dell'AI e le **Fonti dati**, con l'ora dell'ultimo report di ogni casella.
 2. Se ti serve un riassunto, in **Sintesi del giorno** premi **Chiedi all'AI**: l'AI aziendale riassume in poche frasi cosa è più urgente e da dove partire. Nessun dato esce dall'azienda.
 3. Apri **Segnalazioni › Da gestire**: tutti gli incidenti, i ticket e gli alert ancora aperti, per tutto il team, dal più urgente. Non c'è un elenco «per persona»: chi è libero prende la voce in cima; il chip **Senza responsabile** mostra quelle che nessuno segue.
 4. Guarda **Postura dei PC**: un riquadro per PC con il suo **indice di postura** (0-100, la stessa regola e lo stesso numero della scheda del dispositivo), dal peggiore. In alto l'indice medio e i filtri **A rischio** (sotto 50), **Da migliorare** (50-79), **Postura buona** (80 e oltre), più la ricerca per nome. Passando sopra a un riquadro si vede il motivo principale; un clic apre la scheda del PC. Accanto al numero una freccia dice di quanto è cambiato in 7 giorni (▼ rossa se peggiora, ▲ verde se migliora). Il calcolo resta in memoria 10 minuti: **Ricalcola** lo rifà subito.
@@ -117,9 +117,19 @@ Una volta l'ora il SOC fa la riverifica da solo sugli alert delle mail di Defend
 
 Falso allarme, Normale, Doppione, PC spento, Rischio accettato e Silenzia contano per la **soppressione appresa**: dopo tre volte lo stesso alert non viene più aperto. Vedi il capitolo [Automatismi e vulnerabilità](/soc/docs/12-automatismi-e-vulnerabilita/#soppressione-appresa). Le differenze tra gli stati sono spiegate in [Ciclo di vita degli alert](/soc/docs/07-alert-lifecycle/).
 
-## Da fare a mano
+## Cosa fare oggi
 
-Nella **Situazione**, sopra la Sintesi del giorno, il riquadro **Da fare a mano** elenca le cose che il portale non può sistemare da solo, ognuna con il pulsante che porta dove si sistema: letture automatiche che non riescono (con il «cosa fare» quando la causa è nota, es. password dell'account di servizio cambiata), letture che leggono molto meno del solito, account usati dal portale con la password in scadenza o scaduta, job di backup fermi, server senza backup o con il backup fermo, chiave NVD mancante. In rosso le più gravi. Non c'è niente da spuntare: una voce sparisce quando il problema non c'è più (il riquadro si ricalcola ogni 5 minuti); se è vuoto, il riquadro non compare.
+**Situazione › Cosa fare oggi** (`/soc/oggi/`) mette in un solo elenco quello che prima stava in cinque posti (Da guardare adesso, Da fare a mano, Proposte AI, Da correggere, Backup). Una riga per **problema reale**, non per alert, con:
+
+- **urgenza**: *Subito* (backup fermi o falliti, vulnerabilità già usate dagli attaccanti o oltre il termine di correzione, alert critici, notifiche di legge), *In settimana*, *Quando puoi*;
+- il **titolo** che dice il gesto: «Aggiorna Teamviewer su NBSGENTILE», «Fai ripartire il backup di 6 server», «Decidi: accesso insolito a Microsoft 365 su …»;
+- **Perché**: il rischio in una frase; **Cosa fare**: i passi; **Dove**: i PC o i server;
+- **chiude N alert**: quanti alert si chiudono da soli quando il problema è risolto;
+- il pulsante che porta dove si fa (piano aggiornamenti, Backup › Server, la decisione in Proposte AI…).
+
+Da dove arriva ogni riga, una volta sola: notifiche NIS2/GDPR in scadenza; backup (server fermi o falliti, server senza backup, job fermi, report attesi non arrivati, PC con backup ko); un programma del **piano aggiornamenti** per riga (i primi 12, poi «gli altri N programmi»); gli alert ancora **da decidere** che il piano non chiude, uno per gruppo, con la proposta dell'AI se c'è; le vulnerabilità di Defender che il portale non può verificare (senza programma né dati NVD), in una riga sola; le cose che solo una persona può sistemare (letture che non riescono o leggono poco, password degli account del portale in scadenza, chiave NVD mancante); gli altri punti della Situazione (protezione dei PC, licenze, firewall). Non c'è niente da spuntare: una voce sparisce quando il problema non c'è più. Calcolo ogni 5 minuti; «Ricalcola» lo rifà subito.
+
+Le prime 6 righe sono anche nella **Panoramica**, al posto di «Da guardare adesso» e «Da fare a mano».
 
 ## Piano aggiornamenti
 

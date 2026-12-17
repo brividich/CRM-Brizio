@@ -25,34 +25,10 @@
 
 <section class="ov-main">
   <div class="sec-panel" id="ov-attention" data-autorefresh="120">
-    <div class="sec-section-head"><h2>Da guardare adesso</h2><span class="sec-muted sec-small">{{ items|length }} punt{{ items|length|pluralize:"o,i" }} · dal più grave</span></div>
-    {% if items %}
-      <ul class="ov-list">
-        {% for item in items %}
-          <li class="lvl-{{ item.level }}">
-            <span class="ov-level">{{ item.level_label }}</span>
-            <span class="ov-area">{{ item.area }}</span>
-            <span class="ov-text">{% if item.url %}<a href="{{ item.url }}">{{ item.title }}</a>{% else %}{{ item.title }}{% endif %}{% if item.detail %}<small>{{ item.detail }}</small>{% endif %}</span>
-          </li>
-        {% endfor %}
-      </ul>
-    {% else %}
-      <p class="proc-ok">Niente da gestire: backup, protezione dei computer, accessi, licenze e firewall sono in regola.</p>
-    {% endif %}
+    <div class="sec-section-head"><h2>Cosa fare oggi</h2><a class="sec-small" href="{% url 'security:cosa_fare_oggi' %}">{% if oggi.cose|length > 6 %}Tutte le {{ oggi.cose|length }} &#8594;{% else %}Apri &#8594;{% endif %}</a></div>
+    {% include "security/partials/cosa_fare_lista.html" with cose=oggi.cose limite=6 %}
   </div>
   <div class="ov-side">
-    {% if da_fare %}
-    <div class="sec-panel ov-dafare" id="ov-da-fare">
-      <div class="sec-section-head"><h2>Da fare a mano</h2><span class="sec-badge">{{ da_fare|length }}</span></div>
-      <p class="sec-muted sec-small" style="margin-top:0">Cose che il portale non può sistemare da solo. Ogni voce sparisce quando il problema non c'è più.</p>
-      <ul class="ov-dafare-list">
-        {% for v in da_fare|slice:":8" %}
-          <li class="lvl-{{ v.livello }}"><strong>{{ v.titolo }}</strong><small>{{ v.cosa }}</small><a class="sec-button" href="{{ v.url }}">{{ v.etichetta }} &#8594;</a></li>
-        {% endfor %}
-      </ul>
-      {% if da_fare|length > 8 %}<p class="sec-muted sec-small">e altre {{ da_fare|length|add:-8 }}.</p>{% endif %}
-    </div>
-    {% endif %}
     <div class="sec-panel ai-panel" id="ov-brief">
       <div class="sec-section-head">
         <h2>Sintesi del giorno</h2>

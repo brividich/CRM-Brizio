@@ -125,7 +125,7 @@ class OverviewTests(_Base):
     def test_dashboard_and_brief(self):
         self._alert()
         response = self.client.get(reverse("security:dashboard"))
-        self.assertContains(response, "Da guardare adesso")
+        self.assertContains(response, "Cosa fare oggi")
         self.assertContains(response, "Accessi negati ripetuti")
         with mock.patch(CHAT, return_value=SimpleNamespace(content="Oggi: un alert sugli accessi.")) as chat:
             brief = self.client.post(reverse("security:overview_brief"), HTTP_HX_REQUEST="true")

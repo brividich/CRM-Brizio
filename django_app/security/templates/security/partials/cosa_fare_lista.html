@@ -1,0 +1,19 @@
+{# Una riga per problema: cosa fare, perché, dove, cosa si chiude. «limite» taglia l'elenco (Situazione). #}
+<ol class="cf-lista">
+{% for c in cose %}{% if not limite or forloop.counter <= limite %}
+  <li class="cf-cosa cf-{{ c.urgenza }}">
+    <div class="cf-testa">
+      <span class="cf-urgenza">{{ c.urgenza_label }}</span>
+      <span class="cf-area">{{ c.area }}</span>
+      {% if c.chiude %}<span class="cf-chiude" title="Alert che si chiudono quando il problema è risolto">chiude {{ c.chiude }} alert</span>{% endif %}
+    </div>
+    <p class="cf-titolo">{{ c.titolo }}</p>
+    {% if c.perche %}<p class="cf-riga"><span>Perché</span>{{ c.perche }}</p>{% endif %}
+    {% if c.come %}<p class="cf-riga"><span>Cosa fare</span>{{ c.come }}</p>{% endif %}
+    {% if c.dove %}<p class="cf-riga cf-dove"><span>Dove</span>{{ c.dove|join:", " }}{% if c.dove_altri %} e altri {{ c.dove_altri }}{% endif %}</p>{% endif %}
+    {% if c.url %}<a class="sec-button{% if c.urgenza == 'subito' %} sec-button-primary{% endif %} cf-vai" href="{{ c.url }}">{{ c.pulsante }} &#8594;</a>{% endif %}
+  </li>
+{% endif %}{% empty %}
+  <li class="cf-vuoto">Niente da gestire: backup, aggiornamenti, alert e letture sono a posto.</li>
+{% endfor %}
+</ol>

@@ -33,7 +33,7 @@ Una riga per job di backup. Un clic su una riga apre il **pannello laterale** de
 
 Nei report c'è il nome della VM, non sempre quello del server: l'abbinamento automatico prova il nome uguale, il nome tra parentesi delle repliche (es. «_15_10.0.0.10 (novisrv2018)») e poi un nome che contiene l'altro, di almeno 5 lettere (es. MATRIX → SRVMATRIX, segnato «simile»: controllalo). Con il permesso di configurazione del SOC, **Correggi** sulla riga: «È nel backup come…» sceglie la macchina giusta dall'elenco, «Non serve backup perché…» toglie il server dal conteggio con il motivo (resta scritto), «Torna automatico» annulla la scelta. Le scelte finiscono nel registro delle modifiche alla configurazione. In fondo, chiuso, l'elenco delle macchine dei backup non abbinate a nessun server.
 
-I server senza backup o con il backup fermo compaiono anche in cima a **Da controllare** della Panoramica e nel riquadro **Da fare a mano** della Situazione.
+I server senza backup o con il backup fermo compaiono anche in cima a **Da controllare** della Panoramica e in **Cosa fare oggi** della Situazione.
 
 Fino al 16/12/2026 la tabella delle macchine delle mail di Veeam non veniva letta (colonne allineate con spazi invece che con tabulazioni): i server Veeam non comparivano in «Per PC e server». La correzione rilegge anche i report già arrivati (migrazione del deploy).
 

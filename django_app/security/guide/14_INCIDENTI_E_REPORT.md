@@ -38,7 +38,7 @@ Le scadenze partono dalla **data di rilevazione**. Se correggi la data, le scade
 
 Ogni scadenza ha uno stato: **da inviare**, **in scadenza** (entro 12 ore), **scaduta**, **inviata in tempo** o **in ritardo**. Le notifiche scadute o in scadenza compaiono:
 
-- in testa a **Da guardare adesso** nella Panoramica;
+- in testa a **Cosa fare oggi** (anche nella Panoramica);
 - nella barra di stato (scadenze NIS2);
 - nel riquadro **Notifiche da inviare** in cima al registro;
 - come avviso su mail o Teams, se acceso in [Impostazioni](/soc/docs/16-impostazioni-e-ai/#avvisi-automatici).
