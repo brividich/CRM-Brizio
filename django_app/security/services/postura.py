@@ -51,6 +51,11 @@ def stato_wg(dev, now=None):
     return "ok", dev.protezione_label
 
 
+def rischio_wg(dev):
+    """Livello di rischio di WatchGuard (``/riskassessment/devicesrisk``): 30 alto, 40 critico; None se non letto."""
+    return dev.rischio if dev is not None and dev.gestito and dev.rischio_letto_il else None
+
+
 def alert_per_pc(key=None):
     """{nome normalizzato: (critici, totale)} degli alert aperti, dal nome host del dispositivo dell'evento."""
     from security.models import SecurityAlert
@@ -102,7 +107,8 @@ def punteggio(f):
     """Indice e motivi da un dizionario di fatti. Ogni motivo dice quale sezione della scheda lo spiega.
 
     Chiavi: ``backup`` (stato_backup), ``alert`` (critici, totale), ``cve`` (uniche, gravi), ``wg`` (stato_wg),
-    ``intune`` (etichette dei problemi), ``sistema`` (stato_sistema o None), ``patch`` (critiche, totale).
+    ``intune`` (etichette dei problemi), ``sistema`` (stato_sistema o None), ``patch`` (critiche, totale),
+    ``wg_rischio`` (livello di rischio WatchGuard, ``rischio_wg``: 30 alto, 40 critico).
     """
     motivi = []
 
@@ -129,6 +135,11 @@ def punteggio(f):
         togli(20, f"Protezione WatchGuard: {wg_label.lower()}", "protezione")
     elif wg == "vecchio":
         togli(5, f"WatchGuard non si collega da più di {GIORNI_WG_VECCHIO} giorni", "protezione")
+    r = f.get("wg_rischio")
+    if r == 40:
+        togli(10, "Rischio WatchGuard critico", "protezione")
+    elif r == 30:
+        togli(5, "Rischio WatchGuard alto", "protezione")
     for p in f.get("intune") or []:
         togli(10, f"Intune: {p}", "protezione")
     s = f.get("sistema")
@@ -172,6 +183,7 @@ def mappa(refresh=False):
             "alert": alert.get(k, (0, 0)),
             "cve": (cve.get("cves", 0), cve.get("gravi", 0)),
             "wg": stato_wg(wg.get(k), now),
+            "wg_rischio": rischio_wg(wg.get(k)),
             "intune": r["problemi"],
             "sistema": r.get("sistema"),
             "patch": patch.get(k, (0, 0)),

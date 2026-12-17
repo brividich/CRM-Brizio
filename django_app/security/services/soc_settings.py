@@ -578,7 +578,8 @@ SECTIONS = [
         "intro": "Letture dall'API di WatchGuard Cloud, al posto degli export a mano. Servono le credenziali API (riquadro sotto). "
                  "Girano alle 06:10 e alle 13:10. Sola lettura: le patch si installano dalla console WatchGuard.",
         "channels_optional": True,
-        "active_any": True,
+        # La sezione è «accesa» se è accesa una lettura vera: le letture in più (accese di serie) non contano.
+        "active_any": ("watchguard.api.dispositivi", "watchguard.api.software", "watchguard.api.patch", "watchguard.api.eventi"),
         "options": [
             Option("watchguard.api.dispositivi", False, "Leggi i PC e lo stato della protezione",
                    "Agente, protezione, ultima connessione e MAC di ogni PC; anche i dispositivi trovati in rete senza agente."),
@@ -591,6 +592,20 @@ SECTIONS = [
                    "Legge dal Security Update Guide di Microsoft (api.msrc.microsoft.com, pubblico) quale KB sostituisce quale: "
                    "le patch mancanti già comprese in un aggiornamento più recente lo dicono. Serve «Leggi le patch mancanti» "
                    "e l'accesso a internet verso api.msrc.microsoft.com. I cumulativi di Windows si riconoscono anche senza, dal build."),
+            Option("watchguard.api.eventi", False, "Leggi i rilevamenti per PC (al posto della mail «Threats detected»)",
+                   "Ogni 30 minuti malware, PUP, exploit, phishing, URL malevoli, intrusioni, indicatori di attacco e attacchi di rete "
+                   "delle ultime 24 ore, PC per PC: un alert per tipo e PC. Connessioni e dispositivi bloccati restano conteggi. "
+                   "Finché la lettura riesce, la mail «Threats detected» non apre alert (niente doppioni)."),
+            Option("watchguard.api.hardware", True, "Leggi il seriale del BIOS dei PC",
+                   "Una volta a settimana per PC, insieme a «PC e protezione»: il seriale collega il PC all'asset anche se il nome è "
+                   "diverso, e non propone di registrare un PC che è già nel registro con quel seriale."),
+            Option("watchguard.api.rischio", True, "Leggi il rischio per PC",
+                   "Livello di rischio di WatchGuard (medio, alto, critico) per PC, insieme a «PC e protezione»: compare nella scheda "
+                   "del PC e toglie punti all'indice di postura."),
+            Option("watchguard.api.licenze", True, "Leggi le licenze",
+                   "Licenze usate, libere e scadenza, a ogni giro di WatchGuard."),
+            Option("watchguard.licenze.alert", True, "Avvisa quando le licenze stanno per scadere",
+                   "Un alert a 60 giorni (media), a 30 (alta) e alla scadenza (critica); si chiude da solo al rinnovo."),
         ],
     },
     {
@@ -857,6 +872,16 @@ def save(values, actor):
     return changed
 
 
+def _sezione_attiva(section) -> bool:
+    """``active_any``: True = basta un interruttore acceso; tupla = solo quelli elencati contano."""
+    quali = section.get("active_any")
+    if isinstance(quali, (tuple, list)):
+        return any(value(k) for k in quali)
+    if quali:
+        return any(value(o.key) for o in section["options"] if o.kind == "bool")
+    return value(next(o.key for o in section["options"] if o.kind == "bool"))
+
+
 def form_sections():
     """Sezioni con i valori correnti, pronte per il template."""
     out = []
@@ -867,7 +892,6 @@ def form_sections():
                 {"option": option, "name": option.key.replace(".", "__"), "value": value(option.key)}
                 for option in section["options"]
             ],
-            "active": (any(value(o.key) for o in section["options"] if o.kind == "bool") if section.get("active_any")
-                       else value(next(o.key for o in section["options"] if o.kind == "bool"))),
+            "active": _sezione_attiva(section),
         })
     return out

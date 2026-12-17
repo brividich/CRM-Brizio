@@ -450,7 +450,7 @@ def sincronizza_dispositivi(now=None, *, dispositivi=None, protezione=None, non_
     from .identita_pc import nota_rinomina
 
     prima = {d.device_id: d for d in WatchGuardDispositivo.objects.only(
-        "pk", "device_id", "host", "host_display", "nome_precedente", "rinominato_il", "primo_visto")}
+        "pk", "device_id", "host", "host_display", "nome_precedente", "rinominato_il", "primo_visto", "seriale_bios")}
     rinominati = 0
 
     def identita(device_id, host_display) -> dict:
@@ -475,7 +475,9 @@ def sincronizza_dispositivi(now=None, *, dispositivi=None, protezione=None, non_
         WatchGuardDispositivo.objects.update_or_create(device_id=device_id, defaults={
             **identita(device_id, str(d.get("host_name") or "")),
             "gestito": True, "host": host, "host_display": str(d.get("host_name") or "")[:255],
-            "hub_asset": asset_di(host), "ip": str(d.get("ip_address") or "")[:64], "mac": " ".join(macs)[:400],
+            "hub_asset": _asset_da_seriale(getattr(prima.get(device_id), "seriale_bios", "")) or asset_di(host),
+            "ip": str(d.get("ip_address") or "")[:64], "mac": " ".join(macs)[:400],
+            "cifratura": _intero(d.get("encryption")),
             "sistema": str(d.get("operating_system") or "")[:200], "agente": str(d.get("agent_version") or "")[:60],
             "protezione": p.get("accumulated_protection_status"),
             "motore_aggiornato": None if motore in (None, 0) else motore != 1,
@@ -503,6 +505,188 @@ def sincronizza_dispositivi(now=None, *, dispositivi=None, protezione=None, non_
 
     return {"pc": len(dispositivi), "senza_agente": len(non_gestiti), "spariti": spariti, "rinominati": rinominati,
             "identita": aggiorna(now)}
+
+
+def _intero(valore):
+    try:
+        return int(valore) if valore not in (None, "") else None
+    except (TypeError, ValueError):
+        return None
+
+
+def _asset_da_seriale(seriale: str):
+    """L'unico asset attivo con questo seriale (prova forte, ``identity_match``); None se nessuno o più di uno."""
+    if not seriale:
+        return None
+    from assets.services.identity_match import REASON_SERIAL, match_hub_asset
+
+    asset, motivo = match_hub_asset(serial=seriale)
+    return asset if motivo == REASON_SERIAL else None
+
+
+# --- Hardware (seriale del BIOS) ------------------------------------------------------------------
+
+HARDWARE_GIORNI = 7    # il seriale del BIOS si rilegge una volta a settimana per PC
+HARDWARE_MAX = 150     # PC letti per giro (una chiamata ciascuno)
+
+
+def sincronizza_hardware(now=None, *, client=None) -> dict:
+    """Seriale del BIOS (``/devices/{id}/hardwareinventory`` → ``bios[].serial_number``) dei PC gestiti.
+
+    Prova forte per l'asset: se un solo asset attivo ha quel seriale, il PC si collega a lui anche con un nome
+    diverso (``_asset_da_seriale``). Seriali segnaposto («To be filled by O.E.M.», «Default string»…) scartati
+    con ``assets.services.intune.seriale_valido``.
+    """
+    from django.db.models import Q
+
+    from assets.services.intune import seriale_valido
+
+    now = now or timezone.now()
+    da_leggere = list(WatchGuardDispositivo.objects.filter(gestito=True, presente=True).filter(
+        Q(hardware_letto_il__isnull=True) | Q(hardware_letto_il__lt=now - timedelta(days=HARDWARE_GIORNI)))
+        .order_by("hardware_letto_il", "host")[:HARDWARE_MAX])
+    letti = collegati = 0
+    errori: list[str] = []
+    for d in da_leggere:
+        try:
+            dati = get(f"/devices/{d.device_id}/hardwareinventory", client=client) or {}
+        except WatchGuardError as exc:
+            if exc.status == 429:
+                raise
+            errori.append(f"{d.host_display or d.host}: {str(exc)[:120]}")
+            if len(errori) >= TASK_ERRORI_MAX and not letti:
+                raise WatchGuardError(f"Hardware: i primi {len(errori)} PC sono in errore. Primo: {errori[0]}") from exc
+            continue
+        bios = [b for b in (dati.get("bios") if isinstance(dati, dict) else None) or [] if isinstance(b, dict)]
+        seriale = next((seriale_valido(b.get("serial_number")) for b in bios if seriale_valido(b.get("serial_number"))), "")
+        campi = {"seriale_bios": seriale[:120], "hardware_letto_il": now}
+        asset = _asset_da_seriale(seriale)
+        if asset is not None and asset.pk != d.hub_asset_id:
+            campi["hub_asset"] = asset
+            collegati += 1
+        WatchGuardDispositivo.objects.filter(pk=d.pk).update(**campi)
+        letti += 1
+    return {"pc": letti, "collegati_da_seriale": collegati, "errori": errori[:10]}
+
+
+# --- Licenze -------------------------------------------------------------------------------------
+
+def sincronizza_licenze(now=None, *, client=None) -> dict:
+    """Licenze dell'account (``/licenses`` → ``product_license_counter``); alert a 60 e 30 giorni dalla scadenza."""
+    from security.models import WatchGuardLicenza
+
+    now = now or timezone.now()
+    dati = get("/licenses", client=client) or {}
+    righe = [r for r in (dati.get("product_license_counter") if isinstance(dati, dict) else None) or [] if isinstance(r, dict)]
+    visti = []
+    for r in righe:
+        prodotto = _intero(r.get("product_id"))
+        if prodotto is None:
+            continue
+        scadenza = _giorno(r.get("expiration_date"))
+        lic, _ = WatchGuardLicenza.objects.update_or_create(
+            prodotto_id=prodotto, tipo_licenza=_intero(r.get("license_type")), defaults={
+                "nome": str(r.get("product_name") or "")[:255], "assegnate": _intero(r.get("assigned_licenses")),
+                "libere": _intero(r.get("unassigned_licenses")), "pc_senza_licenza": _intero(r.get("without_license_devices")),
+                "scadenza": data_attendibile(scadenza), "presente": True, "letto_il": now})
+        visti.append(lic.pk)
+    if righe:
+        WatchGuardLicenza.objects.exclude(pk__in=visti).update(presente=False)
+    avvisi = segnala_licenze(now)
+    return {"licenze": len(visti), **avvisi}
+
+
+LICENZE_SOGLIE = (60, 30)
+
+
+def licenze_source():
+    from security.models import SecuritySource, SourceType
+
+    source, _ = SecuritySource.objects.get_or_create(
+        name=SOURCE_API, defaults={"source_type": SourceType.API, "vendor": "watchguard"})
+    return source
+
+
+SOURCE_API = "WatchGuard Endpoint Security (API)"
+EVENTO_LICENZA = "watchguard_licenza"
+
+
+def segnala_licenze(now=None) -> dict:
+    """Un evento quando una licenza scende sotto 60 o 30 giorni (o è scaduta): uno per soglia, non uno per giro.
+
+    L'alert è uno per prodotto e scadenza; quando la scadenza si sposta (rinnovo) quello vecchio si chiude da solo.
+    """
+    from security.models import SecurityEventRecord, Severity, WatchGuardLicenza
+    from security.services.dedup import make_hash
+
+    if not soc_settings.value("watchguard.licenze.alert"):
+        return {"avvisi": 0}
+    now = now or timezone.now()
+    source = licenze_source()
+    nuovi = 0
+    for lic in WatchGuardLicenza.objects.filter(presente=True, scadenza__isnull=False):
+        giorni = lic.giorni_alla_scadenza
+        soglia = 0 if giorni < 0 else next((s for s in sorted(LICENZE_SOGLIE) if giorni <= s), None)
+        if soglia is None:
+            continue
+        dedup = make_hash(source.pk, EVENTO_LICENZA, lic.prodotto_id, lic.tipo_licenza, lic.scadenza)
+        ultimo = (SecurityEventRecord.objects.filter(source=source, event_type=EVENTO_LICENZA, dedup_hash=dedup)
+                  .order_by("-occurred_at", "-pk").values_list("payload", flat=True).first()) or {}
+        if ultimo.get("soglia") == soglia:
+            continue
+        gravita = Severity.CRITICAL if soglia == 0 else (Severity.HIGH if soglia <= 30 else Severity.MEDIUM)
+        SecurityEventRecord.objects.create(
+            source=source, event_type=EVENTO_LICENZA, severity=gravita, occurred_at=now, fingerprint=dedup,
+            dedup_hash=dedup, payload={"prodotto": lic.nome or f"Prodotto {lic.prodotto_id}", "prodotto_id": lic.prodotto_id,
+                                       "scadenza": lic.scadenza.isoformat(), "giorni": giorni, "soglia": soglia,
+                                       "assegnate": lic.assegnate, "libere": lic.libere, "alert_candidate": True})
+        nuovi += 1
+    chiuse = chiudi_licenze_rinnovate(source)
+    if nuovi:
+        from security.services.rule_engine import evaluate_security_rules
+
+        evaluate_security_rules()
+    return {"avvisi": nuovi, "rinnovate": chiuse}
+
+
+def chiudi_licenze_rinnovate(source=None) -> int:
+    """Chiude gli alert di licenze la cui scadenza è cambiata o è tornata oltre i 60 giorni."""
+    from security.models import SecurityAlert, WatchGuardLicenza
+    from security.services.alert_lifecycle import ACTIVE_ALERT_STATUSES
+    from security.services.auto_resolution import resolve_alert
+
+    source = source or licenze_source()
+    attuali = {(lic.prodotto_id, lic.scadenza.isoformat()): lic for lic in
+               WatchGuardLicenza.objects.filter(presente=True, scadenza__isnull=False)}
+    chiuse = 0
+    for alert in SecurityAlert.objects.filter(source=source, status__in=ACTIVE_ALERT_STATUSES,
+                                              event__event_type=EVENTO_LICENZA).select_related("event"):
+        p = alert.event.payload or {}
+        lic = attuali.get((p.get("prodotto_id"), p.get("scadenza")))
+        if lic is None or (lic.giorni_alla_scadenza or 0) > max(LICENZE_SOGLIE):
+            resolve_alert(alert, "Licenza WatchGuard rinnovata: la scadenza non è più vicina", rule_code=EVENTO_LICENZA)
+            chiuse += 1
+    return chiuse
+
+
+# --- Rischio per PC ------------------------------------------------------------------------------
+
+def sincronizza_rischio(now=None, *, righe=None, client=None) -> dict:
+    """Rischio per PC (``/riskassessment/devicesrisk``: ``device_risk_severity`` + ``risk_status_counters``)."""
+    now = now or timezone.now()
+    if righe is None:
+        righe = get_all("/riskassessment/devicesrisk", client=client)
+    per_id = {str(r.get("device_id")): r for r in righe if r.get("device_id")}
+    aggiornati = 0
+    for d in WatchGuardDispositivo.objects.filter(gestito=True, device_id__in=list(per_id)[:2000]).only("pk", "device_id"):
+        r = per_id[d.device_id]
+        cont = r.get("risk_status_counters") if isinstance(r.get("risk_status_counters"), dict) else {}
+        rischi = {k: _intero(cont.get(k)) for k in ("total_critical_risk", "total_high_risk", "total_medium_risk")
+                  if _intero(cont.get(k)) is not None}
+        aggiornati += WatchGuardDispositivo.objects.filter(pk=d.pk).update(
+            rischio=_intero(r.get("device_risk_severity")), rischi=rischi, rischio_letto_il=now)
+    critici = WatchGuardDispositivo.objects.filter(presente=True, rischio=40).count()
+    return {"pc": aggiornati, "critici": critici}
 
 
 # --- Software ----------------------------------------------------------------------------------
@@ -1060,7 +1244,15 @@ def run() -> dict:
         client = Client()  # una sessione e un token per tutto il giro
     except WatchGuardError as exc:
         return {"ok": False, "motivo": str(exc)[:300]}
+    # Letture in più (17/12/2026), con interruttori propri accesi di serie: girano solo nel giro di una lettura già
+    # accesa. Il seriale del BIOS e il rischio servono i PC: vanno con «PC e protezione».
+    attivi["hardware"] = attivi["dispositivi"] and soc_settings.value("watchguard.api.hardware")
+    attivi["rischio"] = attivi["dispositivi"] and soc_settings.value("watchguard.api.rischio")
+    attivi["licenze"] = soc_settings.value("watchguard.api.licenze")
     passi = (("dispositivi", lambda: sincronizza_dispositivi(now, client=client)),
+             ("hardware", lambda: sincronizza_hardware(now, client=client)),
+             ("rischio", lambda: sincronizza_rischio(now, client=client)),
+             ("licenze", lambda: sincronizza_licenze(now, client=client)),
              ("software", lambda: sincronizza_software(client=client)),
              ("patch", lambda: sincronizza_patch(now, client=client)),
              ("task", lambda: sincronizza_task(now, client=client)),

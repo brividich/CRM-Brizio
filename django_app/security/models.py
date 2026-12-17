@@ -1744,6 +1744,18 @@ class WatchGuardDispositivo(models.Model):
     nome_precedente = models.CharField(max_length=255, blank=True, default="",
                                        help_text="Nome che lo stesso dispositivo aveva prima (stesso device_id): rinominato.")
     rinominato_il = models.DateTimeField(null=True, blank=True)
+    # Dalla specifica Endpoint Security 1.5.2 (letture del 17/12/2026).
+    cifratura = models.PositiveSmallIntegerField(null=True, blank=True,
+                                                 help_text="Attributo «encryption» di /devices (stessi codici di PROTEZIONE).")
+    seriale_bios = models.CharField(max_length=120, blank=True, default="", db_index=True,
+                                    help_text="Seriale del BIOS da /devices/{id}/hardwareinventory: prova forte per l'asset.")
+    hardware_letto_il = models.DateTimeField(null=True, blank=True)
+    rischio = models.PositiveSmallIntegerField(null=True, blank=True,
+                                               help_text="device_risk_severity di /riskassessment/devicesrisk: 5, 20, 30, 40.")
+    rischi = models.JSONField(default=dict, blank=True, help_text="Conteggi dei rischi per livello (risk_status_counters).")
+    rischio_letto_il = models.DateTimeField(null=True, blank=True)
+
+    RISCHIO = {0: "Non definito", 5: "Nessun rischio", 20: "Medio", 30: "Alto", 40: "Critico"}
 
     class Meta:
         ordering = ["host"]
@@ -1756,12 +1768,110 @@ class WatchGuardDispositivo(models.Model):
         return self.PROTEZIONE.get(self.protezione, "Sconosciuta")
 
     @property
+    def cifratura_label(self):
+        return {1: "Cifrato", 2: "Non cifrato", 3: "In errore", 4: "Errore di installazione", 5: "Senza licenza",
+                6: "Non disponibile"}.get(self.cifratura, "Nessuna informazione")
+
+    @property
+    def cifrato(self):
+        """True/False solo quando WatchGuard Full Encryption dà uno stato (1-4); altrimenti None (modulo assente)."""
+        if self.cifratura in (1,):
+            return True
+        if self.cifratura in (2, 3, 4):
+            return False
+        return None
+
+    @property
+    def rischio_label(self):
+        return self.RISCHIO.get(self.rischio, "") if self.rischio is not None else ""
+
+    @property
     def protetto(self):
         return self.protezione == 1 and self.motore_aggiornato is not False
 
     @property
     def mac_lista(self):
         return [m for m in self.mac.split() if m]
+
+
+class WatchGuardRilevamento(models.Model):
+    """Rilevamento della protezione su un PC (``/securityevents/{tipo}/export/1`` dell'API Endpoint Security).
+
+    Scritto da ``services/watchguard_eventi.py``; uno per evento (``chiave`` = tipo + ``event_id`` o, senza id,
+    l'impronta dei campi). Diventa anche un evento del SOC (``watchguard_rilevamento``) che apre o aggiorna
+    l'alert del PC per quel tipo. Niente nomi di utente: solo PC, minaccia e cosa ha fatto la protezione.
+    """
+
+    TIPI = {1: "Malware", 2: "Programma potenzialmente indesiderato (PUP)", 3: "Programma bloccato", 4: "Exploit",
+            9: "Phishing", 13: "URL malevolo", 15: "Tentativo di intrusione", 16: "Connessione bloccata",
+            17: "Dispositivo bloccato", 18: "Indicatore di attacco (IOA)", 19: "Attacco di rete"}
+    AZIONI = {0: "Consentito", 1: "In quarantena", 2: "Bloccato", 3: "Processo terminato", 4: "Ignorato", 5: "Disinfettato",
+              6: "Eliminato", 7: "Ripristinato", 8: "Consentito da lista", 9: "Scrittura bloccata", 10: "In attesa dell'utente",
+              11: "Disinstallato", 13: "Bloccato dopo l'avvio", 14: "Bloccato subito", 15: "Consentito dall'utente",
+              16: "Rilevato, attende il riavvio", 17: "Consentito dall'amministratore", 21: "Processo sospeso",
+              1009: "Segnalato", 1010: "Tolto dalla quarantena", 1011: "Rinominato", 1012: "URL bloccato"}
+
+    chiave = models.CharField(max_length=64, unique=True)
+    tipo = models.PositiveSmallIntegerField(db_index=True)
+    event_id = models.CharField(max_length=120, blank=True, default="")
+    device_id = models.CharField(max_length=120, blank=True, default="", db_index=True)
+    host = models.CharField(max_length=255, db_index=True, help_text="Nome normalizzato (minuscolo, senza dominio).")
+    host_display = models.CharField(max_length=255, blank=True, default="")
+    hub_asset = models.ForeignKey("assets.Asset", on_delete=models.SET_NULL, null=True, blank=True,
+                                  related_name="watchguard_rilevamenti")
+    ip = models.CharField(max_length=64, blank=True, default="")
+    quando = models.DateTimeField(null=True, blank=True, db_index=True)
+    nome = models.CharField(max_length=500, blank=True, default="", help_text="Minaccia, regola o dispositivo.")
+    percorso = models.CharField(max_length=1000, blank=True, default="")
+    azione = models.IntegerField(null=True, blank=True)
+    dettaglio = models.JSONField(default=dict, blank=True)
+    letto_il = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["-quando", "-pk"]
+        indexes = [models.Index(fields=["host", "quando"], name="sec_wg_ril_host_quando")]
+
+    def __str__(self):
+        return f"{self.host}: {self.tipo_label} {self.nome}"
+
+    @property
+    def tipo_label(self):
+        return self.TIPI.get(self.tipo, f"Tipo {self.tipo}")
+
+    @property
+    def azione_label(self):
+        return self.AZIONI.get(self.azione, "") if self.azione is not None else ""
+
+
+class WatchGuardLicenza(models.Model):
+    """Licenze dei prodotti Endpoint Security dell'account (``/licenses``): usate, libere, scadenza."""
+
+    TIPI = {1: "Definitiva", 2: "Prova", 3: "Beta", 4: "Non rivendibile"}
+
+    prodotto_id = models.IntegerField()
+    tipo_licenza = models.PositiveSmallIntegerField(null=True, blank=True)
+    nome = models.CharField(max_length=255, blank=True, default="")
+    assegnate = models.IntegerField(null=True, blank=True)
+    libere = models.IntegerField(null=True, blank=True)
+    pc_senza_licenza = models.IntegerField(null=True, blank=True)
+    scadenza = models.DateField(null=True, blank=True)
+    presente = models.BooleanField(default=True)
+    letto_il = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["scadenza", "nome"]
+        constraints = [models.UniqueConstraint(fields=["prodotto_id", "tipo_licenza"], name="sec_wg_licenza_uniq")]
+
+    def __str__(self):
+        return self.nome or f"Prodotto {self.prodotto_id}"
+
+    @property
+    def tipo_label(self):
+        return self.TIPI.get(self.tipo_licenza, "")
+
+    @property
+    def giorni_alla_scadenza(self):
+        return (self.scadenza - timezone.localdate()).days if self.scadenza else None
 
 
 class WatchGuardPatch(models.Model):

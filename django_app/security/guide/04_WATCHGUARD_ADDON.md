@@ -14,6 +14,36 @@ Ogni lettura ha il suo interruttore nella sezione «WatchGuard Endpoint Security
 | Leggi il software dei PC | Inventario software, al posto dell'export a mano | Dispositivi › Software, CVE |
 | Leggi le patch mancanti | Patch pubblicate e non installate con le CVE che correggono; task di installazione lanciati dalla console con l'esito per PC | Dispositivi › Esposizione |
 | Cerca le patch comprese in una più recente | Sostituzioni fra KB dal Security Update Guide di Microsoft | Esposizione |
+| Leggi i rilevamenti per PC (al posto della mail «Threats detected») | Ogni 30 minuti i rilevamenti delle ultime 24 ore, PC per PC | Alert, scheda PC › Protezione |
+| Leggi il seriale del BIOS dei PC (acceso) | Seriale del BIOS, una volta a settimana per PC | Collegamento PC → asset, scheda PC |
+| Leggi il rischio per PC (acceso) | Livello di rischio di WatchGuard | Scheda PC, indice di postura |
+| Leggi le licenze (acceso) | Licenze usate, libere e scadenza | Patch e protezione (riga sotto i riquadri) |
+| Avvisa quando le licenze stanno per scadere (acceso) | Alert a 60 e 30 giorni e alla scadenza | Alert |
+
+Gli interruttori accesi di serie non accendono niente da soli: seriale del BIOS e rischio girano insieme a «PC e protezione», le licenze nel giro di una qualsiasi lettura WatchGuard accesa.
+
+### Rilevamenti per PC
+
+Con «Leggi i rilevamenti per PC» acceso, ogni 30 minuti il SOC legge dall'API i rilevamenti delle ultime 24 ore: malware, PUP, programmi bloccati, exploit, phishing, URL malevoli, tentativi di intrusione, connessioni bloccate, dispositivi bloccati, indicatori di attacco (IOA) e attacchi di rete. Ogni rilevamento nuovo diventa un evento; il SOC apre **un alert per tipo e PC** («Endpoint Security: Malware su PC-…») e lo aggiorna ai rilevamenti successivi.
+
+| Tipo | Gravità dell'alert |
+| --- | --- |
+| Malware, exploit, indicatori di attacco | Alta (malware fermato dalla protezione: media) |
+| Phishing, URL malevoli, intrusioni, attacchi di rete | Media |
+| PUP, programmi bloccati | Bassa (PUP fermato: bassa) |
+| Connessioni bloccate, dispositivi bloccati | Nessun alert: solo conteggio |
+
+Finché la lettura riesce (un giro riuscito nelle ultime 6 ore), la mail «Threats detected» non apre alert: niente doppioni. Se la lettura si ferma, la mail torna a contare da sola. Il SOC non salva i nomi degli utenti dei rilevamenti: solo PC, minaccia, percorso e cosa ha fatto la protezione.
+
+### Seriale del BIOS, cifratura e rischio
+
+- **Seriale del BIOS**: se un solo asset attivo ha quel seriale, il PC si collega a lui anche con un nome diverso, e le proposte «PC da registrare» non lo propongono più. Seriali segnaposto («To be filled by O.E.M.») scartati.
+- **Cifratura (WatchGuard)**: stato dell'attributo `encryption` (cifrato, non cifrato, in errore, senza licenza…). Ha un valore solo con il modulo WatchGuard Full Encryption; altrimenti vale BitLocker da Intune. Il controllo ISO 27001 8.1 mostra anche la quota di PC cifrati secondo WatchGuard, solo come informazione.
+- **Rischio WatchGuard**: medio, alto, critico. Alto toglie 5 punti all'indice di postura, critico 10.
+
+### Licenze
+
+Riga «Licenze …» sotto i riquadri di **Patch e protezione**: usate, libere, PC senza licenza e scadenza. Con l'avviso acceso, un alert a 60 giorni (media), a 30 (alta) e alla scadenza (critica), uno per prodotto e scadenza; quando la scadenza si sposta (rinnovo) l'alert si chiude da solo.
 
 PC, software e patch si leggono alle 06:10 e alle 13:10; i task di installazione ogni ora dalle 07:40 alle 19:40 (lun-ven). Il giro e il suo esito sono in **Impostazioni › Salute dei dati › Letture automatiche**.
 

@@ -357,6 +357,13 @@ def run_watchguard_api_task() -> dict:
     return letture.esegui("watchguard")
 
 
+def run_watchguard_eventi_task() -> dict:
+    """Rilevamenti per PC da WatchGuard Cloud, ogni 30 minuti (``services.watchguard_eventi``)."""
+    from security.services import letture
+
+    return letture.esegui("watchguard_eventi")
+
+
 def run_watchguard_task_task() -> dict:
     """Task di installazione patch da WatchGuard Cloud, ogni ora (``watchguard_api.run_task``)."""
     from security.services import letture

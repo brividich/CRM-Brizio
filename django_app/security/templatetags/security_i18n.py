@@ -299,6 +299,8 @@ METRIC_LABELS = {
     "backup_job": "Eventi job di backup",
     "backup_repository_space": "Spazio dei repository di backup",
     "vulnerability_finding": "Vulnerabilità rilevate",
+    "watchguard_rilevamento": "Rilevamenti WatchGuard (API)",
+    "watchguard_licenza": "Licenze WatchGuard in scadenza",
     "vpn_auth_denied": "Accessi VPN negati",
     "vpn_auth_allowed": "Accessi VPN consentiti",
     "vpn_denied_count": "Accessi VPN negati",

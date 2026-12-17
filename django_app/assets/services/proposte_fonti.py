@@ -367,9 +367,11 @@ def _da_registrare(ora) -> list[dict]:
         visto = w.ultima_connessione or w.letto_il
         if not n or _gia_nel_registro(w.host, nomi) or n in visti or visto is None or visto < recente:
             continue
+        if _seriale(w.seriale_bios) and _seriale(w.seriale_bios) in seriali:
+            continue  # seriale del BIOS letto da WatchGuard già su un asset: il PC è nel registro con un altro nome
         visti.add(n)
         dati = {"nome": w.host_display or w.host, "wg_device_id": w.device_id, "sistema": w.sistema,
-                "tipo": tipo_dedotto(w.sistema)}
+                "tipo": tipo_dedotto(w.sistema), "seriale": w.seriale_bios}
         out.append(_proposta(None, P.CREA, "", w.host_display or w.host, "WatchGuard",
                              f"Agente WatchGuard attivo ({w.sistema or 'sistema non noto'}), non in Intune", dati=dati,
                              chiave=_chiave("crea", "watchguard", w.device_id)))

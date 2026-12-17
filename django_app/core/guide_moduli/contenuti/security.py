@@ -260,6 +260,12 @@ GUIDA = {
                 ("p", "Dispositivi › «Patch installate»: lo storico delle patch chiuse, con PC, CVE corrette e motivo "
                       "(«Installata» se lo dice un task WatchGuard, «Non più segnalata da WatchGuard», «PC non più in WatchGuard»). "
                       "Filtri per periodo, motivo e testo; «Scarica CSV» esporta tutte le righe del filtro."),
+                ("p", "Con «Leggi i rilevamenti per PC» acceso (Impostazioni › «WatchGuard Endpoint Security (API)», spento di serie) "
+                      "ogni 30 minuti arrivano dall'API i rilevamenti delle ultime 24 ore: un alert per tipo e PC (malware, exploit e "
+                      "indicatori di attacco alti, phishing, URL malevoli, intrusioni e attacchi di rete medi, PUP bassi; connessioni e "
+                      "dispositivi bloccati solo conteggi) e la mail «Threats detected» non fa più doppioni. Nella scheda PC › "
+                      "Protezione: «Rilevamenti degli ultimi 30 giorni», «Cifratura (WatchGuard)», «Rischio WatchGuard» e «Seriale "
+                      "BIOS». In Patch e protezione la riga «Licenze …» con usate, libere e scadenza; alert a 60 e 30 giorni."),
                 ("p", "Dispositivi › «Installazioni da console»: lo storico dei task di installazione patch lanciati dalla console "
                       "WatchGuard, con PC, riuscite, errori e in attesa; aprendo un task, l'esito per PC. Si legge ogni ora dalle 07:40 "
                       "alle 19:40 (lun-ven) con l'interruttore «Patch»; i task restano nel SOC anche se cancellati dalla console. "
