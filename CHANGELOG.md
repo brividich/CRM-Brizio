@@ -9,6 +9,9 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Fixed
+- `admin_portale/templates/admin_portale/pages/menu_portale.html`: «Menu del portale» dava errore 500 se un'istantanea del menu non aveva autore (salvata da comando o dal vecchio «Pubblica»); ora mostra «—». Test in `admin_portale/tests_menu_istantanee.py`.
+
 ### Ruoli del portale: «Nessun avviso di scadenza» (17/12/2026)
 - **Flag sul ruolo** (`core/models.py` `AccessGroup.senza_avvisi_scadenze`, migrazione `core 0122`; `admin_portale/views_ruoli.py`, `ruoli_portale.html`): spunta «Nessun avviso di scadenza» nelle proprietà del ruolo, chip nel riepilogo e avviso sopra la matrice; modifica nel registro dei permessi. Pensata per la Direzione: vede tutto ma non è toccata dagli avvisi.
 - **Regola unica** (`core/permessi/avvisi_scadenze.py`, `core/permessi/motore.py`): vale anche per i ruoli ricevuti dall'organigramma. `send_hub_mail` e `invia_con_regole_flusso` con `avviso_scadenza=True` tolgono l'indirizzo da A e CC (mail non inviata e registrata se non resta nessuno); `invia_notifica` (`core/notifiche.py`) salta `scadenza_promemoria`, `formazione_scadenza`, `visita_scadenza`, `dpi_scadenza`, `rentri`.
