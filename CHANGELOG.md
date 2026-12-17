@@ -9,6 +9,10 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Anzianità di servizio: tessere in alto tutte cliccabili (17/12/2026)
+- `anagrafica/views/anzianita.py`, `anagrafica/templates/anagrafica/pages/anzianita_servizio.html`: nuovo filtro «Traguardo nel <anno>» (15°, 20°, 25° anno o «Con premio»); ogni tessera (In forza, Traguardi nell'anno, 15°/20°/25° anno, Premi) apre l'elenco con il filtro corrispondente, tenendo gli altri filtri e togliendo «Mostra cessati» perché le tessere contano solo chi è in forza.
+- `anagrafica/exports_hr.py`: il filtro compare nell'intestazione di Excel/PDF. Guida in `core/guide_moduli/contenuti/anagrafica.py`. Test `anagrafica/tests_anzianita_servizio.py` (tessere ↔ elenco coerenti).
+
 ### Fixed
 - `admin_portale/templates/admin_portale/pages/menu_portale.html`: «Menu del portale» dava errore 500 se un'istantanea del menu non aveva autore (salvata da comando o dal vecchio «Pubblica»); ora mostra «—». Test in `admin_portale/tests_menu_istantanee.py`.
 

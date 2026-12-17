@@ -641,6 +641,10 @@ def _anzianita_filters(request: HttpRequest) -> str:
     parts = [f"Anno: {f['anno']}"]
     if f["anniversario"]:
         parts.append(f"Anniversario: {f['anniversario']}° anno")
+    if f["traguardo"]:
+        from anagrafica.views.anzianita import traguardo_choices
+
+        parts.append("Traguardo: " + dict(traguardo_choices())[f["traguardo"]])
     if f["sesso"]:
         from anagrafica.models import DipendenteAnagraficaCivile
 
