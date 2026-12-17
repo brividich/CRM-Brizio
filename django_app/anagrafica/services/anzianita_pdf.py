@@ -134,7 +134,7 @@ def build_pdf(righe: list[dict], filtri: dict, filtri_label: str = "") -> bytes:
                 P("—" if r["anni_servizio"] is None else str(r["anni_servizio"]), cell_c)]
         for j, c in enumerate(r["celle"]):
             if not c["anno"]:
-                riga.append(P("—", cell_cm))
+                riga.append(P("n.p." if c["stato"] == "non_previsto" else "—", cell_cm))
                 continue
             stile = cell_cb if c["stato"] == "anno" else (cell_cm if c["stato"] == "passato" else cell_c)
             riga.append(P(str(c["anno"]), stile))
@@ -144,7 +144,7 @@ def build_pdf(righe: list[dict], filtri: dict, filtri_label: str = "") -> bytes:
     if len(rows) > 1:
         story.append(data_table(rows, theme, col_widths=[None, 112, 62, 42, 38, 38, 38], repeat_rows=1,
                                 extra_style=extra))
-        story.append(P(f"Evidenziati i traguardi del {anno}; in grigio quelli già raggiunti.", small))
+        story.append(P(f"Evidenziati i traguardi del {anno}; in grigio quelli già raggiunti; n.p. = premio non previsto (solo impiegati).", small))
     else:
         story.append(P("Nessun dipendente con i filtri scelti.", st["body"]))
 
