@@ -280,6 +280,20 @@ class EliminaCorsoTests(_Base):
         self.assertTrue(TrainingCourse.objects.filter(pk=c.pk).exists())
         self.assertContains(r, "Archivia il corso")
 
+    def test_annullato_blocca_e_archiviato_non_dice_archivia(self):
+        c = self.corso("H4")
+        c.stato = "ARCHIVIATO"
+        c.save(update_fields=["stato"])
+        TrainingEmployeeRecord.objects.create(corso=c, legacy_anagrafica_id=self.anna.pk, idoneo=True,
+                                              data_completamento=OGGI, annullato_il=timezone.now())
+        self.assertEqual(cat.motivi_blocco_eliminazione(c), ["completamenti annullati (restano per tracciabilità)"])
+        r = self.client.post(reverse("anagrafica:formazione_corso_delete", args=[c.pk]), follow=True)
+        self.assertTrue(TrainingCourse.objects.filter(pk=c.pk).exists())
+        self.assertContains(r, "già archiviato")
+        self.assertNotContains(r, "Archivia il corso (")
+        self.assertIn("ha completamenti annullati, che restano per tracciabilità",
+                      cat.anteprima_eliminazione_prova(c)["blocchi"])
+
     def test_bloccato_con_assegnazione_e_libero_senza(self):
         c = self.corso("H2")
         TrainingAssignment.objects.create(corso=c, legacy_anagrafica_id=self.anna.pk)

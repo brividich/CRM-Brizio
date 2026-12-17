@@ -1965,12 +1965,12 @@ def formazione_corso_delete(request, corso_id: int):
         messages.error(request, "Non hai i permessi per eliminare corsi formativi.")
         return redirect("anagrafica:formazione_corsi_list")
     corso = get_object_or_404(TrainingCourse, pk=corso_id)
-    from ..services.formazione_catalogo import motivi_blocco_eliminazione
+    from ..services.formazione_catalogo import consiglio_archivio, motivi_blocco_eliminazione
     motivi = motivi_blocco_eliminazione(corso)
     if motivi:
         # Niente cascate silenziose su storico e attestati: il corso si archivia.
         messages.error(request, f'Il corso "{corso.titolo}" ha {", ".join(motivi)}: non si può eliminare. '
-                                "Archivia il corso (Modifica corso › Stato «Archiviato»): lo storico resta.")
+                                f"{consiglio_archivio(corso)}")
         return redirect("anagrafica:formazione_corso_detail", corso_id=corso_id)
     piano_id = corso.piano_id
     nome = corso.titolo
@@ -1979,7 +1979,7 @@ def formazione_corso_delete(request, corso_id: int):
     try:
         corso.delete()
     except ProtectedError:
-        messages.error(request, f'Il corso "{nome}" è collegato ad altri dati: non si può eliminare. Archivia il corso.')
+        messages.error(request, f'Il corso "{nome}" è collegato ad altri dati: non si può eliminare. {consiglio_archivio(corso)}')
         return redirect("anagrafica:formazione_corso_detail", corso_id=corso_id)
     _audit_formazione(request, "corso_eliminato", {
         "corso_id": corso_id, "codice": codice, "titolo": nome, "piano_id": piano_id,
