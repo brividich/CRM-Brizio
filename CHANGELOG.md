@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### SOC: report del Firebox, formato delle date accettato da WatchGuard (17/12/2026)
+- `security/services/firebox_reports_api.py`: `startDate`/`endDate` in `AAAA-MM-GGTHH:MM:SS` (UTC, senza «Z»): con la «Z» l'API rispondeva 400 «not valid date format» (provato in prod 17/12, l'unico formato accettato).
+- `security/services/watchguard_api.py`: gli errori 4xx riportano il motivo dato da WatchGuard (`message`).
+- `security/tests/test_threatsync_firebox.py`: test del formato e del motivo.
+
 ### Anzianità di servizio: tessere in alto tutte cliccabili (17/12/2026)
 - `anagrafica/views/anzianita.py`, `anagrafica/templates/anagrafica/pages/anzianita_servizio.html`: nuovo filtro «Traguardo nel <anno>» (15°, 20°, 25° anno o «Con premio»); ogni tessera (In forza, Traguardi nell'anno, 15°/20°/25° anno, Premi) apre l'elenco con il filtro corrispondente, tenendo gli altri filtri e togliendo «Mostra cessati» perché le tessere contano solo chi è in forza.
 - `anagrafica/exports_hr.py`: il filtro compare nell'intestazione di Excel/PDF. Guida in `core/guide_moduli/contenuti/anagrafica.py`. Test `anagrafica/tests_anzianita_servizio.py` (tessere ↔ elenco coerenti).
