@@ -33,7 +33,7 @@
   {% if righe %}
   <ol class="sec-piano">
   {% for r in righe %}
-    <li class="sec-piano-voce{% if r.n_kev %} is-kev{% elif r.n_oltre %} is-oltre{% endif %}">
+    <li id="p-{{ r.chiave }}" class="sec-piano-voce{% if r.n_kev %} is-kev{% elif r.n_oltre %} is-oltre{% endif %}">
       <details>
         <summary>
           <span class="sec-piano-n">{{ forloop.counter }}</span>

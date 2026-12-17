@@ -75,10 +75,14 @@ class MetricheCoerentiTests(TestCase):
         self.assertIn(f"<strong>{metriche.segnalazioni_aperte().value}</strong> segnalazioni aperte", hero)
 
     def test_panoramica_backup_per_pc_e_link_esatti(self):
+        from django.core.cache import cache
+
+        cache.clear()  # Cosa fare oggi resta in cache 5 minuti
         html = self.client.get(reverse("security:dashboard")).content.decode()
-        self.assertIn("Backup ko: PC-FALLITO", html)
-        self.assertIn("Backup ko: PC-VECCHIO", html)
-        self.assertNotIn("Backup ko: PC-OK", html)
+        self.assertIn("Sistema il backup di 2 PC", html)  # Cosa fare oggi: i PC ko in una riga
+        self.assertIn("PC-FALLITO", html)
+        self.assertIn("PC-VECCHIO", html)
+        self.assertNotIn("PC-OK", html)
 
     def test_copertura_cpe_senza_inventario(self):
         m = metriche.copertura_cpe()

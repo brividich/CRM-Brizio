@@ -122,7 +122,10 @@ def schema_di(alert):
 
     tipo = alert.event.event_type if alert.event_id and alert.event else f"tipo:{alert_kind(alert)}"
     etichetta = metric_label(alert.event.event_type) if alert.event_id and alert.event else alert_kind(alert)
-    return f"{alert.source_id}|{tipo}"[:200], f"{getattr(alert.source, 'name', '')} · {etichetta}"[:255]
+    # Prima cosa è successo, poi da dove arriva: «Luca Bova · Vulnerabilità rilevate» (il nome della casella che
+    # inoltra le mail) non diceva niente.
+    fonte = getattr(alert.source, "name", "")
+    return f"{alert.source_id}|{tipo}"[:200], (f"{etichetta} · fonte: {fonte}" if fonte else etichetta)[:255]
 
 
 def _impronta(alert):

@@ -9,6 +9,13 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### SOC › Cosa fare oggi: un elenco solo, un problema per riga, testi semplici
+
+- Nuova pagina **Situazione › Cosa fare oggi** (`/soc/oggi/`, `security:cosa_fare_oggi`, `security/services/cosa_fare.py`, `templates/security/cosa_fare_oggi.html`, `partials/cosa_fare_lista.html`): una riga per problema reale con urgenza (Subito / In settimana / Quando puoi), titolo con il gesto («Aggiorna Google Chrome su 6 PC», «Togli Microsoft Silverlight da PCSSMARRELLA», «Fai ripartire il backup di 6 server»), Perché, Cosa fare, Dove e quanti alert chiude, con il pulsante dove si fa. Unisce incidenti in scadenza, backup (server fermi/senza backup, job fermi, report mancanti, PC ko), piano aggiornamenti (primi 12 programmi), alert da decidere non coperti dal piano (uno per gruppo, con la proposta dell'AI), vulnerabilità Defender non verificabili, letture/account/chiave NVD e gli altri punti della Situazione. Nomi PC uniformi (senza dominio), versioni tolte dai nomi dei programmi, programmi a fine supporto (Silverlight, Flash, IE, QuickTime, Teams classic) da togliere invece che aggiornare. Cache 5 minuti, «Ricalcola».
+- `templates/security/dashboard.html`, `views.py`: nella Panoramica le prime 6 righe di Cosa fare oggi al posto di «Da guardare adesso» e «Da fare a mano»; voce di menu Situazione › Cosa fare oggi (`templatetags/security_config_nav.py`, `urls_hub.py`).
+- Testi: titolo degli alert CVE con prima il programma («Teamviewer: 1 PC su 62 ancora da aggiornare · CVE-… critica (CVSS 9.8)», `cve_chiusura.titolo_alert`); in Proposte AI il tipo prima della fonte («Vulnerabilità segnalate da Defender · fonte: …», `ai_proposte.schema_di`); etichette italiane per cve_impact_confirmed, entra_accesso, rete_mac_doppio, rete_sparito_in_orario, pc_ciclo_vita, registro_log (`templatetags/security_i18n.py`); ancore `#g-…` sui gruppi e `#p-…` sulle righe del piano.
+- Guide `security/guide/12`, `13` (sezione «Cosa fare oggi» al posto di «Da fare a mano»), `14`, `15`; Centro guide `core/guide_moduli/contenuti/security.py`; test `security/tests/test_cosa_fare.py`. Nessuna migrazione; collectstatic (security.css).
+
 ### Menu del portale: «Proponi scorciatoie» e istantanee del menu
 - Pulsante «Proponi scorciatoie»: riempie le scorciatoie «Dentro <voce>» delle voci che non ne hanno (Assenze, DPI, SOC, RENTRI, Asset…), con i nomi dei menu dei moduli; le voci già compilate restano. Proposte per pagina di arrivo in `admin_portale/scorciatoie_proposte.py`.
 - Riquadro «Istantanee del menu»: salva una foto con nota, elenco delle ultime 15, «Ripristina» con foto automatica di prima. Foto automatica anche prima di «Proponi scorciatoie».

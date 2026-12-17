@@ -152,8 +152,12 @@ class IncidentViewTests(_Base):
 
     def test_dashboard_shows_overdue_notification(self):
         incident = self._incident(hours_ago=30, is_significant=True)
+        from django.core.cache import cache
+
+        cache.clear()  # Cosa fare oggi resta in cache 5 minuti
         page = self.client.get(reverse("security:dashboard"))
-        self.assertContains(page, f"{incident.code}: Pre-notifica CSIRT (24 h) scaduta")
+        self.assertContains(page, f"Invia la pre-notifica CSIRT (24 h) dell&#x27;incidente {incident.code}")
+        self.assertContains(page, "È già scaduta")
 
 
 class PeriodicReportTests(_Base):

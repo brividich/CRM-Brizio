@@ -23,6 +23,7 @@ Nel dubbio l'alert resta aperto: un PC non visto di recente non conta mai come c
 from __future__ import annotations
 
 import logging
+import re
 from collections import Counter, defaultdict
 from datetime import datetime, time, timedelta
 from statistics import mean
@@ -105,14 +106,18 @@ def alert_attivo(record):
 # --- Titolo --------------------------------------------------------------------------------
 
 def titolo_alert(payload, ancora, totale, recidiva=False):
-    """Titolo dell'alert: «CVE-X critica: 3 PC su 5 ancora con versione vulnerabile di Prodotto»."""
+    """Titolo dell'alert, prima il programma e quanti PC: «Teamviewer: 3 PC su 5 ancora da aggiornare · CVE-X critica (CVSS 9.8)».
+
+    Prima era «CVE-X critica (CVSS 9.8): 3 PC su 5 ancora con versione vulnerabile di teamviewer»: il programma, cioè
+    quello che c'è da fare, stava in fondo.
+    """
     cve = str(payload.get("cve") or "").upper()
     motivo = "sfruttata attivamente (CISA KEV)" if payload.get("kev") else f"critica (CVSS {payload.get('cvss') or 'n/d'})"
-    prodotto = f" di {payload['affected_product']}" if payload.get("affected_product") else ""
-    if totale > ancora:
-        testo = f"{cve} {motivo}: {ancora} PC su {totale} ancora con versione vulnerabile{prodotto}"
-    else:
-        testo = f"{cve} {motivo}: {ancora} PC con versione vulnerabile{prodotto}"
+    prodotto = str(payload.get("affected_product") or "").strip()
+    prodotto = re.sub(r"\s+v?\d+(?:\.\d+)+\b.*$", "", prodotto).strip() or prodotto  # «7-Zip 15.14» → «7-Zip»
+    prodotto = (prodotto[:1].upper() + prodotto[1:]) if prodotto else "Programma vulnerabile"
+    pc = f"{ancora} PC su {totale} ancora da aggiornare" if totale > ancora else f"{ancora} PC da aggiornare"
+    testo = f"{prodotto}: {pc} · {cve} {motivo}"
     if recidiva:
         testo = "Recidiva · " + testo
     return testo[:255]

@@ -121,21 +121,31 @@ def dashboard(request):
         "secure_score": _secure_score(),
         "trend": build_trend(today=today),
         "source_rows": source_status_rows(),
-        "da_fare": _da_fare(),
+        "oggi": _cosa_fare(),
     }
     return render(request, "security/dashboard.html", context)
 
 
-def _da_fare():
-    from security.services import azioni_sospese
+def cosa_fare_oggi(request):
+    """Un elenco solo, dal più urgente: cosa fare, perché, dove e cosa si chiude (services.cosa_fare)."""
+    from security.services import cosa_fare
+
+    if not can_view_security_center(request.user):
+        return _security_center_denied(request)
+    dati = cosa_fare.oggi(aggiorna=request.GET.get("aggiorna") == "1")
+    return render(request, "security/cosa_fare_oggi.html", {**dati, "urgenze": cosa_fare.URGENZE})
+
+
+def _cosa_fare():
+    from security.services import cosa_fare
 
     try:
-        return azioni_sospese.elenco()
+        return cosa_fare.oggi()
     except Exception:  # noqa: BLE001 - la Situazione resta su
         import logging
 
-        logging.getLogger(__name__).exception("Da fare a mano non calcolato")
-        return []
+        logging.getLogger(__name__).exception("Cosa fare oggi non calcolato")
+        return {"cose": [], "conta": {}, "alert_chiusi": 0}
 
 
 @ensure_csrf_cookie

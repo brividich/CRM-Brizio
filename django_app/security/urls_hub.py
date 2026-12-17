@@ -61,6 +61,7 @@ urlpatterns = [
     path("registro-log/conformita/conservazione/", _registro(registro_views.conservazione), name="registro_log_conservazione"),
     path("", _guard(views.dashboard), name="dashboard"),
     path("panoramica/", _guard(views.dashboard), name="security_dashboard"),
+    path("oggi/", _guard(views.cosa_fare_oggi), name="cosa_fare_oggi"),
     # B2 — Alert / Ticket / KPI
     path("alerts/", _guard(views.alerts_list), name="alerts_list"),
     path("alerts/proposte/", _guard(views.alert_proposte), name="alert_proposte"),

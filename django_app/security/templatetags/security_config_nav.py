@@ -24,6 +24,7 @@ CONFIGURAZIONE = (
 MENU = [
     ("Situazione", "dashboard", [
         ("Panoramica", "dashboard", ("dashboard", "security_dashboard"), False),
+        ("Cosa fare oggi", "cosa_fare_oggi", ("cosa_fare_oggi",), False),
     ]),
     # «Da gestire» comprende le pagine di alert, ticket e incidenti (dettagli e filtri avanzati) e il vecchio
     # «Tutto ciò che è aperto» (redirect a Da gestire con le aperte).
