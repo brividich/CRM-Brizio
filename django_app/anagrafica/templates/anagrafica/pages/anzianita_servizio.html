@@ -88,6 +88,13 @@ body.theme-dark .az-check, body.theme-dark .az-legenda { color:var(--text-light)
       </select>
     </div>
     <div>
+      <label class="az-filter-label" for="az-tg">Traguardo nel {{ anno }}</label>
+      <select name="traguardo" id="az-tg" class="az-input" title="Chi raggiunge questo traguardo nell'anno scelto">
+        <option value="">— Tutti —</option>
+        {% for val, label in traguardi_scelte %}<option value="{{ val }}" {% if filtri.traguardo == val %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+    </div>
+    <div>
       <label class="az-filter-label" for="az-cat">Qualifica</label>
       <select name="categoria" id="az-cat" class="az-input">
         <option value="">— Tutte —</option>

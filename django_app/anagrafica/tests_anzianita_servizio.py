@@ -101,6 +101,26 @@ class PaginaTests(TestCase):
         self.assertEqual([x["cognome"] for x in r.context["righe"]], ["NERI"])
         self.assertContains(r, "NERI ANNA")
 
+    def test_kpi_tutti_cliccabili_e_coerenti(self):
+        """Ogni tessera porta all'elenco filtrato che ha lo stesso numero."""
+        from urllib.parse import parse_qs, urlsplit
+
+        self.client.force_login(self.admin)
+        url = reverse("anagrafica:anzianita_servizio")
+        r = self.client.get(url, {"anno": 2026, "cessati": "1"})
+        attesi = {"In forza": ["NERI", "VERDI"], "Traguardi nel 2026": ["NERI", "VERDI"],
+                  "15° anno nel 2026": ["VERDI"], "20° anno nel 2026": [], "25° anno nel 2026": ["NERI"],
+                  "Premi 2026": ["VERDI"]}
+        for k in r.context["kpi"]:
+            self.assertTrue(k["url"], k["label"])
+            q = parse_qs(urlsplit(k["url"]).query)
+            self.assertNotIn("cessati", q)
+            r2 = self.client.get(url, {kk: v[0] for kk, v in q.items()})
+            nomi = [x["cognome"] for x in r2.context["righe"]]
+            self.assertEqual(nomi, attesi[k["label"]], k["label"])
+            if isinstance(k["valore"], int):
+                self.assertEqual(k["valore"], len(nomi), k["label"])
+
     def test_report_pdf(self):
         self.client.force_login(self.admin)
         r = self.client.get(reverse("anagrafica:anzianita_report_pdf"), {"anno": 2026})
