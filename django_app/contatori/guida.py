@@ -539,6 +539,31 @@ SEZIONI: list[dict] = [
                 "come il software dei PC. Una versione nuova sostituisce la precedente.",
                 "Le MFC del modulo (letture contatori) non leggono il sysDescr: per il firmware di una stampante "
                 "aggiungila anche in Monitor SNMP.",
+                "WatchGuard Firebox: il firmware viene dalla sonda «Versione Fireware» (partizione attiva, senza build: "
+                "«12.12.5»; il build è scritto nella fonte) ed entra nel SOC come «WatchGuard Fireware».",
+            ]),
+        ],
+    },
+    {
+        "id": "firebox",
+        "titolo": "Firebox WatchGuard",
+        "blocchi": [
+            ("p", "Un Firebox (sysObjectID 1.3.6.1.4.1.3097) prende da solo il profilo Firebox. La scheda ha il riquadro "
+                  "«Firebox WatchGuard», dai dati dell'ultima interrogazione."),
+            ("ul", [
+                "Fireware attivo e partizione di backup: conta solo l'attivo (quello in esecuzione) per CVE e avvisi PSIRT.",
+                "Firme antivirus (GAV) e IPS con la data dell'ultimo aggiornamento, se il Firebox la scrive in un formato riconoscibile; "
+                "altrimenti il testo letto, senza avvisi.",
+                "LiveSecurity: data di scadenza e giorni mancanti (giallo entro 60, rosso entro 30).",
+                "Tunnel IPsec attivi, CPU media 1, 5 e 15 minuti (soglie della sonda «CPU media 5 minuti»: attenzione sopra 80%, "
+                "errore sopra 95%).",
+                "Avvisi PSIRT che colpiscono il Fireware attivo, con CVSS e versioni colpite (si leggono se nel SOC è acceso "
+                "«Leggi gli avvisi PSIRT di WatchGuard ogni mattina»).",
+                "Vanno al SOC, una volta all'apertura e una al rientro (che chiude l'alert): firme ferme da più di 3 giorni, "
+                "LiveSecurity in scadenza entro 60 giorni (alta entro 30), tunnel IPsec scesi a zero per due controlli, "
+                "CPU media 5 minuti sopra la soglia per 3 controlli, riavvio. Soglie in SOC › Impostazioni › «Firebox WatchGuard».",
+                "La vecchia sonda «wgSystemCpuUtil» (.6.3.4) è spenta: WatchGuard l'ha deprecata e vale sempre 0.",
+                "FireCluster e stato delle porte WAN non sono attivi da soli: si provano con «Verifica OID» e si accendono nel profilo.",
             ]),
         ],
     },

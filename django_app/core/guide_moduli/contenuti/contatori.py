@@ -42,6 +42,7 @@ GUIDA = {
                     "Apparato senza asset: «Collega» (asset proposto) o «Crea l'asset», che lo crea con i dati letti e il punto rete con l'IP.",
                     "Riquadro «Sicurezza»: SNMP senza cifratura o community predefinita; con accesso al SOC anche firmware, CVE e alert aperti.",
                     "Firewall, switch, server, storage, UPS e videoregistratori che non rispondono per due controlli aprono un alert nel SOC, che si chiude da solo quando tornano raggiungibili.",
+                    "Firebox WatchGuard: riquadro «Firebox WatchGuard» con Fireware attivo e di backup, firme GAV/IPS, scadenza LiveSecurity, tunnel IPsec, CPU 1/5/15 minuti e avvisi PSIRT che lo colpiscono; firme ferme, LiveSecurity in scadenza, tunnel scesi, CPU alta e riavvio vanno al SOC (soglie in SOC › Impostazioni › «Firebox WatchGuard»).",
                 ]),
             ],
         },

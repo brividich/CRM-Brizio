@@ -565,6 +565,14 @@ GUIDA = {
                     "Access ID e password di sola lettura, API Key; ID account da My Account), poi «Prova la connessione» e gli interruttori "
                     "«WatchGuard Endpoint Security (API)»: PC e protezione, software (al posto dell'export), patch. Girano alle 06:10 e 13:10; "
                     "a mano: manage.py soc_api_sync --solo watchguard.",
+                    "Avvisi PSIRT di WatchGuard: interruttore «Leggi gli avvisi PSIRT di WatchGuard ogni mattina» in Impostazioni › "
+                    "«Firebox WatchGuard» (spento di default; serve l'accesso a psirt.watchguard.com). Alle 07:05 ogni avviso nuovo viene "
+                    "confrontato con il Fireware dei Firebox (Contatori IT) e con l'agente WatchGuard dei PC: alert solo se una versione "
+                    "installata è colpita (gravità dal CVSS: da 9 critica, da 7 alta, da 4 media), chiuso da solo dopo l'aggiornamento. "
+                    "Avvisi su EPDR o con la tabella delle versioni illeggibile restano «da verificare».",
+                    "Firebox (Contatori IT): firme GAV/IPS ferme da più di 3 giorni, LiveSecurity che scade entro 60 giorni (alta entro 30), "
+                    "tunnel IPsec scesi a zero per due controlli, CPU media 5 minuti sopra l'80% per 3 controlli, riavvio: un alert per "
+                    "condizione, chiuso quando rientra. Soglie in Impostazioni › «Firebox WatchGuard».",
                     "Impostazioni › «Panoramica»: tutte le pagine di configurazione divise per compito (dati, alert, avvisi, controllo), "
                     "ognuna con il suo stato, e in cima «Da sistemare» con le cose da fare.",
                     "Impostazioni › «Letture automatiche»: una scheda per ogni lettura (caselle, Defender, Entra, Secure Score, Intune, "
