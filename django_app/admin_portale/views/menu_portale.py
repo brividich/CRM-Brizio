@@ -14,8 +14,9 @@ import logging
 from urllib.parse import urlsplit
 
 from django.db import DatabaseError, transaction
+from django.contrib import messages
 from django.http import JsonResponse
-from django.shortcuts import get_object_or_404, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.text import slugify
 from django.urls import NoReverseMatch, Resolver404, resolve, reverse
 from django.views.decorators.csrf import csrf_protect
@@ -25,7 +26,10 @@ from core.icon_utils import render_semantic_icon
 from core.templatetags.ui_icons import render_icon
 from core.legacy_models import UtenteLegacy
 from core.acl_v2 import normalize_permission_code
-from core.models import AccessGroup, GroupPermissionGrant, ModuleCategory, NavigationItem, PermissionDefinition, RoutePermissionBinding
+from core.models import (
+    AccessGroup, GroupPermissionGrant, ModuleCategory, NavigationItem, NavigationSnapshot, PermissionDefinition,
+    RoutePermissionBinding,
+)
 from core.module_registry import MODULE_DEFINITIONS, navigation_code_label_map
 from core.navigation_registry import (
     PERMESSO_ASSENTE,
@@ -33,6 +37,8 @@ from core.navigation_registry import (
     bump_navigation_registry_version,
     describe_navigation_items_permission,
     is_external_navigation_item,
+    publish_navigation_snapshot,
+    restore_navigation_snapshot,
 )
 
 from ..decorators import legacy_admin_required
@@ -41,6 +47,7 @@ from . import _helpers
 logger = logging.getLogger(__name__)
 
 SEZIONI = ("topbar", "subnav")
+MAX_SNAPSHOT_ELENCO = 15
 
 # Icone proposte nella galleria della pagina (alias SVG di core.icon_utils).
 ICONE_GALLERIA = (
@@ -421,6 +428,8 @@ def menu_portale(request):
             "sistema_attivo": _sistema_attivo(),
             "n_problemi": dati["problemi"],
             "route_catalog": _helpers._route_catalog(),
+            "snapshots": NavigationSnapshot.objects.select_related("created_by").order_by("-version", "-id")[:MAX_SNAPSHOT_ELENCO],
+            "snapshot_aperto": request.GET.get("istantanee") == "1",
         },
     )
 
@@ -663,3 +672,85 @@ def api_menu_barra_riordina(request):
                 NavigationItem.objects.filter(id=el_id, section="topbar", category__isnull=True).update(order=ordine)
         transaction.on_commit(bump_navigation_registry_version)
     return JsonResponse({"ok": True})
+
+
+def _pagina_della_voce(item: NavigationItem) -> str:
+    """Nome della rotta a cui porta la voce (anche se salvata come indirizzo); vuoto se esterna."""
+    if item.route_name:
+        return item.route_name
+    percorso = urlsplit(_href(item)).path
+    if not percorso.startswith("/"):
+        return ""
+    try:
+        return resolve(percorso).view_name
+    except Resolver404:
+        return ""
+
+
+@legacy_admin_required
+@csrf_protect
+@require_POST
+def menu_proponi_scorciatoie(request):
+    """«Proponi scorciatoie»: riempie le voci della barra che non ne hanno ancora.
+
+    Le proposte stanno in ``admin_portale/scorciatoie_proposte.py``; le voci già
+    compilate restano come sono, quindi si può premere più volte.
+    """
+    from ..scorciatoie_proposte import proposta_per
+
+    riempite: list[str] = []
+    with transaction.atomic():
+        publish_navigation_snapshot(created_by=request.user, note="Prima di «Proponi scorciatoie»")
+        for item in NavigationItem.objects.filter(section="topbar").order_by("order", "id"):
+            if item.scorciatoie:
+                continue
+            voci = proposta_per(_pagina_della_voce(item))
+            if not voci:
+                continue
+            item.scorciatoie = voci
+            item.updated_by = request.user
+            item.save(update_fields=["scorciatoie", "updated_by", "updated_at"])
+            riempite.append(item.label)
+        if riempite:
+            transaction.on_commit(bump_navigation_registry_version)
+    if riempite:
+        messages.success(request, f"Scorciatoie aggiunte a {len(riempite)} voci: {', '.join(riempite)}. "
+                                  "Controllale e correggile nella scheda di ogni voce.")
+    else:
+        messages.info(request, "Nessuna voce da riempire: quelle con una proposta hanno già le loro scorciatoie.")
+    return redirect("admin_portale:navigation_builder")
+
+
+@legacy_admin_required
+@csrf_protect
+@require_POST
+def menu_snapshot_salva(request):
+    """«Salva istantanea»: foto del menu com'è adesso (voci, categorie, scorciatoie, ruoli)."""
+    nota = str(request.POST.get("nota") or "").strip()[:200]
+    with transaction.atomic():
+        snap = publish_navigation_snapshot(created_by=request.user, note=nota)
+    messages.success(request, f"Istantanea v{snap.version} salvata.")
+    return redirect(f"{reverse('admin_portale:navigation_builder')}?istantanee=1")
+
+
+@legacy_admin_required
+@csrf_protect
+@require_POST
+def menu_snapshot_ripristina(request, snapshot_id: int):
+    """«Ripristina»: prima una foto di adesso, poi il menu torna com'era nello snapshot."""
+    snapshot = get_object_or_404(NavigationSnapshot, id=snapshot_id)
+    try:
+        with transaction.atomic():
+            prima = publish_navigation_snapshot(created_by=request.user, note=f"Prima di ripristinare la v{snapshot.version}")
+            esito = restore_navigation_snapshot(snapshot)
+    except DatabaseError:
+        logger.exception("Menu del portale: ripristino della v%s non riuscito", snapshot.version)
+        messages.error(request, "Ripristino non riuscito: il menu è rimasto com'era.")
+        return redirect(f"{reverse('admin_portale:navigation_builder')}?istantanee=1")
+    testo = f"Menu riportato alla v{snapshot.version}: {esito['aggiornate']} voci aggiornate"
+    if esito["ricreate"]:
+        testo += f", {esito['ricreate']} ricreate"
+    if esito["nascoste"]:
+        testo += f", {esito['nascoste']} nate dopo tolte dal menu (non cancellate)"
+    messages.success(request, f"{testo}. Per annullare: «Ripristina» sulla v{prima.version}.")
+    return redirect(f"{reverse('admin_portale:navigation_builder')}?istantanee=1")
