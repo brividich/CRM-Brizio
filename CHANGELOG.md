@@ -14,6 +14,10 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 - `anagrafica/services/anzianita.py`: `tipo_contratto` ricava il tipo dalla tipologia o, se vuota, dalla qualifica (tirocinante, collaboratore, apprendista); i tipi esclusi vengono dalle regole salvate (predefinito invariato: somministrazione, tirocinio, stage, collaborazione, formazione); la correzione vince sul calcolo (`fonte="manuale"`, resta `data_calcolata`).
 - `anagrafica/views/anzianita.py`, `anzianita_servizio.html`: pulsante «⚙ Regole contratti» (popup centrale con tipi, numero di contratti e spunta «Conta») e matita ✎ su ogni riga (popup «Correggi anzianità»: contratti della persona, «Parti da qui», data, nota obbligatoria, «Togli la correzione»); badge «manuale». Salvataggi in POST sulla stessa pagina (stesso permesso HR), con `log_action`. Guida in `core/guide_moduli/contenuti/anagrafica.py`, `docs/moduli/anagrafica.md`. Test in `anagrafica/tests_anzianita_servizio.py`.
 
+### Controllo dimensionale: pagine larghe fino a 1920 px (17/12/2026)
+- `produzione/static/produzione/css/produzione.css`: `.prod` e `.prod-largo` fino a 1920 px e `.content:has(> .prod)` fino a 1968 px (il portale centra a 1680 px): tutte le pagine del modulo (Analisi quote, report CMM, schede P/N e OP, Qualità CMM) usano tutto lo schermo fino a Full HD, oltre restano centrate. Protocollo del report: elenco e dettaglio si allargano con lo schermo e il dettaglio della quota resta a destra fino a 1100 px (prima scendeva sotto la tabella sotto i 1380 px).
+- `analisi_quote.css` / `analisi_quote.js`: elenco delle quote largo 330-440 px secondo lo schermo; grafico dell'andamento e distribuzione alti 400 px da 1280 px e 460 px da 1600 px (prima 340).
+
 ### Report CMM: «Cerca quota» nel protocollo (17/12/2026)
 - `produzione/templates/produzione/report_cmm.html` + `static/produzione/js/protocollo.js`: casella «Cerca quota (nome o gruppo)» nella barra del protocollo; filtra al volo righe, gruppi ed elenco a sinistra, seleziona la prima trovata, Esc svuota; ↑ ↓ saltano le righe nascoste. `produzione.css`: `[hidden]` vince sul display di righe e foglie.
 

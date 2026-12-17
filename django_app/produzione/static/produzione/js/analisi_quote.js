@@ -438,6 +438,8 @@
   const tRiga = (...c) => el('div', { class: 't-riga' }, ...c);
 
   /* ── grafico dell'andamento (una quota) ──────────────────────────────── */
+  /* Grafico e distribuzione (stessa scala verticale): più alti sugli schermi larghi. */
+  const altezzaGrafico = () => window.innerWidth >= 1600 ? 460 : window.innerWidth >= 1280 ? 400 : 340;
   function nelZoom(ri) { return !S.zoom || (ri >= S.zoom[0] && ri <= S.zoom[1]); }
   function coloriOp() {
     // al massimo 3 OP colorati (i più recenti); gli altri grigi: oltre tre i colori dei punti si confondono
@@ -448,7 +450,7 @@
   }
   function graficoQuota(box, x) {
     const pts = x.pts.filter(p => nelZoom(p.ri));
-    const W = Math.max(420, box.clientWidth || 800), H = 340, L = 66, R = 18, T = 14, B = 46;
+    const W = Math.max(420, box.clientWidth || 800), H = altezzaGrafico(), L = 66, R = 18, T = 14, B = 46;
     const pc = scalaPct(x);
     const val = p => pc ? p.u * 100 : p.x;
     const s = statistiche(pts, x.q);
@@ -657,7 +659,7 @@
   /* istogramma dei valori con i limiti */
   function istogramma(box, x, dominio) {
     const pts = x.pts.filter(p => nelZoom(p.ri) && dominio.val(p) !== null && isFinite(dominio.val(p)));
-    const W = 230, H = 340, L = 10, R = 10, T = 14, B = 46;
+    const W = 230, H = altezzaGrafico(), L = 10, R = 10, T = 14, B = 46;
     const pc = scalaPct(x);
     const svg = sv('svg', { class: 'aq-svg', viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': `Distribuzione di ${x.q.nome}` });
     if (pts.length < 2) { box.replaceChildren(svg); return; }

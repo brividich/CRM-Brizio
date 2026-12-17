@@ -3,8 +3,8 @@
 
 {% block title %}{{ a.quota.nome }} · {{ pn }}{% endblock %}
 {% block extra_head %}
-<link rel="stylesheet" href="{% static 'produzione/css/produzione.css' %}?v=20261217a">
-<link rel="stylesheet" href="{% static 'produzione/css/analisi_quote.css' %}?v=20261214a">
+<link rel="stylesheet" href="{% static 'produzione/css/produzione.css' %}?v=20261217b">
+<link rel="stylesheet" href="{% static 'produzione/css/analisi_quote.css' %}?v=20261217b">
 {% endblock %}
 
 {% block body_class %}{{ block.super }}{% if incorporata %} prod-incorporata{% endif %}{% endblock %}
@@ -43,5 +43,5 @@
   </section>
 </div>
 <script src="{% static 'produzione/js/spc.js' %}?v=20261217a" defer></script>
-<script src="{% static 'produzione/js/analisi_quote.js' %}?v=20261217a" defer></script>
+<script src="{% static 'produzione/js/analisi_quote.js' %}?v=20261217b" defer></script>
 {% endblock %}
