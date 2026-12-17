@@ -9,7 +9,8 @@ Stesse credenziali dell'API Endpoint Security (``watchguard_api``).
 * Per le prime ``DRILL_MAX`` voci di botnet, malware e APT si chiede chi le ha contattate: vista
   ``top_blocked_clients`` con ``filter`` = la vista e ``filterValue`` = la voce. I client trovati si collegano al
   PC (IP → ``WatchGuardDispositivo`` presente, poi ``assets.IndirizzoRete``) e, con ``firebox.reports.alert``,
-  aprono un alert per PC e categoria (evento ``firebox_client_bloccato``).
+  aprono un alert per PC e categoria (evento ``firebox_client_bloccato``). Solo i client interni (IP privato o
+  nome): un IP pubblico, o la voce stessa, è l'host esterno che ci ha cercati e resta solo nelle righe.
 * Righe salvate in ``FireboxReportRiga`` (una per giorno, vista, filtro e voce).
 
 Incertezze (nessuna credenziale in sviluppo, campi non verificati su dati reali): ``startDate`` ed ``endDate``
@@ -54,6 +55,9 @@ RIGHE = 50
 DRILL_MAX = 5
 DRILL_RIGHE = 20
 GIORNI_RECUPERO = 3
+# Reti interne (RFC 1918, CGNAT, IPv6 locali): ``is_private`` di Python ci mette anche le reti di documentazione.
+RETI_INTERNE = tuple(ipaddress.ip_network(r) for r in (
+    "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10", "fc00::/7", "fe80::/10"))
 
 
 def attivo() -> bool:
@@ -147,10 +151,28 @@ def pc_del_client(nome: str) -> dict:
             "asset": d.hub_asset if d else None, "come": "nome"}
 
 
+def client_interno(nome: str, voce: str = "") -> bool:
+    """Il client è un PC della rete: IP privato o nome. Un IP pubblico (o la voce stessa) è l'host esterno.
+
+    In prod (17/12) per i siti botnet il report dei client filtrato rende l'IP esterno stesso: sono scansioni da
+    fuori bloccate dal Firebox, non PC interni che contattano botnet; aprivano un alert alto per ogni IP.
+    """
+    nome = (nome or "").strip()
+    if not nome or nome == (voce or "").strip():
+        return False
+    try:
+        ip = ipaddress.ip_address(nome)
+    except ValueError:
+        return True
+    return any(ip in rete for rete in RETI_INTERNE if ip.version == rete.version)
+
+
 def _segnala(giorno, vista, voce, client_riga: FireboxReportRiga, now) -> bool:
     from security.models import SecurityAsset
     from security.services.dedup import make_hash
 
+    if not client_interno(client_riga.nome, voce):
+        return False
     pc = pc_del_client(client_riga.nome)
     chi = pc["host"] or pc["ip"] or client_riga.nome
     src = source()

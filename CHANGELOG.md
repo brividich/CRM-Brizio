@@ -9,6 +9,10 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### SOC: report del Firebox, alert solo per i PC interni (17/12/2026)
+- `security/services/firebox_reports_api.py`: `client_interno()` — l'alert «ha contattato botnet/malware» si apre solo per client con IP interno (10/8, 172.16/12, 192.168/16, 100.64/10, IPv6 locali) o con un nome; un IP pubblico o uguale alla voce resta nelle righe del report. In prod il primo giro (14-16/12) aveva aperto 15 alert alti con l'IP esterno della botnet come «client»: scansioni da fuori bloccate, non PC interni.
+- `security/tests/test_threatsync_firebox.py`: test del client esterno.
+
 ### Fixed
 - `anagrafica/templates/anagrafica/pages/dipendente_retribuzioni.html`: nello storico retributivo del dipendente le colonne che non entravano nello schermo (es. «Cottimo») finivano piegate nel dettaglio ▸ della riga («+10» accanto a «Data retribuzione»); la tabella pivot ora ha `data-fm-autofit="0" data-fm-fold="0"` e scorre di lato con tutte le colonne, come l'export.
 - `anagrafica/services/anzianita.py` (`TRAGUARDI`): i premi del 15° (€ 150) e del 20° anno (€ 200) spettano anche agli operai, non solo agli impiegati; le colonne 15°/20° di Anzianità di servizio non sono più vuote per gli operai (tolto il «non previsto» del giro precedente). Diciture «impiegati» tolte da pagina, tessere, Report PDF, export, guida e `docs/moduli/anagrafica.md`; chiavi dei traguardi ora `tutti_15`/`tutti_20`.
