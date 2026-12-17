@@ -252,19 +252,23 @@ def proposta_misura(riga: dict) -> dict:
     # Toll. negativa: nel PDF e' col segno e puo' essere positiva (Ø8 +0,034/+0,025: zona tutta sopra il
     # nominale); dall'OCR il meno si perde, quindi li' un valore positivo vale come negativo.
     inf = m if (m <= 0 or riga.get("tol_con_segno")) else -m
-    if n == 0 and inf == 0:
+    if riga.get("senza_tolleranza"):
+        misura = {"modo": "minmax", "nom": _fmt(n), "a": "", "b": ""}   # solo il nominale: nessun limite da giudicare
+    elif n == 0 and inf == 0:
         misura = {"modo": "max", "nom": "", "a": _fmt(p), "b": ""}
     else:
         misura = {"modo": "minmax", "nom": _fmt(n), "a": _fmt(n + inf), "b": _fmt(n + p)}
     d = riga["scostamento"]
-    fuori = d > p + 1e-9 or d < inf - 1e-9
-    fuori_di = round(d - p, 4) if d > p + 1e-9 else round(d - inf, 4) if d < inf - 1e-9 else 0.0
+    senza = bool(riga.get("senza_tolleranza"))
+    fuori = not senza and (d > p + 1e-9 or d < inf - 1e-9)
+    fuori_di = round(d - p, 4) if fuori and d > p else round(d - inf, 4) if fuori else 0.0
     dove = " · ".join(x for x in (f"car. {riga['nome']}" if riga.get("nome") else "", riga.get("sezione") or "") if x)
     return {
         "car": car, "nome": "" if car != "altro" else (riga.get("tipo") or "Misura"),
         **misura, "ril": _fmt(a), "dove": dove[:120],
         "fuori": fuori, "fuori_di": fuori_di, "tol_inf_limite": inf, "scostamento": d, "tipo_zeiss": riga.get("tipo") or "",
         "da_verificare": bool(riga.get("da_verificare")), "caratteristica": riga.get("nome") or "",
+        "senza_tolleranza": senza,
     }
 
 
@@ -550,6 +554,7 @@ def righe_da_pagina_pdf(parole: list[tuple], pagina: int = 1, sezione: str = "")
     out: list[dict] = []
     tipo_sospeso = ""
     nome_sospeso = ""
+    ultimo_nome = ""          # l'ultima quota con tolleranze: dà il nome alle sue coordinate senza nome
     ecc_sospesa = None
     # Titolo principale (parte a sinistra dei nomi) e sottotitolo (riga di solo testo allineata ai nomi,
     # es. «PIANO -J- E DIAM -F- Ø46.982÷46.995»): se la misura dopo ha un nome suo, il testo era un
@@ -572,7 +577,7 @@ def righe_da_pagina_pdf(parole: list[tuple], pagina: int = 1, sezione: str = "")
         numerici = sum(1 for w in riga if _colonna(w, col) in _COLONNE_VALORI and _NUMERO.match(w[4]))
         if riga[0][0] < col["name"] - 2 and numerici < 4 and not _NOME.match(riga[0][4]):
             sezione = principale = unito[:120]
-            tipo_sospeso = nome_sospeso = ""
+            tipo_sospeso = nome_sospeso = ultimo_nome = ""
             ecc_sospesa = None
             continue
         if not valori:
@@ -595,8 +600,13 @@ def righe_da_pagina_pdf(parole: list[tuple], pagina: int = 1, sezione: str = "")
         numeri = {k: v for k, v in ((k, _valore_cella(v)) for k, v in valori.items()) if v is not None}
         if col["vecchio"] and "pos" in numeri and "neg" not in numeri:
             numeri["neg"] = 0.0  # formato vecchio: tolleranza di forma o posizione, «neg Tol» vuota
-        if not {"actual", "nominal", "pos", "neg"} <= set(numeri):
-            continue  # valore senza tolleranze (coordinate «Valore X_…»): non si giudica
+        # Valore senza tolleranze (coordinate di una posizione «… Pos P5.Y», «Valore X_…»): si registra per seguirne
+        # l'andamento, con tolleranze a zero e ``senza_tolleranza``; non si giudica mai fuori.
+        senza_tolleranza = not ({"pos", "neg"} & set(numeri))
+        if not {"actual", "nominal"} <= set(numeri) or (not senza_tolleranza and not {"pos", "neg"} <= set(numeri)):
+            continue
+        if senza_tolleranza:
+            numeri["pos"] = numeri["neg"] = 0.0
         a, n, p, m = numeri["actual"], numeri["nominal"], numeri["pos"], numeri["neg"]
         if col["vecchio"] and n == 0 and m > 0:
             # Posizione nel formato vecchio: in «neg Tol» c'e' la tolleranza effettiva (con il bonus di
@@ -606,6 +616,8 @@ def righe_da_pagina_pdf(parole: list[tuple], pagina: int = 1, sezione: str = "")
         coerente = d is not None and abs((a - n) - d) <= max(0.0011, abs(d) * 0.002)
         if not coerente and d is not None and n and abs((math.degrees(a) - n) - d) <= 0.006:
             a, coerente = round(math.degrees(a), 4), True  # angolo con il rilevato stampato in radianti
+        if senza_tolleranza and not coerente:
+            continue  # senza tolleranze vale solo una riga certa (rilevato − nominale = Diff): niente titoli o note
         tipo = (_tipo(" ".join(celle["id"])) if "id" in celle else "") or tipo_sospeso
         if nome and nome_sospeso:
             if principale and not nome_sospeso.startswith(principale):
@@ -614,12 +626,21 @@ def righe_da_pagina_pdf(parole: list[tuple], pagina: int = 1, sezione: str = "")
                 sezione = nome_sospeso[:120]
             nome_sospeso = ""
         nome = (nome or nome_sospeso).strip(" -")
+        if senza_tolleranza and not nome:
+            # coordinata senza nome sotto la sua quota (formato vecchio: «X» in colonna ID sotto «064,00 Pos2D»)
+            etichetta = " ".join(celle.get("id", [])).strip()
+            if not (ultimo_nome and etichetta):
+                continue
+            nome = f"{ultimo_nome} {etichetta}"
+        elif not senza_tolleranza:
+            ultimo_nome = nome
         out.append({
             "nome": nome[:80], "tipo": _tipo_da_nome(nome) or tipo or _tipo_da_nome_it(nome), "misurato": a,
             "nominale": n, "tol_sup": p, "tol_inf": m, "tol_con_segno": True,
             "scostamento": d if coerente else round(a - n, 4),
             "da_verificare": not coerente, "sezione": sezione, "pagina": pagina,
-            "eccedenza": numeri.get("ecc", ecc_sospesa),
+            "eccedenza": None if senza_tolleranza else numeri.get("ecc", ecc_sospesa),
+            "senza_tolleranza": senza_tolleranza,
         })
         tipo_sospeso = nome_sospeso = ""
         ecc_sospesa = None
@@ -640,7 +661,9 @@ def _pdf_ocr(doc) -> list[dict]:
 
 
 def leggi_pdf(contenuto: bytes, ocr: bool = True) -> dict:
-    """PDF del report CMM -> ``{"intestazione", "righe": [misure proposte], "pagine", "metodo"}``."""
+    """PDF del report CMM -> ``{"intestazione", "righe": [misure proposte], "pagine", "metodo"}``.
+
+    Fra le righe anche i valori senza tolleranze (``senza_tolleranza``): solo nominale e rilevato, mai fuori."""
     if not contenuto:
         raise ErroreReport("Nessun file ricevuto.")
     if len(contenuto) > MAX_PDF_BYTES:

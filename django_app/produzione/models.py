@@ -122,10 +122,10 @@ class ReportCMM(models.Model):
 
     @property
     def da_rileggere(self) -> bool:
-        """Report senza quote letto da un lettore più vecchio: il giro lo rilegge."""
-        from .report_cmm_indice import LETTORE
+        """Report letto da un lettore più vecchio: il giro lo rilegge."""
+        from .report_cmm_indice import va_riletto
 
-        return not self.righe and self.lettore < LETTORE
+        return va_riletto(self.righe, self.lettore)
 
 
 class MisuraCMM(models.Model):
@@ -153,6 +153,11 @@ class MisuraCMM(models.Model):
 
     def __str__(self) -> str:
         return self.nome
+
+    @property
+    def senza_tolleranza(self) -> bool:
+        """Valore che il report stampa senza tolleranze (coordinate di una posizione): si segue, non si giudica."""
+        return self.tol_sup == self.tol_inf
 
 
 class NotaQuotaCMM(models.Model):

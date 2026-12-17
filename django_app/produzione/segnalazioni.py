@@ -238,6 +238,7 @@ def misura_per_scheda(m: MisuraCMM) -> dict:
     p = proposta_misura({
         "tipo": m.tipo, "nome": m.nome, "sezione": m.sezione, "nominale": m.nominale, "tol_sup": m.tol_sup,
         "tol_inf": m.tol_inf, "misurato": m.misurato, "scostamento": m.misurato - m.nominale, "tol_con_segno": True,
+        "senza_tolleranza": m.senza_tolleranza,
     })
     return {**{k: p[k] for k in ("car", "nome", "modo", "nom", "a", "b", "ril", "dove")},
             "cmm": {"r": m.report_id, "q": id_quota(m.chiave, m.nominale)}}
