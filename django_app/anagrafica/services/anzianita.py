@@ -7,9 +7,8 @@ dell'agenzia). Determinato, indeterminato e apprendistato contano.
 La «data prima assunzione» della scheda vale solo se più vecchia dello storico
 (storico incompleto) e se non coincide con l'inizio di un contratto escluso.
 
-Premi (tabella dell'amministrazione): impiegati al 15° anno (€ 150) e al 20°
-anno (€ 200); 25° anno a Natale per tutti (nella tabella la lista «Operai»
-comprende anche gli impiegati assunti dal 2000 in poi). L'anno del traguardo è l'anno di
+Premi per tutti, operai e impiegati (deciso dall'utente il 17/12/2026): 15° anno
+(€ 150), 20° anno (€ 200) e 25° anno a Natale. L'anno del traguardo è l'anno di
 prima assunzione + gli anni del premio.
 """
 from __future__ import annotations
@@ -46,8 +45,8 @@ class Traguardo:
 
 
 TRAGUARDI = [
-    Traguardo(15, CAT_IMPIEGATO, 150),
-    Traguardo(20, CAT_IMPIEGATO, 200),
+    Traguardo(15, CAT_TUTTI, 150),
+    Traguardo(20, CAT_TUTTI, 200),
     Traguardo(25, CAT_TUTTI, None, "a Natale"),
 ]
 
