@@ -423,7 +423,7 @@ def unisci_letture(*letture: list[dict]) -> list[dict]:
 
 MAX_PDF_BYTES = 25 * 1024 * 1024
 MAX_PAGINE = 80
-MAX_RIGHE_PDF = 800
+MAX_RIGHE_PDF = 5000     # i report di profili a punti superano le 2.000 righe
 MAX_PAGINE_OCR = 10
 
 _NUMERO = re.compile(r"^[-−–]?\d+(?:[.,]\d+)?$")
@@ -558,6 +558,30 @@ def _unisci_titoli(titoli: list[str]) -> str:
     return " › ".join(out)[:MAX_SEZIONE]
 
 
+def _numeri_riga(celle: dict[str, list[str]]) -> dict[str, float]:
+    """Valori di una riga, colonna per colonna. Una parola davanti al numero è la coda del tipo finita sotto «Actual»
+    («Lunghezza Asse 47,0187»)."""
+    out = {}
+    for k in _COLONNE_VALORI:
+        parole = list(celle.get(k, []))
+        while len(parole) > 1 and parole[0].isalpha():
+            parole.pop(0)
+        v = _valore_cella(" ".join(parole)) if parole else None
+        if v is not None:
+            out[k] = v
+    return out
+
+
+def _rilevato_coerente(numeri: dict[str, float]) -> float | None:
+    """Il rilevato, se rilevato − nominale = Diff (anche con l'angolo rilevato stampato in radianti); ``None`` se non torna."""
+    a, n, d = (numeri.get(k) for k in ("actual", "nominal", "diff"))
+    if a is None or n is None or d is None:
+        return None
+    if abs((a - n) - d) <= max(0.0011, abs(d) * 0.002):
+        return a
+    return round(math.degrees(a), 4) if n and abs((math.degrees(a) - n) - d) <= 0.006 else None
+
+
 def _bordo_nomi(righe: list[list[tuple]], col: dict) -> float | None:
     """Dove cominciano davvero i nomi delle quote nella pagina (l'intestazione «Name» può stare più a sinistra)."""
     inizi = [r[0][0] for r in righe if _colonna(r[0], col) == "name"
@@ -579,7 +603,7 @@ def righe_da_pagina_pdf(parole: list[tuple], pagina: int = 1, sezione: str = "",
     out: list[dict] = []
     tipo_sospeso = ""
     sospesi: list[str] = []   # sottotitoli, o nome andato a capo, in attesa della misura
-    ultimo_nome = ""          # l'ultima quota con tolleranze: dà il nome alle sue coordinate senza nome
+    ultimo_nome = stato.get("ultimo_nome", "")     # l'ultima quota con tolleranze: dà il nome alle sue coordinate senza nome
     ecc_sospesa = None
     # Titolo principale (parte a sinistra dei nomi) e sottotitolo (riga di solo testo allineata ai nomi,
     # es. «PIANO -J- E DIAM -F- Ø46.982÷46.995»): se la misura dopo ha un nome suo, il testo era un
@@ -593,6 +617,13 @@ def righe_da_pagina_pdf(parole: list[tuple], pagina: int = 1, sezione: str = "",
     def titolo(riga: list[tuple]) -> bool:
         x = riga[0][0]
         if _NOME.match(riga[0][4]) or _colonna(riga[0], col) != "name":
+            return False
+        # Nel formato vecchio anche i nomi stanno a sinistra dell'intestazione: se i conti tornano è una misura (angoli
+        # in gradi, valori senza tolleranza), non un titolo.
+        celle: dict[str, list[str]] = {}
+        for w in riga:
+            celle.setdefault(_colonna(w, col), []).append(w[4])
+        if _rilevato_coerente(_numeri_riga(celle)) is not None:
             return False
         if x < col["name"] - 2:
             return sum(1 for w in riga if _colonna(w, col) in _COLONNE_VALORI and _NUMERO.match(w[4])) < 4
@@ -651,7 +682,7 @@ def righe_da_pagina_pdf(parole: list[tuple], pagina: int = 1, sezione: str = "",
                 tipo_sospeso = _tipo(" ".join(celle["id"])) or tipo_sospeso
             ecc_sospesa = _valore_cella(valori["ecc"])  # anche in gradi/primi/secondi
             continue
-        numeri = {k: v for k, v in ((k, _valore_cella(v)) for k, v in valori.items()) if v is not None}
+        numeri = _numeri_riga(celle)
         if col["vecchio"] and "pos" in numeri and "neg" not in numeri:
             numeri["neg"] = 0.0  # formato vecchio: tolleranza di forma o posizione, «neg Tol» vuota
         # Valore senza tolleranze (coordinate di una posizione «… Pos P5.Y», «Valore X_…»): si registra per seguirne
@@ -667,9 +698,9 @@ def righe_da_pagina_pdf(parole: list[tuple], pagina: int = 1, sezione: str = "",
             # massimo materiale, mai sotto quella a disegno); l'eccedenza stampata si calcola su questa.
             p, m = max(p, m), 0.0
         d = numeri.get("diff")
-        coerente = d is not None and abs((a - n) - d) <= max(0.0011, abs(d) * 0.002)
-        if not coerente and d is not None and n and abs((math.degrees(a) - n) - d) <= 0.006:
-            a, coerente = round(math.degrees(a), 4), True  # angolo con il rilevato stampato in radianti
+        esatto = _rilevato_coerente(numeri)
+        coerente = esatto is not None
+        a = esatto if coerente else a
         if senza_tolleranza and not coerente:
             continue  # senza tolleranze vale solo una riga certa (rilevato − nominale = Diff): niente titoli o note
         tipo = (_tipo(" ".join(celle["id"])) if "id" in celle else "") or tipo_sospeso
@@ -697,7 +728,7 @@ def righe_da_pagina_pdf(parole: list[tuple], pagina: int = 1, sezione: str = "",
         sospesi = []
         titoli = []
         ecc_sospesa = None
-    stato.update(titoli=titoli, principale=principale)
+    stato.update(titoli=titoli, principale=principale, ultimo_nome=ultimo_nome)
     return out, sezione, testata
 
 

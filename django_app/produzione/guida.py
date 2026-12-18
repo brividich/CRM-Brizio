@@ -179,7 +179,8 @@ SEZIONI: list[dict] = [
                   "gruppo; «Ordina» come nel report, per volte fuori, Cpk peggiore, vicinanza al limite o nome. La "
                   "casella accanto a una quota la mette nel Confronto (fino a 6). «senza toll.» = valore che il report "
                   "stampa senza tolleranze (es. le coordinate Y e Z di una posizione): se ne segue l'andamento, ma non va "
-                  "mai fuori e non ha Cpk."),
+                  "mai fuori e non ha Cpk. Non si registrano le righe del report con due valori stampati uno sopra "
+                  "l'altro, perché il dato non è certo: per quelle vale il PDF."),
             ("def", [
                 ("Quota", "statistiche (misure, fuori, media e scarto dal nominale, deviazione standard σ, Cp, Cpk con "
                  "Capace ≥ 1,33 / Al limite 1–1,33 / Non capace < 1, min÷max, ultima misura) e grafico con zona di "

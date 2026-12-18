@@ -9,6 +9,13 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Report CMM: registrate anche le quote che il lettore saltava (18/12/2026)
+- Lettore (`anomalie/report_cmm.py`): nei report del formato vecchio si registrano anche gli angoli in gradi, i valori senza tolleranza e le quote con il tipo lungo («Lunghezza Asse»); una riga è una misura se rilevato − nominale = Diff. Le coordinate a inizio pagina prendono il nome della quota della pagina prima.
+- Limite per report da 800 a 5.000 quote: i report con molti punti erano tagliati.
+- Le righe con due valori sovrapposti nello stesso punto restano fuori: il dato non è certo.
+- Sempre `LETTORE = 4`: una sola rilettura dei report dopo il deploy. Cambiano conteggi, Cpk e fuori tolleranza dei report interessati.
+- Guida, Centro guide, `docs/moduli/produzione.md`. Test: `tests_report_cmm.py` (`RigheASinistraTests`). Nessuna migrazione.
+
 ### Report CMM: le descrizioni delle quote si leggono tutte e si vedono nelle Quote dell'OP (18/12/2026)
 - Lettore (`anomalie/report_cmm.py`): non si perdono più le descrizioni lunghe, quelle dei report con intestazione «Nome» e quelle scritte su più righe di fila (unite con «›»). `LETTORE = 4` (`report_cmm_indice.py`): il giro rilegge i report già caricati.
 - «Quote dell'OP», «Quote del pezzo» e scheda OP: quote sotto la loro descrizione e «Cerca quota o descrizione»; descrizione anche nel dettaglio della quota (`segnalazioni.py`, `report_cmm_pagine.py`, `_quadro_quote.html`, `quota_pannello.js`, `produzione.css`).
