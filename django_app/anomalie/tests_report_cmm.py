@@ -625,6 +625,27 @@ class RigheASinistraTests(SimpleTestCase):
         self.assertFalse(righe[0]["fuori"])
         self.assertFalse(righe[0]["da_verificare"])
 
+    def test_il_testo_nascosto_non_entra_mai(self):
+        """Dell'angolo ricalcolato si ristampano solo le cifre cambiate; il nome nascosto non sta sotto quello stampato."""
+        import fitz
+
+        doc = fitz.open()
+        pagina = doc.new_page(width=595, height=842)
+        largo = lambda t: fitz.get_text_length(t, fontsize=8)  # noqa: E731
+        x = 241
+        for vecchia, nuova in (("-21", "40"), ("\u00b0", None), ("16", "13"), ("'", None), ("15", "35"), ('"', None)):
+            if nuova:
+                pagina.insert_text((x, 100), vecchia, fontsize=8, fill_opacity=0)
+                pagina.insert_text((x + largo(vecchia) - largo(nuova), 100), nuova, fontsize=8)
+            else:
+                pagina.insert_text((x, 100), vecchia, fontsize=8)
+            x += largo(vecchia)
+        pagina.insert_text((43, 100), "041A,00", fontsize=8, fill_opacity=0)
+        pagina.insert_text((90, 100), "039,00", fontsize=8)
+        pagina.insert_text((304, 99.5), "8.1000", fontsize=8, fill_opacity=0)
+        pagina.insert_text((304, 99.5), "8.0000", fontsize=8)
+        self.assertEqual(sorted(w[4] for w in rc._parole_stampate(pagina)), ["039,00", "40\u00b013'35\"", "8.0000"])
+
     def test_pagina_tutta_trasparente_si_legge_lo_stesso(self):
         import fitz
 
