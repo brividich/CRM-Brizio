@@ -9,6 +9,9 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Storico retributivo: tabella dentro la pagina (18/12/2026)
+- `dipendente_retribuzioni.html`: niente più riquadro con scorrimento interno. La tabella usa tutta la larghezza, in verticale scorre la pagina e le intestazioni si fermano sotto il menu. Con molte voci le celle si compattano; se ancora non entrano compare una barra orizzontale sempre in vista sul fondo dello schermo, con data, anno e intestazioni che restano visibili. Nessuna migrazione.
+
 ### Storico retributivo: tema scuro e intestazioni allineate (18/12/2026)
 - `dipendente_retribuzioni.html`: nel tema scuro righe alterne, variazioni, voci manuali e legenda hanno colori scuri leggibili (prima righe bianche con testo chiaro) e linee visibili tra le righe. Titoli lunghi a capo e allineati ai numeri, così le ultime colonne (RML, RAL) non escono dallo schermo.
 - `fm-table-enhanced.js` (tutte le tabelle): le intestazioni bloccate solo in alto non vengono più trattate come colonne fisse a sinistra; scorrendo o cambiando larghezza finivano sovrapposte e fuori posto. Versione dello script in `base.html`. Nessuna migrazione, serve `collectstatic`.
