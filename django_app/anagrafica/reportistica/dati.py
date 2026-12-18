@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import calendar
 import logging
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 
 from django.utils import timezone
@@ -264,6 +264,9 @@ def carica_dipendenti() -> list[Dipendente]:
             "legacy_anagrafica_id", "data_nascita", "genere", "titolo_studio", "titolo_studio_dettaglio",
         ), "legacy_anagrafica_id", ids)
     }
+    from anagrafica.services.contratto_in_vigore import VUOTO, contratti_in_vigore
+
+    contratti = contratti_in_vigore(ids)
     out: list[Dipendente] = []
     for row in rows:
         lid = int(row.get("id") or 0)
@@ -274,6 +277,7 @@ def carica_dipendenti() -> list[Dipendente]:
         # di un id fuso (la scheda puo' essere stata compilata sul doppione).
         az = next((az_map[i] for i in fusi if i in az_map), None)
         civ = next((civ_map[i] for i in fusi if i in civ_map), None)
+        contratto = next((contratti[i] for i in fusi if i in contratti and contratti[i] != VUOTO), VUOTO)
         out.append(Dipendente(
             id=lid,
             nominativo=naming.nome_completo(row.get("nome"), row.get("cognome")) or f"Dipendente #{lid}",
@@ -283,9 +287,9 @@ def carica_dipendenti() -> list[Dipendente]:
             centro_costo=str(row.get("centro_di_costo_nome") or "").strip(),
             mansione=str(row.get("mansione") or "").strip(),
             ruolo_aziendale=(az.ruolo_aziendale if az else "") or "",
-            contratto=(az.tipologia_contratto if az else "") or "",
-            contratto_label=(az.get_tipologia_contratto_display() if az and az.tipologia_contratto else ""),
-            livello=(az.livello_inquadramento if az else "") or "",
+            contratto=contratto.tipologia,
+            contratto_label=contratto.tipologia_label,
+            livello=contratto.livello,
             data_assunzione=(az.data_assunzione_ultima or az.data_prima_assunzione) if az else None,
             data_cessazione=az.data_cessazione if az else None,
             data_nascita=civ.data_nascita if civ else None,
@@ -318,7 +322,14 @@ class Contesto:
 
     def _tutti(self) -> list[Dipendente]:
         if "tutti" not in self._cache:
-            self._cache["tutti"] = carica_dipendenti()
+            from .sezioni import _vede_dati_riservati
+
+            tutti = carica_dipendenti()
+            if not _vede_dati_riservati(self.request):
+                # Livello = dato HR, come nell'elenco: tolto alla fonte, così non esce
+                # né dalle colonne né per deduzione dai filtri e dai conteggi.
+                tutti = [replace(d, livello="") for d in tutti]
+            self._cache["tutti"] = tutti
         return self._cache["tutti"]
 
     def dipendenti_perimetro(self) -> list[Dipendente]:

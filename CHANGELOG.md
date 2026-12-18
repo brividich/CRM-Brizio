@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Elenco dipendenti: tipo contratto e livello dal contratto in vigore (18/12/2026)
+- `anagrafica/services/contratto_in_vigore.py` (nuovo): elenco, filtro «Tipo contratto», schede dei reparti, report dipendenti, stampa scheda, ex dipendenti, reportistica e relativi export leggono tipo e livello dallo storico contratti, come il riquadro «Contratto & Inquadramento». Prima leggevano due campi della scheda non più modificabili: livello sempre vuoto, tipo fermo al vecchio import.
+- Il livello resta un dato HR: senza permesso non compare nella stampa della scheda né nella reportistica (colonne, filtri, conteggi).
+- `services/anzianita.py`: chi è passato dalla somministrazione a un contratto con Novicrom rientra in «Anzianità di servizio».
+- Guida dell'elenco, `docs/moduli/anagrafica.md`. Test: `tests_contratto_in_vigore.py`. Nessuna migrazione, niente `collectstatic`.
+
 ### Controllo dimensionale: più programmi dello stesso P/N insieme (18/12/2026)
 - Report CMM, «Unisci altri programmi»: un solo protocollo con i programmi che hanno misurato lo stesso S/N, colonna «Programma», conteggi ed esito complessivi (`views.py`, `report_cmm_pagine.py`, `report_cmm.html`, `protocollo.js`, `quota_pannello.js`, `produzione.css`).
 - Analisi quote, «Insieme a» e «Unisci le quote uguali»: quote di più programmi nello stesso elenco; Cpk complessivo solo se i programmi sono allineati (`analisi_quote.js`, `spc.js`, `analisi_quote.css`, `_analisi_app.html`, `report_cmm_indice.py`). PDF di capacità con una sezione per programma (`pdf_capacita.py`), CSV con la colonna «Programma».

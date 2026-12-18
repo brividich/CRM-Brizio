@@ -60,8 +60,8 @@ REGISTRO: dict[str, Colonna] = {c.chiave: c for c in [
     # --- aziendale ---
     Colonna("badge", "Badge", "aziendale", "badge", sezione="Rapporto di lavoro"),
     Colonna("ruolo_aziendale", "Ruolo aziendale", "aziendale", "ruolo_aziendale", sezione="Rapporto di lavoro"),
-    Colonna("tipologia_contratto", "Tipo contratto", "aziendale", "tipologia_contratto", sezione="Rapporto di lavoro"),
-    Colonna("livello", "Livello inquadramento", "aziendale", "livello_inquadramento", permesso="hr", sensibile=True, sezione="Rapporto di lavoro"),
+    Colonna("tipologia_contratto", "Tipo contratto", "contratto", "tipologia_label", sezione="Rapporto di lavoro"),
+    Colonna("livello", "Livello inquadramento", "contratto", "livello", permesso="hr", sensibile=True, sezione="Rapporto di lavoro"),
     Colonna("assunzione", "Prima assunzione", "aziendale", "data_prima_assunzione", tipo="date", sezione="Rapporto di lavoro"),
     Colonna("assunzione_ultima", "Ultima assunzione", "aziendale", "data_assunzione_ultima", tipo="date", sezione="Rapporto di lavoro"),
     Colonna("fine_prova", "Fine periodo di prova", "aziendale", "prova_data_fine", tipo="date", sezione="Rapporto di lavoro"),
@@ -168,6 +168,14 @@ def _carica_aziendale(ids, campi):
         for r in DipendenteAnagraficaAziendale.objects.filter(legacy_anagrafica_id__in=blocco).values("legacy_anagrafica_id", *campi):
             out[r["legacy_anagrafica_id"]] = r
     return out
+
+
+def _carica_contratto(ids):
+    """Tipo e livello del contratto in vigore (storico contratti, come nella scheda)."""
+    from .contratto_in_vigore import contratti_in_vigore
+
+    return {lid: {"tipologia_label": c.tipologia_label, "livello": c.livello}
+            for lid, c in contratti_in_vigore(ids).items()}
 
 
 def _carica_civile(ids, campi):
@@ -303,6 +311,8 @@ def arricchisci(rows: list[dict], colonne: list[Colonna]) -> None:
     dati: dict[str, dict] = {}
     if "aziendale" in gruppi:
         dati["aziendale"] = _carica_aziendale(ids, sorted({c.campo for c in gruppi["aziendale"]}))
+    if "contratto" in gruppi:
+        dati["contratto"] = _carica_contratto(ids)
     if "civile" in gruppi:
         dati["civile"] = _carica_civile(ids, sorted({c.campo for c in gruppi["civile"]}))
     if "formazione" in gruppi:
