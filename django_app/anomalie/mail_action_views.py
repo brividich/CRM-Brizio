@@ -92,6 +92,12 @@ def mail_action_view(request: HttpRequest, token: str) -> HttpResponse:
     if action == "rispondi_info":
         return _rispondi_info_view(request, token_obj, anomalie_live)
 
+    from . import fasi
+
+    # Caporeparto della fase, per l'etichetta in «A quale CAR?».
+    car_fase = fasi.car_per_anomalie([a["id"] for a in anomalie_live])
+    for a in anomalie_live:
+        a["fase_car"] = car_fase.get(a["id"], {}).get("nome", "")
     gruppi = _raggruppa(token_obj, anomalie_live)
     from .decisione_qualita import cc_puo_chiudere
 

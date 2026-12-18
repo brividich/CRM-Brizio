@@ -63,7 +63,7 @@ SEZIONI: list[dict] = [
                 ("Operatore / collaudatore", "apre i controlli e segnala le anomalie («Apertura Segnalazione»)."),
                 ("Capocommessa dell'OP", "decide sulle anomalie dei propri OP, dal portale o dal link della mail."),
                 ("CAR dell'OP", "riceve le mail in copia e, se abilitato, decide sugli OP di cui è incaricato. "
-                 "Per i collaudi di benestare è il destinatario principale."),
+                 "Per i collaudi di benestare è il destinatario principale. Una fase di controllo può avere un caporeparto suo."),
                 ("Capo del team", "con «modificare» sul team (ruolo Caporeparto) vede e decide sugli OP del suo team: "
                  "quelli dove lui o un membro del team è capocommessa o CAR e quelli con anomalie aperte dal team."),
                 ("Chi gestisce tutti gli OP", "decide su qualunque OP (in «Ruoli e permessi»: anomalie, modificare = "
@@ -106,6 +106,10 @@ SEZIONI: list[dict] = [
                 "Configurazione e le più usate; scrivendo l'elenco si filtra. Puoi anche scriverne una nuova; se è uguale a "
                 "una proposta a parte maiuscole e spazi, si salva con la grafia proposta. "
                 "Vale per tutti i blocchi e si può cambiare durante il controllo con «Cambia».",
+                "Scegli il «Caporeparto di questa fase»: di serie è quello dell'OP; cambialo se la fase è di un altro "
+                "reparto (elenco dei capi reparto di Configurazione). Vale solo per le anomalie di questa fase: è lui in "
+                "copia nella mail (o destinatario, nei collaudi di benestare) e vede e gestisce l'OP come il CAR. Le altre fasi tengono il "
+                "loro. Si cambia anche durante il controllo, nella barra in alto.",
                 "Sotto «Mail al capocommessa: una sola, a fine controllo» vedi a chi andrà la mail: «A» il capocommessa "
                 "(il CAR per i collaudi di benestare), «In copia» l'altro.",
                 "Per mettere in copia un altro capocommessa premi «+ Aggiungi altro capocommessa» e sceglilo dall'elenco; "
@@ -119,13 +123,16 @@ SEZIONI: list[dict] = [
             ("p", "Si possono aggiungere solo persone dell'anagrafica con un'email di notifica (al massimo 10): ricevono la "
                   "stessa mail con il link di decisione, quindi non si accettano indirizzi esterni. I destinatari si "
                   "cambiano anche durante il controllo, dalla barra in alto, e valgono per le mail successive."),
-            ("p", "Se sull'OP c'è già un controllo non terminato (tuo o di un collega), compare l'elenco dei controlli "
-                  "aperti con fase, ora e blocchi salvati: con «Riprendi» continui il tuo, con «Partecipa» lavori sullo "
+            ("p", "Se sull'OP c'è già un controllo non terminato (tuo o di un collega), compare «Fasi già controllate su questo OP» "
+                  "con fase, controllore, caporeparto e blocchi salvati: con «Riprendi» continui il tuo, con «Partecipa» lavori sullo "
                   "stesso controllo del collega insieme a lui (che riceve un avviso). Non c'è un limite di giorni. Compaiono anche i "
-                  "controlli già terminati che hanno ancora anomalie aperte: con «Riapri» e poi «Riapri e prosegui» il "
+                  "controlli già terminati che hanno ancora anomalie aperte: con «Apri e modifica» e poi «Riapri e prosegui» il "
                   "turno dopo aggiunge i seriali rimasti allo stesso controllo, anche se l'aveva iniziato un collega; i "
                   "blocchi salvati restano com'erano e a «Termina controllo» la mail riporta solo le anomalie nuove. "
-                  "Quando tutte le anomalie sono chiuse il controllo non si riapre più. Per un controllo nuovo scrivi comunque la fase. "
+                  "Quando tutte le anomalie sono chiuse il controllo non si riapre più. Resta in elenco come «tutte le anomalie chiuse». "
+                  "Se controlli una fase successiva non riaprire: compila «Nuova fase di controllo» qui sotto, le anomalie "
+                  "sono nuove, con il loro codice. Quelle della fase prima, anche di un altro controllore, si correggono finché "
+                  "il capocommessa non ha deciso. Le sezioni si aprono e si chiudono con un clic sul titolo. "
                   "I controlli rimasti vuoti (nessun blocco salvato e nessuna bozza) si chiudono da soli dopo 24 ore."),
             ("def", [
                 ("Quando parte la mail", "una sola volta, quando premi «Termina controllo»."),
@@ -157,9 +164,9 @@ SEZIONI: list[dict] = [
                   "«Controlli da riprendere» elenca su tutti gli OP dove puoi aprire segnalazioni i controlli aperti (anche "
                   "con tutto già salvato) e quelli terminati negli ultimi 7 giorni con anomalie ancora aperte, di chiunque: "
                   "con chi ci lavora, blocchi salvati, cosa resta da salvare e l'ultimo aggiornamento. Il pulsante dice "
-                  "«Riprendi» se è tuo o ci partecipi già, «Partecipa» se è di un collega, «Riapri» se è terminato."),
+                  "«Riprendi» se è tuo o ci partecipi già, «Partecipa» se è di un collega, «Apri e modifica» se è terminato."),
             ("passi", [
-                "Premi «Partecipa» accanto al controllo (oppure, entrando nell'OP, in «Controlli da riprendere su questo OP»).",
+                "Premi «Partecipa» accanto al controllo (oppure, entrando nell'OP, in «Fasi già controllate su questo OP»).",
                 "Compare «Controllo di …» con fase, blocchi salvati e anomalie da salvare: premi «Partecipa e prosegui».",
                 "Da qui lavorate sullo stesso controllo: ognuno scrive il suo blocco di S/N (la bozza è di ciascuno), i "
                 "blocchi salvati compaiono a tutti entro pochi secondi con il nome di chi li ha scritti, e sotto la "
@@ -284,7 +291,7 @@ SEZIONI: list[dict] = [
         "blocchi": [
             ("p", "La pagina ha tre colonne: ordini di produzione, anomalie dell'OP scelto, dettaglio dell'anomalia. "
                   "Da telefono e da tablet in verticale (schermo sotto i 1024 px) le tre colonne diventano le schede Ordini, Anomalie e Dettaglio in basso; "
-                  "le tabelle diventano schede (la Tabella degli OP si ordina con «Ordina per»), «Pezzi» mostra un riquadro per S/N e «Per fase» scorre di lato."),
+                  "le tabelle diventano schede (la Tabella degli OP si ordina con «Ordina per»), «Pezzi» mostra una fase sotto l'altra e «Percorso» scorre di lato."),
             ("ul", [
                 "Ordini: i filtri «Con aperte» (quello di partenza: gli OP con anomalie ancora aperte), «In carico a me» "
                 "e «Tutti» (anche gli OP con sole anomalie chiuse), con i conteggi. «In carico a me» guarda ogni "
@@ -339,11 +346,15 @@ SEZIONI: list[dict] = [
                 "dal più fermo (giorni dall'ultima modifica della più vecchia, in arancione da 3 giorni). «Per "
                 "capocommessa»: gli OP raggruppati per capocommessa. «Tabella»: OP, P/N, capocommessa, CAR, da "
                 "decidere, in corso, chiuse, tue e «Ferma da», ordinabile cliccando l'intestazione.",
-                "Anomalie — «Per S/N» e «Per stato» come prima; «Per fase»: le colonne Da decidere, Qualità, Attesa "
+                "Anomalie — «Per S/N»: una sezione per fase di controllo, la più recente in alto («Nuova» finché ha anomalie da "
+                "decidere), con controllore, data e caporeparto; «Senza fase» raccoglie le segnalazioni fatte fuori da un "
+                "controllo. «Per stato» come prima; «Percorso»: le colonne Da decidere, Qualità, Attesa "
                 "cliente / terzista, Chiarimenti, Chiuse; «Per ruolo»: a chi tocca (capocommessa, qualità, controllore, "
                 "CAR segnalato); «Tabella»: codice, S/N, stato, qualità, «In carico a» con il nome e «Ferma da»; "
-                "«Pezzi»: i seriali per tipo di difetto, colorati da decidere / in corso / chiuse.",
-                "In tutte le viste un clic apre l'anomalia nel dettaglio a destra.",
+                "«Pezzi»: una riga per S/N e una colonna per fase di controllo, colorati da decidere / in corso / chiuse.",
+                "Fasi, gruppi e colonne si chiudono e si riaprono con un clic sul titolo (la scelta resta).",
+                "In tutte le viste un clic apre l'anomalia nel dettaglio a destra. Accanto a una misura, «in fase 60 era "
+                "0.1184» è il valore della stessa quota sugli stessi S/N nella fase prima: un clic apre quell'anomalia.",
             ]),
         ],
     },
@@ -488,7 +499,7 @@ SEZIONI: list[dict] = [
                 "terzista). «Segnalato al CAR» si spunta da solo quando parte la mail del portale ai CAR scelti. Se non "
                 "spunti «Segnalato», la segnalazione la fa la qualità.",
                 "Con «Segnala a CAR» scegli in «A quale CAR?» uno o più capi reparto: nessuno è scelto di serie (il CAR "
-                "dell'OP è indicato con «· CAR dell'OP» e riceve comunque il riepilogo delle modifiche; le altre scelte "
+                "dell'OP è indicato con «· CAR dell'OP», quello di una fase con «· CAR della fase», e riceve comunque il riepilogo delle modifiche; le altre scelte "
                 "vengono dai capi reparto di Configurazione). Al salvataggio solo i CAR appena scelti ricevono la mail "
                 "«Segnala a CAR» con l'anomalia, la decisione e il link, più una notifica nel portale.",
                 "Se serve una modifica ad attrezzatura/utensili, programma o ciclo, «＋ Crea SMO» (accanto ai flag) apre la "

@@ -478,7 +478,7 @@ def notify_op_completati(op_ids: list[str] | None = None, *, now=None) -> int:
     from anomalie.automation_models import AnomalieAutomazioneMarker as M
     from anomalie.mail_action_service import _fetch_pn_for_ops
     from anomalie.silenzia_op import togli_silenziati
-    from automazioni.services import _resolve_op_recipients
+    from anomalie.fasi import destinatari_op
 
     now = now or timezone.now()
     if op_ids is None:
@@ -492,7 +492,7 @@ def notify_op_completati(op_ids: list[str] | None = None, *, now=None) -> int:
         chiave = f"{op_key}#{len(rows)}"
         if _marker_exists(M.Tipo.OP_COMPLETATO, chiave):
             continue
-        recs = _resolve_op_recipients(op_id)
+        recs = destinatari_op(op_id, [r.get("id") for r in rows])
         to = togli_silenziati(op_id, _dedup_emails(r.get("email") for r in recs))
         if not to:
             # Nessun destinatario risolvibile: si marca comunque per non riprovare a ogni run.

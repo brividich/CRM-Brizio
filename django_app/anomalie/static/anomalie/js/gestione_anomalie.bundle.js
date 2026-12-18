@@ -1750,7 +1750,7 @@ const PREF_RAGGRUPPA = "ga_raggruppa_anomalie";
 const PREF_VISTA_OP = "ga_vista_ordini";
 // Viste delle due colonne: «elenco» e «sn»/«stato» sono quelle di sempre.
 const VISTE_ORDINI = [["elenco", "Elenco"], ["coda", "Coda di lavoro"], ["persona", "Per capocommessa"], ["tabella", "Tabella"]];
-const VISTE_ANOMALIE = [["sn", "Per S/N"], ["stato", "Per stato"], ["kanban", "Per fase"], ["ruolo", "Per ruolo"], ["tabella", "Tabella"], ["pezzi", "Pezzi"]];
+const VISTE_ANOMALIE = [["sn", "Per S/N"], ["stato", "Per stato"], ["kanban", "Percorso"], ["ruolo", "Per ruolo"], ["tabella", "Tabella"], ["pezzi", "Pezzi"]];
 const VISTE_LARGHE = ["kanban", "tabella", "pezzi"];
 const PREF_GRUPPI_CHIUSI = "ga_gruppi_chiusi";
 const PREF_SEZIONI_CHIUSE = "ga_sezioni_chiuse";
@@ -1773,7 +1773,43 @@ const scriviPref = (k, v) => {
 // Gruppi dell'elenco anomalie. «sn»: un gruppo per blocco di seriali (o S/N
 // senza blocco), le chiuse in fondo. «stato»: «Da decidere», poi un gruppo per
 // avanzamento delle aperte, le chiuse in fondo. Le chiuse partono chiuse.
-const raggruppaAnomalie = (list, modo) => {
+// Fasi di controllo dell'OP, dalla più recente: ognuna col suo controllore, la sua data e il
+// suo caporeparto (quello dell'OP se non ne ha uno suo). «Senza fase» (segnalazioni fatte
+// fuori da un controllo) in fondo. Vuoto se nessuna anomalia ha una fase.
+const chiaveFase = f => String(f || "").trim().replace(/\s+/g, " ").toLowerCase();
+const fasiDellOp = (list, carOp) => {
+  const per = new Map();
+  list.forEach(a => {
+    const k = chiaveFase(a.fase);
+    if (!per.has(k)) per.set(k, {
+      k,
+      nome: String(a.fase || "").trim(),
+      data: "",
+      controllori: [],
+      car: [],
+      items: []
+    });
+    const f = per.get(k);
+    f.items.push(a);
+    if (a.controllo_data && a.controllo_data > f.data) f.data = a.controllo_data;
+    [[f.controllori, a.controllo_operatore], [f.car, a.fase_car || (carOp && carOp !== "—" ? carOp : "")]].forEach(([l, v]) => {
+      if (v && !l.includes(v)) l.push(v);
+    });
+  });
+  const fasi = [...per.values()].filter(f => f.k).sort((x, y) => y.data > x.data ? 1 : y.data < x.data ? -1 : 0);
+  if (!fasi.length) return [];
+  // «Nuova»: l'ultima di più fasi, finché ha anomalie da decidere.
+  fasi[0].nuova = fasi.length > 1 && fasi[0].items.some(isDaDecidere);
+  return per.has("") ? [...fasi, per.get("")] : fasi;
+};
+const raggruppaAnomalie = (list, modo, fasi) => {
+  if (modo !== "stato" && fasi && fasi.length) {
+    return fasi.flatMap(f => raggruppaAnomalie(list.filter(a => chiaveFase(a.fase) === f.k), modo).map(g => ({
+      ...g,
+      key: g.key === "sn:chiuse" ? `sn:chiuse:${f.k}` : g.key,
+      faseK: f.k
+    })));
+  }
   const gruppi = [];
   const perKey = new Map();
   const add = (key, def, a) => {
@@ -3300,7 +3336,8 @@ function GestioneAnomalie() {
     });
   }, [anomalie, searchSn, snFilter, raggruppa, pageFilter, mostraTutte]);
   const nInCarico = useMemo(() => anomalie.filter(a => a.in_carico_a_me).length, [anomalie]);
-  const gruppiAnomalie = useMemo(() => raggruppaAnomalie(filteredSeriali, raggruppa), [filteredSeriali, raggruppa]);
+  const fasiOp = useMemo(() => fasiDellOp(anomalie, op.car), [anomalie, op.car]);
+  const gruppiAnomalie = useMemo(() => raggruppaAnomalie(filteredSeriali, raggruppa, fasiOp), [filteredSeriali, raggruppa, fasiOp]);
   // Ordine di «precedente/successiva»: quello dei gruppi a video.
   const ordineVisibile = useMemo(() => gruppiAnomalie.flatMap(g => g.items), [gruppiAnomalie]);
   const nDaDecidere = useMemo(() => anomalie.filter(isDaDecidere).length, [anomalie]);
@@ -3317,6 +3354,7 @@ function GestioneAnomalie() {
       const p = (personePassa || []).find(x => String(x.id) === id);
       return p && p.nome || sn.passa_a === v && sn.passa_a_nome || "persona indicata";
     }
+    if (v === "ruolo:car_op" && sn.fase_car) return `CAR della fase · ${sn.fase_car}`;
     if (v === "ruolo:car_op") return `CAR dell'OP${op.car ? ` · ${op.car}` : ""}`;
     if (v === "ruolo:cc") return `Capocommessa${op.capo ? ` · ${op.capo}` : ""}`;
     if (v === "ruolo:controllore") return `Controllore${sn.controllo_operatore ? ` · ${sn.controllo_operatore}` : ""}`;
@@ -5485,7 +5523,9 @@ function GestioneAnomalie() {
     const ids = g.items.map(y => y.local_id);
     const tutto = Boolean(clonaIds) && ids.every(x => clonaIds.includes(x));
     const b = g.blocco;
-    const meta = b ? [b.fase ? `Fase ${b.fase}` : "", b.controllo_operatore, fmtData(b.controllo_data)].filter(Boolean).join(" · ") : "";
+    // Fase, controllore e data sono nella testata della fase: qui solo se la fase ne ha più d'uno.
+    const faseDelGruppo = g.faseK !== undefined && fasiOp.find(f => f.k === g.faseK);
+    const meta = b && !(faseDelGruppo && faseDelGruppo.controllori.length < 2) ? [faseDelGruppo ? "" : b.fase ? `Fase ${b.fase}` : "", b.controllo_operatore, fmtData(b.controllo_data)].filter(Boolean).join(" · ") : "";
     const visibili = chiuso ? g.items.filter(a => a.item_id === sn.item_id) : g.items;
     return /*#__PURE__*/React.createElement("div", {
       key: g.key,
@@ -5518,9 +5558,55 @@ function GestioneAnomalie() {
       className: "ga-blk__todo"
     }, daDec, " da decidere")), meta && !chiuso && /*#__PURE__*/React.createElement("span", {
       className: "ga-grp__meta"
-    }, meta))), visibili.length > 0 && /*#__PURE__*/React.createElement("div", {
+    }, meta))), visibili.length > 0 ? /*#__PURE__*/React.createElement("div", {
       className: "ga-grp__body"
-    }, visibili.map(renderAnomalia)));
+    }, visibili.map(renderAnomalia)) : !chiuso && /*#__PURE__*/React.createElement("div", {
+      className: "ga-grp__body"
+    }, /*#__PURE__*/React.createElement("div", {
+      className: "ga-hint"
+    }, "Nessuna.")));
+  };
+
+  // CAR nella scheda dell'OP: uno solo, o uno per fase quando cambia.
+  const testoCarOp = fasiOp.some(f => f.items.some(a => a.fase_car)) ? fasiOp.filter(f => f.k).map(f => `Fase ${f.nome} ${f.car.join(", ") || "—"}`).join(" · ") : op.car || "—";
+  // Sezione di una fase di controllo: si apre e si chiude come i gruppi di S/N.
+  const gFase = f => ({
+    key: `fase:${opKey(op)}:${f.k}`
+  });
+  const renderFase = f => {
+    const gruppi = gruppiAnomalie.filter(g => g.faseK === f.k);
+    if (!gruppi.length) return null;
+    const chiusa = !clonaIds && gruppoChiuso(gFase(f));
+    const n = gruppi.reduce((t, g) => t + g.items.length, 0);
+    const daDec = gruppi.reduce((t, g) => t + g.items.filter(isDaDecidere).length, 0);
+    const visibili = chiusa ? gruppi.filter(g => g.items.some(a => a.item_id === sn.item_id)) : gruppi;
+    return /*#__PURE__*/React.createElement("section", {
+      key: f.k || "senza",
+      className: `ga-fase${f.nuova ? " is-nuova" : ""}${chiusa ? " is-chiuso" : ""}`
+    }, /*#__PURE__*/React.createElement("button", {
+      type: "button",
+      className: "ga-fase__head",
+      "aria-expanded": !chiusa,
+      onClick: () => toggleGruppo(gFase(f)),
+      title: chiusa ? "Apri la fase" : "Chiudi la fase"
+    }, /*#__PURE__*/React.createElement("span", {
+      className: "ga-fase__t"
+    }, /*#__PURE__*/React.createElement("span", {
+      className: "ga-grp__caret",
+      "aria-hidden": "true"
+    }, "\u25BE"), /*#__PURE__*/React.createElement("span", {
+      className: "ga-fase__nome"
+    }, f.k ? `Fase ${f.nome}` : "Senza fase"), f.nuova && /*#__PURE__*/React.createElement("span", {
+      className: "ga-fase__nuova"
+    }, "Nuova"), /*#__PURE__*/React.createElement("span", {
+      className: "ga-fase__n"
+    }, n, " anomali", n === 1 ? "a" : "e", chiusa && daDec > 0 ? ` · ${daDec} da decidere` : "")), f.controllori.length > 0 && /*#__PURE__*/React.createElement("span", {
+      className: "ga-fase__r"
+    }, "Controllore ", /*#__PURE__*/React.createElement("b", null, f.controllori.join(", ")), f.data ? ` · ${fmtData(f.data)}` : ""), f.k && f.car.length > 0 && /*#__PURE__*/React.createElement("span", {
+      className: "ga-fase__r"
+    }, "Caporeparto ", /*#__PURE__*/React.createElement("b", null, f.car.join(", ")))), visibili.length > 0 && /*#__PURE__*/React.createElement("div", {
+      className: "ga-fase__body"
+    }, visibili.map(renderGruppo)));
   };
 
   // Riga compatta dell'elenco OP: numero, P/N e contatori; il resto è nella scheda
@@ -5564,7 +5650,7 @@ function GestioneAnomalie() {
       className: "ga-opr__pn"
     }, o.pn && o.pn !== "—" ? o.pn : "—"));
   };
-  // Fase del percorso di un'anomalia (vista «Per fase»).
+  // Fase del percorso di un'anomalia (vista «Percorso»).
   const faseDi = a => {
     if (a.chiudere) return "chiuse";
     if (richiestaAperta(a)) return "chiarimenti";
@@ -5588,9 +5674,9 @@ function GestioneAnomalie() {
   // Chi ha il ruolo sull'anomalia: l'incaricato, se c'è, se no chi lo ha di serie.
   const chiHaRuolo = (a, r) => {
     if (String(r).startsWith("p:")) return (a.persone_in_carico || {})[r.slice(2)] || "persona indicata";
-    if (r === "car_op") return op.car && op.car !== "—" ? op.car : "CAR dell'OP";
     const inc = (a.incaricati || {})[r];
     if (inc) return inc.nome;
+    if (r === "car_op") return op.car && op.car !== "—" ? op.car : "CAR dell'OP";
     if (r === "cc") return op.capo && op.capo !== "—" ? op.capo : "capocommessa dell'OP";
     if (r === "qualita") return "referenti RDC";
     if (r === "car") return (a.car_segnalati || []).join(", ") || "CAR segnalati";
@@ -5629,14 +5715,28 @@ function GestioneAnomalie() {
         const qui = lista.filter(a => faseDi(a) === k);
         return /*#__PURE__*/React.createElement("div", {
           key: k,
-          className: "ga-kcol"
-        }, /*#__PURE__*/React.createElement("div", {
-          className: "ga-kcol__t"
-        }, /*#__PURE__*/React.createElement("span", null, t), /*#__PURE__*/React.createElement("span", {
+          className: `ga-kcol${gruppoChiuso({
+            key: `percorso:${k}`
+          }) ? " is-chiuso" : ""}`
+        }, /*#__PURE__*/React.createElement("button", {
+          type: "button",
+          className: "ga-kcol__t",
+          "aria-expanded": !gruppoChiuso({
+            key: `percorso:${k}`
+          }),
+          onClick: () => toggleGruppo({
+            key: `percorso:${k}`
+          })
+        }, /*#__PURE__*/React.createElement("span", null, /*#__PURE__*/React.createElement("span", {
+          className: "ga-grp__caret",
+          "aria-hidden": "true"
+        }, "\u25BE"), " ", t), /*#__PURE__*/React.createElement("span", {
           className: "ga-grp__n"
-        }, qui.length)), qui.length ? qui.map(schedaAnomalia) : /*#__PURE__*/React.createElement("span", {
+        }, qui.length)), !gruppoChiuso({
+          key: `percorso:${k}`
+        }) && (qui.length ? qui.map(schedaAnomalia) : /*#__PURE__*/React.createElement("span", {
           className: "ga-hint"
-        }, "\u2014"));
+        }, "\u2014")));
       }));
     }
     if (raggruppa === "ruolo") {
@@ -5644,34 +5744,18 @@ function GestioneAnomalie() {
       const chiuse = lista.filter(a => a.chiudere);
       return /*#__PURE__*/React.createElement("div", {
         className: "ga-grps"
-      }, gruppi.map(([r, qui]) => /*#__PURE__*/React.createElement("div", {
-        key: r,
-        className: "ga-grp ga-grp--aperto"
-      }, /*#__PURE__*/React.createElement("div", {
-        className: "ga-grp__head"
-      }, /*#__PURE__*/React.createElement("span", {
-        className: "ga-grp__line"
-      }, /*#__PURE__*/React.createElement("span", {
-        className: "ga-grp__label"
-      }, r === "p" ? "Persona indicata" : nomeRuolo(r)), /*#__PURE__*/React.createElement("span", {
-        className: "ga-grp__n"
-      }, qui.length))), /*#__PURE__*/React.createElement("div", {
-        className: "ga-grp__body"
-      }, qui.length ? qui.map(renderAnomalia) : /*#__PURE__*/React.createElement("div", {
-        className: "ga-hint"
-      }, "Nessuna.")))), chiuse.length > 0 && /*#__PURE__*/React.createElement("div", {
-        className: "ga-grp ga-grp--chiuso"
-      }, /*#__PURE__*/React.createElement("div", {
-        className: "ga-grp__head"
-      }, /*#__PURE__*/React.createElement("span", {
-        className: "ga-grp__line"
-      }, /*#__PURE__*/React.createElement("span", {
-        className: "ga-grp__label"
-      }, "Chiuse"), /*#__PURE__*/React.createElement("span", {
-        className: "ga-grp__n"
-      }, chiuse.length))), /*#__PURE__*/React.createElement("div", {
-        className: "ga-grp__body"
-      }, chiuse.map(renderAnomalia))));
+      }, gruppi.map(([r, qui]) => renderGruppo({
+        key: `ruolo:${r}`,
+        tone: "aperto",
+        label: r === "p" ? "Persona indicata" : nomeRuolo(r),
+        items: qui
+      })), chiuse.length > 0 && renderGruppo({
+        key: "ruolo:chiuse",
+        tone: "chiuso",
+        label: "Chiuse",
+        items: chiuse,
+        chiusoDiSerie: true
+      }));
     }
     if (raggruppa === "tabella") {
       const righe = [...lista].sort((x, y) => (giorniDa(y.modified) ?? -1) - (giorniDa(x.modified) ?? -1));
@@ -5709,63 +5793,98 @@ function GestioneAnomalie() {
       }))));
     }
     if (raggruppa === "pezzi") {
-      const tipi = [...new Set(lista.map(a => a.tipo_difetto || "Senza tipo"))];
-      const seriali = [...new Set(lista.map(a => a.sn || "—"))].sort();
+      // Una riga per S/N e una colonna per fase di controllo, dalla prima all'ultima; le colonne si chiudono.
+      const colonne = fasiOp.length ? [...fasiOp].reverse() : [{
+        k: "",
+        nome: "",
+        controllori: [],
+        car: [],
+        data: ""
+      }];
+      const perSn = new Map();
+      lista.forEach(a => (a.pezzi_sn && a.pezzi_sn.length ? a.pezzi_sn : [a.sn || "—"]).forEach(s2 => {
+        const k = String(s2).toLowerCase();
+        if (!perSn.has(k)) perSn.set(k, {
+          sn: s2,
+          items: []
+        });
+        perSn.get(k).items.push(a);
+      }));
+      const righe = [...perSn.values()].sort((x, y) => x.sn.localeCompare(y.sn, "it", {
+        numeric: true
+      }));
       const classe = a => a.chiudere ? "ok" : isDaDecidere(a) ? "dec" : "corso";
       const pezzo = a => /*#__PURE__*/React.createElement("button", {
         type: "button",
         key: a.item_id,
-        className: `ga-pezzo ga-pezzo--${classe(a)}${a.item_id === sn.item_id ? " is-sel" : ""}`,
-        title: a.testo || a.desc || "",
+        className: `ga-pz${a.item_id === sn.item_id ? " is-sel" : ""}`,
+        title: a.tipo_difetto || undefined,
         onClick: () => selectSn(a)
-      }, codiceAnomalia(a.local_id));
+      }, /*#__PURE__*/React.createElement("span", {
+        className: `ga-pezzo ga-pezzo--${classe(a)}${a.item_id === sn.item_id ? " is-sel" : ""}`
+      }, codiceAnomalia(a.local_id)), /*#__PURE__*/React.createElement("span", {
+        className: "ga-pz__t"
+      }, a.testo || a.desc || "—"));
+      const gCol = f => ({
+        key: `pezzi:${opKey(op)}:${f.k}`
+      });
+      const titolo = f => f.k ? `Fase ${f.nome}` : fasiOp.length ? "Senza fase" : "Anomalie";
+      const testata = f => /*#__PURE__*/React.createElement("button", {
+        type: "button",
+        key: f.k || "senza",
+        className: `ga-pf${f.nuova ? " is-nuova" : ""}${gruppoChiuso(gCol(f)) ? " is-chiuso" : ""}`,
+        "aria-expanded": !gruppoChiuso(gCol(f)),
+        title: gruppoChiuso(gCol(f)) ? "Apri la fase" : "Chiudi la fase",
+        onClick: () => toggleGruppo(gCol(f))
+      }, /*#__PURE__*/React.createElement("span", {
+        className: "ga-pf__t"
+      }, /*#__PURE__*/React.createElement("span", {
+        className: "ga-grp__caret",
+        "aria-hidden": "true"
+      }, "\u25BE"), " ", titolo(f)), !gruppoChiuso(gCol(f)) && f.k && /*#__PURE__*/React.createElement("small", null, [f.controllori.join(", "), fmtData(f.data), f.car.length ? `CAR ${f.car.join(", ")}` : ""].filter(Boolean).join(" · ")));
+      const della = (r, f) => r.items.filter(a => !fasiOp.length || chiaveFase(a.fase) === f.k);
       if (isMobile) {
-        // Da telefono: un riquadro per S/N, i tipi di difetto uno sotto l'altro, i codici vanno a capo.
+        // Da telefono: una fase sotto l'altra, dentro i S/N che hanno anomalie.
         return /*#__PURE__*/React.createElement("div", {
           className: "ga-pezzi-m"
-        }, seriali.map(s2 => /*#__PURE__*/React.createElement("div", {
-          key: s2,
+        }, colonne.map(f => /*#__PURE__*/React.createElement("div", {
+          key: f.k || "senza",
           className: "ga-pezzi-m__sn"
-        }, /*#__PURE__*/React.createElement("div", {
-          className: "ga-kcard__cod ga-pezzi__sn"
-        }, s2), tipi.map(t => {
-          const qui = lista.filter(a => (a.sn || "—") === s2 && (a.tipo_difetto || "Senza tipo") === t);
-          return qui.length ? /*#__PURE__*/React.createElement("div", {
-            key: t,
-            className: "ga-pezzi-m__tipo"
-          }, /*#__PURE__*/React.createElement("span", {
-            className: "ga-pezzi__h"
-          }, t, " \xB7 ", qui.length), /*#__PURE__*/React.createElement("div", {
-            className: "ga-pezzi-m__codici"
-          }, qui.map(pezzo))) : null;
-        }))));
+        }, testata(f), !gruppoChiuso(gCol(f)) && righe.filter(r => della(r, f).length).map(r => /*#__PURE__*/React.createElement("div", {
+          key: r.sn,
+          className: "ga-pezzi-m__tipo"
+        }, /*#__PURE__*/React.createElement("span", {
+          className: "ga-kcard__cod"
+        }, r.sn), della(r, f).map(pezzo))))));
       }
       return /*#__PURE__*/React.createElement("div", {
         className: "ga-tabwrap"
       }, /*#__PURE__*/React.createElement("div", {
         className: "ga-pezzi",
         style: {
-          gridTemplateColumns: `120px repeat(${tipi.length}, minmax(110px, 1fr))`
+          gridTemplateColumns: `120px ${colonne.map(f => gruppoChiuso(gCol(f)) ? "minmax(96px, max-content)" : "minmax(180px, 1fr)").join(" ")}`
         }
       }, /*#__PURE__*/React.createElement("span", {
         className: "ga-pezzi__h"
-      }, "S/N"), tipi.map(t => /*#__PURE__*/React.createElement("span", {
-        key: t,
-        className: "ga-pezzi__h"
-      }, t)), seriali.map(s2 => /*#__PURE__*/React.createElement(React.Fragment, {
-        key: s2
+      }, "S/N"), colonne.map(testata), righe.map(r => /*#__PURE__*/React.createElement(React.Fragment, {
+        key: r.sn
       }, /*#__PURE__*/React.createElement("span", {
         className: "ga-kcard__cod ga-pezzi__sn"
-      }, s2), tipi.map(t => {
-        const qui = lista.filter(a => (a.sn || "—") === s2 && (a.tipo_difetto || "Senza tipo") === t);
+      }, r.sn), colonne.map(f => {
+        const qui = della(r, f);
         return /*#__PURE__*/React.createElement("span", {
-          key: t,
+          key: f.k || "senza",
           className: "ga-pezzi__cella"
-        }, qui.length ? qui.map(pezzo) : /*#__PURE__*/React.createElement("span", {
+        }, !qui.length ? /*#__PURE__*/React.createElement("span", {
           className: "ga-hint"
-        }, "\u2014"));
+        }, "\u2014") : gruppoChiuso(gCol(f)) ? /*#__PURE__*/React.createElement("span", {
+          className: "ga-hint"
+        }, qui.length) : qui.map(pezzo));
       })))));
     }
+    if (raggruppa === "sn" && fasiOp.length) return /*#__PURE__*/React.createElement("div", {
+      className: "ga-grps"
+    }, fasiOp.map(renderFase));
     return /*#__PURE__*/React.createElement("div", {
       className: "ga-grps"
     }, gruppiAnomalie.map(renderGruppo));
@@ -6218,7 +6337,7 @@ function GestioneAnomalie() {
       style: {
         marginLeft: 8
       }
-    }, "Cambia")), /*#__PURE__*/React.createElement("span", null, /*#__PURE__*/React.createElement("b", null, "CAR"), " ", op.car || "—")), tot > 0 ? /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+    }, "Cambia")), /*#__PURE__*/React.createElement("span", null, /*#__PURE__*/React.createElement("b", null, "CAR"), " ", testoCarOp)), tot > 0 ? /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
       className: "ga-seg",
       role: "img",
       "aria-label": `${daDec} da decidere, ${inCorso} in corso, ${chiuse} chiuse`
@@ -6400,7 +6519,7 @@ function GestioneAnomalie() {
     sn: sn
   }), /*#__PURE__*/React.createElement("div", {
     className: "ga-det__people"
-  }, isMobile && /*#__PURE__*/React.createElement("span", null, /*#__PURE__*/React.createElement("b", null, "Capocommessa"), " ", op.capo || "—"), isMobile && /*#__PURE__*/React.createElement("span", null, /*#__PURE__*/React.createElement("b", null, "CAR"), " ", op.car || "—"), sn.controllo_operatore && /*#__PURE__*/React.createElement("span", null, /*#__PURE__*/React.createElement("b", null, "Segnalata da"), " ", sn.controllo_operatore, sn.controllo_data ? ` il ${fmtData(sn.controllo_data)}` : "")), !sn.chiudere && ((sn.ruoli_in_carico || []).length > 0 || Object.keys(sn.incaricati || {}).length > 0) && /*#__PURE__*/React.createElement("div", {
+  }, isMobile && /*#__PURE__*/React.createElement("span", null, /*#__PURE__*/React.createElement("b", null, "Capocommessa"), " ", op.capo || "—"), (isMobile || sn.fase_car) && /*#__PURE__*/React.createElement("span", null, /*#__PURE__*/React.createElement("b", null, sn.fase_car ? "Caporeparto della fase" : "CAR"), " ", sn.fase_car || op.car || "—"), sn.controllo_operatore && /*#__PURE__*/React.createElement("span", null, /*#__PURE__*/React.createElement("b", null, "Segnalata da"), " ", sn.controllo_operatore, sn.controllo_data ? ` il ${fmtData(sn.controllo_data)}` : "")), !sn.chiudere && ((sn.ruoli_in_carico || []).length > 0 || Object.values(sn.incaricati || {}).some(i => !i.fase)) && /*#__PURE__*/React.createElement("div", {
     className: "ga-carico"
   }, /*#__PURE__*/React.createElement("span", {
     className: "ga-carico__t"
@@ -6409,9 +6528,9 @@ function GestioneAnomalie() {
     return /*#__PURE__*/React.createElement("span", {
       key: r,
       className: `ga-carico__p${inc ? " is-inc" : ""}`,
-      title: inc ? `Affidata da ${inc.da}${inc.il ? ` il ${inc.il}` : ""}${inc.nota ? ` · ${inc.nota}` : ""}` : "Di serie"
-    }, /*#__PURE__*/React.createElement("b", null, nomeRuolo(r)), " ", chiHaRuolo(sn, r), inc ? " · incaricato" : "");
-  }), Object.entries(sn.incaricati || {}).filter(([r]) => !(sn.ruoli_in_carico || []).includes(r)).map(([r, inc]) => /*#__PURE__*/React.createElement("span", {
+      title: inc && inc.fase ? `Caporeparto della fase ${inc.fase}` : inc ? `Affidata da ${inc.da}${inc.il ? ` il ${inc.il}` : ""}${inc.nota ? ` · ${inc.nota}` : ""}` : "Di serie"
+    }, /*#__PURE__*/React.createElement("b", null, nomeRuolo(r)), " ", chiHaRuolo(sn, r), inc ? inc.fase ? ` · fase ${inc.fase}` : " · incaricato" : "");
+  }), Object.entries(sn.incaricati || {}).filter(([r, inc]) => !inc.fase && !(sn.ruoli_in_carico || []).includes(r)).map(([r, inc]) => /*#__PURE__*/React.createElement("span", {
     key: r,
     className: "ga-carico__p is-inc is-dopo",
     title: `Affidata da ${inc.da}${inc.il ? ` il ${inc.il}` : ""}: oggi l'anomalia non è in mano al ${RUOLI_NOMI[r].toLowerCase()}`
@@ -6496,7 +6615,15 @@ function GestioneAnomalie() {
   }, sn.dove_pezzi && /*#__PURE__*/React.createElement("div", null, "\uD83D\uDCE6 Dove sono i pezzi: ", /*#__PURE__*/React.createElement("b", null, sn.dove_pezzi)), (sn.dettaglio_righe || []).map((r, ri) => /*#__PURE__*/React.createElement("div", {
     key: ri,
     className: "ga-ctrl__r"
-  }, r, (sn.quote_cmm || [])[ri] && /*#__PURE__*/React.createElement("button", {
+  }, r, (sn.misure_prima || [])[ri] && /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    className: "ga-era",
+    title: `Stessa quota sugli stessi S/N: apri ${codiceAnomalia(sn.misure_prima[ri].local_id)}`,
+    onClick: () => {
+      const a = anomalie.find(x => String(x.local_id) === String(sn.misure_prima[ri].local_id));
+      if (a) selectSn(a);
+    }
+  }, "in fase ", sn.misure_prima[ri].fase, " era ", sn.misure_prima[ri].ril), (sn.quote_cmm || [])[ri] && /*#__PURE__*/React.createElement("button", {
     type: "button",
     className: "ga-btn ga-btn--outline ga-btn--xs ga-ctrl__quota",
     "data-quota-pannello": sn.quote_cmm[ri],
@@ -6690,9 +6817,9 @@ function GestioneAnomalie() {
     key: nome,
     active: carScelti.some(n => stessaPersona(n, nome)),
     onClick: () => canEditSelected && toggleCarScelto(nome)
-  }, nome, isCarDellOp(nome) ? " · CAR dell'OP" : ""))), /*#__PURE__*/React.createElement("div", {
+  }, nome, sn.fase_car && stessaPersona(sn.fase_car, nome) ? " · CAR della fase" : isCarDellOp(nome) ? " · CAR dell'OP" : ""))), /*#__PURE__*/React.createElement("div", {
     className: "ga-hint"
-  }, carScelti.length ? `Al salvataggio la mail «Segnala a CAR» va solo a: ${carScelti.join(", ")} (chi l'ha già ricevuta non la riceve di nuovo).` : "Scegli almeno un CAR: senza scelta la segnalazione non parte.", " ", "Il CAR dell'OP riceve comunque il riepilogo delle modifiche, come sempre.")), /*#__PURE__*/React.createElement("div", {
+  }, carScelti.length ? `Al salvataggio la mail «Segnala a CAR» va solo a: ${carScelti.join(", ")} (chi l'ha già ricevuta non la riceve di nuovo).` : "Scegli almeno un CAR: senza scelta la segnalazione non parte.", " ", "Il CAR ", sn.fase_car ? "della fase" : "dell'OP", " riceve comunque il riepilogo delle modifiche, come sempre.")), /*#__PURE__*/React.createElement("div", {
     className: `ga-att ga-att--dec${dropOverDec ? " is-over" : ""}`,
     tabIndex: canEditCurrentOp && sn.local_id ? 0 : -1,
     onDragOver: e => {
@@ -7659,7 +7786,7 @@ function GestioneAnomalie() {
     className: "ga-btn ga-btn--ghost-dark",
     disabled: incModal.busy,
     onClick: () => setIncModal(null)
-  }, "Annulla"), (sn.incaricati || {})[incModal.ruolo] && /*#__PURE__*/React.createElement("button", {
+  }, "Annulla"), (sn.incaricati || {})[incModal.ruolo] && !sn.incaricati[incModal.ruolo].fase && /*#__PURE__*/React.createElement("button", {
     type: "button",
     className: "ga-btn ga-btn--outline",
     disabled: incModal.busy,

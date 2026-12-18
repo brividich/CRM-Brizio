@@ -70,6 +70,14 @@ def per_anomalie(ids) -> dict[int, dict]:
         except Exception:
             # Tabella degli incaricati dell'OP non ancora creata (migrazione 0031).
             logger.warning("incaricati: incaricati degli OP non letti", exc_info=True)
+        try:
+            from .fasi import car_per_anomalie
+
+            # CAR della fase in cui l'anomalia è nata, se diverso da quello dell'OP.
+            for aid, voce in car_per_anomalie(ids).items():
+                out.setdefault(aid, {}).setdefault("car_op", voce)
+        except Exception:
+            logger.warning("incaricati: CAR delle fasi non letti", exc_info=True)
     return out
 
 
@@ -250,7 +258,11 @@ def puo_cambiare_su_anomalia(request, info: dict | None) -> bool:
     if mie & {_chiave_persona(n) for n in info.get("car_assegnati") or []}:
         return True
     me = _request_legacy_user_id(request)
-    return any(e_incaricato(info, r, me) for r in ("cc", "car"))
+    if any(e_incaricato(info, r, me) for r in ("cc", "car")):
+        return True
+    # CAR della fase: come il CAR dell'OP, ma solo sulle anomalie della sua fase.
+    car_fase = ((info.get("incaricati") or {}).get("car_op") or {}).get("fase")
+    return bool(car_fase) and e_incaricato(info, "car_op", me)
 
 
 def puo_cambiare(request, row: dict, info: dict | None = None) -> bool:
@@ -319,6 +331,14 @@ def op_incaricato(request, *, ruoli=None) -> set[str]:
             out |= op_della_persona(me)
     except Exception:
         logger.warning("incaricati: OP dei compiti non letti", exc_info=True)
+    try:
+        from .fasi import op_della_persona as op_car_di_fase
+
+        # CAR di una fase: vede l'OP come il CAR dell'OP.
+        if not ruoli or "car_op" in ruoli:
+            out |= op_car_di_fase(me)
+    except Exception:
+        logger.warning("incaricati: OP delle fasi non letti", exc_info=True)
     if me is not None:
         try:
             from .quality_models import AnomaliaOpIncaricato
@@ -442,6 +462,9 @@ def nome_di_serie(ruolo: str, row: dict, info: dict | None) -> str:
     if ruolo == "car":
         return ", ".join((info or {}).get("car_assegnati") or []) or "CAR segnalati"
     if ruolo == "car_op":
+        voce = ((info or {}).get("incaricati") or {}).get("car_op") or {}
+        if voce.get("fase"):
+            return voce["nome"]
         return _capo_car_di_op(str(row.get("ex_op_nominativo") or "").strip())[1] or "CAR dell'OP"
     if ruolo.startswith("p:"):
         from .regole_carico import nomi_persone

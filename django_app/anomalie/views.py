@@ -1484,10 +1484,14 @@ def _arricchisci_con_blocchi(payload_rows: list[dict]) -> None:
                     [t for v in voci_blocco for t in espandi_voce(v) if t.lower() not in coinvolti]
                 )
         row["pezzi_coinvolti"] = conta_pezzi(row["seriali_coinvolti"])
+        # Un S/N per voce: vista «Pezzi» (una riga per S/N, una colonna per fase).
+        row["pezzi_sn"] = [t for v in row["seriali_coinvolti"] for t in espandi_voce(v)][:500]
         row["pezzi_blocco"] = row["pezzi_coinvolti"] + conta_pezzi(row["seriali_esclusi"])
         controllo = meta.controllo if meta and meta.controllo_id else None
         row["controllo_id"] = controllo.pk if controllo else None
         row["controllo_operatore"] = controllo.operatore_display if controllo else ""
+        # CAR della fase, se diverso da quello dell'OP.
+        row["fase_car"] = controllo.car_nome if controllo else ""
         row["controllo_data"] = controllo.created_at.isoformat() if controllo and controllo.created_at else ""
         # Le descrizioni multiple esistono solo per le righe della prima versione del form.
         descrizioni = descrizioni_by_id.get(local_id, []) if local_id is not None else []
@@ -2144,6 +2148,25 @@ def _modifica_op_ruoli(request, capocommessa, incaricato, creatori) -> bool:
     return _ambito_copre_op(request, "modificare", capocommessa, incaricato, creatori)
 
 
+def _op_car_di_fase(request) -> set[str]:
+    """OP (minuscoli) di cui chi guarda è il CAR di una fase (memo per richiesta)."""
+    if not hasattr(request, "_anomalie_op_car_fase"):
+        try:
+            from anomalie.fasi import op_della_persona
+
+            request._anomalie_op_car_fase = op_della_persona(_request_legacy_user_id(request))
+        except Exception:
+            logger.warning("anomalie: OP delle fasi non letti", exc_info=True)
+            request._anomalie_op_car_fase = set()
+    return request._anomalie_op_car_fase
+
+
+def _modifica_da_car_di_fase(request, op_id) -> bool:
+    """Il CAR di una fase modifica l'OP con la stessa regola CC/CAR che vale per il CAR dell'OP."""
+    return str(op_id or "").strip().lower() in _op_car_di_fase(request) and _access_level_at_least(
+        _anomalie_role_access_level_for_codes([AnomalieRoleType.CAR]), AnomalieAccessLevel.EDIT_ASSIGNED)
+
+
 def _op_persone_row(op_title: str) -> dict:
     """Capocommessa/CAR di un OP per titolo ({} se l'OP non è in ordini_produzione)."""
     if not op_title or not _has_table("ordini_produzione"):
@@ -2750,6 +2773,12 @@ def _segna_dove_pezzi_terzista(rows: list[dict]) -> None:
     except Exception:
         logger.warning("anomalie: dove sono i pezzi / terzista non letti", exc_info=True)
     try:
+        from anomalie.fasi import segna_misure_precedenti
+
+        segna_misure_precedenti(rows, dettagli)
+    except Exception:
+        logger.warning("anomalie: misure delle fasi precedenti non lette", exc_info=True)
+    try:
         # Legame con i report CMM (Controllo dimensionale): prospetto della quota e quote fuori del pezzo / dell'OP.
         from produzione.segnalazioni import per_gestione
 
@@ -3106,6 +3135,9 @@ def _can_edit_anomalie_for_op(request, op_id: str) -> bool:
             return True
     except Exception:
         logger.warning("anomalie: incarichi del capocommessa non letti", exc_info=True)
+
+    if _modifica_da_car_di_fase(request, op_id):
+        return True
 
     from core.permessi import sistema_ruoli_attivo
 
@@ -3720,8 +3752,9 @@ def _ordini_payload(request, *, per_apertura: bool):
         }
         if ruoli_attivi:
             item["can_edit"] = (is_super or vede_rdc or titolo_l in op_affidati_a_me
+                                or _modifica_da_car_di_fase(request, titolo_l)
                                 or _modifica_op_ruoli(request, capo, car, creatori))
-        elif vede_rdc or titolo_l in op_affidati_a_me:
+        elif vede_rdc or titolo_l in op_affidati_a_me or _modifica_da_car_di_fase(request, titolo_l):
             item["can_edit"] = True
         if not per_apertura:
             item_id_s = str(r.get("item_id") or "").strip()
@@ -7824,12 +7857,14 @@ def report_segnalazione_html(request):
     if focus_anomalia is None and anomalie:
         focus_anomalia = anomalie[0]
 
+    from anomalie.fasi import testo_car
+
     op = {
         "item_id": str((op_row or {}).get(OP_ITEM_ID_COL) or (op_item_id if op_item_id is not None else "") or ""),
         "id": str((op_row or {}).get("title") or op_title or ""),
         "pn": str((op_row or {}).get("part_number") or ""),
         "capo": str(_row_capocommessa(op_row or {}) or ""),
-        "car": str((op_row or {}).get("incaricato") or ""),
+        "car": testo_car(op_title, str((op_row or {}).get("incaricato") or "")),
         "stato": str((op_row or {}).get("stato") or ""),
         "info": str((op_row or {}).get("in1text") or ""),
         "created_datetime": _report_datetime_text((op_row or {}).get("created_datetime")),

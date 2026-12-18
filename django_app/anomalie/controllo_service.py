@@ -240,6 +240,8 @@ def serializza_controllo(controllo, *, con_allegati: bool = True) -> dict:
         "op_id": controllo.op_id,
         "op_item_id": controllo.op_item_id,
         "fase": controllo.fase,
+        # CAR di questa fase («» = quello dell'OP).
+        "car": controllo.car_nome,
         "mail_mode": controllo.mail_mode,
         "operatore": controllo.operatore_display,
         "passaggi": controllo.passaggi if isinstance(controllo.passaggi, list) else [],
@@ -490,6 +492,7 @@ def gruppi_per_blocco(anomalie_rows: list[dict]) -> list[dict]:
             sottotitolo = " · ".join(filter(None, [
                 f"Fase {meta.blocco.fase}" if meta.blocco.fase else "",
                 f"controllo di {controllo.operatore_display}" if controllo and controllo.operatore_display else "",
+                f"caporeparto {controllo.car_nome}" if controllo and controllo.car_nome else "",
                 timezone.localtime(controllo.created_at).strftime("%d/%m/%Y") if controllo and controllo.created_at else "",
             ]))
         else:
@@ -520,14 +523,16 @@ def gruppi_per_blocco(anomalie_rows: list[dict]) -> list[dict]:
     return gruppi
 
 
-def _destinatari(op_id: str) -> tuple[dict | None, dict | None]:
-    """(principale, copia): capocommessa e CAR; per i collaudi di benestare il CAR
+def _destinatari(op_id: str, car: dict | None = None) -> tuple[dict | None, dict | None]:
+    """(principale, copia): capocommessa e CAR (``car``: quello della fase, se diverso); per i collaudi di benestare il CAR
     è il principale (stessa regola dell'automazione AU51)."""
     from automazioni.services import _resolve_op_recipients
 
     from .views import _op_is_benestare
 
-    recipients = _resolve_op_recipients(op_id) or []
+    from .fasi import con_car
+
+    recipients = con_car(_resolve_op_recipients(op_id) or [], [car] if car else [])
     cc_rec = next((r for r in recipients if r.get("role") == "CC" and r.get("email")), None)
     car_rec = next((r for r in recipients if r.get("role") == "CAR" and r.get("email")), None)
     if _op_is_benestare(op_id):
@@ -566,12 +571,18 @@ def _lista_config_persone(key: str) -> list[dict]:
     return out
 
 
-def destinatari_display(op_id: str, extra: list | None = None) -> dict:
+def car_di(controllo) -> dict | None:
+    """Il CAR della fase (``None`` = quello dell'OP)."""
+    return {"id": controllo.car_legacy_id, "nome": controllo.car_nome} if controllo.car_legacy_id else None
+
+
+def destinatari_display(op_id: str, extra: list | None = None, car: dict | None = None) -> dict:
     """Chi riceverà le mail del controllo, per l'operatore: capocommessa/CAR
     risolti dall'OP più le persone aggiunte a mano (mail con il link), e le liste
     fisse di Configurazione → Notifiche che ricevono il riepilogo senza link
     (sempre «Riepilogo modifiche»; «RDC / segnalazione cliente» solo se serve)."""
     extra_out = [{"email": d.get("email", ""), "nome": d.get("nome", "")} for d in (extra or []) if isinstance(d, dict)]
+    from .automazioni_service import contatto_operatore
     from .silenzia_op import email_silenziate
 
     silenziate = email_silenziate(op_id)
@@ -581,7 +592,7 @@ def destinatari_display(op_id: str, extra: list | None = None) -> dict:
         "riepilogo_rdc": _lista_config_persone("rdc_segnalazione"),
     }
     try:
-        primary, secondary = _destinatari(op_id)
+        primary, secondary = _destinatari(op_id, car)
     except Exception:
         logger.warning("controllo: destinatari non risolti op=%s", op_id, exc_info=True)
         return {"to": "", "cc": "", "to_email": "", "cc_email": "", "extra": extra_out, **liste}
@@ -592,6 +603,8 @@ def destinatari_display(op_id: str, extra: list | None = None) -> dict:
         "to_email": primary.get("email", "") if primary else "",
         "cc_email": secondary.get("email", "") if secondary else "",
         "extra": extra_out,
+        # CAR della fase senza indirizzo: la pagina lo dice prima di iniziare.
+        **({"car_senza_email": car["nome"]} if car and not contatto_operatore(car["id"])[0] else {}),
         **liste,
     }
 
@@ -774,7 +787,7 @@ def invia_mail_controllo(controllo) -> dict:
         controllo.save(update_fields=["da_notificare", "updated_at"])
         return {"sent": False, "reason": "nessuna_anomalia"}
 
-    primary, secondary = _destinatari(controllo.op_id)
+    primary, secondary = _destinatari(controllo.op_id, car_di(controllo))
     cc = [secondary["email"]] if secondary else []
     gia = {e.lower() for e in cc} | ({primary["email"].lower()} if primary else set())
     from .silenzia_op import email_silenziate

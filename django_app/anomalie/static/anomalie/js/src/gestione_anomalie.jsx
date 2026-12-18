@@ -1082,7 +1082,7 @@
     const PREF_VISTA_OP = "ga_vista_ordini";
     // Viste delle due colonne: «elenco» e «sn»/«stato» sono quelle di sempre.
     const VISTE_ORDINI = [["elenco", "Elenco"], ["coda", "Coda di lavoro"], ["persona", "Per capocommessa"], ["tabella", "Tabella"]];
-    const VISTE_ANOMALIE = [["sn", "Per S/N"], ["stato", "Per stato"], ["kanban", "Per fase"], ["ruolo", "Per ruolo"], ["tabella", "Tabella"], ["pezzi", "Pezzi"]];
+    const VISTE_ANOMALIE = [["sn", "Per S/N"], ["stato", "Per stato"], ["kanban", "Percorso"], ["ruolo", "Per ruolo"], ["tabella", "Tabella"], ["pezzi", "Pezzi"]];
     const VISTE_LARGHE = ["kanban", "tabella", "pezzi"];
     const PREF_GRUPPI_CHIUSI = "ga_gruppi_chiusi";
     const PREF_SEZIONI_CHIUSE = "ga_sezioni_chiuse";
@@ -1096,7 +1096,32 @@
     // Gruppi dell'elenco anomalie. «sn»: un gruppo per blocco di seriali (o S/N
     // senza blocco), le chiuse in fondo. «stato»: «Da decidere», poi un gruppo per
     // avanzamento delle aperte, le chiuse in fondo. Le chiuse partono chiuse.
-    const raggruppaAnomalie = (list, modo) => {
+    // Fasi di controllo dell'OP, dalla più recente: ognuna col suo controllore, la sua data e il
+    // suo caporeparto (quello dell'OP se non ne ha uno suo). «Senza fase» (segnalazioni fatte
+    // fuori da un controllo) in fondo. Vuoto se nessuna anomalia ha una fase.
+    const chiaveFase = (f) => String(f || "").trim().replace(/\s+/g, " ").toLowerCase();
+    const fasiDellOp = (list, carOp) => {
+      const per = new Map();
+      list.forEach((a) => {
+        const k = chiaveFase(a.fase);
+        if (!per.has(k)) per.set(k, { k, nome: String(a.fase || "").trim(), data: "", controllori: [], car: [], items: [] });
+        const f = per.get(k);
+        f.items.push(a);
+        if (a.controllo_data && a.controllo_data > f.data) f.data = a.controllo_data;
+        [[f.controllori, a.controllo_operatore], [f.car, a.fase_car || (carOp && carOp !== "—" ? carOp : "")]]
+          .forEach(([l, v]) => { if (v && !l.includes(v)) l.push(v); });
+      });
+      const fasi = [...per.values()].filter((f) => f.k).sort((x, y) => (y.data > x.data ? 1 : y.data < x.data ? -1 : 0));
+      if (!fasi.length) return [];
+      // «Nuova»: l'ultima di più fasi, finché ha anomalie da decidere.
+      fasi[0].nuova = fasi.length > 1 && fasi[0].items.some(isDaDecidere);
+      return per.has("") ? [...fasi, per.get("")] : fasi;
+    };
+    const raggruppaAnomalie = (list, modo, fasi) => {
+      if (modo !== "stato" && fasi && fasi.length) {
+        return fasi.flatMap((f) => raggruppaAnomalie(list.filter((a) => chiaveFase(a.fase) === f.k), modo)
+          .map((g) => ({ ...g, key: g.key === "sn:chiuse" ? `sn:chiuse:${f.k}` : g.key, faseK: f.k })));
+      }
       const gruppi = [];
       const perKey = new Map();
       const add = (key, def, a) => {
@@ -1958,7 +1983,8 @@
         });
       }, [anomalie, searchSn, snFilter, raggruppa, pageFilter, mostraTutte]);
       const nInCarico = useMemo(() => anomalie.filter((a) => a.in_carico_a_me).length, [anomalie]);
-      const gruppiAnomalie = useMemo(() => raggruppaAnomalie(filteredSeriali, raggruppa), [filteredSeriali, raggruppa]);
+      const fasiOp = useMemo(() => fasiDellOp(anomalie, op.car), [anomalie, op.car]);
+      const gruppiAnomalie = useMemo(() => raggruppaAnomalie(filteredSeriali, raggruppa, fasiOp), [filteredSeriali, raggruppa, fasiOp]);
       // Ordine di «precedente/successiva»: quello dei gruppi a video.
       const ordineVisibile = useMemo(() => gruppiAnomalie.flatMap((g) => g.items), [gruppiAnomalie]);
       const nDaDecidere = useMemo(() => anomalie.filter(isDaDecidere).length, [anomalie]);
@@ -1977,6 +2003,7 @@
           const p = (personePassa || []).find((x) => String(x.id) === id);
           return (p && p.nome) || (sn.passa_a === v && sn.passa_a_nome) || "persona indicata";
         }
+        if (v === "ruolo:car_op" && sn.fase_car) return `CAR della fase · ${sn.fase_car}`;
         if (v === "ruolo:car_op") return `CAR dell'OP${op.car ? ` · ${op.car}` : ""}`;
         if (v === "ruolo:cc") return `Capocommessa${op.capo ? ` · ${op.capo}` : ""}`;
         if (v === "ruolo:controllore") return `Controllore${sn.controllo_operatore ? ` · ${sn.controllo_operatore}` : ""}`;
@@ -3162,7 +3189,10 @@
         const ids = g.items.map((y) => y.local_id);
         const tutto = Boolean(clonaIds) && ids.every((x) => clonaIds.includes(x));
         const b = g.blocco;
-        const meta = b ? [b.fase ? `Fase ${b.fase}` : "", b.controllo_operatore, fmtData(b.controllo_data)].filter(Boolean).join(" · ") : "";
+        // Fase, controllore e data sono nella testata della fase: qui solo se la fase ne ha più d'uno.
+        const faseDelGruppo = g.faseK !== undefined && fasiOp.find((f) => f.k === g.faseK);
+        const meta = b && !(faseDelGruppo && faseDelGruppo.controllori.length < 2)
+          ? [faseDelGruppo ? "" : (b.fase ? `Fase ${b.fase}` : ""), b.controllo_operatore, fmtData(b.controllo_data)].filter(Boolean).join(" · ") : "";
         const visibili = chiuso ? g.items.filter((a) => a.item_id === sn.item_id) : g.items;
         return (
           <div key={g.key} className={`ga-grp ga-grp--${g.tone}${chiuso ? " is-chiuso" : ""}`}>
@@ -3183,8 +3213,37 @@
                 {meta && !chiuso && <span className="ga-grp__meta">{meta}</span>}
               </button>
             </div>
-            {visibili.length > 0 && <div className="ga-grp__body">{visibili.map(renderAnomalia)}</div>}
+            {visibili.length > 0 ? <div className="ga-grp__body">{visibili.map(renderAnomalia)}</div>
+              : !chiuso && <div className="ga-grp__body"><div className="ga-hint">Nessuna.</div></div>}
           </div>
+        );
+      };
+
+      // CAR nella scheda dell'OP: uno solo, o uno per fase quando cambia.
+      const testoCarOp = fasiOp.some((f) => f.items.some((a) => a.fase_car))
+        ? fasiOp.filter((f) => f.k).map((f) => `Fase ${f.nome} ${f.car.join(", ") || "—"}`).join(" · ") : (op.car || "—");
+      // Sezione di una fase di controllo: si apre e si chiude come i gruppi di S/N.
+      const gFase = (f) => ({ key: `fase:${opKey(op)}:${f.k}` });
+      const renderFase = (f) => {
+        const gruppi = gruppiAnomalie.filter((g) => g.faseK === f.k);
+        if (!gruppi.length) return null;
+        const chiusa = !clonaIds && gruppoChiuso(gFase(f));
+        const n = gruppi.reduce((t, g) => t + g.items.length, 0);
+        const daDec = gruppi.reduce((t, g) => t + g.items.filter(isDaDecidere).length, 0);
+        const visibili = chiusa ? gruppi.filter((g) => g.items.some((a) => a.item_id === sn.item_id)) : gruppi;
+        return (
+          <section key={f.k || "senza"} className={`ga-fase${f.nuova ? " is-nuova" : ""}${chiusa ? " is-chiuso" : ""}`}>
+            <button type="button" className="ga-fase__head" aria-expanded={!chiusa} onClick={() => toggleGruppo(gFase(f))}
+              title={chiusa ? "Apri la fase" : "Chiudi la fase"}>
+              <span className="ga-fase__t"><span className="ga-grp__caret" aria-hidden="true">▾</span>
+                <span className="ga-fase__nome">{f.k ? `Fase ${f.nome}` : "Senza fase"}</span>
+                {f.nuova && <span className="ga-fase__nuova">Nuova</span>}
+                <span className="ga-fase__n">{n} anomali{n === 1 ? "a" : "e"}{chiusa && daDec > 0 ? ` · ${daDec} da decidere` : ""}</span></span>
+              {f.controllori.length > 0 && <span className="ga-fase__r">Controllore <b>{f.controllori.join(", ")}</b>{f.data ? ` · ${fmtData(f.data)}` : ""}</span>}
+              {f.k && f.car.length > 0 && <span className="ga-fase__r">Caporeparto <b>{f.car.join(", ")}</b></span>}
+            </button>
+            {visibili.length > 0 && <div className="ga-fase__body">{visibili.map(renderGruppo)}</div>}
+          </section>
         );
       };
 
@@ -3217,7 +3276,7 @@
                         <span className="ga-opr__pn">{o.pn && o.pn !== "—" ? o.pn : "—"}</span>
                       </button>);
       };
-      // Fase del percorso di un'anomalia (vista «Per fase»).
+      // Fase del percorso di un'anomalia (vista «Percorso»).
       const faseDi = (a) => {
         if (a.chiudere) return "chiuse";
         if (richiestaAperta(a)) return "chiarimenti";
@@ -3235,9 +3294,9 @@
       // Chi ha il ruolo sull'anomalia: l'incaricato, se c'è, se no chi lo ha di serie.
       const chiHaRuolo = (a, r) => {
         if (String(r).startsWith("p:")) return (a.persone_in_carico || {})[r.slice(2)] || "persona indicata";
-        if (r === "car_op") return op.car && op.car !== "—" ? op.car : "CAR dell'OP";
         const inc = (a.incaricati || {})[r];
         if (inc) return inc.nome;
+        if (r === "car_op") return op.car && op.car !== "—" ? op.car : "CAR dell'OP";
         if (r === "cc") return op.capo && op.capo !== "—" ? op.capo : "capocommessa dell'OP";
         if (r === "qualita") return "referenti RDC";
         if (r === "car") return (a.car_segnalati || []).join(", ") || "CAR segnalati";
@@ -3265,9 +3324,10 @@
             <div className="ga-kanban">{colonne.map(([k, t]) => {
               const qui = lista.filter((a) => faseDi(a) === k);
               return (
-                <div key={k} className="ga-kcol">
-                  <div className="ga-kcol__t"><span>{t}</span><span className="ga-grp__n">{qui.length}</span></div>
-                  {qui.length ? qui.map(schedaAnomalia) : <span className="ga-hint">—</span>}
+                <div key={k} className={`ga-kcol${gruppoChiuso({ key: `percorso:${k}` }) ? " is-chiuso" : ""}`}>
+                  <button type="button" className="ga-kcol__t" aria-expanded={!gruppoChiuso({ key: `percorso:${k}` })} onClick={() => toggleGruppo({ key: `percorso:${k}` })}>
+                    <span><span className="ga-grp__caret" aria-hidden="true">▾</span> {t}</span><span className="ga-grp__n">{qui.length}</span></button>
+                  {!gruppoChiuso({ key: `percorso:${k}` }) && (qui.length ? qui.map(schedaAnomalia) : <span className="ga-hint">—</span>)}
                 </div>
               );
             })}</div>
@@ -3280,14 +3340,8 @@
           const chiuse = lista.filter((a) => a.chiudere);
           return (
             <div className="ga-grps">
-              {gruppi.map(([r, qui]) => (
-                <div key={r} className="ga-grp ga-grp--aperto">
-                  <div className="ga-grp__head"><span className="ga-grp__line"><span className="ga-grp__label">{r === "p" ? "Persona indicata" : nomeRuolo(r)}</span><span className="ga-grp__n">{qui.length}</span></span></div>
-                  <div className="ga-grp__body">{qui.length ? qui.map(renderAnomalia) : <div className="ga-hint">Nessuna.</div>}</div>
-                </div>
-              ))}
-              {chiuse.length > 0 && <div className="ga-grp ga-grp--chiuso"><div className="ga-grp__head"><span className="ga-grp__line"><span className="ga-grp__label">Chiuse</span><span className="ga-grp__n">{chiuse.length}</span></span></div>
-                <div className="ga-grp__body">{chiuse.map(renderAnomalia)}</div></div>}
+              {gruppi.map(([r, qui]) => renderGruppo({ key: `ruolo:${r}`, tone: "aperto", label: r === "p" ? "Persona indicata" : nomeRuolo(r), items: qui }))}
+              {chiuse.length > 0 && renderGruppo({ key: "ruolo:chiuse", tone: "chiuso", label: "Chiuse", items: chiuse, chiusoDiSerie: true })}
             </div>
           );
         }
@@ -3312,41 +3366,56 @@
           );
         }
         if (raggruppa === "pezzi") {
-          const tipi = [...new Set(lista.map((a) => a.tipo_difetto || "Senza tipo"))];
-          const seriali = [...new Set(lista.map((a) => a.sn || "—"))].sort();
+          // Una riga per S/N e una colonna per fase di controllo, dalla prima all'ultima; le colonne si chiudono.
+          const colonne = fasiOp.length ? [...fasiOp].reverse() : [{ k: "", nome: "", controllori: [], car: [], data: "" }];
+          const perSn = new Map();
+          lista.forEach((a) => (a.pezzi_sn && a.pezzi_sn.length ? a.pezzi_sn : [a.sn || "—"]).forEach((s2) => {
+            const k = String(s2).toLowerCase();
+            if (!perSn.has(k)) perSn.set(k, { sn: s2, items: [] });
+            perSn.get(k).items.push(a);
+          }));
+          const righe = [...perSn.values()].sort((x, y) => x.sn.localeCompare(y.sn, "it", { numeric: true }));
           const classe = (a) => (a.chiudere ? "ok" : isDaDecidere(a) ? "dec" : "corso");
           const pezzo = (a) => (
-            <button type="button" key={a.item_id} className={`ga-pezzo ga-pezzo--${classe(a)}${a.item_id === sn.item_id ? " is-sel" : ""}`}
-              title={a.testo || a.desc || ""} onClick={() => selectSn(a)}>{codiceAnomalia(a.local_id)}</button>
+            <button type="button" key={a.item_id} className={`ga-pz${a.item_id === sn.item_id ? " is-sel" : ""}`} title={a.tipo_difetto || undefined} onClick={() => selectSn(a)}>
+              <span className={`ga-pezzo ga-pezzo--${classe(a)}${a.item_id === sn.item_id ? " is-sel" : ""}`}>{codiceAnomalia(a.local_id)}</span>
+              <span className="ga-pz__t">{a.testo || a.desc || "—"}</span>
+            </button>
           );
+          const gCol = (f) => ({ key: `pezzi:${opKey(op)}:${f.k}` });
+          const titolo = (f) => (f.k ? `Fase ${f.nome}` : (fasiOp.length ? "Senza fase" : "Anomalie"));
+          const testata = (f) => (
+            <button type="button" key={f.k || "senza"} className={`ga-pf${f.nuova ? " is-nuova" : ""}${gruppoChiuso(gCol(f)) ? " is-chiuso" : ""}`}
+              aria-expanded={!gruppoChiuso(gCol(f))} title={gruppoChiuso(gCol(f)) ? "Apri la fase" : "Chiudi la fase"} onClick={() => toggleGruppo(gCol(f))}>
+              <span className="ga-pf__t"><span className="ga-grp__caret" aria-hidden="true">▾</span> {titolo(f)}</span>
+              {!gruppoChiuso(gCol(f)) && f.k && <small>{[f.controllori.join(", "), fmtData(f.data), f.car.length ? `CAR ${f.car.join(", ")}` : ""].filter(Boolean).join(" · ")}</small>}
+            </button>
+          );
+          const della = (r, f) => r.items.filter((a) => !fasiOp.length || chiaveFase(a.fase) === f.k);
           if (isMobile) {
-            // Da telefono: un riquadro per S/N, i tipi di difetto uno sotto l'altro, i codici vanno a capo.
+            // Da telefono: una fase sotto l'altra, dentro i S/N che hanno anomalie.
             return (
-              <div className="ga-pezzi-m">{seriali.map((s2) => (
-                <div key={s2} className="ga-pezzi-m__sn">
-                  <div className="ga-kcard__cod ga-pezzi__sn">{s2}</div>
-                  {tipi.map((t) => {
-                    const qui = lista.filter((a) => (a.sn || "—") === s2 && (a.tipo_difetto || "Senza tipo") === t);
-                    return qui.length ? (
-                      <div key={t} className="ga-pezzi-m__tipo"><span className="ga-pezzi__h">{t} · {qui.length}</span>
-                        <div className="ga-pezzi-m__codici">{qui.map(pezzo)}</div></div>
-                    ) : null;
-                  })}
+              <div className="ga-pezzi-m">{colonne.map((f) => (
+                <div key={f.k || "senza"} className="ga-pezzi-m__sn">
+                  {testata(f)}
+                  {!gruppoChiuso(gCol(f)) && righe.filter((r) => della(r, f).length).map((r) => (
+                    <div key={r.sn} className="ga-pezzi-m__tipo"><span className="ga-kcard__cod">{r.sn}</span>{della(r, f).map(pezzo)}</div>
+                  ))}
                 </div>
               ))}</div>
             );
           }
           return (
-            <div className="ga-tabwrap"><div className="ga-pezzi" style={{ gridTemplateColumns: `120px repeat(${tipi.length}, minmax(110px, 1fr))` }}>
-              <span className="ga-pezzi__h">S/N</span>{tipi.map((t) => <span key={t} className="ga-pezzi__h">{t}</span>)}
-              {seriali.map((s2) => (
-                <React.Fragment key={s2}>
-                  <span className="ga-kcard__cod ga-pezzi__sn">{s2}</span>
-                  {tipi.map((t) => {
-                    const qui = lista.filter((a) => (a.sn || "—") === s2 && (a.tipo_difetto || "Senza tipo") === t);
+            <div className="ga-tabwrap"><div className="ga-pezzi" style={{ gridTemplateColumns: `120px ${colonne.map((f) => (gruppoChiuso(gCol(f)) ? "minmax(96px, max-content)" : "minmax(180px, 1fr)")).join(" ")}` }}>
+              <span className="ga-pezzi__h">S/N</span>{colonne.map(testata)}
+              {righe.map((r) => (
+                <React.Fragment key={r.sn}>
+                  <span className="ga-kcard__cod ga-pezzi__sn">{r.sn}</span>
+                  {colonne.map((f) => {
+                    const qui = della(r, f);
                     return (
-                      <span key={t} className="ga-pezzi__cella">
-                        {qui.length ? qui.map(pezzo) : <span className="ga-hint">—</span>}
+                      <span key={f.k || "senza"} className="ga-pezzi__cella">
+                        {!qui.length ? <span className="ga-hint">—</span> : gruppoChiuso(gCol(f)) ? <span className="ga-hint">{qui.length}</span> : qui.map(pezzo)}
                       </span>
                     );
                   })}
@@ -3355,6 +3424,7 @@
             </div></div>
           );
         }
+        if (raggruppa === "sn" && fasiOp.length) return <div className="ga-grps">{fasiOp.map(renderFase)}</div>;
         return <div className="ga-grps">{gruppiAnomalie.map(renderGruppo)}</div>;
       };
       const rigaOp = (o) => {
@@ -3610,7 +3680,7 @@
                             onClick={() => apriCambiaCapo(sn.local_id && !sn.chiudere ? [sn.local_id] : [])} style={{ marginLeft: 8 }}>Cambia</button>
                         )}
                       </span>
-                      <span><b>CAR</b> {op.car || "—"}</span>
+                      <span><b>CAR</b> {testoCarOp}</span>
                     </div>
                     {tot > 0 ? (
                       <>
@@ -3733,22 +3803,22 @@
                     <div className="ga-det__people">
                       {/* Su schermo largo capocommessa e CAR sono nella scheda dell'OP accanto. */}
                       {isMobile && <span><b>Capocommessa</b> {op.capo || "—"}</span>}
-                      {isMobile && <span><b>CAR</b> {op.car || "—"}</span>}
+                      {(isMobile || sn.fase_car) && <span><b>{sn.fase_car ? "Caporeparto della fase" : "CAR"}</b> {sn.fase_car || op.car || "—"}</span>}
                       {sn.controllo_operatore && <span><b>Segnalata da</b> {sn.controllo_operatore}{sn.controllo_data ? ` il ${fmtData(sn.controllo_data)}` : ""}</span>}
                     </div>
-                    {!sn.chiudere && ((sn.ruoli_in_carico || []).length > 0 || Object.keys(sn.incaricati || {}).length > 0) && (
+                    {!sn.chiudere && ((sn.ruoli_in_carico || []).length > 0 || Object.values(sn.incaricati || {}).some((i) => !i.fase)) && (
                       <div className="ga-carico">
                         <span className="ga-carico__t">In carico</span>
                         {(sn.ruoli_in_carico || []).map((r) => {
                           const inc = (sn.incaricati || {})[r];
                           return (
                             <span key={r} className={`ga-carico__p${inc ? " is-inc" : ""}`}
-                              title={inc ? `Affidata da ${inc.da}${inc.il ? ` il ${inc.il}` : ""}${inc.nota ? ` · ${inc.nota}` : ""}` : "Di serie"}>
-                              <b>{nomeRuolo(r)}</b> {chiHaRuolo(sn, r)}{inc ? " · incaricato" : ""}
+                              title={inc && inc.fase ? `Caporeparto della fase ${inc.fase}` : inc ? `Affidata da ${inc.da}${inc.il ? ` il ${inc.il}` : ""}${inc.nota ? ` · ${inc.nota}` : ""}` : "Di serie"}>
+                              <b>{nomeRuolo(r)}</b> {chiHaRuolo(sn, r)}{inc ? (inc.fase ? ` · fase ${inc.fase}` : " · incaricato") : ""}
                             </span>
                           );
                         })}
-                        {Object.entries(sn.incaricati || {}).filter(([r]) => !(sn.ruoli_in_carico || []).includes(r)).map(([r, inc]) => (
+                        {Object.entries(sn.incaricati || {}).filter(([r, inc]) => !inc.fase && !(sn.ruoli_in_carico || []).includes(r)).map(([r, inc]) => (
                           <span key={r} className="ga-carico__p is-inc is-dopo" title={`Affidata da ${inc.da}${inc.il ? ` il ${inc.il}` : ""}: oggi l'anomalia non è in mano al ${RUOLI_NOMI[r].toLowerCase()}`}>
                             <b>{RUOLI_NOMI[r]}</b> {inc.nome} · subentra quando tocca al {RUOLI_NOMI[r].toLowerCase()}
                           </span>
@@ -3806,6 +3876,8 @@
                           {/* Misure del controllore: se la quota è nei report CMM, «Analisi quota» apre il suo prospetto a lato. */}
                           {(sn.dettaglio_righe || []).map((r, ri) => (
                             <div key={ri} className="ga-ctrl__r">{r}
+                              {(sn.misure_prima || [])[ri] && <button type="button" className="ga-era" title={`Stessa quota sugli stessi S/N: apri ${codiceAnomalia(sn.misure_prima[ri].local_id)}`}
+                                onClick={() => { const a = anomalie.find((x) => String(x.local_id) === String(sn.misure_prima[ri].local_id)); if (a) selectSn(a); }}>in fase {sn.misure_prima[ri].fase} era {sn.misure_prima[ri].ril}</button>}
                               {(sn.quote_cmm || [])[ri] && <button type="button" className="ga-btn ga-btn--outline ga-btn--xs ga-ctrl__quota"
                                 data-quota-pannello={sn.quote_cmm[ri]} data-titolo="Analisi della quota"
                                 title="Andamento, Cpk e storia della quota sugli ultimi pezzi del programma">Analisi quota</button>}
@@ -3953,14 +4025,14 @@
                               <div className="ga-chips">
                                 {carOpzioni.map((nome) => (
                                   <Chip key={nome} active={carScelti.some((n) => stessaPersona(n, nome))}
-                                    onClick={() => canEditSelected && toggleCarScelto(nome)}>{nome}{isCarDellOp(nome) ? " · CAR dell'OP" : ""}</Chip>
+                                    onClick={() => canEditSelected && toggleCarScelto(nome)}>{nome}{sn.fase_car && stessaPersona(sn.fase_car, nome) ? " · CAR della fase" : isCarDellOp(nome) ? " · CAR dell'OP" : ""}</Chip>
                                 ))}
                               </div>
                             )}
                           <div className="ga-hint">{carScelti.length
                             ? `Al salvataggio la mail «Segnala a CAR» va solo a: ${carScelti.join(", ")} (chi l'ha già ricevuta non la riceve di nuovo).`
                             : "Scegli almeno un CAR: senza scelta la segnalazione non parte."}
-                            {" "}Il CAR dell'OP riceve comunque il riepilogo delle modifiche, come sempre.</div>
+                            {" "}Il CAR {sn.fase_car ? "della fase" : "dell'OP"} riceve comunque il riepilogo delle modifiche, come sempre.</div>
                         </div>
                       )}
                       <div className={`ga-att ga-att--dec${dropOverDec ? " is-over" : ""}`}
@@ -4564,7 +4636,7 @@
                 {incModal.err && <div className="ga-note ga-note--warn">{incModal.err}</div>}
                 <div className="ga-modal__acts">
                   <button type="button" className="ga-btn ga-btn--ghost-dark" disabled={incModal.busy} onClick={() => setIncModal(null)}>Annulla</button>
-                  {(sn.incaricati || {})[incModal.ruolo] && (
+                  {(sn.incaricati || {})[incModal.ruolo] && !sn.incaricati[incModal.ruolo].fase && (
                     <button type="button" className="ga-btn ga-btn--outline" disabled={incModal.busy} onClick={() => salvaIncaricato(true)}>Torna di serie</button>
                   )}
                   <button type="button" className="ga-btn ga-btn--accent" disabled={incModal.busy || !incModal.persona} onClick={() => salvaIncaricato(false)}>{incModal.busy ? "Salvataggio…" : "Affida"}</button>
