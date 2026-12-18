@@ -181,6 +181,10 @@ GUIDA = {
                      "formato vecchio (fino al 2024); i report già in elenco senza quote si rileggono da soli, prima le "
                      "cartelle che ne hanno. Avvisi solo per i report degli ultimi 30 giorni. Alla fine del giro calcola Cpk, deriva e "
                      "fuori dei P/N cambiati (li legge «Quote CMM»)."),
+                    ("Modelli 3D di notte", "lavoro pianificato «produzione_modelli3d_notte» (20-24 e 5-6, 12 minuti a giro): "
+                     "prepara i programmi CALYPSO senza 3D, dal report più recente, leggendo soltanto la cartella Collaudo. "
+                     "Modelli e posizioni sono file in media_private/produzione_3d (circa 2 MB a modello, 4-5 GB in tutto); "
+                     "con meno di 20 GB liberi si ferma. Quanti ne restano: Quote CMM › «Modelli 3D in background»."),
                     ("Database", "statistiche e indici delle tabelle del modulo li tratta la manutenzione notturna di tutto il "
                      "database (lavoro pianificato «db_maintenance», ogni notte alle 00:30, solo SQL Server; stato in Monitoring → "
                      "«Backup e ripristino» → «Manutenzione DB»): non parte durante un giro e, finché gira, il giro dei report salta. Le "
@@ -203,7 +207,7 @@ GUIDA = {
                      "Per avere il modello al posto dello schema, chi programma la CMM carica il CAD nel programma CALYPSO.",
                      "Se dice «troppi da leggere», il modello ha più di 1.500.000 triangoli; oltre 450.000 si vede semplificato.",
                      "I modelli grandi si preparano in background quando arriva un report nuovo, col giro dei report "
-                     "(10 programmi recenti per volta) o alla prima apertura; poi restano pronti finché il programma "
+                     "(10 programmi recenti per volta), di notte o alla prima apertura; poi restano pronti finché il programma "
                      "CALYPSO non cambia. Se la coda dei lavori è ferma, dopo 90 secondi la pagina li calcola da sola.",
                      "Stato ed errori dei lavori: Quote CMM › «Modelli 3D in background». Un errore resta finché il "
                      "programma non cambia: chi gestisce le quote CMM può premere «Riprova» o «Ricalcola»."],

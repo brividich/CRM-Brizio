@@ -702,6 +702,17 @@ SCHEDULES: list[dict] = [
         "kwargs": {"q_options": {"timeout": 900}},
     },
     {
+        # ORDINI DI PRODUZIONE — modelli 3D di Analisi quote: di notte prepara i programmi CALYPSO che non
+        # l'hanno ancora (sola lettura dalla share Collaudo), 12 minuti a giro. Fermo dalle 24 alle 5:
+        # manutenzione del database e backup.
+        "name": "produzione_modelli3d_notte",
+        "func": "produzione.tasks.run_modelli3d_notte",
+        "schedule_type": "C",
+        "cron": "0,20 20-23,5 * * *",
+        "repeats": -1,
+        "kwargs": {"q_options": {"timeout": 900}},
+    },
+    {
         # CORE — manutenzione notturna di indici e statistiche di tutto il database (core/db_maintenance.py,
         # solo SQL Server) con dbo.IndexOptimize di Ola Hallengren: al massimo 75 minuti, quindi chiusa entro
         # l'01:45, prima del backup completo delle 02:00. Senza le procedure installate non modifica nulla e
