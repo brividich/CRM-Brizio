@@ -95,6 +95,28 @@ def url_pn(pn: str, sezione: str = "") -> str:
     return f"{url}?{urlencode({'sez': sezione})}" if sezione else url
 
 
+def viste(pn: str, corrente: str, *, op: dict | None = None, sn: str = "", report=None, prog: str = "", uniti=(), extra=None) -> list[dict]:
+    """La barra delle pagine collegate (``_viste.html``): P/N, OP, Pezzo, Report e Analisi quote dello stesso pezzo.
+    Le voci che non si possono aprire non ci sono; ``extra`` = (nome, nota) di una pagina in più, quella aperta."""
+    voci = [("pn", "P/N", pn if corrente != "pn" else "", url_pn(pn))] if pn else []
+    if op:
+        voci.append(("op", "OP", op["op"].removeprefix("OP/") if corrente != "op" else "", reverse("produzione:scheda", args=[op["id"]])))
+    if sn:
+        voci.append(("pezzo", "Pezzo", sn if corrente != "pezzo" else "", f"{reverse('produzione:pezzo')}?{urlencode({'pn': pn, 'sn': sn})}"))
+    if report is not None:
+        voci.append(("report", "Report", f"{report.data:%d/%m/%y}" if report.data else "", reverse("produzione:report_cmm", args=[report.pk])))
+    if pn:
+        q = [("pn", pn)] + ([("prog", prog)] if prog else []) + [("pu", u) for u in uniti] + ([("r", report.pk)] if report is not None else [])
+        voci.append(("analisi", "Analisi quote", "", f"{reverse('produzione:pn_quote')}?{urlencode(q)}"))
+    if extra:
+        voci.append(("extra", extra[0], extra[1], "#"))
+    return [{"chiave": c, "nome": n, "nota": nota, "url": u, "on": c == corrente} for c, n, nota, u in voci]
+
+
+def url_nuova_anomalia(op_id, **altro) -> str:
+    return f"{reverse('apertura_segnalazione')}?{urlencode({'op_id': op_id, **altro})}"
+
+
 def url_nuovo_fai(pn: str, op: str = "") -> str:
     parametri = {"op": op, "pn": pn} if op else {"pn": pn}
     return f"{reverse('tasks:fai_nuovo')}?{urlencode(parametri)}"

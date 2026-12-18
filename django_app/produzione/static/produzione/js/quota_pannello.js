@@ -74,7 +74,7 @@
       "</div>" +
       "<div class='prot-det-azioni'>" + (q.pk && urlQuota ? "<a class='prod-btn prod-btn-piccolo' href='" + esc(urlQuota.replace(/0\/?$/, q.pk + "/")) + "'" + (o.nuova ? " target='_blank' rel='noopener'" : "") + ">Pagina della quota</a>" : "") +
       (andamento ? "<a class='prod-btn prod-btn-piccolo' href='" + esc(andamento) + "'" + (o.nuova ? " target='_blank' rel='noopener'" : "") + ">Analisi quote</a>" : "") + (o.azioni || "") +
-      (anomalia ? "<a class='prod-btn prod-btn-piccolo prod-btn-primary' href='" + esc(anomalia) + "'>Apri anomalia</a>" : "") + "</div>";
+      (anomalia ? "<a class='prod-btn prod-btn-piccolo prod-btn-primary' href='" + esc(anomalia) + "'>Segnala anomalia</a>" : "") + "</div>";
   }
 
   /* Le anomalie che segnalano già la quota (q.segn) come pillole con il link a Gestione anomalie. */
@@ -161,7 +161,7 @@
 })();
 
 /* Scelta delle quote da segnalare: nel protocollo del report (data-prot-quota) e nelle «Quote fuori» dell'OP
-   (data-quadro-quota). Il pulsante «Apri segnalazione con N quote» porta le quote scelte nell'apertura. */
+   (data-quadro-quota). Il pulsante «Segnala anomalia» della barra in basso (data-scelta) porta le quote scelte nell'apertura. */
 (function () {
   "use strict";
   function prepara(radice) {
@@ -183,7 +183,12 @@
         if (!per[b]) { per[b] = { base: b, prog: c.getAttribute("data-prog"), q: [] }; gruppi.push(per[b]); }
         per[b].q.push(c.value);
       });
-      bott.hidden = !gruppi.length;
+      var barra = radice.querySelector("[data-scelta]");
+      if (barra) {
+        barra.hidden = !scelte.length;
+        barra.querySelector("[data-scelta-conta]").textContent = scelte.length === 1 ? "1 quota scelta" : scelte.length + " quote scelte";
+        analisi(barra, scelte);
+      }
       var dopo = bott;
       (gruppi.length ? gruppi : [{ base: base, q: [] }]).forEach(function (g, i) {
         var b = bott;
@@ -194,12 +199,36 @@
           dopo.parentNode.insertBefore(b, dopo.nextSibling);
         }
         dopo = b;
-        b.querySelector("b").textContent = g.q.length;
-        b.lastChild.textContent = (g.q.length === 1 ? " quota" : " quote") + (g.prog ? " · " + g.prog : "");
+        b.textContent = "Segnala anomalia" + (gruppi.length > 1 ? " · " + g.prog + " (" + g.q.length + ")" : "");
         b.href = g.base + (g.base.indexOf("?") < 0 ? "?" : "&") + "quote=" + encodeURIComponent(g.q.join(","));
       });
       spunte().forEach(function (c) { var tr = c.closest("tr"); if (tr) tr.classList.toggle("is-scelta", c.checked); });
     }
+    /* «Analisi quote» sulle quote scelte: una = la sua vista, più d'una = il Confronto (al massimo sei); i programmi
+       diversi da quello della prima quota si aggiungono con «Insieme a». */
+    function analisi(barra, scelte) {
+      var a = barra.querySelector("[data-scelta-analisi]");
+      if (!a || !scelte.length) return;
+      var prog = scelte[0].getAttribute("data-analisi-prog"), altri = [], p = new URLSearchParams();
+      var ids = scelte.slice(0, 6).map(function (c) {
+        var g = c.getAttribute("data-analisi-prog"), q = c.getAttribute("data-analisi-quota");
+        if (g === prog) return q;
+        if (altri.indexOf(g) < 0) altri.push(g);
+        return q + " @ " + g;
+      });
+      p.set("prog", prog); p.set("r", scelte[0].getAttribute("data-analisi-report"));
+      altri.forEach(function (g) { p.append("pu", g); });
+      p.set("q", ids[0]);
+      if (ids.length > 1) { p.set("cmp", ids.join("~")); p.set("tab", "confronto"); }
+      a.href = barra.getAttribute("data-analisi") + "&" + p.toString();
+      a.title = scelte.length > 6 ? "Il confronto ne tiene sei: le prime sei scelte" : "";
+    }
+    radice.addEventListener("click", function (e) {
+      if (!e.target.closest || !e.target.closest("[data-scelta-togli]")) return;
+      spunte().forEach(function (c) { c.checked = false; });
+      if (tutte) tutte.checked = false;
+      aggiorna();
+    });
     radice.addEventListener("change", function (e) {
       if (e.target === tutte) spunte().forEach(function (c) { if (c.getAttribute("data-da-segnalare") && !c.closest("tr").hidden && c.closest("tr").style.display !== "none") c.checked = tutte.checked; });
       if (e.target === tutte || (e.target.matches && e.target.matches(sel))) aggiorna();

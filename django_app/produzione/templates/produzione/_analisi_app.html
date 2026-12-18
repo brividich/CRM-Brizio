@@ -1,9 +1,9 @@
 {# L'app di Analisi quote (filtri, viste, grafici di analisi_quote.js): nella pagina del programma e, con aq-solo, nella pagina della quota. #}
   {{ stato|json_script:"aq-stato" }}
+  {% if op_pn %}{{ op_pn|json_script:"aq-op" }}{% endif %}
   {{ prod_simboli_id|json_script:"aq-simboli" }}
 
   <div class="aq-filtri" role="group" aria-label="Filtri dell'analisi">
-   <div class="aq-filtri-riga">
     <label class="aq-campo aq-campo-prog">Programma
       <select data-filtro="prog">
         {% for p in programmi %}<option value="{{ p.programma_base }}" data-n="{{ p.n }}"{% if p.programma_base == prog %} selected{% endif %}>{{ p.programma_base|default:"(senza nome)" }} · {{ p.n }} report</option>{% endfor %}
@@ -16,23 +16,28 @@
     </details>
     <button type="button" class="aq-toggle aq-esclusi" data-filtro="uq" hidden aria-pressed="false" title="Stesso nome, nominale e tolleranze: un solo grafico, un colore e un Cpk per programma"></button>
     {% endif %}
-    <div class="aq-campo">Periodo
-      <div class="aq-segmenti" data-filtro="per">
-        <button type="button" data-v="fin">Ultimi {{ stato.fin }} pezzi</button>
-        <button type="button" data-v="">Tutto</button>
-        <button type="button" data-v="365">12 mesi</button>
-        <button type="button" data-v="90">90 giorni</button>
-        <button type="button" data-v="30">30 giorni</button>
-        <button type="button" data-v="custom">Dal… al…</button>
+    <details class="aq-campo aq-pop" data-pop="per">
+      <summary>Periodo <b data-per-etichetta></b></summary>
+      <div class="aq-pop-corpo aq-voci">
+        <div data-filtro="per">
+          <button type="button" data-v="fin">Ultimi {{ stato.fin }} pezzi</button>
+          <button type="button" data-v="">Tutto</button>
+          <button type="button" data-v="365">12 mesi</button>
+          <button type="button" data-v="90">90 giorni</button>
+          <button type="button" data-v="30">30 giorni</button>
+          <button type="button" data-v="custom">Dal… al…</button>
+        </div>
+        <span class="aq-date-campi" data-date hidden><input type="date" data-filtro="da" aria-label="Dal"><input type="date" data-filtro="a" aria-label="Al"></span>
       </div>
-    </div>
-    <div class="aq-campo aq-date" data-date hidden>
-      <span>Dal / al</span>
-      <span class="aq-date-campi"><input type="date" data-filtro="da" aria-label="Dal"><input type="date" data-filtro="a" aria-label="Al"></span>
-    </div>
-    {% if cartella.letta_il %}<span class="aq-letti">Report letti il {{ cartella.letta_il|date:"d/m/Y H:i" }}</span>{% endif %}
-   </div>
-   <div class="aq-filtri-riga">
+    </details>
+    <label class="aq-campo">Evidenzia S/N
+      <input type="search" list="aq-sn" data-filtro="sn" placeholder="S/N…" autocomplete="off">
+      <datalist id="aq-sn"></datalist>
+    </label>
+    <div class="aq-attivi" data-attivi aria-label="Filtri attivi"></div>
+    <details class="aq-campo aq-pop aq-altri" data-pop="altri">
+      <summary>Altri filtri <b data-altri-conta></b></summary>
+      <div class="aq-pop-corpo">
     <details class="aq-campo aq-pop" data-pop="op">
       <summary>OP <b data-op-etichetta>tutti</b></summary>
       <div class="aq-pop-corpo" data-op-lista></div>
@@ -45,17 +50,15 @@
         <div data-rs-lista></div>
       </div>
     </details>
-    <div class="aq-campo">Misure
+    <div class="aq-campo aq-misure">Misure
       <div class="aq-segmenti" data-filtro="misure" title="Un S/N rimisurato (es. dopo una rilavorazione) conta una volta sola, con l'ultima misura">
         <button type="button" data-v="ultima">Ultima per S/N</button><button type="button" data-v="tutte">Tutte</button>
       </div>
     </div>
     <button type="button" class="aq-toggle aq-esclusi" data-filtro="esclusi" hidden aria-pressed="false">Esclusi</button>
-    <label class="aq-campo">Evidenzia S/N
-      <input type="search" list="aq-sn" data-filtro="sn" placeholder="S/N…" autocomplete="off">
-      <datalist id="aq-sn"></datalist>
-    </label>
-   </div>
+    <div class="aq-pop-azioni"><button type="button" data-azzera-filtri>Azzera filtri</button></div>
+      </div>
+    </details>
   </div>
 
   <div class="aq-kpi" data-kpi aria-live="polite"></div>

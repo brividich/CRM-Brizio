@@ -2,21 +2,23 @@
 {% load static %}
 
 {% block title %}{{ sn }} · {{ pn }} · Pezzo{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'produzione/css/produzione.css' %}?v=20261218d">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'produzione/css/produzione.css' %}?v=20261218g">{% endblock %}
 
 {% block content %}
 <div class="prod prod-largo">
   <template data-hub-percorso-gerarchia><a href="{% url 'produzione:pn_elenco' %}">Controllo dimensionale</a><a href="{{ url_pn }}">{{ pn }}</a>{% if op %}<a href="{% url 'produzione:scheda' op.id %}">{{ op.op }}</a>{% endif %}</template>
-  <div class="prod-head">
-    <div>
-      <span class="prod-eyebrow"><a href="{% url 'produzione:pn_elenco' %}">Controllo dimensionale</a> › <a href="{{ url_pn }}">{{ pn }}</a>{% for o in ops %} › {% if op and op.op == o %}<a href="{% url 'produzione:scheda' op.id %}">{{ o }}</a>{% else %}{{ o }}{% endif %}{% endfor %} › Pezzo</span>
+  <div class="prod-head prod-head-viste">
+    <div class="prod-testa">
       <h1>{{ sn }}</h1>
+      {% include "produzione/_viste.html" %}
     </div>
     <div class="prod-filtri">
       {% if colonne|length > 1 %}<a class="prod-btn" href="{% url 'produzione:report_confronta' %}?{{ ids_confronto }}">Confronta le fasi</a>{% endif %}
       <a class="prod-btn" href="?{{ query_base }}&amp;formato=pdf">Scheda pezzo (PDF)</a>
-      <a class="prod-btn" href="{% url 'produzione:guida' %}">? Guida</a>
-      {% if url_anomalia %}<a class="prod-btn prod-btn-primary" href="{{ url_anomalia }}">Apri segnalazione anomalia</a>{% endif %}
+      <details class="prod-menu"><summary class="prod-btn">Altro</summary><div class="prod-menu-corpo">
+        {% include "produzione/_menu_fondo.html" %}
+      </div></details>
+      {% if url_anomalia %}<a class="prod-btn prod-btn-primary" href="{{ url_anomalia }}">Segnala anomalia</a>{% endif %}
     </div>
   </div>
 
