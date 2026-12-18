@@ -324,8 +324,8 @@ class CoperturaPoliticaTests(SimpleTestCase):
 
 class PoliticaV6Tests(SimpleTestCase):
     def test_versione(self):
-        self.assertEqual(audit_policy.AUDIT_POLICY_VERSION, 6)
-        self.assertEqual(audit_policy.summary()["version"], 6)
+        self.assertEqual(audit_policy.AUDIT_POLICY_VERSION, 7)
+        self.assertEqual(audit_policy.summary()["version"], 7)
 
     def test_scrittori_automatici_esclusi_senza_listener(self):
         from django.apps import apps

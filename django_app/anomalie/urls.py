@@ -8,6 +8,7 @@ from . import controllo_views
 from . import flusso_views
 from . import incaricati_views
 from . import qualita_views
+from . import conversazione
 from . import registro_views
 
 
@@ -61,6 +62,9 @@ urlpatterns = [
     path("api/anomalie/riapri", views.api_riapri, name="api_anomalie_riapri"),
     path("api/anomalie/segnalato", views.api_segnalato, name="api_anomalie_segnalato"),
     path("api/anomalie/misura-cmm/aggiungi", views.api_misura_cmm_aggiungi, name="api_anomalie_misura_cmm_aggiungi"),
+    path("api/anomalie/conversazione", conversazione.api_conversazione, name="api_anomalie_conversazione"),
+    path("api/anomalie/conversazione/messaggio", conversazione.api_messaggio, name="api_anomalie_conversazione_messaggio"),
+    path("api/anomalie/conversazione/letto", conversazione.api_letto, name="api_anomalie_conversazione_letto"),
     path("api/anomalie/registro", registro_views.api_registro, name="api_anomalie_registro"),
     path("api/anomalie/registro/passo", registro_views.api_registro_passo, name="api_anomalie_registro_passo"),
     path("api/anomalie/registro/<int:pk>/nota", registro_views.api_registro_nota, name="api_anomalie_registro_nota"),

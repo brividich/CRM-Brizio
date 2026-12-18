@@ -56,6 +56,7 @@ const API = window.ANOMALIE_API || {
 };
 API.qualita_salva = API.qualita_salva || "/api/anomalie/qualita/salva";
 API.registro = API.registro || "/api/anomalie/registro";
+API.conversazione = API.conversazione || "/api/anomalie/conversazione";
 API.qualita_richiedi_info = API.qualita_richiedi_info || "/api/anomalie/qualita/richiedi-info";
 API.qualita_rispondi_info = API.qualita_rispondi_info || "/api/anomalie/qualita/rispondi-info";
 API.incaricato = API.incaricato || "/api/anomalie/incaricato";
@@ -659,6 +660,7 @@ const EsitiAnomalia = ({
     setSaving(false);
   };
   return /*#__PURE__*/React.createElement("div", {
+    "data-sez": "esiti",
     className: `ga-card ga-card--esiti${sezChiusa ? " is-chiusa" : ""}`
   }, /*#__PURE__*/React.createElement("div", {
     className: "ga-card__head"
@@ -1797,6 +1799,8 @@ const VISTE_LARGHE = ["kanban", "tabella", "pezzi"];
 const PREF_GRUPPI_CHIUSI = "ga_gruppi_chiusi";
 const PREF_SEZIONI_CHIUSE = "ga_sezioni_chiuse";
 const PREF_COLONNE_CHIUSE = "ga_colonne_chiuse";
+const PREF_CHAT_VISTA = "ga_chat_vista";
+const LARGH_CHAT = 1600; // sotto, la conversazione aperta si sovrappone al dettaglio
 const leggiPref = (k, def) => {
   try {
     const v = window.localStorage.getItem(k);
@@ -1892,6 +1896,19 @@ const nomeAppunti = files => files.map((f, i) => {
   }
 });
 const Ico = {
+  chat: /*#__PURE__*/React.createElement("svg", {
+    width: "16",
+    height: "16",
+    viewBox: "0 0 24 24",
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: "2",
+    strokeLinecap: "round",
+    strokeLinejoin: "round",
+    "aria-hidden": "true"
+  }, /*#__PURE__*/React.createElement("path", {
+    d: "M21 12a8 8 0 0 1-8 8H4l2.3-2.6A8 8 0 1 1 21 12z"
+  })),
   back: /*#__PURE__*/React.createElement("svg", {
     width: "16",
     height: "16",
@@ -2142,6 +2159,424 @@ const PezziInteressati = ({
     muted: true
   }))));
 };
+
+// ── Conversazione: thread dell'anomalia, elenco dei thread e chat unica dell'OP ──
+const iniziali = nome => String(nome || "?").trim().split(/\s+/).slice(0, 2).map(p => p[0] || "").join("").toUpperCase();
+const CV_COLORI = ["#0369a1", "#b45309", "#15803d", "#7c3aed", "#be185d", "#0f766e", "#a16207", "#4338ca"];
+const cvQuando = iso => {
+  const d = new Date(iso);
+  const anno = d.getFullYear() === new Date().getFullYear() ? {} : {
+    year: "2-digit"
+  };
+  return d.toLocaleString("it-IT", {
+    day: "2-digit",
+    month: "2-digit",
+    ...anno,
+    hour: "2-digit",
+    minute: "2-digit"
+  }).replace(",", "");
+};
+const CvVoce = ({
+  v,
+  onVai,
+  urlFile,
+  primaNuova,
+  nomiDest
+}) => {
+  let corpo;
+  if (v.tipo === "evento") {
+    corpo = /*#__PURE__*/React.createElement("div", {
+      className: "cv-sys"
+    }, /*#__PURE__*/React.createElement("div", null, v.sez ? /*#__PURE__*/React.createElement("button", {
+      type: "button",
+      className: "ga-link",
+      title: "Vai al punto del dettaglio",
+      onClick: () => onVai(v)
+    }, v.testo) : v.testo, v.chi ? /*#__PURE__*/React.createElement(React.Fragment, null, " \xB7 ", /*#__PURE__*/React.createElement("b", null, v.chi)) : null, " \xB7 ", cvQuando(v.quando), v.nota && /*#__PURE__*/React.createElement("span", {
+      className: "cv-sys__nota"
+    }, v.nota)));
+  } else {
+    const domanda = v.tipo === "domanda";
+    corpo = /*#__PURE__*/React.createElement("div", {
+      className: `cv-ev${v.mio ? " is-mio" : ""}${v.interno ? " is-int" : ""}${domanda ? ` is-dom${v.aperta ? "" : " is-ok"}` : ""}`
+    }, !v.mio && /*#__PURE__*/React.createElement("span", {
+      className: "cv-av",
+      "aria-hidden": "true"
+    }, iniziali(v.chi)), /*#__PURE__*/React.createElement("div", {
+      className: "cv-ev__c"
+    }, /*#__PURE__*/React.createElement("div", {
+      className: "cv-meta"
+    }, v.mio ? "Tu" : /*#__PURE__*/React.createElement("b", null, v.chi), !v.mio && v.ruolo ? ` · ${v.ruolo}` : "", v.interno && /*#__PURE__*/React.createElement(React.Fragment, null, " \xB7 ", /*#__PURE__*/React.createElement("span", {
+      className: "cv-meta__int"
+    }, "nota interna qualit\xE0")), " \xB7 ", cvQuando(v.quando)), /*#__PURE__*/React.createElement("div", {
+      className: "cv-bub"
+    }, domanda && /*#__PURE__*/React.createElement("div", {
+      className: "cv-dom"
+    }, v.aperta ? `? Domanda ${v.a.map(r => `${r === "qualita" ? "alla" : "al"} ${nomiDest[r] || r}`).join(" e ")}` : "✓ Risposta ricevuta", v.aperta && v.scadenza && /*#__PURE__*/React.createElement("span", {
+      className: v.in_ritardo ? "ga-ritardo" : ""
+    }, "entro il ", v.scadenza)), v.tipo === "risposta" && /*#__PURE__*/React.createElement("span", {
+      className: "cv-cit"
+    }, v.domanda), v.testo, (v.file || []).length > 0 && /*#__PURE__*/React.createElement("div", {
+      className: "cv-files"
+    }, v.file.map(f => /*#__PURE__*/React.createElement("a", {
+      key: f.file_id,
+      href: urlFile(v.anomalia_id, f.file_id),
+      target: "_blank",
+      rel: "noopener"
+    }, Ico.clip, /*#__PURE__*/React.createElement("span", null, f.name)))))));
+  }
+  return /*#__PURE__*/React.createElement(React.Fragment, null, primaNuova && /*#__PURE__*/React.createElement("div", {
+    className: "cv-nuovi"
+  }, "Nuovi"), corpo);
+};
+const Conversazione = ({
+  dati,
+  errore,
+  opId,
+  anomaliaId,
+  livello,
+  setLivello,
+  vista,
+  setVista,
+  onApri,
+  onVai,
+  onChiudi,
+  onInviato,
+  onLetto,
+  onChiedi,
+  onRispondi,
+  puoChiedere,
+  puoRispondere,
+  nomiDest
+}) => {
+  const [testo, setTesto] = useState("");
+  const [interno, setInterno] = useState(false);
+  const [files, setFiles] = useState([]);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const [soloNuove, setSoloNuove] = useState(false);
+  const [dove, setDove] = useState(""); // chat unica: thread in cui si scrive
+  const [nuove, setNuove] = useState({}); // «Nuovi» resta visibile finché non si cambia thread
+  const corpoRef = useRef(null);
+  const fileRef = useRef(null);
+  const threads = dati && dati.threads || [];
+  const voci = dati && dati.voci || [];
+  const chiave = id => id ? String(id) : "op";
+  const perId = {};
+  threads.forEach((t, i) => {
+    perId[chiave(t.anomalia_id)] = {
+      ...t,
+      colore: t.anomalia_id ? CV_COLORI[(i - 1) % CV_COLORI.length] : "#64748b"
+    };
+  });
+  // Livelli: «an» thread dell'anomalia aperta, «gen» thread generale dell'OP, «op» tutto l'OP.
+  const liv = livello === "an" && !anomaliaId ? "op" : livello;
+  const threadAttivo = liv === "an" ? String(anomaliaId) : liv === "gen" ? "op" : "";
+  const destinazione = threadAttivo || (vista === "elenco" ? "op" : dove && perId[dove] ? dove : anomaliaId && perId[String(anomaliaId)] ? String(anomaliaId) : "op");
+  const suAnomalia = destinazione !== "op";
+  const mostrate = liv === "op" ? soloNuove ? voci.filter(v => v.nuovo || nuove[v.chiave]) : voci : voci.filter(v => chiave(v.anomalia_id) === threadAttivo);
+  const elenco = liv === "op" && vista === "elenco";
+  const ultima = mostrate.length ? mostrate[mostrate.length - 1].chiave : "";
+
+  // Cambia il thread in cui si scrive: la bozza non deve finire sull'anomalia sbagliata.
+  useEffect(() => {
+    setTesto("");
+    setFiles([]);
+    setInterno(false);
+    setErr("");
+  }, [opId, threadAttivo]);
+  useEffect(() => {
+    setDove("");
+    setSoloNuove(false);
+  }, [opId]);
+  useEffect(() => {
+    setNuove({});
+  }, [opId, threadAttivo, vista]);
+  useEffect(() => {
+    const c = corpoRef.current;
+    if (c && !elenco) c.scrollTop = c.scrollHeight;
+  }, [ultima, liv, vista, anomaliaId, soloNuove]);
+  // Quello che si vede è letto: un thread alla volta, o tutti nella chat unica.
+  useEffect(() => {
+    if (elenco || document.hidden) return;
+    const daLeggere = mostrate.filter(v => v.nuovo);
+    if (!daLeggere.length) return;
+    setNuove(p => {
+      const n = {
+        ...p
+      };
+      daLeggere.forEach(v => {
+        n[v.chiave] = true;
+      });
+      return n;
+    });
+    const max = {};
+    daLeggere.forEach(v => {
+      const k = chiave(v.anomalia_id);
+      max[k] = Math.max(max[k] || 0, v.id);
+    });
+    onLetto(max);
+  }, [dati, liv, vista, anomaliaId, soloNuove]);
+  const aggiungi = nuovi => {
+    if (nuovi.length) setFiles(p => [...p, ...nuovi]);
+  };
+  const puoAllegare = suAnomalia && !interno;
+  const invia = async () => {
+    if (busy || !testo.trim() && !files.length) return;
+    setBusy(true);
+    setErr("");
+    try {
+      const form = new FormData();
+      if (suAnomalia) form.append("anomalia_id", destinazione);else form.append("op_id", opId);
+      form.append("testo", testo.trim());
+      if (interno) form.append("interno", "1");
+      if (puoAllegare) files.forEach(f => form.append("files", f));
+      const r = await fetch(`${API.conversazione}/messaggio`, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: {
+          "X-CSRFToken": getCsrfToken()
+        },
+        body: form
+      });
+      const d = await readJsonOrThrow(r, "Messaggio");
+      if (!r.ok || !d.success) throw new Error(d.error || `HTTP ${r.status}`);
+      setTesto("");
+      setFiles([]);
+      if ((d.errors || []).length) setErr("Messaggio inviato, file non salvati: " + d.errors.join("; "));
+      onInviato(d.voce);
+    } catch (e) {
+      setErr(e.message);
+    }
+    setBusy(false);
+  };
+  const intestazione = t => /*#__PURE__*/React.createElement("div", {
+    className: "cv-an",
+    style: {
+      "--c": t.colore
+    }
+  }, /*#__PURE__*/React.createElement("i", null), t.anomalia_id ? t.codice : "Generale OP", /*#__PURE__*/React.createElement("small", null, t.anomalia_id ? [t.seriale && `S/N ${t.seriale}`, t.descrizione, t.chiusa && "chiusa"].filter(Boolean).join(" · ") : ""), /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    className: "ga-link",
+    onClick: () => t.anomalia_id ? onApri(t.anomalia_id) : setLivello("gen")
+  }, "Apri"));
+  const urlFile = (a, f) => `${API.allegati_file}?local_id=${encodeURIComponent(a)}&file_id=${encodeURIComponent(f)}`;
+  const flusso = () => {
+    let prec = null;
+    let giaNuove = false;
+    return mostrate.map(v => {
+      const k = chiave(v.anomalia_id);
+      const testa = liv === "op" && k !== prec && perId[k] ? intestazione(perId[k]) : null;
+      prec = k;
+      const nuova = !giaNuove && !!(v.nuovo || nuove[v.chiave]);
+      if (nuova) giaNuove = true;
+      return /*#__PURE__*/React.createElement(React.Fragment, {
+        key: v.chiave
+      }, testa, /*#__PURE__*/React.createElement(CvVoce, {
+        v: v,
+        primaNuova: nuova,
+        nomiDest: nomiDest,
+        onVai: onVai,
+        urlFile: urlFile
+      }));
+    });
+  };
+  const rigaThread = t => {
+    const sue = voci.filter(v => chiave(v.anomalia_id) === chiave(t.anomalia_id));
+    const u = sue.filter(v => v.tipo !== "evento").pop();
+    const aperta = sue.some(v => v.tipo === "domanda" && v.aperta);
+    const ult = u || sue[sue.length - 1];
+    return /*#__PURE__*/React.createElement("button", {
+      type: "button",
+      key: chiave(t.anomalia_id),
+      className: "cv-th",
+      onClick: () => t.anomalia_id ? onApri(t.anomalia_id) : setLivello("gen")
+    }, /*#__PURE__*/React.createElement("span", {
+      className: "cv-th__r"
+    }, /*#__PURE__*/React.createElement("b", null, t.anomalia_id ? t.codice : opId), t.seriale && /*#__PURE__*/React.createElement("small", null, "S/N ", t.seriale), t.non_letti > 0 && /*#__PURE__*/React.createElement("span", {
+      className: "cv-n"
+    }, t.non_letti), aperta && /*#__PURE__*/React.createElement("span", {
+      className: "cv-aperta"
+    }, "Domanda aperta"), ult && /*#__PURE__*/React.createElement("time", null, cvQuando(ult.quando))), /*#__PURE__*/React.createElement("span", {
+      className: "cv-th__m"
+    }, u ? /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("b", null, u.mio ? "Tu" : u.chi, ":"), " ", u.testo || (u.file || []).map(f => f.name).join(", ")) : "Nessun messaggio"), t.anomalia_id && /*#__PURE__*/React.createElement("small", null, t.descrizione || "(nessuna descrizione)", t.chiusa ? " · chiusa" : ""));
+  };
+  const totale = dati ? dati.non_letti : 0;
+  return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+    className: "cv-h"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "cv-h__r"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "ga-col__title"
+  }, "Conversazione"), onChiudi && /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    className: "ga-iconbtn ga-iconbtn--light",
+    onClick: onChiudi,
+    title: "Chiudi la conversazione",
+    "aria-label": "Chiudi la conversazione"
+  }, "\u203A")), /*#__PURE__*/React.createElement("div", {
+    className: "cv-liv",
+    role: "group",
+    "aria-label": "Cosa mostra la conversazione"
+  }, /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    "aria-pressed": liv === "an",
+    className: liv === "an" ? "is-on" : "",
+    disabled: !anomaliaId,
+    onClick: () => setLivello("an")
+  }, anomaliaId ? codiceAnomalia(anomaliaId) : "Anomalia"), /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    "aria-pressed": liv !== "an",
+    className: liv !== "an" ? "is-on" : "",
+    onClick: () => setLivello("op")
+  }, "Tutto l'OP", totale > 0 && /*#__PURE__*/React.createElement("span", {
+    className: "cv-n"
+  }, totale))), liv === "op" && /*#__PURE__*/React.createElement("div", {
+    className: "ga-chips"
+  }, /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    className: `ga-chip${vista === "elenco" ? " is-on" : ""}`,
+    "aria-pressed": vista === "elenco",
+    onClick: () => setVista("elenco")
+  }, "Elenco"), /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    className: `ga-chip${vista === "chat" ? " is-on" : ""}`,
+    "aria-pressed": vista === "chat",
+    onClick: () => setVista("chat")
+  }, "Chat unica"), vista === "chat" && /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    className: `ga-chip cv-destra${soloNuove ? " is-on" : ""}`,
+    "aria-pressed": soloNuove,
+    onClick: () => setSoloNuove(x => !x)
+  }, "Solo nuovi")), liv === "gen" && /*#__PURE__*/React.createElement("div", {
+    className: "cv-gen"
+  }, /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    className: "ga-link",
+    onClick: () => setLivello("op")
+  }, "\u2039 Tutto l'OP"), /*#__PURE__*/React.createElement("b", null, "Generale ", opId)), dati && dati.troncato && !elenco && /*#__PURE__*/React.createElement("div", {
+    className: "ga-hint"
+  }, "Mostrati gli ultimi ", dati.max_eventi, " eventi dell'OP; i messaggi ci sono tutti. Il resto \xE8 nella Storia.")), /*#__PURE__*/React.createElement("div", {
+    className: `cv-b${elenco ? " cv-b--elenco" : ""}`,
+    ref: corpoRef
+  }, errore && !dati ? /*#__PURE__*/React.createElement("div", {
+    className: "ga-empty"
+  }, errore) : !dati ? /*#__PURE__*/React.createElement("div", {
+    className: "ga-empty"
+  }, "Caricamento\u2026") : elenco ? /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+    className: "cv-sez"
+  }, "Generale"), threads.filter(t => !t.anomalia_id).map(rigaThread), /*#__PURE__*/React.createElement("div", {
+    className: "cv-sez"
+  }, "Anomalie dell'OP"), threads.filter(t => t.anomalia_id).map(rigaThread)) : mostrate.length ? /*#__PURE__*/React.createElement("div", {
+    className: "cv-tl"
+  }, flusso()) : /*#__PURE__*/React.createElement("div", {
+    className: "ga-empty"
+  }, soloNuove ? "Nessun messaggio nuovo." : "Nessun messaggio: scrivi il primo.")), /*#__PURE__*/React.createElement("div", {
+    className: `cv-f${interno ? " is-int" : ""}`,
+    onDragOver: e => {
+      if (puoAllegare) e.preventDefault();
+    },
+    onDrop: e => {
+      if (!puoAllegare) return;
+      e.preventDefault();
+      aggiungi(Array.from(e.dataTransfer.files || []));
+    }
+  }, liv === "op" && vista === "chat" && /*#__PURE__*/React.createElement("label", {
+    className: "cv-dove"
+  }, "Scrivi in", /*#__PURE__*/React.createElement("select", {
+    className: "ga-input",
+    value: destinazione,
+    onChange: e => {
+      setDove(e.target.value);
+      setFiles([]);
+    }
+  }, threads.map(t => /*#__PURE__*/React.createElement("option", {
+    key: chiave(t.anomalia_id),
+    value: chiave(t.anomalia_id)
+  }, t.anomalia_id ? `${t.codice}${t.descrizione ? ` · ${t.descrizione.slice(0, 50)}` : ""}` : "Generale OP")))), dati && dati.note_interne && /*#__PURE__*/React.createElement("div", {
+    className: "ga-seg-ctl",
+    role: "group",
+    "aria-label": "Chi lo legge"
+  }, /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    className: interno ? "" : "is-on",
+    "aria-pressed": !interno,
+    onClick: () => setInterno(false)
+  }, "Messaggio"), /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    className: interno ? "is-on" : "",
+    "aria-pressed": interno,
+    onClick: () => {
+      setInterno(true);
+      setFiles([]);
+    }
+  }, "Nota interna")), /*#__PURE__*/React.createElement("textarea", {
+    className: "ga-input",
+    rows: 3,
+    maxLength: 4000,
+    value: testo,
+    disabled: busy || !dati,
+    "aria-label": "Messaggio",
+    placeholder: interno ? "Nota che legge solo la qualità…" : suAnomalia ? `Scrivi su ${codiceAnomalia(destinazione)}…` : "Messaggio generale sull'OP…",
+    onChange: e => setTesto(e.target.value),
+    onKeyDown: e => {
+      if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+        e.preventDefault();
+        invia();
+      }
+    },
+    onPaste: e => {
+      const f = fileDaAppunti(e);
+      if (f.length && puoAllegare) {
+        e.preventDefault();
+        aggiungi(f);
+      }
+    }
+  }), files.length > 0 && /*#__PURE__*/React.createElement("div", {
+    className: "cv-scelti"
+  }, files.map((f, i) => /*#__PURE__*/React.createElement("span", {
+    key: i
+  }, f.name, /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    "aria-label": `Togli ${f.name}`,
+    onClick: () => setFiles(p => p.filter((_, j) => j !== i))
+  }, "\xD7")))), err && /*#__PURE__*/React.createElement("div", {
+    className: "ga-note ga-note--warn",
+    role: "alert"
+  }, err), /*#__PURE__*/React.createElement("div", {
+    className: "cv-acts"
+  }, /*#__PURE__*/React.createElement("input", {
+    ref: fileRef,
+    type: "file",
+    multiple: true,
+    hidden: true,
+    accept: ALLEGATI_ACCEPT,
+    onChange: e => {
+      aggiungi(Array.from(e.target.files || []));
+      e.target.value = "";
+    }
+  }), puoAllegare && /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    className: "ga-btn ga-btn--ghost-dark ga-btn--xs",
+    onClick: () => fileRef.current && fileRef.current.click()
+  }, "Allega"), liv === "an" && puoRispondere && /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    className: "ga-btn ga-btn--outline ga-btn--xs",
+    onClick: onRispondi
+  }, "Rispondi alla domanda"), liv === "an" && puoChiedere && !puoRispondere && /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    className: "ga-btn ga-btn--ghost-dark ga-btn--xs",
+    onClick: onChiedi
+  }, "Fai una domanda"), interno && /*#__PURE__*/React.createElement("span", {
+    className: "ga-hint"
+  }, "La vede solo la qualit\xE0"), /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    className: "ga-btn ga-btn--accent ga-btn--xs cv-destra",
+    title: "Ctrl+Invio",
+    disabled: busy || !dati || !testo.trim() && !files.length,
+    onClick: invia
+  }, busy ? "Invio…" : interno ? "Salva nota" : "Invia"))));
+};
 function GestioneAnomalie() {
   // ── Dati ──
   const fileInputQRef = useRef(null);
@@ -2202,9 +2637,11 @@ function GestioneAnomalie() {
   // Colonne Ordini e Anomalie richiudibili (solo schermo largo): il dettaglio si allarga.
   const [colChiuse, setColChiuse] = useState(() => {
     const v = leggiPref(PREF_COLONNE_CHIUSE, {});
+    // La conversazione parte aperta dove ci sta accanto al dettaglio, chiusa sui portatili.
     return {
       op: !!(v && v.op),
-      sn: !!(v && v.sn)
+      sn: !!(v && v.sn),
+      chat: v && "chat" in v ? !!v.chat : window.innerWidth < LARGH_CHAT
     };
   });
   const toggleColonna = k => setColChiuse(prev => {
@@ -2243,11 +2680,13 @@ function GestioneAnomalie() {
     LARGH_TABLET = 1280;
   const [isMobile, setIsMobile] = useState(window.innerWidth < LARGH_SCHEDE);
   const [isTablet, setIsTablet] = useState(window.innerWidth >= LARGH_SCHEDE && window.innerWidth < LARGH_TABLET);
-  const [mobilePanel, setMobilePanel] = useState("ordini"); // "ordini" | "serie" | "dettaglio"
+  const [mobilePanel, setMobilePanel] = useState("ordini"); // "ordini" | "serie" | "dettaglio" | "chat"
+  const [chatSopra, setChatSopra] = useState(window.innerWidth < LARGH_CHAT);
   useEffect(() => {
     const onResize = () => {
       setIsMobile(window.innerWidth < LARGH_SCHEDE);
       setIsTablet(window.innerWidth >= LARGH_SCHEDE && window.innerWidth < LARGH_TABLET);
+      setChatSopra(window.innerWidth < LARGH_CHAT);
     };
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
@@ -3413,6 +3852,132 @@ function GestioneAnomalie() {
     ...a,
     ...campi
   } : a));
+  // ── Conversazione dell'OP ──
+  const [chat, setChat] = useState(null); // payload dell'OP aperto
+  const [chatErrore, setChatErrore] = useState("");
+  const [chatLivello, setChatLivello] = useState("an");
+  const [chatVista, setChatVistaState] = useState(() => leggiPref(PREF_CHAT_VISTA, "elenco") === "chat" ? "chat" : "elenco");
+  const setChatVista = v => {
+    setChatVistaState(v);
+    scriviPref(PREF_CHAT_VISTA, v);
+  };
+  const chatOp = op.id && op.id !== "—" ? op.id : "";
+  const chatOpRef = useRef("");
+  const caricaChat = () => {
+    const quale = chatOp;
+    if (!quale) return;
+    fetch(`${API.conversazione}?op_id=${encodeURIComponent(quale)}`, {
+      credentials: "same-origin"
+    }).then(r => readJsonOrThrow(r, "Conversazione").then(d => {
+      if (!r.ok || !d.success) throw new Error(d.error || `HTTP ${r.status}`);
+      return d;
+    }))
+    // Risposta di un OP che nel frattempo non è più quello aperto: si butta.
+    .then(d => {
+      if (chatOpRef.current === quale) {
+        setChat(d);
+        setChatErrore("");
+      }
+    }).catch(e => {
+      if (chatOpRef.current === quale) setChatErrore(e.message);
+    });
+  };
+  useEffect(() => {
+    chatOpRef.current = chatOp;
+    setChat(null);
+    setChatErrore("");
+    if (!chatOp) return undefined;
+    caricaChat();
+    const t = setInterval(() => {
+      if (!document.hidden) caricaChat();
+    }, 60000);
+    return () => clearInterval(t);
+  }, [chatOp]);
+  // Dopo un salvataggio, una domanda o una risposta la conversazione si aggiorna da sola.
+  const chatFirma = anomalie.map(a => [a.local_id, a.modified || "", a.chiudere ? 1 : 0, (a.richieste_info || []).map(r => r.aperta ? 1 : 0).join(""), (a.compiti || []).map(c => c.aperto ? 1 : 0).join("")].join(":")).join("|");
+  const chatFirmaRef = useRef("");
+  useEffect(() => {
+    const prima = chatFirmaRef.current;
+    chatFirmaRef.current = chatFirma;
+    if (prima && chatFirma && prima !== chatFirma) caricaChat();
+  }, [chatFirma]);
+  const chatLetto = max => {
+    const k = id => id ? String(id) : "op";
+    setChat(c => {
+      if (!c) return c;
+      const voci = c.voci.map(v => v.nuovo && v.id <= (max[k(v.anomalia_id)] || 0) ? {
+        ...v,
+        nuovo: false
+      } : v);
+      const conta = id => voci.filter(v => v.nuovo && k(v.anomalia_id) === k(id)).length;
+      return {
+        ...c,
+        voci,
+        threads: c.threads.map(x => ({
+          ...x,
+          non_letti: conta(x.anomalia_id)
+        })),
+        non_letti: voci.filter(v => v.nuovo).length
+      };
+    });
+    postJson(`${API.conversazione}/letto`, {
+      op_id: chatOp,
+      letti: max
+    }, "Letto").catch(() => {});
+  };
+  const chatInviato = voce => {
+    setChat(c => c && voce ? {
+      ...c,
+      voci: [...c.voci, voce]
+    } : c);
+    caricaChat();
+    if (voce && voce.file && voce.file.length && String(voce.anomalia_id) === String(sn.local_id)) loadAttachments(sn.local_id);
+  };
+  const nonLettiDi = id => {
+    const x = chat && chat.threads.find(y => String(y.anomalia_id) === String(id));
+    return x ? x.non_letti : 0;
+  };
+  const chatApriAnomalia = id => {
+    const a = anomalie.find(x => String(x.local_id) === String(id));
+    if (a && a.item_id !== sn.item_id) guard(() => {
+      setSelectedSnId(a.item_id);
+      setChatLivello("an");
+    });else setChatLivello("an");
+  };
+  // Riga grigia → sezione del dettaglio: la apre, ci scorre sopra e la evidenzia.
+  const chatVaiRef = useRef(null);
+  const mostraSezione = sez => {
+    if (sezChiusa(sez)) toggleSez(sez);
+    setTimeout(() => {
+      const el = document.querySelector(`.ga-det__body [data-sez="${sez}"]`);
+      if (!el) return;
+      el.scrollIntoView({
+        block: "start",
+        behavior: "smooth"
+      });
+      el.classList.add("cv-lampo");
+      setTimeout(() => el.classList.remove("cv-lampo"), 2200);
+    }, 120);
+  };
+  const chatVai = v => {
+    if (isMobile) setMobilePanel("dettaglio");else if (chatSopra) toggleColonna("chat");
+    if (String(v.anomalia_id) === String(sn.local_id)) {
+      mostraSezione(v.sez);
+      return;
+    }
+    const a = anomalie.find(x => String(x.local_id) === String(v.anomalia_id));
+    if (a) guard(() => {
+      chatVaiRef.current = v;
+      setSelectedSnId(a.item_id);
+    });
+  };
+  useEffect(() => {
+    const v = chatVaiRef.current;
+    if (v && String(v.anomalia_id) === String(sn.local_id)) {
+      chatVaiRef.current = null;
+      mostraSezione(v.sez);
+    }
+  }, [sn.local_id]);
   const oraBreve = () => new Date().toLocaleString("it-IT", {
     day: "2-digit",
     month: "2-digit",
@@ -4635,7 +5200,9 @@ function GestioneAnomalie() {
       className: "ga-an__txt"
     }, a.blocco_id ? a.testo || a.desc || "(nessuna descrizione)" : a.sn ? `S/N ${a.sn}` : a.testo || a.desc || "—"), /*#__PURE__*/React.createElement("span", {
       className: "ga-an__meta"
-    }, raggruppa !== "stato" && /*#__PURE__*/React.createElement("span", {
+    }, nonLettiDi(a.local_id) > 0 && /*#__PURE__*/React.createElement("span", {
+      className: "cv-badge"
+    }, nonLettiDi(a.local_id), " nuov", nonLettiDi(a.local_id) === 1 ? "o" : "i"), raggruppa !== "stato" && /*#__PURE__*/React.createElement("span", {
       className: `ga-pill ga-pill--${st.variant}`
     }, st.text), a.aprire_rdc && /*#__PURE__*/React.createElement("span", {
       className: "ga-pill ga-pill--rdc"
@@ -5136,7 +5703,11 @@ function GestioneAnomalie() {
     setSelectedOpKey(opKey(o));
   };
   const STRISCIA = "40px";
-  const gridCols = isMobile ? undefined : (() => {
+  const chatColonna = !isMobile && !!chatOp;
+  const conChat = g => chatColonna ? {
+    gridTemplateColumns: `${g.gridTemplateColumns} ${!colChiuse.chat && !chatSopra ? "clamp(340px,22vw,440px)" : STRISCIA}`
+  } : g;
+  const gridCols = isMobile ? undefined : conChat((() => {
     const base = isTablet ? ["250px", "270px", "minmax(0,1fr)"] : ["310px", "330px", "minmax(0,1fr)"];
     const c1 = colChiuse.op ? STRISCIA : base[0];
     if (vistaOp === "tabella" && !colChiuse.op) return {
@@ -5157,7 +5728,36 @@ function GestioneAnomalie() {
     return {
       gridTemplateColumns: `${c1} ${base[1]} ${base[2]}`
     };
-  })();
+  })());
+  const renderChat = () => {
+    const perMe = (sn.richieste_info || []).some(r => r.aperta && (sn.ruoli_risposta || []).some(x => (r.destinatari || []).includes(x) && x !== r.mittente_ruolo));
+    return /*#__PURE__*/React.createElement(Conversazione, {
+      dati: chat,
+      errore: chatErrore,
+      opId: chatOp,
+      anomaliaId: sn.local_id || "",
+      livello: chatLivello,
+      setLivello: setChatLivello,
+      vista: chatVista,
+      setVista: setChatVista,
+      onApri: chatApriAnomalia,
+      onVai: chatVai,
+      onChiudi: isMobile ? null : () => toggleColonna("chat"),
+      onInviato: chatInviato,
+      onLetto: chatLetto,
+      onChiedi: apriRichiesta,
+      nomiDest: NOMI_DESTINATARI,
+      onRispondi: () => {
+        setRispAperta(true);
+        chatVai({
+          anomalia_id: sn.local_id,
+          sez: "cc"
+        });
+      },
+      puoChiedere: !sn.chiudere && (sn.ruoli_richiesta || []).length > 0,
+      puoRispondere: perMe
+    });
+  };
   // Colonna chiusa: una striscia verticale con il titolo, un clic la riapre.
   const strisciaColonna = (k, titolo, sotto) => /*#__PURE__*/React.createElement("button", {
     type: "button",
@@ -5565,6 +6165,7 @@ function GestioneAnomalie() {
     onClick: riapri,
     disabled: saving
   }, saving ? "Riapertura…" : "Riapri anomalia")), /*#__PURE__*/React.createElement("div", {
+    "data-sez": "ctrl",
     className: `ga-card${sezChiusa("ctrl") ? " is-chiusa" : ""}`
   }, /*#__PURE__*/React.createElement("div", {
     className: "ga-card__head"
@@ -5712,6 +6313,7 @@ function GestioneAnomalie() {
     className: "ga-link",
     onClick: () => handleRestoreAttachment(file.file_id)
   }, "Ripristina"))))))), /*#__PURE__*/React.createElement("div", {
+    "data-sez": "cc",
     className: `ga-card ga-card--decision${dirty ? " is-dirty" : ""}${sezChiusa("cc") ? " is-chiusa" : ""}`
   }, /*#__PURE__*/React.createElement("div", {
     className: "ga-card__head"
@@ -5988,6 +6590,7 @@ function GestioneAnomalie() {
     const chiudeQ = !sn.chiudere && shouldAutoClose(!!sn.aprire_rdc, DESTINATARI.some(d => attesaQ(d.chi) && qRisp[d.chi].trim()) ? "In attesa" : sn.avanzamento, qNum, !!sn.segnalare, qSeg.cliente, !!sn.segnala_terzista, qSeg.terzista, richiestaAperta(sn), sn.risposte) && !compitoAperto(sn);
     const esitiQ = tipo => (esitiInfo && esitiInfo.local_id === sn.local_id && esitiInfo.esiti || []).filter(e => e.tipo === tipo);
     return /*#__PURE__*/React.createElement("div", {
+      "data-sez": "qualita",
       className: `ga-card ga-card--qualita${sezChiusa("qualita") ? " is-chiusa" : ""}`
     }, /*#__PURE__*/React.createElement("div", {
       className: "ga-card__head"
@@ -6181,7 +6784,27 @@ function GestioneAnomalie() {
     className: "ga-btn ga-btn--accent",
     onClick: salvaEProssima,
     disabled: saving
-  }, "Salva e prossima ", Ico.next))))), azAnom && sn.local_id && /*#__PURE__*/React.createElement("div", {
+  }, "Salva e prossima ", Ico.next)))), isMobile && chatOp && mobilePanel === "chat" && /*#__PURE__*/React.createElement("section", {
+    className: "ga-col cv"
+  }, renderChat()), chatColonna && (colChiuse.chat || chatSopra) && /*#__PURE__*/React.createElement("section", {
+    className: "ga-col cv is-chiusa"
+  }, /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    className: "ga-col-strip",
+    onClick: () => toggleColonna("chat"),
+    "aria-expanded": !colChiuse.chat,
+    title: "Apri la conversazione"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "ga-col-strip__ico",
+    "aria-hidden": "true"
+  }, "\u2039"), chat && chat.non_letti > 0 && /*#__PURE__*/React.createElement("span", {
+    className: "cv-n",
+    title: "Messaggi non letti sull'OP"
+  }, chat.non_letti), /*#__PURE__*/React.createElement("span", {
+    className: "ga-col-strip__t"
+  }, "Conversazione"))), chatColonna && !colChiuse.chat && /*#__PURE__*/React.createElement("section", {
+    className: `ga-col cv${chatSopra ? " cv--sopra" : ""}`
+  }, renderChat())), azAnom && sn.local_id && /*#__PURE__*/React.createElement("div", {
     className: "ga-modal",
     role: "dialog",
     "aria-modal": "true",
@@ -7242,14 +7865,16 @@ function GestioneAnomalie() {
     className: `ga-toast${saveMsg.ok ? "" : " is-err"}`
   }, saveMsg.text), isMobile && /*#__PURE__*/React.createElement("nav", {
     className: "ga-tabs"
-  }, [["ordini", "Ordini", Ico.list], ["serie", "Anomalie", Ico.rows], ["dettaglio", "Dettaglio", Ico.edit]].map(([id, label, icon]) => /*#__PURE__*/React.createElement("button", {
+  }, [["ordini", "Ordini", Ico.list], ["serie", "Anomalie", Ico.rows], ["dettaglio", "Dettaglio", Ico.edit], ["chat", "Chat", Ico.chat]].map(([id, label, icon]) => /*#__PURE__*/React.createElement("button", {
     key: id,
     type: "button",
     className: mobilePanel === id ? "is-on" : "",
     onClick: () => setMobilePanel(id)
   }, icon, label, id === "serie" && nDaDecidere > 0 ? /*#__PURE__*/React.createElement("span", {
     className: "ga-tabs__n"
-  }, nDaDecidere) : null))));
+  }, nDaDecidere) : null, id === "chat" && chat && chat.non_letti > 0 ? /*#__PURE__*/React.createElement("span", {
+    className: "ga-tabs__n"
+  }, chat.non_letti) : null))));
 }
 class ErrorBoundary extends React.Component {
   constructor(props) {

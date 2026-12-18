@@ -106,6 +106,11 @@ GUIDA = {
                 ("p", "La «Storia» di un'anomalia la vede chi vede l'OP: oltre agli eventi permette «Aggiungi passo» "
                       "(un'attività scritta a mano), «Aggiungi nota» sotto un evento e «Cambia incaricato». Gli eventi "
                       "registrati non cambiano."),
+                ("p", "La colonna «Conversazione», a destra in Gestione anomalie, è la chat dell'anomalia: messaggi, file, "
+                      "domande e passaggi in ordine di tempo, con i non letti. «Tutto l'OP» mostra tutte le conversazioni "
+                      "dell'ordine, in «Elenco» o in «Chat unica» divisa per codice AN, più una generale. Scrive chi vede "
+                      "l'OP; le «Note interne» le vede solo la qualità. I messaggi non mandano mail: per una risposta "
+                      "serve «Fai una domanda»."),
                 ("p", "Il menu «Vista» delle colonne Ordini (Elenco, Coda di lavoro, Per capocommessa, Tabella) e "
                       "Anomalie (Per S/N, Per stato, Per fase, Per ruolo, Tabella, Pezzi) cambia il modo di vederle. "
                       "«Registro attività» (amministratori e «Supervisori») elenca in frasi chi ha fatto cosa: "

@@ -157,6 +157,9 @@ def elimina(local_id: int) -> dict:
         from .incaricati import togli_anomalia
 
         togli_anomalia(local_id)
+        from .conversazione import togli_anomalia as togli_conversazione
+
+        togli_conversazione(local_id)
         if meta is not None:
             _blocco_vuoto_via(meta.blocco_id)
     if meta is not None:

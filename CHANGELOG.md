@@ -9,6 +9,13 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Anomalie: conversazione interna, per anomalia e per tutto l'OP (18/12/2026)
+- Nuovi `anomalie/conversazione_models.py` (mig `0039`: `AnomaliaMessaggio`, `AnomaliaLettura`) e `anomalie/conversazione.py` (`/api/anomalie/conversazione`, `…/messaggio`, `…/letto`): messaggi con allegati, note interne solo per la qualità, non letti per persona; domande, passi ed eventi già registrati compaiono nello stesso flusso.
+- `gestione_anomalie.jsx` (bundle ricompilato) e `gestione_anomalie_react.html`: colonna «Conversazione» richiudibile, con il thread dell'anomalia e «Tutto l'OP» («Elenco» e «Chat unica» divisa per AN); etichetta dei nuovi nell'elenco; dalle righe grigie si salta alla sezione del dettaglio; scheda «Chat» sul telefono.
+- `anomalie/views.py`, `elimina_sposta.py`: un'anomalia con messaggi di altri non si elimina; eliminandola va via anche la sua conversazione.
+- `core/audit_policy.py` (politica di logging, versione 7): dei messaggi l'audit registra chi, cosa e quando ma non il testo (classe C); le letture non producono righe (classe B).
+- Guide: `anomalie/guida.py`, `core/guide_moduli/contenuti/anomalie.py`, `docs/moduli/anomalie.md`. Test: `anomalie/tests_conversazione.py`.
+
 ### Anzianità di servizio: regole contratti e correzione per persona (17/12/2026)
 - `anagrafica/models_anzianita.py` (mig `0326`): `AnzianitaRegolaContratto` (tipo di contratto → conta sì/no) e `AnzianitaCorrezione` (data di partenza scelta a mano per una persona, con nota). Classe A in `core/audit_policy_classe_a.py`; `hub_tools/schema_db.py`.
 - `anagrafica/services/anzianita.py`: `tipo_contratto` ricava il tipo dalla tipologia o, se vuota, dalla qualifica (tirocinante, collaboratore, apprendista); i tipi esclusi vengono dalle regole salvate (predefinito invariato: somministrazione, tirocinio, stage, collaborazione, formazione); la correzione vince sul calcolo (`fonte="manuale"`, resta `data_calcolata`).
