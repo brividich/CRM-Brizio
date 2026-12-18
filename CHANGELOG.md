@@ -9,6 +9,10 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Storico retributivo: tema scuro e intestazioni allineate (18/12/2026)
+- `dipendente_retribuzioni.html`: nel tema scuro righe alterne, variazioni, voci manuali e legenda hanno colori scuri leggibili (prima righe bianche con testo chiaro) e linee visibili tra le righe. Titoli lunghi a capo e allineati ai numeri, così le ultime colonne (RML, RAL) non escono dallo schermo.
+- `fm-table-enhanced.js` (tutte le tabelle): le intestazioni bloccate solo in alto non vengono più trattate come colonne fisse a sinistra; scorrendo o cambiando larghezza finivano sovrapposte e fuori posto. Versione dello script in `base.html`. Nessuna migrazione, serve `collectstatic`.
+
 ### Anomalie: nuova fase di controllo sullo stesso OP (18/12/2026)
 - Nuovo `anomalie/fasi.py`, mig `0043_car_di_fase`: ogni fase può avere un caporeparto suo (mail, «In carico», accesso all'OP), le altre fasi tengono il loro. `controllo_service.py`, `controllo_views.py`, `incaricati.py`, `mail_action_service.py`, `mail_action_views.py`, `automazioni_service.py`, `views.py`, `automazioni/services.py`.
 - `apertura_segnalazione.jsx`/`.html`: «Nuova fase di controllo», «Fasi già controllate su questo OP» con «Apri e modifica», «Caporeparto di questa fase».

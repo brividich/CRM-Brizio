@@ -27,12 +27,15 @@
 
 /* Legenda */
 .dr-legend { display:flex; gap:18px; flex-wrap:wrap; font-size:11px; color:#64748b; }
+.dr-legend .sw-var { background:#dbeafe; }
+.dr-legend .sw-tot { background:#bbf7d0; }
+.dr-legend .sw-man { background:#fff; box-shadow:inset 0 0 0 1px #c4b5fd; }
 .dr-legend .sw { display:inline-block; width:14px; height:14px; border-radius:3px; vertical-align:middle; margin-right:5px; border:1px solid rgba(0,0,0,.05); }
 
 /* Tabella pivot */
 .dr-pivot-card { background:#fff; border:1px solid #e2e8f0; border-radius:14px; overflow:hidden; }
 .dr-pivot-scroll { overflow-x:auto; max-height:calc(75 * var(--vh, 1vh)); }
-.dr-pivot { border-collapse:separate; border-spacing:0; font-size:12.5px; width:100%; min-width:max-content; }
+.dr-pivot { border-collapse:separate; border-spacing:0; font-size:12.5px; width:100%; }
 .dr-pivot th, .dr-pivot td { padding:7px 12px; white-space:nowrap; }
 
 /* Header colonne */
@@ -52,6 +55,10 @@
 .dr-pivot thead th.dr-col-cat-variabile{ background:#fff7ed; color:#9a3412; }
 .dr-pivot thead th.dr-col-cat-altro    { background:#f5f3ff; color:#5b21b6; }
 .dr-pivot thead th.dr-col-cat-totale   { background:#ecfdf5; color:#065f46; }
+
+/* Titoli lunghi a capo e allineati ai numeri: tutte le voci restano a schermo. */
+.dr-pivot thead th:not(.dr-col-date) { white-space:normal; vertical-align:bottom; }
+.dr-pivot thead th:not(.dr-col-date) .fm-th-label { text-align:right; white-space:normal; }
 
 /* Riga anno (toggle) */
 .dr-year-row td {
@@ -149,6 +156,31 @@ body.theme-dark .dr-cell-ral{color:#86efac}
 body.theme-dark .dr-modal{background:var(--surface)}
 body.theme-dark .dr-modal h3{color:var(--text)}
 body.theme-dark .dr-modal .sub{color:var(--text-light)}
+
+/* ── Tema scuro: regole a mano (righe alterne, variazioni, linee) ── */
+body.theme-dark .dr-pivot{--dr-line:rgba(148,163,184,.28)}
+body.theme-dark .dr-pivot thead th{border-bottom-color:rgba(148,163,184,.45)}
+/* Intestazioni bloccate: tinta su fondo pieno, altrimenti le righe traspaiono sotto. */
+body.theme-dark .dr-pivot thead th.dr-col-cat-variabile{background:linear-gradient(rgba(214,158,46,.16),rgba(214,158,46,.16)),var(--surface-alt,#0f1b2d)}
+body.theme-dark .dr-pivot thead th.dr-col-cat-altro{background:linear-gradient(rgba(139,92,246,.2),rgba(139,92,246,.2)),var(--surface-alt,#0f1b2d)}
+body.theme-dark .dr-pivot thead th.dr-col-cat-totale{background:linear-gradient(rgba(56,161,105,.18),rgba(56,161,105,.18)),var(--surface-alt,#0f1b2d)}
+body.theme-dark .dr-year-row td{border-bottom-color:var(--dr-line)}
+body.theme-dark .dr-month-row td{color:var(--text);border-bottom-color:var(--dr-line)}
+body.theme-dark .dr-pivot .dr-col-date{border-right-color:var(--dr-line)}
+body.theme-dark .dr-month-row:nth-child(odd) td.dr-col-date,
+body.theme-dark .dr-month-row:nth-child(odd) td:not(.dr-col-date){background:var(--surface-alt,#0f1b2d)}
+body.theme-dark .dr-month-row td.dr-cell-totale,
+body.theme-dark .dr-month-row td.dr-cell-ral{color:#86efac}
+body.theme-dark .dr-cell.changed{background:#1e3f73 !important}
+body.theme-dark .dr-cell.changed.dr-cell-totale{background:#14532d !important}
+body.theme-dark .dr-cell.manuale{box-shadow:inset 0 0 0 1px #8b5cf6}
+body.theme-dark .dr-cell.manuale::after{color:#c4b5fd;opacity:1}
+body.theme-dark .dr-cell.manuale:hover{background:#3b2a6b !important}
+body.theme-dark .dr-empty{color:var(--text-light)}
+body.theme-dark .dr-legend .sw{border-color:var(--border)}
+body.theme-dark .dr-legend .sw-var{background:#1e3f73}
+body.theme-dark .dr-legend .sw-tot{background:#14532d}
+body.theme-dark .dr-legend .sw-man{background:transparent;box-shadow:inset 0 0 0 1px #8b5cf6}
 </style>
 {% endblock %}
 
@@ -224,9 +256,9 @@ body.theme-dark .dr-modal .sub{color:var(--text-light)}
 
   <!-- Legenda -->
   <div class="dr-legend">
-    <span><span class="sw" style="background:#dbeafe;"></span>Variazione vs mese precedente</span>
-    <span><span class="sw" style="background:#bbf7d0;"></span>Variazione su totali</span>
-    <span><span class="sw" style="background:#fff;box-shadow:inset 0 0 0 1px #c4b5fd;"></span>Voce inserita manualmente (cliccabile)</span>
+    <span><span class="sw sw-var"></span>Variazione vs mese precedente</span>
+    <span><span class="sw sw-tot"></span>Variazione su totali</span>
+    <span><span class="sw sw-man"></span>Voce inserita manualmente (cliccabile)</span>
   </div>
 
   <div class="dr-pivot-card">
