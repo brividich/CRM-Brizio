@@ -184,7 +184,8 @@ def _voci_eventi(ids: list[int]) -> tuple[list[dict], bool]:
         testo, sez = EVENTI[x.action]
         out.append({"tipo": "evento", "chiave": f"e{x.pk}", "anomalia_id": x.anomalia_id, "quando": _iso(x.created_at),
                     "azione": x.action, "testo": testo, "sez": sez, "chi": x.user_display or "",
-                    "nota": (x.note or x.new_status or "")[:240]})
+                    # Appena segnalata è sempre «In attesa»: scriverlo sotto ogni anomalia non dice niente.
+                    "nota": (x.note or ("" if x.action == "crea" else x.new_status) or "")[:240]})
     return out, troncato
 
 
