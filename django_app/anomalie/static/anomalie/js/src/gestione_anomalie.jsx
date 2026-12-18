@@ -3245,6 +3245,27 @@
       const showCol = (name) => !isMobile || mobilePanel === name;
 
       // ── Rendering elenco anomalie (con intestazione per blocco di seriali) ──
+      // RDC, cliente, terzista e qualità: le stesse etichette nell'elenco e nelle «Scelte a mano».
+      const pilloleAnomalia = (a) => (
+        <>
+          {a.aprire_rdc && <span className="ga-pill ga-pill--rdc">{a.numero_rdc ? `RDC ${a.numero_rdc}` : (a.chiudere ? "RDC" : "RDC · manca N°")}</span>}
+          {a.segnalare && <span className="ga-pill ga-pill--cli">{a.chiudere || a.segnalato_cliente ? "Cliente" : "Cliente · da segnalare"}</span>}
+          {a.segnala_terzista && <span className="ga-pill ga-pill--ter">{a.chiudere || a.segnalato_terzista ? "Terzista" : "Terzista · da segnalare"}</span>}
+          {a.avanzamento_qualita && !a.chiudere && <span className="ga-pill ga-pill--muted" title="Avanzamento qualità">Qualità · {a.avanzamento_qualita}</span>}
+        </>
+      );
+      const rigaScelta = (x, scelta, cambia) => {
+        const st = statoAnomalia(x);
+        return (
+          <label key={x.item_id} className={`ga-apply__row${scelta ? " is-on" : ""}`}>
+            <input type="checkbox" checked={scelta} onChange={(e) => cambia(e.target.checked)} />
+            <span className="ga-apply__stato"><span className={`ga-pill ga-pill--${st.variant}`}>{st.text}</span></span>
+            <span className="ga-apply__txt" title={x.testo || x.desc || undefined}>{x.testo || x.desc || "—"}</span>
+            <span className="ga-apply__pill">{pilloleAnomalia(x)}</span>
+            <span className="ga-hint">{codiceAnomalia(x.local_id)}</span>
+          </label>
+        );
+      };
       const renderAnomalia = (a) => {
         const st = statoAnomalia(a);
         const selected = a.item_id === sn.item_id;
@@ -3261,10 +3282,7 @@
                 {/* «Per stato» lo dice già il titolo del gruppo */}
                 {nonLettiDi(a.local_id) > 0 && <span className="cv-badge">{nonLettiDi(a.local_id)} nuov{nonLettiDi(a.local_id) === 1 ? "o" : "i"}</span>}
                 {raggruppa !== "stato" && <span className={`ga-pill ga-pill--${st.variant}`}>{st.text}</span>}
-                {a.aprire_rdc && <span className="ga-pill ga-pill--rdc">{a.numero_rdc ? `RDC ${a.numero_rdc}` : (a.chiudere ? "RDC" : "RDC · manca N°")}</span>}
-                {a.segnalare && <span className="ga-pill ga-pill--cli">{a.chiudere || a.segnalato_cliente ? "Cliente" : "Cliente · da segnalare"}</span>}
-                {a.segnala_terzista && <span className="ga-pill ga-pill--ter">{a.chiudere || a.segnalato_terzista ? "Terzista" : "Terzista · da segnalare"}</span>}
-                {a.avanzamento_qualita && !a.chiudere && <span className="ga-pill ga-pill--muted" title="Avanzamento qualità">Qualità · {a.avanzamento_qualita}</span>}
+                {pilloleAnomalia(a)}
                 {(a.smo || []).map((s) => <span key={s.id} className="ga-pill ga-pill--cli" title="Scheda modifica lavorazione">{etichettaSmo(s)}</span>)}
                 {a.in_carico_a_me && pageFilter !== "in_carico" && <span className="ga-pill ga-pill--tocca">Tocca a te</span>}
                 {a.seriali_parziali && <span className="ga-pill ga-pill--muted" title={`Solo sui S/N: ${a.seriali_parziali}`}>Solo {a.seriali_parziali}</span>}
@@ -3818,14 +3836,7 @@
                               {altreAperte.length === 0 ? <div className="ga-hint">Nessun'altra anomalia {includiDecise ? "aperta" : "da decidere"}.</div> : gruppiPerSn(altreAperte).map((g) => (
                                 <div key={g.chiave} className="ga-apply__grp">
                                   <div className="ga-apply__grp-t">S/N {g.titolo}</div>
-                                  {g.righe.map((x) => (
-                                    <label key={x.item_id} className="ga-apply__row">
-                                      <input type="checkbox" checked={scelteMano.includes(x.item_id)}
-                                        onChange={(e) => setScelteMano((prev) => (e.target.checked ? [...prev, x.item_id] : prev.filter((id) => id !== x.item_id)))} />
-                                      <span className="ga-apply__txt">{x.testo || x.desc || "—"}</span>
-                                      <span className="ga-hint">{codiceAnomalia(x.local_id)}{isDaDecidere(x) ? "" : ` · ${x.avanzamento || "decisa"}`}</span>
-                                    </label>
-                                  ))}
+                                  {g.righe.map((x) => rigaScelta(x, scelteMano.includes(x.item_id), (on) => setScelteMano((p) => (on ? [...p, x.item_id] : p.filter((id) => id !== x.item_id)))))}
                                 </div>
                               ))}
                             </div>
@@ -3906,14 +3917,7 @@
               {qAltre.length === 0 ? <div className="ga-hint">Nessun'altra anomalia.</div> : gruppiPerSn(qAltre).map((g) => (
                 <div key={g.chiave} className="ga-apply__grp">
                   <div className="ga-apply__grp-t">S/N {g.titolo}</div>
-                  {g.righe.map((x) => (
-                    <label key={x.item_id} className="ga-apply__row">
-                      <input type="checkbox" checked={qScelte.includes(x.item_id)}
-                        onChange={(e) => setQScelte((p) => (e.target.checked ? [...p, x.item_id] : p.filter((id) => id !== x.item_id)))} />
-                      <span className="ga-apply__txt">{x.testo || x.desc || "—"}</span>
-                      <span className="ga-hint">{codiceAnomalia(x.local_id)}{x.numero_rdc ? ` · RDC ${x.numero_rdc}` : ""}</span>
-                    </label>
-                  ))}
+                  {g.righe.map((x) => rigaScelta(x, qScelte.includes(x.item_id), (on) => setQScelte((p) => (on ? [...p, x.item_id] : p.filter((id) => id !== x.item_id)))))}
                 </div>
               ))}
             </div>

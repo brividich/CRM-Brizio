@@ -601,7 +601,7 @@ SEZIONI: list[dict] = [
                 "usa «✂ Taglia». La modifica (prima → dopo e motivo) resta nella «Cronologia azioni» dell'OP.",
                 "«Applica la stessa decisione anche a» copia la decisione (avanzamento, RDC, cliente, note) su altre "
                 "anomalie aperte: «Solo questa» (di serie), «Stesso blocco di seriali», «Tutte le aperte dell'OP» o "
-                "«Scelte a mano» (spunte raggruppate per S/N, con «Tutte» e «Nessuna»). Le anomalie già decise restano "
+                "«Scelte a mano» (spunte raggruppate per S/N, con «Tutte» e «Nessuna»; ogni riga porta lo stato e le etichette RDC, cliente, terzista e qualità). Le anomalie già decise restano "
                 "fuori, a meno di spuntare «Includi anche le … già decise». Al salvataggio un riepilogo mostra ogni "
                 "anomalia con lo stato attuale e quello nuovo e quali si chiuderanno: «Conferma e salva» le salva tutte. "
                 "Quelle in «Azione di recupero» senza azione effettuata ricevono la decisione ma restano aperte.",
