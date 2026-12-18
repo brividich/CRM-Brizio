@@ -33,14 +33,30 @@
 .dr-legend .sw { display:inline-block; width:14px; height:14px; border-radius:3px; vertical-align:middle; margin-right:5px; border:1px solid rgba(0,0,0,.05); }
 
 /* Tabella pivot */
-.dr-pivot-card { background:#fff; border:1px solid #e2e8f0; border-radius:14px; overflow:hidden; }
-.dr-pivot-scroll { overflow-x:auto; max-height:calc(75 * var(--vh, 1vh)); }
+/* Parte della pagina, non riquadro a sé: in verticale scorre la pagina e le
+   intestazioni si fermano sotto il menu (--dr-top, misurato dallo script). */
+.content:has(.dr-pivot) { width:100%; max-width:none; }
+.dr-pivot-card { min-width:0; }
+/* Solo se le voci non entrano nemmeno compattate: la barra orizzontale è
+   .dr-hbar, sempre in vista sul fondo dello schermo finché c'è la tabella. */
+.dr-pivot-scroll.is-scroll { overflow-x:auto; overflow-y:hidden; }
+.fm-tbl-shell:not(:fullscreen) .dr-pivot-scroll.is-scroll { scrollbar-width:none; }
+.fm-tbl-shell:not(:fullscreen) .dr-pivot-scroll.is-scroll::-webkit-scrollbar { display:none; }
+.dr-pivot-scroll.is-scroll .dr-pivot thead { position:relative; z-index:6; }
+.dr-hbar { position:sticky; bottom:var(--dr-bottom, 0px); z-index:7; height:16px; overflow-x:scroll; overflow-y:hidden; background:var(--surface-alt,#f1f5f9); scrollbar-color:#64748b transparent; }
+.dr-hbar[hidden] { display:none; }
+.dr-hbar > div { height:1px; }
+/* Molte voci: celle via via più strette prima di ricorrere allo scorrimento. */
 .dr-pivot { border-collapse:separate; border-spacing:0; font-size:12.5px; width:100%; }
 .dr-pivot th, .dr-pivot td { padding:7px 12px; white-space:nowrap; }
+.dr-pivot.dr-c1 > * > tr > * { padding-left:7px; padding-right:7px; font-size:12px; }
+.dr-pivot.dr-c2 > * > tr > * { padding-left:4px; padding-right:4px; font-size:11.5px; }
+.fm-tbl-shell .dr-pivot.dr-c2 > thead > tr > th { font-size:10px; min-width:0; }
+.fm-tbl-shell .dr-pivot.dr-c2 .dr-year-meta { font-size:10.5px; }
 
 /* Header colonne */
 .dr-pivot thead th {
-  position:sticky; top:0; z-index:3;
+  position:sticky; top:var(--dr-top, 0px); z-index:3;
   background:#f8fafc; color:#1e293b;
   font-weight:700; font-size:11px; text-transform:uppercase; letter-spacing:.04em;
   border-bottom:2px solid #e2e8f0;
@@ -60,6 +76,9 @@
 .dr-pivot thead th:not(.dr-col-date) { white-space:normal; vertical-align:bottom; }
 .dr-pivot thead th:not(.dr-col-date) .fm-th-label { text-align:right; white-space:normal; }
 
+/* A schermo intero scorre il riquadro, non la pagina. */
+.fm-tbl-shell:fullscreen .dr-pivot thead th { top:0; }
+
 /* Riga anno (toggle) */
 .dr-year-row td {
   background:#0f172a;
@@ -70,6 +89,8 @@
   position:sticky; left:0; z-index:2;
   border-bottom:1px solid #1e293b;
 }
+/* L'anno resta in vista anche scorrendo di lato. */
+.dr-year-lbl { position:sticky; left:12px; display:inline-block; }
 .dr-year-row td .dr-year-toggle { display:inline-block; width:14px; transition:transform .18s; }
 .dr-year-row.open td .dr-year-toggle { transform:rotate(90deg); }
 .dr-year-row td .dr-year-meta { font-weight:500; font-size:11px; color:#cbd5e1; margin-left:10px; }
@@ -79,6 +100,7 @@
   border-bottom:1px solid #f1f5f9;
   vertical-align:middle;
   text-align:right;
+  background:#fff;
   font-variant-numeric:tabular-nums;
 }
 .dr-month-row td.dr-col-date {
@@ -142,7 +164,6 @@ body.theme-dark .dr-add-panel{background:var(--surface-alt,#0f1b2d);border-color
 body.theme-dark .dr-form-label{color:var(--text-light)}
 body.theme-dark .dr-input{border-color:var(--border)}
 body.theme-dark .dr-legend{color:var(--text-light)}
-body.theme-dark .dr-pivot-card{background:var(--surface);border-color:var(--border)}
 body.theme-dark .dr-pivot thead th{background:var(--surface-alt,#0f1b2d);color:var(--text);border-color:var(--border)}
 body.theme-dark .dr-pivot thead th.dr-col-date{border-color:var(--border)}
 body.theme-dark .dr-pivot thead th.dr-col-cat-fisso{background:var(--surface-alt,#0f1b2d);color:var(--text)}
@@ -164,6 +185,8 @@ body.theme-dark .dr-pivot thead th{border-bottom-color:rgba(148,163,184,.45)}
 body.theme-dark .dr-pivot thead th.dr-col-cat-variabile{background:linear-gradient(rgba(214,158,46,.16),rgba(214,158,46,.16)),var(--surface-alt,#0f1b2d)}
 body.theme-dark .dr-pivot thead th.dr-col-cat-altro{background:linear-gradient(rgba(139,92,246,.2),rgba(139,92,246,.2)),var(--surface-alt,#0f1b2d)}
 body.theme-dark .dr-pivot thead th.dr-col-cat-totale{background:linear-gradient(rgba(56,161,105,.18),rgba(56,161,105,.18)),var(--surface-alt,#0f1b2d)}
+body.theme-dark .dr-month-row td:not(.dr-col-date){background:var(--surface)}
+body.theme-dark .dr-hbar{background:var(--surface-alt,#0f1b2d);scrollbar-color:#94a3b8 transparent}
 body.theme-dark .dr-year-row td{border-bottom-color:var(--dr-line)}
 body.theme-dark .dr-month-row td{color:var(--text);border-bottom-color:var(--dr-line)}
 body.theme-dark .dr-pivot .dr-col-date{border-right-color:var(--dr-line)}
@@ -262,8 +285,8 @@ body.theme-dark .dr-legend .sw-man{background:transparent;box-shadow:inset 0 0 0
   </div>
 
   <div class="dr-pivot-card">
-    <div class="dr-pivot-scroll">
-      <table class="dr-pivot" data-fm-autofit="0" data-fm-fold="0">
+    <div class="dr-pivot-scroll" id="dr-scroll">
+      <table class="dr-pivot" data-fm-autofit="0" data-fm-fold="0" data-fm-viewport="0" data-mcards-off>
         <thead>
           <tr>
             <th class="dr-col-date">Data retribuzione</th>
@@ -276,9 +299,9 @@ body.theme-dark .dr-legend .sw-man{background:transparent;box-shadow:inset 0 0 0
           {% for anno in anni %}
             <tr class="dr-year-row {% if anno.open %}open{% endif %}" data-year="{{ anno.anno }}" onclick="toggleYear(this)" role="button" tabindex="0" aria-expanded="{% if anno.open %}true{% else %}false{% endif %}">
               <td colspan="{{ n_colonne|add:1 }}">
-                <span class="dr-year-toggle">▶</span>
+                <span class="dr-year-lbl"><span class="dr-year-toggle">▶</span>
                 {{ anno.anno }}
-                <span class="dr-year-meta">{{ anno.n_mesi }} mese{% if anno.n_mesi != 1 %}i{% endif %}{% if anno.n_changed %} · {{ anno.n_changed }} variazion{% if anno.n_changed != 1 %}i{% else %}e{% endif %}{% endif %}</span>
+                <span class="dr-year-meta">{{ anno.n_mesi }} mese{% if anno.n_mesi != 1 %}i{% endif %}{% if anno.n_changed %} · {{ anno.n_changed }} variazion{% if anno.n_changed != 1 %}i{% else %}e{% endif %}{% endif %}</span></span>
               </td>
             </tr>
             {% for mese in anno.mesi %}
@@ -311,6 +334,7 @@ body.theme-dark .dr-legend .sw-man{background:transparent;box-shadow:inset 0 0 0
         </tbody>
       </table>
     </div>
+    <div class="dr-hbar" id="dr-hbar" hidden aria-hidden="true"><div></div></div>
   </div>
   {% endif %}
 
@@ -360,6 +384,62 @@ body.theme-dark .dr-legend .sw-man{background:transparent;box-shadow:inset 0 0 0
 {% endif %}
 
 <script>
+/* Tabella nella pagina: la compatta finché le voci entrano; se non basta la fa
+   scorrere di lato con una barra sempre in vista e l'intestazione che segue. */
+(function () {
+  const box = document.getElementById('dr-scroll');
+  if (!box) return;
+  const table = box.querySelector('.dr-pivot');
+  const bar = document.getElementById('dr-hbar');
+  const head = table.tHead;
+
+  function menuBottom() {
+    let y = 0;
+    document.querySelectorAll('.topnav, .app-header, .hrnav, .mnav-bar').forEach(el => {
+      const cs = getComputedStyle(el);
+      if (cs.position !== 'sticky' && cs.position !== 'fixed') return;
+      const h = el.getBoundingClientRect().height;
+      if (h) y = Math.max(y, (parseFloat(cs.top) || 0) + h);
+    });
+    return Math.round(y);
+  }
+  let top = 0;
+  function follow() {
+    if (!box.classList.contains('is-scroll') || document.fullscreenElement) { head.style.transform = ''; return; }
+    const r = box.getBoundingClientRect();
+    const y = Math.min(Math.max(0, top - r.top), Math.max(0, r.height - head.offsetHeight));
+    head.style.transform = y ? 'translateY(' + y + 'px)' : '';
+  }
+  function fit() {
+    head.querySelectorAll('th:not(.dr-col-date)').forEach(th => th.classList.add('fm-th-narrow'));
+    table.classList.remove('dr-c1', 'dr-c2');
+    const over = () => table.offsetWidth > box.clientWidth + 1;
+    if (over()) table.classList.add('dr-c1');
+    if (over()) table.classList.add('dr-c2');
+    const scroll = over();
+    box.classList.toggle('is-scroll', scroll);
+    top = menuBottom();
+    table.style.setProperty('--dr-top', (scroll ? 0 : top) + 'px');
+    bar.hidden = !scroll;
+    // Sul telefono il menu in basso coprirebbe la barra.
+    const tabs = document.querySelector('.mbar');
+    bar.style.setProperty('--dr-bottom', (tabs ? tabs.getBoundingClientRect().height : 0) + 'px');
+    bar.firstElementChild.style.width = table.offsetWidth + 'px';
+    bar.scrollLeft = box.scrollLeft;
+    follow();
+  }
+  let raf = 0;
+  const later = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(fit); };
+  bar.addEventListener('scroll', () => { box.scrollLeft = bar.scrollLeft; }, { passive: true });
+  box.addEventListener('scroll', () => { bar.scrollLeft = box.scrollLeft; }, { passive: true });
+  window.addEventListener('scroll', follow, { passive: true });
+  window.addEventListener('resize', later, { passive: true });
+  document.addEventListener('fullscreenchange', later);
+  const ro = new ResizeObserver(later);
+  ro.observe(box); ro.observe(table);
+  fit();
+})();
+
 function toggleAddPanel() {
   const p = document.getElementById('dr-add-panel');
   if (p) p.classList.toggle('open');
