@@ -1,0 +1,3 @@
+{# Le pagine sullo stesso pezzo (services.viste): P/N, OP, Pezzo, Report, Analisi quote. In Analisi quote analisi_quote.js aggiorna quelle con data-vista. #}
+{% load static %}<nav class="prod-viste" aria-label="Pagine collegate">{% for v in viste %}<a href="{{ v.url }}" data-vista="{{ v.chiave }}"{% if v.on %} class="is-on" aria-current="page"{% endif %}{% if v.titolo %} title="{{ v.titolo }}"{% endif %}{% if not v.url %} hidden{% endif %}>{{ v.nome }}<small>{{ v.nota }}</small></a>{% endfor %}</nav>
+<script src="{% static 'produzione/js/comandi.js' %}?v=20261218a" defer></script>

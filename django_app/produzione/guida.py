@@ -129,10 +129,10 @@ SEZIONI: list[dict] = [
                 "esclusi dall'analisi non contano. A destra «Cosa è successo» (report e documenti dal più recente) e gli "
                 "altri OP dello stesso P/N.",
                 "Sezione «Report CMM»: tutti i report dell'OP, da spuntare per il confronto.",
-                "Sezione «Quote e segnalazioni»: tutte le quote dei report dell'OP, pezzo per pezzo (di ogni pezzo e fase l'ultimo report valido), prima i gruppi con quote fuori. Sopra ogni gruppo di quote c'è la descrizione scritta nel report (es. «QUOTE PIANO DISTRIBUZIONE E SPINE»); se il report ne ha più d'una di fila si leggono tutte, separate da «›». «Cerca quota o descrizione» filtra per nome della quota o per descrizione. Colonna «ID» = simbolo della caratteristica (il nome compare passando sopra); «Segnalazione» dice l'anomalia che la segnala già («~» = collegata dal nome della caratteristica) oppure «Da segnalare». Filtri «Tutte», «Fuori», «Da segnalare», «Segnalate»; un clic sulla riga apre a lato l'analisi della quota; spunta le quote e premi «Apri segnalazione con N quote» per aprire la segnalazione con quelle righe già scelte.",
+                "Sezione «Quote e segnalazioni»: tutte le quote dei report dell'OP, pezzo per pezzo (di ogni pezzo e fase l'ultimo report valido), prima i gruppi con quote fuori. Sopra ogni gruppo di quote c'è la descrizione scritta nel report (es. «QUOTE PIANO DISTRIBUZIONE E SPINE»); se il report ne ha più d'una di fila si leggono tutte, separate da «›». «Cerca quota o descrizione» filtra per nome della quota o per descrizione. Colonna «ID» = simbolo della caratteristica (il nome compare passando sopra); «Segnalazione» dice l'anomalia che la segnala già («~» = collegata dal nome della caratteristica) oppure «Da segnalare». Filtri «Tutte», «Fuori», «Da segnalare», «Segnalate»; un clic sulla riga apre a lato l'analisi della quota; spunta le quote e nella barra in basso premi «Segnala anomalia» per aprire la segnalazione con quelle righe già scelte.",
                 "Nel report CMM le stesse cose riga per riga: colonna «ID», «Anomalia N» o «Da segnalare» accanto alla quota, "
-                "filtri «Da segnalare» e «Segnalate», spunte e «Apri segnalazione con N quote».",
-                "Sezione «Documenti»: premi «Aggiungi documento», scegli il tipo e indica titolo o numero, revisione, "
+                "filtri «Da segnalare» e «Segnalate», spunte e «Segnala anomalia» nella barra in basso.",
+                "Sezione «Documenti»: premi «Aggiungi documento» (anche da «Altro» in alto), scegli il tipo e indica titolo o numero, revisione, "
                 "data e cartella o file di rete (\\\\server\\cartella). «Modifica» e «Elimina» su ogni riga.",
                 "Sezione «FAI»: gli ultimi dieci FAI del P/N con l'OP su cui sono stati fatti; «+ Nuovo FAI del P/N» apre "
                 "la scheda FAI con OP e P/N già compilati. Nella scheda FAI, «+ Nuovo OP» accanto al campo OP apre lo "
@@ -281,9 +281,13 @@ SEZIONI: list[dict] = [
                 ("PDF di capacità", "tabella Cp/Cpk e un grafico per quota con i filtri attivi: le quote spuntate per il Confronto, "
                  "altrimenti la quota aperta nella vista Quota, altrimenti quelle dell'elenco."),
             ]),
-            ("p", "«Esporta CSV» scarica le misure con i filtri attivi (la quota scelta nella vista Quota, altrimenti le "
+            ("p", "Menu «Esporta»: «PDF di capacità» ed «Esporta CSV», che scarica le misure con i filtri attivi (la quota scelta nella vista Quota, altrimenti le "
                   "quote dell'elenco). L'indirizzo della pagina conserva filtri e vista: si può copiare e mandare. "
-                  "«Leggi i report» rilegge subito la cartella del P/N (in background: ricarica dopo qualche minuto)."),
+                  "«Altro» › «Leggi i report» rilegge subito la cartella del P/N (in background: ricarica dopo qualche minuto)."),
+            ("p", "Filtri su una riga: «Programma», «Insieme a», «Periodo», «Evidenzia S/N». In «Altri filtri» ci sono OP, "
+                  "Report, Misure ed Esclusi: quelli in uso restano scritti sulla riga e si tolgono con la ×; «Azzera filtri» li "
+                  "toglie tutti. «Segnala anomalia» apre la segnalazione sul pezzo evidenziato (altrimenti sull'ultimo report) "
+                  "con le quote spuntate per il Confronto, oppure con la quota aperta se su quel pezzo è fuori."),
             ("p", "«Quote CMM» (scheda della sezione): in alto P/N attivi (report negli ultimi 90 giorni, si cambia in "
                   "Impostazioni), P/N con fuori negli ultimi 30 giorni, quote sotto obiettivo, quote in deriva e report letti oggi."
                   " I filtri della mappa: «Da guardare», «Attivi», «Fermi» (nessun report da 90 giorni: mai «da guardare», "
@@ -300,7 +304,7 @@ SEZIONI: list[dict] = [
             ("p", "«In aggiornamento»: dopo un report nuovo o escluso, quote unite, limiti rifatti o impostazioni cambiate le "
                   "pagine mostrano subito i numeri dell'ultima analisi con la riga «In aggiornamento» e il ricalcolo del P/N parte "
                   "da solo in background: ricarica dopo qualche secondo."),
-            ("p", "Escludere un report (prova, rilavorazione, doppione): nella pagina del report «Escludi dall'analisi», con motivo "
+            ("p", "Escludere un report (prova, rilavorazione, doppione): nella pagina del report «Altro» › «Escludi dall'analisi», con motivo "
                   "e nota. Resta scritto chi e quando; «Riammetti» lo rimette. Il PDF non si tocca. Serve il permesso «Gestire le "
                   "quote CMM» (di default solo admin)."),
             ("p", "Avvisi: in Impostazioni › «Avvisi delle quote CMM» si sceglie chi li riceve (campanella del portale) e se "
@@ -331,13 +335,17 @@ SEZIONI: list[dict] = [
                   "report, i filtri no."),
             ("p", "A destra il dettaglio della quota scelta (all'apertura la prima fuori): valori, «Pezzo prima», l'andamento "
                   "sugli ultimi 30 pezzi dello stesso programma con questo pezzo cerchiato, Cpk, Deriva e Fuori, «Analisi "
-                  "quote» e «Apri anomalia». Si sceglie con un clic sulla riga o con le frecce ↑ ↓. I filtri «Tutte», "
+                  "quote» e «Segnala anomalia». Si sceglie con un clic sulla riga o con le frecce ↑ ↓. I filtri «Tutte», "
                   "«Fuori», «Al limite» e «Cambiate dal pezzo prima» (oltre il 20% della tolleranza) restringono le righe; "
                   "«‹ S/N» e «S/N ›» passano al pezzo prima o dopo con lo stesso filtro; «Compatta» stringe le righe e il "
-                  "browser lo ricorda. In alto «Confronta», «PDF originale» e «Apri segnalazione anomalia», che apre Gestione "
+                  "browser lo ricorda. In alto «Confronta», «PDF originale» e «Segnala anomalia», che apre Gestione "
                   "anomalie sull'OP con il pannello «📄 Dal report CMM (PDF)» già pronto."),
             ("p", "Nelle pagine di dettaglio (report, pezzo, P/N, OP, confronto, Analisi quote) non ci sono le schede del "
-                  "modulo: in alto il percorso «Controllo dimensionale › P/N › OP» con i link e il pulsante «? Guida»."),
+                  "modulo. Accanto al titolo la barra «P/N · OP · Pezzo · Report · Analisi quote» passa da una pagina all'altra "
+                  "dello stesso pezzo. A destra i comandi, sempre nello stesso ordine: quelli più usati, «Esporta», «Altro» (con "
+                  "«Catalogo P/N» e «? Guida») e «Segnala anomalia»."),
+            ("p", "Spunta una o più quote: in basso compare la barra «N quote scelte» con «Analisi quote» (una quota = la sua "
+                  "vista, più d'una = il Confronto, al massimo sei), «Segnala anomalia» con quelle quote già scelte e «Togli»."),
         ],
     },
     {
@@ -400,7 +408,7 @@ SEZIONI: list[dict] = [
                   "fuori nell'ultimo report fino a 20, 5 per ogni quota non capace fino a 25, 2 per ogni quota al limite fino a 10, "
                   "5 per ogni quota in deriva fino a 15; verde da 80, giallo da 50); la tabella parte dalla salute più bassa. "
                   "«Anomalie da aprire»: report degli ultimi 30 giorni con quote fuori, non esclusi, senza una segnalazione aperta "
-                  "per lo stesso S/N, con «Apri anomalia» già compilata; i report vecchi riletti non compaiono. Lo stesso link "
+                  "per lo stesso S/N, con «Segnala anomalia» già compilata; i report vecchi riletti non compaiono. Lo stesso link "
                   "arriva nell'avviso «Anomalia da aprire». «Stessa caratteristica su P/N diversi»: scrivi «Ø40 H7» o "
                   "«planarità» e confronta Cpk, Ppk e rischio della stessa quota su tutti i P/N."),
         ],

@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Controllo dimensionale: comandi nello stesso posto in tutte le pagine (18/12/2026)
+- Barra «P/N · OP · Pezzo · Report · Analisi quote» accanto al titolo, menu «Esporta» e «Altro», un solo nome «Segnala anomalia», ora anche in Analisi quote e nella scheda OP (`services.py`, `views.py`, `_viste.html`, `_menu_fondo.html`, `comandi.js` e i template delle pagine).
+- Quote spuntate nel report e nelle Quote dell'OP: barra in basso con «Segnala anomalia» e «Togli»; nel report anche «Analisi quote» (`quota_pannello.js`).
+- Analisi quote: filtri su una riga, il resto in «Altri filtri» con i filtri in uso in vista (`_analisi_app.html`, `analisi_quote.js`, `analisi_quote.css`).
+- Guida, Centro guide, `docs/moduli/produzione.md`. Test: `tests_comandi_pagine.py`. Nessuna migrazione; serve `collectstatic`.
+
 ### Report CMM: le descrizioni delle quote si leggono tutte e si vedono nelle Quote dell'OP (18/12/2026)
 - Lettore (`anomalie/report_cmm.py`): non si perdono più le descrizioni lunghe, quelle dei report con intestazione «Nome» e quelle scritte su più righe di fila (unite con «›»). `LETTORE = 4` (`report_cmm_indice.py`): il giro rilegge i report già caricati.
 - «Quote dell'OP», «Quote del pezzo» e scheda OP: quote sotto la loro descrizione e «Cerca quota o descrizione»; descrizione anche nel dettaglio della quota (`segnalazioni.py`, `report_cmm_pagine.py`, `_quadro_quote.html`, `quota_pannello.js`, `produzione.css`).

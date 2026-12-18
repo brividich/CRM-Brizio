@@ -64,7 +64,7 @@ GUIDA = {
                     "«Report CMM»: i report dell'OP, da spuntare per il confronto.",
                     "«Quote e segnalazioni»: tutte le quote dei report dell'OP pezzo per pezzo, sotto la descrizione scritta nel report (si cerca per quota o descrizione), con l'anomalia che le segnala "
                     "già o «Da segnalare»; colonna «ID» col simbolo della caratteristica; clic sulla riga = analisi della quota a "
-                    "lato; spunte + «Apri segnalazione con N quote». Le stesse spunte sono nel report CMM.",
+                    "lato; spunte + «Segnala anomalia» nella barra in basso. Le stesse spunte sono nel report CMM.",
                     "«Documenti»: cicli, disegni, DIP, piani di controllo, certificati, rapporti di collaudo e "
                     "gli altri tipi decisi in Impostazioni, con revisione, data e cartella di rete. «Aggiungi documento», "
                     "«Modifica», «Elimina».",
@@ -85,8 +85,8 @@ GUIDA = {
                       "filtri (andate fuori, sotto obiettivo, vicine al limite, da verificare) e ordinamenti; quattro viste: "
                       "Quota (statistiche Cp/Cpk, grafico con zona di tolleranza, zoom, distribuzione, tabella), Mappa "
                       "(tutte le quote × tutti i report, colore = tolleranza usata), Confronto (fino a 6 quote in % "
-                      "della tolleranza) e Pezzo (tutte le quote di un S/N, confrontabile con un altro). «Esporta CSV» "
-                      "con i filtri attivi; l'indirizzo conserva la vista. Anche i valori senza tolleranze del report "
+                      "della tolleranza) e Pezzo (tutte le quote di un S/N, confrontabile con un altro). Menu «Esporta»: PDF "
+                      "di capacità e CSV con i filtri attivi; in «Altri filtri» OP, report, misure ed esclusi; l'indirizzo conserva la vista. Anche i valori senza tolleranze del report "
                       "(coordinate di una posizione, «… Pos P5.Y») si registrano: «senza toll.», solo andamento, mai fuori."),
                 ("p", "Scheda «3D» (anteprima): il modello del pezzo dal programma CALYPSO nella cartella Collaudo, con "
                       "un segno sulle quote CMM la cui caratteristica ha una posizione verificata sul modello (foro, faccia, "
@@ -139,12 +139,13 @@ GUIDA = {
                       "«Fuori di» e «Usata», dettaglio della quota a destra con l'andamento sugli ultimi 30 pezzi (frecce ↑ ↓ "
                       "per scorrere); ogni colonna si ordina (clic sul nome) e si filtra (imbuto: testo, tipo, «Da»/«A» per i "
                       "numeri), «Togli filtri e ordine» riporta al report; «Unisci altri programmi» mette in un solo protocollo gli altri programmi dello stesso S/N; filtri Fuori, Al limite, Cambiate dal pezzo prima; «‹ S/N / S/N ›», «Compatta», «PDF "
-                      "originale», «Apri segnalazione anomalia» con il pannello «📄 Dal report CMM (PDF)» già pronto."),
+                      "originale», «Segnala anomalia» con il pannello «📄 Dal report CMM (PDF)» già pronto."),
                 ("p", "Pagina del pezzo (clic sul S/N nel titolo del report o nella tabella «Pezzi e fasi» dell'OP): timbro "
                       "«Stato pezzo» dall'ultimo report di ogni fase (la rimisura sostituisce la misura fuori), «Multi-protocollo» "
                       "quote × report colorato dalla tolleranza usata (% / deviazione / valore, clic = report alla quota), "
                       "report, anomalie e altri pezzi dello stesso OP, «Confronta le fasi» e «Scheda pezzo (PDF)». Nelle pagine "
-                      "di dettaglio niente schede del modulo: percorso «Controllo dimensionale › P/N › OP» e «? Guida»."),
+                      "di dettaglio niente schede del modulo: accanto al titolo la barra «P/N · OP · Pezzo · Report · Analisi quote», a "
+                      "destra i comandi nello stesso ordine ovunque («Esporta», «Altro» con la guida, «Segnala anomalia»)."),
                 ("p", "Confronto report: spunta da 2 a 6 righe negli elenchi dei report e premi «Confronta». Quote "
                       "allineate (anche quelle unite fra programmi), differenza fra ultimo e primo in % della tolleranza, "
                       "confronti pronti (stesso S/N in tutte le fasi, primo articolo e ultimi pezzi, pezzo prima e dopo), "

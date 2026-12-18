@@ -200,7 +200,7 @@ def pn_scheda(request, pn: str | None = None):
     if sezione == "smo" and not smo_ok:
         sezione = ""
     return render(request, "produzione/pn_scheda.html", _ctx(
-        request, "pn", sezione=sezione, sezioni=tab, puo_articoli=request_has_permission_code(request, PERM_ARTICOLI),
+        request, "pn", viste=services.viste(dati["pn"], "pn"), sezione=sezione, sezioni=tab, puo_articoli=request_has_permission_code(request, PERM_ARTICOLI),
         form_articolo=ArticoloForm(instance=dati["articolo"]) if dati["articolo"] else ArticoloForm(), **dati))
 
 
@@ -255,8 +255,12 @@ def pn_quote(request):
     # programmi da vedere insieme a quello scelto (?pu=<programma>, ripetuto): solo quelli del P/N
     noti = [p["programma_base"] for p in programmi]
     stato["pu"] = [p for p in dict.fromkeys(request.GET.getlist("pu")) if p in noti and p != prog]
+    # barra delle pagine collegate e «Segnala anomalia»: seguono il pezzo evidenziato (analisi_quote.js)
+    viste = services.viste(pn, "analisi", prog=prog)
+    viste[1:1] = [{"chiave": c, "nome": n, "nota": "", "url": "", "on": False} for c, n in (("op", "OP"), ("pezzo", "Pezzo"), ("report", "Report"))]
+    op_pn = {o["op"]: o["id"] for o in (op_db.elenco(pn) if op_db.disponibile() else [])}
     return render(request, "produzione/quote.html", _ctx(
-        request, "pn", pn=pn, programmi=programmi, prog=prog, stato=stato, url_smo_nuova=_url_smo_nuova(request),
+        request, "pn", viste=viste, op_pn=op_pn, pn=pn, programmi=programmi, prog=prog, stato=stato, url_smo_nuova=_url_smo_nuova(request),
         cartella=CartellaReportCMM.objects.filter(pn=pn).order_by("-letta_il").first(), attivo=cmm.attivo(),
         disegni_attivi=disegni_ballon.attivo(), modello3d_attivo=cmm.attivo(),
     ))
@@ -523,7 +527,7 @@ def quota(request, pk: int):
     stato = {k: (request.GET.get(k) or "").strip()[:2000] for k in ("r", "per", "da", "a", "op", "rs", "tutte", "esclusi")}
     stato.update(prog=q.prog, q=q.quota_id, fin=cmm.finestra())
     return render(request, "produzione/quota.html", _ctx(
-        request, "pn", pn=q.pn, quota=q, pagina_quota=True, stato=stato, incorporata=request.GET.get("incorporata") == "1", prog=q.prog, programmi=cmm.programmi_del_pn(q.pn),
+        request, "pn", viste=services.viste(q.pn, "extra", prog=q.prog, extra=("Quota", "")), pn=q.pn, quota=q, pagina_quota=True, stato=stato, incorporata=request.GET.get("incorporata") == "1", prog=q.prog, programmi=cmm.programmi_del_pn(q.pn),
         cartella=CartellaReportCMM.objects.filter(pn=q.pn).order_by("-letta_il").first(), attivo=cmm.attivo(), **dati))
 
 
@@ -646,6 +650,8 @@ def _righe_protocollo(report: ReportCMM, st) -> dict:
     gestione = services.url_anomalie(report.op) if report.op else ""
     for r in righe:
         r["k"] = r["m"].indice
+        r["prog_base"], r["report_id"] = report.programma_base, report.pk          # per «Analisi quote» sulle quote scelte
+        r["qid"] = cmm.id_quota(r["m"].chiave, r["m"].nominale)
         r["segnala"], r["gestione"] = dati["url_anomalia"], gestione
         r["segn"] = segnalate.get(r["m"].indice, [])
         r["da_segnalare"] = bool((r["m"].fuori or r["m"].da_verificare) and not r["segn"])
@@ -729,8 +735,10 @@ def report_cmm(request, pk: int):
         gruppi += blocco
         pannello += voci
     con = urlencode([("u", u["prog"]) for u in uniti])
+    viste = services.viste(report.pn, "report", op=op, sn=report.seriale, report=report, prog=report.programma_base,
+                           uniti=[u["prog"] for u in uniti])
     return render(request, "produzione/report_cmm.html", _ctx(
-        request, "pn", report=report, righe=righe, gruppi=gruppi, esito=esito, unibili=unibili, parti=parti if uniti else [],
+        request, "pn", viste=viste, report=report, righe=righe, gruppi=gruppi, esito=esito, unibili=unibili, parti=parti if uniti else [],
         ripetute=ripetute, con=con, tipi_prog=json.dumps([[p["nome"], p["nome"]] for p in parti]) if uniti else "",
         segnala=any(p["url_anomalia"] for p in parti), pannello=pannello, conta=conta, filtro=filtro, prima=dati["prima"],
         dopo=dati["dopo"], proposte=pagine_cmm.proposte(report), op=op, motivi=MOTIVI_ESCLUSIONE,
@@ -773,8 +781,10 @@ def report_confronta(request):
     for riga in dati["righe"]:
         riga["celle"] = list(zip(riga["valori"], colori))
     ids = [r.pk for r in reports]
+    stesso = len({pagine_cmm.chiave_seriale(r.seriale) for r in reports}) == 1
+    viste = services.viste(pn, "extra", sn=reports[-1].seriale if stesso else "", prog=reports[-1].programma_base, extra=("Confronto", f"{len(ids)} report"))
     return render(request, "produzione/report_confronta.html", _ctx(
-        request, "pn", pn=pn, colonne=colonne, righe=dati["righe"], totale=dati["totale"], cambiate=dati["cambiate"],
+        request, "pn", viste=viste, pn=pn, colonne=colonne, righe=dati["righe"], totale=dati["totale"], cambiate=dati["cambiate"],
         solo=solo, proposte=pagine_cmm.proposte(reports[-1]), ids=ids, query_ids="&".join(f"r={i}" for i in ids),
         soglia=round(pagine_cmm.SOGLIA_CAMBIO * 100), massimo=pagine_cmm.MAX_CONFRONTO,
     ))
@@ -844,6 +854,8 @@ def _render_scheda(request, op: dict, sezione: str, status: int = 200, **extra):
     url = reverse("produzione:scheda", args=[op["id"]])
     tab = [{"chiave": k, "nome": v, "n": conta.get(k), "url": f"{url}?sez={k}" if k else url}
            for k, v in SEZIONI_OP if k not in ("fai", "programmi") or dati["vede_kickoff"]]
+    dati["viste"] = services.viste(normalize_part_number(op["pn"] or ""), "op", op=op)
+    dati["url_nuova_anomalia"] = services.url_nuova_anomalia(op["id"])
     return render(request, "produzione/scheda.html", _ctx(request, "scheda", sezione=sezione, sezioni=tab, **dati, **extra),
                   status=status)
 
@@ -1065,6 +1077,7 @@ def pezzo(request):
         url_anomalia = f"{reverse('apertura_segnalazione')}?{urlencode({'op_id': op['id'], 'report_cmm': dati['ultimo'].pk})}"
     return render(request, "produzione/pezzo.html", _ctx(
         request, "pn", op=op, url_anomalia=url_anomalia, url_pn=services.url_pn(pn),
+        viste=services.viste(pn, "pezzo", op=op, sn=dati["sn"], report=dati["ultimo"], prog=dati["ultimo"].programma_base),
         query_base=urlencode({"pn": pn, "sn": dati["sn"]}), ids_confronto="&".join(f"r={c.pk}" for c in dati["colonne"][-6:]),
         **dati))
 

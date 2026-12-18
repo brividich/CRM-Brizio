@@ -2,7 +2,7 @@
 {% load static %}
 
 {% block title %}Quote CMM · Controllo dimensionale{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'produzione/css/produzione.css' %}?v=20261218d">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'produzione/css/produzione.css' %}?v=20261218g">{% endblock %}
 
 {% block content %}
 <div class="prod prod-largo">
@@ -38,7 +38,7 @@
             <td class="l">{{ r.op|default:"—" }}</td>
             <td class="l">{{ r.data|date:"d/m/Y" }}</td>
             <td class="l">{{ r.fuori }}: {{ x.quote|join:", " }}{% if r.fuori > x.quote|length %}…{% endif %}</td>
-            <td class="l">{% if x.con_op %}<a class="prod-btn prod-btn-piccolo prod-btn-primary" href="{{ x.url }}">Apri anomalia</a>{% else %}<span class="prot-tenue" title="L'OP del report non è nell'elenco degli OP">OP non in elenco</span>{% endif %}</td>
+            <td class="l">{% if x.con_op %}<a class="prod-btn prod-btn-piccolo prod-btn-primary" href="{{ x.url }}">Segnala anomalia</a>{% else %}<span class="prot-tenue" title="L'OP del report non è nell'elenco degli OP">OP non in elenco</span>{% endif %}</td>
           </tr>
           {% endwith %}{% endfor %}
         </tbody>

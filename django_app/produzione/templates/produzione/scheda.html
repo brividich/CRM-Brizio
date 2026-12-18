@@ -2,21 +2,24 @@
 {% load static %}
 
 {% block title %}{{ op.op }} · Controllo dimensionale{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'produzione/css/produzione.css' %}?v=20261218d">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'produzione/css/produzione.css' %}?v=20261218g">{% endblock %}
 
 {% block content %}
 <div class="prod">
   <template data-hub-percorso-gerarchia><a href="{% url 'produzione:elenco' %}">Controllo dimensionale</a>{% if op.pn %}<a href="{% url 'produzione:pn' op.pn %}">{{ op.pn }}</a>{% endif %}</template>
-  <div class="prod-head">
-    <div>
-      <span class="prod-eyebrow"><a href="{% url 'produzione:elenco' %}">Controllo dimensionale</a>{% if op.pn %} › <a href="{% url 'produzione:pn' op.pn %}">{{ op.pn }}</a>{% endif %} › OP{% if op.capocommessa %} · Capocommessa {{ op.capocommessa }}{% endif %}{% if op.car %} · CAR {{ op.car }}{% endif %}</span>
+  <div class="prod-head prod-head-viste">
+    <div class="prod-testa">
       <h1>{{ op.op }}{% if op.stato %} <span class="prod-stato prod-badge">{{ op.stato }}</span>{% endif %}</h1>
+      {% if op.capocommessa or op.car %}<span class="prod-nota prod-testa-nota">{% if op.capocommessa %}Capocommessa {{ op.capocommessa }}{% endif %}{% if op.capocommessa and op.car %} · {% endif %}{% if op.car %}CAR {{ op.car }}{% endif %}</span>{% endif %}
+      {% include "produzione/_viste.html" %}
     </div>
     <div class="prod-filtri">
-      {% if url_quote %}<a class="prod-btn" href="{{ url_quote }}">Analisi quote</a>{% endif %}
-      {% if prod_puo_documenti %}<a class="prod-btn" href="?sez=documenti&amp;aggiungi=1">Aggiungi documento</a>{% endif %}
-      <a class="prod-btn" href="{% url 'produzione:guida' %}">? Guida</a>
-      <a class="prod-btn prod-btn-primary" href="{{ url_anomalie }}">Anomalie</a>
+      <a class="prod-btn" href="{{ url_anomalie }}">Anomalie{% if anomalie.aperte %} <b class="prot-rosso" title="Aperte">{{ anomalie.aperte }}</b>{% endif %}</a>
+      <details class="prod-menu"><summary class="prod-btn">Altro</summary><div class="prod-menu-corpo">
+        {% if prod_puo_documenti %}<a href="?sez=documenti&amp;aggiungi=1">Aggiungi documento</a>{% endif %}
+        {% include "produzione/_menu_fondo.html" %}
+      </div></details>
+      <a class="prod-btn prod-btn-primary" href="{{ url_nuova_anomalia }}">Segnala anomalia</a>
     </div>
   </div>
 
@@ -204,5 +207,5 @@
   {% endif %}
 </div>
 <script src="{% static 'produzione/js/confronta.js' %}?v=20261126a" defer></script>
-<script src="{% static 'produzione/js/quota_pannello.js' %}?v=20261218d" defer></script>
+<script src="{% static 'produzione/js/quota_pannello.js' %}?v=20261218g" defer></script>
 {% endblock %}

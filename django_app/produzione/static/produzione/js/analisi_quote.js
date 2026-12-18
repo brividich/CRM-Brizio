@@ -359,6 +359,9 @@
   function disegnaFiltri() {
     $$('[data-filtro="per"] button').forEach(b => b.classList.toggle('is-on', b.dataset.v === S.per));
     $('[data-date]').hidden = S.per !== 'custom';
+    const corta = d => d ? d.split('-').reverse().join('/') : '…';
+    $('[data-per-etichetta]').textContent = S.per === 'custom' ? `${corta(S.da)} – ${corta(S.a)}`
+      : ($$('[data-filtro="per"] button').find(b => b.dataset.v === S.per) || { textContent: '' }).textContent.toLowerCase();
     $('[data-filtro="da"]').value = S.da;
     $('[data-filtro="a"]').value = S.a;
     // OP: elenco con conteggi, spunte
@@ -380,7 +383,7 @@
         const ult = D.report.length ? (D.report[D.report.length - 1][2] || '—') : null;
         S.ops = new Set(ult ? [ult] : []); aggiorna(); disegnaFiltri();
       } })));
-    $('[data-op-etichetta]').textContent = S.ops.size ? (S.ops.size === 1 ? [...S.ops][0] : `${S.ops.size} scelti`) : 'tutti';
+    $('[data-op-etichetta]').textContent = S.ops.size ? (S.ops.size === 1 ? [...S.ops][0].replace(/^OP\//, '') : `${S.ops.size} scelti`) : 'tutti';
     disegnaFiltroReport();
     $$('[data-filtro="misure"] button').forEach(b => b.classList.toggle('is-on', (b.dataset.v === 'tutte') === S.tutte));
     const nEscl = D.report.filter(r => r[6]).length;
@@ -393,8 +396,46 @@
     dl.replaceChildren(...D.report.slice().reverse().map(r => el('option', { value: r[1] }, `${r[2] || ''} · ${dataIt(r[3])}`)));
     const scelto = D.report.find(r => r[0] === S.sn);
     $('[data-filtro="sn"]').value = scelto ? scelto[1] : '';
+    disegnaAttivi();
   }
   function aggiorna() { calcola(); disegnaTutto(); }
+  /* I filtri di «Altri filtri» che sono in uso: in vista sulla riga, ognuno si toglie con la ×. */
+  function disegnaAttivi() {
+    const att = [];
+    if (S.ops.size) att.push(['OP', S.ops.size === 1 ? [...S.ops][0].replace(/^OP\//, '') : `${S.ops.size} scelti`, () => S.ops.clear()]);
+    if (S.rs.size) att.push(['Report', `${S.rs.size} scelti`, () => S.rs.clear()]);
+    if (S.tutte) att.push(['Misure', 'tutte', () => { S.tutte = false; }]);
+    if (S.esclusi) att.push(['Esclusi', 'mostrati', () => { S.esclusi = false; }]);
+    $('[data-attivi]').replaceChildren(...att.map(([nome, v, togli]) => el('button', { type: 'button', class: 'aq-attivo', title: `Togli il filtro ${nome}`, onclick: () => { togli(); aggiorna(); } }, `${nome} `, el('b', { text: v }), ' ×')));
+    $('[data-altri-conta]').textContent = att.length || '';
+    $('[data-azzera-filtri]').hidden = !att.length;
+  }
+  $('[data-azzera-filtri]').addEventListener('click', () => { S.ops.clear(); S.rs.clear(); S.tutte = false; S.esclusi = false; aggiorna(); });
+  /* Pagine collegate e «Segnala anomalia»: sul pezzo evidenziato, altrimenti sull'ultimo report in vista. */
+  const opPn = JSON.parse((document.getElementById('aq-op') || { textContent: '{}' }).textContent);
+  function disegnaCollegate() {
+    const r = (D && (D.report.find(x => x[0] === S.sn) || D.report.filter((x, i) => vis[i]).pop())) || null;
+    const voce = (k, href, nota) => {
+      const a = $(`[data-vista="${k}"]`);
+      if (!a || solo) return;
+      a.hidden = !href;
+      if (href) { a.href = href; a.querySelector('small').textContent = nota; }
+    };
+    voce('op', r && opPn[r[2]] ? root.dataset.urlOp.replace(/0\/?$/, `${opPn[r[2]]}/`) : '', r ? String(r[2] || '').replace(/^OP\//, '') : '');
+    voce('pezzo', r && r[1] ? `${root.dataset.urlPezzo}?${new URLSearchParams({ pn: root.dataset.pn, sn: r[1] })}` : '', r ? r[1] : '');
+    voce('report', r ? urlReport(r[0]) : '', r ? dataIt(r[3]) : '');
+    const b = $('[data-segnala-pezzo]');
+    if (!b) return;
+    b.hidden = !r;
+    if (!r) return;
+    // quote già scelte: quelle spuntate per il Confronto, altrimenti la quota aperta se su quel pezzo è fuori
+    const parti = id => { const x = info.find(i => i.q.id === id); return x ? (x.parti || [x]) : []; };
+    const sue = ids => ids.flatMap(parti).filter(x => x.pts.some(p => D.report[p.ri][0] === r[0]));
+    const aperta = S.tab === 'quota' || solo ? sue([S.q]).filter(x => x.pts.some(p => D.report[p.ri][0] === r[0] && p.f)) : [];
+    const xs = S.cmp.length ? sue(S.cmp) : aperta;
+    b.href = `${root.dataset.urlModello3dSegnala}?${new URLSearchParams({ report: String(r[0]), q: xs.map(x => x.q.id.split(SEP)[0]).join('~') })}`;
+    b.title = `S/N ${r[1] || '—'} · ${r[2] || 'senza OP'}${xs.length === 1 ? ` · ${xs[0].q.nome} già scelta` : xs.length ? ` · ${xs.length} quote già scelte` : ''}`;
+  }
   /* «Insieme a»: gli altri programmi del P/N da vedere con quello scelto. */
   function disegnaInsieme() {
     const pop = $('[data-pop="pu"]');
@@ -438,13 +479,12 @@
   $('[data-rs-cerca]').addEventListener('input', () => disegnaFiltroReport());
   $$('[data-filtro="misure"] button').forEach(b => b.addEventListener('click', () => { S.tutte = b.dataset.v === 'tutte'; aggiorna(); }));
   $('[data-filtro="esclusi"]').addEventListener('click', () => { S.esclusi = !S.esclusi; aggiorna(); });
-  document.addEventListener('click', e => { const pop = $('[data-pop="rs"]'); if (pop && pop.open && !pop.contains(e.target)) pop.open = false; });
 
   $('[data-filtro="prog"]').addEventListener('change', e => { S.prog = e.target.value; S.altri = S.altri.filter(p => p !== S.prog); S.q = ''; S.cmp = []; S.zoom = null; carica(); });
   if ($('[data-filtro="uq"]')) $('[data-filtro="uq"]').addEventListener('click', () => { S.uq = !S.uq; S.zoom = null; aggiorna(); });
-  document.addEventListener('click', e => { const pop = $('[data-pop="pu"]'); if (pop && pop.open && !pop.contains(e.target) && e.target.isConnected) pop.open = false; });
   $$('[data-filtro="per"] button').forEach(b => b.addEventListener('click', () => {
     S.per = b.dataset.v; S.zoom = null;
+    if (S.per !== 'custom') $('[data-pop="per"]').open = false;
     disegnaFiltri();
     if (S.per !== 'custom' || (S.da || S.a)) carica();
   }));
@@ -459,7 +499,9 @@
   $('[data-filtro="ord"]').value = S.ord;
   $('[data-filtro="ord"]').addEventListener('change', e => { S.ord = e.target.value; disegnaLista(); salvaUrl(); });
   $$('[data-tab]').forEach(b => b.addEventListener('click', () => { S.tab = b.dataset.tab; disegnaTutto(); }));
-  document.addEventListener('click', e => { const pop = $('[data-pop="op"]'); if (pop.open && !pop.contains(e.target)) pop.open = false; });
+  // un clic fuori (o Esc) chiude i riquadri; alla pressione, perché il grafico si ridisegna prima del clic
+  document.addEventListener('pointerdown', e => $$('.aq-filtri>[data-pop]').forEach(pop => { if (pop.open && !pop.contains(e.target)) pop.open = false; }), true);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') $$('[data-pop]').forEach(pop => { pop.open = false; }); });
 
   /* ── KPI del programma ───────────────────────────────────────────────── */
   function disegnaKpi() {
@@ -1324,6 +1366,7 @@
 
   /* ── disegno ─────────────────────────────────────────────────────────── */
   function disegnaVista() {
+    disegnaCollegate();
     $$('[data-tab]').forEach(b => { b.classList.toggle('is-on', b.dataset.tab === S.tab); b.setAttribute('aria-selected', b.dataset.tab === S.tab ? 'true' : 'false'); });
     $$('[data-pane]').forEach(p => { p.hidden = p.dataset.pane !== S.tab; });
     $('[data-corpo]').classList.toggle('is-largo', ['mappa', 'disegno', 'modello'].includes(S.tab));
