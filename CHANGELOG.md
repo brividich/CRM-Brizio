@@ -9,6 +9,14 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Anomalie: mail ricontrollate una per una (18/12/2026)
+- Il numero dell'OP non esce più doppio («OP OP/2026/…»): `anomalie/codice.py` (`senza_doppio_op`, `etichetta_op`) applicato all'uscita unica delle mail (`send_and_log_email`), alle notifiche (`anomalie/avvisi.py`) e alle pagine aperte dalle mail.
+- Mail di decisione: codice «AN-…» al posto di «#id», P/N nell'oggetto, «da decidere». Dopo un controllo, chi ha segnalato legge «N anomalie inviate al capocommessa» e non più «modifiche registrate».
+- `flusso.py`: compito senza risposta di cliente o terzista (frasi vuote), sollecito che dice che è in ritardo. `automazioni_service.py`: testi al singolare («L 1 anomalia», «Tutte le 1»), codice AN negli oggetti. `controllo_service.py`: il promemoria della mail non inviata ha la stessa grafica delle altre (era solo testo).
+- Testata unica (`email/_testata.html`), pulsanti dello stesso colore, OP cliccabili nel resoconto, via dal piè di pagina il rimando a una configurazione che vedono solo gli amministratori.
+- `tasks.py`: solleciti dal lunedì al venerdì nell'orario di lavoro impostato (partivano poco dopo mezzanotte, anche nel fine settimana).
+- Tipi mancanti nel registro e in Automazioni (compiti, solleciti, risposta in ritardo): `mail_log_models.py` (mig `0040`, solo etichette), `automazioni/event_notifications.py`; quattro righe nuove nel pannello Notifiche (`notifiche.py`). Test: `anomalie/tests_mail_testi.py`.
+
 ### Report CMM: filtri e ordinamento per colonna nel protocollo (18/12/2026)
 - `produzione/templates/produzione/report_cmm.html`, `views.py`: Quota, ID, Nominale, Toll. sup/inf, Misurato, Deviazione, Fuori di e Usata si ordinano e si filtrano con il motore comune delle tabelle; i numeri si confrontano come numeri (valori a 4 decimali, col segno), le celle vuote restano in fondo. Ordinando, i gruppi lasciano il posto al nome del gruppo sotto la quota.
 - `produzione/static/produzione/js/protocollo.js`, `quota_pannello.js`, `produzione.css`: elenco a sinistra, frecce ↑ ↓, «Cerca quota» e «scegli tutte» seguono le righe visibili; «N di M quote» e «Togli filtri e ordine» nella barra.

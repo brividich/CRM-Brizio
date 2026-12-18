@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from core.notifiche import invia_notifica as _invia_notifica
+from anomalie.avvisi import invia_notifica as _invia_notifica
 from anomalie.codice import codice_anomalia
 from anomalie.guida import con_guida
 from anomalie.segnalato_service import AVANZAMENTO_RISPOSTA_CLIENTE, AVANZAMENTO_RISPOSTA_TERZISTA, STATI_RISPOSTA

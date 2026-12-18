@@ -28,7 +28,7 @@
 <body>
   <div class="topbar">NOVICROM HUB · Gestione anomalie</div>
   <main class="main">
-    <h1>La qualità chiede informazioni · OP {{ op_id }}</h1>
+    <h1>{{ op_id|etichetta_op }} · Ti chiedono informazioni</h1>
     {% if voci %}
     <form method="post" enctype="multipart/form-data" class="main" style="padding:0">
       {% csrf_token %}

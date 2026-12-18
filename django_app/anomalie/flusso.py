@@ -22,7 +22,7 @@ from datetime import date, datetime
 
 from django.utils import timezone
 
-from core.notifiche import invia_notifica as _invia_notifica
+from anomalie.avvisi import invia_notifica as _invia_notifica
 
 logger = logging.getLogger(__name__)
 
@@ -309,20 +309,28 @@ def avvisa_compito(compito, *, op_id: str, row: dict | None = None, sollecito: b
         return esito
     link = op_portal_link(op_id)
     ctx = contesto(compito.anomalia_id, row)
+    # Un compito può nascere anche senza la risposta di cliente o terzista.
     origine = A_CHI.get(compito.origine, "")
-    titolo = "Compito in ritardo" if sollecito else "Hai un compito su un'anomalia"
-    subject = (f"[Novicrom Hub] OP {op_id} — {codice}: "
-               f"{'SOLLECITO, ' if sollecito else ''}da fare{entro}: {compito.cosa[:80]}")
-    lines = [f"{chi} ti ha affidato un compito sull'anomalia {codice} dell'OP {op_id}, dopo la risposta {origine}.", "",
-             "Cosa fare:", f"  {compito.cosa}", f"  Scadenza: {_g(compito.scadenza) or 'non indicata'}",
-             f"  Esito della risposta: {etichetta_esito(compito.esito) or '—'}", ""]
+    esito_txt = etichetta_esito(compito.esito) if origine else ""
+    titolo = f"Compito in ritardo su {codice}" if sollecito else f"Hai un compito su {codice}"
+    subject = (f"[Novicrom Hub] {'SOLLECITO · ' if sollecito else ''}OP {op_id} · {codice} — "
+               f"da fare{entro}: {compito.cosa[:80]}")
+    lines = [(f"Il compito che {chi} ti ha affidato sull'anomalia {codice} dell'OP {op_id} è in ritardo." if sollecito else
+              f"{chi} ti ha affidato un compito sull'anomalia {codice} dell'OP {op_id}"
+              f"{', dopo la risposta ' + origine if origine else ''}."), "",
+             "Cosa fare:", f"  {compito.cosa}", f"  Scadenza: {_g(compito.scadenza) or 'non indicata'}"]
+    if esito_txt:
+        lines.append(f"  Esito della risposta {origine}: {esito_txt}")
+    lines.append("")
     lines += [f"  {k}: {v}" for k, v in righe_contesto(ctx)]
     if link:
-        lines += ["", f"Quando è fatto, segnalo qui: {link}"]
+        lines += ["", f"Quando è fatto, segnalalo qui: {link}"]
     html = _render_mail(
         badge="Sollecito" if sollecito else "Compito affidato a te", eyebrow=f"OP {op_id} · {codice}", title=titolo,
-        intro=f"{'Buongiorno ' + nome + ', ' if nome else ''}{chi} ti chiede di: «{compito.cosa[:600]}»"
-              f"{entro}. Esito della risposta {origine}: {etichetta_esito(compito.esito) or '—'}.",
+        intro=f"{'Buongiorno ' + nome + ', ' if nome else ''}"
+              + (f"il compito che {chi} ti ha affidato era da fare{entro}: «{compito.cosa[:600]}»." if sollecito
+                 else f"{chi} ti chiede{entro}: «{compito.cosa[:600]}».")
+              + (f" Esito della risposta {origine}: {esito_txt}." if esito_txt else ""),
         columns=["", "Dettaglio"], rows=righe_contesto(ctx),
         cta_url=link, cta_label="Apri e segna «Fatto»",
     )
@@ -364,7 +372,7 @@ def avvisa_compito_fatto(compito, *, op_id: str) -> None:
         columns=["Compito", "Cosa è stato fatto"], rows=[[compito.cosa[:300], (compito.fatto_nota or "—")[:300]]],
         cta_url=link, cta_label="Apri in Gestione anomalie",
     )
-    _send(kind="compito_fatto", subject=f"[Novicrom Hub] OP {op_id} — {codice}: compito fatto, tocca a te",
+    _send(kind="compito_fatto", subject=f"[Novicrom Hub] OP {op_id} · {codice} — compito fatto, tocca a te",
           lines=lines, html=html, to=[email], op_id=op_id,
           context={"anomalia_id": compito.anomalia_id, "compito": compito.pk})
 
@@ -509,6 +517,6 @@ def _promemoria_risposta(scheda, chi: str, row: dict, entro) -> bool:
               "Sollecita, oppure registra la risposta o sposta la data.",
         columns=["", "Dettaglio"], rows=righe_contesto(ctx), cta_url=link, cta_label="Apri in Gestione anomalie",
     )
-    _send(kind="risposta_attesa", subject=f"[Novicrom Hub] OP {op_id} — {codice}: risposta {A_CHI[chi]} in ritardo",
+    _send(kind="risposta_attesa", subject=f"[Novicrom Hub] OP {op_id} · {codice} — risposta {A_CHI[chi]} in ritardo",
           lines=lines, html=html, to=[email], op_id=op_id, context={"anomalia_id": scheda.anomalia_id, "chi": chi})
     return True

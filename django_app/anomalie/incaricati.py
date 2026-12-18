@@ -20,7 +20,7 @@ sulla singola anomalia prevale su quella dell'OP.
 """
 from __future__ import annotations
 
-from core.notifiche import invia_notifica as _invia_notifica
+from anomalie.avvisi import invia_notifica as _invia_notifica
 import logging
 
 from django.db import transaction

@@ -114,6 +114,12 @@ Segnalazione e gestione anomalie rilevate in produzione dagli operatori.
 - Un'anomalia su cui ha scritto qualcun altro non si elimina più; eliminandola vanno via anche messaggi e letture.
 - Non ancora: menzioni con avviso, messaggio → compito, quote CMM citate, «Rispondi dalla mail», messaggi rapidi.
 
+## Testi delle mail (18/12/2026)
+
+- Il numero dell'OP ha già la causale: `codice.senza_doppio_op` toglie il doppio «OP» all'uscita unica delle mail (`send_and_log_email`, non sul «Reinvia») e nelle notifiche (`avvisi.invia_notifica`, da usare al posto di `core.notifiche`); nei template `{{ op_id|etichetta_op }}`.
+- Testata comune `email/_testata.html`; oggetti nella forma «P/N · OP · AN — cosa». Un tipo di mail nuovo va in `AnomalieEmailLog.Kind`, in `ANOMALIE_MAIL_FLUSSI` e in `automazioni/mail_inviate.py` (lo controlla `tests_mail_testi`).
+- I solleciti di `flusso.solleciti` partono dal lunedì al venerdì fra `tempi_ora_inizio` e `tempi_ora_fine` (`tasks.run_anomalie_escalation`).
+
 ## Statistiche con l'ambito dell'utente (02/11/2026)
 
 Statistiche, Ricerca dettaglio, tendina degli OP e contatore della home passano da `_anomalie_scope_where`: con scope ASSIGNED contano solo gli OP in cui l'utente è capocommessa/CAR, con OWN_ANOMALIE quelli su cui ha aperto un'anomalia, come l'elenco OP (`api_db_ordini`).

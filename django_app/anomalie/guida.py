@@ -712,6 +712,12 @@ SEZIONI: list[dict] = [
                  "cliente vanno anche al destinatario dedicato."),
                 ("Decisioni all'operatore", "chi ha segnalato riceve una mail con la decisione e una notifica nel portale "
                  "che apre l'OP."),
+                ("Anomalie affidate", "chi riceve un'anomalia ha subito la notifica; la mail parte dopo 10 minuti senza "
+                 "altre affidate ed è una sola per persona e OP."),
+                ("Richieste di informazioni e compiti", "mail subito a chi deve rispondere o fare il compito, e a chi ha "
+                 "chiesto quando arriva la risposta o il compito è fatto."),
+                ("Solleciti", "per richieste, compiti e risposte di cliente o terzista oltre la data: uno al giorno, dal "
+                 "lunedì al venerdì nell'orario di lavoro impostato in Configurazione → Notifiche."),
                 ("Promemoria", "a capocommessa e CAR, nella dashboard, per gli OP con anomalie «In attesa»; si chiudono da "
                  "soli quando l'OP è stato gestito."),
                 ("Resoconto giornaliero", "nei giorni lavorativi, se attivato dagli amministratori."),

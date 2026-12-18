@@ -10,7 +10,7 @@ la qualità risponde dal portale. La risposta torna a chi ha chiesto. Mai blocca
 """
 from __future__ import annotations
 
-from core.notifiche import invia_notifica as _invia_notifica
+from anomalie.avvisi import invia_notifica as _invia_notifica
 import logging
 from datetime import timedelta
 
@@ -204,7 +204,12 @@ def invia_risposta_info(*, richiesta, op_id: str, seriale: str) -> None:
     from . import flusso
 
     portale = op_portal_link(op_id)
-    ctx = flusso.contesto(richiesta.anomalia_id, {"seriale": seriale, "descrizione": ""})
+    try:
+        riga = flusso._righe_aperte([richiesta.anomalia_id]).get(int(richiesta.anomalia_id)) or {}
+    except Exception:
+        logger.warning("risposta info: anomalia non letta id=%s", richiesta.anomalia_id, exc_info=True)
+        riga = {}
+    ctx = flusso.contesto(richiesta.anomalia_id, {"seriale": seriale, "descrizione": riga.get("descrizione") or ""})
     risposta = (richiesta.risposta or "").strip()
     lines = [f"{chi} ha risposto alla tua richiesta di informazioni sull'anomalia {codice}.", "",
              "Avevi chiesto:", f"  {richiesta.messaggio}", "", "RISPOSTA:", f"  {risposta}", "",
@@ -218,7 +223,7 @@ def invia_risposta_info(*, richiesta, op_id: str, seriale: str) -> None:
               "apri e decidi il passo successivo.",
         columns=["", "Dettaglio"],
         rows=[["Avevi chiesto", richiesta.messaggio[:600]], ["Risposta", risposta[:1500]],
-              *[r for r in flusso.righe_contesto(ctx) if r[0] in ("P/N", "S/N")]],
+              *[r for r in flusso.righe_contesto(ctx) if r[0] in ("P/N", "S/N") or (r[0] == "Anomalia" and r[1] != "—")]],
         cta_url=portale, cta_label="Apri e decidi",
     )
     _send(kind="risposta_info",

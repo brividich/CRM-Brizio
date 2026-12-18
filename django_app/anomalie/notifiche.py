@@ -172,6 +172,30 @@ def stato_pannello() -> dict:
             "log": "segnala_car", "motore": "",
         },
         {
+            "code": "affidate", "titolo": "Anomalie affidate",
+            "quando": "10 minuti dopo l'ultima anomalia affidata alla stessa persona sullo stesso OP: una mail sola.",
+            "auto": "La persona a cui sono affidate (notifica nel portale subito).", "liste": [],
+            "toggle": None, "attiva": True, "log": "anomalia_incaricato", "motore": "anomalie_pending_notifications",
+        },
+        {
+            "code": "richieste_info", "titolo": "Richieste di informazioni, risposte e solleciti",
+            "quando": "Subito, alla domanda e alla risposta; sollecito una volta al giorno se la risposta è in ritardo.",
+            "auto": "Chi deve rispondere; alla risposta, chi aveva chiesto.", "liste": [],
+            "toggle": None, "attiva": True, "log": "richiesta_info", "motore": "",
+        },
+        {
+            "code": "compiti", "titolo": "Compiti affidati, fatti e in ritardo",
+            "quando": "Subito, quando il compito viene affidato o fatto; sollecito una volta al giorno se è scaduto.",
+            "auto": "Chi ha il compito; quando è fatto, chi l'aveva affidato.", "liste": [],
+            "toggle": None, "attiva": True, "log": "compito_affidato", "motore": "",
+        },
+        {
+            "code": "risposta_attesa", "titolo": "Risposta di cliente o terzista in ritardo",
+            "quando": "Una volta al giorno dopo la data in cui era attesa, finché non la si registra o non si sposta la data.",
+            "auto": "Chi ha fatto la segnalazione.", "liste": [],
+            "toggle": None, "attiva": True, "log": "risposta_attesa", "motore": "anomalie_escalation",
+        },
+        {
             "code": "op_completato", "titolo": "OP completato",
             "quando": "Circa 5 minuti dopo la chiusura dell'ultima anomalia aperta dell'OP.",
             "auto": "Capocommessa e CAR dell'OP.", "liste": [],
@@ -211,7 +235,7 @@ def stato_pannello() -> dict:
     ]
 
     invii = _ultimi_invii({"mail_action", "promemoria_controllo", "conferma_aggiornamenti", "decisioni_operatore",
-                           "segnala_car",
+                           "segnala_car", "anomalia_incaricato", "richiesta_info", "compito_affidato", "risposta_attesa",
                            "op_completato", "escalation_resoconto", "ricorrenza_pn",
                            "digest_settimanale"})
     motori = _motori()
