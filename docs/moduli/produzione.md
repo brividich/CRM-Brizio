@@ -106,6 +106,14 @@ Un documento cita l'OP col suo titolo, come anomalie e FAI. FAI, programmi e KIC
 - Dati di produzione del 18/12/2026 (P/N attivi): 134 su 295 con più programmi in uso; 72% delle coppie senza quote in comune; su 46 quote uguali misurate sugli stessi pezzi, 12 con scarto oltre il 20% della tolleranza: per questo niente Cpk unico automatico.
 - Test: `tests_programmi_uniti.py`.
 
+### Comandi nello stesso posto in tutte le pagine (18/12/2026)
+
+- Testata `.prod-head-viste`: titolo, `_viste.html`, comandi. `services.viste()` prepara la barra P/N · OP · Pezzo · Report · Analisi quote (solo le voci apribili); in Analisi quote le voci OP, Pezzo e Report le riempie `disegnaCollegate` (`analisi_quote.js`) sul pezzo evidenziato o sull'ultimo report in vista (`op_pn` = OP del P/N → id).
+- Menu `<details class="prod-menu">` («Esporta», «Altro»; `_menu_fondo.html` = Catalogo P/N e Guida), chiusura in `comandi.js`. Un solo nome per l'azione: «Segnala anomalia». In Analisi quote passa da `modello3d_segnala` (`report`, `q`), che trova l'OP e gli indici delle quote.
+- Barra delle quote scelte `data-scelta` (`quota_pannello.js`): nel report anche «Analisi quote» (`q`, oltre una quota `cmp` e `tab=confronto`, altri programmi in `pu`); nelle «Quote dell'OP», anche dentro Gestione anomalie, solo la segnalazione.
+- Filtri di Analisi quote su una riga; OP, report, misure ed esclusi in «Altri filtri» (`data-pop="altri"`), quelli in uso come etichette (`disegnaAttivi`). I parametri dell'indirizzo non cambiano.
+- Test: `tests_comandi_pagine.py`.
+
 ### Pagine in stile protocollo CMM (26/11/2026)
 
 - Report (`report_cmm.html`): testata con timbro d'esito (`nok`, `verifica`, `ok`, `escluso`, `vuoto`), protocollo a tre parti: albero dei gruppi (`report_cmm_pagine.gruppi`, sezione del report), tabella con deviazione, «Fuori di» e grafico SVG (`report_cmm_pagine.grafico`: limiti a 15 e 85, avviso all'80%, barra dal centro; unilaterali da 10 a 80), dettaglio a destra da `json_script` (`report_cmm_pagine.pannello`) disegnato da `produzione/js/protocollo.js` con la serie degli ultimi 30 pezzi (`analisi_pn` ora restituisce `serie`, `media`, `sd`, `cp`, `lsl`, `usl`, `deriva_info`; chiave cache `prod_cmm_analisi2`).
@@ -113,7 +121,7 @@ Un documento cita l'OP col suo titolo, come anomalie e FAI. FAI, programmi e KIC
 - Scheda P/N: sezione `?sez=qualita` (`report_cmm_pagine.qualita_pn`, `lettura_quota`), `&q=<programma>::<id quota>` sceglie la quota, `&vista=tabella` la tabella Cpk. La sezione `report` accetta `?da=AAAA-MM-GG&a=AAAA-MM-GG` (dalla mappa) e non ripete più le quote critiche.
 - Quote CMM: `cruscotto()` restituisce `celle` (report fuori / misurati per settimana, `_cella_mappa`), `settimane_mappa()` e `quote_da_guardare_tutte()`.
 - Filtri e ordinamento per colonna nel protocollo del report (18/12/2026): `fm-table-enhanced.js` con `data-table-id="produzione-report-quote"`, un solo `<tbody>`, `data-sort-value` a 4 decimali su ogni cella, filtro «Da / A» (`data-col-range`); `protocollo.js` ascolta `fm-table:applied` per allineare gruppi, elenco a sinistra, frecce e conteggio. Nessuna migrazione, serve `collectstatic`.
-- Pagine di dettaglio senza `_nav.html`: percorso nell'eyebrow e `<template data-hub-percorso-gerarchia>`, badge con `prod-badge` (fuori dal nome nel percorso in alto), «? Guida» fra i pulsanti. Il catalogo si intitola «Catalogo P/N». Nessuna migrazione; serve `collectstatic` (`produzione.css`, `protocollo.js`).
+- Pagine di dettaglio senza `_nav.html`: barra `_viste.html` e `<template data-hub-percorso-gerarchia>`, badge con `prod-badge` (fuori dal nome nel percorso in alto), «? Guida» nel menu «Altro». Il catalogo si intitola «Catalogo P/N». Nessuna migrazione; serve `collectstatic` (`produzione.css`, `protocollo.js`).
 
 ### Stile unico del modulo (26/11/2026)
 
