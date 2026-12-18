@@ -356,6 +356,10 @@ a.prod-dato:hover{background:var(--tbody-hover)}
 .prot-tab td.l{font-family:inherit;font-size:13px}
 .prot-tab .prot-gruppo th{background:color-mix(in srgb,var(--text-mid) 14%,var(--surface));text-align:left;padding:5px 9px;font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--text)}
 .prot-gruppo span{font-weight:600;color:var(--text-mid)}
+/* Descrizione scritta nel report sopra le quote (Quote dell'OP e del pezzo, dettaglio della quota) */
+.prot-tab .prot-descr th{text-align:left;padding:7px 9px 5px;font-size:12.5px;font-weight:700;color:var(--text);background:color-mix(in srgb,var(--text-mid) 5%,var(--surface));border-left:3px solid var(--accent,#ff6a00);white-space:normal}
+.prot-descr span{font-weight:500;color:var(--text-mid)}
+.prot-det-descr{margin:-4px 0 4px;font-size:12.5px;font-weight:600;color:var(--text);line-height:1.35}
 .prot-riga{cursor:pointer}
 .prot-riga:hover td{background:var(--tbody-hover)}
 .prot-riga.is-fuori td{background:color-mix(in srgb,var(--danger,#dc2626) 9%,var(--surface))}

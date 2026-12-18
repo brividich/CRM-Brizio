@@ -99,7 +99,8 @@ def quadro_op(titolo: str, sn: str = "", anomalia: int | None = None, tutte: boo
     che cosa segnalare è il capocommessa). ``tutte=False`` = solo fuori e da verificare (per i contatori).
 
     Di ogni pezzo e fase conta l'ultimo report valido. ``sn`` restringe a un pezzo; ``anomalia`` marca le quote
-    già dentro quell'anomalia (``mia``). In ogni pezzo prima le fuori, poi l'ordine del report."""
+    già dentro quell'anomalia (``mia``). In ogni pezzo le quote stanno sotto la loro descrizione (il titolo scritto
+    nel report, ``gruppo``): prima i gruppi con quote fuori e, in ogni gruppo, prima le fuori."""
     from .report_cmm_pagine import AL_LIMITE, etichetta_id, grafico
 
     vuoto = {"pezzi": [], "conta": {"tutte": 0, "fuori": 0, "segnalate": 0, "da_segnalare": 0, "pezzi": 0}, "troncato": False}
@@ -142,12 +143,12 @@ def quadro_op(titolo: str, sn: str = "", anomalia: int | None = None, tutte: boo
             "u_pct": round(abs(u) * 100) if u is not None else None,
             "stato": "fuori" if m.fuori else ("verifica" if m.da_verificare else ("limite" if limite else "ok")),
             "critica": critica, "segnalazioni": chi, "da_segnalare": bool(critica and not chi),
-            "mia": bool(anomalia and any(x["id"] == anomalia for x in chi)),
+            "gruppo": (m.sezione or "").strip(), "mia": bool(anomalia and any(x["id"] == anomalia for x in chi)),
         })
         p["da_segnalare"] += bool(critica and not chi)
         p["fuori"] += bool(critica)
     for p in pezzi.values():
-        p["righe"].sort(key=lambda x: (not x["critica"], x["report"].pk, x["m"].indice))
+        _per_descrizione(p["righe"])
     elenco = sorted(pezzi.values(), key=lambda p: (-p["da_segnalare"], -p["fuori"], p["sn"]))
     tutte_le = [x for p in elenco for x in p["righe"]]
     return {
@@ -156,6 +157,20 @@ def quadro_op(titolo: str, sn: str = "", anomalia: int | None = None, tutte: boo
                   "segnalate": sum(1 for x in tutte_le if x["segnalazioni"]),
                   "da_segnalare": sum(1 for x in tutte_le if x["da_segnalare"]), "pezzi": len(elenco)},
     }
+
+
+def _per_descrizione(righe: list[dict]) -> None:
+    """Ordina le quote di un pezzo per descrizione; la prima riga di ogni gruppo porta ``titolo`` (nome e quante quote).
+    Se il pezzo non ha nessuna descrizione non ci sono titoli."""
+    gruppi: dict[tuple, list[dict]] = {}
+    for x in sorted(righe, key=lambda x: (x["report"].pk, x["m"].indice)):
+        gruppi.setdefault((x["report"].pk, x["gruppo"]), []).append(x)
+    righe[:] = [x for g in sorted(gruppi.values(), key=lambda g: not any(x["critica"] for x in g))
+                for x in sorted(g, key=lambda x: not x["critica"])]
+    if any(nome for _r, nome in gruppi):
+        for (_r, nome), g in gruppi.items():
+            prima = next(x for x in g if x["critica"]) if any(x["critica"] for x in g) else g[0]
+            prima["titolo"] = {"nome": nome or "Senza descrizione", "n": len(g), "fuori": sum(1 for x in g if x["critica"])}
 
 
 def conta_op(titolo: str) -> dict:

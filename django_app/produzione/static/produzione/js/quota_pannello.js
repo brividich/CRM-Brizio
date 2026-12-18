@@ -51,6 +51,7 @@
     var andamento = o.andamento, anomalia = o.anomalia, urlQuota = o.quota;
     return (o.testa || "") +
       "<h3><span class='prot-ic is-" + q.stato + "' aria-hidden='true'></span>" + esc(q.nome) + "</h3>" +
+      (q.gruppo ? "<p class='prot-det-descr'>" + esc(q.gruppo) + "</p>" : "") +
       (q.idt ? "<p class='prot-det-id'>" + (q.idt.simbolo ? "<i aria-hidden='true'>" + esc(q.idt.simbolo) + "</i> " : "") + esc(q.idt.nome) + "</p>" : "") +
       (q.prog ? "<p class='prot-det-id'>Programma " + esc(q.prog) + "</p>" : "") +
       segnalazioni(q, o) +
@@ -209,14 +210,28 @@
       if (e.target.closest && e.target.closest(".prot-spunta, .prot-segn a, .prot-segn button")) e.stopPropagation();
       var f = e.target.closest ? e.target.closest("[data-quadro-filtro]") : null;
       if (!f) return;
-      var v = f.getAttribute("data-quadro-filtro");
       Array.prototype.forEach.call(radice.querySelectorAll("[data-quadro-filtro]"), function (x) { x.classList.toggle("is-on", x === f); });
-      Array.prototype.forEach.call(radice.querySelectorAll("tr[data-segnalata]"), function (tr) { tr.hidden = !!v && (v === "fuori" ? tr.getAttribute("data-fuori") !== "1" : tr.getAttribute("data-segnalata") !== v); });
-      Array.prototype.forEach.call(radice.querySelectorAll("tbody"), function (tb) {
-        var g = tb.querySelector(".prot-gruppo");
-        if (g) g.hidden = !tb.querySelector("tr[data-segnalata]:not([hidden])");
-      });
+      filtra();
     }, true);
+    /* filtro e ricerca insieme; S/N e descrizioni senza quote visibili spariscono con loro */
+    function filtra() {
+      var on = radice.querySelector("[data-quadro-filtro].is-on"), v = on ? on.getAttribute("data-quadro-filtro") : "";
+      var c = radice.querySelector("[data-quadro-cerca]"), parole = (c ? c.value : "").toLowerCase().split(/\s+/).filter(Boolean);
+      Array.prototype.forEach.call(radice.querySelectorAll("tr[data-segnalata]"), function (tr) {
+        var testo = tr.getAttribute("data-testo") || "";
+        tr.hidden = (!!v && (v === "fuori" ? tr.getAttribute("data-fuori") !== "1" : tr.getAttribute("data-segnalata") !== v)) ||
+          !parole.every(function (p) { return testo.indexOf(p) >= 0; });
+      });
+      Array.prototype.forEach.call(radice.querySelectorAll("[data-quadro] tbody"), function (tb) {
+        var g = tb.querySelector(".prot-gruppo"), descr = null;
+        if (g) g.hidden = !tb.querySelector("tr[data-segnalata]:not([hidden])");
+        Array.prototype.forEach.call(tb.rows, function (tr) {
+          if (tr.hasAttribute("data-quadro-descr")) { descr = tr; tr.hidden = true; }
+          else if (descr && tr.hasAttribute("data-segnalata") && !tr.hidden) descr.hidden = false;
+        });
+      });
+    }
+    radice.addEventListener("input", function (e) { if (e.target.matches && e.target.matches("[data-quadro-cerca]")) filtra(); });
   }
   /* «+ Aggiungi»: la misura del report entra nell'anomalia aperta (la pagina che ascolta «prot:misura-aggiunta» si ricarica). */
   function aggiungi(b) {

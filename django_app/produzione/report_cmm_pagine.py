@@ -192,7 +192,7 @@ def pannello(righe: list[dict], report: ReportCMM) -> list[dict]:
     for r in righe:
         m = r["m"]
         out.append({
-            "i": r.get("k", m.indice), "nome": m.nome, "tipo": m.tipo, "idt": r["idt"], "segn": r["segn"], "stato": r["stato"], "nom": m.nominale, "sup": m.tol_sup,
+            "i": r.get("k", m.indice), "nome": m.nome, "gruppo": (m.sezione or "").strip(), "tipo": m.tipo, "idt": r["idt"], "segn": r["segn"], "stato": r["stato"], "nom": m.nominale, "sup": m.tol_sup,
             "inf": m.tol_inf, "x": m.misurato, "dev": r["dev"], "ecc": r["ecc"], "u": r["u_pct"], "prima": r["prima"],
             "cpk": r["cpk"], "cp": r["cp"], "deriva": r["deriva"], "media": r["media"], "sd": r["sd"],
             "ppk": r["ppk"], "indice": r["indice"], "cpk_basso": r["cpk_basso"], "cpk_alto": r["cpk_alto"], "verdetto": r["verdetto"],
