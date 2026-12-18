@@ -13,6 +13,7 @@ from django import forms
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
+from django.core.cache import cache
 from django.db.models import Q
 from django.http import FileResponse, Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -474,6 +475,7 @@ def quote_cruscotto(request):
     guardare e la stessa caratteristica su P/N diversi (``?car=``)."""
     from django.db.models import Count
 
+    from . import calypso_3d
     from .models import Modello3D, QuotaCapacita
 
     righe = cmm.cruscotto()
@@ -505,6 +507,7 @@ def quote_cruscotto(request):
              "deriva": sum(r["deriva"] for r in attivi)},
         oggi=ReportCMM.objects.filter(letto_il__date=timezone.localdate(), righe__gt=0).count(), attivo=cmm.attivo(),
         modelli3d=list(Modello3D.objects.order_by("-richiesto_il", "-pk").defer("dati")[:MAX_MODELLI3D]),
+        modelli3d_notte=cache.get(calypso_3d.STATO_NOTTE),
         modelli3d_conta={r["stato"]: r["n"] for r in Modello3D.objects.values("stato").annotate(n=Count("pk"))},
     ))
 

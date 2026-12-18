@@ -17,6 +17,8 @@ TIMEOUT = 900  # q_options: oltre i 120 s del cluster
 # parallelo (25/11: il primo giro è andato oltre i 15 minuti e il blocco era già scaduto).
 _DURATA_BLOCCO = 2 * 3600
 _MINUTI_PN = 13
+_BLOCCO_3D = "produzione_3d_notte_in_corso"
+_MINUTI_3D = 12
 
 
 @system_job_run("produzione_report_cmm_giro")
@@ -31,6 +33,23 @@ def run_giro_report_cmm():
         return indice.giro(minuti)
     finally:
         cache.delete(_BLOCCO_GIRO)
+
+
+@system_job_run("produzione_modelli3d_notte")
+def run_modelli3d_notte():
+    """Di notte prepara il 3D dei programmi che non l'hanno ancora, per ``_MINUTI_3D`` a giro."""
+    from . import calypso_3d
+
+    if not indice.attivo():
+        return {"skipped": "cartella dei report non impostata"}
+    if cache.get(_BLOCCO_MANUTENZIONE):
+        return {"skipped": "manutenzione del database in corso"}
+    if not cache.add(_BLOCCO_3D, 1, TIMEOUT):
+        return {"skipped": "preparazione già in corso"}
+    try:
+        return calypso_3d.prepara_notte(_MINUTI_3D * 60)
+    finally:
+        cache.delete(_BLOCCO_3D)
 
 
 def prepara_manutenzione_db(secondi: int = 5 * 60) -> dict:

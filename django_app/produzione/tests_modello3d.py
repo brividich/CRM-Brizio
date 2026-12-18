@@ -672,6 +672,64 @@ class VisteTests(ProduzioneBase):
         with mock.patch("django_q.tasks.async_task") as coda:
             self.assertEqual(c3.prepara_recenti(10), 1)              # letto con le regole di prima: si rifà
 
+    def _report(self, *programmi):
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        from .models import CartellaReportCMM, ReportCMM
+
+        cart = CartellaReportCMM.objects.create(pn="PN-ALFA", percorso="C:/finto/PN-ALFA")
+        for i, prog in enumerate(programmi):
+            ReportCMM.objects.create(cartella=cart, pn="PN-ALFA", percorso=f"C:/finto/{i}.pdf", file=f"{i}.pdf", programma=prog + "_REV0",
+                                     programma_base=prog, data=timezone.localdate() - timedelta(days=400 * i))
+
+    def test_preparazione_notturna(self):
+        from .tasks import run_modelli3d_notte
+
+        self._report("70_PN-ALFA", "80_PN-ALFA", "90_PN-ALFA")
+        with override_settings(PRODUZIONE_REPORT_CMM_ROOT=self.dir), mock.patch.object(c3, "SPAZIO_MINIMO", 0):
+            with mock.patch.object(c3, "cartella_programma", side_effect=lambda pn, prog: self.p if prog != "80_PN-ALFA" else None):
+                self.assertEqual(c3.prepara_notte(0)["restano"], 3)      # niente tempo: niente lavoro
+                tot = run_modelli3d_notte()
+            self.assertEqual((tot["pronti"], tot["senza_programma"], tot["errori"], tot["restano"], tot["fermato"]), (2, 1, 0, 0, ""))
+            self.assertEqual(run_modelli3d_notte()["pronti"], 0)         # già fatti, anche quello senza programma
+        m = Modello3D.objects.get(programma="70_PN-ALFA")
+        self.assertEqual((m.motivo, m.dati, m.posizionate), ("notte", {}, 6))      # le posizioni stanno nel file
+        self.assertIsNone(cache.get(m.chiave))
+        with mock.patch.object(c3, "_calcola", side_effect=AssertionError("non si ricalcola")):
+            self.assertTrue(self.get().json()["ok"])
+        self.assertContains(self.client.get(reverse("produzione:quote_cruscotto")), "Ultimo giro notturno")
+
+    def test_notte_si_ferma_senza_share_o_disco(self):
+        self._report("70_PN-ALFA")
+        with override_settings(PRODUZIONE_REPORT_CMM_ROOT=os.path.join(self.dir, "non-esiste")):
+            self.assertIn("non risponde", c3.prepara_notte(60)["fermato"])
+        with override_settings(PRODUZIONE_REPORT_CMM_ROOT=self.dir), mock.patch.object(c3, "SPAZIO_MINIMO", 1 << 80):
+            self.assertIn("spazio", c3.prepara_notte(60)["fermato"])
+        self.assertFalse(Modello3D.objects.exists())                     # niente falsi «senza programma»
+
+    def test_lavoro_interrotto_non_si_ritenta(self):
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        self._report("70_PN-ALFA")
+        prima = timezone.now() - timedelta(hours=2)
+        Modello3D.objects.create(pn="PN-ALFA", programma="70_PN-ALFA", stato="corso", motivo="notte", iniziato_il=prima, richiesto_il=prima)
+        with override_settings(PRODUZIONE_REPORT_CMM_ROOT=self.dir):
+            self.assertEqual(c3.prepara_notte(60)["restano"], 0)
+        self.assertEqual(Modello3D.objects.get().stato, "errore")
+
+    def test_pulizia_tiene_i_modelli_pronti(self):
+        c3.prepara("PN-ALFA", "70_PN-ALFA")
+        d = c3.cartella_file()
+        open(os.path.join(d, "vecchio.m3d.gz"), "wb").close()
+        for n in os.listdir(d):
+            os.utime(os.path.join(d, n), (1, 1))
+        self.assertEqual(c3.pulisci_file(), 1)
+        self.assertEqual(len(os.listdir(d)), 2)                          # modello e posizioni del programma pronto
+
     def test_schema_dalla_scheda(self):
         os.remove(os.path.join(self.p, "model.fct"))
         j = self.get().json()

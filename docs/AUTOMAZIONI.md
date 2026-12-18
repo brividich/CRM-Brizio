@@ -4,7 +4,7 @@
 > Fonte unica: `django_app/automazioni/schedules.py`. **Non modificare a mano**:
 > si rigenera identico a ogni aggiunta di un'automazione (e a ogni deploy via `setup_q_schedules`).
 
-**Totale automazioni disponibili:** 141
+**Totale automazioni disponibili:** 143
 
 Ogni automazione è un task periodico gestito da django-q2 e può essere **disattivata** dalla Centrale di comando (Monitoring → ScheduleControl) senza toccare il codice.
 
@@ -660,6 +660,12 @@ Ogni automazione è un task periodico gestito da django-q2 e può essere **disat
 - **Task eseguito:** `presenti.tasks.run_pubblica_pdf_presenti`
 - **Cosa fa:** PRESENTI IN AZIENDA — PDF dei presenti su SharePoint (CN-PRESENZE.pdf), al posto dello script ReportPresenze del diskstation. No-op se disattivato nelle Impostazioni del modulo.
 
+### `produzione_modelli3d_notte`
+
+- **Quando gira:** ogni giorno, (0,20 20-23,5)
+- **Task eseguito:** `produzione.tasks.run_modelli3d_notte`
+- **Cosa fa:** ORDINI DI PRODUZIONE — modelli 3D di Analisi quote: di notte prepara i programmi CALYPSO che non l'hanno ancora (sola lettura dalla share Collaudo), 12 minuti a giro. Fermo dalle 24 alle 5: manutenzione del database e backup.
+
 ### `produzione_report_cmm_giro`
 
 - **Quando gira:** ogni giorno, ogni ora al minuto 40
@@ -821,6 +827,12 @@ Ogni automazione è un task periodico gestito da django-q2 e può essere **disat
 - **Quando gira:** ogni giorno, alle 06:35
 - **Task eseguito:** `security.tasks.persone_m365_task`
 - **Cosa fa:** SOC — Persone: account di Entra ID (licenze, ultimo accesso, MFA) e gruppi di Exchange/Microsoft 365 con membri, proprietari e storico di chi entra ed esce. Si vede in SOC › Persone e in Letture automatiche. Permessi Graph: User.Read.All, GroupMember.Read.All (+ AuditLog.Read.All per accessi e MFA).
+
+### `security_psirt_watchguard`
+
+- **Quando gira:** ogni giorno, alle 07:05
+- **Task eseguito:** `security.tasks.psirt_watchguard_task`
+- **Cosa fa:** SOC — avvisi PSIRT WatchGuard (feed RSS pubblico) contro Fireware dei Firebox e agente dei PC. Interruttore «psirt.watchguard.attivo» spento di default: spento il giro non fa nulla e non si registra.
 
 ### `security_software_doppioni`
 
