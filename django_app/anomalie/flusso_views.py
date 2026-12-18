@@ -49,7 +49,7 @@ def puo_gestire_risposta(request, row: dict) -> bool:
                 or incaricato_qualita(request, row.get("id")))
 
 
-def _compito_da(data, request, *, local_id: int, origine: str, esito: str, chi: str):
+def _compito_da(data, request, *, local_id: int, origine: str, esito: str, chi: str, messaggio_id=None):
     """Crea il compito descritto nel payload. Ritorna ``(compito, errore)``."""
     from .incaricati import persona as persona_da_id
     from .views import _safe_text
@@ -65,7 +65,8 @@ def _compito_da(data, request, *, local_id: int, origine: str, esito: str, chi: 
     if c.get("scadenza") and scadenza is None:
         return None, "Scadenza non valida"
     compito = flusso.crea_compito(anomalia_id=local_id, origine=origine, esito=esito, cosa=cosa, persona=persona,
-                                  scadenza=scadenza, user=request.user, chi=chi, chi_legacy_id=_me(request))
+                                  scadenza=scadenza, user=request.user, chi=chi, chi_legacy_id=_me(request),
+                                  messaggio_id=messaggio_id)
     return compito, ""
 
 
@@ -202,12 +203,26 @@ def api_compito_nuovo(request):
         return _err("L'anomalia è chiusa")
     ultimo = AnomaliaCompito.objects.filter(anomalia_id=local_id).order_by("-id").first()
     origine = str(data.get("origine") or (ultimo.origine if ultimo else "cliente"))
-    if origine not in segn.DESTINATARI:
+    if origine not in (*segn.DESTINATARI, AnomaliaCompito.Origine.MESSAGGIO):
         origine = "cliente"
+    esito = ultimo.esito if ultimo else AnomaliaCompito.Esito.ALTRO
+    messaggio_id = None
+    if data.get("messaggio_id"):
+        # Compito nato da un messaggio: di questa anomalia, e mai da una nota interna.
+        from .conversazione_models import AnomaliaMessaggio
+
+        try:
+            messaggio = AnomaliaMessaggio.objects.filter(pk=int(data["messaggio_id"]), anomalia_id=local_id,
+                                                         interno=False).first()
+        except (TypeError, ValueError):
+            messaggio = None
+        if messaggio is None:
+            return _err("Messaggio non trovato in questa anomalia", 404)
+        messaggio_id, origine, esito = messaggio.pk, AnomaliaCompito.Origine.MESSAGGIO, AnomaliaCompito.Esito.ALTRO
     op_id = str(row.get("ex_op_nominativo") or "").strip()
     with transaction.atomic():
         compito, errore = _compito_da(data, request, local_id=local_id, origine=origine,
-                                      esito=ultimo.esito if ultimo else AnomaliaCompito.Esito.ALTRO, chi=_chi(request))
+                                      esito=esito, chi=_chi(request), messaggio_id=messaggio_id)
         if errore:
             transaction.set_rollback(True)
             return _err(errore)

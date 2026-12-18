@@ -836,11 +836,6 @@ const RegistroAttivita = ({
   const [errore, setErrore] = useState("");
   const [ricarica, setRicarica] = useState(0);
   const [notaSu, setNotaSu] = useState(null); // { id, testo, busy, err }
-  const [passo, setPasso] = useState({
-    testo: "",
-    busy: false,
-    err: ""
-  });
   const salvaNota = async () => {
     if (!notaSu || !notaSu.testo.trim() || notaSu.busy) return;
     setNotaSu({
@@ -860,32 +855,6 @@ const RegistroAttivita = ({
         busy: false,
         err: e.message
       } : m);
-    }
-  };
-  const aggiungiPasso = async anomaliaId => {
-    if (!passo.testo.trim() || passo.busy) return;
-    setPasso({
-      ...passo,
-      busy: true,
-      err: ""
-    });
-    try {
-      await postStoria(`${API.registro}/passo`, {
-        local_id: anomaliaId,
-        testo: passo.testo.trim()
-      });
-      setPasso({
-        testo: "",
-        busy: false,
-        err: ""
-      });
-      setRicarica(n => n + 1);
-    } catch (e) {
-      setPasso(m => ({
-        ...m,
-        busy: false,
-        err: e.message
-      }));
     }
   };
   useEffect(() => {
@@ -990,29 +959,15 @@ const RegistroAttivita = ({
     if (!f.codice || !primo) return null;
     return /*#__PURE__*/React.createElement("div", {
       className: "ga-reg__azioni"
-    }, /*#__PURE__*/React.createElement("b", null, primo.codice), /*#__PURE__*/React.createElement("textarea", {
-      className: "ga-input",
-      rows: 2,
-      value: passo.testo,
-      placeholder: "Aggiungi un passo: cosa \xE8 stato fatto (es. \xABTelefonato al cliente, attende foto\xBB)",
-      onChange: e => setPasso({
-        ...passo,
-        testo: e.target.value
-      })
-    }), /*#__PURE__*/React.createElement("div", {
+    }, /*#__PURE__*/React.createElement("b", null, primo.codice), /*#__PURE__*/React.createElement("span", {
+      className: "ga-hint"
+    }, "I passi fatti si scrivono nella Conversazione dell'anomalia, con \xABPasso fatto\xBB."), /*#__PURE__*/React.createElement("div", {
       className: "ga-reg__azioni-btn"
-    }, /*#__PURE__*/React.createElement("button", {
-      type: "button",
-      className: "ga-btn ga-btn--accent ga-btn--xs",
-      disabled: passo.busy || !passo.testo.trim(),
-      onClick: () => aggiungiPasso(primo.anomalia_id)
-    }, passo.busy ? "Salvataggio…" : "Aggiungi passo"), onCambiaIncaricato && /*#__PURE__*/React.createElement("button", {
+    }, onCambiaIncaricato && /*#__PURE__*/React.createElement("button", {
       type: "button",
       className: "ga-btn ga-btn--outline ga-btn--xs",
       onClick: () => onCambiaIncaricato(primo)
-    }, "Cambia incaricato")), passo.err && /*#__PURE__*/React.createElement("div", {
-      className: "ga-note ga-note--warn"
-    }, passo.err));
+    }, "Cambia incaricato")));
   })(), errore ? /*#__PURE__*/React.createElement("div", {
     className: "ga-note ga-note--warn"
   }, errore) : !dati ? /*#__PURE__*/React.createElement("div", {
@@ -2176,12 +2131,50 @@ const cvQuando = iso => {
     minute: "2-digit"
   }).replace(",", "");
 };
+// «@Nome Cognome» in evidenza nel testo del messaggio.
+const conMenzioni = (testo, nomi) => {
+  if (!testo || !(nomi || []).length) return testo;
+  const re = new RegExp(`(@(?:${nomi.map(n => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")}))`, "gi");
+  return testo.split(re).map((p, i) => i % 2 ? /*#__PURE__*/React.createElement("b", {
+    key: i,
+    className: "cv-men"
+  }, p) : p);
+};
+const CvCita = ({
+  c,
+  anomaliaId,
+  onVai,
+  onTogli
+}) => /*#__PURE__*/React.createElement("div", {
+  className: `cv-quota${c.tipo === "quota" ? "" : " is-sez"}`
+}, /*#__PURE__*/React.createElement("span", null, c.tipo === "quota" ? c.testo : `A proposito di «${c.testo}»`), onTogli ? /*#__PURE__*/React.createElement("button", {
+  type: "button",
+  className: "cv-quota__x",
+  "aria-label": "Togli la citazione",
+  onClick: onTogli
+}, "\xD7") : c.url ? /*#__PURE__*/React.createElement("button", {
+  type: "button",
+  className: "ga-link",
+  "data-quota-pannello": c.url,
+  "data-titolo": "Analisi della quota"
+}, "Analisi") : /*#__PURE__*/React.createElement("button", {
+  type: "button",
+  className: "ga-link",
+  onClick: () => onVai({
+    anomalia_id: anomaliaId,
+    sez: c.sez
+  })
+}, "Vai"));
 const CvVoce = ({
   v,
   onVai,
   urlFile,
   primaNuova,
-  nomiDest
+  nomiDest,
+  affidato,
+  onAffida,
+  onFatto,
+  onMessaggio
 }) => {
   let corpo;
   if (v.tipo === "evento") {
@@ -2195,9 +2188,31 @@ const CvVoce = ({
     }, v.testo) : v.testo, v.chi ? /*#__PURE__*/React.createElement(React.Fragment, null, " \xB7 ", /*#__PURE__*/React.createElement("b", null, v.chi)) : null, " \xB7 ", cvQuando(v.quando), v.nota && /*#__PURE__*/React.createElement("span", {
       className: "cv-sys__nota"
     }, v.nota)));
+  } else if (v.tipo === "compito" || v.tipo === "compito_fatto") {
+    const fatto = v.tipo === "compito_fatto";
+    corpo = /*#__PURE__*/React.createElement("div", {
+      className: `cv-comp${fatto ? " is-fatto" : ""}`
+    }, /*#__PURE__*/React.createElement("div", {
+      className: "cv-comp__t"
+    }, /*#__PURE__*/React.createElement("b", null, fatto ? `✓ Compito fatto da ${v.chi}` : `Compito per ${v.a}`), /*#__PURE__*/React.createElement("span", {
+      className: v.in_ritardo ? "ga-ritardo" : ""
+    }, fatto ? cvQuando(v.quando) : v.scadenza ? `entro il ${v.scadenza}` : "")), /*#__PURE__*/React.createElement("div", {
+      className: "cv-comp__c"
+    }, v.testo), /*#__PURE__*/React.createElement("div", {
+      className: "cv-comp__p"
+    }, fatto ? v.torna_a ? `Torna in carico a ${v.torna_a}` : "" : `Affidato da ${v.chi} · ${cvQuando(v.quando)}`, v.messaggio_id && /*#__PURE__*/React.createElement("button", {
+      type: "button",
+      className: "ga-link",
+      onClick: () => onMessaggio(v.messaggio_id)
+    }, "Vai al messaggio"), !fatto && v.aperto && v.per_me && onFatto && /*#__PURE__*/React.createElement("button", {
+      type: "button",
+      className: "ga-btn ga-btn--accent ga-btn--xs cv-destra",
+      onClick: () => onFatto(v)
+    }, "Segna fatto\u2026")));
   } else {
     const domanda = v.tipo === "domanda";
     corpo = /*#__PURE__*/React.createElement("div", {
+      "data-voce": v.chiave,
       className: `cv-ev${v.mio ? " is-mio" : ""}${v.interno ? " is-int" : ""}${domanda ? ` is-dom${v.aperta ? "" : " is-ok"}` : ""}`
     }, !v.mio && /*#__PURE__*/React.createElement("span", {
       className: "cv-av",
@@ -2208,7 +2223,11 @@ const CvVoce = ({
       className: "cv-meta"
     }, v.mio ? "Tu" : /*#__PURE__*/React.createElement("b", null, v.chi), !v.mio && v.ruolo ? ` · ${v.ruolo}` : "", v.interno && /*#__PURE__*/React.createElement(React.Fragment, null, " \xB7 ", /*#__PURE__*/React.createElement("span", {
       className: "cv-meta__int"
-    }, "nota interna qualit\xE0")), " \xB7 ", cvQuando(v.quando)), /*#__PURE__*/React.createElement("div", {
+    }, "nota interna qualit\xE0")), " \xB7 ", cvQuando(v.quando), affidato ? " · compito affidato" : onAffida && !v.interno && !domanda && v.testo ? /*#__PURE__*/React.createElement("button", {
+      type: "button",
+      className: "ga-link cv-az",
+      onClick: () => onAffida(v)
+    }, "Affida come compito") : null), /*#__PURE__*/React.createElement("div", {
       className: "cv-bub"
     }, domanda && /*#__PURE__*/React.createElement("div", {
       className: "cv-dom"
@@ -2216,7 +2235,11 @@ const CvVoce = ({
       className: v.in_ritardo ? "ga-ritardo" : ""
     }, "entro il ", v.scadenza)), v.tipo === "risposta" && /*#__PURE__*/React.createElement("span", {
       className: "cv-cit"
-    }, v.domanda), v.testo, (v.file || []).length > 0 && /*#__PURE__*/React.createElement("div", {
+    }, v.domanda), v.cita && /*#__PURE__*/React.createElement(CvCita, {
+      c: v.cita,
+      anomaliaId: v.anomalia_id,
+      onVai: onVai
+    }), conMenzioni(v.testo, v.menzioni), (v.file || []).length > 0 && /*#__PURE__*/React.createElement("div", {
       className: "cv-files"
     }, v.file.map(f => /*#__PURE__*/React.createElement("a", {
       key: f.file_id,
@@ -2243,14 +2266,41 @@ const Conversazione = ({
   onChiudi,
   onInviato,
   onLetto,
-  onChiedi,
-  onRispondi,
-  puoChiedere,
   puoRispondere,
+  ruoliRichiesta,
+  puoAffidare,
+  persone,
+  caricaPersone,
+  onDomanda,
+  onRisposta,
+  onPasso,
+  onAffida,
+  onFatto,
+  richiesta,
+  onRichiestaLetta,
   nomiDest
 }) => {
   const [testo, setTesto] = useState("");
-  const [interno, setInterno] = useState(false);
+  const [modo, setModo] = useState("msg"); // msg | risposta | domanda | passo | int
+  const [chiediA, setChiediA] = useState([]);
+  const [entro, setEntro] = useState("");
+  const [cita, setCita] = useState(null); // { k: "quota:0" | "sezione:cc", tipo, testo }
+  const [menzioni, setMenzioni] = useState([]);
+  const [cerca, setCerca] = useState(null); // «@» in scrittura: { da, q, i }
+  const [affida, setAffida] = useState(null); // { v, cosa, persona, scadenza, busy, err }
+  const interno = modo === "int";
+  const testoRef = useRef(null);
+  const caretRef = useRef(null); // cursore da rimettere dopo aver inserito un nome
+  // Subito dopo il disegno: con un ritardo la prima lettera battuta finirebbe in fondo.
+  React.useLayoutEffect(() => {
+    const c = testoRef.current,
+      dove = caretRef.current;
+    if (c && dove !== null) {
+      caretRef.current = null;
+      c.focus();
+      c.setSelectionRange(dove, dove);
+    }
+  }, [testo]);
   const [files, setFiles] = useState([]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -2278,16 +2328,43 @@ const Conversazione = ({
   const elenco = liv === "op" && vista === "elenco";
   const ultima = mostrate.length ? mostrate[mostrate.length - 1].chiave : "";
 
+  // Con quale ruolo si chiede, e a chi si può chiedere.
+  const come = (ruoliRichiesta || [])[0] || "";
+  const destinatari = ["cc", "controllore", "qualita"].filter(x => x !== come);
+  const iniziale = liv === "an" && puoRispondere ? "risposta" : "msg";
   // Cambia il thread in cui si scrive: la bozza non deve finire sull'anomalia sbagliata.
   useEffect(() => {
     setTesto("");
     setFiles([]);
-    setInterno(false);
+    setModo(iniziale);
     setErr("");
+    setCita(null);
+    setMenzioni([]);
+    setCerca(null);
+    setAffida(null);
+    setEntro("");
   }, [opId, threadAttivo]);
+  useEffect(() => {
+    if (!testo.trim()) setModo(m => m === "msg" || m === "risposta" ? iniziale : m);
+  }, [iniziale]);
+  // «Rispondi», «Chiedi informazioni…» e «Parlane» dal dettaglio preparano il riquadro in fondo.
+  useEffect(() => {
+    if (!richiesta) return;
+    setAffida(null);
+    setErr("");
+    if (richiesta.modo) setModo(richiesta.modo);
+    if (richiesta.modo === "domanda") setChiediA([richiesta.a || (come === "cc" ? "qualita" : "cc")].filter(x => x !== come));
+    if (richiesta.cita) {
+      setCita(richiesta.cita);
+      setModo(m => m === "int" ? m : "msg");
+    }
+    onRichiestaLetta();
+    setTimeout(() => testoRef.current && testoRef.current.focus(), 60);
+  }, [richiesta]);
   useEffect(() => {
     setDove("");
     setSoloNuove(false);
+    caricaPersone();
   }, [opId]);
   useEffect(() => {
     setNuove({});
@@ -2320,16 +2397,129 @@ const Conversazione = ({
   const aggiungi = nuovi => {
     if (nuovi.length) setFiles(p => [...p, ...nuovi]);
   };
-  const puoAllegare = suAnomalia && !interno;
+  const puoAllegare = suAnomalia && !interno && modo !== "passo";
+  // ── «@»: persone da avvisare ──
+  const suggerite = () => {
+    if (!cerca || modo !== "msg") return [];
+    const q = cerca.q.trim().toLowerCase();
+    const tutte = persone || [];
+    if (tutte.some(p => cerca.q.toLowerCase().startsWith(p.nome.toLowerCase()))) return [];
+    return tutte.filter(p => q.split(/\s+/).every(x => p.nome.toLowerCase().includes(x))).slice(0, 6);
+  };
+  const proposte = suggerite();
+  const scrivi = e => {
+    const t = e.target.value;
+    setTesto(t);
+    const m = /(?:^|\s)@([^@\n]{0,40})$/.exec(t.slice(0, e.target.selectionStart));
+    setCerca(m ? {
+      da: e.target.selectionStart - m[1].length - 1,
+      q: m[1],
+      i: 0
+    } : null);
+  };
+  const scegliPersona = p => {
+    const fine = cerca.da + 1 + cerca.q.length;
+    const t = `${testo.slice(0, cerca.da)}@${p.nome} ${testo.slice(fine)}`;
+    caretRef.current = cerca.da + p.nome.length + 2;
+    setTesto(t);
+    setCerca(null);
+    setMenzioni(x => x.some(y => y.id === p.id) ? x : [...x, p]);
+  };
+  const tastoTesto = e => {
+    if (proposte.length) {
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        setCerca({
+          ...cerca,
+          i: (cerca.i + (e.key === "ArrowDown" ? 1 : proposte.length - 1)) % proposte.length
+        });
+        return;
+      }
+      if (e.key === "Enter" && !e.ctrlKey && !e.metaKey || e.key === "Tab") {
+        e.preventDefault();
+        scegliPersona(proposte[cerca.i] || proposte[0]);
+        return;
+      }
+      if (e.key === "Escape") {
+        e.preventDefault();
+        setCerca(null);
+        return;
+      }
+    }
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+      e.preventDefault();
+      invia();
+    }
+  };
+  const tipi = [...(liv === "an" && puoRispondere ? [["risposta", "Risposta"]] : []), ["msg", "Messaggio"], ...(liv === "an" && come ? [["domanda", "Domanda"]] : []), ...(liv === "an" && dati && dati.puo_passo ? [["passo", "Passo fatto"]] : []), ...(dati && dati.note_interne ? [["int", "Nota interna"]] : [])];
+  const salvaAffida = async () => {
+    if (affida.busy) return;
+    if (!affida.persona || !affida.cosa.trim()) {
+      setAffida({
+        ...affida,
+        err: "Indica a chi lo affidi e cosa deve fare."
+      });
+      return;
+    }
+    setAffida({
+      ...affida,
+      busy: true,
+      err: ""
+    });
+    try {
+      await onAffida({
+        cosa: affida.cosa.trim(),
+        persona_id: affida.persona,
+        scadenza: affida.scadenza
+      }, affida.v.tipo === "msg" ? affida.v.id : null);
+      setAffida(null);
+    } catch (e) {
+      setAffida(a => a ? {
+        ...a,
+        busy: false,
+        err: e.message
+      } : a);
+    }
+  };
+  const vaiMessaggio = id => {
+    const el = corpoRef.current && corpoRef.current.querySelector(`[data-voce="m${id}"]`);
+    if (!el) return;
+    el.scrollIntoView({
+      block: "center",
+      behavior: "smooth"
+    });
+    el.classList.add("cv-lampo");
+    setTimeout(() => el.classList.remove("cv-lampo"), 2200);
+  };
   const invia = async () => {
-    if (busy || !testo.trim() && !files.length) return;
+    if (busy || !testo.trim() && (modo !== "msg" || !files.length)) return;
+    if (modo === "domanda" && !chiediA.length) {
+      setErr("Scegli a chi chiedere.");
+      return;
+    }
     setBusy(true);
     setErr("");
     try {
+      if (modo === "risposta" || modo === "domanda" || modo === "passo") {
+        if (modo === "risposta") await onRisposta(testo.trim(), files);else if (modo === "domanda") await onDomanda({
+          come,
+          destinatari: chiediA,
+          messaggio: testo.trim(),
+          scadenza: entro,
+          files
+        });else await onPasso(testo.trim());
+        setTesto("");
+        setFiles([]);
+        setEntro("");
+        setModo("msg");
+        setBusy(false);
+        return;
+      }
       const form = new FormData();
       if (suAnomalia) form.append("anomalia_id", destinazione);else form.append("op_id", opId);
       form.append("testo", testo.trim());
-      if (interno) form.append("interno", "1");
+      if (interno) form.append("interno", "1");else if (menzioni.length) form.append("menzioni", JSON.stringify(menzioni.map(p => p.id)));
+      if (cita && suAnomalia) form.append("cita", cita.k);
       if (puoAllegare) files.forEach(f => form.append("files", f));
       const r = await fetch(`${API.conversazione}/messaggio`, {
         method: "POST",
@@ -2343,7 +2533,11 @@ const Conversazione = ({
       if (!r.ok || !d.success) throw new Error(d.error || `HTTP ${r.status}`);
       setTesto("");
       setFiles([]);
-      if ((d.errors || []).length) setErr("Messaggio inviato, file non salvati: " + d.errors.join("; "));
+      setCita(null);
+      setMenzioni([]);
+      setCerca(null);
+      const fuori = d.avvisi && d.avvisi.non_vedono || [];
+      setErr([(d.errors || []).length ? "Messaggio inviato, file non salvati: " + d.errors.join("; ") : "", fuori.length ? `Messaggio inviato. Non vedono questo OP e non sono stati avvisati: ${fuori.join(", ")}.` : ""].filter(Boolean).join(" "));
       onInviato(d.voce);
     } catch (e) {
       setErr(e.message);
@@ -2364,6 +2558,7 @@ const Conversazione = ({
   const flusso = () => {
     let prec = null;
     let giaNuove = false;
+    const affidati = new Set(voci.filter(v => v.tipo === "compito" && v.messaggio_id).map(v => v.messaggio_id));
     return mostrate.map(v => {
       const k = chiave(v.anomalia_id);
       const testa = liv === "op" && k !== prec && perId[k] ? intestazione(perId[k]) : null;
@@ -2377,7 +2572,18 @@ const Conversazione = ({
         primaNuova: nuova,
         nomiDest: nomiDest,
         onVai: onVai,
-        urlFile: urlFile
+        urlFile: urlFile,
+        onMessaggio: vaiMessaggio,
+        affidato: v.tipo === "msg" && affidati.has(v.id),
+        onFatto: liv === "an" ? onFatto : null,
+        onAffida: liv === "an" && puoAffidare ? x => setAffida({
+          v: x,
+          cosa: x.testo,
+          persona: "",
+          scadenza: "",
+          busy: false,
+          err: ""
+        }) : null
       }));
     });
   };
@@ -2385,6 +2591,7 @@ const Conversazione = ({
     const sue = voci.filter(v => chiave(v.anomalia_id) === chiave(t.anomalia_id));
     const u = sue.filter(v => v.tipo !== "evento").pop();
     const aperta = sue.some(v => v.tipo === "domanda" && v.aperta);
+    const daFare = sue.some(v => v.tipo === "compito" && v.aperto);
     const ult = u || sue[sue.length - 1];
     return /*#__PURE__*/React.createElement("button", {
       type: "button",
@@ -2397,7 +2604,9 @@ const Conversazione = ({
       className: "cv-n"
     }, t.non_letti), aperta && /*#__PURE__*/React.createElement("span", {
       className: "cv-aperta"
-    }, "Domanda aperta"), ult && /*#__PURE__*/React.createElement("time", null, cvQuando(ult.quando))), /*#__PURE__*/React.createElement("span", {
+    }, "Domanda aperta"), daFare && /*#__PURE__*/React.createElement("span", {
+      className: "cv-aperta"
+    }, "Compito aperto"), ult && /*#__PURE__*/React.createElement("time", null, cvQuando(ult.quando))), /*#__PURE__*/React.createElement("span", {
       className: "cv-th__m"
     }, u ? /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("b", null, u.mio ? "Tu" : u.chi, ":"), " ", u.testo || (u.file || []).map(f => f.name).join(", ")) : "Nessun messaggio"), t.anomalia_id && /*#__PURE__*/React.createElement("small", null, t.descrizione || "(nessuna descrizione)", t.chiusa ? " · chiusa" : ""));
   };
@@ -2471,7 +2680,64 @@ const Conversazione = ({
     className: "cv-tl"
   }, flusso()) : /*#__PURE__*/React.createElement("div", {
     className: "ga-empty"
-  }, soloNuove ? "Nessun messaggio nuovo." : "Nessun messaggio: scrivi il primo.")), /*#__PURE__*/React.createElement("div", {
+  }, soloNuove ? "Nessun messaggio nuovo." : "Nessun messaggio: scrivi il primo.")), affida ? /*#__PURE__*/React.createElement("div", {
+    className: "cv-f cv-f--affida"
+  }, /*#__PURE__*/React.createElement("b", null, "Affida come compito"), /*#__PURE__*/React.createElement("label", {
+    className: "ga-field"
+  }, /*#__PURE__*/React.createElement(FieldLabel, null, "Cosa deve fare"), /*#__PURE__*/React.createElement("textarea", {
+    className: "ga-input",
+    rows: 3,
+    maxLength: 4000,
+    autoFocus: true,
+    value: affida.cosa,
+    onChange: e => setAffida({
+      ...affida,
+      cosa: e.target.value
+    })
+  })), /*#__PURE__*/React.createElement("div", {
+    className: "cv-due"
+  }, /*#__PURE__*/React.createElement("label", {
+    className: "ga-field"
+  }, /*#__PURE__*/React.createElement(FieldLabel, null, "A chi"), /*#__PURE__*/React.createElement("select", {
+    className: "ga-input",
+    value: affida.persona,
+    onChange: e => setAffida({
+      ...affida,
+      persona: e.target.value
+    })
+  }, /*#__PURE__*/React.createElement("option", {
+    value: ""
+  }, persone === null ? "Caricamento…" : "— scegli —"), (persone || []).map(p => /*#__PURE__*/React.createElement("option", {
+    key: p.id,
+    value: String(p.id)
+  }, p.nome)))), /*#__PURE__*/React.createElement("label", {
+    className: "ga-field"
+  }, /*#__PURE__*/React.createElement(FieldLabel, null, "Entro il"), /*#__PURE__*/React.createElement("input", {
+    type: "date",
+    className: "ga-input",
+    value: affida.scadenza,
+    onChange: e => setAffida({
+      ...affida,
+      scadenza: e.target.value
+    })
+  }))), affida.err && /*#__PURE__*/React.createElement("div", {
+    className: "ga-note ga-note--warn",
+    role: "alert"
+  }, affida.err), /*#__PURE__*/React.createElement("div", {
+    className: "cv-acts"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "ga-hint cv-acts__t"
+  }, "L'anomalia passa in carico a chi scegli, con notifica e mail."), /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    className: "ga-btn ga-btn--ghost-dark ga-btn--xs",
+    disabled: affida.busy,
+    onClick: () => setAffida(null)
+  }, "Annulla"), /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    className: "ga-btn ga-btn--accent ga-btn--xs",
+    disabled: affida.busy,
+    onClick: salvaAffida
+  }, affida.busy ? "Salvataggio…" : "Affida"))) : /*#__PURE__*/React.createElement("div", {
     className: `cv-f${interno ? " is-int" : ""}`,
     onDragOver: e => {
       if (puoAllegare) e.preventDefault();
@@ -2489,42 +2755,71 @@ const Conversazione = ({
     onChange: e => {
       setDove(e.target.value);
       setFiles([]);
+      setCita(null);
     }
   }, threads.map(t => /*#__PURE__*/React.createElement("option", {
     key: chiave(t.anomalia_id),
     value: chiave(t.anomalia_id)
-  }, t.anomalia_id ? `${t.codice}${t.descrizione ? ` · ${t.descrizione.slice(0, 50)}` : ""}` : "Generale OP")))), dati && dati.note_interne && /*#__PURE__*/React.createElement("div", {
-    className: "ga-seg-ctl",
+  }, t.anomalia_id ? `${t.codice}${t.descrizione ? ` · ${t.descrizione.slice(0, 50)}` : ""}` : "Generale OP")))), tipi.length > 1 && /*#__PURE__*/React.createElement("div", {
+    className: "ga-chips",
     role: "group",
-    "aria-label": "Chi lo legge"
-  }, /*#__PURE__*/React.createElement("button", {
+    "aria-label": "Cosa scrivi"
+  }, tipi.map(([k, l]) => /*#__PURE__*/React.createElement("button", {
+    key: k,
     type: "button",
-    className: interno ? "" : "is-on",
-    "aria-pressed": !interno,
-    onClick: () => setInterno(false)
-  }, "Messaggio"), /*#__PURE__*/React.createElement("button", {
-    type: "button",
-    className: interno ? "is-on" : "",
-    "aria-pressed": interno,
+    className: `ga-chip${modo === k ? " is-on" : ""}`,
+    "aria-pressed": modo === k,
     onClick: () => {
-      setInterno(true);
-      setFiles([]);
+      setModo(k);
+      setErr("");
+      if (k === "int" || k === "passo") setFiles([]);
+      if (k === "domanda" && !chiediA.some(x => x !== come)) setChiediA([come === "cc" ? "qualita" : "cc"]);
     }
-  }, "Nota interna")), /*#__PURE__*/React.createElement("textarea", {
+  }, l))), modo === "domanda" && /*#__PURE__*/React.createElement("div", {
+    className: "cv-dom-f"
+  }, /*#__PURE__*/React.createElement("span", null, "A"), destinatari.map(x => /*#__PURE__*/React.createElement("button", {
+    key: x,
+    type: "button",
+    className: `ga-chip${chiediA.includes(x) ? " is-on" : ""}`,
+    "aria-pressed": chiediA.includes(x),
+    onClick: () => setChiediA(p => p.includes(x) ? p.filter(y => y !== x) : [...p, x])
+  }, nomiDest[x])), /*#__PURE__*/React.createElement("label", null, "entro il ", /*#__PURE__*/React.createElement("input", {
+    type: "date",
+    className: "ga-input ga-input--data",
+    value: entro,
+    title: "Passata la data parte un sollecito al giorno; senza data, dopo 3 giorni",
+    onChange: e => setEntro(e.target.value)
+  }))), cita && suAnomalia && (modo === "msg" || interno) && /*#__PURE__*/React.createElement(CvCita, {
+    c: cita,
+    onTogli: () => setCita(null)
+  }), /*#__PURE__*/React.createElement("div", {
+    className: "cv-scrivi"
+  }, proposte.length > 0 && /*#__PURE__*/React.createElement("div", {
+    className: "cv-persone",
+    role: "listbox",
+    "aria-label": "Persone da avvisare"
+  }, proposte.map((p, i) => /*#__PURE__*/React.createElement("button", {
+    key: p.id,
+    type: "button",
+    role: "option",
+    "aria-selected": i === cerca.i,
+    className: i === cerca.i ? "is-on" : "",
+    onMouseDown: e => {
+      e.preventDefault();
+      scegliPersona(p);
+    }
+  }, p.nome))), /*#__PURE__*/React.createElement("textarea", {
+    ref: testoRef,
     className: "ga-input",
     rows: 3,
-    maxLength: 4000,
+    maxLength: modo === "passo" ? 2000 : 4000,
     value: testo,
     disabled: busy || !dati,
     "aria-label": "Messaggio",
-    placeholder: interno ? "Nota che legge solo la qualità…" : suAnomalia ? `Scrivi su ${codiceAnomalia(destinazione)}…` : "Messaggio generale sull'OP…",
-    onChange: e => setTesto(e.target.value),
-    onKeyDown: e => {
-      if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
-        e.preventDefault();
-        invia();
-      }
-    },
+    placeholder: interno ? "Nota che legge solo la qualità…" : modo === "risposta" ? "Rispondi alla domanda…" : modo === "domanda" ? "Cosa ti serve sapere?" : modo === "passo" ? "Cosa è stato fatto (es. telefonato al cliente)…" : `${suAnomalia ? `Scrivi su ${codiceAnomalia(destinazione)}` : "Messaggio generale sull'OP"}… @ per avvisare una persona`,
+    onChange: scrivi,
+    onBlur: () => setCerca(null),
+    onKeyDown: tastoTesto,
     onPaste: e => {
       const f = fileDaAppunti(e);
       if (f.length && puoAllegare) {
@@ -2532,7 +2827,7 @@ const Conversazione = ({
         aggiungi(f);
       }
     }
-  }), files.length > 0 && /*#__PURE__*/React.createElement("div", {
+  })), files.length > 0 && /*#__PURE__*/React.createElement("div", {
     className: "cv-scelti"
   }, files.map((f, i) => /*#__PURE__*/React.createElement("span", {
     key: i
@@ -2559,23 +2854,15 @@ const Conversazione = ({
     type: "button",
     className: "ga-btn ga-btn--ghost-dark ga-btn--xs",
     onClick: () => fileRef.current && fileRef.current.click()
-  }, "Allega"), liv === "an" && puoRispondere && /*#__PURE__*/React.createElement("button", {
-    type: "button",
-    className: "ga-btn ga-btn--outline ga-btn--xs",
-    onClick: onRispondi
-  }, "Rispondi alla domanda"), liv === "an" && puoChiedere && !puoRispondere && /*#__PURE__*/React.createElement("button", {
-    type: "button",
-    className: "ga-btn ga-btn--ghost-dark ga-btn--xs",
-    onClick: onChiedi
-  }, "Fai una domanda"), interno && /*#__PURE__*/React.createElement("span", {
-    className: "ga-hint"
-  }, "La vede solo la qualit\xE0"), /*#__PURE__*/React.createElement("button", {
+  }, "Allega"), /*#__PURE__*/React.createElement("span", {
+    className: "ga-hint cv-acts__t"
+  }, interno ? "La vede solo la qualità, senza avvisi" : modo === "domanda" ? "Parte una mail: l'anomalia passa a chi deve rispondere" : modo === "risposta" ? "L'anomalia torna a chi ha chiesto" : ""), /*#__PURE__*/React.createElement("button", {
     type: "button",
     className: "ga-btn ga-btn--accent ga-btn--xs cv-destra",
     title: "Ctrl+Invio",
-    disabled: busy || !dati || !testo.trim() && !files.length,
+    disabled: busy || !dati || !testo.trim() && (modo !== "msg" || !files.length),
     onClick: invia
-  }, busy ? "Invio…" : interno ? "Salva nota" : "Invia"))));
+  }, busy ? "Invio…" : interno ? "Salva nota" : modo === "risposta" ? "Invia risposta" : modo === "domanda" ? "Invia domanda" : modo === "passo" ? "Registra" : "Invia"))));
 };
 function GestioneAnomalie() {
   // ── Dati ──
@@ -2719,7 +3006,6 @@ function GestioneAnomalie() {
   const [passaA, setPassaA] = useState("");
   const [passaToccato, setPassaToccato] = useState(false);
   const [personePassa, setPersonePassa] = useState(null);
-  const [rispAperta, setRispAperta] = useState(false);
   const [versioneEsiti, setVersioneEsiti] = useState(0);
   // «In carico a me»: di serie solo le anomalie che toccano a chi guarda.
   const [mostraTutte, setMostraTutte] = useState(false);
@@ -2748,17 +3034,14 @@ function GestioneAnomalie() {
     terzista: ""
   });
   const [qBusy, setQBusy] = useState(false);
-  const [infoModal, setInfoModal] = useState(null); // null | { cc, controllore, messaggio, busy, err }
   const [incModal, setIncModal] = useState(null); // null | { ruolo, persona, nota, persone, busy, err }
   // «Cambia capocommessa»: di serie tutto l'OP, oppure solo le anomalie scelte.
   const [capoModal, setCapoModal] = useState(null); // null | { ambito, scelte, persona, nota, persone, busy, err }
-  const [rispInfo, setRispInfo] = useState("");
   // «Registra risposta» del cliente/terzista: null | { chi, testo, esito, come: "chiudi"|"compito", cosa, persona, scadenza, busy, err }
   const [rispModal, setRispModal] = useState(null);
   // Compito: null | { tipo: "fatto"|"nuovo", id, cosa, nota, persona, scadenza, busy, err }
   const [compModal, setCompModal] = useState(null);
   const [personeCompito, setPersoneCompito] = useState(null);
-  const [rispFiles, setRispFiles] = useState([]); // allegati della risposta a una richiesta di informazioni
   // «Applica la stessa decisione anche a…»: perimetro (solo questa, stesso blocco,
   // tutte le aperte dell'OP, scelte a mano), già decise escluse di serie, riepilogo
   // in un popup prima di salvare.
@@ -3072,8 +3355,6 @@ function GestioneAnomalie() {
       cliente: "",
       terzista: ""
     });
-    setRispInfo("");
-    setInfoModal(null);
   }, [sn.item_id, sn.numero_rdc, sn.avanzamento_qualita, sn.note_qualita, sn.segnalato_cliente, sn.segnalato_terzista]);
   const posizione = ordineVisibile.findIndex(a => a.item_id === sn.item_id);
   const isSelectedClosed = Boolean(sn.chiudere);
@@ -3167,7 +3448,6 @@ function GestioneAnomalie() {
     setChiudiManuale(false);
     setPassaA(baseline.passaA);
     setPassaToccato(false);
-    setRispAperta(false);
     resetAmbito();
     setEditDesc(false);
   }, [sn.item_id]);
@@ -3856,6 +4136,7 @@ function GestioneAnomalie() {
   const [chat, setChat] = useState(null); // payload dell'OP aperto
   const [chatErrore, setChatErrore] = useState("");
   const [chatLivello, setChatLivello] = useState("an");
+  const [chatRichiesta, setChatRichiesta] = useState(null); // { modo, a } | { cita }: cosa preparare nel riquadro
   const [chatVista, setChatVistaState] = useState(() => leggiPref(PREF_CHAT_VISTA, "elenco") === "chat" ? "chat" : "elenco");
   const setChatVista = v => {
     setChatVistaState(v);
@@ -4047,58 +4328,42 @@ function GestioneAnomalie() {
     }
     setQBusy(false);
   };
-  const inviaRichiestaInfo = async () => {
-    if (!infoModal || infoModal.busy) return;
-    const destinatari = [infoModal.cc && "cc", infoModal.controllore && "controllore", infoModal.qualita && "qualita"].filter(Boolean);
-    if (!destinatari.length) {
-      setInfoModal({
-        ...infoModal,
-        err: "Scegli a chi chiedere."
-      });
-      return;
-    }
-    if (!infoModal.messaggio.trim()) {
-      setInfoModal({
-        ...infoModal,
-        err: "Scrivi cosa ti serve sapere."
-      });
-      return;
-    }
-    setInfoModal({
-      ...infoModal,
-      busy: true,
-      err: ""
+  // Domanda, risposta e passo si scrivono nella conversazione (le chiamate restano quelle di sempre).
+  const chatDomanda = async ({
+    come,
+    destinatari,
+    messaggio,
+    scadenza,
+    files
+  }) => {
+    const d = await postJson(API.qualita_richiedi_info, {
+      local_id: sn.local_id,
+      destinatari,
+      messaggio,
+      come,
+      scadenza: scadenza || ""
+    }, "Richiesta informazioni");
+    const errAll = await caricaAllegatiPasso(files);
+    aggiornaSn({
+      richieste_info: d.richieste || [],
+      in_carico_a_me: false,
+      ...(d.avanzamento_qualita ? {
+        avanzamento_qualita: d.avanzamento_qualita
+      } : {})
     });
-    try {
-      const d = await postJson(API.qualita_richiedi_info, {
-        local_id: sn.local_id,
-        destinatari,
-        messaggio: infoModal.messaggio.trim(),
-        come: infoModal.come,
-        scadenza: infoModal.scadenza || ""
-      }, "Richiesta informazioni");
-      const errAll = await caricaAllegatiPasso(infoModal.files);
-      aggiornaSn({
-        richieste_info: d.richieste || [],
-        in_carico_a_me: false,
-        ...(d.avanzamento_qualita ? {
-          avanzamento_qualita: d.avanzamento_qualita
-        } : {})
-      });
-      setInfoModal(null);
-      const inv = d.invio || {};
-      flash({
-        ok: !errAll,
-        text: `Richiesta inviata${inv.inviate ? ` · ${inv.inviate} mail` : ""}${(inv.senza_email || []).length ? ` · senza email: ${inv.senza_email.join(", ")}` : ""}${esitoAllegati(infoModal.files, errAll)}`
-      }, errAll ? 9000 : 6000);
-      loadOrdini();
-    } catch (e) {
-      setInfoModal(m => m ? {
-        ...m,
-        busy: false,
-        err: e.message
-      } : m);
-    }
+    const inv = d.invio || {};
+    flash({
+      ok: !errAll,
+      text: `Domanda inviata${inv.inviate ? ` · ${inv.inviate} mail` : ""}${(inv.senza_email || []).length ? ` · senza email: ${inv.senza_email.join(", ")}` : ""}${esitoAllegati(files, errAll)}`
+    }, errAll ? 9000 : 6000);
+    loadOrdini();
+  };
+  const chatPasso = async testo => {
+    await postJson(`${API.registro}/passo`, {
+      local_id: sn.local_id,
+      testo
+    }, "Passo");
+    caricaChat();
   };
   const caricaPersone = async ruolo => {
     try {
@@ -4266,59 +4531,42 @@ function GestioneAnomalie() {
       } : m);
     }
   };
-  const rispondiRichiesta = async (testoDato, silenzioso = false) => {
-    const testo = (typeof testoDato === "string" ? testoDato : rispInfo).trim();
-    if (!testo || !sn.local_id) return false;
-    try {
-      const d = await postJson(API.qualita_rispondi_info, {
-        local_id: sn.local_id,
-        testo
-      }, "Risposta alla richiesta");
-      aggiornaSn({
-        richieste_info: d.richieste || [],
-        ruoli_risposta: [],
-        in_carico_a_me: false,
-        ...(sn.avanzamento_qualita === AVANZAMENTO_CHIARIMENTI && !(d.richieste || []).some(r => r.aperta) ? {
-          avanzamento_qualita: "In attesa"
-        } : {})
-      });
-      const errAll = await caricaAllegatiPasso(rispFiles);
-      const nAll = rispFiles;
-      setRispInfo("");
-      setRispAperta(false);
-      setRispFiles([]);
-      if (!silenzioso) {
-        flash({
-          ok: !errAll,
-          text: "Risposta inviata · l'anomalia torna a chi ha chiesto" + esitoAllegati(nAll, errAll)
-        }, errAll ? 9000 : 5000);
-        loadOrdini();
-      }
-      return true;
-    } catch (e) {
-      flash({
-        ok: false,
-        text: "Errore nella risposta alla qualità: " + e.message
-      }, 7000);
-      return false;
-    }
-  };
-  // Finestra «Chiedi informazioni»: chi guarda chiede con il suo ruolo (qualità,
-  // capocommessa, controllore) agli altri due.
-  const apriRichiesta = () => {
-    const come = (sn.ruoli_richiesta || [])[0] || "qualita";
-    setInfoModal({
-      come,
-      cc: come === "qualita",
-      controllore: false,
-      qualita: come !== "qualita",
-      messaggio: "",
-      scadenza: "",
-      files: [],
-      busy: false,
-      err: ""
+  const chatRisposta = async (testo, files) => {
+    const d = await postJson(API.qualita_rispondi_info, {
+      local_id: sn.local_id,
+      testo
+    }, "Risposta alla richiesta");
+    aggiornaSn({
+      richieste_info: d.richieste || [],
+      ruoli_risposta: [],
+      in_carico_a_me: false,
+      ...(sn.avanzamento_qualita === AVANZAMENTO_CHIARIMENTI && !(d.richieste || []).some(r => r.aperta) ? {
+        avanzamento_qualita: "In attesa"
+      } : {})
     });
+    const errAll = await caricaAllegatiPasso(files);
+    flash({
+      ok: !errAll,
+      text: "Risposta inviata · l'anomalia torna a chi ha chiesto" + esitoAllegati(files, errAll)
+    }, errAll ? 9000 : 5000);
+    loadOrdini();
   };
+  // Dal dettaglio alla conversazione: la apre sull'anomalia e prepara il riquadro in fondo.
+  const apriChat = richiesta => {
+    if (isMobile) setMobilePanel("chat");else if (colChiuse.chat) toggleColonna("chat");
+    setChatLivello("an");
+    setChatRichiesta(richiesta ? {
+      ...richiesta
+    } : null);
+  };
+  const parlane = cita => /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    className: "ga-link ga-parlane",
+    title: "Scrivine nella conversazione",
+    onClick: () => apriChat({
+      cita
+    })
+  }, "Parlane");
   const rispostaVista = async () => {
     try {
       const d = await postJson(API.qualita_risposta_vista, {
@@ -4335,87 +4583,56 @@ function GestioneAnomalie() {
       }, 7000);
     }
   };
-  // Riquadro unico delle richieste di informazioni (nei due sensi), in cima al blocco
-  // del capocommessa: la risposta per chi ne ha una aperta, «Ho letto» per chi ha chiesto.
+  // Domande e risposte stanno nella conversazione: qui resta la riga di quello che aspetta.
   const renderRichieste = () => {
     const mie = raggruppaRichieste(sn.richieste_info || []);
     const puoChiedere = !sn.chiudere && (sn.ruoli_richiesta || []).length > 0;
-    if (!mie.length && !puoChiedere) return null;
-    if (!mie.length) {
+    const perMe = mie.find(r => r.aperta && (sn.ruoli_risposta || []).some(ruolo => r.destinatari.includes(ruolo) && ruolo !== r.mittente_ruolo));
+    const aperta = perMe || mie.find(r => r.aperta);
+    const daVedere = !perMe && mie.find(r => r.da_vedere && (sn.ruoli_richiesta || []).includes(r.mittente_ruolo));
+    if (daVedere) {
       return /*#__PURE__*/React.createElement("div", {
-        className: "ga-chiedi"
-      }, /*#__PURE__*/React.createElement("button", {
+        className: "ga-domanda is-mia"
+      }, /*#__PURE__*/React.createElement("b", null, "Risposta di ", daVedere.risposta_da), /*#__PURE__*/React.createElement("span", {
+        className: "ga-domanda__t"
+      }, daVedere.risposta), /*#__PURE__*/React.createElement("button", {
         type: "button",
         className: "ga-link",
-        onClick: apriRichiesta
-      }, "Chiedi informazioni\u2026"), /*#__PURE__*/React.createElement("span", {
-        className: "ga-hint"
-      }, "alla qualit\xE0, al capocommessa o al controllore: l'anomalia passa a chi deve rispondere"));
+        onClick: () => apriChat(null)
+      }, "Leggi"), /*#__PURE__*/React.createElement("button", {
+        type: "button",
+        className: "ga-btn ga-btn--accent ga-btn--xs",
+        onClick: rispostaVista
+      }, "Ho letto"));
     }
-    const perMe = r => r.aperta && (sn.ruoli_risposta || []).some(ruolo => r.destinatari.includes(ruolo) && ruolo !== r.mittente_ruolo);
-    const puoRispondere = mie.some(perMe);
-    const daVedere = mie.some(r => r.da_vedere && (sn.ruoli_richiesta || []).includes(r.mittente_ruolo));
-    const aperta = mie.some(r => r.aperta);
-    const chiChiede = mie.find(perMe);
-    const nomeChiChiede = chiChiede && (chiChiede.mittente_ruolo === "cc" ? "Il capocommessa" : chiChiede.mittente_ruolo === "controllore" ? "Il controllore" : "La qualità");
-    return /*#__PURE__*/React.createElement("div", {
-      className: `ga-richieste ga-richieste--riga${puoRispondere || daVedere ? " is-aperta" : ""}`
-    }, /*#__PURE__*/React.createElement("div", {
-      className: "ga-richieste__corpo"
-    }, /*#__PURE__*/React.createElement("div", {
-      className: "ga-richieste__t"
-    }, puoRispondere ? `${nomeChiChiede} ti chiede` : daVedere ? "Hai ricevuto risposta: decidi" : aperta ? "Richieste di informazioni in attesa" : "Richieste di informazioni"), mie.map(r => /*#__PURE__*/React.createElement("div", {
-      key: r.ids.join("-"),
-      className: "ga-richiesta"
-    }, /*#__PURE__*/React.createElement("div", {
-      className: "ga-richiesta__msg"
-    }, r.messaggio), /*#__PURE__*/React.createElement("div", {
-      className: "ga-hint"
-    }, r.da, " (", NOMI_DESTINATARI[r.mittente_ruolo] || "qualità", ") \xB7 ", r.il, " \xB7 a ", r.destinatari.map(d => NOMI_DESTINATARI[d] || d).join(" e "), r.aperta && r.scadenza ? /*#__PURE__*/React.createElement(React.Fragment, null, " \xB7 ", /*#__PURE__*/React.createElement("span", {
-      className: r.in_ritardo ? "ga-ritardo" : ""
-    }, "entro il ", r.scadenza, r.in_ritardo ? " · in ritardo" : "")) : null, r.aperta && r.solleciti ? ` · ${r.solleciti} sollecit${r.solleciti === 1 ? "o" : "i"}` : ""), !r.aperta && /*#__PURE__*/React.createElement("div", {
-      className: "ga-richiesta__risp"
-    }, /*#__PURE__*/React.createElement("span", {
-      className: "ga-hint"
-    }, "Risposta di ", r.risposta_da, " \xB7 ", r.risposta_il), /*#__PURE__*/React.createElement("div", null, r.risposta))))), /*#__PURE__*/React.createElement("div", {
-      className: "ga-richieste__btn"
-    }, puoRispondere && !rispAperta && /*#__PURE__*/React.createElement("button", {
-      type: "button",
-      className: "ga-btn ga-btn--accent ga-btn--xs",
-      onClick: () => setRispAperta(true)
-    }, "Rispondi"), daVedere && /*#__PURE__*/React.createElement("button", {
-      type: "button",
-      className: "ga-btn ga-btn--accent ga-btn--xs",
-      onClick: rispostaVista
-    }, "Ho letto"), puoChiedere && /*#__PURE__*/React.createElement("button", {
-      type: "button",
-      className: "ga-btn ga-btn--ghost-dark ga-btn--xs",
-      onClick: apriRichiesta
-    }, "Chiedi\u2026")), puoRispondere && rispAperta && /*#__PURE__*/React.createElement("div", {
-      className: "ga-richiesta__form ga-richieste__pieno"
-    }, /*#__PURE__*/React.createElement("textarea", {
-      className: "ga-input",
-      rows: 2,
-      autoFocus: true,
-      value: rispInfo,
-      onChange: e => setRispInfo(e.target.value),
-      placeholder: "Scrivi le informazioni richieste\u2026"
-    }), campoAllegati(rispFiles, setRispFiles), /*#__PURE__*/React.createElement("div", {
-      className: "ga-richiesta__azioni"
+    if (aperta) {
+      return /*#__PURE__*/React.createElement("div", {
+        className: `ga-domanda${perMe ? " is-mia" : ""}`
+      }, /*#__PURE__*/React.createElement("b", null, "Domanda aperta ", perMe ? "a te" : aperta.destinatari.map(d => `${d === "qualita" ? "alla" : "al"} ${NOMI_DESTINATARI[d] || d}`).join(" e ")), aperta.scadenza && /*#__PURE__*/React.createElement("span", {
+        className: aperta.in_ritardo ? "ga-ritardo" : "ga-hint"
+      }, "entro il ", aperta.scadenza, aperta.in_ritardo ? " · in ritardo" : ""), /*#__PURE__*/React.createElement("span", {
+        className: "ga-domanda__t"
+      }, aperta.messaggio), perMe ? /*#__PURE__*/React.createElement("button", {
+        type: "button",
+        className: "ga-btn ga-btn--accent ga-btn--xs",
+        onClick: () => apriChat({
+          modo: "risposta"
+        })
+      }, "Rispondi") : /*#__PURE__*/React.createElement("button", {
+        type: "button",
+        className: "ga-link",
+        onClick: () => apriChat(null)
+      }, "Vedi"));
+    }
+    return puoChiedere ? /*#__PURE__*/React.createElement("div", {
+      className: "ga-chiedi"
     }, /*#__PURE__*/React.createElement("button", {
       type: "button",
-      className: "ga-btn ga-btn--ghost-dark ga-btn--xs",
-      onClick: () => {
-        setRispAperta(false);
-        setRispInfo("");
-        setRispFiles([]);
-      }
-    }, "Annulla"), /*#__PURE__*/React.createElement("button", {
-      type: "button",
-      className: "ga-btn ga-btn--accent ga-btn--xs",
-      disabled: !rispInfo.trim(),
-      onClick: rispondiRichiesta
-    }, "Invia risposta"))));
+      className: "ga-link",
+      onClick: () => apriChat({
+        modo: "domanda"
+      })
+    }, "Chiedi informazioni\u2026")) : null;
   };
 
   // ── Giro della risposta di cliente / terzista: attesa, risposta, compiti ──
@@ -4528,6 +4745,23 @@ function GestioneAnomalie() {
         err: e.message
       } : x);
     }
+  };
+  const chatAffida = async (compito, messaggioId) => {
+    const d = await postJson(API.compito, {
+      local_id: sn.local_id,
+      compito,
+      origine: "messaggio",
+      messaggio_id: messaggioId || ""
+    }, "Compito affidato");
+    applicaGiro(d, {
+      in_carico_a_me: false
+    });
+    const inv = d.invio || {};
+    flash({
+      ok: true,
+      text: `Compito affidato${inv.mail ? " · mail inviata" : inv.email === "" ? " · nessuna email in anagrafica" : ""}`
+    }, 6000);
+    loadOrdini();
   };
   const salvaCompito = async () => {
     const m = compModal;
@@ -5277,6 +5511,14 @@ function GestioneAnomalie() {
 
   // Riga compatta dell'elenco OP: numero, P/N e contatori; il resto è nella scheda
   // dell'OP in cima alla colonna Anomalie.
+  // Messaggi non letti: per l'OP aperto vale il conteggio della conversazione, già aggiornato.
+  const badgeMsg = o => {
+    const n = chat && opKey(o) === opKey(op) ? chat.non_letti : Number(o.messaggi_non_letti || 0);
+    return n > 0 ? /*#__PURE__*/React.createElement("span", {
+      className: "cv-n",
+      title: n === 1 ? "1 messaggio non letto" : `${n} messaggi non letti`
+    }, Ico.chat, n) : null;
+  };
   const renderOpRiga = o => {
     const sel = opKey(o) === opKey(op);
     const tot = Number(o.anomalie_count || 0);
@@ -5295,7 +5537,7 @@ function GestioneAnomalie() {
       className: "ga-pill ga-pill--ben"
     }, "Benestare")), /*#__PURE__*/React.createElement("span", {
       className: "ga-opr__cnt"
-    }, daDec > 0 && /*#__PURE__*/React.createElement("span", {
+    }, badgeMsg(o), daDec > 0 && /*#__PURE__*/React.createElement("span", {
       className: "ga-cnt ga-cnt--dec",
       title: "Da decidere"
     }, daDec), inCorso > 0 && /*#__PURE__*/React.createElement("span", {
@@ -5543,7 +5785,7 @@ function GestioneAnomalie() {
           onClick: () => selectOp(o)
         }, /*#__PURE__*/React.createElement("span", {
           className: "ga-coda__id"
-        }, o.id), /*#__PURE__*/React.createElement("span", {
+        }, o.id, " ", badgeMsg(o)), /*#__PURE__*/React.createElement("span", {
           className: "ga-coda__sub"
         }, o.pn && o.pn !== "—" ? o.pn : "—", " \xB7 ", n ? `${n} tu${n === 1 ? "a" : "e"}` : "niente per te"), /*#__PURE__*/React.createElement("span", {
           className: `ga-coda__eta${g >= 3 ? " is-hot" : ""}`
@@ -5656,7 +5898,7 @@ function GestioneAnomalie() {
           title: "Apri l'OP"
         }, /*#__PURE__*/React.createElement("td", {
           className: "ga-tab__op"
-        }, /*#__PURE__*/React.createElement("b", null, o.id)), /*#__PURE__*/React.createElement("td", {
+        }, /*#__PURE__*/React.createElement("b", null, o.id), " ", badgeMsg(o)), /*#__PURE__*/React.createElement("td", {
           className: "ga-tab__pn"
         }, o.pn), /*#__PURE__*/React.createElement("td", {
           "data-l": "Capocommessa"
@@ -5745,17 +5987,27 @@ function GestioneAnomalie() {
       onChiudi: isMobile ? null : () => toggleColonna("chat"),
       onInviato: chatInviato,
       onLetto: chatLetto,
-      onChiedi: apriRichiesta,
       nomiDest: NOMI_DESTINATARI,
-      onRispondi: () => {
-        setRispAperta(true);
-        chatVai({
-          anomalia_id: sn.local_id,
-          sez: "cc"
-        });
-      },
-      puoChiedere: !sn.chiudere && (sn.ruoli_richiesta || []).length > 0,
-      puoRispondere: perMe
+      ruoliRichiesta: sn.chiudere ? [] : sn.ruoli_richiesta || [],
+      puoRispondere: perMe,
+      puoAffidare: !!sn.puo_gestire_risposta && !sn.chiudere,
+      persone: personeCompito,
+      caricaPersone: caricaPersoneCompito,
+      onDomanda: chatDomanda,
+      onRisposta: chatRisposta,
+      onPasso: chatPasso,
+      onAffida: chatAffida,
+      onFatto: v => setCompModal({
+        tipo: "fatto",
+        id: v.id_compito,
+        cosa: v.testo,
+        nota: "",
+        files: [],
+        busy: false,
+        err: ""
+      }),
+      richiesta: chatRichiesta,
+      onRichiestaLetta: () => setChatRichiesta(null)
     });
   };
   // Colonna chiusa: una striscia verticale con il titolo, un clic la riapre.
@@ -6192,7 +6444,11 @@ function GestioneAnomalie() {
       busy: false,
       err: ""
     })
-  }, "Elimina")), editDesc ? /*#__PURE__*/React.createElement("textarea", {
+  }, "Elimina"), parlane({
+    k: "sezione:ctrl",
+    tipo: "sezione",
+    testo: "Segnalazione"
+  })), editDesc ? /*#__PURE__*/React.createElement("textarea", {
     className: "ga-input",
     rows: 4,
     value: desc,
@@ -6232,7 +6488,11 @@ function GestioneAnomalie() {
     "data-quota-pannello": sn.quote_cmm[ri],
     "data-titolo": "Analisi della quota",
     title: "Andamento, Cpk e storia della quota sugli ultimi pezzi del programma"
-  }, "Analisi quota"), !(sn.quote_cmm || [])[ri] && sn.quadro_cmm && /*#__PURE__*/React.createElement("span", {
+  }, "Analisi quota"), (sn.quote_cmm || [])[ri] && parlane({
+    k: `quota:${ri}`,
+    tipo: "quota",
+    testo: r
+  }), !(sn.quote_cmm || [])[ri] && sn.quadro_cmm && /*#__PURE__*/React.createElement("span", {
     className: "ga-hint ga-ctrl__nolink",
     title: "\xABAnalisi quota\xBB compare se la misura \xE8 stata presa dal report CMM (\xABApri segnalazione con N quote\xBB o \xAB+ Aggiungi\xBB dalle quote del pezzo) o se porta il nome della caratteristica (\xABcar. nome\xBB). Per collegarla: \xABQuote del pezzo\xBB qui sotto."
   }, "non collegata al report CMM \u24D8"))), sn.tipo_difetto && /*#__PURE__*/React.createElement("div", {
@@ -6320,7 +6580,11 @@ function GestioneAnomalie() {
   }, /*#__PURE__*/React.createElement(TitoloSezione, {
     chiusa: sezChiusa("cc"),
     onToggle: () => toggleSez("cc")
-  }, "Capocommessa")), /*#__PURE__*/React.createElement(PercorsoAnomalia, {
+  }, "Capocommessa"), parlane({
+    k: "sezione:cc",
+    tipo: "sezione",
+    testo: "Capocommessa"
+  })), /*#__PURE__*/React.createElement(PercorsoAnomalia, {
     passi: esitiInfo && esitiInfo.local_id === sn.local_id ? esitiInfo.percorso : null
   }), renderRichieste(), renderGiro(), /*#__PURE__*/React.createElement("div", {
     className: "ga-flags"
@@ -6601,7 +6865,11 @@ function GestioneAnomalie() {
       className: "ga-pill ga-pill--muted"
     }, sn.avanzamento_qualita), sn.qualita_da && /*#__PURE__*/React.createElement("span", {
       className: "ga-hint"
-    }, sn.qualita_da, sn.qualita_il ? ` · ${sn.qualita_il}` : "")), !puo && !sn.avanzamento_qualita && !sn.note_qualita && !sn.numero_rdc && !attQualita.length && !(sn.richieste_info || []).length ? /*#__PURE__*/React.createElement("div", {
+    }, sn.qualita_da, sn.qualita_il ? ` · ${sn.qualita_il}` : ""), parlane({
+      k: "sezione:qualita",
+      tipo: "sezione",
+      testo: "Decisione qualità"
+    })), !puo && !sn.avanzamento_qualita && !sn.note_qualita && !sn.numero_rdc && !attQualita.length && !(sn.richieste_info || []).length ? /*#__PURE__*/React.createElement("div", {
       className: "ga-hint"
     }, sn.chiudere ? "Nessuna decisione qualità." : "La decide la qualità (Configurazione → «Qualità»).") : /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
       className: "ga-grid2"
@@ -6691,22 +6959,7 @@ function GestioneAnomalie() {
       onClick: () => fileInputQRef.current && fileInputQRef.current.click()
     }, "sfoglia"), " o clicca e premi Ctrl+V"))), attQualita.length === 0 ? /*#__PURE__*/React.createElement("div", {
       className: "ga-hint"
-    }, "Nessun allegato della qualit\xE0.") : renderAttGrid(attQualita)), (sn.richieste_info || []).length > 0 && /*#__PURE__*/React.createElement("div", {
-      className: "ga-richieste"
-    }, /*#__PURE__*/React.createElement("div", {
-      className: "ga-richieste__t"
-    }, "Informazioni chieste"), sn.richieste_info.map(r => /*#__PURE__*/React.createElement("div", {
-      key: r.id,
-      className: "ga-richiesta"
-    }, /*#__PURE__*/React.createElement("div", {
-      className: "ga-hint"
-    }, r.il, " \xB7 a ", (r.destinatari || []).map(x => NOMI_DESTINATARI[x] || x).join(" e "), r.aperta ? r.scadenza ? ` · entro il ${r.scadenza}${r.in_ritardo ? " · in ritardo" : ""}` : " · in attesa" : ""), /*#__PURE__*/React.createElement("div", {
-      className: "ga-richiesta__msg"
-    }, r.messaggio), !r.aperta && /*#__PURE__*/React.createElement("div", {
-      className: "ga-richiesta__risp"
-    }, /*#__PURE__*/React.createElement("span", {
-      className: "ga-hint"
-    }, r.risposta_da, " \xB7 ", r.risposta_il), /*#__PURE__*/React.createElement("div", null, r.risposta))))), puo && /*#__PURE__*/React.createElement(React.Fragment, null, chiudeQ && /*#__PURE__*/React.createElement("div", {
+    }, "Nessun allegato della qualit\xE0.") : renderAttGrid(attQualita)), puo && /*#__PURE__*/React.createElement(React.Fragment, null, chiudeQ && /*#__PURE__*/React.createElement("div", {
       className: "ga-note ga-note--ok"
     }, "Al salvataggio l'anomalia si chiude."), /*#__PURE__*/React.createElement("div", {
       className: "ga-qualita__acts"
@@ -6714,16 +6967,9 @@ function GestioneAnomalie() {
       type: "button",
       className: "ga-btn ga-btn--ghost-dark",
       disabled: qBusy,
-      onClick: () => setInfoModal({
-        come: "qualita",
-        cc: true,
-        controllore: false,
-        qualita: false,
-        messaggio: "",
-        scadenza: "",
-        files: [],
-        busy: false,
-        err: ""
+      onClick: () => apriChat({
+        modo: "domanda",
+        a: "cc"
       })
     }, "Richiedi info aggiuntive\u2026"), /*#__PURE__*/React.createElement("span", {
       className: "ga-qualita__spacer"
@@ -7141,81 +7387,7 @@ function GestioneAnomalie() {
       disabled: m.busy,
       onClick: () => creaSmo(true)
     }, m.busy ? "Salvataggio…" : "Crea e firma")));
-  })())), infoModal && /*#__PURE__*/React.createElement("div", {
-    className: "ga-modal",
-    role: "dialog",
-    "aria-modal": "true",
-    "aria-labelledby": "ga-info-t"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "ga-modal__box"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "ga-modal__title",
-    id: "ga-info-t"
-  }, "Chiedi informazioni \xB7 ", codiceAnomalia(sn.local_id)), /*#__PURE__*/React.createElement("div", {
-    className: "ga-hint"
-  }, "Arriva una notifica e una mail con la domanda e i dati dell'anomalia; finch\xE9 non rispondono l'anomalia \xE8 in carico a loro. Chiedi come ", /*#__PURE__*/React.createElement("b", null, NOMI_DESTINATARI[infoModal.come] || "qualità"), "."), /*#__PURE__*/React.createElement("div", {
-    className: "ga-flags"
-  }, infoModal.come !== "qualita" && /*#__PURE__*/React.createElement(FlagToggle, {
-    label: "Qualit\xE0",
-    checked: infoModal.qualita,
-    onChange: () => setInfoModal({
-      ...infoModal,
-      qualita: !infoModal.qualita
-    })
-  }), infoModal.come !== "cc" && /*#__PURE__*/React.createElement(FlagToggle, {
-    label: "Capocommessa",
-    checked: infoModal.cc,
-    onChange: () => setInfoModal({
-      ...infoModal,
-      cc: !infoModal.cc
-    })
-  }), infoModal.come !== "controllore" && /*#__PURE__*/React.createElement(FlagToggle, {
-    label: "Controllore",
-    checked: infoModal.controllore,
-    onChange: () => setInfoModal({
-      ...infoModal,
-      controllore: !infoModal.controllore
-    })
-  })), /*#__PURE__*/React.createElement("textarea", {
-    className: "ga-input",
-    rows: 4,
-    autoFocus: true,
-    value: infoModal.messaggio,
-    placeholder: "Cosa ti serve sapere? La domanda finisce nell'oggetto della mail.",
-    onChange: e => setInfoModal({
-      ...infoModal,
-      messaggio: e.target.value
-    })
-  }), campoAllegati(infoModal.files, files => setInfoModal({
-    ...infoModal,
-    files
-  })), /*#__PURE__*/React.createElement("label", {
-    className: "ga-field ga-field--riga"
-  }, /*#__PURE__*/React.createElement(FieldLabel, null, "Risposta entro il"), /*#__PURE__*/React.createElement("input", {
-    type: "date",
-    className: "ga-input ga-input--data",
-    value: infoModal.scadenza,
-    onChange: e => setInfoModal({
-      ...infoModal,
-      scadenza: e.target.value
-    })
-  }), /*#__PURE__*/React.createElement("span", {
-    className: "ga-hint"
-  }, "passata la data parte un sollecito al giorno; senza data, dopo 3 giorni")), infoModal.err && /*#__PURE__*/React.createElement("div", {
-    className: "ga-note ga-note--warn"
-  }, infoModal.err), /*#__PURE__*/React.createElement("div", {
-    className: "ga-modal__acts"
-  }, /*#__PURE__*/React.createElement("button", {
-    type: "button",
-    className: "ga-btn ga-btn--ghost-dark",
-    disabled: infoModal.busy,
-    onClick: () => setInfoModal(null)
-  }, "Annulla"), /*#__PURE__*/React.createElement("button", {
-    type: "button",
-    className: "ga-btn ga-btn--accent",
-    disabled: infoModal.busy,
-    onClick: inviaRichiestaInfo
-  }, infoModal.busy ? "Invio…" : "Invia richiesta")))), rispModal && (() => {
+  })())), rispModal && (() => {
     const m = rispModal;
     const set = campi => setRispModal({
       ...m,

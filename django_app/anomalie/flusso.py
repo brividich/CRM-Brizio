@@ -197,7 +197,7 @@ def imposta_attesa_entro(anomalia_id: int, chi: str, entro: date | None) -> bool
 
 
 def crea_compito(*, anomalia_id: int, origine: str, esito: str, cosa: str, persona: dict, scadenza: date | None,
-                 user=None, chi: str = "", chi_legacy_id=None):
+                 user=None, chi: str = "", chi_legacy_id=None, messaggio_id=None):
     """Affida il passo successivo. I compiti precedenti già fatti contano come verificati."""
     from .quality_models import AnomaliaCompito
 
@@ -207,7 +207,7 @@ def crea_compito(*, anomalia_id: int, origine: str, esito: str, cosa: str, perso
     return AnomaliaCompito.objects.create(
         anomalia_id=int(anomalia_id), origine=origine, esito=esito, cosa=str(cosa or "").strip()[:4000],
         assegnato_legacy_id=int(persona["id"]), assegnato_nome=str(persona.get("nome") or "")[:200],
-        scadenza=scadenza,
+        scadenza=scadenza, messaggio_id=messaggio_id,
         creato_da=user if (user is not None and getattr(user, "is_authenticated", False)) else None,
         creato_da_display=(chi or "")[:200], creato_da_legacy_id=int(chi_legacy_id) if chi_legacy_id else None,
     )

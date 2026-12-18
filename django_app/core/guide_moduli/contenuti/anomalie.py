@@ -103,14 +103,16 @@ GUIDA = {
                       "della decisione del capocommessa (pulsanti sotto «Avanzamento»: capocommessa, CAR dell'OP, "
                       "controllore, qualità o una persona; «Azione di recupero» propone il CAR dell'OP), finché "
                       "l'avanzamento resta quello: chi viene scelto riceve notifica e mail."),
-                ("p", "La «Storia» di un'anomalia la vede chi vede l'OP: oltre agli eventi permette «Aggiungi passo» "
-                      "(un'attività scritta a mano), «Aggiungi nota» sotto un evento e «Cambia incaricato». Gli eventi "
+                ("p", "La «Storia» di un'anomalia la vede chi vede l'OP: oltre agli eventi permette "
+                      "«Aggiungi nota» sotto un evento e «Cambia incaricato». Gli eventi "
                       "registrati non cambiano."),
                 ("p", "La colonna «Conversazione», a destra in Gestione anomalie, è la chat dell'anomalia: messaggi, file, "
                       "domande e passaggi in ordine di tempo, con i non letti. «Tutto l'OP» mostra tutte le conversazioni "
                       "dell'ordine, in «Elenco» o in «Chat unica» divisa per codice AN, più una generale. Scrive chi vede "
-                      "l'OP; le «Note interne» le vede solo la qualità. I messaggi non mandano mail: per una risposta "
-                      "serve «Fai una domanda»."),
+                      "l'OP; le «Note interne» le vede solo la qualità. Chi è citato con «@nome» e chi ha l'anomalia "
+                      "in carico ricevono una mail sola per OP, 10 minuti dopo l'ultimo messaggio, senza quelli già letti. "
+                      "Da qui si scrivono anche «Domanda», «Risposta» e «Passo fatto»; «Affida come compito» trasforma un "
+                      "messaggio in un compito con scadenza; «Parlane» cita una quota CMM o una sezione."),
                 ("p", "Il menu «Vista» delle colonne Ordini (Elenco, Coda di lavoro, Per capocommessa, Tabella) e "
                       "Anomalie (Per S/N, Per stato, Per fase, Per ruolo, Tabella, Pezzi) cambia il modo di vederle. "
                       "«Registro attività» (amministratori e «Supervisori») elenca in frasi chi ha fatto cosa: "

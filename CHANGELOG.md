@@ -9,6 +9,14 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Anomalie: conversazione, fase 2 (18/12/2026)
+- Nuovo `anomalie/conversazione_avvisi.py`: «@nome» avvisa la persona, e chi è citato o ha l'anomalia in carico riceve i messaggi non letti nella mail unica per persona e OP delle anomalie affidate (`incaricati.py`). Mai le note interne, mai chi non vede l'OP.
+- `conversazione.py`, `flusso.py`, `flusso_views.py`: citazione di una quota CMM o di una sezione («Parlane»), compito da un messaggio, voci dei compiti nel flusso; `views.py`: messaggi non letti nell'elenco OP.
+- `gestione_anomalie.jsx` (bundle ricompilato) e `gestione_anomalie_react.html`: nella conversazione si scrivono anche domande, risposte e passi fatti; nel dettaglio resta una riga sola e spariscono la finestra «Chiedi informazioni» e il modulo «Aggiungi passo» della Storia.
+- Mig `0041` (campi nuovi di messaggi, compiti e coda mail). Tipo di mail `messaggi` in `mail_log_models.py`, `automazioni/event_notifications.py`, `automazioni/mail_inviate.py`, `notifiche.py`.
+- `modifica_op.py`: cambiando il numero di un OP lo seguono la conversazione generale, le mail in attesa e il capocommessa affidato su tutto l'OP, che prima si perdeva.
+- Guida, Centro guide, `docs/moduli/anomalie.md`. Test: `anomalie/tests_conversazione_fase2.py`. Serve `collectstatic`.
+
 ### Anomalie: mail ricontrollate una per una (18/12/2026)
 - Il numero dell'OP non esce più doppio («OP OP/2026/…»): `anomalie/codice.py` (`senza_doppio_op`, `etichetta_op`) applicato all'uscita unica delle mail (`send_and_log_email`), alle notifiche (`anomalie/avvisi.py`) e alle pagine aperte dalle mail.
 - Mail di decisione: codice «AN-…» al posto di «#id», P/N nell'oggetto, «da decidere». Dopo un controllo, chi ha segnalato legge «N anomalie inviate al capocommessa» e non più «modifiche registrate».

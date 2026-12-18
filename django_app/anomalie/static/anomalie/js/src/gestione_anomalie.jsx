@@ -599,7 +599,6 @@
       const [errore, setErrore] = useState("");
       const [ricarica, setRicarica] = useState(0);
       const [notaSu, setNotaSu] = useState(null);   // { id, testo, busy, err }
-      const [passo, setPasso] = useState({ testo: "", busy: false, err: "" });
       const salvaNota = async () => {
         if (!notaSu || !notaSu.testo.trim() || notaSu.busy) return;
         setNotaSu({ ...notaSu, busy: true, err: "" });
@@ -607,14 +606,6 @@
           await postStoria(`${API.registro}/${notaSu.id}/nota`, { testo: notaSu.testo.trim() });
           setNotaSu(null); setRicarica((n) => n + 1);
         } catch (e) { setNotaSu((m) => (m ? { ...m, busy: false, err: e.message } : m)); }
-      };
-      const aggiungiPasso = async (anomaliaId) => {
-        if (!passo.testo.trim() || passo.busy) return;
-        setPasso({ ...passo, busy: true, err: "" });
-        try {
-          await postStoria(`${API.registro}/passo`, { local_id: anomaliaId, testo: passo.testo.trim() });
-          setPasso({ testo: "", busy: false, err: "" }); setRicarica((n) => n + 1);
-        } catch (e) { setPasso((m) => ({ ...m, busy: false, err: e.message })); }
       };
       useEffect(() => {
         const qs = new URLSearchParams(Object.entries(f).filter(([, v]) => v));
@@ -658,14 +649,10 @@
             return (
               <div className="ga-reg__azioni">
                 <b>{primo.codice}</b>
-                <textarea className="ga-input" rows={2} value={passo.testo} placeholder="Aggiungi un passo: cosa è stato fatto (es. «Telefonato al cliente, attende foto»)"
-                  onChange={(e) => setPasso({ ...passo, testo: e.target.value })} />
+                <span className="ga-hint">I passi fatti si scrivono nella Conversazione dell'anomalia, con «Passo fatto».</span>
                 <div className="ga-reg__azioni-btn">
-                  <button type="button" className="ga-btn ga-btn--accent ga-btn--xs" disabled={passo.busy || !passo.testo.trim()}
-                    onClick={() => aggiungiPasso(primo.anomalia_id)}>{passo.busy ? "Salvataggio…" : "Aggiungi passo"}</button>
                   {onCambiaIncaricato && <button type="button" className="ga-btn ga-btn--outline ga-btn--xs" onClick={() => onCambiaIncaricato(primo)}>Cambia incaricato</button>}
                 </div>
-                {passo.err && <div className="ga-note ga-note--warn">{passo.err}</div>}
               </div>
             );
           })()}
@@ -1230,7 +1217,21 @@
       const anno = d.getFullYear() === new Date().getFullYear() ? {} : { year: "2-digit" };
       return d.toLocaleString("it-IT", { day: "2-digit", month: "2-digit", ...anno, hour: "2-digit", minute: "2-digit" }).replace(",", "");
     };
-    const CvVoce = ({ v, onVai, urlFile, primaNuova, nomiDest }) => {
+    // «@Nome Cognome» in evidenza nel testo del messaggio.
+    const conMenzioni = (testo, nomi) => {
+      if (!testo || !(nomi || []).length) return testo;
+      const re = new RegExp(`(@(?:${nomi.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")}))`, "gi");
+      return testo.split(re).map((p, i) => (i % 2 ? <b key={i} className="cv-men">{p}</b> : p));
+    };
+    const CvCita = ({ c, anomaliaId, onVai, onTogli }) => (
+      <div className={`cv-quota${c.tipo === "quota" ? "" : " is-sez"}`}>
+        <span>{c.tipo === "quota" ? c.testo : `A proposito di «${c.testo}»`}</span>
+        {onTogli ? <button type="button" className="cv-quota__x" aria-label="Togli la citazione" onClick={onTogli}>×</button>
+          : c.url ? <button type="button" className="ga-link" data-quota-pannello={c.url} data-titolo="Analisi della quota">Analisi</button>
+          : <button type="button" className="ga-link" onClick={() => onVai({ anomalia_id: anomaliaId, sez: c.sez })}>Vai</button>}
+      </div>
+    );
+    const CvVoce = ({ v, onVai, urlFile, primaNuova, nomiDest, affidato, onAffida, onFatto, onMessaggio }) => {
       let corpo;
       if (v.tipo === "evento") {
         corpo = (
@@ -1240,19 +1241,34 @@
             {v.nota && <span className="cv-sys__nota">{v.nota}</span>}
           </div></div>
         );
+      } else if (v.tipo === "compito" || v.tipo === "compito_fatto") {
+        const fatto = v.tipo === "compito_fatto";
+        corpo = (
+          <div className={`cv-comp${fatto ? " is-fatto" : ""}`}>
+            <div className="cv-comp__t"><b>{fatto ? `✓ Compito fatto da ${v.chi}` : `Compito per ${v.a}`}</b>
+              <span className={v.in_ritardo ? "ga-ritardo" : ""}>{fatto ? cvQuando(v.quando) : v.scadenza ? `entro il ${v.scadenza}` : ""}</span></div>
+            <div className="cv-comp__c">{v.testo}</div>
+            <div className="cv-comp__p">{fatto ? (v.torna_a ? `Torna in carico a ${v.torna_a}` : "") : `Affidato da ${v.chi} · ${cvQuando(v.quando)}`}
+              {v.messaggio_id && <button type="button" className="ga-link" onClick={() => onMessaggio(v.messaggio_id)}>Vai al messaggio</button>}
+              {!fatto && v.aperto && v.per_me && onFatto && <button type="button" className="ga-btn ga-btn--accent ga-btn--xs cv-destra" onClick={() => onFatto(v)}>Segna fatto…</button>}</div>
+          </div>
+        );
       } else {
         const domanda = v.tipo === "domanda";
         corpo = (
-          <div className={`cv-ev${v.mio ? " is-mio" : ""}${v.interno ? " is-int" : ""}${domanda ? ` is-dom${v.aperta ? "" : " is-ok"}` : ""}`}>
+          <div data-voce={v.chiave} className={`cv-ev${v.mio ? " is-mio" : ""}${v.interno ? " is-int" : ""}${domanda ? ` is-dom${v.aperta ? "" : " is-ok"}` : ""}`}>
             {!v.mio && <span className="cv-av" aria-hidden="true">{iniziali(v.chi)}</span>}
             <div className="cv-ev__c">
               <div className="cv-meta">{v.mio ? "Tu" : <b>{v.chi}</b>}{!v.mio && v.ruolo ? ` · ${v.ruolo}` : ""}
-                {v.interno && <> · <span className="cv-meta__int">nota interna qualità</span></>} · {cvQuando(v.quando)}</div>
+                {v.interno && <> · <span className="cv-meta__int">nota interna qualità</span></>} · {cvQuando(v.quando)}
+                {affidato ? " · compito affidato"
+                  : onAffida && !v.interno && !domanda && v.testo ? <button type="button" className="ga-link cv-az" onClick={() => onAffida(v)}>Affida come compito</button> : null}</div>
               <div className="cv-bub">
                 {domanda && <div className="cv-dom">{v.aperta ? `? Domanda ${v.a.map((r) => `${r === "qualita" ? "alla" : "al"} ${nomiDest[r] || r}`).join(" e ")}` : "✓ Risposta ricevuta"}
                   {v.aperta && v.scadenza && <span className={v.in_ritardo ? "ga-ritardo" : ""}>entro il {v.scadenza}</span>}</div>}
                 {v.tipo === "risposta" && <span className="cv-cit">{v.domanda}</span>}
-                {v.testo}
+                {v.cita && <CvCita c={v.cita} anomaliaId={v.anomalia_id} onVai={onVai} />}
+                {conMenzioni(v.testo, v.menzioni)}
                 {(v.file || []).length > 0 && <div className="cv-files">{v.file.map((f) => (
                   <a key={f.file_id} href={urlFile(v.anomalia_id, f.file_id)} target="_blank" rel="noopener">{Ico.clip}<span>{f.name}</span></a>))}</div>}
               </div>
@@ -1263,9 +1279,23 @@
       return <>{primaNuova && <div className="cv-nuovi">Nuovi</div>}{corpo}</>;
     };
 
-    const Conversazione = ({ dati, errore, opId, anomaliaId, livello, setLivello, vista, setVista, onApri, onVai, onChiudi, onInviato, onLetto, onChiedi, onRispondi, puoChiedere, puoRispondere, nomiDest }) => {
+    const Conversazione = ({ dati, errore, opId, anomaliaId, livello, setLivello, vista, setVista, onApri, onVai, onChiudi, onInviato, onLetto, puoRispondere, ruoliRichiesta, puoAffidare, persone, caricaPersone, onDomanda, onRisposta, onPasso, onAffida, onFatto, richiesta, onRichiestaLetta, nomiDest }) => {
       const [testo, setTesto] = useState("");
-      const [interno, setInterno] = useState(false);
+      const [modo, setModo] = useState("msg");    // msg | risposta | domanda | passo | int
+      const [chiediA, setChiediA] = useState([]);
+      const [entro, setEntro] = useState("");
+      const [cita, setCita] = useState(null);      // { k: "quota:0" | "sezione:cc", tipo, testo }
+      const [menzioni, setMenzioni] = useState([]);
+      const [cerca, setCerca] = useState(null);    // «@» in scrittura: { da, q, i }
+      const [affida, setAffida] = useState(null);  // { v, cosa, persona, scadenza, busy, err }
+      const interno = modo === "int";
+      const testoRef = useRef(null);
+      const caretRef = useRef(null);           // cursore da rimettere dopo aver inserito un nome
+      // Subito dopo il disegno: con un ritardo la prima lettera battuta finirebbe in fondo.
+      React.useLayoutEffect(() => {
+        const c = testoRef.current, dove = caretRef.current;
+        if (c && dove !== null) { caretRef.current = null; c.focus(); c.setSelectionRange(dove, dove); }
+      }, [testo]);
       const [files, setFiles] = useState([]);
       const [busy, setBusy] = useState(false);
       const [err, setErr] = useState("");
@@ -1290,9 +1320,24 @@
       const elenco = liv === "op" && vista === "elenco";
       const ultima = mostrate.length ? mostrate[mostrate.length - 1].chiave : "";
 
+      // Con quale ruolo si chiede, e a chi si può chiedere.
+      const come = (ruoliRichiesta || [])[0] || "";
+      const destinatari = ["cc", "controllore", "qualita"].filter((x) => x !== come);
+      const iniziale = liv === "an" && puoRispondere ? "risposta" : "msg";
       // Cambia il thread in cui si scrive: la bozza non deve finire sull'anomalia sbagliata.
-      useEffect(() => { setTesto(""); setFiles([]); setInterno(false); setErr(""); }, [opId, threadAttivo]);
-      useEffect(() => { setDove(""); setSoloNuove(false); }, [opId]);
+      useEffect(() => { setTesto(""); setFiles([]); setModo(iniziale); setErr(""); setCita(null); setMenzioni([]); setCerca(null); setAffida(null); setEntro(""); }, [opId, threadAttivo]);
+      useEffect(() => { if (!testo.trim()) setModo((m) => (m === "msg" || m === "risposta" ? iniziale : m)); }, [iniziale]);
+      // «Rispondi», «Chiedi informazioni…» e «Parlane» dal dettaglio preparano il riquadro in fondo.
+      useEffect(() => {
+        if (!richiesta) return;
+        setAffida(null); setErr("");
+        if (richiesta.modo) setModo(richiesta.modo);
+        if (richiesta.modo === "domanda") setChiediA([richiesta.a || (come === "cc" ? "qualita" : "cc")].filter((x) => x !== come));
+        if (richiesta.cita) { setCita(richiesta.cita); setModo((m) => (m === "int" ? m : "msg")); }
+        onRichiestaLetta();
+        setTimeout(() => testoRef.current && testoRef.current.focus(), 60);
+      }, [richiesta]);
+      useEffect(() => { setDove(""); setSoloNuove(false); caricaPersone(); }, [opId]);
       useEffect(() => { setNuove({}); }, [opId, threadAttivo, vista]);
       useEffect(() => { const c = corpoRef.current; if (c && !elenco) c.scrollTop = c.scrollHeight; }, [ultima, liv, vista, anomaliaId, soloNuove]);
       // Quello che si vede è letto: un thread alla volta, o tutti nella chat unica.
@@ -1307,21 +1352,91 @@
       }, [dati, liv, vista, anomaliaId, soloNuove]);
 
       const aggiungi = (nuovi) => { if (nuovi.length) setFiles((p) => [...p, ...nuovi]); };
-      const puoAllegare = suAnomalia && !interno;
+      const puoAllegare = suAnomalia && !interno && modo !== "passo";
+      // ── «@»: persone da avvisare ──
+      const suggerite = () => {
+        if (!cerca || modo !== "msg") return [];
+        const q = cerca.q.trim().toLowerCase();
+        const tutte = persone || [];
+        if (tutte.some((p) => cerca.q.toLowerCase().startsWith(p.nome.toLowerCase()))) return [];
+        return tutte.filter((p) => q.split(/\s+/).every((x) => p.nome.toLowerCase().includes(x))).slice(0, 6);
+      };
+      const proposte = suggerite();
+      const scrivi = (e) => {
+        const t = e.target.value;
+        setTesto(t);
+        const m = /(?:^|\s)@([^@\n]{0,40})$/.exec(t.slice(0, e.target.selectionStart));
+        setCerca(m ? { da: e.target.selectionStart - m[1].length - 1, q: m[1], i: 0 } : null);
+      };
+      const scegliPersona = (p) => {
+        const fine = cerca.da + 1 + cerca.q.length;
+        const t = `${testo.slice(0, cerca.da)}@${p.nome} ${testo.slice(fine)}`;
+        caretRef.current = cerca.da + p.nome.length + 2;
+        setTesto(t); setCerca(null);
+        setMenzioni((x) => (x.some((y) => y.id === p.id) ? x : [...x, p]));
+      };
+      const tastoTesto = (e) => {
+        if (proposte.length) {
+          if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+            e.preventDefault();
+            setCerca({ ...cerca, i: (cerca.i + (e.key === "ArrowDown" ? 1 : proposte.length - 1)) % proposte.length });
+            return;
+          }
+          if ((e.key === "Enter" && !e.ctrlKey && !e.metaKey) || e.key === "Tab") { e.preventDefault(); scegliPersona(proposte[cerca.i] || proposte[0]); return; }
+          if (e.key === "Escape") { e.preventDefault(); setCerca(null); return; }
+        }
+        if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); invia(); }
+      };
+      const tipi = [
+        ...(liv === "an" && puoRispondere ? [["risposta", "Risposta"]] : []),
+        ["msg", "Messaggio"],
+        ...(liv === "an" && come ? [["domanda", "Domanda"]] : []),
+        ...(liv === "an" && dati && dati.puo_passo ? [["passo", "Passo fatto"]] : []),
+        ...(dati && dati.note_interne ? [["int", "Nota interna"]] : []),
+      ];
+      const salvaAffida = async () => {
+        if (affida.busy) return;
+        if (!affida.persona || !affida.cosa.trim()) { setAffida({ ...affida, err: "Indica a chi lo affidi e cosa deve fare." }); return; }
+        setAffida({ ...affida, busy: true, err: "" });
+        try {
+          await onAffida({ cosa: affida.cosa.trim(), persona_id: affida.persona, scadenza: affida.scadenza }, affida.v.tipo === "msg" ? affida.v.id : null);
+          setAffida(null);
+        } catch (e) { setAffida((a) => (a ? { ...a, busy: false, err: e.message } : a)); }
+      };
+      const vaiMessaggio = (id) => {
+        const el = corpoRef.current && corpoRef.current.querySelector(`[data-voce="m${id}"]`);
+        if (!el) return;
+        el.scrollIntoView({ block: "center", behavior: "smooth" });
+        el.classList.add("cv-lampo");
+        setTimeout(() => el.classList.remove("cv-lampo"), 2200);
+      };
       const invia = async () => {
-        if (busy || (!testo.trim() && !files.length)) return;
+        if (busy || (!testo.trim() && (modo !== "msg" || !files.length))) return;
+        if (modo === "domanda" && !chiediA.length) { setErr("Scegli a chi chiedere."); return; }
         setBusy(true); setErr("");
         try {
+          if (modo === "risposta" || modo === "domanda" || modo === "passo") {
+            if (modo === "risposta") await onRisposta(testo.trim(), files);
+            else if (modo === "domanda") await onDomanda({ come, destinatari: chiediA, messaggio: testo.trim(), scadenza: entro, files });
+            else await onPasso(testo.trim());
+            setTesto(""); setFiles([]); setEntro(""); setModo("msg");
+            setBusy(false);
+            return;
+          }
           const form = new FormData();
           if (suAnomalia) form.append("anomalia_id", destinazione); else form.append("op_id", opId);
           form.append("testo", testo.trim());
           if (interno) form.append("interno", "1");
+          else if (menzioni.length) form.append("menzioni", JSON.stringify(menzioni.map((p) => p.id)));
+          if (cita && suAnomalia) form.append("cita", cita.k);
           if (puoAllegare) files.forEach((f) => form.append("files", f));
           const r = await fetch(`${API.conversazione}/messaggio`, { method: "POST", credentials: "same-origin", headers: { "X-CSRFToken": getCsrfToken() }, body: form });
           const d = await readJsonOrThrow(r, "Messaggio");
           if (!r.ok || !d.success) throw new Error(d.error || `HTTP ${r.status}`);
-          setTesto(""); setFiles([]);
-          if ((d.errors || []).length) setErr("Messaggio inviato, file non salvati: " + d.errors.join("; "));
+          setTesto(""); setFiles([]); setCita(null); setMenzioni([]); setCerca(null);
+          const fuori = (d.avvisi && d.avvisi.non_vedono) || [];
+          setErr([(d.errors || []).length ? "Messaggio inviato, file non salvati: " + d.errors.join("; ") : "",
+            fuori.length ? `Messaggio inviato. Non vedono questo OP e non sono stati avvisati: ${fuori.join(", ")}.` : ""].filter(Boolean).join(" "));
           onInviato(d.voce);
         } catch (e) { setErr(e.message); }
         setBusy(false);
@@ -1338,25 +1453,30 @@
       const flusso = () => {
         let prec = null;
         let giaNuove = false;
+        const affidati = new Set(voci.filter((v) => v.tipo === "compito" && v.messaggio_id).map((v) => v.messaggio_id));
         return mostrate.map((v) => {
           const k = chiave(v.anomalia_id);
           const testa = liv === "op" && k !== prec && perId[k] ? intestazione(perId[k]) : null;
           prec = k;
           const nuova = !giaNuove && !!(v.nuovo || nuove[v.chiave]);
           if (nuova) giaNuove = true;
-          return <React.Fragment key={v.chiave}>{testa}<CvVoce v={v} primaNuova={nuova} nomiDest={nomiDest} onVai={onVai} urlFile={urlFile} /></React.Fragment>;
+          return <React.Fragment key={v.chiave}>{testa}<CvVoce v={v} primaNuova={nuova} nomiDest={nomiDest} onVai={onVai} urlFile={urlFile} onMessaggio={vaiMessaggio}
+            affidato={v.tipo === "msg" && affidati.has(v.id)} onFatto={liv === "an" ? onFatto : null}
+            onAffida={liv === "an" && puoAffidare ? (x) => setAffida({ v: x, cosa: x.testo, persona: "", scadenza: "", busy: false, err: "" }) : null} /></React.Fragment>;
         });
       };
       const rigaThread = (t) => {
         const sue = voci.filter((v) => chiave(v.anomalia_id) === chiave(t.anomalia_id));
         const u = sue.filter((v) => v.tipo !== "evento").pop();
         const aperta = sue.some((v) => v.tipo === "domanda" && v.aperta);
+        const daFare = sue.some((v) => v.tipo === "compito" && v.aperto);
         const ult = u || sue[sue.length - 1];
         return (
           <button type="button" key={chiave(t.anomalia_id)} className="cv-th" onClick={() => (t.anomalia_id ? onApri(t.anomalia_id) : setLivello("gen"))}>
             <span className="cv-th__r"><b>{t.anomalia_id ? t.codice : opId}</b>{t.seriale && <small>S/N {t.seriale}</small>}
               {t.non_letti > 0 && <span className="cv-n">{t.non_letti}</span>}
               {aperta && <span className="cv-aperta">Domanda aperta</span>}
+              {daFare && <span className="cv-aperta">Compito aperto</span>}
               {ult && <time>{cvQuando(ult.quando)}</time>}</span>
             <span className="cv-th__m">{u ? <><b>{u.mio ? "Tu" : u.chi}:</b> {u.testo || (u.file || []).map((f) => f.name).join(", ")}</> : "Nessun messaggio"}</span>
             {t.anomalia_id && <small>{t.descrizione || "(nessuna descrizione)"}{t.chiusa ? " · chiusa" : ""}</small>}
@@ -1392,38 +1512,76 @@
               : mostrate.length ? <div className="cv-tl">{flusso()}</div>
               : <div className="ga-empty">{soloNuove ? "Nessun messaggio nuovo." : "Nessun messaggio: scrivi il primo."}</div>}
           </div>
+          {affida ? (
+            <div className="cv-f cv-f--affida">
+              <b>Affida come compito</b>
+              <label className="ga-field"><FieldLabel>Cosa deve fare</FieldLabel>
+                <textarea className="ga-input" rows={3} maxLength={4000} autoFocus value={affida.cosa} onChange={(e) => setAffida({ ...affida, cosa: e.target.value })} /></label>
+              <div className="cv-due">
+                <label className="ga-field"><FieldLabel>A chi</FieldLabel>
+                  <select className="ga-input" value={affida.persona} onChange={(e) => setAffida({ ...affida, persona: e.target.value })}>
+                    <option value="">{persone === null ? "Caricamento…" : "— scegli —"}</option>
+                    {(persone || []).map((p) => <option key={p.id} value={String(p.id)}>{p.nome}</option>)}
+                  </select></label>
+                <label className="ga-field"><FieldLabel>Entro il</FieldLabel>
+                  <input type="date" className="ga-input" value={affida.scadenza} onChange={(e) => setAffida({ ...affida, scadenza: e.target.value })} /></label>
+              </div>
+              {affida.err && <div className="ga-note ga-note--warn" role="alert">{affida.err}</div>}
+              <div className="cv-acts">
+                <span className="ga-hint cv-acts__t">L'anomalia passa in carico a chi scegli, con notifica e mail.</span>
+                <button type="button" className="ga-btn ga-btn--ghost-dark ga-btn--xs" disabled={affida.busy} onClick={() => setAffida(null)}>Annulla</button>
+                <button type="button" className="ga-btn ga-btn--accent ga-btn--xs" disabled={affida.busy} onClick={salvaAffida}>{affida.busy ? "Salvataggio…" : "Affida"}</button>
+              </div>
+            </div>
+          ) : (
           <div className={`cv-f${interno ? " is-int" : ""}`} onDragOver={(e) => { if (puoAllegare) e.preventDefault(); }}
             onDrop={(e) => { if (!puoAllegare) return; e.preventDefault(); aggiungi(Array.from(e.dataTransfer.files || [])); }}>
             {liv === "op" && vista === "chat" && (
               <label className="cv-dove">Scrivi in
-                <select className="ga-input" value={destinazione} onChange={(e) => { setDove(e.target.value); setFiles([]); }}>
+                <select className="ga-input" value={destinazione} onChange={(e) => { setDove(e.target.value); setFiles([]); setCita(null); }}>
                   {threads.map((t) => <option key={chiave(t.anomalia_id)} value={chiave(t.anomalia_id)}>{t.anomalia_id ? `${t.codice}${t.descrizione ? ` · ${t.descrizione.slice(0, 50)}` : ""}` : "Generale OP"}</option>)}
                 </select>
               </label>
             )}
-            {dati && dati.note_interne && (
-              <div className="ga-seg-ctl" role="group" aria-label="Chi lo legge">
-                <button type="button" className={interno ? "" : "is-on"} aria-pressed={!interno} onClick={() => setInterno(false)}>Messaggio</button>
-                <button type="button" className={interno ? "is-on" : ""} aria-pressed={interno} onClick={() => { setInterno(true); setFiles([]); }}>Nota interna</button>
+            {tipi.length > 1 && (
+              <div className="ga-chips" role="group" aria-label="Cosa scrivi">
+                {tipi.map(([k, l]) => <button key={k} type="button" className={`ga-chip${modo === k ? " is-on" : ""}`} aria-pressed={modo === k}
+                  onClick={() => { setModo(k); setErr(""); if (k === "int" || k === "passo") setFiles([]); if (k === "domanda" && !chiediA.some((x) => x !== come)) setChiediA([come === "cc" ? "qualita" : "cc"]); }}>{l}</button>)}
               </div>
             )}
-            <textarea className="ga-input" rows={3} maxLength={4000} value={testo} disabled={busy || !dati} aria-label="Messaggio"
-              placeholder={interno ? "Nota che legge solo la qualità…" : suAnomalia ? `Scrivi su ${codiceAnomalia(destinazione)}…` : "Messaggio generale sull'OP…"}
-              onChange={(e) => setTesto(e.target.value)}
-              onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); invia(); } }}
-              onPaste={(e) => { const f = fileDaAppunti(e); if (f.length && puoAllegare) { e.preventDefault(); aggiungi(f); } }} />
+            {modo === "domanda" && (
+              <div className="cv-dom-f">
+                <span>A</span>
+                {destinatari.map((x) => <button key={x} type="button" className={`ga-chip${chiediA.includes(x) ? " is-on" : ""}`} aria-pressed={chiediA.includes(x)}
+                  onClick={() => setChiediA((p) => (p.includes(x) ? p.filter((y) => y !== x) : [...p, x]))}>{nomiDest[x]}</button>)}
+                <label>entro il <input type="date" className="ga-input ga-input--data" value={entro} title="Passata la data parte un sollecito al giorno; senza data, dopo 3 giorni" onChange={(e) => setEntro(e.target.value)} /></label>
+              </div>
+            )}
+            {cita && suAnomalia && (modo === "msg" || interno) && <CvCita c={cita} onTogli={() => setCita(null)} />}
+            <div className="cv-scrivi">
+              {proposte.length > 0 && (
+                <div className="cv-persone" role="listbox" aria-label="Persone da avvisare">
+                  {proposte.map((p, i) => <button key={p.id} type="button" role="option" aria-selected={i === cerca.i} className={i === cerca.i ? "is-on" : ""}
+                    onMouseDown={(e) => { e.preventDefault(); scegliPersona(p); }}>{p.nome}</button>)}
+                </div>
+              )}
+              <textarea ref={testoRef} className="ga-input" rows={3} maxLength={modo === "passo" ? 2000 : 4000} value={testo} disabled={busy || !dati} aria-label="Messaggio"
+                placeholder={interno ? "Nota che legge solo la qualità…" : modo === "risposta" ? "Rispondi alla domanda…" : modo === "domanda" ? "Cosa ti serve sapere?"
+                  : modo === "passo" ? "Cosa è stato fatto (es. telefonato al cliente)…" : `${suAnomalia ? `Scrivi su ${codiceAnomalia(destinazione)}` : "Messaggio generale sull'OP"}… @ per avvisare una persona`}
+                onChange={scrivi} onBlur={() => setCerca(null)} onKeyDown={tastoTesto}
+                onPaste={(e) => { const f = fileDaAppunti(e); if (f.length && puoAllegare) { e.preventDefault(); aggiungi(f); } }} />
+            </div>
             {files.length > 0 && <div className="cv-scelti">{files.map((f, i) => (
               <span key={i}>{f.name}<button type="button" aria-label={`Togli ${f.name}`} onClick={() => setFiles((p) => p.filter((_, j) => j !== i))}>×</button></span>))}</div>}
             {err && <div className="ga-note ga-note--warn" role="alert">{err}</div>}
             <div className="cv-acts">
               <input ref={fileRef} type="file" multiple hidden accept={ALLEGATI_ACCEPT} onChange={(e) => { aggiungi(Array.from(e.target.files || [])); e.target.value = ""; }} />
               {puoAllegare && <button type="button" className="ga-btn ga-btn--ghost-dark ga-btn--xs" onClick={() => fileRef.current && fileRef.current.click()}>Allega</button>}
-              {liv === "an" && puoRispondere && <button type="button" className="ga-btn ga-btn--outline ga-btn--xs" onClick={onRispondi}>Rispondi alla domanda</button>}
-              {liv === "an" && puoChiedere && !puoRispondere && <button type="button" className="ga-btn ga-btn--ghost-dark ga-btn--xs" onClick={onChiedi}>Fai una domanda</button>}
-              {interno && <span className="ga-hint">La vede solo la qualità</span>}
-              <button type="button" className="ga-btn ga-btn--accent ga-btn--xs cv-destra" title="Ctrl+Invio" disabled={busy || !dati || (!testo.trim() && !files.length)} onClick={invia}>{busy ? "Invio…" : interno ? "Salva nota" : "Invia"}</button>
+              <span className="ga-hint cv-acts__t">{interno ? "La vede solo la qualità, senza avvisi" : modo === "domanda" ? "Parte una mail: l'anomalia passa a chi deve rispondere" : modo === "risposta" ? "L'anomalia torna a chi ha chiesto" : ""}</span>
+              <button type="button" className="ga-btn ga-btn--accent ga-btn--xs cv-destra" title="Ctrl+Invio" disabled={busy || !dati || (!testo.trim() && (modo !== "msg" || !files.length))} onClick={invia}>{busy ? "Invio…" : interno ? "Salva nota" : modo === "risposta" ? "Invia risposta" : modo === "domanda" ? "Invia domanda" : modo === "passo" ? "Registra" : "Invia"}</button>
             </div>
           </div>
+          )}
         </>
       );
     };
@@ -1544,7 +1702,6 @@
       const [passaA, setPassaA] = useState("");
       const [passaToccato, setPassaToccato] = useState(false);
       const [personePassa, setPersonePassa] = useState(null);
-      const [rispAperta, setRispAperta] = useState(false);
       const [versioneEsiti, setVersioneEsiti] = useState(0);
       // «In carico a me»: di serie solo le anomalie che toccano a chi guarda.
       const [mostraTutte, setMostraTutte] = useState(false);
@@ -1567,17 +1724,14 @@
       const [qSeg, setQSeg] = useState({ cliente: false, terzista: false });
       const [qRisp, setQRisp] = useState({ cliente: "", terzista: "" });
       const [qBusy, setQBusy] = useState(false);
-      const [infoModal, setInfoModal] = useState(null);  // null | { cc, controllore, messaggio, busy, err }
       const [incModal, setIncModal] = useState(null);  // null | { ruolo, persona, nota, persone, busy, err }
       // «Cambia capocommessa»: di serie tutto l'OP, oppure solo le anomalie scelte.
       const [capoModal, setCapoModal] = useState(null);  // null | { ambito, scelte, persona, nota, persone, busy, err }
-      const [rispInfo, setRispInfo] = useState("");
       // «Registra risposta» del cliente/terzista: null | { chi, testo, esito, come: "chiudi"|"compito", cosa, persona, scadenza, busy, err }
       const [rispModal, setRispModal] = useState(null);
       // Compito: null | { tipo: "fatto"|"nuovo", id, cosa, nota, persona, scadenza, busy, err }
       const [compModal, setCompModal] = useState(null);
       const [personeCompito, setPersoneCompito] = useState(null);
-      const [rispFiles, setRispFiles] = useState([]);  // allegati della risposta a una richiesta di informazioni
       // «Applica la stessa decisione anche a…»: perimetro (solo questa, stesso blocco,
       // tutte le aperte dell'OP, scelte a mano), già decise escluse di serie, riepilogo
       // in un popup prima di salvare.
@@ -1848,7 +2002,7 @@
       useEffect(() => {
         setQNum(sn.numero_rdc || ""); setQAv(sn.avanzamento_qualita || ""); setQNote(sn.note_qualita || "");
         setQSeg({ cliente: !!sn.segnalato_cliente, terzista: !!sn.segnalato_terzista });
-        setQRisp({ cliente: "", terzista: "" }); setRispInfo(""); setInfoModal(null);
+        setQRisp({ cliente: "", terzista: "" });
       }, [sn.item_id, sn.numero_rdc, sn.avanzamento_qualita, sn.note_qualita, sn.segnalato_cliente, sn.segnalato_terzista]);
       const posizione = ordineVisibile.findIndex((a) => a.item_id === sn.item_id);
       const isSelectedClosed = Boolean(sn.chiudere);
@@ -1918,7 +2072,7 @@
         setSegnalati(baseline.segnalati);
         setRisposte({ cliente: "", terzista: "" });
         setChiudiManuale(false);
-        setPassaA(baseline.passaA); setPassaToccato(false); setRispAperta(false);
+        setPassaA(baseline.passaA); setPassaToccato(false);
         resetAmbito();
         setEditDesc(false);
       }, [sn.item_id]);
@@ -2353,6 +2507,7 @@
       const [chat, setChat] = useState(null);            // payload dell'OP aperto
       const [chatErrore, setChatErrore] = useState("");
       const [chatLivello, setChatLivello] = useState("an");
+      const [chatRichiesta, setChatRichiesta] = useState(null);  // { modo, a } | { cita }: cosa preparare nel riquadro
       const [chatVista, setChatVistaState] = useState(() => (leggiPref(PREF_CHAT_VISTA, "elenco") === "chat" ? "chat" : "elenco"));
       const setChatVista = (v) => { setChatVistaState(v); scriviPref(PREF_CHAT_VISTA, v); };
       const chatOp = op.id && op.id !== "—" ? op.id : "";
@@ -2454,25 +2609,19 @@
         }
         setQBusy(false);
       };
-      const inviaRichiestaInfo = async () => {
-        if (!infoModal || infoModal.busy) return;
-        const destinatari = [infoModal.cc && "cc", infoModal.controllore && "controllore", infoModal.qualita && "qualita"].filter(Boolean);
-        if (!destinatari.length) { setInfoModal({ ...infoModal, err: "Scegli a chi chiedere." }); return; }
-        if (!infoModal.messaggio.trim()) { setInfoModal({ ...infoModal, err: "Scrivi cosa ti serve sapere." }); return; }
-        setInfoModal({ ...infoModal, busy: true, err: "" });
-        try {
-          const d = await postJson(API.qualita_richiedi_info, { local_id: sn.local_id, destinatari, messaggio: infoModal.messaggio.trim(),
-            come: infoModal.come, scadenza: infoModal.scadenza || "" }, "Richiesta informazioni");
-          const errAll = await caricaAllegatiPasso(infoModal.files);
-          aggiornaSn({ richieste_info: d.richieste || [], in_carico_a_me: false,
-            ...(d.avanzamento_qualita ? { avanzamento_qualita: d.avanzamento_qualita } : {}) });
-          setInfoModal(null);
-          const inv = d.invio || {};
-          flash({ ok: !errAll, text: `Richiesta inviata${inv.inviate ? ` · ${inv.inviate} mail` : ""}${(inv.senza_email || []).length ? ` · senza email: ${inv.senza_email.join(", ")}` : ""}${esitoAllegati(infoModal.files, errAll)}` }, errAll ? 9000 : 6000);
-          loadOrdini();
-        } catch (e) {
-          setInfoModal((m) => (m ? { ...m, busy: false, err: e.message } : m));
-        }
+      // Domanda, risposta e passo si scrivono nella conversazione (le chiamate restano quelle di sempre).
+      const chatDomanda = async ({ come, destinatari, messaggio, scadenza, files }) => {
+        const d = await postJson(API.qualita_richiedi_info, { local_id: sn.local_id, destinatari, messaggio, come, scadenza: scadenza || "" }, "Richiesta informazioni");
+        const errAll = await caricaAllegatiPasso(files);
+        aggiornaSn({ richieste_info: d.richieste || [], in_carico_a_me: false,
+          ...(d.avanzamento_qualita ? { avanzamento_qualita: d.avanzamento_qualita } : {}) });
+        const inv = d.invio || {};
+        flash({ ok: !errAll, text: `Domanda inviata${inv.inviate ? ` · ${inv.inviate} mail` : ""}${(inv.senza_email || []).length ? ` · senza email: ${inv.senza_email.join(", ")}` : ""}${esitoAllegati(files, errAll)}` }, errAll ? 9000 : 6000);
+        loadOrdini();
+      };
+      const chatPasso = async (testo) => {
+        await postJson(`${API.registro}/passo`, { local_id: sn.local_id, testo }, "Passo");
+        caricaChat();
       };
       const caricaPersone = async (ruolo) => {
         try {
@@ -2549,32 +2698,22 @@
           setIncModal((m) => (m ? { ...m, busy: false, err: e.message } : m));
         }
       };
-      const rispondiRichiesta = async (testoDato, silenzioso = false) => {
-        const testo = (typeof testoDato === "string" ? testoDato : rispInfo).trim();
-        if (!testo || !sn.local_id) return false;
-        try {
-          const d = await postJson(API.qualita_rispondi_info, { local_id: sn.local_id, testo }, "Risposta alla richiesta");
-          aggiornaSn({ richieste_info: d.richieste || [], ruoli_risposta: [], in_carico_a_me: false,
-            ...(sn.avanzamento_qualita === AVANZAMENTO_CHIARIMENTI && !(d.richieste || []).some((r) => r.aperta) ? { avanzamento_qualita: "In attesa" } : {}) });
-          const errAll = await caricaAllegatiPasso(rispFiles);
-          const nAll = rispFiles;
-          setRispInfo(""); setRispAperta(false); setRispFiles([]);
-          if (!silenzioso) {
-            flash({ ok: !errAll, text: "Risposta inviata · l'anomalia torna a chi ha chiesto" + esitoAllegati(nAll, errAll) }, errAll ? 9000 : 5000);
-            loadOrdini();
-          }
-          return true;
-        } catch (e) {
-          flash({ ok: false, text: "Errore nella risposta alla qualità: " + e.message }, 7000);
-          return false;
-        }
+      const chatRisposta = async (testo, files) => {
+        const d = await postJson(API.qualita_rispondi_info, { local_id: sn.local_id, testo }, "Risposta alla richiesta");
+        aggiornaSn({ richieste_info: d.richieste || [], ruoli_risposta: [], in_carico_a_me: false,
+          ...(sn.avanzamento_qualita === AVANZAMENTO_CHIARIMENTI && !(d.richieste || []).some((r) => r.aperta) ? { avanzamento_qualita: "In attesa" } : {}) });
+        const errAll = await caricaAllegatiPasso(files);
+        flash({ ok: !errAll, text: "Risposta inviata · l'anomalia torna a chi ha chiesto" + esitoAllegati(files, errAll) }, errAll ? 9000 : 5000);
+        loadOrdini();
       };
-      // Finestra «Chiedi informazioni»: chi guarda chiede con il suo ruolo (qualità,
-      // capocommessa, controllore) agli altri due.
-      const apriRichiesta = () => {
-        const come = (sn.ruoli_richiesta || [])[0] || "qualita";
-        setInfoModal({ come, cc: come === "qualita", controllore: false, qualita: come !== "qualita", messaggio: "", scadenza: "", files: [], busy: false, err: "" });
+      // Dal dettaglio alla conversazione: la apre sull'anomalia e prepara il riquadro in fondo.
+      const apriChat = (richiesta) => {
+        if (isMobile) setMobilePanel("chat");
+        else if (colChiuse.chat) toggleColonna("chat");
+        setChatLivello("an");
+        setChatRichiesta(richiesta ? { ...richiesta } : null);
       };
+      const parlane = (cita) => <button type="button" className="ga-link ga-parlane" title="Scrivine nella conversazione" onClick={() => apriChat({ cita })}>Parlane</button>;
       const rispostaVista = async () => {
         try {
           const d = await postJson(API.qualita_risposta_vista, { local_id: sn.local_id }, "Risposta letta");
@@ -2584,60 +2723,32 @@
           flash({ ok: false, text: "Errore: " + e.message }, 7000);
         }
       };
-      // Riquadro unico delle richieste di informazioni (nei due sensi), in cima al blocco
-      // del capocommessa: la risposta per chi ne ha una aperta, «Ho letto» per chi ha chiesto.
+      // Domande e risposte stanno nella conversazione: qui resta la riga di quello che aspetta.
       const renderRichieste = () => {
         const mie = raggruppaRichieste(sn.richieste_info || []);
         const puoChiedere = !sn.chiudere && (sn.ruoli_richiesta || []).length > 0;
-        if (!mie.length && !puoChiedere) return null;
-        if (!mie.length) {
+        const perMe = mie.find((r) => r.aperta && (sn.ruoli_risposta || []).some((ruolo) => r.destinatari.includes(ruolo) && ruolo !== r.mittente_ruolo));
+        const aperta = perMe || mie.find((r) => r.aperta);
+        const daVedere = !perMe && mie.find((r) => r.da_vedere && (sn.ruoli_richiesta || []).includes(r.mittente_ruolo));
+        if (daVedere) {
           return (
-            <div className="ga-chiedi">
-              <button type="button" className="ga-link" onClick={apriRichiesta}>Chiedi informazioni…</button>
-              <span className="ga-hint">alla qualità, al capocommessa o al controllore: l'anomalia passa a chi deve rispondere</span>
+            <div className="ga-domanda is-mia"><b>Risposta di {daVedere.risposta_da}</b><span className="ga-domanda__t">{daVedere.risposta}</span>
+              <button type="button" className="ga-link" onClick={() => apriChat(null)}>Leggi</button>
+              <button type="button" className="ga-btn ga-btn--accent ga-btn--xs" onClick={rispostaVista}>Ho letto</button></div>
+          );
+        }
+        if (aperta) {
+          return (
+            <div className={`ga-domanda${perMe ? " is-mia" : ""}`}>
+              <b>Domanda aperta {perMe ? "a te" : aperta.destinatari.map((d) => `${d === "qualita" ? "alla" : "al"} ${NOMI_DESTINATARI[d] || d}`).join(" e ")}</b>
+              {aperta.scadenza && <span className={aperta.in_ritardo ? "ga-ritardo" : "ga-hint"}>entro il {aperta.scadenza}{aperta.in_ritardo ? " · in ritardo" : ""}</span>}
+              <span className="ga-domanda__t">{aperta.messaggio}</span>
+              {perMe ? <button type="button" className="ga-btn ga-btn--accent ga-btn--xs" onClick={() => apriChat({ modo: "risposta" })}>Rispondi</button>
+                : <button type="button" className="ga-link" onClick={() => apriChat(null)}>Vedi</button>}
             </div>
           );
         }
-        const perMe = (r) => r.aperta && (sn.ruoli_risposta || []).some((ruolo) => r.destinatari.includes(ruolo) && ruolo !== r.mittente_ruolo);
-        const puoRispondere = mie.some(perMe);
-        const daVedere = mie.some((r) => r.da_vedere && (sn.ruoli_richiesta || []).includes(r.mittente_ruolo));
-        const aperta = mie.some((r) => r.aperta);
-        const chiChiede = mie.find(perMe);
-        const nomeChiChiede = chiChiede && (chiChiede.mittente_ruolo === "cc" ? "Il capocommessa" : chiChiede.mittente_ruolo === "controllore" ? "Il controllore" : "La qualità");
-        return (
-          <div className={`ga-richieste ga-richieste--riga${puoRispondere || daVedere ? " is-aperta" : ""}`}>
-            <div className="ga-richieste__corpo">
-              <div className="ga-richieste__t">{puoRispondere ? `${nomeChiChiede} ti chiede`
-                : daVedere ? "Hai ricevuto risposta: decidi" : aperta ? "Richieste di informazioni in attesa" : "Richieste di informazioni"}</div>
-              {mie.map((r) => (
-                <div key={r.ids.join("-")} className="ga-richiesta">
-                  <div className="ga-richiesta__msg">{r.messaggio}</div>
-                  <div className="ga-hint">{r.da} ({NOMI_DESTINATARI[r.mittente_ruolo] || "qualità"}) · {r.il} · a {r.destinatari.map((d) => NOMI_DESTINATARI[d] || d).join(" e ")}
-                    {r.aperta && r.scadenza ? <> · <span className={r.in_ritardo ? "ga-ritardo" : ""}>entro il {r.scadenza}{r.in_ritardo ? " · in ritardo" : ""}</span></> : null}
-                    {r.aperta && r.solleciti ? ` · ${r.solleciti} sollecit${r.solleciti === 1 ? "o" : "i"}` : ""}</div>
-                  {!r.aperta && <div className="ga-richiesta__risp"><span className="ga-hint">Risposta di {r.risposta_da} · {r.risposta_il}</span><div>{r.risposta}</div></div>}
-                </div>
-              ))}
-            </div>
-            <div className="ga-richieste__btn">
-              {puoRispondere && !rispAperta && (
-                <button type="button" className="ga-btn ga-btn--accent ga-btn--xs" onClick={() => setRispAperta(true)}>Rispondi</button>
-              )}
-              {daVedere && <button type="button" className="ga-btn ga-btn--accent ga-btn--xs" onClick={rispostaVista}>Ho letto</button>}
-              {puoChiedere && <button type="button" className="ga-btn ga-btn--ghost-dark ga-btn--xs" onClick={apriRichiesta}>Chiedi…</button>}
-            </div>
-            {puoRispondere && rispAperta && (
-              <div className="ga-richiesta__form ga-richieste__pieno">
-                <textarea className="ga-input" rows={2} autoFocus value={rispInfo} onChange={(e) => setRispInfo(e.target.value)} placeholder="Scrivi le informazioni richieste…" />
-                {campoAllegati(rispFiles, setRispFiles)}
-                <div className="ga-richiesta__azioni">
-                  <button type="button" className="ga-btn ga-btn--ghost-dark ga-btn--xs" onClick={() => { setRispAperta(false); setRispInfo(""); setRispFiles([]); }}>Annulla</button>
-                  <button type="button" className="ga-btn ga-btn--accent ga-btn--xs" disabled={!rispInfo.trim()} onClick={rispondiRichiesta}>Invia risposta</button>
-                </div>
-              </div>
-            )}
-          </div>
-        );
+        return puoChiedere ? <div className="ga-chiedi"><button type="button" className="ga-link" onClick={() => apriChat({ modo: "domanda" })}>Chiedi informazioni…</button></div> : null;
       };
 
       // ── Giro della risposta di cliente / terzista: attesa, risposta, compiti ──
@@ -2680,6 +2791,13 @@
         } catch (e) {
           setRispModal((x) => (x ? { ...x, busy: false, err: e.message } : x));
         }
+      };
+      const chatAffida = async (compito, messaggioId) => {
+        const d = await postJson(API.compito, { local_id: sn.local_id, compito, origine: "messaggio", messaggio_id: messaggioId || "" }, "Compito affidato");
+        applicaGiro(d, { in_carico_a_me: false });
+        const inv = d.invio || {};
+        flash({ ok: true, text: `Compito affidato${inv.mail ? " · mail inviata" : inv.email === "" ? " · nessuna email in anagrafica" : ""}` }, 6000);
+        loadOrdini();
       };
       const salvaCompito = async () => {
         const m = compModal;
@@ -3065,6 +3183,11 @@
 
       // Riga compatta dell'elenco OP: numero, P/N e contatori; il resto è nella scheda
       // dell'OP in cima alla colonna Anomalie.
+      // Messaggi non letti: per l'OP aperto vale il conteggio della conversazione, già aggiornato.
+      const badgeMsg = (o) => {
+        const n = chat && opKey(o) === opKey(op) ? chat.non_letti : Number(o.messaggi_non_letti || 0);
+        return n > 0 ? <span className="cv-n" title={n === 1 ? "1 messaggio non letto" : `${n} messaggi non letti`}>{Ico.chat}{n}</span> : null;
+      };
       const renderOpRiga = (o) => {
                     const sel = opKey(o) === opKey(op);
                     const tot = Number(o.anomalie_count || 0);
@@ -3079,6 +3202,7 @@
                           {String(o.stato || "").toLowerCase() === "benestare" && <span className="ga-pill ga-pill--ben">Benestare</span>}
                         </span>
                         <span className="ga-opr__cnt">
+                          {badgeMsg(o)}
                           {daDec > 0 && <span className="ga-cnt ga-cnt--dec" title="Da decidere">{daDec}</span>}
                           {inCorso > 0 && <span className="ga-cnt ga-cnt--corso" title="Aperte con una decisione, in corso">{inCorso}</span>}
                           {tot > 0 && aperte === 0 && <span className="ga-cnt ga-cnt--ok" title="Tutte chiuse">✓</span>}
@@ -3243,7 +3367,7 @@
             const g = o.ferma_da_giorni;
             return (
               <button type="button" key={opKey(o)} className={`ga-coda${sel ? " is-sel" : ""}`} onClick={() => selectOp(o)}>
-                <span className="ga-coda__id">{o.id}</span>
+                <span className="ga-coda__id">{o.id} {badgeMsg(o)}</span>
                 <span className="ga-coda__sub">{o.pn && o.pn !== "—" ? o.pn : "—"} · {n ? `${n} tu${n === 1 ? "a" : "e"}` : "niente per te"}</span>
                 <span className={`ga-coda__eta${g >= 3 ? " is-hot" : ""}`}>{n && g != null ? <><b>{g}</b><small>{g === 1 ? "giorno" : "giorni"}</small></> : <small>—</small>}</span>
               </button>
@@ -3300,7 +3424,7 @@
                 const { sel, daDec, inCorso } = rigaOp(o);
                 return (
                   <tr key={opKey(o)} className={sel ? "is-sel" : ""} onClick={() => { selectOp(o); setVistaOp("elenco"); }} title="Apri l'OP">
-                    <td className="ga-tab__op"><b>{o.id}</b></td><td className="ga-tab__pn">{o.pn}</td><td data-l="Capocommessa">{o.capo}</td><td data-l="CAR">{o.car}</td>
+                    <td className="ga-tab__op"><b>{o.id}</b> {badgeMsg(o)}</td><td className="ga-tab__pn">{o.pn}</td><td data-l="Capocommessa">{o.capo}</td><td data-l="CAR">{o.car}</td>
                     <td className="r" data-l="Da decidere">{daDec ? <span className="ga-cnt ga-cnt--dec">{daDec}</span> : "—"}</td>
                     <td className="r" data-l="In corso">{inCorso || "—"}</td><td className="r" data-l="Chiuse">{(Number(o.anomalie_count || 0) - apertiDi(o)) || "—"}</td>
                     <td className="r" data-l="Tue">{o.anomalie_in_carico_count || "—"}</td>
@@ -3343,9 +3467,11 @@
         return (
           <Conversazione dati={chat} errore={chatErrore} opId={chatOp} anomaliaId={sn.local_id || ""} livello={chatLivello} setLivello={setChatLivello}
             vista={chatVista} setVista={setChatVista} onApri={chatApriAnomalia} onVai={chatVai} onChiudi={isMobile ? null : () => toggleColonna("chat")}
-            onInviato={chatInviato} onLetto={chatLetto} onChiedi={apriRichiesta} nomiDest={NOMI_DESTINATARI}
-            onRispondi={() => { setRispAperta(true); chatVai({ anomalia_id: sn.local_id, sez: "cc" }); }}
-            puoChiedere={!sn.chiudere && (sn.ruoli_richiesta || []).length > 0} puoRispondere={perMe} />
+            onInviato={chatInviato} onLetto={chatLetto} nomiDest={NOMI_DESTINATARI}
+            ruoliRichiesta={sn.chiudere ? [] : sn.ruoli_richiesta || []} puoRispondere={perMe} puoAffidare={!!sn.puo_gestire_risposta && !sn.chiudere}
+            persone={personeCompito} caricaPersone={caricaPersoneCompito} onDomanda={chatDomanda} onRisposta={chatRisposta} onPasso={chatPasso} onAffida={chatAffida}
+            onFatto={(v) => setCompModal({ tipo: "fatto", id: v.id_compito, cosa: v.testo, nota: "", files: [], busy: false, err: "" })}
+            richiesta={chatRichiesta} onRichiestaLetta={() => setChatRichiesta(null)} />
         );
       };
       // Colonna chiusa: una striscia verticale con il titolo, un clic la riapre.
@@ -3644,6 +3770,7 @@
                         {canEditSelected && !editDesc && <button type="button" className="ga-link" onClick={() => setEditDesc(true)}>Modifica testo</button>}
                         {sn.can_sposta && <button type="button" className="ga-link" title="Sposta su un altro S/N dello stesso OP o di un altro OP" onClick={apriTaglia}>✂ Taglia</button>}
                         {sn.can_elimina && <button type="button" className="ga-link ga-link--danger" title="Solo chi l'ha inserita, finché nessuno ci ha lavorato" onClick={() => setAzAnom({ tipo: "elimina", busy: false, err: "" })}>Elimina</button>}
+                        {parlane({ k: "sezione:ctrl", tipo: "sezione", testo: "Segnalazione" })}
                       </div>
                       {editDesc ? (
                         <textarea className="ga-input" rows={4} value={desc} onChange={(e) => setDesc(e.target.value)} autoFocus />
@@ -3675,6 +3802,7 @@
                               {(sn.quote_cmm || [])[ri] && <button type="button" className="ga-btn ga-btn--outline ga-btn--xs ga-ctrl__quota"
                                 data-quota-pannello={sn.quote_cmm[ri]} data-titolo="Analisi della quota"
                                 title="Andamento, Cpk e storia della quota sugli ultimi pezzi del programma">Analisi quota</button>}
+                              {(sn.quote_cmm || [])[ri] && parlane({ k: `quota:${ri}`, tipo: "quota", testo: r })}
                               {!(sn.quote_cmm || [])[ri] && sn.quadro_cmm && <span className="ga-hint ga-ctrl__nolink"
                                 title="«Analisi quota» compare se la misura è stata presa dal report CMM («Apri segnalazione con N quote» o «+ Aggiungi» dalle quote del pezzo) o se porta il nome della caratteristica («car. nome»). Per collegarla: «Quote del pezzo» qui sotto.">non collegata al report CMM ⓘ</span>}
                             </div>
@@ -3744,6 +3872,7 @@
                     <div data-sez="cc" className={`ga-card ga-card--decision${dirty ? " is-dirty" : ""}${sezChiusa("cc") ? " is-chiusa" : ""}`}>
                       <div className="ga-card__head">
                         <TitoloSezione chiusa={sezChiusa("cc")} onToggle={() => toggleSez("cc")}>Capocommessa</TitoloSezione>
+                        {parlane({ k: "sezione:cc", tipo: "sezione", testo: "Capocommessa" })}
                       </div>
                       <PercorsoAnomalia passi={esitiInfo && esitiInfo.local_id === sn.local_id ? esitiInfo.percorso : null} />
                       {renderRichieste()}
@@ -3983,6 +4112,7 @@
                             <TitoloSezione chiusa={sezChiusa("qualita")} onToggle={() => toggleSez("qualita")}>Decisione qualità</TitoloSezione>
                             {sezChiusa("qualita") && sn.avanzamento_qualita && <span className="ga-pill ga-pill--muted">{sn.avanzamento_qualita}</span>}
                             {sn.qualita_da && <span className="ga-hint">{sn.qualita_da}{sn.qualita_il ? ` · ${sn.qualita_il}` : ""}</span>}
+                            {parlane({ k: "sezione:qualita", tipo: "sezione", testo: "Decisione qualità" })}
                           </div>
                           {!puo && !sn.avanzamento_qualita && !sn.note_qualita && !sn.numero_rdc && !attQualita.length && !(sn.richieste_info || []).length
                             ? <div className="ga-hint">{sn.chiudere ? "Nessuna decisione qualità." : "La decide la qualità (Configurazione → «Qualità»)."}</div>
@@ -4041,24 +4171,12 @@
                                   </div>
                                   {attQualita.length === 0 ? <div className="ga-hint">Nessun allegato della qualità.</div> : renderAttGrid(attQualita)}
                                 </div>
-                                {(sn.richieste_info || []).length > 0 && (
-                                  <div className="ga-richieste">
-                                    <div className="ga-richieste__t">Informazioni chieste</div>
-                                    {sn.richieste_info.map((r) => (
-                                      <div key={r.id} className="ga-richiesta">
-                                        <div className="ga-hint">{r.il} · a {(r.destinatari || []).map((x) => NOMI_DESTINATARI[x] || x).join(" e ")}{r.aperta ? (r.scadenza ? ` · entro il ${r.scadenza}${r.in_ritardo ? " · in ritardo" : ""}` : " · in attesa") : ""}</div>
-                                        <div className="ga-richiesta__msg">{r.messaggio}</div>
-                                        {!r.aperta && <div className="ga-richiesta__risp"><span className="ga-hint">{r.risposta_da} · {r.risposta_il}</span><div>{r.risposta}</div></div>}
-                                      </div>
-                                    ))}
-                                  </div>
-                                )}
                                 {puo && (
                                   <>
                                     {chiudeQ && <div className="ga-note ga-note--ok">Al salvataggio l'anomalia si chiude.</div>}
                                     <div className="ga-qualita__acts">
                                       <button type="button" className="ga-btn ga-btn--ghost-dark" disabled={qBusy}
-                                        onClick={() => setInfoModal({ come: "qualita", cc: true, controllore: false, qualita: false, messaggio: "", scadenza: "", files: [], busy: false, err: "" })}>Richiedi info aggiuntive…</button>
+                                        onClick={() => apriChat({ modo: "domanda", a: "cc" })}>Richiedi info aggiuntive…</button>
                                       <span className="ga-qualita__spacer" />
                                       <button type="button" className="ga-btn ga-btn--outline" disabled={qBusy} onClick={() => salvaQualita(false)}>{qBusy ? "Salvataggio…" : "Salva"}</button>
                                       <button type="button" className="ga-btn ga-btn--accent" disabled={qBusy} onClick={() => salvaQualita(true)}>Chiudi l'anomalia</button>
@@ -4304,33 +4422,6 @@
                     </>
                   );
                 })()}
-              </div>
-            </div>
-          )}
-
-          {/* Richiedi info aggiuntive (qualità) */}
-          {infoModal && (
-            <div className="ga-modal" role="dialog" aria-modal="true" aria-labelledby="ga-info-t">
-              <div className="ga-modal__box">
-                <div className="ga-modal__title" id="ga-info-t">Chiedi informazioni · {codiceAnomalia(sn.local_id)}</div>
-                <div className="ga-hint">Arriva una notifica e una mail con la domanda e i dati dell'anomalia; finché non rispondono l'anomalia è in carico a loro. Chiedi come <b>{NOMI_DESTINATARI[infoModal.come] || "qualità"}</b>.</div>
-                <div className="ga-flags">
-                  {infoModal.come !== "qualita" && <FlagToggle label="Qualità" checked={infoModal.qualita} onChange={() => setInfoModal({ ...infoModal, qualita: !infoModal.qualita })} />}
-                  {infoModal.come !== "cc" && <FlagToggle label="Capocommessa" checked={infoModal.cc} onChange={() => setInfoModal({ ...infoModal, cc: !infoModal.cc })} />}
-                  {infoModal.come !== "controllore" && <FlagToggle label="Controllore" checked={infoModal.controllore} onChange={() => setInfoModal({ ...infoModal, controllore: !infoModal.controllore })} />}
-                </div>
-                <textarea className="ga-input" rows={4} autoFocus value={infoModal.messaggio} placeholder="Cosa ti serve sapere? La domanda finisce nell'oggetto della mail."
-                  onChange={(e) => setInfoModal({ ...infoModal, messaggio: e.target.value })} />
-                {campoAllegati(infoModal.files, (files) => setInfoModal({ ...infoModal, files }))}
-                <label className="ga-field ga-field--riga"><FieldLabel>Risposta entro il</FieldLabel>
-                  <input type="date" className="ga-input ga-input--data" value={infoModal.scadenza} onChange={(e) => setInfoModal({ ...infoModal, scadenza: e.target.value })} />
-                  <span className="ga-hint">passata la data parte un sollecito al giorno; senza data, dopo 3 giorni</span>
-                </label>
-                {infoModal.err && <div className="ga-note ga-note--warn">{infoModal.err}</div>}
-                <div className="ga-modal__acts">
-                  <button type="button" className="ga-btn ga-btn--ghost-dark" disabled={infoModal.busy} onClick={() => setInfoModal(null)}>Annulla</button>
-                  <button type="button" className="ga-btn ga-btn--accent" disabled={infoModal.busy} onClick={inviaRichiestaInfo}>{infoModal.busy ? "Invio…" : "Invia richiesta"}</button>
-                </div>
               </div>
             </div>
           )}

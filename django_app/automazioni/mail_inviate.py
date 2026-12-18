@@ -39,6 +39,7 @@ ORIGINI = {
     "anomalie_decisioni_operatore": "Anomalie · decisioni a chi ha segnalato",
     "anomalie_segnala_car": "Anomalie · segnala a CAR",
     "anomalie_anomalia_incaricato": "Anomalie · anomalie affidate",
+    "anomalie_messaggi": "Anomalie · messaggi della conversazione",
     "anomalie_richiesta_info": "Anomalie · richiesta di informazioni",
     "anomalie_richiesta_info_sollecito": "Anomalie · sollecito richiesta di informazioni",
     "anomalie_risposta_info": "Anomalie · risposta a una richiesta",

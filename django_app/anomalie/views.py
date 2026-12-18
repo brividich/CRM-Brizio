@@ -3645,6 +3645,15 @@ def _ordini_payload(request, *, per_apertura: bool):
         logger.warning("anomalie: OP affidati a chi guarda non letti", exc_info=True)
         op_affidati_a_me = set()
 
+    non_letti: dict[str, int] = {}
+    if not per_apertura:
+        try:
+            from .conversazione import non_letti_per_op
+
+            non_letti = non_letti_per_op(request)
+        except Exception:
+            logger.warning("anomalie: messaggi non letti per OP non contati", exc_info=True)
+
     result = []
     for r in rows:
         capo = _row_capocommessa(r)
@@ -3682,6 +3691,7 @@ def _ordini_payload(request, *, per_apertura: bool):
             "anomalie_in_carico_count": n_carico,
             "ferma_da_giorni": ferma_da,
             "anomalie_rdc_cliente_count": rdc_cliente,
+            "messaggi_non_letti": non_letti.get(titolo_l, 0),
         }
         if ruoli_attivi:
             item["can_edit"] = (is_super or vede_rdc or titolo_l in op_affidati_a_me

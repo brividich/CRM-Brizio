@@ -112,7 +112,12 @@ Segnalazione e gestione anomalie rilevate in produzione dagli operatori.
 - Accesso: chi vede l'OP (`_can_view_anomalie_for_op`, sull'OP letto dalla riga dell'anomalia). Note interne: solo `puo_decisione_qualita`, filtrate dal server anche nei conteggi, mai nel registro attività; niente allegati, perché la cartella dell'anomalia la vede tutto l'OP. Nessun allegato nemmeno sul thread generale.
 - Pagina: componente `Conversazione` in `gestione_anomalie.jsx`, quarta colonna (affiancata da 1600 px, sopra il dettaglio sotto, scheda «Chat» sotto 1024 px). Aggiornamento ogni 60 secondi con la pagina in vista. Le sezioni del dettaglio hanno `data-sez` per il salto dalle righe grigie.
 - Un'anomalia su cui ha scritto qualcun altro non si elimina più; eliminandola vanno via anche messaggi e letture.
-- Non ancora: menzioni con avviso, messaggio → compito, quote CMM citate, «Rispondi dalla mail», messaggi rapidi.
+- Avvisi (`conversazione_avvisi.py`, mig `0041`): chi è citato (`menzioni`, il nome dev'essere nel testo) e chi ha l'anomalia in carico vanno in coda in `AnomaliaAffidataInAttesa` (`messaggio_id` valorizzato), la stessa della mail «affidate»: una mail per persona e OP dopo 10 minuti di quiete, al massimo 60. Si saltano i messaggi già letti e chi non vede l'OP; le note interne non avvisano mai. Tipo di mail `messaggi`.
+- Citazioni (`cita`): la pagina manda solo `quota:<n>` o `sezione:<ctrl|cc|qualita>`; testo e indirizzo li ricava il server.
+- Compiti: `POST /api/anomalie/compito` accetta `messaggio_id` (della stessa anomalia, mai una nota interna); origine `messaggio`. Le voci `compito` e `compito_fatto` vengono da `AnomaliaCompito`.
+- Domande, risposte e passi si scrivono solo dalla conversazione (stesse API di prima); nel dettaglio resta la riga «Domanda aperta a …».
+- `conversazione.non_letti_per_op`: `messaggi_non_letti` nell'elenco OP, con l'OP che l'anomalia ha adesso.
+- Non ancora: «Rispondi dalla mail», messaggi rapidi.
 
 ## Testi delle mail (18/12/2026)
 

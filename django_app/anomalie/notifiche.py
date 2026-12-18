@@ -178,6 +178,13 @@ def stato_pannello() -> dict:
             "toggle": None, "attiva": True, "log": "anomalia_incaricato", "motore": "anomalie_pending_notifications",
         },
         {
+            "code": "messaggi", "titolo": "Messaggi della conversazione",
+            "quando": "10 minuti dopo l'ultimo messaggio (al massimo un'ora): una mail sola per persona e OP, insieme "
+                      "alle anomalie affidate. I messaggi già letti non partono.",
+            "auto": "Chi è citato con @nome (notifica nel portale subito) e chi ha l'anomalia in carico. Mai le note interne.",
+            "liste": [], "toggle": None, "attiva": True, "log": "messaggi", "motore": "anomalie_pending_notifications",
+        },
+        {
             "code": "richieste_info", "titolo": "Richieste di informazioni, risposte e solleciti",
             "quando": "Subito, alla domanda e alla risposta; sollecito una volta al giorno se la risposta è in ritardo.",
             "auto": "Chi deve rispondere; alla risposta, chi aveva chiesto.", "liste": [],
@@ -235,7 +242,7 @@ def stato_pannello() -> dict:
     ]
 
     invii = _ultimi_invii({"mail_action", "promemoria_controllo", "conferma_aggiornamenti", "decisioni_operatore",
-                           "segnala_car", "anomalia_incaricato", "richiesta_info", "compito_affidato", "risposta_attesa",
+                           "segnala_car", "anomalia_incaricato", "messaggi", "richiesta_info", "compito_affidato", "risposta_attesa",
                            "op_completato", "escalation_resoconto", "ricorrenza_pn",
                            "digest_settimanale"})
     motori = _motori()

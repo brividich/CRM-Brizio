@@ -29,6 +29,7 @@ class AnomalieEmailLog(models.Model):
         DECISIONI_OPERATORE = "decisioni_operatore", "Decisioni a chi ha segnalato"
         SEGNALA_CAR = "segnala_car", "Segnala a CAR"
         INCARICATO = "anomalia_incaricato", "Anomalie affidate"
+        MESSAGGI = "messaggi", "Messaggi della conversazione"
         RICHIESTA_INFO = "richiesta_info", "Richiesta di informazioni"
         RICHIESTA_INFO_SOLLECITO = "richiesta_info_sollecito", "Sollecito richiesta di informazioni"
         RISPOSTA_INFO = "risposta_info", "Risposta a una richiesta"

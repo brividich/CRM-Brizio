@@ -1,0 +1,181 @@
+"""Avvisi dei messaggi della conversazione: chi è citato con @nome e chi ha l'anomalia in carico.
+
+La mail è quella unica per persona e OP delle anomalie affidate (``incaricati.invia_affidate_in_attesa``):
+qui si mettono in coda le righe e si scrive il testo. Le note interne non avvisano nessuno.
+"""
+from __future__ import annotations
+
+import json
+import logging
+
+from .avvisi import invia_notifica as _invia_notifica
+
+logger = logging.getLogger(__name__)
+
+MAX_MENZIONI = 20
+
+
+def menzioni_nel_testo(grezzo, testo: str) -> list[dict]:
+    """Le persone indicate dalla pagina il cui «@Nome Cognome» è davvero nel testo."""
+    from .incaricati import persona
+
+    try:
+        ids = json.loads(grezzo or "[]")
+    except (TypeError, ValueError):
+        return []
+    out = []
+    for uid in (ids if isinstance(ids, list) else [])[:MAX_MENZIONI]:
+        p = persona(uid)
+        if p and p.get("nome") and f"@{p['nome']}".lower() in testo.lower() and all(x["id"] != p["id"] for x in out):
+            out.append({"id": int(p["id"]), "nome": p["nome"]})
+    return out
+
+
+def _utente_django(legacy_id):
+    from django.contrib.auth import get_user_model
+
+    return get_user_model().objects.filter(profile__legacy_user_id=int(legacy_id), is_active=True).first()
+
+
+def vede_op(legacy_id, op_id: str) -> bool:
+    """La persona (non chi sta scrivendo) può aprire l'OP: stessa regola delle pagine."""
+    from django.test import RequestFactory
+
+    from .views import _can_view_anomalie_for_op
+
+    try:
+        utente = _utente_django(legacy_id)
+        if utente is None:
+            return False
+        richiesta = RequestFactory().get("/gestione-anomalie")
+        richiesta.user = utente
+        return bool(_can_view_anomalie_for_op(richiesta, op_id))
+    except Exception:
+        logger.warning("messaggi: accesso all'OP non verificato persona=%s", legacy_id, exc_info=True)
+        return False
+
+
+def _in_carico(anomalia_id: int, op_id: str, row: dict) -> list[int]:
+    """``utenti.id`` di chi ha l'anomalia in carico adesso."""
+    from . import decisione_qualita as dq
+    from .incaricati import nome_di_serie
+    from .mail_action_service import find_legacy_user_by_name
+    from .qualita_mail import _destinatari_legacy
+
+    info = dq.info_per_anomalie([anomalia_id]).get(anomalia_id)
+    ruoli = dq.ruoli_in_carico(row, info)
+    out = [int(r[2:]) for r in ruoli if str(r).startswith("p:") and str(r)[2:].isdigit()]
+    out += [int(u.pk) for _r, u in _destinatari_legacy(anomalia_id, op_id, sorted(ruoli))]
+    nomi = list((info or {}).get("car_assegnati") or []) if dq.RUOLO_CAR in ruoli else []
+    incaricati = (info or {}).get("incaricati") or {}
+    if "car_op" in ruoli and "car_op" in incaricati:
+        out.append(int(incaricati["car_op"]["id"]))
+    elif "car_op" in ruoli:
+        nomi.append(nome_di_serie("car_op", row, info))
+    for nome in nomi:
+        u = find_legacy_user_by_name(nome)
+        if u is not None:
+            out.append(int(u.pk))
+    return list(dict.fromkeys(out))
+
+
+def avvisa(request, m, row: dict | None) -> dict:
+    """Notifica subito a chi è citato, riga nella mail unica a citati e a chi ha l'anomalia in carico.
+    Ritorna ``{"citati": [...], "non_vedono": [...]}``. Mai bloccante."""
+    from .automazioni_service import contatto_operatore, op_url
+    from .codice import codice_anomalia
+    from .quality_models import AnomaliaAffidataInAttesa
+    from .views import _request_legacy_user_id
+
+    esito = {"citati": [], "non_vedono": []}
+    if m.interno:
+        return esito
+    try:
+        me = _request_legacy_user_id(request)
+        dove = codice_anomalia(m.anomalia_id) if m.anomalia_id else "conversazione generale"
+        citati = []
+        for p in m.menzioni or []:
+            if me is not None and p["id"] == int(me):
+                continue
+            # Chi non vede l'OP non riceve il testo: lo si dice a chi scrive.
+            if not vede_op(p["id"], m.op_id):
+                esito["non_vedono"].append(p["nome"])
+                continue
+            citati.append(p["id"])
+            esito["citati"].append(p["nome"])
+            try:
+                _invia_notifica(legacy_user_id=p["id"], tipo="anomalia_da_gestire", url_azione=op_url(m.op_id),
+                                messaggio=f"OP {m.op_id}, {dove}: {m.autore_display} ti ha citato — {m.testo}"[:500])
+            except Exception:
+                logger.warning("messaggi: notifica non creata messaggio=%s", m.pk, exc_info=True)
+        persone = list(citati)
+        if m.anomalia_id and row is not None:
+            persone += [u for u in _in_carico(int(m.anomalia_id), m.op_id, row) if u not in persone]
+        for uid in persone:
+            if (me is not None and uid == int(me)) or not contatto_operatore(uid)[0]:
+                continue
+            AnomaliaAffidataInAttesa.objects.create(
+                legacy_user_id=uid, op_key=m.op_key, op_id=m.op_id, anomalia_id=m.anomalia_id, messaggio_id=m.pk,
+                da=m.autore_display, ruolo="citato" if uid in citati else "", verifica_incarico=False)
+    except Exception:
+        logger.warning("messaggi: avvisi non preparati messaggio=%s", m.pk, exc_info=True)
+    return esito
+
+
+def ancora_da_leggere(riga) -> bool:
+    """Il messaggio c'è ancora e la persona non l'ha già letto nel portale."""
+    from .conversazione import _thread
+    from .conversazione_models import AnomaliaLettura, AnomaliaMessaggio
+
+    if not AnomaliaMessaggio.objects.filter(pk=riga.messaggio_id, interno=False).exists():
+        return False
+    return not AnomaliaLettura.objects.filter(
+        utente__profile__legacy_user_id=riga.legacy_user_id, thread=_thread(riga.anomalia_id, riga.op_id),
+        ultimo_id__gte=riga.messaggio_id).exists()
+
+
+def mail_messaggi(*, email: str, nome: str, op_id: str, righe: list) -> bool:
+    """Mail unica con i messaggi non letti e, se ci sono, le anomalie affidate negli stessi minuti."""
+    from .automazioni_service import _render_mail, _send, op_portal_link
+    from .codice import codice_anomalia
+    from .conversazione_models import AnomaliaMessaggio
+
+    testi = {m.pk: m for m in AnomaliaMessaggio.objects.filter(
+        pk__in=[r.messaggio_id for r in righe if r.messaggio_id], interno=False)}
+    tabella, affidate, messaggi, citato = [], 0, 0, False
+    for r in righe:
+        codice = codice_anomalia(r.anomalia_id) if r.anomalia_id else "Generale OP"
+        if r.messaggio_id:
+            m = testi.get(r.messaggio_id)
+            if m is None:
+                continue
+            messaggi += 1
+            citato = citato or r.ruolo == "citato"
+            file = ", ".join(str(f.get("name") or "") for f in (m.allegati or []) if isinstance(f, dict))
+            testo = m.testo[:600] + (f" [allegati: {file}]" if file else "")
+            if (m.cita or {}).get("testo"):
+                testo = f"«{m.cita['testo']}» — {testo}"
+            tabella.append([codice, r.da or "—", testo.strip()])
+        else:
+            affidate += 1
+            cosa = " · ".join(x for x in (f"S/N {r.seriale}" if r.seriale else "", (r.descrizione or "")[:160], r.nota) if x)
+            tabella.append([codice, r.da or "—", f"Anomalia affidata a te: {cosa or '—'}"])
+    if not tabella:
+        return True
+    link = op_portal_link(op_id)
+    cosa_msg = "un messaggio" if messaggi == 1 else f"{messaggi} messaggi"
+    cosa = cosa_msg + (f" e {'un’anomalia affidata' if affidate == 1 else f'{affidate} anomalie affidate'} a te" if affidate else "")
+    codici = list(dict.fromkeys(x[0] for x in tabella))
+    subject = f"[Novicrom Hub] OP {op_id}{' · ' + codici[0] if len(codici) == 1 else ''} — {cosa}"
+    perche = "ti hanno citato" if citato else "hai l'anomalia in carico"
+    lines = [f"{cosa[:1].upper() + cosa[1:]} sull'OP {op_id} ({perche}).", ""]
+    lines += [f"  • {c} · {da}: {t}" for c, da, t in tabella]
+    if link:
+        lines += ["", f"Leggi e rispondi: {link}"]
+    html = _render_mail(
+        badge="Conversazione", eyebrow=f"OP {op_id}", title=f"{cosa[:1].upper() + cosa[1:]}",
+        intro=f"{'Buongiorno ' + nome + ', ' if nome else ''}{perche}: ecco cosa non hai ancora letto.",
+        columns=["Anomalia", "Da", "Messaggio"], rows=tabella, cta_url=link, cta_label="Leggi e rispondi",
+    )
+    return bool(_send(kind="anomalia_incaricato" if affidate else "messaggi", subject=subject, lines=lines, html=html,
+                      to=[email], op_id=op_id, context={"messaggi": sorted(testi), "affidate": affidate}))
