@@ -9,6 +9,9 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Storico retributivo: tabella dentro la pagina (18/12/2026)
+- `dipendente_retribuzioni.html`: niente più riquadro con scorrimento interno. La tabella usa tutta la larghezza, in verticale scorre la pagina e le intestazioni si fermano sotto il menu. Con molte voci le celle si compattano; se ancora non entrano compare una barra orizzontale sempre in vista sul fondo dello schermo, con data, anno e intestazioni che restano visibili. Nessuna migrazione.
+
 ## 1.37.0 - 2026-12-18
 
 ### Release: versione 1.37.0
