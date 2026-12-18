@@ -29,7 +29,7 @@ from typing import Literal
 
 from .audit_policy_classe_a import APPS_DA_CLASSIFICARE, BUSINESS_FULL_MODELS  # noqa: F401 - parte della politica
 
-AUDIT_POLICY_VERSION = 6
+AUDIT_POLICY_VERSION = 7
 
 # Esclusioni storiche (precedenti alla politica): ricorsione, cache, log già dedicati.
 _LEGACY_EXCLUDED_MODELS: frozenset[str] = frozenset({
@@ -98,6 +98,8 @@ TECHNICAL_EXCLUDED_MODELS: frozenset[str] = frozenset({
     "assets.spostamentorete", "assets.retegiorno",
     # 10/12/2026: storico dei nomi dei PC, riscritto dopo ogni lettura di Intune, WatchGuard e AD; è già uno storico.
     "security.nomepc",
+    # 18/12/2026: fin dove ognuno ha letto le conversazioni delle anomalie, riscritto a ogni apertura.
+    "anomalie.anomalialettura",
     # 17/12/2026: letture dell'API WatchGuard Cloud, scritte dai giri pianificati, nessuna persona dietro.
     "security.watchguardrilevamento",     # rilevamenti per PC (securityevents), ognuno è anche un evento del SOC
     "security.watchguardlicenza",         # licenze dell'account, rilette a ogni giro
@@ -145,6 +147,7 @@ METADATA_ONLY_MODELS: frozenset[str] = frozenset({
     "anagrafica.obbligol68anno",  # 14/12/2026: quadro obbligo L.68/99 per anno
     "assenze.certificazionepresenza",
     "dpi.consegnadpi",
+    "anomalie.anomaliamessaggio",  # 18/12/2026: testi della conversazione, anche note interne della qualità
     "ai_assistant.aiconversationmessage",
     "ai_assistant.aichatfeedback",
     "security.aiconversationmessage",

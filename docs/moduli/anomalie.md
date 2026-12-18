@@ -105,6 +105,15 @@ Segnalazione e gestione anomalie rilevate in produzione dagli operatori.
 - `regole_carico.py`: `SiteConfig["anomalie_regole_carico"]` = `{"regole": {evento: "ruolo:<cc|qualita|controllore|car_op|segnalatore>" | "persona:<utenti.id>"}, "nomi": {...}}`. `decisione_qualita.ruoli_in_carico` usa `destinazione()` dopo le regole fisse (chiusa, richiesta aperta, CAR segnalati); una persona entra come `p:<id>`. Copia in memoria 10 s. Pagina: Configurazione → Qualità, a riquadri per gruppo (due-tre colonne); il gruppo «Avanzamento» è la lista «Avanzamenti» di Configurazione (voci nuove comprese) più `AVANZAMENTI_FISSI` («Azione di recupero», «Apertura ORE/RIPI»), le stesse scelte della pagina.
 - Storia: `AnomaliaActionNota` (nota a margine di un `AnomaliaActionLog`), `POST /api/anomalie/registro/<id>/nota`, `POST /api/anomalie/registro/passo` (azione `passo`). `GET /api/anomalie/registro?codice=` è aperto a chi vede l'OP dell'anomalia; senza codice resta ad amministratori e «Supervisori».
 
+## Conversazione (18/12/2026)
+
+- Modelli in `conversazione_models.py` (mig `0039`): `AnomaliaMessaggio` (`anomalia_id` vuoto = thread generale dell'OP, cercato per `op_key`; quello di un'anomalia la segue anche se cambia OP) e `AnomaliaLettura` (per utente e thread `a:<id>` / `o:<op>`, ultimo messaggio visto, mai all'indietro).
+- `conversazione.py`: `GET /api/anomalie/conversazione?op_id=` restituisce i thread con i non letti e un solo flusso di voci (`msg`, `domanda`, `risposta`, `passo`, `evento`); `POST …/messaggio` (multipart); `POST …/letto` (`{"op_id", "letti": {"<id>"|"op": <messaggio>}}`, una richiesta per tutti i thread). Domande e risposte vengono da `AnomaliaRichiestaInfo`, eventi e passi da `AnomaliaActionLog`: niente è duplicato. Eventi: ultimi 600 per OP, con avviso a video se ce ne sono altri.
+- Accesso: chi vede l'OP (`_can_view_anomalie_for_op`, sull'OP letto dalla riga dell'anomalia). Note interne: solo `puo_decisione_qualita`, filtrate dal server anche nei conteggi, mai nel registro attività; niente allegati, perché la cartella dell'anomalia la vede tutto l'OP. Nessun allegato nemmeno sul thread generale.
+- Pagina: componente `Conversazione` in `gestione_anomalie.jsx`, quarta colonna (affiancata da 1600 px, sopra il dettaglio sotto, scheda «Chat» sotto 1024 px). Aggiornamento ogni 60 secondi con la pagina in vista. Le sezioni del dettaglio hanno `data-sez` per il salto dalle righe grigie.
+- Un'anomalia su cui ha scritto qualcun altro non si elimina più; eliminandola vanno via anche messaggi e letture.
+- Non ancora: menzioni con avviso, messaggio → compito, quote CMM citate, «Rispondi dalla mail», messaggi rapidi.
+
 ## Statistiche con l'ambito dell'utente (02/11/2026)
 
 Statistiche, Ricerca dettaglio, tendina degli OP e contatore della home passano da `_anomalie_scope_where`: con scope ASSIGNED contano solo gli OP in cui l'utente è capocommessa/CAR, con OWN_ANOMALIE quelli su cui ha aperto un'anomalia, come l'elenco OP (`api_db_ordini`).
