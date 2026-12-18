@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Elenco dipendenti: tipo contratto e livello dal contratto in vigore (18/12/2026)
+- `anagrafica/services/contratto_in_vigore.py` (nuovo): elenco, filtro «Tipo contratto», schede dei reparti, report dipendenti, stampa scheda, ex dipendenti, reportistica e relativi export leggono tipo e livello dallo storico contratti, come il riquadro «Contratto & Inquadramento». Prima leggevano due campi della scheda non più modificabili: livello sempre vuoto, tipo fermo al vecchio import.
+- Il livello resta un dato HR: senza permesso non compare nella stampa della scheda né nella reportistica (colonne, filtri, conteggi).
+- `services/anzianita.py`: chi è passato dalla somministrazione a un contratto con Novicrom rientra in «Anzianità di servizio».
+- Guida dell'elenco, `docs/moduli/anagrafica.md`. Test: `tests_contratto_in_vigore.py`. Nessuna migrazione, niente `collectstatic`.
+
 ### Anomalie: la citazione con «@» arriva sempre nel portale (18/12/2026)
 - `core/notifiche.py` (`ignora_preferenza`), `anomalie/conversazione_avvisi.py`: chi è citato riceve la notifica anche se le ha spente nelle sue preferenze; lo spegnimento dell'amministratore vale sempre e chi scrive lo legge subito.
 - `gestione_anomalie.jsx` (bundle ricompilato), guida, Centro guide, `docs/moduli/anomalie.md`. Test: `tests_conversazione_fase2.py`. Nessuna migrazione; serve `collectstatic`.

@@ -721,14 +721,17 @@ def _filter_dipendenti_rows(rows: list[dict], request) -> list[dict]:
     if centro:
         rows = [row for row in rows if str(row.get("centro_di_costo_nome") or "").strip().casefold() == centro.casefold()]
 
-    # Filtri su campi Django (area, tipologia_contratto)
-    if area_filter or contratto_filter:
-        az_qs = DipendenteAnagraficaAziendale.objects.all()
-        if area_filter:
-            az_qs = az_qs.filter(area__iexact=area_filter)
-        if contratto_filter:
-            az_qs = az_qs.filter(tipologia_contratto=contratto_filter)
-        allowed_ids = set(az_qs.values_list("legacy_anagrafica_id", flat=True))
+    # Filtri su campi Django: area della scheda, tipo del contratto in vigore
+    if area_filter:
+        allowed_ids = set(
+            DipendenteAnagraficaAziendale.objects.filter(area__iexact=area_filter)
+            .values_list("legacy_anagrafica_id", flat=True)
+        )
+        rows = [row for row in rows if int(row.get("id") or 0) in allowed_ids]
+    if contratto_filter:
+        from ..services.contratto_in_vigore import ids_con_tipologia
+
+        allowed_ids = ids_con_tipologia(contratto_filter)
         rows = [row for row in rows if int(row.get("id") or 0) in allowed_ids]
 
     # Dati incompleti (titolo di studio / patente non indicati): solo HR, perché
@@ -967,15 +970,14 @@ def dipendenti_list(request):
     # Stile C: una scheda per reparto con l'organico per tipo di contratto, sullo
     # stesso perimetro visibile dell'elenco (senza i filtri della barra).
     from ..services import sezioni_c
+    from ..services.contratto_in_vigore import contratti_in_vigore
     visibili = conta_stati["organico"]
-    tipologia_per_id = dict(
-        DipendenteAnagraficaAziendale.objects
-        .filter(legacy_anagrafica_id__in=[int(r.get("id") or 0) for r in visibili])
-        .values_list("legacy_anagrafica_id", "tipologia_contratto")
-    )
+    tipologia_per_id = {
+        lid: c.tipologia for lid, c in contratti_in_vigore([int(r.get("id") or 0) for r in visibili]).items()
+    }
     nomi_tipologia = dict(TipologiaContratto.objects.values_list("codice", "nome"))
     schede_reparti, legenda_reparti = sezioni_c.schede_reparti(
-        visibili, {k: (v or "") for k, v in tipologia_per_id.items()}, nomi_tipologia, reparto_attivo=reparto,
+        visibili, tipologia_per_id, nomi_tipologia, reparto_attivo=reparto,
     )
     reparti_griglia = sezioni_c.griglia(
         id="fmd-reparti", titolo="Reparti", icona="i-building",
@@ -1083,6 +1085,8 @@ def ex_dipendenti_list(request):
             legacy_anagrafica_id__in=cessati_ids
         ).only("legacy_anagrafica_id", "foto")
     }
+    from ..services.contratto_in_vigore import VUOTO, contratti_in_vigore
+    contratti = contratti_in_vigore(cessati_ids)
     for row in rows:
         legacy_id = int(row.get("id") or 0)
         az = az_map.get(legacy_id)
@@ -1095,9 +1099,7 @@ def ex_dipendenti_list(request):
             getattr(az, "data_assunzione_ultima", None)
             or getattr(az, "data_prima_assunzione", None)
         )
-        row["tipologia_contratto_display"] = (
-            az.get_tipologia_contratto_display() if az and az.tipologia_contratto else ""
-        )
+        row["tipologia_contratto_display"] = contratti.get(legacy_id, VUOTO).tipologia_label
 
     rows.sort(key=lambda row: (
         row.get("data_cessazione") or date.min,
@@ -2964,7 +2966,10 @@ def dipendente_print(request, legacy_id: int):
 
     can_hr = _helpers._check_hr_permission(request)
 
+    from ..services.contratto_in_vigore import VUOTO, contratti_in_vigore
+
     return render(request, "anagrafica/pages/dipendente_print.html", {
+        "contratto": contratti_in_vigore([legacy_id]).get(legacy_id, VUOTO),
         "dip": dip,
         "civile": civile,
         "aziendale": aziendale,
@@ -5322,18 +5327,16 @@ def dipendenti_report(request):
             if str(row.get("centro_di_costo_nome") or "").strip().casefold() == centro_filter.casefold()
         ]
 
-    # Filtri su campi Django: area aziendale canonica e tipologia_contratto
+    # Filtri su campi Django: area aziendale canonica e consenso privacy
     django_filter_ids: set[int] | None = None
     az_qs = DipendenteAnagraficaAziendale.objects.all()
     if area_filter:
         az_qs = az_qs.filter(area_aziendale__nome__iexact=area_filter)
-    if contratto_filter:
-        az_qs = az_qs.filter(tipologia_contratto=contratto_filter)
     if consenso_filter == "si":
         az_qs = az_qs.filter(consenso_privacy=True)
     elif consenso_filter == "no":
         az_qs = az_qs.filter(consenso_privacy=False)
-    if area_filter or contratto_filter or consenso_filter:
+    if area_filter or consenso_filter:
         django_filter_ids = set(az_qs.values_list("legacy_anagrafica_id", flat=True))
 
     # Filtro categoria protetta (da DipendenteAnagraficaCivile)
@@ -5351,6 +5354,11 @@ def dipendenti_report(request):
 
     if django_filter_ids is not None:
         all_rows = [row for row in all_rows if int(row.get("id") or 0) in django_filter_ids]
+    if contratto_filter:
+        from ..services.contratto_in_vigore import ids_con_tipologia
+
+        con_tipologia = ids_con_tipologia(contratto_filter)
+        all_rows = [row for row in all_rows if int(row.get("id") or 0) in con_tipologia]
     if civ_filter_ids is not None:
         all_rows = [row for row in all_rows if int(row.get("id") or 0) in civ_filter_ids]
 
@@ -5364,10 +5372,13 @@ def dipendenti_report(request):
         obj.legacy_anagrafica_id: obj
         for obj in DipendenteAnagraficaCivile.objects.filter(legacy_anagrafica_id__in=legacy_ids)
     }
+    from ..services.contratto_in_vigore import VUOTO, contratti_in_vigore, etichette_tipologia
+    contratti = contratti_in_vigore(legacy_ids)
     for row in all_rows:
         lid = int(row.get("id") or 0)
         az = az_map.get(lid)
         row["az"] = az
+        row["contratto"] = contratti.get(lid, VUOTO)
         row["civ"] = civ_map.get(lid)
 
     # Export CSV (no campi sensibili)
@@ -5395,8 +5406,8 @@ def dipendenti_report(request):
                 row.get("area_aziendale_nome", "") or "",
                 row.get("centro_di_costo_nome", "") or "",
                 getattr(az, "ruolo_aziendale", "") or "",
-                getattr(az, "get_tipologia_contratto_display", lambda: "")() if az else "",
-                getattr(az, "livello_inquadramento", "") or "",
+                row["contratto"].tipologia_label,
+                row["contratto"].livello,
                 getattr(az, "data_prima_assunzione", "") or "",
                 "Sì" if getattr(az, "consenso_privacy", False) else "No",
                 getattr(az, "email_aziendale", "") or "",
@@ -5427,7 +5438,7 @@ def dipendenti_report(request):
         "reparti": reparti_list,
         "aree": aree_opts,
         "centri_costo": list(CentroDiCosto.objects.filter(is_active=True).order_by("nome").values_list("nome", flat=True)),
-        "contratto_choices": DipendenteAnagraficaAziendale.CONTRATTO_CHOICES,
+        "contratto_choices": list(etichette_tipologia().items()),
         "n_totale": len(all_rows),
     })
 

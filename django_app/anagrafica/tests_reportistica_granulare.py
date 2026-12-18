@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import io
 from datetime import date, timedelta
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
@@ -41,6 +42,10 @@ class OpzioniTest(TestCase):
 class GranularitaTest(_ConPersone):
     def setUp(self):
         super().setUp()
+        # Il livello è un dato HR: filtri e conteggi per livello valgono per chi ha il permesso.
+        p = patch("anagrafica.reportistica.sezioni._vede_dati_riservati", return_value=True)
+        p.start()
+        self.addCleanup(p.stop)
         from anagrafica.models import DipendenteQualifica, TipoQualifica
 
         self.patentino = TipoQualifica.objects.create(nome="Patentino sintetico", categoria="PROFESSIONALE")

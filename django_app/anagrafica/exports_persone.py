@@ -189,6 +189,9 @@ def _ex_dipendenti_rows(request: HttpRequest, scope: str) -> list[dict]:
         )
     }
 
+    from anagrafica.services.contratto_in_vigore import VUOTO, contratti_in_vigore
+
+    contratti = contratti_in_vigore(cessati_ids)
     out: list[dict] = []
     for row in rows:
         legacy_id = int(row.get("id") or 0)
@@ -207,7 +210,7 @@ def _ex_dipendenti_rows(request: HttpRequest, scope: str) -> list[dict]:
             "dipendente": naming.nome_completo(row.get("nome"), row.get("cognome")),
             "username": str(row.get("aliasusername") or "").strip(),
             "matricola": str(row.get("matricola") or "").strip(),
-            "contratto": az.get_tipologia_contratto_display() if az and az.tipologia_contratto else "",
+            "contratto": contratti.get(legacy_id, VUOTO).tipologia_label,
             "data_assunzione": _d(data_assunzione),
             "data_cessazione": _d(data_cessazione),
         })
