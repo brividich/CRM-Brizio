@@ -179,7 +179,7 @@ SEZIONI: list[dict] = [
                   "descrizione del report (anche più parole, in qualsiasi ordine); «Ordina» come nel report, per volte fuori, Cpk peggiore, vicinanza al limite o nome. La "
                   "casella accanto a una quota la mette nel Confronto (fino a 6). «senza toll.» = valore che il report "
                   "stampa senza tolleranze (es. le coordinate Y e Z di una posizione): se ne segue l'andamento, ma non va "
-                  "mai fuori e non ha Cpk. Non si registrano le righe del report con due valori stampati uno sopra "
+                  "mai fuori e non ha Cpk. Se il programma ha ricalcolato una quota vale il valore stampato. Non si registrano le righe con due valori visibili uno sopra "
                   "l'altro, perché il dato non è certo: per quelle vale il PDF."),
             ("def", [
                 ("Quota", "statistiche (misure, fuori, media e scarto dal nominale, deviazione standard σ, Cp, Cpk con "

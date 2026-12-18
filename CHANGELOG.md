@@ -15,6 +15,10 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 - Analisi quote: filtri su una riga, il resto in «Altri filtri» con i filtri in uso in vista (`_analisi_app.html`, `analisi_quote.js`, `analisi_quote.css`).
 - Guida, Centro guide, `docs/moduli/produzione.md`. Test: `tests_comandi_pagine.py`. Nessuna migrazione; serve `collectstatic`.
 
+### Report CMM: registrate le quote ricalcolate (18/12/2026)
+- Dopo un ricalcolo il programma della CMM lascia nel PDF il valore di prima, trasparente, sotto quello stampato: il portale li leggeva entrambi e scartava la riga. Ora vale il valore stampato (`anomalie/report_cmm.py`, `_parole_stampate`). Restano fuori solo le righe con due valori entrambi visibili.
+- Sempre `LETTORE = 4`. Guida, Centro guide, `docs/moduli/produzione.md`. Test: `tests_report_cmm.py`. Nessuna migrazione.
+
 ### Report CMM: si cerca per descrizione anche nel caricamento e in Analisi quote (18/12/2026)
 - Apertura segnalazione, «Dal report CMM (PDF)»: «Cerca quota o descrizione» fra tutte le righe lette; i valori senza tolleranza si leggono «senza toll.» e non più «+0 / 0 · Dentro» (`apertura_segnalazione.jsx` e bundle).
 - Analisi quote e pagina del report CMM: la ricerca accetta più parole in qualsiasi ordine, nel nome o nella descrizione (`analisi_quote.js`, `protocollo.js`).

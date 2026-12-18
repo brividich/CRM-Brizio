@@ -548,9 +548,10 @@ class DescrizioniPdfTests(SimpleTestCase):
             ])
 
 
-def _pdf_vecchio_a_sinistra(punti: int = 0) -> bytes:
+def _pdf_vecchio_a_sinistra(punti: int = 0, ricalcolata: bool = False) -> bytes:
     """Formato vecchio (valori inventati) con i nomi a sinistra dell'intestazione «Name»: angoli in gradi, valori senza
-    tolleranza, tipo lungo sotto «Aktual», coordinate a inizio pagina, due valori sovrapposti. ``punti`` = righe in più."""
+    tolleranza, tipo lungo sotto «Aktual», coordinate a inizio pagina, due valori sovrapposti. ``punti`` = righe in più;
+    ``ricalcolata`` = una quota con il valore di prima trasparente sotto quello stampato."""
     import fitz
 
     doc = fitz.open()
@@ -584,6 +585,10 @@ def _pdf_vecchio_a_sinistra(punti: int = 0) -> bytes:
     riga(185, "Doppio_Cerchio", "D", "12.0002", "12.0000", "0.0180", "0.0000", "0.0002", "|-")
     scrivi(243, 185, "12.0082"); scrivi(462, 185, "0.0082")                     # secondo valore sopra il primo
     riga(200, "064,00", "Pos2D", "0.0584", "0.0000", "0.1000", "", "0.0584", "|--")
+    if ricalcolata:
+        for x, v in ((241, "219.2578"), (458, "0.1608"), (516, "0.0108")):
+            pagina.insert_text((x, 215), v, fontsize=8, fill_opacity=0)
+        riga(215, "070,00", "DistCart", "219.2378", "219.0970", "0.1500", "0.0000", "0.1408", "|----")
     nuova()
     riga(120, "", "X", "0.0018", "0.0000", "", "", "0.0018")                   # coordinata della 064,00
     for n in range(punti):
@@ -612,6 +617,22 @@ class RigheASinistraTests(SimpleTestCase):
 
     def test_due_valori_sovrapposti_non_si_registrano(self):
         self.assertNotIn("Doppio_Cerchio", [r["caratteristica"] for r in rc.leggi_pdf(_pdf_vecchio_a_sinistra())["righe"]])
+
+    def test_quota_ricalcolata_vale_il_valore_stampato(self):
+        righe = [r for r in rc.leggi_pdf(_pdf_vecchio_a_sinistra(ricalcolata=True))["righe"] if r["caratteristica"] == "070,00"]
+        self.assertEqual(len(righe), 1)
+        self.assertEqual(float(righe[0]["misurato"]), 219.2378)
+        self.assertFalse(righe[0]["fuori"])
+        self.assertFalse(righe[0]["da_verificare"])
+
+    def test_pagina_tutta_trasparente_si_legge_lo_stesso(self):
+        import fitz
+
+        doc = fitz.open()
+        pagina = doc.new_page()
+        for x in (50, 51):
+            pagina.insert_text((x, 100), "testo", fontsize=8, fill_opacity=0)
+        self.assertEqual(len(rc._parole_stampate(pagina)), 2)
 
     def test_report_con_piu_di_800_quote(self):
         self.assertEqual(len(rc.leggi_pdf(_pdf_vecchio_a_sinistra(punti=1200))["righe"]), 1205)
