@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Analisi quote › 3D: posizioni giuste negli allineamenti, schema senza CAD, vista più leggibile (18/12/2026)
+- **Corretto** (`produzione/calypso_3d.py`): le geometrie scritte in un allineamento CALYPSO con nome si riportano nel sistema del pezzo con la definizione del programma. Prima potevano finire su un'altra faccia o un altro foro. Se l'allineamento non è definito o non torna sul modello, la quota passa in «Non sul modello» con il motivo.
+- Programmi CALYPSO fatti senza CAD: al posto di «non c'è il modello» si vede lo «Schema degli elementi» (fori, facce e punti nelle posizioni nominali), dichiarato come schema.
+- Vista (`aq_modello3d.js`, `aq_disegno.css`): numero del foro sull'imbocco e non a metà profondità, punti segnati dove si misurano e non al centro della faccia, spigoli del pezzo, zoom verso il puntatore, doppio clic per avvicinare un punto, due dita sul tablet, assi X/Y/Z, viste anche dal lato opposto.
+- I modelli 3D già preparati si rifanno da soli (giro dei report per i recenti, apertura per gli altri). `quote_cruscotto.html`, `views.py`, guide, Centro guide, `docs/moduli/produzione.md`. Test: `tests_modello3d.py`. Nessuna migrazione; serve `collectstatic`.
+
 ### Report CMM: le descrizioni delle quote si leggono tutte e si vedono nelle Quote dell'OP (18/12/2026)
 - Lettore (`anomalie/report_cmm.py`): non si perdono più le descrizioni lunghe, quelle dei report con intestazione «Nome» e quelle scritte su più righe di fila (unite con «›»). `LETTORE = 4` (`report_cmm_indice.py`): il giro rilegge i report già caricati.
 - «Quote dell'OP», «Quote del pezzo» e scheda OP: quote sotto la loro descrizione e «Cerca quota o descrizione»; descrizione anche nel dettaglio della quota (`segnalazioni.py`, `report_cmm_pagine.py`, `_quadro_quote.html`, `quota_pannello.js`, `produzione.css`).

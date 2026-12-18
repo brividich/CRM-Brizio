@@ -94,7 +94,7 @@ GUIDA = {
                       "le altre sono elencate a parte. Segue il filtro e la ricerca della pagina; i segni vicini si raggruppano "
                       "(«+N», clic per avvicinarsi); la casella «Ballon o quota…» trova un elemento; clic su uno stato della "
                       "legenda = nascondi/mostra; dalla scheda di una quota, «Vedi sul 3D» apre il suo elemento. «Sopra», «Davanti», «Lato» "
-                      "cambiano vista; «Trasparente» mostra i segni dietro e dentro il pezzo. Clic su un segno: per ogni quota "
+                      "cambiano vista (di nuovo = dal lato opposto); doppio clic = avvicina quel punto; «Trasparente» mostra i segni dietro e dentro il pezzo. Clic su un segno: per ogni quota "
                       "l'ultimo valore con i limiti e il mini-andamento. Sotto, per ogni quota non sul modello, il motivo. "
                       "Il 3D usa tutta la larghezza; «Schermo intero» (Esc per uscire). Cercando un ballon la vista si mette "
                       "lungo l'asse del foro o davanti alla faccia. I modelli grandi si preparano in background; in Quote CMM "
@@ -105,7 +105,9 @@ GUIDA = {
                       "(rosso al limite entro 10 pezzi, arancio in deriva, verde stabile); ◀ ▶ e «Scorri» passano da un pezzo "
                       "all'altro; «Misura» dà la distanza fra due punti o due ballon; «Link» copia l'indirizzo della vista. "
                       "«Colori: differenza fra due pezzi» (A → B) e «un OP contro gli altri» mostrano cosa è cambiato; "
-                      "«Segnala anomalia» nella scheda dell'elemento apre la segnalazione con le quote già scelte."),
+                      "«Segnala anomalia» nella scheda dell'elemento apre la segnalazione con le quote già scelte. "
+                      "Programma CALYPSO fatto senza CAD: «Schema degli elementi», cioè fori, facce e punti nelle posizioni "
+                      "nominali del programma, senza il pezzo."),
                 ("p", "Scheda «Disegno» (anteprima): il disegno ballonato del P/N con un cerchio sui numeri delle quote CMM, "
                       "colorato dallo stato della quota nel programma scelto; clic = le quote con quel numero. I ballon li mette "
                       "il portale da solo: testo del PDF dentro un cerchio, oppure sulle scansioni due letture uguali dell'AI "
@@ -189,11 +191,14 @@ GUIDA = {
     ],
     "problemi": [
         {
-            "sintomo": "La scheda «3D» dice che non c'è un programma CALYPSO con il modello",
+            "sintomo": "La scheda «3D» dice che non c'è un programma CALYPSO, oppure mostra lo «Schema degli elementi»",
             "perche": "nella cartella Collaudo del P/N non c'è la cartella del programma dell'ultimo report del programma "
-                      "scelto, oppure manca il file del modello (model.fct): il programma è stato fatto senza CAD.",
+                      "scelto. Lo schema compare quando manca il file del modello (model.fct): programma fatto senza CAD.",
             "fare": ["Controlla in Collaudo\\<P/N> che la cartella del programma CALYPSO abbia il nome del programma del report.",
                      "Molte quote «Non sul modello» è normale: si mostrano solo le posizioni verificate sulla geometria CAD.",
+                     "«Scritta nell'allineamento «X»…»: il programma misura quella quota in un altro sistema e non è certo dove "
+                     "sta rispetto al pezzo, quindi non si mostra.",
+                     "Per avere il modello al posto dello schema, chi programma la CMM carica il CAD nel programma CALYPSO.",
                      "Se dice «troppi da leggere», il modello ha più di 1.500.000 triangoli; oltre 450.000 si vede semplificato.",
                      "I modelli grandi si preparano in background quando arriva un report nuovo, col giro dei report "
                      "(10 programmi recenti per volta) o alla prima apertura; poi restano pronti finché il programma "
