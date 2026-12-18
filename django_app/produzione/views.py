@@ -1,6 +1,7 @@
 """Controllo dimensionale: elenco degli OP, scheda con i documenti di produzione, impostazioni."""
 from __future__ import annotations
 
+import json
 import logging
 import os
 from datetime import timedelta
@@ -653,6 +654,7 @@ def report_cmm(request, pk: int):
     url_anomalia = ""
     if op:
         url_anomalia = f"{reverse('apertura_segnalazione')}?{urlencode({'op_id': op['id'], 'report_cmm': report.pk})}"
+    tipi_id = json.dumps([[t, t] for t in sorted({r["idt"]["nome"] for r in righe if r["idt"]}, key=str.lower)])
     conta = dati["conta"]
     if not report.righe:
         esito = ("vuoto", "—")
@@ -668,7 +670,7 @@ def report_cmm(request, pk: int):
         request, "pn", report=report, righe=righe, gruppi=pagine_cmm.gruppi(righe), esito=esito,
         pannello=pagine_cmm.pannello(righe, report), conta=conta, filtro=filtro, prima=dati["prima"],
         dopo=dati["dopo"], proposte=pagine_cmm.proposte(report), op=op, motivi=MOTIVI_ESCLUSIONE,
-        url_anomalia=url_anomalia, st=st, url_gestione=services.url_anomalie(report.op) if report.op else "",
+        url_anomalia=url_anomalia, tipi_id=tipi_id, st=st, url_gestione=services.url_anomalie(report.op) if report.op else "",
         altri=altri[:pagine_cmm.MAX_ALTRI_SN], altri_tot=len(altri),
     ))
 

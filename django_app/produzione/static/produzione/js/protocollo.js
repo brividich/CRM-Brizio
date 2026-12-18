@@ -49,9 +49,9 @@
   righe.forEach(function (r) {
     r.addEventListener("click", function () { mostra(r.getAttribute("data-i"), false); });
     r.addEventListener("keydown", function (e) {
-      var k = righe.indexOf(r);
-      var vicina = function (passo) { for (var j = k + passo; j >= 0 && j < righe.length; j += passo) if (!righe[j].hidden) return righe[j]; return null; };
-      var giu = e.key === "ArrowDown" ? vicina(1) : null, su = e.key === "ArrowUp" ? vicina(-1) : null;
+      if (e.target !== r) return;
+      var vis = inOrdine(), k = vis.indexOf(r);
+      var giu = e.key === "ArrowDown" ? vis[k + 1] : null, su = e.key === "ArrowUp" ? vis[k - 1] : null;
       if (giu) { e.preventDefault(); mostra(giu.getAttribute("data-i"), true); }
       else if (su) { e.preventDefault(); mostra(su.getAttribute("data-i"), true); }
       else if (e.key === "Enter") { mostra(r.getAttribute("data-i"), false); }
@@ -61,36 +61,57 @@
     f.addEventListener("click", function (e) { e.preventDefault(); mostra(f.getAttribute("data-i"), true); });
   });
 
-  /* Cerca quota: nome della quota o del suo gruppo; nasconde righe, foglie e gruppi senza risultati. */
+  /* Cerca quota (nome o gruppo) e filtri/ordinamento per colonna (fm-table-enhanced.js, che nasconde con
+     style.display): qui si tengono allineati gruppi, elenco a sinistra, conteggio e quota scelta. */
   var cercaQ = sez.querySelector("[data-prot-cerca]");
-  function cercaQuote() {
-    var t = cercaQ.value.trim().toLowerCase().replace(/\s+/g, " ");
-    var ok = {};
-    righe.forEach(function (r) {
-      var tb = r.closest("tbody"), gruppo = tb && tb.querySelector(".prot-gruppo th");
-      var nome = r.querySelector("td.l b");
-      var testo = ((nome ? nome.textContent : "") + " " + (gruppo ? gruppo.textContent : "")).toLowerCase();
-      r.hidden = !!t && testo.indexOf(t) < 0;
-      if (!r.hidden) ok[r.getAttribute("data-i")] = 1;
+  var tab = sez.querySelector(".prot-tab");
+  var mostrate = sez.querySelector("[data-prot-mostrate]"), niente = sez.querySelector("[data-prot-niente]");
+  var stato = { filtered: false, sorted: false };
+  function visibile(r) { return !r.hidden && r.style.display !== "none"; }
+  function inOrdine() { return Array.prototype.slice.call(sez.querySelectorAll(".prot-riga")).filter(visibile); }
+  function allinea() {
+    var vis = inOrdine(), ok = {}, attivo = stato.filtered || !!(cercaQ && cercaQ.value.trim());
+    vis.forEach(function (r) { ok[r.getAttribute("data-i")] = 1; });
+    var gruppo = null, piene = 0;
+    var chiudiG = function () { if (gruppo) gruppo.hidden = !piene; };
+    Array.prototype.forEach.call(tab.tBodies[0].rows, function (r) {
+      if (r.classList.contains("prot-gruppo")) { chiudiG(); gruppo = r; piene = 0; } else if (visibile(r)) piene++;
     });
-    Array.prototype.forEach.call(sez.querySelectorAll(".prot-tab tbody"), function (tb) {
-      tb.hidden = !!t && !tb.querySelector(".prot-riga:not([hidden])");
-    });
-    var nodo = null, visibili = 0;
-    var chiudi = function () { if (nodo) nodo.hidden = !!t && !visibili; };
+    chiudiG();
+    var nodo = null, n = 0;
+    var chiudi = function () { if (nodo) nodo.hidden = !n; };
     Array.prototype.forEach.call(sez.querySelectorAll(".prot-albero > .prot-nodo, .prot-albero > .prot-foglia"), function (el) {
-      if (el.classList.contains("prot-nodo")) { chiudi(); nodo = el; visibili = 0; return; }
-      el.hidden = !!t && !ok[el.getAttribute("data-i")];
-      if (!el.hidden) visibili++;
+      if (el.classList.contains("prot-nodo")) { chiudi(); nodo = el; n = 0; return; }
+      el.hidden = !ok[el.getAttribute("data-i")];
+      if (!el.hidden) n++;
     });
     chiudi();
-    var prima = righe.filter(function (r) { return !r.hidden; })[0];
-    if (t && prima && !righe.some(function (r) { return !r.hidden && r.classList.contains("is-sel"); })) mostra(prima.getAttribute("data-i"), false);
+    tab.classList.toggle("is-ordinata", stato.sorted);
+    if (niente) niente.hidden = vis.length > 0;
+    if (mostrate) {
+      mostrate.hidden = !attivo && !stato.sorted;
+      mostrate.querySelector("[data-prot-conta]").textContent = attivo ? vis.length + " di " + righe.length + " quote" : "";
+    }
+    if (attivo && vis.length && !vis.some(function (r) { return r.classList.contains("is-sel"); })) mostra(vis[0].getAttribute("data-i"), false);
   }
+  function cercaQuote() {
+    var t = cercaQ.value.trim().toLowerCase().replace(/\s+/g, " ");
+    righe.forEach(function (r) {
+      var nome = r.querySelector("td.l b");
+      r.hidden = !!t && ((nome ? nome.textContent : "") + " " + r.getAttribute("data-gruppo")).toLowerCase().indexOf(t) < 0;
+    });
+    allinea();
+  }
+  if (tab) tab.addEventListener("fm-table:applied", function (e) { stato = e.detail; allinea(); });
   if (cercaQ) {
     cercaQ.addEventListener("input", cercaQuote);
     cercaQ.addEventListener("keydown", function (e) { if (e.key === "Escape") { cercaQ.value = ""; cercaQuote(); } });
   }
+  var azzera = sez.querySelector("[data-prot-azzera]");
+  if (azzera) azzera.addEventListener("click", function () {
+    if (cercaQ) { cercaQ.value = ""; cercaQuote(); }
+    if (window.fmTableEnhanced) window.fmTableEnhanced.clearQuery(tab);
+  });
 
   var KEY = "nhub.prot.compatta";
   var bott = sez.querySelector("[data-prot-densita]");

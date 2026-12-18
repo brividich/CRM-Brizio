@@ -1,6 +1,7 @@
 """Archivio dei report CMM e andamento delle quote (Ordini di produzione). PDF e cartelle sintetici."""
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import tempfile
@@ -226,6 +227,19 @@ class PagineTests(ArchivioBase):
         self.assertEqual(len(pagina.context["righe"]), 4)                                # tutte le quote
         fuori = self.client.get(reverse("produzione:report_cmm", args=[self.r1.pk]), {"f": "fuori"})
         self.assertEqual(len(fuori.context["righe"]), 2)
+
+    def test_protocollo_ordinabile_e_filtrabile_per_colonna(self):
+        pagina = self.client.get(reverse("produzione:report_cmm", args=[self.r1.pk]))
+        html = pagina.content.decode()
+        tabella = html[html.index('data-table-id="produzione-report-quote"'):]
+        tabella = tabella[:tabella.index("</table>")]
+        self.assertEqual(tabella.count("<tbody>"), 1)                                    # il motore lavora sul primo tbody
+        self.assertEqual(tabella.count('data-col-range="1"'), 7)
+        for r in pagina.context["righe"]:
+            self.assertIn(f'data-sort-value="{r["m"].misurato:.4f}"', tabella)           # punto decimale, non la virgola a video
+            self.assertIn(f'data-sort-value="{r["dev"]:.4f}"', tabella)
+        tipi = [t[0] for t in json.loads(pagina.context["tipi_id"])]
+        self.assertEqual(set(tipi), {r["idt"]["nome"] for r in pagina.context["righe"] if r["idt"]})
 
     def test_pdf_solo_dentro_la_radice(self):
         r = self.client.get(reverse("produzione:report_cmm_pdf", args=[self.r1.pk]))

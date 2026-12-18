@@ -481,6 +481,16 @@ a.prod-dato:hover{background:var(--tbody-hover)}
 .prot-salute.is-ok{background:var(--success-bg,#dcfce7);color:var(--success,#16a34a)}
 .prot-salute.is-wa{background:var(--warning-bg);color:var(--warning-text,#a16207)}
 .prot-salute.is-ko{background:var(--danger,#dc2626);color:#fff}
+/* Protocollo del report: filtri e ordinamento per colonna. Ordinando, i gruppi spariscono e il nome del gruppo passa sulla riga. */
+/* Comandi di colonna sotto il nome, sempre visibili: di fianco allargherebbero la tabella di un terzo. */
+.prot-tab th.fm-th>.fm-th-wrap{display:block;position:static}
+.prot-tab th.fm-th .fm-th-label{display:block;font-size:inherit}
+.prot-tab th.fm-th.fm-th-sortable{min-width:0;vertical-align:top}
+.prot-tab th.fm-th .fm-th-sort,.prot-tab th.fm-th .fm-th-filter{position:static;opacity:1;box-shadow:none;background:none}
+.prot-mostrate{display:inline-flex;gap:8px;align-items:center;font-size:12.5px;color:var(--text-mid)}
+.prot-mostrate[hidden]{display:none}
+.prot-nel-gruppo{display:none;max-width:190px;overflow:hidden;text-overflow:ellipsis;font-size:11px;color:var(--text-mid)}
+.prot-tab.is-ordinata .prot-nel-gruppo{display:block}
 .prot-cerca{display:flex;gap:6px;align-items:center}
 .prot-cerca input{min-height:28px;padding:0 9px;border:1px solid var(--border);border-radius:7px;background:var(--surface);color:var(--text);font:inherit;font-size:12.5px;width:220px}
 .prot-ic-sm{font-size:11px;color:var(--text-mid);font-weight:600}
