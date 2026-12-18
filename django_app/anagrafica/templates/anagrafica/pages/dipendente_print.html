@@ -331,11 +331,11 @@
         </div>
         <div class="pb-field">
           <span class="pb-field-lbl">Tipo di contratto</span>
-          <span class="pb-field-val{% if not aziendale.tipologia_contratto %} empty{% endif %}">{{ aziendale.get_tipologia_contratto_display|default:"—" }}</span>
+          <span class="pb-field-val{% if not contratto.tipologia %} empty{% endif %}">{{ contratto.tipologia_label|default:"—" }}</span>
         </div>
         <div class="pb-field">
           <span class="pb-field-lbl">Livello / inquadramento</span>
-          <span class="pb-field-val{% if not aziendale.livello_inquadramento %} empty{% endif %}">{{ aziendale.livello_inquadramento|default:"—" }}</span>
+          <span class="pb-field-val{% if not can_hr or not contratto.livello %} empty{% endif %}">{% if can_hr %}{{ contratto.livello|default:"—" }}{% else %}Riservato HR{% endif %}</span>
         </div>
         <div class="pb-field">
           <span class="pb-field-lbl">Prima assunzione</span>

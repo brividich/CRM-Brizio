@@ -205,13 +205,14 @@ def carica(*, includi_cessati: bool = False) -> list[dict]:
     from anagrafica.models import (
         AnzianitaCorrezione, DipendenteAnagraficaAziendale, DipendenteAnagraficaCivile, StoricoContratto,
     )
+    from anagrafica.services.contratto_in_vigore import ids_con_tipologia
     from anagrafica.services.esterni import esterni_ids
 
     esterni = esterni_ids()
     schede = {
         a["legacy_anagrafica_id"]: a
         for a in DipendenteAnagraficaAziendale.objects.values(
-            "legacy_anagrafica_id", "data_prima_assunzione", "data_cessazione", "tipologia_contratto", "area")
+            "legacy_anagrafica_id", "data_prima_assunzione", "data_cessazione", "area")
     }
     genere = dict(DipendenteAnagraficaCivile.objects.exclude(genere="").values_list(
         "legacy_anagrafica_id", "genere"))
@@ -227,6 +228,9 @@ def carica(*, includi_cessati: bool = False) -> list[dict]:
         if lid:
             contratti.setdefault(lid, []).append(c)
 
+    # Chi è in somministrazione oggi lo dice il contratto in vigore: la scheda resta
+    # ferma anche dopo il passaggio a un contratto con Novicrom.
+    in_somministrazione = ids_con_tipologia(TIPO_SOMMINISTRAZIONE)
     tipi_esclusi = tipi_esclusi_attivi()
     correzioni = {c.legacy_anagrafica_id: c for c in AnzianitaCorrezione.objects.all()}
     ids = set(schede) | set(contratti)
@@ -242,7 +246,7 @@ def carica(*, includi_cessati: bool = False) -> list[dict]:
         cessato = scheda.get("data_cessazione")
         if cessato and not includi_cessati:
             continue
-        if (scheda.get("tipologia_contratto") or "").upper() == "SOMMINISTRAZIONE":
+        if lid in in_somministrazione:
             continue
         anz = calcola(contratti.get(lid, []), scheda.get("data_prima_assunzione"), lid,
                       tipi_esclusi=tipi_esclusi, correzione=correzioni.get(lid))
