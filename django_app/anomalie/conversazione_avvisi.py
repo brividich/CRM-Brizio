@@ -162,7 +162,8 @@ def mail_messaggi(*, email: str, nome: str, op_id: str, righe: list) -> bool:
             tabella.append([codice, r.da or "—", f"Anomalia affidata a te: {cosa or '—'}"])
     if not tabella:
         return True
-    link = op_portal_link(op_id)
+    portale = op_portal_link(op_id)
+    token, link = _link_risposta(email=email, nome=nome, op_id=op_id, righe=righe)
     cosa_msg = "un messaggio" if messaggi == 1 else f"{messaggi} messaggi"
     cosa = cosa_msg + (f" e {'un’anomalia affidata' if affidate == 1 else f'{affidate} anomalie affidate'} a te" if affidate else "")
     codici = list(dict.fromkeys(x[0] for x in tabella))
@@ -170,12 +171,35 @@ def mail_messaggi(*, email: str, nome: str, op_id: str, righe: list) -> bool:
     perche = "ti hanno citato" if citato else "hai l'anomalia in carico"
     lines = [f"{cosa[:1].upper() + cosa[1:]} sull'OP {op_id} ({perche}).", ""]
     lines += [f"  • {c} · {da}: {t}" for c, da, t in tabella]
+    lines.append("")
     if link:
-        lines += ["", f"Leggi e rispondi: {link}"]
+        lines.append(f"Rispondi qui (senza accesso): {link}")
+    if portale:
+        lines.append(f"{'Oppure in' if link else 'Leggi e rispondi in'} Gestione anomalie: {portale}")
     html = _render_mail(
         badge="Conversazione", eyebrow=f"OP {op_id}", title=f"{cosa[:1].upper() + cosa[1:]}",
         intro=f"{'Buongiorno ' + nome + ', ' if nome else ''}{perche}: ecco cosa non hai ancora letto.",
-        columns=["Anomalia", "Da", "Messaggio"], rows=tabella, cta_url=link, cta_label="Leggi e rispondi",
+        columns=["Anomalia", "Da", "Messaggio"], rows=tabella,
+        cta_url=link or portale, cta_label="Rispondi" if link else "Leggi e rispondi",
+        cta2_url=portale if link else "", cta2_label="Apri in Gestione anomalie",
     )
-    return bool(_send(kind="anomalia_incaricato" if affidate else "messaggi", subject=subject, lines=lines, html=html,
+    ok = bool(_send(kind="anomalia_incaricato" if affidate else "messaggi", subject=subject, lines=lines, html=html,
                       to=[email], op_id=op_id, context={"messaggi": sorted(testi), "affidate": affidate}))
+    if not ok and token is not None:
+        token.delete()  # si ritenta con un link nuovo
+    return ok
+
+
+def _link_risposta(*, email: str, nome: str, op_id: str, righe: list):
+    """``(token, indirizzo)`` per rispondere dalla mail; ``(None, "")`` se non si può. Mai bloccante."""
+    from core.accounts.portal_links import portal_link
+
+    from .conversazione_mail import crea_link
+
+    try:
+        token = crea_link(legacy_id=righe[0].legacy_user_id, email=email, nome=nome, op_id=op_id, righe=righe)
+        if token is not None:
+            return token, portal_link(f"/gestione-anomalie/mail-action/{token.token}/")
+    except Exception:
+        logger.warning("messaggi: link di risposta non creato", exc_info=True)
+    return None, ""

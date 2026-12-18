@@ -478,6 +478,7 @@ const PercorsoAnomalia = ({
 // ─── Tempi ed esiti dell'anomalia: risposta del cliente, azione effettuata ───
 // Tempi in giorni lavorativi (anomalie/tempi_service.py); gli allegati degli esiti
 // finiscono nella cartella dell'anomalia, insieme agli altri.
+const MESSAGGI_RAPIDI = Array.isArray(CONFIG_LISTS.messaggi_rapidi) ? CONFIG_LISTS.messaggi_rapidi : [];
 const AZIONI_EFFETTUATE = Array.isArray(CONFIG_LISTS.azioni_effettuate) && CONFIG_LISTS.azioni_effettuate.length ? CONFIG_LISTS.azioni_effettuate : ["Rilavorato", "Riparato", "Scartato", "Reso al fornitore", "Accettato in deroga"];
 const ESITI_ACCEPT = ".jpg,.jpeg,.png,.gif,.bmp,.webp,.pdf,.doc,.docx,.xls,.xlsx,.xlsm,.csv,.msg,.eml,.txt";
 const chiedeRiverifica = azione => /rilavor|ripar/i.test(String(azione || ""));
@@ -2792,7 +2793,20 @@ const Conversazione = ({
   }))), cita && suAnomalia && (modo === "msg" || interno) && /*#__PURE__*/React.createElement(CvCita, {
     c: cita,
     onTogli: () => setCita(null)
-  }), /*#__PURE__*/React.createElement("div", {
+  }), modo === "msg" && !testo && MESSAGGI_RAPIDI.length > 0 && /*#__PURE__*/React.createElement("div", {
+    className: "cv-rapidi",
+    role: "group",
+    "aria-label": "Messaggi rapidi"
+  }, MESSAGGI_RAPIDI.map(t => /*#__PURE__*/React.createElement("button", {
+    key: t,
+    type: "button",
+    disabled: busy || !dati,
+    title: "Scrive il testo: poi premi Invia",
+    onClick: () => {
+      caretRef.current = t.length;
+      setTesto(t);
+    }
+  }, t))), /*#__PURE__*/React.createElement("div", {
     className: "cv-scrivi"
   }, proposte.length > 0 && /*#__PURE__*/React.createElement("div", {
     className: "cv-persone",

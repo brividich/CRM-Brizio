@@ -117,7 +117,8 @@ Segnalazione e gestione anomalie rilevate in produzione dagli operatori.
 - Compiti: `POST /api/anomalie/compito` accetta `messaggio_id` (della stessa anomalia, mai una nota interna); origine `messaggio`. Le voci `compito` e `compito_fatto` vengono da `AnomaliaCompito`.
 - Domande, risposte e passi si scrivono solo dalla conversazione (stesse API di prima); nel dettaglio resta la riga «Domanda aperta a …».
 - `conversazione.non_letti_per_op`: `messaggi_non_letti` nell'elenco OP, con l'OP che l'anomalia ha adesso.
-- Non ancora: «Rispondi dalla mail», messaggi rapidi.
+- Rispondi dalla mail (`conversazione_mail.py`): azione `rispondi_messaggi` dei token `/gestione-anomalie/mail-action/<token>/`, personale, monouso, 14 giorni. Mostra solo le conversazioni della mail (ultime 30 voci), mai le note interne; accesso all'OP ricontrollato all'apertura e all'invio, anomalie passate ad altro OP escluse. Il link si crea solo per chi vede l'OP. Allegati con la stessa regola del portale. La pagina delle richieste di informazioni (`rispondi_info`) mostra la conversazione a chi vede l'OP.
+- Messaggi rapidi: lista `messaggi_rapidi` di Configurazione (può essere vuota); scrivono il testo, non inviano.
 
 ## Testi delle mail (18/12/2026)
 

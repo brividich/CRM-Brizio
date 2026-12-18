@@ -1,0 +1,19 @@
+{% load anomalie_extra %}
+{% comment %}Voci di una conversazione nelle pagine aperte dalla mail: ``voci``, ``fuori``, ``token``.{% endcomment %}
+<div class="cm">
+  {% if fuori %}<p class="cm-fuori">Mostrate le ultime {{ voci|length }} voci; le {{ fuori }} precedenti sono in Gestione anomalie.</p>{% endif %}
+  {% for v in voci %}
+  {% if v.tipo == "evento" %}
+  <div class="cm-sys"><span>{{ v.testo }}{% if v.chi %} · <b>{{ v.chi }}</b>{% endif %} · {{ v.ora|date:"d/m H:i" }}{% if v.nota %}<i>{{ v.nota }}</i>{% endif %}</span></div>
+  {% else %}
+  <div class="cm-v{% if v.mio %} is-mio{% endif %}">
+    {% if not v.mio %}<span class="cm-av" aria-hidden="true">{{ v.iniziali }}</span>{% endif %}
+    <div class="cm-c">
+      <div class="cm-m">{% if v.mio %}Tu{% else %}<b>{{ v.chi }}</b>{% if v.ruolo %} · {{ v.ruolo }}{% endif %}{% endif %} · {{ v.ora|date:"d/m H:i" }}</div>
+      <div class="cm-b{% if v.tipo == 'domanda' and v.aperta or v.tipo == 'compito' and v.aperto %} is-aperta{% endif %}">{% if v.tipo == "domanda" %}<b class="cm-t">Domanda{% if v.scadenza %} · entro il {{ v.scadenza }}{% endif %}</b>{% elif v.tipo == "compito" %}<b class="cm-t">Compito per {{ v.a }}{% if v.scadenza %} · entro il {{ v.scadenza }}{% endif %}</b>{% elif v.tipo == "compito_fatto" %}<b class="cm-t">Compito fatto</b>{% elif v.tipo == "passo" %}<b class="cm-t">Passo fatto</b>{% elif v.tipo == "risposta" %}<span class="cm-q">{{ v.domanda }}</span>{% endif %}{% if v.cita.testo %}<span class="cm-q">{{ v.cita.testo }}</span>{% endif %}<span class="cm-x">{{ v.testo }}</span>{% if v.tipo == "domanda" and v.aperta %}<span class="cm-n">Aperta: si risponde dalla mail della domanda o da Gestione anomalie.</span>{% endif %}{% for f in v.file %}<a class="cm-f" target="_blank" rel="noopener" href="{% url 'anomalie_mail_action_allegato' token=token.token %}?local_id={{ v.anomalia_id }}&amp;file_id={{ f.file_id|urlencode }}">{{ f.name }}</a>{% endfor %}</div>
+    </div>
+  </div>
+  {% endif %}
+  {% empty %}<p class="cm-fuori">Nessun messaggio.</p>
+  {% endfor %}
+</div>

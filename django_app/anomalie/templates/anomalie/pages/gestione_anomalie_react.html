@@ -652,6 +652,10 @@
     .cv-acts__t { flex: 1; min-width: 120px; }
     .cv-dom-f { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: var(--text-mid); }
     .cv-dom-f label { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+    .cv-rapidi { display: flex; flex-wrap: wrap; gap: 5px; max-height: 92px; overflow-y: auto; }
+    .cv-rapidi button { padding: 3px 10px; border: 1px dashed var(--border); border-radius: 999px; background: none; color: var(--text-mid); font: inherit; font-size: 12px; cursor: pointer; }
+    .cv-rapidi button:hover { border-color: var(--accent); color: var(--accent); }
+    .ga--mobile .cv-rapidi button { min-height: 36px; }
     .cv-scrivi { position: relative; }
     .cv-scrivi textarea { width: 100%; }
     .cv-persone { position: absolute; left: 0; right: 0; bottom: calc(100% + 4px); z-index: 5; padding: 4px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); box-shadow: 0 10px 30px rgba(15,23,42,.18); }

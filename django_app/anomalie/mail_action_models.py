@@ -40,6 +40,8 @@ class AnomaliaMailActionToken(models.Model):
         RICHIEDI_MODIFICA = "richiedi_modifica", "Richiedi modifica"
         CHIUDI = "chiudi", "Chiudi"
         VISUALIZZA = "visualizza", "Visualizza (sola lettura)"
+        RISPONDI_INFO = "rispondi_info", "Risposta a una richiesta di informazioni"
+        RISPONDI_MESSAGGI = "rispondi_messaggi", "Risposta nella conversazione"
 
     token_hash = models.CharField(max_length=64, unique=True, db_index=True, editable=False)
     # Destinatario: utente Django quando disponibile, oppure dati legacy

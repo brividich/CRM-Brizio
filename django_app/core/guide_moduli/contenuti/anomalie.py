@@ -112,7 +112,9 @@ GUIDA = {
                       "l'OP; le «Note interne» le vede solo la qualità. Chi è citato con «@nome» e chi ha l'anomalia "
                       "in carico ricevono una mail sola per OP, 10 minuti dopo l'ultimo messaggio, senza quelli già letti. "
                       "Da qui si scrivono anche «Domanda», «Risposta» e «Passo fatto»; «Affida come compito» trasforma un "
-                      "messaggio in un compito con scadenza; «Parlane» cita una quota CMM o una sezione."),
+                      "messaggio in un compito con scadenza; «Parlane» cita una quota CMM o una sezione. I «Messaggi rapidi» "
+                      "scrivono una frase pronta; «Rispondi» nella mail apre la conversazione senza accesso (link personale, "
+                      "14 giorni, una risposta)."),
                 ("p", "Il menu «Vista» delle colonne Ordini (Elenco, Coda di lavoro, Per capocommessa, Tabella) e "
                       "Anomalie (Per S/N, Per stato, Per fase, Per ruolo, Tabella, Pezzi) cambia il modo di vederle. "
                       "«Registro attività» (amministratori e «Supervisori») elenca in frasi chi ha fatto cosa: "
@@ -175,6 +177,8 @@ GUIDA = {
                     "«Fasi del controllo proposte» (Configurazione, una per riga): il controllore le vede in «Fase del "
                     "controllo» insieme a quelle già usate sull'OP e alle più usate negli ultimi controlli; può sempre "
                     "scriverne una nuova.",
+                    "«Messaggi rapidi» (Configurazione, uno per riga): i pulsanti sopra il testo della Conversazione e della "
+                    "pagina «Rispondi» aperta dalla mail. Lista vuota: nessun pulsante.",
                     "«Referenti RDC / segnalazione cliente» (Configurazione, un nome o email per riga, con «Aggiungi» "
                     "dall'anagrafica): queste persone vedono in «In carico a me» gli OP con anomalie aperte da aprire "
                     "RDC o da segnalare al cliente e possono modificarne le anomalie (decisione, numero RDC, allegati). "

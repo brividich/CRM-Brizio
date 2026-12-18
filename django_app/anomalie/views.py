@@ -84,6 +84,7 @@ ANOMALIE_LIST_KEYS = (
     "referenti_rdc",
     "avanzamenti_qualita",
     "fasi_controllo",
+    "messaggi_rapidi",
 )
 ANOMALIE_LIST_DEFAULTS = {
     "capi_reparto": [],
@@ -119,6 +120,9 @@ ANOMALIE_LIST_DEFAULTS = {
     # a mano): insieme alle fasi già usate sull'OP e alle più usate in generale.
     "fasi_controllo": ["Accettazione materiale", "Controllo intermedio", "Controllo in partenza",
                        "Collaudo pre-trattamento", "Collaudo finale", "Visivo finale"],
+    # Pulsanti della Conversazione e di «Rispondi dalla mail»: mettono il testo, non inviano.
+    "messaggi_rapidi": ["Ci guardo oggi", "Rimisurato: stesso valore", "Serve una foto",
+                        "Pezzo spostato", "Attendo risposta del cliente"],
 }
 ANOMALIE_NON_EMPTY_DEFAULT_KEYS = frozenset({"causali_doc", "stati_superficie", "avanzamenti", "azioni_effettuate",
                                              "avanzamenti_qualita"})

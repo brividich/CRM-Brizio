@@ -437,6 +437,11 @@ SEZIONI: list[dict] = [
                 "apre da lì l'analisi della quota o il punto del dettaglio.",
                 "«Affida come compito», accanto a un messaggio, lo passa a una persona con una scadenza: l'anomalia è in "
                 "carico a lei finché non preme «Segna fatto…». Lo può fare chi gestisce l'OP o la qualità.",
+                "I pulsanti sopra il testo sono i messaggi rapidi: un clic scrive la frase, poi premi «Invia». Le frasi si "
+                "cambiano in Configurazione → «Messaggi rapidi».",
+                "«Rispondi», nella mail dei messaggi, apre la conversazione senza accesso al portale: scrivi, aggiungi i file "
+                "e premi «Invia la risposta». «Avvisa…» manda la risposta anche a chi ti ha scritto. Il link è personale, vale "
+                "14 giorni e una risposta sola; dopo si scrive da Gestione anomalie.",
                 "Nell'elenco degli OP il fumetto arancione dice quanti messaggi non hai ancora letto.",
             ]),
         ],
@@ -723,7 +728,7 @@ SEZIONI: list[dict] = [
                 ("Anomalie affidate", "chi riceve un'anomalia ha subito la notifica; la mail parte dopo 10 minuti senza "
                  "altre affidate ed è una sola per persona e OP."),
                 ("Messaggi della conversazione", "a chi è citato con «@nome» e a chi ha l'anomalia in carico: una mail sola "
-                 "per OP, 10 minuti dopo l'ultimo messaggio, insieme alle anomalie affidate; i messaggi già letti non partono."),
+                 "per OP, 10 minuti dopo l'ultimo messaggio, insieme alle anomalie affidate; i messaggi già letti non partono. «Rispondi» apre la conversazione senza accesso."),
                 ("Richieste di informazioni e compiti", "mail subito a chi deve rispondere o fare il compito, e a chi ha "
                  "chiesto quando arriva la risposta o il compito è fatto."),
                 ("Solleciti", "per richieste, compiti e risposte di cliente o terzista oltre la data: uno al giorno, dal "

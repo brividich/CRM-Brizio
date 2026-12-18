@@ -20,6 +20,7 @@
     referenti_rdc: [],
     avanzamenti_qualita: ["In attesa", "In attesa chiarimenti"],
     fasi_controllo: ["Accettazione materiale", "Controllo intermedio", "Controllo in partenza", "Collaudo pre-trattamento", "Collaudo finale", "Visivo finale"],
+    messaggi_rapidi: ["Ci guardo oggi", "Rimisurato: stesso valore", "Serve una foto", "Pezzo spostato", "Attendo risposta del cliente"],
     attachments_dir: "media\\anomalie_allegati",
   };
 
@@ -32,6 +33,7 @@
     "referenti_rdc",
     "avanzamenti_qualita",
     "fasi_controllo",
+    "messaggi_rapidi",
   ];
   const ccChiudeEl = document.getElementById("cc_puo_chiudere");
   const fields = Object.fromEntries(ids.map((id) => [id, document.getElementById(id)]));

@@ -389,6 +389,7 @@
     // ─── Tempi ed esiti dell'anomalia: risposta del cliente, azione effettuata ───
     // Tempi in giorni lavorativi (anomalie/tempi_service.py); gli allegati degli esiti
     // finiscono nella cartella dell'anomalia, insieme agli altri.
+    const MESSAGGI_RAPIDI = Array.isArray(CONFIG_LISTS.messaggi_rapidi) ? CONFIG_LISTS.messaggi_rapidi : [];
     const AZIONI_EFFETTUATE = Array.isArray(CONFIG_LISTS.azioni_effettuate) && CONFIG_LISTS.azioni_effettuate.length
       ? CONFIG_LISTS.azioni_effettuate
       : ["Rilavorato", "Riparato", "Scartato", "Reso al fornitore", "Accettato in deroga"];
@@ -1558,6 +1559,12 @@
               </div>
             )}
             {cita && suAnomalia && (modo === "msg" || interno) && <CvCita c={cita} onTogli={() => setCita(null)} />}
+            {modo === "msg" && !testo && MESSAGGI_RAPIDI.length > 0 && (
+              <div className="cv-rapidi" role="group" aria-label="Messaggi rapidi">
+                {MESSAGGI_RAPIDI.map((t) => <button key={t} type="button" disabled={busy || !dati} title="Scrive il testo: poi premi Invia"
+                  onClick={() => { caretRef.current = t.length; setTesto(t); }}>{t}</button>)}
+              </div>
+            )}
             <div className="cv-scrivi">
               {proposte.length > 0 && (
                 <div className="cv-persone" role="listbox" aria-label="Persone da avvisare">

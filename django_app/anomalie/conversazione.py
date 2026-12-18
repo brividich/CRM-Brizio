@@ -362,11 +362,21 @@ def api_messaggio(request):
                          "avvisi": avvisi.avvisa(request, m, row)})
 
 
+def segna_letto(utente, anomalia_id, op_id: str, fino: int) -> None:
+    from .conversazione_models import AnomaliaLettura
+
+    riga, nuova = AnomaliaLettura.objects.get_or_create(
+        utente=utente, thread=_thread(anomalia_id, op_id), defaults={"ultimo_id": fino})
+    # Mai all'indietro: una scheda rimasta aperta non rimette «non letti» i messaggi.
+    if not nuova and riga.ultimo_id < fino:
+        AnomaliaLettura.objects.filter(pk=riga.pk, ultimo_id__lt=fino).update(ultimo_id=fino, updated_at=timezone.now())
+
+
 @login_required
 @require_POST
 def api_letto(request):
     """``{"op_id", "letti": {"<anomalia_id>" | "op": <id dell'ultimo messaggio visto>}}``."""
-    from .conversazione_models import AnomaliaLettura, AnomaliaMessaggio
+    from .conversazione_models import AnomaliaMessaggio
 
     data = _json(request)
     op_id = str(data.get("op_id") or "").strip()[:200]
@@ -389,12 +399,7 @@ def api_letto(request):
             m = veri.get(fino)
             if m is None or m.anomalia_id != aid or (aid is None and m.op_key != _op_key(op_id)):
                 continue
-            riga, nuova = AnomaliaLettura.objects.get_or_create(
-                utente=request.user, thread=_thread(aid, op_id), defaults={"ultimo_id": fino})
-            # Mai all'indietro: una scheda rimasta aperta non rimette «non letti» i messaggi.
-            if not nuova and riga.ultimo_id < fino:
-                AnomaliaLettura.objects.filter(pk=riga.pk, ultimo_id__lt=fino).update(
-                    ultimo_id=fino, updated_at=timezone.now())
+            segna_letto(request.user, aid, op_id, fino)
             segnati += 1
     return JsonResponse({"success": True, "segnati": segnati})
 

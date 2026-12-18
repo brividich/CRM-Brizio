@@ -68,6 +68,11 @@ def mail_action_view(request: HttpRequest, token: str) -> HttpResponse:
             },
         )
 
+    if action == "rispondi_messaggi":
+        from .conversazione_mail import pagina
+
+        return pagina(request, token_obj)
+
     # Se il token ha un op_id, carica TUTTE le anomalie aperte dell'OP dal DB.
     # Così la mail-action mostra sempre lo snapshot live completo, non solo quelle
     # presenti in anomalie_ids al momento della creazione del token.
@@ -369,7 +374,7 @@ def _rispondi_info_view(request: HttpRequest, token_obj, anomalie_live: list[dic
     for a in righe:
         aperte = [r for r in richieste_payload(a["id"]) if r["aperta"] and _ruolo(a) in r["destinatari"]]
         if aperte:
-            voci.append({"a": a, "richieste": aperte})
+            voci.append({"a": a, "richieste": aperte, **_conversazione_di(token_obj, a["id"], aperte)})
     if request.method == "POST":
         token_obj.refresh_from_db()
         if token_obj.is_used:
@@ -401,6 +406,25 @@ def _rispondi_info_view(request: HttpRequest, token_obj, anomalie_live: list[dic
     return render(request, "anomalie/pages/mail_action_rispondi.html", {
         "token": token_obj, "voci": voci, "op_id": token_obj.op_id,
     })
+
+
+def _conversazione_di(token_obj, anomalia_id, aperte: list[dict]) -> dict:
+    """Conversazione sopra la risposta, solo per chi vede l'OP anche nel portale: agli altri
+    resta la domanda. Le domande aperte sono già nel riquadro. Mai bloccante."""
+    from .conversazione_avvisi import vede_op
+    from .conversazione_mail import richiesta_di, voci_pagina
+
+    vuota = {"conversazione": [], "fuori": 0}
+    persona = token_obj.recipient_legacy_user_id
+    if not persona or not vede_op(persona, token_obj.op_id):
+        return vuota
+    try:
+        voci, fuori = voci_pagina(anomalia_id, token_obj.op_id, richiesta_di(persona),
+                                  senza_domande={r["messaggio"] for r in aperte})
+        return {"conversazione": voci, "fuori": fuori}
+    except Exception:
+        logger.warning("mail_action: conversazione non letta id=%s", anomalia_id, exc_info=True)
+        return vuota
 
 
 def _autore(anomalia_id) -> int | None:

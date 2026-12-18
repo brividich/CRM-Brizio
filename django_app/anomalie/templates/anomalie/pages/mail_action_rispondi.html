@@ -7,6 +7,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Informazioni richieste — NOVICROM HUB</title>
   <link rel="stylesheet" href="{% static 'core/css/theme.css' %}">
+  <link rel="stylesheet" href="{% static 'anomalie/css/mail_conversazione.css' %}">
   <style>
     *, *::before, *::after { box-sizing: border-box; }
     body { margin: 0; font-family: "Outfit", Arial, sans-serif; font-size: 15px; line-height: 1.55; background: var(--bg, #eef3f8); color: #1e293b; }
@@ -30,12 +31,13 @@
   <main class="main">
     <h1>{{ op_id|etichetta_op }} · Ti chiedono informazioni</h1>
     {% if voci %}
-    <form method="post" enctype="multipart/form-data" class="main" style="padding:0">
+    <form method="post" enctype="multipart/form-data" class="main" style="padding:0;width:100%">
       {% csrf_token %}
       {% for v in voci %}
       <section class="card">
         <div class="meta">{{ v.a.id|codice_anomalia }} · S/N {{ v.a.seriale|default:"—" }}</div>
         <div class="desc">{{ v.a.descrizione|default:"(nessuna descrizione)" }}</div>
+        {% if v.conversazione %}{% include "anomalie/pages/_mail_conversazione.html" with voci=v.conversazione fuori=v.fuori %}{% endif %}
         {% for r in v.richieste %}
         <div class="richiesta"><div class="meta">{{ r.da }} · {{ r.il }}</div>{{ r.messaggio }}</div>
         {% endfor %}
