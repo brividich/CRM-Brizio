@@ -71,3 +71,7 @@
 .m3d-link{width:100%;max-width:640px;height:26px;font:12px ui-monospace,Consolas,monospace;border:1px solid #cbd5e1;border-radius:6px;padding:0 6px}
 .m3d-tend{color:#b45309}.m3d-valori .m3d-tend{flex-basis:100%;font-size:12px;margin:0}.m3d-riga:has(small.m3d-tend){flex-wrap:wrap;row-gap:0}.m3d-riga small.m3d-tend{flex-basis:100%;padding-left:42px;font-size:11px}.m3d-riga small.m3d-tend:empty{display:none}
 .m3d-sel-corto{max-width:220px}.m3d-segnala{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0 0}.m3d-segnala a{text-decoration:none}
+.m3d-terna{position:absolute;left:10px;bottom:10px;width:76px;height:76px;pointer-events:none}.m3d-terna text{font:700 11px system-ui,sans-serif;text-anchor:middle;dominant-baseline:central}
+.aqd-anteprima.m3d-schema{border-color:#f59e0b;background:#fffbeb}
+/* le tendine diventano TomSelect: la larghezza va al contenitore */
+.m3d-barra .ts-wrapper{width:290px;max-width:100%}.m3d-barra .ts-wrapper.m3d-sel-corto{width:220px}

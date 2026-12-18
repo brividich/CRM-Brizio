@@ -167,7 +167,7 @@
             <td class="l">{{ m.motivo|default:"—" }}</td>
             <td class="l">{{ m.richiesto_il|date:"d/m H:i"|default:"—" }}</td>
             <td>{% if m.finito_il %}{{ m.secondi|floatformat:1 }} s{% else %}—{% endif %}</td>
-            <td>{% if m.triangoli %}{{ m.triangoli }}{% if m.mostrati and m.mostrati < m.triangoli %} <span class="prot-tenue">({{ m.mostrati }} a video)</span>{% endif %}{% else %}—{% endif %}</td>
+            <td>{% if m.triangoli %}{{ m.triangoli }}{% if m.mostrati and m.mostrati < m.triangoli %} <span class="prot-tenue">({{ m.mostrati }} a video)</span>{% endif %}{% elif m.stato == 'pronto' %}<span title="Programma fatto senza CAD: si vede lo schema degli elementi">schema, senza CAD</span>{% else %}—{% endif %}</td>
             <td>{% if m.stato == 'pronto' %}{{ m.posizionate }} di {{ m.caratteristiche }}{% else %}—{% endif %}</td>
             <td>{% if m.byte_modello %}{{ m.byte_modello|filesizeformat }}{% else %}—{% endif %}</td>
             <td class="l">{{ m.errore|default:"" }}</td>

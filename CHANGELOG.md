@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Analisi quote › 3D: posizioni giuste negli allineamenti, schema senza CAD, vista più leggibile (18/12/2026)
+- **Corretto** (`produzione/calypso_3d.py`): le geometrie scritte in un allineamento CALYPSO con nome si riportano nel sistema del pezzo con la definizione del programma. Prima potevano finire su un'altra faccia o un altro foro. Se l'allineamento non è definito o non torna sul modello, la quota passa in «Non sul modello» con il motivo.
+- Programmi CALYPSO fatti senza CAD: al posto di «non c'è il modello» si vede lo «Schema degli elementi» (fori, facce e punti nelle posizioni nominali), dichiarato come schema.
+- Vista (`aq_modello3d.js`, `aq_disegno.css`): numero del foro sull'imbocco e non a metà profondità, punti segnati dove si misurano e non al centro della faccia, spigoli del pezzo, zoom verso il puntatore, doppio clic per avvicinare un punto, due dita sul tablet, assi X/Y/Z, viste anche dal lato opposto.
+- I modelli 3D già preparati si rifanno da soli (giro dei report per i recenti, apertura per gli altri). `quote_cruscotto.html`, `views.py`, guide, Centro guide, `docs/moduli/produzione.md`. Test: `tests_modello3d.py`. Nessuna migrazione; serve `collectstatic`.
+
 ### Controllo dimensionale: comandi nello stesso posto in tutte le pagine (18/12/2026)
 - Barra «P/N · OP · Pezzo · Report · Analisi quote» accanto al titolo, menu «Esporta» e «Altro», un solo nome «Segnala anomalia», ora anche in Analisi quote e nella scheda OP (`services.py`, `views.py`, `_viste.html`, `_menu_fondo.html`, `comandi.js` e i template delle pagine).
 - Quote spuntate nel report e nelle Quote dell'OP: barra in basso con «Segnala anomalia» e «Togli»; nel report anche «Analisi quote» (`quota_pannello.js`).

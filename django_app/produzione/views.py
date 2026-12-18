@@ -1169,7 +1169,7 @@ def _programma_3d(request):
         logger.warning("Programma CALYPSO %s %s non raggiungibile: %s", pn, prog, exc)
         return pn, prog, None, _json_err("La cartella Collaudo non è raggiungibile.", 502)
     if not cartella:
-        return pn, prog, None, JsonResponse({"ok": False, "vuoto": True, "error": "Per questo programma non c'è un programma CALYPSO con il modello 3D nella cartella Collaudo del P/N."})
+        return pn, prog, None, JsonResponse({"ok": False, "vuoto": True, "error": "Nella cartella Collaudo del P/N non c'è un programma CALYPSO con il nome scritto nel report."})
     return pn, prog, cartella, None
 
 
@@ -1223,7 +1223,7 @@ def api_modello3d(request):
 
 @require_GET
 def api_modello3d_mesh(request):
-    """Il modello compresso per il browser (formato «M3D2» con gzip, file nella cartella privata del server,
+    """Il modello compresso per il browser (formato «M3D3» con gzip, file nella cartella privata del server,
     rifatto se il programma cambia). ETag: il browser lo riusa finché il programma non cambia."""
     import gzip
 
