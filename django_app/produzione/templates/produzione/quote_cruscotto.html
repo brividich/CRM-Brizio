@@ -176,7 +176,7 @@
         </tbody>
       </table>
     </div>
-    <p class="prot-limite">Gli ultimi {{ modelli3d|length }} lavori. Il giro dei report prepara da solo 10 programmi con report recenti ogni volta; ogni report nuovo rifà il suo.</p>
+    <p class="prot-limite">Gli ultimi {{ modelli3d|length }} lavori. Il giro dei report prepara da solo 10 programmi con report recenti ogni volta; ogni report nuovo rifà il suo. Di notte (20-24 e 5-6) si preparano gli altri, dal report più recente.{% if modelli3d_notte %} Ultimo giro notturno {{ modelli3d_notte.quando|date:"d/m H:i" }}: {{ modelli3d_notte.pronti }} pronti, {{ modelli3d_notte.senza_programma }} senza programma, {{ modelli3d_notte.errori }} errori, ne restano {{ modelli3d_notte.restano }}.{% if modelli3d_notte.fermato %} Fermato: {{ modelli3d_notte.fermato }}.{% endif %}{% endif %}</p>
     {% else %}<p class="prod-vuoto">Nessun modello 3D preparato finora: si preparano col giro dei report o alla prima apertura della scheda 3D.</p>{% endif %}
   </section>
   {% endif %}

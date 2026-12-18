@@ -755,10 +755,38 @@ def gia_calcolate(percorso: str) -> dict | None:
         from .models import Modello3D
 
         rec = Modello3D.objects.filter(chiave=chiave, stato=Modello3D.Stato.PRONTO).only("dati").first()
-        if rec and rec.dati:
-            dati = rec.dati
+        if rec:
+            dati = rec.dati or leggi_posizioni(chiave)
+        if dati:
             cache.set(chiave, dati, 7 * 24 * 3600)
     return dati
+
+
+def _file_posizioni(chiave: str) -> str:
+    return os.path.join(cartella_file(), _impronta(chiave) + ".pos.gz")
+
+
+def leggi_posizioni(chiave: str) -> dict | None:
+    """Posizioni di un lavoro pronto, dal file accanto al modello compresso (non nel database: sono migliaia di
+    programmi). None se il file manca o non si legge: si ricalcolano."""
+    import gzip
+    import json
+
+    try:
+        with gzip.open(_file_posizioni(chiave), "rt", encoding="utf-8") as g:
+            return json.load(g)
+    except (OSError, EOFError, ValueError):
+        return None
+
+
+def _scrivi_posizioni(chiave: str, dati: dict) -> None:
+    import gzip
+    import json
+
+    f = _file_posizioni(chiave)
+    with gzip.open(f + ".tmp", "wt", encoding="utf-8") as g:
+        json.dump(dati, g, ensure_ascii=False, separators=(",", ":"))
+    os.replace(f + ".tmp", f)
 
 
 def posizioni(percorso: str, T=None) -> dict:
@@ -862,20 +890,31 @@ def file_modello(percorso: str, T=None) -> tuple[str, int]:
 def versione(percorso: str) -> str:
     """Impronta della versione dei file del programma: va nell'indirizzo del modello, così il browser lo tiene
     in cache finché il programma non cambia."""
+    return _impronta(_chiave(percorso))
+
+
+def _impronta(chiave: str) -> str:
     import hashlib
 
-    return hashlib.sha1(_chiave(percorso).encode("utf-8")).hexdigest()[:32]
+    return hashlib.sha1(chiave.encode("utf-8")).hexdigest()[:32]
 
 
 def pulisci_file(giorni: int = 14) -> int:
-    """Toglie i modelli compressi non usati da ``giorni`` (versioni vecchie dei programmi)."""
+    """Toglie i file non usati da ``giorni`` che non servono più (versioni vecchie dei programmi). Quelli dei lavori
+    pronti restano: la preparazione notturna non li rifarebbe."""
     import time
 
+    from .models import Modello3D
+
+    servono = {_impronta(k) for k in Modello3D.objects.filter(stato=Modello3D.Stato.PRONTO, chiave__startswith=_PREFISSO)
+               .values_list("chiave", flat=True)}
     tolti, limite = 0, time.time() - giorni * 86400
     for n in os.listdir(cartella_file()):
+        if n.split(".", 1)[0] in servono and not n.endswith(".tmp"):
+            continue
         f = os.path.join(cartella_file(), n)
         try:
-            if n.endswith((".m3d.gz", ".tmp")) and os.path.getatime(f) < limite and os.path.getmtime(f) < limite:
+            if n.endswith((".m3d.gz", ".pos.gz", ".tmp")) and os.path.getatime(f) < limite and os.path.getmtime(f) < limite:
                 os.remove(f)
                 tolti += 1
         except OSError:
@@ -947,9 +986,11 @@ def prepara(pn: str, prog: str, forza: bool = False) -> bool:
         chiave = _chiave(cartella)
         if forza:
             cache.delete(chiave)
-        dati = posizioni(cartella, T)
+        # non in cache: la riempie chi apre la scheda, dal file (la cache di produzione sta nel database)
+        dati = cache.get(chiave) or (_schema(cartella)[0] if T is None else _calcola(cartella, T))
         f, mostrati = file_modello(cartella, T)
-        rec.stato, rec.cartella, rec.chiave, rec.dati = Modello3D.Stato.PRONTO, cartella[:500], chiave[:600], dati
+        _scrivi_posizioni(chiave[:600], dati)
+        rec.stato, rec.cartella, rec.chiave, rec.dati = Modello3D.Stato.PRONTO, cartella[:500], chiave[:600], {}
         rec.triangoli, rec.mostrati = dati["triangoli"], mostrati
         rec.caratteristiche = len(dati["caratteristiche"])
         rec.posizionate = sum(1 for c in dati["caratteristiche"] if c["pos"])
@@ -968,10 +1009,9 @@ def prepara(pn: str, prog: str, forza: bool = False) -> bool:
         rec.save()
 
 
-def prepara_recenti(quanti: int = 10, giorni: int = 30) -> int:
-    """Giro dei report: accoda i P/N e programmi con report negli ultimi ``giorni`` il cui 3D manca o è più vecchio
-    dell'ultimo report (al massimo ``quanti`` per giro, dal report più recente).
-    Anche quelli calcolati con una lettura precedente (``VERSIONE``)."""
+def da_preparare(giorni: int | None = None) -> list[tuple[str, str]]:
+    """P/N e programmi con report (negli ultimi ``giorni``, o tutti) il cui 3D manca, è più vecchio dell'ultimo report
+    o è stato calcolato con una lettura precedente (``VERSIONE``): prima quelli con il report più recente."""
     from datetime import timedelta
 
     from django.db.models import Max
@@ -979,20 +1019,76 @@ def prepara_recenti(quanti: int = 10, giorni: int = 30) -> int:
 
     from .models import Modello3D, ReportCMM
 
-    da = timezone.localdate() - timedelta(days=giorni)
-    recenti = (ReportCMM.objects.filter(data__gte=da, errore="").exclude(programma_base="")
-               .values("pn", "programma_base").annotate(ultimo=Max("data")).order_by("-ultimo"))
+    report = ReportCMM.objects.filter(errore="").exclude(programma_base="")
+    if giorni:
+        report = report.filter(data__gte=timezone.localdate() - timedelta(days=giorni))
+    righe = report.values("pn", "programma_base").annotate(ultimo=Max("data")).order_by("-ultimo", "pn", "programma_base")
     fatti = {(m.pn, m.programma): m for m in Modello3D.objects.all().only("pn", "programma", "stato", "finito_il", "richiesto_il", "chiave")}
+
+    def serve(r) -> bool:
+        m = fatti.get((r["pn"], r["programma_base"]))
+        if m is None:
+            return True
+        if attivo_ora(m):
+            return False
+        letto_ora = m.finito_il and (m.chiave.startswith(_PREFISSO) or m.stato == "errore")
+        return not (letto_ora and (r["ultimo"] is None or timezone.localtime(m.finito_il).date() >= r["ultimo"]))
+    return [(r["pn"], r["programma_base"]) for r in righe if serve(r)]
+
+
+def prepara_recenti(quanti: int = 10, giorni: int = 30) -> int:
+    """Giro dei report: accoda i programmi da preparare con report recenti, al massimo ``quanti`` per giro."""
     accodati = 0
-    for r in recenti:
+    for pn, prog in da_preparare(giorni):
         if accodati >= quanti:
             break
-        m = fatti.get((r["pn"], r["programma_base"]))
-        if m and (attivo_ora(m) or (m.finito_il and (m.chiave.startswith(_PREFISSO) or m.stato == "errore") and timezone.localtime(m.finito_il).date() >= r["ultimo"])):
-            continue
-        if accoda(r["pn"], r["programma_base"], motivo="giro"):
-            accodati += 1
+        accodati += accoda(pn, prog, motivo="giro")
     return accodati
+
+
+SPAZIO_MINIMO = 20 * 1024 ** 3  # byte liberi sul disco del portale: sotto, di notte non si prepara altro
+STATO_NOTTE = "produzione_3d_notte"
+
+
+def prepara_notte(secondi: float) -> dict:
+    """Preparazione notturna: uno dopo l'altro, dal report più recente, finché c'è tempo. Si ferma se la share non
+    risponde (un programma non trovato risulterebbe «senza programma») o se il disco è quasi pieno. Un lavoro
+    interrotto a metà va in errore: non si ritenta ogni notte."""
+    import shutil
+    import time
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from . import report_cmm_indice as indice
+    from .models import Modello3D
+
+    fine = time.monotonic() + secondi
+    S = Modello3D.Stato
+    Modello3D.objects.filter(stato=S.CORSO, motivo="notte", iniziato_il__lt=timezone.now() - timedelta(seconds=SCADENZA_CODA)).update(
+        stato=S.ERRORE, errore="Preparazione interrotta: si rifà con «Ricalcola» o con un report nuovo.", finito_il=timezone.now())
+    elenco = da_preparare()
+    tot = {"pronti": 0, "senza_programma": 0, "errori": 0, "restano": len(elenco), "fermato": ""}
+    for pn, prog in elenco:
+        if time.monotonic() >= fine:
+            break
+        if not os.path.isdir(indice.radice()):
+            tot["fermato"] = "la cartella dei report non risponde"
+            break
+        if shutil.disk_usage(cartella_file()).free < SPAZIO_MINIMO:
+            tot["fermato"] = "poco spazio libero sul disco del portale"
+            break
+        rec, _n = Modello3D.objects.get_or_create(pn=pn, programma=prog)
+        if attivo_ora(rec):              # nel frattempo l'ha chiesto qualcuno
+            continue
+        rec.motivo, rec.richiesto_il = "notte", timezone.now()
+        rec.save(update_fields=["motivo", "richiesto_il"])
+        prepara(pn, prog)
+        rec.refresh_from_db(fields=["stato"])
+        tot[{S.PRONTO: "pronti", S.VUOTO: "senza_programma"}.get(rec.stato, "errori")] += 1
+        tot["restano"] -= 1
+    cache.set(STATO_NOTTE, {**tot, "quando": timezone.now()}, 4 * 24 * 3600)
+    return tot
 
 
 def _allineamenti_scartati(elementi, rif: dict, pos: dict) -> set:

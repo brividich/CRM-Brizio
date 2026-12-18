@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Analisi quote › 3D: i modelli si preparano di notte (19/12/2026)
+- Nuovo lavoro pianificato `produzione_modelli3d_notte` (20-24 e 5-6, 12 minuti a giro): prepara il 3D dei programmi CALYPSO che non l'hanno ancora, dal report più recente (`calypso_3d.py`, `tasks.py`, `automazioni/schedules.py`). Si ferma se la cartella Collaudo non risponde o se il disco ha meno di 20 GB liberi.
+- Le posizioni preparate stanno in un file accanto al modello, non nel database; la pulizia dei file non tocca più i modelli pronti.
+- Quote CMM › «Modelli 3D in background»: esito dell'ultimo giro notturno e quanti ne restano (`quote_cruscotto.html`, `views.py`).
+- Guida, Centro guide, `docs/AUTOMAZIONI.md`, `docs/moduli/produzione.md`, `schema_db.py`. Test: `tests_modello3d.py`. Nessuna migrazione, niente `collectstatic`.
+
 ### Analisi quote › 3D: posizioni giuste negli allineamenti, schema senza CAD, vista più leggibile (18/12/2026)
 - **Corretto** (`produzione/calypso_3d.py`): le geometrie scritte in un allineamento CALYPSO con nome si riportano nel sistema del pezzo con la definizione del programma. Prima potevano finire su un'altra faccia o un altro foro. Se l'allineamento non è definito o non torna sul modello, la quota passa in «Non sul modello» con il motivo.
 - Programmi CALYPSO fatti senza CAD: al posto di «non c'è il modello» si vede lo «Schema degli elementi» (fori, facce e punti nelle posizioni nominali), dichiarato come schema.
