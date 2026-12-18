@@ -9,6 +9,10 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Anomalie: la citazione con «@» arriva sempre nel portale (18/12/2026)
+- `core/notifiche.py` (`ignora_preferenza`), `anomalie/conversazione_avvisi.py`: chi è citato riceve la notifica anche se le ha spente nelle sue preferenze; lo spegnimento dell'amministratore vale sempre e chi scrive lo legge subito.
+- `gestione_anomalie.jsx` (bundle ricompilato), guida, Centro guide, `docs/moduli/anomalie.md`. Test: `tests_conversazione_fase2.py`. Nessuna migrazione; serve `collectstatic`.
+
 ### Storico retributivo: tabella dentro la pagina (18/12/2026)
 - `dipendente_retribuzioni.html`: niente più riquadro con scorrimento interno. La tabella usa tutta la larghezza, in verticale scorre la pagina e le intestazioni si fermano sotto il menu. Con molte voci le celle si compattano; se ancora non entrano compare una barra orizzontale sempre in vista sul fondo dello schermo, con data, anno e intestazioni che restano visibili. Nessuna migrazione.
 

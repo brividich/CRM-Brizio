@@ -450,8 +450,8 @@ SEZIONI: list[dict] = [
                 "carico a lei finché non preme «Segna fatto…». Lo può fare chi gestisce l'OP o la qualità.",
                 "I pulsanti sopra il testo sono i messaggi rapidi: un clic scrive la frase, poi premi «Invia». Le frasi si "
                 "cambiano in Configurazione → «Messaggi rapidi».",
-                "Con «@» si citano solo le persone abilitate a Gestione anomalie. Se la persona ha spento le notifiche del "
-                "portale, o non vede l'OP, dopo l'invio la pagina te lo dice.",
+                "Con «@» si citano solo le persone abilitate a Gestione anomalie. La notifica arriva "
+                "anche a chi le ha spente nelle sue preferenze; se la persona non vede l'OP, dopo l'invio la pagina te lo dice.",
                 "«Azioni», sopra il messaggio: «Decidi» (capocommessa) e «Decisione qualità» aprono gli stessi comandi della "
                 "scheda, con «Applica anche a»; «Cambia incaricato» e «Riapri anomalia» compaiono quando puoi usarli. Quello che "
                 "scrivi lì o nella scheda è lo stesso: si salva una volta sola.",
@@ -750,7 +750,7 @@ SEZIONI: list[dict] = [
                 ("Anomalie affidate", "chi riceve un'anomalia ha subito la notifica; la mail parte dopo 10 minuti senza "
                  "altre affidate ed è una sola per persona e OP."),
                 ("Messaggi della conversazione", "a chi è citato con «@nome» e a chi ha l'anomalia in carico: una mail sola "
-                 "per OP, 10 minuti dopo l'ultimo messaggio, insieme alle anomalie affidate; i messaggi già letti non partono. «Rispondi» apre la conversazione senza accesso. Chi ha spento le notifiche del portale nelle sue preferenze riceve solo la mail."),
+                 "per OP, 10 minuti dopo l'ultimo messaggio, insieme alle anomalie affidate; i messaggi già letti non partono. «Rispondi» apre la conversazione senza accesso. Chi è citato riceve anche la notifica nel portale, pure se le ha spente nelle sue preferenze."),
                 ("Richieste di informazioni e compiti", "mail subito a chi deve rispondere o fare il compito, e a chi ha "
                  "chiesto quando arriva la risposta o il compito è fatto."),
                 ("Solleciti", "per richieste, compiti e risposte di cliente o terzista oltre la data: uno al giorno, dal "

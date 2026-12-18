@@ -90,11 +90,27 @@ class ConversazioneFase2Tests(_Base):
         _, d = self._scrivi(self.mario, op_id=OP, testo="@Neri Piero ciao", menzioni="[6]")
         self.assertEqual((d["voce"]["menzioni"], self.notifiche), ([], []))
 
-    def test_notifiche_spente_lo_dice_a_chi_scrive(self):
-        with patch("core.notifiche_prefs.should_notify", return_value=False):
+    def test_notifiche_spente_per_tutti_lo_dice_a_chi_scrive(self):
+        with patch("core.notifiche_prefs.is_category_enabled_globally", return_value=False):
             _, d = self._scrivi(self.mario, op_id=OP, testo="@Bianchi Ugo ciao", menzioni="[8]")
         self.assertEqual((d["avvisi"]["citati"], d["avvisi"]["solo_mail"]), (["Bianchi Ugo"], ["Bianchi Ugo"]))
         self.assertEqual(AnomaliaAffidataInAttesa.objects.count(), 1)  # la mail parte lo stesso
+
+    def test_citazione_arriva_anche_con_le_notifiche_spente(self):
+        from core.models import Notifica
+        from core.notifiche import invia_notifica
+
+        _, d = self._scrivi(self.mario, op_id=OP, testo="@Bianchi Ugo ciao", menzioni="[8]")
+        self.assertTrue(self.notifiche[0]["ignora_preferenza"])
+        self.assertNotIn("solo_mail", d["avvisi"])
+        with patch("core.notifiche_prefs.should_notify", return_value=False):
+            invia_notifica(8, "anomalia_da_gestire", "normale")
+            self.assertEqual(Notifica.objects.filter(legacy_user_id=8).count(), 0)
+            invia_notifica(8, "anomalia_da_gestire", "citato", ignora_preferenza=True)
+            self.assertEqual(Notifica.objects.filter(legacy_user_id=8).count(), 1)
+            with patch("core.notifiche_prefs.is_category_enabled_globally", return_value=False):
+                invia_notifica(8, "anomalia_da_gestire", "citato", ignora_preferenza=True)
+        self.assertEqual(Notifica.objects.filter(legacy_user_id=8).count(), 1)
 
     def test_messaggio_gia_letto_non_parte(self):
         self._scrivi(self.mario, anomalia_id=self.aid, testo="Letto subito")
