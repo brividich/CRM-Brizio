@@ -662,7 +662,7 @@ def send_anomalie_update_confirmation(
 
     Ritorna True se inviata, False se nessun destinatario o errore.
     """
-    from automazioni.services import _resolve_op_recipients
+    from .fasi import destinatari_op
 
     anomalie_ids = [r.get("id") for r in anomalie_rows if r.get("id") is not None]
     updates_summary = _stato_attuale(updates_summary)
@@ -688,7 +688,7 @@ def send_anomalie_update_confirmation(
         destinatari.append(seg_email)
 
     # 2) CC e CAR dell'OP (esclusi quando hanno già ricevuto la mail con il link)
-    for rec in (_resolve_op_recipients(op_id) if include_op_recipients else []):
+    for rec in (destinatari_op(op_id, anomalie_ids) if include_op_recipients else []):
         if rec.get("email"):
             destinatari.append(rec["email"])
 
@@ -1228,16 +1228,16 @@ def _resolve_op_cc_car_legacy_ids(op_id: str) -> list[tuple[int, str]]:
     """Risolve (legacy_user_id, display) di CC e CAR dell'OP per i reminder dashboard.
 
     Riusa il pattern di anomalie.views._notify_anomalia_event: dai nominativi CC/CAR
-    (via _resolve_op_recipients) cerca l'utente legacy per alias email o per nome.
+    (via fasi.destinatari_op: anche i CAR delle fasi) cerca l'utente legacy per alias email o per nome.
     """
-    from automazioni.services import _resolve_op_recipients
+    from .fasi import destinatari_op
     out: list[tuple[int, str]] = []
     try:
         from core.legacy_models import UtenteLegacy
     except Exception:
         return out
     seen: set[int] = set()
-    for rec in _resolve_op_recipients(op_id):
+    for rec in destinatari_op(op_id):
         display = str(rec.get("display") or "").strip()
         email = str(rec.get("email") or "").strip()
         user = None
@@ -1347,9 +1347,8 @@ def send_escalation_resoconto(
     «RDC richiesto senza numero») aggiunge una sezione dedicata. Ritorna True se inviata.
     """
     from .escalation_config import LISTA_SUPERVISORI_KEY
-    from automazioni.services import _resolve_op_recipients
-
     from .automazioni_service import op_portal_link
+    from .fasi import destinatari_op
 
     def _quante(op) -> str:
         n = op.get("n_anomalie") or 0
@@ -1364,7 +1363,7 @@ def send_escalation_resoconto(
     enriched = []
     destinatari: list[str] = []
     for op in over_rows:
-        recs = _resolve_op_recipients(op.get("op_id") or "")
+        recs = destinatari_op(op.get("op_id") or "")
         cc_car = ", ".join(
             f"{r.get('display') or r.get('email')}" for r in recs if (r.get("display") or r.get("email"))
         )
@@ -1373,7 +1372,7 @@ def send_escalation_resoconto(
 
     rdc_enriched = []
     for op in rdc_rows:
-        recs = _resolve_op_recipients(op.get("op_id") or "")
+        recs = destinatari_op(op.get("op_id") or "")
         destinatari.extend(_destinatari_resoconto(op.get("op_id") or "", recs))
         rdc_enriched.append({
             **op,

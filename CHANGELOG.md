@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Anomalie: nuova fase di controllo sullo stesso OP (18/12/2026)
+- Nuovo `anomalie/fasi.py`, mig `0043_car_di_fase`: ogni fase può avere un caporeparto suo (mail, «In carico», accesso all'OP), le altre fasi tengono il loro. `controllo_service.py`, `controllo_views.py`, `incaricati.py`, `mail_action_service.py`, `mail_action_views.py`, `automazioni_service.py`, `views.py`, `automazioni/services.py`.
+- `apertura_segnalazione.jsx`/`.html`: «Nuova fase di controllo», «Fasi già controllate su questo OP» con «Apri e modifica», «Caporeparto di questa fase».
+- `gestione_anomalie.jsx`, `gestione_anomalie_react.html`: OP diviso per fase con la più recente in alto, «in fase 60 era …» accanto alla misura, vista «Pezzi» S/N × fase, «Per fase» rinominata «Percorso», tutte le sezioni richiudibili. Bundle ricompilati.
+- Guida, guide per ruolo, Centro guide, `docs/moduli/anomalie.md`. Test: `anomalie/tests_fasi.py`. Serve `collectstatic`.
+
 ### Anomalie: conversazione, fase 3 (18/12/2026)
 - Nuovo `anomalie/conversazione_mail.py`: «Rispondi» nella mail dei messaggi apre la conversazione senza accesso, con risposta, allegati e avviso a chi ha scritto. Link personale, monouso, 14 giorni; note interne sempre escluse, accesso all'OP ricontrollato a ogni apertura. Pagine `mail_action_messaggi.html`, `_mail_conversazione.html`, `mail_conversazione.css`, `mail_messaggi.js`.
 - `mail_action_rispondi.html`, `mail_action_views.py`: chi risponde a una richiesta di informazioni vede anche la conversazione. `mail_action_done.html`: codici «AN-…» al posto di «#id».

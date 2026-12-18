@@ -184,6 +184,14 @@
     .link-btn--danger { color: var(--danger); }
     .btn-sm { padding: 6px 12px; font-size: var(--fs-sm); }
     .resume-box { display: grid; gap: 8px; padding: 14px 16px; border: 1px solid var(--accent); border-radius: 12px; background: var(--accent-light); }
+    .sez-tg { display: flex; align-items: center; gap: 8px; width: 100%; padding: 0; border: 0; background: transparent; color: inherit; font-family: inherit; text-align: left; cursor: pointer; }
+    .sez-tg:focus-visible, .blk-tg:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+    .sez-tg__ico { display: inline-block; font-size: 18px; line-height: 1; transition: transform .15s; }
+    .sez-tg__ico.is-aperta { transform: rotate(90deg); }
+    .ctl-head__dest { flex: 1 1 100%; display: grid; gap: 8px; min-width: 0; }
+    .sez-corpo { display: grid; gap: 8px; }
+    .blk-tg { width: 32px; height: 32px; border: 0; background: transparent; color: var(--text-mid); cursor: pointer; }
+    .ctl-head__fase select.text-input { width: auto; max-width: 260px; padding: 6px 10px; }
     .resume-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--border); }
     /* Controlli in sospeso (propri e dei colleghi del gruppo qualità), al passo 1. */
     .sospesi-card { margin-bottom: 16px; }

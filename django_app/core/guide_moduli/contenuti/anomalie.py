@@ -116,7 +116,9 @@ GUIDA = {
                       "scrivono una frase pronta; «Rispondi» nella mail apre la conversazione senza accesso (link personale, "
                       "14 giorni, una risposta)."),
                 ("p", "Il menu «Vista» delle colonne Ordini (Elenco, Coda di lavoro, Per capocommessa, Tabella) e "
-                      "Anomalie (Per S/N, Per stato, Per fase, Per ruolo, Tabella, Pezzi) cambia il modo di vederle. "
+                      "Anomalie (Per S/N, Per stato, Percorso, Per ruolo, Tabella, Pezzi) cambia il modo di vederle. "
+                      "«Per S/N» divide l'OP per fase di controllo, la più recente in alto, con controllore e caporeparto; "
+                      "«Pezzi» ha una riga per S/N e una colonna per fase. Le sezioni si chiudono con un clic sul titolo. "
                       "«Registro attività» (amministratori e «Supervisori») elenca in frasi chi ha fatto cosa: "
                       "inserimenti, clonazioni, modifiche con i campi cambiati, chiusure, allegati, cambi di incaricato "
                       "ed eliminazioni, con filtri; «Storia» nel dettaglio lo apre sull'anomalia."),
@@ -211,10 +213,14 @@ GUIDA = {
                     "(anomalie_controllo_partecipa). «Termina controllo» lo preme chiunque: chiude per tutti, gli altri "
                     "ricevono un avviso, i blocchi non salvati restano in bozza.",
                     "Controllo terminato con anomalie ancora aperte: chi può aprire segnalazioni sull'OP lo ritrova in "
-                    "«Controlli da riprendere su questo OP» e con «Riapri» aggiunge i seriali rimasti (es. turno dopo). "
+                    "«Fasi già controllate su questo OP» e con «Apri e modifica» aggiunge i seriali rimasti (es. turno dopo). "
                     "Il controllo torna in corso e chi lo riapre partecipa; chi l'aveva aperto riceve un avviso, la riapertura "
                     "resta nei passaggi e nel log (anomalie_controllo_riaperto). A «Termina controllo» la mail riporta "
                     "solo le anomalie nuove. Con tutte le anomalie chiuse non si riapre più.",
+                    "Nuova fase sullo stesso OP: un altro controllore apre «Nuova fase di controllo», le anomalie sono nuove. "
+                    "Il «Caporeparto di questa fase» (dai «Capi reparto» di Configurazione collegati a un utente del portale) "
+                    "sostituisce il CAR dell'OP solo per le anomalie di quella fase: mail, «In carico», accesso all'OP. "
+                    "L'incaricato scelto a mano prevale. Il cambio è nel log (anomalie_controllo_car).",
                     "La mail del controllo la spedisce il modulo stesso: al capocommessa dell'OP, con il CAR in copia "
                     "più le persone che l'operatore aggiunge (solo dall'anagrafica, con email di notifica, max 10). "
                     "Tutte le mail del modulo stanno in Configurazione → Notifiche: quando partono, chi le riceve, "
