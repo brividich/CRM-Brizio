@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Report CMM: si cerca per descrizione anche nel caricamento e in Analisi quote (18/12/2026)
+- Apertura segnalazione, «Dal report CMM (PDF)»: «Cerca quota o descrizione» fra tutte le righe lette; i valori senza tolleranza si leggono «senza toll.» e non più «+0 / 0 · Dentro» (`apertura_segnalazione.jsx` e bundle).
+- Analisi quote e pagina del report CMM: la ricerca accetta più parole in qualsiasi ordine, nel nome o nella descrizione (`analisi_quote.js`, `protocollo.js`).
+- Guide, Centro guide, `docs/moduli/anomalie.md`. Nessuna migrazione; serve `collectstatic`.
+
 ### Report CMM: registrate anche le quote che il lettore saltava (18/12/2026)
 - Lettore (`anomalie/report_cmm.py`): nei report del formato vecchio si registrano anche gli angoli in gradi, i valori senza tolleranza e le quote con il tipo lungo («Lunghezza Asse»); una riga è una misura se rilevato − nominale = Diff. Le coordinate a inizio pagina prendono il nome della quota della pagina prima.
 - Limite per report da 800 a 5.000 quote: i report con molti punti erano tagliati.

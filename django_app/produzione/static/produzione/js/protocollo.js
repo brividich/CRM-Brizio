@@ -98,10 +98,11 @@
     if (attivo && vis.length && !vis.some(function (r) { return r.classList.contains("is-sel"); })) mostra(vis[0].getAttribute("data-i"), false);
   }
   function cercaQuote() {
-    var t = cercaQ.value.trim().toLowerCase().replace(/\s+/g, " ");
+    var parole = cercaQ.value.toLowerCase().split(/\s+/).filter(Boolean);
     righe.forEach(function (r) {
       var nome = r.querySelector("td.l b");
-      r.hidden = !!t && ((nome ? nome.textContent : "") + " " + r.getAttribute("data-gruppo")).toLowerCase().indexOf(t) < 0;
+      var t = ((nome ? nome.textContent : "") + " " + r.getAttribute("data-gruppo")).toLowerCase();
+      r.hidden = !parole.every(function (p) { return t.indexOf(p) >= 0; });
     });
     allinea();
   }

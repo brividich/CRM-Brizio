@@ -502,7 +502,8 @@
   function quoteFiltrate() {
     const f = (FILTRI.find(x => x[0] === S.filtro) || FILTRI[0])[2];
     let l = info.filter(x => x.pts.length && f(x));
-    if (S.cerca) l = l.filter(x => `${x.q.nome} ${x.q.sezione}${uniti() ? ' ' + progDi(x).map(etProg).join(' ') : ''}`.toLowerCase().includes(S.cerca));
+    const parole = S.cerca.split(/\s+/).filter(Boolean);     // anche più parole, in qualsiasi ordine
+    if (parole.length) l = l.filter(x => { const t = `${x.q.nome} ${x.q.sezione}${uniti() ? ' ' + progDi(x).map(etProg).join(' ') : ''}`.toLowerCase(); return parole.every(p => t.includes(p)); });
     const per = {
       fuori: (a, b) => b.s.nFuori - a.s.nFuori,
       cpk: (a, b) => (a.s.indice ?? 99) - (b.s.indice ?? 99),

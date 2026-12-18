@@ -57,7 +57,7 @@
       {% if prima %}<a class="prot-filtro{% if filtro == 'cambiate' %} is-on{% endif %}" href="?f=cambiate{% if con %}&amp;{{ con }}{% endif %}" title="Differenza dal pezzo prima oltre il 20% della tolleranza">Cambiate dal pezzo prima <b>{{ conta.cambiate }}</b></a>{% endif %}
       {% if conta.da_segnalare or conta.segnalate %}<a class="prot-filtro{% if filtro == 'da_segnalare' %} is-on{% endif %}" href="?f=da_segnalare{% if con %}&amp;{{ con }}{% endif %}" title="Quote fuori o da verificare che nessuna anomalia segnala">Da segnalare <b>{{ conta.da_segnalare }}</b></a>
       <a class="prot-filtro{% if filtro == 'segnalate' %} is-on{% endif %}" href="?f=segnalate{% if con %}&amp;{{ con }}{% endif %}" title="Quote già dentro una segnalazione di Gestione anomalie">Segnalate <b>{{ conta.segnalate }}</b></a>{% endif %}
-      <span class="prot-cerca"><input type="search" data-prot-cerca placeholder="Cerca quota (nome o gruppo)" aria-label="Cerca quota nel report"></span>
+      <span class="prot-cerca"><input type="search" data-prot-cerca placeholder="Cerca quota o descrizione" aria-label="Cerca quota nel report"></span>
       <span class="prot-mostrate" data-prot-mostrate hidden><span data-prot-conta aria-live="polite"></span><button type="button" class="prot-filtro" data-prot-azzera>Togli filtri e ordine</button></span>
       <span class="prot-spazio"></span>
       {% if segnala %}<a class="prod-btn prod-btn-piccolo prod-btn-primary" data-prot-segnala data-base="{{ url_anomalia }}" href="{{ url_anomalia }}" hidden>Apri segnalazione con <b>0</b> quote</a>{% endif %}
@@ -148,5 +148,5 @@
 <script src="{% static 'produzione/js/dialoghi.js' %}?v=20261125a" defer></script>
 <script src="{% static 'produzione/js/confronta.js' %}?v=20261126a" defer></script>
 <script src="{% static 'produzione/js/quota_pannello.js' %}?v=20261218d" defer></script>
-<script src="{% static 'produzione/js/protocollo.js' %}?v=20261218b" defer></script>
+<script src="{% static 'produzione/js/protocollo.js' %}?v=20261218e" defer></script>
 {% endblock %}
