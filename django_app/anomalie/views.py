@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from core.notifiche import invia_notifica as _invia_notifica
+from anomalie.avvisi import invia_notifica as _invia_notifica
 from anomalie.codice import codice_anomalia
 from anomalie.guida import con_guida
 from anomalie.segnalato_service import AVANZAMENTO_RISPOSTA_CLIENTE, AVANZAMENTO_RISPOSTA_TERZISTA, STATI_RISPOSTA
@@ -84,6 +84,7 @@ ANOMALIE_LIST_KEYS = (
     "referenti_rdc",
     "avanzamenti_qualita",
     "fasi_controllo",
+    "messaggi_rapidi",
 )
 ANOMALIE_LIST_DEFAULTS = {
     "capi_reparto": [],
@@ -119,6 +120,9 @@ ANOMALIE_LIST_DEFAULTS = {
     # a mano): insieme alle fasi già usate sull'OP e alle più usate in generale.
     "fasi_controllo": ["Accettazione materiale", "Controllo intermedio", "Controllo in partenza",
                        "Collaudo pre-trattamento", "Collaudo finale", "Visivo finale"],
+    # Pulsanti della Conversazione e di «Rispondi dalla mail»: mettono il testo, non inviano.
+    "messaggi_rapidi": ["Ci guardo oggi", "Rimisurato: stesso valore", "Serve una foto",
+                        "Pezzo spostato", "Attendo risposta del cliente"],
 }
 ANOMALIE_NON_EMPTY_DEFAULT_KEYS = frozenset({"causali_doc", "stati_superficie", "avanzamenti", "azioni_effettuate",
                                              "avanzamenti_qualita"})
@@ -3645,6 +3649,15 @@ def _ordini_payload(request, *, per_apertura: bool):
         logger.warning("anomalie: OP affidati a chi guarda non letti", exc_info=True)
         op_affidati_a_me = set()
 
+    non_letti: dict[str, int] = {}
+    if not per_apertura:
+        try:
+            from .conversazione import non_letti_per_op
+
+            non_letti = non_letti_per_op(request)
+        except Exception:
+            logger.warning("anomalie: messaggi non letti per OP non contati", exc_info=True)
+
     result = []
     for r in rows:
         capo = _row_capocommessa(r)
@@ -3682,6 +3695,7 @@ def _ordini_payload(request, *, per_apertura: bool):
             "anomalie_in_carico_count": n_carico,
             "ferma_da_giorni": ferma_da,
             "anomalie_rdc_cliente_count": rdc_cliente,
+            "messaggi_non_letti": non_letti.get(titolo_l, 0),
         }
         if ruoli_attivi:
             item["can_edit"] = (is_super or vede_rdc or titolo_l in op_affidati_a_me

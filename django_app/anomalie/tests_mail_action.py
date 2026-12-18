@@ -299,7 +299,7 @@ class AnomaliaEmailRenderingTests(TestCase):
     def test_email_singola_anomalia_subject(self):
         subject, _, _, _ = self._build_email(1)
         self.assertIn("OP-EMAIL-TEST", subject)
-        self.assertIn("#1", subject)
+        self.assertIn("AN-00001", subject)
 
     def test_email_singola_anomalia_html(self):
         _, _, body_html, _ = self._build_email(1)

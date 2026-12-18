@@ -296,7 +296,10 @@ def _rinomina_collegati(vecchio: str, nuovo: str) -> dict:
     from .mail_action_models import (AnomaliaActionLog, AnomaliaMailActionToken, AnomaliaOpSilenziata,
                                      AnomaliaPendingNotification)
     from .mail_log_models import AnomalieEmailLog
-    from .quality_models import AnomaliaControllo, AnomaliaNC, AnomaliaOpIncaricato, AnomaliaSchedaQualita
+    from .conversazione_models import AnomaliaLettura, AnomaliaMessaggio
+    from .incaricati import op_key
+    from .quality_models import (AnomaliaAffidataInAttesa, AnomaliaControllo, AnomaliaNC, AnomaliaOpIncaricato,
+                                 AnomaliaSchedaQualita)
 
     out = {}
     with connections["default"].cursor() as cur:
@@ -306,7 +309,12 @@ def _rinomina_collegati(vecchio: str, nuovo: str) -> dict:
         ("nc", AnomaliaNC.objects.filter(op_titolo__iexact=vecchio), {"op_titolo": nuovo}),
         ("schede_qualita", AnomaliaSchedaQualita.objects.filter(op_titolo__iexact=vecchio), {"op_titolo": nuovo}),
         ("controlli", AnomaliaControllo.objects.filter(op_id__iexact=vecchio), {"op_id": nuovo}),
-        ("incaricati", AnomaliaOpIncaricato.objects.filter(op_id__iexact=vecchio), {"op_id": nuovo}),
+        ("incaricati", AnomaliaOpIncaricato.objects.filter(op_key=op_key(vecchio)),
+         {"op_id": nuovo, "op_key": op_key(nuovo)}),
+        ("messaggi", AnomaliaMessaggio.objects.filter(op_key=op_key(vecchio)), {"op_id": nuovo, "op_key": op_key(nuovo)}),
+        ("letture_messaggi", AnomaliaLettura.objects.filter(thread=f"o:{op_key(vecchio)}"), {"thread": f"o:{op_key(nuovo)}"}),
+        ("mail_in_attesa", AnomaliaAffidataInAttesa.objects.filter(op_key=op_key(vecchio)),
+         {"op_id": nuovo, "op_key": op_key(nuovo)}),
         ("cronologia", AnomaliaActionLog.objects.filter(op_id__iexact=vecchio), {"op_id": nuovo}),
         ("silenziati", AnomaliaOpSilenziata.objects.filter(op_id__iexact=vecchio), {"op_id": nuovo}),
         ("mail_inviate", AnomalieEmailLog.objects.filter(op_id__iexact=vecchio), {"op_id": nuovo}),

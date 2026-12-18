@@ -20,7 +20,7 @@ sulla singola anomalia prevale su quella dell'OP.
 """
 from __future__ import annotations
 
-from core.notifiche import invia_notifica as _invia_notifica
+from anomalie.avvisi import invia_notifica as _invia_notifica
 import logging
 
 from django.db import transaction
@@ -502,6 +502,8 @@ def avvisa_op(*, op_id: str, persona_id: int, chi: str, nota: str = "", righe: l
 # quando passano questi minuti senza nuove affidate (controllo ogni minuto nel task
 # ``anomalie_pending_notifications``).
 MINUTI_ATTESA_MAIL = 10
+# Con messaggi che continuano ad arrivare la mail parte comunque dopo questi minuti.
+MINUTI_TETTO_MESSAGGI = 60
 # Oltre questi invii falliti la riga si abbandona (resta nel registro con l'errore).
 MAX_TENTATIVI_MAIL = 5
 
@@ -531,7 +533,7 @@ def avvisa(*, anomalia_id: int, op_id: str, ruolo: str, persona_id: int, chi: st
         return esito
     # Una riga per anomalia e persona: riaffidarla prima dell'invio aggiorna la riga.
     AnomaliaAffidataInAttesa.objects.filter(
-        anomalia_id=int(anomalia_id), legacy_user_id=int(persona_id), inviato_il__isnull=True,
+        anomalia_id=int(anomalia_id), legacy_user_id=int(persona_id), inviato_il__isnull=True, messaggio_id__isnull=True,
     ).delete()
     AnomaliaAffidataInAttesa.objects.create(
         legacy_user_id=int(persona_id), op_key=op_key(op_id), op_id=str(op_id or "")[:200],
@@ -547,6 +549,10 @@ def _ancora_sua(riga) -> bool:
     """L'anomalia è ancora affidata a quella persona (non riaffidata né tornata di serie)."""
     from .quality_models import AnomaliaIncaricato
 
+    if riga.messaggio_id:
+        from .conversazione_avvisi import ancora_da_leggere
+
+        return ancora_da_leggere(riga)
     if not riga.verifica_incarico:
         return True
     return AnomaliaIncaricato.objects.filter(
@@ -561,6 +567,10 @@ def _mail_affidate(persona_id: int, op_id: str, righe: list) -> bool:
     email, nome = contatto_operatore(persona_id)
     if not email:
         return True  # niente indirizzo: non c'è niente da ritentare
+    if any(r.messaggio_id for r in righe):
+        from .conversazione_avvisi import mail_messaggi
+
+        return mail_messaggi(email=email, nome=nome, op_id=op_id, righe=righe)
     link = op_portal_link(op_id)
     n = len(righe)
     chi = sorted({r.da for r in righe if r.da})
@@ -608,13 +618,16 @@ def invia_affidate_in_attesa(*, minuti: int = MINUTI_ATTESA_MAIL, now=None) -> d
     for r in AnomaliaAffidataInAttesa.objects.filter(inviato_il__isnull=True).order_by("creato_il", "id"):
         gruppi.setdefault((r.legacy_user_id, r.op_key), []).append(r)
     limite = now - timedelta(minutes=int(minuti))
+    # Una conversazione fitta non deve rimandare la mail all'infinito.
+    tetto = now - timedelta(minutes=MINUTI_TETTO_MESSAGGI)
     for (persona_id, _k), righe in gruppi.items():
-        if max(r.creato_il for r in righe) > limite:
+        fitta = any(r.messaggio_id and r.creato_il <= tetto for r in righe)
+        if max(r.creato_il for r in righe) > limite and not fitta:
             continue  # ancora affidate in arrivo: si aspetta
         valide = [r for r in righe if _ancora_sua(r)]
         superate = [r.id for r in righe if r not in valide]
         if superate:
-            AnomaliaAffidataInAttesa.objects.filter(id__in=superate).update(inviato_il=now, errore="non più sua")
+            AnomaliaAffidataInAttesa.objects.filter(id__in=superate).update(inviato_il=now, errore="non più sua o già letta")
             out["saltate"] += len(superate)
         if not valide:
             continue

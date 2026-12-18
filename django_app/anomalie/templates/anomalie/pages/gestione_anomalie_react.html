@@ -382,17 +382,7 @@
     .ga-card.is-chiusa { padding-bottom: 12px; }
     .ga-qualita__acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
     .ga-qualita__spacer { flex: 1; }
-    .ga-richieste { padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); display: grid; gap: 8px; font-size: var(--fs-sm); }
-    .ga-richieste.is-aperta { border: 2px solid #f97316; border-left-width: 6px; background: var(--accent-light); }
-    .ga-richieste__t { font-weight: 800; }
-    .ga-richiesta__msg { white-space: pre-wrap; }
     .ga-richiesta__risp { margin-top: 4px; padding-left: 8px; border-left: 3px solid var(--success); white-space: pre-wrap; }
-    .ga-richiesta__form { display: grid; gap: 6px; justify-items: start; }
-    .ga-richieste--riga { grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 12px; }
-    .ga-richieste__corpo { display: grid; gap: 6px; }
-    .ga-richieste__pieno { grid-column: 1 / -1; justify-items: stretch; }
-    .ga-richiesta__azioni { display: flex; gap: 6px; justify-content: flex-end; }
-    .ga-richieste__btn { display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
     .ga-chiedi { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; font-size: var(--fs-sm); }
     .ga-ritardo { color: var(--danger, #dc2626); font-weight: 800; }
     /* Giro della risposta di cliente / terzista: attesa, risposta registrata, compiti */
@@ -636,6 +626,46 @@
     .cv-scelti span { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px 2px 9px; border: 1px solid var(--border); border-radius: 8px; font-size: 12px; overflow-wrap: anywhere; }
     .cv-scelti button { width: 22px; height: 22px; border: 0; background: none; color: var(--text-mid); font-size: 16px; cursor: pointer; }
     .cv-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .cv-men { color: #0369a1; }
+    .cv-quota { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; padding: 7px 11px; border: 1px solid var(--border); border-left: 4px solid #dc2626; border-radius: 8px; background: var(--surface); font-size: 12.5px; font-weight: 700; white-space: normal; }
+    .cv-quota.is-sez { border-left-color: #0369a1; }
+    .cv-quota > span { min-width: 0; overflow-wrap: anywhere; }
+    .cv-f > .cv-quota { margin: 0; }
+    .cv-quota__x { flex: none; width: 24px; height: 24px; border: 0; background: none; color: var(--text-mid); font-size: 16px; cursor: pointer; }
+    .cv-quota .ga-link { flex: none; }
+    .cv-az { margin-left: 8px; font-size: 11.5px; }
+    .cv-ev__c { position: relative; }
+    @media (hover: hover) { .cv-ev .cv-az { position: absolute; z-index: 1; right: 10px; bottom: -11px; padding: 1px 9px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); white-space: nowrap; opacity: 0; } .cv-ev:hover .cv-az, .cv-ev:last-child .cv-az, .cv-az:focus-visible { opacity: 1; } }
+    .cv-n svg { width: 12px; height: 12px; margin-right: 4px; }
+    .ga-ctrl .ga-parlane { margin-left: 10px; font-family: inherit; }
+    .cv-comp { padding: 10px 13px; border: 1px solid var(--border); border-left: 4px solid #0369a1; border-radius: 10px; font-size: 13px; line-height: 1.45; }
+    .cv-comp.is-fatto { border-left-color: var(--success); }
+    .cv-comp__t { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 10px; }
+    .cv-comp__t b { color: #0369a1; }
+    .cv-comp.is-fatto .cv-comp__t b { color: #15803d; }
+    .cv-comp__t span { font-size: 12px; font-weight: 700; color: var(--text-mid); }
+    .cv-comp__c { white-space: pre-wrap; overflow-wrap: anywhere; }
+    .cv-comp__p { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 4px; font-size: 12px; color: var(--text-mid); }
+    .cv-comp__p:empty { display: none; }
+    .cv-f--affida { background: var(--bg); }
+    .cv-due { display: grid; grid-template-columns: minmax(0,1.4fr) minmax(0,1fr); gap: 10px; }
+    .cv-acts__t { flex: 1; min-width: 120px; }
+    .cv-dom-f { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: var(--text-mid); }
+    .cv-dom-f label { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+    .cv-rapidi { display: flex; flex-wrap: wrap; gap: 5px; max-height: 92px; overflow-y: auto; }
+    .cv-rapidi button { padding: 3px 10px; border: 1px dashed var(--border); border-radius: 999px; background: none; color: var(--text-mid); font: inherit; font-size: 12px; cursor: pointer; }
+    .cv-rapidi button:hover { border-color: var(--accent); color: var(--accent); }
+    .ga--mobile .cv-rapidi button { min-height: 36px; }
+    .cv-scrivi { position: relative; }
+    .cv-scrivi textarea { width: 100%; }
+    .cv-persone { position: absolute; left: 0; right: 0; bottom: calc(100% + 4px); z-index: 5; padding: 4px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); box-shadow: 0 10px 30px rgba(15,23,42,.18); }
+    .cv-persone button { display: block; width: 100%; padding: 8px 10px; border: 0; border-radius: 7px; background: none; color: var(--text); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+    .cv-persone button.is-on, .cv-persone button:hover { background: var(--accent-light); color: var(--accent); }
+    .ga-domanda { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 10px 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); font-size: var(--fs-sm); }
+    .ga-domanda.is-mia { border-color: #fdba74; background: var(--accent-light); }
+    .ga-domanda__t { flex: 1; min-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    body.theme-dark .cv-men, body.theme-dark .cv-comp__t b { color: #7dd3fc; }
+    body.theme-dark .cv-comp.is-fatto .cv-comp__t b { color: #86efac; }
     .cv-lampo { outline: 3px solid var(--accent); outline-offset: 2px; }
     .ga--mobile .cv-acts { padding-left: 46px; } /* posto al pulsante «? Guida» */
     .ga--mobile .cv { height: calc(calc(100 * var(--vh, 1dvh)) - 114px); min-height: 0; border-left: 0; }

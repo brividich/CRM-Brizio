@@ -1,4 +1,5 @@
 {% load static %}
+{% load anomalie_extra %}
 <!DOCTYPE html>
 <html lang="it">
 <head>
@@ -105,23 +106,25 @@
     {% if already_done %}
       Questo link è stato già utilizzato.
     {% else %}
-      La tua risposta è stata registrata correttamente.
+      La tua risposta è stata registrata correttamente.{% if avviso %}<br><strong>{{ avviso }}</strong>{% endif %}
     {% endif %}
   </p>
 
   <div class="info-card">
     <div class="info-row">
       <span class="info-key">OP</span>
-      <span class="info-val">{{ token.op_id }}{% if token.op_nominativo %} — {{ token.op_nominativo }}{% endif %}</span>
+      <span class="info-val">{{ token.op_id }}{% if token.op_nominativo and token.op_nominativo != token.op_id %} — {{ token.op_nominativo }}{% endif %}</span>
     </div>
     <div class="info-row">
       <span class="info-key">Azione</span>
       <span class="info-val">{{ token.get_action_display }}</span>
     </div>
+    {% if token.anomalie_ids %}
     <div class="info-row">
       <span class="info-key">Anomalie</span>
-      <span class="info-val">{{ token.anomalie_ids|length }} (ID: {% for aid in token.anomalie_ids %}#{{ aid }}{% if not forloop.last %}, {% endif %}{% endfor %})</span>
+      <span class="info-val">{% for aid in token.anomalie_ids %}{{ aid|codice_anomalia }}{% if not forloop.last %}, {% endif %}{% endfor %}</span>
     </div>
+    {% endif %}
     {% if token.used_at %}
     <div class="info-row">
       <span class="info-key">Eseguita il</span>
@@ -146,7 +149,7 @@
       <tbody>
         {% for log in action_logs %}
         <tr>
-          <td>#{{ log.anomalia_id }}</td>
+          <td>{{ log.anomalia_id|codice_anomalia }}</td>
           <td>{{ log.action }}</td>
           <td>{{ log.new_status|default:"—" }}</td>
           <td>{{ log.note|default:"—"|truncatechars:60 }}</td>

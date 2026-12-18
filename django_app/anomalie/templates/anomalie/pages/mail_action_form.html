@@ -5,7 +5,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>{{ action_label }} — OP {{ op_id }}</title>
+  <title>{{ action_label }} — {{ op_id|etichetta_op }}</title>
   <link rel="stylesheet" href="{% static 'anomalie/css/pagine/mail_action_form.css' %}?v=20261112">
 </head>
 <body>
@@ -17,7 +17,7 @@
 
 <div class="main">
 
-  <div class="badge-op">OP {{ op_id }}{% if op_nominativo and op_nominativo != op_id %} — {{ op_nominativo }}{% endif %}</div>
+  <div class="badge-op">{{ op_id|etichetta_op }}{% if op_nominativo and op_nominativo != op_id %} — {{ op_nominativo }}{% endif %}</div>
   <h1>{{ action_label }} anomali{% if anomalie|length == 1 %}a{% else %}e{% endif %}</h1>
   <p class="sub-title">
     {% with n=anomalie|length %}

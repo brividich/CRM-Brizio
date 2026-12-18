@@ -20,6 +20,10 @@ class AnomaliaMessaggio(models.Model):
     interno = models.BooleanField(default=False, db_default=False)
     # [{"file_id", "name"}]: i file stanno nella cartella allegati dell'anomalia.
     allegati = models.JSONField(default=list, blank=True)
+    # [{"id": utenti.id, "nome"}]: persone citate con @nome nel testo.
+    menzioni = models.JSONField(default=list, blank=True)
+    # Punto del dettaglio di cui si parla («Parlane»): {"tipo": "quota"|"sezione", …}, vedi ``conversazione._cita``.
+    cita = models.JSONField(default=dict, blank=True)
     autore = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+",
     )

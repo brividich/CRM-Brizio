@@ -21,7 +21,7 @@ solo per i controlli aperti prima del 16/10/2026.
 """
 from __future__ import annotations
 
-from core.notifiche import invia_notifica as _invia_notifica
+from anomalie.avvisi import invia_notifica as _invia_notifica
 import logging
 import re
 from datetime import timedelta
@@ -841,6 +841,7 @@ def invia_mail_controllo(controllo) -> dict:
             ],
             source_label=f"Controllo OP · fase {controllo.fase} · {controllo.operatore_display}",
             include_op_recipients=False,
+            nuove=True,
         )
     except Exception:
         logger.warning("controllo %s: riepilogo al segnalante non inviato", controllo.pk, exc_info=True)
@@ -1108,7 +1109,7 @@ def invia_promemoria_bozza(controllo) -> bool:
                 body_html = ""
             ok, _log = send_and_log_email(
                 kind="promemoria_bozza_controllo",
-                subject=f"[Novicrom Hub] {op_txt}: anomalie non ancora salvate",
+                subject=f"[Novicrom Hub] {op_txt} — anomalie non ancora salvate",
                 body_text=body,
                 body_html=body_html,
                 to=[email],
@@ -1202,12 +1203,13 @@ def invia_promemoria_controllore(controllo, *, invio_auto_minuti: int | None = N
             from .mail_action_service import send_and_log_email
 
             gruppi = gruppi_per_blocco(rows)
-            righe_testo = []
+            righe_testo, tabella = [], []
             for g in gruppi:
                 righe_testo.append(f"  S/N {g.get('titolo') or '—'}")
                 for r in g.get("righe") or []:
                     _stati, testo = separa_descrizione(r.get("descrizione"))
                     righe_testo.append(f"    • {codice_anomalia(r.get('id')) + ' · ' if r.get('id') else ''}{testo or '—'}")
+                    tabella.append([codice_anomalia(r.get("id")) or "—", g.get("titolo") or "—", (testo or "—")[:160]])
             from .escalation_config import durata_label, tempi_controllo
 
             minuti_auto = invio_auto_minuti or tempi_controllo()["invio_auto"]
@@ -1224,10 +1226,20 @@ def invia_promemoria_controllore(controllo, *, invio_auto_minuti: int | None = N
                 f"Riprendi il controllo e premi «Termina controllo» per inviarla: {link}",
                 f"Se non lo fai, la mail partirà da sola {durata_label(minuti_auto)} dopo l'ultimo salvataggio.",
             ])
+            from .automazioni_service import _render_mail
+
             ok, _log = send_and_log_email(
                 kind="promemoria_controllo",
-                subject=f"[Novicrom Hub] OP {controllo.op_id}: mail al capocommessa non ancora inviata",
+                subject=f"[Novicrom Hub] OP {controllo.op_id} — mail al capocommessa non ancora inviata",
                 body_text=body,
+                body_html=_render_mail(
+                    badge="Promemoria", eyebrow=f"OP {controllo.op_id} · fase {controllo.fase}",
+                    title="La mail al capocommessa non è ancora partita",
+                    intro=(f"Il controllo ha {cosa} già salvat{'a' if n == 1 else 'e'}. Riprendilo e premi «Termina controllo» "
+                           f"per inviarla; altrimenti parte da sola {durata_label(minuti_auto)} dopo l'ultimo salvataggio."
+                           + (" C'è anche un blocco in bozza, non ancora salvato." if controllo.bozza else "")),
+                    columns=["ID", "S/N", "Anomalia"], rows=tabella, cta_url=link, cta_label="Riprendi il controllo",
+                ),
                 to=[email],
                 op_id=controllo.op_id,
                 context={"controllo_id": controllo.pk, "anomalie_count": n},

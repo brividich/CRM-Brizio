@@ -504,6 +504,11 @@
         <small>Una per riga. Il controllore le vede in «Fase del controllo» insieme a quelle già usate sull'OP e alle più usate; può sempre scriverne una nuova.</small>
         <textarea id="fasi_controllo" class="input" spellcheck="false"></textarea>
       </div>
+      <div class="field">
+        <label for="messaggi_rapidi">Messaggi rapidi</label>
+        <small>Uno per riga, brevi. Sono i pulsanti sopra il testo nella Conversazione e nella pagina «Rispondi dalla mail»: un clic scrive il testo, poi si preme «Invia». Vuoto: nessun pulsante.</small>
+        <textarea id="messaggi_rapidi" class="input" spellcheck="false"></textarea>
+      </div>
       <div class="field" style="grid-column:1/-1;">
         <label for="avanzamenti">Scelte Avanzamento</label>
         <small>Usate nel menu a tendina AVANZAMENTO nella gestione anomalie.</small>
@@ -1261,7 +1266,7 @@
     });
   })();
 </script>
-<script src="{% static 'anomalie/js/pagine/anomalie_configurazione.js' %}?v=20261121"></script>
+<script src="{% static 'anomalie/js/pagine/anomalie_configurazione.js' %}?v=20261218"></script>
 <script src="{% static 'anomalie/js/pagine/anomalie_configurazione-2.js' %}?v=20261112"></script>
 <script src="{% static 'anomalie/js/pagine/anomalie_configurazione-3.js' %}?v=20261112"></script>
 <script src="{% static 'anomalie/js/campo_file_trascina.js' %}?v=20261215" defer></script>

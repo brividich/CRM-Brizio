@@ -427,8 +427,22 @@ SEZIONI: list[dict] = [
                 "«Tutto l'OP» mostra tutte le conversazioni: «Elenco» una riga per anomalia più quella generale "
                 "dell'OP, «Chat unica» tutto in un solo flusso diviso per codice AN (sotto scegli dove scrivere con «Scrivi in»).",
                 "Legge e scrive chi vede l'OP. «Nota interna» la scrive e la legge solo la qualità.",
-                "Un messaggio non manda mail: per avere una risposta usa «Fai una domanda», che avvisa la persona e le "
-                "passa l'anomalia.",
+                "Sopra il testo scegli cosa scrivi: «Messaggio», «Domanda» (a capocommessa, controllore o qualità, con "
+                "«entro il»: parte una mail e l'anomalia passa a chi deve rispondere), «Passo fatto» (per esempio «telefonato al "
+                "cliente»: resta anche nella Storia) e, se hai una domanda aperta, «Risposta».",
+                "«@» e il nome avvisano una persona: notifica subito nel portale e mail. Anche chi ha l'anomalia in carico "
+                "riceve la mail: una sola per OP, 10 minuti dopo l'ultimo messaggio (al massimo un'ora), senza quelli che ha già "
+                "letto. Chi non vede l'OP non viene avvisato, e la pagina te lo dice. Le note interne non avvisano nessuno.",
+                "«Parlane», accanto a una quota del report CMM o al titolo di una sezione, la cita nel messaggio: chi legge "
+                "apre da lì l'analisi della quota o il punto del dettaglio.",
+                "«Affida come compito», accanto a un messaggio, lo passa a una persona con una scadenza: l'anomalia è in "
+                "carico a lei finché non preme «Segna fatto…». Lo può fare chi gestisce l'OP o la qualità.",
+                "I pulsanti sopra il testo sono i messaggi rapidi: un clic scrive la frase, poi premi «Invia». Le frasi si "
+                "cambiano in Configurazione → «Messaggi rapidi».",
+                "«Rispondi», nella mail dei messaggi, apre la conversazione senza accesso al portale: scrivi, aggiungi i file "
+                "e premi «Invia la risposta». «Avvisa…» manda la risposta anche a chi ti ha scritto. Il link è personale, vale "
+                "14 giorni e una risposta sola; dopo si scrive da Gestione anomalie.",
+                "Nell'elenco degli OP il fumetto arancione dice quanti messaggi non hai ancora letto.",
             ]),
         ],
     },
@@ -449,10 +463,10 @@ SEZIONI: list[dict] = [
                 "Un'anomalia eliminata resta nel registro: la sua storia si ritrova cercando il codice.",
                 "«Storia», accanto al titolo dell'anomalia, apre il registro già filtrato su quell'anomalia (la vede "
                 "chiunque vede l'OP); un clic su una riga del registro torna all'anomalia.",
-                "Nella Storia di un'anomalia: «Aggiungi passo» scrive a mano cosa è stato fatto (per esempio «Telefonato "
-                "al cliente»), «Cambia incaricato» torna all'anomalia con la finestra aperta, «Aggiungi nota» sotto "
+                "Nella Storia di un'anomalia: «Cambia incaricato» torna all'anomalia con la finestra aperta, «Aggiungi nota» sotto "
                 "ogni evento aggiunge una nota o una correzione con nome e ora. Gli eventi registrati non si "
-                "modificano: restano la traccia di chi ha fatto cosa.",
+                "modificano: restano la traccia di chi ha fatto cosa. I passi fatti a mano si scrivono nella "
+                "Conversazione, con «Passo fatto».",
             ]),
         ],
     },
@@ -528,19 +542,18 @@ SEZIONI: list[dict] = [
                 "«Altro») e come prosegue. «Chiudi l'anomalia» la chiude subito; «Affida il passo successivo» chiede "
                 "chi, entro quando e cosa deve fare: quella persona riceve notifica e mail e l'anomalia è in carico a "
                 "lei («Tocca a …»). Senza una delle due scelte la risposta non si registra.",
-                "Nelle finestre «Registra risposta…», «Segna fatto…», «Chiedi informazioni…» e nella risposta a una "
-                "richiesta c'è il campo «Allegati» (trascina i file nel riquadro, Ctrl+V oppure «Scegli file…»): la mail del cliente (.msg, .eml), foto, PDF, "
+                "Nelle finestre «Registra risposta…» e «Segna fatto…» c'è il campo «Allegati» (trascina i file nel riquadro, Ctrl+V oppure «Scegli file…»): la mail del cliente (.msg, .eml), foto, PDF, "
                 "report. I file finiscono fra gli allegati dell'anomalia; chi ha un compito può allegare anche se non "
                 "modifica l'OP.",
                 "Chi ha il compito, a lavoro finito, preme «Segna fatto…» e scrive cosa è stato fatto: l'anomalia "
                 "torna a chi gliel'ha affidato, che la chiude oppure usa «Affida un altro passo…». Un compito oltre la "
                 "scadenza manda un sollecito al giorno.",
-                "«Chiedi informazioni…» (o «Chiedi…» nel riquadro delle richieste): il capocommessa e il controllore "
-                "possono chiedere alla qualità, e fra loro, come la qualità chiede a loro. Si può indicare «Risposta "
-                "entro il». Quando rispondono l'anomalia torna a te con «Hai ricevuto risposta: decidi»: «Ho letto» la "
+                "«Chiedi informazioni…» apre la Conversazione su «Domanda»: il capocommessa e il controllore "
+                "possono chiedere alla qualità, e fra loro, come la qualità chiede a loro. Si può indicare «entro "
+                "il». Quando rispondono l'anomalia torna a te con «Risposta di …»: «Ho letto» la "
                 "toglie da quelle in carico per questo motivo.",
-                "Se la qualità ti chiede informazioni, in cima al blocco del capocommessa compare «La qualità ti "
-                "chiede» (una sola volta, con i destinatari: «a capocommessa e controllore»): premi «Rispondi», scrivi "
+                "Se la qualità ti chiede informazioni, in cima al blocco del capocommessa compare «Domanda aperta a "
+                "te»: premi «Rispondi», scrivi nella Conversazione "
                 "e «Invia risposta»; la richiesta si chiude e l'anomalia torna alla qualità.",
                 "Il referente RDC può ancora rispondere con lo stato «In attesa di ulteriori informazioni»: le spunte "
                 "restano, l'anomalia torna in carico al capocommessa e quando lui sceglie un altro stato torna alla "
@@ -617,13 +630,13 @@ SEZIONI: list[dict] = [
                 "del capocommessa (esito, poi «Chiudi l'anomalia» oppure «Affida il passo successivo» a una persona con "
                 "scadenza). Se non serve aspettare, «Chiudi l'anomalia» la chiude sul momento. Con «Aprire RDC» senza "
                 "segnalazioni il numero RDC chiude come prima; la pagina avvisa «Al salvataggio l'anomalia si chiude».",
-                "«Richiedi info aggiuntive…»: scegli capocommessa e/o controllore, scrivi cosa serve e, se vuoi, "
-                "«Risposta entro il». La mail porta la domanda nell'oggetto e nel titolo, chi chiede, entro quando e i "
+                "«Richiedi info aggiuntive…» apre la Conversazione su «Domanda»: scegli capocommessa e/o controllore, "
+                "scrivi cosa serve e, se vuoi, «entro il». La mail porta la domanda nell'oggetto e nel titolo, chi chiede, entro quando e i "
                 "dati dell'anomalia (P/N, S/N, misure fuori tolleranza, dove sono i pezzi), con il link per rispondere "
                 "senza accesso. L'avanzamento qualità diventa «In attesa chiarimenti» e l'anomalia è in carico a loro "
                 "finché non rispondono; senza risposta parte un sollecito al giorno dalla data indicata (senza data, "
                 "dopo 3 giorni; al massimo 5). La risposta torna a te con notifica e mail e l'anomalia ricompare fra le "
-                "tue con «Hai ricevuto risposta: decidi». Anche capocommessa e controllore possono chiedere a te: la "
+                "tue con «Risposta di …». Anche capocommessa e controllore possono chiedere a te: la "
                 "richiesta compare in cima con «Rispondi».",
                 "La decisione qualità entra nel riepilogo delle modifiche dell'OP.",
             ]),
@@ -712,6 +725,14 @@ SEZIONI: list[dict] = [
                  "cliente vanno anche al destinatario dedicato."),
                 ("Decisioni all'operatore", "chi ha segnalato riceve una mail con la decisione e una notifica nel portale "
                  "che apre l'OP."),
+                ("Anomalie affidate", "chi riceve un'anomalia ha subito la notifica; la mail parte dopo 10 minuti senza "
+                 "altre affidate ed è una sola per persona e OP."),
+                ("Messaggi della conversazione", "a chi è citato con «@nome» e a chi ha l'anomalia in carico: una mail sola "
+                 "per OP, 10 minuti dopo l'ultimo messaggio, insieme alle anomalie affidate; i messaggi già letti non partono. «Rispondi» apre la conversazione senza accesso."),
+                ("Richieste di informazioni e compiti", "mail subito a chi deve rispondere o fare il compito, e a chi ha "
+                 "chiesto quando arriva la risposta o il compito è fatto."),
+                ("Solleciti", "per richieste, compiti e risposte di cliente o terzista oltre la data: uno al giorno, dal "
+                 "lunedì al venerdì nell'orario di lavoro impostato in Configurazione → Notifiche."),
                 ("Promemoria", "a capocommessa e CAR, nella dashboard, per gli OP con anomalie «In attesa»; si chiudono da "
                  "soli quando l'OP è stato gestito."),
                 ("Resoconto giornaliero", "nei giorni lavorativi, se attivato dagli amministratori."),

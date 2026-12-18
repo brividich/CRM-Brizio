@@ -1,0 +1,43 @@
+/* Conversazione nelle pagine aperte dalle mail (senza accesso). Le regole .cm-* servono anche a mail_action_rispondi.html. */
+.cm { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.cm-fuori { margin: 0; text-align: center; font-size: 13px; color: #64748b; }
+.cm-v { display: flex; gap: 10px; min-width: 0; }
+.cm-v.is-mio { justify-content: flex-end; }
+.cm-av { flex: none; width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: #0369a1; color: #fff; font-size: 11px; font-weight: 800; }
+.cm-c { min-width: 0; max-width: 86%; }
+.cm-m { margin-bottom: 3px; font-size: 12px; color: #64748b; }
+.is-mio .cm-m { text-align: right; }
+.cm-b { padding: 9px 13px; border: 1px solid #dbe3ec; border-radius: 4px 14px 14px 14px; background: #f8fafc; font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
+.is-mio .cm-b { border-radius: 14px 4px 14px 14px; background: #e0f2fe; border-color: #bae6fd; }
+.cm-b.is-aperta { background: #fff7ed; border-color: #fdba74; }
+.cm-t { display: block; margin-bottom: 3px; font-size: 12px; color: #475569; }
+.is-aperta .cm-t { color: #c2410c; }
+.cm-q { display: block; margin-bottom: 5px; padding-left: 8px; border-left: 3px solid #fdba74; font-size: 12.5px; color: #64748b; }
+.cm-x { white-space: pre-wrap; }
+.cm-n { display: block; margin-top: 4px; font-size: 12px; color: #9a3412; }
+.cm-f { display: block; margin-top: 6px; font-size: 13px; font-weight: 600; color: #0369a1; }
+.cm-sys { display: flex; align-items: center; gap: 10px; text-align: center; font-size: 12.5px; color: #64748b; }
+.cm-sys::before, .cm-sys::after { content: ""; flex: 1; min-width: 14px; height: 1px; background: #dbe3ec; }
+.cm-sys span { min-width: 0; overflow-wrap: anywhere; }
+.cm-sys i { display: block; }
+
+.cm-pagina, .cm-pagina *, .cm-pagina *::before, .cm-pagina *::after { box-sizing: border-box; }
+.cm-pagina { margin: 0; font-family: "Outfit", Arial, sans-serif; font-size: 15px; line-height: 1.55; background: #eef3f8; color: #1e293b; }
+.cm-topbar { background: #002b5c; color: #fff; padding: 14px 24px; border-bottom: 4px solid #ff6b00; font-size: 13px; font-weight: 800; letter-spacing: .04em; }
+.cm-main { max-width: 760px; margin: 0 auto; padding: 28px 16px 64px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.cm-main h1 { font-size: 22px; margin: 0; overflow-wrap: anywhere; }
+.cm-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.cm-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 16px; border: 1px solid #dbe3ec; border-radius: 14px; background: #fff; }
+.cm-testa { padding-bottom: 10px; border-bottom: 1px solid #e2e8f0; font-size: 13px; color: #64748b; }
+.cm-testa b { color: #12395f; }
+.cm-testa p { margin: 2px 0 0; font-size: 15px; color: #1e293b; white-space: pre-wrap; overflow-wrap: anywhere; }
+.cm-l { margin-top: 6px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: #475569; }
+.cm-card textarea { width: 100%; min-height: 90px; padding: 10px; border: 1px solid #cbd5e1; border-radius: 10px; font: inherit; }
+.cm-card input[type=file] { max-width: 100%; font-size: 13px; }
+.cm-avvisa { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.cm-rapidi { display: flex; flex-wrap: wrap; gap: 6px; }
+.cm-rapidi[hidden] { display: none; }
+.cm-rapidi button { min-height: 36px; padding: 6px 12px; border: 1px solid #cbd5e1; border-radius: 999px; background: #fff; color: #334155; font: inherit; font-size: 13px; cursor: pointer; }
+.cm-invia { justify-self: start; min-height: 46px; padding: 11px 20px; border: 0; border-radius: 10px; background: #ff6b00; color: #fff; font: inherit; font-weight: 800; cursor: pointer; }
+.cm-scade { margin: 0; font-size: 12px; color: #64748b; }
+.cm-errore { margin: 0; padding: 10px 14px; border: 1px solid #fca5a5; border-radius: 10px; background: #fef2f2; color: #991b1b; }
