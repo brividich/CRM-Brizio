@@ -18,6 +18,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 ### Anomalie: stato in evidenza nelle «Scelte a mano» (18/12/2026)
 - `gestione_anomalie.jsx` (bundle ricompilato), `gestione_anomalie_react.html`: in «Applica la stessa decisione anche a» (capocommessa e qualità) ogni riga mostra lo stato e le etichette RDC, cliente, terzista e qualità, come nell'elenco. Guida aggiornata. Serve `collectstatic`.
 
+### Disegno ballonato: più ballon messi da soli col lettore dedicato (18/12/2026)
+- `produzione/ballon_lettore.py` (nuovo), `disegni_ballon.py` (`_secondo_sguardo`, `automatiche`): sulle scansioni un lettore addestrato sui ballon Novicrom indica dove può stare un numero CMM mancante; il ballon si mette solo se anche l'AI interna legge lì lo stesso numero e vicino c'è un ballon col numero prossimo. Su 2 scansioni con 357 ballon confermati: da 158 a 194 messi, 0 sbagliati.
+- Le reti stanno solo nella cartella interna `PRODUZIONE_BALLON_LETTORE_DIR` (mai su GitHub); se non si legge resta la regola delle due letture uguali.
+- `config/settings/base.py`, `aq_disegno.js`, guida, Centro guide, `schema_db.py`, `docs/moduli/produzione.md`. Test: `tests_disegno_ballon.py`. Nessuna migrazione; serve `collectstatic`. Dopo il deploy: lettura della cartella per l'utente di qcluster, poi «Rileggi i ballon con l'AI» sulle scansioni già lette.
+
 ### Anomalie: la citazione con «@» arriva sempre nel portale (18/12/2026)
 - `core/notifiche.py` (`ignora_preferenza`), `anomalie/conversazione_avvisi.py`: chi è citato riceve la notifica anche se le ha spente nelle sue preferenze; lo spegnimento dell'amministratore vale sempre e chi scrive lo legge subito.
 - `gestione_anomalie.jsx` (bundle ricompilato), guida, Centro guide, `docs/moduli/anomalie.md`. Test: `tests_conversazione_fase2.py`. Nessuna migrazione; serve `collectstatic`.

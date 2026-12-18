@@ -244,8 +244,10 @@ SEZIONI: list[dict] = [
                   "PDF con testo valgono i numeri scritti dentro un cerchio, una volta sola. Sulle scansioni l'AI interna, in "
                   "background alla prima apertura, trova i cerchi e legge ogni numero due volte (ritaglio largo e stretto, "
                   "centrati e con il bianco attorno): il ballon va sul disegno solo se le due letture danno lo stesso numero "
-                  "CMM e quel numero compare in un punto solo del disegno (su due scansioni vere con 357 ballon confermati: "
-                  "158 messi, nessuno sbagliato). Gli altri numeri sono in «Non sul disegno», sotto il disegno: clic sul "
+                  "CMM e quel numero compare in un punto solo del disegno. Poi un secondo lettore, addestrato sui ballon "
+                  "Novicrom, cerca i numeri CMM che mancano: il ballon si aggiunge solo se l'AI, rileggendo lì, dà lo stesso numero "
+                  "e vicino c'è già un ballon col numero prossimo (fino a 2 prima o dopo). Su due scansioni vere con 357 ballon "
+                  "confermati: 194 messi, nessuno sbagliato. Gli altri numeri sono in «Non sul disegno», sotto il disegno: clic sul "
                   "numero = la sua quota sul 3D. Il disegno si vede subito, con quello che il portale ricava da solo."),
             ("p", "Correzione (facoltativa, chi ha il permesso «Gestire le quote CMM»): clic su un ballon sbagliato › «Sposta» "
                   "(clic sul punto giusto, l'AI rilegge il numero lì) o «Togli dal disegno». La correzione vince: una rilettura "
