@@ -5629,6 +5629,39 @@ function GestioneAnomalie() {
   const showCol = name => !isMobile || mobilePanel === name;
 
   // ── Rendering elenco anomalie (con intestazione per blocco di seriali) ──
+  // RDC, cliente, terzista e qualità: le stesse etichette nell'elenco e nelle «Scelte a mano».
+  const pilloleAnomalia = a => /*#__PURE__*/React.createElement(React.Fragment, null, a.aprire_rdc && /*#__PURE__*/React.createElement("span", {
+    className: "ga-pill ga-pill--rdc"
+  }, a.numero_rdc ? `RDC ${a.numero_rdc}` : a.chiudere ? "RDC" : "RDC · manca N°"), a.segnalare && /*#__PURE__*/React.createElement("span", {
+    className: "ga-pill ga-pill--cli"
+  }, a.chiudere || a.segnalato_cliente ? "Cliente" : "Cliente · da segnalare"), a.segnala_terzista && /*#__PURE__*/React.createElement("span", {
+    className: "ga-pill ga-pill--ter"
+  }, a.chiudere || a.segnalato_terzista ? "Terzista" : "Terzista · da segnalare"), a.avanzamento_qualita && !a.chiudere && /*#__PURE__*/React.createElement("span", {
+    className: "ga-pill ga-pill--muted",
+    title: "Avanzamento qualit\xE0"
+  }, "Qualit\xE0 \xB7 ", a.avanzamento_qualita));
+  const rigaScelta = (x, scelta, cambia) => {
+    const st = statoAnomalia(x);
+    return /*#__PURE__*/React.createElement("label", {
+      key: x.item_id,
+      className: `ga-apply__row${scelta ? " is-on" : ""}`
+    }, /*#__PURE__*/React.createElement("input", {
+      type: "checkbox",
+      checked: scelta,
+      onChange: e => cambia(e.target.checked)
+    }), /*#__PURE__*/React.createElement("span", {
+      className: "ga-apply__stato"
+    }, /*#__PURE__*/React.createElement("span", {
+      className: `ga-pill ga-pill--${st.variant}`
+    }, st.text)), /*#__PURE__*/React.createElement("span", {
+      className: "ga-apply__txt",
+      title: x.testo || x.desc || undefined
+    }, x.testo || x.desc || "—"), /*#__PURE__*/React.createElement("span", {
+      className: "ga-apply__pill"
+    }, pilloleAnomalia(x)), /*#__PURE__*/React.createElement("span", {
+      className: "ga-hint"
+    }, codiceAnomalia(x.local_id)));
+  };
   const renderAnomalia = a => {
     const st = statoAnomalia(a);
     const selected = a.item_id === sn.item_id;
@@ -5656,16 +5689,7 @@ function GestioneAnomalie() {
       className: "cv-badge"
     }, nonLettiDi(a.local_id), " nuov", nonLettiDi(a.local_id) === 1 ? "o" : "i"), raggruppa !== "stato" && /*#__PURE__*/React.createElement("span", {
       className: `ga-pill ga-pill--${st.variant}`
-    }, st.text), a.aprire_rdc && /*#__PURE__*/React.createElement("span", {
-      className: "ga-pill ga-pill--rdc"
-    }, a.numero_rdc ? `RDC ${a.numero_rdc}` : a.chiudere ? "RDC" : "RDC · manca N°"), a.segnalare && /*#__PURE__*/React.createElement("span", {
-      className: "ga-pill ga-pill--cli"
-    }, a.chiudere || a.segnalato_cliente ? "Cliente" : "Cliente · da segnalare"), a.segnala_terzista && /*#__PURE__*/React.createElement("span", {
-      className: "ga-pill ga-pill--ter"
-    }, a.chiudere || a.segnalato_terzista ? "Terzista" : "Terzista · da segnalare"), a.avanzamento_qualita && !a.chiudere && /*#__PURE__*/React.createElement("span", {
-      className: "ga-pill ga-pill--muted",
-      title: "Avanzamento qualit\xE0"
-    }, "Qualit\xE0 \xB7 ", a.avanzamento_qualita), (a.smo || []).map(s => /*#__PURE__*/React.createElement("span", {
+    }, st.text), pilloleAnomalia(a), (a.smo || []).map(s => /*#__PURE__*/React.createElement("span", {
       key: s.id,
       className: "ga-pill ga-pill--cli",
       title: "Scheda modifica lavorazione"
@@ -6472,18 +6496,7 @@ function GestioneAnomalie() {
     className: "ga-apply__grp"
   }, /*#__PURE__*/React.createElement("div", {
     className: "ga-apply__grp-t"
-  }, "S/N ", g.titolo), g.righe.map(x => /*#__PURE__*/React.createElement("label", {
-    key: x.item_id,
-    className: "ga-apply__row"
-  }, /*#__PURE__*/React.createElement("input", {
-    type: "checkbox",
-    checked: scelteMano.includes(x.item_id),
-    onChange: e => setScelteMano(prev => e.target.checked ? [...prev, x.item_id] : prev.filter(id => id !== x.item_id))
-  }), /*#__PURE__*/React.createElement("span", {
-    className: "ga-apply__txt"
-  }, x.testo || x.desc || "—"), /*#__PURE__*/React.createElement("span", {
-    className: "ga-hint"
-  }, codiceAnomalia(x.local_id), isDaDecidere(x) ? "" : ` · ${x.avanzamento || "decisa"}`)))))), giaDecise > 0 && ambito !== "solo" && /*#__PURE__*/React.createElement("label", {
+  }, "S/N ", g.titolo), g.righe.map(x => rigaScelta(x, scelteMano.includes(x.item_id), on => setScelteMano(p => on ? [...p, x.item_id] : p.filter(id => id !== x.item_id))))))), giaDecise > 0 && ambito !== "solo" && /*#__PURE__*/React.createElement("label", {
     className: "ga-apply__decise"
   }, /*#__PURE__*/React.createElement("input", {
     type: "checkbox",
@@ -6584,18 +6597,7 @@ function GestioneAnomalie() {
     className: "ga-apply__grp"
   }, /*#__PURE__*/React.createElement("div", {
     className: "ga-apply__grp-t"
-  }, "S/N ", g.titolo), g.righe.map(x => /*#__PURE__*/React.createElement("label", {
-    key: x.item_id,
-    className: "ga-apply__row"
-  }, /*#__PURE__*/React.createElement("input", {
-    type: "checkbox",
-    checked: qScelte.includes(x.item_id),
-    onChange: e => setQScelte(p => e.target.checked ? [...p, x.item_id] : p.filter(id => id !== x.item_id))
-  }), /*#__PURE__*/React.createElement("span", {
-    className: "ga-apply__txt"
-  }, x.testo || x.desc || "—"), /*#__PURE__*/React.createElement("span", {
-    className: "ga-hint"
-  }, codiceAnomalia(x.local_id), x.numero_rdc ? ` · RDC ${x.numero_rdc}` : "")))))), qGiaFatte > 0 && /*#__PURE__*/React.createElement("label", {
+  }, "S/N ", g.titolo), g.righe.map(x => rigaScelta(x, qScelte.includes(x.item_id), on => setQScelte(p => on ? [...p, x.item_id] : p.filter(id => id !== x.item_id))))))), qGiaFatte > 0 && /*#__PURE__*/React.createElement("label", {
     className: "ga-apply__decise"
   }, /*#__PURE__*/React.createElement("input", {
     type: "checkbox",
