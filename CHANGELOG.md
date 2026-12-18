@@ -21,6 +21,9 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 - Analisi quote: filtri su una riga, il resto in «Altri filtri» con i filtri in uso in vista (`_analisi_app.html`, `analisi_quote.js`, `analisi_quote.css`).
 - Guida, Centro guide, `docs/moduli/produzione.md`. Test: `tests_comandi_pagine.py`. Nessuna migrazione; serve `collectstatic`.
 
+### Report CMM: i valori nascosti non entrano mai (18/12/2026)
+- `anomalie/report_cmm.py` (`_parole_stampate`): le parole si ricompongono con i soli caratteri stampati. Prima restavano due casi: un nome di quota trasparente non esattamente sotto quello stampato, e gli angoli ricalcolati, dove il programma della CMM ristampa solo le cifre cambiate e quelle vecchie si mescolavano alle nuove.
+
 ### Report CMM: registrate le quote ricalcolate (18/12/2026)
 - Dopo un ricalcolo il programma della CMM lascia nel PDF il valore di prima, trasparente, sotto quello stampato: il portale li leggeva entrambi e scartava la riga. Ora vale il valore stampato (`anomalie/report_cmm.py`, `_parole_stampate`). Restano fuori solo le righe con due valori entrambi visibili.
 - Sempre `LETTORE = 4`. Guida, Centro guide, `docs/moduli/produzione.md`. Test: `tests_report_cmm.py`. Nessuna migrazione.

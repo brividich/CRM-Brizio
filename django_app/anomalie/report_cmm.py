@@ -745,23 +745,43 @@ def _pdf_ocr(doc) -> list[dict]:
     return righe
 
 
+def _si_toccano(a, b) -> bool:
+    return min(a[2], b[2]) - max(a[0], b[0]) > 0.3 and min(a[3], b[3]) - max(a[1], b[1]) > 3
+
+
 def _parole_stampate(pagina) -> list[tuple]:
-    """Parole della pagina senza quelle trasparenti: dopo un ricalcolo il programma della CMM lascia il valore di prima,
-    invisibile, sotto quello stampato. Vale lo stampato. Una pagina quasi tutta trasparente (testo di un OCR) resta com'è."""
+    """Parole della pagina fatte solo di caratteri stampati: dopo un ricalcolo il programma della CMM lascia il valore di
+    prima, trasparente, sotto quello nuovo, e degli angoli ristampa solo le cifre cambiate (le due scritte si mescolano).
+    Una pagina quasi tutta trasparente (testo di un OCR sopra la scansione) resta com'è."""
+    import fitz
+
     parole = pagina.get_text("words")
-    if len({(round(w[1]), round(w[2] / 3)) for w in parole}) == len(parole):
-        return parole      # nessuna parola nello stesso punto di un'altra: niente da togliere
-    tratti = [t for b in pagina.get_text("dict")["blocks"] for ln in b.get("lines", []) for t in ln["spans"] if t["text"].strip()]
+    blocchi = pagina.get_text("dict", flags=fitz.TEXTFLAGS_WORDS)["blocks"]
+    tratti = [t for b in blocchi for ln in b.get("lines", []) for t in ln["spans"] if t["text"].strip()]
     nascosti = [t for t in tratti if t.get("alpha", 255) == 0]
     if not nascosti or len(nascosti) * 2 > len(tratti):
         return parole
-    for t in nascosti:
-        x0, y0, x1, y1 = t["bbox"]
-        for testo in t["text"].split():
-            i = next((i for i, w in enumerate(parole) if w[4] == testo and abs(w[1] - y0) < 1.5 and w[0] >= x0 - 1.5 and w[2] <= x1 + 1.5), None)
-            if i is not None:
-                parole.pop(i)
-    return parole
+    # via le parole toccate da un tratto trasparente (e quelle sovrapposte a loro), poi si rifanno con i soli caratteri stampati
+    zone, resto, toccate = [t["bbox"] for t in nascosti], parole, []
+    while zone:
+        nuove = [w for w in resto if any(_si_toccano(w, z) for z in zone)]
+        resto = [w for w in resto if w not in nuove]
+        toccate += nuove
+        zone = nuove
+    caratteri = [
+        c["bbox"] + (c["c"],)
+        for b in pagina.get_text("rawdict", flags=fitz.TEXTFLAGS_WORDS)["blocks"] for ln in b.get("lines", [])
+        for t in ln["spans"] if t.get("alpha", 255) != 0 for c in t["chars"]
+        if c["c"].strip() and any(_si_toccano(c["bbox"], w) for w in toccate)
+    ]
+    rifatte: list[list] = []
+    for x0, y0, x1, y1, c in sorted(caratteri, key=lambda c: (round(c[1]), c[0])):
+        u = rifatte[-1] if rifatte else None
+        if u and abs(u[1] - y0) < 1.5 and -2 < x0 - u[2] < 1.5:
+            u[2], u[4] = max(u[2], x1), u[4] + c
+        else:
+            rifatte.append([x0, y0, x1, y1, c])
+    return resto + [tuple(u) for u in rifatte]
 
 
 def leggi_pdf(contenuto: bytes, ocr: bool = True) -> dict:
