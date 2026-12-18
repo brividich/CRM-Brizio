@@ -101,6 +101,7 @@ Un documento cita l'OP col suo titolo, come anomalie e FAI. FAI, programmi e KIC
 - Pezzo (`pezzo.html`): stato dall'ultimo report di ogni fase (`fasi_ko`), matrice quote × report con livello per cella (`_livello`: basso fino al 50%, medio, limite oltre l'80%, fuori), viste % / deviazione / valore ricordate in `localStorage`, pezzi dello stesso OP (`stesso_op`).
 - Scheda P/N: sezione `?sez=qualita` (`report_cmm_pagine.qualita_pn`, `lettura_quota`), `&q=<programma>::<id quota>` sceglie la quota, `&vista=tabella` la tabella Cpk. La sezione `report` accetta `?da=AAAA-MM-GG&a=AAAA-MM-GG` (dalla mappa) e non ripete più le quote critiche.
 - Quote CMM: `cruscotto()` restituisce `celle` (report fuori / misurati per settimana, `_cella_mappa`), `settimane_mappa()` e `quote_da_guardare_tutte()`.
+- Filtri e ordinamento per colonna nel protocollo del report (18/12/2026): `fm-table-enhanced.js` con `data-table-id="produzione-report-quote"`, un solo `<tbody>`, `data-sort-value` a 4 decimali su ogni cella, filtro «Da / A» (`data-col-range`); `protocollo.js` ascolta `fm-table:applied` per allineare gruppi, elenco a sinistra, frecce e conteggio. Nessuna migrazione, serve `collectstatic`.
 - Pagine di dettaglio senza `_nav.html`: percorso nell'eyebrow e `<template data-hub-percorso-gerarchia>`, badge con `prod-badge` (fuori dal nome nel percorso in alto), «? Guida» fra i pulsanti. Il catalogo si intitola «Catalogo P/N». Nessuna migrazione; serve `collectstatic` (`produzione.css`, `protocollo.js`).
 
 ### Stile unico del modulo (26/11/2026)

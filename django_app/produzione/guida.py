@@ -308,6 +308,13 @@ SEZIONI: list[dict] = [
                   "consumato: 100% = al limite). Il grafico mostra la zona di tolleranza fra i due limiti, la fascia fino "
                   "all'80%, il nominale tratteggiato e la barra dal centro della tolleranza alla misura: verde dentro, gialla "
                   "al limite, rossa fuori; per forma e posizione parte da zero. Accanto alla quota «deriva» se va verso un limite."),
+            ("p", "Ogni colonna della tabella (tranne «Grafico») si ordina e si filtra. Clic sul nome della colonna o su ↕: "
+                  "crescente, decrescente, poi di nuovo l'ordine del report; Maiusc+clic aggiunge una seconda colonna. L'imbuto "
+                  "apre il filtro: testo per «Quota», tipo per «ID», «Da» e «A» (estremi compresi, anche uno solo, anche "
+                  "negativi) per i numeri. Le deviazioni si confrontano con il segno; per la gravità ordina per «Usata». Le celle vuote "
+                  "stanno sempre in fondo. Con un ordinamento i gruppi spariscono e il nome del gruppo passa sotto la "
+                  "quota. Nella barra compare «N di M quote» con «Togli filtri e ordine». L'ordinamento resta per i prossimi "
+                  "report, i filtri no."),
             ("p", "A destra il dettaglio della quota scelta (all'apertura la prima fuori): valori, «Pezzo prima», l'andamento "
                   "sugli ultimi 30 pezzi dello stesso programma con questo pezzo cerchiato, Cpk, Deriva e Fuori, «Analisi "
                   "quote» e «Apri anomalia». Si sceglie con un clic sulla riga o con le frecce ↑ ↓. I filtri «Tutte», "
