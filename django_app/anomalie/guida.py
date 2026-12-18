@@ -413,6 +413,26 @@ SEZIONI: list[dict] = [
         ],
     },
     {
+        "id": "conversazione",
+        "titolo": "Conversazione",
+        "blocchi": [
+            ("ul", [
+                "La colonna «Conversazione», a destra del dettaglio, raccoglie messaggi, domande e passaggi dell'anomalia "
+                "in ordine di tempo. Si apre e si chiude con la freccia; chiusa, la striscia mostra quanti messaggi non "
+                "hai ancora letto sull'OP. Sul telefono è la scheda «Chat».",
+                "Scrivi e premi «Invia» (o Ctrl+Invio). «Allega», trascina o Ctrl+V aggiungono file: finiscono anche fra "
+                "gli allegati dell'anomalia. Un messaggio inviato non si modifica e non si cancella.",
+                "Le righe grigie sono i passaggi registrati (segnalata, decisione, risposta, chiusa): un clic porta al "
+                "punto del dettaglio.",
+                "«Tutto l'OP» mostra tutte le conversazioni: «Elenco» una riga per anomalia più quella generale "
+                "dell'OP, «Chat unica» tutto in un solo flusso diviso per codice AN (sotto scegli dove scrivere con «Scrivi in»).",
+                "Legge e scrive chi vede l'OP. «Nota interna» la scrive e la legge solo la qualità.",
+                "Un messaggio non manda mail: per avere una risposta usa «Fai una domanda», che avvisa la persona e le "
+                "passa l'anomalia.",
+            ]),
+        ],
+    },
+    {
         "id": "registro",
         "titolo": "Registro attività",
         "blocchi": [

@@ -2578,6 +2578,10 @@ def api_anomalie_elimina(request):
     if not _is_creatore_anomalia(request, local_id):
         return _json_error("Elimina l'anomalia solo chi l'ha inserita", status=403)
     motivi = motivi_avanzamento(local_id, row)
+    from .conversazione import messaggi_di_altri
+
+    if messaggi_di_altri(local_id, request.user.pk):
+        motivi.append("altri ci hanno già scritto nella conversazione")
     if motivi:
         return _json_error(f"Non si può più eliminare: {testo_motivi(motivi)}", status=409)
     try:
