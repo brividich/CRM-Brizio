@@ -151,6 +151,8 @@ GUIDA = {
                 ("p", "Nell'elenco dipendenti «Tipo contratto» e «Livello inquadramento» (solo con permesso HR) sono "
                       "quelli del contratto in corso nel riquadro «Contratto & Inquadramento» della scheda: si "
                       "correggono lì. Se i contratti sono tutti finiti vale l'ultimo."),
+                ("p", "Il codice fiscale inserito o corretto nella scheda si aggiorna da solo anche sui contratti "
+                      "già registrati della persona; se è vuoto o incompleto i contratti restano come sono."),
                 ("p", "«Dati incompleti» (riquadro dell'elenco dipendenti, solo con permesso HR) conta le schede in "
                       "elenco senza titolo di studio o senza patente indicata; un clic, o il menu «Dati incompleti» "
                       "accanto a «Filtra», filtra l'elenco e l'export, e sotto ogni nome compare cosa manca. La patente "

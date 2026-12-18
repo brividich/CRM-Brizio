@@ -31,6 +31,10 @@ class AnagraficaConfig(AppConfig):
         from .segnali_organigramma import collega as collega_organigramma
 
         collega_organigramma()
+        # Codice fiscale inserito o corretto in scheda: riportato sui contratti già registrati.
+        from .segnali_contratti import collega as collega_contratti
+
+        collega_contratti()
         # Coefficienti delle mansioni: ripartiti da soli quando una mansione entra o esce.
         # Costo orario: ricalcolato quando cambia una voce RML a mano.
         from .services import costo_orario, mansioni_coefficienti  # noqa: F401
