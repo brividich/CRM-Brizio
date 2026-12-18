@@ -21,6 +21,7 @@ from django.views.decorators.http import require_GET, require_POST
 from core.audit import log_action
 
 from . import controllo_service as cs
+from . import fasi
 from .quality_models import AnomaliaBlocco, AnomaliaControllo, AnomaliaSegnalazioneMeta
 from .seriali import comprimi_seriali, espandi_voce, etichetta_blocco, normalizza_voci
 
@@ -207,14 +208,19 @@ def api_controlli(request):
     ).order_by("-id")[:30])
     aperte = cs.anomalie_aperte_per_controllo(terminati)
     riaprire = [c for c in terminati if aperte.get(c.pk)][:5]
-    fasi = fasi_suggerite(op_id)
+    # Fasi già finite (tutte le anomalie chiuse): solo da vedere, non si riaprono.
+    con_blocchi = set(AnomaliaBlocco.objects.filter(controllo__in=terminati).values_list("controllo_id", flat=True))
+    finite = [c for c in terminati if c not in riaprire and c.pk in con_blocchi][:10]
+    proposte = fasi_suggerite(op_id)
     controlli = []
     for c in propri + colleghi + riaprire:
         dati = cs.serializza_per(c, request.user, con_allegati=False)
         dati["mio"] = cs.e_partecipante(c, request.user)
         dati["anomalie_aperte"] = aperte.get(c.pk, 0)
         controlli.append(dati)
-    return JsonResponse({"success": True, "controlli": controlli, "fasi": fasi})
+    return JsonResponse({"success": True, "controlli": controlli, "fasi": proposte, "finite": [
+        {"id": c.pk, "fase": c.fase, "operatore": c.operatore_display, "car": c.car_nome,
+         "created_at": c.created_at.isoformat() if c.created_at else ""} for c in finite]})
 
 
 @login_required
@@ -254,7 +260,7 @@ def api_controllo_prendi(request, pk: int):
     return JsonResponse({
         "success": True,
         "controllo": cs.serializza_per(controllo, request.user),
-        "destinatari": cs.destinatari_display(controllo.op_id, controllo.destinatari_extra),
+        "destinatari": cs.destinatari_display(controllo.op_id, controllo.destinatari_extra, cs.car_di(controllo)),
     })
 
 
@@ -273,7 +279,7 @@ def api_controllo_dettaglio(request, pk: int):
         "success": True,
         "mio": partecipo or request.user.is_superuser,
         "controllo": cs.serializza_per(controllo, request.user),
-        "destinatari": cs.destinatari_display(controllo.op_id, controllo.destinatari_extra),
+        "destinatari": cs.destinatari_display(controllo.op_id, controllo.destinatari_extra, cs.car_di(controllo)),
     })
 
 
@@ -289,7 +295,11 @@ def api_destinatari_op(request):
         return _err("op_id obbligatorio")
     if not _can_create_anomalie_for_op(request, op_id):
         return _err("Permesso negato: non autorizzato ad aprire segnalazioni su questo OP", 403)
-    return JsonResponse({"success": True, "destinatari": cs.destinatari_display(op_id)})
+    car_id, car_nome, errore = fasi.risolvi_car(_txt(request.GET.get("car"), 200), op_id)
+    if errore:
+        return _err(errore)
+    return JsonResponse({"success": True, "destinatari": cs.destinatari_display(
+        op_id, car={"id": car_id, "nome": car_nome} if car_id else None)})
 
 
 @login_required
@@ -326,19 +336,25 @@ def api_controllo_apri(request):
     extra, rifiutati = cs.normalizza_destinatari_extra(data.get("destinatari_extra"))
     if rifiutati:
         return _err("Indirizzi non collegati a nessuna persona in anagrafica: " + ", ".join(rifiutati))
+    car_id, car_nome, errore_car = fasi.risolvi_car(
+        _txt(data.get("car"), 200), op_id, car_op=str(op_nuovo.get("car") or "") if op_nuovo else None)
+    if errore_car:
+        return _err(errore_car)
     identity = _current_user_identity(request)
     controllo = AnomaliaControllo.objects.create(
         op_id=op_id,
         op_item_id="" if op_nuovo else _txt(data.get("op_item_id"), 100),
         op_nuovo=op_nuovo,
         fase=fase,
+        car_legacy_id=car_id,
+        car_nome=car_nome,
         mail_mode=_mail_mode(data.get("mail_mode")),
         destinatari_extra=extra,
         operatore=request.user,
         operatore_display=_txt(identity.get("name") or request.user.get_full_name() or request.user.username, 200),
     )
     log_action(request, "anomalie_controllo_aperto", "anomalie", {
-        "controllo_id": controllo.pk, "op_id": op_id, "fase": fase, "mail_mode": controllo.mail_mode,
+        "controllo_id": controllo.pk, "op_id": op_id, "fase": fase, "mail_mode": controllo.mail_mode, "car": car_nome,
         "destinatari_extra": [d["email"] for d in extra],
     })
     cs.segna_visto(controllo, request.user)
@@ -362,6 +378,19 @@ def api_controllo_impostazioni(request, pk: int):
             return _err("Indica la fase del controllo")
         controllo.fase = fase
         fields.append("fase")
+    if "car" in data:
+        car_id, car_nome, errore_car = fasi.risolvi_car(
+            _txt(data.get("car"), 200), controllo.op_id,
+            car_op=str((controllo.op_nuovo or {}).get("car") or "") if controllo.op_nuovo else None)
+        if errore_car:
+            return _err(errore_car)
+        if car_id != controllo.car_legacy_id:
+            log_action(request, "anomalie_controllo_car", "anomalie", {
+                "controllo_id": controllo.pk, "op_id": controllo.op_id, "fase": controllo.fase,
+                "da": controllo.car_nome or "CAR dell'OP", "a": car_nome or "CAR dell'OP",
+            })
+        controllo.car_legacy_id, controllo.car_nome = car_id, car_nome
+        fields += ["car_legacy_id", "car_nome"]
     if "mail_mode" in data:
         controllo.mail_mode = _mail_mode(data.get("mail_mode"))
         fields.append("mail_mode")
@@ -376,7 +405,9 @@ def api_controllo_impostazioni(request, pk: int):
             "destinatari_extra": [d["email"] for d in extra],
         })
     controllo.save(update_fields=fields)
-    return JsonResponse({"success": True, "controllo": cs.serializza_controllo(controllo, con_allegati=False)})
+    return JsonResponse({"success": True, "controllo": cs.serializza_controllo(controllo, con_allegati=False),
+                         "destinatari": None if controllo.op_nuovo else cs.destinatari_display(
+                             controllo.op_id, controllo.destinatari_extra, cs.car_di(controllo))})
 
 
 @login_required

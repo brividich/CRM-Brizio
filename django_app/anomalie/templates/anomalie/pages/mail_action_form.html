@@ -169,7 +169,7 @@
                 <div class="field-label">A quale CAR?</div>
                 <div class="car-scelta-voci">
                   {% for nome in car_opzioni %}
-                  <label><input type="checkbox" data-car="{{ nome }}" {% if nome in a.car_segnalati %}checked{% endif %} onchange="onToggleChange({{ a.id }})"> {{ nome }}{% if nome in car_dell_op %} · CAR dell'OP{% endif %}</label>
+                  <label><input type="checkbox" data-car="{{ nome }}" {% if nome in a.car_segnalati %}checked{% endif %} onchange="onToggleChange({{ a.id }})"> {{ nome }}{% if nome == a.fase_car %} · CAR della fase{% elif nome in car_dell_op %} · CAR dell'OP{% endif %}</label>
                   {% endfor %}
                 </div>
                 <div class="passi-det" id="car-det-{{ a.id }}"></div>

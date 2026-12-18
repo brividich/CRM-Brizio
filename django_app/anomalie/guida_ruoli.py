@@ -32,7 +32,7 @@ SEZIONI_CONTROLLORE: list[dict] = [
             ("img", (_IMG + "c2_avvio.jpg", "Fase del controllo e destinatari della mail")),
             ("ul", [
                 "Sull'OP c'è già un controllo non terminato? «Riprendi» continua il tuo, «Partecipa» ti unisce a "
-                "quello di un collega (lavorate insieme, ognuno col suo blocco), «Riapri» riprende un controllo terminato con anomalie ancora aperte per "
+                "quello di un collega (lavorate insieme, ognuno col suo blocco), «Apri e modifica» riprende un controllo terminato con anomalie ancora aperte per "
                 "aggiungere i seriali rimasti. I controlli rimasti vuoti si chiudono da soli dopo 24 ore.",
             ]),
         ],

@@ -1700,9 +1700,44 @@
     );
   };
 
+  /* Sezione che si apre e si chiude: la scelta resta nel browser. */
+  const Sezione = ({ id, titolo, className, children }) => {
+    const chiave = `segnalazione.sez.${id}`;
+    const [aperta, setAperta] = useState(() => {
+      try { return window.localStorage.getItem(chiave) !== '0'; } catch (_) { return true; }
+    });
+    const cambia = () => {
+      try { window.localStorage.setItem(chiave, aperta ? '0' : '1'); } catch (_) { /* navigazione privata */ }
+      setAperta(!aperta);
+    };
+    return (
+      <div className={className}>
+        <button type="button" className="sez-tg field-label" aria-expanded={aperta} onClick={cambia}>
+          <span className={`sez-tg__ico${aperta ? ' is-aperta' : ''}`} aria-hidden="true">›</span>{titolo}
+        </button>
+        {aperta && children}
+      </div>
+    );
+  };
+
+  /* Caporeparto della fase: quello dell'OP o un altro capo reparto di Configurazione. */
+  const chiavePersona = (n) => String(n || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .split(/\s+/).filter(Boolean).sort().join(' ');
+  const SceltaCar = ({ id, carOp, value, onChange, disabled }) => {
+    const opzioni = CFG_CAPI_REPARTO.filter(n => chiavePersona(n) !== chiavePersona(carOp));
+    if (value && !opzioni.includes(value)) opzioni.unshift(value);
+    return (
+      <select id={id} className="text-input" value={value} disabled={disabled} onChange={e => onChange(e.target.value)}>
+        <option value="">{carOp && carOp !== '—' ? `${carOp} · quello dell’OP` : 'Quello dell’OP'}</option>
+        {opzioni.map(n => <option key={n} value={n}>{n}</option>)}
+      </select>
+    );
+  };
+
   /* Blocco già salvato: sola lettura, compatto. */
   const BloccoCongelato = ({ b, index, onEdit, canEdit }) => {
     const [open, setOpen] = useState(false);
+    const [chiuso, setChiuso] = useState(false);
     return (
       <div className="blk is-frozen">
         <div className="blk-head">
@@ -1718,8 +1753,10 @@
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
             Salvato
           </span>
+          <button type="button" className="blk-tg" aria-expanded={!chiuso} aria-label={chiuso ? 'Apri il blocco' : 'Chiudi il blocco'} onClick={() => setChiuso(!chiuso)}>
+            <span className={`sez-tg__ico${chiuso ? '' : ' is-aperta'}`} aria-hidden="true">›</span></button>
         </div>
-        <ol className="blk-list">
+        {!chiuso && <ol className="blk-list">
           {b.anomalie.map((a, i) => (
             <li key={a.local_id} className="blk-item">
               <button type="button" className="blk-item__btn" onClick={() => setOpen(open === a.local_id ? false : a.local_id)} aria-expanded={open === a.local_id}>
@@ -1734,7 +1771,7 @@
               )}
             </li>
           ))}
-        </ol>
+        </ol>}
         {(b.seriali_scoperti || []).length > 0 && (
           <div className="sn-warn">⚠ S/N senza anomalia: {comprimiTokens(b.seriali_scoperti).join(', ')}</div>
         )}
@@ -1832,7 +1869,8 @@
               {!disabled && <button type="button" aria-label={`Togli ${d.nome || d.email}`} onClick={() => onChange(lista.filter(x => x.email !== d.email))}>×</button>}
             </span>
           ))}
-          {!(destinatari && destinatari.cc) && !lista.length && <span className="field-hint">nessuno</span>}
+          {destinatari && destinatari.car_senza_email && <span className="copilot-err">{destinatari.car_senza_email} non ha un indirizzo email: non riceverà la mail.</span>}
+          {!(destinatari && (destinatari.cc || destinatari.car_senza_email)) && !lista.length && <span className="field-hint">nessuno</span>}
           {!disabled && !aperto && lista.length < 10 && (
             <>
               <button type="button" className="link-btn" onClick={() => setAperto('capo')}>+ Aggiungi altro capocommessa</button>
@@ -1989,11 +2027,11 @@
       r.blocchi_da_copiare ? plur(r.blocchi_da_copiare, 'blocco da copiare', 'blocchi da copiare') : '',
       r.da_notificare ? `${plur(r.da_notificare, 'anomalia', 'anomalie')} non ancora comunicat${r.da_notificare === 1 ? 'a' : 'e'}` : '',
     ].filter(Boolean).join(' · ');
-    const etichetta = (r) => (r.terminato ? 'Riapri' : (r.partecipo ? 'Riprendi' : 'Partecipa'));
+    const etichetta = (r) => (r.terminato ? 'Apri e modifica' : (r.partecipo ? 'Riprendi' : 'Partecipa'));
     return (
       <div className="step-card sospesi-card">
         <div className="resume-box">
-          <div className="field-label">Controlli da riprendere</div>
+          <Sezione id="sospesi" titolo={`Controlli da riprendere (${righe.length})`} className="sez-corpo">
           <div className="field-hint">Su tutti gli OP dove puoi aprire segnalazioni. Con «Partecipa» lavori insieme a chi c’è già: ognuno scrive il suo blocco di S/N e i blocchi salvati compaiono a tutti.</div>
           {righe.map(r => (
             <div key={r.id} className="resume-row">
@@ -2007,6 +2045,7 @@
               <a className="btn-outline" href={`${window.location.pathname}?controllo=${r.id}`}>{etichetta(r)}</a>
             </div>
           ))}
+          </Sezione>
         </div>
       </div>
     );
@@ -2040,6 +2079,9 @@
     // dopo «Prendi in carico» (mai in automatico: il link del promemoria non lo ruba).
     const [daPrendere, setDaPrendere] = useState(null);
     const [fasiNote, setFasiNote] = useState([]);
+    // Fasi già finite (tutto chiuso) e caporeparto della fase («» = quello dell'OP).
+    const [finite, setFinite] = useState([]);
+    const [car, setCar] = useState('');
     const [fase, setFase] = useState(clona ? (clona.fase || '') : '');
     // Blocchi copiati non ancora caricati nell'editor (in ordine).
     const [coda, setCoda] = useState(clona ? clona.blocchi : []);
@@ -2103,7 +2145,7 @@
         setDestinatari({ to: benestare ? op.car : op.capo, cc: benestare ? op.capo : op.car });
         let vivo = true;
         getJson(`${API.controlli}?op_id=${encodeURIComponent(op.id)}`, 'Controlli in corso')
-          .then(j => { if (vivo) { setRiprendibili(j.controlli || []); setFasiNote(j.fasi || []); } })
+          .then(j => { if (vivo) { setRiprendibili(j.controlli || []); setFasiNote(j.fasi || []); setFinite(j.finite || []); } })
           .catch(() => {})
           .finally(() => vivo && setLoading(false));
         return () => { vivo = false; };
@@ -2114,15 +2156,24 @@
           if (!alive) return;
           setRiprendibili(j.controlli || []);
           setFasiNote(j.fasi || []);
+          setFinite(j.finite || []);
         })
         .catch(e => alive && setError(e.message))
         .finally(() => alive && setLoading(false));
-      getJson(`${API.controllo_destinatari}?op_id=${encodeURIComponent(op.id)}`, 'Destinatari mail')
-        .then(j => alive && setDestinatari(j.destinatari || { to: '', cc: '' }))
-        .catch(() => alive && setDestinatari({ to: '', cc: '' }));
       loadSerialiAperti();
       return () => { alive = false; };
     }, [op.id]);
+
+    // Chi riceverà la mail: in copia il caporeparto scelto per questa fase.
+    const avviato = !!controllo;
+    useEffect(() => {
+      if (avviato || opRef.current.daCreare) return undefined;
+      let alive = true;
+      getJson(`${API.controllo_destinatari}?op_id=${encodeURIComponent(op.id)}${car ? `&car=${encodeURIComponent(car)}` : ''}`, 'Destinatari mail')
+        .then(j => alive && setDestinatari(j.destinatari || { to: '', cc: '' }))
+        .catch(e => { if (!alive) return; setDestinatari({ to: '', cc: '' }); if (car) setError(e.message); });
+      return () => { alive = false; };
+    }, [op.id, car, avviato]);
 
     // Avviso se si chiude la pagina con un blocco non salvato o una mail «a fine controllo» in sospeso.
     useEffect(() => {
@@ -2191,8 +2242,8 @@
         // OP da creare: il controllo nasce subito (bozza e promemoria funzionano), l'OP
         // vero lo crea il server al primo «Salva blocco».
         const j = await postJson(API.controllo_apri, opRef.current.daCreare
-          ? { op_id: op.id, op_nuovo: opRef.current.daCreare, fase: faseNormale(fase), mail_mode: 'fine', destinatari_extra: extraAvvio }
-          : { op_id: op.id, op_item_id: op.item_id, fase: faseNormale(fase), mail_mode: 'fine', destinatari_extra: extraAvvio }, 'Avvio controllo');
+          ? { op_id: op.id, op_nuovo: opRef.current.daCreare, fase: faseNormale(fase), car, mail_mode: 'fine', destinatari_extra: extraAvvio }
+          : { op_id: op.id, op_item_id: op.item_id, fase: faseNormale(fase), car, mail_mode: 'fine', destinatari_extra: extraAvvio }, 'Avvio controllo');
         setControllo(j.controllo);
         setEditor(editorDopo(coda));
         if (coda.length) setNotice(`Caricato il primo dei ${coda.length} blocchi copiati: controlla S/N e testi, poi «Salva blocco».`);
@@ -2316,7 +2367,8 @@
       setError('');
       try {
         const j = await postJson(urlFor(API.controllo_impostazioni, controllo.id), patch, 'Impostazioni controllo');
-        setControllo(prev => ({ ...prev, fase: j.controllo.fase, mail_mode: j.controllo.mail_mode, destinatari_extra: j.controllo.destinatari_extra || [] }));
+        setControllo(prev => ({ ...prev, fase: j.controllo.fase, car: j.controllo.car, mail_mode: j.controllo.mail_mode, destinatari_extra: j.controllo.destinatari_extra || [] }));
+        if (j.destinatari) setDestinatari(j.destinatari);
         if (patch.fase) setEditingFase(false);
       } catch (e) { setError(e.message); }
     };
@@ -2812,7 +2864,7 @@
           {opBar}
           <div className="step-header">
             <div className="step-num">2</div>
-            <h2>Nuovo controllo</h2>
+            <h2>{riprendibili.length || finite.length ? 'Nuova fase di controllo' : 'Nuovo controllo'}</h2>
           </div>
           <div className="form-body">
             {clona && coda.length > 0 && (
@@ -2840,20 +2892,27 @@
                 </div>
               </div>
             )}
-            {riprendibili.length > 0 && (
-              <div className="resume-box">
-                <div className="field-label">{riprendibili.some(c => c.mio === false || c.terminato) ? 'Controlli da riprendere su questo OP' : 'Hai un controllo ancora aperto su questo OP'}</div>
+            {(riprendibili.length > 0 || finite.length > 0) && (
+              <Sezione id="fasi-op" titolo={`Fasi già controllate su questo OP (${riprendibili.length + finite.length})`} className="resume-box">
                 {riprendibili.map(c => (
                   <div key={c.id} className="resume-row">
                     <div>
-                      <strong>Fase {c.fase}</strong>{c.mio === false ? ` · di ${c.operatore}` : ''} · {new Date(c.created_at).toLocaleString('it-IT', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
-                      <div className="field-hint">{c.terminato ? 'Terminato · ' : ''}{c.blocchi.length} blocch{c.blocchi.length === 1 ? 'o' : 'i'} salvat{c.blocchi.length === 1 ? 'o' : 'i'}{c.terminato ? ` · ${c.anomalie_aperte} anomalie ancora aperte` : ''}{c.da_notificare ? ` · ${c.da_notificare} anomalie non ancora comunicate` : ''}</div>
+                      <strong>Fase {c.fase}</strong> · {c.operatore} · {new Date(c.created_at).toLocaleString('it-IT', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' })}
+                      <div className="field-hint">{c.car || op.car ? `Caporeparto ${c.car || op.car} · ` : ''}{c.terminato ? 'terminato · ' : 'in corso · '}{c.blocchi.length} blocch{c.blocchi.length === 1 ? 'o' : 'i'} salvat{c.blocchi.length === 1 ? 'o' : 'i'}{c.terminato ? ` · ${c.anomalie_aperte} anomalie ancora aperte` : ''}{c.da_notificare ? ` · ${c.da_notificare} anomalie non ancora comunicate` : ''}</div>
                     </div>
-                    <button className="btn-outline" onClick={() => riprendi(c)} disabled={saving}>{c.terminato ? 'Riapri' : (c.mio === false ? 'Partecipa' : 'Riprendi')}</button>
+                    <button className="btn-outline" onClick={() => riprendi(c)} disabled={saving}>{c.terminato ? 'Apri e modifica' : (c.mio === false ? 'Partecipa' : 'Riprendi')}</button>
                   </div>
                 ))}
-                <div className="field-hint">Riprendi il tuo, partecipa a quello di un collega (lavorate insieme, ognuno col suo blocco) o riapri quello terminato per aggiungere i seriali rimasti, invece di aprirne un altro; per un controllo nuovo scrivi la fase qui sotto. I controlli rimasti vuoti si chiudono da soli dopo 24 ore.</div>
-              </div>
+                {finite.map(c => (
+                  <div key={c.id} className="resume-row">
+                    <div>
+                      <strong>Fase {c.fase}</strong> · {c.operatore} · {new Date(c.created_at).toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit', year: '2-digit' })}
+                      <div className="field-hint">{c.car || op.car ? `Caporeparto ${c.car || op.car} · ` : ''}tutte le anomalie chiuse</div>
+                    </div>
+                  </div>
+                ))}
+                <div className="field-hint">Per la tua fase compila qui sotto: le anomalie saranno nuove. Quelle già inserite, anche da un altro controllore, si correggono finché il capocommessa non ha deciso.</div>
+              </Sezione>
             )}
             <div className="field-group">
               <label className="field-label" htmlFor="controllo-fase">Fase del controllo <span className="req">*</span></label>
@@ -2864,11 +2923,17 @@
               <datalist id="fasi-op">{fasiNote.map(f => <option key={f} value={f} />)}</datalist>
               <div className="field-hint">Scegli fra le fasi proposte (scrivendo si filtrano) o scrivine una nuova. Vale per tutti i blocchi che salverai; la puoi cambiare durante il controllo.</div>
             </div>
-            <div className="field-group">
-              <span className="field-label">Mail al capocommessa: una sola, a fine controllo</span>
+            {!daCreare && (
+              <div className="field-group">
+                <label className="field-label" htmlFor="controllo-car">Caporeparto di questa fase</label>
+                <SceltaCar id="controllo-car" carOp={op.car} value={car} onChange={v => { setError(''); setCar(v); }} disabled={saving} />
+                <div className="field-hint">Cambialo se questa fase è di un altro reparto. Vale solo per le anomalie di questa fase.</div>
+              </div>
+            )}
+            <Sezione id="mail" titolo="Mail al capocommessa: una sola, a fine controllo" className="field-group">
               <DestinatariMail destinatari={destinatari} extra={extraAvvio} onChange={setExtraAvvio} disabled={saving} />
               <div className="field-hint">{MAIL_FINE_HINT} Capocommessa e CAR arrivano dall’OP; con «Aggiungi altro capocommessa» o «Aggiungi persona» metti in copia altri colleghi, che ricevono la stessa mail con il link di decisione.</div>
-            </div>
+            </Sezione>
             {error && <div className="error-msg">{error}</div>}
             <div className="action-bar">
               <button className="btn-secondary" onClick={() => onDone('menu')} disabled={saving}>Esci</button>
@@ -3185,6 +3250,12 @@
               <span className="ctl-head__val">{controllo.fase} <button type="button" className="link-btn" onClick={() => setEditingFase(true)}>Cambia</button></span>
             )}
           </div>
+          {!daCreare && (
+            <div className="ctl-head__fase">
+              <label className="field-label" htmlFor="ctl-car">Caporeparto</label>
+              <SceltaCar id="ctl-car" carOp={op.car} value={controllo.car || ''} disabled={saving} onChange={v => salvaImpostazioni({ car: v })} />
+            </div>
+          )}
           {blocchi.length > 0 && (
             <div className="ctl-stats" aria-label="Avanzamento del controllo">
               <span className="ctl-stat"><strong>{blocchi.length}</strong> blocch{blocchi.length === 1 ? 'o' : 'i'}</span>
@@ -3192,12 +3263,11 @@
               <span className="ctl-stat"><strong>{nAnomalie}</strong> anomali{nAnomalie === 1 ? 'a' : 'e'}</span>
             </div>
           )}
-          <div className="ctl-head__mail">
-            <span className="field-label">Mail al capocommessa</span>
-            <span className="ctl-head__val" title={MAIL_FINE_HINT}>{controllo.mail_mode === 'subito' ? 'a ogni blocco' : 'a fine controllo'}</span>
-          </div>
-          <DestinatariMail compact destinatari={destinatari} extra={controllo.destinatari_extra || []} disabled={saving}
-            onChange={lista => salvaImpostazioni({ destinatari_extra: lista })} />
+          <Sezione id="mail-testata" className="ctl-head__dest"
+            titolo={`Mail al capocommessa ${controllo.mail_mode === 'subito' ? 'a ogni blocco' : 'a fine controllo'}`}>
+            <DestinatariMail compact destinatari={destinatari} extra={controllo.destinatari_extra || []} disabled={saving}
+              onChange={lista => salvaImpostazioni({ destinatari_extra: lista })} />
+          </Sezione>
         </div>
         <Partecipanti lista={controllo.partecipanti} />
 

@@ -260,6 +260,10 @@ class AnomaliaControllo(models.Model):
     op_id = models.CharField(max_length=100, db_index=True)
     op_item_id = models.CharField(max_length=100, blank=True, default="")
     fase = models.CharField(max_length=100)
+    # Caporeparto di questa fase (utenti.id e nome), se diverso dal CAR dell'OP: vale solo
+    # per le anomalie del controllo (anomalie/fasi.py). Vuoti = CAR dell'OP.
+    car_legacy_id = models.IntegerField(null=True, blank=True, db_index=True)
+    car_nome = models.CharField(max_length=200, blank=True, default="")
     # Dal 16/10/2026 i nuovi controlli sono sempre «fine»: «subito» resta per quelli già aperti.
     mail_mode = models.CharField(max_length=10, choices=MailMode.choices, default=MailMode.FINE)
     operatore = models.ForeignKey(

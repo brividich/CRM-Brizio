@@ -5461,7 +5461,9 @@ def _execute_action(
             if not op_title:
                 raise ValueError("send_anomalie_mail_action_by_op: ex_op_nominativo non presente nel payload.")
 
-            recipients = _resolve_op_recipients(op_title)
+            from anomalie.fasi import destinatari_op
+
+            recipients = destinatari_op(op_title, [anomalia_id])
             if not recipients:
                 raise ValueError(
                     f"send_anomalie_mail_action_by_op: impossibile risolvere CC/CAR per OP='{op_title}'."
