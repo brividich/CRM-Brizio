@@ -486,3 +486,63 @@ class EndpointPdfTests(TestCase):
             r = self.client.post(self.url, {"op_id": "OP/2026/0001", "pdf": SimpleUploadedFile(
                 "report.pdf", b"non un pdf", "application/pdf")})
         self.assertEqual(r.status_code, 422)
+
+
+def _pdf_descrizioni(intestazione: str = "Nome") -> bytes:
+    """Due pagine (valori inventati): intestazione allineata ai titoli, titolo lungo sotto le colonne dei valori, titoli
+    di fila anche a cavallo della pagina, riga di valori a sinistra dei nomi, piè di pagina della stampante."""
+    import fitz
+
+    doc = fitz.open()
+    pagina = None
+
+    def scrivi(x, y, testo):
+        pagina.insert_text((x, y), testo, fontsize=8)
+
+    def nuova():
+        nonlocal pagina
+        pagina = doc.new_page(width=595, height=842)
+        for x, t in ((28, intestazione), (215, "ID"), (261, "Actual"), (320, "Nominal"), (377, "Pos"), (396, "Tol"),
+                     (428, "Neg"), (447, "Tol"), (486, "Diff"), (536, "+/-")):
+            scrivi(x, 204, t)
+
+    def riga(y, nome):
+        scrivi(203, y - 8, "202 - Diameter")
+        scrivi(51, y, nome)
+        for x, v in zip((261, 324, 379, 430, 479), ("6,0091", "6,0000", "0,0120", "0,0000", "0,0091")):
+            scrivi(x, y, v)
+
+    nuova()
+    scrivi(31, 230, "QUOTE PIANO DISTRIBUZIONE E SPINE, VISTA FRONT, SEZ. B-B e VISTA DA C lunga fin qui")
+    riga(252, "233,00")
+    riga(275, "234,00")
+    scrivi(31, 300, "PIANO -E- FG.OP.2")
+    scrivi(31, 315, "PIANO -E-")
+    riga(337, "235,00")
+    scrivi(31, 360, "Punto di appoggio 32,2786 35,0969 -2,8183")
+    riga(382, "236,00")
+    scrivi(31, 405, "FORI PIANO -F-")
+    scrivi(28, 800, "You created this PDF from an application (http://www.novapdf.com)")
+    scrivi(28, 832, "Mod. 009 - CMM - Rev. 3"); scrivi(526, 832, "Pagina 1 di 2")
+    nuova()
+    scrivi(31, 230, "8 SPINE")
+    riga(252, "237,00")
+    scrivi(31, 275, "ALTRO LATO")
+    riga(297, "238,00")
+    dati = doc.tobytes()
+    doc.close()
+    return dati
+
+
+class DescrizioniPdfTests(SimpleTestCase):
+    def test_nessuna_descrizione_persa(self):
+        for intestazione in ("Nome", "Name"):
+            righe = rc.leggi_pdf(_pdf_descrizioni(intestazione))["righe"]
+            self.assertEqual([(r["caratteristica"], r["sezione"]) for r in righe], [
+                ("233,00", "QUOTE PIANO DISTRIBUZIONE E SPINE, VISTA FRONT, SEZ. B-B e VISTA DA C lunga fin qui"),
+                ("234,00", "QUOTE PIANO DISTRIBUZIONE E SPINE, VISTA FRONT, SEZ. B-B e VISTA DA C lunga fin qui"),
+                ("235,00", "PIANO -E- FG.OP.2"),               # la riga che ripete l'altra non si aggiunge
+                ("236,00", "PIANO -E- FG.OP.2"),               # i valori a sinistra non sono una descrizione
+                ("237,00", "FORI PIANO -F- › 8 SPINE"),         # titoli di fila, anche da una pagina all'altra
+                ("238,00", "ALTRO LATO"),                       # dopo una misura si ricomincia
+            ])
