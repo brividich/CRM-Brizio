@@ -1060,6 +1060,9 @@ SMO_AI_MODELLO_VISIONE = env("SMO_AI_MODELLO_VISIONE", "qwen3-vl:8b-instruct")
 # Disegni ballonati per la scheda «Disegno» (anteprima) di Analisi quote: <radice>\<P/N>\...BALLON...\*.pdf.
 # Il portale la legge soltanto. Di solito è la stessa cartella dell'archivio SMO. Vuota = scheda spenta.
 PRODUZIONE_DISEGNI_ROOT = env("PRODUZIONE_DISEGNI_ROOT", SMO_ARCHIVIO_CARTACEO_ROOT)
+# Reti del lettore dedicato dei ballon (*.onnx): cartella interna, mai nel repository (addestrate sui disegni).
+# Vuota o non raggiungibile = restano solo i ballon letti uguali due volte dall'AI.
+PRODUZIONE_BALLON_LETTORE_DIR = env("PRODUZIONE_BALLON_LETTORE_DIR", r"\\diskstation\IT\AI-ballon\portale")
 # Prova a confronto della lettura (n.45-47, comando ``confronto_lettura_smo``): al massimo 20 SMO già trascritte
 # lette anche da Claude Sonnet 5.5. Le scansioni ESCONO dall'azienda: spenta di default, si accende solo con l'ok
 # aziendale. La chiave sta solo nel .env del server, mai nel codice.

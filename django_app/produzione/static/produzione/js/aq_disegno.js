@@ -52,7 +52,7 @@
     const ricerca = S.tipo !== 'immagine' ? null
       : R.stato === 'coda' ? `Disegno scansionato: l'AI interna leggerà i ballon fra poco, compaiono da soli.`
       : R.stato === 'corso' ? `L'AI interna sta leggendo i ballon della scansione (${R.letti} di ${R.candidati} cerchi): compaiono da soli alla fine.`
-      : R.stato === 'fatta' ? `Scansione letta dall'AI il ${R.il}: ${S.dall_ai || 0} ballon messi (due letture uguali, numero in un punto solo). Gli altri numeri non si leggono con sicurezza: le loro quote sono sotto, con il 3D.`
+      : R.stato === 'fatta' ? `Scansione letta dall'AI il ${R.il}: ${S.dall_ai || 0} ballon messi (due letture d'accordo, numero in un punto solo). Gli altri numeri non si leggono con sicurezza: le loro quote sono sotto, con il 3D.`
       : R.stato === 'errore' && S.puo_preparare ? `Lettura dell'AI ferma: ${R.errore}` : null;
     if (['coda', 'corso'].includes(R.stato) && !attesa) {
       attesa = setTimeout(() => { attesa = null; if (!piazza && !chiedi && pane.isConnected && pane.offsetParent) { S = null; ridisegna(); } }, 30000);
