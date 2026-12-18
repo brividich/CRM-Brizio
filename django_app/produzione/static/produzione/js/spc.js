@@ -288,7 +288,34 @@ var SPC = (function () {
     return tagli.map(function (t, i) { return { indice: t, prima: media(xs.slice(bordi[i], t)), dopo: media(xs.slice(t, bordi[i + 2])) }; });
   }
 
-  return { media: media, dev_std: devStd, sigma_breve: sigmaBreve, unilaterale: unilaterale, phi: phi, weibull: weibull,
+  /* Più programmi sulla stessa quota: si possono leggere insieme? parti = [[[S/N, misura], …], …] dal più vecchio.
+     Per ogni coppia: con almeno 5 pezzi in comune la mediana delle differenze sullo stesso pezzo, altrimenti la
+     differenza fra le medie (pezzi diversi). Allineati se la coppia peggiore sta entro il 10% della tolleranza;
+     con meno di 5 misure in un programma non si può dire. */
+  var ALLINEATI = 0.10, MIN_CONFRONTO = 5;
+  function allineamento(parti, lsl, usl) {
+    var banda = usl - lsl, peggio = null, i, j;
+    if (!(banda > 0) || parti.some(function (p) { return p.length < MIN_CONFRONTO; })) return { allineati: false, motivo: "pochi" };
+    var ultimi = parti.map(function (p) { var m = {}; p.forEach(function (v) { if (v[0]) m[v[0]] = v[1]; }); return m; });
+    for (i = 0; i < parti.length; i++) for (j = i + 1; j < parti.length; j++) {
+      var d = Object.keys(ultimi[i]).filter(function (k) { return k in ultimi[j]; }).map(function (k) { return ultimi[j][k] - ultimi[i][k]; });
+      var comuni = d.length, s;
+      if (comuni >= MIN_CONFRONTO) {
+        d.sort(function (a, b) { return a - b; });
+        s = comuni % 2 ? d[(comuni - 1) / 2] : (d[comuni / 2 - 1] + d[comuni / 2]) / 2;
+      } else {
+        comuni = 0;
+        s = media(parti[j].map(function (v) { return v[1]; })) - media(parti[i].map(function (v) { return v[1]; }));
+      }
+      s /= banda;
+      if (peggio === null || Math.abs(s) > Math.abs(peggio.scarto)) peggio = { scarto: s, a: i, b: j, comuni: comuni };
+    }
+    peggio.allineati = Math.abs(peggio.scarto) <= ALLINEATI + 1e-9;
+    peggio.motivo = peggio.allineati ? "" : "scarto";
+    return peggio;
+  }
+
+  return { media: media, allineamento: allineamento, ALLINEATI: ALLINEATI, dev_std: devStd, sigma_breve: sigmaBreve, unilaterale: unilaterale, phi: phi, weibull: weibull,
     capacita: capacita, intervallo_cpk: intervalloCpk, verdetto: verdetto, limiti_controllo: limitiControllo, ewma: ewma,
     segnali: segnali, testi: TESTI, rischio_prossimo: rischioProssimo, punti_cambio: puntiCambio, CAPACE: CAPACE,
     usata: usata, deriva: deriva, base_controllo: baseControllo, base_riferimento: baseRiferimento, BASE_N: BASE_N, tratto_tolleranza: trattoTolleranza, sotto_obiettivo: sottoObiettivo, da_guardare: daGuardare, TOLLERANZA_AL_LIMITE: 0.8 };

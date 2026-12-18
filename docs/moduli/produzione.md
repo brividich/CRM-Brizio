@@ -95,6 +95,16 @@ Un documento cita l'OP col suo titolo, come anomalie e FAI. FAI, programmi e KIC
 - `/produzione/report-cmm/confronta/?r=<id>&r=<id>…`: da 2 a 6 report affiancati, quote allineate per nome e nominale e con le unioni di Analisi quote; `solo=1` solo quote che cambiano oltre il 20% della tolleranza o fuori; `formato=csv` per Excel. Si apre spuntando le righe negli elenchi dei report (scheda P/N, scheda OP, report).
 - Calcoli in `produzione/report_cmm_pagine.py` (`righe_report`, `vicini`, `confronta`, `proposte`). Permesso: `produzione.op.view`.
 
+### Più programmi dello stesso P/N insieme (18/12/2026)
+
+- Solo vista, nessun dato salvato e nessuna migrazione: `AliasQuotaCMM`, `QuotaCapacita`, avvisi e catalogo non cambiano.
+- Report: `?u=<programma>` ripetuto. `report_cmm_pagine.programmi_del_pezzo` = altri programmi dello stesso P/N e S/N, ultimo report valido di ognuno (massimo 12), `altro_op` se l'OP è diverso; `views._righe_protocollo` per ogni report, poi somma di conteggi ed esito. Chiave di riga `r.k` = indice, o `<id report>-<indice>` per i report aggiunti. `segna_ripetute` = stessa quota in più programmi. Tabella `produzione-report-quote-uniti`.
+- Analisi quote: `?pu=<programma>` ripetuto e `uq=1`. Una chiamata ad `api_quote` per programma, una alla volta, unite nel browser (`fondi` in `analisi_quote.js`); ogni quota ha `prog` e `qid` (id del portale), quelle dei programmi aggiunti hanno id `<qid> @ <programma>`. «Ultima per S/N» e «Ultimi N pezzi» per programma. In `api_quote` ogni report ha in coda (posizione 9) il programma.
+- «Unisci le quote uguali»: stesso nome, nominale e tolleranze di oggi. `SPC.allineamento` (`spc.js`): per coppia di programmi mediana delle differenze sui pezzi in comune (almeno 5), altrimenti differenza fra le medie; allineati entro il 10% della tolleranza, con almeno 5 misure ciascuno. Cpk complessivo solo se allineati, un pezzo conta una volta (ultima misura); altrimenti in elenco vale il programma peggiore.
+- PDF di capacità con `pu`: una sezione per programma. CSV: colonna «Programma».
+- Dati di produzione del 18/12/2026 (P/N attivi): 134 su 295 con più programmi in uso; 72% delle coppie senza quote in comune; su 46 quote uguali misurate sugli stessi pezzi, 12 con scarto oltre il 20% della tolleranza: per questo niente Cpk unico automatico.
+- Test: `tests_programmi_uniti.py`.
+
 ### Pagine in stile protocollo CMM (26/11/2026)
 
 - Report (`report_cmm.html`): testata con timbro d'esito (`nok`, `verifica`, `ok`, `escluso`, `vuoto`), protocollo a tre parti: albero dei gruppi (`report_cmm_pagine.gruppi`, sezione del report), tabella con deviazione, «Fuori di» e grafico SVG (`report_cmm_pagine.grafico`: limiti a 15 e 85, avviso all'80%, barra dal centro; unilaterali da 10 a 80), dettaglio a destra da `json_script` (`report_cmm_pagine.pannello`) disegnato da `produzione/js/protocollo.js` con la serie degli ultimi 30 pezzi (`analisi_pn` ora restituisce `serie`, `media`, `sd`, `cp`, `lsl`, `usl`, `deriva_info`; chiave cache `prod_cmm_analisi2`).

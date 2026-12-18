@@ -55,11 +55,12 @@ def _grafico(r, larghezza, altezza):
     return d
 
 
-def genera(pn: str, dati: dict, righe: list[dict], filtri: str, utente: str) -> bytes:
+def genera(pn: str, blocchi: list[tuple[dict, list[dict]]], filtri: str, utente: str) -> bytes:
+    """``blocchi`` = ``[(dati del programma, righe)]``: una sezione per programma, mai numeri mescolati."""
     from reportlab.lib import colors
     from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
     from reportlab.lib.units import mm
-    from reportlab.platypus import KeepTogether, Paragraph, Spacer, Table, TableStyle
+    from reportlab.platypus import Paragraph, Spacer
 
     buf = BytesIO()
     from core.pdf import make_document
@@ -69,7 +70,21 @@ def genera(pn: str, dati: dict, righe: list[dict], filtri: str, utente: str) -> 
     st = getSampleStyleSheet()
     piccolo = ParagraphStyle("p", parent=st["Normal"], fontSize=8, textColor=colors.HexColor("#5b6476"))
     storia = [Paragraph(f"Studio di capacità · {escape(pn)}", st["Title"]),
-              Paragraph(escape(f"Programma {dati['prog']} · {filtri}"), piccolo), Spacer(1, 6)]
+              Paragraph(escape(" · ".join(([f"Programma {blocchi[0][0]['prog']}"] if len(blocchi) == 1 else [f"{len(blocchi)} programmi"]) + [filtri])), piccolo), Spacer(1, 6)]
+    for dati, righe in blocchi:
+        if len(blocchi) > 1:
+            storia += [Paragraph(escape(f"Programma {dati['prog']}"), st["Heading2"]), Spacer(1, 2)]
+        storia += _sezione(righe, piccolo)
+    storia.append(Paragraph(escape(f"Generato da NOVICROM HUB il {timezone.localtime():%d/%m/%Y %H:%M} da {utente} · dati dei report CMM"), piccolo))
+    doc.build(storia)
+    return buf.getvalue()
+
+
+def _sezione(righe: list[dict], piccolo) -> list:
+    from reportlab.lib import colors
+    from reportlab.lib.units import mm
+    from reportlab.platypus import KeepTogether, Paragraph, Spacer, Table, TableStyle
+
     tab = [["Quota", "Nominale", "Tol +", "Tol −", "Misure", "Media", "σ", "Cp", "Cpk", "Fuori"]]
     for r in righe:
         s = r["s"]
@@ -86,11 +101,9 @@ def genera(pn: str, dati: dict, righe: list[dict], filtri: str, utente: str) -> 
         if r["n_fuori"]:
             stile.append(("TEXTCOLOR", (9, k), (9, k), colors.HexColor("#d03b3b")))
     t.setStyle(TableStyle(stile))
-    storia += [t, Spacer(1, 8), Paragraph("Cpk: Capace ≥ 1,33 · Al limite 1–1,33 · Non capace < 1. Quote con solo limite superiore "
+    storia = [t, Spacer(1, 8), Paragraph("Cpk: Capace ≥ 1,33 · Al limite 1–1,33 · Non capace < 1. Quote con solo limite superiore "
                                           "(forma, posizione): Cpk = (limite − media) / 3σ, Cp non calcolato.", piccolo), Spacer(1, 8)]
     for r in righe[:24]:
         storia.append(KeepTogether([Paragraph(f"<b>{escape(r['q']['nome'])}</b> · {escape(r['q']['sezione'] or '')}", piccolo),
                                     _grafico(r, 180 * mm, 30 * mm), Spacer(1, 4)]))
-    storia.append(Paragraph(escape(f"Generato da NOVICROM HUB il {timezone.localtime():%d/%m/%Y %H:%M} da {utente} · dati dei report CMM"), piccolo))
-    doc.build(storia)
-    return buf.getvalue()
+    return storia
