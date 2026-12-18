@@ -137,7 +137,8 @@ GUIDA = {
                 ("p", "Il report di un S/N è un protocollo: timbro «Esito» (NOK, DA VERIFICARE, OK, ESCLUSO), quote per "
                       "gruppo a sinistra, tabella con deviazione, grafico (tolleranza, fascia all'80%, barra verde/gialla/rossa), "
                       "«Fuori di» e «Usata», dettaglio della quota a destra con l'andamento sugli ultimi 30 pezzi (frecce ↑ ↓ "
-                      "per scorrere); filtri Fuori, Al limite, Cambiate dal pezzo prima; «‹ S/N / S/N ›», «Compatta», «PDF "
+                      "per scorrere); ogni colonna si ordina (clic sul nome) e si filtra (imbuto: testo, tipo, «Da»/«A» per i "
+                      "numeri), «Togli filtri e ordine» riporta al report; filtri Fuori, Al limite, Cambiate dal pezzo prima; «‹ S/N / S/N ›», «Compatta», «PDF "
                       "originale», «Apri segnalazione anomalia» con il pannello «📄 Dal report CMM (PDF)» già pronto."),
                 ("p", "Pagina del pezzo (clic sul S/N nel titolo del report o nella tabella «Pezzi e fasi» dell'OP): timbro "
                       "«Stato pezzo» dall'ultimo report di ogni fase (la rimisura sostituisce la misura fuori), «Multi-protocollo» "

@@ -128,6 +128,8 @@ Su ogni `<th>`:
 
 Tipi colonna supportati: `text` (input contains), `select` (select choices), `number` (range min/max), `date` (range from/to), `bool` (sì/no/tutti).
 
+Le colonne `number` filtrano con un solo «≥»; con `data-col-range="1"` il filtro ha «Da» e «A» (valore nello stato `"da;a"`, estremi compresi, punto o virgola decimale). Dall'esterno: `fmTableEnhanced.clearQuery(table)` toglie filtri, ricerca e ordinamento; a ogni applicazione il `<table>` riceve `fm-table:applied` (`detail`: `matched`, `total`, `filtered`, `sorted`).
+
 Colonne senza `data-col` sono visibili-sempre e non filtrabili (es. azioni).
 
 ---

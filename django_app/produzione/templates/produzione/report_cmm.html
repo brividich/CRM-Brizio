@@ -2,7 +2,7 @@
 {% load static %}
 
 {% block title %}{{ report.seriale|default:report.file }} · Report CMM{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'produzione/css/produzione.css' %}?v=20261217b">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'produzione/css/produzione.css' %}?v=20261218a">{% endblock %}
 
 {% block content %}
 <div class="prod prod-largo">
@@ -50,6 +50,7 @@
       {% if conta.da_segnalare or conta.segnalate %}<a class="prot-filtro{% if filtro == 'da_segnalare' %} is-on{% endif %}" href="?f=da_segnalare" title="Quote fuori o da verificare che nessuna anomalia segnala">Da segnalare <b>{{ conta.da_segnalare }}</b></a>
       <a class="prot-filtro{% if filtro == 'segnalate' %} is-on{% endif %}" href="?f=segnalate" title="Quote già dentro una segnalazione di Gestione anomalie">Segnalate <b>{{ conta.segnalate }}</b></a>{% endif %}
       <span class="prot-cerca"><input type="search" data-prot-cerca placeholder="Cerca quota (nome o gruppo)" aria-label="Cerca quota nel report"></span>
+      <span class="prot-mostrate" data-prot-mostrate hidden><span data-prot-conta aria-live="polite"></span><button type="button" class="prot-filtro" data-prot-azzera>Togli filtri e ordine</button></span>
       <span class="prot-spazio"></span>
       {% if url_anomalia %}<a class="prod-btn prod-btn-piccolo prod-btn-primary" data-prot-segnala data-base="{{ url_anomalia }}" href="{{ url_anomalia }}" hidden>Apri segnalazione con <b>0</b> quote</a>{% endif %}
       {% if prima %}<a class="prot-filtro" href="{% url 'produzione:report_cmm' prima.id %}{% if filtro %}?f={{ filtro }}{% endif %}" title="Pezzo prima · {{ prima.data|date:'d/m/Y' }}">‹ {{ prima.seriale|default:prima.file|truncatechars:18 }}</a>{% endif %}
@@ -66,30 +67,32 @@
         {% endfor %}
       </nav>
       <div class="prot-tabella">
-        <table class="prot-tab" data-fm-table-skip="1">
-          <thead><tr>{% if url_anomalia %}<th class="prot-spunta"><input type="checkbox" data-prot-tutte title="Tutte le quote da segnalare" aria-label="Scegli tutte le quote da segnalare"></th>{% endif %}<th class="l">Quota</th><th class="prot-id" title="Il tipo di caratteristica scritto nella colonna ID del report">ID</th><th>Nominale</th><th>Toll. sup</th><th>Toll. inf</th><th>Misurato</th><th>Deviazione</th><th class="l">Grafico</th><th>Fuori di</th><th>Usata</th></tr></thead>
-          {% for g in gruppi %}
+        <table class="prot-tab" data-table-id="produzione-report-quote" data-fm-hide-controls="1" data-fm-viewport="0" data-fm-autofit="0" data-fm-fold="0" data-fm-resize="0" data-fm-progressive="0" data-fm-fullload="0">
+          <thead><tr>{% if url_anomalia %}<th class="prot-spunta"><input type="checkbox" data-prot-tutte title="Tutte le quote da segnalare" aria-label="Scegli tutte le quote da segnalare"></th>{% endif %}<th class="l" data-col="quota" data-col-type="text">Quota</th><th class="prot-id" data-col="id" data-col-type="select" data-col-options="{{ tipi_id }}" title="Il tipo di caratteristica scritto nella colonna ID del report">ID</th><th data-col="nominale" data-col-type="number" data-col-range="1" data-col-sortable="1" data-col-filterable="1">Nominale</th><th data-col="tol_sup" data-col-type="number" data-col-range="1" data-col-sortable="1" data-col-filterable="1">Toll. sup</th><th data-col="tol_inf" data-col-type="number" data-col-range="1" data-col-sortable="1" data-col-filterable="1">Toll. inf</th><th data-col="misurato" data-col-type="number" data-col-range="1" data-col-sortable="1" data-col-filterable="1">Misurato</th><th data-col="deviazione" data-col-type="number" data-col-range="1" data-col-sortable="1" data-col-filterable="1">Deviazione</th><th class="l" data-col="grafico" data-col-type="text" data-col-sortable="0" data-col-filterable="0">Grafico</th><th data-col="fuori_di" data-col-type="number" data-col-range="1" data-col-sortable="1" data-col-filterable="1">Fuori di</th><th data-col="usata" data-col-type="number" data-col-range="1" data-col-sortable="1" data-col-filterable="1">Usata</th></tr></thead>
+          {# Un solo tbody: ordinamento e filtri per colonna (fm-table-enhanced.js) lavorano sul primo. #}
           <tbody>
+          {% for g in gruppi %}
             <tr class="prot-gruppo"><th colspan="{% if url_anomalia %}11{% else %}10{% endif %}" scope="rowgroup">{{ g.nome }} <span>· {{ g.righe|length }}{% if g.fuori %} · {{ g.fuori }} fuori{% endif %}</span></th></tr>
             {% for r in g.righe %}{% with m=r.m %}
-            <tr class="prot-riga is-{{ r.stato }}" id="q-{{ m.indice }}" data-i="{{ m.indice }}" tabindex="0">
+            <tr class="prot-riga is-{{ r.stato }}" id="q-{{ m.indice }}" data-i="{{ m.indice }}" data-gruppo="{{ g.nome }}" tabindex="0">
               {% if url_anomalia %}<td class="prot-spunta">{% if r.segn %}{% with s=r.segn.0 %}<a class="prot-gia" href="{{ url_gestione }}&amp;anomalia={{ s.id }}" title="Già segnalata nell'anomalia {{ s.id }}{% if not s.certo %} (collegata dal nome della caratteristica){% endif %}: aprila" aria-label="Già segnalata: apri l'anomalia {{ s.id }}">↗</a>{% endwith %}{% else %}<input type="checkbox" data-prot-quota value="{{ m.indice }}"{% if r.da_segnalare %} data-da-segnalare="1"{% endif %} aria-label="Scegli {{ m.nome }} per la segnalazione">{% endif %}</td>{% endif %}
-              <td class="l"><span class="prot-ic is-{{ r.stato }}" title="{% if r.stato == 'fuori' %}Fuori tolleranza{% elif r.stato == 'verifica' %}Da verificare: il calcolo e l'eccedenza del report non coincidono{% elif r.stato == 'limite' %}Al limite (oltre l'80%){% elif m.senza_tolleranza %}Senza tolleranza: valore da seguire{% else %}In tolleranza{% endif %}"></span> <b>{{ m.nome }}</b>{% if r.deriva %} <span class="prot-deriva" title="In deriva verso il limite">deriva</span>{% endif %} <span class="prot-segn">{% for s in r.segn %}<a class="prod-stato {% if s.aperta %}is-allerta{% else %}is-attivo{% endif %}" href="{{ url_gestione }}&amp;anomalia={{ s.id }}" title="{% if s.aperta %}Anomalia aperta{% else %}Anomalia chiusa{% endif %}{% if not s.certo %} · collegata dal nome della caratteristica{% endif %}">Anomalia {{ s.id }}{% if not s.certo %} ~{% endif %}</a> {% empty %}{% if r.da_segnalare %}<span class="prod-stato is-warning">Da segnalare</span>{% endif %}{% endfor %}</span></td>
-              <td class="l prot-id">{% if r.idt %}<i title="{{ r.idt.nome }}" aria-label="{{ r.idt.nome }}"{% if not r.idt.simbolo %} class="is-sigla"{% endif %}>{% if r.idt.simbolo %}{{ r.idt.simbolo }}{% else %}{{ r.idt.nome|slice:":3" }}{% endif %}</i>{% else %}<span class="prod-nota">—</span>{% endif %}</td>
-              <td>{{ m.nominale|floatformat:4 }}</td>
-              {% if m.senza_tolleranza %}<td class="prod-nota" colspan="2" title="Il report stampa questo valore senza tolleranze: se ne segue l'andamento, non si giudica">senza tolleranza</td>{% else %}
-              <td>{% if m.tol_sup > 0 %}+{% endif %}{{ m.tol_sup|floatformat:4 }}</td>
-              <td>{% if m.tol_inf > 0 %}+{% endif %}{{ m.tol_inf|floatformat:4 }}</td>{% endif %}
-              <td class="prot-mis"><b>{{ m.misurato|floatformat:4 }}</b></td>
-              <td class="prot-dev">{% if r.dev > 0 %}+{% endif %}{{ r.dev|floatformat:4 }}</td>
+              <td class="l" data-sort-value="{{ m.nome }}"><span class="prot-ic is-{{ r.stato }}" title="{% if r.stato == 'fuori' %}Fuori tolleranza{% elif r.stato == 'verifica' %}Da verificare: il calcolo e l'eccedenza del report non coincidono{% elif r.stato == 'limite' %}Al limite (oltre l'80%){% elif m.senza_tolleranza %}Senza tolleranza: valore da seguire{% else %}In tolleranza{% endif %}"></span> <b>{{ m.nome }}</b>{% if r.deriva %} <span class="prot-deriva" title="In deriva verso il limite">deriva</span>{% endif %} <span class="prot-segn">{% for s in r.segn %}<a class="prod-stato {% if s.aperta %}is-allerta{% else %}is-attivo{% endif %}" href="{{ url_gestione }}&amp;anomalia={{ s.id }}" title="{% if s.aperta %}Anomalia aperta{% else %}Anomalia chiusa{% endif %}{% if not s.certo %} · collegata dal nome della caratteristica{% endif %}">Anomalia {{ s.id }}{% if not s.certo %} ~{% endif %}</a> {% empty %}{% if r.da_segnalare %}<span class="prod-stato is-warning">Da segnalare</span>{% endif %}{% endfor %}</span><span class="prot-nel-gruppo" title="{{ g.nome }}">{{ g.nome }}</span></td>
+              <td class="l prot-id" data-sort-value="{{ r.idt.nome|default:'' }}">{% if r.idt %}<i title="{{ r.idt.nome }}" aria-label="{{ r.idt.nome }}"{% if not r.idt.simbolo %} class="is-sigla"{% endif %}>{% if r.idt.simbolo %}{{ r.idt.simbolo }}{% else %}{{ r.idt.nome|slice:":3" }}{% endif %}</i>{% else %}<span class="prod-nota">—</span>{% endif %}</td>
+              <td data-sort-value="{{ m.nominale|stringformat:'.4f' }}">{{ m.nominale|floatformat:4 }}</td>
+              {% if m.senza_tolleranza %}<td class="prod-nota" data-sort-value="" title="Il report stampa questo valore senza tolleranza: se ne segue l'andamento, non si giudica">senza toll.</td><td class="prod-nota" data-sort-value="">—</td>{% else %}
+              <td data-sort-value="{{ m.tol_sup|stringformat:'.4f' }}">{% if m.tol_sup > 0 %}+{% endif %}{{ m.tol_sup|floatformat:4 }}</td>
+              <td data-sort-value="{{ m.tol_inf|stringformat:'.4f' }}">{% if m.tol_inf > 0 %}+{% endif %}{{ m.tol_inf|floatformat:4 }}</td>{% endif %}
+              <td class="prot-mis" data-sort-value="{{ m.misurato|stringformat:'.4f' }}"><b>{{ m.misurato|floatformat:4 }}</b></td>
+              <td class="prot-dev" data-sort-value="{{ r.dev|stringformat:'.4f' }}">{% if r.dev > 0 %}+{% endif %}{{ r.dev|floatformat:4 }}</td>
               <td class="l">{% if r.g %}{% include "produzione/_grafico_dev.html" %}{% endif %}</td>
-              <td class="prot-ecc">{% if r.ecc is not None %}{% if r.ecc > 0 %}+{% endif %}{{ r.ecc|floatformat:4 }}{% endif %}</td>
-              <td class="prot-usata">{% if r.u_pct is not None %}{{ r.u_pct }}%{% else %}—{% endif %}</td>
+              <td class="prot-ecc" data-sort-value="{% if r.ecc is not None %}{{ r.ecc|stringformat:'.4f' }}{% endif %}">{% if r.ecc is not None %}{% if r.ecc > 0 %}+{% endif %}{{ r.ecc|floatformat:4 }}{% endif %}</td>
+              <td class="prot-usata" data-sort-value="{% if r.u_pct is not None %}{{ r.u_pct|stringformat:'d' }}{% endif %}">{% if r.u_pct is not None %}{{ r.u_pct }}%{% else %}—{% endif %}</td>
             </tr>
             {% endwith %}{% endfor %}
-          </tbody>
           {% endfor %}
+          </tbody>
         </table>
+        <p class="prod-vuoto" data-prot-niente hidden>Nessuna quota con questi filtri.</p>
       </div>
       <aside class="prot-det" data-prot-det aria-live="polite"><p class="prod-nota">Scegli una quota per vederne il dettaglio.</p></aside>
     </div>
@@ -123,6 +126,6 @@
 <script src="{% static 'produzione/js/dialoghi.js' %}?v=20261125a" defer></script>
 {% endif %}
 <script src="{% static 'produzione/js/confronta.js' %}?v=20261126a" defer></script>
-<script src="{% static 'produzione/js/quota_pannello.js' %}?v=20261217a" defer></script>
-<script src="{% static 'produzione/js/protocollo.js' %}?v=20261217b" defer></script>
+<script src="{% static 'produzione/js/quota_pannello.js' %}?v=20261218a" defer></script>
+<script src="{% static 'produzione/js/protocollo.js' %}?v=20261218a" defer></script>
 {% endblock %}

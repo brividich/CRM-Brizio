@@ -180,7 +180,7 @@
       spunte().forEach(function (c) { var tr = c.closest("tr"); if (tr) tr.classList.toggle("is-scelta", c.checked); });
     }
     radice.addEventListener("change", function (e) {
-      if (e.target === tutte) spunte().forEach(function (c) { if (c.getAttribute("data-da-segnalare") && !c.closest("tr").hidden) c.checked = tutte.checked; });
+      if (e.target === tutte) spunte().forEach(function (c) { if (c.getAttribute("data-da-segnalare") && !c.closest("tr").hidden && c.closest("tr").style.display !== "none") c.checked = tutte.checked; });
       if (e.target === tutte || (e.target.matches && e.target.matches(sel))) aggiorna();
     });
     radice.addEventListener("click", function (e) {

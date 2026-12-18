@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Report CMM: filtri e ordinamento per colonna nel protocollo (18/12/2026)
+- `produzione/templates/produzione/report_cmm.html`, `views.py`: Quota, ID, Nominale, Toll. sup/inf, Misurato, Deviazione, Fuori di e Usata si ordinano e si filtrano con il motore comune delle tabelle; i numeri si confrontano come numeri (valori a 4 decimali, col segno), le celle vuote restano in fondo. Ordinando, i gruppi lasciano il posto al nome del gruppo sotto la quota.
+- `produzione/static/produzione/js/protocollo.js`, `quota_pannello.js`, `produzione.css`: elenco a sinistra, frecce ↑ ↓, «Cerca quota» e «scegli tutte» seguono le righe visibili; «N di M quote» e «Togli filtri e ordine» nella barra.
+- `core/static/core/js/fm-table-enhanced.js` + `.css`, `core/base.html`: filtro numerico «Da / A» facoltativo (`data-col-range`), evento `fm-table:applied`, `clearQuery`. Per tutte le tabelle: il riquadro del filtro non si chiude più mentre si scrive, quando la pagina si accorcia e scorre da sola.
+- Guida del modulo, Centro guide, `docs/moduli/produzione.md`, `docs/ai/TABELLE_PERSONALIZZABILI.md`. Test in `produzione/tests_report_cmm.py`. Nessuna migrazione; serve `collectstatic`.
+
 ### Anzianità di servizio: regole contratti e correzione per persona (17/12/2026)
 - `anagrafica/models_anzianita.py` (mig `0326`): `AnzianitaRegolaContratto` (tipo di contratto → conta sì/no) e `AnzianitaCorrezione` (data di partenza scelta a mano per una persona, con nota). Classe A in `core/audit_policy_classe_a.py`; `hub_tools/schema_db.py`.
 - `anagrafica/services/anzianita.py`: `tipo_contratto` ricava il tipo dalla tipologia o, se vuota, dalla qualifica (tirocinante, collaboratore, apprendista); i tipi esclusi vengono dalle regole salvate (predefinito invariato: somministrazione, tirocinio, stage, collaborazione, formazione); la correzione vince sul calcolo (`fonte="manuale"`, resta `data_calcolata`).

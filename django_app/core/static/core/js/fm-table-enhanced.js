@@ -66,6 +66,7 @@
  *   data-col-sortable   "1" per abilitare sort
  *   data-col-filterable "1" per abilitare filtro
  *   data-col-locked     "1" per impedire la nascita
+ *   data-col-range      "1" su colonne number: il filtro ha «da» e «a» (estremi compresi) invece del solo «≥»
  *
  * Per ordinare per un valore diverso dal testo visibile usare `<td data-sort-value="…">`.
  * Per filtrare per valore esatto (es. select) usare `<td data-value="…">`.
@@ -80,6 +81,9 @@
  *     l'elenco e la vogliono live (modulo Anagrafica). Ritorna false se la
  *     tabella non è gestita dal componente. L'init è async: chi pilota la
  *     tabella dall'esterno ascolti l'evento `fm-table:ready` sul <table>.
+ *   clearQuery(tableOrId)  toglie filtri, ricerca e ordinamento
+ * A ogni filtro/ordinamento applicato il <table> riceve `fm-table:applied`
+ * (detail: { matched, total, filtered, sorted }).
  */
 (function () {
   "use strict";
@@ -1145,6 +1149,7 @@
         filterable: th.dataset.colFilterable === "1",
         locked:     th.dataset.colLocked === "1",
         hidden:     th.dataset.colHidden === "1",
+        range:      th.dataset.colType === "number" && th.dataset.colRange === "1",
       });
     });
     return cols;
@@ -1588,7 +1593,43 @@
 
       let input;
       let datalist = null;
-      if (col.type === "select") {
+      let rangeBox = null;
+      if (col.range) {
+        // Il valore del filtro è «da;a»: l'input nascosto lo tiene, le due caselle lo scrivono.
+        input = document.createElement("input");
+        input.type = "hidden";
+        input.value = state.filters[col.key] || "";
+        rangeBox = document.createElement("div");
+        rangeBox.className = "fm-th-filter-range";
+        const boxes = [["Da", "valore minimo"], ["A", "valore massimo"]].map(([name, desc]) => {
+          const lab = document.createElement("label");
+          lab.textContent = name;
+          const box = document.createElement("input");
+          box.type = "text";
+          box.inputMode = "decimal";
+          box.autocomplete = "off";
+          box.className = "fm-th-filter-input";
+          box.setAttribute("aria-label", (col.label || col.key) + ": " + desc);
+          lab.appendChild(box);
+          rangeBox.appendChild(lab);
+          return box;
+        });
+        col._fmRangeSync = () => {
+          const parts = (input.value || ";").split(";");
+          boxes.forEach((b, i) => { b.value = parts[i] || ""; b.removeAttribute("aria-invalid"); });
+        };
+        col._fmRangeSync();
+        rangeBox.addEventListener("input", () => {
+          const parts = boxes.map((b) => {
+            const bad = !!b.value.trim() && isNaN(parseBound(b.value));
+            if (bad) b.setAttribute("aria-invalid", "true"); else b.removeAttribute("aria-invalid");
+            return bad ? "" : b.value.trim();
+          });
+          input.value = parts[0] || parts[1] ? parts.join(";") : "";
+          commitInput();
+        });
+        rangeBox.addEventListener("click", (e) => e.stopPropagation());
+      } else if (col.type === "select") {
         input = document.createElement("select");
         const optEmpty = document.createElement("option");
         optEmpty.value = ""; optEmpty.textContent = "— tutti —";
@@ -1624,7 +1665,7 @@
           input.setAttribute("list", dlId);
         }
       }
-      input.className = "fm-th-filter-input";
+      if (!rangeBox) input.className = "fm-th-filter-input";
 
       function commitInput() {
         if (input.value) state.filters[col.key] = input.value;
@@ -1640,6 +1681,7 @@
       input.addEventListener("click", (e) => e.stopPropagation());
 
       popInner.appendChild(input);
+      if (rangeBox) popInner.appendChild(rangeBox);
       if (datalist) popInner.appendChild(datalist);
 
       // Riga azioni (Pulisci)
@@ -1652,6 +1694,7 @@
       clearBtn.addEventListener("click", (e) => {
         e.stopPropagation();
         input.value = "";
+        if (col._fmRangeSync) col._fmRangeSync();
         commitInput();
         pop.classList.remove("fm-th-filter-pop-open");
       });
@@ -1682,7 +1725,8 @@
             _dlPopulated = true;
           }
           positionFilterPopover(pop, filterBtn);
-          setTimeout(() => { try { input.focus(); if (input.select) input.select(); } catch (_) {} }, 0);
+          const first = rangeBox ? rangeBox.querySelector("input") : input;
+          setTimeout(() => { try { first.focus(); if (first.select) first.select(); } catch (_) {} }, 0);
         }
       });
       document.addEventListener("click", (e) => {
@@ -1723,6 +1767,7 @@
     if (pop.parentNode !== host) {
       host.appendChild(pop);
     }
+    pop._fmAnchor = anchor;
     pop.style.position = "fixed";
     pop.style.right = "auto";
     pop.style.left = "0px";
@@ -1745,11 +1790,17 @@
   }
 
   // Chiudi tutti i popover su resize/scroll della pagina (le coordinate fixed
-  // si disallineano dall'anchor). Listener installato una sola volta.
+  // si disallineano dall'anchor). Quello in cui si sta scrivendo si riallinea
+  // invece di chiudersi: filtrando la pagina si accorcia e scorre da sola.
+  // Listener installato una sola volta.
   if (!window._fmTblPopGlobalCloseInstalled) {
     window._fmTblPopGlobalCloseInstalled = true;
     const closeAllPops = () => {
-      document.querySelectorAll(".fm-th-filter-pop-open").forEach((p) => p.classList.remove("fm-th-filter-pop-open"));
+      document.querySelectorAll(".fm-th-filter-pop-open").forEach((p) => {
+        const r = p._fmAnchor && p.contains(document.activeElement) ? p._fmAnchor.getBoundingClientRect() : null;
+        if (r && r.width && r.bottom > 0 && r.top < window.innerHeight) positionFilterPopover(p, p._fmAnchor);
+        else p.classList.remove("fm-th-filter-pop-open");
+      });
     };
     window.addEventListener("resize", closeAllPops, { passive: true });
     window.addEventListener("scroll", closeAllPops, { passive: true, capture: true });
@@ -1778,6 +1829,14 @@
     return cellPlainText(cellAt(row, idx));
   }
 
+  // Estremo di un filtro «da / a» scritto a mano: virgola decimale o punto
+  // decimale («12.125» è dodici e 125 millesimi, non dodicimila). NaN se non è un numero.
+  function parseBound(text) {
+    let s = cleanText(text).replace(/[\s%]/g, "").replace(/−/g, "-");
+    if (s.indexOf(",") >= 0) s = s.replace(/\./g, "").replace(",", ".");
+    return /^[+-]?(\d+\.?\d*|\.\d+)$/.test(s) ? parseFloat(s) : NaN;
+  }
+
   function sameDay(a, b) {
     const x = new Date(a), y = new Date(b);
     return x.getFullYear() === y.getFullYear() && x.getMonth() === y.getMonth() && x.getDate() === y.getDate();
@@ -1801,6 +1860,12 @@
         const truthy = ["sì","si","yes","1","true","✓","✔"].includes(cellTxt.toLowerCase());
         if (String(val) === "1" && !truthy) return false;
         if (String(val) === "0" && truthy) return false;
+      } else if (col.range) {
+        const n = parseNumberish(sortRawValue(cell));
+        const bounds = String(val).split(";").map(parseBound);
+        if (isNaN(n)) return false;
+        if (!isNaN(bounds[0]) && n < bounds[0]) return false;
+        if (bounds.length > 1 && !isNaN(bounds[1]) && n > bounds[1]) return false;
       } else if (col.type === "number") {
         const n = parseNumberish(sortRawValue(cell));
         const target = parseNumberish(String(val));
@@ -2156,6 +2221,15 @@
       markFoldCells(table);
     }
     refreshViewportMode(table);
+    table.dispatchEvent(new CustomEvent("fm-table:applied", { detail: {
+      matched: matched.length, total: dataRows.length,
+      filtered: matched.length < dataRows.length || hasActiveFilter(state), sorted: activeSort.length > 0,
+    } }));
+  }
+
+  function hasActiveFilter(state) {
+    return !!(state.q && state.q.trim()) ||
+      Object.keys(state.filters || {}).some(k => state.filters[k] !== "" && state.filters[k] != null);
   }
 
   function formatInt(n) {
@@ -3367,6 +3441,7 @@
       else state.filters[colKey] = String(value);
       const active = !!state.filters[colKey];
       if (col._fmInput) col._fmInput.value = state.filters[colKey] || "";
+      if (col._fmRangeSync) col._fmRangeSync();
       if (col._fmFilterBtn) {
         col._fmFilterBtn.classList.toggle("active", active);
         col._fmFilterBtn.innerHTML = active ? FUNNEL_SVG_ACTIVE : FUNNEL_SVG;
@@ -3384,6 +3459,24 @@
       if (table._fmSearchInput && table._fmSearchInput.value !== state.q) {
         table._fmSearchInput.value = state.q;
       }
+      onChange();
+      return true;
+    };
+
+    // Toglie in un colpo filtri di colonna, ricerca e ordinamento.
+    table._fmClearQuery = function () {
+      state.filters = {};
+      state.q = "";
+      state.sort = [];
+      if (table._fmSearchInput) table._fmSearchInput.value = "";
+      cols.forEach((col) => {
+        if (col._fmInput) col._fmInput.value = "";
+        if (col._fmRangeSync) col._fmRangeSync();
+        if (col._fmFilterBtn) {
+          col._fmFilterBtn.classList.remove("active");
+          col._fmFilterBtn.innerHTML = FUNNEL_SVG;
+        }
+      });
       onChange();
       return true;
     };
@@ -3433,6 +3526,12 @@
     return table._fmSetSearch(value);
   }
 
+  function clearQuery(tableOrId) {
+    const table = resolveTable(tableOrId);
+    if (!table || typeof table._fmClearQuery !== "function") return false;
+    return table._fmClearQuery();
+  }
+
   // ─── Auto-bind ────────────────────────────────────────────────────────────
 
   function initAll() {
@@ -3465,5 +3564,5 @@
     initAll();
     watchDynamicTables();
   }
-  window.fmTableEnhanced = { init: initTable, initAll: initAll, setColumnFilter: setColumnFilter, setSearch: setSearch };
+  window.fmTableEnhanced = { init: initTable, initAll: initAll, setColumnFilter: setColumnFilter, setSearch: setSearch, clearQuery: clearQuery };
 })();
