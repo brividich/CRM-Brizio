@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+## 1.37.0 - 2026-12-18
+
+### Release: versione 1.37.0
+- Bump di versione 1.36.0 → 1.37.0 con `tools/bump_version.py`. Il tag `prod-v1.37.0` va messo al deploy.
+
 ### Anomalie: azioni nella conversazione, decisione qualità massiva, «@» solo agli abilitati (18/12/2026)
 - `incaricati.py`, `incaricati_views.py`, `conversazione_avvisi.py`: con «@» si propongono e si avvisano solo le persone abilitate a Gestione anomalie; se la persona citata ha spento le notifiche del portale, chi scrive lo legge subito.
 - `gestione_anomalie.jsx` (bundle ricompilato), `gestione_anomalie_react.html`: «Azioni» nella conversazione («Decidi», «Decisione qualità», «Cambia incaricato», «Riapri anomalia»), con gli stessi comandi della scheda; decisione qualità e numero RDC applicabili a stesso S/N, tutto l'OP o scelte a mano, con riepilogo prima di salvare.
@@ -167,6 +172,7 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ### Formazione: eliminare un corso con completamenti annullati (16/12/2026)
 - «Elimina» su un corso che aveva solo completamenti annullati passava il controllo e finiva su «è collegato ad altri dati… Archivia il corso», anche se il corso era già archiviato. Ora anche i completamenti annullati bloccano in anticipo, con il motivo «completamenti annullati (restano per tracciabilità)» (MT CN 08 §7.3). Lo stesso vale per «Elimina corso di prova». Su un corso già archiviato il messaggio dice che resta così, senza chiedere di archiviarlo. File: `services/formazione_catalogo.py` (`motivi_blocco_eliminazione`, `anteprima_eliminazione_prova`, nuovo `consiglio_archivio`), `views/formazione.py` (`formazione_corso_delete`), `tests_remediation_r3.py`, Centro guide, `docs/moduli/anagrafica.md`.
+
 ## 1.36.0 - 2026-12-16
 
 ### Release: versione 1.36.0
