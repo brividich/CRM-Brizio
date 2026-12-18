@@ -1470,7 +1470,7 @@
           const fuori = (d.avvisi && d.avvisi.non_vedono) || [];
           setErr([(d.errors || []).length ? "Messaggio inviato, file non salvati: " + d.errors.join("; ") : "",
             fuori.length ? `Messaggio inviato. Non vedono questo OP e non sono stati avvisati: ${fuori.join(", ")}.` : "",
-            ((d.avvisi || {}).solo_mail || []).length ? `Messaggio inviato. Notifiche del portale spente da ${d.avvisi.solo_mail.join(", ")}: arriva solo la mail, fra una decina di minuti.` : "",
+            ((d.avvisi || {}).solo_mail || []).length ? `Messaggio inviato. Le notifiche del portale sono spente dall'amministratore: a ${d.avvisi.solo_mail.join(", ")} arriva solo la mail, fra una decina di minuti.` : "",
             ((d.avvisi || {}).senza_avviso || []).length ? `Messaggio inviato, ma senza avviso a ${d.avvisi.senza_avviso.join(", ")}: notifiche spente e nessun indirizzo mail.` : ""].filter(Boolean).join(" "));
           onInviato(d.voce);
         } catch (e) { setErr(e.message); }

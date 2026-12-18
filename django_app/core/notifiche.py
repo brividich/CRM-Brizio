@@ -35,8 +35,13 @@ def invia_notifica(
     tipo: str,
     messaggio: str,
     url_azione: str = "",
+    *,
+    ignora_preferenza: bool = False,
 ) -> None:
     """Crea una Notifica in-app per l'utente indicato.
+
+    ``ignora_preferenza``: arriva anche a chi ha spento la categoria nelle sue preferenze
+    (es. citato per nome con «@»); lo spegnimento dell'amministratore vale sempre.
 
     Fire-and-forget: gli errori vengono loggati ma non propagati.
     Se legacy_user_id è None o 0 non fa nulla.
@@ -59,9 +64,13 @@ def invia_notifica(
     # Rispetta gli interruttori notifiche (admin globale + preferenza utente):
     # unico chokepoint in-app → copre tutti i moduli. Fail-open in caso di errore.
     try:
-        from core.notifiche_prefs import should_notify
+        from core.notifiche_meta import notifica_categoria
+        from core.notifiche_prefs import is_category_enabled_globally, should_notify
 
-        if not should_notify(tipo=tipo, legacy_user_id=legacy_user_id):
+        if ignora_preferenza:
+            if not is_category_enabled_globally(notifica_categoria(tipo)):
+                return
+        elif not should_notify(tipo=tipo, legacy_user_id=legacy_user_id):
             return
     except Exception:
         logger.exception("should_notify fallito (tipo=%s): invio comunque", tipo)
