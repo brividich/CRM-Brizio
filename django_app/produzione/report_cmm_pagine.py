@@ -124,6 +124,51 @@ def righe_report(report: ReportCMM, stato=False) -> dict:
     return {"righe": righe, "prima": prima, "dopo": dopo, "conta": conta}
 
 
+MAX_PROGRAMMI_UNITI = 12
+
+
+def etichette_programmi(pn: str, programmi: list[str]) -> dict[str, str]:
+    """Nome corto di ogni programma, senza il P/N che si ripete in tutti («110_ABC123_EB_ZP» -> «110_EB_ZP»). Se due
+    nomi corti coincidono restano quelli interi. La stessa regola è in ``analisi_quote.js`` (``etichetteProg``)."""
+    corti = {}
+    for p in programmi:
+        corto = re.sub(r"_{2,}", "_", p.replace(pn, "")).strip("_ ") if pn else p
+        corti[p] = corto or p or "(senza nome)"
+    if len(set(corti.values())) < len(corti):
+        return {p: p or "(senza nome)" for p in programmi}
+    return corti
+
+
+def programmi_del_pezzo(report: ReportCMM, altri: list[ReportCMM], scelti: list[str]) -> list[dict]:
+    """Gli altri programmi che hanno misurato lo stesso pezzo, ognuno col suo ultimo report valido (come l'esito nella
+    pagina del pezzo): quelli che si possono unire al protocollo di ``report``. ``altri`` dal più vecchio."""
+    ultimi: dict[str, ReportCMM] = {}
+    for r in altri:
+        if not r.escluso and r.programma_base != report.programma_base:
+            ultimi.pop(r.programma_base, None)
+            ultimi[r.programma_base] = r
+    nomi = etichette_programmi(report.pn, [report.programma_base, *ultimi])
+    return [{"prog": p, "nome": nomi[p], "r": r, "scelto": p in scelti, "altro_op": r.op != report.op}
+            for p, r in list(ultimi.items())[-MAX_PROGRAMMI_UNITI:]]
+
+
+def segna_ripetute(righe: list[dict]) -> int:
+    """Protocollo unito: la stessa quota (nome e nominale) misurata in più programmi resta una riga per programma, ma
+    ogni riga dice dove altro è misurata e quanto vale (``anche``). Ritorna quante quote sono ripetute."""
+    per_quota: dict[str, list[dict]] = {}
+    for r in righe:
+        per_quota.setdefault(r["id"], []).append(r)
+    n = 0
+    for gruppo in per_quota.values():
+        progs = {r["prog"] for r in gruppo}
+        if len(progs) < 2:
+            continue
+        n += 1
+        for r in gruppo:
+            r["anche"] = [{"nome": a["prog_nome"], "x": a["m"].misurato} for a in gruppo if a["prog"] != r["prog"]]
+    return n
+
+
 _GRAVITA = {"fuori": 3, "verifica": 2, "limite": 1, "ok": 0}
 
 
@@ -147,7 +192,7 @@ def pannello(righe: list[dict], report: ReportCMM) -> list[dict]:
     for r in righe:
         m = r["m"]
         out.append({
-            "i": m.indice, "nome": m.nome, "tipo": m.tipo, "idt": r["idt"], "segn": r["segn"], "stato": r["stato"], "nom": m.nominale, "sup": m.tol_sup,
+            "i": r.get("k", m.indice), "nome": m.nome, "tipo": m.tipo, "idt": r["idt"], "segn": r["segn"], "stato": r["stato"], "nom": m.nominale, "sup": m.tol_sup,
             "inf": m.tol_inf, "x": m.misurato, "dev": r["dev"], "ecc": r["ecc"], "u": r["u_pct"], "prima": r["prima"],
             "cpk": r["cpk"], "cp": r["cp"], "deriva": r["deriva"], "media": r["media"], "sd": r["sd"],
             "ppk": r["ppk"], "indice": r["indice"], "cpk_basso": r["cpk_basso"], "cpk_alto": r["cpk_alto"], "verdetto": r["verdetto"],

@@ -6,9 +6,16 @@
    <div class="aq-filtri-riga">
     <label class="aq-campo aq-campo-prog">Programma
       <select data-filtro="prog">
-        {% for p in programmi %}<option value="{{ p.programma_base }}"{% if p.programma_base == prog %} selected{% endif %}>{{ p.programma_base|default:"(senza nome)" }} · {{ p.n }} report</option>{% endfor %}
+        {% for p in programmi %}<option value="{{ p.programma_base }}" data-n="{{ p.n }}"{% if p.programma_base == prog %} selected{% endif %}>{{ p.programma_base|default:"(senza nome)" }} · {{ p.n }} report</option>{% endfor %}
       </select>
     </label>
+    {% if programmi|length > 1 %}
+    <details class="aq-campo aq-pop aq-campo-prog" data-pop="pu">
+      <summary title="Vedi insieme le quote di altri programmi dello stesso P/N">Insieme a <b data-pu-etichetta>nessuno</b></summary>
+      <div class="aq-pop-corpo aq-pop-report" data-pu-lista></div>
+    </details>
+    <button type="button" class="aq-toggle aq-esclusi" data-filtro="uq" hidden aria-pressed="false" title="Stesso nome, nominale e tolleranze: un solo grafico, un colore e un Cpk per programma"></button>
+    {% endif %}
     <div class="aq-campo">Periodo
       <div class="aq-segmenti" data-filtro="per">
         <button type="button" data-v="fin">Ultimi {{ stato.fin }} pezzi</button>

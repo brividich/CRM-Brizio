@@ -166,6 +166,13 @@ SEZIONI: list[dict] = [
                   "obiettivo (un clic filtra l'elenco), ultimo report. Il periodo parte da «Ultimi N pezzi» (la finestra delle "
                   "Impostazioni, la stessa delle altre pagine); «Tutto» mostra al massimo gli ultimi 800 "
                   "report."),
+            ("p", "Più programmi insieme: «Insieme a», accanto a «Programma», aggiunge altri programmi dello stesso P/N. Le quote "
+                  "stanno in un solo elenco, ognuna col suo programma e il suo Cpk; «Ultimi N pezzi» e «Ultima per S/N» valgono "
+                  "per ogni programma. «Unisci le quote uguali» mette in un solo grafico le quote con stesso nome, nominale e "
+                  "tolleranze, con un colore e un Cpk per programma. Il Cpk complessivo c'è solo se i programmi sono «Allineati»: "
+                  "scarto fino al 10% della tolleranza, misurato sui pezzi in comune (almeno 5) o, se mancano, fra le medie. "
+                  "Altrimenti si legge lo scarto e in elenco vale il programma peggiore. È solo una vista: avvisi, catalogo e Cpk "
+                  "salvati non cambiano. L'indirizzo la conserva; il 3D resta su un programma alla volta."),
             ("p", "A sinistra l'elenco delle quote, raggruppate per titolo del report, con una mini linea degli ultimi 30 "
                   "valori e quante volte sono andate fuori (o il Cpk). Filtri: Tutte, Andate fuori, Sotto obiettivo, Vicine al "
                   "limite (ultima misura dentro ma oltre l'80% della tolleranza), Da verificare; «Cerca» per nome o "
@@ -300,6 +307,11 @@ SEZIONI: list[dict] = [
             ("p", "Il report (clic su un S/N) è un protocollo come quello della CMM. In alto il timbro «Esito»: NOK con "
                   "quote fuori, DA VERIFICARE se il calcolo e l'eccedenza stampata non coincidono, OK, ESCLUSO se tolto "
                   "dall'analisi; accanto P/N, S/N, OP, programma, data e quote (fuori, al limite, totale)."),
+            ("p", "«Unisci altri programmi» compare se lo stesso S/N è stato misurato anche con altri programmi: li scegli e il "
+                  "protocollo diventa uno solo, con la colonna «Programma» (si ordina e si filtra), conteggi ed esito complessivi. "
+                  "Di ogni programma aggiunto si prende l'ultimo report valido; un report di un altro OP è segnalato e non proposto. Una quota "
+                  "misurata in più programmi resta una riga per ciascuno, mai una media. La × toglie un programma, «‹ S/N» e "
+                  "«S/N ›» tengono l'unione. Le segnalazioni restano per report: un pulsante per ogni programma."),
             ("p", "Sotto, il «Protocollo» in tre parti. A sinistra «Quote» per gruppo del report, con l'icona di ognuna (✓ "
                   "dentro, ! al limite oltre l'80% della tolleranza, ✕ fuori, ? da verificare): un clic porta alla quota; «Cerca "
                   "quota» nella barra filtra per nome o gruppo (Esc la svuota). Al "

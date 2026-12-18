@@ -37,9 +37,10 @@
     if (!q) return;
     righe.forEach(function (r) { r.classList.toggle("is-sel", r.getAttribute("data-i") === String(i)); });
     Array.prototype.forEach.call(foglie, function (f) { f.classList.toggle("is-sel", f.getAttribute("data-i") === String(i)); });
-    var andamento = sez.getAttribute("data-andamento") + "&q=" + encodeURIComponent(q.chiave) + "&nom=" + Number(q.nom).toFixed(4);
-    var anomalia = sez.getAttribute("data-anomalia");
-    det.innerHTML = window.ProtQuota.html(q, { andamento: andamento, anomalia: anomalia, quota: sez.getAttribute("data-quota"), gestione: sez.getAttribute("data-gestione") });
+    /* protocollo unito: ogni quota porta l'analisi e l'anomalia del suo report */
+    var andamento = (q.andamento || sez.getAttribute("data-andamento")) + "&q=" + encodeURIComponent(q.chiave) + "&nom=" + Number(q.nom).toFixed(4);
+    var anomalia = q.anomalia === undefined ? sez.getAttribute("data-anomalia") : q.anomalia;
+    det.innerHTML = window.ProtQuota.html(q, { andamento: andamento, anomalia: anomalia, quota: sez.getAttribute("data-quota"), gestione: q.gestione === undefined ? sez.getAttribute("data-gestione") : q.gestione });
     if (scorri) {
       var r = sez.querySelector(".prot-riga[data-i='" + i + "']");
       if (r) { r.focus({ preventScroll: true }); r.scrollIntoView({ block: "nearest" }); }
@@ -78,14 +79,16 @@
       if (r.classList.contains("prot-gruppo")) { chiudiG(); gruppo = r; piene = 0; } else if (visibile(r)) piene++;
     });
     chiudiG();
-    var nodo = null, n = 0;
+    var nodo = null, n = 0, titolo = null, nTitolo = 0;      /* titolo = programma, nel protocollo unito */
     var chiudi = function () { if (nodo) nodo.hidden = !n; };
-    Array.prototype.forEach.call(sez.querySelectorAll(".prot-albero > .prot-nodo, .prot-albero > .prot-foglia"), function (el) {
+    Array.prototype.forEach.call(sez.querySelectorAll(".prot-albero > h3[data-prog], .prot-albero > .prot-nodo, .prot-albero > .prot-foglia"), function (el) {
+      if (el.tagName === "H3") { chiudi(); nodo = null; if (titolo) titolo.hidden = !nTitolo; titolo = el; nTitolo = 0; return; }
       if (el.classList.contains("prot-nodo")) { chiudi(); nodo = el; n = 0; return; }
       el.hidden = !ok[el.getAttribute("data-i")];
-      if (!el.hidden) n++;
+      if (!el.hidden) { n++; nTitolo++; }
     });
     chiudi();
+    if (titolo) titolo.hidden = !nTitolo;
     tab.classList.toggle("is-ordinata", stato.sorted);
     if (niente) niente.hidden = vis.length > 0;
     if (mostrate) {
@@ -127,7 +130,7 @@
   });
 
   /* All'apertura: la quota dell'indirizzo (#q-…), altrimenti la prima fuori, altrimenti la prima. */
-  var dalHash = /^#q-(\d+)$/.exec(window.location.hash || "");
+  var dalHash = /^#q-([\d-]+)$/.exec(window.location.hash || "");
   var prima = righe.filter(function (r) { return r.classList.contains("is-fuori"); })[0] || righe[0];
   if (dalHash && quote[dalHash[1]]) mostra(dalHash[1], true);
   else if (prima) mostra(prima.getAttribute("data-i"), false);

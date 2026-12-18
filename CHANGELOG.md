@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Controllo dimensionale: più programmi dello stesso P/N insieme (18/12/2026)
+- Report CMM, «Unisci altri programmi»: un solo protocollo con i programmi che hanno misurato lo stesso S/N, colonna «Programma», conteggi ed esito complessivi (`views.py`, `report_cmm_pagine.py`, `report_cmm.html`, `protocollo.js`, `quota_pannello.js`, `produzione.css`).
+- Analisi quote, «Insieme a» e «Unisci le quote uguali»: quote di più programmi nello stesso elenco; Cpk complessivo solo se i programmi sono allineati (`analisi_quote.js`, `spc.js`, `analisi_quote.css`, `_analisi_app.html`, `report_cmm_indice.py`). PDF di capacità con una sezione per programma (`pdf_capacita.py`), CSV con la colonna «Programma».
+- Corretto: sotto «Note sulla quota» compariva «null» a chi non ha il permesso di gestire le quote.
+- Guida, Centro guide, `docs/moduli/produzione.md`. Test: `tests_programmi_uniti.py`. Nessuna migrazione; serve `collectstatic`.
+
 ### Anomalie: stato in evidenza nelle «Scelte a mano» (18/12/2026)
 - `gestione_anomalie.jsx` (bundle ricompilato), `gestione_anomalie_react.html`: in «Applica la stessa decisione anche a» (capocommessa e qualità) ogni riga mostra lo stato e le etichette RDC, cliente, terzista e qualità, come nell'elenco. Guida aggiornata. Serve `collectstatic`.
 
