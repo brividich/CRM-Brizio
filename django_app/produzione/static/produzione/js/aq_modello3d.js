@@ -42,6 +42,7 @@
     faccia: () => 'Faccia del modello.',
     punto: () => 'Punto sulla superficie del modello.',
     costruito: p => `Elemento costruito: ${p.tipo || 'costruzione'} di ${(p.da || []).join(' e ')}, calcolata dagli elementi verificati sul modello.`,
+    nominale: p => (p.tipo === 'foro' ? `Foro o cilindro Ø ${(p.r * 2).toFixed(2).replace('.', ',')} mm` : p.tipo === 'piano' ? 'Faccia' : 'Punto o asse') + ' nella posizione nominale del programma CALYPSO (senza modello CAD).',
     coassiale: p => `Sullo stesso asse di un foro Ø ${(p.r * 2).toFixed(2).replace('.', ',')} mm del modello (nel programma Ø ${(p.rp * 2).toFixed(2).replace('.', ',')} mm: boccola, filetto, lamatura o preforo).`,
   };
   const mm = v => v.toFixed(3).replace('.', ',');
@@ -63,7 +64,9 @@
       pane.dataset.m3dSchermo = '1';
       document.addEventListener('fullscreenchange', () => { const b = pane.querySelector('.m3d-schermo'); if (b) b.textContent = document.fullscreenElement === pane ? 'Esci (Esc)' : 'Schermo intero'; });
     }
-    const avviso = el('div', { class: 'aqd-anteprima' }, el('b', { text: 'Anteprima' }), ' Il modello e le posizioni vengono dal programma CALYPSO nella cartella Collaudo. Si mostrano solo le caratteristiche il cui foro o la cui faccia esistono davvero lì sul modello; le altre sono elencate sotto. In caso di dubbio fa fede il programma.');
+    const schema = !!(dati[k] && dati[k].schema);      // programma fatto senza CAD: segni degli elementi, non il pezzo
+    const avviso = schema ? el('div', { class: 'aqd-anteprima m3d-schema' }, el('b', { text: 'Schema, non è il modello del pezzo.' }), ' Il programma CALYPSO è stato fatto senza CAD: si vedono solo gli elementi misurati, nelle posizioni nominali del programma. Anelli = fori e cilindri (diametro nominale), quadratini = facce, puntini = punti e assi. Altezza degli anelli e grandezza dei quadratini non sono quelle vere.')
+      : el('div', { class: 'aqd-anteprima' }, el('b', { text: 'Anteprima' }), ' Il modello e le posizioni vengono dal programma CALYPSO nella cartella Collaudo. Si mostrano solo le caratteristiche il cui foro o la cui faccia esistono davvero lì sul modello; le altre sono elencate sotto. In caso di dubbio fa fede il programma.');
     if (!prog) { pane.replaceChildren(avviso, el('p', { class: 'aq-vuoto', text: 'Scegli un programma in alto.' })); return; }
     const D = dati[k];
     if (!D || D.then || D.attesa) {
@@ -176,7 +179,7 @@
       onkeydown: e => { if (e.key !== 'Enter' || !trovati.length || !vista) return; e.preventDefault(); iTrov = (iTrov + 1) % trovati.length; vista.vai(trovati[iTrov]); } });
     mostraEsito();
     const testa = el('div', { class: 'aq-card-head aqd-testa' },
-      el('h2', {}, 'Modello 3D', el('small', { text: `${D.programma} · ${conPos} di ${base.length} quote sul modello${ctx.filtroEt ? ` · filtro: ${ctx.filtroEt}` : ''}` }),
+      el('h2', {}, schema ? 'Schema degli elementi' : 'Modello 3D', el('small', { text: `${D.programma} · ${conPos} di ${base.length} quote ${schema ? 'nello schema' : 'sul modello'}${ctx.filtroEt ? ` · filtro: ${ctx.filtroEt}` : ''}` }),
         D.lavoro && D.lavoro.finito ? el('small', { class: 'm3d-lavoro', text: `Preparato il ${D.lavoro.finito} in ${String(D.lavoro.secondi).replace('.', ',')} s${D.lavoro.mostrati && D.lavoro.mostrati < D.lavoro.triangoli ? ` · a video ${D.lavoro.mostrati.toLocaleString('it-IT')} triangoli su ${D.lavoro.triangoli.toLocaleString('it-IT')}` : ''}` },
           D.puo_ricalcolare && root.dataset.apiModello3dRicalcola ? el('button', { type: 'button', class: 'm3d-ricalcola', text: 'Ricalcola', title: 'Rifà posizioni e modello (dopo una modifica al programma CALYPSO)', onclick: ricalcola }) : null) : null),
       el('div', { class: 'aqd-azioni' },
@@ -184,7 +187,7 @@
         el('button', { type: 'button', class: 'aq-chip', text: '+', onclick: () => vista && vista.zoom(1 / 1.3) }),
         el('button', { type: 'button', class: 'aq-chip', text: '−', onclick: () => vista && vista.zoom(1.3) }),
         el('button', { type: 'button', class: 'aq-chip', text: 'Adatta', onclick: () => vista && vista.tutto() }),
-        ...[['Sopra', 'sopra'], ['Davanti', 'davanti'], ['Lato', 'lato']].map(([t, v]) => el('button', { type: 'button', class: 'aq-chip', text: t, title: `Vista da ${t.toLowerCase()}`, onclick: () => vista && vista.vedi(v) })),
+        ...[['Sopra', 'sopra', 'sopra; di nuovo = da sotto'], ['Davanti', 'davanti', 'davanti; di nuovo = da dietro'], ['Lato', 'lato', 'un lato; di nuovo = dall\u2019altro']].map(([t, v, d]) => el('button', { type: 'button', class: 'aq-chip', text: t, title: `Vista da ${d}`, onclick: () => vista && vista.vedi(v) })),
         document.fullscreenEnabled ? el('button', { type: 'button', class: 'aq-chip m3d-schermo', text: document.fullscreenElement === pane ? 'Esci (Esc)' : 'Schermo intero', title: 'Il modello su tutto lo schermo (Esc per uscire)',
           onclick: () => (document.fullscreenElement === pane ? document.exitFullscreen() : pane.requestFullscreen().catch(() => {})) }) : null,
         el('button', { type: 'button', class: 'aq-chip', 'aria-pressed': trasparente ? 'true' : 'false', text: 'Trasparente', title: 'Pezzo semitrasparente: si vedono i segni dietro o dentro',
@@ -272,14 +275,14 @@
         onclick: e => { misurando = !misurando; e.currentTarget.setAttribute('aria-pressed', misurando ? 'true' : 'false'); if (!misurando) misure[k] = []; if (vista) vista.misura(misurando); } }),
       el('button', { type: 'button', class: 'aq-chip', text: 'Link', title: 'Copia un link che riapre questa vista (inquadratura, taglio, colori, elemento scelto)', onclick: linkVista }),
       el('button', { type: 'button', class: 'aq-chip', text: 'Immagine', title: 'Scarica la vista attuale con i ballon (PNG)',
-        onclick: () => vista && vista.immagine(`3D ${pn} · ${D.programma} · ${pezzo ? `pezzo ${pezzo.sn} · ${pezzo.data}` : confronto ? `differenza ${pA.sn} → ${pB.sn}` : perOp ? `OP ${opSel} contro gli altri` : tendenza ? 'tendenza fra i pezzi' : 'stato delle quote (Cpk)'}${ctx.filtroEt ? ` · filtro: ${ctx.filtroEt}` : ''} · ${new Date().toLocaleString('it-IT')}`,
+        onclick: () => vista && vista.immagine(`${schema ? 'Schema (senza CAD)' : '3D'} ${pn} · ${D.programma} · ${pezzo ? `pezzo ${pezzo.sn} · ${pezzo.data}` : confronto ? `differenza ${pA.sn} → ${pB.sn}` : perOp ? `OP ${opSel} contro gli altri` : tendenza ? 'tendenza fra i pezzi' : 'stato delle quote (Cpk)'}${ctx.filtroEt ? ` · filtro: ${ctx.filtroEt}` : ''} · ${new Date().toLocaleString('it-IT')}`,
           `3D_${pn}_${D.programma}${pezzo ? `_${pezzo.sn}` : ''}.png`.replace(/[^\w.\-]+/g, '_')) }));
     const conta = c => segni.filter(s => s.c === c).length;
     const leg = el('div', { class: 'aq-legenda' }, ...Object.keys(etichette).map(c => el('button', {
       type: 'button', class: 'm3d-stato', 'aria-pressed': nascosti.has(c) ? 'false' : 'true', title: nascosti.has(c) ? 'Mostra questi segni' : 'Nascondi questi segni',
       onclick: () => { if (nascosti.has(c)) nascosti.delete(c); else nascosti.add(c); ridisegna(); },
     }, el('i', { class: 'aqd-pal', style: `border-color:${COL[c]};background:${COL[c]}44` }), `${etichette[c]} (${conta(c)})`)),
-      el('span', { class: 'aqd-msg', text: 'Clic su uno stato = nascondi/mostra. «+N» = segni vicini raggruppati: clic per avvicinarsi. Trascina = ruota, Maiusc+trascina o tasto destro = sposta, rotella = zoom.' }));
+      el('span', { class: 'aqd-msg', text: 'Clic su uno stato = nascondi/mostra. «+N» = segni vicini raggruppati: clic per avvicinarsi. Trascina = ruota, Maiusc+trascina o tasto destro = sposta, rotella = zoom verso il puntatore, doppio clic = avvicina quel punto. Sul tablet: un dito ruota, due dita spostano e ingrandiscono.' }));
     const g = sel && gruppi.get(sel);
     const scheda = g ? el('div', { class: 'aq-card aqd-scheda' },
       el('div', { class: 'aq-card-head' }, el('h3', { text: `Elemento ${g.id}` }), el('button', { type: 'button', class: 'aq-chip', text: 'Chiudi', onclick: () => { sel = null; ridisegna(); } })),
@@ -296,14 +299,14 @@
       el('p', { class: 'aqd-msg', text: (COME[g.pos.come] || COME[g.pos.r ? 'foro' : 'faccia'])(g.pos) })) : null;
     const nonSul = quote.filter(o => !o.c.pos).map(o => o.x);
     const elenco = (nonSul.length || senza.length) ? el('details', { class: 'aqd-numeri' },
-      el('summary', { class: 'aqd-et', text: `Non sul modello: ${nonSul.length} con posizione non verificata, ${senza.length} senza caratteristica con lo stesso nome nel programma CALYPSO` }),
+      el('summary', { class: 'aqd-et', text: `${schema ? 'Non nello schema' : 'Non sul modello'}: ${nonSul.length} con posizione non ${schema ? 'certa' : 'verificata'}, ${senza.length} senza caratteristica con lo stesso nome nel programma CALYPSO` }),
       el('ul', { class: 'aqd-quote m3d-non' }, [...nonSul, ...senza].map(x => { const c = perChiave.get(chiave(x.q.nome));
         return el('li', {}, el('a', { href: '#', text: x.q.nome, onclick: e => { e.preventDefault(); ctx.apriQuota(x.q.id); } }),
           el('span', { class: 'aqd-msg', text: c ? (c.motivo || '') : 'Nel programma CALYPSO non c\u2019è una caratteristica con questo nome.' })); }))) : null;
     // elenco a lato: i segni sul modello dal più grave; passandoci sopra si accende il segno, clic = ci si va
     const ordinati = mostrati.slice().sort((a, b) => RANK[b.c] - RANK[a.c] || (parseInt(a.etichetta, 10) || 1e9) - (parseInt(b.etichetta, 10) || 1e9));
     const elencoLato = el('div', { class: 'aq-card m3d-elenco' },
-      el('div', { class: 'aq-card-head' }, el('h3', { text: `Sul modello (${ordinati.length})` })),
+      el('div', { class: 'aq-card-head' }, el('h3', { text: `${schema ? 'Nello schema' : 'Sul modello'} (${ordinati.length})` })),
       ordinati.length ? el('ul', { class: 'm3d-righe' }, ordinati.map(sg => el('li', {},
         el('button', { type: 'button', class: 'm3d-riga' + (sel === sg.id ? ' is-sel' : ''), title: sg.xs.map(x => x.q.nome).join('\n'),
           onmouseenter: () => vista && vista.accendi(sg.id), onmouseleave: () => vista && vista.accendi(null), onfocus: () => vista && vista.accendi(sg.id), onblur: () => vista && vista.accendi(null),
@@ -334,17 +337,23 @@
     else requestAnimationFrame(() => { vista = crea(box, mesh[k], k, mostrati, op); if (vista) viste[k] = { box, G: mesh[k], api: vista }; dopo(); });
   };
 
-  // «M3D2»: n, minimo e passo (float32 ×3), coordinate uint16; altrimenti float32 come prima
+  // dove si mette il segno: un foro all'imbocco dalla parte di chi guarda (a metà profondità sembrava fuori dal foro)
+  function punto(s, occhio) {
+    const c = s.pos.c || s.pos.p, e = s.pos.e, a = s.pos.asse;
+    if (!e || !a) return c;
+    const m = (e[0] + e[1]) / 2, t = (occhio[0] - c[0] - a[0] * m) * a[0] + (occhio[1] - c[1] - a[1] * m) * a[1] + (occhio[2] - c[2] - a[2] * m) * a[2] > 0 ? e[1] : e[0];
+    return [c[0] + a[0] * t, c[1] + a[1] * t, c[2] + a[2] * t];
+  }
+  // «M3D3»: n triangoli, minimo e passo (float32 ×3), n spigoli, poi coordinate uint16 (9 per triangolo, 6 per spigolo)
   function decodifica(buf) {
-    const dv = new DataView(buf);
-    if (buf.byteLength < 32 || dv.getUint32(0, false) !== 0x4D334432) return new Float32Array(buf);
-    const n = dv.getUint32(4, true), mn = [8, 12, 16].map(o => dv.getFloat32(o, true)), pa = [20, 24, 28].map(o => dv.getFloat32(o, true));
-    const q = new Uint16Array(buf, 32, n * 9), P = new Float32Array(n * 9);
-    for (let i = 0; i < q.length; i++) { const c = i % 3; P[i] = mn[c] + q[i] * pa[c]; }
-    return P;
+    const dv = new DataView(buf), n = dv.getUint32(4, true), m = dv.getUint32(32, true);
+    const mn = [8, 12, 16].map(o => dv.getFloat32(o, true)), pa = [20, 24, 28].map(o => dv.getFloat32(o, true));
+    const leggi = (da, quanti) => { const q = new Uint16Array(buf, da, quanti), P = new Float32Array(quanti);
+      for (let i = 0; i < quanti; i++) { const c = i % 3; P[i] = mn[c] + q[i] * pa[c]; } return P; };
+    return { P: leggi(36, n * 9), S: leggi(36 + n * 18, m * 6) };
   }
   function geometria(buf) {
-    const P = decodifica(buf), N = new Float32Array(P.length);
+    const { P, S } = decodifica(buf), N = new Float32Array(P.length);
     const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
     for (let i = 0; i < P.length; i += 9) {
       const ax = P[i + 3] - P[i], ay = P[i + 4] - P[i + 1], az = P[i + 5] - P[i + 2], bx = P[i + 6] - P[i], by = P[i + 7] - P[i + 1], bz = P[i + 8] - P[i + 2];
@@ -354,7 +363,7 @@
         for (let c = 0; c < 3; c++) { min[c] = Math.min(min[c], P[i + j + c]); max[c] = Math.max(max[c], P[i + j + c]); }
       }
     }
-    return { P, N, min, max, centro: min.map((v, c) => (v + max[c]) / 2), raggio: Math.hypot(max[0] - min[0], max[1] - min[1], max[2] - min[2]) / 2 || 1 };
+    return { P, N, S, min, max, centro: min.map((v, c) => (v + max[c]) / 2), raggio: Math.hypot(max[0] - min[0], max[1] - min[1], max[2] - min[2]) / 2 || 1 };
   }
   const mul = (a, b) => { const o = new Float32Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) { let s = 0; for (let k = 0; k < 4; k++) s += a[k * 4 + r] * b[c * 4 + k]; o[c * 4 + r] = s; } return o; };
   const prosp = (f, asp, n, l) => { const t = 1 / Math.tan(f / 2); return new Float32Array([t / asp, 0, 0, 0, 0, t, 0, 0, 0, 0, (l + n) / (n - l), -1, 0, 0, 2 * l * n / (n - l), 0]); };
@@ -369,7 +378,14 @@
     const cam = camere[k] || (camere[k] = { yaw: -0.9, pitch: 0.55, dist: G.raggio * 2.5, target: G.centro.slice() });
     const cv = document.createElement('canvas'); cv.className = 'm3d-cv';
     const ov = document.createElement('div'); ov.className = 'm3d-ov';
-    box.replaceChildren(cv, ov);
+    // terna degli assi del programma, in basso a sinistra: gira con il pezzo
+    const NS = 'http://www.w3.org/2000/svg', terna = document.createElementNS(NS, 'svg');
+    terna.setAttribute('class', 'm3d-terna'); terna.setAttribute('viewBox', '-40 -40 80 80'); terna.setAttribute('aria-hidden', 'true');
+    const assi = [['X', '#b91c1c'], ['Y', '#15803d'], ['Z', '#1d4ed8']].map(([t, c]) => {
+      const g = document.createElementNS(NS, 'g'), l = document.createElementNS(NS, 'line'), x = document.createElementNS(NS, 'text');
+      l.setAttribute('stroke', c); l.setAttribute('stroke-width', '2.5'); x.setAttribute('fill', c); x.textContent = t; g.append(l, x); terna.append(g); return { g, l, x };
+    });
+    box.replaceChildren(cv, ov, terna);
     const gl = cv.getContext('webgl', { antialias: true });
     if (!gl) { box.textContent = 'WebGL non disponibile in questo browser.'; return null; }
     const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); return o; };
@@ -383,6 +399,7 @@
     gl.linkProgram(prL);
     const bP = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, bP); gl.bufferData(gl.ARRAY_BUFFER, G.P, gl.STATIC_DRAW);
     const bN = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, bN); gl.bufferData(gl.ARRAY_BUFFER, G.N, gl.STATIC_DRAW);
+    const bS = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, bS); gl.bufferData(gl.ARRAY_BUFFER, G.S, gl.STATIC_DRAW);
     const aP = gl.getAttribLocation(pr, 'p'), aN = gl.getAttribLocation(pr, 'n'), aL = gl.getAttribLocation(prL, 'p');
     const uA = gl.getUniformLocation(pr, 'a'), uT = gl.getUniformLocation(pr, 't'), uLT = gl.getUniformLocation(prL, 't');
     // piano di taglio come (n, -d): si scarta ciò che sta dalla parte positiva
@@ -405,7 +422,9 @@
       let u = [ax[1] * t[2] - ax[2] * t[1], ax[2] * t[0] - ax[0] * t[2], ax[0] * t[1] - ax[1] * t[0]]; const lu = Math.hypot(...u); u = u.map(v => v / lu);
       const w = [ax[1] * u[2] - ax[2] * u[1], ax[2] * u[0] - ax[0] * u[2], ax[0] * u[1] - ax[1] * u[0]], pts = [];
       for (let i = 0; i < 48; i++) { const f = i / 48 * Math.PI * 2, cs = Math.cos(f) * s.pos.r, sn = Math.sin(f) * s.pos.r; for (let c = 0; c < 3; c++) pts.push(s.pos.c[c] + u[c] * cs + w[c] * sn); }
-      const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(pts), gl.STATIC_DRAW); return { s, b };
+      // un anello per imbocco: si disegna quello dalla parte di chi guarda
+      const fine = s.pos.e || [0, 0], tutti = fine.flatMap(t => pts.map((v, i) => v + a[i % 3] * t));
+      const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(tutti), gl.STATIC_DRAW); return { s, b };
     });
     ov.replaceChildren();
     bottoni = segni.map(s => {
@@ -444,16 +463,29 @@
       op.punti.push({ p, et: et || '' });
       aggiornaMisura(); requestAnimationFrame(disegna);
     }
+    // occhio e assi dello schermo (x a destra, y in alto, z verso chi guarda)
+    function base() {
+      const t = cam.target, cp = Math.cos(cam.pitch);
+      const z = [cp * Math.sin(cam.yaw), cp * Math.cos(cam.yaw), Math.sin(cam.pitch)], e = t.map((v, c) => v + cam.dist * z[c]);
+      let x = [-z[1], z[0], 0]; const l = Math.hypot(...x);     // su × z con su = (0, 0, 1)
+      x = l < 1e-9 ? [1, 0, 0] : x.map(v => v / l);
+      return { e, x, y: [z[1] * x[2] - z[2] * x[1], z[2] * x[0] - z[0] * x[2], z[0] * x[1] - z[1] * x[0]], z };
+    }
+    const TF = Math.tan(0.35);
+    // direzione (non normalizzata) dal punto dello schermo
+    const verso = (B, cx, cy) => { const w = box.clientWidth, h = box.clientHeight, nx = ((cx / w) * 2 - 1) * TF * (w / h), ny = (1 - (cy / h) * 2) * TF;
+      return [0, 1, 2].map(c => -B.z[c] + nx * B.x[c] + ny * B.y[c]); };
+    // zoom che tiene fermo il punto sotto il puntatore (sul piano del centro della vista)
+    function zoomSu(f, cx, cy) {
+      const prima = cam.dist, B = base(), d = verso(B, cx, cy);
+      cam.dist = Math.max(G.raggio * 0.08, Math.min(G.raggio * 8, prima * f));
+      const q = 1 - cam.dist / prima;
+      cam.target = cam.target.map((v, c) => v + (d[c] + B.z[c]) * prima * q);
+      requestAnimationFrame(disegna);
+    }
     // raggio dal punto dello schermo: primo triangolo colpito (Möller-Trumbore) dalla parte non tagliata
     function colpisci(cx, cy) {
-      const w = box.clientWidth, h = box.clientHeight, t = cam.target, cp = Math.cos(cam.pitch);
-      const e = [t[0] + cam.dist * cp * Math.sin(cam.yaw), t[1] + cam.dist * cp * Math.cos(cam.yaw), t[2] + cam.dist * Math.sin(cam.pitch)];
-      let z = [e[0] - t[0], e[1] - t[1], e[2] - t[2]]; let l = Math.hypot(...z); z = z.map(v => v / l);
-      let x = [-z[1], z[0], 0]; l = Math.hypot(...x) || 1; x = x.map(v => v / l);     // su × z con su = (0, 0, 1)
-      if (Math.hypot(z[0], z[1]) < 1e-9) x = [1, 0, 0];
-      const y = [z[1] * x[2] - z[2] * x[1], z[2] * x[0] - z[0] * x[2], z[0] * x[1] - z[1] * x[0]];
-      const tf = Math.tan(0.35), nx = (cx / w) * 2 - 1, ny = 1 - (cy / h) * 2;
-      const d = [0, 1, 2].map(c => -z[c] + nx * tf * (w / h) * x[c] + ny * tf * y[c]);
+      const B = base(), e = B.e, d = verso(B, cx, cy);
       const P = G.P, T = piano();
       let best = Infinity;
       for (let i = 0; i < P.length; i += 9) {
@@ -481,7 +513,7 @@
       gl.viewport(0, 0, cv.width, cv.height); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       const t = cam.target, cp = Math.cos(cam.pitch);
       const e = [t[0] + cam.dist * cp * Math.sin(cam.yaw), t[1] + cam.dist * cp * Math.cos(cam.yaw), t[2] + cam.dist * Math.sin(cam.pitch)];
-      const M = mul(prosp(0.7, w / h, G.raggio * 0.05, G.raggio * 10), guarda(e, t, [0, 0, 1]));
+      const M = mul(prosp(0.7, w / h, Math.max(cam.dist * 0.02, cam.dist - G.raggio * 3), cam.dist + G.raggio * 3), guarda(e, t, [0, 0, 1]));
       gl.useProgram(pr);
       gl.bindBuffer(gl.ARRAY_BUFFER, bP); gl.enableVertexAttribArray(aP); gl.vertexAttribPointer(aP, 3, gl.FLOAT, false, 0, 0);
       gl.bindBuffer(gl.ARRAY_BUFFER, bN); gl.enableVertexAttribArray(aN); gl.vertexAttribPointer(aN, 3, gl.FLOAT, false, 0, 0);
@@ -492,11 +524,21 @@
       gl.depthMask(true); gl.disable(gl.BLEND);
       gl.disableVertexAttribArray(aN);
       gl.useProgram(prL); gl.uniformMatrix4fv(uLM, false, M); gl.uniform4fv(uLT, T);
+      if (G.S.length) {                  // spigoli del pezzo: con le facce di un colore solo le forme non si leggevano
+        gl.uniform3fv(uLC, op.trasparente ? [0.45, 0.49, 0.60] : [0.20, 0.24, 0.36]);
+        gl.bindBuffer(gl.ARRAY_BUFFER, bS); gl.enableVertexAttribArray(aL); gl.vertexAttribPointer(aL, 3, gl.FLOAT, false, 0, 0); gl.drawArrays(gl.LINES, 0, G.S.length / 3);
+      }
+      const B = base();
+      assi.forEach(({ g, l, x }, i) => { const u = B.x[i] * 26, v = -B.y[i] * 26; l.setAttribute('x2', u); l.setAttribute('y2', v); x.setAttribute('x', u * 1.35); x.setAttribute('y', v * 1.35); g.style.opacity = B.z[i] < -0.3 ? 0.45 : 1; });
+      gl.depthRange(0, 0.999);           // l'anello colorato vince sullo spigolo dello stesso foro
       anelli.forEach(({ s, b }) => {
         const col = op.selezionato === s.id ? '#1d4ed8' : op.colore(s);
         gl.uniform3fv(uLC, [1, 3, 5].map(i => parseInt(col.slice(i, i + 2), 16) / 255));
-        gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.enableVertexAttribArray(aL); gl.vertexAttribPointer(aL, 3, gl.FLOAT, false, 0, 0); gl.drawArrays(gl.LINE_LOOP, 0, 48);
+        gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.enableVertexAttribArray(aL); gl.vertexAttribPointer(aL, 3, gl.FLOAT, false, 0, 0); 
+        const P0 = punto(s, e), P1 = s.pos.e ? s.pos.c.map((v, i) => v + s.pos.asse[i] * s.pos.e[1]) : null;
+        gl.drawArrays(gl.LINE_LOOP, P1 && Math.hypot(P0[0] - P1[0], P0[1] - P1[1], P0[2] - P1[2]) < 1e-6 ? 48 : 0, 48);
       });
+      gl.depthRange(0, 1);
       if (op.punti.length) {
         const proietta = p => { const x = M[0] * p[0] + M[4] * p[1] + M[8] * p[2] + M[12], y = M[1] * p[0] + M[5] * p[1] + M[9] * p[2] + M[13], ww = M[3] * p[0] + M[7] * p[1] + M[11] * p[2] + M[15];
           return ww > 0 ? [(x / ww + 1) / 2 * w, (1 - y / ww) / 2 * h] : null; };
@@ -510,7 +552,7 @@
       const vis = [];
       bottoni.forEach(o => {
         const { s, b } = o;
-        const p = s.pos.c || s.pos.p, x = M[0] * p[0] + M[4] * p[1] + M[8] * p[2] + M[12], y = M[1] * p[0] + M[5] * p[1] + M[9] * p[2] + M[13], ww = M[3] * p[0] + M[7] * p[1] + M[11] * p[2] + M[15];
+        const p = punto(s, e), x = M[0] * p[0] + M[4] * p[1] + M[8] * p[2] + M[12], y = M[1] * p[0] + M[5] * p[1] + M[9] * p[2] + M[13], ww = M[3] * p[0] + M[7] * p[1] + M[11] * p[2] + M[15];
         o.gruppo = [];
         if (ww <= 0 || T[0] * p[0] + T[1] * p[1] + T[2] * p[2] + T[3] > 0) { b.hidden = true; return; }   // dietro la camera o tagliato via
         const v = [e[0] - p[0], e[1] - p[1], e[2] - p[2]], lv = Math.hypot(...v), nr = s.pos.n || [0, 0, 0];
@@ -542,26 +584,46 @@
         b.classList.toggle('is-dietro', o.dietro && n === 1);
       });
     }
-    let drag = null;
-    cv.addEventListener('pointerdown', ev => { drag = { x: ev.clientX, y: ev.clientY, yaw: cam.yaw, pitch: cam.pitch, t: cam.target.slice(), pan: ev.button === 2 || ev.shiftKey }; cv.setPointerCapture(ev.pointerId); });
+    let drag = null, due = null;            // due = due dita: sposta e ingrandisce
+    const dita = new Map();
+    const inizia = (x, y, pan) => { drag = { x, y, yaw: cam.yaw, pitch: cam.pitch, t: cam.target.slice(), pan }; };
+    const sposta = (t0, dx, dy) => { const kk = cam.dist * 2 * TF / box.clientHeight, B = base(); cam.target = t0.map((v, i) => v - B.x[i] * dx * kk + B.y[i] * dy * kk); };
+    const coppia = () => { const [a, b] = [...dita.values()]; return { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1 }; };
+    cv.addEventListener('pointerdown', ev => {
+      dita.set(ev.pointerId, [ev.clientX, ev.clientY]); cv.setPointerCapture(ev.pointerId);
+      if (dita.size === 2) { drag = null; due = coppia(); } else if (dita.size === 1) inizia(ev.clientX, ev.clientY, ev.button > 0 || ev.shiftKey);
+    });
     cv.addEventListener('pointermove', ev => {
-      if (!drag) return; const dx = ev.clientX - drag.x, dy = ev.clientY - drag.y;
-      if (drag.pan) {
-        const kk = cam.dist / box.clientHeight * 0.8, cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw), sp = Math.sin(cam.pitch), cp = Math.cos(cam.pitch);
-        const dx3 = [-cy, sy, 0], up = [-sp * sy, -sp * cy, cp];
-        cam.target = drag.t.map((v, i) => v - (dx3[i] * dx - up[i] * dy) * kk);
-      } else { cam.yaw = drag.yaw - dx * 0.008; cam.pitch = Math.max(-1.5, Math.min(1.5, drag.pitch + dy * 0.008)); }
+      if (!dita.has(ev.pointerId)) return;
+      dita.set(ev.pointerId, [ev.clientX, ev.clientY]);
+      if (due && dita.size === 2) {
+        const n = coppia(), r = cv.getBoundingClientRect();
+        sposta(cam.target, n.x - due.x, n.y - due.y); zoomSu(due.d / n.d, n.x - r.left, n.y - r.top); due = n; return;
+      }
+      if (!drag) return;
+      const dx = ev.clientX - drag.x, dy = ev.clientY - drag.y;
+      if (drag.pan) sposta(drag.t, dx, dy);
+      else { cam.yaw = drag.yaw - dx * 0.008; cam.pitch = Math.max(-1.5, Math.min(1.5, drag.pitch + dy * 0.008)); }
       requestAnimationFrame(disegna);
     });
+    const lascia = ev => { dita.delete(ev.pointerId); if (due) { if (!dita.size) due = null; return true; } return false; };
+    cv.addEventListener('pointercancel', ev => { lascia(ev); drag = null; });
     cv.addEventListener('pointerup', ev => {
+      if (lascia(ev)) { drag = null; return; }
       const d = drag; drag = null;
       if (!d || !op.misura || d.pan || Math.hypot(ev.clientX - d.x, ev.clientY - d.y) > 4) return;
       const r = cv.getBoundingClientRect(), p = colpisci(ev.clientX - r.left, ev.clientY - r.top);
       if (p) aggiungiPunto(p, ''); else op.letto('Lì non c\u2019è il pezzo: clic su una superficie del modello (o su un ballon).');
     });
+    cv.addEventListener('dblclick', ev => {           // il punto del pezzo sotto il puntatore va al centro, più vicino
+      if (op.misura) return;
+      const r = cv.getBoundingClientRect(), p = colpisci(ev.clientX - r.left, ev.clientY - r.top);
+      if (!p) return;
+      cam.target = p; cam.dist = Math.max(G.raggio * 0.08, cam.dist * 0.55); requestAnimationFrame(disegna);
+    });
     window.addEventListener('keydown', ev => { if (ev.key === 'Escape' && op.misura && box.isConnected) { op.punti.length = 0; aggiornaMisura(); requestAnimationFrame(disegna); } });
     cv.addEventListener('contextmenu', ev => ev.preventDefault());
-    cv.addEventListener('wheel', ev => { ev.preventDefault(); cam.dist = Math.max(G.raggio * 0.15, Math.min(G.raggio * 8, cam.dist * (ev.deltaY > 0 ? 1.15 : 1 / 1.15))); requestAnimationFrame(disegna); }, { passive: false });
+    cv.addEventListener('wheel', ev => { ev.preventDefault(); const r = cv.getBoundingClientRect(); zoomSu(ev.deltaY > 0 ? 1.15 : 1 / 1.15, ev.clientX - r.left, ev.clientY - r.top); }, { passive: false });
     new ResizeObserver(() => requestAnimationFrame(disegna)).observe(box);
     aggiornaMisura();
     disegna();
@@ -597,14 +659,14 @@
       },
       trasparenza(si) { op.trasparente = si; requestAnimationFrame(disegna); },
       vedi(v) {
-        const [yaw, pitch] = { sopra: [0, 1.5], davanti: [0, 0], lato: [Math.PI / 2, 0] }[v];
+        let [yaw, pitch] = { sopra: [0, 1.5], davanti: [0, 0], lato: [Math.PI / 2, 0] }[v];
+        if (Math.abs(cam.yaw - yaw) < 1e-6 && Math.abs(cam.pitch - pitch) < 1e-6) { if (v === 'sopra') pitch = -pitch; else yaw += Math.PI; }   // già lì: dal lato opposto
         cam.yaw = yaw; cam.pitch = pitch; cam.target = G.centro.slice(); cam.dist = G.raggio * 2.5; requestAnimationFrame(disegna);
       },
       vai(s, subito) {
         // si guarda l'elemento dal lato libero: lungo l'asse per fori e cilindri (un foro dentro il pezzo dal lato
         // si vedrebbe solo la parete), lungo la normale per le facce; distanza che lascia vedere ciò che c'è intorno
-        const t = (s.pos.c || s.pos.p).slice(), ax = s.pos.asse || s.pos.n;
-        cam.target = t;
+        let t = (s.pos.c || s.pos.p).slice(); const ax = s.pos.asse || s.pos.n;
         if (ax && Math.hypot(...ax) > 0.5) {
           let d = ax.slice();
           if (s.pos.asse) {                 // asse: verso l'esterno del pezzo (dal centro del pezzo verso l'elemento)
@@ -612,9 +674,11 @@
             if (d[0] * v[0] + d[1] * v[1] + d[2] * v[2] < 0) d = d.map(x => -x);
           }
           const l = Math.hypot(...d); d = d.map(x => x / l);
+          t = punto(s, t.map((x, c) => x + d[c] * G.raggio * 4)).slice();      // l'imbocco da cui si guarda
           cam.pitch = Math.max(-1.5, Math.min(1.5, Math.asin(Math.max(-1, Math.min(1, d[2])))));
           if (Math.abs(d[2]) < 0.999) cam.yaw = Math.atan2(d[0], d[1]);
         }
+        cam.target = t;
         cam.dist = Math.max(G.raggio * 0.35, Math.min(G.raggio * 1.2, (s.pos.r || 0) * 5));
         if (!subito) { op.scegli(s); return; }
         requestAnimationFrame(disegna);

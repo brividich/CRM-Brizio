@@ -10,8 +10,13 @@ Il programma CALYPSO di un report (``ReportCMM.programma``) è una cartella con:
 La posizione di una caratteristica è quella della geometria CAD di riferimento del suo elemento, **verificata sul
 modello**: un foro deve esistere davvero (vertici a distanza r dall'asse), un piano deve avere una faccia complanare,
 un punto deve stare sulla superficie, un piano di mezzo (simmetria) deve avere due facce parallele alla stessa
-distanza dai due lati, una retta deve essere l'asse di un cilindro del modello. Geometrie in altri sistemi di allineamento (definiti da elementi, non da
-numeri) e misure non si usano: una posizione non verificata non si mostra.
+distanza dai due lati, una retta deve essere l'asse di un cilindro del modello. Le geometrie scritte in un
+allineamento con un nome si riportano nel sistema del pezzo con la trasformazione nominale scritta nel programma
+(``sistemi_nominali``); se manca, o se l'allineamento non torna sul modello, non si usano. Le misure non si usano mai:
+una posizione non verificata non si mostra.
+
+Un programma fatto senza CAD non ha ``model.fct``: si mostra uno **schema** (``_schema``) con fori, facce e punti nelle
+posizioni nominali del programma, solo per gli elementi che stanno di sicuro nello stesso sistema.
 """
 from __future__ import annotations
 
@@ -32,7 +37,10 @@ TOLL_PUNTO = 0.5                # mm: punto sulla superficie
 TOLL_MEZZO = 0.05               # mm: differenza ammessa fra le due distanze di un piano di mezzo
 MAX_ASSE = 150                  # mm: raggio massimo di un cilindro cercato attorno a una retta
 MAX_MEZZO = 150                 # mm: oltre, la faccia opposta non conta
-VERSIONE = 6                    # cambia la chiave della cache quando cambia la lettura
+VERSIONE = 7                    # cambia la chiave della cache quando cambia la lettura
+MIN_SISTEMA = 3                 # elementi: da qui si giudica se un allineamento torna sul modello
+SPIGOLO_COS = 0.87              # coseno (30°): facce che piegano di più hanno uno spigolo disegnato
+MAX_SPIGOLI = 150_000           # oltre, si tengono i più lunghi
 _NOME = re.compile(r"#\('(.+?)' ' ->'\s*$")
 _IDENT = re.compile(r"#identifier: '([^']*)'?")
 
@@ -76,12 +84,18 @@ def _cerca_cartella(pn: str, prog: str) -> str | None:
         for c in cartelle:
             if c.upper() == nome.upper():
                 p = os.path.join(radice, c)
-                if os.path.isfile(os.path.join(p, "inspection")) and os.path.isfile(os.path.join(p, "model.fct")):
+                if os.path.isfile(os.path.join(p, "inspection")):
                     trovate.append(p)
         if prof >= 3:
             cartelle[:] = []
-    trovate.sort(key=lambda p: ("SUPERAT" in p.upper(), -os.path.getmtime(os.path.join(p, "inspection"))))
+    # prima i programmi con il modello; senza, si mostra lo schema degli elementi
+    trovate.sort(key=lambda p: (not ha_modello(p), "SUPERAT" in p.upper(), -os.path.getmtime(os.path.join(p, "inspection"))))
     return trovate[0] if trovate else None
+
+
+def ha_modello(percorso: str) -> bool:
+    """Il programma ha il modello CAD (``model.fct``); senza, è stato fatto sulle quote nominali."""
+    return os.path.isfile(os.path.join(percorso, "model.fct"))
 
 
 # ── lettura ────────────────────────────────────────────────────────────────────────────────────────────────
@@ -168,6 +182,62 @@ def _vettore(L: list[str], j: int):
     return None
 
 
+def _sistema(L: list[str], j: int) -> str:
+    """Nome dell'allineamento in cui è scritta la geometria del blocco ``#location:`` in j ("" = quello del pezzo)."""
+    for k in range(j, min(j + 8, len(L))):
+        if L[k].startswith("#vector:"):
+            break
+        m = re.match(r"#referenceSystem: '([^']*)", L[k])
+        if m:
+            return m.group(1)
+    return ""
+
+
+def sistemi_nominali(L: list[str]) -> dict:
+    """Allineamenti con nome del programma: ``{nome: (R, v)}`` con punto del pezzo = Rᵀ·p + v. Sono le definizioni
+    nominali che CALYPSO tiene nelle caratteristiche di posizione (``#tempNominalReferenceSystem``); quelle misurate
+    (``#tempReferenceSystem``) non si usano. Un nome con due definizioni diverse non si usa."""
+    import numpy as np
+
+    trovati: dict = {}
+    for i, r in enumerate(L):
+        if not r.startswith("#OMWPSystem") or i < 2 or not L[i - 2].startswith("#tempNominalReferenceSystem"):
+            continue
+        nome, righe, v = None, [], None
+        for j in range(i + 1, min(i + 60, len(L))):
+            if L[j].startswith("#OMWPSystem"):
+                break
+            if nome is None and (m := _IDENT.match(L[j])):
+                nome = m.group(1)
+            if len(righe) < 3 and L[j].startswith("#Array ") and len(L[j].split()) == 4:
+                try:
+                    righe.append([_num(x) for x in L[j].split()[1:]])
+                except ValueError:
+                    break
+            elif L[j] == "#vector:" and len(righe) == 3:
+                v = _vettore(L, j)
+                break
+        if nome and v and len(righe) == 3 and np.allclose(np.array(righe) @ np.array(righe).T, np.eye(3), atol=1e-3):
+            trovati.setdefault(nome, {})[tuple(round(x, 4) + 0.0 for x in (*righe[0], *righe[1], *righe[2], *v))] = (righe, v)
+    return {n: (np.array(R), np.array(v)) for n, d in trovati.items() if len(d) == 1 for R, v in d.values()}
+
+
+def _nel_pezzo(cad: dict, sistemi: dict) -> None:
+    """Riporta nel sistema del pezzo le geometrie scritte in un allineamento con nome (``sis``); ``def`` dice se la
+    definizione c'era. Senza definizione i numeri restano quelli del loro allineamento."""
+    import numpy as np
+
+    for g in cad.values():
+        if not g.get("sis") or g.get("na"):
+            continue
+        g["def"] = g["sis"] in sistemi
+        if g["def"]:
+            R, v = sistemi[g["sis"]]
+            g["p"] = [float(x) for x in R.T @ np.array(g["p"], float) + v]
+            if g.get("n"):
+                g["n"] = [float(x) for x in R.T @ np.array(g["n"], float)]
+
+
 def _posizione_pcs(L: list[str], j: int, fine: int):
     """Geometria in un sistema di coordinate proprio (``#OMDefinePCS``, es. «ROT. -15°»): il punto nel sistema del
     pezzo è quello che CALYPSO tiene in ``#cache:`` (``localPCS``, ``vector``); la normale è scritta nel sistema
@@ -229,19 +299,20 @@ def _blocchi_geo(L: list[str], a: int, b: int, cad: dict) -> None:
         m = _NOME.match(L[i])
         if m and i + 2 < b and re.match(r"#OMGeo\w+", L[i + 2]):
             tipo = L[i + 2].split()[0][6:]                    # Plane, Cylinder, Circle, Line3d, Point, 2Planes…
-            j, v, n, r, alt = i + 3, None, None, None, []
+            j, v, n, r, alt, sis = i + 3, None, None, None, [], ""
             while j < b and not _NOME.match(L[j]) and j - i < 3000:
                 if L[j] == "#location:" and v is None:
                     if "#OMDefinePCS" in L[j + 1:j + 8]:
                         v, n, alt = _posizione_pcs(L, j, b)
                     else:
                         v, n = _posizione(L, j, b)
+                        sis = _sistema(L, j)
                 mm = re.match(r"#radius: (\S+)", L[j])
                 if mm and r is None:
                     r = _num(mm.group(1))
                 j += 1
             if v and m.group(1) not in cad:
-                cad[m.group(1)] = {"p": v, "n": n, "r": r, "tipo": tipo, **({"na": alt} if alt else {})}
+                cad[m.group(1)] = {"p": v, "n": n, "r": r, "tipo": tipo, **({"na": alt} if alt else {}), **({"sis": sis} if sis else {})}
             i = j
             continue
         i += 1
@@ -255,6 +326,8 @@ def geometrie_cad(L: list[str]) -> dict:
     if g0 is not None and g1 is not None:
         _blocchi_geo(L, g0, g1, cad)
         _blocchi_geo(L, g1, len(L), cad)
+    if any(g.get("sis") for g in cad.values()):
+        _nel_pezzo(cad, sistemi_nominali(L))
     rif, cur = {}, None
     for i in range(g1 or 0, len(L)):
         if L[i].startswith("#OMMGeometry"):
@@ -364,6 +437,33 @@ class _Modello:
         if m.sum() <= 5:
             return None
         return np.array(p, float) + a * float(np.median(t[m]))
+
+    def tratto(self, p, asse, r):
+        """Parete del cilindro di raggio r attorno all'asse, il tratto continuo più vicino a p (±40 mm): (inizio, fine)
+        lungo l'asse da p, o None. Due fori uguali in fila sullo stesso asse restano due tratti."""
+        np = self.np
+        a = np.array(asse, float)
+        a /= np.linalg.norm(a) or 1
+        p = np.array(p, float)
+        k = self.gT.vicini(p, float(np.hypot(40, r + TOLL_RAGGIO)))
+        k = k[np.abs(self.n[k] @ a) < 0.05]
+        if not len(k):
+            return None
+        W = np.stack([self.A[k], self.B[k], self.C[k]], axis=1) - p
+        t = W @ a
+        rr = np.linalg.norm(W - t[:, :, None] * a, axis=2)
+        t = t[(np.abs(rr - r) < TOLL_RAGGIO).all(1) & (np.abs(t).min(1) < 40)]
+        if not len(t):
+            return None
+        da, fino = t.min(1), t.max(1)
+        o = np.argsort(da)
+        tratti = [[float(da[o[0]]), float(fino[o[0]])]]
+        for i in o[1:]:
+            if da[i] <= tratti[-1][1] + TOLL_MEZZO:
+                tratti[-1][1] = max(tratti[-1][1], float(fino[i]))
+            else:
+                tratti.append([float(da[i]), float(fino[i])])
+        return tuple(min(tratti, key=lambda x: max(x[0], -x[1], 0.0)))
 
     def piano(self, p, normale):
         np = self.np
@@ -479,6 +579,8 @@ class _Modello:
         for n in [g.get("n")] + list(g.get("na") or []):
             ris = self._verifica(dict(g, n=n), t)
             if ris is not None:
+                if ris.get("c") and ris.get("asse") and ris.get("r") and (tr := self.tratto(ris["c"], ris["asse"], ris["r"])):
+                    ris["e"] = [round(tr[0], 2), round(tr[1], 2)]      # imbocchi del foro: il segno si vede lì
                 return ris
         return None
 
@@ -520,6 +622,12 @@ class _Modello:
                     "n": [round(float(x), 4) for x in (nr if nr is not None else g["n"])],
                     "asse": [round(float(x), 4) for x in g["n"]], "r": round(float(g["r"]), 3), "come": "foro"}
         if g.get("n"):
+            # il punto del programma sta già sulla faccia: si segna lì (dove si misura), non al centro della faccia
+            d, q, nr = self.vicino(p)
+            nn = np.array(g["n"], float)
+            if d < TOLL_MEZZO and nr is not None and abs(float(nr @ nn)) > 0.995 * float(np.linalg.norm(nn)):
+                return {"p": [round(float(x), 2) for x in q], "n": [round(float(x), 4) for x in nn / np.linalg.norm(nn)],
+                        "come": "faccia"}
             ris = self.piano(p, g["n"])
             if ris is not None:
                 q, nn = ris
@@ -629,10 +737,14 @@ def costruito(tipo: str, q: list[dict]):
             "tipo": tipo, "da": [x.get("_nome", "") for x in (a, b)]}
 
 
+_PREFISSO = f"produzione_calypso3d:{VERSIONE}:"
+
+
 def _chiave(percorso: str) -> str:
     def mt(n):
-        return int(os.path.getmtime(os.path.join(percorso, n)))
-    return f"produzione_calypso3d:{VERSIONE}:{percorso}:{mt('inspection')}:{mt('actuals') if os.path.exists(os.path.join(percorso, 'actuals')) else 0}:{mt('model.fct')}"
+        f = os.path.join(percorso, n)
+        return int(os.path.getmtime(f)) if os.path.exists(f) else 0
+    return f"{_PREFISSO}{percorso}:{mt('inspection')}:{mt('actuals')}:{mt('model.fct')}"
 
 
 def gia_calcolate(percorso: str) -> dict | None:
@@ -654,30 +766,68 @@ def posizioni(percorso: str, T=None) -> dict:
     chiave = _chiave(percorso)
     dati = cache.get(chiave)
     if dati is None:
-        dati = _calcola(percorso, T)
+        dati = _calcola(percorso, T) if ha_modello(percorso) else _schema(percorso)[0]
         cache.set(chiave, dati, 7 * 24 * 3600)
     return dati
 
 
 def piccolo(percorso: str) -> bool:
     """Modello che si calcola in un paio di secondi mentre si aspetta."""
-    return os.path.getsize(os.path.join(percorso, "model.fct")) <= SOGLIA_SUBITO
+    return not ha_modello(percorso) or os.path.getsize(os.path.join(percorso, "model.fct")) <= SOGLIA_SUBITO
 
 
 # ── modello compresso per il browser ───────────────────────────────────────────────────────────────────
 
-def compatto(T) -> bytes:
-    """Triangoli in formato compatto: «M3D2», n, minimo e passo (float32 ×3), poi le coordinate in uint16 (9 per
-    triangolo). Metà dei byte del float32; con gzip circa un quinto. Passo = ingombro / 65535 (≤ 0,01 mm per un
-    pezzo di 600 mm): serve solo a vedere, le posizioni si calcolano sul modello intero."""
+def spigoli(T, massimo: int = MAX_SPIGOLI):
+    """Spigoli da disegnare (n, 2, 3): lati fra due triangoli che piegano di oltre 30° e bordi aperti. Dal modello
+    intero; oltre ``massimo`` i più lunghi."""
+    import numpy as np
+
+    if not len(T):
+        return np.zeros((0, 2, 3), np.float32)
+    F = np.ascontiguousarray(T.reshape(-1, 3), dtype=np.float32) + np.float32(0.0)
+    bit = F.view(np.uint32)
+    o = np.lexsort((bit[:, 2], (bit[:, 0].astype(np.uint64) << np.uint64(32)) | bit[:, 1].astype(np.uint64)))
+    nuovo = np.ones(len(F), bool)
+    nuovo[1:] = (F[o][1:] != F[o][:-1]).any(1)
+    ids = np.empty(len(F), np.int64)
+    ids[o] = np.cumsum(nuovo) - 1
+    V, ids = F[o][nuovo], ids.reshape(-1, 3)
+    n = np.cross(T[:, 1].astype(float) - T[:, 0], T[:, 2].astype(float) - T[:, 0])
+    lung = np.linalg.norm(n, axis=1)
+    ok = lung > 1e-9
+    ids, n = ids[ok], n[ok] / lung[ok][:, None]
+    lati = np.sort(np.concatenate([ids[:, [0, 1]], ids[:, [1, 2]], ids[:, [2, 0]]]), axis=1)
+    di = np.tile(np.arange(len(ids)), 3)
+    chiave = lati[:, 0] * len(V) + lati[:, 1]
+    o = np.argsort(chiave, kind="stable")
+    chiave, lati, di = chiave[o], lati[o], di[o]
+    inizio = np.nonzero(np.r_[True, chiave[1:] != chiave[:-1]])[0]
+    quanti = np.diff(np.r_[inizio, len(chiave)])
+    due = quanti == 2
+    piega = np.ones(len(inizio), bool)
+    piega[due] = np.abs((n[di[inizio[due]]] * n[di[inizio[due] + 1]]).sum(1)) < SPIGOLO_COS
+    S = V[lati[inizio[piega]]]
+    if len(S) > massimo:
+        S = S[np.argsort(-np.linalg.norm(S[:, 1] - S[:, 0], axis=1), kind="stable")[:massimo]]
+    return S.astype(np.float32)
+
+
+def compatto(T, S=None) -> bytes:
+    """Triangoli e spigoli in formato compatto: «M3D3», n, minimo e passo (float32 ×3), numero di spigoli, poi le
+    coordinate in uint16 (9 per triangolo, 6 per spigolo). Con gzip circa un quinto del float32. Passo = ingombro /
+    65535 (≤ 0,01 mm per un pezzo di 600 mm): serve solo a vedere, le posizioni si calcolano sul modello intero."""
     import numpy as np
 
     V = T.reshape(-1, 3).astype(np.float64)
     mn = V.min(0) if len(V) else np.zeros(3)
     passo = np.maximum((V.max(0) - mn) / 65535.0 if len(V) else np.ones(3), 1e-9)
-    q = np.clip(np.round((V - mn) / passo), 0, 65535).astype("<u2")
-    testa = b"M3D2" + struct.pack("<I", len(T)) + struct.pack("<3f", *mn) + struct.pack("<3f", *passo)
-    return testa + q.tobytes()
+    S = np.zeros((0, 2, 3)) if S is None else S
+
+    def q(P):
+        return np.clip(np.round((P.reshape(-1, 3).astype(np.float64) - mn) / passo), 0, 65535).astype("<u2").tobytes()
+    testa = b"M3D3" + struct.pack("<I", len(T)) + struct.pack("<3f", *mn) + struct.pack("<3f", *passo) + struct.pack("<I", len(S))
+    return testa + q(V) + q(S)
 
 
 def cartella_file() -> str:
@@ -698,8 +848,10 @@ def file_modello(percorso: str, T=None) -> tuple[str, int]:
         with gzip.open(f, "rb") as g:
             testa = g.read(8)
         return f, struct.unpack_from("<I", testa, 4)[0]
-    S = semplifica(T if T is not None else triangoli(percorso))
-    corpo = gzip.compress(compatto(S), 6)
+    if T is None:
+        T = triangoli(percorso) if ha_modello(percorso) else _schema(percorso)[1]
+    S = semplifica(T)
+    corpo = gzip.compress(compatto(S, spigoli(T)), 6)
     tmp = f + ".tmp"
     with open(tmp, "wb") as g:
         g.write(corpo)
@@ -789,9 +941,9 @@ def prepara(pn: str, prog: str, forza: bool = False) -> bool:
             cache.delete(f"produzione_calypso3d_cartella:{pn}:{prog}")
         cartella = cartella_programma(pn, prog)
         if not cartella:
-            rec.stato, rec.cartella, rec.dati = Modello3D.Stato.VUOTO, "", {}
+            rec.stato, rec.cartella, rec.dati, rec.chiave = Modello3D.Stato.VUOTO, "", {}, _PREFISSO
             return False
-        T = triangoli(cartella)
+        T = triangoli(cartella) if ha_modello(cartella) else None
         chiave = _chiave(cartella)
         if forza:
             cache.delete(chiave)
@@ -818,7 +970,8 @@ def prepara(pn: str, prog: str, forza: bool = False) -> bool:
 
 def prepara_recenti(quanti: int = 10, giorni: int = 30) -> int:
     """Giro dei report: accoda i P/N e programmi con report negli ultimi ``giorni`` il cui 3D manca o è più vecchio
-    dell'ultimo report (al massimo ``quanti`` per giro, dal report più recente)."""
+    dell'ultimo report (al massimo ``quanti`` per giro, dal report più recente).
+    Anche quelli calcolati con una lettura precedente (``VERSIONE``)."""
     from datetime import timedelta
 
     from django.db.models import Max
@@ -829,17 +982,146 @@ def prepara_recenti(quanti: int = 10, giorni: int = 30) -> int:
     da = timezone.localdate() - timedelta(days=giorni)
     recenti = (ReportCMM.objects.filter(data__gte=da, errore="").exclude(programma_base="")
                .values("pn", "programma_base").annotate(ultimo=Max("data")).order_by("-ultimo"))
-    fatti = {(m.pn, m.programma): m for m in Modello3D.objects.all().only("pn", "programma", "stato", "finito_il", "richiesto_il")}
+    fatti = {(m.pn, m.programma): m for m in Modello3D.objects.all().only("pn", "programma", "stato", "finito_il", "richiesto_il", "chiave")}
     accodati = 0
     for r in recenti:
         if accodati >= quanti:
             break
         m = fatti.get((r["pn"], r["programma_base"]))
-        if m and (attivo_ora(m) or (m.finito_il and timezone.localtime(m.finito_il).date() >= r["ultimo"])):
+        if m and (attivo_ora(m) or (m.finito_il and (m.chiave.startswith(_PREFISSO) or m.stato == "errore") and timezone.localtime(m.finito_il).date() >= r["ultimo"])):
             continue
         if accoda(r["pn"], r["programma_base"], motivo="giro"):
             accodati += 1
     return accodati
+
+
+def _allineamenti_scartati(elementi, rif: dict, pos: dict) -> set:
+    """Allineamenti con nome di cui non ci si fida: un elemento può cadere per caso su un altro foro o un'altra
+    faccia. Con la definizione nel programma basta che almeno metà degli elementi torni sul modello; senza, devono
+    essere almeno ``MIN_SISTEMA`` e tornare quasi tutti (allora coincide con il sistema del pezzo)."""
+    conta: dict = {}
+    for e in elementi:
+        g = rif.get(e)
+        if g and g.get("sis") and not g.get("na"):
+            c = conta.setdefault(g["sis"], [0, 0, bool(g.get("def"))])
+            c[0] += 1
+            c[1] += e in pos
+    return {s for s, (n, ok, definito) in conta.items()
+            if (n >= MIN_SISTEMA and ok < n / 2 if definito else n < MIN_SISTEMA or ok < 0.9 * n)}
+
+
+# ── schema degli elementi (programma senza CAD) ──────────────────────────────────────────────────────────
+
+def _stesso_foro(a: dict, b: dict) -> bool:
+    """Due geometrie con raggio sullo stesso asse (entro 0,1 mm) e dello stesso raggio (entro 0,5 mm)."""
+    import numpy as np
+
+    if abs(a["r"] - b["r"]) > 0.5:
+        return False
+    na, nb = np.array(a["n"], float), np.array(b["n"], float)
+    if abs(float(na @ nb)) < 0.999:
+        return False
+    w = np.array(b["p"], float) - np.array(a["p"], float)
+    return float(np.linalg.norm(w - float(w @ na) * na)) < 0.1
+
+
+def _elementi_insieme(elementi, rif: dict, car: list[dict]) -> set:
+    """Elementi che stanno di sicuro nello stesso sistema: quelli nel sistema del pezzo e quelli degli allineamenti
+    che, riportati nel pezzo, ritrovano almeno un suo foro (misura 18/12 sui programmi con CAD: 362 su 364 giusti; gli
+    altri allineamenti sbagliano in un caso su tre). Se un solo allineamento copre più caratteristiche si mostra
+    quello da solo: al suo interno le posizioni sono coerenti."""
+    buoni = {e: rif[e] for e in elementi if e in rif and not rif[e].get("na")}
+    gruppi: dict = {}
+    for e, g in buoni.items():
+        gruppi.setdefault(g.get("sis", ""), []).append(e)
+    fori = [g for e, g in buoni.items() if not g.get("sis") and g.get("r") and g.get("n")]
+    insieme = set(gruppi.get("", []))
+    for s, ee in gruppi.items():
+        if s and buoni[ee[0]].get("def") and any(
+                buoni[e].get("r") and buoni[e].get("n") and _stesso_foro(buoni[e], f) for e in ee for f in fori):
+            insieme.update(ee)
+
+    def copre(x):
+        x = set(x)
+        return sum(1 for c in car if x.intersection(c["elem"]))
+    return set(max([insieme, *(ee for s, ee in gruppi.items() if s)], key=copre))
+
+
+def _schema_triangoli(pos: list[dict]):
+    """I segni dello schema come triangoli: anelli per i fori (diametro nominale), quadratini per le facce, piccoli
+    ottaedri per punti e rette. Altezza degli anelli e lato dei quadratini servono solo a vedere."""
+    import numpy as np
+
+    P = np.array([q["p"] for q in pos], float)
+    R = np.array([q.get("r") or 0.0 for q in pos], float)[:, None]
+    diag = float(np.linalg.norm((P + R).max(0) - (P - R).min(0))) or 10.0
+    T = []
+    for q in pos:
+        p = np.array(q["p"], float)
+        n = np.array(q.get("asse") or q["n"], float)
+        u = np.cross(n, [1, 0, 0] if abs(n[0]) < 0.9 else [0, 1, 0])
+        u /= np.linalg.norm(u) or 1
+        v = np.cross(n, u)
+        if q.get("r"):
+            h, k = n * max(diag / 70, min(q["r"] * 0.5, diag / 25)) / 2, 48
+            f = np.arange(k + 1) * 2 * np.pi / k
+            giro = p + q["r"] * (np.cos(f)[:, None] * u + np.sin(f)[:, None] * v)
+            for i in range(k):
+                a, b = giro[i], giro[i + 1]
+                T += [(a - h, b - h, b + h), (a - h, b + h, a + h)]
+        elif q["tipo"] == "piano":
+            m = diag / 36
+            a, b, c, d = p - m * u - m * v, p + m * u - m * v, p + m * u + m * v, p - m * u + m * v
+            T += [(a, b, c), (a, c, d)]
+        else:
+            m = diag / 180
+            for su in (n, -n):
+                for i in range(4):
+                    g = [u, v, -u, -v]
+                    T.append((p + m * g[i], p + m * g[(i + 1) % 4], p + m * su))
+    return np.array(T, np.float32)
+
+
+def _schema(percorso: str) -> tuple[dict, object]:
+    """Programma senza CAD: (dati come ``_calcola`` con ``schema`` = True, triangoli dei segni). Le posizioni sono
+    quelle nominali del programma; non c'è un modello su cui verificarle."""
+    import numpy as np
+
+    L = _righe(percorso, "inspection")
+    car, rif = caratteristiche(L), geometrie_cad(L)
+    elementi = sorted({e for c in car for e in c["elem"]})
+    pos = {}
+    for e in sorted(_elementi_insieme(elementi, rif, car)):
+        g = rif[e]
+        n = np.array(g.get("n") or (0, 0, 1), float)
+        n = n / np.linalg.norm(n) if np.linalg.norm(n) > 1e-9 else np.array([0.0, 0.0, 1.0])
+        q = {"p": [round(float(x), 2) for x in g["p"]], "n": [round(float(x), 4) for x in n], "come": "nominale",
+             "tipo": "foro" if g.get("r") else "piano" if g["tipo"] == "Plane" else "punto"}
+        if g.get("r"):
+            q.update(c=q["p"], asse=q["n"], r=round(float(g["r"]), 3))
+        pos[e] = q
+    if not pos:
+        raise ValueError("Il programma non ha il modello CAD né elementi con una posizione nominale.")
+    out = []
+    for c in car:
+        el = [x for x in c["elem"] if x in pos]
+        el = [x for x in el if not (x.startswith("Cerchio-") and x.endswith("-"))] or el
+        e = (el[-1] if len(c["elem"]) > 1 else el[0]) if el else None
+        con = next((x for x in c["elem"] if x in rif), None)
+        motivo = "" if e else (
+            "Nel programma non ha elementi." if not c["elem"] else
+            "Elemento costruito senza geometria nominale nel programma." if con is None else
+            f"Scritta nell'allineamento «{rif[con]['sis']}»: non è certo dove sta rispetto agli altri elementi." if rif[con].get("sis") else
+            "Scritta in un sistema di coordinate diverso dagli altri elementi.")
+        out.append({"nome": c["nome"], "chiave": chiave_nome(c["nome"]), "elemento": e, "pos": pos.get(e), "motivo": motivo})
+    # lo stesso foro misurato in due allineamenti si disegna una volta sola
+    segni = {(*(round(v, 1) + 0.0 for v in q["p"]), round(q.get("r") or 0, 1), q["tipo"]): q
+             for q in (pos[e] for e in sorted({o["elemento"] for o in out if o["elemento"]} or pos))}
+    T = _schema_triangoli(list(segni.values()))
+    mn, mx = T.reshape(-1, 3).min(0), T.reshape(-1, 3).max(0)
+    return {"programma": os.path.basename(percorso), "schema": True, "triangoli": 0, "caratteristiche": out,
+            "elementi": len(elementi), "posizionati": len(pos),
+            "box": [[round(float(x), 2) for x in mn], [round(float(x), 2) for x in mx]]}, T
 
 
 def _calcola(percorso: str, T=None) -> dict:
@@ -856,6 +1138,8 @@ def _calcola(percorso: str, T=None) -> dict:
     # faccia ci sono davvero lì la posizione è quella. Misure e altri allineamenti no: su pezzi con fori uguali
     # uno spostamento sbagliato fa cadere un foro su un altro foro dello stesso diametro (prova 16/12: 41 su 85).
     pos = {e: r for e in elementi if e in rif and (r := M.verifica(rif[e], zero))}
+    scartati = _allineamenti_scartati(elementi, rif, pos)
+    pos = {e: r for e, r in pos.items() if rif[e].get("sis", "") not in scartati}
     # elementi costruiti (intersezioni, simmetrie, perpendicolari, proiezioni): dagli elementi di partenza
     # verificati sul modello, anche a catena (simmetria di due intersezioni), solo se il calcolo è esatto
     cos = costruzioni(L)
@@ -868,7 +1152,7 @@ def _calcola(percorso: str, T=None) -> dict:
             return verificati[e]
         verificati[e] = None
         if e in rif:
-            verificati[e] = M.verifica(rif[e], zero)
+            verificati[e] = None if rif[e].get("sis", "") in scartati else M.verifica(rif[e], zero)
         elif e in cos and prof < 4:
             tipo, src = cos[e]
             noti = [s for s in src if s in rif or s in cos][:2]     # non i nomi di gruppi, sicurezze, punti di rif.
@@ -894,6 +1178,10 @@ def _calcola(percorso: str, T=None) -> dict:
                         "tutti sul modello, o da loro non si ricava un punto esatto.")
             return "Elemento costruito senza geometria CAD nel programma."
         x = con[0]
+        if rif[x].get("sis", "") in scartati:
+            return (f"Scritta nell'allineamento «{rif[x]['sis']}», che "
+                    + ("non torna sul modello" if rif[x].get("def") else "nel programma non ha una definizione numerica")
+                    + ": la posizione non è certa.")
         if x not in motivi:
             g, testo = rif[x], "La geometria del programma non si trova sul modello in quel punto (altro allineamento o modello diverso)."
             if g.get("r") and g.get("n"):

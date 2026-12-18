@@ -380,6 +380,41 @@ def programma_giro6(cartella: str) -> str:
     return cartella
 
 
+# Giro 8: geometrie scritte in un allineamento con nome. «All-B» ha l'origine in (10, 10, 0) ed è ruotato di 90°
+# attorno a Z; la definizione nominale sta in una caratteristica di posizione (punto del pezzo = Rᵀ·p + v).
+def _geo(nome, tipo, p, n=(0, 0, 1), r=None, sis=""):
+    righe = [f"#('{nome}' ' ->'", "#(", f"#OMGeo{tipo}", "#location:", "#(", "#OMGeoLocation"]
+    righe += [f"#referenceSystem: '{sis}'"] if sis else []
+    righe += ["#vector:", *(f"#{a}: {float(v)}" for a, v in zip("xyz", p)), "#normVector:",
+              *(f"#{a}: {float(v)}" for a, v in zip("xyz", n))]
+    return "\n".join(righe + ([f"#radius: {float(r)}d)"] if r else [])) + "\n"
+
+
+def _car(nome, *elementi):
+    return f"#('{nome}' ' ->'\n#(\n#OMCFabsolute\n" + "".join(f"#OMCfElement\n#identifier: '{e}'\n" for e in elementi)
+
+
+def _mis(elemento, geo):
+    return f"#OMMGeometry\n#identifier: '{elemento}'\n#referencedGeometry: '{geo}'\n"
+
+
+def _definizione(nome, v=(10, 10, 0), chiave="tempNominalReferenceSystem"):
+    return (f"#(\n#{chiave} 'x'\n#(\n#OMWPSystem\n#identifier: '{nome}'\n#matrix:\n#(\n#RotaryMatrix\n#rows:\n#(\n#Array\n#(\n"
+            "#Array 0.0 1.0 0.0)\n#(\n#Array -1.0 0.0 0.0)\n#(\n#Array 0.0 0.0 1.0)))\n#vector:\n#(\n#Vector\n"
+            + "".join(f"#{a}: {float(x)}\n" for a, x in zip("xyz", v)))
+
+
+def programma_giro8(cartella: str, geo: str, car: str, mis: str, cad: bool = True) -> str:
+    programma(cartella)
+    testo = (INSPECTION.replace("#controlFeatures:\n", geo + "#controlFeatures:\n" + car)
+             .replace("#measurement:\n", "#measurement:\n" + mis))
+    with open(os.path.join(cartella, "inspection"), "w", encoding="latin-1") as f:
+        f.write(testo)
+    if not cad:
+        os.remove(os.path.join(cartella, "model.fct"))
+    return cartella
+
+
 class LetturaTests(SimpleTestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp()
@@ -400,6 +435,7 @@ class LetturaTests(SimpleTestCase):
         self.assertEqual(per["012,00 Planarità"]["pos"]["p"][2], 10.0)
         foro = per["015,00 ## Dia"]["pos"]
         self.assertEqual((foro["r"], foro["c"][:2]), (2.0, [10.0, 10.0]))
+        self.assertEqual([round(foro["c"][2] + t, 1) for t in foro["e"]], [0.0, 10.0])      # i due imbocchi
         # piano in un altro sistema di allineamento (z = 386,5): sul modello non c'è, quindi niente posizione
         self.assertIsNone(per["020,00 Altro allineamento"]["pos"])
         # piano di mezzo: nessuna faccia a z=5, ma due facce parallele a 5 mm dai due lati
@@ -451,6 +487,75 @@ class LetturaTests(SimpleTestCase):
         self.assertIn("non si trova sul modello", per["020,00 Altro allineamento"]["motivo"])
         self.assertEqual(per["012,00 Planarità"]["motivo"], "")
 
+    def test_allineamento_con_nome_riportato_nel_pezzo(self):
+        # il piano a x = 5, y = 5 del pezzo è scritto in «All-B» come (-5, 5): senza trasformazione sarebbe un altro
+        # punto, che cade comunque sulla faccia superiore
+        p = programma_giro8(os.path.join(self.dir, "70_PN-GIRO8_REV0"),
+                            _geo("ForoB", "Cylinder", (0, 0, 5), r=2, sis="All-B") + _geo("PuntoB", "Point", (-5, 5, 10), sis="All-B"),
+                            _car("060,00 Foro", "Foro-All") + _car("061,00 Punto", "Punto-All") + _definizione("All-B")
+                            + _definizione("All-B", (99, 99, 99), "tempReferenceSystem"),       # misurato: non si usa
+                            _mis("Foro-All", "ForoB") + _mis("Punto-All", "PuntoB"))
+        per = {c["nome"]: c for c in c3._calcola(p)["caratteristiche"]}
+        self.assertEqual(per["060,00 Foro"]["pos"]["c"][:2], [10.0, 10.0])
+        self.assertEqual(per["061,00 Punto"]["pos"]["p"], [5.0, 5.0, 10.0])
+
+    def test_allineamento_non_certo_non_si_mostra(self):
+        # senza definizione (o con due diverse) un elemento che cade per caso sulla faccia non si mostra
+        geo = _geo("PuntoC", "Point", (5, 5, 10), sis="All-C")
+        car, mis = _car("062,00 Punto", "Punto-C"), _mis("Punto-C", "PuntoC")
+        for i, extra in enumerate(("", _definizione("All-C") + _definizione("All-C", (1, 2, 3)))):
+            p = programma_giro8(os.path.join(self.dir, f"70_PN-GIRO8C_REV{i}"), geo, car + extra, mis)
+            c = {c["nome"]: c for c in c3._calcola(p)["caratteristiche"]}["062,00 Punto"]
+            self.assertIsNone(c["pos"])
+            self.assertIn("«All-C»", c["motivo"])
+        # definito, ma due elementi su tre non tornano: nemmeno il terzo è credibile
+        geo = "".join(_geo(f"P{i}", "Point", (-5, 5, z), sis="All-B") for i, z in enumerate((10, 40, 50)))
+        p = programma_giro8(os.path.join(self.dir, "70_PN-GIRO8D_REV0"), geo,
+                            "".join(_car(f"07{i},00 Punto", f"E{i}") for i in range(3)) + _definizione("All-B"),
+                            "".join(_mis(f"E{i}", f"P{i}") for i in range(3)))
+        c = {c["nome"]: c for c in c3._calcola(p)["caratteristiche"]}["070,00 Punto"]
+        self.assertIsNone(c["pos"])
+        self.assertIn("non torna sul modello", c["motivo"])
+
+    def test_schema_senza_cad(self):
+        geo = (_geo("ForoB", "Cylinder", (0, 0, 5), r=2, sis="All-B") + _geo("PuntoB", "Point", (-5, 5, 10), sis="All-B")
+               + _geo("ForoX", "Cylinder", (0, 0, 5), r=7, sis="All-X"))
+        car = (_car("060,00 Foro", "Foro-All") + _car("061,00 Punto", "Punto-All") + _car("063,00 Altrove", "Foro-X")
+               + _definizione("All-B") + _definizione("All-X", (500, 0, 0)))
+        mis = _mis("Foro-All", "ForoB") + _mis("Punto-All", "PuntoB") + _mis("Foro-X", "ForoX")
+        p = programma_giro8(os.path.join(self.dir, "70_PN-SCHEMA_REV0"), geo, car, mis, cad=False)
+        self.assertFalse(c3.ha_modello(p))
+        self.assertTrue(c3.piccolo(p))
+        d, T = c3._schema(p)
+        per = {c["nome"]: c for c in d["caratteristiche"]}
+        self.assertEqual((d["schema"], d["triangoli"]), (True, 0))
+        self.assertEqual((per["015,00 ## Dia"]["pos"]["come"], per["015,00 ## Dia"]["pos"]["r"]), ("nominale", 2.0))
+        # «All-B» ritrova il foro del pezzo: i suoi elementi ci stanno; «All-X» no, e si dice perché
+        self.assertEqual(per["061,00 Punto"]["pos"]["p"], [5.0, 5.0, 10.0])
+        self.assertIsNone(per["063,00 Altrove"]["pos"])
+        self.assertIn("«All-X»", per["063,00 Altrove"]["motivo"])
+        self.assertEqual(T.shape[1:], (3, 3))
+        self.assertGreater(len(c3.spigoli(T)), 0)
+
+    def test_spigoli(self):
+        q = lambda *v: [[float(x) for x in p] for p in v]
+        import numpy as np
+
+        piatto = np.array([q((0, 0, 0), (1, 0, 0), (1, 1, 0)), q((0, 0, 0), (1, 1, 0), (0, 1, 0))], np.float32)
+        self.assertEqual(len(c3.spigoli(piatto)), 4)                # i 4 bordi, non la diagonale
+        piega = np.concatenate([piatto, np.array([q((0, 0, 0), (1, 0, 0), (1, 0, 1))], np.float32)])
+        self.assertEqual(len(c3.spigoli(piega)), 6)                 # 3 bordi + la piega a 90° + 2 bordi
+        self.assertEqual(len(c3.spigoli(piega, massimo=2)), 2)
+
+    def test_due_fori_in_fila_restano_due(self):
+        import numpy as np
+
+        T = np.array(_triangoli()[4:], np.float32)
+        M = c3._Modello(np.concatenate([T, T + np.array([0, 0, 25], np.float32)]))      # pareti z 0-10 e 25-35
+        self.assertEqual([round(x, 1) for x in M.tratto((10, 10, 5), (0, 0, 1), 2)], [-5.0, 5.0])
+        self.assertEqual([round(x, 1) for x in M.tratto((10, 10, 30), (0, 0, 1), 2)], [-5.0, 5.0])
+        self.assertIsNone(M.tratto((10, 10, 5), (0, 0, 1), 5))
+
     def test_piu_colori_prima_dei_triangoli(self):
         p = programma(os.path.join(self.dir, "70_PN-BETA_REV0"), colori=3)
         self.assertEqual(c3.triangoli(p).shape, (4 + 48, 3, 3))
@@ -494,19 +599,20 @@ class VisteTests(ProduzioneBase):
         self.assertEqual(j["lavoro"]["stato"], "pronto")                 # piccolo: preparato subito, e registrato
         m = Modello3D.objects.get(pn="PN-ALFA", programma="70_PN-ALFA")
         self.assertEqual((m.stato, m.triangoli, m.posizionate, m.motivo), ("pronto", 52, 6, ""))
-        # senza gzip: «M3D2», 52 triangoli, coordinate uint16 entro 0,01 mm
+        # senza gzip: «M3D3», 52 triangoli e gli spigoli, coordinate uint16 entro 0,01 mm
         r = self.get("api_modello3d_mesh", q={"v": j["versione"]})
         corpo = b"".join(r.streaming_content) if r.streaming else r.content
-        self.assertEqual((r.status_code, corpo[:4], struct.unpack_from("<I", corpo, 4)[0], len(corpo)), (200, b"M3D2", 52, 32 + 52 * 18))
+        self.assertEqual((r.status_code, corpo[:4], struct.unpack_from("<I", corpo, 4)[0], len(corpo)), (200, b"M3D3", 52, 36 + 52 * 18 + struct.unpack_from("<I", corpo, 32)[0] * 12))
+        self.assertGreater(struct.unpack_from("<I", corpo, 32)[0], 0)
         mn, passo = struct.unpack_from("<3f", corpo, 8), struct.unpack_from("<3f", corpo, 20)
-        q = struct.unpack_from("<9H", corpo, 32)
+        q = struct.unpack_from("<9H", corpo, 36)
         vero = c3.triangoli(self.p)[0].reshape(-1)
         for i in range(9):
             self.assertAlmostEqual(mn[i % 3] + q[i] * passo[i % 3], float(vero[i]), delta=0.01)
         # con gzip: lo stesso file compresso, ETag = versione, poi 304
         r = self.get("api_modello3d_mesh", HTTP_ACCEPT_ENCODING="gzip, deflate")
         self.assertEqual((r["Content-Encoding"], r["ETag"]), ("gzip", f'"{j["versione"]}"'))
-        self.assertEqual(gzip.decompress(b"".join(r.streaming_content))[:4], b"M3D2")
+        self.assertEqual(gzip.decompress(b"".join(r.streaming_content))[:4], b"M3D3")
         self.assertEqual(self.get("api_modello3d_mesh", HTTP_IF_NONE_MATCH=r["ETag"]).status_code, 304)
 
     def test_modello_grande_in_background(self):
@@ -558,10 +664,36 @@ class VisteTests(ProduzioneBase):
             self.assertEqual(c3.prepara_recenti(10), 0)              # già in coda
             self.assertEqual(coda.call_count, 2)
         c3.prepara("PN-ALFA", "70_PN-ALFA")
-        Modello3D.objects.filter(programma="80_PN-ALFA").update(stato="pronto", finito_il=timezone.now())
+        Modello3D.objects.filter(programma="80_PN-ALFA").update(stato="pronto", finito_il=timezone.now(), chiave=c3._PREFISSO)
         with mock.patch("django_q.tasks.async_task") as coda:
             self.assertEqual(c3.prepara_recenti(10), 0)              # pronti dopo l'ultimo report
         self.assertEqual(self.client.get(reverse("produzione:quote_cruscotto")).status_code, 200)
+        Modello3D.objects.filter(programma="80_PN-ALFA").update(chiave="produzione_calypso3d:6:x")
+        with mock.patch("django_q.tasks.async_task") as coda:
+            self.assertEqual(c3.prepara_recenti(10), 1)              # letto con le regole di prima: si rifà
+
+    def test_schema_dalla_scheda(self):
+        os.remove(os.path.join(self.p, "model.fct"))
+        j = self.get().json()
+        self.assertEqual((j["ok"], j["schema"], j["lavoro"]["stato"]), (True, True, "pronto"))
+        r = self.get("api_modello3d_mesh", q={"v": j["versione"]})
+        self.assertEqual((b"".join(r.streaming_content) if r.streaming else r.content)[:4], b"M3D3")
+        self.assertContains(self.client.get(reverse("produzione:quote_cruscotto")), "schema, senza CAD")
+
+    def test_cartella_con_o_senza_cad(self):
+        from .models import CartellaReportCMM, ReportCMM
+
+        self.cartella.stop()
+        base = os.path.join(self.dir, "PN-GAMMA")
+        cart = CartellaReportCMM.objects.create(pn="PN-GAMMA", percorso=base)
+        ReportCMM.objects.create(cartella=cart, pn="PN-GAMMA", percorso="C:/finto/g.pdf", file="g.pdf", programma="70_G_REV0", programma_base="70_G")
+        senza = programma(os.path.join(base, "nuovo", "70_G_REV0"))
+        os.remove(os.path.join(senza, "model.fct"))
+        with mock.patch("produzione.report_cmm_indice.cartella_del_pn", return_value=base):
+            self.assertEqual(c3._cerca_cartella("PN-GAMMA", "70_G"), senza)
+            con = programma(os.path.join(base, "cad", "70_G_REV0"))
+            self.assertEqual(c3._cerca_cartella("PN-GAMMA", "70_G"), con)        # con il modello vince
+        self.cartella.start()
 
     def test_ricalcola_solo_chi_gestisce_le_quote(self):
         from tasks.tests_utils import _create_user_with_legacy
