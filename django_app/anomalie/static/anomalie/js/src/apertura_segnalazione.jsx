@@ -879,6 +879,7 @@
     const [scelte, setScelte] = useState({});  // "idReport:indice" -> bool
     const [stato, setStato] = useState('');
     const [soloFuori, setSoloFuori] = useState(true);
+    const [cerca, setCerca] = useState('');    // quota o descrizione, anche più parole; cerca fra tutte le righe
     const [over, setOver] = useState(false);
     const fileRef = useRef(null);
     useEffect(() => {
@@ -960,6 +961,8 @@
     const imposta = (rep, righe, valore) => setScelte(prev => ({ ...prev, ...Object.fromEntries(righe.map(x => [`${rep.id}:${x.indice}`, valore])) }));
     const nFuori = report.reduce((n, rep) => n + rep.righe.filter(x => x.fuori).length, 0);
     const nTutte = report.reduce((n, rep) => n + rep.righe.length, 0);
+    const parole = cerca.toLowerCase().split(/\s+/).filter(Boolean);
+    const trovata = x => { const t = `${x.caratteristica || ''} ${x.sezione || ''}`.toLowerCase(); return parole.every(p => t.includes(p)); };
     const opNum = soloCifre(opId);
     const pnOp = soloCodice(opPn);
     return (
@@ -998,6 +1001,10 @@
               </div>
             )}
             {nTutte > 0 && (
+              <input type="search" className="cmm-side__cerca" value={cerca} placeholder="Cerca quota o descrizione" aria-label="Cerca quota o descrizione"
+                onChange={e => setCerca(e.target.value)} />
+            )}
+            {nTutte > 0 && !parole.length && (
               <div className="cmm-side__filtro" role="group" aria-label="Righe da mostrare">
                 <button type="button" className={soloFuori ? 'is-on' : ''} onClick={() => setSoloFuori(true)}>Solo fuori tolleranza ({nFuori})</button>
                 <button type="button" className={!soloFuori ? 'is-on' : ''} onClick={() => setSoloFuori(false)}>Tutte le righe ({nTutte})</button>
@@ -1005,7 +1012,7 @@
             )}
             {report.map(rep => {
               const t = rep.intestazione;
-              const righe = rep.righe.filter(x => !soloFuori || x.fuori || scelte[`${rep.id}:${x.indice}`]);
+              const righe = rep.righe.filter(x => parole.length ? trovata(x) : (!soloFuori || x.fuori || scelte[`${rep.id}:${x.indice}`]));
               const altroOp = opNum && t.odl && soloCifre(t.odl) !== opNum;
               const altroPn = pnOp && t.part_number && soloCodice(t.part_number) !== pnOp;
               let sezione = null;
@@ -1019,7 +1026,7 @@
                   {altroOp && <div className="sn-warn">⚠ Il report è dell’ordine {t.odl}, non di {opId}: controlla di aver scelto il file giusto.</div>}
                   {altroPn && <div className="sn-warn">⚠ Il report è del P/N {t.part_number}, non di {opPn}: controlla di aver scelto il file giusto.</div>}
                   {rep.metodo === 'ocr' && <div className="sn-warn">⚠ PDF scansionato: righe lette dall’immagine, controlla i valori.</div>}
-                  {!righe.length && <div className="field-hint">Nessuna riga fuori tolleranza su {rep.righe.length} lette.</div>}
+                  {!righe.length && <div className="field-hint">{parole.length ? 'Nessuna quota trovata' : 'Nessuna riga fuori tolleranza'} su {rep.righe.length} lette.</div>}
                   {righe.length > 0 && (
                     <table className="cmm-tab">
                       <thead><tr>
@@ -1043,8 +1050,8 @@
                                 <td>{(CARATT_BY[x.car] || {}).nome || x.tipo_zeiss || '—'}</td>
                                 <td className="num">{fmtNum(x.misurato)}</td>
                                 <td className="num">{fmtNum(x.nominale)}</td>
-                                <td className="num">+{fmtNum(x.tol_sup)} / {inf > 0 ? "+" : ""}{fmtNum(inf)}</td>
-                                <td>{x.fuori ? <span className="mis-esito is-ko">Fuori {di > 0 ? '+' : '−'}{fmtNum(Math.abs(di))}</span> : <span className="mis-esito is-ok">Dentro</span>}
+                                <td className="num">{x.senza_tolleranza ? 'senza toll.' : <>+{fmtNum(x.tol_sup)} / {inf > 0 ? "+" : ""}{fmtNum(inf)}</>}</td>
+                                <td>{x.fuori ? <span className="mis-esito is-ko">Fuori {di > 0 ? '+' : '−'}{fmtNum(Math.abs(di))}</span> : x.senza_tolleranza ? '—' : <span className="mis-esito is-ok">Dentro</span>}
                                   {x.da_verificare && <span className="pill-verifica" title="I valori letti non tornano fra loro: controllali sul report">da verificare</span>}</td>
                               </tr>
                             </React.Fragment>

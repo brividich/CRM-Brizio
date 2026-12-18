@@ -1436,10 +1436,14 @@ var ReportPdfPannello = function ReportPdfPannello(_ref21) {
     _useState32 = _slicedToArray(_useState31, 2),
     soloFuori = _useState32[0],
     setSoloFuori = _useState32[1];
-  var _useState33 = useState(false),
+  var _useState33 = useState(''),
     _useState34 = _slicedToArray(_useState33, 2),
-    over = _useState34[0],
-    setOver = _useState34[1];
+    cerca = _useState34[0],
+    setCerca = _useState34[1]; // quota o descrizione, anche più parole; cerca fra tutte le righe
+  var _useState35 = useState(false),
+    _useState36 = _slicedToArray(_useState35, 2),
+    over = _useState36[0],
+    setOver = _useState36[1];
   var fileRef = useRef(null);
   useEffect(function () {
     var onKey = function onKey(e) {
@@ -1578,10 +1582,10 @@ var ReportPdfPannello = function ReportPdfPannello(_ref21) {
     };
   }();
   // Report dell'OP già letti dalla cartella Collaudo (Ordini di produzione): si scelgono senza caricare il file.
-  var _useState35 = useState([]),
-    _useState36 = _slicedToArray(_useState35, 2),
-    archivio = _useState36[0],
-    setArchivio = _useState36[1];
+  var _useState37 = useState([]),
+    _useState38 = _slicedToArray(_useState37, 2),
+    archivio = _useState38[0],
+    setArchivio = _useState38[1];
   useEffect(function () {
     if (!opId) return;
     getJson("".concat(API.report_cmm_archivio, "?op_id=").concat(encodeURIComponent(opId)), 'Report della cartella').then(function (j) {
@@ -1700,6 +1704,13 @@ var ReportPdfPannello = function ReportPdfPannello(_ref21) {
   var nTutte = report.reduce(function (n, rep) {
     return n + rep.righe.length;
   }, 0);
+  var parole = cerca.toLowerCase().split(/\s+/).filter(Boolean);
+  var trovata = function trovata(x) {
+    var t = "".concat(x.caratteristica || '', " ").concat(x.sezione || '').toLowerCase();
+    return parole.every(function (p) {
+      return t.includes(p);
+    });
+  };
   var opNum = soloCifre(opId);
   var pnOp = soloCodice(opPn);
   return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
@@ -1775,7 +1786,16 @@ var ReportPdfPannello = function ReportPdfPannello(_ref21) {
       },
       title: a.programma || a.file
     }, /*#__PURE__*/React.createElement("strong", null, a.seriale), " ", a.data, a.fuori ? /*#__PURE__*/React.createElement("em", null, " \xB7 ", a.fuori, " fuori") : ' · ok');
-  }))), nTutte > 0 && /*#__PURE__*/React.createElement("div", {
+  }))), nTutte > 0 && /*#__PURE__*/React.createElement("input", {
+    type: "search",
+    className: "cmm-side__cerca",
+    value: cerca,
+    placeholder: "Cerca quota o descrizione",
+    "aria-label": "Cerca quota o descrizione",
+    onChange: function onChange(e) {
+      return setCerca(e.target.value);
+    }
+  }), nTutte > 0 && !parole.length && /*#__PURE__*/React.createElement("div", {
     className: "cmm-side__filtro",
     role: "group",
     "aria-label": "Righe da mostrare"
@@ -1794,7 +1814,7 @@ var ReportPdfPannello = function ReportPdfPannello(_ref21) {
   }, "Tutte le righe (", nTutte, ")")), report.map(function (rep) {
     var t = rep.intestazione;
     var righe = rep.righe.filter(function (x) {
-      return !soloFuori || x.fuori || scelte["".concat(rep.id, ":").concat(x.indice)];
+      return parole.length ? trovata(x) : !soloFuori || x.fuori || scelte["".concat(rep.id, ":").concat(x.indice)];
     });
     var altroOp = opNum && t.odl && soloCifre(t.odl) !== opNum;
     var altroPn = pnOp && t.part_number && soloCodice(t.part_number) !== pnOp;
@@ -1824,7 +1844,7 @@ var ReportPdfPannello = function ReportPdfPannello(_ref21) {
       className: "sn-warn"
     }, "\u26A0 PDF scansionato: righe lette dall\u2019immagine, controlla i valori."), !righe.length && /*#__PURE__*/React.createElement("div", {
       className: "field-hint"
-    }, "Nessuna riga fuori tolleranza su ", rep.righe.length, " lette."), righe.length > 0 && /*#__PURE__*/React.createElement("table", {
+    }, parole.length ? 'Nessuna quota trovata' : 'Nessuna riga fuori tolleranza', " su ", rep.righe.length, " lette."), righe.length > 0 && /*#__PURE__*/React.createElement("table", {
       className: "cmm-tab"
     }, /*#__PURE__*/React.createElement("thead", null, /*#__PURE__*/React.createElement("tr", null, /*#__PURE__*/React.createElement("th", null, /*#__PURE__*/React.createElement("input", {
       type: "checkbox",
@@ -1868,9 +1888,9 @@ var ReportPdfPannello = function ReportPdfPannello(_ref21) {
         className: "num"
       }, fmtNum(x.nominale)), /*#__PURE__*/React.createElement("td", {
         className: "num"
-      }, "+", fmtNum(x.tol_sup), " / ", inf > 0 ? "+" : "", fmtNum(inf)), /*#__PURE__*/React.createElement("td", null, x.fuori ? /*#__PURE__*/React.createElement("span", {
+      }, x.senza_tolleranza ? 'senza toll.' : /*#__PURE__*/React.createElement(React.Fragment, null, "+", fmtNum(x.tol_sup), " / ", inf > 0 ? "+" : "", fmtNum(inf))), /*#__PURE__*/React.createElement("td", null, x.fuori ? /*#__PURE__*/React.createElement("span", {
         className: "mis-esito is-ko"
-      }, "Fuori ", di > 0 ? '+' : '−', fmtNum(Math.abs(di))) : /*#__PURE__*/React.createElement("span", {
+      }, "Fuori ", di > 0 ? '+' : '−', fmtNum(Math.abs(di))) : x.senza_tolleranza ? '—' : /*#__PURE__*/React.createElement("span", {
         className: "mis-esito is-ok"
       }, "Dentro"), x.da_verificare && /*#__PURE__*/React.createElement("span", {
         className: "pill-verifica",
@@ -1948,22 +1968,22 @@ var righeElenco = function righeElenco(testo) {
 var ElencoPannello = function ElencoPannello(_ref28) {
   var onInserisci = _ref28.onInserisci,
     onChiudi = _ref28.onChiudi;
-  var _useState37 = useState(''),
-    _useState38 = _slicedToArray(_useState37, 2),
-    testo = _useState38[0],
-    setTesto = _useState38[1];
-  var _useState39 = useState({}),
+  var _useState39 = useState(''),
     _useState40 = _slicedToArray(_useState39, 2),
-    tolte = _useState40[0],
-    setTolte = _useState40[1]; // indice -> true se tolta la spunta
-  var _useState41 = useState(''),
+    testo = _useState40[0],
+    setTesto = _useState40[1];
+  var _useState41 = useState({}),
     _useState42 = _slicedToArray(_useState41, 2),
-    stato = _useState42[0],
-    setStato = _useState42[1];
-  var _useState43 = useState(false),
+    tolte = _useState42[0],
+    setTolte = _useState42[1]; // indice -> true se tolta la spunta
+  var _useState43 = useState(''),
     _useState44 = _slicedToArray(_useState43, 2),
-    over = _useState44[0],
-    setOver = _useState44[1];
+    stato = _useState44[0],
+    setStato = _useState44[1];
+  var _useState45 = useState(false),
+    _useState46 = _slicedToArray(_useState45, 2),
+    over = _useState46[0],
+    setOver = _useState46[1];
   var fileRef = useRef(null);
   var righe = righeElenco(testo);
   var scelte = righe.filter(function (_, i) {
@@ -2106,25 +2126,25 @@ var CopiaDifettiPannello = function CopiaDifettiPannello(_ref30) {
     tokensBlocco = _ref30.tokensBlocco,
     onCopia = _ref30.onCopia,
     onChiudi = _ref30.onChiudi;
-  var _useState45 = useState(fonti.length ? fonti[0].sn : ''),
-    _useState46 = _slicedToArray(_useState45, 2),
-    da = _useState46[0],
-    setDa = _useState46[1];
+  var _useState47 = useState(fonti.length ? fonti[0].sn : ''),
+    _useState48 = _slicedToArray(_useState47, 2),
+    da = _useState48[0],
+    setDa = _useState48[1];
   var fonte = fonti.find(function (f) {
     return f.sn === da;
   }) || null;
-  var _useState47 = useState({}),
-    _useState48 = _slicedToArray(_useState47, 2),
-    tolte = _useState48[0],
-    setTolte = _useState48[1];
-  var _useState49 = useState(function () {
+  var _useState49 = useState({}),
+    _useState50 = _slicedToArray(_useState49, 2),
+    tolte = _useState50[0],
+    setTolte = _useState50[1];
+  var _useState51 = useState(function () {
       return tokensBlocco.filter(function (t) {
         return !fonti.length || t.toLowerCase() !== fonti[0].sn.toLowerCase();
       }).join(', ');
     }),
-    _useState50 = _slicedToArray(_useState49, 2),
-    verso = _useState50[0],
-    setVerso = _useState50[1];
+    _useState52 = _slicedToArray(_useState51, 2),
+    verso = _useState52[0],
+    setVerso = _useState52[1];
   var destinazioni = tokensOf(splitSerialText(verso)).filter(function (t) {
     return !da || t.toLowerCase() !== da.toLowerCase();
   });
@@ -2861,10 +2881,10 @@ var SerialInput = function SerialInput(_ref46) {
     onChange = _ref46.onChange,
     disabled = _ref46.disabled,
     inputRef = _ref46.inputRef;
-  var _useState51 = useState(''),
-    _useState52 = _slicedToArray(_useState51, 2),
-    text = _useState52[0],
-    setText = _useState52[1];
+  var _useState53 = useState(''),
+    _useState54 = _slicedToArray(_useState53, 2),
+    text = _useState54[0],
+    setText = _useState54[1];
   var add = function add(parts) {
     if (!parts.length) return;
     var next = _toConsumableArray(voci);
@@ -2944,18 +2964,18 @@ var CambiaOpPanel = function CambiaOpPanel(_ref47) {
     err = _ref47.err,
     onScegli = _ref47.onScegli,
     onCancel = _ref47.onCancel;
-  var _useState53 = useState(ORDINI_CACHE || []),
-    _useState54 = _slicedToArray(_useState53, 2),
-    ordini = _useState54[0],
-    setOrdini = _useState54[1];
-  var _useState55 = useState(''),
+  var _useState55 = useState(ORDINI_CACHE || []),
     _useState56 = _slicedToArray(_useState55, 2),
-    q = _useState56[0],
-    setQ = _useState56[1];
-  var _useState57 = useState(null),
+    ordini = _useState56[0],
+    setOrdini = _useState56[1];
+  var _useState57 = useState(''),
     _useState58 = _slicedToArray(_useState57, 2),
-    sel = _useState58[0],
-    setSel = _useState58[1];
+    q = _useState58[0],
+    setQ = _useState58[1];
+  var _useState59 = useState(null),
+    _useState60 = _slicedToArray(_useState59, 2),
+    sel = _useState60[0],
+    setSel = _useState60[1];
   useEffect(function () {
     if (ORDINI_CACHE) return;
     getJson(API.db_ordini, 'Elenco OP').then(function (d) {
@@ -3025,30 +3045,30 @@ var TagliaPanel = function TagliaPanel(_ref48) {
     opCorrente = _ref48.opCorrente,
     onDone = _ref48.onDone,
     onCancel = _ref48.onCancel;
-  var _useState59 = useState(opCorrente || ''),
-    _useState60 = _slicedToArray(_useState59, 2),
-    opId = _useState60[0],
-    setOpId = _useState60[1];
-  var _useState61 = useState(''),
+  var _useState61 = useState(opCorrente || ''),
     _useState62 = _slicedToArray(_useState61, 2),
-    sn = _useState62[0],
-    setSn = _useState62[1];
-  var _useState63 = useState(ORDINI_CACHE || []),
+    opId = _useState62[0],
+    setOpId = _useState62[1];
+  var _useState63 = useState(''),
     _useState64 = _slicedToArray(_useState63, 2),
-    ordini = _useState64[0],
-    setOrdini = _useState64[1];
-  var _useState65 = useState([]),
+    sn = _useState64[0],
+    setSn = _useState64[1];
+  var _useState65 = useState(ORDINI_CACHE || []),
     _useState66 = _slicedToArray(_useState65, 2),
-    seriali = _useState66[0],
-    setSeriali = _useState66[1];
-  var _useState67 = useState(false),
+    ordini = _useState66[0],
+    setOrdini = _useState66[1];
+  var _useState67 = useState([]),
     _useState68 = _slicedToArray(_useState67, 2),
-    busy = _useState68[0],
-    setBusy = _useState68[1];
-  var _useState69 = useState(''),
+    seriali = _useState68[0],
+    setSeriali = _useState68[1];
+  var _useState69 = useState(false),
     _useState70 = _slicedToArray(_useState69, 2),
-    err = _useState70[0],
-    setErr = _useState70[1];
+    busy = _useState70[0],
+    setBusy = _useState70[1];
+  var _useState71 = useState(''),
+    _useState72 = _slicedToArray(_useState71, 2),
+    err = _useState72[0],
+    setErr = _useState72[1];
   useEffect(function () {
     if (ORDINI_CACHE) return;
     getJson(API.db_ordini, 'Elenco OP').then(function (d) {
@@ -3193,10 +3213,10 @@ var AttachmentZone = function AttachmentZone(_ref50) {
     onAdd = _ref50.onAdd,
     onRemove = _ref50.onRemove,
     disabled = _ref50.disabled;
-  var _useState71 = useState(false),
-    _useState72 = _slicedToArray(_useState71, 2),
-    over = _useState72[0],
-    setOver = _useState72[1];
+  var _useState73 = useState(false),
+    _useState74 = _slicedToArray(_useState73, 2),
+    over = _useState74[0],
+    setOver = _useState74[1];
   var inputRef = useRef(null);
   var previews = React.useMemo(function () {
     return files.map(function (f) {
@@ -3306,16 +3326,16 @@ var Sezione = function Sezione(_ref51) {
     className = _ref51.className,
     children = _ref51.children;
   var chiave = "segnalazione.sez.".concat(id);
-  var _useState73 = useState(function () {
+  var _useState75 = useState(function () {
       try {
         return window.localStorage.getItem(chiave) !== '0';
       } catch (_) {
         return true;
       }
     }),
-    _useState74 = _slicedToArray(_useState73, 2),
-    aperta = _useState74[0],
-    setAperta = _useState74[1];
+    _useState76 = _slicedToArray(_useState75, 2),
+    aperta = _useState76[0],
+    setAperta = _useState76[1];
   var cambia = function cambia() {
     try {
       window.localStorage.setItem(chiave, aperta ? '0' : '1');
@@ -3373,14 +3393,14 @@ var BloccoCongelato = function BloccoCongelato(_ref53) {
     index = _ref53.index,
     onEdit = _ref53.onEdit,
     canEdit = _ref53.canEdit;
-  var _useState75 = useState(false),
-    _useState76 = _slicedToArray(_useState75, 2),
-    open = _useState76[0],
-    setOpen = _useState76[1];
   var _useState77 = useState(false),
     _useState78 = _slicedToArray(_useState77, 2),
-    chiuso = _useState78[0],
-    setChiuso = _useState78[1];
+    open = _useState78[0],
+    setOpen = _useState78[1];
+  var _useState79 = useState(false),
+    _useState80 = _slicedToArray(_useState79, 2),
+    chiuso = _useState80[0],
+    setChiuso = _useState80[1];
   return /*#__PURE__*/React.createElement("div", {
     className: "blk is-frozen"
   }, /*#__PURE__*/React.createElement("div", {
@@ -3498,30 +3518,30 @@ var DestinatariMail = function DestinatariMail(_ref54) {
     onChange = _ref54.onChange,
     disabled = _ref54.disabled,
     compact = _ref54.compact;
-  var _useState79 = useState(false),
-    _useState80 = _slicedToArray(_useState79, 2),
-    aperto = _useState80[0],
-    setAperto = _useState80[1]; // false | 'persona' | 'capo'
-  var _useState81 = useState(null),
+  var _useState81 = useState(false),
     _useState82 = _slicedToArray(_useState81, 2),
-    capi = _useState82[0],
-    setCapi = _useState82[1];
-  var _useState83 = useState(''),
+    aperto = _useState82[0],
+    setAperto = _useState82[1]; // false | 'persona' | 'capo'
+  var _useState83 = useState(null),
     _useState84 = _slicedToArray(_useState83, 2),
-    q = _useState84[0],
-    setQ = _useState84[1];
-  var _useState85 = useState([]),
+    capi = _useState84[0],
+    setCapi = _useState84[1];
+  var _useState85 = useState(''),
     _useState86 = _slicedToArray(_useState85, 2),
-    sug = _useState86[0],
-    setSug = _useState86[1];
-  var _useState87 = useState(0),
+    q = _useState86[0],
+    setQ = _useState86[1];
+  var _useState87 = useState([]),
     _useState88 = _slicedToArray(_useState87, 2),
-    hi = _useState88[0],
-    setHi = _useState88[1];
-  var _useState89 = useState(''),
+    sug = _useState88[0],
+    setSug = _useState88[1];
+  var _useState89 = useState(0),
     _useState90 = _slicedToArray(_useState89, 2),
-    msg = _useState90[0],
-    setMsg = _useState90[1];
+    hi = _useState90[0],
+    setHi = _useState90[1];
+  var _useState91 = useState(''),
+    _useState92 = _slicedToArray(_useState91, 2),
+    msg = _useState92[0],
+    setMsg = _useState92[1];
   var lista = extra || [];
   var gia = new Set([destinatari && destinatari.to_email, destinatari && destinatari.cc_email].concat(_toConsumableArray(lista.map(function (d) {
     return d.email;
@@ -3865,10 +3885,10 @@ var editorCorrenteBlocco = function editorCorrenteBlocco(ed) {
    salvati) e terminati da meno di 7 giorni con anomalie aperte, di chiunque, sugli OP
    dove puoi aprire segnalazioni. Controllo condiviso: con «Partecipa» lavorate insieme. */
 var ControlliSospesi = function ControlliSospesi() {
-  var _useState91 = useState([]),
-    _useState92 = _slicedToArray(_useState91, 2),
-    righe = _useState92[0],
-    setRighe = _useState92[1];
+  var _useState93 = useState([]),
+    _useState94 = _slicedToArray(_useState93, 2),
+    righe = _useState94[0],
+    setRighe = _useState94[1];
   useEffect(function () {
     getJson(API.controlli_sospesi, 'Controlli da riprendere').then(function (j) {
       return setRighe(j.controlli || []);
@@ -3952,128 +3972,128 @@ var Step2Controllo = function Step2Controllo(_ref57) {
   // OP nuovo non ancora creato: nasce con il primo «Salva blocco»; uscendo prima non resta niente.
   var opRef = useRef(op);
   var daCreare = !!op.daCreare;
-  var _useState93 = useState(true),
-    _useState94 = _slicedToArray(_useState93, 2),
-    loading = _useState94[0],
-    setLoading = _useState94[1];
-  var _useState95 = useState(null),
+  var _useState95 = useState(true),
     _useState96 = _slicedToArray(_useState95, 2),
-    controllo = _useState96[0],
-    setControllo = _useState96[1];
-  var _useState97 = useState([]),
+    loading = _useState96[0],
+    setLoading = _useState96[1];
+  var _useState97 = useState(null),
     _useState98 = _slicedToArray(_useState97, 2),
-    riprendibili = _useState98[0],
-    setRiprendibili = _useState98[1];
+    controllo = _useState98[0],
+    setControllo = _useState98[1];
+  var _useState99 = useState([]),
+    _useState100 = _slicedToArray(_useState99, 2),
+    riprendibili = _useState100[0],
+    setRiprendibili = _useState100[1];
   // Controllo di un collega del gruppo qualità aperto in lettura: si prosegue solo
   // dopo «Prendi in carico» (mai in automatico: il link del promemoria non lo ruba).
-  var _useState99 = useState(null),
-    _useState100 = _slicedToArray(_useState99, 2),
-    daPrendere = _useState100[0],
-    setDaPrendere = _useState100[1];
-  var _useState101 = useState([]),
+  var _useState101 = useState(null),
     _useState102 = _slicedToArray(_useState101, 2),
-    fasiNote = _useState102[0],
-    setFasiNote = _useState102[1];
-  // Fasi già finite (tutto chiuso) e caporeparto della fase («» = quello dell'OP).
+    daPrendere = _useState102[0],
+    setDaPrendere = _useState102[1];
   var _useState103 = useState([]),
     _useState104 = _slicedToArray(_useState103, 2),
-    finite = _useState104[0],
-    setFinite = _useState104[1];
-  var _useState105 = useState(''),
+    fasiNote = _useState104[0],
+    setFasiNote = _useState104[1];
+  // Fasi già finite (tutto chiuso) e caporeparto della fase («» = quello dell'OP).
+  var _useState105 = useState([]),
     _useState106 = _slicedToArray(_useState105, 2),
-    car = _useState106[0],
-    setCar = _useState106[1];
-  var _useState107 = useState(clona ? clona.fase || '' : ''),
+    finite = _useState106[0],
+    setFinite = _useState106[1];
+  var _useState107 = useState(''),
     _useState108 = _slicedToArray(_useState107, 2),
-    fase = _useState108[0],
-    setFase = _useState108[1];
-  // Blocchi copiati non ancora caricati nell'editor (in ordine).
-  var _useState109 = useState(clona ? clona.blocchi : []),
+    car = _useState108[0],
+    setCar = _useState108[1];
+  var _useState109 = useState(clona ? clona.fase || '' : ''),
     _useState110 = _slicedToArray(_useState109, 2),
-    coda = _useState110[0],
-    setCoda = _useState110[1];
+    fase = _useState110[0],
+    setFase = _useState110[1];
+  // Blocchi copiati non ancora caricati nell'editor (in ordine).
+  var _useState111 = useState(clona ? clona.blocchi : []),
+    _useState112 = _slicedToArray(_useState111, 2),
+    coda = _useState112[0],
+    setCoda = _useState112[1];
   var editorDopo = function editorDopo(codaAttuale) {
     if (!codaAttuale.length) return newEditor();
     setCoda(codaAttuale.slice(1));
     return editorDaClona(codaAttuale[0]);
   };
-  var _useState111 = useState(false),
-    _useState112 = _slicedToArray(_useState111, 2),
-    editingFase = _useState112[0],
-    setEditingFase = _useState112[1];
-  var _useState113 = useState(newEditor()),
+  var _useState113 = useState(false),
     _useState114 = _slicedToArray(_useState113, 2),
-    editor = _useState114[0],
-    setEditor = _useState114[1];
-  var _useState115 = useState(false),
+    editingFase = _useState114[0],
+    setEditingFase = _useState114[1];
+  var _useState115 = useState(newEditor()),
     _useState116 = _slicedToArray(_useState115, 2),
-    saving = _useState116[0],
-    setSaving = _useState116[1];
-  // Cambio OP dalla barra in alto: null | { busy, err }.
-  var _useState117 = useState(null),
+    editor = _useState116[0],
+    setEditor = _useState116[1];
+  var _useState117 = useState(false),
     _useState118 = _slicedToArray(_useState117, 2),
-    cambioOp = _useState118[0],
-    setCambioOp = _useState118[1];
-  var _useState119 = useState(''),
+    saving = _useState118[0],
+    setSaving = _useState118[1];
+  // Cambio OP dalla barra in alto: null | { busy, err }.
+  var _useState119 = useState(null),
     _useState120 = _slicedToArray(_useState119, 2),
-    error = _useState120[0],
-    setError = _useState120[1];
+    cambioOp = _useState120[0],
+    setCambioOp = _useState120[1];
   var _useState121 = useState(''),
     _useState122 = _slicedToArray(_useState121, 2),
-    notice = _useState122[0],
-    setNotice = _useState122[1];
+    error = _useState122[0],
+    setError = _useState122[1];
   var _useState123 = useState(''),
     _useState124 = _slicedToArray(_useState123, 2),
-    attachErr = _useState124[0],
-    setAttachErr = _useState124[1];
-  var _useState125 = useState(false),
+    notice = _useState124[0],
+    setNotice = _useState124[1];
+  var _useState125 = useState(''),
     _useState126 = _slicedToArray(_useState125, 2),
-    confirmTermina = _useState126[0],
-    setConfirmTermina = _useState126[1];
-  var _useState127 = useState(null),
+    attachErr = _useState126[0],
+    setAttachErr = _useState126[1];
+  var _useState127 = useState(false),
     _useState128 = _slicedToArray(_useState127, 2),
-    esito = _useState128[0],
-    setEsito = _useState128[1];
-  var _useState129 = useState(false),
+    confirmTermina = _useState128[0],
+    setConfirmTermina = _useState128[1];
+  var _useState129 = useState(null),
     _useState130 = _slicedToArray(_useState129, 2),
-    riepilogo = _useState130[0],
-    setRiepilogo = _useState130[1];
-  var _useState131 = useState(null),
+    esito = _useState130[0],
+    setEsito = _useState130[1];
+  var _useState131 = useState(false),
     _useState132 = _slicedToArray(_useState131, 2),
-    destinatari = _useState132[0],
-    setDestinatari = _useState132[1];
-  var _useState133 = useState([]),
+    riepilogo = _useState132[0],
+    setRiepilogo = _useState132[1];
+  var _useState133 = useState(null),
     _useState134 = _slicedToArray(_useState133, 2),
-    extraAvvio = _useState134[0],
-    setExtraAvvio = _useState134[1];
-  var _useState135 = useState(''),
+    destinatari = _useState134[0],
+    setDestinatari = _useState134[1];
+  var _useState135 = useState([]),
     _useState136 = _slicedToArray(_useState135, 2),
-    bozzaAt = _useState136[0],
-    setBozzaAt = _useState136[1];
+    extraAvvio = _useState136[0],
+    setExtraAvvio = _useState136[1];
+  var _useState137 = useState(''),
+    _useState138 = _slicedToArray(_useState137, 2),
+    bozzaAt = _useState138[0],
+    setBozzaAt = _useState138[1];
   var bozzaRef = useRef({
     salvata: false,
     pending: null
   });
-  var _useState137 = useState(null),
-    _useState138 = _slicedToArray(_useState137, 2),
-    confirmRipetuti = _useState138[0],
-    setConfirmRipetuti = _useState138[1];
-  var _useState139 = useState({
+  var _useState139 = useState(null),
+    _useState140 = _slicedToArray(_useState139, 2),
+    confirmRipetuti = _useState140[0],
+    setConfirmRipetuti = _useState140[1];
+  var _useState141 = useState({
       seriali: [],
       dettagli: {}
     }),
-    _useState140 = _slicedToArray(_useState139, 2),
-    serialiAperti = _useState140[0],
-    setSerialiAperti = _useState140[1];
-  var _useState141 = useState({
+    _useState142 = _slicedToArray(_useState141, 2),
+    serialiAperti = _useState142[0],
+    setSerialiAperti = _useState142[1];
+  var _useState143 = useState({
       key: '',
       loading: false,
       sug: null,
       err: ''
     }),
-    _useState142 = _slicedToArray(_useState141, 2),
-    copilot = _useState142[0],
-    setCopilot = _useState142[1];
+    _useState144 = _slicedToArray(_useState143, 2),
+    copilot = _useState144[0],
+    setCopilot = _useState144[1];
   var snRef = useRef(null);
   // Selezione dei S/N di un'anomalia trascinando sui chip: { anomalia, mode, last }.
   var snDragRef = useRef(null);
@@ -4601,10 +4621,10 @@ var Step2Controllo = function Step2Controllo(_ref57) {
   };
 
   // Elimina / Taglia su un'anomalia già salvata: {key, tipo: 'elimina'|'taglia', busy, err}.
-  var _useState143 = useState(null),
-    _useState144 = _slicedToArray(_useState143, 2),
-    azAnom = _useState144[0],
-    setAzAnom = _useState144[1];
+  var _useState145 = useState(null),
+    _useState146 = _slicedToArray(_useState145, 2),
+    azAnom = _useState146[0],
+    setAzAnom = _useState146[1];
   var puoAgireSu = function puoAgireSu(a) {
     return !!(a.localId && !a.gestita && a.modificabile && window._AP_ME && a.autoreId === window._AP_ME);
   };
@@ -4721,10 +4741,10 @@ var Step2Controllo = function Step2Controllo(_ref57) {
 
   /* Righe spuntate nel pannello del report CMM -> un'anomalia ciascuna, sul S/N del report
      (aggiunto al blocco se manca). Le anomalie già scritte restano sui seriali di prima. */
-  var _useState145 = useState(false),
-    _useState146 = _slicedToArray(_useState145, 2),
-    reportPdfAperto = _useState146[0],
-    setReportPdfAperto = _useState146[1];
+  var _useState147 = useState(false),
+    _useState148 = _slicedToArray(_useState147, 2),
+    reportPdfAperto = _useState148[0],
+    setReportPdfAperto = _useState148[1];
   var inserisciDaReport = function inserisciDaReport(scelte) {
     setEditor(function (prev) {
       var tok = tokensOf(prev.voci);
@@ -4799,10 +4819,10 @@ var Step2Controllo = function Step2Controllo(_ref57) {
   };
 
   /* «Da elenco»: una riga = un'anomalia su tutti i seriali del blocco. */
-  var _useState147 = useState(false),
-    _useState148 = _slicedToArray(_useState147, 2),
-    elencoAperto = _useState148[0],
-    setElencoAperto = _useState148[1];
+  var _useState149 = useState(false),
+    _useState150 = _slicedToArray(_useState149, 2),
+    elencoAperto = _useState150[0],
+    setElencoAperto = _useState150[1];
   var inserisciElenco = function inserisciElenco(righe) {
     setEditor(function (prev) {
       return _objectSpread(_objectSpread({}, prev), {}, {
@@ -4819,10 +4839,10 @@ var Step2Controllo = function Step2Controllo(_ref57) {
   };
 
   /* «Copia difetti da un S/N». Fonti: i S/N con anomalie del blocco in scrittura e dei blocchi salvati. */
-  var _useState149 = useState(false),
-    _useState150 = _slicedToArray(_useState149, 2),
-    copiaAperta = _useState150[0],
-    setCopiaAperta = _useState150[1];
+  var _useState151 = useState(false),
+    _useState152 = _slicedToArray(_useState151, 2),
+    copiaAperta = _useState152[0],
+    setCopiaAperta = _useState152[1];
   var fontiCopia = function fontiCopia() {
     var fonti = new Map();
     var aggiungi = function aggiungi(sn, blocco, voce) {
@@ -5257,10 +5277,10 @@ var Step2Controllo = function Step2Controllo(_ref57) {
 
   // Stesso S/N in un altro blocco: ammesso (es. altra fase o altro stato superficie),
   // ma va confermato esplicitamente; poi si risalva con la conferma.
-  var _useState151 = useState(false),
-    _useState152 = _slicedToArray(_useState151, 2),
-    salvaDopoConferma = _useState152[0],
-    setSalvaDopoConferma = _useState152[1];
+  var _useState153 = useState(false),
+    _useState154 = _slicedToArray(_useState153, 2),
+    salvaDopoConferma = _useState154[0],
+    setSalvaDopoConferma = _useState154[1];
   var confermaESalva = function confermaESalva() {
     setEditor(function (prev) {
       return _objectSpread(_objectSpread({}, prev), {}, {
@@ -5279,14 +5299,14 @@ var Step2Controllo = function Step2Controllo(_ref57) {
 
   // S/N del blocco senza nessuna anomalia: si salva solo dopo conferma, oppure
   // togliendoli dal blocco (non se il capocommessa ha già deciso: i seriali sono fermi).
-  var _useState153 = useState(null),
-    _useState154 = _slicedToArray(_useState153, 2),
-    confirmScoperti = _useState154[0],
-    setConfirmScoperti = _useState154[1];
-  var _useState155 = useState(false),
+  var _useState155 = useState(null),
     _useState156 = _slicedToArray(_useState155, 2),
-    salvaDopoScoperti = _useState156[0],
-    setSalvaDopoScoperti = _useState156[1];
+    confirmScoperti = _useState156[0],
+    setConfirmScoperti = _useState156[1];
+  var _useState157 = useState(false),
+    _useState158 = _slicedToArray(_useState157, 2),
+    salvaDopoScoperti = _useState158[0],
+    setSalvaDopoScoperti = _useState158[1];
   var confermaScopertiESalva = function confermaScopertiESalva() {
     var chiave = (confirmScoperti || []).join('|');
     setEditor(function (prev) {
@@ -6672,26 +6692,26 @@ var Step2Controllo = function Step2Controllo(_ref57) {
 
 /* ── App Root ── */
 var AperturaSegnalazione = function AperturaSegnalazione() {
-  var _useState157 = useState(1),
-    _useState158 = _slicedToArray(_useState157, 2),
-    step = _useState158[0],
-    setStep = _useState158[1];
-  var _useState159 = useState(null),
+  var _useState159 = useState(1),
     _useState160 = _slicedToArray(_useState159, 2),
-    selectedOp = _useState160[0],
-    setSelectedOp = _useState160[1];
-  var _useState161 = useState(0),
+    step = _useState160[0],
+    setStep = _useState160[1];
+  var _useState161 = useState(null),
     _useState162 = _slicedToArray(_useState161, 2),
-    formKey = _useState162[0],
-    setFormKey = _useState162[1];
-  var _useState163 = useState(null),
+    selectedOp = _useState162[0],
+    setSelectedOp = _useState162[1];
+  var _useState163 = useState(0),
     _useState164 = _slicedToArray(_useState163, 2),
-    clona = _useState164[0],
-    setClona = _useState164[1];
-  var _useState165 = useState(CLONA_PARAMS ? 'loading' : ''),
+    formKey = _useState164[0],
+    setFormKey = _useState164[1];
+  var _useState165 = useState(null),
     _useState166 = _slicedToArray(_useState165, 2),
-    clonaStato = _useState166[0],
-    setClonaStato = _useState166[1];
+    clona = _useState166[0],
+    setClona = _useState166[1];
+  var _useState167 = useState(CLONA_PARAMS ? 'loading' : ''),
+    _useState168 = _slicedToArray(_useState167, 2),
+    clonaStato = _useState168[0],
+    setClonaStato = _useState168[1];
   useEffect(function () {
     if (!CLONA_PARAMS) return;
     getJson("".concat(API.clona, "?op_id=").concat(encodeURIComponent(CLONA_PARAMS.da), "&anomalie=").concat(CLONA_PARAMS.ids.join(',')), 'Anomalie da copiare').then(function (j) {
@@ -6735,10 +6755,10 @@ var AperturaSegnalazione = function AperturaSegnalazione() {
 
   // Link del promemoria (?controllo=<id>): riapre quel controllo; per un OP nuovo
   // non ancora creato l'OP si ricostruisce dai dati salvati nel controllo.
-  var _useState167 = useState(null),
-    _useState168 = _slicedToArray(_useState167, 2),
-    riprendiId = _useState168[0],
-    setRiprendiId = _useState168[1];
+  var _useState169 = useState(null),
+    _useState170 = _slicedToArray(_useState169, 2),
+    riprendiId = _useState170[0],
+    setRiprendiId = _useState170[1];
   useEffect(function () {
     var cid = new URLSearchParams(window.location.search).get('controllo');
     if (!cid || !/^\d+$/.test(cid)) return;

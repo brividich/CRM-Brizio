@@ -176,7 +176,7 @@ SEZIONI: list[dict] = [
             ("p", "A sinistra l'elenco delle quote, raggruppate per titolo del report, con una mini linea degli ultimi 30 "
                   "valori e quante volte sono andate fuori (o il Cpk). Filtri: Tutte, Andate fuori, Sotto obiettivo, Vicine al "
                   "limite (ultima misura dentro ma oltre l'80% della tolleranza), Da verificare; «Cerca» per nome o "
-                  "gruppo; «Ordina» come nel report, per volte fuori, Cpk peggiore, vicinanza al limite o nome. La "
+                  "descrizione del report (anche più parole, in qualsiasi ordine); «Ordina» come nel report, per volte fuori, Cpk peggiore, vicinanza al limite o nome. La "
                   "casella accanto a una quota la mette nel Confronto (fino a 6). «senza toll.» = valore che il report "
                   "stampa senza tolleranze (es. le coordinate Y e Z di una posizione): se ne segue l'andamento, ma non va "
                   "mai fuori e non ha Cpk. Non si registrano le righe del report con due valori stampati uno sopra "
@@ -317,7 +317,7 @@ SEZIONI: list[dict] = [
                   "«S/N ›» tengono l'unione. Le segnalazioni restano per report: un pulsante per ogni programma."),
             ("p", "Sotto, il «Protocollo» in tre parti. A sinistra «Quote» per gruppo del report, con l'icona di ognuna (✓ "
                   "dentro, ! al limite oltre l'80% della tolleranza, ✕ fuori, ? da verificare): un clic porta alla quota; «Cerca "
-                  "quota» nella barra filtra per nome o gruppo (Esc la svuota). Al "
+                  "quota» nella barra filtra per nome o descrizione (Esc la svuota). Al "
                   "centro la tabella nell'ordine del report: Nominale, Toll. sup, Toll. inf, Misurato, Deviazione (misurato − "
                   "nominale), «Grafico», «Fuori di» (di quanto supera il limite) e «Usata» (quanto della metà tolleranza è "
                   "consumato: 100% = al limite). Il grafico mostra la zona di tolleranza fra i due limiti, la fascia fino "
