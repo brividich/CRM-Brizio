@@ -260,7 +260,7 @@ def proposte(d, numero: str) -> list[list[float]]:
     if not d.percorso:
         return []
     if d.tipo == d.Tipo.IMMAGINE:          # scansione: dove l'AI ha letto quel numero dentro un cerchio
-        tutte = [[p[0], p[1], p[2], p[4] if len(p) > 4 else 0] for p in (d.ricerca_proposte or []) if p[3] == numero]
+        tutte = [[p[0], p[1], p[2], int(_esito(p) > 0)] for p in (d.ricerca_proposte or []) if p[3] == numero and _esito(p) >= 0]
         return sorted(tutte, key=lambda p: -p[3])[:20]
     if d.tipo != d.Tipo.TESTO:
         return []
@@ -491,14 +491,51 @@ def _proposte_candidato(doc, c) -> list[list]:
     return [[int(p), x, y, a, 0], [int(p), x, y, b, 0]]
 
 
+# Quinto valore di una proposta ``[pagina, x, y, numero, esito]``
+INCERTA, SICURA, LETTORE, SCARTATA = 0, 1, 2, -1   # LETTORE = lettore dedicato e AI d'accordo; SCARTATA = AI non d'accordo
+
+
+def _esito(p: list) -> int:
+    return p[4] if len(p) > 4 else INCERTA
+
+
+def _secondo_sguardo(doc, candidati: list, proposte: list, numeri: set, fine: float) -> bool:
+    """Per i numeri CMM che le due letture dell'AI non mettono: il lettore dedicato dice dove potrebbero stare
+    (``ballon_lettore``) e l'AI rilegge solo lì; se una sua lettura dà lo stesso numero la proposta vale. Aggiunge a
+    ``proposte`` l'esito di ogni punto, così un passo interrotto riprende da dov'era. ``False`` = tempo finito."""
+    import time
+
+    from . import ballon_lettore
+
+    try:
+        punti = ballon_lettore.cerca(doc, candidati, numeri, automatiche([p for p in proposte if _esito(p) in (INCERTA, SICURA)], numeri))
+    except Exception as exc:  # modello mancante o rovinato: restano i ballon delle due letture uguali
+        logger.warning("Lettore dedicato dei ballon non disponibile: %s", exc)
+        return True
+    visti = {tuple(p[:4]) for p in proposte if _esito(p) in (LETTORE, SCARTATA)}
+    for p, x, y, n in punti:
+        if (p, x, y, n) in visti:
+            continue
+        if time.monotonic() >= fine:
+            return False
+        r = next(c[3] for c in candidati if c[0] == p and c[1] == x and c[2] == y)
+        uguale = any(normalizza_numero(leggi_ai(ritaglio_ballon(doc[p], x, y, r, **misura))) == n for misura in (RITAGLIO_LARGO, {}))
+        proposte.append([p, x, y, n, LETTORE if uguale else SCARTATA])
+    return True
+
+
 VICINO_PT = 8.0                 # due letture più vicine di così sono lo stesso punto
 
 
 def automatiche(proposte: list, numeri) -> dict[str, list]:
     """Le proposte della ricerca che il portale mette da solo: ``{numero: [pagina, x, y]}``. Solo numeri CMM, solo
     letture sicure (due letture uguali), il numero in un punto solo del disegno, nessuna altra lettura dello stesso
-    numero altrove (nemmeno incerta) e nessuna lettura sicura di un altro numero nello stesso punto."""
+    numero altrove (nemmeno incerta) e nessuna lettura sicura di un altro numero nello stesso punto. In più i punti in
+    cui il lettore dedicato e l'AI sono d'accordo (``_secondo_sguardo``)."""
     import math
+
+    col_lettore = [p for p in proposte if _esito(p) == LETTORE and p[3] in numeri]
+    proposte = [p for p in proposte if _esito(p) in (INCERTA, SICURA)]
 
     vicini = lambda a, b: a[0] == b[0] and math.hypot(a[1] - b[1], a[2] - b[2]) < VICINO_PT
     out = {}
@@ -513,6 +550,9 @@ def automatiche(proposte: list, numeri) -> dict[str, list]:
         if any(p[3] != n and len(p) > 4 and p[4] and vicini(p, luogo) for p in proposte):
             continue
         out[n] = [int(luogo[0]), luogo[1], luogo[2]]
+    for p in col_lettore:
+        if p[3] not in out and not any(vicini(p, q) for q in out.values()):
+            out[p[3]] = [int(p[0]), p[1], p[2]]
     return out
 
 
@@ -586,6 +626,7 @@ def cerca_passo(pn: str, secondi: int = SECONDI_PASSO) -> dict:
                     if d.ricerca_letti % 10 == 0:
                         d.ricerca_proposte = prop
                         d.save(update_fields=["ricerca_letti", "ricerca_proposte"])
+                finita = d.ricerca_letti >= len(cand) and _secondo_sguardo(doc, cand, prop, set(numeri_cmm(pn)), fine)
         except ImportError:
             d.ricerca_stato, d.ricerca_errore = "errore", "Sul server manca OpenCV (opencv-python-headless)."
         except AINonDisponibile as exc:
@@ -595,7 +636,7 @@ def cerca_passo(pn: str, secondi: int = SECONDI_PASSO) -> dict:
             d.ricerca_stato, d.ricerca_errore = "errore", f"Ricerca interrotta: {exc}"[:300]
         else:
             d.ricerca_proposte = prop
-            if d.ricerca_letti >= len(cand):
+            if finita:
                 d.ricerca_stato, d.ricerca_il = "fatta", timezone.now()
         d.save(update_fields=["ricerca_stato", "ricerca_errore", "ricerca_letti", "ricerca_proposte", "ricerca_il"])
         if d.ricerca_stato == "fatta":
@@ -668,8 +709,8 @@ def stato(pn: str) -> dict:
         "ricerca": {
             "stato": d.ricerca_stato if d else "", "letti": d.ricerca_letti if d else 0,
             "candidati": len(d.ricerca_candidati) if d else 0, "errore": d.ricerca_errore if d else "",
-            "proposte": len({p[3] for p in d.ricerca_proposte if p[3] in numeri}) if d else 0,
-            "sicure": len({p[3] for p in d.ricerca_proposte if p[3] in numeri and len(p) > 4 and p[4]}) if d else 0,
+            "proposte": len({p[3] for p in d.ricerca_proposte if p[3] in numeri and _esito(p) >= 0}) if d else 0,
+            "sicure": len({p[3] for p in d.ricerca_proposte if p[3] in numeri and _esito(p) > 0}) if d else 0,
             "il": timezone.localtime(d.ricerca_il).strftime("%d/%m/%Y %H:%M") if d and d.ricerca_il else "",
         },
     }

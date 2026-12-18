@@ -130,9 +130,9 @@ CONNESSIONI_ESTERNE: list[dict] = [
     },
     {
         "nome": "Server AI interno: controllo dei ballon messi a mano sul disegno",
-        "cosa": "Sulle scansioni, in background (django-q produzione.tasks.run_cerca_ballon, a passi di 10 minuti), i cerchi trovati con OpenCV vanno uno a uno al modello, che legge il numero: diventano proposte (produzione_disegnoballonato.ricerca_proposte), mai posizioni. Quando una persona mette un numero sul disegno ballonato, un ritaglio di circa 2 cm attorno al punto va al modello di visione su Ollama (rete interna), che risponde con il numero che legge. Uguale = posizione valida; diverso = la pagina chiede conferma sul ritaglio; nessuna risposta = posizione «da verificare». Le immagini non escono dall'azienda.",
+        "cosa": "Sulle scansioni, in background (django-q produzione.tasks.run_cerca_ballon, a passi di 10 minuti), i cerchi trovati con OpenCV vanno uno a uno al modello, che legge il numero: diventano proposte (produzione_disegnoballonato.ricerca_proposte) e, se due letture sono d'accordo, posizioni con fonte «ai». Per i numeri mancanti un lettore nostro (reti ONNX in una cartella interna, eseguite sul server con OpenCV) indica dove far rileggere l'AI. Quando una persona mette un numero sul disegno ballonato, un ritaglio di circa 2 cm attorno al punto va al modello di visione su Ollama (rete interna), che risponde con il numero che legge. Uguale = posizione valida; diverso = la pagina chiede conferma sul ritaglio; nessuna risposta = posizione «da verificare». Le immagini non escono dall'azienda.",
         "chi": "Controllo dimensionale → Analisi quote › Disegno («Dov'è il N?», «Riverifica con l'AI»).",
-        "config": "OLLAMA_BASE_URL, SMO_AI_MODELLO_VISIONE (default qwen3-vl:8b-instruct; vuoto = controllo spento, posizioni da verificare).",
+        "config": "OLLAMA_BASE_URL, SMO_AI_MODELLO_VISIONE (default qwen3-vl:8b-instruct; vuoto = controllo spento, posizioni da verificare); PRODUZIONE_BALLON_LETTORE_DIR (default \\\\diskstation\\IT\\AI-ballon\\portale; lettura per l'utente del portale e di qcluster).",
         "controllo": "Messaggio dopo il clic: «l'AI legge …» oppure «l'AI non risponde: resta da verificare».",
     },
     {

@@ -109,7 +109,7 @@ GUIDA = {
                 ("p", "Scheda «Disegno» (anteprima): il disegno ballonato del P/N con un cerchio sui numeri delle quote CMM, "
                       "colorato dallo stato della quota nel programma scelto; clic = le quote con quel numero. I ballon li mette "
                       "il portale da solo: testo del PDF dentro un cerchio, oppure sulle scansioni due letture uguali dell'AI "
-                      "interna con il numero in un punto solo. I numeri non trovati sono in «Non sul disegno» e aprono la "
+                      "interna con il numero in un punto solo, o il lettore dei ballon Novicrom e l'AI d'accordo. I numeri non trovati sono in «Non sul disegno» e aprono la "
                       "quota sul 3D. Chi gestisce le quote CMM può solo correggere («Sposta», «Togli dal disegno»)."),
                 ("p", "Filtri anche per misure (ultima per S/N o tutte), report scelti a mano ed esclusi. Quote in deriva "
                       "(retta sugli ultimi 20 pezzi, stima dei pezzi al limite), segnali di controllo (oltre 3σ, 9 dallo stesso "
@@ -205,8 +205,10 @@ GUIDA = {
             "sintomo": "La scheda «Disegno» dice «non c'è un disegno ballonato» o molti numeri sono in «Non sul disegno»",
             "perche": "nella cartella del P/N fra i disegni non c'è un PDF in una sottocartella con BALLON nel nome, oppure "
                       "l'utente del portale non legge la cartella dei disegni; sulle scansioni l'AI mette solo i numeri che "
-                      "legge con sicurezza (due letture uguali, in un punto solo): gli altri restano sul 3D.",
-            "fare": ["Scansione con «Lettura dell'AI ferma»: controlla il server AI (o che sul server sia installato OpenCV) e premi «Rileggi i ballon con l'AI».",
+                      "legge con sicurezza (due letture d'accordo, in un punto solo): gli altri restano sul 3D.",
+            "fare": ["Pochi ballon e nel log «Lettore dedicato dei ballon non disponibile»: l'utente del portale deve poter leggere la "
+                     "cartella PRODUZIONE_BALLON_LETTORE_DIR; poi «Rileggi i ballon con l'AI».",
+                     "Scansione con «Lettura dell'AI ferma»: controlla il server AI (o che sul server sia installato OpenCV) e premi «Rileggi i ballon con l'AI».",
                      "Metti il ballonato in <P/N>\\BALLONATI e premi «Rileggi il disegno».",
                      "Un numero rimasto «da verificare»: «Riverifica con l'AI» quando il server AI risponde."],
         },

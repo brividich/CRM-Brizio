@@ -12,6 +12,7 @@ from django.core.cache import cache
 from django.test import SimpleTestCase, override_settings
 from django.urls import reverse
 
+from . import ballon_lettore as lettore
 from . import disegni_ballon as db
 from .models import DisegnoBallonato, PosizioneBallon, QuotaCapacita
 from .tests import ProduzioneBase
@@ -57,7 +58,8 @@ class DisegnoBase(ProduzioneBase):
         self.addCleanup(shutil.rmtree, self.radice, True)
         os.makedirs(os.path.join(self.radice, PN, "BALLONATI"))
         _pdf(os.path.join(self.radice, PN, "BALLONATI", "BALLONATO PN-ALFA-1.pdf"))
-        impostazioni = override_settings(PRODUZIONE_DISEGNI_ROOT=self.radice, OLLAMA_BASE_URL="http://ai.finta", SMO_AI_MODELLO_VISIONE="finto")
+        impostazioni = override_settings(PRODUZIONE_DISEGNI_ROOT=self.radice, OLLAMA_BASE_URL="http://ai.finta", SMO_AI_MODELLO_VISIONE="finto",
+                                         PRODUZIONE_BALLON_LETTORE_DIR="")
         impostazioni.enable()
         self.addCleanup(impostazioni.disable)
         for i, nome in enumerate(("12,00 Diam A", "13,00 Pos B", "014,01 Planarità", "Senza numero")):
@@ -304,9 +306,95 @@ class ScansioneTests(DisegnoBase):
         d = db.leggi(PN)
         self.assertEqual((d.ricerca_stato, d.ricerca_proposte), ("coda", []))
 
+    def _col_lettore(self, terza_e_quarta, **kw):
+        """«12» sicuro dall'AI; il lettore (finto) vede il 13 sul secondo cerchio e l'AI rilegge solo lì."""
+        db.leggi(PN)
+        letture = iter(["12", "12", "NO", "NO", *terza_e_quarta])
+
+        def cerca(doc, cand, numeri, messi):
+            self.assertEqual(set(messi), {"12"})
+            return [[*cand[1][:3], "13"]]
+
+        with mock.patch.object(db, "leggi_ai", side_effect=lambda png: next(letture)), mock.patch.object(lettore, "cerca", side_effect=cerca):
+            self.assertEqual(db.cerca_passo(PN, **kw)["stato"], "fatta")
+        d = DisegnoBallonato.objects.get(pn=PN)
+        return d, sorted(PosizioneBallon.objects.filter(disegno=d, attiva=True).values_list("numero", flat=True))
+
+    def test_lettore_e_ai_d_accordo(self):
+        d, messi = self._col_lettore(["NO", "13"])                # basta una delle due letture
+        self.assertEqual(messi, ["12", "13"])
+        self.assertEqual(db.proposte(d, "13"), [[*d.ricerca_candidati[1][:3], 1]])
+
+    def test_lettore_da_solo_non_basta(self):
+        d, messi = self._col_lettore(["15", "NO"])
+        self.assertEqual(messi, ["12"])
+        self.assertEqual(db.proposte(d, "13"), [])                # punto scartato: non è nemmeno una proposta
+        self.assertEqual(self.client.get(reverse("produzione:api_disegno"), {"pn": PN}).json()["ricerca"]["proposte"], 1)
+
+    def test_senza_reti_restano_le_due_letture_uguali(self):
+        db.leggi(PN)
+        letture = iter(["12", "12", "NO", "NO"])
+        with mock.patch.object(db, "leggi_ai", side_effect=lambda png: next(letture)), self.assertLogs("produzione.disegni_ballon", "WARNING"):
+            self.assertEqual(db.cerca_passo(PN)["stato"], "fatta")
+        self.assertEqual(list(PosizioneBallon.objects.filter(attiva=True).values_list("numero", flat=True)), ["12"])
+
+    def test_secondo_sguardo_interrotto_riprende(self):
+        cand = [[0, 10.0, 10.0, 8.0], [0, 50.0, 10.0, 8.0]]
+        prop = [[0, 10.0, 10.0, "13", db.SCARTATA]]
+        chiamate = []
+        with mock.patch.object(lettore, "cerca", return_value=[[0, 10.0, 10.0, "13"], [0, 50.0, 10.0, "14"]]), \
+                mock.patch.object(db, "ritaglio_ballon", return_value=b""), \
+                mock.patch.object(db, "leggi_ai", side_effect=lambda png: chiamate.append(1) or "14"):
+            self.assertFalse(db._secondo_sguardo([None], cand, prop, {"13", "14"}, 0))
+            self.assertTrue(db._secondo_sguardo([None], cand, prop, {"13", "14"}, float("inf")))
+        self.assertEqual((len(chiamate), prop[-1]), (1, [0, 50.0, 10.0, "14", db.LETTORE]))
+
     def test_pulsante_cerca(self):
         db.leggi(PN)
         self.assertEqual(self.azione(azione="cerca").json()["esito"], "in coda")
+
+
+class LettoreTests(SimpleTestCase):
+    """Regole del lettore dedicato su probabilità inventate (le reti vere stanno solo nella cartella interna)."""
+
+    punti = [[0, 100.0, 100.0, 10], [0, 160.0, 100.0, 10], [0, 900.0, 100.0, 10]]
+    numeri = ["12", "13", "14"]
+
+    def scegli(self, *righe):
+        import numpy as np
+
+        return lettore.scegli(self.punti, self.numeri, np.log(np.array(righe)), {"12": [0, 100.0, 100.0]})
+
+    def test_numero_netto_e_vicino(self):
+        self.assertEqual(self.scegli([.9, .01, .01], [.01, .9, .01], [.01, .01, .05]), [[0, 160.0, 100.0, "13"]])
+
+    def test_incerto_fra_due_numeri(self):
+        self.assertEqual(self.scegli([.9, .01, .01], [.01, .5, .45], [.01, .01, .01]), [])
+
+    def test_stesso_numero_in_due_punti(self):
+        self.assertEqual(self.scegli([.9, .01, .01], [.01, .9, .01], [.01, .8, .01]), [])
+
+    def test_lontano_dai_numeri_prossimi(self):
+        self.assertEqual(self.scegli([.9, .01, .01], [.01, .01, .01], [.01, .9, .01]), [])
+
+    def test_punto_gia_occupato(self):
+        self.assertEqual(self.scegli([.01, .9, .01], [.01, .01, .01], [.01, .01, .01]), [])
+
+    def test_probabilita_ctc(self):
+        import numpy as np
+
+        lp = np.full((1, 19, 4), 1e-6)
+        for t, segno in enumerate((2, 2, 0, 2)):                  # «1», «1», niente, «1» → 11
+            lp[0, segno, t] = 1.0
+        self.assertGreater(float(np.exp(lettore._ctc(np.log(lp), "11"))[0]), 0.99)
+        self.assertLess(float(np.exp(lettore._ctc(np.log(lp), "1"))[0]), 0.01)
+
+    def test_cartella_assente_o_vuota(self):
+        vuota = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, vuota, True)
+        for cartella in ("", vuota, os.path.join(vuota, "manca")):
+            with override_settings(PRODUZIONE_BALLON_LETTORE_DIR=cartella), self.assertRaises(FileNotFoundError):
+                lettore._reti()
 
 
 class PaginaTests(QuoteBase):
