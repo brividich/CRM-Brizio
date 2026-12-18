@@ -1951,6 +1951,26 @@ def _car_segnalato_su_op(request, op_title: str) -> bool:
     return False
 
 
+def _persona_in_carico_su_op(request, op_title: str) -> bool:
+    """Un'anomalia aperta dell'OP è in carico proprio a chi guarda («Poi passa a», compito da
+    verificare, tabella «Chi ha in carico»): stessa regola dell'elenco OP (``_in_carico_per_op``),
+    altrimenti l'OP compare in elenco ma non si apre."""
+    me = _request_legacy_user_id(request)
+    if me is None or not op_title or not _has_table("anomalie"):
+        return False
+    try:
+        from anomalie import decisione_qualita as dq
+
+        righe = _fetch_all_dict(
+            "SELECT * FROM anomalie WHERE COALESCE(chiudere, 0) = 0 "
+            "AND LOWER(LTRIM(RTRIM(CAST(ex_op_nominativo AS NVARCHAR(200))))) = LOWER(%s)", [op_title.strip()])
+        info = dq.info_per_anomalie([r["id"] for r in righe])
+        return any(f"p:{me}" in dq.ruoli_in_carico(r, info.get(r["id"])) for r in righe)
+    except Exception:
+        logger.warning("anomalie: «in carico» dell'OP non letto", exc_info=True)
+        return False
+
+
 def _op_role_codes_da_persone(request, capocommessa, incaricato) -> list[str]:
     """Ruoli (CC/CAR) che la persona ricopre su un OP, dai campi già letti."""
     current_name_norms = _request_name_norms(request)
@@ -3028,14 +3048,15 @@ def _can_view_anomalie_for_op(request, op_id: str) -> bool:
         # Qualità (referenti RDC): vedono gli OP con anomalie; il CAR quelli dove gli
         # sono state segnalate. In lettura: la modifica resta a _can_edit_anomalie_for_op.
         return ((_is_referente_rdc(request) and _op_ha_anomalie(_safe_text(op_id, 100)))
-                or _car_segnalato_su_op(request, _safe_text(op_id, 100)))
+                or _car_segnalato_su_op(request, _safe_text(op_id, 100))
+                or _persona_in_carico_su_op(request, _safe_text(op_id, 100)))
 
     scope = _request_anomalie_list_scope(request)
     if scope == AnomalieListScope.ALL:
         return True
     if _is_referente_rdc(request) and _op_ha_anomalie(_safe_text(op_id, 100)):
         return True
-    if _car_segnalato_su_op(request, _safe_text(op_id, 100)):
+    if _car_segnalato_su_op(request, _safe_text(op_id, 100)) or _persona_in_carico_su_op(request, _safe_text(op_id, 100)):
         return True
 
     # Scope ristretto: consentito solo se l'utente ha titolo sull'OP.

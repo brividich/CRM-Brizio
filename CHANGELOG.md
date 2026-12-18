@@ -13,6 +13,7 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 - Nuovo `anomalie/conversazione_mail.py`: «Rispondi» nella mail dei messaggi apre la conversazione senza accesso, con risposta, allegati e avviso a chi ha scritto. Link personale, monouso, 14 giorni; note interne sempre escluse, accesso all'OP ricontrollato a ogni apertura. Pagine `mail_action_messaggi.html`, `_mail_conversazione.html`, `mail_conversazione.css`, `mail_messaggi.js`.
 - `mail_action_rispondi.html`, `mail_action_views.py`: chi risponde a una richiesta di informazioni vede anche la conversazione. `mail_action_done.html`: codici «AN-…» al posto di «#id».
 - Messaggi rapidi: lista «Messaggi rapidi» in Configurazione, pulsanti in `gestione_anomalie.jsx` (bundle ricompilato) e nella pagina della mail.
+- `views.py`: chi ha in carico un'anomalia come persona («Poi passa a», compito da verificare, tabella «Chi ha in carico») apre anche l'OP e la sua conversazione; prima lo vedeva in elenco ma riceveva «Permesso negato».
 - Mig `0042` (solo etichette). Guida, Centro guide, `docs/moduli/anomalie.md`. Test: `anomalie/tests_conversazione_fase3.py`. Serve `collectstatic`.
 
 ### Anomalie: conversazione, fase 2 (18/12/2026)

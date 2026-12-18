@@ -195,3 +195,29 @@ class AccessoApiTests(TestCase):
         r = self.client.get("/api/anomalie/conversazione?op_id=OP/1")
         self.assertIn(r.status_code, (401, 403))
         self.assertEqual(r["Content-Type"].split(";")[0], "application/json")
+
+
+class AccessoConversazioneTests(TestCase):
+    def test_stesso_permesso_della_pagina_gestione_anomalie(self):
+        """Chi apre Gestione anomalie usa anche la conversazione: nessun permesso a parte."""
+        from django.urls import reverse
+
+        from core.middleware import resolve_acl_gate_target_path
+
+        for nome in ("api_anomalie_conversazione", "api_anomalie_conversazione_messaggio", "api_anomalie_conversazione_letto"):
+            self.assertEqual(resolve_acl_gate_target_path(reverse(nome)), "/gestione-anomalie")
+
+    def test_anomalia_in_carico_a_una_persona_apre_l_op(self):
+        """Come nell'elenco: chi ha in carico un'anomalia dell'OP lo apre, gli altri no."""
+        from types import SimpleNamespace
+
+        from anomalie import views
+
+        with patch("anomalie.views._has_table", return_value=True), \
+                patch("anomalie.views._fetch_all_dict", return_value=[{"id": 1, "chiudere": 0}]), \
+                patch("anomalie.decisione_qualita.info_per_anomalie", return_value={}), \
+                patch("anomalie.decisione_qualita.ruoli_in_carico", return_value={"p:7"}), \
+                patch("anomalie.views._request_legacy_user_id", side_effect=lambda r: r.me):
+            self.assertTrue(views._persona_in_carico_su_op(SimpleNamespace(me=7), OP))
+            self.assertFalse(views._persona_in_carico_su_op(SimpleNamespace(me=70), OP))
+            self.assertFalse(views._persona_in_carico_su_op(SimpleNamespace(me=None), OP))
