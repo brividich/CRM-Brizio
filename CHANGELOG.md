@@ -9,6 +9,10 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Contratti: codice fiscale allineato alla scheda (18/12/2026)
+- `anagrafica/segnali_contratti.py` (nuovo), `apps.py`: il codice fiscale inserito o corretto nell'anagrafica civile si aggiorna anche sui contratti già registrati di quella persona. Prima restava vuoto o vecchio e le estrazioni per codice fiscale non trovavano il contratto. Un codice vuoto o incompleto non sovrascrive quello presente.
+- Centro guide, `docs/moduli/anagrafica.md`. Test: `tests_contratti_codice_fiscale.py`. Nessuna migrazione, niente `collectstatic`.
+
 ### Elenco dipendenti: tipo contratto e livello dal contratto in vigore (18/12/2026)
 - `anagrafica/services/contratto_in_vigore.py` (nuovo): elenco, filtro «Tipo contratto», schede dei reparti, report dipendenti, stampa scheda, ex dipendenti, reportistica e relativi export leggono tipo e livello dallo storico contratti, come il riquadro «Contratto & Inquadramento». Prima leggevano due campi della scheda non più modificabili: livello sempre vuoto, tipo fermo al vecchio import.
 - Il livello resta un dato HR: senza permesso non compare nella stampa della scheda né nella reportistica (colonne, filtri, conteggi).
