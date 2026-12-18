@@ -2,7 +2,7 @@
 {% load static %}
 
 {% block title %}{{ report.seriale|default:report.file }} · Report CMM{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'produzione/css/produzione.css' %}?v=20261218a">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'produzione/css/produzione.css' %}?v=20261218b">{% endblock %}
 
 {% block content %}
 <div class="prod prod-largo">
@@ -13,6 +13,7 @@
       <h1>{% if report.seriale %}<a class="prod-titolo-link" href="{% url 'produzione:pezzo' %}?pn={{ report.pn|urlencode }}&amp;sn={{ report.seriale|urlencode }}" title="Storia del pezzo">{{ report.seriale }}</a>{% else %}{{ report.file }}{% endif %}</h1>
     </div>
     <div class="prod-filtri">
+      {% if unibili %}<button type="button" class="prod-btn" data-apri-dialogo="unisci">{% if parti %}Programmi uniti: {{ parti|length }}{% else %}Unisci altri programmi{% endif %}</button>{% endif %}
       {% if proposte.vicini %}<a class="prod-btn" href="{% url 'produzione:report_confronta' %}?{% for i in proposte.vicini %}r={{ i }}&amp;{% endfor %}">Confronta</a>{% endif %}
       {% if prod_puo_quote and not report.escluso %}<button type="button" class="prod-btn" data-apri-dialogo="escludi">Escludi dall'analisi</button>{% endif %}
       <a class="prod-btn" href="{% url 'produzione:report_cmm_pdf' report.id %}" target="_blank" rel="noopener">PDF originale</a>
@@ -29,8 +30,15 @@
     <div class="prot-campo"><small>OP</small>{% if op %}<a href="{% url 'produzione:scheda' op.id %}">{{ report.op }}</a>{% else %}<b>{{ report.op|default:"—" }}</b>{% endif %}</div>
     <div class="prot-campo prot-campo-largo"><small>Programma</small><b title="{{ report.programma }}">{{ report.programma|default:"—" }}</b></div>
     <div class="prot-campo"><small>Data</small><b>{{ report.data|date:"d/m/Y"|default:"—" }}</b></div>
-    <div class="prot-campo"><small>Quote</small><b>{% if conta.fuori %}<span class="prot-rosso">{{ conta.fuori }} fuori</span> · {% endif %}{% if conta.limite %}<span class="prot-giallo">{{ conta.limite }} al limite</span> · {% endif %}{{ report.righe }}</b></div>
+    <div class="prot-campo"><small>Quote</small><b>{% if conta.fuori %}<span class="prot-rosso">{{ conta.fuori }} fuori</span> · {% endif %}{% if conta.limite %}<span class="prot-giallo">{{ conta.limite }} al limite</span> · {% endif %}{% if parti %}{{ conta.tutte }}{% else %}{{ report.righe }}{% endif %}</b></div>
   </div>
+  {% if parti %}
+  <div class="prot-uniti" aria-label="Programmi uniti in questo protocollo">
+    <b>Programmi uniti</b>
+    {% for p in parti %}<span class="prot-unito"><span class="prot-ic is-{% if p.conta.fuori %}fuori{% elif p.conta.verifica %}verifica{% else %}ok{% endif %}" aria-hidden="true"></span><a href="{% url 'produzione:report_cmm' p.r.id %}" title="{{ p.r.programma }} · {{ p.r.op|default:'senza OP' }} · apri solo questo report">{{ p.nome }}</a><small>{{ p.r.data|date:"d/m/y"|default:"—" }} · {{ p.conta.tutte }} quote{% if p.conta.fuori %} · {{ p.conta.fuori }} fuori{% endif %}{% if p.altro_op %} · {{ p.r.op|default:"senza OP" }}{% endif %}</small>{% if not forloop.first %}<a class="prot-unito-x" href="?{{ p.senza }}" title="Togli {{ p.nome }}" aria-label="Togli {{ p.nome }}">×</a>{% endif %}</span>{% endfor %}
+    {% if ripetute %}<span>{{ ripetute }} quot{{ ripetute|pluralize:"a,e" }} in più programmi: una riga per ciascuno</span>{% endif %}
+  </div>
+  {% endif %}
   {% if report.escluso %}
   <div class="prod-avviso prod-escluso">
     <span><b>Escluso dall'analisi</b>: {{ report.escluso_motivo }}{% if report.escluso_nota %} · «{{ report.escluso_nota }}»{% endif %}{% if report.escluso_da %} · {% firstof report.escluso_da.get_full_name report.escluso_da.username %}{% endif %}{% if report.escluso_il %}, {{ report.escluso_il|date:"d/m/Y H:i" }}{% endif %}. Non conta in statistiche, grafici e Cpk.</span>
@@ -43,41 +51,42 @@
   <section class="prot" data-protocollo data-andamento="{% url 'produzione:pn_quote' %}?pn={{ report.pn|urlencode }}&amp;prog={{ report.programma_base|urlencode }}&amp;r={{ report.id }}" data-anomalia="{{ url_anomalia }}" data-quota="{% url 'produzione:quota' 0 %}" data-gestione="{{ url_gestione }}">
     <div class="prot-barra">
       <span class="prot-titolo">Protocollo</span>
-      <a class="prot-filtro{% if not filtro %} is-on{% endif %}" href="?">Tutte <b>{{ conta.tutte }}</b></a>
-      <a class="prot-filtro{% if filtro == 'fuori' %} is-on{% endif %}" href="?f=fuori">Fuori <b>{{ conta.fuori }}</b></a>
-      <a class="prot-filtro{% if filtro == 'limite' %} is-on{% endif %}" href="?f=limite" title="Oltre l'80% della tolleranza">Al limite <b>{{ conta.limite }}</b></a>
-      {% if prima %}<a class="prot-filtro{% if filtro == 'cambiate' %} is-on{% endif %}" href="?f=cambiate" title="Differenza dal pezzo prima oltre il 20% della tolleranza">Cambiate dal pezzo prima <b>{{ conta.cambiate }}</b></a>{% endif %}
-      {% if conta.da_segnalare or conta.segnalate %}<a class="prot-filtro{% if filtro == 'da_segnalare' %} is-on{% endif %}" href="?f=da_segnalare" title="Quote fuori o da verificare che nessuna anomalia segnala">Da segnalare <b>{{ conta.da_segnalare }}</b></a>
-      <a class="prot-filtro{% if filtro == 'segnalate' %} is-on{% endif %}" href="?f=segnalate" title="Quote già dentro una segnalazione di Gestione anomalie">Segnalate <b>{{ conta.segnalate }}</b></a>{% endif %}
+      <a class="prot-filtro{% if not filtro %} is-on{% endif %}" href="?{{ con }}">Tutte <b>{{ conta.tutte }}</b></a>
+      <a class="prot-filtro{% if filtro == 'fuori' %} is-on{% endif %}" href="?f=fuori{% if con %}&amp;{{ con }}{% endif %}">Fuori <b>{{ conta.fuori }}</b></a>
+      <a class="prot-filtro{% if filtro == 'limite' %} is-on{% endif %}" href="?f=limite{% if con %}&amp;{{ con }}{% endif %}" title="Oltre l'80% della tolleranza">Al limite <b>{{ conta.limite }}</b></a>
+      {% if prima %}<a class="prot-filtro{% if filtro == 'cambiate' %} is-on{% endif %}" href="?f=cambiate{% if con %}&amp;{{ con }}{% endif %}" title="Differenza dal pezzo prima oltre il 20% della tolleranza">Cambiate dal pezzo prima <b>{{ conta.cambiate }}</b></a>{% endif %}
+      {% if conta.da_segnalare or conta.segnalate %}<a class="prot-filtro{% if filtro == 'da_segnalare' %} is-on{% endif %}" href="?f=da_segnalare{% if con %}&amp;{{ con }}{% endif %}" title="Quote fuori o da verificare che nessuna anomalia segnala">Da segnalare <b>{{ conta.da_segnalare }}</b></a>
+      <a class="prot-filtro{% if filtro == 'segnalate' %} is-on{% endif %}" href="?f=segnalate{% if con %}&amp;{{ con }}{% endif %}" title="Quote già dentro una segnalazione di Gestione anomalie">Segnalate <b>{{ conta.segnalate }}</b></a>{% endif %}
       <span class="prot-cerca"><input type="search" data-prot-cerca placeholder="Cerca quota (nome o gruppo)" aria-label="Cerca quota nel report"></span>
       <span class="prot-mostrate" data-prot-mostrate hidden><span data-prot-conta aria-live="polite"></span><button type="button" class="prot-filtro" data-prot-azzera>Togli filtri e ordine</button></span>
       <span class="prot-spazio"></span>
-      {% if url_anomalia %}<a class="prod-btn prod-btn-piccolo prod-btn-primary" data-prot-segnala data-base="{{ url_anomalia }}" href="{{ url_anomalia }}" hidden>Apri segnalazione con <b>0</b> quote</a>{% endif %}
-      {% if prima %}<a class="prot-filtro" href="{% url 'produzione:report_cmm' prima.id %}{% if filtro %}?f={{ filtro }}{% endif %}" title="Pezzo prima · {{ prima.data|date:'d/m/Y' }}">‹ {{ prima.seriale|default:prima.file|truncatechars:18 }}</a>{% endif %}
-      {% if dopo %}<a class="prot-filtro" href="{% url 'produzione:report_cmm' dopo.id %}{% if filtro %}?f={{ filtro }}{% endif %}" title="Pezzo dopo · {{ dopo.data|date:'d/m/Y' }}">{{ dopo.seriale|default:dopo.file|truncatechars:18 }} ›</a>{% endif %}
+      {% if segnala %}<a class="prod-btn prod-btn-piccolo prod-btn-primary" data-prot-segnala data-base="{{ url_anomalia }}" href="{{ url_anomalia }}" hidden>Apri segnalazione con <b>0</b> quote</a>{% endif %}
+      {% if prima %}<a class="prot-filtro" href="{% url 'produzione:report_cmm' prima.id %}{% if filtro %}?f={{ filtro }}{% if con %}&amp;{{ con }}{% endif %}{% elif con %}?{{ con }}{% endif %}" title="Pezzo prima · {{ prima.data|date:'d/m/Y' }}">‹ {{ prima.seriale|default:prima.file|truncatechars:18 }}</a>{% endif %}
+      {% if dopo %}<a class="prot-filtro" href="{% url 'produzione:report_cmm' dopo.id %}{% if filtro %}?f={{ filtro }}{% if con %}&amp;{{ con }}{% endif %}{% elif con %}?{{ con }}{% endif %}" title="Pezzo dopo · {{ dopo.data|date:'d/m/Y' }}">{{ dopo.seriale|default:dopo.file|truncatechars:18 }} ›</a>{% endif %}
       <button type="button" class="prot-filtro" data-prot-densita aria-pressed="false">Compatta</button>
     </div>
     {% if righe %}
     <div class="prot-corpo">
       <nav class="prot-albero" aria-label="Quote per gruppo">
-        <h3>Quote</h3>
-        {% for g in gruppi %}
+        {% if not parti %}<h3>Quote</h3>{% endif %}
+        {% for g in gruppi %}{% if g.apre %}<h3 data-prog title="{{ g.prog }}">{{ g.prog_nome }}</h3>{% endif %}
         <div class="prot-nodo"><span class="prot-ic is-{{ g.stato }}" aria-hidden="true"></span><b>{{ g.nome|title|truncatechars:30 }}</b><span class="prot-n">{{ g.righe|length }}</span></div>
-        {% for r in g.righe %}<a class="prot-foglia" href="#q-{{ r.m.indice }}" data-i="{{ r.m.indice }}"><span class="prot-ic is-{{ r.stato }}" aria-hidden="true"></span>{{ r.m.nome|truncatechars:26 }}</a>{% endfor %}
+        {% for r in g.righe %}<a class="prot-foglia" href="#q-{{ r.k }}" data-i="{{ r.k }}"><span class="prot-ic is-{{ r.stato }}" aria-hidden="true"></span>{{ r.m.nome|truncatechars:26 }}</a>{% endfor %}
         {% endfor %}
       </nav>
       <div class="prot-tabella">
-        <table class="prot-tab" data-table-id="produzione-report-quote" data-fm-hide-controls="1" data-fm-viewport="0" data-fm-autofit="0" data-fm-fold="0" data-fm-resize="0" data-fm-progressive="0" data-fm-fullload="0">
-          <thead><tr>{% if url_anomalia %}<th class="prot-spunta"><input type="checkbox" data-prot-tutte title="Tutte le quote da segnalare" aria-label="Scegli tutte le quote da segnalare"></th>{% endif %}<th class="l" data-col="quota" data-col-type="text">Quota</th><th class="prot-id" data-col="id" data-col-type="select" data-col-options="{{ tipi_id }}" title="Il tipo di caratteristica scritto nella colonna ID del report">ID</th><th data-col="nominale" data-col-type="number" data-col-range="1" data-col-sortable="1" data-col-filterable="1">Nominale</th><th data-col="tol_sup" data-col-type="number" data-col-range="1" data-col-sortable="1" data-col-filterable="1">Toll. sup</th><th data-col="tol_inf" data-col-type="number" data-col-range="1" data-col-sortable="1" data-col-filterable="1">Toll. inf</th><th data-col="misurato" data-col-type="number" data-col-range="1" data-col-sortable="1" data-col-filterable="1">Misurato</th><th data-col="deviazione" data-col-type="number" data-col-range="1" data-col-sortable="1" data-col-filterable="1">Deviazione</th><th class="l" data-col="grafico" data-col-type="text" data-col-sortable="0" data-col-filterable="0">Grafico</th><th data-col="fuori_di" data-col-type="number" data-col-range="1" data-col-sortable="1" data-col-filterable="1">Fuori di</th><th data-col="usata" data-col-type="number" data-col-range="1" data-col-sortable="1" data-col-filterable="1">Usata</th></tr></thead>
+        <table class="prot-tab{% if parti %} is-unita{% endif %}" data-table-id="produzione-report-quote{% if parti %}-uniti{% endif %}" data-fm-hide-controls="1" data-fm-viewport="0" data-fm-autofit="0" data-fm-fold="0" data-fm-resize="0" data-fm-progressive="0" data-fm-fullload="0">
+          <thead><tr>{% if segnala %}<th class="prot-spunta"><input type="checkbox" data-prot-tutte title="Tutte le quote da segnalare" aria-label="Scegli tutte le quote da segnalare"></th>{% endif %}<th class="l" data-col="quota" data-col-type="text">Quota</th><th class="prot-id" data-col="id" data-col-type="select" data-col-options="{{ tipi_id }}" title="Il tipo di caratteristica scritto nella colonna ID del report">ID</th>{% if parti %}<th class="l" data-col="programma" data-col-type="select" data-col-options="{{ tipi_prog }}" title="Il programma CMM che ha misurato la quota">Programma</th>{% endif %}<th data-col="nominale" data-col-type="number" data-col-range="1" data-col-sortable="1" data-col-filterable="1">Nominale</th><th data-col="tol_sup" data-col-type="number" data-col-range="1" data-col-sortable="1" data-col-filterable="1">Toll. sup</th><th data-col="tol_inf" data-col-type="number" data-col-range="1" data-col-sortable="1" data-col-filterable="1">Toll. inf</th><th data-col="misurato" data-col-type="number" data-col-range="1" data-col-sortable="1" data-col-filterable="1">Misurato</th><th data-col="deviazione" data-col-type="number" data-col-range="1" data-col-sortable="1" data-col-filterable="1">Deviazione</th><th class="l" data-col="grafico" data-col-type="text" data-col-sortable="0" data-col-filterable="0">Grafico</th><th data-col="fuori_di" data-col-type="number" data-col-range="1" data-col-sortable="1" data-col-filterable="1">Fuori di</th><th data-col="usata" data-col-type="number" data-col-range="1" data-col-sortable="1" data-col-filterable="1">Usata</th></tr></thead>
           {# Un solo tbody: ordinamento e filtri per colonna (fm-table-enhanced.js) lavorano sul primo. #}
           <tbody>
           {% for g in gruppi %}
-            <tr class="prot-gruppo"><th colspan="{% if url_anomalia %}11{% else %}10{% endif %}" scope="rowgroup">{{ g.nome }} <span>· {{ g.righe|length }}{% if g.fuori %} · {{ g.fuori }} fuori{% endif %}</span></th></tr>
+            <tr class="prot-gruppo"><th colspan="{% if segnala %}{% if parti %}12{% else %}11{% endif %}{% elif parti %}11{% else %}10{% endif %}" scope="rowgroup">{% if parti %}{{ g.prog_nome }} › {% endif %}{{ g.nome }} <span>· {{ g.righe|length }}{% if g.fuori %} · {{ g.fuori }} fuori{% endif %}</span></th></tr>
             {% for r in g.righe %}{% with m=r.m %}
-            <tr class="prot-riga is-{{ r.stato }}" id="q-{{ m.indice }}" data-i="{{ m.indice }}" data-gruppo="{{ g.nome }}" tabindex="0">
-              {% if url_anomalia %}<td class="prot-spunta">{% if r.segn %}{% with s=r.segn.0 %}<a class="prot-gia" href="{{ url_gestione }}&amp;anomalia={{ s.id }}" title="Già segnalata nell'anomalia {{ s.id }}{% if not s.certo %} (collegata dal nome della caratteristica){% endif %}: aprila" aria-label="Già segnalata: apri l'anomalia {{ s.id }}">↗</a>{% endwith %}{% else %}<input type="checkbox" data-prot-quota value="{{ m.indice }}"{% if r.da_segnalare %} data-da-segnalare="1"{% endif %} aria-label="Scegli {{ m.nome }} per la segnalazione">{% endif %}</td>{% endif %}
-              <td class="l" data-sort-value="{{ m.nome }}"><span class="prot-ic is-{{ r.stato }}" title="{% if r.stato == 'fuori' %}Fuori tolleranza{% elif r.stato == 'verifica' %}Da verificare: il calcolo e l'eccedenza del report non coincidono{% elif r.stato == 'limite' %}Al limite (oltre l'80%){% elif m.senza_tolleranza %}Senza tolleranza: valore da seguire{% else %}In tolleranza{% endif %}"></span> <b>{{ m.nome }}</b>{% if r.deriva %} <span class="prot-deriva" title="In deriva verso il limite">deriva</span>{% endif %} <span class="prot-segn">{% for s in r.segn %}<a class="prod-stato {% if s.aperta %}is-allerta{% else %}is-attivo{% endif %}" href="{{ url_gestione }}&amp;anomalia={{ s.id }}" title="{% if s.aperta %}Anomalia aperta{% else %}Anomalia chiusa{% endif %}{% if not s.certo %} · collegata dal nome della caratteristica{% endif %}">Anomalia {{ s.id }}{% if not s.certo %} ~{% endif %}</a> {% empty %}{% if r.da_segnalare %}<span class="prod-stato is-warning">Da segnalare</span>{% endif %}{% endfor %}</span><span class="prot-nel-gruppo" title="{{ g.nome }}">{{ g.nome }}</span></td>
-              <td class="l prot-id" data-sort-value="{{ r.idt.nome|default:'' }}">{% if r.idt %}<i title="{{ r.idt.nome }}" aria-label="{{ r.idt.nome }}"{% if not r.idt.simbolo %} class="is-sigla"{% endif %}>{% if r.idt.simbolo %}{{ r.idt.simbolo }}{% else %}{{ r.idt.nome|slice:":3" }}{% endif %}</i>{% else %}<span class="prod-nota">—</span>{% endif %}</td>
+            <tr class="prot-riga is-{{ r.stato }}" id="q-{{ r.k }}" data-i="{{ r.k }}" data-gruppo="{{ g.nome }}" tabindex="0">
+              {% if segnala %}<td class="prot-spunta">{% if r.segn %}{% with s=r.segn.0 %}<a class="prot-gia" href="{{ r.gestione }}&amp;anomalia={{ s.id }}" title="Già segnalata nell'anomalia {{ s.id }}{% if not s.certo %} (collegata dal nome della caratteristica){% endif %}: aprila" aria-label="Già segnalata: apri l'anomalia {{ s.id }}">↗</a>{% endwith %}{% elif r.segnala %}<input type="checkbox" data-prot-quota value="{{ m.indice }}"{% if parti %} data-base="{{ r.segnala }}" data-prog="{{ r.prog_nome }}"{% endif %}{% if r.da_segnalare %} data-da-segnalare="1"{% endif %} aria-label="Scegli {{ m.nome }} per la segnalazione">{% endif %}</td>{% endif %}
+              <td class="l" data-sort-value="{{ m.nome }}"><span class="prot-ic is-{{ r.stato }}" title="{% if r.stato == 'fuori' %}Fuori tolleranza{% elif r.stato == 'verifica' %}Da verificare: il calcolo e l'eccedenza del report non coincidono{% elif r.stato == 'limite' %}Al limite (oltre l'80%){% elif m.senza_tolleranza %}Senza tolleranza: valore da seguire{% else %}In tolleranza{% endif %}"></span> <b>{{ m.nome }}</b>{% if r.anche %} <span class="prot-anche" title="Misurata anche in {% for a in r.anche %}{{ a.nome }}: {{ a.x|floatformat:4 }}{% if not forloop.last %} · {% endif %}{% endfor %}">in {{ r.anche|length|add:1 }} programmi</span>{% endif %}{% if r.deriva %} <span class="prot-deriva" title="In deriva verso il limite">deriva</span>{% endif %} <span class="prot-segn">{% for s in r.segn %}<a class="prod-stato {% if s.aperta %}is-allerta{% else %}is-attivo{% endif %}" href="{{ r.gestione }}&amp;anomalia={{ s.id }}" title="{% if s.aperta %}Anomalia aperta{% else %}Anomalia chiusa{% endif %}{% if not s.certo %} · collegata dal nome della caratteristica{% endif %}">Anomalia {{ s.id }}{% if not s.certo %} ~{% endif %}</a> {% empty %}{% if r.da_segnalare %}<span class="prod-stato is-warning">Da segnalare</span>{% endif %}{% endfor %}</span><span class="prot-nel-gruppo" title="{{ g.nome }}">{{ g.nome }}</span></td>
+              <td class="l prot-id" data-sort-value="{{ r.idt.nome|default:'' }}">{% if r.idt %}<i title="{{ r.idt.nome }}" aria-label="{{ r.idt.nome }}"{% if not r.idt.simbolo %} class="is-sigla"{% endif %}>{% if r.idt.simbolo %}{{ r.idt.simbolo }}{% else %}{{ r.idt.nome|slice:":3" }}{% endif %}</i>{% else %}<span class="prod-nota">—</span>{% endif %}</td>{% if parti %}
+              <td class="l prot-prog" data-sort-value="{{ r.prog_nome }}" title="{{ r.prog }}">{{ r.prog_nome }}</td>{% endif %}
               <td data-sort-value="{{ m.nominale|stringformat:'.4f' }}">{{ m.nominale|floatformat:4 }}</td>
               {% if m.senza_tolleranza %}<td class="prod-nota" data-sort-value="" title="Il report stampa questo valore senza tolleranza: se ne segue l'andamento, non si giudica">senza toll.</td><td class="prod-nota" data-sort-value="">—</td>{% else %}
               <td data-sort-value="{{ m.tol_sup|stringformat:'.4f' }}">{% if m.tol_sup > 0 %}+{% endif %}{{ m.tol_sup|floatformat:4 }}</td>
@@ -96,7 +105,7 @@
       </div>
       <aside class="prot-det" data-prot-det aria-live="polite"><p class="prod-nota">Scegli una quota per vederne il dettaglio.</p></aside>
     </div>
-    <div class="prot-legenda"><span><i class="z"></i>tolleranza</span><span><i class="a"></i>fino all'80%</span><span><i class="ok"></i>dentro</span><span><i class="li"></i>al limite (oltre l'80%)</span><span><i class="fu"></i>fuori</span><span class="prot-spazio"></span><span>Clic su una quota: il suo dettaglio · ↑ ↓ per scorrere{% if url_anomalia %} · spunta le quote per aprire una segnalazione{% endif %}</span></div>
+    <div class="prot-legenda"><span><i class="z"></i>tolleranza</span><span><i class="a"></i>fino all'80%</span><span><i class="ok"></i>dentro</span><span><i class="li"></i>al limite (oltre l'80%)</span><span><i class="fu"></i>fuori</span><span class="prot-spazio"></span><span>Clic su una quota: il suo dettaglio · ↑ ↓ per scorrere{% if segnala %} · spunta le quote per aprire una segnalazione{% endif %}</span></div>
     {{ pannello|json_script:"prot-dati" }}
     {% else %}
     <p class="prod-vuoto">{% if filtro %}Nessuna quota con questo filtro.{% elif report.da_rileggere %}Report non ancora riletto con il lettore aggiornato: il giro dei report lo rilegge (oppure «Leggi i report» in Quote CMM).{% else %}Nessuna quota letta da questo report.{% endif %}</p>
@@ -111,6 +120,18 @@
   </section>
   {% endif %}
 </div>
+{% if unibili %}
+<dialog class="prod-dialogo" id="dialogo-unisci" aria-labelledby="unisci-titolo">
+  <form method="get" action="{% url 'produzione:report_cmm' report.id %}">
+    <h2 id="unisci-titolo">Unisci altri programmi</h2>
+    <p class="prod-nota">Altri programmi che hanno misurato {{ report.seriale }}: di ognuno si prende l'ultimo report valido. È solo una vista, i report restano separati.</p>
+    <div class="prot-unisci-elenco">
+    {% for u in unibili %}<label><input type="checkbox" name="u" value="{{ u.prog }}"{% if u.scelto or not parti and not u.altro_op %} checked{% endif %}><span><b>{{ u.nome }}</b><small>{{ u.r.data|date:"d/m/Y"|default:"senza data" }} · {{ u.r.righe }} quote{% if u.r.fuori %} · {{ u.r.fuori }} fuori{% endif %}</small>{% if u.altro_op %}<small class="prot-giallo">Altro OP: {{ u.r.op|default:"non indicato" }}. Controlla che sia lo stesso pezzo.</small>{% endif %}</span></label>{% endfor %}
+    </div>
+    <div class="prod-dialogo-azioni"><button type="button" class="prod-btn" data-chiudi-dialogo>Annulla</button><button type="submit" class="prod-btn prod-btn-primary">Unisci</button></div>
+  </form>
+</dialog>
+{% endif %}
 {% if prod_puo_quote and not report.escluso %}
 <dialog class="prod-dialogo" id="dialogo-escludi" aria-labelledby="escludi-titolo">
   <form method="post" action="{% url 'produzione:report_escludi' report.id %}">
@@ -123,9 +144,9 @@
     <div class="prod-dialogo-azioni"><button type="button" class="prod-btn" data-chiudi-dialogo>Annulla</button><button type="submit" class="prod-btn prod-btn-primary">Escludi</button></div>
   </form>
 </dialog>
-<script src="{% static 'produzione/js/dialoghi.js' %}?v=20261125a" defer></script>
 {% endif %}
+<script src="{% static 'produzione/js/dialoghi.js' %}?v=20261125a" defer></script>
 <script src="{% static 'produzione/js/confronta.js' %}?v=20261126a" defer></script>
-<script src="{% static 'produzione/js/quota_pannello.js' %}?v=20261218a" defer></script>
-<script src="{% static 'produzione/js/protocollo.js' %}?v=20261218a" defer></script>
+<script src="{% static 'produzione/js/quota_pannello.js' %}?v=20261218b" defer></script>
+<script src="{% static 'produzione/js/protocollo.js' %}?v=20261218b" defer></script>
 {% endblock %}

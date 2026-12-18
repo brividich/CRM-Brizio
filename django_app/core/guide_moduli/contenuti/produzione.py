@@ -81,7 +81,7 @@ GUIDA = {
             "titolo": "Analisi quote dai report CMM",
             "blocchi": [
                 ("p", "I report CMM in PDF della cartella Collaudo si leggono da soli ogni ora. Dalla scheda del P/N, "
-                      "«Analisi quote»: filtri per programma, periodo, OP e S/N da evidenziare; elenco delle quote con "
+                      "«Analisi quote»: filtri per programma, «Insieme a» (altri programmi dello stesso P/N, anche con «Unisci le quote uguali»), periodo, OP e S/N da evidenziare; elenco delle quote con "
                       "filtri (andate fuori, sotto obiettivo, vicine al limite, da verificare) e ordinamenti; quattro viste: "
                       "Quota (statistiche Cp/Cpk, grafico con zona di tolleranza, zoom, distribuzione, tabella), Mappa "
                       "(tutte le quote × tutti i report, colore = tolleranza usata), Confronto (fino a 6 quote in % "
@@ -138,7 +138,7 @@ GUIDA = {
                       "gruppo a sinistra, tabella con deviazione, grafico (tolleranza, fascia all'80%, barra verde/gialla/rossa), "
                       "«Fuori di» e «Usata», dettaglio della quota a destra con l'andamento sugli ultimi 30 pezzi (frecce ↑ ↓ "
                       "per scorrere); ogni colonna si ordina (clic sul nome) e si filtra (imbuto: testo, tipo, «Da»/«A» per i "
-                      "numeri), «Togli filtri e ordine» riporta al report; filtri Fuori, Al limite, Cambiate dal pezzo prima; «‹ S/N / S/N ›», «Compatta», «PDF "
+                      "numeri), «Togli filtri e ordine» riporta al report; «Unisci altri programmi» mette in un solo protocollo gli altri programmi dello stesso S/N; filtri Fuori, Al limite, Cambiate dal pezzo prima; «‹ S/N / S/N ›», «Compatta», «PDF "
                       "originale», «Apri segnalazione anomalia» con il pannello «📄 Dal report CMM (PDF)» già pronto."),
                 ("p", "Pagina del pezzo (clic sul S/N nel titolo del report o nella tabella «Pezzi e fasi» dell'OP): timbro "
                       "«Stato pezzo» dall'ultimo report di ogni fase (la rimisura sostituisce la misura fuori), «Multi-protocollo» "

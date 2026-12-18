@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Controllo dimensionale: più programmi dello stesso P/N insieme (18/12/2026)
+- Report CMM, «Unisci altri programmi»: un solo protocollo con i programmi che hanno misurato lo stesso S/N, colonna «Programma», conteggi ed esito complessivi (`views.py`, `report_cmm_pagine.py`, `report_cmm.html`, `protocollo.js`, `quota_pannello.js`, `produzione.css`).
+- Analisi quote, «Insieme a» e «Unisci le quote uguali»: quote di più programmi nello stesso elenco; Cpk complessivo solo se i programmi sono allineati (`analisi_quote.js`, `spc.js`, `analisi_quote.css`, `_analisi_app.html`, `report_cmm_indice.py`). PDF di capacità con una sezione per programma (`pdf_capacita.py`), CSV con la colonna «Programma».
+- Corretto: sotto «Note sulla quota» compariva «null» a chi non ha il permesso di gestire le quote.
+- Guida, Centro guide, `docs/moduli/produzione.md`. Test: `tests_programmi_uniti.py`. Nessuna migrazione; serve `collectstatic`.
+
 ### Anomalie: la citazione con «@» arriva sempre nel portale (18/12/2026)
 - `core/notifiche.py` (`ignora_preferenza`), `anomalie/conversazione_avvisi.py`: chi è citato riceve la notifica anche se le ha spente nelle sue preferenze; lo spegnimento dell'amministratore vale sempre e chi scrive lo legge subito.
 - `gestione_anomalie.jsx` (bundle ricompilato), guida, Centro guide, `docs/moduli/anomalie.md`. Test: `tests_conversazione_fase2.py`. Nessuna migrazione; serve `collectstatic`.

@@ -52,6 +52,7 @@
     return (o.testa || "") +
       "<h3><span class='prot-ic is-" + q.stato + "' aria-hidden='true'></span>" + esc(q.nome) + "</h3>" +
       (q.idt ? "<p class='prot-det-id'>" + (q.idt.simbolo ? "<i aria-hidden='true'>" + esc(q.idt.simbolo) + "</i> " : "") + esc(q.idt.nome) + "</p>" : "") +
+      (q.prog ? "<p class='prot-det-id'>Programma " + esc(q.prog) + "</p>" : "") +
       segnalazioni(q, o) +
       "<div class='prot-kv'><span>Nominale</span><b>" + num(q.nom) + "</b>" +
       "<span>Tolleranza sup / inf</span><b>" + (q.sup === q.inf ? "senza tolleranza" : num(q.sup, 4, true) + " / " + num(q.inf, 4, true)) + "</b>" +
@@ -173,10 +174,29 @@
     function spunte() { return Array.prototype.slice.call(radice.querySelectorAll(sel)); }
     function aggiorna() {
       var scelte = spunte().filter(function (c) { return c.checked; });
-      bott.hidden = !scelte.length;
-      bott.querySelector("b").textContent = scelte.length;
-      bott.lastChild.textContent = scelte.length === 1 ? " quota" : " quote";
-      bott.href = base + (base.indexOf("?") < 0 ? "?" : "&") + "quote=" + encodeURIComponent(scelte.map(function (c) { return c.value; }).join(","));
+      /* protocollo unito: una segnalazione riguarda un report solo, quindi un pulsante per ogni programma scelto */
+      Array.prototype.forEach.call(radice.querySelectorAll("[data-segnala-altro]"), function (b) { b.remove(); });
+      var gruppi = [], per = {};
+      scelte.forEach(function (c) {
+        var b = c.getAttribute("data-base") || base;
+        if (!per[b]) { per[b] = { base: b, prog: c.getAttribute("data-prog"), q: [] }; gruppi.push(per[b]); }
+        per[b].q.push(c.value);
+      });
+      bott.hidden = !gruppi.length;
+      var dopo = bott;
+      (gruppi.length ? gruppi : [{ base: base, q: [] }]).forEach(function (g, i) {
+        var b = bott;
+        if (i) {
+          b = bott.cloneNode(true);
+          b.removeAttribute("data-prot-segnala");
+          b.setAttribute("data-segnala-altro", "");
+          dopo.parentNode.insertBefore(b, dopo.nextSibling);
+        }
+        dopo = b;
+        b.querySelector("b").textContent = g.q.length;
+        b.lastChild.textContent = (g.q.length === 1 ? " quota" : " quote") + (g.prog ? " · " + g.prog : "");
+        b.href = g.base + (g.base.indexOf("?") < 0 ? "?" : "&") + "quote=" + encodeURIComponent(g.q.join(","));
+      });
       spunte().forEach(function (c) { var tr = c.closest("tr"); if (tr) tr.classList.toggle("is-scelta", c.checked); });
     }
     radice.addEventListener("change", function (e) {

@@ -609,3 +609,21 @@ body.prod-incorporata .content{padding:10px!important;margin:0!important;max-wid
 .prod-btn[hidden],.prot-filtro[hidden]{display:none!important}
 .prot-albero [hidden],.prot-tab [hidden]{display:none!important}   /* «Cerca quota» del protocollo */
 .content:has(> .prod){width:min(100%,1968px)}   /* il portale centra a 1680 px: il modulo arriva a 1920 px + margini */
+
+/* Protocollo con più programmi uniti («Unisci altri programmi») */
+.prot-uniti{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;margin:0 0 10px;font-size:12.5px;color:var(--text-mid)}
+.prot-uniti>b{color:var(--text)}
+.prot-unito{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--border);border-radius:8px;background:var(--surface);padding:4px 9px}
+.prot-unito a{color:var(--text);font-weight:700;text-decoration:none}
+.prot-unito a:hover{text-decoration:underline}
+.prot-unito .prot-unito-x{color:var(--text-mid);font-size:16px;line-height:1;padding:0 3px}
+.prot-tab td.prot-prog{font-size:12px;color:var(--text-mid);max-width:150px;overflow:hidden;text-overflow:ellipsis}
+.prot-anche{display:block;width:max-content;margin-top:2px;font-size:10.5px;font-weight:700;border:1px solid var(--border);border-radius:999px;padding:0 6px;color:var(--text-mid)}
+.prot-unisci-elenco{display:flex;flex-direction:column;gap:2px;max-height:50vh;overflow:auto}
+.prot-unisci-elenco label{display:flex;gap:10px;align-items:flex-start;padding:7px 8px;border-radius:8px;cursor:pointer}
+.prot-unisci-elenco label:hover{background:var(--thead-bg)}
+.prot-unisci-elenco input{margin-top:3px}
+.prot-unisci-elenco small{display:block;font-size:12px;color:var(--text-mid)}
+.prot-unisci-elenco small.prot-giallo{color:var(--warning-text,#a16207);font-weight:700}
+.prot-tab.is-unita .prot-segn{display:block}   /* la colonna Programma prende il posto delle pillole accanto al nome */
+.prot-corpo .prot-tab.is-unita td,.prot-corpo .prot-tab.is-unita thead th{padding-left:6px;padding-right:6px}

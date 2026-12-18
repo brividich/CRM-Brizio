@@ -249,9 +249,12 @@ def pn_quote(request):
     if prog not in {p["programma_base"] for p in programmi}:
         prog = programmi[0]["programma_base"] if programmi else ""
     stato = {k: (request.GET.get(k) or "").strip()[:2000] for k in ("q", "nom", "r", "tab", "per", "da", "a", "op", "cmp", "f", "ord",
-                                                                   "rs", "tutte", "esclusi", "v3d")}
+                                                                   "rs", "tutte", "esclusi", "v3d", "uq")}
     stato["fin"] = cmm.finestra()
     stato["prog"] = prog
+    # programmi da vedere insieme a quello scelto (?pu=<programma>, ripetuto): solo quelli del P/N
+    noti = [p["programma_base"] for p in programmi]
+    stato["pu"] = [p for p in dict.fromkeys(request.GET.getlist("pu")) if p in noti and p != prog]
     return render(request, "produzione/quote.html", _ctx(
         request, "pn", pn=pn, programmi=programmi, prog=prog, stato=stato, url_smo_nuova=_url_smo_nuova(request),
         cartella=CartellaReportCMM.objects.filter(pn=pn).order_by("-letta_il").first(), attivo=cmm.attivo(),
@@ -569,34 +572,46 @@ def quote_pdf(request):
     per = request.GET.get("per") or ""
     if per.isdigit():
         da, a = timezone.localdate() - timedelta(days=int(per)), None
-    dati = cmm.dati_programma(pn, prog, da, a)
     op = {x for x in (request.GET.get("op") or "").split("~") if x}
-    tieni = None
-    if request.GET.get("tutte") != "1":
-        tieni = set(cmm.ultima_per_seriale(dati["report"]))
-    scelti = [int(x) for x in (request.GET.get("rs") or "").split("~") if x.isdigit()]
-    if scelti:
-        ids = set(scelti)
-        tieni = {i for i in (tieni if tieni is not None else range(len(dati["report"]))) if dati["report"][i][0] in ids}
+    scelti = {int(x) for x in (request.GET.get("rs") or "").split("~") if x.isdigit()}
     fin = request.GET.get("fin") or ""
-    if fin.isdigit() and int(fin) > 0:      # finestra di riferimento: gli ultimi N pezzi fra quelli dei filtri
-        validi = [i for i in (tieni if tieni is not None else range(len(dati["report"])))
-                  if not dati["report"][i][6] and (not op or (dati["report"][i][2] or "—") in op)]
-        tieni = set(sorted(validi)[-int(fin):])
+    fin = int(fin) if fin.isdigit() else 0
+    # Più programmi insieme (?pu=): una sezione per programma. Le quote di un programma aggiunto arrivano come
+    # «<id> @ <programma>» (id di analisi_quote.js), quelle del primo col solo id.
+    noti = {p["programma_base"] for p in cmm.programmi_del_pn(pn)}
+    altri = [p for p in dict.fromkeys(request.GET.getlist("pu")) if p in noti and p != prog][:pagine_cmm.MAX_PROGRAMMI_UNITI]
     quote = {x for x in (request.GET.get("quote") or "").split("~") if x}
-    righe = pdf_capacita.righe_capacita(dati, quote or None, op, tieni)
-    date_rep = [r[3] for r in dati["report"] if r[3]]
+    blocchi, date_rep = [], []
+    for p in [prog, *altri]:
+        sue = None
+        if quote:
+            sue = {q for q in quote if not any(q.endswith(f" @ {x}") for x in altri)} if p == prog else {
+                q[:-len(f" @ {p}")] for q in quote if q.endswith(f" @ {p}")}
+            if not sue:
+                continue
+        dati = cmm.dati_programma(pn, p, da, a)
+        tieni = set(range(len(dati["report"]))) if request.GET.get("tutte") == "1" else set(cmm.ultima_per_seriale(dati["report"]))
+        if scelti:
+            tieni = {i for i in tieni if dati["report"][i][0] in scelti}
+        if fin:      # finestra di riferimento: gli ultimi N pezzi fra quelli dei filtri
+            validi = [i for i in tieni if not dati["report"][i][6] and (not op or (dati["report"][i][2] or "—") in op)]
+            tieni = set(sorted(validi)[-fin:])
+        blocchi.append((dati, pdf_capacita.righe_capacita(dati, sue, op, tieni)))
+        date_rep += [r[3] for r in dati["report"] if r[3]]
+    if not blocchi:
+        raise Http404
+    n_righe = sum(len(r) for _d, r in blocchi)
     filtri = " · ".join(filter(None, [
         f"{date.fromisoformat(min(date_rep)):%d/%m/%Y}–{date.fromisoformat(max(date_rep)):%d/%m/%Y}" if date_rep else "",
         f"OP {', '.join(sorted(op))}" if op else "tutti gli OP",
-        (f"{len(quote)} quote scelte" if len(quote) > 1 else "1 quota scelta") if quote else f"{len(righe)} quote",
+        (f"{len(quote)} quote scelte" if len(quote) > 1 else "1 quota scelta") if quote else f"{n_righe} quote",
         "ultima misura per S/N" if request.GET.get("tutte") != "1" else "tutte le misure",
-        f"ultimi {fin} pezzi" if fin.isdigit() and int(fin) > 0 else "",
+        f"ultimi {fin} pezzi{' per programma' if len(blocchi) > 1 else ''}" if fin else "",
     ]))
-    contenuto = pdf_capacita.genera(pn, dati, righe, filtri, request.user.get_full_name() or request.user.get_username())
-    log_action(request, "produzione_quote_pdf", "produzione", {"pn": pn, "prog": prog, "quote": len(righe)})
+    contenuto = pdf_capacita.genera(pn, blocchi, filtri, request.user.get_full_name() or request.user.get_username())
+    log_action(request, "produzione_quote_pdf", "produzione", {"pn": pn, "prog": prog, "altri": altri, "quote": n_righe})
     resp = HttpResponse(contenuto, content_type="application/pdf")
-    resp["Content-Disposition"] = f'attachment; filename="Capacita_{pn}_{prog}.pdf"'
+    resp["Content-Disposition"] = f'attachment; filename="Capacita_{pn}_{prog if len(blocchi) == 1 else f'{len(blocchi)}_programmi'}.pdf"'
     return resp
 
 
@@ -619,6 +634,26 @@ def pn_leggi_report(request):
     return redirect(f"{reverse('produzione:pn_quote')}?{urlencode({'pn': pn})}")
 
 
+def _righe_protocollo(report: ReportCMM, st) -> dict:
+    """Le righe di un report con le anomalie che le segnalano, i conteggi e il link per segnalarle (se l'OP c'è)."""
+    dati = pagine_cmm.righe_report(report, stato=st)
+    righe = dati["righe"]
+    op = op_db.per_titolo(report.op) if report.op and op_db.disponibile() else None
+    dati["op"] = op
+    dati["url_anomalia"] = (f"{reverse('apertura_segnalazione')}?{urlencode({'op_id': op['id'], 'report_cmm': report.pk})}"
+                            if op else "")
+    segnalate = segnalazioni.segnalate_del_report(report, [r["m"] for r in righe])
+    gestione = services.url_anomalie(report.op) if report.op else ""
+    for r in righe:
+        r["k"] = r["m"].indice
+        r["segnala"], r["gestione"] = dati["url_anomalia"], gestione
+        r["segn"] = segnalate.get(r["m"].indice, [])
+        r["da_segnalare"] = bool((r["m"].fuori or r["m"].da_verificare) and not r["segn"])
+    dati["conta"]["segnalate"] = sum(1 for r in righe if r["segn"])
+    dati["conta"]["da_segnalare"] = sum(r["da_segnalare"] for r in righe)
+    return dati
+
+
 @login_required
 @require_GET
 def report_cmm(request, pk: int):
@@ -628,15 +663,30 @@ def report_cmm(request, pk: int):
     report = get_object_or_404(ReportCMM, pk=pk)
     st = cmm.stato_analisi(report.pn)
     altri = [r for r in pagine_cmm.report_del_pezzo(report.pn, report.seriale) if r.pk != report.pk] if report.seriale else []
-    dati = pagine_cmm.righe_report(report, stato=st)
+    # «Unisci altri programmi» (?u=<programma>, ripetuto): stesso pezzo, l'ultimo report valido di ogni programma scelto.
+    unibili = pagine_cmm.programmi_del_pezzo(report, altri, request.GET.getlist("u"))
+    uniti = [u for u in unibili if u["scelto"]]
+    dati = _righe_protocollo(report, st)
+    conta = dati["conta"]
+    parti = [{"prog": report.programma_base, "r": report, "righe": dati["righe"], "conta": conta, "url_anomalia": dati["url_anomalia"]}]
+    ripetute = 0
+    if uniti:
+        parti[0]["nome"] = pagine_cmm.etichette_programmi(
+            report.pn, [report.programma_base, *(u["prog"] for u in unibili)])[report.programma_base]
+        for u in uniti:
+            p = _righe_protocollo(u["r"], st)
+            parti.append({"prog": u["prog"], "nome": u["nome"], "r": u["r"], "righe": p["righe"], "conta": p["conta"],
+                          "url_anomalia": p["url_anomalia"], "altro_op": u["altro_op"],
+                          "senza": urlencode([("u", x["prog"]) for x in uniti if x is not u])})
+        for i, p in enumerate(parti):
+            for r in p["righe"]:
+                r.update(prog=p["prog"], prog_nome=p["nome"])
+                if i:
+                    r["k"] = f"{p['r'].pk}-{r['m'].indice}"       # chiave unica nella pagina: l'indice si ripete fra i report
+        ripetute = pagine_cmm.segna_ripetute([r for p in parti for r in p["righe"]])
+        conta = {k: sum(p["conta"][k] for p in parti) for k in conta}
     filtro = request.GET.get("f", "")
-    righe = dati["righe"]
-    segnalate = segnalazioni.segnalate_del_report(report, [r["m"] for r in righe])
-    for r in righe:
-        r["segn"] = segnalate.get(r["m"].indice, [])
-        r["da_segnalare"] = bool((r["m"].fuori or r["m"].da_verificare) and not r["segn"])
-    dati["conta"]["segnalate"] = sum(1 for r in righe if r["segn"])
-    dati["conta"]["da_segnalare"] = sum(r["da_segnalare"] for r in righe)
+    righe = [r for p in parti for r in p["righe"]]
     if filtro == "fuori":
         righe = [r for r in righe if r["m"].fuori or r["m"].da_verificare]
     elif filtro == "limite":
@@ -650,12 +700,8 @@ def report_cmm(request, pk: int):
                  and abs(r["delta"]) / (r["m"].tol_sup - r["m"].tol_inf) > pagine_cmm.SOGLIA_CAMBIO]
     else:
         filtro = ""
-    op = op_db.per_titolo(report.op) if report.op and op_db.disponibile() else None
-    url_anomalia = ""
-    if op:
-        url_anomalia = f"{reverse('apertura_segnalazione')}?{urlencode({'op_id': op['id'], 'report_cmm': report.pk})}"
+    op, url_anomalia = dati["op"], dati["url_anomalia"]
     tipi_id = json.dumps([[t, t] for t in sorted({r["idt"]["nome"] for r in righe if r["idt"]}, key=str.lower)])
-    conta = dati["conta"]
     if not report.righe:
         esito = ("vuoto", "—")
     elif report.escluso:
@@ -666,9 +712,27 @@ def report_cmm(request, pk: int):
         esito = ("verifica", "DA VERIFICARE")
     else:
         esito = ("ok", "OK")
+    tieni = {id(r) for r in righe}
+    gruppi, pannello = [], []
+    for p in parti:
+        sue = [r for r in p["righe"] if id(r) in tieni]
+        blocco = pagine_cmm.gruppi(sue)
+        voci = pagine_cmm.pannello(sue, p["r"])
+        if uniti:
+            if blocco:
+                blocco[0]["apre"] = True                          # primo gruppo del programma: titolo nell'elenco a sinistra
+            for g in blocco:
+                g.update(prog=p["prog"], prog_nome=p["nome"])
+            for v in voci:                                        # ogni quota apre l'analisi e l'anomalia del suo report
+                v.update(prog=p["nome"], anomalia=p["url_anomalia"], gestione=services.url_anomalie(p["r"].op) if p["r"].op else "",
+                         andamento=f"{reverse('produzione:pn_quote')}?{urlencode({'pn': report.pn, 'prog': p['prog'], 'r': p['r'].pk})}")
+        gruppi += blocco
+        pannello += voci
+    con = urlencode([("u", u["prog"]) for u in uniti])
     return render(request, "produzione/report_cmm.html", _ctx(
-        request, "pn", report=report, righe=righe, gruppi=pagine_cmm.gruppi(righe), esito=esito,
-        pannello=pagine_cmm.pannello(righe, report), conta=conta, filtro=filtro, prima=dati["prima"],
+        request, "pn", report=report, righe=righe, gruppi=gruppi, esito=esito, unibili=unibili, parti=parti if uniti else [],
+        ripetute=ripetute, con=con, tipi_prog=json.dumps([[p["nome"], p["nome"]] for p in parti]) if uniti else "",
+        segnala=any(p["url_anomalia"] for p in parti), pannello=pannello, conta=conta, filtro=filtro, prima=dati["prima"],
         dopo=dati["dopo"], proposte=pagine_cmm.proposte(report), op=op, motivi=MOTIVI_ESCLUSIONE,
         url_anomalia=url_anomalia, tipi_id=tipi_id, st=st, url_gestione=services.url_anomalie(report.op) if report.op else "",
         altri=altri[:pagine_cmm.MAX_ALTRI_SN], altri_tot=len(altri),

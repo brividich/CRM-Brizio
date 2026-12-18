@@ -1,5 +1,6 @@
 /* Analisi quote CMM (Controllo dimensionale › P/N › Analisi quote).
-   Dati da /produzione/api/quote/ (un programma alla volta); filtri, viste e grafici qui, senza librerie.
+   Dati da /produzione/api/quote/ (una richiesta per programma; più programmi dello stesso P/N si vedono insieme, fusi
+   qui nel browser); filtri, viste e grafici qui, senza librerie.
    Testi che arrivano dai report (nomi, S/N, gruppi) sempre con textContent. */
 (function () {
   'use strict';
@@ -26,7 +27,7 @@
   const tooltip = $('[data-tooltip]');
 
   const S = {
-    prog: iniziale.prog || '', per: iniziale.per === 'tutto' ? '' : (iniziale.per || 'fin'), fin: +iniziale.fin || 30, da: iniziale.da || '', a: iniziale.a || '',
+    prog: iniziale.prog || '', altri: Array.isArray(iniziale.pu) ? iniziale.pu : [], uq: iniziale.uq === '1', per: iniziale.per === 'tutto' ? '' : (iniziale.per || 'fin'), fin: +iniziale.fin || 30, da: iniziale.da || '', a: iniziale.a || '',
     ops: new Set((iniziale.op || '').split('~').filter(Boolean)), sn: /^\d+$/.test(iniziale.r || '') ? +iniziale.r : null,
     tab: (['quota', 'mappa', 'confronto', 'pezzo'].includes(iniziale.tab) || (['disegno', 'modello'].includes(iniziale.tab) && document.querySelector(`[data-tab="${iniziale.tab}"]`))) ? iniziale.tab : 'quota',
     q: iniziale.q || '', nom: iniziale.nom || '', cmp: (iniziale.cmp || '').split('~').filter(Boolean),
@@ -46,7 +47,7 @@
     if (!r.ok || !j.ok) throw new Error(j.error || `HTTP ${r.status}`);
     return j;
   }
-  let D = null;          // dati del programma
+  let D = null;          // dati del programma (o dei programmi uniti, vedi fondi)
   let vis = [];          // report visibili (filtro OP)
   let info = [];         // per quota: punti visibili e statistiche
   let richiesta = 0;
@@ -125,6 +126,8 @@
   /* ── stato nell'indirizzo (link condivisibili) ───────────────────────── */
   function salvaUrl() {
     const p = new URLSearchParams(solo ? {} : { pn: root.dataset.pn, prog: S.prog });
+    if (!solo) S.altri.forEach(x => p.append('pu', x));
+    if (S.altri.length && S.uq) p.set('uq', '1');
     if (S.q && !solo) p.set('q', S.q);
     if (S.tab !== 'quota') p.set('tab', S.tab);
     if (S.per !== 'fin') p.set('per', S.per || 'tutto');
@@ -148,19 +151,66 @@
     const d = new Date(); d.setDate(d.getDate() - (+S.per));
     return { da: d.toISOString().slice(0, 10), a: '' };
   }
-  async function carica() {
+  /* ── più programmi insieme ───────────────────────────────────────────── */
+  const uniti = () => !solo && S.altri.length > 0;
+  const SEP = ' @ ';                        // id della quota di un programma aggiunto: «<id> @ <programma>»
+  const chiaveSn = sn => String(sn || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  /* Nome corto del programma, senza il P/N che si ripete in tutti (stessa regola di etichette_programmi in Python). */
+  const tuttiProg = $$('[data-filtro="prog"] option').map(o => o.value);
+  const etichetteProg = (() => {
+    const pn = root.dataset.pn, m = new Map(tuttiProg.map(p => [p, p.split(pn).join('').replace(/_{2,}/g, '_').replace(/^[_ ]+|[_ ]+$/g, '') || p || '(senza nome)']));
+    return new Set(m.values()).size < m.size ? new Map(tuttiProg.map(p => [p, p || '(senza nome)'])) : m;
+  })();
+  const etProg = p => etichetteProg.get(p) || p || '(senza nome)';
+  const progs = () => [S.prog, ...S.altri];
+  const coloreProg = p => { const i = progs().indexOf(p); return i < 0 || i > 5 ? 'var(--aq-altro)' : `var(--aq-c${i + 1})`; };
+  /* I dati di più programmi in uno: report in ordine di data, quote una dopo l'altra. Ogni quota sa il suo programma
+     (q.prog) e il suo id nel portale (q.qid); un programma aggiunto ha l'id con il suffisso, così non si confondono. */
+  function fondi(blocchi) {
+    const rep = new Map();
+    blocchi.forEach(d => d.report.forEach((r, i) => { if (!rep.has(r[0])) rep.set(r[0], { r, i }); }));
+    const ord = [...rep.values()].sort((a, b) => (a.r[3] || '').localeCompare(b.r[3] || '') || (a.r[9] === b.r[9] ? a.i - b.i : 0));
+    const pos = new Map(ord.map((v, k) => [v.r[0], k]));
+    const out = { pn: root.dataset.pn, prog: S.prog, report: ord.map(v => v.r), quote: [], valori: [], note: [], anomalie: {},
+      totale: 0, limite: blocchi[0].limite, tagliati: 0, tagli: [] };
+    blocchi.forEach((d, b) => {
+      const ri = i => pos.get(d.report[i][0]);
+      d.quote.forEach((q, qi) => {
+        out.quote.push(Object.assign({}, q, { id: b ? q.id + SEP + d.prog : q.id, qid: q.id, prog: d.prog }));
+        out.valori.push(d.valori[qi].map(v => [ri(v[0]), ...v.slice(1)]).sort((x, y) => x[0] - y[0]));
+      });
+      d.note.forEach(n => out.note.push(Object.assign({}, n, { ri: ri(n.ri), prog: d.prog })));
+      Object.entries(d.anomalie || {}).forEach(([i, a]) => { out.anomalie[ri(+i)] = a; });
+      out.totale += d.totale; out.tagliati += d.tagliati;
+      if (d.tagliati) out.tagli.push(d.prog);
+    });
+    return out;
+  }
+  const grezzi = new Map();                 // programma|periodo -> dati, per non riscaricare i programmi già presi
+  async function scarica(prog, da, a) {
+    const k = `${prog}|${da}|${a}`;
+    if (grezzi.has(k)) return grezzi.get(k);
+    const p = new URLSearchParams({ pn: root.dataset.pn, prog });
+    if (da) p.set('da', da);
+    if (a) p.set('a', a);
+    const r = await fetch(`${root.dataset.api}?${p}`, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+    const j = await r.json();
+    if (!r.ok || !j.ok) throw new Error(j.error || `HTTP ${r.status}`);
+    grezzi.set(k, j);
+    return j;
+  }
+  async function carica(tieni) {
     const mia = ++richiesta;
     root.classList.add('is-carica');
     const { da, a } = periodo();
-    const p = new URLSearchParams({ pn: root.dataset.pn, prog: S.prog });
-    if (da) p.set('da', da);
-    if (a) p.set('a', a);
+    if (tieni !== true) grezzi.clear();       // dopo una nota, un'unione o un cambio di periodo: dati di adesso
     try {
-      const r = await fetch(`${root.dataset.api}?${p}`, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
-      const j = await r.json();
-      if (mia !== richiesta) return;
-      if (!r.ok || !j.ok) throw new Error(j.error || `HTTP ${r.status}`);
-      D = j;
+      const elenco = uniti() ? progs() : [S.prog], blocchi = [];
+      for (const prog of elenco) {            // uno alla volta: i programmi grandi sono query pesanti
+        blocchi.push(await scarica(prog, da, a));
+        if (mia !== richiesta) return;
+      }
+      D = fondi(blocchi);
       risolviQuota();
       S.cmp = S.cmp.filter(id => D.quote.some(q => q.id === id));
       if (S.sn && !D.report.some(r => r[0] === S.sn)) S.sn = null;
@@ -191,20 +241,25 @@
   }
   function ultimePerSn() {
     const ultimo = new Map();
-    D.report.forEach((r, i) => { if (!r[6] || S.esclusi) ultimo.set(String(r[1] || `#${i}`).toUpperCase().replace(/[^A-Z0-9]/g, '') || `#${i}`, i); });
+    // con più programmi l'ultima misura è quella di ogni programma: un pezzo li attraversa tutti
+    D.report.forEach((r, i) => { if (!r[6] || S.esclusi) ultimo.set((uniti() ? `${r[9]}|` : '') + (chiaveSn(r[1]) || `#${i}`), i); });
     return new Set(ultimo.values());
   }
   let rimisurati = [];
   function calcola() {
     const ultime = ultimePerSn();
     const conta = new Map();
-    D.report.forEach((r, i) => { if (!r[6]) { const k = String(r[1] || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); if (k) conta.set(k, (conta.get(k) || 0) + 1); } });
+    D.report.forEach((r, i) => { if (!r[6]) { const k = chiaveSn(r[1]); if (k) { const kk = uniti() ? `${k} (${etProg(r[9])})` : k; conta.set(kk, (conta.get(kk) || 0) + 1); } } });
     rimisurati = [...conta.entries()].filter(([, n]) => n > 1).map(([k]) => k);
     vis = D.report.map((r, i) => (!S.ops.size || S.ops.has(r[2] || '—')) && (S.esclusi || !r[6])
       && (!S.rs.size || S.rs.has(r[0])) && (S.tutte || ultime.has(i)));
     if (S.per === 'fin') {   // finestra di riferimento: gli ultimi N pezzi fra quelli dei filtri (come nelle altre pagine)
-      let resta = S.fin;
-      for (let i = vis.length - 1; i >= 0; i--) { if (vis[i] && !D.report[i][6]) { if (resta > 0) resta--; else vis[i] = false; } }
+      const resta = new Map();                // N pezzi per programma
+      for (let i = vis.length - 1; i >= 0; i--) {
+        if (!vis[i] || D.report[i][6]) continue;
+        const k = uniti() ? D.report[i][9] : '', n = resta.has(k) ? resta.get(k) : S.fin;
+        if (n > 0) resta.set(k, n - 1); else vis[i] = false;
+      }
     }
     info = D.quote.map((q, qi) => {
       const pts = [];
@@ -221,7 +276,77 @@
       return { q, qi, pts, s, senza, deriva: deriva(oggi.map(p => p.u)),
         segnali: segnali(oggi.map(p => p.x), rifBase(q, oggi)).map(g => Object.assign({}, g, { da: g.da + s.i0, a: g.a + s.i0 })) };
     });
+    unibili = 0;
+    if (uniti()) {
+      const gruppi = quoteUguali(info);
+      unibili = gruppi.length;
+      if (S.uq) unisciUguali(gruppi);
+      else if (S.q && !info.some(x => x.q.id === S.q)) S.q = '';
+    }
   }
+
+  /* ── quote uguali in più programmi ───────────────────────────────────── */
+  /* Uguali = stesso nome, stesso nominale e stesse tolleranze di oggi. Le formule del confronto sono in spc.js. */
+  let unibili = 0;
+  function quoteUguali(tutte) {
+    const m = new Map();
+    tutte.forEach(x => {
+      const u = x.pts[x.pts.length - 1];
+      if (!u || x.senza) return;
+      const k = `${x.q.qid}|${u.lsl.toFixed(5)}|${u.usl.toFixed(5)}`;
+      (m.get(k) || m.set(k, []).get(k)).push(x);
+    });
+    return [...m.values()].filter(g => new Set(g.map(x => x.q.prog)).size > 1);
+  }
+  /* Punti del tratto con la tolleranza di oggi: gli stessi su cui contano Cpk e Ppk. */
+  const oggiDi = x => x.s.i0 ? x.pts.slice(x.s.i0) : x.pts;
+  function confrontoParti(parti) {
+    return SPC.allineamento(parti.map(x => oggiDi(x).map(p => [chiaveSn(D.report[p.ri][1]), p.x])), parti[0].s.ultimo.lsl, parti[0].s.ultimo.usl);
+  }
+  /* Numeri della quota unita: complessivi solo se i programmi sono allineati (un pezzo misurato da più programmi conta
+     una volta, con l'ultima misura); altrimenti nessun Cpk unico e in elenco vale il programma peggiore. */
+  function statUnite(parti, pts, al) {
+    const n = pts.length;
+    if (!n) return { n: 0, i0: 0 };
+    const xs = pts.map(p => p.x), ult = pts[n - 1];
+    const base = { n, i0: 0, min: Math.min(...xs), max: Math.max(...xs), ultimo: ult, nFuori: pts.filter(p => p.f).length, nVer: pts.filter(p => p.dv).length, controllo: null };
+    if (!al.allineati) {
+      const peggio = parti.filter(x => x.s.indice !== null && x.s.indice !== undefined).sort((a, b) => a.s.indice - b.s.indice)[0];
+      return Object.assign(base, { indice: peggio ? peggio.s.indice : null, verdetto: peggio ? peggio.s.verdetto : null, peggiore: peggio ? peggio.q.prog : null });
+    }
+    const perPezzo = new Map();
+    pts.forEach((p, i) => { const k = chiaveSn(D.report[p.ri][1]) || `#${i}`; perPezzo.delete(k); perPezzo.set(k, p.x); });
+    const uno = [...perPezzo.values()], nom = ult.uni ? 0 : NaN;
+    return Object.assign(SPC.capacita(uno, ult.lsl, ult.usl, nom), base, { pezzi: uno.length, rischio: SPC.rischio_prossimo(uno, ult.lsl, ult.usl, nom) });
+  }
+  function unisciUguali(gruppi) {
+    const dentro = new Map();
+    gruppi.forEach(g => {
+      const parti = g.slice(), pts = parti.flatMap(oggiDi).sort((a, b) => a.ri - b.ri), al = confrontoParti(parti);
+      const x = { q: Object.assign({}, g[0].q, { pk: null, base: null, unite: [] }), qi: g[0].qi, pts, parti, al, senza: false, deriva: null, segnali: [], s: statUnite(parti, pts, al) };
+      g.forEach(y => dentro.set(y, x));
+    });
+    const messe = new Set();
+    const scelta = info.find(x => x.q.id === S.q);
+    const ora = id => { const x = info.find(i => i.q.id === id), u = x && dentro.get(x); return u ? u.q.id : id; };
+    if (scelta) S.q = ora(S.q);
+    S.cmp = [...new Set(S.cmp.map(ora))];
+    info = info.map(x => dentro.get(x) || x).filter(x => !messe.has(x) && messe.add(x));
+  }
+  const testoAllineamento = x => {
+    const al = x.al;
+    if (al.motivo === 'pochi') return 'Programmi non confrontabili: servono almeno 5 misure in ognuno';
+    const a = etProg(x.parti[al.a].q.prog), b = etProg(x.parti[al.b].q.prog);
+    return `${al.allineati ? 'Programmi allineati' : 'Programmi non allineati'}: ${b} misura ${num(Math.abs(al.scarto) * 100, 1)}% della tolleranza ${al.scarto >= 0 ? 'sopra' : 'sotto'} ${a} (${al.comuni ? `mediana su ${al.comuni} pezzi in comune` : 'differenza fra le medie, pezzi diversi'})`;
+  };
+  /* Nome della quota col suo programma, dove le quote di più programmi stanno una accanto all'altra. */
+  const nomeQ = x => uniti() && !x.parti ? `${x.q.nome} · ${etProg(x.q.prog)}` : x.q.nome;
+  /* Id in elenco di una quota: se è dentro una quota unita, l'id di quella. */
+  const unitaDi = id => { const x = info.find(i => i.parti && i.parti.some(y => y.q.id === id)); return x ? x.q.id : id; };
+  const inDeriva = x => x.parti ? x.parti.some(p => p.deriva) : !!x.deriva;
+  const conSegnali = x => x.parti ? x.parti.some(p => p.segnali.length) : x.segnali.length > 0;
+  const progDi = x => x.parti ? x.parti.map(p => p.q.prog) : [x.q.prog];
+  const noteDi = x => (D.note || []).filter(nt => progDi(x).includes(nt.prog) && (!nt.quota || nt.quota === x.q.qid));
 
   /* Tendenza degli ultimi 20: la formula è in spc.js (la stessa di produzione/spc.py). */
   const deriva = us => SPC.deriva(us);
@@ -263,12 +388,30 @@
     be.hidden = !nEscl;
     be.setAttribute('aria-pressed', S.esclusi ? 'true' : 'false');
     be.textContent = S.esclusi ? `Esclusi mostrati (${nEscl})` : `Esclusi nascosti (${nEscl})`;
+    disegnaInsieme();
     const dl = $('#aq-sn');
     dl.replaceChildren(...D.report.slice().reverse().map(r => el('option', { value: r[1] }, `${r[2] || ''} · ${dataIt(r[3])}`)));
     const scelto = D.report.find(r => r[0] === S.sn);
     $('[data-filtro="sn"]').value = scelto ? scelto[1] : '';
   }
   function aggiorna() { calcola(); disegnaTutto(); }
+  /* «Insieme a»: gli altri programmi del P/N da vedere con quello scelto. */
+  function disegnaInsieme() {
+    const pop = $('[data-pop="pu"]');
+    if (!pop) return;
+    $('[data-pu-lista]').replaceChildren(...tuttiProg.filter(p => p !== S.prog).map(p => {
+      const cb = el('input', { type: 'checkbox', checked: S.altri.includes(p) });
+      cb.addEventListener('change', () => { S.altri = cb.checked ? [...S.altri, p] : S.altri.filter(x => x !== p); S.zoom = null; carica(true); });
+      const opt = $$('[data-filtro="prog"] option').find(o => o.value === p);
+      return el('label', { title: p }, cb, el('span', { text: etProg(p) }), el('small', { text: opt && opt.dataset.n ? `${opt.dataset.n} report` : '' }));
+    }));
+    $('[data-pu-etichetta]').textContent = !S.altri.length ? 'nessuno' : S.altri.length === 1 ? etProg(S.altri[0]) : `${S.altri.length} programmi`;
+    const b = $('[data-filtro="uq"]');
+    b.hidden = !uniti();
+    b.disabled = !unibili;
+    b.setAttribute('aria-pressed', S.uq && unibili ? 'true' : 'false');
+    b.textContent = unibili ? `Unisci le quote uguali (${unibili})` : 'Nessuna quota uguale da unire';
+  }
   function disegnaFiltroReport() {
     const box = $('[data-rs-lista]');
     const cerca = ($('[data-rs-cerca]').value || '').trim().toLowerCase();
@@ -281,7 +424,7 @@
         if (S.rs.size === D.report.length) S.rs.clear();
         aggiorna();
       });
-      box.append(el('label', {}, cb, el('span', { text: r[1] }), el('small', { text: `${r[2] || '—'} · ${dataIt(r[3])}${r[6] ? ' · escluso' : ''}` })));
+      box.append(el('label', {}, cb, el('span', { text: r[1] }), el('small', { text: `${r[2] || '—'} · ${dataIt(r[3])}${uniti() ? ` · ${etProg(r[9])}` : ''}${r[6] ? ' · escluso' : ''}` })));
     });
     $('[data-rs-etichetta]').textContent = S.rs.size ? `${S.rs.size} scelti` : 'tutti';
   }
@@ -297,7 +440,9 @@
   $('[data-filtro="esclusi"]').addEventListener('click', () => { S.esclusi = !S.esclusi; aggiorna(); });
   document.addEventListener('click', e => { const pop = $('[data-pop="rs"]'); if (pop && pop.open && !pop.contains(e.target)) pop.open = false; });
 
-  $('[data-filtro="prog"]').addEventListener('change', e => { S.prog = e.target.value; S.q = ''; S.cmp = []; S.zoom = null; carica(); });
+  $('[data-filtro="prog"]').addEventListener('change', e => { S.prog = e.target.value; S.altri = S.altri.filter(p => p !== S.prog); S.q = ''; S.cmp = []; S.zoom = null; carica(); });
+  if ($('[data-filtro="uq"]')) $('[data-filtro="uq"]').addEventListener('click', () => { S.uq = !S.uq; S.zoom = null; aggiorna(); });
+  document.addEventListener('click', e => { const pop = $('[data-pop="pu"]'); if (pop && pop.open && !pop.contains(e.target) && e.target.isConnected) pop.open = false; });
   $$('[data-filtro="per"] button').forEach(b => b.addEventListener('click', () => {
     S.per = b.dataset.v; S.zoom = null;
     disegnaFiltri();
@@ -329,18 +474,18 @@
     const tile = (et, val, sub, opts = {}) => el(opts.onclick ? 'button' : 'div', { class: `aq-tile${opts.allerta ? ' is-allerta' : ''}`, type: opts.onclick ? 'button' : null, onclick: opts.onclick, title: opts.title },
       el('span', { text: et }), el('b', { text: val }), sub ? el('small', { text: sub }) : null);
     box.replaceChildren(
-      tile('Report', `${rv.length}`, D.tagliati ? `ultimi ${D.limite} di ${D.totale}` : `${sn.size} S/N`, { title: D.tagliati ? 'Scegli un periodo per vedere i più vecchi' : null }),
+      tile('Report', `${rv.length}`, uniti() ? `${new Set(rv.map(r => chiaveSn(r[1]))).size} S/N · ${progs().length} programmi` : D.tagliati ? `ultimi ${D.limite} di ${D.totale}` : `${sn.size} S/N`, { title: D.tagliati ? 'Scegli un periodo per vedere i più vecchi' : null }),
       tile('Quote', `${info.filter(x => x.pts.length).length}`, `${mis} misure`),
       tile('Misure fuori', mis ? pct(fuori / mis) : '—', `${fuori} su ${mis}`, { allerta: fuori > 0 }),
       tile('Andate fuori', `${conFuori}`, 'quote, almeno una volta', { allerta: conFuori > 0, onclick: () => scegliFiltro('fuori'), title: 'Mostra solo queste' }),
       tile('Sotto obiettivo', `${nonCap}`, 'al limite o non capaci', { allerta: nonCap > 0, onclick: () => scegliFiltro('cpk'), title: 'Mostra solo queste' }),
-      tile('In deriva', `${info.filter(x => x.deriva).length}`, 'quote verso un limite', { allerta: info.some(x => x.deriva), onclick: () => scegliFiltro('deriva'), title: 'Mostra solo queste' }),
+      tile('In deriva', `${info.filter(inDeriva).length}`, 'quote verso un limite', { allerta: info.some(inDeriva), onclick: () => scegliFiltro('deriva'), title: 'Mostra solo queste' }),
       tile('Ultimo report', ult ? dataIt(ult[3]) : '—', ult ? ult[1] : '', { title: ult ? `${ult[1]} · ${ult[2] || ''}` : null }),
     );
     if (rimisurati.length) box.append(tile('Rimisurati', `${rimisurati.length} S/N`, S.tutte ? 'tutte le misure' : 'conta l\'ultima', { title: rimisurati.join(', ') }));
     const av = $('[data-avviso]');
     av.hidden = !D.tagliati;
-    if (D.tagliati) av.textContent = `Mostrati i ${D.limite} report più recenti su ${D.totale}: scegli un periodo per vedere i più vecchi.`;
+    if (D.tagliati) av.textContent = uniti() ? `Di ${D.tagli.map(etProg).join(', ')} sono mostrati i ${D.limite} report più recenti: scegli un periodo per vedere i più vecchi.` : `Mostrati i ${D.limite} report più recenti su ${D.totale}: scegli un periodo per vedere i più vecchi.`;
   }
 
   /* ── elenco delle quote ──────────────────────────────────────────────── */
@@ -349,15 +494,15 @@
     ['fuori', 'Andate fuori', x => x.s.nFuori > 0],
     ['cpk', 'Sotto obiettivo', x => SPC.sotto_obiettivo(x.s.verdetto)],
     ['limite', 'Vicine al limite', x => vicina(x.s)],
-    ['deriva', 'In deriva', x => !!x.deriva],
-    ['segnali', 'Con segnali', x => x.segnali.length > 0],
+    ['deriva', 'In deriva', inDeriva],
+    ['segnali', 'Con segnali', conSegnali],
     ['verifica', 'Da verificare', x => x.s.nVer > 0],
   ];
   function scegliFiltro(f) { S.filtro = f; disegnaLista(); if (S.tab !== 'quota' && S.tab !== 'confronto') disegnaVista(); salvaUrl(); }
   function quoteFiltrate() {
     const f = (FILTRI.find(x => x[0] === S.filtro) || FILTRI[0])[2];
     let l = info.filter(x => x.pts.length && f(x));
-    if (S.cerca) l = l.filter(x => `${x.q.nome} ${x.q.sezione}`.toLowerCase().includes(S.cerca));
+    if (S.cerca) l = l.filter(x => `${x.q.nome} ${x.q.sezione}${uniti() ? ' ' + progDi(x).map(etProg).join(' ') : ''}`.toLowerCase().includes(S.cerca));
     const per = {
       fuori: (a, b) => b.s.nFuori - a.s.nFuori,
       cpk: (a, b) => (a.s.indice ?? 99) - (b.s.indice ?? 99),
@@ -381,7 +526,7 @@
   function badge(x) {
     if (x.s.nFuori) return el('span', { class: 'aq-badge is-crit', title: `${x.s.nFuori} volte fuori su ${x.s.n}` }, `${x.s.nFuori} fuori`);
     const st = statoCpk(x.s);
-    if (st) return el('span', { class: `aq-badge is-${st.c}`, title: `Cpk ${num(x.s.cpk, 2)} · Ppk ${num(x.s.ppk, 2)}: ${st.t}` }, `Cpk ${num(x.s.indice, 2)}`);
+    if (st) return el('span', { class: `aq-badge is-${st.c}`, title: x.s.peggiore !== undefined ? `Il programma peggiore, ${etProg(x.s.peggiore)}: ${st.t}. I programmi non sono allineati, niente Cpk unico` : `Cpk ${num(x.s.cpk, 2)} · Ppk ${num(x.s.ppk, 2)}: ${st.t}` }, `Cpk ${num(x.s.indice, 2)}`);
     return el('span', { class: 'aq-badge' }, `${x.s.n}`);
   }
   function disegnaLista() {
@@ -396,7 +541,8 @@
     if (!l.length) { box.append(el('p', { class: 'aq-vuoto', text: 'Nessuna quota con questi filtri.' })); return; }
     let gruppo = null;
     l.forEach(x => {
-      if (!S.ord && x.q.sezione !== gruppo) { gruppo = x.q.sezione; box.append(el('div', { class: 'aq-gruppo', text: gruppo || 'Senza gruppo' })); }
+      const g = uniti() ? `${x.parti ? 'Più programmi' : etProg(x.q.prog)} › ${x.q.sezione || 'Senza gruppo'}` : x.q.sezione;
+      if (!S.ord && g !== gruppo) { gruppo = g; box.append(el('div', { class: 'aq-gruppo', text: gruppo || 'Senza gruppo' })); }
       const cb = el('input', { type: 'checkbox', title: 'Confronta', 'aria-label': `Confronta ${x.q.nome}`, checked: S.cmp.includes(x.q.id) });
       cb.addEventListener('click', e => e.stopPropagation());
       cb.addEventListener('change', () => {
@@ -408,8 +554,9 @@
       const voce = el('div', { class: `aq-voce${x.q.id === S.q ? ' is-on' : ''}`, role: 'option', tabindex: 0, 'aria-selected': x.q.id === S.q ? 'true' : 'false',
         onclick: () => apriQuota(x.q.id), onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); apriQuota(x.q.id); } } },
         cb,
-        el('div', { class: 'aq-voce-nome' }, el('b', {}, iconaId(x.q.tipo), x.q.nome), el('small', {}, `${S.ord ? (x.q.sezione || '') + ' · ' : ''}nom. ${num(x.q.nominale)}`,
-          x.deriva ? el('span', { class: 'aq-mini is-warn', text: 'deriva' }) : null,
+        el('div', { class: 'aq-voce-nome' }, el('b', {}, iconaId(x.q.tipo), x.q.nome), el('small', {}, `${S.ord ? (uniti() ? progDi(x).map(etProg).join(' + ') : x.q.sezione || '') + ' · ' : ''}nom. ${num(x.q.nominale)}`,
+          x.parti ? el('span', { class: `aq-mini${x.al.allineati ? '' : ' is-warn'}`, text: `${x.parti.length} programmi`, title: testoAllineamento(x) }) : null,
+          inDeriva(x) ? el('span', { class: 'aq-mini is-warn', text: 'deriva' }) : null,
           x.senza ? el('span', { class: 'aq-mini', text: 'senza toll.', title: 'Valore senza tolleranze nel report: solo andamento' }) : null, x.q.unite && x.q.unite.length ? el('span', { class: 'aq-mini', text: 'unita' }) : null)),
         sparkline(x), badge(x));
       box.append(voce);
@@ -453,7 +600,7 @@
     const W = Math.max(420, box.clientWidth || 800), H = altezzaGrafico(), L = 66, R = 18, T = 14, B = 46;
     const pc = scalaPct(x);
     const val = p => pc ? p.u * 100 : p.x;
-    const s = statistiche(pts, x.q);
+    const s = x.parti ? statUnite(x.parti, pts, x.al) : statistiche(pts, x.q);
     let lo = Infinity, hi = -Infinity;
     const infPc = p => p.uni ? 0 : -100;
     pts.forEach(p => {
@@ -488,27 +635,29 @@
       }
       const uNom = p => (usata(x.q.nominale, x.q.nominale, p.lsl, p.usl) ?? 0) * 100;
       svg.append(sv('polyline', { class: 'g-nominale', points: linea(p => pc ? uNom(p) : x.q.nominale) }));
-      if (S.media && s.n && !pc) svg.append(sv('line', { class: 'g-media', x1: L, x2: W - R, y1: Y(s.media), y2: Y(s.media) }));
+      if (S.media && x.parti && !x.al.allineati && !pc) x.parti.forEach(y => { const l = oggiDi(y).filter(p => nelZoom(p.ri)); if (l.length) { const m = SPC.media(l.map(p => p.x)); svg.append(sv('line', { class: 'g-media', style: `stroke:${coloreProg(y.q.prog)}`, x1: L, x2: W - R, y1: Y(m), y2: Y(m) })); } });
+      else if (S.media && s.n && !pc) svg.append(sv('line', { class: 'g-media', x1: L, x2: W - R, y1: Y(s.media), y2: Y(s.media) }));
       if (S.sigma && s.controllo && !pc) [s.controllo.lci, s.controllo.lcs].forEach(v => svg.append(sv('line', { class: 'g-sigma', x1: L, x2: W - R, y1: Y(v), y2: Y(v) })));
       const colori = coloriOp();
-      svg.append(sv('polyline', { class: 'g-linea', points: pts.map((p, i) => `${X(i)},${Y(val(p))}`).join(' '), stroke: S.perOp ? 'var(--aq-altro)' : 'var(--aq-serie)', 'stroke-opacity': S.perOp ? 0.6 : 1 }));
+      if (x.parti) progDi(x).forEach(pr => svg.append(sv('polyline', { class: 'g-linea', stroke: coloreProg(pr), 'stroke-opacity': 0.7, points: pts.map((p, i) => [p, i]).filter(([p]) => D.report[p.ri][9] === pr).map(([p, i]) => `${X(i)},${Y(val(p))}`).join(' ') })));
+      else svg.append(sv('polyline', { class: 'g-linea', points: pts.map((p, i) => `${X(i)},${Y(val(p))}`).join(' '), stroke: S.perOp ? 'var(--aq-altro)' : 'var(--aq-serie)', 'stroke-opacity': S.perOp ? 0.6 : 1 }));
       const r = n > 150 ? 2.5 : n > 60 ? 3.2 : 4;
       pts.forEach((p, i) => {
         const rep = D.report[p.ri];
         const c = sv('circle', { class: `g-punto${p.f ? ' is-fuori' : ''}${rep[0] === S.sn ? ' is-scelto' : ''}`, cx: X(i), cy: Y(val(p)), r: rep[0] === S.sn ? r + 2.5 : r,
-          fill: p.f ? null : (S.perOp ? colori.col(rep[2]) : 'var(--aq-serie)') });
+          fill: p.f ? null : (x.parti ? coloreProg(rep[9]) : S.perOp ? colori.col(rep[2]) : 'var(--aq-serie)') });
         svg.append(c);
       });
       // etichette in basso: S/N se pochi, altrimenti alcune date
       etichetteX(svg, n, X, H - B + 16, i => { const rep = D.report[pts[i].ri]; return n <= 30 ? (rep[1] || '').slice(0, 11) : dataIt(rep[3]).slice(0, 5); });
       // eventi: cambio di revisione del programma e note sulla quota
       const eventi = [];
-      for (let k = 1; k < n; k++) {
+      for (let k = 1; k < n && !x.parti; k++) {
         const a = D.report[pts[k - 1].ri][7] || '', b = D.report[pts[k].ri][7] || '';
         const ra = (a.match(/_REV[\w-]*/i) || [''])[0].replace('_', ''), rb = (b.match(/_REV[\w-]*/i) || [''])[0].replace('_', '');
         if (ra !== rb) eventi.push({ k, testo: `Programma ${ra || '?'} → ${rb || '?'}`, rev: true });
       }
-      (D.note || []).filter(nt => !nt.quota || nt.quota === x.q.id).forEach(nt => {
+      noteDi(x).forEach(nt => {
         const k = pts.findIndex(p => p.ri >= nt.ri);
         if (k >= 0) eventi.push({ k, testo: nt.testo, nota: nt, smo: !!nt.smo });
       });
@@ -578,6 +727,7 @@
         mostraTooltip(ev, [
           el('b', { text: num(p.x) }), p.f ? el('span', { class: 't-fuori', text: `  fuori di ${segno(p.fd ?? 0)}` }) : null,
           el('div', { text: `${rep[1]} · ${rep[2] || '—'} · ${dataIt(rep[3])}` }),
+          uniti() ? el('div', { text: `Programma ${etProg(rep[9])}` }) : null,
           rep[6] ? el('div', { class: 't-fuori', text: `Escluso dall'analisi: ${rep[8] || ''}` }) : null,
           el('div', { class: 't-sub', text: `Nominale ${num(x.q.nominale)} · limiti ${num(p.lsl)} ÷ ${num(p.usl)}` }),
           el('div', { class: 't-sub', text: `Tolleranza usata ${p.u === null ? '—' : pct(Math.abs(p.u))}${p.dv ? ' · da verificare' : ''}` }),
@@ -591,7 +741,7 @@
       const t = sv('text', { x: W / 2, y: H / 2, 'text-anchor': 'middle' }); t.textContent = 'Nessuna misura con questi filtri.'; svg.append(t);
     }
     box.replaceChildren(svg);
-    return { s, colori: S.perOp ? coloriOp() : null, dominio: n ? { lo, hi, val } : null };
+    return { s, colori: S.perOp && !x.parti ? coloriOp() : null, dominio: n ? { lo, hi, val } : null };
   }
 
   /* Etichette sotto l'asse X: almeno 64 px fra l'una e l'altra, l'ultima sempre, una data ripetuta una volta sola. */
@@ -688,8 +838,8 @@
     if (!x.senza) [LSL, USL].forEach(v => svg.append(sv('line', { class: 'g-limite', x1: L, x2: W - R, y1: Y(v), y2: Y(v) })));
     if (!pc) {
       svg.append(sv('line', { class: 'g-nominale', x1: L, x2: W - R, y1: Y(x.q.nominale), y2: Y(x.q.nominale) }));
-      const m = statistiche(pts).media;
-      svg.append(sv('line', { class: 'g-media', x1: L, x2: W - R, y1: Y(m), y2: Y(m) }));
+      const m = x.parti && !x.al.allineati ? null : statistiche(pts).media;
+      if (m !== null) svg.append(sv('line', { class: 'g-media', x1: L, x2: W - R, y1: Y(m), y2: Y(m) }));
     }
     const t = sv('text', { x: W / 2, y: H - B + 16, 'text-anchor': 'middle' }); t.textContent = 'Distribuzione'; svg.append(t);
     box.replaceChildren(svg);
@@ -725,15 +875,15 @@
       onclick: () => { S[chiave] = !S[chiave]; disegnaVista(); } }, et);
     const ultimoRep = x.pts.length ? D.report[x.pts[x.pts.length - 1].ri] : null;
     card.append(el('div', { class: 'aq-card-head' },
-      el('h2', {}, solo ? null : iconaId(x.q.tipo), solo ? '' : x.q.nome, el('small', { text: [x.q.sezione, (SIMBOLI_ID[String(x.q.tipo || '').toLowerCase().replace(/[^a-z]/g, '')] || [])[1] || x.q.tipo, `nominale ${num(x.q.nominale)}`].filter(Boolean).join(' · ') })),
+      el('h2', {}, solo ? null : iconaId(x.q.tipo), solo ? '' : x.q.nome, el('small', { text: [uniti() ? progDi(x).map(etProg).join(' + ') : '', x.q.sezione, (SIMBOLI_ID[String(x.q.tipo || '').toLowerCase().replace(/[^a-z]/g, '')] || [])[1] || x.q.tipo, `nominale ${num(x.q.nominale)}`].filter(Boolean).join(' · ') })),
       el('div', { class: 'aq-opzioni' },
         x.senza ? el('span', { class: 'aq-badge', text: 'Senza tolleranza', title: 'Il report stampa questo valore senza tolleranze: se ne segue l\'andamento, non si giudica fuori né si calcola il Cpk' })
         : el('button', { type: 'button', class: 'aq-toggle', 'aria-pressed': S.scala === 'pct' ? 'true' : 'false', title: 'Mostra quanta tolleranza usa ogni misura: 0 = centro, ±100% = limite',
           onclick: () => { S.scala = S.scala === 'pct' ? 'valore' : 'pct'; disegnaVista(); } }, '% tolleranza'),
         toggle('Media', 'media', 'Linea della media'),
-        toggle('Limiti di controllo', 'sigma', 'LCS e LCI fissi: centro ± 3σ di breve periodo della base di 25 pezzi (carta I-MR)'),
-        toggle('Colori per OP', 'perOp', 'Colora i punti dei 3 OP più recenti'),
-        toggle('Segnali', 'segnali', 'Evidenzia i segnali di controllo statistico'),
+        x.parti ? null : toggle('Limiti di controllo', 'sigma', 'LCS e LCI fissi: centro ± 3σ di breve periodo della base di 25 pezzi (carta I-MR)'),
+        x.parti ? null : toggle('Colori per OP', 'perOp', 'Colora i punti dei 3 OP più recenti'),
+        x.parti ? null : toggle('Segnali', 'segnali', 'Evidenzia i segnali di controllo statistico'),
         S.zoom ? el('button', { type: 'button', class: 'aq-toggle', onclick: () => { S.zoom = null; disegnaVista(); } }, 'Reimposta zoom') : null,
         !solo && document.querySelector('[data-tab="modello"]') ? el('button', { type: 'button', class: 'aq-toggle', title: `Apri la scheda 3D centrata sull'elemento di questa quota`,
           onclick: () => { S.vai3d = x.q.id; S.tab = 'modello'; disegnaTutto(); } }, 'Vedi sul 3D') : null,
@@ -751,31 +901,34 @@
           el('b', { text: d.pezzi ? `al ritmo attuale ci arriva tra circa ${d.pezzi} pezzi` : 'la tendenza è già al limite' }),
           ` (retta sugli ultimi ${d.n} pezzi, ${pct(Math.abs(d.pendenza) * d.n)} della tolleranza in quei pezzi). Controllare usura utensile o correzioni.`)));
     }
-    if ((S.sigma || solo) && !scalaPct(x)) card.append(rigaBase(x));
+    if ((S.sigma || solo) && !scalaPct(x) && !x.parti) card.append(rigaBase(x));
     if (x.q.unite && x.q.unite.length) {
       card.append(el('div', { class: 'aq-unite' }, 'Unite qui: ', ...x.q.unite.map(u => el('span', { class: 'aq-chip-unita' }, `${u.nome} · ${u.prog}`,
         puoQuote ? el('button', { type: 'button', title: 'Separa', 'aria-label': `Separa ${u.nome}`, onclick: async () => {
           try { await posta(root.dataset.apiAlias + `${u.id}/elimina/`); carica(); } catch (e) { errore(e.message); } } }, '×') : null))));
     }
+    if (x.parti) card.append(el('div', { class: 'aq-avviso-deriva' }, el('span', { class: `aq-badge${x.al.allineati ? ' is-ok' : ' is-warn'}`, text: x.al.allineati ? 'Allineati' : x.al.motivo === 'pochi' ? 'Pochi pezzi' : 'Non allineati' }),
+      el('span', { text: `${testoAllineamento(x)}. ${x.al.allineati ? 'Cpk complessivo calcolato, un pezzo conta una volta.' : 'Nessun Cpk complessivo: vale quello di ogni programma.'}` })));
     const tiles = el('div', { class: 'aq-tiles' });
     const grafici = el('div', { class: 'aq-grafici' });
     const gbox = el('div', {}), hbox = el('div', {});
     grafici.append(gbox, hbox);
     const legenda = el('div', { class: 'aq-legenda' });
     card.append(tiles, grafici, legenda);
+    if (x.parti) card.append(tabellaParti(x));
     pane.replaceChildren(card);
     const { s, colori, dominio } = graficoQuota(gbox, x);
     if (dominio) istogramma(hbox, x, dominio);
     const st = statoCpk(s);
     const t = (et, v, sub, cls) => el('div', { class: `aq-tile${cls ? ' ' + cls : ''}` }, el('span', { text: et }), el('b', { text: v }), sub || null);
-    const ic = x.senza ? 'senza tolleranza' : s.cpk_basso !== null && s.cpk_basso !== undefined ? `${num(s.cpk_basso, 2)} – ${num(s.cpk_alto, 2)} (95%)` : 'servono 5 misure';
+    const ic = x.parti && !x.al.allineati ? 'vedi sotto, per programma' : x.senza ? 'senza tolleranza' : s.cpk_basso !== null && s.cpk_basso !== undefined ? `${num(s.cpk_basso, 2)} – ${num(s.cpk_alto, 2)} (95%)` : 'servono 5 misure';
     tiles.append(
       t('Misure', `${s.n || 0}`, S.zoom ? el('small', { text: 'nello zoom' }) : null),
       t('Fuori', `${s.nFuori || 0}`, el('small', { text: s.n ? pct(s.nFuori / s.n) : '' }), s.nFuori ? 'is-allerta' : ''),
-      t('Media', num(s.media), el('small', { text: s.n ? `scarto dal nom. ${segno(s.media - x.q.nominale)}` : '' })),
+      t('Media', num(s.media), el('small', { text: s.n ? (x.parti && !x.al.allineati ? 'per programma' : `scarto dal nom. ${segno(s.media - x.q.nominale)}`) : '' })),
       t('Sigma breve', num(s.sigma_breve), el('small', { text: `σ totale ${num(s.sd)}`, title: 'σ di breve periodo (escursioni mobili / 1,128) e di tutti i pezzi' })),
       t('Cpk', num(s.cpk, 2), el('small', { text: ic, title: 'Capacità della macchina (σ di breve periodo); intervallo sul peggiore fra Cpk e Ppk' })),
-      t('Ppk', num(s.ppk, 2), st ? el('span', { class: `aq-stato is-${st.c}`, text: st.t + (s.metodo === 'percentili' ? ' · percentili' : '') }) : el('small', { text: x.senza ? 'senza tolleranza' : 'servono 5 misure' })),
+      t('Ppk', num(s.ppk, 2), x.parti && !x.al.allineati ? el('small', { text: st ? `peggiore: ${etProg(s.peggiore)}, ${st.t.toLowerCase()}` : '' }) : st ? el('span', { class: `aq-stato is-${st.c}`, text: st.t + (s.metodo === 'percentili' ? ' · percentili' : '') }) : el('small', { text: x.senza ? 'senza tolleranza' : 'servono 5 misure' })),
       t('Rischio', s.rischio === null || s.rischio === undefined ? '—' : `${Math.round(s.rischio * 100)}%`, el('small', { text: 'prossimo pezzo fuori' }), s.rischio >= 0.1 ? 'is-allerta' : ''),
       t('Ultima', s.n ? num(s.ultimo.x) : '—', s.n ? el('small', { text: x.senza ? `${D.report[s.ultimo.ri][1]} · scarto ${segno(s.ultimo.x - x.q.nominale)}` : `${D.report[s.ultimo.ri][1]} · ${s.ultimo.u === null ? '—' : pct(Math.abs(s.ultimo.u))} toll.`, title: 'S/N · tolleranza usata' }) : null, s.n && s.ultimo.f ? 'is-allerta' : ''),
     );
@@ -785,6 +938,7 @@
     legenda.append(el('span', {}, el('i', { class: 'is-nominale' }), 'Nominale'));
     if (S.media && !scalaPct(x)) legenda.append(el('span', {}, el('i', { class: 'is-media' }), 'Media'));
     if (S.sigma && !scalaPct(x)) legenda.append(el('span', {}, el('i', { class: 'is-sigma' }), 'Limiti di controllo'));
+    if (x.parti) progDi(x).forEach(pr => legenda.append(el('span', {}, el('i', { style: `border-top-color:${coloreProg(pr)};border-top-width:8px;width:8px;border-radius:50%` }), etProg(pr))));
     if (colori) colori.m.forEach((c, op) => legenda.append(el('span', {}, el('i', { style: `border-top-color:${c};border-top-width:8px;width:8px;border-radius:50%` }), op)));
     if (x.deriva && !S.zoom) legenda.append(el('span', {}, el('i', { class: 'is-deriva' }), 'Tendenza'));
     if (S.segnali && x.segnali.length && !scalaPct(x)) legenda.append(el('span', {}, el('i', { class: 'is-segnale' }), 'Segnale di controllo'));
@@ -797,7 +951,8 @@
         el('td', { text: spiegaSegnale(g) }))));
       card.append(el('table', { class: 'aq-tab aq-segnali' }, el('thead', {}, el('tr', {}, el('th', { text: 'Segnale' }), el('th', { text: 'Dove' }), el('th', { text: 'Cosa vuol dire' }))), tb));
     }
-    card.append(pannelloNote(x), puoQuote ? pannelloUnisci(x) : null);
+    card.append(pannelloNote(x));
+    if (puoQuote && !x.parti) card.append(pannelloUnisci(x));
     // tabella (la stessa informazione senza il grafico)
     const det = el('details', { class: 'aq-tabella' }, el('summary', { text: `Tabella delle ${x.pts.length} misure` }));
     det.addEventListener('toggle', () => {
@@ -806,37 +961,53 @@
       x.pts.slice().reverse().forEach(p => {
         const rep = D.report[p.ri];
         tb.append(el('tr', { class: `${p.f ? 'is-fuori' : ''}${rep[0] === S.sn ? ' is-scelto' : ''}`, 'data-r': rep[0], onclick: () => { location.href = urlReport(rep[0]); } },
-          el('td', { text: rep[1] }), el('td', { text: rep[2] || '—' }), el('td', { text: dataIt(rep[3]) }),
+          x.parti ? el('td', { text: etProg(rep[9]) }) : null, el('td', { text: rep[1] }), el('td', { text: rep[2] || '—' }), el('td', { text: dataIt(rep[3]) }),
           el('td', { class: 'n', text: num(p.x) }), el('td', { class: 'n', text: num(p.ts) }), el('td', { class: 'n', text: num(p.ti) }),
           el('td', { class: 'n', text: p.u === null ? '—' : pct(Math.abs(p.u)) }), el('td', { class: 'n f', text: p.f ? segno(p.fd ?? 0) : '—' })));
       });
-      det.append(el('table', { class: 'aq-tab' }, el('thead', {}, el('tr', {}, ...['S/N', 'OP', 'Data', 'Rilevato', 'Tol +', 'Tol −', 'Toll. usata', 'Fuori di'].map(h => el('th', { text: h })))), tb));
+      det.append(el('table', { class: 'aq-tab' }, el('thead', {}, el('tr', {}, ...[...(x.parti ? ['Programma'] : []), 'S/N', 'OP', 'Data', 'Rilevato', 'Tol +', 'Tol −', 'Toll. usata', 'Fuori di'].map(h => el('th', { text: h })))), tb));
     });
     card.append(det);
   }
 
+  /* Quota unita: i numeri di ogni programma, con il link alla sua analisi da sola. */
+  function tabellaParti(x) {
+    const tb = el('tbody');
+    x.parti.forEach(y => {
+      const st = statoCpk(y.s);
+      tb.append(el('tr', {}, el('td', { title: y.q.prog }, el('i', { class: 'aq-pallino', style: `background:${coloreProg(y.q.prog)}` }), etProg(y.q.prog)),
+        el('td', { class: 'n', text: `${y.s.n}` }), el('td', { class: `n${y.s.nFuori ? ' aq-rosso' : ''}`, text: `${y.s.nFuori}` }), el('td', { class: 'n', text: num(y.s.media) }),
+        el('td', { class: 'n', text: num(y.s.sigma_breve) }), el('td', { class: 'n', text: num(y.s.cpk, 2) }), el('td', { class: 'n', text: num(y.s.ppk, 2) }),
+        el('td', {}, st ? el('span', { class: `aq-badge is-${st.c}`, text: st.t }) : '—', y.deriva ? el('span', { class: 'aq-mini is-warn', text: 'deriva' }) : null,
+          y.segnali.length ? el('span', { class: 'aq-mini', text: `${y.segnali.length} segnal${y.segnali.length === 1 ? 'e' : 'i'}` }) : null),
+        el('td', {}, y.q.pk && root.dataset.urlQuota ? el('a', { class: 'aq-link', href: root.dataset.urlQuota.replace(/0\/?$/, `${y.q.pk}/`) }, 'Pagina della quota') : '—')));
+    });
+    return el('div', { class: 'aq-parti' }, el('table', { class: 'aq-tab' }, el('thead', {}, el('tr', {}, ...['Programma', 'Misure', 'Fuori', 'Media', 'Sigma breve', 'Cpk', 'Ppk', 'Verdetto', ''].map(h => el('th', { text: h })))), tb));
+  }
+
   function pannelloNote(x) {
-    const box = el('details', { class: 'aq-note' }, el('summary', { text: `Note sulla quota${(D.note || []).filter(nt => !nt.quota || nt.quota === x.q.id).length ? ` (${(D.note || []).filter(nt => !nt.quota || nt.quota === x.q.id).length})` : ''}` }));
+    const box = el('details', { class: 'aq-note' }, el('summary', { text: `Note sulla quota${noteDi(x).length ? ` (${noteDi(x).length})` : ''}` }));
     const elenco = el('ul', { class: 'aq-note-elenco' });
-    (D.note || []).filter(nt => !nt.quota || nt.quota === x.q.id).forEach(nt => elenco.append(el('li', {},
+    noteDi(x).forEach(nt => elenco.append(el('li', {},
       el('b', { text: D.report[nt.ri] ? D.report[nt.ri][1] : '' }), ' · ', nt.smo ? el('a', { href: nt.url, text: nt.testo, title: 'Apri la SMO' }) : nt.testo,
       el('small', { text: ` ${nt.autore} ${dataIt(nt.il)}${nt.quota ? '' : ' · tutte le quote'}${nt.smo ? ' · SMO eseguita' : ''}` }),
       nt.smo ? '' : el('button', { type: 'button', class: 'aq-x', title: 'Togli la nota', onclick: async () => { try { await posta(root.dataset.apiNota + `${nt.id}/elimina/`); carica(); } catch (e) { errore(e.message); } } }, '×'))));
     const reps = x.pts.slice().reverse();
-    const sel = el('select', {}, ...reps.map(p => el('option', { value: D.report[p.ri][0], selected: D.report[p.ri][0] === S.sn }, `${D.report[p.ri][1]} · ${dataIt(D.report[p.ri][3])}`)));
+    const sel = el('select', {}, ...reps.map(p => el('option', { value: D.report[p.ri][0], selected: D.report[p.ri][0] === S.sn }, `${D.report[p.ri][1]} · ${dataIt(D.report[p.ri][3])}${x.parti ? ` · ${etProg(D.report[p.ri][9])}` : ''}`)));
     const testo = el('input', { maxlength: 160, placeholder: 'es. cambiato inserto T12, nuovo lotto barre' });
     const tutte = el('input', { type: 'checkbox' });
     const aggiungi = el('button', { type: 'button', class: 'prod-btn prod-btn-primary prod-btn-piccolo', onclick: async () => {
       if (!testo.value.trim()) { testo.focus(); return; }
+      const rs = D.report.find(r => r[0] === +sel.value);
       try {
-        await posta(root.dataset.apiNota, { pn: root.dataset.pn, prog: S.prog, quota: tutte.checked ? '' : x.q.id, report: +sel.value, testo: testo.value.trim() });
+        await posta(root.dataset.apiNota, { pn: root.dataset.pn, prog: x.parti && rs ? rs[9] : x.q.prog, quota: tutte.checked ? '' : x.q.qid, report: +sel.value, testo: testo.value.trim() });
         carica();
       } catch (e) { errore(e.message); }
     } }, 'Aggiungi nota');
     box.append(elenco, el('div', { class: 'aq-note-form' }, el('label', { class: 'aq-campo' }, 'Dal S/N', sel),
       el('label', { class: 'aq-campo aq-largo' }, 'Nota', testo), el('label', { class: 'aq-check' }, tutte, 'vale per tutte le quote'), aggiungi));
-    if (root.dataset.urlSmo) {
-      const q = new URLSearchParams({ pn: root.dataset.pn, prog: S.prog, quota: x.q.id });
+    if (root.dataset.urlSmo && !x.parti) {
+      const q = new URLSearchParams({ pn: root.dataset.pn, prog: x.q.prog, quota: x.q.qid });
       box.append(el('p', { class: 'aq-smo' }, el('a', { href: `${root.dataset.urlSmo}?${q}`, text: 'Apri una SMO su questa quota' }),
         ' · modifica ad attrezzatura, programma o ciclo, con il confronto prima/dopo nella scheda SMO'));
     }
@@ -855,9 +1026,9 @@
           candidati = (await r.json()).quote || [];
         }
       } catch (e) { candidati = []; }
-      const qui = candidati.find(c => c.prog === S.prog && c.id === x.q.id);
+      const qui = candidati.find(c => c.prog === x.q.prog && c.id === x.q.qid);
       const simile = c => qui && Math.abs(c.nominale - qui.nominale) < 5e-5 && Math.abs(c.ts - qui.ts) < 5e-5 && Math.abs(c.ti - qui.ti) < 5e-5;
-      const altre = candidati.filter(c => !(c.prog === S.prog && c.id === x.q.id)).sort((a, b) => (simile(b) - simile(a)) || a.prog.localeCompare(b.prog));
+      const altre = candidati.filter(c => !(c.prog === x.q.prog && c.id === x.q.qid)).sort((a, b) => (simile(b) - simile(a)) || a.prog.localeCompare(b.prog));
       const sel = el('select', {}, el('option', { value: '', text: '— scegli la quota —' }),
         ...altre.slice(0, 400).map(c => el('option', { value: `${c.prog}\u0001${c.id}` }, `${simile(c) ? '★ ' : ''}${c.nome} · nom. ${num(c.nominale)} · ${c.prog}`)));
       const esito = el('span', { class: 'aq-nota-esito' });
@@ -866,7 +1037,7 @@
           el('button', { type: 'button', class: 'prod-btn prod-btn-primary prod-btn-piccolo', onclick: async () => {
             if (!sel.value) return;
             const [prog, id] = sel.value.split('\u0001');
-            try { await posta(root.dataset.apiAlias, { pn: root.dataset.pn, prog_origine: prog, quota_origine: id, prog_destinazione: S.prog, quota_destinazione: x.q.id }); candidati = null; carica(); }
+            try { await posta(root.dataset.apiAlias, { pn: root.dataset.pn, prog_origine: prog, quota_origine: id, prog_destinazione: x.q.prog, quota_destinazione: x.q.qid }); candidati = null; carica(); }
             catch (e) { esito.textContent = e.message; }
           } }, 'Unisci'), esito));
     });
@@ -898,7 +1069,7 @@
     const wrap = el('div', { class: 'aq-mappa-wrap' });
     card.append(wrap);
     pane.replaceChildren(card);
-    const LW = 210, TH = 18;
+    const LW = uniti() ? 330 : 210, TH = 18, maxNome = uniti() ? 48 : 30;
     const disp = wrap.clientWidth - LW - 4;
     const cw = Math.max(5, Math.min(22, Math.floor(disp / cols.length)));
     const ch = 16;
@@ -919,7 +1090,8 @@
     righe.forEach((x, r) => {
       const y = TH + r * ch;
       g.fillStyle = x.q.id === S.q ? css('--accent') || testo : testo;
-      g.fillText(x.q.nome.length > 30 ? x.q.nome.slice(0, 29) + '…' : x.q.nome, 6, y + ch / 2);
+      const nm = nomeQ(x);
+      g.fillText(nm.length > maxNome ? nm.slice(0, maxNome - 1) + '…' : nm, 6, y + ch / 2);
       g.fillStyle = grigio; g.fillRect(LW, y + ch - 1, cw * cols.length, 1);
       x.pts.forEach(p => {
         const c = colIdx.get(p.ri); if (c === undefined) return;
@@ -954,7 +1126,7 @@
       mostraTooltip(ev, [
         p ? el('b', { text: num(p.x) }) : el('b', { text: 'non misurata' }),
         p && p.f ? el('span', { class: 't-fuori', text: `  fuori di ${segno(p.fd ?? 0)}` }) : null,
-        el('div', { text: x.q.nome }),
+        el('div', { text: nomeQ(x) }),
         el('div', { class: 't-sub', text: `${rep[1]} · ${rep[2] || '—'} · ${dataIt(rep[3])}` }),
         p ? el('div', { class: 't-sub', text: `Tolleranza usata ${p.u === null ? '—' : pct(Math.abs(p.u))} ${p.u > 0 ? 'sopra' : p.u < 0 ? 'sotto' : ''}` }) : null,
       ]);
@@ -983,7 +1155,7 @@
     const ri = D.report.map((r, i) => i).filter(i => vis[i] && nelZoom(i) && scelte.some(x => x.pts.some(p => p.ri === i)));
     const box = el('div', {});
     card.append(box);
-    const W = Math.max(420, box.clientWidth || card.clientWidth - 32 || 800), H = 360, L = 52, R = scelte.length <= 4 ? 120 : 18, T = 14, B = 46;
+    const W = Math.max(420, box.clientWidth || card.clientWidth - 32 || 800), H = 360, L = 52, R = scelte.length <= 4 ? (uniti() ? 190 : 120) : 18, T = 14, B = 46;
     let lo = -110, hi = 110;
     scelte.forEach(x => x.pts.forEach(p => { if (p.u !== null && nelZoom(p.ri)) { lo = Math.min(lo, p.u * 100); hi = Math.max(hi, p.u * 100); } }));
     lo = Math.max(lo, -250); hi = Math.min(hi, 250);
@@ -1010,7 +1182,8 @@
       et.forEach((e, k) => { if (k && e.y - et[k - 1].y < 13) e.y = et[k - 1].y + 13; });
       et.forEach(e => {
         const t = sv('text', { class: 'g-etichetta', x: Math.min(e.x, W - R + 4), y: e.y, 'dominant-baseline': 'middle' });
-        t.textContent = e.se.x.q.nome.length > 18 ? e.se.x.q.nome.slice(0, 17) + '…' : e.se.x.q.nome;
+        const nm = nomeQ(e.se.x), mx = uniti() ? 30 : 18;
+        t.textContent = nm.length > mx ? nm.slice(0, mx - 1) + '…' : nm;
         svg.append(t);
       });
     }
@@ -1021,13 +1194,13 @@
       const righe = [el('div', { text: `${rep[1]} · ${rep[2] || '—'} · ${dataIt(rep[3])}` })];
       serie.forEach(se => {
         const p = se.pts.find(pp => pp.ri === ri[k]);
-        righe.push(tRiga(el('i', { style: `color:${se.col}` }), el('b', { text: p ? pct(p.u) : '—' }), el('span', { class: p && p.f ? 't-fuori' : 't-sub', text: se.x.q.nome })));
+        righe.push(tRiga(el('i', { style: `color:${se.col}` }), el('b', { text: p ? pct(p.u) : '—' }), el('span', { class: p && p.f ? 't-fuori' : 't-sub', text: nomeQ(se.x) })));
       });
       mostraTooltip(ev, righe);
     }, onClick: k => { S.sn = D.report[ri[k]][0]; disegnaTutto(); }, onDbl: k => { location.href = urlReport(D.report[ri[k]][0]); },
     onZoom: (k0, k1) => { S.zoom = [ri[k0], ri[k1]]; disegnaVista(); } });
     const leg = el('div', { class: 'aq-legenda' });
-    serie.forEach(se => leg.append(el('span', {}, el('i', { style: `border-top-color:${se.col}` }), el('a', { href: '#', text: se.x.q.nome, onclick: e => { e.preventDefault(); apriQuota(se.x.q.id); } }))));
+    serie.forEach(se => leg.append(el('span', {}, el('i', { style: `border-top-color:${se.col}` }), el('a', { href: '#', text: nomeQ(se.x), onclick: e => { e.preventDefault(); apriQuota(se.x.q.id); } }))));
     leg.append(el('span', {}, el('i', { class: 'is-limite' }), 'Limiti ±100%'), el('span', {}, el('i', { class: 'is-punto' }), 'Fuori tolleranza'));
     card.append(leg);
   }
@@ -1041,15 +1214,26 @@
     let i1 = D.report.findIndex(r => r[0] === S.sn);
     if (i1 < 0 || !vis[i1]) i1 = reps[0];
     const i2 = S.pezzo2 !== null ? D.report.findIndex(r => r[0] === S.pezzo2) : -1;
+    const scelteP = valore => {               // più programmi insieme: una voce per S/N
+      if (!uniti()) return reps;
+      const sc = D.report.find(r => r[0] === valore), m = new Map();
+      reps.forEach(i => { const k = chiaveSn(D.report[i][1]) || `#${i}`; if (!m.has(k) || (sc && D.report[i][0] === sc[0])) m.set(k, i); });
+      return [...m.values()];
+    };
     const sel = (valore, vuoto, cb) => {
       const s = el('select', {}, vuoto ? el('option', { value: '', text: vuoto }) : null,
-        ...reps.map(i => el('option', { value: D.report[i][0], selected: D.report[i][0] === valore }, `${D.report[i][1]} · ${D.report[i][2] || '—'} · ${dataIt(D.report[i][3])} · ${D.report[i][5]} fuori`)));
+        ...scelteP(valore).map(i => el('option', { value: D.report[i][0], selected: D.report[i][0] === valore }, `${D.report[i][1]} · ${D.report[i][2] || '—'} · ${dataIt(D.report[i][3])} · ${D.report[i][5]} fuori`)));
       s.addEventListener('change', () => cb(s.value ? +s.value : null));
       return s;
     };
     const rep = D.report[i1];
+    // più programmi insieme: il pezzo è il S/N, con le misure di tutti i suoi report visibili
+    const stessi = i => { const k = chiaveSn(D.report[i][1]); return new Set(uniti() && k ? reps.filter(j => chiaveSn(D.report[j][1]) === k) : [i]); };
+    const r1 = stessi(i1), r2 = i2 >= 0 ? stessi(i2) : new Set();
+    const misura = (x, insieme) => { for (let k = x.pts.length - 1; k >= 0; k--) if (insieme.has(x.pts[k].ri)) return x.pts[k]; return null; };
+    const visti = new Set();
     card.append(el('div', { class: 'aq-card-head' },
-      el('h2', {}, `Pezzo ${rep[1]}`, el('small', { text: `${rep[2] || '—'} · ${dataIt(rep[3])} · ogni quota in % della sua tolleranza` })),
+      el('h2', {}, `Pezzo ${rep[1]}`, el('small', { text: `${rep[2] || '—'} · ${dataIt(rep[3])} · ${r1.size > 1 ? `${r1.size} report, ` : ''}ogni quota in % della sua tolleranza` })),
       el('div', { class: 'aq-opzioni' },
         el('a', { class: 'aq-link', href: urlReport(rep[0]) }, 'Apri il report (PDF, segnalazione anomalia)'))));
     const anP = (D.anomalie || {})[i1];
@@ -1058,11 +1242,12 @@
     card.append(el('div', { class: 'aq-pezzo-scelta' },
       el('label', { class: 'aq-campo' }, 'S/N', sel(rep[0], null, v => { S.sn = v; disegnaTutto(); })),
       el('label', { class: 'aq-campo' }, 'Confronta con', sel(S.pezzo2, 'nessuno', v => { S.pezzo2 = v; disegnaVista(); }))));
-    const righe = quoteFiltrate().map(x => ({ x, p: x.pts.find(p => p.ri === i1), p2: i2 >= 0 ? x.pts.find(p => p.ri === i2) : null })).filter(r => r.p || r.p2);
+    // le quote unite tornano una riga per programma: qui si vede ogni misura del pezzo
+    const righe = quoteFiltrate().flatMap(x => x.parti || [x]).map(x => ({ x, p: misura(x, r1), p2: i2 >= 0 ? misura(x, r2) : null })).filter(r => r.p || r.p2);
     if (!righe.length) { card.append(el('p', { class: 'aq-vuoto', text: 'Nessuna quota di questo pezzo con i filtri scelti.' })); return; }
     const box = el('div', {});
     card.append(box);
-    const W = Math.max(420, box.clientWidth || 800), rh = 20, T = 22, B = 10, L = 230, R = 70;
+    const W = Math.max(420, box.clientWidth || 800), rh = 20, T = 22, B = 10, L = uniti() ? 320 : 230, R = 70;
     const H = T + B + rh * righe.length;
     const lim = 160;
     const X = v => L + (Math.max(-lim, Math.min(lim, v)) + lim) / (2 * lim) * (W - L - R);
@@ -1074,7 +1259,8 @@
     righe.forEach((r, k) => {
       const y = T + k * rh;
       const nome = sv('text', { x: L - 8, y: y + rh / 2, 'text-anchor': 'end', 'dominant-baseline': 'middle', class: r.p && r.p.f ? 'g-etichetta' : null });
-      nome.textContent = r.x.q.nome.length > 32 ? r.x.q.nome.slice(0, 31) + '…' : r.x.q.nome;
+      const nm = nomeQ(r.x), mx = uniti() ? 46 : 32;
+      nome.textContent = nm.length > mx ? nm.slice(0, mx - 1) + '…' : nm;
       svg.append(nome);
       if (r.p && r.p.u !== null) {
         const v = r.p.u * 100;
@@ -1089,13 +1275,13 @@
       const hit = sv('rect', { x: 0, y, width: W, height: rh, fill: 'transparent', style: 'cursor:pointer' });
       hit.addEventListener('pointermove', ev => mostraTooltip(ev, [
         el('b', { text: r.p ? num(r.p.x) : 'non misurata' }), r.p && r.p.f ? el('span', { class: 't-fuori', text: `  fuori di ${segno(r.p.fd ?? 0)}` }) : null,
-        el('div', { text: r.x.q.nome }),
+        el('div', { text: nomeQ(r.x) }),
         el('div', { class: 't-sub', text: r.p ? `Limiti ${num(r.p.lsl)} ÷ ${num(r.p.usl)} · tolleranza usata ${pct(Math.abs(r.p.u ?? 0))}` : '' }),
         r.p2 ? el('div', { class: 't-sub', text: `${D.report[i2][1]}: ${num(r.p2.x)}${r.p2.f ? ' (fuori)' : ''}` }) : null,
         el('div', { class: 't-sub', text: 'Clic: andamento di questa quota' }),
       ]));
       hit.addEventListener('pointerleave', nascondiTooltip);
-      hit.addEventListener('click', () => apriQuota(r.x.q.id, rep[0]));
+      hit.addEventListener('click', () => apriQuota(unitaDi(r.x.q.id), rep[0]));
       svg.append(hit);
     });
     box.append(svg);
@@ -1115,21 +1301,24 @@
     if (S.rs.size) p.set('rs', [...S.rs].join('~'));
     if (S.tutte) p.set('tutte', '1');
     if (S.per === 'fin') p.set('fin', S.fin);
-    const quote = S.cmp.length ? S.cmp : (S.tab === 'quota' && S.q ? [S.q] : quoteFiltrate().map(x => x.q.id));
-    if (quote.length && quote.length < info.length) p.set('quote', quote.slice(0, 80).join('~'));
+    if (uniti()) S.altri.forEach(x => p.append('pu', x));
+    const scelte = S.cmp.length ? S.cmp : (S.tab === 'quota' && S.q ? [S.q] : quoteFiltrate().map(x => x.q.id));
+    // una quota unita porta nel PDF le sue parti, ognuna nella sezione del suo programma
+    const quote = scelte.flatMap(id => { const x = info.find(i => i.q.id === id); return x && x.parti ? x.parti.map(y => y.q.id) : [id]; });
+    if (scelte.length && scelte.length < info.length) p.set('quote', quote.slice(0, 80).join('~'));
     location.href = `${root.dataset.urlPdf}?${p}`;
   });
 
   /* ── CSV (filtri applicati) ──────────────────────────────────────────── */
   $('[data-azione="csv"]').addEventListener('click', () => {
     const quote = S.tab === 'quota' ? info.filter(x => x.q.id === S.q) : quoteFiltrate();
-    const righe = [['S/N', 'OP', 'Data', 'Quota', 'Gruppo', 'Nominale', 'Tol +', 'Tol -', 'Rilevato', 'Fuori', 'Fuori di', 'Tolleranza usata %']];
+    const righe = [[...(uniti() ? ['Programma'] : []), 'S/N', 'OP', 'Data', 'Quota', 'Gruppo', 'Nominale', 'Tol +', 'Tol -', 'Rilevato', 'Fuori', 'Fuori di', 'Tolleranza usata %']];
     quote.forEach(x => x.pts.forEach(p => {
       const r = D.report[p.ri];
-      righe.push([r[1], r[2], dataIt(r[3]), x.q.nome, x.q.sezione, num(x.q.nominale), num(p.ts), num(p.ti), num(p.x), p.f ? 'sì' : 'no', p.f ? num(p.fd ?? 0) : '', p.u === null ? '' : Math.round(p.u * 100)]);
+      righe.push([...(uniti() ? [r[9]] : []), r[1], r[2], dataIt(r[3]), x.q.nome, x.q.sezione, num(x.q.nominale), num(p.ts), num(p.ti), num(p.x), p.f ? 'sì' : 'no', p.f ? num(p.fd ?? 0) : '', p.u === null ? '' : Math.round(p.u * 100)]);
     }));
     const testo = righe.map(r => r.map(c => `"${String(c ?? '').replace(/"/g, '""')}"`).join(';')).join('\r\n');
-    const a = el('a', { href: URL.createObjectURL(new Blob(['﻿' + testo], { type: 'text/csv;charset=utf-8' })), download: `quote_${root.dataset.pn}_${S.prog}.csv` });
+    const a = el('a', { href: URL.createObjectURL(new Blob(['﻿' + testo], { type: 'text/csv;charset=utf-8' })), download: `quote_${root.dataset.pn}_${uniti() ? `${progs().length}_programmi` : S.prog}.csv` });
     document.body.append(a); a.click(); a.remove();
   });
 
@@ -1148,7 +1337,24 @@
     // Modello 3D dal programma CALYPSO (anteprima): in aq_modello3d.js.
     const filtroEt = [S.filtro !== 'tutte' ? (FILTRI.find(x => x[0] === S.filtro) || FILTRI[0])[1] : '', S.cerca ? `«${S.cerca}»` : ''].filter(Boolean).join(' + ');
     const vai = S.vai3d; S.vai3d = null;
-    const modello = p => (window.AQModello3D ? window.AQModello3D(p, { el, root, info, statoCpk, apriQuota, prog: S.prog, filtrate: quoteFiltrate(), filtroEt, vai, sparkline, num, csrf,
+    // Il 3D è di un programma alla volta: con più programmi insieme, quello della quota scelta (o quello indicato sopra).
+    const modelloUniti = p => {
+      const singole = info.flatMap(x => x.parti || [x]);
+      const daVai = vai && singole.find(x => x.q.id === vai);
+      if (daVai) S.prog3d = daVai.q.prog;
+      if (!progs().includes(S.prog3d)) { const q = singole.find(x => x.q.id === S.q); S.prog3d = q ? q.q.prog : S.prog; }
+      const pr = S.prog3d, vero = new Map();
+      const mie = l => l.filter(x => x.q.prog === pr).map(x => { vero.set(x.q.qid, x.q.id); return Object.assign({}, x, { q: Object.assign({}, x.q, { id: x.q.qid }) }); });
+      const sel = el('select', { onchange: e => { S.prog3d = e.target.value; disegnaVista(); } }, ...progs().map(x => el('option', { value: x, text: etProg(x), selected: x === pr })));
+      const box = el('div', {});
+      p.replaceChildren(el('label', { class: 'aq-campo aq-prog3d' }, 'Programma del 3D', sel), box);
+      if (!window.AQModello3D) { box.append(el('p', { class: 'aq-vuoto', text: 'Scheda non caricata.' })); return; }
+      window.AQModello3D(box, { el, root, info: mie(singole), statoCpk, apriQuota: (id, sn) => apriQuota(unitaDi(vero.get(id) || id), sn), prog: pr,
+        filtrate: mie(quoteFiltrate().flatMap(x => x.parti || [x])), filtroEt, vai: daVai ? daVai.q.qid : null, sparkline, num, csrf,
+        pezzi: D.report.map((r, i) => ({ ri: i, id: r[0], sn: r[1], op: r[2], data: dataIt(r[3]), fuori: r[5], prog: r[9] })).filter(x => vis[x.ri] && x.prog === pr).reverse(),
+        snScelto: S.sn, scegliSn: v => { S.sn = v; salvaUrl(); }, v3d: iniziale.v3d || '' });
+    };
+    const modello = p => uniti() ? modelloUniti(p) : (window.AQModello3D ? window.AQModello3D(p, { el, root, info, statoCpk, apriQuota, prog: S.prog, filtrate: quoteFiltrate(), filtroEt, vai, sparkline, num, csrf,
       pezzi: D.report.map((r, i) => ({ ri: i, id: r[0], sn: r[1], op: r[2], data: dataIt(r[3]), fuori: r[5] })).filter(p => vis[p.ri]).reverse(),
       snScelto: S.sn, scegliSn: v => { S.sn = v; salvaUrl(); }, v3d: iniziale.v3d || '' })
       : p.replaceChildren(el('p', { class: 'aq-vuoto', text: 'Scheda non caricata.' })));

@@ -596,7 +596,8 @@ def dati_programma(pn: str, prog: str, da: date | None = None, a: date | None = 
                    limite: int = LIMITE_REPORT, con_esclusi: bool = True) -> dict:
     """Tutte le misure del programma, compatte, per la pagina «Analisi quote».
 
-    ``report``: ``[id, S/N, OP, data ISO, file, n fuori, escluso 0/1, programma con revisione, motivo esclusione]``
+    ``report``: ``[id, S/N, OP, data ISO, file, n fuori, escluso 0/1, programma con revisione, motivo esclusione,
+    programma]``
     dal più vecchio (al massimo ``limite``, i più recenti, più i report delle quote unite da altri programmi);
     ``quote``: ``{id, nome, sezione, tipo, nominale, unite}`` nell'ordine del report più recente;
     ``valori[i]``: per la quota i, ``[indice report, rilevato, tol+, tol-, fuori 0/1, fuori di, da verificare 0/1]``;
@@ -610,7 +611,7 @@ def dati_programma(pn: str, prog: str, da: date | None = None, a: date | None = 
     if a:
         qs = qs.filter(data__lte=a)
     totale = qs.count()
-    campi = ("id", "seriale", "op", "data", "file", "fuori", "escluso", "programma", "escluso_motivo", "modificato")
+    campi = ("id", "seriale", "op", "data", "file", "fuori", "escluso", "programma", "escluso_motivo", "modificato", "programma_base")
     righe = list(qs.order_by("-data", "-modificato", "-id").values_list(*campi)[:limite])
     primo = min((r[3] for r in righe if r[3]), default=None)
 
@@ -722,7 +723,7 @@ def dati_programma(pn: str, prog: str, da: date | None = None, a: date | None = 
         logger.warning("Analisi quote %s/%s: SMO non lette", pn, prog, exc_info=True)
     return {
         "pn": pn, "prog": prog, "totale": totale, "limite": limite, "tagliati": max(0, totale - min(totale, limite)),
-        "report": [[r[0], r[1] or r[4], r[2], r[3].isoformat() if r[3] else "", r[4], r[5], 1 if r[6] else 0, r[7], r[8]]
+        "report": [[r[0], r[1] or r[4], r[2], r[3].isoformat() if r[3] else "", r[4], r[5], 1 if r[6] else 0, r[7], r[8], r[10]]
                    for r in righe],
         "quote": elenco,
         "valori": [valori[q["id"]] for q in elenco],
