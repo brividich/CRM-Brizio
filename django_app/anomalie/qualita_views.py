@@ -134,8 +134,14 @@ def api_qualita_salva(request):
     if row.get("chiudere"):
         return _err("L'anomalia è chiusa: riaprila per cambiare la decisione qualità")
     op_id = str(row.get("ex_op_nominativo") or "").strip()
-    av_qualita = _safe_text(data.get("avanzamento_qualita"), 100) or ""
-    if av_qualita and av_qualita.lower() not in {v.lower() for v in dq.avanzamenti_qualita()}:
+    prima_q = AnomaliaSchedaQualita.objects.filter(anomalia_id=local_id).values("avanzamento_qualita", "note_qualita").first() or {}
+    # Campo non inviato = resta com'è (salvataggio massivo: «solo il numero RDC», note vuote…).
+    if "avanzamento_qualita" in data:
+        av_qualita = _safe_text(data.get("avanzamento_qualita"), 100) or ""
+    else:
+        av_qualita = prima_q.get("avanzamento_qualita") or ""
+    nota_q = (_safe_text(data.get("note_qualita")) or "") if "note_qualita" in data else (prima_q.get("note_qualita") or "")
+    if "avanzamento_qualita" in data and av_qualita and av_qualita.lower() not in {v.lower() for v in dq.avanzamenti_qualita()}:
         return _err("Avanzamento qualità non previsto in Configurazione")
     chiudi = bool(data.get("chiudi"))
     if chiudi and not row.get("aprire_rdc") and _serve_azione_per_chiudere(local_id):
@@ -144,7 +150,6 @@ def api_qualita_salva(request):
 
     chi = _chi(request)
     stato = segn.stato_segnalati(local_id)
-    prima_q = AnomaliaSchedaQualita.objects.filter(anomalia_id=local_id).values("avanzamento_qualita", "note_qualita").first() or {}
     richiesti = {"cliente": bool(row.get("segnalare_cliente")), "terzista": stato["segnala_terzista"]}
     avanzamento = str(row.get("avanzamento") or "").strip()
     legacy_valori: dict = {}
@@ -158,7 +163,7 @@ def api_qualita_salva(request):
             if scheda is None:
                 return _err("Scheda dell'anomalia non disponibile", 500)
             AnomaliaSchedaQualita.objects.filter(pk=scheda.pk).update(
-                avanzamento_qualita=av_qualita, note_qualita=(_safe_text(data.get("note_qualita")) or ""),
+                avanzamento_qualita=av_qualita, note_qualita=nota_q,
                 qualita_il=timezone.now(), qualita_da=chi, updated_at=timezone.now(),
             )
             for d in segn.DESTINATARI:
@@ -209,7 +214,6 @@ def api_qualita_salva(request):
     modifiche = []
     if (prima_q.get("avanzamento_qualita") or "") != av_qualita:
         modifiche.append(["Avanzamento qualità", prima_q.get("avanzamento_qualita") or "nessuno stato", av_qualita or "nessuno stato"])
-    nota_q = (_safe_text(data.get("note_qualita")) or "")
     if (prima_q.get("note_qualita") or "") != nota_q:
         modifiche.append(["Note della qualità", (prima_q.get("note_qualita") or "")[:300], nota_q[:300]])
     if "numero_rdc" in legacy_valori and legacy_valori["numero_rdc"] != str(row.get("numero_rdc") or ""):
@@ -217,7 +221,7 @@ def api_qualita_salva(request):
     if chiusa:
         modifiche.append(["Chiusa", "no", "sì"])
     _timeline(request, local_id, op_id, "chiudi" if chiusa else "qualita",
-              note=" · ".join(x for x in (av_qualita, (data.get("note_qualita") or "")[:300]) if x),
+              note=" · ".join(x for x in (av_qualita, nota_q[:300]) if x),
               prev=avanzamento or "In attesa", new="Chiusa" if chiusa else (av_qualita or "Decisione qualità"),
               modifiche=modifiche)
     # Appena chiusa: stato finale e richieste di informazioni (chiusura_service).
@@ -238,7 +242,7 @@ def api_qualita_salva(request):
     if chiusa:
         _notify_anomalia_event(request, "chiudere", local_id, op_id, str(row.get("seriale") or ""))
     _accoda_riepilogo(request, row, local_id, op_id, chiusa=chiusa, numero=numero, av_qualita=av_qualita,
-                      note_qualita=data.get("note_qualita") or "", avanzamento=avanzamento)
+                      note_qualita=nota_q, avanzamento=avanzamento)
     return JsonResponse({"success": True, "chiusa": chiusa, "numero_rdc": numero, "avanzamento": avanzamento})
 
 

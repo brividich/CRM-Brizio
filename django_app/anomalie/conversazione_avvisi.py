@@ -17,7 +17,7 @@ MAX_MENZIONI = 20
 
 def menzioni_nel_testo(grezzo, testo: str) -> list[dict]:
     """Le persone indicate dalla pagina il cui «@Nome Cognome» è davvero nel testo."""
-    from .incaricati import persona
+    from .incaricati import persona, puo_essere_citato
 
     try:
         ids = json.loads(grezzo or "[]")
@@ -26,7 +26,8 @@ def menzioni_nel_testo(grezzo, testo: str) -> list[dict]:
     out = []
     for uid in (ids if isinstance(ids, list) else [])[:MAX_MENZIONI]:
         p = persona(uid)
-        if p and p.get("nome") and f"@{p['nome']}".lower() in testo.lower() and all(x["id"] != p["id"] for x in out):
+        if p and p.get("nome") and f"@{p['nome']}".lower() in testo.lower() and all(x["id"] != p["id"] for x in out) \
+                and puo_essere_citato(p["id"]):
             out.append({"id": int(p["id"]), "nome": p["nome"]})
     return out
 
@@ -81,7 +82,10 @@ def _in_carico(anomalia_id: int, op_id: str, row: dict) -> list[int]:
 
 def avvisa(request, m, row: dict | None) -> dict:
     """Notifica subito a chi è citato, riga nella mail unica a citati e a chi ha l'anomalia in carico.
-    Ritorna ``{"citati": [...], "non_vedono": [...]}``. Mai bloccante."""
+    Ritorna ``{"citati": [...], "non_vedono": [...]}`` e, se serve, ``solo_mail`` (ha spento le
+    notifiche del portale) e ``senza_avviso`` (né notifica né indirizzo mail). Mai bloccante."""
+    from core.notifiche_prefs import should_notify
+
     from .automazioni_service import contatto_operatore, op_url
     from .codice import codice_anomalia
     from .quality_models import AnomaliaAffidataInAttesa
@@ -103,6 +107,9 @@ def avvisa(request, m, row: dict | None) -> dict:
                 continue
             citati.append(p["id"])
             esito["citati"].append(p["nome"])
+            # Chi ha spento le notifiche nelle sue preferenze riceve solo la mail: chi scrive lo deve sapere.
+            if not should_notify(tipo="anomalia_da_gestire", legacy_user_id=p["id"]):
+                esito.setdefault("solo_mail" if contatto_operatore(p["id"])[0] else "senza_avviso", []).append(p["nome"])
             try:
                 _invia_notifica(legacy_user_id=p["id"], tipo="anomalia_da_gestire", url_azione=op_url(m.op_id),
                                 messaggio=f"OP {m.op_id}, {dove}: {m.autore_display} ti ha citato — {m.testo}"[:500])

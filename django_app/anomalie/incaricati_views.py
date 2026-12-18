@@ -33,7 +33,7 @@ def _err(msg: str, status: int = 400) -> JsonResponse:
 
 @login_required
 def api_incaricato_persone(request):
-    return JsonResponse({"success": True, "persone": inc.persone("tutti")})
+    return JsonResponse({"success": True, "persone": inc.persone("menzione" if request.GET.get("ruolo") == "menzione" else "tutti")})
 
 
 @login_required

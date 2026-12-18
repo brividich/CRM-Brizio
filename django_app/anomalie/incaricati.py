@@ -191,6 +191,9 @@ def persone(ruolo: str) -> list[dict]:
         return []
     out = [{"id": u.id, "nome": nomi.get(u.id) or str(u.nome or "").strip()} for u in utenti]
     out = [p for p in out if p["nome"]]
+    if ruolo == "menzione":
+        ok = _abilitati(utenti)
+        out = [p for p in out if p["id"] in ok]
     if ruolo == "qualita_referenti":
         try:
             ref = {_chiave_persona(v) for v in (_load_anomalie_lists().get("referenti_rdc") or []) if v}
@@ -198,6 +201,44 @@ def persone(ruolo: str) -> list[dict]:
             ref = set()
         out = [p for p in out if _chiave_persona(p["nome"]) in ref]
     return sorted(out, key=lambda p: naming.chiave_testo(p["nome"]))
+
+
+def _apre_gestione(u, django_user) -> bool:
+    from core.acl_v2 import resolve_acl_access
+
+    try:
+        return bool(resolve_acl_access(path="/gestione-anomalie", legacy_user=u, django_user=django_user).get("allowed"))
+    except Exception:
+        logger.warning("incaricati: accesso a Gestione anomalie non verificato persona=%s", u.id, exc_info=True)
+        return False
+
+
+def _abilitati(utenti) -> set[int]:
+    """``utenti.id`` di chi può aprire Gestione anomalie, con la stessa decisione della pagina (10 minuti in cache)."""
+    from django.core.cache import cache
+
+    from core.models import Profile
+
+    ok = cache.get("anomalie_abilitati_menzione")
+    if ok is None:
+        from core.legacy_models import UtenteLegacy
+
+        account = {p.legacy_user_id: p.user for p in Profile.objects.filter(
+            legacy_user_id__isnull=False, user__is_active=True).select_related("user")}
+        completi = UtenteLegacy.objects.filter(id__in=[u.id for u in utenti])
+        ok = [u.id for u in completi if u.id in account and _apre_gestione(u, account[u.id])]
+        cache.set("anomalie_abilitati_menzione", ok, 600)
+    return set(ok)
+
+
+def puo_essere_citato(uid) -> bool:
+    """Con «@» si avvisa solo chi è abilitato a Gestione anomalie."""
+    from core.legacy_models import UtenteLegacy
+    from core.models import Profile
+
+    u = UtenteLegacy.objects.filter(pk=int(uid), attivo=True).first()
+    p = Profile.objects.filter(legacy_user_id=int(uid), user__is_active=True).select_related("user").first()
+    return u is not None and p is not None and _apre_gestione(u, p.user)
 
 
 def persona(uid) -> dict | None:

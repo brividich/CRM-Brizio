@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Anomalie: azioni nella conversazione, decisione qualità massiva, «@» solo agli abilitati (18/12/2026)
+- `incaricati.py`, `incaricati_views.py`, `conversazione_avvisi.py`: con «@» si propongono e si avvisano solo le persone abilitate a Gestione anomalie; se la persona citata ha spento le notifiche del portale, chi scrive lo legge subito.
+- `gestione_anomalie.jsx` (bundle ricompilato), `gestione_anomalie_react.html`: «Azioni» nella conversazione («Decidi», «Decisione qualità», «Cambia incaricato», «Riapri anomalia»), con gli stessi comandi della scheda; decisione qualità e numero RDC applicabili a stesso S/N, tutto l'OP o scelte a mano, con riepilogo prima di salvare.
+- `qualita_views.py`: un campo non inviato resta com'è (prima veniva svuotato).
+- Guida, Centro guide, `docs/moduli/anomalie.md`. Test: `tests_citabili.py`, `tests_conversazione_fase2.py`, `tests_decisione_qualita.py`. Nessuna migrazione; serve `collectstatic`.
+
 ### Anomalie: nuova fase di controllo sullo stesso OP (18/12/2026)
 - Nuovo `anomalie/fasi.py`, mig `0043_car_di_fase`: ogni fase può avere un caporeparto suo (mail, «In carico», accesso all'OP), le altre fasi tengono il loro. `controllo_service.py`, `controllo_views.py`, `incaricati.py`, `mail_action_service.py`, `mail_action_views.py`, `automazioni_service.py`, `views.py`, `automazioni/services.py`.
 - `apertura_segnalazione.jsx`/`.html`: «Nuova fase di controllo», «Fasi già controllate su questo OP» con «Apri e modifica», «Caporeparto di questa fase».
