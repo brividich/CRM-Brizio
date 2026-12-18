@@ -29,40 +29,14 @@
                     box-shadow:0 18px 45px rgba(15,23,42,.16);">
 
         <!-- HEADER -->
-        <tr>
-          <td style="padding:0;background:#002b5c;">
-            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse;">
-              <tr>
-                <td class="ep" style="padding:20px 30px;">
-                  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse;">
-                    <tr>
-                      <td valign="middle">
-                        <span style="color:#ffffff;font-size:18px;font-weight:800;letter-spacing:.04em;">NOVICROM HUB</span>
-                      </td>
-                      <td valign="middle" align="right" style="padding-left:12px;">
-                        <div style="color:#c7d6e8;font-size:10px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;margin-bottom:6px;">Gestione Anomalie</div>
-                        <span style="display:inline-block;border:1px solid rgba(255,255,255,.28);border-radius:999px;padding:6px 11px;color:#ffffff;font-size:11px;font-weight:700;background:rgba(255,255,255,.08);">
-                          {{ op_id }}
-                        </span>
-                        {% if op_pn %}<div style="color:#c7d6e8;font-size:11px;font-weight:600;margin-top:6px;">P/N {{ op_pn }}</div>{% endif %}
-                      </td>
-                    </tr>
-                  </table>
-                </td>
-              </tr>
-              <tr>
-                <td style="height:5px;background:#ff6b00;line-height:5px;font-size:0;">&nbsp;</td>
-              </tr>
-            </table>
-          </td>
-        </tr>
+        {% include "anomalie/email/_testata.html" with badge=op_id|etichetta_op sotto=riga_pn %}
 
         <!-- TITOLO -->
         <tr>
           <td class="ep" style="padding:28px 34px 6px;background:#ffffff;">
-            <div style="font-size:12px;color:#64748b;font-weight:700;text-transform:uppercase;letter-spacing:.07em;margin-bottom:8px;">Modifiche registrate</div>
+            <div style="font-size:12px;color:#64748b;font-weight:700;text-transform:uppercase;letter-spacing:.07em;margin-bottom:8px;">{% if nuove %}Nuove segnalazioni{% else %}Modifiche registrate{% endif %}</div>
             <h2 style="margin:0;color:#182232;font-size:22px;line-height:1.22;font-weight:800;">
-              {{ n }} aggiornament{% if n == 1 %}o registrato{% else %}i registrati{% endif %} su {{ op_id }}
+              {% if nuove %}{{ n }} anomali{{ n|pluralize:'a inviata,e inviate' }} al capocommessa{% else %}{{ n }} aggiornament{% if n == 1 %}o registrato{% else %}i registrati{% endif %}{% endif %} su {{ op_id }}
             </h2>
             {% if n_chiuse %}<p style="margin:10px 0 0;"><span style="display:inline-block;background:#065f46;color:#ffffff;font-size:13px;font-weight:800;border-radius:999px;padding:5px 12px;">&#10003; {% if n_chiuse == n %}{% if n == 1 %}Anomalia chiusa{% else %}Tutte chiuse{% endif %}{% else %}{{ n_chiuse }} di {{ n }} chius{% if n_chiuse == 1 %}a{% else %}e{% endif %}{% endif %}</span></p>{% endif %}
             {% if op_pn or op_nominativo %}

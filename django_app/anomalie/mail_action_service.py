@@ -18,7 +18,7 @@ Uso:
 """
 from __future__ import annotations
 
-from core.notifiche import invia_notifica as _invia_notifica
+from anomalie.avvisi import invia_notifica as _invia_notifica
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -36,7 +36,7 @@ from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
 
-from .codice import codice_anomalia  # noqa: E402
+from .codice import codice_anomalia, senza_doppio_op  # noqa: E402
 
 # Durata minima del link delle mail: una settimana. Un flusso può allungarla, non accorciarla.
 DURATA_LINK_ORE = 24 * 7
@@ -76,6 +76,9 @@ def send_and_log_email(
     to_list = [str(x).strip() for x in (to or []) if str(x or "").strip()]
     cc_list = [str(x).strip() for x in (cc or []) if str(x or "").strip()]
     _from = from_email or getattr(settings, "DEFAULT_FROM_EMAIL", "noreply@costruzioninovicrom.it")
+
+    if resend_of is None:
+        subject, body_text, body_html = (senza_doppio_op(t) for t in (subject, body_text, body_html))
 
     error_text = ""
     sent = False
@@ -299,17 +302,11 @@ def build_anomalie_action_email(
     }
     action_label = action_labels.get(action, action.replace("_", " ").title())
 
-    if n_tot == 1:
-        a = anomalie_visibili[0]
-        subject = (
-            f"[Novicrom Hub] Anomalia #{a.get('id', '?')} su OP {op_id}"
-            f" — {action_label}"
-        )
-    else:
-        subject = (
-            f"[Novicrom Hub] {n_tot} anomalie su OP {op_id}"
-            f" — {action_label} richiesta"
-        )
+    decisione = action == "aggiorna_avanzamento"
+    cosa = (codice_anomalia(anomalie_visibili[0].get("id")) or "1 anomalia") if n_tot == 1 else f"{n_tot} anomalie"
+    titolo = f"{cosa} da decidere" if decisione else f"{cosa} — {action_label}"
+    op_pn = _fetch_pn_for_ops([op_id]).get(str(op_id).strip().lower(), "")
+    subject = senza_doppio_op(f"[Novicrom Hub] {f'P/N {op_pn} · ' if op_pn else ''}OP {op_id} — {titolo}")
 
     body_text = _build_plain_text(
         recipient_display=recipient_display,
@@ -323,11 +320,16 @@ def build_anomalie_action_email(
         expires_at=expires_at,
         portal_url=portal_url,
         silenzia_url=silenzia_url,
+        op_pn=op_pn,
+        decisione=decisione,
     )
 
     body_html = render_to_string(
         "anomalie/email/anomalie_action_email.html",
         {
+            "titolo": titolo,
+            "decisione": decisione,
+            "riga_pn": f"P/N {op_pn}" if op_pn else "",
             "recipient_display": recipient_display,
             "op_id": op_id,
             "op_nominativo": op_nominativo,
@@ -450,14 +452,17 @@ def _build_plain_text(
     expires_at: Any,
     portal_url: str = "",
     silenzia_url: str = "",
+    op_pn: str = "",
+    decisione: bool = True,
 ) -> str:
     plurale = n_tot != 1
     lines = [
-        f"Gentile {recipient_display},",
+        f"Buongiorno {recipient_display},",
         "",
-        f"Hai {n_tot if plurale else 'un'} anomali{'e' if plurale else 'a'} "
+        ("Ci sono " + str(n_tot) + " anomalie " if plurale else "C'è un'anomalia ") +
         f"sull'OP {op_id}{(' — ' + op_nominativo) if op_nominativo and op_nominativo != op_id else ''} "
-        f"che {'richiedono' if plurale else 'richiede'} la tua decisione.",
+        f"{f'(P/N {op_pn}) ' if op_pn else ''}che {'aspettano' if plurale else 'aspetta'} "
+        f"la tua {'decisione' if decisione else 'attenzione'}.",
         "",
     ]
     for gruppo in gruppi:
@@ -485,9 +490,7 @@ def _build_plain_text(
     if troncato:
         lines += ["… e altre anomalie (apri il link per vedere tutto)", ""]
     lines += [
-        f"AZIONE RICHIESTA: {action_label}",
-        "",
-        "Apri la pagina sicura del portale per decidere su ogni anomalia:",
+        "Apri questa pagina per decidere (non serve il login):" if decisione else f"{action_label}:",
         action_url,
         "",
     ]
@@ -646,6 +649,7 @@ def send_anomalie_update_confirmation(
     from_email: str | None = None,
     include_op_recipients: bool = True,
     exclude_emails: list[str] | None = None,
+    nuove: bool = False,
 ) -> bool:
     """Invia la mail di RIEPILOGO delle modifiche registrate (no token, no azione).
 
@@ -653,6 +657,8 @@ def send_anomalie_update_confirmation(
     (+ extra_emails), meno ``exclude_emails`` (gli operatori che ricevono già la
     mail dedicata con le decisioni). `updates_summary` è una lista di dict per anomalia:
     {id, seriale, avanzamento, note, aprire_rdc, segnalare, chiudere}.
+
+    ``nuove``: anomalie appena segnalate (fine controllo), non modifiche.
 
     Ritorna True se inviata, False se nessun destinatario o errore.
     """
@@ -728,12 +734,11 @@ def send_anomalie_update_confirmation(
             parti.append(f"{n_aprire} da APRIRE RDC")
         if n_segnalare:
             parti.append(f"{n_segnalare} da SEGNALARE A CLIENTE")
-        subject = f"[Novicrom Hub] {pn_subj}{op_id} — " + " / ".join(parti)
+        subject = f"[Novicrom Hub] {pn_subj}OP {op_id} — " + " / ".join(parti)
     else:
-        subject = (
-            f"[Novicrom Hub] {pn_subj}Aggiornamento anomalie {op_id} — "
-            f"{n} modific{'a' if n == 1 else 'he'} registrat{'a' if n == 1 else 'e'}"
-        )
+        subject = f"[Novicrom Hub] {pn_subj}OP {op_id} — " + (
+            f"{n} anomali{'a inviata' if n == 1 else 'e inviate'} al capocommessa" if nuove
+            else f"Aggiornamento anomalie: {n} modific{'a' if n == 1 else 'he'}")
     if n_chiuse:
         subject += f" · {n_chiuse} chius{'a' if n_chiuse == 1 else 'e'}"
 
@@ -769,9 +774,9 @@ def send_anomalie_update_confirmation(
 
     # Corpo testo
     lines = [
-        f"Sono state registrate modifiche sulle anomalie dell'OP {op_id}"
-        f"{(' · P/N ' + op_pn) if op_pn else ''}"
-        f"{(' — ' + op_nominativo) if op_nominativo else ''}.",
+        f"{'Il capocommessa ha ricevuto la mail per decidere sulle nuove anomalie' if nuove else 'Sono state registrate modifiche sulle anomalie'}"
+        f" dell'OP {op_id}{(' · P/N ' + op_pn) if op_pn else ''}"
+        f"{(' — ' + op_nominativo) if op_nominativo and op_nominativo != op_id else ''}.",
         *([f"Chiuse: {n_chiuse} di {n}."] if n_chiuse else []),
         "",
     ]
@@ -786,7 +791,7 @@ def send_anomalie_update_confirmation(
             lines += _fmt_row(u, "  ► ")
         lines.append("")
     if altre_rows:
-        lines += ["ALTRE MODIFICHE:"]
+        lines += ["ANOMALIE SEGNALATE:" if nuove else "ALTRE MODIFICHE:" if has_rdc else "MODIFICHE:"]
         for u in altre_rows:
             lines += _fmt_row(u)
         lines.append("")
@@ -811,6 +816,8 @@ def send_anomalie_update_confirmation(
         {
             "op_id": op_id,
             "op_pn": op_pn,
+            "riga_pn": f"P/N {op_pn}" if op_pn else "",
+            "nuove": nuove,
             "op_nominativo": op_nominativo,
             "updates_summary": updates_summary,
             "aprire_rdc_rows": aprire_rdc_rows,
@@ -1272,6 +1279,7 @@ def create_dashboard_reminders(op_rows: list[dict], *, soglia_ore: int) -> int:
         messaggio = (
             f"OP {op_id}: {n} anomali{'a' if n == 1 else 'e'} da gestire (stato 'In attesa'){ritardo}."
         )[:500]
+        messaggio = senza_doppio_op(messaggio)
         url = op_url(op_id)
         keep_urls.add(url)
         for legacy_uid, _display in _resolve_op_cc_car_legacy_ids(op_id):
@@ -1341,6 +1349,12 @@ def send_escalation_resoconto(
     from .escalation_config import LISTA_SUPERVISORI_KEY
     from automazioni.services import _resolve_op_recipients
 
+    from .automazioni_service import op_portal_link
+
+    def _quante(op) -> str:
+        n = op.get("n_anomalie") or 0
+        return f"{n} anomali{'a' if n == 1 else 'e'}"
+
     over_rows = [op for op in op_rows if op.get("over_threshold")]
     rdc_rows = list(rdc_rows or [])
     if not over_rows and not rdc_rows:
@@ -1355,7 +1369,7 @@ def send_escalation_resoconto(
             f"{r.get('display') or r.get('email')}" for r in recs if (r.get("display") or r.get("email"))
         )
         destinatari.extend(_destinatari_resoconto(op.get("op_id") or "", recs))
-        enriched.append({**op, "cc_car": cc_car})
+        enriched.append({**op, "cc_car": cc_car, "url": op_portal_link(op.get("op_id") or "")})
 
     rdc_enriched = []
     for op in rdc_rows:
@@ -1363,6 +1377,7 @@ def send_escalation_resoconto(
         destinatari.extend(_destinatari_resoconto(op.get("op_id") or "", recs))
         rdc_enriched.append({
             **op,
+            "url": op_portal_link(op.get("op_id") or ""),
             "cc_car": ", ".join(f"{r.get('display') or r.get('email')}" for r in recs if (r.get("display") or r.get("email"))),
         })
 
@@ -1402,17 +1417,19 @@ def send_escalation_resoconto(
         sn = ", ".join(op.get("seriali") or [])
         pn = f" · P/N {op['pn']}" if op.get("pn") else ""
         lines.append(
-            f"  • OP {op['op_id']}{pn} — {op['n_anomalie']} anomalie · ferma da {int(op.get('ore_max') or 0)}h"
+            f"  • OP {op['op_id']}{pn} — {_quante(op)} · ferma da {int(op.get('ore_max') or 0)}h"
             + (f" · S/N {sn}" if sn else "")
             + (f" · {op['cc_car']}" if op.get("cc_car") else "")
+            + (f"\n    {op['url']}" if op.get("url") else "")
         )
     if rdc_enriched:
         lines += ["", f"RDC richiesto ma numero RDC ancora vuoto (da oltre {rdc_giorni or '-'} giorni):", ""]
         for op in rdc_enriched:
             pn = f" · P/N {op['pn']}" if op.get("pn") else ""
             lines.append(
-                f"  • OP {op['op_id']}{pn} — {op['n_anomalie']} anomalie · da {op.get('giorni_max', 0)} giorni"
+                f"  • OP {op['op_id']}{pn} — {_quante(op)} · da {op.get('giorni_max', 0)} giorni"
                 + (f" · {op['cc_car']}" if op.get("cc_car") else "")
+                + (f"\n    {op['url']}" if op.get("url") else "")
             )
     lines += [
         "",

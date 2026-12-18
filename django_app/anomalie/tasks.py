@@ -117,12 +117,15 @@ def run_anomalie_escalation(*, force_email: bool = False) -> dict:
 
     cfg = get_escalation_config()
     soglia = int(cfg["soglia_ore"])
-    # Solleciti di richieste di informazioni, compiti e risposte attese (uno al giorno per voce).
+    # Solleciti di richieste di informazioni, compiti e risposte attese: uno al giorno per voce,
+    # dal lunedì al venerdì e nell'orario di lavoro (il task gira a ogni ora, notte compresa).
     solleciti_out = {}
     try:
         from anomalie.flusso import solleciti
 
-        solleciti_out = solleciti()
+        adesso = timezone.localtime()
+        if adesso.weekday() < 5 and int(cfg["tempi_ora_inizio"]) <= adesso.hour < int(cfg["tempi_ora_fine"]):
+            solleciti_out = solleciti()
     except Exception:
         logger.exception("run_anomalie_escalation: solleciti falliti")
     out = {

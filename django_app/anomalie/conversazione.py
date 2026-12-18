@@ -43,8 +43,6 @@ EVENTI = {
     "risposta_cliente": ("Risposta del cliente", "esiti"),
     "risposta_terzista": ("Risposta del terzista", "esiti"),
     "azione": ("Azione effettuata", "esiti"),
-    "compito": ("Compito affidato", "cc"),
-    "compito_fatto": ("Compito fatto", "cc"),
     "incaricato": ("Incaricato cambiato", ""),
     "passa_a": ("Incarico passato", ""),
     "capo_op": ("Capocommessa dell'OP cambiato", ""),
@@ -98,7 +96,33 @@ def _voce_messaggio(m, user) -> dict:
         "chi": m.autore_display or "—", "ruolo": NOMI_RUOLO.get(m.autore_ruolo, ""),
         "mio": bool(m.autore_id and m.autore_id == user.pk), "interno": m.interno, "testo": m.testo,
         "file": [f for f in (m.allegati or []) if isinstance(f, dict) and f.get("file_id")],
+        "menzioni": [x.get("nome") for x in (m.menzioni or []) if isinstance(x, dict) and x.get("nome")],
+        "cita": m.cita or None,
     }
+
+
+def _voci_compiti(ids: list[int], request) -> list[dict]:
+    """Compiti: la voce di quando è stato affidato e, quando è fatto, quella con cosa è stato fatto."""
+    from .quality_models import AnomaliaCompito
+    from .views import _request_legacy_user_id
+
+    me = _request_legacy_user_id(request)
+    oggi = timezone.localdate()
+    out = []
+    for i in range(0, len(ids), 500):
+        for c in AnomaliaCompito.objects.filter(anomalia_id__in=ids[i:i + 500]):
+            out.append({
+                "tipo": "compito", "chiave": f"c{c.pk}", "id_compito": c.pk, "anomalia_id": c.anomalia_id,
+                "quando": _iso(c.created_at), "chi": c.creato_da_display or "—", "a": c.assegnato_nome or "—",
+                "mio": False, "per_me": bool(me is not None and int(me) == c.assegnato_legacy_id), "testo": c.cosa,
+                "scadenza": c.scadenza.strftime("%d/%m") if c.scadenza else "", "aperto": c.aperto,
+                "in_ritardo": bool(c.aperto and c.scadenza and c.scadenza < oggi), "messaggio_id": c.messaggio_id,
+            })
+            if not c.aperto:
+                out.append({"tipo": "compito_fatto", "chiave": f"f{c.pk}", "anomalia_id": c.anomalia_id, "mio": False,
+                            "quando": _iso(c.fatto_il), "chi": c.fatto_da_display or c.assegnato_nome or "—",
+                            "testo": c.fatto_nota, "torna_a": c.creato_da_display})
+    return out
 
 
 def _voci_richieste(ids: list[int], user) -> list[dict]:
@@ -181,7 +205,7 @@ def conversazione(request, op_id: str) -> dict:
     ids = [int(r["id"]) for r in anomalie]
     messaggi = _messaggi(ids, op_id, interne)
     eventi, troncato = _voci_eventi(ids)
-    voci = [_voce_messaggio(m, user) for m in messaggi] + _voci_richieste(ids, user) + eventi
+    voci = [_voce_messaggio(m, user) for m in messaggi] + _voci_richieste(ids, user) + _voci_compiti(ids, request) + eventi
     voci.sort(key=lambda v: (v["quando"], v["chiave"]))
 
     chiavi = {None: _thread(None, op_id), **{i: _thread(i, op_id) for i in ids}}
@@ -199,7 +223,13 @@ def conversazione(request, op_id: str) -> dict:
                  "descrizione": str(r.get("descrizione") or "")[:200], "chiusa": bool(r.get("chiudere")),
                  "non_letti": non_letti.get(int(r["id"]), 0)} for r in anomalie]
     return {"op_id": op_id, "threads": threads, "voci": voci, "non_letti": sum(non_letti.values()),
-            "note_interne": interne, "troncato": troncato, "max_eventi": MAX_EVENTI}
+            "note_interne": interne, "puo_passo": _puo_passo(request, op_id), "troncato": troncato, "max_eventi": MAX_EVENTI}
+
+
+def _puo_passo(request, op_id: str) -> bool:
+    from .registro_views import _puo_scrivere
+
+    return bool(_puo_scrivere(request, op_id))
 
 
 def _op_visibile(request, op_id: str) -> bool:
@@ -241,9 +271,47 @@ def api_conversazione(request):
     return JsonResponse({"success": True, **conversazione(request, op_id)})
 
 
+SEZIONI_CITA = {"ctrl": "Segnalazione", "cc": "Capocommessa", "qualita": "Decisione qualità"}
+
+
+def _cita(request, aid, row) -> tuple[dict, str]:
+    """``(punto citato, errore)`` da «Parlane». La pagina manda solo quale sezione o quale riga: testo e
+    indirizzo della quota si rileggono qui dalla scheda."""
+    grezzo = str(request.POST.get("cita") or "")
+    if not grezzo:
+        return {}, ""
+    if aid is None:
+        return {}, "Si cita solo nella conversazione di un'anomalia"
+    tipo, _, valore = grezzo.partition(":")
+    if tipo == "sezione" and valore in SEZIONI_CITA:
+        return {"tipo": "sezione", "sez": valore, "testo": SEZIONI_CITA[valore]}, ""
+    if tipo != "quota" or not valore.isdigit():
+        return {}, "Punto citato non valido"
+    from .dettaglio_controllo import frase_misura
+    from .quality_models import AnomaliaSchedaQualita
+
+    dettaglio = (AnomaliaSchedaQualita.objects.filter(anomalia_id=aid).values_list("dettaglio_controllo", flat=True)
+                 .first()) or {}
+    misure = (dettaglio.get("misure") or []) if dettaglio.get("tipo") == "misura" else []
+    n = int(valore)
+    if n >= len(misure):
+        return {}, "Quota non trovata: aggiorna la pagina"
+    url = ""
+    try:
+        from produzione.segnalazioni import per_gestione
+
+        riga = {"local_id": aid, "op_id": str(row.get("ex_op_nominativo") or "").strip(), "sn": row.get("seriale")}
+        per_gestione([riga], {aid: dettaglio})
+        url = (riga.get("quote_cmm") or [""] * len(misure))[n]
+    except Exception:
+        logger.warning("conversazione: quota non collegata ai report CMM id=%s", aid, exc_info=True)
+    return {"tipo": "quota", "sez": "ctrl", "testo": frase_misura(misure[n])[:300], "url": url}, ""
+
+
 @login_required
 @require_POST
 def api_messaggio(request):
+    from . import conversazione_avvisi as avvisi
     from .conversazione_models import AnomaliaMessaggio
 
     aid, op_id, row, errore = _dove(request, request.POST)
@@ -256,6 +324,9 @@ def api_messaggio(request):
         return _err(f"Il messaggio supera {MAX_TESTO} caratteri")
     if not testo and not files:
         return _err("Scrivi il messaggio")
+    cita, errore_cita = _cita(request, aid, row)
+    if errore_cita:
+        return _err(errore_cita)
     if interno and not vede_note_interne(request):
         return _err("Le note interne le scrive solo la qualità", 403)
     allegati, errori = [], []
@@ -276,6 +347,7 @@ def api_messaggio(request):
     ruoli = ruoli_risposta(request, row) if row is not None else (["qualita"] if vede_note_interne(request) else [])
     m = AnomaliaMessaggio.objects.create(
         anomalia_id=aid, op_id=op_id, op_key=_op_key(op_id), testo=testo, interno=interno, allegati=allegati,
+        menzioni=avvisi.menzioni_nel_testo(request.POST.get("menzioni"), testo), cita=cita,
         autore=request.user, autore_display=_chi(request), autore_ruolo=ruoli[0] if ruoli else "",
     )
     try:
@@ -286,14 +358,25 @@ def api_messaggio(request):
                    {"messaggio": m.pk, "local_id": aid, "op_id": op_id, "interno": interno, "file": len(allegati)})
     except Exception:
         logger.exception("conversazione: registro attività non scritto")
-    return JsonResponse({"success": True, "voce": _voce_messaggio(m, request.user), "errors": errori})
+    return JsonResponse({"success": True, "voce": _voce_messaggio(m, request.user), "errors": errori,
+                         "avvisi": avvisi.avvisa(request, m, row)})
+
+
+def segna_letto(utente, anomalia_id, op_id: str, fino: int) -> None:
+    from .conversazione_models import AnomaliaLettura
+
+    riga, nuova = AnomaliaLettura.objects.get_or_create(
+        utente=utente, thread=_thread(anomalia_id, op_id), defaults={"ultimo_id": fino})
+    # Mai all'indietro: una scheda rimasta aperta non rimette «non letti» i messaggi.
+    if not nuova and riga.ultimo_id < fino:
+        AnomaliaLettura.objects.filter(pk=riga.pk, ultimo_id__lt=fino).update(ultimo_id=fino, updated_at=timezone.now())
 
 
 @login_required
 @require_POST
 def api_letto(request):
     """``{"op_id", "letti": {"<anomalia_id>" | "op": <id dell'ultimo messaggio visto>}}``."""
-    from .conversazione_models import AnomaliaLettura, AnomaliaMessaggio
+    from .conversazione_models import AnomaliaMessaggio
 
     data = _json(request)
     op_id = str(data.get("op_id") or "").strip()[:200]
@@ -316,14 +399,44 @@ def api_letto(request):
             m = veri.get(fino)
             if m is None or m.anomalia_id != aid or (aid is None and m.op_key != _op_key(op_id)):
                 continue
-            riga, nuova = AnomaliaLettura.objects.get_or_create(
-                utente=request.user, thread=_thread(aid, op_id), defaults={"ultimo_id": fino})
-            # Mai all'indietro: una scheda rimasta aperta non rimette «non letti» i messaggi.
-            if not nuova and riga.ultimo_id < fino:
-                AnomaliaLettura.objects.filter(pk=riga.pk, ultimo_id__lt=fino).update(
-                    ultimo_id=fino, updated_at=timezone.now())
+            segna_letto(request.user, aid, op_id, fino)
             segnati += 1
     return JsonResponse({"success": True, "segnati": segnati})
+
+
+def non_letti_per_op(request) -> dict[str, int]:
+    """``{op_key: messaggi di altri non ancora letti da chi guarda}`` per l'elenco degli OP."""
+    from django.db.models import CharField, Count, F, IntegerField, OuterRef, Q, Subquery, Value
+    from django.db.models.functions import Cast, Coalesce, Concat
+
+    from .conversazione_models import AnomaliaLettura, AnomaliaMessaggio
+    from .views import _fetch_all_dict
+
+    def letto(thread):
+        return Coalesce(Subquery(AnomaliaLettura.objects.filter(utente=request.user, thread=thread)
+                                 .values("ultimo_id")[:1], output_field=IntegerField()), Value(0))
+
+    qs = AnomaliaMessaggio.objects.exclude(autore=request.user).order_by()
+    if not vede_note_interne(request):
+        qs = qs.filter(interno=False)
+    out: dict[str, int] = {}
+    generali = (qs.filter(anomalia_id__isnull=True).annotate(letto=letto(Concat(Value("o:"), OuterRef("op_key"))))
+                .filter(pk__gt=F("letto")).values("op_key").annotate(n=Count("pk")))
+    for r in generali:
+        out[r["op_key"]] = r["n"]
+    per_anomalia = {r["anomalia_id"]: r["n"] for r in (
+        qs.filter(~Q(anomalia_id=None))
+        .annotate(letto=letto(Concat(Value("a:"), Cast(OuterRef("anomalia_id"), CharField(max_length=20)))))
+        .filter(pk__gt=F("letto")).values("anomalia_id").annotate(n=Count("pk")))}
+    # L'OP è quello di adesso: con «Taglia» un'anomalia può averlo cambiato.
+    ids = sorted(per_anomalia)
+    for i in range(0, len(ids), 500):
+        blocco = ids[i:i + 500]
+        for r in _fetch_all_dict("SELECT id, ex_op_nominativo FROM anomalie WHERE id IN "
+                                 f"({','.join(['%s'] * len(blocco))})", blocco):
+            k = _op_key(r.get("ex_op_nominativo"))
+            out[k] = out.get(k, 0) + per_anomalia[int(r["id"])]
+    return out
 
 
 def messaggi_di_altri(anomalia_id: int, user_id) -> bool:

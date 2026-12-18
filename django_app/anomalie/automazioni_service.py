@@ -20,7 +20,7 @@ con SYSUTCDATETIME, quindi naive ma UTC.
 """
 from __future__ import annotations
 
-from core.notifiche import invia_notifica as _invia_notifica
+from anomalie.avvisi import invia_notifica as _invia_notifica
 import datetime as _dt
 import logging
 import re
@@ -30,7 +30,7 @@ from urllib.parse import quote
 from django.template.loader import render_to_string
 from django.utils import timezone
 
-from anomalie.codice import codice_anomalia  # noqa: E402
+from anomalie.codice import codice_anomalia, senza_doppio_op  # noqa: E402
 
 logger = logging.getLogger("anomalie.automazioni")
 
@@ -304,6 +304,7 @@ def sync_rdc_reminders(rdc_rows: list[dict]) -> int:
             f"OP {op['op_id']}: RDC da aprire su {n} anomali{'a' if n == 1 else 'e'} "
             f"senza numero RDC da {op['giorni_max']} giorni."
         )[:500]
+        messaggio = senza_doppio_op(messaggio)
         for legacy_uid, _display in _resolve_op_cc_car_legacy_ids(op["op_id"]):
             try:
                 exists = Notifica.objects.filter(
@@ -404,7 +405,7 @@ def send_digest(*, soglia_ore: int, now=None, force: bool = False) -> bool:
     if not to:
         return False
     d = build_digest(soglia_ore=soglia_ore, now=now)
-    tm = f"{d['tempo_medio_giorni']} gg" if d["tempo_medio_giorni"] is not None else "—"
+    tm = f"{d['tempo_medio_giorni']} gg".replace(".", ",") if d["tempo_medio_giorni"] is not None else "—"
     kpis = [
         {"label": "Nuove", "value": d["nuove"]},
         {"label": "Chiuse", "value": d["chiuse"]},
@@ -501,15 +502,16 @@ def notify_op_completati(op_ids: list[str] | None = None, *, now=None) -> int:
         table = [[codice_anomalia(r.get("id")) or "—", str(r.get("seriale") or "—"), str(r.get("avanzamento") or "—"),
                   _local_label(r.get("modified_datetime"))] for r in sorted(rows, key=lambda r: r.get("id") or 0)]
         n = len(rows)
-        subject = f"[Novicrom Hub] OP {op_id}: tutte le anomalie chiuse ({n})"
-        lines = [f"Tutte le {n} anomalie dell'OP {op_id}{f' (P/N {pn})' if pn else ''} risultano chiuse.",
+        tutte = "anomalia chiusa" if n == 1 else f"tutte le {n} anomalie chiuse"
+        subject = f"[Novicrom Hub] {f'P/N {pn} · ' if pn else ''}OP {op_id} — {tutte}"
+        lines = [f"{'La sola anomalia' if n == 1 else f'Tutte le {n} anomalie'} dell'OP {op_id}{f' (P/N {pn})' if pn else ''} "
+                 f"{'risulta chiusa' if n == 1 else 'risultano chiuse'}.",
                  f"Report OP: {report_url(op_id)}", ""]
         lines += [f"  • {r[0]} · S/N {r[1]} · {r[2]} · {r[3]}" for r in table]
         html = _render_mail(
             badge="OP completato", eyebrow=f"P/N {pn}" if pn else "Gestione anomalie",
-            title=f"OP {op_id}: tutte le anomalie chiuse",
-            intro=f"{'L' if n == 1 else 'Tutte le'} {n} anomali{'a registrata risulta chiusa' if n == 1 else 'e registrate risultano chiuse'}. "
-                  "Il Report OP riepiloga descrizioni, note e allegati.",
+            title=f"OP {op_id}: {tutte}",
+            intro="Sull'OP non resta niente di aperto. Il Report OP riepiloga descrizioni, note e allegati.",
             columns=["ID", "S/N", "Avanzamento", "Ultima modifica"], rows=table,
             cta_url=report_url(op_id), cta_label="Apri il Report OP",
         )
@@ -676,7 +678,7 @@ def invia_decisioni_operatore(op_id: str, piano: list[dict], *, deciso_da: str =
             continue
         if g["email"].strip().lower() in silenziate:
             continue
-        subject = f"[Novicrom Hub] {f'P/N {pn} · ' if pn else ''}OP {op_id} — decisione su {cosa} che hai segnalato"
+        subject = f"[Novicrom Hub] {f'P/N {pn} · ' if pn else ''}OP {op_id}{f" · {g['righe'][0][0]}" if n == 1 else ""} — decisione su {cosa} che hai segnalato"
         lines = [f"{chi} ha registrato una decisione su {cosa} dell'OP {op_id}"
                  f"{f' (P/N {pn})' if pn else ''} che hai segnalato.", ""]
         for r in g["righe"]:
@@ -768,7 +770,7 @@ def invia_segnalazione_car(*, anomalia_id: int, op_id: str, car: list[str], seri
         if not email:
             esito["senza_email"].append(nome)
             continue
-        subject = f"[Novicrom Hub] {f'P/N {pn} · ' if pn else ''}OP {op_id} — anomalia segnalata al CAR"
+        subject = f"[Novicrom Hub] {f'P/N {pn} · ' if pn else ''}OP {op_id} · {codice} — segnalata a te come CAR"
         lines = [f"{chi} ti segnala un'anomalia dell'OP {op_id}{f' (P/N {pn})' if pn else ''}.", "",
                  f"  • {codice} · S/N {riga[0]} · {riga[2]}", f"      {riga[1]}"]
         if note:
@@ -783,7 +785,7 @@ def invia_segnalazione_car(*, anomalia_id: int, op_id: str, car: list[str], seri
             intro += f" Dove sono i pezzi: {dove_pezzi}."
         html = _render_mail(
             badge="Segnalazione al CAR", eyebrow=f"OP {op_id}{f' · P/N {pn}' if pn else ''}",
-            title="Anomalia segnalata al CAR", intro=intro,
+            title=f"{codice} segnalata a te come CAR", intro=intro,
             columns=["ID", "S/N", "Anomalia", "Decisione", "Note del capocommessa"], rows=[[codice, *riga]],
             cta_url=link, cta_label="Apri in Gestione anomalie",
         )

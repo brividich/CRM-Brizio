@@ -1,0 +1,26 @@
+{% comment %}Testata delle mail anomalie, uguale a quella delle altre mail del portale (core/email/base_email.html).
+Parametri: badge (pillola a destra), sotto (riga piccola sotto la pillola).{% endcomment %}<tr>
+          <td style="padding:0;background:#002b5c;">
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse;">
+              <tr>
+                <td class="ep" style="padding:20px 30px;">
+                  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse;">
+                    <tr>
+                      <td valign="middle">
+                        <img src="https://costruzioninovicrom.it/wp-content/uploads/2026/05/novicrmhub.png"
+                             width="180" alt="NOVICROM HUB"
+                             style="display:block;width:180px;max-width:180px;height:auto;border:0;color:#ffffff;font-size:18px;font-weight:800;letter-spacing:.04em;">
+                      </td>
+                      <td valign="middle" align="right" style="padding-left:12px;">
+                        <div style="color:#c7d6e8;font-size:10px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;margin-bottom:6px;">Gestione anomalie</div>
+                        <span style="display:inline-block;border:1px solid rgba(255,255,255,.28);border-radius:999px;padding:6px 11px;color:#ffffff;font-size:11px;font-weight:700;background:rgba(255,255,255,.08);">{{ badge }}</span>
+                        {% if sotto %}<div style="color:#c7d6e8;font-size:11px;font-weight:600;margin-top:6px;">{{ sotto }}</div>{% endif %}
+                      </td>
+                    </tr>
+                  </table>
+                </td>
+              </tr>
+              <tr><td style="height:5px;background:#ff6b00;line-height:5px;font-size:0;">&nbsp;</td></tr>
+            </table>
+          </td>
+        </tr>

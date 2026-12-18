@@ -1,0 +1,45 @@
+{% load static %}
+{% load anomalie_extra %}
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Conversazione — NOVICROM HUB</title>
+  <link rel="stylesheet" href="{% static 'core/css/theme.css' %}">
+  <link rel="stylesheet" href="{% static 'anomalie/css/mail_conversazione.css' %}">
+</head>
+<body class="cm-pagina">
+  <div class="cm-topbar">NOVICROM HUB · Gestione anomalie</div>
+  <main class="cm-main">
+    <h1>{{ op_id|etichetta_op }} · Conversazione</h1>
+    {% if errore %}<p class="cm-errore" role="alert">{{ errore }}</p>{% endif %}
+    {% if conversazioni %}
+    <form method="post" enctype="multipart/form-data" class="cm-form">
+      {% csrf_token %}
+      {% for c in conversazioni %}
+      <section class="cm-card">
+        <header class="cm-testa"><b>{{ c.codice }}</b>{% if c.seriale %} · S/N {{ c.seriale }}{% endif %}{% if c.descrizione %}<p>{{ c.descrizione }}</p>{% endif %}</header>
+        {% include "anomalie/pages/_mail_conversazione.html" with voci=c.voci fuori=c.fuori %}
+        <label class="cm-l" for="testo_{{ c.k }}">La tua risposta</label>
+        {% if rapidi %}<div class="cm-rapidi" data-rapidi="testo_{{ c.k }}" hidden>{% for r in rapidi %}<button type="button">{{ r }}</button>{% endfor %}</div>{% endif %}
+        <textarea id="testo_{{ c.k }}" name="testo_{{ c.k }}" maxlength="{{ max_testo }}" placeholder="Scrivi la risposta…">{{ c.testo|default:"" }}</textarea>
+        {% if c.autori %}<label class="cm-avvisa"><input type="checkbox" name="avvisa_{{ c.k }}" value="1" checked> Avvisa {% for a in c.autori %}{{ a.nome }}{% if not forloop.last %}, {% endif %}{% endfor %}</label>{% endif %}
+        {% if c.puo_allegare %}
+        <label class="cm-l" for="files_{{ c.k }}">Allegati</label>
+        <input id="files_{{ c.k }}" type="file" name="files_{{ c.k }}" multiple data-trascina
+               accept=".jpg,.jpeg,.png,.gif,.bmp,.webp,.pdf,.doc,.docx,.xls,.xlsx,.xlsm,.csv,.msg,.eml,.mp4">
+        {% endif %}
+      </section>
+      {% endfor %}
+      <button type="submit" class="cm-invia">Invia la risposta</button>
+      <p class="cm-scade">Link personale di {{ token.recipient_display }}, valido fino al {{ token.expires_at|date:"d/m/Y H:i" }}: vale per una risposta, poi si scrive da Gestione anomalie.</p>
+    </form>
+    {% else %}
+    <p class="cm-fuori">Queste anomalie non sono più su questo OP.</p>
+    {% endif %}
+  </main>
+<script src="{% static 'anomalie/js/campo_file_trascina.js' %}?v=20261215" defer></script>
+<script src="{% static 'anomalie/js/pagine/mail_messaggi.js' %}" defer></script>
+</body>
+</html>

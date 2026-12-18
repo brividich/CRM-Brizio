@@ -590,7 +590,8 @@ class AnomaliaRichiestaInfo(models.Model):
 
 
 class AnomaliaCompito(models.Model):
-    """«Chi fa cosa» dopo la risposta del cliente o del terzista.
+    """«Chi fa cosa»: passo affidato a una persona, dopo la risposta del cliente o del terzista
+    oppure da un messaggio della conversazione (``messaggio_id``).
 
     Chi registra la risposta sceglie l'esito e affida il passo successivo a una
     persona, con una scadenza: finché il compito è aperto l'anomalia è in carico a
@@ -600,6 +601,7 @@ class AnomaliaCompito(models.Model):
     class Origine(models.TextChoices):
         CLIENTE = "cliente", "Risposta del cliente"
         TERZISTA = "terzista", "Risposta del terzista"
+        MESSAGGIO = "messaggio", "Messaggio della conversazione"
 
     class Esito(models.TextChoices):
         ACCETTA = "accetta", "Accetta così com'è"
@@ -612,6 +614,7 @@ class AnomaliaCompito(models.Model):
     origine = models.CharField(max_length=10, choices=Origine.choices, default=Origine.CLIENTE)
     esito = models.CharField(max_length=10, choices=Esito.choices, default=Esito.ALTRO)
     cosa = models.TextField()
+    messaggio_id = models.IntegerField(null=True, blank=True)
     assegnato_legacy_id = models.IntegerField(db_index=True)
     assegnato_nome = models.CharField(max_length=200, blank=True, default="")
     scadenza = models.DateField(null=True, blank=True)
@@ -630,8 +633,8 @@ class AnomaliaCompito(models.Model):
 
     class Meta:
         ordering = ["created_at", "id"]
-        verbose_name = "Compito dopo la risposta"
-        verbose_name_plural = "Compiti dopo la risposta"
+        verbose_name = "Compito"
+        verbose_name_plural = "Compiti"
 
     @property
     def aperto(self) -> bool:
@@ -691,12 +694,15 @@ class AnomaliaAffidataInAttesa(models.Model):
     Le anomalie affidate alla stessa persona sullo stesso OP partono in una mail
     sola quando passano ``incaricati.MINUTI_ATTESA_MAIL`` minuti senza nuove
     affidate (vedi ``incaricati.invia_affidate_in_attesa``). La notifica nel
-    portale resta immediata."""
+    portale resta immediata. Nella stessa mail finiscono i messaggi della conversazione
+    (righe con ``messaggio_id``, scritte da ``conversazione_avvisi``)."""
 
     legacy_user_id = models.IntegerField(db_index=True)
     op_key = models.CharField(max_length=200, db_index=True)
     op_id = models.CharField(max_length=200, blank=True, default="")
-    anomalia_id = models.IntegerField()
+    # Vuoto: messaggio della conversazione generale dell'OP.
+    anomalia_id = models.IntegerField(null=True, blank=True)
+    messaggio_id = models.IntegerField(null=True, blank=True)
     ruolo = models.CharField(max_length=16, blank=True, default="")
     seriale = models.CharField(max_length=200, blank=True, default="")
     descrizione = models.CharField(max_length=500, blank=True, default="")

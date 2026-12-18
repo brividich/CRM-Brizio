@@ -22,25 +22,7 @@
       <table role="presentation" width="680" cellpadding="0" cellspacing="0" class="ew"
              style="width:680px;max-width:680px;border-collapse:separate;border-spacing:0;background:#ffffff;border-radius:18px;overflow:hidden;box-shadow:0 18px 45px rgba(15,23,42,.16);">
 
-        <tr>
-          <td style="padding:0;background:#002b5c;">
-            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse;">
-              <tr>
-                <td class="ep" style="padding:20px 30px;">
-                  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse;">
-                    <tr>
-                      <td valign="middle"><span style="color:#ffffff;font-size:18px;font-weight:800;letter-spacing:.04em;">NOVICROM HUB</span></td>
-                      <td valign="middle" align="right">
-                        <span style="display:inline-block;border:1px solid rgba(255,255,255,.28);border-radius:999px;padding:6px 11px;color:#ffffff;font-size:11px;font-weight:700;background:rgba(255,255,255,.08);">{{ badge }}</span>
-                      </td>
-                    </tr>
-                  </table>
-                </td>
-              </tr>
-              <tr><td style="height:5px;background:#ff6b00;line-height:5px;font-size:0;">&nbsp;</td></tr>
-            </table>
-          </td>
-        </tr>
+        {% include "anomalie/email/_testata.html" with badge=badge %}
 
         <tr>
           <td class="ep" style="padding:28px 34px 6px;background:#ffffff;">
@@ -82,15 +64,15 @@
         <tr>
           <td class="ep" style="padding:14px 34px 8px;background:#ffffff;">
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;border:1px solid #e2e8f0;border-radius:10px;overflow:hidden;">
-              <tr style="background:#f1f5f9;">
+              {% if columns.0 %}<tr style="background:#f1f5f9;">
                 {% for c in columns %}
                 <th align="left" style="padding:9px 12px;font-size:11px;color:#64748b;font-weight:800;text-transform:uppercase;letter-spacing:.05em;border-bottom:1px solid #e2e8f0;">{{ c }}</th>
                 {% endfor %}
-              </tr>
+              </tr>{% endif %}
               {% for row in rows %}
               <tr style="background:{% cycle '#ffffff' '#fafbfc' %};">
                 {% for cell in row %}
-                <td style="padding:10px 12px;font-size:13px;color:#182232;border-bottom:1px solid #f1f5f9;vertical-align:top;">{{ cell }}</td>
+                <td style="padding:10px 12px;font-size:13px;border-bottom:1px solid #f1f5f9;vertical-align:top;{% if forloop.first %}white-space:nowrap;{% endif %}{% if forloop.first and not columns.0 %}color:#64748b;font-weight:700;{% else %}color:#182232;{% endif %}">{{ cell }}</td>
                 {% endfor %}
               </tr>
               {% endfor %}
@@ -101,8 +83,9 @@
 
         {% if cta_url %}
         <tr>
-          <td class="ep" style="padding:14px 34px 6px;background:#ffffff;">
-            <a href="{{ cta_url }}" style="display:inline-block;background:#ff6b00;color:#ffffff;text-decoration:none;font-size:14px;font-weight:800;border-radius:10px;padding:11px 18px;">{{ cta_label|default:"Apri nel portale" }}</a>
+          <td class="ep" style="padding:14px 34px 24px;background:#ffffff;">
+            <a href="{{ cta_url }}" style="display:inline-block;background:#12395f;color:#ffffff;text-decoration:none;font-size:14px;font-weight:800;border-radius:10px;padding:11px 18px;">{{ cta_label|default:"Apri nel portale" }}</a>
+            {% if cta2_url %}<a href="{{ cta2_url }}" style="display:inline-block;margin-left:14px;color:#12395f;font-size:13px;font-weight:700;">{{ cta2_label }}</a>{% endif %}
           </td>
         </tr>
         {% endif %}
@@ -110,7 +93,7 @@
         <tr>
           <td class="ep" style="padding:18px 34px 24px;background:#ffffff;border-top:1px solid #d8e1ec;">
             <p style="margin:0;color:#64748b;font-size:12px;line-height:1.55;">
-              Email automatica generata da NOVICROM HUB (Gestione anomalie). Le automazioni si configurano in Configurazione &rsaquo; Promemoria &amp; escalation.<br>
+              Messaggio automatico generato da NOVICROM HUB.<br>
               Non rispondere a questa email.
             </p>
           </td>
