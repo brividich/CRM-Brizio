@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Anomalie: azioni nella conversazione, decisione qualità massiva, «@» solo agli abilitati (18/12/2026)
+- `incaricati.py`, `incaricati_views.py`, `conversazione_avvisi.py`: con «@» si propongono e si avvisano solo le persone abilitate a Gestione anomalie; se la persona citata ha spento le notifiche del portale, chi scrive lo legge subito.
+- `gestione_anomalie.jsx` (bundle ricompilato), `gestione_anomalie_react.html`: «Azioni» nella conversazione («Decidi», «Decisione qualità», «Cambia incaricato», «Riapri anomalia»), con gli stessi comandi della scheda; decisione qualità e numero RDC applicabili a stesso S/N, tutto l'OP o scelte a mano, con riepilogo prima di salvare.
+- `qualita_views.py`: un campo non inviato resta com'è (prima veniva svuotato).
+- Guida, Centro guide, `docs/moduli/anomalie.md`. Test: `tests_citabili.py`, `tests_conversazione_fase2.py`, `tests_decisione_qualita.py`. Nessuna migrazione; serve `collectstatic`.
+
 ### Storico retributivo: tema scuro e intestazioni allineate (18/12/2026)
 - `dipendente_retribuzioni.html`: nel tema scuro righe alterne, variazioni, voci manuali e legenda hanno colori scuri leggibili (prima righe bianche con testo chiaro) e linee visibili tra le righe. Titoli lunghi a capo e allineati ai numeri, così le ultime colonne (RML, RAL) non escono dallo schermo.
 - `fm-table-enhanced.js` (tutte le tabelle): le intestazioni bloccate solo in alto non vengono più trattate come colonne fisse a sinistra; scorrendo o cambiando larghezza finivano sovrapposte e fuori posto. Versione dello script in `base.html`. Nessuna migrazione, serve `collectstatic`.

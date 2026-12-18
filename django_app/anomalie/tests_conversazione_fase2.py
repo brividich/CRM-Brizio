@@ -20,7 +20,7 @@ from anomalie.tests_conversazione import ConversazioneTests as _Base
 from anomalie.tests_rdc_attesa import OP
 from core.models import Profile
 
-PERSONE = {7: "Rossi Anna", 8: "Bianchi Ugo", 9: "Verdi Lia"}
+PERSONE = {6: "Neri Piero", 7: "Rossi Anna", 8: "Bianchi Ugo", 9: "Verdi Lia"}
 
 
 def _persona(uid):
@@ -38,6 +38,7 @@ class ConversazioneFase2Tests(_Base):
         self.mail, self.notifiche = [], []
         self._p3 = [
             patch("anomalie.incaricati.persona", side_effect=_persona),
+            patch("anomalie.incaricati.puo_essere_citato", side_effect=lambda uid: int(uid) != 6),
             patch("anomalie.conversazione_avvisi._in_carico", return_value=[7, 8]),
             patch("anomalie.conversazione_avvisi._invia_notifica", side_effect=lambda **k: self.notifiche.append(k)),
             patch("anomalie.views._request_legacy_user_id",
@@ -84,6 +85,16 @@ class ConversazioneFase2Tests(_Base):
         _, d = self._scrivi(self.mario, op_id=OP, testo="@Verdi Lia ciao", menzioni="[9]")
         self.assertEqual(d["avvisi"], {"citati": [], "non_vedono": ["Verdi Lia"]})
         self.assertEqual((self.notifiche, AnomaliaAffidataInAttesa.objects.count()), ([], 0))
+
+    def test_citato_non_abilitato_a_gestione_anomalie(self):
+        _, d = self._scrivi(self.mario, op_id=OP, testo="@Neri Piero ciao", menzioni="[6]")
+        self.assertEqual((d["voce"]["menzioni"], self.notifiche), ([], []))
+
+    def test_notifiche_spente_lo_dice_a_chi_scrive(self):
+        with patch("core.notifiche_prefs.should_notify", return_value=False):
+            _, d = self._scrivi(self.mario, op_id=OP, testo="@Bianchi Ugo ciao", menzioni="[8]")
+        self.assertEqual((d["avvisi"]["citati"], d["avvisi"]["solo_mail"]), (["Bianchi Ugo"], ["Bianchi Ugo"]))
+        self.assertEqual(AnomaliaAffidataInAttesa.objects.count(), 1)  # la mail parte lo stesso
 
     def test_messaggio_gia_letto_non_parte(self):
         self._scrivi(self.mario, anomalia_id=self.aid, testo="Letto subito")
