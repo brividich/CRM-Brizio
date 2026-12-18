@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+## 1.37.0 - 2026-12-18
+
+### Release: versione 1.37.0
+- Bump di versione 1.36.0 → 1.37.0 con `tools/bump_version.py`. Il tag `prod-v1.37.0` va messo al deploy.
+
 ### Anomalie: azioni nella conversazione, decisione qualità massiva, «@» solo agli abilitati (18/12/2026)
 - `incaricati.py`, `incaricati_views.py`, `conversazione_avvisi.py`: con «@» si propongono e si avvisano solo le persone abilitate a Gestione anomalie; se la persona citata ha spento le notifiche del portale, chi scrive lo legge subito.
 - `gestione_anomalie.jsx` (bundle ricompilato), `gestione_anomalie_react.html`: «Azioni» nella conversazione («Decidi», «Decisione qualità», «Cambia incaricato», «Riapri anomalia»), con gli stessi comandi della scheda; decisione qualità e numero RDC applicabili a stesso S/N, tutto l'OP o scelte a mano, con riepilogo prima di salvare.
