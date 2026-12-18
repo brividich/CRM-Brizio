@@ -543,8 +543,33 @@ def _testata_pdf(righe: list[list[tuple]]) -> dict:
     return out
 
 
-def righe_da_pagina_pdf(parole: list[tuple], pagina: int = 1, sezione: str = "") -> tuple[list[dict], str, dict]:
-    """Parole di una pagina -> (righe di misura, ultima sezione, testata). La sezione prosegue fra le pagine."""
+MAX_SEZIONE = 200
+_DECIMALE = re.compile(r"^[-−–]?\d+[.,]\d{3,}$")
+
+
+def _unisci_titoli(titoli: list[str]) -> str:
+    """Titoli scritti uno sotto l'altro -> uno solo («FORI PIANO E › 8 SPINE»). Se uno ripete l'altro
+    («PIANO -E- FG.OP.2» sopra «PIANO -E-») resta il più completo."""
+    out: list[str] = []
+    for t in titoli:
+        if any(t == x or x.startswith(f"{t} ") for x in out):
+            continue
+        out = [x for x in out if not t.startswith(f"{x} ")] + [t]
+    return " › ".join(out)[:MAX_SEZIONE]
+
+
+def _bordo_nomi(righe: list[list[tuple]], col: dict) -> float | None:
+    """Dove cominciano davvero i nomi delle quote nella pagina (l'intestazione «Name» può stare più a sinistra)."""
+    inizi = [r[0][0] for r in righe if _colonna(r[0], col) == "name"
+             and sum(1 for w in r if _colonna(w, col) in _COLONNE_VALORI and _DECIMALE.match(w[4])) >= 3]
+    return min(inizi) if inizi else None
+
+
+def righe_da_pagina_pdf(parole: list[tuple], pagina: int = 1, sezione: str = "",
+                        stato: dict | None = None) -> tuple[list[dict], str, dict]:
+    """Parole di una pagina -> (righe di misura, ultima sezione, testata). La sezione prosegue fra le pagine;
+    ``stato`` (lo stesso dizionario per tutte le pagine) porta anche i titoli rimasti in fondo alla pagina prima."""
+    stato = {} if stato is None else stato
     righe = _righe_pdf([(w[0], w[1], w[2], w[3], str(w[4])) for w in parole if str(w[4]).strip()])
     idx = next((i for i, r in enumerate(righe) if _colonne_da_intestazione(r)), None)
     if idx is None:
@@ -553,19 +578,42 @@ def righe_da_pagina_pdf(parole: list[tuple], pagina: int = 1, sezione: str = "")
     testata = _testata_pdf(righe[:idx])
     out: list[dict] = []
     tipo_sospeso = ""
-    nome_sospeso = ""
+    sospesi: list[str] = []   # sottotitoli, o nome andato a capo, in attesa della misura
     ultimo_nome = ""          # l'ultima quota con tolleranze: dà il nome alle sue coordinate senza nome
     ecc_sospesa = None
     # Titolo principale (parte a sinistra dei nomi) e sottotitolo (riga di solo testo allineata ai nomi,
     # es. «PIANO -J- E DIAM -F- Ø46.982÷46.995»): se la misura dopo ha un nome suo, il testo era un
     # sottotitolo; se non ce l'ha, era il suo nome andato a capo.
-    principale = sezione.split(" › ")[0] if sezione else ""
-    for riga in righe[idx + 1:]:
-        if _colonne_da_intestazione(riga):
-            continue  # intestazione ripetuta
+    principale = stato.get("principale") or (sezione.split(" › ")[0] if sezione else "")
+    # Un titolo sta a sinistra dei nomi veri, non dell'intestazione: in certi report «Nome» è allineato ai titoli e un
+    # titolo lungo, finendo sotto i valori, si perdeva. Il più a sinistra è il principale, uno più rientrato il sottotitolo.
+    corpo = righe[idx + 1:]
+    bordo = _bordo_nomi(corpo, col)
+
+    def titolo(riga: list[tuple]) -> bool:
+        x = riga[0][0]
+        if _NOME.match(riga[0][4]) or _colonna(riga[0], col) != "name":
+            return False
+        if x < col["name"] - 2:
+            return sum(1 for w in riga if _colonna(w, col) in _COLONNE_VALORI and _NUMERO.match(w[4])) < 4
+        return bordo is not None and x < bordo - 8 and not any(_colonna(w, col) in _COLONNE_VALORI and _DECIMALE.match(w[4])
+                                                        for w in riga)
+
+    def da_saltare(riga: list[tuple]) -> bool:
         unito = " ".join(w[4] for w in riga)
-        if re.match(r"^Mod\.\s", unito) or re.search(r"\bPage \d+ of \d+\b", unito):
-            continue
+        return bool(_colonne_da_intestazione(riga) or re.match(r"^Mod\.\s", unito)
+                    or "novapdf.com" in unito.lower() or re.search(r"\b(?:Page \d+ of|Pagina \d+ di) \d+\b", unito))
+
+    margini = [r[0][0] for r in corpo if not da_saltare(r) and titolo(r)
+               and not any(_DECIMALE.match(w[4]) for w in r)]
+    margine = min([*margini, *([stato["margine"]] if "margine" in stato else [])], default=None)
+    if margine is not None:
+        stato["margine"] = margine
+    titoli: list[str] = stato.get("titoli") or []     # titoli principali di fila, finché non arriva una misura
+    for riga in corpo:
+        if da_saltare(riga):
+            continue  # intestazione ripetuta, piè di pagina
+        unito = " ".join(w[4] for w in riga)
         celle: dict[str, list[str]] = {}
         for w in riga:
             celle.setdefault(_colonna(w, col), []).append(w[4])
@@ -574,10 +622,16 @@ def righe_da_pagina_pdf(parole: list[tuple], pagina: int = 1, sezione: str = "")
         # Titolo di sezione: parte piu' a sinistra dei nomi delle caratteristiche e non porta i
         # valori di una misura. Un titolo lungo («ALETTE QUOTA INTERNA 184.291÷184.342») sconfina
         # nelle colonne ID/valori: non conta dove finisce, conta che non ci siano i numeri di una riga.
-        numerici = sum(1 for w in riga if _colonna(w, col) in _COLONNE_VALORI and _NUMERO.match(w[4]))
-        if riga[0][0] < col["name"] - 2 and numerici < 4 and not _NOME.match(riga[0][4]):
-            sezione = principale = unito[:120]
-            tipo_sospeso = nome_sospeso = ultimo_nome = ""
+        if titolo(riga):
+            if sum(1 for w in riga if _DECIMALE.match(w[4]) or re.match(r"^[-−–]?\d+°", w[4])) >= 2:
+                continue  # riga di valori scritta a sinistra dei nomi: né misura né descrizione
+            if riga[0][0] < col["name"] - 2 or riga[0][0] <= margine + 3:
+                titoli = [*titoli, unito]
+                sezione = principale = _unisci_titoli(titoli)
+                sospesi = []
+            else:
+                sospesi.append(unito)
+            tipo_sospeso = ultimo_nome = ""
             ecc_sospesa = None
             continue
         if not valori:
@@ -587,7 +641,7 @@ def righe_da_pagina_pdf(parole: list[tuple], pagina: int = 1, sezione: str = "")
                 tipo_sospeso = tipo_id
             elif nome:
                 # nome andato a capo o sottotitolo; un sottotitolo lungo sconfina anche in colonna ID
-                nome_sospeso = nome if (tipo_id or not etichetta) else unito
+                sospesi.append(nome if (tipo_id or not etichetta) else unito)
                 if tipo_id:
                     tipo_sospeso = tipo_id
             continue
@@ -619,13 +673,10 @@ def righe_da_pagina_pdf(parole: list[tuple], pagina: int = 1, sezione: str = "")
         if senza_tolleranza and not coerente:
             continue  # senza tolleranze vale solo una riga certa (rilevato − nominale = Diff): niente titoli o note
         tipo = (_tipo(" ".join(celle["id"])) if "id" in celle else "") or tipo_sospeso
-        if nome and nome_sospeso:
-            if principale and not nome_sospeso.startswith(principale):
-                sezione = f"{principale} › {nome_sospeso}"[:120]
-            else:
-                sezione = nome_sospeso[:120]
-            nome_sospeso = ""
-        nome = (nome or nome_sospeso).strip(" -")
+        if nome and sospesi:
+            sezione = _unisci_titoli([principale, *sospesi] if principale else sospesi)
+            sospesi = []
+        nome = (nome or (sospesi[-1] if sospesi else "")).strip(" -")
         if senza_tolleranza and not nome:
             # coordinata senza nome sotto la sua quota (formato vecchio: «X» in colonna ID sotto «064,00 Pos2D»)
             etichetta = " ".join(celle.get("id", [])).strip()
@@ -642,8 +693,11 @@ def righe_da_pagina_pdf(parole: list[tuple], pagina: int = 1, sezione: str = "")
             "eccedenza": None if senza_tolleranza else numeri.get("ecc", ecc_sospesa),
             "senza_tolleranza": senza_tolleranza,
         })
-        tipo_sospeso = nome_sospeso = ""
+        tipo_sospeso = ""
+        sospesi = []
+        titoli = []
         ecc_sospesa = None
+    stato.update(titoli=titoli, principale=principale)
     return out, sezione, testata
 
 
@@ -684,12 +738,13 @@ def leggi_pdf(contenuto: bytes, ocr: bool = True) -> dict:
         intestazione: dict[str, str] = {}
         righe: list[dict] = []
         sezione = ""
+        stato: dict = {}
         con_testo = 0
         for i, pagina in enumerate(doc):
             parole = pagina.get_text("words")
             if parole:
                 con_testo += 1
-            trovate, sezione, testata = righe_da_pagina_pdf(parole, i + 1, sezione)
+            trovate, sezione, testata = righe_da_pagina_pdf(parole, i + 1, sezione, stato)
             for k, v in testata.items():
                 intestazione.setdefault(k, v)
             righe.extend(trovate)

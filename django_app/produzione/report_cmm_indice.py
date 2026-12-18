@@ -51,9 +51,10 @@ _NON_STAMPABILI = re.compile(r"[^\w\s./-]", re.U)
 # nuovo: i report rimasti senza quote con una versione più vecchia si rileggono anche se il file non è cambiato.
 # 2 = formato vecchio dei report (CALYPSO con novaPDF, «Aktual», fino al 2024).
 # 3 = anche i valori senza tolleranze (coordinate di una posizione «Pos P5.Y», «Pos P5.Z»).
-LETTORE = 3
-# I report già con quote letti prima di questa versione si rileggono anche loro: il lettore ne trova di nuove.
-RILEGGI_ANCHE_CON_QUOTE = 3
+LETTORE = 4
+# I report già con quote letti prima di questa versione si rileggono anche loro: il lettore ne trova di nuove
+# (3: senza tolleranza) o legge le descrizioni che prima perdeva (4).
+RILEGGI_ANCHE_CON_QUOTE = 4
 
 
 def va_riletto(righe: int, lettore: int) -> bool:

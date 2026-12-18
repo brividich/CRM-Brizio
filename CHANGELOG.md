@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Report CMM: le descrizioni delle quote si leggono tutte e si vedono nelle Quote dell'OP (18/12/2026)
+- Lettore (`anomalie/report_cmm.py`): non si perdono più le descrizioni lunghe, quelle dei report con intestazione «Nome» e quelle scritte su più righe di fila (unite con «›»). `LETTORE = 4` (`report_cmm_indice.py`): il giro rilegge i report già caricati.
+- «Quote dell'OP», «Quote del pezzo» e scheda OP: quote sotto la loro descrizione e «Cerca quota o descrizione»; descrizione anche nel dettaglio della quota (`segnalazioni.py`, `report_cmm_pagine.py`, `_quadro_quote.html`, `quota_pannello.js`, `produzione.css`).
+- Guide, Centro guide, `docs/moduli/produzione.md`, `docs/moduli/anomalie.md`. Test: `tests_report_cmm.py`, `tests_descrizioni_quote.py`. Nessuna migrazione; serve `collectstatic`.
+
 ### Contratti: codice fiscale allineato alla scheda (18/12/2026)
 - `anagrafica/segnali_contratti.py` (nuovo), `apps.py`: il codice fiscale inserito o corretto nell'anagrafica civile si aggiorna anche sui contratti già registrati di quella persona. Prima restava vuoto o vecchio e le estrazioni per codice fiscale non trovavano il contratto. Un codice vuoto o incompleto non sovrascrive quello presente.
 - Centro guide, `docs/moduli/anagrafica.md`. Test: `tests_contratti_codice_fiscale.py`. Nessuna migrazione, niente `collectstatic`.
