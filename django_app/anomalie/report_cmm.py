@@ -745,6 +745,25 @@ def _pdf_ocr(doc) -> list[dict]:
     return righe
 
 
+def _parole_stampate(pagina) -> list[tuple]:
+    """Parole della pagina senza quelle trasparenti: dopo un ricalcolo il programma della CMM lascia il valore di prima,
+    invisibile, sotto quello stampato. Vale lo stampato. Una pagina quasi tutta trasparente (testo di un OCR) resta com'è."""
+    parole = pagina.get_text("words")
+    if len({(round(w[1]), round(w[2] / 3)) for w in parole}) == len(parole):
+        return parole      # nessuna parola nello stesso punto di un'altra: niente da togliere
+    tratti = [t for b in pagina.get_text("dict")["blocks"] for ln in b.get("lines", []) for t in ln["spans"] if t["text"].strip()]
+    nascosti = [t for t in tratti if t.get("alpha", 255) == 0]
+    if not nascosti or len(nascosti) * 2 > len(tratti):
+        return parole
+    for t in nascosti:
+        x0, y0, x1, y1 = t["bbox"]
+        for testo in t["text"].split():
+            i = next((i for i, w in enumerate(parole) if w[4] == testo and abs(w[1] - y0) < 1.5 and w[0] >= x0 - 1.5 and w[2] <= x1 + 1.5), None)
+            if i is not None:
+                parole.pop(i)
+    return parole
+
+
 def leggi_pdf(contenuto: bytes, ocr: bool = True) -> dict:
     """PDF del report CMM -> ``{"intestazione", "righe": [misure proposte], "pagine", "metodo"}``.
 
@@ -772,7 +791,7 @@ def leggi_pdf(contenuto: bytes, ocr: bool = True) -> dict:
         stato: dict = {}
         con_testo = 0
         for i, pagina in enumerate(doc):
-            parole = pagina.get_text("words")
+            parole = _parole_stampate(pagina)
             if parole:
                 con_testo += 1
             trovate, sezione, testata = righe_da_pagina_pdf(parole, i + 1, sezione, stato)

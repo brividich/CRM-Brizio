@@ -88,7 +88,7 @@ GUIDA = {
                       "della tolleranza) e Pezzo (tutte le quote di un S/N, confrontabile con un altro). Menu «Esporta»: PDF "
                       "di capacità e CSV con i filtri attivi; in «Altri filtri» OP, report, misure ed esclusi; l'indirizzo conserva la vista. Anche i valori senza tolleranze del report "
                       "(coordinate di una posizione, «… Pos P5.Y») si registrano: «senza toll.», solo andamento, mai fuori. "
-                      "Restano fuori le righe con due valori stampati uno sopra l'altro: il dato non è certo."),
+                      "Di una quota ricalcolata vale il valore stampato; restano fuori le righe con due valori visibili uno sopra l'altro."),
                 ("p", "Scheda «3D» (anteprima): il modello del pezzo dal programma CALYPSO nella cartella Collaudo, con "
                       "un segno sulle quote CMM la cui caratteristica ha una posizione verificata sul modello (foro, faccia, "
                       "asse di un cilindro o piano di mezzo fra due facce presenti davvero), colorato dallo stato della quota; "
