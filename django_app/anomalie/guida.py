@@ -450,6 +450,11 @@ SEZIONI: list[dict] = [
                 "carico a lei finché non preme «Segna fatto…». Lo può fare chi gestisce l'OP o la qualità.",
                 "I pulsanti sopra il testo sono i messaggi rapidi: un clic scrive la frase, poi premi «Invia». Le frasi si "
                 "cambiano in Configurazione → «Messaggi rapidi».",
+                "Con «@» si citano solo le persone abilitate a Gestione anomalie. Se la persona ha spento le notifiche del "
+                "portale, o non vede l'OP, dopo l'invio la pagina te lo dice.",
+                "«Azioni», sopra il messaggio: «Decidi» (capocommessa) e «Decisione qualità» aprono gli stessi comandi della "
+                "scheda, con «Applica anche a»; «Cambia incaricato» e «Riapri anomalia» compaiono quando puoi usarli. Quello che "
+                "scrivi lì o nella scheda è lo stesso: si salva una volta sola.",
                 "«Rispondi», nella mail dei messaggi, apre la conversazione senza accesso al portale: scrivi, aggiungi i file "
                 "e premi «Invia la risposta». «Avvisa…» manda la risposta anche a chi ti ha scritto. Il link è personale, vale "
                 "14 giorni e una risposta sola; dopo si scrive da Gestione anomalie.",
@@ -634,8 +639,14 @@ SEZIONI: list[dict] = [
                 "Carica gli allegati della qualità (anche mail .msg ed .eml): trascinali nel riquadro, «sfoglia» oppure "
                 "clicca nel riquadro e premi Ctrl+V.",
                 "«Salva» registra la decisione; «Chiudi l'anomalia» la chiude subito.",
+                "Più anomalie insieme: in «Applica anche a» scegli «Stesso S/N», «Tutte le aperte dell'OP» o «Scelte a "
+                "mano». Con «Aprire RDC» scegli anche se applicare «Tutta la decisione» o «Solo il numero RDC». Prima di "
+                "salvare un riepilogo mostra ogni anomalia, il numero RDC che riceve e quali si chiudono.",
             ]),
             ("ul", [
+                "Nel salvataggio su più anomalie il numero RDC va solo a quelle con «Aprire RDC»; quelle già gestite dalla "
+                "qualità, o con un altro numero, restano fuori finché non spunti «Includi anche…». I campi lasciati "
+                "vuoti non cancellano quello che le altre hanno già.",
                 "Dopo «Segnalato» l'anomalia aspetta la risposta del cliente (o del terzista) anche se scrivi il "
                 "numero RDC: resta aperta, in carico a chi ha segnalato, finché non usi «Registra risposta…» nel blocco "
                 "del capocommessa (esito, poi «Chiudi l'anomalia» oppure «Affida il passo successivo» a una persona con "
@@ -739,7 +750,7 @@ SEZIONI: list[dict] = [
                 ("Anomalie affidate", "chi riceve un'anomalia ha subito la notifica; la mail parte dopo 10 minuti senza "
                  "altre affidate ed è una sola per persona e OP."),
                 ("Messaggi della conversazione", "a chi è citato con «@nome» e a chi ha l'anomalia in carico: una mail sola "
-                 "per OP, 10 minuti dopo l'ultimo messaggio, insieme alle anomalie affidate; i messaggi già letti non partono. «Rispondi» apre la conversazione senza accesso."),
+                 "per OP, 10 minuti dopo l'ultimo messaggio, insieme alle anomalie affidate; i messaggi già letti non partono. «Rispondi» apre la conversazione senza accesso. Chi ha spento le notifiche del portale nelle sue preferenze riceve solo la mail."),
                 ("Richieste di informazioni e compiti", "mail subito a chi deve rispondere o fare il compito, e a chi ha "
                  "chiesto quando arriva la risposta o il compito è fatto."),
                 ("Solleciti", "per richieste, compiti e risposte di cliente o terzista oltre la data: uno al giorno, dal "

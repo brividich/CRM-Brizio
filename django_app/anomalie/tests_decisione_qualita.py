@@ -130,6 +130,20 @@ class DecisioneQualitaApiTests(_TabellaAnomalieMixin, TestCase):
         self.scheda.refresh_from_db()
         self.assertEqual(self.scheda.note_qualita, "Chiusa dalla qualità")
 
+    def test_solo_numero_rdc_non_tocca_il_resto(self):
+        """Salvataggio massivo «Solo il numero RDC»: avanzamento e note qualità restano."""
+        self._salva(aprire_rdc=True, avanzamento="In attesa", note="x")
+        self._post(qv.api_qualita_salva, numero_rdc="", avanzamento_qualita="In attesa", note_qualita="Da valutare")
+        r = self._post(qv.api_qualita_salva, numero_rdc="RDC-11")
+        self.assertEqual(r.status_code, 200, r.content)
+        self.scheda.refresh_from_db()
+        self.assertEqual((self.scheda.avanzamento_qualita, self.scheda.note_qualita), ("In attesa", "Da valutare"))
+        self.assertEqual(self._riga()["numero_rdc"], "RDC-11")
+
+    def test_numero_rdc_ignorato_senza_aprire_rdc(self):
+        self._post(qv.api_qualita_salva, numero_rdc="RDC-12")
+        self.assertFalse(self._riga()["numero_rdc"])
+
     def test_avanzamento_fuori_lista_rifiutato(self):
         r = self._post(qv.api_qualita_salva, avanzamento_qualita="Inventato")
         self.assertEqual(r.status_code, 400)
