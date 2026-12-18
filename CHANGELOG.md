@@ -15,6 +15,28 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 - Vista (`aq_modello3d.js`, `aq_disegno.css`): numero del foro sull'imbocco e non a metà profondità, punti segnati dove si misurano e non al centro della faccia, spigoli del pezzo, zoom verso il puntatore, doppio clic per avvicinare un punto, due dita sul tablet, assi X/Y/Z, viste anche dal lato opposto.
 - I modelli 3D già preparati si rifanno da soli (giro dei report per i recenti, apertura per gli altri). `quote_cruscotto.html`, `views.py`, guide, Centro guide, `docs/moduli/produzione.md`. Test: `tests_modello3d.py`. Nessuna migrazione; serve `collectstatic`.
 
+### Controllo dimensionale: comandi nello stesso posto in tutte le pagine (18/12/2026)
+- Barra «P/N · OP · Pezzo · Report · Analisi quote» accanto al titolo, menu «Esporta» e «Altro», un solo nome «Segnala anomalia», ora anche in Analisi quote e nella scheda OP (`services.py`, `views.py`, `_viste.html`, `_menu_fondo.html`, `comandi.js` e i template delle pagine).
+- Quote spuntate nel report e nelle Quote dell'OP: barra in basso con «Segnala anomalia» e «Togli»; nel report anche «Analisi quote» (`quota_pannello.js`).
+- Analisi quote: filtri su una riga, il resto in «Altri filtri» con i filtri in uso in vista (`_analisi_app.html`, `analisi_quote.js`, `analisi_quote.css`).
+- Guida, Centro guide, `docs/moduli/produzione.md`. Test: `tests_comandi_pagine.py`. Nessuna migrazione; serve `collectstatic`.
+
+### Report CMM: registrate le quote ricalcolate (18/12/2026)
+- Dopo un ricalcolo il programma della CMM lascia nel PDF il valore di prima, trasparente, sotto quello stampato: il portale li leggeva entrambi e scartava la riga. Ora vale il valore stampato (`anomalie/report_cmm.py`, `_parole_stampate`). Restano fuori solo le righe con due valori entrambi visibili.
+- Sempre `LETTORE = 4`. Guida, Centro guide, `docs/moduli/produzione.md`. Test: `tests_report_cmm.py`. Nessuna migrazione.
+
+### Report CMM: si cerca per descrizione anche nel caricamento e in Analisi quote (18/12/2026)
+- Apertura segnalazione, «Dal report CMM (PDF)»: «Cerca quota o descrizione» fra tutte le righe lette; i valori senza tolleranza si leggono «senza toll.» e non più «+0 / 0 · Dentro» (`apertura_segnalazione.jsx` e bundle).
+- Analisi quote e pagina del report CMM: la ricerca accetta più parole in qualsiasi ordine, nel nome o nella descrizione (`analisi_quote.js`, `protocollo.js`).
+- Guide, Centro guide, `docs/moduli/anomalie.md`. Nessuna migrazione; serve `collectstatic`.
+
+### Report CMM: registrate anche le quote che il lettore saltava (18/12/2026)
+- Lettore (`anomalie/report_cmm.py`): nei report del formato vecchio si registrano anche gli angoli in gradi, i valori senza tolleranza e le quote con il tipo lungo («Lunghezza Asse»); una riga è una misura se rilevato − nominale = Diff. Le coordinate a inizio pagina prendono il nome della quota della pagina prima.
+- Limite per report da 800 a 5.000 quote: i report con molti punti erano tagliati.
+- Le righe con due valori sovrapposti nello stesso punto restano fuori: il dato non è certo.
+- Sempre `LETTORE = 4`: una sola rilettura dei report dopo il deploy. Cambiano conteggi, Cpk e fuori tolleranza dei report interessati.
+- Guida, Centro guide, `docs/moduli/produzione.md`. Test: `tests_report_cmm.py` (`RigheASinistraTests`). Nessuna migrazione.
+
 ### Report CMM: le descrizioni delle quote si leggono tutte e si vedono nelle Quote dell'OP (18/12/2026)
 - Lettore (`anomalie/report_cmm.py`): non si perdono più le descrizioni lunghe, quelle dei report con intestazione «Nome» e quelle scritte su più righe di fila (unite con «›»). `LETTORE = 4` (`report_cmm_indice.py`): il giro rilegge i report già caricati.
 - «Quote dell'OP», «Quote del pezzo» e scheda OP: quote sotto la loro descrizione e «Cerca quota o descrizione»; descrizione anche nel dettaglio della quota (`segnalazioni.py`, `report_cmm_pagine.py`, `_quadro_quote.html`, `quota_pannello.js`, `produzione.css`).

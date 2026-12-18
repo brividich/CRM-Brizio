@@ -3,30 +3,30 @@
 
 {% block title %}Analisi quote {{ pn }} · Controllo dimensionale{% endblock %}
 {% block extra_head %}
-<link rel="stylesheet" href="{% static 'produzione/css/produzione.css' %}?v=20261218d">
-<link rel="stylesheet" href="{% static 'produzione/css/analisi_quote.css' %}?v=20261218a">
+<link rel="stylesheet" href="{% static 'produzione/css/produzione.css' %}?v=20261218g">
+<link rel="stylesheet" href="{% static 'produzione/css/analisi_quote.css' %}?v=20261218g">
 <link rel="stylesheet" href="{% static 'produzione/css/aq_disegno.css' %}?v=20261218a">
 {% endblock %}
 
 {% block content %}
 <div class="prod aq" data-analisi
      {% include "produzione/_analisi_attr.html" %}>
-  <div class="prod-head">
-    <div>
-      <template data-hub-percorso-gerarchia><a href="{% url 'produzione:pn_elenco' %}">Controllo dimensionale</a><a href="{% url 'produzione:pn' pn %}">{{ pn }}</a></template>
-      <span class="prod-eyebrow"><a href="{% url 'produzione:pn_elenco' %}">Controllo dimensionale</a> › <a href="{% url 'produzione:pn' pn %}">{{ pn }}</a></span>
+  <template data-hub-percorso-gerarchia><a href="{% url 'produzione:pn_elenco' %}">Controllo dimensionale</a><a href="{% url 'produzione:pn' pn %}">{{ pn }}</a></template>
+  <div class="prod-head prod-head-viste">
+    <div class="prod-testa">
       <h1>Analisi quote</h1>
+      {% include "produzione/_viste.html" %}
     </div>
     <div class="prod-filtri">
-      <button type="button" class="prod-btn" data-azione="pdf" disabled title="Tabella Cp/Cpk e grafici con i filtri attivi">PDF di capacità</button>
-      <button type="button" class="prod-btn" data-azione="csv" disabled>Esporta CSV</button>
-      {% if attivo %}
-      <form method="post" action="{% url 'produzione:pn_leggi_report' %}">
-        {% csrf_token %}<input type="hidden" name="pn" value="{{ pn }}">
-        <button class="prod-btn" type="submit" title="Legge i PDF nuovi o cambiati della cartella del P/N">Leggi i report</button>
-      </form>
-      {% endif %}
-      <a class="prod-btn" href="{% url 'produzione:guida' %}">? Guida</a>
+      <details class="prod-menu"><summary class="prod-btn">Esporta</summary><div class="prod-menu-corpo">
+        <button type="button" data-azione="pdf" disabled>PDF di capacità<small>Cp/Cpk e grafici con i filtri attivi</small></button>
+        <button type="button" data-azione="csv" disabled>Esporta CSV<small>Le misure con i filtri attivi</small></button>
+      </div></details>
+      <details class="prod-menu"><summary class="prod-btn">Altro</summary><div class="prod-menu-corpo">
+        {% if attivo %}<form method="post" action="{% url 'produzione:pn_leggi_report' %}">{% csrf_token %}<input type="hidden" name="pn" value="{{ pn }}"><button type="submit">Leggi i report<small>{% if cartella.letta_il %}Letti il {{ cartella.letta_il|date:"d/m/Y H:i" }}{% else %}Cerca i PDF nuovi nella cartella del P/N{% endif %}</small></button></form>{% endif %}
+        {% include "produzione/_menu_fondo.html" %}
+      </div></details>
+      <a class="prod-btn prod-btn-primary" data-segnala-pezzo hidden href="#">Segnala anomalia</a>
     </div>
   </div>
 
@@ -47,5 +47,5 @@
 <script src="{% static 'produzione/js/spc.js' %}?v=20261218a" defer></script>
 <script src="{% static 'produzione/js/aq_disegno.js' %}?v=20261218a" defer></script>
 <script src="{% static 'produzione/js/aq_modello3d.js' %}?v=20261218a" defer></script>
-<script src="{% static 'produzione/js/analisi_quote.js' %}?v=20261218a" defer></script>
+<script src="{% static 'produzione/js/analisi_quote.js' %}?v=20261218h" defer></script>
 {% endblock %}

@@ -53,7 +53,7 @@ _NON_STAMPABILI = re.compile(r"[^\w\s./-]", re.U)
 # 3 = anche i valori senza tolleranze (coordinate di una posizione «Pos P5.Y», «Pos P5.Z»).
 LETTORE = 4
 # I report già con quote letti prima di questa versione si rileggono anche loro: il lettore ne trova di nuove
-# (3: senza tolleranza) o legge le descrizioni che prima perdeva (4).
+# (3: senza tolleranza; 4: angoli, righe a sinistra, oltre le 800) o legge le descrizioni che prima perdeva (4).
 RILEGGI_ANCHE_CON_QUOTE = 4
 
 

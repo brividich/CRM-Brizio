@@ -546,3 +546,93 @@ class DescrizioniPdfTests(SimpleTestCase):
                 ("237,00", "FORI PIANO -F- › 8 SPINE"),         # titoli di fila, anche da una pagina all'altra
                 ("238,00", "ALTRO LATO"),                       # dopo una misura si ricomincia
             ])
+
+
+def _pdf_vecchio_a_sinistra(punti: int = 0, ricalcolata: bool = False) -> bytes:
+    """Formato vecchio (valori inventati) con i nomi a sinistra dell'intestazione «Name»: angoli in gradi, valori senza
+    tolleranza, tipo lungo sotto «Aktual», coordinate a inizio pagina, due valori sovrapposti. ``punti`` = righe in più;
+    ``ricalcolata`` = una quota con il valore di prima trasparente sotto quello stampato."""
+    import fitz
+
+    doc = fitz.open()
+    pagina = None
+
+    def scrivi(x, y, testo):
+        pagina.insert_text((x, y), testo, fontsize=8)
+
+    def nuova():
+        nonlocal pagina
+        pagina = doc.new_page(width=595, height=842)
+        for x, t in ((50, "Name"), (161, "ID"), (240, "Aktual"), (300, "Nominal"), (350, "pos"), (367, "Tol"),
+                     (405, "neg"), (422, "Tol"), (461, "Diff"), (512, "<--|-->")):
+            scrivi(x, 100, t)
+
+    def riga(y, nome, tipo, *celle):
+        if nome:
+            scrivi(43, y, nome)
+        scrivi(158 if nome else 185, y, tipo)
+        for x, v in zip((241, 304, 359, 410, 458, 516), celle):
+            if v:
+                scrivi(x, y, v)
+
+    nuova()
+    scrivi(38, 120, "DIAMETRO -H- \u00d8162 +0.045 -0.039")                   # titolo con dei numeri: resta un titolo
+    riga(140, "Angolo_Piano6", "A1", "-10\u00b0 0'36\"", "-10\u00b0 0' 0\"", "0\u00b010' 0\"", "-0\u00b010' 0\"", "-0\u00b0 0'36\"", "-|")
+    riga(155, "Dia_Cerchio21", "D", "4.2346", "4.2000", "", "", "0.0346")
+    scrivi(43, 170, "Perpend1"); scrivi(158, 170, "Lunghezza"); scrivi(203, 170, "Asse")
+    for x, v in ((246, "49.9355"), (304, "49.5000"), (359, "0.1500"), (410, "-0.1500"), (460, "0.4355"), (516, "0.2855")):
+        scrivi(x, 170, v)
+    riga(185, "Doppio_Cerchio", "D", "12.0002", "12.0000", "0.0180", "0.0000", "0.0002", "|-")
+    scrivi(243, 185, "12.0082"); scrivi(462, 185, "0.0082")                     # secondo valore sopra il primo
+    riga(200, "064,00", "Pos2D", "0.0584", "0.0000", "0.1000", "", "0.0584", "|--")
+    if ricalcolata:
+        for x, v in ((241, "219.2578"), (458, "0.1608"), (516, "0.0108")):
+            pagina.insert_text((x, 215), v, fontsize=8, fill_opacity=0)
+        riga(215, "070,00", "DistCart", "219.2378", "219.0970", "0.1500", "0.0000", "0.1408", "|----")
+    nuova()
+    riga(120, "", "X", "0.0018", "0.0000", "", "", "0.0018")                   # coordinata della 064,00
+    for n in range(punti):
+        if n % 60 == 0:
+            nuova()
+        riga(120 + 11 * (n % 60), f"P{n + 1}", "Dist", "5.0100", "5.0000", "0.1000", "-0.1000", "0.0100", "|-")
+    dati = doc.tobytes()
+    doc.close()
+    return dati
+
+
+class RigheASinistraTests(SimpleTestCase):
+    def test_angoli_senza_tolleranza_e_tipi_lunghi(self):
+        righe = {r["caratteristica"]: r for r in rc.leggi_pdf(_pdf_vecchio_a_sinistra())["righe"]}
+        self.assertEqual(list(righe), ["Angolo_Piano6", "Dia_Cerchio21", "Perpend1", "064,00", "064,00 X"])
+        self.assertEqual({r["sezione"] for r in righe.values()}, {"DIAMETRO -H- \u00d8162 +0.045 -0.039"})
+        ang = righe["Angolo_Piano6"]
+        self.assertAlmostEqual(float(ang["misurato"]), -10.01, places=4)
+        self.assertAlmostEqual(float(ang["tol_sup"]), 10 / 60, places=3)
+        self.assertFalse(ang["fuori"])
+        self.assertTrue(righe["Dia_Cerchio21"]["senza_tolleranza"])
+        self.assertFalse(righe["Dia_Cerchio21"]["fuori"])
+        self.assertEqual(float(righe["Perpend1"]["misurato"]), 49.9355)
+        self.assertTrue(righe["Perpend1"]["fuori"])
+        self.assertFalse(any(r["da_verificare"] for r in righe.values()))
+
+    def test_due_valori_sovrapposti_non_si_registrano(self):
+        self.assertNotIn("Doppio_Cerchio", [r["caratteristica"] for r in rc.leggi_pdf(_pdf_vecchio_a_sinistra())["righe"]])
+
+    def test_quota_ricalcolata_vale_il_valore_stampato(self):
+        righe = [r for r in rc.leggi_pdf(_pdf_vecchio_a_sinistra(ricalcolata=True))["righe"] if r["caratteristica"] == "070,00"]
+        self.assertEqual(len(righe), 1)
+        self.assertEqual(float(righe[0]["misurato"]), 219.2378)
+        self.assertFalse(righe[0]["fuori"])
+        self.assertFalse(righe[0]["da_verificare"])
+
+    def test_pagina_tutta_trasparente_si_legge_lo_stesso(self):
+        import fitz
+
+        doc = fitz.open()
+        pagina = doc.new_page()
+        for x in (50, 51):
+            pagina.insert_text((x, 100), "testo", fontsize=8, fill_opacity=0)
+        self.assertEqual(len(rc._parole_stampate(pagina)), 2)
+
+    def test_report_con_piu_di_800_quote(self):
+        self.assertEqual(len(rc.leggi_pdf(_pdf_vecchio_a_sinistra(punti=1200))["righe"]), 1205)

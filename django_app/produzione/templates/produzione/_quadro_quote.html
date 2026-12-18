@@ -9,7 +9,6 @@
     <span class="prot-cerca"><input type="search" data-quadro-cerca placeholder="Cerca quota o descrizione" aria-label="Cerca quota o descrizione"></span>
     <span class="prot-spazio"></span>
     {% if pannello and url_scheda %}<a class="prot-filtro" href="{{ url_scheda }}" target="_blank" rel="noopener">Apri nella scheda OP</a>{% endif %}
-    <a class="prod-btn prod-btn-piccolo prod-btn-primary" data-quadro-segnala href="{{ url_segnala }}" hidden>Apri segnalazione con <b>0</b> quote</a>
   </div>
   {% if quadro.pezzi %}
   <div class="prot-tabella">
@@ -38,6 +37,7 @@
       {% endfor %}
     </table>
   </div>
+  <div class="prot-scelta" data-scelta hidden><span data-scelta-conta aria-live="polite"></span><a class="prod-btn prod-btn-piccolo prod-btn-primary" data-quadro-segnala href="{{ url_segnala }}">Segnala anomalia</a><button type="button" class="prod-btn prod-btn-piccolo" data-scelta-togli>Togli</button></div>
   <div class="prot-legenda"><span><i class="z"></i>tolleranza</span><span><i class="ok"></i>dentro</span><span><i class="li"></i>al limite</span><span><i class="fu"></i>fuori</span><span class="prot-spazio"></span><span>Di ogni pezzo e fase conta l'ultimo report valido · clic su una quota: la sua analisi · «~» = collegata dal nome della caratteristica</span></div>
   {% if quadro.troncato %}<p class="prot-limite">Le prime 3.000 quote dell'OP: le altre sono nei report dei singoli pezzi.</p>{% endif %}
   {% else %}
