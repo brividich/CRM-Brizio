@@ -2537,18 +2537,27 @@
   // Colonne fisse a sinistra (position:sticky) dichiarate dalla pagina con
   // un `left` scritto a mano: lo si ricalcola sulla larghezza vera delle
   // colonne precedenti, altrimenti un nome lungo finisce sotto la seconda.
+  // Conta solo chi dichiara anche `left`: un'intestazione bloccata in alto
+  // (sticky con il solo `top`) non è una colonna fissa.
   function fixStickyOffsets(table) {
     const head = table.tHead && table.tHead.rows[0];
     if (!head) return;
+    // Si riparte dal `left` della pagina, non da quello messo al giro prima.
+    if (table._fmStickyLeft) {
+      $$("th, td", table).forEach(c => { if (c._fmLeft) { c.style.left = ""; c._fmLeft = false; } });
+      table._fmStickyLeft = false;
+    }
     let left = 0;
     const offsets = [];
     for (const th of head.cells) {
-      if (window.getComputedStyle(th).position !== "sticky") break;
+      const cs = window.getComputedStyle(th);
+      if (cs.position !== "sticky" || cs.left === "auto") break;
       offsets.push(left);
       left += th.getBoundingClientRect().width;
     }
     if (offsets.length < 2) return;
-    const apply = (cells) => offsets.forEach((x, i) => { if (cells[i]) cells[i].style.left = Math.round(x) + "px"; });
+    table._fmStickyLeft = true;
+    const apply = (cells) => offsets.forEach((x, i) => { if (cells[i]) { cells[i].style.left = Math.round(x) + "px"; cells[i]._fmLeft = true; } });
     apply(head.cells);
     Array.from(table.tBodies).forEach(tb => Array.from(tb.rows).forEach(tr => apply(tr.cells)));
   }
