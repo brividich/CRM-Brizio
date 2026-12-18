@@ -109,7 +109,7 @@ GUIDA = {
                 ("p", "La colonna «Conversazione», a destra in Gestione anomalie, è la chat dell'anomalia: messaggi, file, "
                       "domande e passaggi in ordine di tempo, con i non letti. «Tutto l'OP» mostra tutte le conversazioni "
                       "dell'ordine, in «Elenco» o in «Chat unica» divisa per codice AN, più una generale. Scrive chi vede "
-                      "l'OP; le «Note interne» le vede solo la qualità. Con «@» si citano solo le persone abilitate a Gestione anomalie. Chi è citato e chi ha l'anomalia "
+                      "l'OP; le «Note interne» le vede solo la qualità. Con «@» si citano solo le persone abilitate a Gestione anomalie: la notifica arriva anche a chi le ha spente nelle sue preferenze. Chi è citato e chi ha l'anomalia "
                       "in carico ricevono una mail sola per OP, 10 minuti dopo l'ultimo messaggio, senza quelli già letti. "
                       "Le «Azioni» sopra il messaggio («Decidi», «Decisione qualità», «Cambia incaricato», «Riapri anomalia») sono "
                       "gli stessi comandi della scheda. "
