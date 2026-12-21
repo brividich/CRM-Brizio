@@ -650,7 +650,7 @@ register(ExportSpec(
 # doppia implementazione della logica di idoneità/pertinenza.
 
 def _formazione_copertura_rows(request: HttpRequest, scope: str) -> list[dict]:
-    from anagrafica.services.copertura_reparti import vista_valida
+    from anagrafica.services.copertura_reparti import mostra_valido, vista_valida
     from anagrafica.services.training_eligibility import righe_gap_formativo
 
     if scope == "filtered":
@@ -665,6 +665,7 @@ def _formazione_copertura_rows(request: HttpRequest, scope: str) -> list[dict]:
     _, _, righe = righe_gap_formativo(
         filtro_reparto=filtro_reparto, filtro_corso=filtro_corso, filtro_stato=filtro_stato,
         visibili=_h._ambito_visibili(request), vista=vista_valida(request.GET.get("vista")),
+        mostra=mostra_valido(request.GET.get("mostra")),
     )
     rows: list[dict] = []
     for r in righe:
@@ -674,15 +675,17 @@ def _formazione_copertura_rows(request: HttpRequest, scope: str) -> list[dict]:
             "mansione": r["mansione"],
             "corso": f"[{r['corso'].codice}] {r['corso'].titolo}",
             "stato": r["stato_label"],
+            "completato": _d(r["completato"]),
             "scadenza": _d(r["data_scadenza"]),
         })
     return rows
 
 
 def _formazione_copertura_filters(request: HttpRequest) -> str:
-    from anagrafica.services.copertura_reparti import VISTE, vista_valida
+    from anagrafica.services.copertura_reparti import MOSTRA, VISTE, mostra_valido, vista_valida
 
-    parts: list[str] = [f"Corsi: {dict(VISTE)[vista_valida(request.GET.get('vista'))]}"]
+    parts: list[str] = [f"Corsi: {dict(VISTE)[vista_valida(request.GET.get('vista'))]}",
+                        dict(MOSTRA)[mostra_valido(request.GET.get("mostra"))]]
     reparto = (request.GET.get("reparto") or "").strip()
     corso = (request.GET.get("corso") or "").strip()
     stato = (request.GET.get("stato") or "").strip()
@@ -697,7 +700,7 @@ def _formazione_copertura_filters(request: HttpRequest) -> str:
 
 register(ExportSpec(
     key="formazione_copertura",
-    title="Copertura formativa - Chi manca",
+    title="Copertura formativa",
     sheet_title="Copertura",
     columns=[
         ("Dipendente", "dipendente"),
@@ -705,6 +708,7 @@ register(ExportSpec(
         ("Mansione", "mansione"),
         ("Corso", "corso"),
         ("Stato", "stato"),
+        ("Fatto il", "completato"),
         ("Scadenza", "scadenza"),
     ],
     dataset=_formazione_copertura_rows,

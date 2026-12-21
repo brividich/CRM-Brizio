@@ -93,11 +93,18 @@ def run_ricalcolo_scadenze() -> dict:
         # Prima le scadenze, poi i piani dei cambi mansione e le pratiche di
         # onboarding: un corso o una visita appena registrati chiudono da soli
         # l'adempimento o la voce corrispondente.
-        return {"ok": True, **ricalcola_tutto(), "piani_cambio_mansione": aggiorna_piani(),
-                "pratiche_onboarding": aggiorna_pratiche()}
+        esito = {"ok": True, **ricalcola_tutto(), "piani_cambio_mansione": aggiorna_piani(),
+                 "pratiche_onboarding": aggiorna_pratiche()}
     except Exception:
         logger.exception("run_ricalcolo_scadenze: eccezione inattesa")
         raise
+    try:
+        from anagrafica.services.copertura_reparti import salva_mese
+
+        esito["copertura_mese"] = salva_mese()
+    except Exception:  # l'andamento è un di più: non fa fallire il ricalcolo delle scadenze
+        logger.exception("run_ricalcolo_scadenze: andamento della copertura non salvato")
+    return esito
 
 
 def run_visite_expiry_reminders(days: int = 60) -> dict:

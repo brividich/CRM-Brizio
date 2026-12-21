@@ -77,11 +77,11 @@
         <div class="fmd-mtr-lbl">Tipi a catalogo</div>
         <div class="fmd-mtr-sub">Sicurezza · Professionali · Gestionali</div>
       </a>
-      <a class="fmd-mtr fmd-t-violet kpi-link" href="{% url 'anagrafica:qualifiche_scadenzario' %}?stato=tutte&amp;verifica=da_fare{{ filtro_centro.suffisso }}" style="text-decoration:none;" title="Apri lo scadenzario filtrato: evidenze caricate e non ancora verificate">
+      <a class="fmd-mtr fmd-t-violet kpi-link" href="{% url 'anagrafica:qualifiche_verifica' %}{{ filtro_centro.prefisso }}" style="text-decoration:none;" title="Apri le qualifiche da verificare, con la prova accanto">
         <span class="fmd-ribbon"></span>
         <div class="fmd-mtr-top"><span class="fmd-mtr-ic"><svg class="fmd-ico"><use href="#i-check"/></svg></span><span class="fmd-mtr-val">{{ n_da_verificare }}</span></div>
         <div class="fmd-mtr-lbl">Da verificare (HR){% info_hint "qualifica_verifica" %}</div>
-        <div class="fmd-mtr-sub">{{ n_con_evidenza }} con evidenza caricata</div>
+        <div class="fmd-mtr-sub">{{ n_con_evidenza }} con documento da aprire</div>
       </a>
       {% if mpq and mpq.n %}
       <a class="fmd-mtr fmd-t-{% if mpq.scaduti %}amber{% else %}navy{% endif %} kpi-link" href="{% url 'anagrafica:mpq_cruscotto' %}" style="text-decoration:none;" title="Apri i processi qualificati (MOD.128)">

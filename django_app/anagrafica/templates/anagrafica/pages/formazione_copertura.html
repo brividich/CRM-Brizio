@@ -25,12 +25,21 @@
         <p class="fmd-ph-sub">Quante persone sono in regola, per corso e per reparto, e chi manca.</p>
       </div>
       <div class="fmd-pagehead-actions">
+        <details class="fmd-export">
+          <summary class="fmd-btn fmd-btn-primary" title="Con la vista e i filtri scelti nella pagina"><svg class="fmd-ico"><use href="#i-download"/></svg>Scarica report</summary>
+          <div class="fmd-export-menu" role="menu">
+            {% if corso_scelto %}<a role="menuitem" href="{% url 'anagrafica:formazione_copertura_report' 'corso' %}?{{ filtri_qs }}">PDF di questo corso</a>{% endif %}
+            <a role="menuitem" href="{% url 'anagrafica:formazione_copertura_report' 'direzione' %}?{{ filtri_qs }}">Riepilogo direzione (PDF)</a>
+            <a role="menuitem" href="{% url 'anagrafica:formazione_copertura_report' 'reparti' %}?{{ filtri_qs }}">{% if filtro_reparto %}Scheda di {{ filtro_reparto }} (PDF){% else %}Schede di tutti i reparti (PDF){% endif %}</a>
+            <a role="menuitem" href="{% url 'anagrafica:formazione_copertura_report' 'excel' %}?{{ filtri_qs }}">Excel completo</a>
+          </div>
+        </details>
         <a href="{% url 'anagrafica:formazione_scadenzario' %}" class="fmd-btn fmd-btn-ghost">↗ Scadenzario</a>
       </div>
     </div>
 
     <section class="fmd-kpi fmd-kpi-auto">
-      <a class="fmd-mtr fmd-t-amber kpi-link" href="{% url 'anagrafica:formazione_copertura' %}{% if lista_qs %}?{{ lista_qs }}{% endif %}#copertura-elenco" title="Apri l'elenco filtrato: dipendenti con almeno un gap (righe dipendente × corso)"><span class="fmd-ribbon"></span><div class="fmd-mtr-top"><span class="fmd-mtr-ic"><svg class="fmd-ico"><use href="#i-users"/></svg></span><span class="fmd-mtr-val">{{ n_dip }}</span></div><div class="fmd-mtr-lbl">Dipendenti con gap</div><div class="fmd-mtr-sub">Almeno un obbligo non soddisfatto</div></a>
+      <a class="fmd-mtr fmd-t-amber kpi-link" href="{% url 'anagrafica:formazione_copertura' %}{% if lista_qs %}?{{ lista_qs }}{% endif %}#copertura-elenco" title="Apri l'elenco filtrato: dipendenti con almeno un gap (righe dipendente × corso)"><span class="fmd-ribbon"></span><div class="fmd-mtr-top"><span class="fmd-mtr-ic"><svg class="fmd-ico"><use href="#i-users"/></svg></span><span class="fmd-mtr-val">{{ n_dip }}</span></div><div class="fmd-mtr-lbl">Dipendenti con gap</div><div class="fmd-mtr-sub">Almeno un corso da fare o rinnovare</div></a>
       <a class="fmd-mtr fmd-t-orange kpi-link" href="{% url 'anagrafica:formazione_copertura' %}{% if lista_qs %}?{{ lista_qs }}{% endif %}#copertura-elenco" title="Apri l'elenco filtrato: tutti i gap dipendente × corso"><span class="fmd-ribbon"></span><div class="fmd-mtr-top"><span class="fmd-mtr-ic"><svg class="fmd-ico"><use href="#i-alert-cir"/></svg></span><span class="fmd-mtr-val">{{ n_gap }}</span></div><div class="fmd-mtr-lbl">Gap totali</div><div class="fmd-mtr-sub">Coppie dipendente × corso</div></a>
       <a class="fmd-mtr fmd-t-navy kpi-link" href="?stato=SCADUTO{% if filtri_qs %}&amp;{{ filtri_qs }}{% endif %}#copertura-elenco" title="Apri l'elenco filtrato: corsi scaduti"><span class="fmd-ribbon"></span><div class="fmd-mtr-top"><span class="fmd-mtr-ic"><svg class="fmd-ico"><use href="#i-alert-tri"/></svg></span><span class="fmd-mtr-val">{{ n_scaduti }}</span></div><div class="fmd-mtr-lbl">Scaduti</div><div class="fmd-mtr-sub">Da rinnovare con urgenza</div></a>
       <a class="fmd-mtr fmd-t-yellow kpi-link" href="?stato=IN_SCADENZA_90{% if filtri_qs %}&amp;{{ filtri_qs }}{% endif %}#copertura-elenco" title="Apri l'elenco filtrato: corsi in scadenza entro 90 giorni (le scadenze entro 30 si filtrano dal menu Stato)"><span class="fmd-ribbon"></span><div class="fmd-mtr-top"><span class="fmd-mtr-ic"><svg class="fmd-ico"><use href="#i-clock"/></svg></span><span class="fmd-mtr-val">{{ n_in_scadenza }}</span></div><div class="fmd-mtr-lbl">In scadenza</div><div class="fmd-mtr-sub">Entro 90 giorni (comprese le 30)</div></a>
@@ -40,41 +49,35 @@
     {% include "anagrafica/partials/_copertura_griglia.html" %}
 
     <section class="fmd-panel" id="copertura-elenco">
-      <form method="get" class="fmd-toolbar">
-        <input type="hidden" name="vista" value="{{ vista }}">
-        <select name="reparto" class="fmd-select" aria-label="Filtra per reparto">
-          <option value="">Tutti i reparti</option>
-          {% for r in reparti %}<option value="{{ r }}" {% if r == filtro_reparto %}selected{% endif %}>{{ r }}</option>{% endfor %}
-        </select>
-        <select name="corso" class="fmd-select" aria-label="Filtra per corso">
-          <option value="">Tutti i corsi</option>
-          {% for c in corsi %}<option value="{{ c.pk }}" {% if filtro_corso == c.pk|stringformat:"s" %}selected{% endif %}>{{ c.titolo|truncatechars:50 }}</option>{% endfor %}
-        </select>
-        <select name="stato" class="fmd-select" aria-label="Filtra per stato">
-          <option value="">Tutti gli stati</option>
-          <option value="SCADUTO" {% if filtro_stato == "SCADUTO" %}selected{% endif %}>Scaduto</option>
-          <option value="IN_SCADENZA_30" {% if filtro_stato == "IN_SCADENZA_30" %}selected{% endif %}>In scadenza ≤30gg</option>
-          <option value="IN_SCADENZA_90" {% if filtro_stato == "IN_SCADENZA_90" %}selected{% endif %}>In scadenza ≤90gg</option>
-          <option value="MAI_FREQUENTATO" {% if filtro_stato == "MAI_FREQUENTATO" %}selected{% endif %}>Mai frequentato</option>
-        </select>
-        <button type="submit" class="fmd-btn fmd-btn-primary"><svg class="fmd-ico"><use href="#i-filter"/></svg>Filtra</button>
-        <a href="{% url 'anagrafica:formazione_copertura' %}?vista={{ vista }}" class="fmd-btn fmd-btn-ghost">Reset</a>
+      <div class="fmd-toolbar">
+        <div class="fmd-chips" role="group" aria-label="Chi mostrare">
+          {% for chiave, nome in mostre %}<a class="fmd-chip{% if chiave == mostra %} fmd-on{% endif %}" href="?{{ filtri_qs }}&amp;mostra={{ chiave }}#copertura-elenco"{% if chiave == mostra %} aria-current="true"{% endif %}>{{ nome }}</a>{% endfor %}
+        </div>
+        {% if filtro_stato %}<a class="fmd-chip fmd-on" href="?{{ filtri_qs }}#copertura-elenco" title="Togli il filtro di stato">Solo {% if filtro_stato == "SCADUTO" %}scaduti{% elif filtro_stato == "MAI_FREQUENTATO" %}da fare{% elif filtro_stato == "IN_SCADENZA_30" %}in scadenza ≤30gg{% else %}in scadenza ≤90gg{% endif %} ✕</a>{% endif %}
         <span class="fmd-spacer"></span>
+        {% if is_editor and page_obj and mostra != "fatto" %}
+        <span class="fmd-muted" id="cr-scelti" aria-live="polite">Spunta le persone per iscriverle</span>
+        <button type="submit" form="cr-azione" name="azione" value="edizione" class="fmd-btn fmd-btn-primary" disabled>Iscrivi a un'edizione</button>
+        <button type="submit" form="cr-azione" name="azione" value="assegna" class="fmd-btn fmd-btn-ghost" disabled>Assegna il corso</button>
+        {% endif %}
         {% include "anagrafica/partials/_export_buttons.html" with export_key="formazione_copertura" %}
-      </form>
+      </div>
+      {% if is_editor and page_obj and mostra != "fatto" %}<form method="post" action="{% url 'anagrafica:formazione_copertura_azione' %}" id="cr-azione">{% csrf_token %}<input type="hidden" name="back" value="{{ request.get_full_path }}"></form>{% endif %}
 
-      {% if page_obj %}
+      {% if n_righe %}
       <div class="fmd-tablewrap">
         <table class="fmd-table" data-table-id="formazione.copertura">
           <thead>
             <tr>
+              {% if is_editor and mostra != "fatto" %}<th class="cr-spunta" data-col-nosort="1" data-col-locked="1"><input type="checkbox" id="cr-tutti" aria-label="Seleziona tutta la pagina"></th>{% endif %}
               <th data-col="dipendente" data-col-label="Dipendente" data-col-type="text" data-col-sortable="1" data-col-filterable="1" data-col-locked="1">Dipendente</th>
               <th data-col="reparto" data-col-label="Reparto" data-col-type="text" data-col-sortable="1" data-col-filterable="1">Reparto</th>
               <th data-col="mansione" data-col-label="Mansione di rischio" data-col-type="text" data-col-sortable="1" data-col-filterable="1">Mansione di rischio</th>
               <th data-col="corso" data-col-label="Corso" data-col-type="text" data-col-sortable="1" data-col-filterable="1">Corso</th>
               <th data-col="stato" data-col-label="Stato" data-col-type="select"
-                  data-col-options='[["SCADUTO","Scaduto"],["IN_SCADENZA_30","≤30gg"],["IN_SCADENZA_90","≤90gg"],["MAI_FREQUENTATO","Mai frequentato"]]'
+                  data-col-options='[["SCADUTO","Scaduto"],["IN_SCADENZA_30","≤30gg"],["IN_SCADENZA_90","≤90gg"],["MAI_FREQUENTATO","Da fare"],["VALIDO","In regola"],["UNA_TANTUM","In regola"]]'
                   data-col-sortable="1" data-col-filterable="1">Stato</th>
+              <th class="fmd-nowrap" data-col="completato" data-col-label="Fatto il" data-col-type="date" data-col-sortable="1" data-col-filterable="1">Fatto il</th>
               <th class="fmd-nowrap" data-col="scadenza" data-col-label="Scadenza" data-col-type="date" data-col-sortable="1" data-col-filterable="1">Scadenza</th>
               {% if is_editor %}<th class="fmd-act-cell" data-col-nosort="1">Azione</th>{% endif %}
             </tr>
@@ -82,6 +85,7 @@
           <tbody>
             {% for r in page_obj %}
             <tr>
+              {% if is_editor and mostra != "fatto" %}<td class="cr-spunta">{% if r.stato != "VALIDO" and r.stato != "UNA_TANTUM" %}<input type="checkbox" class="cr-voce" form="cr-azione" name="voce" value="{{ r.corso.pk }}:{{ r.legacy_id }}" aria-label="{{ r.nome }}, {{ r.corso.titolo }}">{% endif %}</td>{% endif %}
               <td><a class="fmd-data-link" href="{% url 'anagrafica:dipendente_detail' r.legacy_id %}">{{ r.nome }}</a></td>
               <td class="fmd-muted">{{ r.reparto }}</td>
               <td class="fmd-muted">{{ r.mansione }}</td>
@@ -90,8 +94,10 @@
                 {% if r.stato == "SCADUTO" %}<span class="fmd-badge fmd-b-red">Scaduto</span>
                 {% elif r.stato == "IN_SCADENZA_30" %}<span class="fmd-badge fmd-b-orange">In scadenza ≤30gg</span>
                 {% elif r.stato == "IN_SCADENZA_90" %}<span class="fmd-badge fmd-b-amber">In scadenza ≤90gg</span>
-                {% else %}<span class="fmd-badge fmd-b-grey">Mai frequentato</span>{% endif %}
+                {% elif r.stato == "VALIDO" or r.stato == "UNA_TANTUM" %}<span class="fmd-badge fmd-b-green">In regola</span>
+                {% else %}<span class="fmd-badge fmd-b-grey">Da fare</span>{% endif %}
               </td>
+              <td class="fmd-nowrap fmd-muted" data-sort-value="{{ r.completato|date:'Y-m-d' }}">{{ r.completato|date:"d-m-Y"|default:"—" }}</td>
               <td class="fmd-nowrap fmd-muted" data-sort-value="{{ r.data_scadenza|date:'Y-m-d' }}">{{ r.data_scadenza|date:"d-m-Y"|default:"—" }}</td>
               {% if is_editor %}<td class="fmd-act-cell">{% include "anagrafica/partials/_formazione_rinnova_btn.html" with corso_id=r.corso.pk legacy_id=r.legacy_id back="anagrafica:formazione_copertura" titolo_corso=r.corso.titolo %}</td>{% endif %}
             </tr>
@@ -101,21 +107,21 @@
       </div>
 
       <div class="fmd-tfoot">
-        <span class="fmd-info">Pagina {{ page_obj.number }} di {{ page_obj.paginator.num_pages }} · {{ n_gap }} gap</span>
+        <span class="fmd-info">Pagina {{ page_obj.number }} di {{ page_obj.paginator.num_pages }} · {{ n_righe }} rig{{ n_righe|pluralize:"a,he" }}</span>
         {% if page_obj.paginator.num_pages > 1 %}
         <div class="fmd-pager">
           {% if page_obj.has_previous %}
-            <a href="?page={{ page_obj.previous_page_number }}&vista={{ vista }}&reparto={{ filtro_reparto }}&corso={{ filtro_corso }}&stato={{ filtro_stato }}">‹</a>
+            <a href="?page={{ page_obj.previous_page_number }}&vista={{ vista }}&mostra={{ mostra }}{% if matrice %}&modo=persone{% endif %}&reparto={{ filtro_reparto|urlencode:'' }}&corso={{ filtro_corso }}&stato={{ filtro_stato }}">‹</a>
           {% endif %}
           <span class="fmd-page fmd-on">{{ page_obj.number }}</span>
           {% if page_obj.has_next %}
-            <a href="?page={{ page_obj.next_page_number }}&vista={{ vista }}&reparto={{ filtro_reparto }}&corso={{ filtro_corso }}&stato={{ filtro_stato }}">›</a>
+            <a href="?page={{ page_obj.next_page_number }}&vista={{ vista }}&mostra={{ mostra }}{% if matrice %}&modo=persone{% endif %}&reparto={{ filtro_reparto|urlencode:'' }}&corso={{ filtro_corso }}&stato={{ filtro_stato }}">›</a>
           {% endif %}
         </div>
         {% endif %}
       </div>
 
-      {% elif nessun_obbligo and vista == "obbligatori" %}
+      {% elif nessun_obbligo and vista == "obbligatori" and mostra == "manca" %}
       <div class="fmd-empty">
         <span class="fmd-ebadge"><svg class="fmd-ico"><use href="#i-alert-cir"/></svg></span>
         <span class="fmd-et">Nessun obbligo configurato</span>
@@ -124,12 +130,33 @@
       {% else %}
       <div class="fmd-empty">
         <span class="fmd-ebadge"><svg class="fmd-ico"><use href="#i-check"/></svg></span>
-        <span class="fmd-et">Nessun gap formativo</span>
-        <span class="fmd-em">{% if not corsi %}Tutti in regola: nessun corso richiesto (mansione, rischi, regole, processi, corsi obbligatori per tutti) è scaduto, in scadenza o mai fatto.{% else %}Nessun risultato con i filtri selezionati.{% endif %}</span>
+        <span class="fmd-et">{% if mostra == "manca" %}Nessuno manca{% else %}Nessuna persona{% endif %}</span>
+        <span class="fmd-em">{% if mostra == "manca" and not filtro_reparto and not filtro_corso and not filtro_stato %}Tutti in regola: nessun corso richiesto (mansione, rischi, regole, processi, corsi obbligatori per tutti) è scaduto, in scadenza o mai fatto.{% else %}Nessun risultato con i filtri selezionati.{% endif %}</span>
       </div>
       {% endif %}
     </section>
 
   </div>{# .fmd-wrap #}
 </div>{# .fmd #}
+{% if is_editor and page_obj and mostra != "fatto" %}
+<script>
+(function(){
+  var f=document.getElementById('cr-azione'),n=document.getElementById('cr-scelti'),t=document.getElementById('cr-tutti');
+  if(!f||!n)return;
+  var bott=document.querySelectorAll('button[form="cr-azione"]');
+  function voci(){return [].slice.call(document.querySelectorAll('.cr-voce'));}
+  function conta(){
+    var s=voci().filter(function(c){return c.checked;}),corsi=new Set(s.map(function(c){return c.value.split(':')[0];}));
+    n.textContent=!s.length?'Spunta le persone per iscriverle':s.length+(s.length===1?' scelta':' scelte')+(corsi.size>1?' su '+corsi.size+' corsi: per un\u2019edizione serve un corso solo':'');
+    bott.forEach(function(b){b.disabled=!s.length||(b.value==='edizione'&&corsi.size>1);});
+    if(t)t.checked=s.length>0&&s.length===voci().length;
+  }
+  document.addEventListener('change',function(e){
+    if(e.target===t)voci().forEach(function(c){if(c.offsetParent)c.checked=t.checked;});
+    if(e.target===t||e.target.classList.contains('cr-voce'))conta();
+  });
+  conta();
+})();
+</script>
+{% endif %}
 {% endblock %}

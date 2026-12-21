@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Corsi dal telefono — fogli di reparto</title>
+  <style nonce="{{ csp_nonce }}">
+    *, *::before, *::after { box-sizing: border-box; }
+    body { margin: 0; font: 15px/1.45 Arial, Helvetica, sans-serif; color: #111; background: #e5e7eb; }
+    .azioni { position: sticky; top: 0; display: flex; gap: 10px; align-items: center; padding: 10px 20px; background: #0c2545; color: #fff; }
+    .azioni strong { flex: 1; }
+    .azioni button { padding: 8px 14px; border: 0; border-radius: 8px; background: #fff; color: #0c2545; font: inherit; font-weight: 700; cursor: pointer; }
+    .foglio { width: 210mm; min-height: 296mm; margin: 14px auto; padding: 16mm; background: #fff; }
+    h1 { margin: 0 0 4px; font-size: 32px; } h2 { margin: 0 0 16px; font-size: 18px; font-weight: 400; color: #444; }
+    ol { margin: 0 0 20px; padding-left: 22px; font-size: 18px; }
+    .qr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .qr.uno { grid-template-columns: 1fr; }
+    .qr figure { margin: 0; padding: 12px; border: 1px solid #999; border-radius: 10px; text-align: center; break-inside: avoid; }
+    .qr img { width: 62mm; height: 62mm; } .qr.uno img { width: 110mm; height: 110mm; }
+    .qr figcaption { font-size: 18px; font-weight: 700; }
+    table { width: 100%; border-collapse: collapse; } th, td { padding: 7px 8px; border: 1px solid #999; text-align: left; vertical-align: top; }
+    thead { display: table-header-group; } tr { break-inside: avoid; } .fatto { width: 22mm; }
+    @page { size: A4; margin: 0; }
+    @media print { body { background: #fff; } .azioni { display: none; } .foglio { margin: 0; break-after: page; } .foglio:last-of-type { break-after: auto; } }
+    @media (max-width: 800px) { .foglio { width: auto; min-height: 0; padding: 18px; } .qr { grid-template-columns: 1fr; } .qr img, .qr.uno img { width: 100%; max-width: 300px; height: auto; } }
+  </style>
+</head>
+<body>
+  <div class="azioni"><strong>{{ fogli|length }} repart{{ fogli|length|pluralize:"o,i" }}</strong><button type="button" id="stampa">Stampa</button></div>
+  {% for f in fogli %}
+  <section class="foglio">
+    <h1>Fai il corso dal telefono</h1>
+    <h2>Reparto {{ f.reparto }}</h2>
+    <ol><li>Inquadra il QR con la fotocamera.</li><li>Scrivi nome, cognome e matricola.</li><li>Guarda tutte le pagine e fai il quiz finale.</li></ol>
+    <div class="qr{% if f.corsi|length == 1 %} uno{% endif %}">
+      {% for c in f.corsi %}<figure><img src="{% url 'anagrafica:elearning_link_aperto_qr' c.pk %}?rep={{ f.reparto|urlencode }}" alt="QR del corso {{ c.titolo }}"><figcaption>{{ c.titolo }}</figcaption></figure>{% endfor %}
+    </div>
+  </section>
+  {% if nomi %}
+  <section class="foglio">
+    <h1>Persone da avvisare</h1>
+    <h2>Reparto {{ f.reparto }} · {{ oggi|date:"d/m/Y" }} · per il capo, da non appendere</h2>
+    <table><thead><tr><th>Persona</th><th>Corsi da fare</th><th class="fatto">Avvisato</th></tr></thead>
+      <tbody>{% for p in f.persone %}<tr><td>{{ p.nome }}</td><td>{% for c in p.corsi %}<div>{{ c.corso.titolo }}{% if c.entro %} — entro il {{ c.entro|date:"d/m/Y" }}{% endif %}</div>{% endfor %}</td><td></td></tr>{% endfor %}</tbody></table>
+  </section>
+  {% endif %}
+  {% endfor %}
+  <script nonce="{{ csp_nonce }}">document.getElementById("stampa").addEventListener("click", () => window.print());</script>
+</body>
+</html>

@@ -5138,16 +5138,33 @@ def formazione_copertura(request):
     filtro_reparto = (request.GET.get("reparto") or "").strip()
     filtro_corso   = (request.GET.get("corso") or "").strip()
     filtro_stato   = (request.GET.get("stato") or "").strip()
+    mostra = copertura_reparti.mostra_valido(request.GET.get("mostra"))
+    visibili = _helpers._ambito_visibili(request)
 
     # Un solo calcolo senza stato: la lista applica lo stato scelto, le tessere
     # «Scaduti»/«Mai frequentati» contano sugli altri filtri (reparto, corso),
     # come l'elenco che aprono (?stato=… con reparto e corso conservati).
     info: dict = {}
-    corsi_all, reparti, tutte = righe_gap_formativo(
+    corsi_all, reparti, tutti = righe_gap_formativo(
         filtro_reparto=filtro_reparto, filtro_corso=filtro_corso, filtro_stato="", info=info, vista=vista,
-        visibili=_helpers._ambito_visibili(request),
+        visibili=visibili, mostra="tutti",
     )
-    righe = [r for r in tutte if r["stato"] == filtro_stato] if filtro_stato else tutte
+    # Le tessere contano sempre chi manca; l'elenco mostra chi manca, chi è in regola o tutti.
+    tutte = [r for r in tutti if r["stato"] in copertura_reparti.STATI_MANCA]
+    righe = {"manca": tutte, "tutti": tutti}.get(
+        mostra, [r for r in tutti if r["stato"] in copertura_reparti.STATI_REGOLA])
+    if filtro_stato:
+        righe = [r for r in righe if r["stato"] == filtro_stato]
+    mancanti = [r for r in tutte if not filtro_stato or r["stato"] == filtro_stato]
+
+    griglia = copertura_reparti.griglia(info["voci"], info["persone"])
+    if vista == "iscritti":
+        griglia = copertura_reparti.solo_da_completare(griglia, filtro_corso)
+    # Un reparto scelto: le sue persone in riga e i corsi in colonna, al posto della griglia.
+    matrice = None
+    if filtro_reparto and request.GET.get("modo") == "persone":
+        matrice = copertura_reparti.matrice(info["voci"], info["persone"], filtro_reparto,
+                                            solo_mancanti=vista == "iscritti")
 
     paginator = Paginator(righe, 50)
     page_obj = paginator.get_page(request.GET.get("page"))
@@ -5159,8 +5176,9 @@ def formazione_copertura(request):
         "page_obj": page_obj,
         "corsi": corsi_all,
         "reparti": reparti,
-        "n_dip": len({r["legacy_id"] for r in righe}),
-        "n_gap": len(righe),
+        "n_dip": len({r["legacy_id"] for r in mancanti}),
+        "n_gap": len(mancanti),
+        "n_righe": len(righe),
         "n_scaduti": sum(1 for r in tutte if r["stato"] == "SCADUTO"),
         "n_mai": sum(1 for r in tutte if r["stato"] == "MAI_FREQUENTATO"),
         "n_in_scadenza": sum(1 for r in tutte if r["stato"] in ("IN_SCADENZA_30", "IN_SCADENZA_90")),
@@ -5170,8 +5188,14 @@ def formazione_copertura(request):
         "lista_qs": urlencode([(k, v) for k, v in (
             ("vista", vista), ("reparto", filtro_reparto), ("corso", filtro_corso), ("stato", filtro_stato)) if v]),
         "vista": vista,
-        "viste": copertura_reparti.VISTE,
-        "griglia": copertura_reparti.griglia(info["voci"], info["persone"]),
+        "viste": [(k, n, copertura_reparti.SPIEGA_VISTE[k]) for k, n in copertura_reparti.VISTE],
+        "griglia": griglia,
+        "matrice": matrice,
+        "mostra": mostra,
+        "mostre": copertura_reparti.MOSTRA,
+        "corso_scelto": next((c for c in corsi_all if str(c.pk) == filtro_corso), None),
+        # L'andamento è di tutta l'azienda: non si mostra a chi vede solo alcune schede.
+        "andamento": copertura_reparti.andamento(vista, filtro_reparto) if visibili is None else None,
         "filtro_reparto": filtro_reparto,
         "filtro_corso": filtro_corso,
         "filtro_stato": filtro_stato,

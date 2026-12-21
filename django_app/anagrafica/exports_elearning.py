@@ -61,6 +61,29 @@ register(ExportSpec(
     permission=_permesso("/anagrafica/formazione/elearning/registro/"),
 ))
 
+def _senza_accesso(request: HttpRequest, scope: str) -> list[dict]:
+    from anagrafica.services.elearning_senza_accesso import calcola
+    from anagrafica.views_elearning_senza_accesso import persone_filtrate
+    dati = calcola()
+    return [{"persona": p["nome"], "reparto": p["reparto"], "motivo": p["motivo"], "corsi": ", ".join(
+        c["corso"].titolo + (f" (entro il {c['entro']:%d/%m/%Y})" if c["entro"] else "") for c in p["corsi"])}
+        for p in (persone_filtrate(request, dati) if scope == "filtered" else dati["persone"])]
+
+
+def _permesso_editor(request: HttpRequest) -> bool:
+    from anagrafica.views import _can_edit_formazione
+    return acl_gate("/anagrafica/formazione/elearning/senza-accesso/")(request) and _can_edit_formazione(request)
+
+
+register(ExportSpec(
+    key="elearning_senza_accesso", title="Corsi per chi non entra nel portale", sheet_title="Mai entrati",
+    columns=[("Persona", "persona"), ("Reparto", "reparto"), ("Accesso", "motivo"), ("Corsi da fare", "corsi")],
+    dataset=_senza_accesso,
+    filters_label=lambda r: " · ".join(x for x in (
+        r.GET.get("reparto") or "", "Solo con corsi da fare" if r.GET.get("solo") == "corsi" else "") if x),
+    permission=_permesso_editor,
+))
+
 register(ExportSpec(
     key="elearning_copertura", title="Copertura formazione e-learning", sheet_title="Copertura",
     columns=[("Dipendente", "dipendente"), ("Reparto", "reparto"), ("Mansione", "mansione"),

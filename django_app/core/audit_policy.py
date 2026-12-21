@@ -59,6 +59,7 @@ TECHNICAL_EXCLUDED_MODELS: frozenset[str] = frozenset({
     "security.securityletturalog",        # è già il registro delle letture dei collettori
     "security.securitymailboxingestionrun",  # è già il registro dei giri della casella
     "anagrafica.attestaticartellariga",   # anteprima di lettura di una cartella: l'esito vero è il completamento (classe A)
+    "anagrafica.coperturamese",   # 21/12/2026: conteggi mensili della copertura riscritti ogni notte, nessun nome
     "assets.periodostatomacchina",        # derivato dalle letture MTConnect
     "contatori.macportaswitch",           # ricalcolato a ogni lettura degli switch
     "contatori.eventosorveglianza",       # è già lo storico della sorveglianza degli asset critici (cadute, prove)

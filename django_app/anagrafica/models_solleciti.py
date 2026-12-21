@@ -1,10 +1,10 @@
-"""Solleciti sui corsi da completare: al capo (dalla Copertura formativa) e del capo al suo team."""
+"""Copertura formativa: solleciti sui corsi da completare (al capo, del capo al team) e andamento mensile."""
 from __future__ import annotations
 
 from django.conf import settings
 from django.db import models
 
-__all__ = ["SollecitoFormazione"]
+__all__ = ["SollecitoFormazione", "CoperturaMese"]
 
 
 class SollecitoFormazione(models.Model):
@@ -36,3 +36,26 @@ class SollecitoFormazione(models.Model):
 
     def __str__(self) -> str:
         return f"{self.get_tipo_display()} #{self.capo_legacy_id} {self.inviato_il:%d-%m-%Y}"
+
+
+class CoperturaMese(models.Model):
+    """Persone in regola su persone tenute, per mese e reparto. Solo conteggi, nessun nome."""
+
+    mese = models.DateField(help_text="Primo giorno del mese.")
+    vista = models.CharField(max_length=12)
+    reparto = models.CharField(max_length=120, blank=True, default="", help_text="Vuoto = tutta l'azienda.")
+    totale = models.PositiveIntegerField(default=0)
+    in_regola = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ["mese", "vista", "reparto"]
+        verbose_name = "Copertura formativa del mese"
+        verbose_name_plural = "Copertura formativa per mese"
+        constraints = [models.UniqueConstraint(fields=["mese", "vista", "reparto"], name="anag_copmese_uniq")]
+
+    @property
+    def pct(self) -> int:
+        return self.in_regola * 100 // self.totale if self.totale else 0
+
+    def __str__(self) -> str:
+        return f"{self.mese:%m/%Y} {self.vista} {self.reparto or 'azienda'}: {self.pct}%"
