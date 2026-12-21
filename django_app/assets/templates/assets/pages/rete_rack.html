@@ -5,7 +5,7 @@
 {% block assets_shell_head %}{% include "assets/partials/rete_rack_stile.html" %}{% endblock %}
 
 {% block assets_shell_title %}Rack e switch{% endblock %}
-{% block assets_shell_subtitle %}<p>Gli armadi di rete, gli switch che contengono e i dispositivi collegati. La porta di un punto rete (es. A0.2.15) dice rack, switch e porta. Dati di inventario, non lettura in tempo reale.</p>{% endblock %}
+{% block assets_shell_subtitle %}<p>Gli armadi di rete, gli apparati che contengono e i dispositivi collegati via cavo. La porta di un punto rete (es. A0.2.15) dice rack, switch e porta. Dati di inventario, non lettura in tempo reale.</p>{% endblock %}
 
 {% block assets_shell_content %}
 <div class="rk-page">
@@ -17,11 +17,12 @@
 
   <div class="rk-kpi" role="group" aria-label="Riepilogo">
     {% if racks %}<a href="#rack-elenco" class="kpi-link" title="Vai all’elenco dei rack qui sotto"><span class="rk-kpi-n">{{ riepilogo.rack }}</span><span class="rk-kpi-l">Rack</span></a>
-    <a href="#rack-elenco" class="kpi-link" title="Vai all’elenco dei rack qui sotto: switch per rack"><span class="rk-kpi-n">{{ riepilogo.switch }}</span><span class="rk-kpi-l">Switch nei rack</span></a>
+    <a href="#rack-elenco" class="kpi-link" title="Vai all’elenco dei rack qui sotto: apparati per rack"><span class="rk-kpi-n">{{ riepilogo.switch }}</span><span class="rk-kpi-l">Apparati nei rack</span></a>
     <a href="#rack-elenco" class="kpi-link" title="Vai all’elenco dei rack qui sotto: dispositivi per rack"><span class="rk-kpi-n">{{ riepilogo.dispositivi }}</span><span class="rk-kpi-l">Dispositivi collegati</span></a>
     {% else %}<div><span class="rk-kpi-n">{{ riepilogo.rack }}</span><span class="rk-kpi-l">Rack</span></div>
-    <div><span class="rk-kpi-n">{{ riepilogo.switch }}</span><span class="rk-kpi-l">Switch nei rack</span></div>
+    <div><span class="rk-kpi-n">{{ riepilogo.switch }}</span><span class="rk-kpi-l">Apparati nei rack</span></div>
     <div><span class="rk-kpi-n">{{ riepilogo.dispositivi }}</span><span class="rk-kpi-l">Dispositivi collegati</span></div>{% endif %}
+    <a href="#da-sistemare" class="{% if riepilogo.da_sistemare %}rk-kpi-warn{% else %}rk-kpi-ok{% endif %}"><span class="rk-kpi-n">{{ riepilogo.da_sistemare }}</span><span class="rk-kpi-l">Su uno switch sbagliato</span></a>
     <a href="#porte-senza-switch" class="{% if riepilogo.porte_libere %}rk-kpi-warn{% else %}rk-kpi-ok{% endif %}"><span class="rk-kpi-n">{{ riepilogo.porte_libere }}</span><span class="rk-kpi-l">Punti rete senza switch</span></a>
     <a href="#senza-rack" class="{% if riepilogo.senza_rack %}rk-kpi-warn{% else %}rk-kpi-ok{% endif %}"><span class="rk-kpi-n">{{ riepilogo.senza_rack }}</span><span class="rk-kpi-l">Apparati senza rack</span></a>
   </div>
@@ -50,14 +51,14 @@
       <ul class="rk-sw">
         {% for s in r.switch %}
         <li>
-          <span class="rk-sw-pos" title="Porte servite">{{ s.titolo|default:"—" }}</span>
-          <span class="rk-sw-nome"><a href="{% url 'assets:asset_view' s.asset.id %}#asset-switch-mappa">{{ s.asset.asset_tag }}</a><small>{{ s.asset.name }}</small></span>
-          <span class="rk-sw-porte">{{ s.porte }} collegat{{ s.porte|pluralize:"o,i" }}</span>
+          <span class="rk-sw-pos"{% if s.titolo %} title="Porte servite">{{ s.titolo }}{% else %}>—{% endif %}</span>
+          <span class="rk-sw-nome"><a href="{% url 'assets:asset_view' s.asset.id %}#asset-switch-mappa">{{ s.asset.asset_tag }}</a><small>{{ s.tipo_label }} · {{ s.asset.name }}{% if s.ip %} · {{ s.ip|join:", " }}{% endif %}</small>{% if s.dismesso %}<span class="rk-chip rk-chip-warn">dismesso</span>{% endif %}</span>
+          <span class="rk-sw-porte">{% if s.titolo or s.porte %}{{ s.porte }} collegat{{ s.porte|pluralize:"o,i" }}{% endif %}</span>
         </li>
         {% endfor %}
       </ul>
       {% else %}
-      <p class="rk-empty">Nessuno switch in questo rack. Per metterne uno: scheda dello switch, tab «Tecnica e rete», campo «Rack».</p>
+      <p class="rk-empty">Rack vuoto. Aprilo e usa «+ Aggiungi apparato».</p>
       {% endif %}
       {% if r.porte_libere %}
       <p class="rk-alert">Senza switch censito: {% for p in r.porte_libere %}<strong class="rk-mono">{{ p.prefisso }}</strong> ({{ p.porte }}){% if not forloop.last %}, {% endif %}{% endfor %}</p>
@@ -70,10 +71,20 @@
   <p class="rk-empty">Nessun rack censito.{% if puo_modificare %} Crea il primo qui sopra.{% endif %}</p>
   {% endif %}
 
+  <section class="rk-card" id="da-sistemare">
+    <h2 class="rk-title">Dispositivi su uno switch sbagliato · {{ riepilogo.da_sistemare }}</h2>
+    {% if da_sistemare %}
+    <p class="rk-note">Lo switch scritto sul dispositivo è dismesso o non è un asset censito. Scegli quello giusto e spostali insieme: le porte non cambiano.</p>
+    {% include "assets/partials/rete_rack_da_sistemare.html" %}
+    {% else %}
+    <p class="rk-ok">Ogni dispositivo indica uno switch censito e in uso.</p>
+    {% endif %}
+  </section>
+
   <section class="rk-card" id="porte-senza-switch">
     <h2 class="rk-title">Punti rete senza switch · {{ riepilogo.porte_libere }}</h2>
     {% if porte_libere %}
-    <p class="rk-note">Porte nel formato dell'inventario (es. A0.3.12) che nessuno switch censito serve. Di solito manca uno switch dello stack: censiscilo e indica rack e membro dalla sua scheda.</p>
+    <p class="rk-note">Porte nel formato dell'inventario (es. A0.3.12) che nessuno switch censito serve. Di solito manca uno switch dello stack: apri il rack e aggiungilo con il suo membro.</p>
     <div class="rk-meta rk-gap">{% for p in porte_libere %}{% if p.rack %}<a class="rk-chip rk-mono" href="{% url 'assets:rete_rack_detail' p.rack.id %}" title="Rack {{ p.rack.codice }}">{{ p.prefisso }} · {{ p.porte }} punt{{ p.porte|pluralize:"o,i" }} rete</a>{% else %}<span class="rk-chip rk-mono" title="Nessun rack con prefisso porte {{ p.prefisso }}">{{ p.prefisso }} · {{ p.porte }} punt{{ p.porte|pluralize:"o,i" }} rete</span>{% endif %}{% endfor %}</div>
     {% else %}
     <p class="rk-ok">Tutte le porte nel formato dell'inventario arrivano a uno switch censito.</p>
@@ -84,13 +95,16 @@
     <h2 class="rk-title">Apparati di rete senza rack · {{ senza_rack|length }}</h2>
     {% if senza_rack %}
     <div class="rk-table-wrap"><table class="rk-table">
-      <thead><tr><th>Asset</th><th>Modello</th><th>Porte servite</th><th>Dispositivi</th><th></th></tr></thead>
+      <thead><tr><th>Asset</th><th>Tipo</th><th>Modello</th><th>Porte servite</th><th>Dispositivi</th>{% if puo_modificare and racks %}<th>Metti nel rack</th>{% endif %}</tr></thead>
       <tbody>{% for s in senza_rack %}<tr>
         <td><a href="{% url 'assets:asset_view' s.asset.id %}">{{ s.asset.asset_tag }}</a> {{ s.asset.name }}</td>
+        <td>{{ s.tipo_label }}</td>
         <td>{{ s.asset.model|default:"—" }}</td>
         <td class="rk-mono">{{ s.titolo|default:"—" }}</td>
         <td>{{ s.porte }}</td>
-        <td><a href="{% url 'assets:asset_view' s.asset.id %}#asset-switch-mappa">Colloca →</a></td>
+        {% if puo_modificare and racks %}<td><form method="post" action="{% url 'assets:rete_rack' %}" class="rk-actions rk-sposta">{% csrf_token %}<input type="hidden" name="asset" value="{{ s.asset.id }}">
+          <select name="rack" required aria-label="Rack per {{ s.asset.asset_tag }}"><option value="">— rack —</option>{% for r in racks %}<option value="{{ r.rack.id }}">{{ r.rack.codice }} — {{ r.rack.nome }}</option>{% endfor %}</select>
+          <button class="btn btn-secondary" name="azione" value="apparato_salva">Colloca</button></form></td>{% endif %}
       </tr>{% endfor %}</tbody>
     </table></div>
     {% else %}

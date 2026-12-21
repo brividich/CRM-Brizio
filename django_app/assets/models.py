@@ -138,6 +138,33 @@ class Asset(models.Model):
         db_index=True,
         verbose_name="Prefisso porte switch",
     )
+    # Cos'e' l'apparato nel rack: solo uno switch serve le porte del rack (prefisso e membro).
+    # Vuoto = dedotto da matricola e nome (services/rete_switch.tipo_apparato).
+    RETE_SWITCH = "SWITCH"
+    RETE_FIREWALL = "FIREWALL"
+    RETE_STORAGE = "STORAGE"
+    RETE_SERVER = "SERVER"
+    RETE_ALTRO = "ALTRO"
+    RETE_TIPO_CHOICES = [
+        (RETE_SWITCH, "Switch"),
+        (RETE_FIREWALL, "Firewall / router"),
+        (RETE_STORAGE, "SAN / NAS"),
+        (RETE_SERVER, "Server"),
+        (RETE_ALTRO, "Altro (UPS, videoregistratore…)"),
+    ]
+    rete_tipo = models.CharField(
+        max_length=10,
+        blank=True,
+        default="",
+        choices=RETE_TIPO_CHOICES,
+        verbose_name="Tipo di apparato di rete",
+    )
+    rete_porte = models.PositiveSmallIntegerField(
+        null=True,
+        blank=True,
+        verbose_name="Numero di porte di rete",
+        help_text="Porte di un'unità. Vuoto = letto dal modello (es. 2530-48G = 48).",
+    )
     # Solo per gli switch: rack (armadio) in cui sta e numero del membro dello stack
     # ("2" per le porte A0.2.x). Membro vuoto = lo switch serve tutte le porte del prefisso.
     rack = models.ForeignKey(
@@ -822,6 +849,11 @@ class AssetEndpoint(models.Model):
     # MAC dichiarato, normalizzato aa:bb:cc:dd:ee:ff (services/mac.py): si confronta
     # con quello letto via SNMP senza mai essere sovrascritto dal monitoraggio.
     mac = models.CharField(max_length=17, blank=True, default="", db_index=True)
+    # Un PC puo' avere un IP via cavo e uno via Wi-Fi: il Wi-Fi non occupa porte di switch.
+    MEZZO_CAVO = "CAVO"
+    MEZZO_WIFI = "WIFI"
+    MEZZO_CHOICES = [(MEZZO_CAVO, "Cavo (LAN)"), (MEZZO_WIFI, "Wi-Fi")]
+    mezzo = models.CharField(max_length=5, choices=MEZZO_CHOICES, default=MEZZO_CAVO, verbose_name="Collegamento")
 
     class Meta:
         constraints = [

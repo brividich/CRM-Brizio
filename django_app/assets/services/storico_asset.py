@@ -43,6 +43,8 @@ CAMPI_ASSET = {
     "switch_prefisso_porte": "Prefisso porte switch",
     "rack__codice": "Rack",
     "switch_membro": "Membro dello stack",
+    "rete_tipo": "Tipo di apparato di rete",
+    "rete_porte": "Numero di porte di rete",
     "it_details__os": "Sistema operativo",
     "it_details__ram": "RAM",
     "it_details__disco": "Disco",
@@ -56,6 +58,7 @@ CAMPI_ENDPOINT = {
     "switch_port": "Porta switch",
     "punto": "Porta patch panel",
     "mac": "MAC",
+    "mezzo": "Collegamento (cavo o Wi-Fi)",
 }
 CAMPO_ENDPOINT_PRESENZA = "endpoint"
 ETICHETTE = {
@@ -67,7 +70,7 @@ ETICHETTE = {
 GRUPPI = {
     "stato": ["status"],
     "assegnazione": ["reparto", "assigned_legacy_user_id", "assignment_to", "assignment_reparto", "assignment_location"],
-    "rete": [CAMPO_ENDPOINT_PRESENZA, "rete.posizione", "switch_prefisso_porte", "rack__codice", "switch_membro"] + [f"endpoint.{k}" for k in CAMPI_ENDPOINT],
+    "rete": [CAMPO_ENDPOINT_PRESENZA, "rete.posizione", "switch_prefisso_porte", "rack__codice", "switch_membro", "rete_tipo", "rete_porte"] + [f"endpoint.{k}" for k in CAMPI_ENDPOINT],
 }
 
 

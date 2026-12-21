@@ -1,0 +1,12 @@
+{# Tipo, porte, membro e prefisso di un apparato. Contesto: tipi_apparato, m (mappa_switch o vuoto), scelto (tipo già scelto), prefisso_rack. #}
+<label>Tipo
+  <select name="tipo" required data-rk-tipo>
+    {% if not scelto %}<option value="">— scegli —</option>{% endif %}
+    {% for valore, etichetta in tipi_apparato %}<option value="{{ valore }}"{% if scelto == valore %} selected{% endif %}>{{ etichetta }}</option>{% endfor %}
+  </select></label>
+<label>Numero di porte
+  <input type="number" name="porte" min="1" max="128" value="{{ m.porte|default_if_none:"" }}" placeholder="{% if m.porte_unita %}{{ m.porte_unita }} (dedotto){% else %}Es. 24{% endif %}"></label>
+<label class="rk-solo-switch">Membro dello stack
+  <input type="text" name="membro" value="{{ m.membro }}" maxlength="3" pattern="[0-9]{1,3}" inputmode="numeric" placeholder="Vuoto se è da solo"></label>
+<label class="rk-solo-switch">Prefisso porte proprio
+  <input type="text" name="prefisso" value="{{ m.prefisso }}" maxlength="20" pattern="[A-Za-z0-9]{1,20}" placeholder="{% if prefisso_rack %}Vuoto = {{ prefisso_rack }} del rack{% else %}Es. A0{% endif %}"></label>

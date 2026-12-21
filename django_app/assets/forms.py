@@ -549,7 +549,7 @@ class AssetForm(AssetAssignmentChooserMixin, AssetCategoryFieldMixin, forms.Mode
         return instance
 
     def _save_network_endpoint(self, instance: Asset) -> None:
-        endpoint = instance.endpoints.order_by("id").first()
+        endpoint = instance.endpoints.order_by("mezzo", "id").first()
         values = {
             "ip": (self.cleaned_data.get("network_ip") or "").strip() or None,
             "switch_name": (self.cleaned_data.get("network_switch_name") or "").strip(),
@@ -614,7 +614,7 @@ class AssetForm(AssetAssignmentChooserMixin, AssetCategoryFieldMixin, forms.Mode
                 or self.instance.asset_category_id in self.it_network_category_ids
             )
         )
-        endpoint = self.instance.endpoints.order_by("id").first() if self.instance.pk else None
+        endpoint = self.instance.endpoints.order_by("mezzo", "id").first() if self.instance.pk else None
         if endpoint:
             self.initial.setdefault("network_ip", endpoint.ip or "")
             self.initial.setdefault("network_switch_name", endpoint.switch_name or "")

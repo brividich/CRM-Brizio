@@ -610,7 +610,7 @@ body.theme-dark .ag-perm.si{color:#86efac;background:rgba(22,163,74,.18)}body.th
 
     <section class="ag-sec" id="rete-rack">
       <h2>Rack e switch</h2>
-      <p>La pagina <a href="{% url 'assets:rete_rack' %}">Rack e switch</a> (menu, area <strong>IT e rete</strong>) divide la rete per <strong>armadio</strong>: per ogni rack gli switch che contiene, quali porte serve ciascuno (es. <code>A0.1</code>, <code>A0.2</code>, <code>A0.3</code> per i tre membri dello stack del CED) e quanti dispositivi ci sono collegati. Un clic sul rack apre la sua pagina con il <strong>frontale di ogni switch</strong> (porte colorate per VLAN, link al dispositivo) e l'elenco dei punti rete del rack per cui <strong>manca lo switch</strong>.</p>
+      <p>La pagina <a href="{% url 'assets:rete_rack' %}">Rack e switch</a> (menu, area <strong>IT e rete</strong>) divide la rete per <strong>armadio</strong>: per ogni rack gli apparati che contiene (switch, firewall, SAN/NAS, server…), quali porte serve ciascuno (es. <code>A0.1</code>, <code>A0.2</code>, <code>A0.3</code> per i tre membri dello stack del CED) e quanti dispositivi ci sono collegati. Un clic sul rack apre la sua pagina con il <strong>frontale di ogni switch</strong> (porte colorate per VLAN, link al dispositivo) e l'elenco dei punti rete del rack per cui <strong>manca lo switch</strong>.</p>
       <h3>Creare un rack</h3>
       <ul>
         <li><span class="ag-btn">+ Nuovo rack</span>: <strong>Codice</strong> (es. R0) e <strong>Nome</strong> obbligatori; <strong>Ubicazione</strong> e <strong>Note</strong> facoltative.</li>
@@ -618,16 +618,29 @@ body.theme-dark .ag-perm.si{color:#86efac;background:rgba(22,163,74,.18)}body.th
         <li><strong>Prefisso patch panel</strong>: es. <code>Q0</code> per <code>Q0.89</code>. Riconosce il rack di un punto rete anche quando lo switch non è noto.</li>
         <li>Un prefisso può stare su un solo rack. Serve il permesso di modificare gli asset.</li>
       </ul>
-      <h3>Mettere gli switch nel rack</h3>
-      <p>Dalla scheda di ogni switch, tab <strong>Tecnica e rete</strong>: scegli il <strong>Rack</strong>, scrivi il <strong>Membro dello stack</strong> (1, 2, 3…; vuoto se nel rack c'è un solo switch) e premi <span class="ag-btn">Salva collocazione</span>. Il cambio finisce nella cronologia dell'asset.</p>
+      <h3>Mettere gli apparati nel rack</h3>
+      <p>Apri il rack e premi <span class="ag-btn">+ Aggiungi apparato</span>:</p>
+      <ul>
+        <li><strong>Già censito</strong>: scegli la matricola, il tipo e, se serve, il numero di porte.</li>
+        <li><strong>Nuovo, non ancora censito</strong>: nome, tipo, marca, numero di serie e IP. Il portale crea l'asset e lo mette nel rack. Serve il permesso di creare asset.</li>
+        <li><strong>Tipo</strong>: solo uno <strong>Switch</strong> prende le porte del rack. Firewall, SAN/NAS, server e altri apparati stanno nel rack senza prenderle.</li>
+        <li><strong>Numero di porte</strong>: vuoto = letto dal modello (2530-48G = 48, 250-10P = 10); per un firewall 8. Scrivilo se è diverso.</li>
+        <li><strong>Membro dello stack</strong>: 1, 2, 3… solo per gli stack; vuoto se lo switch è da solo.</li>
+        <li><strong>Prefisso porte proprio</strong>: per un secondo switch nello stesso rack con porte dalla sigla diversa (es. <code>C3</code> per <code>C3.5</code>).</li>
+      </ul>
+      <p>Per correggere: <span class="ag-btn">Modifica</span> sotto l'apparato, oppure la sua scheda, tab <strong>Tecnica e rete</strong>. <span class="ag-btn">Togli dal rack</span> lo lascia censito. Ogni cambio finisce nella cronologia dell'asset.</p>
+      <h3>Switch sostituito o scritto a mano</h3>
+      <p>Il riquadro <strong>Dispositivi su uno switch sbagliato</strong> raccoglie chi indica uno switch dismesso o un nome che non è un asset (es. «SWITCH CED»). Scegli lo switch giusto e premi <span class="ag-btn">Sposta i selezionati</span>: le porte non cambiano.</p>
+      <h3>PC e notebook con cavo e Wi-Fi</h3>
+      <p>Scheda del PC, tab <strong>Tecnica e rete</strong>, <span class="ag-btn">Modifica rete</span>: una riga per ogni interfaccia, con <strong>Collegamento</strong> «Cavo (LAN)» o «Wi-Fi», il suo IP e il suo MAC. Il Wi-Fi non occupa porte dello switch.</p>
       <h3>Riepilogo e cose da sistemare</h3>
       <ul>
-        <li>In cima cinque numeri: rack, switch nei rack, dispositivi collegati, <strong>Punti rete senza switch</strong> e <strong>Apparati senza rack</strong>. Gli ultimi due diventano gialli quando non sono a zero; un clic porta all'elenco.</li>
+        <li>In cima sei numeri: rack, apparati nei rack, dispositivi collegati, <strong>Su uno switch sbagliato</strong>, <strong>Punti rete senza switch</strong> e <strong>Apparati senza rack</strong>. Gli ultimi tre diventano gialli quando non sono a zero; un clic porta all'elenco.</li>
         <li><strong>Punti rete senza switch</strong>: gruppi di porte (es. <code>A0.3 · 11 punti rete</code>) senza switch indicato e che nessuno switch censito serve: di solito manca lo switch di quel membro dello stack. Lo stesso avviso compare in giallo sulla scheda del rack.</li>
-        <li><strong>Apparati di rete senza rack</strong>: switch e firewall censiti non ancora messi in un rack; <span class="ag-btn">Colloca →</span> apre la scheda dello switch dove scegliere rack e membro.</li>
+        <li><strong>Apparati di rete senza rack</strong>: apparati censiti non ancora messi in un rack: scegli il rack accanto e premi <span class="ag-btn">Colloca</span>.</li>
         <li>Nella pagina del rack, la tabella <strong>Nel rack ma senza switch riconosciuto</strong> ha la colonna <strong>Cosa manca</strong>: switch indicato non censito, membro dello stack mancante, solo porta del patch panel o porta fuori formato.</li>
       </ul>
-      <p>Eliminare un rack (pagina del rack › Modifica rack › <span class="ag-btn">Elimina rack</span>) non tocca gli switch: restano censiti, senza rack.</p>
+      <p>Eliminare un rack (pagina del rack › Modifica rack › <span class="ag-btn">Elimina rack</span>) non tocca gli apparati: restano censiti, senza rack.</p>
     </section>
 
     <section class="ag-sec" id="rete-indirizzi">

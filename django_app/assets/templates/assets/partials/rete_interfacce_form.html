@@ -14,13 +14,14 @@
         {% if form.non_field_errors %}<div class="af-rete-errore">{{ form.non_field_errors }}</div>{% endif %}
         <div class="af-rete-campi">
           {% for field in form.visible_fields %}{% if field.name != "DELETE" %}
-          <label class="af-rete-campo{% if field.errors %} has-error{% endif %}"><span>{{ field.label }}</span>{{ field }}{% for e in field.errors %}<small class="af-rete-errore">{{ e }}</small>{% endfor %}</label>
+          <label class="af-rete-campo{% if field.name == "switch_name" or field.name == "switch_port" or field.name == "punto" %} af-solo-cavo{% endif %}{% if field.errors %} has-error{% endif %}"><span>{{ field.label }}</span>{{ field }}{% for e in field.errors %}<small class="af-rete-errore">{{ e }}</small>{% endfor %}</label>
           {% endif %}{% endfor %}
         </div>
         {% if form.instance.pk %}<label class="af-rete-elimina">{{ form.DELETE }} Elimina questa interfaccia</label>{% endif %}
       </fieldset>
     {% endfor %}
     <datalist id="asset-rete-switch-list">{% for sw in switch_disponibili %}<option value="{{ sw.valore }}">{{ sw.etichetta }}</option>{% endfor %}</datalist>
+    <p class="af-note">Notebook o PC con cavo e Wi-Fi: una riga per ciascuno, con il suo IP e MAC. Il Wi-Fi non occupa porte dello switch.</p>
     <p class="af-note">Switch: scegli la matricola di uno switch censito per vederlo nella sua mappa porte. Le modifiche finiscono in «Cosa è cambiato nella rete».</p>
     <div class="af-rete-azioni">
       <button type="submit" class="af-btn af-btn-primary af-btn-sm">Salva rete</button>

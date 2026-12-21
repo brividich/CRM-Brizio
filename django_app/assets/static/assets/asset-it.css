@@ -129,13 +129,16 @@ body.theme-dark .af-net-path li::before { background: #93c5fd; }
 .af-rete-campi { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px 12px; }
 .af-rete-campo { display: flex; flex-direction: column; gap: 3px; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; font-weight: 700; color: #64748b; }
 .af-rete-campo input { text-transform: none; letter-spacing: 0; font-weight: 400; font-size: 14px; padding: 6px 8px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; color: #0f172a; }
+.af-rete-campo select { font-size: 14px; padding: 6px 8px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; color: #0f172a; }
+.af-rete-riga:has(select[name$="-mezzo"] option[value="WIFI"]:checked) .af-solo-cavo { display: none; }
+.af-swmap-collega:has(select[name="tipo"] option:checked:not([value="SWITCH"])) .af-solo-switch { display: none; }
 .af-rete-campo.has-error input { border-color: #dc2626; }
 .af-rete-errore { color: #b91c1c; font-size: 12px; text-transform: none; letter-spacing: 0; font-weight: 600; }
 .af-rete-elimina { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 13px; color: #b91c1c; }
 .af-rete-azioni { display: flex; gap: 8px; flex-wrap: wrap; }
 body.theme-dark .af-rete-riga { border-color: var(--border); }
 body.theme-dark .af-rete-campo { color: var(--text-light); }
-body.theme-dark .af-rete-campo input { background: var(--surface, #0f172a); border-color: var(--border); color: var(--text); }
+body.theme-dark .af-rete-campo input, body.theme-dark .af-rete-campo select { background: var(--surface, #0f172a); border-color: var(--border); color: var(--text); }
 body.theme-dark .af-rete-errore, body.theme-dark .af-rete-elimina { color: #fca5a5; }
 
 /* Mappa porte dello switch: frontale con porte dispari sopra e pari sotto. */
