@@ -702,20 +702,6 @@ def impacting_cves(limit=50):
     return list(rows[:limit])
 
 
-def most_exposed_hosts(limit=20):
-    return list(
-        SecurityCveImpact.objects.filter(outcome=SecurityCveImpact.IMPACTS)
-        .values("host").order_by()
-        .annotate(cves=Count("cve", distinct=True), kev=Count("cve", filter=Q(cve__kev=True), distinct=True))
-        .order_by("-kev", "-cves", "host")[:limit]
-    )
-
-
-def exposed_hosts_count():
-    """Quanti host hanno almeno una CVE che impatta (il totale dietro «Asset più esposti»)."""
-    return SecurityCveImpact.objects.filter(outcome=SecurityCveImpact.IMPACTS).values("host").order_by().distinct().count()
-
-
 def unmapped_software(limit=50):
     mapped = set(SoftwareCpeMapping.objects.filter(Q(confirmed=True) | Q(not_applicable=True)).values_list("vendor", "product"))
     rows = (

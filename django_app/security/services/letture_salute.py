@@ -1,4 +1,4 @@
-"""Salute delle letture, oltre a «riuscita / non riuscita» (Impostazioni › Letture automatiche).
+"""Salute delle letture, oltre a «riuscita / non riuscita» (Impostazioni › Fonti dei dati).
 
 Tre controlli, nati da problemi veri (dicembre 2026):
 
@@ -309,7 +309,7 @@ def controlla(codice: str, log) -> str:
     if bassi and codice not in stato:
         dettagli = "; ".join(f"{b['valore']} {b['etichetta']} invece dei soliti {b['solito']}" for b in bassi)
         _telegram(f"SOC · ⚠️ lettura «{nome}» riuscita ma con molti meno dati del solito: {dettagli}.\n"
-                  "Dettagli: Security Center › Impostazioni › Letture automatiche.")
+                  "Dettagli: Security Center › Impostazioni › Fonti dei dati.")
         stato[codice] = log.pk
         mandato = "poco"
     elif not bassi and codice in stato:

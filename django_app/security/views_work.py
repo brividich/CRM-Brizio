@@ -1505,22 +1505,19 @@ def _patch_ferme_csv(request, ferme):
     return risposta
 
 
-# --- Letture automatiche: stato, storico, «Esegui ora» --------------------------------------
+# --- Fonti dei dati: stato, storico, «Esegui ora» --------------------------------------
 
 def letture_page(request):
-    """Impostazioni › Letture automatiche: una scheda per lettura con ultimo giro, cosa ha letto e storico."""
+    """Vecchio indirizzo delle Fonti dei dati: ora stanno in «Fonti dei dati» (l'àncora #lettura-… la tiene il browser)."""
     if not can_view_security_center(request.user):
         return _denied(request)
-    from .services import letture
+    from .views import rinvia
 
-    contesto = {**letture.stato_pagina(), "can_edit": can_configure_soc(request)}
-    if request.GET.get("parziale") == "1":
-        return render(request, "security/partials/letture_contenuto.html", contesto)
-    return render(request, "security/letture.html", contesto)
+    return rinvia(request, "salute_dati")
 
 
 def battito_page(request):
-    """Vecchio indirizzo del Battito: ora è una scheda di «Salute dei dati» (le ancore #bt-… le tiene il browser)."""
+    """Vecchio indirizzo del Battito: ora è una scheda di «Fonti dei dati» (le ancore #bt-… le tiene il browser)."""
     if not can_view_security_center(request.user):
         return _denied(request)
     from .views import rinvia
@@ -1530,13 +1527,19 @@ def battito_page(request):
 
 @require_POST
 def lettura_esegui(request, codice):
-    """«Esegui ora»: mette in coda un giro della lettura (solo chi configura il SOC)."""
+    """«Esegui ora», oppure «Salva» sugli interruttori della fonte (solo chi configura il SOC)."""
     if not can_configure_soc(request):
         return _denied(request)
     from .services import letture
 
     if codice not in letture.PER_CODICE:
         raise Http404
+    if request.POST.get("azione") == "interruttori":
+        from .services import fonti
+
+        n = fonti.salva_interruttori(codice, request.POST.getlist("accesi"), request.user)
+        messages.success(request, f"«{letture.PER_CODICE[codice].nome}»: " + ("salvato." if n else "nessuna modifica."))
+        return redirect(reverse("security:salute_dati") + f"#lettura-{codice}")
     ok, testo = letture.accoda(codice, request.user)
     (messages.success if ok else messages.error)(request, testo)
     # «Rileggi» dalla riverifica di un alert: si torna alla scheda dell'alert.
@@ -1545,4 +1548,4 @@ def lettura_esegui(request, codice):
 
     if torna and url_has_allowed_host_and_scheme(torna, allowed_hosts={request.get_host()}, require_https=request.is_secure()):
         return redirect(torna)
-    return redirect(reverse("security:letture") + f"#lettura-{codice}")
+    return redirect(reverse("security:salute_dati") + f"#lettura-{codice}")

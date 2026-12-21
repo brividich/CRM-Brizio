@@ -1,6 +1,6 @@
 """Account di Active Directory via LDAP (sola lettura), abbinati all'anagrafica.
 
-Lettura ``registro_ad`` (ogni 6 ore, «Esegui ora» in Impostazioni › Letture automatiche).
+Lettura ``registro_ad`` (ogni 6 ore, «Esegui ora» in Impostazioni › Fonti dei dati).
 Usa la connessione LDAP del portale (``LDAP_SERVER``, account di servizio): nessuna
 credenziale nuova. Per ogni account salva solo una fotografia (stato attuale): chi è,
 se è abilitato, ultimo accesso, età della password, gruppi di amministratori di cui fa

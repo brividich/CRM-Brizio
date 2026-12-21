@@ -60,7 +60,7 @@ Azione propria `registro_accessi` («Consultare il registro accessi») del modul
 
 ## Servizi, numeri e report
 
-- `registro_log/letture.py`: «Le letture funzionano?» (Fonti, `#letture`) e righe di Salute dei dati. Calo (righe orarie da
+- `registro_log/letture.py`: «Le letture funzionano?» (Fonti, `#letture`) e righe di Fonti dei dati. Calo (righe orarie da
   `righe_oggi` salvate dal ciclo in SiteConfig `registro_log.letture.orarie`, 8 giorni; ultime 2 ore < 20% della settimana
   prima con base ≥ 100), ritardo (> 15 min dall'ultima lettura Windows/WEF), arretrato (3 letture con «ancora righe da
   leggere»), copertura del registro Security (`sorgenti.windows.misura_registro`, dal raccoglitore ogni 6 ore, SiteConfig

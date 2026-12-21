@@ -30,7 +30,7 @@
   {% if gruppo %}<p class="sec-small" style="margin:8px 0 0">Solo i membri diretti del gruppo <a href="{% url 'security:persona_gruppo' gruppo.pk %}"><strong>{{ gruppo.nome }}</strong></a> · <a href="?f={{ codice }}{% if q %}&amp;q={{ q|urlencode }}{% endif %}">togli il filtro</a></p>{% endif %}
   <p class="sec-muted sec-small" style="margin:8px 0 0">
     {{ rows|length }} account su {{ totale }}{% if filtri_attivi or codice != "tutti" %} (filtrati){% endif %}, esclusi i {{ spariti }} non più in Microsoft 365. In cima i problemi gravi.
-    {% if lettura %}Letti il {{ lettura.finita_il|date:"d/m/Y H:i" }}{% if lettura.stato != "ok" %} · <a href="{% url 'security:letture' %}">ultima lettura con avvisi</a>{% endif %}.{% else %}<strong>Nessuna lettura ancora fatta</strong>: parte ogni mattina alle 06:35 o con «Aggiorna ora».{% endif %}
+    {% if lettura %}Letti il {{ lettura.finita_il|date:"d/m/Y H:i" }}{% if lettura.stato != "ok" %} · <a href="{% url 'security:salute_dati' %}">ultima lettura con avvisi</a>{% endif %}.{% else %}<strong>Nessuna lettura ancora fatta</strong>: parte ogni mattina alle 06:35 o con «Aggiorna ora».{% endif %}
   </p>
   {% if can_manage %}
   <form method="post" action="{% url 'security:persone_aggiorna' %}" style="margin-top:8px">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="sec-button" type="submit">Aggiorna ora da Microsoft 365</button></form>
@@ -93,7 +93,7 @@
           <td>{% if r.uscita %}<a class="sec-badge {% if r.uscita.aperte %}warning{% else %}success{% endif %}" href="{% url 'security:persona_utente' u.pk %}#uscita">Uscita {{ r.uscita.fatte }}/{{ r.uscita.totale }}</a> {% endif %}{% for tono, testo in r.problemi|slice:":2" %}<span class="sec-badge {% if tono == 'critical' %}high{% elif tono == 'warning' %}warning{% else %}info{% endif %}">{{ testo|truncatechars:48 }}</span> {% empty %}{% if not r.accettati %}<span class="sec-badge success">In regola</span>{% endif %}{% endfor %}{% if r.problemi|length > 2 %}<small class="sec-muted"> +{{ r.problemi|length|add:"-2" }}</small>{% endif %}{% if r.accettati %} <a class="sec-badge info" href="{% url 'security:persona_utente' u.pk %}#pu-controlli" title="{% for c, regola in r.accettati.items %}{{ regola.reason }} (fino al {{ regola.expires_at|date:'d/m/Y' }}){% if not forloop.last %}; {% endif %}{% endfor %}">rischio accettato{% if r.accettati|length > 1 %} ×{{ r.accettati|length }}{% endif %}</a>{% endif %}</td>
         </tr>
       {% endwith %}{% empty %}
-        <tr><td colspan="7" class="sec-empty">{% if totale %}Nessun account corrisponde ai filtri.{% else %}Nessun account: la lettura da Microsoft 365 non è ancora stata fatta o non ha i permessi (Impostazioni › Letture automatiche).{% endif %}</td></tr>
+        <tr><td colspan="7" class="sec-empty">{% if totale %}Nessun account corrisponde ai filtri.{% else %}Nessun account: la lettura da Microsoft 365 non è ancora stata fatta o non ha i permessi (Impostazioni › Fonti dei dati).{% endif %}</td></tr>
       {% endfor %}
       </tbody>
     </table>

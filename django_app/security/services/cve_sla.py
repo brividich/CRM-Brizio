@@ -226,8 +226,8 @@ def andamento(giorni=90, oggi=None):
     esposizioni aperte sono sempre quelle di oggi: per «prima» contano solo le correzioni del periodo.
     """
     oggi = oggi or timezone.localdate()
-    adesso = riepilogo(oggi - timedelta(days=giorni), oggi)
-    prima = riepilogo(oggi - timedelta(days=2 * giorni), oggi - timedelta(days=giorni + 1))
+    adesso = riepilogo(oggi - timedelta(days=giorni - 1), oggi)
+    prima = riepilogo(oggi - timedelta(days=2 * giorni - 1), oggi - timedelta(days=giorni))
 
     def diff(chiave):
         a, b = adesso.get(chiave), prima.get(chiave)

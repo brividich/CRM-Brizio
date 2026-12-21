@@ -34,7 +34,7 @@ class ConfigNavTests(TestCase):
         self.assertIn("<span>Impostazioni</span>", menu)
         self.assertIn('aria-current="page">Avvisi e automatismi</a>', sub)
         self.assertEqual(sub.count("<a "), 6)
-        for scheda in ("Salute dei dati", "Avvisi e automatismi", "Soppressioni e silenzi", "Raccolta del registro", "Configurazione", "Guida"):
+        for scheda in ("Fonti dei dati", "Avvisi e automatismi", "Soppressioni e silenzi", "Raccolta del registro", "Configurazione", "Guida"):
             self.assertIn(f">{scheda}</a>", sub)
         for vecchia in (">Battito del SOC</a>", ">Carica report</a>", ">Letture automatiche</a>", ">Panoramica</a>", ">Caselle mail</a>"):
             self.assertNotIn(vecchia, sub)

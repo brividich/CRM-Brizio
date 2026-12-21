@@ -1,4 +1,4 @@
-"""Impostazioni › «Salute dei dati»: una tabella per fonte, da dove arrivano i dati del SOC e se arrivano.
+"""Impostazioni › «Fonti dei dati»: una riga per fonte (la pagina le raggruppa per sistema: ``fonti.py``), da dove arrivano i dati del SOC e se arrivano.
 
 Unisce in una riga per fonte quello che prima stava su quattro pagine, senza ricalcolare niente:
 
@@ -29,9 +29,9 @@ GIORNI_CARICA = 7
 FILTRI = (("", "Tutte"), ("da_guardare", "Da sistemare o guardare"), (SPENTA, "Spente"))
 
 
-def _riga(tipo, nome, esito, frase, *, ultimo=None, prossimo=None, url="", gruppo=""):
+def _riga(tipo, nome, esito, frase, *, ultimo=None, prossimo=None, url="", gruppo="", codice=""):
     return {"tipo": tipo, "nome": nome, "esito": esito, "esito_label": ESITI[esito], "badge": BADGE[esito], "frase": frase,
-            "ultimo": ultimo, "prossimo": prossimo, "url": url, "gruppo": gruppo}
+            "ultimo": ultimo, "prossimo": prossimo, "url": url, "gruppo": gruppo, "codice": codice}
 
 
 def _da_battito() -> list[dict]:
@@ -39,7 +39,7 @@ def _da_battito() -> list[dict]:
 
     stato = battito.stato()
     url_battito = reverse("security:salute_dati") + "?scheda=battito"
-    url_letture = reverse("security:letture")
+    url_letture = reverse("security:salute_dati")
     righe = [_riga("Processo", "Coda dei lavori (qcluster)", _DA_BATTITO.get(stato["coda"]["tono"], ATTENZIONE), stato["coda"]["frase"],
                    ultimo=stato["coda"].get("ultimo"), url=url_battito)]
     if stato["raccoglitore"]:
@@ -51,21 +51,26 @@ def _da_battito() -> list[dict]:
             lettura = c["tipo"] == "lettura"
             ultimo = c["ultimo"].avviata_il if c.get("ultimo") else c.get("ultimo_quando")
             righe.append(_riga("Lettura automatica" if lettura else "Lavoro pianificato", c["nome"], _DA_BATTITO.get(c["tono"], ATTENZIONE),
-                               c["frase"], ultimo=ultimo, prossimo=c.get("prossimo"), gruppo=gruppo["nome"],
+                               c["frase"], ultimo=ultimo, prossimo=c.get("prossimo"), gruppo=gruppo["nome"], codice=c["codice"] if lettura else "",
                                url=f"{url_letture}#lettura-{c['codice']}" if lettura else f"{url_battito}#bt-{c['codice']}"))
     return righe
 
 
 def _caselle() -> list[dict]:
+    from security.models import SecurityMailboxSource
     from security.services.source_heartbeat import source_status_rows
 
     esiti = {"ok": OK, "high": KO, "warning": ATTENZIONE}
-    url = reverse("security:admin_mailbox_sources_list")
+    codici = dict(SecurityMailboxSource.objects.values_list("pk", "code"))
     righe = []
     for r in source_status_rows():
         frase = r["label"] + (f" (attesa ogni {r['expected_every_hours']} ore)" if r["expected_every_hours"] else " (nessuna attesa impostata)")
         righe.append(_riga("Casella mail", r["name"], esiti.get(r["state"], ATTENZIONE), frase + ".",
-                           ultimo=r["last_report_at"] or r["last_run_at"], url=url))
+                           ultimo=r["last_report_at"] or r["last_run_at"],
+                           url=reverse("security:admin_mailbox_source_detail", args=[codici[r["id"]]])))
+    for nome, codice in SecurityMailboxSource.objects.filter(enabled=False).order_by("name").values_list("name", "code"):
+        righe.append(_riga("Casella mail", nome, SPENTA, "Disattivata: non viene letta.",
+                           url=reverse("security:admin_mailbox_source_detail", args=[codice])))
     return righe
 
 

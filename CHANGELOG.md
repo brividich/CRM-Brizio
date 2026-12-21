@@ -16,6 +16,14 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 - Interfacce con «Cavo (LAN)» o «Wi-Fi»: un PC può avere due IP e il Wi-Fi non occupa porte (`views_asset_rete.py`, `rete_interfacce*.html`, `asset-it.css`).
 - Guide, `docs/moduli/assets.md`. Test: `tests_rete_rack.py`. Migrazione assets 0191; serve `collectstatic`.
 
+### SOC: Fonti dei dati in una pagina sola, scheda alert più corta, ultimi doppioni (21/12/2026)
+- «Fonti dei dati» sostituisce Salute dei dati e Letture automatiche: fonti divise per sistema, con collegamento, stato, cosa non si vede se si ferma, «Esegui ora» e interruttori sul posto (`services/fonti.py`, `salute_dati.html`, `fonti_contenuto.html`, `fonte_riga.html`, `fonti.css`, `fonti.js`). Le caselle spente ora si vedono. I vecchi indirizzi restano validi.
+- «Cosa fare oggi»: gli alert di un ticket sono una voce sola che apre il ticket (`services/cosa_fare.py`).
+- Scheda alert: azioni, ticket e storia a destra, un solo «Apri ticket» (con o senza i passi consigliati), un solo riquadro AI, niente parti vuote (`alert_detail.html`, `scheda-alert.css`).
+- Vulnerabilità: elenco dei PC e tempi stanno solo in «Da correggere» (con il ticket per i PC scelti) e «Tempi di correzione». Corretto: in «Da correggere» gli apparati di rete indicati per indirizzo IP finivano in una riga sola (`services/da_correggere.py`); il confronto dei tempi usa periodi della stessa durata (`cve_sla.andamento`).
+- Permessi: `voce_da_fare` e `avvisi_scadenze` della Checklist operativa sono nella tabella delle impostazioni (`core/permessi/impostazioni.py`).
+- Guide, Centro guide, `docs/moduli/security.md`. Test: `test_fonti.py`. Nessuna migrazione; serve `collectstatic`.
+
 ### SOC: un elenco solo, un alert per programma, silenzio alla chiusura, fonti incrociate (21/12/2026)
 - Coda alert, Ticket e Avvisi di rete sono dentro «Segnalazioni» (`services/segnalazioni.py`, `views_work.py`, `segnalazioni.html`): i vecchi indirizzi la aprono con gli stessi filtri e il CSV ha le stesse colonne. Un alert che sta in un ticket aperto è dentro la riga del ticket, non più ripetuto; più gravità insieme, «Altri filtri», «Aggiungi a un ticket aperto», «Assegna a…». Rimandati e silenziati non contano fra gli urgenti.
 - CVE: un alert e un ticket per programma da aggiornare invece di uno per CVE (`services/cve_programmi.py`, `alert_programma.html`), si aggiornano e si chiudono da soli. Opzione `cve.programmi.attivo`.

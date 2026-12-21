@@ -5,7 +5,7 @@
 {% block soc_content %}
 <p class="rl-intro">Gli account del dominio letti da Active Directory (solo lettura, ogni 6 ore) e abbinati alle persone dell'anagrafica. Qui si vede chi è amministratore, chi ha lasciato l'azienda ma ha ancora l'account attivo e cosa va sistemato.
 {% if ultimo %}Ultima lettura: {{ ultimo.avviata_il|date:"d/m/Y H:i" }}{% if ultimo.messaggio %} ({{ ultimo.messaggio }}){% endif %}.{% endif %}
-<a href="{% url 'security:letture' %}#lettura-registro_ad">Storico ed «Esegui ora»</a></p>
+<a href="{% url 'security:salute_dati' %}#lettura-registro_ad">Storico ed «Esegui ora»</a></p>
 
 {% if not configurato %}
 <section class="sec-panel sec-callout sec-callout-warning"><strong>Connessione LDAP del portale non configurata.</strong> Si usa la stessa del login con l'account di dominio: va impostata nel Setup Wizard (server, base DN, account di servizio).</section>

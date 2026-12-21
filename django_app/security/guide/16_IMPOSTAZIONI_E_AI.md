@@ -86,50 +86,36 @@ Come si comportano:
 - per scadenze e backup la riga **Adesso** dice cosa verrebbe segnalato in questo momento;
 - **Ultimi avvisi inviati** elenca gli invii con canale ed esito (inviato o non inviato).
 
-## Salute dei dati
+## Fonti dei dati
 
-**Impostazioni › Salute dei dati** dice in una tabella, una riga per fonte, se i dati del SOC stanno arrivando: la coda dei lavori (qcluster), il raccoglitore del Registro accessi, le letture automatiche e i lavori pianificati, le caselle mail, «Carica report», il **server dell'assistente AI** (risponde sì/no, prova di 3 secondi tenuta 5 minuti), le fonti del Registro accessi (anche «Da guardare» se in calo, in ritardo o con il registro del server troppo piccolo) e la lettura di file, stampe e USB (solo numeri). Ogni riga ha uno di quattro esiti: **Da sistemare**, **Da guardare**, **Regolare**, **Spenta**, con una frase che dice perché, l'ultimo dato e il prossimo giro.
+**Impostazioni › Fonti dei dati** è la pagina unica per tutto ciò che porta dati al SOC: prima erano due (Salute dei dati e Letture automatiche). È divisa per sistema: **WatchGuard**, **Microsoft 365**, **Backup**, **Report via mail** (caselle e report caricati a mano), **Rete**, **Vulnerabilità**, **Registro accessi**, **Lavori interni del portale**.
 
-- Riquadri: **Da sistemare o guardare** (con quante da sistemare), **Regolari** (su quante fonti), **Spente** (si accendono in Avvisi e automatismi).
-- Chip: **Tutte**, **Da sistemare o guardare**, **Spente**.
-- La riga di **Carica report** guarda i file non letti negli **ultimi 7 giorni**.
+- Il bordo e la scritta di ogni sistema dicono come va: quante fonti sono regolari, quante spente, se è **Collegato** o **Non collegato** (mancano credenziali o indirizzo). **Collega**, **Collegamento** e **Gestisci** portano dove si inseriscono i dati; **Carica report** serve per i file a mano.
+- Ogni riga è una fonte, con ultimo dato, prossimo giro ed esito: **Da sistemare**, **Da guardare**, **Regolare**, **Spenta**. Se non è regolare, la riga dice perché.
+- Chip in alto: **Tutte**, **Da sistemare o guardare**, **Spente**.
 - Le fonti del Registro accessi e la lettura di file, stampe e USB compaiono solo a chi ha l'azione «Consultare il registro accessi»; per gli altri la riga in alto lo scrive.
 
-Il dettaglio di ogni giro e la mappa dei 14 giorni sono nella scheda **Battito del SOC** della stessa pagina (la vede chi ha il permesso delle Impostazioni); i giri si fanno ripartire da **Letture automatiche**, i report a mano si caricano da **Carica report**: sono le altre pagine della terza riga.
+Un clic su una lettura la apre: cosa legge, cosa **non si vede** finché non arriva, l'errore così come lo dà la fonte con **Cosa fare**, **cosa ha letto** in numeri («312 PC», «18 patch»), gli ultimi giri. Una casella mail, una fonte del Registro o un lavoro interno portano invece alla loro pagina.
 
-## Letture automatiche
-
-Pagina **Impostazioni › Salute dei dati › Letture automatiche**: tutte le letture che il SOC fa da solo, una scheda per lettura, raggruppate per fonte (Report via mail, Microsoft 365, WatchGuard, Backup, Vulnerabilità, Rete). Ci sono anche **Backup da Veeam (API)** e **DHCP e DNS di Windows Server** (Rete): «Da configurare» finché mancano i dati nel file .env del server.
+**Accendere e spegnere**: dentro ogni lettura ci sono le caselle di cosa può leggere; spunta e **Salva**. Sono gli stessi interruttori di **Avvisi e automatismi** e ogni modifica resta nel registro della configurazione. **Esegui ora** fa partire subito un giro: la pagina si aggiorna da sola finché non ha finito. È spento se la fonte è spenta, se manca la configurazione o se un giro è già in corso. Per tutti e due serve il permesso di configurazione del SOC.
 
 Due letture lavorano da sole per ridurre il lavoro a mano: **Doppioni software tra le fonti (AI)** (ogni ora: unisce lo stesso programma visto da WatchGuard e da Defender, chiede all'AI le coppie incerte) e **Manutenzione notturna** (alle 00:15: pulizia dei registri tecnici, fotografia dell'indice di postura di ogni PC, avviso per i PC scesi sotto la soglia). Si regolano in **Avvisi e automatismi** › «Doppioni software tra le fonti» (confidenza per unire da sola, 85%; coppie per giro, 6) e «Manutenzione notturna»: dopo quanti giorni si svuota il testo grezzo delle mail e dei file **già letti** (120; restano oggetto, data, esito e dati estratti), giri delle caselle (60), registro delle richieste all'AI (365), soglia di postura (50) e canali dell'avviso. La pulizia non tocca alert, incidenti, ticket, eventi, evidenze e audit. Nella scheda della lettura WatchGuard ci sono anche gli aggiornamenti (KB) salvati e le righe scartate.
 
 Anche le **proposte AI su CPE** lavorano da sole: un collegamento CPE di cui l'AI è sicura almeno al 90% («Confidenza per accettare da sola», in «Proposte AI su CPE ed esiti da verificare») si accetta senza nessuno, come la conferma a mano, e resta nel registro delle modifiche come «accettata in automatico». Restano da decidere a mano «non applicabile» (spegnerebbe il controllo delle CVE di quel programma), gli esiti CVE per PC e le letture AI delle mail (il testo di una mail lo scrive chi la manda).
 
-In cima c'è il **flusso delle letture**: un riquadro per lettura collegato alla barra **Security Center**. Linea animata = lettura accesa; tratteggiata = spenta o in errore; colore come la scheda (verde riuscita, giallo da controllare, rosso da sistemare, azzurro in corso, grigio spenta). Un clic porta alla scheda della lettura.
-
-Ogni scheda dice:
-
-- **cosa legge** e **quando gira** (ogni 15 minuti, ogni mattina alle 06:20…);
-- lo **stato**: Riuscita (bordo verde), Riuscita in parte (arancione: una parte ha letto, un'altra ha dato errore), Non riuscita (rosso), In coda / In corso (blu), Spenta, Da configurare (mancano le credenziali o la casella), Mai eseguita;
-- l'**ultimo giro**: quando, se automatico o a mano (e da chi), quanto è durato e **cosa ha letto** in numeri («312 PC», «18 patch», «4 vulnerabilità»…); in rosso il messaggio d'errore così come arriva dalla fonte (permesso mancante, credenziali non valide…);
-- l'**ultimo giro riuscito**, se l'ultimo è andato male;
-- lo **storico** degli ultimi giri (Storico) e il link ai dati letti.
-
-**Esegui ora** fa partire subito un giro (serve il permesso di configurazione del SOC). Il giro va nella coda dei lavori in background: la pagina si aggiorna da sola ogni pochi secondi finché non ha finito. Il pulsante è spento se la lettura è spenta, se manca la configurazione o se un giro è già in corso (anche un doppio clic non fa partire due giri). Un giro a mano rispetta gli interruttori: una lettura spenta si accende in **Avvisi e automatismi**.
-
 **Avviso su Telegram**: quando una lettura non riesce 3 giri di fila (numero in Impostazioni › «Riverifica degli alert e salute delle letture») parte un messaggio sul gruppo Telegram del portale con il nome della lettura, l'ultimo errore e, se la causa è nota, cosa fare; un secondo messaggio quando torna a posto. Un messaggio per serie, non uno a giro. Serve il bot nel .env del server (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`).
 
 ### Cosa fare, per gli errori noti
 
-Sotto l'errore la scheda della lettura dice **Cosa fare** quando la causa è riconoscibile: password dell'account di servizio LDAP non accettata (codici AD 52e, 775 bloccato, 532 scaduta, 533 disattivato, 773 da cambiare) con il rimando ad Amministrazione › LDAP e al riavvio di app pool e qcluster; server DHCP che non risponde come DHCP o server DNS senza la zona (errore 1753) con il rimando ad Asset › Indirizzi IP › «Server DHCP e DNS»; Veeam che non risponde sulla porta 9419; permessi Defender mancanti (403); ricalcolo CVE lento senza chiave NVD (circa 15 CVE l'ora: con la chiave gratuita in Vulnerabilità › Software e CPE dieci volte di più); AI locale che non risponde; credenziali di un apparato non accettate.
+Sotto l'errore la fonte dice **Cosa fare** quando la causa è riconoscibile: password dell'account di servizio LDAP non accettata (codici AD 52e, 775 bloccato, 532 scaduta, 533 disattivato, 773 da cambiare) con il rimando ad Amministrazione › LDAP e al riavvio di app pool e qcluster; server DHCP che non risponde come DHCP o server DNS senza la zona (errore 1753) con il rimando ad Asset › Indirizzi IP › «Server DHCP e DNS»; Veeam che non risponde sulla porta 9419; permessi Defender mancanti (403); ricalcolo CVE lento senza chiave NVD (circa 15 CVE l'ora: con la chiave gratuita in Vulnerabilità › Software e CPE dieci volte di più); AI locale che non risponde; credenziali di un apparato non accettate.
 
 ### Legge meno del solito
 
-Una lettura può riuscire e portare quasi niente (credenziali con meno permessi, filtro cambiato, server diverso). Per ogni lettura il SOC tiene d'occhio uno o due numeri (PC e programmi di Defender e WatchGuard, account e computer di AD, indirizzi DHCP e DNS, dispositivi di Entra e Intune, account di Microsoft 365, MAC degli switch…) e li confronta con la mediana degli ultimi 10 giri riusciti: sotto il 50% (impostabile) la scheda diventa gialla con «Riuscita, ma con molti meno dati del solito: 10 PC (di solito 64)», in alto compare il conteggio e parte un avviso su Telegram (uno, più uno quando torna normale). Le mediane sotto 10 non si confrontano. Per **Veeam** il confronto è con i backup arrivati per mail negli ultimi 7 giorni: se la lettura diretta ne vede meno di un quarto, il portale è probabilmente collegato a un altro server Veeam o l'utente vede solo alcuni job.
+Una lettura può riuscire e portare quasi niente (credenziali con meno permessi, filtro cambiato, server diverso). Per ogni lettura il SOC tiene d'occhio uno o due numeri (PC e programmi di Defender e WatchGuard, account e computer di AD, indirizzi DHCP e DNS, dispositivi di Entra e Intune, account di Microsoft 365, MAC degli switch…) e li confronta con la mediana degli ultimi 10 giri riusciti: sotto il 50% (impostabile) la fonte passa a «Da guardare» con «Molti meno dati del solito: 10 PC (di solito 64)» e parte un avviso su Telegram (uno, più uno quando torna normale). Le mediane sotto 10 non si confrontano. Per **Veeam** il confronto è con i backup arrivati per mail negli ultimi 7 giorni: se la lettura diretta ne vede meno di un quarto, il portale è probabilmente collegato a un altro server Veeam o l'utente vede solo alcuni job.
 
 ### Account usati dal portale
 
-Il riquadro **Account usati dal portale** (in cima alla pagina, aperto se c'è qualcosa da sistemare) elenca l'account di servizio LDAP, l'utente di Veeam (se di dominio), l'utente che fa girare le letture e quelli aggiunti in «Altri account da controllare», con lo stato dalla fotografia del Registro accessi: password che non scade, data di scadenza (ultimo cambio + durata massima delle password del dominio, letta da AD a ogni giro del Registro AD), in scadenza entro 15 giorni (impostabile), scaduta, account disattivato. Per quelli da sistemare parte un avviso su Telegram, una volta per stato.
+Il riquadro **Account usati dal portale** (in fondo alla pagina, aperto se c'è qualcosa da sistemare; lo vede chi configura il SOC) elenca l'account di servizio LDAP, l'utente di Veeam (se di dominio), l'utente che fa girare le letture e quelli aggiunti in «Altri account da controllare», con lo stato dalla fotografia del Registro accessi: password che non scade, data di scadenza (ultimo cambio + durata massima delle password del dominio, letta da AD a ogni giro del Registro AD), in scadenza entro 15 giorni (impostabile), scaduta, account disattivato. Per quelli da sistemare parte un avviso su Telegram, una volta per stato.
 
 ### Giri interrotti
 
@@ -137,21 +123,21 @@ Un giro rimasto «in corso» o «in coda» per più di un'ora (servizio dei lavo
 
 Se un giro resta «Interrotta» il servizio dei lavori in background (qcluster) è fermo o è stato riavviato a metà: va controllato in Amministrazione › Monitoring.
 
-In fondo alla pagina **Ultimi giri, tutte le letture** elenca gli ultimi 30 giri. I giri automatici con la lettura spenta non si registrano; per ogni lettura si tengono tutti i giri dell'ultimo mese più altri 300 più vecchi.
+In fondo alla pagina **Ultimi 30 giri** li elenca tutti insieme. I giri automatici con la lettura spenta non si registrano; per ogni lettura si tengono tutti i giri dell'ultimo mese più altri 300 più vecchi.
 
 ## Battito del SOC
 
-Scheda **Battito del SOC** di **Impostazioni › Salute dei dati**: in una schermata, se tutto quello che il SOC fa da solo sta girando. Serve quando «sembra che non funzioni niente».
+Scheda **Battito del SOC** di **Impostazioni › Fonti dei dati**: in una schermata, se tutto quello che il SOC fa da solo sta girando. Serve quando «sembra che non funzioni niente».
 
 - **In alto**: quanti componenti sono da sistemare, da guardare, regolari e spenti, e lo stato della **coda dei lavori** (il qcluster). Se la coda è ferma, nel SOC non gira più niente: nessun lavoro completato da oltre 30 minuti o più di 3 schedule oltre l'orario previsto → «il qcluster sembra fermo, va riavviato».
 - **Da sistemare**: l'elenco dei problemi con la spiegazione; il nome porta alla riga della mappa.
 - **Prossimi giri**: i prossimi 6 giri pianificati, con quanto manca.
 - **Processi sempre accesi**: coda dei lavori (lavori in attesa, ultimo finito) e raccoglitore del Registro accessi (segnale di vita).
-- **Mappa degli ultimi 14 giorni**: una riga per lettura o lavoro, raggruppate come nelle Letture automatiche più «Motore del SOC» (ciclo ogni 15 minuti, lettura assistita, sintesi AI) e i controlli del Registro accessi. Per ogni riga: stato con la spiegazione, ultimo giro, prossimo giro e un quadretto per giorno. **Verde** = tutti i giri riusciti; **arancione** = qualche giro non riuscito o meno dell'80% dei giri attesi; **rosso** = nessun giro riuscito; **bordo rosso tratteggiato** = quel giorno non ha girato pur dovendo; **righe grigie** = spenta. Passando sul quadretto: giri fatti su attesi e quanti non riusciti. Clic sul nome: descrizione, quando gira, durata media e gli ultimi 10 giri con l'errore.
+- **Mappa degli ultimi 14 giorni**: una riga per lettura o lavoro, raggruppate come in Fonti dei dati più «Motore del SOC» (ciclo ogni 15 minuti, lettura assistita, sintesi AI) e i controlli del Registro accessi. Per ogni riga: stato con la spiegazione, ultimo giro, prossimo giro e un quadretto per giorno. **Verde** = tutti i giri riusciti; **arancione** = qualche giro non riuscito o meno dell'80% dei giri attesi; **rosso** = nessun giro riuscito; **bordo rosso tratteggiato** = quel giorno non ha girato pur dovendo; **righe grigie** = spenta. Passando sul quadretto: giri fatti su attesi e quanti non riusciti. Clic sul nome: descrizione, quando gira, durata media e gli ultimi 10 giri con l'errore.
 
 Come decide il ritardo: il calendario viene dallo schedule della coda dei lavori. Per i lavori a intervallo (es. ogni 15 minuti) una lettura è **in ritardo** se l'ultimo giro è più vecchio di due intervalli più 10 minuti; per gli orari fissi (es. ogni mattina alle 06:20) se non ha girato all'ultimo orario previsto. Secure Score gira dentro il ciclo ma solo ogni 12 ore e si giudica così. I lavori della coda che non sono letture (ciclo del SOC, AI, controlli del Registro accessi) mostrano ultimo e prossimo giro e i fallimenti delle 24 ore, ma non la mappa: la coda tiene pochi lavori riusciti.
 
-Cosa fare: **coda ferma** → riavviare il servizio qcluster sul server; **lettura in ritardo** con la coda regolare → aprirla in Letture automatiche ed «Esegui ora» per vedere l'errore; **lettura in errore** → il messaggio dice cosa manca (permesso, credenziali, server non raggiungibile).
+Cosa fare: **coda ferma** → riavviare il servizio qcluster sul server; **lettura in ritardo** con la coda regolare → aprirla in Fonti dei dati ed «Esegui ora» per vedere l'errore; **lettura in errore** → il messaggio dice cosa manca (permesso, credenziali, server non raggiungibile).
 
 ## L'AI nel SOC
 

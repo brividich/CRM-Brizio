@@ -26,7 +26,7 @@ from security.models import (
     SoftwareInventoryImport,
     SoftwareSourceKind,
 )
-from security.services import cve_feeds, cve_impact, software_inventory
+from security.services import cve_feeds, cve_impact, da_correggere, software_inventory
 from security.services.versioning import compare, in_range
 
 CSV = (
@@ -263,7 +263,7 @@ class MatchingTests(_Base):
         self._map_7zip()
         cve_impact.recompute(self._cve())
         self.assertEqual([c.cve_id for c in cve_impact.impacting_cves()], ["CVE-2099-0001"])
-        self.assertEqual(cve_impact.most_exposed_hosts()[0]["host"], "pc-demo-01")
+        self.assertEqual([r["nome"].lower() for r in da_correggere.righe()][0], "pc-demo-01")
         self.assertIn("demoviewer", [row["product"] for row in cve_impact.unmapped_software()])
 
 

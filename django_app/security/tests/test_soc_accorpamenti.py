@@ -232,17 +232,17 @@ class SenzaPermessoTests(TestCase):
 
     @override_settings(LEGACY_AUTH_ENABLED=True)
     def test_battito_tiene_il_suo_permesso(self):
-        """Chi apre «Salute dei dati» ma non ha il permesso del Battito non lo vede nemmeno come scheda."""
+        """Chi apre «Fonti dei dati» ma non ha il permesso del Battito non lo vede nemmeno come scheda."""
         self._permesso("security.dashboard.view", "salute_dati")
         PermissionDefinition.objects.get_or_create(code="security.battito.view", defaults={"module": "security", "label": "Battito"})
         url = reverse("security:salute_dati")
         fonti = self.client.get(url)
         self.assertEqual(fonti.status_code, 200)
-        self.assertNotContains(fonti, "Schede di Salute dei dati")
+        self.assertNotContains(fonti, "Schede di Fonti dei dati")
         self.assertEqual(self.client.get(url + "?scheda=battito").status_code, 403)
         self.assertEqual(self.client.get(reverse("security:battito")).status_code, 403)
         self._permesso("security.battito.view", "battito")
-        self.assertContains(self.client.get(url), "Schede di Salute dei dati")
+        self.assertContains(self.client.get(url), "Schede di Fonti dei dati")
         self.assertContains(self.client.get(url + "?scheda=battito"), "Mappa degli ultimi 14 giorni")
         self.assertEqual(self.client.get(reverse("security:battito")).status_code, 302)
 

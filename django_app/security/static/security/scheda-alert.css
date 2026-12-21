@@ -40,6 +40,15 @@
 .soc-module .sa-fatti .inv-fact:last-child { padding-bottom: 0; border-bottom: 0; }
 .soc-module .sa-fatti .inv-fact.tone-warn .inv-fact-head strong::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 7px; border-radius: 50%; background: var(--warning); }
 .soc-module .sa-fatti .inv-fact ul { display: flex; flex-wrap: wrap; gap: 2px 18px; margin: 4px 0 0; padding: 0; list-style: none; }
+/* Scheda alert: a sinistra i fatti, a destra azioni, ticket e storia; le colonne non si allungano a vicenda. */
+.soc-module .sa-due { align-items: start; }
+.soc-module .sa-due > .sa-colonna { align-content: start; }
+.soc-module .sa-ai { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end; }
+.soc-module .sa-ai form { margin: 0; }
+.soc-module .sa-due .sec-check { margin: 0; min-height: 0; padding: 0; }
+.soc-module .sa-due form.sec-grid { gap: 10px; }
+.soc-module #ai-explain-body:empty, .soc-module #ai-risolvi-body:empty { display: none; }
+.soc-module #ai-risolvi-body:not(:empty) { margin-top: 12px; }
 @media (max-width: 700px) {
   .soc-module .sa-tab thead { display: none; }
   .soc-module .sa-tab, .soc-module .sa-tab tbody, .soc-module .sa-tab tr, .soc-module .sa-tab td { display: block; }

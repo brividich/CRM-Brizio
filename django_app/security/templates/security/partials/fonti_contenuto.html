@@ -1,0 +1,54 @@
+{# Contenuto di Impostazioni › Fonti dei dati: fonti.pagina(). Ricaricato ogni 4 s mentre un giro è in corso. #}
+<section class="sec-panel fn-testa" data-running="{% if in_corso %}1{% else %}0{% endif %}">
+  <div class="sec-chip-row" aria-label="Quali fonti">
+    {% for chip in chips %}<a class="sec-chip{% if chip.value == 'da_guardare' and conta.ko %} sev-critical{% endif %}{% if chip.active %} is-active{% endif %}{% if not chip.count %} is-empty{% endif %}" href="{{ chip.url }}"{% if chip.active %} aria-current="true"{% endif %}>{{ chip.label }} <strong>{{ chip.count }}</strong></a>{% endfor %}
+    {% if can_edit and salute.account_problemi %}<a class="sec-chip sev-critical" href="#account-portale">Account del portale da sistemare <strong>{{ salute.account_problemi|length }}</strong></a>{% endif %}
+    {% if in_corso %}<span class="fn-corre"><span class="lt-spin" aria-hidden="true"></span> giro in corso: la pagina si aggiorna da sola</span>{% endif %}
+    <span class="sec-muted sec-small fn-ora">aggiornata alle {{ ora|time:"H:i" }}{% if not con_registro %} · senza le fonti del Registro accessi (serve il permesso di consultarlo){% endif %}</span>
+  </div>
+</section>
+
+{% for s in sistemi %}
+<section class="sec-panel fn-sistema is-{{ s.peggiore }}">
+  <header class="fn-sistema-testa">
+    <div><h2>{{ s.nome }}</h2><small>{{ s.serve }}</small></div>
+    <span class="fn-conta">{% if s.attive %}{{ s.regolari }} su {{ s.attive }} regolari{% endif %}{% if s.spente %}{% if s.attive %} · {% endif %}{{ s.spente }} spent{{ s.spente|pluralize:"a,e" }}{% endif %}</span>
+    {% if s.manca %}<span class="sec-badge high">Non collegato</span>{% elif s.collegabile %}<span class="sec-badge ok">Collegato</span>{% endif %}
+    {% if s.nome == POSTA %}<a class="sec-button sec-button-small" href="{% url 'security:inbox' %}">Carica report</a>{% endif %}
+    {% if s.url and can_edit %}<a class="sec-button sec-button-small" href="{{ s.url }}">{% if s.manca %}Collega{% elif s.collegabile %}Collegamento{% else %}Gestisci{% endif %}</a>{% endif %}
+  </header>
+  {% if s.manca %}<p class="lt-warn">{{ s.manca }}</p>{% endif %}
+  {% for r in s.righe %}{% include "security/partials/fonte_riga.html" with x=r.scheda %}{% endfor %}
+</section>
+{% empty %}
+<section class="sec-panel"><p class="sec-empty">Nessuna fonte con questo filtro.</p></section>
+{% endfor %}
+
+{% if can_edit and salute.account %}
+<details class="sec-panel fn-coda" id="account-portale" data-id="account"{% if salute.account_problemi %} open{% endif %}>
+  <summary><strong>Account usati dal portale</strong> <span class="sec-small sec-muted">se la password scade le letture si fermano{% if salute.account_problemi %} · <span class="lt-st is-errore">{{ salute.account_problemi|length }} da sistemare</span>{% endif %}</span></summary>
+  <ul class="fn-account">{% for a in salute.account %}<li><strong>{{ a.sam }}</strong> <small class="sec-muted">{{ a.uso }}</small> · {{ a.testo }}</li>{% endfor %}</ul>
+  <p class="sec-small sec-muted">Dalla fotografia del Registro accessi. Altri account si aggiungono in <a href="{% url 'security:soc_settings' %}#riverifica">Avvisi e automatismi › Riverifica e salute delle letture</a>.</p>
+</details>
+{% endif %}
+
+{% if recenti %}
+<details class="sec-panel fn-coda" id="ultimi-giri" data-id="giri">
+  <summary><strong>Ultimi {{ recenti|length }} giri</strong> <span class="sec-small sec-muted">tutte le fonti, dal più recente</span></summary>
+  <div class="sec-table-wrap">
+    <table class="sec-table sec-table-compact">
+      <thead><tr><th>Quando</th><th>Fonte</th><th>Come</th><th>Durata</th><th>Esito</th><th>Cosa ha letto</th></tr></thead>
+      <tbody>{% for x in recenti %}
+        <tr>
+          <td class="sec-nowrap">{{ x.avviata_il|date:"d/m/Y H:i" }}</td>
+          <td><a href="#lettura-{{ x.codice }}">{{ x.lettura.nome|default:x.codice }}</a></td>
+          <td>{% if x.manuale %}a mano{% if x.utente %} · {% firstof x.utente.get_full_name x.utente.username %}{% endif %}{% else %}automatico{% endif %}</td>
+          <td class="sec-nowrap">{% if x.durata_s is not None %}{{ x.durata_s }} s{% else %}—{% endif %}</td>
+          <td><span class="lt-st is-{{ x.stato }}">{% if x.bloccato %}Interrotta{% else %}{{ x.get_stato_display }}{% endif %}</span></td>
+          <td class="lt-hist-read">{% include "security/partials/letture_riga.html" %}</td>
+        </tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+</details>
+{% endif %}

@@ -765,7 +765,7 @@ SECTIONS = [
         "intro": "I casi che il calcolo CVE lascia «da verificare» (software senza CPE confermato, versioni non confrontabili, "
                  "CVE valide solo in una configurazione) vengono fatti esaminare all'AI locale, che propone il CPE fra quelli "
                  "delle CVE già nel sistema oppure l'esito per PC, con motivazione e confidenza. I collegamenti CPE di cui è sicura (90% di base) "
-                 "si accettano da soli; il resto si accetta o si rifiuta in «Software e CPE» e nella scheda CVE. Gira dalla lettura «cpe_ai» (Letture automatiche, ogni 6 ore) "
+                 "si accettano da soli; il resto si accetta o si rifiuta in «Software e CPE» e nella scheda CVE. Gira dalla lettura «cpe_ai» (Fonti dei dati, ogni 6 ore) "
                  "e con «Proponi con l'AI ora».",
         "channels_optional": True,
         "options": [
@@ -870,7 +870,7 @@ SECTIONS = [
                  "Proposte AI. Ogni conferma, correzione o riapertura le insegna: quando per un tipo di alert e un esito le ultime "
                  "proposte sono state tutte confermate, le successive chiudono l'alert da sole (mai alert critici, minacce, CVE "
                  "sfruttate o tipi esclusi dalla soppressione appresa). Riaprire un alert chiuso dall'AI le toglie la fiducia su "
-                 "quel tipo. Gira dalla lettura «ai_proposte» (Letture automatiche).",
+                 "quel tipo. Gira dalla lettura «ai_proposte» (Fonti dei dati).",
         "options": [
             Option("ai.proposte.attivo", True, "Fai proporre all'AI come chiudere gli alert aperti"),
             Option("ai.proposte.chiusura_auto", True, "Lascia chiudere all'AI i tipi di alert che ha imparato",

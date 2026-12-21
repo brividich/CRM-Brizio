@@ -28,13 +28,23 @@
   </div>
   <p class="sec-muted sec-small">Adesso: patch mancanti lette da {{ fonti.0 }} e CVE con esito «Impatta» dall'{{ fonti.1|lower }}, escluse quelle con un rischio accettato in vigore. Prima i PC con voci oltre il termine, poi quelli con CVE sfruttate, poi il termine più vicino.{% if trovate > limite %} Mostrati {{ limite }} PC per pagina.{% endif %}</p>
   {% if righe %}
+  <form method="post" action="{% url 'security:pc_bulk' %}" id="correggere-bulk" data-bulk>
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ request.get_full_path }}"><input type="hidden" name="pagina" value="Da correggere"><input type="hidden" name="action" value="case">
+    <div class="sec-bulk-bar">
+      <span class="sec-bulk-count"><strong data-bulk-count>0</strong> selezionati</span>
+      <input type="text" name="title" placeholder="Titolo del ticket (facoltativo)" aria-label="Titolo del ticket">
+      <button type="submit" class="sec-button sec-button-primary" data-bulk-go disabled>Apri un ticket per questi PC</button>
+    </div>
+  </form>
   <div class="sec-table-wrap">
     <table class="sec-table sec-table-compact" data-preview-scope>
-      <thead><tr><th>PC</th><th class="sec-num">Patch mancanti</th><th class="sec-num">CVE aperte</th><th class="sec-num">Oltre il termine</th><th>Termine più vicino</th><th>Fonte</th></tr></thead>
+      <thead><tr><th class="sec-check-col"><input type="checkbox" data-bulk-all form="correggere-bulk" aria-label="Seleziona tutti"></th><th>PC</th><th class="sec-num">Patch mancanti</th><th class="sec-num">CVE aperte</th><th class="sec-num">Oltre il termine</th><th>Termine più vicino</th><th>Fonte</th></tr></thead>
       <tbody>
       {% for r in righe %}
         <tr>
-          <td class="sec-title-cell"><a href="{% url 'security:pc_detail' %}?nome={{ r.nome|urlencode }}" data-preview="{% url 'security:preview_pc' %}?nome={{ r.nome|urlencode }}"><strong>{{ r.nome }}</strong></a>{% if r.accettate %}<small>{{ r.accettate }} CVE con rischio accettato</small>{% endif %}</td>
+          <td class="sec-check-col"><input type="checkbox" name="devices" value="{{ r.nome }}" form="correggere-bulk" class="sec-bulk-item" aria-label="Seleziona {{ r.nome }}"></td>
+          <td class="sec-title-cell">{% if r.snmp_url %}<a href="{{ r.snmp_url }}" title="Apparato monitorato in Contatori IT"><strong>{{ r.snmp_nome }}</strong></a><small>{{ r.nome }} · apparato di rete</small>{% else %}<a href="{% url 'security:pc_detail' %}?nome={{ r.nome|urlencode }}" data-preview="{% url 'security:preview_pc' %}?nome={{ r.nome|urlencode }}"><strong>{{ r.nome }}</strong></a>{% endif %}{% if r.accettate %}<small>{{ r.accettate }} CVE con rischio accettato</small>{% endif %}</td>
           <td class="sec-num">{% if r.patch %}<a href="{% url 'security:watchguard_pc' %}?q={{ r.nome|urlencode }}" title="Le patch mancanti di questo PC">{{ r.patch }}</a>{% if r.patch_kev %} <span class="sec-badge critical" title="Patch che correggono una CVE sfruttata (CISA KEV)">{{ r.patch_kev }} KEV</span>{% endif %}{% if r.patch_errori %} <span class="sec-badge high" title="Ultimo esito dell'installazione da console WatchGuard">{{ r.patch_errori }} fallit{{ r.patch_errori|pluralize:"a,e" }}</span>{% endif %}{% else %}0{% endif %}</td>
           <td class="sec-num">{% if r.cve %}<a href="{% url 'security:pc_detail' %}?nome={{ r.nome|urlencode }}#vulnerabilita" title="Le CVE aperte di questo PC">{{ r.cve }}</a>{% if r.cve_kev %} <span class="sec-badge critical" title="CVE sfruttate (CISA KEV)">{{ r.cve_kev }} KEV</span>{% endif %}{% else %}0{% endif %}</td>
           <td class="sec-num">{% if r.oltre %}<span class="sec-badge critical" title="{{ r.patch_oltre }} patch e {{ r.cve_oltre }} CVE oltre il termine">{{ r.oltre }}</span>{% else %}0{% endif %}</td>
