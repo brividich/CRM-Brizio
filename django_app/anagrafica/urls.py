@@ -30,6 +30,7 @@ from . import views_centri_costo
 from . import views_esplora
 from . import views_prospetto
 from . import views_mio_team
+from . import views_copertura
 from . import views_solleciti_formazione
 from . import views_organizzazione
 from . import views_richieste
@@ -959,6 +960,9 @@ urlpatterns = [
     path("formazione/copertura/", views.formazione_copertura, name="formazione_copertura"),
     path("formazione/copertura/sollecito/", views_solleciti_formazione.formazione_copertura_sollecito,
          name="formazione_copertura_sollecito"),
+    path("formazione/copertura/azione/", views_copertura.formazione_copertura_azione, name="formazione_copertura_azione"),
+    path("formazione/copertura/report/<slug:tipo>/", views_copertura.formazione_copertura_report,
+         name="formazione_copertura_report"),
 
     # ── Formazione HR — Monte ore CCNL (diritto soggettivo alla formazione) ──
     path("formazione/monte-ore-ccnl/", views.formazione_ccnl_dashboard, name="formazione_ccnl_dashboard"),
