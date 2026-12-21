@@ -22,6 +22,8 @@ GUIDA = {
                      "andamento e attività recente."),
                     ("Registro MOD.174", "tutte le voci con le colonne del modulo Excel, filtri ed «Esporta Excel»."),
                     ("Le mie voci", "le voci di cui sei responsabile, aperte e chiuse."),
+                    ("Porta nel Registro OFI", "pulsante nel dettaglio di non conformità, segnalazioni di sicurezza e "
+                     "suggerimenti: apre la nuova voce già compilata e la collega all'evento."),
                     ("Scheda della voce", "collegamenti (da dove nasce, processo del catalogo, CAR), avanzamento PDCA, "
                      "evidenze e cronologia."),
                 ]),

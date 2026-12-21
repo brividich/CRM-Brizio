@@ -14,8 +14,9 @@
     </div>
   </div>
   <div class="rc-card sg-card">
-    <p>La revisione iniziale si carica dal MOD.165 in vigore con il comando <code>importa_soa_mod165 &lt;percorso del PDF&gt; --apply</code> (dry-run senza <code>--apply</code>): viene creata in bozza, da verificare e proporre alla Direzione.</p>
+    <p>La prima revisione si carica dal MOD.165 in vigore nella libreria CN-SGI, con anteprima. Entra in bozza, da verificare e proporre alla Direzione.</p>
     {% if puo_modificare %}
+      <div class="sg-actions"><a class="btn" href="{% url 'sistema_gestione:avvio_modulo' 'soa' %}">Carica dal MOD.165</a></div>
       <form method="post" action="{% url 'sistema_gestione:soa_nuova_revisione' %}" class="sg-actions">{% csrf_token %}
         <input type="text" name="motivo" placeholder="Motivo (es. prima emissione)" maxlength="255">
         <button class="btn btn-secondary" type="submit">Crea una revisione vuota</button>

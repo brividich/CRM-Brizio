@@ -1,4 +1,5 @@
 """Catalogo processi revisionato; permessi del modulo audit, nessuna cancellazione."""
+import logging
 from calendar import monthrange
 
 from django.contrib import messages
@@ -9,11 +10,14 @@ from django.shortcuts import get_object_or_404, render, redirect
 from django.urls import reverse
 from django.utils import timezone
 
+from core.acl_v2 import request_has_permission_code
 from core.audit import log_action
 from .acl_bootstrap import PERM_AUDIT_EDIT, PERM_AUDIT_VIEW
 from .audit_forms import ProcessoForm
 from .models import Audit, Processo
 from .views import MODULE, _has_perm, _nega
+
+logger = logging.getLogger(__name__)
 
 
 @login_required
@@ -75,6 +79,7 @@ def dettaglio(request, pk):
         return _nega(request, "Non hai accesso al catalogo processi.")
     processo = get_object_or_404(Processo.objects.select_related("responsabile", "ruolo_owner"), pk=pk)
     from .guida import link_pagina
+    from .integrazione_views import contesto_processo
 
     checklist = list(processo.checklist.all())
     norme = [(etichetta, getattr(processo, campo)) for etichetta, campo in (
@@ -85,19 +90,20 @@ def dettaglio(request, pk):
         "processo": processo, "revisioni": list(processo.revisioni.select_related("autore")),
         "audit_list": list(processo.audit.select_related("lead_auditor")),
         "puo_modificare": _has_perm(request, PERM_AUDIT_EDIT),
-        "persone_processo": _persone_processo(processo),
+        "persone_processo": (persone := _persone_processo(processo)),
+        "formazione_esecutori": _formazione_esecutori(request, persone),
         "checklist": checklist,
         "n_domande_attive": sum(1 for d in checklist if d.attiva),
         "norme": norme,
         "n_mansioni": processo.mansioni_lavorative.count(),
         "guida_url": link_pagina("sistema_gestione:processo_dettaglio"),
         **_voci_ofi(request, processo),
+        **contesto_processo(request, processo),
     })
 
 
 def _voci_ofi(request, processo) -> dict:
     """Voci del Registro OFI / NC collegate al processo (aperte prima) e permessi del registro."""
-    from core.acl_v2 import request_has_permission_code
     from gestione_specifiche.acl_bootstrap import PERM_OFI_ADD
     from registro_ofi.acl_bootstrap import PERM_OFI_VIEW
 
@@ -110,6 +116,37 @@ def _voci_ofi(request, processo) -> dict:
         "ofi_vede_registro": request_has_permission_code(request, PERM_OFI_VIEW),
         "ofi_puo_inserire": request_has_permission_code(request, PERM_OFI_ADD),
     }
+
+
+def _formazione_esecutori(request, persone) -> dict | None:
+    """Formazione obbligatoria scaduta o mai fatta di chi esegue il processo.
+
+    Stesso calcolo di Report conformità › Competenze. Il dettaglio per persona solo con
+    l'accesso alla formazione; gli altri vedono i totali. ``None`` se non calcolabile.
+    """
+    if not persone or not persone["esecutori"]:
+        return None
+    from anagrafica.acl_bootstrap import PERM_FORMAZIONE_VIEW
+    from anagrafica.reportistica.dati import Contesto, Perimetro
+    from anagrafica.services import requisiti
+
+    oggi = timezone.localdate()
+    try:
+        ctx = Contesto(date_from=oggi, date_to=oggi, perimetro=Perimetro(), today=oggi)
+        ids = {ctx.canonico(p["legacy_id"]) for p in persone["esecutori"]}
+        in_forza = {p.id: p for p in ctx.dipendenti() if p.id in ids}
+        mancanti = [v for v in requisiti.formazione(ctx, in_forza)
+                    if v.obbligatorio and v.stato in {"SCADUTO", "MAI_FREQUENTATO"}]
+    except Exception:
+        logger.exception("Scheda processo: formazione degli esecutori non calcolata")
+        return None
+    righe = [{"persona": in_forza[v.persona].nominativo, "legacy_id": v.persona,
+              "corso": getattr(v.corso, "titolo", "") or getattr(v.corso, "codice", ""),
+              "scadenza": v.scadenza, "scaduto": v.stato == "SCADUTO"} for v in mancanti]
+    righe.sort(key=lambda r: (r["persona"].casefold(), r["corso"].casefold()))
+    return {"persone": len({r["legacy_id"] for r in righe}), "scaduti": sum(r["scaduto"] for r in righe),
+            "mai": sum(not r["scaduto"] for r in righe),
+            "righe": righe if request_has_permission_code(request, PERM_FORMAZIONE_VIEW) else []}
 
 
 def _persone_processo(processo):

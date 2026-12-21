@@ -9,6 +9,13 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Sistema di gestione: avvio guidato e integrazione con gli altri moduli (21/12/2026)
+- **Avvio guidato** (`/sistema-gestione/avvio/`): i passi che mancano; checklist EN 9100, SoA e analisi del rischio si caricano dal MOD.035B e dal MOD.165 in vigore nella libreria CN-SGI, con anteprima e senza comandi (`services/avvio.py`, `services/importazione.py`).
+- **Collegamenti ai processi** (`/sistema-gestione/collegamenti/`): regole reparto → processo per non conformità, incidenti, suggerimenti e incidenti informatici, con correzione sul singolo evento e casi dubbi a parte; processo proposto per le voci OFI. Scheda processo con «Altri moduli» e formazione mancante di chi lo esegue; priorità degli audit `priorita-v4`.
+- **Indicatori automatici** (`/sistema-gestione/indicatori/`): 14 indicatori misurati ogni mese dai numeri di Report conformità, con target, commento se fuori target, email a RSGI e riporto nel riesame.
+- **Porta nel Registro OFI** (`registro_ofi/da_modulo.py`): da non conformità, segnalazioni di sicurezza e suggerimenti, con collegamento nei due sensi.
+- Guide, Centro guide, schede dei moduli, mappa del database. Test: `sistema_gestione/tests_integrazione.py`. Migrazione `sistema_gestione` 0024, `setup_q_schedules` per il job mensile, niente `collectstatic`.
+
 ### SOC: incidenti ThreatSync con il nome del PC (21/12/2026)
 - `security/services/threatsync_api.py`: il PC e l'IP si leggono da `threatDetails.device`/`address` (in prod tutti gli 86 incidenti erano senza PC); se il nome manca si ricava dall'id del dispositivo Endpoint Security; gli incidenti del solo Firebox dicono «Firebox <nodo>». Alla prima lettura gli incidenti e gli alert già aperti si completano da soli.
 - `security/tests/test_threatsync_firebox.py`: test dei tre casi e del completamento.

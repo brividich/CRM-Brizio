@@ -172,3 +172,33 @@ def run_scadenze_audit_esterni() -> dict:
         logger.exception("Avviso scadenze audit esterni non inviato")
         return {"voci": len(righe), "inviata": False}
     return {"voci": len(righe), "inviata": True}
+
+
+def run_indicatori_mensili(avvisa: bool = True) -> dict:
+    """Il primo del mese: misura gli indicatori del mese concluso e avvisa RSGI di quelli fuori target."""
+    from .services.indicatori import mese_precedente, quadro, rileva, testo_valore
+
+    esito = rileva()
+    dal, _al = mese_precedente()
+    righe = [f"- {q['indicatore'].nome}: {testo_valore(q['ultima'].valore, q['indicatore'].unita)} "
+             f"(target {testo_valore(q['ultima'].target, q['indicatore'].unita)})"
+             for q in quadro(mesi=1) if q["da_commentare"] and q["ultima"].periodo_da == dal]
+    esito.update({"fuori_target": len(righe), "inviata": False})
+    if not avvisa or not righe:
+        return esito
+    destinatari = _email_rsgi()
+    if not destinatari:
+        logger.warning("Indicatori fuori target senza destinatari: configura %s", CHIAVE_EMAIL_RSGI)
+        return esito
+    from core.email_utils import send_hub_mail
+    try:
+        send_hub_mail(
+            subject=f"Indicatori SGI {dal:%m/%Y}: {len(righe)} fuori target",
+            body_text="Indicatori fuori target, da commentare in Sistema di gestione › Processi › Indicatori automatici:\n"
+                      + "\n".join(righe),
+            recipients=destinatari, title="Indicatori del sistema di gestione", email_type="Sistema di gestione",
+        )
+        esito["inviata"] = True
+    except Exception:
+        logger.exception("Avviso indicatori fuori target non inviato")
+    return esito

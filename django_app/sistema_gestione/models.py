@@ -1646,3 +1646,116 @@ class RiesameObiettivo(models.Model):
 
     def __str__(self) -> str:
         return self.descrizione[:80]
+
+# --- Collegamento con gli altri moduli: processi ed eventi ------------------------
+
+
+class RegolaProcesso(models.Model):
+    """A quale processo del catalogo appartengono gli eventi di un altro modulo.
+
+    ``testo`` è il reparto, l'area o il tipo scritto nell'evento. Processo vuoto = «non
+    pertinente»: l'evento non riguarda un processo (es. infortunio in itinere).
+    """
+
+    FONTE_CHOICES = [
+        ("nc", "Non conformità di produzione"),
+        ("incidente", "Incidenti e quasi infortuni"),
+        ("suggerimento", "Suggestion Corner"),
+        ("soc", "Incidenti informatici"),
+    ]
+
+    fonte = models.CharField(max_length=20, choices=FONTE_CHOICES)
+    testo = models.CharField("Reparto, area o tipo", max_length=150)
+    processo = models.ForeignKey(Processo, null=True, blank=True, on_delete=models.CASCADE, related_name="regole_collegamento",
+                                 verbose_name="Processo")
+    aggiornata_da = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+                                      related_name="+")
+    aggiornata_il = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["fonte", "testo"]
+        verbose_name = "Regola reparto → processo"
+        verbose_name_plural = "Regole reparto → processo"
+        constraints = [models.UniqueConstraint(fields=["fonte", "testo"], name="sg_regola_processo_unica")]
+
+    def __str__(self) -> str:
+        return f"{self.get_fonte_display()}: {self.testo} → {self.processo or 'non pertinente'}"
+
+
+class AssegnazioneProcesso(models.Model):
+    """Correzione sulla singola voce di un altro modulo: vince sempre sulle regole."""
+
+    fonte = models.CharField(max_length=20, choices=RegolaProcesso.FONTE_CHOICES)
+    oggetto_id = models.PositiveIntegerField()
+    processo = models.ForeignKey(Processo, null=True, blank=True, on_delete=models.CASCADE, related_name="assegnazioni_eventi",
+                                 verbose_name="Processo")
+    aggiornata_da = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+                                      related_name="+")
+    aggiornata_il = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Processo di un evento"
+        verbose_name_plural = "Processi degli eventi"
+        constraints = [models.UniqueConstraint(fields=["fonte", "oggetto_id"], name="sg_assegnazione_processo_unica")]
+
+    def __str__(self) -> str:
+        return f"{self.fonte} {self.oggetto_id} → {self.processo or 'non pertinente'}"
+
+
+# --- Indicatori calcolati dai dati del portale --------------------------------------
+
+
+class IndicatoreSGI(models.Model):
+    """Indicatore rilevato in automatico ogni mese (catalogo in ``services/indicatori.py``)."""
+
+    VERSO_CHOICES = [("MIN", "Almeno il target"), ("MAX", "Al massimo il target")]
+
+    codice = models.CharField(max_length=20, unique=True)
+    nome = models.CharField(max_length=150)
+    unita = models.CharField(max_length=10, blank=True, default="")
+    processo = models.ForeignKey(Processo, null=True, blank=True, on_delete=models.SET_NULL, related_name="indicatori_automatici")
+    verso = models.CharField(max_length=3, choices=VERSO_CHOICES, default="MIN")
+    target = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    attivo = models.BooleanField(default=True)
+    aggiornato_da = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+                                      related_name="+")
+    aggiornato_il = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["codice"]
+        verbose_name = "Indicatore SGI"
+        verbose_name_plural = "Indicatori SGI"
+
+    def __str__(self) -> str:
+        return f"{self.codice} - {self.nome}"
+
+
+class MisuraIndicatore(models.Model):
+    """Valore di un mese. Il target è quello in vigore alla rilevazione: cambiarlo non riscrive lo storico."""
+
+    indicatore = models.ForeignKey(IndicatoreSGI, on_delete=models.CASCADE, related_name="misure")
+    periodo_da = models.DateField()
+    periodo_a = models.DateField()
+    valore = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
+    target = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    verso = models.CharField(max_length=3, choices=IndicatoreSGI.VERSO_CHOICES, default="MIN")
+    rilevata_il = models.DateTimeField()
+    commento = models.TextField("Cause e azioni", blank=True, default="")
+    commentata_da = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+                                      related_name="+")
+
+    class Meta:
+        ordering = ["-periodo_a"]
+        verbose_name = "Misura di un indicatore"
+        verbose_name_plural = "Misure degli indicatori"
+        constraints = [models.UniqueConstraint(fields=["indicatore", "periodo_da"], name="sg_misura_unica_mese")]
+
+    def __str__(self) -> str:
+        return f"{self.indicatore.codice} {self.periodo_da:%m/%Y}"
+
+    @property
+    def raggiunto(self) -> bool | None:
+        """None quando manca il valore o il target: non è né verde né rosso."""
+        if self.valore is None or self.target is None:
+            return None
+        return self.valore >= self.target if self.verso == "MIN" else self.valore <= self.target

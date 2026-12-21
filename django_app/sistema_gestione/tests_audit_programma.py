@@ -39,7 +39,8 @@ class FrequenzaRaccomandataTests(AuditBase):
         AuditEsito.objects.create(audit=chiuso, processo=self.processo, testo_aggiuntivo="x", esito="OFI", evidenze="y")
         # Costante: processi, audit, rilievi e (solo se ci sono rilievi) le loro verifiche di efficacia,
         # rilievi degli enti esterni.
-        with self.assertNumQueries(5):
+        # 6 fisse per gli eventi degli altri moduli (4 fonti, regole, correzioni).
+        with self.assertNumQueries(11):
             riga = priorita_processi(Processo.objects.filter(pk=self.processo.pk))[0]
         self.assertTrue(any("OFI" in m for m in riga["motivi"]))
         self.assertTrue(any("Requisiti cliente" in m for m in riga["motivi"]))

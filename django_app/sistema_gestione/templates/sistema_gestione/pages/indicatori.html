@@ -1,0 +1,30 @@
+{% extends "core/base.html" %}
+{% block title %}Indicatori automatici{% endblock %}
+{% block extra_head %}{% include "sistema_gestione/components/_styles.html" %}{% endblock %}
+{% block content %}{% load sg_guida %}{% sg_menu %}{% sg_guida_link %}
+<div class="rc-wrap">
+  <div class="sg-testa"><h1 class="page-h">Indicatori automatici</h1>
+    {% if puo_modificare %}<form method="post" action="{% url 'sistema_gestione:indicatori_rileva' %}">{% csrf_token %}<button class="btn" type="submit">Rileva {{ mese|date:"F Y" }}</button></form>{% endif %}</div>
+  <section class="rc-card sg-section">
+    <div class="sg-table-scroll"><table class="sg-table"><thead><tr><th>Indicatore</th><th>Processo</th><th>Ultimo valore</th><th>Target</th><th>Esito</th><th>Ultimi 12 mesi</th></tr></thead><tbody>
+      {% for q in quadro %}<tr>
+        <td><strong>{{ q.indicatore.nome }}</strong></td>
+        <td>{% if q.indicatore.processo %}<a href="{% url 'sistema_gestione:processo_dettaglio' q.indicatore.processo.pk %}">{{ q.indicatore.processo.nome|capfirst }}</a>{% else %}—{% endif %}</td>
+        <td><strong>{{ q.valore }}</strong>{% if q.ultima %}<br><span class="sg-muted">{{ q.ultima.periodo_da|date:"m/Y" }}</span>{% endif %}</td>
+        <td>{% if q.indicatore.target is not None %}{% if q.indicatore.verso == "MIN" %}≥{% else %}≤{% endif %} {{ q.indicatore.target|floatformat:"-2" }}{% if q.indicatore.unita %} {{ q.indicatore.unita }}{% endif %}{% else %}<span class="sg-muted">da fissare</span>{% endif %}</td>
+        <td>{% if q.ultima.raggiunto is True %}<span class="sg-badge ok">Raggiunto</span>{% elif q.ultima.raggiunto is False %}<span class="sg-badge danger">Fuori target</span>{% else %}<span class="sg-badge">Senza giudizio</span>{% endif %}
+          {% if q.ultima.raggiunto is False %}{% if puo_modificare %}<details{% if q.da_commentare %} open{% endif %}><summary>Cause e azioni</summary><form method="post" action="{% url 'sistema_gestione:indicatore_commento' q.ultima.pk %}">{% csrf_token %}<textarea name="commento" rows="3" aria-label="Cause e azioni di {{ q.indicatore.nome }}">{{ q.ultima.commento }}</textarea><button class="btn btn-sm" type="submit">Salva</button></form></details>{% elif q.ultima.commento %}<p>{{ q.ultima.commento|linebreaksbr }}</p>{% endif %}{% endif %}</td>
+        <td>{% if q.serie %}<details><summary>{{ q.serie|length }} mes{{ q.serie|length|pluralize:"e,i" }}</summary>{% for m in q.serie %}<div>{{ m.mese|date:"m/Y" }}: <strong>{{ m.testo }}</strong>{% if m.raggiunto is False %} <span class="sg-badge danger">Fuori target</span>{% endif %}{% if m.commento %}<br><span class="sg-muted">{{ m.commento }}</span>{% endif %}</div>{% endfor %}</details>{% else %}—{% endif %}</td>
+      </tr>{% endfor %}
+    </tbody></table></div>
+  </section>
+  {% if puo_modificare %}<section class="rc-card sg-section"><h2>Target</h2>
+    <p class="sg-muted">Senza target l'indicatore si rileva ma non riceve un giudizio. Le modifiche valgono dalla prossima rilevazione.</p>
+    <form method="post">{% csrf_token %}<div class="sg-table-scroll"><table class="sg-table"><thead><tr><th>Indicatore</th><th>Regola</th><th>Target</th><th>In uso</th></tr></thead><tbody>
+      {% for i in tutti %}<tr><td>{{ i.nome }}</td>
+        <td><select style="min-width:140px" name="verso-{{ i.pk }}" aria-label="Regola di {{ i.nome }}"><option value="MIN"{% if i.verso == "MIN" %} selected{% endif %}>Almeno</option><option value="MAX"{% if i.verso == "MAX" %} selected{% endif %}>Al massimo</option></select></td>
+        <td><input type="text" inputmode="decimal" size="8" name="target-{{ i.pk }}" value="{% if i.target is not None %}{{ i.target|floatformat:"-2" }}{% endif %}" aria-label="Target di {{ i.nome }}"> {{ i.unita }}</td>
+        <td><input type="checkbox" name="attivo-{{ i.pk }}"{% if i.attivo %} checked{% endif %} aria-label="In uso: {{ i.nome }}"></td></tr>{% endfor %}
+    </tbody></table></div><p class="sg-actions"><button class="btn" type="submit">Salva i target</button></p></form></section>{% endif %}
+</div>
+{% endblock %}
