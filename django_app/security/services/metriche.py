@@ -110,13 +110,18 @@ def pc_backup_ko_rows(days=7):
     return [d for d in backup_dispositivi(days) if backup_ko(d)]
 
 
+def url_backup_ko(days=7):
+    """Pagina Backup filtrata sui ko, sulla stessa finestra con cui si contano: apre gli stessi PC."""
+    return reverse("security:backup") + f"?giorni={_finestra_backup(days)}&stato=ko#pc"
+
+
 def pc_backup_ko(days=7):
     from security.services.backup_center import stale_days
 
     finestra = _finestra_backup(days)
     n = len(pc_backup_ko_rows(days))
     return Metrica("backup", "PC con backup ko", "PC", f"ultimi {finestra} giorni", "report di backup (Synology, Veeam)", n,
-                   reverse("security:backup") + f"?giorni={finestra}&stato=ko#pc", icon="disk", tone="warning" if n else "success",
+                   url_backup_ko(days), icon="disk", tone="warning" if n else "success",
                    title=f"PC con l'ultimo backup fallito o senza un backup riuscito da oltre {stale_days()} giorni")
 
 
@@ -140,7 +145,8 @@ def cve_sui_pc():
     total = rows.count()
     gravi = rows.filter(Q(kev=True) | Q(cvss__gte=9)).count()
     return Metrica("cve", "CVE sui nostri PC", "CVE", "inventario più recente", "inventario software + feed CVE", total,
-                   reverse("security:vulnerabilities"), icon="alert", tone="critical" if gravi else ("warning" if total else "success"),
+                   # Solo «Impatta»: senza filtro l'elenco comprende anche le CVE «Da verificare», che qui non si contano.
+                   reverse("security:vulnerabilities") + "?esito=impatta", icon="alert", tone="critical" if gravi else ("warning" if total else "success"),
                    extra={"gravi": gravi})
 
 

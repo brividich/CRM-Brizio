@@ -105,12 +105,31 @@ def _secure_score():
         return None
 
 
+def rinvia(request, rotta, *, ancora="", togli=(), **valori):
+    """Vecchio indirizzo di una pagina accorpata: porta alla pagina nuova con gli stessi parametri.
+
+    ``valori`` = parametri da scrivere o tradurre, ``togli`` = quelli che nella pagina nuova non servono.
+    """
+    parametri = request.GET.copy()
+    for nome in togli:
+        parametri.pop(nome, None)
+    for nome, valore in valori.items():
+        parametri[nome] = valore
+    query = parametri.urlencode()
+    return redirect(reverse(f"security:{rotta}") + (f"?{query}" if query else "") + (f"#{ancora}" if ancora else ""))
+
+
 @ensure_csrf_cookie
 def dashboard(request):
-    """Panoramica: il verdetto, cosa guardare adesso, le aree con il loro andamento. Numeri dal catalogo ``metriche``."""
-    from security.services import metriche
+    """Panoramica: verdetto, tutto l'elenco «Cosa fare oggi», aree con il loro andamento. Numeri dal catalogo ``metriche``."""
+    from security.services import cosa_fare, metriche
     from security.services.ai_explain import cached_brief
     from security.services.overview import area_cards, attention_items, overall
+
+    if request.GET.get("aggiorna") == "1":
+        # «Ricalcola»: poi si torna all'indirizzo pulito, altrimenti l'aggiornamento automatico rifarebbe il calcolo ogni 2 minuti.
+        cosa_fare.oggi(aggiorna=True)
+        return rinvia(request, "dashboard", togli=("aggiorna",), ancora="cosa-fare-oggi")
 
     today = timezone.localdate()
     items = attention_items()
@@ -128,13 +147,10 @@ def dashboard(request):
 
 
 def cosa_fare_oggi(request):
-    """Un elenco solo, dal più urgente: cosa fare, perché, dove e cosa si chiude (services.cosa_fare)."""
-    from security.services import cosa_fare
-
+    """Vecchio indirizzo (/soc/oggi/): l'elenco completo sta in cima alla Panoramica."""
     if not can_view_security_center(request.user):
         return _security_center_denied(request)
-    dati = cosa_fare.oggi(aggiorna=request.GET.get("aggiorna") == "1")
-    return render(request, "security/cosa_fare_oggi.html", {**dati, "urgenze": cosa_fare.URGENZE})
+    return rinvia(request, "dashboard", ancora="cosa-fare-oggi")
 
 
 def _cosa_fare():
@@ -631,18 +647,11 @@ def overview_brief(request):
 
 
 def history_page(request):
-    """Analisi dello storico: cosa si ripete, cosa e' stato scartato o chiuso, cosa e' fermo."""
-    from security.services.history_review import build_review
-
+    """Vecchio indirizzo dello Storico: ora è una sezione di «Analisi del periodo» (senza periodo: 30 giorni)."""
     if not can_view_security_center(request.user):
         return _security_center_denied(request)
-    try:
-        days = int(request.GET.get("giorni") or 30)
-    except ValueError:
-        days = 30
-    days = days if days in (7, 30, 90) else 30
-    return render(request, "security/history_review.html", {"review": build_review(days), "days": days,
-                                                            "can_configure": can_configure_soc(request)})
+    giorni = request.GET.get("giorni", "")
+    return rinvia(request, "analisi_periodo", ancora="storico", giorni=giorni if giorni in ("7", "30", "90") else "30")
 
 
 @require_POST
@@ -658,7 +667,10 @@ def history_proposals(request):
     except ValueError:
         days = 30
     days = days if days in (7, 30, 90) else 30
-    ai = review_history(review_as_text(build_review(days)), user=request.user, refresh=request.POST.get("refresh") == "1")
+    # Analisi del periodo manda le date della pagina: l'AI legge lo stesso periodo che si vede.
+    dal, al = _parse_date(request.POST.get("dal")), _parse_date(request.POST.get("al"))
+    review = build_review(days, inizio=dal, fine=al) if dal and al and dal <= al else build_review(days)
+    ai = review_history(review_as_text(review), user=request.user, refresh=request.POST.get("refresh") == "1")
     return render(request, "security/partials/ai_explanation.html", {"ai": ai})
 
 
@@ -783,6 +795,7 @@ from .views_cases import tickets_list  # noqa: E402,F401 - i ticket sono ora "ca
 
 
 KPI_PERIODS = (7, 30, 90)
+KPI_MAX_GIORNI = 367  # il periodo più lungo di Analisi del periodo (periodic_report.MAX_PERIOD_DAYS, estremi inclusi)
 
 
 def _kpi_period(request):
@@ -790,24 +803,15 @@ def _kpi_period(request):
         days = int(request.GET.get("giorni") or 7)
     except ValueError:
         days = 7
-    days = days if days in KPI_PERIODS else 7
+    days = days if 1 <= days <= KPI_MAX_GIORNI else 7
     end = _parse_date(request.GET.get("al")) or timezone.localdate()
     return end, days
 
 
 def kpis_page(request):
-    from security.services.kpi_dashboard import kpi_overview
-
-    end, days = _kpi_period(request)
-    context = {
-        "end": end,
-        "days": days,
-        "periods": KPI_PERIODS,
-        "start": end - timezone.timedelta(days=days - 1),
-        "domains": kpi_overview(end, days),
-        "trend": build_trend(today=end),
-    }
-    return render(request, "security/kpis.html", context)
+    """Vecchio indirizzo dei KPI: ora sono una sezione di «Analisi del periodo» (senza periodo: 7 giorni)."""
+    giorni = request.GET.get("giorni", "")
+    return rinvia(request, "analisi_periodo", ancora="kpi", giorni=giorni if giorni in ("7", "30", "90") else "7")
 
 
 def kpi_detail_page(request, name):
@@ -815,8 +819,10 @@ def kpi_detail_page(request, name):
 
     end, days = _kpi_period(request)
     detail = kpi_detail(name, end, days)
-    return render(request, "security/kpi_detail.html", {"d": detail, "end": end, "days": days, "periods": KPI_PERIODS,
-                                                       "start": end - timezone.timedelta(days=days - 1)})
+    start = end - timezone.timedelta(days=days - 1)
+    periodo = f"giorni={days}&al={end:%Y-%m-%d}" if days in KPI_PERIODS else f"period=custom&from={start:%Y-%m-%d}&to={end:%Y-%m-%d}"
+    return render(request, "security/kpi_detail.html", {"d": detail, "end": end, "days": days, "periods": KPI_PERIODS, "start": start,
+                                                       "tutti_url": reverse("security:analisi_periodo") + f"?{periodo}#kpi"})
 
 
 def pipeline_page(request):
@@ -1055,10 +1061,23 @@ def admin_config_alert_rules(request):
 
 @ensure_csrf_cookie
 def admin_config_suppressions(request):
-    # «Crea soppressione» dallo Storico apre il modulo già compilato (?name=…&source=…&event_type=…&reason=…).
-    return _config_model_page(request, SecurityAlertSuppressionRule, SecurityAlertSuppressionRuleForm, "security/admin_config/suppressions.html", "admin_config_suppressions",
-                              extra_context={"section_help": CONFIG_SECTION_HELP["suppressions"]}, toggle_field="is_active",
-                              initial_from_get=("name", "source", "event_type", "severity", "reason"))
+    """Salva, attiva/disattiva ed elimina le soppressioni; elenco e modulo stanno in «Soppressioni e silenzi».
+
+    Il vecchio GET porta lì con gli stessi parametri (modulo già compilato, ``?edit=``). Le modifiche restano su
+    questo indirizzo, che ha il suo permesso (``security.config_suppressions.view``).
+    """
+    from .views_suppressions import contesto_elenco, qs_filtri
+
+    if not can_configure_soc(request):
+        return _security_config_denied(request)
+    if request.method != "POST":
+        # La vecchia pagina mostrava tutte le regole, anche spente e scadute.
+        valori = {} if request.GET.get("stato") else {"stato": "tutte"}
+        # ... e aveva sempre il modulo aperto.
+        return rinvia(request, "suppressions", ancora="cfg-form", **valori, **({} if request.GET.get("edit") else {"nuova": "1"}))
+    return _config_model_page(request, SecurityAlertSuppressionRule, SecurityAlertSuppressionRuleForm, "security/suppressions.html", "suppressions",
+                              extra_context=lambda: contesto_elenco(request), toggle_field="is_active",
+                              back_url=reverse("security:suppressions") + "?" + qs_filtri(request))
 
 
 @ensure_csrf_cookie
@@ -1195,7 +1214,7 @@ def admin_addon_detail(request, code):
 
 
 def _config_model_page(request, model, form_class, template, redirect_name, extra_context=None, toggle_field=None, deletable=True, before_save=None, ordering=None,
-                       initial_from_get=()):
+                       back_url=""):
     """Pagina elenco di configurazione: crea, MODIFICA, attiva/disattiva, elimina.
 
     Prima c'era solo «aggiungi»: una regola esistente non si poteva correggere (stesso codice =
@@ -1204,6 +1223,7 @@ def _config_model_page(request, model, form_class, template, redirect_name, extr
     """
     if not can_configure_soc(request):
         return _security_config_denied(request)
+    back = back_url or f"security:{redirect_name}"
     editing = None
     form = form_class()
     if request.method == "POST":
@@ -1217,13 +1237,13 @@ def _config_model_page(request, model, form_class, template, redirect_name, extr
             instance.save()
             audit_config_change(request.user, "update", instance, toggle_field, old_value, not old_value, request=request)
             messages.success(request, f"«{instance}» {'attivato' if not old_value else 'disattivato'}.")
-            return redirect(f"security:{redirect_name}")
+            return redirect(back)
         if action == "delete" and instance is not None and deletable:
             label = str(instance)
             audit_config_change(request.user, "delete", instance, request=request)
             instance.delete()
             messages.success(request, f"«{label}» eliminato.")
-            return redirect(f"security:{redirect_name}")
+            return redirect(back)
         old = snapshot_instance(instance) if instance else {}
         form = form_class(request.POST, instance=instance)
         if form.is_valid():
@@ -1239,22 +1259,17 @@ def _config_model_page(request, model, form_class, template, redirect_name, extr
             if not old:
                 audit_config_change(request.user, "create", obj, request=request)
             messages.success(request, f"«{obj}» salvato.")
-            return redirect(f"security:{redirect_name}")
+            return redirect(back)
         editing = instance
         messages.error(request, "Non salvato: correggi i campi segnalati nel modulo.")
     elif request.GET.get("edit"):
         editing = get_object_or_404(model, pk=request.GET.get("edit"))
         form = form_class(instance=editing)
-    elif initial_from_get:
-        # Solo valori iniziali (il modulo non è legato): si salva solo con «Crea», dopo la revisione.
-        initial = {k: request.GET[k][:500] for k in initial_from_get if request.GET.get(k)}
-        if initial:
-            form = form_class(initial=initial)
     objects = model.objects.all()
     if ordering:
         objects = objects.order_by(*ordering)
     context = {"objects": objects, "form": form, "editing": editing, "toggle_field": toggle_field, "deletable": deletable, "page_url": reverse(f"security:{redirect_name}")}
-    context.update(extra_context or {})
+    context.update((extra_context() if callable(extra_context) else extra_context) or {})
     return render(request, template, context, status=400 if form.is_bound and not form.is_valid() else 200)
 
 
@@ -1695,12 +1710,6 @@ CONFIG_SECTION_HELP = {
         "intro": "Condizioni su metriche che generano alert, con severita', cooldown e finestra di deduplica.",
         "doc_slug": "07-alert-lifecycle",
         "tips": ["Il campo Test accetta un JSON di metriche e mostra se la regola scatterebbe, senza creare alert.", "Cooldown e dedup evitano alert ripetuti sullo stesso finding."],
-    },
-    "suppressions": {
-        "title": "Regole di soppressione",
-        "intro": "Silenzia eventi noti/rumorosi per tipo, severita' o condizioni, con validita' temporale.",
-        "doc_slug": "07-alert-lifecycle",
-        "tips": ["Una soppressione attiva riduce il rumore ma può nascondere segnali: rivedila periodicamente.", "Imposta una scadenza quando possibile."],
     },
     "backups": {
         "title": "Monitoraggio backup",

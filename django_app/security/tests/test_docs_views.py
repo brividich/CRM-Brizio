@@ -68,7 +68,7 @@ class ConfigSectionHelpTests(TestCase):
     def test_each_config_section_shows_help(self):
         names = [
             "admin_config_general", "admin_config_sources", "admin_config_parsers",
-            "admin_config_alert_rules", "admin_config_suppressions", "admin_config_backups",
+            "admin_config_alert_rules", "admin_config_backups",
             "admin_config_notifications", "admin_config_ticketing", "admin_config_audit",
         ]
         for name in names:

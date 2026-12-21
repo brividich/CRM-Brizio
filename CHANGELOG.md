@@ -21,6 +21,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 - Avviso Telegram se gli esiti restano fermi per oltre un giorno, e quando riprendono (`letture_salute.py`).
 - Guide e `docs/moduli/security.md`. Test: `test_cve_impact.py`. Nessuna migrazione, niente `collectstatic`.
 
+### SOC: meno pagine doppie (21/12/2026)
+- «Cosa fare oggi» è per intero in cima alla Panoramica; Report, KPI e Storico stanno in «Analisi del periodo» con tutti i periodi di prima; le soppressioni si creano e si modificano in «Soppressioni e silenzi»; il Battito è una scheda di «Salute dei dati». I vecchi indirizzi portano alla pagina nuova con gli stessi filtri, i permessi non cambiano (`security/views.py`, `views_riordino.py`, `views_report.py`, `views_suppressions.py`, `views_work.py`, `history_review.py`, `security_config_nav.py`, template).
+- Corretti: Configurazione chiamava «non configurati» i backup attesi non arrivati; i link «PC con backup ko» aprivano 7 giorni invece dei 90 contati; «CVE sui nostri PC» apre solo quelle che impattano; lo Storico conta gli stessi giorni del Report.
+- Guide, Centro guide, `docs/moduli/security.md`. Test: `test_soc_accorpamenti.py`. Nessuna migrazione, niente `collectstatic`.
+
 ## 1.38.0 - 2026-12-21
 
 ### Release: versione 1.38.0

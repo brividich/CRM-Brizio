@@ -187,7 +187,7 @@ class HistoryTests(_Base):
     def test_history_page_and_ai_proposals(self):
         self._alert(status=Status.FALSE_POSITIVE, reason="Noto", days_ago=2)
         self._alert(status=Status.FALSE_POSITIVE, reason="Noto", days_ago=1)
-        page = self.client.get(reverse("security:history"))
+        page = self.client.get(reverse("security:history"), follow=True)
         self.assertContains(page, "Alert che si ripetono")
         self.assertContains(page, "Falsi positivi ricorrenti")
         with mock.patch(CHAT, return_value=SimpleNamespace(content="1. **Creare una regola di soppressione**")) as chat:

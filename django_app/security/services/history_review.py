@@ -6,7 +6,7 @@ fermi, regole di soppressione mai usate, motivi di chiusura scritti dagli operat
 Il testo prodotto da ``review_as_text`` e' il contesto che l'AI locale usa per proporre azioni:
 l'AI propone, chi gestisce decide.
 """
-from datetime import timedelta
+from datetime import datetime, time, timedelta
 from urllib.parse import urlencode
 
 from django.urls import reverse
@@ -29,10 +29,25 @@ def _status_text(counts):
     return ", ".join(f"{n} {status_label(status, n)}" for status, n in sorted(counts.items(), key=lambda item: -item[1]))
 
 
-def build_review(days=30, now=None):
+# Oltre questi tetti lo storico si ferma ai più recenti e la pagina lo scrive (``review["parziale"]``).
+MAX_ALERT, MAX_EVENTI = 2000, 20000
+
+
+def build_review(days=30, now=None, inizio=None, fine=None):
+    """Storico degli ultimi ``days`` giorni oppure, con ``inizio`` e ``fine`` (date incluse), di quel periodo.
+
+    «Fermi», regole mai usate e regole apprese sono sempre lo stato di adesso.
+    """
     now = now or timezone.now()
-    since = now - timedelta(days=days)
-    alerts = list(SecurityAlert.objects.filter(created_at__gte=since).select_related("event", "source").order_by("-created_at")[:2000])
+    if inizio and fine:
+        tz = timezone.get_current_timezone()
+        since = timezone.make_aware(datetime.combine(inizio, time.min), tz)
+        until = timezone.make_aware(datetime.combine(fine + timedelta(days=1), time.min), tz)
+        days = (fine - inizio).days + 1
+    else:
+        since, until = now - timedelta(days=days), now
+    alerts = list(SecurityAlert.objects.filter(created_at__gte=since, created_at__lt=until)
+                  .select_related("event", "source").order_by("-created_at")[:MAX_ALERT])
 
     families = {}
     for alert in alerts:
@@ -82,7 +97,9 @@ def build_review(days=30, now=None):
 
     # Eventi scartati: soppressi da una regola o tenuti solo per i KPI (sotto soglia, regola spenta).
     discarded_by_rule, below_threshold = {}, {}
-    for event in SecurityEventRecord.objects.filter(occurred_at__gte=since).only("event_type", "suppressed", "decision_trace", "payload")[:20000]:
+    eventi = list(SecurityEventRecord.objects.filter(occurred_at__gte=since, occurred_at__lt=until)
+                  .only("event_type", "suppressed", "decision_trace", "payload").order_by("-occurred_at")[:MAX_EVENTI])
+    for event in eventi:
         trace = event.decision_trace or {}
         decision = trace.get("decision", "")
         if event.suppressed or decision == "suppressed_kpi_only":
@@ -101,7 +118,7 @@ def build_review(days=30, now=None):
     from security.models import SecurityAlertActionLog, SecurityEscalationRule
 
     missed = list(
-        SecurityAlertActionLog.objects.filter(action="manual_escalation", created_at__gte=since).select_related("alert").order_by("-created_at")[:10]
+        SecurityAlertActionLog.objects.filter(action="manual_escalation", created_at__gte=since, created_at__lt=until).select_related("alert").order_by("-created_at")[:10]
     )
     learned_rules = list(SecurityEscalationRule.objects.filter(is_active=True).order_by("-hit_count", "-created_at")[:8])
     closures = [
@@ -112,6 +129,9 @@ def build_review(days=30, now=None):
     return {
         "days": days,
         "since": since,
+        "inizio": inizio,
+        "fine": fine,
+        "parziale": len(alerts) >= MAX_ALERT or len(eventi) >= MAX_EVENTI,
         "alerts_total": len(alerts),
         "closed_total": sum(1 for alert in alerts if alert.status in CLOSED),
         "false_positive_total": sum(1 for alert in alerts if alert.status == Status.FALSE_POSITIVE),
@@ -133,7 +153,9 @@ def build_review(days=30, now=None):
 
 def review_as_text(review):
     """Il riepilogo in righe di testo per l'AI: conteggi, titoli, motivi. Mai payload o corpi delle mail."""
-    lines = [f"Periodo: ultimi {review['days']} giorni. Alert: {review['alerts_total']}, chiusi {review['closed_total']}, "
+    periodo = (f"dal {review['inizio']:%d/%m/%Y} al {review['fine']:%d/%m/%Y}" if review.get("inizio") and review.get("fine")
+               else f"ultimi {review['days']} giorni")
+    lines = [f"Periodo: {periodo}. Alert: {review['alerts_total']}, chiusi {review['closed_total']}, "
              f"falsi positivi {review['false_positive_total']}."]
     for row in review["recurring"]:
         lines.append(f"Ricorrente: «{row['example']}» ({row['label']}) {row['total']} volte: {row['status_text']}"

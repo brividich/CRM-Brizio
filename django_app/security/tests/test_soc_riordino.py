@@ -168,7 +168,8 @@ class TempiEAnalisiTests(_Base):
         self.assertEqual(self.client.get(reverse("security:analisi_periodo") + "?giorni=13").context["giorni"], 30)
 
     def test_le_pagine_di_prima_restano_uguali(self):
-        for rotta in ("report", "kpis", "history", "watchguard_patch_tempi", "cve_correzioni"):
+        # Report, KPI e Storico ora sono in Analisi del periodo: test_soc_accorpamenti.
+        for rotta in ("watchguard_patch_tempi", "cve_correzioni"):
             self.assertEqual(self.client.get(reverse(f"security:{rotta}")).status_code, 200, rotta)
 
 

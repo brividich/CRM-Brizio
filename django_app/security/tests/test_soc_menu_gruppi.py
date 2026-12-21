@@ -46,14 +46,14 @@ class MenuGruppiTests(TestCase):
             self.assertIn(f'class="active" aria-current="page">{attiva}</a>', terza, route)
 
     def test_salute_dei_dati_raccoglie_battito_letture_e_carica_report(self):
-        for route, attiva in (("salute_dati", "Per fonte"), ("battito", "Battito del SOC"), ("letture", "Letture automatiche"),
+        for route, attiva in (("salute_dati", "Fonti e battito"), ("letture", "Letture automatiche"),
                               ("inbox", "Carica report")):
             sub, terza = self._sottomenu(route)
             self.assertIn('class="active" aria-current="page">Salute dei dati</a>', sub, route)
             self.assertIn(f'class="active" aria-current="page">{attiva}</a>', terza, route)
 
     def test_conformita_e_report(self):
-        for route in ("analisi_periodo", "report", "history", "kpis"):
+        for route in ("analisi_periodo",):
             sub, _terza = self._sottomenu(route)
             self.assertIn('class="active" aria-current="page">Analisi del periodo</a>', sub, route)
         sub, _terza = self._sottomenu("dipendenze_portale")

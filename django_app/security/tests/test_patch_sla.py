@@ -124,7 +124,7 @@ class PatchSlaPagineTests(TestCase):
         self.assertIn("Acme Patch late", testo)
         self.assertNotIn("Acme Patch done", testo)
         self.assertContains(self.client.get(reverse("security:watchguard_pc")), url)
-        self.assertContains(self.client.get(reverse("security:report") + "?period=last_30"), "Patch (WatchGuard)")
+        self.assertContains(self.client.get(reverse("security:report") + "?period=last_30", follow=True), "Patch (WatchGuard)")
         self.assertEqual(self.client.get(reverse("security:report_pdf") + "?period=last_30").status_code, 200)
 
     def test_scheda_asset(self):

@@ -1,4 +1,4 @@
-"""Report periodico del Security Center: anteprima in pagina e PDF con gli stessi dati."""
+"""Report periodico del Security Center in PDF (la pagina è «Analisi del periodo», con gli stessi dati) e conformità ISO 27001."""
 from django.http import HttpResponse
 from django.shortcuts import render
 
@@ -21,15 +21,13 @@ def _period(request):
 
 
 def report_page(request):
+    """Vecchio indirizzo del report: ora è una sezione di «Analisi del periodo» (senza periodo: settimana scorsa)."""
     if not can_view_security_center(request.user):
         return _denied(request)
-    preset, start, end, label = _period(request)
-    return render(request, "security/report.html", {
-        "report": build_report(start, end, label),
-        "presets": PRESETS,
-        "preset": preset,
-        "query": request.GET.urlencode(),
-    })
+    from .views import rinvia
+
+    preset = request.GET.get("period", "")
+    return rinvia(request, "analisi_periodo", ancora="report", period=preset if preset in dict(PRESETS) else "last_week")
 
 
 def report_pdf(request):

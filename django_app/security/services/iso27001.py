@@ -566,7 +566,7 @@ def _v_8_16(dal, al):
     from security.models import SecurityLetturaLog
     from security.services import battito, letture
 
-    ev = [_evidenza("Battito del SOC", "security:battito"), _evidenza("Letture automatiche", "security:letture")]
+    ev = [_evidenza("Battito del SOC", "security:salute_dati", "scheda=battito"), _evidenza("Letture automatiche", "security:letture")]
     try:
         s = battito.stato()
     except Exception:  # noqa: BLE001

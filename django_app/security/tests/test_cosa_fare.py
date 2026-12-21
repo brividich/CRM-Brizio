@@ -57,7 +57,7 @@ class CosaFareTests(CoperturaTests):
         self.client.force_login(utente)
         self._alert()
         cache.clear()
-        r = self.client.get(reverse("security:cosa_fare_oggi"))
+        r = self.client.get(reverse("security:cosa_fare_oggi"), follow=True)
         self.assertContains(r, "Cosa fare oggi")
         self.assertContains(r, "Decidi il backup di")
         self.assertContains(r, "Perché")

@@ -83,6 +83,8 @@ Il pulsante **Test** accetta un campione di metriche in JSON (es. `{"value": 1}`
 
 ## Soppressioni
 
+Si creano e si modificano in **Impostazioni › Soppressioni e silenzi**, con **Nuova soppressione**.
+
 | Campo | Significato | Consiglio |
 | --- | --- | --- |
 | Tipo evento | Evento da silenziare | Sii specifico |

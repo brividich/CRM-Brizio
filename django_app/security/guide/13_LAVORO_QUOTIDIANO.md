@@ -14,15 +14,15 @@ In cima a ogni pagina c'è l'intestazione blu con il nome della pagina, la casel
 | **Persone e accessi** | Utenti, Gruppi mail, Account AD, Accessi VPN | |
 | **Registro accessi** | Panoramica, Consulta, Report, Conformità | Conformità: Requisiti, Amministratori di sistema, Archivio e sigilli, Verifica annuale, Conservazione e trattamento |
 | **Conformità e report** | Analisi del periodo, ISO 27001, Librerie del portale | |
-| **Impostazioni** | Salute dei dati, Avvisi e automatismi, Soppressioni e silenzi, Raccolta del registro, Configurazione, Guida | Salute dei dati: Per fonte, Battito del SOC, Letture automatiche, Carica report · Raccolta del registro: Fonti, Server e virtualizzazione, Attività della raccolta, Spazio e manutenzione |
+| **Impostazioni** | Salute dei dati, Avvisi e automatismi, Soppressioni e silenzi, Raccolta del registro, Configurazione, Guida | Salute dei dati: Fonti e battito, Letture automatiche, Carica report · Raccolta del registro: Fonti, Server e virtualizzazione, Attività della raccolta, Spazio e manutenzione |
 
-Le pagine di prima restano raggiungibili con lo stesso indirizzo e accendono la voce in cui sono finite: Alert, Ticket e Incidenti (dettagli e filtri avanzati) stanno sotto **Da gestire**; Patch e protezione, Vulnerabilità e la scheda CVE sotto **Da correggere**; Report, KPI e Storico sotto **Analisi del periodo**. Il vecchio «Tutto ciò che è aperto» porta a **Da gestire** con le aperte. Il **Registro accessi**, **Account AD** e **Raccolta del registro** compaiono solo a chi ha l'azione «Consultare il registro accessi»; le voci di Impostazioni, tranne la Guida, solo a chi può aprire le impostazioni del SOC.
+Le pagine di prima restano raggiungibili con lo stesso indirizzo e accendono la voce in cui sono finite: Alert, Ticket e Incidenti (dettagli e filtri avanzati) stanno sotto **Da gestire**; Patch e protezione, Vulnerabilità e la scheda CVE sotto **Da correggere**; i vecchi indirizzi di Report, KPI e Storico portano ad **Analisi del periodo**, «Cosa fare oggi» alla **Panoramica**, Battito a **Salute dei dati**, la vecchia pagina delle regole di soppressione a **Soppressioni e silenzi**, sempre con i filtri che avevano. Il vecchio «Tutto ciò che è aperto» porta a **Da gestire** con le aperte. Il **Registro accessi**, **Account AD** e **Raccolta del registro** compaiono solo a chi ha l'azione «Consultare il registro accessi»; le voci di Impostazioni, tranne la Guida, solo a chi può aprire le impostazioni del SOC.
 
-La scheda **Configurazione** di Impostazioni (la vecchia Panoramica delle impostazioni, solo con il permesso di configurazione) apre tutte le altre pagine, divise per compito: *Da dove arrivano i dati* (caselle mail, letture automatiche, sorgenti e parser, inventario software, software e CVE), *Cosa diventa un alert* (regole, soppressioni, automatismi di rientro, backup attesi), *Chi viene avvisato* (avvisi e automatismi, canali di notifica, ticket), *Controllo e manutenzione* (diagnostica, autoconfigurazione, elaborazione, registro modifiche, impostazioni tecniche). Ogni voce dice a cosa serve e com'è messa («2 caselle attive · ultima lettura oggi alle 12:10»; pallino verde, arancione o rosso). In cima **Da sistemare** elenca solo le cose concrete da fare (nessuna casella attiva, letture con errore, nessun canale di notifica, software da collegare alle CVE, sorgenti in ritardo, job di backup non configurati), ognuna con il link. Nelle pagine aperte dalla Panoramica, sotto il menu, «← Configurazione» riporta indietro.
+La scheda **Configurazione** di Impostazioni (la vecchia Panoramica delle impostazioni, solo con il permesso di configurazione) apre tutte le altre pagine, divise per compito: *Da dove arrivano i dati* (caselle mail, letture automatiche, sorgenti e parser, inventario software, software e CVE), *Cosa diventa un alert* (regole, soppressioni, automatismi di rientro, backup attesi), *Chi viene avvisato* (avvisi e automatismi, canali di notifica, ticket), *Controllo e manutenzione* (diagnostica, autoconfigurazione, elaborazione, registro modifiche, impostazioni tecniche). Ogni voce dice a cosa serve e com'è messa («2 caselle attive · ultima lettura oggi alle 12:10»; pallino verde, arancione o rosso). In cima **Da sistemare** elenca solo le cose concrete da fare (nessuna casella attiva, letture con errore, nessun canale di notifica, software da collegare alle CVE, sorgenti in ritardo, backup attesi non arrivati), ognuna con il link. Nelle pagine aperte dalla Panoramica, sotto il menu, «← Configurazione» riporta indietro.
 
 ## Da dove partire
 
-1. Apri **Situazione › Panoramica**. In alto c'è il verdetto della giornata con il numero delle segnalazioni aperte (le urgenti sono nella barra di stato), sotto le prime righe di **Cosa fare oggi** (vedi sotto), dalla più urgente, ognuna con il pulsante che porta dove si fa. A destra la sintesi dell'AI e le **Fonti dati**, con l'ora dell'ultimo report di ogni casella.
+1. Apri **Situazione › Panoramica**. In alto c'è il verdetto della giornata con il numero delle segnalazioni aperte (le urgenti sono nella barra di stato), sotto l'elenco completo di **Cosa fare oggi** (vedi sotto), dalla più urgente, ognuna con il pulsante che porta dove si fa. A destra la sintesi dell'AI e le **Fonti dati**, con l'ora dell'ultimo report di ogni casella.
 2. Se ti serve un riassunto, in **Sintesi del giorno** premi **Chiedi all'AI**: l'AI aziendale riassume in poche frasi cosa è più urgente e da dove partire. Nessun dato esce dall'azienda.
 3. Apri **Segnalazioni › Da gestire**: tutti gli incidenti, i ticket e gli alert ancora aperti, per tutto il team, dal più urgente. Non c'è un elenco «per persona»: chi è libero prende la voce in cima; il chip **Senza responsabile** mostra quelle che nessuno segue.
 4. Guarda **Postura dei PC**: un riquadro per PC con il suo **indice di postura** (0-100, la stessa regola e lo stesso numero della scheda del dispositivo), dal peggiore. In alto l'indice medio e i filtri **A rischio** (sotto 50), **Da migliorare** (50-79), **Postura buona** (80 e oltre), più la ricerca per nome. Passando sopra a un riquadro si vede il motivo principale; un clic apre la scheda del PC. Accanto al numero una freccia dice di quanto è cambiato in 7 giorni (▼ rossa se peggiora, ▲ verde se migliora). Il calcolo resta in memoria 10 minuti: **Ricalcola** lo rifà subito.
@@ -120,7 +120,7 @@ Falso allarme, Normale, Doppione, PC spento, Rischio accettato e Silenzia contan
 
 ## Cosa fare oggi
 
-**Situazione › Cosa fare oggi** (`/soc/oggi/`) mette in un solo elenco quello che prima stava in cinque posti (Da guardare adesso, Da fare a mano, Proposte AI, Da correggere, Backup). Una riga per **problema reale**, non per alert, con:
+**Cosa fare oggi**, in cima a **Situazione › Panoramica**, mette in un solo elenco quello che prima stava in cinque posti (Da guardare adesso, Da fare a mano, Proposte AI, Da correggere, Backup). Una riga per **problema reale**, non per alert, con:
 
 - **urgenza**: *Subito* (backup fermi o falliti, vulnerabilità già usate dagli attaccanti o oltre il termine di correzione, alert critici, notifiche di legge), *In settimana*, *Quando puoi*;
 - il **titolo** che dice il gesto: «Aggiorna Teamviewer su NBSGENTILE», «Fai ripartire il backup di 6 server», «Decidi: accesso insolito a Microsoft 365 su …»;
@@ -129,8 +129,6 @@ Falso allarme, Normale, Doppione, PC spento, Rischio accettato e Silenzia contan
 - il pulsante che porta dove si fa (piano aggiornamenti, Backup › Server, la decisione in Proposte AI…).
 
 Da dove arriva ogni riga, una volta sola: notifiche NIS2/GDPR in scadenza; backup (server fermi o falliti, server senza backup, job fermi, report attesi non arrivati, PC con backup ko); un programma del **piano aggiornamenti** per riga (i primi 12, poi «gli altri N programmi»); gli alert ancora **da decidere** che il piano non chiude, uno per gruppo, con la proposta dell'AI se c'è; le vulnerabilità di Defender che il portale non può verificare (senza programma né dati NVD), in una riga sola; le cose che solo una persona può sistemare (letture che non riescono o leggono poco, password degli account del portale in scadenza, chiave NVD mancante); gli altri punti della Situazione (protezione dei PC, licenze, firewall). Non c'è niente da spuntare: una voce sparisce quando il problema non c'è più. Calcolo ogni 5 minuti; «Ricalcola» lo rifà subito.
-
-Le prime 6 righe sono anche nella **Panoramica**, al posto di «Da guardare adesso» e «Da fare a mano».
 
 ## Piano aggiornamenti
 
@@ -215,12 +213,12 @@ Nella lista ticket il filtro **Responsabile › Non assegnati** mostra i ticket 
 
 ## Analisi dello storico
 
-La sezione **Storico** di **Conformità e report › Analisi del periodo** (pagina completa: Analisi dello storico) guarda indietro di 30, 90 o più giorni e mostra cosa migliorare:
+La sezione **Storico** di **Conformità e report › Analisi del periodo** guarda il periodo scelto in alto e mostra cosa migliorare:
 
 - **Alert che si ripetono** e come sono finiti;
 - **Falsi positivi ricorrenti**: candidati a una regola di soppressione; **Crea soppressione** (per chi configura il SOC) apre il modulo della soppressione manuale già compilato con nome, sorgente, tipo di evento e motivo, da rivedere prima di salvare;
 - **Scartati dal motore** e **Allarmi mancati** (eventi promossi a mano);
-- **Fermi**: alert aperti da più di 7 giorni, ticket fermi da più di 14;
+- **Fermi** (stato di adesso, qualunque sia il periodo): alert aperti da più di 7 giorni, ticket fermi da più di 14;
 - **Come sono stati chiusi**: i motivi scritti da chi li ha gestiti.
 
 **Analizza con l'AI** propone fino a 5 azioni (soppressioni, cause da risolvere alla radice, ticket da chiudere o riassegnare). Non cambia nulla: decidi tu.

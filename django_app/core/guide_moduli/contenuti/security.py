@@ -26,7 +26,7 @@ GUIDA = {
             "blocchi": [
                 ("passi", [
                     "Apri il Security Center: la «Panoramica IT» dice in una riga se va tutto bene.",
-                    "Guarda «Cosa fare oggi»: un problema per riga, dal più urgente, con perché, cosa fare, su quali PC e quanti alert chiude.",
+                    "Guarda «Cosa fare oggi», in cima alla Panoramica: un problema per riga, dal più urgente, con perché, cosa fare, su quali PC e quanti alert chiude.",
                     "Apri un allarme: «Spiega con l'AI» lo spiega in parole semplici, «Cosa sappiamo» mostra lo storico.",
                     "«Proponi la soluzione» dà causa probabile, passi e verifica, e prepara il modulo di chiusura con esito e motivo: chiudi tu, dopo aver controllato.",
                     "Letture automatiche: sotto un errore noto c'è «Cosa fare» (password LDAP cambiata, DHCP/DNS spostato, Veeam fermo, chiave NVD); "
@@ -54,7 +54,7 @@ GUIDA = {
                     "Evidenze di un alert: «Verifica integrità» ricalcola l'impronta SHA-256 e dice se sono integre o alterate; «Esporta» scarica tutto con la catena di custodia.",
                     "Backup › Da controllare: anche i job fermi (girava ogni giorno e non gira da più del doppio del solito), con avviso «Job di backup fermo». "
                     "Backup › Server: ogni server (Windows Server dall'inventario, asset Server/VM) con il backup che lo copre; «Correggi» abbina il nome della VM o segna «non serve backup» con il motivo. "
-                    "Situazione › Cosa fare oggi: un solo elenco al posto di Da guardare adesso e Da fare a mano: backup, programmi da aggiornare (uno per riga dal piano), alert da decidere, letture ferme, password in scadenza, chiave NVD; ogni riga dice perché, cosa fare, dove e quanti alert chiude, e sparisce da sola quando è a posto. "
+                    "Panoramica › Cosa fare oggi: l'elenco completo, uno solo: backup, programmi da aggiornare (uno per riga dal piano), alert da decidere, letture ferme, password in scadenza, chiave NVD; ogni riga dice perché, cosa fare, dove e quanti alert chiude, e sparisce da sola quando è a posto. "
                     "Backup › Prove di ripristino: registra ogni prova di ripristino; una fallita apre un alert, una in ritardo oltre i 90 giorni manda un promemoria. "
                     "L'allegato (facoltativo, max 10 MB) può essere PDF, PNG/JPG, TXT/LOG/CSV, Word o Excel e il contenuto deve corrispondere all'estensione.",
                     "Backup: clic su un PC o su un job apre il pannello laterale con gli alert di backup aperti, «Prendo in carico» e «Chiudi» (esito e motivo); "
@@ -383,10 +383,13 @@ GUIDA = {
                     "«Dispositivi › Esposizione › Da correggere»: una riga per PC con patch mancanti e CVE aperte; le CVE con rischio accettato "
                     "restano fuori; ordine: prima oltre il termine, poi CVE sfruttate (KEV), poi il termine più vicino.",
                     "«Dispositivi › Esposizione › Tempi di correzione»: tempi di patch e CVE nello stesso periodo (30 o 90 giorni, 12 mesi o tutto).",
-                    "«Conformità e report › Analisi del periodo»: Report, KPI e Storico negli ultimi 7, 30 o 90 giorni fino a oggi.",
+                    "«Conformità e report › Analisi del periodo»: Report, KPI e Storico con lo stesso periodo: ultimi 7, 30 o 90 giorni "
+                    "(anche «Fino al» una data passata), settimana o mese scorso, mese corrente, intervallo libero fino a un anno.",
                     "«Impostazioni › Salute dei dati»: una riga per fonte con quattro esiti (Da sistemare, Da guardare, Regolare, Spenta); "
-                    "le fonti del registro solo per chi può consultarlo; la riga «Carica report» guarda gli errori degli ultimi 7 giorni.",
-                    "«Impostazioni › Soppressioni e silenzi»: soppressioni del SOC e silenzi del Registro accessi in due sezioni. "
+                    "le fonti del registro solo per chi può consultarlo; la riga «Carica report» guarda gli errori degli ultimi 7 giorni. "
+                    "La scheda «Battito del SOC» mostra i giri automatici.",
+                    "«Impostazioni › Soppressioni e silenzi»: soppressioni del SOC (con «Nuova soppressione», Modifica, "
+                    "Disattiva, Elimina e Revoca per chi configura) e silenzi del Registro accessi. "
                     "«Configurazione» è la vecchia Panoramica delle impostazioni.",
                 ]),
             ],
@@ -606,7 +609,7 @@ GUIDA = {
                     "Impostazioni › «Letture automatiche»: una scheda per ogni lettura (caselle, Defender, Entra, Secure Score, Intune, "
                     "licenze M365, WatchGuard, CVE, proposte AI, switch, PC sostituiti con lo stesso nome) con ultimo giro, cosa ha letto, errore, storico e «Esegui ora» "
                     "(serve il permesso di configurazione; la pagina si aggiorna da sola finché il giro è in corso).",
-                    "Impostazioni › «Battito del SOC»: tutto quello che il SOC fa da solo in una schermata. Coda dei lavori "
+                    "Impostazioni › Salute dei dati › scheda «Battito del SOC»: tutto quello che il SOC fa da solo in una schermata. Coda dei lavori "
                     "(qcluster) viva o ferma, letture in ritardo o in errore con la spiegazione, prossimi giri e mappa degli "
                     "ultimi 14 giorni (un quadretto per giorno: verde tutti i giri riusciti, arancione qualcuno no, rosso "
                     "nessuno, bordo tratteggiato non ha girato).",
@@ -942,7 +945,7 @@ GUIDA = {
         {
             "sintomo": "Sembra che il SOC non legga più niente (alert, backup, CVE fermi)",
             "fare": [
-                "Apri Impostazioni › «Battito del SOC»: in alto lo stato della coda dei lavori (qcluster).",
+                "Apri Impostazioni › Salute dei dati › «Battito del SOC»: in alto lo stato della coda dei lavori (qcluster).",
                 "«Il qcluster sembra fermo»: riavvia il servizio dei lavori in background sul server del portale; dopo pochi minuti la mappa torna verde.",
                 "Coda regolare ma una lettura «In ritardo» o rossa: aprila in «Letture automatiche», premi «Esegui ora» e leggi l'errore.",
                 "«Schedule non registrato»: dopo un aggiornamento manca setup_q_schedules sul server.",

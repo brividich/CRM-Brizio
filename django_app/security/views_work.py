@@ -1466,12 +1466,12 @@ def letture_page(request):
 
 
 def battito_page(request):
-    """Impostazioni › Battito del SOC: ogni lettura e lavoro automatico, ultimo e prossimo giro, mappa di 14 giorni."""
+    """Vecchio indirizzo del Battito: ora è una scheda di «Salute dei dati» (le ancore #bt-… le tiene il browser)."""
     if not can_view_security_center(request.user):
         return _denied(request)
-    from .services import battito
+    from .views import rinvia
 
-    return render(request, "security/battito.html", battito.stato())
+    return rinvia(request, "salute_dati", scheda="battito")
 
 
 @require_POST
