@@ -1,7 +1,8 @@
 {# Mappa porte dello switch: dispositivi collegati per membro dello stack. Contesto: asset, switch_mappa. #}
 <div class="af-swmap" id="asset-switch-mappa">
-  <h3 class="af-it-sub">Mappa porte dello switch</h3>
-  <p class="af-note">Dispositivi che indicano questo switch ({{ asset.asset_tag }}) o che usano le sue porte{% if switch_mappa.prefisso_effettivo %} <strong class="af-it-mono">{{ switch_mappa.prefisso_effettivo }}{% if switch_mappa.membro %}.{{ switch_mappa.membro }}{% endif %}</strong>{% endif %}{% if switch_mappa.rack %}, nel rack <a href="{% url 'assets:rete_rack_detail' switch_mappa.rack.id %}"><strong>{{ switch_mappa.rack.codice }}</strong> {{ switch_mappa.rack.nome }}</a>{% endif %}. Dati di inventario, non lettura in tempo reale delle porte.</p>
+  <h3 class="af-it-sub">{% if switch_mappa.e_switch %}Mappa porte dello switch{% else %}Rack e porte · {{ switch_mappa.tipo_label }}{% endif %}</h3>
+  {% if not switch_mappa.e_switch %}<p class="af-note">{% if switch_mappa.rack %}Nel rack <a href="{% url 'assets:rete_rack_detail' switch_mappa.rack.id %}"><strong>{{ switch_mappa.rack.codice }}</strong> {{ switch_mappa.rack.nome }}</a>. {% endif %}Non è uno switch: non prende le porte del rack.</p>
+  {% else %}<p class="af-note">Dispositivi che indicano questo switch ({{ asset.asset_tag }}) o che usano le sue porte{% if switch_mappa.prefisso_effettivo %} <strong class="af-it-mono">{{ switch_mappa.prefisso_effettivo }}{% if switch_mappa.membro %}.{{ switch_mappa.membro }}{% endif %}</strong>{% endif %}{% if switch_mappa.rack %}, nel rack <a href="{% url 'assets:rete_rack_detail' switch_mappa.rack.id %}"><strong>{{ switch_mappa.rack.codice }}</strong> {{ switch_mappa.rack.nome }}</a>{% endif %}. Dati di inventario, non lettura in tempo reale delle porte.</p>{% endif %}
   {% if switch_mappa.can_edit %}
   <form method="post" action="{% url 'assets:asset_rete_prefisso' asset.id %}" class="af-swmap-collega">
     {% csrf_token %}
@@ -10,33 +11,37 @@
         <option value="">— nessun rack —</option>
         {% for r in switch_mappa.rack_disponibili %}<option value="{{ r.id }}"{% if switch_mappa.rack and switch_mappa.rack.id == r.id %} selected{% endif %}>{{ r.codice }} — {{ r.nome }}{% if r.prefisso_porte %} (porte {{ r.prefisso_porte }}){% endif %}</option>{% endfor %}
       </select></label>
-    <label><span class="af-net-label">Membro dello stack</span>
+    <label><span class="af-net-label">Tipo</span>
+      <select name="tipo">{% for valore, etichetta in switch_mappa.tipi %}<option value="{{ valore }}"{% if switch_mappa.tipo == valore %} selected{% endif %}>{{ etichetta }}</option>{% endfor %}</select></label>
+    <label><span class="af-net-label">Numero di porte</span>
+      <input type="number" name="porte" min="1" max="128" value="{{ switch_mappa.porte|default_if_none:"" }}" placeholder="{% if switch_mappa.porte_unita %}{{ switch_mappa.porte_unita }} (dedotto){% else %}Es. 24{% endif %}"></label>
+    <label class="af-solo-switch"><span class="af-net-label">Membro dello stack</span>
       <input type="text" name="membro" value="{{ switch_mappa.membro }}" maxlength="3" pattern="[0-9]{1,3}" inputmode="numeric" placeholder="Es. 2" title="Numero dell'unità nello stack: 1, 2, 3… Vuoto se lo switch è da solo." class="af-it-mono"></label>
-    <label><span class="af-net-label">Prefisso porte proprio</span>
+    <label class="af-solo-switch"><span class="af-net-label">Prefisso porte proprio</span>
       <input type="text" name="prefisso" value="{{ switch_mappa.prefisso }}" maxlength="20" pattern="[A-Za-z0-9]{1,20}" placeholder="{% if switch_mappa.rack.prefisso_porte %}{{ switch_mappa.rack.prefisso_porte }} dal rack{% else %}Es. A0{% endif %}" list="asset-swmap-prefissi" class="af-it-mono"></label>
     <datalist id="asset-swmap-prefissi">{% for p in switch_mappa.prefissi_liberi %}<option value="{{ p.prefisso }}">{{ p.porte }} porte senza switch</option>{% endfor %}</datalist>
     <button type="submit" class="af-btn af-btn-sm">Salva collocazione</button>
-    <span class="af-note af-swmap-aiuto">Switch singolo: porte «{{ switch_mappa.rack.prefisso_porte|default:"A1" }}.x», membro vuoto. Stack: membro 2 = porte «{{ switch_mappa.rack.prefisso_porte|default:"A0" }}.2.x»; uno switch senza membro prende le porte che nessun altro membro reclama. La porta del patch panel (AX.Y) è un dato a parte e non decide lo switch. Il prefisso proprio serve solo se diverso da quello del rack.{% if switch_mappa.prefissi_liberi %} Prefissi senza switch: {% for p in switch_mappa.prefissi_liberi %}<strong class="af-it-mono">{{ p.prefisso }}</strong> ({{ p.porte }}){% if not forloop.last %}, {% endif %}{% endfor %}.{% endif %}{% if not switch_mappa.rack_disponibili %} Nessun rack censito: crealo in <a href="{% url 'assets:rete_rack' %}">Rack e switch</a>.{% endif %}</span>
+    <span class="af-note af-swmap-aiuto af-solo-switch">Switch singolo: porte «{{ switch_mappa.rack.prefisso_porte|default:"A1" }}.x», membro vuoto. Stack: membro 2 = porte «{{ switch_mappa.rack.prefisso_porte|default:"A0" }}.2.x»; uno switch senza membro prende le porte che nessun altro membro reclama. La porta del patch panel (AX.Y) è un dato a parte e non decide lo switch. Il prefisso proprio serve solo se diverso da quello del rack.{% if switch_mappa.prefissi_liberi %} Prefissi senza switch: {% for p in switch_mappa.prefissi_liberi %}<strong class="af-it-mono">{{ p.prefisso }}</strong> ({{ p.porte }}){% if not forloop.last %}, {% endif %}{% endfor %}.{% endif %}{% if not switch_mappa.rack_disponibili %} Nessun rack censito: crealo in <a href="{% url 'assets:rete_rack' %}">Rack e switch</a>.{% endif %}</span>
   </form>
   {% endif %}
-  {% if switch_mappa.totale %}
+  {% if switch_mappa.totale or switch_mappa.pannelli %}
     {% if switch_mappa.vlan %}<div class="af-swmap-legenda"><span class="af-net-label">VLAN</span>{% for v in switch_mappa.vlan %}<span class="af-swmap-chip {{ v.classe }}">{{ v.vlan }}</span>{% endfor %}<span class="af-swmap-chip af-vlx">senza VLAN</span></div>{% endif %}
     {% for pannello in switch_mappa.pannelli %}
     <div class="af-swmap-pannello">
-      <div class="af-swmap-titolo"><strong class="af-it-mono">{{ pannello.titolo }}</strong>{% if pannello.membro %} <span>membro {{ pannello.membro }}</span>{% endif %}<span class="af-swmap-occ">{{ pannello.occupate }} / {{ pannello.totale }} porte censite</span></div>
+      <div class="af-swmap-titolo"><strong class="af-it-mono">{{ pannello.titolo }}</strong>{% if pannello.membro %} <span>membro {{ pannello.membro }}</span>{% endif %}<span class="af-swmap-occ">{% if pannello.oltre %}<strong>porta {{ pannello.oltre }} oltre il numero di porte</strong> · {% endif %}{{ pannello.occupate }} / {{ pannello.totale }} porte occupate</span></div>
       <div class="af-swmap-frontale" role="list">
         <div class="af-swmap-fila">{% for slot in pannello.sopra %}{% include "assets/partials/rete_switch_porta.html" %}{% endfor %}</div>
         <div class="af-swmap-fila">{% for slot in pannello.sotto %}{% include "assets/partials/rete_switch_porta.html" %}{% endfor %}</div>
       </div>
     </div>
     {% endfor %}
-    <details class="af-it-disclosure"><summary>Elenco dispositivi collegati · {{ switch_mappa.totale }}</summary>
+    {% if switch_mappa.totale %}<details class="af-it-disclosure"><summary>Elenco dispositivi collegati · {{ switch_mappa.totale }}</summary>
       <div class="table-wrap"><table class="table af-swmap-tab"><thead><tr><th>Porta SW</th><th>Dispositivo</th><th>IP</th><th>VLAN</th><th>Patch panel</th><th>Collegato da</th></tr></thead><tbody>
       {% for ep in switch_mappa.collegati %}<tr><td class="af-it-mono">{{ ep.switch_port|default:"—" }}</td><td><a href="{% url 'assets:asset_view' ep.asset_id %}">{{ ep.asset.asset_tag }}</a> {{ ep.asset.name }}</td><td class="af-it-mono">{{ ep.ip|default:"—" }}</td><td>{{ ep.vlan|default_if_none:"—" }}</td><td class="af-it-mono">{{ ep.punto|default:"—" }}</td><td>{% if ep.da_prefisso %}prefisso porte{% else %}switch indicato{% endif %}</td></tr>{% endfor %}
       </tbody></table></div>
-    </details>
+    </details>{% endif %}
     {% if switch_mappa.altre %}<p class="af-note">{{ switch_mappa.altre|length }} collegamenti con porta in formato non riconosciuto: sono nell'elenco sopra.</p>{% endif %}
-  {% else %}
+  {% elif switch_mappa.e_switch %}
     <p class="af-it-empty">Nessun dispositivo collegato a questo switch.{% if not switch_mappa.prefisso_effettivo %} Indica il rack o il prefisso porte qui sopra (es. A0).{% endif %}</p>
   {% endif %}
 </div>

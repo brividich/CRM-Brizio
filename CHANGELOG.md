@@ -9,6 +9,13 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Rack: tipo e porte degli apparati, apparati nuovi, PC con cavo e Wi-Fi (21/12/2026)
+- Dalla pagina del rack: «+ Aggiungi apparato» (già censito o nuovo), «Modifica» con tipo, numero di porte, membro e prefisso, «Togli dal rack» (`services/rete_rack.py`, `views_rete_rack.py`, `rete_rack.html`, `rete_rack_detail.html`, `rete_apparato_campi.html`).
+- Firewall, SAN/NAS e server non prendono più le porte del rack; il frontale ha il numero di porte vero, scritto a mano o letto dal modello (`services/rete_switch.py`, `rete_switch_mappa.html`).
+- «Dispositivi su uno switch sbagliato»: chi indica uno switch dismesso o scritto a mano si sposta in blocco su quello giusto (`rete_rack_da_sistemare.html`).
+- Interfacce con «Cavo (LAN)» o «Wi-Fi»: un PC può avere due IP e il Wi-Fi non occupa porte (`views_asset_rete.py`, `rete_interfacce*.html`, `asset-it.css`).
+- Guide, `docs/moduli/assets.md`. Test: `tests_rete_rack.py`. Migrazione assets 0191; serve `collectstatic`.
+
 ### SOC: Fonti dei dati in una pagina sola, scheda alert più corta, ultimi doppioni (21/12/2026)
 - «Fonti dei dati» sostituisce Salute dei dati e Letture automatiche: fonti divise per sistema, con collegamento, stato, cosa non si vede se si ferma, «Esegui ora» e interruttori sul posto (`services/fonti.py`, `salute_dati.html`, `fonti_contenuto.html`, `fonte_riga.html`, `fonti.css`, `fonti.js`). Le caselle spente ora si vedono. I vecchi indirizzi restano validi.
 - «Cosa fare oggi»: gli alert di un ticket sono una voce sola che apre il ticket (`services/cosa_fare.py`).

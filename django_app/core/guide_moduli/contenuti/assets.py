@@ -337,15 +337,19 @@ GUIDA = {
                 ("passi", [
                     "Apri Asset → «Rack e switch» e premi «+ Nuovo rack»: Codice, Nome, «Prefisso porte switch» (es. A0) "
                     "e «Prefisso patch panel» (es. Q0); premi «Crea rack».",
-                    "Apri la scheda di ogni switch del rack, tab «Tecnica e rete»: scegli il «Rack»; solo per uno stack scrivi il "
-                    "«Membro dello stack» (1, 2, 3… = porte A0.1.x, A0.2.x…); uno switch da solo (porte A1.x) lo lascia vuoto. "
-                    "Premi «Salva collocazione».",
+                    "Apri il rack e premi «+ Aggiungi apparato»: scegli un asset già censito oppure compila «Nuovo, non ancora censito». "
+                    "Indica il tipo (solo uno Switch prende le porte del rack; firewall, SAN/NAS e server no) e, se diverso da quello "
+                    "dedotto, il numero di porte. Il «Membro dello stack» (1, 2, 3… = porte A0.1.x, A0.2.x…) serve solo agli stack.",
+                    "Per correggere usa «Modifica» sotto l'apparato; «Togli dal rack» lo lascia censito.",
                     "Torna su «Rack e switch»: ogni rack elenca i suoi switch con le porte servite (A0.1, A0.2…) e i dispositivi collegati; "
                     "un clic sul rack mostra il frontale di ogni switch.",
                 ]),
                 ("p", "In cima il riepilogo: i riquadri gialli «Punti rete senza switch» e «Apparati senza rack» portano agli elenchi da sistemare "
-                      "(«Colloca →» apre la scheda dello switch). Nella pagina del rack la colonna «Cosa manca» spiega perché un punto rete non arriva a uno switch. "
+                      "(accanto a ogni apparato scegli il rack e premi «Colloca»). «Su uno switch sbagliato» raccoglie i dispositivi rimasti su uno switch "
+                      "dismesso o scritto a mano: scegli quello giusto e premi «Sposta i selezionati». Nella pagina del rack la colonna «Cosa manca» spiega perché un punto rete non arriva a uno switch. "
                       "Nella scheda di un PC il percorso è Rack → Switch → Porta SW → Porta patch panel."),
+                ("p", "PC o notebook con cavo e Wi-Fi: nella sua scheda, tab «Tecnica e rete», «Modifica rete», una riga per ogni "
+                      "collegamento («Cavo (LAN)» o «Wi-Fi») con IP e MAC propri. Il Wi-Fi non occupa porte dello switch."),
             ],
         },
         {
