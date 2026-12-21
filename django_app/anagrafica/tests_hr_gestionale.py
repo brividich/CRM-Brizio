@@ -7,6 +7,7 @@ scrivono la tabella ``anagrafica_dipendenti``.
 from __future__ import annotations
 
 from datetime import date, timedelta
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
@@ -183,6 +184,8 @@ class MotoreUnicoTest(_Scenario):
         self.assertEqual(voci[0]["ultima"], self.visita)
 
 
+# Qui si prova lo scadenzario, non quali qualifiche servono (tests_qualifiche_non_richieste).
+@patch("anagrafica.services.requisiti.qualifica_da_seguire", new=lambda *a, **k: lambda lid, tipo: True)
 class ScadenzarioQualificheTest(TestCase):
     def test_rinnovo_non_lascia_la_vecchia_scaduta(self):
         dip = AnagraficaDipendente.objects.create(nome="Anna", cognome="Verdi", aliasusername="averdi.test")

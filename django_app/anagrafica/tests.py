@@ -862,7 +862,9 @@ class AnagraficaDipendentiViewTests(TestCase):
             self.client.get(f"{url}?m={_foto_versione(civile.foto.name)}")
             self.assertEqual(len(os.listdir(cartella)), 1)
             # Senza ?m resta la foto intera (scheda dipendente).
-            self.assertNotEqual(self.client.get(url)["Content-Type"], "image/jpeg")
+            intera = self.client.get(url)
+            self.assertNotEqual(intera["Content-Type"], "image/jpeg")
+            b"".join(intera.streaming_content)  # letto e chiuso: su Windows il file aperto blocca la pulizia della cartella
 
     def test_foto_304_con_etag_e_miniatura_in_memoria(self):
         from PIL import Image
@@ -896,6 +898,7 @@ class AnagraficaDipendentiViewTests(TestCase):
             intera = self.client.get(url, HTTP_IF_NONE_MATCH=etag)
             self.assertEqual(intera.status_code, 200)
             self.assertNotEqual(intera["ETag"], etag)
+            b"".join(intera.streaming_content)
             vd._MINIATURE.clear()
 
     def test_civil_form_can_upload_employee_photo(self):
@@ -1412,7 +1415,7 @@ class DocumentoDipendenteUploadTests(TestCase):
         template = get_template("anagrafica/pages/dipendente_detail.html")
         source = template.template.source
 
-        self.assertIn(".webp,.msg\"", source)
+        self.assertIn(".webp,.msg,.mp4\"", source)
         self.assertNotIn(".msg,.html", source)
 
 
@@ -1936,6 +1939,7 @@ class ScadenzarioEstesoTests(TestCase):
         resp = self.client.get(reverse("anagrafica:scadenzario"))
         self.assertNotContains(resp, "Corso facoltativo X")
 
+    @patch("anagrafica.services.requisiti.qualifica_da_seguire", new=lambda *a, **k: lambda lid, tipo: True)
     def test_qualifica_scaduta_mostra_azione_rinnova(self):
         from datetime import timedelta
         from django.utils import timezone

@@ -8,6 +8,7 @@ creata dall'helper condiviso `_ensure_anagrafica_table`.
 from __future__ import annotations
 
 from datetime import date, timedelta
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.core.files.base import ContentFile
@@ -68,6 +69,8 @@ def _insert_dipendente(legacy_id: int, nome: str, cognome: str, **extra) -> int:
     return legacy_id
 
 
+# Qui si prova lo scadenzario, non quali qualifiche servono (tests_qualifiche_non_richieste).
+@patch("anagrafica.services.requisiti.qualifica_da_seguire", new=lambda *a, **k: lambda lid, tipo: True)
 @override_settings(LEGACY_AUTH_ENABLED=False, SECURE_SSL_REDIRECT=False)
 class ExportPersoneTests(TestCase):
     """L'area «Persone»: 7 liste, 7 spec, xlsx + pdf + filtri della querystring."""

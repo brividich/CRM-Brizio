@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 from datetime import date, timedelta
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
@@ -64,6 +65,8 @@ class SoglieUnicheTests(TestCase):
             cruscotto_hr._tono_scadenza(oggi + timedelta(days=75), oggi, cruscotto_hr.SOGLIA_GIORNI_VISITE), "")
 
 
+# Qui si prova lo scadenzario, non quali qualifiche servono (tests_qualifiche_non_richieste).
+@patch("anagrafica.services.requisiti.qualifica_da_seguire", new=lambda *a, **k: lambda lid, tipo: True)
 @override_settings(**_OVR)
 class ScadenzarioUnificatoSoglieTests(TestCase):
     @classmethod
