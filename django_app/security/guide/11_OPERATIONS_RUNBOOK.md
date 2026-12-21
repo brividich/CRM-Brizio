@@ -5,7 +5,7 @@ Checklist per tenere il Security Center in salute. Le cadenze sono indicative: a
 ## Giornaliera
 
 - Apri la **dashboard** (`/soc/`) e controlla alert aperti e critici.
-- Lavora la coda **alert** (`/soc/alerts/`): prendi in carico, risolvi o chiudi.
+- Lavora le **segnalazioni** (`/soc/segnalazioni/`): prendi in carico, risolvi o chiudi.
 - Controlla i **ticket** di remediation aperti, in particolare le CVE ad alto CVSS.
 - Verifica i **backup** falliti o mancanti.
 - Controlla eventuali **avvisi parser** in diagnostica.

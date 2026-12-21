@@ -37,7 +37,7 @@ PESO_AREA = {"Incidenti": 0, "Backup": 1, "Da decidere": 2, "Computer": 3, "Aggi
 MAX_PROGRAMMI = 12  # gli altri programmi del piano: una riga «e altri N» verso il piano completo
 
 # Tipi di alert che il piano aggiornamenti copre programma per programma: qui non si ripetono come «da decidere».
-TIPI_DEL_PIANO = ("cve_impact_confirmed", "cve_sla_scaduta", "vulnerability_finding")
+TIPI_DEL_PIANO = ("cve_programma", "cve_impact_confirmed", "cve_sla_scaduta", "vulnerability_finding")
 
 # Programmi che non ricevono più correzioni: non c'è una versione «giusta», vanno tolti.
 FINE_VITA = {
@@ -158,7 +158,7 @@ def _backup(now):
             SETTIMANA, "Backup", f"Sistema il backup di {len(ko)} PC",
             "Su questi PC l'ultimo backup è fallito o non ce n'è uno riuscito di recente: i loro file non sono al sicuro.",
             "Apri l'elenco: per ogni PC c'è l'ultimo esito e da quanto non riesce.",
-            reverse("security:backup") + "?giorni=7&stato=ko#pc", "Vedi i PC", dove=[_pc(r["name"]) for r in ko], chiave="bk:pc"))
+            metriche.url_backup_ko(), "Vedi i PC", dove=[_pc(r["name"]) for r in ko], chiave="bk:pc"))
     return out
 
 

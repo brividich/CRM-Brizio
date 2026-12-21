@@ -1,0 +1,11 @@
+{# Ambiti di «Non avvisarmi più per questi»: quanti alert avrebbe evitato ciascuno (services/silenzia.py). #}
+{% if blocco %}<p class="sec-muted sec-small">{{ blocco|capfirst }}.</p>{% else %}
+<fieldset class="sa-ambiti">
+  <legend>Per cosa?</legend>
+  {% for a in ambiti %}
+  <label><input type="radio" name="silenzia_ambito" value="{{ a.codice }}"{% if forloop.first %} checked{% endif %}> <span>{{ a.etichetta }} <small class="sec-muted">{% if a.evitati == 1 %}1 alert{% else %}{{ a.evitati }} alert{% endif %} in {{ giorni_stima }} giorni</small></span></label>
+  {% endfor %}
+</fieldset>
+<label>Per quanto? <select name="silenzia_giorni">{% for g, testo in durate %}<option value="{{ g }}"{% if g == predefinita %} selected{% endif %}>{{ testo }}</option>{% endfor %}</select></label>
+<p class="sec-muted sec-small">Se arriva più grave, o se è una minaccia, ti avviso lo stesso.</p>
+{% endif %}

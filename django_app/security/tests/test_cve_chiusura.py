@@ -25,6 +25,8 @@ CVE = "CVE-2099-0501"
 
 class _Base(TestCase):
     def setUp(self):
+        # Qui si provano gli alert per CVE (opzione «per programma» spenta); gli altri sono in test_cve_programmi.
+        soc_settings.save({"cve.programmi.attivo": False}, None)
         cache.delete_many([cve_impact.LOCK_KEY, cve_impact.QUEUED_KEY, cve_impact.RERUN_KEY])
         self.addCleanup(cache.delete_many, [cve_impact.LOCK_KEY, cve_impact.QUEUED_KEY, cve_impact.RERUN_KEY])
         self.admin = get_user_model().objects.create(username="cve_ch_admin", is_staff=True, is_superuser=True)

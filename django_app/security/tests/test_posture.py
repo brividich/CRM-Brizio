@@ -106,7 +106,7 @@ class NoHardcodedNumbersTest(TestCase):
     TEMPLATES = Path(__file__).resolve().parents[1] / "templates" / "security"
 
     def test_no_fake_values_in_templates(self):
-        for name in ("dashboard.html", "kpis.html", "pipeline.html"):
+        for name in ("dashboard.html", "partials/kpi_corpo.html", "analisi_periodo.html", "pipeline.html"):
             text = (self.TEMPLATES / name).read_text(encoding="utf-8")
             self.assertNotIn("--score:72", text, name)
             self.assertNotIn("sec-chart-line", text, name)
@@ -123,4 +123,4 @@ class NoHardcodedNumbersTest(TestCase):
         self.assertIn("<strong>1</strong> segnalazioni aperte", html)
         self.assertIn("<polyline", html)
         for name in ("security:kpis", "security:pipeline"):
-            self.assertEqual(self.client.get(reverse(name)).status_code, 200, name)
+            self.assertEqual(self.client.get(reverse(name), follow=True).status_code, 200, name)

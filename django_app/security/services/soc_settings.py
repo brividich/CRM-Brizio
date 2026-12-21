@@ -188,6 +188,9 @@ SECTIONS = [
                    "Oltre questi giorni l'inventario è «vecchio»: gli esiti diventano da verificare.", "int", min_value=1, max_value=180),
             Option("cve.impatto.alert", True, "Apri un alert quando un PC risulta impattato",
                    "Solo per CVE critiche (CVSS 9 o più) o sfruttate attivamente (CISA KEV). Un alert per CVE, che si aggiorna se altri PC si aggiungono."),
+            Option("cve.programmi.attivo", True, "Un alert per programma da aggiornare",
+                   "«Aggiorna Chrome su 31 PC» invece di un alert per ogni CVE: dentro ci sono le CVE e i PC, e si chiude da solo "
+                   "quando i PC sono aggiornati. Vale anche per le mail di Defender e i termini di correzione. Spento: un alert per CVE."),
             Option("cve.impatto.ticket", True, "Apri anche il ticket di rimedio",
                    "Se la CVE ha già un ticket aperto (per esempio da Defender), l'alert si collega a quello."),
             Option("cve.windows.per_build", False, "Riconosci la release di Windows dalla build",
@@ -700,6 +703,10 @@ SECTIONS = [
                    "Se è fermo più di un PC su cinque (ferie, chiusura) non se ne aprono e i giorni ripartono."),
             Option("wg.ticket_agente.giorni", 7, "Ticket dopo", "Giorni con l'agente vecchio o fermo.", "int", min_value=2,
                    max_value=90, unit="giorni"),
+            Option("wg.inventario_fermo.giorni", 14, "Inventario fermo dopo",
+                   "Giorni senza programmi o versioni nuove su un PC il cui elenco WatchGuard ha un agente più vecchio di quello vero. "
+                   "Le CVE di quel PC diventano «da verificare» e, se i ticket per l'agente sono accesi, si apre il ticket.",
+                   "int", min_value=3, max_value=90, unit="giorni"),
         ],
     },
     {
@@ -842,6 +849,17 @@ SECTIONS = [
             Option("postura.avviso.soglia", 50, "Soglia di postura", "Si avvisa solo quando un PC passa sotto la soglia, una volta.",
                    "int", min_value=10, max_value=90, unit="punti"),
             Option("postura.avviso.canali", [], "Canali", "Dove avvisare. Senza canali niente avviso: i PC sotto soglia si vedono comunque nella mappa «Postura dei PC».", "channels"),
+        ],
+    },
+    {
+        "code": "incrocio",
+        "title": "Incrocio delle fonti",
+        "intro": "Mette insieme i segnali di WatchGuard, Microsoft, VPN, Registro accessi e inventario sullo stesso PC, sulla stessa persona "
+                 "o dallo stesso indirizzo. Se il quadro è serio nasce un alert solo che li elenca.",
+        "options": [
+            Option("incrocio.attivo", True, "Avvisa quando più segnali cadono sullo stesso soggetto",
+                   "Due segnali ostili di tipo diverso, oppure malware o un contatto malevolo su un PC senza protezione. Le CVE già sfruttate alzano la gravità."),
+            Option("incrocio.giorni", 7, "Finestra", "Quanto possono essere lontani fra loro i segnali.", "int", min_value=1, max_value=30, unit="giorni"),
         ],
     },
     {

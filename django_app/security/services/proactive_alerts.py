@@ -196,7 +196,7 @@ def check_report(now=None):
         f"Incidenti         : {inc['total']} (significativi NIS2: {inc['significant']})",
         "",
         "Il PDF completo è allegato alla mail.",
-        _link(f"/soc/report/?period=custom&from={start:%Y-%m-%d}&to={end:%Y-%m-%d}"),
+        _link(f"/soc/report/analisi/?period=custom&from={start:%Y-%m-%d}&to={end:%Y-%m-%d}"),
     ])
     pdf = (f"report-soc-{start:%Y%m%d}-{end:%Y%m%d}.pdf", render_period_report_pdf(report), "application/pdf")
     return _send(_channels("report.auto.canali"), event_kind=EVENT_REPORT, severity=Severity.INFO,

@@ -14,12 +14,13 @@ from __future__ import annotations
 
 import logging
 import re
+import time
 from collections import Counter, defaultdict
 from datetime import timedelta
 
 from django.core.cache import cache
 from django.db import transaction
-from django.db.models import Count, Max, Q
+from django.db.models import Count, Max, Min, Q
 from django.utils import timezone
 
 from security.models import (
@@ -30,7 +31,7 @@ from security.models import (
     SoftwareCpeMapping,
     SoftwareInstallation,
 )
-from security.services import soc_settings, software_inventory, windows_build
+from security.services import soc_settings, software_inventory, wg_inventario, windows_build
 from security.services.versioning import in_range
 
 logger = logging.getLogger(__name__)
@@ -43,6 +44,15 @@ LOCK_KEY = "security:cve_recompute:in_corso"
 QUEUED_KEY = "security:cve_recompute:accodato"
 RERUN_KEY = "security:cve_recompute:da_rifare"
 LOCK_TTL = 900
+# Giro a tappe: un solo task da 110 s non bastava più per tutte le CVE. La coda lo uccideva a metà e il successivo
+# ricominciava dalle stesse, quindi le altre restavano ferme (dal 15 al 21/12/2026). Ogni tappa si ferma da sola prima
+# del limite, salva dove è arrivata (``impact_computed_at``) e mette in coda la successiva.
+GIRO_KEY = "security:cve_recompute:giro"  # {"inizio", "errate"}: restano da fare le CVE calcolate prima di «inizio»
+GIRO_TTL = 6 * 3600
+IN_CORSO_TTL = 180  # poco più del limite del task: una tappa uccisa non blocca le successive
+TAPPA_SECONDI = 70  # la tappa finisce prima dei 110 s del task (``cve_feeds.queue_recompute``)
+CHIUSURA_ENTRO_SECONDI = 30  # oltre, i passi finali del giro vanno in una tappa loro
+LOTTO = 200  # CVE lette per volta (SQL Server: massimo 2100 parametri)
 
 # Componenti di Windows aggiornati da Windows Update: la versione nell'inventario (2.0.0.0, 4.0.0.0…) è quella del
 # componente e resta uguale dopo le patch, quindi il confronto con i criteri NVD («= 2.0») non prova niente.
@@ -92,6 +102,17 @@ def _confirmed_mappings():
     return out
 
 
+def _inventario_vecchio(install, stale_before, cosa):
+    """Perché l'inventario di questa riga non prova niente («» se è recente)."""
+    fermo = getattr(install, "fermo_dal", None)
+    if fermo:
+        return (f"L'inventario WatchGuard di questo PC è fermo (ultima novità il {fermo:%d/%m/%Y}), anche se la lettura riesce: "
+                f"{cosa} può essere cambiata. Va sistemato l'agente WatchGuard.")
+    if install.last_inventory_date < stale_before:
+        return f"Inventario vecchio (oltre {freshness_days()} giorni): {cosa} può essere cambiata."
+    return ""
+
+
 def _evaluate_install(record, criterion, install, stale_before, auto_pairs=frozenset()):
     name = f"{install.product_raw} {install.version_raw}".strip()
     where = install.host_display or install.host
@@ -107,8 +128,9 @@ def _evaluate_install(record, criterion, install, stale_before, auto_pairs=froze
         start_including=criterion.get("start_including"), start_excluding=criterion.get("start_excluding"),
         end_including=criterion.get("end_including"), end_excluding=criterion.get("end_excluding"),
     )
-    if install.last_inventory_date < stale_before:
-        return SecurityCveImpact.TO_VERIFY, f"{base}. Inventario vecchio (oltre {freshness_days()} giorni): la versione può essere cambiata."
+    vecchio = _inventario_vecchio(install, stale_before, "la versione")
+    if vecchio:
+        return SecurityCveImpact.TO_VERIFY, f"{base}. {vecchio}"
     if verdict is None:
         return SecurityCveImpact.TO_VERIFY, f"{base}. Versione «{install.version_raw}» non confrontabile in modo affidabile."
     if verdict and (criterion.get("requires_platform") or record.ambiguous_configuration):
@@ -165,18 +187,24 @@ class Contesto:
         self.not_applicable = set(SoftwareCpeMapping.objects.filter(not_applicable=True).values_list("vendor", "product"))
         # Senza versione non c'è niente da confrontare con i range: il programma resta nell'inventario, non qui.
         self.installs = list(SoftwareInstallation.objects.filter(still_detected=True).exclude(version_raw=""))
+        # PC con l'elenco WatchGuard fermo: la data della lettura è di oggi, i programmi no.
+        fermi = wg_inventario.fermi()
+        for install in self.installs:
+            install.fermo_dal = fermi.get(install.host) if wg_inventario.solo_watchguard(install) else None
         # Esiti «da verificare» decisi da una persona accettando una proposta dell'AI (services.cpe_ai).
         self.verifiche = _verifiche_accettate()
         self.per_prodotto = defaultdict(list)
         self.per_host = defaultdict(list)
         self.per_pk = {install.pk: install for install in self.installs}
-        # Nome prodotto già in minuscolo: ``nome_contiene`` lo cercava rifacendo ``lower()`` su tutto
-        # l'inventario a ogni criterio (oltre un milione e mezzo di chiamate per una CVE).
-        self._prodotti_ci: list = []
-        for install in self.installs:
+        # Lo stesso programma sta su molti PC e la stessa domanda torna per migliaia di CVE: i nomi si confrontano una
+        # volta per programma (non per installazione) e le risposte si tengono per tutto il giro.
+        self._per_nome = defaultdict(list)
+        self._simili: dict = {}
+        self._da_defender: dict = {}
+        for posto, install in enumerate(self.installs):
             self.per_prodotto[(_ci(install.vendor), _ci(install.product))].append(install)
             self.per_host[install.host].append(install)
-            self._prodotti_ci.append((_ci(install.product), install))
+            self._per_nome[(install.vendor, install.product)].append((posto, install))
         # Release di Windows dalla build (services.windows_build): sistemi operativi Windows con famiglia e build.
         # None = come da impostazione; True/False forzato (anteprima di windows_build).
         self.windows_per_build = (bool(soc_settings.value("cve.windows.per_build")) if windows_per_build is None
@@ -202,8 +230,24 @@ class Contesto:
                 visti.setdefault(install.pk, install)
         return list(visti.values())
 
-    def nome_contiene(self, testo):
-        return [install for prodotto, install in self._prodotti_ci if testo in prodotto]
+    def simili(self, cpe_name):
+        """Installazioni dal nome simile al prodotto CPE (già passato da ``_key``), escluse quelle «non applicabile»."""
+        if cpe_name not in self._simili:
+            parola, trovate = cpe_name.split(" ")[0], []
+            for (vendor, product), installs in self._per_nome.items():
+                if parola not in _ci(product) or (vendor, product) in self.not_applicable:
+                    continue
+                chiave = _key(product)
+                if cpe_name in chiave or chiave in cpe_name:
+                    trovate.extend(installs)
+            self._simili[cpe_name] = [install for _posto, install in sorted(trovate, key=lambda t: t[0])]
+        return self._simili[cpe_name]
+
+    def installazione_defender(self, riga):
+        chiave = (riga.host, riga.produttore, riga.prodotto)
+        if chiave not in self._da_defender:
+            self._da_defender[chiave] = _installazione_defender(self, riga)
+        return self._da_defender[chiave]
 
 
 def evaluate(record, today=None, ctx=None):
@@ -229,10 +273,7 @@ def evaluate(record, today=None, ctx=None):
         cpe_name = _key(criterion.get("product"))
         if not cpe_name:
             continue
-        similar = [
-            install for install in ctx.nome_contiene(cpe_name.split(" ")[0])
-            if (install.vendor, install.product) not in ctx.not_applicable and (cpe_name in _key(install.product) or _key(install.product) in cpe_name)
-        ]
+        similar = ctx.simili(cpe_name)
         unmapped.append({"cpe": f"{pair[0]}:{pair[1]}", "similar": len(similar)})
         for install in similar:
             text = (f"{install.product_raw} {install.version_raw} installato su {install.host_display or install.host}; "
@@ -262,7 +303,7 @@ def _aggiungi_defender(record, ctx, per_host):
     dice che il PC è a posto i due non concordano: «da verificare». Senza un programma corrispondente sul PC
     (o se è «non applicabile») non si aggiunge niente: resta nel confronto come «solo Defender»."""
     for riga in ctx.defender.get(record.cve_id, []):
-        install = _installazione_defender(ctx, riga)
+        install = ctx.installazione_defender(riga)
         if install is None:
             continue
         testo = (f"Defender la segnala su {install.host_display or install.host}: {riga.prodotto} {riga.versione}"
@@ -295,9 +336,9 @@ def _valuta_windows(record, criteri, ctx, stale_before, per_host, today=None):
                 f"release {release}")
         if motivo:
             outcome, text = SecurityCveImpact.TO_VERIFY, f"{base}: {motivo}; {_source_text(install)}."
-        elif install.last_inventory_date < stale_before:
+        elif _inventario_vecchio(install, stale_before, "la release"):
             outcome, text = (SecurityCveImpact.TO_VERIFY,
-                             f"{base}; {_source_text(install)}. Inventario vecchio (oltre {freshness_days()} giorni): la release può essere cambiata.")
+                             f"{base}; {_source_text(install)}. {_inventario_vecchio(install, stale_before, 'la release')}")
         else:
             colpite = sorted({windows_build.nome_release(famiglia, c.build) for c in criteri if c.famiglia == famiglia})
             outcome, text = (SecurityCveImpact.NOT_IMPACTED,
@@ -345,11 +386,22 @@ def _risoluzione(record, prima, inst, ctx, now):
     )
 
 
-def recompute(record, today=None, ctx=None):
+def _uguali(vecchie, nuove):
+    """Gli esiti salvati sono già quelli appena calcolati?"""
+    def dati(r):
+        return r.outcome, r.explanation, r.installation_id, r.hub_asset_id, r.inventory_date
+
+    return {r.host: dati(r) for r in vecchie} == {r.host: dati(r) for r in nuove}
+
+
+def recompute(record, today=None, ctx=None, vuote=None):
+    """Ricalcola e salva gli esiti di una CVE. ``vuote``: lista dove mettere le CVE senza esiti né prima né dopo,
+    che chi chiama segna come calcolate tutte insieme."""
     ctx = ctx or Contesto()
     per_host, _unmapped = evaluate(record, today, ctx)
     now = timezone.now()
-    prima = {r.host: r for r in record.impacts.filter(outcome__in=APERTI)}
+    salvate = list(record.impacts.all())
+    prima = {r.host: r for r in salvate if r.outcome in APERTI}
     before = {host for host, r in prima.items() if r.outcome == SecurityCveImpact.IMPACTS}
     rows = []
     for host, (outcome, texts, install, inventory_date) in per_host.items():
@@ -360,6 +412,10 @@ def recompute(record, today=None, ctx=None):
             cve=record, host=host[:255], installation=install, hub_asset_id=install.hub_asset_id, outcome=outcome,
             explanation="\n".join(texts)[:4000], inventory_date=inventory_date, computed_at=now, aperta_dal=aperta_dal,
         ))
+    record._new_impact_event = None
+    if not rows and not salvate and vuote is not None:
+        vuote.append(record.pk)
+        return 0
     # Il PC esposto al giro prima e non più adesso lascia la traccia della risoluzione.
     uscite = [r for host, r in prima.items() if per_host.get(host, (None,))[0] not in APERTI]
     # Le installazioni ancora rilevate sono già nel contesto; si legge solo quella che non c'è più.
@@ -367,8 +423,11 @@ def recompute(record, today=None, ctx=None):
     altre = SoftwareInstallation.objects.in_bulk(mancanti) if mancanti else {}
     risolte = [_risoluzione(record, r, ctx.per_pk.get(r.installation_id) or altre.get(r.installation_id), ctx, now) for r in uscite]
     with transaction.atomic():
-        SecurityCveImpact.objects.filter(cve=record).delete()
-        SecurityCveImpact.objects.bulk_create(rows, batch_size=100)
+        if _uguali(salvate, rows):
+            SecurityCveImpact.objects.filter(cve=record).update(computed_at=now)
+        else:
+            SecurityCveImpact.objects.filter(cve=record).delete()
+            SecurityCveImpact.objects.bulk_create(rows, batch_size=100)
         if risolte:
             SecurityCveRisoluzione.objects.bulk_create(risolte, batch_size=100)
         record.impact_computed_at = now
@@ -392,46 +451,122 @@ def recompute(record, today=None, ctx=None):
     return len(rows)
 
 
-def recompute_all(today=None):
-    if not cache.add(LOCK_KEY, timezone.now().isoformat(), LOCK_TTL):
+def _da_calcolare(giro):
+    """CVE del giro ancora da fare: prima quelle mai calcolate (NULL viene prima), poi le più vecchie."""
+    saltate = set(giro["errate"])
+    pks = (SecurityCveRecord.objects.filter(Q(impact_computed_at__isnull=True) | Q(impact_computed_at__lt=giro["inizio"]))
+           .order_by("impact_computed_at", "pk").values_list("pk", flat=True))
+    return [pk for pk in pks if pk not in saltate]
+
+
+def _tappa(giro, today, scadenza, clock):
+    """Calcola le CVE del giro fino alla ``scadenza``. Ritorna (esiti, eventi nuovi, finito).
+
+    Una CVE che va in errore si salta fino al giro dopo: non deve fermare le altre.
+    """
+    da_fare = _da_calcolare(giro)
+    if not da_fare:
+        return 0, 0, True
+    total, events, ctx = 0, 0, Contesto()
+    for start in range(0, len(da_fare), LOTTO):
+        vuote, tempo_finito = [], False
+        lotto = da_fare[start:start + LOTTO]
+        records = SecurityCveRecord.objects.prefetch_related("impacts").in_bulk(lotto)
+        try:
+            for pk in lotto:
+                record = records.get(pk)
+                if record is None:
+                    continue
+                try:
+                    total += recompute(record, today, ctx, vuote)
+                    events += 1 if record._new_impact_event else 0
+                except Exception:  # noqa: BLE001 - si riprova al giro dopo
+                    logger.exception("Impatti della CVE %s non calcolati", record.cve_id)
+                    giro["errate"].append(pk)
+                if clock() >= scadenza:
+                    tempo_finito = True
+                    break
+        finally:
+            if vuote:
+                SecurityCveRecord.objects.filter(pk__in=vuote).update(impact_computed_at=timezone.now())
+        if tempo_finito:
+            break
+    return total, events, not _da_calcolare(giro)
+
+
+def recompute_all(today=None, clock=time.monotonic):
+    """Una tappa del ricalcolo di tutte le CVE (di norma basta una); se il tempo finisce accoda la successiva.
+
+    Una richiesta che arriva a giro iniziato non lo fa ripartire da capo: il giro finisce, poi se ne fa un altro.
+    """
+    if not cache.add(LOCK_KEY, timezone.now().isoformat(), IN_CORSO_TTL):
         # Un ricalcolo è già in corso: lo si rifà alla sua fine, per non perdere le modifiche arrivate nel frattempo.
-        cache.set(RERUN_KEY, 1, LOCK_TTL)
+        cache.delete(QUEUED_KEY)
+        cache.set(RERUN_KEY, 1, GIRO_TTL)
         logger.info("Ricalcolo impatti CVE già in corso: rimandato alla sua fine")
         return 0
     cache.delete(QUEUED_KEY)
+    partenza, finito, continua = clock(), False, False
     try:
-        total, events = 0, 0
-        ctx = Contesto()
-        for record in SecurityCveRecord.objects.all():
-            total += recompute(record, today, ctx)
-            events += 1 if getattr(record, "_new_impact_event", None) else 0
+        giro = cache.get(GIRO_KEY) or {"inizio": timezone.now(), "errate": []}
+        cache.set(GIRO_KEY, giro, GIRO_TTL)
+        total, events, calcolate = _tappa(giro, today, partenza + TAPPA_SECONDI, clock)
+        cache.set(GIRO_KEY, giro, GIRO_TTL)
         if events:
             # Gli eventi passano dal motore regole come tutti gli altri: soppressioni, alert, ticket, notifiche.
             from security.services.rule_engine import evaluate_security_rules
 
             evaluate_security_rules()
-        try:
-            # Il piano di aggiornamento Windows segue lo stesso inventario: PC aggiornati = attività spuntate.
-            from security.services import windows_lavoro
-
-            windows_lavoro.aggiorna(today)
-        except Exception:  # noqa: BLE001 - il caso è un di più: il ricalcolo non deve fallire per lui
-            logger.exception("Aggiornamento del piano Windows non riuscito")
-        try:
-            # Chiusura con prove degli alert «PC con versione vulnerabile» (regola cve_impatto_risolto).
-            from security.services.auto_resolution import run_cve_impatto_risolto
-
-            run_cve_impatto_risolto()
-        except Exception:  # noqa: BLE001 - una chiusura mancata si ritenta al ciclo SOC successivo
-            logger.exception("Chiusura automatica degli alert CVE non riuscita")
+        if calcolate and clock() - partenza <= CHIUSURA_ENTRO_SECONDI:
+            _fine_giro(today)
+            cache.delete(GIRO_KEY)
+            finito = True
+        continua = not finito  # dopo un'eccezione no: riparte alla prossima richiesta, senza girare a vuoto
         return total
     finally:
         cache.delete(LOCK_KEY)
-        if cache.get(RERUN_KEY):
-            cache.delete(RERUN_KEY)
-            from security.services.cve_feeds import queue_recompute
+        from security.services.cve_feeds import queue_recompute
 
+        if continua:
+            queue_recompute(continua=True)
+        elif finito and cache.get(RERUN_KEY):
+            cache.delete(RERUN_KEY)
             queue_recompute()
+
+
+def esiti_fermi(ore=24, now=None):
+    """Quante CVE hanno esiti più vecchi di ``ore`` (con un inventario arrivato dopo) e da quando è ferma la più vecchia."""
+    limite = (now or timezone.now()) - timedelta(hours=ore)
+    ultimo = SoftwareInstallation.objects.aggregate(u=Max("last_seen_at"))["u"]
+    if ultimo is None:
+        return 0, None
+    vecchie = SecurityCveRecord.objects.filter(impact_computed_at__lt=min(limite, ultimo)).aggregate(
+        n=Count("pk"), prima=Min("impact_computed_at"))
+    return vecchie["n"], vecchie["prima"]
+
+
+def _fine_giro(today=None):
+    try:
+        # Un alert per programma da aggiornare: gli esiti sono completi solo adesso.
+        from security.services import cve_programmi
+
+        cve_programmi.sincronizza()
+    except Exception:  # noqa: BLE001 - il ciclo del SOC ci riprova
+        logger.exception("Alert per programma non aggiornati")
+    try:
+        # Il piano di aggiornamento Windows segue lo stesso inventario: PC aggiornati = attività spuntate.
+        from security.services import windows_lavoro
+
+        windows_lavoro.aggiorna(today)
+    except Exception:  # noqa: BLE001 - il caso è un di più: il ricalcolo non deve fallire per lui
+        logger.exception("Aggiornamento del piano Windows non riuscito")
+    try:
+        # Chiusura con prove degli alert «PC con versione vulnerabile» (regola cve_impatto_risolto).
+        from security.services.auto_resolution import run_cve_impatto_risolto
+
+        run_cve_impatto_risolto()
+    except Exception:  # noqa: BLE001 - una chiusura mancata si ritenta al ciclo SOC successivo
+        logger.exception("Chiusura automatica degli alert CVE non riuscita")
 
 
 # --- Alert sui PC impattati ---------------------------------------------------------------
@@ -508,6 +643,7 @@ def summary(record, today=None):
     counts = Counter(record.impacts.values_list("outcome", flat=True))
     stale_before = fresh_since(today)
     fresh_hosts = set(SoftwareInstallation.objects.filter(last_inventory_date__gte=stale_before).values_list("host", flat=True).distinct())
+    fresh_hosts -= set(wg_inventario.fermi())  # elenco fermo: «prodotto assente» non si può dire
     with_rows = set(record.impacts.values_list("host", flat=True))
     _per_host, unmapped = evaluate(record, today) if record.configurations else ({}, [])
     absent = len(fresh_hosts - with_rows)
@@ -519,6 +655,8 @@ def summary(record, today=None):
         "absent_hosts": absent,
         "inventory_date": latest,
         "inventory_fresh": bool(latest and latest >= stale_before),
+        "computed_at": record.impact_computed_at,
+        "computed_old": bool(record.impact_computed_at and latest and timezone.localdate(record.impact_computed_at) < latest),
         "no_configurations": not record.configurations,
         "nvd_missing": record.nvd_fetched_at is None,
         "unmapped": unmapped,
@@ -533,6 +671,10 @@ def closure_proposal(record, info):
         return False, "Configurazioni CVE non disponibili: da verificare."
     if info["impacts"] or info["to_verify"]:
         return False, "Ci sono host impattati o da verificare."
+    if info["computed_at"] is None:
+        return False, "Impatto non ancora calcolato: zero PC non vuol dire nessun PC."
+    if info["computed_old"]:
+        return False, "Gli esiti sono più vecchi dell'inventario: serve il ricalcolo."
     if not info["inventory_fresh"]:
         return False, "Inventario software non aggiornato di recente."
     if any(item["similar"] for item in info["unmapped"]):

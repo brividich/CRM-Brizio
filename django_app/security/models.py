@@ -555,6 +555,7 @@ class SecurityAlertSuppressionRule(models.Model):
 
     LEARNED_OWNER = "system:learned"
     LEARNED_SCOPE = "learned_fingerprint"
+    CLOSING_SCOPE = "alla_chiusura"  # «non avvisarmi più per questi» (services/silenzia.py)
 
     @property
     def is_learned(self):
@@ -576,6 +577,10 @@ class SecurityAlertSuppressionRule(models.Model):
             return False
         if self.severity and self.severity != event.severity:
             return False
+        if self.scope_type == self.CLOSING_SCOPE:
+            from security.services.silenzia import vale_ancora
+
+            return vale_ancora(self, event)
         conditions = self.conditions_json or self.match_payload or {}
         return all(event.payload.get(key) == value for key, value in conditions.items())
 

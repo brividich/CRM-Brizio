@@ -72,7 +72,7 @@ def attention_items(now=None):
     extra = alerts.count() - 5
     if extra > 0:
         items.append(_item("high", "Alert", f"Altri {extra} alert critici o alti aperti", "",
-                           reverse("security:alerts_list") + "?status=active&severity=critical&severity=high"))
+                           reverse("security:segnalazioni") + "?tipo=alert&gravita=critical&gravita=high"))
 
     # Backup contati per PC, come il riquadro «PC con backup ko» e la pagina Backup (filtro «Solo backup ko»).
     from security.services import metriche
@@ -87,7 +87,7 @@ def attention_items(now=None):
             detail = "nessun backup riuscito nel periodo"
         items.append(_item("high", "Backup", f"Backup ko: {row['name']}", detail, reverse("security:pc_detail") + "?nome=" + row["name"]))
     if len(ko) > 3:
-        items.append(_item("high", "Backup", f"Altri {len(ko) - 3} PC con backup ko", "", reverse("security:backup") + "?giorni=7&stato=ko#pc"))
+        items.append(_item("high", "Backup", f"Altri {len(ko) - 3} PC con backup ko", "", metriche.url_backup_ko()))
     # Job falliti che non nominano nessun PC (alcuni report danno solo il job): non entrano nel conteggio per PC,
     # quindi restano qui come job. Data del job, non dell'import; un punto per job (l'ultimo fallimento).
     from security.services.backup_center import device_runs
@@ -143,7 +143,8 @@ def attention_items(now=None):
     cve = metriche.cve_sui_pc()
     if cve.extra["gravi"]:
         items.append(_item("high", "Vulnerabilità", f"{cve.extra['gravi']} CVE gravi colpiscono i nostri PC",
-                           "sfruttate (CISA KEV) o con CVSS 9 o più, secondo l'inventario software", cve.url))
+                           "sfruttate (CISA KEV) o con CVSS 9 o più, secondo l'inventario software",
+                           reverse("security:vulnerabilities") + "?esito=gravi"))
     try:
         from security.services.source_heartbeat import source_status_rows
 

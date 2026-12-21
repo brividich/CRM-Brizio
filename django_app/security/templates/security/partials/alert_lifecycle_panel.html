@@ -1,11 +1,11 @@
-<aside id="alert-lifecycle-panel" class="sec-panel">
+{% load security_i18n %}<aside id="alert-lifecycle-panel" class="sec-panel">
   <div class="sec-section-head">
     <h2>Cosa vuoi fare?</h2>
     <span id="alert-status">{% include "security/partials/alert_status.html" with alert=alert %}</span>
   </div>
 
   {% if action_result %}
-    <p class="sec-action-result">{{ action_result }}{% if action_result_canonical %}<span class="sec-sr-only">{{ action_result_canonical }}</span>{% endif %}</p>
+    <p class="sec-action-result">{{ action_result }}{% if action_result_canonical %}<span class="sec-sr-only">{{ action_result_canonical }}</span>{% endif %}{% if silenziato %} {{ silenziato }}{% endif %}</p>
   {% endif %}
   {% if action_error %}<p class="sec-message sec-error" role="alert">{{ action_error }}</p>{% endif %}
 
@@ -71,6 +71,14 @@
     <form class="sa-chiudi" method="post" action="{% url 'security:alert_action' alert.pk 'close' %}" hx-post="{% url 'security:alert_action' alert.pk 'close' %}" hx-target="#alert-lifecycle-panel" hx-swap="outerHTML">
       {% csrf_token %}
       {% include "security/partials/motivo_chiusura.html" %}
+      {% if silenzia_blocco %}
+      <p class="sec-muted sec-small sa-silenzia">Continuerà ad avvisarti: {{ silenzia_blocco }}.</p>
+      {% elif request.user|puo_silenziare %}
+      <div class="sa-silenzia">
+        <label><input type="checkbox" name="silenzia" value="1" hx-get="{% url 'security:alert_silenzia' alert.pk %}" hx-trigger="change once" hx-target="#silenzia-ambiti" hx-swap="innerHTML"> Non avvisarmi più per questi</label>
+        <div id="silenzia-ambiti" aria-live="polite"></div>
+      </div>
+      {% endif %}
       <button type="submit">Chiudi</button>
     </form>
   {% endif %}

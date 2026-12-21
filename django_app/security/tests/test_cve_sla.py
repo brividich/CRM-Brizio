@@ -60,7 +60,10 @@ class ClasseETermineTests(TestCase):
 
 
 class _Base(TestCase):
+    programmi = False  # qui si provano gli alert per CVE; quelli per programma sono in test_cve_programmi
+
     def setUp(self):
+        soc_settings.save({"cve.programmi.attivo": self.programmi}, None)
         cache.delete_many([cve_impact.LOCK_KEY, cve_impact.QUEUED_KEY, cve_impact.RERUN_KEY])
         self.addCleanup(cache.delete_many, [cve_impact.LOCK_KEY, cve_impact.QUEUED_KEY, cve_impact.RERUN_KEY])
         self.admin = get_user_model().objects.create(username="sla_admin", is_staff=True, is_superuser=True)

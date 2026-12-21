@@ -116,16 +116,16 @@ class CaseViewTests(_Base):
     def test_list_defaults_to_active_and_links_detail(self):
         case = self._case()
         SecurityRemediationTicket.objects.create(source=self.source, title="Chiuso", dedup_hash="x", status=Status.CLOSED)
-        response = self.client.get(reverse("security:tickets_list"))
-        self.assertEqual(response.context["total"], 1)
+        response = self.client.get(reverse("security:tickets_list"), follow=True)
+        self.assertEqual(response.context["righe_totali"], 1)
         self.assertContains(response, reverse("security:case_detail", args=[case.pk]))
 
     def test_list_filters_assigned_to_me(self):
         mine = self._case()
         self.client.post(reverse("security:case_assign", args=[mine.pk]), {"assignee": "me"})
         self._case()
-        response = self.client.get(reverse("security:tickets_list"), {"assignee": "me"})
-        self.assertEqual(response.context["total"], 1)
+        response = self.client.get(reverse("security:tickets_list"), {"assignee": "me"}, follow=True)
+        self.assertEqual(response.context["righe_totali"], 1)
 
     def test_assign_take_and_assign_other(self):
         case = self._case()
@@ -203,11 +203,11 @@ class BulkAlertTests(_Base):
     def test_next_never_redirects_off_site(self):
         alert = self._alert()
         response = self.client.post(reverse("security:alerts_bulk"), {"alert_ids": [alert.pk], "action": "acknowledge", "next": "https://evil.example/x"})
-        self.assertEqual(response["Location"], reverse("security:alerts_list"))
+        self.assertEqual(response["Location"], reverse("security:segnalazioni"))
 
     def test_list_renders_bulk_controls(self):
         self._alert()
-        response = self.client.get(reverse("security:alerts_list"))
+        response = self.client.get(reverse("security:alerts_list"), follow=True)
         self.assertContains(response, 'name="alert_ids"')
         self.assertContains(response, reverse("security:alerts_bulk"))
 

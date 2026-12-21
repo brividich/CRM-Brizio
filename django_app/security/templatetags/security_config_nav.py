@@ -13,7 +13,7 @@ register = template.Library()
 # Pagine di configurazione (si aprono dalla Panoramica di Configurazione, per compito): accendono la scheda
 # «Configurazione» e mostrano il percorso «Configurazione › …».
 CONFIGURAZIONE = (
-    "admin_config", "admin_config_general", "admin_config_backups", "admin_config_ticketing", "admin_config_suppressions",
+    "admin_config", "admin_config_general", "admin_config_backups", "admin_config_ticketing",
     "admin_diagnostics", "admin_docs", "admin_addons", "admin_addon_detail", "admin_mailbox_sources_list",
     "admin_mailbox_source_detail", "admin_config_sources", "admin_config_parsers", "admin_config_alert_rules",
     "admin_config_notifications", "automation", "inventory", "inventory_map", "software_mapping", "admin_autoconfig",
@@ -23,13 +23,13 @@ CONFIGURAZIONE = (
 # (etichetta, rotta di ingresso, [(etichetta scheda, rotta, rotte che la accendono, solo per chi configura)])
 MENU = [
     ("Situazione", "dashboard", [
+        # Una pagina sola: «Cosa fare oggi» è in cima alla Panoramica (/soc/oggi/ porta lì).
         ("Panoramica", "dashboard", ("dashboard", "security_dashboard"), False),
-        ("Cosa fare oggi", "cosa_fare_oggi", ("cosa_fare_oggi",), False),
     ]),
     # «Da gestire» comprende le pagine di alert, ticket e incidenti (dettagli e filtri avanzati) e il vecchio
     # «Tutto ciò che è aperto» (redirect a Da gestire con le aperte).
     ("Segnalazioni", "segnalazioni", [
-        ("Da gestire", "segnalazioni", ("segnalazioni", "my_work", "alerts_list", "alert_detail", "tickets_list", "case_detail",
+        ("Da gestire", "segnalazioni", ("segnalazioni", "my_work", "alert_detail", "case_detail",
                                         "case_create", "incidents", "incident_create", "incident_detail", "incident_edit"), False),
         ("Proposte AI", "alert_proposte", ("alert_proposte",), False),
         ("ThreatSync", "threatsync", ("threatsync", "threatsync_detail"), False),
@@ -44,7 +44,7 @@ MENU = [
                                           "cve_correzioni", "accettazioni_rischio", "watchguard_task"), False),
         ("Backup", "backup", ("backup", "backup_device", "backup_log", "backup_ripristini"), False),
         ("Software", "software_soc", ("software_soc",), False),
-        ("Rete e VPN", "rete_adesso", ("rete_adesso", "rete_avvisi", "rete_indirizzi", "rete_macchine", "rete_vlan", "rete_spostamenti",
+        ("Rete e VPN", "rete_adesso", ("rete_adesso", "rete_indirizzi", "rete_macchine", "rete_vlan", "rete_spostamenti",
                                               "vpn_history", "firebox_report"), False),
     ]),
     ("Persone e accessi", "persone_utenti", [
@@ -69,16 +69,16 @@ MENU = [
                                                    "registro_log_verifica", "registro_log_conservazione"), False),
     ]),
     ("Conformità e report", "analisi_periodo", [
-        # Report, KPI e Storico sono sezioni della stessa pagina; le pagine di prima (altri periodi, dettaglio KPI) restano.
-        ("Analisi del periodo", "analisi_periodo", ("analisi_periodo", "report", "history", "kpis", "kpi_detail"), False),
+        # Report, KPI e Storico sono sezioni della stessa pagina: i vecchi indirizzi portano qui. Resta il dettaglio di un KPI.
+        ("Analisi del periodo", "analisi_periodo", ("analisi_periodo", "kpi_detail"), False),
         ("ISO 27001", "iso27001", ("iso27001",), False),
         ("Librerie del portale", "dipendenze_portale", ("dipendenze_portale",), False),
     ]),
     # Tutte le schede tranne la Guida seguono l'azione «impostazioni» della matrice.
     ("Impostazioni", None, [
-        ("Salute dei dati", "salute_dati", ("salute_dati", "battito", "letture", "inbox"), False),
+        ("Salute dei dati", "salute_dati", ("salute_dati", "letture", "inbox"), False),
         ("Avvisi e automatismi", "soc_settings", ("soc_settings",), False),
-        ("Soppressioni e silenzi", "suppressions", ("suppressions",), False),
+        ("Soppressioni e silenzi", "suppressions", ("suppressions", "admin_config_suppressions"), False),
         # Strumenti tecnici del Registro accessi (terza riga in GRUPPI).
         ("Raccolta del registro", "registro_log_fonti", ("registro_log_fonti", "registro_log_postazioni", "registro_log_infra",
                                                          "registro_log_attivita", "registro_log_manutenzione"), False),
@@ -113,7 +113,7 @@ GRUPPI = {
     ],
     "Rete e VPN": [
         ("In rete adesso", "rete_adesso", ("rete_adesso",)),
-        ("Avvisi", "rete_avvisi", ("rete_avvisi",)),
+
         ("Indirizzi IP", "rete_indirizzi", ("rete_indirizzi",)),
         ("Macchine e IoT", "rete_macchine", ("rete_macchine",)),
         ("VLAN", "rete_vlan", ("rete_vlan",)),
@@ -122,8 +122,7 @@ GRUPPI = {
         ("Report del Firebox", "firebox_report", ("firebox_report",)),
     ],
     "Salute dei dati": [
-        ("Per fonte", "salute_dati", ("salute_dati",)),
-        ("Battito del SOC", "battito", ("battito",)),
+        ("Fonti e battito", "salute_dati", ("salute_dati",)),
         ("Letture automatiche", "letture", ("letture",)),
         ("Carica report", "inbox", ("inbox",)),
     ],

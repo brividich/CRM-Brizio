@@ -25,13 +25,13 @@
 <section class="sec-panel" style="margin-top: 12px;" id="ciclo-cve">
   <div class="sec-section-head"><h2><svg class="sec-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg>Dalla segnalazione alla correzione (ultimi {{ ciclo.giorni }} giorni)</h2><a class="sec-small" href="{% url "security:doc_detail" "12-automatismi-e-vulnerabilita" %}#chiusura-con-prove">? Guida</a></div>
   <div class="sec-fact-grid">
-    {% url 'security:cve_correzioni' as url_correzioni %}{% url 'security:alerts_list' as url_alert %}
+    {% url 'security:cve_correzioni' as url_correzioni %}{% url 'security:segnalazioni' as url_alert %}
     <a class="sec-fact kpi-link" href="{{ url_correzioni }}?periodo=90&amp;come=correzioni" title="Apri le correzioni CVE degli ultimi 90 giorni"><span>PC corretti (aggiornati o programma rimosso)</span><strong>{{ ciclo.correzioni }}</strong></a>
     <a class="sec-fact kpi-link" href="{{ url_correzioni }}?periodo=90&amp;come=correzioni" title="Apri le correzioni da cui è calcolata la media (colonna Giorni)"><span>Giorni medi da «esposto dal» alla correzione</span><strong>{% if ciclo.giorni_medi is not None %}{{ ciclo.giorni_medi }}{% else %}—{% endif %}</strong></a>
     <a class="sec-fact kpi-link" href="{{ url_correzioni }}?periodo=90&amp;come=correzioni" title="Apri le correzioni da cui è calcolata la media (colonna Giorni)"><span>…per CVE critiche o sfruttate ({{ ciclo.correzioni_gravi }} PC)</span><strong>{% if ciclo.giorni_medi_gravi is not None %}{{ ciclo.giorni_medi_gravi }}{% else %}—{% endif %}</strong></a>
-    <a class="sec-fact kpi-link" href="{{ url_alert }}?tipo=cve&amp;status=inactive&amp;chiusi_dal={{ ciclo.dal|date:'Y-m-d' }}&amp;chiusi_al={{ ciclo.al|date:'Y-m-d' }}" title="Apri gli alert CVE chiusi nel periodo"><span>Alert CVE chiusi</span><strong>{{ ciclo.chiusi }}</strong> <small class="sec-muted">{% if ciclo.chiusi %}{{ ciclo.pct_auto }}% da soli con le prove, {{ ciclo.manuali }} a mano{% else %}nessuno{% endif %}</small></a>
+    <a class="sec-fact kpi-link" href="{{ url_alert }}?tema=cve&amp;stato=chiuse&amp;chiusi_dal={{ ciclo.dal|date:'Y-m-d' }}&amp;chiusi_al={{ ciclo.al|date:'Y-m-d' }}" title="Apri gli alert CVE chiusi nel periodo"><span>Alert CVE chiusi</span><strong>{{ ciclo.chiusi }}</strong> <small class="sec-muted">{% if ciclo.chiusi %}{{ ciclo.pct_auto }}% da soli con le prove, {{ ciclo.manuali }} a mano{% else %}nessuno{% endif %}</small></a>
     <div class="sec-fact"><span>Recidive (versione vulnerabile ricomparsa)</span><strong>{{ ciclo.recidive }}</strong></div>
-    <a class="sec-fact kpi-link" href="{{ url_alert }}?tipo=cve&amp;status=active" title="Apri gli alert CVE ancora da gestire"><span>Alert CVE ancora aperti</span><strong>{{ ciclo.aperti }}</strong></a>
+    <a class="sec-fact kpi-link" href="{{ url_alert }}?tema=cve" title="Apri gli alert CVE ancora da gestire"><span>Alert CVE ancora aperti</span><strong>{{ ciclo.aperti }}</strong></a>
   </div>
 </section>
 {% endif %}

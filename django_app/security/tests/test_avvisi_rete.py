@@ -30,29 +30,28 @@ class AvvisiReteTests(TestCase):
         self.assertEqual(avvisi_rete.conta(), {"aperti": 2, "alta": 2, "rete": 1, "critici": 1})
 
     def test_pagina_avvisi_solo_aperti_di_rete_e_asset(self):
-        r = self.client.get(reverse("security:rete_avvisi"))
+        r = self.client.get(reverse("security:rete_avvisi"), follow=True)
         self.assertEqual(r.status_code, 200)
-        self.assertContains(r, "Avvisi di rete e asset")
         self.assertContains(r, "Stesso MAC su due porte sintetico")
         self.assertContains(r, "Telecamera sintetica non raggiungibile")
         self.assertNotContains(r, "VLAN sbagliata sintetica chiusa")   # chiuso: fuori dalla vista di partenza
         self.assertNotContains(r, "Accessi negati sintetici")         # altro ambito
         self.assertContains(r, 'action="%s"' % reverse("security:alerts_bulk"))  # azioni in blocco della Coda alert
-        r = self.client.get(reverse("security:rete_avvisi") + "?status=active&fonte=critici")
+        r = self.client.get(reverse("security:rete_avvisi") + "?status=active&fonte=critici", follow=True)
         self.assertNotContains(r, "Stesso MAC su due porte sintetico")
         self.assertContains(r, "Telecamera sintetica non raggiungibile")
-        r = self.client.get(reverse("security:rete_avvisi") + "?status=")
+        r = self.client.get(reverse("security:rete_avvisi") + "?status=all", follow=True)
         self.assertContains(r, "VLAN sbagliata sintetica chiusa")
 
     def test_filtro_asset_e_rete_nella_coda_alert(self):
-        r = self.client.get(reverse("security:alerts_list"))
+        r = self.client.get(reverse("security:alerts_list"), follow=True)
         self.assertContains(r, "Accessi negati sintetici")
-        self.assertContains(r, "Asset e rete (2 da gestire)")
-        r = self.client.get(reverse("security:alerts_list") + "?ambito=asset_rete&status=active")
+        self.assertContains(r, "Solo rete e asset critici")
+        r = self.client.get(reverse("security:alerts_list") + "?ambito=asset_rete&status=active", follow=True)
         self.assertContains(r, "Stesso MAC su due porte sintetico")
         self.assertContains(r, "Telecamera sintetica non raggiungibile")
         self.assertNotContains(r, "Accessi negati sintetici")
-        self.assertEqual(r.context["total"], avvisi_rete.conta()["aperti"])
+        self.assertEqual(r.context["righe_totali"], avvisi_rete.conta()["aperti"])
 
     def test_aggiungi_switch_solo_con_la_gestione_dei_contatori(self):
         from unittest import mock

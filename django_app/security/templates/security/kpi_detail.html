@@ -8,7 +8,7 @@
 
 {% block soc_content %}
 <form class="kpi-filters" method="get">
-  <a class="sec-button" href="{% url 'security:kpis' %}?giorni={{ days }}&amp;al={{ end|date:'Y-m-d' }}">← Tutti i KPI</a>
+  <a class="sec-button" href="{{ tutti_url }}">← Tutti i KPI</a>
   <div class="kpi-chips" role="group" aria-label="Periodo">
     {% for p in periods %}<a class="kpi-chip{% if p == days %} active{% endif %}" href="?giorni={{ p }}&amp;al={{ end|date:'Y-m-d' }}">{{ p }} giorni</a>{% endfor %}
   </div>

@@ -94,21 +94,21 @@ class ElenchiPaginatiTests(_Base):
             SecurityAlert(source=self.source, title=f"Alert sintetico {i}", severity=Severity.LOW, status=Status.OPEN, dedup_hash=f"pg{i}")
             for i in range(105)
         ])
-        prima = self.client.get(reverse("security:alerts_list"))
-        self.assertEqual(len(prima.context["alerts"]), 100)
-        self.assertEqual(prima.context["total"], 105)
-        self.assertContains(prima, 'data-fm-last-page="2"')
-        seconda = self.client.get(reverse("security:alerts_list") + "?page=2")
-        self.assertEqual(len(seconda.context["alerts"]), 5)
+        prima = self.client.get(reverse("security:alerts_list"), follow=True)
+        self.assertEqual(len(prima.context["page"].object_list), 100)
+        self.assertEqual(prima.context["righe_totali"], 105)
+        self.assertContains(prima, "pagina 1 di 2")
+        seconda = self.client.get(reverse("security:alerts_list") + "?page=2", follow=True)
+        self.assertEqual(len(seconda.context["page"].object_list), 5)
 
     def test_ticket_e_incidenti_hanno_il_pager(self):
         SecurityRemediationTicket.objects.bulk_create([
             SecurityRemediationTicket(source=self.source, title=f"Ticket sintetico {i}", status=Status.OPEN, dedup_hash=f"tk{i}")
             for i in range(101)
         ])
-        pagina = self.client.get(reverse("security:tickets_list"))
-        self.assertEqual(len(pagina.context["tickets"]), 100)
-        self.assertContains(pagina, "101 ticket")
+        pagina = self.client.get(reverse("security:tickets_list"), follow=True)
+        self.assertEqual(len(pagina.context["page"].object_list), 100)
+        self.assertEqual(pagina.context["righe_totali"], 101)
         self.assertEqual(self.client.get(reverse("security:incidents")).status_code, 200)
 
     def test_segnalazioni_chiuse_contano_e_avvisano_del_taglio(self):
@@ -117,7 +117,7 @@ class ElenchiPaginatiTests(_Base):
         SecurityAlert.objects.create(source=self.source, title="Aperto", severity=Severity.LOW, status=Status.OPEN, dedup_hash="ap1")
         self.assertEqual(seg.conteggi(stato="chiuse")["alert"], 3)
         self.assertEqual(seg.conteggi()["alert"], 1)
-        with mock.patch.object(seg, "PER_KIND_LIMIT", 2):
+        with mock.patch.object(seg, "UN_TIPO_LIMIT", 2):
             pagina = self.client.get(reverse("security:segnalazioni") + "?stato=chiuse&tipo=alert")
             self.assertTrue(pagina.context["troncata"])
             self.assertContains(pagina, "mostrate 2 di 3")

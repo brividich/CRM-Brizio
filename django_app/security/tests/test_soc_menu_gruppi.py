@@ -46,14 +46,14 @@ class MenuGruppiTests(TestCase):
             self.assertIn(f'class="active" aria-current="page">{attiva}</a>', terza, route)
 
     def test_salute_dei_dati_raccoglie_battito_letture_e_carica_report(self):
-        for route, attiva in (("salute_dati", "Per fonte"), ("battito", "Battito del SOC"), ("letture", "Letture automatiche"),
+        for route, attiva in (("salute_dati", "Fonti e battito"), ("letture", "Letture automatiche"),
                               ("inbox", "Carica report")):
             sub, terza = self._sottomenu(route)
             self.assertIn('class="active" aria-current="page">Salute dei dati</a>', sub, route)
             self.assertIn(f'class="active" aria-current="page">{attiva}</a>', terza, route)
 
     def test_conformita_e_report(self):
-        for route in ("analisi_periodo", "report", "history", "kpis"):
+        for route in ("analisi_periodo",):
             sub, _terza = self._sottomenu(route)
             self.assertIn('class="active" aria-current="page">Analisi del periodo</a>', sub, route)
         sub, _terza = self._sottomenu("dipendenze_portale")
@@ -62,7 +62,7 @@ class MenuGruppiTests(TestCase):
 
     def test_segnalazioni_quattro_schede_e_pagine_di_dettaglio_dentro_da_gestire(self):
         # Da gestire, Proposte AI, ThreatSync (fase 5 WatchGuard, 17/12/2026), Eventi grezzi.
-        for route in ("segnalazioni", "alerts_list", "tickets_list", "incidents"):
+        for route in ("segnalazioni", "incidents"):
             sub, _terza = self._sottomenu(route)
             self.assertEqual(sub.count("<a "), 4, route)
             self.assertIn('class="active" aria-current="page">Da gestire</a>', sub, route)

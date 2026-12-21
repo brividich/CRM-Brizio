@@ -48,7 +48,7 @@ class MetricheCoerentiTests(TestCase):
     def test_alert_urgenti_uguale_alla_coda_alert(self):
         m = metriche.alert_urgenti()
         self.assertEqual(m.value, 2)
-        self.assertEqual(self.client.get(m.url).context["total"], m.value)
+        self.assertEqual(self.client.get(m.url).context["righe_totali"], m.value)
 
     def test_scadenze_legali_uguale_agli_incidenti_filtrati(self):
         m = metriche.scadenze_legali()

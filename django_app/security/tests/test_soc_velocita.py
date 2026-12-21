@@ -82,15 +82,19 @@ class QueryPerRigaTests(TestCase):
         self.assertEqual(out["non_presi"], 6)
         self.assertLess(len(c), 6)
 
+    @override_settings(SECURITY_SETTINGS_CACHE_SECONDS=30)
     def test_ticket_della_pagina_alert_in_poche_query(self):
-        from security.views import _alert_case, _alert_cases
+        from security.services import segnalazioni as svc
 
         t1 = SecurityRemediationTicket.objects.create(source=self.source, alert=self.alerts[0], title="T1", dedup_hash="t1")
         t2 = SecurityRemediationTicket.objects.create(source=self.source, title="T2", dedup_hash="t2")
         t2.linked_alerts.add(self.alerts[0], self.alerts[1])
+        righe = svc.elenco(tipo="alert")
+        triage_tempi.target_ore()  # impostazioni già in memoria, come in produzione
         with CaptureQueriesContext(connection) as c:
-            mappa = _alert_cases(self.alerts)
-        self.assertLessEqual(len(c), 3)
-        for a in self.alerts:
-            self.assertEqual(mappa.get(a.pk), _alert_case(a))
-        self.assertIn(mappa[self.alerts[0].pk], (t1, t2))
+            svc.completa(righe)
+        self.assertLessEqual(len(c), 5)
+        per_alert = {r["pk"]: r["ticket"] for r in righe}
+        self.assertIn(per_alert[self.alerts[0].pk], (t1.pk, t2.pk))
+        self.assertEqual(per_alert[self.alerts[1].pk], t2.pk)
+        self.assertIsNone(per_alert[self.alerts[2].pk])
