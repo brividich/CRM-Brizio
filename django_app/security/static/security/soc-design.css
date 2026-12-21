@@ -259,7 +259,7 @@ body.theme-dark .soc-module .soc-kind.kind-incident { color: #fca5a5; }
 .soc-module .st-wg-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px 14px; align-items: end; }
 .soc-module .st-wg-form .sec-actions { grid-column: 1 / -1; }
 
-/* Impostazioni › Letture automatiche */
+/* Impostazioni › Fonti dei dati */
 .soc-module .lt-intro { margin: 0 0 10px; }
 .soc-module .lt-summary { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
 .soc-module .lt-sum { display: inline-flex; align-items: baseline; gap: 8px; padding: 10px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
@@ -361,7 +361,7 @@ body.theme-dark .soc-module .lt-warn { color: #fcd34d; }
 .soc-module .bt-legenda { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; color: var(--text-mid); }
 .soc-module .bt-legenda .bt-c { width: 12px; height: 12px; }
 
-/* Report › Conformità ISO 27001 (security/iso27001.html): un riquadro per controllo, stesso stile delle Letture automatiche */
+/* Report › Conformità ISO 27001 (security/iso27001.html): un riquadro per controllo, stesso stile delle Fonti dei dati */
 .soc-module .lt-sum.is-warn strong { color: #d97706; }
 .soc-module .iso-grid { grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); }
 .soc-module .iso-card.is-attenzione { border-top-color: #d97706; }

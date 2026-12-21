@@ -3,7 +3,7 @@
 Ogni lettura (WatchGuard, Defender, Entra, Intune, NVD, switch…) è descritta una volta in ``LETTURE``:
 cosa legge, quando gira, quali interruttori la accendono, cosa le serve. ``esegui`` la lancia e scrive
 il giro in ``SecurityLetturaLog`` (quando, chi, quanto è durato, cosa ha letto): lo usano i task
-pianificati e il pulsante «Esegui ora» della pagina Impostazioni › Letture automatiche.
+pianificati e il pulsante «Esegui ora» della pagina Impostazioni › Fonti dei dati.
 
 * I giri pianificati con la lettura spenta non si registrano (sarebbero rumore ogni 15 minuti).
 * Se un giro della stessa lettura è già in corso da meno di ``BLOCCO_MINUTI`` il nuovo non parte:
@@ -415,7 +415,7 @@ def avvisa_se_ferma(codice: str) -> str:
         _telegram(f"SOC · ⚠️ lettura «{nome}» non riuscita {volte} volte di fila (dal {dal:%d/%m %H:%M}).\n"
                   f"Ultimo errore: {(ultimi[0].messaggio or '-')[:400]}\n"
                   + (f"Cosa fare: {cosa}\n" if (cosa := _consiglio(codice, ultimi[0])) else "")
-                  + "Dettagli: Security Center › Impostazioni › Letture automatiche.")
+                  + "Dettagli: Security Center › Impostazioni › Fonti dei dati.")
         return "ferma"
     except Exception:  # noqa: BLE001
         logger.exception("Avviso della lettura %s ferma non riuscito", codice)

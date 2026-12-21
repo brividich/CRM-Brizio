@@ -773,7 +773,7 @@ GUIDA = {
                     "Metti l'utente che fa girare il qcluster nel gruppo «DHCP Users» del server DHCP (sola lettura).",
                     "Apri Asset → «Indirizzi IP», riquadro «Server DHCP e DNS» (solo amministratori del modulo Asset): scrivi i server DHCP "
                     "(separati da virgole), il server DNS e le zone (es. dominio.local) e premi «Salva».",
-                    "Premi «Leggi adesso»: la lettura va in coda e l'esito compare in cima alla pagina (e in SOC › Letture automatiche). "
+                    "Premi «Leggi adesso»: la lettura va in coda e l'esito compare in cima alla pagina (e in SOC › Fonti dei dati). "
                     "Poi si ripete da sola ogni ora (schedule rete_windows_sync).",
                 ]),
                 ("p", "Il portale lancia in locale due script PowerShell fissi che leggono soltanto: nessuna modifica a DHCP e DNS. "

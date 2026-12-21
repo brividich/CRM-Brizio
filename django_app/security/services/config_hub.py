@@ -189,7 +189,7 @@ def _audit(v, problemi):
 SEZIONI = (
     ("dati", "Da dove arrivano i dati", "Le fonti che il SOC legge e come le interpreta.", (
         ("admin_mailbox_sources_list", "Caselle mail", "Le caselle che ricevono i report di antivirus, firewall e backup.", _caselle),
-        ("letture", "Letture automatiche", "WatchGuard, Defender, Entra, Intune, CVE, switch: ultimo giro ed «Esegui ora».", _letture),
+        ("salute_dati", "Fonti dei dati", "WatchGuard, Microsoft 365, backup, rete, CVE: se arrivano, cosa leggono, «Esegui ora».", _letture),
         ("admin_config_sources", "Sorgenti e parser", "Come si riconosce da dove arriva una mail e chi la legge.", _sorgenti),
         ("inventory", "Inventario software", "Programmi installati sui PC (import e letture automatiche).", _inventario),
         ("software_mapping", "Software e CVE (CPE)", "Collegare i programmi dell'inventario alle CVE.", _cpe),

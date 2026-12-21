@@ -26,7 +26,7 @@
       <p class="sec-small sec-muted">Ultimo controllo: {{ ultimo.avviata_il|date:"d/m/Y H:i" }}{% if ultimo.riepilogo.pacchetti %}, {{ ultimo.riepilogo.pacchetti }} librerie controllate{% endif %}.</p>
     {% endif %}
   {% else %}
-    <p class="sec-callout sec-callout-warning sec-small">Nessun controllo ancora eseguito: si può lanciare da Impostazioni › <a href="{% url 'security:letture' %}">Letture automatiche</a> («Esegui ora»).</p>
+    <p class="sec-callout sec-callout-warning sec-small">Nessun controllo ancora eseguito: si può lanciare da Impostazioni › <a href="{% url 'security:salute_dati' %}">Fonti dei dati</a> («Esegui ora»).</p>
   {% endif %}
   <div class="sec-fact-grid">
     <div class="sec-fact"><span>Librerie vulnerabili</span><strong>{{ librerie|length }}</strong></div>

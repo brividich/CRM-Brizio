@@ -4,7 +4,7 @@ La voce **Persone e accessi** del SOC raccoglie in una scheda tutto quello che i
 
 ## Da dove arrivano i dati
 
-La lettura automatica **«Utenti e gruppi Microsoft 365»** gira ogni mattina alle **06:35** (Impostazioni › Salute dei dati › Letture automatiche, dove c'è anche «Esegui ora»). Chi configura il SOC ha il pulsante **«Aggiorna ora da Microsoft 365»** in cima a Utenti e Gruppi mail.
+La lettura automatica **«Utenti e gruppi Microsoft 365»** gira ogni mattina alle **06:35** (Impostazioni › Fonti dei dati, dove c'è anche «Esegui ora»). Chi configura il SOC ha il pulsante **«Aggiorna ora da Microsoft 365»** in cima a Utenti e Gruppi mail.
 
 Legge da Microsoft Graph, in sola lettura:
 

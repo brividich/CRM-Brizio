@@ -96,4 +96,4 @@ class SoggettoTest(_Base):
         self.assertNotIn("{&quot;mac", html)  # niente JSON grezzo
         self.assertNotIn("Evidenze correlate", html)
         self.assertNotIn("Report sorgente", html)
-        self.assertLess(html.index("Il dispositivo"), html.index("In parole semplici"))
+        self.assertLess(html.index("Il dispositivo"), html.index("Chiedi all'AI"))

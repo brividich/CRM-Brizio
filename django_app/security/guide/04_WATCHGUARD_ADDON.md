@@ -45,7 +45,7 @@ Finché la lettura riesce (un giro riuscito nelle ultime 6 ore), la mail «Threa
 
 Riga «Licenze …» sotto i riquadri di **Patch e protezione**: usate, libere, PC senza licenza e scadenza. Con l'avviso acceso, un alert a 60 giorni (media), a 30 (alta) e alla scadenza (critica), uno per prodotto e scadenza; quando la scadenza si sposta (rinnovo) l'alert si chiude da solo.
 
-PC, software e patch si leggono alle 06:10 e alle 13:10; i task di installazione ogni ora dalle 07:40 alle 19:40 (lun-ven). Il giro e il suo esito sono in **Impostazioni › Salute dei dati › Letture automatiche**.
+PC, software e patch si leggono alle 06:10 e alle 13:10; i task di installazione ogni ora dalle 07:40 alle 19:40 (lun-ven). Il giro e il suo esito sono in **Impostazioni › Fonti dei dati**.
 
 ### Campi letti
 

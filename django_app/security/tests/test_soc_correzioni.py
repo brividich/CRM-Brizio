@@ -176,4 +176,4 @@ class MinoriTests(_Base):
         pagina = self.client.get(reverse("security:inbox"))
         self.assertContains(pagina, "Carica report")
         self.assertNotContains(pagina, "Inbox report")
-        self.assertContains(self.client.get(reverse("security:letture")), reverse("security:inbox"))
+        self.assertContains(self.client.get(reverse("security:letture"), follow=True), reverse("security:inbox"))
