@@ -4,9 +4,9 @@ from __future__ import annotations
 from pathlib import Path
 
 from django.core.management.base import BaseCommand, CommandError
-from django.db import transaction
 
-from sistema_gestione.models import ChecklistDomanda, ChecklistModello, ChecklistSezione
+from sistema_gestione.models import ChecklistModello
+from sistema_gestione.services.importazione import scrivi_checklist_en9100
 from sistema_gestione.services.mod035b_import import Mod035BFormatoNonRiconosciuto, leggi_folder_b
 
 
@@ -37,29 +37,7 @@ class Command(BaseCommand):
             codice=ChecklistModello.CODICE_EN9100_FOLDER_B, revisione=revisione,
         ).exists():
             raise CommandError(f"Esiste già il modello EN 9100 Folder B Rev.{revisione}.")
-        with transaction.atomic():
-            ChecklistModello.objects.filter(
-                codice=ChecklistModello.CODICE_EN9100_FOLDER_B, attivo=True,
-            ).update(attivo=False)
-            modello = ChecklistModello.objects.create(
-                codice=ChecklistModello.CODICE_EN9100_FOLDER_B,
-                norma="UNI EN 9100:2018",
-                revisione=revisione,
-                titolo="Folder B - Audit di sistema EN 9100:2018",
-                origine=f"Import PDF: {Path(options['pdf']).name}"[:255],
-                attivo=True,
-            )
-            for ordine_sezione, src in enumerate(sezioni, start=1):
-                sezione = ChecklistSezione.objects.create(
-                    modello=modello, codice=src.codice, titolo=src.titolo,
-                    criteri=src.criteri, ordine=ordine_sezione * 10,
-                )
-                ChecklistDomanda.objects.bulk_create([
-                    ChecklistDomanda(
-                        sezione=sezione, punti=domanda.punti, testo=domanda.testo, ordine=ordine * 10,
-                    )
-                    for ordine, domanda in enumerate(src.domande, start=1)
-                ])
+        scrivi_checklist_en9100(sezioni, revisione, origine=f"Import PDF: {Path(options['pdf']).name}")
         self.stdout.write(self.style.SUCCESS(
             f"Creato modello EN 9100 Folder B Rev.{revisione}: {len(sezioni)} sezioni, {totale} domande."
         ))

@@ -231,7 +231,8 @@ def _impostazioni() -> dict[str, dict]:
                        aiuto="I promemoria ai singoli incaricati partono comunque.")]},
         **{codice: {"dove": "Sistema di gestione → Audit → Impostazioni", "campi": [
             siteconfig("sistema_gestione.audit_email_rsgi", "Email RSGI")]}
-           for codice in ("sistema_gestione_car_solleciti", "sistema_gestione_scadenze_esterni")},
+           for codice in ("sistema_gestione_car_solleciti", "sistema_gestione_scadenze_esterni",
+                          "sistema_gestione_indicatori_mensili")},
         "suggestion_corner_reminders": {"dove": "Suggestion Corner → Gestione", "campi": [
             modello("suggestion_corner.SuggestionCornerConfig", "email_responsabile_escalation",
                     "Responsabile dell'escalation", carica="load", righe=1, uno_solo=True,

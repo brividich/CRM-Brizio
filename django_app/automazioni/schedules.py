@@ -1471,6 +1471,16 @@ SCHEDULES: list[dict] = [
         "kwargs": {},
     },
     {
+        # INDICATORI SGI — misura del mese concluso dai report di Report conformità; a RSGI
+        # solo se qualcuno è fuori target.
+        "name": "sistema_gestione_indicatori_mensili",
+        "func": "sistema_gestione.tasks.run_indicatori_mensili",
+        "schedule_type": "C",       # Schedule.CRON
+        "cron": "20 6 1 * *",       # il primo del mese alle 06:20
+        "repeats": -1,
+        "kwargs": {},
+    },
+    {
         # CERTIFICAZIONI E AUDIT ESTERNI — certificati scaduti/in scadenza (90 gg), sorveglianze
         # entro 30 giorni, piani azioni da inviare all'ente: un riepilogo settimanale a RSGI.
         "name": "sistema_gestione_scadenze_esterni",

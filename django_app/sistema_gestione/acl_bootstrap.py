@@ -23,7 +23,8 @@ MODULE = "sistema_gestione"
 # v8: preparazione all'audit dell'ente e piano azioni.
 # v9: scheda della certificazione e copie del certificato.
 # v10: verbale di riesame della direzione.
-_BOOTSTRAP_CACHE_KEY = "sistema_gestione_acl_bootstrap_v10"
+# v11: avvio guidato, collegamenti ai processi, indicatori automatici.
+_BOOTSTRAP_CACHE_KEY = "sistema_gestione_acl_bootstrap_v11"
 
 PERM_VIEW = "sistema_gestione.modulo.view"
 PERM_SOA_VIEW = "sistema_gestione.soa.view"
@@ -90,6 +91,15 @@ _CANONICAL = {
 }
 
 _ROUTE_BINDINGS = {
+    # Il modulo da caricare (checklist o SoA) decide il permesso di modifica nella view.
+    "sistema_gestione:avvio": PERM_VIEW,
+    "sistema_gestione:avvio_modulo": PERM_VIEW,
+    "sistema_gestione:collegamenti": PERM_AUDIT_VIEW,
+    "sistema_gestione:processo_evento": PERM_AUDIT_EDIT,
+    "sistema_gestione:processo_documento": PERM_AUDIT_EDIT,
+    "sistema_gestione:indicatori": PERM_AUDIT_VIEW,
+    "sistema_gestione:indicatori_rileva": PERM_AUDIT_EDIT,
+    "sistema_gestione:indicatore_commento": PERM_AUDIT_EDIT,
     "sistema_gestione:riesame_elenco": PERM_RIESAME_VIEW,
     "sistema_gestione:riesame_dettaglio": PERM_RIESAME_VIEW,
     "sistema_gestione:riesame_pdf": PERM_RIESAME_VIEW,

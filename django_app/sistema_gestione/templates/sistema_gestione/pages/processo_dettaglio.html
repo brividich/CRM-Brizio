@@ -67,6 +67,7 @@
       <a class="mns-stat {% if n_domande_attive %}mns-ok{% else %}mns-mid{% endif %} kpi-link" href="#checklist" title="Apri la sezione Checklist: domande attive"><b>{{ n_domande_attive }}</b><span>domand{{ n_domande_attive|pluralize:"a,e" }} attiv{{ n_domande_attive|pluralize:"a,e" }} in checklist</span></a>
       <a class="mns-stat kpi-link" href="#audit" title="Apri la sezione Audit: audit collegati al processo"><b>{{ audit_list|length }}</b><span>audit collegat{{ audit_list|length|pluralize:"o,i" }}</span></a>
       <a class="mns-stat {% if n_ofi_nc_aperte %}mns-ko{% elif n_ofi_aperte %}mns-mid{% else %}mns-ok{% endif %} kpi-link" href="#ofi" title="Apri la sezione OFI / NC: voci aperte del processo"><b>{{ n_ofi_aperte }}</b><span>OFI / NC apert{{ n_ofi_aperte|pluralize:"a,e" }}{% if n_ofi_nc_aperte %}, {{ n_ofi_nc_aperte }} NC{% endif %}</span></a>
+      <a class="mns-stat {% if n_eventi_aperti %}mns-mid{% else %}mns-ok{% endif %} kpi-link" href="#eventi" title="Apri la sezione Altri moduli: eventi aperti del processo"><b>{{ n_eventi_aperti }}</b><span>event{{ n_eventi_aperti|pluralize:"o,i" }} apert{{ n_eventi_aperti|pluralize:"o,i" }} negli altri moduli</span></a>
       <a class="mns-stat kpi-link" href="#revisioni" title="Apri la sezione Revisioni del processo"><b>{{ revisioni|length }}</b><span>revision{{ revisioni|length|pluralize:"e,i" }} registrat{{ revisioni|length|pluralize:"a,e" }}</span></a>
     </div>
 
@@ -77,6 +78,7 @@
         <a class="mns-tab" role="tab" id="tab-checklist" href="#checklist" aria-controls="checklist" aria-selected="false"><svg class="fmd-ico"><use href="#i-check"/></svg>Checklist <span class="fmd-count">{{ checklist|length }}</span></a>
         <a class="mns-tab" role="tab" id="tab-audit" href="#audit" aria-controls="audit" aria-selected="false"><svg class="fmd-ico"><use href="#i-shield"/></svg>Audit <span class="fmd-count">{{ audit_list|length }}</span></a>
         <a class="mns-tab" role="tab" id="tab-ofi" href="#ofi" aria-controls="ofi" aria-selected="false"><svg class="fmd-ico"><use href="#i-alert-tri"/></svg>OFI / NC <span class="fmd-count">{{ n_ofi_aperte }}</span></a>
+        <a class="mns-tab" role="tab" id="tab-eventi" href="#eventi" aria-controls="eventi" aria-selected="false"><svg class="fmd-ico"><use href="#i-clipboard"/></svg>Altri moduli <span class="fmd-count">{{ n_eventi_aperti }}</span></a>
         <a class="mns-tab" role="tab" id="tab-revisioni" href="#revisioni" aria-controls="revisioni" aria-selected="false"><svg class="fmd-ico"><use href="#i-clock"/></svg>Revisioni <span class="fmd-count">{{ revisioni|length }}</span></a>
       </div>
 
@@ -129,6 +131,13 @@
         <h3 class="prc-sub">Persone operative <span class="fmd-count">{{ pp.esecutori|length }}</span></h3>
         <div class="mns-fact-v">{% for p in pp.esecutori %}<a class="fmd-badge fmd-b-cyan" href="{% url 'anagrafica:dipendente_detail' p.legacy_id %}#posizione-struttura">{{ p.nome }}</a>{% endfor %}</div>
         {% endif %}
+        {% if formazione_esecutori %}{% with fe=formazione_esecutori %}
+        <h3 class="prc-sub">Formazione obbligatoria</h3>
+        <p class="prc-nota">{% if fe.persone %}<span class="fmd-badge fmd-b-red">{{ fe.scaduti }} scadut{{ fe.scaduti|pluralize:"o,i" }}</span> <span class="fmd-badge fmd-b-amber">{{ fe.mai }} mai frequentat{{ fe.mai|pluralize:"o,i" }}</span> {{ fe.persone }} person{{ fe.persone|pluralize:"a,e" }}{% else %}<span class="fmd-badge fmd-b-green">in regola</span>{% endif %}</p>
+        {% if fe.righe %}<div class="fmd-tablewrap"><table class="fmd-table"><thead><tr><th>Persona</th><th>Corso</th><th>Stato</th></tr></thead><tbody>
+          {% for r in fe.righe %}<tr><td><a class="fmd-data-link" href="{% url 'anagrafica:dipendente_detail' r.legacy_id %}">{{ r.persona }}</a></td><td>{{ r.corso }}</td><td>{% if r.scaduto %}<span class="fmd-badge fmd-b-red">scaduto{% if r.scadenza %} il {{ r.scadenza|date:"d/m/Y" }}{% endif %}</span>{% else %}<span class="fmd-badge fmd-b-amber">mai frequentato</span>{% endif %}</td></tr>{% endfor %}
+        </tbody></table></div>{% endif %}
+        {% endwith %}{% endif %}
         {% else %}
         <div class="fmd-empty"><span class="fmd-et">Nessuna mansione lavorativa collegata</span><span class="fmd-em">Si collega dalla <a class="fmd-data-link" href="{% url 'anagrafica:struttura_org' %}#processi">Struttura organizzativa</a>.</span></div>
         {% endif %}
@@ -219,6 +228,27 @@ Suggerimento: {{ domanda.suggerimento }}{% endif %}</small></td>
         {% else %}
         <div class="fmd-empty"><span class="fmd-et">Nessuna voce collegata</span><span class="fmd-em">Le voci si collegano da sole quando il «Processo/area» indica questo processo, oppure scegliendolo nella voce.</span></div>
         {% endif %}
+      </div>
+
+      {# Eventi, documenti e indicatori dagli altri moduli #}
+      <div class="mns-pane" id="eventi" role="tabpanel" aria-labelledby="tab-eventi">
+        <div class="prc-barra"><a class="fmd-btn fmd-btn-ghost" href="{% url 'sistema_gestione:collegamenti' %}">Regole di collegamento</a></div>
+        {% if indicatori_processo %}<h3 class="prc-sub">Indicatori</h3>
+        <div class="fmd-tablewrap"><table class="fmd-table"><thead><tr><th>Indicatore</th><th>Mese</th><th>Valore</th><th>Esito</th></tr></thead><tbody>
+          {% for q in indicatori_processo %}<tr><td><a class="fmd-data-link" href="{% url 'sistema_gestione:indicatori' %}">{{ q.indicatore.nome }}</a></td><td>{{ q.ultima.periodo_da|date:"m/Y"|default:"—" }}</td><td>{% if q.ultima.valore is not None %}{{ q.ultima.valore|floatformat:"-2" }} {{ q.indicatore.unita }}{% else %}—{% endif %}</td><td>{% if q.ultima.raggiunto is True %}<span class="fmd-badge fmd-b-green">raggiunto</span>{% elif q.ultima.raggiunto is False %}<span class="fmd-badge fmd-b-red">fuori target</span>{% else %}<span class="fmd-muted">senza giudizio</span>{% endif %}</td></tr>{% endfor %}
+        </tbody></table></div>{% endif %}
+        {% for g in eventi_gruppi %}<h3 class="prc-sub">{{ g.nome }}: {{ g.totale }} negli ultimi 24 mesi, {{ g.aperti }} apert{{ g.aperti|pluralize:"o,i" }}</h3>
+        {% if g.visibile %}<div class="fmd-tablewrap"><table class="fmd-table"><thead><tr><th>Evento</th><th>Data</th><th>Descrizione</th><th>Stato</th>{% if puo_modificare %}<th class="fmd-r">Sposta</th>{% endif %}</tr></thead><tbody>
+          {% for e in g.eventi %}<tr><td class="fmd-nowrap">{% if e.url %}<a class="fmd-data-link" href="{{ e.url }}">{{ e.titolo }}</a>{% else %}{{ e.titolo }}{% endif %}</td><td class="fmd-nowrap">{{ e.data|date:"d/m/Y" }}</td><td>{{ e.dettaglio|default:"—" }}</td><td>{% if e.aperto %}<span class="fmd-badge fmd-b-amber">aperto</span>{% else %}<span class="fmd-badge fmd-b-green">chiuso</span>{% endif %}</td>
+            {% if puo_modificare %}<td class="fmd-r fmd-nowrap"><form method="post" action="{% url 'sistema_gestione:processo_evento' processo.pk %}" style="margin:0">{% csrf_token %}<input type="hidden" name="fonte" value="{{ e.fonte }}"><input type="hidden" name="oggetto" value="{{ e.pk }}"><select class="fmd-select" name="processo" onchange="this.form.submit()" aria-label="Sposta {{ e.titolo }} su un altro processo"><option value="">Resta qui</option>{% for p in altri_processi %}<option value="{{ p.pk }}">{{ p.nome|capfirst }}</option>{% endfor %}<option value="-">Non pertinente</option></select></form></td>{% endif %}</tr>{% endfor %}
+        </tbody></table></div>{% if g.totale > g.eventi|length %}<p class="fmd-muted prc-nota">Mostrati {{ g.eventi|length }} su {{ g.totale }}: prima gli aperti, poi i più recenti.</p>{% endif %}
+        {% else %}<p class="fmd-muted prc-nota">Per vedere l'elenco serve l'accesso al modulo.</p>{% endif %}
+        {% empty %}<div class="fmd-empty"><span class="fmd-et">Nessun evento collegato</span><span class="fmd-em">Gli eventi arrivano dalle regole reparto → processo.</span></div>{% endfor %}
+        {% if documenti_sgi %}<h3 class="prc-sub">Documenti SGI</h3>
+        <div class="fmd-tablewrap"><table class="fmd-table"><tbody>
+          {% for l in documenti_sgi %}<tr><td><b>{{ l.documento.code }}</b> {{ l.documento.title }}</td><td>{% if l.confermato %}<span class="fmd-badge fmd-b-green">confermato</span>{% else %}<span class="fmd-badge fmd-b-amber">proposto</span>{% endif %}</td>
+            {% if puo_modificare %}<td class="fmd-r fmd-nowrap"><form method="post" action="{% url 'sistema_gestione:processo_documento' processo.pk l.pk %}" style="margin:0">{% csrf_token %}{% if not l.confermato %}<button class="fmd-btn fmd-btn-primary fmd-btn-mini" name="azione" value="conferma">Conferma</button> {% endif %}<button class="fmd-btn fmd-btn-ghost fmd-btn-mini" name="azione" value="togli">Togli</button></form></td>{% endif %}</tr>{% endfor %}
+        </tbody></table></div>{% endif %}
       </div>
 
       {# Registro revisioni #}

@@ -964,6 +964,7 @@ def dettaglio(request, sp_id):
         "can_edit_rspp": can_edit_rspp,
         # «Rimanda la scheda» dal flusso: solo con i dati nel database del portale.
         "puo_rimandare_scheda": can_edit_rspp and _use_local(cfg) and item_fields is not None and archiviata is None,
+        "ofi_id": sp_id if _use_local(cfg) and item_fields is not None and archiviata is None else "",
         "archiviata": archiviata,
         "b": _bool_field,
         "capa_items": capa_items,

@@ -8,11 +8,11 @@ revisione (stato Bozza) da far verificare e proporre alla Direzione nel portale.
 from __future__ import annotations
 
 from django.core.management.base import BaseCommand, CommandError
-from django.db import transaction
 
-from sistema_gestione.models import ControlloIso27002, SoaRevisione, SoaVoce
+from sistema_gestione.models import ControlloIso27002, SoaRevisione
+from sistema_gestione.services.importazione import scrivi_soa
 from sistema_gestione.services.mod165_import import Mod165FormatoNonRiconosciuto, leggi_control_matrix
-from sistema_gestione.services.soa import TransizioneNonAmmessa, assicura_catalogo, nuova_revisione
+from sistema_gestione.services.soa import TransizioneNonAmmessa, assicura_catalogo
 
 
 class Command(BaseCommand):
@@ -55,30 +55,10 @@ class Command(BaseCommand):
         numero = options["numero"]
         if numero is not None and SoaRevisione.objects.filter(numero=numero).exists():
             raise CommandError(f"Esiste già la revisione {numero}.")
-        with transaction.atomic():
-            try:
-                revisione = nuova_revisione(
-                    numero=numero, motivo="Import dal MOD.165", origine=f"Import PDF: {options['pdf']}"[:255],
-                )
-            except TransizioneNonAmmessa as exc:
-                raise CommandError(str(exc)) from exc
-            voci = {v.controllo.codice: v for v in revisione.voci.select_related("controllo")}
-            aggiornate = 0
-            for r in righe:
-                voce = voci.get(r.codice)
-                if voce is None:
-                    continue
-                voce.livello = r.livello if r.livello is not None else 0
-                voce.vulnerabilita = (
-                    r.vulnerabilita if r.vulnerabilita is not None
-                    else SoaVoce.VULNERABILITA_DA_LIVELLO.get(voce.livello, 0)
-                )
-                voce.riferimenti = r.riferimenti
-                voce.giustificazione = r.giustificazione
-                for campo, valore in r.obblighi.items():
-                    setattr(voce, campo, valore)
-                voce.save()
-                aggiornate += 1
+        try:
+            revisione, aggiornate = scrivi_soa(righe, numero=numero, origine=f"Import PDF: {options['pdf']}")
+        except TransizioneNonAmmessa as exc:
+            raise CommandError(str(exc)) from exc
         self.stdout.write(self.style.SUCCESS(
             f"Creata la revisione {revisione.numero} in bozza con {aggiornate} controlli importati: verificala e proponila nel portale."
         ))

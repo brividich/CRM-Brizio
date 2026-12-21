@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Sistema di gestione: avvio guidato e integrazione con gli altri moduli (21/12/2026)
+- **Avvio guidato** (`/sistema-gestione/avvio/`): i passi che mancano; checklist EN 9100, SoA e analisi del rischio si caricano dal MOD.035B e dal MOD.165 in vigore nella libreria CN-SGI, con anteprima e senza comandi (`services/avvio.py`, `services/importazione.py`).
+- **Collegamenti ai processi** (`/sistema-gestione/collegamenti/`): regole reparto → processo per non conformità, incidenti, suggerimenti e incidenti informatici, con correzione sul singolo evento e casi dubbi a parte; processo proposto per le voci OFI. Scheda processo con «Altri moduli» e formazione mancante di chi lo esegue; priorità degli audit `priorita-v4`.
+- **Indicatori automatici** (`/sistema-gestione/indicatori/`): 14 indicatori misurati ogni mese dai numeri di Report conformità, con target, commento se fuori target, email a RSGI e riporto nel riesame.
+- **Porta nel Registro OFI** (`registro_ofi/da_modulo.py`): da non conformità, segnalazioni di sicurezza e suggerimenti, con collegamento nei due sensi.
+- Guide, Centro guide, schede dei moduli, mappa del database. Test: `sistema_gestione/tests_integrazione.py`. Migrazione `sistema_gestione` 0024, `setup_q_schedules` per il job mensile, niente `collectstatic`.
 ### Anagrafica: contratti da sistemare, periodo di prova, storia in azienda, elenco compatto (21/12/2026)
 - Elenco dipendenti (`dipendenti_list.html`, `views/dipendenti.py`, `services/contratti_da_sistemare.py`): tessera e filtro «Contratti da sistemare», solo con permesso HR: senza contratto in vigore, a termine senza data di fine, senza livello o CCNL.
 - «Contratto & Inquadramento»: avviso (senza blocco) se un contratto a termine non ha la data di fine, CCNL visibile e modificabile, «Fine periodo di prova» alla registrazione del contratto. «↻ Rinnova» ora mostra anche nelle tendine i valori già compilati.
