@@ -52,6 +52,27 @@ class ThreatSyncTests(TestCase):
         alert.refresh_from_db()
         self.assertEqual(alert.status, "resolved")
 
+    def test_pc_da_threat_details_da_id_e_firebox(self):
+        ident = "11111111-2222-4333-8444-555555555555"
+        WatchGuardDispositivo.objects.create(device_id=ident, host="pc-sint-07", host_display="PC-SINT-07", presente=True)
+        dettagli = {"type": "endpoint", "device": "PC-SINT-06", "address": "10.0.0.6", "user": "dominio/utente"}
+        threatsync_api.salva([
+            _inc(1, entities={ident[:-1] + "6": {"type": "endpoint", "threatDetails": dettagli}}),
+            _inc(2, entities={ident.replace("-", ""): {"type": "endpoint", "threatDetails": {"type": "endpoint"}}}),
+            _inc(3, entities={"178": {"type": "firebox", "threatDetails": {"type": "firebox", "device": "Nodo-Sint"}}}),
+        ])
+        self.assertEqual(list(ThreatSyncIncidente.objects.order_by("incident_id").values_list("host_display", "host", "ip")),
+                         [("PC-SINT-06", "pc-sint-06", "10.0.0.6"), ("PC-SINT-07", "pc-sint-07", ""), ("Firebox Nodo-Sint", "", "")])
+
+    def test_incidente_salvato_senza_pc_si_completa_alla_rilettura(self):
+        senza, con = {"e1": {"type": "endpoint"}}, {"e1": {"type": "endpoint", "threatDetails": {"device": "PC-SINT-06"}}}
+        threatsync_api.salva([_inc(1, entities=senza)])
+        evaluate_security_rules()
+        self.assertNotIn(" su ", SecurityAlert.objects.get().title)
+        self.assertEqual(threatsync_api.salva([_inc(1, entities=con)])["cambiati"], 1)
+        evaluate_security_rules()
+        self.assertIn("su PC-SINT-06", SecurityAlert.objects.get().title)  # stesso alert, titolo completato
+
     def test_paginazione_con_start_after(self):
         chiamate = []
 
