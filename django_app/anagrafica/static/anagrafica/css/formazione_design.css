@@ -767,6 +767,28 @@ body.theme-dark .fmd-act-ghost{ color:#94a3b8; }
 .cr-testa{ display:flex; flex-wrap:wrap; align-items:center; gap:10px 16px; padding:12px 16px; border-bottom:1px solid var(--fmd-line-soft); }
 .cr-testa a.fmd-chip{ text-decoration:none; }
 .cr-legenda{ margin:0 0 0 auto; }
+.cr-filtri{ display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:0 0 0 auto; }
+.cr-corso{ width:min(320px,60vw); }
+.cr-filtri select{ min-width:160px; }
+#copertura-elenco .fmd-btn:disabled{ opacity:.45; box-shadow:none; cursor:not-allowed; }
+.cr-sotto{ display:flex; flex-wrap:wrap; align-items:center; gap:6px 14px; padding:8px 16px; font-size:12.5px; color:var(--fmd-muted); }
+.cr-sotto strong{ font-size:15px; color:var(--fmd-navy); }
+.cr-vuoto{ margin:0; padding:14px 16px; }
+.cr-rep a{ color:inherit; text-decoration:underline; text-decoration-color:rgba(100,116,139,.45); text-underline-offset:3px; }
+.cr-rep a:hover{ color:var(--fmd-cyan); }
+.cr-spunta{ width:34px; text-align:center; }
+.fmd-table.cr-matrice thead th{ white-space:normal; vertical-align:bottom; }
+.cr-titolo{ display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; min-width:96px; max-width:150px; }
+.cr-n{ text-align:center; }
+.cr-stato{ display:block; padding:4px 6px; border-radius:6px; font-size:11.5px; font-weight:600; text-align:center; white-space:nowrap; }
+.cr-stato.cr-ok{ background:#dcfce7; color:#166534; }
+.cr-stato.cr-s90{ background:#fef9c3; color:#854d0e; }
+.cr-stato.cr-s30{ background:#ffedd5; color:#9a3412; }
+.cr-stato.cr-ko{ background:#fee2e2; color:#991b1b; }
+.cr-stato.cr-mai{ background:#e2e8f0; color:#334155; }
+.cr-andamento{ border-top:1px solid var(--fmd-line-soft); }
+.cr-andamento > summary{ padding:10px 16px; font-size:13px; font-weight:600; color:var(--fmd-navy); cursor:pointer; }
+.cr-andamento th[scope=row]{ text-align:left; font-weight:600; }
 .cr-scorri{ overflow:auto; max-height:62vh; }
 .fmd-table.cr-griglia{ border-collapse:separate; border-spacing:0; }
 .fmd-table.cr-griglia thead th{ position:sticky; top:0; z-index:2; padding:9px 8px; white-space:nowrap; }
