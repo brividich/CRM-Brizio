@@ -362,13 +362,14 @@ class PagineTests(_Base):
         self.assertEqual(SecurityAccettazioneRischio.objects.count(), 0)
         self.assertIn(r.status_code, (302, 403))
 
-    def test_cruscotto_vulnerabilita_ha_il_riquadro(self):
+    def test_tempi_in_una_pagina_sola(self):
+        """I tempi stanno in Tempi di correzione, con i PC oltre il termine; Vulnerabilità ci rimanda."""
         self._retrodata(20)
-        r = self.client.get(reverse("security:vulnerabilities"))
-        self.assertContains(r, "Tempi di correzione")
-        self.assertContains(r, "PC oltre il termine")
-        self.assertContains(r, "<strong>2 <small>su 2 esposizioni aperte</small></strong>", html=False)
-        self.assertContains(r, "nessuna correzione")  # nessuna correzione nel periodo: niente barra per classe
+        self.assertContains(self.client.get(reverse("security:vulnerabilities")), reverse("security:tempi_correzione") + "#cve")
+        for periodo in ("90", "tutto"):
+            r = self.client.get(reverse("security:tempi_correzione") + f"?periodo={periodo}")
+            self.assertContains(r, "PC oltre il termine (2)")
+            self.assertEqual(len(r.context["cve_scadute"]), 2)
 
     def test_pannello_cve_mostra_il_termine(self):
         self._retrodata(20, "pc-sla-02")

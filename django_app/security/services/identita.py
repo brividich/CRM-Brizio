@@ -547,7 +547,7 @@ def _salva(righe: list[dict], tipo: str, ora) -> dict:
 
 
 def aggiorna() -> dict:
-    """Rilegge tutti i sistemi e aggiorna il registro. Ritorna il riepilogo per Letture automatiche."""
+    """Rilegge tutti i sistemi e aggiorna il registro. Ritorna il riepilogo per Fonti dei dati."""
     from security.models import IdentitaAccount as I
 
     ora = timezone.now()

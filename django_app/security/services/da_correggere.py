@@ -13,13 +13,19 @@ Il termine della riga è il più vicino tra patch e CVE; «oltre il termine» co
 """
 from __future__ import annotations
 
+import re
+
 from django.utils import timezone
+
+_IP = re.compile(r"^\d+\.\d+\.\d+\.\d+$")
 
 FONTE_PATCH = "WatchGuard"
 FONTE_CVE = "Inventario software"
 
 
 def chiave_pc(nome: str) -> str:
+    if _IP.match((nome or "").strip()):
+        return nome.strip()  # apparati di rete: l'indirizzo intero, non il primo numero
     return (nome or "").strip().split(".")[0].upper()
 
 
@@ -28,7 +34,7 @@ def _riga(righe: dict, host: str, nome: str) -> dict:
     r = righe.get(chiave)
     if r is None:
         r = righe[chiave] = {
-            "chiave": chiave, "nome": nome or host, "patch": 0, "patch_oltre": 0, "patch_kev": 0, "patch_errori": 0,
+            "chiave": chiave, "nome": nome or host, "host": host or nome, "patch": 0, "patch_oltre": 0, "patch_kev": 0, "patch_errori": 0,
             "cve": 0, "cve_oltre": 0, "cve_kev": 0, "accettate": 0, "termine": None, "fonti": set(),
         }
     return r

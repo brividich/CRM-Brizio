@@ -1,0 +1,3 @@
+{# Colonne comuni di una fonte: ultimo dato, prossimo giro, stato. #}
+<span class="fn-quando">{% if r.ultimo %}<span title="{{ r.ultimo|date:'d/m/Y H:i' }}">{{ r.ultimo|timesince:ora }} fa</span>{% else %}mai{% endif %}{% if r.prossimo %}<small>prossimo {{ r.prossimo|date:"d/m H:i" }}</small>{% endif %}</span>
+<span class="fn-stato">{% if x.corre %}<span class="sec-badge">In corso…</span>{% else %}<span class="sec-badge {{ r.badge }}">{{ r.esito_label }}</span>{% endif %}</span>

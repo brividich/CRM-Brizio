@@ -37,10 +37,10 @@
 </section>
 
 <section class="sec-panel" style="margin-top: 12px;" id="cve">
-  <div class="sec-section-head"><h2>Vulnerabilità (CVE)</h2><a class="sec-small" href="{% url 'security:cve_correzioni' %}?periodo={{ periodo }}">Correzioni PC per PC</a></div>
+  <div class="sec-section-head"><h2>Vulnerabilità (CVE)</h2><span class="sec-small">{% if not avviso_acceso %}<span class="sec-badge warning">Segnalazione oltre il termine spenta</span> · {% endif %}<a href="{% url 'security:accettazioni_rischio' %}">Rischi accettati</a> · <a href="{% url 'security:cve_correzioni' %}?periodo={{ periodo }}">Correzioni PC per PC</a></span></div>
   <div class="sec-grid sec-kpi-grid">
-    <div class="sec-panel sec-kpi-card"><span class="sec-kpi-label">Corrette</span><strong class="sec-kpi-value">{{ cve.corrette }}</strong><span class="sec-kpi-delta">{% if cve.giorni_mediani is not None %}mediana {{ cve.giorni_mediani }} giorni{% else %}nessuna nel periodo{% endif %}</span></div>
-    <div class="sec-panel sec-kpi-card"><span class="sec-kpi-label">Entro il termine</span><strong class="sec-kpi-value">{% if cve.percentuale_in_tempo is not None %}{{ cve.percentuale_in_tempo }}%{% else %}—{% endif %}</strong><span class="sec-kpi-delta">{{ cve.in_tempo }} su {{ cve.corrette }}</span></div>
+    <div class="sec-panel sec-kpi-card"><span class="sec-kpi-label">Corrette</span><strong class="sec-kpi-value">{{ cve.corrette }}</strong><span class="sec-kpi-delta">{% if cve.giorni_mediani is not None %}mediana {{ cve.giorni_mediani }} giorni{% else %}nessuna nel periodo{% endif %}</span>{% with d=cve.differenze p=cve.prima %}{% if d.giorni_mediani is not None %}<span class="sec-kpi-delta" title="Dal {{ p.dal|date:'d/m/Y' }} al {{ p.al|date:'d/m/Y' }}: {{ p.giorni_mediani }} giorni">{% if d.giorni_mediani > 0 %}▲ +{{ d.giorni_mediani }} giorni{% elif d.giorni_mediani < 0 %}▼ {{ d.giorni_mediani }} giorni{% else %}= uguale{% endif %} sul periodo prima</span>{% endif %}{% endwith %}{% with sp=cve.spark.giorni_mediani %}{% if sp %}<svg class="sec-spark" viewBox="0 0 {{ sp.larghezza }} {{ sp.altezza }}" preserveAspectRatio="none" role="img" aria-label="Giorni mediani nelle ultime {{ cve.settimane|length }} settimane, da {{ sp.min }} a {{ sp.max }}"><polyline points="{{ sp.punti }}"/><circle cx="{{ sp.ultimo.0 }}" cy="{{ sp.ultimo.1 }}" r="2.5"/></svg>{% endif %}{% endwith %}</div>
+    <div class="sec-panel sec-kpi-card"><span class="sec-kpi-label">Entro il termine</span><strong class="sec-kpi-value">{% if cve.percentuale_in_tempo is not None %}{{ cve.percentuale_in_tempo }}%{% else %}—{% endif %}</strong><span class="sec-kpi-delta">{{ cve.in_tempo }} su {{ cve.corrette }}</span>{% with d=cve.differenze p=cve.prima %}{% if d.percentuale_in_tempo is not None %}<span class="sec-kpi-delta" title="Dal {{ p.dal|date:'d/m/Y' }} al {{ p.al|date:'d/m/Y' }}: {{ p.percentuale_in_tempo }}%">{% if d.percentuale_in_tempo > 0 %}▲ +{{ d.percentuale_in_tempo }} punti{% elif d.percentuale_in_tempo < 0 %}▼ {{ d.percentuale_in_tempo }} punti{% else %}= uguale{% endif %} sul periodo prima</span>{% endif %}{% endwith %}{% with sp=cve.spark.percentuale_in_tempo %}{% if sp %}<svg class="sec-spark" viewBox="0 0 {{ sp.larghezza }} {{ sp.altezza }}" preserveAspectRatio="none" role="img" aria-label="Percentuale nel termine nelle ultime {{ cve.settimane|length }} settimane, da {{ sp.min }} a {{ sp.max }}"><polyline points="{{ sp.punti }}"/><circle cx="{{ sp.ultimo.0 }}" cy="{{ sp.ultimo.1 }}" r="2.5"/></svg>{% endif %}{% endwith %}</div>
     <div class="sec-panel sec-kpi-card"><span class="sec-kpi-label">Aperte adesso</span><strong class="sec-kpi-value">{{ cve.aperte }}</strong><span class="sec-kpi-delta">una per CVE e PC, {{ cve.accettate }} con rischio accettato</span></div>
     <div class="sec-panel sec-kpi-card"><span class="sec-kpi-label">Oltre il termine adesso</span><strong class="sec-kpi-value{% if cve.aperte_scadute %} critical{% endif %}">{{ cve.aperte_scadute|length }}</strong><span class="sec-kpi-delta">esposizioni</span></div>
   </div>
@@ -57,5 +57,16 @@
     </table>
   </div>
   <p class="sec-muted sec-small">Il termine parte da quando il PC risulta esposto; la KEV usa la data chiesta da CISA. Conta l'ultima uscita di ogni CVE e PC, solo se il PC non è di nuovo esposto.{% if can_edit %} <a href="{% url 'security:soc_settings' %}">Cambia i termini</a>.{% endif %}</p>
+  {% if cve_scadute %}
+  <details style="margin-top: 8px;" id="pc-oltre-termine"><summary>PC oltre il termine ({% if cve.aperte_scadute|length > cve_scadute|length %}i primi {{ cve_scadute|length }} su {% endif %}{{ cve.aperte_scadute|length }})</summary>
+    <div class="sec-table-wrap">
+      <table class="sec-table sec-table-compact" data-table-enhanced="0" data-preview-scope>
+        <thead><tr><th>CVE</th><th>PC</th><th>Classe</th><th>Scadenza</th><th class="sec-num">Ritardo</th><th>Rischio</th></tr></thead>
+        <tbody>{% for v in cve_scadute %}<tr data-preview="{% url 'security:preview_pc' %}?nome={{ v.host|urlencode }}"><td><a href="{% url 'security:cve_detail' v.cve %}">{{ v.cve }}</a></td><td><a href="{% url 'security:pc_detail' %}?nome={{ v.host|urlencode }}">{{ v.host }}</a></td><td>{{ v.etichetta }}</td><td class="sec-nowrap">{{ v.scadenza|date:"d/m/Y" }}</td><td class="sec-num">{{ v.giorni_ritardo }} gg</td><td>{% if v.accettata %}<span class="sec-badge sec-badge-muted">accettato</span>{% else %}—{% endif %}</td></tr>{% endfor %}</tbody>
+      </table>
+    </div>
+    <p class="sec-small"><a href="{% url 'security:da_correggere' %}?vista=oltre">Tutti i PC oltre il termine</a> · <a href="{% url 'security:vulnerabilities' %}?termine=scaduta#elenco-cve">Tutte le CVE con PC oltre il termine</a></p>
+  </details>
+  {% endif %}
 </section>
 {% endblock %}

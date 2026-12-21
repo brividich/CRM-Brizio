@@ -329,7 +329,7 @@ def run_security_cycle_task():
     from security.services import letture
 
     steps = (
-        # Le letture passano dal registro (Impostazioni › Letture automatiche): storico ed «Esegui ora».
+        # Le letture passano dal registro (Impostazioni › Fonti dei dati): storico ed «Esegui ora».
         ("defender", lambda: letture.esegui("defender_alert", rilancia=True)),
         ("entra", lambda: letture.esegui("entra", rilancia=True)),
         ("veeam", lambda: letture.esegui("veeam", rilancia=True)),

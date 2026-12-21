@@ -18,7 +18,7 @@
     <button class="sec-button-primary" type="submit">Mostra</button>
   </form>
   <p class="sec-muted sec-small">Dal Security Dashboard di WatchGuard Cloud: traffico <strong>bloccato</strong> dal Firebox, il giorno prima, prime 50 voci per classifica. Per le prime 5 voci di botnet, malware e APT il SOC chiede quali client le hanno contattate e li collega al PC (IP visto da WatchGuard, poi dal DHCP).
-  {% if ultima %}Ultima lettura {{ ultima.avviata_il|date:"d/m H:i" }} ({{ ultima.get_stato_display|lower }}).{% endif %} <a href="{% url 'security:letture' %}#lettura-firebox_reports">Giri ed «Esegui ora»</a></p>
+  {% if ultima %}Ultima lettura {{ ultima.avviata_il|date:"d/m H:i" }} ({{ ultima.get_stato_display|lower }}).{% endif %} <a href="{% url 'security:salute_dati' %}#lettura-firebox_reports">Giri ed «Esegui ora»</a></p>
 </section>
 
 {% if giorno %}

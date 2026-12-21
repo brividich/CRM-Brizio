@@ -26,11 +26,11 @@ GUIDA = {
             "blocchi": [
                 ("passi", [
                     "Apri il Security Center: la «Panoramica IT» dice in una riga se va tutto bene.",
-                    "Guarda «Cosa fare oggi», in cima alla Panoramica: un problema per riga, dal più urgente, con perché, cosa fare, su quali PC e quanti alert chiude.",
+                    "Guarda «Cosa fare oggi», in cima alla Panoramica: un problema per riga, dal più urgente (gli alert di un ticket sono una riga sola), con perché, cosa fare, su quali PC e quanti alert chiude.",
                     "Apri un allarme: «Spiega con l'AI» lo spiega in parole semplici, «Cosa sappiamo» mostra lo storico.",
                     "«Proponi la soluzione» dà causa probabile, passi e verifica, e prepara il modulo di chiusura con esito e motivo: chiudi tu, dopo aver controllato.",
-                    "Letture automatiche: sotto un errore noto c'è «Cosa fare» (password LDAP cambiata, DHCP/DNS spostato, Veeam fermo, chiave NVD); "
-                    "una lettura che riesce ma legge molto meno del solito diventa gialla e avvisa su Telegram; il riquadro «Account usati dal portale» "
+                    "Fonti dei dati: apri la fonte; sotto un errore noto c'è «Cosa fare» (password LDAP cambiata, DHCP/DNS spostato, Veeam fermo, chiave NVD); "
+                    "una lettura che riesce ma legge molto meno del solito passa a «Da guardare» e avvisa su Telegram; il riquadro «Account usati dal portale» "
                     "avvisa 15 giorni prima che scada la password dell'account di servizio.",
                     "Da dove cominciare ad aggiornare: Dispositivi › Esposizione › Da correggere › «Per aggiornamento» mette una riga per programma "
                     "(cosa fare, quali PC, quanti alert chiude) e dice quanti aggiornamenti chiudono l'80% degli alert CVE; dalla riga «Riverifica gli alert» e «Apri un caso».",
@@ -73,7 +73,7 @@ GUIDA = {
                     "Soppressioni e Rischi accettati: seleziona e revoca insieme con un motivo unico. Accessi VPN: clic su una riga = pannello dell'utente; "
                     "«Tutti i suoi accessi» filtra sul nome esatto.",
                     "Dispositivi: «Collega gli asset proposti» collega all'asset proposto solo i PC selezionati (serve il permesso di configurazione). "
-                    "Tempi delle patch › Patch ferme e Vulnerabilità › Asset più esposti: seleziona e «Apri un ticket per questi PC».",
+                    "Tempi delle patch › Patch ferme e Da correggere: seleziona e «Apri un ticket per questi PC».",
                     "Scheda CVE, tabella «Esito per host»: clic sulla riga = pannello del PC; seleziona più PC per aprire un ticket, «Accetta il rischio» "
                     "(stessi campi e permesso dell'accettazione singola) o «Conferma le proposte dell'AI».",
                     "Alert: nella barra della selezione «Rimanda fino al…» rimanda gli alert al giorno scelto. Proposte AI › Chiusi dall'AI: "
@@ -369,8 +369,8 @@ GUIDA = {
             "blocchi": [
                 ("p", "Ogni PC esposto a una CVE ha un termine di correzione che parte da «esposto dal»: sfruttata (CISA KEV) la data "
                       "chiesta da CISA o 14 giorni, critica 15, alta 30, media 90, bassa 180 (si cambiano in Impostazioni › «Vulnerabilità: "
-                      "tempi di correzione»). Lo vedi nella scheda CVE (colonna «Termine»), nel pannello della CVE e nel riquadro «Tempi di "
-                      "correzione» della pagina Vulnerabilità, con la percentuale di PC corretti nel termine per classe."),
+                      "tempi di correzione»). Lo vedi nella scheda CVE (colonna «Termine»), nel pannello della CVE e nella pagina «Tempi di "
+                      "correzione», con la percentuale di PC corretti nel termine per classe."),
                 ("p", "Passato il termine nasce da solo un alert «Oltre il termine di correzione» (uno per CVE, PC e termine; alto per "
                       "sfruttate e critiche, medio per le altre), che si chiude da solo quando il PC non risulta più esposto."),
                 ("p", "Se la correzione non si può fare nel termine, chi configura il SOC accetta il rischio dalla scheda CVE: PC o tutti i "
@@ -393,7 +393,7 @@ GUIDA = {
                     "«Dispositivi › Esposizione › Tempi di correzione»: tempi di patch e CVE nello stesso periodo (30 o 90 giorni, 12 mesi o tutto).",
                     "«Conformità e report › Analisi del periodo»: Report, KPI e Storico con lo stesso periodo: ultimi 7, 30 o 90 giorni "
                     "(anche «Fino al» una data passata), settimana o mese scorso, mese corrente, intervallo libero fino a un anno.",
-                    "«Impostazioni › Salute dei dati»: una riga per fonte con quattro esiti (Da sistemare, Da guardare, Regolare, Spenta); "
+                    "«Impostazioni › Fonti dei dati»: le fonti divise per sistema (WatchGuard, Microsoft 365, backup, mail, rete…), una riga ciascuna con quattro esiti (Da sistemare, Da guardare, Regolare, Spenta); "
                     "le fonti del registro solo per chi può consultarlo; la riga «Carica report» guarda gli errori degli ultimi 7 giorni. "
                     "La scheda «Battito del SOC» mostra i giri automatici.",
                     "«Impostazioni › Soppressioni e silenzi»: soppressioni del SOC (con «Nuova soppressione», Modifica, "
@@ -614,10 +614,10 @@ GUIDA = {
                     "condizione, chiuso quando rientra. Soglie in Impostazioni › «Firebox WatchGuard».",
                     "Impostazioni › «Panoramica»: tutte le pagine di configurazione divise per compito (dati, alert, avvisi, controllo), "
                     "ognuna con il suo stato, e in cima «Da sistemare» con le cose da fare.",
-                    "Impostazioni › «Letture automatiche»: una scheda per ogni lettura (caselle, Defender, Entra, Secure Score, Intune, "
-                    "licenze M365, WatchGuard, CVE, proposte AI, switch, PC sostituiti con lo stesso nome) con ultimo giro, cosa ha letto, errore, storico e «Esegui ora» "
+                    "Impostazioni › «Fonti dei dati»: per ogni sistema dice se è collegato e dove si collega; apri una lettura (caselle, Defender, Entra, Secure Score, Intune, "
+                    "licenze M365, WatchGuard, CVE, proposte AI, switch, PC sostituiti con lo stesso nome) per vedere cosa ha letto, l'errore e gli ultimi giri, accenderla o spegnerla ed «Esegui ora» "
                     "(serve il permesso di configurazione; la pagina si aggiorna da sola finché il giro è in corso).",
-                    "Impostazioni › Salute dei dati › scheda «Battito del SOC»: tutto quello che il SOC fa da solo in una schermata. Coda dei lavori "
+                    "Impostazioni › Fonti dei dati › scheda «Battito del SOC»: tutto quello che il SOC fa da solo in una schermata. Coda dei lavori "
                     "(qcluster) viva o ferma, letture in ritardo o in errore con la spiegazione, prossimi giri e mappa degli "
                     "ultimi 14 giorni (un quadretto per giorno: verde tutti i giri riusciti, arancione qualcuno no, rosso "
                     "nessuno, bordo tratteggiato non ha girato).",
@@ -678,7 +678,7 @@ GUIDA = {
                     "Registro accessi › Fonti › «Le letture funzionano?»: per fonte ultima lettura, righe ultime 2 ore contro "
                     "una settimana fa, ore coperte dal registro Security del server; «Da guardare» se in calo (sotto il 20%), in "
                     "ritardo (oltre 15 minuti), arretrata o con registro pieno sotto 72 ore. Diventano promemoria e righe di "
-                    "Salute dei dati, dove compare anche il server dell'assistente AI. Seconda copia ritentata ogni ora; "
+                    "Fonti dei dati, dove compare anche il server dell'assistente AI. Seconda copia ritentata ogni ora; "
                     "«Manda una ricevuta di prova»; «Prova connessione» per ESXi/iLO; File degli amministratori anche con stampe, "
                     "chiavette USB e cartelle sensibili (alert su eliminazioni e permessi); riepilogo settimanale il lunedì.",
                     "Promemoria di Conformità: i punti di «Il registro è a norma?» che restano rossi diventano un alert nel SOC (si chiude "
@@ -748,7 +748,7 @@ GUIDA = {
             "fare": [
                 "In Microsoft Entra, sull'app del portale: Autorizzazioni API › Aggiungi › API usate dall'organizzazione › WindowsDefenderATP › "
                 "Autorizzazioni dell'applicazione › Vulnerability.Read.All e Machine.Read.All › Concedi consenso amministratore.",
-                "Impostazioni › Letture automatiche › «CVE viste da Defender» › «Esegui ora», poi «Riverifica» sull'alert.",
+                "Impostazioni › Fonti dei dati › «CVE viste da Defender» › «Esegui ora», poi «Riverifica» sull'alert.",
             ],
         },
         {
@@ -757,7 +757,7 @@ GUIDA = {
             "fare": [
                 "Apri la scheda del PC col nome nuovo: se c'è «Era …?», premi «Conferma rinomina».",
                 "Se non c'è: il nome vecchio deve essere sparito da Intune, WatchGuard e AD (un PC vecchio rinominato «EX…» e uno nuovo col suo nome sono una sostituzione). "
-                "Le letture girano dopo Intune, WatchGuard e AD (Impostazioni › Letture automatiche › «Esegui ora»).",
+                "Le letture girano dopo Intune, WatchGuard e AD (Impostazioni › Fonti dei dati › «Esegui ora»).",
                 "Dopo 7 giorni senza nessuna fonte arriva l'avviso «PC non più visto da nessuna fonte» con le macchine dallo stesso hardware.",
             ],
         },
@@ -766,7 +766,7 @@ GUIDA = {
             "perche": "il portale riconosce i PC dal nome: il PC nuovo con lo stesso nome e IP eredita tutto finché la sostituzione non è confermata.",
             "fare": [
                 "Apri la scheda del PC: se c'è «Sembra un PC sostituito», premi «Sì, è stato sostituito…» e scegli asset nuovo e destino del vecchio.",
-                "Se il riquadro non c'è: la lettura «PC sostituiti con lo stesso nome» gira ogni ora (Impostazioni › Letture automatiche › «Esegui ora»). "
+                "Se il riquadro non c'è: la lettura «PC sostituiti con lo stesso nome» gira ogni ora (Impostazioni › Fonti dei dati › «Esegui ora»). "
                 "Serve una prova (seriale diverso in Intune) o due indizi da fonti diverse (MAC in WatchGuard e DHCP); senza Intune né MAC noti dell'asset "
                 "si sistema a mano dalla riconciliazione dispositivi IT.",
                 "Hai premuto «No, è lo stesso PC» per errore: la proposta non torna per quel seriale o MAC; ricollega a mano dalla scheda dell'asset.",
@@ -789,7 +789,7 @@ GUIDA = {
             "perche": "«?»: l'elenco delle chiavi non è ancora letto o manca il permesso Graph BitlockerKey.ReadBasic.All, oppure Intune non dà "
                       "l'ID Entra del PC. Alert: Intune vede il disco cifrato ma in Entra non c'è la chiave del disco di sistema.",
             "fare": [
-                "Impostazioni › Letture automatiche › «Dispositivi e chiavi BitLocker di Entra»: l'esito dice quale permesso manca. Il permesso "
+                "Impostazioni › Fonti dei dati › «Dispositivi e chiavi BitLocker di Entra»: l'esito dice quale permesso manca. Il permesso "
                 "legge solo l'elenco delle chiavi, mai il contenuto.",
                 "Per l'alert: sul PC, da amministratore, salva la chiave in Entra (es. BackupToAAD-BitLockerKeyProtector, o la policy BitLocker "
                 "di Intune con il salvataggio obbligatorio). Alla lettura successiva l'alert si chiude da solo.",
@@ -821,7 +821,7 @@ GUIDA = {
             "sintomo": "SOC › Persone vuoto, senza MFA o senza gruppi",
             "perche": "la lettura «Utenti e gruppi Microsoft 365» non è ancora girata o manca un permesso di Microsoft Graph.",
             "fare": [
-                "Impostazioni › Letture automatiche › «Utenti e gruppi Microsoft 365»: l'esito dice quale permesso manca.",
+                "Impostazioni › Fonti dei dati › «Utenti e gruppi Microsoft 365»: l'esito dice quale permesso manca.",
                 "Account: User.Read.All. Ultimo accesso e MFA: AuditLog.Read.All (con Entra ID P1). Gruppi: GroupMember.Read.All. "
                 "Si aggiungono all'app registrata in Entra con il consenso dell'amministratore.",
                 "Le liste di distribuzione dinamiche di Exchange non sono esposte da Graph: non compaiono.",
@@ -831,7 +831,7 @@ GUIDA = {
             "sintomo": "SOC › Persone senza spazio di casella e OneDrive o senza inoltri",
             "perche": "manca il permesso Reports.Read.All o MailboxSettings.Read, oppure i report di Microsoft 365 nascondono i nomi.",
             "fare": [
-                "Impostazioni › Letture automatiche › «Utenti e gruppi Microsoft 365»: l'esito dice cosa manca.",
+                "Impostazioni › Fonti dei dati › «Utenti e gruppi Microsoft 365»: l'esito dice cosa manca.",
                 "Spazio: permesso Reports.Read.All; se l'esito dice «i report nascondono i nomi», nell'interfaccia di amministrazione "
                 "Microsoft 365 › Impostazioni › Impostazioni organizzazione › Report togli «Mostra nomi utente nascosti nei report».",
                 "Inoltri: permesso MailboxSettings.Read. Si leggono solo gli account abilitati con licenza; l'inoltro impostato "
@@ -880,7 +880,7 @@ GUIDA = {
             "sintomo": "Librerie del portale: la lettura è in errore «OSV non raggiungibile»",
             "fare": [
                 "Il server del portale deve poter aprire https://api.osv.dev (porta 443): verificare firewall e proxy (variabile HTTPS_PROXY dell'utente del qcluster).",
-                "Poi Impostazioni › «Letture automatiche» › «Librerie Python del portale (OSV)» › «Esegui ora».",
+                "Poi Impostazioni › «Fonti dei dati» › «Librerie Python del portale (OSV)» › «Esegui ora».",
             ],
         },
         {
@@ -894,13 +894,13 @@ GUIDA = {
             "sintomo": "Patch e protezione: una patch .NET, SQL Server o Office non dice «Compresa in» anche se ce n'è una più recente",
             "fare": [
                 "Per queste serve il Security Update Guide di Microsoft: Impostazioni › «WatchGuard Endpoint Security (API)», interruttore «Cerca le patch comprese in una più recente (Microsoft)» acceso.",
-                "Il server deve poter uscire su HTTPS verso api.msrc.microsoft.com; l'esito è in «Letture automatiche» › WatchGuard (voce «msrc»).",
+                "Il server deve poter uscire su HTTPS verso api.msrc.microsoft.com; l'esito è in «Fonti dei dati» › WatchGuard (voce «msrc»).",
                 "La KB nel nome arriva alla lettura delle patch successiva (06:10 e 13:10). Gli aggiornamenti fuori ciclo non di sicurezza non sono nel Security Update Guide: per Windows vale il build nel nome.",
                 "Si leggono al massimo 2 documenti mensili per giro (pesano decine di MB): alla prima accensione servono alcuni giri per l'ultimo anno; l'esito dice «documenti_rimandati».",
             ],
         },
         {
-            "sintomo": "Letture automatiche › WatchGuard: un passo è in errore «Lettura troncata» o «elenco … vuoto»",
+            "sintomo": "Fonti dei dati › WatchGuard: un passo è in errore «Lettura troncata» o «elenco … vuoto»",
             "fare": [
                 "È voluto: se WatchGuard non restituisce tutte le pagine, o restituisce un elenco vuoto quando PC o patch sono già nel portale, il passo si salta e nessun PC viene segnato come sparito né alcuna patch chiusa. Al giro successivo (06:10 e 13:10) o con «Esegui ora» si riprova.",
                 "Se l'errore parla del proxy (407, «il proxy del server ha rifiutato», «certificato HTTPS non attendibile») o dice «La risposta non arriva dall'API di WatchGuard»: il proxy del server blocca o ispeziona *.cloud.watchguard.com; serve un'eccezione sul proxy, le credenziali API non c'entrano.",
@@ -917,7 +917,7 @@ GUIDA = {
             "sintomo": "«Proposte AI» è vuota, oppure l'AI non chiude mai da sola un tipo di alert",
             "fare": [
                 "Le proposte arrivano per gli alert aperti da almeno 2 ore (impostazione «Attesa prima di proporre»); un alert si riesamina solo quando arriva un report nuovo o una decisione nuova.",
-                "In Impostazioni › Letture automatiche › «Proposte di chiusura dell'AI» c'è l'esito di ogni giro: «AI locale non raggiungibile» vuol dire Ollama spento o modello non caricato.",
+                "In Impostazioni › Fonti dei dati › «Proposte di chiusura dell'AI» c'è l'esito di ogni giro: «AI locale non raggiungibile» vuol dire Ollama spento o modello non caricato.",
                 "Chiude da sola solo dopo 5 conferme di fila per quel tipo di alert ed esito (tabella «Cosa ha imparato»), con confidenza almeno 80%, mai per alert critici, minacce o CVE sfruttate. Una proposta scartata o un alert riaperto azzerano il conteggio.",
             ],
         },
@@ -933,7 +933,7 @@ GUIDA = {
             "sintomo": "Tempi delle patch: il grafico «Patch mancanti a fine settimana» è vuoto o parte da poco",
             "fare": [
                 "La fotografia si scrive a ogni lettura delle patch WatchGuard (06:10 e 13:10): prima dell'installazione della funzione non c'è.",
-                "Se resta vuoto: Impostazioni › «WatchGuard Endpoint Security (API)», interruttore «Leggi le patch mancanti» acceso, poi «Letture automatiche» › WatchGuard › «Esegui ora».",
+                "Se resta vuoto: Impostazioni › «WatchGuard Endpoint Security (API)», interruttore «Leggi le patch mancanti» acceso, poi «Fonti dei dati» › WatchGuard › «Esegui ora».",
             ],
         },
         {
@@ -953,9 +953,9 @@ GUIDA = {
         {
             "sintomo": "Sembra che il SOC non legga più niente (alert, backup, CVE fermi)",
             "fare": [
-                "Apri Impostazioni › Salute dei dati › «Battito del SOC»: in alto lo stato della coda dei lavori (qcluster).",
+                "Apri Impostazioni › Fonti dei dati › «Battito del SOC»: in alto lo stato della coda dei lavori (qcluster).",
                 "«Il qcluster sembra fermo»: riavvia il servizio dei lavori in background sul server del portale; dopo pochi minuti la mappa torna verde.",
-                "Coda regolare ma una lettura «In ritardo» o rossa: aprila in «Letture automatiche», premi «Esegui ora» e leggi l'errore.",
+                "Coda regolare ma una lettura «In ritardo» o rossa: aprila in «Fonti dei dati», premi «Esegui ora» e leggi l'errore.",
                 "«Schedule non registrato»: dopo un aggiornamento manca setup_q_schedules sul server.",
             ],
         },

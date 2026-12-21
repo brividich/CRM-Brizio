@@ -4,7 +4,7 @@
 - Dispositivi › Esposizione › **Tempi di correzione**: tempi delle patch (``patch_sla.tempi``) e delle CVE
   (``cve_sla.riepilogo``) con lo stesso periodo;
 - Conformità e report › **Analisi del periodo**: report periodico, KPI e storico con un periodo unico;
-- Impostazioni › **Salute dei dati** (``services/salute_dati.py``): una riga per fonte.
+- Impostazioni › **Fonti dei dati** (``services/salute_dati.py``): una riga per fonte.
 
 Le pagine di prima restano valide (dettagli, filtri avanzati, CSV) e si accendono nella stessa voce del menu.
 """
@@ -22,6 +22,7 @@ from .permissions import can_view_security_center
 from .services.configuration import can_configure_soc, can_manage_security_config
 
 RIGHE_PER_PAGINA = 200
+SCADUTE_IN_PAGINA = 100
 GIORNI_ANALISI = (7, 30, 90)
 # Periodi del report periodico (``periodic_report.PRESETS``) offerti come scelta rapida; l'intervallo libero ha il suo modulo.
 PRESET_ANALISI = ("last_week", "last_month", "this_month")
@@ -53,6 +54,9 @@ def da_correggere(request):
     chips = [{"value": codice, "label": etichetta, "count": conta[codice], "active": vista == codice,
               "url": "?" + urlencode({k: v for k, v in (("vista", codice), ("q", q)) if v})}
              for codice, etichetta in svc.VISTE]
+    from .views_vuln import _con_apparati_snmp
+
+    _con_apparati_snmp(pagina.object_list)  # un apparato di rete si apre nella sua scheda, non fra i PC
     return render(request, "security/da_correggere.html", {
         "pagina": pagina, "righe": list(pagina.object_list), "trovate": len(righe), "totale": len(tutte),
         "vista": vista, "q": q, "chips": chips, "oggi": timezone.localdate(), "limite": RIGHE_PER_PAGINA,
@@ -95,17 +99,20 @@ def tempi_correzione(request):
     if not can_view_security_center(request.user):
         return _denied(request)
     from .services import cve_sla, patch_sla, patch_storico
-    from .views_vuln import _statistica_in_cache
+    from .views_vuln import _statistica_in_cache, _termini_cve
 
     periodo = request.GET.get("periodo") or patch_storico.PERIODO_DEFAULT
     periodo = periodo if periodo in patch_storico.PERIODI else patch_storico.PERIODO_DEFAULT
     oggi = timezone.localdate()
     giorni = patch_storico.PERIODI[periodo]
     dal = oggi - timedelta(days=giorni - 1) if giorni else date(2000, 1, 1)
+    cve = _termini_cve(giorni) if giorni else None  # con il confronto; «Tutto lo storico» non ha un periodo prima
+    if cve is None:
+        cve = _statistica_in_cache("cve_tempi", lambda: cve_sla.riepilogo(dal, oggi), periodo)
     return render(request, "security/tempi_correzione.html", {
         # Stessa chiave di cache della pagina «Tempi delle patch»: i due numeri sono sempre uguali.
         "patch": _statistica_in_cache("patch_tempi", lambda: patch_sla.tempi(dal, oggi, oggi), periodo),
-        "cve": _statistica_in_cache("cve_tempi", lambda: cve_sla.riepilogo(dal, oggi), periodo),
+        "cve": cve, "cve_scadute": cve["aperte_scadute"][:SCADUTE_IN_PAGINA], "avviso_acceso": cve_sla.soc_settings.value("cve.sla.attivo"),
         "periodo": periodo, "periodi": list(patch_storico.PERIODI_LABEL.items()), "dal": dal if giorni else None, "oggi": oggi,
         "can_edit": can_manage_security_config(request.user),
     })
@@ -169,7 +176,7 @@ def analisi_periodo(request):
     })
 
 
-# --- Impostazioni › Salute dei dati -------------------------------------------------------
+# --- Impostazioni › Fonti dei dati -------------------------------------------------------
 
 def _puo_battito(request) -> bool:
     """La scheda «Battito» tiene il permesso della sua vecchia pagina (``security.battito.view``)."""
@@ -183,6 +190,7 @@ def salute_dati(request):
     """Due schede: una riga per fonte (letture, lavori, caselle, report a mano, registro) e il battito del SOC."""
     if not can_view_security_center(request.user):
         return _denied(request)
+    from .services import fonti
     from .services import salute_dati as svc
 
     puo_battito = _puo_battito(request)
@@ -199,13 +207,14 @@ def salute_dati(request):
         con_registro = bool(puo_consultare(request))
     except Exception:  # noqa: BLE001 - senza il modulo del registro la tabella mostra il resto
         con_registro = False
-    tutte = svc.righe(con_registro=con_registro)
     filtro = request.GET.get("filtro", "")
     filtro = filtro if filtro in dict(svc.FILTRI) else ""
-    conta = svc.conteggi(tutte)
-    return render(request, "security/salute_dati.html", {
-        "righe": svc.filtra(tutte, filtro), "filtro": filtro, "conta": conta, "con_registro": con_registro,
-        "chips": [{"value": c, "label": etichetta, "count": conta[c], "active": filtro == c, "url": f"?filtro={c}" if c else "?"}
+    dati = fonti.pagina(con_registro=con_registro, filtro=filtro)
+    contesto = {
+        **dati, "filtro": filtro, "con_registro": con_registro, "can_edit": can_configure_soc(request),
+        "chips": [{"value": c, "label": etichetta, "count": dati["conta"][c], "active": filtro == c, "url": f"?filtro={c}" if c else "?"}
                   for c, etichetta in svc.FILTRI],
         "ora": timezone.now(), "scheda": "fonti", "puo_battito": puo_battito,
-    })
+    }
+    # Mentre un giro è in corso la pagina ricarica solo il contenuto.
+    return render(request, "security/partials/fonti_contenuto.html" if request.GET.get("parziale") == "1" else "security/salute_dati.html", contesto)
