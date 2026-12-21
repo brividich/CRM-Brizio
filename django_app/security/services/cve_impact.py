@@ -531,6 +531,13 @@ def esiti_fermi(ore=24, now=None):
 
 def _fine_giro(today=None):
     try:
+        # Un alert per programma da aggiornare: gli esiti sono completi solo adesso.
+        from security.services import cve_programmi
+
+        cve_programmi.sincronizza()
+    except Exception:  # noqa: BLE001 - il ciclo del SOC ci riprova
+        logger.exception("Alert per programma non aggiornati")
+    try:
         # Il piano di aggiornamento Windows segue lo stesso inventario: PC aggiornati = attività spuntate.
         from security.services import windows_lavoro
 

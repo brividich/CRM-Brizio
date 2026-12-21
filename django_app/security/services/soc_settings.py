@@ -188,6 +188,9 @@ SECTIONS = [
                    "Oltre questi giorni l'inventario è «vecchio»: gli esiti diventano da verificare.", "int", min_value=1, max_value=180),
             Option("cve.impatto.alert", True, "Apri un alert quando un PC risulta impattato",
                    "Solo per CVE critiche (CVSS 9 o più) o sfruttate attivamente (CISA KEV). Un alert per CVE, che si aggiorna se altri PC si aggiungono."),
+            Option("cve.programmi.attivo", True, "Un alert per programma da aggiornare",
+                   "«Aggiorna Chrome su 31 PC» invece di un alert per ogni CVE: dentro ci sono le CVE e i PC, e si chiude da solo "
+                   "quando i PC sono aggiornati. Vale anche per le mail di Defender e i termini di correzione. Spento: un alert per CVE."),
             Option("cve.impatto.ticket", True, "Apri anche il ticket di rimedio",
                    "Se la CVE ha già un ticket aperto (per esempio da Defender), l'alert si collega a quello."),
             Option("cve.windows.per_build", False, "Riconosci la release di Windows dalla build",

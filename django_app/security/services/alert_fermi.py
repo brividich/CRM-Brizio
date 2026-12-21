@@ -18,7 +18,7 @@ from security.services import soc_settings
 from security.services.alert_lifecycle import DA_DECIDERE_ALERT_STATUSES
 
 MODELLO = "regola: alert fermo"
-TIPI_ESCLUSI = ("cve_impact_confirmed", "cve_sla_scaduta", "vulnerability_finding", "veeam_malware",
+TIPI_ESCLUSI = ("cve_programma", "cve_impact_confirmed", "cve_sla_scaduta", "vulnerability_finding", "veeam_malware",
                 "defender_alert", "defender_incident", "dipendenza_vulnerabile")
 PAROLE_ESCLUSE = ("malware", "ransomware", "virus", "exploit", "botnet", "apt")
 MAX_PER_GIRO = 200

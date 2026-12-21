@@ -178,7 +178,7 @@ def alerts_list_pagina(request, *, pagina_rete: bool = False):
     if request.GET.get("tipo") == "cve":
         from security.services.cve_impact import IMPACT_EVENT_TYPE
 
-        alerts = alerts.filter(event__event_type=IMPACT_EVENT_TYPE)
+        alerts = alerts.filter(event__event_type__in=(IMPACT_EVENT_TYPE, "cve_programma"))
 
     source_id = request.GET.get("source")
     if source_id and source_id.isdigit():
@@ -386,6 +386,9 @@ def alert_detail(request, pk, ai=None, ai_risoluzione=None):
     from security.services.wg_minacce import riepilogo
 
     context["accorpato"] = riepilogo(alert)
+    from security.services import cve_programmi
+
+    context["programma"] = cve_programmi.riepilogo(alert)
     # ISO 27001 5.25 (tempi di presa in carico) e 5.28 (integrità e custodia delle evidenze).
     from security.services import evidenze, triage_tempi
 

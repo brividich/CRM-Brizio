@@ -37,7 +37,7 @@ PESO_AREA = {"Incidenti": 0, "Backup": 1, "Da decidere": 2, "Computer": 3, "Aggi
 MAX_PROGRAMMI = 12  # gli altri programmi del piano: una riga «e altri N» verso il piano completo
 
 # Tipi di alert che il piano aggiornamenti copre programma per programma: qui non si ripetono come «da decidere».
-TIPI_DEL_PIANO = ("cve_impact_confirmed", "cve_sla_scaduta", "vulnerability_finding")
+TIPI_DEL_PIANO = ("cve_programma", "cve_impact_confirmed", "cve_sla_scaduta", "vulnerability_finding")
 
 # Programmi che non ricevono più correzioni: non c'è una versione «giusta», vanno tolti.
 FINE_VITA = {

@@ -267,7 +267,7 @@ def analisi(alert, record=None, today=None):
     """
     from security.services.cve_impact import alert_worthy, fresh_since
 
-    cve_id = cve_di(alert)
+    cve_id = record.cve_id if record is not None else cve_di(alert)
     record = record or SecurityCveRecord.objects.filter(cve_id=cve_id).first()
     base = {"cve": cve_id, "record": record, "pc": [], "conteggi": dict.fromkeys(STATI, 0), "ancora": 0, "totale": 0,
             "chiudibile": False, "motivo": "CVE non in archivio: niente da verificare.", "prove_richieste": PROVE_RICHIESTE_CRITICA,
@@ -463,8 +463,8 @@ def metriche(giorni=90, dal=None, al=None):
 
     gravi = [r for r in corrette if r.cve.kev or (r.cve.cvss or 0) >= 9]
     chiusi = list(
-        SecurityAlert.objects.filter(event__event_type=IMPACT_EVENT_TYPE, closed_at__gte=dal, closed_at__lte=al)
-        .exclude(status__in=ACTIVE_ALERT_STATUSES).values_list("pk", "closed_at")
+        SecurityAlert.objects.filter(event__event_type__in=(IMPACT_EVENT_TYPE, "cve_programma"), closed_at__gte=dal, closed_at__lte=al)
+        .exclude(status__in=ACTIVE_ALERT_STATUSES).exclude(action_logs__action="closed_as_duplicate").values_list("pk", "closed_at")
     )
     chiuso_il = dict(chiusi)
     automatici = {
@@ -486,5 +486,5 @@ def metriche(giorni=90, dal=None, al=None):
         "manuali": totale - len(automatici),
         "pct_auto": round(100 * len(automatici) / totale) if totale else None,
         "recidive": SecurityAlertActionLog.objects.filter(action=AZIONE_RECIDIVA, created_at__gte=dal, created_at__lte=al).count(),
-        "aperti": SecurityAlert.objects.filter(event__event_type=IMPACT_EVENT_TYPE, status__in=ACTIVE_ALERT_STATUSES).count(),
+        "aperti": SecurityAlert.objects.filter(event__event_type__in=(IMPACT_EVENT_TYPE, "cve_programma"), status__in=ACTIVE_ALERT_STATUSES).count(),
     }

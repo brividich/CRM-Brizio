@@ -6,7 +6,7 @@ from django.db.models import F
 from django.utils import timezone
 
 from security.models import SecurityAlert, SecurityAlertActionLog, SecurityAlertRuleConfig, SecurityAlertSuppressionRule, SecurityEventRecord, Severity
-from security.services import alert_doppioni
+from security.services import alert_doppioni, cve_programmi
 from security.services.alert_lifecycle import ACTIVE_ALERT_STATUSES
 from security.services.auto_resolution import resolve_backup_recovered, resolve_vulnerability_cleared
 from security.services.evidence_builder import build_evidence_container
@@ -91,7 +91,7 @@ def _evaluate_event(event, suppressions=None):
     else:
         event.decision_trace = {"decision": "kpi_only", "reason": "Nessuna regola di alert corrisponde"}
         event.save(update_fields=["decision_trace"])
-    if (event.decision_trace or {}).get("decision") not in ("alert", "merged"):
+    if (event.decision_trace or {}).get("decision") not in ("alert", "merged", cve_programmi.DECISIONE):
         _apply_learned_escalation(event)
 
 
@@ -153,6 +153,8 @@ def _evaluate_vulnerability(event):
         return
 
     if is_critical and exposed:
+        if cve_programmi.segue(event, mail=True):
+            return
         inventario = alert_doppioni.alert_inventario_per_cve(payload.get("cve"))
         if inventario and not _active_alert(event.source, event.dedup_hash):
             event.decision_trace = {
@@ -265,6 +267,8 @@ def _evaluate_cve_impact(event):
     if rule and not rule.enabled:
         event.decision_trace = {"decision": "kpi_only", "reason": "Regola sulle CVE dell'inventario disattivata", "rule": rule.code}
         event.save(update_fields=["decision_trace"])
+        return
+    if cve_programmi.segue(event):
         return
     cve = (payload.get("cve") or "").upper()
     # Versione vulnerabile ricomparsa dopo una chiusura automatica recente: si riapre lo stesso alert (recidiva).
@@ -655,6 +659,8 @@ def _evaluate_cve_sla_scaduta(event):
         "event_id": event.pk,
     }
     severity = rule.severity if rule else event.severity
+    if cve_programmi.segue(event):
+        return
     if not alert_doppioni.rumore_attivo():
         _alert_da_evento(event, cve_sla.titolo_evento(payload), severity, trace)
         _mark_rule_triggered(rule)
@@ -1476,6 +1482,7 @@ _HANDLERS = {
     "source_silent": _evaluate_source_silent,
     "possible_sender_spoofing": _evaluate_sender_spoofing,
     "cve_impact_confirmed": _evaluate_cve_impact,
+    cve_programmi.EVENTO: cve_programmi.valuta,
     "software_policy": _evaluate_software_policy,
     "software_nuovo": _evaluate_software_nuovo,
     "defender_alert": _evaluate_defender_alert,

@@ -1,0 +1,25 @@
+{# Alert di un programma da aggiornare (cve_programmi.riepilogo): cosa fare, PC che mancano, CVE comprese. #}
+<h3 class="sec-subhead">Cosa fare</h3>
+<p><strong>{{ r.cosa }}</strong></p>
+{% if r.manca %}<p class="sec-muted">Nessun PC risulta più esposto. Per chiudere manca una conferma: {{ r.manca }}.</p>{% endif %}
+{% if r.pc %}
+<h3 class="sec-subhead">PC da aggiornare: {{ r.pc|length }}{% if r.fatti %} <small class="sec-muted">già a posto {{ r.fatti|length }} su {{ r.totale }}</small>{% endif %}</h3>
+<table class="sa-tab" data-fm-table-skip="1">
+  <thead><tr><th scope="col">PC</th><th scope="col">Versione installata</th><th scope="col">Termine</th></tr></thead>
+  <tbody>
+    {% for p in r.pc %}
+    <tr{% if forloop.counter > 12 %} class="sa-altri" hidden{% endif %}>
+      <td><a href="{% url 'security:pc_detail' %}?nome={{ p.nome|urlencode }}">{{ p.nome }}</a></td>
+      <td>{{ p.versione|default:"non indicata" }}</td>
+      <td>{% if p.oltre %}<span class="sa-esito">scaduto</span>{% else %}<span class="sec-muted">nei tempi</span>{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% if r.pc|length > 12 %}<p><button type="button" class="sec-btn-link" onclick="this.closest('.sa-sez').querySelectorAll('.sa-altri').forEach(function(x){x.hidden=false});this.parentNode.remove()">Mostra tutti i {{ r.pc|length }} PC</button></p>{% endif %}
+{% endif %}
+<details class="sa-cve">
+  <summary>{{ r.n_cve }} CVE comprese{% if r.n_kev %} · {{ r.n_kev }} già sfruttate{% endif %}{% if r.n_oltre %} · {{ r.n_oltre }} oltre il termine{% endif %}</summary>
+  <p>{% for c in r.cve %}<a href="{% url 'security:cve_detail' c.id %}"{% if c.kev %} class="critical" title="Già sfruttata negli attacchi (CISA KEV)"{% elif c.oltre %} title="Oltre il termine di correzione"{% endif %}>{{ c.id }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</p>
+</details>
+<p class="sec-small"><a href="{% url 'security:da_correggere' %}?per=aggiornamento">Tutti i programmi da aggiornare</a></p>
