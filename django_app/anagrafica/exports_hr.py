@@ -682,6 +682,48 @@ register(ExportSpec(
 ))
 
 
+# ── Uscite previste (21/12/2026) ─────────────────────────────────────────────
+# Stessa pipeline della pagina (`views.uscite.uscite_righe`): «tutto» = 10 anni senza filtri.
+
+def _uscite_filtri(request: HttpRequest, scope: str) -> dict:
+    from anagrafica.views.uscite import uscite_filtri
+
+    f = uscite_filtri(request)
+    return {**f, "anni": 10, "solo": ""} if scope == "full" else f
+
+
+def _uscite_rows(request: HttpRequest, scope: str) -> list[dict]:
+    from anagrafica.views.uscite import uscite_righe
+
+    voce = lambda d: ("Ruolo: " if d["tipo"] == "ruolo" else "") + d["nome"]  # noqa: E731
+    return [{
+        "persona": r["nome"], "reparto": r["reparto"], "mansione": r["mansione"],
+        "eta": r["eta"] if r["eta"] is not None else "", "uscita": r["quando"].strftime("%d/%m/%Y"),
+        "fonte": r["fonte_label"], "scoperte": ", ".join(voce(d) for d in r["scoperte"]),
+        "una_sola": ", ".join(f"{voce(d)} ({d['resta']})" for d in r["una_sola"]),
+        "consegne": r["affianca"], "nota": r["nota"],
+    } for r in uscite_righe(_uscite_filtri(request, scope))[0]]
+
+
+def _uscite_label(request: HttpRequest) -> str:
+    f = _uscite_filtri(request, "filtered")
+    solo = {"anno": " · Solo entro 12 mesi", "scoperte": " · Solo da affiancare"}.get(f["solo"], "")
+    return f"Entro {f['anni']} anni · Stima a {f['eta']} anni di età{solo}"
+
+
+register(ExportSpec(
+    key="uscite_previste",
+    title="Uscite previste",
+    sheet_title="Uscite previste",
+    columns=[("Persona", "persona"), ("Reparto", "reparto"), ("Mansione", "mansione"), ("Età", "eta"),
+             ("Uscita", "uscita"), ("Data", "fonte"), ("Resterebbe scoperto", "scoperte"),
+             ("Resterebbe una sola persona", "una_sola"), ("Consegne a", "consegne"), ("Nota", "nota")],
+    dataset=_uscite_rows,
+    filters_label=_uscite_label,
+    permission=_hr_gate("/anagrafica/uscite-previste/"),
+))
+
+
 # ── Costo orario (27/10/2026) ─────────────────────────────────────────────────
 # Stessa pipeline della pagina (`views_coefficienti._righe_costo`): «risultati
 # filtrati» = mese, reparto e ricerca della pagina; «tutto» = tutti i mesi.

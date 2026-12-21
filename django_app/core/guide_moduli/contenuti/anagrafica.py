@@ -161,6 +161,16 @@ GUIDA = {
                 ("p", "«Fine periodo di prova» si indica quando si aggiunge il contratto («+ Aggiungi riga manualmente»): la "
                       "prova parte con il contratto, deve finire entro la sua durata e la scadenza compare nello "
                       "scadenzario e nei promemoria. Nei rinnovi si lascia vuota."),
+                ("p", "«Modifica insieme» (elenco dipendenti): spunta le persone, scegli CCNL, Reparto o Responsabile, "
+                      "premi «Anteprima» e poi «Registra»; prima non si salva niente. Il CCNL (permesso HR) va sul contratto "
+                      "in vigore, chi non ne ha uno si salta. Reparto e Responsabile sono degli amministratori "
+                      "dell'anagrafica: il reparto registra uno spostamento dalla data scelta, il responsabile è "
+                      "un'eccezione e chiede il motivo; lasciato vuoto torna la regola."),
+                ("p", "«Uscite previste» (Amministrazione, solo permesso HR): chi esce entro 1, 3, 5 o 10 anni e quali "
+                      "mansioni in autonomia (U, O) e ruoli resterebbero scoperti o a una sola persona. La data è la "
+                      "cessazione registrata, quella indicata da HR o la stima al compimento dell'età (67 anni, "
+                      "modificabile): contributi, pensione anticipata e lavori usuranti non sono nel portale. Con ✎ si "
+                      "indicano data vera, «Consegne a» e nota."),
                 ("p", "«Dati incompleti» (riquadro dell'elenco dipendenti, solo con permesso HR) conta le schede in "
                       "elenco senza titolo di studio o senza patente indicata; un clic, o il menu «Dati incompleti» "
                       "accanto a «Filtra», filtra l'elenco e l'export, e sotto ogni nome compare cosa manca. La patente "

@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Anagrafica: uscite previste, modifica di più persone insieme, pagine compatte (21/12/2026)
+- Amministrazione › «Uscite previste», pagina nuova solo HR (`views/uscite.py`, `services/uscite.py`, `models_uscite.py`, `uscite_previste.html`, mig anagrafica `0331`): chi esce entro 1/3/5/10 anni (cessazione registrata, data indicata da HR o stima per età), mansioni e ruoli che resterebbero scoperti o a una sola persona, passaggio di consegne, export.
+- Elenco dipendenti › «Modifica insieme» (`services/persone_in_blocco.py`, `persone_in_blocco.html`): CCNL, reparto o responsabile per le persone spuntate, con anteprima.
+- Stile compatto (`formazione_design.css`, `.fmd-compatta`) su Ex dipendenti, Scadenzario, Formazione (dashboard, corsi, edizioni, scadenzario, copertura) e Qualifiche (cruscotto, catalogo, scadenzario).
+- Guida persone e account, Centro guide, schema DB, `docs/moduli/anagrafica.md`. Test: `tests_uscite_blocco.py`. Servono `migrate` e `collectstatic`.
+
 ### Formazione: niente più doppi completamenti fra registrazione diretta ed edizione (21/12/2026)
 - Chiudendo un'edizione, se la persona ha già un completamento «senza edizione» dello stesso corso nella stessa data, il portale lo collega all'edizione invece di crearne un secondo (`views/formazione.py`, `_collega_record_diretto`). Gli e-learning restano a parte.
 - Scheda corso: «Annulla doppione» sulla riga di chi ha due completamenti nella stessa data. Prima il pulsante spariva quando l'ultimo completamento aveva un'edizione (`formazione_corso_detail.html`).

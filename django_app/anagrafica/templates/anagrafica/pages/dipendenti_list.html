@@ -7,7 +7,7 @@
 
 {% block extra_head %}
 {% include "anagrafica/components/_hr_restyle.html" %}
-<link rel="stylesheet" href="{% static 'anagrafica/css/formazione_design.css' %}?v=17">
+<link rel="stylesheet" href="{% static 'anagrafica/css/formazione_design.css' %}?v=18">
 {% endblock %}
 
 {% block subnav %}{% include "anagrafica/components/subnav.html" %}{% endblock %}
@@ -15,7 +15,7 @@
 {% block content %}
 {% include "anagrafica/components/_fm_icons.html" %}
 
-<div class="fmd fmd-compatta">
+<div class="fmd fmd-compatta fmd-senza-note">
   <div class="fmd-wrap">
 
     {% include "anagrafica/components/flash_messages.html" %}
@@ -123,6 +123,14 @@
       <p class="fmd-cell-sub" style="margin:0 0 8px;">Solo le schede in elenco senza titolo di studio o senza patente indicata («Non indicato»). Si completano dalla scheda del dipendente, «Modifica dati civili».</p>
       {% endif %}
 
+      {% if campi_in_blocco %}
+      <form method="post" action="{% url 'anagrafica:persone_in_blocco' %}" id="blocco-elenco" class="fmd-blocco-barra">
+        {% csrf_token %}
+        <label><input type="checkbox" data-tutti> Seleziona tutti</label>
+        <strong data-conta hidden></strong>
+        <button type="submit" class="fmd-btn fmd-btn-primary" title="{{ campi_in_blocco.values|join:', ' }}" hidden>Modifica insieme</button>
+      </form>
+      {% endif %}
       <div class="fmd-tablewrap">
         <table class="fmd-table" data-table-id="{{ table_id }}">
           <thead>
@@ -137,6 +145,7 @@
             <tr>
               <td data-sort-value="{% nominativo_sort dip %}">
                 <div class="fmd-person">
+                  {% if campi_in_blocco and dip.timbri_legacy_id %}<input type="checkbox" name="persone" form="blocco-elenco" value="{{ dip.timbri_legacy_id }}" aria-label="Seleziona {% nominativo dip %}">{% endif %}
                   <span class="fmd-avatar">{% if dip.foto_url %}<img src="{{ dip.foto_url }}" alt="" loading="lazy" decoding="async" style="width:100%;height:100%;border-radius:8px;object-fit:cover;">{% else %}{% nominativo_iniziali dip %}{% endif %}</span>
                   <span>
                     <span class="fmd-cell-main">{% nominativo dip %}{% pallino_presenza dip.timbri_legacy_id %}</span>
@@ -219,4 +228,24 @@
 
   </div>{# .fmd-wrap #}
 </div>{# .fmd #}
+{% if campi_in_blocco %}
+<script nonce="{{ csp_nonce }}">
+(function () {
+  const f = document.getElementById("blocco-elenco"), tutti = f.querySelector("[data-tutti]");
+  const caselle = () => [...document.querySelectorAll("#elenco input[name=persone]")];
+  const visibile = c => c.closest("tr").offsetParent !== null;
+  function aggiorna() {
+    const n = caselle().filter(c => c.checked).length, vis = caselle().filter(visibile);
+    const conta = f.querySelector("[data-conta]");
+    conta.textContent = n + (n === 1 ? " selezionata" : " selezionate");
+    conta.hidden = f.querySelector("button").hidden = !n;
+    f.classList.toggle("fmd-attiva", n > 0);
+    tutti.checked = vis.length > 0 && vis.every(c => c.checked);
+  }
+  tutti.addEventListener("change", () => { caselle().filter(visibile).forEach(c => { c.checked = tutti.checked; }); aggiorna(); });
+  document.getElementById("elenco").addEventListener("change", e => { if (e.target.name === "persone") aggiorna(); });
+  window.addEventListener("pageshow", aggiorna);
+})();
+</script>
+{% endif %}
 {% endblock %}
