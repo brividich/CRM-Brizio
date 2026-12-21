@@ -7,6 +7,7 @@ Dati sintetici.
 from __future__ import annotations
 
 from datetime import timedelta
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.db import connection
@@ -167,6 +168,8 @@ class EntiElearningTests(_Base):
         self.assertContains(hub, "?vista=problemi#elearning-corsi")
 
 
+# Qui si prova lo scadenzario, non quali qualifiche servono (tests_qualifiche_non_richieste).
+@patch("anagrafica.services.requisiti.qualifica_da_seguire", new=lambda *a, **k: lambda lid, tipo: True)
 class ScadenzarioGeneraleTests(_Base):
     def setUp(self):
         super().setUp()
