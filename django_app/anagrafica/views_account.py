@@ -218,8 +218,9 @@ def dipendente_account_scollega(request, legacy_id: int):
 def guida_persone_account(request):
     """Guida dentro il portale per elenco, viste, nuovo dipendente e account portale.
     La parte di gestione (viste, creazione, account, avviso IT) la vede solo chi amministra l'anagrafica."""
-    from .views import _is_anagrafica_admin
+    from .views import _check_hr_permission, _is_anagrafica_admin
 
     return render(request, "anagrafica/pages/guida_persone_account.html", {
         "page_title": "Guida persone e account", "parte_admin": _is_anagrafica_admin(request),
+        "puo_vedere_uscite": _check_hr_permission(request),
     })
