@@ -9,6 +9,9 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Inventario di rete da Excel a SQL (21/12/2026)
+- `tools/inventario_rete_sql.py`: dal file Asset Inventory genera gli script SQL per IP di switch e firewall, telecamere collegate al loro switch e asset critici. Legge la produzione in sola lettura e non scrive niente; i file partono in prova (ROLLBACK) e le righe dubbie restano commentate. Nessuna modifica al portale.
+
 ### Asset critici: un solo avviso e un solo ticket quando cadono tanti asset insieme (21/12/2026)
 - Tutti gli asset caduti (o tornati) nello stesso giro fanno una sola email, un solo Telegram e una sola notifica, anche senza lo switch indicato (`contatori/sorveglianza.py`: `spedisci`, `_cosa_hanno_in_comune`).
 - Un solo ticket IT per tutti, con l'elenco degli asset; si risolve quando è tornato l'ultimo. Se gli stessi asset ricadono entro 2 ore si riapre lo stesso ticket (`ticket_del_giro`, `_ticket_da_riusare`, `_chiudi_ticket`).
