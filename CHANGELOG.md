@@ -15,6 +15,22 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 - **Indicatori automatici** (`/sistema-gestione/indicatori/`): 14 indicatori misurati ogni mese dai numeri di Report conformità, con target, commento se fuori target, email a RSGI e riporto nel riesame.
 - **Porta nel Registro OFI** (`registro_ofi/da_modulo.py`): da non conformità, segnalazioni di sicurezza e suggerimenti, con collegamento nei due sensi.
 - Guide, Centro guide, schede dei moduli, mappa del database. Test: `sistema_gestione/tests_integrazione.py`. Migrazione `sistema_gestione` 0024, `setup_q_schedules` per il job mensile, niente `collectstatic`.
+### Anagrafica: contratti da sistemare, periodo di prova, storia in azienda, elenco compatto (21/12/2026)
+- Elenco dipendenti (`dipendenti_list.html`, `views/dipendenti.py`, `services/contratti_da_sistemare.py`): tessera e filtro «Contratti da sistemare», solo con permesso HR: senza contratto in vigore, a termine senza data di fine, senza livello o CCNL.
+- «Contratto & Inquadramento»: avviso (senza blocco) se un contratto a termine non ha la data di fine, CCNL visibile e modificabile, «Fine periodo di prova» alla registrazione del contratto. «↻ Rinnova» ora mostra anche nelle tendine i valori già compilati.
+- Scheda, «Storia in azienda» (`services/storia_persona.py`, `_storia_persona.html`): assunzione, contratti, cambiamenti organizzativi e retribuzione in una sola linea del tempo con filtri; sostituisce «Storico cambiamenti organizzativi». Contratti e retribuzione solo con permesso HR.
+- Elenco più compatto (`formazione_design.css`, `.fmd-compatta`): tessere su una riga, testata su una riga, tendine dei filtri leggibili, «Contratti in scadenza» solo se ce ne sono.
+- Guida dell'elenco, Centro guide, `docs/moduli/anagrafica.md`. Test: `tests_contratti_prova_storia.py`. Nessuna migrazione; serve `collectstatic`.
+
+### Anagrafica: messaggi di esito in quattro pagine Formazione e test riallineati (21/12/2026)
+- `formazione_edizioni_copia.html`, `formazione_giorno.html`, `formazione_hrtools_confronto.html`, `formazione_registro_corsi.html`: mostrano i messaggi di esito, prima non comparivano.
+- Test di Anagrafica aggiornati alle regole in vigore (qualifiche da seguire, allegati .mp4, menu Ruoli, archivio report) e file chiusi su Windows. `tests_mansioni_rischio_unificazione.py` torna indietro di oltre 150 migrazioni: si esegue solo con `PN_TEST_MIGRAZIONI=1`. Nessuna migrazione, niente `collectstatic`.
+
+### SOC: alert WatchGuard accorpati e ticket automatici per l'agente (21/12/2026)
+- `security/services/wg_minacce.py` (nuovo), `security/services/rule_engine.py`: un alert per PC con le segnalazioni di Endpoint Security, ThreatSync e Firebox; stessa minaccia su almeno 3 PC in 10 minuti = un alert critico con PC e account, più Telegram senza nomi; incidenti ThreatSync bassi già bloccati dal solo Firebox solo nei conteggi; il totale malware della mail del report non apre più un alert se i rilevamenti arrivano dall'API. Gli alert già aperti si riordinano al primo giro (i 13 falsi «ha contattato botnet» si chiudono da soli); non si toccano quelli presi in carico.
+- `security/services/wg_ticket_agente.py` (nuovo), `security/services/watchguard_api.py`: ticket SOC dopo 7 giorni con l'agente WatchGuard vecchio o fermo, chiuso da solo; niente ticket durante le chiusure aziendali.
+- `security/services/soc_settings.py`: sezione «WatchGuard: alert accorpati e ticket automatici»; `alert_detail.html` + `partials/alert_accorpato.html`: tabella «Segnalazioni accorpate»; `views_wg_cloud.py`, `letture.py`, guide e `docs/moduli/security.md`.
+- `security/tests/test_wg_automazioni.py`: 16 test.
 
 ### SOC: incidenti ThreatSync con il nome del PC (21/12/2026)
 - `security/services/threatsync_api.py`: il PC e l'IP si leggono da `threatDetails.device`/`address` (in prod tutti gli 86 incidenti erano senza PC); se il nome manca si ricava dall'id del dispositivo Endpoint Security; gli incidenti del solo Firebox dicono «Firebox <nodo>». Alla prima lettura gli incidenti e gli alert già aperti si completano da soli.

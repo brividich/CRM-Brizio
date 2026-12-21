@@ -761,3 +761,46 @@ details.fmd-nuovo[open] > summary::after{ content:"chiudi"; }
 body.theme-dark .fmd-act{ color:#7cc4f5; }
 body.theme-dark .fmd-act:hover{ background:#7cc4f5; color:#0f172a; }
 body.theme-dark .fmd-act-ghost{ color:#94a3b8; }
+
+/* ── Pagina compatta (elenco dipendenti, 21/12/2026) ───────────────────────
+   Sul contenitore .fmd: testata su una riga, tessere tutte su una riga, meno
+   spazio fra i blocchi, così l'elenco si vede senza scorrere. */
+.fmd-compatta .fmd-hero{ padding:10px 20px; margin-bottom:10px; }
+.fmd-compatta .fmd-hero h1{ margin:0; font-size:21px; }
+.fmd-compatta .fmd-hero h1 .fmd-cap{ font-size:21px; }
+.fmd-compatta .fmd-hero-inner{ gap:10px 20px; }
+.fmd-compatta .fmd-hero-actions{ margin-top:0; }
+.fmd-compatta .fmd-ricerca{ margin-bottom:10px !important; }
+.fmd-compatta .fmd-toolbar{ padding:8px 12px; gap:8px; }
+.fmd-compatta .fmd-toolbar .fmd-search input[type=text]{ padding-left:34px; }
+.fmd-compatta .fmd-kpi.fmd-kpi-auto{ gap:8px; margin-bottom:10px; }
+.fmd-compatta .fmd-mtr{ padding:8px 10px 8px 12px; }
+.fmd-compatta .fmd-mtr .fmd-ribbon{ top:9px; bottom:9px; }
+.fmd-compatta .fmd-mtr-top{ align-items:center; margin-bottom:5px; }
+.fmd-compatta .fmd-mtr-ic{ width:24px; height:24px; font-size:13px; border-radius:7px; }
+.fmd-compatta .fmd-mtr-val{ font-size:21px; }
+.fmd-compatta .fmd-mtr-lbl{ letter-spacing:.02em; }
+.fmd-compatta .fmd-mtr-sub{ display:none; }
+@media (min-width:1101px){
+  .fmd-compatta .fmd-kpi.fmd-kpi-auto{ grid-template-columns:none; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); }
+}
+.fmd-compatta .fmd-block{ margin-top:10px; padding:14px 16px; }
+.fmd-compatta .fmd-block-head{ margin-bottom:10px; }
+.fmd-compatta .fmd-low{ gap:10px; }
+.fmd-compatta #elenco > .fmd-block-head{ margin:0; padding:10px 16px 0; }
+.fmd-compatta #elenco > .fmd-cell-sub{ display:block; padding:0 16px; }
+.fmd-compatta #elenco > .fmd-tfoot{ padding:9px 16px; margin-top:0; }
+.fmd-compatta .fmd-table td{ padding-top:6px; padding-bottom:6px; }
+.fmd-compatta .fmd-arealist{ display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:0 16px; }
+.fmd-compatta .fmd-arealist-i{ border-bottom:0; padding:6px 4px; }
+body .fmd-compatta .fmd-toolbar .ts-wrapper.hub-ts.single .ts-control{ padding-right:30px !important; }
+.fmd-compatta .fmd-toolbar .ts-wrapper{ min-width:112px; }
+@media (min-width:1101px){ /* ordinamento dei reparti sulla riga del titolo */
+  .fmd-compatta .fmd-ccbox{ position:relative; }
+  .fmd-compatta .fmd-ccbox .fmd-block-aside{ margin-right:160px; }
+  .fmd-compatta .fmd-ccbox .fmd-cov-tools{ position:absolute; top:10px; right:16px; margin:0; }
+}
+.fmd-compatta .fmd-ricerca .htmx-indicator:not(.htmx-request){ display:none; }
+.fmd-compatta .fmd-ccbox{ margin-bottom:0; }
+.fmd-compatta .fmd-low-side > .fmd-block{ margin-top:10px; }
+.fmd-compatta .fmd-low > .fmd-block{ margin-top:10px; }

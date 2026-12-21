@@ -113,7 +113,8 @@ class ImpostazioniRuoliInlineTests(TestCase):
         url_create = reverse("anagrafica:ruolo_operativo_create")
         # Il tab Ruoli è un button data-tab, NON un <a href> verso la pagina esterna
         self.assertIn('data-tab="ruoli"', body)
-        self.assertNotIn(f'href="{url_list}"', body)
+        # (la voce «Ruoli» del menu del modulo può invece portare alla pagina).
+        self.assertNotRegex(body, r'<a\b[^>]*data-tab="ruoli"')
         # Pannello inline presente col form "+ Nuovo ruolo" e la griglia ruoli
         self.assertIn('data-panel="ruoli"', body)
         self.assertIn(f'action="{url_create}"', body)

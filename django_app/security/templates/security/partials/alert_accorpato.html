@@ -1,0 +1,17 @@
+{# Segnalazioni accorpate da più fonti o più PC (services/wg_minacce.py). ``a`` = decision_trace.accorpato #}
+<h3 class="sec-subhead">Segnalazioni accorpate ({{ a.segnalazioni|length }})</h3>
+<dl class="sec-kv">
+  <dt>PC</dt><dd>{% for pc in a.pc %}<a href="{% url 'security:pc_detail' %}?nome={{ pc|urlencode }}">{{ pc }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</dd>
+  <dt>Fonti</dt><dd>{{ a.fonti|join:", " }}</dd>
+  {% if a.account %}<dt>Account usato</dt><dd>{{ a.account|join:", " }}</dd>{% endif %}
+</dl>
+<div class="sec-table-wrap">
+  <table class="sec-table">
+    <thead><tr><th scope="col">Quando</th><th scope="col">PC</th><th scope="col">Fonte</th><th scope="col">Cosa</th><th scope="col">Esito</th></tr></thead>
+    <tbody>
+      {% for s in a.segnalazioni %}
+      <tr><td>{{ s.quando_testo }}</td><td>{{ s.pc }}</td><td>{{ s.fonte }}</td><td>{{ s.tipo }}{% if s.nome %} · {{ s.nome }}{% endif %}{% if s.percorso %}<br><small class="sec-muted">{{ s.percorso }}</small>{% endif %}</td><td>{{ s.azione|default:"—" }}{% if s.chiuso %} · chiuso su WatchGuard{% endif %}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>

@@ -47,7 +47,9 @@
         {% else %}<p class="sec-muted">I PC non si vedono: {{ d.motivo }}</p>{% endif %}
       {% endif %}{% endwith %}
     {% endif %}
-    {% if perche_righe %}
+    {% if alert.decision_trace.accorpato.segnalazioni %}
+      {% include "security/partials/alert_accorpato.html" with a=alert.decision_trace.accorpato %}
+    {% elif perche_righe %}
       <dl class="sec-kv">{% for label, value in perche_righe %}<dt>{{ label }}</dt><dd>{{ value }}</dd>{% endfor %}</dl>
     {% elif not vulnerability.cve %}
       <p class="sec-muted">L'evento non ha portato altri dettagli oltre al titolo.</p>

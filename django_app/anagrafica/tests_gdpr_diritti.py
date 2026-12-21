@@ -7,6 +7,7 @@ from decimal import Decimal
 from unittest import mock
 
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
@@ -112,6 +113,7 @@ class LettureTracciateTests(TestCase):
         super().setUpClass()
 
     def test_scheda_dipendente_una_riga_per_ora(self):
+        cache.clear()  # «una per ora» vive in cache: gli id si ripetono fra i test della suite
         dip = AnagraficaDipendente.objects.create(nome="Eva", cognome="Lettura")
         self.client.force_login(_utente("gdpr_lettore", superuser=True))
         url = reverse("anagrafica:dipendente_detail", args=[dip.id])

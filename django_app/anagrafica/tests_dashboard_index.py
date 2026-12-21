@@ -7,6 +7,7 @@ widget duplicati — non va reintrodotto da un'altra porta.
 """
 
 from datetime import timedelta
+from unittest.mock import patch
 
 from django.contrib.auth.models import User
 from django.test import TestCase, override_settings
@@ -50,6 +51,8 @@ def _utente_operativo(username: str) -> User:
     return user
 
 
+# Qui si prova lo scadenzario, non quali qualifiche servono (tests_qualifiche_non_richieste).
+@patch("anagrafica.services.requisiti.qualifica_da_seguire", new=lambda *a, **k: lambda lid, tipo: True)
 class CoseDaGestireTests(TestCase):
     """Le righe azionabili della dashboard e il loro accordo con lo scadenzario."""
 
