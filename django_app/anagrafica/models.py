@@ -3556,6 +3556,7 @@ from .models_mansioni_rischio import *  # noqa: E402, F401, F403
 from .models_formazione import *  # noqa: E402, F401, F403
 from .models_elearning import *  # noqa: E402, F401, F403
 from .models_sessione_online import *  # noqa: E402, F401, F403
+from .models_solleciti import *  # noqa: E402, F401, F403
 # Skill Matrix MOD.187 — strato abilitazione macchina (bridge additivo).
 from .models_skillmatrix import *  # noqa: E402, F401, F403
 # MOD.128 MPQ — Mansionario Processi Qualificati (strato additivo).
@@ -3575,6 +3576,8 @@ from .models_struttura import *  # noqa: E402, F401, F403
 from .models_richieste import *  # noqa: E402, F401, F403
 # Sessioni formative: la richiesta approvata diventa formazione, competenza per competenza.
 from .models_sessioni import *  # noqa: E402, F401, F403
+# Percorsi formativi di alcuni mesi: tutor, ore rendicontate alla fine, MOD.040.
+from .models_percorsi import *  # noqa: E402, F401, F403
 # Organigrammi ufficiali disegnati a mano, con revisioni (non toccano ruoli e assegnazioni).
 from .models_organigramma import *  # noqa: E402, F401, F403
 # Caricamento in blocco degli attestati da una cartella di rete (anteprima + conferma).

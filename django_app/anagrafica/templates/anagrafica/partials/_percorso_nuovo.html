@@ -1,0 +1,65 @@
+{# «Nuovo percorso formativo»: avvio diretto di Qualità e HR, anche da un'edizione da convertire. #}
+<div class="sf-modal" id="pf-nuovo" role="dialog" aria-modal="true" aria-labelledby="pf-nuovo-titolo">
+  <form class="sf-box" method="post" action="{% url 'anagrafica:percorso_nuovo' %}">
+    {% csrf_token %}<input type="hidden" name="iscrizione">
+    <h2 id="pf-nuovo-titolo">Nuovo percorso formativo<small id="pf-n-sotto"></small></h2>
+    <div class="sf-campi">
+      <div><label class="sf-l" for="pf-n-persona">Persona</label><select id="pf-n-persona" name="persona" required><option value="">Scegli</option>{% for x in p_persone %}<option value="{{ x.id }}">{{ x.nome }}</option>{% endfor %}</select></div>
+      <div class="rq-scelte"><label><input type="radio" name="tipo" value="aggiunta" checked> Mansione</label><label><input type="radio" name="tipo" value="competenza"> Una sola competenza</label></div>
+      <div class="sf-due">
+        <div data-pf-tipo="aggiunta"><label class="sf-l" for="pf-n-mansione">Mansione</label><select id="pf-n-mansione" name="mansione"><option value="">Scegli</option>{% for m in p_mansioni %}<option value="{{ m.pk }}">{{ m.nome }}</option>{% endfor %}</select></div>
+        <div data-pf-tipo="competenza" hidden><label class="sf-l" for="pf-n-competenza">Competenza</label><select id="pf-n-competenza" name="competenza"><option value="">Scegli</option>{% for c in p_competenze %}<option value="{{ c.pk }}">{{ c.nome }}</option>{% endfor %}</select></div>
+        <div><label class="sf-l" for="pf-n-livello">Livello da raggiungere</label><select id="pf-n-livello" name="livello" required><option value="">Scegli</option>{% for l in p_livelli %}<option value="{{ l.codice }}">{{ l.codice }} · {{ l.parola }}</option>{% endfor %}</select></div>
+      </div>
+      <div class="sf-due">
+        <div><label class="sf-l" for="pf-n-dal">Dal</label><input type="date" id="pf-n-dal" name="dal" required></div>
+        <div><label class="sf-l" for="pf-n-al">Fine prevista</label><input type="date" id="pf-n-al" name="al" required></div>
+      </div>
+      <div class="sf-due">
+        <div><label class="sf-l" for="pf-n-tutor">Tutor</label><select id="pf-n-tutor" name="tutor"><option value="">Esterno: scrivi il nome</option>{% for x in p_persone %}<option value="{{ x.id }}">{{ x.nome }}</option>{% endfor %}</select></div>
+        <div><label class="sf-l" for="pf-n-tutor-nome">Nome del tutor esterno</label><input type="text" id="pf-n-tutor-nome" name="tutor_nome" maxlength="160"></div>
+      </div>
+      <div><label class="sf-l" for="pf-n-corso">Corso del registro (per il libretto)</label><select id="pf-n-corso" name="corso"><option value="">Nessuno: le ore non andranno a libretto</option>{% for c in p_corsi %}<option value="{{ c.pk }}">{{ c.codice }} · {{ c.titolo }}</option>{% endfor %}</select></div>
+      <div><label class="sf-l" for="pf-n-motivo">Nota (facoltativa)</label><input type="text" id="pf-n-motivo" name="motivazione" maxlength="500"></div>
+    </div>
+    <div class="sf-piede"><button type="button" class="rq-btn" data-sf-chiudi>Annulla</button><button type="submit" class="rq-btn rq-btn-p">Avvia il percorso</button></div>
+  </form>
+</div>
+<script nonce="{{ csp_nonce }}">
+(function () {
+  var m = document.getElementById('pf-nuovo'), f = m.querySelector('form'), sotto = document.getElementById('pf-n-sotto');
+  var toccata = false;
+  function tipo() {
+    var t = f.querySelector('input[name="tipo"]:checked').value;
+    f.querySelectorAll('[data-pf-tipo]').forEach(function (g) {
+      g.hidden = g.dataset.pfTipo !== t;
+      g.querySelector('select').required = !g.hidden;
+    });
+  }
+  function seiMesi() {
+    if (toccata || !f.dal.value) return;
+    var d = new Date(f.dal.value + 'T12:00:00'), g = d.getDate();
+    d.setDate(1); d.setMonth(d.getMonth() + 6);
+    d.setDate(Math.min(g, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()));
+    f.al.value = d.toISOString().slice(0, 10);
+  }
+  function apri(x) {
+    f.reset(); toccata = false; x = x || {};
+    ['iscrizione', 'persona', 'mansione', 'corso', 'dal', 'tutor_nome'].forEach(function (n) { f.elements[n].value = x[n] || ''; });
+    if (x.al) { f.al.value = x.al; toccata = true; } else seiMesi();
+    sotto.textContent = x.titolo ? 'Da ' + x.titolo : '';
+    tipo(); m.classList.add('is-aperta'); f.persona.focus();
+  }
+  function chiudi() { m.classList.remove('is-aperta'); }
+  f.dal.addEventListener('change', seiMesi);
+  f.al.addEventListener('change', function () { toccata = true; });
+  f.addEventListener('change', function (e) { if (e.target.name === 'tipo') tipo(); });
+  document.querySelectorAll('[data-pf-nuovo]').forEach(function (b) { b.addEventListener('click', function () { apri(); }); });
+  document.querySelectorAll('[data-pf-converti]').forEach(function (b) {
+    b.addEventListener('click', function () { apri(JSON.parse(b.parentNode.querySelector('script').textContent)); });
+    if (b.hasAttribute('data-pf-subito')) b.click();
+  });
+  m.addEventListener('click', function (e) { if (e.target === m || e.target.hasAttribute('data-sf-chiudi')) chiudi(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') chiudi(); });
+})();
+</script>

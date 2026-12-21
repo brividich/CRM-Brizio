@@ -25,7 +25,10 @@ def _evidenza(r) -> str:
             parti.append(f"dal {r.dal:%d/%m/%Y}" + (f" al {r.al:%d/%m/%Y}" if r.al else ""))
         if r.ore:
             parti.append(f"{r.ore:g} ore")
-        parti.append("registro MOD.040 allegato" if r.registro_mod040 else "registro MOD.040 mancante")
+        if getattr(r.sessione, "percorso", None):
+            parti.append("ore e attività nel MOD.040 del percorso")
+        else:
+            parti.append("registro MOD.040 allegato" if r.registro_mod040 else "registro MOD.040 mancante")
         return " · ".join(parti)
     if r.modalita == "C":
         corso = f"{r.corso.codice} {r.corso.titolo}" if r.corso_id else (r.docente_ente or "-")

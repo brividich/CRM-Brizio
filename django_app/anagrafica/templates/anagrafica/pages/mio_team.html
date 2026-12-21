@@ -9,6 +9,10 @@
 {% include "anagrafica/components/_hr_restyle.html" %}
 {% include "anagrafica/components/_semplice_stili.html" %}
 <style>
+.mt-chi { vertical-align:top; white-space:nowrap; }
+.mt-corsi { display:flex; flex-wrap:wrap; gap:5px 20px; }
+.mt-ricorda { display:flex; justify-content:flex-end; padding:10px 16px; border-top:1px solid #f1f5f9; }
+body.theme-dark .mt-ricorda { border-color:var(--border); }
 .mt-kpi { display:flex; gap:8px; flex-wrap:wrap; padding:10px 12px 4px; }
 .mt-mansione { color:var(--hr-muted); font-size:12px; }
 .mt-carico { color:var(--hr-warning, #b45309); font-size:12px; }
@@ -41,6 +45,7 @@ body.theme-dark .mt-sotto, body.theme-dark .es-s-tab td small.mt-sotto { color:#
   {% url 'guida_modulo' 'anagrafica' as guida_url %}
   {% include "anagrafica/components/hr_pagehead.html" with eyebrow="Persone" title="Il mio team" guida_url=guida_url|add:"#il-mio-team" %}
 
+  {% if corsi_team %}{% include "anagrafica/partials/_team_corsi.html" %}{% endif %}
   {% if righe or filtro %}
   {% url 'anagrafica:mio_team' as u_team %}
   <div class="mt-due">

@@ -318,14 +318,47 @@ GUIDA = {
             ],
         },
         {
+            "id": "percorsi-formativi",
+            "titolo": "Percorsi formativi: alcuni mesi con un tutor, ore rendicontate alla fine",
+            "blocchi": [
+                ("p", "Per la formazione su una mansione che dura mesi (di norma sei): niente giornate né presenze, le "
+                      "ore si scrivono alla fine e il portale prepara il MOD.040. È una sessione formativa con periodo, "
+                      "tutor e ore: si trova in «Sessioni formative»."),
+                ("def", [
+                    ("Avviare", "la Qualità o HR con «+ Nuovo percorso formativo»: persona, mansione (o una sola "
+                                "competenza), livello, date, tutor e corso del registro. La richiesta nasce da sola, già "
+                                "approvata. In alternativa, da una richiesta approvata: apri la sessione e usa «Imposta "
+                                "come percorso»."),
+                    ("Fine prevista", "sei mesi dopo l'inizio, si può cambiare con «Modifica periodo e tutor». Se le ore "
+                                      "erano già rendicontate vanno confermate di nuovo."),
+                    ("Avvisi", "il tutor e il responsabile ricevono una notifica 30, 14, 7 e 1 giorno prima della fine, "
+                               "il giorno stesso e poi ogni settimana finché mancano le ore. Durante il percorso nessun "
+                               "avviso."),
+                    ("Rendicontare", "«Rendiconta le ore»: lo fanno il tutor, il responsabile, la Qualità o HR, mai chi è "
+                                     "in formazione. Ore «Per mese» o «Solo il totale», attività svolte e livello "
+                                     "raggiunto per ogni competenza."),
+                    ("Firme", "come nelle altre sessioni: chi ha approvato la richiesta, poi la persona."),
+                    ("Chiudere", "MSM o MSO con «Approva il MOD.040 e chiudi». I livelli si aggiornano e le ore vanno a "
+                                 "libretto sul corso indicato; senza corso non ci vanno, e la scheda lo dice."),
+                    ("Verifica NC", "sei mesi dopo la fine la scheda chiede a MSM o MSO se ci sono state NC "
+                                    "riconducibili alla formazione, e mostra quelle da guardare."),
+                    ("Edizioni da convertire", "in fondo a «Sessioni formative», per la Qualità e HR: edizioni in sede con "
+                                               "una o due persone, senza presenze né ore. «Converti» apre il modulo già "
+                                               "compilato con quello che si sa. L'edizione resta e porta al percorso."),
+                ]),
+                ("nota", "Un corso con giornate, docente e presenze resta un'edizione: i percorsi sono per "
+                         "l'affiancamento sul lavoro."),
+            ],
+        },
+        {
             "id": "sessioni-formative",
             "titolo": "Sessioni formative: dalla richiesta approvata al nuovo livello",
             "blocchi": [
                 ("p", "Formazione → Richieste e percorsi → «Sessioni formative». Una richiesta approvata di assegnazione di mansione o di acquisizione di competenza "
                       "diventa una sessione formativa (SF-anno-numero): le competenze da acquisire, come, chi le "
                       "valuta e le firme di chiusura. Ogni competenza valutata positiva entra subito nella skill matrix; "
-                      "il livello della mansione cambia quando la sessione si chiude. In alto «+ Nuova sessione formativa» (per chi gestisce la formazione) apre "
-                      "direttamente la creazione di un'edizione di corso."),
+                      "il livello della mansione cambia quando la sessione si chiude. In alto «Nuova edizione di un corso» (per chi gestisce la formazione) apre "
+                      "la creazione di un'edizione con giornate e presenze."),
                 ("p", "Il percorso di ogni competenza si definisce una volta in Mansionario → scheda della mansione → "
                       "«Competenze richieste» → «Modifica»: modalità (P · Pregressa, A · Apprendimento, C · Corso), "
                       "ore previste, «Da valutare entro (giorni)» e tutor proposto. «Nuova richiesta» lo mostra nel "
@@ -505,6 +538,26 @@ GUIDA = {
             ],
         },
         {
+            "id": "copertura-reparti",
+            "titolo": "Completamento dei corsi per reparto e sollecito ai capi",
+            "blocchi": [
+                ("p", "Anagrafica → Formazione → Pianificazione → «Copertura / gap»: la griglia ha un corso per riga e un "
+                      "reparto per colonna, con i reparti più indietro per primi. La percentuale conta solo le persone a "
+                      "cui il corso è richiesto; chi è in scadenza entro 90 giorni non è contato in regola."),
+                ("def", [
+                    ("Obbligatori", "i corsi richiesti da mansione, rischi, regole e processi, come nello scadenzario."),
+                    ("Online", "i corsi e le lezioni online pubblicati, obbligatori, assegnati o con iscrizione."),
+                    ("Tutti", "gli obbligatori più i corsi assegnati e le lezioni online."),
+                ]),
+                ("p", "Il clic su una cella mostra sotto i nomi di chi manca."),
+                ("p", "«Sollecita i capi» (per chi può modificare la formazione) riguarda i reparti spuntati, o tutti se "
+                      "non ne spunti nessuno, e il corso filtrato se ce n'è uno. Prima dell'invio vedi capi, persone e "
+                      "corsi. Ogni capo riceve un solo messaggio, nel portale e per email, che apre «Il mio team»."),
+                ("nota", "Chi è già stato sollecitato negli ultimi 7 giorni parte senza spunta, con data e nome di chi "
+                         "l'ha fatto. «Senza capo» elenca le persone per cui nessuno riceve il sollecito."),
+            ],
+        },
+        {
             "id": "il-mio-team",
             "titolo": "Il mio team (capo reparto)",
             "blocchi": [
@@ -520,6 +573,9 @@ GUIDA = {
                       "con livello e stato e le sue «Competenze» con il livello raggiunto accanto al livello richiesto; "
                       "«Sotto il livello richiesto» segnala dove serve formazione. Livelli: I in formazione, L intermedio, "
                       "U autonomo, O formatore/esperto. «Apri la scheda» compare solo se hai il permesso di vederla."),
+                ("p", "«Corsi da fare» elenca le persone del team con corsi scaduti, mai fatti o in scadenza entro 30 "
+                      "giorni. «Ricorda a tutti» manda a ognuno una notifica nel portale con i suoi corsi, una volta al "
+                      "giorno; chi non ha un utente del portale viene elencato, da avvisare a voce."),
                 ("nota", "Se l'elenco è vuoto ma sei capo, chiedi all'HR di indicarti come responsabile dell'area o "
                          "caporeparto nel catalogo Reparti; se dice «Account non collegato», il tuo utente va collegato "
                          "alla tua scheda."),

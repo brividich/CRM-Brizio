@@ -58,10 +58,12 @@ def da_fare(request):
     sf = sessioni.da_fare(a)
     gruppi_sessioni = [g for g in (
         {"titolo": "Sessioni da aprire", "richieste": sf["da_aprire"], "vuoto": ""},
+        {"titolo": "Ore da rendicontare", "sessioni": sf["da_rendicontare"]},
         {"titolo": "Competenze da valutare", "sessioni": sf["da_valutare"]},
         {"titolo": "Sessioni da firmare", "sessioni": sf["da_firmare"]},
         {"titolo": "La tua formazione da firmare", "sessioni": sf["da_firmare_io"]},
         {"titolo": "Sessioni da chiudere", "sessioni": sf["da_chiudere"]},
+        {"titolo": "Verifiche NC a 6 mesi", "sessioni": sf["da_verificare_nc"]},
     ) if g.get("richieste") or g.get("sessioni")]
     return render(request, "anagrafica/pages/richieste_da_fare.html", {
         "da_approvare": dati["da_approvare"], "in_attesa": dati["in_attesa"],
