@@ -296,7 +296,7 @@
   document.addEventListener("click", function (ev) {
     var row = ev.target.closest("[data-preview]");
     if (!row) return;
-    var own = ev.target.closest("a, button, input, select, label, textarea");
+    var own = ev.target.closest("a, button, input, select, label, textarea, summary");
     if (own && own !== row) return;
     if (ev.ctrlKey || ev.metaKey) return;
     ev.preventDefault();
