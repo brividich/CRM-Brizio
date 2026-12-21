@@ -27,7 +27,8 @@ from .corrections import CorrectionData, corrected_result
 from .forms import CorrectionForm
 from .sources import COLUMN_SOURCES, allowed_links
 from .exports import PdfSection, render_pdf, report_pdf, report_xlsx, section_for
-from .registry import AREE, AREE_ORDINE, NORME, ReportParams, all_reports, get_report
+from .registry import AREE, AREE_ORDINE, NORME, TONE_DANGER, ReportParams, all_reports, get_report
+from .stato import SENZA_DATI, dimentica, stati
 
 def kpi_cliccabili(request, kpis, fallback: str) -> list:
     """Copie delle tessere con ``url`` risolto: quello del report se la persona può aprirlo
@@ -96,6 +97,15 @@ def _download(request, *, body: bytes, filename: str, content_type: str, report_
     return response
 
 
+def _visibili(request, aree: set[str]) -> list:
+    return [r for r in all_reports() if _visibile(request, r, aree)]
+
+
+def _stati(request, reports) -> tuple[dict, int]:
+    """La pagina si apre subito con gli stati già pronti; quelli mancanti li chiede poi HTMX, un giro alla volta."""
+    return stati(reports, calcolare=bool(getattr(request, "htmx", False)))
+
+
 @login_required
 def index(request):
     aree = _aree_consentite(request)
@@ -105,19 +115,72 @@ def index(request):
     norma = request.GET.get("norma", "")
     if norma not in NORME:
         norma = ""
+    visibili = _visibili(request, aree)
+    if request.GET.get("aggiorna"):
+        dimentica([r.slug for r in visibili])
+        return redirect(reverse("report_conformita:index") + (f"?{urlencode({'norma': norma})}" if norma else ""))
+    mostrati = [r for r in visibili if not norma or norma in r.norme]
+    stato, mancanti = _stati(request, mostrati)
     gruppi = []
     for area in AREE_ORDINE:
         if area not in aree:
             continue
-        reports = [r for r in all_reports()
-                   if r.area == area and _visibile(request, r, aree) and (not norma or norma in r.norme)]
+        reports = [{"report": r, "stato": stato.get(r.slug)} for r in mostrati if r.area == area]
         if reports:
             gruppi.append({"area": area, "label": AREE[area], "reports": reports})
     return render(request, "report_conformita/pages/index.html", {
         "page_title": "Report conformità",
         "gruppi": gruppi,
+        "critici": [{"report": r, "stato": stato[r.slug]} for r in mostrati
+                    if stato.get(r.slug, {}).get("tono") == TONE_DANGER],
+        "mancanti": mancanti,
         "norme": NORME,
         "norma": norma,
+        "aree_negate": [AREE[a] for a in AREE_ORDINE if a not in aree],
+    })
+
+
+@login_required
+def copertura(request):
+    """Per ogni punto della norma: i report e le pagine che danno evidenza, e i rilievi aperti."""
+    from . import copertura as service
+
+    aree = _aree_consentite(request)
+    if not aree:
+        messages.error(request, "Non hai accesso ai Report conformità.")
+        return redirect("dashboard:dashboard")
+    norma = request.GET.get("norma", "")
+    if norma not in NORME:
+        norma = NORME[0]
+    reports = [r for r in _visibili(request, aree) if norma in r.norme]
+    stato, mancanti = _stati(request, reports)
+
+    memo: dict[str, bool] = {}
+
+    def consentiti(items):
+        for label, url in items:
+            if url not in memo:
+                memo[url] = bool(allowed_links(request, [(label, url)]))
+        return [(label, url) for label, url in items if memo[url]]
+
+    registro = reverse("registro_ofi:lista")
+    vede_registro = bool(consentiti([("", registro)]))
+    vede_audit = bool(consentiti([("", reverse("sistema_gestione:audit_index"))]))
+    righe = service.quadro(norma, reports, stato, consentiti=consentiti, con_rilievi=vede_registro)
+    con_evidenza = sum(1 for r in righe if r["tono"] not in ("vuoto", SENZA_DATI))
+    codice = service.COLLEGAMENTI[norma][1]
+    return render(request, "report_conformita/pages/copertura.html", {
+        "page_title": f"Copertura {norma}",
+        "norma": norma,
+        "norme": NORME,
+        "sezioni": [s for s in (("Punti della norma", [r for r in righe if not r["allegato"]]),
+                                ("Controlli dell'Allegato A", [r for r in righe if r["allegato"]])) if s[1]],
+        "totale": len(righe),
+        "con_evidenza": con_evidenza,
+        "critici": sum(1 for r in righe if r["tono"] == TONE_DANGER),
+        "mancanti": mancanti,
+        "situazione": service.situazione(norma, timezone.localdate()) if vede_audit else None,
+        "registro_url": f"{registro}?{urlencode({'aperte': 1, 'norma': codice})}",
         "aree_negate": [AREE[a] for a in AREE_ORDINE if a not in aree],
     })
 
@@ -226,6 +289,27 @@ def backup_integrita_export(request):
     )
 
 
+def _verbale(request, params) -> dict | None:
+    """Il verbale MOD.062 a cui servono questi dati: quello in bozza, oppure uno nuovo sullo stesso periodo."""
+    from sistema_gestione.models import Riesame
+    from sistema_gestione.services.riesame import prossimo_riesame
+
+    if not allowed_links(request, [("", reverse("sistema_gestione:riesame_elenco"))]):
+        return None
+    aperto = Riesame.objects.exclude(stato=Riesame.STATO_APPROVATO).order_by("-data", "-pk").first()
+    nuovo = reverse("sistema_gestione:riesame_nuovo")
+    if aperto or not allowed_links(request, [("", nuovo)]):
+        nuovo = ""
+    periodo = {"periodo_dal": params.date_from.isoformat(), "periodo_al": params.date_to.isoformat()}
+    return {
+        "aperto": aperto,
+        "stesso_periodo": bool(aperto and (aperto.periodo_dal, aperto.periodo_al) == (params.date_from, params.date_to)),
+        "ultimo": Riesame.objects.filter(stato=Riesame.STATO_APPROVATO).order_by("-data", "-pk").first(),
+        "prossimo": prossimo_riesame(),
+        "nuovo_url": f"{nuovo}?{urlencode(periodo)}" if nuovo else "",
+    }
+
+
 @login_required
 def riesame(request):
     """Pacchetto di ingresso al riesame della direzione: solo indicatori, per area consentita."""
@@ -233,7 +317,10 @@ def riesame(request):
     if not aree:
         messages.error(request, "Non hai accesso ai Report conformità.")
         return redirect("dashboard:dashboard")
+    from sistema_gestione.services.riesame import argomento_per_report
+
     params = ReportParams.from_querydict(request.GET)
+    argomenti = argomento_per_report()
     sezioni = []
     for definition in all_reports():
         if not _visibile(request, definition, aree):
@@ -247,6 +334,7 @@ def riesame(request):
                      + f"?{urlencode({'da': params.date_from.isoformat(), 'a': params.date_to.isoformat()})}#rc-dettaglio")
         sezioni.append({
             "report": definition, "result": result, "area_label": AREE[definition.area],
+            "argomento": argomenti.get(definition.slug, ""),
             "kpis": kpi_cliccabili(request, result.kpis, dettaglio) if result is not None else [],
         })
 
@@ -268,7 +356,7 @@ def riesame(request):
             sections=pdf_sections,
             intro=[
                 "Dati di ingresso al riesame della direzione (ISO 9001 §9.3.2, EN 9100 §9.3.2, "
-                "ISO 45001 §9.3, ISO 27001 §9.3.2): prestazioni dei processi, non conformità e azioni "
+                "ISO 45001 §9.3, ISO 27001 §9.3.2) e alla revisione UNI/PdR 125: prestazioni dei processi, non conformità e azioni "
                 "correttive, risultati di monitoraggio, prestazioni dei fornitori, competenze, "
                 "adeguatezza delle risorse.",
                 f"Aree incluse: {', '.join(AREE[a] for a in AREE_ORDINE if a in aree)}.",
@@ -283,6 +371,8 @@ def riesame(request):
         "page_title": "Riesame della direzione",
         "params": params,
         "sezioni": sezioni,
+        "verbale": _verbale(request, params),
+        "oggi": timezone.localdate(),
         "pdf_url": f"?{urlencode(params.as_query())}&formato=pdf",
         "aree_escluse": [AREE[a] for a in AREE_ORDINE if a not in aree],
     })
@@ -325,6 +415,7 @@ def dati(request, slug: str):
                     form.add_error(None, str(exc))
                     status = 409
                 else:
+                    dimentica([slug])
                     messages.success(request, "Rettifica registrata." if form.cleaned_data["action"] == "correct"
                                      else "Dato sorgente ripristinato; lo storico e conservato.")
                     return redirect(data_url + "&target=" + selected.target + "#editor")

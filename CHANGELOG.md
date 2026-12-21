@@ -9,6 +9,13 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Report conformità: nuovi report, stato, copertura per norma e verbale di riesame (21/12/2026)
+- `report_conformita/reports/integrazioni.py`: sei report nuovi da Suggestion Corner, Schede di sicurezza, RENTRI, incidenti SOC, Registro accessi e parità di genere (UNI/PdR 125, solo numeri aggregati).
+- `report_conformita/stato.py`, `index.html`: stato e indicatore principale su ogni report, in alto quelli critici; cache 30 minuti e calcolo a giri con HTMX.
+- `report_conformita/copertura.py`, `copertura.html`: copertura per punto della norma con report, pagine del portale, rilievi aperti, audit e certificato dal SGI.
+- Riesame: collegato al verbale MOD.062 (apri o crea sullo stesso periodo); i report nuovi e quelli IT mancanti entrano negli argomenti del verbale (`sistema_gestione/services/riesame.py`, `riesame_views.py`).
+- «Non conformità e azioni di miglioramento»: filtro UNI/PdR 125.
+- Nuovo permesso `report_conformita.parita.view` (default admin e HR), creato dal bootstrap ACL. Guida, scheda modulo e test `tests_integrazioni.py`. Nessuna migrazione; serve `collectstatic`.
 ### Sistema di gestione: avvio guidato e integrazione con gli altri moduli (21/12/2026)
 - **Avvio guidato** (`/sistema-gestione/avvio/`): i passi che mancano; checklist EN 9100, SoA e analisi del rischio si caricano dal MOD.035B e dal MOD.165 in vigore nella libreria CN-SGI, con anteprima e senza comandi (`services/avvio.py`, `services/importazione.py`).
 - **Collegamenti ai processi** (`/sistema-gestione/collegamenti/`): regole reparto → processo per non conformità, incidenti, suggerimenti e incidenti informatici, con correzione sul singolo evento e casi dubbi a parte; processo proposto per le voci OFI. Scheda processo con «Altri moduli» e formazione mancante di chi lo esegue; priorità degli audit `priorita-v4`.

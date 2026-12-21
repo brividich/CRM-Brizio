@@ -1,0 +1,66 @@
+{% extends "core/base.html" %}
+
+{% block title %}Copertura {{ norma }} | Report conformità{% endblock %}
+
+{% block extra_head %}{% include "report_conformita/components/_styles.html" %}{% endblock %}
+
+{% block content %}
+<div class="rc-wrap">
+  <a class="rc-back" href="{% url 'report_conformita:index' %}">← Report conformità</a>
+
+  <div class="page-header">
+    <div class="page-header-main">
+      <div class="page-h">Copertura per norma</div>
+      <div class="page-sub">Per ogni punto: i report e le pagine del portale che danno evidenza, e i rilievi ancora aperti.</div>
+    </div>
+    <div class="page-header-actions"><a class="btn btn-secondary" href="{% url 'guida_modulo' 'report_conformita' %}">? Guida</a></div>
+  </div>
+
+  <div class="rc-chips" aria-label="Scegli la norma">
+    {% for n in norme %}<a class="rc-chip{% if norma == n %} is-active{% endif %}" href="?norma={{ n|urlencode }}">{{ n }}</a>{% endfor %}
+  </div>
+
+  <div id="rc-stati" class="rc-stati"{% if mancanti %} hx-get="?norma={{ norma|urlencode }}" hx-trigger="load" hx-select="#rc-stati" hx-target="#rc-stati" hx-swap="outerHTML"{% endif %}>
+    <div class="rc-kpis">
+      <div class="rc-kpi"><div class="rc-kpi-label">Punti con evidenza</div><div class="rc-kpi-value">{{ con_evidenza }} su {{ totale }}</div></div>
+      <div class="rc-kpi{% if critici %} tone-danger{% endif %}"><div class="rc-kpi-label">Punti con criticità</div><div class="rc-kpi-value">{{ critici }}</div>{% if mancanti %}<div class="rc-kpi-hint">{{ mancanti }} report in calcolo</div>{% endif %}</div>
+      {% if situazione %}
+        <div class="rc-kpi"><div class="rc-kpi-label">Ultimo audit interno chiuso</div><div class="rc-kpi-value">{% if situazione.ultimo %}<a href="{% url 'sistema_gestione:audit_dettaglio' situazione.ultimo.pk %}">{{ situazione.ultimo.data_inizio|date:"d/m/Y" }}</a>{% else %}Nessuno{% endif %}</div></div>
+        <div class="rc-kpi"><div class="rc-kpi-label">Prossimo audit interno</div><div class="rc-kpi-value">{% if situazione.prossimo %}<a href="{% url 'sistema_gestione:audit_dettaglio' situazione.prossimo.pk %}">{{ situazione.prossimo.data_inizio|date:"d/m/Y" }}</a>{% else %}Non previsto{% endif %}</div></div>
+        <div class="rc-kpi{% if situazione.certificato.stato == 'scaduta' %} tone-danger{% elif situazione.certificato.stato == 'in_scadenza' %} tone-warn{% endif %}"><div class="rc-kpi-label">Certificato valido fino al</div><div class="rc-kpi-value">{% if situazione.certificato %}<a href="{% url 'sistema_gestione:esterni_certificazione_scheda' situazione.certificato.pk %}">{{ situazione.certificato.scade_il|date:"d/m/Y" }}</a>{% else %}Non registrato{% endif %}</div></div>
+      {% endif %}
+    </div>
+
+    {% for titolo, righe in sezioni %}
+      <h2 class="rc-section-title">{{ titolo }}</h2>
+      <div class="rc-table-wrap rc-copertura">
+        <table class="rc-table">
+          <thead><tr><th>Punto</th><th>Argomento</th><th>Stato</th><th>Evidenze nel portale</th><th>Rilievi aperti</th></tr></thead>
+          <tbody>
+            {% for r in righe %}
+              <tr{% if r.tono == 'danger' %} class="tone-danger"{% elif r.tono == 'warn' %} class="tone-warn"{% endif %}>
+                <td><strong>{{ r.punto }}</strong></td>
+                <td>{{ r.titolo }}</td>
+                <td>{% if r.tono == 'vuoto' %}<span class="rc-stato">Senza evidenza</span>{% elif r.tono == 'pagina' %}<span class="rc-stato">Solo consultazione</span>{% elif r.tono == 'attesa' %}<span class="rc-stato">In calcolo…</span>{% else %}{% include "report_conformita/components/_stato.html" with tono=r.tono %}{% endif %}</td>
+                <td>
+                  {% for v in r.reports %}<div class="rc-evidenza"><a href="{% url 'report_conformita:report' v.report.slug %}">{{ v.report.title }}</a>{% if v.stato.tono == 'danger' or v.stato.tono == 'warn' %} <span class="rc-note-inline">{{ v.stato.kpi }}: {{ v.stato.valore }}</span>{% endif %}</div>{% endfor %}
+                  {% for etichetta, url in r.pagine %}<div class="rc-evidenza"><a href="{{ url }}">{{ etichetta }}</a></div>{% endfor %}
+                  {% if r.tono == 'vuoto' %}—{% endif %}
+                </td>
+                <td>{% if r.rilievi %}<a href="{{ registro_url }}" title="Apri le voci aperte di questa norma nel Registro OFI">{{ r.rilievi }}</a>{% else %}—{% endif %}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% endfor %}
+  </div>
+
+  <ul class="rc-notes">
+    <li>«Senza evidenza» vuol dire che il portale non la calcola: il documento può esistere fuori dal portale.</li>
+    <li>I rilievi aperti vengono dal campo «Rif. norma» del Registro OFI: le voci senza quel riferimento non compaiono.</li>
+    {% if norma == "ISO 9001" %}<li>Audit e rilievi non hanno una spunta ISO 9001: valgono quelli EN 9100, che la comprende.</li>{% endif %}
+    {% if aree_negate %}<li>Aree non incluse nel tuo profilo, quindi non contate: {{ aree_negate|join:", " }}.</li>{% endif %}
+  </ul>
+</div>
+{% endblock %}
