@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+## 1.38.0 - 2026-12-21
+
+### Release: versione 1.38.0
+- Bump di versione 1.37.0 → 1.38.0 con `tools/bump_version.py`. Il tag `prod-v1.38.0` va messo al deploy.
+
 ### Anagrafica: uscite previste, modifica di più persone insieme, pagine compatte (21/12/2026)
 - Amministrazione › «Uscite previste», pagina nuova solo HR (`views/uscite.py`, `services/uscite.py`, `models_uscite.py`, `uscite_previste.html`, mig anagrafica `0331`): chi esce entro 1/3/5/10 anni (cessazione registrata, data indicata da HR o stima per età), mansioni e ruoli che resterebbero scoperti o a una sola persona, passaggio di consegne, export.
 - Elenco dipendenti › «Modifica insieme» (`services/persone_in_blocco.py`, `persone_in_blocco.html`): CCNL, reparto o responsabile per le persone spuntate, con anteprima.
