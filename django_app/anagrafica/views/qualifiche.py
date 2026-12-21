@@ -294,7 +294,12 @@ def qualifiche_dashboard(request):
 
     serve = qualifica_da_seguire(oggi, {q.legacy_anagrafica_id for q in quals})
     n_valide = n_scadute = n_s30 = n_s60 = n_permanenti = n_non_richieste = 0
-    n_con_evidenza = n_da_verificare = 0
+    # Stessi numeri di «Qualifiche da verificare» (prova = documento della qualifica o attestato del corso).
+    from ..services import qualifiche_verifica as _verifica
+
+    aperte = [q for q in quals if not q.verificata and q.revocata_il is None]
+    n_da_verificare = len(aperte)
+    n_con_evidenza = sum(1 for p in _verifica.prove(aperte).values() if p["tipo"] == _verifica.DOCUMENTO)
     dipendenti_ids: set[int] = set()
     cat_labels = dict(TipoQualifica.CATEGORIA_CHOICES)
     dist_cat = {c: 0 for c, _ in TipoQualifica.CATEGORIA_CHOICES}
@@ -313,10 +318,6 @@ def qualifiche_dashboard(request):
         dipendenti_ids.add(q.legacy_anagrafica_id)
         if q.tipo.categoria in dist_cat:
             dist_cat[q.tipo.categoria] += 1
-        if q.documento:
-            n_con_evidenza += 1
-            if not q.verificata:
-                n_da_verificare += 1
         d = q.scadenza_utile(oggi)  # revocata/sospesa = scaduta
         if d is None:
             n_permanenti += 1
