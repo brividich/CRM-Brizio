@@ -558,8 +558,25 @@ GUIDA = {
                     ("Obbligatori", "i corsi richiesti da mansione, rischi, regole e processi, come nello scadenzario."),
                     ("Online", "i corsi e le lezioni online pubblicati, obbligatori, assegnati o con iscrizione."),
                     ("Tutti", "gli obbligatori più i corsi assegnati e le lezioni online."),
+                    ("Iscritti ai corsi", "qualsiasi corso, anche non obbligatorio: conta solo chi è iscritto, assegnato "
+                                          "o l'ha già fatto. La griglia tiene i corsi con qualcuno da completare; gli "
+                                          "altri si aprono con «Cerca un corso»."),
                 ]),
-                ("p", "Il clic su una cella mostra sotto i nomi di chi manca."),
+                ("p", "Il clic su una cella mostra sotto i nomi di chi manca; con «Chi è in regola» o «Tutti» vedi anche "
+                      "chi l'ha fatto e quando. Il clic sul nome di un reparto mostra le sue persone in riga e i corsi "
+                      "in colonna."),
+                ("p", "Spunta le persone nell'elenco e premi «Iscrivi a un'edizione» (un corso alla volta) o «Assegna il "
+                      "corso». Chi è già in regola o già assegnato non viene toccato."),
+                ("p", "«Scarica report» usa la vista e i filtri della pagina:"),
+                ("def", [
+                    ("Riepilogo direzione (PDF)", "indicatori, reparti dal più indietro e griglia corso per reparto."),
+                    ("Schede dei reparti (PDF)", "un foglio per reparto con chi manca, chi è in regola e la firma del "
+                                                 "responsabile. Con un reparto scelto esce solo la sua."),
+                    ("PDF di questo corso", "compare quando hai scelto un corso: persone per reparto con data e attestato."),
+                    ("Excel completo", "riepilogo, corso per reparto, chi manca e chi è in regola."),
+                ]),
+                ("p", "«Andamento per mese» confronta la percentuale in regola degli ultimi 12 mesi, per Obbligatori e "
+                      "Iscritti ai corsi. Il mese in corso si aggiorna ogni notte; i mesi prima dell'attivazione non ci sono."),
                 ("p", "«Sollecita i capi» (per chi può modificare la formazione) riguarda i reparti spuntati, o tutti se "
                       "non ne spunti nessuno, e il corso filtrato se ce n'è uno. Prima dell'invio vedi capi, persone e "
                       "corsi. Ogni capo riceve un solo messaggio, nel portale e per email, che apre «Il mio team»."),

@@ -1,27 +1,57 @@
-{# Griglia corso × reparto della «Copertura formativa»; il clic su una cella filtra l'elenco sotto. #}
+{# Griglia corso × reparto della «Copertura formativa»; il clic su una cella filtra l'elenco, sul reparto apre le sue persone. #}
 {% url 'anagrafica:formazione_copertura' as u_cop %}
 <section class="fmd-panel" id="copertura-reparti">
   <div class="cr-testa">
     <div class="fmd-chips" role="group" aria-label="Quali corsi">
-      {% for chiave, nome in viste %}<a class="fmd-chip{% if chiave == vista %} fmd-on{% endif %}" href="{{ u_cop }}?vista={{ chiave }}"{% if chiave == vista %} aria-current="true"{% endif %}>{{ nome }}</a>{% endfor %}
+      {% for chiave, nome, spiega in viste %}<a class="fmd-chip{% if chiave == vista %} fmd-on{% endif %}" href="{{ u_cop }}?vista={{ chiave }}" title="{{ spiega }}"{% if chiave == vista %} aria-current="true"{% endif %}>{{ nome }}</a>{% endfor %}
     </div>
-    <div class="fmd-legend cr-legenda" aria-hidden="true">
-      <span><i class="fmd-k-ok"></i>in regola</span><span><i class="fmd-k-s90"></i>≤90gg</span><span><i class="fmd-k-s30"></i>≤30gg</span><span><i class="fmd-k-ko"></i>scaduto</span><span><i class="fmd-k-mai"></i>mai fatto</span>
-    </div>
-    {% if is_editor and griglia.righe %}<button type="button" class="fmd-btn fmd-btn-primary" id="cr-sollecita" data-url="{% url 'anagrafica:formazione_copertura_sollecito' %}" data-vista="{{ vista }}" data-corso="{{ filtro_corso }}" title="Solo i reparti spuntati, o tutti se non ne spunti nessuno">Sollecita i capi</button>{% endif %}
+    <form method="get" action="{{ u_cop }}" class="cr-filtri" id="cr-filtri">
+      <input type="hidden" name="vista" value="{{ vista }}">
+      <input type="hidden" name="mostra" value="{{ mostra }}">
+      {% if matrice %}<input type="hidden" name="modo" value="persone">{% endif %}
+      <input type="hidden" name="corso" value="{{ filtro_corso }}">
+      <input type="search" class="fmd-select cr-corso" list="cr-corsi" placeholder="Cerca un corso…" aria-label="Corso" autocomplete="off" value="{% if corso_scelto %}{{ corso_scelto.codice }} · {{ corso_scelto.titolo }}{% endif %}">
+      <datalist id="cr-corsi">{% for c in corsi %}<option data-id="{{ c.pk }}" value="{{ c.codice }} · {{ c.titolo }}"></option>{% endfor %}</datalist>
+      <select name="reparto" class="fmd-select" aria-label="Filtra per reparto">
+        <option value="">Tutti i reparti</option>
+        {% for r in reparti %}<option value="{{ r }}" {% if r == filtro_reparto %}selected{% endif %}>{{ r }}</option>{% endfor %}
+      </select>
+      {% if filtro_reparto or filtro_corso or filtro_stato %}<a href="{{ u_cop }}?vista={{ vista }}" class="fmd-btn fmd-btn-ghost">Togli filtri</a>{% endif %}
+    </form>
+    {% if is_editor and griglia.righe %}<button type="button" class="fmd-btn fmd-btn-primary" id="cr-sollecita" data-url="{% url 'anagrafica:formazione_copertura_sollecito' %}" data-vista="{{ vista }}" data-corso="{{ filtro_corso }}"{% if matrice %} data-reparto="{{ filtro_reparto }}"{% endif %} title="{% if matrice %}Il capo di {{ filtro_reparto }}{% else %}Solo i reparti spuntati, o tutti se non ne spunti nessuno{% endif %}">Sollecita i capi</button>{% endif %}
   </div>
-  {% if griglia.righe %}
+  <div class="cr-sotto">
+    {% if matrice %}<strong>{{ matrice.reparto }}</strong><span>{{ matrice.righe|length }} persone</span><a class="fmd-data-link" href="{{ u_cop }}?vista={{ vista }}{% if filtro_corso %}&amp;corso={{ filtro_corso }}{% endif %}">← Tutti i reparti</a>{% if vista == "iscritti" and matrice.n_corsi != matrice.colonne|length %}<span>Solo i corsi con qualcuno da completare: {{ matrice.colonne|length }} su {{ matrice.n_corsi }}. Tutti gli altri sono nell'Excel.</span>{% endif %}
+    {% elif vista == "iscritti" and not filtro_corso %}<span>Solo i corsi con qualcuno da completare: {{ griglia.righe|length }} su {{ griglia.n_corsi|default:0 }}. Per gli altri cerca il corso.</span>{% endif %}
+    <div class="fmd-legend cr-legenda" aria-hidden="true">
+      <span><i class="fmd-k-ok"></i>in regola</span><span><i class="fmd-k-s90"></i>≤90gg</span><span><i class="fmd-k-s30"></i>≤30gg</span><span><i class="fmd-k-ko"></i>scaduto</span><span><i class="fmd-k-mai"></i>da fare</span>
+    </div>
+  </div>
+  {% if matrice %}
+  {% if matrice.righe %}
+  <div class="cr-scorri">
+    <table class="fmd-table cr-griglia cr-matrice" data-fm-table-skip="1" data-mcards-off>
+      <thead><tr><th scope="col">Persona</th><th scope="col">Da fare</th>{% for c in matrice.colonne %}<th scope="col" title="{{ c.codice }} · {{ c.titolo }}"><span class="cr-titolo">{{ c.titolo }}</span></th>{% endfor %}</tr></thead>
+      <tbody>{% for r in matrice.righe %}<tr>
+        <th scope="row"><a class="fmd-data-link" href="{% url 'anagrafica:dipendente_detail' r.id %}">{{ r.nome }}</a></th>
+        <td class="cr-n"><b>{{ r.da_fare|default:"—" }}</b></td>
+        {% for x in r.celle %}<td>{% if x.voce %}<span class="cr-stato cr-{{ x.seg }}">{% if x.seg == "mai" %}Da fare{% elif x.seg == "ko" %}Scaduto{% if x.voce.scadenza %} {{ x.voce.scadenza|date:"d/m/y" }}{% endif %}{% elif x.seg == "ok" %}{% if x.voce.completato %}{{ x.voce.completato|date:"d/m/y" }}{% else %}Fatto{% endif %}{% else %}Scade {{ x.voce.scadenza|date:"d/m/y" }}{% endif %}</span>{% endif %}</td>{% endfor %}
+      </tr>{% endfor %}</tbody>
+    </table>
+  </div>
+  {% else %}<p class="fmd-muted cr-vuoto">Nessuna persona del reparto ha corsi in questa vista.</p>{% endif %}
+  {% elif griglia.righe %}
   <div class="cr-scorri">
     <table class="fmd-table cr-griglia" data-fm-table-skip="1" data-mcards-off>
       <thead><tr>
         <th scope="col">Corso</th><th scope="col">Azienda</th>
-        {% for r in griglia.reparti %}<th scope="col">{% if is_editor %}<label class="cr-rep"><input type="checkbox" class="cr-scegli" value="{{ r.nome }}"{% if r.nome == filtro_reparto %} checked{% endif %}>{{ r.nome }}</label>{% else %}{{ r.nome }}{% endif %}</th>{% endfor %}
+        {% for r in griglia.reparti %}<th scope="col"><span class="cr-rep">{% if is_editor %}<input type="checkbox" class="cr-scegli" value="{{ r.nome }}" aria-label="Sollecita {{ r.nome }}"{% if r.nome == filtro_reparto %} checked{% endif %}>{% endif %}<a href="{{ u_cop }}?vista={{ vista }}&amp;reparto={{ r.nome|urlencode:'' }}&amp;modo=persone" title="Apri le persone di {{ r.nome }}">{{ r.nome }}</a></span></th>{% endfor %}
       </tr></thead>
       <tbody>
-        <tr class="cr-tot"><th scope="row">Tutti i corsi</th>
+        {% if not filtro_corso %}<tr class="cr-tot"><th scope="row">Tutti i corsi</th>
           <td>{% include "anagrafica/partials/_copertura_cella.html" with c=griglia.totale rep="" corso_id="" %}</td>
           {% for r in griglia.reparti %}<td>{% include "anagrafica/partials/_copertura_cella.html" with c=r.cella rep=r.nome corso_id="" %}</td>{% endfor %}
-        </tr>
+        </tr>{% endif %}
         {% for riga in griglia.righe %}<tr>
           <th scope="row">{{ riga.corso.titolo }}</th>
           <td>{% include "anagrafica/partials/_copertura_cella.html" with c=riga.totale rep="" corso_id=riga.corso.pk %}</td>
@@ -30,8 +60,30 @@
       </tbody>
     </table>
   </div>
-  {% else %}<p class="fmd-muted" style="padding:14px 16px;margin:0;">Nessun corso richiesto in questa vista.</p>{% endif %}
+  {% else %}<p class="fmd-muted cr-vuoto">{% if vista == "iscritti" and griglia.n_corsi %}Nessuno da completare: gli iscritti hanno fatto tutti i corsi.{% else %}Nessun corso in questa vista.{% endif %}</p>{% endif %}
+  {% if andamento and not filtro_corso %}
+  <details class="cr-andamento">
+    <summary>Andamento per mese</summary>
+    <div class="cr-scorri"><table class="fmd-table" data-fm-table-skip="1" data-mcards-off>
+      <thead><tr><th scope="col">Reparto</th>{% for m in andamento.mesi %}<th scope="col">{{ m|date:"m/Y" }}</th>{% endfor %}<th scope="col">Variazione</th></tr></thead>
+      <tbody>{% for r in andamento.righe %}<tr><th scope="row">{{ r.nome }}</th>{% for v in r.valori %}<td>{% if v %}<span title="{{ v.in_regola }} in regola su {{ v.totale }}">{{ v.pct }}%</span>{% else %}—{% endif %}</td>{% endfor %}<td>{% if r.variazione is None %}—{% elif r.variazione > 0 %}+{{ r.variazione }}{% else %}{{ r.variazione }}{% endif %}</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </details>
+  {% endif %}
 </section>
+<script>
+(function(){
+  var f=document.getElementById('cr-filtri');
+  if(!f)return;
+  var q=f.querySelector('.cr-corso'),id=f.elements.corso;
+  function trova(){var v=q.value.trim();if(!v)return '';
+    var o=[].find.call(document.querySelectorAll('#cr-corsi option'),function(x){return x.value===v;});return o?o.dataset.id:null;}
+  q.addEventListener('input',function(){var i=trova();if(i&&i!==id.value){id.value=i;f.submit();}});
+  q.addEventListener('change',function(){if(trova()===''&&id.value){id.value='';f.submit();}});
+  f.elements.reparto.addEventListener('change',function(){f.submit();});
+  f.addEventListener('submit',function(e){var i=trova();if(i===null){e.preventDefault();q.setCustomValidity('Scegli un corso dall\u2019elenco');q.reportValidity();q.setCustomValidity('');}else{id.value=i;}});
+})();
+</script>
 {% if is_editor and griglia.righe %}
 <dialog class="cr-dlg" id="cr-dlg" aria-labelledby="cr-dlg-t"></dialog>
 <script>
@@ -40,6 +92,7 @@
   if(!b||!d)return;
   b.addEventListener('click',function(){
     var q=new URLSearchParams({vista:b.dataset.vista,corso:b.dataset.corso});
+    if(b.dataset.reparto)q.append('reparto',b.dataset.reparto);
     document.querySelectorAll('.cr-scegli:checked').forEach(function(c){q.append('reparto',c.value);});
     b.disabled=true;
     fetch(b.dataset.url+'?'+q,{credentials:'same-origin',headers:{'X-Requested-With':'XMLHttpRequest'}})

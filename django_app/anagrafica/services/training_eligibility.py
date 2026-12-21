@@ -321,7 +321,7 @@ def candidati_corso(corso, *, sessione=None, oggi: date | None = None, ctx=None,
 
 def righe_gap_formativo(
     *, filtro_reparto: str = "", filtro_corso: str = "", filtro_stato: str = "", info: dict | None = None,
-    visibili: set[int] | None = None, vista: str = "obbligatori",
+    visibili: set[int] | None = None, vista: str = "obbligatori", mostra: str = "manca",
 ) -> tuple[list, list[str], list[dict]]:
     """Una riga per (dipendente in forza, corso obbligatorio) non in regola: scaduto, in scadenza o
     mai frequentato. Condivisa da `views.formazione_copertura` e dal suo export.
@@ -337,7 +337,9 @@ def righe_gap_formativo(
     ``visibili`` = id anagrafica delle schede che il ruolo vede (None = tutte).
 
     ``vista`` sceglie quali corsi (``copertura_reparti.VISTE``); ``info`` riceve anche ``voci`` e
-    ``persone``, da cui la pagina ricava la griglia per reparto senza un secondo calcolo."""
+    ``persone``, da cui la pagina ricava la griglia per reparto senza un secondo calcolo.
+
+    ``mostra``: chi manca (predefinito), chi è in regola oppure tutti (``copertura_reparti.MOSTRA``)."""
     from django.utils import timezone
 
     from ..models_formazione import TrainingDeadline
@@ -354,9 +356,11 @@ def righe_gap_formativo(
     richieste = copertura_reparti.voci_richieste(vista, ctx, persone)
     if info is not None:
         info.update(n_obblighi=len(richieste), voci=richieste, persone=persone)
-    voci = [v for v in richieste
-            if v.stato in ("SCADUTO", "IN_SCADENZA_30", "IN_SCADENZA_90", "MAI_FREQUENTATO")]
-    corsi_all = sorted({v.corso.pk: v.corso for v in voci}.values(), key=lambda c: (c.titolo or "").casefold())
+    stati = {"manca": copertura_reparti.STATI_MANCA, "fatto": copertura_reparti.STATI_REGOLA}.get(
+        mostra, copertura_reparti.STATI_MANCA + copertura_reparti.STATI_REGOLA)
+    voci = [v for v in richieste if v.stato in stati]
+    # «Iscritti ai corsi»: si sceglie qualsiasi corso, anche uno già completato da tutti.
+    corsi_all = sorted({v.corso.pk: v.corso for v in (richieste if vista == "iscritti" else voci)}.values(), key=lambda c: (c.titolo or "").casefold())
     _ord = {"SCADUTO": 0, "IN_SCADENZA_30": 1, "IN_SCADENZA_90": 2, "MAI_FREQUENTATO": 3}
     righe: list[dict] = []
     for v in voci:
@@ -378,6 +382,7 @@ def righe_gap_formativo(
             "corso": v.corso,
             "stato": v.stato,
             "stato_label": etichette.get(v.stato, v.stato),
+            "completato": v.completato,
             "data_scadenza": v.scadenza,
             "perche": ", ".join(v.origini[:3]),
         })
