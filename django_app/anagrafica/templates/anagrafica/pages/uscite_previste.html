@@ -1,0 +1,125 @@
+{% extends "core/base.html" %}
+{% load static %}
+
+{% block title %}Uscite previste | Anagrafica HR{% endblock %}
+
+{% block extra_head %}
+{% include "anagrafica/components/_hr_restyle.html" %}
+<link rel="stylesheet" href="{% static 'anagrafica/css/formazione_design.css' %}?v=18">
+{% endblock %}
+
+{% block subnav %}{% include "anagrafica/components/subnav.html" %}{% endblock %}
+
+{% block content %}
+{% include "anagrafica/components/_fm_icons.html" %}
+
+<div class="fmd fmd-compatta">
+  <div class="fmd-wrap">
+    {% include "anagrafica/components/flash_messages.html" %}
+
+    <section class="fmd-hero">
+      <div class="fmd-hero-bg" aria-hidden="true"></div>
+      <div class="fmd-hero-inner">
+        <h1><svg class="fmd-ico fmd-cap"><use href="#i-users"/></svg>Uscite previste</h1>
+        <div class="fmd-hero-actions">{% include "anagrafica/partials/_guida_persone_link.html" with ancora="uscite-previste" %}</div>
+      </div>
+    </section>
+
+    <section class="fmd-kpi fmd-kpi-auto" aria-label="Uscite in sintesi">
+      {% for k in kpi %}{% include "anagrafica/components/_kpi_tile.html" with tono=k.tono icona=k.icona valore=k.valore label=k.label sub=k.sub url=k.url title=k.title %}{% endfor %}
+    </section>
+
+    <section class="fmd-panel" id="elenco">
+      <form method="get" class="fmd-toolbar">
+        <select class="fmd-select" name="anni" aria-label="Periodo">
+          {% for n in anni_scelte %}<option value="{{ n }}"{% if n == filtri.anni %} selected{% endif %}>Entro {{ n }} ann{{ n|pluralize:"o,i" }}</option>{% endfor %}
+        </select>
+        <label class="fmd-campo-riga">Età per la stima <input type="number" class="fmd-select" name="eta" value="{{ filtri.eta }}" min="{{ eta_min }}" max="{{ eta_max }}" style="width:74px;"></label>
+        <select class="fmd-select" name="solo" aria-label="Quali persone">
+          <option value="">Tutte le uscite</option>
+          <option value="anno"{% if filtri.solo == "anno" %} selected{% endif %}>Solo entro 12 mesi</option>
+          <option value="scoperte"{% if filtri.solo == "scoperte" %} selected{% endif %}>Solo da affiancare</option>
+        </select>
+        <button class="fmd-btn fmd-btn-primary" type="submit"><svg class="fmd-ico"><use href="#i-filter"/></svg>Filtra</button>
+        <a class="fmd-btn fmd-btn-ghost" href="{% url 'anagrafica:uscite_previste' %}">Reset</a>
+        <span class="fmd-spacer"></span>
+        {% include "anagrafica/partials/_export_buttons.html" with export_key="uscite_previste" %}
+      </form>
+      <p class="fmd-cell-sub" style="margin:0 0 8px;">Fino al {{ limite|date:"d/m/Y" }}. La stima guarda solo l'età: contributi, pensione anticipata e lavori usuranti non sono nel portale. Con ✎ indichi la data vera e chi prende le consegne.</p>
+
+      <div class="fmd-tablewrap">
+        <table class="fmd-table" data-table-id="anagrafica.uscite_previste">
+          <thead><tr>
+            <th data-col="persona" data-col-label="Persona" data-col-type="text" data-col-sortable="1" data-col-filterable="1" data-col-locked="1">Persona</th>
+            <th data-col="reparto" data-col-label="Reparto" data-col-type="text" data-col-sortable="1" data-col-filterable="1">Reparto</th>
+            <th data-col="eta" data-col-label="Età" data-col-type="number" data-col-sortable="1">Età</th>
+            <th data-col="uscita" data-col-label="Uscita" data-col-type="date" data-col-sortable="1">Uscita</th>
+            <th data-col="scoperte" data-col-label="Resterebbe scoperto" data-col-type="text" data-col-filterable="1">Resterebbe scoperto</th>
+            <th data-col="una" data-col-label="Resterebbe una sola persona" data-col-type="text" data-col-filterable="1">Resterebbe una sola persona</th>
+            <th data-col="consegne" data-col-label="Consegne a" data-col-type="text" data-col-sortable="1" data-col-filterable="1">Consegne a</th>
+          </tr></thead>
+          <tbody>
+          {% for r in righe %}
+            <tr>
+              <td><a class="fmd-cell-main" href="{% url 'anagrafica:dipendente_detail' r.legacy_id %}">{{ r.nome }}</a>{% if r.mansione %}<span class="fmd-cell-sub" style="display:block;">{{ r.mansione }}</span>{% endif %}</td>
+              <td>{% if r.reparto %}<span class="fmd-badge fmd-b-cyan">{{ r.reparto }}</span>{% else %}<span class="fmd-muted">—</span>{% endif %}</td>
+              <td data-sort-value="{{ r.eta|default_if_none:'' }}">{{ r.eta|default_if_none:"—" }}</td>
+              <td data-sort-value="{{ r.quando|date:'Y-m-d' }}" class="fmd-nowrap">{{ r.quando|date:"d/m/Y" }}
+                <span class="fmd-cell-sub" style="display:block;{% if r.passata %}color:#b45309;{% endif %}">{{ r.fonte_label }}{% if r.passata %} · data passata{% endif %}</span></td>
+              <td>{% for d in r.scoperte %}<span class="fmd-badge fmd-b-amber fmd-voce">{% if d.tipo == "ruolo" %}Ruolo: {% endif %}{{ d.nome }}</span>{% empty %}<span class="fmd-muted">—</span>{% endfor %}</td>
+              <td>{% for d in r.una_sola %}<span class="fmd-voce-riga">{% if d.tipo == "ruolo" %}Ruolo: {% endif %}{{ d.nome }} <span class="fmd-cell-sub">{{ d.resta }}</span></span>{% empty %}<span class="fmd-muted">—</span>{% endfor %}</td>
+              <td data-sort-value="{{ r.affianca }}">
+                <button type="button" class="fmd-act" data-uscita="{{ r.legacy_id }}" data-nome="{{ r.nome }}" data-data="{{ r.data_indicata|date:'Y-m-d' }}" data-affianca="{{ r.affianca_id|default_if_none:'' }}" data-nota="{{ r.nota }}" title="Indica data e consegne">✎ {% if r.affianca %}{{ r.affianca }}{% else %}Indica{% endif %}</button>
+                {% if r.nota %}<span class="fmd-cell-sub" style="display:block;">{{ r.nota }}</span>{% endif %}
+              </td>
+            </tr>
+          {% empty %}
+            <tr data-empty-row="1"><td colspan="7"><div class="fmd-empty"><span class="fmd-et">Nessuna uscita prevista{% if filtrata %} con questi filtri{% endif %}</span></div></td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    {% if senza_nascita %}
+    <section class="fmd-panel fmd-block" id="senza-nascita">
+      <div class="fmd-block-head"><div class="fmd-block-title"><svg class="fmd-ico"><use href="#i-calendar"/></svg>Senza data di nascita <span class="fmd-count">{{ senza_nascita|length }}</span></div>
+        <div class="fmd-block-aside">Si completa dalla scheda</div></div>
+      <div class="fmd-chips">{% for p in senza_nascita %}<a class="fmd-chip" href="{% url 'anagrafica:dipendente_detail' p.legacy_id %}">{{ p.nome }}</a>{% endfor %}</div>
+    </section>
+    {% endif %}
+  </div>
+</div>
+
+<dialog class="fmd-dialogo" id="uscita-dialogo" aria-labelledby="uscita-titolo">
+  <form method="post" action="{% url 'anagrafica:uscite_previste' %}{% if request.GET %}?{{ request.GET.urlencode }}{% endif %}">
+    {% csrf_token %}
+    <input type="hidden" name="legacy_id">
+    <h3 id="uscita-titolo"></h3>
+    <label>Data d'uscita<input type="date" class="fmd-select" name="data_prevista"><small>Vuota: vale la stima per età.</small></label>
+    <label>Consegne a
+      <select class="fmd-select" name="affianca"><option value="">— nessuno —</option>{% for lid, nome in persone %}<option value="{{ lid }}">{{ nome }}</option>{% endfor %}</select></label>
+    <label>Nota<input type="text" class="fmd-select" name="nota" maxlength="300" placeholder="Es. domanda di pensione presentata"></label>
+    <div class="fmd-dialogo-azioni">
+      <button type="button" class="fmd-btn fmd-btn-ghost" data-chiudi>Annulla</button>
+      <button type="submit" class="fmd-btn fmd-btn-primary">Salva</button>
+    </div>
+  </form>
+</dialog>
+<script nonce="{{ csp_nonce }}">
+(function () {
+  const d = document.getElementById("uscita-dialogo"), f = d.querySelector("form");
+  document.addEventListener("click", e => {
+    const b = e.target.closest("[data-uscita]");
+    if (b) {
+      f.legacy_id.value = b.dataset.uscita;
+      f.data_prevista.value = b.dataset.data; f.nota.value = b.dataset.nota;
+      const s = f.affianca;
+      if (s.tomselect) s.tomselect.setValue(b.dataset.affianca, true); else s.value = b.dataset.affianca;
+      document.getElementById("uscita-titolo").textContent = b.dataset.nome;
+      d.showModal();
+    } else if (e.target === d || e.target.closest("[data-chiudi]")) d.close();
+  });
+})();
+</script>
+{% endblock %}

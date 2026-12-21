@@ -6,11 +6,11 @@
 
 {% block extra_head %}
 {% include "anagrafica/components/_hr_restyle.html" %}
-<link rel="stylesheet" href="{% static 'anagrafica/css/formazione_design.css' %}?v=16">
+<link rel="stylesheet" href="{% static 'anagrafica/css/formazione_design.css' %}?v=18">
 <style>
 /* ex_dipendenti_list — elementi specifici di pagina */
 .hr-search-bar { display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end;
-  background:#fff; border:1px solid #e2e8f0; border-radius:1rem; padding:14px 16px;
+  background:#fff; border:1px solid #e2e8f0; border-radius:1rem; padding:8px 12px;
   box-shadow:0 1px 2px rgba(15,23,42,.04); }
 .hr-field { display:flex; flex-direction:column; gap:4px; flex:1; min-width:160px; }
 .hr-field label { font-size:11px; font-weight:700; color:#64748b; text-transform:uppercase; letter-spacing:.05em; }
@@ -47,16 +47,14 @@ body.theme-dark .hr-avatar{background:var(--surface-alt,#0f1b2d);border-color:va
 {% include "anagrafica/components/_fm_icons.html" %}
 <div class="hr-shell">
 
-  <!-- Page header -->
-  <div class="hr-pagehead">
-    <div>
-      <div class="hr-pagehead-eyebrow">Anagrafica personale</div>
-      <h2 class="hr-pagehead-title">Ex dipendenti</h2>
-      <p class="hr-pagehead-desc">Rapporti di lavoro cessati. Questi nominativi restano a sistema con il fascicolo completo (documenti, retribuzioni, storico) ma non compaiono tra i dipendenti in forza.</p>
-    </div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;">
-      <a class="hr-btn hr-btn-outline" href="{% url 'anagrafica:dipendenti_list' %}">← Dipendenti in forza</a>
-    </div>
+  <div class="fmd fmd-compatta">
+    <section class="fmd-hero" style="margin-bottom:0;">
+      <div class="fmd-hero-bg" aria-hidden="true"></div>
+      <div class="fmd-hero-inner">
+        <h1><svg class="fmd-ico fmd-cap"><use href="#i-clock"/></svg>Ex dipendenti</h1>
+        <div class="fmd-hero-actions"><a class="fmd-btn-template" href="{% url 'anagrafica:dipendenti_list' %}">Dipendenti in forza</a></div>
+      </div>
+    </section>
   </div>
 
   {% include "anagrafica/components/flash_messages.html" %}
@@ -64,14 +62,13 @@ body.theme-dark .hr-avatar{background:var(--surface-alt,#0f1b2d);border-color:va
   <!-- Filtri -->
   <form method="get" class="hr-search-bar">
     <div class="hr-field">
-      <label>Cerca per nome</label>
-      <input class="hr-input" type="text" name="q" value="{{ q }}" placeholder="Nome, cognome, username o matricola...">
+      <input class="hr-input" aria-label="Cerca per nome" type="text" name="q" value="{{ q }}" placeholder="Nome, cognome, username o matricola...">
     </div>
-    <div style="display:flex;gap:8px;padding-top:20px;">
+    <div style="display:flex;gap:8px;">
       <button class="hr-btn hr-btn-primary" type="submit">Filtra</button>
       <a class="hr-btn hr-btn-ghost" href="{% url 'anagrafica:ex_dipendenti_list' %}">Reset</a>
     </div>
-    <div style="display:flex;gap:8px;padding-top:20px;margin-left:auto;">
+    <div style="display:flex;gap:8px;margin-left:auto;">
       {% include "anagrafica/partials/_export_buttons.html" with export_key="ex_dipendenti" %}
     </div>
   </form>

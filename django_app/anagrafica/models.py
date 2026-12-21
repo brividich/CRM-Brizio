@@ -3581,3 +3581,5 @@ from .models_organigramma import *  # noqa: E402, F401, F403
 from .models_attestati_cartella import *  # noqa: E402, F401, F403
 # Anzianità di servizio: regole per tipo di contratto e correzioni per persona.
 from .models_anzianita import *  # noqa: E402, F401, F403
+
+from .models_uscite import *  # noqa: E402, F401, F403

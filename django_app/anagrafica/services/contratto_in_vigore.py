@@ -51,7 +51,7 @@ def contratti_per_persona(ids=None) -> dict[int, list[dict]]:
     """{id anagrafica: contratti dello storico}; ``ids=None`` = tutte le persone."""
     from ..models import DipendenteAnagraficaCivile, StoricoContratto
 
-    campi = ("legacy_anagrafica_id", "tax_code", "data_inizio", "data_fine", "created_at",
+    campi = ("id", "legacy_anagrafica_id", "tax_code", "data_inizio", "data_fine", "created_at",
              "tipologia_contratto", "codice_livello", "descrizione_livello", "ccnl")
     filtri = [{}] if ids is None else [{"legacy_anagrafica_id__in": b} for b in _blocchi(ids)]
     chiesti = None if ids is None else set(ids)

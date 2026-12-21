@@ -78,6 +78,7 @@ urlpatterns = [
     # Crea nuovo dipendente
     path("dipendenti/nuovo/", views.dipendente_create, name="dipendente_create"),
     path("dipendenti/nuovo/account-portale/", views_account.account_portale_cerca, name="account_portale_cerca"),
+    path("dipendenti/modifica-insieme/", views.persone_in_blocco, name="persone_in_blocco"),
     path("dipendenti/guida/", views_account.guida_persone_account, name="guida_persone_account"),
 
     # Scheda dettaglio dipendente
@@ -970,6 +971,7 @@ urlpatterns = [
     path("ratei/", views.ratei_list, name="ratei_list"),
     path("anzianita/", views.anzianita_servizio, name="anzianita_servizio"),
     path("anzianita/report.pdf", views.anzianita_report_pdf, name="anzianita_report_pdf"),
+    path("uscite-previste/", views.uscite_previste, name="uscite_previste"),
     path("ratei/export/", views.ratei_export, name="ratei_export"),
 
     # Pannello impostazioni — catalogo cataloghi e permessi del modulo anagrafica

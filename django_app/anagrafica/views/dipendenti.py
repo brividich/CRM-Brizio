@@ -1012,7 +1012,10 @@ def dipendenti_list(request):
         sezioni_c.Area("anagrafica:mansioni_list", "Mansioni", "Catalogo mansioni", icona="i-clipboard"),
         sezioni_c.Area("anagrafica:dipendenti_report", "Report dipendenti", "Elenco filtrabile con export", icona="i-download"),
     ])
+    from .uscite import campi_in_blocco
+
     return render(request, "anagrafica/pages/dipendenti_list.html", {
+        "campi_in_blocco": campi_in_blocco(request),
         "reparti_griglia": reparti_griglia,
         "contratti_in_scadenza": contratti_in_scadenza,
         "aree_sezione": aree_sezione,
