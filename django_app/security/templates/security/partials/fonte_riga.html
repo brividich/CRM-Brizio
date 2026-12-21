@@ -1,0 +1,54 @@
+{# Una fonte: r = riga (fonti.righe), x = scheda della lettura (letture.stato_pagina) o None per caselle, registro e lavori. #}
+{% if x %}{% with l=x.lettura u=x.ultimo %}
+<details class="fn-riga is-{{ r.esito }}" id="lettura-{{ l.codice }}" data-id="{{ l.codice }}">
+  <summary>
+    <span class="fn-nome"><strong>{{ r.nome }}</strong><small>{% if r.esito == "ok" %}{{ l.quando }}{% elif r.esito == "spenta" and r.se_si_ferma %}Il SOC non vede {{ r.se_si_ferma }}.{% else %}{{ r.frase|truncatechars:170 }}{% endif %}</small></span>
+    {% include "security/partials/fonte_stato.html" %}
+  </summary>
+  <div class="fn-corpo{% if x.storico|length > 1 %} ha-storico{% endif %}">
+  <div class="fn-dentro">
+    <p class="fn-desc">{{ l.descrizione }}</p>
+    {% if r.se_si_ferma and r.esito != "spenta" %}<p class="lt-warn">Finché non arriva, il SOC non vede {{ r.se_si_ferma }}.</p>{% endif %}
+    {% if u.bloccato %}<p class="lt-warn">Il giro partito il {{ u.avviata_il|date:"d/m H:i" }} non ha mai finito: il servizio dei lavori in background (qcluster) potrebbe essere fermo.</p>{% endif %}
+    {% if x.poco and not x.corre %}<p class="lt-warn">Molti meno dati del solito: {% for p in x.poco %}<strong>{{ p.valore }}</strong> {{ p.etichetta }}{% if "contro" not in p.etichetta %} (di solito {{ p.solito }}){% endif %}{% if not forloop.last %}; {% endif %}{% endfor %}. Controlla credenziali, filtri o server della fonte.</p>{% endif %}
+    {% if u and not x.corre %}
+      {% if u.messaggio and u.stato != "spenta" and not u.errore_in_righe %}<p class="lt-err">{{ u.messaggio }}</p>{% endif %}
+      {% if u.consiglio %}<p class="lt-cosa"><strong>Cosa fare:</strong> {{ u.consiglio }}</p>{% endif %}
+      {% if u.righe %}<div class="lt-read">{% for riga in u.righe %}
+        <div class="lt-read-row">{% if riga.titolo %}<span class="lt-read-title">{{ riga.titolo }}</span>{% endif %}
+          {% for etichetta, valore in riga.voci %}<span class="lt-chip"><strong>{{ valore }}</strong> {{ etichetta }}</span>{% endfor %}
+          {% if riga.errore %}<span class="lt-chip is-ko">{{ riga.errore|truncatechars:120 }}</span>{% endif %}
+        </div>{% endfor %}</div>
+      {% elif u.stato == "ok" %}<p class="lt-none">Nessun dato nuovo.</p>{% endif %}
+    {% endif %}
+    {% if x.riuscito %}<p class="lt-last-ok">Ultimo giro riuscito: {{ x.riuscito.avviata_il|date:"d/m/Y H:i" }}</p>{% endif %}
+    {% if can_edit and r.interruttori %}
+    <form method="post" action="{% url 'security:lettura_esegui' l.codice %}" class="fn-interruttori">{% csrf_token %}<input type="hidden" name="azione" value="interruttori">
+      {% for i in r.interruttori %}<label title="{{ i.aiuto }}"><input type="checkbox" name="accesi" value="{{ i.nome }}"{% if i.acceso %} checked{% endif %}> {{ i.etichetta }}</label>{% endfor %}
+      <button type="submit" class="sec-button sec-button-small">Salva</button>
+    </form>
+    {% endif %}
+    <div class="lt-foot">
+      {% if can_edit %}<form method="post" action="{% url 'security:lettura_esegui' l.codice %}">{% csrf_token %}
+        <button type="submit" class="sec-button sec-button-primary"{% if x.corre or not x.accesa or x.manca %} disabled title="{% if x.corre %}Un giro è già in corso{% elif x.manca %}{{ x.manca }}{% else %}Fonte spenta: accendila qui sopra{% endif %}"{% endif %}>Esegui ora</button>
+      </form>{% endif %}
+      {% if x.dati_url %}<a class="sec-button" href="{{ x.dati_url }}">{{ l.dati_label }} &#8594;</a>{% endif %}
+    </div>
+  </div>
+    {% if x.storico|length > 1 %}
+  <div class="fn-dentro">
+    <h3 class="fn-storico">Ultimi giri</h3>
+    <ol class="lt-hist-list">{% for g in x.storico %}
+      <li><span class="lt-hist-top"><span class="sec-nowrap">{{ g.avviata_il|date:"d/m H:i" }}</span> <small>{% if g.manuale %}a mano{% else %}automatico{% endif %}{% if g.durata_s is not None %} · {{ g.durata_s }} s{% endif %}</small> <span class="lt-st is-{{ g.stato }}">{% if g.bloccato %}Interrotta{% else %}{{ g.get_stato_display }}{% endif %}</span></span>
+        <span class="lt-hist-read">{% include "security/partials/letture_riga.html" with x=g %}</span></li>{% endfor %}
+    </ol>
+  </div>
+    {% endif %}
+  </div>
+</details>
+{% endwith %}{% else %}
+<a class="fn-riga is-{{ r.esito }}"{% if r.url %} href="{{ r.url }}"{% endif %}>
+  <span class="fn-nome"><strong>{{ r.nome }}</strong><small>{{ r.frase|truncatechars:170 }}</small></span>
+  {% include "security/partials/fonte_stato.html" %}
+</a>
+{% endif %}

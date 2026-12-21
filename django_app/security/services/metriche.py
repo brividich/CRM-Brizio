@@ -155,7 +155,7 @@ def pc_esposti():
 
     n = SecurityCveImpact.objects.filter(outcome=SecurityCveImpact.IMPACTS).values("host").distinct().count()
     return Metrica("pc_esposti", "PC con CVE", "PC", "inventario più recente", "inventario software + feed CVE", n,
-                   reverse("security:vulnerabilities") + "#pc", icon="monitor", tone="warning" if n else "success")
+                   reverse("security:da_correggere") + "?vista=cve", icon="monitor", tone="warning" if n else "success")
 
 
 def cve_per_pc():

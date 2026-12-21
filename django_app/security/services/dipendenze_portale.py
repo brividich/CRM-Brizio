@@ -228,7 +228,7 @@ def _chiave_versione(v):
 # --- Giro --------------------------------------------------------------------------------------
 
 def run(pacchetti: dict | None = None) -> dict:
-    """Lettura ``dipendenze_portale`` (ogni mattina, «Esegui ora» in Letture automatiche)."""
+    """Lettura ``dipendenze_portale`` (ogni mattina, «Esegui ora» in Fonti dei dati)."""
     if not soc_settings.value("dipendenze.controllo.attivo"):
         return {"skipped": "controllo delle dipendenze spento"}
     inizio = time.monotonic()

@@ -121,7 +121,7 @@ ESEMPI_ESITO = (
 # --- Collegamento all'AI locale ------------------------------------------------------------------
 
 def configurata() -> str:
-    """'' se l'AI locale è configurata, altrimenti cosa manca (per la pagina Letture automatiche)."""
+    """'' se l'AI locale è configurata, altrimenti cosa manca (per la pagina Fonti dei dati)."""
     if not getattr(settings, "OLLAMA_CHAT_ENABLED", True):
         return "Assistente AI spento (OLLAMA_CHAT_ENABLED)."
     if not str(getattr(settings, "OLLAMA_BASE_URL", "") or "").strip():

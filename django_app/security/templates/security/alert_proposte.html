@@ -12,7 +12,7 @@
     Ogni conferma, correzione o riapertura le insegna: quando per un tipo di alert e un esito le ultime {{ soglia }} proposte sono state tutte confermate,
     {% if chiusura_auto %}le successive chiudono l'alert da sole (con confidenza almeno {{ confidenza_minima }}%, mai alert critici, minacce o CVE sfruttate).{% else %}potrebbero chiudere da sole, ma la chiusura automatica è spenta.{% endif %}
     <a href="{% url 'security:soc_settings' %}#ai_proposte">Impostazioni</a> ·
-    <a href="{% url 'security:letture' %}">Letture automatiche</a> ·
+    <a href="{% url 'security:salute_dati' %}">Fonti dei dati</a> ·
     <a href="{% url 'security:doc_detail' '13-lavoro-quotidiano' %}#proposte-di-chiusura-dellai">? Guida</a>
   </p>
   {% if not attivo %}<p class="sec-error sec-small">Le proposte automatiche sono spente: si accendono in Impostazioni › Avvisi e automatismi.</p>{% endif %}

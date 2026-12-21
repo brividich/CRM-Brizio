@@ -13,7 +13,7 @@ Per ogni fonte attiva, solo numeri:
   se il raccoglitore resta fermo un fine settimana gli eventi si perdono. Si consiglia la dimensione per 7 giorni.
 
 Con il raccoglitore fermo calo e ritardo non si segnalano: c'è già l'interruzione «Raccoglitore fermo».
-Le fonti da sistemare diventano promemoria di Conformità (``promemoria.calcola``) e righe di Impostazioni › Salute dei dati.
+Le fonti da sistemare diventano promemoria di Conformità (``promemoria.calcola``) e righe di Impostazioni › Fonti dei dati.
 """
 from __future__ import annotations
 

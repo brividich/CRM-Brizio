@@ -3,10 +3,11 @@
 
 {% block title %}Caselle mail | Security Center AI{% endblock %}
 {% block page_icon %}@{% endblock %}
-{% block page_marker %}Configurazione{% endblock %}
+{% block page_marker %}Impostazioni{% endblock %}
 {% block page_title %}Caselle mail{% endblock %}
 
 {% block soc_content %}
+{% if not n_sources %}
 <section class="sec-panel sec-callout">
   <div class="sec-section-head"><h2>Da qui arrivano i dati</h2></div>
   <p>Il Security Center legge i report (WatchGuard, Defender, backup…) da una <strong>casella mail</strong>. Le «Sorgenti» della configurazione e l'autoconfigurazione dicono solo <em>come riconoscerli</em>: senza almeno una casella attiva qui sotto, dashboard, alert e KPI restano vuoti.</p>
@@ -16,6 +17,7 @@
     <li>Premi <strong>Leggi ora</strong>. Poi la lettura riparte da sola ogni 15 minuti.</li>
   </ol>
 </section>
+{% endif %}
 
 <section class="sec-grid sec-two-col" style="margin-top: 12px;">
   <div class="sec-panel">
@@ -62,7 +64,7 @@
       <p class="sec-empty">{% if solo_ritardo %}Nessuna casella in ritardo.{% else %}Nessuna casella configurata: per questo non arrivano dati.{% endif %}</p>
     {% endif %}
 
-    <div class="sec-section-head" style="margin-top: 18px;"><h3>Credenziali Microsoft Graph</h3>
+    <div class="sec-section-head" id="credenziali-graph" style="margin-top: 18px;"><h3>Credenziali Microsoft Graph</h3>
       {% if graph.complete %}<span class="sec-badge ok">Complete</span>{% else %}<span class="sec-badge misconfigured">Mancanti</span>{% endif %}
     </div>
     <ul class="sec-mini-list">

@@ -9,7 +9,8 @@ Fonti, ognuna una volta sola:
 - incidenti con una notifica di legge in scadenza (``incidents.urgent_incidents``);
 - backup: server senza backup o fermi (``backup_server``), job fermi, backup attesi non arrivati, PC con backup ko;
 - aggiornamenti: il piano per programma (``piano_aggiornamenti``), che dice anche quali alert si chiudono;
-- alert ancora da decidere che il piano non copre, uno per gruppo (``alert_gruppi``);
+- ticket attivi con alert che il piano non copre: una voce per ticket, non una per alert;
+- alert ancora da decidere che non stanno né nel piano né in un ticket, uno per gruppo (``alert_gruppi``);
 - le cose che solo una persona può sistemare (``azioni_sospese``: letture, account, chiave NVD);
 - gli altri punti della Situazione (protezione dei PC, licenze, firewall…) così come sono.
 
@@ -207,14 +208,59 @@ def _aggiornamenti():
     return out, coperti
 
 
+def _per_ticket() -> dict:
+    """{pk dell'alert: ticket attivo che lo contiene}, dal più vecchio: un alert sta in una voce sola."""
+    from security.models import SecurityRemediationTicket
+    from security.services.cases import ACTIVE_CASE_STATUSES
+
+    attivi = SecurityRemediationTicket.objects.filter(status__in=ACTIVE_CASE_STATUSES)
+    ticket = {t.pk: t for t in attivi.select_related("assignee")}
+    coppie = list(attivi.exclude(alert=None).values_list("pk", "alert_id"))
+    coppie += list(attivi.filter(linked_alerts__isnull=False).values_list("pk", "linked_alerts"))
+    out: dict = {}
+    for pk, alert_id in sorted(coppie):
+        if pk in ticket:
+            out.setdefault(alert_id, ticket[pk])
+    return out
+
+
+def _voci_ticket(gruppi, coperti, per_ticket) -> list[dict]:
+    from security.services import alert_gruppi
+
+    raccolti: dict = {}
+    for g in gruppi:
+        for a in g["alert"]:
+            if a.pk in per_ticket and a.pk not in coperti:
+                voce = raccolti.setdefault(per_ticket[a.pk].pk, {"ticket": per_ticket[a.pk], "alert": {}, "dove": []})
+                voce["alert"][a.pk] = a
+                soggetto = g["soggetto"] or ""
+                if soggetto and len(soggetto) <= 60 and soggetto != alert_gruppi._NUMERI.sub("#", a.title or "")[:120] \
+                        and soggetto not in voce["dove"]:
+                    voce["dove"].append(soggetto)
+    out = []
+    for voce in raccolti.values():
+        t, alert = voce["ticket"], list(voce["alert"].values())
+        n = len(alert)
+        chi = (t.assignee.get_full_name() or t.assignee.get_username()) if t.assignee_id else ""
+        out.append(_cosa(
+            SUBITO if any(a.severity == "critical" for a in alert) else SETTIMANA, "Da decidere",
+            f"Porta avanti il ticket #{t.pk}: {t.title[:120]}",
+            f"Raccoglie {n} alert ancora aperti." if n > 1 else "Il suo alert è ancora aperto.",
+            (f"Lo segue {chi}." if chi else "Non ha un responsabile: assegnalo.") + " Alla fine chiudi il ticket: gli alert si chiudono con lui.",
+            reverse("security:case_detail", args=[t.pk]), "Apri il ticket", chiude=n, dove=voce["dove"], chiave=f"tk:{t.pk}"))
+    return out
+
+
 def _da_decidere(coperti):
-    """Gruppi di alert aperti che il piano non chiude: una decisione per gruppo, con la frase dell'AI se c'è."""
+    """Alert aperti che il piano non chiude: una voce per ticket, poi una per gruppo (con la frase dell'AI se c'è)."""
     from security.services import alert_gruppi
     from security.templatetags.security_i18n import metric_label
 
     gruppi = alert_gruppi._con_proposte(alert_gruppi.gruppi_aperti())
     url = reverse("security:alert_proposte")
-    out, vuln_restanti = [], []
+    per_ticket = _per_ticket()
+    out, vuln_restanti = _voci_ticket(gruppi, coperti, per_ticket), []
+    coperti = coperti | per_ticket.keys()
     for g in gruppi:
         alert = [a for a in g["alert"] if a.pk not in coperti]
         if not alert:

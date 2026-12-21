@@ -14,8 +14,8 @@ register = template.Library()
 # «Configurazione» e mostrano il percorso «Configurazione › …».
 CONFIGURAZIONE = (
     "admin_config", "admin_config_general", "admin_config_backups", "admin_config_ticketing",
-    "admin_diagnostics", "admin_docs", "admin_addons", "admin_addon_detail", "admin_mailbox_sources_list",
-    "admin_mailbox_source_detail", "admin_config_sources", "admin_config_parsers", "admin_config_alert_rules",
+    "admin_diagnostics", "admin_docs", "admin_addons", "admin_addon_detail",
+    "admin_config_sources", "admin_config_parsers", "admin_config_alert_rules",
     "admin_config_notifications", "automation", "inventory", "inventory_map", "software_mapping", "admin_autoconfig",
     "admin_config_audit", "pipeline",
 )
@@ -76,7 +76,7 @@ MENU = [
     ]),
     # Tutte le schede tranne la Guida seguono l'azione «impostazioni» della matrice.
     ("Impostazioni", None, [
-        ("Salute dei dati", "salute_dati", ("salute_dati", "letture", "inbox"), False),
+        ("Fonti dei dati", "salute_dati", ("salute_dati", "inbox", "admin_mailbox_sources_list", "admin_mailbox_source_detail"), False),
         ("Avvisi e automatismi", "soc_settings", ("soc_settings",), False),
         ("Soppressioni e silenzi", "suppressions", ("suppressions", "admin_config_suppressions"), False),
         # Strumenti tecnici del Registro accessi (terza riga in GRUPPI).
@@ -121,9 +121,9 @@ GRUPPI = {
         ("Accessi VPN", "vpn_history", ("vpn_history",)),
         ("Report del Firebox", "firebox_report", ("firebox_report",)),
     ],
-    "Salute dei dati": [
-        ("Fonti e battito", "salute_dati", ("salute_dati",)),
-        ("Letture automatiche", "letture", ("letture",)),
+    "Fonti dei dati": [
+        ("Fonti", "salute_dati", ("salute_dati",)),
+        ("Caselle mail", "admin_mailbox_sources_list", ("admin_mailbox_sources_list", "admin_mailbox_source_detail")),
         ("Carica report", "inbox", ("inbox",)),
     ],
 }

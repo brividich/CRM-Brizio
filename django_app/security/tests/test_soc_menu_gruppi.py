@@ -46,10 +46,9 @@ class MenuGruppiTests(TestCase):
             self.assertIn(f'class="active" aria-current="page">{attiva}</a>', terza, route)
 
     def test_salute_dei_dati_raccoglie_battito_letture_e_carica_report(self):
-        for route, attiva in (("salute_dati", "Fonti e battito"), ("letture", "Letture automatiche"),
-                              ("inbox", "Carica report")):
+        for route, attiva in (("salute_dati", "Fonti"), ("admin_mailbox_sources_list", "Caselle mail"), ("inbox", "Carica report")):
             sub, terza = self._sottomenu(route)
-            self.assertIn('class="active" aria-current="page">Salute dei dati</a>', sub, route)
+            self.assertIn('class="active" aria-current="page">Fonti dei dati</a>', sub, route)
             self.assertIn(f'class="active" aria-current="page">{attiva}</a>', terza, route)
 
     def test_conformita_e_report(self):

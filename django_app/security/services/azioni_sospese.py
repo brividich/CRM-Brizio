@@ -42,7 +42,7 @@ def _letture() -> list[dict]:
     from security.services import letture as L
     from security.services.letture_salute import consiglio, poco
 
-    url = reverse("security:letture")
+    url = reverse("security:salute_dati")
     out = []
     for lettura in L.LETTURE:
         if not L.attiva(lettura) or L.manca(lettura):
@@ -64,7 +64,7 @@ def _letture() -> list[dict]:
 def _account() -> list[dict]:
     from security.services.letture_salute import account_portale
 
-    url = reverse("security:letture") + "#account-portale"
+    url = reverse("security:salute_dati") + "#account-portale"
     return [_voce("high" if a["stato"] != "in_scadenza" else "warning", f"Account {a['sam']}: {a['testo']}",
                   f"Serve per la {a['uso']}: cambia la password in AD (o togli la scadenza) e aggiornala nel portale.", url)
             for a in account_portale() if a["stato"] in ("in_scadenza", "scaduta", "disattivato")]

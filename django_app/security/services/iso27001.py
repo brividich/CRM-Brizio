@@ -144,7 +144,7 @@ def _v_5_7(dal: date, al: date) -> dict:
     from security.services import letture
 
     lettura = letture.PER_CODICE["cve"]
-    evidenze = [_evidenza("Letture automatiche", "security:letture"), _evidenza("Vulnerabilità", "security:vulnerabilities")]
+    evidenze = [_evidenza("Fonti dei dati", "security:salute_dati"), _evidenza("Vulnerabilità", "security:vulnerabilities")]
     if not letture.attiva(lettura):
         return _esito(NON_CONFORME, "L'arricchimento delle CVE (NVD, CISA KEV, EPSS) è spento: il SOC non riceve informazioni sulle minacce.",
                       {}, evidenze, ["Accendere «Arricchisci le CVE da NVD e CISA KEV» in Impostazioni › Avvisi e automatismi."])
@@ -165,12 +165,12 @@ def _v_5_7(dal: date, al: date) -> dict:
     azioni = []
     if ultimo_ok is None:
         return _esito(NON_CONFORME, "La lettura delle CVE non è mai riuscita: nessuna informazione sulle minacce.", numeri, evidenze,
-                      ["Aprire Letture automatiche e lanciare «Esegui ora» sulla lettura «CVE: NVD, CISA KEV, EPSS»; guardare l'errore."])
+                      ["Aprire Fonti dei dati e lanciare «Esegui ora» sulla lettura «CVE: NVD, CISA KEV, EPSS»; guardare l'errore."])
     vecchio = adesso - ultimo_ok.avviata_il > timedelta(hours=FRESCHEZZA_CVE_ORE)
     if vecchio:
         azioni.append(f"L'ultimo giro riuscito è più vecchio di {FRESCHEZZA_CVE_ORE} ore: controllare la lettura «CVE» nel Battito del SOC.")
     if totale and riusciti < totale:
-        azioni.append(f"{totale - riusciti} giri non riusciti nel periodo: leggere l'errore in Letture automatiche.")
+        azioni.append(f"{totale - riusciti} giri non riusciti nel periodo: leggere l'errore in Fonti dei dati.")
     if vecchio:
         return _esito(ATTENZIONE, f"I feed delle minacce non sono freschi: ultimo giro riuscito il {numeri['ultimo_giro_riuscito']}.", numeri, evidenze, azioni)
     if totale == 0:
@@ -566,7 +566,7 @@ def _v_8_16(dal, al):
     from security.models import SecurityLetturaLog
     from security.services import battito, letture
 
-    ev = [_evidenza("Battito del SOC", "security:salute_dati", "scheda=battito"), _evidenza("Letture automatiche", "security:letture")]
+    ev = [_evidenza("Battito del SOC", "security:salute_dati", "scheda=battito"), _evidenza("Fonti dei dati", "security:salute_dati")]
     try:
         s = battito.stato()
     except Exception:  # noqa: BLE001

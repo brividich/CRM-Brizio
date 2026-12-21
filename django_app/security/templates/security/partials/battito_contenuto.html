@@ -1,5 +1,5 @@
-{# Scheda «Battito del SOC» di Salute dei dati: services/battito.py. Ogni lettura e lavoro automatico, ultimo e prossimo giro, mappa di 14 giorni. #}
-<p class="sec-muted sec-small lt-intro">Tutto quello che il SOC fa da solo: se ha girato quando doveva, com'è andata e quando riparte. La mappa mostra gli ultimi {{ giorni|length }} giorni, un quadretto per giorno. Aggiornata alle {{ ora|time:"H:i" }}. I giri si fanno ripartire a mano da <a href="{% url 'security:letture' %}">Letture automatiche</a>. <a href="{% url 'security:doc_detail' '16-impostazioni-e-ai' %}#battito-del-soc">? Guida</a></p>
+{# Scheda «Battito del SOC» di Fonti dei dati: services/battito.py. Ogni lettura e lavoro automatico, ultimo e prossimo giro, mappa di 14 giorni. #}
+<p class="sec-muted sec-small lt-intro">Tutto quello che il SOC fa da solo: se ha girato quando doveva, com'è andata e quando riparte. La mappa mostra gli ultimi {{ giorni|length }} giorni, un quadretto per giorno. Aggiornata alle {{ ora|time:"H:i" }}. I giri si fanno ripartire a mano da <a href="{% url 'security:salute_dati' %}">Fonti dei dati</a>. <a href="{% url 'security:doc_detail' '16-impostazioni-e-ai' %}#battito-del-soc">? Guida</a></p>
 
 <div class="lt-summary">
   <div class="lt-sum{% if conteggi.problemi %} is-ko{% else %} is-ok{% endif %}"><strong>{{ conteggi.problemi }}</strong><span>da sistemare</span></div>

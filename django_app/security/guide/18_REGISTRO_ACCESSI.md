@@ -221,7 +221,7 @@ Impostazioni › **Raccolta del registro**, terza riga: Fonti, Server e virtuali
 - **Registro Security del server**: quante ore copre, MB usati su massimi, misurato dal raccoglitore ogni 6 ore;
 - **Stato**: **Funziona**, **Da guardare** o **Non risponde**. Da guardare quando: righe sotto il **20%** della settimana prima (con almeno 100 righe di base), ultima lettura oltre **15 minuti** fa, tre letture di fila che lasciano «ancora righe da leggere» (arretrato), registro pieno che copre meno di **72 ore** (con la dimensione consigliata per 7 giorni) o che non sovrascrive.
 
-Con il raccoglitore fermo calo e ritardo non si segnalano: c'è già l'interruzione «Raccoglitore fermo». Le fonti da guardare diventano promemoria di Conformità e righe di Impostazioni › Salute dei dati.
+Con il raccoglitore fermo calo e ritardo non si segnalano: c'è già l'interruzione «Raccoglitore fermo». Le fonti da guardare diventano promemoria di Conformità e righe di Impostazioni › Fonti dei dati.
 
 - **Server Windows (lettura diretta)**: il server del portale legge i registri del server indicato, senza agent. Serve l'account del raccoglitore nel gruppo **Event Log Readers** e la regola firewall «Gestione remota registro eventi (RPC)». «Cosa leggere»: **Accessi e amministrazione** (consigliato) o **Tutto il registro**. Due interruttori in più: **Server SQL: accessi a SQL Server** (legge anche il registro Application) e **Biglietti Kerberos rifiutati (4769)** (solo controller di dominio, spento di serie perché rumoroso).
 - **Tutti i PC del dominio**: come BusinessLog, il raccoglitore legge ogni PC (vedi «PC del dominio»).

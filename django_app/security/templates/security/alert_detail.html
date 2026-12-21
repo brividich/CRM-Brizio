@@ -5,12 +5,13 @@
 {% block page_icon %}!{% endblock %}
 {% block page_marker %}Scheda alert{% endblock %}
 {% block page_title %}{{ alert.title }}{% endblock %}
-{% block extra_head %}{{ block.super }}{% load static %}<link rel="stylesheet" href="{% static 'security/soc-rete-tech.css' %}?v=20261215a"><link rel="stylesheet" href="{% static 'security/scheda-alert.css' %}?v=20261221b">{% endblock %}
+{% block extra_head %}{{ block.super }}{% load static %}<link rel="stylesheet" href="{% static 'security/soc-rete-tech.css' %}?v=20261215a"><link rel="stylesheet" href="{% static 'security/scheda-alert.css' %}?v=20261221c">{% endblock %}
 
 {% block soc_content %}
 <p><a class="sec-button" href="{% url 'security:segnalazioni' %}">&lt; Torna alle segnalazioni</a></p>
 
-<section class="sec-detail-hero sa">
+<section class="sec-detail-hero sa sa-due">
+  <div class="sa-colonna">
   <div class="sec-panel">
     <div class="sec-section-head">
       <div><span class="sec-badge {{ alert.severity }}">{{ alert.severity|ui_label }}</span> <span class="sec-badge {{ alert.status }}">{{ alert.status|ui_label }}</span>{% if triage.non_presa and triage.in_ritardo %} <span class="sec-badge sec-badge-warning" title="Nessuna presa in carico entro {{ triage.target_ore }} h (ISO 27001 5.25)">oltre il tempo di presa in carico</span>{% elif triage.chiusura_in_ritardo and alert.closed_at == None %} <span class="sec-badge sec-badge-warning" title="Aperto da più di {{ triage.chiusura_giorni }} giorni">oltre il tempo di chiusura</span>{% endif %}</div>
@@ -38,6 +39,7 @@
     {% endif %}{% endwith %}
     {% if alert.status_reason %}<p style="margin-top:12px"><strong>Motivo stato:</strong> {{ alert.status_reason }}</p>{% endif %}
 
+    {% if accorpato or programma or incrocio or vulnerability.cve or perche_righe or etichetta_evento or regola_testo %}
     <div class="sa-sez">
     {% if not accorpato and not programma and not incrocio %}<h3 class="sec-subhead">Cosa è successo</h3>{% endif %}
     {% if programma or incrocio %}{% elif not accorpato and etichetta_evento or not accorpato and regola_testo %}<p><strong>Controllo:</strong> {% firstof etichetta_evento regola_testo %}{% if regola_testo and etichetta_evento and regola_testo != etichetta_evento %} <small class="sec-muted">(regola «{{ regola_testo }}»)</small>{% endif %}</p>{% endif %}
@@ -56,19 +58,13 @@
       {% include "security/partials/alert_accorpato.html" with r=accorpato %}
     {% elif perche_righe %}
       <dl class="sec-kv">{% for label, value in perche_righe %}<dt>{{ label }}</dt><dd>{{ value }}</dd>{% endfor %}</dl>
-    {% elif not vulnerability.cve %}
-      <p class="sec-muted">L'evento non ha portato altri dettagli oltre al titolo.</p>
     {% endif %}
     </div>
+    {% endif %}
     {% if soggetto.mostra %}{% include "security/partials/alert_dispositivo.html" %}{% endif %}
   </div>
 
-  {% include "security/partials/alert_lifecycle_panel.html" %}
-</section>
-{% if cve_chiusura %}{% include "security/partials/cve_chiusura_panel.html" %}{% endif %}
-{% if alert.event.event_type == "vulnerability_finding" and alert.event.payload.cve %}{% cve_impact_panel alert.event.payload.cve %}{% endif %}
 
-<section class="sec-grid sec-two-col inv-cols" style="margin-top: 12px;">
   <div class="sec-panel sa-fatti">
     <div class="sec-section-head"><h2>Cosa sappiamo</h2><span class="sec-muted">dagli altri dati del portale</span></div>
     {% for fact in facts %}
@@ -76,8 +72,6 @@
         <div class="inv-fact-head"><strong>{{ fact.label }}</strong>{% if fact.url %}<a href="{{ fact.url }}">{{ fact.link }}</a>{% endif %}</div>
         <ul>{% for line in fact.lines %}<li>{{ line }}</li>{% endfor %}</ul>
       </div>
-    {% empty %}
-      <p class="sec-muted">L'alert non cita indirizzi, utenti, computer o job da incrociare con lo storico.</p>
     {% endfor %}
     <div class="inv-fact{% if history.hint %} tone-warn{% endif %}">
       <div class="inv-fact-head"><strong>Precedenti</strong>{% if history.total %}<a href="{% url 'security:analisi_periodo' %}">Analisi dello storico</a>{% endif %}</div>
@@ -92,49 +86,29 @@
   <div class="sec-panel">
     <div class="sec-section-head"><h2>Come rispondere</h2><span class="sec-muted">{{ book.title }}</span></div>
     <ol class="inv-steps">{% for step in book.steps %}<li>{{ step }}</li>{% endfor %}</ol>
-    {% if ticket %}
-      <p class="sec-muted">Il lavoro si segue nel <a href="{% url 'security:case_detail' ticket.pk %}">ticket #{{ ticket.pk }}</a>: lì puoi aggiungere questi passi come attività.</p>
-    {% else %}
-      <form method="post" action="{% url 'security:case_create' %}">
-        {% csrf_token %}
-        <input type="hidden" name="alert_ids" value="{{ alert.pk }}">
-        <input type="hidden" name="title" value="{{ alert.title }}">
-        <input type="hidden" name="assign_to_me" value="1">
-        <input type="hidden" name="with_playbook" value="1">
-        <button type="submit" class="sec-button-primary">Apri ticket con questi passi</button>
-      </form>
-    {% endif %}
   </div>
-</section>
+  <section class="sec-panel ai-panel" id="ai-explain">
+    <div class="sec-section-head" id="ai-risolvi">
+      <h2>Chiedi all'AI</h2>
+      <div class="sa-ai">
+        <form method="post" action="{% url 'security:alert_explain' alert.pk %}" hx-post="{% url 'security:alert_explain' alert.pk %}" hx-target="#ai-explain-body">
+          {% csrf_token %}<button class="sec-button{% if not can_act %}-primary{% endif %}" type="submit" data-busy-label="Sto chiedendo all'AI locale…">Spiega con l'AI</button>
+        </form>
+        {% if can_act %}
+        <form class="ai-ask" method="post" action="{% url 'security:alert_resolve' alert.pk %}" hx-post="{% url 'security:alert_resolve' alert.pk %}" hx-target="#ai-risolvi-body">
+          {% csrf_token %}{% include "security/partials/ai_casella_web.html" %}<button class="sec-button-primary" type="submit" data-busy-label="L'AI sta cercando la soluzione…">Proponi la soluzione</button>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+    {% if can_act %}{% if proposta_ai %}<p class="sec-small"><strong>Proposta automatica dell'AI</strong> (dai report arrivati dopo l'alert e dalle decisioni passate) · <a href="{% url 'security:alert_proposte' %}">tutte le proposte</a></p>{% include "security/partials/alert_proposta.html" with p=proposta_ai mostra_alert=False %}{% endif %}{% endif %}
+    <div id="ai-explain-body">{% if ai %}{% include "security/partials/ai_explanation.html" %}{% elif not ai_risoluzione and not proposta_ai %}<p class="sec-muted">L'AI dell'azienda (nessun dato esce dalla rete) spiega cosa è successo e quanto è urgente{% if can_act %}, oppure propone causa, passi ed esito di chiusura: l'alert si chiude solo quando confermi{% endif %}. Ci vuole qualche secondo.</p>{% endif %}</div>
+    {% if can_act %}<div id="ai-risolvi-body">{% if ai_risoluzione %}{% with ai=ai_risoluzione %}{% include "security/partials/alert_ai_risoluzione.html" %}{% endwith %}{% endif %}</div>{% endif %}
+  </section>
+  </div>
 
-<section class="sec-panel ai-panel" id="ai-explain" style="margin-top: 12px;">
-  <div class="sec-section-head">
-    <h2>In parole semplici</h2>
-    <form method="post" action="{% url 'security:alert_explain' alert.pk %}" hx-post="{% url 'security:alert_explain' alert.pk %}" hx-target="#ai-explain-body">
-      {% csrf_token %}<button class="sec-button-primary" type="submit" data-busy-label="Sto chiedendo all'AI locale…">Spiega con l'AI</button>
-    </form>
-  </div>
-  <div id="ai-explain-body">
-    {% if ai %}{% include "security/partials/ai_explanation.html" %}{% else %}<p class="sec-muted">L'AI locale dell'azienda (nessun dato esce dalla rete) spiega cosa è successo, perché è scattato l'alert, quanto è urgente e cosa fare, tenendo conto dello storico qui sotto: accessi, precedenti, alert chiusi o scartati. Ci vuole qualche secondo.</p>{% endif %}
-  </div>
-</section>
-
-{% if can_act %}
-<section class="sec-panel ai-panel" id="ai-risolvi" style="margin-top: 12px;">
-  <div class="sec-section-head">
-    <h2>Come risolverlo</h2>
-    <form class="ai-ask" method="post" action="{% url 'security:alert_resolve' alert.pk %}" hx-post="{% url 'security:alert_resolve' alert.pk %}" hx-target="#ai-risolvi-body">
-      {% csrf_token %}{% include "security/partials/ai_casella_web.html" %}<button class="sec-button-primary" type="submit" data-busy-label="L'AI sta cercando la soluzione…">Proponi la soluzione</button>
-    </form>
-  </div>
-  {% if proposta_ai %}<p class="sec-small"><strong>Proposta automatica dell'AI</strong> (dai report arrivati dopo l'alert e dalle decisioni passate) · <a href="{% url 'security:alert_proposte' %}">tutte le proposte</a></p>{% include "security/partials/alert_proposta.html" with p=proposta_ai mostra_alert=False %}{% endif %}
-  <div id="ai-risolvi-body">
-    {% if ai_risoluzione %}{% with ai=ai_risoluzione %}{% include "security/partials/alert_ai_risoluzione.html" %}{% endwith %}{% else %}<p class="sec-muted">L'AI locale propone la causa probabile, i passi per risolvere, come verificare e l'esito di chiusura, partendo dalla procedura standard e da come sono stati chiusi gli alert simili. Il modulo di chiusura arriva già compilato: chiude solo quando confermi.</p>{% endif %}
-  </div>
-</section>
-{% endif %}
-
-<section class="sec-grid sec-two-col" style="margin-top: 12px;">
+  <div class="sa-colonna">
+  {% include "security/partials/alert_lifecycle_panel.html" %}
   <div class="sec-panel">
     <div class="sec-section-head"><h2>Ticket</h2><a href="{% url 'security:segnalazioni' %}?tipo=ticket">Ticket aperti</a></div>
     {% if ticket %}
@@ -146,13 +120,13 @@
       {% endif %}
       <p><a class="sec-button" href="{% url 'security:case_detail' ticket.pk %}">Apri il ticket</a></p>
     {% else %}
-      <p class="sec-muted">Nessun ticket collegato. Aprine uno per lavorare sull'alert con responsabile, attività e note.</p>
       <form class="sec-grid" method="post" action="{% url 'security:case_create' %}">
         {% csrf_token %}
         <input type="hidden" name="alert_ids" value="{{ alert.pk }}">
         <input type="hidden" name="next" value="{{ request.get_full_path }}">
         <label>Titolo <input type="text" name="title" value="{{ alert.title }}" maxlength="255"></label>
         <label class="sec-check"><input type="checkbox" name="assign_to_me" value="1" checked> Assegnalo a me</label>
+        <label class="sec-check"><input type="checkbox" name="with_playbook" value="1" checked> Con i passi di «Come rispondere» come attività</label>
         <button type="submit" class="sec-button-primary">Apri ticket</button>
       </form>
       {% if open_cases %}
@@ -167,17 +141,21 @@
       {% endif %}
     {% endif %}
   </div>
+  {% if action_logs %}
   <div class="sec-panel">
     <div class="sec-section-head"><h2>Timeline del caso</h2></div>
     <div class="sec-timeline">
       {% for log in action_logs|slice:":8" %}
         <div class="sec-timeline-item"><strong>{{ log.created_at|date:"d M, H:i" }}</strong><br>{{ log.action|action_label }} · {% if not log.actor or log.actor == "system" %}sistema{% else %}{{ log.actor }}{% endif %}</div>
-      {% empty %}
-        <div class="sec-empty">Nessuna voce audit disponibile.</div>
       {% endfor %}
     </div>
   </div>
+  {% endif %}
+  </div>
 </section>
+{% if cve_chiusura %}{% include "security/partials/cve_chiusura_panel.html" %}{% endif %}
+{% if alert.event.event_type == "vulnerability_finding" and alert.event.payload.cve %}{% cve_impact_panel alert.event.payload.cve %}{% endif %}
+
 
 {% if occurrences|length > 1 %}
 <section class="sec-panel" style="margin-top: 12px;">
@@ -203,8 +181,8 @@
 {% endif %}
 
 {% if evidence or source_report %}
-<section class="sec-grid sec-two-col" style="margin-top: 12px;">
-  <div class="sec-panel">
+<section class="sec-grid{% if evidence and source_report %} sec-two-col{% endif %}" style="margin-top: 12px;">
+  {% if evidence %}<div class="sec-panel">
     <div class="sec-section-head"><h2>Evidenze correlate</h2></div>
     <div class="sec-table-wrap">
       <table class="sec-table">
@@ -214,23 +192,17 @@
           <tr><td class="sec-title-cell"><strong>{{ container.title }}</strong><small>{{ container.id }}</small></td><td><span class="sec-badge {{ container.status }}">{{ container.status|ui_label }}</span></td><td class="sec-nowrap">{{ container.created_at|date:"d M Y, H:i" }}</td><td>{{ container.items.count }}</td>
           <td><span class="sec-badge sec-badge-{{ container.integrita_tone }}">{{ container.integrita_label }}</span>{% if container.sha256 %}<br><small class="sec-code" title="SHA-256 {{ container.sha256 }}">{{ container.sha256|slice:":12" }}…</small>{% endif %}{% if container.integrita_verificata_il %}<br><small class="sec-muted">verificata {{ container.integrita_verificata_il|date:"d/m H:i" }}</small>{% endif %}</td>
           <td class="sec-nowrap"><form method="post" action="{% url 'security:evidence_verify' container.pk %}" style="display:inline;">{% csrf_token %}<button type="submit" class="sec-btn-link">Verifica integrità</button></form> · <a href="{% url 'security:evidence_export' container.pk %}">Esporta</a></td></tr>
-        {% empty %}
-          <tr><td colspan="6" class="sec-empty">Nessun contenitore evidenze collegato.</td></tr>
         {% endfor %}
         </tbody>
       </table>
     </div>
-  </div>
+  </div>{% endif %}
 
-  <div class="sec-panel">
+  {% if source_report %}<div class="sec-panel">
     <div class="sec-section-head"><h2>Report sorgente</h2></div>
-    {% if source_report %}
       <p><strong>{{ source_report.title }}</strong> · {{ source_report.report_type }} · {{ source_report.report_date|date:"d/m/Y" }}</p>
       <dl class="sec-kv">{% for label, value in source_report.parsed_payload|kv_items %}<dt>{{ label }}</dt><dd>{{ value }}</dd>{% endfor %}</dl>
-    {% else %}
-      <p class="sec-empty">Nessun report sorgente disponibile.</p>
-    {% endif %}
-  </div>
+  </div>{% endif %}
 </section>
 {% endif %}
 {% endblock %}

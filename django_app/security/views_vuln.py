@@ -102,8 +102,6 @@ def vulnerabilities_dashboard(request):
         "elenco": cve_gestione.elenco_cve(**filtri),
         "filtri": filtri,
         "filtri_attivi": any(filtri.values()),
-        "hosts": _con_apparati_snmp(cve_impact.most_exposed_hosts()),
-        "hosts_esposti": cve_impact.exposed_hosts_count(),
         "unmapped": cve_impact.unmapped_software(limit=30),
         "copertura": metriche_copertura(),
         "inventory_date": latest,
@@ -118,7 +116,6 @@ def vulnerabilities_dashboard(request):
         "can_edit": can_manage_security_config(request.user),
         "software_policy": _software_policy_summary(),
         "ciclo": _ciclo_cve(),
-        "termini": _termini_cve(),
     })
 
 
@@ -212,7 +209,7 @@ def _statistica_in_cache(nome: str, calcola, *parti):
 
 
 def _termini_cve(giorni=90):
-    """Riquadro «Tempi di correzione» (ISO 27001 8.8): accessorio, la pagina resta leggibile senza."""
+    """«Tempi di correzione» (ISO 27001 8.8): il periodo, il confronto con quello prima e le ultime 8 settimane."""
     return _statistica_in_cache("termini_cve", lambda: _termini_cve_calcola(giorni), giorni)
 
 
@@ -224,9 +221,6 @@ def _termini_cve_calcola(giorni=90):
         dati = andamento["adesso"]
         dati["giorni"] = giorni
         dati["prima"], dati["differenze"] = andamento["prima"], andamento["differenze"]
-        # Il riquadro ne elenca 15; il numero in alto e il titolo dicono il totale vero.
-        dati["aperte_scadute_totale"] = len(dati["aperte_scadute"])
-        dati["aperte_scadute"] = dati["aperte_scadute"][:15]
         dati["attivo"] = cve_sla.soc_settings.value("cve.sla.attivo")
         settimane = cve_sla.serie_settimanale(8)
         dati["settimane"] = settimane
@@ -234,8 +228,6 @@ def _termini_cve_calcola(giorni=90):
             "percentuale_in_tempo": cve_sla.punti_sparkline([s["percentuale_in_tempo"] for s in settimane]),
             "giorni_mediani": cve_sla.punti_sparkline([s["giorni_mediani"] for s in settimane]),
         }
-        for c in dati["classi"]:
-            c["pct_in_tempo"] = round(100 * c["in_tempo"] / c["corrette"]) if c["corrette"] else None
         return dati
     except Exception:  # noqa: BLE001
         logger.exception("Tempi di correzione delle CVE non disponibili")

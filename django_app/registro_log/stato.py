@@ -5,7 +5,7 @@
 - :func:`da_guardare`: un fatto per riga (eventi uguali raggruppati), con il link all'elenco esatto;
 - :func:`requisiti`: la tabella R1-R17 di PROGETTO.md con lo stato calcolato;
 - :func:`trattamento` e :func:`backup`: la scheda per il registro dei trattamenti (R16) e backup/ripristino (R17);
-- :func:`fonti_salute`: una riga per fonte attiva con «risponde sì/no» (controllo n. 2 e Impostazioni › Salute dei dati).
+- :func:`fonti_salute`: una riga per fonte attiva con «risponde sì/no» (controllo n. 2 e Impostazioni › Fonti dei dati).
 """
 from __future__ import annotations
 

@@ -14,7 +14,7 @@ I numeri del riepilogo sono anche filtri: il clic mostra solo i controlli con qu
 - **L'esito** calcolato e la frase che lo spiega.
 - **I numeri** su cui si basa, con le tabelle di dettaglio apribili.
 - **Cosa fare**: le azioni concrete quando qualcosa manca.
-- **Evidenze**: i collegamenti alle pagine del SOC dove un auditor vede i dati (Letture automatiche, Vulnerabilità, Backup, Archivio e integrità…).
+- **Evidenze**: i collegamenti alle pagine del SOC dove un auditor vede i dati (Fonti dei dati, Vulnerabilità, Backup, Archivio e integrità…).
 
 Gli esiti sono **prudenti**: un dato che manca non vale mai come conforme. «Dato non disponibile» vuol dire che il SOC non ha la fonte (lettura spenta, servizio non installato, nessun dispositivo visto), non che il controllo è a posto.
 
@@ -42,7 +42,7 @@ Le soglie sono quelle scritte nel codice (`security/services/iso27001.py`): se c
 
 ## Il pacchetto mensile di evidenze
 
-Il **giorno 1 di ogni mese alle 06:30** il SOC genera da solo il PDF **«Evidenze SOC – ISO/IEC 27001 – <mese>»** del mese prima (lettura «Pacchetto evidenze ISO 27001» in Letture automatiche e nel Battito del SOC). Chi ha il permesso di configurazione del SOC può generarlo anche a mano con **Genera ora**, per il periodo scelto in alto.
+Il **giorno 1 di ogni mese alle 06:30** il SOC genera da solo il PDF **«Evidenze SOC – ISO/IEC 27001 – <mese>»** del mese prima (lettura «Pacchetto evidenze ISO 27001» in Fonti dei dati e nel Battito del SOC). Chi ha il permesso di configurazione del SOC può generarlo anche a mano con **Genera ora**, per il periodo scelto in alto.
 
 Il PDF contiene:
 

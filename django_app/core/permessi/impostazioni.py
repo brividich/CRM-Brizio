@@ -198,6 +198,7 @@ IMPOSTAZIONI: dict[str, PagineImpostazioni] = {
             "checklist_operativa:evento_nuovo", "checklist_operativa:evento_detail",
             "checklist_operativa:evento_chiudi", "checklist_operativa:evento_riapri",
             "checklist_operativa:voce_nuova", "checklist_operativa:voce_modifica",
+            "checklist_operativa:voce_da_fare", "checklist_operativa:avvisi_scadenze",
             "checklist_operativa:proposte", "checklist_operativa:proposta_decidi",
         ),
         nuovo="Checklist operativa · configurazione dei task",
