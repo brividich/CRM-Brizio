@@ -111,6 +111,7 @@ TIPO_META: dict[str, dict[str, str]] = {
     # Scadenze, asset e formazione
     "asset_scadenza":        _t("Scadenza asset", "🔧", "warn", "scadenzari", "scadenze"),
     "formazione_promemoria": _t("Promemoria formazione", "🎓", "info", "scadenzari", "scadenze"),
+    "formazione_sollecito_capo": _t("Corsi da completare nel tuo team", "🎓", "warn", "scadenzari", "scadenze"),
     "scadenza_assegnata":    _t("Scadenza assegnata", "📅", "info", "scadenzari", "scadenze"),
     "scadenza_promemoria":   _t("Scadenza da gestire", "📅", "warn", "scadenzari", "scadenze"),
     "visita_scadenza":       _t("Visita medica", "🩺", "warn", "scadenzari", "scadenze"),

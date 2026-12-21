@@ -15,7 +15,14 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 - «Edizioni da convertire» in «Sessioni formative» e collegamento dalla scheda dell'edizione. Nessuna conversione automatica.
 - Promemoria solo a fine percorso; nuove voci in «Da fare», dashboard Anagrafica e «Le mie attività».
 - «+ Nuova sessione formativa» ora si chiama «Nuova edizione di un corso»: creava un'edizione, non una sessione.
-- Guide, `schema_db.py`, `docs/moduli/anagrafica.md`, classi di audit. Test: `tests_percorsi.py`. Migrazioni anagrafica 0327 e 0328, niente `collectstatic`.
+- Guide, `schema_db.py`, `docs/moduli/anagrafica.md`, classi di audit. Test: `tests_percorsi.py`. Migrazioni anagrafica 0329 e 0330, niente `collectstatic`.
+
+### Formazione: completamento dei corsi per reparto e sollecito ai capi (21/12/2026)
+- «Copertura formativa»: griglia corso × reparto con percentuale e stati, per corsi Obbligatori, Online o Tutti; il clic su una cella filtra l'elenco che c'era già (`services/copertura_reparti.py`, `training_eligibility.righe_gap_formativo(vista=…)`, `views/formazione.py`, `_copertura_griglia.html`, `_copertura_cella.html`, `formazione_design.css`). L'export segue la vista scelta.
+- «Sollecita i capi»: anteprima con capi, persone e corsi, poi un solo messaggio per capo (notifica + email) e registro degli invii (`services/solleciti_formazione.py`, `views_solleciti_formazione.py`, `models_solleciti.py`, `_copertura_sollecito.html`, `core/notifiche_meta.py`).
+- «Il mio team»: riquadro «Corsi da fare» e «Ricorda a tutti», una volta al giorno (`views_mio_team.py`, `_team_corsi.html`).
+- Cruscotto e-learning: tolta la tabella «Copertura per reparto», ora nella griglia; la tessera «Obblighi in regola» ci porta. La notifica al responsabile sui corsi online scaduti apre «Il mio team» e non più il cruscotto, che il capo spesso non può aprire (`elearning_promemoria.py`).
+- Guide, `schema_db.py`, `docs/moduli/anagrafica.md`. Test: `tests_copertura_reparti.py`. Migrazioni anagrafica 0327 e 0328; serve `collectstatic`.
 
 ### Report conformità: nuovi report, stato, copertura per norma e verbale di riesame (21/12/2026)
 - `report_conformita/reports/integrazioni.py`: sei report nuovi da Suggestion Corner, Schede di sicurezza, RENTRI, incidenti SOC, Registro accessi e parità di genere (UNI/PdR 125, solo numeri aggregati).

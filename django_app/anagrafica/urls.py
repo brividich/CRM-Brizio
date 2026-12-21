@@ -30,6 +30,7 @@ from . import views_centri_costo
 from . import views_esplora
 from . import views_prospetto
 from . import views_mio_team
+from . import views_solleciti_formazione
 from . import views_organizzazione
 from . import views_richieste
 from . import views_mia_scheda
@@ -474,6 +475,8 @@ urlpatterns = [
 
     # Organigramma visuale (aree → reparti → capi → dipendenti)
     path("il-mio-team/", views_mio_team.mio_team, name="mio_team"),
+    path("il-mio-team/ricorda-corsi/", views_solleciti_formazione.mio_team_ricorda_corsi,
+         name="mio_team_ricorda_corsi"),
     # Pagina di ingresso della sezione Organizzazione: numeri, collegamenti diretti, cose da fare.
     path("organizzazione/", views_organizzazione.panoramica, name="organizzazione"),
     # Richieste su mansioni e competenze (RAM, RAC): da fare, elenco, nuova, dettaglio, decisione.
@@ -946,6 +949,8 @@ urlpatterns = [
     path("formazione/rinnovo-da-scadenzario/", views.formazione_rinnovo_da_scadenzario, name="formazione_rinnovo_da_scadenzario"),
     # Copertura / gap formativo (chi manca quali corsi obbligatori, per reparto/mansione)
     path("formazione/copertura/", views.formazione_copertura, name="formazione_copertura"),
+    path("formazione/copertura/sollecito/", views_solleciti_formazione.formazione_copertura_sollecito,
+         name="formazione_copertura_sollecito"),
 
     # ── Formazione HR — Monte ore CCNL (diritto soggettivo alla formazione) ──
     path("formazione/monte-ore-ccnl/", views.formazione_ccnl_dashboard, name="formazione_ccnl_dashboard"),

@@ -30,6 +30,6 @@ def indietro(apps, schema_editor):
 
 class Migration(migrations.Migration):
 
-    dependencies = [("anagrafica", "0327_percorsi_formativi")]
+    dependencies = [("anagrafica", "0329_percorsi_formativi")]
 
     operations = [migrations.RunPython(avanti, indietro)]

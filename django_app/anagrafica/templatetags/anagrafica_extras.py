@@ -841,7 +841,7 @@ def permessi_azioni(context) -> dict:
 
 # ── Copertura e lacune: una barra di schede comune alle 5 pagine (analisi 26/11/2026) ──
 _SCHEDE_COPERTURA = (
-    ("anagrafica:formazione_copertura", "Corsi obbligatori", "Chi non è in regola con i corsi richiesti"),
+    ("anagrafica:formazione_copertura", "Corsi richiesti", "Completamento per corso e reparto, e chi manca"),
     ("anagrafica:mansionario_lacune", "Lacune di mansione", "Competenze della mansione non ancora raggiunte"),
     ("anagrafica:mansionario_matrice_competenze", "Matrice competenze", "Persone × competenze della mansione"),
     ("anagrafica:skm_copertura", "Copertura macchine", "Skill matrix MOD.187: chi sa usare cosa"),

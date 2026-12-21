@@ -650,6 +650,7 @@ register(ExportSpec(
 # doppia implementazione della logica di idoneità/pertinenza.
 
 def _formazione_copertura_rows(request: HttpRequest, scope: str) -> list[dict]:
+    from anagrafica.services.copertura_reparti import vista_valida
     from anagrafica.services.training_eligibility import righe_gap_formativo
 
     if scope == "filtered":
@@ -663,7 +664,7 @@ def _formazione_copertura_rows(request: HttpRequest, scope: str) -> list[dict]:
 
     _, _, righe = righe_gap_formativo(
         filtro_reparto=filtro_reparto, filtro_corso=filtro_corso, filtro_stato=filtro_stato,
-        visibili=_h._ambito_visibili(request),
+        visibili=_h._ambito_visibili(request), vista=vista_valida(request.GET.get("vista")),
     )
     rows: list[dict] = []
     for r in righe:
@@ -679,7 +680,9 @@ def _formazione_copertura_rows(request: HttpRequest, scope: str) -> list[dict]:
 
 
 def _formazione_copertura_filters(request: HttpRequest) -> str:
-    parts: list[str] = []
+    from anagrafica.services.copertura_reparti import VISTE, vista_valida
+
+    parts: list[str] = [f"Corsi: {dict(VISTE)[vista_valida(request.GET.get('vista'))]}"]
     reparto = (request.GET.get("reparto") or "").strip()
     corso = (request.GET.get("corso") or "").strip()
     stato = (request.GET.get("stato") or "").strip()
@@ -694,13 +697,13 @@ def _formazione_copertura_filters(request: HttpRequest) -> str:
 
 register(ExportSpec(
     key="formazione_copertura",
-    title="Copertura formativa - Gap obbligatori",
+    title="Copertura formativa - Chi manca",
     sheet_title="Copertura",
     columns=[
         ("Dipendente", "dipendente"),
         ("Reparto", "reparto"),
         ("Mansione", "mansione"),
-        ("Corso obbligatorio", "corso"),
+        ("Corso", "corso"),
         ("Stato", "stato"),
         ("Scadenza", "scadenza"),
     ],

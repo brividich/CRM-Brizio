@@ -1,0 +1,55 @@
+{# Griglia corso × reparto della «Copertura formativa»; il clic su una cella filtra l'elenco sotto. #}
+{% url 'anagrafica:formazione_copertura' as u_cop %}
+<section class="fmd-panel" id="copertura-reparti">
+  <div class="cr-testa">
+    <div class="fmd-chips" role="group" aria-label="Quali corsi">
+      {% for chiave, nome in viste %}<a class="fmd-chip{% if chiave == vista %} fmd-on{% endif %}" href="{{ u_cop }}?vista={{ chiave }}"{% if chiave == vista %} aria-current="true"{% endif %}>{{ nome }}</a>{% endfor %}
+    </div>
+    <div class="fmd-legend cr-legenda" aria-hidden="true">
+      <span><i class="fmd-k-ok"></i>in regola</span><span><i class="fmd-k-s90"></i>≤90gg</span><span><i class="fmd-k-s30"></i>≤30gg</span><span><i class="fmd-k-ko"></i>scaduto</span><span><i class="fmd-k-mai"></i>mai fatto</span>
+    </div>
+    {% if is_editor and griglia.righe %}<button type="button" class="fmd-btn fmd-btn-primary" id="cr-sollecita" data-url="{% url 'anagrafica:formazione_copertura_sollecito' %}" data-vista="{{ vista }}" data-corso="{{ filtro_corso }}" title="Solo i reparti spuntati, o tutti se non ne spunti nessuno">Sollecita i capi</button>{% endif %}
+  </div>
+  {% if griglia.righe %}
+  <div class="cr-scorri">
+    <table class="fmd-table cr-griglia" data-fm-table-skip="1" data-mcards-off>
+      <thead><tr>
+        <th scope="col">Corso</th><th scope="col">Azienda</th>
+        {% for r in griglia.reparti %}<th scope="col">{% if is_editor %}<label class="cr-rep"><input type="checkbox" class="cr-scegli" value="{{ r.nome }}"{% if r.nome == filtro_reparto %} checked{% endif %}>{{ r.nome }}</label>{% else %}{{ r.nome }}{% endif %}</th>{% endfor %}
+      </tr></thead>
+      <tbody>
+        <tr class="cr-tot"><th scope="row">Tutti i corsi</th>
+          <td>{% include "anagrafica/partials/_copertura_cella.html" with c=griglia.totale rep="" corso_id="" %}</td>
+          {% for r in griglia.reparti %}<td>{% include "anagrafica/partials/_copertura_cella.html" with c=r.cella rep=r.nome corso_id="" %}</td>{% endfor %}
+        </tr>
+        {% for riga in griglia.righe %}<tr>
+          <th scope="row">{{ riga.corso.titolo }}</th>
+          <td>{% include "anagrafica/partials/_copertura_cella.html" with c=riga.totale rep="" corso_id=riga.corso.pk %}</td>
+          {% for x in riga.celle %}<td>{% if x.cella %}{% include "anagrafica/partials/_copertura_cella.html" with c=x.cella rep=x.reparto corso_id=riga.corso.pk %}{% endif %}</td>{% endfor %}
+        </tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}<p class="fmd-muted" style="padding:14px 16px;margin:0;">Nessun corso richiesto in questa vista.</p>{% endif %}
+</section>
+{% if is_editor and griglia.righe %}
+<dialog class="cr-dlg" id="cr-dlg" aria-labelledby="cr-dlg-t"></dialog>
+<script>
+(function(){
+  var b=document.getElementById('cr-sollecita'),d=document.getElementById('cr-dlg');
+  if(!b||!d)return;
+  b.addEventListener('click',function(){
+    var q=new URLSearchParams({vista:b.dataset.vista,corso:b.dataset.corso});
+    document.querySelectorAll('.cr-scegli:checked').forEach(function(c){q.append('reparto',c.value);});
+    b.disabled=true;
+    fetch(b.dataset.url+'?'+q,{credentials:'same-origin',headers:{'X-Requested-With':'XMLHttpRequest'}})
+      .then(function(r){if(!r.ok||r.redirected)throw new Error(r.status);return r.text();})
+      .then(function(h){d.innerHTML=h;d.showModal();})
+      .catch(function(){d.innerHTML='<p>Anteprima non disponibile. Ricarica la pagina e riprova.</p><div class="cr-dlg-foot"><button type="button" class="fmd-btn fmd-btn-ghost" data-cr-chiudi>Chiudi</button></div>';d.showModal();})
+      .finally(function(){b.disabled=false;});
+  });
+  d.addEventListener('click',function(e){if(e.target===d||e.target.closest('[data-cr-chiudi]'))d.close();});
+  d.addEventListener('submit',function(e){var s=e.target.querySelector('[type=submit]');if(s)s.disabled=true;});
+})();
+</script>
+{% endif %}
