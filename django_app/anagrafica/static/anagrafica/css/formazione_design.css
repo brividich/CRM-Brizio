@@ -793,7 +793,13 @@ body.theme-dark .fmd-act-ghost{ color:#94a3b8; }
 .fmd-compatta .fmd-table td{ padding-top:6px; padding-bottom:6px; }
 .fmd-compatta .fmd-arealist{ display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:0 16px; }
 .fmd-compatta .fmd-arealist-i{ border-bottom:0; padding:6px 4px; }
-.fmd-compatta .fmd-toolbar select.fmd-select{ padding-right:32px; }
+body .fmd-compatta .fmd-toolbar .ts-wrapper.hub-ts.single .ts-control{ padding-right:30px !important; }
+.fmd-compatta .fmd-toolbar .ts-wrapper{ min-width:112px; }
+@media (min-width:1101px){ /* ordinamento dei reparti sulla riga del titolo */
+  .fmd-compatta .fmd-ccbox{ position:relative; }
+  .fmd-compatta .fmd-ccbox .fmd-block-aside{ margin-right:160px; }
+  .fmd-compatta .fmd-ccbox .fmd-cov-tools{ position:absolute; top:10px; right:16px; margin:0; }
+}
 .fmd-compatta .fmd-ricerca .htmx-indicator:not(.htmx-request){ display:none; }
 .fmd-compatta .fmd-ccbox{ margin-bottom:0; }
 .fmd-compatta .fmd-low-side > .fmd-block{ margin-top:10px; }
