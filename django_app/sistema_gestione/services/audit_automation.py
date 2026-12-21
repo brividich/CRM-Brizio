@@ -165,7 +165,8 @@ def rilievi_esterni_per_processo(processi, oggi=None) -> dict[int, dict]:
 
 
 def priorita_processi(processi, oggi=None):
-    """Punteggio operativo 0-100, versione 3. Non e una valutazione normativa del rischio."""
+    """Punteggio operativo 0-100, versione 4. Non e una valutazione normativa del rischio."""
+    from .processi_collegati import NOMI, conteggi_per_processo, eventi
     from .programma import frequenza_raccomandata
 
     oggi = oggi or timezone.localdate()
@@ -176,6 +177,7 @@ def priorita_processi(processi, oggi=None):
         Prefetch("esiti_audit", queryset=recenti, to_attr="rilievi_priorita"),
     ))
     esterni = rilievi_esterni_per_processo(processi, oggi)
+    dagli_altri_moduli = conteggi_per_processo(eventi(oggi=oggi))
     for processo in processi:
         chiusi = sorted((a for a in processo.audit_priorita if a.stato == Audit.STATO_CHIUSO), key=lambda a: a.data_inizio, reverse=True)
         ultimo = chiusi[0].data_inizio if chiusi else None
@@ -209,6 +211,13 @@ def priorita_processi(processi, oggi=None):
             score += punti
             motivi.append(f"{dagli_enti['nc'] + dagli_enti['altri']} rilievi degli enti esterni negli ultimi 24 mesi "
                           f"({dagli_enti['nc']} NC): +{punti}")
+        altri = dagli_altri_moduli.get(processo.pk)
+        if altri:
+            # Tetto basso: molte non conformità di produzione non devono coprire audit e rilievi.
+            punti = min(15, sum(c["gravi"] * 3 + (c["totale"] - c["gravi"]) for c in altri.values()))
+            score += punti
+            motivi.append("Eventi degli altri moduli negli ultimi 24 mesi ("
+                          + ", ".join(f"{NOMI[f]}: {c['totale']}" for f, c in altri.items()) + f"): +{punti}")
         if (processo.requisiti_cliente or "").strip():
             score += 10
             motivi.append("Requisiti cliente/ente sul processo: +10")

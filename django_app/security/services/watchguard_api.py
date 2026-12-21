@@ -1259,7 +1259,12 @@ def run() -> dict:
     attivi["hardware"] = attivi["dispositivi"] and soc_settings.value("watchguard.api.hardware")
     attivi["rischio"] = attivi["dispositivi"] and soc_settings.value("watchguard.api.rischio")
     attivi["licenze"] = soc_settings.value("watchguard.api.licenze")
+    attivi["ticket_agente"] = attivi["dispositivi"]
+    from security.services import wg_ticket_agente
+
     passi = (("dispositivi", lambda: sincronizza_dispositivi(now, client=client)),
+             ("ticket_agente", lambda: wg_ticket_agente.giro(now) if "errore" not in (out.get("dispositivi") or {})
+              else {"saltato": "lettura dei PC non riuscita"}),
              ("hardware", lambda: sincronizza_hardware(now, client=client)),
              ("rischio", lambda: sincronizza_rischio(now, client=client)),
              ("licenze", lambda: sincronizza_licenze(now, client=client)),

@@ -1,0 +1,55 @@
+{% extends "core/base.html" %}
+{% block title %}Collegamenti ai processi{% endblock %}
+{% block extra_head %}{% include "sistema_gestione/components/_styles.html" %}{% endblock %}
+{% block content %}{% load sg_guida %}{% sg_menu %}{% sg_guida_link %}
+<div class="rc-wrap">
+  <h1 class="page-h">Collegamenti ai processi</h1>
+  {% if riepilogo %}<section class="rc-card sg-section"><h2>Eventi collegati, ultimi 24 mesi</h2>
+    <div class="sg-table-scroll"><table class="sg-table"><thead><tr><th>Processo</th>{% for f in fonti %}<th>{{ f }}</th>{% endfor %}</tr></thead><tbody>
+      {% for r in riepilogo %}<tr><td><a href="{% url 'sistema_gestione:processo_dettaglio' r.processo.pk %}#eventi">{{ r.processo }}</a></td>{% for c in r.conteggi %}<td>{{ c.totale }}{% if c.aperti %} <span class="sg-muted">({{ c.aperti }} apert{{ c.aperti|pluralize:"o,i" }})</span>{% endif %}</td>{% endfor %}</tr>{% endfor %}
+    </tbody></table></div></section>{% endif %}
+
+  {% if chiavi %}<section class="rc-card sg-section" id="regole-nuove"><h2>Reparti e tipi da collegare · {{ chiavi|length }}</h2>
+    <p class="sg-muted">Le scelte già compilate sono proposte: valgono solo dopo «Salva». La regola vale anche per gli eventi futuri.</p>
+    <form method="post">{% csrf_token %}<input type="hidden" name="azione" value="regole">
+      <div class="sg-table-scroll"><table class="sg-table"><thead><tr><th>Modulo</th><th>Reparto, area o tipo</th><th>Eventi</th><th>Processo</th></tr></thead><tbody>
+        {% for r in chiavi %}<tr><td>{{ r.nome_fonte }}</td><td><strong>{{ r.testo }}</strong></td><td>{{ r.n }}</td>
+          <td><input type="hidden" name="fonte" value="{{ r.fonte }}"><input type="hidden" name="testo" value="{{ r.testo }}">
+            {% include "sistema_gestione/components/_scelta_processo.html" with nome="processo" scelto=r.proposta etichetta=r.testo %}</td></tr>{% endfor %}
+      </tbody></table></div>
+      {% if puo_modificare %}<p class="sg-actions"><button class="btn" type="submit">Salva le regole</button></p>{% endif %}
+    </form></section>{% endif %}
+
+  {% if singoli %}<section class="rc-card sg-section" id="voci"><h2>Eventi da decidere uno per uno · {{ singoli|length }}</h2>
+    <p class="sg-muted">Non hanno un reparto, oppure ne hanno più di uno con processi diversi.</p>
+    <form method="post">{% csrf_token %}<input type="hidden" name="azione" value="voci">
+      <div class="sg-table-scroll"><table class="sg-table"><thead><tr><th>Modulo</th><th>Evento</th><th>Data</th><th>Descrizione</th><th>Processo</th></tr></thead><tbody>
+        {% for e in singoli %}<tr><td>{{ e.nome_fonte }}</td><td>{% if e.url %}<a href="{{ e.url }}">{{ e.titolo }}</a>{% else %}{{ e.titolo }}{% endif %}</td><td>{{ e.data|date:"d/m/Y" }}</td><td>{{ e.dettaglio }}</td>
+          <td>{% with nome="voce-"|add:e.fonte %}<select name="{{ nome }}-{{ e.pk }}" aria-label="Processo di {{ e.titolo }}"{% if not puo_modificare %} disabled{% endif %}><option value="">Da scegliere</option>{% for p in processi %}<option value="{{ p.pk }}">{{ p.nome|capfirst }}</option>{% endfor %}<option value="-">Non pertinente</option></select>{% endwith %}</td></tr>{% endfor %}
+      </tbody></table></div>
+      {% if puo_modificare %}<p class="sg-actions"><button class="btn" type="submit">Salva gli eventi</button></p>{% endif %}
+    </form></section>{% endif %}
+
+  {% if voci_ofi %}<section class="rc-card sg-section" id="ofi"><h2>Voci del Registro OFI senza processo · {{ voci_ofi|length }}</h2>
+    <p class="sg-muted">Le scelte già compilate sono proposte ricavate da «Processo/area»: valgono solo dopo «Salva».</p>
+    <form method="post">{% csrf_token %}<input type="hidden" name="azione" value="ofi">
+      <div class="sg-table-scroll"><table class="sg-table"><thead><tr><th>Voce</th><th>Processo/area scritto</th><th>Descrizione</th><th>Processo</th></tr></thead><tbody>
+        {% for r in voci_ofi %}<tr><td><a href="{% url 'registro_ofi:dettaglio' r.voce.pk %}">{{ r.voce.numero }}</a></td><td>{{ r.voce.processo|default:"—" }}</td><td>{{ r.voce.opportunita|truncatechars:160 }}</td>
+          <td>{% with n=r.voce.pk|stringformat:"d" %}<select name="ofi-{{ n }}" aria-label="Processo della voce {{ r.voce.numero }}"><option value="">Da scegliere</option>{% for p in processi %}<option value="{{ p.pk }}"{% if r.proposta == p.pk|stringformat:"d" %} selected{% endif %}>{{ p.nome|capfirst }}</option>{% endfor %}</select>{% endwith %}</td></tr>{% endfor %}
+      </tbody></table></div>
+      <p class="sg-actions"><button class="btn" type="submit">Salva le voci OFI</button></p>
+    </form></section>{% endif %}
+
+  {% if not chiavi and not singoli and not voci_ofi %}<section class="rc-card sg-section"><p class="sg-vuoto">Tutto collegato.</p></section>{% endif %}
+
+  {% if regole %}<section class="rc-card sg-section" id="regole"><h2>Regole in uso · {{ regole|length }}</h2>
+    <form method="post">{% csrf_token %}<input type="hidden" name="azione" value="regole">
+      <div class="sg-table-scroll"><table class="sg-table"><thead><tr><th>Modulo</th><th>Reparto, area o tipo</th><th>Processo</th></tr></thead><tbody>
+        {% for r in regole %}<tr><td>{{ r.get_fonte_display }}</td><td><strong>{{ r.testo }}</strong></td>
+          <td><input type="hidden" name="fonte" value="{{ r.fonte }}"><input type="hidden" name="testo" value="{{ r.testo }}">
+            {% if r.processo_id %}{% with s=r.processo_id|stringformat:"d" %}{% include "sistema_gestione/components/_scelta_processo.html" with nome="processo" scelto=s etichetta=r.testo togli=1 %}{% endwith %}{% else %}{% include "sistema_gestione/components/_scelta_processo.html" with nome="processo" scelto="-" etichetta=r.testo togli=1 %}{% endif %}</td></tr>{% endfor %}
+      </tbody></table></div>
+      {% if puo_modificare %}<p class="sg-actions"><button class="btn btn-secondary" type="submit">Salva le modifiche</button></p>{% endif %}
+    </form></section>{% endif %}
+</div>
+{% endblock %}

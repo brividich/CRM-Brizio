@@ -98,6 +98,12 @@ def aggiorna_indicatori(riesame: Riesame, aree: set[str] | None) -> None:
         slugs = _REPORT_PER_CODICE.get(argomento.codice, ())
         if slugs:
             argomento.indicatori = indicatori_report(riesame, slugs, aree)
+            if argomento.codice == "e":
+                from .indicatori import per_riesame
+
+                blocco = per_riesame(riesame.periodo_dal, riesame.periodo_al)
+                if blocco:
+                    argomento.indicatori.insert(0, blocco)
             argomento.save(update_fields=["indicatori"])
     riesame.indicatori_aggiornati_il = timezone.now()
     riesame.save(update_fields=["indicatori_aggiornati_il", "updated_at"])

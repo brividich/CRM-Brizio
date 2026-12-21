@@ -42,6 +42,11 @@ Analisi completa in `docs/soc/watchguard_integrazione_analisi.md` (ramo dell'ana
 - **Rischio per PC** (`sincronizza_rischio`, `/riskassessment/devicesrisk`, `watchguard.api.rischio`) → `rischio`, `rischi`; `postura.rischio_wg`: alto −5, critico −10.
 - Seriale, rischio e licenze hanno interruttori accesi di serie ma girano solo dentro il giro `watchguard` già acceso (`soc_settings` `active_any` accetta ora una tupla di chiavi: la sezione risulta accesa solo per le letture vere).
 
+**Automazioni WatchGuard (21/12/2026)** (nessuna migrazione, test `security/tests/test_wg_automazioni.py`, sezione impostazioni `watchguard_automazioni`):
+
+- `services/wg_minacce.py`: `rule_engine` passa di qui per `watchguard_rilevamento`, `threatsync_incidente` e `firebox_client_bloccato` con un PC noto. `valuta` mette la segnalazione nell'alert del PC o dell'ondata (elenco in `decision_trace["accorpato"]`, sorgente unica `licenze_source()`, un giro alla volta con `select_for_update`); `incidente_chiuso` chiude quando non resta altro; `riordina`, a fine di ogni lettura ThreatSync/rilevamenti, sistema gli alert aperti di prima, mai quelli con responsabile o caso. Scheda: `partials/alert_accorpato.html`.
+- `services/wg_ticket_agente.py`: casi SOC `source_system="watchguard_agente"` dopo la lettura dei PC (`watchguard_api.run`); stato in SiteConfig `soc.wg_ticket_agente.stato`.
+
 **Fase 5 – ThreatSync e Firebox Reports, sola lettura** (migrazione `0066_threatsync_firebox_reports`, test `security/tests/test_threatsync_firebox.py`, sezione impostazioni `threatsync`):
 
 - `services/threatsync_api.py` (API «ThreatSync Management» 1.2.0, base `BASE_THREATSYNC`): `GET /incidents` con `limit` ≤ 500, `sortBy=timestamp`, `startAfter` = timestamp dell'ultimo, `duration` = `threatsync.giorni`; aperti fuori finestra riletti con `/incidents/{id}` (`RILETTURE_MAX`); `/ai-summary` con `threatsync.ai_sintesi` (403 = Access ID senza scrittura, non ferma il giro). → `ThreatSyncIncidente` (`updatedBy` ridotto a «sistema»/«operatore») ed evento `threatsync_incidente` a ogni cambio di stato/gravità/aggiornamento → `rule_engine._evaluate_threatsync_incidente`: alert unico per incidente (dedup sull'id), `resolve_alert` quando `closed`. Con `api_copre()` i candidati `watchguard_threatsync_*` delle mail restano KPI. Lettura `threatsync`, schedule `threatsync_sync` ogni 15 minuti.
@@ -49,6 +54,10 @@ Analisi completa in `docs/soc/watchguard_integrazione_analisi.md` (ramo dell'ana
 - Pagine `views_wg_cloud.py`: `/soc/segnalazioni/threatsync/` (+ dettaglio `<pk>/`) e `/soc/dispositivi/rete/firebox/`, `can_view_security_center` + `soc_view_required`; voci di menu Segnalazioni › ThreatSync e Rete e VPN › Report del Firebox.
 - `manage.py soc_api_sync --solo threatsync|firebox_reports [--prova]` (senza `--prova` legge anche a interruttore spento).
 - Campi non verificabili senza credenziali: nome del PC nelle entità ThreatSync (`ENTITA_NOME`), schema delle azioni con `includeActions`, formato delle date e forma di `data` nei report del Firebox, disponibilità dei report per un Firebox gestito localmente che manda i log al cloud.
+
+## Scheda alert senza riquadri (21/12/2026)
+
+`security/static/security/scheda-alert.css` (classe `.sa` sulla testata di `alert_detail.html`): dati e collegamenti su righe sottili, voci vuote nascoste, azioni compatte («Posticipa…» e «Silenzia…» aprono i campi sul posto, «Apri incidente» fra le azioni). Alert WatchGuard accorpati: `wg_minacce.riepilogo`, una riga per PC e minaccia. Serve `collectstatic`.
 
 ## Scheda alert leggibile: «Cosa è successo» e «Il dispositivo» (15/12/2026)
 

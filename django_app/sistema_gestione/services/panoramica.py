@@ -99,6 +99,12 @@ def _audit_interni(oggi) -> list[dict]:
     if da_verificare:
         voci.append(_voce(MEDIA, f"{len(da_verificare)} processi mai verificati o oltre la frequenza",
                           reverse("sistema_gestione:audit_priorita"), "Vedi le proposte"))
+    from .indicatori import quadro
+
+    sotto = [q["indicatore"].nome for q in quadro(mesi=1) if q["da_commentare"]]
+    if sotto:
+        voci.append(_voce(MEDIA, f"{len(sotto)} indicatori fuori target da commentare",
+                          reverse("sistema_gestione:indicatori"), "Commenta", None, ", ".join(sotto)[:140]))
     car_scadute = [c for c in AzioneCorrettivaAudit.objects.filter(chiusa_il__isnull=True)
                    if c.scadenza_chiusura < oggi]
     if car_scadute:

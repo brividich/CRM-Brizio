@@ -671,6 +671,38 @@ SECTIONS = [
         ],
     },
     {
+        "code": "watchguard_automazioni",
+        "title": "WatchGuard: alert accorpati e ticket automatici",
+        "intro": "Mette insieme quello che Endpoint Security, ThreatSync e Firebox dicono dello stesso fatto. Il SOC non fa "
+                 "azioni su WatchGuard: isolare un PC o avviare una scansione resta alla console.",
+        "channels_optional": True,
+        "active_any": ("wg.accorpa.attivo", "wg.rumore.firebox_bloccati", "wg.ticket_agente.attivo"),
+        "options": [
+            Option("wg.accorpa.attivo", True, "Un solo alert per minaccia e PC",
+                   "Le segnalazioni delle tre fonti sullo stesso PC finiscono in un alert solo, con l'elenco nella scheda. "
+                   "Spento: un alert per fonte, come prima, e niente alert per più PC."),
+            Option("wg.accorpa.ore", 24, "Accorpa le segnalazioni entro",
+                   "Ore fra una segnalazione e l'altra sullo stesso PC. La stessa minaccia sullo stesso PC si accorpa per 30 giorni.",
+                   "int", min_value=1, max_value=168, unit="ore"),
+            Option("wg.ondata.attivo", True, "Stessa minaccia su più PC: un alert critico",
+                   "Malware, exploit, intrusioni e indicatori di attacco uguali su più PC in pochi minuti: un alert critico con i PC "
+                   "e l'account usato, al posto di uno per PC. Vale con «Un solo alert per minaccia e PC» acceso."),
+            Option("wg.ondata.pc", 3, "Da quanti PC", "PC diversi con la stessa minaccia.", "int", min_value=2, max_value=50, unit="PC"),
+            Option("wg.ondata.minuti", 10, "In quanti minuti", "Distanza fra i rilevamenti.", "int", min_value=1, max_value=240,
+                   unit="minuti"),
+            Option("wg.ondata.telegram", True, "Avvisa su Telegram",
+                   "Un messaggio per alert critico di questo tipo: dice la minaccia e quanti PC, mai i nomi di PC e account."),
+            Option("wg.rumore.firebox_bloccati", True, "Solo conteggio per ciò che il Firebox ha già bloccato",
+                   "Gli incidenti ThreatSync di gravità bassa visti solo dal Firebox e già bloccati non aprono alert, e quelli "
+                   "già aperti si chiudono. Restano in Segnalazioni › ThreatSync."),
+            Option("wg.ticket_agente.attivo", True, "Ticket per l'agente vecchio o fermo",
+                   "Un ticket SOC per PC con l'agente più vecchio degli altri o che non si collega; si chiude da solo quando rientra. "
+                   "Se è fermo più di un PC su cinque (ferie, chiusura) non se ne aprono e i giorni ripartono."),
+            Option("wg.ticket_agente.giorni", 7, "Ticket dopo", "Giorni con l'agente vecchio o fermo.", "int", min_value=2,
+                   max_value=90, unit="giorni"),
+        ],
+    },
+    {
         "code": "threatsync",
         "title": "WatchGuard ThreatSync e report del Firebox (API)",
         "intro": "Altre letture da WatchGuard Cloud con le stesse credenziali API. Sola lettura: gli incidenti si chiudono e le "

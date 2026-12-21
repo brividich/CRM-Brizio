@@ -66,7 +66,9 @@ APP_INFO: dict[str, tuple[str, str, str]] = {
     "procedure_refresh": ("Qualità", "#22c55e", "CN-SGI: libreria procedure SGI, chi vede cosa, modifiche ai documenti (bozze, verifica, approvazione), sync SGI; Refresh procedure: riletture a passi con verifica e conferma"),
     "sistema_gestione": ("Qualità", "#15803d", "Audit interni ed esterni, certificazioni, SoA, threat intelligence; audit ISMS "
                          "copie dei certificati (sistema_gestione_certificazionedocumento), verbali di riesame MOD.062 (sistema_gestione_riesame, _riesameargomento, _riesamepartecipante, _riesameobiettivo), MOD.171/168 (sistema_gestione_auditisms, _auditismsrequisito, _auditismscontrollo); analisi "
-                         "del rischio MOD.165 (sistema_gestione_rischiominaccia, _scenariorischioot)"),
+                         "del rischio MOD.165 (sistema_gestione_rischiominaccia, _scenariorischioot); regole reparto → processo "
+                         "(sistema_gestione_regolaprocesso, _assegnazioneprocesso) e indicatori mensili "
+                         "(sistema_gestione_indicatoresgi, _misuraindicatore)"),
     "gestione_specifiche": ("Qualità", "#4d7c0f", "Specifiche cliente, MOD.133 e tabelle del Registro OFI / NC "
                             "(il modulo con dashboard e viste è registro_ofi)"),
     "suggestion_corner": ("Qualità", "#65a30d", "Segnalazioni di miglioramento PDCA"),

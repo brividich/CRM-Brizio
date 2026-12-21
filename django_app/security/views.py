@@ -383,6 +383,9 @@ def alert_detail(request, pk, ai=None, ai_risoluzione=None):
 
     context.update({"facts": related_facts(alert), "history": precedents(alert), "book": playbook(alert)})
     context.update(_alert_cosa_e_chi(request, alert, payload))
+    from security.services.wg_minacce import riepilogo
+
+    context["accorpato"] = riepilogo(alert)
     # ISO 27001 5.25 (tempi di presa in carico) e 5.28 (integrità e custodia delle evidenze).
     from security.services import evidenze, triage_tempi
 
@@ -1541,6 +1544,7 @@ def _alert_lifecycle_context(alert):
         "can_reopen": is_terminal or alert.status == Status.MUTED,
         "can_mute": is_active and alert.status != Status.MUTED,
         "can_act": is_active,
+        "ha_incidente": alert.incidents.exists(),
         "close_outcomes": CLOSE_OUTCOMES,
         "learning": dismissal_progress(alert),
     }

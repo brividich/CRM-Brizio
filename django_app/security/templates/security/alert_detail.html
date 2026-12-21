@@ -5,41 +5,42 @@
 {% block page_icon %}!{% endblock %}
 {% block page_marker %}Scheda alert{% endblock %}
 {% block page_title %}{{ alert.title }}{% endblock %}
-{% block extra_head %}{{ block.super }}{% load static %}<link rel="stylesheet" href="{% static 'security/soc-rete-tech.css' %}?v=20261215a">{% endblock %}
+{% block extra_head %}{{ block.super }}{% load static %}<link rel="stylesheet" href="{% static 'security/soc-rete-tech.css' %}?v=20261215a"><link rel="stylesheet" href="{% static 'security/scheda-alert.css' %}?v=20261221">{% endblock %}
 
 {% block soc_content %}
 <p><a class="sec-button" href="{% url 'security:alerts_list' %}">&lt; Torna alla coda alert</a></p>
 
-<section class="sec-detail-hero">
+<section class="sec-detail-hero sa">
   <div class="sec-panel">
     <div class="sec-section-head">
       <div><span class="sec-badge {{ alert.severity }}">{{ alert.severity|ui_label }}</span> <span class="sec-badge {{ alert.status }}">{{ alert.status|ui_label }}</span>{% if triage.non_presa and triage.in_ritardo %} <span class="sec-badge sec-badge-warning" title="Nessuna presa in carico entro {{ triage.target_ore }} h (ISO 27001 5.25)">oltre il tempo di presa in carico</span>{% elif triage.chiusura_in_ritardo and alert.closed_at == None %} <span class="sec-badge sec-badge-warning" title="Aperto da più di {{ triage.chiusura_giorni }} giorni">oltre il tempo di chiusura</span>{% endif %}</div>
       <span class="sec-code" title="{{ alert.dedup_hash }}">#{{ alert.short_dedup_hash }}</span>
     </div>
     <div class="sec-fact-grid">
-      <div class="sec-fact"><span>Sorgente</span><strong>{{ alert|nome_sorgente }}</strong></div>
-      <div class="sec-fact"><span>Responsabile</span><strong>{{ alert.owner|default:"Non assegnato" }}</strong></div>
       <div class="sec-fact"><span>Creato il</span><strong>{{ alert.created_at|date:"d M Y, H:i" }}</strong></div>
       <div class="sec-fact"><span>Presa in carico</span><strong>{% if triage.presa_in_carico_at %}{{ triage.presa_in_carico_at|date:"d M Y, H:i" }} <small class="sec-muted">({{ triage.ore_presa_in_carico }} h, obiettivo {{ triage.target_ore }} h{% if triage.in_ritardo %}, in ritardo{% endif %})</small>{% else %}<span class="{% if triage.in_ritardo %}sec-error{% else %}sec-muted{% endif %}">non ancora (entro {{ triage.scadenza|date:"d/m H:i" }})</span>{% endif %}</strong></div>
       {% if triage.ore_risoluzione != None %}<div class="sec-fact"><span>Tempo di risoluzione</span><strong>{{ triage.ore_risoluzione }} h</strong></div>{% endif %}
       <div class="sec-fact"><span>Aggiornato il</span><strong>{{ alert.updated_at|date:"d M Y, H:i" }}</strong></div>
+      <div class="sec-fact"><span>Responsabile</span><strong>{{ alert.owner|default:"Non assegnato" }}</strong></div>
+      <div class="sec-fact"><span>Sorgente</span><strong>{% if accorpato %}{{ accorpato.fonti|join:", " }}{% else %}{{ alert|nome_sorgente }}{% endif %}</strong></div>
+      {% if accorpato.account %}<div class="sec-fact"><span>Account usato</span><strong>{{ accorpato.account|join:", " }}</strong></div>{% endif %}
     </div>
-    {% if alert.status_reason %}<p><strong>Motivo stato:</strong> {{ alert.status_reason }}</p>{% endif %}
-    {% if collegati %}{% with c=collegati %}
-    <h3 class="sec-subhead">Collegato a</h3>
-    <div class="sec-fact-grid">
-      {% if c.pc or c.asset or c.persona_id or c.persona_nome or c.account %}
-      <div class="sec-fact"><span>PC</span><strong>{% if c.pc %}<a href="{% url 'security:pc_detail' %}?nome={{ c.pc|urlencode }}">{{ c.pc }}</a>{% else %}<span class="sec-muted">nessuno</span>{% endif %}</strong></div>
-      <div class="sec-fact"><span>Asset</span><strong>{% if c.asset %}<a href="{% url 'assets:asset_view' c.asset.pk %}">{{ c.asset }}</a>{% else %}<span class="sec-muted">{% if c.pc %}PC non collegato al registro{% else %}—{% endif %}</span>{% endif %}</strong></div>
-      <div class="sec-fact"><span>Persona</span><strong>{% if c.persona_id %}<a href="{% url 'anagrafica:dipendente_detail' c.persona_id %}" data-preview="{% url 'security:identita_pannello' %}?anagrafica={{ c.persona_id }}">{{ c.persona_nome }}</a>{% elif c.persona_nome %}{{ c.persona_nome }}{% elif c.account and not c.fornitore %}<a href="{% url 'security:identita_pannello' %}?nome={{ c.account|urlencode }}" data-preview="{% url 'security:identita_pannello' %}?nome={{ c.account|urlencode }}">{{ c.account }}</a> <span class="sec-badge warning">senza titolare</span>{% else %}<span class="sec-muted">—</span>{% endif %}{% if c.origine_persona %}<small class="sec-muted" style="display:block">da {{ c.origine_persona }}</small>{% endif %}</strong></div>
+    {% with c=collegati %}{% if c.pc and not accorpato.ondata or c.asset and not accorpato.ondata or c.persona_id or c.persona_nome or c.account or c.fornitore or c.incidenti %}
+    <div class="sec-fact-grid" role="group" aria-label="Collegato a">
+      {% if not accorpato.ondata %}
+      {% if c.pc %}<div class="sec-fact"><span>PC</span><strong><a href="{% url 'security:pc_detail' %}?nome={{ c.pc|urlencode }}">{{ c.pc }}</a></strong></div>{% endif %}
+      {% if c.asset %}<div class="sec-fact"><span>Asset</span><strong><a href="{% url 'assets:asset_view' c.asset.pk %}">{{ c.asset }}</a></strong></div>{% elif c.pc %}<div class="sec-fact"><span>Asset</span><strong><span class="sec-muted">PC non collegato al registro</span></strong></div>{% endif %}
+      {% if c.persona_id or c.persona_nome or c.account and not c.fornitore %}<div class="sec-fact"><span>Persona</span><strong>{% if c.persona_id %}<a href="{% url 'anagrafica:dipendente_detail' c.persona_id %}" data-preview="{% url 'security:identita_pannello' %}?anagrafica={{ c.persona_id }}">{{ c.persona_nome }}</a>{% elif c.persona_nome %}{{ c.persona_nome }}{% elif c.account and not c.fornitore %}<a href="{% url 'security:identita_pannello' %}?nome={{ c.account|urlencode }}" data-preview="{% url 'security:identita_pannello' %}?nome={{ c.account|urlencode }}">{{ c.account }}</a> <span class="sec-badge warning">senza titolare</span>{% endif %}{% if c.origine_persona %}<small class="sec-muted" style="display:block">da {{ c.origine_persona }}</small>{% endif %}</strong></div>{% endif %}
       {% endif %}
       {% if c.fornitore %}<div class="sec-fact"><span>Fornitore</span><strong><a href="{% url 'fornitori:fornitore_detail' c.fornitore.pk %}#tab-accessi-it" data-preview="{% url 'security:identita_pannello' %}?fornitore={{ c.fornitore.pk }}">{{ c.fornitore.ragione_sociale }}</a></strong></div>{% endif %}
-      <div class="sec-fact"><span>Incidente</span><strong>{% for i in c.incidenti %}<a href="{% url 'security:incident_detail' i.pk %}">{{ i.code }}</a>{% if not forloop.last %}, {% endif %}{% empty %}<form method="post" action="{% url 'security:incident_from_alert' alert.pk %}" style="display:inline">{% csrf_token %}<button type="submit" class="sec-button" title="Registro incidenti NIS2/GDPR: eredita titolo, severità, data e PC">Apri incidente</button></form>{% endfor %}</strong></div>
+      {% if c.incidenti %}<div class="sec-fact"><span>Incidente</span><strong>{% for i in c.incidenti %}<a href="{% url 'security:incident_detail' i.pk %}">{{ i.code }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</strong></div>{% endif %}
     </div>
-    {% endwith %}{% endif %}
+    {% endif %}{% endwith %}
+    {% if alert.status_reason %}<p><strong>Motivo stato:</strong> {{ alert.status_reason }}</p>{% endif %}
 
-    <h3 class="sec-subhead">Cosa è successo</h3>
-    {% if etichetta_evento or regola_testo %}<p><strong>Controllo:</strong> {% firstof etichetta_evento regola_testo %}{% if regola_testo and etichetta_evento and regola_testo != etichetta_evento %} <small class="sec-muted">(regola «{{ regola_testo }}»)</small>{% endif %}</p>{% endif %}
+    <div class="sa-sez">
+    {% if not accorpato %}<h3 class="sec-subhead">Cosa è successo</h3>{% endif %}
+    {% if not accorpato and etichetta_evento or not accorpato and regola_testo %}<p><strong>Controllo:</strong> {% firstof etichetta_evento regola_testo %}{% if regola_testo and etichetta_evento and regola_testo != etichetta_evento %} <small class="sec-muted">(regola «{{ regola_testo }}»)</small>{% endif %}</p>{% endif %}
     {% if vulnerability.cve %}
       <p>Vulnerabilità <strong class="critical">{{ vulnerability.cve }}</strong> su {{ vulnerability.exposed_devices|default_if_none:"-" }} dispositivi esposti{% if vulnerability.prima %} secondo l'ultima mail di Defender ({{ vulnerability.ultima_mail|date:"d/m H:i" }}; prima: {{ vulnerability.prima|join:" → " }}){% endif %}. Prodotto: {{ vulnerability.affected_product|default:"-" }}. CVSS {{ vulnerability.cvss|default:"-" }}.</p>
       {% with d=vulnerability.defender %}{% if d %}
@@ -47,11 +48,14 @@
         {% else %}<p class="sec-muted">I PC non si vedono: {{ d.motivo }}</p>{% endif %}
       {% endif %}{% endwith %}
     {% endif %}
-    {% if perche_righe %}
+    {% if accorpato %}
+      {% include "security/partials/alert_accorpato.html" with r=accorpato %}
+    {% elif perche_righe %}
       <dl class="sec-kv">{% for label, value in perche_righe %}<dt>{{ label }}</dt><dd>{{ value }}</dd>{% endfor %}</dl>
     {% elif not vulnerability.cve %}
       <p class="sec-muted">L'evento non ha portato altri dettagli oltre al titolo.</p>
     {% endif %}
+    </div>
     {% if soggetto.mostra %}{% include "security/partials/alert_dispositivo.html" %}{% endif %}
   </div>
 

@@ -17,7 +17,7 @@ from security.models import (
     WatchGuardDispositivo,
 )
 from security.services import firebox_reports_api as fr
-from security.services import soc_settings, threatsync_api
+from security.services import soc_settings, threatsync_api, wg_minacce
 from security.services import watchguard_api as wg
 from security.services.rule_engine import evaluate_security_rules
 
@@ -71,7 +71,8 @@ class ThreatSyncTests(TestCase):
         self.assertNotIn(" su ", SecurityAlert.objects.get().title)
         self.assertEqual(threatsync_api.salva([_inc(1, entities=con)])["cambiati"], 1)
         evaluate_security_rules()
-        self.assertIn("su PC-SINT-06", SecurityAlert.objects.get().title)  # stesso alert, titolo completato
+        wg_minacce.riordina()  # lo fa la lettura a fine giro: l'alert senza PC confluisce in quello del PC
+        self.assertIn("su PC-SINT-06", SecurityAlert.objects.get(closed_at=None).title)
 
     def test_paginazione_con_start_after(self):
         chiamate = []

@@ -27,20 +27,11 @@ from django.core.management.base import BaseCommand
 from django.utils import timezone
 
 from anagrafica.models import DipendenteAnagraficaAziendale, StoricoContratto
+from anagrafica.services.contratti_da_sistemare import TIPOLOGIE_A_TERMINE
 from anagrafica.services.email_digest import digest_fragment, scadenza_badge
 from anagrafica.services.reminders import get_reminder_recipients
 
 from core import naming
-
-# Tipologie dell'anagrafica aziendale considerate "a termine" per il fallback
-# senza storico contrattuale importato.
-TIPOLOGIE_A_TERMINE = (
-    DipendenteAnagraficaAziendale.CONTRATTO_DETERMINATO,
-    DipendenteAnagraficaAziendale.CONTRATTO_APPRENDISTATO,
-    DipendenteAnagraficaAziendale.CONTRATTO_SOMMINISTRAZIONE,
-    DipendenteAnagraficaAziendale.CONTRATTO_COLLABORAZIONE,
-    DipendenteAnagraficaAziendale.CONTRATTO_STAGE,
-)
 
 CONFIG_KEY = "contratti_reminder_emails"
 

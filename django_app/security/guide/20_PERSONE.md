@@ -99,7 +99,7 @@ Chi è entrato o uscito da un gruppo, visto confrontando una lettura con la prec
 
 **Collegamenti nel resto del SOC**
 
-- **Alert**: riquadro **Collegato a** con PC, asset, persona (dall'account o dall'utente principale del PC in Intune) e fornitore; **Apri incidente** registra l'incidente con gli asset coinvolti.
+- **Alert**: sotto la testata PC, asset, persona (dall'account o dall'utente principale del PC in Intune) e fornitore; **Apri incidente** registra l'incidente con gli asset coinvolti.
 - **Scheda PC**: **Utente e asset secondo le fonti** confronta l'utente principale di Intune con l'assegnatario dell'asset; se non coincidono compare **Fonti in disaccordo** e, a chi configura il SOC e può modificare l'asset, **Assegna l'asset a … (come in Intune)**. Sotto, i ticket dell'asset dal modulo Ticket.
 - **Ticket SOC**: **Apri il ticket per la ditta** crea il ticket nel modulo Ticket delegato al fornitore scelto (proposto il «Fornitore IT di supporto» delle Impostazioni ISO), con il PC coinvolto; i due ticket restano collegati.
 

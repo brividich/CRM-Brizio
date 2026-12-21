@@ -719,3 +719,26 @@ body.theme-dark .fmd-act-ghost{ color:#94a3b8; }
 .dp-contr-scade td{ background:#fff7ed; }
 .dp-contr-badge{ display:inline-block; margin-left:6px; padding:2px 8px; border-radius:999px; font-size:11px; font-weight:700; background:#ffedd5; color:#9a3412; }
 .dp-contr-badge-ko{ background:#fee2e2; color:#b91c1c; }
+
+/* Contratti: avvisi e aiuti del modulo */
+.dp-contr-aiuto{ margin:8px 0 0; font-size:11px; color:var(--hr-na-fg); }
+.dp-contr-manca{ margin-top:4px; font-size:11px; font-weight:700; color:#b45309; }
+.dp-contr-incorso td:first-child .dp-contr-badge{ color:#9a3412; }
+
+/* Storia in azienda */
+.dp-storia{ list-style:none; margin:0; padding:4px 0 4px 8px; }
+.dp-storia-ev:not([hidden]){ display:grid; grid-template-columns:80px 20px 1fr; gap:0 10px; }
+.dp-storia-data{ text-align:right; font-size:12px; font-weight:700; line-height:20px; white-space:nowrap; }
+.dp-storia-segno{ position:relative; }
+.dp-storia-segno::before{ content:""; position:absolute; left:9px; top:0; bottom:0; width:2px; background:var(--border,#e2e8f0); }
+.dp-storia-segno::after{ content:""; position:absolute; left:4px; top:4px; width:12px; height:12px; border-radius:50%; background:var(--st-c,#64748b); }
+.dp-storia-corpo{ padding-bottom:16px; font-size:13px; line-height:20px; }
+.dp-storia-titolo{ font-weight:700; margin-right:4px; }
+.dp-storia-sub{ font-size:12px; color:var(--hr-na-fg); }
+.dp-storia-rapporto{ --st-c:#15803d; }
+.dp-storia-contratto{ --st-c:#d97706; }
+.dp-storia-organizzazione{ --st-c:#1f87cd; }
+.dp-storia-retribuzione{ --st-c:#7c3aed; }
+body.theme-dark .dp-contr-manca{ color:#fbbf24; }
+.dp-storia-sub span{ font-size:inherit; color:inherit; }
+.dp-storia-corpo .dp-pill{ padding:0 8px; line-height:18px; }

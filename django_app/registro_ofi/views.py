@@ -33,7 +33,7 @@ from gestione_specifiche import registro_ofi as reg
 from gestione_specifiche.forms import RegistroOFIAllegatoForm, RegistroOFIForm
 from gestione_specifiche.models import RegistroOFI, RegistroOFIAllegato, RegistroOFIEvento
 
-from . import collegamenti
+from . import collegamenti, da_modulo
 from .acl_bootstrap import PERM_OFI_ADD, PERM_OFI_VIEW
 
 
@@ -67,6 +67,9 @@ _FILTRO_ORIGINE = {
     "audit_interno": Q(content_type__model="auditesito"),
     "audit_esterno": Q(content_type__model="auditesterno"),
     "mod133": Q(content_type__model="rigamod133") | Q(modulo_origine="gestione_specifiche"),
+    "nc": Q(content_type__model="anomalianc"),
+    "incidente": Q(content_type__model="rilevazioneincidente"),
+    "suggerimento": Q(content_type__model="suggestioncorner"),
     "manuale": (Q(content_type__isnull=True) & ~Q(modulo_origine="gestione_specifiche")),
 }
 
@@ -257,8 +260,23 @@ def nuovo(request):
     ``numero`` è assegnato server-side da ``prossimo_numero()`` (spazio numeri
     condiviso con l'OFI legacy). Voce del registro unico (``modulo_origine`` vuoto).
     Con ``?processo=<id>`` (dalla scheda del processo) propone processo, responsabile
-    e norme del processo.
+    e norme del processo. Con ``?origine=<modulo>&id=<id>`` («Porta nel Registro OFI») propone
+    i dati dell'evento e, al salvataggio, collega la voce all'evento.
     """
+    evento = None
+    chiave = request.GET.get("origine") or ""
+    if chiave:
+        id_evento = request.GET.get("id") or ""
+        oggetto = da_modulo.evento_visibile(request, chiave, int(id_evento)) if (
+            chiave in da_modulo.FONTI and id_evento.isdigit()) else None
+        if oggetto is None:
+            messages.error(request, "Evento non trovato o non visibile con il tuo profilo.")
+            return redirect("registro_ofi:home")
+        esistente = da_modulo.voce_esistente(chiave, oggetto.pk)
+        if esistente is not None:
+            messages.info(request, f"L'evento è già nel registro: voce {esistente.numero}.")
+            return redirect("registro_ofi:dettaglio", pk=esistente.pk)
+        evento = {"etichetta": da_modulo.etichetta(chiave, oggetto), "url": da_modulo.url_evento(chiave, oggetto.pk)}
     processo = None
     if (request.GET.get("processo") or "").isdigit():
         from sistema_gestione.models import Processo
@@ -267,6 +285,8 @@ def nuovo(request):
         form = RegistroOFIForm(request.POST)
         if form.is_valid():
             voce = form.save(commit=False)
+            if evento:
+                da_modulo.collega(voce, chiave, oggetto)
             from core.numbering_retry import save_with_next_number
 
             def assign():
@@ -274,15 +294,17 @@ def nuovo(request):
 
             save_with_next_number(assign, voce.save)  # audit S8
             reg.registra_evento(voce, "CREATA", utente=request.user, a=voce.get_fase_display(),
-                                nota=f"Dalla scheda del processo {voce.processo_sgi}" if processo else "")
+                                nota=evento["etichetta"] if evento
+                                else f"Dalla scheda del processo {voce.processo_sgi}" if processo else "")
             log_action(request, "registro_ofi_creata", "gestione_specifiche", {"numero": voce.numero}, oggetto=voce)
             messages.success(request, f"Voce {voce.numero} creata.")
             return redirect("registro_ofi:dettaglio", pk=voce.pk)
     else:
-        form = RegistroOFIForm(initial=_iniziali_da_processo(processo) if processo else None)
+        form = RegistroOFIForm(initial=da_modulo.iniziali(chiave, oggetto) if evento
+                               else _iniziali_da_processo(processo) if processo else None)
     return render(request, "registro_ofi/form.html", _ctx(
         request, form=form, voce=None, numero_preview=reg.prossimo_numero(),
-        moduli_esistenti=reg.moduli_presenti(), processo_origine=processo,
+        moduli_esistenti=reg.moduli_presenti(), processo_origine=processo, evento_origine=evento,
     ))
 
 

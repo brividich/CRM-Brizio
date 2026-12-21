@@ -741,6 +741,11 @@ def _filter_dipendenti_rows(rows: list[dict], request) -> list[dict]:
 
         mancanti = mancanti_per_id([int(row.get("id") or 0) for row in rows])
         rows = [row for row in rows if mancanti.get(int(row.get("id") or 0))]
+    elif request.GET.get("dati", "").strip() == "contratti" and _helpers._check_hr_permission(request):
+        from ..services import contratti_da_sistemare
+
+        mancanti = contratti_da_sistemare.mancanti_per_id([int(row.get("id") or 0) for row in rows])
+        rows = [row for row in rows if int(row.get("id") or 0) in mancanti]
     return rows
 
 
@@ -943,6 +948,7 @@ def dipendenti_list(request):
     puo_hr = _helpers._check_hr_permission(request)
     dati_filter = request.GET.get("dati", "").strip() if puo_hr else ""
     n_dati_incompleti = None
+    n_contratti_da_sistemare = None
     if puo_hr:
         from ..services.dati_mancanti import mancanti_per_id
 
@@ -950,6 +956,13 @@ def dipendenti_list(request):
         n_dati_incompleti = sum(1 for v in mancanti_ambito.values() if v)
         for dip in list(page.object_list):
             dip["dati_mancanti"] = mancanti_ambito.get(int(dip.get("id") or 0), [])
+
+        from ..services import contratti_da_sistemare
+
+        contratti_ambito = contratti_da_sistemare.mancanti_per_id([int(r.get("id") or 0) for r in rows_ambito])
+        n_contratti_da_sistemare = len(contratti_ambito)
+        for dip in list(page.object_list):
+            dip["contratto_mancanti"] = contratti_ambito.get(int(dip.get("id") or 0), [])
 
     ruoli_map = ruoli_ricoperti_map([int(dip.get("id") or 0) for dip in list(page.object_list)])
     for dip in list(page.object_list):
@@ -1023,6 +1036,7 @@ def dipendenti_list(request):
         "stati_dipendente": STATI_DIPENDENTE,
         "dati_filter": dati_filter,
         "n_dati_incompleti": n_dati_incompleti,
+        "n_contratti_da_sistemare": n_contratti_da_sistemare,
         # Stesso insieme di ``ex_dipendenti_list`` (righe anagrafica con rapporto
         # cessato): ``len(cessati_ids)`` contava anche schede aziendali senza riga.
         "n_ex": sum(
@@ -2557,6 +2571,7 @@ def dipendente_detail(request, legacy_id: int):
                     _ass.responsabile_label = assetto_attuale["responsabile_label"]
 
     # Storico contrattuale
+    from ..services.contratti_da_sistemare import TIPOLOGIE_A_TERMINE, manca_la_fine
     storico_contratti: list = []
     contratto_rinnovo: dict | None = None
     tipologie_contratto: list = []
@@ -2575,6 +2590,7 @@ def dipendente_detail(request, legacy_id: int):
         _tipologie_map = {t.codice: t.nome for t in tipologie_contratto}
         for _c in storico_contratti:
             _c.tipologia_nome = _tipologie_map.get(_c.tipologia_contratto, _c.tipologia_contratto)
+            _c.manca_fine = _c.is_in_corso and manca_la_fine(_c.tipologia_contratto, _c.data_fine)
         livelli_catalogo = list(LivelloContrattuale.objects.filter(is_active=True))
         livelli_json = json.dumps({l.codice: l.descrizione for l in livelli_catalogo})
         tipi_qualifica_prof = [q for q in tipi_qualifica if q.categoria == TipoQualifica.CAT_PROFESSIONALE]
@@ -2595,6 +2611,14 @@ def dipendente_detail(request, legacy_id: int):
                     "descrizione_livello": _ult.descrizione_livello or "",
                     "qualifica_nome": _ult.qualifica_nome or "",
                 }
+
+    # Storia in azienda: admin per i cambiamenti organizzativi, HR per contratti e retribuzioni.
+    from ..services import storia_persona
+    storia_eventi = storia_persona.storia(
+        aziendale=aziendale, contratti=storico_contratti,
+        cambiamenti=storico_cambiamenti, retribuzioni=retribuzioni_timeline,
+    ) if (is_admin or can_hr) else []
+    ccnl_noti = sorted(set(StoricoContratto.objects.exclude(ccnl="").values_list("ccnl", flat=True))) if can_hr else []
 
     # Formazione dipendente (gating su _can_view_formazione — accesso controllato)
     can_view_formazione_tab = _helpers._can_view_formazione(request)
@@ -2888,7 +2912,10 @@ def dipendente_detail(request, legacy_id: int):
         "retribuzioni_importazione": retribuzioni_importazione,
         "retribuzioni_data_competenza": retribuzioni_data_competenza,
         "retribuzioni_has_changes": retribuzioni_has_changes,
-        "storico_cambiamenti": storico_cambiamenti,
+        "storia_eventi": storia_eventi,
+        "storia_gruppi": storia_persona.gruppi_presenti(storia_eventi),
+        "tipologie_a_termine": list(TIPOLOGIE_A_TERMINE),
+        "ccnl_noti": ccnl_noti,
         "storico_contratti": storico_contratti,
         "contratto_rinnovo": contratto_rinnovo,
         "tipologie_contratto": tipologie_contratto,
@@ -5136,6 +5163,13 @@ def _salva_contratto_da_post(request, legacy_id: int) -> tuple[bool, str]:
         return False, "Formato data non valido."
     if data_fine and data_fine < data_inizio:
         return False, "La data di fine precede la data di inizio."
+    try:
+        prova_raw = request.POST.get("prova_data_fine", "").strip()
+        prova_fine = datetime.strptime(prova_raw, "%Y-%m-%d").date() if prova_raw else None
+    except ValueError:
+        return False, "Formato data non valido."
+    if prova_fine and (prova_fine < data_inizio or (data_fine and prova_fine > data_fine)):
+        return False, "La fine del periodo di prova deve cadere dentro il contratto."
 
     civile_obj = DipendenteAnagraficaCivile.objects.filter(legacy_anagrafica_id=legacy_id).first()
     tax_code = civile_obj.codice_fiscale.strip().upper() if civile_obj and civile_obj.codice_fiscale else ""
@@ -5170,9 +5204,23 @@ def _salva_contratto_da_post(request, legacy_id: int) -> tuple[bool, str]:
         codice_livello=codice_liv,
         descrizione_livello=desc_liv,
         qualifica_nome=request.POST.get("qualifica_nome", "").strip(),
+        ccnl=request.POST.get("ccnl", "").strip()[:100] or (in_corso.ccnl if in_corso else ""),
         importato_da=request.user,
     )
+    if prova_fine:
+        aziendale, _ = DipendenteAnagraficaAziendale.objects.get_or_create(legacy_anagrafica_id=legacy_id)
+        aziendale.prova_data_inizio, aziendale.prova_data_fine = data_inizio, prova_fine
+        aziendale.updated_by = request.user
+        aziendale.save(update_fields=["prova_data_inizio", "prova_data_fine", "updated_by", "updated_at"])
+    _avvisa_senza_fine(request, request.POST.get("tipologia_contratto", "").strip(), data_fine)
     return True, "Record contrattuale aggiunto."
+
+
+def _avvisa_senza_fine(request, tipologia: str, data_fine) -> None:
+    from ..services.contratti_da_sistemare import manca_la_fine
+
+    if manca_la_fine(tipologia, data_fine):
+        messages.warning(request, "Contratto a termine senza data di fine: la scadenza non verrà segnalata.")
 
 
 @login_required
@@ -5267,7 +5315,10 @@ def dipendente_contratto_edit(request, legacy_id: int, contratto_id: int):
     contratto.codice_livello = codice_liv
     contratto.descrizione_livello = desc_liv
     contratto.qualifica_nome = request.POST.get("qualifica_nome", "").strip()
+    if "ccnl" in request.POST:
+        contratto.ccnl = request.POST["ccnl"].strip()[:100]
     contratto.save()
+    _avvisa_senza_fine(request, contratto.tipologia_contratto, contratto.data_fine)
     messages.success(request, "Record contrattuale aggiornato.")
     return redirect("anagrafica:dipendente_detail", legacy_id=legacy_id)
 

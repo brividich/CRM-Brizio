@@ -362,6 +362,23 @@ La lettura del **software** sostituisce l'export WatchGuard caricato a mano: ent
 
 Nella scheda asset la riga **Visto da** usa questi dati: «WatchGuard · protezione attiva · 3 patch mancanti», rosso se la protezione non va o se il PC è in rete senza agente.
 
+### WatchGuard: alert accorpati e ticket automatici
+
+In **Impostazioni › WatchGuard: alert accorpati e ticket automatici** (interruttori accesi di serie):
+
+- **Un solo alert per minaccia e PC**: Endpoint Security, ThreatSync e Firebox sullo stesso PC entro 24 ore finiscono in un alert solo.
+  La scheda mostra una riga per PC e minaccia: quando, file, chi l'ha vista (**Visto da**) ed esito. La stessa minaccia sullo stesso PC si accorpa per
+  30 giorni; una minaccia diversa su un alert silenziato o rimandato apre comunque un alert nuovo.
+- **Stessa minaccia su più PC**: almeno 3 PC in 10 minuti aprono un alert **critico** con i PC e l'account usato, al posto di uno per PC.
+  Parte anche un messaggio Telegram: dice la minaccia e quanti PC, mai i nomi.
+- **Solo conteggio per ciò che il Firebox ha già bloccato**: gli incidenti ThreatSync bassi, visti solo dal Firebox e bloccati, non aprono
+  alert. Quelli già aperti si chiudono, se nessuno li ha presi in carico.
+- **Ticket per l'agente vecchio o fermo**: dopo 7 giorni un ticket per PC, chiuso da solo quando l'agente si aggiorna e si collega o il PC
+  è dismesso. Se è fermo più di un PC su cinque (ferie, chiusura) non se ne aprono e i giorni ripartono. Un ticket chiuso a mano non si
+  riapre per 30 giorni.
+
+Un alert accorpato si chiude da solo quando i suoi incidenti sono chiusi su WatchGuard e dentro non resta una minaccia diversa.
+
 ### Patch installate
 
 Pagina **Dispositivi › Esposizione › Installate** (anche dal riquadro «patch chiuse» di Patch e protezione): lo storico delle patch WatchGuard che non sono più mancanti, la più recente in cima. Per ogni riga: quando si è chiusa, PC, patch e programma, criticità, le **CVE che ha corretto** (con «CVE sfruttata» se è nel catalogo CISA KEV) e il **motivo**:

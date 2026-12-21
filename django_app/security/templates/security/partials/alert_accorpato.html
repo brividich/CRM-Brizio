@@ -1,0 +1,16 @@
+{# Segnalazioni accorpate da più fonti o più PC: una riga per PC e minaccia (wg_minacce.riepilogo). #}
+<h3 class="sec-subhead">{{ r.titolo }} <small class="sec-muted">Segnalazioni accorpate: {{ r.segnalazioni }}</small></h3>
+<table class="sa-tab">
+  <thead><tr><th scope="col">PC</th><th scope="col">Quando</th><th scope="col">Minaccia</th><th scope="col">Visto da</th><th scope="col">Esito</th></tr></thead>
+  <tbody>
+    {% for x in r.righe %}
+    <tr>
+      <td><a href="{% url 'security:pc_detail' %}?nome={{ x.pc|urlencode }}">{{ x.pc }}</a></td>
+      <td>{{ x.quando }}{% if x.volte > 1 %}<small>{{ x.volte }} segnalazioni</small>{% endif %}</td>
+      <td>{{ x.minaccia }}{% for p in x.percorsi %}<small>{{ p }}</small>{% endfor %}</td>
+      <td>{{ x.fonti|join:", " }}</td>
+      <td>{% if x.esito %}<span class="sa-esito{% if x.fermata %} is-ok{% endif %}">{{ x.esito }}</span>{% else %}<span class="sec-muted">non indicato</span>{% endif %}{% if x.chiuso %}<small>chiuso su WatchGuard</small>{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
