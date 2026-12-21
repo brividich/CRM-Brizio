@@ -8,6 +8,7 @@ from . import views_attestati_sicurezza
 from . import views_attestati_cartella
 from . import views_coefficienti
 from . import views_sessioni
+from . import views_percorsi
 from . import views_scheda_professionale
 from . import views_sessione_prepara
 from . import views_skm
@@ -491,6 +492,11 @@ urlpatterns = [
     path("competenze/sessioni/<int:pk>/firma/", views_sessioni.firma_approvatore, name="sessione_firma"),
     path("competenze/sessioni/<int:pk>/firma-persona/", views_sessioni.firma_persona, name="sessione_firma_persona"),
     path("competenze/sessioni/<int:pk>/chiudi/", views_sessioni.chiudi, name="sessione_chiudi"),
+    path("competenze/sessioni/percorso/nuovo/", views_percorsi.nuovo, name="percorso_nuovo"),
+    path("competenze/sessioni/<int:pk>/percorso/", views_percorsi.imposta, name="percorso_imposta"),
+    path("competenze/sessioni/<int:pk>/rendiconto/", views_percorsi.rendiconta, name="percorso_rendiconta"),
+    path("competenze/sessioni/<int:pk>/verifica-nc/", views_percorsi.verifica_nc, name="percorso_verifica_nc"),
+    path("competenze/sessioni/<int:pk>/mod040.pdf", views_percorsi.mod040, name="percorso_mod040"),
     path("competenze/sessioni/linea/", views_sessioni.linea, name="sessioni_linea"),
     path("competenze/sessioni/<int:pk>/conferma-linea/", views_sessioni.conferma_linea, name="sessione_conferma_linea"),
     path("competenze/sessioni/<int:pk>/lezioni/aggiungi/", views_sessioni.lezione_aggiungi, name="sessione_lezione_aggiungi"),

@@ -463,10 +463,12 @@ def _righe_richieste(request) -> list[dict]:
     # Stessi gruppi della pagina «Da fare», a cui la riga porta.
     for chiave, icona, titolo, urgente in (
         ("da_aprire", "📂", "Sessioni formative da aprire", False),
+        ("da_rendicontare", "⏱️", "Ore dei percorsi formativi da rendicontare", True),
         ("da_valutare", "📝", "Competenze da valutare", True),
         ("da_firmare", "✍️", "Sessioni formative da firmare", True),
         ("da_firmare_io", "✍️", "La tua formazione da firmare", True),
         ("da_chiudere", "✅", "Sessioni formative da chiudere", False),
+        ("da_verificare_nc", "🔎", "Percorsi formativi: verifica NC a 6 mesi", False),
     ):
         if sf[chiave]:
             righe.append({"icona": icona, "titolo": titolo, "count": len(sf[chiave]), "urgente": urgente, "url": url})

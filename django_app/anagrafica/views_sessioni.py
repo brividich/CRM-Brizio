@@ -18,11 +18,12 @@ from django.views.decorators.http import require_POST
 
 from core.audit import log_action
 
-from .models import TrainingCourse
+from .models import CompetenzaCatalogo, TrainingCourse
 from .models_richieste import RichiestaCompetenze as R
 from .models_sessioni import SessioneFormativa as S, SessioneRiga as Riga
 from .services import esplora_semplice
 from .services import richieste as rq
+from .services import percorsi
 from .services import sessioni as svc
 from .services import sessioni_corso
 from .views_richieste import _int, _notifica
@@ -101,10 +102,12 @@ def elenco(request):
     dati = svc.da_fare(a)
     da_fare = [x for x in (
         {"n": len(dati["da_aprire"]), "titolo": "Sessioni da aprire", "sotto": "Richieste approvate senza sessione"},
+        {"n": len(dati["da_rendicontare"]), "titolo": "Ore da rendicontare", "sotto": "Percorsi finiti o che finiscono entro 30 giorni"},
         {"n": len(dati["da_valutare"]), "titolo": "Competenze da valutare", "sotto": "Sessioni con righe aperte"},
         {"n": len(dati["da_firmare"]), "titolo": "Sessioni da firmare", "sotto": "Tutte le competenze valutate"},
         {"n": len(dati["da_firmare_io"]), "titolo": "Da firmare tu", "sotto": "La tua formazione è pronta"},
         {"n": len(dati["da_chiudere"]), "titolo": "Sessioni da chiudere", "sotto": "Firmate da tutti"},
+        {"n": len(dati["da_verificare_nc"]), "titolo": "Verifiche NC", "sotto": "Sei mesi dopo la fine del percorso"},
     ) if x["n"]]
     from .models_sessioni import ContatoreMatricola
     from .views import _helpers
@@ -117,12 +120,52 @@ def elenco(request):
         "da_fare": da_fare, "da_aprire": dati["da_aprire"],
         "corsi_da_verificare": sessioni_corso.da_verificare() if a.gestione else [],
         "puo_nuova": _helpers._can_edit_formazione(request), "puo_linea": a.gestione,
+        **(_dati_percorso(request, a) if a.gestione else {}),
     })
+
+
+def _dati_percorso(request, a) -> dict:
+    """Scelte del modulo «Nuovo percorso formativo» ed edizioni da convertire (Qualità e HR)."""
+    mansioni = percorsi.mansioni_attive()
+    da_convertire = percorsi.da_convertire(mansioni)
+    chiesta = _int(request.GET.get("converti"))
+    return {
+        "da_convertire": da_convertire, "converti": next((x["i"].pk for x in da_convertire if x["i"].pk == chiesta), None),
+        "p_persone": rq.persone_ammesse(a), "p_mansioni": mansioni, "p_livelli": esplora_semplice.LEGENDA,
+        "p_competenze": CompetenzaCatalogo.objects.filter(attiva=True).order_by("nome"),
+        "p_corsi": TrainingCourse.objects.filter(is_active=True).only("pk", "codice", "titolo").order_by("titolo"),
+    }
+
+
+def _contesto_percorso(a, s, righe) -> dict:
+    p = percorsi.di(s)
+    puo_imposta = not percorsi.motivo_non_imposta(a, s)
+    out = {"p": p, "puo_imposta": puo_imposta, "puo_rendicontare": bool(p) and not percorsi.motivo_non_rendiconta(a, s),
+           "vede_richiesta": rq.puo_vedere(a, s.richiesta)}
+    if puo_imposta:
+        dentro = {x.legacy_anagrafica_id for x in s.partecipanti.all()}
+        out["p_persone"] = [x for x in rq.persone_ammesse(a) if x["id"] not in dentro]
+    if p is None:
+        return out
+    salvati = {f"{m.mese:%Y-%m}": m for m in p.mesi.all()}
+    oggi = timezone.localdate()
+    fine = p.fine_effettiva or min(p.al, max(oggi, p.dal))
+    ultimo = max(p.al, oggi, fine)
+    out.update({
+        "p_ore": percorsi.righe_ore(p) if p.rendicontato else [], "p_fine": fine,
+        "p_mesi": [{"chiave": f"{m:%Y-%m}", "mese": m, "salvato": salvati.get(f"{m:%Y-%m}")}
+                   for m in percorsi.mesi_fra(p.dal, ultimo)],
+        "p_righe": [x for x in righe if x["r"].modalita == Riga.MODO_AFFIANCAMENTO and x["r"].stato != Riga.STATO_GIA_PRESENTE],
+        "p_nc_dovuta": percorsi.nc_dovuta(s), "p_puo_nc": not percorsi.motivo_non_approva(a, s),
+    })
+    if out["p_nc_dovuta"] and out["p_puo_nc"]:
+        out["p_nc"] = percorsi.nc_del_periodo(s)
+    return out
 
 
 def _sessione_visibile(request, pk: int):
     a = rq.attore(request)
-    s = get_object_or_404(S.objects.select_related("richiesta__mansione", "richiesta__competenza"), pk=pk)
+    s = get_object_or_404(S.objects.select_related("richiesta__mansione", "richiesta__competenza", "percorso__corso"), pk=pk)
     if not svc.puo_vedere(a, s):
         raise Http404
     return a, s
@@ -183,6 +226,7 @@ def dettaglio(request, pk: int):
         "linea": svc.e_linea(s), "n_da_confermare": len(svc.da_confermare_linea(a, s)),
         "lezioni": [{**x, "presenti": [nomi.get(i) or f"#{i}" for i in x["presenti"]]} for x in lezioni],
         "ore_lezioni": svc.ore_lezioni(s, lezioni), "motivo_non_lezione": svc.motivo_non_lezione(a, s),
+        **_contesto_percorso(a, s, righe),
     })
 
 

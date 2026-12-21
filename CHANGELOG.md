@@ -9,6 +9,14 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Percorsi formativi di alcuni mesi, con ore rendicontate e MOD.040 (21/12/2026)
+- Le sessioni formative possono essere un percorso con periodo (sei mesi di norma), tutor e corso del registro. Avvio diretto di Qualità e HR («+ Nuovo percorso formativo») o da richiesta approvata («Imposta come percorso») (`models_percorsi.py`, `services/percorsi.py`, `views_percorsi.py`, `services/sessioni.py`, `services/richieste.py`).
+- «Rendiconta le ore»: per mese o solo il totale, con attività e livelli raggiunti. Alla chiusura MSM/MSO approva il MOD.040 generato dal portale (`services/mod040_percorso_pdf.py`) e le ore vanno a libretto. Verifica NC sei mesi dopo la fine.
+- «Edizioni da convertire» in «Sessioni formative» e collegamento dalla scheda dell'edizione. Nessuna conversione automatica.
+- Promemoria solo a fine percorso; nuove voci in «Da fare», dashboard Anagrafica e «Le mie attività».
+- «+ Nuova sessione formativa» ora si chiama «Nuova edizione di un corso»: creava un'edizione, non una sessione.
+- Guide, `schema_db.py`, `docs/moduli/anagrafica.md`, classi di audit. Test: `tests_percorsi.py`. Migrazioni anagrafica 0327 e 0328, niente `collectstatic`.
+
 ### Report conformità: nuovi report, stato, copertura per norma e verbale di riesame (21/12/2026)
 - `report_conformita/reports/integrazioni.py`: sei report nuovi da Suggestion Corner, Schede di sicurezza, RENTRI, incidenti SOC, Registro accessi e parità di genere (UNI/PdR 125, solo numeri aggregati).
 - `report_conformita/stato.py`, `index.html`: stato e indicatore principale su ogni report, in alto quelli critici; cache 30 minuti e calcolo a giri con HTMX.
