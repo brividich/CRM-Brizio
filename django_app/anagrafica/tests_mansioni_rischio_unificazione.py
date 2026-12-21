@@ -5,7 +5,9 @@ Migra indietro a 0173, popola il vecchio catalogo con dati sintetici, migra a
 """
 from __future__ import annotations
 
+import os
 from datetime import date
+from unittest import skipUnless
 
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
@@ -15,6 +17,8 @@ PRIMA = [("anagrafica", "0173_mansionario_competenze_dati")]
 DOPO = [("anagrafica", "0176_mansioni_rischio_unificate_pulizia")]
 
 
+@skipUnless(os.environ.get("PN_TEST_MIGRAZIONI") == "1",
+            "torna indietro di oltre 150 migrazioni (decine di minuti): PN_TEST_MIGRAZIONI=1 per eseguirlo")
 class UnificazioneMansioniRischioTests(TransactionTestCase):
 
     def _migra(self, target):
