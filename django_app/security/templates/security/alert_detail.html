@@ -5,7 +5,7 @@
 {% block page_icon %}!{% endblock %}
 {% block page_marker %}Scheda alert{% endblock %}
 {% block page_title %}{{ alert.title }}{% endblock %}
-{% block extra_head %}{{ block.super }}{% load static %}<link rel="stylesheet" href="{% static 'security/soc-rete-tech.css' %}?v=20261215a"><link rel="stylesheet" href="{% static 'security/scheda-alert.css' %}?v=20261221">{% endblock %}
+{% block extra_head %}{{ block.super }}{% load static %}<link rel="stylesheet" href="{% static 'security/soc-rete-tech.css' %}?v=20261215a"><link rel="stylesheet" href="{% static 'security/scheda-alert.css' %}?v=20261221b">{% endblock %}
 
 {% block soc_content %}
 <p><a class="sec-button" href="{% url 'security:alerts_list' %}">&lt; Torna alla coda alert</a></p>
@@ -36,7 +36,7 @@
       {% if c.incidenti %}<div class="sec-fact"><span>Incidente</span><strong>{% for i in c.incidenti %}<a href="{% url 'security:incident_detail' i.pk %}">{{ i.code }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</strong></div>{% endif %}
     </div>
     {% endif %}{% endwith %}
-    {% if alert.status_reason %}<p><strong>Motivo stato:</strong> {{ alert.status_reason }}</p>{% endif %}
+    {% if alert.status_reason %}<p style="margin-top:12px"><strong>Motivo stato:</strong> {{ alert.status_reason }}</p>{% endif %}
 
     <div class="sa-sez">
     {% if not accorpato %}<h3 class="sec-subhead">Cosa è successo</h3>{% endif %}
@@ -65,7 +65,7 @@
 {% if alert.event.event_type == "vulnerability_finding" and alert.event.payload.cve %}{% cve_impact_panel alert.event.payload.cve %}{% endif %}
 
 <section class="sec-grid sec-two-col inv-cols" style="margin-top: 12px;">
-  <div class="sec-panel">
+  <div class="sec-panel sa-fatti">
     <div class="sec-section-head"><h2>Cosa sappiamo</h2><span class="sec-muted">dagli altri dati del portale</span></div>
     {% for fact in facts %}
       <div class="inv-fact{% if fact.tone %} tone-{{ fact.tone }}{% endif %}">

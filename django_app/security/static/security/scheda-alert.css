@@ -1,4 +1,4 @@
-/* Scheda alert (21/12/2026): dati su una riga sottile, niente riquadri; azioni compatte a destra. */
+/* Schede alert, ticket e incidente (21/12/2026): dati su una riga sottile, niente riquadri; azioni compatte a destra. */
 .soc-module .sa .sec-fact-grid { display: flex; flex-wrap: wrap; gap: 12px 0; margin-left: -17px; overflow: hidden; }
 .soc-module .sa .sec-fact { flex: 0 1 auto; max-width: 340px; margin-left: -1px; padding: 0 16px 0 17px; border: 0; border-left: 1px solid var(--border); border-radius: 0; background: none; }
 .soc-module .sa .sec-fact strong { margin-top: 2px; font-weight: 600; overflow-wrap: anywhere; }
@@ -22,14 +22,24 @@
 .soc-module .sa-azioni > form { margin: 0; }
 .soc-module .sa-azioni > .sa-larga, .soc-module .sa-azioni > details[open] { grid-column: 1 / -1; }
 .soc-module .sa-azioni button, .soc-module .sa-chiudi button { width: 100%; }
-.soc-module .sa-azioni summary { display: flex; align-items: center; justify-content: center; min-height: 36px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); font-size: var(--fs-sm); font-weight: 700; cursor: pointer; list-style: none; }
-.soc-module .sa-azioni summary::-webkit-details-marker { display: none; }
-.soc-module .sa-azioni summary:hover { border-color: var(--primary-mid); }
-.soc-module .sa-azioni summary:focus-visible { outline: 2px solid var(--primary-mid); outline-offset: 2px; }
+.soc-module .sa-azioni summary, .soc-module .sa-apri summary { display: flex; align-items: center; justify-content: center; min-height: 36px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); font-size: var(--fs-sm); font-weight: 700; cursor: pointer; list-style: none; }
+.soc-module .sa-apri summary::-webkit-details-marker, .soc-module .sa-azioni summary::-webkit-details-marker { display: none; }
+.soc-module .sa-apri summary:hover, .soc-module .sa-azioni summary:hover { border-color: var(--primary-mid); }
+.soc-module .sa-apri summary:focus-visible, .soc-module .sa-azioni summary:focus-visible { outline: 2px solid var(--primary-mid); outline-offset: 2px; }
 .soc-module .sa-azioni details form { display: grid; gap: 8px; margin: 8px 0; }
 .soc-module .sa-azioni #riverifica-out:empty { display: none; }
 .soc-module .sa-chiudi { display: grid; gap: 10px; margin: 16px 0 0; padding-top: 16px; border-top: 1px solid var(--border); }
 .soc-module .sa-chiudi .sec-chip-row { gap: 6px; }
+.soc-module .sa-apri form { margin-top: 10px; }
+.soc-module .sa-piena > form, .soc-module .sa-piena button { width: 100%; }
+.soc-module .sa-piena > a.sec-button { display: flex; align-items: center; justify-content: center; }
+.soc-module .sa-colonna { display: grid; gap: 12px; min-width: 0; }
+.soc-module .sec-panel textarea { padding: 8px 10px; font-weight: 400; }
+/* «Cosa sappiamo»: righe con un filo, senza sfondo; il punto ambra segna i fatti da guardare. */
+.soc-module .sa-fatti .inv-fact { margin: 0; padding: 12px 0; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; background: none; }
+.soc-module .sa-fatti .inv-fact:last-child { padding-bottom: 0; border-bottom: 0; }
+.soc-module .sa-fatti .inv-fact.tone-warn .inv-fact-head strong::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 7px; border-radius: 50%; background: var(--warning); }
+.soc-module .sa-fatti .inv-fact ul { display: flex; flex-wrap: wrap; gap: 2px 18px; margin: 4px 0 0; padding: 0; list-style: none; }
 @media (max-width: 700px) {
   .soc-module .sa-tab thead { display: none; }
   .soc-module .sa-tab, .soc-module .sa-tab tbody, .soc-module .sa-tab tr, .soc-module .sa-tab td { display: block; }

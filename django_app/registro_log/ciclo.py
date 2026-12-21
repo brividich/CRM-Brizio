@@ -13,9 +13,11 @@ Gira nel qcluster, non nel raccoglitore: se il raccoglitore si ferma, qui ce ne 
 """
 from __future__ import annotations
 
+import json
 import logging
 import re
 from datetime import datetime, time, timedelta
+from time import monotonic
 
 from django.db.models import Count
 from django.utils import timezone
@@ -27,6 +29,9 @@ logger = logging.getLogger(__name__)
 
 BATTITO_VECCHIO_MINUTI = 5
 CHIAVE_GIORNALIERO = "registro_log.ultimo_giro_giornaliero"
+CHIAVE_GIORNALIERO_PASSI = "registro_log.giornaliero.passi"
+PASSI_PESANTI = {"portale", "copia_oraria", "sigilli"}
+PASSO_LENTO_SECONDI = 20
 EVENT_TYPE = "registro_log"
 SOURCE_NAME = "Registro accessi (log dei server)"
 
@@ -72,20 +77,34 @@ def controlla_fonti() -> dict:
     return {"mute": mute}
 
 
+def _passi_fatti(oggi: str) -> dict:
+    from core.models import SiteConfig
+
+    try:
+        dati = json.loads(SiteConfig.get(CHIAVE_GIORNALIERO_PASSI, "") or "{}")
+    except ValueError:
+        return {}
+    return dati.get("fatti") or {} if dati.get("giorno") == oggi else {}
+
+
 def giornaliero(forza: bool = False) -> dict | None:
     from core.models import SiteConfig
 
     oggi = timezone.localdate().isoformat()
     if not forza and (SiteConfig.get(CHIAVE_GIORNALIERO, "") == oggi or timezone.localtime().hour < 1):
         return None
-    esito = {
-        "verifica": archivio.verifica_a_rotazione(),
-        "copia": archivio.copia_mancanti(),
-        "conservazione": archivio.applica_conservazione(),
-        "diario": pulisci_diario(),
-        "consultazioni": _pulisci_consultazioni(),
-        "esterne": _pulisci_esterne(),
-    }
+    # Ogni passo finito resta annotato: se il lavoro viene interrotto, il giro dopo riprende da quello che manca.
+    fatti = {} if forza else _passi_fatti(oggi)
+    for nome, passo in (("copia", archivio.copia_mancanti), ("conservazione", archivio.applica_conservazione),
+                        ("diario", pulisci_diario), ("consultazioni", _pulisci_consultazioni), ("esterne", _pulisci_esterne),
+                        ("verifica", archivio.verifica_a_rotazione)):
+        if nome in fatti:
+            continue
+        logger.info("Registro accessi: giro giornaliero, passo %s avviato", nome)
+        fatti[nome] = passo()
+        SiteConfig.objects.update_or_create(chiave=CHIAVE_GIORNALIERO_PASSI, defaults={
+            "valore": json.dumps({"giorno": oggi, "fatti": fatti}, default=str)})
+    esito = fatti
     SiteConfig.objects.update_or_create(chiave=CHIAVE_GIORNALIERO, defaults={"valore": oggi})
     from .raccoglitore import registra_attivita
 
@@ -498,65 +517,52 @@ def segnala_cartelle_sensibili() -> dict:
     return {"attivo": True, "alert": creati}
 
 
+def _sigilla() -> int:
+    b = battito()
+    aperto = b["stato"].giorno_corrente if b["vivo"] and b["stato"] else None
+    sigillati = archivio.sigilla_mancanti(giorno_aperto=aperto)
+    if sigillati:
+        from .raccoglitore import registra_attivita
+
+        for s in sigillati:
+            giorno = getattr(s, "giorno", None)
+            registra_attivita("sigillo", sistema=f"{giorno:%d/%m/%Y}" if giorno else "", righe=getattr(s, "righe", 0) or 0,
+                              messaggio=f"Giorno chiuso e sigillato (flusso {getattr(s, 'flusso', '') or 'tutto'}): "
+                                        f"{getattr(s, 'righe', 0) or 0} righe.")
+    return len(sigillati)
+
+
 def esegui() -> dict:
+    """I passi veloci prima, i lavori sull'archivio per ultimi: se uno di questi non finisce nel tempo del lavoro,
+    alert, promemoria e copie sono già partiti (dal 17/12/2026 in produzione non partivano più)."""
     from .models import Impostazioni
 
     if not Impostazioni.corrente().attivo:
         return {"attivo": False}
-    esito: dict = {"attivo": True}
     from .firebox_soc import sincronizza_vpn
+    from .letture import registra_ora
+    from .promemoria import esegui as promemoria
 
-    for nome, passo in (("raccoglitore", controlla_raccoglitore), ("fonti", controlla_fonti), ("portale", _accoda_hub),
-                        ("vpn_firebox", sincronizza_vpn)):
-        try:
-            esito[nome] = passo()
-        except Exception as exc:  # noqa: BLE001 - i passi sono indipendenti
-            logger.exception("Registro accessi: passo %s non riuscito", nome)
-            esito[nome] = {"errore": str(exc)[:300]}
-    try:
-        b = battito()
-        aperto = b["stato"].giorno_corrente if b["vivo"] and b["stato"] else None
-        sigillati = archivio.sigilla_mancanti(giorno_aperto=aperto)
-        esito["sigilli"] = len(sigillati)
-        if sigillati:
-            from .raccoglitore import registra_attivita
-
-            for s in sigillati:
-                giorno = getattr(s, "giorno", None)
-                registra_attivita("sigillo", sistema=f"{giorno:%d/%m/%Y}" if giorno else "", righe=getattr(s, "righe", 0) or 0,
-                                  messaggio=f"Giorno chiuso e sigillato (flusso {getattr(s, 'flusso', '') or 'tutto'}): "
-                                            f"{getattr(s, 'righe', 0) or 0} righe.")
-        esito["giornaliero"] = giornaliero()
-    except Exception as exc:  # noqa: BLE001
-        logger.exception("Registro accessi: sigilli non riusciti")
-        esito["sigilli"] = {"errore": str(exc)[:300]}
-    try:
-        esito["soc"] = invia_al_soc()
-    except Exception as exc:  # noqa: BLE001
-        logger.exception("Registro accessi: invio al SOC non riuscito")
-        esito["soc"] = {"errore": str(exc)[:300]}
-    try:
-        from .letture import registra_ora
-
-        esito["righe_orarie"] = registra_ora()
-    except Exception as exc:  # noqa: BLE001
-        logger.exception("Registro accessi: righe orarie delle fonti non salvate")
-        esito["righe_orarie"] = {"errore": str(exc)[:300]}
-    try:
-        esito["copia_oraria"] = copia_oraria()
-    except Exception as exc:  # noqa: BLE001
-        logger.exception("Registro accessi: copia oraria non riuscita")
-        esito["copia_oraria"] = {"errore": str(exc)[:300]}
-    try:
-        esito["cartelle_sensibili"] = segnala_cartelle_sensibili()
-    except Exception as exc:  # noqa: BLE001
-        logger.exception("Registro accessi: controllo delle cartelle sensibili non riuscito")
-        esito["cartelle_sensibili"] = {"errore": str(exc)[:300]}
-    try:
-        from .promemoria import esegui as promemoria
-
-        esito["promemoria"] = promemoria()
-    except Exception as exc:  # noqa: BLE001
-        logger.exception("Registro accessi: promemoria di Conformità non riusciti")
-        esito["promemoria"] = {"errore": str(exc)[:300]}
+    esito: dict = {"attivo": True}
+    for nome, passo in (("raccoglitore", controlla_raccoglitore), ("fonti", controlla_fonti), ("vpn_firebox", sincronizza_vpn),
+                        ("soc", invia_al_soc), ("righe_orarie", registra_ora), ("cartelle_sensibili", segnala_cartelle_sensibili),
+                        ("promemoria", promemoria), ("portale", _accoda_hub), ("copia_oraria", copia_oraria),
+                        ("sigilli", _sigilla), ("giornaliero", giornaliero)):
+        esito[nome] = _passo(nome, passo)
     return esito
+
+
+def _passo(nome: str, funzione):
+    """Un passo del ciclo: gli errori non fermano gli altri; i passi lenti restano nel log con la durata."""
+    if nome in PASSI_PESANTI:
+        logger.info("Registro accessi: passo %s avviato", nome)
+    inizio = monotonic()
+    try:
+        return funzione()
+    except Exception as exc:  # noqa: BLE001 - i passi sono indipendenti
+        logger.exception("Registro accessi: passo %s non riuscito", nome)
+        return {"errore": str(exc)[:300]}
+    finally:
+        durata = monotonic() - inizio
+        if durata >= PASSO_LENTO_SECONDI:
+            logger.warning("Registro accessi: passo %s durato %.0f s", nome, durata)

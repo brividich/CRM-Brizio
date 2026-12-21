@@ -1181,7 +1181,8 @@ SCHEDULES: list[dict] = [
         "schedule_type": "I",
         "minutes": 5,
         "repeats": -1,
-        "kwargs": {},
+        # Con i 120 s del cluster il lavoro veniva ucciso a ogni giro (21/12/2026); sotto i 10 minuti della prenotazione del flusso.
+        "kwargs": {"q_options": {"timeout": 590}},
     },
     {
         # Registro accessi — account di Active Directory via LDAP (sola lettura).
@@ -1222,7 +1223,8 @@ SCHEDULES: list[dict] = [
         "cron": "10 5 * * *",       # ogni notte alle 05:10
         "cron_precedenti": ["20 3 * * *"],  # orario di prima: riallineato al deploy
         "repeats": -1,
-        "kwargs": {},
+        # Con i 120 s del cluster il lavoro veniva ucciso a ogni giro (21/12/2026); un mese di archivio per giro.
+        "kwargs": {"q_options": {"timeout": 900}},
     },
     {
         # Registro accessi — invio programmato dei report (Report › Invio programmato, spento di serie):

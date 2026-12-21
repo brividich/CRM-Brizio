@@ -526,6 +526,9 @@ GUIDA = {
                       "poi «Il dispositivo»: il MAC, l'IP o il nome di computer dell'evento risolto con i dati di rete (nome, IP, "
                       "produttore, asset, dove era e dove è adesso, VLAN, presenza ora per ora negli ultimi 7 giorni). Le "
                       "sezioni vuote (occorrenze singole, evidenze, report) non compaiono; l'AI sta sotto i fatti."),
+                ("p", "Alert WatchGuard: «Come rispondere» ha passi distinti per malware, exploit, siti pericolosi, programmi bloccati e "
+                      "stessa minaccia su più computer; in quest'ultimo caso «Cosa sappiamo» dice cosa hanno in comune i PC e, per "
+                      "ognuno, asset, utente principale, patch critiche mancanti e altri alert."),
                 ("p", "Collegamenti: la scheda dell'alert mostra sotto la testata PC, asset, persona e fornitore; «Apri incidente» è fra le azioni a destra; "
                       "l'incidente elenca i PC coinvolti; la scheda PC confronta l'utente di Intune con l'assegnatario dell'asset "
                       "(«Fonti in disaccordo», «Assegna l'asset a …») e mostra i ticket dell'asset; il ticket SOC ha «Apri il ticket "
