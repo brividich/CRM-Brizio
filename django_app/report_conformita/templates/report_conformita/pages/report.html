@@ -3,10 +3,10 @@
 {% block title %}{{ report.title }} | Report conformità{% endblock %}
 
 {% block extra_head %}{% include "report_conformita/components/_styles.html" %}
-<style>.content{width:100%;max-width:100%}.rc-wrap{max-width:1800px;margin:0 auto}</style>{% endblock %}
+{% endblock %}
 
 {% block content %}
-<div class="rc-wrap">
+<div class="rc-wrap rc-piena">
   <a class="rc-back" href="{% url 'report_conformita:index' %}">← Report conformità · {{ area_label }}</a>
 
   <div class="page-header">

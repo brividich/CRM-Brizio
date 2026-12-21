@@ -13,6 +13,7 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 - `report_conformita/reports/integrazioni.py`: sei report nuovi da Suggestion Corner, Schede di sicurezza, RENTRI, incidenti SOC, Registro accessi e parità di genere (UNI/PdR 125, solo numeri aggregati).
 - `report_conformita/stato.py`, `index.html`: stato e indicatore principale su ogni report, in alto quelli critici; cache 30 minuti e calcolo a giri con HTMX.
 - `report_conformita/copertura.py`, `copertura.html`: copertura per punto della norma con report, pagine del portale, rilievi aperti, audit e certificato dal SGI.
+- Tutte le pagine di Report conformità a tutta larghezza, indicatori distribuiti su tutta la riga.
 - Riesame: collegato al verbale MOD.062 (apri o crea sullo stesso periodo); i report nuovi e quelli IT mancanti entrano negli argomenti del verbale (`sistema_gestione/services/riesame.py`, `riesame_views.py`).
 - «Non conformità e azioni di miglioramento»: filtro UNI/PdR 125.
 - Nuovo permesso `report_conformita.parita.view` (default admin e HR), creato dal bootstrap ACL. Guida, scheda modulo e test `tests_integrazioni.py`. Nessuna migrazione; serve `collectstatic`.

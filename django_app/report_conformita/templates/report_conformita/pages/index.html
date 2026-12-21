@@ -5,7 +5,7 @@
 {% block extra_head %}{% include "report_conformita/components/_styles.html" %}{% endblock %}
 
 {% block content %}
-<div class="rc-wrap">
+<div class="rc-wrap rc-piena">
   <div class="page-header">
     <div class="page-header-main">
       <div class="page-h">Report conformità</div>
@@ -31,6 +31,7 @@
         <h2 class="rc-section-title">Richiedono attenzione</h2>
         <span class="rc-note-inline">{% if mancanti %}{{ mancanti }} report in calcolo…{% else %}Stato aggiornato al massimo ogni 30 minuti · <a href="?aggiorna=1{% if norma %}&amp;norma={{ norma|urlencode }}{% endif %}">Ricalcola ora</a>{% endif %}</span>
       </div>
+      <div class="rc-attenzione-voci">
       {% for v in critici %}
         <a class="rc-attenzione-riga" href="{% url 'report_conformita:report' v.report.slug %}">
           <strong>{{ v.report.title }}</strong>
@@ -39,6 +40,7 @@
       {% empty %}
         <div class="rc-note-inline">{% if mancanti %}Nessuno finora.{% else %}Nessun report con indicatori critici.{% endif %}</div>
       {% endfor %}
+      </div>
     </section>
 
     {% for gruppo in gruppi %}

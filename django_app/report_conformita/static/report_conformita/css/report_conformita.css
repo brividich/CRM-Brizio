@@ -1,5 +1,6 @@
 /* NOVICROM HUB — stili di report_conformita/components/_styles.html.
  * Spostati dal <style> inline (12/11/2026): stesso punto della cascata, ora in cache. */
+.content:has(> .rc-piena){width:100%;max-width:100%}
 .rc-wrap{display:flex;flex-direction:column;gap:18px}
 .rc-back{font-size:var(--fs-sm);color:var(--text-mid);text-decoration:none}
 .rc-back:hover{color:var(--primary-mid)}
@@ -65,6 +66,9 @@ body.theme-dark .rc-clause{color:#fdba74}
 .rc-tile-kpi b{font-size:var(--fs-md);font-weight:800;margin-right:2px}
 .rc-attenzione{padding:14px 16px;display:flex;flex-direction:column;gap:8px}
 .rc-attenzione.has-critici{border-left:4px solid var(--danger)}
+.rc-piena{width:100%}
+@media (min-width:701px){.rc-piena .rc-kpis{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}}
+.rc-attenzione-voci{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,460px),1fr));gap:0 32px}
 .rc-attenzione-riga{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;padding:8px 0;border-top:1px solid var(--border);color:var(--text);text-decoration:none;font-size:var(--fs-base)}
 .rc-attenzione-riga:hover strong{text-decoration:underline}
 .rc-attenzione-riga b{color:var(--danger)}
