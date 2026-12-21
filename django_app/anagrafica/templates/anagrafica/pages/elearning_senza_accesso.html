@@ -1,0 +1,129 @@
+{% extends "core/base.html" %}
+{% load static %}
+
+{% block title %}Corsi per chi non entra | Formazione HR{% endblock %}
+
+{% block extra_head %}
+{% include "anagrafica/components/_hr_restyle.html" %}
+<link rel="stylesheet" href="{% static 'anagrafica/css/formazione_design.css' %}?v=18">
+{% endblock %}
+
+{% block subnav %}{% include "anagrafica/components/subnav.html" %}{% endblock %}
+
+{% block content %}
+{% include "anagrafica/components/_fm_icons.html" %}
+
+<div class="fmd fmd-compatta">
+  <div class="fmd-wrap">
+    {% include "anagrafica/components/flash_messages.html" %}
+
+    <section class="fmd-hero">
+      <div class="fmd-hero-bg" aria-hidden="true"></div>
+      <div class="fmd-hero-inner">
+        <h1><svg class="fmd-ico fmd-cap"><use href="#i-users"/></svg>Corsi per chi non entra nel portale</h1>
+        <div class="fmd-hero-actions">
+          <a class="fmd-btn-template" href="{% url 'anagrafica:formazione_online_guida' %}#senza-accesso" title="Come funziona questa pagina">? Guida</a>
+          <a class="fmd-btn-template" href="{% url 'anagrafica:formazione_elearning_hub' %}"><svg class="fmd-ico"><use href="#i-cap"/></svg>Gestione e-learning</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="fmd-kpi fmd-kpi-auto" aria-label="Chi non entra in sintesi">
+      {% for k in kpi %}{% include "anagrafica/components/_kpi_tile.html" with tono=k.tono icona=k.icona valore=k.valore label=k.label sub=k.sub url=k.url title=k.title %}{% endfor %}
+    </section>
+
+    <section class="fmd-panel fmd-block" id="corsi">
+      <div class="fmd-block-head"><div class="fmd-block-title"><svg class="fmd-ico"><use href="#i-cap"/></svg>Corsi da fare <span class="fmd-count">{{ dati.corsi|length }}</span></div>
+        <div class="fmd-block-aside">Dal telefono, con matricola e cognome</div></div>
+      {% if dati.corsi %}
+      <div class="fmd-tablewrap">
+        <table class="fmd-table">
+          <thead><tr><th>Corso</th><th>Persone mai entrate</th><th>Entro</th><th>Link dal telefono</th><th></th></tr></thead>
+          <tbody>
+          {% for c in dati.corsi %}
+            <tr>
+              <td><a class="fmd-cell-main" href="{% url 'anagrafica:formazione_elearning_manage' c.corso.pk %}">{{ c.corso.titolo }}</a><span class="fmd-cell-sub" style="display:block;">{{ c.corso.codice }}</span></td>
+              <td>{{ c.n }}</td>
+              <td class="fmd-nowrap">{% if c.entro %}{{ c.entro|date:"d/m/Y" }}{% if c.entro < oggi %} <span class="fmd-badge fmd-b-red">passata</span>{% endif %}{% else %}<span class="fmd-muted">—</span>{% endif %}</td>
+              <td>{% if c.attivo %}<span class="fmd-badge fmd-b-green">Attivo{% if c.link.scade_il %} fino al {{ c.link.scade_il|date:"d/m/Y" }}{% endif %}</span>{% elif c.scaduto %}<span class="fmd-badge fmd-b-red">Scaduto il {{ c.link.scade_il|date:"d/m/Y" }}</span>{% else %}<span class="fmd-badge fmd-b-amber">Da attivare</span>{% endif %}</td>
+              <td class="fmd-act-cell">{% if c.attivo %}<a class="fmd-act" href="{% url 'anagrafica:elearning_link_aperto_qr' c.corso.pk %}" target="_blank" rel="noopener">QR ↗</a>{% endif %}</td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% if senza_link %}
+      <form method="post" action="{% url 'anagrafica:elearning_senza_accesso_link' %}" class="fmd-toolbar">
+        {% csrf_token %}
+        {% for c in senza_link %}<input type="hidden" name="corsi" value="{{ c.corso.pk }}">{% endfor %}
+        <label class="fmd-campo-riga">Valido fino al (facoltativo) <input type="date" class="fmd-select" name="scade_il" min="{{ oggi|date:'Y-m-d' }}"></label>
+        <button type="submit" class="fmd-btn fmd-btn-primary">Attiva il link {% if senza_link|length == 1 %}che manca{% else %}dei {{ senza_link|length }} corsi{% endif %}</button>
+        <span class="fmd-cell-sub">Il link si apre da internet senza accesso al portale.</span>
+      </form>
+      {% endif %}
+      {% else %}
+      <div class="fmd-empty"><span class="fmd-et">Chi non entra non ha corsi online da fare</span></div>
+      {% endif %}
+    </section>
+
+    {% if dati.fermi %}
+    <section class="fmd-panel fmd-block" id="fermi">
+      <div class="fmd-block-head"><div class="fmd-block-title"><svg class="fmd-ico"><use href="#i-clock"/></svg>Assegnazioni ferme <span class="fmd-count">{{ dati.fermi|length }}</span></div>
+        <div class="fmd-block-aside">Il corso online è spento: nessuno può farlo e non partono promemoria</div></div>
+      <div class="fmd-tablewrap">
+        <table class="fmd-table">
+          <thead><tr><th>Corso</th><th>Assegnato a</th><th>Mai entrati</th><th>Entro</th></tr></thead>
+          <tbody>{% for f in dati.fermi %}
+            <tr><td><a class="fmd-cell-main" href="{% url 'anagrafica:formazione_corso_detail' f.corso.pk %}">{{ f.corso.titolo }}</a><span class="fmd-cell-sub" style="display:block;">Si riaccende dalla scheda del corso</span></td>
+              <td>{{ f.n }}</td><td>{{ f.n_mai }}</td><td class="fmd-nowrap">{{ f.entro|date:"d/m/Y"|default:"—" }}</td></tr>{% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+    {% endif %}
+
+    <section class="fmd-panel" id="persone" style="margin-top:12px;">
+      <form method="get" class="fmd-toolbar">
+        <select class="fmd-select" name="reparto" aria-label="Reparto">
+          <option value="">Tutti i reparti</option>
+          {% for r in reparti %}<option{% if r == reparto %} selected{% endif %}>{{ r }}</option>{% endfor %}
+        </select>
+        <select class="fmd-select" name="solo" aria-label="Quali persone">
+          <option value="">Tutti i mai entrati</option>
+          <option value="corsi"{% if solo %} selected{% endif %}>Solo con corsi da fare</option>
+        </select>
+        <button class="fmd-btn fmd-btn-primary" type="submit"><svg class="fmd-ico"><use href="#i-filter"/></svg>Filtra</button>
+        <a class="fmd-btn fmd-btn-ghost" href="{% url 'anagrafica:elearning_senza_accesso' %}">Reset</a>
+        <span class="fmd-spacer"></span>
+        {% if si_stampa %}
+        <a class="fmd-btn fmd-btn-ghost" target="_blank" rel="noopener" href="{% url 'anagrafica:elearning_senza_accesso_foglio' %}?reparto={{ reparto|urlencode }}" title="Un foglio per reparto con i QR, da appendere">Fogli con QR</a>
+        <a class="fmd-btn fmd-btn-ghost" target="_blank" rel="noopener" href="{% url 'anagrafica:elearning_senza_accesso_foglio' %}?nomi=1&amp;reparto={{ reparto|urlencode }}" title="Come sopra, più l'elenco delle persone da consegnare al capo">Fogli con elenco per il capo</a>
+        {% endif %}
+        {% include "anagrafica/partials/_export_buttons.html" with export_key="elearning_senza_accesso" %}
+      </form>
+      <div class="fmd-tablewrap">
+        <table class="fmd-table" data-table-id="anagrafica.elearning_senza_accesso">
+          <thead><tr>
+            <th data-col="persona" data-col-label="Persona" data-col-type="text" data-col-sortable="1" data-col-filterable="1" data-col-locked="1">Persona</th>
+            <th data-col="reparto" data-col-label="Reparto" data-col-type="text" data-col-sortable="1" data-col-filterable="1">Reparto</th>
+            <th data-col="accesso" data-col-label="Accesso" data-col-type="text" data-col-sortable="1" data-col-filterable="1">Accesso</th>
+            <th data-col="corsi" data-col-label="Corsi da fare" data-col-type="text" data-col-filterable="1">Corsi da fare</th>
+          </tr></thead>
+          <tbody>
+          {% for p in persone %}
+            <tr>
+              <td><a class="fmd-cell-main" href="{% url 'anagrafica:dipendente_detail' p.legacy_id %}">{{ p.nome }}</a></td>
+              <td><span class="fmd-badge fmd-b-cyan">{{ p.reparto }}</span></td>
+              <td>{{ p.motivo }}</td>
+              <td>{% for c in p.corsi %}<span class="fmd-voce-riga">{{ c.corso.titolo }}{% if c.entro %} <span class="fmd-cell-sub"{% if c.entro < oggi %} style="color:#b45309;"{% endif %}>entro il {{ c.entro|date:"d/m/Y" }}</span>{% endif %}</span>{% empty %}<span class="fmd-muted">—</span>{% endfor %}</td>
+            </tr>
+          {% empty %}
+            <tr data-empty-row="1"><td colspan="4"><div class="fmd-empty"><span class="fmd-et">Nessuna persona{% if reparto or solo %} con questi filtri{% endif %}</span></div></td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

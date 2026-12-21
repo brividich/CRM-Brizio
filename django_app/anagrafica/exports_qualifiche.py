@@ -629,3 +629,39 @@ register(ExportSpec(
     filters_label=_quadro_filters,
     permission=acl_gate("/anagrafica/qualifiche/quadro/"),
 ))
+
+
+# ── Qualifiche da verificare (21/12/2026) ────────────────────────────────────
+# Stessa pipeline della pagina (`views.qualifiche_verifica.verifica_righe`).
+
+def _verifica_rows(request: HttpRequest, scope: str) -> list[dict]:
+    from anagrafica.views.qualifiche_verifica import verifica_righe
+
+    data = lambda d: d.strftime("%d/%m/%Y") if d else ""  # noqa: E731
+    return [{"persona": r["nome"], "reparto": r["reparto"], "qualifica": r["q"].tipo.nome,
+             "conseguita": data(r["q"].data_conseguimento), "scadenza": data(r["q"].data_scadenza),
+             "prova": r["prova"]["etichetta"]} for r in verifica_righe(request, filtra=scope == "filtered")[0]]
+
+
+def _verifica_label(request: HttpRequest) -> str:
+    from anagrafica.models import TipoQualifica
+    from anagrafica.services.qualifiche_verifica import PROVE
+
+    g = request.GET
+    tipo = g.get("tipo", "")
+    nome = TipoQualifica.objects.filter(pk=int(tipo)).values_list("nome", flat=True).first() if tipo.isdigit() else ""
+    return " · ".join(x for x in (PROVE.get(g.get("prova", ""), ""), nome, g.get("reparto", "")) if x)
+
+
+def _verifica_permesso(request: HttpRequest) -> bool:
+    from anagrafica.views.qualifiche_verifica import puo_verificare
+
+    return acl_gate("/anagrafica/qualifiche/da-verificare/")(request) and puo_verificare(request)
+
+
+register(ExportSpec(
+    key="qualifiche_verifica", title="Qualifiche da verificare", sheet_title="Da verificare",
+    columns=[("Persona", "persona"), ("Reparto", "reparto"), ("Qualifica", "qualifica"),
+             ("Conseguita", "conseguita"), ("Scadenza", "scadenza"), ("Prova", "prova")],
+    dataset=_verifica_rows, filters_label=_verifica_label, permission=_verifica_permesso,
+))

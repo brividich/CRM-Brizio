@@ -469,6 +469,7 @@ from .qualifiche import (
 )
 from .anzianita import anzianita_report_pdf, anzianita_servizio  # noqa: E402,F401
 from .uscite import persone_in_blocco, uscite_previste  # noqa: E402,F401
+from .qualifiche_verifica import qualifiche_verifica  # noqa: E402,F401
 from .retribuzioni import (
     cedolini_import,
     contratti_import,

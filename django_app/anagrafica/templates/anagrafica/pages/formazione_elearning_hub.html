@@ -29,6 +29,7 @@
         <a href="{% url 'anagrafica:formazione_online_catalog' %}" class="fmd-btn fmd-btn-ghost" target="_blank"><svg class="fmd-ico"><use href="#i-arrow-right"/></svg>Vista discente</a>
         {% if is_editor %}
         <a href="{% url 'anagrafica:elearning_cruscotto' %}" class="fmd-btn fmd-btn-ghost"><svg class="fmd-ico"><use href="#i-grid"/></svg>Cruscotto</a>
+        <a href="{% url 'anagrafica:elearning_senza_accesso' %}" class="fmd-btn fmd-btn-ghost" title="Link e QR per chi non è mai entrato nel portale"><svg class="fmd-ico"><use href="#i-users"/></svg>Chi non entra</a>
         <a href="{% url 'anagrafica:elearning_registro' %}" class="fmd-btn fmd-btn-ghost"><svg class="fmd-ico"><use href="#i-clipboard"/></svg>Registro</a>
         <a href="{% url 'anagrafica:elearning_impostazioni_corsi' %}" class="fmd-btn fmd-btn-ghost"><svg class="fmd-ico"><use href="#i-gear"/></svg>Corsi online e regole</a>
         <a href="{% url 'anagrafica:formazione_elearning_settings' %}" class="fmd-btn fmd-btn-ghost"><svg class="fmd-ico"><use href="#i-gear"/></svg>Impostazioni</a>

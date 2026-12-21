@@ -1,0 +1,124 @@
+{% extends "core/base.html" %}
+{% load static %}
+
+{% block title %}Qualifiche da verificare | Anagrafica HR{% endblock %}
+
+{% block extra_head %}
+{% include "anagrafica/components/_hr_restyle.html" %}
+<link rel="stylesheet" href="{% static 'anagrafica/css/formazione_design.css' %}?v=18">
+{% endblock %}
+
+{% block subnav %}{% include "anagrafica/components/subnav.html" %}{% endblock %}
+
+{% block content %}
+{% include "anagrafica/components/_fm_icons.html" %}
+
+<div class="fmd fmd-compatta">
+  <div class="fmd-wrap">
+    {% include "anagrafica/components/flash_messages.html" %}
+
+    <section class="fmd-hero">
+      <div class="fmd-hero-bg" aria-hidden="true"></div>
+      <div class="fmd-hero-inner">
+        <h1><svg class="fmd-ico fmd-cap"><use href="#i-check"/></svg>Qualifiche da verificare</h1>
+        <div class="fmd-hero-actions">
+          <a class="fmd-btn-template" href="{% url 'guida_modulo' 'anagrafica' %}#qualifiche-verifica" title="Come funziona questa pagina">? Guida</a>
+          <a class="fmd-btn-template" href="{% url 'anagrafica:qualifiche_dashboard' %}{{ filtro_centro.prefisso }}"><svg class="fmd-ico"><use href="#i-cap"/></svg>Cruscotto</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="fmd-kpi fmd-kpi-auto" aria-label="Qualifiche da verificare in sintesi">
+      {% for k in kpi %}{% include "anagrafica/components/_kpi_tile.html" with tono=k.tono icona=k.icona valore=k.valore label=k.label sub=k.sub url=k.url title=k.title %}{% endfor %}
+    </section>
+
+    <section class="fmd-panel" id="elenco">
+      <form method="get" class="fmd-toolbar">
+        <select class="fmd-select" name="prova" aria-label="Prova">
+          <option value="">Tutte le prove</option>
+          {% for k, et in prove.items %}<option value="{{ k }}"{% if filtri.prova == k %} selected{% endif %}>{{ et }}</option>{% endfor %}
+        </select>
+        <select class="fmd-select" name="tipo" aria-label="Qualifica" style="max-width:280px;">
+          <option value="">Tutte le qualifiche</option>
+          {% for k, et in tipi %}<option value="{{ k }}"{% if filtri.tipo == k %} selected{% endif %}>{{ et }}</option>{% endfor %}
+        </select>
+        <select class="fmd-select" name="reparto" aria-label="Reparto">
+          <option value="">Tutti i reparti</option>
+          {% for r in reparti %}<option{% if filtri.reparto == r %} selected{% endif %}>{{ r }}</option>{% endfor %}
+        </select>
+        {% if filtro_centro.scelte %}<select class="fmd-select" name="centro" aria-label="Centro di costo">
+          <option value="">Tutti i centri di costo</option>
+          {% for v, t in filtro_centro.scelte %}<option value="{{ v }}"{% if v == filtro_centro.valore %} selected{% endif %}>{{ t }}</option>{% endfor %}
+          <option value="senza"{% if filtro_centro.valore == "senza" %} selected{% endif %}>Senza centro di costo</option>
+        </select>{% endif %}
+        <button class="fmd-btn fmd-btn-primary" type="submit"><svg class="fmd-ico"><use href="#i-filter"/></svg>Filtra</button>
+        <a class="fmd-btn fmd-btn-ghost" href="{% url 'anagrafica:qualifiche_verifica' %}">Reset</a>
+        <span class="fmd-spacer"></span>
+        {% include "anagrafica/partials/_export_buttons.html" with export_key="qualifiche_verifica" %}
+      </form>
+
+      {% if righe %}
+      <form method="post" id="verifica-blocco" class="fmd-blocco-barra" action="{% url 'anagrafica:qualifiche_verifica' %}{% if request.GET %}?{{ request.GET.urlencode }}{% endif %}">
+        {% csrf_token %}
+        <label><input type="checkbox" data-tutti> Seleziona tutte</label>
+        <strong data-conta hidden></strong>
+        <label data-altrove hidden><input type="checkbox" name="controllate" value="1"> <span></span></label>
+        <button type="submit" class="fmd-btn fmd-btn-primary" hidden>Segna verificate</button>
+      </form>
+      {% endif %}
+      <div class="fmd-tablewrap">
+        <table class="fmd-table" data-table-id="anagrafica.qualifiche_verifica">
+          <thead><tr>
+            <th data-col="persona" data-col-label="Persona" data-col-type="text" data-col-sortable="1" data-col-filterable="1" data-col-locked="1">Persona</th>
+            <th data-col="reparto" data-col-label="Reparto" data-col-type="text" data-col-sortable="1" data-col-filterable="1">Reparto</th>
+            <th data-col="qualifica" data-col-label="Qualifica" data-col-type="text" data-col-sortable="1" data-col-filterable="1">Qualifica</th>
+            <th data-col="conseguita" data-col-label="Conseguita" data-col-type="date" data-col-sortable="1">Conseguita</th>
+            <th data-col="scadenza" data-col-label="Scadenza" data-col-type="date" data-col-sortable="1">Scadenza</th>
+            <th data-col="prova" data-col-label="Prova" data-col-type="text" data-col-sortable="1" data-col-filterable="1">Prova</th>
+          </tr></thead>
+          <tbody>
+          {% for r in righe %}
+            <tr>
+              <td><span class="fmd-person"><input type="checkbox" name="qualifiche" form="verifica-blocco" value="{{ r.q.pk }}" data-prova="{{ r.prova.tipo }}" aria-label="Seleziona {{ r.q.tipo.nome }} di {{ r.nome }}"><a class="fmd-cell-main" href="{% url 'anagrafica:dipendente_detail' r.legacy_id %}#scheda-ruolo">{{ r.nome }}</a></span></td>
+              <td>{% if r.reparto %}<span class="fmd-badge fmd-b-cyan">{{ r.reparto }}</span>{% else %}<span class="fmd-muted">—</span>{% endif %}</td>
+              <td>{{ r.q.tipo.nome }}{% if r.q.numero %} <span class="fmd-code">{{ r.q.numero }}</span>{% endif %}</td>
+              <td class="fmd-nowrap" data-sort-value="{{ r.q.data_conseguimento|date:'Y-m-d' }}">{{ r.q.data_conseguimento|date:"d/m/Y"|default:"—" }}</td>
+              <td class="fmd-nowrap" data-sort-value="{{ r.q.data_scadenza|date:'Y-m-d' }}">{{ r.q.data_scadenza|date:"d/m/Y"|default:"Senza scadenza" }}</td>
+              <td>{% if r.prova.tipo == "documento" %}<a class="fmd-act" href="{{ r.prova.url }}" target="_blank" rel="noopener">{{ r.prova.etichetta }} ↗</a>
+                {% elif r.prova.url %}<a class="fmd-badge fmd-b-amber" href="{{ r.prova.url }}" title="Apri il libretto formativo: il corso c'è, il file no">{{ r.prova.etichetta }}</a>
+                {% else %}<span class="fmd-badge fmd-b-orange">{{ r.prova.etichetta }}</span>{% endif %}</td>
+            </tr>
+          {% empty %}
+            <tr data-empty-row="1"><td colspan="6"><div class="fmd-empty"><span class="fmd-et">Nessuna qualifica da verificare{% if filtri.prova or filtri.tipo or filtri.reparto %} con questi filtri{% endif %}</span></div></td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+</div>
+{% if righe %}
+<script nonce="{{ csp_nonce }}">
+(function () {
+  const f = document.getElementById("verifica-blocco"), tutti = f.querySelector("[data-tutti]"), altrove = f.querySelector("[data-altrove]");
+  const caselle = () => [...document.querySelectorAll("#elenco input[name=qualifiche]")];
+  const visibile = c => c.closest("tr").offsetParent !== null;
+  function aggiorna() {
+    const scelte = caselle().filter(c => c.checked), n = scelte.length, vis = caselle().filter(visibile);
+    const senza = scelte.filter(c => c.dataset.prova !== "documento").length, conta = f.querySelector("[data-conta]");
+    conta.textContent = n + (n === 1 ? " selezionata" : " selezionate");
+    conta.hidden = f.querySelector("button").hidden = !n;
+    altrove.hidden = !senza;
+    altrove.querySelector("input").required = senza > 0;
+    altrove.querySelector("span").textContent = senza + (senza === 1 ? " senza documento: l'ho controllata altrove" : " senza documento: le ho controllate altrove");
+    if (!senza) altrove.querySelector("input").checked = false;
+    f.classList.toggle("fmd-attiva", n > 0);
+    tutti.checked = vis.length > 0 && vis.every(c => c.checked);
+  }
+  tutti.addEventListener("change", () => { caselle().filter(visibile).forEach(c => { c.checked = tutti.checked; }); aggiorna(); });
+  document.getElementById("elenco").addEventListener("change", e => { if (e.target.name === "qualifiche") aggiorna(); });
+  window.addEventListener("pageshow", aggiorna);
+})();
+</script>
+{% endif %}
+{% endblock %}

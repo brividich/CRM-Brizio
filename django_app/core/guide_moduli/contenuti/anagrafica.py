@@ -1413,6 +1413,37 @@ GUIDA = {
             ],
         },
         {
+            "id": "qualifiche-verifica",
+            "titolo": "Verificare più qualifiche insieme",
+            "blocchi": [
+                ("p", "Qualifiche → «Qualifiche da verificare» (HR e amministratori): tutte le qualifiche correnti non ancora "
+                      "verificate, con la prova accanto. Ci porta anche la tessera «Da verificare (HR)» del cruscotto."),
+                ("ul", [
+                    "«Con documento»: si apre il documento della qualifica o l'attestato archiviato del corso che l'ha rilasciata.",
+                    "«Solo corso registrato»: il completamento c'è, il file no; il collegamento apre il libretto formativo.",
+                    "«Senza prova»: né corso né file.",
+                    "Spunta le righe e premi «Segna verificate». Se tra le scelte qualcuna non ha un documento, conferma "
+                    "di averla controllata altrove: resta scritto nel registro attività.",
+                    "Per tornare indietro: scheda della persona, «Rimuovi verifica HR».",
+                ]),
+            ],
+        },
+        {
+            "id": "corsi-senza-accesso",
+            "titolo": "Corsi per chi non entra nel portale",
+            "blocchi": [
+                ("p", "Formazione → Corsi → «Corsi per chi non entra» (serve il permesso di modifica della formazione): chi non è "
+                      "mai entrato nel portale e i corsi online che deve ancora fare."),
+                ("passi", [
+                    "«Attiva il link» per i corsi con «Da attivare» o «Scaduto».",
+                    "«Fogli con QR»: un foglio A4 per reparto, senza nomi, da appendere.",
+                    "«Fogli con elenco per il capo»: in più le persone da avvisare, da consegnare al capo.",
+                ]),
+                ("p", "«Assegnazioni ferme»: corsi assegnati con l'online spento. Nessuno può farli e non partono promemoria; "
+                      "l'online si riaccende dalla scheda del corso."),
+            ],
+        },
+        {
             "id": "corso-link-aperto",
             "titolo": "Corso online per chi non ha un utente (link aperto)",
             "blocchi": [
