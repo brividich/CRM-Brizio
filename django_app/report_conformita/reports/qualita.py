@@ -32,9 +32,11 @@ from ._common import d, days_between, links, pct, scadenza_stato, short
 _NORMA_FILTRO = Filtro(
     "norma",
     "Norma",
-    (("", "Tutte"), ("9100", "EN 9100"), ("45001", "ISO 45001"), ("27001", "ISO 27001")),
+    (("", "Tutte"), ("9100", "EN 9100"), ("45001", "ISO 45001"), ("27001", "ISO 27001"),
+     ("PdR 125", "UNI/PdR 125")),
 )
-_NORMA_FIELD = {"9100": "norma_en9100", "45001": "norma_iso45001", "27001": "norma_iso27001"}
+_NORMA_FIELD = {"9100": "norma_en9100", "45001": "norma_iso45001", "27001": "norma_iso27001",
+                "PdR 125": "norma_pdr125"}
 
 
 def _registro_nc_ofi(params: ReportParams) -> ReportResult:
@@ -66,9 +68,10 @@ def _registro_nc_ofi(params: ReportParams) -> ReportResult:
     # Il Registro OFI filtra aperte / NC / scadute con le stesse condizioni (q_aperte,
     # is_scaduto) e, con ``norma=``, sulla stessa spunta della voce usata qui sopra.
     from django.urls import reverse
+    from django.utils.http import urlencode
 
     registro = reverse("registro_ofi:lista")
-    q_norma = f"&norma={norma}" if norma in _NORMA_FIELD else ""
+    q_norma = f"&{urlencode({'norma': norma})}" if norma in _NORMA_FIELD else ""
     result.kpis = [
         Kpi("Aperte", n_aperte, url=f"{registro}?aperte=1{q_norma}"),
         Kpi("di cui non conformità", n_nc_aperte, TONE_WARN if n_nc_aperte else "",
@@ -96,6 +99,8 @@ def _registro_nc_ofi(params: ReportParams) -> ReportResult:
             norme.append("ISO 45001")
         if r.norma_iso27001:
             norme.append("ISO 27001")
+        if r.norma_pdr125:
+            norme.append("UNI/PdR 125")
         chiusa = r.fase == RegistroOFI.FASE_CHIUSO
         giorni = days_between(r.data_apertura, r.data_chiusura if chiusa else params.today)
         tone = ""

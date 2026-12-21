@@ -9,16 +9,13 @@
   <div class="page-header">
     <div class="page-header-main">
       <div class="page-h">Report conformità</div>
-      <div class="page-sub">Evidenze per gli audit ISO 9001, EN 9100, ISO 45001 e ISO 27001: consultabili a video, scaricabili in PDF ed Excel.</div>
+      <div class="page-sub">Evidenze per gli audit, a video, in PDF ed Excel.</div>
     </div>
-  </div>
-
-  <div class="rc-card rc-hero">
-    <div class="rc-hero-text">
-      <strong>Riesame della direzione.</strong> Un unico PDF con gli indicatori di tutti i report a cui hai accesso,
-      sul periodo scelto: il pacchetto di ingresso al riesame (§9.3 di tutte e quattro le norme).
+    <div class="page-header-actions">
+      <a class="btn btn-secondary" href="{% url 'guida_modulo' 'report_conformita' %}">? Guida</a>
+      <a class="btn btn-secondary" href="{% url 'report_conformita:copertura' %}{% if norma %}?norma={{ norma|urlencode }}{% endif %}">Copertura per norma</a>
+      <a class="btn" href="{% url 'report_conformita:riesame' %}">Riesame della direzione</a>
     </div>
-    <a class="btn" href="{% url 'report_conformita:riesame' %}">Apri il riesame</a>
   </div>
 
   <div class="rc-chips" aria-label="Filtra per norma">
@@ -28,27 +25,45 @@
     {% endfor %}
   </div>
 
-  {% for gruppo in gruppi %}
-    <section class="rc-group">
+  <div id="rc-stati" class="rc-stati"{% if mancanti %} hx-get="?{% if norma %}norma={{ norma|urlencode }}{% endif %}" hx-trigger="load" hx-select="#rc-stati" hx-target="#rc-stati" hx-swap="outerHTML"{% endif %}>
+    <section class="rc-card rc-attenzione{% if critici %} has-critici{% endif %}">
       <div class="rc-group-head">
-        <h2 class="rc-section-title">{{ gruppo.label }}</h2>
-        <span class="rc-note-inline">{{ gruppo.reports|length }} report</span>
+        <h2 class="rc-section-title">Richiedono attenzione</h2>
+        <span class="rc-note-inline">{% if mancanti %}{{ mancanti }} report in calcolo…{% else %}Stato aggiornato al massimo ogni 30 minuti · <a href="?aggiorna=1{% if norma %}&amp;norma={{ norma|urlencode }}{% endif %}">Ricalcola ora</a>{% endif %}</span>
       </div>
-      <div class="rc-grid">
-        {% for r in gruppo.reports %}
-          <a class="rc-card rc-tile" href="{% url 'report_conformita:report' r.slug %}">
-            <div class="rc-tile-title">{{ r.title }}</div>
-            <div class="rc-tile-desc">{{ r.description }}</div>
-            <div class="rc-tile-foot">
-              {% for cl in r.clausole %}<span class="rc-clause">{{ cl }}</span>{% endfor %}
-            </div>
-          </a>
-        {% endfor %}
-      </div>
+      {% for v in critici %}
+        <a class="rc-attenzione-riga" href="{% url 'report_conformita:report' v.report.slug %}">
+          <strong>{{ v.report.title }}</strong>
+          <span>{{ v.stato.kpi }}: <b>{{ v.stato.valore }}</b>{% if v.stato.altri %} · altri {{ v.stato.altri }} indicatori critici{% endif %}</span>
+        </a>
+      {% empty %}
+        <div class="rc-note-inline">{% if mancanti %}Nessuno finora.{% else %}Nessun report con indicatori critici.{% endif %}</div>
+      {% endfor %}
     </section>
-  {% empty %}
-    <div class="rc-card rc-empty">Nessun report per la norma selezionata.</div>
-  {% endfor %}
+
+    {% for gruppo in gruppi %}
+      <section class="rc-group">
+        <div class="rc-group-head">
+          <h2 class="rc-section-title">{{ gruppo.label }}</h2>
+          <span class="rc-note-inline">{{ gruppo.reports|length }} report</span>
+        </div>
+        <div class="rc-grid">
+          {% for v in gruppo.reports %}
+            <a class="rc-card rc-tile" href="{% url 'report_conformita:report' v.report.slug %}">
+              <div class="rc-tile-head"><div class="rc-tile-title">{{ v.report.title }}</div>{% if v.stato %}{% include "report_conformita/components/_stato.html" with tono=v.stato.tono %}{% else %}<span class="rc-stato">In calcolo…</span>{% endif %}</div>
+              {% if v.stato.kpi %}<div class="rc-tile-kpi"><b>{{ v.stato.valore }}</b> {{ v.stato.kpi }}</div>{% endif %}
+              <div class="rc-tile-desc">{{ v.report.description }}</div>
+              <div class="rc-tile-foot">
+                {% for cl in v.report.clausole %}<span class="rc-clause">{{ cl }}</span>{% endfor %}
+              </div>
+            </a>
+          {% endfor %}
+        </div>
+      </section>
+    {% empty %}
+      <div class="rc-card rc-empty">Nessun report per la norma selezionata.</div>
+    {% endfor %}
+  </div>
 
   {% if aree_negate %}
     <p class="rc-note-inline">Aree non incluse nel tuo profilo: {{ aree_negate|join:", " }}. L'accesso si assegna in Admin › ACL.</p>
