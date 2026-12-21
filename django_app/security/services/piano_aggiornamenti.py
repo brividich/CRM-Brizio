@@ -24,6 +24,7 @@ from security.models import DefenderVulnerabilita, SecurityAlert, SecurityCveRec
 CHIAVE_CACHE = "soc.piano_aggiornamenti"
 DURATA_CACHE = 300  # secondi: dopo una Riverifica dalla pagina si ricalcola subito («aggiorna=1»)
 TIPI_ALERT = ("vulnerability_finding", "cve_impact_confirmed", "cve_sla_scaduta")
+TIPO_PROGRAMMA = "cve_programma"  # un alert per programma (services.cve_programmi): va sulla riga con la sua chiave
 _CVE = re.compile(r"CVE-\d{4}-\d{4,7}", re.I)
 _WINDOWS = re.compile(r"\bwindows[\s_]+(server[\s_]+\d{4}(?:[\s_]+r2)?|1[01]|8\.1|7)\b", re.I)
 _PAROLE_VUOTE = {"based", "chromium", "x64", "x86", "64", "bit", "bits", "version", "the", "for"}
@@ -73,16 +74,17 @@ def _riga(gruppi: dict, chiave: str, nome: str) -> dict:
     if g is None:
         g = gruppi[chiave] = {
             "chiave": chiave, "nome": nome, "sistema": nome.startswith("Windows "), "pc": {}, "cve": set(), "kev": set(),
-            "oltre": set(), "correzioni": set(), "kb": set(), "alert": set(), "fonti": set(), "nomi": Counter(),
+            "oltre": set(), "gravi": set(), "critiche": set(), "cvss": 0, "correzioni": set(), "kb": set(), "alert": set(), "fonti": set(), "nomi": Counter(),
         }
     return g
 
 
-def _aggiungi_pc(g: dict, host: str, nome_pc: str, versione: str, oltre: bool = False) -> None:
-    pc = g["pc"].setdefault(chiave_pc(host or nome_pc), {"nome": nome_pc or host, "versioni": set(), "oltre": False})
+def _aggiungi_pc(g: dict, host: str, nome_pc: str, versione: str, oltre: bool = False, grave: bool = False) -> None:
+    pc = g["pc"].setdefault(chiave_pc(host or nome_pc), {"nome": nome_pc or host, "versioni": set(), "oltre": False, "grave": False})
     if versione:
         pc["versioni"].add(versione)
     pc["oltre"] = pc["oltre"] or oltre
+    pc["grave"] = pc["grave"] or grave
 
 
 def _cpe_per_programma() -> dict:
@@ -126,9 +128,28 @@ def _cve_degli_alert() -> dict:
     return per_cve
 
 
-def calcola(oggi=None) -> dict:
-    """Righe del piano (dal gesto che chiude più alert) e totali."""
+def _alert_dei_programmi() -> dict:
+    """{chiave della riga: (id, CVE seguite)} degli alert aperti per programma."""
+    from security.services.alert_lifecycle import ACTIVE_ALERT_STATUSES
+
+    out = {}
+    for pk, p in SecurityAlert.objects.filter(status__in=ACTIVE_ALERT_STATUSES, event__event_type=TIPO_PROGRAMMA).values_list(
+            "pk", "event__payload"):
+        out[((p or {}).get("blocco") or {}).get("chiave")] = (pk, (p or {}).get("cve_elenco") or [])
+    return out
+
+
+def cve_dei_programmi() -> set:
+    return {c for _pk, cve in _alert_dei_programmi().values() for c in cve}
+
+
+def calcola(oggi=None, cve_in_piu=None, voci=None) -> dict:
+    """Righe del piano (dal gesto che chiude più alert) e totali.
+
+    ``cve_in_piu``: CVE senza un alert proprio da cercare in Defender (se manca: quelle degli alert per programma).
+    ``cve_gravi``: critiche, sfruttate o oltre il termine, cioè quelle per cui nasce l'alert del programma."""
     from security.services import cve_sla
+    from security.services.cve_impact import alert_worthy
     from security.services import software_catalog as sc
 
     famiglie = sc.families()
@@ -136,7 +157,10 @@ def calcola(oggi=None) -> dict:
     alert_per_cve = _cve_degli_alert()
     gruppi: dict[str, dict] = {}
     cve_con_programma = set()
-    voci = [v for v in cve_sla.esposizioni_aperte(oggi) if not v["accettata"]]
+    dei_programmi = _alert_dei_programmi()
+    if cve_in_piu is None:
+        cve_in_piu = {c for _pk, cve in dei_programmi.values() for c in cve}
+    voci = [v for v in (cve_sla.esposizioni_aperte(oggi) if voci is None else voci) if not v["accettata"]]
     installazioni = SoftwareInstallation.objects.in_bulk({v["impatto"].installation_id for v in voci} - {None})
     for v in voci:
         inst = installazioni.get(v["impatto"].installation_id)
@@ -148,8 +172,15 @@ def calcola(oggi=None) -> dict:
         g = _riga(gruppi, ("os:" + win) if win else sc.inventory_key(*canon), win or nome)
         g["nomi"][nome] += 1
         g["fonti"].add("Inventario")
-        _aggiungi_pc(g, v["host"], inst.host_display or v["host"], inst.version_raw, v["giorni_ritardo"] > 0)
         record = v["record"]
+        critica = alert_worthy(record)
+        grave = critica or v["giorni_ritardo"] > 0
+        _aggiungi_pc(g, v["host"], inst.host_display or v["host"], inst.version_raw, v["giorni_ritardo"] > 0, grave)
+        if grave:
+            g["gravi"].add(record.cve_id)
+            g["cvss"] = max(g["cvss"], record.cvss or 0)
+        if critica:
+            g["critiche"].add(record.cve_id)
         g["cve"].add(record.cve_id)
         if record.kev:
             g["kev"].add(record.cve_id)
@@ -160,14 +191,17 @@ def calcola(oggi=None) -> dict:
         cve_con_programma.add(record.cve_id)
 
     # CVE degli alert che l'inventario non lega a nessun programma: il programma lo dice Defender.
-    solo_defender = set(alert_per_cve) - cve_con_programma
-    if solo_defender:
-        kev = set(SecurityCveRecord.objects.filter(cve_id__in=solo_defender, kev=True).values_list("cve_id", flat=True))
-        for r in DefenderVulnerabilita.objects.filter(cve_id__in=solo_defender).order_by("prodotto", "host"):
+    solo_defender = sorted((set(alert_per_cve) | set(cve_in_piu)) - cve_con_programma)
+    for inizio in range(0, len(solo_defender), 1000):  # SQL Server: al massimo 2100 parametri
+        lotto = solo_defender[inizio:inizio + 1000]
+        kev = set(SecurityCveRecord.objects.filter(cve_id__in=lotto, kev=True).values_list("cve_id", flat=True))
+        for r in DefenderVulnerabilita.objects.filter(cve_id__in=lotto).order_by("prodotto", "host"):
             nome = _nome_defender(r.prodotto, r.produttore)
             g = _gruppo_per_nome(gruppi, nome) or _riga(gruppi, "def:" + nome.lower(), nome)
             g["fonti"].add("Defender")
-            _aggiungi_pc(g, r.host, r.host_display or r.host, r.versione)
+            _aggiungi_pc(g, r.host, r.host_display or r.host, r.versione, grave=True)
+            g["gravi"].add(r.cve_id)
+            g["critiche"].add(r.cve_id)
             g["cve"].add(r.cve_id)
             if r.cve_id in kev:
                 g["kev"].add(r.cve_id)
@@ -176,9 +210,12 @@ def calcola(oggi=None) -> dict:
             g["alert"] |= alert_per_cve.get(r.cve_id, set())
             cve_con_programma.add(r.cve_id)
 
+    for chiave, (pk, _cve) in dei_programmi.items():
+        if chiave in gruppi:
+            gruppi[chiave]["alert"].add(pk)
     righe = [_finale(g) for g in gruppi.values()]
     righe.sort(key=lambda r: (-r["n_alert"], -r["n_kev"], -r["n_oltre"], -r["n_pc"], r["nome"].lower()))
-    alert_totali = set().union(*alert_per_cve.values()) if alert_per_cve else set()
+    alert_totali = {pk for pk, _cve in dei_programmi.values()}.union(*alert_per_cve.values())
     senza = sorted(set().union(*(ids for c, ids in alert_per_cve.items() if c not in cve_con_programma)) if alert_per_cve else set())
     coperti, cumulata = set(), []
     for r in righe:
@@ -213,11 +250,12 @@ def _finale(g: dict) -> dict:
         cosa = f"Aggiorna alla versione {correzioni[-1]} o successiva"
     else:
         cosa = "Aggiorna all'ultima versione (o disinstalla se non serve)"
-    pc = sorted(({"nome": p["nome"], "versioni": sorted(p["versioni"], key=_versione), "oltre": p["oltre"]}
+    pc = sorted(({"nome": p["nome"], "versioni": sorted(p["versioni"], key=_versione), "oltre": p["oltre"], "grave": p["grave"]}
                  for p in g["pc"].values()), key=lambda p: (not p["oltre"], p["nome"].lower()))
     return {
         "chiave": g["chiave"], "nome": nome, "sistema": g["sistema"], "cosa": cosa, "pc": pc, "pc_chiavi": set(g["pc"]),
         "n_pc": len(pc), "cve": sorted(g["cve"]), "n_cve": len(g["cve"]), "n_kev": len(g["kev"]), "n_oltre": len(g["oltre"]),
+        "kev": g["kev"], "oltre": g["oltre"], "cve_gravi": g["gravi"], "n_critiche": len(g["critiche"]), "cvss": g["cvss"],
         "alert_ids": g["alert"], "n_alert": len(g["alert"]), "fonti": sorted(g["fonti"]),
         "versioni": sorted({v for p in pc for v in p["versioni"]}, key=_versione),
     }

@@ -61,10 +61,10 @@ Altre due regole, spente di default, chiudono gli alert VPN tornati nei limiti e
 Il **ticket** è il caso su cui si lavora: raccoglie uno o più alert e porta responsabile, stato, attività spuntabili, note di lavoro e una timeline unica (azioni sul ticket, sugli alert collegati e note).
 
 - **Automatici**: CVE critiche (aggregate per prodotto) e backup falliti aprono o alimentano un ticket da soli.
-- **A mano**: dalla scheda di un alert («Apri ticket») o dalla coda alert, selezionando più alert e scegliendo «Apri un ticket con i selezionati» o «Aggiungi a un ticket aperto». Gli alert nuovi inseriti in un ticket passano a «Preso in carico».
+- **A mano**: dalla scheda di un alert («Apri ticket») o da Segnalazioni, selezionando più alert e scegliendo «Apri un ticket con i selezionati» o «Aggiungi a un ticket aperto». Gli alert nuovi inseriti in un ticket passano a «Preso in carico».
 - **Stati**: Aperto → In lavorazione (automatico quando si assegna un responsabile o si aggiunge un'attività) → Risolto / Chiuso / Falso positivo. Per chiudere serve l'esito; si può chiudere insieme anche gli alert ancora aperti.
 - **Chiusura automatica**: quando tutti gli alert del ticket sono rientrati, il ticket si chiude da solo come Risolto. Se ha ancora attività da fare resta aperto e la timeline lo segnala.
 
 ## Azioni massive
 
-Nella coda alert si selezionano più alert (casella in testa alla riga, o «seleziona tutti») e si applica: presa in carico, chiusura, falso positivo, apertura di un ticket o aggiunta a un ticket aperto. Gli alert in uno stato non compatibile (per esempio già chiusi) vengono saltati e il conteggio lo dice.
+In Segnalazioni si selezionano più alert (casella in testa alla riga, o «seleziona tutti») e si applica: presa in carico, chiusura, falso positivo, apertura di un ticket o aggiunta a un ticket aperto. Gli alert in uno stato non compatibile (per esempio già chiusi) vengono saltati e il conteggio lo dice.

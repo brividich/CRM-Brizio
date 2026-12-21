@@ -95,7 +95,7 @@ Come si comportano:
 - La riga di **Carica report** guarda i file non letti negli **ultimi 7 giorni**.
 - Le fonti del Registro accessi e la lettura di file, stampe e USB compaiono solo a chi ha l'azione «Consultare il registro accessi»; per gli altri la riga in alto lo scrive.
 
-Il dettaglio di ogni giro e la mappa dei 14 giorni restano in **Battito del SOC**, i giri si fanno ripartire da **Letture automatiche**, i report a mano da **Carica report**: sono le altre pagine della terza riga.
+Il dettaglio di ogni giro e la mappa dei 14 giorni sono nella scheda **Battito del SOC** della stessa pagina (la vede chi ha il permesso delle Impostazioni); i giri si fanno ripartire da **Letture automatiche**, i report a mano si caricano da **Carica report**: sono le altre pagine della terza riga.
 
 ## Letture automatiche
 
@@ -141,7 +141,7 @@ In fondo alla pagina **Ultimi giri, tutte le letture** elenca gli ultimi 30 giri
 
 ## Battito del SOC
 
-Pagina **Impostazioni › Salute dei dati › Battito del SOC**: in una schermata, se tutto quello che il SOC fa da solo sta girando. Serve quando «sembra che non funzioni niente».
+Scheda **Battito del SOC** di **Impostazioni › Salute dei dati**: in una schermata, se tutto quello che il SOC fa da solo sta girando. Serve quando «sembra che non funzioni niente».
 
 - **In alto**: quanti componenti sono da sistemare, da guardare, regolari e spenti, e lo stato della **coda dei lavori** (il qcluster). Se la coda è ferma, nel SOC non gira più niente: nessun lavoro completato da oltre 30 minuti o più di 3 schedule oltre l'orario previsto → «il qcluster sembra fermo, va riavviato».
 - **Da sistemare**: l'elenco dei problemi con la spiegazione; il nome porta alla riga della mappa.

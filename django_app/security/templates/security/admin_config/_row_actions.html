@@ -1,9 +1,10 @@
+{# «form_action» e «qs_filtri»: solo dove il modulo si salva a un altro indirizzo (Soppressioni e silenzi). #}
 <div class="cfg-row-actions">
-  <a class="sec-button" href="{{ page_url }}?edit={{ object.pk }}#cfg-form">Modifica</a>
+  <a class="sec-button" href="{{ page_url }}?{% if qs_filtri %}{{ qs_filtri }}&amp;{% endif %}edit={{ object.pk }}#cfg-form">Modifica</a>
   {% if toggle_field %}
-    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="toggle"><input type="hidden" name="object_id" value="{{ object.pk }}"><button class="sec-button" type="submit">{% if is_on %}Disattiva{% else %}Attiva{% endif %}</button></form>
+    <form method="post"{% if form_action %} action="{{ form_action }}"{% endif %}>{% csrf_token %}<input type="hidden" name="action" value="toggle"><input type="hidden" name="object_id" value="{{ object.pk }}"><button class="sec-button" type="submit">{% if is_on %}Disattiva{% else %}Attiva{% endif %}</button></form>
   {% endif %}
   {% if deletable %}
-    <form method="post" data-hub-confirm="Eliminare «{{ object }}»? L'operazione resta nel registro audit ma non si annulla.">{% csrf_token %}<input type="hidden" name="action" value="delete"><input type="hidden" name="object_id" value="{{ object.pk }}"><button class="sec-button cfg-danger" type="submit">Elimina</button></form>
+    <form method="post"{% if form_action %} action="{{ form_action }}"{% endif %} data-hub-confirm="Eliminare «{{ object }}»? L'operazione resta nel registro audit ma non si annulla.">{% csrf_token %}<input type="hidden" name="action" value="delete"><input type="hidden" name="object_id" value="{{ object.pk }}"><button class="sec-button cfg-danger" type="submit">Elimina</button></form>
   {% endif %}
 </div>

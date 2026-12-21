@@ -45,7 +45,7 @@ STATI_TERMINE = {
     "accettata": "Con rischio accettato",
 }
 GIORNI_IN_SCADENZA = 7
-ESITI = {"": "Impatta o da verificare", "impatta": "Impatta", "da_verificare": "Solo da verificare"}
+ESITI = {"": "Impatta o da verificare", "impatta": "Impatta", "gravi": "Impatta: sfruttate o CVSS 9+", "da_verificare": "Solo da verificare"}
 MAX_RIGHE = 500
 MAX_RIGHE_CORREZIONI = 2000
 
@@ -129,6 +129,8 @@ def elenco_cve(q="", classe="", solo_kev=False, termine="", esito="", oggi=None,
         records = records.filter(kev=True)
     if esito == "impatta":
         records = records.filter(impacted__gt=0)
+    elif esito == "gravi":
+        records = records.filter(impacted__gt=0).filter(Q(kev=True) | Q(cvss__gte=9))
     elif esito == "da_verificare":
         records = records.filter(impacted=0)
     records = list(records)

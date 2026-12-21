@@ -1,7 +1,7 @@
 <section class="sec-panel{% if editing %} cfg-editing{% endif %}" id="cfg-form">
   <div class="sec-section-head">
     <h2>{% if editing %}Modifica «{{ editing }}»{% else %}{{ new_title }}{% endif %}</h2>
-    {% if editing %}<a href="{{ page_url }}">Annulla</a>{% endif %}
+    {% if guida_campi %}<a class="sec-small" href="{% url 'security:doc_detail' '08-configuration-guide' %}#soppressioni">? Guida ai campi</a>{% endif %}{% if editing %}<a href="{{ page_url }}{% if qs_filtri %}?{{ qs_filtri }}{% endif %}">Annulla</a>{% endif %}
   </div>
   {% if form.errors %}
     <div class="sec-message sec-error" role="alert">
@@ -12,11 +12,11 @@
       </ul>
     </div>
   {% endif %}
-  <form method="post" class="sec-grid sec-form">
+  <form method="post"{% if form_action %} action="{{ form_action }}"{% endif %} class="sec-grid sec-form">
     {% csrf_token %}
     <input type="hidden" name="action" value="save">
     {% if editing %}<input type="hidden" name="object_id" value="{{ editing.pk }}">{% endif %}
     {{ form.as_p }}
-    <div class="sec-actions"><button class="sec-button-primary" type="submit">{% if editing %}Salva modifiche{% else %}{{ save_label }}{% endif %}</button>{% if editing %}<a class="sec-button" href="{{ page_url }}">Annulla</a>{% endif %}</div>
+    <div class="sec-actions"><button class="sec-button-primary" type="submit">{% if editing %}Salva modifiche{% else %}{{ save_label }}{% endif %}</button>{% if editing or form_action %}<a class="sec-button" href="{{ page_url }}{% if qs_filtri %}?{{ qs_filtri }}{% endif %}">Annulla</a>{% endif %}</div>
   </form>
 </section>

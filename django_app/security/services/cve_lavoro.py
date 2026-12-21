@@ -42,6 +42,7 @@ def _titolo_attivita(impatto):
 
 def apri_lavoro(record, user):
     """Il caso della CVE, con un'attività per PC colpito. Se c'è già un lavoro aperto ritorna quello."""
+    from security.services import cve_programmi
     from security.services.cve_chiusura import alert_attivo
     from security.services.cve_impact import impact_source
     from security.services.cve_pannello import correzione
@@ -53,7 +54,7 @@ def apri_lavoro(record, user):
     if not esposti:
         raise ValueError("Nessun PC è colpito da questa CVE.")
     source = impact_source()
-    alert = alert_attivo(record)
+    alert = alert_attivo(record) or cve_programmi.alert_per_cve(record.cve_id)
     cosa = correzione(record)
     descrizione = "\n".join(riga for riga in (
         record.description[:1500] if record.description else "",

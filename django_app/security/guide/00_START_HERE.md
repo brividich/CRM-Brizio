@@ -25,8 +25,7 @@ Il Security Center è un **portale di intelligence sui report ricorrenti**. Pren
 ## Dove guardare ogni giorno
 
 - **Dashboard** (`/soc/`): alert aperti, critici, ticket aperti.
-- **Alert** (`/soc/alerts/`): coda di lavoro, presa in carico e chiusura.
-- **Ticket** (`/soc/tickets/`): remediation delle vulnerabilità.
+- **Segnalazioni** (`/soc/segnalazioni/`): alert, ticket e incidenti in un elenco solo, presa in carico e chiusura.
 - **Pipeline** (`/soc/pipeline/`): rilancio manuale di parser, regole e KPI.
 
 ## Prossimi passi

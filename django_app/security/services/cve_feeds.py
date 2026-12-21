@@ -499,12 +499,18 @@ def _crea_mancanti(cve_ids):
     return len(mancanti)
 
 
-def queue_recompute():
-    """Ricalcolo degli impatti in un task django-q separato (ha il suo timeout)."""
+def queue_recompute(continua=False):
+    """Ricalcolo degli impatti in un task django-q separato (ha il suo timeout).
+
+    ``continua``: è la tappa successiva dello stesso giro, non una richiesta nuova.
+    """
     from django.core.cache import cache
 
-    from security.services.cve_impact import LOCK_TTL, QUEUED_KEY
+    from security.services.cve_impact import GIRO_KEY, GIRO_TTL, LOCK_TTL, QUEUED_KEY, RERUN_KEY
 
+    if not continua and cache.get(GIRO_KEY):
+        # Giro a metà: finisce, poi se ne fa un altro con i dati arrivati ora.
+        cache.set(RERUN_KEY, 1, GIRO_TTL)
     # Un ricalcolo già in coda e non ancora partito copre anche questa richiesta.
     if not cache.add(QUEUED_KEY, 1, LOCK_TTL):
         return "già accodato"

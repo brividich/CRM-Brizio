@@ -1,0 +1,21 @@
+{# Alert dell'incrocio delle fonti (incrocio.riepilogo): segnali in ordine di tempo e debolezze del PC. #}
+<h3 class="sec-subhead">I segnali messi insieme</h3>
+<table class="sa-tab" data-fm-table-skip="1">
+  <thead><tr><th scope="col">Quando</th><th scope="col">Cosa</th><th scope="col">Chi lo dice</th></tr></thead>
+  <tbody>
+    {% for s in r.segnali %}
+    <tr>
+      <td>{{ s.quando|date:"d/m H:i" }}</td>
+      <td>{% if s.alert_id %}<a href="{% url 'security:alert_detail' s.alert_id %}">{{ s.testo }}</a>{% else %}{{ s.testo }}{% endif %}<br><small class="sec-muted">{{ s.famiglia }}{% if s.rimediato %}, già rimediato{% endif %}</small></td>
+      <td>{{ s.fonte }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% if r.protezione or r.kev %}
+<h3 class="sec-subhead">Perché su questo PC pesa di più</h3>
+<ul>
+  {% if r.protezione %}<li>{{ r.protezione }}</li>{% endif %}
+  {% if r.kev %}<li>{{ r.kev }} CVE già sfruttate negli attacchi sui suoi programmi. <a href="{% url 'security:pc_detail' %}?nome={{ r.soggetto|upper|urlencode }}">Scheda del PC</a></li>{% endif %}
+</ul>
+{% endif %}

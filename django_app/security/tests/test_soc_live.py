@@ -44,7 +44,7 @@ class _Base(TestCase):
 class LiveStripTests(_Base):
     def test_strip_on_every_page_and_endpoint(self):
         self.alert(Severity.CRITICAL)
-        page = self.client.get(reverse("security:tickets_list"))
+        page = self.client.get(reverse("security:tickets_list"), follow=True)
         self.assertContains(page, 'data-live-url="/soc/stato/"')
         self.assertContains(page, "segnalazioni urgenti")
         strip = self.client.get(reverse("security:live_strip"))
@@ -75,9 +75,9 @@ class PreviewTests(_Base):
 
     def test_lists_mark_rows_for_preview(self):
         alert = self.alert()
-        self.assertContains(self.client.get(reverse("security:alerts_list")), f'data-preview="/soc/anteprima/alert/{alert.pk}/"')
+        self.assertContains(self.client.get(reverse("security:alerts_list"), follow=True), f'data-preview="/soc/anteprima/alert/{alert.pk}/"')
         case = self.ticket()
-        self.assertContains(self.client.get(reverse("security:tickets_list")), f'data-preview="/soc/anteprima/ticket/{case.pk}/"')
+        self.assertContains(self.client.get(reverse("security:tickets_list"), follow=True), f'data-preview="/soc/anteprima/ticket/{case.pk}/"')
 
 
 class MultiFilterTests(_Base):
@@ -85,12 +85,12 @@ class MultiFilterTests(_Base):
         self.alert(Severity.CRITICAL, "Critico uno")
         self.alert(Severity.HIGH, "Alto uno")
         self.alert(Severity.LOW, "Basso uno")
-        page = self.client.get(reverse("security:alerts_list") + "?severity=critical&severity=high")
+        page = self.client.get(reverse("security:alerts_list") + "?severity=critical&severity=high", follow=True)
         self.assertContains(page, "Critico uno")
         self.assertContains(page, "Alto uno")
         self.assertNotContains(page, "Basso uno")
         # Il chip «critico» attivo, cliccato, lascia solo «alto».
-        self.assertContains(page, 'href="?severity=high"')
+        self.assertContains(page, 'href="?tipo=alert&amp;gravita=high"')
 
 
 class BulkTests(_Base):

@@ -437,11 +437,15 @@ def software_for_hub_asset(asset, *, with_cve=False, license_states=None):
             "license": (license_states or {}).get(key, ""),
         })
     rows.sort(key=lambda r: (not r["present"], -len(r["cve_impacts"]), r["name"].lower()))
+    from security.services import wg_inventario
+
+    fermi = wg_inventario.fermi()
     return {
         "rows": rows,
         "present": sum(1 for r in rows if r["present"]),
         "removed": sum(1 for r in rows if not r["present"]),
         "inventory_date": max(i.last_inventory_date for i in installs),
+        "fermo_dal": next((fermi[i.host] for i in installs if i.still_detected and i.host in fermi and wg_inventario.solo_watchguard(i)), None),
     }
 
 

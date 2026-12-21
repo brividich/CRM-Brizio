@@ -58,18 +58,18 @@ class ReportKpiLinkTests(_Base):
         self.job("failed", 2)
         self.job("completed", 3, started_only=True)  # senza completed_at: conta per data di avvio
         self.job("completed", 90)
-        r = self.client.get(reverse("security:report"), {"period": "last_30"})
+        r = self.client.get(reverse("security:report"), {"period": "last_30"}, follow=True)
         rep = r.context["report"]
         dal, al = rep["start"].isoformat(), rep["end"].isoformat()
         html = r.content.decode()
 
-        alerts = reverse("security:alerts_list")
-        self.assertIn(f'href="{alerts}?status=all&amp;dal={dal}&amp;al={al}"', html)
-        creati = self.client.get(alerts, {"status": "all", "dal": dal, "al": al})
-        self.assertEqual(creati.context["total"], rep["alerts"]["created"])
+        alerts = reverse("security:segnalazioni")
+        self.assertIn(f'href="{alerts}?tipo=alert&amp;stato=tutte&amp;dal={dal}&amp;al={al}"', html)
+        creati = self.client.get(alerts, {"tipo": "alert", "stato": "tutte", "dal": dal, "al": al})
+        self.assertEqual(creati.context["righe_totali"], rep["alerts"]["created"])
         self.assertEqual(rep["alerts"]["created"], 2)
-        chiusi = self.client.get(alerts, {"status": "all", "chiusi_dal": dal, "chiusi_al": al})
-        self.assertEqual(chiusi.context["total"], rep["alerts"]["closed"])
+        chiusi = self.client.get(alerts, {"tipo": "alert", "stato": "tutte", "chiusi_dal": dal, "chiusi_al": al})
+        self.assertEqual(chiusi.context["righe_totali"], rep["alerts"]["closed"])
 
         log = reverse("security:backup_log")
         self.assertIn(f'href="{log}?dal={dal}&amp;al={al}"', html)
@@ -101,12 +101,12 @@ class AlertCveKpiLinkTests(_Base):
         self.alert(event_type=IMPACT_EVENT_TYPE, created_days_ago=5, closed_days_ago=2, status="closed")
         self.alert(event_type="altro")
         m = metriche()
-        alerts = reverse("security:alerts_list")
-        aperti = self.client.get(alerts, {"tipo": "cve", "status": "active"})
-        self.assertEqual(aperti.context["total"], m["aperti"])
-        chiusi = self.client.get(alerts, {"tipo": "cve", "status": "inactive",
+        alerts = reverse("security:segnalazioni")
+        aperti = self.client.get(alerts, {"tema": "cve"})
+        self.assertEqual(aperti.context["righe_totali"], m["aperti"])
+        chiusi = self.client.get(alerts, {"tema": "cve", "stato": "chiuse",
                                           "chiusi_dal": m["dal"].isoformat(), "chiusi_al": m["al"].isoformat()})
-        self.assertEqual(chiusi.context["total"], m["chiusi"])
+        self.assertEqual(chiusi.context["righe_totali"], m["chiusi"])
         self.assertEqual((m["aperti"], m["chiusi"]), (1, 1))
 
 

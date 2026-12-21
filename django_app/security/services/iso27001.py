@@ -218,7 +218,7 @@ def _v_5_24(dal, al):
 def _v_5_25(dal, al):
     """Valutazione e decisione: ogni segnalazione presa in carico entro il tempo scelto."""
     r = _incidenti(dal, al)
-    ev = [_evidenza("Segnalazioni", "security:segnalazioni"), _evidenza("Alert", "security:alerts_list")]
+    ev = [_evidenza("Segnalazioni", "security:segnalazioni")]
     if r is None:
         return _non_disponibile("Tempi di presa in carico: dato non disponibile.", [_AZIONE_ISO_INCIDENTI], ev)
     t = r.get("triage") or {}
@@ -240,7 +240,7 @@ def _v_5_25(dal, al):
 def _v_5_26(dal, al):
     """Risposta: incidenti gestiti, nessuna azione scaduta."""
     r = _incidenti(dal, al)
-    ev = [_evidenza("Incidenti", "security:incidents"), _evidenza("Ticket", "security:tickets_list")]
+    ev = [_evidenza("Incidenti", "security:incidents"), _evidenza("Segnalazioni", "security:segnalazioni")]
     if r is None:
         return _non_disponibile("Risposta agli incidenti: dato non disponibile.", [_AZIONE_ISO_INCIDENTI], ev)
     i = r.get("incidenti") or {}
@@ -566,7 +566,7 @@ def _v_8_16(dal, al):
     from security.models import SecurityLetturaLog
     from security.services import battito, letture
 
-    ev = [_evidenza("Battito del SOC", "security:battito"), _evidenza("Letture automatiche", "security:letture")]
+    ev = [_evidenza("Battito del SOC", "security:salute_dati", "scheda=battito"), _evidenza("Letture automatiche", "security:letture")]
     try:
         s = battito.stato()
     except Exception:  # noqa: BLE001

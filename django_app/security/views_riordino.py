@@ -15,6 +15,7 @@ from urllib.parse import urlencode
 
 from django.core.paginator import Paginator
 from django.shortcuts import render
+from django.urls import reverse
 from django.utils import timezone
 
 from .permissions import can_view_security_center
@@ -22,6 +23,8 @@ from .services.configuration import can_configure_soc, can_manage_security_confi
 
 RIGHE_PER_PAGINA = 200
 GIORNI_ANALISI = (7, 30, 90)
+# Periodi del report periodico (``periodic_report.PRESETS``) offerti come scelta rapida; l'intervallo libero ha il suo modulo.
+PRESET_ANALISI = ("last_week", "last_month", "this_month")
 
 
 def _denied(request):
@@ -110,39 +113,85 @@ def tempi_correzione(request):
 
 # --- Conformità e report › Analisi del periodo --------------------------------------------
 
-def analisi_periodo(request):
-    """Report periodico, KPI e storico con un solo periodo (gli ultimi 7, 30 o 90 giorni fino a oggi)."""
-    if not can_view_security_center(request.user):
-        return _denied(request)
-    from .services.history_review import build_review
-    from .services.kpi_dashboard import kpi_overview
-    from .services.periodic_report import build_report
-    from .services.posture import build_trend
+def _periodo_analisi(request) -> dict:
+    """Il periodo scelto, da uno dei due modi di indicarlo.
 
+    - ``giorni`` = 7, 30 o 90, con ``al`` = ultimo giorno (di serie oggi);
+    - ``period`` = settimana o mese scorso, mese corrente, intervallo libero (``from`` e ``to``), come il PDF.
+    """
+    from .services.periodic_report import PRESETS, parse_date, resolve_period
+
+    oggi = timezone.localdate()
+    preset = request.GET.get("period", "")
+    dal, al = parse_date(request.GET.get("from")), parse_date(request.GET.get("to"))
+    if preset in dict(PRESETS) and preset != "last_30":
+        if preset == "custom" and not (dal and al):
+            preset = "last_week"  # stessa regola di resolve_period
+        inizio, fine, etichetta = resolve_period(preset, dal, al)
+        pdf = {"period": preset} if preset != "custom" else {"period": "custom", "from": inizio.isoformat(), "to": fine.isoformat()}
+        return {"preset": preset, "giorni": None, "start": inizio, "end": fine, "etichetta": etichetta, "pdf": pdf}
     try:
         giorni = int(request.GET.get("giorni") or 30)
     except ValueError:
         giorni = 30
-    giorni = giorni if giorni in GIORNI_ANALISI else 30
-    fine = timezone.localdate()
+    giorni = giorni if giorni in GIORNI_ANALISI and not preset else 30
+    fine = (parse_date(request.GET.get("al")) if not preset else None) or oggi
     inizio = fine - timedelta(days=giorni - 1)
-    etichetta = f"ultimi {giorni} giorni ({inizio:%d/%m/%Y} – {fine:%d/%m/%Y})"
+    etichetta = (f"ultimi {giorni} giorni" if fine == oggi else f"{giorni} giorni") + f" ({inizio:%d/%m/%Y} – {fine:%d/%m/%Y})"
+    return {"preset": "", "giorni": giorni, "start": inizio, "end": fine, "etichetta": etichetta,
+            "pdf": {"period": "custom", "from": inizio.isoformat(), "to": fine.isoformat()}}
+
+
+def analisi_periodo(request):
+    """Report periodico, KPI e storico con un solo periodo (``_periodo_analisi``)."""
+    if not can_view_security_center(request.user):
+        return _denied(request)
+    from .services.history_review import build_review
+    from .services.kpi_dashboard import kpi_overview
+    from .services.periodic_report import PRESETS, build_report
+    from .services.posture import build_trend
+
+    p = _periodo_analisi(request)
+    inizio, fine, oggi = p["start"], p["end"], timezone.localdate()
+    durata = (fine - inizio).days + 1
+    # Cambiando 7/30/90 giorni resta l'ultimo giorno scelto, se non è oggi.
+    al = {"al": fine.isoformat()} if p["giorni"] and fine != oggi else {}
+    chips = [{"label": f"Ultimi {g} giorni" if not al else f"{g} giorni", "active": p["giorni"] == g,
+              "url": "?" + urlencode({"giorni": g, **al})} for g in GIORNI_ANALISI]
+    chips += [{"label": dict(PRESETS)[c], "active": p["preset"] == c, "url": f"?period={c}"} for c in PRESET_ANALISI]
     return render(request, "security/analisi_periodo.html", {
-        "giorni": giorni, "periodi": GIORNI_ANALISI, "start": inizio, "end": fine, "days": giorni,
-        "report": build_report(inizio, fine, etichetta),
-        "domains": kpi_overview(fine, giorni), "trend": build_trend(today=fine),
-        "review": build_review(giorni), "can_configure": can_configure_soc(request),
-        "pdf_query": f"period=custom&from={inizio:%Y-%m-%d}&to={fine:%Y-%m-%d}",
+        "giorni": p["giorni"], "preset": p["preset"], "periodi": GIORNI_ANALISI, "chips": chips,
+        "start": inizio, "end": fine, "days": durata,
+        "report": build_report(inizio, fine, p["etichetta"]),
+        "domains": kpi_overview(fine, durata), "trend": build_trend(today=fine),
+        "review": build_review(inizio=inizio, fine=fine), "can_configure": can_configure_soc(request),
+        "pdf_query": urlencode(p["pdf"]),
     })
 
 
 # --- Impostazioni › Salute dei dati -------------------------------------------------------
 
+def _puo_battito(request) -> bool:
+    """La scheda «Battito» tiene il permesso della sua vecchia pagina (``security.battito.view``)."""
+    from core.middleware import acl_allows_path
+
+    return acl_allows_path(reverse("security:battito"), django_user=request.user,
+                           legacy_user=getattr(request, "legacy_user", None), request=request)
+
+
 def salute_dati(request):
-    """Una riga per fonte: letture, lavori, caselle mail, report caricati a mano e fonti del registro."""
+    """Due schede: una riga per fonte (letture, lavori, caselle, report a mano, registro) e il battito del SOC."""
     if not can_view_security_center(request.user):
         return _denied(request)
     from .services import salute_dati as svc
+
+    puo_battito = _puo_battito(request)
+    if request.GET.get("scheda") == "battito":
+        if not puo_battito:
+            return _denied(request)
+        from .services import battito
+
+        return render(request, "security/salute_dati.html", {**battito.stato(), "scheda": "battito", "puo_battito": True})
 
     try:
         from registro_log.permessi import puo_consultare
@@ -158,5 +207,5 @@ def salute_dati(request):
         "righe": svc.filtra(tutte, filtro), "filtro": filtro, "conta": conta, "con_registro": con_registro,
         "chips": [{"value": c, "label": etichetta, "count": conta[c], "active": filtro == c, "url": f"?filtro={c}" if c else "?"}
                   for c, etichetta in svc.FILTRI],
-        "ora": timezone.now(),
+        "ora": timezone.now(), "scheda": "fonti", "puo_battito": puo_battito,
     })

@@ -75,6 +75,20 @@ def _termini_correzione_cve():
             "cve_doppie_chiuse": doppie}
 
 
+def _incrocio():
+    """Più segnali di fonti diverse sullo stesso PC, persona o IP: un alert che li elenca (``incrocio``)."""
+    from security.services import incrocio
+
+    return incrocio.giro()
+
+
+def _programmi_da_aggiornare():
+    """Un alert per programma con CVE critiche, sfruttate o oltre il termine (``cve_programmi``)."""
+    from security.services import cve_programmi
+
+    return cve_programmi.sincronizza_se_serve()
+
+
 def _riverifica():
     """Riverifica automatica (una volta l'ora) degli alert senza chiusura propria: CVE delle mail di Defender, backup."""
     from security.services import riverifica
@@ -326,6 +340,8 @@ def run_security_cycle_task():
         ("termini_cve", _termini_correzione_cve),
         ("termini_patch", _termini_patch),
         ("rules_after_heartbeat", evaluate_security_rules),
+        ("programmi_da_aggiornare", _programmi_da_aggiornare),
+        ("incrocio_segnali", _incrocio),
         ("kpis", build_daily_kpi_snapshots),
         ("rientri", _periodic_recoveries),
         ("alert_fermi", _alert_fermi),

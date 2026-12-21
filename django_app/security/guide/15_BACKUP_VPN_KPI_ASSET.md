@@ -33,7 +33,7 @@ Una riga per job di backup. Un clic su una riga apre il **pannello laterale** de
 
 Nei report c'è il nome della VM, non sempre quello del server: l'abbinamento automatico prova il nome uguale, il nome tra parentesi delle repliche (es. «_15_10.0.0.10 (novisrv2018)») e poi un nome che contiene l'altro, di almeno 5 lettere (es. MATRIX → SRVMATRIX, segnato «simile»: controllalo). Con il permesso di configurazione del SOC, **Correggi** sulla riga: «È nel backup come…» sceglie la macchina giusta dall'elenco, «Non serve backup perché…» toglie il server dal conteggio con il motivo (resta scritto), «Torna automatico» annulla la scelta. Le scelte finiscono nel registro delle modifiche alla configurazione. In fondo, chiuso, l'elenco delle macchine dei backup non abbinate a nessun server.
 
-I server senza backup o con il backup fermo compaiono anche in cima a **Da controllare** della Panoramica e in **Cosa fare oggi** della Situazione.
+I server senza backup o con il backup fermo compaiono anche in **Cosa fare oggi**, in cima alla Panoramica.
 
 Fino al 16/12/2026 la tabella delle macchine delle mail di Veeam non veniva letta (colonne allineate con spazi invece che con tabulazioni): i server Veeam non comparivano in «Per PC e server». La correzione rilegge anche i report già arrivati (migrazione del deploy).
 
@@ -96,7 +96,7 @@ Ogni segnale ha un link che filtra il registro sugli accessi interessati.
 
 ## KPI e trend
 
-**KPI** mostra gli indicatori ricavati dai report (malware bloccati, PC protetti, backup, accessi VPN, vulnerabilità…) per il periodo scelto, confrontati con il periodo precedente. Con **Fino al** guardi un periodo passato.
+La sezione **KPI** di **Conformità e report › Analisi del periodo** mostra gli indicatori ricavati dai report (malware bloccati, PC protetti, backup, accessi VPN, vulnerabilità…) per il periodo scelto, confrontati con il periodo precedente. Con **Fino al** guardi un periodo passato.
 
 Un clic su un indicatore apre il **dettaglio**: andamento giorno per giorno e **Da dove arriva il numero**, cioè i report usati, con l'indicazione di quelli scartati perché doppioni.
 
@@ -333,12 +333,7 @@ Il portale **vede e segnala, non blocca**: per spostare o isolare un dispositivo
 
 ## Avvisi
 
-**Dispositivi › Rete e VPN › Avvisi** raccoglie in una lista gli alert del SOC nati dalla lettura degli switch (stesso MAC su due porte, VLAN sbagliata, asset critico spostato, dismesso di nuovo in rete, porta o VLAN diversa da quella dichiarata, sparito in orario) e dalla sorveglianza degli asset critici (non raggiungibile, di nuovo raggiungibile, prova).
-
-- In alto i numeri degli avvisi aperti: **Aperti**, **Gravità alta** (critica o alta), **Rete**, **Asset critici**. Il clic filtra la lista.
-- All'apertura si vedono solo quelli da gestire; **Stato**, **Fonte**, gravità e data come nella Coda alert.
-- Si selezionano più righe e si agisce su tutte insieme con le azioni della Coda alert: **Prendi in carico**, **Apri un ticket con i selezionati**, **Aggiungi a un ticket aperto**, **Chiudi**, **Segna falso positivo**, **Rimanda fino al…**.
-- Gli stessi alert sono nella **Coda alert** con **Ambito › Asset e rete**: stessa fonte e stesso conteggio.
+Gli alert nati dalla lettura degli switch (stesso MAC su due porte, VLAN sbagliata, asset critico spostato, dismesso di nuovo in rete, porta o VLAN diversa da quella dichiarata, sparito in orario) e dalla sorveglianza degli asset critici sono in **Segnalazioni › Altri filtri › Solo rete e asset critici**. Con **Da** si tiene solo la lettura degli switch o solo gli asset critici; stato, gravità e azioni in blocco sono quelli di tutte le segnalazioni.
 
 ## Spostamenti
 

@@ -71,6 +71,8 @@ La regola si spegne e il conteggio riparte da zero quando:
 
 La prima sezione elenca le soppressioni manuali e quelle apprese. Per ognuna mostra ambito, motivo, quante volte ha fermato un evento (**Volte applicata**), **Ultima volta** e scadenza. I filtri «Apprese / Manuali» e «Attive / In scadenza / Scadute o revocate» aiutano la revisione periodica: conviene guardare almeno una volta al mese le regole **in scadenza** e quelle applicate molte volte. In fondo alla pagina ci sono le ultime disattivazioni registrate.
 
+Chi configura il SOC crea e corregge le soppressioni manuali nella stessa pagina: **Nuova soppressione** apre il modulo ([i campi](/soc/docs/08-configuration-guide/#soppressioni)); su ogni riga **Modifica**, **Disattiva** o **Attiva**, **Elimina** e **Revoca** (con il motivo). Le regole spente o scadute si trovano con il filtro «Scadute o revocate» o «Tutte». La pagina mostra al massimo 500 regole e lo scrive quando ce ne sono altre.
+
 ### Soppressioni in scadenza
 
 **14 giorni** prima della scadenza di una soppressione attiva (manuale o appresa) nasce un alert di attenzione «Soppressione manuale (o appresa) in scadenza fra N giorni: nome della regola», uno per regola e scadenza, che arriva sui canali come ogni alert nuovo: si decide se prolungarla o lasciarla scadere. Se la scadenza viene spostata in avanti, il promemoria riparte per la nuova data. I giorni si cambiano in Impostazioni › **Soppressioni in scadenza** («Promemoria prima della scadenza») e valgono anche per il filtro **In scadenza** e il numero «in scadenza entro N giorni» della pagina Soppressioni; l'interruttore «Alert quando una soppressione sta per scadere» arriva acceso (spento, il numero resta e accanto compare «senza alert»). Sulla data in giallo, il passaggio del mouse dice quando è partito il promemoria. Il controllo gira con il ciclo del SOC ogni 15 minuti, insieme alle accettazioni del rischio, e resta nell'audit del portale.
@@ -183,6 +185,8 @@ Per il resto:
 - **N/A** per i software senza CVE da seguire (driver, componenti interni): non verranno più proposti.
 - **Alias** unisce nomi diversi dello stesso produttore o prodotto (per esempio «Microsoft Corporation» e «Microsoft»). Salvando un alias, le righe che diventano uguali si fondono subito in una sola, anche se arrivano da fonti diverse.
 - **Ricalcola impatti** riapplica tutte le regole dopo una serie di modifiche.
+
+**Quando sono stati calcolati gli esiti.** Nella scheda della CVE, sotto i conteggi, ci sono due date: «Inventario del…» (l'ultima lettura del software) e «Esiti calcolati il…». Se gli esiti sono più vecchi dell'inventario la scheda lo scrive, e la chiusura non si può proporre; lo stesso per una CVE con «Esiti non ancora calcolati». Il ricalcolo parte dopo ogni import e a ogni giro orario delle CVE, dalle CVE mai calcolate e poi dalle più vecchie; se non finisce in un colpo solo riprende da dove era arrivato. Se resta indietro di oltre un giorno arriva un avviso Telegram.
 
 Finché un software non ha il CPE confermato, le CVE che potrebbero riguardarlo risultano **da verificare**, mai «non impatta». Parti da **Da decidere**: le righe sono ordinate per numero di PC, quindi le prime sono le più importanti.
 
@@ -376,6 +380,11 @@ In **Impostazioni › WatchGuard: alert accorpati e ticket automatici** (interru
 - **Ticket per l'agente vecchio o fermo**: dopo 7 giorni un ticket per PC, chiuso da solo quando l'agente si aggiorna e si collega o il PC
   è dismesso. Se è fermo più di un PC su cinque (ferie, chiusura) non se ne aprono e i giorni ripartono. Un ticket chiuso a mano non si
   riapre per 30 giorni.
+- **Inventario fermo**: un PC può collegarsi ogni giorno e mandare lo stesso un elenco programmi vecchio di mesi. Il SOC se ne accorge
+  quando nell'elenco l'agente WatchGuard è più vecchio di quello vero e da 14 giorni (modificabili) non arriva nessun programma o
+  versione nuova. Le CVE di quel PC diventano **da verificare**, il ticket per l'agente dice da quando è fermo e la scheda
+  dell'asset lo scrive sopra l'elenco dei software. I programmi che vede anche Defender non cambiano. Si riavvia l'agente o il PC;
+  se non basta si reinstalla l'agente. Quando l'elenco riparte torna tutto normale da solo.
 
 Un alert accorpato si chiude da solo quando i suoi incidenti sono chiusi su WatchGuard e dentro non resta una minaccia diversa.
 

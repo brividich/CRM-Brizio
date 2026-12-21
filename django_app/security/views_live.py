@@ -256,7 +256,7 @@ def tickets_bulk(request):
         return _denied(request)
     from .services.cases import CASE_STATUSES, assign_case, set_case_status
 
-    back = _back(request, "security:tickets_list")
+    back = _back(request, "security:segnalazioni")
     cases = list(SecurityRemediationTicket.objects.filter(pk__in=_ids(request, "ticket_ids")))
     if not cases:
         messages.error(request, "Nessun ticket selezionato.")

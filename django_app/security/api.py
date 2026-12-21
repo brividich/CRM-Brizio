@@ -351,7 +351,7 @@ def _recent_tickets(limit):
             "source": ticket.source.name,
             "created_at": _iso(ticket.created_at),
             "updated_at": _iso(ticket.updated_at),
-            "detail_url": reverse("security:tickets_list"),
+            "detail_url": reverse("security:segnalazioni") + "?tipo=ticket",
         }
         for ticket in tickets
     ]
@@ -643,7 +643,7 @@ def _ticket_preview(report):
             "source_name": ticket.source.name,
             "occurrence_count": ticket.occurrence_count,
             "updated_at": _iso(ticket.updated_at),
-            "detail_url": reverse("security:tickets_list"),
+            "detail_url": reverse("security:segnalazioni") + "?tipo=ticket",
         }
         for ticket in tickets
     ]

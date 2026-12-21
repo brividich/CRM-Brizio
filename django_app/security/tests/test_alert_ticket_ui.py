@@ -33,25 +33,25 @@ class AlertsListTest(_Base):
         self._alert(Severity.CRITICAL)
         self._alert(Severity.CRITICAL)
         self._alert(Severity.WARNING)
-        response = self.client.get(reverse("security:alerts_list"))
-        chips = {c["value"]: c["count"] for c in response.context["severity_chips"]}
+        response = self.client.get(reverse("security:alerts_list"), follow=True)
+        chips = {c["value"]: c["count"] for c in response.context["chips_gravita"]}
         self.assertEqual(chips[Severity.CRITICAL], 2)
         self.assertEqual(chips[Severity.WARNING], 1)
-        self.assertEqual(response.context["all_count"], 3)
+        self.assertEqual(sum(chips.values()), 3)
         self.assertNotContains(response, "<span>severita</span>", html=False)
 
     def test_counts_ignore_severity_filter_but_list_applies_it(self):
         self._alert(Severity.CRITICAL)
         self._alert(Severity.WARNING)
-        response = self.client.get(reverse("security:alerts_list"), {"severity": Severity.CRITICAL})
-        self.assertEqual(response.context["total"], 1)
-        self.assertEqual(response.context["all_count"], 2)
+        response = self.client.get(reverse("security:alerts_list"), {"severity": Severity.CRITICAL}, follow=True)
+        self.assertEqual(response.context["righe_totali"], 1)
+        self.assertEqual(sum(c["count"] for c in response.context["chips_gravita"]), 2)
 
     def test_active_status_filter(self):
         self._alert(Severity.HIGH)
         self._alert(Severity.HIGH, status=Status.CLOSED)
-        response = self.client.get(reverse("security:alerts_list"), {"status": "active"})
-        self.assertEqual(response.context["total"], 1)
+        response = self.client.get(reverse("security:alerts_list"), {"status": "active"}, follow=True)
+        self.assertEqual(response.context["righe_totali"], 1)
 
 
 class AlertDetailTest(_Base):
@@ -76,8 +76,8 @@ class TicketsListTest(_Base):
     def test_filters(self):
         SecurityRemediationTicket.objects.create(source=self.source, title="Aperto", severity=Severity.HIGH, status=Status.OPEN, dedup_hash="t1")
         SecurityRemediationTicket.objects.create(source=self.source, title="Chiuso", severity=Severity.HIGH, status=Status.CLOSED, dedup_hash="t2")
-        response = self.client.get(reverse("security:tickets_list"), {"status": "active"})
-        self.assertEqual(response.context["total"], 1)
+        response = self.client.get(reverse("security:tickets_list"), {"status": "active"}, follow=True)
+        self.assertEqual(response.context["righe_totali"], 1)
         self.assertContains(response, "Aperto")
 
 

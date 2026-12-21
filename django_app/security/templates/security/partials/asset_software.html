@@ -3,6 +3,7 @@
   <div class="af-card-head"><div><div class="af-card-kicker">INVENTARIO SOFTWARE</div><h2 class="af-card-title" id="asset-software-title">Software installati</h2></div></div>
   <div class="af-card-body">
   <p class="af-note">{{ present }} software presenti{% if removed %}, {{ removed }} non più rilevati{% endif %} · inventario del {{ inventory_date|date:"d/m/Y" }}. Le date vengono dagli import dell'inventario, non dal PC in tempo reale.</p>
+  {% if fermo_dal %}<p class="af-note"><strong>Inventario WatchGuard fermo: ultima novità il {{ fermo_dal|date:"d/m/Y" }}.</strong> Le versioni qui sotto possono essere vecchie; va sistemato l'agente WatchGuard di questo PC.</p>{% endif %}
   <div class="af-table-wrap">
     <table class="af-table">
       <thead><tr><th>Software</th><th>Versione</th><th>Rilevato dal</th><th>Ultima rilevazione</th><th>Licenza</th>{% if show_cve %}<th>CVE</th>{% endif %}</tr></thead>

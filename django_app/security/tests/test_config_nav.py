@@ -21,8 +21,7 @@ class ConfigNavTests(TestCase):
 
     def test_sette_voci_nel_menu(self):
         _html, menu, sub = self._menu("dashboard")
-        self.assertIn('aria-current="page">Panoramica</a>', sub)  # Situazione: Panoramica e Cosa fare oggi
-        self.assertIn(">Cosa fare oggi</a>", sub)
+        self.assertEqual(sub, "")  # Situazione: una pagina sola, niente seconda riga
         voci = ["Situazione", "Segnalazioni", "Dispositivi", "Persone e accessi", "Registro accessi", "Conformità e report", "Impostazioni"]
         self.assertEqual(menu.count('class="soc-tab'), 7)
         posizioni = [menu.index(f"<span>{v}</span>") for v in voci]
@@ -51,7 +50,7 @@ class ConfigNavTests(TestCase):
         self.assertIn("data-hub-percorso-gerarchia", interna)
         self.assertIn("<strong>Canali di notifica</strong>", interna)
         self.assertIn('aria-current="page">Configurazione</a>', interna)
-        self.assertNotIn("data-hub-percorso-gerarchia", self.client.get(reverse("security:alerts_list")).content.decode())
+        self.assertNotIn("data-hub-percorso-gerarchia", self.client.get(reverse("security:segnalazioni")).content.decode())
         # Le pagine finite in Salute dei dati o in Soppressioni e silenzi non mostrano più «Configurazione › …»
         for route in ("letture", "suppressions", "salute_dati"):
             self.assertNotIn("data-hub-percorso-gerarchia", self.client.get(reverse(f"security:{route}")).content.decode(), route)

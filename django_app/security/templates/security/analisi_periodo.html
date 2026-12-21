@@ -8,8 +8,8 @@
 {% block soc_content %}
 <section class="sec-panel">
   <div class="sec-chip-row" aria-label="Periodo">
-    {% for p in periodi %}<a class="sec-chip{% if p == giorni %} is-active{% endif %}" href="?giorni={{ p }}"{% if p == giorni %} aria-current="true"{% endif %}>Ultimi {{ p }} giorni</a>{% endfor %}
-    <span class="sec-muted sec-small">{{ start|date:"d/m/Y" }} – {{ end|date:"d/m/Y" }}</span>
+    {% for c in chips %}<a class="sec-chip{% if c.active %} is-active{% endif %}" href="{{ c.url }}"{% if c.active %} aria-current="true"{% endif %}>{{ c.label }}</a>{% endfor %}
+    <span class="sec-muted sec-small">{{ start|date:"d/m/Y" }} – {{ end|date:"d/m/Y" }} · {{ days }} giorn{{ days|pluralize:"o,i" }}</span>
     <span class="sec-actions" style="margin-left:auto">
       <a class="sec-button sec-button-small" href="#report">Report</a>
       <a class="sec-button sec-button-small" href="#kpi">KPI</a>
@@ -17,10 +17,23 @@
       <a class="sec-button sec-button-small sec-button-primary" href="{% url 'security:report_pdf' %}?{{ pdf_query }}">Scarica il PDF</a>
     </span>
   </div>
+  <div class="sec-grid sec-two-col" style="margin-top: 10px;">
+    <form class="sec-filter-bar" method="get">
+      <label>Durata <select name="giorni">{% for p in periodi %}<option value="{{ p }}"{% if p == giorni %} selected{% elif not giorni and p == 30 %} selected{% endif %}>{{ p }} giorni</option>{% endfor %}</select></label>
+      <label>Fino al <input type="date" name="al" value="{{ end|date:'Y-m-d' }}" required></label>
+      <button class="sec-button" type="submit">Mostra</button>
+    </form>
+    <form class="sec-filter-bar" method="get">
+      <input type="hidden" name="period" value="custom">
+      <label>Dal <input type="date" name="from" value="{{ start|date:'Y-m-d' }}" required></label>
+      <label>al <input type="date" name="to" value="{{ end|date:'Y-m-d' }}" required></label>
+      <button class="sec-button{% if preset == 'custom' %} sec-button-primary{% endif %}" type="submit">Mostra</button>
+    </form>
+  </div>
 </section>
 
 <section id="report" style="margin-top: 16px;">
-  <div class="sec-section-head"><h2>Report</h2><a class="sec-small" href="{% url 'security:report' %}" title="Settimana o mese scorso, intervallo libero">Altri periodi</a></div>
+  <div class="sec-section-head"><h2>Report</h2><span class="sec-muted sec-small">{{ report.label }} · «adesso» e postura sono lo stato di oggi</span></div>
   {% include "security/partials/report_corpo.html" %}
 </section>
 
@@ -30,7 +43,7 @@
 </section>
 
 <section id="storico" style="margin-top: 16px;">
-  <div class="sec-section-head"><h2>Storico</h2><span class="sec-muted sec-small">{{ review.alerts_total }} alert, {{ review.closed_total }} chius{{ review.closed_total|pluralize:"o,i" }}, {{ review.false_positive_total }} fals{{ review.false_positive_total|pluralize:"o,i" }} positiv{{ review.false_positive_total|pluralize:"o,i" }}, {{ review.discarded_total }} event{{ review.discarded_total|pluralize:"o,i" }} scartat{{ review.discarded_total|pluralize:"o,i" }}</span></div>
+  <div class="sec-section-head"><h2>Storico</h2><span class="sec-muted sec-small">{{ review.alerts_total }} alert, {{ review.closed_total }} chius{{ review.closed_total|pluralize:"o,i" }}, {{ review.false_positive_total }} fals{{ review.false_positive_total|pluralize:"o,i" }} positiv{{ review.false_positive_total|pluralize:"o,i" }}, {{ review.discarded_total }} event{{ review.discarded_total|pluralize:"o,i" }} scartat{{ review.discarded_total|pluralize:"o,i" }}{% if review.parziale %} · periodo molto pieno: contati solo i 2.000 alert e i 20.000 eventi più recenti{% endif %}</span></div>
   {% include "security/partials/storico_corpo.html" %}
 </section>
 {% endblock %}

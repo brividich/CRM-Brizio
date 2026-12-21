@@ -188,6 +188,26 @@ def _cve_impatto(alert) -> Esito:
                  ("watchguard", "defender_software"))
 
 
+def _giro_programmi(alert):
+    from security.services import cve_programmi
+
+    cve_programmi.sincronizza()
+
+
+def _cve_programma(alert) -> Esito:
+    from security.services import cve_programmi
+
+    b = cve_programmi.dati(alert)
+    if b.get("manca"):
+        return Esito(PRESENTE, f"Nessun PC risulta più esposto, manca una conferma: {b['manca']}.",
+                     [fonte("watchguard"), fonte("defender_software")], ("watchguard", "defender_software"))
+    pc = b.get("pc") or []
+    return Esito(PRESENTE, f"{len(pc)} PC ancora da aggiornare. Se hai appena aggiornato, la versione nuova arriva con la prossima "
+                           "lettura dell'inventario (o con «Rileggi»).",
+                 [", ".join(pc[:15]) + (" …" if len(pc) > 15 else ""), fonte("watchguard"), fonte("defender_software")],
+                 ("watchguard", "defender_software"))
+
+
 def _cve_mail_defender(alert) -> Esito:
     cve = (alert.event.payload or {}).get("cve") or ""
     dati = pc_defender_per_cve(cve)
@@ -396,6 +416,7 @@ CONTROLLI = {
     "registro_log": (_giro_registro, _registro),
     "cve_sla_scaduta": (_giro_cve_sla, _cve_oltre_termine),
     "cve_impact_confirmed": (None, _cve_impatto),
+    "cve_programma": (_giro_programmi, _cve_programma),
     "vulnerability_finding": (None, _cve_mail_defender),
     "backup_job": (None, _backup),
     "software_nuovo": (_giro_software_nuovo, _software_nuovo),
