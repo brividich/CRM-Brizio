@@ -3,7 +3,7 @@
 {% block extra_head %}
 {% include "report_conformita/components/_styles.html" %}
 <style>
-.content{width:100%;max-width:100%}.rc-wrap{max-width:1800px;margin:auto}
+
 .rc-data-card{padding:18px}.rc-data-card h2{margin:0 0 12px}.rc-data-card p{line-height:1.6}
 .rc-value{white-space:pre-wrap;overflow-wrap:anywhere}.rc-original{display:block;color:var(--text-mid);font-size:var(--fs-xs);margin-top:5px}
 .rc-corrected{border-left:3px solid var(--warning);padding-left:8px}.rc-edit{display:inline-block;font-size:var(--fs-xs);margin-top:8px}
@@ -15,7 +15,7 @@
 </style>
 {% endblock %}
 {% block content %}
-<div class="rc-wrap">
+<div class="rc-wrap rc-piena">
   <a class="rc-back" href="{{ report_url }}">&larr; Torna al report</a>
   <div class="page-header">
     <div class="page-header-main"><h1 class="page-h">Dati e fonti</h1><div class="page-sub">{{ report.title }}</div></div>
