@@ -101,7 +101,7 @@ class LicenzeTests(TestCase):
 
 
 class RilevamentiTests(TestCase):
-    def test_un_alert_per_tipo_e_pc_senza_utenti(self):
+    def test_un_alert_per_pc_senza_utenti(self):
         out = watchguard_eventi.salva(1, [_malware(1), _malware(2, item_name="Altro.Sintetico")])
         self.assertEqual(out["nuovi"], 2)
         self.assertEqual(watchguard_eventi.salva(1, [_malware(1)])["nuovi"], 0)  # già letto
@@ -111,7 +111,7 @@ class RilevamentiTests(TestCase):
         evaluate_security_rules()
         alert = SecurityAlert.objects.get()
         self.assertEqual(alert.severity, "medium")  # malware bloccato: un grado sotto «alta»
-        self.assertIn("Malware su PC-SINT-01", alert.title)
+        self.assertEqual(alert.title, "Minaccia su PC-SINT-01: Altro.Sintetico (2 segnalazioni)")
 
     def test_dispositivi_bloccati_solo_conteggio(self):
         watchguard_eventi.salva(17, [{"event_id": "usb-1", "host_name": "PC-SINT-02", "alias": "Chiavetta",

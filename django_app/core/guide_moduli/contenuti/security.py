@@ -261,11 +261,20 @@ GUIDA = {
                       "(«Installata» se lo dice un task WatchGuard, «Non più segnalata da WatchGuard», «PC non più in WatchGuard»). "
                       "Filtri per periodo, motivo e testo; «Scarica CSV» esporta tutte le righe del filtro."),
                 ("p", "Con «Leggi i rilevamenti per PC» acceso (Impostazioni › «WatchGuard Endpoint Security (API)», spento di serie) "
-                      "ogni 30 minuti arrivano dall'API i rilevamenti delle ultime 24 ore: un alert per tipo e PC (malware, exploit e "
+                      "ogni 30 minuti arrivano dall'API i rilevamenti delle ultime 24 ore: un alert per PC (malware, exploit e "
                       "indicatori di attacco alti, phishing, URL malevoli, intrusioni e attacchi di rete medi, PUP bassi; connessioni e "
                       "dispositivi bloccati solo conteggi) e la mail «Threats detected» non fa più doppioni. Nella scheda PC › "
                       "Protezione: «Rilevamenti degli ultimi 30 giorni», «Cifratura (WatchGuard)», «Rischio WatchGuard» e «Seriale "
                       "BIOS». In Patch e protezione la riga «Licenze …» con usate, libere e scadenza; alert a 60 e 30 giorni."),
+                ("p", "Alert accorpati e ticket automatici (Impostazioni › «WatchGuard: alert accorpati e ticket automatici», accesi di "
+                      "serie). «Un solo alert per minaccia e PC»: quello che Endpoint Security, ThreatSync e Firebox dicono dello stesso PC "
+                      "entro 24 ore sta in un alert solo, con la tabella «Segnalazioni accorpate» nella scheda; la stessa minaccia sullo "
+                      "stesso PC si accorpa per 30 giorni. «Stessa minaccia su più PC»: malware, exploit, intrusioni o indicatori di "
+                      "attacco uguali su almeno 3 PC in 10 minuti aprono un alert critico con i PC e l'account usato, e un messaggio "
+                      "Telegram senza nomi. «Solo conteggio per ciò che il Firebox ha già bloccato»: gli incidenti bassi visti solo dal "
+                      "Firebox restano in Segnalazioni › ThreatSync senza alert. «Ticket per l'agente vecchio o fermo»: dopo 7 giorni un "
+                      "ticket per PC, che si chiude da solo; con più di un PC su cinque fermo (ferie, chiusura) non se ne aprono e i "
+                      "giorni ripartono. Il SOC non fa azioni su WatchGuard."),
                 ("p", "ThreatSync e Firebox (Impostazioni › «WatchGuard ThreatSync e report del Firebox (API)», spenti di serie, "
                       "sola lettura): «Leggi gli incidenti ThreatSync» apre un alert per incidente e lo chiude quando l'incidente è "
                       "chiuso su WatchGuard (pagina Segnalazioni › ThreatSync); «Leggi i report del Firebox» porta ogni mattina le "

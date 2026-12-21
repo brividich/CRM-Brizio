@@ -464,23 +464,25 @@ def _evaluate_dipendenza_vulnerabile(event):
     _mark_rule_triggered(rule)
 
 
-def _alert_da_evento(event, title, severity, trace, dedup_hash=None, aggiorna_titolo=False):
+def _alert_da_evento(event, title, severity, trace, dedup_hash=None, aggiorna_titolo=False, source=None):
     """Apre o riusa l'alert del SOC per un evento (stesso dedup), con traccia e notifica.
 
     ``dedup_hash`` diverso da quello dell'evento = più eventi su un solo alert (es. una macchina in un giorno).
+    ``source`` diversa da quella dell'evento = più fonti sullo stesso alert (``wg_minacce``). Ritorna l'alert.
     """
     alert, alert_created = _get_or_create_active_alert(
-        source=event.source, event=event, title=title[:255], severity=severity,
+        source=source or event.source, event=event, title=title[:255], severity=severity,
         dedup_hash=dedup_hash or event.dedup_hash, decision_trace=trace, aggiorna_titolo=aggiorna_titolo,
     )
     trace["alert_created"] = alert_created
     _store_alert_decision_trace(alert, trace, alert_created)
     event.decision_trace = trace
     event.save(update_fields=["decision_trace"])
-    build_evidence_container(event.source, alert.title, alert=alert, event=event, decision_trace=trace)
+    build_evidence_container(source or event.source, alert.title, alert=alert, event=event, decision_trace=trace)
     SecurityAlertActionLog.objects.create(alert=alert, action="alert_created" if alert_created else "alert_reused", details=trace)
     if alert_created:
         notify_alert_created(alert)
+    return alert
 
 
 def _evaluate_apparato_irraggiungibile(event):
@@ -1137,12 +1139,28 @@ def _coperto_da_api(candidate_type: str) -> str:
 
         if watchguard_eventi.api_copre():
             return "Rilevamenti letti dall'API di WatchGuard (Rilevamenti per PC): la mail «Threats detected» resta un conteggio"
+    if candidate_type == "watchguard_epdr_malware_detected":
+        from security.services import watchguard_eventi
+
+        if watchguard_eventi.api_copre():
+            return "Rilevamenti letti dall'API di WatchGuard, un alert per PC: il totale del report via mail resta un conteggio"
     if candidate_type.startswith("watchguard_threatsync_"):
         from security.services import threatsync_api
 
         if threatsync_api.api_copre():
             return "Incidenti ThreatSync letti dall'API (un alert per incidente): la mail di ThreatSync resta un conteggio"
     return ""
+
+
+def _accorpata(event) -> bool:
+    """Minaccia su un PC noto: va nell'alert unico del PC o dell'ondata (``wg_minacce``)."""
+    from security.services import wg_minacce
+
+    seg = wg_minacce.segnalazione_di(event) if wg_minacce.attivo() else None
+    if seg is None:
+        return False
+    wg_minacce.valuta(event, seg, event.severity or Severity.MEDIUM)
+    return True
 
 
 def _evaluate_watchguard_rilevamento(event):
@@ -1155,6 +1173,8 @@ def _evaluate_watchguard_rilevamento(event):
         event.decision_trace = {"decision": "kpi_only", "tipo": tipo,
                                 "reason": f"{payload.get('tipo_label') or 'Rilevamento'}: la protezione ha bloccato, solo conteggio"}
         event.save(update_fields=["decision_trace"])
+        return
+    if _accorpata(event):
         return
     chi = payload.get("computer") or payload.get("ip") or "PC non indicato"
     nome = f" ({payload.get('nome')})" if payload.get("nome") else ""
@@ -1184,14 +1204,24 @@ def _evaluate_threatsync_incidente(event):
 
     payload = event.payload or {}
     incidente = payload.get("incident_id") or ""
+    from security.services import wg_minacce
+
     if payload.get("stato_threatsync") == "closed":
-        aperti = SecurityAlert.objects.filter(dedup_hash=event.dedup_hash, status__in=ACTIVE_ALERT_STATUSES)
+        accorpati = wg_minacce.incidente_chiuso(incidente, event)
+        aperti = list(SecurityAlert.objects.filter(dedup_hash=event.dedup_hash, status__in=ACTIVE_ALERT_STATUSES))
         for alert in aperti:
             resolve_alert(alert, "Incidente chiuso su WatchGuard ThreatSync", evidence_event=event,
                           rule_code="threatsync_incidente_chiuso")
-        event.decision_trace = {"decision": "resolved" if aperti else "kpi_only", "incident_id": incidente,
+        event.decision_trace = {"decision": "resolved" if aperti or accorpati else "kpi_only", "incident_id": incidente,
                                 "reason": "Incidente chiuso su ThreatSync"}
         event.save(update_fields=["decision_trace"])
+        return
+    if wg_minacce.solo_firebox_bloccato(wg_minacce._incidente(event)):
+        event.decision_trace = {"decision": "kpi_only", "incident_id": incidente,
+                                "reason": "Già bloccato dal Firebox, nessun PC coinvolto: solo conteggio"}
+        event.save(update_fields=["decision_trace"])
+        return
+    if _accorpata(event):
         return
     dove = payload.get("computer") or payload.get("ip") or ""
     titolo = f"ThreatSync: {payload.get('tipo') or payload.get('categoria') or 'incidente'}" + (f" su {dove}" if dove else "")
@@ -1203,6 +1233,8 @@ def _evaluate_threatsync_incidente(event):
 
 def _evaluate_firebox_client_bloccato(event):
     """PC che il Firebox ha bloccato verso botnet, malware o APT (report del giorno): un alert per PC e categoria."""
+    if _accorpata(event):
+        return
     payload = event.payload or {}
     chi = payload.get("computer") or payload.get("ip") or payload.get("client") or "client sconosciuto"
     titolo = f"Firebox: {chi} ha contattato {payload.get('categoria') or 'una minaccia'} (bloccato)"

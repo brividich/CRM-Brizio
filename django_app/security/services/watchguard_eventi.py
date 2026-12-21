@@ -182,6 +182,9 @@ def run(now=None) -> dict:
         from security.services.rule_engine import evaluate_security_rules
 
         evaluate_security_rules()
+    from security.services import wg_minacce
+
+    out["riordino"] = wg_minacce.riordina()
     return out
 
 
