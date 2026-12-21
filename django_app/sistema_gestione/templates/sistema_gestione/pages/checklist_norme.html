@@ -14,7 +14,7 @@
     {% if n.bozza_disponibile %}
       <p>Non esiste un modulo aziendale di checklist per questa norma. Il portale può proporre una <strong>bozza di base</strong>: domande guida per punto norma e riferimenti alle procedure MT CN, da verificare e completare prima di attivarla.</p>
       {% if puo_modificare %}<form method="post" action="{% url 'sistema_gestione:checklist_proponi' n.codice %}">{% csrf_token %}<button class="btn" type="submit">Crea la bozza di base</button></form>{% endif %}
-    {% elif not n.revisioni %}<p>La checklist si importa dal modulo aziendale MOD.035B con il comando <code>importa_checklist_mod035b</code> (amministratori).</p>{% endif %}
+    {% elif not n.revisioni %}{% if puo_modificare %}<p><a class="btn" href="{% url 'sistema_gestione:avvio_modulo' 'checklist' %}">Carica dal MOD.035B</a></p>{% endif %}{% endif %}
   </section>
   {% endfor %}
 </div>

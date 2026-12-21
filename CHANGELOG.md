@@ -16,6 +16,38 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 - Cruscotto e-learning: tolta la tabella «Copertura per reparto», ora nella griglia; la tessera «Obblighi in regola» ci porta. La notifica al responsabile sui corsi online scaduti apre «Il mio team» e non più il cruscotto, che il capo spesso non può aprire (`elearning_promemoria.py`).
 - Guide, `schema_db.py`, `docs/moduli/anagrafica.md`. Test: `tests_copertura_reparti.py`. Migrazioni anagrafica 0327 e 0328; serve `collectstatic`.
 
+### Report conformità: nuovi report, stato, copertura per norma e verbale di riesame (21/12/2026)
+- `report_conformita/reports/integrazioni.py`: sei report nuovi da Suggestion Corner, Schede di sicurezza, RENTRI, incidenti SOC, Registro accessi e parità di genere (UNI/PdR 125, solo numeri aggregati).
+- `report_conformita/stato.py`, `index.html`: stato e indicatore principale su ogni report, in alto quelli critici; cache 30 minuti e calcolo a giri con HTMX.
+- `report_conformita/copertura.py`, `copertura.html`: copertura per punto della norma con report, pagine del portale, rilievi aperti, audit e certificato dal SGI.
+- Tutte le pagine di Report conformità a tutta larghezza, indicatori distribuiti su tutta la riga.
+- Riesame: collegato al verbale MOD.062 (apri o crea sullo stesso periodo); i report nuovi e quelli IT mancanti entrano negli argomenti del verbale (`sistema_gestione/services/riesame.py`, `riesame_views.py`).
+- «Non conformità e azioni di miglioramento»: filtro UNI/PdR 125.
+- Nuovo permesso `report_conformita.parita.view` (default admin e HR), creato dal bootstrap ACL. Guida, scheda modulo e test `tests_integrazioni.py`. Nessuna migrazione; serve `collectstatic`.
+### Sistema di gestione: avvio guidato e integrazione con gli altri moduli (21/12/2026)
+- **Avvio guidato** (`/sistema-gestione/avvio/`): i passi che mancano; checklist EN 9100, SoA e analisi del rischio si caricano dal MOD.035B e dal MOD.165 in vigore nella libreria CN-SGI, con anteprima e senza comandi (`services/avvio.py`, `services/importazione.py`).
+- **Collegamenti ai processi** (`/sistema-gestione/collegamenti/`): regole reparto → processo per non conformità, incidenti, suggerimenti e incidenti informatici, con correzione sul singolo evento e casi dubbi a parte; processo proposto per le voci OFI. Scheda processo con «Altri moduli» e formazione mancante di chi lo esegue; priorità degli audit `priorita-v4`.
+- **Indicatori automatici** (`/sistema-gestione/indicatori/`): 14 indicatori misurati ogni mese dai numeri di Report conformità, con target, commento se fuori target, email a RSGI e riporto nel riesame.
+- **Porta nel Registro OFI** (`registro_ofi/da_modulo.py`): da non conformità, segnalazioni di sicurezza e suggerimenti, con collegamento nei due sensi.
+- Guide, Centro guide, schede dei moduli, mappa del database. Test: `sistema_gestione/tests_integrazione.py`. Migrazione `sistema_gestione` 0024, `setup_q_schedules` per il job mensile, niente `collectstatic`.
+
+### Registro accessi: il ciclo di controllo torna a finire (21/12/2026)
+- `registro_log/ciclo.py`, `automazioni/schedules.py`, `automazioni/broker.py`: il ciclo veniva ucciso a 120 s a ogni giro (dal 17/12 niente alert, promemoria e sigilli; giro giornaliero fermo dal 17/11). Ora 590 s, passi veloci prima, giro giornaliero che riprende da dove si è fermato; riepiloghi 900 s; il lavoro già in coda prende il limite nuovo.
+
+### SOC: passi per gli alert WatchGuard, dati di tutti i PC, grafica di ticket e incidenti (21/12/2026)
+- `security/services/investigation.py`: procedure per malware, exploit, siti pericolosi, programmi bloccati e stessa minaccia su più PC; «Cosa sappiamo» con le cose in comune e i dati di ogni PC.
+- `case_detail.html`, `incident_detail.html`, `alert_detail.html`, `scheda-alert.css` (serve `collectstatic`): righe sottili al posto dei riquadri; nel ticket le attività stanno accanto alla gestione. Guide aggiornate.
+
+### Anagrafica: contratti da sistemare, periodo di prova, storia in azienda, elenco compatto (21/12/2026)
+- Elenco dipendenti (`dipendenti_list.html`, `views/dipendenti.py`, `services/contratti_da_sistemare.py`): tessera e filtro «Contratti da sistemare», solo con permesso HR: senza contratto in vigore, a termine senza data di fine, senza livello o CCNL.
+- «Contratto & Inquadramento»: avviso (senza blocco) se un contratto a termine non ha la data di fine, CCNL visibile e modificabile, «Fine periodo di prova» alla registrazione del contratto. «↻ Rinnova» ora mostra anche nelle tendine i valori già compilati.
+- Scheda, «Storia in azienda» (`services/storia_persona.py`, `_storia_persona.html`): assunzione, contratti, cambiamenti organizzativi e retribuzione in una sola linea del tempo con filtri; sostituisce «Storico cambiamenti organizzativi». Contratti e retribuzione solo con permesso HR.
+- Elenco più compatto (`formazione_design.css`, `.fmd-compatta`): tessere su una riga, testata su una riga, tendine dei filtri leggibili, «Contratti in scadenza» solo se ce ne sono.
+- Guida dell'elenco, Centro guide, `docs/moduli/anagrafica.md`. Test: `tests_contratti_prova_storia.py`. Nessuna migrazione; serve `collectstatic`.
+
+### SOC: scheda alert senza riquadri grigi (21/12/2026)
+- `security/templates/security/alert_detail.html`, `partials/alert_lifecycle_panel.html`, `partials/alert_accorpato.html`, `security/static/security/scheda-alert.css` (nuovo, serve `collectstatic`): dati su una riga sottile, azioni compatte a destra; negli alert WatchGuard accorpati una riga per PC e minaccia (`wg_minacce.riepilogo`). Vale per tutte le schede alert. Guide aggiornate.
+
 ### Anagrafica: messaggi di esito in quattro pagine Formazione e test riallineati (21/12/2026)
 - `formazione_edizioni_copia.html`, `formazione_giorno.html`, `formazione_hrtools_confronto.html`, `formazione_registro_corsi.html`: mostrano i messaggi di esito, prima non comparivano.
 - Test di Anagrafica aggiornati alle regole in vigore (qualifiche da seguire, allegati .mp4, menu Ruoli, archivio report) e file chiusi su Windows. `tests_mansioni_rischio_unificazione.py` torna indietro di oltre 150 migrazioni: si esegue solo con `PN_TEST_MIGRAZIONI=1`. Nessuna migrazione, niente `collectstatic`.

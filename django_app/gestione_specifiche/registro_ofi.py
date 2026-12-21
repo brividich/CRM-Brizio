@@ -23,6 +23,9 @@ _OFI_BASE = 1000  # coerente con gestione_specifiche.ofi._OFI_BASE
 MODULO_LABELS = {
     "gestione_specifiche": "Specifiche / MOD.133",
     "sistema_gestione": "Sistema di gestione / Audit",
+    "anomalie": "Non conformità di produzione",
+    "rilevazione_incidenti": "Segnalazioni di sicurezza",
+    "suggestion_corner": "Suggestion Corner",
 }
 
 

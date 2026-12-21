@@ -489,6 +489,33 @@ class CicloTests(_ConArchivio):
         imp.save()
         self.assertEqual(ciclo.esegui(), {"attivo": False})
 
+    def test_giornaliero_interrotto_riprende_dal_passo_che_manca(self):
+        from unittest import mock
+
+        from registro_log import archivio, ciclo
+
+        mattina = timezone.localtime().replace(hour=8)
+        with mock.patch.object(ciclo.timezone, "localtime", return_value=mattina), \
+                mock.patch.object(archivio, "copia_mancanti", return_value={"copiati": 0}) as copia, \
+                mock.patch.object(archivio, "verifica_a_rotazione", side_effect=[RuntimeError("interrotto"), {"verificati": 1}]):
+            with self.assertRaises(RuntimeError):
+                ciclo.giornaliero()
+            self.assertEqual(ciclo.giornaliero()["verifica"], {"verificati": 1})
+            self.assertIsNone(ciclo.giornaliero())
+        copia.assert_called_once()
+
+    def test_archivio_lento_non_ferma_alert_e_promemoria(self):
+        from unittest import mock
+
+        from registro_log import ciclo
+
+        ordine = []
+        with mock.patch.object(ciclo, "_passo", side_effect=lambda nome, _f: ordine.append(nome)), \
+                mock.patch("registro_log.models.Impostazioni.corrente", return_value=mock.Mock(attivo=True)):
+            ciclo.esegui()
+        self.assertEqual(ordine[-2:], ["sigilli", "giornaliero"])
+        self.assertLess(ordine.index("soc"), ordine.index("sigilli"))
+
 
 class SocMenoRumoreTests(TestCase):
     """Analisi SOC 14/12/2026, blocco 3 (dati sintetici): meno alert dal Registro accessi, nessun segnale perso."""

@@ -153,6 +153,14 @@ GUIDA = {
                       "correggono lì. Se i contratti sono tutti finiti vale l'ultimo."),
                 ("p", "Il codice fiscale inserito o corretto nella scheda si aggiorna da solo anche sui contratti "
                       "già registrati della persona; se è vuoto o incompleto i contratti restano come sono."),
+                ("p", "«Contratti da sistemare» (tessera e filtro dell'elenco dipendenti, solo con permesso HR) trova chi è "
+                      "nell'organico e non ha un contratto in vigore, oppure ne ha uno a termine senza data di fine, "
+                      "senza livello o senza CCNL; sotto il nome compare cosa manca. Si corregge dalla scheda, in "
+                      "«Contratto & Inquadramento». Un contratto a termine senza data di fine si salva lo stesso, con un "
+                      "avviso: senza quella data la scadenza non viene segnalata."),
+                ("p", "«Fine periodo di prova» si indica quando si aggiunge il contratto («+ Aggiungi riga manualmente»): la "
+                      "prova parte con il contratto, deve finire entro la sua durata e la scadenza compare nello "
+                      "scadenzario e nei promemoria. Nei rinnovi si lascia vuota."),
                 ("p", "«Dati incompleti» (riquadro dell'elenco dipendenti, solo con permesso HR) conta le schede in "
                       "elenco senza titolo di studio o senza patente indicata; un clic, o il menu «Dati incompleti» "
                       "accanto a «Filtra», filtra l'elenco e l'export, e sotto ogni nome compare cosa manca. La patente "
@@ -170,7 +178,7 @@ GUIDA = {
                       "indietro si riapre la stessa. I campi senza valore («—») sono raccolti sotto «Mostra i N campi "
                       "vuoti»; le aggiunte (mansione di rischio individuale, visita facoltativa, esposizione diretta) e "
                       "«Collega un account…» si aprono con il loro link. In «Statistiche attività» i contatori a zero "
-                      "sono una riga piccola. Lo «Storico cambiamenti organizzativi» è in Anagrafica sotto gli Spostamenti. "
+                      "sono una riga piccola. La «Storia in azienda» è in Anagrafica sotto gli Spostamenti: assunzione, contratti e livelli, reparto, ruolo e mansione, voci fisse della retribuzione, con i filtri in alto (contratti e retribuzione solo con permesso HR). "
                       "Senza una pratica di onboarding in corso, «+ Avvia l'onboarding» si apre con il suo link. I "
                       "vecchi indirizzi (…/#scheda-ferie, #scheda-dpi, #scheda-timbri, #scheda-onboarding) aprono la "
                       "scheda che ora li contiene."),
@@ -1630,7 +1638,7 @@ GUIDA = {
                       "(«Ruolo qualifica aggiunta» / «Ruolo qualifica tolta»). Lo storico dei ruoli comprende anche gli "
                       "ambiti."),
                 ("p", "Le modifiche dei singoli dipendenti (chi faceva quale mansione e ruolo, da quando) restano nella "
-                      "scheda: Anagrafica → Spostamenti e «Storico cambiamenti organizzativi». Le modifiche fatte da un "
+                      "scheda: Anagrafica → Spostamenti e «Storia in azienda». Le modifiche fatte da un "
                       "comando o da un task compaiono senza nome utente."),
             ],
         },

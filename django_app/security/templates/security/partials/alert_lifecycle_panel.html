@@ -1,39 +1,63 @@
 <aside id="alert-lifecycle-panel" class="sec-panel">
   <div class="sec-section-head">
-    <h2>Azioni rapide</h2>
+    <h2>Cosa vuoi fare?</h2>
     <span id="alert-status">{% include "security/partials/alert_status.html" with alert=alert %}</span>
   </div>
 
   {% if action_result %}
     <p class="sec-action-result">{{ action_result }}{% if action_result_canonical %}<span class="sec-sr-only">{{ action_result_canonical }}</span>{% endif %}</p>
   {% endif %}
-
-  {% if can_acknowledge %}
-    <form class="sec-grid" method="post" action="{% url 'security:alert_action' alert.pk 'acknowledge' %}" hx-post="{% url 'security:alert_action' alert.pk 'acknowledge' %}" hx-target="#alert-lifecycle-panel" hx-swap="outerHTML">
-      {% csrf_token %}
-      <label>Motivo <input type="text" name="reason" placeholder="Nota di triage"></label>
-      <button type="submit">Prendi in carico</button>
-    </form>
-  {% endif %}
-
-  {% if can_snooze %}
-    <form class="sec-grid" style="margin-top: 10px;" method="post" action="{% url 'security:alert_action' alert.pk 'snooze' %}" hx-post="{% url 'security:alert_action' alert.pk 'snooze' %}" hx-target="#alert-lifecycle-panel" hx-swap="outerHTML">
-      {% csrf_token %}
-      <label>Motivo <input type="text" name="reason" placeholder="Motivo posticipo"></label>
-      <label>Posticipa fino a <input type="datetime-local" name="snooze_until"></label>
-      <button type="submit">Posticipa</button>
-    </form>
-  {% endif %}
-
   {% if action_error %}<p class="sec-message sec-error" role="alert">{{ action_error }}</p>{% endif %}
 
-  {% if can_close %}
-    <form style="margin-top: 10px;" method="post" action="{% url 'security:alert_riverifica' alert.pk %}" hx-post="{% url 'security:alert_riverifica' alert.pk %}" hx-target="#riverifica-out" hx-swap="innerHTML">
+  <div class="sa-azioni">
+    {% if can_acknowledge %}
+    <form class="sa-larga" method="post" action="{% url 'security:alert_action' alert.pk 'acknowledge' %}" hx-post="{% url 'security:alert_action' alert.pk 'acknowledge' %}" hx-target="#alert-lifecycle-panel" hx-swap="outerHTML">
       {% csrf_token %}
-      <button type="submit" class="sec-button" title="Rifà il controllo con i dati di adesso: se il problema non c'è più, l'alert si chiude da solo" data-busy-label="Controllo in corso…">Riverifica: c'è ancora?</button>
+      <input type="text" name="reason" aria-label="Nota di presa in carico" placeholder="Nota (facoltativa)" style="width:100%;margin-bottom:8px">
+      <button type="submit" class="sec-button-primary">Prendi in carico</button>
     </form>
-    <div id="riverifica-out" aria-live="polite"></div>
-  {% endif %}
+    {% endif %}
+    {% if can_reopen %}
+    <form class="sa-larga" method="post" action="{% url 'security:alert_action' alert.pk 'reopen' %}" hx-post="{% url 'security:alert_action' alert.pk 'reopen' %}" hx-target="#alert-lifecycle-panel" hx-swap="outerHTML">
+      {% csrf_token %}
+      <input type="text" name="reason" aria-label="Motivo riapertura" placeholder="Motivo riapertura" style="width:100%;margin-bottom:8px">
+      <button class="sec-button-primary" type="submit">Riapri</button>
+    </form>
+    {% endif %}
+    {% if can_close %}
+    <form method="post" action="{% url 'security:alert_riverifica' alert.pk %}" hx-post="{% url 'security:alert_riverifica' alert.pk %}" hx-target="#riverifica-out" hx-swap="innerHTML">
+      {% csrf_token %}
+      <button type="submit" class="sec-button" title="C'è ancora? Rifà il controllo con i dati di adesso: se il problema non c'è più, l'alert si chiude da solo" data-busy-label="Controllo in corso…">Riverifica</button>
+    </form>
+    {% endif %}
+    {% if can_snooze %}
+    <details>
+      <summary>Posticipa…</summary>
+      <form method="post" action="{% url 'security:alert_action' alert.pk 'snooze' %}" hx-post="{% url 'security:alert_action' alert.pk 'snooze' %}" hx-target="#alert-lifecycle-panel" hx-swap="outerHTML">
+        {% csrf_token %}
+        <label>Fino a <input type="datetime-local" name="snooze_until"></label>
+        <label>Motivo <input type="text" name="reason" placeholder="Facoltativo"></label>
+        <button type="submit">Posticipa</button>
+      </form>
+    </details>
+    {% endif %}
+    {% if can_mute %}
+    <details>
+      <summary>Silenzia…</summary>
+      <form method="post" action="{% url 'security:alert_action' alert.pk 'mute' %}" hx-post="{% url 'security:alert_action' alert.pk 'mute' %}" hx-target="#alert-lifecycle-panel" hx-swap="outerHTML">
+        {% csrf_token %}
+        <label>Motivo <input type="text" name="reason" required placeholder="Perché silenziarlo"></label>
+        <button type="submit">Silenzia</button>
+      </form>
+    </details>
+    {% endif %}
+    {% if not ha_incidente %}
+    <form method="post" action="{% url 'security:incident_from_alert' alert.pk %}">
+      {% csrf_token %}<button type="submit" class="sec-button" title="Registro incidenti NIS2/GDPR: eredita titolo, severità, data e PC">Apri incidente</button>
+    </form>
+    {% endif %}
+    {% if can_close %}<div id="riverifica-out" class="sa-larga" aria-live="polite"></div>{% endif %}
+  </div>
 
   {% if learning.rule %}
     <p class="sec-badge sec-badge-muted" title="{{ learning.rule.reason }}">Soppressione appresa attiva fino al {{ learning.rule.expires_at|date:"d/m/Y" }}: le prossime occorrenze non creano alert.</p>
@@ -44,25 +68,10 @@
   {% endif %}
 
   {% if can_close %}
-    <form class="sec-grid" style="margin-top: 10px;" method="post" action="{% url 'security:alert_action' alert.pk 'close' %}" hx-post="{% url 'security:alert_action' alert.pk 'close' %}" hx-target="#alert-lifecycle-panel" hx-swap="outerHTML">
+    <form class="sa-chiudi" method="post" action="{% url 'security:alert_action' alert.pk 'close' %}" hx-post="{% url 'security:alert_action' alert.pk 'close' %}" hx-target="#alert-lifecycle-panel" hx-swap="outerHTML">
       {% csrf_token %}
       {% include "security/partials/motivo_chiusura.html" %}
-      <button type="submit" class="sec-button-primary">Chiudi</button>
-    </form>
-  {% endif %}
-  {% if can_mute %}
-    <form class="sec-grid" style="margin-top: 10px;" method="post" action="{% url 'security:alert_action' alert.pk 'mute' %}" hx-post="{% url 'security:alert_action' alert.pk 'mute' %}" hx-target="#alert-lifecycle-panel" hx-swap="outerHTML">
-      {% csrf_token %}
-      <label>Motivo <input type="text" name="reason" required placeholder="Perché silenziarlo"></label>
-      <button type="submit">Silenzia</button>
-    </form>
-  {% endif %}
-
-  {% if can_reopen %}
-    <form method="post" action="{% url 'security:alert_action' alert.pk 'reopen' %}" hx-post="{% url 'security:alert_action' alert.pk 'reopen' %}" hx-target="#alert-lifecycle-panel" hx-swap="outerHTML">
-      {% csrf_token %}
-      <label>Motivo <input type="text" name="reason" placeholder="Motivo riapertura"></label>
-      <button class="sec-button-primary" type="submit">Riapri</button>
+      <button type="submit">Chiudi</button>
     </form>
   {% endif %}
 </aside>

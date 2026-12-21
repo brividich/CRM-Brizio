@@ -67,6 +67,7 @@
     </form>
     {% elif nc.part145 %}<span class="btn btn-sm btn-danger" style="cursor:default;">Componente Part 145</span>{% endif %}
     <a href="{{ gestione_url }}" class="btn btn-secondary btn-sm">Anomalie dell'OP</a>
+    {% load registro_ofi_collegata %}{% ofi_collegata "nc" nc.pk %}
     <a href="{% url 'anomalie_nc_pdf' nc.pk %}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">PDF</a>
   </div>
 </div>

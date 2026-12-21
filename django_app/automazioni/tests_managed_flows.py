@@ -257,6 +257,10 @@ class ManagedFlowsTests(TestCase):
         broker = FlowBroker(list_key=Conf.CLUSTER_NAME)
         first = broker.enqueue(self.package())
         self.assertEqual(broker.enqueue(self.package()), first)
+        # Il limite di tempo cambia nel codice: il lavoro già in coda lo prende, senza una seconda riga.
+        nuovo = SignedPackage.dumps({**SignedPackage.loads(self.package()), "timeout": 590})
+        self.assertEqual(broker.enqueue(nuovo), first)
+        self.assertEqual(SignedPackage.loads(OrmQ.objects.get(pk=first).payload)["timeout"], 590)
         second = broker.enqueue(self.package(manual=True))
         self.assertNotEqual(first, second)
         broker.acknowledge(first)

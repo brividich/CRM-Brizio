@@ -69,7 +69,8 @@ class SegnalaTests(TestCase):
                 promemoria._salva_stato(stato)
             return promemoria.esegui(forza=True)
 
-    def test_alert_e_mail_una_volta_poi_chiusura_da_solo(self):
+    @mock.patch.object(promemoria, "riepilogo_settimanale", return_value=None)  # di lunedì aggiunge una mail
+    def test_alert_e_mail_una_volta_poi_chiusura_da_solo(self, _riepilogo):
         ieri = (timezone.localdate() - timedelta(days=2)).isoformat()
         esito = self._esegui(_semaforo(copia="15 sigilli di più di un giorno fa non ancora copiati."), {"copia": ieri})
         self.assertEqual((esito["aperti"], esito["mail"]), (1, 1))

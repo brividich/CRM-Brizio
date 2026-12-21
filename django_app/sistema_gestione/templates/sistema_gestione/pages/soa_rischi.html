@@ -16,7 +16,7 @@
 
   {% if not analisi.minacce and not analisi.scenari %}
   <section class="rc-card sg-section"><h2>Nessuna analisi del rischio in questa revisione</h2>
-    <p>L'analisi si importa dal PDF del MOD.165 con il comando <code>importa_rischi_mod165</code> (amministratori), dopo la Control Matrix della stessa revisione. In bozza le minacce e gli scenari OT si possono anche inserire a mano.</p>
+    <p>L'analisi si carica insieme alla SoA da <a href="{% url 'sistema_gestione:avvio' %}">Avvio guidato</a>. In bozza le minacce e gli scenari OT si possono anche inserire a mano.</p>
     {% if puo_modificare %}<p class="sg-actions"><a class="btn" href="{% url 'sistema_gestione:soa_rischio_minaccia_nuova' revisione.numero %}">Aggiungi una minaccia</a><a class="btn btn-secondary" href="{% url 'sistema_gestione:soa_rischio_ot_nuovo' revisione.numero %}">Aggiungi uno scenario OT</a></p>{% endif %}
   </section>
   {% else %}
