@@ -72,7 +72,7 @@ def attention_items(now=None):
     extra = alerts.count() - 5
     if extra > 0:
         items.append(_item("high", "Alert", f"Altri {extra} alert critici o alti aperti", "",
-                           reverse("security:alerts_list") + "?status=active&severity=critical&severity=high"))
+                           reverse("security:segnalazioni") + "?tipo=alert&gravita=critical&gravita=high"))
 
     # Backup contati per PC, come il riquadro «PC con backup ko» e la pagina Backup (filtro «Solo backup ko»).
     from security.services import metriche
@@ -143,7 +143,8 @@ def attention_items(now=None):
     cve = metriche.cve_sui_pc()
     if cve.extra["gravi"]:
         items.append(_item("high", "Vulnerabilità", f"{cve.extra['gravi']} CVE gravi colpiscono i nostri PC",
-                           "sfruttate (CISA KEV) o con CVSS 9 o più, secondo l'inventario software", cve.url))
+                           "sfruttate (CISA KEV) o con CVSS 9 o più, secondo l'inventario software",
+                           reverse("security:vulnerabilities") + "?esito=gravi"))
     try:
         from security.services.source_heartbeat import source_status_rows
 

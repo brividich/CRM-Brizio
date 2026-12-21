@@ -2,12 +2,12 @@
 {% load security_i18n %}
 {% with a=report.alerts b=report.backup v=report.vulnerabilities vpn=report.vpn t=report.tickets inc=report.incidents ing=report.ingestion %}
 <section class="sec-grid sec-kpi-grid" style="margin-top: 12px;">
-  <a class="sec-panel sec-kpi-card sec-card-link kpi-link" href="{% url 'security:alerts_list' %}?status=all&amp;dal={{ report.start|date:'Y-m-d' }}&amp;al={{ report.end|date:'Y-m-d' }}" title="Apri gli alert creati nel periodo">
+  <a class="sec-panel sec-kpi-card sec-card-link kpi-link" href="{% url 'security:segnalazioni' %}?tipo=alert&amp;stato=tutte&amp;dal={{ report.start|date:'Y-m-d' }}&amp;al={{ report.end|date:'Y-m-d' }}" title="Apri gli alert creati nel periodo">
     <span class="sec-kpi-label">Alert creati</span>
     <strong class="sec-kpi-value">{{ a.created }}</strong>
     <span class="sec-kpi-delta{% if not a.open_now %} sec-good{% endif %}">{{ a.open_now }} ancora apert{{ a.open_now|pluralize:"o,i" }}</span>
   </a>
-  <a class="sec-panel sec-kpi-card sec-card-link kpi-link" href="{% url 'security:alerts_list' %}?status=all&amp;chiusi_dal={{ report.start|date:'Y-m-d' }}&amp;chiusi_al={{ report.end|date:'Y-m-d' }}" title="Apri gli alert chiusi nel periodo: la media è calcolata su questi">
+  <a class="sec-panel sec-kpi-card sec-card-link kpi-link" href="{% url 'security:segnalazioni' %}?tipo=alert&amp;stato=tutte&amp;chiusi_dal={{ report.start|date:'Y-m-d' }}&amp;chiusi_al={{ report.end|date:'Y-m-d' }}" title="Apri gli alert chiusi nel periodo: la media è calcolata su questi">
     <span class="sec-kpi-label">Tempo medio di chiusura</span>
     <strong class="sec-kpi-value">{% if a.mean_hours_to_close is not None %}{{ a.mean_hours_to_close|floatformat:1 }} h{% else %}—{% endif %}</strong>
     <span class="sec-kpi-delta sec-good">{{ a.closed }} alert chius{{ a.closed|pluralize:"o,i" }}</span>

@@ -62,7 +62,7 @@ class MenuGruppiTests(TestCase):
 
     def test_segnalazioni_quattro_schede_e_pagine_di_dettaglio_dentro_da_gestire(self):
         # Da gestire, Proposte AI, ThreatSync (fase 5 WatchGuard, 17/12/2026), Eventi grezzi.
-        for route in ("segnalazioni", "alerts_list", "tickets_list", "incidents"):
+        for route in ("segnalazioni", "incidents"):
             sub, _terza = self._sottomenu(route)
             self.assertEqual(sub.count("<a "), 4, route)
             self.assertIn('class="active" aria-current="page">Da gestire</a>', sub, route)

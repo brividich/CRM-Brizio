@@ -87,10 +87,12 @@ def build_review(days=30, now=None, inizio=None, fine=None):
     recurring.sort(key=lambda row: -row["total"])
     false_positives.sort(key=lambda row: -row["false_positive"])
 
+    # A giorni interi, come il filtro «Creati … al» che il collegamento apre: stesso numero.
+    fermi_al = timezone.localdate(now) - timedelta(days=8)
     stale_alerts = list(
-        SecurityAlert.objects.filter(status__in=ACTIVE_ALERT_STATUSES, created_at__lt=now - timedelta(days=7)).order_by("created_at")[:8]
+        SecurityAlert.objects.filter(status__in=ACTIVE_ALERT_STATUSES, created_at__date__lte=fermi_al).order_by("created_at")[:8]
     )
-    stale_alerts_total = SecurityAlert.objects.filter(status__in=ACTIVE_ALERT_STATUSES, created_at__lt=now - timedelta(days=7)).count()
+    stale_alerts_total = SecurityAlert.objects.filter(status__in=ACTIVE_ALERT_STATUSES, created_at__date__lte=fermi_al).count()
     active_cases = SecurityRemediationTicket.objects.filter(status__in=ACTIVE_CASE_STATUSES)
     stale_cases = list(active_cases.filter(updated_at__lt=now - timedelta(days=14)).order_by("updated_at")[:8])
     unassigned_cases = active_cases.filter(assignee__isnull=True).count()
@@ -139,6 +141,7 @@ def build_review(days=30, now=None, inizio=None, fine=None):
         "false_positives": false_positives[:6],
         "stale_alerts": stale_alerts,
         "stale_alerts_total": stale_alerts_total,
+        "fermi_al": fermi_al,
         "stale_cases": stale_cases,
         "unassigned_cases": unassigned_cases,
         "discarded_by_rule": sorted(discarded_by_rule.items(), key=lambda item: -item[1])[:8],

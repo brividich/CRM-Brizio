@@ -13,23 +13,35 @@
       <a class="hub-kpi{% if chip.tono == 'critical' or chip.tono == 'high' %} hub-kpi--pericolo{% elif chip.tono %} hub-kpi--avviso{% endif %}{% if chip.active %} is-active{% endif %}{% if not chip.count %} is-zero{% endif %}" href="{{ chip.url }}" title="{{ chip.title }}"{% if chip.active %} aria-current="true"{% endif %}><span class="hub-kpi__n">{{ chip.count }}</span><span class="hub-kpi__l">{{ chip.label }}</span></a>
     {% endfor %}
   </nav>
+  <div class="sec-chip-row" aria-label="Gravità" style="margin-top:10px">
+    {% for chip in chips_gravita %}{% if chip.count or chip.active %}<a class="sec-chip sev-{{ chip.value }}{% if chip.active %} is-active{% endif %}" href="{{ chip.url }}" aria-pressed="{% if chip.active %}true{% else %}false{% endif %}" title="Clic per {% if chip.active %}togliere{% else %}aggiungere{% endif %} questa gravità">{{ chip.label }} <strong>{{ chip.count }}</strong></a>{% endif %}{% endfor %}
+  </div>
   <form class="sec-filter-bar" method="get">
-    <input type="hidden" name="tipo" value="{{ tipo }}">{% if urgenti %}<input type="hidden" name="urgenti" value="1">{% endif %}{% if scadenza %}<input type="hidden" name="scadenza" value="1">{% endif %}{% if senza %}<input type="hidden" name="senza" value="1">{% endif %}
+    <input type="hidden" name="tipo" value="{{ tipo }}">{% for g in gravita %}<input type="hidden" name="gravita" value="{{ g }}">{% endfor %}{% if urgenti %}<input type="hidden" name="urgenti" value="1">{% endif %}{% if scadenza %}<input type="hidden" name="scadenza" value="1">{% endif %}{% if senza %}<input type="hidden" name="senza" value="1">{% endif %}
     <label>Stato
       <select name="stato">
         {% for chip in chips_stato %}<option value="{{ chip.value }}"{% if chip.active %} selected{% endif %}>{{ chip.label }}</option>{% endfor %}
       </select>
     </label>
-    <label>Gravità
-      <select name="gravita">
-        <option value="">Tutte</option>
-        {% for value, label in gravita_choices %}<option value="{{ value }}"{% if gravita == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
-      </select>
-    </label>
     <label>Cerca <input type="search" name="q" value="{{ q }}" placeholder="titolo, PC, CVE, sorgente…"></label>
+    <details class="soc-altri-filtri"{% if altri_aperti %} open{% endif %}><summary>Altri filtri</summary>
+      <div class="soc-altri-filtri-campi">
+        <label>Fonte <select name="sorgente"><option value="">Tutte</option>{% for f in sorgenti %}<option value="{{ f.pk }}"{% if extra.sorgente == f.pk|stringformat:"s" %} selected{% endif %}>{{ f.name }}</option>{% endfor %}</select></label>
+        <label>Argomento <select name="tema"><option value="">Tutti</option><option value="cve"{% if extra.tema %} selected{% endif %}>Programmi da aggiornare</option></select></label>
+        <label>Rete <select name="ambito"><option value="">Tutto</option><option value="asset_rete"{% if extra.ambito %} selected{% endif %}>Solo rete e asset critici</option></select></label>
+        {% if extra.ambito %}<label>Da <select name="fonte"><option value="">Rete e asset critici</option><option value="rete"{% if extra.fonte == "rete" %} selected{% endif %}>Lettura degli switch</option><option value="critici"{% if extra.fonte == "critici" %} selected{% endif %}>Sorveglianza asset critici</option></select></label>{% endif %}
+        <label>Creati dal <input type="date" name="dal" value="{{ extra.dal|default:'' }}"></label>
+        <label>al <input type="date" name="al" value="{{ extra.al|default:'' }}"></label>
+        <label>Chiusi dal <input type="date" name="chiusi_dal" value="{{ extra.chiusi_dal|default:'' }}"></label>
+        <label>al <input type="date" name="chiusi_al" value="{{ extra.chiusi_al|default:'' }}"></label>
+        <label>Ticket <select name="origine"><option value="">Tutti</option><option value="auto"{% if extra.origine == "auto" %} selected{% endif %}>Aperti dal portale</option><option value="manual"{% if extra.origine == "manual" %} selected{% endif %}>Aperti a mano</option></select></label>
+        <label><input type="checkbox" name="assegnato" value="me"{% if extra.assegnato %} checked{% endif %}> Solo i ticket assegnati a me</label>
+      </div>
+    </details>
     <button class="sec-button-primary" type="submit">Filtra</button>
     <a class="sec-button" href="{% url 'security:segnalazioni' %}">Reimposta</a>
     <a class="sec-button" href="{% querystring formato='csv' page=None %}">Scarica CSV</a>
+    <a class="sec-button" href="{% url 'security:incidents' %}">Registro incidenti</a>
   </form>
 </section>
 
@@ -52,14 +64,14 @@
           <td class="soc-pick-col"><label class="soc-pick" title="Seleziona"><input type="checkbox" class="sec-bulk-item" data-kind="{{ r.kind }}" name="{{ r.kind }}_ids" value="{{ r.pk }}" aria-label="Seleziona {{ r.kind_label }} {{ r.title|truncatechars:60 }}"><span></span></label></td>
           <td><span class="soc-kind kind-{{ r.kind }}"><svg class="soc-ico" aria-hidden="true"><use href="#soc-i-{% if r.kind == 'alert' %}bell{% elif r.kind == 'ticket' %}ticket{% else %}flame{% endif %}"/></svg>{{ r.kind_label }}</span></td>
           <td><span class="sec-badge {{ r.severity }}">{{ r.severity|ui_label }}</span></td>
-          <td class="sec-title-cell"><a href="{{ r.url }}"><strong>{{ r.title|truncatechars:90 }}</strong></a>{% if r.deadline %}<small><span class="sec-badge sec-badge-{{ r.deadline.tone }}">{{ r.deadline.state_label }}</span> {{ r.deadline.label }} · entro {{ r.deadline.due_at|date:"d/m H:i" }}</small>{% endif %}</td>
+          <td class="sec-title-cell"><a href="{{ r.url }}"><strong>{{ r.title|truncatechars:110 }}</strong></a>{% if r.ticket %}<small>nel ticket <a href="{% url 'security:case_detail' r.ticket %}">#{{ r.ticket }}</a></small>{% endif %}{% if r.in_ritardo %}<small><span class="sec-badge sec-badge-warning" title="Nessuna presa in carico entro {{ r.in_ritardo }} h (ISO 27001 5.25)">oltre il tempo di presa in carico</span></small>{% endif %}{% if r.n_alert %}<details class="soc-dentro"><summary>{% if r.n_alert == 1 %}1 alert dentro{% else %}{{ r.n_alert }} alert dentro{% endif %}</summary><ul>{% for a in r.alert %}<li><span class="sec-badge {{ a.severity }}">{{ a.severity|ui_label }}</span> <a href="{% url 'security:alert_detail' a.pk %}">{{ a.title }}</a></li>{% endfor %}{% if r.n_alert > r.alert|length %}<li><a href="{{ r.url }}">Tutti nel ticket</a></li>{% endif %}</ul></details>{% endif %}{% if r.deadline %}<small><span class="sec-badge sec-badge-{{ r.deadline.tone }}">{{ r.deadline.state_label }}</span> {{ r.deadline.label }} · entro {{ r.deadline.due_at|date:"d/m H:i" }}</small>{% endif %}</td>
           <td>{{ r.where|default:"—" }}</td>
           <td><span class="sec-badge {{ r.status }}">{{ r.status|ui_label }}</span></td>
           <td class="sec-nowrap" title="{{ r.since|date:'d/m/Y H:i' }}">{{ r.since|timesince }}</td>
           <td>{{ r.who|default:"—" }}</td>
         </tr>
       {% empty %}
-        <tr><td colspan="8" class="sec-empty">{% if q or gravita or tipo or urgenti or scadenza or senza or stato != "aperte" %}Nessuna segnalazione corrisponde ai filtri.{% else %}Niente da gestire: nessun alert, ticket o incidente aperto.{% endif %}</td></tr>
+        <tr><td colspan="8" class="sec-empty">{% if q or gravita or tipo or urgenti or scadenza or senza or filtro_extra %}Nessuna segnalazione corrisponde ai filtri.{% else %}Niente da gestire: nessun alert, ticket o incidente aperto.{% endif %}</td></tr>
       {% endfor %}
       </tbody>
     </table>
@@ -78,7 +90,9 @@
             <option value="riverifica" data-kind="alert">Riverifica: c'è ancora?</option>
             <option value="snooze" data-kind="alert">Rimanda fino al…</option>
             <option value="open_case" data-kind="alert">Apri un ticket con i selezionati</option>
+            {% if casi_aperti %}<option value="add_to_case" data-kind="alert">Aggiungi a un ticket aperto</option>{% endif %}
             <option value="assign_me" data-kind="ticket">Assegna a me</option>
+            <option value="assign" data-kind="ticket">Assegna a…</option>
             <option value="status" data-kind="ticket">Cambia stato</option>
             <option value="owner_me" data-kind="incident">Diventa responsabile</option>
             <option value="status" data-kind="incident">Cambia stato</option>
@@ -99,6 +113,10 @@
           <input type="date" name="snooze_until"></label>
         <label class="soc-selmenu-campo" data-show-for="open_case" data-kind="alert"><span>Titolo del ticket <em class="sec-muted">(facoltativo)</em></span>
           <input type="text" name="title"></label>
+        {% if casi_aperti %}<label class="soc-selmenu-campo" data-show-for="add_to_case" data-kind="alert"><span>Ticket</span>
+          <select name="case_id">{% for c in casi_aperti %}<option value="{{ c.pk }}">#{{ c.pk }} {{ c.title|truncatechars:60 }}</option>{% endfor %}</select></label>{% endif %}
+        <label class="soc-selmenu-campo" data-show-for="assign" data-kind="ticket"><span>A chi</span>
+          <select name="assignee">{% for u in utenti %}<option value="{{ u.pk }}">{{ u.get_full_name|default:u.username }}</option>{% endfor %}</select></label>
         <label class="soc-selmenu-campo" data-show-for="status" data-kind="ticket"><span>Nuovo stato</span>
           <select name="status">{% for value, label in ticket_stati %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></label>
         <label class="soc-selmenu-campo" data-show-for="status" data-kind="ticket"><span>Esito <em class="sec-muted">(obbligatorio per chiudere)</em></span>
@@ -125,6 +143,6 @@
   {% if page.has_other_pages %}
     <div class="sec-actions">{% if pagina_prec %}<a class="sec-button" href="{{ pagina_prec }}">‹ Precedenti</a>{% endif %}<span class="sec-small">pagina {{ page.number }} di {{ page.paginator.num_pages }}</span>{% if pagina_succ %}<a class="sec-button" href="{{ pagina_succ }}">Successive ›</a>{% endif %}</div>
   {% endif %}
-  <details class="hub-nota" style="margin-top:8px"><summary>Come si usa</summary><p>Seleziona più righe dello stesso tipo con le caselle (Maiusc+clic per un intervallo) e agisci dalla barra in basso: prendi in carico, chiudi, falso positivo (crea la soppressione appresa), <strong>accetta il rischio e chiudi</strong> (motivo obbligatorio), <strong>rimanda fino al</strong> giorno scelto, apri un ticket; «Applica anche a» estende l'azione agli alert uguali o simili. Dall'anteprima di un alert puoi chiudere insieme i simili: stessa CVE, stesso software, stesso PC. Le regole «non segnalare più» sono in <a href="{% url 'security:suppressions' %}">Soppressioni</a>; gli <a href="{% url 'security:events' %}">Eventi</a> letti dai report sono a parte.</p></details>
+  <details class="hub-nota" style="margin-top:8px"><summary>Come si usa</summary><p>Un alert che sta in un ticket aperto si vede dentro la riga del ticket; con «Alert» in alto si vedono tutti. Seleziona più righe dello stesso tipo con le caselle (Maiusc+clic per un intervallo) e agisci dalla barra in basso: prendi in carico, chiudi (anche con «Non avvisarmi più per questi»), <strong>rimanda fino al</strong> giorno scelto, apri un ticket; «Applica anche a» estende l'azione agli alert uguali o simili. Dall'anteprima di un alert puoi chiudere insieme i simili: stessa CVE, stesso software, stesso PC. Le regole «non segnalare più» sono in <a href="{% url 'security:suppressions' %}">Soppressioni</a>; gli <a href="{% url 'security:events' %}">Eventi</a> letti dai report sono a parte.</p></details>
 </section>
 {% endblock %}

@@ -167,94 +167,12 @@ def _cosa_fare():
 
 @ensure_csrf_cookie
 def alerts_list(request):
-    return alerts_list_pagina(request)
+    """Vecchia Coda alert: ora è Segnalazioni filtrata per alert (un elenco solo)."""
+    from .views_work import verso_segnalazioni
 
-
-def alerts_list_pagina(request, *, pagina_rete: bool = False):
-    """Coda alert. Con ``pagina_rete`` è la pagina «Avvisi» di Rete e VPN: stessi alert, filtro «Asset e rete»
-    sempre acceso e, se non scelto altro, solo quelli da gestire (``services.avvisi_rete``)."""
-    from security.services import avvisi_rete
-
-    alerts = SecurityAlert.objects.select_related("source", "event", "event__asset").annotate(evidence_count=Count("evidence_containers")).order_by("-updated_at")
-    ambito = avvisi_rete.AMBITO if pagina_rete else request.GET.get("ambito", "")
-    fonte = request.GET.get("fonte", "") if ambito == avvisi_rete.AMBITO else ""
-    if ambito == avvisi_rete.AMBITO:
-        alerts = avvisi_rete.filtra(alerts, fonte)
-
-    # «active» è la vista di lavoro (tutto ciò che non è chiuso); gli altri valori sono Status.
-    status = request.GET.get("status", "active" if pagina_rete and "status" not in request.GET else "")
-    if status == "active":
-        alerts = alerts.filter(status__in=ACTIVE_ALERT_STATUSES)
-    elif status == "inactive":
-        # Tutto ciò che non è «da gestire»: gli alert chiusi contati dai riquadri del SOC.
-        alerts = alerts.exclude(status__in=ACTIVE_ALERT_STATUSES)
-    elif status in {s[0] for s in Status.choices}:
-        alerts = alerts.filter(status=status)
-    # ?tipo=cve: solo gli alert nati dall'impatto confermato di una CVE (riquadro «Dalla segnalazione
-    # alla correzione» della pagina Vulnerabilità, cve_chiusura.metriche).
-    if request.GET.get("tipo") == "cve":
-        from security.services.cve_impact import IMPACT_EVENT_TYPE
-
-        alerts = alerts.filter(event__event_type__in=(IMPACT_EVENT_TYPE, "cve_programma"))
-
-    source_id = request.GET.get("source")
-    if source_id and source_id.isdigit():
-        alerts = alerts.filter(source_id=int(source_id))
-
-    date_obj = _parse_date(request.GET.get("date"))
-    if date_obj:
-        alerts = alerts.filter(created_at__date=date_obj)
-    # Intervalli (date locali, estremi inclusi) usati dalle tessere del Report periodico:
-    # dal/al = creati nel periodo, chiusi_dal/chiusi_al = chiusi nel periodo.
-    for param, lookup in (("dal", "created_at__date__gte"), ("al", "created_at__date__lte"),
-                          ("chiusi_dal", "closed_at__date__gte"), ("chiusi_al", "closed_at__date__lte")):
-        valore = _parse_date(request.GET.get(param))
-        if valore:
-            alerts = alerts.filter(**{lookup: valore})
-
-    # Conteggi per severità calcolati PRIMA del filtro severità: i chip mostrano quanti
-    # alert ci sono per ciascuna severità con gli altri filtri applicati.
-    severity_counts = {row["severity"]: row["n"] for row in alerts.order_by().values("severity").annotate(n=Count("id"))}
-    # Gravità a scelta multipla: ogni chip accende o spegne la sua gravità (?severity=critical&severity=high).
-    valid = {s[0] for s in Severity.choices}
-    severities = [value for value in request.GET.getlist("severity") if value in valid]
-    if severities:
-        alerts = alerts.filter(severity__in=severities)
-
-    from security.services import esporta_csv
-
-    if esporta_csv.vuole_csv(request):
-        return _alerts_csv(request, alerts)
-
-    from core.paginazione import pagina_elenco
-
-    page_obj = pagina_elenco(request, alerts)
-    severity_chips = [
-        {"value": value, "count": severity_counts.get(value, 0), "active": value in severities,
-         "toggle": _toggle_query(request, "severity", value)}
-        for value, _label in reversed(Severity.choices)
-    ]
-    context = {
-        "alerts": _decorate_alerts(page_obj.object_list),
-        "page_obj": page_obj,
-        "total": page_obj.paginator.count,
-        "severity_chips": severity_chips,
-        "all_count": sum(severity_counts.values()),
-        "sources": SecuritySource.objects.order_by("name"),
-        "severity_choices": Severity.choices,
-        "status_choices": Status.choices,
-        "filters": request.GET,
-        "selected_severities": severities,
-        "query_without_severity": _querystring_without(request, "severity"),
-        "open_cases": _open_cases(),
-        "pagina_rete": pagina_rete,
-        "ambito": ambito,
-        "fonte": fonte,
-        "status_scelto": status,
-        "avvisi_rete": avvisi_rete.conta(),
-        "fonti_rete": [(k, v[0]) for k, v in avvisi_rete.FONTI.items()],
-    }
-    return render(request, "security/alerts_list.html", context)
+    if not can_view_security_center(request.user):
+        return _security_center_denied(request)
+    return verso_segnalazioni(request, "alert")
 
 
 def _alerts_csv(request, alerts):
@@ -289,22 +207,8 @@ def _alerts_csv(request, alerts):
         request, "alert",
         ["N.", "Creato il", "Severità", "Alert", "Sorgente", "Asset", "Stato", "Ultimo evento", "Responsabile", "Ticket",
          "Preso in carico il", "Chiuso il", "Motivo dello stato"],
-        righe, azione="soc_alert_export", filtri=esporta_csv.filtri_get(request, "status", "tipo", "source", "date", "dal", "al", "chiusi_dal", "chiusi_al", "severity"),
+        righe, azione="soc_alert_export", filtri=esporta_csv.filtri_get(request, "stato", "gravita", "q", "sorgente", "dal", "al", "chiusi_dal", "chiusi_al", "ambito", "fonte", "tema"),
     )
-
-
-def _toggle_query(request, key, value):
-    """Query string con ``value`` aggiunto o tolto dalla lista ``key`` (filtri a scelta multipla)."""
-    params = request.GET.copy()
-    values = params.getlist(key)
-    params.setlist(key, [v for v in values if v != value] if value in values else values + [value])
-    return params.urlencode()
-
-
-def _querystring_without(request, key):
-    params = request.GET.copy()
-    params.pop(key, None)
-    return params.urlencode()
 
 
 def _vulnerabilita_scheda(alert, payload) -> dict:
@@ -450,7 +354,7 @@ def evidence_verify(request, pk):
     else:
         messages.error(request, f"Evidenza «{container.title}»: ALTERATA, il contenuto non corrisponde più all'impronta.")
     back = container.alert_id and reverse("security:alert_detail", args=[container.alert_id])
-    return redirect(back or "security:alerts_list")
+    return redirect(back or "security:segnalazioni")
 
 
 def evidence_export(request, pk):
@@ -1573,40 +1477,8 @@ def _alert_case(alert):
     )
 
 
-def _alert_cases(alerts) -> dict:
-    """``{alert_id: ticket più recente}`` per una pagina di alert, come ``_alert_case`` ma in tre query invece di una per riga."""
-    ids = [a.pk for a in alerts]
-    if not ids:
-        return {}
-    candidati = list(SecurityRemediationTicket.objects.filter(alert_id__in=ids).values_list("alert_id", "pk", "updated_at"))
-    candidati += list(SecurityRemediationTicket.linked_alerts.through.objects.filter(securityalert_id__in=ids).values_list(
-        "securityalert_id", "securityremediationticket_id", "securityremediationticket__updated_at"))
-    scelto: dict = {}
-    for alert_id, pk, quando in candidati:
-        if alert_id not in scelto or (quando, pk) > scelto[alert_id]:
-            scelto[alert_id] = (quando, pk)
-    tickets = SecurityRemediationTicket.objects.in_bulk([pk for _q, pk in scelto.values()])
-    return {alert_id: tickets[pk] for alert_id, (_q, pk) in scelto.items() if pk in tickets}
-
-
 def _open_cases():
     return SecurityRemediationTicket.objects.filter(status__in=[Status.NEW, Status.OPEN, Status.IN_PROGRESS]).order_by("-updated_at")[:100]
-
-
-def _decorate_alerts(alerts):
-    from security.services import triage_tempi
-
-    alerts = list(alerts)
-    ticket_di = _alert_cases(alerts)
-    decorated = []
-    for alert in alerts:
-        alert.short_dedup_hash = alert.dedup_hash[:12] if alert.dedup_hash else ""
-        alert.linked_ticket = ticket_di.get(alert.pk)
-        alert.last_seen_at = alert.event.occurred_at if alert.event_id else alert.updated_at
-        decorated.append(alert)
-    # ISO 27001 5.25: «oltre il tempo di presa in carico» (alert.triage), una sola query sul log.
-    triage_tempi.decora(decorated)
-    return decorated
 
 
 def _alert_lifecycle_context(alert):

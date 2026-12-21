@@ -41,7 +41,7 @@ class EsportaCsvTests(TestCase):
         self.source = SecuritySource.objects.create(name="Fonte CSV", vendor="Demo", source_type=SourceType.EMAIL)
 
     def _csv(self, nome, params=None, args=None):
-        risposta = self.client.get(reverse(f"security:{nome}", args=args), {**(params or {}), "formato": "csv"})
+        risposta = self.client.get(reverse(f"security:{nome}", args=args), {**(params or {}), "formato": "csv"}, follow=True)
         self.assertEqual(risposta.status_code, 200, nome)
         self.assertTrue(risposta["Content-Type"].startswith("text/csv"), nome)
         self.assertIn("attachment;", risposta["Content-Disposition"])
@@ -63,7 +63,7 @@ class EsportaCsvTests(TestCase):
         self.assertIn("Critico", testo)       # gravità tradotta
         self.assertNotIn("Alert basso CSV", testo)
         self.assertTrue(AuditLog.objects.filter(azione="soc_alert_export", modulo="security").exists())
-        self.assertContains(self.client.get(reverse("security:alerts_list")), "Scarica CSV")
+        self.assertContains(self.client.get(reverse("security:alerts_list"), follow=True), "Scarica CSV")
         self._negato("alerts_list")
 
     def test_alert_oltre_la_pagina(self):
@@ -149,7 +149,7 @@ class EsportaCsvTests(TestCase):
         for i in range(segnalazioni.PER_KIND_LIMIT + 5):
             SecurityAlert.objects.create(source=self.source, title=f"Segn {i}", severity=Severity.LOW, status=Status.OPEN, dedup_hash=f"s{i}")
         SecurityAlert.objects.create(source=self.source, title="=Segn formula", severity=Severity.HIGH, status=Status.OPEN, dedup_hash="sf")
-        testo = self._csv("segnalazioni", {"tipo": "alert"})
+        testo = self._csv("segnalazioni")
         self.assertIn("Tipo;N.;Titolo;Gravità;Stato;Urgente", testo)
         self.assertEqual(testo.count(";Segn "), segnalazioni.PER_KIND_LIMIT + 5)
         self.assertIn("'=Segn formula", testo)

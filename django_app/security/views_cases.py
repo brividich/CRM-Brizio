@@ -65,60 +65,27 @@ def _back(request):
     target = request.POST.get("next", "")
     if target and url_has_allowed_host_and_scheme(target, allowed_hosts={request.get_host()}, require_https=request.is_secure()):
         return target
-    return "security:alerts_list"
+    return "security:segnalazioni"
 
 
-@ensure_csrf_cookie
 def tickets_list(request):
-    cases = (
-        SecurityRemediationTicket.objects.select_related("source", "alert", "assignee")
-        .annotate(open_tasks=Count("tasks", filter=Q(tasks__done=False)), task_total=Count("tasks"))
-        .order_by("-updated_at")
-    )
-    status = request.GET.get("status", "active")
-    if status == "active":
-        cases = cases.filter(status__in=ACTIVE_CASE_STATUSES)
-    elif status in CASE_STATUSES:
-        cases = cases.filter(status=status)
-    severity = request.GET.get("severity", "")
-    if severity in {s[0] for s in Severity.choices}:
-        cases = cases.filter(severity=severity)
-    assignee = request.GET.get("assignee", "")
-    if assignee == "me":
-        cases = cases.filter(assignee=request.user)
-    elif assignee == "none":
-        cases = cases.filter(assignee__isnull=True)
-    origin = request.GET.get("origin", "")
-    if origin in {SecurityRemediationTicket.ORIGIN_AUTO, SecurityRemediationTicket.ORIGIN_MANUAL}:
-        cases = cases.filter(origin=origin)
-    query = request.GET.get("q", "").strip()
-    if query:
-        cases = cases.filter(Q(title__icontains=query) | Q(cve__icontains=query) | Q(affected_product__icontains=query))
-    from .services import esporta_csv
+    """Vecchia lista Ticket: ora è Segnalazioni filtrata per ticket (un elenco solo)."""
+    from .permissions import can_view_security_center
+    from .views_work import verso_segnalazioni
 
-    if esporta_csv.vuole_csv(request):
-        return _tickets_csv(request, cases)
-    from core.paginazione import pagina_elenco
+    if not can_view_security_center(request.user):
+        from .views import _security_center_denied
 
-    page_obj = pagina_elenco(request, cases)
-    return render(
-        request,
-        "security/tickets_list.html",
-        {
-            "tickets": page_obj.object_list,
-            "page_obj": page_obj,
-            "total": page_obj.paginator.count,
-            "filters": {"status": status, "severity": severity, "assignee": assignee, "origin": origin, "q": query},
-            "status_choices": [(value, value) for value in CASE_STATUSES],
-            "severity_choices": Severity.choices,
-            "users": _assignable_users(),
-        },
-    )
+        return _security_center_denied(request)
+    return verso_segnalazioni(request, "ticket")
 
 
 def _tickets_csv(request, cases):
     """Tutti i ticket del filtro (non solo la pagina mostrata)."""
     from .services import esporta_csv
+
+    cases = (cases.select_related("source", "alert", "assignee").order_by("-updated_at")
+             .annotate(open_tasks=Count("tasks", filter=Q(tasks__done=False)), task_total=Count("tasks")))
 
     def nome(u):
         return (u.get_full_name() or u.get_username()) if u else ""
@@ -133,7 +100,7 @@ def _tickets_csv(request, cases):
         request, "ticket",
         ["N.", "Aperto il", "Stato", "Severità", "Ticket", "Sorgente", "Origine", "CVE", "Prodotto", "Responsabile",
          "Attività da fare", "Attività totali", "Occorrenze", "Aggiornato il", "Chiuso il", "Esito"],
-        righe, azione="soc_ticket_export", filtri=esporta_csv.filtri_get(request, "status", "severity", "assignee", "origin", "q"),
+        righe, azione="soc_ticket_export", filtri=esporta_csv.filtri_get(request, "stato", "gravita", "q", "senza", "assegnato", "origine"),
     )
 
 

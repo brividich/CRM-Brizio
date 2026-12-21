@@ -192,12 +192,16 @@ def _chiave(source_id, event_type, codice, campi) -> str:
     return make_hash("silenzia", source_id, event_type, codice.split(":")[0], *(f"{k}={appresa._norm(v)}" for k, v in sorted(campi.items())))
 
 
+# Mai proposti: un backup fallito e le modifiche o gli accessi degli amministratori vanno visti ogni volta. A mano si può.
+MAI_PROPOSTI = ("backup_job", "entra_audit", "entra_accesso")
+
+
 def _calcola_proposte() -> list[dict]:
     da = timezone.now() - timedelta(days=GIORNI_PROPOSTE)
     finti = type("E", (), {})
     gruppi: dict[str, dict] = {}
     logs = (SecurityAlertActionLog.objects.filter(action__in=("close", "false_positive"), created_at__gte=da, alert__event__isnull=False)
-            .exclude(alert__event__event_type__in=TIPI_ESCLUSI).order_by("created_at")
+            .exclude(alert__event__event_type__in=(*TIPI_ESCLUSI, *MAI_PROPOSTI)).order_by("created_at")
             .values_list("alert_id", "actor", "action", "details", "created_at", "alert__source_id", "alert__event__event_type", "alert__event__payload"))
     for pk, actor, azione, dettagli, quando, source_id, tipo, payload in logs.iterator(chunk_size=500):
         if appresa.is_system_actor(actor):

@@ -53,12 +53,12 @@ LETTURE = (
     Lettura("defender_alert", "Alert di Microsoft Defender", "Microsoft 365",
             "Alert (e incidenti, se acceso) di Defender aggiornati dall'ultimo giro: diventano alert del SOC.",
             "ogni 15 minuti", "security.services.defender_alerts:run", ("defender.alert.attivo",), "graph",
-            "security:alerts_list", "Alert"),
+            "security:segnalazioni", "Segnalazioni"),
     Lettura("entra", "Microsoft Entra ID", "Microsoft 365",
             "Account di ex dipendenti ancora attivi, modifiche amministrative sensibili, accessi sospetti.",
             "ogni 15 minuti", "security.services.entra_signals:run",
             ("entra.account_cessati.attivo", "entra.audit.attivo", "entra.accessi.attivo"), "graph",
-            "security:alerts_list", "Alert"),
+            "security:segnalazioni", "Segnalazioni"),
     Lettura("secure_score", "Secure Score", "Microsoft 365",
             "Punteggio di Microsoft Secure Score e le azioni che valgono di più.",
             "ogni 12 ore", "security.services.secure_score:aggiorna", ("defender.secure_score.attivo",), "graph",
@@ -94,7 +94,7 @@ LETTURE = (
             "Malware, PUP, exploit, phishing, URL malevoli, intrusioni, indicatori di attacco e attacchi di rete delle ultime "
             "24 ore, PC per PC, dall'API Endpoint Security: un alert per tipo e PC. Sostituisce la mail «Threats detected».",
             "ogni 30 minuti", "security.services.watchguard_eventi:run", ("watchguard.api.eventi",), "watchguard",
-            "security:alerts_list", "Alert"),
+            "security:segnalazioni", "Segnalazioni"),
     Lettura("threatsync", "Incidenti ThreatSync (API)", "WatchGuard",
             "Incidenti dell'XDR di WatchGuard Cloud: un alert per incidente, chiuso quando l'incidente è chiuso su WatchGuard. "
             "Sola lettura.", "ogni 15 minuti", "security.services.threatsync_api:run", ("threatsync.api.attivo",), "watchguard",
@@ -113,7 +113,7 @@ LETTURE = (
             "(Contatori IT) e con l'agente WatchGuard dei PC: alert solo se una versione installata è colpita. "
             "Serve l'accesso a Internet verso psirt.watchguard.com.",
             "ogni mattina alle 07:05", "security.services.psirt_watchguard:run", ("psirt.watchguard.attivo",),
-            dati_url="security:alerts_list", dati_label="Alert", lunga=True),
+            dati_url="security:segnalazioni", dati_label="Segnalazioni", lunga=True),
     Lettura("veeam", "Backup da Veeam (API)", "Backup",
             "Sessioni di backup concluse con l'esito di ogni macchina e lo spazio dei repository, dall'API REST di Veeam.",
             "ogni 15 minuti", "security.services.veeam_api:run", ("veeam.api.attivo",), "veeam",

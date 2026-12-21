@@ -52,7 +52,7 @@ def segnalazioni_urgenti():
 def segnalazioni_aperte():
     from security.services import segnalazioni
 
-    n = sum(segnalazioni.conteggi().values())
+    n = segnalazioni.aperte()
     return Metrica("aperte", "segnalazioni aperte", "segnalazioni", "adesso", "alert, ticket e incidenti del SOC", n,
                    reverse("security:segnalazioni"), icon="bell", tone="warning" if n else "success")
 
@@ -60,7 +60,7 @@ def segnalazioni_aperte():
 def alert_urgenti():
     n = SecurityAlert.objects.filter(status__in=ACTIVE_ALERT_STATUSES, severity__in=URGENT_SEVERITIES).count()
     return Metrica("alert_urgenti", "alert critici e alti", "alert", "adesso", "regole del SOC sui report", n,
-                   reverse("security:alerts_list") + "?status=active&severity=critical&severity=high", tone="critical" if n else "success")
+                   reverse("security:segnalazioni") + "?tipo=alert&gravita=critical&gravita=high", tone="critical" if n else "success")
 
 
 def scadenze_legali():

@@ -1076,3 +1076,11 @@ body.theme-dark .soc-module .sec-btn-link:hover{color:#93c5fd}
   .cf-titolo, .cf-riga { padding-right: 0; }
   .cf-vai { position: static; display: inline-block; margin-top: 6px; }
 }
+.soc-module .soc-altri-filtri { flex-basis: 100%; order: 9; }
+.soc-module .soc-altri-filtri > summary { cursor: pointer; font-weight: 600; width: max-content; }
+.soc-module .soc-altri-filtri-campi { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: end; padding-top: 10px; }
+.soc-module .soc-dentro > summary { cursor: pointer; font-size: .82rem; width: max-content; color: var(--sec-link, #1d4f91); list-style: none; }
+.soc-module .soc-dentro > summary::before { content: "▸ "; }
+.soc-module .soc-dentro[open] > summary::before { content: "▾ "; }
+.soc-module .soc-dentro ul { list-style: none; margin: 6px 0 2px; padding: 0; display: grid; gap: 4px; }
+.soc-module .soc-dentro li { overflow-wrap: anywhere; }

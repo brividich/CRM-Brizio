@@ -33,10 +33,10 @@ class SocPagesRenderTest(_AuthedSuperuserMixin, TestCase):
         self.assertEqual(self.client.get(reverse("security:dashboard")).status_code, 200)
 
     def test_alerts_list(self):
-        self.assertEqual(self.client.get(reverse("security:alerts_list")).status_code, 200)
+        self.assertEqual(self.client.get(reverse("security:alerts_list"), follow=True).status_code, 200)
 
     def test_tickets_list(self):
-        self.assertEqual(self.client.get(reverse("security:tickets_list")).status_code, 200)
+        self.assertEqual(self.client.get(reverse("security:tickets_list"), follow=True).status_code, 200)
 
     def test_kpis(self):
         self.assertEqual(self.client.get(reverse("security:kpis"), follow=True).status_code, 200)

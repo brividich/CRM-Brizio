@@ -107,7 +107,7 @@ class TriageTests(_Base):
 
     def test_elenco_e_scheda_mostrano_il_ritardo(self):
         alert = self.alert(Severity.CRITICAL, hours_ago=3)
-        self.assertContains(self.client.get(reverse("security:alerts_list")), "oltre il tempo di presa in carico")
+        self.assertContains(self.client.get(reverse("security:segnalazioni") + "?tipo=alert"), "oltre il tempo di presa in carico")
         self.assertContains(self.client.get(reverse("security:alert_detail", args=[alert.pk])), "oltre il tempo di presa in carico")
 
     def test_escalation_una_volta_sola(self):

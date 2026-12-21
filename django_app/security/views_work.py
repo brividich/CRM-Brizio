@@ -11,6 +11,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from .models import (
+    SecuritySource,
     BackupJobRecord,
     SecurityAlert,
     SecurityAsset,
@@ -115,7 +116,50 @@ def my_work(request):
 
 # --- Segnalazioni ----------------------------------------------------------------------
 
-SEGNALAZIONI_PER_PAGINA = 40
+SEGNALAZIONI_PER_PAGINA = 100
+STATI_SEGNALAZIONI = (("aperte", "Da gestire"), ("chiuse", "Chiuse"), ("tutte", "Tutte"), ("acknowledged", "Prese in carico"),
+                      ("in_progress", "In lavorazione"), ("snoozed", "Rimandate"), ("muted", "Silenziate"))
+
+
+def _data(valore):
+    from .views import _parse_date
+
+    return _parse_date(valore)
+
+
+def _filtri_segnalazioni(request) -> dict:
+    """Filtri di un solo tipo, letti e puliti: quelli della vecchia Coda alert, degli Avvisi di rete e dei Ticket."""
+    from .services import avvisi_rete
+
+    g = request.GET
+    ambito = g.get("ambito", "") if g.get("ambito") == avvisi_rete.AMBITO else ""
+    return {
+        "sorgente": int(g["sorgente"]) if g.get("sorgente", "").isdigit() else None,
+        **{k: _data(g.get(k)) for k in ("dal", "al", "chiusi_dal", "chiusi_al")},
+        "ambito": ambito, "fonte": g.get("fonte", "") if ambito and g.get("fonte") in avvisi_rete.FONTI else "",
+        "tema": "cve" if g.get("tema") == "cve" else "",
+        "assegnato": request.user.pk if g.get("assegnato") == "me" else None,
+        "origine": g.get("origine", "") if g.get("origine") in ("auto", "manual") else "",
+    }
+
+
+def _casi_aperti():
+    from .views import _open_cases
+
+    return _open_cases()
+
+
+def verso_segnalazioni(request, tipo="", **fissi):
+    """Le vecchie liste (Coda alert, Ticket, Avvisi di rete) aprono l'elenco unico con gli stessi filtri."""
+    g = request.GET
+    stato = {"": "aperte", "active": "aperte", "all": "tutte", "inactive": "chiuse"}.get(g.get("status", ""), g.get("status", ""))
+    params = {"tipo": tipo, "stato": stato if stato != "aperte" else "", "gravita": g.getlist("severity"), "q": g.get("q", ""),
+              "sorgente": g.get("source", ""), "dal": g.get("dal") or g.get("date", ""), "al": g.get("al") or g.get("date", ""),
+              "chiusi_dal": g.get("chiusi_dal", ""), "chiusi_al": g.get("chiusi_al", ""), "ambito": g.get("ambito", ""),
+              "fonte": g.get("fonte", ""), "tema": "cve" if g.get("tipo") == "cve" else "",
+              "assegnato": "me" if g.get("assignee") == "me" else "", "senza": "1" if g.get("assignee") == "none" else "",
+              "origine": g.get("origin", ""), "formato": g.get("formato", ""), "page": g.get("page", ""), **fissi}
+    return redirect(reverse("security:segnalazioni") + "?" + urlencode({k: v for k, v in params.items() if v}, doseq=True))
 
 
 def segnalazioni(request):
@@ -129,37 +173,50 @@ def segnalazioni(request):
     from django.core.paginator import Paginator
 
     from .services import segnalazioni as svc
+    from .views_cases import _assignable_users
 
-    tipo = request.GET.get("tipo", "")
-    stato = request.GET.get("stato", "aperte")
-    severity = request.GET.get("gravita", "")
+    extra = _filtri_segnalazioni(request)
+    tipo = svc.tipo_dei_filtri(request.GET.get("tipo", ""), extra)
+    stato = svc._stato(request.GET.get("stato", "aperte"))
+    gravita = svc._gravita(request.GET.getlist("gravita"))
     q = request.GET.get("q", "").strip()[:100]
     urgenti = request.GET.get("urgenti") == "1"
     scadenza = request.GET.get("scadenza") == "1"
     senza = request.GET.get("senza") == "1"
-    filtri = {"tipo": tipo, "stato": stato, "severity": severity, "q": q, "urgenti": urgenti, "scadenza": scadenza, "senza": senza}
+    filtri = {"tipo": tipo, "stato": stato, "severity": gravita, "q": q, "urgenti": urgenti, "scadenza": scadenza, "senza": senza, "extra": extra}
     if request.GET.get("formato") == "csv":
-        # Tutte le righe del filtro, anche oltre il taglio per tipo della pagina.
+        # Tutte le righe del filtro, anche oltre il taglio per tipo della pagina. Alert e ticket hanno le loro colonne.
+        if tipo == "alert" and not (urgenti or scadenza):
+            from .views import _alerts_csv
+
+            return _alerts_csv(request, svc._qs_alert(stato, gravita, q, senza=senza, extra=extra)
+                               .select_related("source", "event", "event__asset").order_by("-updated_at"))
+        if tipo == "ticket" and not (urgenti or scadenza):
+            from .views_cases import _tickets_csv
+
+            return _tickets_csv(request, svc._qs_ticket(stato, gravita, q, senza=senza, extra=extra))
         return _segnalazioni_csv(request, svc.elenco(**filtri, tutte=True))
     righe = svc.elenco(**filtri)
-    tipo = tipo if tipo in dict(svc.KINDS) else ""
-    stato = stato if stato in {"aperte", "chiuse", "tutte"} else "aperte"
-    severity = severity if severity in dict(svc.GRAVITA) else ""
     page = Paginator(righe, SEGNALAZIONI_PER_PAGINA).get_page(request.GET.get("page"))
-    counts = svc.conteggi(stato=stato, severity=severity, q=q, senza=senza)
+    svc.completa(page.object_list)
+    counts = svc.conteggi(stato=stato, severity=gravita, q=q, senza=senza, extra=extra, annida=not tipo and stato == "aperte")
     # Le righe si fermano a PER_KIND_LIMIT per tipo: la pagina lo dice invece di
     # mostrare «1200» sopra una lista di 300. I conteggi seguono stato, gravità e ricerca scelti.
     tipi_visibili = [tipo] if tipo else [k for k, _l in svc.KINDS]
-    troncata = any(counts[k] > svc.PER_KIND_LIMIT for k in tipi_visibili) and not (urgenti or scadenza)
+    troncata = any(counts[k] > svc.limite_righe(tipo) for k in tipi_visibili) and not (urgenti or scadenza)
 
     def link(**cambi):
-        params = {"tipo": tipo, "stato": stato, "gravita": severity, "q": q, "urgenti": "1" if urgenti else "",
-                  "scadenza": "1" if scadenza else "", "senza": "1" if senza else ""}
+        params = {"tipo": tipo, "stato": stato if stato != "aperte" else "", "gravita": gravita, "q": q, "urgenti": "1" if urgenti else "",
+                  "scadenza": "1" if scadenza else "", "senza": "1" if senza else "",
+                  **{k: request.GET.get(k, "") for k in (*svc.FILTRI_ALERT, *svc.FILTRI_TICKET) if extra.get(k)}}
         params.update(cambi)
-        return "?" + urlencode({k: v for k, v in params.items() if v and not (k == "stato" and v == "aperte")})
+        return "?" + urlencode({k: v for k, v in params.items() if v}, doseq=True)
 
+    per_gravita = svc.per_gravita(tipo, stato, q, extra)
+    chips_gravita = [{"value": v, "label": l, "count": per_gravita.get(v, 0), "active": v in gravita,
+                      "url": link(gravita=[g for g in gravita if g != v] if v in gravita else [*gravita, v])} for v, l in svc.GRAVITA]
     rapidi = svc.conteggi_rapidi()
-    semplice = stato == "aperte" and not (severity or q)
+    semplice = stato == "aperte" and not (gravita or q or any(extra.values()))
     preset = ("urgenti" if urgenti and not (tipo or scadenza or senza) else "in_scadenza" if scadenza and not (tipo or urgenti or senza)
               else "senza" if senza and not (tipo or urgenti or scadenza) else tipo if tipo and not (urgenti or scadenza or senza)
               else "aperte" if not (tipo or urgenti or scadenza or senza) else "")
@@ -178,17 +235,16 @@ def segnalazioni(request):
         )
     ]
     return render(request, "security/segnalazioni.html", {
-        "page": page, "righe_totali": len(righe), "tipo": tipo, "stato": stato, "gravita": severity, "q": q,
+        "page": page, "righe_totali": len(righe), "tipo": tipo, "stato": stato, "gravita": gravita, "q": q,
         "urgenti": urgenti, "scadenza": scadenza, "senza": senza, "n_urgenti": rapidi["urgenti"],
-        "troncata": troncata, "limite_per_tipo": svc.PER_KIND_LIMIT, "totale_filtri": sum(counts[k] for k in tipi_visibili),
+        "troncata": troncata, "limite_per_tipo": svc.limite_righe(tipo), "totale_filtri": sum(counts[k] for k in tipi_visibili),
         "counts": counts, "chips_rapidi": chips_rapidi,
-        "filtro_extra": bool(severity or q or stato != "aperte"),
-        "chips_stato": [
-            {"value": "aperte", "label": "Da gestire", "active": stato == "aperte"},
-            {"value": "chiuse", "label": "Chiuse", "active": stato == "chiuse"},
-            {"value": "tutte", "label": "Tutte", "active": stato == "tutte"},
-        ],
-        "gravita_choices": svc.GRAVITA,
+        "filtro_extra": bool(gravita or q or stato != "aperte" or any(extra.values())),
+        "extra": {k: request.GET.get(k, "") for k in (*svc.FILTRI_ALERT, *svc.FILTRI_TICKET) if extra.get(k)},
+        "altri_aperti": bool(any(extra.values())), "chips_gravita": chips_gravita,
+        "sorgenti": SecuritySource.objects.order_by("name"), "casi_aperti": _casi_aperti(), "utenti": _assignable_users(),
+        "chips_stato": [{"value": v, "label": l, "active": stato == v} for v, l in STATI_SEGNALAZIONI]
+                       + ([] if stato in dict(STATI_SEGNALAZIONI) else [{"value": stato, "label": ui_label(stato), "active": True}]),
         "ticket_stati": _stati_ticket_bulk(), "estendi_candidati": alert_estendi.CANDIDATI, "incident_stati": SecurityIncident.STATUS_CHOICES,
         "pagina_prec": link(page=page.previous_page_number()) if page.has_previous() else "",
         "pagina_succ": link(page=page.next_page_number()) if page.has_next() else "",
@@ -197,6 +253,7 @@ def segnalazioni(request):
 
 def _segnalazioni_csv(request, righe):
     from .services import esporta_csv
+    from .services import segnalazioni as svc
 
     def stato(r):
         if r["kind"] == "incident":
@@ -210,7 +267,7 @@ def _segnalazioni_csv(request, righe):
           r["where"], esporta_csv.data_ora(r["since"]), r["who"],
           r["deadline"]["label"] if r.get("deadline") else "", esporta_csv.data_ora(r["deadline"]["due_at"]) if r.get("deadline") else ""]
          for r in righe),
-        azione="soc_segnalazioni_export", filtri=esporta_csv.filtri_get(request, "tipo", "stato", "gravita", "q", "urgenti", "scadenza", "senza"),
+        azione="soc_segnalazioni_export", filtri=esporta_csv.filtri_get(request, "tipo", "stato", "gravita", "q", "urgenti", "scadenza", "senza", *svc.FILTRI_ALERT, *svc.FILTRI_TICKET),
     )
 
 
@@ -376,7 +433,7 @@ def search(request):
             ("Gruppi mail", _gruppi_m365(query)),
             ("Programmi installati", _programmi(query)),
             ("Vulnerabilità", [
-                {"title": f"{f.cve} · {f.affected_product}", "meta": f"CVSS {f.cvss:.1f} · {f.exposed_devices} dispositivi".replace(".", ","), "url": f"/soc/tickets/?q={quote(f.cve)}"}
+                {"title": f"{f.cve} · {f.affected_product}", "meta": f"CVSS {f.cvss:.1f} · {f.exposed_devices} dispositivi".replace(".", ","), "url": f"/soc/segnalazioni/?tipo=ticket&stato=tutte&q={quote(f.cve)}"}
                 for f in SecurityVulnerabilityFinding.objects.filter(Q(cve__icontains=query) | Q(affected_product__icontains=query)).order_by("-last_seen_at")[:SEARCH_LIMIT]
             ]),
         ]
@@ -1120,13 +1177,10 @@ def rete_vlan(request):
 
 
 def rete_avvisi(request):
-    """Avvisi: gli alert di rete e degli asset critici in una lista, con filtri e azioni in blocco della Coda alert.
-    Stessa fonte e stesso conteggio del filtro «Asset e rete» della Coda alert."""
+    """Avvisi di rete e degli asset critici: Segnalazioni con il filtro «Rete e asset critici»."""
     if not can_view_security_center(request.user):
         return _denied(request)
-    from security.views import alerts_list_pagina
-
-    return alerts_list_pagina(request, pagina_rete=True)
+    return verso_segnalazioni(request, "alert", ambito="asset_rete")
 
 
 def rete_spostamenti(request):

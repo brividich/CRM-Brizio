@@ -9,6 +9,14 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### SOC: un elenco solo, un alert per programma, silenzio alla chiusura, fonti incrociate (21/12/2026)
+- Coda alert, Ticket e Avvisi di rete sono dentro «Segnalazioni» (`services/segnalazioni.py`, `views_work.py`, `segnalazioni.html`): i vecchi indirizzi la aprono con gli stessi filtri e il CSV ha le stesse colonne. Un alert che sta in un ticket aperto è dentro la riga del ticket, non più ripetuto; più gravità insieme, «Altri filtri», «Aggiungi a un ticket aperto», «Assegna a…». Rimandati e silenziati non contano fra gli urgenti.
+- CVE: un alert e un ticket per programma da aggiornare invece di uno per CVE (`services/cve_programmi.py`, `alert_programma.html`), si aggiornano e si chiudono da soli. Opzione `cve.programmi.attivo`.
+- Chiudendo un alert: «Non avvisarmi più per questi», con ambito, durata e quanti alert avrebbe evitato in 30 giorni (`services/silenzia.py`); mai per malware e CVE sfruttate. In «Soppressioni e silenzi» il portale propone le regole ricavate dalle chiusure, mai per backup falliti e amministratori.
+- Proposte AI: non esamina più le CVE, tiene conto dell'esito che date di solito e si ferma da sola sui tipi in cui sbaglia (`ai_proposte.py`).
+- Nuovo alert «segnali diversi sullo stesso PC, persona o indirizzo» che incrocia WatchGuard, Firebox, Entra, Registro accessi, VPN e Defender (`services/incrocio.py`, `alert_incrocio.html`).
+- Guide, Centro guide, `docs/moduli/security.md`. Test: `test_cve_programmi.py`, `test_silenzia.py`, `test_incrocio.py`, `test_segnalazioni.py`. Nessuna migrazione; serve `collectstatic`.
+
 ### SOC: i PC con l'inventario WatchGuard fermo non danno più falsi «Impatta» (21/12/2026)
 - WatchGuard può rendere per mesi lo stesso elenco programmi di un PC che si collega ogni giorno: due server con Chrome aggiornato risultavano vulnerabili. Il SOC confronta l'agente vero con quello nell'elenco e, se è indietro e da 14 giorni non arrivano novità, mette le CVE di quel PC «da verificare» (`security/services/wg_inventario.py`, `cve_impact.py`).
 - Il ticket per l'agente WatchGuard si apre anche per questo motivo e si chiude quando l'elenco riparte (`wg_ticket_agente.py`). Avviso nella scheda asset, sopra i software (`asset_software.html`). Giorni in Impostazioni (`wg.inventario_fermo.giorni`).

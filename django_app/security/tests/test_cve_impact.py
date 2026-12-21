@@ -279,7 +279,7 @@ class ImpactAlertTests(_Base):
         from security.services import soc_settings
 
         real = soc_settings.value
-        values = {"cve.impatto.alert": True, "cve.impatto.ticket": True, **overrides}
+        values = {"cve.impatto.alert": True, "cve.impatto.ticket": True, "cve.programmi.attivo": False, **overrides}
         return patch.object(soc_settings, "value", side_effect=lambda key: values[key] if key in values else real(key))
 
     def _alerts(self):

@@ -36,6 +36,16 @@ GUIDA = {
                     "(cosa fare, quali PC, quanti alert chiude) e dice quanti aggiornamenti chiudono l'80% degli alert CVE; dalla riga «Riverifica gli alert» e «Apri un caso».",
                     "Per correggere una CVE: Dispositivi › Esposizione › «Da correggere» (una riga per PC con patch e CVE) › scheda della CVE › «Apri il lavoro di correzione» crea un caso con un'attività per PC, che si spunta e si chiude da solo quando l'inventario vede la correzione.",
                     "In Segnalazioni › «Da gestire» (chip rapidi Aperte, Urgenti, In scadenza, Alert, Ticket, Incidenti, Senza responsabile) seleziona più righe con le caselle (un tipo alla volta: alert, ticket o incidenti) e usa la barra in basso: «Azioni ▾» apre il pannello a tendina con prendi in carico, chiudi, falso positivo, accetta il rischio e chiudi (motivo di almeno 10 caratteri), rimanda fino a un giorno, apri un ticket (per i ticket assegna o cambia stato) e «Applica anche a» gli alert uguali (stesso titolo su altri PC o utenti) o simili (stesso tipo di evento), con il numero di alert che aggiunge. Dall'anteprima di un alert il riquadro «Alert simili» dice quanti altri alert aperti hanno la stessa CVE, lo stesso software o lo stesso PC, e come sono già stati chiusi gli altri (esito, chi, quando, motivo): con «Chiudi insieme» li chiudi tutti con un motivo solo.",
+                    "Un problema, una riga: l'alert che sta in un ticket aperto è dentro la riga del ticket («N alert dentro»), salvo che sia più "
+                    "grave; con «Alert» in alto si vedono tutti. «Altri filtri»: fonte, programmi da aggiornare, solo rete e asset critici, date, "
+                    "ticket assegnati a me. Coda alert, Ticket e Avvisi di rete aprono questa pagina.",
+                    "Le CVE aprono un alert e un ticket per programma da aggiornare, non uno per CVE: si aggiornano a ogni ricalcolo e si chiudono "
+                    "da soli quando nessun PC è più impattato.",
+                    "Chiudendo un alert che non è un problema scegli «Non avvisarmi più per questi»: per cosa vale, per quanto, e quanti alert avrebbe "
+                    "evitato in 30 giorni. Mai per malware e CVE sfruttate. In Impostazioni › Soppressioni e silenzi il portale propone le regole "
+                    "ricavate dalle vostre chiusure.",
+                    "Alert «segnali diversi sullo stesso PC, persona o indirizzo»: il portale incrocia WatchGuard, Firebox, Entra, Registro accessi, "
+                    "VPN e Defender e mette i fatti in ordine di tempo in un alert solo.",
                     "Apri Segnalazioni › «Proposte AI»: gli alert aperti sono raggruppati per tipo e per PC, job o utente, e con «Chiudi i N alert» decidi una volta per tutto il gruppo, con il motivo. Ogni 15 minuti l'AI confronta gli alert aperti con i report arrivati dopo e con le vostre decisioni, "
                     "e propone come chiuderli. «Conferma e chiudi» o «Scarta» (scrivendo perché): ogni decisione le insegna, e i tipi di alert "
                     "con 5 conferme di fila li chiude da sola (mai critici, minacce o CVE sfruttate). Se ne chiude uno per sbaglio, «Riapri».",
@@ -86,7 +96,7 @@ GUIDA = {
                     "Soppressione appresa: dopo 3 disattivazioni della stessa impronta l'alert non nasce più. Valgono anche per ciclo di vita dei PC "
                     "(controllo e PC), Registro accessi (motivo, macchina, account), accessi e attività Entra, CVE oltre il termine e software nuovo. "
                     "Mai per le categorie del Registro accessi non silenziabili; le sole chiavette bloccate da WatchGuard non contano come minaccia.",
-                    "«Scarica CSV» accanto ai filtri di Segnalazioni, Alert, Ticket, Incidenti, Eventi, Accessi VPN, Dispositivi, Backup › Log "
+                    "«Scarica CSV» accanto ai filtri di Segnalazioni, Registro incidenti, Eventi, Accessi VPN, Dispositivi, Backup › Log "
                     "completo e Vulnerabilità (sul registro in Prove di ripristino): tutte le righe dei filtri scelti, anche oltre la pagina o il "
                     "taglio a video, colonne in italiano, celle protette dalle formule di Excel; ogni scarico resta nell'audit.",
                     "Soppressioni: 14 giorni prima della scadenza di una soppressione nasce un alert «Soppressione … in scadenza», uno per "
@@ -221,8 +231,6 @@ GUIDA = {
                     "avvisa se una VLAN scritta non ha nessun dispositivo nell'ultima lettura (numero sbagliato o switch non letto). "
                     "«Proposte dalla rete di adesso»: regole proposte dove almeno il 60% di un tipo è già in una VLAN e nomi letti dagli "
                     "switch; si spuntano e «Applica le spuntate» le salva.",
-                    "«Avvisi»: gli alert di rete e degli asset critici in una lista, con numeri cliccabili (aperti, gravità alta, rete, "
-                    "asset critici) e azioni in blocco della Coda alert. Gli stessi sono nella Coda alert con Ambito › Asset e rete.",
                     "«Spostamenti»: registro leggibile dei cambi di porta confermati da due letture (tenuto 2 anni): quando, chi, da dove a "
                     "dove, VLAN (in rosso se cambiata). Numeri in alto cliccabili (cambi di porta, ricomparsi altrove, con cambio di VLAN), "
                     "periodo da 7 giorni a 2 anni, Cerca, «Solo questo» per un MAC, Excel e PDF (anche dal Centro report).",
@@ -862,7 +870,7 @@ GUIDA = {
         {
             "sintomo": "Il numero sul filtro è più alto delle righe dell'elenco",
             "fare": [
-                "L'elenco di Segnalazioni mostra le 300 più recenti per tipo e, quando taglia, lo dice con l'avviso «Elenco tagliato: mostrate N di M»; i numeri dei filtri (calcolati con lo stato, la gravità e la ricerca scelti), «Solo urgenti» e la barra di stato contano tutto. Usa ricerca o gravità per restringere, o «Scarica CSV» per averle tutte. Alert, Ticket e Registro incidenti non tagliano: cento righe per pagina, con i numeri di pagina in fondo.",
+                "L'elenco di Segnalazioni mostra le 300 più recenti per tipo (1500 se ne scegli uno solo) e, quando taglia, lo dice con l'avviso «Elenco tagliato: mostrate N di M»; i numeri dei filtri (calcolati con lo stato, la gravità e la ricerca scelti), «Solo urgenti» e la barra di stato contano tutto. Usa ricerca o gravità per restringere, o «Scarica CSV» per averle tutte. Alert, Ticket e Registro incidenti non tagliano: cento righe per pagina, con i numeri di pagina in fondo.",
                 "Proposte AI conta gli alert «da decidere» (senza rimandati e silenziati): può essere più basso degli alert aperti di Segnalazioni.",
                 '«PC con backup ko» guarda gli ultimi 90 giorni: un PC i cui backup si sono fermati da settimane resta tra i ko.',
                 '«Scadenze NIS2/GDPR» comprende anche gli incidenti chiusi con una notifica di legge ancora dovuta.',

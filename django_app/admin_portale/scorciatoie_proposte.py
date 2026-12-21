@@ -116,8 +116,6 @@ PROPOSTE: dict[str, list[tuple[str, str]]] = {
     "security:dashboard": [
         ("Tutto ciò che è aperto", "security:my_work"),
         ("Segnalazioni", "security:segnalazioni"),
-        ("Alert", "security:alerts_list"),
-        ("Ticket", "security:tickets_list"),
         ("Dispositivi", "security:pc_copertura"),
         ("Analisi del periodo", "security:analisi_periodo"),
     ],

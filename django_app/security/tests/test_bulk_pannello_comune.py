@@ -59,7 +59,7 @@ class CaricamentoTests(TestCase):
         self.client.force_login(user)
 
     def test_soc_carica_comune_una_volta_e_soc_ui(self):
-        page = self.client.get(reverse("security:tickets_list"))
+        page = self.client.get(reverse("security:segnalazioni"))
         self.assertEqual(page.status_code, 200)
         html = page.content.decode()
         self.assertEqual(html.count("core/js/hub-bulk-pannello.js"), 1)

@@ -63,8 +63,8 @@
       {% for case in review.stale_cases %}<li><span><a href="{% url 'security:case_detail' case.pk %}">#{{ case.pk }} {{ case.title|truncatechars:60 }}</a><small class="sec-muted" style="display:block;">ticket fermo dal {{ case.updated_at|date:"d/m/Y" }}{% if not case.assignee_id %} · senza responsabile{% endif %}</small></span><span class="sec-badge {{ case.severity }}">{{ case.severity|ui_label }}</span></li>{% endfor %}
       {% if not review.stale_alerts and not review.stale_cases %}<li><span class="sec-muted">Niente di fermo.</span></li>{% endif %}
     </ul>
-    {% if review.stale_alerts_total > review.stale_alerts|length %}<p class="sec-muted"><a href="{% url 'security:alerts_list' %}?status=active">Tutti i {{ review.stale_alerts_total }} alert fermi</a></p>{% endif %}
-    {% if review.unassigned_cases %}<p class="sec-muted">{{ review.unassigned_cases }} ticket attiv{{ review.unassigned_cases|pluralize:"o,i" }} senza responsabile · <a href="{% url 'security:tickets_list' %}?assignee=none">vedi</a></p>{% endif %}
+    {% if review.stale_alerts_total > review.stale_alerts|length %}<p class="sec-muted"><a href="{% url 'security:segnalazioni' %}?tipo=alert&amp;al={{ review.fermi_al|date:'Y-m-d' }}">Tutti i {{ review.stale_alerts_total }} alert fermi</a></p>{% endif %}
+    {% if review.unassigned_cases %}<p class="sec-muted">{{ review.unassigned_cases }} ticket attiv{{ review.unassigned_cases|pluralize:"o,i" }} senza responsabile · <a href="{% url 'security:segnalazioni' %}?tipo=ticket&amp;senza=1">vedi</a></p>{% endif %}
   </div>
 
   <div class="sec-panel">

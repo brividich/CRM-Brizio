@@ -333,12 +333,7 @@ Il portale **vede e segnala, non blocca**: per spostare o isolare un dispositivo
 
 ## Avvisi
 
-**Dispositivi › Rete e VPN › Avvisi** raccoglie in una lista gli alert del SOC nati dalla lettura degli switch (stesso MAC su due porte, VLAN sbagliata, asset critico spostato, dismesso di nuovo in rete, porta o VLAN diversa da quella dichiarata, sparito in orario) e dalla sorveglianza degli asset critici (non raggiungibile, di nuovo raggiungibile, prova).
-
-- In alto i numeri degli avvisi aperti: **Aperti**, **Gravità alta** (critica o alta), **Rete**, **Asset critici**. Il clic filtra la lista.
-- All'apertura si vedono solo quelli da gestire; **Stato**, **Fonte**, gravità e data come nella Coda alert.
-- Si selezionano più righe e si agisce su tutte insieme con le azioni della Coda alert: **Prendi in carico**, **Apri un ticket con i selezionati**, **Aggiungi a un ticket aperto**, **Chiudi**, **Segna falso positivo**, **Rimanda fino al…**.
-- Gli stessi alert sono nella **Coda alert** con **Ambito › Asset e rete**: stessa fonte e stesso conteggio.
+Gli alert nati dalla lettura degli switch (stesso MAC su due porte, VLAN sbagliata, asset critico spostato, dismesso di nuovo in rete, porta o VLAN diversa da quella dichiarata, sparito in orario) e dalla sorveglianza degli asset critici sono in **Segnalazioni › Altri filtri › Solo rete e asset critici**. Con **Da** si tiene solo la lettura degli switch o solo gli asset critici; stato, gravità e azioni in blocco sono quelli di tutte le segnalazioni.
 
 ## Spostamenti
 

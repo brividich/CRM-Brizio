@@ -100,6 +100,7 @@ class CveOltreTermineTests(_Base):
     def setUp(self):
         super().setUp()
         self.impact = impact_source()
+        set_setting("cve.programmi.attivo", False, None)
         self.record = SecurityCveRecord.objects.create(cve_id=CVE, cvss=7.5, severity="high")
 
     def _sla(self, host, cve=CVE, sul_pc=None):

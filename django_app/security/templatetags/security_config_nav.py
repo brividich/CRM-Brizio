@@ -29,7 +29,7 @@ MENU = [
     # «Da gestire» comprende le pagine di alert, ticket e incidenti (dettagli e filtri avanzati) e il vecchio
     # «Tutto ciò che è aperto» (redirect a Da gestire con le aperte).
     ("Segnalazioni", "segnalazioni", [
-        ("Da gestire", "segnalazioni", ("segnalazioni", "my_work", "alerts_list", "alert_detail", "tickets_list", "case_detail",
+        ("Da gestire", "segnalazioni", ("segnalazioni", "my_work", "alert_detail", "case_detail",
                                         "case_create", "incidents", "incident_create", "incident_detail", "incident_edit"), False),
         ("Proposte AI", "alert_proposte", ("alert_proposte",), False),
         ("ThreatSync", "threatsync", ("threatsync", "threatsync_detail"), False),
@@ -44,7 +44,7 @@ MENU = [
                                           "cve_correzioni", "accettazioni_rischio", "watchguard_task"), False),
         ("Backup", "backup", ("backup", "backup_device", "backup_log", "backup_ripristini"), False),
         ("Software", "software_soc", ("software_soc",), False),
-        ("Rete e VPN", "rete_adesso", ("rete_adesso", "rete_avvisi", "rete_indirizzi", "rete_macchine", "rete_vlan", "rete_spostamenti",
+        ("Rete e VPN", "rete_adesso", ("rete_adesso", "rete_indirizzi", "rete_macchine", "rete_vlan", "rete_spostamenti",
                                               "vpn_history", "firebox_report"), False),
     ]),
     ("Persone e accessi", "persone_utenti", [
@@ -113,7 +113,7 @@ GRUPPI = {
     ],
     "Rete e VPN": [
         ("In rete adesso", "rete_adesso", ("rete_adesso",)),
-        ("Avvisi", "rete_avvisi", ("rete_avvisi",)),
+
         ("Indirizzi IP", "rete_indirizzi", ("rete_indirizzi",)),
         ("Macchine e IoT", "rete_macchine", ("rete_macchine",)),
         ("VLAN", "rete_vlan", ("rete_vlan",)),
