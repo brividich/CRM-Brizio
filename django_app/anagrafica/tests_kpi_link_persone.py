@@ -204,7 +204,7 @@ class ReportisticaKpiTests(_Admin):
             with self.subTest(filtro=filtro):
                 self.assertContains(resp, f"{base}?filtro={filtro}#archivio")
                 filtrato = self.client.get(base, {"filtro": filtro})
-                self.assertEqual(filtrato.context["n_archivio"], resp.context["kpi"][chiave])
+                self.assertEqual(filtrato.context["pagina"].paginator.count, resp.context["kpi"][chiave])
         self.assertEqual((resp.context["kpi"]["ultimi_30"], resp.context["kpi"]["dati_personali"]), (2, 1))
 
 

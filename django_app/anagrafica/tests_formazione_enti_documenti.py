@@ -201,6 +201,7 @@ class DocumentiEnteTests(TestCase):
                 reverse("anagrafica:formazione_ente_documento_download", args=[doc.pk])
             )
             self.assertEqual(scarica.status_code, 200)
+            b"".join(scarica.streaming_content)  # letto e chiuso: su Windows il file aperto blocca la pulizia della cartella
 
     def test_documento_del_docente(self):
         url = reverse("anagrafica:formazione_istruttore_documento_add", args=[self.istr.pk])

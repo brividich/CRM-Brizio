@@ -9,6 +9,10 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Anagrafica: messaggi di esito in quattro pagine Formazione e test riallineati (21/12/2026)
+- `formazione_edizioni_copia.html`, `formazione_giorno.html`, `formazione_hrtools_confronto.html`, `formazione_registro_corsi.html`: mostrano i messaggi di esito, prima non comparivano.
+- Test di Anagrafica aggiornati alle regole in vigore (qualifiche da seguire, allegati .mp4, menu Ruoli, archivio report) e file chiusi su Windows. `tests_mansioni_rischio_unificazione.py` torna indietro di oltre 150 migrazioni: si esegue solo con `PN_TEST_MIGRAZIONI=1`. Nessuna migrazione, niente `collectstatic`.
+
 ### SOC: incidenti ThreatSync con il nome del PC (21/12/2026)
 - `security/services/threatsync_api.py`: il PC e l'IP si leggono da `threatDetails.device`/`address` (in prod tutti gli 86 incidenti erano senza PC); se il nome manca si ricava dall'id del dispositivo Endpoint Security; gli incidenti del solo Firebox dicono «Firebox <nodo>». Alla prima lettura gli incidenti e gli alert già aperti si completano da soli.
 - `security/tests/test_threatsync_firebox.py`: test dei tre casi e del completamento.
