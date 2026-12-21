@@ -57,6 +57,7 @@ from .services.alert_lifecycle import (
     reopen_alert,
     snooze_alert,
 )
+from .services import silenzia
 from .services.learned_suppression import dismissal_progress
 from .services.kpi_service import build_daily_kpi_snapshots
 from .services.source_heartbeat import source_status_rows
@@ -524,7 +525,9 @@ def alert_proposte(request):
 
     if not can_view_security_center(request.user):
         return _security_center_denied(request)
-    return render(request, "security/alert_proposte.html", ai_proposte.pagina(auto_7=request.GET.get("auto") == "7"))
+    return render(request, "security/alert_proposte.html", {
+        **ai_proposte.pagina(auto_7=request.GET.get("auto") == "7"), "silenzi": silenzia.proposte(), "durate": silenzia.DURATE,
+        "predefinita": silenzia.DURATA_PREDEFINITA, "puo_silenziare": can_manage_security_config(request.user)})
 
 
 @require_POST
@@ -656,6 +659,55 @@ def history_proposals(request):
     return render(request, "security/partials/ai_explanation.html", {"ai": ai})
 
 
+def alert_silenzia(request, pk):
+    """Gli ambiti di «Non avvisarmi più per questi», con quanti alert avrebbero evitato in 30 giorni (HTMX)."""
+    if not can_view_security_center(request.user):
+        return _security_center_denied(request)
+    alert = get_object_or_404(SecurityAlert.objects.select_related("event", "source"), pk=pk)
+    return render(request, "security/partials/silenzia_ambiti.html", {
+        "ambiti": silenzia.ambiti(alert), "blocco": silenzia.blocco(alert), "durate": silenzia.DURATE,
+        "predefinita": silenzia.DURATA_PREDEFINITA, "giorni_stima": silenzia.GIORNI_STIMA})
+
+
+def _silenzia_alla_chiusura(request, alerts, motivo, nota):
+    """La casella «Non avvisarmi più»: crea le regole dopo la chiusura. Ritorna (testo dell'esito, errore)."""
+    from security.services.alert_lifecycle import MOTIVI_CHIUSURA
+
+    if request.POST.get("silenzia") != "1" or not alerts:
+        return "", ""
+    if not can_manage_security_config(request.user):
+        return "", "Alert chiusi, ma gli avvisi continuano: serve il permesso di configurazione del SOC per silenziarli."
+    if MOTIVI_CHIUSURA.get(motivo, ("", "resolved"))[1] == "resolved":
+        return "", "Alert chiusi, ma gli avvisi continuano: un problema corretto o rientrato, se torna, si deve vedere."
+    giorni = request.POST.get("silenzia_giorni", "")
+    n, rifiuti = silenzia.crea_per_molti(alerts, ambito=request.POST.get("silenzia_ambito", ""), user=request.user,
+                                         giorni=int(giorni) if giorni.isdigit() else silenzia.DURATA_PREDEFINITA,
+                                         motivo=". ".join(t for t in (MOTIVI_CHIUSURA[motivo][0], nota) if t))
+    testo = f"{'Nata una regola' if n == 1 else f'Nate {n} regole'} di silenzio: si rivedono e si tolgono in Soppressioni." if n else ""
+    return testo, ("Non silenziati: " + "; ".join(rifiuti) + ".") if rifiuti else ""
+
+
+@require_POST
+def silenzio_proposto(request):
+    """Conferma o scarta una regola di silenzio proposta dalle chiusure passate."""
+    if not can_view_security_center(request.user):
+        return _security_center_denied(request)
+    if not can_manage_security_config(request.user):
+        messages.error(request, "Serve il permesso di configurazione del SOC.")
+        return redirect("security:alert_proposte")
+    giorni = request.POST.get("giorni", "")
+    accetta = request.POST.get("azione") == "silenzia"
+    try:
+        regola = silenzia.decidi_proposta(request.POST.get("chiave", ""), accetta=accetta, user=request.user,
+                                          giorni=int(giorni) if giorni.isdigit() else silenzia.DURATA_PREDEFINITA)
+    except ValueError as exc:
+        messages.error(request, str(exc))
+    else:
+        messages.success(request, f"Non avviserò più fino al {timezone.localtime(regola.expires_at):%d/%m/%Y}: {regola.name}." if accetta
+                         else "Va bene, continuo ad avvisarti. Non lo ripropongo per sei mesi.")
+    return redirect("security:alert_proposte")
+
+
 @require_POST
 def alert_action(request, pk, action):
     if not can_view_security_center(request.user):
@@ -705,6 +757,7 @@ def alert_action(request, pk, action):
             return render(request, "security/partials/alert_lifecycle_panel.html", context)
         messages.error(request, str(exc))
         return redirect("security:alert_detail", pk=alert.pk)
+    silenziato, errore_silenzio = _silenzia_alla_chiusura(request, [alert], motivo, reason) if action == "close" else ("", "")
     if request.headers.get("HX-Request"):
         context = _alert_lifecycle_context(alert)
         context.update(
@@ -712,10 +765,14 @@ def alert_action(request, pk, action):
                 "alert": alert,
                 "action_result": f"Azione alert registrata: {action}.",
                 "action_result_canonical": f"Alert action recorded: {action}.",
+                "silenziato": silenziato,
+                "action_error": errore_silenzio,
             }
         )
         return render(request, "security/partials/alert_lifecycle_panel.html", context)
-    messages.success(request, f"Azione alert registrata: {action}.")
+    messages.success(request, f"Azione alert registrata: {action}." + (f" {silenziato}" if silenziato else ""))
+    if errore_silenzio:
+        messages.warning(request, errore_silenzio)
     return redirect("security:alert_detail", pk=alert.pk)
 
 
@@ -1550,6 +1607,7 @@ def _alert_lifecycle_context(alert):
         "ha_incidente": alert.incidents.exists(),
         "close_outcomes": CLOSE_OUTCOMES,
         "learning": dismissal_progress(alert),
+        "silenzia_blocco": silenzia.blocco(alert) if is_active else "",
     }
 
 

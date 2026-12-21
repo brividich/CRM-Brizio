@@ -24,6 +24,10 @@
   </div>
 </section>
 
+{% if silenzi %}{% include "security/partials/silenzi_proposti.html" %}{% endif %}
+
+{% if sospesi %}<p class="sec-panel sec-small" style="margin-top: 12px;">L'AI non propone più niente su: <strong>{{ sospesi|join:", " }}</strong>. Sbagliava almeno una volta su due. Ci riprova da sola quando gli errori hanno più di 60 giorni.</p>{% endif %}
+
 <section class="sec-panel" style="margin-top: 12px;" id="prop-da-decidere">
   <div class="sec-section-head"><h2>Da decidere</h2></div>
   <div class="prop-list">{% include "security/partials/alert_gruppi.html" %}</div>

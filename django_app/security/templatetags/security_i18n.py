@@ -511,3 +511,11 @@ def nome_sorgente(alert):
 def motivo_da_esito(esito):
     """Motivo proposto per un esito dell'AI (risolto → si è sistemato da solo, ecc.)."""
     return {"resolved": "rientrato", "not_relevant": "atteso", "accepted_risk": "rischio", "false_positive": "falso"}.get(esito, "")
+
+
+@register.filter
+def puo_silenziare(user):
+    """Chi può creare regole di silenzio dalla chiusura di un alert (stesso cancello delle Soppressioni)."""
+    from security.services.configuration import can_manage_security_config
+
+    return can_manage_security_config(user)

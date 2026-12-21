@@ -52,6 +52,11 @@ BUDGET_MANUALE = 300      # «Esegui ora» gira in coda (600 s)
 GIORNI_ALERT = 60         # alert più vecchi restano alle persone
 GIORNI_DECISIONI = 180
 MAX_PROVE = 10
+MIN_ABITUDINE = 5         # chiusure delle persone per dire «si chiudono sempre così»
+MIN_SOSPESO = 6           # decisioni minime prima di fermare l'AI su un tipo
+GIORNI_SOSPESO = 60
+# Le vulnerabilità si chiudono con le prove PC per PC (cve_chiusura): l'AI non ha niente da aggiungere.
+TIPI_ESCLUSI = ("cve_programma", "cve_impact_confirmed", "cve_sla_scaduta", "vulnerability_finding")
 APERTI = tuple(DA_DECIDERE_ALERT_STATUSES)  # «da decidere»: senza rimandati e silenziati
 POSITIVI = (SecurityAlertProposta.CONFERMATA,)
 NEGATIVI = (SecurityAlertProposta.CORRETTA, SecurityAlertProposta.SCARTATA, SecurityAlertProposta.ANNULLATA)
@@ -115,13 +120,37 @@ def is_persona(actor):
 
 # --- Cosa si impara: il tipo di alert ----------------------------------------------------------------
 
+# Dentro questi tipi di evento ci sono problemi diversi: «audit modificato» e «servizio installato» non si imparano insieme.
+SOTTOTIPO = {"registro_log": "motivo", "entra_accesso": "motivo", "pc_ciclo_vita": "controllo", "identita_controllo": "controllo",
+             "entra_audit": "attivita", "watchguard_alert_candidate": "type", "threatsync_incidente": "tipo"}
+
+
+def _sottotipo(alert):
+    if not (alert.event_id and alert.event):
+        return ""
+    return str((alert.event.payload or {}).get(SOTTOTIPO.get(alert.event.event_type, "")) or "").strip()[:80]
+
+
+def _nome_sottotipo(tipo, codice):
+    from security.templatetags.security_i18n import metric_label
+
+    if tipo == "registro_log":
+        from registro_log.regole import CATEGORIE
+
+        return CATEGORIE.get(codice, (codice.replace("_", " "),))[0]
+    return metric_label(codice)
+
+
 def schema_di(alert):
-    """(chiave, etichetta) del tipo di alert: sorgente + tipo di evento (o tipo del problema se manca l'evento)."""
+    """(chiave, etichetta) del tipo di alert: sorgente + tipo di evento (o tipo del problema se manca l'evento) + sottotipo."""
     from security.services.investigation import alert_kind
     from security.templatetags.security_i18n import metric_label
 
     tipo = alert.event.event_type if alert.event_id and alert.event else f"tipo:{alert_kind(alert)}"
     etichetta = metric_label(alert.event.event_type) if alert.event_id and alert.event else alert_kind(alert)
+    sotto = _sottotipo(alert)
+    if sotto:
+        etichetta, tipo = f"{etichetta}: {_nome_sottotipo(tipo, sotto)}", f"{tipo}|{sotto}"
     # Prima cosa è successo, poi da dove arriva: «Luca Bova · Vulnerabilità rilevate» (il nome della casella che
     # inoltra le mail) non diceva niente.
     fonte = getattr(alert.source, "name", "")
@@ -253,7 +282,8 @@ def _log_decisioni(alert, since, memo):
     Vive quanto un giro: al giro dopo si rilegge tutto.
     """
     tipo = alert.event.event_type if alert.event_id and alert.event else None
-    chiave = ("log", alert.source_id, tipo)
+    schema = schema_di(alert)[0]
+    chiave = ("log", schema)
     if memo is not None and chiave in memo:
         return memo[chiave]
     stesso_tipo = SecurityAlert.objects.filter(source_id=alert.source_id)
@@ -262,9 +292,11 @@ def _log_decisioni(alert, since, memo):
     if tipo is not None:
         stesso_tipo = stesso_tipo.filter(event__event_type=tipo)
     quante = MAX_LOG_DECISIONI + (_MARGINE_CONDIVISO if memo is not None else 0)
-    logs = list(SecurityAlertActionLog.objects.filter(alert__in=stesso_tipo, action__in=("close", "false_positive", "reopen"),
-                                                      created_at__gte=since)
-                .select_related("alert", "alert__event").order_by("-created_at")[:quante])
+    letti = quante * 4 if tipo in SOTTOTIPO else quante
+    logs = [log for log in SecurityAlertActionLog.objects.filter(
+                alert__in=stesso_tipo, action__in=("close", "false_positive", "reopen"), created_at__gte=since)
+            .select_related("alert", "alert__event", "alert__source").order_by("-created_at")[:letti]
+            if schema_di(log.alert)[0] == schema][:quante]
     if memo is not None:
         memo[chiave] = logs
     return logs
@@ -350,6 +382,34 @@ def contesto(alert, base=None):
     return testo, numerate, impronta
 
 
+def esito_abituale(alert, memo=None):
+    """L'esito con cui le persone chiudono quasi sempre gli alert di questo tipo ('' = non c'è un'abitudine).
+
+    Il modello sapeva che andavano chiusi ma sbagliava l'etichetta (sul Registro accessi 149 volte «falso positivo»
+    invece di «risolto»): fra due chiusure l'etichetta la decide l'abitudine delle persone, non l'AI."""
+    since = timezone.now() - timedelta(days=GIORNI_DECISIONI)
+    esiti = [_esito_log(log) for log in _log_decisioni(alert, since, memo)
+             if log.action != "reopen" and log.alert_id != alert.pk and is_persona(log.actor)]
+    if len(esiti) < MIN_ABITUDINE:
+        return ""
+    esito = max(set(esiti), key=esiti.count)
+    return esito if esiti.count(esito) >= len(esiti) * 0.8 else ""
+
+
+def sospeso(schema, memo=None):
+    """L'AI si ferma sui tipi dove sbaglia almeno una proposta su due (ultimi 60 giorni). Riprova quando gli errori invecchiano."""
+    chiave = ("sospeso", schema)
+    if memo is not None and chiave in memo:
+        return memo[chiave]
+    stati = list(SecurityAlertProposta.objects.filter(schema=schema, stato__in=POSITIVI + NEGATIVI,
+                                                      decisa_il__gte=timezone.now() - timedelta(days=GIORNI_SOSPESO))
+                 .order_by("-decisa_il").values_list("stato", flat=True)[:12])
+    esito = len(stati) >= MIN_SOSPESO and sum(s in NEGATIVI for s in stati) * 2 >= len(stati)
+    if memo is not None:
+        memo[chiave] = esito
+    return esito
+
+
 def _valida(data, numerate):
     """Risposta dell'AI → proposta pulita, o None se non è utilizzabile."""
     if not isinstance(data, dict):
@@ -374,7 +434,7 @@ def _valida(data, numerate):
     return {"esito": esito, "confidenza": confidenza, "motivo": motivo, "prove": citate}
 
 
-def proponi(alert, ctx=None):
+def proponi(alert, ctx=None, memo=None):
     """(proposta dict | None, errore). Non salva. ``ctx`` = ``contesto(alert)`` già calcolato."""
     from security.services.cpe_ai import _chiedi, _messaggi
 
@@ -385,6 +445,11 @@ def proponi(alert, ctx=None):
     proposta = _valida(risposta["data"], numerate)
     if proposta is None:
         return None, "Risposta dell'AI non valida"
+    if proposta["esito"] != "aperto":
+        abituale = esito_abituale(alert, memo)
+        if abituale and abituale != proposta["esito"]:
+            proposta["esito"] = abituale
+            proposta["motivo"] = f"{proposta['motivo']} (esito come le altre chiusure di questo tipo)"[:500]
     proposta.update({"contesto_hash": impronta, "modello": risposta["model"], "ms": risposta["ms"]})
     return proposta, ""
 
@@ -486,7 +551,8 @@ def alert_da_esaminare(limit):
 
     attesa = timezone.now() - timedelta(hours=soc_settings.value("ai.proposte.attesa_ore"))
     since = timezone.now() - timedelta(days=GIORNI_ALERT)
-    return rappresentanti(created_at__lte=attesa, created_at__gte=since)[:limit]
+    return [a for a in rappresentanti(created_at__lte=attesa, created_at__gte=since)
+            if not (a.event_id and a.event and a.event.event_type in TIPI_ESCLUSI)][:limit]
 
 
 def _salva(alert, proposta, schema, label, impronta):
@@ -522,7 +588,8 @@ def _salva_non_valida(alert, schema, label, impronta, contesto_hash, errore):
 
 def aggiorna_superate():
     """Proposte aperte di alert non più aperti (chiusi da regole, posticipati, silenziati): superate."""
-    return (SecurityAlertProposta.objects.filter(stato=SecurityAlertProposta.APERTA).exclude(alert__status__in=APERTI)
+    return (SecurityAlertProposta.objects.filter(stato=SecurityAlertProposta.APERTA)
+            .filter(~Q(alert__status__in=APERTI) | Q(alert__event__event_type__in=TIPI_ESCLUSI))
             .update(stato=SecurityAlertProposta.SUPERATA, decisa_il=timezone.now()))
 
 
@@ -544,7 +611,7 @@ def _giro(*, limit, time_budget_seconds):
     ok, motivo = disponibile()
     if not ok:
         return {"ok": False, "errore": motivo, "superate": superate}
-    esito = {"superate": superate, "esaminati": 0, "proposte": 0, "chiusi_da_soli": 0, "scartate": 0}
+    esito = {"superate": superate, "esaminati": 0, "proposte": 0, "chiusi_da_soli": 0, "scartate": 0, "sospesi": 0}
     tempi, fermo = [], ""
     memo = {}  # decisioni passate lette una volta per tipo di alert; vale solo per questo giro
     ultimi = {}
@@ -554,13 +621,16 @@ def _giro(*, limit, time_budget_seconds):
         if esito["esaminati"] >= limit or fermo or time.monotonic() - started > time_budget_seconds:
             break
         schema, label = schema_di(alert)
+        if sospeso(schema, memo):
+            esito["sospesi"] += 1
+            continue
         base = prove_e_impronta(alert, memo)
         contesto_hash = base[2]
         precedente = ultimi.get(alert.pk)
         if precedente is not None and precedente.contesto_hash == contesto_hash:
             continue  # niente di nuovo dall'ultima proposta (anche se scartata o non valida)
         esito["esaminati"] += 1
-        proposta, errore = proponi(alert, contesto(alert, base))
+        proposta, errore = proponi(alert, contesto(alert, base), memo)
         if proposta is None:
             esito["scartate"] += 1
             if _ai_ferma(errore):
@@ -696,6 +766,7 @@ def pagina(auto_7=False):
     return {
         **per_pagina(),
         "auto": auto,
+        "sospesi": sorted({label for (schema, _e), label in gruppi.items() if sospeso(schema)}),
         "imparato": imparato,
         # Conteggio sul database: la lista «auto» e' limitata a 100 righe.
         "n_auto_7": chiuse_auto_7().count(),

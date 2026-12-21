@@ -84,7 +84,15 @@
             <option value="status" data-kind="incident">Cambia stato</option>
           </select></label>
         <div class="soc-selmenu-campo" data-show-for="close" data-kind="alert">
-          {% include "security/partials/motivo_chiusura.html" with richiesto=False %}</div>
+          {% include "security/partials/motivo_chiusura.html" with richiesto=False %}
+          {% if request.user|puo_silenziare %}
+          <div class="sa-silenzia">
+            <label><input type="checkbox" name="silenzia" value="1"> Non avvisarmi più per questi alert</label>
+            <label>Per cosa? <select name="silenzia_ambito"><option value="uguale">Solo questi, sugli stessi PC e account</option><option value="ovunque">Lo stesso problema ovunque</option></select></label>
+            <label>Per quanto? <select name="silenzia_giorni"><option value="30">30 giorni</option><option value="90" selected>3 mesi</option><option value="180">6 mesi</option><option value="365">1 anno</option></select></label>
+          </div>
+          {% endif %}
+</div>
         <label class="soc-selmenu-campo" data-show-for="acknowledge snooze" data-kind="alert"><span>Nota <em class="sec-muted">(facoltativa)</em></span>
           <input type="text" name="reason" placeholder="Es. lo guardo domani"></label>
         <label class="soc-selmenu-campo" data-show-for="snooze" data-kind="alert"><span>Tornano in coda il</span>

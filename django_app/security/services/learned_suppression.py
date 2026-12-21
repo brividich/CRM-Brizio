@@ -64,6 +64,12 @@ FINGERPRINT_FIELDS = {
     "entra_audit": ("attivita", "target"),
     "cve_sla_scaduta": ("cve", "host"),
     "software_nuovo": ("inventory_key",),
+    "identita_controllo": ("controllo", "sistema", "username", "account"),
+    "asset_critico_giu": ("asset_tag",),
+    "rete_sparito_in_orario": ("etichetta",),
+    "rete_vlan_fuori_posto": ("etichetta",),
+    "rete_vlan_diversa_dichiarata": ("etichetta",),
+    "rete_non_dove_dichiarato": ("etichetta",),
 }
 # Campi che nel payload sono elenchi di testi (es. i destinatari di un'attività Entra): entrano nell'impronta ordinati.
 LIST_FIELDS = {"target"}
@@ -76,7 +82,7 @@ THREAT_KEYWORDS = ("malware", "ransomware", "threat", "minacc", "virus", "trojan
 SUBJECT_FIELDS = {
     "computer", "hostname", "device_name", "job_name", "nas_name", "cve", "affected_product", "user", "username",
     "source_ip", "firebox_name", "source_code", "claimed_vendor", "sender_domain",
-    "pc", "host", "account", "upn", "target", "inventory_key",
+    "pc", "host", "account", "upn", "target", "inventory_key", "etichetta", "asset_tag",
 }
 CVE_PATTERN = re.compile(r"CVE-\d{4}-\d{4,7}", re.I)
 KEV_CATALOG_MAX_AGE_HOURS = 48

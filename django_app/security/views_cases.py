@@ -441,14 +441,23 @@ def alerts_bulk(request):
         messages.error(request, "Azione non supportata.")
         return redirect(back)
     handler, allowed = handlers[action]
-    done = 0
+    fatti = []
     for alert in alerts:
         if alert.status in allowed:
             try:
                 handler(alert)
             except TransizioneNonAmmessa:
                 continue  # cambiato nel frattempo da un altro operatore: conta fra i saltati
-            done += 1
+            fatti.append(alert)
+    done = len(fatti)
     skipped = len(alerts) - done
     messages.success(request, f"Azione applicata a {done} alert" + (f"; {skipped} saltati perché già in uno stato non compatibile." if skipped else "."))
+    if action == "close":
+        from .views import _silenzia_alla_chiusura
+
+        silenziato, errore = _silenzia_alla_chiusura(request, fatti, motivo, reason)
+        if silenziato:
+            messages.success(request, silenziato)
+        if errore:
+            messages.warning(request, errore)
     return redirect(back)

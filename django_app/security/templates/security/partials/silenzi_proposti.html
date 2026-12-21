@@ -1,0 +1,24 @@
+{# Regole di silenzio pronte da confermare (services/silenzia.proposte). #}
+<section class="sec-panel" style="margin-top: 12px;" id="prop-silenzi">
+  <div class="sec-section-head"><h2>Avvisi che chiudi sempre allo stesso modo</h2></div>
+  <p class="sec-muted sec-small">Negli ultimi 60 giorni non hai mai segnato uno di questi come un problema corretto. Posso smettere di avvisarti.</p>
+  <ul class="sil-elenco">
+    {% for p in silenzi %}
+    <li>
+      <div>
+        <strong>{{ p.etichetta }}</strong>
+        <p class="sec-small">Ultimo: <a href="{% url 'security:alert_detail' p.alert_id %}">{{ p.titolo }}</a> <span class="sec-muted">({{ p.fonte }})</span></p>
+        <p class="sec-small">{{ p.chiusi }} chiusi in {{ p.volte }} volte. Ne arrivano {{ p.evitati }} in 30 giorni.</p>
+      </div>
+      {% if puo_silenziare %}
+      <form method="post" action="{% url 'security:silenzio_proposto' %}">
+        {% csrf_token %}<input type="hidden" name="chiave" value="{{ p.chiave }}">
+        <select name="giorni" aria-label="Per quanto tempo">{% for g, testo in durate %}<option value="{{ g }}"{% if g == predefinita %} selected{% endif %}>{{ testo }}</option>{% endfor %}</select>
+        <button type="submit" name="azione" value="silenzia" class="sec-button-primary">Non avvisarmi più</button>
+        <button type="submit" name="azione" value="scarta" class="sec-button">Continua ad avvisarmi</button>
+      </form>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+</section>

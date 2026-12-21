@@ -973,6 +973,18 @@ body.theme-dark .soc-module .sec-btn-link:hover{color:#93c5fd}
 .soc-module .sec-motivo-azione, .soc-module .sec-motivo-nota { display: grid; gap: 4px; font-weight: 600; }
 .soc-module .sec-motivo-azione { display: none; }
 .soc-module .sec-motivi:has(input[value="corretto"]:checked) .sec-motivo-azione { display: grid; }
+.soc-module .sa-silenzia { display: grid; gap: 8px; }
+.soc-module form:has(input[name="motivo"][value="corretto"]:checked, input[name="motivo"][value="rientrato"]:checked) .sa-silenzia { display: none; }
+.soc-module .sa-silenzia:has(> label > input[name="silenzia"]:not(:checked)) > :not(:first-child) { display: none; }
+.soc-module .sa-ambiti { border: 0; padding: 0; margin: 0 0 8px; display: grid; gap: 6px; min-width: 0; }
+.soc-module .sa-ambiti legend { font-weight: 700; padding: 0; }
+.soc-module .sa-ambiti label { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; align-items: start; }
+.soc-module .sa-ambiti span { overflow-wrap: anywhere; }
+.soc-module .sil-elenco { list-style: none; margin: 0; padding: 0; }
+.soc-module .sil-elenco li { display: flex; flex-wrap: wrap; gap: 10px 24px; justify-content: space-between; align-items: center; padding: 12px 0; border-top: 1px solid var(--soc-line, #dfe5ee); }
+.soc-module .sil-elenco li > div { flex: 1 1 360px; min-width: 0; overflow-wrap: anywhere; }
+.soc-module .sil-elenco p { margin: 2px 0 0; }
+.soc-module .sil-elenco form { display: flex; flex-wrap: wrap; gap: 8px; }
 
 /* Riverifica di un alert (15/12/2026): esito sotto il pulsante. */
 .sec-riverifica { margin-top: 8px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--sec-line); border-left-width: 4px; }
