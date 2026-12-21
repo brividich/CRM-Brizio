@@ -108,6 +108,71 @@ class AvvisiTests(TestCase):
         self.assertEqual(t.stato, StatoTicket.RISOLTO)
         self.assertEqual(EventoSorveglianza.objects.filter(tipo="TICKET").count(), 2)
 
+    # --- Tanti asset insieme (mancanza di corrente) ---
+
+    def _tre_senza_switch(self):
+        SorveglianzaAsset.objects.all().delete()
+        return [SorveglianzaAsset.objects.create(asset=_asset(f"CAM-C-{i}", f"Telecamera {i}", f"192.0.2.{40 + i}"), stato=S.OK)
+                for i in range(3)]
+
+    def _ondata(self, sorvegliati, esito, ora):
+        cfg, coda = sv.impostazioni(), []
+        for s in sorvegliati:
+            s.refresh_from_db()
+            sv.applica(s, {"ping": esito}, ora, cfg, coda=coda)
+        with mock.patch("django.utils.timezone.now", return_value=ora):
+            sv.ticket_del_giro(coda, cfg, ora)
+        sv.spedisci(coda, cfg)
+
+    @mock.patch("tickets.services.avvisi.nuovo")
+    @mock.patch("contatori.sorveglianza.manda_telegram")
+    @mock.patch("contatori.sorveglianza._evento_soc")
+    @mock.patch("contatori.sorveglianza._manda", return_value=1)
+    def test_caduta_di_massa_un_ticket_una_email_un_telegram_e_si_riapre(self, manda, soc, telegram, nuovo):
+        from tickets.models import StatoTicket, Ticket
+
+        ImpostazioniSorveglianza.objects.filter(pk=1).update(ticket_automatico=True)
+        tre = self._tre_senza_switch()
+        self._ondata(tre, NO, self.ora)
+        t = Ticket.objects.get()
+        self.assertEqual((t.titolo, t.asset_id), ("3 asset critici non raggiungibili", None))
+        self.assertEqual((manda.call_count, telegram.call_count, nuovo.call_count), (1, 1, 1))
+        self.assertIn("3 asset critici NON RAGGIUNGIBILI", manda.call_args[0][0])
+        self.assertIn(t.numero_ticket, manda.call_args[0][1])
+        # ne tornano due: il ticket resta aperto; con l'ultimo si risolve
+        self._ondata(tre[:2], OK, self.ora + timedelta(minutes=4))
+        t.refresh_from_db()
+        self.assertEqual(t.stato, StatoTicket.APERTA)
+        self._ondata(tre[2:], OK, self.ora + timedelta(minutes=6))
+        t.refresh_from_db()
+        self.assertEqual(t.stato, StatoTicket.RISOLTO)
+        # seconda interruzione poco dopo: stesso ticket riaperto, nessun avviso di ticket nuovo
+        manda.reset_mock()
+        self._ondata(tre, NO, self.ora + timedelta(minutes=80))
+        t.refresh_from_db()
+        self.assertEqual((Ticket.objects.count(), t.stato, nuovo.call_count, manda.call_count), (1, StatoTicket.APERTA, 1, 1))
+        self.assertTrue(EventoSorveglianza.objects.filter(testo__startswith="riaperto il ticket").exists())
+
+    @mock.patch("tickets.services.avvisi.nuovo")
+    @mock.patch("contatori.sorveglianza._evento_soc")
+    @mock.patch("contatori.sorveglianza._manda", return_value=1)
+    def test_ticket_si_allarga_ma_non_assorbe_un_guasto_diverso(self, manda, soc, nuovo):
+        from tickets.models import StatoTicket, Ticket
+
+        ImpostazioniSorveglianza.objects.filter(pk=1).update(ticket_automatico=True)
+        x, y, z = self._tre_senza_switch()
+        self._ondata([x], NO, self.ora)
+        self.assertEqual(Ticket.objects.get().asset_id, x.asset_id)
+        self._ondata([y], NO, self.ora + timedelta(minutes=2))   # un giro dopo: stesso evento
+        self.assertEqual(Ticket.objects.get().titolo, "2 asset critici non raggiungibili")
+        self._ondata([z], NO, self.ora + timedelta(minutes=40))  # un'altra caduta: ticket suo
+        self.assertEqual(Ticket.objects.count(), 2)
+        # risolto da una persona: non si riapre
+        Ticket.objects.update(stato=StatoTicket.RISOLTO, risolto_da_nome="Tecnico Prova", closed_at=self.ora)
+        self._ondata([z], OK, self.ora + timedelta(minutes=50))
+        self._ondata([z], NO, self.ora + timedelta(minutes=60))
+        self.assertEqual(Ticket.objects.count(), 3)
+
 
 class CollegamentoSwitchTests(_AuthedClientMixin, TestCase):
     def test_modifica_scrive_switch_e_porta_nel_punto_rete(self):

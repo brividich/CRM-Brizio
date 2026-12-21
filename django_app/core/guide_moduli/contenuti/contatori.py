@@ -94,8 +94,8 @@ GUIDA = {
                 ("nota", "Ogni 2 minuti: ping, porta TCP, SNMP, porta dello switch e, se indicati, controlli SNMP in più (dischi, "
                          "giorni di archivio dell'NVR), immagine ferma o nera della telecamera e UPS a batteria (causa «mancanza "
                          "corrente»). Senza «Me ne occupo» entro 30 minuti l'avviso va al secondo livello, anche su Teams; il primo "
-                         "giorno feriale del mese parte la prova dell'allarme da confermare con «Ho ricevuto». Dopo 3 giri di fila andati male (circa 6 minuti) partono email (una sola per più asset "
-                         "dello stesso switch), notifica e alert SOC, a qualsiasi ora; senza presa in carico l'avviso si ripete ogni 4 ore. "
+                         "giorno feriale del mese parte la prova dell'allarme da confermare con «Ho ricevuto». Dopo 3 giri di fila andati male (circa 6 minuti) partono email e Telegram (uno solo per tutti gli "
+                         "asset caduti insieme, come il ticket), notifica e alert SOC, a qualsiasi ora; senza presa in carico l'avviso si ripete ogni 4 ore. "
                          "Al ritorno l'alert si chiude da solo e l'eventuale ticket passa a «Risolto». Il primo del mese arriva il "
                          "rapporto PDF; reception e sicurezza vedono il «Semaforo asset critici»."),
             ],

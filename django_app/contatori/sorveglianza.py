@@ -68,6 +68,8 @@ IMMAGINE_MAX_BYTE = 5 * 1024 * 1024
 IMMAGINE_TIMEOUT_S = 8
 IMMAGINE_NERA = 8                              # luminosità media (0-255) sotto cui l'immagine è nera
 UTENTE_AUTO = "Sorveglianza asset critici"
+TICKET_STESSO_EVENTO_MINUTI = 10    # asset caduti a pochi giri di distanza (la soglia è di circa 6 minuti) = stesso ticket
+TICKET_RIAPRI_ORE = 2               # gli stessi asset ricadono entro tanto: si riapre il ticket, non se ne fa un altro
 
 
 def etichetta(k: str, e: dict | None = None) -> str:
@@ -525,6 +527,7 @@ def giro(ora=None) -> dict:
         cambi, coda = 0, []
         for s, esiti in zip(sorvegliati, risultati):
             cambi += int(applica(s, esiti, ora, cfg, coda=coda))
+        _passo("ticket", ticket_del_giro, coda, cfg, ora)  # prima degli avvisi: il numero finisce nell'email
         _passo("avvisi", spedisci, coda, cfg)
         promemoria_inviati = _passo("promemoria", promemoria, cfg, ora) or 0
         _passo("rapporto mensile", invia_rapporto_mensile, cfg, ora)
@@ -567,7 +570,7 @@ CAMPI_GIRO = ["ultimo_controllo", "ultimo_esito", "porta_if_index", "esito_in_co
 def applica(s: SorveglianzaAsset, esiti: dict, ora, cfg=None, *, coda: list | None = None) -> bool:
     """Aggiorna lo stato con la soglia; True se lo stato è cambiato.
 
-    Con ``coda`` gli avvisi email del cambio si accodano (il giro li spedisce raggruppati per switch);
+    Con ``coda`` gli avvisi e il ticket del cambio si accodano (il giro ne fa uno solo per tutti gli asset);
     senza, partono subito."""
     S = SorveglianzaAsset.Stato
     cfg = cfg or impostazioni()
@@ -635,7 +638,7 @@ def _cambia(s: SorveglianzaAsset, nuovo: str, motivo: str, esiti: dict, ora, cfg
     else:
         coda.append(avviso)
     _evento_soc(s, nuovo, testo, esiti)
-    if nuovo == S.GIU and cfg.ticket_automatico and s.ticket_id is None:
+    if coda is None and nuovo == S.GIU and cfg.ticket_automatico and s.ticket_id is None:
         try:
             apri_ticket(s, UTENTE_AUTO)
         except Exception:  # noqa: BLE001 - senza ticket restano email, SOC e storico
@@ -667,6 +670,11 @@ def _righe_controlli(esiti: dict) -> list[str]:
 
 
 ETICHETTE_STATO = {"GIU": "NON RAGGIUNGIBILE", "ATTENZIONE": "ATTENZIONE", "OK": "di nuovo raggiungibile"}
+ETICHETTE_STATO_PIU = {"GIU": "NON RAGGIUNGIBILI", "ATTENZIONE": "in ATTENZIONE", "OK": "di nuovo raggiungibili"}
+
+
+def _etichetta_stato(stato: str, quanti: int) -> str:
+    return (ETICHETTE_STATO if quanti == 1 else ETICHETTE_STATO_PIU).get(stato, stato)
 
 
 def link(path: str) -> str:
@@ -808,11 +816,13 @@ def manda_teams(oggetto: str, corpo: str, cfg, *, a=None) -> int:
 def testo_telegram(stato: str, sorvegliati: list, *, prova: bool = False, comune: str = "") -> str:
     """Messaggio breve per Telegram: codici asset, tipo e stato. Mai IP, nomi degli asset o di persone (il testo
     esce dall'azienda); il dettaglio è nel portale."""
-    righe = [f"{'[PROVA] ' if prova else ''}Asset critic{'o' if len(sorvegliati) == 1 else 'i'} {ETICHETTE_STATO.get(stato, stato)}"
+    righe = [f"{'[PROVA] ' if prova else ''}Asset critic{'o' if len(sorvegliati) == 1 else 'i'} {_etichetta_stato(stato, len(sorvegliati))}"
              + (f" ({len(sorvegliati)}, {comune})" if comune and len(sorvegliati) > 1 else "")]
     for s in sorvegliati[:20]:
         tipo = s.asset.get_asset_type_display() if hasattr(s.asset, "get_asset_type_display") else ""
         righe.append(f"- {s.asset.asset_tag or f'asset {s.asset_id}'}{f' ({tipo})' if tipo else ''}")
+    if len(sorvegliati) > 20:
+        righe.append(f"- e altri {len(sorvegliati) - 20}")
     righe.append(f"Ora: {timezone.localtime(timezone.now()):%d/%m %H:%M}. Dettagli nel portale: Contatori IT › Asset critici.")
     if prova:
         righe.append("Prova dell'allarme: nessun asset è caduto.")
@@ -849,43 +859,48 @@ def _spedisci_uno(avviso: dict, cfg) -> None:
     ev.save(update_fields=["avvisati"])
 
 
+def _cosa_hanno_in_comune(avvisi: list) -> tuple[str, str, str]:
+    """(inizio dell'oggetto, spiegazione, etichetta breve) di un gruppo di asset cambiati nello stesso giro."""
+    cause = {a.get("causa") or "" for a in avvisi}
+    switch = {a["s"].switch_id for a in avvisi}
+    caduta = avvisi[0]["nuovo"] != SorveglianzaAsset.Stato.OK
+    if len(cause) == 1 and "" not in cause:
+        comune = cause.pop()
+        return f"{comune[:1].upper()}{comune[1:]}: ", f"Causa probabile comune: {comune}.", "causa comune"
+    if len(switch) == 1 and None not in switch:
+        sw = avvisi[0]["s"].switch
+        return (f"Switch {sw.nome}: ",
+                f"Sono tutti collegati allo switch {sw.nome} ({sw.host}). " + (
+                    "Probabile causa comune: lo switch, la sua alimentazione o il collegamento verso di lui." if caduta
+                    else "Sono tornati raggiungibili insieme."), "stesso switch")
+    return "", ("Probabile causa comune: la corrente o la rete della zona." if caduta
+                else "Sono tornati raggiungibili insieme."), "insieme"
+
+
 def spedisci(coda: list, cfg) -> None:
-    """Spedisce gli avvisi del giro: più asset dello stesso switch con lo stesso cambio = una sola email."""
-    gruppi: dict[tuple, list] = {}
+    """Spedisce gli avvisi del giro: tutti gli asset con lo stesso cambio = una sola email e un solo Telegram."""
+    gruppi: dict[str, list] = {}
     for a in coda:
-        if a.get("causa"):
-            chiave = (a["nuovo"], f"causa-{a['causa']}")
-        elif a["s"].switch_id:
-            chiave = (a["nuovo"], a["s"].switch_id)
-        else:
-            chiave = (a["nuovo"], f"solo-{a['s'].pk}")
-        gruppi.setdefault(chiave, []).append(a)
-    for (nuovo, _), avvisi in gruppi.items():
+        gruppi.setdefault(a["nuovo"], []).append(a)
+    for nuovo, avvisi in gruppi.items():
         if len(avvisi) == 1:
             _spedisci_uno(avvisi[0], cfg)
             continue
-        sw = avvisi[0]["s"].switch
-        comune = avvisi[0].get("causa", "")
-        nome_gruppo = comune[:1].upper() + comune[1:] if comune else f"Switch {sw.nome}"
-        oggetto = f"{nome_gruppo}: {len(avvisi)} asset critici {ETICHETTE_STATO.get(nuovo, nuovo)}"
-        if comune:
-            spiegazione = f"Causa probabile comune: {comune}."
-        elif nuovo != SorveglianzaAsset.Stato.OK:
-            spiegazione = "Probabile causa comune: lo switch, la sua alimentazione o il collegamento verso di lui."
-        else:
-            spiegazione = "Sono tornati raggiungibili insieme."
-        intro = (f"{len(avvisi)} asset critici hanno cambiato stato nello stesso giro." if comune else
-                 f"{len(avvisi)} asset collegati allo switch {sw.nome} ({sw.host}) hanno cambiato stato nello stesso giro.")
-        righe = [intro, spiegazione, ""]
+        inizio, spiegazione, breve = _cosa_hanno_in_comune(avvisi)
+        oggetto = f"{inizio}{len(avvisi)} asset critici {_etichetta_stato(nuovo, len(avvisi))}"
+        righe = [f"{len(avvisi)} asset critici hanno cambiato stato nello stesso giro.", spiegazione, ""]
         for a in avvisi:
             s = a["s"]
-            righe.append(f"- {_descrizione(s)} · porta {s.porta_switch or '—'} · {a['testo']}")
+            righe.append(f"- {_descrizione(s)}{f' · porta {s.porta_switch}' if s.porta_switch else ''} · {a['testo']}")
+        numeri = sorted({a["s"].ticket.numero_ticket for a in avvisi if a["s"].ticket_id and a["s"].ticket})
+        if numeri:
+            righe += ["", f"Ticket: {', '.join(numeri)}"]
         righe += ["", f"Dettaglio, «Me ne occupo» e storico: Contatori IT › Asset critici ({reverse('contatori:sorveglianza')})."]
-        manda_telegram(testo_telegram(nuovo, [a["s"] for a in avvisi], comune="causa comune" if comune else "stesso switch"), cfg)
+        manda_telegram(testo_telegram(nuovo, [a["s"] for a in avvisi], comune=breve), cfg)
         n = _manda(oggetto, "\n".join(righe), cfg, teams=True, tono=TONO_STATO.get(nuovo, ""))
         for a in avvisi:
             a["evento"].avvisati = n
-            a["evento"].testo = (a["evento"].testo + f" · avviso unico per {comune or f'lo switch {sw.nome}'} ({len(avvisi)} asset)")[:500]
+            a["evento"].testo = (a["evento"].testo + f" · avviso unico per {len(avvisi)} asset ({breve})")[:500]
             a["evento"].save(update_fields=["avvisati", "testo"])
 
 
@@ -967,20 +982,109 @@ def apri_ticket(s: SorveglianzaAsset, utente: str, *, django_user=None):
     )
     s.ticket = ticket
     s.save(update_fields=["ticket", "aggiornato_il"])
-    EventoSorveglianza.objects.create(sorveglianza=s, tipo=EventoSorveglianza.Tipo.TICKET, inizio=timezone.now(),
-                                      utente="" if utente == UTENTE_AUTO else utente[:150],
-                                      testo=f"aperto il ticket {ticket.numero_ticket}")
+    _evento_ticket(s, ticket, f"aperto il ticket {ticket.numero_ticket}", utente="" if utente == UTENTE_AUTO else utente)
+    _avviso_ticket_nuovo(ticket)
+    return ticket
+
+
+def _evento_ticket(s: SorveglianzaAsset, ticket, testo: str, *, utente: str = "", ora=None) -> None:
+    """Riga «Ticket» nello storico; ``ticket_id`` nel dettaglio serve a ritrovare il ticket se l'asset ricade."""
+    EventoSorveglianza.objects.create(sorveglianza=s, tipo=EventoSorveglianza.Tipo.TICKET, inizio=ora or timezone.now(),
+                                      utente=utente[:150], testo=testo[:500], dettaglio={"ticket_id": ticket.pk})
+
+
+def _avviso_ticket_nuovo(ticket) -> None:
     try:
         from tickets.services import avvisi as avvisi_ticket
 
         avvisi_ticket.nuovo(ticket)
     except Exception:  # noqa: BLE001 - l'avviso del ticket è un di più
         logger.exception("Avviso del ticket %s non inviato", ticket.pk)
+
+
+def _ticket_da_riusare(caduti: list, ora):
+    """Ticket della sorveglianza a cui agganciare queste cadute, con gli asset che ha già avuto: (ticket, {pk}) o None.
+
+    - ancora aperto e con una caduta di pochi minuti fa: è lo stesso evento che si allarga;
+    - ancora aperto, o risolto da solo nelle ultime ore, con almeno metà di questi asset: è lo stesso guasto che si ripete.
+    Un ticket chiuso o risolto da una persona non si riapre."""
+    from tickets.models import StatoTicket, Ticket
+
+    asset_di: dict[int, set] = {}
+    ultima: dict[int, object] = {}
+    for sid, quando, dettaglio in (EventoSorveglianza.objects
+                                   .filter(tipo=EventoSorveglianza.Tipo.TICKET, inizio__gte=ora - timedelta(hours=TICKET_RIAPRI_ORE))
+                                   .order_by("inizio", "pk").values_list("sorveglianza_id", "inizio", "dettaglio")):
+        tid = (dettaglio or {}).get("ticket_id")
+        if not tid or sid is None:
+            continue
+        asset_di.setdefault(tid, set()).add(sid)
+        if not (dettaglio or {}).get("ripristino"):
+            ultima[tid] = quando
+    pk_caduti = {s.pk for s in caduti}
+    for ticket in Ticket.objects.filter(pk__in=list(asset_di)).order_by("-pk"):
+        aperto = ticket.stato in (StatoTicket.APERTA, StatoTicket.IN_CARICO, StatoTicket.IN_ATTESA)
+        risolto_da_solo = (ticket.stato == StatoTicket.RISOLTO and ticket.risolto_da_nome == UTENTE_AUTO
+                           and ticket.closed_at and ticket.closed_at >= ora - timedelta(hours=TICKET_RIAPRI_ORE))
+        if not aperto and not risolto_da_solo:
+            continue
+        recente = ultima.get(ticket.pk)
+        si_allarga = aperto and recente and ora - recente <= timedelta(minutes=TICKET_STESSO_EVENTO_MINUTI)
+        if si_allarga or 2 * len(pk_caduti & asset_di[ticket.pk]) >= len(pk_caduti):
+            return ticket, asset_di[ticket.pk]
+    return None
+
+
+def ticket_del_giro(coda: list, cfg, ora):
+    """Un solo ticket IT per tutti gli asset caduti in questo giro; se è un guasto che si ripete, quello di prima."""
+    from tickets.models import PrioritaTicket, StatoTicket, Ticket, TicketCommento, TipoTicket
+    from tickets.services.stato import cambia_stato_ticket
+
+    caduti = [a["s"] for a in coda if a["nuovo"] == SorveglianzaAsset.Stato.GIU and a["s"].ticket_id is None]
+    if not caduti or not cfg.ticket_automatico:
+        return None
+    quando = f"{timezone.localtime(ora):%d/%m/%Y alle %H:%M}"
+    elenco = [f"- {_descrizione(s)} · {(s.ultimo_esito or {}).get('motivo', '')}" for s in caduti]
+    trovato = _ticket_da_riusare(caduti, ora)
+    if trovato:
+        ticket, gia = trovato
+        nota = "\n".join([f"Non raggiungibil{'e' if len(caduti) == 1 else 'i'} dal {quando}:", *elenco])
+        riaperto = ticket.stato == StatoTicket.RISOLTO
+        if riaperto:
+            cambia_stato_ticket(ticket, StatoTicket.APERTA, utente_nome=UTENTE_AUTO, nota=nota)
+        else:
+            TicketCommento.objects.create(ticket=ticket, autore_nome=UTENTE_AUTO, testo=nota, is_interno=True)
+        tutti = gia | {s.pk for s in caduti}
+        if len(tutti) > len(gia):
+            ticket.titolo = f"{len(tutti)} asset critici non raggiungibili"
+            ticket.save(update_fields=["titolo", "updated_at"])
+        testo = f"{'riaperto il' if riaperto else 'aggiunto al'} ticket {ticket.numero_ticket}"
+    elif len(caduti) == 1:
+        return apri_ticket(caduti[0], UTENTE_AUTO)
+    else:
+        avvisi = [a for a in coda if a["nuovo"] == SorveglianzaAsset.Stato.GIU]
+        ticket = Ticket.objects.create(
+            tipo=TipoTicket.IT, titolo=f"{len(caduti)} asset critici non raggiungibili", categoria=_categoria_ticket(),
+            descrizione="\n".join([
+                f"{len(caduti)} asset critici non sono raggiungibili dal {quando}.", _cosa_hanno_in_comune(avvisi)[1], "", *elenco, "",
+                "Aperto dalla sorveglianza degli asset critici (Contatori IT › Asset critici): un solo ticket per tutti; passa da "
+                f"solo a «Risolto» quando sono tornati tutti e si riapre se ricadono entro {TICKET_RIAPRI_ORE} ore.",
+            ]),
+            priorita=PrioritaTicket.ALTA, richiedente_nome=UTENTE_AUTO,
+            asset_descrizione_libera=", ".join(s.asset.asset_tag or s.asset.name for s in caduti)[:300],
+        )
+        testo = f"aperto il ticket {ticket.numero_ticket}, unico per {len(caduti)} asset"
+        _avviso_ticket_nuovo(ticket)
+    for s in caduti:
+        s.ticket = ticket
+        s.save(update_fields=["ticket", "aggiornato_il"])
+        _evento_ticket(s, ticket, testo, ora=ora)
     return ticket
 
 
 def _chiudi_ticket(s: SorveglianzaAsset, testo: str) -> None:
-    """Al ripristino: il ticket della caduta, se ancora aperto, passa a «Risolto» con una nota."""
+    """Al ripristino: il ticket della caduta, se ancora aperto, passa a «Risolto» con una nota.
+    Se il ticket è di più asset si risolve solo quando è tornato l'ultimo."""
     if not s.ticket_id:
         return
     from tickets.models import StatoTicket
@@ -990,10 +1094,17 @@ def _chiudi_ticket(s: SorveglianzaAsset, testo: str) -> None:
     s.ticket = None
     try:
         if ticket is not None and ticket.stato in (StatoTicket.APERTA, StatoTicket.IN_CARICO, StatoTicket.IN_ATTESA):
-            cambia_stato_ticket(ticket, StatoTicket.RISOLTO, utente_nome=UTENTE_AUTO,
-                                nota=f"L'asset è {testo} (rilevato dalla sorveglianza degli asset critici).")
+            ancora = SorveglianzaAsset.objects.filter(ticket=ticket).exclude(pk=s.pk).count()
+            if ancora:
+                riga = (f"asset {testo}: il ticket {ticket.numero_ticket} resta aperto per "
+                        f"{'un altro asset' if ancora == 1 else f'altri {ancora} asset'}")
+            else:
+                cambia_stato_ticket(ticket, StatoTicket.RISOLTO, utente_nome=UTENTE_AUTO,
+                                    nota=f"{_descrizione(s)}: {testo}. Nessun altro asset di questo ticket è ancora fermo "
+                                         "(rilevato dalla sorveglianza degli asset critici).")
+                riga = f"ticket {ticket.numero_ticket} risolto da solo: asset {testo}"
             EventoSorveglianza.objects.create(sorveglianza=s, tipo=EventoSorveglianza.Tipo.TICKET, inizio=timezone.now(),
-                                              testo=f"ticket {ticket.numero_ticket} risolto da solo: asset {testo}")
+                                              testo=riga, dettaglio={"ticket_id": ticket.pk, "ripristino": True})
     except Exception:  # noqa: BLE001 - il ripristino resta registrato anche se il ticket non si aggiorna
         logger.exception("Ticket %s non risolto al ripristino", getattr(ticket, "pk", None))
 

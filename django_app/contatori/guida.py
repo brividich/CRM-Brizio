@@ -716,11 +716,11 @@ SEZIONI: list[dict] = [
                 "Al cambio di stato parte l'avviso a qualsiasi ora: email ai destinatari (vuoto = destinatari del monitoraggio IT), "
                 "notifica nel portale e alert nel SOC con i controlli falliti. Al ripristino l'alert si chiude da solo e la caduta "
                 "nello storico prende la durata.",
-                "Più asset dello stesso switch caduti nello stesso giro = una sola email «Switch X: N asset critici NON "
-                "RAGGIUNGIBILI», con la probabile causa comune; nel SOC resta un alert per asset.",
+                "Più asset caduti nello stesso giro (es. manca la corrente) = una sola email, un solo messaggio Telegram e un solo "
+                "ticket: «N asset critici NON RAGGIUNGIBILI», con l'elenco e la causa comune se si conosce (stesso switch, UPS a "
+                "batteria). Vale anche per il ritorno. Nel SOC resta un alert per asset.",
                 "Causa principale: se lo switch dell'asset non risponde, o il suo UPS è a batteria, la riga e l'avviso dicono "
-                "«causa probabile: lo switch X non risponde» o «mancanza corrente» e gli asset con la stessa causa finiscono in "
-                "un'unica email.",
+                "«causa probabile: lo switch X non risponde» o «mancanza corrente».",
                 "Escalation (Impostazioni › «Secondo livello» e «Avvisa il secondo livello dopo», predefinito 30 minuti): se nessuno "
                 "preme «Me ne occupo» entro quel tempo, l'avviso va anche al secondo livello, una volta per caduta (evento «Secondo "
                 "livello» nello storico). Senza indirizzi del secondo livello l'escalation non parte.",
@@ -732,6 +732,9 @@ SEZIONI: list[dict] = [
                 "Ticket: «Apri ticket» nel popup «Modifica» di un asset non raggiungibile apre un ticket IT già compilato (priorità "
                 "alta, asset collegato); con Impostazioni › «Apri da solo un ticket IT» si apre a ogni caduta. Quando l'asset torna "
                 "raggiungibile il ticket passa da solo a «Risolto» con una nota (resta da chiudere a chi lo gestisce).",
+                "Ticket unico: gli asset caduti insieme, o entro 10 minuti, stanno nello stesso ticket, che si risolve quando è "
+                "tornato l'ultimo. Se ricadono entro 2 ore si riapre quel ticket invece di farne un altro (basta che almeno metà "
+                "degli asset sia la stessa); un ticket risolto da una persona non si riapre.",
                 "«Da mettere sotto sorveglianza»: asset in inventario non ancora sorvegliati dei tipi scelti in Impostazioni "
                 "(predefinito: Videosorveglianza; si possono aggiungere server, firewall, fonia, stampanti...), con IP, switch e porta "
                 "presi dal punto rete o, se manca, dalla tabella MAC degli switch; spunta e «Metti sotto sorveglianza». Per un singolo "
