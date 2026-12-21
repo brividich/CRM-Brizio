@@ -99,6 +99,13 @@ body.theme-dark .fm-static-sm{ background:var(--surface-alt,#17222f); border-col
   {% if motivo_blocco and sessione.stato != "ANNULLATA" %}
   <div class="fm-cache-banner" role="status">🔒 {{ motivo_blocco }}</div>
   {% endif %}
+  {% for p in percorsi_nati %}
+  <div class="fm-cache-banner" role="status">Prosegue come percorso formativo <a href="{% url 'anagrafica:sessione' p.sessione_id %}">{{ p.sessione.codice }}</a>: ore, firme e MOD.040 sono lì.</div>
+  {% endfor %}
+  {% if da_convertire %}
+  <div class="fm-cache-banner" role="status">Senza presenze né ore. Se dura alcuni mesi con un tutor, è un percorso formativo:
+    <a href="{% url 'anagrafica:sessioni' %}?converti={{ da_convertire.0.pk }}#da-convertire">Converti in percorso formativo</a></div>
+  {% endif %}
   {% if aula_fase %}{% include "anagrafica/components/_aula_fasi.html" %}{% endif %}
   {% if gestore or can_approve %}{% if not aula_fase or aula_fase == "dopo" or aula_fase == "annullata" %}{% include "anagrafica/components/_formazione_chiusura_panel.html" %}{% endif %}{% endif %}
 

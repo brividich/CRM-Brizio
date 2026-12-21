@@ -1,4 +1,4 @@
-"""Registro dei report di conformita' (ISO 9001, EN 9100, ISO 45001, ISO 27001).
+"""Registro dei report di conformita' (ISO 9001, EN 9100, ISO 45001, ISO 27001, UNI/PdR 125).
 
 Ogni report e' una funzione *di sola lettura* che riceve un :class:`ReportParams`
 e restituisce un :class:`ReportResult` (indicatori + tabella + note). La stessa
@@ -22,21 +22,24 @@ ISO_9001 = "ISO 9001"
 EN_9100 = "EN 9100"
 ISO_45001 = "ISO 45001"
 ISO_27001 = "ISO 27001"
-NORME = (ISO_9001, EN_9100, ISO_45001, ISO_27001)
+PDR_125 = "UNI/PdR 125"
+NORME = (ISO_9001, EN_9100, ISO_45001, ISO_27001, PDR_125)
 
 # ── Aree (una per permesso canonico) ───────────────────────────────────────
 AREA_QUALITA = "qualita"
 AREA_PERSONE = "persone"
 AREA_SICUREZZA = "sicurezza"
 AREA_IT = "it"
+AREA_PARITA = "parita"
 
 AREE = {
     AREA_QUALITA: "Qualità e processi",
     AREA_PERSONE: "Competenze e qualifiche",
     AREA_SICUREZZA: "Salute e sicurezza sul lavoro",
     AREA_IT: "Sicurezza delle informazioni",
+    AREA_PARITA: "Parità di genere",
 }
-AREE_ORDINE = (AREA_QUALITA, AREA_PERSONE, AREA_SICUREZZA, AREA_IT)
+AREE_ORDINE = (AREA_QUALITA, AREA_PERSONE, AREA_SICUREZZA, AREA_IT, AREA_PARITA)
 
 # Toni ammessi per indicatori e righe (mappati su classi CSS/colori PDF).
 TONE_OK = "ok"

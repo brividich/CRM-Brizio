@@ -77,6 +77,7 @@ class Attore:
     team: set = field(default_factory=set)
     gestione: bool = False       # HR, Qualità, Direzione: amministrazione anagrafica o dati HR
     sigle: set = field(default_factory=set)
+    mod040: bool = False         # approva il MOD.040: ruolo MSO o permesso «Formazione (approva MOD.040)»
 
     def ha(self, sigla: str) -> bool:
         return sigla in self.sigle
@@ -87,7 +88,7 @@ class Attore:
 
 
 def attore(request) -> Attore:
-    from ..views import _current_legacy_anagrafica_id
+    from ..views import _can_approve_formazione, _current_legacy_anagrafica_id
     from ..views_mansionario import _puo_vedere
     from ..views_mio_team import membri_team
 
@@ -98,6 +99,7 @@ def attore(request) -> Attore:
         a.team = set(membri_team(io))
         a.nome = struttura_vista._nomi([io]).get(io) or a.nome
         a.sigle = {s for s in (SIGLA_MANSIONI, SIGLA_COMPETENZE) if io in titolari(s)}
+    a.mod040 = a.ha(SIGLA_COMPETENZE) or _can_approve_formazione(request)
     return a
 
 

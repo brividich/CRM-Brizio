@@ -1,0 +1,81 @@
+{# Finestre del percorso nella sessione: periodo e tutor, rendiconto delle ore. #}
+{% if puo_imposta %}
+<div class="sf-modal" id="pf-imposta" role="dialog" aria-modal="true" aria-labelledby="pf-imposta-titolo">
+  <form class="sf-box" method="post" action="{% url 'anagrafica:percorso_imposta' s.pk %}">
+    {% csrf_token %}
+    <h2 id="pf-imposta-titolo">Percorso formativo<small>{{ s.codice }} · {{ persona }}</small></h2>
+    <div class="sf-campi">
+      {% if p.rendicontato %}<div class="sf-cambio is-visibile">Le ore sono già rendicontate: salvando andranno confermate di nuovo.</div>{% endif %}
+      <div class="sf-due">
+        <div><label class="sf-l" for="pf-i-dal">Dal</label><input type="date" id="pf-i-dal" name="dal" value="{{ p.dal|date:'Y-m-d' }}" required></div>
+        <div><label class="sf-l" for="pf-i-al">Fine prevista</label><input type="date" id="pf-i-al" name="al" value="{{ p.al|date:'Y-m-d' }}">
+          <small class="sf-evid">Vuota: sei mesi dopo l'inizio.</small></div>
+      </div>
+      <div class="sf-due">
+        <div><label class="sf-l" for="pf-i-tutor">Tutor</label><select id="pf-i-tutor" name="tutor"><option value="">Esterno: scrivi il nome</option>{% for x in p_persone %}<option value="{{ x.id }}"{% if p.tutor_legacy_id == x.id %} selected{% endif %}>{{ x.nome }}</option>{% endfor %}</select></div>
+        <div><label class="sf-l" for="pf-i-tutor-nome">Nome del tutor esterno</label><input type="text" id="pf-i-tutor-nome" name="tutor_nome" maxlength="160" value="{% if not p.tutor_legacy_id %}{{ p.tutor_nome }}{% endif %}"></div>
+      </div>
+      <div><label class="sf-l" for="pf-i-corso">Corso del registro (per il libretto)</label><select id="pf-i-corso" name="corso"><option value="">Nessuno</option>{% for c in corsi %}<option value="{{ c.pk }}"{% if p.corso_id == c.pk %} selected{% endif %}>{{ c.codice }} · {{ c.titolo }}</option>{% endfor %}</select></div>
+    </div>
+    <div class="sf-piede"><button type="button" class="rq-btn" data-sf-chiudi>Annulla</button><button type="submit" class="rq-btn rq-btn-p">Salva</button></div>
+  </form>
+</div>
+{% endif %}
+{% if puo_rendicontare %}
+<div class="sf-modal" id="pf-rendiconto" role="dialog" aria-modal="true" aria-labelledby="pf-rendiconto-titolo">
+  <form class="sf-box" method="post" action="{% url 'anagrafica:percorso_rendiconta' s.pk %}">
+    {% csrf_token %}
+    <h2 id="pf-rendiconto-titolo">Rendiconta le ore<small>{{ persona }} · tutor {{ p.tutor_nome }} · dal {{ p.dal|date:"d/m/Y" }}</small></h2>
+    <div class="sf-campi">
+      <div class="sf-due">
+        <div><label class="sf-l" for="pf-r-fine">Finito il</label><input type="date" id="pf-r-fine" name="fine" value="{{ p_fine|date:'Y-m-d' }}" min="{{ p.dal|date:'Y-m-d' }}" max="{{ oggi|date:'Y-m-d' }}" required></div>
+        <div><label class="sf-l">Ore</label><div class="rq-scelte">
+          <label><input type="radio" name="modo" value="mese"{% if p.modo_ore != "totale" %} checked{% endif %}> Per mese</label>
+          <label><input type="radio" name="modo" value="totale"{% if p.modo_ore == "totale" %} checked{% endif %}> Solo il totale</label></div></div>
+      </div>
+      <div data-pf-modo="mese" data-fm-table-skip="1" data-mcards-off><table class="pf-ore" data-fm-table-skip="1" data-mcards-off>
+        <thead><tr><th>Mese</th><th>Ore</th><th>Attività del mese (facoltativa)</th></tr></thead>
+        <tbody>{% for m in p_mesi %}<tr data-pf-mese="{{ m.chiave }}">
+          <td>{{ m.mese|date:"M Y"|capfirst }}</td>
+          <td><input type="number" name="ore_{{ m.chiave }}" min="0" max="300" step="0.5" value="{% if m.salvato.ore %}{{ m.salvato.ore|stringformat:'s' }}{% endif %}" aria-label="Ore di {{ m.mese|date:'F Y' }}"></td>
+          <td><input type="text" name="attivita_{{ m.chiave }}" maxlength="300" value="{{ m.salvato.attivita }}" aria-label="Attività di {{ m.mese|date:'F Y' }}"></td>
+        </tr>{% endfor %}
+        <tr class="pf-tot"><td>Totale</td><td id="pf-r-somma">0</td><td></td></tr></tbody>
+      </table></div>
+      <div data-pf-modo="totale" hidden><label class="sf-l" for="pf-r-totale">Ore totali</label><input type="number" id="pf-r-totale" name="ore_totali" min="0.5" step="0.5" value="{% if p.ore_totali %}{{ p.ore_totali|stringformat:'s' }}{% endif %}"></div>
+      <div><label class="sf-l" for="pf-r-attivita">Attività svolte (vanno nel MOD.040)</label><textarea id="pf-r-attivita" name="attivita" rows="3">{{ p.attivita }}</textarea></div>
+      {% if p_righe %}<div><label class="sf-l">Livello raggiunto</label>
+        {% for x in p_righe %}<div class="pf-livello"><span>{{ x.r.competenza_nome }}{% if partecipanti|length > 1 %} · {{ x.persona }}{% endif %} <small class="sf-evid" style="display:inline">richiesto {{ x.r.livello_richiesto }}</small></span>
+          <select name="livello_{{ x.r.pk }}" aria-label="Livello raggiunto in {{ x.r.competenza_nome }}"><option value="">Non ancora</option>{% for l in livelli %}<option value="{{ l.codice }}"{% if x.r.livello_raggiunto == l.codice %} selected{% endif %}>{{ l.codice }} · {{ l.parola }}</option>{% endfor %}</select></div>{% endfor %}</div>{% endif %}
+    </div>
+    <div class="sf-piede"><button type="button" class="rq-btn" data-sf-chiudi>Annulla</button><button type="submit" class="rq-btn rq-btn-p">Salva il rendiconto</button></div>
+  </form>
+</div>
+{% endif %}
+<script nonce="{{ csp_nonce }}">
+(function () {
+  function chiudi() { document.querySelectorAll('#pf-imposta, #pf-rendiconto').forEach(function (m) { m.classList.remove('is-aperta'); }); }
+  document.querySelectorAll('[data-pf-apri]').forEach(function (b) {
+    b.addEventListener('click', function () { document.getElementById(b.dataset.pfApri).classList.add('is-aperta'); });
+  });
+  document.querySelectorAll('#pf-imposta, #pf-rendiconto').forEach(function (m) {
+    m.addEventListener('click', function (e) { if (e.target === m || e.target.hasAttribute('data-sf-chiudi')) chiudi(); });
+  });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') chiudi(); });
+  var r = document.getElementById('pf-rendiconto');
+  if (!r) return;
+  var fine = document.getElementById('pf-r-fine');
+  function aggiorna() {
+    var modo = r.querySelector('input[name="modo"]:checked').value, somma = 0;
+    r.querySelectorAll('[data-pf-modo]').forEach(function (g) { g.hidden = g.dataset.pfModo !== modo; });
+    document.getElementById('pf-r-totale').required = modo === 'totale';
+    // Restano solo i mesi fino alla fine indicata.
+    r.querySelectorAll('[data-pf-mese]').forEach(function (t) {
+      t.hidden = !!fine.value && t.dataset.pfMese > fine.value.slice(0, 7);
+      if (!t.hidden) somma += parseFloat(t.querySelector('input').value) || 0;
+    });
+    document.getElementById('pf-r-somma').textContent = somma.toLocaleString('it-IT');
+  }
+  r.addEventListener('input', aggiorna); r.addEventListener('change', aggiorna); aggiorna();
+})();
+</script>

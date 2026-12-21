@@ -6,7 +6,7 @@ Area **Qualità** · URL `/report-conformita/` · codice [`django_app/report_con
 
 ## Sintesi
 
-**Report conformità** per audit **ISO 9001, EN 9100, ISO 45001, ISO 27001**: 16 report di sola lettura, incluso «Audit interni» (programma, rilievi, tempi di chiusura e qualifica auditor), consultabili a video e scaricabili in **PDF ed Excel** con riferimenti normativi, periodo e indicatori; **pacchetto riesame della direzione** (PDF unico con gli indicatori). ACL per area, download tracciati in audit
+**Report conformità** per audit **ISO 9001, EN 9100, ISO 45001, ISO 27001, UNI/PdR 125**: 25 report di sola lettura, incluso «Audit interni» (programma, rilievi, tempi di chiusura e qualifica auditor), consultabili a video e scaricabili in **PDF ed Excel** con riferimenti normativi, periodo e indicatori; **pacchetto riesame della direzione** (PDF unico con gli indicatori). ACL per area, download tracciati in audit
 
 ## Dettaglio
 
@@ -28,6 +28,14 @@ Sezione trasversale (`/report-conformita/`, menu **Qualità**) che raccoglie le 
 - **Audit**: ogni download PDF/Excel registra `report_conformita_download` con report, formato e periodo.
 - **Filtri**: periodo (default ultimi 12 mesi) per i report di flusso; i report «situazione» sono alla data odierna. Parametri non ammessi vengono ignorati.
 - **Limiti noti** (dati non ancora presenti nel portale): audit interni, consegne puntuali (OTD) per EN 9100, indici infortunistici (servono ore lavorate e giorni di prognosi), FAI / contraffazione / FOD. La dichiarazione di applicabilità ISO 27001 è ora nel modulo `sistema_gestione` (report «Dichiarazione di applicabilità»).
+
+## Integrazione con SGI e altri moduli (21/12/2026)
+
+- **Sei report nuovi** (`reports/integrazioni.py`), con le regole dei moduli di origine: `suggerimenti` (Qualità), `sostanze-chimiche` e `rifiuti` (Sicurezza), `incidenti-informatici` e `registro-accessi` (IT), `parita-genere` (area nuova «Parità di genere», permesso `report_conformita.parita.view`, di default admin e HR).
+- **Stato di ogni report** nell'indice (`stato.py`): tono peggiore e indicatore che lo determina, in cache 30 minuti. La pagina si apre subito e chiede con HTMX gli stati mancanti, 5 secondi di calcolo per giro.
+- **Copertura per norma** (`/report-conformita/copertura/`, `copertura.py`): punti della norma e controlli dell'Allegato A con report, pagine del portale, rilievi aperti del Registro OFI, audit e certificato dal SGI. I collegamenti rispettano l'ACL.
+- **Riesame**: la pagina apre o crea il verbale MOD.062 sullo stesso periodo; gli argomenti dei report stanno in `ARGOMENTI` di `sistema_gestione/services/riesame.py`. Un report nuovo va aggiunto lì: un test lo controlla.
+- Parità di genere: conteggi sotto 3 nascosti, insieme a totale e percentuale della riga.
 
 ## KPI cliccabili (18/11/2026)
 

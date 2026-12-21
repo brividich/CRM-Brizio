@@ -17,7 +17,7 @@ from security.models import (
     WatchGuardDispositivo,
 )
 from security.services import firebox_reports_api as fr
-from security.services import soc_settings, threatsync_api, watchguard_eventi, wg_minacce, wg_ticket_agente
+from security.services import investigation, soc_settings, threatsync_api, watchguard_eventi, wg_minacce, wg_ticket_agente
 from security.services import watchguard_api as wg
 from security.services.alert_lifecycle import ACTIVE_ALERT_STATUSES, close_alert
 from security.services.rule_engine import evaluate_security_rules
@@ -139,10 +139,62 @@ class AccorpaTests(TestCase):
         evaluate_security_rules()
         self.client.force_login(get_user_model().objects.create_superuser("soc-sint", "soc@example.com", "x"))
         r = self.client.get(reverse("security:alert_detail", args=[_aperti().get().pk]), follow=True)
-        self.assertContains(r, "Segnalazioni accorpate (3)")
+        self.assertContains(r, "Segnalazioni accorpate: 3")
+        self.assertContains(r, "3 PC colpiti, minaccia fermata su tutti")
         self.assertContains(r, "PC-SINT-03")
         self.assertContains(r, "finto.exe")
         self.assertNotContains(r, "Latest decision")  # niente righe tecniche grezze
+
+    def test_riepilogo_una_riga_per_pc_con_le_fonti(self):
+        watchguard_eventi.salva(1, [_ril(1), _ril(2), _ril(3)])
+        threatsync_api.salva([_inc(1)])
+        evaluate_security_rules()
+        r = wg_minacce.riepilogo(_aperti().get())
+        self.assertEqual((len(r["righe"]), r["segnalazioni"]), (3, 4))
+        self.assertEqual([x["fonti"] for x in r["righe"] if x["pc"] == "PC-SINT-01"], [["Endpoint Security", "ThreatSync"]])
+
+    def test_riepilogo_non_dice_fermata_se_e_passata(self):
+        watchguard_eventi.salva(1, [_ril(1)])
+        evaluate_security_rules()
+        alert = _aperti().get()
+        alert.decision_trace["accorpato"]["segnalazioni"][0]["azione"] = "Consentito"
+        r = wg_minacce.riepilogo(alert)
+        self.assertEqual((r["titolo"], r["righe"][0]["fermata"]), ("1 PC colpito", False))
+
+
+class PassiEFattiTests(TestCase):
+    def _kind(self):
+        return investigation.playbook(_aperti().get())["kind"]
+
+    def test_passi_per_malware(self):
+        watchguard_eventi.salva(1, [_ril(1)])
+        evaluate_security_rules()
+        self.assertEqual(self._kind(), "wg_malware")
+
+    def test_passi_per_exploit_e_sito(self):
+        for tipo, atteso in ((4, "wg_exploit"), (13, "wg_sito"), (2, "wg_programma")):
+            with self.subTest(tipo=tipo):
+                SecurityAlert.objects.all().delete()
+                SecurityEventRecord.objects.all().delete()
+                watchguard_eventi.salva(tipo, [_ril(tipo + 10, nome=f"Sint.{tipo}", hash_=f"{tipo:02}" * 16)])
+                evaluate_security_rules()
+                self.assertEqual(self._kind(), atteso)
+
+    def test_piu_pc_fatti_di_ognuno_e_cose_in_comune(self):
+        from security.models import WatchGuardPatch
+
+        watchguard_eventi.salva(1, [_ril(1), _ril(2), _ril(3)])
+        evaluate_security_rules()
+        for n in (1, 2, 3):
+            WatchGuardDispositivo.objects.create(device_id=f"d{n}", host=f"pc-sint-{n:02}", host_display=f"PC-SINT-{n:02}")
+            WatchGuardPatch.objects.create(device_id=f"d{n}", patch_id="KB-SINT", host=f"pc-sint-{n:02}", nome="Patch", criticita=201)
+        alert = _aperti().get()
+        self.assertEqual(investigation.playbook(alert)["kind"], "wg_ondata")
+        facts = investigation.related_facts(alert)
+        self.assertEqual([f["label"] for f in facts], ["Cosa hanno in comune i 3 PC", "PC-SINT-01", "PC-SINT-02", "PC-SINT-03"])
+        self.assertIn("1 patch critica manca su tutti", facts[0]["lines"])
+        self.assertTrue(any("finto.exe" in riga for riga in facts[0]["lines"]))
+        self.assertIn("Patch critiche mancanti: 1", facts[1]["lines"])
 
 
 class RumoreERiordinoTests(TestCase):

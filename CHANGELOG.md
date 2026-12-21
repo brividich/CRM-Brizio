@@ -9,12 +9,63 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Anagrafica: uscite previste, modifica di più persone insieme, pagine compatte (21/12/2026)
+- Amministrazione › «Uscite previste», pagina nuova solo HR (`views/uscite.py`, `services/uscite.py`, `models_uscite.py`, `uscite_previste.html`, mig anagrafica `0331`): chi esce entro 1/3/5/10 anni (cessazione registrata, data indicata da HR o stima per età), mansioni e ruoli che resterebbero scoperti o a una sola persona, passaggio di consegne, export.
+- Elenco dipendenti › «Modifica insieme» (`services/persone_in_blocco.py`, `persone_in_blocco.html`): CCNL, reparto o responsabile per le persone spuntate, con anteprima.
+- Stile compatto (`formazione_design.css`, `.fmd-compatta`) su Ex dipendenti, Scadenzario, Formazione (dashboard, corsi, edizioni, scadenzario, copertura) e Qualifiche (cruscotto, catalogo, scadenzario).
+- Guida persone e account, Centro guide, schema DB, `docs/moduli/anagrafica.md`. Test: `tests_uscite_blocco.py`. Servono `migrate` e `collectstatic`.
+
+### Formazione: niente più doppi completamenti fra registrazione diretta ed edizione (21/12/2026)
+- Chiudendo un'edizione, se la persona ha già un completamento «senza edizione» dello stesso corso nella stessa data, il portale lo collega all'edizione invece di crearne un secondo (`views/formazione.py`, `_collega_record_diretto`). Gli e-learning restano a parte.
+- Scheda corso: «Annulla doppione» sulla riga di chi ha due completamenti nella stessa data. Prima il pulsante spariva quando l'ultimo completamento aveva un'edizione (`formazione_corso_detail.html`).
+- Guide e `docs/moduli/anagrafica.md`. Test: `tests_formazione_doppione_edizione.py`. Nessuna migrazione, niente `collectstatic`.
+
+### Percorsi formativi di alcuni mesi, con ore rendicontate e MOD.040 (21/12/2026)
+- Le sessioni formative possono essere un percorso con periodo (sei mesi di norma), tutor e corso del registro. Avvio diretto di Qualità e HR («+ Nuovo percorso formativo») o da richiesta approvata («Imposta come percorso») (`models_percorsi.py`, `services/percorsi.py`, `views_percorsi.py`, `services/sessioni.py`, `services/richieste.py`).
+- «Rendiconta le ore»: per mese o solo il totale, con attività e livelli raggiunti. Alla chiusura MSM/MSO approva il MOD.040 generato dal portale (`services/mod040_percorso_pdf.py`) e le ore vanno a libretto. Verifica NC sei mesi dopo la fine.
+- «Edizioni da convertire» in «Sessioni formative» e collegamento dalla scheda dell'edizione. Nessuna conversione automatica.
+- Promemoria solo a fine percorso; nuove voci in «Da fare», dashboard Anagrafica e «Le mie attività».
+- «+ Nuova sessione formativa» ora si chiama «Nuova edizione di un corso»: creava un'edizione, non una sessione.
+- Guide, `schema_db.py`, `docs/moduli/anagrafica.md`, classi di audit. Test: `tests_percorsi.py`. Migrazioni anagrafica 0329 e 0330, niente `collectstatic`.
+
+### Formazione: completamento dei corsi per reparto e sollecito ai capi (21/12/2026)
+- «Copertura formativa»: griglia corso × reparto con percentuale e stati, per corsi Obbligatori, Online o Tutti; il clic su una cella filtra l'elenco che c'era già (`services/copertura_reparti.py`, `training_eligibility.righe_gap_formativo(vista=…)`, `views/formazione.py`, `_copertura_griglia.html`, `_copertura_cella.html`, `formazione_design.css`). L'export segue la vista scelta.
+- «Sollecita i capi»: anteprima con capi, persone e corsi, poi un solo messaggio per capo (notifica + email) e registro degli invii (`services/solleciti_formazione.py`, `views_solleciti_formazione.py`, `models_solleciti.py`, `_copertura_sollecito.html`, `core/notifiche_meta.py`).
+- «Il mio team»: riquadro «Corsi da fare» e «Ricorda a tutti», una volta al giorno (`views_mio_team.py`, `_team_corsi.html`).
+- Cruscotto e-learning: tolta la tabella «Copertura per reparto», ora nella griglia; la tessera «Obblighi in regola» ci porta. La notifica al responsabile sui corsi online scaduti apre «Il mio team» e non più il cruscotto, che il capo spesso non può aprire (`elearning_promemoria.py`).
+- Guide, `schema_db.py`, `docs/moduli/anagrafica.md`. Test: `tests_copertura_reparti.py`. Migrazioni anagrafica 0327 e 0328; serve `collectstatic`.
+
+### Report conformità: nuovi report, stato, copertura per norma e verbale di riesame (21/12/2026)
+- `report_conformita/reports/integrazioni.py`: sei report nuovi da Suggestion Corner, Schede di sicurezza, RENTRI, incidenti SOC, Registro accessi e parità di genere (UNI/PdR 125, solo numeri aggregati).
+- `report_conformita/stato.py`, `index.html`: stato e indicatore principale su ogni report, in alto quelli critici; cache 30 minuti e calcolo a giri con HTMX.
+- `report_conformita/copertura.py`, `copertura.html`: copertura per punto della norma con report, pagine del portale, rilievi aperti, audit e certificato dal SGI.
+- Tutte le pagine di Report conformità a tutta larghezza, indicatori distribuiti su tutta la riga.
+- Riesame: collegato al verbale MOD.062 (apri o crea sullo stesso periodo); i report nuovi e quelli IT mancanti entrano negli argomenti del verbale (`sistema_gestione/services/riesame.py`, `riesame_views.py`).
+- «Non conformità e azioni di miglioramento»: filtro UNI/PdR 125.
+- Nuovo permesso `report_conformita.parita.view` (default admin e HR), creato dal bootstrap ACL. Guida, scheda modulo e test `tests_integrazioni.py`. Nessuna migrazione; serve `collectstatic`.
+### Sistema di gestione: avvio guidato e integrazione con gli altri moduli (21/12/2026)
+- **Avvio guidato** (`/sistema-gestione/avvio/`): i passi che mancano; checklist EN 9100, SoA e analisi del rischio si caricano dal MOD.035B e dal MOD.165 in vigore nella libreria CN-SGI, con anteprima e senza comandi (`services/avvio.py`, `services/importazione.py`).
+- **Collegamenti ai processi** (`/sistema-gestione/collegamenti/`): regole reparto → processo per non conformità, incidenti, suggerimenti e incidenti informatici, con correzione sul singolo evento e casi dubbi a parte; processo proposto per le voci OFI. Scheda processo con «Altri moduli» e formazione mancante di chi lo esegue; priorità degli audit `priorita-v4`.
+- **Indicatori automatici** (`/sistema-gestione/indicatori/`): 14 indicatori misurati ogni mese dai numeri di Report conformità, con target, commento se fuori target, email a RSGI e riporto nel riesame.
+- **Porta nel Registro OFI** (`registro_ofi/da_modulo.py`): da non conformità, segnalazioni di sicurezza e suggerimenti, con collegamento nei due sensi.
+- Guide, Centro guide, schede dei moduli, mappa del database. Test: `sistema_gestione/tests_integrazione.py`. Migrazione `sistema_gestione` 0024, `setup_q_schedules` per il job mensile, niente `collectstatic`.
+
+### Registro accessi: il ciclo di controllo torna a finire (21/12/2026)
+- `registro_log/ciclo.py`, `automazioni/schedules.py`, `automazioni/broker.py`: il ciclo veniva ucciso a 120 s a ogni giro (dal 17/12 niente alert, promemoria e sigilli; giro giornaliero fermo dal 17/11). Ora 590 s, passi veloci prima, giro giornaliero che riprende da dove si è fermato; riepiloghi 900 s; il lavoro già in coda prende il limite nuovo.
+
+### SOC: passi per gli alert WatchGuard, dati di tutti i PC, grafica di ticket e incidenti (21/12/2026)
+- `security/services/investigation.py`: procedure per malware, exploit, siti pericolosi, programmi bloccati e stessa minaccia su più PC; «Cosa sappiamo» con le cose in comune e i dati di ogni PC.
+- `case_detail.html`, `incident_detail.html`, `alert_detail.html`, `scheda-alert.css` (serve `collectstatic`): righe sottili al posto dei riquadri; nel ticket le attività stanno accanto alla gestione. Guide aggiornate.
+
 ### Anagrafica: contratti da sistemare, periodo di prova, storia in azienda, elenco compatto (21/12/2026)
 - Elenco dipendenti (`dipendenti_list.html`, `views/dipendenti.py`, `services/contratti_da_sistemare.py`): tessera e filtro «Contratti da sistemare», solo con permesso HR: senza contratto in vigore, a termine senza data di fine, senza livello o CCNL.
 - «Contratto & Inquadramento»: avviso (senza blocco) se un contratto a termine non ha la data di fine, CCNL visibile e modificabile, «Fine periodo di prova» alla registrazione del contratto. «↻ Rinnova» ora mostra anche nelle tendine i valori già compilati.
 - Scheda, «Storia in azienda» (`services/storia_persona.py`, `_storia_persona.html`): assunzione, contratti, cambiamenti organizzativi e retribuzione in una sola linea del tempo con filtri; sostituisce «Storico cambiamenti organizzativi». Contratti e retribuzione solo con permesso HR.
 - Elenco più compatto (`formazione_design.css`, `.fmd-compatta`): tessere su una riga, testata su una riga, tendine dei filtri leggibili, «Contratti in scadenza» solo se ce ne sono.
 - Guida dell'elenco, Centro guide, `docs/moduli/anagrafica.md`. Test: `tests_contratti_prova_storia.py`. Nessuna migrazione; serve `collectstatic`.
+
+### SOC: scheda alert senza riquadri grigi (21/12/2026)
+- `security/templates/security/alert_detail.html`, `partials/alert_lifecycle_panel.html`, `partials/alert_accorpato.html`, `security/static/security/scheda-alert.css` (nuovo, serve `collectstatic`): dati su una riga sottile, azioni compatte a destra; negli alert WatchGuard accorpati una riga per PC e minaccia (`wg_minacce.riepilogo`). Vale per tutte le schede alert. Guide aggiornate.
 
 ### Anagrafica: messaggi di esito in quattro pagine Formazione e test riallineati (21/12/2026)
 - `formazione_edizioni_copia.html`, `formazione_giorno.html`, `formazione_hrtools_confronto.html`, `formazione_registro_corsi.html`: mostrano i messaggi di esito, prima non comparivano.

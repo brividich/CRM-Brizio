@@ -45,7 +45,16 @@ class FlowBroker(ORM):
             if not binding:
                 return super().enqueue(task)
             qs = self.get_connection()
-            if binding.queued_task_id and qs.filter(pk=binding.queued_task_id, key=self.list_key).exists():
+            in_coda = (qs.filter(pk=binding.queued_task_id, key=self.list_key).first() if binding.queued_task_id else None)
+            if in_coda:
+                # Un lavoro ucciso per tempo resta in coda e torna sempre con il suo vecchio limite: se il codice lo ha
+                # cambiato, il pacchetto si aggiorna, altrimenti il limite nuovo non varrebbe mai (21/12/2026).
+                try:
+                    vecchio = SignedPackage.loads(in_coda.payload).get("timeout")
+                except Exception:  # noqa: BLE001 - pacchetto illeggibile: lo tratta recover_automation_broker
+                    vecchio = package.get("timeout")
+                if vecchio != package.get("timeout"):
+                    qs.filter(pk=in_coda.pk).update(payload=task)
                 return binding.queued_task_id
             pk = super().enqueue(task)
             binding.queued_task_id = pk

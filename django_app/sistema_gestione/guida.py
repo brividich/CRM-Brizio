@@ -190,10 +190,12 @@ _PAGINE_AUDIT = [
             ("p", "Aiuta MSM a decidere la frequenza come chiede il §5.2 della MT CN 12: criticità, NC e OFI degli ultimi "
                   "24 mesi, rilievi degli enti esterni, requisiti cliente, esiti delle verifiche di efficacia e revisioni della scheda processo."),
             ("ul", [
-                "Ogni processo riceve un punteggio fino a 100 (regola «priorita-v3») con le motivazioni in chiaro.",
+                "Ogni processo riceve un punteggio fino a 100 (regola «priorita-v4») con le motivazioni in chiaro.",
                 "I rilievi degli audit esterni degli ultimi 24 mesi pesano sul processo indicato nel rilievo (15 punti per "
                 "NC, 5 per osservazione o OFI, al massimo 30): il campo «Processo / area» del rilievo deve riportare il "
                 "codice o il nome del catalogo, che il modulo propone mentre scrivi.",
+                "Gli eventi degli altri moduli collegati al processo negli ultimi 24 mesi (non conformità di produzione, "
+                "incidenti, suggerimenti, incidenti informatici) valgono 3 punti se gravi e 1 se no, al massimo 15.",
                 "«Frequenza e ultimo audit» mostra la frequenza raccomandata (mai oltre 12 mesi), «Mai auditato» o "
                 "«oltre la frequenza».",
                 "Spunta i processi, scegli il «Programma in bozza» e premi «Aggiungi le proposte selezionate»: le righe "
@@ -451,9 +453,8 @@ _PAGINE_AUDIT = [
                 "l'analisi del rischio.",
                 "«Excel» scarica il registro dei rischi per minaccia.",
             ]),
-            ("nota", "L'analisi si carica dal PDF del MOD.165 con il comando degli amministratori «importa_rischi_mod165», "
-                     "dopo la Control Matrix della stessa revisione: il comando confronta il residuo del PDF con quello "
-                     "ricalcolato e segnala le differenze prima di scrivere."),
+            ("nota", "L'analisi si carica insieme alla SoA da «Avvio guidato»: il portale confronta il residuo del PDF con "
+                     "quello ricalcolato e segnala quanti non coincidono."),
         ],
     },
     {
@@ -464,7 +465,8 @@ _PAGINE_AUDIT = [
                   "«Attiva» viene caricata all'avvio degli audit che hanno la norma spuntata nel piano (EN 9100, ISO 45001, "
                   "UNI/PdR 125). Più norme spuntate = più checklist nello stesso audit, ognuna con le sue sezioni."),
             ("ul", [
-                "EN 9100: la checklist è il Folder B del MOD.035B, importata dagli amministratori.",
+                "EN 9100: la checklist è il Folder B del MOD.035B. «Carica dal MOD.035B» la legge dalla revisione in vigore "
+                "della libreria CN-SGI, con anteprima.",
                 "ISO 45001 e UNI/PdR 125: non c'è un modulo aziendale. «Crea la bozza di base» propone sezioni per punto "
                 "norma o area, domande guida scritte per il portale e i riferimenti alle procedure MT CN. La bozza nasce "
                 "«Non attiva»: va verificata da RSGI, adattata ai processi e poi attivata.",
@@ -576,6 +578,59 @@ _PAGINE_AUDIT = [
                  "compare il suo stato; se è scaduta l'auditor non risulta qualificato. «Non registrata» è solo un avviso."),
                 ("Allegati del MOD.035B", "«Rilievi e azioni», preparazione MT CN 12 e indice delle evidenze con impronta SHA-256."),
             ]),
+        ],
+    },
+    {
+        "id": "pagina-avvio",
+        "titolo": "Pagina «Avvio guidato»",
+        "blocchi": [
+            ("p", "Da «Panoramica» › «Avvio guidato». Elenca cosa serve perché il modulo lavori: responsabili dei processi, "
+                  "checklist, auditor, programma, certificati, collegamenti, target, SoA e primo riesame. Un passo risulta "
+                  "«Fatto» guardando i dati del portale, non si spunta a mano."),
+            ("ul", [
+                "«Controlla e carica» legge il MOD.035B o il MOD.165 dalla revisione in vigore della libreria CN-SGI e mostra "
+                "il contenuto. Non si scrive niente finché non premi «Carica nel portale».",
+                "La checklist EN 9100 entra subito in uso. SoA e analisi del rischio entrano in bozza e valgono solo dopo "
+                "l'approvazione della Direzione.",
+                "Quando nella libreria entra una revisione più recente, il passo torna «Da fare».",
+            ]),
+        ],
+    },
+    {
+        "id": "pagina-collegamenti",
+        "titolo": "Pagina «Collegamenti ai processi»",
+        "blocchi": [
+            ("p", "Da «Processi» › «Collegamenti». Dice a quale processo appartengono gli eventi degli altri moduli negli "
+                  "ultimi 24 mesi. I dati degli altri moduli non vengono modificati."),
+            ("ul", [
+                "«Reparti e tipi da collegare»: per ogni reparto, area o tipo scegli il processo. Le proposte già compilate "
+                "valgono solo dopo «Salva le regole»; la regola vale anche per gli eventi futuri.",
+                "«Eventi da decidere uno per uno»: quelli senza reparto o con reparti che portano a processi diversi.",
+                "«Voci del Registro OFI senza processo»: la scelta viene scritta nella voce del registro.",
+                "«Non pertinente» toglie l'evento dai conteggi (es. infortunio in itinere).",
+                "«Regole in uso»: cambia il processo o scegli «Togli la regola».",
+                "Nella scheda del processo, «Chi lo esegue» riporta anche la formazione obbligatoria scaduta o mai fatta delle "
+                "persone operative; i nomi si vedono solo con l'accesso alla formazione.",
+                "Nella scheda del processo, «Altri moduli» mostra eventi, indicatori e documenti SGI. «Sposta» corregge il "
+                "singolo evento e vince sulla regola. L'elenco si vede solo con l'accesso al modulo di origine.",
+            ]),
+        ],
+    },
+    {
+        "id": "pagina-indicatori",
+        "titolo": "Pagina «Indicatori automatici»",
+        "blocchi": [
+            ("p", "Da «Processi» › «Indicatori automatici». Il primo di ogni mese alle 06:20 il portale misura il mese "
+                  "concluso con gli stessi numeri di Report conformità. «Rileva» lo fa subito e aggiorna il mese."),
+            ("ul", [
+                "I conteggi di situazione (es. scaduti, aperti) sono quelli del giorno della rilevazione.",
+                "In «Target» si fissano regola (almeno / al massimo), valore e se l'indicatore è in uso. Senza target "
+                "l'esito è «Senza giudizio». Il target nuovo vale dalla rilevazione successiva: lo storico non cambia.",
+                "Fuori target serve scrivere «Cause e azioni»: finché manca, la voce resta in «Da fare adesso» e RSGI "
+                "riceve un'email dopo la rilevazione mensile.",
+                "Nel verbale di riesame le ultime misure del periodo entrano nell'argomento sulle prestazioni dei processi.",
+            ]),
+            ("nota", "«Indicatori MT CN 13», negli audit, resta per le rilevazioni scritte a mano (es. Vendor Rating)."),
         ],
     },
     {
@@ -741,6 +796,9 @@ _PAGINE_OFI = [
                 "«Processo del catalogo», «PROCESSO (testo del MOD.174)» e OPPORTUNITY.",
                 "Scegliendo il «Processo del catalogo» il testo PROCESSO si compila da solo e, se il «Responsabile (utente)» "
                 "è vuoto, diventa il responsabile del processo.",
+                "Da «Porta nel Registro OFI» nel dettaglio di una non conformità, di una segnalazione di sicurezza o di un "
+                "suggerimento il modulo arriva già compilato e la voce resta collegata all'evento. Un evento ha una sola "
+                "voce: se c'è già, il pulsante la apre. I nomi delle persone non vengono copiati.",
                 "Da «Nuova OFI / NC su questo processo» nella scheda del processo il modulo arriva con processo, responsabile, "
                 "fonte INTERNO e norme del processo già proposti; «Annulla» riporta alla scheda del processo.",
                 "Dopo il salvataggio si apre la scheda della voce.",
@@ -910,6 +968,10 @@ GUIDA_OFI = {
 # così chi ha solo quel permesso non incontra un 403.
 PAGE_HELP = {
     "sistema_gestione:index": ("audit", "pagina-panoramica"),
+    "sistema_gestione:avvio": ("audit", "pagina-avvio"),
+    "sistema_gestione:avvio_modulo": ("audit", "pagina-avvio"),
+    "sistema_gestione:collegamenti": ("audit", "pagina-collegamenti"),
+    "sistema_gestione:indicatori": ("audit", "pagina-indicatori"),
     "sistema_gestione:riesame_elenco": ("audit", "pagina-riesame"),
     "sistema_gestione:riesame_dettaglio": ("audit", "pagina-riesame"),
     "sistema_gestione:audit_index": ("audit", "pagina-indice"),

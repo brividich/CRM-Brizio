@@ -43,6 +43,15 @@ _SEZIONI = [
     ("soa", "SoA 27001", "sistema_gestione:soa"),
 ]
 _SOTTO = {
+    "panoramica": [
+        ("Da fare adesso", "sistema_gestione:index"),
+        ("Avvio guidato", "sistema_gestione:avvio"),
+    ],
+    "processi": [
+        ("Catalogo", "sistema_gestione:processi_catalogo"),
+        ("Collegamenti", "sistema_gestione:collegamenti"),
+        ("Indicatori automatici", "sistema_gestione:indicatori"),
+    ],
     "audit": [
         ("Elenco", "sistema_gestione:audit_index"),
         ("Priorità e proposte", "sistema_gestione:audit_priorita"),
@@ -68,7 +77,7 @@ _COLLEGATI = [
 
 def _sezione(nome_vista: str) -> str:
     nome = nome_vista.split(":")[-1]
-    if nome == "index":
+    if nome == "index" or nome.startswith("avvio"):
         return "panoramica"
     if nome.startswith("esterni_"):
         return "certificazioni"
@@ -76,7 +85,7 @@ def _sezione(nome_vista: str) -> str:
         return "riesame"
     if nome.startswith("auditor_"):
         return "auditor"
-    if nome.startswith(("processi_", "processo_", "checklist_processo")):
+    if nome.startswith(("processi_", "processo_", "checklist_processo", "collegamenti", "indicator")):
         return "processi"
     if nome.startswith("checklist_"):
         return "checklist"

@@ -11,6 +11,7 @@ from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.dateparse import parse_date
 from django.views.decorators.http import require_POST
 
 from core.audit import log_action
@@ -42,6 +43,13 @@ def _modificabile(request, riesame: Riesame):
     return None
 
 
+def _data_get(request, nome: str):
+    try:
+        return parse_date(request.GET.get(nome) or "")
+    except ValueError:
+        return None
+
+
 @login_required
 def elenco(request):
     if not _has_perm(request, PERM_RIESAME_VIEW):
@@ -62,8 +70,10 @@ def nuovo(request):
     if not _has_perm(request, PERM_RIESAME_EDIT):
         return _nega(request, _NEGATO)
     oggi = timezone.localdate()
+    # Da Report conformità il verbale nasce sullo stesso periodo dei dati appena guardati.
+    dal, al = _data_get(request, "periodo_dal"), _data_get(request, "periodo_al")
     form = RiesameForm(request.POST or None, initial={
-        "anno": oggi.year, "data": oggi, "periodo_dal": oggi.replace(month=1, day=1), "periodo_al": oggi})
+        "anno": oggi.year, "data": oggi, "periodo_dal": dal or oggi.replace(month=1, day=1), "periodo_al": al or oggi})
     if request.method == "POST" and form.is_valid():
         riesame = service.crea_riesame(form.save(commit=False), utente=request.user, aree=_aree(request))
         log_action(request, "riesame_creato", MODULE, {"id": riesame.pk}, oggetto=riesame)

@@ -22,6 +22,12 @@ COLUMN_SOURCES = {
     "eventi-sicurezza": ["Segnalazione: data", "Segnalazione: tipo scheda", "Segnalazione: tipo evento", "Segnalazione: reparto", "Segnalazione: causa (testo abbreviato)", "Presenza del primo perche nell'analisi", "Misure tecniche (testo abbreviato) oppure No", "Segnalazione: approvazione RLS", "Data chiusura RSPP oppure Aperta", "Giorni da segnalazione a chiusura"],
     "dpi": ["Richiesta DPI: numero", "Richiesta: nome richiedente", "Richiesta: reparto", "Richiesta: categoria", "Richiesta: tipo DPI", "Consegna: data", "Consegna: firma ricevuta", "Consegna: scadenza stimata", "Calcolato da scadenza e firma"],
     "scadenziario-legale": ["Ambito monitorato", "Riferimento associato all'ambito", "Conteggio scadute o mancanti nel modulo sorgente", "Conteggio scadenze entro 30 giorni", "Conteggio elementi monitorati", "(Totale - scadute) / totale"],
+    "suggerimenti": ["Suggestion Corner: numero", "Segnalazione: data", "Segnalazione: area, altrimenti reparto di destinazione", "Segnalazione: opportunita (testo abbreviato)", "Segnalazione: classificazione SMS", "Segnalazione: stato", "Plan: data limite di esecuzione", "Plan: data limite di controllo", "Check: esito", "Storico: passaggio a Chiusa", "Calcolato con i filtri del Suggestion Corner"],
+    "sostanze-chimiche": ["Prodotto: nome", "Prodotto: fornitore", "Prodotto: ubicazione", "Prodotto: mansioni di rischio", "Scheda corrente: versione", "Scheda: revisione del fornitore, altrimenti caricamento", "Scheda corrente, altrimenti prodotto: pittogrammi", "Calcolato: scheda corrente e 36 mesi dalla data di riferimento"],
+    "rifiuti": ["Movimenti: codice EER", "Movimenti: asterisco o classi di pericolo", "Calcolata: carichi meno scarichi", "Movimenti: unita", "Carico piu vecchio con residuo", "Giorni dal carico piu vecchio a oggi", "Calcolato dalle soglie del deposito temporaneo"],
+    "incidenti-informatici": ["Incidente: codice", "Incidente: momento in cui se ne e venuti a conoscenza", "Incidente: categoria", "Incidente: gravita", "Incidente: valutazione di significativita", "Incidente: dati personali coinvolti", "Calcolato dai termini NIS2 e GDPR", "Incidente: causa radice compilata", "Incidente: lezioni apprese compilate", "Incidente: stato", "Giorni fino alla risoluzione oppure a oggi"],
+    "registro-accessi": ["Registro accessi: controllo", "Registro accessi: esito del controllo", "Registro accessi: spiegazione"],
+    "parita-genere": ["Area di valutazione", "Anagrafica: indicatore", "Conteggio aggregato", "Conteggio aggregato", "Conteggio aggregato: genere non registrato", "Somma, nascosta sotto la soglia di anonimato", "Donne / totale, nascosta sotto la soglia di anonimato"],
 }
 
 
@@ -35,6 +41,9 @@ def record_links(obj):
         "anagrafica.fornitore": ("fornitori:fornitore_detail", [obj.pk]),
         "gestione_specifiche.registroofi": ("registro_ofi:dettaglio", [obj.pk]),
         "sistema_gestione.audit": ("sistema_gestione:audit_dettaglio", [obj.pk]),
+        "suggestion_corner.suggestioncorner": ("suggestion_corner:dettaglio", [obj.pk]),
+        "schede_sicurezza.prodottochimico": ("schede_sicurezza:prodotto_detail", [obj.pk]),
+        "security.securityincident": ("security:incident_detail", [obj.pk]),
     }
     route = routes.get(model)
     if model == "procedure_refresh.procedurerevision":

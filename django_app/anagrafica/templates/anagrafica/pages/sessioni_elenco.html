@@ -33,6 +33,7 @@ body.theme-dark .sf-fare { border-color:var(--border); }
 body.theme-dark .sf-fare strong { color:var(--text); }
 body.theme-dark .sf-fare small { color:var(--text-light); }
 </style>
+{% include "anagrafica/partials/_percorso_stili.html" %}
 {% endblock %}
 
 {% block subnav %}{% include "anagrafica/components/subnav.html" %}{% endblock %}
@@ -43,7 +44,8 @@ body.theme-dark .sf-fare small { color:var(--text-light); }
   <div class="rq-testa">
     <h1>Sessioni formative</h1>
     <div class="rq-azioni">
-      {% if puo_nuova %}<a class="rq-btn rq-btn-p" href="{% url 'anagrafica:formazione_sessione_create' %}">+ Nuova sessione formativa</a>{% endif %}
+      {% if puo_linea %}<button type="button" class="rq-btn rq-btn-p" data-pf-nuovo>+ Nuovo percorso formativo</button>{% endif %}
+      {% if puo_nuova %}<a class="rq-btn" href="{% url 'anagrafica:formazione_sessione_create' %}" title="Corso con giornate, docente e presenze">Nuova edizione di un corso</a>{% endif %}
       {% if puo_linea %}<a class="rq-btn" href="{% url 'anagrafica:sessioni_linea' %}" title="Per chi è già in azienda: l'esperienza di oggi riconosciuta come pregressa, senza richiesta">Linea di partenza</a>{% endif %}
       {% url 'guida_modulo' 'anagrafica' as guida_url %}<a class="rq-btn" href="{{ guida_url }}#sessioni-formative">? Guida</a>
     </div>
@@ -84,6 +86,25 @@ body.theme-dark .sf-fare small { color:var(--text-light); }
     <div class="fx-blocco"><section class="es-s-card">
       <h2 class="es-s-h">Da fare</h2>
       {% for x in da_fare %}<div class="sf-fare"><b>{{ x.n }}</b><div><strong>{{ x.titolo }}</strong><small>{{ x.sotto }}</small></div></div>{% endfor %}
+    </section></div>
+    {% endif %}
+
+    {% if da_convertire %}
+    <div class="fx-blocco fx-pieno"><section class="es-s-card" id="da-convertire">
+      <h2 class="es-s-h">Edizioni da convertire in percorsi <span>{{ da_convertire|length }}</span></h2>
+      <p class="rq-nota" style="padding:10px 16px 0;margin:0">Una o due persone in sede, senza presenze né ore. Converti quelle che sono affiancamenti di alcuni mesi; un corso normale si chiude dalla sua edizione.</p>
+      <div class="es-tab-wrap" data-fm-table-skip="1" data-mcards-off><table class="es-s-tab">
+        <thead><tr><th>Persona</th><th>Corso</th><th>Edizione</th><th>Dal</th><th>Al</th><th>Risulta</th><th></th></tr></thead>
+        <tbody>{% for x in da_convertire %}<tr>
+          <td><b>{{ x.persona }}</b></td>
+          <td>{{ x.e.corso.titolo }}</td>
+          <td><a href="{% url 'anagrafica:formazione_sessione_detail' x.e.pk %}">{{ x.e.codice_sessione }}</a></td>
+          <td>{{ x.e.data_inizio|date:"d/m/Y" }}</td>
+          <td>{% if x.lunga %}{{ x.e.data_fine|date:"d/m/Y" }}{% else %}Da indicare{% endif %}</td>
+          <td>{{ x.i.get_stato_display }}, 0 ore</td>
+          <td>{{ x.dati|json_script }}<button type="button" class="rq-btn rq-btn-s" data-pf-converti="{{ x.i.pk }}"{% if converti == x.i.pk %} data-pf-subito{% endif %}>Converti</button></td>
+        </tr>{% endfor %}</tbody>
+      </table></div>
     </section></div>
     {% endif %}
 
@@ -144,4 +165,5 @@ body.theme-dark .sf-fare small { color:var(--text-light); }
     {% endif %}
   </div>
 </div>
+{% if puo_linea %}{% include "anagrafica/partials/_percorso_nuovo.html" %}{% endif %}
 {% endblock %}

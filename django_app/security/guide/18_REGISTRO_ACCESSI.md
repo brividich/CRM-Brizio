@@ -346,6 +346,7 @@ Il controllo gira ogni 5 minuti; ogni evento apre al massimo un alert.
 - **Nessuna share negata**: sui file server manca «Condivisione file dettagliata: Errore».
 - **Nessun criterio del dominio o GPO**: sui controller di dominio mancano «Modifiche al servizio directory» con la SACL o «Modifica criteri di autenticazione».
 - **PC sempre «Mai letti» o «Errore»**: regole del firewall non attive sui PC o account senza permesso sul registro Security.
+- **Alert, promemoria o sigilli del Registro fermi**: nel log del qcluster cercare «Registro accessi: passo …»: i passi lunghi scrivono quando partono e quanto durano. Quelli veloci (alert, VPN, promemoria) girano per primi, quelli sull'archivio per ultimi; il giro giornaliero interrotto riprende dal passo che manca.
 - **Syslog: nessun messaggio**: porta non aperta nel firewall del server del portale o indirizzo dell'apparato diverso da quello della fonte.
 - **Firewall che «Riceve» ma la sezione Firewall e VPN resta vuota**: nel Firebox mancano le categorie Alarm ed Event, o le policy non hanno «Send a log message» per i servizi di sicurezza. Il traffico da solo non entra nel catalogo.
 - **Minacce con l'IP ma senza il nome del PC**: l'IP non è tra i PC letti da WatchGuard Endpoint Security né nel DHCP/DNS.

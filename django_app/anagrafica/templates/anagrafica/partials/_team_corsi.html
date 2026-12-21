@@ -1,0 +1,15 @@
+{# «Il mio team»: corsi che le persone del capo devono completare. #}
+<section class="es-s-card" id="corsi-da-fare">
+  <h2 class="es-s-h">Corsi da fare <span>{{ corsi_team|length }} person{{ corsi_team|length|pluralize:"a,e" }}</span></h2>
+  <div class="es-tab-wrap es-s-scorre" data-fm-table-skip="1" data-mcards-off><table class="es-s-tab">
+    <thead><tr><th>Persona</th><th>Corsi</th></tr></thead>
+    <tbody>{% for p in corsi_team %}<tr>
+      <td class="mt-chi"><a href="{% url 'anagrafica:mio_team' %}?persona={{ p.id }}">{{ p.nome }}</a></td>
+      <td><div class="mt-corsi">{% for c in p.corsi %}<span>{{ c.titolo }} <span class="es-s-stato es-s-stato-{{ c.tono }}">{{ c.quando|capfirst }}</span></span>{% endfor %}</div></td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  <form method="post" action="{% url 'anagrafica:mio_team_ricorda_corsi' %}" class="mt-ricorda">
+    {% csrf_token %}
+    <button type="submit" class="hr-btn hr-btn-primary hr-btn-sm"{% if team_ricordato %} disabled{% endif %} data-hub-confirm="Inviare il promemoria a {{ corsi_team|length }} person{{ corsi_team|length|pluralize:'a,e' }}? Ognuno riceve una notifica nel portale con i suoi corsi." data-hub-confirm-tone="primary">{% if team_ricordato %}Promemoria inviato oggi{% else %}Ricorda a tutti{% endif %}</button>
+  </form>
+</section>

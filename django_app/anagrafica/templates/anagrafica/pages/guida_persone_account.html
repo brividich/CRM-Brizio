@@ -57,6 +57,8 @@
       <a class="fmd-data-link" href="#costo-orario">Costo orario</a>
       <a class="fmd-data-link" href="#struttura-organizzativa">Struttura organizzativa</a>
       <a class="fmd-data-link" href="#nuovo-dipendente">Nuovo dipendente</a>
+      <a class="fmd-data-link" href="#modifica-insieme">Modifica insieme</a>
+      {% if puo_vedere_uscite %}<a class="fmd-data-link" href="#uscite-previste">Uscite previste</a>{% endif %}
       <a class="fmd-data-link" href="#account-portale">Account portale nella scheda</a>
       <a class="fmd-data-link" href="#amministrazione">Amministrazione e import</a>
       <a class="fmd-data-link" href="#ad">Ricerca in Active Directory</a>
@@ -86,6 +88,28 @@
       <p>Alcune viste si aprono già filtrate (per esempio su un reparto) o ordinate: <strong>Reset</strong> toglie il filtro.</p>
       <div class="gpa-nota">Se una colonna della vista non compare, è un dato riservato (dati personali, sanitari o HR) e il tuo profilo non ha il permesso di vederlo. Lo stesso vale per l'export: la colonna non arriva nemmeno nel file.</div>
     </section>
+
+    <section class="fmd-panel gpa-sec" id="modifica-insieme">
+      <h2><svg class="fmd-ico"><use href="#i-refresh"/></svg>Modifica insieme</h2>
+      <p>Cambia un dato a più persone in una volta. Il <strong>CCNL</strong> richiede il permesso HR; <strong>Reparto</strong> e <strong>Responsabile</strong> sono degli amministratori dell'anagrafica. Senza questi permessi le caselle nell'elenco non compaiono.</p>
+      <ol>
+        <li>Nell'elenco dipendenti filtra, poi spunta le persone o usa <strong>Seleziona tutti</strong> (prende solo le righe visibili).</li>
+        <li>Premi <strong>Modifica insieme</strong> e scegli il dato e il valore.</li>
+        <li><strong>Anteprima</strong> mostra com'è oggi e come diventa: togli la spunta a chi non deve cambiare. Non è ancora salvato niente.</li>
+        <li><strong>Registra</strong> salva. Al massimo 300 persone alla volta.</li>
+      </ol>
+      <p>Il <strong>CCNL</strong> si scrive sul contratto in vigore: chi non ne ha uno resta com'è. Il <strong>Reparto</strong> registra uno spostamento dalla data scelta e lascia mansione e ruolo; con una data futura resta programmato. Il <strong>Responsabile</strong> è un'eccezione che vince su reparto, area e organigramma e chiede il motivo; «Nessuna eccezione» la toglie.</p>
+    </section>
+
+    {% if puo_vedere_uscite %}
+    <section class="fmd-panel gpa-sec" id="uscite-previste">
+      <h2><svg class="fmd-ico"><use href="#i-clock"/></svg>Uscite previste</h2>
+      <p>In <strong>Amministrazione → Uscite previste</strong> (permesso HR) vedi chi dovrebbe uscire entro <strong>1, 3, 5 o 10 anni</strong> e che cosa resterebbe scoperto.</p>
+      <p>La data è, nell'ordine: la cessazione <strong>già registrata</strong>, quella <strong>indicata da HR</strong> oppure la <strong>stima per età</strong> (67 anni, da 55 a 75 nella casella «Età per la stima»). La stima guarda solo l'età: contributi, pensione anticipata e lavori usuranti non sono nel portale.</p>
+      <p><strong>Resterebbe scoperto</strong>: mansioni in autonomia (livello U oppure O) e ruoli che nessuno di chi resta copre. Chi esce nello stesso periodo non conta. <strong>Resterebbe una sola persona</strong> dice anche chi è.</p>
+      <p>Con <strong>✎</strong> indichi la data vera, chi prende le consegne e una nota; lasciando tutto vuoto torna la stima. Chi è fuori dai conteggi dell'organico non compare; chi non ha la data di nascita è elencato in fondo.</p>
+    </section>
+    {% endif %}
 
     <section class="fmd-panel gpa-sec" id="capo">
       <h2><svg class="fmd-ico"><use href="#i-users"/></svg>Chi è il tuo capo</h2>

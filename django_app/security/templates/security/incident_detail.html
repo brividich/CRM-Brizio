@@ -6,6 +6,8 @@
 {% block page_marker %}Incidente {{ incident.code }}{% endblock %}
 {% block page_title %}{{ incident.title }}{% endblock %}
 
+{% block extra_head %}{{ block.super }}{% load static %}<link rel="stylesheet" href="{% static 'security/scheda-alert.css' %}?v=20261221b">{% endblock %}
+
 {% block soc_content %}
 <div class="sec-actions" style="margin-bottom: 12px;">
   <a class="sec-button" href="{% url 'security:incidents' %}">&lt; Registro incidenti</a>
@@ -14,7 +16,7 @@
 </div>
 {% include "scadenzario/components/riquadro.html" with fonti="soc" nome=incident.code %}
 
-<section class="sec-detail-hero" style="align-items: start;">
+<section class="sec-detail-hero sa" style="align-items: start;">
   <div class="sec-panel">
     <div class="sec-section-head">
       <div>
@@ -34,6 +36,7 @@
     </div>
     {% if incident.description %}<p style="white-space: pre-line; margin-top: 12px;">{{ incident.description }}</p>{% endif %}
 
+    <div class="sa-sez">
     <h3 class="sec-subhead">Valutazione</h3>
     {% if incident.is_significant %}
       <ul class="sec-mini-list">{% for label in criteria_labels %}<li>{{ label }}</li>{% empty %}<li class="sec-muted">Significativo, criterio non indicato.</li>{% endfor %}</ul>
@@ -46,6 +49,7 @@
       {% if incident.significance_assessed_at %} · valutato il {{ incident.significance_assessed_at|date:"d/m/Y H:i" }}{% if incident.significance_assessed_by %} da {{ incident.significance_assessed_by.username }}{% endif %}{% endif %}
       {% if incident.csirt_reference %} · rif. CSIRT <span class="sec-code">{{ incident.csirt_reference }}</span>{% endif %}
     </p>
+    </div>
   </div>
 
   <aside class="sec-panel">

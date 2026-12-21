@@ -8,6 +8,7 @@ from . import views_attestati_sicurezza
 from . import views_attestati_cartella
 from . import views_coefficienti
 from . import views_sessioni
+from . import views_percorsi
 from . import views_scheda_professionale
 from . import views_sessione_prepara
 from . import views_skm
@@ -29,6 +30,7 @@ from . import views_centri_costo
 from . import views_esplora
 from . import views_prospetto
 from . import views_mio_team
+from . import views_solleciti_formazione
 from . import views_organizzazione
 from . import views_richieste
 from . import views_mia_scheda
@@ -474,6 +476,8 @@ urlpatterns = [
 
     # Organigramma visuale (aree → reparti → capi → dipendenti)
     path("il-mio-team/", views_mio_team.mio_team, name="mio_team"),
+    path("il-mio-team/ricorda-corsi/", views_solleciti_formazione.mio_team_ricorda_corsi,
+         name="mio_team_ricorda_corsi"),
     # Pagina di ingresso della sezione Organizzazione: numeri, collegamenti diretti, cose da fare.
     path("organizzazione/", views_organizzazione.panoramica, name="organizzazione"),
     # Richieste su mansioni e competenze (RAM, RAC): da fare, elenco, nuova, dettaglio, decisione.
@@ -492,6 +496,11 @@ urlpatterns = [
     path("competenze/sessioni/<int:pk>/firma/", views_sessioni.firma_approvatore, name="sessione_firma"),
     path("competenze/sessioni/<int:pk>/firma-persona/", views_sessioni.firma_persona, name="sessione_firma_persona"),
     path("competenze/sessioni/<int:pk>/chiudi/", views_sessioni.chiudi, name="sessione_chiudi"),
+    path("competenze/sessioni/percorso/nuovo/", views_percorsi.nuovo, name="percorso_nuovo"),
+    path("competenze/sessioni/<int:pk>/percorso/", views_percorsi.imposta, name="percorso_imposta"),
+    path("competenze/sessioni/<int:pk>/rendiconto/", views_percorsi.rendiconta, name="percorso_rendiconta"),
+    path("competenze/sessioni/<int:pk>/verifica-nc/", views_percorsi.verifica_nc, name="percorso_verifica_nc"),
+    path("competenze/sessioni/<int:pk>/mod040.pdf", views_percorsi.mod040, name="percorso_mod040"),
     path("competenze/sessioni/linea/", views_sessioni.linea, name="sessioni_linea"),
     path("competenze/sessioni/<int:pk>/conferma-linea/", views_sessioni.conferma_linea, name="sessione_conferma_linea"),
     path("competenze/sessioni/<int:pk>/lezioni/aggiungi/", views_sessioni.lezione_aggiungi, name="sessione_lezione_aggiungi"),
@@ -941,6 +950,8 @@ urlpatterns = [
     path("formazione/rinnovo-da-scadenzario/", views.formazione_rinnovo_da_scadenzario, name="formazione_rinnovo_da_scadenzario"),
     # Copertura / gap formativo (chi manca quali corsi obbligatori, per reparto/mansione)
     path("formazione/copertura/", views.formazione_copertura, name="formazione_copertura"),
+    path("formazione/copertura/sollecito/", views_solleciti_formazione.formazione_copertura_sollecito,
+         name="formazione_copertura_sollecito"),
 
     # ── Formazione HR — Monte ore CCNL (diritto soggettivo alla formazione) ──
     path("formazione/monte-ore-ccnl/", views.formazione_ccnl_dashboard, name="formazione_ccnl_dashboard"),

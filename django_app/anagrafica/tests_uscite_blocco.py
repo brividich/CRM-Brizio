@@ -74,6 +74,7 @@ class UsciteBloccoTests(TestCase):
 
     def test_pagina_salva_e_toglie(self):
         self._nato(self.anna, 66)
+        self.assertContains(self.client.get(reverse("anagrafica:guida_persone_account")), 'id="uscite-previste"')
         r = self.client.get(self.pagina)
         self.assertContains(r, "stima per età"); self.assertContains(r, "Senza data di nascita")
         dati = {"legacy_id": self.anna.id, "data_prevista": self.oggi.isoformat(), "affianca": self.marco.id, "nota": "Prova"}

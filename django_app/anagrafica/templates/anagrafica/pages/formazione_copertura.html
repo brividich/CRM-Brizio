@@ -22,7 +22,7 @@
       <div>
         <template data-hub-percorso-gerarchia><a href="{% url 'anagrafica:formazione_dashboard' %}">Formazione</a><span class="fmd-sep"> / </span><span class="fmd-cur">Copertura</span></template>
         <h1><svg class="fmd-ico" style="font-size:24px;color:var(--fmd-cyan);"><use href="#i-shield"/></svg>Copertura formativa</h1>
-        <p class="fmd-ph-sub">Dipendenti <strong>non in regola</strong> con i corsi obbligatori (scaduto, in scadenza o mai frequentato), per reparto e mansione. Chi è già a posto non compare.</p>
+        <p class="fmd-ph-sub">Quante persone sono in regola, per corso e per reparto, e chi manca.</p>
       </div>
       <div class="fmd-pagehead-actions">
         <a href="{% url 'anagrafica:formazione_scadenzario' %}" class="fmd-btn fmd-btn-ghost">↗ Scadenzario</a>
@@ -37,14 +37,17 @@
       <a class="fmd-mtr fmd-t-cyan kpi-link" href="?stato=MAI_FREQUENTATO{% if filtri_qs %}&amp;{{ filtri_qs }}{% endif %}#copertura-elenco" title="Apri l'elenco filtrato: corsi mai frequentati"><span class="fmd-ribbon"></span><div class="fmd-mtr-top"><span class="fmd-mtr-ic"><svg class="fmd-ico"><use href="#i-doc"/></svg></span><span class="fmd-mtr-val">{{ n_mai }}</span></div><div class="fmd-mtr-lbl">Mai frequentati</div><div class="fmd-mtr-sub">Primo rilascio da pianificare</div></a>
     </section>
 
+    {% include "anagrafica/partials/_copertura_griglia.html" %}
+
     <section class="fmd-panel" id="copertura-elenco">
       <form method="get" class="fmd-toolbar">
+        <input type="hidden" name="vista" value="{{ vista }}">
         <select name="reparto" class="fmd-select" aria-label="Filtra per reparto">
           <option value="">Tutti i reparti</option>
           {% for r in reparti %}<option value="{{ r }}" {% if r == filtro_reparto %}selected{% endif %}>{{ r }}</option>{% endfor %}
         </select>
-        <select name="corso" class="fmd-select" aria-label="Filtra per corso obbligatorio">
-          <option value="">Tutti i corsi obbligatori</option>
+        <select name="corso" class="fmd-select" aria-label="Filtra per corso">
+          <option value="">Tutti i corsi</option>
           {% for c in corsi %}<option value="{{ c.pk }}" {% if filtro_corso == c.pk|stringformat:"s" %}selected{% endif %}>{{ c.titolo|truncatechars:50 }}</option>{% endfor %}
         </select>
         <select name="stato" class="fmd-select" aria-label="Filtra per stato">
@@ -55,7 +58,7 @@
           <option value="MAI_FREQUENTATO" {% if filtro_stato == "MAI_FREQUENTATO" %}selected{% endif %}>Mai frequentato</option>
         </select>
         <button type="submit" class="fmd-btn fmd-btn-primary"><svg class="fmd-ico"><use href="#i-filter"/></svg>Filtra</button>
-        <a href="{% url 'anagrafica:formazione_copertura' %}" class="fmd-btn fmd-btn-ghost">Reset</a>
+        <a href="{% url 'anagrafica:formazione_copertura' %}?vista={{ vista }}" class="fmd-btn fmd-btn-ghost">Reset</a>
         <span class="fmd-spacer"></span>
         {% include "anagrafica/partials/_export_buttons.html" with export_key="formazione_copertura" %}
       </form>
@@ -68,7 +71,7 @@
               <th data-col="dipendente" data-col-label="Dipendente" data-col-type="text" data-col-sortable="1" data-col-filterable="1" data-col-locked="1">Dipendente</th>
               <th data-col="reparto" data-col-label="Reparto" data-col-type="text" data-col-sortable="1" data-col-filterable="1">Reparto</th>
               <th data-col="mansione" data-col-label="Mansione di rischio" data-col-type="text" data-col-sortable="1" data-col-filterable="1">Mansione di rischio</th>
-              <th data-col="corso" data-col-label="Corso obbligatorio" data-col-type="text" data-col-sortable="1" data-col-filterable="1">Corso obbligatorio</th>
+              <th data-col="corso" data-col-label="Corso" data-col-type="text" data-col-sortable="1" data-col-filterable="1">Corso</th>
               <th data-col="stato" data-col-label="Stato" data-col-type="select"
                   data-col-options='[["SCADUTO","Scaduto"],["IN_SCADENZA_30","≤30gg"],["IN_SCADENZA_90","≤90gg"],["MAI_FREQUENTATO","Mai frequentato"]]'
                   data-col-sortable="1" data-col-filterable="1">Stato</th>
@@ -102,17 +105,17 @@
         {% if page_obj.paginator.num_pages > 1 %}
         <div class="fmd-pager">
           {% if page_obj.has_previous %}
-            <a href="?page={{ page_obj.previous_page_number }}&reparto={{ filtro_reparto }}&corso={{ filtro_corso }}&stato={{ filtro_stato }}">‹</a>
+            <a href="?page={{ page_obj.previous_page_number }}&vista={{ vista }}&reparto={{ filtro_reparto }}&corso={{ filtro_corso }}&stato={{ filtro_stato }}">‹</a>
           {% endif %}
           <span class="fmd-page fmd-on">{{ page_obj.number }}</span>
           {% if page_obj.has_next %}
-            <a href="?page={{ page_obj.next_page_number }}&reparto={{ filtro_reparto }}&corso={{ filtro_corso }}&stato={{ filtro_stato }}">›</a>
+            <a href="?page={{ page_obj.next_page_number }}&vista={{ vista }}&reparto={{ filtro_reparto }}&corso={{ filtro_corso }}&stato={{ filtro_stato }}">›</a>
           {% endif %}
         </div>
         {% endif %}
       </div>
 
-      {% elif nessun_obbligo %}
+      {% elif nessun_obbligo and vista == "obbligatori" %}
       <div class="fmd-empty">
         <span class="fmd-ebadge"><svg class="fmd-ico"><use href="#i-alert-cir"/></svg></span>
         <span class="fmd-et">Nessun obbligo configurato</span>

@@ -13,7 +13,7 @@ ROTTE = {
     "anagrafica:persone_in_blocco": ("anagrafica:dipendenti_list",),
 }
 VOCE = "anagrafica:uscite_previste"
-NOTA = "[USCITE_0327] copiato"
+NOTA = "[USCITE_0331] copiato"
 
 
 def binding(apps, schema_editor):
@@ -53,7 +53,7 @@ def indietro(apps, schema_editor):
 class Migration(migrations.Migration):
 
     dependencies = [
-        ("anagrafica", "0326_anzianita_regole_correzioni"),
+        ("anagrafica", "0330_percorsi_formativi_acl"),
         ("core", "0090_dispositivi_accesso"),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
