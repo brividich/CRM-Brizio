@@ -12,7 +12,8 @@
 <div class="rk-page">
   <div class="rk-toolbar">
     <a class="rk-btn" href="{% url 'assets:rete_rack' %}">← Tutti i rack</a>
-    {% if puo_modificare %}<a class="rk-btn" href="#modifica-rack" data-rk-apri="modifica-rack">Modifica rack</a>{% endif %}
+    {% if puo_modificare %}<a class="rk-btn rk-btn-primary" href="#aggiungi-apparato" data-rk-apri="aggiungi-apparato">+ Aggiungi apparato</a>
+    <a class="rk-btn" href="#modifica-rack" data-rk-apri="modifica-rack">Modifica rack</a>{% endif %}
     {% if guida_url %}<a class="rk-btn" href="{{ guida_url }}">? Guida</a>{% endif %}
   </div>
 
@@ -23,29 +24,70 @@
   </nav>
   {% endif %}
 
+  {% if puo_modificare %}
+  <details class="rk-card" id="aggiungi-apparato"{% if not switch %} open{% endif %}>
+    <summary>Aggiungi apparato</summary>
+    <h3 class="rk-sotto">Già censito</h3>
+    <form method="post" action="{% url 'assets:rete_rack' %}" class="rk-form">
+      {% csrf_token %}<input type="hidden" name="torna" value="{{ rack.id }}"><input type="hidden" name="rack" value="{{ rack.id }}">
+      <label>Matricola<input type="text" name="matricola" list="rk-da-aggiungere" required placeholder="Scrivi o scegli" autocomplete="off"></label>
+      <datalist id="rk-da-aggiungere">{% for a in da_aggiungere %}<option value="{{ a.tag }}">{{ a.nome }}</option>{% endfor %}</datalist>
+      {% include "assets/partials/rete_apparato_campi.html" with m=None scelto="" prefisso_rack=rack.prefisso_porte %}
+      <div class="rk-actions"><button class="btn btn-primary" name="azione" value="apparato_salva">Metti nel rack</button></div>
+    </form>
+    {% if puo_creare %}
+    <h3 class="rk-sotto">Nuovo, non ancora censito</h3>
+    <form method="post" action="{% url 'assets:rete_rack' %}" class="rk-form">
+      {% csrf_token %}<input type="hidden" name="torna" value="{{ rack.id }}"><input type="hidden" name="rack" value="{{ rack.id }}">
+      <label>Nome<input type="text" name="nome" required maxlength="255" placeholder="Es. Switch PoE CED"></label>
+      {% include "assets/partials/rete_apparato_campi.html" with m=None scelto="" prefisso_rack=rack.prefisso_porte %}
+      <label>Marca<input type="text" name="produttore" maxlength="120" placeholder="Es. Huawei"></label>
+      <label>Modello<input type="text" name="modello" maxlength="120"></label>
+      <label>Numero di serie<input type="text" name="seriale" maxlength="120"></label>
+      <label>IP di gestione<input type="text" name="ip" maxlength="45" placeholder="Es. 192.0.2.10"></label>
+      <label>Matricola asset<input type="text" name="tag" maxlength="32" placeholder="Vuota = la crea il portale"></label>
+      <div class="rk-actions"><button class="btn btn-primary" name="azione" value="apparato_nuovo">Crea e metti nel rack</button></div>
+    </form>
+    {% endif %}
+    <p class="rk-note rk-gap">Un secondo switch nello stesso rack con porte dalla sigla diversa (es. C3.5) vuole «C3» nel prefisso proprio. Membro 2 = porte {{ rack.prefisso_porte|default:"A0" }}.2.x, solo per gli stack.</p>
+  </details>
+  {% endif %}
+
   {% for b in switch %}
   <section class="rk-card" id="switch-{{ b.asset.id }}">
     <div class="rk-rack-head">
-      <h2 class="rk-title"><span class="rk-mono">{{ b.titolo|default:"—" }}</span> · <a href="{% url 'assets:asset_view' b.asset.id %}#asset-switch-mappa">{{ b.asset.asset_tag }}</a> {{ b.asset.name }}</h2>
-      <span class="rk-chip">{{ b.mappa.totale }} dispositiv{{ b.mappa.totale|pluralize:"o,i" }}</span>
+      <h2 class="rk-title">{% if b.titolo %}<span class="rk-mono">{{ b.titolo }}</span> · {% endif %}<a href="{% url 'assets:asset_view' b.asset.id %}#asset-switch-mappa">{{ b.asset.asset_tag }}</a> {{ b.asset.name }}</h2>
+      <span class="rk-meta"><span class="rk-chip">{{ b.mappa.tipo_label }}</span>{% if b.ip %}<span class="rk-chip rk-mono">{{ b.ip|join:", " }}</span>{% endif %}{% if b.dismesso %}<span class="rk-chip rk-chip-warn">dismesso</span>{% endif %}{% if b.mappa.e_switch or b.mappa.totale %}<span class="rk-chip">{{ b.mappa.totale }} dispositiv{{ b.mappa.totale|pluralize:"o,i" }}</span>{% endif %}</span>
     </div>
+    {% if puo_modificare %}
+    <details class="rk-modifica">
+      <summary>Modifica</summary>
+      <form method="post" action="{% url 'assets:rete_rack' %}" class="rk-form">
+        {% csrf_token %}<input type="hidden" name="torna" value="{{ rack.id }}"><input type="hidden" name="asset" value="{{ b.asset.id }}">
+        {% include "assets/partials/rete_apparato_campi.html" with m=b.mappa scelto=b.mappa.tipo prefisso_rack=rack.prefisso_porte %}
+        <div class="rk-actions"><button class="btn btn-primary" name="azione" value="apparato_salva">Salva</button>
+          <button class="btn btn-secondary" name="azione" value="apparato_togli" formnovalidate>Togli dal rack</button></div>
+      </form>
+    </details>
+    {% endif %}
     {% if b.mappa.pannelli %}
       {% if b.mappa.vlan %}<div class="af-swmap-legenda"><span class="af-net-label">VLAN</span>{% for v in b.mappa.vlan %}<span class="af-swmap-chip {{ v.classe }}">{{ v.vlan }}</span>{% endfor %}<span class="af-swmap-chip af-vlx">senza VLAN</span></div>{% endif %}
       {% for pannello in b.mappa.pannelli %}
       <div class="af-swmap-pannello">
-        <div class="af-swmap-titolo"><strong class="af-it-mono">{{ pannello.titolo }}</strong>{% if pannello.membro %} <span>membro {{ pannello.membro }}</span>{% endif %}<span class="af-swmap-occ">{{ pannello.occupate }} / {{ pannello.totale }} porte censite</span></div>
+        <div class="af-swmap-titolo"><strong class="af-it-mono">{{ pannello.titolo }}</strong>{% if pannello.membro %} <span>membro {{ pannello.membro }}</span>{% endif %}<span class="af-swmap-occ">{% if pannello.oltre %}<strong>porta {{ pannello.oltre }} oltre il numero di porte</strong> · {% endif %}{{ pannello.occupate }} / {{ pannello.totale }} porte occupate</span></div>
         <div class="af-swmap-frontale" role="list">
           <div class="af-swmap-fila">{% for slot in pannello.sopra %}{% include "assets/partials/rete_switch_porta.html" %}{% endfor %}</div>
           <div class="af-swmap-fila">{% for slot in pannello.sotto %}{% include "assets/partials/rete_switch_porta.html" %}{% endfor %}</div>
         </div>
       </div>
       {% endfor %}
-    {% else %}
-      <p class="rk-empty">Nessun dispositivo collegato a questo switch.</p>
+    {% elif b.mappa.e_switch %}
+      <p class="rk-empty">Nessun dispositivo collegato a questo switch. Scrivi il numero di porte in «Modifica» per vederne il frontale.</p>
     {% endif %}
+    {% if b.mappa.altre %}<p class="rk-note">Collegati senza porta leggibile: {% for ep in b.mappa.altre %}<a href="{% url 'assets:asset_view' ep.asset_id %}">{{ ep.asset.name }}</a>{% if ep.switch_port %} ({{ ep.switch_port }}){% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
   </section>
   {% empty %}
-  <p class="rk-empty">Nessuno switch in questo rack. Apri la scheda dello switch, tab «Tecnica e rete», e scegli il rack in «Rack».</p>
+  <p class="rk-empty">Rack vuoto.{% if puo_modificare %} Aggiungi il primo apparato qui sopra.{% endif %}</p>
   {% endfor %}
 
   {% if orfani %}
@@ -71,7 +113,7 @@
   <details class="rk-card" id="modifica-rack">
     <summary>Modifica rack</summary>
     {% include "assets/partials/rete_rack_form.html" with torna=rack.id %}
-    <form method="post" action="{% url 'assets:rete_rack' %}" class="rk-actions" style="margin-top:12px" data-hub-confirm="Eliminare il rack {{ rack.codice }}? Gli switch restano censiti, solo senza rack.">
+    <form method="post" action="{% url 'assets:rete_rack' %}" class="rk-actions" style="margin-top:12px" data-hub-confirm="Eliminare il rack {{ rack.codice }}? Gli apparati restano censiti, solo senza rack.">
       {% csrf_token %}<input type="hidden" name="rack" value="{{ rack.id }}">
       <button class="btn btn-secondary" name="azione" value="elimina">Elimina rack</button>
     </form>

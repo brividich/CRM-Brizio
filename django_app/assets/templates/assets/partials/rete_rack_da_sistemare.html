@@ -1,0 +1,21 @@
+{# Dispositivi su uno switch dismesso o scritto a mano, da spostare insieme. Contesto: da_sistemare, switch_disponibili, puo_modificare. #}
+{% for g in da_sistemare %}
+<form method="post" action="{% url 'assets:rete_rack' %}" class="rk-gruppo">
+  {% csrf_token %}
+  <p class="rk-gruppo-testa"><strong class="rk-mono">{{ g.nome }}</strong>
+    {% if g.switch %}<span class="rk-chip rk-chip-warn">switch dismesso</span>{% else %}<span class="rk-chip rk-chip-warn">non è un asset censito</span>{% endif %}
+    <span class="rk-note">{{ g.righe|length }} dispositiv{{ g.righe|length|pluralize:"o,i" }}</span></p>
+  <ul class="rk-punti">
+    {% for ep in g.righe %}<li><label>{% if puo_modificare %}<input type="checkbox" name="punto" value="{{ ep.id }}" checked> {% endif %}<a href="{% url 'assets:asset_view' ep.asset_id %}">{{ ep.asset.name }}</a> <span class="rk-mono">{{ ep.switch_port|default:"porta non indicata" }}</span></label></li>{% endfor %}
+  </ul>
+  {% if puo_modificare %}
+  <div class="rk-actions rk-sposta">
+    <select name="asset" required aria-label="Switch giusto per {{ g.nome }}">
+      <option value="">— switch giusto —</option>
+      {% for sw in switch_disponibili %}<option value="{{ sw.id }}">{{ sw.etichetta }}</option>{% endfor %}
+    </select>
+    <button class="btn btn-primary" name="azione" value="sposta">Sposta i selezionati</button>
+  </div>
+  {% endif %}
+</form>
+{% endfor %}

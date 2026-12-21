@@ -15,16 +15,17 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_http_methods, require_POST
 
-from .models import Asset, AssetEndpoint, AssetFieldHistory, RackRete
-from .services import rete_switch, storico_asset
+from .models import Asset, AssetEndpoint, AssetFieldHistory
+from .services import rete_rack, rete_switch, storico_asset
 from .services.mac import normalizza_mac
 
 
 class InterfacciaReteForm(forms.ModelForm):
     class Meta:
         model = AssetEndpoint
-        fields = ["endpoint_name", "ip", "mac", "vlan", "switch_name", "switch_port", "punto"]
+        fields = ["mezzo", "endpoint_name", "ip", "mac", "vlan", "switch_name", "switch_port", "punto"]
         labels = {
+            "mezzo": "Collegamento",
             "endpoint_name": "Nome interfaccia",
             "ip": "IP",
             "mac": "MAC",
@@ -36,12 +37,22 @@ class InterfacciaReteForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields["mezzo"].required = False
         self.fields["mac"].max_length = 32
         self.fields["mac"].widget.attrs.update({"maxlength": 32, "placeholder": "aa:bb:cc:dd:ee:ff"})
         self.fields["switch_name"].widget.attrs.update({"list": "asset-rete-switch-list", "placeholder": "Matricola dello switch"})
         self.fields["switch_port"].widget.attrs["placeholder"] = "Es. A0.1.37"
         self.fields["punto"].widget.attrs["placeholder"] = "Es. Q0.89"
         self.fields["vlan"].widget.attrs["min"] = 0
+
+    @property
+    def changed_data(self):
+        # Modulo aperto prima dell'aggiunta di «Collegamento»: campo assente = non cambiato.
+        cambiati = super().changed_data
+        return cambiati if self.data.get(self.add_prefix("mezzo")) else [c for c in cambiati if c != "mezzo"]
+
+    def clean_mezzo(self):
+        return self.cleaned_data.get("mezzo") or self.instance.mezzo or AssetEndpoint.MEZZO_CAVO
 
     def clean_mac(self):
         valore = (self.cleaned_data.get("mac") or "").strip()
@@ -60,6 +71,10 @@ class InterfacciaReteForm(forms.ModelForm):
         for campo in ("endpoint_name", "switch_name", "switch_port", "punto"):
             if campo in cleaned:
                 cleaned[campo] = (cleaned.get(campo) or "").strip()
+        if cleaned.get("mezzo") == AssetEndpoint.MEZZO_WIFI:
+            # Il Wi-Fi non occupa porte: switch e patch panel restano vuoti.
+            for campo in ("switch_name", "switch_port", "punto"):
+                cleaned[campo] = ""
         return cleaned
 
 
@@ -131,7 +146,7 @@ def asset_rete_edit(request: HttpRequest, id: int) -> HttpResponse:
                     endpoint = form.save(commit=False)
                     endpoint.asset = asset
                     if not endpoint.pk and not endpoint.endpoint_name:
-                        endpoint.endpoint_name = (
+                        endpoint.endpoint_name = "Wi-Fi" if endpoint.mezzo == AssetEndpoint.MEZZO_WIFI else (
                             "Collegamento principale" if not asset.endpoints.exists()
                             else f"Interfaccia {asset.endpoints.count() + 1}"
                         )
@@ -152,7 +167,7 @@ def asset_rete_edit(request: HttpRequest, id: int) -> HttpResponse:
 @login_required
 @require_POST
 def asset_rete_prefisso(request: HttpRequest, id: int) -> HttpResponse:
-    """Colloca lo switch: rack, membro dello stack e prefisso porte proprio (vuoto = quello del rack).
+    """Colloca l'apparato: rack, tipo, numero di porte, membro dello stack e prefisso proprio (vuoto = quello del rack).
 
     Non scrive sui punti rete: l'appartenenza si calcola alla lettura, quindi le porte
     aggiunte dopo seguono lo switch e un errore si corregge cambiando un solo valore.
@@ -162,63 +177,13 @@ def asset_rete_prefisso(request: HttpRequest, id: int) -> HttpResponse:
     if not _can_edit(request, asset):
         return HttpResponseForbidden("Non hai il permesso di modificare questo asset.")
     torna = redirect(f"{reverse('assets:asset_view', args=[asset.id])}#asset-switch-mappa")
-    grezzo = (request.POST.get("prefisso") or "").strip()
-    prefisso = rete_switch.prefisso_valido(grezzo)
-    if grezzo and not prefisso:
-        messages.error(request, "Prefisso non valido: solo lettere e cifre, es. A0.")
+    try:
+        esito = rete_rack.colloca(asset, request.POST, request.user)
+    except rete_rack.ErroreRack as errore:
+        messages.error(request, str(errore))
         return torna
-    rack = asset.rack if asset.rack_id else None
-    if "rack" in request.POST:
-        rack_id = (request.POST.get("rack") or "").strip()
-        rack = RackRete.objects.filter(pk=rack_id).first() if rack_id.isdigit() else None
-        if rack_id and rack is None:
-            messages.error(request, "Rack non trovato.")
-            return torna
-    membro = asset.switch_membro
-    if "membro" in request.POST:
-        membro = rete_switch.membro_valido(request.POST.get("membro", ""))
-        if membro is None:
-            messages.error(request, "Membro dello stack non valido: solo il numero, es. 2 per le porte A0.2.x.")
-            return torna
-    effettivo = prefisso or (rack.prefisso_porte if rack else "")
-    if membro and not effettivo:
-        messages.error(request, "Per indicare il membro dello stack serve un prefisso porte: sullo switch o sul rack.")
-        return torna
-    if altro := rete_switch.conflitto_collocazione(asset, effettivo, membro):
-        porte = f"{effettivo}.{membro}" if membro else effettivo
-        messages.error(request, f"Le porte {porte} sono già dello switch {altro.asset_tag} ({altro.name}): toglile prima da lì.")
-        return torna
-    if (prefisso, rack.pk if rack else None, membro) != (asset.switch_prefisso_porte, asset.rack_id, asset.switch_membro):
-        with storico_asset.traccia([asset.id], fonte=AssetFieldHistory.FONTE_FORM, utente=request.user,
-                                   dettaglio="Rack e porte dello switch"):
-            asset.switch_prefisso_porte = prefisso
-            asset.rack = rack
-            asset.switch_membro = membro
-            asset.save(update_fields=["switch_prefisso_porte", "rack", "switch_membro"])
-        if effettivo:
-            # Switch singolo: porte A1.x; stack: porte A0.<membro>.x (la porta patch panel AX.Y è un campo a parte).
-            formato = rete_switch.formato_porte(effettivo)
-            if membro:
-                porte = f"{effettivo}.{membro}.x"
-            elif formato["stack"] and formato["singole"]:
-                porte = f"{effettivo}.x e {effettivo}.N.x"
-            elif formato["stack"]:
-                porte = f"{effettivo}.N.x"
-            else:
-                porte = f"{effettivo}.x"
-            dove = f" nel rack {rack.codice}" if rack else ""
-            messages.success(request, f"{asset.asset_tag}{dove}: le porte {porte} senza switch indicato ora sono sue.")
-            if membro and formato["singole"] and not formato["stack"]:
-                messages.warning(
-                    request,
-                    f"Le porte censite di {effettivo} sono del tipo {effettivo}.x, cioè di uno switch singolo: "
-                    "il membro serve solo a uno stack (porte "
-                    f"{effettivo}.{membro}.x). Se lo switch è da solo lascia vuoto il membro.",
-                )
-        elif rack:
-            messages.success(request, f"{asset.asset_tag} ora è nel rack {rack.codice}.")
-        else:
-            messages.success(request, "Collocazione dello switch tolta.")
+    for livello, testo in esito:
+        getattr(messages, livello)(request, testo)
     return torna
 
 

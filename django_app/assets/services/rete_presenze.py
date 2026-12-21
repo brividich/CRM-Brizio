@@ -1371,7 +1371,11 @@ def _stack(switch) -> bool:
     """Lo switch fa parte di uno stack (porte con il membro: A0.2.37)?"""
     from assets.models import Asset
 
-    return bool(switch.rack_id) and Asset.objects.filter(rack_id=switch.rack_id).exclude(switch_membro="").exists()
+    from .rete_switch import serve_porte
+
+    # Firewall e SAN nello stesso rack possono avere un membro scritto in passato: non fanno stack.
+    return bool(switch.rack_id) and any(
+        serve_porte(a) for a in Asset.objects.filter(rack_id=switch.rack_id).exclude(switch_membro=""))
 
 
 def annuncio_recente(endpoint, ora=None):
