@@ -1782,6 +1782,15 @@ def formazione_corso_detail(request, corso_id: int):
         TrainingCertificate.objects.filter(record_id__in=_rec_ids, file_attestato__isnull=False)
         .values_list("record_id", "file_attestato_id")
     ) if _rec_ids else {}
+    # Doppioni «senza edizione»: stessa persona e stessa data del completamento mostrato, che è un altro
+    # record. Senza questo il pulsante per annullarli non compariva da nessuna parte.
+    _mostrati = {lid: st.record for lid, st in _stati_dip.items() if st is not None and st.record is not None}
+    _doppioni_diretti = {}
+    for _pk, _lid, _data in (TrainingEmployeeRecord.objects.filter(corso=corso, sessione__isnull=True)
+                             .order_by("pk").values_list("pk", "legacy_anagrafica_id", "data_completamento")):
+        _m = _mostrati.get(_lid)
+        if _m is not None and _m.pk != _pk and _m.data_completamento == _data:
+            _doppioni_diretti[_lid] = _pk
     for lid in _pers["ids"] - _pers["cessati"]:
         st = _stati_dip.get(lid)
         if st is None:
@@ -1802,7 +1811,9 @@ def formazione_corso_detail(request, corso_id: int):
             "attestato_record_id": rec.pk if rec is not None else None,
             # Registrato con «Registra completamento senza sessione»: si annulla da qui (con una
             # sessione si annulla dagli iscritti dell'edizione).
-            "record_diretto_id": rec.pk if rec is not None and not rec.sessione_id else None,
+            "record_diretto_id": _doppioni_diretti.get(lid) or (
+                rec.pk if rec is not None and not rec.sessione_id else None),
+            "record_doppione": lid in _doppioni_diretti,
         })
     dipendenti_iscritti.sort(key=lambda x: ordine_dip.get(x["legacy_id"], x["nome"]).lower())
     n_dipendenti_iscritti = len(dipendenti_iscritti)
@@ -3738,6 +3749,11 @@ def _crea_employee_record(enrollment: TrainingEnrollment, created_by) -> Trainin
     except TrainingCompletionRule.DoesNotExist:
         pass
 
+    esistente = _collega_record_diretto(enrollment, data_completamento, rule_json)
+    if esistente is not None:
+        _post_completamento(esistente, created_by)
+        return esistente
+
     record = TrainingEmployeeRecord.objects.create(
         corso=corso,
         sessione=sessione,
@@ -3766,6 +3782,40 @@ def _crea_employee_record(enrollment: TrainingEnrollment, created_by) -> Trainin
     )
 
     _post_completamento(record, created_by)
+    return record
+
+
+def _collega_record_diretto(enrollment, data_completamento, rule_json) -> TrainingEmployeeRecord | None:
+    """Completamento già registrato «senza edizione» per la stessa persona, corso e data: si collega
+    all'iscrizione invece di crearne un secondo (caso reale 16/12/2026: registrazione diretta e, pochi
+    minuti dopo, edizione chiusa). Gli e-learning restano a parte: hanno la loro prova sigillata.
+
+    Si riempiono i dati dell'edizione rimasti vuoti; ore e docente già scritti a mano restano se
+    l'edizione non li ha. None se non c'è niente da collegare."""
+    idoneo = enrollment.idoneo if enrollment.idoneo is not None else True
+    sessione = enrollment.sessione
+    record = (TrainingEmployeeRecord.objects
+              .filter(corso_id=sessione.corso_id, legacy_anagrafica_id=enrollment.legacy_anagrafica_id,
+                      data_completamento=data_completamento, idoneo=idoneo,
+                      sessione__isnull=True, enrollment__isnull=True, completamento_elearning__isnull=True)
+              .order_by("pk").first())
+    if record is None or (record.completion_calculation_snapshot_json or {}).get("modalita") == "ELEARNING":
+        return None
+    record.sessione = sessione
+    record.enrollment = enrollment
+    if enrollment.ore_frequentate:
+        record.ore_frequentate = enrollment.ore_frequentate
+    record.percentuale_presenza = enrollment.percentuale_presenza
+    record.session_code_snapshot = sessione.codice_sessione
+    record.teacher_name_snapshot = (sessione.erogatore_display or record.teacher_name_snapshot or "")[:200]
+    record.completion_rule_snapshot_json = record.completion_rule_snapshot_json or rule_json
+    record.completion_calculation_snapshot_json = {
+        **(record.completion_calculation_snapshot_json or {}),
+        "ore_frequentate": str(record.ore_frequentate or 0),
+        "percentuale": str(enrollment.percentuale_presenza or ""),
+        "collegato_a_edizione": sessione.codice_sessione,
+    }
+    record.save()
     return record
 
 
