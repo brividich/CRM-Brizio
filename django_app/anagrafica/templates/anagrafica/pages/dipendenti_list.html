@@ -7,7 +7,7 @@
 
 {% block extra_head %}
 {% include "anagrafica/components/_hr_restyle.html" %}
-<link rel="stylesheet" href="{% static 'anagrafica/css/formazione_design.css' %}?v=16">
+<link rel="stylesheet" href="{% static 'anagrafica/css/formazione_design.css' %}?v=17">
 {% endblock %}
 
 {% block subnav %}{% include "anagrafica/components/subnav.html" %}{% endblock %}
@@ -15,7 +15,7 @@
 {% block content %}
 {% include "anagrafica/components/_fm_icons.html" %}
 
-<div class="fmd">
+<div class="fmd fmd-compatta">
   <div class="fmd-wrap">
 
     {% include "anagrafica/components/flash_messages.html" %}
@@ -24,16 +24,12 @@
     <section class="fmd-hero">
       <div class="fmd-hero-bg" aria-hidden="true"></div>
       <div class="fmd-hero-inner">
-        <div>
-          <div class="fmd-hero-eyebrow"><span class="fmd-dot"></span>Anagrafica HR · Persone</div>
-          <h1><svg class="fmd-ico fmd-cap"><use href="#i-users"/></svg>Dipendenti e fascicolo HR</h1>
-          <p class="fmd-sub">Anagrafica centrale per utenti, timbri, assenze e moduli collegati: reparti, mansioni e documenti. Clicca la riga per aprire la scheda.</p>
+        <h1><svg class="fmd-ico fmd-cap"><use href="#i-users"/></svg>Dipendenti e fascicolo HR</h1>
           <div class="fmd-hero-actions">
             <a class="fmd-btn-template" href="{% url 'anagrafica:dipendente_create' %}"><svg class="fmd-ico"><use href="#i-plus"/></svg>Nuovo dipendente</a>
             <a class="fmd-btn-template" href="{% url 'anagrafica:dipendenti_report' %}" title="Report avanzato con export CSV"><svg class="fmd-ico"><use href="#i-download"/></svg>Report dipendenti</a>
             {% if n_ex %}<a class="fmd-btn-template" href="{% url 'anagrafica:ex_dipendenti_list' %}" title="Rapporti di lavoro cessati"><svg class="fmd-ico"><use href="#i-clock"/></svg>Ex dipendenti ({{ n_ex }})</a>{% endif %}
           </div>
-        </div>
       </div>
     </section>
 
@@ -46,7 +42,7 @@
       {% with u_att=u_dip|add:"?stato=attivi&vf=0#elenco" u_fc=u_dip|add:"?stato=fuori_conteggio&vf=0#elenco" u_na=u_dip|add:"?stato=non_attivi&vf=0#elenco" u_rep=u_dip|add:"?vf=0#fmd-reparti" %}
       {% include "anagrafica/components/_kpi_tile.html" with tono="green" icona="i-check" valore=n_attivi label="Attivi" sub="scheda attiva" url=u_att title="Apri l'elenco filtrato: dipendenti attivi nell'organico" %}
       {% if n_esclusi_conteggi %}{% include "anagrafica/components/_kpi_tile.html" with tono="violet" icona="i-users" valore=n_esclusi_conteggi label="Fuori conteggio" sub="in elenco, non nell'organico" url=u_fc title="Apri l'elenco filtrato: attivi esclusi dai conteggi dell'organico" %}{% endif %}
-      {% include "anagrafica/components/_kpi_tile.html" with tono="amber" icona="i-alert-cir" valore=n_non_attivi label="Non attivi" sub="scheda disattivata" url=u_na title="Apri l'elenco filtrato: schede disattivate" %}
+      {% include "anagrafica/components/_kpi_tile.html" with tono="amber" icona="i-alert-cir" valore=n_non_attivi label="Non attivi" sub="scheda disattivata" url=u_na title="Apri l'elenco filtrato: schede disattivate. Restano in anagrafica, ma senza account collegato" %}
       {% include "anagrafica/components/_kpi_tile.html" with tono="cyan" icona="i-building" valore=n_reparti label="Reparti" sub="con almeno un dipendente" url=u_rep title="Vai alle schede dei reparti con il loro organico" %}
       {% endwith %}
       {% url 'anagrafica:ex_dipendenti_list' as u_ex %}
@@ -190,22 +186,19 @@
       </div>
     </section>
 
-    <p class="fmd-ph-sub" style="margin-top:14px;">I dipendenti non attivi restano in anagrafica senza account: se un account viene disattivato, il collegamento operativo viene staccato ma il dipendente resta qui.</p>
-
     {# ── Stile C: una scheda per reparto (sotto l'elenco: prima le persone) ── #}
     {% include "anagrafica/components/_fmd_cc_grid.html" with cc=reparti_griglia %}
 
-    <div class="fmd-low">
+    {# Senza scadenze il riquadro non serve: lo dice già la tessera «Contratti in scadenza». #}
+    <div{% if contratti_in_scadenza %} class="fmd-low"{% endif %}>
+      {% if contratti_in_scadenza %}
       <section class="fmd-panel fmd-block fmd-low-main">
         <div class="fmd-block-head">
           <div class="fmd-block-title"><svg class="fmd-ico"><use href="#i-alarm"/></svg>Contratti e periodi di prova in scadenza
-            {% if contratti_in_scadenza %}<span class="fmd-count">{{ contratti_in_scadenza|length }}</span>{% endif %}
+            <span class="fmd-count">{{ contratti_in_scadenza|length }}</span>
           </div>
           <div class="fmd-block-aside">Entro 60 giorni</div>
         </div>
-        {% if contratti_in_scadenza is None %}
-        <div class="fmd-empty"><span class="fmd-em">Le scadenze dei contratti sono visibili a chi ha accesso ai dati HR.</span></div>
-        {% elif contratti_in_scadenza %}
         <div class="fmd-sidelist">
           {% for v in contratti_in_scadenza|slice:":8" %}
           <a class="fmd-sidelist-i" href="{% url 'anagrafica:dipendente_detail' v.legacy_id %}#scheda-contratto">
@@ -217,10 +210,8 @@
         {% if contratti_in_scadenza|length > 8 %}
         <div class="fmd-tfoot"><span class="fmd-info">I primi 8 per data.</span><a href="{% url 'anagrafica:scadenzario' %}?tipo=contratto" class="fmd-btn fmd-btn-ghost">Tutti nello scadenzario <svg class="fmd-ico"><use href="#i-arrow-right"/></svg></a></div>
         {% endif %}
-        {% else %}
-        <div class="fmd-empty"><span class="fmd-et">Nessun contratto in scadenza nei prossimi 60 giorni</span></div>
-        {% endif %}
       </section>
+      {% endif %}
       <div class="fmd-low-side">
         {% include "anagrafica/components/_fmd_arealist.html" with aree=aree_sezione %}
       </div>
