@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Formazione: niente più doppi completamenti fra registrazione diretta ed edizione (21/12/2026)
+- Chiudendo un'edizione, se la persona ha già un completamento «senza edizione» dello stesso corso nella stessa data, il portale lo collega all'edizione invece di crearne un secondo (`views/formazione.py`, `_collega_record_diretto`). Gli e-learning restano a parte.
+- Scheda corso: «Annulla doppione» sulla riga di chi ha due completamenti nella stessa data. Prima il pulsante spariva quando l'ultimo completamento aveva un'edizione (`formazione_corso_detail.html`).
+- Guide e `docs/moduli/anagrafica.md`. Test: `tests_formazione_doppione_edizione.py`. Nessuna migrazione, niente `collectstatic`.
+
 ### Percorsi formativi di alcuni mesi, con ore rendicontate e MOD.040 (21/12/2026)
 - Le sessioni formative possono essere un percorso con periodo (sei mesi di norma), tutor e corso del registro. Avvio diretto di Qualità e HR («+ Nuovo percorso formativo») o da richiesta approvata («Imposta come percorso») (`models_percorsi.py`, `services/percorsi.py`, `views_percorsi.py`, `services/sessioni.py`, `services/richieste.py`).
 - «Rendiconta le ore»: per mese o solo il totale, con attività e livelli raggiunti. Alla chiusura MSM/MSO approva il MOD.040 generato dal portale (`services/mod040_percorso_pdf.py`) e le ore vanno a libretto. Verifica NC sei mesi dopo la fine.

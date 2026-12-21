@@ -2847,6 +2847,16 @@ GUIDA = {
             ],
         },
         {
+            "sintomo": "Una persona ha due completamenti dello stesso corso nella stessa data",
+            "perche": "il corso è stato registrato con «Registra completamento senza edizione» e poi anche chiudendo "
+                      "un'edizione. Ora, a parità di data, la chiusura collega all'edizione il completamento già "
+                      "registrato; restano solo i doppioni nati prima.",
+            "fare": [
+                "Apri il corso: nella tabella delle persone premi «Annulla doppione» sulla riga e scrivi il motivo.",
+                "Resta valido il completamento dell'edizione, con ore e presenze.",
+            ],
+        },
+        {
             "sintomo": "Trascinando una mail da Outlook nel riquadro «Documenti e mail» non succede nulla",
             "perche": "alcune versioni di Outlook (il nuovo Outlook, Outlook sul web) non passano la mail al browser "
                       "come file.",

@@ -451,7 +451,7 @@
             {% if is_editor and d.record_diretto_id %}
               <details style="display:inline-block;">
                 <summary class="hr-btn hr-btn-sm hr-btn-danger" style="list-style:none;cursor:pointer;"
-                         title="Completamento registrato senza edizione: annullalo indicando il motivo (non si cancella)">Annulla compl.</summary>
+                         title="{% if d.record_doppione %}Registrato due volte nella stessa data: annulla la copia senza edizione, l'altro completamento resta{% else %}Completamento registrato senza edizione: annullalo indicando il motivo (non si cancella){% endif %}">{% if d.record_doppione %}Annulla doppione{% else %}Annulla compl.{% endif %}</summary>
                 <form method="post" action="{% url 'anagrafica:formazione_record_annulla' d.record_diretto_id %}"
                       style="display:flex;gap:6px;margin-top:6px;">
                   {% csrf_token %}
