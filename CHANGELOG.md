@@ -9,6 +9,13 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Formazione: completamento dei corsi per reparto e sollecito ai capi (21/12/2026)
+- «Copertura formativa»: griglia corso × reparto con percentuale e stati, per corsi Obbligatori, Online o Tutti; il clic su una cella filtra l'elenco che c'era già (`services/copertura_reparti.py`, `training_eligibility.righe_gap_formativo(vista=…)`, `views/formazione.py`, `_copertura_griglia.html`, `_copertura_cella.html`, `formazione_design.css`). L'export segue la vista scelta.
+- «Sollecita i capi»: anteprima con capi, persone e corsi, poi un solo messaggio per capo (notifica + email) e registro degli invii (`services/solleciti_formazione.py`, `views_solleciti_formazione.py`, `models_solleciti.py`, `_copertura_sollecito.html`, `core/notifiche_meta.py`).
+- «Il mio team»: riquadro «Corsi da fare» e «Ricorda a tutti», una volta al giorno (`views_mio_team.py`, `_team_corsi.html`).
+- Cruscotto e-learning: tolta la tabella «Copertura per reparto», ora nella griglia; la tessera «Obblighi in regola» ci porta. La notifica al responsabile sui corsi online scaduti apre «Il mio team» e non più il cruscotto, che il capo spesso non può aprire (`elearning_promemoria.py`).
+- Guide, `schema_db.py`, `docs/moduli/anagrafica.md`. Test: `tests_copertura_reparti.py`. Migrazioni anagrafica 0327 e 0328; serve `collectstatic`.
+
 ### Anagrafica: messaggi di esito in quattro pagine Formazione e test riallineati (21/12/2026)
 - `formazione_edizioni_copia.html`, `formazione_giorno.html`, `formazione_hrtools_confronto.html`, `formazione_registro_corsi.html`: mostrano i messaggi di esito, prima non comparivano.
 - Test di Anagrafica aggiornati alle regole in vigore (qualifiche da seguire, allegati .mp4, menu Ruoli, archivio report) e file chiusi su Windows. `tests_mansioni_rischio_unificazione.py` torna indietro di oltre 150 migrazioni: si esegue solo con `PN_TEST_MIGRAZIONI=1`. Nessuna migrazione, niente `collectstatic`.

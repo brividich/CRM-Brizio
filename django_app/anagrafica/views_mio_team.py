@@ -127,7 +127,17 @@ def mio_team(request):
             persona = persona_semplice.costruisci(scelta, matricola=scelta["matricola"])
         except Exception:
             logger.exception("Il mio team: scheda della persona non calcolabile")
+    from anagrafica.services import solleciti_formazione
+
+    corsi_team, ricordato = [], False
+    try:
+        corsi_team = solleciti_formazione.corsi_del_team(membri)
+        ricordato = bool(corsi_team) and solleciti_formazione.ricordato_oggi(io)
+    except Exception:
+        logger.exception("Il mio team: corsi da fare non calcolabili")
     return render(request, "anagrafica/pages/mio_team.html", {
+        "corsi_team": corsi_team,
+        "team_ricordato": ricordato,
         "righe": righe,
         "n_team": n_team,
         "filtro": filtro,

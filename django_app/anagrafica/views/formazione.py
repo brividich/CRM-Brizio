@@ -5076,7 +5076,10 @@ def formazione_copertura(request):
         messages.error(request, "Non hai i permessi per visualizzare la sezione formazione.")
         return redirect("anagrafica:index")
 
+    from ..services import copertura_reparti
     from ..services.training_eligibility import righe_gap_formativo
+
+    vista = copertura_reparti.vista_valida(request.GET.get("vista"))
 
     filtro_reparto = (request.GET.get("reparto") or "").strip()
     filtro_corso   = (request.GET.get("corso") or "").strip()
@@ -5087,7 +5090,7 @@ def formazione_copertura(request):
     # come l'elenco che aprono (?stato=… con reparto e corso conservati).
     info: dict = {}
     corsi_all, reparti, tutte = righe_gap_formativo(
-        filtro_reparto=filtro_reparto, filtro_corso=filtro_corso, filtro_stato="", info=info,
+        filtro_reparto=filtro_reparto, filtro_corso=filtro_corso, filtro_stato="", info=info, vista=vista,
         visibili=_helpers._ambito_visibili(request),
     )
     righe = [r for r in tutte if r["stato"] == filtro_stato] if filtro_stato else tutte
@@ -5095,7 +5098,8 @@ def formazione_copertura(request):
     paginator = Paginator(righe, 50)
     page_obj = paginator.get_page(request.GET.get("page"))
 
-    filtri_qs = urlencode([(k, v) for k, v in (("reparto", filtro_reparto), ("corso", filtro_corso)) if v])
+    filtri_qs = urlencode([(k, v) for k, v in (
+        ("vista", vista), ("reparto", filtro_reparto), ("corso", filtro_corso)) if v])
 
     return render(request, "anagrafica/pages/formazione_copertura.html", {
         "page_obj": page_obj,
@@ -5110,7 +5114,10 @@ def formazione_copertura(request):
         "nessun_obbligo": not info.get("n_obblighi"),
         "filtri_qs": filtri_qs,
         "lista_qs": urlencode([(k, v) for k, v in (
-            ("reparto", filtro_reparto), ("corso", filtro_corso), ("stato", filtro_stato)) if v]),
+            ("vista", vista), ("reparto", filtro_reparto), ("corso", filtro_corso), ("stato", filtro_stato)) if v]),
+        "vista": vista,
+        "viste": copertura_reparti.VISTE,
+        "griglia": copertura_reparti.griglia(info["voci"], info["persone"]),
         "filtro_reparto": filtro_reparto,
         "filtro_corso": filtro_corso,
         "filtro_stato": filtro_stato,
