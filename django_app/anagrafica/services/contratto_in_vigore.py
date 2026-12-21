@@ -47,23 +47,19 @@ def _blocchi(ids):
         yield lista[i:i + 1000]
 
 
-def contratti_in_vigore(ids=None) -> dict[int, ContrattoInVigore]:
-    """{id anagrafica: contratto in vigore}; ``ids=None`` = tutte le persone."""
-    from ..models import DipendenteAnagraficaAziendale, DipendenteAnagraficaCivile, StoricoContratto
+def contratti_per_persona(ids=None) -> dict[int, list[dict]]:
+    """{id anagrafica: contratti dello storico}; ``ids=None`` = tutte le persone."""
+    from ..models import DipendenteAnagraficaCivile, StoricoContratto
 
     campi = ("legacy_anagrafica_id", "tax_code", "data_inizio", "data_fine", "created_at",
-             "tipologia_contratto", "codice_livello", "descrizione_livello")
+             "tipologia_contratto", "codice_livello", "descrizione_livello", "ccnl")
     filtri = [{}] if ids is None else [{"legacy_anagrafica_id__in": b} for b in _blocchi(ids)]
     chiesti = None if ids is None else set(ids)
 
     per_persona: dict[int, list[dict]] = {}
-    schede: dict[int, dict] = {}
     for filtro in filtri:
         for c in StoricoContratto.objects.filter(legacy_anagrafica_id__isnull=False, **filtro).values(*campi):
             per_persona.setdefault(c["legacy_anagrafica_id"], []).append(c)
-        for s in DipendenteAnagraficaAziendale.objects.filter(**filtro).values(
-                "legacy_anagrafica_id", "tipologia_contratto", "livello_inquadramento"):
-            schede[s["legacy_anagrafica_id"]] = s
     # Righe importate prima che la persona fosse collegata: come la scheda, per codice fiscale.
     orfani = list(StoricoContratto.objects.filter(legacy_anagrafica_id__isnull=True).exclude(tax_code="").values(*campi))
     if orfani:
@@ -73,6 +69,19 @@ def contratti_in_vigore(ids=None) -> dict[int, ContrattoInVigore]:
             lid = per_cf.get(c["tax_code"].strip().upper())
             if lid and (chiesti is None or lid in chiesti):
                 per_persona.setdefault(lid, []).append(c)
+    return per_persona
+
+
+def contratti_in_vigore(ids=None) -> dict[int, ContrattoInVigore]:
+    """{id anagrafica: contratto in vigore}; ``ids=None`` = tutte le persone."""
+    from ..models import DipendenteAnagraficaAziendale
+
+    per_persona = contratti_per_persona(ids)
+    schede: dict[int, dict] = {}
+    for filtro in [{}] if ids is None else [{"legacy_anagrafica_id__in": b} for b in _blocchi(ids)]:
+        for s in DipendenteAnagraficaAziendale.objects.filter(**filtro).values(
+                "legacy_anagrafica_id", "tipologia_contratto", "livello_inquadramento"):
+            schede[s["legacy_anagrafica_id"]] = s
 
     nomi = etichette_tipologia()
     oggi = timezone.localdate()

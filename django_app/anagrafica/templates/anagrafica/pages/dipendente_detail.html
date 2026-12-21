@@ -665,6 +665,8 @@
       <div style="font-size:11px;background:#fffbeb;color:#92400e;padding:6px 16px;border-bottom:1px solid #fde68a;">⚠ Dati riservati HR</div>
 
       {{ livelli_json|json_script:"contr-livelli-data" }}
+      {{ tipologie_a_termine|json_script:"contr-a-termine" }}
+      <datalist id="contr-ccnl-noti">{% for n in ccnl_noti %}<option value="{{ n }}"></option>{% endfor %}</datalist>
 
       {% if storico_contratti %}
       <div style="overflow-x:auto;">
@@ -675,6 +677,7 @@
               <th>Contratto</th>
               <th>Livello</th>
               <th>Qualifica Prof.</th>
+              <th>CCNL</th>
               {% if is_admin %}<th style="width:80px;"></th>{% endif %}
             </tr>
           </thead>
@@ -684,6 +687,7 @@
               <td style="white-space:nowrap;">
                 {{ c.data_inizio|date:"d-m-Y" }} –
                 {% if c.data_fine %}{{ c.data_fine|date:"d-m-Y" }}{% if c.is_in_corso %} · <strong>in corso</strong>{% endif %}{% elif c.is_programmato %}<strong>programmato</strong>{% else %}<strong>in corso</strong>{% endif %}
+                {% if c.manca_fine %}<span class="dp-contr-badge" title="Contratto a termine: senza la data di fine la scadenza non viene segnalata">Manca la data di fine</span>{% endif %}
                 {% if contratto_rinnovo and c.pk == contratto_rinnovo.pk %}
                   {% if contratto_rinnovo.scaduto %}<span class="dp-contr-badge dp-contr-badge-ko">Scaduto</span>{% else %}<span class="dp-contr-badge">Scade tra {{ contratto_rinnovo.giorni }}gg</span>{% endif %}
                   {% if is_admin %}<button type="button" class="fmd-act" onclick="rinnovaContratto()" title="Registra il nuovo contratto: parte il giorno dopo la scadenza, con tipologia, livello e qualifica attuali">↻ Rinnova</button>{% endif %}
@@ -696,6 +700,7 @@
                 {% if not c.codice_livello and not c.descrizione_livello %}—{% endif %}
               </td>
               <td>{{ c.qualifica_nome|default:"—" }}</td>
+              <td>{{ c.ccnl|default:"—" }}</td>
               {% if is_admin %}
               <td style="white-space:nowrap;">
                 <button type="button" class="dp-btn-edit-sm" onclick="toggleContrattoEdit({{ c.pk }})">✏</button>
@@ -708,7 +713,7 @@
             </tr>
             {% if is_admin %}
             <tr id="contr-edit-{{ c.pk }}" class="dp-contr-edit-row" style="display:none;">
-              <td colspan="5">
+              <td colspan="6">
                 <form method="post" action="{% url 'anagrafica:dipendente_contratto_edit' legacy_id c.pk %}" class="dp-contr-edit-form">
                   {% csrf_token %}
                   <div>
@@ -750,6 +755,10 @@
                       {% endfor %}
                     </select>
                   </div>
+                  <div>
+                    <label class="dp-form-label">CCNL</label>
+                    <input type="text" name="ccnl" class="dp-input" list="contr-ccnl-noti" maxlength="100" value="{{ c.ccnl }}">
+                  </div>
                   <div style="align-self:flex-end;display:flex;gap:6px;">
                     <button type="submit" class="dp-btn dp-btn-primary dp-btn-sm">Salva</button>
                     <button type="button" class="dp-btn dp-btn-ghost dp-btn-sm" onclick="toggleContrattoEdit({{ c.pk }})">Annulla</button>
@@ -777,6 +786,7 @@
       function rinnovaContratto(){
         var det=document.getElementById('contr-add-details'); if(det){ det.open=true; }
         function set(id,val){ var el=document.getElementById(id); if(el){ el.value=val; } }
+        var prova=document.getElementById('contr-add-prova'); if(prova){ prova.hidden=true; set('contr-add-prova-fine',''); }
         set('contr-add-inizio', '{{ contratto_rinnovo.data_inizio|date:"Y-m-d" }}');
         set('contr-add-tipologia', '{{ contratto_rinnovo.tipologia|escapejs }}');
         set('contr-add-livello', '{{ contratto_rinnovo.codice_livello|escapejs }}');
@@ -831,10 +841,19 @@
                 {% endfor %}
               </select>
             </div>
+            <div>
+              <label class="dp-form-label" for="contr-add-ccnl">CCNL</label>
+              <input type="text" name="ccnl" id="contr-add-ccnl" class="dp-input" list="contr-ccnl-noti" maxlength="100" value="{{ storico_contratti.0.ccnl|default:'' }}">
+            </div>
+            <div id="contr-add-prova">
+              <label class="dp-form-label" for="contr-add-prova-fine">Fine periodo di prova</label>
+              <input type="date" name="prova_data_fine" id="contr-add-prova-fine" class="dp-input" title="Lascia vuoto se non c'è un periodo di prova">
+            </div>
             <div style="align-self:flex-end;">
               <button type="submit" class="dp-btn dp-btn-primary dp-btn-sm">Salva</button>
             </div>
           </div>
+          <p class="dp-contr-aiuto">Se indichi la fine del periodo di prova, la scadenza compare nello scadenzario e nei promemoria. Lasciala vuota se la prova non c'è, per esempio nei rinnovi.</p>
         </form>
       </details>
       {% endif %}
@@ -1503,72 +1522,7 @@
   </div>
   {% endif %}
 
-  <!-- STORICO CAMBIAMENTI ORGANIZZATIVI -->
-  {% if is_admin %}
-  <div class="dp-card" data-tab="anagrafica">
-    <div class="dp-card-head">
-      <div class="dp-card-title">📋 Storico cambiamenti organizzativi</div>
-      <span style="font-size:11px;color:#94a3b8;">Mansione di rischio · Reparto · Area aziendale · Ruolo aziendale</span>
-    </div>
-    <div class="dp-card-body">
-      {% if storico_cambiamenti %}
-      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px;font-size:12px;">
-        <span style="color:#64748b;font-weight:600;">Filtra:</span>
-        <button type="button" class="dp-btn dp-btn-ghost dp-btn-xs sc-filter-btn sc-filter-active" data-tipo="ALL">Tutti</button>
-        <button type="button" class="dp-btn dp-btn-ghost dp-btn-xs sc-filter-btn" data-tipo="MANSIONE">Mansione di rischio</button>
-        <button type="button" class="dp-btn dp-btn-ghost dp-btn-xs sc-filter-btn" data-tipo="REPARTO">Reparto (legacy)</button>
-        <button type="button" class="dp-btn dp-btn-ghost dp-btn-xs sc-filter-btn" data-tipo="AREA">Reparto</button>
-        <button type="button" class="dp-btn dp-btn-ghost dp-btn-xs sc-filter-btn" data-tipo="AREA_AZIENDALE">Area aziendale</button>
-        <button type="button" class="dp-btn dp-btn-ghost dp-btn-xs sc-filter-btn" data-tipo="RUOLO_AZIENDALE">Ruolo</button>
-      </div>
-      <div style="overflow-x:auto;">
-        <table style="width:100%;border-collapse:collapse;font-size:13px;">
-          <thead>
-            <tr class="dp-tr-head dp-thead-soft">
-              <th class="dp-th-muted" style="text-align:left;padding:8px 10px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;">Dal</th>
-              <th class="dp-th-muted" style="text-align:left;padding:8px 10px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;">Al</th>
-              <th class="dp-th-muted" style="text-align:left;padding:8px 10px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;">Tipo</th>
-              <th class="dp-th-muted" style="text-align:left;padding:8px 10px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;">Da</th>
-              <th class="dp-th-muted" style="text-align:left;padding:8px 10px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;">A</th>
-              <th class="dp-th-muted" style="text-align:left;padding:8px 10px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;">Autore</th>
-            </tr>
-          </thead>
-          <tbody id="sc-tbody">
-            {% for c in storico_cambiamenti %}
-            <tr class="sc-row" data-tipo="{{ c.tipo }}" style="border-bottom:1px solid #f1f5f9;">
-              <td class="dp-td-strong" style="padding:8px 10px;white-space:nowrap;font-weight:600;">{{ c.data_effetto|date:"d-m-Y" }}</td>
-              <td style="padding:8px 10px;white-space:nowrap;">
-                {% if c.data_fine %}
-                  <span class="dp-td-strong" style="font-weight:600;">{{ c.data_fine|date:"d-m-Y" }}</span>
-                {% elif c.is_programmato %}
-                  <span class="dp-pill dp-pill-amber" title="Decorrenza futura: non è ancora il valore in vigore">Programmato</span>
-                {% else %}
-                  <span class="dp-pill dp-pill-green">In corso</span>
-                {% endif %}
-              </td>
-              <td style="padding:8px 10px;white-space:nowrap;">
-                <span style="display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;color:#fff;background:{{ c.colore }};">{{ c.get_tipo_display }}</span>
-              </td>
-              <td style="padding:8px 10px;color:#94a3b8;">{{ c.valore_precedente|default:"(vuoto)" }}</td>
-              <td class="dp-td-ink" style="padding:8px 10px;font-weight:600;">{{ c.valore_nuovo|default:"(vuoto)" }}</td>
-              <td style="padding:8px 10px;color:#64748b;font-size:12px;white-space:nowrap;">
-                {% if c.created_by %}{% firstof c.created_by.get_full_name c.created_by.username %}{% else %}—{% endif %}
-                <br><span style="color:#cbd5e1;font-size:10px;">{{ c.created_at|date:"d-m-Y H:i" }}</span>
-              </td>
-            </tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
-      {% else %}
-      <div style="padding:20px;text-align:center;color:#94a3b8;font-size:13px;">
-        Nessun cambiamento registrato. Le modifiche a mansione, reparto, area aziendale e ruolo aziendale
-        vengono tracciate automaticamente come periodi con data di inizio e fine.
-      </div>
-      {% endif %}
-    </div>
-  </div>
-  {% endif %}
+  {% if is_admin or can_hr %}{% include "anagrafica/partials/_storia_persona.html" %}{% endif %}
 
   <!-- RATEI FERIE / ROL / EX-FESTIVITA -->
   {% if can_hr %}
@@ -2999,18 +2953,32 @@ window.addEventListener('beforeunload', e => {
 })();
 {% endif %}
 
-// Storico cambiamenti organizzativi — filtro per tipo
+// Storia in azienda: filtro per gruppo
 document.querySelectorAll('.sc-filter-btn').forEach(function(btn){
   btn.addEventListener('click', function(){
-    const tipo = btn.dataset.tipo;
-    document.querySelectorAll('.sc-filter-btn').forEach(function(b){
-      b.classList.toggle('sc-filter-active', b === btn);
-    });
-    document.querySelectorAll('#sc-tbody .sc-row').forEach(function(row){
-      row.style.display = (tipo === 'ALL' || row.dataset.tipo === tipo) ? '' : 'none';
+    document.querySelectorAll('.sc-filter-btn').forEach(function(b){ b.classList.toggle('sc-filter-active', b === btn); });
+    document.querySelectorAll('.dp-storia-ev').forEach(function(ev){
+      ev.hidden = btn.dataset.gruppo !== '' && ev.dataset.gruppo !== btn.dataset.gruppo;
     });
   });
 });
+
+// Contratto a termine senza data di fine: avviso subito, senza bloccare il salvataggio
+(function(){
+  var dati = document.getElementById('contr-a-termine');
+  if (!dati) return;
+  var aTermine = JSON.parse(dati.textContent);
+  document.querySelectorAll('select[name="tipologia_contratto"]').forEach(function(sel){
+    var fine = sel.form && sel.form.querySelector('input[name="data_fine"]');
+    if (!fine) return;
+    var nota = document.createElement('div');
+    nota.className = 'dp-contr-manca'; nota.setAttribute('role', 'status');
+    nota.textContent = 'Contratto a termine: indica la data di fine';
+    fine.insertAdjacentElement('afterend', nota);
+    function aggiorna(){ nota.hidden = !(aTermine.indexOf(sel.value) !== -1 && !fine.value); }
+    sel.addEventListener('change', aggiorna); fine.addEventListener('input', aggiorna); aggiorna();
+  });
+})();
 
 function toggleSection(id) {
   const el = document.getElementById(id);

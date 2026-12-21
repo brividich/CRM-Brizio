@@ -1,0 +1,32 @@
+  <div class="dp-card" data-tab="anagrafica" id="storia-azienda">
+    <div class="dp-card-head">
+      <div class="dp-card-title">🕓 Storia in azienda</div>
+    </div>
+    <div class="dp-card-body" style="padding:14px 16px;">
+      {% if storia_eventi %}
+      {% if storia_gruppi|length > 1 %}
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
+        <button type="button" class="dp-btn dp-btn-ghost dp-btn-xs sc-filter-btn sc-filter-active" data-gruppo="">Tutto · {{ storia_eventi|length }}</button>
+        {% for g, nome, n in storia_gruppi %}<button type="button" class="dp-btn dp-btn-ghost dp-btn-xs sc-filter-btn" data-gruppo="{{ g }}">{{ nome }} · {{ n }}</button>{% endfor %}
+      </div>
+      {% endif %}
+      <ol class="dp-storia">
+        {% for e in storia_eventi %}
+        <li class="dp-storia-ev dp-storia-{{ e.gruppo }}" data-gruppo="{{ e.gruppo }}">
+          <span class="dp-storia-data">{{ e.data|date:"d-m-Y" }}</span>
+          <span class="dp-storia-segno" aria-hidden="true"></span>
+          <div class="dp-storia-corpo">
+            <span class="dp-storia-titolo">{{ e.titolo }}</span>
+            {% if e.in_corso %}<span class="dp-pill dp-pill-green">In corso</span>{% elif e.programmato %}<span class="dp-pill dp-pill-amber" title="Decorrenza futura: non è ancora in vigore">Programmato</span>{% endif %}
+            {% if e.dopo %}<div>{{ e.dopo }}</div>{% endif %}
+            {% for v in e.voci %}<div>{{ v.pay_item }}: {{ v.importo_precedente|floatformat:"2g" }} → <strong>{{ v.importo|floatformat:"2g" }}</strong></div>{% endfor %}
+            {% if e.prima or e.al or e.autore %}<div class="dp-storia-sub">{% if e.al %}fino al {{ e.al|date:"d-m-Y" }}{% if e.prima or e.autore %} · {% endif %}{% endif %}{% if e.prima %}prima: {{ e.prima }}{% if e.autore %} · {% endif %}{% endif %}{% if e.autore %}<span title="{{ e.registrato_il|date:'d-m-Y H:i' }}">registrato da {{ e.autore }}</span>{% endif %}</div>{% endif %}
+          </div>
+        </li>
+        {% endfor %}
+      </ol>
+      {% else %}
+      <div style="padding:20px;text-align:center;color:#94a3b8;font-size:13px;">Ancora nessun evento registrato.</div>
+      {% endif %}
+    </div>
+  </div>
