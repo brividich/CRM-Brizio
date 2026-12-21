@@ -9,6 +9,10 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### SOC: incidenti ThreatSync con il nome del PC (21/12/2026)
+- `security/services/threatsync_api.py`: il PC e l'IP si leggono da `threatDetails.device`/`address` (in prod tutti gli 86 incidenti erano senza PC); se il nome manca si ricava dall'id del dispositivo Endpoint Security; gli incidenti del solo Firebox dicono «Firebox <nodo>». Alla prima lettura gli incidenti e gli alert già aperti si completano da soli.
+- `security/tests/test_threatsync_firebox.py`: test dei tre casi e del completamento.
+
 ### Inventario di rete da Excel a SQL (21/12/2026)
 - `tools/inventario_rete_sql.py`: dal file Asset Inventory genera gli script SQL per IP di switch e firewall, telecamere collegate al loro switch e asset critici. Legge la produzione in sola lettura e non scrive niente; i file partono in prova (ROLLBACK) e le righe dubbie restano commentate. Nessuna modifica al portale.
 

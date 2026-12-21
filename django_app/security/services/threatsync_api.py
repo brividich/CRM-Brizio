@@ -16,19 +16,21 @@ Stesse credenziali dell'API Endpoint Security (``watchguard_api``: token OAuth +
 
 Incertezze (nessuna credenziale ThreatSync in sviluppo, campi non verificati su dati reali): la risposta
 dell'elenco è ``{items, count}`` ma si accetta anche una lista; ``entities`` è un oggetto con chiave l'id
-dell'entità e dentro ``type``, ``threatDetails``…, senza un campo documentato per il nome del PC: il nome si
-cerca fra chiavi plausibili (``ENTITA_NOME``) e, in mancanza, resta vuoto. Le azioni con ``includeActions``
+dell'entità e dentro ``type``, ``threatDetails``… Il nome del PC è in ``threatDetails.device`` e l'IP in
+``threatDetails.address`` (visto in prod il 21/12/2026); a volte il nome manca e si ricava dall'id dell'entità, che è
+l'id del dispositivo in Endpoint Security senza trattini. Per le entità ``firebox`` ``device`` è il nome del nodo. Le azioni con ``includeActions``
 non hanno uno schema chiaro (``incidentWithActions``): si tengono le liste ``actions`` se presenti, e
 ``actionPerformed`` delle entità.
 """
 from __future__ import annotations
 
 import logging
+import uuid
 from datetime import timedelta
 
 from django.utils import timezone
 
-from security.models import SecurityEventRecord, Severity, ThreatSyncIncidente
+from security.models import SecurityEventRecord, Severity, ThreatSyncIncidente, WatchGuardDispositivo
 from security.services import soc_settings
 from security.services import watchguard_api as wg
 
@@ -45,7 +47,7 @@ COPRE_ORE = 2
 CONSOLE_URL = "https://cloud.watchguard.com/"
 GRAVITA = {"low": Severity.LOW, "medium": Severity.MEDIUM, "high": Severity.HIGH, "critical": Severity.CRITICAL}
 STATI = {"new": "Nuovo", "read": "Letto", "closed": "Chiuso"}
-ENTITA_NOME = ("hostName", "hostname", "host_name", "deviceName", "device_name", "computerName", "name", "displayName")
+ENTITA_NOME = ("device", "hostName", "hostname", "host_name", "deviceName", "device_name", "computerName", "name", "displayName")
 ENTITA_IP = ("ip", "ipAddress", "ip_address", "address", "localIp")
 
 
@@ -110,18 +112,45 @@ def _entita(inc: dict) -> list[dict]:
 
 
 def _primo_valore(entita: list[dict], chiavi) -> str:
+    """Primo valore fra le chiavi, cercate in ``threatDetails`` e poi sull'entità."""
     for e in entita:
-        for k in chiavi:
-            v = e.get(k)
-            if isinstance(v, str) and v.strip():
-                return v.strip()
+        dettagli = e.get("threatDetails") if isinstance(e.get("threatDetails"), dict) else {}
+        for fonte in (dettagli, e):
+            for k in chiavi:
+                v = fonte.get(k)
+                if isinstance(v, str) and v.strip():
+                    return v.strip()
     return ""
+
+
+def _nome_da_id(entita: list[dict]) -> str:
+    """Nome del PC dall'id dell'entità (id del dispositivo in Endpoint Security, qui senza trattini)."""
+    for e in entita:
+        try:
+            device_id = str(uuid.UUID(str(e.get("id") or "")))
+        except ValueError:
+            continue
+        nome = (WatchGuardDispositivo.objects.filter(device_id__iexact=device_id).order_by("-presente")
+                .values_list("host_display", flat=True).first())
+        if nome:
+            return nome
+    return ""
+
+
+def _dove(entita: list[dict]) -> tuple[str, str, str]:
+    """(nome mostrato, host del PC, IP): prima i PC; se c'è solo il Firebox, «Firebox <nodo>» senza host."""
+    pc = [e for e in entita if e.get("type") != "firebox"]
+    nome = _primo_valore(pc, ENTITA_NOME) or _nome_da_id(pc)
+    if nome or pc:
+        return nome, wg._host(nome) if nome else "", _primo_valore(pc, ENTITA_IP)
+    nodo = _primo_valore(entita, ENTITA_NOME)
+    return (f"Firebox {nodo}" if nodo else ""), "", ""
 
 
 def normalizza(inc: dict) -> dict:
     """Campi salvati di un incidente. ``updatedBy`` diventa solo «sistema» o «operatore» (niente nomi di persona)."""
     entita = _entita(inc)
-    host_display = _primo_valore(entita, ENTITA_NOME)
+    host_display, host, ip = _dove(entita)
     aggiornato_da = str(inc.get("updatedBy") or "").strip()
     azioni = [a for a in (inc.get("actions") or []) if isinstance(a, dict)] if isinstance(inc.get("actions"), list) else []
     eseguite = [{"entita": e.get("id"), **e["actionPerformed"]} for e in entita if isinstance(e.get("actionPerformed"), dict)]
@@ -132,8 +161,8 @@ def normalizza(inc: dict) -> dict:
         "rimediato": inc.get("remediated") if isinstance(inc.get("remediated"), bool) else None,
         "stato": str(inc.get("status") or "").strip().lower()[:20], "aggiornato_il": wg._quando(inc.get("lastUpdateTime")),
         "aggiornato_da": ("" if not aggiornato_da else "sistema" if aggiornato_da.lower() == "system" else "operatore"),
-        "host_display": host_display[:255], "host": wg._host(host_display) if host_display else "",
-        "ip": _primo_valore(entita, ENTITA_IP)[:64],
+        "host_display": host_display[:255], "host": host,
+        "ip": ip[:64],
         "entita": [{k: e.get(k) for k in ("id", "type", "threatDetails", "recommendedActions", "actionPerformed") if e.get(k)}
                    for e in entita][:20],
         "azioni": [{k: a.get(k) for k in ("id", "command", "type", "responder", "creationTime", "lastUpdateTime", "status",
@@ -145,7 +174,8 @@ def normalizza(inc: dict) -> dict:
 def _cambiato(prima: ThreatSyncIncidente | None, campi: dict) -> bool:
     if prima is None:
         return True
-    return (prima.stato, prima.gravita, prima.aggiornato_il) != (campi["stato"], campi["gravita"], campi["aggiornato_il"])
+    return ((prima.stato, prima.gravita, prima.aggiornato_il, prima.host_display)
+            != (campi["stato"], campi["gravita"], campi["aggiornato_il"], campi["host_display"]))
 
 
 def salva(righe: list[dict], now=None) -> dict:
