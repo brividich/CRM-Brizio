@@ -1,17 +1,16 @@
-{# Segnalazioni accorpate da più fonti o più PC (services/wg_minacce.py). ``a`` = decision_trace.accorpato #}
-<h3 class="sec-subhead">Segnalazioni accorpate ({{ a.segnalazioni|length }})</h3>
-<dl class="sec-kv">
-  <dt>PC</dt><dd>{% for pc in a.pc %}<a href="{% url 'security:pc_detail' %}?nome={{ pc|urlencode }}">{{ pc }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</dd>
-  <dt>Fonti</dt><dd>{{ a.fonti|join:", " }}</dd>
-  {% if a.account %}<dt>Account usato</dt><dd>{{ a.account|join:", " }}</dd>{% endif %}
-</dl>
-<div class="sec-table-wrap">
-  <table class="sec-table">
-    <thead><tr><th scope="col">Quando</th><th scope="col">PC</th><th scope="col">Fonte</th><th scope="col">Cosa</th><th scope="col">Esito</th></tr></thead>
-    <tbody>
-      {% for s in a.segnalazioni %}
-      <tr><td>{{ s.quando_testo }}</td><td>{{ s.pc }}</td><td>{{ s.fonte }}</td><td>{{ s.tipo }}{% if s.nome %} · {{ s.nome }}{% endif %}{% if s.percorso %}<br><small class="sec-muted">{{ s.percorso }}</small>{% endif %}</td><td>{{ s.azione|default:"—" }}{% if s.chiuso %} · chiuso su WatchGuard{% endif %}</td></tr>
-      {% endfor %}
-    </tbody>
-  </table>
-</div>
+{# Segnalazioni accorpate da più fonti o più PC: una riga per PC e minaccia (wg_minacce.riepilogo). #}
+<h3 class="sec-subhead">{{ r.titolo }} <small class="sec-muted">Segnalazioni accorpate: {{ r.segnalazioni }}</small></h3>
+<table class="sa-tab">
+  <thead><tr><th scope="col">PC</th><th scope="col">Quando</th><th scope="col">Minaccia</th><th scope="col">Visto da</th><th scope="col">Esito</th></tr></thead>
+  <tbody>
+    {% for x in r.righe %}
+    <tr>
+      <td><a href="{% url 'security:pc_detail' %}?nome={{ x.pc|urlencode }}">{{ x.pc }}</a></td>
+      <td>{{ x.quando }}{% if x.volte > 1 %}<small>{{ x.volte }} segnalazioni</small>{% endif %}</td>
+      <td>{{ x.minaccia }}{% for p in x.percorsi %}<small>{{ p }}</small>{% endfor %}</td>
+      <td>{{ x.fonti|join:", " }}</td>
+      <td>{% if x.esito %}<span class="sa-esito{% if x.fermata %} is-ok{% endif %}">{{ x.esito }}</span>{% else %}<span class="sec-muted">non indicato</span>{% endif %}{% if x.chiuso %}<small>chiuso su WatchGuard</small>{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
