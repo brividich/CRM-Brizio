@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### SOC: i PC con l'inventario WatchGuard fermo non danno più falsi «Impatta» (21/12/2026)
+- WatchGuard può rendere per mesi lo stesso elenco programmi di un PC che si collega ogni giorno: due server con Chrome aggiornato risultavano vulnerabili. Il SOC confronta l'agente vero con quello nell'elenco e, se è indietro e da 14 giorni non arrivano novità, mette le CVE di quel PC «da verificare» (`security/services/wg_inventario.py`, `cve_impact.py`).
+- Il ticket per l'agente WatchGuard si apre anche per questo motivo e si chiude quando l'elenco riparte (`wg_ticket_agente.py`). Avviso nella scheda asset, sopra i software (`asset_software.html`). Giorni in Impostazioni (`wg.inventario_fermo.giorni`).
+- Guide e `docs/moduli/security.md`. Test: `test_wg_inventario.py`. Nessuna migrazione, niente `collectstatic`.
+
 ### SOC: il ricalcolo degli impatti CVE arriva di nuovo in fondo (21/12/2026)
 - Gli esiti «Impatta / Non impatta» restavano fermi (dal 15/12) anche con l'inventario letto più volte al giorno: con oltre 5.700 CVE il ricalcolo superava il limite di 110 secondi, veniva interrotto e ripartiva sempre dalle stesse (`security/services/cve_impact.py`, `cve_feeds.py`).
 - Il calcolo confronta ogni programma una volta sola: da circa 6 minuti a 23 secondi sui dati veri. Lavora a tappe che riprendono da dove erano arrivate, dalle CVE mai calcolate e poi dalle più vecchie; una CVE in errore non ferma le altre; gli esiti uguali non si riscrivono.

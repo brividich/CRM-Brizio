@@ -31,7 +31,7 @@ from security.models import (
     SoftwareCpeMapping,
     SoftwareInstallation,
 )
-from security.services import soc_settings, software_inventory, windows_build
+from security.services import soc_settings, software_inventory, wg_inventario, windows_build
 from security.services.versioning import in_range
 
 logger = logging.getLogger(__name__)
@@ -102,6 +102,17 @@ def _confirmed_mappings():
     return out
 
 
+def _inventario_vecchio(install, stale_before, cosa):
+    """Perché l'inventario di questa riga non prova niente («» se è recente)."""
+    fermo = getattr(install, "fermo_dal", None)
+    if fermo:
+        return (f"L'inventario WatchGuard di questo PC è fermo (ultima novità il {fermo:%d/%m/%Y}), anche se la lettura riesce: "
+                f"{cosa} può essere cambiata. Va sistemato l'agente WatchGuard.")
+    if install.last_inventory_date < stale_before:
+        return f"Inventario vecchio (oltre {freshness_days()} giorni): {cosa} può essere cambiata."
+    return ""
+
+
 def _evaluate_install(record, criterion, install, stale_before, auto_pairs=frozenset()):
     name = f"{install.product_raw} {install.version_raw}".strip()
     where = install.host_display or install.host
@@ -117,8 +128,9 @@ def _evaluate_install(record, criterion, install, stale_before, auto_pairs=froze
         start_including=criterion.get("start_including"), start_excluding=criterion.get("start_excluding"),
         end_including=criterion.get("end_including"), end_excluding=criterion.get("end_excluding"),
     )
-    if install.last_inventory_date < stale_before:
-        return SecurityCveImpact.TO_VERIFY, f"{base}. Inventario vecchio (oltre {freshness_days()} giorni): la versione può essere cambiata."
+    vecchio = _inventario_vecchio(install, stale_before, "la versione")
+    if vecchio:
+        return SecurityCveImpact.TO_VERIFY, f"{base}. {vecchio}"
     if verdict is None:
         return SecurityCveImpact.TO_VERIFY, f"{base}. Versione «{install.version_raw}» non confrontabile in modo affidabile."
     if verdict and (criterion.get("requires_platform") or record.ambiguous_configuration):
@@ -175,6 +187,10 @@ class Contesto:
         self.not_applicable = set(SoftwareCpeMapping.objects.filter(not_applicable=True).values_list("vendor", "product"))
         # Senza versione non c'è niente da confrontare con i range: il programma resta nell'inventario, non qui.
         self.installs = list(SoftwareInstallation.objects.filter(still_detected=True).exclude(version_raw=""))
+        # PC con l'elenco WatchGuard fermo: la data della lettura è di oggi, i programmi no.
+        fermi = wg_inventario.fermi()
+        for install in self.installs:
+            install.fermo_dal = fermi.get(install.host) if wg_inventario.solo_watchguard(install) else None
         # Esiti «da verificare» decisi da una persona accettando una proposta dell'AI (services.cpe_ai).
         self.verifiche = _verifiche_accettate()
         self.per_prodotto = defaultdict(list)
@@ -320,9 +336,9 @@ def _valuta_windows(record, criteri, ctx, stale_before, per_host, today=None):
                 f"release {release}")
         if motivo:
             outcome, text = SecurityCveImpact.TO_VERIFY, f"{base}: {motivo}; {_source_text(install)}."
-        elif install.last_inventory_date < stale_before:
+        elif _inventario_vecchio(install, stale_before, "la release"):
             outcome, text = (SecurityCveImpact.TO_VERIFY,
-                             f"{base}; {_source_text(install)}. Inventario vecchio (oltre {freshness_days()} giorni): la release può essere cambiata.")
+                             f"{base}; {_source_text(install)}. {_inventario_vecchio(install, stale_before, 'la release')}")
         else:
             colpite = sorted({windows_build.nome_release(famiglia, c.build) for c in criteri if c.famiglia == famiglia})
             outcome, text = (SecurityCveImpact.NOT_IMPACTED,
@@ -627,6 +643,7 @@ def summary(record, today=None):
     counts = Counter(record.impacts.values_list("outcome", flat=True))
     stale_before = fresh_since(today)
     fresh_hosts = set(SoftwareInstallation.objects.filter(last_inventory_date__gte=stale_before).values_list("host", flat=True).distinct())
+    fresh_hosts -= set(wg_inventario.fermi())  # elenco fermo: «prodotto assente» non si può dire
     with_rows = set(record.impacts.values_list("host", flat=True))
     _per_host, unmapped = evaluate(record, today) if record.configurations else ({}, [])
     absent = len(fresh_hosts - with_rows)
