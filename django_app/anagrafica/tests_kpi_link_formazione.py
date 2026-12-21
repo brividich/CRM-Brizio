@@ -194,11 +194,11 @@ class ScadenzarioGeneraleTests(_Base):
 
 
 class QualificheConformitaTests(_Base):
-    def test_da_verificare_porta_allo_scadenzario_filtrato(self):
+    def test_da_verificare_porta_alla_pagina_con_gli_stessi_numeri(self):
         resp = self._get("qualifiche_dashboard")
-        self.assertContains(resp, "verifica=da_fare")
-        lista = self._get("qualifiche_scadenzario", "?stato=tutte&verifica=da_fare")
-        self.assertEqual(lista.context["totale"], resp.context["n_da_verificare"])
+        self.assertContains(resp, reverse("anagrafica:qualifiche_verifica"))
+        lista = self._get("qualifiche_verifica")
+        self.assertEqual(len(lista.context["righe"]), resp.context["n_da_verificare"])
 
     def test_conformita_tessere_ignorano_il_filtro_esito(self):
         senza = self._get("conformita_report", "?reparto=Officina")

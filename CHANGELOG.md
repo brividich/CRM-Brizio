@@ -15,7 +15,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 - Persone spuntate: «Iscrivi a un'edizione» e «Assegna il corso» (`views_copertura.py`).
 - «Scarica report»: riepilogo direzione, schede dei reparti con firma, PDF del corso, Excel con quattro fogli (`services/copertura_report.py`).
 - «Andamento per mese»: conteggi per reparto salvati ogni notte dal ricalcolo delle scadenze (`CoperturaMese`, `tasks.py`).
-- Guide, `schema_db.py`, `audit_policy.py`, `docs/moduli/anagrafica.md`. Test: `tests_copertura_report.py`. Migrazione anagrafica 0332; serve `collectstatic`.
+- Guide, `schema_db.py`, `audit_policy.py`, `docs/moduli/anagrafica.md`. Test: `tests_copertura_report.py`. Migrazione anagrafica 0333; serve `collectstatic`.
+
+### Anagrafica: corsi per chi non entra nel portale e verifica di più qualifiche insieme (21/12/2026)
+- Formazione › Corsi › «Corsi per chi non entra», pagina nuova per chi gestisce la formazione (`views_elearning_senza_accesso.py`, `services/elearning_senza_accesso.py`, `elearning_senza_accesso.html`, `elearning_senza_accesso_foglio.html`): persone mai entrate, corsi online da fare, attivazione dei link dal telefono, fogli con QR per reparto e assegnazioni ferme perché il corso online è spento.
+- Qualifiche › «Qualifiche da verificare», pagina nuova HR (`views/qualifiche_verifica.py`, `services/qualifiche_verifica.py`, `qualifiche_verifica.html`): prova accanto a ogni qualifica e verifica di più righe insieme. La tessera «Da verificare (HR)» del cruscotto conta tutte le qualifiche non verificate, non solo quelle con un file caricato.
+- Permessi, menu (mig anagrafica `0332`), export, guide e `docs/moduli/anagrafica.md`. Test: `tests_corsi_senza_accesso.py`. Serve `migrate`, niente `collectstatic`.
 
 ## 1.38.0 - 2026-12-21
 

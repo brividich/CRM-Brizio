@@ -5,7 +5,7 @@ from django.db import migrations, models
 
 SORELLA = "anagrafica:formazione_copertura"
 ROTTE = ("anagrafica:formazione_copertura_report", "anagrafica:formazione_copertura_azione")
-NOTA = "[COPERTURA_0332] copiato da anagrafica:formazione_copertura"
+NOTA = "[COPERTURA_0333] copiato da anagrafica:formazione_copertura"
 
 
 def avanti(apps, schema_editor):
@@ -28,7 +28,7 @@ def indietro(apps, schema_editor):
 
 class Migration(migrations.Migration):
 
-    dependencies = [("anagrafica", "0331_uscite_previste")]
+    dependencies = [("anagrafica", "0332_corsi_senza_accesso_verifica_qualifiche")]
 
     operations = [
         migrations.CreateModel(

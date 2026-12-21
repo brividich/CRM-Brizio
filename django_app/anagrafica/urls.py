@@ -38,6 +38,7 @@ from . import views_mia_scheda
 from . import views_retention
 from . import views_titoli_studio
 from . import views_elearning
+from . import views_elearning_senza_accesso as views_senza_accesso
 from . import views_registro_corso
 from . import views_sessione_online
 from . import views_aula
@@ -330,6 +331,7 @@ urlpatterns = [
     # Qualifiche & Certificazioni — cruscotto trasversale + scadenzario dedicato
     path("qualifiche/cruscotto/", views.qualifiche_dashboard, name="qualifiche_dashboard"),
     path("qualifiche/scadenzario/", views.qualifiche_scadenzario, name="qualifiche_scadenzario"),
+    path("qualifiche/da-verificare/", views.qualifiche_verifica, name="qualifiche_verifica"),
 
     # Qualifiche catalogo + scadenze
     path("qualifiche/", views.qualifiche_list, name="qualifiche_list"),
@@ -812,6 +814,11 @@ urlpatterns = [
     path("formazione/elearning/impostazioni/corsi/", views_elearning.elearning_impostazioni_corsi, name="elearning_impostazioni_corsi"),
     path("formazione/elearning/<int:corso_id>/regole/", views_elearning.elearning_regola_corso, name="elearning_regola_corso"),
     path("formazione/elearning/cruscotto/", views_elearning.elearning_cruscotto, name="elearning_cruscotto"),
+    path("formazione/elearning/senza-accesso/", views_senza_accesso.elearning_senza_accesso, name="elearning_senza_accesso"),
+    path("formazione/elearning/senza-accesso/link", views_senza_accesso.elearning_senza_accesso_link,
+         name="elearning_senza_accesso_link"),
+    path("formazione/elearning/senza-accesso/foglio/", views_senza_accesso.elearning_senza_accesso_foglio,
+         name="elearning_senza_accesso_foglio"),
     path("formazione/elearning/registro/", views_elearning.elearning_registro, name="elearning_registro"),
     path("formazione/del-giorno/", views_formazione_giorno.formazione_giorno, name="formazione_giorno"),
     path("formazione/elearning/<int:corso_id>/link-aperto", views_elearning.elearning_link_aperto, name="elearning_link_aperto"),
