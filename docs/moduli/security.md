@@ -55,6 +55,10 @@ Analisi completa in `docs/soc/watchguard_integrazione_analisi.md` (ramo dell'ana
 - `manage.py soc_api_sync --solo threatsync|firebox_reports [--prova]` (senza `--prova` legge anche a interruttore spento).
 - Campi non verificabili senza credenziali: nome del PC nelle entità ThreatSync (`ENTITA_NOME`), schema delle azioni con `includeActions`, formato delle date e forma di `data` nei report del Firebox, disponibilità dei report per un Firebox gestito localmente che manda i log al cloud.
 
+## Scheda alert senza riquadri (21/12/2026)
+
+`security/static/security/scheda-alert.css` (classe `.sa` sulla testata di `alert_detail.html`): dati e collegamenti su righe sottili, voci vuote nascoste, azioni compatte («Posticipa…» e «Silenzia…» aprono i campi sul posto, «Apri incidente» fra le azioni). Alert WatchGuard accorpati: `wg_minacce.riepilogo`, una riga per PC e minaccia. Serve `collectstatic`.
+
 ## Scheda alert leggibile: «Cosa è successo» e «Il dispositivo» (15/12/2026)
 
 - `/soc/alerts/<id>/` in ordine: testata e «Collegato a», **Cosa è successo** (controllo in parole da `etichetta` o dalla regola senza «Portale:» e «=> alert», dati dell'evento in chiaro), **Il dispositivo**, Cosa sappiamo / Come rispondere, AI (Spiega, Come risolverlo), ticket e timeline. Occorrenze solo se più di una; evidenze e report d'origine solo se ci sono.
