@@ -65,14 +65,11 @@ def threatsync_detail(request, pk):
     """Dettaglio di un incidente: entità, azioni di WatchGuard, sintesi AI (se letta) e alert del SOC."""
     if not can_view_security_center(request.user):
         return _denied(request)
-    from security.models import SecurityAlert, ThreatSyncIncidente
-    from security.services import threatsync_api
-    from security.services.dedup import make_hash
+    from security.models import ThreatSyncIncidente
+    from security.services import threatsync_api, wg_minacce
 
     inc = get_object_or_404(ThreatSyncIncidente.objects.select_related("hub_asset"), pk=pk)
-    src = threatsync_api.source()
-    alert = (SecurityAlert.objects.filter(dedup_hash=make_hash(src.pk, threatsync_api.EVENTO, inc.incident_id))
-             .order_by("-created_at").first())
+    alert = wg_minacce.alert_di_incidente(inc.incident_id)
     return render(request, "security/threatsync_detail.html", {
         "inc": inc, "alert": alert, "console_url": threatsync_api.CONSOLE_URL,
         "ai_attiva": bool(soc_settings.value("threatsync.ai_sintesi")),

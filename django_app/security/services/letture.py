@@ -487,6 +487,8 @@ ETICHETTE = {
     "critici": "a rischio critico", "licenze": "Licenze", "avvisi": "avvisi di scadenza", "rinnovate": "rinnovate",
     "date_completate": "date dei task completate", "tipi": "Tipi di rilevamento", "nuovi": "nuovi",
     "incidenti": "Incidenti", "cambiati": "cambiati", "riletti": "Incidenti aperti riletti", "sintesi_ai": "Sintesi AI",
+    "riordino": "Alert riordinati", "rumore": "già bloccati, chiusi", "accorpati": "accorpati",
+    "ticket_agente": "Ticket agente", "da_sistemare": "PC da sistemare",
     "giorni": "giorni letti", "client_risaliti": "client risaliti", "cambiati_stato": "cambi di stato",
     # Defender / Entra
     "incidenti_letti": "incidenti letti", "eventi_incidenti": "eventi da incidenti", "salvate": "vulnerabilità",
