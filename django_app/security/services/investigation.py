@@ -54,6 +54,10 @@ _KIND_BY_TYPE = {
     "defender_unreadable_vulnerability": "vulnerability",
 }
 _KIND_BY_EVENT = {
+    "incrocio_segnali": "incrocio",
+    "cve_programma": "vulnerability",
+    "cve_impact_confirmed": "vulnerability",
+    "cve_sla_scaduta": "vulnerability",
     "vulnerability_finding": "vulnerability",
     "backup_job": "backup",
     "source_silent": "source_silent",
@@ -147,9 +151,17 @@ PLAYBOOKS = {
         "Se si ripete, aprire una segnalazione al provider con orari e valori",
     ]),
     "vulnerability": ("Vulnerabilità critica", [
-        "Individuare i dispositivi esposti in Microsoft Defender (Vulnerabilità)",
-        "Applicare l'aggiornamento del produttore o, se non c'è, la mitigazione indicata",
-        "Dopo 24-48 ore verificare che i dispositivi esposti siano scesi a zero",
+        "Installare l'aggiornamento indicato sui PC dell'elenco (WatchGuard Patch Management o Windows Update) e riavviarli",
+        "Se il programma non serve più, disinstallarlo; se l'aggiornamento non c'è, applicare la mitigazione del produttore",
+        "Non chiudere a mano: quando l'inventario legge le versioni nuove l'alert si chiude da solo, di solito in 24-48 ore",
+        "Se un PC non si può aggiornare, registrare l'accettazione del rischio dalla scheda della CVE",
+    ]),
+    "incrocio": ("Più segnali sullo stesso soggetto", [
+        "Leggere i segnali in ordine di tempo: raccontano una cosa sola o sono coincidenze?",
+        "Se è un PC, staccarlo dalla rete finché non è chiaro e fare una scansione completa da WatchGuard",
+        "Se c'è di mezzo un account, sentire la persona, cambiare la password e chiudere le sessioni aperte",
+        "Sistemare la debolezza indicata (protezione o programmi da aggiornare) prima di rimettere il PC in uso",
+        "Se è successo davvero, aprire l'incidente: i termini NIS2 e GDPR partono da adesso",
     ]),
     "source_silent": ("Report non più ricevuti", [
         "Verificare che la casella riceva ancora i report (regole di posta, mittente cambiato)",

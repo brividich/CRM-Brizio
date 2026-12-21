@@ -38,7 +38,7 @@ def _da_battito() -> list[dict]:
     from security.services import battito
 
     stato = battito.stato()
-    url_battito = reverse("security:battito")
+    url_battito = reverse("security:salute_dati") + "?scheda=battito"
     url_letture = reverse("security:letture")
     righe = [_riga("Processo", "Coda dei lavori (qcluster)", _DA_BATTITO.get(stato["coda"]["tono"], ATTENZIONE), stato["coda"]["frase"],
                    ultimo=stato["coda"].get("ultimo"), url=url_battito)]

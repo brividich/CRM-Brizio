@@ -275,6 +275,7 @@ ACTION_LABELS = {
     "alert_merged": "Unito un alert doppio",
     "cve_pc_escluso": "PC escluso dalla verifica della CVE",
     "cve_pc_incluso": "PC di nuovo nella verifica della CVE",
+    "cve_programma_pc": "PC non più esposti",
     "cve_recidiva": "Riaperto: la versione vulnerabile è ricomparsa (recidiva)",
     "ticket_linked_existing_cve": "Alert collegato al ticket già aperto per la CVE",
     "manual_escalation": "Alert creato a mano da un evento giudicato a posto",
@@ -300,6 +301,8 @@ METRIC_LABELS = {
     "backup_repository_space": "Spazio dei repository di backup",
     "vulnerability_finding": "Vulnerabilità segnalate da Defender",
     "cve_impact_confirmed": "PC con un programma vulnerabile",
+    "cve_programma": "Programma da aggiornare",
+    "incrocio_segnali": "Più segnali sullo stesso soggetto",
     "entra_accesso": "Accesso insolito a Microsoft 365",
     "rete_mac_doppio": "Stesso indirizzo di rete su due dispositivi",
     "rete_sparito_in_orario": "Dispositivo sparito dalla rete in orario di lavoro",
@@ -509,3 +512,11 @@ def nome_sorgente(alert):
 def motivo_da_esito(esito):
     """Motivo proposto per un esito dell'AI (risolto → si è sistemato da solo, ecc.)."""
     return {"resolved": "rientrato", "not_relevant": "atteso", "accepted_risk": "rischio", "false_positive": "falso"}.get(esito, "")
+
+
+@register.filter
+def puo_silenziare(user):
+    """Chi può creare regole di silenzio dalla chiusura di un alert (stesso cancello delle Soppressioni)."""
+    from security.services.configuration import can_manage_security_config
+
+    return can_manage_security_config(user)

@@ -279,7 +279,7 @@ class ImpactAlertTests(_Base):
         from security.services import soc_settings
 
         real = soc_settings.value
-        values = {"cve.impatto.alert": True, "cve.impatto.ticket": True, **overrides}
+        values = {"cve.impatto.alert": True, "cve.impatto.ticket": True, "cve.programmi.attivo": False, **overrides}
         return patch.object(soc_settings, "value", side_effect=lambda key: values[key] if key in values else real(key))
 
     def _alerts(self):
@@ -382,6 +382,108 @@ class RecomputeAllConcurrencyTests(_Base):
             cve_impact.recompute_all()
         letture = lambda ctx: sum(1 for q in ctx.captured_queries if "security_softwareinstallation" in q["sql"] and q["sql"].lstrip().upper().startswith("SELECT"))  # noqa: E731
         self.assertEqual(letture(una), letture(cinque))
+
+
+class RicalcoloATappeTests(_Base):
+    """Il giro completo sta in più task: ogni tappa riprende da dove si era fermata quella prima."""
+
+    def setUp(self):
+        super().setUp()
+        from django.core.cache import cache
+
+        self.cache = cache
+        chiavi = [cve_impact.LOCK_KEY, cve_impact.QUEUED_KEY, cve_impact.RERUN_KEY, cve_impact.GIRO_KEY]
+        cache.delete_many(chiavi)
+        self.addCleanup(cache.delete_many, chiavi)
+        self._import()
+        self._map_7zip()
+        self.records = [self._cve(cve_id=f"CVE-2099-100{n}") for n in range(3)]
+
+    def _calcolate(self):
+        return SecurityCveRecord.objects.filter(impact_computed_at__isnull=False).count()
+
+    def _orologio_lento(self):
+        """Ogni lettura dell'orologio consuma un'intera tappa: una sola CVE per volta."""
+        tempo = iter(range(0, 10_000_000, cve_impact.TAPPA_SECONDI + 1))
+        return lambda: next(tempo)
+
+    def test_tempo_finito_accoda_e_riprende_dalle_altre(self):
+        with patch("django_q.tasks.async_task") as coda:
+            for fatte in (1, 2, 3):
+                cve_impact.recompute_all(clock=self._orologio_lento())
+                self.assertEqual(self._calcolate(), fatte)
+                self.assertEqual(coda.call_count, fatte)
+            cve_impact.recompute_all()  # resta solo la chiusura del giro
+            self.assertEqual(coda.call_count, 3)
+        self.assertIsNone(self.cache.get(cve_impact.GIRO_KEY))
+
+    def test_giro_nuovo_parte_dalle_piu_vecchie(self):
+        adesso = timezone.now()
+        for ore, record in zip((1, 48, 5), self.records):
+            SecurityCveRecord.objects.filter(pk=record.pk).update(impact_computed_at=adesso - timedelta(hours=ore))
+        with patch("django_q.tasks.async_task"):
+            cve_impact.recompute_all(clock=self._orologio_lento())
+        fatte = list(SecurityCveRecord.objects.filter(impact_computed_at__gte=adesso).values_list("pk", flat=True))
+        self.assertEqual(fatte, [self.records[1].pk])
+
+    def test_richiesta_a_meta_giro_ne_fa_partire_un_altro(self):
+        from security.services import cve_feeds
+
+        with patch("django_q.tasks.async_task") as coda:
+            cve_impact.recompute_all(clock=self._orologio_lento())
+            cve_feeds.queue_recompute()  # inventario nuovo a giro iniziato: la tappa in coda c'è già
+            self.assertEqual(coda.call_count, 1)
+            cve_impact.recompute_all()  # finisce il giro e ne accoda un altro
+            self.assertEqual(coda.call_count, 2)
+            cve_impact.recompute_all()
+            self.assertEqual(coda.call_count, 2)  # e poi si ferma
+
+    def test_cve_in_errore_non_ferma_le_altre(self):
+        vero = cve_impact.recompute
+
+        def recompute(record, *args, **kwargs):
+            if record.pk == self.records[0].pk:
+                raise ValueError("criterio non leggibile")
+            return vero(record, *args, **kwargs)
+
+        with patch("django_q.tasks.async_task") as coda, patch.object(cve_impact, "recompute", recompute), \
+                self.assertLogs("security.services.cve_impact", "ERROR"):
+            cve_impact.recompute_all()
+        self.assertEqual(self._calcolate(), 2)
+        coda.assert_not_called()
+
+    def test_esiti_uguali_non_si_riscrivono(self):
+        cve_impact.recompute_all()
+        prima = set(SecurityCveImpact.objects.values_list("pk", flat=True))
+        cve_impact.recompute_all()
+        self.assertTrue(prima)
+        self.assertEqual(prima, set(SecurityCveImpact.objects.values_list("pk", flat=True)))
+
+    def test_mai_calcolata_non_e_proponibile_per_la_chiusura(self):
+        senza_pc = self._cve(cve_id="CVE-2099-1009", criteria=[])
+        SecurityCveRecord.objects.filter(pk=senza_pc.pk).update(configurations=[{"part": "a", "vendor": "x", "product": "zzz", "version": "*"}])
+        senza_pc.refresh_from_db()
+        self.assertFalse(cve_impact.summary(senza_pc)["closure"][0])
+        cve_impact.recompute_all()
+        senza_pc.refresh_from_db()
+        self.assertTrue(cve_impact.summary(senza_pc)["closure"][0])
+        SecurityCveRecord.objects.filter(pk=senza_pc.pk).update(impact_computed_at=timezone.now() - timedelta(days=6))
+        senza_pc.refresh_from_db()
+        info = cve_impact.summary(senza_pc)
+        self.assertTrue(info["computed_old"])
+        self.assertFalse(info["closure"][0])
+
+    def test_avviso_esiti_fermi_una_volta_e_ripresa(self):
+        from security.services import letture_salute
+
+        cve_impact.recompute_all()
+        SecurityCveRecord.objects.update(impact_computed_at=timezone.now() - timedelta(days=6))
+        with patch("security.services.letture._telegram") as tg:
+            self.assertEqual(letture_salute.avvisa_esiti_fermi(), "fermi")
+            self.assertEqual(letture_salute.avvisa_esiti_fermi(), "")
+            cve_impact.recompute_all()
+            self.assertEqual(letture_salute.avvisa_esiti_fermi(), "ripresi")
+        self.assertEqual(tg.call_count, 2)
 
 
 class FeedTests(_Base):

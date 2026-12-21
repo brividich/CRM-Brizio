@@ -8,7 +8,7 @@
 {% block extra_head %}{{ block.super }}{% load static %}<link rel="stylesheet" href="{% static 'security/soc-rete-tech.css' %}?v=20261215a"><link rel="stylesheet" href="{% static 'security/scheda-alert.css' %}?v=20261221b">{% endblock %}
 
 {% block soc_content %}
-<p><a class="sec-button" href="{% url 'security:alerts_list' %}">&lt; Torna alla coda alert</a></p>
+<p><a class="sec-button" href="{% url 'security:segnalazioni' %}">&lt; Torna alle segnalazioni</a></p>
 
 <section class="sec-detail-hero sa">
   <div class="sec-panel">
@@ -39,8 +39,8 @@
     {% if alert.status_reason %}<p style="margin-top:12px"><strong>Motivo stato:</strong> {{ alert.status_reason }}</p>{% endif %}
 
     <div class="sa-sez">
-    {% if not accorpato %}<h3 class="sec-subhead">Cosa è successo</h3>{% endif %}
-    {% if not accorpato and etichetta_evento or not accorpato and regola_testo %}<p><strong>Controllo:</strong> {% firstof etichetta_evento regola_testo %}{% if regola_testo and etichetta_evento and regola_testo != etichetta_evento %} <small class="sec-muted">(regola «{{ regola_testo }}»)</small>{% endif %}</p>{% endif %}
+    {% if not accorpato and not programma and not incrocio %}<h3 class="sec-subhead">Cosa è successo</h3>{% endif %}
+    {% if programma or incrocio %}{% elif not accorpato and etichetta_evento or not accorpato and regola_testo %}<p><strong>Controllo:</strong> {% firstof etichetta_evento regola_testo %}{% if regola_testo and etichetta_evento and regola_testo != etichetta_evento %} <small class="sec-muted">(regola «{{ regola_testo }}»)</small>{% endif %}</p>{% endif %}
     {% if vulnerability.cve %}
       <p>Vulnerabilità <strong class="critical">{{ vulnerability.cve }}</strong> su {{ vulnerability.exposed_devices|default_if_none:"-" }} dispositivi esposti{% if vulnerability.prima %} secondo l'ultima mail di Defender ({{ vulnerability.ultima_mail|date:"d/m H:i" }}; prima: {{ vulnerability.prima|join:" → " }}){% endif %}. Prodotto: {{ vulnerability.affected_product|default:"-" }}. CVSS {{ vulnerability.cvss|default:"-" }}.</p>
       {% with d=vulnerability.defender %}{% if d %}
@@ -48,7 +48,11 @@
         {% else %}<p class="sec-muted">I PC non si vedono: {{ d.motivo }}</p>{% endif %}
       {% endif %}{% endwith %}
     {% endif %}
-    {% if accorpato %}
+    {% if programma %}
+      {% include "security/partials/alert_programma.html" with r=programma %}
+    {% elif incrocio %}
+      {% include "security/partials/alert_incrocio.html" with r=incrocio %}
+    {% elif accorpato %}
       {% include "security/partials/alert_accorpato.html" with r=accorpato %}
     {% elif perche_righe %}
       <dl class="sec-kv">{% for label, value in perche_righe %}<dt>{{ label }}</dt><dd>{{ value }}</dd>{% endfor %}</dl>
@@ -76,7 +80,7 @@
       <p class="sec-muted">L'alert non cita indirizzi, utenti, computer o job da incrociare con lo storico.</p>
     {% endfor %}
     <div class="inv-fact{% if history.hint %} tone-warn{% endif %}">
-      <div class="inv-fact-head"><strong>Precedenti</strong>{% if history.total %}<a href="{% url 'security:history' %}">Analisi dello storico</a>{% endif %}</div>
+      <div class="inv-fact-head"><strong>Precedenti</strong>{% if history.total %}<a href="{% url 'security:analisi_periodo' %}">Analisi dello storico</a>{% endif %}</div>
       <ul>
         <li>{{ history.text }}</li>
         {% for reason in history.reasons %}<li>{{ reason.at|date:"d/m/Y" }} · {{ reason.status }}: «{{ reason.text }}» <a href="{% url 'security:alert_detail' reason.pk %}">apri</a></li>{% endfor %}
@@ -132,7 +136,7 @@
 
 <section class="sec-grid sec-two-col" style="margin-top: 12px;">
   <div class="sec-panel">
-    <div class="sec-section-head"><h2>Ticket</h2><a href="{% url 'security:tickets_list' %}">Tutti i ticket</a></div>
+    <div class="sec-section-head"><h2>Ticket</h2><a href="{% url 'security:segnalazioni' %}?tipo=ticket">Ticket aperti</a></div>
     {% if ticket %}
       <p><a href="{% url 'security:case_detail' ticket.pk %}"><strong>#{{ ticket.pk }} · {{ ticket.title }}</strong></a></p>
       <p>Stato: <span class="sec-badge {{ ticket.status }}">{{ ticket.status|ui_label }}</span> · Responsabile: {% if ticket.assignee %}{{ ticket.assignee.username }}{% else %}nessuno{% endif %} · Occorrenze {{ ticket.occurrence_count }}</p>

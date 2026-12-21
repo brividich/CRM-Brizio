@@ -70,7 +70,42 @@ class SegnalazioniTests(TestCase):
         self.assertNotEqual(self.client.get(reverse("security:segnalazioni")).status_code, 200)
 
     def test_menu_ha_la_scheda_da_gestire(self):
-        page = self.client.get(reverse("security:alerts_list")).content.decode()
+        page = self.client.get(reverse("security:segnalazioni")).content.decode()
         sub = page.split('<nav class="soc-subnav"', 1)[1].split("</nav>", 1)[0]
         self.assertIn('aria-current="page">Da gestire</a>', sub)
         self.assertIn(reverse("security:segnalazioni"), sub)
+
+    def test_alert_dentro_il_ticket_una_riga_sola(self):
+        medio = SecurityAlert.objects.create(source=self.source, title="Alert medio", severity=Severity.MEDIUM, status=Status.OPEN, dedup_hash="a4")
+        self.ticket.linked_alerts.add(medio, self.alert_critico)
+        titoli = [r["title"] for r in svc.elenco()]
+        self.assertNotIn("Alert medio", titoli)
+        self.assertIn("Alert critico", titoli)  # più grave del ticket: resta in vista
+        self.assertEqual(sum(svc.conteggi(annida=True).values()), len(titoli))
+        self.assertEqual(svc.conteggi_rapidi()["aperte"], len(titoli))
+        self.assertEqual(svc.conta_urgenti(), len(svc.elenco(urgenti=True)))
+        self.assertIn("Alert medio", [r["title"] for r in svc.elenco(tipo="alert")])
+        page = self.client.get(reverse("security:segnalazioni"))
+        self.assertContains(page, "2 alert dentro")
+        self.assertContains(self.client.get(reverse("security:segnalazioni") + "?tipo=alert"), f"#{self.ticket.pk}</a>")
+
+    def test_rimandati_e_silenziati_non_sono_urgenti(self):
+        SecurityAlert.objects.filter(pk=self.alert_critico.pk).update(status=Status.MUTED)
+        self.assertNotIn(self.alert_critico.pk, [r["pk"] for r in svc.elenco(urgenti=True) if r["kind"] == "alert"])
+        self.assertEqual(svc.conta_urgenti(), len(svc.elenco(urgenti=True)))
+        self.assertEqual([r["title"] for r in svc.elenco(stato="muted")], ["Alert critico"])
+
+    def test_le_vecchie_liste_portano_i_filtri(self):
+        base = reverse("security:segnalazioni")
+        for nome, query, atteso in (
+            ("alerts_list", "?severity=critical&status=active&source=&date=&ambito=", "?tipo=alert&gravita=critical"),
+            ("alerts_list", "?status=inactive&tipo=cve", "?tipo=alert&stato=chiuse&tema=cve"),
+            ("alerts_list", "?status=all&date=2026-12-01", "?tipo=alert&stato=tutte&dal=2026-12-01&al=2026-12-01"),
+            ("tickets_list", "?assignee=none&q=chrome", "?tipo=ticket&q=chrome&senza=1"),
+            ("rete_avvisi", "?fonte=critici", "?tipo=alert&ambito=asset_rete&fonte=critici")):
+            self.assertRedirects(self.client.get(reverse(f"security:{nome}") + query), base + atteso, fetch_redirect_response=False)
+
+    def test_filtro_di_un_tipo_solo(self):
+        self.assertEqual({r["kind"] for r in svc.elenco(extra={"sorgente": self.source.pk})}, {"alert"})
+        self.assertEqual({r["kind"] for r in svc.elenco(extra={"origine": "auto"})}, {"ticket"})
+        self.assertEqual({r["severity"] for r in svc.elenco(severity=["critical", "high"], tipo="alert")}, {"critical"})

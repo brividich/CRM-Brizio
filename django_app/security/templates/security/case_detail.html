@@ -9,7 +9,7 @@
 {% block extra_head %}{{ block.super }}{% load static %}<link rel="stylesheet" href="{% static 'security/scheda-alert.css' %}?v=20261221b">{% endblock %}
 
 {% block soc_content %}
-<p><a class="sec-button" href="{% url 'security:tickets_list' %}">&lt; Torna ai ticket</a></p>
+<p><a class="sec-button" href="{% url 'security:segnalazioni' %}?tipo=ticket">&lt; Torna ai ticket</a></p>
 
 <section class="sec-detail-hero sa" style="align-items: start;">
   <div class="sa-colonna">

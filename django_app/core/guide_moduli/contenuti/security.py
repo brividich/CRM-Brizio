@@ -26,7 +26,7 @@ GUIDA = {
             "blocchi": [
                 ("passi", [
                     "Apri il Security Center: la «Panoramica IT» dice in una riga se va tutto bene.",
-                    "Guarda «Cosa fare oggi»: un problema per riga, dal più urgente, con perché, cosa fare, su quali PC e quanti alert chiude.",
+                    "Guarda «Cosa fare oggi», in cima alla Panoramica: un problema per riga, dal più urgente, con perché, cosa fare, su quali PC e quanti alert chiude.",
                     "Apri un allarme: «Spiega con l'AI» lo spiega in parole semplici, «Cosa sappiamo» mostra lo storico.",
                     "«Proponi la soluzione» dà causa probabile, passi e verifica, e prepara il modulo di chiusura con esito e motivo: chiudi tu, dopo aver controllato.",
                     "Letture automatiche: sotto un errore noto c'è «Cosa fare» (password LDAP cambiata, DHCP/DNS spostato, Veeam fermo, chiave NVD); "
@@ -36,6 +36,16 @@ GUIDA = {
                     "(cosa fare, quali PC, quanti alert chiude) e dice quanti aggiornamenti chiudono l'80% degli alert CVE; dalla riga «Riverifica gli alert» e «Apri un caso».",
                     "Per correggere una CVE: Dispositivi › Esposizione › «Da correggere» (una riga per PC con patch e CVE) › scheda della CVE › «Apri il lavoro di correzione» crea un caso con un'attività per PC, che si spunta e si chiude da solo quando l'inventario vede la correzione.",
                     "In Segnalazioni › «Da gestire» (chip rapidi Aperte, Urgenti, In scadenza, Alert, Ticket, Incidenti, Senza responsabile) seleziona più righe con le caselle (un tipo alla volta: alert, ticket o incidenti) e usa la barra in basso: «Azioni ▾» apre il pannello a tendina con prendi in carico, chiudi, falso positivo, accetta il rischio e chiudi (motivo di almeno 10 caratteri), rimanda fino a un giorno, apri un ticket (per i ticket assegna o cambia stato) e «Applica anche a» gli alert uguali (stesso titolo su altri PC o utenti) o simili (stesso tipo di evento), con il numero di alert che aggiunge. Dall'anteprima di un alert il riquadro «Alert simili» dice quanti altri alert aperti hanno la stessa CVE, lo stesso software o lo stesso PC, e come sono già stati chiusi gli altri (esito, chi, quando, motivo): con «Chiudi insieme» li chiudi tutti con un motivo solo.",
+                    "Un problema, una riga: l'alert che sta in un ticket aperto è dentro la riga del ticket («N alert dentro»), salvo che sia più "
+                    "grave; con «Alert» in alto si vedono tutti. «Altri filtri»: fonte, programmi da aggiornare, solo rete e asset critici, date, "
+                    "ticket assegnati a me. Coda alert, Ticket e Avvisi di rete aprono questa pagina.",
+                    "Le CVE aprono un alert e un ticket per programma da aggiornare, non uno per CVE: si aggiornano a ogni ricalcolo e si chiudono "
+                    "da soli quando nessun PC è più impattato.",
+                    "Chiudendo un alert che non è un problema scegli «Non avvisarmi più per questi»: per cosa vale, per quanto, e quanti alert avrebbe "
+                    "evitato in 30 giorni. Mai per malware e CVE sfruttate. In Impostazioni › Soppressioni e silenzi il portale propone le regole "
+                    "ricavate dalle vostre chiusure.",
+                    "Alert «segnali diversi sullo stesso PC, persona o indirizzo»: il portale incrocia WatchGuard, Firebox, Entra, Registro accessi, "
+                    "VPN e Defender e mette i fatti in ordine di tempo in un alert solo.",
                     "Apri Segnalazioni › «Proposte AI»: gli alert aperti sono raggruppati per tipo e per PC, job o utente, e con «Chiudi i N alert» decidi una volta per tutto il gruppo, con il motivo. Ogni 15 minuti l'AI confronta gli alert aperti con i report arrivati dopo e con le vostre decisioni, "
                     "e propone come chiuderli. «Conferma e chiudi» o «Scarta» (scrivendo perché): ogni decisione le insegna, e i tipi di alert "
                     "con 5 conferme di fila li chiude da sola (mai critici, minacce o CVE sfruttate). Se ne chiude uno per sbaglio, «Riapri».",
@@ -54,7 +64,7 @@ GUIDA = {
                     "Evidenze di un alert: «Verifica integrità» ricalcola l'impronta SHA-256 e dice se sono integre o alterate; «Esporta» scarica tutto con la catena di custodia.",
                     "Backup › Da controllare: anche i job fermi (girava ogni giorno e non gira da più del doppio del solito), con avviso «Job di backup fermo». "
                     "Backup › Server: ogni server (Windows Server dall'inventario, asset Server/VM) con il backup che lo copre; «Correggi» abbina il nome della VM o segna «non serve backup» con il motivo. "
-                    "Situazione › Cosa fare oggi: un solo elenco al posto di Da guardare adesso e Da fare a mano: backup, programmi da aggiornare (uno per riga dal piano), alert da decidere, letture ferme, password in scadenza, chiave NVD; ogni riga dice perché, cosa fare, dove e quanti alert chiude, e sparisce da sola quando è a posto. "
+                    "Panoramica › Cosa fare oggi: l'elenco completo, uno solo: backup, programmi da aggiornare (uno per riga dal piano), alert da decidere, letture ferme, password in scadenza, chiave NVD; ogni riga dice perché, cosa fare, dove e quanti alert chiude, e sparisce da sola quando è a posto. "
                     "Backup › Prove di ripristino: registra ogni prova di ripristino; una fallita apre un alert, una in ritardo oltre i 90 giorni manda un promemoria. "
                     "L'allegato (facoltativo, max 10 MB) può essere PDF, PNG/JPG, TXT/LOG/CSV, Word o Excel e il contenuto deve corrispondere all'estensione.",
                     "Backup: clic su un PC o su un job apre il pannello laterale con gli alert di backup aperti, «Prendo in carico» e «Chiudi» (esito e motivo); "
@@ -86,7 +96,7 @@ GUIDA = {
                     "Soppressione appresa: dopo 3 disattivazioni della stessa impronta l'alert non nasce più. Valgono anche per ciclo di vita dei PC "
                     "(controllo e PC), Registro accessi (motivo, macchina, account), accessi e attività Entra, CVE oltre il termine e software nuovo. "
                     "Mai per le categorie del Registro accessi non silenziabili; le sole chiavette bloccate da WatchGuard non contano come minaccia.",
-                    "«Scarica CSV» accanto ai filtri di Segnalazioni, Alert, Ticket, Incidenti, Eventi, Accessi VPN, Dispositivi, Backup › Log "
+                    "«Scarica CSV» accanto ai filtri di Segnalazioni, Registro incidenti, Eventi, Accessi VPN, Dispositivi, Backup › Log "
                     "completo e Vulnerabilità (sul registro in Prove di ripristino): tutte le righe dei filtri scelti, anche oltre la pagina o il "
                     "taglio a video, colonne in italiano, celle protette dalle formule di Excel; ogni scarico resta nell'audit.",
                     "Soppressioni: 14 giorni prima della scadenza di una soppressione nasce un alert «Soppressione … in scadenza», uno per "
@@ -221,8 +231,6 @@ GUIDA = {
                     "avvisa se una VLAN scritta non ha nessun dispositivo nell'ultima lettura (numero sbagliato o switch non letto). "
                     "«Proposte dalla rete di adesso»: regole proposte dove almeno il 60% di un tipo è già in una VLAN e nomi letti dagli "
                     "switch; si spuntano e «Applica le spuntate» le salva.",
-                    "«Avvisi»: gli alert di rete e degli asset critici in una lista, con numeri cliccabili (aperti, gravità alta, rete, "
-                    "asset critici) e azioni in blocco della Coda alert. Gli stessi sono nella Coda alert con Ambito › Asset e rete.",
                     "«Spostamenti»: registro leggibile dei cambi di porta confermati da due letture (tenuto 2 anni): quando, chi, da dove a "
                     "dove, VLAN (in rosso se cambiata). Numeri in alto cliccabili (cambi di porta, ricomparsi altrove, con cambio di VLAN), "
                     "periodo da 7 giorni a 2 anni, Cerca, «Solo questo» per un MAC, Excel e PDF (anche dal Centro report).",
@@ -383,10 +391,13 @@ GUIDA = {
                     "«Dispositivi › Esposizione › Da correggere»: una riga per PC con patch mancanti e CVE aperte; le CVE con rischio accettato "
                     "restano fuori; ordine: prima oltre il termine, poi CVE sfruttate (KEV), poi il termine più vicino.",
                     "«Dispositivi › Esposizione › Tempi di correzione»: tempi di patch e CVE nello stesso periodo (30 o 90 giorni, 12 mesi o tutto).",
-                    "«Conformità e report › Analisi del periodo»: Report, KPI e Storico negli ultimi 7, 30 o 90 giorni fino a oggi.",
+                    "«Conformità e report › Analisi del periodo»: Report, KPI e Storico con lo stesso periodo: ultimi 7, 30 o 90 giorni "
+                    "(anche «Fino al» una data passata), settimana o mese scorso, mese corrente, intervallo libero fino a un anno.",
                     "«Impostazioni › Salute dei dati»: una riga per fonte con quattro esiti (Da sistemare, Da guardare, Regolare, Spenta); "
-                    "le fonti del registro solo per chi può consultarlo; la riga «Carica report» guarda gli errori degli ultimi 7 giorni.",
-                    "«Impostazioni › Soppressioni e silenzi»: soppressioni del SOC e silenzi del Registro accessi in due sezioni. "
+                    "le fonti del registro solo per chi può consultarlo; la riga «Carica report» guarda gli errori degli ultimi 7 giorni. "
+                    "La scheda «Battito del SOC» mostra i giri automatici.",
+                    "«Impostazioni › Soppressioni e silenzi»: soppressioni del SOC (con «Nuova soppressione», Modifica, "
+                    "Disattiva, Elimina e Revoca per chi configura) e silenzi del Registro accessi. "
                     "«Configurazione» è la vecchia Panoramica delle impostazioni.",
                 ]),
             ],
@@ -606,7 +617,7 @@ GUIDA = {
                     "Impostazioni › «Letture automatiche»: una scheda per ogni lettura (caselle, Defender, Entra, Secure Score, Intune, "
                     "licenze M365, WatchGuard, CVE, proposte AI, switch, PC sostituiti con lo stesso nome) con ultimo giro, cosa ha letto, errore, storico e «Esegui ora» "
                     "(serve il permesso di configurazione; la pagina si aggiorna da sola finché il giro è in corso).",
-                    "Impostazioni › «Battito del SOC»: tutto quello che il SOC fa da solo in una schermata. Coda dei lavori "
+                    "Impostazioni › Salute dei dati › scheda «Battito del SOC»: tutto quello che il SOC fa da solo in una schermata. Coda dei lavori "
                     "(qcluster) viva o ferma, letture in ritardo o in errore con la spiegazione, prossimi giri e mappa degli "
                     "ultimi 14 giorni (un quadretto per giorno: verde tutti i giri riusciti, arancione qualcuno no, rosso "
                     "nessuno, bordo tratteggiato non ha girato).",
@@ -699,6 +710,27 @@ GUIDA = {
         },
     ],
     "problemi": [
+        {
+            "sintomo": "Il SOC segnala una versione vecchia, ma sul PC o sul server il programma è aggiornato",
+            "perche": "WatchGuard rende l'ultimo elenco programmi ricevuto dall'agente, anche se è di mesi fa. Il SOC riconosce il "
+                      "caso quando l'agente nell'elenco è più vecchio di quello vero e da 14 giorni non arrivano novità: "
+                      "le CVE diventano «da verificare» e si apre il ticket per l'agente.",
+            "fare": [
+                "Riavvia l'agente WatchGuard o il PC e controlla nella console WatchGuard che l'elenco dei programmi cambi.",
+                "Se resta fermo, reinstalla l'agente.",
+                "I giorni si cambiano in Impostazioni › «WatchGuard: alert accorpati e ticket automatici» › «Inventario fermo dopo».",
+            ],
+        },
+        {
+            "sintomo": "Nella scheda di una CVE la data accanto ai PC è più vecchia di quella dell'inventario",
+            "perche": "L'inventario si legge più volte al giorno, ma gli esiti li scrive il ricalcolo degli impatti, che è un lavoro "
+                      "a parte. «Esiti calcolati il…» dice a quando risalgono.",
+            "fare": [
+                "Aspetta il ricalcolo: parte dopo ogni import e a ogni giro orario delle CVE.",
+                "Per farlo subito: «Ricalcola impatti» nella configurazione dei CPE.",
+                "Se resta indietro di oltre un giorno (arriva anche un avviso Telegram), controlla il servizio dei lavori in background.",
+            ],
+        },
         {
             "sintomo": "La scheda di un alert di rete non mostra né IP né nome del dispositivo",
             "perche": "L'evento porta solo il MAC: il riquadro «Il dispositivo» lo cerca in switch, DHCP, Intune, WatchGuard e "
@@ -838,7 +870,7 @@ GUIDA = {
         {
             "sintomo": "Il numero sul filtro è più alto delle righe dell'elenco",
             "fare": [
-                "L'elenco di Segnalazioni mostra le 300 più recenti per tipo e, quando taglia, lo dice con l'avviso «Elenco tagliato: mostrate N di M»; i numeri dei filtri (calcolati con lo stato, la gravità e la ricerca scelti), «Solo urgenti» e la barra di stato contano tutto. Usa ricerca o gravità per restringere, o «Scarica CSV» per averle tutte. Alert, Ticket e Registro incidenti non tagliano: cento righe per pagina, con i numeri di pagina in fondo.",
+                "L'elenco di Segnalazioni mostra le 300 più recenti per tipo (1500 se ne scegli uno solo) e, quando taglia, lo dice con l'avviso «Elenco tagliato: mostrate N di M»; i numeri dei filtri (calcolati con lo stato, la gravità e la ricerca scelti), «Solo urgenti» e la barra di stato contano tutto. Usa ricerca o gravità per restringere, o «Scarica CSV» per averle tutte. Alert, Ticket e Registro incidenti non tagliano: cento righe per pagina, con i numeri di pagina in fondo.",
                 "Proposte AI conta gli alert «da decidere» (senza rimandati e silenziati): può essere più basso degli alert aperti di Segnalazioni.",
                 '«PC con backup ko» guarda gli ultimi 90 giorni: un PC i cui backup si sono fermati da settimane resta tra i ko.',
                 '«Scadenze NIS2/GDPR» comprende anche gli incidenti chiusi con una notifica di legge ancora dovuta.',
@@ -921,7 +953,7 @@ GUIDA = {
         {
             "sintomo": "Sembra che il SOC non legga più niente (alert, backup, CVE fermi)",
             "fare": [
-                "Apri Impostazioni › «Battito del SOC»: in alto lo stato della coda dei lavori (qcluster).",
+                "Apri Impostazioni › Salute dei dati › «Battito del SOC»: in alto lo stato della coda dei lavori (qcluster).",
                 "«Il qcluster sembra fermo»: riavvia il servizio dei lavori in background sul server del portale; dopo pochi minuti la mappa torna verde.",
                 "Coda regolare ma una lettura «In ritardo» o rossa: aprila in «Letture automatiche», premi «Esegui ora» e leggi l'errore.",
                 "«Schedule non registrato»: dopo un aggiornamento manca setup_q_schedules sul server.",

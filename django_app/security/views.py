@@ -57,6 +57,7 @@ from .services.alert_lifecycle import (
     reopen_alert,
     snooze_alert,
 )
+from .services import silenzia
 from .services.learned_suppression import dismissal_progress
 from .services.kpi_service import build_daily_kpi_snapshots
 from .services.source_heartbeat import source_status_rows
@@ -104,12 +105,31 @@ def _secure_score():
         return None
 
 
+def rinvia(request, rotta, *, ancora="", togli=(), **valori):
+    """Vecchio indirizzo di una pagina accorpata: porta alla pagina nuova con gli stessi parametri.
+
+    ``valori`` = parametri da scrivere o tradurre, ``togli`` = quelli che nella pagina nuova non servono.
+    """
+    parametri = request.GET.copy()
+    for nome in togli:
+        parametri.pop(nome, None)
+    for nome, valore in valori.items():
+        parametri[nome] = valore
+    query = parametri.urlencode()
+    return redirect(reverse(f"security:{rotta}") + (f"?{query}" if query else "") + (f"#{ancora}" if ancora else ""))
+
+
 @ensure_csrf_cookie
 def dashboard(request):
-    """Panoramica: il verdetto, cosa guardare adesso, le aree con il loro andamento. Numeri dal catalogo ``metriche``."""
-    from security.services import metriche
+    """Panoramica: verdetto, tutto l'elenco «Cosa fare oggi», aree con il loro andamento. Numeri dal catalogo ``metriche``."""
+    from security.services import cosa_fare, metriche
     from security.services.ai_explain import cached_brief
     from security.services.overview import area_cards, attention_items, overall
+
+    if request.GET.get("aggiorna") == "1":
+        # «Ricalcola»: poi si torna all'indirizzo pulito, altrimenti l'aggiornamento automatico rifarebbe il calcolo ogni 2 minuti.
+        cosa_fare.oggi(aggiorna=True)
+        return rinvia(request, "dashboard", togli=("aggiorna",), ancora="cosa-fare-oggi")
 
     today = timezone.localdate()
     items = attention_items()
@@ -127,13 +147,10 @@ def dashboard(request):
 
 
 def cosa_fare_oggi(request):
-    """Un elenco solo, dal più urgente: cosa fare, perché, dove e cosa si chiude (services.cosa_fare)."""
-    from security.services import cosa_fare
-
+    """Vecchio indirizzo (/soc/oggi/): l'elenco completo sta in cima alla Panoramica."""
     if not can_view_security_center(request.user):
         return _security_center_denied(request)
-    dati = cosa_fare.oggi(aggiorna=request.GET.get("aggiorna") == "1")
-    return render(request, "security/cosa_fare_oggi.html", {**dati, "urgenze": cosa_fare.URGENZE})
+    return rinvia(request, "dashboard", ancora="cosa-fare-oggi")
 
 
 def _cosa_fare():
@@ -150,94 +167,12 @@ def _cosa_fare():
 
 @ensure_csrf_cookie
 def alerts_list(request):
-    return alerts_list_pagina(request)
+    """Vecchia Coda alert: ora è Segnalazioni filtrata per alert (un elenco solo)."""
+    from .views_work import verso_segnalazioni
 
-
-def alerts_list_pagina(request, *, pagina_rete: bool = False):
-    """Coda alert. Con ``pagina_rete`` è la pagina «Avvisi» di Rete e VPN: stessi alert, filtro «Asset e rete»
-    sempre acceso e, se non scelto altro, solo quelli da gestire (``services.avvisi_rete``)."""
-    from security.services import avvisi_rete
-
-    alerts = SecurityAlert.objects.select_related("source", "event", "event__asset").annotate(evidence_count=Count("evidence_containers")).order_by("-updated_at")
-    ambito = avvisi_rete.AMBITO if pagina_rete else request.GET.get("ambito", "")
-    fonte = request.GET.get("fonte", "") if ambito == avvisi_rete.AMBITO else ""
-    if ambito == avvisi_rete.AMBITO:
-        alerts = avvisi_rete.filtra(alerts, fonte)
-
-    # «active» è la vista di lavoro (tutto ciò che non è chiuso); gli altri valori sono Status.
-    status = request.GET.get("status", "active" if pagina_rete and "status" not in request.GET else "")
-    if status == "active":
-        alerts = alerts.filter(status__in=ACTIVE_ALERT_STATUSES)
-    elif status == "inactive":
-        # Tutto ciò che non è «da gestire»: gli alert chiusi contati dai riquadri del SOC.
-        alerts = alerts.exclude(status__in=ACTIVE_ALERT_STATUSES)
-    elif status in {s[0] for s in Status.choices}:
-        alerts = alerts.filter(status=status)
-    # ?tipo=cve: solo gli alert nati dall'impatto confermato di una CVE (riquadro «Dalla segnalazione
-    # alla correzione» della pagina Vulnerabilità, cve_chiusura.metriche).
-    if request.GET.get("tipo") == "cve":
-        from security.services.cve_impact import IMPACT_EVENT_TYPE
-
-        alerts = alerts.filter(event__event_type=IMPACT_EVENT_TYPE)
-
-    source_id = request.GET.get("source")
-    if source_id and source_id.isdigit():
-        alerts = alerts.filter(source_id=int(source_id))
-
-    date_obj = _parse_date(request.GET.get("date"))
-    if date_obj:
-        alerts = alerts.filter(created_at__date=date_obj)
-    # Intervalli (date locali, estremi inclusi) usati dalle tessere del Report periodico:
-    # dal/al = creati nel periodo, chiusi_dal/chiusi_al = chiusi nel periodo.
-    for param, lookup in (("dal", "created_at__date__gte"), ("al", "created_at__date__lte"),
-                          ("chiusi_dal", "closed_at__date__gte"), ("chiusi_al", "closed_at__date__lte")):
-        valore = _parse_date(request.GET.get(param))
-        if valore:
-            alerts = alerts.filter(**{lookup: valore})
-
-    # Conteggi per severità calcolati PRIMA del filtro severità: i chip mostrano quanti
-    # alert ci sono per ciascuna severità con gli altri filtri applicati.
-    severity_counts = {row["severity"]: row["n"] for row in alerts.order_by().values("severity").annotate(n=Count("id"))}
-    # Gravità a scelta multipla: ogni chip accende o spegne la sua gravità (?severity=critical&severity=high).
-    valid = {s[0] for s in Severity.choices}
-    severities = [value for value in request.GET.getlist("severity") if value in valid]
-    if severities:
-        alerts = alerts.filter(severity__in=severities)
-
-    from security.services import esporta_csv
-
-    if esporta_csv.vuole_csv(request):
-        return _alerts_csv(request, alerts)
-
-    from core.paginazione import pagina_elenco
-
-    page_obj = pagina_elenco(request, alerts)
-    severity_chips = [
-        {"value": value, "count": severity_counts.get(value, 0), "active": value in severities,
-         "toggle": _toggle_query(request, "severity", value)}
-        for value, _label in reversed(Severity.choices)
-    ]
-    context = {
-        "alerts": _decorate_alerts(page_obj.object_list),
-        "page_obj": page_obj,
-        "total": page_obj.paginator.count,
-        "severity_chips": severity_chips,
-        "all_count": sum(severity_counts.values()),
-        "sources": SecuritySource.objects.order_by("name"),
-        "severity_choices": Severity.choices,
-        "status_choices": Status.choices,
-        "filters": request.GET,
-        "selected_severities": severities,
-        "query_without_severity": _querystring_without(request, "severity"),
-        "open_cases": _open_cases(),
-        "pagina_rete": pagina_rete,
-        "ambito": ambito,
-        "fonte": fonte,
-        "status_scelto": status,
-        "avvisi_rete": avvisi_rete.conta(),
-        "fonti_rete": [(k, v[0]) for k, v in avvisi_rete.FONTI.items()],
-    }
-    return render(request, "security/alerts_list.html", context)
+    if not can_view_security_center(request.user):
+        return _security_center_denied(request)
+    return verso_segnalazioni(request, "alert")
 
 
 def _alerts_csv(request, alerts):
@@ -272,22 +207,8 @@ def _alerts_csv(request, alerts):
         request, "alert",
         ["N.", "Creato il", "Severità", "Alert", "Sorgente", "Asset", "Stato", "Ultimo evento", "Responsabile", "Ticket",
          "Preso in carico il", "Chiuso il", "Motivo dello stato"],
-        righe, azione="soc_alert_export", filtri=esporta_csv.filtri_get(request, "status", "tipo", "source", "date", "dal", "al", "chiusi_dal", "chiusi_al", "severity"),
+        righe, azione="soc_alert_export", filtri=esporta_csv.filtri_get(request, "stato", "gravita", "q", "sorgente", "dal", "al", "chiusi_dal", "chiusi_al", "ambito", "fonte", "tema"),
     )
-
-
-def _toggle_query(request, key, value):
-    """Query string con ``value`` aggiunto o tolto dalla lista ``key`` (filtri a scelta multipla)."""
-    params = request.GET.copy()
-    values = params.getlist(key)
-    params.setlist(key, [v for v in values if v != value] if value in values else values + [value])
-    return params.urlencode()
-
-
-def _querystring_without(request, key):
-    params = request.GET.copy()
-    params.pop(key, None)
-    return params.urlencode()
 
 
 def _vulnerabilita_scheda(alert, payload) -> dict:
@@ -386,6 +307,12 @@ def alert_detail(request, pk, ai=None, ai_risoluzione=None):
     from security.services.wg_minacce import riepilogo
 
     context["accorpato"] = riepilogo(alert)
+    from security.services import cve_programmi
+
+    context["programma"] = cve_programmi.riepilogo(alert)
+    from security.services import incrocio
+
+    context["incrocio"] = incrocio.riepilogo(alert)
     # ISO 27001 5.25 (tempi di presa in carico) e 5.28 (integrità e custodia delle evidenze).
     from security.services import evidenze, triage_tempi
 
@@ -427,7 +354,7 @@ def evidence_verify(request, pk):
     else:
         messages.error(request, f"Evidenza «{container.title}»: ALTERATA, il contenuto non corrisponde più all'impronta.")
     back = container.alert_id and reverse("security:alert_detail", args=[container.alert_id])
-    return redirect(back or "security:alerts_list")
+    return redirect(back or "security:segnalazioni")
 
 
 def evidence_export(request, pk):
@@ -521,7 +448,9 @@ def alert_proposte(request):
 
     if not can_view_security_center(request.user):
         return _security_center_denied(request)
-    return render(request, "security/alert_proposte.html", ai_proposte.pagina(auto_7=request.GET.get("auto") == "7"))
+    return render(request, "security/alert_proposte.html", {
+        **ai_proposte.pagina(auto_7=request.GET.get("auto") == "7"), "silenzi": silenzia.proposte(), "durate": silenzia.DURATE,
+        "predefinita": silenzia.DURATA_PREDEFINITA, "puo_silenziare": can_manage_security_config(request.user)})
 
 
 @require_POST
@@ -622,18 +551,11 @@ def overview_brief(request):
 
 
 def history_page(request):
-    """Analisi dello storico: cosa si ripete, cosa e' stato scartato o chiuso, cosa e' fermo."""
-    from security.services.history_review import build_review
-
+    """Vecchio indirizzo dello Storico: ora è una sezione di «Analisi del periodo» (senza periodo: 30 giorni)."""
     if not can_view_security_center(request.user):
         return _security_center_denied(request)
-    try:
-        days = int(request.GET.get("giorni") or 30)
-    except ValueError:
-        days = 30
-    days = days if days in (7, 30, 90) else 30
-    return render(request, "security/history_review.html", {"review": build_review(days), "days": days,
-                                                            "can_configure": can_configure_soc(request)})
+    giorni = request.GET.get("giorni", "")
+    return rinvia(request, "analisi_periodo", ancora="storico", giorni=giorni if giorni in ("7", "30", "90") else "30")
 
 
 @require_POST
@@ -649,8 +571,60 @@ def history_proposals(request):
     except ValueError:
         days = 30
     days = days if days in (7, 30, 90) else 30
-    ai = review_history(review_as_text(build_review(days)), user=request.user, refresh=request.POST.get("refresh") == "1")
+    # Analisi del periodo manda le date della pagina: l'AI legge lo stesso periodo che si vede.
+    dal, al = _parse_date(request.POST.get("dal")), _parse_date(request.POST.get("al"))
+    review = build_review(days, inizio=dal, fine=al) if dal and al and dal <= al else build_review(days)
+    ai = review_history(review_as_text(review), user=request.user, refresh=request.POST.get("refresh") == "1")
     return render(request, "security/partials/ai_explanation.html", {"ai": ai})
+
+
+def alert_silenzia(request, pk):
+    """Gli ambiti di «Non avvisarmi più per questi», con quanti alert avrebbero evitato in 30 giorni (HTMX)."""
+    if not can_view_security_center(request.user):
+        return _security_center_denied(request)
+    alert = get_object_or_404(SecurityAlert.objects.select_related("event", "source"), pk=pk)
+    return render(request, "security/partials/silenzia_ambiti.html", {
+        "ambiti": silenzia.ambiti(alert), "blocco": silenzia.blocco(alert), "durate": silenzia.DURATE,
+        "predefinita": silenzia.DURATA_PREDEFINITA, "giorni_stima": silenzia.GIORNI_STIMA})
+
+
+def _silenzia_alla_chiusura(request, alerts, motivo, nota):
+    """La casella «Non avvisarmi più»: crea le regole dopo la chiusura. Ritorna (testo dell'esito, errore)."""
+    from security.services.alert_lifecycle import MOTIVI_CHIUSURA
+
+    if request.POST.get("silenzia") != "1" or not alerts:
+        return "", ""
+    if not can_manage_security_config(request.user):
+        return "", "Alert chiusi, ma gli avvisi continuano: serve il permesso di configurazione del SOC per silenziarli."
+    if MOTIVI_CHIUSURA.get(motivo, ("", "resolved"))[1] == "resolved":
+        return "", "Alert chiusi, ma gli avvisi continuano: un problema corretto o rientrato, se torna, si deve vedere."
+    giorni = request.POST.get("silenzia_giorni", "")
+    n, rifiuti = silenzia.crea_per_molti(alerts, ambito=request.POST.get("silenzia_ambito", ""), user=request.user,
+                                         giorni=int(giorni) if giorni.isdigit() else silenzia.DURATA_PREDEFINITA,
+                                         motivo=". ".join(t for t in (MOTIVI_CHIUSURA[motivo][0], nota) if t))
+    testo = f"{'Nata una regola' if n == 1 else f'Nate {n} regole'} di silenzio: si rivedono e si tolgono in Soppressioni." if n else ""
+    return testo, ("Non silenziati: " + "; ".join(rifiuti) + ".") if rifiuti else ""
+
+
+@require_POST
+def silenzio_proposto(request):
+    """Conferma o scarta una regola di silenzio proposta dalle chiusure passate."""
+    if not can_view_security_center(request.user):
+        return _security_center_denied(request)
+    if not can_manage_security_config(request.user):
+        messages.error(request, "Serve il permesso di configurazione del SOC.")
+        return redirect("security:alert_proposte")
+    giorni = request.POST.get("giorni", "")
+    accetta = request.POST.get("azione") == "silenzia"
+    try:
+        regola = silenzia.decidi_proposta(request.POST.get("chiave", ""), accetta=accetta, user=request.user,
+                                          giorni=int(giorni) if giorni.isdigit() else silenzia.DURATA_PREDEFINITA)
+    except ValueError as exc:
+        messages.error(request, str(exc))
+    else:
+        messages.success(request, f"Non avviserò più fino al {timezone.localtime(regola.expires_at):%d/%m/%Y}: {regola.name}." if accetta
+                         else "Va bene, continuo ad avvisarti. Non lo ripropongo per sei mesi.")
+    return redirect("security:alert_proposte")
 
 
 @require_POST
@@ -702,6 +676,7 @@ def alert_action(request, pk, action):
             return render(request, "security/partials/alert_lifecycle_panel.html", context)
         messages.error(request, str(exc))
         return redirect("security:alert_detail", pk=alert.pk)
+    silenziato, errore_silenzio = _silenzia_alla_chiusura(request, [alert], motivo, reason) if action == "close" else ("", "")
     if request.headers.get("HX-Request"):
         context = _alert_lifecycle_context(alert)
         context.update(
@@ -709,10 +684,14 @@ def alert_action(request, pk, action):
                 "alert": alert,
                 "action_result": f"Azione alert registrata: {action}.",
                 "action_result_canonical": f"Alert action recorded: {action}.",
+                "silenziato": silenziato,
+                "action_error": errore_silenzio,
             }
         )
         return render(request, "security/partials/alert_lifecycle_panel.html", context)
-    messages.success(request, f"Azione alert registrata: {action}.")
+    messages.success(request, f"Azione alert registrata: {action}." + (f" {silenziato}" if silenziato else ""))
+    if errore_silenzio:
+        messages.warning(request, errore_silenzio)
     return redirect("security:alert_detail", pk=alert.pk)
 
 
@@ -720,6 +699,7 @@ from .views_cases import tickets_list  # noqa: E402,F401 - i ticket sono ora "ca
 
 
 KPI_PERIODS = (7, 30, 90)
+KPI_MAX_GIORNI = 367  # il periodo più lungo di Analisi del periodo (periodic_report.MAX_PERIOD_DAYS, estremi inclusi)
 
 
 def _kpi_period(request):
@@ -727,24 +707,15 @@ def _kpi_period(request):
         days = int(request.GET.get("giorni") or 7)
     except ValueError:
         days = 7
-    days = days if days in KPI_PERIODS else 7
+    days = days if 1 <= days <= KPI_MAX_GIORNI else 7
     end = _parse_date(request.GET.get("al")) or timezone.localdate()
     return end, days
 
 
 def kpis_page(request):
-    from security.services.kpi_dashboard import kpi_overview
-
-    end, days = _kpi_period(request)
-    context = {
-        "end": end,
-        "days": days,
-        "periods": KPI_PERIODS,
-        "start": end - timezone.timedelta(days=days - 1),
-        "domains": kpi_overview(end, days),
-        "trend": build_trend(today=end),
-    }
-    return render(request, "security/kpis.html", context)
+    """Vecchio indirizzo dei KPI: ora sono una sezione di «Analisi del periodo» (senza periodo: 7 giorni)."""
+    giorni = request.GET.get("giorni", "")
+    return rinvia(request, "analisi_periodo", ancora="kpi", giorni=giorni if giorni in ("7", "30", "90") else "7")
 
 
 def kpi_detail_page(request, name):
@@ -752,8 +723,10 @@ def kpi_detail_page(request, name):
 
     end, days = _kpi_period(request)
     detail = kpi_detail(name, end, days)
-    return render(request, "security/kpi_detail.html", {"d": detail, "end": end, "days": days, "periods": KPI_PERIODS,
-                                                       "start": end - timezone.timedelta(days=days - 1)})
+    start = end - timezone.timedelta(days=days - 1)
+    periodo = f"giorni={days}&al={end:%Y-%m-%d}" if days in KPI_PERIODS else f"period=custom&from={start:%Y-%m-%d}&to={end:%Y-%m-%d}"
+    return render(request, "security/kpi_detail.html", {"d": detail, "end": end, "days": days, "periods": KPI_PERIODS, "start": start,
+                                                       "tutti_url": reverse("security:analisi_periodo") + f"?{periodo}#kpi"})
 
 
 def pipeline_page(request):
@@ -992,10 +965,23 @@ def admin_config_alert_rules(request):
 
 @ensure_csrf_cookie
 def admin_config_suppressions(request):
-    # «Crea soppressione» dallo Storico apre il modulo già compilato (?name=…&source=…&event_type=…&reason=…).
-    return _config_model_page(request, SecurityAlertSuppressionRule, SecurityAlertSuppressionRuleForm, "security/admin_config/suppressions.html", "admin_config_suppressions",
-                              extra_context={"section_help": CONFIG_SECTION_HELP["suppressions"]}, toggle_field="is_active",
-                              initial_from_get=("name", "source", "event_type", "severity", "reason"))
+    """Salva, attiva/disattiva ed elimina le soppressioni; elenco e modulo stanno in «Soppressioni e silenzi».
+
+    Il vecchio GET porta lì con gli stessi parametri (modulo già compilato, ``?edit=``). Le modifiche restano su
+    questo indirizzo, che ha il suo permesso (``security.config_suppressions.view``).
+    """
+    from .views_suppressions import contesto_elenco, qs_filtri
+
+    if not can_configure_soc(request):
+        return _security_config_denied(request)
+    if request.method != "POST":
+        # La vecchia pagina mostrava tutte le regole, anche spente e scadute.
+        valori = {} if request.GET.get("stato") else {"stato": "tutte"}
+        # ... e aveva sempre il modulo aperto.
+        return rinvia(request, "suppressions", ancora="cfg-form", **valori, **({} if request.GET.get("edit") else {"nuova": "1"}))
+    return _config_model_page(request, SecurityAlertSuppressionRule, SecurityAlertSuppressionRuleForm, "security/suppressions.html", "suppressions",
+                              extra_context=lambda: contesto_elenco(request), toggle_field="is_active",
+                              back_url=reverse("security:suppressions") + "?" + qs_filtri(request))
 
 
 @ensure_csrf_cookie
@@ -1132,7 +1118,7 @@ def admin_addon_detail(request, code):
 
 
 def _config_model_page(request, model, form_class, template, redirect_name, extra_context=None, toggle_field=None, deletable=True, before_save=None, ordering=None,
-                       initial_from_get=()):
+                       back_url=""):
     """Pagina elenco di configurazione: crea, MODIFICA, attiva/disattiva, elimina.
 
     Prima c'era solo «aggiungi»: una regola esistente non si poteva correggere (stesso codice =
@@ -1141,6 +1127,7 @@ def _config_model_page(request, model, form_class, template, redirect_name, extr
     """
     if not can_configure_soc(request):
         return _security_config_denied(request)
+    back = back_url or f"security:{redirect_name}"
     editing = None
     form = form_class()
     if request.method == "POST":
@@ -1154,13 +1141,13 @@ def _config_model_page(request, model, form_class, template, redirect_name, extr
             instance.save()
             audit_config_change(request.user, "update", instance, toggle_field, old_value, not old_value, request=request)
             messages.success(request, f"«{instance}» {'attivato' if not old_value else 'disattivato'}.")
-            return redirect(f"security:{redirect_name}")
+            return redirect(back)
         if action == "delete" and instance is not None and deletable:
             label = str(instance)
             audit_config_change(request.user, "delete", instance, request=request)
             instance.delete()
             messages.success(request, f"«{label}» eliminato.")
-            return redirect(f"security:{redirect_name}")
+            return redirect(back)
         old = snapshot_instance(instance) if instance else {}
         form = form_class(request.POST, instance=instance)
         if form.is_valid():
@@ -1176,22 +1163,17 @@ def _config_model_page(request, model, form_class, template, redirect_name, extr
             if not old:
                 audit_config_change(request.user, "create", obj, request=request)
             messages.success(request, f"«{obj}» salvato.")
-            return redirect(f"security:{redirect_name}")
+            return redirect(back)
         editing = instance
         messages.error(request, "Non salvato: correggi i campi segnalati nel modulo.")
     elif request.GET.get("edit"):
         editing = get_object_or_404(model, pk=request.GET.get("edit"))
         form = form_class(instance=editing)
-    elif initial_from_get:
-        # Solo valori iniziali (il modulo non è legato): si salva solo con «Crea», dopo la revisione.
-        initial = {k: request.GET[k][:500] for k in initial_from_get if request.GET.get(k)}
-        if initial:
-            form = form_class(initial=initial)
     objects = model.objects.all()
     if ordering:
         objects = objects.order_by(*ordering)
     context = {"objects": objects, "form": form, "editing": editing, "toggle_field": toggle_field, "deletable": deletable, "page_url": reverse(f"security:{redirect_name}")}
-    context.update(extra_context or {})
+    context.update((extra_context() if callable(extra_context) else extra_context) or {})
     return render(request, template, context, status=400 if form.is_bound and not form.is_valid() else 200)
 
 
@@ -1495,40 +1477,8 @@ def _alert_case(alert):
     )
 
 
-def _alert_cases(alerts) -> dict:
-    """``{alert_id: ticket più recente}`` per una pagina di alert, come ``_alert_case`` ma in tre query invece di una per riga."""
-    ids = [a.pk for a in alerts]
-    if not ids:
-        return {}
-    candidati = list(SecurityRemediationTicket.objects.filter(alert_id__in=ids).values_list("alert_id", "pk", "updated_at"))
-    candidati += list(SecurityRemediationTicket.linked_alerts.through.objects.filter(securityalert_id__in=ids).values_list(
-        "securityalert_id", "securityremediationticket_id", "securityremediationticket__updated_at"))
-    scelto: dict = {}
-    for alert_id, pk, quando in candidati:
-        if alert_id not in scelto or (quando, pk) > scelto[alert_id]:
-            scelto[alert_id] = (quando, pk)
-    tickets = SecurityRemediationTicket.objects.in_bulk([pk for _q, pk in scelto.values()])
-    return {alert_id: tickets[pk] for alert_id, (_q, pk) in scelto.items() if pk in tickets}
-
-
 def _open_cases():
     return SecurityRemediationTicket.objects.filter(status__in=[Status.NEW, Status.OPEN, Status.IN_PROGRESS]).order_by("-updated_at")[:100]
-
-
-def _decorate_alerts(alerts):
-    from security.services import triage_tempi
-
-    alerts = list(alerts)
-    ticket_di = _alert_cases(alerts)
-    decorated = []
-    for alert in alerts:
-        alert.short_dedup_hash = alert.dedup_hash[:12] if alert.dedup_hash else ""
-        alert.linked_ticket = ticket_di.get(alert.pk)
-        alert.last_seen_at = alert.event.occurred_at if alert.event_id else alert.updated_at
-        decorated.append(alert)
-    # ISO 27001 5.25: «oltre il tempo di presa in carico» (alert.triage), una sola query sul log.
-    triage_tempi.decora(decorated)
-    return decorated
 
 
 def _alert_lifecycle_context(alert):
@@ -1547,6 +1497,7 @@ def _alert_lifecycle_context(alert):
         "ha_incidente": alert.incidents.exists(),
         "close_outcomes": CLOSE_OUTCOMES,
         "learning": dismissal_progress(alert),
+        "silenzia_blocco": silenzia.blocco(alert) if is_active else "",
     }
 
 
@@ -1631,12 +1582,6 @@ CONFIG_SECTION_HELP = {
         "intro": "Condizioni su metriche che generano alert, con severita', cooldown e finestra di deduplica.",
         "doc_slug": "07-alert-lifecycle",
         "tips": ["Il campo Test accetta un JSON di metriche e mostra se la regola scatterebbe, senza creare alert.", "Cooldown e dedup evitano alert ripetuti sullo stesso finding."],
-    },
-    "suppressions": {
-        "title": "Regole di soppressione",
-        "intro": "Silenzia eventi noti/rumorosi per tipo, severita' o condizioni, con validita' temporale.",
-        "doc_slug": "07-alert-lifecycle",
-        "tips": ["Una soppressione attiva riduce il rumore ma può nascondere segnali: rivedila periodicamente.", "Imposta una scadenza quando possibile."],
     },
     "backups": {
         "title": "Monitoraggio backup",
