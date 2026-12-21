@@ -785,7 +785,7 @@
       // già compilata (inizio = fine+1, tipologia, livello, qualifica attuali).
       function rinnovaContratto(){
         var det=document.getElementById('contr-add-details'); if(det){ det.open=true; }
-        function set(id,val){ var el=document.getElementById(id); if(el){ el.value=val; } }
+        function set(id,val){ var el=document.getElementById(id); if(!el){ return; } if(el.tomselect){ el.tomselect.setValue(val); } else { el.value=val; } }
         var prova=document.getElementById('contr-add-prova'); if(prova){ prova.hidden=true; set('contr-add-prova-fine',''); }
         set('contr-add-inizio', '{{ contratto_rinnovo.data_inizio|date:"Y-m-d" }}');
         set('contr-add-tipologia', '{{ contratto_rinnovo.tipologia|escapejs }}');

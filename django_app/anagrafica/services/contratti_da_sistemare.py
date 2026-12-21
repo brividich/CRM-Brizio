@@ -19,7 +19,7 @@ TIPOLOGIE_A_TERMINE = (
     Aziendale.CONTRATTO_STAGE,
 )
 
-NESSUNO = "nessun contratto in vigore"
+NESSUNO = "contratto in vigore"
 SENZA_FINE = "data di fine"
 SENZA_LIVELLO = "livello"
 SENZA_CCNL = "CCNL"

@@ -740,3 +740,5 @@ body.theme-dark .fmd-act-ghost{ color:#94a3b8; }
 .dp-storia-organizzazione{ --st-c:#1f87cd; }
 .dp-storia-retribuzione{ --st-c:#7c3aed; }
 body.theme-dark .dp-contr-manca{ color:#fbbf24; }
+.dp-storia-sub span{ font-size:inherit; color:inherit; }
+.dp-storia-corpo .dp-pill{ padding:0 8px; line-height:18px; }

@@ -99,7 +99,7 @@ class ContrattiProvaStoriaTests(TestCase):
         self._contratto(da=-100, tipo="INDETERMINATO")
         Cambiamento.objects.create(legacy_anagrafica_id=self.p.id, tipo=Cambiamento.TIPO_AREA,
                                    valore_precedente="MAGAZZINO", valore_nuovo="QUALITA", data_effetto=self.oggi - timedelta(days=50))
-        imp = ImportazioneRetributiva.objects.create()
+        imp = ImportazioneRetributiva.objects.create(data_competenza=self.oggi)
         VoceRetributiva.objects.create(importazione=imp, tax_code="X", legacy_anagrafica_id=self.p.id, data_competenza=self.oggi,
                                        pay_item="Minimo sintetico", pay_item_key="minimo sintetico", categoria="fisso",
                                        importo=Decimal("1650"), importo_precedente=Decimal("1500"), is_changed=True)
