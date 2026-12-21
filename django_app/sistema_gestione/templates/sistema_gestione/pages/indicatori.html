@@ -22,7 +22,7 @@
     <p class="sg-muted">Senza target l'indicatore si rileva ma non riceve un giudizio. Le modifiche valgono dalla prossima rilevazione.</p>
     <form method="post">{% csrf_token %}<div class="sg-table-scroll"><table class="sg-table"><thead><tr><th>Indicatore</th><th>Regola</th><th>Target</th><th>In uso</th></tr></thead><tbody>
       {% for i in tutti %}<tr><td>{{ i.nome }}</td>
-        <td><select style="min-width:140px" name="verso-{{ i.pk }}" aria-label="Regola di {{ i.nome }}"><option value="MIN"{% if i.verso == "MIN" %} selected{% endif %}>Almeno</option><option value="MAX"{% if i.verso == "MAX" %} selected{% endif %}>Al massimo</option></select></td>
+        <td><select style="min-width:140px!important;width:140px!important" name="verso-{{ i.pk }}" aria-label="Regola di {{ i.nome }}"><option value="MIN"{% if i.verso == "MIN" %} selected{% endif %}>Almeno</option><option value="MAX"{% if i.verso == "MAX" %} selected{% endif %}>Al massimo</option></select></td>
         <td><input type="text" inputmode="decimal" size="8" name="target-{{ i.pk }}" value="{% if i.target is not None %}{{ i.target|floatformat:"-2" }}{% endif %}" aria-label="Target di {{ i.nome }}"> {{ i.unita }}</td>
         <td><input type="checkbox" name="attivo-{{ i.pk }}"{% if i.attivo %} checked{% endif %} aria-label="In uso: {{ i.nome }}"></td></tr>{% endfor %}
     </tbody></table></div><p class="sg-actions"><button class="btn" type="submit">Salva i target</button></p></form></section>{% endif %}
