@@ -51,19 +51,12 @@ body.theme-dark .elc-bar { background:var(--surface-alt); }
     </form>
 
     <div class="elc-kpi">
-      <a class="fmd-panel kpi-link" href="#elc-copertura" title="Vai alla copertura per reparto: le righe sommano a questi obblighi"><span class="fmd-muted">Obblighi in regola</span><strong>{{ copertura.pct }}%</strong><span class="fmd-muted">{{ copertura.in_regola }} su {{ copertura.obblighi }}</span></a>
+      <a class="fmd-panel kpi-link" href="{% url 'anagrafica:formazione_copertura' %}?vista=online{% if reparto %}&amp;reparto={{ reparto|urlencode:'' }}{% endif %}{% if corso_id %}&amp;corso={{ corso_id }}{% endif %}" title="Apri la Copertura formativa: corsi online per reparto"><span class="fmd-muted">Obblighi in regola</span><strong>{{ copertura.pct }}%</strong><span class="fmd-muted">{{ copertura.in_regola }} su {{ copertura.obblighi }}</span></a>
       <div class="fmd-panel" title="Tempo effettivo dei completamenti del registro dal {{ andamento.dal|date:'d/m/Y' }}{% if corso_id %} del corso scelto{% endif %}"><span class="fmd-muted">Ore di fruizione effettiva</span><strong>{{ andamento.ore_erogate }}</strong><span class="fmd-muted">misurate lato server{% if reparto %} · tutti i reparti{% endif %}</span></div>
       <a class="fmd-panel kpi-link" href="{% url 'anagrafica:elearning_registro' %}?dal={{ andamento.dal|date:'Y-m-d' }}{% if corso_id %}&amp;corso={{ corso_id }}{% endif %}" title="Apri il registro filtrato: completamenti dal {{ andamento.dal|date:'d/m/Y' }}"><span class="fmd-muted">Completamenti (12 mesi)</span><strong>{{ andamento.totale_periodo }}</strong><span class="fmd-muted">registrati nel registro{% if reparto %} · tutti i reparti{% endif %}</span></a>
     </div>
 
     <div class="elc-cols">
-      <section class="fmd-panel fmd-block" id="elc-copertura"><div class="fmd-block-title" style="margin-bottom:8px;">Copertura per reparto</div>
-        <div class="fmd-tablewrap"><table class="fmd-table"><thead><tr><th>Reparto</th><th>In regola</th><th></th></tr></thead><tbody>
-        {% for r in copertura.per_reparto %}<tr><td><a class="fmd-data-link" href="?reparto={{ r.nome|urlencode }}{% if corso_id %}&amp;corso={{ corso_id }}{% endif %}">{{ r.nome }}</a></td>
-          <td class="fmd-num">{{ r.in_regola }}/{{ r.obblighi }}</td>
-          <td><div class="elc-bar {% if r.pct < 50 %}ko{% elif r.pct < 90 %}warn{% endif %}" title="{{ r.pct }}%"><span style="width:{{ r.pct }}%"></span></div></td></tr>
-        {% empty %}<tr><td colspan="3" class="fmd-muted">Nessun obbligo su corsi online.</td></tr>{% endfor %}</tbody></table></div>
-      </section>
       <section class="fmd-panel fmd-block"><div class="fmd-block-title" style="margin-bottom:8px;">Copertura per mansione</div>
         <div class="fmd-tablewrap"><table class="fmd-table"><thead><tr><th>Mansione di rischio</th><th>In regola</th><th></th></tr></thead><tbody>
         {% for r in copertura.per_mansione %}<tr><td>{{ r.nome }}</td><td class="fmd-num">{{ r.in_regola }}/{{ r.obblighi }}</td>

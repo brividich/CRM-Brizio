@@ -1,0 +1,35 @@
+{# Anteprima del sollecito ai capi: contenuto della finestra di «Copertura formativa». #}
+<form method="post" action="{% url 'anagrafica:formazione_copertura_sollecito' %}">
+  {% csrf_token %}
+  <input type="hidden" name="vista" value="{{ vista }}"><input type="hidden" name="corso" value="{{ corso }}">
+  {% for r in reparti %}<input type="hidden" name="reparto" value="{{ r }}">{% endfor %}
+  <h2 class="cr-dlg-t" id="cr-dlg-t">Sollecita i capi</h2>
+  {% if corso_titolo or reparti %}<p class="cr-dlg-p"><b>{{ corso_titolo }}{% if corso_titolo and reparti %} · {% endif %}{{ reparti|join:", " }}</b></p>{% endif %}
+  <p class="fmd-muted cr-dlg-p">Un solo messaggio per capo, nel portale e per email, con i corsi scaduti, mai fatti o in scadenza entro 30 giorni.</p>
+  {% for c in capi %}
+  <div class="cr-capo">
+    <label class="cr-capo-h">
+      <input type="checkbox" name="capo" value="{{ c.id }}"{% if c.raggiungibile and not c.recente %} checked{% endif %}{% if not c.raggiungibile %} disabled{% endif %}>
+      <b>{{ c.nome }}</b>
+      <span class="fmd-muted">{{ c.persone|length }} person{{ c.persone|length|pluralize:"a,e" }} · {{ c.n_corsi }} cors{{ c.n_corsi|pluralize:"o,i" }}</span>
+      {% if not c.raggiungibile %}<span class="fmd-badge fmd-b-red">Senza utente e senza email</span>
+      {% elif not c.email %}<span class="fmd-badge fmd-b-grey">Solo portale</span>
+      {% elif not c.utente %}<span class="fmd-badge fmd-b-grey">Solo email</span>{% endif %}
+      {% if c.ultimo %}<span class="fmd-badge {% if c.recente %}fmd-b-amber{% else %}fmd-b-grey{% endif %}">Sollecitato il {{ c.ultimo.inviato_il|date:"d-m-Y" }}{% if c.ultimo.inviato_da_nome %} da {{ c.ultimo.inviato_da_nome }}{% endif %}</span>{% endif %}
+    </label>
+    <ul class="cr-persone">
+      {% for p in c.persone %}<li><b>{{ p.nome }}</b> {% for k in p.corsi %}{{ k.titolo }} <span class="fmd-muted">({{ k.quando }})</span>{% if not forloop.last %}; {% endif %}{% endfor %}</li>{% endfor %}
+    </ul>
+  </div>
+  {% empty %}<p>Nessun capo da sollecitare con questa scelta.</p>{% endfor %}
+  {% if senza_capo %}
+  <div class="cr-capo">
+    <div class="cr-capo-h"><b>Senza capo</b><span class="fmd-muted">nessuno riceve il sollecito per queste persone</span></div>
+    <ul class="cr-persone">{% for p in senza_capo %}<li><b>{{ p.nome }}</b> <span class="fmd-muted">{{ p.reparto }}</span></li>{% endfor %}</ul>
+  </div>
+  {% endif %}
+  <div class="cr-dlg-foot">
+    <button type="button" class="fmd-btn fmd-btn-ghost" data-cr-chiudi>Annulla</button>
+    {% if capi %}<button type="submit" class="fmd-btn fmd-btn-primary">Invia il sollecito</button>{% endif %}
+  </div>
+</form>

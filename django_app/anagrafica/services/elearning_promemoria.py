@@ -237,7 +237,7 @@ def esegui(*, oggi: date | None = None, invia: bool = True) -> Riepilogo:
         elenco = "; ".join(f"{nomi.get(v.legacy_anagrafica_id, f'#{v.legacy_anagrafica_id}')} — {v.corso.titolo}"
                            for v, _ in righe)
         invia_notifica(utente_di(resp), "elearning_sollecito_responsabile",
-                       f"Corsi online scaduti nel tuo gruppo: {elenco}.", reverse("anagrafica:elearning_cruscotto"))
+                       f"Corsi online scaduti nel tuo gruppo: {elenco}.", reverse("anagrafica:mio_team") + "#corsi-da-fare")
         email = _email_responsabile(resp)
         if email:
             testo = "\n".join(f"- {nomi.get(v.legacy_anagrafica_id, '')}: {v.corso.titolo}, scaduto il "
