@@ -24,9 +24,17 @@
 {% endwith %}
 
 <section class="ov-main">
-  <div class="sec-panel" id="ov-attention" data-autorefresh="120">
-    <div class="sec-section-head"><h2>Cosa fare oggi</h2><a class="sec-small" href="{% url 'security:cosa_fare_oggi' %}">{% if oggi.cose|length > 6 %}Tutte le {{ oggi.cose|length }} &#8594;{% else %}Apri &#8594;{% endif %}</a></div>
-    {% include "security/partials/cosa_fare_lista.html" with cose=oggi.cose limite=6 %}
+  <div class="sec-panel cf-sommario" id="cosa-fare-oggi" data-autorefresh="120">
+    <div class="sec-section-head"><h2>Cosa fare oggi</h2><span class="sec-small sec-muted">{% if oggi.calcolato_il %}calcolato alle {{ oggi.calcolato_il|date:"H:i" }} · {% endif %}<a href="?aggiorna=1">Ricalcola</a> · <a href="{% url 'security:doc_detail' '13-lavoro-quotidiano' %}#cosa-fare-oggi">? Guida</a></span></div>
+    {% if oggi.cose %}
+    <div class="bs-numeri">
+      <div class="bs-num{% if oggi.conta.subito %} is-ko{% endif %}"><strong>{{ oggi.conta.subito|default:0 }}</strong><span>da fare subito</span></div>
+      <div class="bs-num{% if oggi.conta.settimana %} is-warn{% endif %}"><strong>{{ oggi.conta.settimana|default:0 }}</strong><span>in settimana</span></div>
+      <div class="bs-num"><strong>{{ oggi.conta.quando_puoi|default:0 }}</strong><span>quando puoi</span></div>
+      <div class="bs-num is-ok"><strong>{{ oggi.alert_chiusi }}</strong><span>alert che si chiudono facendole</span></div>
+    </div>
+    {% endif %}
+    {% include "security/partials/cosa_fare_lista.html" with cose=oggi.cose %}
   </div>
   <div class="ov-side">
     <div class="sec-panel ai-panel" id="ov-brief">

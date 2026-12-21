@@ -1,11 +1,18 @@
 {% extends "security/_base_soc.html" %}
-{# Impostazioni › Salute dei dati: services/salute_dati.py. Una riga per fonte: letture, lavori, caselle, carica report, fonti del registro. #}
+{# Impostazioni › Salute dei dati: services/salute_dati.py. Schede: una riga per fonte (letture, lavori, caselle, carica report, registro) e battito. #}
 
 {% block title %}Salute dei dati | Security Center AI{% endblock %}
 {% block page_marker %}Impostazioni{% endblock %}
 {% block page_title %}Salute dei dati{% endblock %}
 
 {% block soc_content %}
+{% if puo_battito %}
+<nav class="sec-viste" aria-label="Schede di Salute dei dati">
+  <a href="{% url 'security:salute_dati' %}"{% if scheda == "fonti" %} class="is-active" aria-current="page"{% endif %}>Per fonte<small>i dati stanno arrivando?</small></a>
+  <a href="{% url 'security:salute_dati' %}?scheda=battito"{% if scheda == "battito" %} class="is-active" aria-current="page"{% endif %}>Battito del SOC<small>i lavori automatici girano?</small></a>
+</nav>
+{% endif %}
+{% if scheda == "battito" %}{% include "security/partials/battito_contenuto.html" %}{% else %}
 <section class="sec-grid sec-kpi-grid">
   <a class="sec-panel sec-kpi-card sec-card-link" href="?filtro=da_guardare"><span class="sec-kpi-label">Da sistemare o guardare</span><strong class="sec-kpi-value{% if conta.ko %} critical{% elif conta.attenzione %} warning{% endif %}">{{ conta.da_guardare }}</strong><span class="sec-kpi-delta">{{ conta.ko }} da sistemare</span></a>
   <div class="sec-panel sec-kpi-card"><span class="sec-kpi-label">Regolari</span><strong class="sec-kpi-value">{{ conta.ok }}</strong><span class="sec-kpi-delta">su {{ conta.totale }} fonti</span></div>
@@ -35,6 +42,7 @@
     </table>
   </div>
   {% else %}<p class="sec-empty">Nessuna fonte con questo filtro.</p>{% endif %}
-  <p class="sec-muted sec-small" style="margin-top:8px">Il dettaglio di ogni giro e la mappa dei 14 giorni sono in <a href="{% url 'security:battito' %}">Battito del SOC</a>; i giri si fanno ripartire da <a href="{% url 'security:letture' %}">Letture automatiche</a>.</p>
+  <p class="sec-muted sec-small" style="margin-top:8px">I giri si fanno ripartire da <a href="{% url 'security:letture' %}">Letture automatiche</a>.</p>
 </section>
+{% endif %}
 {% endblock %}

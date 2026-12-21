@@ -158,7 +158,7 @@ def _backup(now):
             SETTIMANA, "Backup", f"Sistema il backup di {len(ko)} PC",
             "Su questi PC l'ultimo backup è fallito o non ce n'è uno riuscito di recente: i loro file non sono al sicuro.",
             "Apri l'elenco: per ogni PC c'è l'ultimo esito e da quanto non riesce.",
-            reverse("security:backup") + "?giorni=7&stato=ko#pc", "Vedi i PC", dove=[_pc(r["name"]) for r in ko], chiave="bk:pc"))
+            metriche.url_backup_ko(), "Vedi i PC", dove=[_pc(r["name"]) for r in ko], chiave="bk:pc"))
     return out
 
 

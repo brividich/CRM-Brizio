@@ -75,6 +75,7 @@ PAGE_HELP = {
     "admin_config_sources": ("08-configuration-guide", "sorgenti"),
     "admin_config_parsers": ("08-configuration-guide", "parser"),
     "admin_config_alert_rules": ("08-configuration-guide", "regole-alert"),
+    # Pagina di «Soppressioni e silenzi» con gli errori del modulo: la guida dei campi.
     "admin_config_suppressions": ("08-configuration-guide", "soppressioni"),
     "admin_config_backups": ("08-configuration-guide", "backup"),
     "admin_config_notifications": ("08-configuration-guide", "notifiche"),

@@ -180,7 +180,7 @@ class PeriodicReportTests(_Base):
         self.assertEqual(report["backup"]["success_rate"], 50.0)
         self.assertEqual(report["incidents"]["significant"], 1)
 
-        page = self.client.get(reverse("security:report") + "?period=last_30")
+        page = self.client.get(reverse("security:report") + "?period=last_30", follow=True)
         self.assertContains(page, "Backup riusciti")
         pdf = self.client.get(reverse("security:report_pdf") + "?period=last_30")
         self.assertEqual(pdf["Content-Type"], "application/pdf")

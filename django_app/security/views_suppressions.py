@@ -1,4 +1,9 @@
-"""Soppressioni (manuali e apprese): elenco, scadenze, hit, revoca con motivo."""
+"""Soppressioni (manuali e apprese): elenco, scadenze, hit, nuova, modifica e revoca con motivo.
+
+Il modulo si apre qui; lo salva ``views.admin_config_suppressions`` (permesso di configurazione).
+"""
+from urllib.parse import urlencode
+
 from django.contrib import messages
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
@@ -13,6 +18,9 @@ from .services.configuration import can_configure_soc
 from .services.learned_suppression import revoke_rule
 
 KIND_FILTERS = {"apprese": "Apprese", "manuali": "Manuali", "tutte": "Tutte"}
+# «Crea soppressione» dallo Storico apre il modulo già compilato con questi parametri.
+CAMPI_PRECOMPILATI = ("name", "source", "event_type", "severity", "reason")
+MAX_REGOLE = 500
 STATE_FILTERS = {"attive": "Attive", "in-scadenza": "In scadenza", "scadute": "Scadute o revocate", "tutte": "Tutte"}
 
 
@@ -22,14 +30,44 @@ def _denied(request):
     return _security_center_denied(request)
 
 
+def _filtri(request):
+    kind = request.GET.get("tipo", "tutte")
+    state = request.GET.get("stato", "attive")
+    return kind if kind in KIND_FILTERS else "tutte", state if state in STATE_FILTERS else "attive"
+
+
+def qs_filtri(request) -> str:
+    kind, state = _filtri(request)
+    return urlencode({"tipo": kind, "stato": state})
+
+
+def _modulo(request) -> dict:
+    """Modulo della soppressione manuale: vuoto (?nuova=1), già compilato da querystring o per la modifica (?edit=)."""
+    from .forms import SecurityAlertSuppressionRuleForm
+
+    if request.GET.get("edit"):
+        pk = request.GET["edit"]
+        editing = get_object_or_404(SecurityAlertSuppressionRule, pk=pk if pk.isdigit() else 0)
+        return {"form": SecurityAlertSuppressionRuleForm(instance=editing), "editing": editing}
+    # Solo valori iniziali (il modulo non è legato): si salva solo con «Crea», dopo la revisione.
+    initial = {k: request.GET[k][:500] for k in CAMPI_PRECOMPILATI if request.GET.get(k)}
+    if initial or request.GET.get("nuova"):
+        return {"form": SecurityAlertSuppressionRuleForm(initial=initial), "editing": None}
+    return {}
+
+
 def suppressions_list(request):
     if not can_view_security_center(request.user):
         return _denied(request)
+    context = contesto_elenco(request)
+    if context["can_edit"]:
+        context.update(_modulo(request))
+    return render(request, "security/suppressions.html", context)
+
+
+def contesto_elenco(request) -> dict:
     now = timezone.now()
-    kind = request.GET.get("tipo", "tutte")
-    kind = kind if kind in KIND_FILTERS else "tutte"
-    state = request.GET.get("stato", "attive")
-    state = state if state in STATE_FILTERS else "attive"
+    kind, state = _filtri(request)
     qs = SecurityAlertSuppressionRule.objects.select_related("source", "created_by").order_by("-is_active", "expires_at", "-created_at")
     learned_q = Q(owner=SecurityAlertSuppressionRule.LEARNED_OWNER)
     if kind == "apprese":
@@ -46,7 +84,8 @@ def suppressions_list(request):
     elif state == "scadute":
         qs = qs.exclude(live_q)
     expiring_ids = set(SecurityAlertSuppressionRule.objects.filter(expiring_q).values_list("pk", flat=True))
-    rules = list(qs[:500])
+    trovate = qs.count()
+    rules = list(qs[:MAX_REGOLE])
     for rule in rules:
         rule.is_live = rule.is_active and not rule.is_expired
         rule.expiring = rule.pk in expiring_ids
@@ -56,8 +95,11 @@ def suppressions_list(request):
         "manual_active": all_rules.exclude(learned_q).filter(live_q).count(),
         "expiring": len(expiring_ids),
     }
-    return render(request, "security/suppressions.html", {
-        "rules": rules, "kind": kind, "state": state, "kind_filters": KIND_FILTERS, "state_filters": STATE_FILTERS,
+    filtri = qs_filtri(request)
+    return {
+        "rules": rules, "trovate": trovate, "qs_filtri": filtri, "toggle_field": "is_active", "deletable": True,
+        "page_url": reverse("security:suppressions"),
+        "form_action": reverse("security:admin_config_suppressions") + "?" + filtri, "kind": kind, "state": state, "kind_filters": KIND_FILTERS, "state_filters": STATE_FILTERS,
         "counts": counts, "can_edit": can_configure_soc(request), "expiring_days": soppressioni_scadenza.giorni(),
         "expiring_alert": soc_settings.value("soppressione.scadenza.alert"),
         "learning_enabled": soc_settings.value("soppressione.appresa.attivo"),
@@ -65,7 +107,7 @@ def suppressions_list(request):
         "window_days": soc_settings.value("soppressione.appresa.finestra_giorni"),
         "recent_dismissals": SecurityAlertDismissal.objects.select_related("alert", "learned_rule")[:20],
         **_silenzi_registro(request),
-    })
+    }
 
 
 def _silenzi_registro(request) -> dict:

@@ -38,7 +38,7 @@ Le scadenze partono dalla **data di rilevazione**. Se correggi la data, le scade
 
 Ogni scadenza ha uno stato: **da inviare**, **in scadenza** (entro 12 ore), **scaduta**, **inviata in tempo** o **in ritardo**. Le notifiche scadute o in scadenza compaiono:
 
-- in testa a **Cosa fare oggi** (anche nella Panoramica);
+- in testa a **Cosa fare oggi**, nella Panoramica;
 - nella barra di stato (scadenze NIS2);
 - nel riquadro **Notifiche da inviare** in cima al registro;
 - come avviso su mail o Teams, se acceso in [Impostazioni](/soc/docs/16-impostazioni-e-ai/#avvisi-automatici).
@@ -78,17 +78,23 @@ Ogni contenitore di evidenze di un alert viene **sigillato** alla nascita con un
 
 ## Analisi del periodo
 
-**Conformità e report › Analisi del periodo** mette in una pagina tre sezioni con lo stesso periodo: gli ultimi **7**, **30** (di serie) o **90** giorni fino a oggi.
+**Conformità e report › Analisi del periodo** mette in una pagina tre sezioni con lo stesso periodo. Il periodo si sceglie in alto:
 
-- **Report**: il report periodico descritto qui sotto; **Altri periodi** apre la pagina completa per la settimana o il mese scorso o un intervallo libero.
+- **Ultimi 7, 30** (di serie) o **90 giorni**; con **Fino al** guardi gli stessi giorni fino a una data passata;
+- **Settimana scorsa**, **Mese scorso**, **Mese corrente**;
+- **Dal … al …**: un intervallo libero, fino a un anno.
+
+Le sezioni:
+
+- **Report**: il report periodico descritto qui sotto.
 - **KPI**: gli indicatori confrontati con lo stesso numero di giorni prima (vedi [KPI e trend](/soc/docs/15-backup-vpn-kpi-asset/#kpi-e-trend)).
 - **Storico**: alert, chiusi, falsi positivi ed eventi scartati del periodo (vedi [Analisi dello storico](/soc/docs/13-lavoro-quotidiano/#analisi-dello-storico)).
 
-Le pagine Report, KPI e Storico restano con il loro indirizzo e accendono la stessa voce del menu.
+I vecchi indirizzi di Report, KPI e Storico portano alla loro sezione con lo stesso periodo. Un periodo con più di 2.000 alert o 20.000 eventi conta nello Storico solo i più recenti: la pagina lo scrive.
 
 ## Report periodico
 
-**Report** mostra l'andamento di un periodo: settimana scorsa, mese scorso, ultimi 30 giorni, mese corrente o un intervallo libero fino a un anno.
+La sezione **Report** di Analisi del periodo mostra l'andamento del periodo scelto.
 
 Contiene:
 
@@ -101,4 +107,4 @@ Contiene:
 - accessi VPN consentiti e negati (solo numeri, **nessun nome utente**), ticket aperti e chiusi, report elaborati;
 - incidenti del periodo con le scadenze mancate.
 
-**Scarica PDF** produce lo stesso contenuto della pagina, pensato per la direzione e per gli audit: niente nomi utente, niente contenuto delle mail. Il report può partire da solo ogni settimana o ogni mese: vedi [Impostazioni](/soc/docs/16-impostazioni-e-ai/#avvisi-automatici).
+**Scarica il PDF** produce lo stesso contenuto della sezione Report, pensato per la direzione e per gli audit: niente nomi utente, niente contenuto delle mail. Il report può partire da solo ogni settimana o ogni mese: vedi [Impostazioni](/soc/docs/16-impostazioni-e-ai/#avvisi-automatici).

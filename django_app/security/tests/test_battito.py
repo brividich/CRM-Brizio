@@ -96,7 +96,7 @@ class PaginaTests(TestCase):
         SecurityLetturaLog.objects.create(codice="caselle", stato="ok", finita_il=timezone.now())
         admin = get_user_model().objects.create(username="bt_admin", is_staff=True, is_superuser=True)
         self.client.force_login(admin)
-        r = self.client.get(reverse("security:battito"))
+        r = self.client.get(reverse("security:battito"), follow=True)
         self.assertEqual(r.status_code, 200)
         self.assertContains(r, "Battito del SOC")
         self.assertContains(r, "Caselle dei report")

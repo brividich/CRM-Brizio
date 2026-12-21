@@ -58,7 +58,7 @@ class ReportKpiLinkTests(_Base):
         self.job("failed", 2)
         self.job("completed", 3, started_only=True)  # senza completed_at: conta per data di avvio
         self.job("completed", 90)
-        r = self.client.get(reverse("security:report"), {"period": "last_30"})
+        r = self.client.get(reverse("security:report"), {"period": "last_30"}, follow=True)
         rep = r.context["report"]
         dal, al = rep["start"].isoformat(), rep["end"].isoformat()
         html = r.content.decode()

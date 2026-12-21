@@ -176,7 +176,7 @@ class PagineTests(_Base):
         self.assertIn(reverse("security:preview", args=["alert", basso.pk]), body)
 
     def test_suppression_form_prefilled_from_querystring(self):
-        page = self.client.get(reverse("security:admin_config_suppressions"), {"name": "Falso positivo demo", "event_type": "demo_evento"})
+        page = self.client.get(reverse("security:admin_config_suppressions"), {"name": "Falso positivo demo", "event_type": "demo_evento"}, follow=True)
         self.assertContains(page, 'value="Falso positivo demo"')
         self.assertContains(page, 'value="demo_evento"')
         self.assertFalse(SecurityAlertSuppressionRule.objects.exists())

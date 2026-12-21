@@ -39,7 +39,7 @@ class SocPagesRenderTest(_AuthedSuperuserMixin, TestCase):
         self.assertEqual(self.client.get(reverse("security:tickets_list")).status_code, 200)
 
     def test_kpis(self):
-        self.assertEqual(self.client.get(reverse("security:kpis")).status_code, 200)
+        self.assertEqual(self.client.get(reverse("security:kpis"), follow=True).status_code, 200)
 
     def test_pipeline_page(self):
         self.assertEqual(self.client.get(reverse("security:pipeline")).status_code, 200)
@@ -58,7 +58,7 @@ class SocPagesRenderTest(_AuthedSuperuserMixin, TestCase):
     def test_admin_config_subpages(self):
         for name in [
             "admin_config_general", "admin_config_sources", "admin_config_parsers",
-            "admin_config_alert_rules", "admin_config_suppressions", "admin_config_backups",
+            "admin_config_alert_rules", "suppressions", "admin_config_backups",
             "admin_config_notifications", "admin_config_ticketing", "admin_config_audit",
         ]:
             self.assertEqual(self.client.get(reverse(f"security:{name}")).status_code, 200, name)

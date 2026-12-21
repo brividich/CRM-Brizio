@@ -87,7 +87,7 @@ def attention_items(now=None):
             detail = "nessun backup riuscito nel periodo"
         items.append(_item("high", "Backup", f"Backup ko: {row['name']}", detail, reverse("security:pc_detail") + "?nome=" + row["name"]))
     if len(ko) > 3:
-        items.append(_item("high", "Backup", f"Altri {len(ko) - 3} PC con backup ko", "", reverse("security:backup") + "?giorni=7&stato=ko#pc"))
+        items.append(_item("high", "Backup", f"Altri {len(ko) - 3} PC con backup ko", "", metriche.url_backup_ko()))
     # Job falliti che non nominano nessun PC (alcuni report danno solo il job): non entrano nel conteggio per PC,
     # quindi restano qui come job. Data del job, non dell'import; un punto per job (l'ultimo fallimento).
     from security.services.backup_center import device_runs

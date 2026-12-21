@@ -170,13 +170,13 @@ def _backup(v, problemi):
     from security.services.backup_monitoring import missing_backup_candidates
 
     attesi = BackupExpectedJobConfig.objects.filter(enabled=True).count()
-    nuovi = len(missing_backup_candidates())
+    mancanti = len(missing_backup_candidates())  # job attesi (configurati) senza report nei tempi previsti
     v.stato = _plur(attesi, "job atteso", "job attesi")
-    if nuovi:
-        v.stato += f" · {nuovi} visti ma non configurati"
-        problemi.append((f"{_plur(nuovi, 'job di backup visto', 'job di backup visti')} nei report ma non configurati: "
-                         "senza configurazione il SOC non avvisa se smettono di girare.", v.url))
-    v.tono = "warn" if nuovi else ("ok" if attesi else "idle")
+    if mancanti:
+        v.stato += f" · {mancanti} non arrivat{'o' if mancanti == 1 else 'i'}"
+        problemi.append((f"{_plur(mancanti, 'backup atteso non è arrivato', 'backup attesi non sono arrivati')} nei tempi previsti: "
+                         "controlla se il backup è partito o se manca solo la mail del report.", reverse("security:backup")))
+    v.tono = "warn" if mancanti else ("ok" if attesi else "idle")
 
 
 def _audit(v, problemi):
@@ -232,6 +232,6 @@ def panoramica() -> dict:
 NOMI = {rotta: nome for _c, _t, _i, voci in SEZIONI for rotta, nome, _d, _s in voci}
 NOMI.update({
     "admin_mailbox_source_detail": "Caselle mail", "admin_config_parsers": "Sorgenti e parser",
-    "inventory_map": "Inventario software", "admin_config_suppressions": "Soppressioni",
+    "inventory_map": "Inventario software",
     "admin_docs": "Documentazione", "admin_addons": "Moduli", "admin_addon_detail": "Moduli",
 })

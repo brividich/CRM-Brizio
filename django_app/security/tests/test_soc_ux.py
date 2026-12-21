@@ -57,7 +57,7 @@ class KpiDashboardTests(_Admin):
 
     def test_page_and_detail_with_origin_reports(self):
         report = self._report(self.today, backup_failed_count=2)
-        page = self.client.get(reverse("security:kpis"), {"giorni": 30})
+        page = self.client.get(reverse("security:kpis"), {"giorni": 30}, follow=True)
         self.assertContains(page, reverse("security:kpi_detail", args=["backup_failed_count"]))
         self.assertContains(page, "Backup")
         detail = self.client.get(reverse("security:kpi_detail", args=["backup_failed_count"]), {"giorni": 7})
@@ -73,7 +73,7 @@ class KpiDashboardTests(_Admin):
         self.assertEqual([j.job_name for j in data["backups"]], ["JOB-X"])
 
     def test_bad_period_falls_back(self):
-        self.assertEqual(self.client.get(reverse("security:kpis"), {"giorni": "abc", "al": "x"}).status_code, 200)
+        self.assertEqual(self.client.get(reverse("security:kpis"), {"giorni": "abc", "al": "x"}, follow=True).status_code, 200)
 
 
 class ProcessingPageTests(_Admin):
