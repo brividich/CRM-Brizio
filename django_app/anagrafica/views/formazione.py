@@ -3253,7 +3253,11 @@ def formazione_sessione_detail(request, sessione_id: int):
     is_editor = is_editor and not sessione.is_chiusa and sessione.stato != "ANNULLATA"
     dovuta = sessione.verifica_nc_dovuta_dal
 
+    from ..services import percorsi
+
     return render(request, "anagrafica/pages/formazione_sessione_detail.html", {
+        "percorsi_nati": list(sessione.percorsi.select_related("sessione")),
+        "da_convertire": list(percorsi.candidate().filter(sessione=sessione)) if gestore else [],
         "gestore":      gestore,
         "can_approve":  can_approve,
         "can_reopen":   gestore and (can_approve or not sessione.is_approvata),

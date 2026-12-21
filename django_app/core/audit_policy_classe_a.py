@@ -120,6 +120,7 @@ BUSINESS_FULL_MODELS: frozenset[str] = frozenset({
     "anagrafica.richiestapartecipante", "anagrafica.richiestarettifica", "anagrafica.riferimentoprocesso",
     "anagrafica.ruoloaziendale", "anagrafica.ruolooperativo", "anagrafica.ruoloprocesso",
     "anagrafica.ruoloqualifica", "anagrafica.sollecitoformazione",
+    "anagrafica.percorsoformativo", "anagrafica.percorsomese",
     "anagrafica.sessioneevento", "anagrafica.sessioneformativa", "anagrafica.sessionelezione",
     "anagrafica.sessionepartecipante", "anagrafica.sessioneriga", "anagrafica.skillmatrixconfig",
     "anagrafica.skmcorsiattivati", "anagrafica.sogliacopertura", "anagrafica.storicocontratto",

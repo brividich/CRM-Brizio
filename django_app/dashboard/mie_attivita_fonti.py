@@ -170,8 +170,9 @@ def _competenze(request) -> list[dict]:
         out.append({"code": r.codice, "title": _meta(r.get_tipo_display(), r.oggetto), "meta": x["persona"],
                     "status": "Da approvare", "due": None, "url": _url("anagrafica:richiesta", r.pk)})
     sf = sessioni.da_fare(a)
-    for chiave, stato in (("da_valutare", "Da valutare"), ("da_firmare", "Da firmare"),
-                          ("da_firmare_io", "Da firmare"), ("da_chiudere", "Da chiudere")):
+    for chiave, stato in (("da_rendicontare", "Ore da rendicontare"), ("da_valutare", "Da valutare"), ("da_firmare", "Da firmare"),
+                          ("da_firmare_io", "Da firmare"), ("da_chiudere", "Da chiudere"),
+                          ("da_verificare_nc", "Verifica NC a 6 mesi")):
         for x in sf[chiave][:MAX_PER_FONTE]:
             s = x["sessione"]
             out.append({"code": s.codice, "title": _meta("Sessione formativa", s.richiesta.oggetto), "meta": x["persona"],

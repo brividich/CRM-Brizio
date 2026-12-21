@@ -1,0 +1,46 @@
+{# Percorso formativo nella sessione: periodo, tutor, ore rendicontate, verifica NC. #}
+<div class="fx-blocco fx-largo"><section class="es-s-card" id="percorso">
+  <h2 class="es-s-h">Percorso formativo {% if p.rendicontato %}<span>{{ p.ore_totali|floatformat }} ore</span>{% endif %}</h2>
+  {% if p %}
+  <div class="es-s-testa"><dl class="es-s-campi">
+    <div class="es-s-campo"><dt>Tutor:</dt><dd>{{ p.tutor_nome }}</dd></div>
+    <div class="es-s-campo"><dt>Dal:</dt><dd>{{ p.dal|date:"d/m/Y" }}</dd></div>
+    <div class="es-s-campo"><dt>{% if p.rendicontato %}Finito il:{% else %}Fine prevista:{% endif %}</dt><dd>{% if p.rendicontato %}{{ p.fine_effettiva|date:"d/m/Y" }}{% else %}{{ p.al|date:"d/m/Y" }}{% endif %}</dd></div>
+    <div class="es-s-campo"><dt>Corso a libretto:</dt><dd>{% if p.corso %}{{ p.corso.codice }} · {{ p.corso.titolo }}{% else %}Non indicato: le ore non andranno a libretto{% endif %}</dd></div>
+    {% if p.edizione_origine_id %}<div class="es-s-campo"><dt>Convertito da:</dt><dd><a href="{% url 'anagrafica:formazione_sessione_detail' p.edizione_origine_id %}">edizione {{ p.edizione_origine.codice_sessione }}</a></dd></div>{% endif %}
+    {% if p.verifica_nc_esito %}<div class="es-s-campo"><dt>NC nei 6 mesi dopo:</dt><dd>{{ p.get_verifica_nc_esito_display }} · {{ p.verifica_nc_da_nome }}, {{ p.verifica_nc_il|date:"d/m/Y" }}</dd></div>
+    {% elif s.stato == "positiva" and p.verifica_nc_dovuta_dal %}<div class="es-s-campo"><dt>Verifica NC:</dt><dd>dal {{ p.verifica_nc_dovuta_dal|date:"d/m/Y" }}</dd></div>{% endif %}
+  </dl></div>
+  {% if p_ore %}
+  <div class="es-tab-wrap" data-fm-table-skip="1" data-mcards-off><table class="es-s-tab">
+    <thead><tr><th>Periodo</th><th>Ore</th><th>Attività</th></tr></thead>
+    <tbody>{% for x in p_ore %}<tr><td>{{ x.periodo }}</td><td>{{ x.ore|floatformat }}</td><td class="pf-testo">{{ x.attivita|default:"—" }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% endif %}
+  {% if p_nc_dovuta and p_puo_nc %}
+  <form class="pf-nc" method="post" action="{% url 'anagrafica:percorso_verifica_nc' s.pk %}">{% csrf_token %}
+    <strong>Nei 6 mesi dopo la fine ci sono state NC riconducibili a questa formazione?</strong>
+    {% if p_nc %}<div class="sf-evid sf-manca">Da guardare: {% for n in p_nc %}{{ n.protocollo }} (OP {{ n.op }}, {{ n.motivo }}){% if not forloop.last %}; {% endif %}{% endfor %}</div>
+    {% else %}<div class="sf-evid">Nel periodo nessuna NC ha come causa manodopera o formazione.</div>{% endif %}
+    <div class="rq-scelte" style="margin-top:8px">
+      <label><input type="radio" name="esito" value="SI" required{% if not p_nc %} checked{% endif %}> Nessuna NC</label>
+      <label><input type="radio" name="esito" value="NO"> Sì, ci sono NC</label>
+      <label><input type="radio" name="esito" value="NA"> Non applicabile</label>
+    </div>
+    <textarea name="note" rows="2" maxlength="1000" placeholder="Obbligatorio se ci sono NC: esito e azione decisa" aria-label="Note della verifica NC"></textarea>
+    <button type="submit" class="rq-btn rq-btn-p rq-btn-s">Registra la verifica</button>
+  </form>
+  {% endif %}
+  {% if puo_rendicontare or puo_imposta %}
+  <div class="pf-azioni">
+    {% if puo_rendicontare %}<button type="button" class="rq-btn {% if not p.rendicontato %}rq-btn-p {% endif %}rq-btn-s" data-pf-apri="pf-rendiconto">{% if p.rendicontato %}Correggi le ore{% else %}Rendiconta le ore{% endif %}</button>{% endif %}
+    {% if puo_imposta %}<button type="button" class="rq-btn rq-btn-s" data-pf-apri="pf-imposta">Modifica periodo e tutor</button>{% endif %}
+  </div>
+  {% endif %}
+  {% else %}
+  <div class="pf-azioni" style="border-top:0;align-items:center">
+    <span style="font-size:13px">Dura alcuni mesi con un tutor? Le ore si rendicontano alla fine e il MOD.040 lo prepara il portale.</span>
+    <button type="button" class="rq-btn rq-btn-s" data-pf-apri="pf-imposta">Imposta come percorso</button>
+  </div>
+  {% endif %}
+</section></div>
