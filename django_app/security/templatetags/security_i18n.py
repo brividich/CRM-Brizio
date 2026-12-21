@@ -302,6 +302,7 @@ METRIC_LABELS = {
     "vulnerability_finding": "Vulnerabilità segnalate da Defender",
     "cve_impact_confirmed": "PC con un programma vulnerabile",
     "cve_programma": "Programma da aggiornare",
+    "incrocio_segnali": "Più segnali sullo stesso soggetto",
     "entra_accesso": "Accesso insolito a Microsoft 365",
     "rete_mac_doppio": "Stesso indirizzo di rete su due dispositivi",
     "rete_sparito_in_orario": "Dispositivo sparito dalla rete in orario di lavoro",

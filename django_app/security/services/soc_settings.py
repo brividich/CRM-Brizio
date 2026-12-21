@@ -852,6 +852,17 @@ SECTIONS = [
         ],
     },
     {
+        "code": "incrocio",
+        "title": "Incrocio delle fonti",
+        "intro": "Mette insieme i segnali di WatchGuard, Microsoft, VPN, Registro accessi e inventario sullo stesso PC, sulla stessa persona "
+                 "o dallo stesso indirizzo. Se il quadro è serio nasce un alert solo che li elenca.",
+        "options": [
+            Option("incrocio.attivo", True, "Avvisa quando più segnali cadono sullo stesso soggetto",
+                   "Due segnali ostili di tipo diverso, oppure malware o un contatto malevolo su un PC senza protezione. Le CVE già sfruttate alzano la gravità."),
+            Option("incrocio.giorni", 7, "Finestra", "Quanto possono essere lontani fra loro i segnali.", "int", min_value=1, max_value=30, unit="giorni"),
+        ],
+    },
+    {
         "code": "ai_proposte",
         "title": "Proposte di chiusura dell'AI",
         "intro": "Ogni 15 minuti l'AI locale controlla gli alert aperti contro i report arrivati dopo (stesso PC, utente, IP, job "

@@ -39,8 +39,8 @@
     {% if alert.status_reason %}<p style="margin-top:12px"><strong>Motivo stato:</strong> {{ alert.status_reason }}</p>{% endif %}
 
     <div class="sa-sez">
-    {% if not accorpato and not programma %}<h3 class="sec-subhead">Cosa è successo</h3>{% endif %}
-    {% if programma %}{% elif not accorpato and etichetta_evento or not accorpato and regola_testo %}<p><strong>Controllo:</strong> {% firstof etichetta_evento regola_testo %}{% if regola_testo and etichetta_evento and regola_testo != etichetta_evento %} <small class="sec-muted">(regola «{{ regola_testo }}»)</small>{% endif %}</p>{% endif %}
+    {% if not accorpato and not programma and not incrocio %}<h3 class="sec-subhead">Cosa è successo</h3>{% endif %}
+    {% if programma or incrocio %}{% elif not accorpato and etichetta_evento or not accorpato and regola_testo %}<p><strong>Controllo:</strong> {% firstof etichetta_evento regola_testo %}{% if regola_testo and etichetta_evento and regola_testo != etichetta_evento %} <small class="sec-muted">(regola «{{ regola_testo }}»)</small>{% endif %}</p>{% endif %}
     {% if vulnerability.cve %}
       <p>Vulnerabilità <strong class="critical">{{ vulnerability.cve }}</strong> su {{ vulnerability.exposed_devices|default_if_none:"-" }} dispositivi esposti{% if vulnerability.prima %} secondo l'ultima mail di Defender ({{ vulnerability.ultima_mail|date:"d/m H:i" }}; prima: {{ vulnerability.prima|join:" → " }}){% endif %}. Prodotto: {{ vulnerability.affected_product|default:"-" }}. CVSS {{ vulnerability.cvss|default:"-" }}.</p>
       {% with d=vulnerability.defender %}{% if d %}
@@ -50,6 +50,8 @@
     {% endif %}
     {% if programma %}
       {% include "security/partials/alert_programma.html" with r=programma %}
+    {% elif incrocio %}
+      {% include "security/partials/alert_incrocio.html" with r=incrocio %}
     {% elif accorpato %}
       {% include "security/partials/alert_accorpato.html" with r=accorpato %}
     {% elif perche_righe %}

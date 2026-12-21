@@ -121,7 +121,7 @@ class ProposteTests(_Base):
         self.assertTrue(SecurityAlertSuppressionRule.objects.get().matches(self._evento(pc="PC-77")))
         self.assertEqual(silenzia.proposte(), [])
 
-    def test_un_corretto_basta_a_non_proporre(self):
+    def test_se_a_volte_si_corregge_non_si_propone(self):
         self._storia(("atteso", "corretto", "atteso", "atteso"))
         self.assertNotIn("ovunque", [p["ambito"] for p in silenzia.proposte()])
 

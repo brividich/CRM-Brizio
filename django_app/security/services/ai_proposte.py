@@ -122,7 +122,7 @@ def is_persona(actor):
 
 # Dentro questi tipi di evento ci sono problemi diversi: «audit modificato» e «servizio installato» non si imparano insieme.
 SOTTOTIPO = {"registro_log": "motivo", "entra_accesso": "motivo", "pc_ciclo_vita": "controllo", "identita_controllo": "controllo",
-             "entra_audit": "attivita", "watchguard_alert_candidate": "type", "threatsync_incidente": "tipo"}
+             "entra_audit": "attivita", "watchguard_alert_candidate": "type", "threatsync_incidente": "categoria"}
 
 
 def _sottotipo(alert):

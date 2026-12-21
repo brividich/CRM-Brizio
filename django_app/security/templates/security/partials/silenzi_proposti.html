@@ -1,14 +1,14 @@
 {# Regole di silenzio pronte da confermare (services/silenzia.proposte). #}
 <section class="sec-panel" style="margin-top: 12px;" id="prop-silenzi">
   <div class="sec-section-head"><h2>Avvisi che chiudi sempre allo stesso modo</h2></div>
-  <p class="sec-muted sec-small">Negli ultimi 60 giorni non hai mai segnato uno di questi come un problema corretto. Posso smettere di avvisarti.</p>
+  <p class="sec-muted sec-small">Negli ultimi 60 giorni li hai chiusi quasi sempre come «non è un problema». Posso smettere di avvisarti.</p>
   <ul class="sil-elenco">
     {% for p in silenzi %}
     <li>
       <div>
         <strong>{{ p.etichetta }}</strong>
         <p class="sec-small">Ultimo: <a href="{% url 'security:alert_detail' p.alert_id %}">{{ p.titolo }}</a> <span class="sec-muted">({{ p.fonte }})</span></p>
-        <p class="sec-small">{{ p.chiusi }} chiusi in {{ p.volte }} volte. Ne arrivano {{ p.evitati }} in 30 giorni.</p>
+        <p class="sec-small">{{ p.chiusi }} chiusi in {{ p.volte }} volte{% if p.corretti %}, {{ p.corretti }} come problema corretto{% endif %}. Ne arrivano {{ p.evitati }} in 30 giorni.</p>
       </div>
       {% if puo_silenziare %}
       <form method="post" action="{% url 'security:silenzio_proposto' %}">

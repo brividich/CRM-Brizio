@@ -390,6 +390,9 @@ def alert_detail(request, pk, ai=None, ai_risoluzione=None):
     from security.services import cve_programmi
 
     context["programma"] = cve_programmi.riepilogo(alert)
+    from security.services import incrocio
+
+    context["incrocio"] = incrocio.riepilogo(alert)
     # ISO 27001 5.25 (tempi di presa in carico) e 5.28 (integrità e custodia delle evidenze).
     from security.services import evidenze, triage_tempi
 

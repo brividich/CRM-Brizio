@@ -6,7 +6,7 @@ from django.db.models import F
 from django.utils import timezone
 
 from security.models import SecurityAlert, SecurityAlertActionLog, SecurityAlertRuleConfig, SecurityAlertSuppressionRule, SecurityEventRecord, Severity
-from security.services import alert_doppioni, cve_programmi
+from security.services import alert_doppioni, cve_programmi, incrocio
 from security.services.alert_lifecycle import ACTIVE_ALERT_STATUSES
 from security.services.auto_resolution import resolve_backup_recovered, resolve_vulnerability_cleared
 from security.services.evidence_builder import build_evidence_container
@@ -1483,6 +1483,7 @@ _HANDLERS = {
     "possible_sender_spoofing": _evaluate_sender_spoofing,
     "cve_impact_confirmed": _evaluate_cve_impact,
     cve_programmi.EVENTO: cve_programmi.valuta,
+    incrocio.EVENTO: incrocio.valuta,
     "software_policy": _evaluate_software_policy,
     "software_nuovo": _evaluate_software_nuovo,
     "defender_alert": _evaluate_defender_alert,

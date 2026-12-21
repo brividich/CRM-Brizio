@@ -11,7 +11,7 @@ volta sola. Qui la decide la persona mentre chiude, sapendo quanto pesa:
   chiuso avvisa lo stesso.
 
 ``proposte``: gli alert che le persone chiudono sempre come «non è un problema» diventano regole già pronte da
-confermare. Un solo «Corretto» nel periodo basta a non proporre niente.
+confermare. Se più di uno su dieci è stato chiuso come problema vero («Corretto»), non si propone niente.
 """
 from __future__ import annotations
 
@@ -33,6 +33,7 @@ DURATA_PREDEFINITA = 90
 GIORNI_PROPOSTE = 60
 GIORNI_SCARTO = 180
 MIN_VOLTE = 3
+MIN_ALERT_DUE_VOLTE = 8  # con tanti alert bastano due decisioni
 MASSIMO_GRUPPO = 20  # regole create con una sola azione massiva
 CACHE_PROPOSTE = "soc.silenzia.proposte"
 ESITI_NON_PROBLEMA = ("not_relevant", "accepted_risk", "false_positive")
@@ -218,7 +219,8 @@ def _calcola_proposte() -> list[dict]:
             g["esiti"][esito] = g["esiti"].get(esito, 0) + 1
             g["contrari"] += esito not in ESITI_NON_PROBLEMA
             g["ultimo"] = pk
-    buoni = {k: g for k, g in gruppi.items() if not g["contrari"] and len(g["volte"]) >= MIN_VOLTE
+    buoni = {k: g for k, g in gruppi.items() if g["contrari"] * 10 <= len(g["alert"])
+             and (len(g["volte"]) >= MIN_VOLTE or (len(g["volte"]) == 2 and len(g["alert"]) >= MIN_ALERT_DUE_VOLTE))
              and (g["codice"] == "uguale" or len(g["soggetti"]) >= MIN_VOLTE)}
     scartate = set(SecurityAlertSuppressionRule.objects.filter(
         scope_type=SCARTATA, created_at__gte=timezone.now() - timedelta(days=GIORNI_SCARTO)).values_list("fingerprint", flat=True))
@@ -235,7 +237,7 @@ def _calcola_proposte() -> list[dict]:
             continue  # non arriva più: una regola non servirebbe
         coperti |= g["alert"]
         out.append({"chiave": chiave, "alert_id": alert.pk, "titolo": alert.title, "ambito": g["codice"], "etichetta": g["etichetta"],
-                    "event_type": g["event_type"], "fonte": alert.source.name, "chiusi": len(g["alert"]), "volte": len(g["volte"]),
+                    "event_type": g["event_type"], "fonte": alert.source.name, "chiusi": len(g["alert"]), "volte": len(g["volte"]), "corretti": g["contrari"],
                     "esiti": sorted(g["esiti"].items(), key=lambda e: -e[1]), "evitati": evitati})
     return sorted(out, key=lambda p: -p["evitati"])
 
@@ -257,7 +259,7 @@ def decidi_proposta(chiave: str, *, accetta: bool, giorni: int, user):
     alert = SecurityAlert.objects.select_related("event", "source").get(pk=p["alert_id"])
     if accetta:
         regola = crea(alert, ambito=p["ambito"], giorni=giorni, user=user,
-                      motivo=f"proposta dalle chiusure: {p['chiusi']} alert chiusi in {p['volte']} volte, mai come un problema da correggere")
+                      motivo=f"proposta dalle chiusure: {p['chiusi']} alert chiusi in {p['volte']} volte, {p['corretti']} come problema corretto")
     else:
         adesso = timezone.now()
         regola = SecurityAlertSuppressionRule.objects.create(
