@@ -700,6 +700,16 @@ GUIDA = {
     ],
     "problemi": [
         {
+            "sintomo": "Nella scheda di una CVE la data accanto ai PC è più vecchia di quella dell'inventario",
+            "perche": "L'inventario si legge più volte al giorno, ma gli esiti li scrive il ricalcolo degli impatti, che è un lavoro "
+                      "a parte. «Esiti calcolati il…» dice a quando risalgono.",
+            "fare": [
+                "Aspetta il ricalcolo: parte dopo ogni import e a ogni giro orario delle CVE.",
+                "Per farlo subito: «Ricalcola impatti» nella configurazione dei CPE.",
+                "Se resta indietro di oltre un giorno (arriva anche un avviso Telegram), controlla il servizio dei lavori in background.",
+            ],
+        },
+        {
             "sintomo": "La scheda di un alert di rete non mostra né IP né nome del dispositivo",
             "perche": "L'evento porta solo il MAC: il riquadro «Il dispositivo» lo cerca in switch, DHCP, Intune, WatchGuard e "
                       "punti rete degli asset. Se nessuna fonte conosce quel MAC (apparati con IP fisso, access point, "

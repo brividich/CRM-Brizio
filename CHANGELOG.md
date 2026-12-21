@@ -9,6 +9,13 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### SOC: il ricalcolo degli impatti CVE arriva di nuovo in fondo (21/12/2026)
+- Gli esiti «Impatta / Non impatta» restavano fermi (dal 15/12) anche con l'inventario letto più volte al giorno: con oltre 5.700 CVE il ricalcolo superava il limite di 110 secondi, veniva interrotto e ripartiva sempre dalle stesse (`security/services/cve_impact.py`, `cve_feeds.py`).
+- Il calcolo confronta ogni programma una volta sola: da circa 6 minuti a 23 secondi sui dati veri. Lavora a tappe che riprendono da dove erano arrivate, dalle CVE mai calcolate e poi dalle più vecchie; una CVE in errore non ferma le altre; gli esiti uguali non si riscrivono.
+- Scheda CVE: «Esiti calcolati il…», con avviso se sono più vecchi dell'inventario. In quel caso, o se non sono mai stati calcolati, la chiusura non è proponibile (`cve_impact_summary.html`).
+- Avviso Telegram se gli esiti restano fermi per oltre un giorno, e quando riprendono (`letture_salute.py`).
+- Guide e `docs/moduli/security.md`. Test: `test_cve_impact.py`. Nessuna migrazione, niente `collectstatic`.
+
 ## 1.38.0 - 2026-12-21
 
 ### Release: versione 1.38.0

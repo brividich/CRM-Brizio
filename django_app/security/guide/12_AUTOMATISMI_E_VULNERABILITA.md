@@ -184,6 +184,8 @@ Per il resto:
 - **Alias** unisce nomi diversi dello stesso produttore o prodotto (per esempio «Microsoft Corporation» e «Microsoft»). Salvando un alias, le righe che diventano uguali si fondono subito in una sola, anche se arrivano da fonti diverse.
 - **Ricalcola impatti** riapplica tutte le regole dopo una serie di modifiche.
 
+**Quando sono stati calcolati gli esiti.** Nella scheda della CVE, sotto i conteggi, ci sono due date: «Inventario del…» (l'ultima lettura del software) e «Esiti calcolati il…». Se gli esiti sono più vecchi dell'inventario la scheda lo scrive, e la chiusura non si può proporre; lo stesso per una CVE con «Esiti non ancora calcolati». Il ricalcolo parte dopo ogni import e a ogni giro orario delle CVE, dalle CVE mai calcolate e poi dalle più vecchie; se non finisce in un colpo solo riprende da dove era arrivato. Se resta indietro di oltre un giorno arriva un avviso Telegram.
+
 Finché un software non ha il CPE confermato, le CVE che potrebbero riguardarlo risultano **da verificare**, mai «non impatta». Parti da **Da decidere**: le righe sono ordinate per numero di PC, quindi le prime sono le più importanti.
 
 La **API key NVD** è facoltativa: senza key NVD accetta 5 richieste ogni 30 secondi, con la key molte di più. Si inserisce nella stessa pagina, viene salvata cifrata e si rimuove solo con **Rimuovi la key**.

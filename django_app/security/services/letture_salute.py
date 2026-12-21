@@ -30,6 +30,7 @@ GIRI_CONFRONTO = 10
 MINIMO_SOLITO = 10  # sotto questa mediana il confronto non dice niente (2 caselle, 4 repository)
 CHIAVE_POCO = "soc.letture.avviso_poco"
 CHIAVE_ACCOUNT = "soc.letture.avviso_account"
+CHIAVE_ESITI = "soc.cve.avviso_esiti_fermi"
 CHIAVE_DURATA_PASSWORD = "registro.ad.password_giorni"
 
 # codice lettura → [(cosa si conta, percorso nel riepilogo)]; «*» somma tutte le voci a quel livello.
@@ -319,7 +320,32 @@ def controlla(codice: str, log) -> str:
         _salva_avvisi(CHIAVE_POCO, stato)
     if codice == "registro_ad":
         avvisa_account()
+    if codice == "cve":
+        avvisa_esiti_fermi()
     return mandato
+
+
+def avvisa_esiti_fermi() -> str:
+    """Telegram quando il ricalcolo degli impatti CVE resta indietro di oltre un giorno (una volta) e quando riprende.
+
+    Le letture possono essere tutte riuscite e gli esiti fermi lo stesso: il ricalcolo è un lavoro a parte.
+    """
+    from security.services.cve_impact import esiti_fermi
+    from security.services.letture import _telegram
+
+    quante, prima = esiti_fermi()
+    stato = _stato_avvisi(CHIAVE_ESITI)
+    if quante and not stato:
+        _telegram(f"SOC · ⚠️ impatti CVE fermi: {quante} CVE hanno esiti calcolati da più di un giorno "
+                  f"(la più vecchia dal {timezone.localtime(prima):%d/%m/%Y %H:%M}), anche se l'inventario è aggiornato.\n"
+                  "Controlla il servizio dei lavori in background, poi «Ricalcola impatti» nella configurazione CVE.")
+        _salva_avvisi(CHIAVE_ESITI, {"da": prima.isoformat()})
+        return "fermi"
+    if not quante and stato:
+        _telegram("SOC · ✅ impatti CVE di nuovo aggiornati.")
+        _salva_avvisi(CHIAVE_ESITI, {})
+        return "ripresi"
+    return ""
 
 
 def avvisa_account() -> list[str]:
