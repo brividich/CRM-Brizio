@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Asset critici: un solo avviso e un solo ticket quando cadono tanti asset insieme (21/12/2026)
+- Tutti gli asset caduti (o tornati) nello stesso giro fanno una sola email, un solo Telegram e una sola notifica, anche senza lo switch indicato (`contatori/sorveglianza.py`: `spedisci`, `_cosa_hanno_in_comune`).
+- Un solo ticket IT per tutti, con l'elenco degli asset; si risolve quando è tornato l'ultimo. Se gli stessi asset ricadono entro 2 ore si riapre lo stesso ticket (`ticket_del_giro`, `_ticket_da_riusare`, `_chiudi_ticket`).
+- Guida, Centro guide, `docs/moduli/contatori.md`. Test: `tests_sorveglianza_v2.py`. Nessuna migrazione, niente `collectstatic`.
+
 ### Analisi quote › 3D: i modelli si preparano di notte (19/12/2026)
 - Nuovo lavoro pianificato `produzione_modelli3d_notte` (20-24 e 5-6, 12 minuti a giro): prepara il 3D dei programmi CALYPSO che non l'hanno ancora, dal report più recente (`calypso_3d.py`, `tasks.py`, `automazioni/schedules.py`). Si ferma se la cartella Collaudo non risponde o se il disco ha meno di 20 GB liberi.
 - Le posizioni preparate stanno in un file accanto al modello, non nel database; la pulizia dei file non tocca più i modelli pronti.
