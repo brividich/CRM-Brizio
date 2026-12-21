@@ -60,6 +60,7 @@ _KIND_BY_EVENT = {
     "possible_sender_spoofing": "spoofing",
     "vpn_auth_denied": "vpn_denied",
     "vpn_auth_allowed": "vpn_access",
+    "watchguard_licenza": "license",
 }
 
 # Passi standard di risposta. Brevi, concreti, nell'ordine in cui si fanno.
@@ -89,6 +90,40 @@ PLAYBOOKS = {
         "Chiedere all'utente cosa stava facendo (mail, chiavetta USB, sito web)",
         "Eseguire un'analisi completa del computer",
         "Se è ransomware o un computer critico: avvisare la direzione e valutare la notifica di incidente (NIS2/ACN)",
+    ]),
+    "wg_ondata": ("Stessa minaccia su più computer", [
+        "Chiedere subito se era un'attività dell'IT (script, distribuzione di un programma) con l'account indicato, all'ora indicata",
+        "Se nessuno la riconosce: cambiare la password dell'account usato e chiudere le sue sessioni aperte",
+        "Nella console WatchGuard verificare che la minaccia sia bloccata su tutti i computer e isolare quelli dove non lo è",
+        "Cercare il computer da cui è partita: il primo in ordine di ora, o quello da cui l'account si è collegato agli altri",
+        "Avviare un'analisi completa sui computer colpiti",
+        "Se non era un'attività nota: aprire un incidente e valutare la notifica (NIS2/ACN)",
+    ]),
+    "wg_malware": ("Malware su un computer", [
+        "Leggere l'esito: se non dice bloccato, in quarantena o eliminato, isolare il computer dalla console WatchGuard",
+        "Guardare il percorso del file: download, allegato di posta, chiavetta USB o cartella di rete",
+        "Chiedere a chi usa il computer cosa stava facendo a quell'ora",
+        "Avviare un'analisi completa e controllare che non compaiano altre segnalazioni",
+        "Se il file è un programma aziendale conosciuto, chiudere come falso allarme e autorizzarlo nella console",
+    ]),
+    "wg_exploit": ("Exploit o tentativo di intrusione", [
+        "Individuare il programma attaccato dal percorso e dal nome della segnalazione",
+        "Installare le patch mancanti di quel programma e di Windows (Dispositivi › scheda del PC)",
+        "Se l'account che lo ha avviato è di un amministratore, chiedere se era un'attività dell'IT; se no, cambiare la password",
+        "Riavviare il computer e avviare un'analisi completa",
+        "Se si ripete sullo stesso computer, isolarlo e aprire un incidente",
+    ]),
+    "wg_sito": ("Contatto con un sito o un indirizzo pericoloso", [
+        "Verificare che la connessione sia stata bloccata",
+        "Capire quale programma l'ha aperta: il browser (link o pubblicità) o un processo in background",
+        "Se è un processo in background o si ripete a orari regolari: analisi completa e isolamento del computer",
+        "Se arriva da una mail di phishing: segnalarla, toglierla dalle altre caselle e cambiare la password se è stata scritta",
+        "Se il sito è legittimo, chiudere come falso allarme e segnalarlo a WatchGuard",
+    ]),
+    "wg_programma": ("Programma bloccato o indesiderato", [
+        "Verificare se il programma serve al lavoro e chi l'ha installato",
+        "Se serve: controllare che venga dal sito del produttore e autorizzarlo nella console WatchGuard",
+        "Se non serve: disinstallarlo dal computer",
     ]),
     "endpoint_protection": ("Computer senza protezione", [
         "Aprire in Endpoint Security l'elenco dei computer non protetti o non gestiti",
@@ -138,9 +173,39 @@ def _payload(alert):
     return ((alert.event.payload if alert.event_id else None) or {}) if alert else {}
 
 
+_WG_EVENTI = ("watchguard_rilevamento", "threatsync_incidente", "firebox_client_bloccato")
+# Dal più grave: con segnalazioni diverse nello stesso alert valgono i passi del primo che si trova.
+_WG_PAROLE = (
+    ("wg_exploit", ("exploit", "intrusion", "indicatore di attacco", "attacco di rete", "ioa")),
+    ("wg_malware", ("malware", "ransomware", "virus")),
+    ("wg_sito", ("phishing", "url", "contatto", "malicious_ip", "ip malevolo", "connessione", "botnet")),
+    ("wg_programma", ("indesiderato", "pup", "programma bloccato")),
+)
+
+
+def _wg_kind(alert):
+    """Tipo di un alert WatchGuard: dalle segnalazioni accorpate o, senza, dai dati dell'evento."""
+    from security.services import wg_minacce
+
+    blocco = wg_minacce.dati(alert)
+    if blocco.get("genere") == wg_minacce.ONDATA:
+        return "wg_ondata"
+    if not alert.event_id or alert.event.event_type not in _WG_EVENTI:
+        return ""
+    if alert.event.event_type == "firebox_client_bloccato" and not blocco:
+        return "wg_sito"
+    payload = _payload(alert)
+    testo = " ".join([s.get("tipo") or "" for s in blocco.get("segnalazioni") or []]
+                     or [str(payload.get(k) or "") for k in ("tipo_label", "tipo", "categoria")]).lower()
+    return next((kind for kind, parole in _WG_PAROLE if any(p in testo for p in parole)), "endpoint_threat")
+
+
 def alert_kind(alert):
     """Tipo di problema dell'alert: dal tipo del parser, poi dall'evento, poi dalle parole del titolo."""
     payload = _payload(alert)
+    wg = _wg_kind(alert)
+    if wg:
+        return wg
     kind = _KIND_BY_TYPE.get(str(payload.get("type") or ""))
     if not kind and alert.event_id:
         kind = _KIND_BY_EVENT.get(alert.event.event_type)
@@ -299,9 +364,78 @@ def _cve_fact(cve):
             "tone": "", "url": _url("security:case_detail", last.pk), "link": "Apri il ticket"}
 
 
+def _patch_critiche(hosts):
+    """Patch critiche mancanti per PC: ``{host: {patch_id}}``."""
+    from security.models import WatchGuardPatch
+
+    out = {h: set() for h in hosts}
+    for host, patch in WatchGuardPatch.objects.filter(host__in=hosts, presente=True, criticita=201).values_list("host", "patch_id"):
+        out[host].add(patch)
+    return out
+
+
+PC_IN_SCHEDA = 12
+
+
+def _pc_facts(alert, segnalazioni, since):
+    """Stessa minaccia su più PC: cosa hanno in comune, poi asset, persona, patch e precedenti di ognuno."""
+    from assets.models import DispositivoIntune
+    from security.models import WatchGuardDispositivo
+
+    nomi = {}
+    for s in segnalazioni:
+        nomi.setdefault(s["host"], s["pc"])
+    hosts = list(nomi)
+    wg = {d.host: d for d in WatchGuardDispositivo.objects.filter(host__in=hosts, presente=True).select_related("hub_asset")}
+    intune = {}
+    for d in DispositivoIntune.objects.filter(nome__in=list(nomi.values()), presente=True).select_related("asset"):
+        intune[d.nome.lower().split(".")[0]] = d
+    patch = _patch_critiche(hosts)
+    asset = {h: (wg[h].hub_asset if h in wg and wg[h].hub_asset_id else intune[h].asset if h in intune else None) for h in hosts}
+
+    comuni = []
+    file = {s.get("percorso") for s in segnalazioni if s.get("percorso")}
+    if len(file) == 1 and {s["host"] for s in segnalazioni if s.get("percorso")} == set(hosts):
+        comuni.append(f"Stesso file: {next(iter(file))}")
+    account = {s.get("account") for s in segnalazioni if s.get("account")}
+    if len(account) == 1:
+        con = {s["host"] for s in segnalazioni if s.get("account")}
+        comuni.append(f"Stesso account: {next(iter(account))}" + ("" if con == set(hosts) else f" (noto su {len(con)} PC su {len(hosts)})"))
+    reparti = {(a.reparto or "").strip() if a else "" for a in asset.values()}
+    if len(reparti) == 1 and "" not in reparti:
+        comuni.append(f"Stesso reparto: {next(iter(reparti))}")
+    tutte = set.intersection(*patch.values()) if patch else set()
+    if tutte:
+        comuni.append(f"{len(tutte)} patch critiche mancano su tutti" if len(tutte) > 1 else "1 patch critica manca su tutti")
+    facts = [{"label": f"Cosa hanno in comune i {len(hosts)} PC", "lines": comuni or ["Nessun file, account, reparto o patch in comune"],
+              "tone": "warn" if account or tutte else "", "url": "", "link": ""}]
+    for h in hosts[:PC_IN_SCHEDA]:
+        a, persona = asset[h], (intune[h].utente_nome or intune[h].utente_upn) if h in intune else ""
+        altri = SecurityAlert.objects.filter(title__icontains=nomi[h], created_at__gte=since).exclude(pk=alert.pk).count()
+        righe = [f"Asset: {a}" + (f" ({a.reparto})" if a.reparto else "") if a else "Non collegato a un asset"]
+        if persona:
+            righe.append(f"Utente principale: {persona}")
+        if h in wg:
+            righe.append(f"Patch critiche mancanti: {len(patch[h])}")
+            if wg[h].isolato:
+                righe.append("Isolato dalla rete")
+        righe.append(f"Altri alert negli ultimi 90 giorni: {altri}")
+        facts.append({"label": nomi[h], "lines": righe, "tone": "warn" if altri or patch[h] else "",
+                      "url": _url("security:pc_detail", query={"nome": nomi[h]}), "link": "Apri la scheda del PC"})
+    if len(hosts) > PC_IN_SCHEDA:
+        facts.append({"label": f"Altri {len(hosts) - PC_IN_SCHEDA} PC", "lines": [", ".join(nomi[h] for h in hosts[PC_IN_SCHEDA:])],
+                      "tone": "", "url": "", "link": ""})
+    return facts
+
+
 def related_facts(alert, days=90):
     """Fatti collegati all'alert, presi dagli altri dati del portale. Vuoto se non c'e' nulla da dire."""
     since = timezone.now() - timedelta(days=days)
+    from security.services import wg_minacce
+
+    segnalazioni = wg_minacce.dati(alert).get("segnalazioni") or []
+    if len({s["host"] for s in segnalazioni}) > 1:
+        return _pc_facts(alert, segnalazioni, since)
     found = entities(alert)
     facts = []
     if found["ip"]:

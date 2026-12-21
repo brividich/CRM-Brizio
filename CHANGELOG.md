@@ -9,6 +9,13 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Registro accessi: il ciclo di controllo torna a finire (21/12/2026)
+- `registro_log/ciclo.py`, `automazioni/schedules.py`, `automazioni/broker.py`: il ciclo veniva ucciso a 120 s a ogni giro (dal 17/12 niente alert, promemoria e sigilli; giro giornaliero fermo dal 17/11). Ora 590 s, passi veloci prima, giro giornaliero che riprende da dove si è fermato; riepiloghi 900 s; il lavoro già in coda prende il limite nuovo.
+
+### SOC: passi per gli alert WatchGuard, dati di tutti i PC, grafica di ticket e incidenti (21/12/2026)
+- `security/services/investigation.py`: procedure per malware, exploit, siti pericolosi, programmi bloccati e stessa minaccia su più PC; «Cosa sappiamo» con le cose in comune e i dati di ogni PC.
+- `case_detail.html`, `incident_detail.html`, `alert_detail.html`, `scheda-alert.css` (serve `collectstatic`): righe sottili al posto dei riquadri; nel ticket le attività stanno accanto alla gestione. Guide aggiornate.
+
 ### Anagrafica: contratti da sistemare, periodo di prova, storia in azienda, elenco compatto (21/12/2026)
 - Elenco dipendenti (`dipendenti_list.html`, `views/dipendenti.py`, `services/contratti_da_sistemare.py`): tessera e filtro «Contratti da sistemare», solo con permesso HR: senza contratto in vigore, a termine senza data di fine, senza livello o CCNL.
 - «Contratto & Inquadramento»: avviso (senza blocco) se un contratto a termine non ha la data di fine, CCNL visibile e modificabile, «Fine periodo di prova» alla registrazione del contratto. «↻ Rinnova» ora mostra anche nelle tendine i valori già compilati.
