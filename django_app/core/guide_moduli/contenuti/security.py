@@ -700,6 +700,17 @@ GUIDA = {
     ],
     "problemi": [
         {
+            "sintomo": "Il SOC segnala una versione vecchia, ma sul PC o sul server il programma è aggiornato",
+            "perche": "WatchGuard rende l'ultimo elenco programmi ricevuto dall'agente, anche se è di mesi fa. Il SOC riconosce il "
+                      "caso quando l'agente nell'elenco è più vecchio di quello vero e da 14 giorni non arrivano novità: "
+                      "le CVE diventano «da verificare» e si apre il ticket per l'agente.",
+            "fare": [
+                "Riavvia l'agente WatchGuard o il PC e controlla nella console WatchGuard che l'elenco dei programmi cambi.",
+                "Se resta fermo, reinstalla l'agente.",
+                "I giorni si cambiano in Impostazioni › «WatchGuard: alert accorpati e ticket automatici» › «Inventario fermo dopo».",
+            ],
+        },
+        {
             "sintomo": "Nella scheda di una CVE la data accanto ai PC è più vecchia di quella dell'inventario",
             "perche": "L'inventario si legge più volte al giorno, ma gli esiti li scrive il ricalcolo degli impatti, che è un lavoro "
                       "a parte. «Esiti calcolati il…» dice a quando risalgono.",

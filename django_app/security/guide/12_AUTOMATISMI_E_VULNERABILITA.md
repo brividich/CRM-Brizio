@@ -378,6 +378,11 @@ In **Impostazioni › WatchGuard: alert accorpati e ticket automatici** (interru
 - **Ticket per l'agente vecchio o fermo**: dopo 7 giorni un ticket per PC, chiuso da solo quando l'agente si aggiorna e si collega o il PC
   è dismesso. Se è fermo più di un PC su cinque (ferie, chiusura) non se ne aprono e i giorni ripartono. Un ticket chiuso a mano non si
   riapre per 30 giorni.
+- **Inventario fermo**: un PC può collegarsi ogni giorno e mandare lo stesso un elenco programmi vecchio di mesi. Il SOC se ne accorge
+  quando nell'elenco l'agente WatchGuard è più vecchio di quello vero e da 14 giorni (modificabili) non arriva nessun programma o
+  versione nuova. Le CVE di quel PC diventano **da verificare**, il ticket per l'agente dice da quando è fermo e la scheda
+  dell'asset lo scrive sopra l'elenco dei software. I programmi che vede anche Defender non cambiano. Si riavvia l'agente o il PC;
+  se non basta si reinstalla l'agente. Quando l'elenco riparte torna tutto normale da solo.
 
 Un alert accorpato si chiude da solo quando i suoi incidenti sono chiusi su WatchGuard e dentro non resta una minaccia diversa.
 

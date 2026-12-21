@@ -5,6 +5,7 @@ aggiornato e si collega, quando il PC sparisce da WatchGuard o quando il suo ass
 
 * **Fermo**: ultima connessione più vecchia di ``wg.ticket_agente.giorni`` giorni.
 * **Vecchio**: versione sotto quella della maggioranza dei PC da altrettanti giorni (la prima volta che si vede si segna).
+* **Inventario fermo**: l'agente si collega ma l'elenco dei programmi non cambia più (``wg_inventario``).
 * **Chiusura aziendale**: se è fermo o indietro più di ``QUOTA_FLOTTA`` dei PC non è un problema dei singoli PC (ferie,
   rilascio a ondate): niente ticket, e i giorni ripartono da quel momento.
 * Un ticket chiuso a mano non si riapre per ``NON_RIAPRIRE_GIORNI`` giorni.
@@ -21,7 +22,7 @@ from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
 from security.models import SecurityAlertActionLog, SecurityRemediationTicket, Severity, Status, WatchGuardDispositivo
-from security.services import soc_settings
+from security.services import soc_settings, wg_inventario
 from security.services.dedup import make_hash
 
 SISTEMA = "watchguard_agente"
@@ -75,9 +76,17 @@ def _problemi(now, giorni: int) -> dict[str, tuple]:
     ripresa = parse_datetime(stato.get("flotta_ferma") or "")
     fermi_ok = not molti(fermi) and (ripresa is None or ripresa < limite)
 
+    inventario = wg_inventario.fermi(now)
+    if molti([d for d in pc if d.host in inventario]):
+        inventario = {}  # succede a troppi PC insieme: è la lettura o WatchGuard, non i singoli agenti
+
     out = {}
     for d in pc:
         motivi = []
+        if d.host in inventario:
+            motivi.append(f"si collega, ma l'elenco dei suoi programmi in WatchGuard è fermo (ultima novità il "
+                          f"{inventario[d.host]:%d/%m/%Y}): le CVE di questo PC restano «da verificare». Riavviare l'agente o il "
+                          "PC; se l'elenco non riparte, reinstallare l'agente")
         if d.device_id in fermi:
             # Dopo una chiusura i giorni ripartono: chi è ancora in ferie non apre un ticket al rientro degli altri.
             if fermi_ok:
@@ -142,7 +151,7 @@ def _chiudi(ticket, now) -> None:
 
     prima = ticket.status
     ticket.status, ticket.closed_at = Status.RESOLVED, now
-    ticket.resolution = ticket.resolution or ("Rientrato: agente aggiornato e collegato, oppure PC dismesso o tolto da WatchGuard.")
+    ticket.resolution = ticket.resolution or ("Rientrato: agente aggiornato e collegato, inventario che si aggiorna, oppure PC dismesso o tolto da WatchGuard.")
     ticket.save(update_fields=["status", "closed_at", "resolution", "updated_at"])
     dettagli = {"old_status": prima, "new_status": Status.RESOLVED, "reason": ticket.resolution}
     SecurityAlertActionLog.objects.create(ticket=ticket, action="case_auto_resolved", actor=AUTO_ACTOR, details=dettagli)

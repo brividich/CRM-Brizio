@@ -700,6 +700,10 @@ SECTIONS = [
                    "Se è fermo più di un PC su cinque (ferie, chiusura) non se ne aprono e i giorni ripartono."),
             Option("wg.ticket_agente.giorni", 7, "Ticket dopo", "Giorni con l'agente vecchio o fermo.", "int", min_value=2,
                    max_value=90, unit="giorni"),
+            Option("wg.inventario_fermo.giorni", 14, "Inventario fermo dopo",
+                   "Giorni senza programmi o versioni nuove su un PC il cui elenco WatchGuard ha un agente più vecchio di quello vero. "
+                   "Le CVE di quel PC diventano «da verificare» e, se i ticket per l'agente sono accesi, si apre il ticket.",
+                   "int", min_value=3, max_value=90, unit="giorni"),
         ],
     },
     {
