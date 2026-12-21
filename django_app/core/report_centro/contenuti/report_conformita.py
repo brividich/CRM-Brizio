@@ -7,7 +7,7 @@ VOCI = [
     voce("report", "Report di conformità",
          "Report per norma e area con evidenze e correzioni, in PDF ed Excel.",
          ("html", "pdf", "xlsx"), route="report_conformita:report", pagina="report_conformita:index",
-         layout=LAYOUT_CORE_PDF, norma="ISO 9001 / 14001 / 45001"),
+         layout=LAYOUT_CORE_PDF, norma="ISO 9001 / EN 9100 / ISO 45001 / ISO 27001 / PdR 125"),
     # Pianificazioni consigliate: «Ultimi 7 giorni» ogni lunedì alle 08:00, «Mese precedente»
     # il giorno 1 alle 08:00; destinatari scelti nella scheda «Pianificati» (riceve solo chi
     # ha il permesso del report, cioè gli amministratori del portale).

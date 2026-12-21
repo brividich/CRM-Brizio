@@ -32,6 +32,22 @@
     <div class="rc-note-inline">Periodo {{ params.periodo_label }} · i report «situazione» sono alla data di oggi</div>
   </form>
 
+  {% if verbale %}
+    <section class="rc-card rc-verbale">
+      <div>
+        <h2 class="rc-section-title">Verbale MOD.062</h2>
+        <div class="rc-note-inline">
+          {% if verbale.aperto %}{{ verbale.aperto }}: {{ verbale.aperto.get_stato_display|lower }}, dati dal {{ verbale.aperto.periodo_dal|date:"d/m/Y" }} al {{ verbale.aperto.periodo_al|date:"d/m/Y" }}{% if not verbale.stesso_periodo %} (periodo diverso da quello di questa pagina){% endif %}.
+          {% elif verbale.ultimo %}Ultimo approvato: {{ verbale.ultimo }}.{% else %}Nessun verbale registrato.{% endif %}
+          {% if verbale.prossimo %}Prossimo riesame entro il {{ verbale.prossimo|date:"d/m/Y" }}{% if verbale.prossimo < oggi %} (scaduto){% endif %}.{% endif %}
+        </div>
+      </div>
+      {% if verbale.aperto %}<a class="btn btn-secondary" href="{% url 'sistema_gestione:riesame_dettaglio' verbale.aperto.pk %}">Apri il verbale</a>
+      {% elif verbale.nuovo_url %}<a class="btn btn-secondary" href="{{ verbale.nuovo_url }}">Crea il verbale con questo periodo</a>
+      {% else %}<a class="btn btn-secondary" href="{% url 'sistema_gestione:riesame_elenco' %}">Vedi i verbali</a>{% endif %}
+    </section>
+  {% endif %}
+
   {% for s in sezioni %}
     {% ifchanged s.area_label %}<h2 class="rc-section-title">{{ s.area_label }}</h2>{% endifchanged %}
     <section class="rc-card rc-riesame-block">
@@ -39,6 +55,7 @@
         <a class="rc-tile-title" href="{% url 'report_conformita:report' s.report.slug %}?da={{ params.date_from|date:'Y-m-d' }}&a={{ params.date_to|date:'Y-m-d' }}">{{ s.report.title }} →</a>
         <div class="rc-tile-foot">{% for cl in s.report.clausole %}<span class="rc-clause">{{ cl }}</span>{% endfor %}</div>
       </div>
+      {% if s.argomento and verbale %}<div class="rc-note-inline">Nel verbale: {{ s.argomento }}</div>{% endif %}
       {% if s.result %}
         {% include "report_conformita/components/_kpis.html" with kpis=s.kpis %}
         {% if s.result.riesame_notes %}<ul class="rc-notes">{% for note in s.result.riesame_notes %}<li>{{ note }}</li>{% endfor %}</ul>{% endif %}

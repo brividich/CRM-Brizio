@@ -9,6 +9,14 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Report conformità: nuovi report, stato, copertura per norma e verbale di riesame (21/12/2026)
+- `report_conformita/reports/integrazioni.py`: sei report nuovi da Suggestion Corner, Schede di sicurezza, RENTRI, incidenti SOC, Registro accessi e parità di genere (UNI/PdR 125, solo numeri aggregati).
+- `report_conformita/stato.py`, `index.html`: stato e indicatore principale su ogni report, in alto quelli critici; cache 30 minuti e calcolo a giri con HTMX.
+- `report_conformita/copertura.py`, `copertura.html`: copertura per punto della norma con report, pagine del portale, rilievi aperti, audit e certificato dal SGI.
+- Riesame: collegato al verbale MOD.062 (apri o crea sullo stesso periodo); i report nuovi e quelli IT mancanti entrano negli argomenti del verbale (`sistema_gestione/services/riesame.py`, `riesame_views.py`).
+- «Non conformità e azioni di miglioramento»: filtro UNI/PdR 125.
+- Nuovo permesso `report_conformita.parita.view` (default admin e HR), creato dal bootstrap ACL. Guida, scheda modulo e test `tests_integrazioni.py`. Nessuna migrazione; serve `collectstatic`.
+
 ### Anagrafica: messaggi di esito in quattro pagine Formazione e test riallineati (21/12/2026)
 - `formazione_edizioni_copia.html`, `formazione_giorno.html`, `formazione_hrtools_confronto.html`, `formazione_registro_corsi.html`: mostrano i messaggi di esito, prima non comparivano.
 - Test di Anagrafica aggiornati alle regole in vigore (qualifiche da seguire, allegati .mp4, menu Ruoli, archivio report) e file chiusi su Windows. `tests_mansioni_rischio_unificazione.py` torna indietro di oltre 150 migrazioni: si esegue solo con `PN_TEST_MIGRAZIONI=1`. Nessuna migrazione, niente `collectstatic`.

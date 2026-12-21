@@ -25,7 +25,7 @@ ARGOMENTI = [
     ("c", Riesame.GRUPPO_INGRESSO, "Politica aziendale: adeguatezza e diffusione", ()),
     ("d", Riesame.GRUPPO_INGRESSO, "Risultati rispetto agli obiettivi e azioni operative non chiuse", ()),
     ("e", Riesame.GRUPPO_INGRESSO, "Prestazioni dei processi e indicatori",
-     ("verifiche-periodiche", "manutenzione", "processi-speciali")),
+     ("verifiche-periodiche", "manutenzione", "processi-speciali", "presa-visione")),
     ("f", Riesame.GRUPPO_INGRESSO, "Risultati degli audit interni e dell'ente di certificazione",
      ("audit-interni", "certificazioni-audit-esterni")),
     ("g", Riesame.GRUPPO_INGRESSO, "Clienti: reclami e soddisfazione", ()),
@@ -33,16 +33,24 @@ ARGOMENTI = [
     ("i", Riesame.GRUPPO_INGRESSO, "Risultati dei fornitori", ("albo-fornitori",)),
     ("j", Riesame.GRUPPO_INGRESSO, "Adeguatezza delle risorse", ("competenze", "efficacia-formazione")),
     ("l", Riesame.GRUPPO_INGRESSO, "Modifiche al sistema per innovazioni tecniche e organizzative", ()),
-    ("m", Riesame.GRUPPO_INGRESSO, "Opportunità e richieste di miglioramento", ()),
+    ("m", Riesame.GRUPPO_INGRESSO, "Opportunità e richieste di miglioramento", ("suggerimenti",)),
     ("o", Riesame.GRUPPO_INGRESSO, "Ambiente di lavoro: temperatura, umidità, illuminazione, pulizia", ()),
-    ("SSL", Riesame.GRUPPO_INGRESSO, "Salute e sicurezza sul lavoro", ("eventi-sicurezza", "dpi", "scadenziario-legale")),
-    ("ISMS", Riesame.GRUPPO_INGRESSO, "Sicurezza delle informazioni", ("dichiarazione-applicabilita", "sicurezza-it")),
-    ("PdR", Riesame.GRUPPO_INGRESSO, "Parità di genere: esiti del Comitato Guida", ()),
+    ("SSL", Riesame.GRUPPO_INGRESSO, "Salute e sicurezza sul lavoro",
+     ("eventi-sicurezza", "dpi", "scadenziario-legale", "sostanze-chimiche", "rifiuti")),
+    ("ISMS", Riesame.GRUPPO_INGRESSO, "Sicurezza delle informazioni",
+     ("dichiarazione-applicabilita", "sicurezza-it", "incidenti-informatici", "registro-accessi", "revisione-accessi",
+      "inventario-it", "licenze-software")),
+    ("PdR", Riesame.GRUPPO_INGRESSO, "Parità di genere: esiti del Comitato Guida", ("parita-genere",)),
     ("U1", Riesame.GRUPPO_USCITA, "Opportunità di miglioramento decise", ()),
     ("U2", Riesame.GRUPPO_USCITA, "Modifiche decise al sistema di gestione", ()),
     ("U3", Riesame.GRUPPO_USCITA, "Risorse necessarie", ()),
 ]
 _REPORT_PER_CODICE = {codice: report for codice, _gruppo, _titolo, report in ARGOMENTI}
+
+
+def argomento_per_report() -> dict[str, str]:
+    """In quale argomento del verbale entrano gli indicatori di ogni report di Report conformità."""
+    return {slug: f"{codice}) {titolo}" for codice, _gruppo, titolo, report in ARGOMENTI for slug in report}
 
 
 class TransizioneNonAmmessa(Exception):
