@@ -63,6 +63,44 @@ def dati(alert) -> dict:
     return blocco if isinstance(blocco, dict) else {}
 
 
+# --- Scheda dell'alert -----------------------------------------------------------------------------
+
+FERMATE = {"Bloccato", "In quarantena", "Disinfettato", "Processo terminato"}
+
+
+def riepilogo(alert) -> dict | None:
+    """Le segnalazioni accorpate per la scheda: una riga per PC e minaccia, con chi l'ha vista e come è finita.
+
+    ThreatSync non dice il nome della minaccia: la sua segnalazione va sulla riga del PC, se la minaccia è una sola."""
+    blocco = dati(alert)
+    segnalazioni = blocco.get("segnalazioni") or []
+    if not segnalazioni:
+        return None
+    nomi: dict[str, set] = {}
+    for s in segnalazioni:
+        nomi.setdefault(s["host"], set()).update({s["nome"]} - {""})
+    gruppi: dict[tuple, list] = {}
+    for s in sorted(segnalazioni, key=lambda s: parse_datetime(s["quando"])):
+        unico = next(iter(nomi[s["host"]])) if len(nomi[s["host"]]) == 1 else ""
+        nome = s["nome"] or unico
+        gruppi.setdefault((s["host"], nome or s["tipo"]), []).append(s)
+    righe = []
+    for (_host, minaccia), voci in gruppi.items():
+        esiti = sorted({s["azione"] for s in voci} - {""})
+        prima, ultima = voci[0]["quando_testo"], voci[-1]["quando_testo"]
+        quando = prima if prima == ultima else f"{prima} – {ultima[11:] if prima[:10] == ultima[:10] else ultima}"
+        righe.append({"pc": voci[-1]["pc"], "minaccia": minaccia, "quando": quando, "volte": len(voci),
+                      "percorsi": sorted({s.get("percorso") or "" for s in voci} - {""}), "fonti": sorted({s["fonte"] for s in voci}),
+                      "esito": ", ".join(esiti), "fermata": bool(esiti) and set(esiti) <= FERMATE,
+                      "chiuso": all(s.get("chiuso") for s in voci)})
+    n = len({s["host"] for s in segnalazioni})
+    titolo = f"{n} PC colpiti" if n > 1 else "1 PC colpito"
+    if all(r["fermata"] for r in righe):
+        titolo += ", minaccia fermata " + ("su tutti" if n > 1 else "sul PC")
+    return {"titolo": titolo, "righe": righe, "segnalazioni": len(segnalazioni), "ondata": blocco.get("genere") == ONDATA,
+            "fonti": blocco.get("fonti") or [], "account": blocco.get("account") or []}
+
+
 # --- Dalle fonti alla segnalazione ----------------------------------------------------------------
 
 def _segnalazione(fonte, rif, host, pc, quando, tipo="", nome="", firma="", azione="", account="", percorso="") -> dict:

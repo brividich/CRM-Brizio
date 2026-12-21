@@ -84,7 +84,7 @@ La **Coda alert** è l'elenco di ciò che il motore ha giudicato un problema. Fi
 
 La scheda dell'alert va dall'alto in basso così:
 
-- **Cosa è successo**: in testa gravità, stato, quando è nato e la presa in carico; sotto «Collegato a» (PC, asset, persona, fornitore, incidente), il **Controllo** che è scattato scritto in parole e i dati dell'evento in chiaro (MAC, switch, porta, VLAN, utente, computer, ora…), senza voci vuote né codici interni.
+- **Cosa è successo**: in testa gravità, stato, quando è nato e la presa in carico; sulla riga sotto PC, asset, persona, fornitore e incidente collegati, poi il **Controllo** che è scattato scritto in parole e i dati dell'evento in chiaro (MAC, switch, porta, VLAN, utente, computer, ora…), senza voci vuote né codici interni.
 - **Il dispositivo**: se l'evento cita un MAC, un IP o il nome di un computer, il portale lo risolve con i dati di rete (switch, DHCP, Intune, WatchGuard, punti rete degli asset): nome e da dove viene, indirizzo IP, produttore e che cos'è, asset collegato (o «Crea asset»), dove era nell'alert e dove è adesso, VLAN, presenza ora per ora negli ultimi 7 giorni e i fatti salienti (prima volta in rete, cambi di porta). Se il lease DHCP di quell'IP è passato a un altro dispositivo, il riquadro resta sul MAC dell'evento. Un IP esterno (da internet) non ha riquadro: è già in «Cosa sappiamo» con gli accessi da quell'indirizzo.
 - **Cosa sappiamo dagli altri dati del portale**: gli stessi indirizzi, utenti, PC o job incrociati con lo storico (accessi VPN, backup, asset), i precedenti e gli alert simili già chiusi o scartati.
 - **Come rispondere**: la procedura consigliata per quel tipo di alert. **Apri ticket con questi passi** crea il ticket con i passi già come attività.
@@ -101,7 +101,7 @@ Più in basso: il ticket collegato e la timeline dell'alert. Le occorrenze compa
 | Chiudi | Si sceglie **perché**, con un clic: **Corretto** (si scrive cosa si è fatto), **Si è sistemato da solo**, **Normale, è voluto**, **Rischio accettato** (si scrive perché), **Falso allarme**, **Doppione**, **PC spento o fuori rete**. L'esito (risolto, non rilevante, rischio accettato, falso positivo) lo ricava il portale. Senza motivo l'alert non si chiude, anche in blocco: in Proposte AI, nel pannello dei backup e in «Chiudi insieme» lo stesso elenco è nella tendina «Perché lo chiudi?» |
 | Silenzia | Rumore noto su questo alert |
 | Riapri | Un alert chiuso va ripreso in mano |
-| Riverifica: c'è ancora? | Prima di chiudere a mano: rifà il controllo con i dati di adesso (vedi sotto) |
+| Riverifica | Prima di chiudere a mano: rifà il controllo con i dati di adesso (vedi sotto) |
 
 ### Riverifica: c'è ancora?
 

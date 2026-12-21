@@ -16,6 +16,9 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 - Elenco più compatto (`formazione_design.css`, `.fmd-compatta`): tessere su una riga, testata su una riga, tendine dei filtri leggibili, «Contratti in scadenza» solo se ce ne sono.
 - Guida dell'elenco, Centro guide, `docs/moduli/anagrafica.md`. Test: `tests_contratti_prova_storia.py`. Nessuna migrazione; serve `collectstatic`.
 
+### SOC: scheda alert senza riquadri grigi (21/12/2026)
+- `security/templates/security/alert_detail.html`, `partials/alert_lifecycle_panel.html`, `partials/alert_accorpato.html`, `security/static/security/scheda-alert.css` (nuovo, serve `collectstatic`): dati su una riga sottile, azioni compatte a destra; negli alert WatchGuard accorpati una riga per PC e minaccia (`wg_minacce.riepilogo`). Vale per tutte le schede alert. Guide aggiornate.
+
 ### Anagrafica: messaggi di esito in quattro pagine Formazione e test riallineati (21/12/2026)
 - `formazione_edizioni_copia.html`, `formazione_giorno.html`, `formazione_hrtools_confronto.html`, `formazione_registro_corsi.html`: mostrano i messaggi di esito, prima non comparivano.
 - Test di Anagrafica aggiornati alle regole in vigore (qualifiche da seguire, allegati .mp4, menu Ruoli, archivio report) e file chiusi su Windows. `tests_mansioni_rischio_unificazione.py` torna indietro di oltre 150 migrazioni: si esegue solo con `PN_TEST_MIGRAZIONI=1`. Nessuna migrazione, niente `collectstatic`.

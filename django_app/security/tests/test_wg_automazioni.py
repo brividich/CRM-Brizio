@@ -139,10 +139,27 @@ class AccorpaTests(TestCase):
         evaluate_security_rules()
         self.client.force_login(get_user_model().objects.create_superuser("soc-sint", "soc@example.com", "x"))
         r = self.client.get(reverse("security:alert_detail", args=[_aperti().get().pk]), follow=True)
-        self.assertContains(r, "Segnalazioni accorpate (3)")
+        self.assertContains(r, "Segnalazioni accorpate: 3")
+        self.assertContains(r, "3 PC colpiti, minaccia fermata su tutti")
         self.assertContains(r, "PC-SINT-03")
         self.assertContains(r, "finto.exe")
         self.assertNotContains(r, "Latest decision")  # niente righe tecniche grezze
+
+    def test_riepilogo_una_riga_per_pc_con_le_fonti(self):
+        watchguard_eventi.salva(1, [_ril(1), _ril(2), _ril(3)])
+        threatsync_api.salva([_inc(1)])
+        evaluate_security_rules()
+        r = wg_minacce.riepilogo(_aperti().get())
+        self.assertEqual((len(r["righe"]), r["segnalazioni"]), (3, 4))
+        self.assertEqual([x["fonti"] for x in r["righe"] if x["pc"] == "PC-SINT-01"], [["Endpoint Security", "ThreatSync"]])
+
+    def test_riepilogo_non_dice_fermata_se_e_passata(self):
+        watchguard_eventi.salva(1, [_ril(1)])
+        evaluate_security_rules()
+        alert = _aperti().get()
+        alert.decision_trace["accorpato"]["segnalazioni"][0]["azione"] = "Consentito"
+        r = wg_minacce.riepilogo(alert)
+        self.assertEqual((r["titolo"], r["righe"][0]["fermata"]), ("1 PC colpito", False))
 
 
 class RumoreERiordinoTests(TestCase):

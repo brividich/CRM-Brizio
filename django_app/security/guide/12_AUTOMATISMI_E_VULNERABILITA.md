@@ -367,7 +367,7 @@ Nella scheda asset la riga **Visto da** usa questi dati: «WatchGuard · protezi
 In **Impostazioni › WatchGuard: alert accorpati e ticket automatici** (interruttori accesi di serie):
 
 - **Un solo alert per minaccia e PC**: Endpoint Security, ThreatSync e Firebox sullo stesso PC entro 24 ore finiscono in un alert solo.
-  La scheda mostra **Segnalazioni accorpate** con quando, PC, fonte, cosa ed esito. La stessa minaccia sullo stesso PC si accorpa per
+  La scheda mostra una riga per PC e minaccia: quando, file, chi l'ha vista (**Visto da**) ed esito. La stessa minaccia sullo stesso PC si accorpa per
   30 giorni; una minaccia diversa su un alert silenziato o rimandato apre comunque un alert nuovo.
 - **Stessa minaccia su più PC**: almeno 3 PC in 10 minuti aprono un alert **critico** con i PC e l'account usato, al posto di uno per PC.
   Parte anche un messaggio Telegram: dice la minaccia e quanti PC, mai i nomi.
