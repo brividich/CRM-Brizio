@@ -268,7 +268,7 @@ GUIDA = {
                       "BIOS». In Patch e protezione la riga «Licenze …» con usate, libere e scadenza; alert a 60 e 30 giorni."),
                 ("p", "Alert accorpati e ticket automatici (Impostazioni › «WatchGuard: alert accorpati e ticket automatici», accesi di "
                       "serie). «Un solo alert per minaccia e PC»: quello che Endpoint Security, ThreatSync e Firebox dicono dello stesso PC "
-                      "entro 24 ore sta in un alert solo, con la tabella «Segnalazioni accorpate» nella scheda; la stessa minaccia sullo "
+                      "entro 24 ore sta in un alert solo, con una riga per PC e minaccia nella scheda; la stessa minaccia sullo "
                       "stesso PC si accorpa per 30 giorni. «Stessa minaccia su più PC»: malware, exploit, intrusioni o indicatori di "
                       "attacco uguali su almeno 3 PC in 10 minuti aprono un alert critico con i PC e l'account usato, e un messaggio "
                       "Telegram senza nomi. «Solo conteggio per ciò che il Firebox ha già bloccato»: gli incidenti bassi visti solo dal "
@@ -526,7 +526,7 @@ GUIDA = {
                       "poi «Il dispositivo»: il MAC, l'IP o il nome di computer dell'evento risolto con i dati di rete (nome, IP, "
                       "produttore, asset, dove era e dove è adesso, VLAN, presenza ora per ora negli ultimi 7 giorni). Le "
                       "sezioni vuote (occorrenze singole, evidenze, report) non compaiono; l'AI sta sotto i fatti."),
-                ("p", "Collegamenti: la scheda dell'alert mostra «Collegato a» (PC, asset, persona, fornitore) e «Apri incidente»; "
+                ("p", "Collegamenti: la scheda dell'alert mostra sotto la testata PC, asset, persona e fornitore; «Apri incidente» è fra le azioni a destra; "
                       "l'incidente elenca i PC coinvolti; la scheda PC confronta l'utente di Intune con l'assegnatario dell'asset "
                       "(«Fonti in disaccordo», «Assegna l'asset a …») e mostra i ticket dell'asset; il ticket SOC ha «Apri il ticket "
                       "per la ditta», che crea il ticket nel modulo Ticket delegato al fornitore e li collega."),
