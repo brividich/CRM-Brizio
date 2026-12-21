@@ -1,0 +1,19 @@
+{% extends "core/base.html" %}
+{% block title %}Avvio guidato{% endblock %}
+{% block extra_head %}{% include "sistema_gestione/components/_styles.html" %}{% endblock %}
+{% block content %}{% load sg_guida %}{% sg_menu %}{% sg_guida_link %}
+<div class="rc-wrap">
+  <h1 class="page-h">Avvio guidato</h1>
+  <section class="rc-card sg-section">
+    <div class="sg-testa"><h2>{{ fatti }} passi fatti su {{ passi|length }}</h2></div>
+    <progress style="color-scheme:light" max="{{ passi|length }}" value="{{ fatti }}" aria-label="Passi fatti"></progress>
+    <div class="sg-table-scroll"><table class="sg-table"><thead><tr><th>Passo</th><th>Situazione</th><th></th></tr></thead><tbody>
+      {% for p in passi %}<tr>
+        <td><span class="sg-badge {% if p.fatto %}ok{% else %}warn{% endif %}">{% if p.fatto %}Fatto{% else %}Da fare{% endif %}</span> <strong>{{ p.titolo }}</strong></td>
+        <td>{{ p.stato }}</td>
+        <td>{% if p.url %}<a class="btn btn-sm {% if p.fatto %}btn-secondary{% endif %}" href="{{ p.url }}">{{ p.azione }}</a>{% endif %}</td>
+      </tr>{% empty %}<tr><td colspan="3">Il tuo profilo non include audit, SoA o riesame.</td></tr>{% endfor %}
+    </tbody></table></div>
+  </section>
+</div>
+{% endblock %}

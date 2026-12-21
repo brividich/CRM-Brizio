@@ -24,6 +24,7 @@
           <div class="fmd-hero-eyebrow"><span class="fmd-dot"></span>Qualità / SGI · Costruzioni Novicrom · MOD.174 Rev.0</div>
           <h1><svg class="fmd-ico fmd-cap"><use href="#i-clipboard"/></svg>{% if voce %}Modifica voce n. {{ voce.numero }}{% else %}Nuovo inserimento · n. {{ numero_preview }}{% endif %}</h1>
           <p class="fmd-sub">Compila la voce del registro OFI/NC secondo il MOD.174 SGI. Scegli se è una <strong>Opportunità di miglioramento (OFI)</strong> o una <strong>Non conformità (NC)</strong>.</p>
+          {% if evento_origine %}<p class="fmd-sub">Da <a href="{{ evento_origine.url }}" style="color:inherit;font-weight:700;text-decoration:underline;">{{ evento_origine.etichetta }}</a>: la voce resta collegata all'evento.</p>{% endif %}
           {% if processo_origine %}<p class="fmd-sub">Dalla scheda del processo <a href="{% url 'sistema_gestione:processo_dettaglio' processo_origine.pk %}" style="color:inherit;font-weight:700;text-decoration:underline;">{{ processo_origine }}</a>: processo, responsabile e norme sono già proposti.</p>{% endif %}
         </div>
       </div>
@@ -99,7 +100,7 @@
         </div>
 
         <div style="margin-top:18px;display:flex;gap:9px;justify-content:flex-end;flex-wrap:wrap;">
-          <a href="{% if voce %}{% url 'registro_ofi:dettaglio' voce.pk %}{% elif processo_origine %}{% url 'sistema_gestione:processo_dettaglio' processo_origine.pk %}#ofi{% else %}{% url 'registro_ofi:home' %}{% endif %}" class="fmd-btn fmd-btn-ghost">Annulla</a>
+          <a href="{% if voce %}{% url 'registro_ofi:dettaglio' voce.pk %}{% elif evento_origine %}{{ evento_origine.url }}{% elif processo_origine %}{% url 'sistema_gestione:processo_dettaglio' processo_origine.pk %}#ofi{% else %}{% url 'registro_ofi:home' %}{% endif %}" class="fmd-btn fmd-btn-ghost">Annulla</a>
           <button type="submit" class="fmd-btn fmd-btn-primary">{% if voce %}Salva modifiche{% else %}Crea voce{% endif %}</button>
         </div>
       </form>

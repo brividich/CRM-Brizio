@@ -30,6 +30,13 @@ GUIDA = {
                     ("Panoramica", "la pagina iniziale del modulo: certificati in alto e, in quattro colonne (In ritardo, Entro 30 giorni, "
                      "Più avanti, Senza data), sorveglianze, piani azioni, audit, CAR scadute e qualifiche. "
                      "Il menu in alto porta a tutte le pagine del modulo e a Registro OFI, Qualifiche e Scadenzario."),
+                    ("Avvio guidato", "i passi che mancano per usare il modulo. Checklist EN 9100, SoA e analisi del rischio "
+                     "si caricano dal modulo in vigore nella libreria CN-SGI, con anteprima e conferma."),
+                    ("Collegamenti ai processi", "regole reparto → processo per non conformità, incidenti, suggerimenti e "
+                     "incidenti informatici; i casi dubbi si decidono uno per uno. Gli eventi compaiono in «Altri moduli» "
+                     "nella scheda del processo e pesano sulla priorità degli audit."),
+                    ("Indicatori automatici", "misurati ogni mese dai numeri di Report conformità, con target, commento "
+                     "se fuori target e riporto nel verbale di riesame."),
                     ("Riesame", "verbale MOD.062: argomenti con gli indicatori del periodo, obiettivi precedenti da valutare, "
                      "nuovi obiettivi con responsabile e scadenza; il DIG approva e il verbale non cambia più. Riesame "
                      "annuale e obiettivi compaiono nello Scadenzario. Permessi separati: consulta, prepara, approva."),
@@ -64,6 +71,8 @@ GUIDA = {
                     "Registro OFI: permessi e solleciti sono nella guida del modulo Registro OFI / NC.",
                     "«Checklist per norma» (EN 9100, ISO 45001, UNI/PdR 125): la consultazione segue il permesso di "
                     "consultazione audit, creazione bozze, modifica e attivazione il permesso di modifica audit.",
+                    "Avvio guidato: caricare la checklist richiede il permesso di modifica audit, caricare la SoA quello di "
+                    "modifica SoA. Collegamenti, target e commenti degli indicatori: modifica audit.",
                     "Audit ISMS: compila il rapporto solo il team assegnato all'audit; la proposta di revisione della SoA "
                     "dopo la chiusura richiede il permesso di modifica della SoA.",
                 ]),

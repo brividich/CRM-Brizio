@@ -10,10 +10,20 @@ from . import isms_views
 from . import checklist_views
 from . import rischio_views
 from . import riesame_views
+from . import integrazione_views
 
 app_name = "sistema_gestione"
 
 urlpatterns = [
+    path("avvio/", integrazione_views.avvio, name="avvio"),
+    path("avvio/<str:tipo>/", integrazione_views.avvio_modulo, name="avvio_modulo"),
+    path("collegamenti/", integrazione_views.collegamenti, name="collegamenti"),
+    path("indicatori/", integrazione_views.indicatori, name="indicatori"),
+    path("indicatori/rileva/", integrazione_views.indicatori_rileva, name="indicatori_rileva"),
+    path("indicatori/misura/<int:pk>/commento/", integrazione_views.indicatore_commento, name="indicatore_commento"),
+    path("audit/processi/<int:pk>/evento/", integrazione_views.evento_processo, name="processo_evento"),
+    path("audit/processi/<int:pk>/documento/<int:collegamento_pk>/", integrazione_views.documento_processo,
+         name="processo_documento"),
     path("audit/<int:pk>/preparazione/", procedure_views.preparazione, name="procedura_preparazione"),
     path("audit/<int:pk>/preparazione/ai/", procedure_views.preparazione_ai, name="procedura_preparazione_ai"),
     path("audit/car/<int:pk>/", procedure_views.car, name="procedura_car"),

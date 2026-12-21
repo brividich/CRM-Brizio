@@ -13,6 +13,9 @@ ORIGINI = (
     ("audit_interno", "Audit interni"),
     ("audit_esterno", "Audit degli enti"),
     ("mod133", "Specifiche / MOD.133"),
+    ("nc", "Non conformità di produzione"),
+    ("incidente", "Segnalazioni di sicurezza"),
+    ("suggerimento", "Suggestion Corner"),
     ("manuale", "Inserite a mano"),
 )
 
@@ -33,7 +36,9 @@ def tipo_origine(voce) -> str:
         return "audit_esterno"
     if modello == "rigamod133" or voce.modulo_origine == "gestione_specifiche":
         return "mod133"
-    return "manuale"
+    from .da_modulo import PER_MODELLO
+
+    return PER_MODELLO.get(modello, "manuale")
 
 
 def origine(voce) -> dict | None:
@@ -54,6 +59,10 @@ def origine(voce) -> dict | None:
         specifica = oggetto.mod133.specifica
         return {"tipo": tipo, "etichetta": f"MOD.133 della specifica {specifica.codice}",
                 "url": _url("gestione_specifiche:dettaglio", specifica.pk)}
+    if oggetto is not None:
+        from .da_modulo import etichetta, url_evento
+
+        return {"tipo": tipo, "etichetta": etichetta(tipo, oggetto), "url": url_evento(tipo, oggetto.pk)}
     # L'oggetto d'origine non c'è più: resta l'indicazione del modulo, senza link.
     return {"tipo": tipo, "etichetta": dict(ORIGINI)[tipo] + " (oggetto non più presente)", "url": ""}
 

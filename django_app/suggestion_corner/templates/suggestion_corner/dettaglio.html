@@ -12,7 +12,7 @@
         <span class="sc-badge" data-stato="{{ seg.stato }}">{{ seg.stato_label }}</span>
       </h1>
     </div>
-    {% if is_team %}<a href="{% url 'suggestion_corner:modifica' seg.pk %}" class="hub-btn">Modifica</a>{% endif %}
+    <div style="display:flex;gap:8px;flex-wrap:wrap">{% load registro_ofi_collegata %}{% ofi_collegata "suggerimento" seg.pk "hub-btn" %}{% if is_team %}<a href="{% url 'suggestion_corner:modifica' seg.pk %}" class="hub-btn">Modifica</a>{% endif %}</div>
   </div>
 
 

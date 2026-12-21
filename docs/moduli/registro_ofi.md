@@ -8,6 +8,8 @@ Area **Qualità** · URL `/ofi-registro/` · codice [`django_app/registro_ofi/`]
 
 **Registro OFI / NC**: modulo dedicato alle opportunità di miglioramento e alle non conformità del sistema di gestione, fedele al MOD.174 - SGI Registro OFI_NC Rev.0. Dashboard, registro MOD.174, «Le mie voci», scheda della voce con PDCA guidato, evidenze, cronologia e collegamenti a audit interni, audit degli enti, specifiche (MOD.133), catalogo processi e azioni correttive MT CN 11.
 
+**Porta nel Registro OFI (21/12/2026):** pulsante nel dettaglio di non conformità di produzione, segnalazioni di sicurezza e suggerimenti (`registro_ofi/da_modulo.py`, tag `ofi_collegata`). Apre `nuovo/?origine=<nc|incidente|suggerimento>&id=<id>` già compilato; al salvataggio la voce resta collegata all'evento, una sola per evento. Serve il permesso di inserimento e la visibilità dell'evento nel suo modulo; i nomi delle persone non vengono copiati.
+
 ## Pagine
 
 | URL | Rotta | Cosa fa | Permesso |

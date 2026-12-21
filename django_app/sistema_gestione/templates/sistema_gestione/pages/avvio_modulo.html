@@ -1,0 +1,23 @@
+{% extends "core/base.html" %}
+{% block title %}{{ page_title }}{% endblock %}
+{% block extra_head %}{% include "sistema_gestione/components/_styles.html" %}{% endblock %}
+{% block content %}{% load sg_guida %}{% sg_menu %}{% sg_guida_link %}
+<div class="rc-wrap">
+  <a class="rc-back" href="{% url 'sistema_gestione:avvio' %}">← Avvio guidato</a>
+  <h1 class="page-h">{{ lettura.documento.codice }} Rev.{{ lettura.documento.revisione }}</h1>
+  <section class="rc-card sg-section">
+    <h2>Contenuto letto dalla libreria CN-SGI</h2>
+    <p class="sg-muted">{{ lettura.documento.nome_file }}</p>
+    <div class="sg-table-scroll"><table class="sg-table"><tbody>
+      {% for nome, valore in lettura.righe %}<tr><th scope="row">{{ nome }}</th><td>{{ valore }}</td></tr>{% endfor %}
+    </tbody></table></div>
+    {% for a in lettura.avvisi %}<p><span class="sg-badge warn">Attenzione</span> {{ a }}</p>{% endfor %}
+    {% if lettura.blocco %}<p><span class="sg-badge">Niente da caricare</span> {{ lettura.blocco }}</p>
+    {% else %}
+    <p>{% if lettura.tipo == "checklist" %}La checklist entra subito in uso per i prossimi audit EN 9100, al posto della revisione attiva.{% else %}La SoA e l'analisi del rischio entrano in bozza: valgono solo dopo l'approvazione della Direzione.{% endif %}</p>
+    <form method="post" class="sg-actions">{% csrf_token %}<input type="hidden" name="impronta" value="{{ lettura.impronta }}">
+      <button class="btn" type="submit">Carica nel portale</button><a class="btn btn-secondary" href="{% url 'sistema_gestione:avvio' %}">Annulla</a></form>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

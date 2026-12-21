@@ -4,7 +4,7 @@
   <h2>{{ a.titolo }}</h2>
   {% if a.indicatori %}<div class="sg-testa sg-rz-dati-testa"><span>Dati del periodo</span>{% if puo_modificare %}<button class="sg-rz-link" type="submit" form="rz-indicatori" name="next" value="arg-{{ a.pk }}">Aggiorna gli indicatori</button>{% endif %}</div>{% endif %}
   {% for r in a.indicatori %}<div class="sg-rz-report">
-    <a href="{% url 'report_conformita:report' r.slug %}">{{ r.titolo }}</a>{% if r.errore %} <span class="sg-badge warn">Non calcolabile</span>{% endif %}
+    <a href="{% if r.slug %}{% url 'report_conformita:report' r.slug %}{% else %}{% url 'sistema_gestione:indicatori' %}{% endif %}">{{ r.titolo }}</a>{% if r.errore %} <span class="sg-badge warn">Non calcolabile</span>{% endif %}
     {% if r.kpi %}<div class="sg-rz-dati">{% for k in r.kpi %}<div><span>{{ k.label }}</span><strong>{{ k.value }}</strong></div>{% endfor %}</div>{% endif %}
   </div>{% endfor %}
   {% if puo_modificare %}<label class="sg-rz-etichetta" for="analisi-{{ a.pk }}">{% if etichetta == "Decisione" %}Decisione della Direzione{% else %}Analisi della Direzione{% endif %}</label>
