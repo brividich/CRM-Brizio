@@ -1,0 +1,56 @@
+{% extends "core/base.html" %}
+
+{% block title %}Documenti delle edizioni | Impostazioni formazione | Anagrafica HR{% endblock %}
+
+{% block extra_head %}
+{% include "anagrafica/components/_hr_restyle.html" %}
+{% include "anagrafica/components/_fm_style.html" %}
+<style>
+.di-t td{padding-top:5px;padding-bottom:5px}
+.di-t input[type=checkbox]{min-height:0;width:16px;height:16px;margin:0}
+.di-t .fm-input{min-height:34px;padding:4px 10px}
+.di-riga{display:flex;gap:10px;align-items:flex-start;padding:14px 16px;font-size:13.5px}
+.di-riga input{min-height:0;width:16px;height:16px;margin:2px 0 0}
+.di-riga small{display:block;color:var(--text-mid,#64748b);font-size:12.5px}
+</style>
+{% endblock %}
+
+{% block subnav %}{% include "anagrafica/components/subnav.html" %}{% endblock %}
+
+{% block content %}
+<div class="hr-shell" id="ana-root">
+  {% include "anagrafica/components/flash_messages.html" %}
+  <div class="hr-hero"><div><h1 style="margin:0;font-size:24px;color:#fff;">Documenti delle edizioni</h1></div></div>
+  <form method="post" class="hr-card" style="padding:0;">
+    {% csrf_token %}
+    <div style="overflow-x:auto;" data-table-enhanced="0">
+      <table class="hr-table di-t">
+        <thead><tr><th style="width:80px;">Ordine</th><th>Tipo di documento</th><th style="width:240px;">Quando serve</th><th style="width:80px;">Attivo</th><th style="width:120px;">In uso</th><th style="width:60px;"></th></tr></thead>
+        <tbody>
+          {% for t in tipi %}
+          <tr>
+            <td><input class="fm-input" type="number" min="0" max="999" name="ordine_{{ t.pk }}" value="{{ t.ordine }}" aria-label="Ordine di {{ t.nome }}"></td>
+            <td><input class="fm-input" name="nome_{{ t.pk }}" value="{{ t.nome }}" maxlength="80" required aria-label="Nome del tipo"></td>
+            <td><select class="fm-input" name="richiesto_{{ t.pk }}" data-no-search aria-label="Quando serve {{ t.nome }}">{% for v, l in scelte %}<option value="{{ v }}"{% if v == t.richiesto %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></td>
+            <td>{% if t.codice == registro %}<span title="Lo usano il fascicolo e la lettura delle scansioni">Sempre</span>{% else %}<input type="checkbox" name="attivo_{{ t.pk }}" value="1"{% if t.attivo %} checked{% endif %} aria-label="{{ t.nome }} attivo">{% endif %}</td>
+            <td class="muted">{{ t.n_usati }}</td>
+            <td>{% if not t.di_sistema and not t.n_usati %}<button type="submit" class="hr-btn hr-btn-sm hr-btn-danger" name="elimina" value="{{ t.pk }}" formnovalidate title="Elimina il tipo" aria-label="Elimina {{ t.nome }}">✕</button>{% endif %}</td>
+          </tr>
+          {% endfor %}
+          <tr>
+            <td class="muted">Nuovo</td>
+            <td><input class="fm-input" name="nome_nuovo" maxlength="80" placeholder="Es. Test di verifica" aria-label="Nome del nuovo tipo"></td>
+            <td><select class="fm-input" name="richiesto_nuovo" data-no-search aria-label="Quando serve il nuovo tipo">{% for v, l in scelte %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select></td>
+            <td colspan="3"></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <label class="di-riga"><input type="checkbox" name="allega_registro" value="1"{% if config.allega_registro %} checked{% endif %}>
+      <span>La scansione letta diventa il registro firmato<small>Il foglio con QR, letto dalla pagina o dalla cartella, si allega da solo alla sua giornata.</small></span></label>
+    <div style="display:flex;justify-content:flex-end;gap:8px;padding:0 16px 16px;">
+      <button type="submit" class="hr-btn hr-btn-primary">Salva</button>
+    </div>
+  </form>
+</div>
+{% endblock %}

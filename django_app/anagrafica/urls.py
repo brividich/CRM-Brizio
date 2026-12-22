@@ -2,6 +2,7 @@ from django.urls import path
 
 from . import views
 from . import views_menu_modulo
+from . import views_allegati
 from . import views_dispense
 from . import views_formazione_giorno
 from . import views_attestati_sicurezza
@@ -927,6 +928,9 @@ urlpatterns = [
     path("formazione/attestati-cartella/file/<int:riga_id>/", views_attestati_cartella.attestati_cartella_file, name="formazione_attestati_cartella_file"),
     # Allegati formazione (registro firme firmato / materiale): livello sessione o lezione
     path("formazione/sessioni/<int:sessione_id>/allegati/upload", views.formazione_allegato_upload, name="formazione_allegato_upload"),
+    path("formazione/sessioni/<int:sessione_id>/allegati/azione", views_allegati.formazione_allegati_azione, name="formazione_allegati_azione"),
+    path("formazione/sessioni/<int:sessione_id>/allegati/zip", views_allegati.formazione_allegati_zip, name="formazione_allegati_zip"),
+    path("formazione/allegati/impostazioni/", views_allegati.formazione_allegati_impostazioni, name="formazione_allegati_impostazioni"),
     path("formazione/corsi/<int:corso_id>/allegati/upload", views.formazione_corso_allegato_upload, name="formazione_corso_allegato_upload"),
     path("formazione/allegati/<int:attachment_id>/elimina", views.formazione_allegato_delete, name="formazione_allegato_delete"),
     path("formazione/allegati/<int:attachment_id>/dispensa", views_dispense.formazione_allegato_dispensa, name="formazione_allegato_dispensa"),

@@ -354,6 +354,9 @@ def _elabora_file(percorso: Path, radice: Path, config, esito: _Esito) -> None:
             perche_no = "registrazione automatica fallita: lasciata alla conferma manuale"
             scritte = 0
 
+    from .formazione_allegati import registro_automatico
+    registro_automatico(lezione, contenuto, nome, foglio=foglio)
+
     registra_lettura(
         **comune, esito="OK", esito_lettura=lettura,
         messaggio=perche_no, presenze_scritte=scritte,
