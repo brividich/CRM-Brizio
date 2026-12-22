@@ -728,7 +728,9 @@ def _apply_dispositive(request, token_obj, anomalie_live, action, note, nuovo_av
                 anomalie_rows=anomalie_live,
                 updates_summary=updates_summary,
                 source_label=f"Risposta da mail ({token_obj.recipient_display})",
-                exclude_emails=[g["email"] for g in piano_operatori if g.get("email")],
+                # Chi ha appena deciso dalla mail non riceve il riepilogo della propria decisione.
+                exclude_emails=[g["email"] for g in piano_operatori if g.get("email")]
+                + ([token_obj.recipient_email] if token_obj.recipient_email else []),
             )
     except Exception:
         logger.warning("mail_action: invio conferma aggiornamento fallito op=%s", token_obj.op_id, exc_info=True)
