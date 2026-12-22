@@ -204,6 +204,13 @@
         <h2 class="td-titolo">Cronologia</h2>
         <span class="td-conta">{{ cronologia|length }}</span>
       </div>
+      {% if can_comment and not conv %}
+        <form method="post" action="{% url 'tasks:add_comment' task.id %}" class="td-commento">
+          {% csrf_token %}
+          <label class="fai-campo"><span>Nuovo commento</span>{{ comment_form.body }}</label>
+          <div class="td-commento-piede"><button type="submit" class="btn btn-sm">Commenta</button></div>
+        </form>
+      {% endif %}
       {% if cronologia %}
         <ol class="ka-crono">
           {% for v in cronologia %}

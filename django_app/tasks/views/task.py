@@ -57,6 +57,7 @@ from ..access import (
     scoped_tasks_queryset,
     task_permissions_required,
 )
+from ..services import conversazione
 from ..services.spostamenti import intercetta as intercetta_spostamento
 from ..services.asset_conflicts import (
     _asset_availability_report,
@@ -392,7 +393,8 @@ def _cronologia(task) -> list[dict]:
         for item in _build_task_timeline_events(task)
         if item["event"].type != TaskEventType.COMMENT_ADDED
     ]
-    for comment in task.comments.all():
+    # Con la commessa i commenti stanno nella conversazione.
+    for comment in ([] if task.project_id else task.comments.all()):
         voci.append({
             "tipo": "commento",
             "quando": comment.created_at,
@@ -828,21 +830,6 @@ def task_create(request):
                 )
                 return redirect("tasks:project_gantt", project_id=task.project.id)
 
-            # Blocking guard: se il progetto esistente è bloccato per VRF mancante, blocca il salvataggio
-            if task.project and not getattr(form, "new_project_created", False):
-                cfg = TaskImpostazioni.get_singleton()
-                vrf_detail = _vrf_status_detail(task.project, cfg)
-                if vrf_detail["is_blocked"]:
-                    messages.error(
-                        request,
-                        f"Kickoff bloccato: carica il documento VRF prima di procedere. "
-                        f"({vrf_detail['days_pending']} giorni senza documento VRF)",
-                    )
-                    return redirect(
-                        reverse("tasks:project_vrf_upload", kwargs={"project_id": task.project.id})
-                        + f"?next={reverse('tasks:create')}"
-                    )
-
             block_msgs = _check_blocking_asset_conflicts(task, request.POST, exclude_task_id=None)
             if block_msgs:
                 for m in block_msgs:
@@ -1072,20 +1059,6 @@ def task_edit(request, task_id: int):
                 )
                 return redirect("tasks:edit", task_id=task.id)
 
-            # Blocking guard: progetto bloccato per VRF mancante
-            if updated_task.project and not getattr(form, "new_project_created", False):
-                cfg = TaskImpostazioni.get_singleton()
-                vrf_detail = _vrf_status_detail(updated_task.project, cfg)
-                if vrf_detail["is_blocked"]:
-                    messages.error(
-                        request,
-                        "Kickoff bloccato: carica il documento VRF prima di modificare questa attivita kickoff.",
-                    )
-                    return redirect(
-                        reverse("tasks:project_vrf_upload", kwargs={"project_id": updated_task.project.id})
-                        + f"?next={reverse('tasks:edit', kwargs={'task_id': task.id})}"
-                    )
-
             block_msgs = _check_blocking_asset_conflicts(updated_task, request.POST, exclude_task_id=task.id)
             if block_msgs:
                 for m in block_msgs:
@@ -1303,6 +1276,10 @@ def add_comment(request, task_id: int):
     notify_users_qs = _task_notify_users_queryset(task)
     form = TaskCommentForm(request.POST, user=request.user, notify_user_queryset=notify_users_qs)
     if form.is_valid():
+        if task.project_id:
+            conversazione.scrivi_da_commento(task.project, request.user, form.cleaned_data, task=task)
+            messages.success(request, "Messaggio inviato.")
+            return redirect("tasks:detail", task_id=task_id)
         comment = form.save(commit=False)
         comment.task = task
         comment.author = request.user

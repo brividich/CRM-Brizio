@@ -2,7 +2,7 @@
 
 Prima tre punti diversi creavano un'attivita' da un incontro (conduzione,
 dettaglio/esito, next steps della minuta), ognuno con regole sue: uno
-controllava il blocco VRF e gli altri no, uno tagliava il titolo a 220
+tagliava il titolo a 220
 caratteri su un campo da 200 (errore 500 su SQL Server), uno non lo tagliava
 affatto. Qui le regole stanno in un posto solo.
 """
@@ -20,7 +20,6 @@ from ..models import (
     MeetingIssue,
     MeetingIssueStatus,
     Task,
-    TaskImpostazioni,
     TaskPriority,
     TaskStatus,
 )
@@ -29,10 +28,6 @@ from .notify import notify_user
 logger = logging.getLogger(__name__)
 
 TASK_TITLE_MAX = Task._meta.get_field("title").max_length
-
-
-class KickoffBloccatoVRF(Exception):
-    """Il kickoff e' bloccato per VRF mancante: niente attivita' nuove."""
 
 
 def titolo_attivita(value: str) -> str:
@@ -46,12 +41,6 @@ def meeting_task_marker(meeting) -> str:
     dei next steps non confonde piu' l'incontro 1 con il 12.
     """
     return f"Dall'incontro #{meeting.numero} ("
-
-
-def kickoff_bloccato_vrf(project) -> bool:
-    from ..views._shared import _vrf_status_detail
-
-    return bool(_vrf_status_detail(project, TaskImpostazioni.get_singleton())["is_blocked"])
 
 
 def crea_attivita_da_incontro(
@@ -71,14 +60,11 @@ def crea_attivita_da_incontro(
 ) -> Task:
     """Crea un'attivita' del kickoff a partire da un incontro.
 
-    Solleva ``KickoffBloccatoVRF`` se il kickoff e' bloccato e ``ValueError``
-    se manca il titolo. Avvisa l'assegnatario (se non e' chi crea).
+    Solleva ``ValueError`` se manca il titolo. Avvisa l'assegnatario (se non e' chi crea).
     """
     title = titolo_attivita(title)
     if not title:
         raise ValueError("title_required")
-    if kickoff_bloccato_vrf(project):
-        raise KickoffBloccatoVRF()
     if priority not in TaskPriority.values:
         priority = TaskPriority.MEDIUM
 
@@ -109,12 +95,10 @@ def crea_attivita_da_incontro(
 
 
 def crea_attivita_rapida(*, project, user, title: str, assigned_to=None, start_date=None, due_date=None) -> Task:
-    """Riga rapida del Gantt: stesse regole di titolo, blocco VRF e avviso."""
+    """Riga rapida del Gantt: stesse regole di titolo e avviso."""
     title = titolo_attivita(title)
     if not title:
         raise ValueError("title_required")
-    if kickoff_bloccato_vrf(project):
-        raise KickoffBloccatoVRF()
     if start_date and due_date and due_date < start_date:
         raise ValueError("date_range")
     task = Task.objects.create(
@@ -233,37 +217,6 @@ def _mail_assegnazione(task: Task, *, actor=None) -> None:
         )
     except Exception:
         logger.exception("Mail assegnazione attivita' fallita (task=%s)", task.pk)
-
-
-def notify_meeting_item_assignment(item, *, actor=None) -> None:
-    """Avvisa il responsabile di un'azione o di un problema nato in un incontro.
-
-    Prima chi riceveva un'azione lo scopriva solo dal sollecito del lunedi', e
-    soltanto a scadenza gia' passata.
-    """
-    assignee = getattr(item, "assigned_to", None)
-    if assignee is None or assignee.pk == _user_pk(actor):
-        return
-    from ..minute_email import meeting_url
-
-    tipo = "del problema" if isinstance(item, MeetingIssue) else "dell'attività d'incontro"
-    scadenza = f", entro il {item.due_date:%d/%m/%Y}" if item.due_date else ""
-    meeting = getattr(item, "source_meeting", None)
-    try:
-        url = meeting_url(meeting) if meeting is not None else reverse(
-            "tasks:project_actions", kwargs={"project_id": item.project_id}
-        )
-    except Exception:
-        url = ""
-    try:
-        notify_user(
-            assignee,
-            f"Sei responsabile {tipo} «{item.title}» [{item.project.name}]{scadenza}.",
-            url,
-            tipo="kickoff_incontro",
-        )
-    except Exception:
-        logger.exception("Notifica responsabile voce incontro fallita (%s=%s)", type(item).__name__, item.pk)
 
 
 def chiudi_voci_collegate(task: Task) -> int:

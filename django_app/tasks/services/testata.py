@@ -15,7 +15,6 @@ from ..models import MeetingStatus, VRFDocStatus
 # Sezioni di commessa: (chiave tab, etichetta, pagine che la tengono accesa).
 SEZIONI = {
     "overview": "panoramica",
-    "pezzo": "pezzo",
     "actions": "piano",
     "gantt": "piano",
     "board": "piano",

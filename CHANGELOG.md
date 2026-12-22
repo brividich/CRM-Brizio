@@ -9,6 +9,14 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### KICK-OFF: solo attività, conversazione, VRF che non blocca (22/12/2026)
+- **Un elenco solo**: in riunione si registrano attività e decisioni; problemi e azioni d'incontro già scritti diventano attività con incontro e punto di origine (`services/filo_incontro.py`, `views/meetings.py`). Quelle aperte tornano nell'incontro successivo.
+- **Conversazione** della commessa e dell'attività al posto dei commenti: con «@» si avvisa una persona, gli altri non ricevono niente (`services/conversazione.py`, `views/conversazione.py`, `conversazione.js`).
+- **VRF mancante**: solo un avviso, non ferma più attività e incontri; tolto «Giorni blocco» dalle impostazioni.
+- **Panoramica**: «Già nel portale su <P/N>» con i collegamenti a kickoff precedenti, quote e 3D, anomalie, attrezzature; assente su un P/N nuovo (`services/pn_collegato.py`).
+- Piano fissato, dipendenze nel Gantt, utensili e proposte di punti compaiono solo sulle commesse che li usano già.
+- Migrazioni `tasks 0076` e `0077` (conversione dello storico, senza perdite); `collectstatic`. Test: `tasks/tests_conversazione.py`.
+
 ### La formazione si chiede da dove nasce il bisogno (22/12/2026)
 - **Uscite previste**: sotto ogni mansione che resterebbe scoperta «Chiedi formazione», già compilata per chi prende le consegne, o il codice della richiesta già aperta (`services/uscite.py`).
 - **Pratica d'ingresso**: mansioni assegnate con il livello e «Chiedi formazione»; nuova voce «Avviare la formazione sulla mansione» e la voce su ruolo, area e mansioni si chiudono da sole (`services/onboarding.py`).

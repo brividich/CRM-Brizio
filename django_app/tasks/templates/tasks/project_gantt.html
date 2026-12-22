@@ -96,15 +96,7 @@ body.theme-dark .gmac small .g-bl.late{color:#fca5a5}
 <div class="ts-stack gantt-page">
 
   {# ── Banner VRF ── #}
-  {% if vrf_detail.status == 'blocked' %}
-    <div class="g-vrf-banner blocked">
-      <div class="g-vrf-icon">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-      </div>
-      <div class="g-vrf-text">{{ vrf_detail.label }}{% if vrf_bozza %} <strong>Bozza salvata: TR {{ vrf_bozza.tr }} ({{ vrf_bozza.livello }}){% if vrf_bozza.mancanti %}, mancano {{ vrf_bozza.mancanti|join:", " }}{% endif %}.</strong>{% endif %}</div>
-      <a class="btn btn-sm" href="{% url 'tasks:project_vrf_compile' project.id %}">{% if vrf_bozza %}Riprendi la scheda VRF{% else %}Compila la scheda VRF{% endif %}</a>
-    </div>
-  {% elif vrf_detail.status == 'warning' %}
+  {% if vrf_detail.status == 'warning' %}
     <div class="g-vrf-banner warning">
       <div class="g-vrf-icon">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
@@ -124,9 +116,6 @@ body.theme-dark .gmac small .g-bl.late{color:#fca5a5}
 
   {# ── Riga rapida: il piano si scrive qui, una riga dopo l'altra ── #}
   {% if can_add_project_task %}
-    {% if vrf_detail.is_blocked %}
-      <p class="g-quick-off">Attività bloccate finché la scheda VRF non è a posto.</p>
-    {% else %}
       <form method="post" action="{% url 'tasks:project_quick_task' project.id %}" class="g-quick" id="riga-rapida">
         {% csrf_token %}
         <div class="ts-field g-quick-title">
@@ -150,7 +139,6 @@ body.theme-dark .gmac small .g-bl.late{color:#fca5a5}
         </div>
         <button type="submit" class="btn">Aggiungi</button>
       </form>
-    {% endif %}
   {% endif %}
 
   {# ── Banner baseline attiva ── #}

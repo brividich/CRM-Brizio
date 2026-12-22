@@ -700,9 +700,10 @@ class MeetingRunTests(TasksBaseTestCase):
         response = self.client.post(self.item_url, {"item_id": "nope", "nota": "x"})
         self.assertEqual(response.status_code, 404)
 
-    def test_cattura_rapida_crea_azione_decisione_e_problema(self):
+    def test_cattura_rapida_crea_attivita_e_decisione(self):
         from tasks.models import MeetingActionItem, MeetingDecision
 
+        # «action» e «issue» arrivano da pagine aperte prima dell'elenco unico: anche loro sono attività.
         self.client.post(self.capture_url, {
             "kind": "action", "titolo": "Chiamare il fornitore",
             "owner_id": str(self.user.pk), "due_date": "2026-09-20",
@@ -712,11 +713,11 @@ class MeetingRunTests(TasksBaseTestCase):
         })
         self.client.post(self.capture_url, {"kind": "issue", "titolo": "Manca il disegno"})
 
-        action = MeetingActionItem.objects.get(project=self.project)
-        self.assertEqual(action.assigned_to, self.user)
-        self.assertEqual(action.source_meeting, self.meeting)
+        task = Task.objects.get(title="Chiamare il fornitore")
+        self.assertEqual((task.assigned_to, task.nata_in), (self.user, self.meeting))
         self.assertEqual(MeetingDecision.objects.filter(meeting=self.meeting).count(), 1)
-        self.assertTrue(MeetingIssue.objects.filter(source_meeting=self.meeting).exists())
+        self.assertTrue(Task.objects.filter(title="Manca il disegno", nata_in=self.meeting).exists())
+        self.assertFalse(MeetingIssue.objects.exists() or MeetingActionItem.objects.exists())
 
     def test_cattura_rapida_senza_titolo_non_crea_nulla(self):
         from tasks.models import MeetingActionItem
@@ -815,23 +816,6 @@ class MeetingRunTaskLinkTests(TasksBaseTestCase):
         self.meeting.refresh_from_db()
         self.assertEqual(self.meeting.agenda_items[0]["task_id"], task.pk)
         self.assertEqual(self.meeting.agenda_items[0]["task_label"], "Chiudere il collaudo")
-
-    def test_un_kickoff_bloccato_per_vrf_non_accetta_nuove_attivita(self):
-        from unittest.mock import patch as _patch
-
-        self.client.get(self.run_url)
-        self.meeting.refresh_from_db()
-        item_id = self.meeting.agenda_items[0]["id"]
-        bloccato = {"status": "blocked", "label": "", "is_blocked": True,
-                    "days_pending": 9, "show_upload_cta": True}
-        # Il controllo VRF sta nel servizio unico delle attivita' da incontro.
-        with _patch("tasks.views._shared._vrf_status_detail", return_value=bloccato):
-            response = self.client.post(self.task_create_url, {
-                "item_id": item_id, "title": "Non deve nascere",
-            })
-        self.assertEqual(response.status_code, 409)
-        self.assertEqual(response.json()["reason"], "vrf_blocked")
-        self.assertFalse(Task.objects.filter(title="Non deve nascere").exists())
 
     def test_collega_e_scollega_un_attivita_esistente(self):
         self.client.get(self.run_url)
@@ -1044,23 +1028,18 @@ class MeetingActionAndDecisionTests(TasksBaseTestCase):
                 response = self.client.get(url)
                 self.assertIsInstance(response.context["project_tasks_json"], list)
 
-    def test_esito_crea_azione_con_responsabile_e_scadenza(self):
-        from tasks.models import MeetingActionItem, MeetingActionStatus
-
+    def test_esito_crea_attivita_con_responsabile_e_scadenza(self):
         self._registra_esito(**{
             "new_action_title": ["Ordinare il materiale", "   "],
             "new_action_description": ["Fornitore storico", ""],
             "new_action_assigned_to": [str(self.user.pk), ""],
             "new_action_due_date": ["2026-09-20", ""],
         })
-        actions = list(MeetingActionItem.objects.filter(project=self.project))
-        self.assertEqual(len(actions), 1)
-        action = actions[0]
-        self.assertEqual(action.title, "Ordinare il materiale")
-        self.assertEqual(action.assigned_to, self.user)
-        self.assertEqual(action.due_date.isoformat(), "2026-09-20")
-        self.assertEqual(action.status, MeetingActionStatus.OPEN)
-        self.assertEqual(action.source_meeting, self.meeting)
+        task = self.meeting.attivita_nate.get()
+        self.assertEqual(task.title, "Ordinare il materiale")
+        self.assertEqual(task.assigned_to, self.user)
+        self.assertEqual(task.due_date.isoformat(), "2026-09-20")
+        self.assertIn("Fornitore storico", task.description)
 
     def test_azione_aperta_torna_nell_agenda_del_prossimo_incontro(self):
         import json

@@ -179,7 +179,7 @@ class ProssimiPassiTests(FiloBase):
         from .services.tappe import percorso
 
         titoli = self.titoli(tappe=percorso(self.project))
-        self.assertIn("Assegna 9 tappe del percorso", titoli)
+        self.assertIn("Assegna 8 tappe del percorso", titoli)
 
     def test_panoramica_mostra_i_passi(self):
         pagina = self.client.get(reverse("tasks:project_overview", args=[self.project.pk]))

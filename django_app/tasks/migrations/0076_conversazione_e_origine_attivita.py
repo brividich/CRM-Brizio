@@ -14,6 +14,11 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
+        migrations.AlterField(
+            model_name='taskimpostazioni',
+            name='vrf_blocking_days',
+            field=models.PositiveSmallIntegerField(default=30, help_text='Non più usato: dal 22/12/2026 la VRF mancante è solo un avviso.', verbose_name='Giorni blocco VRF'),
+        ),
         migrations.AddField(
             model_name='task',
             name='nata_dal_punto',

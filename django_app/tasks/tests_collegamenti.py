@@ -464,8 +464,9 @@ class PermessiTests(CollegamentiBase):
         if scheda.status_code == 200:
             html = scheda.content.decode()
             self.assertIn("FR-1", html)
-            # Il team collega le risorse (come prima gli utensili), ma non programmi né incontri.
-            self.assertIn('data-kc-tipo="utensile"', html)
+            # Il team collega le risorse (come le attrezzature), ma non programmi né incontri.
+            self.assertIn('data-kc-tipo="attrezzatura"', html)
+            self.assertNotIn('data-kc-tipo="utensile"', html)
             self.assertNotIn('data-kc-tipo="cam"', html)
             self.assertNotIn('data-kc-tipo="incontro"', html)
         risposta = self.post(action="aggiungi", tipo="cam", testo="O1")
@@ -504,8 +505,8 @@ class SchedaFormTests(CollegamentiBase):
         # Il tipo «Programmazione CAM» aspetta il programma: chip evidenziato e stato che lo dice.
         self.assertIn("Manca: programma CAM", html)
         self.assertRegex(html, r'class="kc-chip is-serve" data-kc-tipo="cam"')
-        for tipo in svc.TIPI:
-            self.assertIn(f'data-kc-tipo="{tipo}"', html)
+        for tipo in svc.TIPI:  # l'utensile compare solo dove è già usato
+            self.assertEqual(f'data-kc-tipo="{tipo}"' in html, tipo != svc.UTENSILE, tipo)
 
     def test_form_senza_modi_attrezzatura_e_con_il_riquadro(self):
         html = self.client.get(reverse("tasks:edit", args=[self.generica.pk])).content.decode()

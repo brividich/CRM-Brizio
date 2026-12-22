@@ -25,6 +25,13 @@
         {% endfor %}
       </section>
 
+      {% if pn_collegato %}
+      <section class="ko-panel" aria-labelledby="ko-pn">
+        <div class="ko-panel-head"><h2 id="ko-pn">Già nel portale su {{ project.part_number }}</h2></div>
+        <div class="kn-link">{% for v in pn_collegato %}<a class="btn btn-secondary btn-sm" href="{{ v.url }}">{{ v.testo }}</a>{% endfor %}</div>
+      </section>
+      {% endif %}
+
       <section class="ko-panel ko-panel--meetings">
         <div class="ko-panel-head">
           <h2>Incontri</h2>

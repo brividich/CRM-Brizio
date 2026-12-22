@@ -158,7 +158,6 @@ _ROUTE_BINDINGS = {
     "tasks:subtask_toggle": "tasks.kickoff.comment",
     "tasks:add_project_comment": "tasks.kickoff.comment",
     "tasks:conversazione_scrivi": "tasks.kickoff.comment",
-    "tasks:pezzo_porta": "tasks.kickoff.comment",
     "tasks:project_meeting_issue_status": "tasks.kickoff.comment",
     "tasks:project_meeting_action_status": "tasks.kickoff.comment",
     "tasks:project_meeting_proposal_decide": "tasks.kickoff.comment",
@@ -179,7 +178,6 @@ _ROUTE_BINDINGS = {
     # Progetti, Gantt e VRF
     "tasks:project_list": "tasks.kickoff.projects",
     "tasks:project_overview": "tasks.kickoff.projects",
-    "tasks:project_pezzo": "tasks.kickoff.projects",
     "tasks:conversazione_leggi": "tasks.kickoff.projects",
     "tasks:project_actions": "tasks.kickoff.projects",
     "tasks:project_tech_refs": "tasks.kickoff.projects",

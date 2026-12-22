@@ -731,7 +731,7 @@ class TaskImpostazioni(models.Model):
     vrf_blocking_days = models.PositiveSmallIntegerField(
         default=30,
         verbose_name="Giorni blocco VRF",
-        help_text="Blocca la creazione/modifica di VRF su quel progetto dopo N giorni senza documento VRF.",
+        help_text="Non più usato: dal 22/12/2026 la VRF mancante è solo un avviso.",
     )
     asset_conflict_check_enabled = models.BooleanField(
         default=True,
@@ -1588,11 +1588,23 @@ class KickoffMeeting(models.Model):
             "presenti_extra": self.presenti_email_extra,
             "odg": [(i.get("titolo"), i.get("done"), i.get("nota"), i.get("esito")) for i in (self.agenda_items or []) if isinstance(i, dict)],
             "decisioni": list(self.decisions.order_by("pk").values_list("pk", "testo")) if self.pk else [],
-            "azioni": [
-                (a.pk, a.title, a.status, a.assigned_to_id, str(a.due_date or ""))
-                for a in MeetingActionItem.objects.filter(source_meeting=self).order_by("pk")
-            ] if self.pk else [],
+            "azioni": [],
         }
+        if self.pk:
+            azioni = [
+                (a.pk, a.title, a.status, a.assigned_to_id, str(a.due_date or ""))
+                for a in MeetingActionItem.objects.filter(source_meeting=self)
+            ]
+            nate = []
+            for t in self.attivita_nate.order_by("pk"):
+                origine = [o for o in (t.extra_data or {}).get("da_incontro", []) if o.get("meeting") == self.pk]
+                # Voci convertite: contano com'erano, così una minuta già inviata non risulta cambiata.
+                azioni += [tuple(o["firma"]) for o in origine if o.get("tipo") == "azione"]
+                if not origine:
+                    nate.append((t.pk, t.title))
+            dati["azioni"] = sorted(azioni)
+            if nate:
+                dati["attivita"] = nate
         raw = json.dumps(dati, sort_keys=True, ensure_ascii=False, default=str)
         return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 

@@ -242,8 +242,6 @@ def assegna(
 ) -> Task:
     """Crea l'attività della tappa. ``titolo``: quello scritto in riunione; senza, il nome del tipo."""
     from .meeting_tasks import (
-        KickoffBloccatoVRF,
-        kickoff_bloccato_vrf,
         meeting_task_marker,
         notify_task_assignment,
         titolo_attivita,
@@ -256,8 +254,6 @@ def assegna(
         raise TappaNonValida("Questa tappa ha già la sua attività.")
     if start_date and due_date and due_date < start_date:
         raise TappaNonValida("«Entro il» non può venire prima dell'inizio.")
-    if kickoff_bloccato_vrf(project):
-        raise KickoffBloccatoVRF()
 
     oggi = timezone.localdate()
     if meeting is not None:

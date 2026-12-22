@@ -19,6 +19,7 @@ from ..models import MeetingStatus, TaskStatus
 from ..readiness import annotate_readiness_qs, compute_project_readiness
 from ..services.modifiche import storico_pagina
 from ._shared import _tasks_shell_context, percentuale_avanzamento
+from ..services.pn_collegato import collegamenti_pn
 from .conversazione import conversazione_context
 from .tappe import tappe_context
 
@@ -324,6 +325,7 @@ def project_overview(request, project_id: int):
             "readiness": readiness,
             **_filo,
             **conversazione_context(request, project),
+            "pn_collegato": collegamenti_pn(request, project),
             "actions": actions,
             "top_actions": actions[:5],
             "action_open_count": action_open_count,

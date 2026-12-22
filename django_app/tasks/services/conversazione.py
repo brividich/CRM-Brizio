@@ -57,6 +57,14 @@ def scrivi(project, autore, testo: str, *, task: Task | None = None) -> KickoffM
     return m
 
 
+def scrivi_da_commento(project, autore, dati: dict, *, task: Task | None = None) -> KickoffMessaggio:
+    """Vecchio modulo «commento» (pagina già aperta): «Avvisa» diventa una citazione."""
+    destinatario, testo = dati.get("target_user"), dati.get("body") or ""
+    if destinatario is not None and testo.strip():
+        testo = f"@{nome(destinatario)} {testo}"
+    return scrivi(project, autore, testo, task=task)
+
+
 def _avvisa(m: KickoffMessaggio, citati: list) -> None:
     url = reverse("tasks:detail", args=[m.task_id]) if m.task_id else reverse("tasks:project_overview", args=[m.project_id])
     url += "#conversazione"

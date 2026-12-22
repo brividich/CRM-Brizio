@@ -37,7 +37,6 @@ from ..access import (
     task_permissions_required,
 )
 from ..services.notify import (
-    notify_user,
     _project_notify_users_queryset,
 )
 from ._shared import (
@@ -702,17 +701,10 @@ def add_project_comment(request, project_id: int):
     notify_users_qs = _project_notify_users_queryset(project)
     form = ProjectCommentForm(request.POST, user=request.user, notify_user_queryset=notify_users_qs)
     if form.is_valid():
-        comment = form.save(commit=False)
-        comment.project = project
-        comment.author = request.user
-        comment.save()
-        if comment.target_user_id and comment.target_user_id != request.user.id:
-            notify_user(
-                comment.target_user,
-                f"Nuovo commento nel kickoff '{project.name}'.",
-                reverse("tasks:project_gantt", kwargs={"project_id": project.id}),
-            )
-        messages.success(request, "Commento kickoff aggiunto.")
+        from ..services import conversazione
+
+        conversazione.scrivi_da_commento(project, request.user, form.cleaned_data)
+        messages.success(request, "Messaggio inviato.")
     else:
         messages.error(request, "Commento kickoff non valido.")
     return_qs = str(request.POST.get("return_qs") or "").strip()

@@ -26,7 +26,6 @@ from ..minute_email import note_generali
 from ..models import (
     KickoffMeeting,
     MeetingActionItem,
-    MeetingActionStatus,
     MeetingAgendaItem,
     MeetingAgendaProposal,
     MeetingAgendaTemplate,
@@ -42,6 +41,7 @@ from ..models import (
     TaskCategory,
     TaskImpostazioni,
     TaskPriority,
+    TaskStatus,
 )
 from ..access import (
     can_edit_after_end,
@@ -71,11 +71,8 @@ from ..services.agenda import (
 from ..services import filo_incontro
 from ..services.modifiche import storico_pagina
 from ..services.meeting_tasks import (
-    KickoffBloccatoVRF,
     crea_attivita_da_incontro,
-    kickoff_bloccato_vrf,
     meeting_task_marker,
-    notify_meeting_item_assignment,
     notify_task_assignment,
     titolo_attivita,
 )
@@ -250,7 +247,6 @@ def _quick_task_context(project: Project, meeting: KickoffMeeting) -> dict:
     return {
         "quick_users": _utenti_riga_rapida(project),
         "quick_start": _prossimo_inizio(project.tasks.exclude(due_date=None).only("due_date"), timezone.localdate()),
-        "quick_bloccato": kickoff_bloccato_vrf(project),
         "meeting_tasks": list(
             project.tasks.filter(description__startswith=meeting_task_marker(meeting))
             .select_related("assigned_to").order_by("id")
@@ -330,16 +326,6 @@ def _send_invite_if_requested(request, form, meeting: KickoffMeeting) -> None:
     )
 
 
-def _vrf_blocked_response(project: Project) -> JsonResponse:
-    """Kickoff bloccato per VRF: le scorciatoie dall'incontro non lo aggirano."""
-    return JsonResponse({
-        "ok": False,
-        "reason": "vrf_blocked",
-        "message": "Kickoff bloccato: compila la scheda VRF prima di creare attività.",
-        "vrf_upload_url": reverse("tasks:project_vrf_upload", kwargs={"project_id": project.pk}),
-    }, status=409)
-
-
 def _sync_meeting_issues_from_post(request, project: Project, meeting: KickoffMeeting) -> None:
     displayed_ids: set[int] = set()
     for raw in request.POST.getlist("meeting_issue_ids"):
@@ -398,46 +384,6 @@ def _sync_meeting_issues_from_post(request, project: Project, meeting: KickoffMe
             meeting.agenda_items = agenda_items
             meeting.save(update_fields=["agenda_items", "updated_at"])
 
-    titles = request.POST.getlist("new_issue_title")
-    descriptions = request.POST.getlist("new_issue_description")
-    assigned_to_ids = request.POST.getlist("new_issue_assigned_to")
-    due_dates = request.POST.getlist("new_issue_due_date")
-    linked_task_ids = request.POST.getlist("new_issue_task")
-    punti_post = request.POST.getlist("new_issue_punto")
-    punti_validi = _punti_validi(meeting)
-
-    for idx, raw_title in enumerate(titles):
-        title = (raw_title or "").strip()
-        if not title:
-            continue
-        description = (descriptions[idx] if idx < len(descriptions) else "").strip()
-        assigned_to = None
-        assigned_to_id = (assigned_to_ids[idx] if idx < len(assigned_to_ids) else "").strip()
-        if assigned_to_id:
-            try:
-                assigned_to = User.objects.get(pk=int(assigned_to_id))
-            except (User.DoesNotExist, ValueError):
-                assigned_to = None
-        linked_task = None
-        linked_task_id = (linked_task_ids[idx] if idx < len(linked_task_ids) else "").strip()
-        if linked_task_id:
-            try:
-                linked_task = project.tasks.get(pk=int(linked_task_id))
-            except (Task.DoesNotExist, ValueError):
-                linked_task = None
-        issue = MeetingIssue.objects.create(
-            project=project,
-            source_meeting=meeting,
-            title=title[:220],
-            description=description,
-            assigned_to=assigned_to,
-            due_date=_parse_optional_date(due_dates[idx] if idx < len(due_dates) else ""),
-            linked_task=linked_task,
-            punto=_punto_da_lista(punti_post, idx, punti_validi),
-            created_by=request.user if request.user.is_authenticated else None,
-        )
-        notify_meeting_item_assignment(issue, actor=request.user)
-
 
 def _punti_validi(meeting: KickoffMeeting) -> set[str]:
     return set(MeetingAgendaItem.objects.filter(meeting=meeting).values_list("item_id", flat=True))
@@ -449,7 +395,7 @@ def _punto_da_lista(valori: list, idx: int, validi: set[str]) -> str:
 
 
 def _sync_meeting_actions_from_post(request, project: Project, meeting: KickoffMeeting) -> None:
-    """Chiude/riapre le azioni mostrate e crea quelle nuove decise nell'incontro."""
+    """Chiude/riapre le azioni mostrate; quelle nuove nascono come attività."""
     displayed_ids: set[int] = set()
     for raw in request.POST.getlist("meeting_action_ids"):
         try:
@@ -471,50 +417,29 @@ def _sync_meeting_actions_from_post(request, project: Project, meeting: KickoffM
             action.reopen()
             action.save(update_fields=["status", "done_by", "done_at", "updated_at"])
 
-    titles = request.POST.getlist("new_action_title")
-    descriptions = request.POST.getlist("new_action_description")
-    assigned_to_ids = request.POST.getlist("new_action_assigned_to")
-    due_dates = request.POST.getlist("new_action_due_date")
-    linked_task_ids = request.POST.getlist("new_action_task")
-    punti_post = request.POST.getlist("new_action_punto")
-    punti_validi = _punti_validi(meeting)
+    _attivita_nuove_da_post(request, project, meeting)
 
-    for idx, raw_title in enumerate(titles):
-        title = (raw_title or "").strip()
-        if not title:
-            continue
-        assigned_to = None
-        assigned_to_id = (assigned_to_ids[idx] if idx < len(assigned_to_ids) else "").strip()
-        if assigned_to_id:
-            try:
-                assigned_to = User.objects.get(pk=int(assigned_to_id))
-            except (User.DoesNotExist, ValueError):
-                assigned_to = None
-        linked_task = None
-        linked_task_id = (linked_task_ids[idx] if idx < len(linked_task_ids) else "").strip()
-        if linked_task_id:
-            try:
-                linked_task = project.tasks.get(pk=int(linked_task_id))
-            except (Task.DoesNotExist, ValueError):
-                linked_task = None
-        # Lo stesso esito salvato due volte (doppio clic, ritorno indietro) non raddoppia le azioni.
-        if MeetingActionItem.objects.filter(
-            project=project, source_meeting=meeting, title=title[:220], status=MeetingActionStatus.OPEN,
-            assigned_to=assigned_to,
-        ).exists():
-            continue
-        action = MeetingActionItem.objects.create(
-            project=project,
-            source_meeting=meeting,
-            title=title[:220],
-            description=(descriptions[idx] if idx < len(descriptions) else "").strip(),
-            assigned_to=assigned_to,
-            due_date=_parse_optional_date(due_dates[idx] if idx < len(due_dates) else ""),
-            linked_task=linked_task,
-            punto=_punto_da_lista(punti_post, idx, punti_validi),
-            created_by=request.user if request.user.is_authenticated else None,
-        )
-        notify_meeting_item_assignment(action, actor=request.user)
+
+def _attivita_nuove_da_post(request, project: Project, meeting: KickoffMeeting) -> None:
+    """Problemi e azioni scritti in una pagina Esito aperta prima dell'elenco unico: nascono come attività."""
+    validi = _punti_validi(meeting)
+    for tipo in ("issue", "action"):
+        def lista(campo, tipo=tipo):
+            return request.POST.getlist(f"new_{tipo}_{campo}")
+
+        note, persone, date = lista("description"), lista("assigned_to"), lista("due_date")
+        for idx, titolo in enumerate(lista("title")):
+            titolo = titolo_attivita(titolo)
+            raw = persone[idx].strip() if idx < len(persone) else ""
+            persona = User.objects.filter(pk=int(raw)).first() if raw.isdigit() else None
+            # Lo stesso esito salvato due volte (doppio clic, ritorno indietro) non raddoppia le attività.
+            if not titolo or meeting.attivita_nate.filter(title=titolo, assigned_to=persona).exists():
+                continue
+            crea_attivita_da_incontro(
+                project=project, meeting=meeting, user=request.user, title=titolo, assigned_to=persona,
+                due_date=_parse_optional_date(date[idx] if idx < len(date) else ""),
+                nota=note[idx] if idx < len(note) else "", punto=_punto_da_lista(lista("punto"), idx, validi),
+            )
 
 
 def _sync_meeting_decisions_from_post(request, project: Project, meeting: KickoffMeeting) -> None:
@@ -606,11 +531,9 @@ def _attivita_dai_punti(request, meeting, segni) -> None:
     """Crea le attività dei punti ODG segnati «Diventa un'attività»."""
     from ..services.kickoff_avvio import crea_attivita_dai_punti
 
-    create, bloccato = crea_attivita_dai_punti(meeting, request.user, segni)
+    create = crea_attivita_dai_punti(meeting, request.user, segni)
     if create:
         messages.success(request, f"{create} attività assegnate dai punti dell'ordine del giorno.")
-    if bloccato:
-        messages.error(request, "Kickoff bloccato per VRF mancante: alcune attività dei punti non sono state create.")
 
 
 @task_permissions_required("tasks_create")
@@ -645,6 +568,12 @@ def project_meeting_create(request, project_id: int):
             for action in _open_meeting_actions_for_project(project)
         ]
         auto_agenda += _carry_over_agenda_items(project)
+        # Attività nate negli incontri e ancora aperte: tornano finché non sono finite.
+        nate = project.tasks.filter(nata_in__isnull=False).exclude(status__in=[TaskStatus.DONE, TaskStatus.CANCELED])
+        nate = nate.exclude(pk__in=[i["task_id"] for i in auto_agenda if i.get("task_id")]).values_list("pk", flat=True)
+        from ..services.kickoff_avvio import agenda_da_attivita
+
+        auto_agenda += [{**p, "nota": ""} for p in agenda_da_attivita(project, ",".join(map(str, nate)))[0]]
         # Le tappe del Percorso ancora da sistemare: chi le porta avanti si decide in riunione.
         from ..services.tappe import agenda_items as tappe_agenda
 
@@ -1912,8 +1841,6 @@ def project_meeting_agenda_item_task_create(request, project_id: int, meeting_id
                 project, tappa, request.user, assigned_to=assigned_to, due_date=due_date, start_date=start_date,
                 meeting=meeting, request=request, titolo=title,
             )
-        except KickoffBloccatoVRF:
-            return _vrf_blocked_response(project)
         except tappe_svc.TappaNonValida as exc:
             return JsonResponse({"ok": False, "reason": "tappa", "message": str(exc)}, status=400)
         MeetingAgendaItem.objects.filter(meeting=meeting, item_id=item_id).update(task=task, task_label=task.title[:200])
@@ -1927,25 +1854,22 @@ def project_meeting_agenda_item_task_create(request, project_id: int, meeting_id
             "task_url": url, "apri": url + (f"?kc={atteso}" if atteso else ""),
         })
 
-    try:
-        with transaction.atomic():
-            task = crea_attivita_da_incontro(
-                project=project,
-                meeting=meeting,
-                user=request.user,
-                title=title,
-                assigned_to=assigned_to,
-                start_date=start_date,
-                due_date=due_date,
-                priority=priority,
-                nota=str(target.get("nota") or ""),
-                punto=item_id,
-            )
-            MeetingAgendaItem.objects.filter(meeting=meeting, item_id=item_id).update(
-                task=task, task_label=task.title[:200]
-            )
-    except KickoffBloccatoVRF:
-        return _vrf_blocked_response(project)
+    with transaction.atomic():
+        task = crea_attivita_da_incontro(
+            project=project,
+            meeting=meeting,
+            user=request.user,
+            title=title,
+            assigned_to=assigned_to,
+            start_date=start_date,
+            due_date=due_date,
+            priority=priority,
+            nota=str(target.get("nota") or ""),
+            punto=item_id,
+        )
+        MeetingAgendaItem.objects.filter(meeting=meeting, item_id=item_id).update(
+            task=task, task_label=task.title[:200]
+        )
 
     log_action(request, "kickoff_task_from_agenda_item", "tasks", {
         "task_id": task.pk, "item_id": item_id,
@@ -1963,13 +1887,15 @@ def project_meeting_agenda_item_task_create(request, project_id: int, meeting_id
 @require_POST
 @task_permissions_required("tasks_create")
 def project_meeting_quick_capture(request, project_id: int, meeting_id: int):
-    """Cattura rapida durante la riunione: attivita', azione, decisione o problema."""
+    """Cattura rapida durante la riunione: attivita' o decisione."""
     project = get_object_or_404(scoped_projects_queryset(request), pk=project_id)
     meeting = get_object_or_404(KickoffMeeting, pk=meeting_id, project=project)
     if not can_manage_project(request, project):
         return JsonResponse({"ok": False, "reason": "forbidden"}, status=403)
 
     kind = (request.POST.get("kind") or "").strip()
+    if kind in ("action", "issue"):
+        kind = "task"  # pagina aperta prima dell'elenco unico: problemi e azioni sono attività
     titolo = (request.POST.get("titolo") or "").strip()
     if not titolo:
         return JsonResponse({"ok": False, "reason": "title_required"}, status=400)
@@ -1989,30 +1915,13 @@ def project_meeting_quick_capture(request, project_id: int, meeting_id: int):
 
     if kind == "task":
         oggi = timezone.localdate()
-        try:
-            record = crea_attivita_da_incontro(
-                project=project, meeting=meeting, user=request.user, title=titolo,
-                assigned_to=owner, due_date=due_date,
-                start_date=min(oggi, due_date) if due_date else None, punto=punto,
-            )
-        except KickoffBloccatoVRF:
-            return _vrf_blocked_response(project)
+        record = crea_attivita_da_incontro(
+            project=project, meeting=meeting, user=request.user, title=titolo,
+            assigned_to=owner, due_date=due_date,
+            start_date=min(oggi, due_date) if due_date else None, punto=punto,
+            nota=(request.POST.get("dettaglio") or "").strip()[:2000],
+        )
         label = "Attività"
-    elif kind == "action":
-        record = MeetingActionItem.objects.create(
-            project=project, source_meeting=meeting, title=titolo[:220],
-            assigned_to=owner, due_date=due_date, punto=punto,
-            created_by=request.user if request.user.is_authenticated else None,
-        )
-        label = "Attività d'incontro"
-    elif kind == "issue":
-        record = MeetingIssue.objects.create(
-            project=project, source_meeting=meeting, title=titolo[:220],
-            description=(request.POST.get("dettaglio") or "").strip()[:2000],
-            assigned_to=owner, due_date=due_date, punto=punto,
-            created_by=request.user if request.user.is_authenticated else None,
-        )
-        label = "Problema"
     elif kind == "decision":
         impatto = (request.POST.get("impatto") or "").strip().upper()
         valid = {value for value, _ in MeetingDecisionImpact.choices}
@@ -2026,8 +1935,6 @@ def project_meeting_quick_capture(request, project_id: int, meeting_id: int):
     else:
         return JsonResponse({"ok": False, "reason": "invalid_kind"}, status=400)
 
-    if kind in ("action", "issue"):
-        notify_meeting_item_assignment(record, actor=request.user)
     task_collegata = False
     if kind == "task" and punto:
         # Attività nata da un punto senza attività: il punto la prende come sua.
@@ -2161,20 +2068,17 @@ def project_meeting_task_from_step(request, project_id: int, meeting_id: int):
             notify_task_assignment(task, actor=request.user)
         created = False
     else:
-        try:
-            task = crea_attivita_da_incontro(
-                project=project,
-                meeting=meeting,
-                user=request.user,
-                title=title,
-                assigned_to=assigned_to,
-                category=category,
-                start_date=start_date,
-                due_date=due_date,
-                priority=priority_raw,
-            )
-        except KickoffBloccatoVRF:
-            return _vrf_blocked_response(project)
+        task = crea_attivita_da_incontro(
+            project=project,
+            meeting=meeting,
+            user=request.user,
+            title=title,
+            assigned_to=assigned_to,
+            category=category,
+            start_date=start_date,
+            due_date=due_date,
+            priority=priority_raw,
+        )
         created = True
 
     log_action(

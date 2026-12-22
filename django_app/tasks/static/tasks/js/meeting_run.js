@@ -212,8 +212,7 @@ var KO_MEETING_RUN_CFG = (document.currentScript && document.currentScript.datas
       }).then(function (data) {
         const err = card.querySelector('[data-role=task-new-err]');
         if (!data || !data.ok) {
-          /* Il kickoff bloccato per VRF mancante e' un no motivato, non un
-             silenzio: senza messaggio il pulsante sembrava non funzionare. */
+          /* Un no motivato, non un silenzio: senza messaggio il pulsante sembrava non funzionare. */
           if (err) {
             err.textContent = (data && data.message) || 'Attività non creata.';
             err.hidden = false;

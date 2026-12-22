@@ -22,6 +22,7 @@ from ..access import (
     task_permissions_required,
 )
 from ..models import TaskComment, TaskPriority, TaskStatus
+from ..services import conversazione
 from ..services.spostamenti import SpostamentoNonValido, intercetta
 from ._shared import _log_task_update_events, _task_snapshot, _utenti_riga_rapida
 
@@ -117,7 +118,11 @@ def task_azione_rapida(request, task_id: int):
             if not motivo:
                 return JsonResponse({"ok": False, "reason": "Scrivi il motivo dell'annullamento."}, status=400)
             task.status = TaskStatus.CANCELED
-            TaskComment.objects.create(task=task, author=request.user, body=f"Attività annullata: {motivo}")
+            testo = f"Attività annullata: {motivo}"
+            if task.project_id:
+                conversazione.scrivi(task.project, request.user, testo, task=task)
+            else:
+                TaskComment.objects.create(task=task, author=request.user, body=testo)
             messaggio = "Attività annullata."
         elif azione == "riapri" and permessi["riapri"]:
             from ..services.stato import allinea_avanzamento

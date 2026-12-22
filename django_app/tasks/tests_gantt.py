@@ -11,10 +11,9 @@ from django.utils import timezone
 from core.models import Notifica
 
 from .models import (
-    ProjectComment,
+    KickoffMessaggio,
     TaskAccessLevel,
     Task,
-    TaskComment,
     TaskEvent,
     TaskEventType,
     TaskRoleAccessRule,
@@ -204,9 +203,8 @@ class TaskProjectGanttAndNotificationsTests(TasksBaseTestCase):
             },
         )
         self.assertEqual(response.status_code, 302)
-        comment = TaskComment.objects.filter(task=self.task).first()
-        self.assertIsNotNone(comment)
-        self.assertEqual(comment.target_user_id, self.assignee.id)
+        messaggio = KickoffMessaggio.objects.get(task=self.task)
+        self.assertEqual(list(messaggio.citati.all()), [self.assignee])
         notification = Notifica.objects.filter(
             legacy_user_id=6002,
             tipo="task",
@@ -225,9 +223,8 @@ class TaskProjectGanttAndNotificationsTests(TasksBaseTestCase):
             },
         )
         self.assertEqual(response.status_code, 302)
-        comment = ProjectComment.objects.filter(project=self.project).first()
-        self.assertIsNotNone(comment)
-        self.assertEqual(comment.target_user_id, self.assignee.id)
+        messaggio = KickoffMessaggio.objects.get(project=self.project)
+        self.assertEqual(list(messaggio.citati.all()), [self.assignee])
         notification = Notifica.objects.filter(
             legacy_user_id=6002,
             tipo="task",

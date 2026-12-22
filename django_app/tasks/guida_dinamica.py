@@ -212,7 +212,7 @@ class PaginaMieAttivita(Pagina):
 
     def passi(self, request, kwargs):
         from .models import TaskStatus
-        from .views.mie_azioni import KIND_ACTION, KIND_ISSUE, KIND_TASK, KIND_TECH
+        from .views.mie_azioni import KIND_ACTION, KIND_TASK, KIND_TECH
 
         a = self._aperte(request)
         scadute = sum(s for _n, s in a.values())
