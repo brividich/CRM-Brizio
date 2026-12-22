@@ -1885,6 +1885,13 @@ class OnboardingTask(models.Model):
     TIPO_DPI = "DPI"
     TIPO_SDS = "SDS"
     TIPO_ACCOUNT = "ACCOUNT"
+    @property
+    def automatica(self) -> bool:
+        """Il portale la chiude da solo quando il dato c'è."""
+        from .services.onboarding import VOCI_STRUTTURA
+
+        return self.tipo != self.TIPO_MANUALE or self.codice in VOCI_STRUTTURA
+
     TIPO_CHOICES = [
         (TIPO_MANUALE, "Manuale"),
         (TIPO_VISITA, "Visita medica"),

@@ -68,6 +68,10 @@
       ? ACCESS_CONTEXT.avanzamenti_qualita : ["In attesa", AVANZAMENTO_CHIARIMENTI];
     const CC_PUO_CHIUDERE = ACCESS_CONTEXT.cc_puo_chiudere !== false;
     const CAN_REGISTRO = !!ACCESS_CONTEXT.can_registro;
+    const FORMAZIONE_URL = ACCESS_CONTEXT.formazione_url || "";
+    /* Nuova richiesta di formazione con il riferimento all'anomalia: la persona la sceglie chi chiede. */
+    const urlFormazione = (opId, anomaliaId) => `${FORMAZIONE_URL}&motivazione=${encodeURIComponent(
+      `Formazione dopo l'anomalia ${codiceAnomalia(anomaliaId)} (OP ${opId}): ${window.location.origin}/gestione-anomalie?op=${encodeURIComponent(opId)}`)}`;
     const ROLE_ACCESS = ACCESS_CONTEXT.role_access || {};
     const ACCESS_ORDER = { NONE: 0, READ_ALL: 1, EDIT_ASSIGNED: 2, EDIT_ALL: 3 };
     const BASE_AVANZAMENTO_OPTIONS =
@@ -4004,6 +4008,7 @@
                       <button type="button" role="menuitem" disabled={!op.id} onClick={() => handleOpenReport()}>Report OP</button>
                       <button type="button" role="menuitem" disabled={!op.id} onClick={() => handleOpenReport("pdf")}>Report OP in PDF</button>
                       <button type="button" role="menuitem" disabled={!canEditSelected} onClick={duplica}>Duplica anomalia come nuovo record</button>
+                      {FORMAZIONE_URL && op.id && sn.local_id && <a role="menuitem" href={urlFormazione(op.id, sn.local_id)}>Richiedi formazione</a>}
                       {isMobile && CAN_REGISTRO && !pagina && <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); setPagina({ filtro: {} }); }}>Registro attività</button>}
                       {IS_ADMIN && ADMIN_URL && <a role="menuitem" href={ADMIN_URL}>Configurazione modulo</a>}
                     </div>

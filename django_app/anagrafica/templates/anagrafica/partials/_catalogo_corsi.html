@@ -1,0 +1,30 @@
+{# Catalogo competenze › «Corsi come obbligo»: anteprima in sola lettura (services/competenze_corsi). #}
+<section class="fmd-kpi fmd-kpi-auto" aria-label="Se i corsi delle competenze diventassero obbligatori">
+  {% include "anagrafica/components/_kpi_tile.html" with tono="navy" icona="i-users" valore=corsi.persone label="Persone con un corso in più" sub="fra chi è in lista sulle mansioni" %}
+  {% include "anagrafica/components/_kpi_tile.html" with tono="cyan" icona="i-cap" valore=corsi.obblighi label="Obblighi in più" sub="un corso per una persona" %}
+  {% include "anagrafica/components/_kpi_tile.html" with tono="amber" icona="i-alert-tri" valore=corsi.da_fare label="Ancora da fare" sub="senza un completamento valido" %}
+</section>
+<section class="fmd-panel fmd-block">
+  <div class="fmd-block-head"><div class="fmd-block-title"><svg class="fmd-ico"><use href="#i-cap"/></svg>Corsi chiesti dalle competenze <span class="fmd-count">{{ corsi.righe|length }}</span></div>
+    <div class="fmd-block-aside">Anteprima: non cambia niente. Si rende obbligatorio dalla mansione, scheda «Formazione»</div></div>
+  {% if corsi.righe %}
+  <div class="fmd-tablewrap">
+    <table class="fmd-table">
+      <thead><tr><th>Corso</th><th>Mansioni che lo chiedono</th><th>In lista</th><th>Già obbligatorio</th><th>In più</th><th>Da fare</th></tr></thead>
+      <tbody>
+      {% for r in corsi.righe %}
+        <tr>
+          <td><a class="fmd-data-link" href="{% url 'anagrafica:formazione_corso_detail' r.corso.pk %}"><b>{{ r.corso.titolo }}</b></a><div class="fmd-cell-sub">{{ r.competenze|join:" · " }}</div></td>
+          <td class="mcat-mansioni">{% for m in r.mansioni %}<div><a class="fmd-data-link" href="{% url 'anagrafica:mansionario_mansione' m.mansione.pk %}#formazione">{{ m.mansione.nome }}</a>{% if m.n %} <span class="fmd-cell-sub">+{{ m.n }}</span>{% endif %}</div>{% endfor %}</td>
+          <td>{{ r.n_in_lista }}</td>
+          <td>{{ r.n_gia }}</td>
+          <td>{% if r.n_in_piu %}<details><summary class="fmd-data-link" style="cursor:pointer;"><b>{{ r.n_in_piu }}</b></summary>
+            {% for p in r.nomi %}<div class="mcat-mansioni"><a class="fmd-data-link" href="{% url 'anagrafica:dipendente_detail' p.id %}">{{ p.nome }}</a>{% if p.fatto %} <span class="fmd-cell-sub">già fatto</span>{% endif %}</div>{% endfor %}</details>{% else %}0{% endif %}</td>
+          <td>{% if r.n_da_fare %}<span class="fmd-badge fmd-b-amber">{{ r.n_da_fare }}</span>{% else %}0{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}<div class="fmd-empty"><span class="fmd-et">Nessuna competenza chiede un corso</span></div>{% endif %}
+</section>

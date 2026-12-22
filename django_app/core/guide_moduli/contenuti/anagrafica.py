@@ -170,7 +170,8 @@ GUIDA = {
                       "mansioni in autonomia (U, O) e ruoli resterebbero scoperti o a una sola persona. La data è la "
                       "cessazione registrata, quella indicata da HR o la stima al compimento dell'età (67 anni, "
                       "modificabile): contributi, pensione anticipata e lavori usuranti non sono nel portale. Con ✎ si "
-                      "indicano data vera, «Consegne a» e nota."),
+                      "indicano data vera, «Consegne a» e nota. Sotto ogni mansione scoperta «Chiedi formazione» apre la "
+                      "richiesta già compilata per chi prende le consegne; se è già stata fatta c'è il suo codice."),
                 ("p", "«Dati incompleti» (riquadro dell'elenco dipendenti, solo con permesso HR) conta le schede in "
                       "elenco senza titolo di studio o senza patente indicata; un clic, o il menu «Dati incompleti» "
                       "accanto a «Filtra», filtra l'elenco e l'export, e sotto ogni nome compare cosa manca. La patente "
@@ -905,6 +906,7 @@ GUIDA = {
                     "Qualifica → apre «Nuova sessione di rinnovo» del tipo (solo per chi gestisce le qualifiche).",
                     "Formazione → porta nella creazione dell'edizione del corso con la persona già iscritta (serve il permesso di modifica della formazione). In fondo alla pagina resta la selezione multipla per corso.",
                     "Contratto → apre una finestra già compilata dall'ultimo contratto: inizio il giorno dopo la scadenza, stessa tipologia, livello e qualifica; la data di fine vuota vuol dire tempo indeterminato. Al salvataggio il contratto precedente resta nello storico della scheda e si torna allo scadenzario (solo utenti HR).",
+                    "Sessione formativa → «Apri sessione»: la data è la prima fine prevista ancora aperta della persona; compaiono solo le sessioni che puoi aprire.",
                     "Fine periodo di prova → «Apri scheda» sulla sezione Contratto: la prova non si rinnova, si conferma o si trasforma da lì.",
                 ]),
                 ("p", "Lo stesso pulsante compare nelle altre pagine del modulo accanto a ogni stato «scaduto», «mancante» o «senza»: porta sempre all'azione già precompilata, senza cercarla altrove."),
@@ -2250,6 +2252,10 @@ GUIDA = {
             "id": "competenze-da-excel",
             "titolo": "Carica le competenze delle mansioni",
             "blocchi": [
+                ("p", "Catalogo competenze → «Corsi come obbligo»: il corso chiesto da una competenza oggi abbassa il livello di "
+                      "chi non lo ha, ma non entra nello scadenzario. La vista conta, corso per corso, quante persone in lista lo "
+                      "avrebbero in più se diventasse obbligatorio e quante lo devono ancora fare; un clic sul numero mostra i nomi. "
+                      "Non cambia niente: si rende obbligatorio dalla mansione, scheda «Formazione»."),
                 ("p", "Mansioni → Catalogo competenze → «Carica le competenze» (amministratori dell'anagrafica): dall'Excel "
                       "della Qualità con i fogli «MX_…» dice quali competenze servono a ogni mansione. Prima va caricato il "
                       "catalogo delle mansioni."),
@@ -2614,7 +2620,9 @@ GUIDA = {
                       "reparto e area, ruolo responsabile, processi, mansioni svolte con livello e «Mansioni previste dal "
                       "ruolo, non ancora assegnate»: si assegnano una per una scegliendo il livello e «Assegna». Lo stesso "
                       "riquadro c'è nella pratica di onboarding («Assegna (I)», livello in formazione) e la checklist ha "
-                      "la voce «Assegnare ruolo, area e mansioni della struttura»."),
+                      "la voce «Assegnare ruolo, area e mansioni della struttura», che si chiude da sola quando ci sono tutti "
+                      "e tre. Accanto a ogni mansione in formazione «Chiedi formazione» apre la richiesta d'ingresso già "
+                      "compilata; approvata, chiude la voce «Avviare la formazione sulla mansione»."),
                 ("p", "Schede laterali: un clic sul nome di un ruolo, di una mansione o sul pulsante «Scheda» di un "
                       "reparto apre a destra la sua scheda, senza lasciare la pagina. Ruolo: chi lo ricopre (link alla "
                       "scheda del dipendente), mansioni previste, processi di cui è owner, reparti e aree di cui è "

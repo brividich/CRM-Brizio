@@ -18,6 +18,8 @@ is_qual_admin, can_edit_formazione, can_view_contratti, request.
     <button type="submit" class="fmd-act" title="Crea la sessione di rinnovo con questa persona già iscritta">↻ Rinnova</button>
   </form>
   {% endif %}
+{% elif v.kind == "sessione" %}
+  <a class="fmd-act fmd-act-ghost" href="{% url 'anagrafica:sessione' v.sessione_id %}">Apri sessione</a>
 {% elif v.kind == "contratto" %}
   {% if can_view_contratti %}
     {% if v.rinnovo %}

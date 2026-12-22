@@ -16,7 +16,8 @@ from dataclasses import dataclass, field
 from .visibilita import SEP, chiavi_di, slug
 
 TIPI_NOTI: dict[str, dict[str, str]] = {
-    "hr": {"qualifica": "Qualifica", "visita": "Visita medica", "formazione": "Formazione", "contratto": "Contratto"},
+    "hr": {"qualifica": "Qualifica", "visita": "Visita medica", "formazione": "Formazione",
+           "sessione": "Sessione formativa", "contratto": "Contratto"},
     "asset": {"administrative": "Scadenza amministrativa", "license": "Licenza software", "contract": "Contratto di assistenza"},
     "impianti": {"verifica_impianto": "Verifica impianto"},
     "dpi": {"dpi": "DPI (vita utile)"},
