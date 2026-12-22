@@ -337,7 +337,15 @@ def _elabora_file(percorso: Path, radice: Path, config, esito: _Esito) -> None:
         try:
             # Il metodo resta UPLOAD: la firma è arrivata da una scansione, e da
             # dove sia entrata nel portale lo dice già `origine` sul registro.
-            scritte = len(applica_firme_lezione(lezione, firme))
+            applicate = applica_firme_lezione(lezione, firme)
+            scritte = len(applicate.fatti)
+            from core.audit import log_action
+            for voce in applicate.ritocchi:
+                log_action(None, "presenza_modificata", "anagrafica.formazione", {
+                    "sessione_id": lezione.sessione_id, "lezione_id": lezione.pk, "file": nome, **voce})
+            if n := len(applicate.saltati):
+                perche_no = (f"{n} {'persona ha' if n == 1 else 'persone hanno'} firmato ma "
+                             f"{'risulta assente' if n == 1 else 'risultano assenti'}: presenza da controllare a mano")
         except EdizioneChiusa as exc:
             perche_no = f"{exc} Scansione archiviata, presenze non registrate."
             scritte = 0

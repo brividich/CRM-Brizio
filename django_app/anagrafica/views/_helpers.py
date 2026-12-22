@@ -1113,6 +1113,16 @@ def _add_months(dt, months: int):
     return dt.replace(year=year, month=month, day=day)
 
 
+def _ore_presenza(p, durata: float) -> float:
+    """Ore di una presenza registrata. Presenza parziale: le ore scritte, anche 0; senza ore
+    (una sola firma sul foglio) vale metà giornata, mai la giornata intera."""
+    if p is None or p.stato_presenza not in ("PRESENTE", "PARZIALE"):
+        return 0.0
+    if p.stato_presenza == "PARZIALE":
+        return durata * 0.5 if p.ore_effettive is None else float(p.ore_effettive)
+    return float(p.ore_effettive) if p.ore_effettive else durata
+
+
 def _presenza_su_lezioni(lezioni, presenza_di) -> tuple[float, float | None]:
     """(ore frequentate, % di presenza) sulle ``lezioni`` attese per una persona.
 
@@ -1122,21 +1132,14 @@ def _presenza_su_lezioni(lezioni, presenza_di) -> tuple[float, float | None]:
     ore_effettive = 0.0
     for lz in lezioni:
         durata = lz.durata_ore
-        p = presenza_di(lz)
-        if p and p.stato_presenza in ("PRESENTE", "PARZIALE"):
-            ore_frequentate += float(p.ore_effettive) if p.ore_effettive else durata
+        ore = _ore_presenza(presenza_di(lz), durata)
+        ore_frequentate += ore
         if durata <= 0:
             # Giornata senza durata (import storici 09:00-09:00): non entra nel
             # denominatore, quindi non può entrare nemmeno nel numeratore,
             # altrimenti la percentuale supera il 100%.
             continue
         ore_totali += durata
-        if p and p.stato_presenza == "PRESENTE":
-            ore = float(p.ore_effettive) if p.ore_effettive else durata
-        elif p and p.stato_presenza == "PARZIALE":
-            ore = float(p.ore_effettive) if p.ore_effettive else (durata * 0.5)
-        else:
-            continue
         # Mai più ore della giornata (dato storico fuori misura).
         ore_effettive += min(ore, durata)
     perc = round(min(100.0, ore_effettive / ore_totali * 100), 2) if lezioni and ore_totali > 0 else None

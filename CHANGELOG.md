@@ -14,6 +14,14 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 - **Pezzo in 3D**: all'apertura c'è solo il pulsante; apre la colonna, «Espandi» lo porta in grande, «×»/«Chiudi» lo toglie. Il modello si scarica solo allora. Tolta la scheda «3D espanso» (i link salvati funzionano).
 - File: `analisi_quote.js`, `aq_modello3d.js`, `analisi_quote.css`, `_analisi_app.html`, guide. Nessuna migrazione; serve `collectstatic`.
 
+### Formazione: cinque difetti su presenze e completamenti (22/12/2026)
+- **Foglio firme** (`services/formazione_presenze.applica_firme_lezione`, `intake_scansioni.py`): non sovrascrive più le presenze già registrate, aggiunge le firme mancanti e segnala chi risulta assente; cambio di stato solo con la casella esplicita. Ogni ritocco è in audit per persona, anche dalla cartella di acquisizione. «Autocompila dal registro» parte senza firme spuntate.
+- **Presenza parziale** (`views/_helpers._ore_presenza`, `forms.py`, `formazione_giorno.py`): valgono le ore scritte, anche 0; senza ore metà giornata, sia nelle ore sia nella percentuale. Il dettaglio chiede le ore.
+- **Giornata tolta** (`togli_giornate`): ore e percentuale ricalcolate per chi ha presenze.
+- **Modifica iscrizione**: «idoneo» e «verifica superata» non inviati restano com'erano, non diventano «No».
+- **Completamento già a libretto** (`_crea_employee_record`): riportare l'iscrizione a «Completato» non dà più errore e riprende la data del libretto.
+- Nessuna migrazione, nessun `collectstatic`. Test: `anagrafica/tests_formazione_difetti.py`.
+
 ### Controllo dimensionale: comandi dentro il 3D (22/12/2026)
 - **Barra a icone nel riquadro 3D** (vista, quote, strumenti) al posto dei pulsanti sopra; «?» elenca comandi e tasti. Nella colonna piccola solo i comandi della vista.
 - **Cubo delle viste** (facce, spigoli, angoli) con gli assi del programma, vista precedente, tastiera, movimenti graduali; si ruota attorno al punto toccato; nella colonna la rotella non blocca più la pagina.

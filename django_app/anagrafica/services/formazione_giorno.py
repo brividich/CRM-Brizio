@@ -336,6 +336,7 @@ def _lezione(raccolta: _Raccolta, dal: date, al: date, inizio, fine) -> None:
 
 def _aula(raccolta: _Raccolta, dal: date, al: date) -> None:
     from ..models_formazione import TrainingLessonAttendance
+    from ..views._helpers import _ore_presenza
 
     for a in (TrainingLessonAttendance.objects
               .filter(lezione__data__gte=dal, lezione__data__lte=al, stato_presenza__in=("PRESENTE", "PARZIALE"),
@@ -346,7 +347,8 @@ def _aula(raccolta: _Raccolta, dal: date, al: date) -> None:
         raccolta.aggiungi(Riga(
             giorno=lez.data, canale="aula", corso_id=lez.sessione.corso_id, legacy_id=a.legacy_anagrafica_id,
             dalle=a.ora_ingresso or lez.ora_inizio, alle=a.ora_uscita or lez.ora_fine,
-            minuti=round(float(a.ore_effettive) * 60) if a.ore_effettive else None,
+            minuti=(round(_ore_presenza(a, lez.durata_ore) * 60)
+                    if a.ore_effettive or a.stato_presenza == "PARZIALE" else None),
             esito=PRESENTE if a.stato_presenza == "PRESENTE" else PARZIALE,
             note=[f"edizione {lez.sessione.codice_sessione}"],
             url=reverse("anagrafica:formazione_sessione_detail", args=[lez.sessione_id])))
