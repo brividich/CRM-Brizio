@@ -145,7 +145,7 @@ Un documento cita l'OP col suo titolo, come anomalie e FAI. FAI, programmi e KIC
 ### Statistica di processo (27/11/2026)
 
 - `produzione/spc.py` (unico posto delle formule) e `static/produzione/js/spc.js` (stessa cosa per Analisi quote; `tests_spc.py` confronta i numeri con Node): σ di breve periodo MR̄/1,128 → Cp/Cpk; σ totale → Pp/Ppk; `indice` = min(Cpk, Ppk) per conteggi e classifiche; Weibull e percentili (ISO 22514-2) per le unilaterali; intervallo di Bissell e verdetto sul limite basso, «pochi dati» sotto 25; limiti I-MR; Nelson 1-8 + EWMA (λ 0,2, L 3, base = prima metà); rischio del prossimo pezzo (EWMA + pendenza della deriva, normale o coda Weibull); punti di cambio (segmentazione binaria, penalità 3σ²ln n, salto ≥ 1σ); famiglie (|r| ≥ 0,7 su ≥ 15 report); Kruskal-Wallis; ripetibilità da rimisure entro 2 giorni senza fuori nella prima.
-- `report_cmm_indice.statistiche` e `analisi_pn` (chiave cache `prod_cmm_analisi3`) usano `spc`; `deriva()` dà anche `pezzi_min`/`pezzi_max`.
+- `report_cmm_indice.statistiche` e `analisi_pn` (chiave cache `prod_cmm_analisi3`) usano `spc`.
 - Migrazione `produzione 0010`: tabella `produzione_quotacapacita` (una riga per quota: Cpk, Ppk, indice, verdetto, metodo, rischio, deriva, fuori, famiglia, `caratteristica` = nome senza numerazione) e `ArticoloPN.rischio_max`, `salute`; le riempie `articoli.analizza`. Quote CMM legge da qui (salute, rischio, quote da guardare, `?car=`).
 - Anomalie da aprire (`report_cmm_pagine.anomalie_da_aprire`, solo report con data negli ultimi 30 giorni) e avviso «Anomalia da aprire» con il link a `apertura_segnalazione?op_id&report_cmm`. `core.ordini_produzione.anomalie_del_seriale`: confronto senza separatori anche in SQL e `aperta` corretta (prima «0»/«False» testuali contavano come chiuse).
 
@@ -157,10 +157,10 @@ Un documento cita l'OP col suo titolo, come anomalie e FAI. FAI, programmi e KIC
 
 - Il modulo si chiama **Controllo dimensionale**: titoli, percorsi, guida, matrice permessi, nomi dei permessi e voce di menu (`produzione 0012` rinomina quelli già creati; una voce di menu rinominata a mano resta). Menu del modulo: P/N, Quote CMM, Elenco OP, Impostazioni. L'elenco OP resta la pagina di `/produzione/`.
 - **Un giudizio**: `spc.verdetto(indice, n)` = il peggiore fra Cpk e Ppk contro 1,33 e 1,00, «pochi dati» sotto 25 pezzi. L'intervallo di Bissell si mostra ma non decide. «Sotto obiettivo» = al limite o non capace (`spc.SOTTO_OBIETTIVO`): lo usano `ArticoloPN.quote_non_capaci`, catalogo, Quote CMM e Analisi quote.
-- **Un «da guardare»**: quota = `spc.da_guardare` (fuori nell'ultimo report, in deriva, sotto obiettivo); P/N = `report_cmm_indice.pn_da_guardare` (catalogo e Quote CMM; il catalogo aggiunge anomalie e FAI).
+- **Un «da guardare»**: quota = `spc.da_guardare` (fuori nell'ultimo report o sotto obiettivo); P/N = `report_cmm_indice.pn_da_guardare` (catalogo e Quote CMM; il catalogo aggiunge anomalie e FAI).
 - **Una finestra**: `ImpostazioniQuoteCMM.finestra` (30, 50, 100; `produzione 0011`), letta da `report_cmm_indice.finestra()`; Impostazioni › «Analisi delle quote CMM» (`imposta_finestra` azzera `analisi_il`: ricalcolo al giro successivo). Analisi quote parte dal periodo «Ultimi N pezzi» (`per` assente nell'indirizzo; `per=tutto` = tutto) e il PDF riceve `fin=N`. Il FAI usa la stessa finestra (prima 60).
 - **Ordine dei pezzi**: giorno, poi ora del file (`ReportCMM.modificato`), poi id: σ di breve periodo, segnali e punti di cambio non dipendono più dall'ordine di lettura.
-- Formule solo in `spc.py` / `spc.js`: anche `deriva`, `usata`, `chiave_seriale`, `ultima_per_seriale`; tolleranza «al limite» = `spc.TOLLERANZA_AL_LIMITE` (0,80).
+- Formule solo in `spc.py` / `spc.js`: anche `usata`, `chiave_seriale`, `ultima_per_seriale`; tolleranza «al limite» = `spc.TOLLERANZA_AL_LIMITE` (0,80).
 - Deploy: `migrate produzione` (0011, 0012), `collectstatic` (`spc.js`, `analisi_quote.js`), riavvio di qcluster. Chiave di cache `prod_cmm_analisi4`: i numeri si riallineano al primo giro.
 
 ### Registro delle quote e pagina della quota (27/11/2026)
@@ -169,7 +169,7 @@ Un documento cita l'OP col suo titolo, come anomalie e FAI. FAI, programmi e KIC
 - `/produzione/quota/<id>/` (`views.quota`, `report_cmm_pagine.quota_pagina`, permesso `produzione.op.view`): riquadro `produzione/_quota.html`, lo stesso della Qualità CMM (`report_cmm_pagine.dettaglio_quota`). Ci arrivano «Pagina della quota» (Qualità CMM, dettaglio del report) e «Quote da guardare» / «Stessa caratteristica» di Quote CMM.
 - Tolleranza cambiata: `spc.tratto_tolleranza`; indici, deriva, segnali, punti di cambio e limiti solo sul tratto con la tolleranza dell'ultima misura; `tol_cambio` (indice nella serie, report, S/N, limiti di prima) per il grafico; `serie` resta l'intera finestra.
 - Limiti di controllo congelati: `spc.base_controllo(n)` (prima metà, almeno 15; sotto 25 pezzi tutti), `spc.limiti_controllo(xs, base)` e `spc.segnali(xs, base)`; uguale in `spc.js` e in Analisi quote.
-- `spc.stato_processo` → `processo` (`deriva`, `spostato`, `segnali`, `pochi`, `stabile`); confronto fra OP su tutti i pezzi caricati (doppio della finestra) con `min`/`max` per le barre. Chiave di cache `prod_cmm_analisi5`.
+- `spc.stato_processo` → `processo` (`spostato`, `segnali`, `pochi`, `stabile`); confronto fra OP su tutti i pezzi caricati (doppio della finestra) con `min`/`max` per le barre. Chiave di cache `prod_cmm_analisi5`.
 - Deploy: `migrate produzione` (0013), `collectstatic` (`produzione.css`, `protocollo.js`, `spc.js`, `analisi_quote.js`), sincronizzazione dei permessi (rotta `produzione:quota`), riavvio di qcluster; `dati` si riempie al primo giro (fino ad allora le pagine calcolano come prima).
 
 ### Analisi quote dentro la pagina della quota (27/11/2026)
@@ -228,3 +228,8 @@ Nella matrice di Ruoli e permessi il modulo è «Controllo dimensionale» (area 
 - **OP dai report**: `OrdineReport` (`produzione_ordinereport`), `ordini_report.aggiorna()` alla fine del giro; forma accettata `OP|OG/anno/numero`; il P/N è quello con più report, gli altri in `altri_pn`. Un OP presente in `ordini_produzione` vale sempre come OP del portale. Senza report letti il registro non si svuota. `ordini_report.trova`, `services.url_op`, `op_titolo` (`/produzione/op/scheda/?op=`): niente stato, documenti, anomalie né segnalazione. Non si scrive mai in `ordini_produzione`.
 - Test: `tests_pn3d_op.py`.
 - **Comandi dentro il 3D** (`aq_modello3d.js`): `.m3d-icone` (barra), `.m3d-riquadro` (pannello aperto: `aperto`), `disegnaCubo`/`guardaDa` (cubo), `muovi` (vista animata + storia in `storie[k]`), `sotto(x, y)` = punto colpito e suoi segni: imbocco del foro (il più piccolo), altrimenti `segniIn` (parete del foro per raggio e profondità, faccia sullo stesso piano con la stessa normale; non i piani di mezzo né i costruiti). Più quote sulla faccia = menu di scelta. `vaiFuori` gira sui segni `crit` visibili, in ordine di ballon. «Segnala anomalia» nel menu è lo stesso link della scheda, stesso permesso.
+
+## Deriva tolta (22/12/2026)
+
+- La deriva non si calcola, non si mostra e non conta più: «da guardare» = fuori nell'ultimo report o sotto obiettivo; salute e rischio senza deriva; nessun avviso. Le voci sopra che la citano sono storiche.
+- Colonne `deriva`, `deriva_verso`, `quote_deriva`, `avvisa_deriva` tenute ma non usate. Migrazione `0023`: `da_rifare` sui P/N che avevano quote in deriva.

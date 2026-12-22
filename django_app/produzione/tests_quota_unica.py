@@ -41,11 +41,10 @@ class FormuleTests(SimpleTestCase):
         self.assertEqual(spc.limiti_controllo([1.0] * 30, 15)["base"], 30)   # base senza dispersione: tutti
 
     def test_stato_processo(self):
-        self.assertEqual(spc.stato_processo({"verso": "sup"}, [{"indice": 3}], [{"regola": 1}], 30), "deriva")
-        self.assertEqual(spc.stato_processo(None, [{"indice": 3}], [], 30), "spostato")
-        self.assertEqual(spc.stato_processo(None, [], [{"regola": 2}], 30), "segnali")
-        self.assertEqual(spc.stato_processo(None, [], [], 10), "pochi")
-        self.assertEqual(spc.stato_processo(None, [], [], 30), "stabile")
+        self.assertEqual(spc.stato_processo([{"indice": 3}], [], 30), "spostato")
+        self.assertEqual(spc.stato_processo([], [{"regola": 2}], 30), "segnali")
+        self.assertEqual(spc.stato_processo([], [], 10), "pochi")
+        self.assertEqual(spc.stato_processo([], [], 30), "stabile")
 
     def test_base_uguale_in_javascript(self):
         node = shutil.which("node")
@@ -101,7 +100,7 @@ class RegistroQuoteTests(QuoteBase):
         self.assertTrue(a["controllo"]["fissi"])
         self.assertTrue(a["base"]["completa"])
         self.assertEqual(a["base"]["sn"], "SN010")
-        self.assertIn(a["processo"], {"stabile", "segnali", "spostato", "deriva"})
+        self.assertIn(a["processo"], {"stabile", "segnali", "spostato"})
         self.assertEqual({o["op"] for o in a["op_confronto"]["op"]}, {"OP/2026/100", "OP/2026/101"})
         self.assertIn("min", a["op_confronto"]["op"][0])
 

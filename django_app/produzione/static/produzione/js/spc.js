@@ -66,40 +66,12 @@ var SPC = (function () {
     return indice >= CAPACE ? "capace" : (indice >= AL_LIMITE ? "al limite" : "non capace");
   }
   function sottoObiettivo(v) { return v === "al limite" || v === "non capace"; }
-  function daGuardare(fuoriUltimo, deriva, v) { return !!(fuoriUltimo || deriva || sottoObiettivo(v)); }
+  function daGuardare(fuoriUltimo, v) { return !!(fuoriUltimo || sottoObiettivo(v)); }
   /* Tolleranza usata: 0 = ideale, +-1 = limite. Unilaterali: rilevato / limite superiore; le altre dal centro. */
   function usata(x, nom, lsl, usl) {
     if (unilaterale(nom, lsl, usl)) return x / usl;
     var banda = usl - lsl;
     return banda > 0 ? (x - (usl + lsl) / 2) / (banda / 2) : null;
-  }
-  function pezziAlLimite(b, seB, fine) {
-    if (!b) return [null, null];
-    var verso = b > 0 ? 1 : -1;
-    function pezzi(pend) {
-      if (pend * verso <= 0) return null;
-      var p = Math.max(0, Math.ceil((verso - fine) / pend));
-      return p <= 200 ? p : null;
-    }
-    return [pezzi(b + 1.96 * seB * verso), pezzi(b - 1.96 * seB * verso)];
-  }
-  /* Tendenza degli ultimi 20 valori di tolleranza usata: stessa regola di spc.deriva. */
-  function deriva(us, ultimi) {
-    ultimi = ultimi || 20;
-    var v = us.filter(function (u) { return u !== null && u !== undefined && isFinite(u); }).slice(-ultimi);
-    var n = v.length;
-    if (n < 10) return null;
-    var mx = (n - 1) / 2, my = media(v), num = 0, den = 0, i;
-    for (i = 0; i < n; i++) { num += (i - mx) * (v[i] - my); den += (i - mx) * (i - mx); }
-    var b = num / den, fine = my + b * (n - 1 - mx);
-    if (Math.abs(b * n) < 0.2 || b * fine <= 0 || Math.abs(fine) < 0.5) return null;
-    var pezzi = Math.max(0, Math.ceil(((b > 0 ? 1 : -1) - fine) / b));
-    if (pezzi > 50) return null;
-    var res = 0;
-    for (i = 0; i < n; i++) { var d = v[i] - (my + b * (i - mx)); res += d * d; }
-    var seB = n > 2 ? Math.sqrt(res / (n - 2) / den) : 0;
-    var f = pezziAlLimite(b, seB, fine);
-    return { pendenza: b, pezzi: pezzi, verso: b > 0 ? "sup" : "inf", pezzi_min: f[0], pezzi_max: f[1], n: n, my: my, mx: mx };
   }
   function capacita(xs, lsl, usl, nom) {
     var n = xs.length;
@@ -183,13 +155,13 @@ var SPC = (function () {
   var TESTI = {
     "1": ["Oltre 3σ", "misura anomala anche se in tolleranza: verificare il pezzo"],
     "2": ["9 punti dallo stesso lato", "la media si è spostata: piazzamento, utensile o correttore"],
-    "3": ["6 punti in salita o discesa", "tendenza costante: usura o deriva termica"],
+    "3": ["6 punti in salita o discesa", "tendenza costante: usura o effetto termico"],
     "4": ["14 punti a zig-zag", "due cause che si alternano: due mandrini, due pallet, due operatori"],
     "5": ["2 su 3 oltre 2σ", "spostamento in arrivo"],
     "6": ["4 su 5 oltre 1σ", "piccolo spostamento della media"],
     "7": ["15 punti vicini alla media", "variabilità più bassa del solito: controllare misura o limiti"],
     "8": ["8 punti lontani dalla media", "due popolazioni mescolate: due macchine o due lotti"],
-    "ewma": ["Spostamento (EWMA)", "piccolo spostamento persistente, visto prima che diventi deriva"]
+    "ewma": ["Spostamento (EWMA)", "piccolo spostamento persistente della media, visto presto"]
   };
   function segnali(xs, base, rif) {
     var n = xs.length; if (n < 9) return [];
@@ -318,6 +290,6 @@ var SPC = (function () {
   return { media: media, allineamento: allineamento, ALLINEATI: ALLINEATI, dev_std: devStd, sigma_breve: sigmaBreve, unilaterale: unilaterale, phi: phi, weibull: weibull,
     capacita: capacita, intervallo_cpk: intervalloCpk, verdetto: verdetto, limiti_controllo: limitiControllo, ewma: ewma,
     segnali: segnali, testi: TESTI, rischio_prossimo: rischioProssimo, punti_cambio: puntiCambio, CAPACE: CAPACE,
-    usata: usata, deriva: deriva, base_controllo: baseControllo, base_riferimento: baseRiferimento, BASE_N: BASE_N, tratto_tolleranza: trattoTolleranza, sotto_obiettivo: sottoObiettivo, da_guardare: daGuardare, TOLLERANZA_AL_LIMITE: 0.8 };
+    usata: usata, base_controllo: baseControllo, base_riferimento: baseRiferimento, BASE_N: BASE_N, tratto_tolleranza: trattoTolleranza, sotto_obiettivo: sottoObiettivo, da_guardare: daGuardare, TOLLERANZA_AL_LIMITE: 0.8 };
 })();
 if (typeof window !== "undefined") window.SPC = SPC;

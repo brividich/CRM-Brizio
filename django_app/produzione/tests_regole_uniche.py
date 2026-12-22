@@ -20,27 +20,19 @@ class GiudizioUnicoTests(SimpleTestCase):
         self.assertIsNone(spc.verdetto(None, 30))
 
     def test_da_guardare(self):
-        self.assertTrue(spc.da_guardare(True, None, "capace"))
-        self.assertTrue(spc.da_guardare(False, {"verso": "sup"}, "capace"))
-        self.assertTrue(spc.da_guardare(False, None, "al limite"))
-        self.assertTrue(spc.da_guardare(False, None, "non capace"))
-        self.assertFalse(spc.da_guardare(False, None, "pochi dati"))
-        self.assertFalse(spc.da_guardare(False, None, "capace"))
-        self.assertTrue(cmm.pn_da_guardare(1, 0, 0, 0))
-        self.assertFalse(cmm.pn_da_guardare(0, 0, 0, 0))
+        self.assertTrue(spc.da_guardare(True, "capace"))
+        self.assertTrue(spc.da_guardare(False, "al limite"))
+        self.assertTrue(spc.da_guardare(False, "non capace"))
+        self.assertFalse(spc.da_guardare(False, "pochi dati"))
+        self.assertFalse(spc.da_guardare(False, "capace"))
+        self.assertTrue(cmm.pn_da_guardare(1, 0, 0))
+        self.assertFalse(cmm.pn_da_guardare(0, 0, 0))
 
     def test_seriali(self):
         self.assertEqual(spc.chiave_seriale(" sn-00 1/a "), "SN001A")
         self.assertEqual(spc.ultima_per_seriale(["SN-1", "SN 2", "sn1", ""]), [1, 2, 3])
 
-    def test_deriva_con_forchetta(self):
-        us = [0.30 + 0.03 * i for i in range(20)]
-        d = spc.deriva(us)
-        self.assertEqual(d["verso"], "sup")
-        self.assertEqual(d["n"], 20)
-        self.assertIsNotNone(d["pezzi_min"])
-        self.assertEqual(cmm.deriva(us), d)                          # report_cmm_indice usa la stessa
-        self.assertIsNone(spc.deriva([0.1] * 20))
+    def test_tolleranza_usata(self):
         self.assertAlmostEqual(spc.usata(10.05, 10.0, 9.9, 10.1), 0.5)
         self.assertAlmostEqual(spc.usata(0.01, 0.0, 0.0, 0.02), 0.5)
 

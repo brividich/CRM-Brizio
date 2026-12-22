@@ -2,7 +2,7 @@
 {% load static %}
 
 {% block title %}Impostazioni · Controllo dimensionale{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'produzione/css/produzione.css' %}?v=20261222a">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'produzione/css/produzione.css' %}?v=20261222f">{% endblock %}
 
 {% block content %}
 <div class="prod">
@@ -64,7 +64,6 @@
     <form method="post" class="prod-avvisi">
       {% csrf_token %}<input type="hidden" name="azione" value="avvisi">
       <label class="prod-check"><input type="checkbox" name="avvisa_fuori" value="1"{% if avvisi.avvisa_fuori %} checked{% endif %}> Un report nuovo ha quote fuori tolleranza</label>
-      <label class="prod-check"><input type="checkbox" name="avvisa_deriva" value="1"{% if avvisi.avvisa_deriva %} checked{% endif %}> Una quota va in deriva verso un limite (al massimo un avviso al mese per quota)</label>
       <label class="prod-avvisi-campo">Chi riceve gli avvisi (campanella del portale)
         <select name="destinatari" multiple size="8" data-cerca-persone>
           {% for p in persone %}<option value="{{ p.id }}"{% if p.scelto %} selected{% endif %}>{{ p.nome }}</option>{% endfor %}

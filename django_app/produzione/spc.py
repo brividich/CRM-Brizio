@@ -120,9 +120,9 @@ def verdetto(indice, n):
 SOTTO_OBIETTIVO = ("al limite", "non capace")
 
 
-def da_guardare(fuori_ultimo, deriva, verdetto_) -> bool:
-    """L'unica regola di «quota da guardare»: fuori nell'ultimo report, in deriva o sotto l'obiettivo di capacità."""
-    return bool(fuori_ultimo or deriva or verdetto_ in SOTTO_OBIETTIVO)
+def da_guardare(fuori_ultimo, verdetto_) -> bool:
+    """L'unica regola di «quota da guardare»: fuori nell'ultimo report o sotto l'obiettivo di capacità."""
+    return bool(fuori_ultimo or verdetto_ in SOTTO_OBIETTIVO)
 
 
 def capacita(xs, lsl, usl, nominale=None):
@@ -225,11 +225,9 @@ def tratto_tolleranza(limiti, eps=1e-6):
     return i
 
 
-def stato_processo(deriva_, cambi, segnali_, n):
-    """Una sola lettura del processo dai rivelatori: «deriva», «spostato» (la media è cambiata), «segnali»,
+def stato_processo(cambi, segnali_, n):
+    """Una sola lettura del processo dai rivelatori: «spostato» (la media è cambiata), «segnali»,
     «pochi» (meno di 25 pezzi), «stabile»."""
-    if deriva_:
-        return "deriva"
     if cambi:
         return "spostato"
     if segnali_:
@@ -264,13 +262,13 @@ def ewma(xs, centro, sigma, lam=EWMA_LAMBDA, L=EWMA_L):
 TESTI_REGOLE = {
     1: ("Oltre 3σ", "misura anomala anche se in tolleranza: verificare il pezzo"),
     2: ("9 punti dallo stesso lato", "la media si è spostata: piazzamento, utensile o correttore"),
-    3: ("6 punti in salita o discesa", "tendenza costante: usura o deriva termica"),
+    3: ("6 punti in salita o discesa", "tendenza costante: usura o effetto termico"),
     4: ("14 punti a zig-zag", "due cause che si alternano: due mandrini, due pallet, due operatori"),
     5: ("2 su 3 oltre 2σ", "spostamento in arrivo"),
     6: ("4 su 5 oltre 1σ", "piccolo spostamento della media"),
     7: ("15 punti vicini alla media", "variabilità più bassa del solito: controllare misura o limiti"),
     8: ("8 punti lontani dalla media", "due popolazioni mescolate: due macchine o due lotti"),
-    "ewma": ("Spostamento (EWMA)", "piccolo spostamento persistente, visto prima che diventi deriva"),
+    "ewma": ("Spostamento (EWMA)", "piccolo spostamento persistente della media, visto presto"),
 }
 
 
@@ -357,16 +355,15 @@ def segnali(xs, base=None, rif=None):
     return out
 
 
-# --- rischio, cambi, deriva -------------------------------------------------------------------------------
+# --- rischio, cambi -------------------------------------------------------------------------------
 
-def rischio_prossimo(xs, lsl, usl, nominale=None, pendenza_x=0.0):
-    """Probabilità che il prossimo pezzo esca: livello attuale = EWMA della serie (più la pendenza della deriva,
-    in unità della quota), dispersione = σ di breve periodo; per forma e posizione la coda della Weibull."""
+def rischio_prossimo(xs, lsl, usl, nominale=None):
+    """Probabilità che il prossimo pezzo esca: livello attuale = EWMA della serie, dispersione = σ di breve periodo; per forma e posizione la coda della Weibull."""
     if len(xs) < MIN_CAPACITA or usl - lsl <= 0:
         return None          # quota senza tolleranza (coordinata del report): nessun limite da superare
     sb = sigma_breve(xs) or dev_std(xs)
     valori, _a = ewma(xs, xs[0], sb)
-    livello = valori[-1] + (pendenza_x or 0.0)
+    livello = valori[-1]
     if unilaterale(nominale, lsl, usl):
         w = weibull(xs)
         if w:
@@ -421,58 +418,12 @@ def punti_cambio(xs, max_cambi=3, min_seg=6):
     return out
 
 
-def pezzi_al_limite(b, se_b, fine, massimo=200):
-    """Forchetta dei pezzi al limite (±1 in tolleranza usata): pendenza più ripida (b + 1,96·errore) = prima,
-    più lenta = dopo; ``None`` per «dopo» se con la pendenza lenta non ci arriva entro ``massimo`` pezzi."""
-    if not b:
-        return None, None
-    verso = 1 if b > 0 else -1
-    limite = verso
-
-    def pezzi(pend):
-        if pend * verso <= 0:
-            return None
-        p = max(0, int(math.ceil((limite - fine) / pend)))
-        return p if p <= massimo else None
-
-    return pezzi(b + 1.96 * se_b * verso), pezzi(b - 1.96 * se_b * verso)
-
-
 def usata(x, nominale, lsl, usl):
     """Tolleranza usata: 0 = ideale, ±1 = limite. Unilaterali: rilevato / limite superiore; le altre dal centro."""
     if unilaterale(nominale, lsl, usl):
         return x / usl
     banda = usl - lsl
     return (x - (usl + lsl) / 2) / (banda / 2) if banda > 0 else None
-
-
-def deriva(us, ultimi=20):
-    """Tendenza degli ultimi ``ultimi`` valori di tolleranza usata (0 = ideale, ±1 = limite).
-
-    In deriva se la retta sale (o scende) di almeno il 20% della tolleranza in quei pezzi, l'ultimo punto della
-    retta è oltre metà tolleranza nella stessa direzione e, al ritmo attuale, il limite arriva entro 50 pezzi.
-    ``{"pendenza": per pezzo, "pezzi": quanti pezzi al limite (0 se già oltre), "verso": "sup"|"inf",
-    "pezzi_min"/"pezzi_max": forchetta al 95% (``None`` = oltre 200 pezzi), "n", "my", "mx": la retta}``."""
-    v = [u for u in us if u is not None][-ultimi:]
-    n = len(v)
-    if n < 10:
-        return None
-    mx = (n - 1) / 2
-    my = sum(v) / n
-    den = sum((i - mx) ** 2 for i in range(n))
-    b = sum((i - mx) * (u - my) for i, u in enumerate(v)) / den
-    fine = my + b * (n - 1 - mx)
-    if abs(b * n) < 0.2 or b * fine <= 0 or abs(fine) < 0.5:
-        return None
-    limite = 1 if b > 0 else -1
-    pezzi = max(0, int(math.ceil((limite - fine) / b)))
-    if pezzi > 50:
-        return None
-    res = sum((u - (my + b * (i - mx))) ** 2 for i, u in enumerate(v))
-    se_b = math.sqrt(res / (n - 2) / den) if n > 2 else 0.0
-    prima, dopo = pezzi_al_limite(b, se_b, fine)
-    return {"pendenza": b, "pezzi": pezzi, "verso": "sup" if b > 0 else "inf", "pezzi_min": prima, "pezzi_max": dopo,
-            "n": n, "my": my, "mx": mx}
 
 
 def chiave_seriale(sn) -> str:

@@ -193,7 +193,7 @@ def da_analizzare(pn: list[str] | None = None) -> list[ArticoloPN]:
 
 
 def analizza(a: ArticoloPN) -> None:
-    """Cpk peggiore, quote sotto obiettivo, in deriva e fuori nell'ultimo report dei programmi in uso del P/N, con le
+    """Cpk peggiore, quote sotto obiettivo e fuori nell'ultimo report dei programmi in uso del P/N, con le
     stesse regole di ``analisi_pn`` (Quote CMM, scheda P/N e catalogo leggono questi numeri), e l'analisi completa di
     ogni quota salvata compressa in ``QuotaCapacita`` (le pagine la leggono senza ricalcolare)."""
     inizio = timezone.now()
@@ -204,7 +204,7 @@ def analizza(a: ArticoloPN) -> None:
     valori = [r["indice"] for r in in_uso if r["indice"] is not None]      # il peggiore fra Cpk e Ppk
     a.cpk_peggiore = min(valori) if valori else None
     a.quote_non_capaci = sum(1 for r in in_uso if r.get("verdetto") in spc.SOTTO_OBIETTIVO)
-    a.quote_deriva = sum(1 for r in in_uso if r["deriva"])
+    a.quote_deriva = 0          # non si usa più (22/12/2026): la colonna resta, sempre a zero
     a.quote_fuori_ultimo = sum(1 for r in in_uso if r["fuori_ultimo"])
     rischi = [r["rischio"] for r in in_uso if r.get("rischio") is not None]
     a.rischio_max = max(rischi) if rischi else None
@@ -227,10 +227,10 @@ def analizza(a: ArticoloPN) -> None:
             nome=(r["quota"]["nome"] or "")[:200], caratteristica=caratteristica(r["quota"]["nome"]),
             nominale=r["quota"]["nominale"], lsl=r.get("lsl"), usl=r.get("usl"), n=r["n"], cpk=r.get("cpk"), ppk=r.get("ppk"),
             indice=r.get("indice"), cpk_basso=r.get("cpk_basso"), verdetto=r.get("verdetto") or "", metodo=r.get("metodo") or "",
-            rischio=r.get("rischio"), deriva=bool(r["deriva"]), fuori_ultimo=r["fuori_ultimo"], famiglia=r.get("famiglia"),
+            rischio=r.get("rischio"), deriva=False, fuori_ultimo=r["fuori_ultimo"], famiglia=r.get("famiglia"),
             dati="", dati_z=cmm.comprimi(r), ordine=r["quota"].get("ordine") or 0, n_fuori=r.get("n_fuori") or 0,
             ultima_data=r.get("ultima_data") or None, attiva=r.get("attiva", True), media=r.get("media"),
-            sigma_breve=r.get("sigma_breve"), cpk_alto=r.get("cpk_alto"), deriva_verso=(r.get("deriva") or {}).get("verso") or "",
+            sigma_breve=r.get("sigma_breve"), cpk_alto=r.get("cpk_alto"), deriva_verso="",
             **_campi_base(r.get("base") or {}))
         q = esistenti.get(chiave)
         if q is None:
@@ -290,14 +290,13 @@ def caratteristica(nome: str) -> str:
 def salute(righe: list[dict]) -> int:
     """Salute CMM del P/N da 0 a 100, solo dalle misure: si parte da 100 e si toglie per il rischio più alto che il
     prossimo pezzo esca (fino a 40), le quote fuori nell'ultimo report (10 l'una, fino a 20), le quote non capaci
-    (5 l'una, fino a 25) o al limite (2 l'una, fino a 10) e quelle in deriva (5 l'una, fino a 15)."""
+    (5 l'una, fino a 25) e quelle al limite (2 l'una, fino a 10)."""
     rischio = max((r.get("rischio") or 0) for r in righe)
     punti = 100
     punti -= min(40, round(rischio * 80))
     punti -= min(20, 10 * sum(1 for r in righe if r["fuori_ultimo"]))
     punti -= min(25, 5 * sum(1 for r in righe if r.get("verdetto") == "non capace"))
     punti -= min(10, 2 * sum(1 for r in righe if r.get("verdetto") == "al limite"))
-    punti -= min(15, 5 * sum(1 for r in righe if r["deriva"]))
     return max(0, int(punti))
 
 
@@ -333,7 +332,7 @@ def analizza_con_blocco(a: ArticoloPN) -> bool:
 def da_guardare(a: ArticoloPN, anomalie: int = 0, fai_codice: str = "") -> bool:
     """Un P/N «da guardare»: quote non capaci, report con quote fuori nell'ultimo mese, anomalie aperte,
     FAI da ripetere o da verificare."""
-    return (cmm.pn_da_guardare(a.quote_non_capaci, a.quote_deriva, a.quote_fuori_ultimo, a.fuori_30g, cmm.pn_attivo(a.ultimo_report))
+    return (cmm.pn_da_guardare(a.quote_non_capaci, a.quote_fuori_ultimo, a.fuori_30g, cmm.pn_attivo(a.ultimo_report))
             or da_guardare_altro(anomalie, fai_codice))
 
 

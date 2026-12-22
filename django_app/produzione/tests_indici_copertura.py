@@ -41,7 +41,7 @@ class IndiceRicercaReportTests(SimpleTestCase):
 class QuoteDaGuardareTests(TestCase):
     """Le quote da guardare di tutti i P/N: scelta dalle colonne dell'indice, righe complete lette per chiave."""
 
-    CAMPI = ("pn", "prog", "nome", "indice", "verdetto", "deriva", "fuori_ultimo")
+    CAMPI = ("pn", "prog", "nome", "indice", "verdetto", "fuori_ultimo")
 
     def _quota(self, pn, k, **campi):
         valori = {"prog": "PRG_SINT", "nome": f"Quota {k}", "caratteristica": "10", "nominale": 10.0, "indice": 1.0 + k / 100,
@@ -54,7 +54,8 @@ class QuoteDaGuardareTests(TestCase):
         self.fuori = self._quota("PN-SINT-A", 50, fuori_ultimo=True, indice=1.9, rischio=0.01)
         self._quota("PN-SINT-A", 60)                                       # capace: non è da guardare
         self._quota("PN-SINT-A", 70, verdetto="non capace", attiva=False)  # programma non più in uso
-        self.deriva = self._quota("PN-SINT-B", 0, deriva=True, indice=None)
+        self._quota("PN-SINT-B", 0, verdetto="al limite", indice=None)
+        self._quota("PN-SINT-B", 2, deriva=True)                           # la sola deriva non conta più
         self._quota("PN-SINT-B", 1, verdetto="non capace", rischio=0.9)
 
     def test_indice_con_le_colonne_della_scelta(self):
@@ -87,7 +88,7 @@ class QuoteDaGuardareTests(TestCase):
 
         attese: dict = {}
         for r in (QuotaCapacita.objects.filter(attiva=True)
-                  .filter(Q(verdetto__in=spc.SOTTO_OBIETTIVO) | Q(deriva=True) | Q(fuori_ultimo=True))
+                  .filter(Q(verdetto__in=spc.SOTTO_OBIETTIVO) | Q(fuori_ultimo=True))
                   .values("pk", *self.CAMPI).order_by("pn", "-fuori_ultimo", "indice", "pk")):
             if len(attese.setdefault(r["pn"], [])) < 25:
                 attese[r["pn"]].append(r)

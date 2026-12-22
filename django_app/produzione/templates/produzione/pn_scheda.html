@@ -2,7 +2,7 @@
 {% load static %}
 
 {% block title %}{{ pn }} · Controllo dimensionale{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'produzione/css/produzione.css' %}?v=20261222a">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'produzione/css/produzione.css' %}?v=20261222f">{% endblock %}
 
 {% block content %}
 <div class="prod{% if sezione == 'qualita' %} prod-largo{% endif %}">
@@ -65,20 +65,20 @@
       <table class="prod-tab prod-vc" data-fm-table-skip="1">
         <thead><tr><th>Quota</th>{% for g in quote_programmi.programmi %}<th class="prod-vc-prog"><a href="{{ g.url }}" title="Analisi del programma">{{ g.prog }}</a><small>{% if g.ultima_data %}ultimo report {{ g.ultima_data|date:"d/m" }} · {% endif %}{% if g.fuori %}<span class="prod-qp-rosso">{{ g.fuori }} fuori</span> · {% endif %}{{ g.n }} da guardare</small></th>{% endfor %}</tr></thead>
         <tbody>
-          {% for r in quote_programmi.matrice %}{% if forloop.counter <= quote_programmi.prime %}<tr><td><b>{{ r.nome }}</b></td>{% for c in r.celle %}<td class="prod-vc-cella">{% if c %}<a class="prod-vc-val is-{{ c.motivo }}" href="{{ c.url }}" title="{% if c.motivo == 'fuori' %}Fuori nell'ultimo report{% elif c.motivo == 'deriva' %}In deriva verso il limite{% else %}Cpk sotto 1,33{% endif %}: fuori in {{ c.n_fuori }} report su {{ c.n }}, Cpk {% if c.cpk is not None %}{{ c.cpk|floatformat:2 }}{% else %}—{% endif %}. Apri l'andamento">{% if c.motivo == "fuori" %}fuori {{ c.n_fuori }}/{{ c.n }}{% elif c.motivo == "deriva" %}deriva{% else %}Cpk {{ c.cpk|floatformat:2 }}{% endif %}</a>{% if c.motivo != "capacita" and c.cpk is not None %}<small class="prod-vc-cpk">Cpk {{ c.cpk|floatformat:2 }}</small>{% endif %}{% else %}<span class="prod-zero">—</span>{% endif %}</td>{% endfor %}</tr>{% endif %}{% endfor %}
+          {% for r in quote_programmi.matrice %}{% if forloop.counter <= quote_programmi.prime %}<tr><td><b>{{ r.nome }}</b></td>{% for c in r.celle %}<td class="prod-vc-cella">{% if c %}<a class="prod-vc-val is-{{ c.motivo }}" href="{{ c.url }}" title="{% if c.motivo == 'fuori' %}Fuori nell'ultimo report{% else %}Cpk sotto 1,33{% endif %}: fuori in {{ c.n_fuori }} report su {{ c.n }}, Cpk {% if c.cpk is not None %}{{ c.cpk|floatformat:2 }}{% else %}—{% endif %}. Apri l'andamento">{% if c.motivo == "fuori" %}fuori {{ c.n_fuori }}/{{ c.n }}{% else %}Cpk {{ c.cpk|floatformat:2 }}{% endif %}</a>{% if c.motivo != "capacita" and c.cpk is not None %}<small class="prod-vc-cpk">Cpk {{ c.cpk|floatformat:2 }}</small>{% endif %}{% else %}<span class="prod-zero">—</span>{% endif %}</td>{% endfor %}</tr>{% endif %}{% endfor %}
         </tbody>
         {% if quote_programmi.matrice|length > quote_programmi.prime %}
         <tbody class="prod-vc-altre" hidden>
-          {% for r in quote_programmi.matrice %}{% if forloop.counter > quote_programmi.prime %}<tr><td><b>{{ r.nome }}</b></td>{% for c in r.celle %}<td class="prod-vc-cella">{% if c %}<a class="prod-vc-val is-{{ c.motivo }}" href="{{ c.url }}" title="{% if c.motivo == 'fuori' %}Fuori nell'ultimo report{% elif c.motivo == 'deriva' %}In deriva verso il limite{% else %}Cpk sotto 1,33{% endif %}: fuori in {{ c.n_fuori }} report su {{ c.n }}, Cpk {% if c.cpk is not None %}{{ c.cpk|floatformat:2 }}{% else %}—{% endif %}. Apri l'andamento">{% if c.motivo == "fuori" %}fuori {{ c.n_fuori }}/{{ c.n }}{% elif c.motivo == "deriva" %}deriva{% else %}Cpk {{ c.cpk|floatformat:2 }}{% endif %}</a>{% if c.motivo != "capacita" and c.cpk is not None %}<small class="prod-vc-cpk">Cpk {{ c.cpk|floatformat:2 }}</small>{% endif %}{% else %}<span class="prod-zero">—</span>{% endif %}</td>{% endfor %}</tr>{% endif %}{% endfor %}
+          {% for r in quote_programmi.matrice %}{% if forloop.counter > quote_programmi.prime %}<tr><td><b>{{ r.nome }}</b></td>{% for c in r.celle %}<td class="prod-vc-cella">{% if c %}<a class="prod-vc-val is-{{ c.motivo }}" href="{{ c.url }}" title="{% if c.motivo == 'fuori' %}Fuori nell'ultimo report{% else %}Cpk sotto 1,33{% endif %}: fuori in {{ c.n_fuori }} report su {{ c.n }}, Cpk {% if c.cpk is not None %}{{ c.cpk|floatformat:2 }}{% else %}—{% endif %}. Apri l'andamento">{% if c.motivo == "fuori" %}fuori {{ c.n_fuori }}/{{ c.n }}{% else %}Cpk {{ c.cpk|floatformat:2 }}{% endif %}</a>{% if c.motivo != "capacita" and c.cpk is not None %}<small class="prod-vc-cpk">Cpk {{ c.cpk|floatformat:2 }}</small>{% endif %}{% else %}<span class="prod-zero">—</span>{% endif %}</td>{% endfor %}</tr>{% endif %}{% endfor %}
         </tbody>
         {% endif %}
       </table>
     </div>
     {% if quote_programmi.matrice|length > quote_programmi.prime %}<p class="prod-qp-altre"><button type="button" class="prod-btn prod-btn-piccolo" data-vc-tutte>Mostra tutte le {{ quote_programmi.matrice|length }} quote</button></p>
     <script>document.querySelector('[data-vc-tutte]').addEventListener('click',function(){var b=document.querySelector('.prod-vc-altre');b.hidden=!b.hidden;this.textContent=b.hidden?'Mostra tutte le {{ quote_programmi.matrice|length }} quote':'Mostra solo le {{ quote_programmi.prime }} più gravi';});</script>{% endif %}
-    <p class="prod-legenda"><span class="prod-vc-val is-fuori">fuori 9/9</span> fuori nell'ultimo report (report fuori su report della finestra) <span class="prod-vc-val is-deriva">deriva</span> in deriva verso il limite <span class="prod-vc-val is-capacita">Cpk 0,80</span> Cpk sotto 1,33 · — = a posto o non misurata in quel programma · un clic sulla casella apre l'andamento, sul programma la sua analisi</p>
-    <p class="prod-nota prod-nota-sotto">Solo i programmi in uso (report negli ultimi {{ quote_programmi.giorni_attivo }} giorni dall'ultimo del P/N), sugli ultimi {{ prod_finestra }} pezzi validi di ognuno; quote ordinate dalla più grave (prima quelle fuori, poi in deriva, poi sotto obiettivo).</p>
-    {% else %}<p class="prod-vuoto">Nessuna quota fuori nell'ultimo report, in deriva o con Cpk sotto 1,33 nei programmi in uso.</p>{% endif %}
+    <p class="prod-legenda"><span class="prod-vc-val is-fuori">fuori 9/9</span> fuori nell'ultimo report (report fuori su report della finestra) <span class="prod-vc-val is-capacita">Cpk 0,80</span> Cpk sotto 1,33 · — = a posto o non misurata in quel programma · un clic sulla casella apre l'andamento, sul programma la sua analisi</p>
+    <p class="prod-nota prod-nota-sotto">Solo i programmi in uso (report negli ultimi {{ quote_programmi.giorni_attivo }} giorni dall'ultimo del P/N), sugli ultimi {{ prod_finestra }} pezzi validi di ognuno; quote ordinate dalla più grave (prima quelle fuori, poi sotto obiettivo).</p>
+    {% else %}<p class="prod-vuoto">Nessuna quota fuori nell'ultimo report o con Cpk sotto 1,33 nei programmi in uso.</p>{% endif %}
   </section>
   {% endif %}
   <div class="prod-griglia-2">
@@ -140,7 +140,7 @@
   {% endif %}
 
   {% elif sezione == "report" %}
-  {% if report_cmm.attivo %}<p class="prod-nota prot-rimando">Quote fuori, Cpk e deriva sono in <a href="?sez=qualita">Qualità CMM</a>.</p>{% endif %}
+  {% if report_cmm.attivo %}<p class="prod-nota prot-rimando">Quote fuori e Cpk sono in <a href="?sez=qualita">Qualità CMM</a>.</p>{% endif %}
   {% if programmi_cmm %}
   <section class="prod-card">
     <div class="prod-card-head"><h2>Programmi CMM</h2><span class="prod-nota">Dai report letti; le revisioni dello stesso programma sono unite</span></div>
@@ -191,7 +191,7 @@
             <td>{% if a.sigma_breve is not None %}{{ a.sigma_breve|floatformat:4 }}{% else %}—{% endif %}</td>
             <td>{{ a.n_fuori }} / {{ a.n }}</td>
             <td class="l">{% include "produzione/_verdetto.html" with v=a %}</td>
-            <td class="l">{% if a.deriva_info %}<span class="prot-deriva">deriva verso il limite {% if a.deriva_info.verso == "sup" %}superiore{% else %}inferiore{% endif %}</span>{% elif a.fuori_ultimo %}fuori nell'ultimo{% else %}—{% endif %}</td>
+            <td class="l">{% if a.fuori_ultimo %}fuori nell'ultimo{% else %}—{% endif %}</td>
           </tr>
           {% endfor %}
         </tbody>
@@ -213,7 +213,7 @@
       </nav>
       {% include "produzione/_quota.html" with a=Q.scelta lettura=Q.lettura %}
     </div>
-    <div class="prot-legenda"><span><span class="prot-ic is-fuori"></span> fuori nell'ultimo report</span><span><span class="prot-ic is-limite"></span> al limite, non capace o in deriva</span><span><span class="prot-ic is-ok"></span> capace</span><span><span class="prot-ic is-nd"></span> pochi pezzi per il Cpk</span><span class="prot-spazio"></span><span>Ultimi {{ prod_finestra }} pezzi validi di ogni programma (esclusi e rimisure non contano) · carta: LCS/LCI = limiti di controllo fissi dalla base di 25 pezzi («provvisori» finché non ci sono), LS/LI = tolleranza, cerchiato l'ultimo pezzo</span></div>
+    <div class="prot-legenda"><span><span class="prot-ic is-fuori"></span> fuori nell'ultimo report</span><span><span class="prot-ic is-limite"></span> al limite o non capace</span><span><span class="prot-ic is-ok"></span> capace</span><span><span class="prot-ic is-nd"></span> pochi pezzi per il Cpk</span><span class="prot-spazio"></span><span>Ultimi {{ prod_finestra }} pezzi validi di ogni programma (esclusi e rimisure non contano) · carta: LCS/LCI = limiti di controllo fissi dalla base di 25 pezzi («provvisori» finché non ci sono), LS/LI = tolleranza, cerchiato l'ultimo pezzo</span></div>
     {{ Q.grafico|json_script:"qualita-dati" }}
     {% endif %}
   </section>
