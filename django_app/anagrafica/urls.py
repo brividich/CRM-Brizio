@@ -604,6 +604,8 @@ urlpatterns = [
     path("mansionario/competenze/carica/", views_competenze_excel.competenze_da_excel, name="competenze_da_excel"),
     path("mansionario/competenze/<int:catalogo_id>/", views_mansionario.mansionario_competenza,
          name="mansionario_competenza"),
+    path("mansionario/matrice-competenze/valuta/", views_mansionario.mansionario_matrice_valuta,
+         name="mansionario_matrice_valuta"),
     path("mansionario/matrice-competenze/", views_mansionario.mansionario_matrice_competenze,
          name="mansionario_matrice_competenze"),
     # Struttura ruolo → mansione → competenze: editor unico, export/import Excel

@@ -14,6 +14,7 @@ from __future__ import annotations
 import base64
 import hashlib
 from datetime import date
+from urllib.parse import urlencode
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -395,24 +396,43 @@ SESSIONE_IMPORT_PERSONE = "assegnazioni_import_file"
 
 
 def _contesto_in_blocco(request, **extra) -> dict:
+    from .services import collegamenti_persone as coll
     from .services import mansioni_in_blocco as mb
     from .services import ruoli_in_blocco as blocco
     from .services.mansionario_struttura import TIPI_MANSIONE
     from .services.mansioni_coefficienti import CLASSIFICAZIONI
 
     sorgente = request.POST if request.method == "POST" else request.GET
+    manca = sorgente.get("manca") or (coll.RUOLO if sorgente.get("senza_ruoli") == "1" else "")
     filtri = {
         "reparto": (sorgente.get("reparto") or "").strip(),
         "area_id": _int_o_none(sorgente.get("filtro_area")),
         "ruolo_id": _int_o_none(sorgente.get("filtro_ruolo")),
         "mansione_id": _int_o_none(sorgente.get("filtro_mansione")),
-        "senza_ruoli": sorgente.get("senza_ruoli") == "1",
+        "manca": manca if manca in {coll.TUTTE, *coll.MANCA} else "",
         "cerca": (sorgente.get("cerca") or "").strip(),
     }
     persone = blocco.persone(reparto=filtri["reparto"], ruolo_id=filtri["ruolo_id"], cerca=filtri["cerca"],
                              area_id=filtri["area_id"], mansione_id=filtri["mansione_id"],
-                             senza_ruoli=filtri["senza_ruoli"], con_mansioni=True)
+                             con_mansioni=True)
+    # I numeri dei filtri contano dentro gli altri filtri scelti, così coincidono con l'elenco che aprono.
+    stati = coll.analizza(persone)
+    n = coll.conteggi(stati)
+    if filtri["manca"]:
+        persone = [p for p in persone if (s := stati.get(p["legacy_id"])) is not None
+                   and (filtri["manca"] == coll.TUTTE or filtri["manca"] in s.motivi)]
+    for p in persone:
+        s = stati.get(p["legacy_id"])
+        p["manca"], p["proposta"] = (list(s.motivi.values()), s.proposta) if s else ([], None)
+    altri = {k: v for k, v in (("reparto", filtri["reparto"]), ("filtro_area", filtri["area_id"]),
+                               ("filtro_ruolo", filtri["ruolo_id"]), ("filtro_mansione", filtri["mansione_id"]),
+                               ("cerca", filtri["cerca"])) if v}
     return {
+        "chip_manca": [{"nome": nome, "n": n[k], "on": filtri["manca"] == k,
+                        "url": "?" + urlencode({**altri, "manca": k})}
+                       for k, nome in ((coll.TUTTE, "Da collegare"), *coll.MANCA.items()) if n[k] or filtri["manca"] == k],
+        "url_tutti": "?" + urlencode(altri),
+        "n_proposte": sum(1 for p in persone if p["proposta"]),
         "page_title": "Ruoli e mansioni in blocco",
         "persone": persone,
         "filtri": filtri,
@@ -442,7 +462,7 @@ def ruoli_in_blocco(request):
 
     sorgente = request.POST if request.method == "POST" else request.GET
     scelta = {
-        "cosa": "mansione" if sorgente.get("cosa") == "mansione" else "ruolo",
+        "cosa": sorgente.get("cosa") if sorgente.get("cosa") in ("mansione", "proposta") else "ruolo",
         "ruolo_id": _int_o_none(sorgente.get("ruolo")),
         "modo": sorgente.get("modo") or blocco.AGGIUNGI,
         "mansione_id": _int_o_none(sorgente.get("mansione")),
@@ -476,6 +496,22 @@ def ruoli_in_blocco(request):
                     "classificazione": scelta["classificazione"],
                     "persone": sorted(scelta["persone"]), "registrati": fatti, "errori": errori,
                 }, oggetto=mansione)
+                messages.success(request, f"{fatti} persone aggiornate" + (f", {errori} con errore." if errori else "."))
+    elif request.method == "POST" and scelta["cosa"] == "proposta":
+        from .services.collegamenti_persone import applica_proposte
+
+        applica = request.POST.get("azione") == "applica"
+        try:
+            esiti = applica_proposte(scelta["persone"], data=timezone.localdate(), user=request.user, applica=applica)
+        except ValueError as exc:
+            messages.error(request, str(exc))
+        else:
+            applicato = applica
+            if applica:
+                fatti = sum(1 for e in esiti if e.azione == "cambia")
+                errori = sum(1 for e in esiti if e.azione == "errore")
+                log_action(request, "ruoli_proposti_in_blocco", MODULE, {
+                    "persone": sorted(scelta["persone"]), "registrati": fatti, "errori": errori})
                 messages.success(request, f"{fatti} persone aggiornate" + (f", {errori} con errore." if errori else "."))
     elif request.method == "POST":
         ruolo = RuoloOperativo.objects.filter(pk=scelta["ruolo_id"]).select_related("ambito").first()

@@ -19,6 +19,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 - Nuova pagina «Interventi da sistemare» (`assets/workorders/close/aperti/`, `assets/services/odl_dismissione.py`): per ogni OdL aperto ticket, Scadenzario, annulla o chiudi.
 - «Interventi» fuori da menu e sidebar (migrazione assets 0192), campanella su «Da fare», riquadri OdL di dashboard e Panoramica visibili solo se ce ne sono di aperti; fermi e costi aprono il report «Costi e ore». Serve `migrate`.
 
+### Persone, ruoli, mansioni e competenze: chi non è collegato e valutazione dalla matrice (22/12/2026)
+- **Matrice delle competenze** compilabile: clic sulla casella o tastiera (frecce, 0-3), una competenza per tutti quelli che mancano, filtro «Solo da valutare»; «?» dove una mansione chiede la competenza e nessuno l'ha valutata (`competenze_catalogo.valuta_persone`, `mansionario_matrice_valuta`).
+- **Ruoli e mansioni in blocco**: filtri «Da collegare» e colonna «Che cosa manca»; «Il ruolo proposto» aggiunge a ognuno il ruolo che copre le sue mansioni (`services/collegamenti_persone.py`). Sostituiscono «Solo chi non ha ruoli».
+- **Panoramica di Organizzazione**: «Persone da collegare» e «Persone con competenze da valutare», con il collegamento all'elenco filtrato.
+- Migrazione `anagrafica 0339` (permesso della valutazione). Guide, scheda del modulo e test aggiornati.
+
 ### Mansioni: «Carica le competenze» dall'Excel della Qualità (22/12/2026)
 - Nuova pagina da Catalogo competenze (amministratori): legge i fogli «MX_…», mostra competenze che si aggiungono, nomi simili da confermare e persone a cui cambia il livello; si salva solo con «Carica» (`services/competenze_da_excel.py`, `views_competenze_excel.py`, `competenze_da_excel.html`).
 - «Sì» aggiunge, «No» toglie solo con la spunta, le righe non compilate restano come sono: il file si ricarica man mano che si completa.
