@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Pacchetto più veloce e sqlparse 0.6.1 (22/12/2026)
+- **Release guard** (`tools/release_guard.ps1`): stessi controlli in circa 90 s invece di 6-7 minuti. Copertura ACL, validazione deploy e gate AI girano insieme, ognuno su una copia del DB di test (`PN_TEST_RUNTIME_DB` in `config/settings/test.py`); la copertura ACL si calcola una volta sola; `pip-audit` parte subito e legge le versioni fissate senza ricostruire un ambiente. Se un controllo fallisce si vedono solo le voci da sistemare; durata di ogni passo e totale in uscita.
+- **`secret_hygiene_check`**: file letti in parallelo e righe analizzate solo dove serve, stessi risultati (`core/test_secret_hygiene_check.py`).
+- **Dipendenze**: `sqlparse` 0.6.0 → 0.6.1 (CVE-2026-112307). Nessuna migrazione, nessun `collectstatic`.
+
 ### Guida dinamica: caso di prova sugli interventi allineato (22/12/2026)
 - `ai_assistant/eval/golden_guida_assets.jsonl`: «dove apro un nuovo ordine di lavoro?» si aspettava ancora «+ Nuovo intervento», tolto con gli ordini di lavoro; ora «+ Straordinaria» dall'elenco asset, come risponde la guida. Bloccava il release guard. Nessuna migrazione, nessun `collectstatic`.
 
