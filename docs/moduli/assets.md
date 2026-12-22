@@ -210,6 +210,8 @@ Per i test: un `mock.patch` deve puntare al modulo dove il nome è **usato** (es
 
 ## Note di rilascio
 
+**Dossier PART 145, scadenze** (22/12/2026): oltre alle manutenzioni aperte legge dal feed unico scadenze amministrative e verifiche impianti, e la prima scadenza dei piani applicati non ancora generata; esclude piani spenti e copie.
+
 **Dossier PART 145: UI pulita, robustezza, collegamenti e report** (ottobre 2026; sistema_gestione 0015, anomalie 0019). `costruisci(con_personale, con_audit, giorni)`; la view passa `visibilita(request)`. Parti accessorie dietro `_sicuro()` (avviso in `dati["avvisi"]` + log). Ordine sezioni: aperte («Da sistemare», colonna Priorità, `TIPI_PRIORITA_ALTA`), scadenze, processi, contratti, attrezzature (dismesse escluse, `dati["dismesse"]`), personale, formazione (`_formazione_richiesta`), audit (`_audit_part145`, campo `Audit.part145`), NC (`_nc_part145`, campo `AnomaliaNC.part145`), documenti (chiusa). `dati["kpi"]` per i riquadri, `BADGE` per i colori. `solo_attrezzature()` per gli elenchi operativi. Catalogo report: `part145-tarature`, `part145-da-sistemare`, `part145-scadenze` (area «Qualità e PART 145», senza dati del personale). Centro report: `part_145_tarature`, `part_145_controllo`; `part_145` con `dati_personali=True`.
 
 **Macchine qualificate MOD.128** (13/11/2026). La pillola del processo in testata della scheda asset mostra lo stato della `QualificaMacchina` (verde/ambra/rosso) e porta alla sua scheda; `workorder_close` avvisa se la chiusura porterà la macchina a «Da valutare» (`mpq_macchine.qualifiche_toccate_da_odl`). OdL correttivo o da ticket chiuso (segnale su `WorkOrder`) o asset `IN_REPAIR` → «Da valutare»; `RETIRED` → «Non più usata». Logica in `anagrafica/services/mpq_macchine.py`.
