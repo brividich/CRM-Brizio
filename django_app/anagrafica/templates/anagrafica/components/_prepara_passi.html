@@ -1,0 +1,8 @@
+{# Passi del percorso Prepara, con quelli già fatti. #}
+<nav class="sp-steps" data-zona="passi" aria-label="Passi della preparazione">
+  {% for p in passi %}
+  <a class="sp-st{% if p.attivo %} on{% elif p.fatto %} fatto{% endif %}" href="?passo={{ p.codice }}"{% if p.attivo %} aria-current="step"{% endif %}>
+    <span class="sp-n">{% if p.fatto and not p.attivo %}✓{% else %}{{ p.n }}{% endif %}</span>{{ p.etichetta }}{% if p.facoltativo %} <small>se serve</small>{% endif %}
+  </a>
+  {% endfor %}
+</nav>

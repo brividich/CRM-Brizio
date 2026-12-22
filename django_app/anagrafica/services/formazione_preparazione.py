@@ -11,18 +11,22 @@
 - ``sposta_iscritti``: spostamento di persone fra i gruppi della stessa edizione;
 - ``iscrivi_persone`` / ``togli_persone``: passo «Iscritti», più persone insieme e
   senza ricaricare la pagina (rispondono con chi è passato e chi no, col motivo);
-- ``prenota_sala`` / ``libera_giornata`` / ``libera_sala``: prenotazione Outlook.
+- ``togli_giornate`` e i testi di conferma: cosa si perde togliendo giornate o cambiando sala;
+- ``prenota_sala`` / ``libera_giornata`` / ``libera_giornate``: prenotazione Outlook.
 
 Tutti i controlli sono avvisi, mai blocchi, e non falliscono mai: una sorgente
 che non risponde (assenze legacy, Outlook) toglie solo il suo avviso.
 """
 from __future__ import annotations
 
+import hashlib
 import logging
 from collections import defaultdict
 from datetime import date, datetime, time, timedelta
 
+from django.core.cache import cache
 from django.db import transaction
+from django.db.models import Count
 
 from ..models_formazione import TrainingEnrollment, TrainingEnrollmentLesson, TrainingLesson, TrainingSession
 
@@ -150,6 +154,18 @@ def conflitti_lezioni(sessione, lezioni) -> dict[int, list[str]]:
     return dict(esito)
 
 
+def _in_outlook(controllo, sala, finestra, organizzatore: str) -> bool:
+    """``ancora_in_outlook`` ricordato due minuti: il passo «Giornate» rifà i controlli a ogni
+    salvataggio e non deve chiedere ogni volta a Outlook la stessa prenotazione."""
+    impronta = hashlib.sha256((organizzatore or "").lower().encode()).hexdigest()[:16]
+    chiave = f"prepara:outlook:{getattr(sala, 'pk', 0)}:{finestra[0]:%Y%m%d%H%M}:{finestra[1]:%H%M}:{impronta}"
+    esito = cache.get(chiave)
+    if esito is None:
+        esito = bool(controllo(sala, finestra, organizzatore))
+        cache.set(chiave, esito, 120)
+    return esito
+
+
 def _sala_altri_moduli(giorno: date, sala_id: int) -> list[tuple[tuple[datetime, datetime], str]]:
     """Incontri KICK-OFF e visite della reception nella stessa sala."""
     righe = []
@@ -158,7 +174,8 @@ def _sala_altri_moduli(giorno: date, sala_id: int) -> list[tuple[tuple[datetime,
         for m in incontri_in_sala(giorno).filter(sala_id=sala_id):
             f = finestra_incontro(m)
             # Cancellato o rifiutato in Outlook: la sala è libera.
-            if f and (not m.outlook_event_id or ancora_in_outlook(m.sala, f, m.outlook_organizer_email)):
+            if f and (not m.outlook_event_id
+                      or _in_outlook(ancora_in_outlook, m.sala, f, m.outlook_organizer_email)):
                 righe.append((f, f"un incontro KICK-OFF ({m.project.name})"))
     except Exception:  # noqa: BLE001
         logger.warning("Prepara edizione: incontri KICK-OFF non letti", exc_info=True)
@@ -169,7 +186,8 @@ def _sala_altri_moduli(giorno: date, sala_id: int) -> list[tuple[tuple[datetime,
         sala = MeetingRoom.objects.filter(pk=sala_id).first()
         for b in blocchi_visite(giorno):
             if b["sala_id"] == sala_id and (
-                    not b["organizzatore"] or ancora_in_outlook(sala, (b["inizio"], b["fine"]), b["organizzatore"])):
+                    not b["organizzatore"]
+                    or _in_outlook(ancora_in_outlook, sala, (b["inizio"], b["fine"]), b["organizzatore"])):
                 righe.append(((b["inizio"], b["fine"]), "una visita ospiti"))
     except Exception:  # noqa: BLE001
         logger.warning("Prepara edizione: visite reception non lette", exc_info=True)
@@ -259,13 +277,15 @@ def copia_giornate(sessione, sorgente, *, user=None) -> int:
 
 # ── Programma per giornata ──────────────────────────────────────────────
 
-def salva_programma(sessione, scelte: dict[int, set[int]]) -> int:
-    """``scelte`` = ``{lezione_id: {argomento_id, ...}}`` per tutte le giornate:
-    rimpiazza gli argomenti svolti di ciascuna. Ritorna le assegnazioni totali."""
+def salva_programma(sessione, scelte: dict[int, set[int]], *, solo: set[int] | None = None) -> int:
+    """``scelte`` = ``{lezione_id: {argomento_id, ...}}`` per tutte le giornate (o solo quelle
+    in ``solo``): rimpiazza gli argomenti svolti di ciascuna. Ritorna le assegnazioni totali."""
     argomenti = set(sessione.programma.values_list("pk", flat=True))
     totale = 0
     with transaction.atomic():
         for lz in sessione.lezioni.all():
+            if solo is not None and lz.pk not in solo:
+                continue
             ids = sorted(scelte.get(lz.pk, set()) & argomenti)
             lz.argomenti_svolti.set(ids)
             totale += len(ids)
@@ -347,7 +367,7 @@ def prenota_sala(sessione, organizzatore: str) -> tuple[str, str]:
             "location": {"displayName": sala.nome, "locationEmailAddress": sala.email, "locationType": "conferenceRoom"},
             "attendees": [{"emailAddress": {"address": sala.email, "name": sala.nome}, "type": "resource"}],
             "showAs": "busy", "isReminderOn": False,
-            "transactionId": f"hub-formazione-lezione-{lz.pk}-{lz.data:%Y%m%d}",
+            "transactionId": f"hub-formazione-lezione-{lz.pk}-{sala.pk}-{lz.data:%Y%m%d}-{lz.ora_inizio:%H%M}{lz.ora_fine:%H%M}",
         }
         try:
             evento = create_event(target_email=organizzatore, payload=payload)
@@ -366,26 +386,72 @@ def prenota_sala(sessione, organizzatore: str) -> tuple[str, str]:
                        "se è già occupata la sala rifiuta e ti arriva la risposta.")
 
 
-def libera_giornata(lezione) -> None:
-    """Cancella l'evento Outlook della giornata. Gli errori si registrano e basta."""
+def libera_giornata(lezione) -> bool:
+    """Cancella l'evento Outlook della giornata. Gli errori si registrano e basta:
+    False vuol dire che l'evento è rimasto nel calendario."""
     if not (lezione.outlook_event_id and lezione.outlook_organizer_email):
-        return
+        return True
     try:
         from core.outlook_calendar import delete_event, graph_ready
         if graph_ready():
             delete_event(target_email=lezione.outlook_organizer_email, event_id=lezione.outlook_event_id)
+            return True
     except Exception as exc:  # noqa: BLE001
         logger.warning("Formazione: evento Outlook della lezione %s non cancellato: %s", lezione.pk, exc)
+    return False
 
 
-def libera_sala(sessione) -> int:
-    """Cancella gli eventi Outlook di tutte le giornate (cambio o tolta la sala)."""
-    n = 0
-    for lz in sessione.lezioni.exclude(outlook_event_id=""):
-        libera_giornata(lz)
-        n += 1
-    sessione.lezioni.exclude(outlook_event_id="").update(outlook_event_id="", outlook_organizer_email="")
-    return n
+def libera_giornate(lezioni) -> tuple[int, int]:
+    """Cancella le prenotazioni Outlook delle giornate. Ritorna (cancellate, rimaste in Outlook)."""
+    prenotate = [lz for lz in lezioni if lz.outlook_event_id]
+    cancellate = sum(libera_giornata(lz) for lz in prenotate)
+    TrainingLesson.objects.filter(pk__in=[lz.pk for lz in prenotate]).update(
+        outlook_event_id="", outlook_organizer_email="")
+    return cancellate, len(prenotate) - cancellate
+
+
+# ── Togliere giornate, cambiare sala: cosa si perde ─────────────────────
+
+def conferma_cambio_sala(sessione) -> str:
+    """Domanda da fare prima di cambiare sala; vuota se non c'è niente di prenotato."""
+    n = sessione.lezioni.exclude(outlook_event_id="").count()
+    if not n:
+        return ""
+    return (f"Cambiare sala? {'La prenotazione' if n == 1 else f'Le {n} prenotazioni'} in Outlook "
+            f"{'viene cancellata' if n == 1 else 'vengono cancellate'}: poi si prenota di nuovo.")
+
+
+def conferma_togli_giornate(sessione, ids) -> tuple[str, bool]:
+    """(domanda da fare prima di togliere le giornate, True se si perdono prenotazioni o presenze)."""
+    righe = list(sessione.lezioni.filter(pk__in=list(ids)).annotate(n_presenze=Count("presenze")))
+    if not righe:
+        return "", False
+    prenotate = sum(1 for lz in righe if lz.outlook_event_id)
+    presenze = sum(lz.n_presenze for lz in righe)
+    if len(righe) == 1:
+        testo = f"Togliere la giornata {righe[0].numero} del {righe[0].data:%d-%m-%Y}?"
+    else:
+        testo = f"Togliere {len(righe)} giornate?"
+    if presenze:
+        testo += f" {presenze} presenz{'a registrata si perde' if presenze == 1 else 'e registrate si perdono'}."
+    if prenotate:
+        testo += (" La prenotazione della sala in Outlook viene cancellata." if prenotate == 1
+                  else f" {prenotate} prenotazioni della sala in Outlook vengono cancellate.")
+    return testo, bool(prenotate or presenze)
+
+
+def togli_giornate(sessione, ids) -> tuple[list[dict], int]:
+    """Cancella le giornate e libera la sala prenotata in Outlook. Ritorna (dettagli per
+    l'audit, prenotazioni rimaste in Outlook). Chi non c'è più si salta."""
+    righe = list(sessione.lezioni.filter(pk__in=list(ids)))
+    _cancellate, rimaste = libera_giornate(righe)
+    tolte = []
+    with transaction.atomic():
+        for lz in righe:
+            tolte.append({"lezione_id": lz.pk, "numero": lz.numero, "data": lz.data.isoformat() if lz.data else "",
+                          "presenze_eliminate": lz.presenze.count()})
+            lz.delete()
+    return tolte, rimaste
 
 
 # ── Iscritti: più persone insieme, senza ricaricare la pagina ───────────
