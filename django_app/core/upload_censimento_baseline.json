@@ -17,7 +17,6 @@
  "anagrafica/views_struttura.py": 2,
  "anomalie/controllo_views.py": 2,
  "anomalie/mail_action_views.py": 1,
- "anomalie/nc_views.py": 1,
  "anomalie/views.py": 5,
  "assets/views/_helpers.py": 1,
  "assets/views/_helpers_c.py": 1,

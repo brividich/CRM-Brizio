@@ -3,7 +3,7 @@
 La scheda (``AnomaliaSchedaQualita``) nasce da sola al primo salvataggio dell'anomalia
 (o alla prima apertura, per le storiche) con istantanea OP/P/N, origine di default e
 decisione sul materiale dedotta dai flag (RDC, avanzamento) finche' nessuno la sceglie
-a mano. Ogni scheda e' agganciata alla NC aperta del suo OP (``nc_service``).
+a mano.
 
 Tutto e' chiamato fire-and-forget dal salvataggio anomalia: un errore qui non deve
 mai bloccare la segnalazione.
@@ -136,9 +136,7 @@ def aggiorna_automatici(scheda: Scheda, row: dict) -> None:
 
 
 def sync_da_anomalia(anomalia_id: int):
-    """Punto d'ingresso dal salvataggio anomalia: scheda, campi dedotti, NC dell'OP."""
-    from . import nc_service
-
+    """Punto d'ingresso dal salvataggio anomalia: scheda e campi dedotti."""
     row = legacy_row(anomalia_id)
     if row is None:
         return None
@@ -152,7 +150,6 @@ def sync_da_anomalia(anomalia_id: int):
             aggiorna_tempi(scheda, row)
     except Exception:
         logger.warning("tempi anomalia %s non aggiornati", anomalia_id, exc_info=True)
-    nc_service.aggancia_a_nc(scheda, row)
     return scheda
 
 
@@ -179,17 +176,6 @@ def scelte() -> dict:
 
 
 def serializza(scheda: Scheda) -> dict:
-    nc = None
-    if scheda.nc_id:
-        from django.urls import NoReverseMatch, reverse
-
-        try:
-            url = reverse("anomalie_nc_dettaglio", args=[scheda.nc_id])
-        except NoReverseMatch:
-            url = ""
-        n = scheda.nc
-        nc = {"id": n.pk, "protocollo": n.protocollo, "stato": n.stato,
-              "stato_label": n.get_stato_display(), "chiusa": n.is_chiusa, "url": url}
     return {
         "anomalia_id": scheda.anomalia_id,
         "op_titolo": scheda.op_titolo,
@@ -203,7 +189,6 @@ def serializza(scheda: Scheda) -> dict:
         "quantita_scartata": scheda.quantita_scartata,
         "disposizione": scheda.disposizione,
         "disposizione_auto": scheda.disposizione_auto,
-        "nc": nc,
     }
 
 
@@ -286,7 +271,7 @@ def pareto(anomalia_ids=None) -> dict:
     ``anomalia_ids`` (iterabile) restringe alle anomalie filtrate. Il filtro e' fatto
     in Python e non con ``__in``: su SQL Server un IN oltre ~2100 parametri fallisce.
     """
-    campi = ("anomalia_id", "tipo_difetto_id", "origine", "disposizione", "gravita", "nc_id")
+    campi = ("anomalia_id", "tipo_difetto_id", "origine", "disposizione", "gravita")
     righe = list(Scheda.objects.order_by().values_list(*campi))
     if anomalia_ids is not None:
         ammessi = {int(i) for i in anomalia_ids}
@@ -313,5 +298,4 @@ def pareto(anomalia_ids=None) -> dict:
         "per_origine": _serie(2, dict(Scheda.Origine.choices)),
         "per_disposizione": _serie(3, dict(Scheda.Disposizione.choices)),
         "per_gravita": _serie(4, dict(Scheda.Gravita.choices)),
-        "nc": len({r[5] for r in righe if r[5]}),
     }

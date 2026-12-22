@@ -376,21 +376,6 @@ class IntegritaTest(SmoBase):
         self.client.post(reverse("smo:modifica", args=[smo.pk]), dati)
         self.assertIn("fase 10 → fase 20", smo.eventi.get(tipo="MODIFICATA").testo)
 
-    def test_nc_non_visibile_non_si_collega(self):
-        from unittest.mock import patch
-
-        from anomalie.quality_models import AnomaliaNC
-
-        nc = AnomaliaNC.objects.create(protocollo="NC-2026-T1", op_titolo="OP/2026/1", part_number="PN-RIS")
-        self.client.force_login(self.redattore)
-        with patch("anomalie.nc_views._permessi", return_value={"vede": False, "modifica": False}):
-            r = self.client.get(reverse("smo:nuova"), {"nc": nc.pk})
-        self.assertNotIn("nc", r.context["form"].initial)
-        self.assertNotContains(r, "NC-2026-T1")
-        with patch("anomalie.nc_views._permessi", return_value={"vede": True, "modifica": False}):
-            r = self.client.get(reverse("smo:nuova"), {"nc": nc.pk})
-        self.assertEqual(r.context["form"].initial["pn"], "PN-RIS")
-
 
 class MieAttivitaTest(SmoBase):
     def test_sezione_per_cam_cqu_e_assente_per_chi_non_ha_ruoli(self):

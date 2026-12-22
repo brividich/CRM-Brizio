@@ -123,7 +123,6 @@ SEZIONI: list[dict] = [
                 ("Presa visione procedure", "prese visione aperte con scadenza (ognuno vede le proprie, chi gestisce le campagne tutte) e campagne pubblicate."),
                 ("Fornitori (documenti di sicurezza)", "documenti con scadenza dei fornitori."),
                 ("Registro OFI", "voci aperte con data di chiusura richiesta, senza CAR (quelle con CAR sono nel Sistema di gestione)."),
-                ("Anomalie e NC", "azioni sulle non conformità e verifiche di efficacia previste; chi non apre le NC vede solo le proprie azioni."),
                 ("KICK-OFF e attività", "solo le tue: attività e azioni degli incontri assegnate a te."),
                 ("Suggestion Corner", "esecuzioni e controlli da fare sulle segnalazioni che puoi vedere."),
                 ("Attrezzature", "attività aperte sulle attrezzature."),

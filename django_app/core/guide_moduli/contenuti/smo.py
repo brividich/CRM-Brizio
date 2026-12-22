@@ -7,7 +7,7 @@ GUIDA = {
     "titolo": "SMO - Schede modifica lavorazione",
     "area": "Produzione e operations",
     "sintesi": "Il MOD.003 nel portale: richiesta, esecuzione (CAM specialist) e verifica CQU delle modifiche ad attrezzatura, "
-               "programma o ciclo, collegate a NC e quote CMM.",
+               "programma o ciclo, collegate ad anomalie e quote CMM.",
     "parole": "smo mod003 mod.003 scheda modifica lavorazione modifica programma cam specialist attrezzatura utensili ciclo "
               "fasi revisione programma cqu verifica da gestire esecutore redattore archivio cartaceo scansioni smo cartacee "
               "disegni trascrivi trascrizione scrittura a mano ai visione proposta chi ha fatto firmata da firme capocommessa "

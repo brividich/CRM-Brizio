@@ -23,7 +23,6 @@ GUIDA = {
                     ("SOC / NIS2", "azioni correttive degli incidenti non fatte, accettazioni del rischio non revocate, termini di legge NIS2 e GDPR non ancora rispettati."),
                     ("GDPR", "verifica periodica dell'operato degli amministratori di sistema non revocati."),
                     ("Registro OFI", "voci aperte con data di chiusura richiesta e senza CAR."),
-                    ("Anomalie e NC", "azioni sulle non conformità e verifiche di efficacia previste."),
                     ("KICK-OFF e attività", "solo le tue: attività e azioni degli incontri assegnate a te."),
                     ("Suggestion Corner", "esecuzioni e controlli da fare."),
                     ("Attrezzature", "attività aperte sulle attrezzature."),

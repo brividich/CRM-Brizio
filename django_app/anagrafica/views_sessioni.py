@@ -158,8 +158,6 @@ def _contesto_percorso(a, s, righe) -> dict:
         "p_righe": [x for x in righe if x["r"].modalita == Riga.MODO_AFFIANCAMENTO and x["r"].stato != Riga.STATO_GIA_PRESENTE],
         "p_nc_dovuta": percorsi.nc_dovuta(s), "p_puo_nc": not percorsi.motivo_non_approva(a, s),
     })
-    if out["p_nc_dovuta"] and out["p_puo_nc"]:
-        out["p_nc"] = percorsi.nc_del_periodo(s)
     return out
 
 

@@ -230,7 +230,7 @@ class AutomazioniAuditTests(AuditBase):
         self.processo.save()
         Processo.objects.create(codice="LOW",nome="Processo secondario",criticita=1)
         # 6 fisse per gli eventi degli altri moduli (4 fonti, regole, correzioni).
-        with self.assertNumQueries(10):
+        with self.assertNumQueries(9):
             righe=automation.priorita_processi(Processo.objects.all())
         self.assertEqual(righe[0]["processo"],self.processo)
         self.assertEqual(righe[0]["punteggio"],60)

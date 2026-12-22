@@ -33,7 +33,7 @@
     <div><span>Emissione → chiusura</span><b>{% if d.gg_totale is not None %}{{ d.gg_totale }} gg{% else %}—{% endif %}</b></div>
     <div class="{% if d.pct_in_tempo is not None and d.pct_in_tempo >= 90 %}is-ok{% elif d.pct_in_tempo is not None %}is-warn{% endif %}"><span>Eseguite entro la scadenza</span><b>{% if d.pct_in_tempo is not None %}{{ d.pct_in_tempo }}%{% else %}—{% endif %}</b><small>su {{ d.n_in_tempo_base }} chiuse con scadenza</small></div>
     <div class="{% if d.pct_respinte %}is-warn{% endif %}"><span>Respinte dal CQU</span><b>{% if d.pct_respinte is not None %}{{ d.pct_respinte }}%{% else %}—{% endif %}</b><small>almeno una volta · {{ d.n_respinte }} su {{ d.chiuse }} chiuse</small></div>
-    <div><span>Nate da NC / da quota CMM</span><b>{{ d.da_nc }} / {{ d.da_cmm }}</b></div>
+    <div><span>Nate da quota CMM</span><b>{{ d.da_cmm }}</b></div>
   </div>
 
   <section class="tk2-box">

@@ -17,7 +17,6 @@ from __future__ import annotations
 import re
 from datetime import date
 from decimal import Decimal
-from types import SimpleNamespace
 
 from django.db import transaction
 from django.db.models import Count, Q
@@ -322,14 +321,6 @@ def nc_dovuta(sessione, oggi=None) -> bool:
     dovuta = p.verifica_nc_dovuta_dal if p else None
     return bool(sessione.stato == S.STATO_POSITIVA and dovuta and not p.verifica_nc_esito
                 and dovuta <= (oggi or timezone.localdate()))
-
-
-def nc_del_periodo(sessione) -> list:
-    from .formazione_verifica_nc import nc_nel_periodo
-
-    p = di(sessione)
-    return nc_nel_periodo(SimpleNamespace(pk=sessione.pk, data_fine=p.fine_effettiva, MESI_VERIFICA_NC=p.MESI_VERIFICA_NC,
-                                          corso=SimpleNamespace(codice=p.corso.codice if p.corso_id else "")))
 
 
 @transaction.atomic

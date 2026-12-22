@@ -767,7 +767,7 @@
       );
     };
 
-    // --- Scheda qualita' della singola anomalia (classificazione, NC dell'OP, proposta AI) ---
+    // --- Scheda qualita' della singola anomalia (classificazione, proposta AI) ---
     // Consuma /api/anomalie/qualita (GET crea la scheda al primo accesso) e
     // /api/anomalie/qualita/copilota (proposta AI, non salva nulla).
     const GRAVITA_COLORS = {
@@ -892,7 +892,6 @@
         const hit = (list || []).find((o) => String(o.value) === String(value));
         return hit ? hit.label : "";
       };
-      const nc = scheda && scheda.nc;
       const grav = GRAVITA_COLORS[draft.gravita] || null;
 
       return (
@@ -903,16 +902,6 @@
               <span className="text-2xs font-semibold" style={{ padding: "2px 8px", borderRadius: 99, background: grav.bg, color: grav.fg, fontWeight: 700, textTransform: "uppercase" }}>
                 {label(scelte && scelte.gravita, draft.gravita)}
               </span>
-            )}
-            <span style={{ marginLeft: "auto" }} />
-            {nc && (
-              <a href={nc.url || "#"} target="_blank" rel="noopener" className="text-xs font-semibold" style={{
-                display: "inline-flex", alignItems: "center", gap: 6,
-                padding: "3px 10px", borderRadius: 99, textDecoration: "none", fontWeight: 700,
-                background: nc.chiusa ? "var(--success-bg)" : "var(--warning-bg)", color: nc.chiusa ? "var(--success)" : "var(--warning)",
-              }} title="Non conformità dell'OP: contenimento, analisi, azioni e verifica">
-                <span style={{ fontFamily: "ui-monospace,monospace" }}>{nc.protocollo}</span> · {nc.stato_label}
-              </a>
             )}
           </div>
 
@@ -1005,8 +994,8 @@
                       <div style={{ marginTop: 8 }}>
                         <div className="text-2xs font-semibold" style={{ color: "var(--text-light)", textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 4 }}>Casi simili</div>
                         {ai.simili.map((c) => (
-                          <div key={c.anomalia_id || c.protocollo} className="text-xs" style={{ color: "var(--text-mid)", padding: "3px 0", borderTop: "1px solid var(--border)" }}>
-                            <span style={{ fontFamily: "ui-monospace,monospace", color: "var(--text)" }}>{c.protocollo}</span>
+                          <div key={c.anomalia_id} className="text-xs" style={{ color: "var(--text-mid)", padding: "3px 0", borderTop: "1px solid var(--border)" }}>
+                            <span style={{ fontFamily: "ui-monospace,monospace", color: "var(--text)" }}>{`#${c.anomalia_id}`}</span>
                             {" · "}{c.tipo_difetto_label}{c.part_number ? ` · P/N ${c.part_number}` : ""} — {c.descrizione}
                           </div>
                         ))}
@@ -2538,7 +2527,7 @@
               testo += ` · applicata anche ad altr${n === 1 ? "a" : "e"} ${n}`;
             }
           }
-          if (testo) flash({ ok: true, text: data.protocollo ? `${testo} · ${data.protocollo}` : testo });
+          if (testo) flash({ ok: true, text: testo });
           loadOrdini();
           caricaCoda();
         } catch (e) {
@@ -4005,7 +3994,6 @@
               <a className="ga-btn ga-btn--accent" href={nuovaAnomaliaUrl} title="Apri un nuovo controllo con segnalazione di anomalie">
                 {Ico.plus}{!isMobile && <span>Nuova segnalazione</span>}
               </a>
-              {!isMobile && API.nc_lista && <a className="ga-btn ga-btn--ghost" href={API.nc_lista}>Non conformità</a>}
               {CAN_REGISTRO && !pagina && !isMobile && <button type="button" className="ga-btn ga-btn--ghost" onClick={() => setPagina({ filtro: {} })}>Registro attività</button>}
               <div className="ga-menu">
                 <button type="button" className="ga-iconbtn" title="Altre azioni" aria-expanded={menuOpen} onClick={() => setMenuOpen((v) => !v)}>{Ico.more}</button>
@@ -4016,7 +4004,6 @@
                       <button type="button" role="menuitem" disabled={!op.id} onClick={() => handleOpenReport()}>Report OP</button>
                       <button type="button" role="menuitem" disabled={!op.id} onClick={() => handleOpenReport("pdf")}>Report OP in PDF</button>
                       <button type="button" role="menuitem" disabled={!canEditSelected} onClick={duplica}>Duplica anomalia come nuovo record</button>
-                      {isMobile && API.nc_lista && <a role="menuitem" href={API.nc_lista}>Non conformità</a>}
                       {isMobile && CAN_REGISTRO && !pagina && <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); setPagina({ filtro: {} }); }}>Registro attività</button>}
                       {IS_ADMIN && ADMIN_URL && <a role="menuitem" href={ADMIN_URL}>Configurazione modulo</a>}
                     </div>
@@ -4515,7 +4502,7 @@
                     </label>
                     <div className="ga-hint">{String(azAnom.op || "").trim().toLowerCase() === String(op.id || "").toLowerCase()
                       ? "Stesso OP: cambia solo il S/N (nel controllo va nel blocco che ha già quel S/N)."
-                      : "Altro OP: passa alla NC di quell'OP e il suo capocommessa la trova nel riepilogo delle modifiche."}</div>
+                      : "Altro OP: il suo capocommessa la trova nel riepilogo delle modifiche."}</div>
                   </>
                 )}
                 {azAnom.err && <div className="ga-note ga-note--warn">{azAnom.err}</div>}
@@ -4930,7 +4917,7 @@
                       </label>
                     </div>
                     {`${modOp.dati.causale}/${modOp.dati.anno}/${modOp.dati.numero}` !== modOp.dati.op_id && (
-                      <div className="ga-hint">Diventa <b>{modOp.dati.causale}/{modOp.dati.anno}/{modOp.dati.numero}</b>: anomalie, controlli, NC, incarichi e cronologia passano sul nuovo numero.</div>
+                      <div className="ga-hint">Diventa <b>{modOp.dati.causale}/{modOp.dati.anno}/{modOp.dati.numero}</b>: anomalie, controlli, incarichi e cronologia passano sul nuovo numero.</div>
                     )}
                     <div className="ga-modop__grid">
                       <label className="ga-field"><span>P/N *</span>

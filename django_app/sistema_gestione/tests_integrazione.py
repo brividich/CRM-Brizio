@@ -11,7 +11,6 @@ from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from anomalie.quality_models import AnomaliaNC, AnomaliaSchedaQualita
 from gestione_specifiche.models import RegistroOFI
 from report_conformita.registry import ReportParams, get_report
 from rilevazione_incidenti.models import RilevazioneIncidente
@@ -44,11 +43,6 @@ class Base(TestCase):
             nominativo="Persona Inventata", tipologia_scheda="Accident", tipo_evento="incidente", reparto=reparto,
             data_segnalazione=timezone.now(), **kw)
 
-    def nc(self, n, origine):
-        nc = AnomaliaNC.objects.create(protocollo=f"NC-T-{n}", op_titolo=f"OP-{n}")
-        AnomaliaSchedaQualita.objects.create(anomalia_id=90000 + n, nc=nc, origine=origine)
-        return nc
-
 
 class ParserTest(SimpleTestCase):
     def test_numero_delle_tessere(self):
@@ -80,15 +74,6 @@ class CollegamentiTest(Base):
         AssegnazioneProcesso.objects.create(fonte="incidente", oggetto_id=i.pk, processo=self.app)
         e = coll.eventi(["incidente"])[0]
         self.assertEqual((e.processo_id, e.come), (self.app.pk, "voce"))
-
-    def test_regole_in_contrasto_restano_da_decidere(self):
-        nc = self.nc(1, "PRODUZIONE")
-        AnomaliaSchedaQualita.objects.create(anomalia_id=95000, nc=nc, origine="FORNITORE")
-        RegolaProcesso.objects.create(fonte="nc", testo="interna - produzione", processo=self.prd)
-        RegolaProcesso.objects.create(fonte="nc", testo="fornitore / lavorazione esterna", processo=self.app)
-        dubbi = coll.da_collegare()
-        self.assertEqual([e.pk for e in dubbi["singoli"]], [nc.pk])
-        self.assertEqual(coll.conteggi_per_processo(dubbi["tutti"]), {})
 
     def test_non_pertinente_non_e_da_collegare(self):
         self.incidente("IN ITINERE")
@@ -261,12 +246,9 @@ class PortaNelRegistroTest(Base):
         self.assertContains(self.client.get(reverse("registro_ofi:dettaglio", args=[voce.pk])), f"Suggerimento SC#{s.pk}")
         self.assertContains(self.client.get(reverse("registro_ofi:lista"), {"origine": "suggerimento"}), str(voce.numero))
 
-    def test_nc_e_incidente_precompilati_senza_nomi(self):
-        nc = self.nc(7, "PRODUZIONE")
+    def test_incidente_precompilato_senza_nomi(self):
         i = self.incidente(descrizione_avvenimento="Urto con carrello")
         nuovo = reverse("registro_ofi:nuovo")
-        r = self.client.get(nuovo, {"origine": "nc", "id": nc.pk})
-        self.assertEqual(r.context["form"].initial["tipo"], "NC")
         with patch("rilevazione_incidenti.views._use_local", return_value=True):
             r = self.client.get(nuovo, {"origine": "incidente", "id": i.pk})
         self.assertContains(r, "Urto con carrello")

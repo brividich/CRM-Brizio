@@ -32,7 +32,7 @@ GUIDA = {
                      "Il menu in alto porta a tutte le pagine del modulo e a Registro OFI, Qualifiche e Scadenzario."),
                     ("Avvio guidato", "i passi che mancano per usare il modulo. Checklist EN 9100, SoA e analisi del rischio "
                      "si caricano dal modulo in vigore nella libreria CN-SGI, con anteprima e conferma."),
-                    ("Collegamenti ai processi", "regole reparto → processo per non conformità, incidenti, suggerimenti e "
+                    ("Collegamenti ai processi", "regole reparto → processo per incidenti, suggerimenti e "
                      "incidenti informatici; i casi dubbi si decidono uno per uno. Gli eventi compaiono in «Altri moduli» "
                      "nella scheda del processo e pesano sulla priorità degli audit."),
                     ("Indicatori automatici", "misurati ogni mese dai numeri di Report conformità, con target, commento "

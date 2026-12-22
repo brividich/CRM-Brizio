@@ -67,7 +67,6 @@ _FILTRO_ORIGINE = {
     "audit_interno": Q(content_type__model="auditesito"),
     "audit_esterno": Q(content_type__model="auditesterno"),
     "mod133": Q(content_type__model="rigamod133") | Q(modulo_origine="gestione_specifiche"),
-    "nc": Q(content_type__model="anomalianc"),
     "incidente": Q(content_type__model="rilevazioneincidente"),
     "suggerimento": Q(content_type__model="suggestioncorner"),
     "manuale": (Q(content_type__isnull=True) & ~Q(modulo_origine="gestione_specifiche")),
