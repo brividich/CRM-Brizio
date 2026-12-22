@@ -32,7 +32,7 @@ body.theme-dark .ms-gaps h2,body.theme-dark .ms-gap{border-color:var(--border)}
 .pn-wrap{--pn-ord:var(--mk-ord);--pn-ord-bg:var(--mk-ord-bg);--pn-adm:var(--mk-adm);--pn-adm-bg:var(--mk-adm-bg);--pn-lic:var(--mk-lic);--pn-lic-bg:var(--mk-lic-bg);--pn-con:var(--mk-con);--pn-con-bg:var(--mk-con-bg);--pn-late:var(--mk-late);--pn-line:var(--border,#dbe1ea);--pn-card:var(--surface,#fff);--pn-soft:var(--mk-soft);--pn-text:var(--text,#0f172a);--pn-mid:var(--text-mid,#475569);--pn-faint:var(--text-light,#94a3b8);display:grid;gap:14px}
 .pn-filters{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:flex-end}
 .pn-filters label{display:flex;flex-direction:column;gap:3px;font-size:var(--fs-2xs);font-weight:700;color:var(--pn-faint)}
-.pn-filters select{min-height:34px;min-width:190px;padding:4px 8px}
+.pn-filters label{flex:0 0 220px}.pn-filters select{width:100%!important;min-height:34px;padding:4px 32px 4px 10px}
 .pn-filters .pn-links{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
 .pn-types{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px}
 .pn-type{border-radius:12px;padding:12px 14px;display:grid;gap:5px;text-decoration:none;color:var(--pn-text);border:1px solid transparent}
@@ -43,19 +43,11 @@ body.theme-dark .ms-gaps h2,body.theme-dark .ms-gap{border-color:var(--border)}
 .pn-type .pn-row b.is-late{color:var(--pn-late)}
 .pn-k-ordinary{--pn-k:var(--pn-ord);background:var(--pn-ord-bg)}.pn-k-administrative{--pn-k:var(--pn-adm);background:var(--pn-adm-bg)}
 .pn-k-license{--pn-k:var(--pn-lic);background:var(--pn-lic-bg)}.pn-k-contract{--pn-k:var(--pn-con);background:var(--pn-con-bg)}.pn-k-document{--pn-k:#0d9488;background:#ccfbf1}body.theme-dark .pn-k-document{background:rgba(13,148,136,.25)}
-.pn-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;align-items:start}
 .pn-panel{border:1px solid var(--pn-line);border-radius:12px;background:var(--pn-card);padding:14px 16px;display:grid;gap:10px;align-content:start}
 .pn-panel h2{margin:0;font-size:var(--fs-md);font-weight:800;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 .pn-panel h2 a,.pn-panel h2 small{font-size:var(--fs-xs);font-weight:700}
 .pn-heat{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
-.pn-heat .pn-dow{font-size:var(--fs-2xs);color:var(--pn-faint);text-align:center;font-weight:700}
-.pn-heat .pn-day{height:34px;border-radius:6px;font-size:var(--fs-2xs);color:var(--pn-mid);display:flex;align-items:flex-end;justify-content:flex-end;padding:3px 5px;background:var(--pn-soft);font-variant-numeric:tabular-nums}
-.pn-heat .pn-day.is-past{opacity:.55}
-.pn-heat .pn-day.is-today{box-shadow:inset 0 0 0 2px var(--accent,#ff6b00)}
-.pn-heat .l1{background:color-mix(in srgb,var(--pn-ord) 18%,var(--pn-soft))}.pn-heat .l2{background:color-mix(in srgb,var(--pn-ord) 38%,var(--pn-soft))}
-.pn-heat .l3{background:color-mix(in srgb,var(--pn-ord) 62%,var(--pn-soft));color:#fff}.pn-heat .l4{background:var(--pn-ord);color:#fff}
 .pn-list{display:grid}
-.pn-list--scroll{max-height:460px;overflow:auto;padding-right:4px}
 .pn-selectbar{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:space-between;padding:6px 8px;border-radius:8px;background:var(--pn-soft)}
 .pn-selectbar label{display:inline-flex;gap:6px;align-items:center;font-size:var(--fs-xs);font-weight:700;color:var(--pn-text);cursor:pointer}
 .pn-selectbar label input{margin:0}
@@ -65,21 +57,24 @@ body.theme-dark .ms-gaps h2,body.theme-dark .ms-gap{border-color:var(--border)}
 .pn-bar .pn-track span{display:block;height:100%;background:var(--primary-mid,#2f5f89)}
 .pn-bar b{text-align:right;font-variant-numeric:tabular-nums}
 .pn-empty{color:var(--pn-faint);font-size:var(--fs-sm)}
-/* Giorni della griglia: pulsanti, il clic apre l'elenco del giorno sotto la griglia. */
-.pn-heat button.pn-day{border:0;cursor:pointer;font:inherit;font-size:var(--fs-2xs)}
-.pn-heat button.pn-day:hover{box-shadow:inset 0 0 0 2px var(--primary-mid,#2f5f89)}
-.pn-heat button.pn-day[aria-pressed="true"]{box-shadow:inset 0 0 0 3px var(--pn-text);opacity:1}
-.pn-heat button.pn-day:focus-visible{outline:2px solid var(--accent,#ff6b00);outline-offset:1px}
-.pn-dayview{border-top:1px solid var(--pn-line);padding-top:10px;display:grid;gap:6px}
-.pn-dayview h3{margin:0;font-size:var(--fs-sm);font-weight:800;display:flex;justify-content:space-between;gap:8px;align-items:baseline}
-.pn-dayview h3 a{font-size:var(--fs-xs);font-weight:700}
 .pn-hint{font-size:var(--fs-2xs);color:var(--pn-faint);font-weight:600}
 /* Righe delle liste: casella (solo se pianificabile) + link che occupa il resto. */
-.pn-item{display:grid;grid-template-columns:18px 1fr;gap:8px;align-items:center;padding:7px 4px;border-bottom:1px solid var(--pn-line);border-radius:6px}
+.pn-item{display:grid;grid-template-columns:18px minmax(0,1fr) 190px;gap:8px;align-items:center;padding:7px 6px;border-bottom:1px solid var(--pn-line);border-radius:6px}
+.pn-item[hidden]{display:none}
+.pn-item-azioni{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap}
+.pn-chips{display:flex;flex-wrap:wrap;gap:6px}
+.pn-chip{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border:1px solid var(--pn-line);border-radius:999px;background:var(--pn-card);color:var(--pn-mid);font:inherit;font-size:var(--fs-xs);font-weight:700;cursor:pointer}
+.pn-chip b{font-variant-numeric:tabular-nums;color:var(--pn-text)}
+.pn-chip i{width:9px;height:9px;border-radius:50%;background:var(--pn-k)}
+.pn-chip:hover{border-color:var(--primary-mid,#2f5f89)}
+.pn-chip[aria-pressed="true"]{background:var(--primary-mid,#2f5f89);border-color:var(--primary-mid,#2f5f89);color:#fff}
+.pn-chip[aria-pressed="true"] b{color:#fff}
 .pn-item:last-child{border-bottom:0}
 .pn-item.is-selected{background:color-mix(in srgb,var(--mk-ord,#2563eb) 14%,transparent)}
 .pn-item input{margin:0}
-.pn-item-link{display:grid;grid-template-columns:70px 10px 1fr auto;gap:10px;align-items:center;text-decoration:none;color:var(--pn-text)}
+.pn-item-link{display:grid;grid-template-columns:84px 10px minmax(0,2fr) minmax(0,1fr) auto;gap:12px;align-items:center;text-decoration:none;color:var(--pn-text)}
+.pn-item-asset{font-size:var(--fs-sm);color:var(--pn-mid)}
+@media (max-width:700px){.pn-item{grid-template-columns:18px minmax(0,1fr)}.pn-item-azioni{grid-column:2;justify-content:flex-start}.pn-item-link{grid-template-columns:72px 10px minmax(0,1fr) auto}.pn-item-asset{grid-column:3;grid-row:2}}
 .pn-item-link time{font-size:var(--fs-xs);color:var(--pn-mid);font-variant-numeric:tabular-nums}
 .pn-item-link i{width:10px;height:10px;border-radius:50%;background:var(--pn-k)}
 .pn-item-link b{font-size:var(--fs-sm);display:block}
@@ -105,24 +100,21 @@ body.theme-dark .pn-k-administrative{background:var(--pn-adm-bg)}
 body.theme-dark .pn-k-license{background:var(--pn-lic-bg)}
 body.theme-dark .pn-k-contract{background:var(--pn-con-bg)}
 body.theme-dark .pn-panel{background:var(--pn-card)}
-body.theme-dark .pn-heat .pn-dow{color:var(--pn-faint)}
-body.theme-dark .pn-heat .pn-day{color:var(--pn-mid);background:var(--pn-soft)}
-body.theme-dark .pn-heat .l1{background:color-mix(in srgb,var(--pn-ord) 18%,var(--pn-soft))}
-body.theme-dark .pn-heat .l2{background:color-mix(in srgb,var(--pn-ord) 38%,var(--pn-soft))}
-body.theme-dark .pn-heat .l3{background:color-mix(in srgb,var(--pn-ord) 62%,var(--pn-soft));color:#fff}
-body.theme-dark .pn-heat .l4{background:var(--pn-ord)}
 body.theme-dark .pn-selectbar{background:var(--pn-soft)}
 body.theme-dark .pn-bar .pn-track{background:var(--pn-soft)}
 body.theme-dark .pn-empty{color:var(--pn-faint)}
 body.theme-dark .pn-hint{color:var(--pn-faint)}
+body.theme-dark .pn-chip{background:var(--pn-card);color:var(--pn-mid)}
+body.theme-dark .pn-chip[aria-pressed="true"]{background:var(--primary-mid,#2f5f89);color:#fff}
 body.theme-dark .pn-item.is-selected{background:color-mix(in srgb,var(--mk-ord,#2563eb) 14%,transparent)}
 body.theme-dark .pn-item-link{color:var(--pn-text)}
+body.theme-dark .pn-item-asset{color:var(--pn-mid)}
 </style>
 {% endblock %}
 
 {% block assets_shell_title %}Panoramica{% endblock %}
 {% block assets_shell_subtitle %}
-  <p>Cosa e' scaduto, cosa scade, cosa e' <em>dovuto ma non ancora pianificato</em> e come sta andando. Sotto i sei numeri principali, «Dettaglio indicatori» raccoglie tutti gli altri.</p>
+  <p>Cosa e' scaduto, cosa scade e come sta andando. Sotto i numeri principali, «Dettaglio indicatori» raccoglie tutti gli altri.</p>
 {% endblock %}
 
 {% block assets_shell_toolbar %}
@@ -133,21 +125,17 @@ body.theme-dark .pn-item-link{color:var(--pn-text)}
 {% block assets_shell_content %}
 <div class="md-page">
 
-  {% comment %}Sei numeri, la risposta a «come siamo messi?»: ognuno porta alla sua lista.
+  {% comment %}Quattro numeri, la risposta a «come siamo messi?»: ognuno porta alla sua lista.
     Tutti gli altri indicatori (anche quelli della vecchia pagina KPI) sono in
     «Dettaglio indicatori» piu' sotto.{% endcomment %}
   <div class="md-kpis md-kpis--lead md-kpis--headline" data-panoramica-headline>
     <a class="md-kpi {% if headline.scadute %}is-danger{% endif %}" href="{% url 'assets:maintenance_scadenze' %}?window=overdue">
       <span class="md-kpi-label">Scadute</span><span class="md-kpi-value">{{ headline.scadute }}</span>
-      <span class="md-kpi-sub">manutenzioni oltre la scadenza</span>
+      <span class="md-kpi-sub">{% if headline.arretrato_giorni %}la più vecchia da {{ headline.arretrato_giorni }} giorni{% else %}nessun arretrato{% endif %}</span>
     </a>
     <a class="md-kpi {% if headline.in_scadenza_7 %}is-warn{% endif %}" href="{% url 'assets:maintenance_scadenze' %}?window=7">
       <span class="md-kpi-label">In scadenza 7 giorni</span><span class="md-kpi-value">{{ headline.in_scadenza_7 }}</span>
       <span class="md-kpi-sub">da oggi a una settimana</span>
-    </a>
-    <a class="md-kpi {% if headline.non_pianificate %}is-warn{% endif %}" href="#non-pianificate">
-      <span class="md-kpi-label">Non pianificate</span><span class="md-kpi-value">{{ headline.non_pianificate }}</span>
-      <span class="md-kpi-sub">dovute, senza intervento</span>
     </a>
     <a class="md-kpi" href="#odl-attivi">
       <span class="md-kpi-label">Interventi aperti</span><span class="md-kpi-value">{{ headline.interventi_aperti }}</span>
@@ -158,11 +146,6 @@ body.theme-dark .pn-item-link{color:var(--pn-text)}
       <span class="md-kpi-value">{% if headline.puntualita_90_misurabile %}{{ headline.puntualita_90_pct }}%{% else %}n.d.{% endif %}</span>
       <span class="md-kpi-sub">{% if headline.puntualita_90_misurabile %}{{ headline.nei_tempi_90 }} su {{ headline.concluse_90 }} nei tempi{% else %}base insufficiente: {{ headline.concluse_90 }} concluse dal portale{% endif %}</span>
     </a>
-    <a class="md-kpi {% if headline.arretrato_giorni %}is-danger{% endif %}" href="{% url 'assets:maintenance_scadenze' %}?window=overdue" title="Apri lo scadenzario filtrato: manutenzioni scadute (la piu' vecchia da' l'arretrato)">
-      <span class="md-kpi-label">Arretrato</span>
-      <span class="md-kpi-value">{% if headline.arretrato_giorni %}{{ headline.arretrato_giorni }} gg{% else %}0{% endif %}</span>
-      <span class="md-kpi-sub">{% if headline.arretrato_giorni %}da tanto e' scaduta la piu' vecchia{% else %}nessun arretrato{% endif %}</span>
-    </a>
   </div>
 
   {% if panoramica %}
@@ -172,7 +155,7 @@ body.theme-dark .pn-item-link{color:var(--pn-text)}
     le liste operative di sempre.
   {% endcomment %}
   <div class="pn-wrap">
-    <form class="pn-filters" data-tour-step="1" data-tour-title="Filtra la panoramica" data-tour-text="Scegli famiglia e reparto: riquadri, calendario e liste si restringono a quegli asset." method="get">
+    <form class="pn-filters" data-tour-step="1" data-tour-title="Filtra la panoramica" data-tour-text="Scegli famiglia e reparto: l&#x27;elenco si restringe a quegli asset." method="get">
       <input type="hidden" name="vista" value="operativo">
       <label for="pn-category">Famiglia
         <select id="pn-category" name="category" onchange="this.form.submit()">
@@ -193,70 +176,30 @@ body.theme-dark .pn-item-link{color:var(--pn-text)}
       </div>
     </form>
 
-
-    <div class="pn-grid" data-tour-step="3" data-tour-title="Le prossime settimane" data-tour-text="Quanto scade ogni giorno, le prossime scadenze in ordine e dove si concentrano per categoria.">
-      <section class="pn-panel" data-pn-heat>
-        <h2>Prossime quattro settimane <a href="{{ panoramica.calendario_url }}">apri il Calendario</a></h2>
-        <span class="pn-hint">Clicca un giorno per vedere cosa scade.</span>
-        <div class="pn-heat">
-          <span class="pn-dow">L</span><span class="pn-dow">M</span><span class="pn-dow">M</span><span class="pn-dow">G</span><span class="pn-dow">V</span><span class="pn-dow">S</span><span class="pn-dow">D</span>
-          {% for cell in panoramica.heat %}
-            <button type="button" class="pn-day l{{ cell.level }}{% if cell.past %} is-past{% endif %}{% if cell.is_today %} is-today{% endif %}"
-                    data-pn-day="{{ cell.day|date:'Y-m-d' }}" aria-pressed="false" aria-controls="pn-day-{{ cell.day|date:'Y-m-d' }}"
-                    title="{{ cell.day|date:'d/m' }}: {{ cell.count }} scadenz{{ cell.count|pluralize:'a,e' }}"
-                    aria-label="{{ cell.day|date:'l j F' }}: {{ cell.count }} scadenz{{ cell.count|pluralize:'a,e' }}">{{ cell.day|date:"j" }}</button>
-          {% endfor %}
+    <section class="pn-panel" id="prossime-scadenze" data-md-scope data-pn-elenco data-tour-step="2" data-tour-title="Prossime scadenze" data-tour-text="Tutte le scadute e i prossimi 30 giorni. I pulsanti filtrano per periodo e tipologia.">
+      <h2>Prossime scadenze <small><span data-pn-visibili>{{ panoramica.prossime|length }}</span> di {{ panoramica.prossime|length }}</small></h2>
+      {% if panoramica.prossime %}
+        <div class="pn-chips" role="group" aria-label="Periodo">
+          {% for f in panoramica.filtri_periodo %}<button type="button" class="pn-chip" data-pn-periodo="{{ f.key }}" aria-pressed="{% if forloop.first %}true{% else %}false{% endif %}">{{ f.label }} <b>{{ f.count }}</b></button>{% endfor %}
         </div>
-        {% for cell in panoramica.heat %}
-          <div class="pn-dayview" id="pn-day-{{ cell.day|date:'Y-m-d' }}" data-pn-dayview="{{ cell.day|date:'Y-m-d' }}" data-md-scope hidden>
-            <h3>{{ cell.day|date:"l j F"|capfirst }} <a href="{{ cell.calendar_url }}">nel Calendario</a></h3>
-            {% if can_execute and cell.selectable > 1 %}
-              <div class="pn-selectbar"><label><input type="checkbox" data-md-check-all> Seleziona tutte ({{ cell.selectable }})</label></div>
-            {% endif %}
-            {% if cell.rows %}
-              <div class="pn-list pn-list--scroll">
-                {% for row in cell.rows %}{% include "assets/components/_panoramica_item.html" %}{% endfor %}
-              </div>
-              {% if cell.more %}<span class="pn-hint">e altre {{ cell.more }}: aprile nel Calendario.</span>{% endif %}
-            {% else %}
-              <p class="pn-empty">Nessuna scadenza aperta in questo giorno.</p>
-            {% endif %}
-          </div>
-        {% endfor %}
-      </section>
-
-      <section class="pn-panel" data-md-scope>
-        <h2>Prossime scadenze <small>scadute e prossimi 30 giorni &middot; {{ panoramica.prossime|length }}</small></h2>
+        <div class="pn-chips" role="group" aria-label="Tipologia">
+          {% for f in panoramica.filtri_tipo %}<button type="button" class="pn-chip" data-pn-tipo="{{ f.key }}" aria-pressed="{% if forloop.first %}true{% else %}false{% endif %}">{% if f.key %}<i class="pn-k-{{ f.key }}" aria-hidden="true"></i>{% endif %}{{ f.label }} <b>{{ f.count }}</b></button>{% endfor %}
+        </div>
         {% if can_execute and panoramica.prossime_selectable %}
           <div class="pn-selectbar">
-            <label><input type="checkbox" data-md-check-all> Seleziona tutte ({{ panoramica.prossime_selectable }})</label>
-            <span class="pn-hint">Si selezionano le manutenzioni senza OdL; anche con Ctrl+clic sulla riga.</span>
+            <label><input type="checkbox" data-md-check-all> Seleziona tutte le visibili</label>
+            <span class="pn-hint">Solo le manutenzioni registrabili insieme; anche con Ctrl+clic sulla riga.</span>
           </div>
         {% endif %}
-        {% if panoramica.prossime %}
-          <div class="pn-list pn-list--scroll">
-            {% for row in panoramica.prossime %}{% include "assets/components/_panoramica_item.html" %}{% endfor %}
-          </div>
-          {% if panoramica.prossime_more %}<span class="pn-hint">e altre {{ panoramica.prossime_more }}:</span>{% endif %}
-          <a class="pn-hint" href="{{ panoramica.scadenzario_url }}">Tutte nello Scadenzario &rarr;</a>
-        {% else %}
-          <p class="pn-empty">Nessuna scadenza aperta nei prossimi 30 giorni.</p>
-        {% endif %}
-      </section>
-
-      <section class="pn-panel">
-        <h2>Per categoria asset <small>aperte entro 30 giorni</small></h2>
-        {% if panoramica.categories %}
-          <div class="pn-bars">
-            {% for c in panoramica.categories %}
-              <div class="pn-bar"><span>{{ c.label }}</span><span class="pn-track"><span style="width:{{ c.pct }}%"></span></span><b>{{ c.count }}</b></div>
-            {% endfor %}
-          </div>
-        {% else %}
-          <p class="pn-empty">Nessuna scadenza nel periodo.</p>
-        {% endif %}
-      </section>
-    </div>
+        <div class="pn-list">
+          {% for row in panoramica.prossime %}{% include "assets/components/_panoramica_item.html" %}{% endfor %}
+        </div>
+        <p class="pn-empty" data-pn-vuoto hidden>Nessuna scadenza con questi filtri.</p>
+        {% if panoramica.prossime_more %}<span class="pn-hint">Qui le prime {{ panoramica.prossime|length }}: altre {{ panoramica.prossime_more }} sono nello Scadenzario.</span>{% endif %}
+      {% else %}
+        <p class="pn-empty">Nessuna scadenza aperta nei prossimi 30 giorni.</p>
+      {% endif %}
+    </section>
   </div>
   {% endif %}
 
@@ -265,7 +208,7 @@ body.theme-dark .pn-item-link{color:var(--pn-text)}
     <div class="md-dettaglio-body" style="padding:12px;display:grid;gap:12px">
 
   {% if panoramica %}
-    <div class="pn-types" data-tour-step="2" data-tour-title="Le quattro tipologie" data-tour-text="Ordinarie, amministrative, licenze e contratti: scadute, prossimi 30 giorni e prossima. Clicca un riquadro per l&#x27;elenco.">
+    <div class="pn-types" data-tour-step="3" data-tour-title="Le quattro tipologie" data-tour-text="Ordinarie, amministrative, licenze e contratti: scadute, prossimi 30 giorni e prossima. Clicca un riquadro per l&#x27;elenco.">
       {% for t in panoramica.types %}
         <a class="pn-type pn-k-{{ t.kind }}" href="{{ t.url }}">
           <h3>{{ t.label }}</h3>
@@ -276,42 +219,10 @@ body.theme-dark .pn-item-link{color:var(--pn-text)}
       {% endfor %}
     </div>
   {% endif %}
-  {% comment %}
-    Scadute e in scadenza sono gia' nei riquadri per tipologia qui sopra: qui
-    restano solo i numeri del lavoro (pianificazione, OdL, documenti). Ogni
-    riquadro porta alla sezione che lo spiega.
-  {% endcomment %}
   {% if kpi.truncated %}
     <div class="md-conflict" role="status"><p style="margin:0">Troppe manutenzioni da contare qui (oltre 3000 aperte o 1000 eseguite negli ultimi 120 giorni): questi numeri sono parziali. Per i totali usa Scadenze e Storico con i filtri.</p></div>
   {% endif %}
-  <div class="md-kpis md-kpis--lead" data-tour-step="4" data-tour-title="Il lavoro da organizzare" data-tour-text="Manutenzioni senza ordine di lavoro, OdL aperti, rapporti mancanti: ogni numero porta alla sua lista qui sotto.">
-    <a class="md-kpi is-warn" href="#non-pianificate">
-      <span class="md-kpi-label">Non pianificate</span><span class="md-kpi-value">{{ kpi.unplanned }}</span>
-      <span class="md-kpi-sub">dovute, senza OdL</span>
-    </a>
-    <a class="md-kpi" href="#odl-attivi">
-      <span class="md-kpi-label">Interventi aperti</span><span class="md-kpi-value">{{ kpi.workorders_open }}</span>
-      <span class="md-kpi-sub">{{ kpi.workorders_running }} in corso</span>
-    </a>
-    <a class="md-kpi is-warn" href="#rapporti-mancanti">
-      <span class="md-kpi-label">Rapporti mancanti</span><span class="md-kpi-value">{{ kpi.report_missing }}</span>
-      <span class="md-kpi-sub">eseguite ma non documentate</span>
-    </a>
-    <a class="md-kpi" href="#odl-attivi" title="Vai agli interventi aperti qui sotto: quelli in attesa hanno lo stato «In attesa»">
-      <span class="md-kpi-label">In attesa</span><span class="md-kpi-value">{{ kpi.waiting }}</span>
-      <span class="md-kpi-sub">ricambi, fornitori, autorizzazioni</span>
-    </a>
-  </div>
-
   <div class="md-kpis md-kpis--sub">
-    <a class="md-kpi {% if kpi.workorders_overdue %}is-warn{% endif %}" href="#odl-anziani">
-      <span class="md-kpi-label">Aperti da oltre {{ wo_overdue_days }} giorni</span><span class="md-kpi-value">{{ kpi.workorders_overdue }}</span>
-      <span class="md-kpi-sub">anzianita', non una scadenza</span>
-    </a>
-    <a class="md-kpi" href="#follow-up">
-      <span class="md-kpi-label">Interventi di verifica aperti</span><span class="md-kpi-value">{{ kpi.follow_ups }}</span>
-      <span class="md-kpi-sub">da verificare</span>
-    </a>
     <a class="md-kpi {% if kpi.spare_below_min %}is-warn{% endif %}" href="{% url 'assets:spare_part_list' %}?sotto_scorta=1">
       <span class="md-kpi-label">Ricambi sotto scorta</span><span class="md-kpi-value">{{ kpi.spare_below_min }}</span>
       <span class="md-kpi-sub">giacenza alla scorta minima o sotto</span>
@@ -361,30 +272,10 @@ body.theme-dark .pn-item-link{color:var(--pn-text)}
         <span class="md-kpi-sub">base insufficiente: {{ sintesi.concluse_non_misurabili_12m }} delle {{ sintesi.concluse_totali_12m }} concluse vengono dalla migrazione, dove la scadenza e' dedotta dall'esecuzione</span>
       {% endif %}
     </a>
-    <a class="md-kpi {% if sintesi.scadute %}is-danger{% endif %}" href="{% url 'assets:maintenance_scadenze' %}?window=overdue">
-      <span class="md-kpi-label">Scadute adesso</span>
-      <span class="md-kpi-value">{{ sintesi.scadute }}</span>
-      <span class="md-kpi-sub">{% if sintesi.arretrato_giorni %}la piu' vecchia da {{ sintesi.arretrato_giorni }} giorni{% else %}nessun arretrato{% endif %}</span>
-    </a>
-    <a class="md-kpi {% if kpi.workorders_overdue %}is-warn{% endif %}" href="#odl-attivi" title="Vai agli interventi aperti qui sotto">
-      <span class="md-kpi-label">Interventi aperti</span>
-      <span class="md-kpi-value">{{ kpi.workorders_open }}</span>
-      <span class="md-kpi-sub">{{ kpi.workorders_overdue }} aperti da oltre {{ wo_overdue_days }} giorni</span>
-    </a>
-    <a class="md-kpi {% if sintesi.documentale_mancanti %}is-warn{% endif %}" href="#rapporti-mancanti" title="Vai ai rapporti mancanti qui sotto">
-      <span class="md-kpi-label">Copertura documentale</span>
-      <span class="md-kpi-value">{% if sintesi.documentale_pct != None %}{{ sintesi.documentale_pct }}%{% else %}&mdash;{% endif %}</span>
-      <span class="md-kpi-sub">{{ sintesi.documentale_mancanti }} rapporti mancanti su {{ sintesi.documentale_base }} (120 giorni)</span>
-    </a>
     <a class="md-kpi" href="{% url 'assets:maintenance_coverage' %}" title="Apri la copertura dei piani: quali asset in uso hanno un piano">
       <span class="md-kpi-label">Parco con un piano</span>
       <span class="md-kpi-value">{% if sintesi.asset_pct != None %}{{ sintesi.asset_pct }}%{% else %}&mdash;{% endif %}</span>
       <span class="md-kpi-sub">{{ sintesi.asset_con_piano }} asset su {{ sintesi.asset_in_uso }} in uso</span>
-    </a>
-    <a class="md-kpi {% if kpi.conflicts %}is-danger{% endif %}" href="{% url 'assets:maintenance_coverage' %}">
-      <span class="md-kpi-label">Conflitti di periodicita'</span>
-      <span class="md-kpi-value">{{ kpi.conflicts }}</span>
-      <span class="md-kpi-sub">stesso asset, due cadenze</span>
     </a>
   </div>
 
@@ -415,39 +306,6 @@ body.theme-dark .pn-item-link{color:var(--pn-text)}
       </p>
     {% endif %}
   </section>
-
-  {% comment %}
-    La sola lista operativa che serve alla direzione: cinque date, non un
-    elenco. Se non c'e' nulla in arrivo la sezione non si stampa.
-  {% endcomment %}
-  {% if sintesi.prossime_amministrative or sintesi.amministrative_scadute %}
-  <section class="ms-gaps">
-    <h2>Prossime scadenze amministrative</h2>
-    {% if sintesi.amministrative_scadute %}
-      <div class="ms-gap">
-        <strong>{{ sintesi.amministrative_scadute }}</strong>
-        <span>gia' <b>scadut{{ sintesi.amministrative_scadute|pluralize:"a,e" }}</b> &mdash; non compaiono qui sotto, che elenca cio' che deve ancora arrivare.
-        <a href="{% url 'assets:asset_administrative_deadline_list' %}?status=overdue">Vedile</a></span>
-      </div>
-    {% endif %}
-    {% if sintesi.prossime_amministrative %}
-    <div class="md-scroll">
-      <table class="md-table" data-fm-hide-search="1">
-        <thead><tr><th style="width:120px">Data</th><th>Scadenza</th><th>Asset</th></tr></thead>
-        <tbody>
-          {% for due in sintesi.prossime_amministrative %}
-            <tr>
-              <td class="md-nowrap"><span class="md-due">{{ due.due_date|date:"d/m/Y" }}</span></td>
-              <td><a href="{{ due.url }}">{{ due.title }}</a></td>
-              <td>{% firstof due.asset.asset_tag due.asset.name %}</td>
-            </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
-    {% endif %}
-  </section>
-  {% endif %}
 
   <section class="ms-gaps">
     <h2>Cosa il portale non puo' ancora misurare</h2>
@@ -490,39 +348,24 @@ body.theme-dark .pn-item-link{color:var(--pn-text)}
   </details>
 
 
-  {% comment %}
-    Una sezione vuota non deve occupare mezza schermata con una tabella che ha
-    solo l'intestazione: si comprime a una riga. Il Cruscotto serve a trovare i
-    problemi, e il vuoto e' una buona notizia da dire in fretta.
-  {% endcomment %}
   {% comment %}Ogni sezione si chiude cliccando il titolo; lo stato resta ricordato su
     questo browser. Ctrl+clic su una riga la seleziona per l'azione massiva.{% endcomment %}
-  <details class="md-section is-warn{% if not unplanned %} is-empty{% endif %}" id="non-pianificate" open data-md-collapsible>
-    <summary class="md-section-head">
-      <h2>Manutenzioni dovute ma non pianificate</h2>
-      <span class="md-badge badge-warning">{{ unplanned|length }}</span>
-      <span class="md-sub">«dovuta» e «pianificata» non sono la stessa cosa{% if can_execute and unplanned %} · Ctrl+clic per selezionare più righe{% endif %}</span>
-    </summary>
-    {% include "assets/components/_occurrence_rows.html" with rows=unplanned selectable=can_execute show_plan=1 %}
-  </details>
-
   <details class="md-section{% if not open_workorders %} is-empty{% endif %}" id="odl-attivi" open data-md-collapsible>
     <summary class="md-section-head">
-      <h2>Ordini di lavoro attivi</h2>
+      <h2>Interventi aperti</h2>
       <span class="md-badge badge-muted">{{ open_workorders|length }}</span>
-      {% if overdue_workorders %}<span class="md-badge badge-danger">di cui {{ kpi.workorders_overdue }} aperti da oltre {{ wo_overdue_days }} giorni</span>{% endif %}
       {% if planned_workorders_count %}<span class="md-sub">{{ planned_workorders_count }} da manutenzione programmata</span>{% endif %}
     </summary>
     <div class="md-scroll">
       <table class="md-table" data-fm-hide-search="1">
-        <thead><tr>{% if can_bulk_workorders %}<th style="width:34px"><input type="checkbox" data-wo-check-all aria-label="Seleziona tutti"></th>{% endif %}<th>OdL</th><th>Titolo</th><th class="md-right">Asset</th><th>Assegnato a</th><th>Stato</th><th>Aperto il</th></tr></thead>
+        <thead><tr>{% if can_bulk_workorders %}<th style="width:34px"><input type="checkbox" data-wo-check-all aria-label="Seleziona tutti"></th>{% endif %}<th>OdL</th><th>Titolo</th><th>Asset</th><th>Assegnato a</th><th>Stato</th><th>Aperto il</th></tr></thead>
         <tbody>
           {% for wo in open_workorders %}
             <tr>
               {% if can_bulk_workorders %}<td><input type="checkbox" name="workorder_ids" value="{{ wo.pk }}" form="wo-bulk-form" data-wo-check aria-label="Seleziona OdL #{{ wo.pk }}"></td>{% endif %}
               <td><a class="md-asset" href="{% url 'assets:wo_view' wo.pk %}">#{{ wo.pk }}</a></td>
               <td>{{ wo.title }}</td>
-              <td class="md-right">{{ wo.occurrence_count }}</td>
+              <td>{% firstof wo.asset.asset_tag wo.asset.name %}</td>
               <td>{% if wo.assigned_to %}{% firstof wo.assigned_to.get_full_name wo.assigned_to.username %}{% else %}<span class="md-sub">da assegnare</span>{% endif %}</td>
               <td>
                 {% if wo.is_waiting %}<span class="md-badge badge-muted">In attesa</span>
@@ -533,104 +376,6 @@ body.theme-dark .pn-item-link{color:var(--pn-text)}
             </tr>
           {% empty %}
             <tr><td colspan="{% if can_bulk_workorders %}7{% else %}6{% endif %}" class="md-empty">Nessun ordine di lavoro aperto sulle manutenzioni programmate.</td></tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
-  </details>
-
-  {% comment %}
-    Chi ha troppo lavoro, e quanto non e' di nessuno. La riga "Non assegnate" e'
-    la piu' importante della tabella: e' il lavoro che nessuno ha preso in mano,
-    e da li' si va a vedere quale.
-  {% endcomment %}
-  <details class="md-section" id="carico-manutentori" open data-md-collapsible>
-    <summary class="md-section-head">
-      <h2>Carico manutentori</h2>
-      <span class="md-sub" style="display:inline">manutenzioni aperte per persona</span>
-    </summary>
-    <table class="md-table">
-      <thead>
-        <tr>
-          <th>Tecnico</th>
-          <th class="md-num">Aperte</th>
-          <th class="md-num">Scadute</th>
-          <th class="md-num">Questa settimana</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for riga in carico %}
-          <tr>
-            <td><a class="ux-link" href="{% url 'assets:maintenance_da_fare' %}?assignee={{ riga.user_id }}">{{ riga.label }}</a></td>
-            <td class="md-num">{{ riga.aperte }}</td>
-            <td class="md-num">{% if riga.scadute %}<span class="md-badge badge-danger">{{ riga.scadute }}</span>{% else %}0{% endif %}</td>
-            <td class="md-num">{{ riga.settimana }}</td>
-          </tr>
-        {% endfor %}
-        {% if carico_non_assegnate %}
-          <tr class="md-row-unassigned">
-            <td><a class="ux-link" href="{% url 'assets:maintenance_da_fare' %}?planning=unplanned"><strong>Non assegnate</strong></a></td>
-            <td class="md-num"><strong>{{ carico_non_assegnate.aperte }}</strong></td>
-            <td class="md-num">{% if carico_non_assegnate.scadute %}<span class="md-badge badge-danger">{{ carico_non_assegnate.scadute }}</span>{% else %}0{% endif %}</td>
-            <td class="md-num">{{ carico_non_assegnate.settimana }}</td>
-          </tr>
-        {% endif %}
-        {% if not carico and not carico_non_assegnate %}
-          <tr><td colspan="4"><span class="md-sub">Nessuna manutenzione aperta.</span></td></tr>
-        {% endif %}
-      </tbody>
-    </table>
-  </details>
-
-  <details class="md-section {% if overdue_workorders %}is-urgent{% else %}is-empty{% endif %}" id="odl-anziani" open data-md-collapsible>
-    <summary class="md-section-head">
-      <h2>Aperti da oltre {{ wo_overdue_days }} giorni</h2>
-      <span class="md-badge {% if overdue_workorders %}badge-danger{% else %}badge-muted{% endif %}">{{ kpi.workorders_overdue }}</span>
-      <span class="md-sub">aperti da oltre {{ wo_overdue_days }} giorni{% if kpi.workorders_overdue > overdue_workorders|length %} · in elenco i {{ overdue_workorders|length }} più vecchi{% endif %}</span>
-    </summary>
-    <div class="md-scroll">
-      <table class="md-table" data-fm-hide-search="1">
-        <thead><tr>{% if can_bulk_workorders %}<th style="width:34px"><input type="checkbox" data-wo-check-all aria-label="Seleziona tutti"></th>{% endif %}<th>OdL</th><th>Titolo</th><th>Asset</th><th>Assegnato a</th><th class="md-right">Aperto da</th></tr></thead>
-        <tbody>
-          {% for wo in overdue_workorders %}
-            <tr>
-              {% if can_bulk_workorders %}<td><input type="checkbox" name="workorder_ids" value="{{ wo.pk }}" form="wo-bulk-form" data-wo-check aria-label="Seleziona OdL #{{ wo.pk }}"></td>{% endif %}
-              <td><a class="md-asset" href="{% url 'assets:wo_view' wo.pk %}">#{{ wo.pk }}</a></td>
-              <td>{{ wo.title|truncatechars:70 }}</td>
-              <td>{% firstof wo.asset.asset_tag wo.asset.name %}</td>
-              <td>{% if wo.assigned_to %}{% firstof wo.assigned_to.get_full_name wo.assigned_to.username %}{% else %}<span class="md-sub">da assegnare</span>{% endif %}</td>
-              <td class="md-right md-nowrap">{{ wo.days_open }} gg</td>
-            </tr>
-          {% empty %}
-            <tr><td colspan="{% if can_bulk_workorders %}6{% else %}5{% endif %}" class="md-empty">Nessun intervento aperto da oltre {{ wo_overdue_days }} giorni.</td></tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
-  </details>
-
-  <details class="md-section{% if not report_missing %} is-empty{% endif %}" id="rapporti-mancanti" open data-md-collapsible>
-    <summary class="md-section-head"><h2>Rapporti mancanti</h2><span class="md-badge badge-warning">{{ report_missing|length }}</span></summary>
-    {% include "assets/components/_occurrence_rows.html" with rows=report_missing selectable=0 show_plan=1 %}
-  </details>
-
-  <details class="md-section{% if not follow_ups %} is-empty{% endif %}" id="follow-up" open data-md-collapsible>
-    <summary class="md-section-head"><h2>Interventi di verifica aperti</h2><span class="md-badge badge-muted">{{ follow_ups|length }}</span></summary>
-    <div class="md-scroll">
-      <table class="md-table" data-fm-hide-search="1">
-        <thead><tr>{% if can_bulk_workorders %}<th style="width:34px"><input type="checkbox" data-wo-check-all aria-label="Seleziona tutti"></th>{% endif %}<th>OdL</th><th>Asset</th><th>Anomalia</th><th>Emersa durante</th><th>Aperto il</th></tr></thead>
-        <tbody>
-          {% for wo in follow_ups %}
-            <tr>
-              {% if can_bulk_workorders %}<td><input type="checkbox" name="workorder_ids" value="{{ wo.pk }}" form="wo-bulk-form" data-wo-check aria-label="Seleziona OdL #{{ wo.pk }}"></td>{% endif %}
-              <td><a class="md-asset" href="{% url 'assets:wo_view' wo.pk %}">#{{ wo.pk }}</a></td>
-              <td>{% firstof wo.asset.asset_tag wo.asset.name %}</td>
-              <td>{{ wo.follow_up_reason|default:wo.title|truncatechars:90 }}</td>
-              <td>{{ wo.follow_up_occurrence.plan.label }}</td>
-              <td class="md-nowrap">{{ wo.opened_at|date:"d/m/Y" }}</td>
-            </tr>
-          {% empty %}
-            <tr><td colspan="{% if can_bulk_workorders %}6{% else %}5{% endif %}" class="md-empty">Nessun intervento di verifica aperto.</td></tr>
           {% endfor %}
         </tbody>
       </table>
@@ -672,21 +417,50 @@ body.theme-dark .pn-item-link{color:var(--pn-text)}
   window.addEventListener("hashchange", openDettaglio);
 })();
 (function () {
-  /* Giorni della griglia: un clic apre l'elenco del giorno, un secondo clic lo chiude. */
-  var heat = document.querySelector("[data-pn-heat]");
-  if (heat) {
-    heat.addEventListener("click", function (event) {
-      var button = event.target.closest("[data-pn-day]");
-      if (!button) { return; }
-      var day = button.getAttribute("data-pn-day");
-      var wasOpen = button.getAttribute("aria-pressed") === "true";
-      heat.querySelectorAll("[data-pn-day]").forEach(function (b) { b.setAttribute("aria-pressed", "false"); });
-      heat.querySelectorAll("[data-pn-dayview]").forEach(function (v) { v.hidden = true; });
-      if (!wasOpen) {
-        button.setAttribute("aria-pressed", "true");
-        var view = heat.querySelector('[data-pn-dayview="' + day + '"]');
-        if (view) { view.hidden = false; }
+  /* Filtri preimpostati di «Prossime scadenze»: periodo e tipologia insieme. Una riga
+     nascosta perde la spunta, cosi' non si registra niente che non si vede. */
+  var elenco = document.querySelector("[data-pn-elenco]");
+  if (elenco) {
+    var scelto = { periodo: "", tipo: "" };
+    var righe = Array.prototype.slice.call(elenco.querySelectorAll("[data-pn-giorni]"));
+    var dentro = function (giorni) {
+      switch (scelto.periodo) {
+        case "scadute": return giorni < 0;
+        case "oggi": return giorni === 0;
+        case "7": return giorni >= 0 && giorni <= 7;
+        case "30": return giorni >= 0;
+        default: return true;
       }
+    };
+    var applica = function () {
+      var visibili = 0;
+      righe.forEach(function (riga) {
+        var ok = dentro(parseInt(riga.dataset.pnGiorni, 10)) && (!scelto.tipo || riga.dataset.pnKind === scelto.tipo);
+        riga.hidden = !ok;
+        if (ok) { visibili += 1; return; }
+        var casella = riga.querySelector("[data-md-check]:checked");
+        if (casella) { casella.checked = false; casella.dispatchEvent(new Event("change", { bubbles: true })); }
+      });
+      elenco.querySelector("[data-pn-visibili]").textContent = visibili;
+      elenco.querySelector("[data-pn-vuoto]").hidden = visibili > 0;
+      var tutte = elenco.querySelector("[data-md-check-all]");
+      if (tutte) { tutte.checked = false; tutte.indeterminate = false; }
+    };
+    // «Fatta oggi»: la riga registrata esce dall'elenco.
+    elenco.addEventListener("md:fatta", function (event) {
+      var riga = event.target.closest("[data-pn-giorni]");
+      if (!riga) { return; }
+      righe.splice(righe.indexOf(riga), 1);
+      riga.remove();
+      applica();
+    });
+    elenco.addEventListener("click", function (event) {
+      var chip = event.target.closest(".pn-chip");
+      if (!chip) { return; }
+      var asse = chip.hasAttribute("data-pn-periodo") ? "periodo" : "tipo";
+      scelto[asse] = chip.getAttribute("data-pn-" + asse);
+      elenco.querySelectorAll("[data-pn-" + asse + "]").forEach(function (b) { b.setAttribute("aria-pressed", String(b === chip)); });
+      applica();
     });
   }
 

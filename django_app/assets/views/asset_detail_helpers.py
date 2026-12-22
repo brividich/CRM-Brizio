@@ -48,7 +48,6 @@ from ._helpers import (  # noqa: F401
     _coalesce_str,
     _is_assets_admin,
     _ui_label,
-    _workorder_create_page_url,
 )
 from ._helpers_b import (  # noqa: F401
     _default_asset_detail_field_seed_rows,
@@ -90,9 +89,9 @@ def _contextual_maintenance_suggestions(
         if schedule_status == "overdue" and base_rule_id:
             suggestions.append(
                 {
-                    "label": "Crea intervento",
-                    "href": _workorder_create_page_url(asset_id=asset.id, rule_id=base_rule_id, source=source),
-                    "description": "La manutenzione risulta scaduta e puo essere aperta gia collegata alla regola.",
+                    "label": "Registra manutenzione",
+                    "href": f"{reverse('assets:maintenance_scadenze')}?window=&asset={asset.id}",
+                    "description": "La manutenzione risulta scaduta: registrala dallo Scadenzario.",
                     "style": "primary",
                 }
             )
@@ -585,10 +584,6 @@ def _default_action_buttons(asset: Asset, *, create_workorder_url: str = "") -> 
     except NoReverseMatch:
         assign_url = ""
     try:
-        wo_url = create_workorder_url or reverse("assets:wo_create", kwargs={"id": asset.id})
-    except NoReverseMatch:
-        wo_url = create_workorder_url
-    try:
         refresh_url = reverse("assets:asset_view", kwargs={"id": asset.id})
     except NoReverseMatch:
         refresh_url = ""
@@ -610,7 +605,8 @@ def _default_action_buttons(asset: Asset, *, create_workorder_url: str = "") -> 
         ],
         AssetActionButton.ZONE_QUICK: [
             {"label": "Riassegna", "style": AssetActionButton.STYLE_DEFAULT, "href": assign_url, "data_action": "", "new_tab": False},
-            {"label": "Crea intervento", "style": AssetActionButton.STYLE_DEFAULT, "href": wo_url, "data_action": "", "new_tab": False},
+            *([{"label": "Apri ticket manutenzione", "style": AssetActionButton.STYLE_DEFAULT, "href": create_workorder_url,
+                "data_action": "", "new_tab": False}] if create_workorder_url else []),
             {"label": "Vista QR mobile", "style": AssetActionButton.STYLE_SECONDARY, "href": qr_landing_url, "data_action": "", "new_tab": False},
             {"label": "Aggiorna dati", "style": AssetActionButton.STYLE_SECONDARY, "href": refresh_url, "data_action": "", "new_tab": False},
             {"label": "Dismetti bene", "style": AssetActionButton.STYLE_DANGER, "href": edit_url, "data_action": "", "new_tab": False},
@@ -1011,11 +1007,11 @@ def _asset_deadlines_context(request: HttpRequest, asset) -> dict[str, object]:
         "asset_deadline_overdue": sum(1 for row in rows if row.state == feed.STATE_OVERDUE),
         "asset_deadline_list_url": f"{reverse('assets:maintenance_scadenze')}?window=&asset={asset.id}",
         "asset_can_register": can_register,
-        "asset_register_menu": _asset_register_menu(asset, rows) if can_register else [],
+        "asset_register_menu": _asset_register_menu(request, asset, rows) if can_register else [],
     }
 
 
-def _asset_register_menu(asset, rows) -> list[dict[str, str]]:
+def _asset_register_menu(request, asset, rows) -> list[dict[str, str]]:
     """Voci del pulsante «Registra» della scheda asset: cio' che si puo' registrare su questa macchina.
 
     Prima le scadenze aperte (ordinarie, amministrative, verifiche impianti) in ordine di data,
@@ -1044,10 +1040,13 @@ def _asset_register_menu(asset, rows) -> list[dict[str, str]]:
         if url not in seen:
             seen.add(url)
             menu.append({"kind": "check", "kind_label": "Verifica impianto", "label": check_type.name, "when": "", "url": url})
-    menu.append({
-        "kind": "corrective", "kind_label": "Straordinaria", "label": "Nuovo intervento straordinario", "when": "",
-        "url": f"{reverse('assets:wo_create', args=[asset.id])}?kind=CORRECTIVE&source=asset_detail",
-    })
+    from ..services.lavori_ticket import url_nuova_straordinaria
+
+    url = url_nuova_straordinaria(request, asset)
+    if url:
+        menu.append({
+            "kind": "corrective", "kind_label": "Straordinaria", "label": "Apri un ticket", "when": "", "url": url,
+        })
     return menu
 
 

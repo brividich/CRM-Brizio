@@ -1698,6 +1698,7 @@ def maintenance_supplier_detail(request: HttpRequest, fornitore_id: int) -> Http
             "closed_recent": closed_wos[:10],
             "closed_total": chiusi,
             "closed_12m": len(closed_12m),
+            "ticket_12m": sum(1 for x in closed_12m if getattr(x, "is_ticket", False)),
             "covered_assets": covered_assets[:50],
             "covered_total": len(covered_assets),
             "coperture": coperture,

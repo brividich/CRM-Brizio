@@ -103,6 +103,22 @@ class CollegaChiusiTests(Base):
         self.assertEqual(ing.intervento(ing.TIPO_ODL, w.pk).tipo_label, "Straordinaria")
 
 
+class ScadenzaAmministrativaTests(Base):
+    def test_finestra_registra_ha_gli_ingressi_e_solo_i_recenti(self):
+        voce = AssetAdministrativeDeadline.objects.create(asset=self.asset, title="Certificato CE", due_date=self.oggi)
+        iv = ing.intervento(ing.TIPO_AMMINISTRATIVA, voce.pk)
+        link = self._collega(iv)
+        dati = ing.dati_rapportino(iv, list(iv.collegamenti()))
+        self.assertEqual(dati["minuti"], 240)
+        # La voce si rinnova ogni anno: l'ingresso dell'anno prima non conta.
+        IngressoIntervento.objects.filter(pk=link.pk).update(
+            ingresso=link.ingresso - timedelta(days=365), uscita=link.uscita - timedelta(days=365))
+        self.assertIsNone(ing.dati_rapportino(iv, list(iv.collegamenti())))
+        pagina = self.client.get(reverse("assets:asset_administrative_deadline_list"))
+        self.assertContains(pagina, "data-ad-presenze")
+        self.assertContains(pagina, reverse("fornitori:presenze_intervento", args=["amministrativa", 0]))
+
+
 class CollegaPiuVociTests(Base):
     def _scadenza(self, titolo):
         return AssetAdministrativeDeadline.objects.create(asset=self.asset, title=titolo, due_date=self.oggi)

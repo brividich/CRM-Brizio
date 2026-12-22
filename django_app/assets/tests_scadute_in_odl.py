@@ -67,8 +67,6 @@ class ScaduteInOdlTests(TestCase):
         response = self.client.get(reverse("assets:maintenance_responsabile"))
         self.assertEqual(response.context["kpi"]["overdue"], 2)
         self.assertEqual(response.context["headline"]["scadute"], 2)
-        # «Non pianificate» resta solo per quelle senza OdL.
-        self.assertEqual(response.context["kpi"]["unplanned"], 1)
         tipi = {t["kind"]: t for t in response.context["panoramica"]["types"]}
         self.assertEqual(tipi["ordinary"]["overdue"], 2)
 

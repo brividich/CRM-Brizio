@@ -25,6 +25,7 @@ Analisi di fattibilità. Nessun file del portale è stato modificato. Aggiornato
 | `05_approfondimenti.md` | Firma e timbri, non operativi, clienti, turni, bozza della Qualità |
 | `06_menu_anagrafica.md` | Navigazione di Anagrafica: analisi e proposta |
 | `07_specifica_v1_confronto.md` | La specifica v1.0 della Qualità (23/11/2026) a confronto con la proposta: conferme, dodici cambi, punti da chiarire |
+| `08_modifiche_MT_CN_06.md` | Che cosa cambiare nella MT CN 06 e nei moduli collegati dopo il briefing |
 | `Domande_per_la_Qualita.md` | Il questionario del 21/11, in gran parte superato dalla specifica v1.0 |
 | `input/` | I documenti ricevuti dalla Qualità: specifica v1.0, specifica v2, bozza del MOD.053 |
 | `archivio/` | I PDF lunghi (tecnico, sintesi estesa, approfondimenti, studio del menu) e il catalogo pilota superato |

@@ -98,10 +98,14 @@ def costruisci(*, reparto: str = "", solo: str = "", solo_macchine: bool = False
         if comp is not None:
             celle[(ab.legacy_anagrafica_id, comp.pk)] = ab
 
-    # Processi senza nessuno in lista: fuori (rumore). Le macchine restano sempre (scoperte).
+    # Tutte le mansioni del reparto scelto; su tutta l'azienda quelle senza nessuno restano fuori,
+    # tranne le macchine (scoperte), e la pagina dice quante sono (``n_senza_persone``).
     usate = {cid for (_, cid) in celle}
-    competenze = [c for c in competenze
-                  if c.tipo == CompetenzaSkm.TIPO_MACCHINA or c.pk in usate or c.pk in scelte]
+    n_prima = len(competenze)
+    if not reparto:
+        competenze = [c for c in competenze
+                      if c.tipo == CompetenzaSkm.TIPO_MACCHINA or c.pk in usate or c.pk in scelte]
+    n_senza_persone = n_prima - len(competenze)
     for c in competenze:
         c.rep = c.reparto_effettivo or SENZA_REPARTO
     if reparto:
@@ -192,6 +196,7 @@ def costruisci(*, reparto: str = "", solo: str = "", solo_macchine: bool = False
         "n_rivalutare": sum(1 for r in righe for x in r["celle"] if x and x["arretrata"]),
         "n_sospese": sum(1 for r in righe for x in r["celle"] if x and x["sospesa"]),
         "n_sospendere": sum(1 for r in righe for x in r["celle"] if x and x["da_sospendere"]),
+        "n_senza_persone": n_senza_persone,
         "oggi": oggi, "config": config,
     }
 

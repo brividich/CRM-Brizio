@@ -323,11 +323,13 @@ const _reparti   = {{ chart_reparti|js_json }};
 
 Chart.defaults.font.family = "-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
 Chart.defaults.font.size = 12;
-Chart.defaults.color = '#64748b';
+const _scuro = document.body.classList.contains('theme-dark');
+Chart.defaults.color = _scuro ? '#bcc8d8' : '#64748b';
+if (_scuro) Chart.defaults.borderColor = 'rgba(150,165,186,.22)';
 
 const _doughnutOpts = (labels, data, colors) => ({
   type: 'doughnut',
-  data: { labels, datasets:[{ data, backgroundColor:colors, borderWidth:2, borderColor:'#fff', hoverOffset:5 }] },
+  data: { labels, datasets:[{ data, backgroundColor:colors, borderWidth:2, borderColor:_scuro ? '#151f2e' : '#fff', hoverOffset:5 }] },
   options: {
     responsive:true, maintainAspectRatio:true, cutout:'62%',
     plugins: {
@@ -356,7 +358,7 @@ if (document.getElementById('chartTrend') && _trend.labels.length)
       responsive:true, maintainAspectRatio:true,
       plugins:{ legend:{ display:false } },
       scales:{
-        y:{ beginAtZero:true, ticks:{ stepSize:1, precision:0 }, grid:{ color:'#f1f5f9' } },
+        y:{ beginAtZero:true, ticks:{ stepSize:1, precision:0 }, grid:{ color:_scuro ? 'rgba(150,165,186,.18)' : '#f1f5f9' } },
         x:{ grid:{ display:false } }
       }
     }
@@ -374,7 +376,7 @@ if (document.getElementById('chartReparti') && _reparti.labels.length)
       indexAxis:'y', responsive:true, maintainAspectRatio:true,
       plugins:{ legend:{ display:false } },
       scales:{
-        x:{ beginAtZero:true, ticks:{ stepSize:1, precision:0 }, grid:{ color:'#f1f5f9' } },
+        x:{ beginAtZero:true, ticks:{ stepSize:1, precision:0 }, grid:{ color:_scuro ? 'rgba(150,165,186,.18)' : '#f1f5f9' } },
         y:{ grid:{ display:false } }
       }
     }

@@ -94,6 +94,8 @@ class Intervento:
         if self.tipo == TIPO_VERIFICA:
             return self.oggetto.supplier or self.oggetto.check_type.supplier
         if self.tipo == TIPO_AMMINISTRATIVA:
+            if self.oggetto.fornitore_id:
+                return self.oggetto.fornitore
             # L'ente è un testo: vale la stessa ragione sociale, se è di un solo fornitore.
             if self.ditta_letta is _NON_LETTA:
                 self.ditta_letta = _fornitore_con_nome(self.oggetto.issuer)
@@ -302,7 +304,7 @@ def intervento(tipo: str, pk: int) -> Intervento | None:
     elif tipo == TIPO_AMMINISTRATIVA:
         from assets.models import AssetAdministrativeDeadline
 
-        oggetto = AssetAdministrativeDeadline.objects.select_related("asset").filter(pk=pk).first()
+        oggetto = AssetAdministrativeDeadline.objects.select_related("asset", "fornitore").filter(pk=pk).first()
     elif tipo == TIPO_SCADENZA:
         from scadenzario.models import ScadenzaGenerica
 
@@ -508,7 +510,8 @@ def _imposta_ditta(iv: Intervento, fornitore, *, utente, autore: tuple[str, str]
         return f"La manutenzione ora è affidata a «{fornitore.ragione_sociale}»."
     if iv.tipo == TIPO_AMMINISTRATIVA:
         o.issuer = fornitore.ragione_sociale[:200]
-        o.save(update_fields=["issuer", "updated_at"])
+        o.fornitore = fornitore
+        o.save(update_fields=["issuer", "fornitore", "updated_at"])
         iv.ditta_letta = fornitore
         return f"La scadenza ora riporta come ente «{fornitore.ragione_sociale}»."
     if iv.tipo == TIPO_SCADENZA:
@@ -798,13 +801,14 @@ def scadenze_da_collegare(request, *, testo: str = "", fornitore=None, accesso: 
         aggiungi(TIPO_ORDINARIA, qs.order_by("due_date", "pk"))
 
     if puo_collegare_scadenza_asset(request):
-        qs = filtra_per_asset(request, AssetAdministrativeDeadline.objects.filter(is_active=True), MODULO_VERIFICHE).select_related("asset")
+        qs = filtra_per_asset(request, AssetAdministrativeDeadline.objects.filter(is_active=True), MODULO_VERIFICHE).select_related("asset", "fornitore")
         if testo:
             qs = qs.filter(Q(title__icontains=testo) | Q(issuer__icontains=testo) | Q(asset__name__icontains=testo)
                            | Q(asset__asset_tag__icontains=testo))
         else:
             filtro = Q(due_date__range=vicino)
             if fornitore is not None:
+                filtro |= Q(fornitore=fornitore)
                 # Solo per restringere la lettura: il confronto vero è sulla chiave del nome.
                 chiavi = chiave_ditta(fornitore.ragione_sociale).split()
                 if chiavi:
@@ -972,9 +976,13 @@ def dati_rapportino(iv: Intervento, collegamenti: list[IngressoIntervento]) -> d
 
     Il riquadro li mette nel form della pagina che lo ospita; a salvare resta la persona.
     ``None`` se l'intervento non ha un rapportino da compilare o nessuno è ancora uscito."""
-    if iv.tipo not in (TIPO_TICKET, TIPO_ODL, TIPO_ORDINARIA) or iv.concluso:
+    if iv.tipo not in (TIPO_TICKET, TIPO_ODL, TIPO_ORDINARIA, TIPO_AMMINISTRATIVA) or iv.concluso:
         return None
     usciti = [c for c in collegamenti if c.ingresso and c.uscita]
+    if iv.tipo == TIPO_AMMINISTRATIVA:
+        # La voce che si rinnova tiene anche gli ingressi degli anni prima: contano solo i recenti.
+        dal_utile, _al = iv.finestra()
+        usciti = [c for c in usciti if timezone.localtime(c.ingresso).date() >= dal_utile]
     if not usciti:
         return None
     minuti = sum(c.durata_minuti or 0 for c in usciti)

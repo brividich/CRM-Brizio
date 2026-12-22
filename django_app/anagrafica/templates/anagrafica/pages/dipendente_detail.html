@@ -15,7 +15,7 @@
 
 {% block subnav %}{% include "anagrafica/components/subnav.html" %}{% endblock %}
 
-{% block content %}
+{% block content %}{% reparto_unico_attivo as reparto_unico %}
 <div class="dp-page">
 
   {% include "dpi/components/_dpi_icons.html" %}
@@ -271,7 +271,7 @@
         <div class="dp-info-item"><div class="dp-info-label">Reparto</div><div class="dp-info-value">{% if dip.reparto %}{{ dip.reparto }}{% elif aziendale.area %}{{ aziendale.area }}{% else %}—{% endif %}</div></div>
         <div class="dp-info-item"><div class="dp-info-label">Mansione di rischio</div><div class="dp-info-value">{{ dip.mansione|default:"—" }}</div></div>
         <div class="dp-info-item"><div class="dp-info-label">Caporeparto</div><div class="dp-info-value">{% if caporeparto_label %}{{ caporeparto_label }}{% else %}<span style="color:#94a3b8;">—</span>{% endif %}</div></div>
-        <div class="dp-info-item"><div class="dp-info-label">Area aziendale</div><div class="dp-info-value">{{ aziendale.area_aziendale.nome|default:"—" }}</div></div>
+        {% if not reparto_unico %}<div class="dp-info-item"><div class="dp-info-label">Area aziendale</div><div class="dp-info-value">{{ aziendale.area_aziendale.nome|default:"—" }}</div></div>{% endif %}
         <div class="dp-info-item"><div class="dp-info-label">Centro di costo</div><div class="dp-info-value">{% if aziendale.area_aziendale.centro_di_costo_id %}{% if puo_esplorare %}<a href="{% url 'anagrafica:esplora_struttura' %}?area={{ aziendale.area_aziendale_id }}" style="color:#1f87cd;">{{ aziendale.area_aziendale.centro_di_costo.nome }}</a>{% else %}{{ aziendale.area_aziendale.centro_di_costo.nome }}{% endif %}{% else %}—{% endif %}</div></div>
         {% if is_admin or can_hr %}<div class="dp-info-item"><div class="dp-info-label">Titolo di studio</div><div class="dp-info-value">{% if civile.titolo_studio_completo %}{{ civile.titolo_studio_completo }}{% else %}<span style="color:#94a3b8;">—</span>{% endif %}</div></div>{% endif %}
         <div class="dp-info-item"><div class="dp-info-label">Assunto il</div><div class="dp-info-value">{{ aziendale.data_prima_assunzione|date:"d-m-Y"|default:"—" }}</div></div>
@@ -383,7 +383,7 @@
           <div class="dp-info-label">Mansione di rischio</div>
           <div class="dp-info-value">{{ dip.mansione|default:"—" }}</div>
         </div>
-        <div class="dp-info-item">
+        {% if not reparto_unico %}<div class="dp-info-item">
           <div class="dp-info-label">Area aziendale</div>
           <div class="dp-info-value">
             {% if aziendale.area_aziendale %}
@@ -392,7 +392,7 @@
               <span style="color:#94a3b8;font-size:12px;">Non assegnata</span>
             {% endif %}
           </div>
-        </div>
+        </div>{% endif %}
         <div class="dp-info-item">
           <div class="dp-info-label">Centro di costo</div>
           <div class="dp-info-value">{% if aziendale.area_aziendale.centro_di_costo_id %}{% if puo_esplorare %}<a href="{% url 'anagrafica:esplora_struttura' %}?area={{ aziendale.area_aziendale_id }}" style="color:#1f87cd;">{{ aziendale.area_aziendale.centro_di_costo.nome }}</a>{% else %}{{ aziendale.area_aziendale.centro_di_costo.nome }}{% endif %}{% else %}—{% endif %}</div>
@@ -1244,7 +1244,7 @@ body.theme-dark .aa-pericolo-t{color:#fca5a5}
                 Non trovi il reparto? <a href="{% url 'anagrafica:aree_list' %}" style="color:#1f87cd;">Gestisci il catalogo</a>.
               </span>
             </div>
-            <div class="dp-form-field">
+            <div class="dp-form-field"{% if reparto_unico %} hidden style="display:none"{% endif %}>
               <label class="dp-form-label" for="sp-area">Area aziendale</label>
               <select name="area_aziendale" id="sp-area" class="dp-input" data-current="{{ aziendale.area_aziendale_id|default:'' }}">
                 <option value="">— Nessuna area —</option>
@@ -1458,7 +1458,7 @@ body.theme-dark .aa-pericolo-t{color:#fca5a5}
                     {% endif %}
                   </select>
                 </div>
-                <div class="dp-form-field">
+                <div class="dp-form-field"{% if reparto_unico %} hidden style="display:none"{% endif %}>
                   <label class="dp-form-label" for="sp-edit-area-{{ a.pk }}">Area aziendale</label>
                   <select name="area_aziendale" id="sp-edit-area-{{ a.pk }}" class="dp-input sp-edit-area" data-pk="{{ a.pk }}" data-current="{{ a.area_aziendale_id|default:'' }}">
                     <option value="">— Nessuna area —</option>

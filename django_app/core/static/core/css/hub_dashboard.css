@@ -757,17 +757,17 @@
 }
 
 /* Dark mode overrides for admin toolbar */
-body.theme-dark .hub-page .hd-admin-toolbar {
+body.theme-dark.hub-page .hd-admin-toolbar {
   background: rgba(96, 165, 250, .08);
   border-color: rgba(96, 165, 250, .25);
 }
-body.theme-dark .hub-page .hd-admin-toolbar-label { color: #93c5fd; }
-body.theme-dark .hub-page .hd-admin-btn {
+body.theme-dark.hub-page .hd-admin-toolbar-label { color: #93c5fd; }
+body.theme-dark.hub-page .hd-admin-btn {
   background: rgba(30, 41, 59, .7);
   color: #93c5fd;
   border-color: rgba(96, 165, 250, .4);
 }
-body.theme-dark .hub-page .hd-admin-btn:hover {
+body.theme-dark.hub-page .hd-admin-btn:hover {
   background: #1d4ed8;
   color: #fff;
 }

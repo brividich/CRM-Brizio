@@ -234,7 +234,8 @@ body.theme-dark .dc-step.is-current span{background:#1f87cd;color:#fff}
               <span style="font-size:11px;color:#94a3b8;">Il caporeparto viene assegnato automaticamente dal catalogo reparti.</span>
               {% if legacy_form.reparto.errors %}<div class="dc-error">{{ legacy_form.reparto.errors|join:", " }}</div>{% endif %}
             </div>
-            <div class="dc-field">
+            {% load anagrafica_extras %}{% reparto_unico_attivo as reparto_unico %}
+            <div class="dc-field"{% if reparto_unico %} hidden style="display:none"{% endif %}>
               <label class="dc-label" for="id_area_aziendale">Area aziendale</label>
               <select id="id_area_aziendale" name="area_aziendale" class="dc-input">
                 <option value="">— Nessuna —</option>

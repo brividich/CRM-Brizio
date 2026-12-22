@@ -5,7 +5,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 from typing import Any
 
-from django.db.models import Avg, Count, Q, Sum
+from django.db.models import Count, Q, Sum
 from django.utils import timezone
 
 from . import deadline_feed as feed
@@ -502,6 +502,17 @@ def get_maintenance_performance_kpis(today: date | None = None, lookback_days: i
     # Con ``request`` gli OdL seguono l'ambito del ruolo, come l'elenco OdL a cui portano.
     wo_base = _scope_workorders(WorkOrder.objects.all(), request)
 
+    from .lavori_ticket import costo_totale, lavori_da_ticket
+
+    # Straordinarie concluse nei ticket: valgono come gli OdL correttivi.
+    try:
+        da_ticket = lavori_da_ticket(dal=min(lookback_from, first_day), request=request)
+        errore_ticket = False
+    except Exception:
+        _kpi_error("straordinarie da ticket")
+        da_ticket, errore_ticket = [], True
+    da_ticket_mese = [x for x in da_ticket if first_day <= timezone.localtime(x.closed_at).date() < next_month]
+
     # --- mttr_hours: media minuti/60 degli OdL correttivi chiusi nella finestra --------
     mttr_hours: Decimal = Decimal("0")
     try:
@@ -514,11 +525,13 @@ def get_maintenance_performance_kpis(today: date | None = None, lookback_days: i
                 closed_at__date__lte=today,
                 intervention_duration_minutes__gt=0,
             )
-            .aggregate(avg_min=Avg("intervention_duration_minutes"))
+            .aggregate(tot_min=Sum("intervention_duration_minutes"), n=Count("id"))
         )
-        avg_min = result.get("avg_min")
-        if avg_min is not None:
-            mttr_hours = Decimal(str(avg_min)) / Decimal("60")
+        durate = [x.intervention_duration_minutes for x in da_ticket if x.intervention_duration_minutes > 0
+                  and lookback_from <= timezone.localtime(x.closed_at).date() <= today]
+        quanti = (result["n"] or 0) + len(durate)
+        if quanti:
+            mttr_hours = Decimal((result["tot_min"] or 0) + sum(durate)) / quanti / Decimal("60")
     except Exception:
         # Audit S10 + PROMPT 06: nel log e in pagina «dato non disponibile», mai uno 0 muto.
         _kpi_error("mttr_hours")
@@ -533,8 +546,7 @@ def get_maintenance_performance_kpis(today: date | None = None, lookback_days: i
             closed_at__date__lt=next_month,
         )
         raw = wo_closed_month_qs.aggregate(total_min=Sum("downtime_minutes")).get("total_min")
-        if raw is not None:
-            downtime_hours_month = Decimal(str(raw)) / Decimal("60")
+        downtime_hours_month = Decimal((raw or 0) + sum(x.downtime_minutes for x in da_ticket_mese)) / Decimal("60")
     except Exception:
         # Audit S10 + PROMPT 06: nel log e in pagina «dato non disponibile», mai uno 0 muto.
         _kpi_error("downtime_hours_month")
@@ -552,6 +564,7 @@ def get_maintenance_performance_kpis(today: date | None = None, lookback_days: i
         raw_cost = wo_cost_qs.aggregate(total=Sum("cost_eur")).get("total")
         if raw_cost is not None:
             maintenance_cost_month = Decimal(str(raw_cost))
+        maintenance_cost_month += costo_totale(da_ticket_mese)
     except Exception:
         # Audit S10 + PROMPT 06: nel log e in pagina «dato non disponibile», mai uno 0 muto.
         _kpi_error("maintenance_cost_month")
@@ -566,7 +579,7 @@ def get_maintenance_performance_kpis(today: date | None = None, lookback_days: i
                 closed_at__date__gte=first_day,
                 closed_at__date__lt=next_month,
             ).count()
-        )
+        ) + len(da_ticket_mese)
     except Exception:
         # Audit S10 + PROMPT 06: nel log e in pagina «dato non disponibile», mai uno 0 muto.
         _kpi_error("wo_closed_month")
@@ -609,6 +622,11 @@ def get_maintenance_performance_kpis(today: date | None = None, lookback_days: i
         # Audit S10 + PROMPT 06: nel log e in pagina «dato non disponibile», mai uno 0 muto.
         _kpi_error("ticket_man_open")
         ticket_man_open = KpiNonDisponibile()
+
+    if errore_ticket:
+        # Meglio «non disponibile» di un numero a cui mancano le straordinarie.
+        mttr_hours = downtime_hours_month = maintenance_cost_month = DecimalNonDisponibile()
+        wo_closed_month = KpiNonDisponibile()
 
     has_data: bool = (
         wo_open_total > 0
@@ -664,6 +682,21 @@ def get_asset_maintenance_costs(asset_id: int, today: date | None = None) -> dic
 
     ZERO = Decimal("0")
 
+    from .lavori_ticket import costo_totale, lavori_da_ticket
+
+    # Straordinarie concluse nei ticket: stesso peso degli OdL correttivi, in ogni periodo.
+    try:
+        da_ticket = lavori_da_ticket(asset_id=asset_id)
+        errore_ticket = False
+    except Exception:
+        _kpi_error("straordinarie da ticket (asset)")
+        da_ticket, errore_ticket = [], True
+
+    def _ticket_nel(start: date, end: date) -> list:
+        if errore_ticket:
+            raise RuntimeError("straordinarie da ticket non disponibili")
+        return [x for x in da_ticket if start <= timezone.localtime(x.closed_at).date() < end]
+
     def _wo_cost(start: date, end: date, kind: str | None = None) -> Decimal:
         try:
             qs = WorkOrder.objects.filter(
@@ -676,7 +709,10 @@ def get_asset_maintenance_costs(asset_id: int, today: date | None = None) -> dic
             if kind:
                 qs = qs.filter(kind=kind)
             val = qs.aggregate(total=Sum("cost_eur")).get("total")
-            return Decimal(str(val)) if val is not None else ZERO
+            totale = Decimal(str(val)) if val is not None else ZERO
+            if kind in (None, WorkOrder.KIND_CORRECTIVE):
+                totale += costo_totale(_ticket_nel(start, end))
+            return totale
         except Exception:
             _kpi_error("costo OdL asset")
             return DecimalNonDisponibile()
@@ -688,7 +724,7 @@ def get_asset_maintenance_costs(asset_id: int, today: date | None = None) -> dic
                 status=WorkOrder.STATUS_DONE,
                 closed_at__date__gte=start,
                 closed_at__date__lt=end,
-            ).count())
+            ).count()) + len(_ticket_nel(start, end))
         except Exception:
             _kpi_error("conteggio OdL asset")
             return KpiNonDisponibile()
@@ -726,7 +762,9 @@ def get_asset_maintenance_costs(asset_id: int, today: date | None = None) -> dic
             .aggregate(total=Sum("cost_eur"))
             .get("total")
         )
-        tco_workorders = Decimal(str(val)) if val is not None else ZERO
+        tco_workorders = (Decimal(str(val)) if val is not None else ZERO) + costo_totale(da_ticket)
+        if errore_ticket:
+            tco_workorders = DecimalNonDisponibile()
     except Exception:
         _kpi_error("tco_workorders")
         tco_workorders = DecimalNonDisponibile()
@@ -764,6 +802,16 @@ def get_asset_maintenance_costs(asset_id: int, today: date | None = None) -> dic
             .annotate(total=Sum("cost_eur"), count=Count("id"))
             .order_by("-total")
         )
+        rows = list(rows)
+        straordinarie = _ticket_nel(year_start, year_end)
+        if straordinarie:
+            riga = next((r for r in rows if r["kind"] == WorkOrder.KIND_CORRECTIVE), None)
+            if riga is None:
+                riga = {"kind": WorkOrder.KIND_CORRECTIVE, "total": None, "count": 0}
+                rows.append(riga)
+            riga["total"] = (riga["total"] or ZERO) + costo_totale(straordinarie)
+            riga["count"] += len(straordinarie)
+            rows.sort(key=lambda r: -(r["total"] or ZERO))
         total_year_for_pct = cost_year or ZERO
         for row in rows:
             val = Decimal(str(row["total"])) if row["total"] is not None else ZERO

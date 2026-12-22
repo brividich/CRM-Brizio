@@ -3,7 +3,8 @@
 Somma solo importi gia' scritti altrove, senza stime:
 
 - rinnovi delle licenze software assegnate all'asset (``SoftwareLicenseRenewal.cost_eur``);
-- interventi chiusi (``WorkOrder``: costo totale, oppure manodopera + materiali);
+- interventi chiusi (``WorkOrder``: costo totale, oppure manodopera + materiali) e straordinarie
+  concluse nei ticket di manutenzione;
 - adempimenti amministrativi completati (``AssetAdministrativeDeadlineCompletion.cost_eur``).
 
 Il canone dei contratti di assistenza attivi si mostra a parte: non ha un periodo
@@ -42,6 +43,12 @@ def costi_asset(asset, oggi=None) -> dict:
         costo = wo.resolved_total_cost_eur
         if costo is not None:
             interventi += costo
+            n_interventi += 1
+    from .lavori_ticket import lavori_da_ticket
+
+    for lavoro in lavori_da_ticket(dal=dal, asset=asset):
+        if lavoro.resolved_total_cost_eur is not None:
+            interventi += lavoro.resolved_total_cost_eur
             n_interventi += 1
 
     completamenti = AssetAdministrativeDeadlineCompletion.objects.filter(

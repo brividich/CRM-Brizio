@@ -1,7 +1,7 @@
 {% extends "core/base.html" %}
 {% load static %}
 
-{% block title %}Reparti, aree e capi | Anagrafica{% endblock %}
+{% block title %}Reparti e capi | Anagrafica{% endblock %}
 
 {% block extra_head %}
 {% include "anagrafica/components/_hr_restyle.html" %}
@@ -79,15 +79,16 @@ body.theme-dark .rp-fr{color:#93c5fd}
     <div class="rc-actions">
       {% include "anagrafica/partials/_guida_persone_link.html" with ancora="coerenza-capi" %}
       <span class="rc-label">Reparti</span>{% include "anagrafica/partials/_export_buttons.html" with export_key="reparti" %}
-      <span class="rc-label">Aree</span>{% include "anagrafica/partials/_export_buttons.html" with export_key="aree" %}
-      {% if is_admin %}<button type="button" class="rc-btn rc-btn-ghost" data-rp-apri="nuova-area-modal">+ Nuova area</button>
+      {% if not reparto_unico %}<span class="rc-label">Aree</span>{% include "anagrafica/partials/_export_buttons.html" with export_key="aree" %}{% endif %}
+      {% if is_admin %}<a class="rc-btn rc-btn-ghost" href="{% url 'anagrafica:catalogo_struttura' %}">Carica il catalogo</a>
+      {% if not reparto_unico %}<button type="button" class="rc-btn rc-btn-ghost" data-rp-apri="nuova-area-modal">+ Nuova area</button>{% endif %}
       <button type="button" class="rc-btn rc-btn-primary" data-rp-apri="nuovo-rep-modal">+ Nuovo reparto</button>{% endif %}
     </div>
   </div>
 
   {% url 'anagrafica:aree_list' as u_aree %}
   <div class="rp-filtri">
-    <input type="search" data-ap-cerca placeholder="Cerca un reparto, un'area o una persona…" aria-label="Cerca un reparto, un'area o una persona" autocomplete="off">
+    <input type="search" data-ap-cerca placeholder="Cerca un reparto o una persona…" aria-label="Cerca un reparto o una persona" autocomplete="off">
     <a class="rp-chip{% if not filtro %} is-scelto{% endif %}" href="{{ u_aree }}"{% if not filtro %} aria-current="true"{% endif %}>Tutti · {{ n_tutti }}</a>
     <a class="rp-chip{% if filtro == 'attivi' %} is-scelto{% endif %}" href="{{ u_aree }}?filtro=attivi#schede" title="Reparti attivi">Attivi · {{ kpi.reparti }}</a>
     <a class="rp-chip{% if filtro == 'con_capo' %} is-scelto{% endif %}" href="{{ u_aree }}?filtro=con_capo#schede" title="Reparti attivi con qualcuno sulla «Responsabilità del reparto»">Con il capo · {{ kpi.con_capo }}</a>
@@ -151,7 +152,7 @@ body.theme-dark .rp-fr{color:#93c5fd}
           <button type="button" class="rc-btn rc-btn-ghost rc-btn-sm"
                   data-edit-rep-id="{{ r.pk }}" data-edit-rep-nome="{{ r.nome }}" data-edit-rep-desc="{{ r.descrizione }}"
                   data-edit-rep-colore="{{ r.colore }}" data-edit-rep-ruolo="{{ r.ruolo_responsabile_id|default_if_none:'' }}"
-                  data-edit-rep-active="{{ r.is_active|yesno:'1,0' }}">Modifica</button>
+                  data-edit-rep-centro="{{ s.riga.centro_id|default_if_none:'' }}" data-edit-rep-active="{{ r.is_active|yesno:'1,0' }}">Modifica</button>
           <form method="post" action="{% url 'anagrafica:area_delete' r.pk %}" data-hub-confirm="Eliminare il reparto «{{ r.nome }}»?">
             {% csrf_token %}<button type="submit" class="rc-btn rc-btn-danger rc-btn-sm">Elimina</button>
           </form>
@@ -194,7 +195,7 @@ body.theme-dark .rp-fr{color:#93c5fd}
           {% if s.senza_capo %}<div class="rc-avviso">{{ s.senza_capo }} person{{ s.senza_capo|pluralize:"a,e" }} senza capo <a class="fmd-act" href="{% url 'anagrafica:coerenza_capi' %}?filtro=senza" title="Vedi chi è senza capo e risolvi">Risolvi</a></div>{% endif %}
         </div>
         {% endif %}
-        {% if s.aree %}
+        {% if reparto_unico %}{% elif s.aree %}
         <table class="rc-aree" data-fm-table-skip="1">
           <thead><tr><th>Area</th><th class="rc-n">Persone</th><th>Responsabile</th>{% if is_admin %}<th></th>{% endif %}</tr></thead>
           <tbody>
@@ -297,6 +298,7 @@ body.theme-dark .rp-fr{color:#93c5fd}
             <select name="ruolo_responsabile"><option value="">— Nessuno —</option>{% for ro in ruoli_opts %}<option value="{{ ro.pk }}">{{ ro.nome }}</option>{% endfor %}</select>
             <p class="hub-help">Genera la «Responsabilità del reparto»: chi la ha nel Mansionario è il capo.</p>
           </div>
+          {% if reparto_unico %}<div class="hub-field"><label>Centro di costo</label><select name="centro_di_costo"><option value="">— Nessuno —</option>{% for cc in centri_opts %}<option value="{{ cc.pk }}">{{ cc.nome }}</option>{% endfor %}</select></div>{% endif %}
           <div style="display:flex;gap:8px;"><button type="submit" class="rc-btn rc-btn-primary">Crea reparto</button><button type="button" class="rc-btn rc-btn-ghost" data-rc-chiudi>Annulla</button></div>
         </div>
       </form>
@@ -343,6 +345,7 @@ body.theme-dark .rp-fr{color:#93c5fd}
           <select name="ruolo_responsabile" id="edit-rep-ruolo"><option value="">— Nessuno —</option>{% for ro in ruoli_opts %}<option value="{{ ro.pk }}">{{ ro.nome }}</option>{% endfor %}</select>
           <p class="hub-help">Genera la «Responsabilità del reparto»: chi la ha nel Mansionario è il capo.</p>
         </div>
+        {% if reparto_unico %}<div class="hub-field"><label>Centro di costo</label><select name="centro_di_costo" id="edit-rep-centro"><option value="">— Nessuno —</option>{% for cc in centri_opts %}<option value="{{ cc.pk }}">{{ cc.nome }}</option>{% endfor %}</select></div>{% endif %}
         <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;"><input type="checkbox" name="is_active" id="edit-rep-active" value="1"> Reparto attivo</label>
         <div style="display:flex;gap:8px;"><button type="submit" class="rc-btn rc-btn-primary">Salva</button><button type="button" class="rc-btn rc-btn-ghost" data-rc-chiudi>Annulla</button></div>
       </div>
@@ -418,6 +421,8 @@ body.theme-dark .rp-fr{color:#93c5fd}
       document.getElementById('edit-rep-desc').value = b.dataset.editRepDesc || '';
       document.getElementById('edit-rep-colore').value = b.dataset.editRepColore || '#64748b';
       document.getElementById('edit-rep-ruolo').value = b.dataset.editRepRuolo || '';
+      var centro = document.getElementById('edit-rep-centro');
+      if (centro) centro.value = b.dataset.editRepCentro || '';
       document.getElementById('edit-rep-active').checked = b.dataset.editRepActive === '1';
       apri('edit-rep-modal');
     });

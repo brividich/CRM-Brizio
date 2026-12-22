@@ -94,7 +94,13 @@ def build_maintenance_report_kpis(
                 closed_at__date__lt=next_year_start,
             )
         )
-        for workorder in workorders:
+        from .lavori_ticket import lavori_da_ticket
+
+        # Filtro in memoria: la lista degli asset puo' superare i parametri di una query SQL Server.
+        in_ambito = set(asset_ids)
+        straordinarie = [x for x in lavori_da_ticket(dal=year_start, prima_del=next_year_start)
+                         if x.asset_id in in_ambito]
+        for workorder in [*workorders, *straordinarie]:
             cost = _workorder_cost(workorder)
             if cost <= 0:
                 continue

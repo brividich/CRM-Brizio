@@ -60,7 +60,8 @@ class NumeriCoerentiTests(TestCase):
         for i in range(52):
             WorkOrder.objects.create(asset=self.asset, title=f"Verifica {i}", follow_up_occurrence=occ)
         response = self.client.get(reverse("assets:maintenance_responsabile"))
-        self.assertEqual(response.context["kpi"]["follow_ups"], 52)
+        # Contati fra gli interventi aperti, sul totale e non sulla lista tagliata.
+        self.assertEqual(response.context["headline"]["interventi_aperti"], 52)
 
     def test_da_fare_dichiara_la_lista_tagliata(self):
         assignment = MaintenancePlanAssignment.objects.create(
