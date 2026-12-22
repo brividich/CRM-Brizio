@@ -38,6 +38,7 @@ def record_links(obj):
         "assets.asset": ("assets:asset_edit", [obj.pk]),
         "assets.softwarelicense": ("assets:software_license_list", []),
         "assets.periodicverification": ("assets:periodic_verifications", []),
+        "assets.periodicchecktype": ("assets:periodic_check_type_detail", [obj.pk]),
         "anagrafica.fornitore": ("fornitori:fornitore_detail", [obj.pk]),
         "gestione_specifiche.registroofi": ("registro_ofi:dettaglio", [obj.pk]),
         "sistema_gestione.audit": ("sistema_gestione:audit_dettaglio", [obj.pk]),
@@ -54,6 +55,8 @@ def record_links(obj):
         route = ("anagrafica:mpq_processo_detail", [obj.pk])
     elif model == "anagrafica.abilitazioneprocesso":
         route = ("anagrafica:mpq_processo_detail", [obj.processo_id])
+    elif model == "assets.maintenanceoccurrence":
+        route = ("assets:maintenance_plan_detail", [obj.plan_id])
     elif model == "dpi.consegnadpi":
         route = ("dpi:gestione_detail", [obj.richiesta_id])
     if model == "sistema_gestione.soavoce":

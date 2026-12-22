@@ -9,6 +9,14 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Asset: numeri giusti senza gli OdL e menu ripulito (22/12/2026)
+- **Report di conformità**: lo scadenziario legale e il registro delle verifiche contano le verifiche degli impianti e i piani di manutenzione. Una scadenza amministrativa spostata nei piani resta contata (`report_conformita/reports/sicurezza.py`, `qualita.py`).
+- **Assistente AI**: vede manutenzioni ordinarie, verifiche degli impianti e ticket di manutenzione; i vecchi OdL solo se ancora aperti (`ai_assistant/tools.py`).
+- **Prenotazione macchine nelle attività**: avvisa delle manutenzioni in programma nel periodo; corretto il collegamento al ticket (`tasks/services/asset_conflicts.py`).
+- **Fornitori**: «lavori aperti affidati a una ditta» conta ticket e manutenzioni. **Report asset**: aperti e chiusi comprendono i ticket. **Home**, «Scadenze imminenti»: conta anche piani e verifiche degli impianti.
+- **Dati BI**: manutenzioni dei piani in `bi_scadenze_asset`, nuova vista `bi_manutenzioni_eseguite`, `GET /api/v1/manutenzioni/` (migrazione `dati_bi 0003`).
+- **Menu Asset**: fuori Ricambi, Componenti, Contratti assistenza e Gruppi asset, mai usati; restano in Configurazione › Imposta. Budget e ricambi compaiono solo se hanno dati. Il menu laterale vecchio rimasto in produzione torna uguale alla barra di sezione, senza voci doppie (migrazione `assets 0196`, `services/menu_predefinito.py`, `services/voci_ritirate.py`). In «Imposta» il passo sulle scadenze amministrative porta a «Sposta nei piani»; la scheda «Codici guasto» compare solo se si creano ancora OdL.
+
 ### Mansioni, competenze e formazione restano collegate (22/12/2026)
 - **Unisci competenze**: richieste e sessioni formative aperte passano alla competenza che resta, i livelli delle mansioni si ricalcolano. Prima la valutazione finiva sulla competenza spenta (`services/competenze_catalogo.py`).
 - **Chi è uscito dall'azienda** non conta più fra gli abilitati a una macchina (Carichi macchina, KICK-OFF), non riceve promemoria e non blocca la sessione del suo gruppo. Se la sessione è solo sua compare in «Da fare» di Qualità e HR come «Persona uscita dall'azienda» (`services/skillmatrix_resolver.py`, `services/sessioni.py`).

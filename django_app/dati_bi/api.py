@@ -20,7 +20,7 @@ Proxy. Contratto ed esempi: docs/moduli/dati_bi.md. Lo schema OpenAPI
 import hmac
 import ipaddress
 import logging
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import List, Optional
 
@@ -197,6 +197,55 @@ def elenco_ordini_lavoro(request, dal: Optional[date] = None, al: Optional[date]
     if stato:
         qs = qs.filter(status=stato)
     return qs
+
+
+class ManutenzioneEseguitaOut(Schema):
+    fonte: str
+    rif_id: int
+    titolo: str = ""
+    tipo: str = ""
+    asset_tag: str = ""
+    reparto: str = ""
+    eseguita_il: date
+    minuti_fermo: Optional[int] = None
+    costo_eur: Optional[Decimal] = None
+    fornitore: Optional[str] = None
+
+
+@api.get("/manutenzioni/", response=List[ManutenzioneEseguitaOut],
+         summary="Manutenzioni eseguite: piani, ticket e vecchi ordini di lavoro")
+@paginate(Pagina)
+def elenco_manutenzioni(request, dal: Optional[date] = None, al: Optional[date] = None):
+    _richiede(request, "manutenzione")
+    from assets.models import MaintenanceOccurrence, WorkOrder
+    from assets.services.lavori_ticket import lavori_da_ticket
+
+    occ = MaintenanceOccurrence.objects.filter(
+        status=MaintenanceOccurrence.STATUS_DONE, completed_on__isnull=False, work_order__isnull=True)
+    odl = WorkOrder.objects.filter(status=WorkOrder.STATUS_DONE, closed_at__isnull=False)
+    if dal:
+        occ, odl = occ.filter(completed_on__gte=dal), odl.filter(closed_at__date__gte=dal)
+    if al:
+        occ, odl = occ.filter(completed_on__lte=al), odl.filter(closed_at__date__lte=al)
+
+    def voce(fonte, pk, titolo, tipo, asset, quando, fermo, costo, fornitore):
+        return {
+            "fonte": fonte, "rif_id": pk, "titolo": titolo, "tipo": tipo, "asset_tag": asset.asset_tag,
+            "reparto": asset.reparto or "", "eseguita_il": quando, "minuti_fermo": fermo, "costo_eur": costo,
+            "fornitore": fornitore.ragione_sociale if fornitore else None,
+        }
+
+    righe = [voce("piano", o.pk, o.plan.label, o.plan.maintenance_type, o.asset, o.completed_on,
+                  o.downtime_minutes, o.cost_eur, o.supplier)
+             for o in occ.select_related("plan", "asset", "supplier")]
+    # Del ticket solo il numero: titolo e descrizione sono testi liberi.
+    righe += [voce("ticket", x.pk, x.display_number, x.ticket.categoria, x.asset, timezone.localdate(x.closed_at),
+                   x.downtime_minutes, x.cost_eur, x.supplier)
+              for x in lavori_da_ticket(dal=dal, prima_del=al + timedelta(days=1) if al else None)]
+    righe += [voce("odl", w.pk, w.title, w.kind, w.asset, timezone.localdate(w.closed_at),
+                   w.downtime_minutes, w.cost_eur, w.supplier)
+              for w in odl.select_related("asset", "supplier")]
+    return sorted(righe, key=lambda r: (r["eseguita_il"], r["fonte"], r["rif_id"]), reverse=True)
 
 
 # ---------------------------------------------------------------------------

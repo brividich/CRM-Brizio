@@ -476,7 +476,7 @@ body.theme-dark .cat-preview::backdrop{background:rgba(15,23,42,.38)}
     <a href="?tab=categorie" class="ga-tab {% if tab == 'categorie' %}active{% endif %}">Categorie asset</a>
     <a href="?tab=studio" class="ga-tab {% if tab == 'studio' %}active{% endif %}">Studio inventario</a>
     <a href="?tab=reparti" class="ga-tab {% if tab == 'reparti' %}active{% endif %}">Reparti e capi</a>
-    <a href="?tab=guasti" class="ga-tab {% if tab == 'guasti' %}active{% endif %}">Codici guasto</a>
+    {% if odl_creazione_attiva or tab == 'guasti' %}<a href="?tab=guasti" class="ga-tab {% if tab == 'guasti' %}active{% endif %}">Codici guasto</a>{% endif %}
     <a href="?tab=cartelle" class="ga-tab {% if tab == 'cartelle' %}active{% endif %}">Cartelle documento</a>
     <a href="?tab=archivio" class="ga-tab {% if tab == 'archivio' %}active{% endif %}">Archivio documenti</a>
     <a href="?tab=record" class="ga-tab {% if tab == 'record' %}active{% endif %}">Record</a>
