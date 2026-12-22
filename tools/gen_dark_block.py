@@ -5,7 +5,7 @@ Uso:
   python tools/gen_dark_block.py --apply <template.html|file.css> ...   li scrive nei file
   python tools/gen_dark_block.py --tutti [--apply|--check]              tutto il portale (--check: esce con 1 se
                                                                         qualche file va rigenerato)
-  python tools/gen_dark_block.py --staged                               file nel commit in corso (gancio git): li
+  python tools/gen_dark_block.py --staged [<base>]                      file nel commit in corso (gancio git): li
                                                                         sistema nell'indice e nella cartella
 
 --apply e --staged correggono da soli anche gli errori delle regole a mano (prefers-color-scheme, classe del body
@@ -783,35 +783,49 @@ def git(*args: str, dati: bytes | None = None) -> bytes:
     return subprocess.run(["git", "-c", "core.quotepath=off", *args], cwd=RADICE, input=dati, capture_output=True, check=True).stdout
 
 
-def leggi_indice() -> tuple[dict[str, str], dict[str, str]]:
-    """(contenuto, modo) dei file HTML e CSS come sono nell'indice, cioe' come finiranno nel commit."""
+def leggi_indice() -> dict[str, str]:
+    """Contenuto dei file HTML e CSS come sono nell'indice, cioe' come finiranno nel commit."""
     voci = []
     for r in git("ls-files", "-s", "-z", "--", "django_app/*.html", "django_app/*.css").decode("utf-8").split("\0"):
         if r and "/vendor/" not in r and "/migrations/" not in r:
             testa, nome = r.split("\t", 1)
-            modo, sha, stadio = testa.split()
+            _modo, sha, stadio = testa.split()
             if stadio == "0":
-                voci.append((nome, modo, sha))
-    grezzo = git("cat-file", "--batch", dati="".join(f"{sha}\n" for _n, _m, sha in voci).encode())
-    testi, modi, i = {}, {}, 0
-    for nome, modo, _sha in voci:
+                voci.append((nome, sha))
+    grezzo = git("cat-file", "--batch", dati="".join(f"{sha}\n" for _n, sha in voci).encode())
+    testi, i = {}, 0
+    for nome, _sha in voci:
         fine = grezzo.index(b"\n", i)
         n = int(grezzo[i:fine].split()[-1])
         percorso = os.path.join(RADICE, nome).replace("\\", "/")
         testi[percorso] = grezzo[fine + 1:fine + 1 + n].decode("utf-8", errors="surrogateescape")
-        modi[percorso] = modo
         i = fine + n + 2
-    return testi, modi
+    return testi
 
 
-def staged() -> int:
-    """Sistema il tema scuro dei file nel commit in corso, nell'indice e nella cartella di lavoro."""
-    nomi = git("diff", "--cached", "--name-only", "-z", "--diff-filter=ACMR", "--", "django_app/*.html",
-               "django_app/*.css").decode("utf-8").split("\0")
+def metti_in_indice(rel: str, testo: str) -> None:
+    """Scrive `testo` nell'indice del commit in corso.
+
+    Con `git commit -- <file>` git usa un indice provvisorio e quello vero resta alla versione di prima: le differenze
+    si annotano e le riporta il gancio post-commit (tools/git-hooks/post-commit).
+    """
+    modo, prima = git("ls-files", "-s", "--", rel).decode("utf-8").split()[:2]
+    sha = git("hash-object", "-w", "--stdin", dati=testo.encode("utf-8", errors="surrogateescape")).decode().strip()
+    git("update-index", "--cacheinfo", f"{modo},{sha},{rel}")
+    if os.path.basename(os.environ.get("GIT_INDEX_FILE", "")).startswith("next-index-"):
+        nota = os.path.join(RADICE, git("rev-parse", "--git-path", "tema-scuro-indice").decode("utf-8").strip())
+        with open(nota, "a", encoding="utf-8", newline="\n") as f:
+            f.write(f"{modo} {prima} {sha} {rel}\n")
+
+
+def staged(base: str) -> int:
+    """Sistema il tema scuro dei file cambiati fra `base` e l'indice, nell'indice e nella cartella di lavoro."""
+    nomi = git("diff", "--cached", "--name-only", "-z", "--diff-filter=ACMR", *([base] if base else []), "--",
+               "django_app/*.html", "django_app/*.css").decode("utf-8").split("\0")
     nel_commit = {os.path.join(RADICE, n).replace("\\", "/") for n in nomi if n}
     if not nel_commit:
         return 0
-    testi, modi = leggi_indice()
+    testi = leggi_indice()
     tk = prepara(testi)
     fatti = []
     for p in sorted(nel_commit & set(testi)):
@@ -821,8 +835,7 @@ def staged() -> int:
         if nuovo == testi[p]:
             continue
         rel = os.path.relpath(p, RADICE).replace("\\", "/")
-        sha = git("hash-object", "-w", "--stdin", dati=nuovo.encode("utf-8", errors="surrogateescape")).decode().strip()
-        git("update-index", "--cacheinfo", f"{modi[p]},{sha},{rel}")
+        metti_in_indice(rel, nuovo)
         if os.path.exists(p):  # la cartella puo' avere altre modifiche non ancora aggiunte: si sistema quella, non si copia
             qui = leggi_file(p)
             sistemato, _b = genera(p, qui, tk)
@@ -831,8 +844,9 @@ def staged() -> int:
         fatti.append(rel)
     if (nuovi := inline_scoperti({p: testi[p] for p in nel_commit & set(testi)})):
         for f in aggiungi_inline(nuovi):
-            git("add", "--", os.path.relpath(f, RADICE))
-            fatti.append(os.path.relpath(f, RADICE).replace("\\", "/"))
+            rel = os.path.relpath(f, RADICE).replace("\\", "/")
+            metti_in_indice(rel, leggi_file(f).replace("\r\n", "\n"))
+            fatti.append(rel)
     if fatti:
         print(f"tema scuro: sistemati da soli {len(fatti)} file nel commit")
         for f in fatti:
@@ -861,7 +875,7 @@ def prepara(testi: dict[str, str]) -> Token:
 
 def main(args: list[str]) -> int:
     if "--staged" in args:
-        return staged()
+        return staged(next((a for a in args if not a.startswith("--")), ""))
     apply, check = "--apply" in args, "--check" in args
     tutti = file_del_portale()
     with ThreadPoolExecutor(8) as ex:
