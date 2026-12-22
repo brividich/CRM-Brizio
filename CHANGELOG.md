@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Assenze: pagina «Riepilogo» e assenze proprie che non si vedevano (22/12/2026)
+- Corretto: «Le mie richieste» non mostrava le assenze registrate come «COGNOME NOME» senza email (arrivate da SharePoint o dall'import), che il calendario invece mostrava. Ora la persona si riconosce nei due ordini anche in export CSV, modifica ed eliminazione delle proprie, controllo delle sovrapposizioni, limite di flessibilità e divieto di approvare la propria assenza (`assenze/views/_helpers.py`, `eventi.py`, `richieste.py`).
+- «Le mie richieste»: il limite di 40 non taglia più le richieste aperte o future (`prima_aperte`; anche `guida_dinamica.py` e `dashboard/views.py`).
+- `/assenze/` diventa «Riepilogo»: le mie assenze, richieste in sospeso, certificazioni presenza; per chi vede reparto o azienda anche coda da decidere e assenti dei prossimi 7 giorni (`assenze/riepilogo.py`, `menu.html`, `riepilogo.css`, `subnav.html`).
+- Test `tests_nome_due_ordini.py`, `tests_riepilogo.py`; guida e `docs/moduli/assenze.md`. Nessuna migrazione; serve `collectstatic`.
+
 ### Manutenzione: home del manutentore, «Fatta oggi», date future, via «Crea ordine di lavoro» (22/12/2026)
 - Home e «Le mie attività»: per chi ha il permesso «Esegui manutenzioni» la prima sezione è «Manutenzione», con interventi urgenti, manutenzioni e adempimenti scaduti o entro 7 giorni, «Registra» e «✓ Fatta oggi» (`assets/services/home_manutentore.py`, `dashboard/views_mie_attivita.py`, `mie_attivita_blocco.html`, `mie_attivita.css`, `mie_attivita.js`).
 - Corretto: «✓ Fatta oggi» non faceva nulla in Scadenzario, Panoramica e scheda del piano, dove mancava lo script (`_quick_complete_script.html`).

@@ -135,7 +135,7 @@ class TeamHistoryTests(TestCase):
 
 class TeamAccessTests(TestCase):
     def test_read_only_user_has_team_card_and_no_approval_buttons(self):
-        html = render_to_string("assenze/pages/menu.html", {"assenze_can_view_team": True})
+        html = render_to_string("assenze/pages/menu.html", {"assenze_can_view_team": True, "rp_team": True})
         self.assertIn("Assenze del reparto", html)
         html = render_to_string("assenze/pages/car_dashboard.html", {
             "da_gestire": [{"id": 1, "can_moderate": False}], "history_page": 1,

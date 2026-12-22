@@ -468,27 +468,13 @@ def api_dipendente_default_capo(request):
 
 @login_required
 def menu(request):
-    name, email, legacy_id = _helpers._legacy_identity(request)
-    recenti = _helpers._load_personal(name, email, limit=8)
-    perms = _helpers._assenze_permissions(request)
-    pending_count = 0
-    if perms.get("view_scope") in {"all", "reparto"}:
-        # Stesso perimetro della dashboard segnalazioni, che apre sempre in scope
-        # "mine": contare tutte le pendenti globali mostrerebbe un badge che non
-        # corrisponde a nulla di visibile nella pagina di destinazione.
-        # Conteggio pieno con la stessa funzione del badge in alto (prima len() di
-        # una lista tagliata a 200: tre numeri diversi per la stessa coda).
-        pending_count = _helpers.count_pending_for_manager(
-            legacy_id, manager_name=name, manager_email=email,
-        )
+    """Pagina d'ingresso del modulo: il riepilogo (``assenze/riepilogo.py``)."""
+    from .. import riepilogo
+
     return _helpers.render(
         request,
         "assenze/pages/menu.html",
-        {
-            "recenti": recenti,
-            "car_pending_count": pending_count,
-            **_helpers._template_perm_context(request),
-        },
+        {**riepilogo.contesto(request), **_helpers._template_perm_context(request)},
     )
 
 
@@ -808,7 +794,7 @@ def api_evento_delete(request, item_id: int | None = None):
         elif email and rec_email:
             is_own = rec_email.casefold() == email.casefold()
         else:
-            is_own = bool(name) and rec_nome.casefold() == str(name).strip().casefold()
+            is_own = _helpers._stesso_nome(rec_nome, name)
         if not is_own:
             return _helpers._json_error("Permessi insufficienti: puoi eliminare solo le tue richieste.", status=403)
     managed_error = _helpers._sharepoint_managed_error(target_id)
