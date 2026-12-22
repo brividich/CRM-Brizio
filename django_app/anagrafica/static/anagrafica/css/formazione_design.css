@@ -1107,3 +1107,4 @@ body.theme-dark .fmd-dialogo .fmd-select{background:var(--surface,#fff)}
 body.theme-dark .fmd-dialogo .fmd-btn{background:transparent}
 body.theme-dark .fmd-dialogo .fmd-btn-primary{background:#1f87cd;color:#fff}
 body.theme-dark .fmd-blocco-barra.fmd-attiva{background:var(--surface,#fff)}
+body.theme-dark .fmd-area-ic{color:var(--text)}

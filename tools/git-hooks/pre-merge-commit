@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# I merge senza conflitti non passano da pre-commit: stessi controlli e stesso tema scuro automatico.
+exec "$(dirname "$0")/pre-commit"

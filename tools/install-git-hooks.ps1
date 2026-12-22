@@ -10,7 +10,8 @@ if (-not $repoRoot) {
 }
 
 $hooksSrc = Join-Path $repoRoot "tools\git-hooks"
-$hooksDst = Join-Path $repoRoot ".git\hooks"
+# --git-path: giusto anche da un worktree, dove .git e' un file
+$hooksDst = (Resolve-Path (git rev-parse --git-path hooks)).Path
 
 if (-not (Test-Path $hooksSrc)) {
     Write-Error "Cartella tools\git-hooks mancante."
@@ -25,6 +26,6 @@ Get-ChildItem -Path $hooksSrc -File | ForEach-Object {
     $installed += $_.Name
 }
 
-Write-Host "Hook installati in $hooksDst:" -ForegroundColor Green
+Write-Host "Hook installati in ${hooksDst}:" -ForegroundColor Green
 $installed | ForEach-Object { Write-Host "  - $_" }
 Write-Host "Test: crea un file .env in staging con 'git add -f .env' e prova un commit — deve fallire."

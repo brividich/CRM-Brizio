@@ -34,4 +34,15 @@ if [ -n "$MATCHES" ]; then
   exit 1
 fi
 
+# 4. Tema scuro: pagine e CSS nel commit ricevono da soli la versione scura (mai bloccante:
+#    se qui non riesce, ci ripassano la GitHub Action «Tema scuro» e il pacchetto).
+GEN=tools/gen_dark_block.py
+if [ -f "$GEN" ] && grep -q -- '--staged' "$GEN" \
+   && ! git diff --cached --quiet --diff-filter=ACMR -- 'django_app/*.html' 'django_app/*.css'; then
+  PY=$(command -v python || command -v python3 || command -v py || true)
+  if [ -z "$PY" ] || ! PYTHONIOENCODING=utf-8 "$PY" "$GEN" --staged; then
+    echo "ATTENZIONE: tema scuro non generato in questo commit. Rimedio: python $GEN --tutti --apply" >&2
+  fi
+fi
+
 exit 0
