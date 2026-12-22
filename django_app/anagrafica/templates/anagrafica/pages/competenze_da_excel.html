@@ -1,0 +1,117 @@
+{% extends "core/base.html" %}
+{% load static %}
+
+{% block title %}Carica le competenze | Anagrafica{% endblock %}
+
+{% block extra_head %}
+{% include "anagrafica/components/_hr_restyle.html" %}
+<link rel="stylesheet" href="{% static 'anagrafica/css/formazione_design.css' %}?v=16">
+{% include "anagrafica/components/_rc_stili.html" %}
+{% include "anagrafica/components/_semplice_stili.html" %}
+{% include "anagrafica/components/_carica_excel_stili.html" %}
+{% endblock %}
+
+{% block subnav %}{% include "anagrafica/components/subnav.html" %}{% endblock %}
+
+{% block content %}
+<div class="rc-page">
+  {% include "anagrafica/components/flash_messages.html" %}
+  <div class="rc-top">
+    <div>
+      <template data-hub-percorso-gerarchia><a href="{% url 'anagrafica:mansionario_catalogo' %}">Catalogo competenze</a><span class="fmd-sep"> / </span><span class="fmd-cur">Carica le competenze</span></template>
+      <div class="rc-title">Carica le competenze delle mansioni</div>
+    </div>
+    <div class="rc-actions"><a class="rc-btn rc-btn-ghost" href="{% url 'guida_modulo' 'anagrafica' %}#competenze-da-excel">? Guida</a></div>
+  </div>
+
+  {% if not r.applicato %}
+  <section class="es-s-card ct-card">
+    <h2 class="es-s-h">File della Qualità {% if nome_file %}<span>{{ nome_file }}</span>{% endif %}</h2>
+    <div class="ct-pad">
+      <p>Excel con i fogli «MX_…»: mansioni in riga, competenze in colonna, «Sì» o «No». Prima vedi che cosa cambia: niente si salva finché non premi «Carica».</p>
+      <form method="post" enctype="multipart/form-data" class="ct-file">{% csrf_token %}
+        <input type="file" name="file" accept=".xlsx" required aria-label="File Excel delle competenze">
+        <button type="submit" class="rc-btn {% if r %}rc-btn-ghost{% else %}rc-btn-primary{% endif %}">Fai la prova</button>
+      </form>
+    </div>
+  </section>
+  {% endif %}
+
+  {% if r %}
+  {% if not r.applicato %}<form method="post">{% csrf_token %}<input type="hidden" name="sha" value="{{ sha }}">{% endif %}
+  {% if r.dubbi_mansioni and not r.applicato %}
+  <section class="es-s-card ct-card">
+    <h2 class="es-s-h">Mansioni con un nome simile a una di oggi <span>{{ r.dubbi_mansioni|length }}</span></h2>
+    <div class="es-tab-wrap ct-scorre" data-fm-table-skip="1" data-mcards-off><table class="es-s-tab">
+      <thead><tr><th>Mansione del file</th><th>Reparto</th><th>Che cos'è</th></tr></thead>
+      <tbody>{% for x in r.dubbi_mansioni %}<tr>
+        <td><b>{{ x.nome }}</b></td><td>{{ x.reparto }}</td>
+        <td{% if x.scelta is None %} class="ct-manca"{% endif %}><input type="hidden" name="man_chiave" value="{{ x.chiave }}">
+          <select name="man_valore" aria-label="Che cos'è {{ x.nome }}">
+            {% if x.scelta is None %}<option value="">Scegli…</option>{% endif %}
+            <option value="{{ x.simile.pk }}"{% if x.scelta == x.simile.pk %} selected{% endif %}>È «{{ x.simile.nome }}»</option>
+            <option value="{{ NUOVO }}"{% if x.scelta == NUOVO %} selected{% endif %}>È un'altra: saltala</option>
+          </select></td>
+      </tr>{% endfor %}</tbody>
+    </table></div>
+  </section>
+  {% endif %}
+  {% if r.dubbi_competenze and not r.applicato %}
+  <section class="es-s-card ct-card">
+    <h2 class="es-s-h">Competenze con un nome simile a una di oggi <span>{{ r.dubbi_competenze|length }}</span></h2>
+    <div class="es-tab-wrap ct-scorre" data-fm-table-skip="1" data-mcards-off><table class="es-s-tab">
+      <thead><tr><th>Competenza del file</th><th>Che cos'è</th></tr></thead>
+      <tbody>{% for x in r.dubbi_competenze %}<tr>
+        <td><b>{{ x.nome }}</b></td>
+        <td{% if x.scelta is None %} class="ct-manca"{% endif %}><input type="hidden" name="comp_chiave" value="{{ x.chiave }}">
+          <select name="comp_valore" aria-label="Che cos'è {{ x.nome }}">
+            {% if x.scelta is None %}<option value="">Scegli…</option>{% endif %}
+            <option value="{{ x.simile.pk }}"{% if x.scelta == x.simile.pk %} selected{% endif %}>È «{{ x.simile.nome }}»: tiene i livelli delle persone</option>
+            <option value="{{ NUOVO }}"{% if x.scelta == NUOVO %} selected{% endif %}>È una competenza nuova</option>
+          </select></td>
+      </tr>{% endfor %}</tbody>
+    </table></div>
+  </section>
+  {% endif %}
+
+  <section class="es-s-card ct-card">
+    <h2 class="es-s-h">{% if r.applicato %}Che cosa è cambiato{% else %}Che cosa cambia{% endif %}</h2>
+    {% if r.mansioni %}<details open><summary>Mansioni<span>{{ r.mansioni|length }}</span></summary>
+      <div class="es-tab-wrap ct-scorre" data-fm-table-skip="1" data-mcards-off><table class="es-s-tab">
+        <thead><tr><th>Mansione</th><th>Reparto</th><th>Competenze {% if r.applicato %}aggiunte{% else %}che si aggiungono{% endif %}</th>{% if togli %}<th>{% if r.applicato %}Tolte{% else %}Si tolgono{% endif %}</th>{% endif %}</tr></thead>
+        <tbody>{% for m in r.mansioni %}<tr><td><b>{{ m.nome }}</b></td><td>{{ m.reparto }}</td><td>{{ m.aggiunte|join:" · "|default:"—" }}</td>{% if togli %}<td>{{ m.tolte|join:" · "|default:"—" }}</td>{% endif %}</tr>{% endfor %}</tbody>
+      </table></div></details>
+    {% else %}<p class="es-s-vuoto">{% if r.uguali %}Niente: le {{ r.uguali }} mansioni compilate sono già come il file.{% else %}Niente da caricare: nessuna mansione compilata è nel portale.{% endif %}</p>{% endif %}
+    {% if r.nuove %}<details><summary>Competenze nuove nel catalogo<span>{{ r.nuove|length }}</span></summary><div class="ct-pad">{{ r.nuove|join:" · " }}</div></details>{% endif %}
+    {% if livelli %}<details open><summary>Persone a cui cambia il livello sulla mansione<span>{{ livelli|length }}</span></summary>
+      <div class="ct-pad">Vale la competenza più bassa, e una competenza non ancora valutata conta 0.</div>
+      <div class="es-tab-wrap ct-scorre" data-fm-table-skip="1" data-mcards-off><table class="es-s-tab">
+        <thead><tr><th>Persona</th><th>Mansione</th><th>Prima</th><th>Dopo</th></tr></thead>
+        <tbody>{% for x in livelli %}<tr><td><b>{{ x.persona }}</b></td><td>{{ x.mansione }}</td><td>{{ x.prima }}</td><td>{{ x.dopo }}</td></tr>{% endfor %}</tbody>
+      </table></div></details>{% endif %}
+    {% if r.file.vuoti %}<details><summary>Fogli ancora da compilare<span>{{ r.file.vuoti|length }}</span></summary><div class="ct-pad">{{ r.file.vuoti|join:" · " }}</div></details>{% endif %}
+  </section>
+
+  {% if r.di_troppo and not r.applicato %}
+  <section class="es-s-card ct-card">
+    <h2 class="es-s-h">Nel file sono «No», ma il portale le chiede <span>{{ r.di_troppo|length }}</span></h2>
+    <div class="es-tab-wrap ct-scorre" data-fm-table-skip="1" data-mcards-off><table class="es-s-tab"><thead><tr><th>Mansione</th><th>Competenze</th></tr></thead>
+      <tbody>{% for x in r.di_troppo %}<tr><td><b>{{ x.mansione }}</b></td><td>{{ x.competenze|join:" · " }}</td></tr>{% endfor %}</tbody></table></div>
+    <div class="ct-pad"><label><input type="checkbox" name="togli" value="1"{% if togli %} checked{% endif %}> Toglile da queste mansioni (i livelli delle persone restano)</label></div>
+  </section>
+  {% endif %}
+  {% if da_decidere %}
+  <section class="es-s-card ct-card">
+    <h2 class="es-s-h">Resta da guardare <span>{{ da_decidere|length }}</span></h2>
+    <div class="es-tab-wrap ct-scorre" data-fm-table-skip="1" data-mcards-off><table class="es-s-tab"><tbody>{% for x in da_decidere %}<tr><td><b>{{ x.oggetto }}</b></td><td>{{ x.dettaglio }}</td></tr>{% endfor %}</tbody></table></div>
+  </section>
+  {% endif %}
+  {% if not r.applicato %}
+  <div class="ct-barra"><span>{% if r.sospese %}{% if r.sospese|length == 1 %}Manca 1 scelta{% else %}Mancano {{ r.sospese|length }} scelte{% endif %}.{% else %}Tutte le scelte sono fatte.{% endif %}</span>
+    <button type="submit" name="azione" value="prova" class="rc-btn rc-btn-ghost">Aggiorna la prova</button>
+    <button type="submit" name="azione" value="applica" class="rc-btn rc-btn-primary"{% if r.sospese %} disabled title="Prima fai le scelte e premi «Aggiorna la prova»"{% endif %}>Carica</button>
+  </div></form>
+  {% else %}<div class="ct-barra ct-fine"><span></span><a class="rc-btn rc-btn-primary" href="{% url 'anagrafica:mansionario_catalogo' %}">Vai al Catalogo competenze</a></div>{% endif %}
+  {% endif %}
+</div>
+{% endblock %}

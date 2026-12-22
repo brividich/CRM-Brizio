@@ -1340,7 +1340,7 @@ GUIDA = {
                     "Iscritti: avvisi di ferie/assenze e di altri corsi nelle stesse ore; avviso se gli iscritti superano i posti della sala.",
                     "Gruppi: quanti (2–8), proposta a rotazione / per reparto / per mansione, calendario «stesso giorno orari diversi», «giorni diversi stesso orario» o «libero»; persone spostate trascinandole nella lavagna o in blocco dalla tabella. L'edizione resta una: giornate per gruppo («Gruppo N»), ognuno atteso solo alle sue; registro, chiusura e MOD.040 unici; chi si iscrive dopo va nel Gruppo 1.",
                     "Giornate: orario-tipo, pausa e giorni della settimana → «Genera le giornate»; «Aggiungi una giornata singola» per una data sparsa; confronto con le ore del corso.",
-                    "Iscritti: «Da formare per questo corso» con già spuntati scaduti e in scadenza → «Iscrivi i selezionati»; «Aggiungi un'altra persona» per gli altri.",
+                    "Iscritti: due elenchi, «Da iscrivere» (Da formare, Da rinnovare, Tutti) e «Iscritti». Clic per scegliere, Maiusc+clic per un intervallo, poi «Iscrivi N» o «Togli N»: si salva senza ricaricare la pagina e «Annulla» rimette com'era.",
                     "Pronta: cosa manca e, in aula, foglio firme, QR d'aula e locandina.",
                     "«Salta per ora» non perde niente; finché mancano giornate o iscritti l'edizione mostra «Riprendi la preparazione».",
                     "Le edizioni «Online: slide + test» usano il loro percorso: slide, test, invio.",
@@ -2234,6 +2234,30 @@ GUIDA = {
                 ]),
                 ("nota", "Il centro di costo non ha uno storico: è quello di oggi dell'area della persona, anche per i "
                          "mesi passati del costo orario."),
+            ],
+        },
+        {
+            "id": "competenze-da-excel",
+            "titolo": "Carica le competenze delle mansioni",
+            "blocchi": [
+                ("p", "Mansioni → Catalogo competenze → «Carica le competenze» (amministratori dell'anagrafica): dall'Excel "
+                      "della Qualità con i fogli «MX_…» dice quali competenze servono a ogni mansione. Prima va caricato il "
+                      "catalogo delle mansioni."),
+                ("passi", [
+                    "Scegli il file .xlsx e premi «Fai la prova»: non si salva niente.",
+                    "Per le mansioni e le competenze con un nome simile a una di oggi scegli se è la stessa.",
+                    "Guarda «Che cosa cambia» e, se c'è, «Persone a cui cambia il livello sulla mansione»: vale la competenza "
+                    "più bassa, e una competenza non ancora valutata conta 0.",
+                    "«Aggiorna la prova» rifà il conto; «Carica» si accende quando non manca nessuna scelta.",
+                ]),
+                ("ul", [
+                    "«Sì» aggiunge la competenza. «No» non toglie niente da solo: le competenze che il portale chiede già si "
+                    "tolgono solo con la spunta «Toglile da queste mansioni».",
+                    "Una riga senza «Sì» né «No» non è compilata e non si tocca. In una riga compilata le caselle vuote o con "
+                    "«?» restano in «Resta da guardare».",
+                    "Si può ricaricare il file man mano che la Qualità compila altri fogli: quello che c'è già resta com'è.",
+                    "Corsi, qualifiche e percorso della competenza si scelgono dalla scheda della mansione: il file non li tocca.",
+                ]),
             ],
         },
         {

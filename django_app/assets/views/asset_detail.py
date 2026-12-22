@@ -138,6 +138,14 @@ from .asset_detail_helpers import (  # noqa: F401
     _promote_asset_detail_actions,
 )
 
+def _impianti_dell_asset(request, asset) -> list[dict]:
+    """Riquadro «Impianti e verifiche»: solo a chi vede le verifiche impianti."""
+    from ..services.deadline_feed import KIND_CHECK, allowed_kinds
+    from ..services.impianti import impianti_di
+
+    return impianti_di(asset) if KIND_CHECK in allowed_kinds(request) else []
+
+
 @login_required
 def asset_detail_layout_admin(request: HttpRequest) -> HttpResponse:
     if not _can_manage_asset_detail_layout(request):
@@ -1788,6 +1796,7 @@ def asset_detail(request: HttpRequest, id: int | None = None) -> HttpResponse:
             "asset_timeline_color_choices": _ui_choices(AssetTimelineEntry.COLOR_CHOICES),
             "maintenance_rows": maintenance_rows,
             "deadline_completion_history": deadline_completion_history,
+            "asset_impianti": _impianti_dell_asset(request, asset),
             "asset_maintenance_costs": asset_maintenance_costs,
             "asset_budget_rows": asset_budget_rows,
             "timeline_tech_rows": timeline_tech_rows,
