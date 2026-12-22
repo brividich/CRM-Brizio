@@ -293,3 +293,61 @@ body.theme-dark .tk2-p.d i { background:#0ea5e9; border-color:#0ea5e9; }
 body.theme-dark .tk2-p.c i { border-color:#0ea5e9; }
 body.theme-dark .tk2-p.ko i { background:rgba(239,68,68,.25); border-color:#ef4444; }
 body.theme-dark .tk2-p.d::before, body.theme-dark .tk2-p.c::before { background:#0ea5e9; }
+
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .tk2-crumb{color:var(--text-light)}
+body.theme-dark .tk2-btn-p:hover{background:#075985}
+body.theme-dark .tk2-btn-ok:hover{background:#15803d}
+body.theme-dark .tk2-btn-no{background:var(--surface)}
+body.theme-dark .tk2-btn-no:hover{background:rgba(229,62,62,.16)}
+body.theme-dark .tk2-tab:hover{background:var(--surface-alt,#1b2738)}
+body.theme-dark .tk2-tab.warn b{background:#16a34a;color:#fff}
+body.theme-dark .tk2-box-t{color:var(--text-light)}
+body.theme-dark .tk2-kv > span:first-child{color:var(--text-light)}
+body.theme-dark a.tk2-tit:hover{color:#93c5fd}
+body.theme-dark .tk2-sub{color:var(--text-light)}
+body.theme-dark .tk2-av{color:#fff}
+body.theme-dark .tk2-av.vuoto{background:var(--surface-alt,#1b2738)}
+body.theme-dark .tk2-sic{background:rgba(229,62,62,.16);color:#fca5a5}
+body.theme-dark .tk2-sec{color:var(--text-light)}
+body.theme-dark .tk2-when{color:#94a3b8}
+body.theme-dark .tk2-list-row{color:var(--text-mid)}
+body.theme-dark .tk2-empty{color:#94a3b8}
+body.theme-dark .tk2-note{color:var(--text-light)}
+body.theme-dark .tk2-p{color:#94a3b8}
+body.theme-dark .tk2-p small{color:#94a3b8}
+body.theme-dark .tk2-p.c{color:#93c5fd}
+body.theme-dark .tk2-p.ko{color:#fca5a5}
+body.theme-dark .tk2-steps i.f{background:#0ea5e9}
+body.theme-dark .tk2-steps.ok i.f{background:#22c55e}
+body.theme-dark .tk2-meta{color:#94a3b8}
+body.theme-dark .tk2-meta b{color:var(--text-mid)}
+body.theme-dark .tk2-meta .int{color:#fcd34d}
+body.theme-dark .tk2-sys{color:var(--text-light)}
+body.theme-dark .tk2-sys-nota{color:var(--text-mid)}
+body.theme-dark .tk2-file:hover{border-color:rgba(59,130,246,.42)}
+body.theme-dark .tk2-file img,body.theme-dark .tk2-file span.ext{background:var(--surface-alt,#1b2738);color:var(--text-light)}
+body.theme-dark .tk2-file em{color:#c4b5fd;background:rgba(139,92,246,.2)}
+body.theme-dark .tk2-comp-x{color:var(--text-light)}
+body.theme-dark dialog.tk2-dlg::backdrop{background:rgba(15,23,42,.45)}
+body.theme-dark .tk2-dlg-x{color:#94a3b8}
+body.theme-dark .tk2-k{border-left-color:var(--border)}
+body.theme-dark .tk2-kf{color:var(--text-light)}
+@media (min-width:901px){
+body.theme-dark .tk2 .tkt-barra-scheda .tkt-az-sec{color:#fff}
+body.theme-dark .tk2 .tkt-barra-scheda .tkt-az-sec strong{color:#fff}
+body.theme-dark .tk2 .tkt-barra-scheda .tkt-az-prim{color:#fff}
+}
+body.theme-dark .tk2 .tkt-hero-chi{color:var(--text-light)}
+body.theme-dark .tk2 .tkt-hero-chi,body.theme-dark .tk2 .tkt-hero-chi summary{color:var(--text-light)}
+body.theme-dark .tk2 .tkt-hero-chi summary{color:#93c5fd}
+body.theme-dark .tk2 .tkt-data-corr summary{color:#93c5fd!important}
+body.theme-dark .tk2-wiz{color:#94a3b8}
+body.theme-dark .tk2-wiz i{color:var(--text-light)}
+body.theme-dark .tk2-wiz .on i{background:#0369a1;color:#fff}
+body.theme-dark .tk2-wiz .ok i{background:#22c55e;color:#fff}
+body.theme-dark .tk2-tile small{color:#93c5fd}
+body.theme-dark .tk2-tile.man small{color:#86efac}
+body.theme-dark .tk2 .tkt-sicurezza-option:has(#sic-si) b{color:#fca5a5}
+body.theme-dark .tk2 .tkt-sicurezza-option:has(#sic-si:checked){background:rgba(229,62,62,.16)}
+body.theme-dark .tk2-side a:hover{background:var(--surface-alt,#1b2738)}

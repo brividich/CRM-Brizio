@@ -150,3 +150,17 @@ body.theme-dark .co-row--ritardo .ma-title{color:#fca5a5}
 .ma-chip.co-chip-rossa.is-on{background:var(--danger,#c53030);color:#fff}
 .ma-pill.co-pill-rossa{background:var(--danger,#c53030);color:#fff}
 .co-btn-data{border-style:dashed}
+
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .co .ma-tile:hover{background:rgba(255,255,255,.06)}
+body.theme-dark .co-msg--bad{color:#fca5a5}
+body.theme-dark .co-row--done .ma-title{color:var(--text-mid)}
+body.theme-dark .co-progress{background:rgba(255,255,255,.06)}
+body.theme-dark .co-progress>span{background:var(--surface)}
+body.theme-dark .co-progress--light>span{background:var(--success,#38a169)}
+body.theme-dark .co-live-dot{background:var(--surface)}
+body.theme-dark .co-err{color:#fca5a5}
+body.theme-dark .co-esito-bad{color:#fca5a5}
+body.theme-dark .co-table td.co-esito-bad{color:#fca5a5}
+body.theme-dark .ma-chip.co-chip-rossa{color:#fca5a5}
+body.theme-dark .ma-chip.co-chip-rossa.is-on{color:#fff}

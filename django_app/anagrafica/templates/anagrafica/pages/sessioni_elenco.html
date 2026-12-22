@@ -26,12 +26,15 @@
 .sf-fare div { flex:1; min-width:0; }
 .sf-fare strong { display:block; font-size:13.5px; color:#0f172a; }
 .sf-fare small { display:block; font-size:12px; color:#64748b; }
-body.theme-dark .sf-cerca { background:var(--surface-alt,#0f1b2d); border-color:var(--border); color:var(--text); }
-body.theme-dark .sf-tab tbody tr[data-sc-riga]:hover td { background:var(--surface-alt,#0f1b2d); }
+body.theme-dark .sf-cerca { background:var(--surface-alt,#1b2738); border-color:var(--border); color:var(--text); }
+body.theme-dark .sf-tab tbody tr[data-sc-riga]:hover td { background:var(--surface-alt,#1b2738); }
 body.theme-dark .sf-tab tbody tr.is-scelta td { background:#1e3a5f; color:#fff; }
 body.theme-dark .sf-fare { border-color:var(--border); }
 body.theme-dark .sf-fare strong { color:var(--text); }
 body.theme-dark .sf-fare small { color:var(--text-light); }
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .sf-mat input[type=number]{border-color:var(--border)}
+body.theme-dark .sf-fare > b{color:#fdba74}
 </style>
 {% include "anagrafica/partials/_percorso_stili.html" %}
 {% endblock %}

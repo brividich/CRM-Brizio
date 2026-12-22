@@ -288,14 +288,6 @@ body.theme-dark .hs .hp-tile-panel{ border-color:var(--border) }
   .hs-cover, .hs-book:hover .hs-cover{ transition:none; transform:none }
 }
 
-/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
-body.theme-dark .hs-code{background:rgba(255,255,255,.06)}
-body.theme-dark .hs-pk:hover{background:rgba(255,255,255,.06)}
-body.theme-dark .hs-qa-a{background:rgba(255,255,255,.06)}
-body.theme-dark .hs-qa-a:hover{background:rgba(255,255,255,.06)}
-body.theme-dark .hs-fav-a{background:rgba(255,255,255,.06)}
-body.theme-dark .hs-fav-a:hover{background:rgba(255,255,255,.06)}
-
 /* Stanza Sapere: «Cerca in Sapere» e filtri di «Consultazione». */
 .hs-sp-input{ width:100%; padding:10px 12px; font:inherit; font-size:15px; border:1px solid var(--border); border-radius:8px; background:var(--surface); color:var(--text) }
 .hs-sp-input:focus{ outline:2px solid var(--primary); outline-offset:1px; border-color:var(--primary) }
@@ -304,3 +296,20 @@ body.theme-dark .hs-fav-a:hover{background:rgba(255,255,255,.06)}
 .hs-sp-res{ margin-top:8px }
 .hs-sp-chips{ justify-content:flex-start; padding-bottom:0 }
 .hs-sp-more .hs-book-t{ color:var(--primary) }
+
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .hs-code{background:rgba(255,255,255,.06)}
+body.theme-dark .hs-qa-a:hover{background:rgba(255,255,255,.06)}
+body.theme-dark .hs-fav-a{background:rgba(255,255,255,.06);border-left-color:var(--border)}
+body.theme-dark .hs-fav-a:hover{background:rgba(255,255,255,.06)}
+body.theme-dark .hs-fav-a.hp-tone-warning{border-left-color:rgba(214,158,46,.42)}
+body.theme-dark .hs-fav-a.hp-tone-info{border-left-color:rgba(59,130,246,.42)}
+body.theme-dark .hs-fav-a.hp-tone-success{border-left-color:rgba(56,161,105,.42)}
+body.theme-dark .hs-cover{background:var(--surface-alt,#1b2738)}
+body.theme-dark .hs-cover-tipo{background:rgba(255,255,255,.06)}
+body.theme-dark .hs-cover.has-img{background:#0f172a var(--cover-img) center/cover no-repeat}
+body.theme-dark .hs-cover.has-img .hs-cover-tipo{background:rgba(0,0,0,.45)}
+body.theme-dark .sp-hero{background:var(--surface-alt,#1b2738)}
+body.theme-dark .sp-hero.has-img{background:#0f172a var(--cover-img) center/cover no-repeat}
+body.theme-dark .sp-hero.has-img::before{background:linear-gradient(180deg,rgba(0,0,0,.3),rgba(0,0,0,.75))}
+body.theme-dark .hs-sp-more .hs-book-t{color:#93c5fd}

@@ -394,3 +394,66 @@ body.theme-dark .contatori-module .cc-port-altre > summary { color: #7dd3fc; }
   .contatori-module .cc-porte-tab input, .contatori-module .cc-porte-tab select { width: 100%; }
   .contatori-module .cc-input-corto { width: 100%; }
 }
+
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .contatori-module .cc-kicker{color:var(--cc-kicker)}
+body.theme-dark .contatori-module .cnav a{color:rgba(226, 232, 240, .78)}
+body.theme-dark .contatori-module .cnav a:hover{background:rgba(255,255,255,.06);color:#fff}
+body.theme-dark .contatori-module .cnav a.active{color:#fff}
+body.theme-dark .contatori-module .cnav-label{color:#7dd3fc!important}
+body.theme-dark .contatori-module .cnav-nuovo summary{color:#e0f2fe}
+body.theme-dark .contatori-module .centrale-head,body.theme-dark .contatori-module .hero{color:#dbeafe}
+body.theme-dark .contatori-module .centrale-head .eyebrow,body.theme-dark .contatori-module .hero .eyebrow{color:#7dd3fc}
+body.theme-dark .contatori-module .centrale-head .btn.ghost,body.theme-dark .contatori-module .hero .btn.ghost{border-color:rgba(59,130,246,.42);background:#3267a5;color:#e0f2fe}
+body.theme-dark .contatori-module .cc-node{color:var(--cm-text)}
+body.theme-dark .contatori-module .cc-node:hover{color:var(--cm-text)}
+body.theme-dark .contatori-module .cc-core{color:#e2e8f0}
+body.theme-dark .contatori-module .cc-core-ico{color:var(--cc-cyan)}
+body.theme-dark .contatori-module .cc-tile{color:var(--cm-text)}
+body.theme-dark .contatori-module .cc-tile:hover{color:var(--cm-text)}
+body.theme-dark .contatori-module .cc-tile-sigla{color:var(--tone)}
+body.theme-dark .contatori-module .cc-tile-host{color:var(--cm-muted)}
+body.theme-dark .contatori-module .cc-tile i{background:var(--tone)}
+body.theme-dark .contatori-module .cc-ind-label{color:var(--cm-muted)}
+body.theme-dark .contatori-module .cc-face{color:#cbd5e1}
+body.theme-dark .contatori-module .cc-port{color:#94a3b8}
+body.theme-dark .contatori-module .cc-port:hover .cc-port-jack{border-color:var(--border)}
+body.theme-dark .contatori-module .cc-port:hover{color:#f8fafc}
+body.theme-dark .contatori-module .cc-port-legenda{color:var(--cm-muted)}
+body.theme-dark .contatori-module .cc-port-legenda i{background:#020617}
+body.theme-dark .contatori-module .cc-port-num{color:#e2e8f0}
+body.theme-dark .contatori-module .cc-port-freccia{color:var(--cc-cyan)}
+body.theme-dark .contatori-module .cc-svg-scanner{fill:var(--surface-alt,#1b2738);stroke:var(--border-strong,#465a76)}
+body.theme-dark .contatori-module .cc-svg-fessura{fill:var(--text-light)}
+body.theme-dark .contatori-module .cc-svg-corpo{fill:var(--surface-alt,#1b2738);stroke:var(--border-strong,#465a76)}
+body.theme-dark .contatori-module .cc-svg-display{fill:#86efac}
+body.theme-dark .contatori-module .cc-svg-led{fill:var(--led,var(--text-light))}
+body.theme-dark .contatori-module .cc-svg-mini{fill:var(--text)}
+body.theme-dark .contatori-module .cc-svg-vano{fill:var(--text)}
+body.theme-dark .contatori-module .cc-svg-tubo{fill:var(--text);stroke:var(--text)}
+body.theme-dark .contatori-module .cc-svg-toner.is-basso .cc-svg-tubo{stroke:#fca5a5}
+body.theme-dark .contatori-module .cc-svg-toner text{fill:var(--surface-alt,#1b2738)}
+body.theme-dark .contatori-module .cc-svg-cassetto-corpo{fill:var(--surface-alt,#1b2738);stroke:var(--border-strong,#465a76)}
+body.theme-dark .contatori-module .cc-svg-cassetto-vuoto{fill:var(--surface-alt,#1b2738)}
+body.theme-dark .contatori-module .cc-svg-cassetto-carta{fill:#22d3ee}
+body.theme-dark .contatori-module .cc-svg-cassetto.is-problema .cc-svg-cassetto-corpo{stroke:#fca5a5}
+body.theme-dark .contatori-module .cc-svg-cassetto.is-problema .cc-svg-cassetto-carta{fill:#fca5a5}
+body.theme-dark .contatori-module .cc-svg-allarme{stroke:#fca5a5}
+body.theme-dark .contatori-module .cc-svg-allarme-testo{fill:#fca5a5}
+body.theme-dark .contatori-module .cc-ups{color:#e2e8f0}
+body.theme-dark .contatori-module .cc-ups-batt{border-color:var(--border-strong,#465a76)}
+body.theme-dark .contatori-module .cc-ups-batt i{background:var(--surface-alt,#1b2738)}
+body.theme-dark .contatori-module .cc-chassis{color:#e2e8f0}
+body.theme-dark .contatori-module .cc-bay i{background:var(--led)}
+body.theme-dark .contatori-module .cc-cam rect,body.theme-dark .contatori-module .cc-cam circle{fill:var(--text);stroke:var(--text-light)}
+body.theme-dark .contatori-module .cc-cam .cc-cam-lente{fill:var(--text)}
+body.theme-dark .contatori-module .cc-termo-tubo{border-color:var(--border-strong,#465a76)}
+body.theme-dark .contatori-module .cc-termo-tubo i{background:var(--led)}
+body.theme-dark .contatori-module .cc-tree-porta{color:var(--cc-kicker)}
+body.theme-dark .contatori-module .cc-tree-ramo > summary::before{color:var(--cc-cyan)}
+body.theme-dark .contatori-module .cc-tnode{color:var(--cm-text)}
+body.theme-dark .contatori-module a.cc-tnode:hover{color:var(--cm-text)}
+body.theme-dark .contatori-module .cc-tnode-ico{color:#e2e8f0}
+body.theme-dark .contatori-module .cc-tnode-n{color:var(--cm-muted)}
+body.theme-dark .contatori-module .cc-proposta{color:var(--cc-kicker)}
+body.theme-dark .contatori-module .cc-ups .pill,body.theme-dark .contatori-module .cc-chassis .pill{background:rgba(255,255,255,.06);color:#e2e8f0}

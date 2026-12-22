@@ -32,6 +32,15 @@
 .oux-k--spostato { background:#e0e7ff; color:#3730a3; } .oux-k--rinominato, .oux-k--modificato { background:#fef3c7; color:#92400e; }
 .oux-k--grafica { background:#f1f5f9; color:#475569; }
 @media (max-width:1000px) { .ouv-grid { grid-template-columns:1fr; } .ouv-side { height:auto; } }
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .ouv-badge{background:rgba(56,161,105,.18);color:#86efac}
+body.theme-dark .ouv-badge--old{background:rgba(214,158,46,.16);color:#fcd34d}
+body.theme-dark .ouv-avviso{background:rgba(214,158,46,.16);border-color:rgba(214,158,46,.42);color:#fcd34d}
+body.theme-dark .oux-k--aggiunto{background:rgba(56,161,105,.18);color:#86efac}
+body.theme-dark .oux-k--tolto{background:rgba(229,62,62,.16);color:#fca5a5}
+body.theme-dark .oux-k--spostato{background:rgba(139,92,246,.2);color:#c4b5fd}
+body.theme-dark .oux-k--rinominato,body.theme-dark .oux-k--modificato{background:rgba(214,158,46,.16);color:#fcd34d}
+body.theme-dark .oux-k--grafica{background:var(--surface-alt,#1b2738);color:var(--text-mid)}
 </style>
 {% endblock %}
 

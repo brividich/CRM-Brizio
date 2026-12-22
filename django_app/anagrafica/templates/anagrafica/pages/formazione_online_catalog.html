@@ -52,7 +52,10 @@
     .mc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:12px;padding:14px 18px}
     .mc-card{border:1px solid var(--border,#d7e0ea);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:6px}
     body.theme-dark .mc-bar{background:rgba(255,255,255,.12)}
-    </style>
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .mc-h strong{color:var(--text)}
+body.theme-dark .mc-late{color:#fdba74}
+</style>
 
     <section class="mc-sec">
       <div class="mc-h"><strong>Da fare</strong><span class="fmd-count">{{ da_fare|length }}</span></div>

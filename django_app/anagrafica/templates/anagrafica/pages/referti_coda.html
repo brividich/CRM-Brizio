@@ -17,7 +17,7 @@ body.theme-dark .rf-carica{border-color:#3a4a5e}
 /* Riepilogo in cifre: quanti aspettano, quanti sono pronti da passare in blocco. */
 .rf-kpi{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
 .rf-kpi-box{flex:1 1 150px;border:1px solid #e2e8f0;border-radius:12px;padding:10px 14px;background:#f8fafc}
-body.theme-dark .rf-kpi-box{border-color:#334155;background:rgba(255,255,255,.04)}
+body.theme-dark .rf-kpi-box{border-color:var(--border);background:rgba(255,255,255,.04)}
 .rf-kpi-num{font-size:22px;font-weight:800;line-height:1.1}
 .rf-kpi-lbl{font-size:11px;text-transform:uppercase;letter-spacing:.05em;opacity:.7;margin-top:2px}
 .rf-kpi-pronti .rf-kpi-num{color:#047857}
@@ -27,7 +27,7 @@ body.theme-dark .rf-kpi-pronti .rf-kpi-num{color:#6ee7b7}
 .rf-barra{position:sticky;top:0;z-index:20;display:flex;flex-wrap:wrap;gap:8px;align-items:center;
   border:1px solid #e2e8f0;border-radius:12px;background:#fff;padding:10px 14px;margin-bottom:14px;
   box-shadow:0 2px 10px rgba(15,23,42,.06)}
-body.theme-dark .rf-barra{border-color:#334155;background:#111c2e}
+body.theme-dark .rf-barra{border-color:var(--border);background:var(--surface)}
 .rf-barra-conta{font-size:13px;font-weight:700;margin-right:auto}
 .rf-barra-conta span{opacity:.65;font-weight:500}
 .rf-link{background:none;border:none;padding:0;font:inherit;font-size:12.5px;color:#1f87cd;
@@ -36,11 +36,11 @@ body.theme-dark .rf-barra{border-color:#334155;background:#111c2e}
 
 .rf-card{border:1px solid #e2e8f0;border-radius:12px;padding:0;margin-bottom:12px;overflow:hidden;
   background:#fff;transition:border-color .12s,box-shadow .12s}
-body.theme-dark .rf-card{border-color:#334155;background:#0f1a2b}
+body.theme-dark .rf-card{border-color:var(--border);background:var(--surface)}
 .rf-card.is-sel{border-color:#1f87cd;box-shadow:0 0 0 2px rgba(31,135,205,.18)}
 .rf-testa{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start;padding:12px 16px;
   border-bottom:1px solid #f1f5f9}
-body.theme-dark .rf-testa{border-bottom-color:#1e293b}
+body.theme-dark .rf-testa{border-bottom-color:var(--border)}
 .rf-check{width:17px;height:17px;margin-top:3px;flex-shrink:0;cursor:pointer}
 .rf-intesta{flex:1 1 260px;min-width:0}
 .rf-nome{font-size:16px;font-weight:800;letter-spacing:-.01em}
@@ -60,16 +60,13 @@ body.theme-dark .rf-motivo{color:#fca5a5;background:#2a1717}
 .rf-neutro{background:#e2e8f0;color:#334155} body.theme-dark .rf-neutro{background:#334155;color:#cbd5e1}
 .rf-azioni{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px;
   padding-top:12px;border-top:1px dashed #e2e8f0}
-body.theme-dark .rf-azioni{border-top-color:#334155}
+body.theme-dark .rf-azioni{border-top-color:var(--border)}
 .rf-input{padding:6px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px}
-body.theme-dark .rf-input{border-color:#3a4a5e;background:#1e293b;color:#e2e8f0}
+body.theme-dark .rf-input{border-color:#3a4a5e;background:var(--surface-alt);color:#e2e8f0}
 .rf-vuoto{text-align:center;padding:44px 20px;opacity:.7}
 @media (max-width:640px){ .rf-barra{position:static} }
-  
 /* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
 body.theme-dark .rf-link{color:#93c5fd}
-body.theme-dark .rf-testa{border-color:var(--border)}
-body.theme-dark .rf-azioni{border-color:var(--border)}
 </style>
 {% endblock %}
 

@@ -30,7 +30,10 @@
     .ms-btn{border:1px solid var(--primary-mid);background:var(--primary-mid);color:#fff;font-size:13px;font-weight:600;padding:7px 14px;border-radius:8px;cursor:pointer}
     .ms-path{font-family:var(--font-mono, monospace);font-size:12px;word-break:break-all}
     details.ms-det summary{cursor:pointer;font-size:13px;color:var(--text-mid);margin:6px 0}
-  </style>
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .ms-badge.del{color:#fca5a5}
+body.theme-dark .ms-badge.ice{background:rgba(59,130,246,.18);color:#93c5fd}
+</style>
 
   {% for a in piano.avvisi %}<div class="ms-warn">{{ a }}</div>{% endfor %}
 

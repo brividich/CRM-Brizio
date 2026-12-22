@@ -237,7 +237,7 @@ body .ts-dropdown {
 .ts-dropdown .ts-ordina-btn + .ts-ordina-btn { border-left: 1px solid var(--border, #e2e8f0); }
 .ts-dropdown .ts-ordina-btn:hover { color: var(--text, #14213a); }
 .ts-dropdown .ts-ordina-btn.is-on { background: var(--primary, #002b5c); color: #fff; }
-body.theme-dark .ts-dropdown .ts-ordina-btn.is-on { background: #1f87cd; }
+body.theme-dark .ts-dropdown .ts-ordina-btn.is-on { background: #2874b2; }
 .ts-dropdown .ts-conta { padding: 5px 14px; font-size: 11.5px; color: var(--text-light, #64748b); background: var(--surface-alt, #f6f8fc); border-bottom: 1px solid var(--border, #e2e8f0); }
 .ts-dropdown .ts-conta[hidden] { display: none; }
 /* Voci: righe ariose, codice in colonna fissa, testo trovato evidenziato, spunta sulla scelta. */
@@ -288,4 +288,44 @@ body .hub-foglio .dropdown-input, body .hub-foglio .msp-search { font-size: 16px
 body .hub-foglio .option, body .hub-foglio .msp-opt { padding-top: 11px; padding-bottom: 11px; }
 body .hub-foglio .ts-testa { flex-wrap: wrap; }
 body .ts-dropdown .no-results { padding: 18px; text-align: center; color: var(--text-light, #64748b); }
-body.theme-dark .ts-dropdown .ts-ordina-btn.is-on { background: #1f87cd; border-color: #1f87cd; }
+body.theme-dark .ts-dropdown .ts-ordina-btn.is-on { background: #2874b2; border-color: #2874b2; }
+
+/* ── Tema scuro: componenti di terze parti (Tom Select, Flatpickr, FullCalendar) ──
+   I loro CSS hanno colori chiari propri: qui prendono i piani del tema, su tutte le pagine. */
+body.theme-dark .ts-control, body.theme-dark .ts-control input { color: var(--text); }
+body.theme-dark .ts-wrapper .ts-control, body.theme-dark .ts-wrapper.single.input-active .ts-control { background: var(--surface-alt); border-color: var(--border); }
+body.theme-dark .ts-dropdown { background: var(--surface-raised); border-color: var(--border-strong); color: var(--text); }
+body.theme-dark .ts-dropdown .option:hover, body.theme-dark .ts-dropdown .active { background: rgba(96, 165, 250, .18); color: var(--text); }
+body.theme-dark .ts-dropdown .optgroup-header { background: transparent; color: var(--text-light); }
+body.theme-dark .flatpickr-calendar { background: var(--surface-raised); color: var(--text); box-shadow: 0 0 0 1px var(--border-strong), 0 12px 32px rgba(0, 0, 0, .45); }
+body.theme-dark .flatpickr-calendar.arrowTop::before { border-bottom-color: var(--border-strong); }
+body.theme-dark .flatpickr-calendar.arrowTop::after { border-bottom-color: var(--surface-raised); }
+body.theme-dark .flatpickr-calendar.arrowBottom::before { border-top-color: var(--border-strong); }
+body.theme-dark .flatpickr-calendar.arrowBottom::after { border-top-color: var(--surface-raised); }
+body.theme-dark .flatpickr-months .flatpickr-month, body.theme-dark .flatpickr-current-month, body.theme-dark .flatpickr-current-month input.cur-year,
+body.theme-dark .flatpickr-current-month .flatpickr-monthDropdown-months, body.theme-dark .flatpickr-day, body.theme-dark .flatpickr-time input,
+body.theme-dark .flatpickr-time .flatpickr-am-pm, body.theme-dark .flatpickr-time .flatpickr-time-separator { color: var(--text); fill: var(--text); }
+body.theme-dark .flatpickr-current-month .flatpickr-monthDropdown-months, body.theme-dark .flatpickr-monthDropdown-month { background: var(--surface-raised); }
+body.theme-dark .flatpickr-prev-month, body.theme-dark .flatpickr-next-month { color: var(--text-mid); fill: var(--text-mid); }
+body.theme-dark span.flatpickr-weekday, body.theme-dark .flatpickr-weekwrapper .flatpickr-weeks { color: var(--text-light); }
+body.theme-dark .flatpickr-day:hover, body.theme-dark .flatpickr-day:focus, body.theme-dark .flatpickr-time input:hover, body.theme-dark .flatpickr-time input:focus { background: rgba(255, 255, 255, .1); border-color: transparent; }
+body.theme-dark .flatpickr-day.today { border-color: #ff6b00; }
+body.theme-dark .flatpickr-day.inRange { background: rgba(96, 165, 250, .2); border-color: transparent; box-shadow: none; }
+body.theme-dark .flatpickr-day.selected, body.theme-dark .flatpickr-day.startRange, body.theme-dark .flatpickr-day.endRange { background: var(--primary); border-color: var(--primary); color: #fff; }
+body.theme-dark .flatpickr-day.prevMonthDay, body.theme-dark .flatpickr-day.nextMonthDay { color: var(--text-light); }
+body.theme-dark .flatpickr-day.flatpickr-disabled, body.theme-dark .flatpickr-day.flatpickr-disabled:hover { color: #61728a; }
+body.theme-dark .flatpickr-calendar.hasTime .flatpickr-time { border-top-color: var(--border); }
+body.theme-dark .fc { --fc-border-color: var(--border); --fc-page-bg-color: var(--surface); --fc-neutral-bg-color: var(--surface-alt); --fc-more-link-bg-color: var(--surface-alt); --fc-more-link-text-color: var(--text); --fc-list-event-hover-bg-color: rgba(255, 255, 255, .06); --fc-today-bg-color: rgba(249, 115, 22, .12); }
+body.theme-dark .fc-theme-standard .fc-popover { background: var(--surface-raised); border-color: var(--border-strong); }
+
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .hub-status-badge{color:var(--text-light)}
+body.theme-dark .hub-status-badge--success{border-color:rgba(56,161,105,.42)}
+body.theme-dark .hub-status-badge--warning{border-color:rgba(214,158,46,.42)}
+body.theme-dark .hub-status-badge--danger{border-color:rgba(229,62,62,.42)}
+body.theme-dark .hub-status-badge--info{border-color:rgba(59,130,246,.42)}
+body.theme-dark .ts-wrapper.hub-ts .ts-control,body.theme-dark .ts-wrapper.hub-ts.single.input-active .ts-control{background:var(--surface, #fff);color:var(--text, #14213a)}
+body.theme-dark .ts-wrapper.hub-ts.plugin-remove_button .item .remove:hover{color:#fca5a5}
+body.theme-dark .ts-dropdown .ts-testa .dropdown-input{background-color:var(--surface-alt,#1b2738)}
+body.theme-dark .ts-dropdown:not(.plugin-checkbox_options) .option.selected::after{color:#93c5fd}
+body.theme-dark .ts-wrapper.hub-ts.plugin-clear_button .clear-button:hover{color:#fca5a5}

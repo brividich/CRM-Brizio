@@ -88,8 +88,8 @@ body.theme-dark .rc-kpi, body.theme-dark .rc-panel, body.theme-dark .rc-card, bo
 body.theme-dark .rc-modal-box { background:var(--surface); border-color:var(--border); }
 body.theme-dark .rc-card { border-top-color:var(--rc-color, #64748b); }
 body.theme-dark .rc-panel-warn { background:rgba(245,158,11,.10); border-color:rgba(245,158,11,.45); }
-body.theme-dark .rc-btn-ghost { background:var(--surface-alt,#0f1b2d); color:var(--text-mid); border-color:var(--border); }
-body.theme-dark .rc-btn-ghost:hover { background:var(--surface-alt,#0f1b2d); }
+body.theme-dark .rc-btn-ghost { background:var(--surface-alt,#1b2738); color:var(--text-mid); border-color:var(--border); }
+body.theme-dark .rc-btn-ghost:hover { background:var(--surface-alt,#1b2738); }
 body.theme-dark .rc-btn-danger, body.theme-dark .rc-btn-x { color:var(--text-light); }
 body.theme-dark .rc-btn-danger:hover, body.theme-dark .rc-btn-x:hover { background:rgba(229,62,62,.16); color:#fca5a5; }
 body.theme-dark .rc-list, body.theme-dark .rc-aree td { color:var(--text-mid); }
@@ -97,3 +97,12 @@ body.theme-dark .rc-aree th, body.theme-dark .rc-aree td { border-color:var(--bo
 body.theme-dark .rc-kpi-warn .rc-kpi-n { color:#fcd34d; }
 body.theme-dark .rc-avviso { color:#fdba74; }
 body.theme-dark #delete-area-form { border-color:var(--border) !important; }
+
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .rc-btn-primary{background:#3267a5}
+body.theme-dark .rc-btn-primary:hover{background:#08142d}
+body.theme-dark .rc-btn-danger:hover{border-color:rgba(229,62,62,.42)}
+body.theme-dark a.rc-kpi:hover{border-color:var(--border)}
+body.theme-dark .rc-chip{background:var(--hr-info-bg,rgba(59,130,246,.18));color:var(--hr-info-fg,#93c5fd)}
+body.theme-dark .rc-chip-co{background:var(--hr-na-bg,var(--surface-alt,#1b2738));color:var(--hr-na-fg,var(--text-mid))}
+body.theme-dark .rc-avviso{background:var(--hr-alert-bg,rgba(214,158,46,.16))}

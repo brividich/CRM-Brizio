@@ -57,10 +57,10 @@ details[open] > summary > .cc-fr::before { content:"▾"; }
 .cc-fare small { display:block; font-size:12px; color:#64748b; }
 #senza-centro .rc-aree { margin:0 16px 14px; width:calc(100% - 32px); }
 body.theme-dark .cc-link { color:#7cc0f0; }
-body.theme-dark .cc-filtri input[type=search], body.theme-dark .cc-chip { background:var(--surface-alt,#0f1b2d); border-color:var(--border); color:var(--text); }
+body.theme-dark .cc-filtri input[type=search], body.theme-dark .cc-chip { background:var(--surface-alt,#1b2738); border-color:var(--border); color:var(--text); }
 body.theme-dark .cc-chip.is-scelto, body.theme-dark .cc-centro[open] > summary, body.theme-dark .cc-centro.is-scelto > summary { background:#1e3a5f; border-color:#2563a8; color:#fff; }
 body.theme-dark .cc-centro, body.theme-dark .cc-albero, body.theme-dark .cc-fare { border-color:var(--border); }
-body.theme-dark .cc-albero { background:var(--surface-alt,#0f1b2d); }
+body.theme-dark .cc-albero { background:var(--surface-alt,#1b2738); }
 body.theme-dark .cc-centro > summary b, body.theme-dark .cc-ramo a, body.theme-dark .cc-foglia a, body.theme-dark .cc-fare strong { color:var(--text); }
 body.theme-dark .cc-meta, body.theme-dark .cc-q, body.theme-dark .cc-ramo em, body.theme-dark .cc-foglia em, body.theme-dark .cc-fare small { color:var(--text-light); }
 body.theme-dark .cc-fare > b { color:#7cc0f0; }
@@ -69,6 +69,12 @@ body.theme-dark .cc-fare > b { color:#7cc0f0; }
   .cc-foglia { padding-left:60px; } .cc-l1 > .cc-foglia { padding-left:46px; }
   .cc-q { white-space:normal; text-align:right; }
 }
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .cc-ramo{border-bottom-color:var(--border)}
+body.theme-dark .cc-centro.is-off > summary b{color:var(--text-light)}
+body.theme-dark .cc-fr{color:#93c5fd}
+body.theme-dark .cc-ramo a:hover,body.theme-dark .cc-foglia a:hover{color:#93c5fd}
+body.theme-dark .cc-vuota{color:#94a3b8}
 </style>
 {% endblock %}
 

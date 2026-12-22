@@ -17,12 +17,12 @@
   font-family:"Outfit", system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 body.theme-dark #imp-root {
-  --imp-navy:#1f87cd; --imp-navy-deep:#1a74b0;
+  --imp-navy:#2874b2; --imp-navy-deep:#1f6399;
   --imp-surface:var(--surface); --imp-soft:var(--surface-alt); --imp-soft-2:var(--surface-alt);
   --imp-tint:rgba(59,130,246,.12); --imp-tint-line:rgba(147,197,253,.35);
   --imp-line:var(--border); --imp-line-2:var(--border); --imp-line-soft:var(--border);
   --imp-ink:var(--text); --imp-text:var(--text-mid); --imp-muted:var(--text-light); --imp-faint:var(--text-light);
-  --imp-accent:#1f87cd; --imp-link:#93c5fd; --imp-ok:#86efac; --imp-ko:#fca5a5; --imp-ko-line:rgba(252,165,165,.35); --imp-ko-bg:rgba(185,28,28,.16);
+  --imp-accent:#2874b2; --imp-link:#93c5fd; --imp-ok:#86efac; --imp-ko:#fca5a5; --imp-ko-line:rgba(252,165,165,.35); --imp-ko-bg:rgba(185,28,28,.16);
   --imp-sh:none; --imp-sh-hover:none;
 }
 /* Il CSS globale dà min-height:40px a ogni input: caselle e radio restano della loro misura. */
@@ -425,3 +425,18 @@ details[open] > .imp-acc-sum::before { transform:rotate(90deg); }
   .imp-head-search { flex:1 1 160px; }
   #imp-root .imp-head-search input { width:100%; }
 }
+body.theme-dark .imp-tab.active .imp-tab-count{ background:rgba(0,0,0,.28) }
+
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark #imp-root{--imp-cyan:#93c5fd}
+body.theme-dark .imp-hero-pill{border-color:rgba(249,115,22,.42)}
+body.theme-dark .imp-tab .imp-tab-count{background:var(--imp-soft-2);color:var(--imp-muted)}
+body.theme-dark .imp-tab .imp-tab-count.alert{background:var(--imp-ko-bg);color:var(--imp-ko)}
+body.theme-dark .imp-badge{background:var(--hr-na-bg,var(--surface-alt,#1b2738));color:var(--hr-na-fg,var(--text-mid))}
+body.theme-dark .imp-badge-blue{background:var(--hr-info-bg,rgba(59,130,246,.18));color:var(--hr-info-fg,#93c5fd)}
+body.theme-dark .imp-badge-green{background:var(--hr-ok-bg,rgba(56,161,105,.18));color:var(--hr-ok-fg,#86efac)}
+body.theme-dark .imp-badge-gray{background:var(--hr-na-bg,var(--surface-alt,#1b2738));color:var(--hr-na-fg,var(--text-mid))}
+body.theme-dark .imp-badge-orange{background:var(--hr-alert-bg,rgba(214,158,46,.16));color:var(--hr-alert-fg,#fdba74)}
+body.theme-dark .imp-badge-red{background:var(--hr-ko-bg,rgba(229,62,62,.16));color:var(--hr-ko-fg,#fca5a5)}
+body.theme-dark .imp-seg-btn .imp-tab-count{background:var(--imp-line);color:var(--imp-muted)}
+body.theme-dark .imp-acc-sum .imp-tab-count{background:var(--imp-soft-2);color:var(--imp-muted)}

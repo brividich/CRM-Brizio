@@ -131,8 +131,44 @@ body.theme-dark .oud-badge--info { background:#1e1b4b; color:#c7d2fe; }
 .oud-page.is-intero .oud-tit-intero { display:inline-flex; }
 .oud-tit-intero { display:none; align-items:center; font-weight:700; font-size:13px; color:var(--text); margin-right:6px; max-width:170px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 body.oud-intero-aperto { overflow:hidden; }
-body.theme-dark .oud-page.is-intero { background:#0b1424; }
+body.theme-dark .oud-page.is-intero { background:var(--surface); }
 @media (max-width:1100px) { .oud-grid { grid-template-columns:200px minmax(0,1fr); } .oud-props { grid-column:1 / -1; } }
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .oud-bar{background:var(--surface)}
+body.theme-dark .oud-bar .hr-btn.is-on{background:rgba(139,92,246,.2);color:#c4b5fd}
+body.theme-dark .oud-stato{color:var(--text-light)}
+body.theme-dark .oud-stato.is-err{color:#fca5a5}
+body.theme-dark .oud-pal,body.theme-dark .oud-props{background:var(--surface)}
+body.theme-dark .oud-palh{color:var(--text-light)}
+body.theme-dark .oud-chip{background:var(--surface)}
+body.theme-dark .oud-chip:hover{border-color:rgba(59,130,246,.42)}
+body.theme-dark .oud-chip .k{color:var(--text-light)}
+body.theme-dark .oud-chip--persona{border-left-color:#3267a5}
+body.theme-dark .oud-canvas{background-color:var(--surface)}
+body.theme-dark .ouf-rs{border-color:var(--border);background:#2563eb}
+body.theme-dark .ouf-w{background:#f59e0b;color:#fff}
+body.theme-dark .oud-vuota{color:var(--text-light)}
+body.theme-dark .oud-hint{background:#3267a5;color:#fff}
+body.theme-dark .oud-fl{color:var(--text-light)}
+body.theme-dark .oud-seg button{background:var(--surface)}
+body.theme-dark .oud-ok{color:#86efac}
+body.theme-dark .oud-ko{color:#fcd34d}
+body.theme-dark .oud-aiuto{color:var(--text-mid)}
+body.theme-dark .oud-nota{color:var(--text-light)}
+body.theme-dark .oud-nota.is-err{color:#fca5a5}
+body.theme-dark .oud-link{color:#93c5fd;background:none}
+body.theme-dark .oux-k--aggiunto{background:rgba(56,161,105,.18);color:#86efac}
+body.theme-dark .oux-k--tolto{background:rgba(229,62,62,.16);color:#fca5a5}
+body.theme-dark .oux-k--spostato{background:rgba(139,92,246,.2);color:#c4b5fd}
+body.theme-dark .oux-k--rinominato,body.theme-dark .oux-k--modificato{background:rgba(214,158,46,.16);color:#fcd34d}
+body.theme-dark .oux-k--grafica{background:var(--surface-alt,#1b2738);color:var(--text-mid)}
+body.theme-dark .oud-tag{background:var(--surface-alt, #f8fafc)}
+body.theme-dark .oud-tag button{background:none;color:var(--text-light)}
+body.theme-dark .oud-mem button{background:none;color:var(--text-light)}
+body.theme-dark .oud-ico button{background:var(--surface);color:var(--text-light)}
+body.theme-dark .oud-stilefoglio button{background:var(--surface)}
+body.theme-dark .oud-stilefoglio button.on{background:var(--hr-navy, #0c2545);color:#fff}
+body.theme-dark .oud-tit-intero{color:var(--text)}
 </style>
 {% endblock %}
 

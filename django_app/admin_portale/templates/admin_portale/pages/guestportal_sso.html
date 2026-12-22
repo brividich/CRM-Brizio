@@ -51,8 +51,11 @@
   }
 
   /* Dark mode overrides (additive) */
-  body.theme-dark .gp-info { background: var(--surface-alt, #17222f); border-color: var(--border); color: var(--text); }
+  body.theme-dark .gp-info { background: var(--surface-alt, #1b2738); border-color: var(--border); color: var(--text); }
   body.theme-dark .gp-warning { background: var(--warning-bg, rgba(214,158,46,.16)); border-color: var(--border); color: var(--text); }
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .gp-target{color:var(--text-muted,var(--text-mid))}
+body.theme-dark .gp-sublabel{color:var(--text-muted,var(--text-light))}
 </style>
 {% endblock %}
 

@@ -85,7 +85,7 @@ body.theme-dark .hrg-kpi-v,
 body.theme-dark .hrg-cm-nome,
 body.theme-dark .hrg-box-title { color: var(--text); }
 body.theme-dark .hrg-kpi-danger .hrg-kpi-v { color: #fca5a5; }
-body.theme-dark .hrg-filtro-on { background: #1f87cd; border-color: #1f87cd; color: #fff; }
+body.theme-dark .hrg-filtro-on { background: #2874b2; border-color: #2874b2; color: #fff; }
 body.theme-dark .hrg-pill { background: rgba(148,163,184,.18); color: var(--text-mid); }
 body.theme-dark .hrg-cm-voci li { background: rgba(245,158,11,.10); border-color: rgba(245,158,11,.30); }
 body.theme-dark .hrg-cm-voci li.hrg-cm-ritardo { background: rgba(239,68,68,.12); border-color: rgba(239,68,68,.35); }
@@ -98,3 +98,17 @@ body.theme-dark .hrg-box-link { color: #7dd3fc; }
 /* Home: con i cinque riquadri «In evidenza» tutti vuoti, una riga sola (25/10/2026). */
 .hrg-tutto-ok { flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 13px; color: var(--hr-text-mid, #334155); }
 body.theme-dark .hrg-tutto-ok { color: var(--text); }
+
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .hrg-kpi-l{color:var(--fmd-muted,var(--text-light))}
+body.theme-dark .hrg-kpi-h{color:var(--fmd-muted,var(--text-light))}
+body.theme-dark .hrg-pill-ok{background:var(--hr-ok-bg,rgba(56,161,105,.18));color:var(--hr-ok-fg,#86efac)}
+body.theme-dark .hrg-pill-warn{background:var(--hr-warn-bg,rgba(214,158,46,.16));color:var(--hr-warn-fg,#fcd34d)}
+body.theme-dark .hrg-pill-danger{background:var(--hr-ko-bg,rgba(229,62,62,.16));color:var(--hr-ko-fg,#fca5a5)}
+body.theme-dark .hrg-cm-sub{color:var(--fmd-muted,var(--text-light))}
+body.theme-dark .hrg-cm-voci li.hrg-cm-chiuso{color:var(--fmd-muted,var(--text-light))}
+body.theme-dark .hrg-cm-tipo{color:var(--fmd-muted,var(--text-light))}
+body.theme-dark .hrg-cm-testo small{color:var(--fmd-muted,var(--text-light))}
+body.theme-dark .hrg-riga small{color:var(--fmd-muted,var(--text-light))}
+body.theme-dark .hrg-vuoto{color:var(--fmd-muted,var(--text-light))}
+body.theme-dark .hrg-legenda{color:var(--fmd-muted,var(--text-light))}

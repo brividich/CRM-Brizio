@@ -8,7 +8,7 @@
 {% include "anagrafica/components/_fm_style.html" %}
 <style>
 .si-sec{border:1px solid #e2e8f0;border-radius:10px;padding:16px 18px;margin-bottom:16px}
-body.theme-dark .si-sec{border-color:#334155}
+body.theme-dark .si-sec{border-color:var(--border)}
 .si-sec-tit{font-size:13px;font-weight:700;color:#334155;margin-bottom:4px}
 body.theme-dark .si-sec-tit{color:#cbd5e1}
 .si-sec-sub{font-size:12px;color:#64748b;margin:0 0 14px}
@@ -24,12 +24,11 @@ body.theme-dark .si-sec-tit{color:#cbd5e1}
   font-size:12px;font-weight:600}
 .si-ok{background:#dcfce7;color:#065f46}      body.theme-dark .si-ok{background:#14352a;color:#34d399}
 .si-ko{background:#fee2e2;color:#991b1b}      body.theme-dark .si-ko{background:#3a1d1d;color:#f87171}
-.si-neutro{background:#f1f5f9;color:#475569}  body.theme-dark .si-neutro{background:#1e293b;color:#94a3b8}
+.si-neutro{background:#f1f5f9;color:#475569}  body.theme-dark .si-neutro{background:var(--surface-alt);color:#94a3b8}
 .si-mono{font-family:ui-monospace,Consolas,monospace;font-size:12px}
 .si-avviso{border-left:3px solid #f59e0b;background:#fffbeb;padding:11px 14px;border-radius:0 8px 8px 0;
   font-size:12.5px;line-height:1.55;margin-bottom:14px}
 body.theme-dark .si-avviso{background:#2c2415}
-  
 /* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
 body.theme-dark .si-sec-sub{color:var(--text-light)}
 body.theme-dark .si-f input[type=text],body.theme-dark .si-f input[type=number]{border-color:var(--border)}

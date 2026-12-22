@@ -108,3 +108,6 @@
 .acl-row-form .acl-actions .btn { padding: 5px 10px; font-size: 12px; }
 .acl-empty { padding: 24px; text-align: center; color: var(--text-mid); }
 .acl-pager { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .acl-chip.deny{color:#fca5a5}

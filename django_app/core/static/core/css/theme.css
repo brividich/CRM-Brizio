@@ -9,19 +9,36 @@
   --lh-tight:1.15;--lh-base:1.45;--lh-loose:1.65;--space-1:4px;--space-2:8px;--space-3:12px;--space-4:16px;--control-h:40px;--nav-h:60px;--subnav-h:44px;
   --content-pad-y:22px;--content-pad-x:24px;--sb-w:256px;--sb-w-collapsed:72px;
 }
+/* ── Tema scuro ──────────────────────────────────────────────────────────────
+   Piani: piu' un elemento e' «sopra», piu' e' chiaro. --bg (pagina) < --surface (schede, tabelle) <
+   --surface-alt (testate, riquadri interni) < --surface-raised (menu, finestre).
+   Contrasti minimi su --surface-alt: --text 12:1, --text-mid 8:1, --text-light 5,5:1.
+   --primary/--primary-mid sono il marchio (Branding) schiarito: il navy pieno sparirebbe sul fondo.
+   Pagine e moduli: usare i token; i colori scritti a mano li converte tools/gen_dark_block.py. */
+html:has(>body.theme-dark){color-scheme:dark;background:#0d1420}
 body.theme-dark{
   color-scheme:dark;
-  --bg:#0b1220;--surface:#111a2a;--border:#223147;--text:#e5e7eb;--text-mid:#cbd5e1;--text-light:#94a3b8;
+  --bg:#0d1420;--surface:#151f2e;--surface-alt:#1b2738;--surface-raised:#213046;
+  --border:#2c3b50;--border-strong:#465a76;
+  --text:#e6ebf2;--text-mid:#bcc8d8;--text-light:#96a5ba;
+  --primary:color-mix(in srgb,var(--brand-primary,#002b5c) 55%,#6fb0ff);
+  --primary-mid:color-mix(in srgb,var(--brand-primary-mid,#2f5f89) 60%,#7fb6f5);
+  --topnav-bg:color-mix(in srgb,var(--brand-primary,#002b5c) 62%,#0d1420);
+  --danger:#dc4446;
   --accent-light:rgba(249,115,22,.14);--success-bg:rgba(56,161,105,.18);--warning-bg:rgba(214,158,46,.16);--danger-bg:rgba(229,62,62,.16);
-  --shadow:0 1px 3px rgba(0,0,0,.35),0 8px 24px rgba(0,0,0,.28);
-  /* extra vars usabili nei template per evitare hardcode */
-  --surface-alt:#0f1b2d;--hover-bg:rgba(255,255,255,.05);--stripe-bg:rgba(255,255,255,.03);
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 6px 20px rgba(0,0,0,.24);
+  --hover-bg:rgba(255,255,255,.05);--stripe-bg:rgba(255,255,255,.025);
   --badge-bg:rgba(255,255,255,.1);--badge-border:rgba(255,255,255,.15);
-  --thead-bg:#0f1b2d;--tbody-hover:rgba(255,255,255,.04);
-  --card-head-bg:#0f1b2d;--section-head-bg:#0f1b2d;
+  --thead-bg:var(--surface-alt);--tbody-hover:rgba(255,255,255,.045);
+  --card-head-bg:var(--surface-alt);--section-head-bg:var(--surface-alt);
 }
+body.theme-dark ::selection{background:rgba(96,165,250,.38);color:#fff}
+body.theme-dark ::placeholder{color:#8595ab;opacity:1}
+/* il compilamento automatico del browser imporrebbe il suo giallo/azzurro chiaro */
+body.theme-dark :is(input,select,textarea):-webkit-autofill{-webkit-text-fill-color:var(--text);box-shadow:0 0 0 100px var(--surface-alt) inset;caret-color:var(--text)}
+body.theme-dark .sidebar,body.theme-dark.nav-side .app-header{background:var(--topnav-bg)}
 /* ── Dark mode overrides: classi globali theme.css con colori hardcoded ── */
-body.theme-dark .main-wrap{background:var(--bg);background:radial-gradient(circle at 16% 0%,color-mix(in srgb,var(--primary-mid) 14%,transparent),transparent 34%),radial-gradient(circle at 92% 7%,color-mix(in srgb,var(--accent) 8%,transparent),transparent 28%),linear-gradient(180deg,var(--surface-alt) 0%,var(--bg) 280px,var(--bg) 100%)}
+body.theme-dark .main-wrap{background:radial-gradient(circle at 16% 0%,color-mix(in srgb,var(--primary-mid) 8%,transparent),transparent 34%),var(--bg)}
 body.theme-dark .btn-back:hover{background:rgba(255,255,255,.07);color:var(--text)}
 body.theme-dark .btn-secondary:hover:not(:disabled):not(.btn-loading){background:rgba(255,255,255,.07)}
 body.theme-dark .stat-icon-wrap.blue{background:rgba(66,153,225,.18)}
@@ -33,17 +50,21 @@ body.theme-dark .badge-danger{background:var(--danger-bg);border-color:rgba(229,
 body.theme-dark .impersonation-banner{background:rgba(154,52,18,.25);border-color:rgba(253,186,116,.2);color:#fed7aa}
 body.theme-dark .postazione-banner{background:rgba(29,78,216,.2);border-color:rgba(147,197,253,.2);color:#bfdbfe}
 body.theme-dark .gs-item:hover,body.theme-dark .gs-item.gs-selected{background:rgba(255,255,255,.07)}
-body.theme-dark .gs-tipo-dipendente .gs-item-icon{background:rgba(29,78,216,.2)}
-body.theme-dark .gs-tipo-asset .gs-item-icon{background:rgba(21,128,61,.2)}
-body.theme-dark .gs-tipo-ticket .gs-item-icon{background:rgba(194,65,12,.2)}
-body.theme-dark .gs-tipo-kickoff .gs-item-icon{background:rgba(126,34,206,.2)}
-body.theme-dark .gs-tipo-task .gs-item-icon{background:rgba(3,105,161,.2)}
-body.theme-dark .gs-tipo-op .gs-item-icon{background:rgba(190,24,93,.2)}
-body.theme-dark .gs-tipo-fai .gs-item-icon{background:rgba(67,56,202,.2)}
-body.theme-dark .gs-tipo-procedura .gs-item-icon{background:rgba(133,77,14,.2)}
-body.theme-dark .gs-tipo-dpi .gs-item-icon{background:rgba(4,120,87,.2)}
-body.theme-dark .gs-tipo-sapere .gs-item-icon{background:rgba(15,118,110,.2)}
-body.theme-dark .notify-banner{background:linear-gradient(135deg,rgba(15,23,42,.9) 0%,rgba(17,26,42,.95) 48%,rgba(17,26,42,.9) 100%);border-color:rgba(255,255,255,.1);box-shadow:0 12px 30px rgba(0,0,0,.35)}
+body.theme-dark .gs-tipo-dipendente .gs-item-icon{background:rgba(29,78,216,.2);color:#93c5fd}
+body.theme-dark .gs-tipo-asset .gs-item-icon{background:rgba(21,128,61,.2);color:#86efac}
+body.theme-dark .gs-tipo-ticket .gs-item-icon{background:rgba(194,65,12,.2);color:#fdba74}
+body.theme-dark .gs-tipo-kickoff .gs-item-icon{background:rgba(126,34,206,.2);color:#d8b4fe}
+body.theme-dark .gs-tipo-task .gs-item-icon{background:rgba(3,105,161,.2);color:#7dd3fc}
+body.theme-dark .gs-tipo-op .gs-item-icon{background:rgba(190,24,93,.2);color:#f9a8d4}
+body.theme-dark .gs-tipo-fai .gs-item-icon{background:rgba(67,56,202,.2);color:#a5b4fc}
+body.theme-dark .gs-tipo-procedura .gs-item-icon{background:rgba(133,77,14,.2);color:#fcd34d}
+body.theme-dark .gs-tipo-dpi .gs-item-icon{background:rgba(4,120,87,.2);color:#86efac}
+body.theme-dark .gs-tipo-sapere .gs-item-icon{background:rgba(15,118,110,.2);color:#5eead4}
+body.theme-dark .notify-banner{background:var(--surface);border-color:var(--border);box-shadow:var(--shadow)}
+body.theme-dark .notify-banner-link{background:var(--primary);color:#fff;box-shadow:none}
+body.theme-dark .notify-banner-kicker{color:#fdba74}
+body.theme-dark .notify-banner-meta{color:var(--text-light)}
+body.theme-dark .notify-live-open{background:rgba(59,130,246,.2);color:#93c5fd}
 body.theme-dark .notify-banner-title{color:var(--text)}
 body.theme-dark .notify-banner-sub{color:var(--text-mid)}
 body.theme-dark .notify-banner-item{background:rgba(255,255,255,.05);border-color:rgba(255,255,255,.1)}

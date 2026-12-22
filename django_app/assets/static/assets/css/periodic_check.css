@@ -308,13 +308,6 @@ body.theme-dark .pc-form-actions{box-shadow:none}
 @media (min-width:1800px){.pc-scan-view{height:820px}}
 .pc-grid-wrap{max-height:none}
 .pc-grid input[type=text]{min-width:56px}
-
-/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
-body.theme-dark .pc-overlay img{background:var(--surface)}
-body.theme-dark .pc-map-view{background:var(--surface)}
-body.theme-dark .pc-pt.is-fixed{background:var(--surface)}
-body.theme-dark .pc-pt span{background:var(--surface);color:var(--text)}
-body.theme-dark .pc-scan-view{background:var(--surface)}
 /* Registrazione: ingressi della ditta da collegare alla verifica */
 .pc-visite{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:6px}
 .pc-visita{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 12px;border:1px solid var(--border,#dbe1ea);border-radius:10px;background:var(--surface,#fff);color:var(--text,#0f172a);cursor:pointer}
@@ -324,3 +317,23 @@ body.theme-dark .pc-scan-view{background:var(--surface)}
 .pc-visita-who{flex:1 1 200px;min-width:0}
 .pc-visite-altri{margin-top:8px}
 .pc-visite-altri summary{cursor:pointer;color:var(--text-mid,#64748b);font-size:var(--fs-sm);font-weight:700}
+
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .pc-seg input:checked + span{color:#fff}
+body.theme-dark .pc-draft{border-color:rgba(214,158,46,.42)}
+body.theme-dark .pc-overlay img{background:var(--surface)}
+body.theme-dark .pc-map-view{background:var(--surface)}
+body.theme-dark .pc-pt.is-fixed{background:var(--surface)}
+body.theme-dark .pc-pt.is-open::after{color:#fca5a5}
+body.theme-dark .pc-pt.is-cat1.is-open::after{color:#fcd34d}
+body.theme-dark .pc-map-wo.is-none{color:var(--mk-late,#fca5a5)}
+body.theme-dark .pc-pt span{background:var(--surface);color:var(--text)}
+body.theme-dark .pc-seg-s0{fill:#fca5a5}
+body.theme-dark .pc-seg-s1{fill:#fcd34d}
+body.theme-dark .pc-guide-body > span{color:var(--text-mid,#64748b)}
+body.theme-dark .pc-codes span{background:var(--mk-soft)}
+body.theme-dark .pc-objnav-crumb > span:first-child{color:var(--text-mid,#94a3b8)}
+body.theme-dark .pc-todo-item.is-warn{--pc-tone:#fcd34d}
+body.theme-dark .pc-todo-body span{color:var(--text-mid,#64748b)}
+body.theme-dark .pc-grid input.is-out,body.theme-dark .pc-grid td.is-out{color:#fca5a5}
+body.theme-dark .pc-scan-view{background:var(--surface)}

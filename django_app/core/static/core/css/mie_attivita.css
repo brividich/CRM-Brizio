@@ -83,3 +83,11 @@ body.theme-dark .ma-tile.is-on{background:#e5e7eb}
 }
 @media (max-width:768px){.ma-search{font-size:16px}.ma-toggle{min-height:40px}.ma-chip{min-height:36px}}
 @media (prefers-reduced-motion:reduce){.ma *{transition:none!important}}
+body.theme-dark .ma-tile.is-on, body.theme-dark .ma-tile.is-on * { color: #0d1420; }
+
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .ma-tile{background:rgba(255,255,255,.06)}
+body.theme-dark .ma-tile:hover{background:rgba(255,255,255,.06)}
+body.theme-dark .ma-tile.is-on{border-color:var(--border)}
+body.theme-dark .ma-tile--bad.is-on{color:#fca5a5}
+body.theme-dark .ma-tile--warn.is-on{color:#fcd34d}

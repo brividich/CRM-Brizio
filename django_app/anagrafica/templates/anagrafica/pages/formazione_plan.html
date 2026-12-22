@@ -16,9 +16,9 @@
 .fm-plan-modeswitch a:last-child{border-right:none}
 .fm-plan-modeswitch a:hover{background:#f1f5f9}
 .fm-plan-modeswitch a.is-active{background:#1f87cd;color:#fff}
-body.theme-dark .fm-plan-modeswitch{background:#0f172a;border-color:#334155}
-body.theme-dark .fm-plan-modeswitch a{background:#0f172a;color:#cbd5e1;border-color:#334155}
-body.theme-dark .fm-plan-modeswitch a.is-active{background:#1f87cd;color:#fff}
+body.theme-dark .fm-plan-modeswitch{background:var(--surface);border-color:var(--border)}
+body.theme-dark .fm-plan-modeswitch a{background:var(--surface);color:#cbd5e1;border-color:var(--border)}
+body.theme-dark .fm-plan-modeswitch a.is-active{background:#2874b2;color:#fff}
 
 /* ── MODE: mese (card per mese) ──────────────────────────── */
 .fm-plan-grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(320px,1fr))}
@@ -70,10 +70,10 @@ body.theme-dark .fm-plan-modeswitch a.is-active{background:#1f87cd;color:#fff}
 .fm-cal-ev.tipo-SCADENZA{background:#fee2e2;border-left:3px solid #b91c1c}
 .fm-cal-ev:hover{filter:brightness(.96)}
 .fm-cal-ev .count-pill{display:inline-block;background:#fff;color:#1f87cd;font-weight:700;padding:0 5px;border-radius:8px;margin-left:4px;font-size:9.5px}
-body.theme-dark .fm-cal-grid{background:#0f172a;border-color:#334155}
-body.theme-dark .fm-cal-dow{background:#0b1220;color:#94a3b8;border-color:#334155}
-body.theme-dark .fm-cal-cell{border-color:#1e293b}
-body.theme-dark .fm-cal-cell.is-other{background:#0b1220;color:#475569}
+body.theme-dark .fm-cal-grid{background:var(--surface);border-color:var(--border)}
+body.theme-dark .fm-cal-dow{background:var(--bg);color:#94a3b8;border-color:var(--border)}
+body.theme-dark .fm-cal-cell{border-color:var(--border)}
+body.theme-dark .fm-cal-cell.is-other{background:var(--bg);color:#475569}
 body.theme-dark .fm-cal-day{color:#e2e8f0}
 body.theme-dark .fm-cal-cell.is-today{background:rgba(29,78,216,.15);border-color:#1f87cd}
 body.theme-dark .fm-cal-ev.tipo-CORSO{background:rgba(59,130,246,.18);color:#dbeafe}
@@ -113,41 +113,48 @@ body.theme-dark .fm-cal-ev.tipo-SCADENZA{background:rgba(220,38,38,.18);color:#f
 .fm-mat-marker.tipo-CORSO{background:#1f87cd}
 .fm-mat-marker.tipo-SCADENZA{background:#b91c1c}
 .fm-mat-empty{padding:24px;text-align:center;color:#94a3b8;font-size:12px;font-style:italic}
-body.theme-dark .fm-mat-scroll{background:#0f172a;border-color:#334155}
-body.theme-dark .fm-mat thead th{background:#0b1220;color:#94a3b8;border-color:#334155}
-body.theme-dark .fm-mat thead th.fm-mat-empname{background:#0b1220;border-color:#334155}
-body.theme-dark .fm-mat tbody td{border-color:#1e293b;color:#e2e8f0}
-body.theme-dark .fm-mat tbody td.fm-mat-empname{background:#0f172a;color:#93c5fd;border-color:#334155}
+body.theme-dark .fm-mat-scroll{background:var(--surface);border-color:var(--border)}
+body.theme-dark .fm-mat thead th{background:var(--bg);color:#94a3b8;border-color:var(--border)}
+body.theme-dark .fm-mat thead th.fm-mat-empname{background:var(--bg);border-color:var(--border)}
+body.theme-dark .fm-mat tbody td{border-color:var(--border);color:#e2e8f0}
+body.theme-dark .fm-mat tbody td.fm-mat-empname{background:var(--surface);color:#93c5fd;border-color:var(--border)}
 body.theme-dark .fm-mat tbody tr:hover td{background:rgba(148,163,184,.06)}
 body.theme-dark .fm-mat-cell.is-weekend{background:rgba(148,163,184,.05)}
 
 /* shared month card */
-body.theme-dark .fm-plan-month{background:#0f172a;border-color:#334155}
-body.theme-dark .fm-plan-month-head{background:#0b1220;border-color:#334155}
+body.theme-dark .fm-plan-month{background:var(--surface);border-color:var(--border)}
+body.theme-dark .fm-plan-month-head{background:var(--bg);border-color:var(--border)}
 body.theme-dark .fm-plan-month-title{color:#e2e8f0}
 body.theme-dark .fm-plan-event{color:#cbd5e1}
 body.theme-dark .fm-plan-event:hover{background:rgba(148,163,184,.06)}
 body.theme-dark .fm-plan-event-day{color:#e2e8f0}
 body.theme-dark .fm-plan-event-title{color:#93c5fd}
-body.theme-dark .fm-plan-event-iscritti .nome{background:#1e293b;color:#cbd5e1}
-body.theme-dark .fm-plan-count{background:#1e293b;color:#94a3b8}
-  
+body.theme-dark .fm-plan-event-iscritti .nome{background:var(--surface-alt);color:#cbd5e1}
+body.theme-dark .fm-plan-count{background:var(--surface-alt);color:#94a3b8}
 /* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
-body.theme-dark .fm-plan-modeswitch a:hover{background:var(--surface-alt,#0f1b2d)}
+body.theme-dark .fm-plan-modeswitch a:hover{background:var(--surface-alt,#1b2738)}
 body.theme-dark .fm-plan-month.is-corrente .fm-plan-month-head{background:rgba(59,130,246,.18)}
 body.theme-dark .fm-plan-month-now{color:#93c5fd}
 body.theme-dark .fm-plan-count.fm-plan-count-corso{background:rgba(59,130,246,.18);color:#93c5fd}
 body.theme-dark .fm-plan-count.fm-plan-count-scadenza{background:rgba(229,62,62,.16);color:#fca5a5}
-body.theme-dark .fm-plan-event + .fm-plan-event{border-color:var(--border)}
+body.theme-dark .fm-plan-event + .fm-plan-event{border-top-color:var(--border)}
 body.theme-dark .fm-plan-event-sub{color:var(--text-light)}
 body.theme-dark .fm-plan-event-iscritti{color:var(--text-mid)}
+body.theme-dark .fm-plan-event-empty{color:#94a3b8}
 body.theme-dark .fm-plan-legend{color:var(--text-light)}
 body.theme-dark .fm-cal-nav .fm-cal-title{color:var(--text)}
+body.theme-dark .fm-cal-cell.is-other .fm-cal-day{color:#cbd5e1}
 body.theme-dark .fm-cal-ev{color:var(--text)}
 body.theme-dark .fm-cal-ev .count-pill{background:var(--surface);color:#93c5fd}
 body.theme-dark .fm-mat thead th.is-today{background:rgba(59,130,246,.18);color:#93c5fd}
-body.theme-dark .fm-mat thead th.is-weekend{background:var(--surface-alt,#0f1b2d)}
+body.theme-dark .fm-mat thead th.is-weekend{background:var(--surface-alt,#1b2738);color:#94a3b8}
+body.theme-dark .fm-mat thead th .dow{color:#94a3b8}
 body.theme-dark .fm-mat tbody tr:hover td.fm-mat-empname{background:rgba(59,130,246,.18)}
+body.theme-dark .fm-mat-cell.is-today{background:rgba(29,78,216,.05)}
+body.theme-dark .fm-mat-marker{color:#fff}
+body.theme-dark .fm-mat-marker.tipo-CORSO{background:#1f87cd}
+body.theme-dark .fm-mat-marker.tipo-SCADENZA{background:#b91c1c}
+body.theme-dark .fm-mat-empty{color:#94a3b8}
 </style>
 {% endblock %}
 

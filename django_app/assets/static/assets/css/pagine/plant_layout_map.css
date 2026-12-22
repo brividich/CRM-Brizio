@@ -207,11 +207,19 @@ body.theme-dark{--pl-alarm:#fb7185;--pl-ticket:#f87171;--pl-legal:#fda4af;--pl-o
 .pl-andon span{font:700 10px/1.3 ui-monospace,"Cascadia Mono",Consolas,monospace;color:#8b98a5;text-transform:uppercase;letter-spacing:.06em}
 .pl-andon em{font:800 10px/1.3 ui-monospace,"Cascadia Mono",Consolas,monospace;font-style:normal;color:#fbbf24;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pl-andon-sum{display:flex;gap:10px;flex-wrap:wrap;font:800 11px/1.3 ui-monospace,"Cascadia Mono",Consolas,monospace;color:var(--text-mid)}
-
-/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
-body.theme-dark .pl-view{background:var(--surface)}
-body.theme-dark .pl-pin-label{background:var(--surface);color:var(--text)}
-body.theme-dark .pl-back{color:#93c5fd}
 /* KPI cliccabili: la tessera e' un link; ?mostra=ticket_aperti lascia sulla mappa solo i pin con ticket. */
 a.pl-kpi{text-decoration:none;color:inherit}
 .pl-view.only-tickets .pl-pin:not(.has-tickets){display:none}
+body.theme-dark .pl-area-alert{background:#c93a3a}
+
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .pl-view{background:var(--surface)}
+body.theme-dark .pl-area-shape polygon{stroke:var(--area-color,#93c5fd);fill:var(--area-bg,rgba(37,99,235,.18))}
+body.theme-dark .pl-area.is-poly:hover .pl-area-shape polygon,body.theme-dark .pl-area.is-poly.is-active .pl-area-shape polygon{fill:var(--area-bg-active,#93c5fd)}
+body.theme-dark .pl-misura line{stroke:#fca5a5}
+body.theme-dark .pl-pin-label{background:var(--surface);color:var(--text)}
+body.theme-dark .pl-back{color:#93c5fd}
+body.theme-dark .pl-hmi{--hmi-bright:var(--surface-alt,#1b2738)}
+body.theme-dark .pl-hmi-state.is-stop{color:#fca5a5}
+body.theme-dark .pl-day-seg.is-setup{background:rgba(56,161,105,.24)}
+body.theme-dark .pl-alm-row b{color:#fca5a5}

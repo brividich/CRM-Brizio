@@ -384,14 +384,76 @@ body.theme-dark .acl-cap--amministrazione { border-color: #7aa2d6; color: #7aa2d
 @media (prefers-reduced-motion: reduce) {
   .acl-switch span, .acl-switch span::after, .acl-bank__caret { transition: none; }
 }
-  
+body.theme-dark .acl-tag--live, body.theme-dark .acl-commit button{ color:#16202e }
+body.theme-dark .acl-commit b{ color:#fdba74 }
+body.theme-dark .acl-meter__tags .acl-tag--live{ color:#16202e }
 /* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
-body.theme-dark .acl{--acl-navy:var(--text-mid)}
-body.theme-dark .acl-console__pick select{background:rgba(255,255,255,.06)}
+body.theme-dark .acl{--acl-navy:#3267a5}
+body.theme-dark .acl-console{color:#fff}
+body.theme-dark .acl-console__kind{color:rgba(255, 255, 255, .62)}
+body.theme-dark .acl-console__name{color:#fff}
+body.theme-dark .acl-console__pick select{background:rgba(255,255,255,.06);color:#fff}
+body.theme-dark .acl-console__pick select option{color:var(--text)}
+body.theme-dark .acl-console__pick button{color:#fff}
 body.theme-dark .acl-console__pick button:hover{background:rgba(255,255,255,.06)}
+body.theme-dark .acl-console__pick .acl-console__guide{color:#fff}
 body.theme-dark .acl-console__pick .acl-console__guide:hover{background:rgba(255,255,255,.06)}
+body.theme-dark .acl-meter__count b{color:var(--acl-live)}
+body.theme-dark .acl-meter__of{color:rgba(255, 255, 255, .62)}
 body.theme-dark .acl-meter__bar{background:rgba(255,255,255,.06)}
+body.theme-dark .acl-tag{color:rgba(255, 255, 255, .86)}
+body.theme-dark .acl-panel{background:var(--hub-color-surface,var(--surface))}
+body.theme-dark .acl-panel > h3{color:var(--hub-color-text,var(--text))}
+body.theme-dark .acl-note{color:var(--hub-color-text-muted,var(--text-mid))}
+body.theme-dark .acl-form label{color:var(--hub-color-text-muted,var(--text-mid))}
+body.theme-dark .acl-person{background:var(--hub-color-surface-raised,var(--surface-alt,#1b2738))}
+body.theme-dark .acl-person b{color:var(--hub-color-text,var(--text))}
+body.theme-dark .acl-person span{color:var(--hub-color-text-muted,var(--text-mid))}
+body.theme-dark .acl-person button{color:var(--hub-color-text-muted,var(--text-mid))}
+body.theme-dark .acl-person button:hover{color:var(--hub-status-danger,#fca5a5);background:var(--hub-status-danger-bg,rgba(229,62,62,.16))}
+body.theme-dark .acl-bank{background:var(--hub-color-surface,var(--surface))}
+body.theme-dark .acl-bank__head:hover{background:var(--hub-color-surface-raised,var(--surface-alt,#1b2738))}
+body.theme-dark .acl-bank__name{color:var(--hub-color-text,var(--text))}
+body.theme-dark .acl-bank__track{background:var(--hub-color-border,var(--surface-alt,#1b2738))}
+body.theme-dark .acl-bank__score{color:var(--hub-color-text-muted,var(--text-mid))}
+body.theme-dark .acl-bank__caret{color:var(--hub-color-text-muted,var(--text-mid))}
+body.theme-dark .acl-bulk{background:var(--hub-color-surface-raised,var(--surface-alt,#1b2738))}
+body.theme-dark .acl-bulk__count{color:var(--hub-color-text-muted,var(--text-mid))}
+body.theme-dark .acl-level > select{background:var(--hub-color-surface,var(--surface));color:var(--hub-color-text,var(--text))}
+body.theme-dark .acl-level__hint{color:var(--hub-color-text-muted,var(--text-mid))}
+body.theme-dark .acl-levels-all{background:var(--hub-color-surface-raised,var(--surface-alt,#1b2738))}
+body.theme-dark .acl-levels-all b{color:var(--hub-color-text,var(--text))}
+body.theme-dark .acl-group__name{color:var(--hub-color-text,var(--text))}
+body.theme-dark .acl-group--operativo .acl-group__name::before{background:var(--acl-steel)}
+body.theme-dark .acl-submodule__head{color:var(--hub-color-text,var(--text));background:var(--hub-color-surface-raised,var(--surface-alt,#1b2738))}
+body.theme-dark .acl-submodule__actions .acl-bulk{background:transparent}
+body.theme-dark .acl-grid tbody tr:hover td{background:var(--hub-color-surface-raised,var(--surface-alt,#1b2738))}
+body.theme-dark .acl-routes code{background:var(--hub-color-surface-raised,var(--surface-alt,#1b2738));color:var(--hub-color-text-muted,var(--text-mid))}
+body.theme-dark .acl-routes__more{color:var(--hub-color-text-muted,var(--text-mid))}
+body.theme-dark .acl-perm{color:var(--hub-color-text,var(--text))}
+body.theme-dark .acl-code{color:var(--hub-color-text-muted,var(--text-mid))}
+body.theme-dark .acl-scope{color:var(--hub-color-text-muted,var(--text-mid))}
+body.theme-dark .acl-from{background:var(--hub-color-surface-raised,var(--surface-alt,#1b2738));color:var(--hub-color-text-muted,var(--text-mid))}
+body.theme-dark .acl-area{color:var(--hub-color-text-muted,var(--text-mid))}
+body.theme-dark .acl-bank__name small{color:var(--hub-color-text-muted,var(--text-mid))}
+body.theme-dark .acl-bank__cats{color:var(--hub-color-text-muted,var(--text-mid))}
+body.theme-dark .acl-submodule__meta{color:var(--hub-color-text-muted,var(--text-mid))}
+body.theme-dark .acl-figure{background:var(--hub-color-surface-raised,var(--surface-alt,#1b2738))}
+body.theme-dark .acl-figure b{color:var(--hub-color-text,var(--text))}
+body.theme-dark .acl-figure span{color:var(--hub-color-text-muted,var(--text-mid))}
+body.theme-dark .acl-verify summary{color:var(--hub-color-text,var(--text))}
+body.theme-dark .acl-verify td,body.theme-dark .acl-verify th{color:var(--hub-color-text,var(--text))}
+body.theme-dark .acl-verify th{color:var(--hub-color-text-muted,var(--text-mid))}
+body.theme-dark .acl-cap{color:var(--hub-color-text-muted,var(--text-mid))}
+body.theme-dark .acl-cap--modifica{color:var(--text-light)}
+body.theme-dark .acl-cap--approvazione{color:var(--text-light)}
+body.theme-dark .acl-cap--ignoto{color:var(--acl-live)}
+body.theme-dark .acl-switch span{background:var(--hub-color-border,var(--surface-alt,#1b2738))}
 body.theme-dark .acl-switch span::after{background:var(--surface)}
+body.theme-dark .acl-switch input:checked + span{background:var(--acl-live)}
+body.theme-dark .acl-commit{color:rgba(255, 255, 255, .78)}
+body.theme-dark .acl-commit code{color:#fff}
+body.theme-dark .acl-commit__pending{color:var(--acl-live)}
 </style>
 {% endblock %}
 
