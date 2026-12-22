@@ -43,14 +43,14 @@
     body.theme-dark .am-meter-card { background: #1e2229; border-color: #333; }
     body.theme-dark .am-form select,
     body.theme-dark .am-form input[type=number] { background: #1e2229; color: #e0e0e0; border-color: #444; }
-    body.theme-dark .am-history td { border-color: #2a2a2a; }
-    @media (prefers-color-scheme: dark) {
-      .am-meter-card { background: #1e2229; border-color: #333; }
-    }
-  
+    body.theme-dark .am-history td { border-color: var(--border); }
 /* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .am-panel h4{color:var(--text-primary,var(--text))}
 body.theme-dark .am-meter-card .am-label{color:var(--text-light)}
+body.theme-dark .am-meter-card .am-value{color:var(--text-primary,var(--text))}
 body.theme-dark .am-meter-card .am-unit{color:var(--text-mid)}
+body.theme-dark .am-alert.error{background:rgba(229,62,62,.16);color:#fca5a5;border-color:rgba(229,62,62,.42)}
+body.theme-dark .am-alert.success{background:var(--surface-alt,#1b2738);color:#86efac;border-color:rgba(56,161,105,.42)}
 body.theme-dark .am-history{color:var(--text-mid)}
 body.theme-dark .am-history summary{color:var(--text-mid)}
 body.theme-dark .am-reset{color:var(--text-mid)}

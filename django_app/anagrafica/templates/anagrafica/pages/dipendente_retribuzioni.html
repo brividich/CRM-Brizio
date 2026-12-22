@@ -152,46 +152,22 @@
 .dr-modal .grid > .full { grid-column:1/-1; }
 .dr-modal .actions { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:16px; }
 .dr-modal .right-actions { display:flex; gap:8px; }
-  
-/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
-body.theme-dark .dr-title{color:var(--text)}
-body.theme-dark .dr-sub{color:var(--text-light)}
-body.theme-dark .dr-btn-ghost{background:var(--surface-alt,#0f1b2d);color:var(--text);border-color:var(--border)}
-body.theme-dark .dr-btn-ghost:hover{background:var(--surface-alt,#0f1b2d)}
-body.theme-dark .dr-btn-danger{background:rgba(229,62,62,.16);color:#fca5a5}
-body.theme-dark .dr-btn-danger:hover{background:rgba(229,62,62,.16)}
-body.theme-dark .dr-add-panel{background:var(--surface-alt,#0f1b2d);border-color:var(--border)}
-body.theme-dark .dr-form-label{color:var(--text-light)}
-body.theme-dark .dr-input{border-color:var(--border)}
-body.theme-dark .dr-legend{color:var(--text-light)}
-body.theme-dark .dr-pivot thead th{background:var(--surface-alt,#0f1b2d);color:var(--text);border-color:var(--border)}
-body.theme-dark .dr-pivot thead th.dr-col-date{border-color:var(--border)}
-body.theme-dark .dr-pivot thead th.dr-col-cat-fisso{background:var(--surface-alt,#0f1b2d);color:var(--text)}
-body.theme-dark .dr-pivot thead th.dr-col-cat-variabile{background:rgba(214,158,46,.16);color:#fdba74}
-body.theme-dark .dr-pivot thead th.dr-col-cat-altro{background:rgba(139,92,246,.2);color:#c4b5fd}
-body.theme-dark .dr-pivot thead th.dr-col-cat-totale{background:rgba(56,161,105,.18);color:#86efac}
 body.theme-dark .dr-month-row td{border-color:var(--border)}
-body.theme-dark .dr-month-row td.dr-col-date{background:var(--surface);color:var(--text);border-color:var(--border)}
-body.theme-dark .dr-cell-totale{color:#86efac}
-body.theme-dark .dr-cell-ral{color:#86efac}
-body.theme-dark .dr-modal{background:var(--surface)}
-body.theme-dark .dr-modal h3{color:var(--text)}
-body.theme-dark .dr-modal .sub{color:var(--text-light)}
 
 /* ── Tema scuro: regole a mano (righe alterne, variazioni, linee) ── */
 body.theme-dark .dr-pivot{--dr-line:rgba(148,163,184,.28)}
 body.theme-dark .dr-pivot thead th{border-bottom-color:rgba(148,163,184,.45)}
 /* Intestazioni bloccate: tinta su fondo pieno, altrimenti le righe traspaiono sotto. */
-body.theme-dark .dr-pivot thead th.dr-col-cat-variabile{background:linear-gradient(rgba(214,158,46,.16),rgba(214,158,46,.16)),var(--surface-alt,#0f1b2d)}
-body.theme-dark .dr-pivot thead th.dr-col-cat-altro{background:linear-gradient(rgba(139,92,246,.2),rgba(139,92,246,.2)),var(--surface-alt,#0f1b2d)}
-body.theme-dark .dr-pivot thead th.dr-col-cat-totale{background:linear-gradient(rgba(56,161,105,.18),rgba(56,161,105,.18)),var(--surface-alt,#0f1b2d)}
+body.theme-dark .dr-pivot thead th.dr-col-cat-variabile{background:linear-gradient(rgba(214,158,46,.16),rgba(214,158,46,.16)),var(--surface-alt,#1b2738)}
+body.theme-dark .dr-pivot thead th.dr-col-cat-altro{background:linear-gradient(rgba(139,92,246,.2),rgba(139,92,246,.2)),var(--surface-alt,#1b2738)}
+body.theme-dark .dr-pivot thead th.dr-col-cat-totale{background:linear-gradient(rgba(56,161,105,.18),rgba(56,161,105,.18)),var(--surface-alt,#1b2738)}
 body.theme-dark .dr-month-row td:not(.dr-col-date){background:var(--surface)}
-body.theme-dark .dr-hbar{background:var(--surface-alt,#0f1b2d);scrollbar-color:#94a3b8 transparent}
+body.theme-dark .dr-hbar{background:var(--surface-alt,#1b2738);scrollbar-color:#94a3b8 transparent}
 body.theme-dark .dr-year-row td{border-bottom-color:var(--dr-line)}
 body.theme-dark .dr-month-row td{color:var(--text);border-bottom-color:var(--dr-line)}
 body.theme-dark .dr-pivot .dr-col-date{border-right-color:var(--dr-line)}
 body.theme-dark .dr-month-row:nth-child(odd) td.dr-col-date,
-body.theme-dark .dr-month-row:nth-child(odd) td:not(.dr-col-date){background:var(--surface-alt,#0f1b2d)}
+body.theme-dark .dr-month-row:nth-child(odd) td:not(.dr-col-date){background:var(--surface-alt,#1b2738)}
 body.theme-dark .dr-month-row td.dr-cell-totale,
 body.theme-dark .dr-month-row td.dr-cell-ral{color:#86efac}
 body.theme-dark .dr-cell.changed{background:#1e3f73 !important}
@@ -204,6 +180,33 @@ body.theme-dark .dr-legend .sw{border-color:var(--border)}
 body.theme-dark .dr-legend .sw-var{background:#1e3f73}
 body.theme-dark .dr-legend .sw-tot{background:#14532d}
 body.theme-dark .dr-legend .sw-man{background:transparent;box-shadow:inset 0 0 0 1px #8b5cf6}
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .dr-title{color:var(--text)}
+body.theme-dark .dr-sub{color:var(--text-light)}
+body.theme-dark .dr-btn-ghost{background:var(--surface-alt,#1b2738);color:var(--text);border-color:var(--border)}
+body.theme-dark .dr-btn-ghost:hover{background:var(--surface-alt,#1b2738)}
+body.theme-dark .dr-btn-primary{background:#3267a5}
+body.theme-dark .dr-btn-primary:hover{background:#08142d}
+body.theme-dark .dr-btn-danger{background:rgba(229,62,62,.16);color:#fca5a5}
+body.theme-dark .dr-btn-danger:hover{background:rgba(229,62,62,.16)}
+body.theme-dark .dr-add-panel{background:var(--surface-alt,#1b2738);border-color:var(--border)}
+body.theme-dark .dr-form-label{color:var(--text-light)}
+body.theme-dark .dr-input{border-color:var(--border)}
+body.theme-dark .dr-legend{color:var(--text-light)}
+body.theme-dark .dr-pivot thead th{background:var(--surface-alt,#1b2738);color:var(--text)}
+body.theme-dark .dr-pivot thead th.dr-col-date{border-right-color:var(--border)}
+body.theme-dark .dr-pivot thead th.dr-col-cat-fisso{background:var(--surface-alt,#1b2738);color:var(--text)}
+body.theme-dark .dr-pivot thead th.dr-col-cat-variabile{color:#fdba74}
+body.theme-dark .dr-pivot thead th.dr-col-cat-altro{color:#c4b5fd}
+body.theme-dark .dr-pivot thead th.dr-col-cat-totale{color:#86efac}
+body.theme-dark .dr-year-row td{background:#0f172a;color:#f1f5f9}
+body.theme-dark .dr-month-row td{background:var(--surface)}
+body.theme-dark .dr-month-row td.dr-col-date{background:var(--surface);color:var(--text);border-right-color:var(--border)}
+body.theme-dark .dr-cell-totale{color:#86efac}
+body.theme-dark .dr-cell-ral{color:#86efac}
+body.theme-dark .dr-modal{background:var(--surface)}
+body.theme-dark .dr-modal h3{color:var(--text)}
+body.theme-dark .dr-modal .sub{color:var(--text-light)}
 </style>
 {% endblock %}
 

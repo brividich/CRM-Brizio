@@ -260,3 +260,25 @@ body.theme-dark .dpi-empty { color:var(--text-light); }
   .banco-scheda { position:static; scroll-margin-top:80px; }
   .dpi-persona { scroll-margin-top:80px; }
 }
+
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .dpi-hero{background:linear-gradient(135deg,#166534 0%,#15803d 60%,#16a34a 100%);color:#fff}
+body.theme-dark .dpi-hero a{color:#fff}
+body.theme-dark .dpi-kpi-box:hover{border-color:var(--border-strong,#465a76)}
+body.theme-dark .banco-persona:hover,body.theme-dark .banco-persona.attiva{border-color:var(--border-strong,#465a76)}
+body.theme-dark #banco-annulla button{background:rgba(255,255,255,.06);color:#fff}
+body.theme-dark #banco-annulla #banco-annulla-si{background:var(--surface);color:var(--text)}
+body.theme-dark .banco-link{background:none}
+body.theme-dark .dpi-riga-attesa .dpi-riga-ico{color:var(--text-light)}
+body.theme-dark .dpi-btn-green{background:#16a34a;color:#fff}
+body.theme-dark .dpi-btn-green:hover{background:#15803d}
+body.theme-dark .dpi-btn-blue{background:#0369a1;color:#fff}
+body.theme-dark .dpi-btn-blue:hover{background:#075985}
+body.theme-dark .dpi-btn-orange{background:#ea580c;color:#fff}
+body.theme-dark .dpi-btn-orange:hover{background:#c2410c}
+body.theme-dark .banco-rapido:hover{border-color:rgba(56,161,105,.42)}
+body.theme-dark .banco-rapido-altro:hover{background:var(--surface-alt,#1b2738);border-color:var(--border-strong,#465a76)}
+body.theme-dark .banco-chiudi:hover{background:var(--surface-alt,#1b2738)}
+body.theme-dark .banco-tessera:hover{background:var(--surface)}
+body.theme-dark .banco-nessun-dpi{color:#94a3b8}
+body.theme-dark .banco-stepper button:hover{background:var(--surface-alt,#1b2738)}

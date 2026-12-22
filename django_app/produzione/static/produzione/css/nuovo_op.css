@@ -32,3 +32,6 @@
 .nop-apri{display:inline-flex;align-items:center;gap:4px;border:0;background:none;padding:0;color:var(--accent);font-weight:700;font-size:12px;cursor:pointer;font-family:inherit}
 .nop-apri:hover{text-decoration:underline}
 @media (max-width:480px){.nop-riga{grid-template-columns:1fr 1fr}.nop-riga .nop-campo:last-child{grid-column:span 2}}
+
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .nop-err{color:#fca5a5}

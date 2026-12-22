@@ -105,3 +105,6 @@
     justify-content: flex-start;
   }
 }
+
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .hub-page-header__eyebrow{color:#93c5fd}

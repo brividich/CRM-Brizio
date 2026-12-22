@@ -78,7 +78,7 @@ html.soc-drawer-open { overflow: hidden; }
 }
 
 /* ── Tema scuro (gemelli scritti a mano) ── */
-body.theme-dark .has-selection .sec-bulk-bar { background: var(--surface-alt, #0f1b2d); border-color: #60a5fa; }
+body.theme-dark .has-selection .sec-bulk-bar { background: var(--surface-alt, #1b2738); border-color: #60a5fa; }
 body.theme-dark tr.has-preview:hover > td { background: rgba(147, 197, 253, .06); }
 body.theme-dark tr.is-previewed > td,
 body.theme-dark table tr:has(.sec-bulk-item:checked) > td { background: rgba(59, 130, 246, .16); }
@@ -86,3 +86,17 @@ body.theme-dark .soc-drawer-backdrop { background: rgba(0, 0, 0, .5); }
 body.theme-dark .soc-drawer-panel { background: var(--surface, #111827); box-shadow: -12px 0 32px rgba(0, 0, 0, .5); }
 body.theme-dark .soc-drawer a:not(.sec-button):not(.sec-button-primary):not(.btn) { color: #93c5fd; }
 body.theme-dark .soc-drawer .sec-action-result.sec-error { color: #fca5a5; }
+
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .sec-bulk-bar{color:var(--text-mid)}
+body.theme-dark .has-selection .sec-bulk-bar{color:var(--text)}
+body.theme-dark form[data-bulk]:not(.has-selection) .sec-bulk-count::after{color:var(--text-light)}
+body.theme-dark .soc-drawer-panel{color:var(--text)}
+body.theme-dark .soc-drawer-nav,body.theme-dark .soc-drawer-close{color:var(--text)}
+body.theme-dark .soc-drawer-pos{color:var(--text-light)}
+body.theme-dark .soc-drawer-loading{color:var(--text-light)}
+body.theme-dark .soc-drawer .pv-sub,body.theme-dark .soc-drawer .pv-text{color:var(--text-mid)}
+body.theme-dark .soc-drawer .pv-text{color:var(--text)}
+body.theme-dark .soc-drawer .pv-h{color:var(--text-mid)}
+body.theme-dark .soc-drawer .pv-empty{color:var(--text-light)}
+body.theme-dark .soc-drawer a{color:#93c5fd}

@@ -27,8 +27,6 @@
     background: #fff;
     box-shadow: 0 24px 60px rgba(0, 0, 0, .5);
   }
-
-/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
 body.theme-dark .af-open{color:#fca5a5}
 body.theme-dark .af-doc-file-status{color:var(--text-light)}
 body.theme-dark .af-kpi-tile--warn{background:rgba(214,158,46,.16)}
@@ -53,7 +51,6 @@ body.theme-dark .af-qr-frame{background:var(--surface)}
 body.theme-dark .af-map-zone{background:var(--surface)}
 body.theme-dark .af-map-whole summary{color:#93c5fd}
 body.theme-dark .af-map-full{background:var(--surface)}
-body.theme-dark .af-lightbox-img{background:var(--surface)}
 /* Pulsante «Registra» della testata e delle righe scadenza */
 .af-register-pop{min-width:320px;max-width:min(440px,90vw)}
 .af-register-pop a{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
@@ -63,3 +60,8 @@ body.theme-dark .af-lightbox-img{background:var(--surface)}
 .af-doc-folder-scope{display:inline-flex;gap:12px;flex-wrap:wrap;align-items:center;font-size:var(--fs-sm);color:var(--text,#0f172a)}
 .af-doc-folder-scope label{display:inline-flex;gap:4px;align-items:center;cursor:pointer}
 .af-doc-tab-scope{font-size:var(--fs-2xs);font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--text-mid,#64748b);margin-left:4px}
+
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .af-lightbox-img{background:var(--surface)}
+body.theme-dark .af-doc-folder-scope{color:var(--text,#0f172a)}
+body.theme-dark .af-doc-tab-scope{color:var(--text-mid,#64748b)}

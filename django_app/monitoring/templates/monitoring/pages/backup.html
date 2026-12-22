@@ -50,7 +50,10 @@
     .bk-btn[disabled]{opacity:.55;cursor:not-allowed}
     .bk-pager{display:flex;gap:10px;align-items:center;margin-top:10px;font-size:13px}
     @media (max-width:700px){.bk-table .hide-sm{display:none}}
-  </style>
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .bk-badge.fail{color:#fca5a5}
+body.theme-dark .bk-table .err{color:#fca5a5}
+</style>
 
   <div class="bk-top">
     <a class="bk-btn secondary" href="{% url 'report_conformita:report' 'backup-integrita' %}" title="Report «Backup e integrità» del periodo, in PDF ed Excel">📄 Report</a>

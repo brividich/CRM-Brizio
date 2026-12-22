@@ -3,6 +3,9 @@
 .rp-tabs a{padding:8px 14px;border-radius:999px;border:1px solid var(--border,#dbe3ef);background:var(--surface,#fff);color:var(--text,#16253c);text-decoration:none;font-weight:650;font-size:14px}
 .rp-tabs a:hover{border-color:#93c5fd}
 .rp-tabs a[aria-current="page"]{background:#2563eb;border-color:#2563eb;color:#fff}
+body.theme-dark .rp-tabs a[aria-current="page"]{color:#fff}
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .rp-tabs a:hover{border-color:rgba(59,130,246,.42)}
 </style>
 <nav class="rp-tabs" aria-label="Report del modulo asset">
   <a href="{% url 'assets:report_catalog' %}"{% if tab_report == "catalogo" %} aria-current="page"{% endif %}>Catalogo report</a>

@@ -23,14 +23,16 @@
 .rq-fare div { flex:1; min-width:0; }
 .rq-fare strong { display:block; font-size:13.5px; color:#0f172a; }
 .rq-fare small { display:block; font-size:12px; color:#64748b; }
-body.theme-dark .rq-cerca { background:var(--surface-alt,#0f1b2d); border-color:var(--border); color:var(--text); }
-body.theme-dark .rq-scegli tbody tr[data-sc-riga]:hover td { background:var(--surface-alt,#0f1b2d); }
+body.theme-dark .rq-cerca { background:var(--surface-alt,#1b2738); border-color:var(--border); color:var(--text); }
+body.theme-dark .rq-scegli tbody tr[data-sc-riga]:hover td { background:var(--surface-alt,#1b2738); }
 body.theme-dark .rq-scegli tbody tr.is-scelta td { background:#1e3a5f; color:#fff; }
 body.theme-dark .rq-fare { border-color:var(--border); }
 body.theme-dark .rq-fare.is-urgente { background:rgba(245,158,11,.12); }
 body.theme-dark .rq-fare strong { color:var(--text); }
 body.theme-dark .rq-fare small { color:var(--text-light); }
 body.theme-dark .rq-fare > b { color:#7cc0f0; }
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .rq-fare.is-urgente > b{color:#fdba74}
 </style>
 {% endblock %}
 

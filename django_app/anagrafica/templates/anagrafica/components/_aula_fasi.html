@@ -11,9 +11,15 @@
 .af-body h3{margin:0;font-size:15px;color:#0c2545}
 .af-body p{margin:2px 0 0;font-size:12.5px;color:#64748b}
 .af-az{display:flex;gap:8px;flex-wrap:wrap}
-body.theme-dark .af-step,body.theme-dark .af-body{background:#111c33;border-color:#334155}
+body.theme-dark .af-step,body.theme-dark .af-body{background:var(--surface);border-color:var(--border)}
 body.theme-dark .af-step.on{background:rgba(255,107,0,.12)}
 body.theme-dark .af-t,body.theme-dark .af-body h3{color:#e2e8f0}
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .af-n{background:var(--surface-alt,#1b2738);color:var(--text-mid)}
+body.theme-dark .af-step.on .af-n{background:#ff6b00;color:#fff}
+body.theme-dark .af-step.fatto .af-n{background:#16a34a;color:#fff}
+body.theme-dark .af-d{color:var(--text-light)}
+body.theme-dark .af-body p{color:var(--text-light)}
 </style>
 {% if aula_fase != "annullata" %}<div class="af" role="list" aria-label="Fasi dell'edizione">
   <div class="af-step{% if aula_fase == 'prima' %} on{% else %} fatto{% endif %}" role="listitem">

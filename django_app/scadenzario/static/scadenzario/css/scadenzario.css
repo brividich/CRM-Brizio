@@ -86,3 +86,12 @@ a.sz-kpi:hover { border-color:#93c5fd; }
 .sz-massa-mail { flex:1 1 260px; }
 .sz-massa-mail input { width:100%; }
 @media (max-width:720px) { .sz-title { font-size:20px; } .sz-form { grid-template-columns:1fr; } }
+
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .sz-err{color:#fca5a5}
+body.theme-dark .sz-kpi b{color:var(--text,#0f172a)}
+body.theme-dark a.sz-kpi:hover{border-color:rgba(59,130,246,.42)}
+body.theme-dark .sz-controllo:hover{border-color:rgba(59,130,246,.42)}
+body.theme-dark .sz-controllo > b{color:#fcd34d}
+body.theme-dark .sz-controllo.grave > b{color:#fca5a5}
+body.theme-dark .sz-massa{border-color:rgba(59,130,246,.42)}

@@ -9,11 +9,13 @@
   <link rel="icon" href="{{ portal_branding.brand_favicon }}">
   {% endif %}
   <link rel="stylesheet" href="{% static 'core/vendor/outfit/outfit.css' %}">
-  <link rel="stylesheet" href="{% static 'core/css/theme.css' %}?v=20261217">
+  <link rel="stylesheet" href="{% static 'core/css/theme.css' %}?v=20261222">
   <link rel="stylesheet" href="{% static 'core/css/hub-percorso.css' %}?v=20261121a">
   <link rel="stylesheet" href="{% static 'core/css/dark-safety.css' %}">
   <style>
     :root {
+      --brand-primary: {{ portal_branding.brand_primary_color }};
+      --brand-primary-mid: {{ portal_branding.brand_primary_mid_color }};
       --primary: {{ portal_branding.brand_primary_color }};
       --primary-mid: {{ portal_branding.brand_primary_mid_color }};
       --accent: {{ portal_branding.brand_accent_color }};
@@ -27,7 +29,7 @@
   </style>
   <link rel="stylesheet" href="{% static 'core/css/tokens.css' %}">
   <link rel="stylesheet" href="{% static 'core/css/layout.css' %}">
-  <link rel="stylesheet" href="{% static 'core/css/components.css' %}?v=20261128a">
+  <link rel="stylesheet" href="{% static 'core/css/components.css' %}?v=20261222">
   <link rel="stylesheet" href="{% static 'core/css/hub.css' %}">
   <link rel="stylesheet" href="{% static 'monitoring/css/monitoring.css' %}?v=20261101">
   <link rel="stylesheet" href="{% static 'core/css/fm-table-enhanced.css' %}?v=20261218a">
@@ -105,7 +107,7 @@
 {# Selezione multipla (form[data-bulk]) e pannello laterale di anteprima ([data-preview]) per tutto il portale. #}
 <script src="{% static 'core/js/hub-bulk-pannello.js' %}?v=20261124a" defer></script>
 {# Regole grafiche comuni: finestre (data-hub-apri), menu «⋯» di riga, dropdown tenuti dentro lo schermo. #}
-<script src="{% static 'core/js/hub-regole.js' %}?v=20261209" defer></script>
+<script src="{% static 'core/js/hub-regole.js' %}?v=20261222" defer></script>
 {# Tom Select: tutte le tendine ricercabili mentre si digita (fallback nativo, esclusione con data-no-search). #}
 <script src="{% static 'core/vendor/tom-select/tom-select.complete.min.js' %}" defer></script>
 <script src="{% static 'core/js/tomselect-init.js' %}?v=12" defer></script>

@@ -44,7 +44,7 @@ body.theme-dark .es-s-tab a.rq-btn { color:var(--text); }
 .rq-tb td:first-child small, .rq-tb-mansione small { color:#64748b; }
 body.theme-dark .rq-tb td.rq-manca { background:rgba(245,158,11,.14); }
 .rq-nota { font-size:12.5px; color:#64748b; }
-body.theme-dark .rq-gruppo { background:var(--surface-alt,#0f1b2d); border-color:var(--border); color:var(--text-light); }
+body.theme-dark .rq-gruppo { background:var(--surface-alt,#1b2738); border-color:var(--border); color:var(--text-light); }
 body.theme-dark .rq-passo, body.theme-dark .rq-filtri a, body.theme-dark .rq-btn { background:var(--surface); border-color:var(--border); color:var(--text-light); }
 body.theme-dark .rq-passo b, body.theme-dark .rq-testa h1, body.theme-dark .rq-tocca b { color:var(--text); }
 body.theme-dark .rq-passo.is-ora, body.theme-dark .rq-filtri a.is-scelto { background:#1e3a5f; border-color:#2563a8; color:#fff; }
@@ -54,7 +54,7 @@ body.theme-dark .rq-tocca { background:rgba(245,158,11,.12); border-color:rgba(2
 body.theme-dark .rq-tocca p, body.theme-dark .rq-nota, body.theme-dark .rq-form label, body.theme-dark .rq-form legend { color:var(--text-light); }
 body.theme-dark .rq-btn { color:var(--text); }
 body.theme-dark .rq-btn-p { background:#ff6b00; border-color:#ff6b00; color:#fff; }
-body.theme-dark .rq-form select, body.theme-dark .rq-form textarea, body.theme-dark .rq-tocca input[type=text], body.theme-dark .rq-scelte label { background:var(--surface-alt,#0f1b2d); border-color:var(--border); color:var(--text); }
+body.theme-dark .rq-form select, body.theme-dark .rq-form textarea, body.theme-dark .rq-tocca input[type=text], body.theme-dark .rq-scelte label { background:var(--surface-alt,#1b2738); border-color:var(--border); color:var(--text); }
 body.theme-dark .rq-errore { background:rgba(239,68,68,.16); border-color:rgba(239,68,68,.5); color:#fca5a5; }
 @media (max-width:900px) {
   .rq-passi { flex-direction:column; }
@@ -62,5 +62,14 @@ body.theme-dark .rq-errore { background:rgba(239,68,68,.16); border-color:rgba(2
   .rq-passo:first-child { border-radius:12px 12px 0 0; }
   .rq-passo:last-child { border-radius:0 0 12px 12px; }
   .rq-tocca form { margin-left:0; width:100%; }
+}
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .rq-gruppo + .es-tab-wrap,body.theme-dark .rq-gruppo + .es-s-vuoto{border-bottom-color:var(--border)}
+body.theme-dark .rq-passo.is-fatto b::before{color:#86efac}
+body.theme-dark .rq-passo.is-ora b{color:var(--text)}
+body.theme-dark .rq-tb td small{color:#fcd34d}
+body.theme-dark .rq-tb td:first-child small,body.theme-dark .rq-tb-mansione small{color:var(--text-light)}
+@media (max-width:900px){
+body.theme-dark .rq-passo + .rq-passo{border-left-color:var(--border)}
 }
 </style>

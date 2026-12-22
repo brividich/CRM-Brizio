@@ -15,6 +15,15 @@
 .se-p{display:inline-block;border-radius:999px;padding:1px 9px;font-size:11.5px;font-weight:700;white-space:nowrap}
 .se-ok{background:#dcfce7;color:#166534}.se-ko{background:#fee2e2;color:#991b1b}.se-wa{background:#fef3c7;color:#92400e}.se-in{background:#e0e7ff;color:#3730a3}.se-gr{background:#f1f5f9;color:#475569}
 .se-meta{color:#64748b;font-size:12.5px;margin-top:4px}
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .se-t th{color:var(--text-light)}
+body.theme-dark .se-t td small{color:var(--text-light)}
+body.theme-dark .se-ok{background:rgba(56,161,105,.18);color:#86efac}
+body.theme-dark .se-ko{background:rgba(229,62,62,.16);color:#fca5a5}
+body.theme-dark .se-wa{background:rgba(214,158,46,.16);color:#fcd34d}
+body.theme-dark .se-in{background:rgba(139,92,246,.2);color:#c4b5fd}
+body.theme-dark .se-gr{background:var(--surface-alt,#1b2738);color:var(--text-mid)}
+body.theme-dark .se-meta{color:var(--text-light)}
 </style>
 {% endblock %}
 {% block subnav %}{% include "anagrafica/components/subnav.html" %}{% endblock %}

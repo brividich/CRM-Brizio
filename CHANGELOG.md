@@ -19,6 +19,15 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 - **Skill Matrix**: le caselle vuote non sono più pulsanti, la pagina intera pesa circa un settimo. Clic e scheda come prima; con le frecce ci si sposta fra le caselle, Invio apre (`skill_matrix_macchina.html`).
 - **Esplora la struttura, Centri di costo, Reparti e capi, Organigramma, scheda della competenza, Mansioni**: persone, capi, ruoli e configurazione letti una volta per pagina (`esplora_struttura.py`, `carico_mansioni.py`, `centri_costo_albero.py`, `competenze_catalogo.py`, `views_centri_costo.py`, `views_capi_reparti.py`, `views/struttura.py`).
 
+### Tema scuro rivisto su tutto il portale (22/12/2026)
+- Testi scuri su fondo scuro corretti in tutte le pagine: casi illeggibili da 146 a meno di 10, misurati su 721 pagine con dati di prova. Tema chiaro invariato.
+- Colori coerenti: sfondo, schede, testate e popup su quattro piani, bordi e blu uguali ovunque (`core/css/theme.css`, `tokens.css`, `components.css`, `base.html`); anche calendari, tendine, campi del browser e barre di scorrimento.
+- Etichette attive, pulsanti e stati (schede, filtri, badge) di nuovo riconoscibili in scuro: prima il blocco generato copriva lo stato attivo.
+- Grafici leggibili in scuro (`core/js/chart-helper.js`, statistiche sicurezza).
+- Stampa dal tema scuro sempre su fondo chiaro (`core/js/hub-regole.js`); tolto lo scuro che seguiva il PC anche con portale chiaro (contatori, verifiche periodiche, pagina QR).
+- `tools/gen_dark_block.py` riscritto (`--tutti --apply`, `--tutti --check`), `tools/gen_dark_safety.py` esteso; blocchi rigenerati nei CSS e template dei moduli. Regole in `docs/ai/04_FRONTEND_DIRECTION.md`.
+- Nessuna migrazione. Serve `collectstatic`.
+
 ### Manutenzione straordinaria nei ticket (22/12/2026)
 - «+ Straordinaria», «Apri ticket manutenzione» e «Registra» della scheda asset aprono un ticket con l'asset già scelto (IT su PC e server); dal ticket non si creano più ordini di lavoro (`tickets/views.py` risponde 410) e quelli esistenti restano visibili.
 - Nuovo `assets/services/lavori_ticket.py`: i ticket di manutenzione risolti o chiusi entrano in costi dell'asset, budget, MTTR, fermi, report «Costi e ore», report 90 giorni e scheda della ditta. Un ticket con il suo OdL si conta una volta.

@@ -55,16 +55,21 @@ body.theme-dark {
      anche quando body.theme-dark cambia --surface. Vanno quindi ridichiarati
      qui, altrimenti le superfici dei componenti restano bianche in tema scuro
      mentre il testo diventa chiaro - cioe' illeggibili. */
-  --hub-color-bg: var(--bg, #0b1220);
-  --hub-color-surface: var(--surface, #111a2a);
-  --hub-color-surface-raised: var(--surface-alt, #0f1b2d);
-  --hub-color-border: var(--border, #223147);
-  --hub-color-text: var(--text, #e5e7eb);
-  --hub-color-text-muted: var(--text-mid, #cbd5e1);
+  --hub-color-bg: var(--bg, #0d1420);
+  --hub-color-surface: var(--surface, #151f2e);
+  --hub-color-surface-raised: var(--surface-alt, #1b2738);
+  --hub-color-border: var(--border, #2c3b50);
+  --hub-color-text: var(--text, #e6ebf2);
+  --hub-color-text-muted: var(--text-mid, #bcc8d8);
   --hub-color-text-soft: var(--text-light, #94a3b8);
-  --hub-status-info-bg: rgba(31, 135, 205, .18);
+  --hub-color-navy: var(--primary);
+  --hub-color-steel: var(--primary-mid);
+  --hub-color-orange-soft: var(--accent-light);
+  --hub-status-success-bg: var(--success-bg);
+  --hub-status-warning-bg: var(--warning-bg);
+  --hub-status-danger: var(--danger);
+  --hub-status-danger-bg: var(--danger-bg);
+  --hub-status-info: #60a5fa;
+  --hub-status-info-bg: rgba(59, 130, 246, .18);
   --hub-status-neutral-bg: rgba(255, 255, 255, .08);
 }
-
-/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
-body.theme-dark{--hub-color-navy:#93c5fd;--hub-color-bg:var(--surface);--hub-color-surface:var(--surface);--hub-color-surface-raised:var(--surface-alt,#0f1b2d);--hub-color-border:var(--border);--hub-color-text:var(--text);--hub-color-text-muted:var(--text-mid);--hub-status-success-bg:var(--surface);--hub-status-warning-bg:var(--surface);--hub-status-danger-bg:rgba(229,62,62,.16);--hub-status-info-bg:var(--surface);--hub-status-neutral-bg:var(--surface-alt,#0f1b2d)}

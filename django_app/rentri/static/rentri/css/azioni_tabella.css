@@ -46,13 +46,19 @@ body.theme-dark .rn-fam-consolida { background:rgba(56,161,105,.16); color:#86ef
 body.theme-dark .rn-dlg-box { background:var(--surface); color:var(--text); }
 body.theme-dark .rn-dlg-t { color:var(--text); }
 body.theme-dark .rn-dlg-x, body.theme-dark .rn-dlg-lbl, body.theme-dark .rn-dlg-sez, body.theme-dark .rn-dlg-nota, body.theme-dark .rn-dlg-modo small { color:var(--text-mid); }
-body.theme-dark .rn-dlg-riepilogo, body.theme-dark .rn-dlg-modo { background:var(--surface-alt, #17222f); border-color:var(--border); }
+body.theme-dark .rn-dlg-riepilogo, body.theme-dark .rn-dlg-modo { background:var(--surface-alt, #1b2738); border-color:var(--border); }
 body.theme-dark .rn-dlg-modo:has(input:checked) { border-color:var(--text-mid); }
 body.theme-dark .rn-dlg-avviso { background:rgba(234,179,8,.12); border-color:rgba(234,179,8,.35); color:#fde68a; }
-body.theme-dark .rn-dlg textarea { background:var(--surface-alt, #17222f); border-color:var(--border); }
-body.theme-dark .rn-dlg-btn { background:var(--surface-alt, #17222f); border-color:var(--border); color:var(--text); }
+body.theme-dark .rn-dlg textarea { background:var(--surface-alt, #1b2738); border-color:var(--border); }
+body.theme-dark .rn-dlg-btn { background:var(--surface-alt, #1b2738); border-color:var(--border); color:var(--text); }
 body.theme-dark .rn-dlg-btn-primary { background:#2b4c7e; border-color:#2b4c7e; color:#fff; }
 body.theme-dark .rn-dlg-btn-danger { background:#b91c1c; border-color:#b91c1c; color:#fff; }
 body.theme-dark .rn-dlg-tab td { border-color:var(--border); }
-body.theme-dark .rn-dlg-tipo { background:var(--surface-alt, #17222f); color:var(--text); }
+body.theme-dark .rn-dlg-tipo { background:var(--surface-alt, #1b2738); color:var(--text); }
 body.theme-dark .rn-dlg-manca { color:#fdba74; }
+
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .rn-fam-consolida:hover{background:rgba(56,161,105,.18)}
+body.theme-dark .rn-fam-trasmetti:hover{background:rgba(59,130,246,.18)}
+body.theme-dark .rn-dlg-modo:has(input:checked){background:var(--surface-alt,#1b2738)}
+body.theme-dark .rn-dlg details summary{color:var(--text-mid)}

@@ -177,3 +177,13 @@ body.theme-dark .bw-logo--scuro { display: inline; }
 button.sb-user-pref { width: 100%; border: 0; font: inherit; font-size: var(--fs-sm); font-weight: 600; text-align: left; cursor: pointer; }
 .bw-login-firma { display: flex; align-items: center; justify-content: center; gap: 4px; margin-top: 6px; text-align: center; color: #6f7f98; font-size: 11.5px; }
 @media print { .bw-piede { display: none !important; } }
+
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .hub-btn.hub-btn--primario:hover{background:var(--primary)}
+body.theme-dark .hub-btn--pericolo,body.theme-dark .hub-btn.hub-btn--pericolo{color:#fca5a5}
+body.theme-dark .hub-kpi__n{color:var(--text)}
+body.theme-dark .hub-kpi--pericolo .hub-kpi__n{color:#fca5a5}
+body.theme-dark .hub-kpi.is-zero .hub-kpi__n{color:var(--text-light)}
+body.theme-dark .hub-azioni-sotto .is-pericolo{color:#fca5a5}
+body.theme-dark .hub-finestra__voci .is-pericolo{color:#fca5a5}
+body.theme-dark .bw-login-firma{color:var(--text-light)}

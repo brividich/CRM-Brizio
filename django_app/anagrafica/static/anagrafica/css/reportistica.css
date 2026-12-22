@@ -64,7 +64,7 @@
 .rp-blocco:not([data-tipo="PAGINA"]) .rp-only-pagina,
 .rp-blocco[data-tipo="SEZIONE"] [data-rp-label-testo] { display: none; }
 .rp-filtro { width: 100%; margin-bottom: 4px; padding: 6px 10px; font-size: 12.5px; border: 1px solid var(--hub-line); border-radius: 7px; background: var(--hub-surface); color: var(--hub-ink); }
-body.theme-dark .rp-filtro { background: var(--surface-alt, #17222f); border-color: var(--border); color: var(--text); }
+body.theme-dark .rp-filtro { background: var(--surface-alt, #1b2738); border-color: var(--border); color: var(--text); }
 .rp-sez-info { font-size: 12px; color: var(--hub-muted); line-height: 1.5; }
 .rp-sez-info b { color: var(--hub-slate); }
 .rp-flags { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -207,8 +207,8 @@ body.theme-dark .rp-blocco-head,
 body.theme-dark .rp-doc-info th,
 body.theme-dark .rp-doc .rp-omessa,
 body.theme-dark .rp-more,
-body.theme-dark .rp-segnaposto code { background: var(--surface-alt, #17222f); color: var(--text-mid); border-color: var(--border); }
-body.theme-dark .rp-blocco-tools button { background: var(--surface-alt, #17222f); border-color: var(--border); color: var(--text-mid); }
+body.theme-dark .rp-segnaposto code { background: var(--surface-alt, #1b2738); color: var(--text-mid); border-color: var(--border); }
+body.theme-dark .rp-blocco-tools button { background: var(--surface-alt, #1b2738); border-color: var(--border); color: var(--text-mid); }
 body.theme-dark .rp-doc .rp-pagebreak span { background: var(--surface); }
 body.theme-dark .rp-table th { background: var(--thead-bg, #17222f); color: var(--text); }
 body.theme-dark .rp-table tr.rp-warn td { background: rgba(245,158,11,.12); }
@@ -219,10 +219,10 @@ body.theme-dark .rp-table td.rp-c-ok { background: rgba(34,197,94,.14); }
 body.theme-dark .rp-cols-wrap,
 body.theme-dark .rp-opz-box,
 body.theme-dark .rp-col-tools button { border-color: var(--border); }
-body.theme-dark .rp-col-on { background: var(--surface-alt, #17222f); }
+body.theme-dark .rp-col-on { background: var(--surface-alt, #1b2738); }
 body.theme-dark .rp-col label,
 body.theme-dark .rp-opz-scelte { color: var(--text-mid); }
-body.theme-dark .rp-col-tools button { background: var(--surface-alt, #17222f); color: var(--text-mid); }
+body.theme-dark .rp-col-tools button { background: var(--surface-alt, #1b2738); color: var(--text-mid); }
 body.theme-dark .rp-doc .rp-gruppo { color: var(--text); }
 body.theme-dark .rp-doc-piede { border-color: var(--border); color: var(--text-light); }
 body.theme-dark .rp-filigrana { color: rgba(226, 232, 240, .08); }
@@ -267,13 +267,13 @@ body.theme-dark .rp-norma-pdr { background: rgba(168,85,247,.16); color: #d8b4fe
 @media (max-width: 720px) { .rp-chiedi { flex-direction: column; align-items: stretch; } }
 
 body.theme-dark .rp-msg-ai,
-body.theme-dark .rp-chat-avvisi { background: var(--surface-alt, #17222f); color: var(--text-mid); border-color: var(--border); }
-body.theme-dark .rp-msg-utente { background: #1f87cd; color: #fff; }
+body.theme-dark .rp-chat-avvisi { background: var(--surface-alt, #1b2738); color: var(--text-mid); border-color: var(--border); }
+body.theme-dark .rp-msg-utente { background: #2874b2; color: #fff; }
 body.theme-dark .rp-esempio,
 body.theme-dark .rp-capito-togli,
 body.theme-dark .rp-chat-form textarea,
 body.theme-dark .rp-chiedi textarea,
-body.theme-dark .rp-salva input { background: var(--surface-alt, #17222f); border-color: var(--border); color: var(--text); }
+body.theme-dark .rp-salva input { background: var(--surface-alt, #1b2738); border-color: var(--border); color: var(--text); }
 body.theme-dark .rp-esempio:hover { color: var(--text); }
 body.theme-dark .rp-capito-sez { color: var(--text); }
 body.theme-dark .rp-capito-det,
@@ -302,3 +302,23 @@ body.theme-dark .rp-salva { border-color: var(--border); }
 .rp-riepilogo-warn { color: var(--hub-orange); }
 .rp-anteprima { transition: opacity .15s; }
 .rp-anteprima.htmx-request { opacity: .55; }
+
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .rp-sistema{color:var(--hub-orange)}
+body.theme-dark .rp-blocco-n{color:var(--hub-muted)}
+body.theme-dark .rp-blocco-tools button:hover{color:#93c5fd}
+body.theme-dark .rp-blocco-tools button.rp-del:hover{color:#fca5a5}
+body.theme-dark .rp-cols-h{color:var(--hub-muted)}
+body.theme-dark .rp-addbar-l{color:var(--hub-muted)}
+body.theme-dark .rp-doc-codice{color:var(--hub-muted)}
+body.theme-dark .rp-firme .rp-firma{color:var(--hub-muted)}
+body.theme-dark .rp-chat-attesa{color:#93c5fd}
+body.theme-dark .rp-capito-togli:hover{color:#fca5a5}
+body.theme-dark .rp-chip{background:var(--hub-surface);color:var(--hub-slate)}
+body.theme-dark .rp-chip:hover{color:var(--text)}
+body.theme-dark .rp-chip.is-on{background:var(--hub-navy);color:#fff}
+body.theme-dark .rp-cat-voce{color:var(--hub-blue-fg,#93c5fd)}
+body.theme-dark .rp-riepilogo-riga{color:var(--hub-slate)}
+body.theme-dark .rp-riepilogo-riga b{color:var(--text)}
+body.theme-dark .rp-riepilogo-nota{color:var(--hub-muted)}
+body.theme-dark .rp-riepilogo-warn{color:var(--hub-orange)}

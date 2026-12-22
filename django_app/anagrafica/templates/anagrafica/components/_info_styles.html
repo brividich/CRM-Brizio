@@ -23,8 +23,11 @@ quindi resta utilizzabile anche senza questa CSS.
 .hr-hint:hover .hr-hint-pop,.hr-hint:focus .hr-hint-pop,.hr-hint:focus-within .hr-hint-pop{
   opacity:1;visibility:visible;}
 body.theme-dark .hr-hint{background:#475569;}
-body.theme-dark .hr-hint .hr-hint-pop{background:#1e293b;border:1px solid #334155;}
+body.theme-dark .hr-hint .hr-hint-pop{background:var(--surface-alt);border:1px solid var(--border);}
 @media (max-width:600px){.hr-hint .hr-hint-pop{max-width:210px;}}
 /* Telefono: il fumetto è fisso sopra la barra in basso, così non allarga la pagina. */
 @media (max-width:720px){.hr-hint .hr-hint-pop{position:fixed;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom,0px));transform:none;width:auto;max-width:none;}.hr-hint .hr-hint-pop::after{display:none;}}
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .hr-hint:hover,body.theme-dark .hr-hint:focus{background:#1f87cd}
+body.theme-dark .hr-hint .hr-hint-pop::after{border-top-color:#3267a5}
 </style>

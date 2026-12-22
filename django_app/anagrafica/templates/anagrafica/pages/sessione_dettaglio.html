@@ -36,6 +36,14 @@ body.theme-dark .sf-evid.sf-manca { color:#fbbf24; }
 .sf-lez-testa .rq-btn { text-transform:none; letter-spacing:0; }
 .sf-lez-riga { display:grid; grid-template-columns:160px 110px minmax(0,1fr); gap:12px; }
 @media (max-width:560px) { .sf-lez-riga { grid-template-columns:1fr 1fr; } .sf-lez-riga > div:last-child { grid-column:1 / -1; } }
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .sf-passo-firme{border-bottom-color:var(--border);color:var(--text-mid)}
+body.theme-dark .sf-passo-firme strong{color:var(--text)}
+body.theme-dark .sf-passo-firme input[type=date],body.theme-dark .sf-passo-firme input[type=file],body.theme-dark .sf-passo-firme textarea{border-color:var(--border)}
+body.theme-dark .sf-ok{color:#86efac}
+body.theme-dark .sf-firma-persona + .sf-firma-persona{border-top-color:var(--border)}
+body.theme-dark .sf-evid{color:var(--text-light)}
+body.theme-dark .sf-evid.sf-ok{color:#86efac}
 </style>
 {% include "anagrafica/partials/_percorso_stili.html" %}
 {% endblock %}
