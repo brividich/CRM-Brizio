@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Anagrafica: pagine più veloci (22/12/2026)
+- **Menu di Anagrafica**: l'indirizzo delle voci si cerca una volta sola e non a ogni pagina (`subnav_gates.py`).
+- **Skill Matrix**: le caselle vuote non sono più pulsanti, la pagina intera pesa circa un settimo. Clic e scheda come prima; con le frecce ci si sposta fra le caselle, Invio apre (`skill_matrix_macchina.html`).
+- **Esplora la struttura, Centri di costo, Reparti e capi, Organigramma, scheda della competenza, Mansioni**: persone, capi, ruoli e configurazione letti una volta per pagina (`esplora_struttura.py`, `carico_mansioni.py`, `centri_costo_albero.py`, `competenze_catalogo.py`, `views_centri_costo.py`, `views_capi_reparti.py`, `views/struttura.py`).
+
 ### Organizzazione: catalogo delle mansioni e reparto unico (22/12/2026)
 - **Carica il catalogo** (Reparti e capi, solo amministratori): dall'Excel della Qualità aggiorna reparti, responsabili, centri di costo e mansioni, con prova, scelte sui dubbi e caricamento (`services/struttura_catalogo.py`, `views_capi_reparti.catalogo_struttura`, `catalogo_struttura.html`). Capi, persone, livelli e storico restano; niente si cancella.
 - **Un livello solo**: quando ogni area coincide col suo reparto le aree non si vedono e non si scelgono più; il centro di costo sta nel reparto (`services/reparto_unico.py`, tag `reparto_unico_attivo`, `aree_list.html`, scheda e creazione dipendente, `views/struttura.py`, `views/dipendenti.py`, `services/assegnazioni.py`).

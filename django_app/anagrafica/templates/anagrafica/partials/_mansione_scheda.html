@@ -11,7 +11,7 @@
   {% if r.competenze %}
   <div class="es-tab-wrap es-s-scorre" data-fm-table-skip="1" data-mcards-off><table class="es-s-tab">
     <thead><tr><th>Competenza</th></tr></thead>
-    <tbody>{% for c in r.competenze %}<tr><td>{% if c.catalogo_id %}<a href="{% url 'anagrafica:mansionario_competenza' c.catalogo_id %}">{{ c.nome }}</a>{% else %}<b>{{ c.nome }}</b>{% endif %}{% if c.percorso %}<small>Percorso: {{ c.percorso }}</small>{% endif %}</td></tr>{% endfor %}</tbody>
+    <tbody>{% for c in r.competenze %}<tr><td>{% if c.catalogo_id %}<a href="{{ c.url }}">{{ c.nome }}</a>{% else %}<b>{{ c.nome }}</b>{% endif %}{% if c.percorso %}<small>Percorso: {{ c.percorso }}</small>{% endif %}</td></tr>{% endfor %}</tbody>
   </table></div>
   {% else %}<p class="es-s-vuoto">Nessuna competenza indicata per questa mansione.</p>{% endif %}
 </section>

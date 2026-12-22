@@ -163,6 +163,22 @@ class SkillMatrixGestioneTests(TestCase):
             # La cella apre la stessa scheda della matrice intera.
             self.assertContains(r, f'data-k="{self.op.pk}-{m3.pk}"')
 
+    def test_caselle_vuote_leggere_e_menu_senza_ricerche_ripetute(self):
+        from unittest import mock
+
+        from .subnav_gates import _pagina
+
+        r = self.client.get(self.url)
+        self.assertContains(r, '<td class="v"></td>')
+        self.assertNotContains(r, 'class="sm-c vu"')
+        self.assertContains(r, f'data-cid="{self.proc.pk}"')   # la scheda si apre da riga + intestazione
+        _pagina.cache_clear()
+        self.client.get(self.url)
+        prima = _pagina.cache_info().misses
+        with mock.patch("anagrafica.subnav_gates.resolve", side_effect=AssertionError("ricerca ripetuta")):
+            self.client.get(self.url)
+        self.assertEqual(_pagina.cache_info().misses, prima)
+
     def test_una_sola_colonna_vale_anche_per_un_processo_e_per_l_export(self):
         r = self.client.get(self.url, {"colonna": self.proc.pk})
         self.assertEqual([x["lid"] for x in r.context["righe"]], [self.car.pk])

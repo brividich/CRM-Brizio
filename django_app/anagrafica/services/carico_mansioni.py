@@ -124,8 +124,8 @@ class Carico:
                 "concentrate": voci(x["concentrate"]), "in_forza": True}
 
 
-def calcola() -> Carico:
-    """La situazione di oggi."""
+def calcola(*, dipendenti=None, capi=None) -> Carico:
+    """La situazione di oggi. ``dipendenti`` e ``capi``: già letti dalla pagina, per non rileggerli."""
     from ..reportistica.dati import carica_dipendenti
 
     config = SkillMatrixConfig.get_instance()
@@ -133,9 +133,9 @@ def calcola() -> Carico:
     mansioni = {m.pk: m for m in CompetenzaSkm.objects.filter(tipo__in=TIPI_MANSIONE, attiva=True)
                 .select_related("area__centro_di_costo")}
     # Il carico è del personale CN: le abilitazioni dei collaboratori esterni non pesano.
-    dipendenti = carica_dipendenti()
+    dipendenti = carica_dipendenti() if dipendenti is None else dipendenti
     esterni = {i for p in dipendenti if p.esterno for i in p.tutti_gli_id}
-    in_forza = set(capo_team.mappa_capi()) - esterni
+    in_forza = set(capo_team.mappa_capi() if capi is None else capi) - esterni
     alias = {i: p.id for p in dipendenti for i in p.tutti_gli_id}
     c = Carico(config=config, in_forza=in_forza, alias=alias,
                per_mansione={mid: _riga_vuota(m) for mid, m in mansioni.items()})
@@ -182,10 +182,10 @@ def calcola() -> Carico:
     return c
 
 
-def oggi() -> Carico | None:
+def oggi(*, capi=None) -> Carico | None:
     """Per le pagine di consultazione: senza anagrafica leggibile la pagina resta in piedi."""
     try:
-        return calcola()
+        return calcola(capi=capi)
     except Exception:
         logger.warning("carico sulle mansioni non calcolato", exc_info=True)
         return None

@@ -45,11 +45,11 @@ def persone_per_area() -> Counter:
     return Counter(a.pk for a in build_area_canonica_map(list(capo_team.mappa_capi())).values())
 
 
-def carico_oggi():
+def carico_oggi(*, capi=None):
     """Il carico per le pagine di consultazione: senza anagrafica leggibile la pagina resta in piedi."""
     from .services import carico_mansioni
 
-    return carico_mansioni.oggi()
+    return carico_mansioni.oggi(capi=capi)
 
 
 def _riga(area, persone, segnali=None) -> dict:
@@ -65,8 +65,11 @@ def _riga(area, persone, segnali=None) -> dict:
 def centri_costo(request):
     from .services import carico_mansioni
 
-    persone = persone_per_area()
-    carico = carico_oggi()
+    from .services import esplora_struttura
+
+    dati = esplora_struttura.Dati.carica()  # persone, capi e reparti letti una volta per tutta la pagina
+    persone = Counter(dati.area_di.values())
+    carico = carico_oggi(capi=dati.capi)
     segnali_area = carico.per_area() if carico else {}
     segnali_centro = carico.per_centro() if carico else {}
     puo_costi = _helpers._check_hr_permission(request)
@@ -80,11 +83,10 @@ def centri_costo(request):
         if area.is_active or area.centro_di_costo_id:
             per_centro.setdefault(area.centro_di_costo_id, []).append(_riga(area, persone, segnali_area))
     from .services import centri_costo_albero as albero
-    from .services import esplora_struttura
 
     centri = list(CentroDiCosto.objects.order_by("nome"))
     # L'albero di ogni centro (reparto → ruolo → mansione): stessi dati di «Esplora la struttura».
-    alberi = albero.alberi(esplora_struttura.Dati.carica(), [c.pk for c in centri])
+    alberi = albero.alberi(dati, [c.pk for c in centri])
     try:
         aperto = int(request.GET.get("centro") or 0)
     except ValueError:

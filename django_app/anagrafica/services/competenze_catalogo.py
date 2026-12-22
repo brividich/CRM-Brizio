@@ -20,6 +20,7 @@ from ..models import (
     AbilitazioneMacchina, CompetenzaCatalogo, CompetenzaSkm, LivelloCompetenza, ValutazioneCompetenzaStorico,
     VoceMacchinaCatalogo, ordinale_livello,
 )
+from ..models_skillmatrix import SkillMatrixConfig
 
 
 def chiave(nome: str) -> str:
@@ -262,6 +263,7 @@ def scheda(cat: CompetenzaCatalogo) -> dict:
     ids = sorted({a.legacy_anagrafica_id for a in abil})
     anag = {int(r["id"]): r for r in fetch_anagrafica_rows(ids=ids)} if ids else {}
     requisiti = comp_svc.Requisiti(ids, voci)
+    config = SkillMatrixConfig.get_instance()
 
     # Ruoli: quelli delle mansioni che chiedono la competenza (il filo a ritroso).
     ruoli: dict[int, dict] = {}
@@ -273,7 +275,7 @@ def scheda(cat: CompetenzaCatalogo) -> dict:
     per_mansione = {v.mansione_id: {"voce": v, "mansione": v.mansione, "in_lista": 0, "ok": 0} for v in voci}
     for a in abil:
         v = voce_di[a.competenza_id]
-        riga = comp_svc.valuta(a, voci=[v], requisiti=requisiti).voci[0]
+        riga = comp_svc.valuta(a, voci=[v], config=config, requisiti=requisiti).voci[0]
         salvato = requisiti.livello(v, a.legacy_anagrafica_id)
         sospesa = a.stato == AbilitazioneMacchina.STATO_SOSPESA
         if riga["requisito"]:
