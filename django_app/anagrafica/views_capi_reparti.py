@@ -58,7 +58,7 @@ def _contesto(request) -> dict:
     from .services.struttura_v8 import area_coincide_col_reparto
 
     reparti = list(Reparto.objects.select_related("ruolo_responsabile").order_by("nome"))
-    aree = list(AreaAziendale.objects.select_related("ruolo_responsabile", "reparto", "centro_di_costo").order_by("nome"))
+    aree = list(AreaAziendale.objects.select_related("ruolo_responsabile", "reparto__ruolo_responsabile", "centro_di_costo").order_by("nome"))
     responsabilita = capi_mansione.mansioni_responsabilita()
     resp_aree = capi_mansione.mansioni_responsabilita_aree()
     mansioni = {m.pk: m for m in CompetenzaSkm.objects.filter(

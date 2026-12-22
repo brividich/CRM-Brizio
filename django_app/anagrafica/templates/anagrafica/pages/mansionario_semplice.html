@@ -77,7 +77,7 @@ body.theme-dark .mn-legenda { color:var(--text-light); }
           <td class="mn-n mn-c4">{{ r.competenze|length }}</td>
           <td class="mn-n">{{ r.in_lista }}</td>
           <td><span class="es-s-stato es-s-stato-{{ r.stato_semplice.tono }}">{{ r.stato_semplice.nome }}</span></td>
-          <template data-sc-modello>{% include "anagrafica/partials/_mansione_scheda.html" with r=r %}</template>
+          <template data-sc-modello>{% spaceless %}{% include "anagrafica/partials/_mansione_scheda.html" with r=r %}{% endspaceless %}</template>
         </tr>{% endfor %}</tbody>
       </table></div>
       {% else %}<p class="es-s-vuoto">Nessuna mansione{% if filtro %} con questo filtro{% endif %}.</p>{% endif %}

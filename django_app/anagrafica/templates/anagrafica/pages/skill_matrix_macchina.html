@@ -50,8 +50,10 @@
 .sm-c.ar{outline:2px dashed #b45309;outline-offset:-2px}
 .sm-c.so{background:#e2e8f0!important;color:#94a3b8!important;text-decoration:line-through}
 .sm-c.st::after{content:"";position:absolute;top:-3px;right:-3px;border:4px solid transparent;border-bottom:6px solid #dc2626;border-top:0}
-.sm-c.vu{background:transparent;border:1px dashed #e2e8f0;cursor:pointer}
-.sm-c.vu:hover{border-color:#ff6b00}
+.sm-t td.v{cursor:pointer}
+.sm-t td.v::before{content:"";display:inline-block;width:24px;height:19px;border-radius:5px;border:1px dashed #e2e8f0;box-sizing:border-box;vertical-align:middle}
+.sm-t td.v:hover::before,.sm-t td.v:focus::before{border-color:#ff6b00}.sm-t td.v:focus{outline:none}
+.sm-t td.v.on::before{box-shadow:0 0 0 3px #ff6b00}
 .sm-c.on{box-shadow:0 0 0 3px #ff6b00}
 .sm-disp{display:inline-block;font-size:9.5px;font-weight:800;text-transform:uppercase;border-radius:4px;padding:0 4px}
 .sm-disp.ass{background:#fee2e2;color:#991b1b}.sm-disp.dub{background:#fef9c3;color:#854d0e}
@@ -103,8 +105,8 @@ body.theme-dark .sm-t tbody tr:hover td{background:#13203a}
 body.theme-dark .sm-t tr.sel td,body.theme-dark .sm-t tr.sel td.nm{background:rgba(255,107,0,.14)}
 body.theme-dark .sm-exp-m a{color:var(--text)}body.theme-dark .sm-exp-m a:hover{background:#17233d}
 body.theme-dark .sm-tab.active{color:var(--text)}body.theme-dark .sm-tabs{border-color:var(--border)}
-body.theme-dark .sm-c.vu{border-color:#334155}
-#mx-stampa .sm-c.vu{border:0}
+body.theme-dark .sm-t td.v::before{border-color:#334155}
+#mx-stampa .sm-t td.v::before{border:0}
 /* Una colonna sola (?colonna= / ?macchina=): intestazione in piano e dati accanto al livello */
 .sm-t thead tr.v th a{color:inherit;text-decoration:none}
 .sm-t thead tr.v th a:hover{color:#1f5f99;text-decoration:underline}
@@ -234,7 +236,7 @@ body.theme-dark .sm-una{background:var(--surface);border-color:var(--border)}bod
             </tr>
             <tr class="v">
               <th class="nm" style="vertical-align:bottom;">Persona</th>
-              {% for c in macchine %}<th title="{{ c.nome }}{% if not c.macchina %} (processo){% endif %}" data-col="{{ c.nome|lower }}"><div>{% if colonna_sel %}Livello{% else %}<a href="?colonna={{ c.id }}&amp;data={{ data_sel|date:'Y-m-d' }}#sm-matrice" title="Apri solo {{ c.nome }}: chi è in lista, livello, stato e rivalutazione">{{ c.nome }}</a>{% endif %}</div></th>{% endfor %}
+              {% for c in macchine %}<th title="{{ c.nome }}{% if not c.macchina %} (processo){% endif %}" data-col="{{ c.nome|lower }}" data-cid="{{ c.id }}"><div>{% if colonna_sel %}Livello{% else %}<a href="?colonna={{ c.id }}&amp;data={{ data_sel|date:'Y-m-d' }}#sm-matrice" title="Apri solo {{ c.nome }}: chi è in lista, livello, stato e rivalutazione">{{ c.nome }}</a>{% endif %}</div></th>{% endfor %}
               {% if colonna_sel %}<th class="x">Stato</th><th class="x" title="Livello atteso per la mansione">Richiesto</th><th class="x">Prossima rivalutazione</th>{% endif %}
             </tr>
             <tr class="o">
@@ -255,9 +257,7 @@ body.theme-dark .sm-una{background:var(--surface);border-color:var(--border)}bod
                 <span>{{ r.nome }}</span>{% if r.car %}<span class="sm-car" title="Capo reparto">CAR</span>{% endif %}{% if r.orario %}<span class="sm-or" title="Orario">{{ r.orario }}</span>{% endif %}
                 {% if r.disp_stato == 'assente' %}<span class="sm-disp ass" title="{% for a in r.disp_assenze %}{{ a.tipo }} {{ a.data_inizio|date:'d/m' }}–{{ a.data_fine|date:'d/m' }}{% if not forloop.last %}; {% endif %}{% endfor %}">assente</span>{% elif r.disp_stato == 'da_confermare' %}<span class="sm-disp dub">da confermare</span>{% endif %}
               </label></td>
-              {% for cell, cid in r.celle_ui %}
-              <td>{% if cell %}<button type="button" class="sm-c {{ cell.livello }}{% if cell.arretrata %} ar{% endif %}{% if cell.sospesa %} so{% endif %}{% if cell.sotto %} st{% endif %}{% if cell.da_sospendere %} ds{% elif cell.req_in_scadenza %} rq{% endif %}" data-k="{{ r.lid }}-{{ cid }}" title="{{ cell.livello }}{% if cell.da_sospendere %} · DA SOSPENDERE: {{ cell.req_ko|join:', ' }} scaduto o mancante{% elif cell.req_in_scadenza %} · requisito in scadenza{% endif %}{% if cell.sospesa %} · sospesa{% endif %}{% if cell.arretrata %} · da rivalutare{% endif %}{% if cell.sotto %} · sotto il richiesto ({{ cell.richiesto }}){% endif %}">{{ cell.livello }}</button>{% elif can_manage %}<button type="button" class="sm-c vu" data-k="{{ r.lid }}-{{ cid }}" title="Non in lista: clic per la scheda e la richiesta di abilitazione" aria-label="Chiedi l'abilitazione"></button>{% endif %}</td>
-              {% endfor %}
+              {% for cell, cid in r.celle_ui %}{% if cell %}<td><button type="button" class="sm-c {{ cell.livello }}{% if cell.arretrata %} ar{% endif %}{% if cell.sospesa %} so{% endif %}{% if cell.sotto %} st{% endif %}{% if cell.da_sospendere %} ds{% elif cell.req_in_scadenza %} rq{% endif %}" data-k="{{ r.lid }}-{{ cid }}" title="{{ cell.livello }}{% if cell.da_sospendere %} · DA SOSPENDERE: {{ cell.req_ko|join:', ' }} scaduto o mancante{% elif cell.req_in_scadenza %} · requisito in scadenza{% endif %}{% if cell.sospesa %} · sospesa{% endif %}{% if cell.arretrata %} · da rivalutare{% endif %}{% if cell.sotto %} · sotto il richiesto ({{ cell.richiesto }}){% endif %}">{{ cell.livello }}</button></td>{% elif can_manage %}<td class="v"></td>{% else %}<td></td>{% endif %}{% endfor %}
               {% if colonna_sel %}{% with cell=r.cella_unica %}
               <td class="x">{% if cell %}<span class="sm-st{% if cell.sospesa or cell.da_sospendere %} ko{% elif cell.operativa %} ok{% endif %}">{{ cell.stato_testo }}</span>{% if cell.req_ko %} <span class="sm-info">manca o è scaduto: {{ cell.req_ko|join:", " }}</span>{% elif cell.req_in_scadenza %} <span class="sm-info">requisito in scadenza</span>{% endif %}{% endif %}</td>
               <td class="x">{% if cell and cell.richiesto %}{{ cell.richiesto }}{% if cell.sotto %} <span class="sm-info">(sotto)</span>{% endif %}{% else %}—{% endif %}</td>
@@ -281,18 +281,42 @@ document.querySelectorAll("dialog [data-chiudi]").forEach(function(b){b.addEvent
 (function(){
   var t=document.getElementById("sm-t"); if(!t) return;
   var pan=document.getElementById("sm-pannello"), panC=document.getElementById("sm-pan-c");
-  function chiudi(){pan.classList.remove("on"); t.querySelectorAll(".sm-c.on").forEach(function(b){b.classList.remove("on");});}
+  function chiudi(){pan.classList.remove("on"); t.querySelectorAll(".sm-c.on,td.v.on").forEach(function(b){b.classList.remove("on");});}
   document.getElementById("sm-pan-x").addEventListener("click",chiudi);
   document.addEventListener("keydown",function(e){if(e.key==="Escape"&&!document.querySelector("dialog[open]")) chiudi();});
   var url="{% url 'anagrafica:skm_scheda' %}", qui=window.location.pathname+window.location.search;
   qui=qui.replace(/([?&])apri=[^&]*&?/,"$1").replace(/[?&]$/,"");
   function apri(k){
-    var p=k.split("-"); t.querySelectorAll(".sm-c.on").forEach(function(b){b.classList.remove("on");});
-    var b=t.querySelector('.sm-c[data-k="'+k+'"]'); if(b) b.classList.add("on");
+    var p=k.split("-"); t.querySelectorAll(".sm-c.on,td.v.on").forEach(function(b){b.classList.remove("on");});
+    var b=t.querySelector('.sm-c[data-k="'+k+'"]')||casella(p[0],p[1]); if(b) b.classList.add("on");
     fetch(url+"?lid="+p[0]+"&comp="+p[1]+"&next="+encodeURIComponent(qui),{credentials:"same-origin"})
       .then(function(r){return r.text();}).then(function(h){panC.innerHTML=h; pan.classList.add("on");});
   }
-  t.addEventListener("click",function(e){var b=e.target.closest(".sm-c[data-k]"); if(b) apri(b.dataset.k);});
+  // Caselle vuote: persona dalla riga, mansione dall'intestazione della colonna (decine di migliaia: niente pulsanti).
+  var teste=[].slice.call(t.querySelectorAll("thead tr.v th[data-cid]")), VUOTA="Non in lista: clic per la scheda e la richiesta di abilitazione";
+  function casella(lid,cid){
+    var i=teste.findIndex(function(th){return th.dataset.cid===cid;}), tr=t.querySelector('tbody tr[data-lid="'+lid+'"]');
+    return i>=0&&tr?tr.cells[i+1]:null;
+  }
+  function chiave(td){var th=teste[td.cellIndex-1]; return th?td.parentNode.dataset.lid+"-"+th.dataset.cid:"";}
+  t.addEventListener("click",function(e){
+    var b=e.target.closest(".sm-c[data-k]"); if(b) return apri(b.dataset.k);
+    var v=e.target.closest("td.v"); if(v&&chiave(v)) apri(chiave(v));
+  });
+  t.addEventListener("mouseover",function(e){var v=e.target.closest("td.v"); if(v&&!v.title) v.title=VUOTA;});
+  // Da tastiera: le frecce passano da una casella all'altra, Invio apre la scheda.
+  t.addEventListener("keydown",function(e){
+    var td=e.target.closest("tbody td"), d={ArrowLeft:[0,-1],ArrowRight:[0,1],ArrowUp:[-1,0],ArrowDown:[1,0]}[e.key];
+    if(!td||!td.parentNode.dataset.lid) return;
+    if(e.key==="Enter"&&td.classList.contains("v")&&e.target===td){e.preventDefault(); return apri(chiave(td));}
+    if(!d) return;
+    var righe=[].slice.call(t.querySelectorAll("tbody tr[data-lid]")).filter(function(r){return r.style.display!=="none";});
+    var r=righe[righe.indexOf(td.parentNode)+d[0]], c=r&&r.cells[td.cellIndex+d[1]];
+    while(c&&c.style.display==="none"&&d[1]) c=r.cells[c.cellIndex+d[1]];
+    if(!c||c.cellIndex<1) return;
+    e.preventDefault(); var b=c.querySelector(".sm-c")||c;
+    if(b===c){c.tabIndex=-1; c.setAttribute("aria-label",VUOTA);} b.focus();
+  });
   {% if apri %}apri("{{ apri|escapejs }}");{% endif %}
   // ricerca persona o colonna
   var cerca=document.getElementById("sm-cerca");

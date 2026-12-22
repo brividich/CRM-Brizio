@@ -14,6 +14,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 - Nuova pagina «Interventi da sistemare» (`assets/workorders/close/aperti/`, `assets/services/odl_dismissione.py`): per ogni OdL aperto ticket, Scadenzario, annulla o chiudi.
 - «Interventi» fuori da menu e sidebar (migrazione assets 0192), campanella su «Da fare», riquadri OdL di dashboard e Panoramica visibili solo se ce ne sono di aperti; fermi e costi aprono il report «Costi e ore». Serve `migrate`.
 
+### Anagrafica: pagine più veloci (22/12/2026)
+- **Menu di Anagrafica**: l'indirizzo delle voci si cerca una volta sola e non a ogni pagina (`subnav_gates.py`).
+- **Skill Matrix**: le caselle vuote non sono più pulsanti, la pagina intera pesa circa un settimo. Clic e scheda come prima; con le frecce ci si sposta fra le caselle, Invio apre (`skill_matrix_macchina.html`).
+- **Esplora la struttura, Centri di costo, Reparti e capi, Organigramma, scheda della competenza, Mansioni**: persone, capi, ruoli e configurazione letti una volta per pagina (`esplora_struttura.py`, `carico_mansioni.py`, `centri_costo_albero.py`, `competenze_catalogo.py`, `views_centri_costo.py`, `views_capi_reparti.py`, `views/struttura.py`).
+
 ### Manutenzione straordinaria nei ticket (22/12/2026)
 - «+ Straordinaria», «Apri ticket manutenzione» e «Registra» della scheda asset aprono un ticket con l'asset già scelto (IT su PC e server); dal ticket non si creano più ordini di lavoro (`tickets/views.py` risponde 410) e quelli esistenti restano visibili.
 - Nuovo `assets/services/lavori_ticket.py`: i ticket di manutenzione risolti o chiusi entrano in costi dell'asset, budget, MTTR, fermi, report «Costi e ore», report 90 giorni e scheda della ditta. Un ticket con il suo OdL si conta una volta.

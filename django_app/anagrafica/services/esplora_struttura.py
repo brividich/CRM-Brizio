@@ -64,6 +64,16 @@ class Dati:
     ruoli: dict = field(default_factory=dict)
     capi: dict = field(default_factory=dict)
     _carico: object = None
+    _dipendenti: list | None = None
+
+    @property
+    def dipendenti(self) -> list:
+        """Schede delle persone, lette una volta sola per pagina."""
+        if self._dipendenti is None:
+            from ..reportistica.dati import carica_dipendenti
+
+            self._dipendenti = carica_dipendenti()
+        return self._dipendenti
 
     @property
     def carico(self):
@@ -71,7 +81,7 @@ class Dati:
         if self._carico is None:
             from .carico_mansioni import calcola
 
-            self._carico = calcola()
+            self._carico = calcola(dipendenti=self.dipendenti, capi=self.capi)
         return self._carico
 
     @classmethod
@@ -396,16 +406,21 @@ def _euro(valore) -> str:
     return f"€ {valore.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)}".replace(".", ",")
 
 
-def _responsabili(d: Dati, area) -> list[int]:
-    """Chi guida il reparto: stessa fonte del capo delle persone."""
+def responsabili_aree(d: Dati, aree) -> dict[int, list[int]]:
+    """Chi guida ogni reparto, letti insieme: stessa fonte del capo delle persone."""
     from .capi_mansione import titolari_struttura
 
+    aree = list(aree)
     if capo_team.regola_unica_attiva():
-        reparti = [area.reparto] if area.reparto_id else []
-        tit_rep, tit_area = titolari_struttura(reparti, [area], in_forza=d.in_forza)
-        return list(tit_area.get(area.pk) or tit_rep.get(area.reparto_id) or [])
-    scelto = area.responsabile_legacy_id or (area.reparto.caporeparto_legacy_id if area.reparto_id else None)
-    return [scelto] if scelto else []
+        reparti = {a.reparto_id: a.reparto for a in aree if a.reparto_id}
+        tit_rep, tit_area = titolari_struttura(reparti.values(), aree, in_forza=d.in_forza)
+        return {a.pk: list(tit_area.get(a.pk) or tit_rep.get(a.reparto_id) or []) for a in aree}
+    scelti = {a.pk: a.responsabile_legacy_id or (a.reparto.caporeparto_legacy_id if a.reparto_id else None) for a in aree}
+    return {pk: [scelto] if scelto else [] for pk, scelto in scelti.items()}
+
+
+def _responsabili(d: Dati, area) -> list[int]:
+    return responsabili_aree(d, [area])[area.pk]
 
 
 def _da_guardare(d: Dati, mansioni) -> list:
@@ -427,14 +442,15 @@ def _kpi_costi(costi: dict, ids) -> list:
 
 
 def _reparti_del_centro(d: Dati, aree, costi: dict, riservati: bool) -> list:
-    nomi = struttura_vista._nomi(sorted({i for a in aree for i in _responsabili(d, a)}))
+    guide = responsabili_aree(d, aree)
+    nomi = struttura_vista._nomi(sorted({i for ids in guide.values() for i in ids}))
     righe = []
     for a in aree:
         ids = d.persone_area(a.pk)
         n_costo = [costi[i].costo_orario for i in ids if i in costi]
         righe.append({
             "nome": a.nome, "url": url(centro=a.centro_di_costo_id or SENZA, area=a.pk), "persone": len(ids),
-            "responsabili": ", ".join(nomi.get(i) or f"#{i}" for i in _responsabili(d, a)),
+            "responsabili": ", ".join(nomi.get(i) or f"#{i}" for i in guide[a.pk]),
             "ruoli": sum(1 for r in d.ruoli_area(a) if r != SENZA), "mansioni": len(d.mansioni_area(a)),
             "da_guardare": d.carico.conteggi([m.pk for m in d.mansioni_area(a)])["da_guardare"],
             "costo": _euro(sum(n_costo, Decimal(0)) / len(n_costo)) if riservati and n_costo else "",
@@ -448,7 +464,6 @@ def _arricchisci_persone(d: Dati, det: dict, *, costi: dict, riservati: bool, li
     Reparto e ruolo si vedono solo dove possono cambiare da riga a riga; contratto e costo
     solo a chi lavora sui dati HR. Conformità: solo il semaforo, come in «Il mio team».
     """
-    from ..reportistica.dati import carica_dipendenti
     from .carico_mansioni import frasi_persona
     from .conformita import ESITI, stato_conformita_batch
 
@@ -460,7 +475,7 @@ def _arricchisci_persone(d: Dati, det: dict, *, costi: dict, riservati: bool, li
     if not persone:
         return
     ids = [p["id"] for p in persone]
-    schede = {i: x for x in carica_dipendenti() for i in x.tutti_gli_id}
+    schede = {i: x for x in d.dipendenti for i in x.tutti_gli_id}
     aree = {a.pk: a.nome for a in d.aree}
     mansioni = {m.pk: m for m in d.mansioni}
     capi = {i: d.capi[i].legacy_id for i in ids if i in d.capi and d.capi[i].legacy_id}

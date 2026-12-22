@@ -1263,7 +1263,7 @@ def organigramma(request):
         membri = sorted(membri_per_reparto.get(rep.id, []), key=_sort_key)
         if capo:
             membri = [m for m in membri if int(m.get("id") or 0) != int(capo.get("id") or 0)]
-        aree = list(rep.aree_aziendali.filter(is_active=True).order_by("nome"))
+        aree = sorted((a for a in rep.aree_aziendali.all() if a.is_active), key=lambda a: a.nome.casefold())  # già lette
         # Responsabile effettivo per AREA: il responsabile dell'area vince sul
         # caporeparto del reparto quando differisce (dominio: "caporeparto
         # dall'area aziendale se differisce"). Il capo del blocco resta il

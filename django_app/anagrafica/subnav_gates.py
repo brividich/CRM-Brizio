@@ -35,7 +35,8 @@ from functools import lru_cache
 from importlib.util import resolve_name
 from typing import Callable
 
-from django.urls import Resolver404, resolve
+from django.conf import settings
+from django.urls import Resolver404, get_urlconf, resolve
 
 logger = logging.getLogger(__name__)
 
@@ -152,20 +153,31 @@ def page_gates(func) -> tuple[Callable, ...]:
     return tuple(gates)
 
 
+@lru_cache(maxsize=1024)
+def _pagina(path: str, urlconf: str):
+    """(view, nome) della pagina, o ``None``. Le voci del menu sono sempre le stesse: cercarle fra tutti
+    gli indirizzi del portale a ogni pagina costava più della pagina (22/12/2026)."""
+    try:
+        match = resolve(path)
+    except Resolver404:
+        return None
+    return match.func, match.view_name
+
+
 def section_gate_allows(request, path: str) -> bool:
     """True se i cancelli in-view della pagina ``path`` lasciano passare l'utente.
 
     Pagina senza cancelli riconosciuti → True (decide solo l'ACL). Fail-closed
     se un helper esplode: meglio una voce in meno che un link che rimbalza.
     """
-    try:
-        match = resolve(path)
-    except Resolver404:
+    pagina = _pagina(path, str(get_urlconf() or settings.ROOT_URLCONF))
+    if pagina is None:
         return True
+    func, view_name = pagina
     try:
-        gates = page_gates(match.func)
+        gates = page_gates(func)
     except Exception:
-        logger.exception("Subnav anagrafica: lettura cancelli fallita per %s", match.view_name)
+        logger.exception("Subnav anagrafica: lettura cancelli fallita per %s", view_name)
         return True
     for gate in gates:
         try:
@@ -173,7 +185,7 @@ def section_gate_allows(request, path: str) -> bool:
                 return False
         except Exception:
             logger.exception(
-                "Subnav anagrafica: cancello %s fallito per %s", gate.__name__, match.view_name
+                "Subnav anagrafica: cancello %s fallito per %s", gate.__name__, view_name
             )
             return False
     return True
