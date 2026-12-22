@@ -1,0 +1,39 @@
+name: Tema scuro
+
+# A ogni push su main e release/prod genera la versione scura che manca e la committa
+# (tools/tema_scuro_automatico.py). Di solito non trova niente: ci pensa gia' il gancio del commit.
+# I push fatti con GITHUB_TOKEN non fanno ripartire il workflow (niente cicli).
+on:
+  push:
+    branches: [main, release/prod]
+    paths: ["django_app/**.html", "django_app/**.css", "tools/gen_dark_*.py", "tools/dark_inline.json"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# Se la versione automatica pusha nel frattempo, lo script riparte dalla nuova punta.
+concurrency:
+  group: tema-scuro-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  tema-scuro:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+
+      - name: Identità git
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Genera il tema scuro mancante
+        run: python tools/tema_scuro_automatico.py --ramo "${{ github.ref_name }}"

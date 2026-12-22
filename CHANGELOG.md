@@ -17,6 +17,19 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 - **Completamento già a libretto** (`_crea_employee_record`): riportare l'iscrizione a «Completato» non dà più errore e riprende la data del libretto.
 - Nessuna migrazione, nessun `collectstatic`. Test: `anagrafica/tests_formazione_difetti.py`.
 
+### Controllo dimensionale: comandi dentro il 3D (22/12/2026)
+- **Barra a icone nel riquadro 3D** (vista, quote, strumenti) al posto dei pulsanti sopra; «?» elenca comandi e tasti. Nella colonna piccola solo i comandi della vista.
+- **Cubo delle viste** (facce, spigoli, angoli) con gli assi del programma, vista precedente, tastiera, movimenti graduali; si ruota attorno al punto toccato; nella colonna la rotella non blocca più la pagina.
+- **«◀ fuori ▶»** fra le quote fuori, etichetta al passaggio (valore, limiti, Cpk), clic su foro o faccia = la sua quota, menu del tasto destro (taglia qui, misura da qui, segnala anomalia); sul tablet pressione lunga.
+- 3D con sfondo scuro nel tema scuro (l'immagine scaricata resta bianca). File: `aq_modello3d.js`, `aq_disegno.css`, `analisi_quote.css`, `quote.html`, `quota.html`, guide. Nessuna migrazione; serve `collectstatic`.
+
+### Tema scuro: si genera da solo (22/12/2026)
+- **Al commit**: pagine e CSS ricevono da soli la versione scura, anche nei merge (`tools/git-hooks/pre-commit`, `post-merge`, `post-commit`; `tools/gen_dark_block.py --staged`).
+- **Su GitHub e nel pacchetto**: a ogni push su `main` e `release/prod` (`.github/workflows/tema-scuro.yml`) e prima del pacchetto (`deployment/scripts/package-release.ps1`) `tools/tema_scuro_automatico.py` genera e committa quello che manca. Il release guard resta come ultima rete.
+- Il generatore corregge da solo anche le regole scure sbagliate, il testo leggibile solo in chiaro e i colori inline nuovi (`tools/dark_inline.json`, `tools/gen_dark_safety.py`).
+- Corretti due testi poco leggibili in scuro: icone delle aree in Formazione (`formazione_design.css`) e foglio delle procedure (`libreria.css`).
+- `tools/install-git-hooks.ps1` funziona anche da un worktree. Test in `core/test_dark_safety.py`. Nessuna migrazione; `collectstatic`.
+
 ### Formazione: giornate, iscritti e presenze senza ricaricare la pagina (22/12/2026)
 - **Prepara l'edizione, «Giornate»**: aggiungere, generare, copiare, togliere (anche più giornate insieme), cambiare sala e programma si salvano in sottofondo; tabella, avvisi, ore, riepilogo e passi si aggiornano da soli. «Modifica» in riga per data, orario e pausa, bloccata con presenze registrate. Conferma con presenze e prenotazioni Outlook che si perdono (`views_prepara_giornate.py`, `_prepara_giornate*.html`).
 - **Pagina Iscritti**: scelta multipla, «Imposta stato o esito…» e «Togli N»; modifica, turni e iscrizioni in sottofondo. Prima dei completamenti si vede chi va a libretto e chi resta com'era, col motivo; forzatura solo per le persone spuntate, tracciata per ciascuna. L'iscrizione in blocco dalla pagina controlla i prerequisiti. Data completamento vuota = ultima presenza, altrimenti fine edizione (`services/formazione_iscrizioni.py`, `_iscritti_azioni.html`, `_iscritti_riga.html`).

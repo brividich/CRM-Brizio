@@ -35,7 +35,18 @@
   const misure = {};        // `${pn}|${prog}` → punti della misura [{ p, et }]
   let misurando = false;
   let scorre = null;        // timer di «Scorri i pezzi»
-  let strumenti = false;    // barra avanzata: colori, taglio, misura, link, immagine
+  let strumenti = false;    // elenco dei segni a lato
+  let aperto = '';          // riquadro aperto dalla barra a icone: 'cerca', 'colori', 'taglio', 'aiuto'
+  const storie = {};        // viste precedenti, per modello
+  const NS = 'http://www.w3.org/2000/svg';
+  // icone della barra (tratto 24×24)
+  const ICO = {
+    adatta: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5M9 12h6M12 9v6', indietro: 'M9 7 4 12l5 5M4 12h10a6 6 0 0 1 6 6', trasparente: 'M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12v9M12 12 4 7.5',
+    schermo: 'M4 5h16v11H4zM9 20h6M12 16v4', cerca: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l4.5 4.5', colori: 'M12 3a9 9 0 1 0 0 18c1.5 0 2-1 1.6-2.2-.5-1.500.4-2.300 1.800-2.300H17a4 4 0 0 0 4-4C21 7 17 3 12 3zM7.500 11h.01M11 7.500h.01M16 9h.01',
+    elenco: 'M9 6h11M9 12h11M9 18h11M4.500 6h.01M4.500 12h.01M4.500 18h.01', taglio: 'M4 8l8-4 8 4-8 4zM4 16l8 4 8-4M2 12h20', misura: 'M3 16 16 3l5 5L8 21zM7 12l2 2M10 9l2 2M13 6l2 2',
+    link: 'M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1', immagine: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.500 9h.01', aiuto: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9.500 9.500a2.500 2.500 0 1 1 3.500 2.300c-.7.3-1 .8-1 1.700M12 17h.01',
+  };
+  const icona = n => { const v = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path'); v.setAttribute('viewBox', '0 0 24 24'); v.setAttribute('aria-hidden', 'true'); p.setAttribute('d', ICO[n]); v.append(p); return v; };
   let v3dPendente = null, v3dVisto = false;    // vista arrivata da un link (parametro v3d), applicata una volta
   const COME = {
     foro: p => `Foro Ø ${(p.r * 2).toFixed(2).replace('.', ',')} mm sul modello.`,
@@ -60,11 +71,12 @@
   window.AQModello3D = function (pane, ctx) {
     const { el, root } = ctx, pn = root.dataset.pn, prog = ctx.prog, k = `${pn}|${prog}`;
     const ridisegna = () => window.AQModello3D(pane, ctx);
+    window.AQModello3D.ridisegna = () => { if (pane.isConnected) ridisegna(); };
     if (ctx.v3d && !v3dVisto) { v3dVisto = true; v3dPendente = leggiV3d(ctx.v3d); }
     if (scorre && !pane.isConnected) { clearInterval(scorre); scorre = null; }
     if (!pane.dataset.m3dSchermo) {        // «Schermo intero» ↔ «Esci»: solo il testo del pulsante, la tela si adatta da sola
       pane.dataset.m3dSchermo = '1';
-      document.addEventListener('fullscreenchange', () => { const b = pane.querySelector('.m3d-schermo'); if (b) b.textContent = document.fullscreenElement === pane ? 'Esci (Esc)' : 'Schermo intero'; });
+      document.addEventListener('fullscreenchange', () => window.AQModello3D.ridisegna && window.AQModello3D.ridisegna());
     }
     const schema = !!(dati[k] && dati[k].schema);      // programma fatto senza CAD: segni degli elementi, non il pezzo
     const avviso = schema ? el('div', { class: 'aqd-anteprima m3d-schema' }, el('b', { text: 'Schema, non è il modello del pezzo.' }), ' Il programma CALYPSO è stato fatto senza CAD: si vedono solo gli elementi misurati, nelle posizioni nominali del programma. Anelli = fori e cilindri (diametro nominale), quadratini = facce, puntini = punti e assi. Altezza degli anelli e grandezza dei quadratini non sono quelle vere.') : '';
@@ -115,7 +127,7 @@
       if (typeof o.op === 'string') opScelto = o.op;
       trasparente = !!o.tr;
       if (typeof o.e === 'string') sel = o.e;
-      strumenti = !!taglio.asse || !['cpk', 'pezzo'].includes(colori);
+      aperto = taglio.asse ? 'taglio' : !['cpk', 'pezzo'].includes(colori) ? 'colori' : '';
     }
     // quote CMM dei programmi scelti ↔ caratteristiche dello stesso programma CALYPSO (stesso nome)
     // solo le quote del filtro e della ricerca della pagina (come Mappa e Pezzo)
@@ -196,20 +208,8 @@
         D.lavoro && D.lavoro.finito ? el('small', { class: 'm3d-lavoro', text: `Preparato il ${D.lavoro.finito} in ${String(D.lavoro.secondi).replace('.', ',')} s${D.lavoro.mostrati && D.lavoro.mostrati < D.lavoro.triangoli ? ` · a video ${D.lavoro.mostrati.toLocaleString('it-IT')} triangoli su ${D.lavoro.triangoli.toLocaleString('it-IT')}` : ''}` },
           D.puo_ricalcolare && root.dataset.apiModello3dRicalcola ? el('button', { type: 'button', class: 'm3d-ricalcola', text: 'Ricalcola', title: 'Rifà posizioni e modello (dopo una modifica al programma CALYPSO)', onclick: ricalcola }) : null) : null),
       scegliModello(),
-      el('div', { class: 'aqd-azioni' },
-        cerca,
-        el('button', { type: 'button', class: 'aq-chip', text: '+', onclick: () => vista && vista.zoom(1 / 1.3) }),
-        el('button', { type: 'button', class: 'aq-chip', text: '−', onclick: () => vista && vista.zoom(1.3) }),
-        el('button', { type: 'button', class: 'aq-chip', text: 'Adatta', onclick: () => vista && vista.tutto() }),
-        ...[['Sopra', 'sopra', 'sopra; di nuovo = da sotto'], ['Davanti', 'davanti', 'davanti; di nuovo = da dietro'], ['Lato', 'lato', 'un lato; di nuovo = dall\u2019altro']].map(([t, v, d]) => el('button', { type: 'button', class: 'aq-chip', text: t, title: `Vista da ${d}`, onclick: () => vista && vista.vedi(v) })),
-        document.fullscreenEnabled ? el('button', { type: 'button', class: 'aq-chip m3d-schermo', text: document.fullscreenElement === pane ? 'Esci (Esc)' : 'Schermo intero', title: 'Il modello su tutto lo schermo (Esc per uscire)',
-          onclick: () => (document.fullscreenElement === pane ? document.exitFullscreen() : pane.requestFullscreen().catch(() => {})) }) : null,
-        el('button', { type: 'button', class: 'aq-chip', 'aria-pressed': trasparente ? 'true' : 'false', text: 'Trasparente', title: 'Pezzo semitrasparente: si vedono i segni dietro o dentro',
-          onclick: e => { trasparente = !trasparente; e.currentTarget.setAttribute('aria-pressed', trasparente ? 'true' : 'false'); if (vista) vista.trasparenza(trasparente); } })));
+      el('div', { class: 'aqd-azioni' }, el('button', { type: 'button', class: 'aq-chip', text: 'Riduci', title: 'Torna al grafico della quota con il 3D nella colonna a destra', onclick: () => document.querySelector('[data-tab="quota"]').click() })));
     const V = viste[k] && viste[k].G === mesh[k] ? viste[k] : null;
-    testa.querySelector('.aqd-azioni').append(
-      el('button', { type: 'button', class: 'aq-chip', 'aria-pressed': strumenti ? 'true' : 'false', text: 'Strumenti', title: 'Cerca un ballon, colori per pezzo o OP, taglio, misura, link, immagine', onclick: () => { strumenti = !strumenti; ridisegna(); } }),
-      el('button', { type: 'button', class: 'aq-chip', text: 'Riduci', title: 'Torna al grafico della quota con il 3D nella colonna a destra', onclick: () => document.querySelector('[data-tab="quota"]').click() }));
     const box = V ? V.box : el('div', { class: 'm3d-box' });
     const scegliPezzo = el('select', { class: 'm3d-sel', 'aria-label': 'Colori dei segni', title: 'Colori dei segni: stato della quota (Cpk) o valore di un pezzo',
       onchange: e => { const v = e.target.value; fermaScorri(); if (['cpk', 'tendenza', 'confronto', 'op'].includes(v)) colori = v; else { colori = 'pezzo'; ctx.snScelto = +v; if (ctx.scegliSn) ctx.scegliSn(+v); } ridisegna(); } },
@@ -277,30 +277,22 @@
     };
     const cursore = el('input', { type: 'range', class: 'm3d-cursore', min: '0', max: '1000', value: String(Math.round(taglio.t * 1000)), 'aria-label': 'Posizione del taglio', hidden: !taglio.asse,
       oninput: e => { taglio.t = +e.target.value / 1000; if (vista) vista.taglia(taglio); } });
-    const barra = el('div', { class: 'm3d-barra' },
-      pezzi.length ? scegliPezzo : null,
-      ...extra,
-      ...(confronto || perOp ? [] : passi),
-      el('span', { class: 'm3d-et', text: 'Taglio' }),
+    const rColori = el('div', { class: 'm3d-barra' }, pezzi.length ? scegliPezzo : null, ...extra, ...(confronto || perOp ? [] : passi));
+    const rTaglio = el('div', { class: 'm3d-barra' },
       ...[['No', ''], ['X', 'x'], ['Y', 'y'], ['Z', 'z']].map(([t, a]) => el('button', { type: 'button', class: 'aq-chip', 'aria-pressed': taglio.asse === a ? 'true' : 'false', text: t,
         title: a ? `Taglia il pezzo con un piano perpendicolare a ${t}: si vedono fori e facce interne` : 'Nessun taglio',
         onclick: () => { taglio.asse = a; ridisegna(); } })),
       cursore,
       taglio.asse ? el('button', { type: 'button', class: 'aq-chip', 'aria-pressed': taglio.inv ? 'true' : 'false', text: 'Inverti', title: 'Tiene l\u2019altra metà del pezzo',
         onclick: e => { taglio.inv = !taglio.inv; e.currentTarget.setAttribute('aria-pressed', taglio.inv ? 'true' : 'false'); if (vista) vista.taglia(taglio); } }) : null,
-      el('span', { class: 'prot-spazio m3d-spazio' }),
-      el('button', { type: 'button', class: 'aq-chip', 'aria-pressed': misurando ? 'true' : 'false', text: 'Misura', title: 'Clic su due punti del modello (o su due ballon): distanza in mm. Esc o di nuovo «Misura» per finire',
-        onclick: e => { misurando = !misurando; e.currentTarget.setAttribute('aria-pressed', misurando ? 'true' : 'false'); if (!misurando) misure[k] = []; if (vista) vista.misura(misurando); } }),
-      el('button', { type: 'button', class: 'aq-chip', text: 'Link', title: 'Copia un link che riapre questa vista (inquadratura, taglio, colori, elemento scelto)', onclick: linkVista }),
-      el('button', { type: 'button', class: 'aq-chip', text: 'Immagine', title: 'Scarica la vista attuale con i ballon (PNG)',
-        onclick: () => vista && vista.immagine(`${schema ? 'Schema (senza CAD)' : '3D'} ${pn} · ${D.programma} · ${pezzo ? `pezzo ${pezzo.sn} · ${pezzo.data}` : confronto ? `differenza ${pA.sn} → ${pB.sn}` : perOp ? `OP ${opSel} contro gli altri` : tendenza ? 'tendenza fra i pezzi' : 'stato delle quote (Cpk)'}${ctx.filtroEt ? ` · filtro: ${ctx.filtroEt}` : ''} · ${new Date().toLocaleString('it-IT')}`,
-          `3D_${pn}_${D.programma}${pezzo ? `_${pezzo.sn}` : ''}.png`.replace(/[^\w.\-]+/g, '_')) }));
+      null);
+    const salvaImmagine = () => vista && vista.immagine(`${schema ? 'Schema (senza CAD)' : '3D'} ${pn} · ${D.programma} · ${pezzo ? `pezzo ${pezzo.sn} · ${pezzo.data}` : confronto ? `differenza ${pA.sn} → ${pB.sn}` : perOp ? `OP ${opSel} contro gli altri` : tendenza ? 'tendenza fra i pezzi' : 'stato delle quote (Cpk)'}${ctx.filtroEt ? ` · filtro: ${ctx.filtroEt}` : ''} · ${new Date().toLocaleString('it-IT')}`,
+      `3D_${pn}_${D.programma}${pezzo ? `_${pezzo.sn}` : ''}.png`.replace(/[^\w.\-]+/g, '_'));
     const conta = c => segni.filter(s => s.c === c).length;
     const leg = el('div', { class: 'aq-legenda' }, ...Object.keys(etichette).map(c => el('button', {
-      type: 'button', class: 'm3d-stato', 'aria-pressed': nascosti.has(c) ? 'false' : 'true', title: nascosti.has(c) ? 'Mostra questi segni' : 'Nascondi questi segni',
+      type: 'button', class: 'm3d-stato', 'aria-pressed': nascosti.has(c) ? 'false' : 'true', title: nascosti.has(c) ? 'Clic: mostra questi segni' : 'Clic: nascondi questi segni',
       onclick: () => { if (nascosti.has(c)) nascosti.delete(c); else nascosti.add(c); ridisegna(); },
-    }, el('i', { class: 'aqd-pal', style: `border-color:${COL[c]};background:${COL[c]}44` }), `${etichette[c]} (${conta(c)})`)),
-      el('span', { class: 'aqd-msg', text: 'Clic su uno stato = nascondi/mostra. «+N» = segni vicini raggruppati: clic per avvicinarsi. Trascina = ruota, Maiusc+trascina o tasto destro = sposta, rotella = zoom verso il puntatore, doppio clic = avvicina quel punto. Sul tablet: un dito ruota, due dita spostano e ingrandiscono.' }));
+    }, el('i', { class: 'aqd-pal', style: `border-color:${COL[c]};background:${COL[c]}44` }), `${etichette[c]} (${conta(c)})`)));
     const g = sel && gruppi.get(sel);
     const scheda = g ? el('div', { class: 'aq-card aqd-scheda' },
       el('div', { class: 'aq-card-head' }, el('h3', { text: `Elemento ${g.id}` }), el('button', { type: 'button', class: 'aq-chip', text: 'Chiudi', onclick: () => { sel = null; ridisegna(); } })),
@@ -335,7 +327,36 @@
           tendenza ? el('small', { class: 'm3d-tend', text: sg.xs.map(testoTend).find(t => t.startsWith('in deriva')) || '' }) : null,
           (confronto || perOp) && (sg.c === 'crit' || sg.c === 'warn') ? el('small', { class: 'm3d-tend', text: (confronto ? testoConf : testoOp)(sg.xs.find(x => statoQ(x) === sg.c) || sg.xs[0]) }) : null)))) :
         el('p', { class: 'aqd-msg', text: 'Nessun segno con questi filtri.' }));
-    const tela = el('div', { class: 'aq-card aqd-tela' }, testa, barra, el('div', { class: 'm3d-sotto' }, esito, avvisoVai, lettura), box, leg, elenco);
+    // comandi dentro il 3D: barra a icone (vista | quote | strumenti), riquadro aperto, giro delle quote fuori
+    const largo = !ctx.colonna;
+    const bottone = (n, titolo, fa, premuto) => el('button', { type: 'button', class: 'm3d-ico', title: titolo, 'aria-label': titolo, 'aria-pressed': premuto === undefined ? null : premuto ? 'true' : 'false', onclick: fa }, icona(n));
+    const apri = n => () => { aperto = aperto === n ? '' : n; ridisegna(); const i = aperto === 'cerca' && pane.querySelector('.m3d-cerca'); if (i) i.focus(); };
+    const tasti = [['Trascina', 'ruota attorno al punto toccato'], ['Tasto destro + trascina, o Maiusc', 'sposta'], [largo ? 'Rotella' : 'Ctrl + rotella, o rotella dopo un clic', 'zoom'], ['Doppio clic', 'avvicina quel punto'], ['Clic su foro, faccia o segno', 'apre la quota'], ['Tasto destro', 'menu (sul tablet: tieni premuto)'],
+      ['Frecce', 'ruota'], ['+ −', 'zoom'], ['F', 'tutto il pezzo'], ['1 2 3 0', 'davanti, sopra, lato, isometrica'], ['Backspace', 'vista precedente'], ['N · Maiusc+N', 'fuori successiva · precedente'], ['Tablet', 'un dito ruota, due spostano e ingrandiscono']];
+    const riquadri = {
+      cerca: () => [cerca, esito], colori: () => [rColori], taglio: () => [rTaglio],
+      aiuto: () => [el('dl', { class: 'm3d-tasti' }, tasti.flatMap(([a, b]) => [el('dt', { text: a }), el('dd', { text: b })]))],
+    };
+    if (!largo && aperto !== 'aiuto') aperto = '';
+    const barraIco = el('div', { class: 'm3d-icone', role: 'toolbar', 'aria-label': 'Comandi del 3D' },
+      el('div', {}, bottone('adatta', 'Tutto il pezzo (F)', () => vista && vista.tutto()), bottone('indietro', 'Vista precedente (Backspace)', () => vista && vista.indietro()),
+        bottone('trasparente', 'Pezzo trasparente: si vedono i segni dietro e dentro', () => { trasparente = !trasparente; ridisegna(); }, trasparente),
+        largo && document.fullscreenEnabled ? bottone('schermo', document.fullscreenElement === pane ? 'Esci da schermo intero (Esc)' : 'Schermo intero', () => (document.fullscreenElement === pane ? document.exitFullscreen() : pane.requestFullscreen().catch(() => {})), document.fullscreenElement === pane) : null),
+      largo ? el('div', {}, bottone('cerca', 'Cerca un ballon o una quota', apri('cerca'), aperto === 'cerca'), bottone('colori', 'Colori: pezzo, Cpk, tendenza, confronto, OP', apri('colori'), aperto === 'colori'), bottone('elenco', 'Elenco dei segni a lato', () => { strumenti = !strumenti; ridisegna(); }, strumenti)) : null,
+      largo ? el('div', {}, bottone('taglio', 'Taglia il pezzo', apri('taglio'), aperto === 'taglio' || !!taglio.asse),
+        bottone('misura', 'Misura fra due punti o due ballon (Esc per ricominciare)', () => { misurando = !misurando; if (!misurando) (misure[k] || []).length = 0; ridisegna(); }, misurando),
+        bottone('link', 'Copia il link a questa vista', linkVista), bottone('immagine', 'Scarica l\u2019immagine (PNG)', salvaImmagine)) : null,
+      el('div', {}, bottone('aiuto', 'Comandi e tasti', apri('aiuto'), aperto === 'aiuto')));
+    const NOME_CRIT = pezzo ? ['fuori', 'Nessuna fuori'] : tendenza ? ['al limite', 'Nessuna al limite'] : confronto || perOp ? ['spostate', 'Nessuna spostata'] : ['non capaci o fuori', 'Tutte capaci'];
+    const giroFuori = mostrati.filter(x => x.c === 'crit').sort((a, b) => (parseInt(a.etichetta, 10) || 1e9) - (parseInt(b.etichetta, 10) || 1e9));
+    const iFuori = giroFuori.findIndex(x => x.id === sel);
+    const vaiFuori = passo => { if (!giroFuori.length || !vista) return; const n = giroFuori.length, i = iFuori < 0 ? (passo > 0 ? 0 : n - 1) : (iFuori + passo + n) % n; vista.vai(giroFuori[i], op.clic); };
+    const pillola = el('div', { class: `m3d-fuori${giroFuori.length ? ' is-crit' : ''}` }, ...(giroFuori.length ? [
+      el('button', { type: 'button', title: 'Precedente (Maiusc+N)', 'aria-label': 'Precedente', text: '◀', onclick: () => vaiFuori(-1) }),
+      el('span', {}, el('b', { text: iFuori < 0 ? String(giroFuori.length) : `${iFuori + 1} di ${giroFuori.length}` }), ` ${NOME_CRIT[0]}`),
+      el('button', { type: 'button', title: 'Successiva (N)', 'aria-label': 'Successiva', text: '▶', onclick: () => vaiFuori(1) })] : [el('span', { text: NOME_CRIT[1] })]));
+    const cornice = el('div', { class: `m3d-cornice${largo ? ' is-largo' : ''}` }, box, barraIco, aperto ? el('div', { class: `m3d-riquadro is-${aperto}` }, riquadri[aperto]()) : null, el('div', { class: 'm3d-basso' }, lettura, pillola));
+    const tela = el('div', { class: 'aq-card aqd-tela' }, testa, avvisoVai || '', cornice, leg, elenco);
     const preparo = D.in_preparazione && D.in_preparazione.length ? el('p', { class: 'aqd-msg' }, `In preparazione: ${D.in_preparazione.map(ctx.etProg).join(', ')}. `, el('button', { type: 'button', class: 'm3d-ricalcola', text: 'Aggiorna', onclick: via })) : null;
     const u = mod.ultimo;
     const ultimo = u ? el('p', { class: `m3d-ultimo${u.fuori ? ' is-fuori' : ''}` }, el('b', { text: u.del_pn ? 'Ultimo report del P/N' : 'Ultimo report di questo modello' }), ' ',
@@ -345,25 +366,49 @@
       pane.replaceChildren(
         el('div', { class: 'aq-card-head' }, el('h3', { text: schema ? 'Schema degli elementi' : 'Pezzo in 3D' }), el('button', { type: 'button', class: 'aq-chip', text: '⤢ Espandi', onclick: ctx.espandi })),
         scegliModello() || '', ultimo || '', preparo || '',
-        el('div', { class: 'aq-chips' }, su(pezzo && pezzo !== pezzi[0] ? `Pezzo ${pezzo.sn}` : 'Ultimo pezzo', 'pezzo'), su('Storico (Cpk)', 'cpk')), avvisoVai || '', box, leg);
+        el('div', { class: 'aq-chips' }, su(pezzo && pezzo !== pezzi[0] ? `Pezzo ${pezzo.sn}` : 'Ultimo pezzo', 'pezzo'), su('Storico (Cpk)', 'cpk')), avvisoVai || '', cornice, leg);
     } else {
-      if (!strumenti) { barra.hidden = true; cerca.hidden = true; }
       const lato = el('div', { class: 'm3d-lato' }, ctx.pannello(g ? g.xs : null, strumenti && scheda ? () => null : segnala));
       if (strumenti) lato.append(...[scheda, elencoLato].filter(Boolean));
       pane.replaceChildren(avviso, ultimo || '', el('div', { class: 'aqd-griglia con-scheda' }, tela, lato));
       if (preparo) tela.prepend(preparo);
     }
     let vista = V ? V.api : null;
+    const f3 = v => (ctx.num ? ctx.num(v, 3) : String(v));
+    const peggio = xs => xs.slice().sort((a, b) => RANK[statoQ(b)] - RANK[statoQ(a)]);
     const op = {
       colore: s => COL[s.c], selezionato: sel, trovati: new Set(trovati.map(s => s.id)), trasparente, taglio, acceso: null, misura: misurando,
       // clic su un segno = la sua quota messa peggio diventa quella della pagina
-      clic: s => { sel = s.id; ctx.scelto(s.xs.slice().sort((a, b) => RANK[statoQ(b)] - RANK[statoQ(a)])[0].q.id); },
-      scegli: s => { sel = s.id; rifocus = true; ridisegna(); },
+      clic: s => { sel = s.id; ctx.scelto(peggio(s.xs)[0].q.id); },
+      colonna: !largo, giro: vaiFuori,
+      // etichetta al passaggio: nome, valore del pezzo o ultimo, limiti, Cpk
+      etichetta: xs => [...peggio(xs).slice(0, 3).map(x => { const u = valoreDi(x), i = x.s && x.s.cpk;
+        return el('div', { class: `is-${statoQ(x)}` }, el('b', { text: x.q.nome }), el('span', { text: u ? `${f3(u.x)}  (${f3(u.lsl)} ÷ ${f3(u.usl)})` : 'non misurata su questo pezzo' }),
+          el('small', { text: [pezzo ? `pezzo ${pezzo.sn}` : 'ultimo valore', Number.isFinite(i) ? `Cpk ${ctx.num ? ctx.num(i, 2) : i.toFixed(2)}` : '', ctx.etProg(x.q.prog)].filter(Boolean).join(' · ') })); }),
+        xs.length > 3 ? el('small', { text: `+${xs.length - 3} quote` }) : null].filter(Boolean),
+      // menu: col tasto destro, oppure la scelta della quota quando la faccia cliccata ne ha più d'una
+      menu: (ss, p, api, soloScelta) => {
+        const voce = (testo, fa, cls) => el('button', { type: 'button', role: 'menuitem', class: cls || '', onclick: () => { api.chiudi(); fa(); } }, testo);
+        const righe = ss.flatMap(s1 => s1.xs.map(x => ({ s1, x }))), out = [];
+        if (righe.length) out.push(el('h4', { text: soloScelta ? 'Quale quota?' : righe.length === 1 ? 'Apri la quota' : 'Apri una quota' }), ...righe.slice(0, 6).map(({ s1, x }) => voce(el('span', {}, el('i', { style: `background:${COL[statoQ(x)]}` }), x.q.nome), () => { sel = s1.id; ctx.scelto(x.q.id); })));
+        if (righe.length > 6) out.push(el('p', { text: `Le prime 6 di ${righe.length}: le altre nell'elenco a sinistra.` }));
+        if (soloScelta) return out;
+        if (out.length) out.push(el('hr'));
+        if (ss[0]) out.push(voce('Inquadra', () => vista.vai(ss[0], op.clic)));
+        if (p) out.push(voce('Taglia qui', () => { Object.assign(taglio, api.taglioIn(ss[0], p)); ridisegna(); }), voce('Misura da qui', () => { misurando = true; op.punti.length = 0; op.punti.push({ p: ss[0] ? (ss[0].pos.c || ss[0].pos.p).slice() : p, et: ss[0] ? ss[0].etichetta : '' }); ridisegna(); }));
+        if (taglio.asse) out.push(voce('Togli il taglio', () => { taglio.asse = ''; ridisegna(); }));
+        out.push(voce('Vista precedente', () => vista.indietro()), voce('Copia il link alla vista', linkVista));
+        const sg = ss[0] && segnala(ss[0].xs), a = sg && sg.querySelector('a');
+        if (a) { a.className = 'm3d-menu-segnala'; out.push(el('hr'), a); }
+        return out;
+      },
+      scegli: s => { sel = s.id; rifocus = aperto === 'cerca'; ridisegna(); },
       punti: misure[k] || (misure[k] = []),
       letto: testo => { lettura.textContent = testo; },
     };
     const dopo = () => {
-      if (rifocus) { rifocus = false; cerca.focus(); cerca.setSelectionRange(cerca.value.length, cerca.value.length); }
+      if (box.dataset.fuoco === '1' && !box.contains(document.activeElement)) box.focus({ preventScroll: true });
+      if (rifocus && cerca.isConnected) { rifocus = false; cerca.focus(); cerca.setSelectionRange(cerca.value.length, cerca.value.length); }
     };
     // la vista WebGL si crea una volta per modello: ai disegni successivi si aggiornano solo segni e opzioni
     // (prima ogni clic ricaricava tutti i triangoli nella scheda video)
@@ -412,14 +457,35 @@
     const cam = camere[k] || (camere[k] = { yaw: -0.9, pitch: 0.55, dist: G.raggio * 2.5, target: G.centro.slice() });
     const cv = document.createElement('canvas'); cv.className = 'm3d-cv';
     const ov = document.createElement('div'); ov.className = 'm3d-ov';
-    // terna degli assi del programma, in basso a sinistra: gira con il pezzo
-    const NS = 'http://www.w3.org/2000/svg', terna = document.createElementNS(NS, 'svg');
-    terna.setAttribute('class', 'm3d-terna'); terna.setAttribute('viewBox', '-40 -40 80 80'); terna.setAttribute('aria-hidden', 'true');
-    const assi = [['X', '#b91c1c'], ['Y', '#15803d'], ['Z', '#1d4ed8']].map(([t, c]) => {
-      const g = document.createElementNS(NS, 'g'), l = document.createElementNS(NS, 'line'), x = document.createElementNS(NS, 'text');
-      l.setAttribute('stroke', c); l.setAttribute('stroke-width', '2.5'); x.setAttribute('fill', c); x.textContent = t; g.append(l, x); terna.append(g); return { g, l, x };
-    });
-    box.replaceChildren(cv, ov, terna);
+    // cubo delle viste con gli assi del programma: gira con il pezzo; clic su faccia, spigolo o angolo
+    const cubo = document.createElementNS(NS, 'svg'); cubo.setAttribute('class', 'm3d-cubo'); cubo.setAttribute('viewBox', '-52 -52 104 104'); cubo.setAttribute('role', 'group'); cubo.setAttribute('aria-label', 'Viste');
+    const nodo = (t, a) => { const n = document.createElementNS(NS, t); Object.entries(a).forEach(([q, v]) => n.setAttribute(q, v)); return n; };
+    const pezzoCubo = (n, titolo, dir) => { const t = nodo('title', {}); t.textContent = titolo; n.append(t); n.addEventListener('click', ev => { ev.stopPropagation(); guardaDa(dir); }); cubo.append(n); return n; };
+    // dal davanti (+Y) la destra dello schermo è −X
+    const FACCE = [['Davanti', [0, 1, 0], [-1, 0, 0], [0, 0, 1]], ['Dietro', [0, -1, 0], [1, 0, 0], [0, 0, 1]], ['Destra', [-1, 0, 0], [0, -1, 0], [0, 0, 1]], ['Sinistra', [1, 0, 0], [0, 1, 0], [0, 0, 1]], ['Sopra', [0, 0, 1], [-1, 0, 0], [0, -1, 0]], ['Sotto', [0, 0, -1], [-1, 0, 0], [0, 1, 0]]]
+      .map(([nome, n, r, u]) => { const g = nodo('g', { class: 'm3d-faccia' }), q = nodo('polygon', {}), t = nodo('text', {}); t.textContent = nome; g.append(q, t); pezzoCubo(g, `Vista: ${nome.toLowerCase()}`, n); return { g, q, t, n, r, u }; });
+    const SPIG = []; [[0, 1, 2], [1, 2, 0], [0, 2, 1]].forEach(([a, b, c]) => [-1, 1].forEach(p => [-1, 1].forEach(q => { const d = [0, 0, 0]; d[a] = p; d[b] = q; SPIG.push({ d, c, l: pezzoCubo(nodo('line', { class: 'm3d-spig' }), 'Vista fra due facce', d) }); })));
+    const ANG = [-1, 1].flatMap(a => [-1, 1].flatMap(b => [-1, 1].map(c => ({ d: [a, b, c], o: pezzoCubo(nodo('circle', { r: 5, class: 'm3d-ang' }), 'Vista isometrica', [a, b, c]) }))));
+    const assi = [['X', '#b91c1c'], ['Y', '#15803d'], ['Z', '#1d4ed8']].map(([t, c]) => { const g = nodo('g', { class: 'm3d-asse' }), l = nodo('line', { stroke: c, 'stroke-width': 2 }), x = nodo('text', { fill: c }); x.textContent = t; g.append(l, x); cubo.append(g); return { g, l, x }; });
+    const LATO = 21;
+    function disegnaCubo(B) {
+      const pj = v => [(B.x[0] * v[0] + B.x[1] * v[1] + B.x[2] * v[2]) * LATO, -(B.y[0] * v[0] + B.y[1] * v[1] + B.y[2] * v[2]) * LATO], pr1 = v => B.z[0] * v[0] + B.z[1] * v[1] + B.z[2] * v[2];
+      FACCE.forEach(({ g, q, t, n, r, u }) => {
+        const vis = pr1(n) > 0.02; g.style.display = vis ? '' : 'none'; if (!vis) return;
+        q.setAttribute('points', [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => pj(n.map((v, i) => v + a * r[i] + b * u[i])).join(',')).join(' '));
+        const c = pj(n), R = pj(r), U = pj(u); t.setAttribute('transform', `matrix(${R[0] / LATO} ${R[1] / LATO} ${-U[0] / LATO} ${-U[1] / LATO} ${c[0]} ${c[1]})`); q.style.fillOpacity = String(0.55 + 0.45 * pr1(n));
+      });
+      const veduto = d => d.some((v, i) => v && FACCE.some(F => F.n[i] === v && pr1(F.n) > 0.02));
+      SPIG.forEach(({ d, c, l }) => { const vis = veduto(d); l.style.display = vis ? '' : 'none'; if (!vis) return; const a = d.slice(), b = d.slice(); a[c] = -0.7; b[c] = 0.7; const A = pj(a), Z = pj(b); l.setAttribute('x1', A[0]); l.setAttribute('y1', A[1]); l.setAttribute('x2', Z[0]); l.setAttribute('y2', Z[1]); });
+      ANG.forEach(({ d, o }) => { const vis = veduto(d); o.style.display = vis ? '' : 'none'; if (vis) { const A = pj(d); o.setAttribute('cx', A[0]); o.setAttribute('cy', A[1]); } });
+      assi.forEach(({ g, l, x }, i) => { const v = [0, 0, 0]; v[i] = 1; const A = pj(v), f = pr1(v) > 0 ? 1 : 0; g.style.opacity = f ? 1 : 0.45; l.setAttribute('x1', A[0]); l.setAttribute('y1', A[1]); l.setAttribute('x2', A[0] * 1.85); l.setAttribute('y2', A[1] * 1.85); x.setAttribute('x', A[0] * 2.2); x.setAttribute('y', A[1] * 2.2); g.style.display = Math.hypot(...A) < 6 ? 'none' : ''; });
+    }
+    const etic = document.createElement('div'); etic.className = 'm3d-etic'; etic.hidden = true;
+    const menu = document.createElement('div'); menu.className = 'm3d-menu'; menu.setAttribute('role', 'menu'); menu.hidden = true;
+    const perno = document.createElement('span'); perno.className = 'm3d-perno'; perno.hidden = true;
+    const sugg = document.createElement('div'); sugg.className = 'm3d-sugg'; sugg.textContent = 'Zoom: Ctrl + rotella, o clic sul pezzo'; sugg.hidden = true;
+    box.tabIndex = 0; box.setAttribute('aria-label', 'Modello 3D del pezzo');
+    box.replaceChildren(cv, ov, cubo, perno, sugg, etic, menu);
     const gl = cv.getContext('webgl', { antialias: true });
     if (!gl) { box.textContent = 'WebGL non disponibile in questo browser.'; return null; }
     const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); return o; };
@@ -444,7 +510,10 @@
       return [...n, -sg * v];
     };
     const uM = gl.getUniformLocation(pr, 'm'), uE = gl.getUniformLocation(pr, 'e'), uLM = gl.getUniformLocation(prL, 'm'), uLC = gl.getUniformLocation(prL, 'c');
-    gl.enable(gl.DEPTH_TEST); gl.clearColor(1, 1, 1, 1);
+    gl.enable(gl.DEPTH_TEST); 
+    let bianco = false;                  // sfondo = quello del riquadro (chiaro o scuro); nell'immagine scaricata sempre bianco
+    const sfondo = () => { const c = bianco ? null : (getComputedStyle(box).backgroundColor.match(/[\d.]+/g) || []).slice(0, 3).map(v => v / 255); gl.clearColor(...(c && c.length === 3 ? c : [1, 1, 1]), 1); };
+    new MutationObserver(() => requestAnimationFrame(disegna)).observe(document.body, { attributes: true, attributeFilter: ['class'] });
     // anello attorno ai fori; segni e anelli si rifanno con imposta() senza ricreare la vista
     let anelli = [], bottoni = [];
     const bMis = gl.createBuffer();
@@ -469,10 +538,12 @@
         if (op.misura) { aggiungiPunto((s.pos.c || s.pos.p).slice(), s.etichetta); return; }   // misura fra centri di ballon
         if (o.gruppo.length > 1) {         // segni raggruppati: ci si avvicina finché non si separano
           const pp = o.gruppo.map(g => g.s.pos.c || g.s.pos.p);
-          cam.target = [0, 1, 2].map(c => pp.reduce((a, q) => a + q[c], 0) / pp.length);
-          cam.dist = Math.max(G.raggio * 0.08, cam.dist * 0.45); requestAnimationFrame(disegna);
+          muovi({ target: [0, 1, 2].map(c => pp.reduce((a, q) => a + q[c], 0) / pp.length), dist: Math.max(G.raggio * 0.08, cam.dist * 0.45) });
         } else op.clic(s);
       });
+      b.addEventListener('pointerenter', ev => { if (ev.pointerType === 'mouse') mostraEtic(o.gruppo.flatMap(q => q.s.xs), o.x, o.y - 14); });
+      b.addEventListener('pointerleave', () => { etic.hidden = true; });
+      b.addEventListener('contextmenu', ev => { ev.preventDefault(); ev.stopPropagation(); apriMenu(o.gruppo.map(q => q.s), (s.pos.c || s.pos.p).slice(), o.x, o.y); });
       ov.append(b); return o;
     });
     };
@@ -521,7 +592,7 @@
     function colpisci(cx, cy) {
       const B = base(), e = B.e, d = verso(B, cx, cy);
       const P = G.P, T = piano();
-      let best = Infinity;
+      let best = Infinity, tri = 0;
       for (let i = 0; i < P.length; i += 9) {
         const e1x = P[i + 3] - P[i], e1y = P[i + 4] - P[i + 1], e1z = P[i + 5] - P[i + 2], e2x = P[i + 6] - P[i], e2y = P[i + 7] - P[i + 1], e2z = P[i + 8] - P[i + 2];
         const px = d[1] * e2z - d[2] * e2y, py = d[2] * e2x - d[0] * e2z, pz = d[0] * e2y - d[1] * e2x, det = e1x * px + e1y * py + e1z * pz;
@@ -534,9 +605,73 @@
         if (tt <= 0 || tt >= best) continue;
         const hx = e[0] + d[0] * tt, hy = e[1] + d[1] * tt, hz = e[2] + d[2] * tt;
         if (T[0] * hx + T[1] * hy + T[2] * hz + T[3] > 0) continue;
-        best = tt;
+        best = tt; tri = i;
       }
-      return best < Infinity ? d.map((v, c) => e[c] + v * best) : null;
+      if (best === Infinity) return null;
+      const p = d.map((v, c) => e[c] + v * best); p.n = [G.N[tri], G.N[tri + 1], G.N[tri + 2]]; return p;
+    }
+    // segni a cui appartiene il punto colpito: parete di un foro (raggio e profondità) o faccia (stesso piano); dal più vicino
+    function segniIn(p) {
+      const tol = Math.max(0.05, G.raggio * 0.002), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+      const buoni = segni.map(s => {
+        const c = s.pos.c || s.pos.p, v = [0, 1, 2].map(i => p[i] - c[i]);
+        if (s.pos.r && s.pos.asse) {
+          const l = Math.hypot(...s.pos.asse), a = s.pos.asse.map(x => x / l), h = dot(v, a), r = Math.sqrt(Math.max(0, dot(v, v) - h * h)), e = s.pos.e || [-Infinity, Infinity];
+          return Math.abs(r - s.pos.r) < tol + s.pos.r * 0.02 && Math.abs(dot(p.n, a)) < 0.3 && h > Math.min(...e) - tol && h < Math.max(...e) + tol ? { s, q: 0, d: Math.abs(h) } : null;
+        }
+        if (s.pos.n && s.pos.come !== 'mezzo' && s.pos.come !== 'costruito') { const l = Math.hypot(...s.pos.n) || 1, n = s.pos.n.map(x => x / l); return Math.abs(dot(v, n)) < tol && Math.abs(dot(p.n, n)) > 0.98 ? { s, q: 1, d: Math.hypot(...v) } : null; }
+        return null;
+      }).filter(Boolean).sort((a, b) => a.q - b.q || a.d - b.d);
+      return buoni.map(o => o.s);
+    }
+    // sotto il puntatore: il punto del pezzo e i suoi segni; dentro l'imbocco di un foro vale il foro, anche se si vede il fondo
+    function sotto(cx, cy) {
+      const p = colpisci(cx, cy), B = base(), d = verso(B, cx, cy), T = piano(), dp = p ? Math.hypot(...[0, 1, 2].map(i => p[i] - B.e[i])) : Infinity, fori = [];
+      segni.forEach(s => {
+        if (!s.pos.r || !s.pos.asse || !s.pos.e) return;
+        const l = Math.hypot(...s.pos.asse), a = s.pos.asse.map(x => x / l), m = punto(s, B.e), q = d[0] * a[0] + d[1] * a[1] + d[2] * a[2];
+        if (Math.abs(q) < 1e-6) return;
+        const t = ((m[0] - B.e[0]) * a[0] + (m[1] - B.e[1]) * a[1] + (m[2] - B.e[2]) * a[2]) / q; if (t <= 0) return;
+        const h = d.map((v, i) => B.e[i] + v * t), dh = Math.hypot(...h.map((v, i) => v - B.e[i]));
+        if (T[0] * h[0] + T[1] * h[1] + T[2] * h[2] + T[3] > 0 || Math.hypot(...h.map((v, i) => v - m[i])) > s.pos.r || dh > dp + G.raggio * 0.01) return;
+        fori.push({ s, r: s.pos.r });
+      });
+      return { p: p || (fori[0] ? fori[0].s.pos.c.slice() : null), ss: fori.length ? fori.sort((x, y) => x.r - y.r).map(o => o.s) : p ? segniIn(p) : [] };
+    }
+    // ── movimenti della vista: animati, con la vista precedente ──
+    const storia = storie[k] || (storie[k] = []);
+    const foto3 = () => ({ yaw: cam.yaw, pitch: cam.pitch, dist: cam.dist, target: cam.target.slice() });
+    const ricorda = () => { const u = storia[storia.length - 1], f = foto3(); if (u && JSON.stringify(u) === JSON.stringify(f)) return; storia.push(f); if (storia.length > 30) storia.shift(); };
+    let anim = 0;
+    const fermo = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    function muovi(a, senzaStoria) {
+      if (!senzaStoria) ricorda();
+      cancelAnimationFrame(anim); etic.hidden = true;
+      const da = foto3(), v = Object.assign(foto3(), a), giro = ((v.yaw - da.yaw + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI, t0 = performance.now();
+      const passo = t => {
+        const q = fermo ? 1 : Math.min(1, Math.max(0, t - t0) / 280), f = q * q * (3 - 2 * q);
+        cam.yaw = da.yaw + giro * f; cam.pitch = da.pitch + (v.pitch - da.pitch) * f; cam.dist = da.dist * Math.pow(v.dist / da.dist, f); cam.target = da.target.map((x, i) => x + (v.target[i] - x) * f);
+        disegna(); if (q < 1) anim = requestAnimationFrame(passo);
+      };
+      anim = requestAnimationFrame(passo);
+    }
+    const guardaDa = d => { const l = Math.hypot(...d), z = d[2] / l; muovi({ yaw: Math.abs(z) > 0.99 ? 0 : Math.atan2(d[0], d[1]), pitch: Math.max(-1.5, Math.min(1.5, Math.asin(z))), target: G.centro.slice(), dist: G.raggio * 2.5 }); };
+    const gira = (dy, dp) => { ricorda(); cancelAnimationFrame(anim); cam.yaw += dy; cam.pitch = Math.max(-1.5, Math.min(1.5, cam.pitch + dp)); requestAnimationFrame(disegna); };
+    const metti = (n, x, y) => { const w = box.clientWidth, h = box.clientHeight; n.style.left = Math.max(6, Math.min(w - n.offsetWidth - 6, x)) + 'px'; n.style.top = Math.max(6, Math.min(h - n.offsetHeight - 6, y)) + 'px'; };
+    function mostraEtic(xs, x, y) {
+      if (!xs.length || !menu.hidden || drag) { etic.hidden = true; return; }
+      etic.replaceChildren(...op.etichetta(xs)); etic.hidden = false; metti(etic, x - etic.offsetWidth / 2, y - etic.offsetHeight < 6 ? y + 34 : y - etic.offsetHeight);
+    }
+    const chiudi = () => { menu.hidden = true; };
+    function apriMenu(ss, p, x, y, soloScelta) {
+      etic.hidden = true;
+      const taglioIn = (s, q) => {                 // piano che passa per l'asse del foro (o per il punto), tolta la metà verso chi guarda
+        const B = base(), ax = s && s.pos.asse, c = s && s.pos.r ? s.pos.c : q, l = ax ? Math.hypot(...ax) : 1;
+        const a = [0, 1, 2].filter(i => !ax || Math.abs(ax[i] / l) < 0.5).sort((i, j) => Math.abs(B.z[j]) - Math.abs(B.z[i]))[0];
+        return { asse: 'xyz'[a], t: Math.max(0, Math.min(1, (c[a] - G.min[a]) / ((G.max[a] - G.min[a]) || 1))), inv: B.z[a] < 0 };
+      };
+      menu.replaceChildren(...op.menu(ss, p, { chiudi, taglioIn }, soloScelta)); menu.hidden = false; metti(menu, x + 4, y + 4);
+      const primo = menu.querySelector('button,a'); if (primo) primo.focus({ preventScroll: true });
     }
     imposta(segni);
     function disegna() {
@@ -544,7 +679,7 @@
       if (!w || !h) return;
       if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
       cv.classList.toggle('is-misura', !!op.misura);
-      gl.viewport(0, 0, cv.width, cv.height); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.viewport(0, 0, cv.width, cv.height); sfondo(); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       const t = cam.target, cp = Math.cos(cam.pitch);
       const e = [t[0] + cam.dist * cp * Math.sin(cam.yaw), t[1] + cam.dist * cp * Math.cos(cam.yaw), t[2] + cam.dist * Math.sin(cam.pitch)];
       const M = mul(prosp(0.7, w / h, Math.max(cam.dist * 0.02, cam.dist - G.raggio * 3), cam.dist + G.raggio * 3), guarda(e, t, [0, 0, 1]));
@@ -563,7 +698,7 @@
         gl.bindBuffer(gl.ARRAY_BUFFER, bS); gl.enableVertexAttribArray(aL); gl.vertexAttribPointer(aL, 3, gl.FLOAT, false, 0, 0); gl.drawArrays(gl.LINES, 0, G.S.length / 3);
       }
       const B = base();
-      assi.forEach(({ g, l, x }, i) => { const u = B.x[i] * 26, v = -B.y[i] * 26; l.setAttribute('x2', u); l.setAttribute('y2', v); x.setAttribute('x', u * 1.35); x.setAttribute('y', v * 1.35); g.style.opacity = B.z[i] < -0.3 ? 0.45 : 1; });
+      disegnaCubo(B);
       gl.depthRange(0, 0.999);           // l'anello colorato vince sullo spigolo dello stesso foro
       anelli.forEach(({ s, b }) => {
         const col = op.selezionato === s.id ? '#1d4ed8' : op.colore(s);
@@ -608,7 +743,7 @@
         const col = op.colore(peggiore);
         b.hidden = false;
         b.textContent = s.etichetta + (n > 1 ? ` +${n - 1}` : '');
-        b.title = o.gruppo.flatMap(q => q.s.xs.map(x => x.q.nome)).join('\n') + (n > 1 ? '\n(clic per avvicinarsi)' : '');
+        b.setAttribute('aria-label', o.gruppo.flatMap(q => q.s.xs.map(x => x.q.nome)).join(', ') + (n > 1 ? ' (clic per avvicinarsi)' : ''));
         b.style.left = o.x + 'px'; b.style.top = o.y + 'px';
         b.style.borderColor = col; b.style.background = col + '33'; b.style.zIndex = String(Math.round(100000 - o.d));
         b.classList.toggle('is-sel', op.selezionato === s.id);
@@ -620,10 +755,17 @@
     }
     let drag = null, due = null;            // due = due dita: sposta e ingrandisce
     const dita = new Map();
-    const inizia = (x, y, pan) => { drag = { x, y, yaw: cam.yaw, pitch: cam.pitch, t: cam.target.slice(), pan }; };
+    let tocco = '', mosso = false, clicT = 0, rotT = 0, attivo = false, suggT = 0;
+    const inizia = (x, y, pan) => {
+      cancelAnimationFrame(anim); mosso = false;
+      const r = cv.getBoundingClientRect(), q = pan ? null : colpisci(x - r.left, y - r.top), B = base();
+      const v = q ? cam.target.map((t, i) => t - q[i]) : null, dot = a => a[0] * v[0] + a[1] * v[1] + a[2] * v[2];
+      drag = { x, y, yaw: cam.yaw, pitch: cam.pitch, t: cam.target.slice(), pan, q, loc: q ? [dot(B.x), dot(B.y), dot(B.z)] : null };
+    };
     const sposta = (t0, dx, dy) => { const kk = cam.dist * 2 * TF / box.clientHeight, B = base(); cam.target = t0.map((v, i) => v - B.x[i] * dx * kk + B.y[i] * dy * kk); };
     const coppia = () => { const [a, b] = [...dita.values()]; return { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1 }; };
     cv.addEventListener('pointerdown', ev => {
+      tocco = ev.pointerType; box.focus({ preventScroll: true }); attivo = true; chiudi(); etic.hidden = true;
       dita.set(ev.pointerId, [ev.clientX, ev.clientY]); cv.setPointerCapture(ev.pointerId);
       if (dita.size === 2) { drag = null; due = coppia(); } else if (dita.size === 1) inizia(ev.clientX, ev.clientY, ev.button > 0 || ev.shiftKey);
     });
@@ -636,32 +778,73 @@
       }
       if (!drag) return;
       const dx = ev.clientX - drag.x, dy = ev.clientY - drag.y;
+      if (!mosso) { if (Math.hypot(dx, dy) <= 4) return; mosso = true; ricorda(); if (drag.q) { const r = cv.getBoundingClientRect(); perno.style.left = drag.x - r.left + 'px'; perno.style.top = drag.y - r.top + 'px'; perno.hidden = false; } }
       if (drag.pan) sposta(drag.t, dx, dy);
-      else { cam.yaw = drag.yaw - dx * 0.008; cam.pitch = Math.max(-1.5, Math.min(1.5, drag.pitch + dy * 0.008)); }
+      else { cam.yaw = drag.yaw - dx * 0.008; cam.pitch = Math.max(-1.5, Math.min(1.5, drag.pitch + dy * 0.008));
+        if (drag.q) { const B = base(); cam.target = drag.q.slice(0, 3).map((v, i) => v + B.x[i] * drag.loc[0] + B.y[i] * drag.loc[1] + B.z[i] * drag.loc[2]); } }   // gira attorno al punto toccato
       requestAnimationFrame(disegna);
     });
     const lascia = ev => { dita.delete(ev.pointerId); if (due) { if (!dita.size) due = null; return true; } return false; };
-    cv.addEventListener('pointercancel', ev => { lascia(ev); drag = null; });
+    cv.addEventListener('pointercancel', ev => { lascia(ev); drag = null; perno.hidden = true; });
     cv.addEventListener('pointerup', ev => {
       if (lascia(ev)) { drag = null; return; }
-      const d = drag; drag = null;
-      if (!d || !op.misura || d.pan || Math.hypot(ev.clientX - d.x, ev.clientY - d.y) > 4) return;
-      const r = cv.getBoundingClientRect(), p = colpisci(ev.clientX - r.left, ev.clientY - r.top);
-      if (p) aggiungiPunto(p, ''); else op.letto('Lì non c\u2019è il pezzo: clic su una superficie del modello (o su un ballon).');
+      const d = drag; drag = null; perno.hidden = true;
+      if (!d || mosso) return;
+      const r = cv.getBoundingClientRect(), x = ev.clientX - r.left, y = ev.clientY - r.top, { p, ss } = sotto(x, y);
+      if (ev.button === 2) { apriMenu(ss, p ? p.slice(0, 3) : null, x, y); return; }
+      if (op.misura) { if (p) aggiungiPunto(p.slice(0, 3), ''); else op.letto('Lì non c\u2019è il pezzo: clic su una superficie del modello (o su un ballon).'); return; }
+      if (!ss.length || ev.button) return;
+      clearTimeout(clicT);                 // un attimo: potrebbe essere un doppio clic
+      clicT = setTimeout(() => { if (ss.reduce((n, s) => n + s.xs.length, 0) > 1) apriMenu(ss, null, x, y, true); else op.clic(ss[0]); }, 230);
     });
     cv.addEventListener('dblclick', ev => {           // il punto del pezzo sotto il puntatore va al centro, più vicino
+      clearTimeout(clicT); chiudi();
       if (op.misura) return;
       const r = cv.getBoundingClientRect(), p = colpisci(ev.clientX - r.left, ev.clientY - r.top);
       if (!p) return;
-      cam.target = p; cam.dist = Math.max(G.raggio * 0.08, cam.dist * 0.55); requestAnimationFrame(disegna);
+      muovi({ target: p.slice(0, 3), dist: Math.max(G.raggio * 0.08, cam.dist * 0.55) });
     });
     window.addEventListener('keydown', ev => { if (ev.key === 'Escape' && op.misura && box.isConnected) { op.punti.length = 0; aggiornaMisura(); requestAnimationFrame(disegna); } });
-    cv.addEventListener('contextmenu', ev => ev.preventDefault());
-    cv.addEventListener('wheel', ev => { ev.preventDefault(); const r = cv.getBoundingClientRect(); zoomSu(ev.deltaY > 0 ? 1.15 : 1 / 1.15, ev.clientX - r.left, ev.clientY - r.top); }, { passive: false });
+    // col mouse il menu si apre al rilascio del tasto destro (trascinando si sposta); sul tablet con la pressione lunga
+    cv.addEventListener('contextmenu', ev => {
+      ev.preventDefault();
+      if (tocco !== 'touch' || !drag || mosso) return;
+      const r = cv.getBoundingClientRect(), x = ev.clientX - r.left, y = ev.clientY - r.top, { p, ss } = sotto(x, y);
+      drag = null; apriMenu(ss, p ? p.slice(0, 3) : null, x, y);
+    });
+    cv.addEventListener('wheel', ev => {
+      if (op.colonna && !attivo && !ev.ctrlKey) { sugg.hidden = false; clearTimeout(suggT); suggT = setTimeout(() => { sugg.hidden = true; }, 1400); return; }      // la pagina scorre
+      ev.preventDefault(); if (performance.now() - rotT > 700) ricorda(); rotT = performance.now(); cancelAnimationFrame(anim); sugg.hidden = true;
+      const r = cv.getBoundingClientRect(); zoomSu(ev.deltaY > 0 ? 1.15 : 1 / 1.15, ev.clientX - r.left, ev.clientY - r.top);
+    }, { passive: false });
+    box.addEventListener('pointerleave', () => { attivo = false; etic.hidden = true; });
+    box.addEventListener('focusin', () => { box.dataset.fuoco = '1'; });
+    box.addEventListener('focusout', ev => { if (ev.relatedTarget && !box.contains(ev.relatedTarget)) { box.dataset.fuoco = ''; chiudi(); } });
+    document.addEventListener('pointerdown', ev => { if (!box.contains(ev.target)) { box.dataset.fuoco = ''; chiudi(); } });
+    // passaggio sul pezzo: etichetta della faccia o del foro
+    let passaT = 0;
+    cv.addEventListener('mousemove', ev => {
+      if (drag) return;
+      clearTimeout(passaT); const r = cv.getBoundingClientRect(), x = ev.clientX - r.left, y = ev.clientY - r.top;
+      passaT = setTimeout(() => { if (drag || op.misura) return; const { ss } = sotto(x, y); cv.style.cursor = ss.length ? 'pointer' : ''; mostraEtic(ss.flatMap(s => s.xs), x, y - 12); }, 60);
+    });
+    box.addEventListener('keydown', ev => {
+      if (ev.altKey || ev.ctrlKey || ev.metaKey) return;
+      if (!menu.hidden) {
+        const v = [...menu.querySelectorAll('button,a')], i = v.indexOf(document.activeElement);
+        if (ev.key === 'Escape') { chiudi(); box.focus({ preventScroll: true }); ev.stopPropagation(); ev.preventDefault(); }
+        else if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') { ev.preventDefault(); v[(i + (ev.key === 'ArrowDown' ? 1 : -1) + v.length) % v.length].focus(); }
+        return;
+      }
+      const T = { ArrowLeft: () => gira(0.15, 0), ArrowRight: () => gira(-0.15, 0), ArrowUp: () => gira(0, 0.15), ArrowDown: () => gira(0, -0.15), '+': () => muovi({ dist: Math.max(G.raggio * 0.08, cam.dist / 1.3) }), '-': () => muovi({ dist: Math.min(G.raggio * 8, cam.dist * 1.3) }),
+        f: () => api.tutto(), 1: () => guardaDa([0, 1, 0]), 2: () => guardaDa([0, 0, 1]), 3: () => guardaDa([1, 0, 0]), 0: () => guardaDa([-1, 1, 1]), Backspace: () => api.indietro(), n: () => op.giro(ev.shiftKey ? -1 : 1) };
+      const fa = T[ev.key] || T[ev.key.toLowerCase()]; if (fa) { ev.preventDefault(); fa(); }
+    });
     new ResizeObserver(() => requestAnimationFrame(disegna)).observe(box);
     aggiornaMisura();
     disegna();
-    return {
+    const api = {
+      indietro() { const v = storia.pop(); if (v) muovi(v, true); },
       aggiorna(nuovi, nop) { op = nop; imposta(nuovi); aggiornaMisura(); requestAnimationFrame(disegna); },
       camera() { return cam; },
       misura(si) { op.misura = si; if (!si) op.punti.length = 0; aggiornaMisura(); requestAnimationFrame(disegna); },
@@ -670,7 +853,7 @@
       accendi(id) { op.acceso = id; requestAnimationFrame(disegna); },
       immagine(titolo, nome) {
         // la tela WebGL si legge subito dopo averla disegnata; i ballon (HTML) si ridisegnano sopra; striscia col titolo
-        disegna();
+        bianco = true; disegna(); bianco = false; requestAnimationFrame(disegna);
         const dpr = window.devicePixelRatio || 1, H0 = Math.round(34 * dpr), out = document.createElement('canvas');
         out.width = cv.width; out.height = cv.height + H0;
         const c2 = out.getContext('2d');
@@ -692,33 +875,29 @@
         out.toBlob(bl => { if (!bl) return; const a = document.createElement('a'); a.href = URL.createObjectURL(bl); a.download = nome; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }, 'image/png');
       },
       trasparenza(si) { op.trasparente = si; requestAnimationFrame(disegna); },
-      vedi(v) {
-        let [yaw, pitch] = { sopra: [0, 1.5], davanti: [0, 0], lato: [Math.PI / 2, 0] }[v];
-        if (Math.abs(cam.yaw - yaw) < 1e-6 && Math.abs(cam.pitch - pitch) < 1e-6) { if (v === 'sopra') pitch = -pitch; else yaw += Math.PI; }   // già lì: dal lato opposto
-        cam.yaw = yaw; cam.pitch = pitch; cam.target = G.centro.slice(); cam.dist = G.raggio * 2.5; requestAnimationFrame(disegna);
-      },
-      vai(s, subito) {
+      vai(s, dopo) {
         // si guarda l'elemento dal lato libero: lungo l'asse per fori e cilindri (un foro dentro il pezzo dal lato
         // si vedrebbe solo la parete), lungo la normale per le facce; distanza che lascia vedere ciò che c'è intorno
+        const v = {};
         let t = (s.pos.c || s.pos.p).slice(); const ax = s.pos.asse || s.pos.n;
         if (ax && Math.hypot(...ax) > 0.5) {
           let d = ax.slice();
           if (s.pos.asse) {                 // asse: verso l'esterno del pezzo (dal centro del pezzo verso l'elemento)
-            const v = [0, 1, 2].map(c => t[c] - G.centro[c]);
-            if (d[0] * v[0] + d[1] * v[1] + d[2] * v[2] < 0) d = d.map(x => -x);
+            const w = [0, 1, 2].map(c => t[c] - G.centro[c]);
+            if (d[0] * w[0] + d[1] * w[1] + d[2] * w[2] < 0) d = d.map(x => -x);
           }
           const l = Math.hypot(...d); d = d.map(x => x / l);
           t = punto(s, t.map((x, c) => x + d[c] * G.raggio * 4)).slice();      // l'imbocco da cui si guarda
-          cam.pitch = Math.max(-1.5, Math.min(1.5, Math.asin(Math.max(-1, Math.min(1, d[2])))));
-          if (Math.abs(d[2]) < 0.999) cam.yaw = Math.atan2(d[0], d[1]);
+          // un po' di sbieco: di fronte in pieno la forma del pezzo non si riconosceva
+          const pit = Math.asin(Math.max(-1, Math.min(1, d[2])));
+          v.pitch = Math.max(-1.5, Math.min(1.5, Math.abs(pit) > 1 ? pit - Math.sign(pit) * 0.45 : pit + 0.35));
+          v.yaw = (Math.abs(d[2]) < 0.999 ? Math.atan2(d[0], d[1]) : cam.yaw) + (Math.abs(pit) > 1 ? 0 : 0.35);
         }
-        cam.target = t;
-        cam.dist = Math.max(G.raggio * 0.35, Math.min(G.raggio * 1.2, (s.pos.r || 0) * 5));
-        if (!subito) { op.scegli(s); return; }
-        requestAnimationFrame(disegna);
+        v.target = t; v.dist = s.pos.r ? Math.max(G.raggio * 0.9, Math.min(G.raggio * 1.8, s.pos.r * 9)) : G.raggio * 2;
+        (dopo || op.scegli)(s); muovi(v);
       },
-      tutto() { cam.target = G.centro.slice(); cam.dist = G.raggio * 2.5; requestAnimationFrame(disegna); },
-      zoom(f) { cam.dist = Math.max(G.raggio * 0.15, Math.min(G.raggio * 8, cam.dist * f)); requestAnimationFrame(disegna); },
+      tutto() { muovi({ target: G.centro.slice(), dist: G.raggio * 2.5 }); },
     };
+    return api;
   }
 })();

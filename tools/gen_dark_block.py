@@ -5,6 +5,12 @@ Uso:
   python tools/gen_dark_block.py --apply <template.html|file.css> ...   li scrive nei file
   python tools/gen_dark_block.py --tutti [--apply|--check]              tutto il portale (--check: esce con 1 se
                                                                         qualche file va rigenerato)
+  python tools/gen_dark_block.py --staged [<base>]                      file nel commit in corso (gancio git): li
+                                                                        sistema nell'indice e nella cartella
+
+--apply e --staged correggono da soli anche gli errori delle regole a mano (prefers-color-scheme, classe del body
+scritta come discendente), il testo leggibile in chiaro ma non in scuro (`correzioni_contrasto`) e i colori scritti
+negli attributi style che dark-safety.css non conosce ancora (finiscono in tools/dark_inline.json).
 
 Ogni colore del tema chiaro viene convertito in base al RUOLO (testo, sfondo, bordo) e alla LUMINOSITA', non con un
 elenco chiuso di codici: le tabelle di gen_dark_safety.py valgono come eccezioni decise a mano, tutto il resto passa
@@ -14,12 +20,15 @@ vincono sempre: per quelle coppie selettore/proprieta' non viene generato nulla.
 from __future__ import annotations
 
 import colorsys
+import json
 import os
 import re
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 
 sys.path.insert(0, os.path.dirname(__file__))
+import gen_dark_safety  # noqa: E402
 from gen_dark_safety import BG, BORDER, TEXT  # noqa: E402
 
 RADICE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -101,15 +110,19 @@ def famiglia(c: Rgba) -> str:
     return "rosso"
 
 
-def _tabella(tab: dict, c: Rgba) -> str | None:
-    if c[3] < 1:
-        return None
-    h = "%02x%02x%02x" % c[:3]
+def _inverti(tab: dict) -> dict[str, str]:
+    inv: dict[str, str] = {}
     for tok, hexes in tab.items():
         for x in hexes:
-            if ("".join(k * 2 for k in x) if len(x) == 3 else x) == h:
-                return tok
-    return None
+            inv.setdefault("".join(k * 2 for k in x) if len(x) == 3 else x, tok)
+    return inv
+
+
+_INVERSE = {id(t): _inverti(t) for t in (TEXT, BG, BORDER)}
+
+
+def _tabella(tab: dict, c: Rgba) -> str | None:
+    return None if c[3] < 1 else _INVERSE[id(tab)].get("%02x%02x%02x" % c[:3])
 
 
 def testo_scuro(c: Rgba) -> str | None:
@@ -163,6 +176,9 @@ def strip_comments(css: str) -> str:
     return re.sub(r"/\*.*?\*/", "", css, flags=re.S)
 
 
+GRAFFE_RE = re.compile(r"[{}]")
+
+
 def regole(css: str):
     """(contesto @media o '', selettore, dichiarazioni) in ordine; salta @print, @keyframes, @font-face e nidificate."""
     i, n = 0, len(css)
@@ -172,9 +188,13 @@ def regole(css: str):
             return
         testa = css[i:j].rsplit(";", 1)[-1].strip().lstrip("}").strip()
         prof, k = 1, j + 1
-        while k < n and prof:
-            prof += {"{": 1, "}": -1}.get(css[k], 0)
-            k += 1
+        for m in GRAFFE_RE.finditer(css, k):
+            prof += 1 if m.group(0) == "{" else -1
+            k = m.end()
+            if not prof:
+                break
+        else:
+            k = n
         corpo = css[j + 1:k - 1]
         i = k
         if testa.startswith("@"):
@@ -220,6 +240,7 @@ class Token:
         self.scuri: set[str] = set()
         self.dove: dict[str, set[str]] = {}
         self.app = ""  # app del file in lavorazione
+        self.base: tuple[dict[str, str], dict[str, str]] = ({}, {})  # token di theme.css: (chiaro, scuro)
         self.corpo: set[str] = set()  # classi messe sul <body> ({% block body_class %}): stesso elemento di theme-dark
 
     def esiste(self, nome: str) -> bool:
@@ -394,6 +415,19 @@ def raffina(sel: str, basi: dict[tuple[str, frozenset[str]], None]) -> bool:
     return False
 
 
+def sotto_scuro(s: str, tk: Token) -> tuple[str, str]:
+    """(prefisso, resto) del selettore `s` portato sotto body.theme-dark."""
+    if s in (":root", "html", "body"):
+        return "body.theme-dark", ""
+    if s.startswith("body "):
+        return "body.theme-dark ", s[5:]
+    if s.startswith("body"):
+        return "body.theme-dark", s[4:]
+    if (m := re.match(r"\.([\w-]+)", s)) and m.group(1) in tk.corpo:
+        return "body.theme-dark", s
+    return "body.theme-dark ", s
+
+
 def build_block(css: str, src: str, tk: Token) -> str:
     """Gemello scuro delle regole di `css`; `src` e' tutto il CSS del file, per riconoscere le regole a mano.
 
@@ -439,14 +473,7 @@ def build_block(css: str, src: str, tk: Token) -> str:
             continue
         gruppi: dict[str, list[str]] = {}
         for s in dividi(sel):
-            base = "" if s in (":root", "html", "body") else s
-            if s.startswith("body") and base:
-                base = re.sub(r"^body", "", s) if not s.startswith("body ") else s[5:]
-                pref = "body.theme-dark" + ("" if not s.startswith("body ") else " ")
-            elif (m := re.match(r"\.([\w-]+)", base)) and m.group(1) in tk.corpo:
-                pref = "body.theme-dark"
-            else:
-                pref = "body.theme-dark" + (" " if base else "")
+            pref, base = sotto_scuro(s, tk)
             coperte = a_mano.get(base, set())
             stato = [(p, v) for p, v in fermi if p not in coperte and raffina(s, basi[STATO_PROP[p]])]
             testo = ";".join(f"{p}:{v}" for p, v in decl + stato if p not in coperte)
@@ -462,6 +489,91 @@ def build_block(css: str, src: str, tk: Token) -> str:
             righe.append(f"{','.join(ss)}{{{testo}}}")
     if aperto:
         righe.append("}")
+    return "\n".join(righe)
+
+
+# ── contrasto ──────────────────────────────────────────────────────────────────────────────────────────────────────
+CSS_CORE = os.path.join(RADICE, "django_app", "core", "static", "core", "css")
+MINIMO = 2.5  # sotto e' illeggibile; il bianco sull'arancio del marchio (2,9:1) e' una scelta di tutto il portale
+
+
+def token_base() -> tuple[dict[str, str], dict[str, str]]:
+    """Valori dei token del portale nel tema chiaro e in quello scuro."""
+    css = "\n".join(strip_comments(leggi_file(os.path.join(CSS_CORE, f))) for f in ("tokens.css", "theme.css"))
+    chiaro: dict[str, str] = {}
+    scuro: dict[str, str] = {}
+    for ctx, sel, corpo in regole(css):
+        for dest, chi in ((chiaro, ":root"), (scuro, "body.theme-dark")):
+            if not ctx and chi in dividi(sel):
+                dest.update({p: v for p, v, _i in dichiarazioni(corpo) if p.startswith("--")})
+    return chiaro, {**chiaro, **scuro}
+
+
+def _sopra(c: Rgba, fondo: Rgba) -> Rgba:
+    r, g, b = (round(c[i] * c[3] + fondo[i] * (1 - c[3])) for i in range(3))
+    return r, g, b, 1.0
+
+
+def contrasto(a: Rgba, b: Rgba) -> float:
+    alto, basso = sorted((luminanza(a), luminanza(b)), reverse=True)
+    return (alto + 0.05) / (basso + 0.05)
+
+
+def correzioni_contrasto(css: str, tk: Token) -> str:
+    """Regole che rimettono leggibile il testo quando la coppia testo/sfondo di un selettore va in chiaro ma non in scuro.
+
+    `css` e' tutto il CSS del file, blocco generato compreso. Si giudicano solo le coppie certe: colori pieni, token con
+    un solo valore nel file; sfumature, immagini e color-mix restano fuori.
+    """
+    coppie: tuple[dict, dict] = ({}, {})
+    locali: tuple[dict, dict] = ({}, {})
+    lette = [("theme-dark" in s, s, list(dichiarazioni(b))) for ctx, s, b in regole(strip_comments(css)) if not ctx]
+    for scura, sel, decl in sorted(lette, key=lambda r: r[0]):
+        for p, v, _i in decl:
+            if p.startswith("--"):
+                locali[scura].setdefault(p, set()).add(v)
+        for s in dividi(sel):
+            chiave = re.sub(r"^(html )?(body)?\.theme-dark ?", "", s)
+            for p, v, imp in decl:
+                p = "background" if p == "background-color" else p
+                if p not in ("color", "background"):
+                    continue
+                for tema in (1,) if scura else (0, 1):
+                    voce = coppie[tema].setdefault(chiave, {})
+                    if imp or not voce.get(p, ("", False))[1]:
+                        voce[p] = (v, imp)
+
+    def risolvi(v: str, tema: int) -> Rgba | None:
+        for _ in range(12):
+            m = VAR_RE.search(v)
+            if not m:
+                break
+            nome = m.group(1)
+            qui = (locali[1].get(nome) if tema else None) or locali[0].get(nome)
+            if qui and len(qui) > 1:
+                return None
+            x = next(iter(qui)) if qui else tk.base[tema].get(nome) or (None if tk.esiste(nome) else m.group(2))
+            if x is None:
+                return None
+            v = v[:m.start()] + x + v[m.end():]
+        if re.search(r"gradient|url\(|color-mix", v):
+            return None
+        m = COLORE_RE.search(v)
+        return leggi(m.group(0)) if m else None
+
+    righe = []
+    for chiave, voce in coppie[1].items():
+        esiti = []
+        for tema in (0, 1):
+            v = coppie[tema].get(chiave, {})
+            testo, fondo = (risolvi(v[p][0], tema) if p in v else None for p in ("color", "background"))
+            if not testo or not fondo or not fondo[3]:
+                break
+            fondo = _sopra(fondo, leggi(tk.base[tema]["--surface"]) or (255, 255, 255, 1.0))
+            esiti.append((contrasto(_sopra(testo, fondo), fondo), fondo))
+        if len(esiti) == 2 and esiti[1][0] < MINIMO and esiti[0][0] > esiti[1][0] + 0.3:
+            nuovo = "#1a202c" if luminanza(esiti[1][1]) > 0.3 else "var(--text)"
+            righe.append(f"{''.join(sotto_scuro(chiave, tk))}{{color:{nuovo}{'!important' if voce['color'][1] else ''}}}")
     return "\n".join(righe)
 
 
@@ -523,22 +635,25 @@ def genera(path: str, originale: str, tk: Token) -> tuple[str, str]:
     """(nuovo contenuto, blocco generato)."""
     tk.app = app_di(path)
     acapo = "\r\n" if "\r\n" in originale else "\n"
-    src = senza_gemello(originale.replace("\r\n", "\n"))
+    src = correggi_a_mano(path, senza_gemello(originale.replace("\r\n", "\n")), tk)
     tutto = css_di(path, src)
-    blocchi = []
+    fogli = [src] if path.endswith(".css") else [m.group(2) for m in STYLE_RE.finditer(src)]
+    gemelli = [build_block(f, tutto, tk) for f in fogli]
+    if gemelli and (c := correzioni_contrasto("\n".join([tutto, *gemelli]), tk)):
+        gemelli[-1] = (gemelli[-1] + "\n" + c).lstrip("\n")
     if path.endswith(".css"):
-        b = build_block(src, tutto, tk)
+        b = gemelli[0]
         nuovo = src.rstrip() + ("\n\n" + MARK + "\n" + b + "\n" if b else "\n")
-        blocchi.append(b)
     else:
+        coda = iter(gemelli)
+
         def sost(m: re.Match) -> str:
-            b = build_block(m.group(2), tutto, tk)
-            blocchi.append(b)
+            b = next(coda)
             return m.group(1) + m.group(2).rstrip() + "\n" + MARK + "\n" + b + "\n" + m.group(3) if b else m.group(0)
         nuovo = STYLE_RE.sub(sost, src)
-    blocco = "\n".join(b for b in blocchi if b)
+    blocco = "\n".join(b for b in gemelli if b)
     if not blocco and MARK not in originale:
-        return originale, ""
+        nuovo = src
     return nuovo.replace("\n", acapo), blocco
 
 
@@ -570,21 +685,182 @@ def nel_perimetro(path: str, src: str) -> bool:
     return "<html" not in src.lower() or re.search(r"<body[^>]*theme_mode", src) is not None
 
 
+PREFERS_RE = re.compile(r"@media([^{]*?)\(\s*prefers-color-scheme\s*:\s*dark\s*\)([^{]*)\{(?!\s*body\.public-shell)")
+
+
 def problemi_a_mano(testo: str, corpo: set[str]) -> list[str]:
-    """Errori che il generatore non puo' correggere da solo."""
+    """Regole a mano sbagliate rimaste (--apply le corregge, salvo i casi che non sa riscrivere)."""
     css = strip_comments(testo)
     out = []
-    if re.search(r"@media[^{]*prefers-color-scheme\s*:\s*dark[^{]*\{(?!\s*body\.public-shell)", css):
+    if PREFERS_RE.search(css):
         out.append("prefers-color-scheme: dark segue il PC, non la preferenza utente: usare body.theme-dark")
     for c in sorted(set(re.findall(r"body\.theme-dark\s+\.([\w-]+)", css)) & corpo):
         out.append(f"body.theme-dark .{c} non si applica mai: la classe e' sul body, scrivere body.theme-dark.{c}")
     return out
 
 
-def main(args: list[str]) -> int:
-    apply, check = "--apply" in args, "--check" in args
-    tutti = file_del_portale()
-    testi = {p: leggi_file(p) for p in tutti}
+def _da_prefers(css: str, tk: Token) -> str:
+    """`@media (prefers-color-scheme:dark){.a{..}}` -> `body.theme-dark .a{..}` (le altre condizioni @media restano)."""
+    da = 0
+    while (m := PREFERS_RE.search(css, da)):
+        da = m.end()
+        prof, fine = 1, -1
+        for g in GRAFFE_RE.finditer(css, m.end()):
+            prof += 1 if g.group(0) == "{" else -1
+            if not prof:
+                fine = g.end()
+                break
+        corpo = css[m.end():fine - 1] if fine > 0 else ""
+        if fine < 0 or "," in m.group(1) + m.group(2) or re.search(r"\{%|\{\{|@", corpo):
+            continue  # caso ambiguo: resta segnalato da problemi_a_mano
+        fuori = []
+        for _c, sel, decl in regole(strip_comments(corpo)):
+            sels = [s if "theme-dark" in s else "".join(sotto_scuro(s, tk)) for s in dividi(sel)]
+            fuori.append(f"{','.join(sels)}{{{decl.strip()}}}")
+        resto = re.sub(r"^\s*and\b|\band\s*$", "", re.sub(r"\band\s+and\b", "and", f"{m.group(1)} {m.group(2)}".strip())).strip()
+        testo = "\n".join(fuori)
+        css = css[:m.start()] + (f"@media {resto}{{\n{testo}\n}}" if resto and resto != "screen" else testo) + css[fine:]
+        da = m.start()
+    return css
+
+
+def correggi_a_mano(path: str, src: str, tk: Token) -> str:
+    """Corregge le regole a mano che in scuro non funzionerebbero mai (vedi problemi_a_mano)."""
+    def css(testo: str) -> str:
+        testo = re.sub(r"(body\.theme-dark)\s+\.([\w-]+)",
+                       lambda m: f"{m[1]}.{m[2]}" if m[2] in tk.corpo else m[0], testo)
+        return _da_prefers(testo, tk) if "prefers-color-scheme" in testo else testo
+    if path.endswith(".css"):
+        return css(src)
+    return STYLE_RE.sub(lambda m: m.group(1) + css(m.group(2)) + m.group(3), src)
+
+
+# ── colori negli attributi style ───────────────────────────────────────────────────────────────────────────────────
+STYLE_ATTR_RE = re.compile(r"""\bstyle\s*=\s*(?:"([^"]*)"|'([^']*)')""")
+INLINE = {"TEXT": (TEXT, testo_scuro), "BG": (BG, sfondo_scuro), "BORDER": (BORDER, bordo_scuro)}
+
+
+def inline_scoperti(testi: dict[str, str]) -> dict[str, dict[str, set[str]]]:
+    """Colori #hex scritti inline che in scuro andrebbero ribaltati e che dark-safety.css non conosce."""
+    lasciati = gen_dark_safety.EXTRA.get("lasciati", {})
+    out: dict[str, dict[str, set[str]]] = {}
+    for p, t in testi.items():
+        if not p.endswith(".html") or ESCLUSI.search(p) or ("<html" in t.lower() and not re.search(r"<body[^>]*theme_mode", t)):
+            continue
+        for m in STYLE_ATTR_RE.finditer(t):
+            for prop, v, _i in dichiarazioni(m.group(1) or m.group(2) or ""):
+                tipo = {"color": "TEXT", "background": "BG", "background-color": "BG"}.get(prop) or (
+                    "BORDER" if prop.startswith("border") else None)
+                if not tipo or "gradient(" in v:
+                    continue
+                tab, scuro = INLINE[tipo]
+                for x in re.findall(r"#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})(?![0-9a-zA-Z])", VAR_RE.sub(" ", v)):
+                    x = x.lower()
+                    c = leggi("#" + x)
+                    if c and x not in lasciati.get(tipo, []) and not _tabella(tab, c) and (tok := scuro(c)):
+                        out.setdefault(tipo, {}).setdefault(tok, set()).add(x)
+    return out
+
+
+def aggiungi_inline(nuovi: dict[str, dict[str, set[str]]]) -> list[str]:
+    """Aggiunge i colori a dark_inline.json e rigenera dark-safety.css; restituisce i file scritti."""
+    extra = gen_dark_safety.EXTRA
+    for tipo, toks in nuovi.items():
+        for tok, hexes in toks.items():
+            voce = extra.setdefault(tipo, {}).setdefault(tok, [])
+            voce[:] = sorted({*voce, *hexes})
+            INLINE[tipo][0].setdefault(tok, []).extend(sorted(hexes))
+    with open(gen_dark_safety.EXTRA_PATH, "w", encoding="utf-8", newline="\n") as f:
+        f.write(json.dumps(extra, indent=1, sort_keys=True, ensure_ascii=False) + "\n")
+    # in un processo nuovo: l'ordine delle tabelle deve essere quello che si ottiene rileggendo il JSON
+    css = os.path.join(CSS_CORE, "dark-safety.css")
+    subprocess.run([sys.executable, gen_dark_safety.__file__, css], check=True, stdout=subprocess.DEVNULL)
+    return [gen_dark_safety.EXTRA_PATH, css]
+
+
+# ── commit in corso ────────────────────────────────────────────────────────────────────────────────────────────────
+def git(*args: str, dati: bytes | None = None) -> bytes:
+    return subprocess.run(["git", "-c", "core.quotepath=off", *args], cwd=RADICE, input=dati, capture_output=True, check=True).stdout
+
+
+def leggi_indice() -> dict[str, str]:
+    """Contenuto dei file HTML e CSS come sono nell'indice, cioe' come finiranno nel commit."""
+    voci = []
+    for r in git("ls-files", "-s", "-z", "--", "django_app/*.html", "django_app/*.css").decode("utf-8").split("\0"):
+        if r and "/vendor/" not in r and "/migrations/" not in r:
+            testa, nome = r.split("\t", 1)
+            _modo, sha, stadio = testa.split()
+            if stadio == "0":
+                voci.append((nome, sha))
+    grezzo = git("cat-file", "--batch", dati="".join(f"{sha}\n" for _n, sha in voci).encode())
+    testi, i = {}, 0
+    for nome, _sha in voci:
+        fine = grezzo.index(b"\n", i)
+        n = int(grezzo[i:fine].split()[-1])
+        percorso = os.path.join(RADICE, nome).replace("\\", "/")
+        testi[percorso] = grezzo[fine + 1:fine + 1 + n].decode("utf-8", errors="surrogateescape")
+        i = fine + n + 2
+    return testi
+
+
+def metti_in_indice(rel: str, testo: str) -> None:
+    """Scrive `testo` nell'indice del commit in corso.
+
+    Con `git commit -- <file>` git usa un indice provvisorio e quello vero resta alla versione di prima: le differenze
+    si annotano e le riporta il gancio post-commit (tools/git-hooks/post-commit).
+    """
+    modo, prima = git("ls-files", "-s", "--", rel).decode("utf-8").split()[:2]
+    sha = git("hash-object", "-w", "--stdin", dati=testo.encode("utf-8", errors="surrogateescape")).decode().strip()
+    git("update-index", "--cacheinfo", f"{modo},{sha},{rel}")
+    if os.path.basename(os.environ.get("GIT_INDEX_FILE", "")).startswith("next-index-"):
+        nota = os.path.join(RADICE, git("rev-parse", "--git-path", "tema-scuro-indice").decode("utf-8").strip())
+        with open(nota, "a", encoding="utf-8", newline="\n") as f:
+            f.write(f"{modo} {prima} {sha} {rel}\n")
+
+
+def staged(base: str) -> int:
+    """Sistema il tema scuro dei file cambiati fra `base` e l'indice, nell'indice e nella cartella di lavoro."""
+    nomi = git("diff", "--cached", "--name-only", "-z", "--diff-filter=ACMR", *([base] if base else []), "--",
+               "django_app/*.html", "django_app/*.css").decode("utf-8").split("\0")
+    nel_commit = {os.path.join(RADICE, n).replace("\\", "/") for n in nomi if n}
+    if not nel_commit:
+        return 0
+    testi = leggi_indice()
+    tk = prepara(testi)
+    fatti = []
+    for p in sorted(nel_commit & set(testi)):
+        if not nel_perimetro(p, testi[p]):
+            continue
+        nuovo, _b = genera(p, testi[p], tk)
+        if nuovo == testi[p]:
+            continue
+        rel = os.path.relpath(p, RADICE).replace("\\", "/")
+        metti_in_indice(rel, nuovo)
+        if os.path.exists(p):  # la cartella puo' avere altre modifiche non ancora aggiunte: si sistema quella, non si copia
+            qui = leggi_file(p)
+            sistemato, _b = genera(p, qui, tk)
+            if sistemato != qui:
+                scrivi_file(p, sistemato)
+        fatti.append(rel)
+    if (nuovi := inline_scoperti({p: testi[p] for p in nel_commit & set(testi)})):
+        for f in aggiungi_inline(nuovi):
+            rel = os.path.relpath(f, RADICE).replace("\\", "/")
+            metti_in_indice(rel, leggi_file(f).replace("\r\n", "\n"))
+            fatti.append(rel)
+    if fatti:
+        print(f"tema scuro: sistemati da soli {len(fatti)} file nel commit")
+        for f in fatti:
+            print("  " + f)
+    return 0
+
+
+def scrivi_file(path: str, testo: str) -> None:
+    with open(path, "w", encoding="utf-8", newline="") as f:
+        f.write(testo)
+
+
+def prepara(testi: dict[str, str]) -> Token:
+    """Token e classi del body raccolti su tutto il portale."""
     tk = Token()
     for t in testi.values():
         for m in re.finditer(r"\{% block body_class %\}(.*?)\{% endblock", t, re.S):
@@ -593,6 +869,18 @@ def main(args: list[str]) -> int:
     for p, t in testi.items():
         if p.endswith(".css") or "<style" in t:
             tk.aggiungi(strip_comments(css_di(p, senza_gemello(t.replace("\r\n", "\n")))), app_di(p))
+    tk.base = token_base()
+    return tk
+
+
+def main(args: list[str]) -> int:
+    if "--staged" in args:
+        return staged(next((a for a in args if not a.startswith("--")), ""))
+    apply, check = "--apply" in args, "--check" in args
+    tutti = file_del_portale()
+    with ThreadPoolExecutor(8) as ex:
+        testi = dict(zip(tutti, ex.map(leggi_file, tutti)))
+    tk = prepara(testi)
     if "--tutti" in args:
         scelti = [p for p in tutti if nel_perimetro(p, testi[p])]
     else:
@@ -600,24 +888,29 @@ def main(args: list[str]) -> int:
     cambiati = 0
     errori: list[str] = []
     for p in scelti:
-        if check:
-            errori += [f"{os.path.relpath(p, RADICE)}: {e}" for e in problemi_a_mano(testi.get(p) or leggi_file(p), tk.corpo)]
         vecchio = testi.get(p) or leggi_file(p)
         nuovo, blocco = genera(p, vecchio, tk)
+        if apply or check:
+            errori += [f"{os.path.relpath(p, RADICE)}: {e}" for e in problemi_a_mano(nuovo if apply else vecchio, tk.corpo)]
         if nuovo == vecchio:
             continue
         cambiati += 1
         if apply:
-            with open(p, "w", encoding="utf-8", newline="") as f:
-                f.write(nuovo)
+            scrivi_file(p, nuovo)
         elif check:
             errori.append(f"{os.path.relpath(p, RADICE)}: tema scuro da rigenerare")
         else:
             print(f"== {p}\n{blocco}\n")
+    if (apply or check) and (nuovi := inline_scoperti({p: testi.get(p) or leggi_file(p) for p in (tutti if "--tutti" in args else scelti)})):
+        if apply:
+            aggiungi_inline(nuovi)
+        else:
+            errori += [f"colore inline senza versione scura ({tipo}): #{x}" for tipo, toks in nuovi.items()
+                       for hexes in toks.values() for x in sorted(hexes)]
     print(f"file esaminati: {len(scelti)}, {'aggiornati' if apply else 'da aggiornare'}: {cambiati}")
     for e in errori:
         print("  " + e)
-    if check and cambiati:
+    if check and errori:
         print("Rimedio: python tools/gen_dark_block.py --tutti --apply")
     if check and not scelti:
         print("nessun file esaminato: controllo non valido")
