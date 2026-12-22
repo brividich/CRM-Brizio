@@ -13,6 +13,7 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 - Richieste di informazioni: una mail per persona e OP con tutte le domande, 10 minuti dopo l'ultima domanda sull'OP; la notifica nel portale resta immediata (`anomalie/qualita_mail.py`, `quality_models.py`, migrazione `anomalie 0044_richieste_info_mail_per_op`, `tasks.py`, `static/anomalie/js/src/gestione_anomalie.jsx` + bundle).
 - Tolti i solleciti automatici delle richieste di informazioni; restano quelli dei compiti e delle risposte di cliente/terzista (`anomalie/flusso.py`).
 - Chi riceve la mail «Decisione richiesta» del controllo (capocommessa, CAR, copie) non riceve anche il riepilogo dello stesso invio; chi decide dal link della mail non riceve il riepilogo della propria decisione (`controllo_service.py`, `mail_action_views.py`).
+- Riepilogo modifiche: oggetto uguale per l'OP e intestazioni di conversazione, così Outlook raccoglie i riepiloghi dello stesso OP in una conversazione sola (RDC, cliente e chiuse nella prima riga); non lo riceve chi ha fatto lui tutte le modifiche né l'operatore del controllo (`mail_action_service.py`, `controllo_service.py`, `tests_chiusure.py`).
 - Guida in-app, Centro guide, catalogo notifiche e `docs/moduli/anomalie.md` aggiornati (`guida.py`, `core/guide_moduli/contenuti/anomalie.py`, `notifiche.py`); test in `tests_flusso.py` e `tests_controllo_destinatari.py`.
 
 ### Manutenzione: home del manutentore, «Fatta oggi», date future, via «Crea ordine di lavoro» (22/12/2026)

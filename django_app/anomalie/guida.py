@@ -767,6 +767,10 @@ SEZIONI: list[dict] = [
                   "aziendali entri in automatico con l'utente Windows; da telefono o fuori rete si apre il login e, dopo "
                   "l'accesso, arrivi comunque all'OP. Il pulsante non contiene credenziali: inoltrare la mail non dà "
                   "accesso a nessuno."),
+            ("p", "Il riepilogo delle modifiche ha sempre lo stesso oggetto per l'OP («P/N … · OP … — Riepilogo "
+                  "anomalie»): in Outlook i riepiloghi dello stesso OP stanno in una conversazione sola e la prima "
+                  "riga dice cosa c'è (da aprire RDC, da segnalare al cliente, modifiche, chiuse). Non ricevi il "
+                  "riepilogo delle modifiche fatte solo da te."),
             ("p", "«Non voglio più aggiornamenti su questo OP», in fondo alla mail di decisione e al riepilogo, apre "
                   "la pagina «Aggiornamenti per OP» con il tuo accesso: confermi lì e vale solo per te e solo per "
                   "quell'OP. Non ricevi più copia della mail di decisione, riepilogo, decisioni, OP completato e "

@@ -81,7 +81,7 @@ GUIDA = {
                       "«Segnalato» l'anomalia aspetta la risposta (anche con il numero RDC), in carico a chi ha segnalato: "
                       "«Registra risposta…» chiede l'esito e poi chiude oppure affida il passo successivo a una persona "
                       "con scadenza («Tocca a …», «Segna fatto…»). Le richieste di informazioni vanno nei due sensi "
-                      "(«Chiedi informazioni…»), con «Risposta entro il» (nessun sollecito automatico; una mail per persona e OP con tutte le domande); ogni finestra del giro ha "
+                      "(«Chiedi informazioni…»), con «Risposta entro il» (riepilogo modifiche: una conversazione per OP in Outlook, non a chi ha fatto le modifiche; nessun sollecito automatico; una mail per persona e OP con tutte le domande); ogni finestra del giro ha "
                       "il campo «Allegati» (mail, foto, report), che finiscono fra gli allegati dell'anomalia. Ogni riquadro allegati (segnalazione, decisione, qualità, finestre, NC, pagine dal link della mail) accetta i file trascinati e quelli incollati con Ctrl+V dopo un clic nel riquadro. «In carico a me» mostra "
                       "solo gli OP e le anomalie che toccano a te (capocommessa, qualità, CAR segnalato, controllore a "
                       "cui sono chieste informazioni). Il link della mail fa lo stesso, con le stesse scelte (avanzamenti di "
