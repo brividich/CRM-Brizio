@@ -9,6 +9,10 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Prepara l'edizione: iscritti senza ricaricare la pagina (22/12/2026)
+- Passo «Iscritti» in due elenchi affiancati (`_prepara_iscritti.html`): scelta multipla con clic, Maiusc+clic e «Seleziona i visibili», ricerca per nome e mansione, filtro per reparto, «Da formare / Da rinnovare / Tutti». «Iscrivi N» e «Togli N» spostano subito le persone e salvano in sottofondo, con «Annulla»; chi il server rifiuta torna al suo posto con il motivo.
+- Azioni JSON `iscrivi` e `togli` di `formazione_sessione_prepara_azione` (`formazione_preparazione.iscrivi_persone` / `togli_persone`): controllano anche prerequisiti, cessati e ritirati (`prerequisiti_mancanti_molti`). Nessuna migrazione né static.
+
 ### Scadenze amministrative nei piani di manutenzione (22/12/2026)
 - «Sposta nei piani»: corretti avvisi persi quando esisteva una vecchia riga spenta con lo stesso nome, falsi doppioni preselezionati per la sola sigla, ditta e documento obbligatorio non riportati, piani spenti che si riaccendevano. Nuovi: «una volta sola», «Forse doppione», «La tiene la verifica impianto».
 - Registrazione delle manutenzioni con durata, costo, numero e data del documento; i costi entrano in quelli dell'asset.
