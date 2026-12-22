@@ -9,6 +9,9 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Guida dinamica: caso di prova sugli interventi allineato (22/12/2026)
+- `ai_assistant/eval/golden_guida_assets.jsonl`: «dove apro un nuovo ordine di lavoro?» si aspettava ancora «+ Nuovo intervento», tolto con gli ordini di lavoro; ora «+ Straordinaria» dall'elenco asset, come risponde la guida. Bloccava il release guard. Nessuna migrazione, nessun `collectstatic`.
+
 ### Formazione: presenze di tutte le giornate a mano, registri di più giornate e su carta (22/12/2026)
 - **Griglia delle presenze** (`/anagrafica/formazione/sessioni/<id>/presenze/`, `views_aula.presenze_griglia`, `services/formazione_presenze.py`): persone in riga, giornate in colonna; una casella per clic, oppure riga, colonna o tutte le vuote insieme; ore scritte a mano, tastiera, «Annulla».
 - **Registro di più giornate**: un file può valere per le giornate scelte (`TrainingAttachment.giornate`).
