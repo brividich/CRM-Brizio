@@ -207,7 +207,9 @@ GUIDA = {
                     "«Il mio turno» è la scheda «Il mio lavoro» di Da fare; i KPI sono nella Panoramica, sotto "
                     "«Dettaglio indicatori».",
                     "Ricambi: in un intervento, riquadro «Ricambi usati» → cerca, quantità, «Aggiungi» (la giacenza "
-                    "scende subito). «Manutenzione → Ricambi» con il filtro «Sotto scorta» mostra cosa sta finendo.",
+                    "scende subito). La pagina Ricambi si apre da Configurazione → Imposta, in fondo: «Sotto scorta» mostra "
+                    "cosa sta finendo. Lì ci sono anche Componenti, Contratti assistenza e Gruppi asset, fuori dal menu "
+                    "perché non usati.",
                     "Contatori (ore, km, cicli): si aggiornano dalla scheda asset o dal QR; l'etichetta dice quanto è "
                     "fresca la lettura. Un valore non può scendere: per un azzeramento serve la nota. I piani «a "
                     "contatore» chiedono il valore letto quando si registra la manutenzione.",

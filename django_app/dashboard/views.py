@@ -2210,18 +2210,16 @@ def _hub_kpi_cards(ctx: dict, request=None) -> list[dict]:
         try:
             import datetime
 
-            from assets.models import PeriodicVerification
-            from assets.services import deadline_feed
+            from assets.services import deadline_feed as feed
 
             horizon = timezone.localdate() + datetime.timedelta(days=30)
-            # Scadenze amministrative (registro separato dai piani), senza doppioni.
-            scad_amm = len(deadline_feed.administrative_dues(due_to=horizon))
-            scad_man = PeriodicVerification.objects.filter(
-                is_active=True, next_verification_date__lte=horizon
-            ).count()
+            # Stessa fonte dello Scadenzario: scadute comprese, senza doppioni.
+            voci = feed.collect(start=None, end=horizon, filters=feed.FeedFilters(
+                kinds=frozenset({feed.KIND_ORDINARY, feed.KIND_ADMINISTRATIVE, feed.KIND_CHECK})))
+            scad_amm = sum(1 for v in voci if v.kind == feed.KIND_ADMINISTRATIVE)
+            scad_man = len(voci) - scad_amm
             totale_scad = scad_amm + scad_man
-            # Somma di due registri (scadenze amministrative + verifiche periodiche): nessun
-            # elenco li mostra insieme con questa finestra, quindi la tessera resta senza link.
+            # Lo Scadenzario mostra anche licenze e contratti: la tessera resta senza link.
             kpis.append({
                 "kpi_key": "scadenze",
                 "label": "Scadenze imminenti",

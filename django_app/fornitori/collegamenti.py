@@ -758,6 +758,26 @@ def _riepilogo_presenze(fornitore, anno: int, oggi) -> dict:
     return esito
 
 
+def lavori_affidati_aperti(oggi) -> int:
+    """Ticket delegati, manutenzioni dei piani entro 30 giorni e vecchi OdL ancora aperti, con una ditta."""
+    from assets.models import MaintenanceOccurrence, WorkOrder
+    from tickets.models import StatoTicket, Ticket
+
+    ticket = Ticket.objects.filter(
+        delegato_fornitore__isnull=False,
+        stato__in=(StatoTicket.APERTA, StatoTicket.IN_CARICO, StatoTicket.IN_ATTESA),
+    ).count()
+    occorrenze = MaintenanceOccurrence.objects.filter(
+        Q(supplier__isnull=False) | Q(assignment__supplier__isnull=False) | Q(plan__default_supplier__isnull=False),
+        status=MaintenanceOccurrence.STATUS_OPEN, due_date__lte=oggi + timedelta(days=GIORNI_PREAVVISO),
+        work_order__isnull=True,
+    ).count()
+    # Un OdL nato da un ticket e' lo stesso lavoro: si conta una volta sola.
+    odl = WorkOrder.objects.filter(
+        status=WorkOrder.STATUS_OPEN, supplier__isnull=False, ticket__isnull=True).count()
+    return ticket + occorrenze + odl
+
+
 def da_guardare(request, oggi=None) -> list[dict]:
     """Voci con qualcosa da fare, per la pagina iniziale: solo quelle con almeno un elemento."""
     from anagrafica.models import Fornitore
@@ -777,11 +797,11 @@ def da_guardare(request, oggi=None) -> list[dict]:
          "url": f"{base}?requisiti={ESITO_IN_SCADENZA}"},
     ]
     if apre(request, "assets:maintenance_suppliers"):
-        from assets.models import AssistanceContract, WorkOrder
+        from assets.models import AssistanceContract
 
         voci.append({
-            "n": WorkOrder.objects.filter(status=WorkOrder.STATUS_OPEN, supplier__isnull=False).count(),
-            "livello": "info", "testo": "ordini di lavoro aperti affidati a una ditta",
+            "n": lavori_affidati_aperti(oggi),
+            "livello": "info", "testo": "lavori aperti affidati a una ditta (ticket e manutenzioni)",
             "url": reverse("assets:maintenance_suppliers"),
         })
         voci.append({

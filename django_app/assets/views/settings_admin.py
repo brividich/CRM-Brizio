@@ -30,6 +30,7 @@ from core.module_branding import (
     handle_module_branding_post,
 )
 from core.upload_mime import UploadMimeValidationError, validate_extension_and_mime
+from ..services import odl_dismissione
 from ..models import (
     Asset,
     AssetActionButton,
@@ -1148,6 +1149,8 @@ def gestione_admin(request: HttpRequest) -> HttpResponse:
         request,
         "assets/pages/gestione_admin.html",
         {
+            # I codici guasto si scelgono solo chiudendo un OdL: senza OdL la scheda non serve.
+            "odl_creazione_attiva": odl_dismissione.creazione_attiva(),
             **get_module_branding_context(
                 "assets",
                 fallback_label="Assets",

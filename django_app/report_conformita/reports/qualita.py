@@ -4,7 +4,7 @@ from __future__ import annotations
 from collections import defaultdict
 from datetime import timedelta
 
-from django.db.models import Count, Q
+from django.db.models import Count, Max, Q
 
 from ..registry import (
     AREA_QUALITA,
@@ -229,11 +229,17 @@ register(ReportDef(
 # ---------------------------------------------------------------------------
 
 def _verifiche_periodiche(params: ReportParams) -> ReportResult:
-    from assets.models import PeriodicVerification
+    from assets.models import (
+        MaintenanceInterventionTemplate,
+        MaintenanceOccurrence,
+        PeriodicCheckSession,
+        PeriodicCheckType,
+        PeriodicVerification,
+    )
 
     result = ReportResult()
     verifiche = (
-        PeriodicVerification.objects.filter(is_active=True)
+        PeriodicVerification.objects.filter(is_active=True, is_legacy=False)
         .select_related("supplier")
         .prefetch_related("assets")
         .order_by("next_verification_date", "name")
@@ -253,6 +259,33 @@ def _verifiche_periodiche(params: ReportParams) -> ReportResult:
              d(v.last_verification_date), d(v.next_verification_date), asset_label, stato],
             tone, source=v
         )
+
+    def aggiungi(valori, prossima, fonte):
+        stato, tone = scadenza_stato(prossima, params.today)
+        counts[tone] += 1
+        result.add_row([*valori, stato], tone, source=fonte)
+
+    periodo = (params.date_from, params.date_to)
+    # Verifiche degli impianti (quadri, luci di emergenza, antincendio...).
+    ultime = dict(
+        PeriodicCheckSession.objects.filter(status=PeriodicCheckSession.STATUS_CONFIRMED)
+        .values_list("check_type").annotate(ultima=Max("performed_on"))
+    )
+    for t in (PeriodicCheckType.objects.filter(is_active=True, system__is_active=True)
+              .select_related("system", "supplier").order_by("next_due_date", "name")):
+        aggiungi([t.name, t.performer_label or "", t.frequency_months, d(ultime.get(t.pk)), d(t.next_due_date),
+                  t.system.name], t.next_due_date, t)
+    eseguite_periodo += PeriodicCheckSession.objects.filter(
+        status=PeriodicCheckSession.STATUS_CONFIRMED, check_type__is_active=True, performed_on__range=periodo).count()
+    # Tarature gestite con i piani di manutenzione.
+    tarature = MaintenanceOccurrence.objects.filter(
+        plan__maintenance_type=MaintenanceInterventionTemplate.TYPE_CALIBRATION)
+    for o in (tarature.filter(status=MaintenanceOccurrence.STATUS_OPEN)
+              .select_related("plan", "asset", "supplier").order_by("due_date", "id")):
+        aggiungi([o.plan.label, str(o.supplier) if o.supplier_id else "", "", d(o.previous_due_date), d(o.due_date),
+                  o.asset.asset_tag or o.asset.name], o.due_date, o)
+    eseguite_periodo += tarature.filter(
+        status=MaintenanceOccurrence.STATUS_DONE, completed_on__range=periodo).count()
     totale = sum(counts.values())
     result.kpis = [
         Kpi("Verifiche attive", totale),
@@ -262,10 +295,11 @@ def _verifiche_periodiche(params: ReportParams) -> ReportResult:
         Kpi("Eseguite nel periodo", eseguite_periodo),
     ]
     result.notes = [
-        "Comprende tarature e verifiche periodiche registrate in Asset (strumenti di misura, apparecchi di sollevamento, impianti).",
+        "Comprende le verifiche degli impianti, le tarature dei piani di manutenzione e le voci del vecchio registro delle verifiche periodiche.",
         "EN 9100 §7.1.5.2: per uno strumento trovato fuori tolleranza va valutato l'effetto sui prodotti misurati (richiamo).",
     ]
-    result.links = links(("Verifiche periodiche", "assets:periodic_verifications"))
+    result.links = links(
+        ("Verifiche impianti", "assets:periodic_check_list"), ("Verifiche periodiche", "assets:periodic_verifications"))
     return result
 
 

@@ -156,7 +156,8 @@ class ImpostaManutenzioneTests(Ux2TestCase):
         # Il piano di prova non e' applicato a niente: il passo 2 lo elenca.
         self.assertEqual(steps["applicazioni"]["status"], "todo")
         self.assertIn("Lubrificazione ux2", [label for label, _url in steps["applicazioni"]["items"]])
-        self.assertEqual(steps["gruppi"]["status"], "optional")
+        self.assertNotIn("gruppi", steps)  # nessun gruppo: solo in fondo, fra le voci fuori dal menu
+        self.assertContains(response, reverse("assets:asset_group_list"))
         self.assertContains(response, "Imposta la manutenzione")
 
         MaintenancePlanAssignment.objects.create(

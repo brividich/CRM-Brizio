@@ -1330,6 +1330,7 @@ def _responsabile_response(request: HttpRequest) -> HttpResponse:
         "due_soon": sum(1 for r in open_rows if r["state"] == MaintenanceOccurrence.VIEW_DUE_SOON),
         "workorders_open": open_workorders.count(),
         "conflicts": len(conflicts),
+        "ricambi_in_uso": _ricambi_in_uso(),
         "spare_below_min": _spare_below_min_count(),
         # Liste caricate al massimo per 3000 aperte / 1000 eseguite: oltre, i numeri
         # contati sulle righe sono parziali e la pagina lo dice.
@@ -1389,6 +1390,12 @@ def _responsabile_response(request: HttpRequest) -> HttpResponse:
             "can_bulk_workorders": can_execute_maintenance(request),
         },
     )
+
+
+def _ricambi_in_uso() -> bool:
+    from .models import SparePart
+
+    return SparePart.objects.exists()
 
 
 def _spare_below_min_count() -> int:
@@ -3556,7 +3563,7 @@ def maintenance_setup(request: HttpRequest) -> HttpResponse:
     Ogni passo dice cosa manca, quanto, e porta alla pagina dove si sistema.
     Nessun dato nuovo: solo conteggi su piani, applicazioni, asset e scadenze.
     """
-    from .services import deadline_feed as feed
+    from .services import deadline_feed as feed, voci_ritirate
 
     plans = list(MaintenanceInterventionTemplate.objects.filter(is_active=True).order_by("sort_order", "label"))
     active_assignments = MaintenancePlanAssignment.objects.filter(is_active=True, plan__is_active=True)
@@ -3578,7 +3585,6 @@ def maintenance_setup(request: HttpRequest) -> HttpResponse:
     assets_in_use = Asset.objects.filter(status=Asset.STATUS_IN_USE).count()
     coverage_pct = round(100 * len(covered_assets) / assets_in_use) if assets_in_use else None
 
-    admin_copies = feed.mirror_occurrences_qs().filter(status=MaintenanceOccurrence.STATUS_OPEN).count()
     admin_open = feed.administrative_deadlines_qs().count()
     groups = AssetGroup.objects.filter(is_active=True).count()
 
@@ -3601,7 +3607,7 @@ def maintenance_setup(request: HttpRequest) -> HttpResponse:
             [(plan.label, reverse("assets:maintenance_plan_detail", args=[plan.id])) for plan in plans_without_target[:8]],
         ),
         step(
-            "generazione", "Conferma le periodicita' da verificare",
+            "generazione", "Conferma le periodicità da verificare",
             "todo" if manual_generation else "done",
             (f"{len(manual_generation)} assegnazioni hanno la generazione automatica spenta: "
              "di solito arrivano dalla migrazione, con periodicita' da confermare."
@@ -3621,19 +3627,20 @@ def maintenance_setup(request: HttpRequest) -> HttpResponse:
         step(
             "fornitori", "Assegna un fornitore ai piani esterni",
             "todo" if external_without_supplier else "done",
-            (f"{len(external_without_supplier)} piani esterni senza fornitore predefinito: l'OdL nasce senza ditta."
+            (f"{len(external_without_supplier)} piani esterni senza fornitore predefinito: la manutenzione nasce senza ditta."
              if external_without_supplier else "Ogni piano esterno ha il suo fornitore."),
             [("Fornitori", reverse("assets:maintenance_suppliers"))],
             [(plan.label, reverse("assets:maintenance_plan_edit", args=[plan.id])) for plan in external_without_supplier[:8]],
         ),
         step(
-            "amministrative", "Scadenze amministrative: separate dai piani",
-            "todo" if admin_copies else "info",
-            (f"{admin_copies} scadenze amministrative risultano ancora copiate in un piano: "
-             "l'amministratore toglie le copie con il comando separate_admin_deadlines."
-             if admin_copies else
-             f"{admin_open} scadenze amministrative attive. Si gestiscono dalla loro pagina, non dai piani."),
-            [("Scadenze amministrative", reverse("assets:asset_administrative_deadline_list"))],
+            "amministrative", "Porta nei piani le scadenze amministrative",
+            "info" if admin_open else "done",
+            (f"{admin_open} scadenze amministrative ancora nel registro separato: spostale nei piani per "
+             "gestirle insieme alle altre manutenzioni." if admin_open else
+             "Nessuna scadenza amministrativa resta fuori dai piani."),
+            [("Sposta nei piani", reverse("assets:scadenze_sposta_nei_piani")),
+             ("Scadenze amministrative", reverse("assets:asset_administrative_deadline_list"))]
+            if admin_open else [("Scadenze amministrative", reverse("assets:asset_administrative_deadline_list"))],
         ),
         step(
             "gruppi", "Raggruppa gli asset (facoltativo)",
@@ -3644,6 +3651,8 @@ def maintenance_setup(request: HttpRequest) -> HttpResponse:
             [("Gruppi asset", reverse("assets:asset_group_list"))],
         ),
     ]
+    if not groups:
+        steps = [s for s in steps if s["key"] != "gruppi"]
     required = [s for s in steps if s["status"] not in {"optional", "info"}]
     done = sum(1 for s in required if s["status"] == "done")
     return render(
@@ -3653,6 +3662,7 @@ def maintenance_setup(request: HttpRequest) -> HttpResponse:
             **_assets_shell_context(request),
             "page_title": "Imposta la manutenzione",
             "steps": steps,
+            "voci_ritirate": voci_ritirate.elenco(),
             "done": done,
             "total": len(required),
             "progress_pct": round(100 * done / len(required)) if required else 100,

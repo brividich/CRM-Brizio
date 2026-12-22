@@ -136,6 +136,84 @@ FROM assets_periodicchecktype t
 JOIN assets_periodicchecksystem s ON s.id = t.system_id
 LEFT JOIN assets_asset a ON a.id = s.asset_id
 WHERE t.is_active = 1 AND t.next_due_date IS NOT NULL
+UNION ALL
+SELECT
+    'manutenzione' AS fonte,
+    o.id AS rif_id,
+    p.label AS titolo,
+    p.maintenance_type AS tipo,
+    o.asset_id,
+    a.asset_tag,
+    a.name AS asset_nome,
+    a.reparto,
+    a.status AS asset_stato,
+    o.due_date AS scadenza,
+    o.warning_days AS preavviso_giorni
+FROM assets_maintenanceoccurrence o
+JOIN assets_maintenanceinterventiontemplate p ON p.id = o.plan_id
+JOIN assets_asset a ON a.id = o.asset_id
+WHERE o.status = 'OPEN' AND NOT EXISTS (
+    SELECT 1 FROM assets_assetadministrativedeadline d
+    WHERE d.is_active = 1 AND d.asset_id = o.asset_id AND d.title = p.label
+)
+""",
+    # Lavori conclusi dalle tre fonti: piani (ordinaria), ticket (straordinaria), OdL storici.
+    # Un lavoro presente in un OdL non si ripete dalla sua occorrenza o dal suo ticket.
+    "bi_manutenzioni_eseguite": """
+SELECT
+    'piano' AS fonte,
+    o.id AS rif_id,
+    p.label AS titolo,
+    p.maintenance_type AS tipo,
+    o.asset_id,
+    a.asset_tag,
+    a.name AS asset_nome,
+    a.reparto,
+    o.completed_on AS eseguita_il,
+    o.downtime_minutes AS minuti_fermo,
+    o.cost_eur AS costo_eur,
+    o.supplier_id AS fornitore_id
+FROM assets_maintenanceoccurrence o
+JOIN assets_maintenanceinterventiontemplate p ON p.id = o.plan_id
+JOIN assets_asset a ON a.id = o.asset_id
+WHERE o.status = 'DONE' AND o.work_order_id IS NULL
+UNION ALL
+SELECT
+    'ticket' AS fonte,
+    t.id AS rif_id,
+    t.numero_ticket AS titolo,
+    t.categoria AS tipo,
+    t.asset_id,
+    a.asset_tag,
+    a.name AS asset_nome,
+    a.reparto,
+    t.closed_at AS eseguita_il,
+    t.ore_fermo_macchina * 60 AS minuti_fermo,
+    (SELECT SUM(COALESCE(i.costo_manodopera_eur, 0) + COALESCE(i.materiali_costo_eur, 0))
+     FROM tickets_ticketintervento i WHERE i.ticket_id = t.id) AS costo_eur,
+    t.delegato_fornitore_id AS fornitore_id
+FROM tickets_ticket t
+LEFT JOIN assets_asset a ON a.id = t.asset_id
+WHERE t.tipo = 'MAN' AND t.stato IN ('RISOLTO', 'CHIUSO') AND t.closed_at IS NOT NULL AND NOT EXISTS (
+    SELECT 1 FROM assets_workorder w WHERE w.ticket_id = t.id AND w.status <> 'CANCELED'
+)
+UNION ALL
+SELECT
+    'odl' AS fonte,
+    w.id AS rif_id,
+    w.title AS titolo,
+    w.kind AS tipo,
+    w.asset_id,
+    a.asset_tag,
+    a.name AS asset_nome,
+    a.reparto,
+    w.closed_at AS eseguita_il,
+    w.downtime_minutes AS minuti_fermo,
+    w.cost_eur AS costo_eur,
+    w.supplier_id AS fornitore_id
+FROM assets_workorder w
+JOIN assets_asset a ON a.id = w.asset_id
+WHERE w.status = 'DONE'
 """,
     "bi_ticket": """
 SELECT
@@ -199,6 +277,12 @@ ETICHETTE: dict[str, dict[str, str]] = {
         "licenza": "Licenza software",
         "contratto": "Contratto di assistenza",
         "verifica_impianto": "Verifica impianto",
+        "manutenzione": "Manutenzione dei piani",
+    },
+    "bi_manutenzioni_eseguite.fonte": {
+        "piano": "Manutenzione dei piani",
+        "ticket": "Straordinaria (ticket)",
+        "odl": "Vecchio ordine di lavoro",
     },
     "bi_dpi_consegne.in_essere": {"1": "Consegna in essere", "0": "Sostituita da una consegna successiva"},
 }
@@ -208,10 +292,12 @@ def _is_sqlserver(vendor: str) -> bool:
     return vendor in ("microsoft", "mssql", "sql_server")
 
 
-def statements_crea(vendor: str) -> list[str]:
+def statements_crea(vendor: str, escludi: tuple[str, ...] = ()) -> list[str]:
     """Istruzioni per creare/aggiornare tutte le viste sul database ``vendor``."""
     out: list[str] = []
     for nome, sql in VISTE.items():
+        if nome in escludi:
+            continue
         body = sql.strip()
         if _is_sqlserver(vendor):
             out.append(f"CREATE OR ALTER VIEW {nome} AS\n{body}")
@@ -233,9 +319,10 @@ def statements_grant(login: str) -> list[str]:
     return [f"GRANT SELECT ON {nome} TO [{login}]" for nome in VISTE]
 
 
-def crea_viste(connection) -> int:
+def crea_viste(connection, escludi: tuple[str, ...] = ()) -> int:
+    """``escludi``: viste che leggono colonne non ancora create (migrazioni vecchie)."""
     with connection.cursor() as cursor:
-        for stmt in statements_crea(connection.vendor):
+        for stmt in statements_crea(connection.vendor, escludi):
             cursor.execute(stmt)
     return len(VISTE)
 

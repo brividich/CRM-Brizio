@@ -21,7 +21,8 @@ Definite in `dati_bi/viste.py`, create dalla migrazione `dati_bi 0002` (`CREATE 
 |---|---|
 | `bi_asset` | anagrafica asset: tag, numero interno, nome, tipo, categoria, reparto, costruttore, modello, matricola, stato, acquisto |
 | `bi_ordini_lavoro` | OdL: asset, tipo, priorità, stato, origine, titolo, date (apertura, inizio, chiusura, scadenza), attesa, esito, minuti intervento e fermo, costi, contratto, fornitore |
-| `bi_scadenze_asset` | una riga per scadenza: `fonte` = `amministrativa` / `licenza` / `contratto` / `verifica_impianto`, titolo, tipo, asset, reparto, scadenza, preavviso |
+| `bi_scadenze_asset` | una riga per scadenza: `fonte` = `amministrativa` / `licenza` / `contratto` / `verifica_impianto` / `manutenzione` (scadenze dei piani ancora aperte), titolo, tipo, asset, reparto, scadenza, preavviso |
+| `bi_manutenzioni_eseguite` | lavori conclusi: `fonte` = `piano` / `ticket` / `odl`, titolo (del ticket solo il numero), tipo, asset, reparto, data, minuti di fermo, costo, fornitore. Un lavoro presente in un OdL non si ripete |
 | `bi_ticket` | numero, tipo, categoria, priorità, stato, sicurezza, asset, fermo macchina, date (apertura, presa in carico, primo intervento, chiusura, risoluzione prevista) |
 | `bi_dpi_consegne` | consegne DPI: richiesta, stato, categoria, reparto, quantità, consegna, scadenza stimata, `in_essere` (1 = non sostituita), firma ricevuta |
 | `bi_capa` | azioni CAPA: tipo, stato, origine, reparto, scadenza, apertura, chiusura, verifica |
@@ -45,7 +46,8 @@ Solo GET, JSON, paginazione `?limit=` (max 500) e `?offset=`; risposte `{"items"
 |---|---|---|
 | `GET /api/v1/stato/` | — | verifica del token: nome applicazione, ambiti, ora del server |
 | `GET /api/v1/asset/?reparto=&stato=` | `asset` | anagrafica asset |
-| `GET /api/v1/ordini-lavoro/?dal=&al=&stato=` | `manutenzione` | OdL (date ISO `AAAA-MM-GG` sulla data di apertura) |
+| `GET /api/v1/ordini-lavoro/?dal=&al=&stato=` | `manutenzione` | vecchi OdL (date ISO `AAAA-MM-GG` sulla data di apertura) |
+| `GET /api/v1/manutenzioni/?dal=&al=` | `manutenzione` | manutenzioni eseguite da piani, ticket e vecchi OdL (date sulla data di esecuzione) |
 | `GET /api/v1/scadenze/?fonte=&stato=` | `scadenze` | voci dello Scadenzario globale per `asset`, `impianti`, `rentri`, `dpi`, `capa`; `stato` = `scaduta` / `entro_30` / `entro_60` / `entro_90`. DPI senza nome del dipendente, CAPA senza titolo libero |
 | `GET /api/v1/scadenze/riepilogo/` | `scadenze` (+ `personale_aggregato` per l'HR) | conteggi per fonte, tipo, reparto e stato |
 
@@ -75,3 +77,4 @@ Power BI, connettore Web: URL `https://<portale>/api/v1/scadenze/?limit=500`, in
 ## Note di rilascio
 
 - 10/2026 — prima versione: 6 viste `bi_*`, API v1 (stato, asset, ordini di lavoro, scadenze, riepilogo), comandi `bi_viste` e `dati_api_client`. Migrazioni `dati_bi 0001-0002`.
+- 12/2026 — manutenzioni dei piani fra le scadenze, vista `bi_manutenzioni_eseguite`, endpoint `/manutenzioni/`. Migrazione `dati_bi 0003`: rieseguire i GRANT con `bi_viste --grant` per la vista nuova.

@@ -157,28 +157,28 @@ body.theme-dark .rd-budget-status.missing{color:var(--text-light)}
       <div class="rd-kpi-value">{% if pm_kpi.has_compliance %}{{ pm_kpi.compliance_pct }}%{% else %}-{% endif %}</div>
       <span class="rd-empty">{{ pm_kpi.compliant_rules }}/{{ pm_kpi.applicable_rules }} asset in linea</span>
     </a>
-    <a class="rd-kpi" href="{{ budget_workorders_url }}" title="Fonte del dato: OdL eseguiti da inizio anno (il consuntivo e' la somma dei loro costi)">
+    {% if budget_in_uso %}<a class="rd-kpi" href="{{ budget_workorders_url }}" title="Fonte del dato: OdL eseguiti da inizio anno (il consuntivo e' la somma dei loro costi)">
       <div class="rd-kpi-label">Budget usato {{ budget_kpi.year }}</div>
       <div class="rd-kpi-value">{% if budget_kpi.has_percent %}{{ budget_kpi.percent_used }}%{% else %}-{% endif %}</div>
       <span class="rd-empty">{{ budget_kpi.actual_total }} / {{ budget_kpi.budget_total }} EUR</span>
-    </a>
-    <a class="rd-kpi" href="{{ open_workorders_url }}" title="Apri l’elenco filtrato: interventi aperti di questo ambito">
+    </a>{% endif %}
+    <a class="rd-kpi" href="{{ open_tickets_url }}" title="Ticket di manutenzione aperti sugli asset di questo ambito, più i vecchi ordini di lavoro non chiusi">
       <div class="rd-kpi-label">Interventi aperti</div>
       <div class="rd-kpi-value">{{ open_count }}</div>
-      <span class="as-link-subtle">Apri tutti gli aperti</span>
+      <span class="as-link-subtle">Apri i ticket</span>
     </a>
-    <a class="rd-kpi" href="{{ late_workorders_url }}" title="Apri l’elenco filtrato: interventi aperti in ritardo (scadenza superata o aperti da oltre {{ wo_overdue_days }} giorni)"><div class="rd-kpi-label">In ritardo</div><div class="rd-kpi-value">{{ late_count }}</div></a>
+    {% if late_count %}<a class="rd-kpi" href="{{ late_workorders_url }}" title="Apri l’elenco filtrato: interventi aperti in ritardo (scadenza superata o aperti da oltre {{ wo_overdue_days }} giorni)"><div class="rd-kpi-label">In ritardo</div><div class="rd-kpi-value">{{ late_count }}</div></a>{% endif %}
     <a class="rd-kpi" href="#rd-focus" title="Vai alle criticità qui sotto: scadute, in soglia e senza piano"><div class="rd-kpi-label">Scadenze critiche</div><div class="rd-kpi-value">{{ critical_count }}</div></a>
     <a class="rd-kpi" href="{{ maintenance_schedule_missing_url }}" title="Apri la copertura dei piani"><div class="rd-kpi-label">Senza piano</div><div class="rd-kpi-value">{{ missing_count }}</div></a>
-    <a class="rd-kpi" href="{{ done_workorders_url }}" title="Apri l’elenco filtrato: interventi chiusi negli ultimi 90 giorni"><div class="rd-kpi-label">Chiusi 90 gg</div><div class="rd-kpi-value">{{ done_recent_count }}</div></a>
-    <a class="rd-kpi" href="{{ done_workorders_url }}" title="Fonte del dato: interventi chiusi negli ultimi 90 giorni (il costo e' la somma dei loro costi)"><div class="rd-kpi-label">Costo 90 gg</div><div class="rd-kpi-value">{{ total_cost }} €</div></a>
+    <a class="rd-kpi" href="{{ done_history_url }}" title="Ticket e interventi conclusi negli ultimi 90 giorni: apri lo Storico"><div class="rd-kpi-label">Chiusi 90 gg</div><div class="rd-kpi-value">{{ done_recent_count }}</div></a>
+    <a class="rd-kpi" href="{{ done_history_url }}" title="Fonte del dato: ticket e interventi chiusi negli ultimi 90 giorni (il costo e' la somma dei loro costi)"><div class="rd-kpi-label">Costo 90 gg</div><div class="rd-kpi-value">{{ total_cost }} €</div></a>
   </section>
 
   <article class="rd-card">
     <div class="rd-card-head">
       <div>
-        <h2>Compliance e budget</h2>
-        <p>Stato delle manutenzioni pianificate (stessa fonte di Scadenzario e KPI) e confronto consuntivo/budget dell'anno corrente.</p>
+        <h2>{% if budget_in_uso %}Compliance e budget{% else %}Compliance e costi{% endif %}</h2>
+        <p>Stato delle manutenzioni pianificate (stessa fonte di Scadenzario e KPI) e {% if budget_in_uso %}confronto consuntivo/budget{% else %}costi{% endif %} dell'anno corrente.</p>
       </div>
     </div>
     <div class="rd-card-body">
@@ -197,22 +197,22 @@ body.theme-dark .rd-budget-status.missing{color:var(--text-light)}
         </section>
 
         <section>
-          <h3 style="margin:0 0 10px;color:#0f172a;">Budget vs actual per categoria</h3>
+          <h3 style="margin:0 0 10px;color:#0f172a;">{% if budget_in_uso %}Budget vs actual per categoria{% else %}Costi per categoria{% endif %}</h3>
           <div class="rd-table-wrap">
             <table class="rd-table">
-              <thead><tr><th>Categoria</th><th>Budget</th><th>Actual</th><th>Uso</th><th>Stato</th><th>Registro</th></tr></thead>
+              <thead><tr><th>Categoria</th>{% if budget_in_uso %}<th>Budget</th>{% endif %}<th>{% if budget_in_uso %}Actual{% else %}Costo{% endif %}</th>{% if budget_in_uso %}<th>Uso</th><th>Stato</th>{% endif %}<th>Registro</th></tr></thead>
               <tbody>
                 {% for row in budget_rows %}
                   <tr>
                     <td>{% if row.category %}{{ row.category.label }}{% else %}{{ row.category_label }}{% endif %}</td>
-                    <td>{% if row.has_budget %}{{ row.budget }} EUR{% else %}-{% endif %}</td>
+                    {% if budget_in_uso %}<td>{% if row.has_budget %}{{ row.budget }} EUR{% else %}-{% endif %}</td>{% endif %}
                     <td>{{ row.actual }} EUR</td>
-                    <td>{% if row.has_percent_used %}{{ row.percent_used }}%{% else %}-{% endif %}</td>
+                    {% if budget_in_uso %}<td>{% if row.has_percent_used %}{{ row.percent_used }}%{% else %}-{% endif %}</td>
                     <td>
                       <span class="rd-budget-status {{ row.status }}">
                         {% if row.status == "over" %}Oltre budget{% elif row.status == "warn" %}In attenzione{% elif row.status == "missing" %}Budget mancante{% else %}In linea{% endif %}
                       </span>
-                    </td>
+                    </td>{% endif %}
                     <td>
                       {% if row.workorders_url %}
                         <a class="as-link-subtle" href="{{ row.workorders_url }}">OdL categoria</a>
@@ -222,7 +222,7 @@ body.theme-dark .rd-budget-status.missing{color:var(--text-light)}
                     </td>
                   </tr>
                 {% empty %}
-                  <tr><td colspan="6" class="rd-empty">Nessun budget o consuntivo disponibile per questo scope.</td></tr>
+                  <tr><td colspan="6" class="rd-empty">Nessun costo registrato in questo ambito.</td></tr>
                 {% endfor %}
               </tbody>
             </table>
