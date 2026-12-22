@@ -76,9 +76,6 @@ const AVANZAMENTO_CHIARIMENTI = "In attesa chiarimenti";
 const AVANZAMENTI_QUALITA = Array.isArray(ACCESS_CONTEXT.avanzamenti_qualita) && ACCESS_CONTEXT.avanzamenti_qualita.length ? ACCESS_CONTEXT.avanzamenti_qualita : ["In attesa", AVANZAMENTO_CHIARIMENTI];
 const CC_PUO_CHIUDERE = ACCESS_CONTEXT.cc_puo_chiudere !== false;
 const CAN_REGISTRO = !!ACCESS_CONTEXT.can_registro;
-const FORMAZIONE_URL = ACCESS_CONTEXT.formazione_url || "";
-/* Nuova richiesta di formazione con il riferimento all'anomalia: la persona la sceglie chi chiede. */
-const urlFormazione = (opId, anomaliaId) => `${FORMAZIONE_URL}&motivazione=${encodeURIComponent(`Formazione dopo l'anomalia ${codiceAnomalia(anomaliaId)} (OP ${opId}): ${window.location.origin}/gestione-anomalie?op=${encodeURIComponent(opId)}`)}`;
 const ROLE_ACCESS = ACCESS_CONTEXT.role_access || {};
 const ACCESS_ORDER = {
   NONE: 0,
@@ -6768,10 +6765,7 @@ function GestioneAnomalie() {
     role: "menuitem",
     disabled: !canEditSelected,
     onClick: duplica
-  }, "Duplica anomalia come nuovo record"), FORMAZIONE_URL && op.id && sn.local_id && /*#__PURE__*/React.createElement("a", {
-    role: "menuitem",
-    href: urlFormazione(op.id, sn.local_id)
-  }, "Richiedi formazione"), isMobile && CAN_REGISTRO && !pagina && /*#__PURE__*/React.createElement("button", {
+  }, "Duplica anomalia come nuovo record"), isMobile && CAN_REGISTRO && !pagina && /*#__PURE__*/React.createElement("button", {
     type: "button",
     role: "menuitem",
     onClick: () => {
