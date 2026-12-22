@@ -1,230 +1,128 @@
 {% extends "core/base.html" %}
 {% load static %}{% load anagrafica_extras %}
 
-{% block title %}{{ cat.nome }} · Competenze | Anagrafica HR{% endblock %}
+{% block title %}{{ cat.nome }} · Competenze | Anagrafica{% endblock %}
 
 {% block extra_head %}
 {% include "anagrafica/components/_hr_restyle.html" %}
 <link rel="stylesheet" href="{% static 'anagrafica/css/formazione_design.css' %}?v=16">
-<link rel="stylesheet" href="{% static 'anagrafica/css/mansionario.css' %}?v=11">
+{% include "anagrafica/components/_rc_stili.html" %}
+{% include "anagrafica/components/_semplice_stili.html" %}
+{% include "anagrafica/components/_flusso_dinamico.html" %}
+<style>
+.cm-riquadri { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:10px; margin:0 0 14px; }
+.cm-riquadro { background:#fff; border:1px solid #e2e8f0; border-radius:12px; min-width:0; }
+.cm-riquadro h2 { display:flex; justify-content:space-between; margin:0; padding:10px 12px 8px; border-bottom:1px solid #f1f5f9; font-size:11.5px; font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:#64748b; }
+.cm-riquadro ul { list-style:none; margin:0; padding:4px; height:206px; overflow-y:auto; }
+.cm-riquadro a { display:flex; justify-content:space-between; gap:8px; padding:7px 8px; border-radius:8px; font-size:13px; font-weight:600; line-height:1.3; color:#1e293b; text-decoration:none; }
+.cm-riquadro a:hover { background:#f1f5f9; }
+.cm-riquadro a span + span { color:#475569; font-size:12px; font-weight:700; }
+.cm-livelli { display:flex; flex-wrap:wrap; gap:8px; padding:12px 16px; }
+.cm-livelli a { display:inline-flex; align-items:center; gap:8px; padding:7px 12px; border:1px solid #e2e8f0; border-radius:9px; text-decoration:none; color:#475569; font-size:13px; }
+.cm-livelli a > strong { font-size:16px; color:#0f172a; }
+.cm-livelli a:hover { border-color:#1f87cd; }
+.cm-livelli a.is-scelto { border-color:#1f87cd; background:#e8f3fb; }
+.cm-filtro { margin:0; padding:0 16px 10px; font-size:13px; color:#475569; }
+.cm-req { padding:12px 16px; border-bottom:1px solid #f1f5f9; font-size:13px; color:#475569; }
+.cm-req:last-child { border-bottom:0; }
+.cm-req form { margin:8px 0 0; }
+.cm-req b, .cm-req a { font-weight:600; }
+.cm-req b { color:#0f172a; } .cm-req a, .cm-filtro a { color:#1f6fb0; text-decoration:none; }
+.cm-req p { margin:6px 0 0; }
+@media (max-width:1100px) { .cm-riquadri { grid-template-columns:repeat(2, minmax(0, 1fr)); } }
+@media (max-width:640px) { .cm-riquadri { grid-template-columns:minmax(0, 1fr); } .cm-riquadro ul { height:auto; max-height:190px; } }
+body.theme-dark .cm-riquadro, body.theme-dark .cm-livelli a { background:var(--surface); border-color:var(--border); }
+body.theme-dark .cm-riquadro h2, body.theme-dark .cm-req { border-color:var(--border); color:var(--text-light); }
+body.theme-dark .cm-riquadro a, body.theme-dark .cm-livelli a, body.theme-dark .cm-filtro { color:var(--text-mid); }
+body.theme-dark .cm-riquadro a span + span { color:var(--text-light); }
+body.theme-dark .cm-riquadro a:hover { background:var(--surface-alt,#0f1b2d); }
+body.theme-dark .cm-livelli a > strong, body.theme-dark .cm-req b { color:var(--text); }
+body.theme-dark .cm-livelli a.is-scelto { background:#1e3a5f; border-color:#2563a8; }
+body.theme-dark .cm-req a, body.theme-dark .cm-filtro a { color:#7cc0f0; }
+</style>
 {% endblock %}
 
 {% block subnav %}{% include "anagrafica/components/subnav.html" %}{% endblock %}
 
 {% block content %}
-{% include "anagrafica/components/_fm_icons.html" %}
-<div class="fmd">
-  <div class="fmd-wrap">
-    {% include "anagrafica/components/flash_messages.html" %}
-
-    {# ── Testata ───────────────────────────────────────────────────────── #}
-    <div class="fmd-pagehead mns-head">
-      <div>
-        <template data-hub-percorso-gerarchia><a href="{% url 'anagrafica:mansionario' %}">Mansionario</a><span class="fmd-sep"> / </span><a href="{% url 'anagrafica:mansionario_catalogo' %}">Catalogo competenze</a><span class="fmd-sep"> / </span><span class="fmd-cur">{{ cat.nome }}</span></template>
-        <h1><svg class="fmd-ico" style="font-size:24px;color:var(--fmd-cyan);"><use href="#i-cap"/></svg>{{ cat.nome }}{% if not cat.attiva %} <span class="fmd-badge fmd-b-grey">non attiva</span>{% endif %}</h1>
-        {% if cat.descrizione %}<p class="fmd-ph-sub">{{ cat.descrizione }}</p>{% endif %}
-      </div>
-      <div class="fmd-pagehead-actions">
-        <a class="fmd-btn fmd-btn-ghost" href="{% url 'anagrafica:mansionario_matrice_competenze' %}">Matrice delle competenze</a>
-        <a class="fmd-btn fmd-btn-ghost" href="{% url 'guida_modulo' 'anagrafica' %}#mansionario" title="Come funziona questa pagina">? Guida</a>
-      </div>
+{% url 'anagrafica:mansionario_competenza' cat.pk as u_cmp %}
+<div class="rc-page">
+  {% include "anagrafica/components/flash_messages.html" %}
+  <div class="rc-top">
+    <div>
+      <template data-hub-percorso-gerarchia><a href="{% url 'anagrafica:mansionario' %}">Mansionario</a><span class="fmd-sep"> / </span><a href="{% url 'anagrafica:mansionario_catalogo' %}">Catalogo competenze</a><span class="fmd-sep"> / </span><span class="fmd-cur">{{ cat.nome }}</span></template>
+      <div class="rc-title">{{ cat.nome }}{% if not cat.attiva %} <span class="es-s-stato">non attiva</span>{% endif %}</div>
+      {% if cat.descrizione %}<div class="rc-sub">{{ cat.descrizione }}</div>{% endif %}
     </div>
-
-    {# ── Il filo: da dove viene la competenza e cosa chiede ────────────── #}
-    <nav class="mns-filo" aria-label="Da dove viene la competenza">
-      <div class="mns-filo-step">
-        <span class="mns-filo-l">Ruoli</span>
-        <span class="mns-filo-v">{% for r in ruoli %}<a class="fmd-badge fmd-b-cyan" href="{% url 'anagrafica:mansionario' %}?ruolo={{ r.ruolo.pk }}#ruolo-{{ r.ruolo.pk }}" title="Il ruolo nel Mansionario: le sue mansioni e chi lo ricopre">{{ r.ruolo.nome }}</a>{% empty %}<span class="mns-warn-txt">nessuno: le mansioni non hanno un ruolo</span>{% endfor %}</span>
-      </div>
-      <span class="mns-filo-arr" aria-hidden="true">→</span>
-      <div class="mns-filo-step">
-        <span class="mns-filo-l">Mansioni che la chiedono</span>
-        <span class="mns-filo-v">{% for m in mansioni %}<a class="fmd-badge fmd-b-grey" href="{% url 'anagrafica:mansionario_mansione' m.mansione.pk %}#competenze">{{ m.mansione.nome }}</a>{% empty %}<span class="mns-warn-txt">nessuna mansione attiva</span>{% endfor %}</span>
-      </div>
-      <span class="mns-filo-arr" aria-hidden="true">→</span>
-      <div class="mns-filo-step mns-filo-qui">
-        <span class="mns-filo-l">Competenza</span>
-        <span class="mns-filo-v"><b>{{ cat.nome }}</b></span>
-      </div>
-      <span class="mns-filo-arr" aria-hidden="true">→</span>
-      <div class="mns-filo-step">
-        <span class="mns-filo-l">Requisito formale</span>
-        <span class="mns-filo-v">{% for c in req_corsi %}<a class="fmd-badge fmd-b-violet" href="{% url 'anagrafica:formazione_corso_detail' c.corso.pk %}">Corso «{{ c.corso.titolo }}»</a>{% endfor %}{% for q in req_altri %}<span class="fmd-badge fmd-b-violet">{% if q.tipo == "qualifica" %}Qualifica{% else %}Processo qualificato{% endif %} «{{ q.oggetto.nome }}»</span>{% endfor %}{% if not req_corsi and not req_altri %}<span class="fmd-muted">solo esperienza</span>{% endif %}</span>
-      </div>
-    </nav>
-
-    {# ── Situazione in breve ───────────────────────────────────────────── #}
-    {% url 'anagrafica:mansionario_competenza' cat.pk as u_cmp %}
-    <div class="mns-stats" aria-label="Situazione delle persone">
-      <a class="mns-stat mns-ok kpi-link" href="{{ u_cmp }}?stato=ok#persone" title="Apri l'elenco filtrato: chi la sa fare"><b>{{ conta.ok }}</b><span>la sanno fare</span></a>
-      <a class="mns-stat mns-mid kpi-link" href="{{ u_cmp }}?stato=sotto#persone" title="Apri l'elenco filtrato: da formare"><b>{{ conta.sotto }}</b><span>da formare</span></a>
-      <a class="mns-stat kpi-link" href="{{ u_cmp }}?stato=da_valutare#persone" title="Apri l'elenco filtrato: da valutare"><b>{{ conta.da_valutare }}</b><span>da valutare</span></a>
-      <a class="mns-stat mns-ko kpi-link" href="{{ u_cmp }}?stato=requisito#persone" title="Apri l'elenco filtrato: senza il requisito formale"><b>{{ conta.requisito }}</b><span>senza il requisito formale</span></a>
+    <div class="rc-actions">
+      <a class="rc-btn rc-btn-ghost" href="{% url 'guida_modulo' 'anagrafica' %}#mansionario">? Guida</a>
+      <a class="rc-btn rc-btn-ghost" href="{% url 'anagrafica:mansionario_matrice_competenze' %}">Matrice delle competenze</a>
+      {% if puo_chiedere %}<a class="rc-btn rc-btn-primary" href="{% url 'anagrafica:richiesta_nuova' %}?tipo=competenza&amp;competenza={{ cat.pk }}">Nuova richiesta</a>{% endif %}
     </div>
+  </div>
 
-    <section class="fmd-panel fmd-block" data-mns-tabs>
-      <div class="mns-tabs" role="tablist" aria-label="Sezioni della competenza">
-        <a class="mns-tab" role="tab" id="tab-persone" href="#persone" aria-controls="persone" aria-selected="true"><svg class="fmd-ico"><use href="#i-users"/></svg>Persone <span class="fmd-count">{{ persone|length }}</span></a>
-        <a class="mns-tab" role="tab" id="tab-mansioni" href="#mansioni" aria-controls="mansioni" aria-selected="false"><svg class="fmd-ico"><use href="#i-grid"/></svg>Mansioni <span class="fmd-count">{{ mansioni|length }}</span></a>
-        <a class="mns-tab" role="tab" id="tab-requisiti" href="#requisiti" aria-controls="requisiti" aria-selected="false"><svg class="fmd-ico"><use href="#i-book"/></svg>Requisiti e corsi{% if n_requisiti_mancanti %} <span class="fmd-count">{{ n_requisiti_mancanti }}</span>{% endif %}</a>
-        <a class="mns-tab" role="tab" id="tab-storico" href="#storico" aria-controls="storico" aria-selected="false"><svg class="fmd-ico"><use href="#i-clock"/></svg>Storico</a>
-      </div>
+  <div class="cm-riquadri">
+    {% for x in riquadri %}<section class="cm-riquadro" aria-label="{{ x.titolo }}">
+      <h2><span>{{ x.titolo }}</span><span>{{ x.voci|length }}</span></h2>
+      {% if x.voci %}<ul>{% for v in x.voci %}<li><a href="{{ v.url }}"><span>{{ v.nome }}</span>{% if v.n %}<span title="Mansioni">{{ v.n }}</span>{% endif %}</a></li>{% endfor %}</ul>{% else %}<p class="es-s-vuoto">Nessuno.</p>{% endif %}
+    </section>{% endfor %}
+  </div>
 
-      {# ── Persone ───────────────────────────────────────────────────── #}
-      <div class="mns-pane mns-pane-on" id="persone" role="tabpanel" aria-labelledby="tab-persone">
-        {% if filtro_stato %}<p class="mns-filtro">Filtro: <strong>{{ filtro_stato_label }}</strong> · {{ persone|length }} person{{ persone|length|pluralize:"a,e" }} · <a href="{{ u_cmp }}#persone">Mostra tutte</a></p>{% endif %}
-        <p class="fmd-muted" style="margin:0 0 12px;font-size:12.5px;">Chi è in lista su una mansione che chiede la competenza. Il livello è uno solo e vale su tutte; cambia solo se una mansione chiede un requisito che manca. In cima chi ha qualcosa da sistemare.</p>
-        {% if persone %}
-        <div class="fmd-tablewrap">
-          <table class="fmd-table">
-            <thead><tr><th>Persona</th><th>Sulle mansioni</th><th>Stato</th><th class="fmd-r">Cosa fare</th></tr></thead>
-            <tbody>
-              {% for p in persone %}
-              <tr{% if p.sospesa %} class="fmd-muted"{% endif %}>
-                <td><a class="fmd-data-link" href="{% url 'anagrafica:mansionario_persona' p.legacy_id %}"><b>{{ p.nome }}</b></a>{% if p.reparto %}<div class="fmd-muted" style="font-size:11.5px;">{{ p.reparto }}</div>{% endif %}</td>
-                <td>
-                  {% for m in p.mansioni %}
-                  <div class="mns-cmp-riga">
-                    <span class="mns-lv mns-lv-{{ m.livello|default:'x' }}" title="Livello sulla competenza"><b>{{ m.livello|livello_num|default:"–" }}</b></span>
-                    <a class="fmd-data-link" href="{% url 'anagrafica:mansionario_mansione' m.mansione.pk %}#persone">{{ m.mansione.nome }}</a>
-                    {% if m.sospesa %}<span class="fmd-badge fmd-b-grey">sospesa</span>{% endif %}
-                  </div>
-                  {% endfor %}
-                </td>
-                <td>
-                  {% if p.sospesa %}<span class="fmd-badge fmd-b-grey">sospesa</span>
-                  {% elif p.stato == "ok" %}<span class="fmd-badge fmd-b-green">{{ p.stato_label }}</span>
-                  {% elif p.stato == "sotto" %}<span class="fmd-badge fmd-b-orange">{{ p.stato_label }}</span>
-                  {% elif p.stato == "requisito" %}<span class="fmd-badge fmd-b-red" title="Senza il requisito il livello resta «I»">{{ p.stato_label }}</span><div class="fmd-muted" style="font-size:11.5px;">{{ p.requisiti|join:", " }}</div>
-                  {% else %}<span class="fmd-badge fmd-b-amber">{{ p.stato_label }}</span>{% endif %}
-                </td>
-                <td class="fmd-r fmd-nowrap">
-                  {% if not p.sospesa and p.stato != "ok" and p.mansione_da_fare %}
-                    {% if p.stato == "requisito" %}
-                      <a class="fmd-act" href="#requisiti" data-mns-vai="requisiti" title="Corsi e qualifiche da ottenere">Vedi requisito</a>
-                    {% elif puo_valutare %}
-                      <a class="fmd-act" href="{% url 'anagrafica:mansionario_mansione' p.mansione_da_fare.pk %}#persone" title="Apre la mansione «{{ p.mansione_da_fare.nome }}»: livelli per competenza">{% if p.stato == "da_valutare" %}Valuta{% else %}Rivaluta{% endif %}</a>
-                    {% else %}<span class="fmd-muted">—</span>{% endif %}
-                  {% else %}<span class="fmd-muted">—</span>{% endif %}
-                </td>
-              </tr>
-              {% endfor %}
-            </tbody>
-          </table>
-        </div>
-        {% else %}
-        <div class="fmd-empty"><span class="fmd-et">Nessuno in lista</span><span class="fmd-em">Le persone arrivano mettendole in lista su una delle mansioni che chiedono la competenza.</span></div>
-        {% endif %}
-      </div>
+  <div class="fx-flusso">
+    <div class="fx-blocco fx-largo"><section class="es-s-card" id="persone">
+      <h2 class="es-s-h">Persone e livello <span>{{ persone|length }} person{{ persone|length|pluralize:"a,e" }}</span></h2>
+      <div class="cm-livelli">{% for l in per_livello %}<a href="{% if filtro_livello == l.chiave %}{{ u_cmp }}{% else %}{{ u_cmp }}?livello={{ l.chiave }}{% endif %}#persone"{% if filtro_livello == l.chiave %} class="is-scelto" aria-current="true"{% endif %}><strong>{{ l.n }}</strong><span class="es-s-lv"><b class="es-s-lv-{{ l.codice }}">{{ l.codice }}</b>{{ l.parola }}</span></a>{% endfor %}</div>
+      {% if filtro_stato %}<p class="cm-filtro">Filtro: <b>{{ filtro_stato_label }}</b> · <a href="{{ u_cmp }}#persone">Mostra tutte</a></p>{% endif %}
+      {% if persone %}
+      <div class="es-tab-wrap"><table class="es-s-tab">
+        <thead><tr><th>Persona</th><th>Reparto</th><th>Livello</th><th>Stato</th><th>Valutata il</th><th></th></tr></thead>
+        <tbody>{% for p in persone %}<tr>
+          <td><a href="{% url 'anagrafica:mansionario_persona' p.legacy_id %}">{{ p.nome }}</a></td>
+          <td>{{ p.reparto|default:"—" }}</td>
+          <td><span class="es-s-lv" title="{% for m in p.mansioni %}{{ m.mansione.nome }}{% if not forloop.last %}, {% endif %}{% endfor %}"><b class="es-s-lv-{{ p.livello|livello_num|default:'n' }}">{{ p.livello|livello_num|default:"–" }}</b></span></td>
+          <td>{% if p.sospesa %}<span class="es-s-stato">Sospesa</span>{% else %}<span class="es-s-stato es-s-stato-{% if p.stato == 'ok' %}ok{% elif p.stato == 'requisito' %}danger{% else %}warning{% endif %}">{{ p.stato_label }}</span>{% if p.stato == "requisito" %}<small>{{ p.requisiti|join:", " }}</small>{% endif %}{% endif %}</td>
+          <td>{{ p.valutata_il|date:"d/m/Y"|default:"—" }}</td>
+          <td>{% if not p.sospesa and p.mansione_da_fare %}{% if p.stato == "requisito" %}<a href="#requisiti">Vedi requisito</a>{% elif puo_valutare %}<a href="{% url 'anagrafica:mansionario_mansione' p.mansione_da_fare.pk %}#persone" title="Apre la mansione «{{ p.mansione_da_fare.nome }}»">{% if p.stato == "da_valutare" %}Valuta{% else %}Rivaluta{% endif %}</a>{% endif %}{% endif %}</td>
+        </tr>{% endfor %}</tbody>
+      </table></div>
+      {% else %}<p class="es-s-vuoto">{% if filtro_livello or filtro_stato %}Nessuna persona con questo filtro. <a href="{{ u_cmp }}#persone">Mostra tutte</a>{% else %}Nessuno in lista sulle mansioni che chiedono la competenza.{% endif %}</p>{% endif %}
+    </section></div>
 
-      {# ── Mansioni ──────────────────────────────────────────────────── #}
-      <div class="mns-pane" id="mansioni" role="tabpanel" aria-labelledby="tab-mansioni">
-        <p class="fmd-muted" style="margin:0 0 12px;font-size:12.5px;">Il requisito formale si decide sulla singola mansione, dalla sua scheda «Competenze richieste».</p>
-        {% if mansioni %}
-        <div class="fmd-tablewrap">
-          <table class="fmd-table">
-            <thead><tr><th>Mansione</th><th>Ruolo</th><th>Requisito formale</th><th>La sanno fare</th></tr></thead>
-            <tbody>
-              {% for m in mansioni %}
-              <tr>
-                <td><a class="fmd-data-link" href="{% url 'anagrafica:mansionario_mansione' m.mansione.pk %}#competenze"><b>{{ m.mansione.nome }}</b></a><div class="fmd-muted" style="font-size:11.5px;">{{ m.mansione.get_tipo_display }}{% if m.mansione.reparto_effettivo %} · {{ m.mansione.reparto_effettivo }}{% endif %}</div></td>
-                <td>{% for r in m.mansione.ruoli.all %}<a class="fmd-badge fmd-b-cyan" href="{% url 'anagrafica:mansionario' %}?ruolo={{ r.pk }}#ruolo-{{ r.pk }}">{{ r.nome }}</a> {% empty %}<span class="mns-warn-txt">nessun ruolo</span>{% endfor %}</td>
-                <td>{% if m.voce.corso %}<a class="fmd-data-link" href="{% url 'anagrafica:formazione_corso_detail' m.voce.corso.pk %}">Corso «{{ m.voce.corso.titolo }}»</a>{% endif %}{% if m.voce.qualifica %}{% if m.voce.corso %} · {% endif %}Qualifica «{{ m.voce.qualifica.nome }}»{% endif %}{% if m.voce.processo_mpq %}{% if m.voce.corso or m.voce.qualifica %} · {% endif %}Processo qualificato «{{ m.voce.processo_mpq.nome }}»{% endif %}{% if not m.voce.corso and not m.voce.qualifica and not m.voce.processo_mpq %}<span class="fmd-muted">solo esperienza</span>{% endif %}</td>
-                <td><b>{{ m.ok }}</b> <span class="fmd-muted">su {{ m.in_lista }}</span></td>
-              </tr>
-              {% endfor %}
-            </tbody>
-          </table>
-        </div>
-        {% else %}
-        <div class="fmd-empty"><span class="fmd-et">Nessuna mansione attiva</span><span class="fmd-em">Si aggiunge dalla scheda di una mansione, scheda «Competenze richieste».</span></div>
-        {% endif %}
-      </div>
+    <div class="fx-blocco"><section class="es-s-card" id="requisiti">
+      <h2 class="es-s-h">Come si acquisisce</h2>
+      {% for c in req_corsi %}<div class="cm-req">
+        Corso richiesto: <a href="{% url 'anagrafica:formazione_corso_detail' c.corso.pk %}">{{ c.corso.titolo }}</a>
+        <p>Per {% for m in c.mansioni %}{{ m.nome }}{% if not forloop.last %}, {% endif %}{% endfor %}. Senza corso valido il livello resta 0.</p>
+        {% if c.mancanti %}<p>Manca a: {% for p in c.mancanti %}<a href="{% url 'anagrafica:mansionario_persona' p.legacy_id %}">{{ p.nome }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</p>
+        {% if puo_iscrivere %}<form method="post" action="{% url 'anagrafica:formazione_rinnovo_da_scadenzario' %}">{% csrf_token %}
+          <input type="hidden" name="corso_id" value="{{ c.corso.pk }}">
+          {% for p in c.mancanti %}<input type="hidden" name="dipendenti_selezionati" value="{{ p.legacy_id }}">{% endfor %}
+          <input type="hidden" name="back" value="{{ request.path }}#requisiti">
+          <button type="submit" class="rc-btn rc-btn-ghost rc-btn-sm" title="Crea una sessione del corso con queste persone già iscritte">Iscrivi chi manca ({{ c.mancanti|length }})</button>
+        </form>{% endif %}{% endif %}
+      </div>{% endfor %}
+      {% for q in req_altri %}<div class="cm-req">
+        {% if q.tipo == "qualifica" %}Qualifica richiesta{% else %}Processo qualificato MOD.128{% endif %}: <b>{{ q.oggetto.nome }}</b>
+        <p>Per {% for m in q.mansioni %}{{ m.nome }}{% if not forloop.last %}, {% endif %}{% endfor %}. Senza, il livello resta 0.</p>
+        {% if q.mancanti %}<p>Manca a: {% for p in q.mancanti %}<a href="{% url 'anagrafica:mansionario_persona' p.legacy_id %}">{{ p.nome }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+      </div>{% endfor %}
+      {% for x in percorsi %}<div class="cm-req">Percorso previsto: <b>{{ x }}</b></div>{% endfor %}
+      {% if not req_corsi and not req_altri and not percorsi %}<p class="es-s-vuoto">Nessun corso o qualifica richiesti e nessun percorso indicato. Si impostano nella mansione, «Competenze richieste».</p>{% endif %}
+    </section></div>
 
-      {# ── Requisiti e corsi ─────────────────────────────────────────── #}
-      <div class="mns-pane" id="requisiti" role="tabpanel" aria-labelledby="tab-requisiti">
-        <p class="fmd-muted" style="margin:0 0 12px;font-size:12.5px;">Senza il requisito formale la persona non supera «I – in formazione» sulla competenza. Qui chi è in lista ma non ha il requisito valido.</p>
-        {% for c in req_corsi %}
-        <div class="mns-req">
-          <div class="mns-req-h">
-            <div><span class="fmd-badge fmd-b-violet">Corso</span> <a class="fmd-data-link" href="{% url 'anagrafica:formazione_corso_detail' c.corso.pk %}"><b>{{ c.corso.titolo }}</b></a>
-              <span class="fmd-muted" style="font-size:12px;">· per {% for m in c.mansioni %}{{ m.nome }}{% if not forloop.last %}, {% endif %}{% endfor %}</span></div>
-            {% if c.mancanti and puo_iscrivere %}
-            <form method="post" action="{% url 'anagrafica:formazione_rinnovo_da_scadenzario' %}" class="fmd-act-form">{% csrf_token %}
-              <input type="hidden" name="corso_id" value="{{ c.corso.pk }}">
-              {% for p in c.mancanti %}<input type="hidden" name="dipendenti_selezionati" value="{{ p.legacy_id }}">{% endfor %}
-              <input type="hidden" name="back" value="{{ request.path }}#requisiti">
-              <button type="submit" class="fmd-act" title="Crea una sessione del corso con queste persone già iscritte">↻ Iscrivi chi manca ({{ c.mancanti|length }})</button>
-            </form>
-            {% endif %}
-          </div>
-          {% if c.mancanti %}
-          <div class="mns-chips mns-req-chips">{% for p in c.mancanti %}<a class="mns-chip mns-chip-ko" href="{% url 'anagrafica:mansionario_persona' p.legacy_id %}">{{ p.nome }}</a>{% endfor %}</div>
-          {% else %}<div class="fmd-muted mns-req-ok">Tutti quelli in lista hanno il corso valido.</div>{% endif %}
-        </div>
-        {% endfor %}
-        {% for q in req_altri %}
-        <div class="mns-req">
-          <div class="mns-req-h">
-            <div><span class="fmd-badge fmd-b-violet">{% if q.tipo == "qualifica" %}Qualifica{% else %}Processo qualificato{% endif %}</span> <b>{{ q.oggetto.nome }}</b>
-              <span class="fmd-muted" style="font-size:12px;">· per {% for m in q.mansioni %}{{ m.nome }}{% if not forloop.last %}, {% endif %}{% endfor %}</span></div>
-          </div>
-          {% if q.mancanti %}
-          <div class="mns-chips mns-req-chips">{% for p in q.mancanti %}<a class="mns-chip mns-chip-ko" href="{% url 'anagrafica:mansionario_persona' p.legacy_id %}">{{ p.nome }}</a>{% endfor %}</div>
-          {% else %}<div class="fmd-muted mns-req-ok">Tutti quelli in lista ce l'hanno valida.</div>{% endif %}
-        </div>
-        {% endfor %}
-        {% if not req_corsi and not req_altri %}
-        <div class="fmd-empty"><span class="fmd-et">Nessun requisito formale</span><span class="fmd-em">Su nessuna mansione la competenza chiede un corso, una qualifica o un processo qualificato (MOD.128): conta solo l'esperienza.{% if is_admin and mansioni %} Si imposta dalla scheda «Competenze richieste» della mansione.{% endif %}</span></div>
-        {% endif %}
-      </div>
+    <div class="fx-blocco"><section class="es-s-card">
+      <h2 class="es-s-h">Ruoli <span>{{ ruoli|length }}</span></h2>
+      {% if ruoli %}<div class="cm-req">{% for r in ruoli %}<a href="{% url 'anagrafica:mansionario' %}?ruolo={{ r.ruolo.pk }}#ruolo-{{ r.ruolo.pk }}">{{ r.ruolo.nome }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</div>{% else %}<p class="es-s-vuoto">Le mansioni non hanno un ruolo.</p>{% endif %}
+    </section></div>
 
-      {# ── Storico ───────────────────────────────────────────────────── #}
-      <div class="mns-pane" id="storico" role="tabpanel" aria-labelledby="tab-storico">
-        {% if storico %}
-        <div class="fmd-tablewrap">
-          <table class="fmd-table">
-            <thead><tr><th>Quando</th><th>Persona</th><th>Mansione</th><th>Livello</th><th>Chi</th></tr></thead>
-            <tbody>
-              {% for s in storico %}
-              <tr>
-                <td class="fmd-nowrap">{{ s.valutato_il|date:"d/m/Y H:i" }}</td>
-                <td><a class="fmd-data-link" href="{% url 'anagrafica:mansionario_persona' s.legacy_anagrafica_id %}">{{ s.persona_nome }}</a></td>
-                <td>{% if s.mansione %}<a class="fmd-data-link" href="{% url 'anagrafica:mansionario_mansione' s.mansione.pk %}">{{ s.mansione.nome }}</a>{% else %}<span class="fmd-muted">—</span>{% endif %}</td>
-                <td class="fmd-nowrap">{{ s.livello_prima|livello_num|default:"—" }} → <b>{{ s.livello|livello_num|default:"tolto" }}</b></td>
-                <td class="fmd-muted">{{ s.valutato_da|default:"—" }}</td>
-              </tr>
-              {% endfor %}
-            </tbody>
-          </table>
-        </div>
-        <p class="fmd-muted" style="margin:8px 0 0;font-size:12px;">Le ultime 25 valutazioni.</p>
-        {% else %}
-        <div class="fmd-empty"><span class="fmd-et">Nessuna valutazione registrata</span><span class="fmd-em">Le valutazioni si fanno dalla scheda della mansione e finiscono qui.</span></div>
-        {% endif %}
-      </div>
-    </section>
+    <div class="fx-blocco"><section class="es-s-card" id="storico">
+      <h2 class="es-s-h">Ultime variazioni</h2>
+      {% if storico %}<div class="es-tab-wrap es-s-scorre" data-fm-table-skip="1" data-mcards-off><table class="es-s-tab"><tbody>{% for s in storico %}<tr>
+        <td><a href="{% url 'anagrafica:mansionario_persona' s.legacy_anagrafica_id %}">{{ s.persona_nome }}</a><small>{{ s.valutato_il|date:"d/m/Y" }}{% if s.valutato_da %} · {{ s.valutato_da }}{% endif %}{% if s.mansione %} · {{ s.mansione.nome }}{% endif %}</small></td>
+        <td>{% if s.livello_prima %}da {{ s.livello_prima|livello_num }} a {% endif %}<b>{{ s.livello|livello_num|default:"tolto" }}</b></td>
+      </tr>{% endfor %}</tbody></table></div>
+      {% else %}<p class="es-s-vuoto">Nessuna valutazione registrata.</p>{% endif %}
+    </section></div>
   </div>
 </div>
-
-<script>
-(function(){
-  var box=document.querySelector('[data-mns-tabs]');if(!box)return;
-  box.classList.add('mns-js');
-  var tabs=box.querySelectorAll('[role=tab]');
-  function mostra(id,aggiornaUrl){
-    var pane=document.getElementById(id);if(!pane||!pane.classList.contains('mns-pane'))id='persone';
-    tabs.forEach(function(t){t.setAttribute('aria-selected',String(t.getAttribute('aria-controls')===id));});
-    box.querySelectorAll('.mns-pane').forEach(function(p){p.classList.toggle('mns-pane-on',p.id===id);});
-    if(aggiornaUrl&&history.replaceState)history.replaceState(null,'','#'+id);
-  }
-  mostra((location.hash||'').slice(1),false);
-  window.addEventListener('hashchange',function(){mostra((location.hash||'').slice(1),false);});
-  document.addEventListener('click',function(e){
-    var t=e.target.closest('[role=tab],[data-mns-vai]');if(!t)return;
-    e.preventDefault();mostra(t.getAttribute('aria-controls')||t.dataset.mnsVai,true);
-    if(t.dataset.mnsVai)box.scrollIntoView({behavior:'smooth',block:'start'});
-  });
-})();
-</script>
 {% endblock %}

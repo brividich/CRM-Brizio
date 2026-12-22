@@ -1,8 +1,7 @@
 """Vista semplice di «Struttura»: ogni dato con la sua etichetta, niente di superfluo.
 
 Parte dal contesto di ``esplora_struttura.costruisci`` (stessi dati, stesse persone, stessi
-indirizzi) e ne ricava quattro colonne (centro di costo → reparto → ruolo → mansione) più la
-scheda del punto scelto: campi «etichetta: valore», le competenze richieste dalla mansione e
+indirizzi) e ne ricava la scheda del punto scelto: campi «etichetta: valore», le competenze richieste dalla mansione e
 le persone che la hanno. La vista completa di prima (numeri, costi, carichi, altre strade)
 resta a un clic.
 """
@@ -31,31 +30,6 @@ def vista_scelta(request) -> str:
     if chiesta in (SEMPLICE, COMPLETA):
         request.session["esplora_vista"] = chiesta
     return COMPLETA if request.session.get("esplora_vista") == COMPLETA else SEMPLICE
-
-
-PRIMA, ULTIMA = "prima", "ultima"
-
-
-def posizione_mansioni(request) -> str:
-    """Dove sta la colonna «Mansioni»: per ultima di default; la scelta fatta con ``?mansioni=`` resta per la sessione."""
-    chiesta = request.GET.get("mansioni")
-    if chiesta in (PRIMA, ULTIMA):
-        request.session["esplora_mansioni"] = chiesta
-    return PRIMA if request.session.get("esplora_mansioni") == PRIMA else ULTIMA
-
-
-def _con_prima(url: str) -> str:
-    """Il link porta con sé la posizione della colonna: l'indirizzo dice tutto, anche alla copia in memoria della pagina."""
-    if not url or "mansioni=" in url:
-        return url
-    return f"{url}{'&' if '?' in url else '?'}mansioni={PRIMA}"
-
-
-def _colonna_mansioni(d, m) -> dict:
-    """Tutte le mansioni, in ordine di nome: con la colonna per prima si parte da qui."""
-    voci = [es._voce(x.pk, x.nome, url_=es.url(mansione=x.pk), scelta=m is not None and x.pk == m.pk)
-            for x in sorted(d.mansioni, key=lambda x: x.nome.casefold())]
-    return {"livello": "mansione", "titolo": "Mansioni", "attesa": "", "voci": voci, "corrente": m is None}
 
 
 def livello(codice: str) -> dict | None:
@@ -166,41 +140,14 @@ def _persone_punto(det: dict) -> list[dict]:
             for p in det.get("persone") or []]
 
 
-def costruisci(ctx: dict, *, puo_gestire: bool = False, puo_chiedere: bool = False, mansioni_prima: bool = False,
-              strade=(), appena_spostata: bool = False) -> dict:
-    """Che cosa mostra la vista semplice per il punto scelto (``ctx`` = contesto della pagina, con ``dati``)."""
+def costruisci(ctx: dict, *, puo_gestire: bool = False, puo_chiedere: bool = False, strade=()) -> dict:
+    """La scheda del punto scelto nella vista semplice (``ctx`` = contesto della pagina, con ``dati``).
+
+    I riquadri sopra la scheda sono in ``services/esplora_incrocio.py``.
+    """
     d, s, det = ctx["dati"], ctx["scelti"], ctx["dettaglio"]
     m, voce = ctx["mansione_obj"], ctx["voce_obj"]
-
-    colonne = [dict(c) for c in ctx["colonne"] if c["livello"] != "competenza"]
-    if not any(c["corrente"] for c in colonne):
-        colonne[-1]["corrente"] = True
-
-    briciole = [dict(b, url_corrente=False) for b in ctx["briciole"] if b.get("livello") != "Competenza"]
-    briciole[-1]["url_corrente"] = True
-
-    if mansioni_prima:
-        # La colonna delle mansioni passa davanti e le elenca tutte; le altre tre restano nel loro ordine
-        # e mostrano dove sta la mansione scelta. Ogni link porta con sé la posizione.
-        altre = [c for c in colonne if c["livello"] != "mansione"]
-        for c in altre:
-            c["corrente"] = False
-            c["voci"] = [dict(v, url=_con_prima(v["url"])) for v in c["voci"]] if c["voci"] is not None else None
-        prima = _colonna_mansioni(d, m)
-        prima["voci"] = [dict(v, url=_con_prima(v["url"])) for v in prima["voci"]]
-        if m is not None:
-            altre[-1]["corrente"] = True
-        colonne = [prima, *altre]
-        briciole = [dict(b, url=_con_prima(b.get("url") or "")) for b in briciole]
-        scelta = next((b for b in briciole if b.get("livello") == "Mansione"), None)
-        if scelta is not None:
-            briciole.remove(scelta)
-            briciole.insert(1, scelta)
-        # Si parte dalle mansioni: la radice del percorso lo dice.
-        briciole[0]["nome"] = "Tutte le mansioni"
-
-    out = {"colonne": colonne, "briciole": briciole, "legenda": LEGENDA, "scheda": None,
-           "mansioni_prima": mansioni_prima, "appena_spostata": appena_spostata,
+    out = {"legenda": LEGENDA, "scheda": None,
            "collegate": [{"nome": x["nome"], "url": x["url"], "spiega": x.get("sotto") or ""} for x in strade]}
     centro, area, ruolo = _nome_centro(ctx), _nome_area(ctx), _nome_ruolo(ctx)
 

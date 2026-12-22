@@ -84,17 +84,33 @@
 .es-ris li { margin:0 0 5px; break-inside:avoid; }
 .es-ris a { color:#1f6fb0; font-weight:600; text-decoration:none; }
 .es-ris small { color:#64748b; display:block; font-size:11px; text-transform:uppercase; letter-spacing:.04em; }
-/* Vista semplice: le quattro colonne; il resto sta in components/_semplice_stili.html. */
-.es-colonne-4 { grid-template-columns:repeat(4, minmax(190px, 1fr)); margin:10px 0 14px; }
-.es-colonne-4 .es-lista { max-height:232px; }
-.es-colonne-4 .es-voce.is-scelta { background:#e8f3fb; color:#0c2545; }
-.es-colonne-4 .es-voce.is-scelta::after { content:"›"; font-size:17px; line-height:1; color:#6b8db3; }
-body.theme-dark .es-colonne-4 .es-voce.is-scelta { background:#1e3a5f; color:#fff; }
+/* Vista semplice: riquadri incrociati; il resto sta in components/_semplice_stili.html. */
+.es-incrocio { margin:0 0 14px; }
+.es-incrocio .es-lista { height:300px; max-height:none; }
+.es-incrocio .es-filtra { padding:8px 9px; }
+.es-incrocio .es-voce { width:100%; border:0; background:none; text-align:left; font-family:inherit; cursor:pointer; }
+.es-incrocio .es-voce:hover { background:#f1f5f9; }
+.es-incrocio .es-voce.is-scelta { background:#e8f3fb; color:#0c2545; }
+.es-incrocio .es-voce.is-scelta .es-n { color:#475569; }
+.es-incrocio .es-voce.is-senza { color:#64748b; font-style:italic; }
+.es-attivi { display:flex; flex-wrap:wrap; gap:6px; align-items:center; min-height:32px; margin:0 0 12px; font-size:13px; color:#64748b; }
+.es-attivi button { padding:5px 11px; border-radius:999px; border:1px solid #9cc6e6; background:#e8f3fb; font-size:12.5px; font-family:inherit; color:#0c2545; cursor:pointer; }
+.es-attivi a { color:#1f6fb0; font-weight:600; text-decoration:none; margin-left:4px; }
+.es-trovate { max-height:420px; overflow:auto; }
+.es-trovate thead th { position:sticky; top:0; }
+.es-trovate button { border:0; background:none; padding:0; font:inherit; font-weight:600; color:#1f6fb0; cursor:pointer; text-align:left; }
+[data-ei-scheda].is-attesa { opacity:.55; }
+body.theme-dark .es-incrocio .es-voce:hover { background:var(--surface-alt,#0f1b2d); }
+body.theme-dark .es-incrocio .es-voce.is-scelta, body.theme-dark .es-attivi button { background:#1e3a5f; border-color:#2563a8; color:#fff; }
+body.theme-dark .es-attivi { color:var(--text-light); }
+body.theme-dark .es-attivi a, body.theme-dark .es-trovate button { color:#7cc0f0; }
 @media (max-width:900px) {
   .es-colonne { display:block; overflow:visible; }
   .es-col { display:none; }
   .es-col.is-corrente { display:flex; }
   .es-corpo { grid-template-columns:minmax(0, 1fr); }
+  .es-incrocio .es-col { display:flex; margin:0 0 10px; }
+  .es-incrocio .es-lista { height:auto; max-height:190px; }
   .es-cerca, .es-cerca input { width:100%; }
   .es-tab .es-c-sec { display:none; }
 }
@@ -140,10 +156,10 @@ body.theme-dark .es-kpis-det .is-avviso b { color:#fcd34d; }
       <div class="rc-title">Esplora la struttura</div>
     </div>
     <div class="rc-actions">
-      <form method="get" class="es-cerca" role="search">
+      {% if vista == "completa" %}<form method="get" class="es-cerca" role="search">
         <input type="search" name="q" value="{{ q }}" placeholder="Cerca in tutta la struttura…" aria-label="Cerca centro di costo, reparto, ruolo, mansione o competenza">
         <button type="submit" class="rc-btn rc-btn-ghost">Cerca</button>
-      </form>
+      </form>{% endif %}
       {% include "anagrafica/partials/_guida_persone_link.html" with ancora="esplora-struttura" %}
     </div>
   </div>
@@ -152,5 +168,5 @@ body.theme-dark .es-kpis-det .is-avviso b { color:#fcd34d; }
   {% include "anagrafica/partials/_esplora_vivo.html" %}
   </div>
 </div>
-{% include "anagrafica/partials/_esplora_js.html" %}
+{% if vista == "completa" %}{% include "anagrafica/partials/_esplora_js.html" %}{% else %}{{ incrocio|json_script:"es-incrocio" }}{% include "anagrafica/partials/_esplora_incrocio_js.html" %}{% endif %}
 {% endblock %}

@@ -33,7 +33,7 @@ LIVELLI = [c for c, _ in LivelloSkm.choices]  # I, L, U, O
 def mansioni(*, solo_attive: bool = True):
     qs = (
         CompetenzaSkm.objects.filter(tipo__in=TIPI_MANSIONE)
-        .select_related("asset", "reparto", "area__centro_di_costo")
+        .select_related("asset", "reparto", "area__centro_di_costo", "processo_sgi")
         .prefetch_related("ruoli", "mansioni_rischio")
         .order_by("tipo", "display", "competenza_key")
     )

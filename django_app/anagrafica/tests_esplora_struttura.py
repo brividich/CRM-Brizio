@@ -10,6 +10,7 @@ from django.urls import reverse
 
 from .models import CentroDiCosto, SubnavLinkAnagrafica
 from .models_skillmatrix import AbilitazioneMacchina, CompetenzaCatalogo, CompetenzaSkm, VoceMacchinaCatalogo
+from .services import esplora_incrocio as incrocio
 from .services import esplora_struttura as svc
 from .tests_capi_mansione import _ScenarioMansioni
 from .views_centri_costo import persone_per_area
@@ -291,7 +292,7 @@ class EsploraRiccaTests(_Base):
     def test_vista_parziale_senza_la_pagina_intorno(self):
         r = self._get(area=self.in1.pk, parziale=1)
         self.assertEqual(r.status_code, 200)
-        self.assertContains(r, "es-colonne")
+        self.assertContains(r, "es-s-card")
         self.assertNotContains(r, "<html")
         self.assertNotContains(r, "parziale=1")
         intera = self._get(area=self.in1.pk)
@@ -322,15 +323,17 @@ class EsploraRiccaTests(_Base):
 
 
 class VistaSempliceTests(_Base):
-    """La vista di default: quattro colonne e la scheda con ogni dato etichettato."""
+    """La vista di default: riquadri incrociati e la scheda con ogni dato etichettato."""
 
     def _mansione(self, **extra):
         return self.get(centro=self.centro.pk, area=self.in1.pk, ruolo=self.op.pk, mansione=self.fresa.pk, **extra)
 
-    def test_di_default_e_semplice_con_quattro_colonne(self):
+    def test_di_default_e_semplice_con_i_riquadri_incrociati(self):
         r = self._mansione()
         self.assertEqual(r.context["vista"], "semplice")
-        self.assertEqual([c["livello"] for c in r.context["semplice"]["colonne"]], ["centro", "area", "ruolo", "mansione"])
+        self.assertEqual([c["titolo"] for c in r.context["incrocio"]["riquadri"]],
+                         ["Processi", "Reparti", "Centri di costo", "Mansioni", "Competenze"])
+        self.assertEqual(r.context["incrocio"]["scelti"], {"m": self.fresa.pk})
         self.assertNotContains(r, "Altre strade")
         self.assertNotContains(r, "{#")
         # Il motore resta quello di prima: la colonna delle competenze c'è ancora nel contesto.
@@ -375,7 +378,6 @@ class VistaSempliceTests(_Base):
         s = r.context["semplice"]
         self.assertTrue(s["competenze"][0]["scelta"])
         self.assertEqual(s["scheda"]["titolo"], "Mansione scelta")
-        self.assertEqual(s["briciole"][-1]["livello"], "Mansione")
 
     def test_reparto_e_centro_hanno_la_loro_scheda(self):
         reparto = self.get(centro=self.centro.pk, area=self.in1.pk).context["semplice"]
@@ -402,46 +404,36 @@ class VistaSempliceTests(_Base):
 
 
 class EsploraDinamicaTests(_Base):
-    """Colonna «Mansioni» spostabile, altre informazioni, pagine collegate, tante competenze."""
+    """Riquadri incrociati, altre informazioni, pagine collegate, tante competenze."""
 
     def _mansione(self, **extra):
         return self.get(centro=self.centro.pk, area=self.in1.pk, ruolo=self.op.pk, mansione=self.fresa.pk, **extra)
 
-    def test_la_colonna_mansioni_passa_per_prima_e_la_scelta_resta(self):
-        self.assertEqual([c["livello"] for c in self._mansione().context["semplice"]["colonne"]],
-                         ["centro", "area", "ruolo", "mansione"])
-        r = self._mansione(mansioni="prima")
-        s = r.context["semplice"]
-        self.assertTrue(s["mansioni_prima"])
-        self.assertTrue(s["appena_spostata"])
-        self.assertEqual([c["livello"] for c in s["colonne"]], ["mansione", "centro", "area", "ruolo"])
-        # Per prima elenca tutte le mansioni, non solo quelle del ruolo scelto.
-        nomi = {v["nome"] for v in s["colonne"][0]["voci"]}
-        self.assertTrue({"Fresa F1", "Taglio T1", "Orfana"} <= nomi)
-        self.assertEqual([v["nome"] for v in s["colonne"][0]["voci"] if v["scelta"]], ["Fresa F1"])
-        self.assertContains(r, "Metti per ultima")
-        self.assertIn("mansioni=ultima", r.context["url_sposta_mansioni"])
-        # Ogni link porta con sé la posizione; il percorso comincia dalla mansione.
-        self.assertTrue(all("mansioni=prima" in v["url"] for c in s["colonne"] for v in c["voci"] or []))
-        self.assertEqual(s["briciole"][1]["livello"], "Mansione")
-        # Resta per le pagine dopo, senza ripeterlo nell'indirizzo.
-        dopo = self.get(area=self.in1.pk).context["semplice"]
-        self.assertTrue(dopo["mansioni_prima"])
-        self.assertFalse(dopo["appena_spostata"])
-        torna = self._mansione(mansioni="ultima").context["semplice"]
-        self.assertEqual([c["livello"] for c in torna["colonne"]], ["centro", "area", "ruolo", "mansione"])
-        self.assertContains(self._mansione(), "Metti per prima")
+    def test_all_ingresso_i_riquadri_sono_pieni_e_ogni_riga_ha_i_suoi_collegamenti(self):
+        d = self.get().context["incrocio"]
+        self.assertEqual(d["scelti"], {})
+        righe = {x["m"]: x for x in d["righe"]}
+        fresa = righe[self.fresa.pk]
+        self.assertEqual((fresa["r"], fresa["c"], fresa["p"], fresa["k"], fresa["ruolo"], fresa["n"]),
+                         (self.in1.pk, self.centro.pk, 0, [self.catalogo.pk], [self.op.pk], 1))
+        # Nessuna mansione sparisce: senza reparto sta sotto «Senza reparto».
+        self.assertEqual(righe[self.orfana.pk]["r"], 0)
+        self.assertEqual((d["voci"]["r"][0], d["voci"]["p"][0]), ("Senza reparto", "Senza processo"))
+        # Un reparto senza mansioni si vede comunque, col suo centro di costo.
+        self.assertIn({"r": self.in2.pk, "c": self.centro.pk}, d["sole"])
+        self.assertEqual(incrocio.numeri(d)["r"], len([i for i in d["voci"]["r"] if i]))
 
-    def test_partendo_dalla_mansione_le_altre_colonne_dicono_dove_sta(self):
-        s = self.get(mansione=self.fresa.pk, mansioni="prima").context["semplice"]
-        scelte = {c["livello"]: [v["nome"] for v in c["voci"] or [] if v["scelta"]] for c in s["colonne"]}
-        self.assertEqual(scelte["mansione"], ["Fresa F1"])
-        self.assertEqual(scelte["centro"], ["LAVORAZIONI"])
-        self.assertEqual(scelte["area"], ["IN1"])
-        self.assertEqual(s["scheda"]["titolo"], "Mansione scelta")
-        vuota = self.get(mansioni="prima").context["semplice"]
-        self.assertIsNone(vuota["scheda"])
-        self.assertTrue(vuota["colonne"][0]["corrente"])
+    def test_le_scelte_nell_indirizzo(self):
+        self.assertEqual(self.get(area=self.in1.pk, cat=self.catalogo.pk).context["incrocio"]["scelti"],
+                         {"r": self.in1.pk, "k": self.catalogo.pk})
+        self.assertEqual(self.get(centro=self.centro.pk).context["incrocio"]["scelti"], {"c": self.centro.pk})
+        self.assertEqual(self.get(processo=7).context["incrocio"]["scelti"], {"p": 7})
+
+    def test_le_responsabilita_non_sono_mansioni_di_lavoro(self):
+        resp = CompetenzaSkm.objects.create(competenza_key="resp", display="Responsabilità IN1", tipo=CompetenzaSkm.TIPO_PROCESSO,
+                                            responsabilita_area=self.in1)
+        self.assertNotIn(resp.pk, self.get().context["incrocio"]["voci"]["m"])
+        self.assertIn(resp.pk, self.get(mansione=resp.pk).context["incrocio"]["voci"]["m"])
 
     def test_altre_informazioni_e_pagine_collegate(self):
         r = self._mansione()

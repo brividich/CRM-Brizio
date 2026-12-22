@@ -205,6 +205,41 @@ STATI_SCHEDA = {
 }
 
 
+def riquadri(cat: CompetenzaCatalogo, voci) -> list[dict]:
+    """Dove serve la competenza: processi, reparti, centri di costo e mansioni, con quante mansioni ognuno.
+
+    Ogni voce apre «Esplora la struttura» già ristretta a questa competenza.
+    """
+    from urllib.parse import urlencode
+
+    from django.urls import reverse
+
+    base = reverse("anagrafica:esplora_struttura")
+    gruppi: dict[str, dict] = {"processo": {}, "area": {}, "centro": {}}
+    mansioni = []
+    for v in voci:
+        m = v.mansione
+        centro = m.area.centro_di_costo if m.area_id else None
+        for k, o in (("processo", m.processo_sgi), ("area", m.area), ("centro", centro)):
+            if o is not None:
+                gruppi[k].setdefault(o.pk, {"nome": o.nome, "n": 0, "url": f"{base}?{urlencode({k: o.pk, 'cat': cat.pk})}"})["n"] += 1
+        mansioni.append({"nome": m.nome, "n": None, "url": reverse("anagrafica:mansionario_mansione", args=[m.pk]) + "#competenze"})
+    return [{"titolo": t, "voci": sorted(x, key=lambda y: y["nome"].casefold())} for t, x in (
+        ("Processi", gruppi["processo"].values()), ("Reparti", gruppi["area"].values()),
+        ("Centri di costo", gruppi["centro"].values()), ("Mansioni", mansioni))]
+
+
+def per_livello(persone: list[dict]) -> list[dict]:
+    """Quante persone a ogni livello, da 0 a 3 più «non valutata» (chiave «-»)."""
+    from ..models_skillmatrix import LIVELLI_COMPETENZA
+
+    conta: dict[str, int] = {}
+    for p in persone:
+        conta[p["livello"] or "-"] = conta.get(p["livello"] or "-", 0) + 1
+    out = [{"chiave": c, "codice": str(n), "parola": parola, "n": conta.get(c, 0)} for c, (n, parola) in LIVELLI_COMPETENZA.items()]
+    return [*out, {"chiave": "-", "codice": "–", "parola": "Non valutata", "n": conta.get("-", 0)}]
+
+
 def scheda(cat: CompetenzaCatalogo) -> dict:
     """Tutto quello che riguarda una competenza, visto da lei.
 
@@ -220,8 +255,8 @@ def scheda(cat: CompetenzaCatalogo) -> dict:
 
     voci = list(VoceMacchinaCatalogo.objects.filter(
         catalogo=cat, attiva=True, mansione__isnull=False, mansione__attiva=True, mansione__tipo__in=TIPI_MANSIONE,
-    ).select_related("mansione", "corso", "qualifica", "processo_mpq").prefetch_related("mansione__ruoli")
-        .order_by("mansione__display"))
+    ).select_related("mansione__area__centro_di_costo", "mansione__processo_sgi", "corso", "qualifica", "processo_mpq")
+        .prefetch_related("mansione__ruoli").order_by("mansione__display"))
     voce_di = {v.mansione_id: v for v in voci}
     abil = list(AbilitazioneMacchina.objects.filter(competenza_id__in=list(voce_di), in_lista=True))
     ids = sorted({a.legacy_anagrafica_id for a in abil})
@@ -303,6 +338,14 @@ def scheda(cat: CompetenzaCatalogo) -> dict:
 
     req_corsi = [{**c, "mancanti": _nomi(c["mancanti"])} for c in corsi.values()]
     req_altri = [{**q, "mancanti": _nomi(q["mancanti"])} for q in altri.values()]
+
+    # Quando è stata valutata l'ultima volta la persona, per la colonna «Valutata il».
+    valutata: dict[int, object] = {}
+    for lid, quando in (ValutazioneCompetenzaStorico.objects.filter(catalogo=cat, legacy_anagrafica_id__in=ids)
+                        .order_by("valutato_il").values_list("legacy_anagrafica_id", "valutato_il")):
+        valutata[lid] = quando
+    for p in elenco:
+        p["valutata_il"] = valutata.get(p["legacy_id"])
 
     storico = list(ValutazioneCompetenzaStorico.objects.filter(catalogo=cat)
                    .select_related("mansione").order_by("-valutato_il", "-pk")[:25])

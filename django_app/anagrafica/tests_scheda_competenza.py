@@ -157,3 +157,19 @@ class FiloLacunePersonaRischioTests(_DatiCompetenza):
         self.assertIn(f'name="dipendenti_selezionati" value="{self.senza.pk}"', body)
         self.assertIn(">Valuta<", body)
         self.assertIn(self.url, body)
+
+
+@override_settings(LEGACY_AUTH_ENABLED=False)
+class RiquadriELivelliTests(_DatiCompetenza):
+    def test_riquadri_e_filtro_per_livello(self):
+        resp = self.client.get(self.url)
+        self.assertEqual([x["titolo"] for x in resp.context["riquadri"]], ["Processi", "Reparti", "Centri di costo", "Mansioni"])
+        self.assertEqual({v["nome"] for v in resp.context["riquadri"][3]["voci"]}, {v.mansione.nome for v in resp.context["voci"]})
+        per_livello = resp.context["per_livello"]
+        self.assertEqual([x["codice"] for x in per_livello], ["0", "1", "2", "3", "–"])
+        self.assertEqual(sum(x["n"] for x in per_livello), len(resp.context["persone"]))
+        self.assertNotContains(resp, "{#")
+        for x in per_livello:
+            filtrata = self.client.get(self.url, {"livello": x["chiave"]})
+            self.assertEqual(len(filtrata.context["persone"]), x["n"])
+        self.assertEqual(self.client.get(self.url, {"livello": "ZZ"}).context["filtro_livello"], "")
