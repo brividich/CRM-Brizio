@@ -17,6 +17,15 @@
 .sx-meta{color:#64748b;font-size:12.5px;margin-top:4px}
 .sx-meta code{background:#f1f5f9;border-radius:5px;padding:1px 5px;font-size:11.5px}
 .sx-num{display:flex;gap:18px;flex-wrap:wrap;margin:4px 0 10px}.sx-num div{font-size:12px;color:#64748b}.sx-num b{display:block;font-size:20px;color:var(--text,#0c2545)}
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .sx-t th{color:var(--text-light)}
+body.theme-dark .sx-l{background:var(--surface-alt,#1b2738)}
+body.theme-dark .sx-emessa{background:rgba(56,161,105,.18);color:#86efac}
+body.theme-dark .sx-in_firma{background:rgba(139,92,246,.2);color:#c4b5fd}
+body.theme-dark .sx-respinta,body.theme-dark .sx-ritirata{background:var(--surface-alt,#1b2738);color:var(--text-mid)}
+body.theme-dark .sx-meta{color:var(--text-light)}
+body.theme-dark .sx-meta code{background:var(--surface-alt,#1b2738)}
+body.theme-dark .sx-num div{color:var(--text-light)}
 </style>
 {% endblock %}
 {% block subnav %}{% include "anagrafica/components/subnav.html" %}{% endblock %}

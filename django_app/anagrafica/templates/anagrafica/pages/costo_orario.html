@@ -38,8 +38,8 @@ tr.co-det > td{ background:var(--fmd-bg-soft, #f8fafc); padding:14px 16px 16px; 
 body.theme-dark .co-apri{ color:#e2e8f0; }
 body.theme-dark .co-su{ color:#fdba74; }
 body.theme-dark .co-giu{ color:#7cc4f5; }
-body.theme-dark .co-bar{ background:#22324a; }
-body.theme-dark tr.co-det > td{ background:#0c1726; }
+body.theme-dark .co-bar{ background:var(--surface-raised); }
+body.theme-dark tr.co-det > td{ background:var(--surface); }
 body.theme-dark .co-mese b{ color:#e2e8f0; }
 body.theme-dark .co-col{ background:#1e4a6e; }
 body.theme-dark .co-mese.co-ora .co-col{ background:#5aa9e0; }
@@ -49,6 +49,14 @@ body.theme-dark .co-mese.co-ora .co-col{ background:#5aa9e0; }
   .co-filtri, .co-divisori{ grid-template-columns:minmax(0,1fr); }
   .co-divisori > span{ display:none; }
 }
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .co-apri .co-chev{color:#94a3b8}
+body.theme-dark .co-apri[aria-expanded="true"] .co-chev{color:#93c5fd}
+body.theme-dark .co-bar::after{background:#94a3b8}
+body.theme-dark .co-spark polyline{stroke:#93c5fd}
+body.theme-dark .co-spark circle{fill:#93c5fd}
+body.theme-dark .co-mese{color:var(--text-light)}
+body.theme-dark .co-det-titolo{color:var(--text-light)}
 </style>
 {% endblock %}
 

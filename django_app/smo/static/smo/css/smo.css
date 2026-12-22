@@ -367,3 +367,51 @@ body.theme-dark .smo-altri-t { color:var(--text); }
 body.theme-dark .smo-prog-tab td { border-color:var(--border); }
 @media (max-width:640px) { .smo-prog-tab thead { display:none; } .smo-prog-tab tr { display:grid; grid-template-columns:1fr 1fr auto; gap:4px; padding:6px 0; border-top:1px solid #e2e8f0; } .smo-prog-tab td { border:0; padding:0; } .smo-prog-tab td:first-child { grid-column:1/-1; } }
 .smo-prog-tab td:first-child b { white-space:nowrap; }
+
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .smo-conta{background:#f97316;color:#fff}
+body.theme-dark .tk2-tab.smo-tab-bad b{color:#fff}
+body.theme-dark .tk2-tab.smo-tab-warn b{color:#fff}
+body.theme-dark .smo-pag{color:var(--text-light)}
+body.theme-dark .smo-crumb-sep{color:#cbd5e1}
+body.theme-dark .smo-confronto th{color:var(--text-light)}
+body.theme-dark .smo-confronto .is-meglio{color:#86efac}
+body.theme-dark .smo-confronto .is-peggio{color:#fca5a5}
+body.theme-dark .smo-form .smo-err{color:#fca5a5}
+body.theme-dark .smo-form .smo-aiuto{color:var(--text-light)}
+body.theme-dark .smo-barra{background:#0f172a}
+body.theme-dark .smo-barra .tk2-btn:not(.tk2-btn-p){background:transparent;color:#fff}
+body.theme-dark .smo-barra .tk2-btn-ok{background:#16a34a}
+body.theme-dark .smo-barra span{color:#cbd5e1}
+body.theme-dark .smo-kpi span{color:var(--text-light)}
+body.theme-dark .smo-kpi small{color:#94a3b8}
+body.theme-dark .smo-kpi .is-bad b{color:#fca5a5}
+body.theme-dark .smo-kpi .is-warn b{color:#fdba74}
+body.theme-dark .smo-kpi .is-ok b{color:#86efac}
+body.theme-dark .smo-barre li a:hover{color:#93c5fd}
+body.theme-dark .smo-barre .smo-n small{color:#94a3b8}
+body.theme-dark .smo-trend .is-em,body.theme-dark .smo-legenda .is-em{background:#0ea5e9}
+body.theme-dark .smo-trend .is-ch,body.theme-dark .smo-legenda .is-ch{background:#22c55e}
+body.theme-dark .smo-trend-et{color:var(--text-light)}
+body.theme-dark .smo-legenda{color:var(--text-light)}
+body.theme-dark .smo-col-vuota{color:#94a3b8}
+body.theme-dark .smo-sugg-v{background:none}
+body.theme-dark .smo-timbro-h{color:var(--text-light)}
+body.theme-dark .smo-timbro-img img{background:var(--surface)}
+body.theme-dark .smo-casella:not(.is-firmata) .smo-casella-h b{color:#94a3b8}
+body.theme-dark .smo-casella-img img{background:var(--surface);border-color:var(--border)}
+body.theme-dark .smo-casella-pre{color:var(--text-light)}
+body.theme-dark .smo-form .smo-conferma{border-color:var(--border);background:var(--surface)}
+body.theme-dark .smo-estratto-ai{color:var(--text-mid)}
+body.theme-dark .smo-tag-ai{background:rgba(214,158,46,.16);color:#fcd34d}
+body.theme-dark .smo-simboli{background:var(--tk2-surface,var(--surface))}
+body.theme-dark .smo-simbolo{background:var(--tk2-bg,var(--surface-alt,#1b2738))}
+body.theme-dark .smo-simboli-n{color:var(--tk2-muted,var(--text-light))}
+body.theme-dark .smo-tag-aperta{background:var(--surface-alt,#1b2738);color:#93c5fd}
+body.theme-dark .smo-tag-doppio{background:var(--surface-alt,#1b2738);color:var(--text-mid)}
+body.theme-dark .smo-persona:hover{color:var(--tk2-accent,#93c5fd)}
+body.theme-dark .smo-prog-tab th{color:var(--text-light)}
+body.theme-dark .smo-togli{color:#fca5a5;background:none}
+@media (max-width:640px){
+body.theme-dark .smo-prog-tab tr{border-top-color:var(--border)}
+}

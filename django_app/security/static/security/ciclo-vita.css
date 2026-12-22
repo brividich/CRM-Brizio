@@ -110,3 +110,8 @@
 .cv-pannello .cv-dismetti > summary::-webkit-details-marker { display: none; }
 .cv-pannello .cv-dismetti[open] { flex-basis: 100%; }
 .cv-pannello .cv-dismetti form { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .cv-check li.is-ok > span:first-child{color:var(--sec-ok,#86efac)}
+body.theme-dark .cv-check li.is-ko > span:first-child{color:var(--sec-warn,#fcd34d)}
+body.theme-dark .soc-module .cv-riesame-numeri span.is-aperto{color:#fcd34d}

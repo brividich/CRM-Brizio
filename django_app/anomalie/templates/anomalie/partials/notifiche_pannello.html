@@ -26,6 +26,9 @@ Notifiche e in Automazioni → Notifiche di sistema: stessi dati, stesso salvata
   .ntf-actions { display:flex; gap:10px; align-items:center; justify-content:flex-end; }
   .ntf-status { font-weight:700; font-size:var(--fs-sm); }
   @media (max-width:760px) { .ntf-grid { grid-template-columns:1fr; } }
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .ntf-warn{border-color:rgba(229,62,62,.42);color:#fca5a5}
+body.theme-dark .ntf-ko{color:#fca5a5}
 </style>
 
 <div class="ntf" id="ntf-panel" data-save-url="{% url 'api_anomalie_notifiche' %}">

@@ -17,16 +17,15 @@
   .evn-desc { color:#475569; font-size:13px; max-width:420px; }
   .evn-src { font-family:ui-monospace,Menlo,Consolas,monospace; font-size:12px; color:#475569; }
   .evn-note { color:#64748b; font-size:13px; margin:6px 0 16px; }
-  body.theme-dark .evn-stat, body.theme-dark .evn-table, body.theme-dark .evn-table-wrap { background:#0f172a; border-color:#1e293b; }
-  body.theme-dark .evn-table th { background:#0b1220; color:#94a3b8; }
-  body.theme-dark .evn-table td { border-color:#1e293b; }
+  body.theme-dark .evn-stat, body.theme-dark .evn-table, body.theme-dark .evn-table-wrap { background:var(--surface); border-color:var(--border); }
+  body.theme-dark .evn-table th { background:var(--bg); color:#94a3b8; }
+  body.theme-dark .evn-table td { border-color:var(--border); }
   body.theme-dark .evn-name, body.theme-dark .evn-stat .n { color:#e2e8f0; }
   body.theme-dark .evn-desc { color:#94a3b8; }
-  body.theme-dark .evn-mod { background:#1e293b; color:#cbd5e1; }
-  
+  body.theme-dark .evn-mod { background:var(--surface-alt); color:#cbd5e1; }
 /* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
 body.theme-dark .evn-stat .l{color:var(--text-light)}
-body.theme-dark .evn-table th,body.theme-dark .evn-table td{border-color:var(--border)}
+body.theme-dark .evn-table th{border-bottom-color:var(--border)}
 body.theme-dark .evn-src{color:var(--text-mid)}
 body.theme-dark .evn-note{color:var(--text-light)}
 </style>

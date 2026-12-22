@@ -352,7 +352,7 @@ body.theme-dark .as-nav-head { color: var(--text-light); border-color: var(--bor
 body.theme-dark .as-nav-children, body.theme-dark .as-link-guida { border-color: var(--border); }
 body.theme-dark .as-link { color: var(--text-mid); }
 body.theme-dark .as-link:hover { background: rgba(255,255,255,.07); color: var(--text); }
-body.theme-dark .as-link.active { background: rgba(255,255,255,.08); color: #60a5fa; box-shadow:none; }
+body.theme-dark .as-link.active, body.theme-dark .as-link.sub.active { background: rgba(255,255,255,.08); color: #93c5fd; box-shadow:none; }
 body.theme-dark .as-link.sub { color: var(--text-light); }
 body.theme-dark .as-nav-toggle { color: var(--text-light); }
 body.theme-dark .as-nav-toggle:hover { background: rgba(255,255,255,.07); color: #60a5fa; }
@@ -430,4 +430,19 @@ tr[data-row-href]:hover > td { background: #f1f6ff; }
 body.theme-dark tr[data-row-href]:hover > td { background: rgba(96,165,250,.10); }
 
 /* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .as-logo{color:#fff}
+body.theme-dark .as-link.as-link-guida{border-top-color:var(--border);color:#93c5fd}
+body.theme-dark .as-nav-badge{color:#fff}
+body.theme-dark .as-link.active:before{background:#14b8a6}
+body.theme-dark .as-search-pop h4{color:var(--text-light)}
+body.theme-dark .as-search-pop a small{color:var(--text-light)}
+body.theme-dark .as-search-pop a em{color:var(--text-light)}
+body.theme-dark .as-search-pop .as-search-none{color:var(--text-light)}
+body.theme-dark .as-search input{background:transparent}
+body.theme-dark .as-page-head:before{background:linear-gradient(180deg,#2563eb 0%,#14b8a6 55%,#f59e0b 100%)}
+body.theme-dark .as-main .btn-primary{color:#fff}
+body.theme-dark .as-main .btn-secondary,body.theme-dark .as-main .btn{border-color:var(--border)}
+body.theme-dark .as-main .field label{color:#93c5fd}
+body.theme-dark .as-section-tab:hover{border-color:var(--border)}
+body.theme-dark .as-section-action:hover{border-color:var(--border)}
 body.theme-dark details.as-collapse > summary:hover::after{color:#93c5fd}

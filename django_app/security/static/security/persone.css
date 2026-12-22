@@ -32,3 +32,6 @@
   font: inherit; font-weight: 600; text-align: left; cursor: pointer;
 }
 .soc-module .pu-avviso span { color: var(--pcs-warn); white-space: nowrap; }
+
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .soc-module .pcs-reasons b.is-info{color:var(--text-muted,var(--text-light))}

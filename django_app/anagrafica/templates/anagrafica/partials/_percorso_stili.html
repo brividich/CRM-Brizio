@@ -18,9 +18,9 @@
 body.theme-dark .sf-passo-firme { border-color:var(--border); color:var(--text-light); }
 body.theme-dark .sf-passo-firme strong, body.theme-dark .sf-box h2 { color:var(--text); }
 body.theme-dark .sf-box { background:var(--surface,#13223a); }
-body.theme-dark .sf-gruppo { background:var(--surface-alt,#0f1b2d); border-color:var(--border); }
+body.theme-dark .sf-gruppo { background:var(--surface-alt,#1b2738); border-color:var(--border); }
 body.theme-dark .sf-campi input, body.theme-dark .sf-campi select, body.theme-dark .sf-campi textarea,
-body.theme-dark .sf-passo-firme input, body.theme-dark .sf-passo-firme textarea { background:var(--surface-alt,#0f1b2d); border-color:var(--border); color:var(--text); }
+body.theme-dark .sf-passo-firme input, body.theme-dark .sf-passo-firme textarea { background:var(--surface-alt,#1b2738); border-color:var(--border); color:var(--text); }
 @media (max-width:560px) { .sf-due, .sf-tre { grid-template-columns:1fr; } }
 /* Percorso formativo */
 .pf-ore input { width:100%; box-sizing:border-box; padding:7px 9px; border:1px solid #d7e0ea; border-radius:9px; font:inherit; font-size:13px; background:#fff; color:#0f172a; }
@@ -37,6 +37,14 @@ body.theme-dark .sf-passo-firme input, body.theme-dark .sf-passo-firme textarea 
 .pf-azioni { display:flex; flex-wrap:wrap; gap:8px; padding:12px 16px; border-top:1px solid #f1f5f9; }
 .pf-nc { padding:12px 16px; border-top:1px solid #f1f5f9; font-size:13px; }
 .pf-nc textarea { width:100%; box-sizing:border-box; margin:8px 0; padding:7px 9px; border:1px solid #d7e0ea; border-radius:9px; font:inherit; font-size:13px; }
-body.theme-dark .pf-ore input, body.theme-dark .pf-nc textarea { background:var(--surface-alt,#0f1b2d); border-color:var(--border); color:var(--text); }
+body.theme-dark .pf-ore input, body.theme-dark .pf-nc textarea { background:var(--surface-alt,#1b2738); border-color:var(--border); color:var(--text); }
 body.theme-dark .pf-azioni, body.theme-dark .pf-nc { border-color:var(--border); }
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .sf-box h2{border-bottom-color:var(--border)}
+body.theme-dark .sf-box h2 small{color:var(--text-light)}
+body.theme-dark .sf-campi label.sf-l{color:var(--text-light)}
+body.theme-dark .sf-campi input[type=text],body.theme-dark .sf-campi input[type=date],body.theme-dark .sf-campi input[type=number]{border-color:var(--border);background:var(--surface);color:var(--text)}
+body.theme-dark .sf-piede{border-top-color:var(--border)}
+body.theme-dark .sf-cambio{color:#fdba74;background:rgba(214,158,46,.16);border-color:rgba(214,158,46,.42)}
+body.theme-dark .pf-ore th{color:var(--text-light)}
 </style>

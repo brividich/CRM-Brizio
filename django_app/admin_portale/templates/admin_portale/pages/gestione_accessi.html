@@ -169,14 +169,19 @@
 
 /* ── Dark mode overrides (additive) ──────────────────────────────── */
 body.theme-dark .mod-header:hover { background: rgba(255,255,255,.04); }
-body.theme-dark .perm-table th { background: var(--surface-alt, #17222f); color: var(--text-mid); }
+body.theme-dark .perm-table th { background: var(--surface-alt, #1b2738); color: var(--text-mid); }
 body.theme-dark .perm-table tr:hover td { background: rgba(255,255,255,.04); }
-body.theme-dark .mod-bulk { background: var(--surface-alt, #17222f); }
+body.theme-dark .mod-bulk { background: var(--surface-alt, #1b2738); }
 body.theme-dark .sticky-save { background: var(--surface); }
 body.theme-dark .role-stat,
 body.theme-dark .mod-chevron,
 body.theme-dark .cell-label .cod,
 body.theme-dark .mod-bulk .count-lbl { color: var(--text-mid); }
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .badge-all{background:rgba(56,161,105,.18);color:#86efac}
+body.theme-dark .badge-part{background:rgba(214,158,46,.16);color:#fcd34d}
+body.theme-dark .badge-none{background:var(--surface-alt,#1b2738);color:var(--text-mid)}
+body.theme-dark .unsaved-badge{background:rgba(214,158,46,.16);color:#fcd34d}
 </style>
 {% endblock %}
 
@@ -196,12 +201,6 @@ body.theme-dark .mod-bulk .count-lbl { color: var(--text-mid); }
 
 <style>
 body.theme-dark .panel-readonly-note { background:rgba(245,158,11,.12); border-color:rgba(245,158,11,.35); color:#fcd34d; }
-  
-/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
-body.theme-dark .badge-all{background:rgba(56,161,105,.18);color:#86efac}
-body.theme-dark .badge-part{background:rgba(214,158,46,.16);color:#fcd34d}
-body.theme-dark .badge-none{background:var(--surface-alt,#0f1b2d);color:var(--text-mid)}
-body.theme-dark .unsaved-badge{background:rgba(214,158,46,.16);color:#fcd34d}
 </style>
 
   {# ── Selettore ruolo ── #}

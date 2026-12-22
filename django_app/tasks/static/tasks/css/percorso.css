@@ -812,3 +812,15 @@ html.ka-sceglie [data-ka-riga]:hover, [data-ka-riga].is-bersaglio { background: 
 .ka-elenco tr.status-done td { opacity: .72; }
 .ka-elenco tr.status-done:hover td { opacity: 1; }
 .ka-gruppo--chiuse th { border-top: 2px solid var(--border); }
+
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .kp-req{color:#fca5a5}
+body.theme-dark .kp-err{color:#fca5a5}
+body.theme-dark .kn-msg.is-err{color:#fca5a5}
+body.theme-dark .kn-chip b{color:var(--text-light)}
+body.theme-dark .kn-chip:hover b,body.theme-dark .kn-chip:focus-visible b{color:#fca5a5}
+body.theme-dark .ka-x:hover,body.theme-dark .ka-x:focus-visible{color:#fca5a5}
+body.theme-dark .ka-dopo button:hover{color:#fca5a5}
+body.theme-dark .ka-chip button:hover{color:#fca5a5}
+body.theme-dark .ka-fine.is-ritardo{color:#fca5a5}
+body.theme-dark .ka-scheda-ritardo{color:#fca5a5}

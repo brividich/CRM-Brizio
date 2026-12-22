@@ -63,15 +63,21 @@ body.theme-dark .ofi-avviso{ background:rgba(234,88,12,.14); color:#fdba74; }
 body.theme-dark .ofi-riapri summary{ color:#fca5a5; }
 body.theme-dark .ofi-crono time{ color:var(--text-light); }
 body.theme-dark .ofi-crono .ofi-crono-testo{ color:var(--text-light); }
-  
 /* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
-body.theme-dark .pdca-step::before{background:var(--surface-alt,#0f1b2d)}
-body.theme-dark .pdca-dot{border-color:var(--border)}
+body.theme-dark .ofi-dl dt{color:var(--text-light)}
+body.theme-dark .pdca-step::before{background:var(--surface-alt,#1b2738)}
+body.theme-dark .pdca-dot{border-color:var(--border);color:#94a3b8}
 body.theme-dark .pdca-lbl{color:var(--text-light)}
+body.theme-dark .pdca-cap{color:#94a3b8}
+body.theme-dark .pdca-step.done .pdca-dot{color:#86efac}
+body.theme-dark .pdca-step.done::before{background:#16a34a}
 body.theme-dark .pdca-step.done .pdca-lbl{color:#86efac}
 body.theme-dark .pdca-step.done .pdca-cap{color:#86efac}
+body.theme-dark .pdca-step.current .pdca-dot{color:#fff;background:#ff8a1f}
 body.theme-dark .pdca-step.current .pdca-lbl{color:#fdba74}
 body.theme-dark .pdca-step.current .pdca-cap{color:#fdba74}
+body.theme-dark .pdca-now{background:rgba(249,115,22,.16);color:#fdba74}
+body.theme-dark .pdca-now.is-chiuso{background:rgba(56,161,105,.16);color:#86efac}
 </style>
 {% endblock %}
 

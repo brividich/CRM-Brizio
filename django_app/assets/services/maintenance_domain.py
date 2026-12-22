@@ -316,6 +316,10 @@ def compute_due_date_for(
     assignment = resolution.assignment
     if assignment is None:
         return None
+    if last_completed is not None and assignment.one_time:
+        # Fatta: ne nasce un'altra solo se nel frattempo e' stata data una nuova data.
+        nuova = assignment.first_due_date
+        return nuova if nuova and nuova > last_completed.due_date else None
     if last_completed is not None:
         return compute_next_due(
             assignment,
@@ -463,7 +467,9 @@ def generate_occurrences(
     """
     current_day = today or timezone.localdate()
 
-    base_assets = asset_queryset if asset_queryset is not None else Asset.objects.filter(status=Asset.STATUS_IN_USE)
+    # Un adempimento scade anche con la macchina ferma o in magazzino; il resto solo se e' in uso.
+    solo_in_uso = asset_queryset is None
+    base_assets = asset_queryset if asset_queryset is not None else Asset.objects.exclude(status=Asset.STATUS_RETIRED)
     resolutions = build_plan_resolutions(asset_queryset=base_assets, plan_ids=plan_ids)
     if not resolutions:
         return {"created": 0, "skipped_open": 0, "skipped_not_due": 0, "conflicts": 0, "excluded": 0, "rows": []}
@@ -514,6 +520,8 @@ def generate_occurrences(
             continue
         assignment = resolution.assignment
         if assignment is None or not assignment.auto_generate:
+            continue
+        if solo_in_uso and resolution.asset.status != Asset.STATUS_IN_USE and not resolution.plan.is_administrative:
             continue
         if (plan_id, asset_id) in open_pairs:
             skipped_open += 1
@@ -704,7 +712,7 @@ def _assignment_for_next(occurrence: MaintenanceOccurrence) -> MaintenancePlanAs
     resolution = resolve_plan_for_asset(plan_id=plan.pk, asset=asset)
     if resolution is None or not resolution.is_applied or resolution.assignment is None:
         return None
-    if not resolution.assignment.auto_generate:
+    if not resolution.assignment.auto_generate or resolution.assignment.one_time:
         return None
     return resolution.assignment
 

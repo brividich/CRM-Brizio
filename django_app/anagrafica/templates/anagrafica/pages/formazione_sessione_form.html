@@ -69,7 +69,7 @@
       <style>
       .sf-come{display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:13px;color:var(--text-mid,#4a5568);background:#f3f7fb}
       .sf-come.fatto{background:#e8f7ee;color:#15803d}
-      body.theme-dark .sf-come{background:#17233d;color:#cbd5e1}
+      body.theme-dark .sf-come{background:var(--surface-alt);color:#cbd5e1}
       body.theme-dark .sf-come.fatto{background:rgba(22,163,74,.15);color:#4ade80}
       </style>
       <script>
@@ -117,7 +117,9 @@
       .sf-modo input{margin-top:3px}
       .sf-modo-nota{border-style:dashed;cursor:default}
       body.theme-dark .sf-modo:has(input:checked){background:rgba(255,107,0,.1)}
-      </style>
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .sf-modo strong{color:var(--text)}
+</style>
       <div class="fmd-form-sec">
         <div class="fmd-field" style="max-width:420px;">
           <label>Codice edizione</label>

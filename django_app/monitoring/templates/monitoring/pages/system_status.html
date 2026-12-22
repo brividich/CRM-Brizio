@@ -48,7 +48,12 @@
     .cc-legenda span{display:inline-flex;gap:5px;align-items:center}
     .cc-legenda .cc-dot{margin:0}
     @media (max-width:700px){.cc-grid{grid-template-columns:1fr}.cc-voce{grid-template-columns:14px 1fr}.cc-voce .val{grid-column:2;text-align:left}}
-  </style>
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .cc-voce .val{color:var(--text)}
+body.theme-dark .cc-voce.fail .val{color:#fca5a5}
+body.theme-dark .cc-voce.warn .val{color:var(--warning)}
+body.theme-dark .cc-voce.skip .val{color:var(--text-mid)}
+</style>
 
   <div class="cc-verdetto {{ stato }}">
     <div class="ico">{% if stato == 'ok' %}✅{% elif stato == 'warn' %}⚠️{% else %}⛔{% endif %}</div>

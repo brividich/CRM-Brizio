@@ -43,7 +43,7 @@ body.theme-dark .fm-cache-banner code{background:rgba(254,249,195,.12);color:#fd
 .fm-nav-tile-body{display:flex;flex-direction:column;gap:2px}
 .fm-nav-tile-title{font-size:13px;font-weight:700;color:#0f172a}
 .fm-nav-tile-sub{font-size:11px;color:#64748b;line-height:1.3}
-body.theme-dark .fm-nav-tile{background:#0f172a;border-color:#334155;color:#e2e8f0}
+body.theme-dark .fm-nav-tile{background:var(--surface);border-color:var(--border);color:#e2e8f0}
 body.theme-dark .fm-nav-tile-ico{background:rgba(59,130,246,.15)}
 body.theme-dark .fm-nav-tile-title{color:#e2e8f0}
 body.theme-dark .fm-nav-tile-sub{color:#94a3b8}
@@ -64,10 +64,10 @@ body.theme-dark .fm-nav-tile-sub{color:#94a3b8}
 .fm-table .mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11.5px}
 .fm-table .nowrap{white-space:nowrap}
 .fm-table-wrap{overflow-x:auto;border:1px solid #e2e8f0;border-radius:8px}
-body.theme-dark .fm-table thead th{background:#0f172a;color:#94a3b8;border-color:#334155}
-body.theme-dark .fm-table tbody td{border-color:#1e293b;color:#e2e8f0}
+body.theme-dark .fm-table thead th{background:var(--surface);color:#94a3b8;border-color:var(--border)}
+body.theme-dark .fm-table tbody td{border-color:var(--border);color:#e2e8f0}
 body.theme-dark .fm-table tbody tr:hover{background:rgba(148,163,184,.06)}
-body.theme-dark .fm-table-wrap{border-color:#334155}
+body.theme-dark .fm-table-wrap{border-color:var(--border)}
 
 /* ── Sezioni / header ────────────────────────────────────── */
 .fm-section{margin-bottom:20px}
@@ -83,9 +83,9 @@ body.theme-dark .fm-table-wrap{border-color:#334155}
 .fm-empty{padding:14px 16px;font-size:12.5px;color:#94a3b8;font-style:italic}
 .fm-link{color:#0c2545;font-weight:600;text-decoration:none}
 .fm-link:hover{text-decoration:underline}
-body.theme-dark .fm-section-head{background:#0b1220;border-color:#334155}
+body.theme-dark .fm-section-head{background:var(--bg);border-color:var(--border)}
 body.theme-dark .fm-section-title{color:#e2e8f0}
-body.theme-dark .fm-count{background:#1e293b;color:#94a3b8}
+body.theme-dark .fm-count{background:var(--surface-alt);color:#94a3b8}
 body.theme-dark .fm-link{color:#93c5fd}
 
 /* ── Filter bar ──────────────────────────────────────────── */
@@ -98,10 +98,10 @@ body.theme-dark .fm-link{color:#93c5fd}
   font-size:12.5px;padding:5px 8px;border:1px solid #d1d5db;border-radius:5px;
   background:#fff;min-width:140px;
 }
-body.theme-dark .fm-filterbar{background:#0b1220;border-color:#334155}
+body.theme-dark .fm-filterbar{background:var(--bg);border-color:var(--border)}
 body.theme-dark .fm-filterbar .fm-f{color:#94a3b8}
 body.theme-dark .fm-filterbar .fm-f input,
-body.theme-dark .fm-filterbar .fm-f select{background:#0f172a;border-color:#334155;color:#e2e8f0}
+body.theme-dark .fm-filterbar .fm-f select{background:var(--surface);border-color:var(--border);color:#e2e8f0}
 
 /* ── Form inline (aggiunte rapide) ──────────────────────── */
 .fm-inline-form{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;padding:10px 14px;background:#f8fafc;border-top:1px solid #e2e8f0;margin-top:0}
@@ -117,10 +117,10 @@ body.theme-dark .fm-filterbar .fm-f select{background:#0f172a;border-color:#3341
   padding:6px 0;text-transform:none;letter-spacing:0;
 }
 .fm-inline-form .fm-f-check input[type=checkbox]{width:14px;height:14px;margin:0;accent-color:#1f87cd}
-body.theme-dark .fm-inline-form{background:rgba(148,163,184,.06);border-color:#334155}
+body.theme-dark .fm-inline-form{background:rgba(148,163,184,.06);border-color:var(--border)}
 body.theme-dark .fm-inline-form .fm-f input:not([type=checkbox]):not([type=radio]),
 body.theme-dark .fm-inline-form .fm-f select,
-body.theme-dark .fm-inline-form .fm-f textarea{background:#0f172a;border-color:#334155;color:#e2e8f0}
+body.theme-dark .fm-inline-form .fm-f textarea{background:var(--surface);border-color:var(--border);color:#e2e8f0}
 
 /* ── Input generici ──────────────────────────────────────── */
 .fm-input{width:100%;padding:6px 10px;border:1px solid #d1d5db;border-radius:6px;font-size:13px;box-sizing:border-box}
@@ -131,7 +131,7 @@ input.fm-input[type=checkbox],input.fm-input[type=radio],
 input[type=checkbox].fm-check,input[type=radio].fm-check{
   width:14px;height:14px;padding:0;margin:0;vertical-align:middle;accent-color:#1f87cd;
 }
-body.theme-dark .fm-input,body.theme-dark .fm-select{background:#0f172a;border-color:#334155;color:#e2e8f0}
+body.theme-dark .fm-input,body.theme-dark .fm-select{background:var(--surface);border-color:var(--border);color:#e2e8f0}
 
 /* ── Campi form verticali compatti (partial _fm_form_fields) ─── */
 .fm-form-field{margin-bottom:12px}
@@ -166,12 +166,12 @@ body.theme-dark .fm-input,body.theme-dark .fm-select{background:#0f172a;border-c
   padding:8px 12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;
 }
 .fm-form-checks-row .fm-form-check{margin-bottom:0;padding:0;font-size:12px}
-body.theme-dark .fm-form-checks-row{background:rgba(148,163,184,.06);border-color:#334155}
+body.theme-dark .fm-form-checks-row{background:rgba(148,163,184,.06);border-color:var(--border)}
 body.theme-dark .fm-form-field>label{color:#94a3b8}
 body.theme-dark .fm-form-check{color:#cbd5e1}
 body.theme-dark .fm-form-field input:not([type=checkbox]):not([type=radio]):not([type=file]),
 body.theme-dark .fm-form-field select,
-body.theme-dark .fm-form-field textarea{background:#0f172a;border-color:#334155;color:#e2e8f0}
+body.theme-dark .fm-form-field textarea{background:var(--surface);border-color:var(--border);color:#e2e8f0}
 
 /* ── Tabelle interattive (fm-table-enhanced.js) ─────────────── */
 .fm-tbl-controls{
@@ -264,18 +264,18 @@ body.theme-dark .fm-th-sort:hover,
 body.theme-dark .fm-th-filter:hover{color:#93c5fd;background:rgba(29,78,216,.15)}
 body.theme-dark .fm-th-sort.active,
 body.theme-dark .fm-th-filter.active{color:#93c5fd}
-body.theme-dark .fm-th-filter-pop{background:#0f172a;border-color:#334155}
+body.theme-dark .fm-th-filter-pop{background:var(--surface);border-color:var(--border)}
 body.theme-dark .fm-th-filter-input,
-body.theme-dark .fm-th-filter-clear{background:#0f172a;border-color:#334155;color:#e2e8f0}
-body.theme-dark .fm-tbl-controls{background:#0b1220;border-color:#334155}
+body.theme-dark .fm-th-filter-clear{background:var(--surface);border-color:var(--border);color:#e2e8f0}
+body.theme-dark .fm-tbl-controls{background:var(--bg);border-color:var(--border)}
 body.theme-dark .fm-tbl-search input,
 body.theme-dark .fm-tbl-btn,
-body.theme-dark .fm-tbl-filter-input{background:#0f172a;border-color:#334155;color:#e2e8f0}
+body.theme-dark .fm-tbl-filter-input{background:var(--surface);border-color:var(--border);color:#e2e8f0}
 body.theme-dark .fm-tbl-btn:hover{color:#93c5fd}
-body.theme-dark .fm-tbl-menu{background:#0f172a;border-color:#334155;color:#e2e8f0}
+body.theme-dark .fm-tbl-menu{background:var(--surface);border-color:var(--border);color:#e2e8f0}
 body.theme-dark .fm-tbl-col-item:hover{background:rgba(148,163,184,.08)}
 body.theme-dark .fm-tbl-col-item{color:#cbd5e1}
-body.theme-dark .fm-tbl-count{background:#1e293b;color:#94a3b8}
+body.theme-dark .fm-tbl-count{background:var(--surface-alt);color:#94a3b8}
 
 /* ── Breadcrumb cliccabile ─────────────────────────────────── */
 .hr-pagehead-eyebrow .fm-crumb{color:#1f87cd;font-weight:700;text-decoration:none;border-bottom:1px dotted #94a3b8;padding-bottom:1px}
@@ -288,12 +288,12 @@ body.theme-dark .hr-pagehead-eyebrow .fm-crumb{color:#93c5fd}
 .fm-form-field select[multiple] option,.fm-multiselect option{padding:6px 9px;border-radius:6px;font-size:13px;margin-bottom:1px}
 .fm-form-field select[multiple] option:checked,.fm-multiselect option:checked{
   background:#0c2545 linear-gradient(0deg,#0c2545,#0c2545);color:#fff;font-weight:600}
-body.theme-dark .fm-form-field select[multiple],body.theme-dark .fm-multiselect{background:#0f172a}
+body.theme-dark .fm-form-field select[multiple],body.theme-dark .fm-multiselect{background:var(--surface)}
 
 /* ── Form dentro card (spaziatura) ─────────────────────────── */
 .fm-formpad{padding:18px 20px}
 .fm-form-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:18px;padding-top:14px;border-top:1px solid #f1f5f9}
-body.theme-dark .fm-form-actions{border-color:#334155}
+body.theme-dark .fm-form-actions{border-color:var(--border)}
 
 /* ── Riepilogo requisiti ───────────────────────────────────── */
 .fm-req-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:18px;padding:18px 20px}
@@ -317,12 +317,25 @@ body.theme-dark .fm-req-grouptitle{color:#cbd5e1}
   padding:14px 24px;border-top:1px solid #eef2f7;background:#fafbfc}
 .fm-form-section-lbl{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;
   color:#94a3b8;margin:6px 0 8px}
-body.theme-dark .fm-modal-card{background:#0f172a}
-body.theme-dark .fm-modal-head,body.theme-dark .fm-modal-foot{border-color:#334155}
+body.theme-dark .fm-modal-card{background:var(--surface)}
+body.theme-dark .fm-modal-head,body.theme-dark .fm-modal-foot{border-color:var(--border)}
 body.theme-dark .fm-modal-head strong{color:#e2e8f0}
-body.theme-dark .fm-modal-foot{background:#0b1220}
-  
+body.theme-dark .fm-modal-foot{background:var(--bg)}
+
+/* Form di aggiunta usati di rado: chiusi dietro un link «+ …» (25/10/2026). */
+details.fm-agg > summary { list-style:none; cursor:pointer; display:inline-block; margin:8px 0 4px; font-size:12.5px; font-weight:700; color:#1f87cd; }
+details.fm-agg > summary::-webkit-details-marker { display:none; }
+details.fm-agg > summary:hover { text-decoration:underline; }
+body.theme-dark details.fm-agg > summary { color:#60a5fa; }
+
 /* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .fm-pill-expired,body.theme-dark .fm-pill-archiviato,body.theme-dark .fm-pill-annullata,body.theme-dark .fm-pill-non_idoneo,body.theme-dark .fm-pill-assente_ingiust,body.theme-dark .fm-pill-scaduto{background:var(--hr-ko-bg,rgba(229,62,62,.16));color:var(--hr-ko-fg,#fca5a5)}
+body.theme-dark .fm-pill-expiring,body.theme-dark .fm-pill-sospeso,body.theme-dark .fm-pill-assente,body.theme-dark .fm-pill-in_scadenza_30{background:var(--hr-alert-bg,rgba(214,158,46,.16));color:var(--hr-alert-fg,#fdba74)}
+body.theme-dark .fm-pill-warning,body.theme-dark .fm-pill-in_corso,body.theme-dark .fm-pill-assente_giust,body.theme-dark .fm-pill-in_scadenza_90{background:var(--hr-warn-bg,rgba(214,158,46,.16));color:var(--hr-warn-fg,#fcd34d)}
+body.theme-dark .fm-pill-valid,body.theme-dark .fm-pill-attivo,body.theme-dark .fm-pill-completata,body.theme-dark .fm-pill-completato,body.theme-dark .fm-pill-presente{background:var(--hr-ok-bg,rgba(56,161,105,.18));color:var(--hr-ok-fg,#86efac)}
+body.theme-dark .fm-pill-missing,body.theme-dark .fm-pill-bozza,body.theme-dark .fm-pill-iscritto,body.theme-dark .fm-pill-ritirato,body.theme-dark .fm-pill-mai_frequentato{background:var(--hr-na-bg,var(--surface-alt,#1b2738));color:var(--hr-na-fg,var(--text))}
+body.theme-dark .fm-pill-enrolled,body.theme-dark .fm-pill-pianificata,body.theme-dark .fm-pill-parziale,body.theme-dark .fm-pill-una_tantum{background:var(--hr-info-bg,rgba(59,130,246,.18));color:var(--hr-info-fg,#93c5fd)}
+body.theme-dark .fm-pill-ritirato{color:var(--hr-faint,#94a3b8)}
 body.theme-dark .fm-days-neg{background:rgba(229,62,62,.16);color:#fca5a5}
 body.theme-dark .fm-days-30{background:rgba(214,158,46,.16);color:#fdba74}
 body.theme-dark .fm-days-90{background:rgba(214,158,46,.16);color:#fcd34d}
@@ -337,11 +350,6 @@ body.theme-dark .fm-tbl-col-item.fm-tbl-col-dragging{background:rgba(139,92,246,
 body.theme-dark .fm-tbl-status{color:var(--text-light)}
 body.theme-dark .fm-tbl-status-saving{color:#93c5fd}
 body.theme-dark .fm-th-filter-clear:hover{color:#fca5a5}
+body.theme-dark .hr-pagehead-eyebrow .fm-crumb{border-bottom-color:var(--border-strong,#465a76)}
 body.theme-dark .hr-pagehead-eyebrow .fm-crumb:hover{color:var(--text)}
 body.theme-dark .fm-modal-x:hover{color:var(--text)}
-
-/* Form di aggiunta usati di rado: chiusi dietro un link «+ …» (25/10/2026). */
-details.fm-agg > summary { list-style:none; cursor:pointer; display:inline-block; margin:8px 0 4px; font-size:12.5px; font-weight:700; color:#1f87cd; }
-details.fm-agg > summary::-webkit-details-marker { display:none; }
-details.fm-agg > summary:hover { text-decoration:underline; }
-body.theme-dark details.fm-agg > summary { color:#60a5fa; }

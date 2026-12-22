@@ -8,16 +8,20 @@
 .au-carta{width:80px;border:1px solid #d1d9e3;border-radius:8px;padding:6px 8px;font:inherit;font-size:13px}
 .au-mot{font-size:12px;color:#64748b}
 .au-cosa{margin:6px 0 0;padding-left:18px;color:#475569;font-size:13.5px;line-height:1.6}
-body.theme-dark .au-sel,body.theme-dark .au-carta{background:#0f172a;border-color:#334155;color:#e2e8f0}
+body.theme-dark .au-sel,body.theme-dark .au-carta{background:var(--surface);border-color:var(--border);color:#e2e8f0}
 .au-gv{display:grid;gap:12px}
 .au-gv-g{border:1px solid #e2e8f0;border-radius:10px;padding:10px 14px}
 .au-gv-h{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-weight:600;font-size:13.5px}
 .au-gv-p{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:8px}
 .au-gv-p label{display:inline-flex;align-items:center;gap:6px;font-size:13px;cursor:pointer}
 .au-gv-p input:not(:checked)+span{color:#b91c1c;text-decoration:line-through}
-body.theme-dark .au-gv-g{border-color:#334155}
+body.theme-dark .au-gv-g{border-color:var(--border)}
 .au-att{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:6px}
 .au-att input[type=file]{font-size:12px;max-width:210px}
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .au-mot{color:var(--text-light)}
+body.theme-dark .au-cosa{color:var(--text-mid)}
+body.theme-dark .au-gv-p input:not(:checked)+span{color:#fca5a5}
 </style>
 {% endblock %}
 {% block subnav %}{% include "anagrafica/components/subnav.html" %}{% endblock %}

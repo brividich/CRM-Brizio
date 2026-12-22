@@ -19,6 +19,9 @@ body.theme-dark .ag-perm.si{color:#86efac;background:rgba(22,163,74,.18)}body.th
 .ag-wrap{overflow-x:auto}.ag a{color:var(--link,#2563eb)}
 .ag kbd,.ag .ag-btn{display:inline-block;padding:1px 7px;border:1px solid var(--border,#dbe3ef);border-radius:6px;font-size:.9em;white-space:nowrap;background:color-mix(in srgb,var(--text-mid,#66758b) 8%,transparent)}
 @media(max-width:860px){.ag{grid-template-columns:1fr}.ag-toc{position:static}.ag-sec{padding:16px}}
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .ag{color:var(--text,#16253c)}
+body.theme-dark .ag a{color:var(--link,#93c5fd)}
 </style>
 {% endblock %}
 {% block assets_shell_title %}Guida Asset{% endblock %}
@@ -216,10 +219,14 @@ body.theme-dark .ag-perm.si{color:#86efac;background:rgba(22,163,74,.18)}body.th
       <p>Scadenze amministrative &rsaquo; <span class="ag-btn">Sposta nei piani</span> (a chi configura i piani di manutenzione) accorpa il registro nella manutenzione: ogni scadenza diventa l'applicazione su quell'asset di un piano di tipo <strong>«Scadenza amministrativa»</strong> con lo stesso titolo (un piano per titolo, riusato su tutti gli asset), ogni N mesi, prima scadenza = la data della scadenza, contata dalla scadenza teorica. Da lì si registra da Da fare, Scadenzario, scheda asset e OdL come le altre manutenzioni.</p>
       <ul>
         <li><strong>Diventa piano</strong>: la periodicità è «Si ripete ogni (mesi)» della scadenza, altrimenti la distanza fra le date della serie (stesso titolo e asset, una riga per data: diventa un'applicazione sola). Si può correggere nella colonna «Ogni (mesi)».</li>
-        <li><strong>Doppione di un piano</strong>: sull'asset c'è già un piano attivo con lo stesso titolo o la stessa sigla (VTS, SAT…), anche ereditato da gruppo o categoria. Non si crea niente: la scadenza si spegne e fa fede il piano (la colonna mostra la sua prossima scadenza per confronto). Se non è davvero lo stesso adempimento, togli la spunta.</li>
-        <li><strong>Senza periodicità</strong>: indica ogni quanti mesi si ripete (la riga si spunta da sola), altrimenti resta nel registro.</li>
-        <li><strong>Resta nel registro</strong>: le scadenze adempiute da una verifica impianto, che si rinnovano registrando la verifica.</li>
+        <li><strong>Doppione di un piano</strong>: sull'asset c'è già un piano attivo con lo stesso titolo, anche ereditato da gruppo o categoria. La scadenza si spegne e fa fede il piano. Se le due date sono diverse la riga non è spuntata: controlla quale è giusta.</li>
+        <li><strong>Forse doppione</strong>: coincide solo la sigla (VTS, SAT…). Scegli «È la stessa cosa» oppure «È diverso: diventa piano».</li>
+        <li><strong>Senza periodicità</strong>: indica ogni quanti mesi si ripete, oppure spunta «una volta sola» (dopo la registrazione non ne nasce un'altra). Senza indicazioni resta nel registro.</li>
+        <li><strong>La tiene la verifica impianto</strong>: l'impianto dello stesso asset ha già una verifica con la sua data. La riga si spegne e nello Scadenzario resta la verifica.</li>
+        <li><strong>Resta nel registro</strong>: la rinnova una verifica senza data o di un impianto di un altro asset.</li>
       </ul>
+      <p>Le scadenze nuove (<span class="ag-btn">+ Nuova scadenza amministrativa</span>) nascono già nei piani. Quando il registro è vuoto, «Scadenze amministrative» apre lo Scadenzario con quelle dei piani. Le registra chi esegue manutenzioni: il documento è obbligatorio, e ci sono costo, durata, numero e data del documento. Gli adempimenti scadono anche se la macchina è ferma o in magazzino.</p>
+      <p>Registrando una verifica impianto, «Adempimenti nei piani da registrare insieme» chiude anche quelli scelti, con la stessa data e gli stessi documenti.</p>
       <p class="ag-note">Non si cancella niente: la scadenza resta, non attiva, con il suo storico e la nota «Spostata nel piano…». Le scelte si ricontrollano al momento dello spostamento.</p>
     </section>
 

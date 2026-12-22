@@ -105,7 +105,7 @@ body.theme-dark .ro-qual-empty, body.theme-dark .ro-qual-title, body.theme-dark 
 .ro-amb-row-main { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
 .ro-amb-row-desc { font-size:12px; color:#64748b; margin-top:2px; }
 body.theme-dark .ro-amb-chip { background:var(--surface-alt, #1e293b); color:var(--text-mid); border-color:var(--border); }
-body.theme-dark .ro-amb-chip.active { background:#1f87cd; color:#fff; border-color:#1f87cd; }
+body.theme-dark .ro-amb-chip.active { background:#2874b2; color:#fff; border-color:#2874b2; }
 body.theme-dark .ro-amb-tag-vuoto { background:var(--surface-alt, #1e293b); color:var(--text-light); border-color:var(--border); }
 body.theme-dark .ro-amb-row { border-color:var(--border); }
 body.theme-dark .ro-amb-row-desc { color:var(--text-light); }
@@ -134,6 +134,17 @@ body.theme-dark .ro-item-meta { color:var(--text-light); }
 body.theme-dark .ro-modal-overlay { background:rgba(0,0,0,.65); }
 body.theme-dark .ro-modal { background:var(--surface); }
 body.theme-dark .ro-modal-title { color:var(--text); }
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .ro-btn-primary{background:#3267a5}
+body.theme-dark .ro-btn-primary:hover{background:#08142d}
+body.theme-dark .ro-btn-ghost:hover{background:var(--surface-alt,#1b2738)}
+body.theme-dark .ro-btn-danger:hover{background:rgba(229,62,62,.16)}
+body.theme-dark details.ro-acc > summary::after{color:#94a3b8}
+body.theme-dark details.ro-acc > summary:hover .ro-card-title{color:#93c5fd}
+body.theme-dark .ro-badge-blue{background:var(--hr-info-bg,rgba(59,130,246,.18));color:var(--hr-info-fg,#93c5fd)}
+body.theme-dark .ro-badge-gray{background:var(--hr-na-bg,var(--surface-alt,#1b2738));color:var(--hr-na-fg,var(--text-mid))}
+body.theme-dark .ro-badge-red{background:var(--hr-ko-bg,rgba(229,62,62,.16));color:var(--hr-ko-fg,#fca5a5)}
+body.theme-dark .ro-amb-chip:hover{background:var(--surface-alt,#1b2738)}
 </style>
 
 <div class="ro-page">
@@ -632,12 +643,6 @@ body.theme-dark .rod-item { background:var(--surface-alt, #1e293b); border-color
 body.theme-dark .rod-item:hover { background:var(--tbody-hover, #24334a); }
 body.theme-dark .rod-name { color:var(--text); }
 body.theme-dark .rod-item-meta { color:var(--text-light); }
-  
-/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
-body.theme-dark .ro-btn-ghost:hover{background:var(--surface-alt,#0f1b2d)}
-body.theme-dark .ro-btn-danger:hover{background:rgba(229,62,62,.16)}
-body.theme-dark details.ro-acc > summary:hover .ro-card-title{color:#93c5fd}
-body.theme-dark .ro-amb-chip:hover{background:var(--surface-alt,#0f1b2d)}
 </style>
 
 <div class="ro-modal-overlay" id="rod-modal">

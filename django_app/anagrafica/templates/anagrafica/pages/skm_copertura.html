@@ -41,14 +41,24 @@
 body.theme-dark .sc-dialog { background:var(--surface); color:var(--text); }
 body.theme-dark .sc-dialog h3 { color:var(--text); }
 body.theme-dark .sc-act button { background:var(--surface); border-color:var(--border); color:var(--text-mid); }
-  
+body.theme-dark table thead th .fm-th-label{ color:inherit }
 /* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
 body.theme-dark .sc-chip{border-color:var(--border);color:var(--text-mid);background:var(--surface)}
 body.theme-dark .sc-chip b{color:var(--text)}
-body.theme-dark .sc-table th,body.theme-dark .sc-table td{border-color:var(--border)}
-body.theme-dark .sc-table tbody tr:hover{background:var(--surface-alt,#0f1b2d)}
+body.theme-dark .sc-chip.warn{background:var(--hr-warn-bg,rgba(214,158,46,.16));color:var(--hr-warn-fg,#fcd34d)}
+body.theme-dark .sc-chip.bad{background:var(--hr-ko-bg,rgba(229,62,62,.16));color:var(--hr-ko-fg,#fca5a5)}
+body.theme-dark .sc-table th,body.theme-dark .sc-table td{border-bottom-color:var(--border)}
+body.theme-dark .sc-table thead th{background:#3267a5}
+body.theme-dark .sc-table tbody tr:hover{background:var(--surface-alt,#1b2738)}
+body.theme-dark .sc-badge.ok{color:var(--hr-ok-fg,#86efac);background:var(--hr-ok-bg,rgba(56,161,105,.18))}
+body.theme-dark .sc-badge.gap{color:var(--hr-ko-fg,#fca5a5);background:var(--hr-ko-bg,rgba(229,62,62,.16))}
+body.theme-dark .sc-badge.na{color:var(--hr-na-fg,var(--text-mid));background:var(--hr-na-bg,var(--surface-alt,#1b2738))}
 body.theme-dark .sc-empty{color:var(--text-mid)}
 body.theme-dark .sc-cert{color:var(--text-light)}
+body.theme-dark .sc-act button.danger{color:#fca5a5}
+body.theme-dark .sc-dialog::backdrop{background:rgba(15,23,42,.45)}
+body.theme-dark .sc-dialog label{color:var(--text-light)}
+body.theme-dark .sc-dialog .sc-err{color:#fca5a5}
 </style>
 {% endblock %}
 

@@ -4618,6 +4618,10 @@ class MaintenancePlanAssignment(models.Model):
         max_digits=12, decimal_places=2, null=True, blank=True,
         help_text="Valore di partenza: vuoto = valore del contatore alla prima generazione.",
     )
+    one_time = models.BooleanField(
+        "Una volta sola", default=False,
+        help_text="Scadenza unica: dopo la registrazione non ne nasce un'altra.",
+    )
     legacy_rule = models.ForeignKey(
         "MaintenanceRule",
         on_delete=models.SET_NULL,
@@ -4747,7 +4751,7 @@ class MaintenancePlanAssignment(models.Model):
     def recurrence_label(self) -> str:
         from .services.recurrence import describe_recurrence
 
-        return describe_recurrence(self)
+        return "Una volta sola" if self.one_time else describe_recurrence(self)
 
 
 class MaintenanceOccurrence(models.Model):
@@ -4846,6 +4850,12 @@ class MaintenanceOccurrence(models.Model):
         default=0,
         help_text="Fermo macchina imputato a questo asset (l'OdL massivo non basta: serve il dato per asset).",
     )
+
+    # --- Dati dell'esecuzione che prima stavano solo nelle scadenze amministrative
+    cost_eur = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    duration_minutes = models.PositiveIntegerField(default=0)
+    reference_code = models.CharField(max_length=120, blank=True, default="", help_text="Numero del documento rilasciato.")
+    document_issued_on = models.DateField(null=True, blank=True)
 
     # --- Manutenzione esterna: eseguito != praticamente completo --------------
     supplier = models.ForeignKey(

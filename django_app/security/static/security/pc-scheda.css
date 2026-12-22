@@ -526,3 +526,59 @@ body.theme-dark .soc-module .pcs-tl-body a, body.theme-dark .soc-module .pcs-tl-
 .soc-module .pcs-btn-danger { background: linear-gradient(135deg, #dc2626, #b91c1c); border-color: transparent; color: #fff; }
 .soc-module .pcs-sd-elenco { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: .9rem; line-height: 1.45; }
 .soc-module .pcs-sd-elenco li { list-style: disc; }
+
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .soc-module .pcs-hero{color:#dbeafe}
+body.theme-dark .soc-module .pcs-hero a{color:var(--pcs-cyan)}
+body.theme-dark .soc-module .pcs-mark{border-color:rgba(20,184,166,.42);color:var(--pcs-cyan)}
+body.theme-dark .soc-module .pcs-kicker{color:#7dd3fc}
+body.theme-dark .soc-module .pcs-host{color:#fff}
+body.theme-dark .soc-module .pcs-model{color:#bfdbfe}
+body.theme-dark .soc-module .pcs-chip{color:var(--tone, var(--text-mid))}
+body.theme-dark .soc-module .pcs-hero .pcs-chip{color:color-mix(in srgb, var(--tone, #cbd5e1) 70%, #fff)}
+body.theme-dark .soc-module .pcs-gauge{color:#e2e8f0}
+body.theme-dark .soc-module .pcs-gauge-val{color:#fff}
+body.theme-dark .soc-module .pcs-gauge-label{color:#7dd3fc}
+body.theme-dark .soc-module .pcs-btn{background:#3267a5;border-color:rgba(59,130,246,.42);color:#e0f2fe}
+body.theme-dark .soc-module .pcs-hero a.pcs-btn{color:#e0f2fe}
+body.theme-dark .soc-module .pcs-btn-primary{color:#fff}
+body.theme-dark .soc-module .pcs-kpi{color:var(--text)}
+body.theme-dark .soc-module .pcs-subhead{color:var(--text-mid)}
+body.theme-dark .soc-module .pcs-note{color:var(--text-mid)}
+body.theme-dark .soc-module .pcs-empty{color:var(--text-light)}
+body.theme-dark .soc-module .pcs-sub{color:var(--text-mid)}
+body.theme-dark .soc-module .pcs-node{color:var(--text)}
+body.theme-dark .soc-module .pcs-core{color:#e2e8f0}
+body.theme-dark .soc-module .pcs-core .soc-ico{color:var(--pcs-cyan)}
+body.theme-dark .soc-module .pcs-score{color:#fff}
+body.theme-dark .soc-module .pcs-sw-stat{color:var(--text)}
+body.theme-dark .soc-module .pcs-sw-ico{color:var(--tone, var(--pcs-cyan))}
+body.theme-dark .soc-module .pcs-sw-fonti-label{color:var(--text-mid)}
+body.theme-dark .soc-module .pcs-sw-searchbox .soc-ico{color:var(--text-light)}
+body.theme-dark .soc-module .pcs-sw-count{color:var(--text-mid)}
+body.theme-dark .soc-module .pcs-sw-reset{color:var(--pcs-bad)}
+body.theme-dark .soc-module .pcs-avatar{color:#fff}
+body.theme-dark .soc-module .pcs-cvebadge{color:#fff}
+body.theme-dark .soc-module .pcs-ok-dot{color:var(--pcs-ok)}
+body.theme-dark .soc-module .pcs-src{color:var(--c)}
+body.theme-dark .soc-module .pcs-old{color:var(--pcs-warn)}
+body.theme-dark .soc-module .pcs-filters button.is-active{color:var(--text)}
+body.theme-dark .soc-module .pcs-activity-axis{color:var(--text-light)}
+body.theme-dark .soc-module .pcs-tl-ico{color:var(--tone)}
+body.theme-dark .soc-module .pcs-tl-src{color:var(--tone)}
+body.theme-dark .soc-module .pcs-sost-lead{color:var(--text)}
+body.theme-dark .soc-module .pcs-dialog{color:var(--text)}
+body.theme-dark .soc-module .pcs-dialog-x{color:var(--text-mid)}
+body.theme-dark .soc-module .pcs-sost-sub{color:var(--text-mid)}
+body.theme-dark .soc-module .pcs-sd-head{color:#e0f2fe}
+body.theme-dark .soc-module .pcs-sd-head .pcs-dialog-x{color:#bae6fd}
+body.theme-dark .soc-module .pcs-sd-head .pcs-dialog-x:hover{background:rgba(255,255,255,.06);color:#fff}
+body.theme-dark .soc-module .pcs-sd-kicker{color:#7dd3fc}
+body.theme-dark .soc-module .pcs-sd-swap{border-color:rgba(20,184,166,.42);color:#e0f2fe}
+body.theme-dark .soc-module .pcs-sd-h-sub{color:var(--text-mid)}
+body.theme-dark .soc-module .pcs-sd-data{color:var(--text-mid)}
+body.theme-dark .soc-module .pcs-sd-sub{color:var(--text)}
+body.theme-dark .soc-module .pcs-sd-mini{color:#93c5fd}
+body.theme-dark .soc-module .pcs-btn-ghost{color:var(--text)}
+body.theme-dark .soc-module .pcs-btn-warn{color:#fcd34d}
+body.theme-dark .soc-module .pcs-btn-danger{color:#fff}

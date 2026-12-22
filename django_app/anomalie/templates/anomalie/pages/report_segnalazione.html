@@ -428,7 +428,33 @@
         width: 100%;
       }
     }
-  </style>
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark{color:var(--text)}
+body.theme-dark .action-btn{background:rgba(255,255,255,.06)}
+body.theme-dark .hero-meta{background:rgba(255,255,255,.06)}
+body.theme-dark .hero-meta strong{color:#fff}
+body.theme-dark .status-open{border-color:rgba(214,158,46,.42)}
+body.theme-dark .summary-card,body.theme-dark .section,body.theme-dark .anomalia-card{background:var(--surface);border-color:var(--border)}
+body.theme-dark .summary-label{color:var(--text-light)}
+body.theme-dark .summary-value{color:var(--text)}
+body.theme-dark .summary-note{color:var(--text-light)}
+body.theme-dark .section-title{color:#93c5fd}
+body.theme-dark .field-value,body.theme-dark .note-box{color:var(--text)}
+body.theme-dark .quick-summary__ok{color:#86efac}
+body.theme-dark .field-value.empty,body.theme-dark .note-box.empty{color:#94a3b8}
+body.theme-dark .note-box{background:var(--surface-alt,#1b2738);border-color:var(--border)}
+body.theme-dark .anomalia-title{color:var(--text)}
+body.theme-dark .anomalia-sub{color:var(--text-light)}
+body.theme-dark .chip{border-color:var(--border);background:var(--surface-alt,#1b2738);color:var(--text)}
+body.theme-dark .chip-primary{background:rgba(59,130,246,.18);border-color:rgba(59,130,246,.42);color:#93c5fd}
+body.theme-dark .chip-success{background:rgba(56,161,105,.18);border-color:rgba(56,161,105,.42);color:#86efac}
+body.theme-dark .chip-muted{background:var(--surface-alt,#1b2738);border-color:var(--border);color:var(--text-light)}
+body.theme-dark .flag-card{background:var(--surface-alt,#1b2738);border-color:var(--border)}
+body.theme-dark .flag-card strong{color:var(--text)}
+body.theme-dark .attachment-item{background:var(--surface-alt,#1b2738);border-color:var(--border);color:var(--text)}
+body.theme-dark .empty-state{background:var(--surface);border-color:var(--border);color:var(--text-light)}
+body.theme-dark .footer{color:var(--text-light)}
+</style>
 </head>
 <body class="fs-{{ ui_prefs.font_scale|default:'normal' }}{% if ui_prefs.theme_mode == 'dark' %} theme-dark{% endif %}">
   <div class="action-bar">

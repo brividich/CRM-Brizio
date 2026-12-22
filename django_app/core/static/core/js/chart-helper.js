@@ -25,12 +25,20 @@ window.NHUB = window.NHUB || {};
     return o;
   }
 
+  // Tema scuro: testi e griglie dei grafici chiari sul fondo scuro.
+  function coloriTema() {
+    if (!document.body.classList.contains("theme-dark")) return;
+    Chart.defaults.color = "#bcc8d8";
+    Chart.defaults.borderColor = "rgba(150,165,186,.22)";
+  }
+
   // Generico: distrugge l'eventuale chart precedente sul canvas e ne crea uno nuovo.
   window.NHUB.chart = function (canvas, config) {
     if (!canvas || typeof Chart === "undefined") return null;
     var prev = instances.get(canvas);
     if (prev) { try { prev.destroy(); } catch (e) {} }
     try {
+      coloriTema();
       var c = new Chart(canvas, config);
       instances.set(canvas, c);
       return c;

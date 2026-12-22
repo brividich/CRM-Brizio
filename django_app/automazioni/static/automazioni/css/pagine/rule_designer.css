@@ -475,7 +475,7 @@ body.theme-dark .designer-meta-label { color:var(--text-light); }
 body.theme-dark .designer-meta-value { color:var(--text); }
 body.theme-dark .designer-section-card { background:var(--surface); border-color:var(--border); }
 body.theme-dark .mf-kicker, body.theme-dark .mf-summary dt, body.theme-dark .mf-help, body.theme-dark .mf-note { color:var(--text-light); }
-body.theme-dark .mf-summary > div { background:var(--surface-alt,#0f1b2d); border-color:var(--border); }
+body.theme-dark .mf-summary > div { background:var(--surface-alt,#1b2738); border-color:var(--border); }
 body.theme-dark .mf-summary dd, body.theme-dark .mf-desc, body.theme-dark .mf-label { color:var(--text); }
 body.theme-dark .mf-error { color:#fca5a5; }
 body.theme-dark .designer-section-title { color:var(--text); }
@@ -618,39 +618,6 @@ body.theme-dark .diagram-action-item { background:var(--surface); border-color:v
 body.theme-dark .diagram-action-item-label { color:var(--text-mid); }
 body.theme-dark .diagram-action-item-app { color:var(--text-light); }
 
-/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
-body.theme-dark .designer-errors{color:#fca5a5}
-body.theme-dark .designer-editor-shell{border-color:var(--border)}
-body.theme-dark .designer-editor-summary{color:var(--text)}
-body.theme-dark .designer-editor-summary::before{color:#86efac}
-body.theme-dark .designer-subeditor{border-color:var(--border)}
-body.theme-dark .designer-subeditor-summary{color:var(--text)}
-body.theme-dark .designer-subeditor-summary::before{color:#93c5fd}
-body.theme-dark .designer-inline-builder-column--loop{background:var(--surface-alt,#0f1b2d)}
-body.theme-dark .designer-inline-builder-column--success{background:var(--surface-alt,#0f1b2d)}
-body.theme-dark .designer-inline-builder-column--timeout{background:var(--surface-alt,#0f1b2d)}
-body.theme-dark .designer-inline-builder-column--each{background:var(--surface-alt,#0f1b2d);border-color:var(--border)}
-body.theme-dark .designer-inline-json-advanced{border-color:var(--border)}
-body.theme-dark .designer-preset-tag{background:var(--surface);color:var(--text)}
-body.theme-dark .designer-status{color:#93c5fd}
-body.theme-dark .email-preview-toggle-btn:hover{background:var(--surface-alt,#0f1b2d)}
-body.theme-dark .flow-conn:hover .flow-conn-plus{color:#93c5fd}
-body.theme-dark .designer-view-button:hover{color:#93c5fd}
-body.theme-dark .flow-diagram-loading{color:var(--text-light)}
-body.theme-dark .flow-conn-plus{background:var(--surface-alt,#0f1b2d)}
-body.theme-dark .flow-node--end{border-color:var(--border)}
-body.theme-dark .flow-pill-blue{background:rgba(59,130,246,.18);color:#93c5fd}
-body.theme-dark .flow-pill-green{background:rgba(56,161,105,.18);color:#86efac}
-body.theme-dark .flow-pill-red{background:rgba(229,62,62,.16);color:#fca5a5}
-body.theme-dark .flow-pill-orange{background:rgba(214,158,46,.16);color:#fcd34d}
-body.theme-dark .flow-pill-gray{background:var(--surface-alt,#0f1b2d);color:var(--text-mid)}
-body.theme-dark .flow-pill-disabled{background:rgba(229,62,62,.16);color:#fca5a5}
-body.theme-dark .flow-cond-item{color:var(--text)}
-body.theme-dark .flow-branch-pill--approved{background:rgba(56,161,105,.18);color:#86efac}
-body.theme-dark .flow-branch-pill--rejected{background:rgba(229,62,62,.16);color:#fca5a5}
-body.theme-dark .flow-branch-pill--true{background:rgba(59,130,246,.18);color:#93c5fd}
-body.theme-dark .flow-branch-pill--false{background:rgba(214,158,46,.16);color:#fcd34d}
-
 /* ── Workspace flow: pannello laterale compatto (13/11) ───────────────────
    Testata su due righe basse, rami Se sì / Se no impilati quando il pannello
    è stretto, pulsanti delle azioni nei rami a icone su una sola riga. */
@@ -689,3 +656,55 @@ body.theme-dark .designer-inline-btn--icon:hover { background:rgba(255,255,255,.
 body.theme-dark .designer-inline-btn--icon.is-active { background:rgba(59,130,246,.2); border-color:rgba(147,197,253,.4); color:#93c5fd; }
 body.theme-dark .designer-inline-btn--danger:hover { background:rgba(185,28,28,.25); border-color:rgba(252,165,165,.4); color:#fca5a5; }
 body.theme-dark .designer-inline-toolbar [data-inline-json-clear]:hover { color:#fca5a5 !important; }
+
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .designer-flow-card::after{background:#94a3b8}
+body.theme-dark .designer-errors{color:#fca5a5}
+body.theme-dark .designer-editor-shell{border-top-color:var(--border)}
+body.theme-dark .designer-editor-summary{color:var(--text)}
+body.theme-dark .designer-editor-summary::before{color:#86efac}
+body.theme-dark .designer-subeditor{border-top-color:var(--border)}
+body.theme-dark .designer-subeditor-summary{color:var(--text)}
+body.theme-dark .designer-subeditor-summary::before{color:#93c5fd}
+body.theme-dark .designer-inline-builder-column--loop{background:var(--surface-alt,#1b2738);border-color:rgba(59,130,246,.42)}
+body.theme-dark .designer-inline-builder-column--success{background:var(--surface-alt,#1b2738);border-color:rgba(56,161,105,.42)}
+body.theme-dark .designer-inline-builder-column--timeout{background:rgba(214,158,46,.16);border-color:rgba(214,158,46,.42)}
+body.theme-dark .designer-inline-builder-column--each{background:var(--surface-alt,#1b2738);border-color:var(--border)}
+body.theme-dark .designer-inline-json-advanced{border-top-color:var(--border)}
+body.theme-dark .designer-preset-card::before{background:#94a3b8}
+body.theme-dark .designer-preset-card.theme-blue::before{background:#2563eb}
+body.theme-dark .designer-preset-card.theme-green::before{background:#16a34a}
+body.theme-dark .designer-preset-card.theme-rose::before{background:#e11d48}
+body.theme-dark .designer-preset-card.theme-amber::before{background:#d97706}
+body.theme-dark .designer-preset-card.theme-slate::before{background:#475569}
+body.theme-dark .designer-preset-tag{background:var(--surface);color:var(--text)}
+body.theme-dark .designer-status{color:#93c5fd}
+body.theme-dark .email-preview-subject-row{border-top-color:var(--border)}
+body.theme-dark .email-preview-toggle-btn:hover{background:var(--surface-alt,#1b2738)}
+body.theme-dark .flow-conn:hover .flow-conn-plus{color:#93c5fd}
+body.theme-dark .designer-flow:hover .designer-flow-card::after{background:#3b82f6}
+body.theme-dark .designer-view-button:hover{color:#93c5fd}
+body.theme-dark .flow-diagram-loading{color:var(--text-light)}
+body.theme-dark .flow-conn-arrow{border-top-color:var(--border-strong,#465a76)}
+body.theme-dark .flow-conn-plus{border-color:var(--border-strong,#465a76);background:var(--surface-alt,#1b2738);color:#94a3b8}
+body.theme-dark .flow-node--trigger{border-color:rgba(59,130,246,.42)}
+body.theme-dark .flow-node--end{border-color:var(--border)}
+body.theme-dark .flow-node--conditions{border-color:rgba(214,158,46,.42)}
+body.theme-dark .flow-node--waiting{border-color:rgba(139,92,246,.42)}
+body.theme-dark .flow-pill-blue{background:rgba(59,130,246,.18);color:#93c5fd}
+body.theme-dark .flow-pill-green{background:rgba(56,161,105,.18);color:#86efac}
+body.theme-dark .flow-pill-red{background:rgba(229,62,62,.16);color:#fca5a5}
+body.theme-dark .flow-pill-orange{background:rgba(214,158,46,.16);color:#fcd34d}
+body.theme-dark .flow-pill-gray{background:var(--surface-alt,#1b2738);color:var(--text-mid)}
+body.theme-dark .flow-pill-disabled{background:rgba(229,62,62,.16);color:#fca5a5}
+body.theme-dark .flow-cond-item{color:var(--text)}
+body.theme-dark .flow-branch-pill--approved{background:rgba(56,161,105,.18);border-color:rgba(56,161,105,.42);color:#86efac}
+body.theme-dark .flow-branch-pill--rejected{background:rgba(229,62,62,.16);border-color:rgba(229,62,62,.42);color:#fca5a5}
+body.theme-dark .flow-branch-pill--true{background:rgba(59,130,246,.18);border-color:rgba(59,130,246,.42);color:#93c5fd}
+body.theme-dark .flow-branch-pill--false{background:rgba(214,158,46,.16);border-color:rgba(214,158,46,.42);color:#fcd34d}
+body.theme-dark .flow-branch-line-h{background:var(--surface-alt,#1b2738)}
+body.theme-dark .flow-merge-line-v{background:var(--surface-alt,#1b2738)}
+body.theme-dark .flow-loop-back{color:#93c5fd}
+body.theme-dark .flow-node-drag-handle::before{background:var(--surface-alt,#1b2738)}
+body.theme-dark .flow-inline-editor .designer-meta-card{border-color:rgba(59,130,246,.42)}
+body.theme-dark .designer-inline-btn--icon:disabled{background:transparent}

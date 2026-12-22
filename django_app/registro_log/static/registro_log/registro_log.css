@@ -199,3 +199,11 @@ body.theme-dark .soc-module details.rl-aiuto.rl-fatto summary { color: var(--tex
 .soc-module details.rl-norma > summary h2::before { content: "\25B8"; display: inline-block; margin-right: 6px; transition: transform .15s; }
 .soc-module details.rl-norma[open] > summary h2::before { transform: rotate(90deg); }
 .soc-module details.rl-norma:not([open]) > summary { margin-bottom: 0; border-bottom: 0; padding-bottom: 0; }
+
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .soc-module .rl-ko{color:#fca5a5}
+body.theme-dark .soc-module .rl-campo .errorlist{color:#fca5a5}
+body.theme-dark .soc-module .rl-barra.rl-oggi .rl-barra-v{background:var(--accent, var(--primary-mid))}
+body.theme-dark .soc-module .rl-barra.rl-manca .rl-barra-v{background:transparent}
+body.theme-dark .soc-module .rl-linea li.ko .rl-cat{color:#fca5a5}
+body.theme-dark .soc-module details.rl-pannello-apribile > summary::after{color:#93c5fd}
