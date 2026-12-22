@@ -240,3 +240,22 @@ class ComandoClientTests(TestCase):
         client = ApiClient.objects.get(nome="X")
         self.assertNotEqual(client.token_hash, vecchio)
         self.assertFalse(client.attivo)
+
+
+class ManutenzioniApiTests(TestCase):
+    def test_manutenzioni_eseguite_da_piani_e_ticket(self):
+        from assets.models import Asset, MaintenanceInterventionTemplate, MaintenanceOccurrence
+        from tickets.models import Ticket
+
+        asset = Asset.objects.create(asset_tag="BI-M", name="Fresa sintetica")
+        piano = MaintenanceInterventionTemplate.objects.create(code="bi-m", label="Pulizia filtri")
+        MaintenanceOccurrence.objects.create(
+            plan=piano, asset=asset, due_date=_oggi(), status=MaintenanceOccurrence.STATUS_DONE, completed_on=_oggi())
+        Ticket.objects.create(tipo="MAN", titolo="Testo libero riservato", descrizione="x", categoria="CNC", asset=asset,
+                              richiedente_nome="Persona Sintetica", stato="CHIUSO", closed_at=timezone.now())
+        token = "pnh_prova-sintetica-manutenzioni"
+        ApiClient.objects.create(nome="Prova", token_hash=ApiClient.hash_token(token), ambiti=["manutenzione"])
+        resp = self.client.get(f"/api/v1/manutenzioni/?dal={_oggi()}&al={_oggi()}", HTTP_AUTHORIZATION=f"Bearer {token}")
+        self.assertEqual(resp.status_code, 200, resp.content)
+        self.assertEqual({r["fonte"] for r in resp.json()["items"]}, {"piano", "ticket"})
+        self.assertNotIn("riservato", resp.content.decode())

@@ -82,12 +82,13 @@ body.theme-dark .ag a{color:var(--link,#93c5fd)}
       <h2>Il menu a sinistra</h2>
       <p>Le voci sono divise per area, ognuna con la sua icona. Il campo <strong>Filtra il menu</strong> in cima trova una voce scrivendone una parte.</p>
       <ul>
-        <li><strong>Inventario</strong>: Cruscotto, Inventario completo, Inventario IT (Server, PC e portatili, Macchine virtuali, Apparati di rete, Stampanti, Altri dispositivi) e Componenti.</li>
-        <li><strong>Manutenzione e officina</strong>: Manutenzione (il lavoro di ogni giorno: Panoramica, Da fare, Calendario, Scadenzario…), Configurazione (Imposta, Piani, Gruppi asset, Copertura, Fornitori, Contratti assistenza, Macchine collegate), Mappa officina e PART 145.</li>
+        <li><strong>Inventario</strong>: Cruscotto, Inventario completo, Inventario IT (Server, PC e portatili, Macchine virtuali, Apparati di rete, Stampanti, Altri dispositivi).</li>
+        <li><strong>Manutenzione e officina</strong>: Manutenzione (il lavoro di ogni giorno: Panoramica, Da fare, Calendario, Scadenzario…), Configurazione (Imposta, Piani, Copertura, Fornitori, Macchine collegate), Mappa officina e PART 145.</li>
         <li><strong>IT e rete</strong>: Licenze software, Catalogo software, Indirizzi IP, Rack e switch.</li>
         <li><strong>Prodotti chimici nell'elenco</strong>: accanto al nome l'etichetta «SDS aggiornata», «SDS da rivedere» o «SDS mancante» porta al prodotto in Schede di sicurezza.</li>
         <li><strong>Inventario per categoria</strong>: le categorie di asset, per aprire l'inventario già filtrato. Sotto una categoria con sotto-categorie compaiono anche gli asset assegnati direttamente a lei (es. «Azoto» sotto «Novicrom»): il clic apre la scheda dell'asset.</li>
         <li><strong>Amministrazione</strong> (solo amministratori): Impostazioni del modulo, dove si cambiano anche voci e ordine del menu.</li>
+        <li><strong>Ricambi, Componenti, Contratti assistenza e Gruppi asset</strong> non sono nel menu perché nessuno li usa: si aprono da Configurazione &rsaquo; Imposta, in fondo alla pagina.</li>
       </ul>
       <p>In fondo c'è sempre <strong>Guida del modulo</strong>, che apre questa pagina. Le frecce <span class="ag-btn">›</span> aprono le sottovoci; nelle pagine di Manutenzione, Configurazione e IT e rete le stesse voci compaiono anche come schede sotto il titolo.</p>
     </section>
@@ -306,12 +307,12 @@ body.theme-dark .ag a{color:var(--link,#93c5fd)}
       <h2>Codici guasto e guasti più frequenti</h2>
       <p>Chiudendo un intervento correttivo puoi indicare, se li conosci, <strong>Problema</strong>, <strong>Causa</strong> e <strong>Rimedio</strong> scegliendoli da un elenco: l'elenco mostra i codici validi per la categoria della macchina. Sono facoltativi.</p>
       <p>Nella <strong>Panoramica</strong>, sotto «Dettaglio indicatori», <strong>«Guasti più frequenti — ultimi 90 giorni»</strong> mostra i problemi che si ripetono di più, filtrabili per categoria, con le ore di fermo dove sono state indicate.</p>
-      <p class="ag-note">I codici si gestiscono in Impostazioni → «Codici guasto» (amministratori del modulo). Un codice già usato non si elimina: si disattiva.</p>
+      <p class="ag-note">I codici si gestiscono in Impostazioni → «Codici guasto» (amministratori del modulo); la scheda compare solo se si usano ancora gli ordini di lavoro. Un codice già usato non si elimina: si disattiva.</p>
     </section>
 
     <section class="ag-sec" id="ricambi">
       <h2>Ricambi</h2>
-      <p><strong>Manutenzione → Ricambi</strong> elenca cosa c'è a magazzino con giacenza, scorta minima e scaffale; la casella <strong>«Sotto scorta»</strong> mostra solo quelli finiti o quasi.</p>
+      <p><strong>Configurazione → Imposta → Ricambi</strong> (in fondo alla pagina) elenca cosa c'è a magazzino con giacenza, scorta minima e scaffale; la casella <strong>«Sotto scorta»</strong> mostra solo quelli finiti o quasi.</p>
       <ol>
         <li>Nell'intervento, riquadro <strong>«Ricambi usati»</strong>: cerca il ricambio (in cima ci sono quelli adatti alla macchina), indica la quantità e premi <span class="ag-btn">Aggiungi</span>. La giacenza scende subito.</li>
         <li>In chiusura, se non scrivi il costo dei materiali, il portale lo calcola dai ricambi usati.</li>

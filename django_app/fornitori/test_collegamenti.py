@@ -104,7 +104,7 @@ class ManutenzioneTests(TestCase):
         )
         r = self.client.get(reverse("fornitori:index"))
         testi = [v["testo"] for v in r.context["da_guardare"]]
-        self.assertTrue(any("ordini di lavoro aperti" in t for t in testi))
+        self.assertTrue(any("lavori aperti affidati a una ditta" in t for t in testi))
         self.assertTrue(any("contratti di assistenza" in t for t in testi))
 
 
