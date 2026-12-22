@@ -11,6 +11,7 @@ from . import api, views, views_backup, views_cases, views_events, views_inciden
 
 from .permissions import soc_view_required as _guard
 from registro_log import views as registro_views
+from registro_log import views_archivi as registro_archivi
 from registro_log.permessi import consulta_required as _consulta
 
 
@@ -40,6 +41,7 @@ urlpatterns = [
     path("registro-log/eventi/silenzia/", _registro(registro_views.silenzia), name="registro_log_silenzia"),
     path("registro-log/eventi/silenzi/", _registro(registro_views.silenzi_pagina), name="registro_log_silenzi"),
     path("registro-log/eventi/<int:pk>/", _registro(registro_views.evento), name="registro_log_evento"),
+    path("registro-log/archivi/", _registro(registro_archivi.pagina_archivi), name="registro_log_archivi"),
     path("registro-log/amministratori/", _registro(registro_views.amministratori), name="registro_log_ads"),
     path("registro-log/amministratori/<int:pk>/nomina/", _registro(registro_views.amministratore_nomina), name="registro_log_ads_nomina"),
     path("registro-log/account/", _registro(registro_views.account), name="registro_log_account"),

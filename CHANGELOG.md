@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Registro accessi: pagina Archivi e indagini guidate (22/12/2026)
+- Nuova scheda **Archivi** (`/soc/registro-log/archivi/`, `registro_log/archivi.py`, `views_archivi.py`, `archivi.html`): un archivio per tipo di evento con periodo, filtri, raggruppamento ed export; «Mostra tutto» legge le righe originali di un giorno dal file dell'archivio, 12 secondi per volta con ripresa. File, stampe e USB mostrano solo il numero e si aprono da un'indagine.
+- Indagini (`views.py`, `forms.py`, `indagini.html`, `indagine.html`, `_indagine_form.html`): si parte da persona, PC, file o tutti; dentro ci sono accessi delle persone, primi 5 per persona/sistema/file, filtri, Excel e avviso se il periodo supera la conservazione. La ricerca vale anche per l'indirizzo IP.
+- Nessuna migrazione; `collectstatic` per `registro_log.css`. Test: `registro_log/tests_archivi.py`.
+
 ### Controllo dimensionale: 3D del P/N, ingresso unico, OP dai report CMM (22/12/2026)
 - Pagina del P/N (`produzione/pn/quote/`): pezzo in 3D in una colonna a destra, espandibile. Mostra il P/N e non un programma: i programmi con lo stesso modello stanno insieme, si parte dal modello dell'ultimo report con l'evidenza di S/N, data e quote fuori; clic su un segno = grafico della quota. Senza `?prog=` si apre con tutti i programmi (fino a 8). `calypso_3d.modelli_del_pn`, `Modello3D.impronta`, `aq_modello3d.js`, `analisi_quote.js`.
 - Ingresso unico «P/N» (`produzione/pn/`): riunisce Catalogo P/N e Quote CMM con tre riquadri (P/N, quote, anomalie da aprire), ricerca anche per OP, cliente e ordine. `produzione/quote/` porta qui con gli stessi filtri. La pagina del P/N non si apre più già scorsa in basso.

@@ -1,0 +1,28 @@
+<form method="post" action="{% url 'security:registro_log_indagini' %}" data-indagine>{% csrf_token %}{{ form.non_field_errors }}
+  {% if vista %}<input type="hidden" name="vista" value="{{ vista }}">{% endif %}
+  <div class="rl-griglia">
+    {% include "registro_log/_campo.html" with f=form.soggetto %}
+    <div data-soggetto="persona">{% include "registro_log/_campo.html" with f=form.account %}</div>
+    {% include "registro_log/_campo.html" with f=form.filtro_testo %}
+    {% include "registro_log/_campo.html" with f=form.dal %}
+    {% include "registro_log/_campo.html" with f=form.al %}
+    {% include "registro_log/_campo.html" with f=form.riferimento %}
+    {% include "registro_log/_campo.html" with f=form.motivo %}
+  </div>
+  <div class="rl-azioni-form" style="margin-top:12px"><button class="sec-button sec-button-primary" type="submit">Apri l'indagine</button>
+    <span class="sec-muted sec-small">Motivo, periodo e ogni consultazione restano registrati con il tuo nome.</span></div>
+</form>
+<script>
+(function () {
+  var f = document.querySelector("[data-indagine]"), s = f && f.elements.soggetto, t = f && f.elements.filtro_testo;
+  if (!s || !t) return;
+  var nomi = { persona: "Restringi a un file, una stampante o un dispositivo (facoltativo)", pc: "Nome del PC o del server, o indirizzo IP",
+               file: "Nome del file, cartella, stampante o chiavetta", tutti: "Restringi a un testo (facoltativo)" };
+  function aggiorna() {
+    f.querySelector("[data-soggetto=persona]").hidden = s.value === "tutti";
+    f.querySelector("label[for=" + t.id + "]").textContent = nomi[s.value] || nomi.persona;
+    f.querySelector("label[for=" + f.elements.account.id + "]").textContent = s.value === "persona" ? "Persone (account)" : "Solo queste persone (facoltativo)";
+  }
+  s.addEventListener("change", aggiorna); aggiorna();
+})();
+</script>

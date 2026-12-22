@@ -278,6 +278,11 @@ class ApparatoForm(forms.ModelForm):
 
 
 class IndagineForm(forms.ModelForm):
+    # Non si salva: guida la compilazione e chiede il dato che serve (una persona, un PC, un file).
+    soggetto = forms.ChoiceField(label="Su cosa indaghi", required=False, choices=(
+        ("persona", "Una persona"), ("pc", "Un PC o un server"), ("file", "Un file, una cartella, una stampante o una chiavetta"),
+        ("tutti", "Tutti, nel periodo")))
+
     class Meta:
         model = Indagine
         fields = ["motivo", "riferimento", "account", "dal", "al", "filtro_testo"]
@@ -293,6 +298,14 @@ class IndagineForm(forms.ModelForm):
             self.add_error("al", "La fine viene prima dell'inizio.")
         if len((dati.get("motivo") or "").strip()) < 20:
             self.add_error("motivo", "Scrivere il motivo in modo comprensibile (almeno una frase).")
+        soggetto = dati.get("soggetto")
+        if soggetto == "persona" and not (dati.get("account") or "").strip():
+            self.add_error("account", "Indicare almeno un account, oppure scegliere «Tutti, nel periodo».")
+        elif soggetto in ("pc", "file") and not (dati.get("filtro_testo") or "").strip():
+            self.add_error("filtro_testo", "Indicare il PC o l'indirizzo IP." if soggetto == "pc"
+                           else "Indicare il file, la cartella, la stampante o la chiavetta.")
+        elif soggetto == "tutti":
+            dati["account"] = ""  # il campo è nascosto: un valore rimasto restringerebbe senza dirlo
         return dati
 
 
