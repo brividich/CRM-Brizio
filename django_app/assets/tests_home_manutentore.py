@@ -5,7 +5,7 @@ from unittest import mock
 from django.test import override_settings
 from django.urls import reverse
 
-from assets.models import MaintenanceOccurrence, MaintenancePlanAssignment, WorkOrder
+from assets.models import AssetAdministrativeDeadline, MaintenanceOccurrence, MaintenancePlanAssignment, WorkOrder
 from assets.tests_maintenance_ux2 import Ux2TestCase
 
 PERMESSO = "core.acl.user_can_modulo_action"
@@ -88,3 +88,14 @@ class RegistrazioneTests(Ux2TestCase):
         self.client.post(url, {"occurrence_ids": [self.libera.pk], "completed_on": futura.isoformat()})
         self.libera.refresh_from_db()
         self.assertEqual(self.libera.completed_on, futura)
+
+    def test_scadenza_amministrativa_con_data_futura_e_limite(self):
+        scadenza = AssetAdministrativeDeadline.objects.create(
+            asset=self.asset, title="Rinnovo sintetico", due_date=self.today + timedelta(days=5))
+        url = reverse("assets:asset_administrative_deadline_list")
+        dati = {"action": "complete_administrative_deadline", "deadline_id": scadenza.pk}
+        self.client.post(url, {**dati, "execution_date": (self.today + timedelta(days=366)).isoformat()})
+        self.assertFalse(scadenza.completions.exists())
+        futura = self.today + timedelta(days=6)
+        self.client.post(url, {**dati, "execution_date": futura.isoformat()})
+        self.assertEqual(scadenza.completions.get().completed_on, futura)

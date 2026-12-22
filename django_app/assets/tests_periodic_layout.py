@@ -8,7 +8,7 @@ ruotato e compresso in JPEG.
 from __future__ import annotations
 
 import tempfile
-from datetime import date
+from datetime import date, timedelta
 from io import BytesIO
 
 import fitz
@@ -173,8 +173,9 @@ class FoglioEScansioneTests(TestCase):
         self.assertIsNone(self.check_type.next_due_date)
         r9 = session.results.get(point__code="9")
         r5 = session.results.get(point__code="5")
+        futura = timezone.localdate() + timedelta(days=10)  # la data futura e' ammessa
         self.client.post(url, {
-            "action": "confirm_points", "performed_on": "2026-09-20", "technician": "Tecnico prova",
+            "action": "confirm_points", "performed_on": futura.isoformat(), "technician": "Tecnico prova",
             f"point_{r5.id}": "Non funzionante", f"point_{r9.id}": "", "add_1": "11",
         })
         session.refresh_from_db()
@@ -183,7 +184,7 @@ class FoglioEScansioneTests(TestCase):
         final = {r.point.code: r.category for r in session.results.filter(kind=PeriodicCheckResult.KIND_POINT)}
         self.assertEqual(final, {"5": "Non funzionante", "11": "Bassa autonomia"})
         self.check_type.refresh_from_db()
-        self.assertEqual(self.check_type.next_due_date, date(2027, 1, 20))
+        self.assertEqual(self.check_type.next_due_date, self.check_type.next_due_from(futura))
 
     def test_scansione_pulita_nessun_punto(self):
         session = self._issue()
