@@ -948,7 +948,7 @@
         !solo && x.q.pk && root.dataset.urlQuota ? el('a', { class: 'aq-link', href: root.dataset.urlQuota.replace(/0\/?$/, `${x.q.pk}/`) }, 'Pagina della quota') : null)));
     if (x.s.i0) {
       const rc = D.report[x.pts[x.s.i0].ri], pr = x.pts[x.s.i0 - 1];
-      card.append(el('div', { class: 'aq-avviso-deriva' }, el('span', { class: 'aq-badge is-warn', text: 'Tolleranza cambiata' }),
+      card.append(el('div', { class: 'aq-avviso' }, el('span', { class: 'aq-badge is-warn', text: 'Tolleranza cambiata' }),
         el('span', {}, 'da ', el('b', { text: rc[1] || dataIt(rc[3]) }), ` (prima ${num(pr.lsl)} – ${num(pr.usl)}): Cpk, Ppk, segnali e limiti di controllo contano solo i ${x.s.n} pezzi da lì in poi.`)));
     }
     if ((S.sigma || solo) && !scalaPct(x) && !x.parti) card.append(rigaBase(x));
@@ -957,7 +957,7 @@
         puoQuote ? el('button', { type: 'button', title: 'Separa', 'aria-label': `Separa ${u.nome}`, onclick: async () => {
           try { await posta(root.dataset.apiAlias + `${u.id}/elimina/`); carica(); } catch (e) { errore(e.message); } } }, '×') : null))));
     }
-    if (x.parti) card.append(el('div', { class: 'aq-avviso-deriva' }, el('span', { class: `aq-badge${x.al.allineati ? ' is-ok' : ' is-warn'}`, text: x.al.allineati ? 'Allineati' : x.al.motivo === 'pochi' ? 'Pochi pezzi' : 'Non allineati' }),
+    if (x.parti) card.append(el('div', { class: 'aq-avviso' }, el('span', { class: `aq-badge${x.al.allineati ? ' is-ok' : ' is-warn'}`, text: x.al.allineati ? 'Allineati' : x.al.motivo === 'pochi' ? 'Pochi pezzi' : 'Non allineati' }),
       el('span', { text: `${testoAllineamento(x)}. ${x.al.allineati ? 'Cpk complessivo calcolato, un pezzo conta una volta.' : 'Nessun Cpk complessivo: vale quello di ogni programma.'}` })));
     const tiles = el('div', { class: 'aq-tiles' });
     const grafici = el('div', { class: 'aq-grafici' });

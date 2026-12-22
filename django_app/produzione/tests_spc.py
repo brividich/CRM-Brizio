@@ -102,12 +102,6 @@ class SegnaliTests(SimpleTestCase):
         senza = spc.capacita(centrata, 40.0125, 40.0125, 40.0125)
         self.assertEqual((senza["cpk"], senza["verdetto"]), (None, None))
 
-    def test_forchetta_pezzi(self):
-        basso, alto = spc.pezzi_al_limite(0.02, 0.005, 0.6)
-        self.assertEqual(basso, math.ceil(0.4 / (0.02 + 1.96 * 0.005)))
-        self.assertEqual(alto, math.ceil(0.4 / (0.02 - 1.96 * 0.005)))
-        self.assertEqual(spc.pezzi_al_limite(0.01, 0.01, 0.6)[1], None)    # pendenza lenta che può essere zero
-
 
 class ConfrontiTests(SimpleTestCase):
     def test_famiglie(self):
@@ -158,8 +152,7 @@ const out = casi.map(c => {
   const cap = SPC.capacita(c.xs, c.lsl, c.usl, c.nom);
   return {cpk: cap.cpk, ppk: cap.ppk, basso: cap.cpk_basso, metodo: cap.metodo, verdetto: cap.verdetto,
           segnali: SPC.segnali(c.xs).map(g => [String(g.regola), g.da, g.a]),
-          rischio: SPC.rischio_prossimo(c.xs, c.lsl, c.usl, c.nom), cambi: SPC.punti_cambio(c.xs).map(p => p.indice),
-          deriva: SPC.deriva(c.xs.map(x => SPC.usata(x, c.nom, c.lsl, c.usl)))};
+          rischio: SPC.rischio_prossimo(c.xs, c.lsl, c.usl, c.nom), cambi: SPC.punti_cambio(c.xs).map(p => p.indice)};
 });
 console.log(JSON.stringify(out));
 """
@@ -178,9 +171,3 @@ console.log(JSON.stringify(out));
             else:
                 self.assertAlmostEqual(rischio, j["rischio"], places=6)
             self.assertEqual([p["indice"] for p in spc.punti_cambio(c["xs"])], j["cambi"])
-            d = spc.deriva([spc.usata(x, c["nom"], c["lsl"], c["usl"]) for x in c["xs"]])
-            self.assertEqual(d is None, j["deriva"] is None)
-            if d:
-                self.assertEqual((d["pezzi"], d["verso"], d["pezzi_min"], d["pezzi_max"]),
-                                 (j["deriva"]["pezzi"], j["deriva"]["verso"], j["deriva"]["pezzi_min"], j["deriva"]["pezzi_max"]))
-                self.assertAlmostEqual(d["pendenza"], j["deriva"]["pendenza"], places=9)

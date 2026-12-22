@@ -1,8 +1,7 @@
-"""Avvisi delle quote CMM: report nuovi con quote fuori tolleranza e quote che vanno in deriva.
+"""Avvisi delle quote CMM: report nuovi con quote fuori tolleranza.
 
 Li riceve chi è scelto in Controllo dimensionale › Impostazioni («Chi riceve gli avvisi»), come notifica
-in-app (campanella e, se l'utente l'ha chiesta, push). Ogni report avvisa una volta sola (``avvisato``);
-una quota in deriva si riavvisa al massimo ogni 30 giorni. Si avvisa solo per i report degli ultimi
+in-app (campanella e, se l'utente l'ha chiesta, push). Ogni report avvisa una volta sola (``avvisato``). Si avvisa solo per i report degli ultimi
 ``GIORNI_AVVISO`` giorni: la prima lettura di una cartella (anni di report) non manda avvisi su pezzi vecchi.
 """
 from __future__ import annotations
@@ -10,7 +9,6 @@ from __future__ import annotations
 import logging
 from datetime import timedelta
 
-from django.core.cache import cache
 from django.utils import timezone
 from django.urls import reverse
 from urllib.parse import urlencode
@@ -18,7 +16,6 @@ from urllib.parse import urlencode
 from .models import ImpostazioniQuoteCMM, ReportCMM
 
 logger = logging.getLogger(__name__)
-_DERIVA_RIPETI = 30 * 24 * 3600
 GIORNI_AVVISO = 30
 
 
@@ -34,12 +31,10 @@ def _destinatari(imp: ImpostazioniQuoteCMM) -> list[int]:
 
 
 def invia_avvisi(pn: str) -> dict:
-    """Avvisa dei report nuovi del P/N con quote fuori e delle quote entrate in deriva. Non solleva mai."""
+    """Avvisa dei report nuovi del P/N con quote fuori. Non solleva mai."""
     from core.notifiche import invia_notifica
 
-    from . import report_cmm_indice as cmm
-
-    esito = {"fuori": 0, "deriva": 0}
+    esito = {"fuori": 0}
     try:
         imp = ImpostazioniQuoteCMM.attuali()
         dest = _destinatari(imp)
@@ -71,21 +66,6 @@ def invia_avvisi(pn: str) -> dict:
                     invia_notifica(lid, "generico", msg[:500], url)
                 esito["fuori"] += 1
         ReportCMM.objects.filter(pk__in=[r.pk for r in nuovi]).update(avvisato=True)
-        if dest and imp.avvisa_deriva and recenti:
-            for a in cmm.analisi_pn(pn):
-                d = a["deriva"]
-                if not d:
-                    continue
-                chiave = f"prod_cmm_deriva_avvisata:{pn}:{a['prog']}:{a['quota']['id']}"
-                if not cache.add(chiave, 1, _DERIVA_RIPETI):
-                    continue
-                verso = "superiore" if d["verso"] == "sup" else "inferiore"
-                quando = "è già al limite" if not d["pezzi"] else f"al limite {verso} tra circa {d['pezzi']} pezzi"
-                msg = f"{pn} · {a['quota']['nome']} in deriva: {quando} ({a['prog']})"
-                url = f"{reverse('produzione:pn_quote')}?{urlencode({'pn': pn, 'prog': a['prog'], 'q': a['quota']['id']})}"
-                for lid in dest:
-                    invia_notifica(lid, "generico", msg[:500], url)
-                esito["deriva"] += 1
     except Exception:
         logger.exception("avvisi quote CMM non inviati per %s", pn)
     return esito

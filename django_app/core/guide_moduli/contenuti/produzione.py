@@ -139,7 +139,7 @@ GUIDA = {
                       "tolleranza consuma la misura (dalle rimisure). Pagina «P/N»: «Salute» 0-100, «Anomalie da aprire» (solo report "
                       "degli ultimi 30 giorni), «Stessa caratteristica su P/N diversi»."),
                 ("p", "Scheda del P/N, sezione «Qualità CMM»: programmi e quote dalla peggiore per Cpk, carta di controllo "
-                      "degli ultimi 30 pezzi con distribuzione, Cpk, Cp, media, σ, fuori, deriva e una «Lettura» scritta dai "
+                      "degli ultimi 30 pezzi con distribuzione, Cpk, Cp, media, σ, fuori e una «Lettura» scritta dai "
                       "numeri; «Tabella Cpk» con tutte le quote."),
                 ("p", "Il report di un S/N è un protocollo: timbro «Esito» (NOK, DA VERIFICARE, OK, ESCLUSO), quote per "
                       "gruppo a sinistra, tabella con deviazione, grafico (tolleranza, fascia all'80%, barra verde/gialla/rossa), "
@@ -171,7 +171,7 @@ GUIDA = {
                      "permessi del KICK-OFF."),
                     ("Tipi di documento", "Controllo dimensionale › Impostazioni: nome, descrizione, ordine, attivo."),
                     ("Quote CMM", "permesso «Gestire le quote CMM» (escludere report, unire quote; di default solo admin); "
-                     "avvisi in Impostazioni (destinatari, fuori tolleranza, deriva); finestra degli indici e giorni per dire "
+                     "avvisi in Impostazioni (destinatari, fuori tolleranza); finestra degli indici e giorni per dire "
                      "«attivo» un P/N (90) in Impostazioni › «Analisi delle quote CMM». Solo i P/N attivi e i programmi in uso "
                      "sono «da guardare». Con un'analisi non aggiornata le pagine mostrano «In aggiornamento» e il P/N si "
                      "ricalcola da solo in background (serve qcluster attivo)."),
@@ -183,7 +183,7 @@ GUIDA = {
                      "PRODUZIONE_REPORT_CMM_MINUTI minuti (15). L'utente del portale e quello di qcluster devono poter "
                      "leggere la share. Primo caricamento lungo: «manage.py leggi_report_cmm --minuti 120». Legge anche il "
                      "formato vecchio (fino al 2024); i report già in elenco senza quote si rileggono da soli, prima le "
-                     "cartelle che ne hanno. Avvisi solo per i report degli ultimi 30 giorni. Alla fine del giro calcola Cpk, deriva e "
+                     "cartelle che ne hanno. Avvisi solo per i report degli ultimi 30 giorni. Alla fine del giro calcola Cpk e "
                      "fuori dei P/N cambiati (li legge la pagina «P/N») e aggiorna il registro degli OP letti nei report (produzione_ordinereport): nuovi, cambiati e "
                      "tolti, senza scrivere in Gestione anomalie."),
                     ("Modelli 3D di notte", "lavoro pianificato «produzione_modelli3d_notte» (20-24 e 5-6, 12 minuti a giro): "
@@ -232,7 +232,7 @@ GUIDA = {
         {
             "sintomo": "Gli avvisi delle quote CMM non arrivano",
             "perche": "nessun destinatario scelto, interruttori spenti, oppure il report era già stato letto prima (avvisa solo i "
-                      "report nuovi con data negli ultimi 30 giorni; una quota in deriva al massimo una volta al mese).",
+                      "report nuovi con data negli ultimi 30 giorni).",
             "fare": ["Controllo dimensionale › Impostazioni › «Avvisi delle quote CMM»: scegli chi riceve gli avvisi."],
         },
         {

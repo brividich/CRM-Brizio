@@ -530,10 +530,10 @@ def imposta_finestra(n: int) -> bool:
     return imposta_calcolo(finestra_=n)
 
 
-def pn_da_guardare(non_capaci, deriva, fuori_ultimo, fuori_recenti, attivo=True) -> bool:
-    """L'unica regola di «P/N da guardare» dalle misure: un P/N attivo con quote sotto obiettivo, in deriva o fuori
+def pn_da_guardare(non_capaci, fuori_ultimo, fuori_recenti, attivo=True) -> bool:
+    """L'unica regola di «P/N da guardare» dalle misure: un P/N attivo con quote sotto obiettivo o fuori
     nell'ultimo report (dei programmi in uso), o report recenti con quote fuori. Un P/N fermo non è mai da guardare."""
-    return bool(attivo and (non_capaci or deriva or fuori_ultimo or fuori_recenti))
+    return bool(attivo and (non_capaci or fuori_ultimo or fuori_recenti))
 
 
 def pn_attivo(ultimo_report, oggi=None) -> bool:
@@ -778,16 +778,6 @@ def anomalie_per_report(righe) -> dict:
     return out
 
 
-def deriva(us: list[float], ultimi: int = 20) -> dict | None:
-    """Tendenza degli ultimi ``ultimi`` valori di tolleranza usata (0 = ideale, ±1 = limite).
-
-    In deriva se la retta sale (o scende) di almeno il 20% della tolleranza in quei pezzi, l'ultimo punto della
-    retta è oltre metà tolleranza nella stessa direzione e, al ritmo attuale, il limite arriva entro 50 pezzi.
-    ``{"pendenza": per pezzo, "pezzi": quanti pezzi al limite (0 se già oltre), "verso": "sup"|"inf",
-    "pezzi_min"/"pezzi_max": forchetta al 95% (``None`` = oltre 200 pezzi)}``."""
-    return spc.deriva(us, ultimi)     # la formula è in spc
-
-
 def segnali(xs: list[float]) -> list[dict]:
     """Regole di Nelson 1-8 ed EWMA: vedi ``spc.segnali``."""
     return spc.segnali(xs)
@@ -877,7 +867,7 @@ def _ripetibilita(tutti, rep, banda) -> dict | None:
 def analisi_pn(pn: str, ultimi: int | None = None, in_cache: bool = True) -> list[dict]:
     """Ogni quota di ogni programma del P/N sugli ultimi ``ultimi`` report validi (esclusi fuori, rimisure fuori):
     fuori nell'ultimo report, volte fuori, capacità (``spc.capacita``: Cpk, Ppk, ``indice`` = il peggiore dei due,
-    intervallo e verdetto), deriva con forchetta, rischio del prossimo pezzo, limiti di controllo, segnali, punti di
+    intervallo e verdetto), rischio del prossimo pezzo, limiti di controllo, segnali, punti di
     cambio, famiglia di quote che si muovono insieme, confronto fra OP, ripetibilità della misura e la serie dei
     valori. In cache finché non arrivano report nuovi."""
     from django.core.cache import cache
@@ -887,7 +877,7 @@ def analisi_pn(pn: str, ultimi: int | None = None, in_cache: bool = True) -> lis
     firma = ReportCMM.objects.filter(pn=pn).aggregate(m=Max("letto_il"), e=Max("escluso_il"))
     basi = _basi_salvate(pn)
     firma_basi = max((b["base_il"] for b in basi.values() if b["base_il"]), default=None)
-    chiave = (f"prod_cmm_analisi6:{pn}:{ultimi}:{giorni_attivo()}:{firma['m']}:{firma['e']}:{firma_basi}:"
+    chiave = (f"prod_cmm_analisi7:{pn}:{ultimi}:{giorni_attivo()}:{firma['m']}:{firma['e']}:{firma_basi}:"
               f"{AliasQuotaCMM.objects.filter(pn=pn).count()}")
     trovato = cache.get(chiave) if in_cache else None
     if trovato is not None:
@@ -921,11 +911,6 @@ def analisi_pn(pn: str, ultimi: int | None = None, in_cache: bool = True) -> lis
             s_ = statistiche(punti, nom)
             xs = [v[1] for v in vals]
             lsl, usl = punti[-1][1], punti[-1][2]
-            us = [usata(v[1], nom, nom + v[3], nom + v[2]) for v in vals]
-            der = deriva(us)
-            pend_x = 0.0
-            if der:
-                pend_x = der["pendenza"] * (usl if unilaterale(nom, lsl, usl) else (usl - lsl) / 2)
             # base dei limiti di controllo: salvata (fissa) o dai primi 25 pezzi; altrimenti limiti provvisori
             ids = [rep[v[0]][0] for v in vals]
             rif, base = _base_quota(basi.get(((p["programma_base"] or "")[:200], q["id"][:260])), xs, ids, lsl, usl)
@@ -942,10 +927,10 @@ def analisi_pn(pn: str, ultimi: int | None = None, in_cache: bool = True) -> lis
                 "n_fuori": sum(v[4] for v in vals), "n": len(vals), "cpk": s_.get("cpk"), "u": s_.get("u"),
                 "ppk": s_.get("ppk"), "indice": s_.get("indice"), "cpk_basso": s_.get("cpk_basso"),
                 "cpk_alto": s_.get("cpk_alto"), "verdetto": s_.get("verdetto"), "metodo": s_.get("metodo"),
-                "u_abs": abs(s_["u"]) if s_.get("u") is not None else None, "deriva": der,
+                "u_abs": abs(s_["u"]) if s_.get("u") is not None else None,
                 "media": s_.get("media"), "sd": s_.get("sd"), "sigma_breve": s_.get("sigma_breve"), "cp": s_.get("cp"),
-                "pp": s_.get("pp"), "lsl": lsl, "usl": usl, "deriva_info": der,
-                "rischio": spc.rischio_prossimo(xs, lsl, usl, nom, pend_x),
+                "pp": s_.get("pp"), "lsl": lsl, "usl": usl,
+                "rischio": spc.rischio_prossimo(xs, lsl, usl, nom),
                 "controllo": lim, "base": base, "cambi": cambi, "tol_cambio": tol_cambio,
                 "segnali": [dict(g, da=g["da"] + i0, a=g["a"] + i0) for g in spc.segnali(xs, rif=rif)],
                 "op_confronto": _confronto_op(_tratto([v for v in tutti if v[0] in larga and v[1] is not None], nom), rep, lsl, usl, nom),
@@ -959,7 +944,7 @@ def analisi_pn(pn: str, ultimi: int | None = None, in_cache: bool = True) -> lis
         for r in righe_prog:
             qid = r["quota"]["id"]
             r["famiglia"] = numero.get(qid)
-            r["processo"] = spc.stato_processo(r["deriva"], r["cambi"], r["segnali"], r["n"])
+            r["processo"] = spc.stato_processo(r["cambi"], r["segnali"], r["n"])
             r["legami"] = [{"nome": nomi.get(o, o), "id": o, "r": round(rr, 2)} for o, rr in legami.get(qid, [])[:3]]
         out += righe_prog
     # programmi in uso: con report entro ``giorni_attivo`` dall'ultimo report del P/N (i programmi vecchi non allarmano)
@@ -1081,13 +1066,13 @@ def quote_da_guardare_conta(pn: str) -> int:
 
     from .models import QuotaCapacita
 
-    return QuotaCapacita.objects.filter(Q(fuori_ultimo=True) | Q(deriva=True) | Q(verdetto__in=spc.SOTTO_OBIETTIVO),
+    return QuotaCapacita.objects.filter(Q(fuori_ultimo=True) | Q(verdetto__in=spc.SOTTO_OBIETTIVO),
                                         pn=pn, attiva=True).count()
 
 
 def quote_critiche(pn: str, ultimi: int | None = None, quante: int = 6) -> list[dict]:
     """Le quote da guardare del P/N (``spc.da_guardare``): fuori nell'ultimo report, poi dal rischio più alto."""
-    righe = [r for r in (analisi_pn(pn, ultimi) if ultimi else analisi_salvata(pn)) if spc.da_guardare(r["fuori_ultimo"], r["deriva"], r.get("verdetto"))]
+    righe = [r for r in (analisi_pn(pn, ultimi) if ultimi else analisi_salvata(pn)) if spc.da_guardare(r["fuori_ultimo"], r.get("verdetto"))]
     righe.sort(key=lambda r: (not r["fuori_ultimo"], -(r["rischio"] or 0), r["indice"] if r["indice"] is not None else 9))
     return righe[:quante]
 
@@ -1125,7 +1110,7 @@ def _quote_da_guardare_qs():
 
     from .models import QuotaCapacita
 
-    return QuotaCapacita.objects.filter(Q(fuori_ultimo=True) | Q(deriva=True) | Q(verdetto__in=spc.SOTTO_OBIETTIVO), attiva=True)
+    return QuotaCapacita.objects.filter(Q(fuori_ultimo=True) | Q(verdetto__in=spc.SOTTO_OBIETTIVO), attiva=True)
 
 
 _LOTTO_QUOTE = 500     # righe lette per chiave a ogni query (sotto il limite di parametri di SQL Server)
@@ -1155,7 +1140,7 @@ def quote_da_guardare_per_pn(per_pn: int, campi: tuple[str, ...]) -> dict[str, l
 
 def quote_da_guardare_tutte(pns: list[str], quante: int = 15, totale: dict | None = None) -> list:
     """Le quote da guardare di questi P/N, dalla tabella precalcolata ``QuotaCapacita``: fuori nell'ultimo report,
-    in deriva o sotto obiettivo (stessa regola di ``spc.da_guardare``), dal rischio più alto."""
+    o sotto obiettivo (stessa regola di ``spc.da_guardare``), dal rischio più alto."""
     from .models import QuotaCapacita
 
     # niente «pn IN (centinaia di P/N)»: si scorrono chiave e P/N delle quote da guardare già ordinate (colonne
@@ -1176,7 +1161,7 @@ def quote_da_guardare_tutte(pns: list[str], quante: int = 15, totale: dict | Non
 def cruscotto(giorni: int = 30, settimane: int = 12) -> list[dict]:
     """Una riga per P/N con report: fuori negli ultimi ``giorni``, per settimana report con fuori su report misurati
     (``celle``, la mappa), ultimo report (letture SQL veloci) e, dall'analisi precalcolata in ``ArticoloPN``, quote
-    fuori nell'ultimo report, in deriva e con Cpk sotto 1,33 (``analisi_pronta`` falso = non ancora calcolata).
+    fuori nell'ultimo report e con Cpk sotto 1,33 (``analisi_pronta`` falso = non ancora calcolata).
     Ordinate dalla più grave."""
     from datetime import timedelta
 
@@ -1210,7 +1195,7 @@ def cruscotto(giorni: int = 30, settimane: int = 12) -> list[dict]:
 
     # tutto il catalogo (qualche centinaio di righe) e filtro in Python: niente IN con centinaia di P/N
     calcolati = {a["pn"]: a for a in ArticoloPN.objects.values(
-        "pn", "quote_non_capaci", "quote_deriva", "quote_fuori_ultimo", "analisi_il", "rischio_max", "salute") if a["pn"] in righe}
+        "pn", "quote_non_capaci", "quote_fuori_ultimo", "analisi_il", "rischio_max", "salute") if a["pn"] in righe}
     out = []
     for pn, r in righe.items():
         a = calcolati.get(pn) or {}
@@ -1221,7 +1206,6 @@ def cruscotto(giorni: int = 30, settimane: int = 12) -> list[dict]:
             "celle": [_cella_mappa(f, n, inizio_sett + timedelta(days=7 * k)) for k, (f, n) in enumerate(zip(sett[pn], misurati[pn]))],
             # dall'analisi precalcolata (articoli.analizza, nel giro): la pagina non ricalcola
             "cpk_bassi": a.get("quote_non_capaci", 0) if pronto else 0,
-            "deriva": a.get("quote_deriva", 0) if pronto else 0,
             "fuori_ultimo": a.get("quote_fuori_ultimo", 0) if pronto else 0,
             "rischio": a.get("rischio_max") if pronto else None, "salute": a.get("salute") if pronto else None,
             "ultimo": ultimi.get(pn),
@@ -1231,7 +1215,7 @@ def cruscotto(giorni: int = 30, settimane: int = 12) -> list[dict]:
         ultima = righe[r["pn"]]["ultima"]
         r["ultima"] = ultima
         r["attivo"] = bool(ultima and ultima >= dal_attivo)
-        r["da_guardare"] = pn_da_guardare(r["cpk_bassi"], r["deriva"], r["fuori_ultimo"], r["fuori_rec"], r["attivo"])
+        r["da_guardare"] = pn_da_guardare(r["cpk_bassi"], r["fuori_ultimo"], r["fuori_rec"], r["attivo"])
         r["barre"] = [{"x": k * 9, "h": max(1, round(v / r["max_sett"] * 20)) if v else 1, "v": v}
                       for k, v in enumerate(r["settimane"])]
         for b in r["barre"]:
@@ -1254,7 +1238,7 @@ def capacita_dopo(report: ReportCMM, quante: int = 8) -> list[dict]:
     analisi = {(a["prog"], a["quota"]["id"]): a for a in analisi_salvata(report.pn, prog=report.programma_base)}
     for m in report.misure.all():
         a = analisi.get((report.programma_base, id_quota(m.chiave, m.nominale)))
-        righe.append({"misura": m, "cpk": a["indice"] if a else None, "deriva": a["deriva"] if a else None,
+        righe.append({"misura": m, "cpk": a["indice"] if a else None,
                       "id": id_quota(m.chiave, m.nominale)})
     righe.sort(key=lambda r: (not r["misura"].fuori, r["cpk"] if r["cpk"] is not None else 9))
     return righe[:quante]

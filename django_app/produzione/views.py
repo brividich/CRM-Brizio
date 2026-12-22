@@ -128,7 +128,7 @@ def pn_elenco(request):
                    modelli3d_conta={r["stato"]: r["n"] for r in Modello3D.objects.values("stato").annotate(n=Count("pk"))})
     elif not vista:
         giorni, conta = cmm.giorni_attivo(), dati["conta"]
-        aiuti = {"guardare": "P/N attivi con quote fuori, in deriva o sotto obiettivo nei programmi in uso; anomalie aperte; FAI da ripetere o verificare",
+        aiuti = {"guardare": "P/N attivi con quote fuori o sotto obiettivo nei programmi in uso; anomalie aperte; FAI da ripetere o verificare",
                  "attivi": f"Con report negli ultimi {giorni} giorni", "fermi": f"Con report, ma nessuno negli ultimi {giorni} giorni",
                  "con_op": "Con OP in Gestione anomalie", "archivio": "Solo la cartella Collaudo o il KICK-OFF"}
         frasi = {"guardare": f"Solo i P/N da guardare: {conta['guardare']} di {conta['tutti']}. «Tutti» per gli altri.",
@@ -679,7 +679,7 @@ def _righe_protocollo(report: ReportCMM, st) -> dict:
 @require_GET
 def report_cmm(request, pk: int):
     """Un report CMM come protocollo: testata con l'esito, quote per gruppo del report con grafico di deviazione,
-    pannello di dettaglio della quota scelta (andamento sugli ultimi 30 pezzi, Cpk, deriva); pezzo prima / dopo,
+    pannello di dettaglio della quota scelta (andamento sugli ultimi 30 pezzi, Cpk); pezzo prima / dopo,
     confronti pronti e link all'anomalia."""
     report = get_object_or_404(ReportCMM, pk=pk)
     st = cmm.stato_analisi(report.pn)
@@ -1020,7 +1020,6 @@ def impostazioni(request):
         elif azione == "avvisi":
             imp = ImpostazioniQuoteCMM.attuali()
             imp.avvisa_fuori = request.POST.get("avvisa_fuori") == "1"
-            imp.avvisa_deriva = request.POST.get("avvisa_deriva") == "1"
             imp.save()
             from django.contrib.auth import get_user_model
 

@@ -1,4 +1,4 @@
-"""Quote CMM: esclusione report, rimisure, note, quote unite, deriva e segnali, cruscotto, avvisi, FAI, PDF. Dati inventati."""
+"""Quote CMM: esclusione report, rimisure, note, quote unite, segnali, cruscotto, avvisi, FAI, PDF. Dati inventati."""
 from __future__ import annotations
 
 import json
@@ -16,15 +16,6 @@ from .tests import ProduzioneBase
 
 
 class CalcoliTests(SimpleTestCase):
-    def test_deriva(self):
-        sale = [0.1 + i * 0.04 for i in range(20)]               # da 10% a 86% della tolleranza
-        d = cmm.deriva(sale)
-        self.assertEqual(d["verso"], "sup")
-        self.assertTrue(1 <= d["pezzi"] <= 5)
-        self.assertIsNone(cmm.deriva([0.1, -0.1] * 10))            # rumore senza tendenza
-        self.assertIsNone(cmm.deriva([0.0 + i * 0.001 for i in range(20)]))   # pendenza trascurabile
-        self.assertIsNone(cmm.deriva([0.5] * 5))                   # troppo pochi punti
-
     def test_segnali(self):
         xs = [10.0, 10.02, 9.98, 10.01, 9.99] * 2 + [10.03] * 9 + [10.0, 9.97, 10.01]
         regole = {g["regola"] for g in cmm.segnali(xs)}
@@ -125,15 +116,14 @@ class NoteAliasTests(QuoteBase):
 
 
 class AnalisiTests(QuoteBase):
-    def test_rimisure_e_deriva_nelle_quote_critiche(self):
+    def test_rimisure_e_quota_che_sale_non_da_guardare(self):
         for i in range(20):
             self.report(f"SN{i:02d}", [("Ø95", 95.0 - 0.034 + 0.0015 * i, 95.0, 0.0, -0.034)], giorni=i)
         self.report("SN05", [("Ø95", 94.99, 95.0, 0.0, -0.034)], giorni=30)      # rimisura di SN05, ultima
         analisi = cmm.analisi_pn("PN-ALFA-1")
         self.assertEqual(analisi[0]["n"], 20)                                       # SN05 conta una volta
-        self.assertIsNotNone(analisi[0]["deriva"])
-        critiche = cmm.quote_critiche("PN-ALFA-1")
-        self.assertEqual(critiche[0]["quota"]["nome"], "Ø95")
+        self.assertEqual(analisi[0]["verdetto"], "pochi dati")
+        self.assertEqual(cmm.quote_critiche("PN-ALFA-1"), [])                       # sale verso il limite ma non è sotto obiettivo
 
     def test_anomalie_dello_stesso_op_e_sn(self):
         with connection.cursor() as cur:
@@ -258,7 +248,6 @@ class AvvisiTests(QuoteBase):
         self.assertEqual(resp.status_code, 302)
         imp = ImpostazioniQuoteCMM.attuali()
         self.assertTrue(imp.avvisa_fuori)
-        self.assertFalse(imp.avvisa_deriva)
         self.assertEqual(list(imp.destinatari.all()), [self.admin])
 
 
@@ -270,10 +259,10 @@ class SaluteAnomalieTests(QuoteBase):
 
         self.assertEqual(articoli.caratteristica("021,00 Ø40  h7"), "Ø40 H7")
         self.assertEqual(articoli.caratteristica("Diametro_Cerchio5"), "DIAMETRO_CERCHIO5")
-        buona = [{"rischio": 0.0, "fuori_ultimo": False, "verdetto": "capace", "deriva": None}]
+        buona = [{"rischio": 0.0, "fuori_ultimo": False, "verdetto": "capace"}]
         self.assertEqual(articoli.salute(buona), 100)
-        cattiva = [{"rischio": 0.6, "fuori_ultimo": True, "verdetto": "non capace", "deriva": {"verso": "sup"}}] * 3
-        self.assertEqual(articoli.salute(cattiva), 100 - 40 - 20 - 15 - 15)
+        cattiva = [{"rischio": 0.6, "fuori_ultimo": True, "verdetto": "non capace"}] * 3
+        self.assertEqual(articoli.salute(cattiva), 100 - 40 - 20 - 15)
 
     def test_anomalie_da_aprire_solo_report_nuovi(self):
         from . import report_cmm_pagine as pg
