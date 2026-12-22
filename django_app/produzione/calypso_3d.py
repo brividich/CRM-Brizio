@@ -992,6 +992,7 @@ def prepara(pn: str, prog: str, forza: bool = False) -> bool:
         _scrivi_posizioni(chiave[:600], dati)
         rec.stato, rec.cartella, rec.chiave, rec.dati = Modello3D.Stato.PRONTO, cartella[:500], chiave[:600], {}
         rec.triangoli, rec.mostrati = dati["triangoli"], mostrati
+        rec.impronta = _impronta_modello(cartella) if T is not None else ""
         rec.caratteristiche = len(dati["caratteristiche"])
         rec.posizionate = sum(1 for c in dati["caratteristiche"] if c["pos"])
         rec.byte_modello = os.path.getsize(f)
@@ -1305,3 +1306,89 @@ def _calcola(percorso: str, T=None) -> dict:
     return {"programma": os.path.basename(percorso), "triangoli": int(len(T)), "caratteristiche": out,
             "elementi": len(elementi), "posizionati": len(pos),
             "box": [[round(float(x), 2) for x in mn], [round(float(x), 2) for x in mx]]}
+
+
+# ── 3D del P/N: più programmi sullo stesso modello ──────────────────────────────────────────────────────
+
+SECONDI_PN = 6.0          # modelli piccoli mancanti preparati mentre si aspetta: oltre, in background
+
+
+def _impronta_modello(percorso: str) -> str:
+    """Impronta di ``model.fct``: due programmi con gli stessi triangoli misurano lo stesso pezzo nello stesso
+    sistema, quindi le loro posizioni si possono mettere insieme."""
+    import hashlib
+
+    with open(os.path.join(percorso, "model.fct"), "rb") as g:
+        return hashlib.file_digest(g, "sha1").hexdigest()
+
+
+def _pronti_del_pn(pn: str, programmi: list[str], subito: bool) -> tuple[dict, list[str], str]:
+    """``{programma: (lavoro, posizioni)}`` dei programmi pronti; quelli in preparazione; l'ultimo errore. I modelli
+    piccoli che mancano si preparano qui per ``SECONDI_PN``, gli altri vanno in coda (``subito`` = tutti qui)."""
+    import time
+
+    from .models import Modello3D
+
+    S, fine = Modello3D.Stato, time.monotonic() + SECONDI_PN
+    lavori = {m.programma: m for m in Modello3D.objects.filter(pn=pn, programma__in=programmi)}
+    pronti, attesa, errore = {}, [], ""
+    for prog in programmi:
+        m = lavori.get(prog)
+        if m and m.stato == S.VUOTO and m.chiave == _PREFISSO:
+            continue                                     # già cercato: il giro lo ricerca con un report nuovo
+        dati = gia_calcolate(m.cartella) if m and m.cartella and m.stato == S.PRONTO else None
+        if dati is None:
+            if attivo_ora(m) and not subito:
+                attesa.append(prog)
+                continue
+            cartella = cartella_programma(pn, prog)
+            if not cartella:
+                continue
+            if m and m.stato == S.ERRORE and m.chiave == _chiave(cartella)[:600]:
+                errore = m.errore
+                continue
+            if not subito and (not piccolo(cartella) or time.monotonic() > fine):
+                accoda(pn, prog, motivo="apertura")
+                attesa.append(prog)
+                continue
+            prepara(pn, prog)
+            m = lavoro(pn, prog)
+            dati = gia_calcolate(cartella) if m.stato == S.PRONTO else None
+            if dati is None:
+                errore = m.errore or errore
+                continue
+        if dati["triangoli"] and not m.impronta:         # preparato prima che l'impronta si salvasse
+            m.impronta = _impronta_modello(m.cartella)
+            Modello3D.objects.filter(pk=m.pk).update(impronta=m.impronta)
+        pronti[prog] = (m, dati)
+    return pronti, attesa, errore
+
+
+def modelli_del_pn(pn: str, programmi: list[str], subito: bool = False) -> dict:
+    """I 3D del P/N: ``{"modelli", "attesa", "errore"}``. Un modello mette insieme i programmi con lo stesso CAD;
+    un programma senza CAD (schema) resta da solo, perché il suo sistema non si può confrontare. Prima i modelli
+    CAD, e fra loro quello misurato per ultimo. ``chiave`` = programma + nome della caratteristica; due programmi
+    che misurano lo stesso punto hanno lo stesso ``elemento``."""
+    from .models import ReportCMM
+
+    pronti, attesa, errore = _pronti_del_pn(pn, programmi, subito)
+    gruppi: dict[str, dict] = {}
+    for prog, (m, dati) in pronti.items():
+        g = gruppi.setdefault(m.impronta or f"schema:{prog}", {"progs": [], "lavoro": m, "car": [], "el": {},
+                                                             "triangoli": dati["triangoli"], "schema": bool(dati.get("schema"))})
+        g["progs"].append(prog)
+        for c in dati["caratteristiche"]:
+            p = c.get("pos")
+            elemento = f"{prog} › {c['elemento']}"
+            if p:
+                dove = (p.get("t"), *(round(v, 1) for v in (p.get("c") or p.get("p") or ())), round(p.get("r") or 0, 1))
+                elemento = g["el"].setdefault(dove, elemento)
+            g["car"].append({**c, "chiave": f"{prog}\x01{c['chiave']}", "elemento": elemento})
+    validi = (ReportCMM.objects.filter(pn=pn, righe__gt=0, escluso=False, data__isnull=False).order_by("-data", "-modificato", "-pk")
+              .values("pk", "programma_base", "seriale", "data", "fuori"))
+    ultimo_pn = validi.first() if gruppi else None
+    for g in gruppi.values():
+        g["ultimo"] = ultimo_pn if ultimo_pn and ultimo_pn["programma_base"] in g["progs"] else validi.filter(programma_base__in=g["progs"]).first()
+        g["del_pn"] = g["ultimo"] is not None and g["ultimo"] is ultimo_pn
+    ordine = sorted(gruppi.values(), key=lambda g: (not g["schema"], g["del_pn"], g["ultimo"]["data"].toordinal() if g["ultimo"] else 0), reverse=True)
+    return {"modelli": ordine, "attesa": attesa, "errore": errore}

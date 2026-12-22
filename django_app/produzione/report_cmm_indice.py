@@ -402,6 +402,13 @@ def giro(minuti: int | None = None) -> dict:
         tot["compresse"] = comprimi_vecchie(60)          # le analisi salvate nel vecchio formato, un po' per giro
     except Exception:  # pragma: no cover - il catalogo non deve fermare la lettura dei report
         logger.exception("report CMM: sincronizzazione degli articoli")
+    # OP ricavati dai report: registro di Controllo dimensionale (mai nell'elenco di Gestione anomalie)
+    try:
+        from . import ordini_report
+
+        tot["op_report"] = ordini_report.aggiorna()
+    except Exception:  # il registro non deve fermare la lettura dei report
+        logger.exception("report CMM: registro degli OP")
     # Scheda 3D di Analisi quote: preparata in background per i programmi con report recenti (10 per giro)
     try:
         from . import calypso_3d

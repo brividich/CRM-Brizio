@@ -333,7 +333,7 @@ class PoliticaV6Tests(SimpleTestCase):
         for chiave in ("registro_log.attivitaraccolta", "security.watchguardaggiornamento", "security.defendervulnerabilita",
                        "security.posturagiorno", "security.securityexternalfeedcache",
                        "produzione.cartellareportcmm", "produzione.reportcmm", "produzione.misuracmm",
-                       "produzione.quotacapacita"):
+                       "produzione.quotacapacita", "produzione.ordinereport"):
             modello = apps.get_model(chiave)
             self.assertEqual(audit_policy.classify(modello), "excluded", chiave)
             self.assertFalse(audit_signals.is_audited(modello), chiave)

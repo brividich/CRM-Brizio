@@ -659,3 +659,13 @@ body.prod-incorporata .content{padding:10px!important;margin:0!important;max-wid
 .prot-scelta{position:sticky;bottom:14px;z-index:20;display:flex;flex-wrap:wrap;align-items:center;gap:8px;width:max-content;max-width:calc(100% - 24px);box-sizing:border-box;margin:10px auto;padding:9px 12px;border:1px solid var(--border);border-radius:13px;background:var(--surface);box-shadow:0 10px 30px rgba(15,23,42,.22);font-size:13px;font-weight:700}
 .prot-scelta[hidden]{display:none}
 @media (max-width:760px){.prod-head-viste>.prod-filtri{margin-left:0}.prod-menu-corpo{right:auto;left:0}}
+
+/* Ingresso di Controllo dimensionale: tre lavori */
+.prod-lavori{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.prod-lavori a{display:flex;gap:14px;align-items:center;padding:12px 16px;border:1px solid var(--border);border-radius:14px;background:var(--surface);color:var(--text);text-decoration:none}
+.prod-lavori a:hover{background:var(--thead-bg)}.prod-lavori a.is-on{border-color:var(--accent);box-shadow:inset 0 -3px 0 var(--accent)}
+.prod-lavori b{font-size:26px}.prod-lavori span{font-weight:800}.prod-lavori small{display:block;font-weight:500;color:var(--text-mid)}
+.prod-cerca-pn{display:flex;flex-wrap:wrap;gap:6px;align-items:center;flex:1 1 640px}.prod-cerca-pn input[type=search]{flex:1 1 260px}
+.prod .prod-cerca-pn select{padding-right:34px!important;box-sizing:border-box;min-width:150px;max-width:260px;text-overflow:ellipsis}
+.prod-origine{display:inline-block;padding:1px 7px;border-radius:999px;border:1px solid var(--border);font-size:11px;font-weight:700;color:var(--text-mid);white-space:nowrap}
+@media (max-width:800px){.prod-lavori{grid-template-columns:minmax(0,1fr)}}

@@ -38,6 +38,7 @@ urlpatterns = [
     path("pn/<path:pn>/", views.pn_scheda, name="pn"),
     path("api/quota-pannello/", views.api_quota_pannello, name="api_quota_pannello"),
     path("op/quote/", views.op_quote, name="op_quote"),
+    path("op/scheda/", views.op_titolo, name="op_titolo"),
     path("op/nuovo/", views.op_nuovo, name="op_nuovo"),
     path("op/<int:pk>/", views.scheda, name="scheda"),
     path("op/<int:pk>/documento/", views.documento, name="documento"),

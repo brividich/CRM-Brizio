@@ -1,78 +1,78 @@
 {% extends "core/base.html" %}
 {% load static %}
 
-{% block title %}Catalogo P/N · Controllo dimensionale{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'produzione/css/produzione.css' %}?v=20261218g">{% endblock %}
+{% block title %}P/N · Controllo dimensionale{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'produzione/css/produzione.css' %}?v=20261222a">{% endblock %}
 
 {% block content %}
-<div class="prod">
+<div class="prod prod-largo">
   <div class="prod-head">
-    <div>
-      <h1>Catalogo P/N</h1>
-    </div>
-    {% if puo_articoli %}
-    <form method="post" action="{% url 'produzione:pn_sincronizza' %}">{% csrf_token %}<button class="prod-btn" type="submit" title="Articoli nuovi da OP, KICK-OFF e cartelle Collaudo; ricalcola i numeri del catalogo">Aggiorna il catalogo</button></form>
-    {% endif %}
+    <div><h1>P/N</h1></div>
+    <details class="prod-menu"><summary class="prod-btn">Altro</summary><div class="prod-menu-corpo">
+      <a href="?v=caratteristiche">Stessa caratteristica su P/N diversi<small>Capacità della stessa quota: chi la fa meglio</small></a>
+      {% if attivo %}<a href="?v=modelli3d">Modelli 3D in background<small>Stato ed errori delle preparazioni</small></a>{% endif %}
+      {% if puo_articoli %}<form method="post" action="{% url 'produzione:pn_sincronizza' %}">{% csrf_token %}<button type="submit">Aggiorna il catalogo<small>P/N nuovi da OP, KICK-OFF e cartelle Collaudo</small></button></form>{% endif %}
+    </div></details>
   </div>
 
   {% include "produzione/_nav.html" %}
 
-  <div class="prod-dati prod-dati-5">
-    {% for c in chips_mostra %}{% if c.chiave != "con_op" and c.chiave != "senza_fai" %}
-    <a class="prod-dato{% if c.chiave == 'guardare' and c.n %} is-allerta{% endif %}" href="?{{ query_filtri }}{% if c.chiave %}&amp;mostra={{ c.chiave }}{% endif %}"><span>{% if c.chiave %}{{ c.nome }}{% else %}P/N in catalogo{% endif %}</span><b>{{ c.n }}</b></a>
-    {% endif %}{% endfor %}
-    <div class="prod-dato"><span>Report CMM ultimi 30 giorni</span><b>{{ report_mese }}</b></div>
-  </div>
+  {% if not attivo %}<p class="prod-avviso">La cartella dei report CMM non è impostata (PRODUZIONE_REPORT_CMM_ROOT).</p>{% endif %}
 
-  <section class="prod-card">
-    <div class="prod-card-head">
-      <span class="prod-nota">{% if aggiornato %}Numeri aggiornati il {{ aggiornato|date:"d/m/Y H:i" }} (ogni ora dal giro dei report CMM){% else %}Numeri non ancora calcolati{% endif %}</span>
+  <nav class="prod-lavori" aria-label="Cosa guardare">
+    <a href="?"{% if not vista %} class="is-on" aria-current="page"{% endif %}><b>{{ n_guardare }}</b><span>P/N da guardare<small>quote fuori, in deriva o sotto obiettivo, anomalie aperte{% if vede_kickoff %}, FAI da rifare{% endif %}</small></span></a>
+    <a href="?v=quote"{% if vista == "quote" %} class="is-on" aria-current="page"{% endif %}><b>{{ quote_guardare_tot.n|default:0 }}</b><span>Quote da guardare<small>dalla più grave</small></span></a>
+    <a href="?v=anomalie"{% if vista == "anomalie" %} class="is-on" aria-current="page"{% endif %}><b>{{ anomalie_aprire|length }}{% if anomalie_candidati > anomalie_aprire|length %}+{% endif %}</b><span>Anomalie da aprire<small>report fuori senza segnalazione</small></span></a>
+  </nav>
+
+  {% if vista == "anomalie" %}{% include "produzione/_ingresso_anomalie.html" %}
+  {% elif vista == "quote" %}{% include "produzione/_ingresso_quote.html" %}
+  {% elif vista == "caratteristiche" %}{% include "produzione/_ingresso_caratteristiche.html" %}
+  {% elif vista == "modelli3d" %}{% include "produzione/_ingresso_modelli3d.html" %}
+  {% else %}
+  <section class="prot">
+    <div class="prot-barra">
+      <form method="get" class="prot-cerca prod-cerca-pn" role="search">
+        {% if mostra_scelta %}<input type="hidden" name="mostra" value="{{ mostra }}">{% endif %}
+        <input type="search" name="q" value="{{ q }}" placeholder="Cerca P/N, descrizione, cliente o un suo OP" aria-label="Cerca">
+        <select name="cliente" aria-label="Cliente" onchange="this.form.submit()"><option value="">Cliente: tutti</option>{% for c in clienti %}<option{% if c == cliente %} selected{% endif %}>{{ c }}</option>{% endfor %}</select>
+        <select name="ordina" aria-label="Ordina" onchange="this.form.submit()">{% for k, v in scelte_ordina %}<option value="{{ k }}"{% if k == ordina %} selected{% endif %}>Ordina: {{ v }}</option>{% endfor %}</select>
+        <button class="prot-filtro" type="submit">Cerca</button>
+        {% if q or mostra_scelta or cliente or ordina %}<a class="prot-filtro" href="?">Azzera</a>{% endif %}
+      </form>
+      {% for c in chips_mostra %}<a class="prot-filtro{% if mostra == c.chiave %} is-on{% endif %}" href="?{% if query_filtri %}{{ query_filtri }}&amp;{% endif %}mostra={{ c.chiave }}"{% if c.aiuto %} title="{{ c.aiuto }}"{% endif %}>{{ c.nome }} <b>{{ c.n }}</b></a>{% endfor %}
     </div>
-    <form class="prod-filtri" method="get" role="search">
-      <input type="search" name="q" value="{{ q }}" placeholder="Cerca P/N, descrizione, cliente o un suo OP" aria-label="Cerca" class="prod-cerca-largo">
-      {% if mostra %}<input type="hidden" name="mostra" value="{{ mostra }}">{% endif %}
-      <select name="cliente" aria-label="Cliente" onchange="this.form.submit()"><option value="">Cliente: tutti</option>{% for c in clienti %}<option{% if c == cliente %} selected{% endif %}>{{ c }}</option>{% endfor %}</select>
-      <select name="ordina" aria-label="Ordina" onchange="this.form.submit()">{% for k, v in scelte_ordina %}<option value="{{ k }}"{% if k == ordina %} selected{% endif %}>Ordina: {{ v }}</option>{% endfor %}</select>
-      <button class="prod-btn" type="submit">Cerca</button>
-      {% if q or mostra or cliente or ordina %}<a class="prod-btn" href="{% url 'produzione:pn_elenco' %}">Azzera</a>{% endif %}
-    </form>
-    <div class="prod-chips" aria-label="Mostra">
-      <span class="prod-chips-etichetta">Mostra:</span>
-      {% for c in chips_mostra %}<a class="prod-chip{% if mostra == c.chiave %} is-on{% endif %}{% if c.chiave == 'guardare' and c.n %} is-allerta{% endif %}" href="?{{ query_filtri }}{% if c.chiave %}&amp;mostra={{ c.chiave }}{% endif %}">{{ c.nome }} <b>{{ c.n }}</b></a>{% endfor %}
-    </div>
-    <div class="prod-scorri">
-      <table class="prod-tab prod-catalogo" data-fm-hide-search="1">
-        <thead>
-          <tr>
-            <th>P/N</th><th>Cliente</th><th>Stato</th><th class="prod-n">OP</th><th>Ultimo OP</th>
-            <th class="prod-n">Report 12 mesi</th><th>Report per mese</th><th class="prod-n" title="Il più basso fra Cpk e Ppk delle quote, ultimi {{ prod_finestra }} pezzi">Indice peggiore</th>
-            <th class="prod-n" title="Quote al limite o non capaci: Cpk o Ppk sotto 1,33 con almeno 25 pezzi">Sotto obiettivo</th><th class="prod-n" title="Report degli ultimi 30 giorni con quote fuori">Fuori 30 gg</th>
-            <th class="prod-n">Anomalie</th>{% if vede_kickoff %}<th>FAI</th>{% endif %}<th>Ultimo report</th>
-          </tr>
-        </thead>
+    <p class="prot-limite">{{ frase }}{% if da_calcolare %} Analisi di {{ da_calcolare }} P/N attivi in calcolo.{% endif %}{% if aggiornato %} Numeri aggiornati il {{ aggiornato|date:"d/m/Y H:i" }}.{% endif %}</p>
+    {% if pagina.object_list %}
+    <div class="prot-tabella">
+      <table class="prot-tab prot-mappa" data-fm-table-skip="1">
+        <thead><tr><th class="l">P/N</th><th class="l">Cliente</th><th title="Salute CMM 0-100: rischio, quote fuori, non capaci, in deriva">Salute</th>{% for s in settimane %}<th class="prot-sett" title="Report con quote fuori / report misurati">S{{ s.n }}<span>{{ s.da|date:"d/m" }}</span></th>{% endfor %}<th title="Rischio più alto che il prossimo pezzo esca">Rischio</th><th title="Quote fuori nell'ultimo report">Fuori ora</th><th title="Cpk o Ppk sotto 1,33">Sotto obiettivo</th><th>Deriva</th><th title="Il più basso fra Cpk e Ppk delle quote, ultimi {{ prod_finestra }} pezzi">Indice peggiore</th><th title="OP del portale e OP ricavati dai report CMM">OP</th><th title="Anomalie aperte">Anomalie</th>{% if vede_kickoff %}<th class="l">FAI</th>{% endif %}<th class="l">Ultimo report</th></tr></thead>
         <tbody>
-          {% for r in pagina %}{% with a=r.a %}
-          <tr{% if r.guardare %} class="is-guardare"{% endif %}>
-            <td><a class="prod-op" href="{{ r.url }}">{{ a.pn }}</a>{% if a.descrizione or a.revisione %}<span class="prod-sub">{{ a.descrizione|truncatechars:48 }}{% if a.revisione %} · rev. {{ a.revisione }}{% endif %}</span>{% endif %}</td>
-            <td>{{ a.cliente|default:"—"|truncatechars:28 }}</td>
-            <td><span class="prod-stato is-{{ r.stato }}">{% if r.stato == "attivo" %}Attivo{% elif r.stato == "fermo" %}Fermo{% elif r.stato == "obsoleto" %}Obsoleto{% else %}Solo archivio{% endif %}</span></td>
-            <td class="prod-n">{% if a.n_op %}{{ a.n_op }}{% if a.op_aperti %} <small>({{ a.op_aperti }} apert{{ a.op_aperti|pluralize:"o,i" }})</small>{% endif %}{% else %}<span class="prod-zero">0</span>{% endif %}</td>
-            <td>{% if r.op %}<a href="{% url 'produzione:scheda' r.op.ultimo_op.id %}">{{ r.op.ultimo_op.op }}</a>{% else %}—{% endif %}</td>
-            <td class="prod-n">{{ a.n_report_12m|default:"—" }}</td>
-            <td>{% if r.spark %}<svg class="prod-spark" width="84" height="20" role="img" aria-label="Report per mese, ultimi 12 mesi"><polyline points="{{ r.spark }}"/></svg>{% else %}<span class="prod-zero">—</span>{% endif %}</td>
-            <td class="prod-num{% if a.cpk_peggiore is not None and a.cpk_peggiore < 1 %} is-fuori{% elif a.cpk_peggiore is not None and a.cpk_peggiore < 1.33 %} is-warn{% endif %}">{% if a.cpk_peggiore is not None %}{{ a.cpk_peggiore|floatformat:2 }}{% else %}—{% endif %}</td>
-            <td class="prod-n">{% if a.quote_non_capaci %}<a class="prod-manca is-allerta" href="{% url 'produzione:pn_quote' %}?pn={{ a.pn|urlencode }}">{{ a.quote_non_capaci }}</a>{% else %}<span class="prod-zero">0</span>{% endif %}</td>
-            <td class="prod-n">{% if a.fuori_30g %}<a class="prod-manca is-allerta" href="{{ r.url }}?sez=report">{{ a.fuori_30g }}</a>{% else %}<span class="prod-zero">0</span>{% endif %}</td>
-            <td class="prod-n">{% if r.anomalie %}<a class="prod-manca is-allerta" href="{{ r.url }}?sez=op">{{ r.anomalie }}</a>{% else %}<span class="prod-zero">0</span>{% endif %}</td>
-            {% if vede_kickoff %}<td>{% if r.situazione %}<span class="prod-stato is-{{ r.situazione.classe }}" title="{{ r.situazione.nota }}">{{ r.situazione.etichetta }}</span>{% elif r.op %}<a class="prod-manca" href="{{ r.url }}?sez=fai">Manca</a>{% else %}—{% endif %}</td>{% endif %}
-            <td>{{ a.ultimo_report|date:"d/m/Y"|default:"—" }}</td>
+          {% for r in pagina %}{% with a=r.a c=r.cmm %}
+          <tr>
+            <td class="l"><a class="prot-link" href="{{ r.url_apri }}"><b>{{ a.pn }}</b></a>{% if a.stato == "obsoleto" %} <span class="prot-fermo">obsoleto</span>{% elif c and not c.attivo %} <span class="prot-fermo" title="Nessun report negli ultimi {{ giorni_attivo }} giorni">fermo</span>{% endif %}{% if a.descrizione or a.revisione %}<span class="prod-sub">{{ a.descrizione|truncatechars:48 }}{% if a.revisione %} · rev. {{ a.revisione }}{% endif %}</span>{% endif %}</td>
+            <td class="l">{{ a.cliente|default:"—"|truncatechars:24 }}</td>
+            {% if c %}
+            <td>{% if c.salute is not None %}<span class="prot-salute is-{% if c.salute >= 80 %}ok{% elif c.salute >= 50 %}wa{% else %}ko{% endif %}">{{ c.salute }}</span>{% else %}<span class="prot-tenue">…</span>{% endif %}</td>
+            {% for s in c.celle %}<td class="prot-cella">{% if s.n %}<a class="prot-liv is-{{ s.livello }}" href="{% url 'produzione:pn' a.pn %}?sez=report&amp;da={{ s.da|date:'Y-m-d' }}&amp;a={{ s.a|date:'Y-m-d' }}" title="Settimana dal {{ s.da|date:'d/m' }}: {{ s.fuori }} report con quote fuori su {{ s.n }}">{{ s.fuori }}/{{ s.n }}</a>{% else %}<span class="prot-liv is-vuoto" title="Nessun report">·</span>{% endif %}</td>{% endfor %}
+            {% if c.analisi_pronta %}
+            <td>{% if c.rischio is not None %}<span class="{% if c.rischio >= 0.1 %}prot-num-allerta{% elif c.rischio >= 0.01 %}prot-giallo{% endif %}">{% widthratio c.rischio 1 100 %}%</span>{% else %}—{% endif %}</td>
+            <td>{% if c.fuori_ultimo %}<span class="prot-num-allerta">{{ c.fuori_ultimo }}</span>{% else %}0{% endif %}</td>
+            <td>{% if c.cpk_bassi %}<span class="prot-num-allerta">{{ c.cpk_bassi }}</span>{% else %}0{% endif %}</td>
+            <td>{% if c.deriva %}<span class="prot-deriva">{{ c.deriva }}</span>{% else %}0{% endif %}</td>
+            <td>{% if a.cpk_peggiore is not None %}{{ a.cpk_peggiore|floatformat:2 }}{% else %}—{% endif %}</td>
+            {% else %}<td colspan="5" class="prot-tenue" title="Il giro orario dei report calcola l'analisi di questo P/N">in calcolo</td>{% endif %}
+            {% else %}<td colspan="18" class="prot-tenue">nessun report CMM</td>{% endif %}
+            <td>{% if r.n_op %}<a class="prot-link" href="{{ r.url }}?sez=op">{{ r.n_op }}</a>{% else %}0{% endif %}</td>
+            <td>{% if r.anomalie %}<a class="prot-num-allerta" href="{{ r.url }}?sez=op">{{ r.anomalie }}</a>{% else %}0{% endif %}</td>
+            {% if vede_kickoff %}<td class="l">{% if r.situazione %}<span class="prod-stato is-{{ r.situazione.classe }}" title="{{ r.situazione.nota }}">{{ r.situazione.etichetta }}</span>{% elif r.op %}<a class="prod-manca" href="{{ r.url }}?sez=fai">Manca</a>{% else %}—{% endif %}</td>{% endif %}
+            <td class="l">{% if c.ultimo %}<a class="prot-link" href="{% url 'produzione:report_cmm' c.ultimo.2 %}">{{ c.ultimo.1|date:"d/m/Y" }} · {{ c.ultimo.0 }}</a>{% else %}—{% endif %}</td>
           </tr>
-          {% endwith %}{% empty %}
-          <tr><td colspan="13" class="prod-vuoto">{% if q or mostra or cliente %}Nessun P/N con questi filtri.{% else %}Il catalogo è vuoto: premi «Aggiorna il catalogo».{% endif %}</td></tr>
-          {% endfor %}
+          {% endwith %}{% endfor %}
         </tbody>
       </table>
     </div>
+    <div class="prot-legenda"><span><i class="mp-zero"></i>nessun fuori</span><span><i class="mp-basso"></i>fino al 12%</span><span><i class="mp-medio"></i>12-25%</span><span><i class="mp-alto"></i>oltre il 25%</span><span class="prot-spazio"></span><span>Clic su una cella: i report di quella settimana</span></div>
     {% if pagina.has_other_pages %}
     <div class="prod-pagine">
       {% if pagina.has_previous %}<a class="prod-btn prod-btn-piccolo" href="?{{ query_pagina }}&amp;page={{ pagina.previous_page_number }}">← Precedenti</a>{% endif %}
@@ -80,6 +80,11 @@
       {% if pagina.has_next %}<a class="prod-btn prod-btn-piccolo" href="?{{ query_pagina }}&amp;page={{ pagina.next_page_number }}">Successivi →</a>{% endif %}
     </div>
     {% endif %}
+    {% else %}
+    <p class="prod-vuoto">{% if conta.tutti == 0 and not q and not cliente %}Il catalogo è vuoto: premi «Altro › Aggiorna il catalogo».{% elif mostra == "guardare" and not q and not cliente %}Nessun P/N da guardare. <a href="?mostra=tutti">Vedi tutti i P/N</a>{% else %}Nessun P/N con questi filtri.{% endif %}</p>
+    {% endif %}
   </section>
+  {% endif %}
 </div>
+<script src="{% static 'produzione/js/comandi.js' %}?v=20261222a" defer></script>
 {% endblock %}

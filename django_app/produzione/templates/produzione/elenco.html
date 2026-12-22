@@ -1,23 +1,21 @@
 {% extends "core/base.html" %}
 {% load static %}
 
-{% block title %}Elenco OP · Controllo dimensionale{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'produzione/css/produzione.css' %}?v=20261218g">{% endblock %}
+{% block title %}OP · Controllo dimensionale{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'produzione/css/produzione.css' %}?v=20261222a">{% endblock %}
 
 {% block content %}
 <div class="prod">
   <div class="prod-head">
     <div>
-      <h1>Ordini di produzione</h1>
+      <h1>OP</h1>
     </div>
     {% if nuovo_op %}<button type="button" class="prod-btn prod-btn-primary" data-nuovo-op data-vai="1">+ Nuovo OP</button>{% endif %}
   </div>
 
   {% include "produzione/_nav.html" %}
 
-  {% if not disponibile %}
-    <div class="prod-avviso">L'elenco degli OP non è disponibile: manca la tabella degli ordini di produzione.</div>
-  {% else %}
+  {% if not disponibile %}<div class="prod-avviso">Gli OP del portale non sono disponibili: manca la tabella degli ordini di produzione.</div>{% endif %}
   <form class="prod-filtri" method="get" role="search">
     {% if manca %}<input type="hidden" name="manca" value="{{ manca }}">{% endif %}
     <input type="search" name="q" value="{{ q }}" placeholder="Cerca OP, P/N, capocommessa o CAR" aria-label="Cerca">
@@ -26,14 +24,16 @@
       {% for s in stati %}<option value="{{ s }}"{% if s == stato %} selected{% endif %}>{{ s }}</option>{% endfor %}
     </select>
     <button class="prod-btn" type="submit">Cerca</button>
-    {% if q or stato or manca %}<a class="prod-btn" href="{% url 'produzione:elenco' %}">Azzera</a>{% endif %}
+    {% if da and not stato and not manca %}<input type="hidden" name="da" value="{{ da }}">{% endif %}
+    {% if q or stato or manca or da %}<a class="prod-btn" href="{% url 'produzione:elenco' %}">Azzera</a>{% endif %}
   </form>
 
-  <div class="prod-chips" aria-label="Da sistemare">
+  <div class="prod-chips" aria-label="Quali OP">
+    {% for o in origini %}<a class="prod-chip{% if da == o.chiave and not manca %} is-on{% endif %}" href="?{{ query_base }}{% if o.chiave %}&amp;da={{ o.chiave }}{% endif %}">{{ o.nome }} <b>{{ o.n }}</b></a>{% endfor %}
     <span class="prod-chips-etichetta">Da sistemare:</span>
-    <a class="prod-chip{% if not manca %} is-on{% endif %}" href="?q={{ q|urlencode }}&amp;stato={{ stato|urlencode }}">Tutti</a>
-    {% for c in chips %}<a class="prod-chip{% if manca == c.chiave %} is-on{% endif %}{% if c.chiave == 'anomalie' and c.n %} is-allerta{% endif %}" href="?q={{ q|urlencode }}&amp;stato={{ stato|urlencode }}&amp;manca={{ c.chiave }}">{{ c.etichetta }} <b>{{ c.n }}</b></a>{% endfor %}
+    {% for c in chips %}<a class="prod-chip{% if manca == c.chiave %} is-on{% endif %}{% if c.chiave == 'anomalie' and c.n %} is-allerta{% endif %}" href="?{{ query_chips }}&amp;manca={{ c.chiave }}">{{ c.etichetta }} <b>{{ c.n }}</b></a>{% endfor %}
   </div>
+  <p class="prot-limite">{% if da == "portale" %}Solo gli OP del portale (Gestione anomalie): stato, documenti, FAI e anomalie valgono per questi.{% elif da == "report" %}Solo storico: OP letti nei report CMM, dal report più recente. Non sono in Gestione anomalie.{% else %}Prima gli OP del portale, poi quelli letti solo nei report CMM (storico), dal più recente.{% endif %}</p>
 
   <div class="prod-card prod-scorri prod-card-tab">
     <table class="prod-tab" data-fm-hide-search="1">
@@ -41,23 +41,30 @@
         <tr>
           <th>OP</th><th>P/N</th><th>Capocommessa</th><th>CAR</th><th>Stato</th>
           <th class="prod-n">Documenti</th>{% if vede_kickoff %}<th class="prod-n">FAI del P/N</th>{% endif %}<th class="prod-n">Anomalie aperte</th>
+          <th class="prod-n">Report CMM</th><th class="prod-n" title="Report validi con quote fuori">Con fuori</th><th>Ultimo report</th>
         </tr>
       </thead>
       <tbody>
         {% for op in pagina %}
         <tr>
-          <td><a class="prod-op" href="{% url 'produzione:scheda' op.id %}">{{ op.op }}</a></td>
-          <td>{% if op.url_pn %}<a href="{{ op.url_pn }}">{{ op.pn }}</a>{% else %}—{% endif %}</td>
+          <td><a class="prod-op" href="{{ op.url }}">{{ op.op }}</a></td>
+          <td>{% if op.url_pn %}<a href="{{ op.url_pn }}">{{ op.pn }}</a>{% else %}—{% endif %}{% if op.altri_pn %}<span class="prod-sub" title="I report di questo OP sono anche di altri P/N">anche {{ op.altri_pn|truncatechars:60 }}</span>{% endif %}</td>
+          {% if op.da_report %}
+          <td>—</td><td>—</td><td><span class="prod-origine">da report CMM</span></td><td class="prod-n">—</td>{% if vede_kickoff %}<td class="prod-n">—</td>{% endif %}<td class="prod-n">—</td>
+          {% else %}
           <td>{{ op.capocommessa|default:"—" }}</td>
           <td>{{ op.car|default:"—" }}</td>
           <td>{% if op.stato %}<span class="prod-stato">{{ op.stato }}</span>{% endif %}</td>
-          {% url 'produzione:scheda' op.id as url_op %}
-          <td class="prod-n">{% if op.n_documenti %}{{ op.n_documenti }}{% else %}<a class="prod-manca" href="{{ url_op }}?sez=documenti">Manca</a>{% endif %}</td>
-          {% if vede_kickoff %}<td class="prod-n">{% if op.n_fai %}{{ op.n_fai }}{% else %}<a class="prod-manca" href="{% if op.url_pn %}{{ op.url_pn }}{% else %}{{ url_op }}{% endif %}?sez=fai">Manca</a>{% endif %}</td>{% endif %}
-          <td class="prod-n">{% if op.n_anomalie_aperte %}<a class="prod-manca is-allerta" href="{{ url_op }}">{{ op.n_anomalie_aperte }}</a>{% else %}<span class="prod-zero">0</span>{% endif %}</td>
+          <td class="prod-n">{% if op.n_documenti %}{{ op.n_documenti }}{% else %}<a class="prod-manca" href="{{ op.url }}?sez=documenti">Manca</a>{% endif %}</td>
+          {% if vede_kickoff %}<td class="prod-n">{% if op.n_fai %}{{ op.n_fai }}{% else %}<a class="prod-manca" href="{% if op.url_pn %}{{ op.url_pn }}{% else %}{{ op.url }}{% endif %}?sez=fai">Manca</a>{% endif %}</td>{% endif %}
+          <td class="prod-n">{% if op.n_anomalie_aperte %}<a class="prod-manca is-allerta" href="{{ op.url }}">{{ op.n_anomalie_aperte }}</a>{% else %}<span class="prod-zero">0</span>{% endif %}</td>
+          {% endif %}
+          <td class="prod-n">{{ op.n_report|default:"—" }}</td>
+          <td class="prod-n">{% if op.con_fuori %}<span class="prot-num-allerta">{{ op.con_fuori }}</span>{% elif op.n_report %}<span class="prod-zero">0</span>{% else %}—{% endif %}</td>
+          <td>{{ op.ultimo|date:"d/m/Y"|default:"—" }}</td>
         </tr>
         {% empty %}
-        <tr><td colspan="8" class="prod-vuoto">{% if q or stato or manca %}Nessun OP con questi filtri.{% else %}Nessun OP nell'elenco.{% endif %}</td></tr>
+        <tr><td colspan="11" class="prod-vuoto">{% if q or stato or manca or da %}Nessun OP con questi filtri.{% else %}Nessun OP nell'elenco.{% endif %}</td></tr>
         {% endfor %}
       </tbody>
     </table>
@@ -65,11 +72,10 @@
 
   {% if pagina.has_other_pages %}
   <div class="prod-pagine">
-    {% if pagina.has_previous %}<a class="prod-btn prod-btn-piccolo" href="?q={{ q|urlencode }}&amp;stato={{ stato|urlencode }}&amp;manca={{ manca }}&amp;page={{ pagina.previous_page_number }}">← Precedenti</a>{% endif %}
-    <span>Pagina {{ pagina.number }} di {{ pagina.paginator.num_pages }}</span>
-    {% if pagina.has_next %}<a class="prod-btn prod-btn-piccolo" href="?q={{ q|urlencode }}&amp;stato={{ stato|urlencode }}&amp;manca={{ manca }}&amp;page={{ pagina.next_page_number }}">Successivi →</a>{% endif %}
+    {% if pagina.has_previous %}<a class="prod-btn prod-btn-piccolo" href="?{{ query_pagina }}&amp;page={{ pagina.previous_page_number }}">← Precedenti</a>{% endif %}
+    <span>Pagina {{ pagina.number }} di {{ pagina.paginator.num_pages }} · {{ totale }} OP</span>
+    {% if pagina.has_next %}<a class="prod-btn prod-btn-piccolo" href="?{{ query_pagina }}&amp;page={{ pagina.next_page_number }}">Successivi →</a>{% endif %}
   </div>
-  {% endif %}
   {% endif %}
 </div>
 {% if nuovo_op %}{% include "produzione/_nuovo_op.html" %}{% endif %}

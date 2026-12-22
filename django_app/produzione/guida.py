@@ -34,6 +34,11 @@ SEZIONI: list[dict] = [
             ("p", "«Controllo dimensionale» nel menu Produzione. La tabella mostra gli OP dal più recente, con P/N, "
                   "capocommessa, CAR, stato e quanti documenti, FAI e anomalie aperte hanno. Cerca per OP, P/N, "
                   "capocommessa o CAR e filtra per stato; un clic sull'OP apre la sua scheda."),
+            ("p", "Dopo gli OP del portale ci sono quelli letti solo nei report CMM (dal 2016), con l'etichetta «da report CMM»: P/N, "
+                  "numero di report, quanti con quote fuori, ultimo report. Sono storico: niente stato, documenti o anomalie, e in "
+                  "Gestione anomalie non compaiono. La loro scheda ha Pezzi, Report CMM, FAI e Programmi. Filtri: «Tutti», «Del portale», "
+                  "«Solo da report CMM»; lo stato e «Da sistemare» valgono solo per gli OP del portale. Se poi l'OP si crea nel "
+                  "portale, vale quello."),
             ("p", "«+ Nuovo OP» apre un pannello a lato: causale (OP, OG…), anno, numero, P/N, fase, capocommessa, CAR, "
                   "collaudo di benestare e note. Il titolo è causale/anno/numero e non può esistere già. Creato l'OP, si apre "
                   "la sua scheda. Le regole e le liste di capicommessa e CAR sono quelle di Gestione anomalie, che crea "
@@ -44,18 +49,12 @@ SEZIONI: list[dict] = [
         "id": "pn",
         "titolo": "P/N",
         "blocchi": [
-            ("p", "La scheda «P/N» è il catalogo di tutti i P/N: quelli degli OP, dei KICK-OFF e delle cartelle della share "
-                  "Collaudo, anche senza OP nel portale. Per ogni P/N: descrizione e revisione, cliente, stato, OP (e quanti "
-                  "aperti), ultimo OP, report CMM degli ultimi 12 mesi con la linea dei report per mese, indice peggiore, quote sotto "
-                  "obiettivo (al limite o non capaci), report con quote fuori negli ultimi 30 giorni, anomalie aperte, FAI e ultimo report. "
-                  "I numeri dei report si aggiornano ogni ora con il giro dei report CMM; OP, anomalie e FAI sono sempre attuali."),
+            ("p", "La pagina «P/N» elenca tutti i P/N: quelli degli OP, dei KICK-OFF e delle cartelle della share Collaudo, anche "
+                  "senza OP nel portale. Filtri, mappa delle settimane e riquadri sono spiegati in «Analisi quote dai report CMM». I "
+                  "numeri dei report si aggiornano ogni ora con il giro dei report CMM; OP, anomalie e FAI sono sempre attuali."),
             ("p", "Stato: «Attivo» con report o OP aperti negli ultimi 12 mesi, «Fermo» senza attività recente, «Solo archivio» "
                   "se c'è solo la cartella Collaudo; si può fissare a mano (anche «Obsoleto») nell'anagrafica."),
-            ("p", "«Mostra»: Tutti, Attivi, «Da guardare» (quote non capaci, report con fuori nell'ultimo mese, anomalie aperte, "
-                  "FAI da ripetere o verificare; segnati con una riga rossa a sinistra), Con OP, «Con OP senza FAI», «Solo "
-                  "archivio Collaudo». In più il filtro per cliente e l'ordine (più problemi prima, attività più recente, P/N). "
-                  "La ricerca trova P/N, descrizione, cliente e anche un OP del P/N. I riquadri in alto sono cliccabili."),
-            ("p", "«Aggiorna il catalogo» (con il permesso «Anagrafica P/N») crea subito gli articoli nuovi e ricalcola i "
+            ("p", "«Altro» › «Aggiorna il catalogo» (con il permesso «Anagrafica P/N») crea subito gli articoli nuovi e ricalcola i "
                   "numeri, senza aspettare il giro."),
             ("p", "Anagrafica: nella scheda del P/N il pulsante «Anagrafica» apre il pannello con descrizione, cliente, "
                   "disegno, revisione, materiale, famiglia, stato e note. Descrizione, cliente e revisione vuoti si completano "
@@ -75,10 +74,10 @@ SEZIONI: list[dict] = [
                  "(verso il limite), «Cpk 0,80» (sotto 1,33) o «—» (a posto o non misurata lì). Così si vede se la stessa "
                  "quota va male in più programmi. Quote dalla più grave; se ne vedono 12, «Mostra tutte» apre le altre. "
                  "Clic sulla casella = andamento, sul programma = sua analisi. Sotto, gli OP."),
-                ("OP", "tutti gli OP con CAR, stato, documenti e anomalie aperte; «Manca» e il numero delle anomalie portano "
+                ("OP", "gli OP del portale con CAR, stato, documenti e anomalie aperte, poi quelli letti nei report CMM (i 100 più recenti); «Manca» e il numero delle anomalie portano "
                  "alla scheda dell'OP."),
                 ("Report CMM", "i programmi CMM letti (con «Analisi quote») e gli ultimi 60 report, da spuntare per il "
-                 "confronto; arrivando dalla mappa di «Quote CMM» solo i report di quella settimana («tutti» li rimostra)."),
+                 "confronto; arrivando dalla mappa della pagina «P/N» solo i report di quella settimana («tutti» li rimostra)."),
                 ("Qualità CMM", "a sinistra i programmi e le loro quote, dalla peggiore (icona rossa = fuori nell'ultimo "
                  "report, gialla = al limite, non capace o in deriva, verde = capace, grigia = pochi pezzi per il Cpk) con il Cpk "
                  "accanto. Al centro la quota scelta: carta di controllo dei singoli valori sui pezzi della finestra "
@@ -166,13 +165,14 @@ SEZIONI: list[dict] = [
                   "obiettivo (un clic filtra l'elenco), ultimo report. Il periodo parte da «Ultimi N pezzi» (la finestra delle "
                   "Impostazioni, la stessa delle altre pagine); «Tutto» mostra al massimo gli ultimi 800 "
                   "report."),
-            ("p", "Più programmi insieme: «Insieme a», accanto a «Programma», aggiunge altri programmi dello stesso P/N. Le quote "
+            ("p", "Più programmi insieme: da «Programmi» si scelgono quelli da vedere. Le quote "
                   "stanno in un solo elenco, ognuna col suo programma e il suo Cpk; «Ultimi N pezzi» e «Ultima per S/N» valgono "
                   "per ogni programma. «Unisci le quote uguali» mette in un solo grafico le quote con stesso nome, nominale e "
                   "tolleranze, con un colore e un Cpk per programma. Il Cpk complessivo c'è solo se i programmi sono «Allineati»: "
                   "scarto fino al 10% della tolleranza, misurato sui pezzi in comune (almeno 5) o, se mancano, fra le medie. "
                   "Altrimenti si legge lo scarto e in elenco vale il programma peggiore. È solo una vista: avvisi, catalogo e Cpk "
-                  "salvati non cambiano. L'indirizzo la conserva; il 3D resta su un programma alla volta."),
+                  "salvati non cambiano. L'indirizzo la conserva. Senza un programma scelto il P/N si apre con tutti i suoi programmi (oltre 8, con gli 8 "
+                  "dal report più recente: gli altri si aggiungono da «Programmi»)."),
             ("p", "A sinistra l'elenco delle quote, raggruppate per titolo del report, con una mini linea degli ultimi 30 "
                   "valori e quante volte sono andate fuori (o il Cpk). Filtri: Tutte, Andate fuori, Sotto obiettivo, Vicine al "
                   "limite (ultima misura dentro ma oltre l'80% della tolleranza), Da verificare; «Cerca» per nome o "
@@ -195,8 +195,13 @@ SEZIONI: list[dict] = [
                  "limite), per vedere se si muovono insieme. «Le 4 più critiche» le sceglie da sé."),
                 ("Pezzo", "tutte le quote di un S/N come barre in % della tolleranza, rosse se fuori; «Confronta con» "
                  "aggiunge un secondo S/N (rombo). Clic su una riga: l'andamento di quella quota."),
-                ("3D (anteprima)", "il modello del pezzo preso dal programma CALYPSO del programma scelto in alto (cartella "
-                 "Collaudo del P/N, il programma dell'ultimo report), con un segno su ogni quota CMM che ha una "
+                ("Pezzo in 3D", "colonna a destra del grafico: il pezzo del P/N, non di un programma solo. I programmi CALYPSO fatti sullo "
+                 "stesso modello stanno insieme, con le quote di tutti; se il P/N ha più modelli si scelgono dalla tendina e si parte da "
+                 "quello dell'ultimo report, scritto sopra il pezzo con S/N, data e quote fuori. «Ultimo pezzo» colora con le misure "
+                 "dell'ultimo report, «Storico (Cpk)» con la capacità. Clic su un segno = il grafico di quella quota, e viceversa. "
+                 "«Espandi» (o la scheda «3D espanso») lo apre grande con tutti i comandi, «Riduci» torna alla colonna. I modelli "
+                 "ancora da preparare sono elencati: arrivano da soli."),
+                ("3D espanso", "un segno su ogni quota CMM che ha una "
                  "caratteristica con lo stesso nome nel programma e una posizione verificata sul modello: il foro, la "
                  "faccia, l'asse di un cilindro o il piano di mezzo (due facce parallele alla stessa distanza) della geometria "
                  "CAD devono esistere davvero lì. Le altre sono elencate sotto («Non sul modello»). Vale il filtro della "
@@ -216,7 +221,7 @@ SEZIONI: list[dict] = [
                  "o davanti alla faccia, così si vede anche un foro dentro il pezzo. I modelli grandi (model.fct oltre 12 MB) "
                  "si preparano in background: compare «Modello grande, preparato in background: in coda / in calcolo da N s». "
                  "Sotto il titolo: quando è stato preparato e in quanti secondi; chi gestisce le quote CMM ha «Ricalcola» "
-                 "(dopo una modifica al programma CALYPSO). In Quote CMM, sezione «Modelli 3D in background»: stato degli "
+                 "(dopo una modifica al programma CALYPSO). In P/N, «Altro» › «Modelli 3D in background»: stato degli "
                  "ultimi lavori ed eventuali errori, e «Prepara i programmi recenti». Gli altri programmi si preparano da soli di notte (20-24 e 5-6), dal report più recente: "
                  "lì si legge quanti ne restano. Seconda riga: «Colori» = stato della "
                  "quota (Cpk) oppure un pezzo (S/N): verde dentro, arancio oltre l'80% della tolleranza, rosso fuori, grigio "
@@ -290,21 +295,22 @@ SEZIONI: list[dict] = [
             ("p", "Menu «Esporta»: «PDF di capacità» ed «Esporta CSV», che scarica le misure con i filtri attivi (la quota scelta nella vista Quota, altrimenti le "
                   "quote dell'elenco). L'indirizzo della pagina conserva filtri e vista: si può copiare e mandare. "
                   "«Altro» › «Leggi i report» rilegge subito la cartella del P/N (in background: ricarica dopo qualche minuto)."),
-            ("p", "Filtri su una riga: «Programma», «Insieme a», «Periodo», «Evidenzia S/N». In «Altri filtri» ci sono OP, "
+            ("p", "Filtri su una riga: «Programmi», «Periodo», «Evidenzia S/N». In «Altri filtri» ci sono OP, "
                   "Report, Misure ed Esclusi: quelli in uso restano scritti sulla riga e si tolgono con la ×; «Azzera filtri» li "
                   "toglie tutti. «Segnala anomalia» apre la segnalazione sul pezzo evidenziato (altrimenti sull'ultimo report) "
                   "con le quote spuntate per il Confronto, oppure con la quota aperta se su quel pezzo è fuori."),
-            ("p", "«Quote CMM» (scheda della sezione): in alto P/N attivi (report negli ultimi 90 giorni, si cambia in "
-                  "Impostazioni), P/N con fuori negli ultimi 30 giorni, quote sotto obiettivo, quote in deriva e report letti oggi."
-                  " I filtri della mappa: «Da guardare», «Attivi», «Fermi» (nessun report da 90 giorni: mai «da guardare», "
-                  "segnati «fermo»), «Tutti», più «Cerca P/N»; la mappa mostra al massimo 200 righe, gli altri si trovano cercando. La «Mappa qualità» ha una riga per P/N e una colonna per "
-                  "settimana (ultime 12, «S» e numero della settimana): in ogni casella i report con quote fuori su quelli "
-                  "misurati, verde senza fuori, giallo fino al 12%, rosa fino al 25%, rosso oltre; «·» nessun report. Clic su una "
-                  "casella: i report di quel P/N in quella settimana; clic sul P/N: la sua Qualità CMM. Poi «Fuori ora», «Cpk < "
-                  "1,33», «Deriva» e «Ultimo report»: questi tre li calcola il giro orario dei report (dopo un report nuovo o escluso), "
-                  "finché non tocca a un P/N la riga dice «in calcolo». «Da guardare» mostra solo i P/N attivi con fuori recenti, quote sotto obiettivo o quote "
-                  "in deriva nei programmi in uso: un programma senza report vicini all'ultimo del P/N (oltre 90 giorni) non conta. Sotto, "
-                  "«Quote da guardare» di tutti questi P/N: fuori nell'ultimo report, in deriva o sotto obiettivo, dal rischio più alto."),
+            ("p", "Pagina «P/N», l'ingresso del modulo: tre riquadri dicono cosa guardare. «P/N da guardare», «Quote da guardare» (le 15 "
+                  "più gravi: fuori nell'ultimo report, in deriva o sotto obiettivo) e «Anomalie da aprire» (report degli ultimi 30 giorni "
+                  "con quote fuori e senza segnalazione)."),
+            ("p", "La tabella dei P/N si apre su «Da guardare»: P/N attivi con quote fuori, in deriva o sotto obiettivo nei programmi in "
+                  "uso, anomalie aperte, FAI da ripetere o verificare. Gli altri filtri: «Attivi» (report negli ultimi 90 giorni, si cambia in "
+                  "Impostazioni), «Fermi», «Con OP del portale», «Con OP senza FAI», «Senza report né OP», «Tutti»; più «Cliente» e «Ordina». "
+                  "«Cerca» trova P/N, descrizione, cliente o un suo OP, anche fra quelli letti nei report. Una colonna per settimana (ultime "
+                  "12): i report con quote fuori su quelli misurati, verde senza fuori, giallo fino al 12%, rosa fino al 25%, rosso oltre; "
+                  "clic su una casella = i report di quella settimana, clic sul P/N = le sue quote e il 3D. «In calcolo»: il giro orario "
+                  "dei report non è ancora arrivato a quel P/N."),
+            ("p", "Menu «Altro» della pagina P/N: «Stessa caratteristica su P/N diversi», «Modelli 3D in background» e «Aggiorna il "
+                  "catalogo». I vecchi link a «Quote CMM» portano qui."),
             ("p", "Elenchi limitati: quando una pagina mostra solo una parte (le più recenti, le più gravi, i P/N attivi, i "
                   "programmi in uso) sotto l'elenco c'è scritto quante sono in tutto e dove vedere le altre."),
             ("p", "«In aggiornamento»: dopo un report nuovo o escluso, quote unite, limiti rifatti o impostazioni cambiate le "
@@ -349,7 +355,8 @@ SEZIONI: list[dict] = [
             ("p", "Nelle pagine di dettaglio (report, pezzo, P/N, OP, confronto, Analisi quote) non ci sono le schede del "
                   "modulo. Accanto al titolo la barra «P/N · OP · Pezzo · Report · Analisi quote» passa da una pagina all'altra "
                   "dello stesso pezzo. A destra i comandi, sempre nello stesso ordine: quelli più usati, «Esporta», «Altro» (con "
-                  "«Catalogo P/N» e «? Guida») e «Segnala anomalia»."),
+                  "«Catalogo P/N» e «? Guida») e «Segnala anomalia». La pagina del P/N ha invece le schede: a sinistra le viste delle quote, a "
+                  "destra «Report», «OP» e «Dati del P/N»."),
             ("p", "Spunta una o più quote: in basso compare la barra «N quote scelte» con «Analisi quote» (una quota = la sua "
                   "vista, più d'una = il Confronto, al massimo sei), «Segnala anomalia» con quelle quote già scelte e «Togli»."),
         ],
@@ -378,7 +385,7 @@ SEZIONI: list[dict] = [
                 ("Gli OP sono diversi?", "confronto sugli ultimi pezzi caricati (fino al doppio della finestra), con una barra per "
                  "OP: dal minimo al massimo dentro la tolleranza, il segno è la media."),
             ]),
-            ("p", "Le stesse formule valgono in tutte le pagine (report, scheda P/N, Analisi quote, Quote CMM, catalogo), sugli "
+            ("p", "Le stesse formule valgono in tutte le pagine (report, scheda P/N, Analisi quote, pagina «P/N»), sugli "
                   "ultimi pezzi validi di ogni programma: 30, 50 o 100, da Impostazioni (Analisi quote parte dalla stessa finestra, «Ultimi N pezzi», e la cambia solo se scegli un altro periodo)."),
             ("def", [
                 ("Cpk e Ppk", "Cpk = capacità della macchina, con la σ di breve periodo (differenze fra pezzi consecutivi, "
@@ -410,7 +417,7 @@ SEZIONI: list[dict] = [
                  "quote fuori: quanta tolleranza consuma la sola misura (6σ / tolleranza). Oltre il 30% il problema è il "
                  "metodo di misura, non il pezzo. Servono almeno 5 coppie."),
             ]),
-            ("p", "«Quote CMM»: «Salute» del P/N da 0 a 100 (si parte da 100 e si toglie fino a 40 per il rischio, 10 per ogni quota "
+            ("p", "Pagina «P/N»: «Salute» del P/N da 0 a 100 (si parte da 100 e si toglie fino a 40 per il rischio, 10 per ogni quota "
                   "fuori nell'ultimo report fino a 20, 5 per ogni quota non capace fino a 25, 2 per ogni quota al limite fino a 10, "
                   "5 per ogni quota in deriva fino a 15; verde da 80, giallo da 50); la tabella parte dalla salute più bassa. "
                   "«Anomalie da aprire»: report degli ultimi 30 giorni con quote fuori, non esclusi, senza una segnalazione aperta "

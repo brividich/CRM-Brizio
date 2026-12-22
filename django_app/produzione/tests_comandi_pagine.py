@@ -23,7 +23,6 @@ class ComandiPagineTests(QuoteBase):
         for url, dati, quali, su in (
             (reverse("produzione:report_cmm", args=[self.r.pk]), {}, ["pn", "op", "pezzo", "report", "analisi"], "report"),
             (reverse("produzione:pezzo"), {"pn": "PN-ALFA-1", "sn": "SN1"}, ["pn", "op", "pezzo", "report", "analisi"], "pezzo"),
-            (reverse("produzione:pn_quote"), {"pn": "PN-ALFA-1"}, ["pn", "op", "pezzo", "report", "analisi"], "analisi"),
             (reverse("produzione:pn", args=["PN-ALFA-1"]), {}, ["pn", "analisi"], "pn"),
         ):
             with self.subTest(url=url):
@@ -31,6 +30,16 @@ class ComandiPagineTests(QuoteBase):
                 self.assertEqual((voci, aperta), (quali, [su]))
                 self.assertContains(r, "produzione/js/comandi.js")
                 self.assertNotContains(r, "Apri segnalazione")
+
+    def test_pagina_del_pn(self):
+        r = self.client.get(reverse("produzione:pn_quote"), {"pn": "PN-ALFA-1"})
+        self.assertContains(r, "produzione/js/comandi.js")
+        for voce in ('data-vista="op"', 'data-vista="pezzo"', 'data-vista="report"', 'data-porta="report"', "sez=op"):
+            self.assertContains(r, voce)
+        stato = r.context["stato"]                              # senza ?prog= il P/N si apre con tutti i programmi
+        self.assertEqual({stato["prog"], *stato["pu"]}, {"PRG_A", "PRG_B"})
+        uno = self.client.get(reverse("produzione:pn_quote"), {"pn": "PN-ALFA-1", "prog": "PRG_B"}).context["stato"]
+        self.assertEqual((uno["prog"], uno["pu"], uno["mod"]), ("PRG_B", [], "PRG_B"))
 
     def test_report_comandi_e_analisi_sul_pezzo(self):
         r, _, _, barra = self.viste(reverse("produzione:report_cmm", args=[self.r.pk]))

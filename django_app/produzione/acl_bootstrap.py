@@ -23,7 +23,7 @@ from core.acl_bootstrap_base import run_bootstrap
 logger = logging.getLogger(__name__)
 
 MODULE = "produzione"
-_BOOTSTRAP_CACHE_KEY = "produzione_acl_bootstrap_v15"  # v15: segnala anomalia dal 3D
+_BOOTSTRAP_CACHE_KEY = "produzione_acl_bootstrap_v16"  # v15: segnala anomalia dal 3D
 
 PERM_VIEW = "produzione.op.view"
 PERM_DOCUMENTI = "produzione.documenti.manage"
@@ -50,6 +50,7 @@ _CANONICAL = {
 _ROUTE_BINDINGS = {
     "produzione:elenco": PERM_VIEW,
     "produzione:scheda": PERM_VIEW,
+    "produzione:op_titolo": PERM_VIEW,
     "produzione:pn_elenco": PERM_VIEW,
     "produzione:pn_scheda": PERM_VIEW,
     "produzione:pn": PERM_VIEW,

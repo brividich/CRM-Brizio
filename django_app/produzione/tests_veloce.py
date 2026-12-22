@@ -216,10 +216,11 @@ class AttiviFermiTests(VeloceBase):
         righe = {r["pn"]: r for r in cmm.cruscotto()}
         self.assertFalse(righe["PN-ALFA-1"]["attivo"])
         self.assertFalse(righe["PN-ALFA-1"]["da_guardare"])
-        pagina = self.client.get(reverse("produzione:quote_cruscotto"), {"f": "fermi"})
-        self.assertEqual([r["pn"] for r in pagina.context["righe"]], ["PN-ALFA-1"])
+        pagina = self.client.get(reverse("produzione:quote_cruscotto"), {"f": "fermi"}, follow=True)
+        self.assertEqual([r["a"].pn for r in pagina.context["pagina"]], ["PN-ALFA-1"])
         self.assertContains(pagina, "fermo")
-        self.assertEqual(self.client.get(reverse("produzione:quote_cruscotto")).context["righe"], [])
+        r = self.client.get(reverse("produzione:pn_elenco")).context["pagina"][0]        # c'è solo per l'anomalia aperta
+        self.assertEqual((r["cmm"]["da_guardare"], r["anomalie"]), (False, 1))
         self.assertEqual(list(pagina.context["quote_guardare"]), [])
 
     def test_programma_non_piu_usato_non_conta(self):
@@ -286,11 +287,11 @@ class LimitiVisibiliTests(VeloceBase):
         self.giorno = date.today() - timedelta(days=400)
         self.report("SN1", [("D10", 10.05, 10.0, 0.02, -0.02)])
         articoli.analizza(ArticoloPN.objects.create(pn="PN-ALFA-1"))
-        pagina = self.client.get(reverse("produzione:quote_cruscotto"))
-        self.assertContains(pagina, "Solo P/N attivi")
-        self.assertContains(pagina, "di 1. «Tutti» per gli altri")
-        self.assertContains(self.client.get(reverse("produzione:quote_cruscotto"), {"f": "attivi"}), "1 fermi esclusi")
-        self.assertContains(self.client.get(reverse("produzione:quote_cruscotto"), {"f": "tutti", "q": "ALFA"}), "Con «ALFA» nel P/N")
+        pagina = self.client.get(reverse("produzione:pn_elenco"))
+        self.assertContains(pagina, "Solo i P/N da guardare: 1 di 2.")
+        self.assertContains(pagina, "«Tutti» per gli altri")
+        self.assertContains(self.client.get(reverse("produzione:pn_elenco"), {"mostra": "attivi"}), "1 fermi esclusi")
+        self.assertContains(self.client.get(reverse("produzione:pn_elenco"), {"q": "ALFA"}), "Tutti i P/N con questi filtri: 1.")
 
     def test_quote_da_guardare_dice_il_totale(self):
         self.serie(30, media=10.018, seme=8)             # quota vicina al limite: sotto obiettivo
