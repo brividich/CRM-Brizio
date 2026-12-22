@@ -151,7 +151,7 @@ body.theme-dark .soc-module .rl-barra.rl-ko .rl-barra-v { background: var(--dang
 .soc-module .rl-filtri select.rl-select-largo { min-width: 220px; }
 .soc-module .rl-percorso { display: block; margin-top: 6px; font-size: var(--fs-xs, 12px); color: var(--text-mid); word-break: break-all; }
 .soc-module .rl-filtri .ts-wrapper { min-width: 220px; }
-/* Consulta (PROGETTO §5): ricerca unica, Indagini a destra, export del risultato */
+/* Archivi: ricerca unica, Indagini a destra, export del risultato */
 .soc-module .rl-consulta-testa { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; justify-content: space-between; }
 .soc-module .rl-consulta-testa .rl-cerca { flex: 1 1 520px; margin-bottom: 0; }
 .soc-module .rl-scarica { display: inline-flex; gap: 6px; margin-left: auto; align-items: center; }
@@ -212,6 +212,12 @@ body.theme-dark .soc-module details.rl-aiuto.rl-fatto summary { color: var(--tex
 .soc-module .rl-archivi-elenco h2 { margin: 10px 10px 4px; font-size: var(--fs-sm); color: var(--text-mid); }
 .soc-module .rl-archivi-elenco p { margin: 8px 10px 4px; }
 .soc-module .rl-archivi-modo { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 10px; }
+.soc-module .rl-filtri-compatti .rl-filtro-cerca { flex: 1 1 260px; max-width: 460px; }
+.soc-module .rl-filtri-compatti .rl-filtro-cerca input { width: 100%; box-sizing: border-box; }
+.soc-module .rl-altri-filtri { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
+.soc-module .rl-archivi-griglia > .rl-due + .sec-panel { margin-top: 12px; }
+@media (max-width: 640px) { .soc-module .rl-archivi-griglia .sec-section-head { flex-wrap: wrap; } .soc-module .rl-archivi-griglia .sec-section-head > .rl-chips { flex: 1 0 100%; } }
+.soc-module .rl-filtri-detti { flex: 1 1 260px; min-width: 0; }
 .soc-module .rl-archivi [hidden], .soc-module [data-indagine] [hidden] { display: none; }
 .soc-module .rl-riga-tutto summary { cursor: pointer; overflow-wrap: anywhere; }
 .soc-module .rl-riga-tutto[open] summary { margin-bottom: 8px; font-weight: 600; }

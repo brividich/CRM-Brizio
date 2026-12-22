@@ -63,7 +63,7 @@ Default della specifica [BUILD_SPEC_BACKUP_V2_20261129.md](BUILD_SPEC_BACKUP_V2_
 | D2 | Modalità di blocco | primo mese `unlocked` (prova), poi `locked` |
 | D3 | Autenticazione | app Entra con certificato in `LocalMachine\My`, chiave privata leggibile solo dall'account dei task, ruolo senza delete |
 | D4 | Cifratura lato client | sì, AES-256-GCM con chiave nel `.env` (quindi nel Recovery Kit) |
-| D5 | `registro_log.eventoregistro` | resta in audit completo (classe A) |
+| D5 | `registro_log.eventoregistro` | dal 22/12/2026 fuori dall'audit automatico (classe B): una voce per pulizia (`registro_log_catalogo_pulito`) con motivo e numero di voci |
 | D6 | CHECKDB sul database vivo | mensile, `PHYSICAL_ONLY`, prima domenica alle 01:00 (`-IncludeCheckdb`) |
 | D7 | Manutenzione indici e statistiche | dal portale (`hub_db_maintenance` con Ola Hallengren `IndexOptimize`, 00:30); all'SQL Agent, quando verrà acceso, solo pulizia di msdb e allarmi di severità 17-25 / errori 823-825 |
 | D8 | Destinatari del report «Backup e integrità» | admin di portale e indirizzi impostati nella pianificazione del Centro report |

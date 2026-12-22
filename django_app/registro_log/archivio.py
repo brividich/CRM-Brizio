@@ -890,6 +890,15 @@ def _cancella_a_blocchi(qs) -> int:
         righe += qs.model.objects.filter(pk__in=ids).delete()[0]
 
 
+def traccia_pulizia(motivo: str, righe: int, **dettagli) -> None:
+    """Una voce nell'audit del portale per ogni pulizia del catalogo: perché e quante voci, mai quali persone o file."""
+    from core.models import AuditLog
+
+    if righe:
+        AuditLog.objects.create(azione="registro_log_catalogo_pulito", modulo="registro_log", utente_display="Registro accessi",
+                                dettaglio={"motivo": motivo, "voci_tolte": righe, **dettagli})
+
+
 def applica_conservazione(oggi: date | None = None) -> dict:
     """Elimina file e voci del catalogo oltre la conservazione del loro flusso. Il sigillo resta, con la data.
 
@@ -922,6 +931,7 @@ def applica_conservazione(oggi: date | None = None) -> dict:
         per_flusso[flusso] = {"limite": limite.isoformat(), "mesi": flussi.mesi(flusso, imp), "giorni": giorni, "voci": voci}
     # «limite» = il più vecchio giorno tenuto (quello degli amministratori o dello storico), per i messaggi.
     limite_min = min(date.fromisoformat(x["limite"]) for x in per_flusso.values())
+    traccia_pulizia("conservazione", righe, per_flusso=per_flusso)
     return {"giorni_eliminati": eliminati, "eventi_eliminati": righe, "limite": limite_min.isoformat(),
             "per_flusso": per_flusso}
 

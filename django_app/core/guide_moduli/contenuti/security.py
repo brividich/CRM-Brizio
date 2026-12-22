@@ -406,7 +406,7 @@ GUIDA = {
             "id": "registro-accessi",
             "titolo": "Registro accessi: log dei server e amministratori di sistema",
             "blocchi": [
-                ("p", "Menu del SOC › «Registro accessi», quattro schede: Panoramica, Consulta, Report, Conformità. Raccoglie i log di server "
+                ("p", "Menu del SOC › «Registro accessi», schede: Panoramica, Archivi, Indagini (solo chi configura il SOC), File degli amministratori, Report, Conformità. Raccoglie i log di server "
                       "Windows, controller di dominio, SQL Server, ESXi, switch, firewall, NAS, Microsoft 365 e le operazioni amministrative "
                       "del portale in un archivio sigillato che vale come registro degli accessi degli amministratori di sistema (Garante) "
                       "e come evidenza ISO 27001. Serve l'azione «Consultare il registro accessi»: senza, il menu non mostra la voce e le "
@@ -414,11 +414,13 @@ GUIDA = {
                 ("passi", [
                     "«Panoramica»: stato della raccolta, i sei numeri delle ultime 24 ore in una riga, «Da guardare» e in fondo «Il registro è a norma?» "
                     "con 8 controlli (i non valutabili contati a parte; si apre da solo se qualcosa è da sistemare). «Da guardare» (ultimi 7 giorni, primi 15 fatti, un fatto per riga: il numero apre "
-                    "in Consulta esattamente le volte contate).",
-                    "«Consulta»: una casella per persona, account, PC, IP o testo; se riconosce un account, un PC o un IP apre la giornata "
-                    "(ex «Persona o PC»). Sezioni Accessi, Falliti ai dispositivi, Share negate, Amministratori di dominio, Account e gruppi, "
-                    "Sistema e log, Firewall e VPN, Microsoft 365, Apparati; filtri Periodo, Esito, Mostra (anche «Da guardare»), Tipo di evento, Fonte, "
-                    "«Anche i silenziati».",
+                    "negli Archivi esattamente le volte contate).",
+                    "«Archivi»: a sinistra gli eventi per tipo (Accessi, Accessi falliti, Cartelle negate, Amministratori, Account e gruppi, "
+                    "Sistema e log, SQL Server, Firewall e VPN, Microsoft 365, Apparati), a destra ricerca ed elenco. Una casella per persona, "
+                    "account, PC, IP o testo: se riconosce un account, un PC o un IP apre la giornata. Periodo anche con «Date a scelta»; "
+                    "sotto «Altri filtri» Esito, Mostra (anche «Da guardare»), Tipo di evento, Fonte, «Anche i silenziati».",
+                    "«Eventi significativi» raggruppati, uno per riga o per persona, sistema, provenienza e tipo; «Mostra tutto» legge le righe "
+                    "originali di un giorno, con una ricerca di 12 secondi per volta che si può continuare.",
                     "Export del risultato: Excel e CSV fino a 20.000 righe, PDF al massimo 2000; in testa i filtri.",
                     "«Report»: periodo Mese, Trimestre, Anno o Personalizzato; nove report (al massimo 5000 righe ciascuno) in PDF ed Excel con "
                     "in fondo i sigilli del periodo per flusso e l'impronta SHA-256; il pacchetto per l'auditor è uno zip con INDICE.txt e "
@@ -435,11 +437,10 @@ GUIDA = {
                     "si scarica solo con il permesso di configurazione del SOC.",
                     "Silenzia… (solo chi configura) nasconde un evento ripetuto con motivo e scadenza; non si possono silenziare registri "
                     "cancellati o svuotati, audit modificato, aggiunte a gruppi di amministratori, criteri del dominio.",
-                    "«Archivi»: un elenco per tipo (Accessi, Accessi falliti, Amministratori, Account e gruppi, Sistema e servizi, Cartelle "
-                    "negate, SQL Server, Firewall e VPN, Syslog, Microsoft 365). «Eventi significativi» su un periodo, anche raggruppati; "
-                    "«Mostra tutto» legge le righe originali di un giorno, con una ricerca di 12 secondi per volta che si può continuare.",
-                    "Indagini (pulsante in Consulta o da Archivi › File, Stampe, USB; solo chi configura il SOC): file, stampe e chiavette "
-                    "USB si consultano solo aprendo un'indagine su una persona, un PC, un file o tutti, con motivo e periodo; vanno nel flusso «Riservati» anche quando li fa un amministratore.",
+                    "«Indagini» (anche da Archivi › File, Stampe, USB, dalla scheda di una persona o di un PC e dagli alert su file e USB): file, "
+                    "stampe e chiavette USB si consultano solo aprendo un'indagine su una persona, un PC, un file o tutti, con motivo e periodo; "
+                    "vanno nel flusso «Riservati» anche quando li fa un amministratore. Gli eventi spuntati con «Aggiungi alle prove» (massimo 200) "
+                    "restano dopo la chiusura e vanno nel «Verbale PDF» con motivo, numeri, sigilli ed esito.",
                     "Ogni ricerca, evento aperto, export, report e download resta nell'audit e nel flusso sigillato «Consultazioni», "
                     "anche il riquadro del registro visto nella scheda PC o persona.",
                 ]),
@@ -492,7 +493,7 @@ GUIDA = {
                     "alla scadenza; chi, quando, motivo e scadenza restano nella scheda, nel filtro «Rischio accettato» e in Soppressioni; "
                     "si revoca dalla scheda con motivo. Le sezioni «Accessi» e «Segnalazioni» della scheda si caricano dopo la pagina.",
                     "Alla scheda si arriva anche dal nome dell'utente nella scheda PC e in Dispositivi, dal pannello VPN, da Registro accessi › "
-                    "Consulta (giornata di un account), dalla scheda del dipendente in Anagrafica e da «Cerca o vai a…» (Ctrl+K).",
+                    "Archivi (giornata di un account), dalla scheda del dipendente in Anagrafica e da «Cerca o vai a…» (Ctrl+K).",
                 ]),
             ],
         },

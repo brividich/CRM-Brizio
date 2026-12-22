@@ -9,6 +9,14 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Registro accessi: una pagina sola, indagini con prove e verbale, audit riassunto (22/12/2026)
+- **Consulta e Archivi in una pagina sola** (`registro_log/views.eventi`, `archivi.py`, `views_archivi.py`, `consulta.py`, `templates/registro_log/eventi.html`; tolti `archivi.html` e la rotta `registro_log_archivi`, mai rilasciata): archivi a sinistra, ricerca, giornata, Silenzia, PDF, «Mostra tutto», raggruppamenti, date a scelta. I link di prima continuano a funzionare. Nomi unici: «Accessi falliti», «Cartelle negate», «Amministratori»; nuovo archivio «SQL Server».
+- **Filtri compatti**: ricerca e periodo su una riga, il resto sotto «Altri filtri» (aperto se ce n'è uno attivo).
+- **Indagini nel menu** e pulsante «Apri un'indagine» in scheda persona, scheda PC e negli alert su file a raffica e USB su server, col modulo già compilato (`schede.url_indagine`, `url_indagine_alert`).
+- **Prove e verbale PDF** (nuovo `registro_log/indagini.py`): gli eventi spuntati restano nell'indagine anche dopo la chiusura; il verbale riporta motivo, periodo, numeri, prove, sigilli ed esito.
+- **Audit**: gli eventi tolti dal catalogo non finiscono più uno per uno nell'audit; una voce per pulizia con motivo e numero (`archivio.traccia_pulizia`, politica v8). Le voci già scritte restano e `audit_archive` non le sposta (`audit_policy.STORICO_DA_TENERE`).
+- Migrazione `registro_log/0014_indagine_prove`; `collectstatic`. Guide e documenti aggiornati. Test: `registro_log/tests_archivi.py`, `core/test_audit_policy.py`, `core/test_audit_archive.py`.
+
 ### Registro accessi: ritocchi ad Archivi e File degli amministratori (22/12/2026)
 - Archivi: in «Mostra tutto» l'elenco a sinistra non mostra più i numeri del periodo, che non riguardano il giorno aperto; su schermi stretti l'elenco sta su una riga che scorre (`archivi.py`, `views_archivi.py`, `archivi.html`, `registro_log.css`).
 - File degli amministratori: la pagina non esce più dallo schermo, su PC e telefono. Nessuna migrazione; `collectstatic`.

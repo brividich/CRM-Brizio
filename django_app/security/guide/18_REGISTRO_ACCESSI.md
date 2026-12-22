@@ -9,7 +9,8 @@ Menu del SOC › **Registro accessi**, quattro schede:
 | Scheda | A cosa serve |
 | --- | --- |
 | **Panoramica** | stato della raccolta, riga dei sei numeri delle ultime 24 ore, «Da guardare», «Il registro è a norma?» (si apre da solo se qualcosa è da sistemare, altrimenti clic sul titolo) |
-| **Consulta** | ricerca di una persona, un PC o un IP, elenco degli eventi per sezione, filtri ed export; Indagini (solo chi configura) |
+| **Archivi** | ricerca di una persona, un PC o un IP, eventi per tipo, righe originali, filtri ed export |
+| **Indagini** | file, stampe e USB per un fatto da chiarire, con motivo, prove e verbale (solo chi configura) |
 | **Report** | nove report su un periodo, in PDF, Excel o zip, con i report già prodotti e l'invio programmato |
 | **Conformità** | terza riga: Requisiti, Amministratori di sistema, Archivio e sigilli, Verifica annuale, Conservazione e trattamento |
 
@@ -52,25 +53,27 @@ Otto controlli calcolati adesso, ognuno con il titolo che porta alla prova. Il b
 
 ### Riquadri e «Da guardare»
 
-Sei riquadri sulle **ultime 24 ore**: **Falliti ai dispositivi**, **Share negate**, **Attività degli amministratori**, **Gruppi privilegiati modificati**, **Eventi critici**, **Accessi fuori orario**. Ogni numero si calcola con lo stesso filtro della Consulta e il clic apre esattamente quelle righe.
+Sei riquadri sulle **ultime 24 ore**: **Accessi falliti**, **Cartelle negate**, **Attività degli amministratori**, **Gruppi privilegiati modificati**, **Eventi critici**, **Accessi fuori orario**. Ogni numero si calcola con lo stesso filtro degli Archivi e il clic apre esattamente quelle righe.
 
-**Da guardare**: ultimi **7 giorni**, eventi critici, da guardare e accessi di amministratori fuori orario, silenziati esclusi. Una riga per fatto (stesso tipo, stesso account, stesso sistema), con quante volte e l'ultima ora; la spiegazione si apre sul nome. Si vedono i primi **15** fatti: quando sono di più la riga in alto lo scrive. Il numero «Volte» apre la Consulta con **Mostra: Da guardare**, account e sistema esatti: le righe sono proprio quelle contate.
+**Da guardare**: ultimi **7 giorni**, eventi critici, da guardare e accessi di amministratori fuori orario, silenziati esclusi. Una riga per fatto (stesso tipo, stesso account, stesso sistema), con quante volte e l'ultima ora; la spiegazione si apre sul nome. Si vedono i primi **15** fatti: quando sono di più la riga in alto lo scrive. Il numero «Volte» apre gli Archivi con **Mostra: Da guardare**, account e sistema esatti: le righe sono proprio quelle contate.
 
-## Consulta
+## Archivi
 
-Una casella sola: **Persona, account, PC, indirizzo IP o testo** (es. `mrossi`, `DOMINIO\mrossi`, `PC-UFF12`, `10.0.0.51`). Il vecchio indirizzo «Persona o PC» (`/soc/registro-log/persona/`) porta qui.
+Una pagina sola per cercare ed esaminare gli eventi (ha preso il posto di «Consulta»: i vecchi indirizzi aprono questa). A sinistra gli archivi col numero di eventi, a destra ricerca ed elenco.
 
-**La giornata.** Se la ricerca riconosce un account, un PC o un IP si apre la scheda scura in alto (per un account: nome dall'anagrafica, «Amministratore», account disabilitato, persona cessata, gruppi privilegiati) con **Primo accesso del giorno**, **Sistemi usati · 7 giorni** (per un PC o un IP: **Persone**) e **Non riusciti · 7 giorni**. Sotto la giornata in ordine di ora, con frecce e calendario per cambiare giorno, e a lato **PC e sistemi usati** (o **Chi ha fatto accesso**) negli ultimi 7 giorni. File, stampe e USB non compaiono mai: si consultano solo dentro un'indagine. Pulsanti **Scheda utente** e **Account AD**.
+**Archivi**: **Tutti**, **Accessi**, **Accessi falliti**, **Cartelle negate**, **Amministratori**, **Account e gruppi**, **Sistema e log**, **SQL Server**, **Firewall e VPN**, **Microsoft 365**, **Apparati**. «Amministratori» mostra tutto ciò che hanno fatto gli account privilegiati o con nomina, qualunque cosa sia. «Microsoft 365» e «Apparati» mostrano tutto ciò che arriva da quelle fonti.
 
-**Sezioni** (chip con il numero del periodo): **Tutti**, **Accessi**, **Falliti ai dispositivi**, **Share negate**, **Amministratori di dominio**, **Account e gruppi**, **Sistema e log**, **Firewall e VPN**, **Microsoft 365**, **Apparati**. «Amministratori di dominio» non è un tipo di evento: mostra tutto ciò che hanno fatto gli account privilegiati o con nomina, qualunque cosa sia. «Microsoft 365» e «Apparati» mostrano tutto ciò che arriva da quelle fonti. I vecchi indirizzi `?sezione=syslog` aprono «Apparati».
+**Cercare**: una casella per **persona, PC, indirizzo IP o testo** (es. `mrossi`, `DOMINIO\mrossi`, `PC-UFF12`, `10.0.0.51`) e il **Periodo** (Ultime 24 ore, 7 giorni, 30 giorni, 90 giorni, Un anno, **Date a scelta**). Sotto **Altri filtri**: **Esito**, **Mostra** (Solo amministratori, Fuori orario, Critici, Da guardare), **Tipo di evento**, **Fonte**, **Anche i silenziati**. Il pulsante dice quanti sono attivi. Una riga ripete in parole i filtri in vigore; gli stessi valgono per i file scaricati.
 
-**Filtri**: **Periodo** (Ultime 24 ore, 7 giorni, 30 giorni, 90 giorni, Un anno), **Esito** (Tutti, Riusciti, Non riusciti), **Mostra** (Tutti, Solo amministratori, Fuori orario, Critici, Da guardare), **Tipo di evento**, **Fonte**, **Anche i silenziati**. Sotto i filtri una riga dice in parole quali sono attivi e quanti eventi sono silenziati. Nell'indirizzo `?account=` si può ripetere (più account della stessa persona) e trova anche `DOMINIO\nome`; `?host=` trova anche il nome completo con il dominio. Gli stessi filtri valgono per gli export, i riquadri e i report.
+**La giornata.** Se la ricerca riconosce un account, un PC o un IP si apre la scheda scura (per un account: nome dall'anagrafica, «Amministratore», account disabilitato, persona cessata, gruppi privilegiati) con **Primo accesso del giorno**, **Sistemi usati · 7 giorni** (per un PC o un IP: **Persone**) e **Non riusciti · 7 giorni**. Sotto la giornata in ordine di ora, con frecce e calendario, e a lato **PC e sistemi usati** (o **Chi ha fatto accesso**). Pulsanti **Scheda utente** e **Account AD**.
 
-**Raggruppati** (di serie): lo stesso evento della stessa persona sullo stesso sistema è una riga, con quante volte e dalla prima all'ultima ora; **Vedi tutti** apre le singole volte, **Uno per riga** mostra ogni evento. Il nome dell'account apre la sua giornata, l'ora il dettaglio.
+**Come mostrare gli eventi significativi**: **Raggruppati** (di serie: lo stesso evento della stessa persona sullo stesso sistema è una riga; **Vedi tutti** apre le singole volte), **Uno per riga**, **Per persona**, **Per sistema**, **Per provenienza**, **Per tipo di evento** (un clic sul nome filtra). L'ora apre il dettaglio, il nome dell'account la sua giornata.
 
-**Scaricare il risultato**: **Excel** e **CSV** fino a **20.000** righe, **PDF** al massimo le prime **2000**. In testa a ogni file periodo, filtri e limite; il CSV ha anche la colonna «flusso». Ogni export resta tra le consultazioni.
+**Mostra tutto** (senza i numeri a sinistra, che valgono per il periodo): le righe originali di **un giorno**, dal file dell'archivio, nell'ordine di arrivo e 200 alla volta (**Altre righe**). Si filtra per testo, ora di arrivo («Ricevute dalle») e ID evento; ogni riga si apre coi campi originali. La ricerca si ferma dopo **12 secondi** e lo dice: **Continua la ricerca** riparte da lì. Si leggono i giorni ancora conservati.
 
-**Indagini**: pulsante in alto a destra, solo per chi configura il SOC (vedi «Indagini: file, stampe e USB»).
+**Scaricare**: **Excel** e **CSV** fino a **20.000** righe, **PDF** le prime **2000** (non in «Mostra tutto»). In testa periodo, filtri e limite; se il file non è completo c'è scritto. Ogni file scaricato resta tra le consultazioni.
+
+**Solo da un'indagine** (**File**, **Stampe**, **USB**): si vede solo quanti eventi ci sono nel periodo, per tutte le persone insieme anche se è attiva una ricerca. Per aprirli si continua un'indagine aperta o se ne apre una. Quelli degli amministratori sono in **File degli amministratori**.
 
 ### Il dettaglio di un evento
 
@@ -82,7 +85,7 @@ Il resto resta solo nell'archivio sigillato.
 
 - Accessi veri delle persone: **accesso al dominio** (visto dal controller di dominio, si ripete quando il biglietto Kerberos scade, ogni 10 ore), console, desktop remoto, sblocchi. Gli accessi di rete (cartelle, criteri di gruppo, posta) solo per gli amministratori. Esclusi account dei computer (`$`), account di sistema (anche «SERVIZIO LOCALE», «SERVIZIO DI RETE»), IIS e servizi.
 - Accessi non riusciti con il motivo (password sbagliata, utente inesistente, account bloccato…), anche Kerberos e NTLM; **biglietti Kerberos rifiutati (4769)** solo se acceso sulla fonte.
-- **Accesso a una cartella condivisa negato** (5145 con esito Errore), sezione Share negate.
+- **Accesso a una cartella condivisa negato** (5145 con esito Errore), archivio Cartelle negate.
 - Account creati, eliminati, abilitati, disabilitati, bloccati, password reimpostate; aggiunte e rimozioni dai gruppi (critico se è un gruppo di amministratori).
 - **Oggetto di Active Directory creato, modificato o eliminato** (5136, 5137, 5141), **Criterio di gruppo (GPO)** cambiato, **Criteri del dominio cambiati** (4739: password, blocco, Kerberos; critico).
 - **Credenziali di un amministratore usate esplicitamente** (4648, solo se l'account usato è privilegiato).
@@ -111,15 +114,6 @@ Gli eventi importanti diventano alert secondo gli interruttori di Impostazioni �
 - **Raccolta interrotta**: l'alert si chiude da solo quando la raccolta riprende.
 - **Firewall** (titoli che iniziano con «Firewall:»): minacce **un alert per PC, tipo e giorno** con il numero di rilevamenti e il nome del PC (da WatchGuard Endpoint Security o dal DHCP); **tunnel VPN giù** da più di 15 minuti e **interfaccia giù** da più di 5 (si chiudono da soli quando il Firebox scrive che sono tornati su); controllo del link e SD-WAN, e cluster, un alert al giorno (chiuso dopo 24 ore senza nuovi problemi); **licenze** scadute (alto) o in scadenza entro 30 giorni (medio), un alert per licenza al mese.
 
-## Archivi
-
-Scheda **Archivi**: a sinistra gli archivi col numero di eventi, a destra la griglia. **Accessi**, **Accessi falliti**, **Amministratori**, **Account e gruppi**, **Sistema e servizi**, **Cartelle negate**, **SQL Server**, **Firewall e VPN**, **Syslog**, **Microsoft 365**.
-
-- **Eventi significativi** (di partenza): 7 giorni, altri periodi o **Date a scelta**; ricerca di persona, PC, IP o testo, esito, tipo di evento, fonte. **Uno per riga** oppure **Per persona**, **Per sistema**, **Per provenienza**, **Per tipo di evento**: un clic sul nome filtra gli eventi. I silenziati restano fuori se non si spunta «Anche i silenziati».
-- **Mostra tutto** (senza i numeri a sinistra, che valgono per il periodo): le righe originali di **un giorno**, dal file dell'archivio, nell'ordine di arrivo e 200 alla volta (**Altre righe**). Si filtra per testo, ora di arrivo («Ricevute dalle») e ID evento; ogni riga si apre coi campi originali. La ricerca si ferma dopo **12 secondi** e lo dice: **Continua la ricerca** riparte da lì. Si leggono i giorni ancora conservati.
-- **Excel** e **CSV**: al massimo 20.000 righe, con i filtri in testa. Se il file non è completo c'è scritto.
-- **File**, **Stampe** e **USB** («Solo da un'indagine»): si vede solo quanti eventi ci sono nel periodo, per tutte le persone insieme anche se è attiva una ricerca. Per aprirli si continua un'indagine aperta o se ne apre una. Quelli degli amministratori sono in **File degli amministratori**.
-
 ## Report
 
 Si sceglie il periodo con i chip **Mese**, **Trimestre**, **Anno** o **Personalizzato** (dal / al), poi **Applica**. Di serie il mese in corso; la fine non va mai oltre oggi. La riga sotto dice il periodo, il limite di **5000** righe per report e quanti giorni sono sigillati su quelli attesi.
@@ -129,7 +123,7 @@ Si sceglie il periodo con i chip **Mese**, **Trimestre**, **Anno** o **Personali
 | Accessi non riusciti | tentativi falliti e account bloccati su dispositivi, server, apparati, SQL Server e Microsoft 365 |
 | Attività degli amministratori | tutto ciò che hanno fatto gli account privilegiati e gli amministratori nominati |
 | Modifiche ad account e gruppi privilegiati | account, gruppi di amministratori, GPO, criteri del dominio |
-| Share negate | accessi negati alle cartelle condivise, per persona e cartella |
+| Cartelle negate | accessi negati alle cartelle condivise, per persona e cartella |
 | Integrità e continuità dell'archivio | sigilli per giorno e flusso, verifiche, copie, interruzioni |
 | Chi ha consultato il registro | ricerche, eventi aperti, export, download, modifiche (solo chi configura) |
 | Conservazione e cancellazioni | durata per flusso, giorni eliminati, manutenzione |
@@ -313,16 +307,18 @@ Scheda **File degli amministratori** (Registro accessi): cosa hanno fatto su fil
 Accessi ai file, stampe e dispositivi USB sono **controlli sull'attività delle persone** (art. 4 dello Statuto dei lavoratori, GDPR):
 
 - si accendono sulle fonti solo dopo la conferma **«Informativa ai dipendenti e accordi verificati»** in Fonti › Impostazioni;
-- vanno nel flusso **Riservati** (3 mesi di serie), anche quando li fa un amministratore, e **non compaiono** in Panoramica, Consulta, dettagli, report o verifica annuale;
-- si consultano **solo dentro un'indagine** (Consulta › **Indagini**, solo chi configura il SOC), da aprire quando è stato rilevato un problema.
+- vanno nel flusso **Riservati** (3 mesi di serie), anche quando li fa un amministratore, e **non compaiono** in Panoramica, Archivi, dettagli, report o verifica annuale;
+- si consultano **solo dentro un'indagine** (scheda **Indagini**, solo chi configura il SOC), da aprire quando è stato rilevato un problema.
 
 **Quando**: c'è un fatto da chiarire (file spariti, sospetto che dei disegni siano usciti). Non serve a controllare come lavora una persona.
 
-**Aprire un'indagine** (Consulta › **Indagini**, oppure Archivi › File, Stampe o USB): **Su cosa indaghi** (*Una persona*: account; *Un PC o un server*: nome o IP; *Un file, una cartella, una stampante o una chiavetta*: parte del nome; *Tutti, nel periodo*), date, riferimento e motivo.
+**Aprire un'indagine**: dalla scheda **Indagini**, da Archivi › File, Stampe o USB, oppure con **Apri un'indagine** nella scheda di una persona, nella scheda di un PC e negli alert su file a raffica e USB collegata a un server (persona o PC, giorno e numero dell'alert sono già scritti: resta il motivo). **Cosa si compila**: **Su cosa indaghi** (*Una persona*: account; *Un PC o un server*: nome o IP; *Un file, una cartella, una stampante o una chiavetta*: parte del nome; *Tutti, nel periodo*), date, riferimento e motivo.
 
 **Dentro**: riquadri **File**, **Stampe**, **USB** e, se ci sono persone indicate, **Accessi** (dove sono entrate nel periodo, anche i non riusciti). Per ogni riquadro i primi 5 nomi per persone, sistemi e file; filtri **Cerca**, **Giorno**, **Operazione**; ogni riga apre l'evento sigillato; **Excel** (20.000 righe) e **CSV** (100.000). Se il periodo parte prima di quanto si conservano i dati riservati, un avviso dice da quando ci sono.
 
-**Chiudi l'indagine** con l'esito: da quel momento i dati non si consultano più da lì; per riguardarli se ne apre un'altra.
+**Prove e verbale**: si spuntano gli eventi che contano e si preme **Aggiungi alle prove** (al massimo 200). Restano scritti nell'indagine con giorno, flusso e riga dell'archivio, anche dopo la chiusura e la scadenza dei dati; **Togli** solo finché è aperta. **Verbale PDF** riporta motivo, periodo, numeri, prove, sigilli dei giorni citati ed esito; se l'indagine è aperta c'è scritto «verbale provvisorio».
+
+**Chiudi l'indagine** con l'esito: da quel momento restano solo le prove scelte e il verbale, gli altri dati non si consultano più da lì; per riguardarli se ne apre un'altra.
 
 Cosa si raccoglie: **Accessi ai file** (*Modifiche, eliminazioni e permessi* oppure *Anche le letture*; le «eliminazioni» fatte da Office e dai CAD sono salvataggi e compaiono come **Salvato**), **Cartelle sorvegliate** (`D:\Dati\Progetti | letture, scritture, eliminazioni`), **Stampe** (evento 307; il nome del documento solo con «Registra anche il nome del documento»), **Dispositivi USB** (chiavette collegate e file copiati, aperti o eliminati su un'unità rimovibile).
 

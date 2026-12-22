@@ -15,7 +15,7 @@ from django.db import connection
 from django.test import TestCase
 from django.utils import timezone
 
-from core import audit_archive as svc
+from core import audit_policy, audit_archive as svc
 from core.models import AuditLog
 
 
@@ -289,12 +289,18 @@ class AuditArchiveModuloTests(TestCase):
         self.assertEqual(cat[self.riepilogo], "update_nullo")
         self.assertEqual(cat[self.anagrafica], "keep")
 
+    def test_storico_del_registro_accessi_non_si_sposta(self):
+        # fuori dall'audit dalla v8, ma le voci già scritte restano (scelta del 22/12/2026)
+        self.assertEqual(audit_policy.classify_key("registro_log.eventoregistro"), "excluded")
+        self.assertEqual(svc.classify_row({"azione": "auto_delete", "modulo": "registro_log",
+                                           "dettaglio": {"model": "EventoRegistro", "pk": "1", "valori": {"account": "a"}}}), "keep")
+
     def test_plan_solo_i_moduli_chiesti(self):
         out = io.StringIO()
         call_command("audit_archive", "--plan", "--json", "--modulo", "produzione,registro_log,security", stdout=out)
         payload = json.loads(out.getvalue())
         self.assertEqual(payload["moduli"], ["produzione", "registro_log", "security"])
-        self.assertEqual(payload["policy_version"], 6)
+        self.assertEqual(payload["policy_version"], audit_policy.AUDIT_POLICY_VERSION)
         self.assertEqual(payload["righe_lette"], 4 + 2 + 3 + 2)          # le 5 di automazioni non si leggono nemmeno
         self.assertEqual(payload["righe_interessate"], 4 + 1 + 3 + 2)
         self.assertEqual({g["modulo"] for g in payload["gruppi"]}, {"produzione", "registro_log", "security"})

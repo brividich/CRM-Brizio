@@ -1,4 +1,4 @@
-"""Archivi del Registro accessi: una griglia per tipo di evento, come in un raccoglitore di log.
+"""Archivi del Registro accessi (pagina ``views.eventi``): una griglia per tipo di evento, come in un raccoglitore di log.
 
 Due modi di leggere lo stesso archivio:
 
@@ -16,20 +16,19 @@ import json
 import re
 import time
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 
 from django.db.models import Count, Max, Min, Q
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
-from . import archivio, consulta, file_ads, flussi, regole, sezioni
+from . import archivio, consulta, file_ads, flussi, regole, sezioni, spiegazioni
 
 RIGHE_TUTTO = 200  # righe per pagina in «Mostra tutto»
 SECONDI_TUTTO = 12  # tempo massimo di ricerca nel file per una pagina
 SECONDI_EXPORT = 45
 LIMITE_EXPORT_TUTTO = 20000
 
-SQL_ID = (18453, 18454, 18456, 33205)
 _FLUSSI_WINDOWS = (flussi.TUTTO, flussi.ADS, flussi.ACCESSI)
 
 
@@ -46,135 +45,59 @@ class Archivio:
     riservato: str = ""  # vista dell'indagine: file | stampe | usb
 
 
+def _sezione(codice: str, **kw) -> Archivio:
+    """Un archivio che è anche una sezione del catalogo: nome e spiegazione stanno in un posto solo."""
+    return Archivio(codice, regole.SEZIONI[codice][0] if codice else "Tutti", spiegazioni.SEZIONI_TESTO[codice], **kw)
+
+
+_CON_APPARATI = _FLUSSI_WINDOWS + (flussi.APPARATI,)
 ARCHIVI: dict[str, Archivio] = {a.codice: a for a in (
-    Archivio("accessi", "Accessi", "Entrate e uscite da PC, server e dominio",
-             ids=(4624, 4634, 4647, 4672, 4768, 4769, 4776), esito="ok"),
-    Archivio("falliti", "Accessi falliti", "Tentativi non riusciti e account bloccati",
-             ids=(4625, 4740, 4768, 4769, 4771, 4776), esito="ko"),
-    Archivio("amministratori", "Amministratori", "Tutto ciò che fanno gli account con privilegi", flussi=(flussi.ADS,)),
-    Archivio("account", "Account e gruppi", "Creazioni, modifiche, gruppi, criteri del dominio",
-             ids=(4648, *range(4720, 4727), *range(4728, 4734), 4738, 4739, 4756, 4757, 4767, 5136, 5137, 5141)),
-    Archivio("sistema", "Sistema e servizi", "Avvii, servizi installati, registri cancellati, orologio",
-             ids=(104, 1102, 4616, 4697, 4698, 4719, 6005, 6006, 6008, 7045)),
-    Archivio("share", "Cartelle negate", "Accessi negati alle cartelle condivise", ids=(5145,)),
-    Archivio("sql", "SQL Server", "Accessi e controlli dei database", ids=SQL_ID),
-    Archivio("firewall", "Firewall e VPN", "Minacce, tunnel e collegamenti del Firebox",
-             flussi=(flussi.TUTTO, flussi.ADS, flussi.ACCESSI, flussi.APPARATI), chiave="raw", contiene="msg_id="),
-    Archivio("apparati", "Syslog", "Apparati di rete, server fisici, NAS, ESXi",
-             flussi=(flussi.TUTTO, flussi.ADS, flussi.ACCESSI, flussi.APPARATI), chiave="raw"),
-    Archivio("m365", "Microsoft 365", "Accessi e operazioni nel cloud", chiave="m365"),
+    _sezione("", flussi=_CON_APPARATI),
+    _sezione("accessi", ids=(4624, 4634, 4647, 4672, 4768, 4769, 4776), esito="ok"),
+    _sezione("falliti", ids=(4625, 4740, 4768, 4769, 4771, 4776), esito="ko"),
+    _sezione("share", ids=(5145,)),
+    _sezione("amministratori", flussi=(flussi.ADS,)),
+    _sezione("account", ids=(4648, *range(4720, 4727), *range(4728, 4734), 4738, 4739, 4756, 4757, 4767, 5136, 5137, 5141)),
+    _sezione("sistema", ids=(104, 1102, 4616, 4697, 4698, 4719, 6005, 6006, 6008, 7045)),
+    _sezione("sql", ids=sezioni.EVENTI_SQL_ID),
+    _sezione("firewall", flussi=_CON_APPARATI, chiave="raw", contiene="msg_id="),
+    _sezione("m365", chiave="m365"),
+    _sezione("apparati", flussi=_CON_APPARATI, chiave="raw"),
     Archivio("file", "File", "File aperti, modificati, eliminati", riservato="file"),
     Archivio("stampe", "Stampe", "Documenti stampati", riservato="stampe"),
     Archivio("usb", "USB", "Chiavette collegate e file copiati", riservato="usb"),
 )}
-GRUPPI = (("evento", "Uno per riga"), ("account", "Per persona"), ("host", "Per sistema"), ("ip_origine", "Per provenienza"),
+GRUPPI = (("", "Raggruppati"), ("evento", "Uno per riga"), ("account", "Per persona"), ("host", "Per sistema"), ("ip_origine", "Per provenienza"),
           ("categoria", "Per tipo di evento"))
 
 
-# ── Eventi puliti (catalogo) ─────────────────────────────────────────────────
+def dell_indirizzo(get, f: consulta.Filtri) -> Archivio:
+    """L'archivio di ``?sezione=`` (anche i nomi vecchi delle sezioni e i riservati), «Tutti» se manca."""
+    codice = get.get("sezione") or ""
+    return ARCHIVI[codice] if codice and codice in ARCHIVI else ARCHIVI[f.sezione]
 
 
-@dataclass
-class Periodo:
-    dal: date
-    al: date
-    giorni: str = ""  # il periodo pronto scelto, vuoto con le date a mano
-
-    @property
-    def testo(self) -> str:
-        if self.giorni:
-            return dict(consulta.PERIODI)[self.giorni].lower()
-        return f"dal {self.dal:%d/%m/%Y} al {self.al:%d/%m/%Y}"
-
-    def filtra(self, qs):
-        if self.giorni:
-            return qs.filter(quando__gte=timezone.now() - timedelta(days=int(self.giorni)))
-        inizio = timezone.make_aware(datetime.combine(self.dal, datetime.min.time()))
-        fine = timezone.make_aware(datetime.combine(self.al + timedelta(days=1), datetime.min.time()))
-        return qs.filter(quando__gte=inizio, quando__lt=fine)
-
-
-def data_da(valore) -> date | None:
-    try:
-        return date.fromisoformat(str(valore or "").strip()[:10])
-    except ValueError:
-        return None
-
-
-def periodo_da(get) -> Periodo:
-    """``giorni=`` (periodo pronto) oppure ``dal=``/``al=``; di partenza 7 giorni."""
-    oggi = timezone.localdate()
-    dal, al = data_da(get.get("dal")), data_da(get.get("al"))
-    if get.get("giorni") == "date" and (dal or al):
-        dal, al = dal or al, al or oggi
-        return Periodo(min(dal, al), max(dal, al))
-    giorni = get.get("giorni") if get.get("giorni") in dict(consulta.PERIODI) else "7"
-    return Periodo(oggi - timedelta(days=int(giorni)), oggi, giorni)
-
-
-def _filtra(qs, a: Archivio):
-    return qs.filter(event_id__in=SQL_ID) if a.codice == "sql" else sezioni.filtra(qs, a.codice)
-
-
-def base(f: consulta.Filtri, p: Periodo):
-    """Gli eventi puliti del periodo con i filtri della pagina, senza file/stampe/USB e senza i silenziati."""
-    from . import silenzi
-    from .models import EventoRegistro
-
-    qs = p.filtra(EventoRegistro.objects.exclude(categoria__in=regole.CATEGORIE_RISERVATE))
-    if not f.silenziati:
-        qs = silenzi.escludi(qs, silenzi.regole_in_vigore())
-    return consulta.applica(qs, f, con_sezione=False)
-
-
-def eventi(a: Archivio, f: consulta.Filtri, p: Periodo):
-    return _filtra(base(f, p), a)
-
-
-def riservati(a: Archivio, p: Periodo) -> int:
+def riservati(a: Archivio, f: consulta.Filtri) -> int:
     """Quanti eventi riservati nel periodo: solo il numero, mai con i filtri per persona o testo."""
     from .models import EventoRegistro
 
-    return p.filtra(EventoRegistro.objects.filter(categoria__in=file_ads.GRUPPI_RISERVATI[a.riservato][1])).count()
+    return f.nel_periodo(EventoRegistro.objects.filter(categoria__in=file_ads.GRUPPI_RISERVATI[a.riservato][1])).count()
 
 
-def elenco(f: consulta.Filtri, p: Periodo, *, con_numeri: bool = True) -> list[dict]:
-    """Gli archivi col numero di eventi: con i filtri della pagina, tranne i riservati (solo il periodo).
+def elenco(sotto, f: consulta.Filtri, *, con_numeri: bool = True) -> list[dict]:
+    """Gli archivi col numero di eventi di ``sotto`` (i filtri della pagina senza l'archivio); riservati: solo il periodo.
 
     Senza numeri in «Mostra tutto»: sarebbero quelli puliti di un altro periodo, accanto alle righe di un giorno.
     """
     if not con_numeri:
         return [{"a": a, "n": None} for a in ARCHIVI.values()]
-    qs = base(f, p)
-    return [{"a": a, "n": riservati(a, p) if a.riservato else _filtra(qs, a).count()} for a in ARCHIVI.values()]
+    return [{"a": a, "n": riservati(a, f) if a.riservato else sezioni.filtra(sotto, a.codice).count()} for a in ARCHIVI.values()]
 
 
 def raggruppa(qs, campo: str):
     return (qs.values(campo).annotate(n=Count("id"), primo=Min("quando"), ultimo=Max("quando"),
                                       falliti=Count("id", filter=Q(esito="ko")))
             .order_by("-n", campo))
-
-
-def descrizione(a: Archivio, f: consulta.Filtri, p: Periodo) -> str:
-    parti = [f"Archivio: {a.etichetta}", f"Periodo: {p.testo}"]
-    if f.esito:
-        parti.append(f"Esito: {dict(consulta.ESITI)[f.esito].lower()}")
-    if f.categoria:
-        parti.append(f"Tipo di evento: {regole.CATEGORIE[f.categoria][0]}")
-    if f.fonte:
-        from .models import FonteLog
-
-        parti.append(f"Fonte: {FonteLog.objects.filter(pk=int(f.fonte)).values_list('nome', flat=True).first() or f.fonte}")
-    if f.chi:
-        parti.append(f"{consulta.TIPI_CHI.get(f.tipo_chi, 'Persona')}: {f.chi}")
-    if f.testo:
-        parti.append(f"Testo cercato: {f.testo}")
-    if f.account:
-        parti.append(f"Account: {f.account}")
-    if f.host:
-        parti.append(f"Sistema: {f.host}")
-    parti.append("silenziati compresi" if f.silenziati else "senza gli eventi silenziati")
-    return " · ".join(parti)
 
 
 # ── Mostra tutto (righe originali di un giorno) ──────────────────────────────

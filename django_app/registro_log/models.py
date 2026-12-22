@@ -532,6 +532,10 @@ class Indagine(models.Model):
     chiusa_il = models.DateTimeField(null=True, blank=True)
     chiusa_da = models.CharField(max_length=150, blank=True, default="")
     esito = models.TextField(blank=True, default="")
+    # Eventi scelti come prova, copiati qui: il catalogo riservato si tiene pochi mesi, il verbale deve restare leggibile.
+    # Si scrivono con ``update()``: con ``save()`` nomi e file finirebbero anche nell'audit automatico del portale.
+    prove = models.JSONField(default=list, blank=True)
+    numeri = models.JSONField(default=dict, blank=True, help_text="Conteggi al momento della chiusura, per il verbale.")
 
     class Meta:
         ordering = ["-aperta_il"]
@@ -551,6 +555,12 @@ class Indagine(models.Model):
         if self.filtro_testo:
             parti.append(f"«{self.filtro_testo}»")
         return " · ".join(parti) or "tutte le persone"
+
+    @property
+    def prove_lette(self) -> list[dict]:
+        from django.utils.dateparse import parse_datetime
+
+        return [{**p, "quando": parse_datetime(p["quando"])} for p in self.prove]
 
     @property
     def aperta(self) -> bool:

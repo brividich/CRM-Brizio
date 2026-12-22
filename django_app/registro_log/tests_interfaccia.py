@@ -85,7 +85,7 @@ class MenuTests(_Base):
     def test_cinque_schede_e_terza_riga_conformita(self):
         html = self.pulita(self.client.get(reverse("security:registro_log_ads")))
         sub = self._nav(html, "soc-subnav")
-        self.assertEqual([x.split(">")[-1] for x in sub.split("</a>")[:-1]], ["Panoramica", "Consulta", "Archivi",
+        self.assertEqual([x.split(">")[-1] for x in sub.split("</a>")[:-1]], ["Panoramica", "Archivi", "Indagini",
                                                                                "File degli amministratori", "Report", "Conformità"])
         self.assertIn('aria-current="page">Conformità', sub)
         terza = self._nav(html, "soc-subsub")
@@ -102,7 +102,7 @@ class MenuTests(_Base):
         html = self.pulita(self.client.get(reverse("security:registro_log_account")))
         self.assertIn('aria-current="page">Account AD', self._nav(html, "soc-subnav"))
         html = self.pulita(self.client.get(reverse("security:registro_log_indagini")))
-        self.assertIn('aria-current="page">Consulta', self._nav(html, "soc-subnav"))
+        self.assertIn('aria-current="page">Indagini', self._nav(html, "soc-subnav"))
 
     def test_senza_permesso_di_consultazione_niente_voci_del_registro(self):
         from django.test import RequestFactory
@@ -126,7 +126,7 @@ class PanoramicaTests(_Base):
         self.assertEqual(len(controlli), 8)
         for c in controlli:  # ogni controllo porta a una pagina che si apre
             self.assertEqual(self.client.get(c["prova"].split("#")[0]).status_code, 200, c["codice"])
-        # ogni riquadro conta le righe della pagina Consulta che apre
+        # ogni riquadro conta le righe della pagina Archivi che apre
         riquadri = r.context["riquadri"]
         self.assertEqual(len(riquadri), 6)
         for q in riquadri:
@@ -161,7 +161,7 @@ class ConsultaTests(_Base):
         url = reverse("security:registro_log_eventi")
         r = self.client.get(url, {"giorni": "7", "sezione": "falliti", "esito": "ko", "export": "csv"})
         righe = list(csv.reader(io.StringIO(r.content.decode("utf-8-sig")), delimiter=";"))
-        self.assertTrue(righe[1][0].startswith("Filtri: Periodo: 7 giorni · Sezione: Falliti ai dispositivi"))
+        self.assertTrue(righe[1][0].startswith("Filtri: Periodo: 7 giorni · Archivio: Accessi falliti"))
         self.assertIn("Esito: non riusciti", righe[1][0])
         self.assertEqual(righe[3][0], "quando")
         self.assertEqual(len(righe) - 4, 5)
@@ -182,7 +182,9 @@ class ConsultaTests(_Base):
         self.assertEqual(r.context["totale"], 1)
         self.assertContains(r, reverse("security:registro_log_indagini"))
         # chi consulta ma non configura il SOC
-        with mock.patch("registro_log.views.puo_configurare", return_value=False):
+        with mock.patch("registro_log.views.puo_configurare", return_value=False), \
+                mock.patch("security.services.configuration.can_manage_security_config", return_value=False), \
+                mock.patch("security.templatetags.security_config_nav.can_manage_security_config", return_value=False, create=True):
             r = self.client.get(url, {"giorni": "1"})
             self.pulita(r)
             self.assertNotContains(r, reverse("security:registro_log_indagini"))
