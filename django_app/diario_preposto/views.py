@@ -598,7 +598,6 @@ def ispezione_nuova(request):
     )
 
 
-@login_required
 def _richiesta_formazione_url(request, segnalazione) -> str:
     """«Richiedi formazione» (14/12/2026): richiesta di competenze precompilata con il lavoratore coinvolto e
     il riferimento alla segnalazione. Solo con un lavoratore scelto e per chi può scrivere nel diario."""
@@ -613,6 +612,7 @@ def _richiesta_formazione_url(request, segnalazione) -> str:
             f"{urlencode({'tipo': 'competenza', 'persona': segnalazione.lavoratore_legacy_id, 'motivazione': motivo})}")
 
 
+@login_required
 def dettaglio(request, pk):
     from .scheda import infografica
     from .storyline import costruisci_storyline

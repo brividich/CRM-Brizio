@@ -85,11 +85,16 @@ def rinomina(cat: CompetenzaCatalogo, nuovo_nome: str) -> int:
 
 @transaction.atomic
 def unisci(da: CompetenzaCatalogo, in_: CompetenzaCatalogo) -> int:
-    """Le voci di ``da`` passano a ``in_`` (col suo nome); ``da`` si spegne.
+    """Le voci di ``da`` passano a ``in_`` (col suo nome); ``da`` si spegne. Seguono richieste e sessioni formative.
 
     Una mansione che ha già entrambe le competenze attive non si unisce: i livelli
     registrati sulle due voci andrebbero scelti a mano.
     """
+    from ..models_richieste import RichiestaCompetenze
+    from ..models_sessioni import SessioneFormativa, SessioneRiga
+    from .competenze_ricalcolo import ricalcola
+    from .sessioni import allinea_righe
+
     if da.pk == in_.pk:
         raise ValueError("Una competenza non si unisce a sé stessa.")
     doppie = (set(VoceMacchinaCatalogo.objects.filter(catalogo=da, attiva=True).values_list("mansione_id", flat=True))
@@ -99,6 +104,8 @@ def unisci(da: CompetenzaCatalogo, in_: CompetenzaCatalogo) -> int:
         nomi = ", ".join(CompetenzaSkm.objects.filter(pk__in=doppie).order_by("display").values_list("display", flat=True))
         raise ValueError(f"Queste mansioni hanno già entrambe le competenze: {nomi}. Togline una dalla mansione, poi unisci.")
     n = VoceMacchinaCatalogo.objects.filter(catalogo=da).update(catalogo=in_, nome=in_.nome)
+    RichiestaCompetenze.objects.filter(competenza=da).update(competenza=in_)
+    SessioneRiga.objects.filter(catalogo=da).update(catalogo=in_)
     # Chi ha un livello su tutte e due tiene quello della competenza che resta.
     gia = set(LivelloCompetenza.objects.filter(catalogo=in_).values_list("legacy_anagrafica_id", flat=True))
     for x in LivelloCompetenza.objects.filter(catalogo=da):
@@ -110,6 +117,13 @@ def unisci(da: CompetenzaCatalogo, in_: CompetenzaCatalogo) -> int:
     ValutazioneCompetenzaStorico.objects.filter(catalogo=da).update(catalogo=in_)
     da.attiva = False
     da.save(update_fields=["attiva", "updated_at"])
+    # Chi aveva due livelli ora ne ha uno solo: sessioni aperte e mansioni lo seguono.
+    persone = dict(LivelloCompetenza.objects.filter(catalogo=in_).values_list("legacy_anagrafica_id", "livello"))
+    for lid in set(SessioneRiga.objects.filter(catalogo=in_, sessione__stato__in=SessioneFormativa.STATI_APERTI)
+                   .values_list("legacy_anagrafica_id", flat=True)):
+        allinea_righe(lid, in_.pk, persone.get(lid, ""), da="Unione delle competenze")
+    ricalcola(persone, mansioni_ids=VoceMacchinaCatalogo.objects.filter(catalogo=in_, attiva=True, mansione__isnull=False)
+              .values_list("mansione_id", flat=True), motivo="competenze unite")
     return n
 
 
@@ -150,6 +164,9 @@ def scrivi_livello(legacy_id: int, catalogo_id: int, livello: str, *, voce: Voce
     ValutazioneCompetenzaStorico.objects.create(
         legacy_anagrafica_id=legacy_id, voce=voce, catalogo_id=catalogo_id, mansione_id=mansione_id,
         competenza_nome=nome[:150], livello_prima=prima, livello=livello, valutato_da=(da or "")[:200])
+    from .sessioni import allinea_righe
+
+    allinea_righe(legacy_id, catalogo_id, livello, da=da)
     return prima
 
 

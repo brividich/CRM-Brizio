@@ -280,6 +280,8 @@ def motivo_non_valuta(a, riga: Riga) -> str:
         return "La competenza è già presente: non va rivalutata."
     if riga.sessione.firma_approvatore_il:
         return "La sessione è già firmata: le righe non cambiano più."
+    if riga.legacy_anagrafica_id in usciti(riga.sessione):
+        return "La persona non lavora più in azienda."
     return "" if puo_valutare(a, riga) else "Valuta il responsabile della persona, il CAR del reparto, il tutor, la Qualità o HR."
 
 
@@ -540,17 +542,19 @@ def in_corso_per_mansione(mansione_id: int) -> dict[int, list[dict]]:
     out: dict[int, list[dict]] = {}
     con_sessione = set()
     for s in (S.objects.filter(richiesta__mansione_id=mansione_id, richiesta__tipo=R.TIPO_AGGIUNTA,
-                               stato__in=S.STATI_APERTI).select_related("richiesta").order_by("-aperta_il")):
+                               stato__in=S.STATI_APERTI).select_related("richiesta").prefetch_related("partecipanti")
+              .order_by("-aperta_il")):
         con_sessione.add(s.richiesta_id)
-        out.setdefault(s.richiesta.legacy_anagrafica_id, []).append({
-            "testo": f"Sessione formativa {s.codice}: {s.get_stato_display().lower()}",
-            "url": reverse("anagrafica:sessione", args=[s.pk])})
+        for pid in {s.richiesta.legacy_anagrafica_id} | {p.legacy_anagrafica_id for p in s.partecipanti.all()}:
+            out.setdefault(pid, []).append({
+                "testo": f"Sessione formativa {s.codice}: {s.get_stato_display().lower()}",
+                "url": reverse("anagrafica:sessione", args=[s.pk])})
     for r in (R.objects.filter(mansione_id=mansione_id, tipo=R.TIPO_AGGIUNTA, stato__in=R.STATI_APERTI)
-              .exclude(pk__in=con_sessione).order_by("-pk")):
+              .exclude(pk__in=con_sessione).prefetch_related("partecipanti").order_by("-pk")):
         testo = (f"Richiesta {r.codice} in approvazione" if r.stato == R.STATO_IN_APPROVAZIONE
                  else f"Richiesta {r.codice} approvata: sessione formativa da aprire")
-        out.setdefault(r.legacy_anagrafica_id, []).append({"testo": testo,
-                                                           "url": reverse("anagrafica:richiesta", args=[r.pk])})
+        for pid in r.persone_ids:
+            out.setdefault(pid, []).append({"testo": testo, "url": reverse("anagrafica:richiesta", args=[r.pk])})
     return out
 
 
@@ -725,12 +729,68 @@ def _scrivi_in_matrice(a, riga: Riga, *, corregge: str = "") -> None:
 # Firmare e chiudere
 # ═══════════════════════════════════════════════════════════════════════════
 
+MOTIVO_USCITI = "La persona non lavora più in azienda: chiudi la sessione come negativa."
+
+
 def sigla_firma(sessione: S) -> str:
     return rq.sigla_approva(sessione.richiesta)
 
 
+def usciti(sessione: S) -> set[int]:
+    """Le persone della sessione che non lavorano più in azienda: non bloccano gli altri e non ricevono promemoria."""
+    if not hasattr(sessione, "_cessati"):
+        segna_usciti([sessione])
+    return {p.legacy_anagrafica_id for p in sessione.partecipanti.all()} & sessione._cessati
+
+
+def segna_usciti(sessioni) -> None:
+    """Gli ex dipendenti letti una volta per tutto l'elenco."""
+    from .in_forza import cessati_ids
+
+    cessati = cessati_ids()
+    for s in sessioni:
+        s._cessati = cessati
+
+
+def tutti_usciti(sessione: S) -> bool:
+    fuori = usciti(sessione)
+    return bool(fuori) and len(fuori) == len(sessione.partecipanti.all())
+
+
+def righe_attive(sessione: S) -> list[Riga]:
+    """Le righe che contano: quelle di chi è ancora in azienda."""
+    fuori = usciti(sessione)
+    return [r for r in sessione.righe.all() if r.legacy_anagrafica_id not in fuori]
+
+
 def righe_mancanti(sessione: S) -> list[Riga]:
-    return [r for r in sessione.righe.all() if not r.fatta]
+    return [r for r in righe_attive(sessione) if not r.fatta]
+
+
+def allinea_righe(persona: int, catalogo_id: int, livello: str, *, da: str = "") -> int:
+    """Il livello è cambiato fuori dalla sessione (matrice, «Valuta», altra sessione): le righe aperte lo seguono.
+
+    Una riga ancora da fare che ora è al livello richiesto diventa «Già presente»; se il livello torna sotto, si
+    riapre. Le righe valutate nella sessione non si toccano, e la linea di partenza si conferma comunque a mano.
+    """
+    n = 0
+    for riga in (Riga.objects.filter(legacy_anagrafica_id=persona, catalogo_id=catalogo_id, sessione__stato__in=S.STATI_APERTI,
+                                    in_matrice_il__isnull=True)
+                 .exclude(stato=Riga.STATO_POSITIVA).exclude(livello_oggi=livello).select_related("sessione__richiesta")):
+        prima, stato = riga.livello_oggi, riga.stato
+        riga.livello_oggi = livello
+        if not e_linea(riga.sessione) and not riga.sessione.firma_approvatore_il:
+            if _basta(livello, riga.livello_richiesto):
+                riga.stato = Riga.STATO_GIA_PRESENTE
+            elif stato == Riga.STATO_GIA_PRESENTE:
+                riga.stato = Riga.STATO_IN_ACQUISIZIONE if riga.modalita else Riga.STATO_DA_ASSEGNARE
+        riga.save(update_fields=["livello_oggi", "stato"])
+        SessioneEvento.objects.create(
+            sessione=riga.sessione, riga=riga, utente_nome=(da or "")[:160], azione="Livello cambiato fuori dalla sessione",
+            prima=numero_competenza(prima) or "—", dopo=numero_competenza(livello) or "—",
+            nota=riga.competenza_nome + (f": ora «{riga.get_stato_display()}»" if riga.stato != stato else ""))
+        n += 1
+    return n
 
 
 def ha_affiancamento(sessione: S) -> bool:
@@ -743,6 +803,8 @@ def motivo_non_firma_approvatore(a, sessione: S) -> str:
     if sessione.firma_approvatore_il:
         return "Già firmata."
     sigla = sigla_firma(sessione)
+    if tutti_usciti(sessione):
+        return MOTIVO_USCITI
     if not a.ha(sigla):
         return f"Firma chi ha il ruolo {sigla}."
     if manca_rendiconto(sessione):
@@ -778,7 +840,8 @@ def da_firmare(sessione: S) -> list:
     """Le persone che devono ancora firmare. La linea di partenza è un riconoscimento: la persona non firma."""
     if e_linea(sessione):
         return []
-    return [p for p in sessione.partecipanti.all() if not p.firmato]
+    fuori = usciti(sessione)
+    return [p for p in sessione.partecipanti.all() if not p.firmato and p.legacy_anagrafica_id not in fuori]
 
 
 def motivo_non_firma_persona(a, sessione: S, *, su_carta: bool, persona_id: int | None = None) -> str:
@@ -835,6 +898,8 @@ def motivo_non_chiude(a, sessione: S) -> str:
     percorso = getattr(sessione, "percorso", None)
     if not a.gestione and not (percorso and a.mod040):
         return "La sessione la chiudono la Qualità o HR."
+    if tutti_usciti(sessione):
+        return MOTIVO_USCITI
     if manca_rendiconto(sessione):
         return "Mancano le ore del tutor."
     mancanti = righe_mancanti(sessione)
@@ -923,10 +988,10 @@ def chiudi(a, sessione: S) -> S:
     richiesta = sessione.richiesta
     persona = richiesta.legacy_anagrafica_id
     storia = []
-    for riga in sessione.righe.all():
+    for riga in righe_attive(sessione):
         storia += _applica_competenza(a, riga)
     if richiesta.tipo == R.TIPO_AGGIUNTA:
-        persone = richiesta.persone_ids
+        persone = [p for p in richiesta.persone_ids if p not in usciti(sessione)]
         nomi = struttura_vista._nomi(persone) if len(persone) > 1 else {}
         da_alzare = []
         for pid in persone:  # prima il controllo su tutti: una sessione di gruppo si chiude per tutti o per nessuno
@@ -1053,14 +1118,16 @@ def altre_mansioni(eventi, sessione: S, nomi: dict) -> list[dict]:
 
 def fine_prevista(sessione: S):
     """La fine prevista più lontana fra le righe ancora da valutare; None se nessuna ne ha una."""
-    date_ = [r.fine_prevista for r in sessione.righe.all() if r.fine_prevista and not r.fatta]
+    date_ = [r.fine_prevista for r in righe_attive(sessione) if r.fine_prevista and not r.fatta]
     if manca_rendiconto(sessione):
         date_.append(sessione.percorso.al)
     return max(date_) if date_ and sessione.aperta else None
 
 
 def in_ritardo(sessione: S) -> bool:
-    return sessione.aperta and (any(r.in_ritardo for r in sessione.righe.all())
+    if not sessione.aperta or tutti_usciti(sessione):
+        return False
+    return bool(any(r.in_ritardo for r in righe_attive(sessione))
                                 or (manca_rendiconto(sessione) and sessione.percorso.al < timezone.localdate()))
 
 
@@ -1068,11 +1135,13 @@ def in_attesa(sessione: S) -> str:
     """Che cosa manca, in una frase: «Affiancamento Misure, fine prevista 15/06/2027»."""
     if not sessione.aperta:
         return ""
+    if tutti_usciti(sessione):
+        return "Persona uscita dall'azienda"
     pezzi = []
     percorso = manca_rendiconto(sessione)
     if percorso:
         pezzi.append(f"ore del tutor {sessione.percorso.tutor_nome}, fine prevista {sessione.percorso.al:%d/%m/%Y}")
-    for r in sessione.righe.all():
+    for r in righe_attive(sessione):
         if r.fatta or (percorso and r.modalita == Riga.MODO_AFFIANCAMENTO):
             continue
         testo = f"{r.get_modalita_display() or 'Da assegnare'} {r.competenza_nome}"
@@ -1087,16 +1156,18 @@ def tocca_a(sessione: S) -> str:
         from . import percorsi
 
         return "MSM o MSO: verifica NC a 6 mesi" if percorsi.nc_dovuta(sessione) else ""
+    if tutti_usciti(sessione):
+        return "Qualità o HR: chiudere, persona uscita"
     if manca_rendiconto(sessione):
         return "Tutor: rendicontare le ore" if sessione.percorso.al <= timezone.localdate() else "Tutor: percorso in corso"
-    mancanti = [r for r in sessione.righe.all() if not r.fatta]
+    mancanti = righe_mancanti(sessione)
     if mancanti:
         return f"Responsabile: valutare {len(mancanti)} competenz{'a' if len(mancanti) == 1 else 'e'}"
     if not sessione.firma_approvatore_il:
         return f"{sigla_firma(sessione)}: firmare"
     mancano = da_firmare(sessione)
     if mancano:
-        tutti = len(sessione.partecipanti.all())
+        tutti = len(sessione.partecipanti.all()) - len(usciti(sessione))
         return "La persona: firmare" if tutti == 1 else f"Le persone: firmare ({tutti - len(mancano)} di {tutti})"
     return "MSM o MSO: approvare il MOD.040" if getattr(sessione, "percorso", None) else "Qualità o HR: chiudere"
 
@@ -1106,8 +1177,9 @@ def righe(sessioni) -> list[dict]:
     nomi = struttura_vista._nomi(sorted({p.legacy_anagrafica_id for s in sessioni for p in s.partecipanti.all()}
                                         | {s.richiesta.legacy_anagrafica_id for s in sessioni}))
     out = []
+    segna_usciti(sessioni)
     for s in sessioni:
-        tutte = list(s.righe.all())
+        tutte = righe_attive(s) if not tutti_usciti(s) else list(s.righe.all())
         pid = s.richiesta.legacy_anagrafica_id
         persona = nomi.get(pid) or f"#{pid}"
         altri = len(s.partecipanti.all()) - 1
@@ -1120,7 +1192,8 @@ def righe(sessioni) -> list[dict]:
 
 
 def _passo_firme_persone(sessione: S) -> tuple:
-    tutti = list(sessione.partecipanti.all())
+    fuori = usciti(sessione)
+    tutti = [p for p in sessione.partecipanti.all() if p.firmato or p.legacy_anagrafica_id not in fuori]
     firmati = sum(1 for p in tutti if p.firmato)
     if len(tutti) <= 1:
         sotto = tutti[0].get_firma_modo_display() if tutti and tutti[0].firmato else "Da firmare"
@@ -1130,7 +1203,7 @@ def _passo_firme_persone(sessione: S) -> tuple:
 
 def passi(sessione: S) -> list[dict]:
     """Aperta → competenze valutate → firme → chiusa, con il passo corrente."""
-    tutte = list(sessione.righe.all())
+    tutte = righe_attive(sessione)
     fatte = sum(1 for r in tutte if r.fatta)
     sigla = sigla_firma(sessione)
     voci = [
@@ -1163,7 +1236,7 @@ def da_fare(a) -> dict:
     from . import percorsi
 
     out = {"da_aprire": [], "da_rendicontare": [], "da_valutare": [], "da_firmare": [], "da_firmare_io": [], "da_chiudere": [],
-           "da_verificare_nc": []}
+           "da_verificare_nc": [], "usciti": []}
     if a.mod040:
         chiuse = (S.objects.select_related("richiesta__mansione", "richiesta__competenza", "percorso")
                   .prefetch_related("righe", "partecipanti")
@@ -1179,8 +1252,13 @@ def da_fare(a) -> dict:
     aperte = list(S.objects.select_related("richiesta__mansione", "richiesta__competenza", "percorso")
                   .prefetch_related("righe", "partecipanti").filter(stato__in=S.STATI_APERTI).order_by("aperta_il"))
     fra_poco = timezone.localdate() + timedelta(days=percorsi.GIORNI_PREAVVISO)
+    segna_usciti(aperte)
     for s in aperte:
-        mancanti = [r for r in s.righe.all() if not r.fatta]
+        if tutti_usciti(s):
+            if a.gestione:
+                out["usciti"].append(s)
+            continue
+        mancanti = righe_mancanti(s)
         senza_firma = {p.legacy_anagrafica_id for p in da_firmare(s)}
         if manca_rendiconto(s):
             # Durante il percorso non c'è niente da fare: compare nell'ultimo mese.
@@ -1197,7 +1275,7 @@ def da_fare(a) -> dict:
             out["da_firmare_io"].append(s)
         elif s.firma_approvatore_il and not senza_firma and (a.mod040 if getattr(s, "percorso", None) else a.gestione):
             out["da_chiudere"].append(s)
-    for chiave in ("da_rendicontare", "da_valutare", "da_firmare", "da_firmare_io", "da_chiudere", "da_verificare_nc"):
+    for chiave in ("da_rendicontare", "da_valutare", "da_firmare", "da_firmare_io", "da_chiudere", "da_verificare_nc", "usciti"):
         out[chiave] = righe(out[chiave])
     return out
 
@@ -1326,11 +1404,11 @@ def chi_tocca(sessione: S) -> set[int]:
     """Gli id anagrafica di chi deve fare la prossima mossa: stessi criteri di ``da_fare``."""
     from . import capo_team
 
-    mancanti = [r for r in sessione.righe.all() if not r.fatta]
+    mancanti = righe_mancanti(sessione)
     tutor = sessione.percorso.tutor_legacy_id if manca_rendiconto(sessione) else None
     persone = {r.legacy_anagrafica_id for r in mancanti}
     if manca_rendiconto(sessione):
-        persone |= {p.legacy_anagrafica_id for p in sessione.partecipanti.all()}
+        persone |= {p.legacy_anagrafica_id for p in sessione.partecipanti.all()} - usciti(sessione)
     if persone:
         capi = {tutor} | {r.tutor_legacy_id for r in mancanti}
         for pid in persone:
@@ -1339,7 +1417,7 @@ def chi_tocca(sessione: S) -> set[int]:
         return capi - {None}
     if not sessione.firma_approvatore_il:
         return set(rq.titolari(sigla_firma(sessione)))
-    return {p.legacy_anagrafica_id for p in sessione.partecipanti.all() if not p.firmato}
+    return {p.legacy_anagrafica_id for p in sessione.partecipanti.all() if not p.firmato} - usciti(sessione)
 
 
 def promemoria(oggi=None) -> list[dict]:
@@ -1360,13 +1438,16 @@ def promemoria(oggi=None) -> list[dict]:
     aperte = list(S.objects.filter(stato__in=S.STATI_APERTI).select_related("richiesta__mansione", "richiesta__competenza", "percorso")
                   .prefetch_related("righe", "partecipanti").annotate(ultimo=Max("eventi__quando")))
     out = percorsi.promemoria_nc(oggi)
+    segna_usciti(aperte)
     for s in aperte:
+        if tutti_usciti(s):
+            continue  # aspetta solo la chiusura: sta in «Da fare» di Qualità e HR
         if manca_rendiconto(s):
             # Un percorso di mesi è fermo per natura: conta solo la sua fine.
             if voce := percorsi.promemoria(s, oggi):
                 out.append(voce)
             continue
-        tardi = [r for r in s.righe.all() if r.in_ritardo and giorno_di_promemoria((r.fine_prevista - oggi).days)]
+        tardi = [r for r in righe_attive(s) if r.in_ritardo and giorno_di_promemoria((r.fine_prevista - oggi).days)]
         if tardi:
             nomi = ", ".join(r.competenza_nome for r in tardi[:3]) + (f" e altre {len(tardi) - 3}" if len(tardi) > 3 else "")
             out.append({"sessione": s, "a": chi_tocca(s), "tipo": "ritardo",

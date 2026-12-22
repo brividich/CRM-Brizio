@@ -468,6 +468,7 @@ def _righe_richieste(request) -> list[dict]:
         ("da_firmare", "✍️", "Sessioni formative da firmare", True),
         ("da_firmare_io", "✍️", "La tua formazione da firmare", True),
         ("da_chiudere", "✅", "Sessioni formative da chiudere", False),
+        ("usciti", "🚪", "Sessioni formative di chi è uscito, da chiudere", False),
         ("da_verificare_nc", "🔎", "Percorsi formativi: verifica NC a 6 mesi", False),
     ):
         if sf[chiave]:
@@ -2174,6 +2175,11 @@ def dipendente_detail(request, legacy_id: int):
         .select_related("ambito")
         .exclude(id__in=[a.ruolo_id for a in ruoli_assegnati])
     )
+    if _helpers._is_anagrafica_admin(request):
+        # Togliendo un ruolo si sceglie subito che fare delle mansioni che nessun altro ruolo copre.
+        from ..services.collegamenti_persone import mansioni_del_ruolo
+        for _a in ruoli_assegnati:
+            _a.mansioni_scoperte = mansioni_del_ruolo([legacy_id], {legacy_id: _a.ruolo_id}).get(legacy_id, [])
     # Una persona può avere più ruoli: quello scritto nel campo «Ruolo aziendale»
     # è il principale, e va riconosciuto a colpo d'occhio tra i badge.
     _principale = (aziendale.ruolo_aziendale or "").strip().casefold() if aziendale else ""
@@ -3267,7 +3273,20 @@ def dipendente_ruolo_rimuovi(request, legacy_id: int, assegnazione_id: int):
 
     assegnazione = get_object_or_404(DipendenteRuoloOperativo, pk=assegnazione_id, legacy_anagrafica_id=legacy_id)
     nome = assegnazione.ruolo.nome
-    assegnazione.delete()
+    from anagrafica.services.collegamenti_persone import mansioni_del_ruolo, nomi_mansioni
+    from anagrafica.services.mansionario_struttura import togli
+    scelte = set(request.POST.getlist("togli_mansioni"))
+    da_togliere = [ab for ab in mansioni_del_ruolo([legacy_id], {legacy_id: assegnazione.ruolo_id}).get(legacy_id, [])
+                   if str(ab.pk) in scelte]
+    with transaction.atomic():
+        assegnazione.delete()
+        for ab in da_togliere:
+            togli(ab)
+    if da_togliere:
+        from core.audit import log_action
+        log_action(request, "ruolo_rimosso_con_mansioni", "anagrafica", {
+            "legacy_anagrafica_id": legacy_id, "ruolo": nome, "mansioni": [ab.competenza_id for ab in da_togliere]})
+        messages.success(request, f"Mansioni tolte: {nomi_mansioni(da_togliere)}. Lo storico resta.")
     # Tolto il ruolo principale, subentra il primo rimasto: la scheda non deve
     # restare a indicare un ruolo che la persona non ricopre più.
     from anagrafica.services.ruoli_sync import dopo_rimozione
@@ -3414,6 +3433,14 @@ def dipendente_assegnazione_create(request, legacy_id: int):
     data_inizio = _data_decorrenza(request, "data_inizio") or django_timezone.localdate()
     mansione_nome = (request.POST.get("mansione") or "").strip()[:200]
 
+    # Il ruolo principale di prima finisce con lo spostamento: quali mansioni copriva solo lui?
+    from ..services.collegamenti_persone import mansioni_del_ruolo, nomi_mansioni
+    from ..services.ruoli_in_blocco import ruoli_in_essere
+    from ..services.ruoli_sync import ruolo_principale
+    prima = ruolo_principale(legacy_id).strip().casefold()
+    ruolo_prima = next((a.ruolo_id for a in ruoli_in_essere([legacy_id]).get(legacy_id, [])
+                        if a.ruolo.nome.casefold() == prima), None)
+
     try:
         from ..services.assegnazioni import crea_assegnazione
         assegnazione = crea_assegnazione(
@@ -3447,6 +3474,13 @@ def dipendente_assegnazione_create(request, legacy_id: int):
         )
     else:
         messages.success(request, f"Spostamento registrato ({quando}) — {esito_idoneita}.")
+
+    if (ruolo_prima and not assegnazione.is_programmata
+            and all(a.ruolo_id != ruolo_prima for a in ruoli_in_essere([legacy_id]).get(legacy_id, []))):
+        scoperte = mansioni_del_ruolo([legacy_id], {legacy_id: ruolo_prima}).get(legacy_id, [])
+        if scoperte:
+            messages.warning(request, f"Con il ruolo nuovo restano senza ruolo: {nomi_mansioni(scoperte)}. "
+                                      "Se non le fa più, toglile da «Mansioni e competenze» della persona.")
 
     # Il gap di idoneità va anche a caporeparto/RSPP/HR, come già avveniva al
     # cambio mansione dal vecchio mini-form.

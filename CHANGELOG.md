@@ -9,6 +9,15 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Mansioni, competenze e formazione restano collegate (22/12/2026)
+- **Unisci competenze**: richieste e sessioni formative aperte passano alla competenza che resta, i livelli delle mansioni si ricalcolano. Prima la valutazione finiva sulla competenza spenta (`services/competenze_catalogo.py`).
+- **Chi è uscito dall'azienda** non conta più fra gli abilitati a una macchina (Carichi macchina, KICK-OFF), non riceve promemoria e non blocca la sessione del suo gruppo. Se la sessione è solo sua compare in «Da fare» di Qualità e HR come «Persona uscita dall'azienda» (`services/skillmatrix_resolver.py`, `services/sessioni.py`).
+- **Sessioni di gruppo**: nella scheda della mansione «in corso» compare per tutte le persone.
+- **Livello cambiato fuori dalla sessione** (matrice, «Valuta»): la riga della sessione aperta si aggiorna e, se il livello basta, diventa «Già presente»; resta nella storia.
+- **Ruolo tolto o sostituito**: si vede quali mansioni restano senza ruolo e si tolgono nello stesso passaggio, dalla scheda della persona e da «Ruoli e mansioni in blocco».
+- **«Chiedi formazione»** già compilata dalla matrice delle competenze, dalla valutazione e dalla scheda della persona nel Mansionario.
+- Diario preposto: `login_required` rimesso sulla scheda della segnalazione. Nessuna migrazione, nessun `collectstatic`.
+
 ### Controllo dimensionale: prima l'andamento, 3D solo su richiesta (22/12/2026)
 - **Grafico quota**: l'andamento usa tutta la larghezza; il pulsante «Distribuzione» mostra l'istogramma al suo posto, con i valori sull'asse.
 - **Pezzo in 3D**: all'apertura c'è solo il pulsante; apre la colonna, «Espandi» lo porta in grande, «×»/«Chiudi» lo toglie. Il modello si scarica solo allora. Tolta la scheda «3D espanso» (i link salvati funzionano).

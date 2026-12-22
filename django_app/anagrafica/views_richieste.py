@@ -63,6 +63,7 @@ def da_fare(request):
         {"titolo": "Sessioni da firmare", "sessioni": sf["da_firmare"]},
         {"titolo": "La tua formazione da firmare", "sessioni": sf["da_firmare_io"]},
         {"titolo": "Sessioni da chiudere", "sessioni": sf["da_chiudere"]},
+        {"titolo": "Persona uscita dall'azienda: sessione da chiudere", "sessioni": sf["usciti"]},
         {"titolo": "Verifiche NC a 6 mesi", "sessioni": sf["da_verificare_nc"]},
     ) if g.get("richieste") or g.get("sessioni")]
     return render(request, "anagrafica/pages/richieste_da_fare.html", {

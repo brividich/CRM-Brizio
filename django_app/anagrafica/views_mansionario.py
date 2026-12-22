@@ -65,6 +65,14 @@ def _ritorno_refresh(request):
     return redirect(f"{reverse('anagrafica:skm_refresh')}?{urlencode({'reparto': reparto})}")
 
 
+def _puo_chiedere_formazione(request, legacy_id: int | None = None) -> bool:
+    """Chi può aprire una richiesta di competenza (per quella persona, se indicata)."""
+    from .models_richieste import RichiestaCompetenze as R
+    from .services import richieste as rq
+
+    return R.TIPO_COMPETENZA in rq.tipi_ammessi(rq.attore(request), legacy_id)
+
+
 def _nega(request, testo="Non hai i permessi per il Mansionario."):
     messages.error(request, testo)
     return redirect("anagrafica:index")
@@ -813,7 +821,7 @@ def mansionario_valuta(request, mansione_id: int, abilitazione_id: int):
     return render(request, "anagrafica/pages/mansionario_valuta.html", {
         "page_title": f"Valutazione · {nome}",
         "abilitazione": ab, "mansione": ab.competenza, "nome": nome,
-        "valutazione": valutazione,
+        "valutazione": valutazione, "puo_chiedere": _puo_chiedere_formazione(request, ab.legacy_anagrafica_id),
         "livelli": LEGENDA_COMPETENZE,
         "da": "refresh" if request.GET.get("da") == "refresh" else "",
         "reparto_refresh": (request.GET.get("reparto") or "").strip(),
@@ -908,6 +916,7 @@ def mansionario_persona(request, legacy_id: int):
         "page_title": naming.nome_completo(dip.get("nome"), dip.get("cognome")),
         "puo_iscrivere": _h._can_edit_formazione(request),
         "legacy_id": legacy_id,
+        "chiedi_per": legacy_id if _puo_chiedere_formazione(request, legacy_id) else None,
         "nome": naming.nome_completo(dip.get("nome"), dip.get("cognome")),
         "mansione_anagrafica": (dip.get("mansione") or "").strip(),
         "scheda": scheda,
@@ -1141,6 +1150,7 @@ def mansionario_matrice_competenze(request):
     return render(request, "anagrafica/pages/mansionario_matrice_competenze.html", {
         "page_title": "Matrice delle competenze",
         **dati, "reparto": reparto, "puo_valutare": puo_valutare,
+        "puo_chiedere": puo_valutare and _puo_chiedere_formazione(request),
         "testate": list(zip(dati["colonne"], dati["da_valutare_colonne"], strict=True)),
         "solo": request.GET.get("solo") == "da_valutare",
         "livelli_legenda": LEGENDA_COMPETENZE,
