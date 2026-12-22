@@ -282,7 +282,6 @@ body.theme-dark .aq select,body.theme-dark .aq input[type=search],body.theme-dar
 .aq-pn .aqd-griglia.con-scheda{grid-template-columns:minmax(0,1fr) 370px;gap:10px}
 .aq-pn .aqd-tela{padding:10px;gap:6px}.aq-pn [data-pane=modello] .m3d-box{height:max(420px,calc(100vh - 400px))}
 .aq-pn .m3d-lato{overflow:auto}
-.m3d-barra[hidden],.m3d-cerca[hidden]{display:none}
 .m3d-ultimo{margin:0;font-size:12.5px;padding:7px 10px;border-radius:9px;border:1px solid var(--border);background:var(--thead-bg)}.m3d-ultimo.is-fuori{border-color:var(--danger)}
 [data-pane=modello]>.m3d-ultimo{margin-bottom:8px}.m3d-ultimo-esito{float:right}.m3d-ultimo.is-fuori .m3d-ultimo-esito{color:var(--danger)}
 .aq-pann h3{margin:0;font-size:15px;display:flex;gap:8px;align-items:center}.aq-pann-graf{width:100%;display:block;margin:8px 0}

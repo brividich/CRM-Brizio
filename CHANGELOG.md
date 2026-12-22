@@ -13,6 +13,20 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 - Archivi: in «Mostra tutto» l'elenco a sinistra non mostra più i numeri del periodo, che non riguardano il giorno aperto; su schermi stretti l'elenco sta su una riga che scorre (`archivi.py`, `views_archivi.py`, `archivi.html`, `registro_log.css`).
 - File degli amministratori: la pagina non esce più dallo schermo, su PC e telefono. Nessuna migrazione; `collectstatic`.
 
+### Formazione: cinque difetti su presenze e completamenti (22/12/2026)
+- **Foglio firme** (`services/formazione_presenze.applica_firme_lezione`, `intake_scansioni.py`): non sovrascrive più le presenze già registrate, aggiunge le firme mancanti e segnala chi risulta assente; cambio di stato solo con la casella esplicita. Ogni ritocco è in audit per persona, anche dalla cartella di acquisizione. «Autocompila dal registro» parte senza firme spuntate.
+- **Presenza parziale** (`views/_helpers._ore_presenza`, `forms.py`, `formazione_giorno.py`): valgono le ore scritte, anche 0; senza ore metà giornata, sia nelle ore sia nella percentuale. Il dettaglio chiede le ore.
+- **Giornata tolta** (`togli_giornate`): ore e percentuale ricalcolate per chi ha presenze.
+- **Modifica iscrizione**: «idoneo» e «verifica superata» non inviati restano com'erano, non diventano «No».
+- **Completamento già a libretto** (`_crea_employee_record`): riportare l'iscrizione a «Completato» non dà più errore e riprende la data del libretto.
+- Nessuna migrazione, nessun `collectstatic`. Test: `anagrafica/tests_formazione_difetti.py`.
+
+### Controllo dimensionale: comandi dentro il 3D (22/12/2026)
+- **Barra a icone nel riquadro 3D** (vista, quote, strumenti) al posto dei pulsanti sopra; «?» elenca comandi e tasti. Nella colonna piccola solo i comandi della vista.
+- **Cubo delle viste** (facce, spigoli, angoli) con gli assi del programma, vista precedente, tastiera, movimenti graduali; si ruota attorno al punto toccato; nella colonna la rotella non blocca più la pagina.
+- **«◀ fuori ▶»** fra le quote fuori, etichetta al passaggio (valore, limiti, Cpk), clic su foro o faccia = la sua quota, menu del tasto destro (taglia qui, misura da qui, segnala anomalia); sul tablet pressione lunga.
+- 3D con sfondo scuro nel tema scuro (l'immagine scaricata resta bianca). File: `aq_modello3d.js`, `aq_disegno.css`, `analisi_quote.css`, `quote.html`, `quota.html`, guide. Nessuna migrazione; serve `collectstatic`.
+
 ### Tema scuro: si genera da solo (22/12/2026)
 - **Al commit**: pagine e CSS ricevono da soli la versione scura, anche nei merge (`tools/git-hooks/pre-commit`, `post-merge`, `post-commit`; `tools/gen_dark_block.py --staged`).
 - **Su GitHub e nel pacchetto**: a ogni push su `main` e `release/prod` (`.github/workflows/tema-scuro.yml`) e prima del pacchetto (`deployment/scripts/package-release.ps1`) `tools/tema_scuro_automatico.py` genera e committa quello che manca. Il release guard resta come ultima rete.
