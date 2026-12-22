@@ -660,6 +660,17 @@ def build_cose_da_gestire(request: HttpRequest) -> dict[str, Any]:
         return _build_cose_da_gestire(request, registro=registro)
 
 
+def _manutenzione(request) -> dict | None:
+    """Riepilogo della manutenzione per chi la esegue (None = la sezione non compare)."""
+    try:
+        from assets.services.home_manutentore import riepilogo
+
+        return riepilogo(request)
+    except Exception:
+        logger.exception("Le mie attività: manutenzione non calcolabile")
+        return None
+
+
 def _build_cose_da_gestire(request: HttpRequest, registro: list[dict] | None = None) -> dict[str, Any]:
     """Aggrega in un'unica struttura le "cose da gestire" dell'utente corrente,
     attraversando i moduli. Riusato sia dalla pagina dedicata `mie_attivita` sia
@@ -674,6 +685,7 @@ def _build_cose_da_gestire(request: HttpRequest, registro: list[dict] | None = N
     legacy_user_id = int(legacy_user.id) if legacy_user else None
 
     kickoff = _my_kickoff(request)
+    manutenzione = _manutenzione(request)
     odl = _my_workorders(request.user)
     dpi_mie = _my_dpi(request)
     ticket = _my_tickets(request.user, legacy_user, legacy_user_id)
@@ -835,6 +847,26 @@ def _build_cose_da_gestire(request: HttpRequest, registro: list[dict] | None = N
         },
     ]
 
+    if manutenzione is not None:
+        # Per il manutentore è la prima cosa: sezione in testa, a tutta larghezza. Contiene già
+        # gli interventi assegnati, quindi la sezione degli ordini di lavoro non serve.
+        sections = [s for s in sections if s["key"] != "ordini_lavoro"]
+        sections.insert(0, {
+            "key": "manutenzione",
+            "label": "Manutenzione",
+            "tone": "warning",
+            "icon": "🛠",
+            "evidenza": True,
+            "items": manutenzione["items"],
+            "total": manutenzione["total"],
+            "overdue_total": manutenzione["overdue"],
+            "soon_total": manutenzione["soon"],
+            "nota": f"{manutenzione['oggi']} per oggi" if manutenzione["oggi"] else "",
+            "all_url": _safe_url("assets:maintenance_da_fare"),
+            "all_label": "Apri Da fare",
+            "empty": "Nessuna manutenzione scaduta o in scadenza entro 7 giorni.",
+        })
+
     # Sezione Salute e Sicurezza (solo per chi gestisce formazione/HR).
     safety_items = _safety_scadenze(request)
     if safety_items is not None:
@@ -898,13 +930,16 @@ def _build_cose_da_gestire(request: HttpRequest, registro: list[dict] | None = N
         "label": "Altre voci assegnate a te",
         "tone": "warning",
         "icon": "📌",
-        "items": fonti.assegnate(request),
+        "items": [v for v in fonti.assegnate(request)
+                  if manutenzione is None or v.get("url") not in manutenzione["urls"]],
         "all_url": _safe_url("scadenze_globali") + "?mie=1",
         "empty": "Nessuna voce assegnata in schede di sicurezza, manutenzioni, onboarding, specifiche, OFI, CAR, obiettivi, Suggestion Corner o attrezzature.",
     })
 
     # Le voci già presenti in un'altra sezione non si ripetono fra le scadenze (stesso link).
     gia = {it["url"] for s in sections for it in s["items"] if it.get("url") not in (None, "", "#")}
+    if manutenzione is not None:
+        gia |= manutenzione["urls"]
     mie = [v for v in _mie_scadenze(request) if v.get("url") not in gia]
     if mie:
         sections.append({

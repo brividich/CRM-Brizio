@@ -457,6 +457,7 @@ class CreateAndCompleteWorkOrderTests(MaintenanceAuditFixture):
                         response = self.client.get(url)
                         self.assertEqual(response.status_code, 200)
                         if can_execute:
-                            self.assertContains(response, 'value="create_and_complete"')
+                            self.assertContains(response, reverse("assets:occurrence_quick_complete_bulk"))
                         else:
-                            self.assertNotContains(response, 'value="create_and_complete"')
+                            self.assertNotContains(response, reverse("assets:occurrence_quick_complete_bulk"))
+                        self.assertNotContains(response, "Crea ordine di lavoro")

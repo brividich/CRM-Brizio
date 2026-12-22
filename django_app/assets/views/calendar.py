@@ -197,15 +197,13 @@ def calendario_asset(request: HttpRequest) -> HttpResponse:
     reparti = list(
         Asset.objects.exclude(reparto="").values_list("reparto", flat=True).order_by("reparto").distinct()
     )
-    from ..forms_maintenance import WorkOrderFromOccurrencesForm
     from ..views_maintenance import can_execute_maintenance, can_plan_maintenance
 
     can_plan = can_plan_maintenance(request)
     return render(request, "assets/pages/calendario_asset.html", {
         "page_title": "Calendario manutenzione",
         "can_plan": can_plan,
-        "can_execute": can_plan and can_execute_maintenance(request),
-        "workorder_form": WorkOrderFromOccurrencesForm() if can_plan else None,
+        "can_execute": can_execute_maintenance(request),
         "kinds": kinds,
         "categories": category_filter_choices(),
         "reparti": reparti,

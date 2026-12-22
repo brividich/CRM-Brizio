@@ -9,6 +9,13 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Manutenzione: home del manutentore, «Fatta oggi», date future, via «Crea ordine di lavoro» (22/12/2026)
+- Home e «Le mie attività»: per chi ha il permesso «Esegui manutenzioni» la prima sezione è «Manutenzione», con interventi urgenti, manutenzioni e adempimenti scaduti o entro 7 giorni, «Registra» e «✓ Fatta oggi» (`assets/services/home_manutentore.py`, `dashboard/views_mie_attivita.py`, `mie_attivita_blocco.html`, `mie_attivita.css`, `mie_attivita.js`).
+- Corretto: «✓ Fatta oggi» non faceva nulla in Scadenzario, Panoramica e scheda del piano, dove mancava lo script (`_quick_complete_script.html`).
+- Tolti «Crea ordine di lavoro» e «Crea OdL e chiudi intervento» da Da fare, Scadenzario, Panoramica, scheda del piano, Calendario e mappa officina. Al loro posto, per chi esegue, «Fatte il» + «✓ Segna come fatte» (`_occurrence_bulk_bar.html`, `calendario_asset.html`, `views_maintenance.py`).
+- La data di esecuzione può essere futura, fino a un anno (`forms_maintenance.py`).
+- Guide, `docs/moduli/assets.md`. Nessuna migrazione; serve `collectstatic`.
+
 ### Rack: tipo e porte degli apparati, apparati nuovi, PC con cavo e Wi-Fi (21/12/2026)
 - Dalla pagina del rack: «+ Aggiungi apparato» (già censito o nuovo), «Modifica» con tipo, numero di porte, membro e prefisso, «Togli dal rack» (`services/rete_rack.py`, `views_rete_rack.py`, `rete_rack.html`, `rete_rack_detail.html`, `rete_apparato_campi.html`).
 - Firewall, SAN/NAS e server non prendono più le porte del rack; il frontale ha il numero di porte vero, scritto a mano o letto dal modello (`services/rete_switch.py`, `rete_switch_mappa.html`).
