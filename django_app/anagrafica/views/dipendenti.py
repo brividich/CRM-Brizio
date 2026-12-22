@@ -387,6 +387,7 @@ _COSE_DA_GESTIRE_KINDS = [
     ("visita",     "🩺", "Visite mediche"),
     ("qualifica",  "🎓", "Qualifiche"),
     ("formazione", "📘", "Corsi obbligatori"),
+    ("sessione",   "🧭", "Sessioni formative"),
     ("contratto",  "📄", "Contratti e periodi di prova"),
 ]
 # Concordanza: «Corsi obbligatori scaduti», «Contratti … scaduti», «Visite … scadute».
@@ -6790,6 +6791,9 @@ def onboarding_detail(request, pratica_id: int):
     candidato = pratica.candidati_recruiting.order_by("-pk").first()
     posizione_ctx = (_posizione_struttura_ctx(request, pratica.legacy_anagrafica_id, True)
                      if pratica.legacy_anagrafica_id else {"posizione": None})
+    if posizione_ctx.get("posizione") and posizione_ctx.get("puo_chiedere_richiesta"):
+        onboarding_service.formazione_mansioni(pratica.legacy_anagrafica_id, posizione_ctx["posizione"]["abilitazioni"],
+                                               ritorno=request.get_full_path())
     return render(request, "anagrafica/pages/onboarding_detail.html", {
         **_onboarding_contesto_pratica(pratica),
         **posizione_ctx,

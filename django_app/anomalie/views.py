@@ -1788,8 +1788,21 @@ def _anomalie_frontend_access_context(request) -> dict:
         "can_edit_all": _access_level_at_least(global_level, AnomalieAccessLevel.EDIT_ALL),
         "role_access": role_access,
         "smo_redige": _smo_redige(request),
+        "formazione_url": _formazione_url(request),
         **_contesto_decisione_qualita(request),
     }
+
+
+def _formazione_url(request) -> str:
+    """«Richiedi formazione» nel menu ⋯: la pagina della nuova richiesta, solo per chi può chiederla."""
+    try:
+        from anagrafica.models_richieste import RichiestaCompetenze as R
+        from anagrafica.services import richieste as rq
+
+        return rq.url_nuova(tipo=R.TIPO_COMPETENZA) if R.TIPO_COMPETENZA in rq.tipi_ammessi(rq.attore(request)) else ""
+    except Exception:
+        logger.warning("anomalie: permesso per chiedere formazione non letto", exc_info=True)
+        return ""
 
 
 def _segna_smo(payload_rows: list[dict]) -> None:

@@ -1061,6 +1061,11 @@ def mansionario_catalogo(request):
         except ValueError as exc:
             messages.error(request, str(exc))
         return redirect("anagrafica:mansionario_catalogo")
+    if request.GET.get("vista") == "corsi":
+        from .services import competenze_corsi
+
+        return render(request, "anagrafica/pages/mansionario_catalogo.html", {
+            "page_title": "Catalogo competenze", "vista": "corsi", "is_admin": is_admin, "corsi": competenze_corsi.anteprima()})
     righe = cat_svc.elenco()
     q = (request.GET.get("q") or "").strip()
     if q:

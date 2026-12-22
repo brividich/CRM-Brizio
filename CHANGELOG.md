@@ -9,6 +9,14 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### La formazione si chiede da dove nasce il bisogno (22/12/2026)
+- **Uscite previste**: sotto ogni mansione che resterebbe scoperta «Chiedi formazione», già compilata per chi prende le consegne, o il codice della richiesta già aperta (`services/uscite.py`).
+- **Pratica d'ingresso**: mansioni assegnate con il livello e «Chiedi formazione»; nuova voce «Avviare la formazione sulla mansione» e la voce su ruolo, area e mansioni si chiudono da sole (`services/onboarding.py`).
+- **Scadenzario** (Anagrafica e generale): sessioni formative aperte, una voce per persona con la prima fine prevista (`services/sessioni.scadenze`).
+- **Gestione anomalie**, menu ⋯: «Richiedi formazione» con il riferimento all'anomalia scelta.
+- **Catalogo competenze**, «Corsi come obbligo»: anteprima in sola lettura di chi avrebbe un corso in più se il corso di una competenza diventasse obbligatorio (`services/competenze_corsi.py`).
+- Nessuna migrazione; `collectstatic` per il bundle delle anomalie.
+
 ### Mansioni, competenze e formazione restano collegate (22/12/2026)
 - **Unisci competenze**: richieste e sessioni formative aperte passano alla competenza che resta, i livelli delle mansioni si ricalcolano. Prima la valutazione finiva sulla competenza spenta (`services/competenze_catalogo.py`).
 - **Chi è uscito dall'azienda** non conta più fra gli abilitati a una macchina (Carichi macchina, KICK-OFF), non riceve promemoria e non blocca la sessione del suo gruppo. Se la sessione è solo sua compare in «Da fare» di Qualità e HR come «Persona uscita dall'azienda» (`services/skillmatrix_resolver.py`, `services/sessioni.py`).
