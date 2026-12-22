@@ -74,7 +74,6 @@ ATTESI = {
     TappaKickoff.CMM: (CMM,),
     TappaKickoff.MACCHINA: (MACCHINA,),
     TappaKickoff.ATTREZZATURA: (ATTREZZATURA,),
-    TappaKickoff.UTENSILI: (UTENSILE,),
     TappaKickoff.FAI: (FAI,),
 }
 LIMITE = 12
@@ -370,7 +369,7 @@ def riquadro(task: Task, *, con_stato_macchina: bool = True, visibili=None) -> d
         "manca_testo": manca_testo(mancanti),
         "tipi": [
             {"codice": tipo, "nome": INFO[tipo]["nome"], "serve": tipo in mancanti}
-            for tipo in TIPI
+            for tipo in TIPI if tipo != UTENSILE or any(v["tipo"] == UTENSILE for v in voci)
         ],
     }
 

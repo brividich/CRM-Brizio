@@ -282,3 +282,5 @@ from .meetings import project_meeting_send_outlook  # noqa: F401,E402
 from .spostamenti import spostamento_annulla, spostamento_decidi  # noqa: F401,E402
 from .azioni_rapide import task_azione_rapida  # noqa: F401,E402
 from .pianifica import project_attivita_pianifica, project_pianifica  # noqa: F401,E402
+from .pezzo import pezzo_porta, project_pezzo  # noqa: F401,E402
+from .conversazione import conversazione_leggi, conversazione_scrivi  # noqa: F401,E402

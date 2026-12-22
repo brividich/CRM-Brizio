@@ -168,7 +168,7 @@ def _contesto_filo(project, post) -> dict:
     tappe = [
         {"key": k, "label": label, "aiuto": AIUTO.get(k, ""),
          "serve": (k in scelte) if scelte is not None else (k not in escluse)}
-        for k, label in TappaKickoff.choices if k in tipi
+        for k, label in TappaKickoff.choices if k in tipi and k != TappaKickoff.UTENSILI
     ]
     from ..models import ModelloCommessa
 

@@ -1,0 +1,20 @@
+{# Riquadro «Conversazione». Contesto da views/conversazione.py: conv, conv_project, conv_task, conv_puo_scrivere, conv_citabili. #}
+{% load static %}
+<section class="ko-panel kv" id="conversazione" data-kv data-leggi="{% url 'tasks:conversazione_leggi' conv_project.id %}{% if conv_task %}?task={{ conv_task.pk }}{% endif %}">
+  <div class="ko-panel-head">
+    <h2>Conversazione</h2>
+    {% if conv.nuovi %}<span class="ts-chip info" data-kv-nuovi>{{ conv.nuovi }} nuov{{ conv.nuovi|pluralize:"o,i" }}</span>{% endif %}
+  </div>
+  <ol class="kv-voci" data-kv-voci tabindex="0" aria-label="Messaggi">{% include "tasks/_conversazione_voci.html" %}</ol>
+  {% if conv_puo_scrivere %}
+  <form class="kv-form" method="post" action="{% url 'tasks:conversazione_scrivi' conv_project.id %}" data-kv-form>
+    {% csrf_token %}
+    {% if conv_task %}<input type="hidden" name="task" value="{{ conv_task.pk }}">{% endif %}
+    <textarea class="input" name="testo" rows="2" maxlength="4000" required placeholder="Scrivi un messaggio. Con @ avvisi una persona" aria-label="Messaggio"></textarea>
+    <ul class="kv-menu" data-kv-menu role="listbox" aria-label="Persone" hidden></ul>
+    <div class="kv-piede"><span class="qt-err" data-kv-err role="alert" hidden></span><button type="submit" class="btn btn-sm">Invia</button></div>
+  </form>
+  {{ conv_citabili|json_script:"kv-citabili" }}
+  {% endif %}
+</section>
+<script src="{% static 'tasks/js/conversazione.js' %}?v=20261222" defer></script>

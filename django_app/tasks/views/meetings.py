@@ -1939,6 +1939,7 @@ def project_meeting_agenda_item_task_create(request, project_id: int, meeting_id
                 due_date=due_date,
                 priority=priority,
                 nota=str(target.get("nota") or ""),
+                punto=item_id,
             )
             MeetingAgendaItem.objects.filter(meeting=meeting, item_id=item_id).update(
                 task=task, task_label=task.title[:200]
@@ -1992,7 +1993,7 @@ def project_meeting_quick_capture(request, project_id: int, meeting_id: int):
             record = crea_attivita_da_incontro(
                 project=project, meeting=meeting, user=request.user, title=titolo,
                 assigned_to=owner, due_date=due_date,
-                start_date=min(oggi, due_date) if due_date else None,
+                start_date=min(oggi, due_date) if due_date else None, punto=punto,
             )
         except KickoffBloccatoVRF:
             return _vrf_blocked_response(project)
@@ -2039,9 +2040,11 @@ def project_meeting_quick_capture(request, project_id: int, meeting_id: int):
     })
     payload = {"ok": True, "kind": kind, "label": label, "titolo": titolo, "id": record.pk, "punto": punto,
                "task_collegata": task_collegata}
-    if kind in ("issue", "action", "decision"):
+    if kind in ("issue", "action", "decision", "task"):
         punti = filo_incontro.punti_index(meeting.agenda_items)
-        if kind == "issue":
+        if kind == "task":
+            voce = filo_incontro.voce_task(record, punti)
+        elif kind == "issue":
             voce = filo_incontro.voce_issue(record, punti, project.pk, meeting.pk)
         elif kind == "action":
             voce = filo_incontro.voce_action(record, punti, project.pk, meeting.pk)

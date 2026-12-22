@@ -320,6 +320,7 @@ def task_detail(request, task_id: int):
         notify_user_queryset=_task_notify_users_queryset(task),
     )
     from ..services.stato import puo_annullare_o_ripristinare
+    from .conversazione import conversazione_context
 
     puo_annullare = puo_annullare_o_ripristinare(request, task)
     is_assignee = bool(task.assigned_to_id) and task.assigned_to_id == request.user.pk
@@ -329,6 +330,7 @@ def task_detail(request, task_id: int):
         "tasks/detail.html",
         {
             **_tasks_shell_context(request, active="detail", task=task),
+            **(conversazione_context(request, task.project, task) if task.project_id else {}),
             "page_title": task.title,
             "task": task,
             "task_status_form": TaskStatusForm(instance=task),

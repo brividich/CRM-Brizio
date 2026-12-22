@@ -8,7 +8,7 @@ from core.acl_bootstrap_base import run_bootstrap
 
 logger = logging.getLogger(__name__)
 
-_BOOTSTRAP_CACHE_KEY = "tasks_acl_bootstrap_v30"
+_BOOTSTRAP_CACHE_KEY = "tasks_acl_bootstrap_v31"
 
 MODULE = "tasks"
 
@@ -157,6 +157,8 @@ _ROUTE_BINDINGS = {
     "tasks:edit_subtask_status": "tasks.kickoff.comment",
     "tasks:subtask_toggle": "tasks.kickoff.comment",
     "tasks:add_project_comment": "tasks.kickoff.comment",
+    "tasks:conversazione_scrivi": "tasks.kickoff.comment",
+    "tasks:pezzo_porta": "tasks.kickoff.comment",
     "tasks:project_meeting_issue_status": "tasks.kickoff.comment",
     "tasks:project_meeting_action_status": "tasks.kickoff.comment",
     "tasks:project_meeting_proposal_decide": "tasks.kickoff.comment",
@@ -177,6 +179,8 @@ _ROUTE_BINDINGS = {
     # Progetti, Gantt e VRF
     "tasks:project_list": "tasks.kickoff.projects",
     "tasks:project_overview": "tasks.kickoff.projects",
+    "tasks:project_pezzo": "tasks.kickoff.projects",
+    "tasks:conversazione_leggi": "tasks.kickoff.projects",
     "tasks:project_actions": "tasks.kickoff.projects",
     "tasks:project_tech_refs": "tasks.kickoff.projects",
     "tasks:tech_ref_save": "tasks.kickoff.projects",

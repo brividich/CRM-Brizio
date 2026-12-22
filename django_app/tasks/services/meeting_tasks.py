@@ -67,6 +67,7 @@ def crea_attivita_da_incontro(
     category=None,
     nota: str = "",
     notifica: bool = True,
+    punto: str = "",
 ) -> Task:
     """Crea un'attivita' del kickoff a partire da un incontro.
 
@@ -99,6 +100,8 @@ def crea_attivita_da_incontro(
         status=TaskStatus.TODO,
         created_by=user,
         description=descrizione,
+        nata_in=meeting,
+        nata_dal_punto=punto,
     )
     if notifica:
         notify_task_assignment(task, actor=user)

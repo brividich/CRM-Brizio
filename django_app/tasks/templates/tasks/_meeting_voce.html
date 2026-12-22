@@ -6,7 +6,7 @@ Una voce nata in un incontro (problema, azione, decisione) come riga compatta.
 <li class="mvoce mvoce--{{ voce.kind }}{% if voce.chiusa %} is-closed{% endif %}" data-voce="{{ voce.kind }}-{{ voce.id }}">
   <span class="mvoce-tipo">{{ voce.label }}</span>
   <span class="mvoce-main">
-    <span class="mvoce-titolo">{{ voce.titolo }}</span>
+    {% if voce.apri %}<a class="mvoce-titolo" href="{{ voce.apri }}" data-preview="{{ voce.apri }}">{{ voce.titolo }}</a>{% else %}<span class="mvoce-titolo">{{ voce.titolo }}</span>{% endif %}
     <span class="mvoce-meta">
       {% if voce.chi %}<span>{{ voce.chi }}</span>{% endif %}
       {% if voce.scadenza %}<span{% if voce.scaduta %} class="is-late"{% endif %}>entro {{ voce.scadenza|date:"d/m" }}</span>{% endif %}

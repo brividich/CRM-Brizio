@@ -178,6 +178,8 @@ def percorso(project, *, con_nomi: bool = False, utente=None) -> dict:
         if tipo is None:
             continue
         elenco = attivita.get(key, [])
+        if key == TappaKickoff.UTENSILI and not elenco:
+            continue  # tappa mai usata: resta solo dove ha già un'attività
         mancanti: list[str] = []
         for t in elenco:
             for m in col.manca(t, per_attivita[t.pk]):

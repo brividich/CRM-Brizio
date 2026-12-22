@@ -1,9 +1,10 @@
 {% comment %}
-Sezioni di commessa: quattro tab (Panoramica, Piano, Incontri, Documenti). Le viste della
+Sezioni di commessa: cinque tab (Panoramica, Il pezzo, Piano, Incontri, Documenti). Le viste della
 sezione aperta stanno in _project_viste.html. Param: project, sezione.
 {% endcomment %}
 <nav class="tk-tabs" aria-label="Sezioni commessa">
   <a class="tk-tab{% if sezione == 'panoramica' %} tk-tab--active{% endif %}" href="{% url 'tasks:project_overview' project.id %}">Panoramica</a>
+  <a class="tk-tab{% if sezione == 'pezzo' %} tk-tab--active{% endif %}" href="{% url 'tasks:project_pezzo' project.id %}">Il pezzo</a>
   <a class="tk-tab{% if sezione == 'piano' %} tk-tab--active{% endif %}" href="{% url 'tasks:project_actions' project.id %}">Piano{% if tasks_shell_open_action_count %} ({{ tasks_shell_open_action_count }}){% endif %}</a>
   <a class="tk-tab{% if sezione == 'incontri' %} tk-tab--active{% endif %}" href="{% url 'tasks:project_meetings' project.id %}">Incontri</a>
   <a class="tk-tab{% if sezione == 'documenti' %} tk-tab--active{% endif %}" href="{% if project.vrf_status == 'PENDING' %}{% url 'tasks:project_vrf_compile' project.id %}{% else %}{% url 'tasks:project_vrf_upload' project.id %}{% endif %}">Documenti</a>

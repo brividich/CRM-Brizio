@@ -10,6 +10,7 @@
       {% include "tasks/_striscia.html" %}
     </div>
     <div class="ko-col">
+      {% include "tasks/_conversazione.html" %}
       <a class="ko-metric ko-metric--plan" href="{% url 'tasks:project_gantt' project.id %}">
         <span class="ko-metric-value">{{ progress_pct }}%</span>
         <span class="ko-metric-label">Avanzamento · {{ done_task_count }}/{{ active_task_count }} attività completate{% if unplanned_task_count %} · {{ unplanned_task_count }} senza data fine{% endif %}</span>

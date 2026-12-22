@@ -197,7 +197,7 @@ body.theme-dark .gmac small .g-bl.late{color:#fca5a5}
           <label class="g-bar-label" for="g_zoom_cm">Zoom</label>
           <input type="range" id="g_zoom_cm" min="16" max="64" step="2" value="{{ gantt_day_cell_px|default:30 }}" aria-label="Zoom giorni">
         </div>
-        {% if can_edit_schedule %}
+        {% if can_edit_schedule and gantt_deps %}
           <label class="g-bar-group g-flag" title="Spostando una barra seguono solo le attività legate da una dipendenza («dopo …»); le altre restano dove sono">
             <input type="checkbox" id="g_cascade_cm" checked> Sposta anche chi dipende
           </label>
@@ -206,7 +206,8 @@ body.theme-dark .gmac small .g-bl.late{color:#fca5a5}
       {% if gantt_voci %}
         <a class="g-bar-group g-scad-link" href="#g-scadenze" onclick="var s=document.getElementById('g-scadenze');if(s){s.scrollIntoView({behavior:'smooth',block:'center'});return false;}">{{ gantt_voci|length }} scadenz{{ gantt_voci|length|pluralize:"a,e" }} da incontri, programmi e FAI ↓</a>
       {% endif %}
-      {% if can_edit_schedule and gantt_rows %}
+      {# Piano fissato e dipendenze non sono usati: compaiono solo sulle commesse che li hanno già. #}
+      {% if can_edit_schedule and gantt_rows and gantt_baseline %}
         <div class="g-bar-group g-bar-end">
           <form method="post" action="{% url 'tasks:project_gantt_fix_baseline' project.id %}">
             {% csrf_token %}
@@ -418,7 +419,7 @@ body.theme-dark .gmac small .g-bl.late{color:#fca5a5}
   {% endif %}
 
   {# ── Dipendenze task ── #}
-  {% if gantt_rows %}
+  {% if gantt_rows and gantt_deps %}
     <details class="ts-panel g-fold" data-g-region="dipendenze"{% if gantt_deps %} open{% endif %}>
       <summary class="ts-panel-head">
         <div class="ts-panel-title-wrap">
@@ -525,61 +526,6 @@ body.theme-dark .gmac small .g-bl.late{color:#fca5a5}
     </details>
   {% endif %}
 
-  {# ── Commenti kickoff ── #}
-  <section class="ts-panel">
-    <div class="ts-panel-head">
-      <div class="ts-panel-title-wrap">
-        <h2 class="ts-panel-title">Commenti kickoff</h2>
-        <p class="ts-panel-subtitle">Coordinamento, scostamenti e passaggi di consegna.</p>
-      </div>
-      <div class="ts-panel-meta">
-        <span class="ts-chip soft">{{ project.comments.all|length }} commenti</span>
-      </div>
-    </div>
-    <div class="ts-panel-body">
-      {% if can_comment %}
-        <form method="post" action="{% url 'tasks:add_project_comment' project.id %}" class="ts-stack">
-          {% csrf_token %}
-          <input type="hidden" name="return_qs" value="{{ gantt_return_qs }}">
-          <div class="ts-field">
-            <label for="{{ project_comment_form.body.id_for_label }}">Nuovo commento</label>
-            {{ project_comment_form.body }}
-          </div>
-          <div class="ts-field">
-            <label for="{{ project_comment_form.target_user.id_for_label }}">Notifica utente (opzionale)</label>
-            {{ project_comment_form.target_user }}
-          </div>
-          <div class="ts-field-actions">
-            <button type="submit" class="btn btn-sm">Aggiungi</button>
-          </div>
-        </form>
-      {% endif %}
-
-      {% if project.comments.all %}
-        <ul class="comment-list">
-          {% for comment in project.comments.all %}
-            <li class="comment-item">
-              <div class="ts-card-meta" style="margin-bottom:6px;">
-                <strong style="color:var(--text);">{% firstof comment.author.get_full_name comment.author.username %}</strong>
-                <span style="color:var(--text-light);">{{ comment.created_at|date:"d-m-Y H:i" }}</span>
-              </div>
-              <div style="white-space:pre-wrap;font-size:13px;color:var(--text);line-height:1.6;">{{ comment.body }}</div>
-              {% if comment.target_user %}
-                <div class="ts-card-text" style="margin-top:8px;">
-                  Notifica a: {% firstof comment.target_user.get_full_name comment.target_user.username %}
-                </div>
-              {% endif %}
-            </li>
-          {% endfor %}
-        </ul>
-      {% else %}
-        <div class="ts-empty">
-          <strong>Nessun commento.</strong>
-          <div>Usa questa sezione per note di coordinamento o variazioni al piano.</div>
-        </div>
-      {% endif %}
-    </div>
-  </section>
 
 </div>
 {% endblock %}

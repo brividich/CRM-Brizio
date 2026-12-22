@@ -73,6 +73,18 @@ def voce_action(action: MeetingActionItem, punti: dict, project_id: int, meeting
     }
 
 
+def voce_task(task, punti: dict) -> dict:
+    """Attività nata in riunione: è già nel piano, qui si apre soltanto."""
+    punto = punti.get(task.nata_dal_punto or "")
+    return {
+        "kind": "task", "label": "Attività", "id": task.pk, "titolo": task.title,
+        "chiusa": task.status in ("DONE", "CANCELED"), "stato": task.get_status_display(),
+        "chi": _nome(task.assigned_to) or "Da assegnare", "scadenza": task.due_date, "scaduta": task.is_overdue,
+        "punto": task.nata_dal_punto, "punto_num": punto["num"] if punto else None,
+        "punto_titolo": punto["titolo"] if punto else "", "apri": reverse("tasks:detail", args=[task.pk]),
+    }
+
+
 def voce_decision(decision: MeetingDecision, punti: dict) -> dict:
     punto = punti.get(decision.punto or "")
     return {
@@ -93,7 +105,7 @@ def voce_decision(decision: MeetingDecision, punti: dict) -> dict:
 def emersi(meeting: KickoffMeeting, items=None) -> dict:
     """Quello che e' nato in questo incontro, diviso per tipo e per punto.
 
-    Ritorna {"issues", "actions", "decisions", "per_punto": {id: [voci]}, "totale"}.
+    Ritorna {"tasks", "issues", "actions", "decisions", "per_punto": {id: [voci]}, "totale"}.
     """
     items = meeting.agenda_items if items is None else items
     punti = punti_index(items)
@@ -110,16 +122,21 @@ def emersi(meeting: KickoffMeeting, items=None) -> dict:
         voce_decision(d, punti)
         for d in meeting.decisions.select_related("decisa_da").order_by("created_at", "id")
     ]
+    tasks = [
+        voce_task(t, punti)
+        for t in meeting.attivita_nate.select_related("assigned_to").order_by("created_at", "id")
+    ]
     per_punto: dict[str, list[dict]] = {}
-    for voce in issues + actions + decisions:
+    for voce in tasks + issues + actions + decisions:
         if voce["punto_num"]:
             per_punto.setdefault(voce["punto"], []).append(voce)
     return {
+        "tasks": tasks,
         "issues": issues,
         "actions": actions,
         "decisions": decisions,
         "per_punto": per_punto,
-        "totale": len(issues) + len(actions) + len(decisions),
+        "totale": len(tasks) + len(issues) + len(actions) + len(decisions),
     }
 
 

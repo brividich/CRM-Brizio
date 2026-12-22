@@ -77,7 +77,7 @@ Contesto: views.meetings._prima_context.
             <button type="button" class="mprima-btn pri" id="prima-nuovo-btn">+ Punto</button>
             <span class="mprima-msg" id="prima-msg" role="status"></span>
           </div>
-        {% elif is_convocato %}
+        {% elif is_convocato and meeting_proposals %}
           <form method="post" action="{% url 'tasks:project_meeting_proposal_create' project.id meeting.id %}" class="md-proposal-new">
             {% csrf_token %}
             <input type="text" class="input" name="titolo" maxlength="200" placeholder="Proponi un punto all'ordine del giorno" required>

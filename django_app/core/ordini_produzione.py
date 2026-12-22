@@ -194,3 +194,20 @@ def anomalie_del_seriale(seriale: str, limite: int = 30) -> list[dict]:
         if len(out) >= limite:
             break
     return out
+
+
+def anomalie_degli_op(ops: list[dict], limite: int = 200) -> list[dict]:
+    """Anomalie di questi OP (stesso legame di Gestione anomalie), le aperte e le più recenti prima."""
+    colonne = legacy_table_columns("anomalie")
+    if not ops or "ex_op_nominativo" not in colonne:
+        return []
+    campi = ["id"] + [c for c in ("descrizione", "seriale", "chiudere") if c in colonne]
+    out: dict[str, dict] = {}
+    for op in ops:
+        legame, parametri = _legame_op(op, colonne)
+        for r in _righe(f"SELECT {', '.join(campi)} FROM anomalie WHERE {legame} ORDER BY id DESC", parametri, limite):
+            out.setdefault(r["id"], {
+                "id": r["id"], "op": op["op"], "descrizione": r.get("descrizione") or "", "seriale": r.get("seriale") or "",
+                "aperta": str(r.get("chiudere") or "").strip().lower() in ("", "0", "false", "none"),
+            })
+    return sorted(out.values(), key=lambda r: (not r["aperta"], -int(r["id"] or 0)))[:limite]
