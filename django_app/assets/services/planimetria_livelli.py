@@ -190,9 +190,18 @@ def payload_livelli(base: PlantLayout | None, machines_by_id: dict | None = None
             "pianta": livello.name,
             "colore": livello.colore or COLORI_LIVELLI[indice % len(COLORI_LIVELLI)],
             "da_verificare": bool((livello.allineamento or {}).get("da_verificare")),
+            "disegno": livello.image.url if livello.image else "",
+            "trasforma": _trasforma_css(livello.matrice, base),
             "markers": markers,
         })
     return out
+
+
+def _trasforma_css(m: list[float], base: PlantLayout) -> str:
+    """Il disegno del livello steso sulla base (elemento grande quanto la base, origine in alto a sinistra)."""
+    w, h = dimensioni_immagine(base)
+    r = h / w if w else 1
+    return f"translate({m[2]:.4f}%, {m[5]:.4f}%) matrix({m[0]:.6f}, {m[3] * r:.6f}, {m[1] / (r or 1):.6f}, {m[4]:.6f}, 0, 0)"
 
 
 def copertura(layout: PlantLayout) -> dict | None:
@@ -253,3 +262,31 @@ def url_mappa_asset(asset) -> str:
             return url_mappa_marker(marker)
     return ""
 
+
+def piante_autonome(qs=None):
+    """Piante attive da mostrare da sole: i livelli allineati si vedono già sulla loro base."""
+    qs = PlantLayout.objects.filter(is_active=True) if qs is None else qs
+    livelli = [p.pk for p in PlantLayout.objects.filter(is_active=True, base__is_active=True).only("id", "base_id", "allineamento") if p.allineato]
+    return qs.exclude(pk__in=livelli)
+
+
+def marker_con_livelli(layout: PlantLayout, qs=None) -> list[tuple]:
+    """``(marker, x, y)`` della pianta e dei suoi livelli, in % della pianta; un asset compare una volta sola."""
+    from ..models import PlantLayoutMarker
+    from .plant_layout_image import marker_is_unplaced
+
+    piante = {layout.pk: None, **{x.pk: x for x in livelli_della_base(layout)}}
+    ordine = list(piante)
+    qs = PlantLayoutMarker.objects.filter(is_visible=True) if qs is None else qs
+    marker = sorted(qs.filter(layout_id__in=ordine), key=lambda m: (ordine.index(m.layout_id), m.sort_order, m.pk))
+    out, visti = [], set()
+    for m in marker:
+        if marker_is_unplaced(m) or m.asset_id in visti:
+            continue
+        livello = piante[m.layout_id]
+        punto = (float(m.x_percent), float(m.y_percent)) if livello is None else livello.su_base(m.x_percent, m.y_percent)
+        if punto is None or not (0 <= punto[0] <= 100 and 0 <= punto[1] <= 100):
+            continue
+        visti.add(m.asset_id)
+        out.append((m, *punto))
+    return out

@@ -1345,6 +1345,7 @@ def periodic_check_system_detail(request: HttpRequest, system_id: int) -> HttpRe
         "page_title": system.name,
         "system": system,
         "doc_form": form,
+        "url_pianta": impianti.url_pianta(system),
         **impianti.scheda(system, filtra_asset_visibili(request, Asset.objects.all(), MODULO_VERIFICHE)),
     })
 

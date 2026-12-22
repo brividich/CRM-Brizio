@@ -4355,6 +4355,9 @@ Write-Host "OK $taskName"
   <location path="media/tasks_vrf"><system.webServer><security><requestFiltering><denyUrlSequences><add sequence="." /></denyUrlSequences></requestFiltering></security></system.webServer></location>
   <location path="media/tasks_attachments"><system.webServer><security><requestFiltering><denyUrlSequences><add sequence="." /></denyUrlSequences></requestFiltering></security></system.webServer></location>
   <location path="media/attrezzature_import_preview"><system.webServer><security><requestFiltering><denyUrlSequences><add sequence="." /></denyUrlSequences></requestFiltering></security></system.webServer></location>
+  <location path="media/assets_layouts"><system.webServer><security><requestFiltering><denyUrlSequences><add sequence="." /></denyUrlSequences></requestFiltering></security></system.webServer></location>
+  <location path="media/planimetrie_sorgenti"><system.webServer><security><requestFiltering><denyUrlSequences><add sequence="." /></denyUrlSequences></requestFiltering></security></system.webServer></location>
+  <location path="media/planimetrie_lettura"><system.webServer><security><requestFiltering><denyUrlSequences><add sequence="." /></denyUrlSequences></requestFiltering></security></system.webServer></location>
   <location path="media_private"><system.webServer><security><authorization><remove users="*" roles="" verbs="" /><add accessType="Deny" users="*" /></authorization></security></system.webServer></location>
 </configuration>"""
         (ep/"web.config").write_text(xml, encoding="utf-8")

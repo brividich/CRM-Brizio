@@ -384,3 +384,12 @@ Dal 01/12 anche il tab **Cartelle documento** di `/assets/impostazioni/` gestisc
 - **Indirizzi IP: PDF e riassunto della rete** (08/12/2026): pulsante «PDF» accanto a «Excel» in Indirizzi IP (stesse righe e filtri, più gli ambiti DHCP); riassunto giornaliero della rete tenuto 13 mesi (`ReteGiorno`, migrazione `assets 0185`); riquadro «In rete» con «Dismesso ma ancora in rete» e la data ricavata dallo storico (`storico_asset.dismissione`). Dettaglio in `docs/moduli/security.md`.
 
 - **14/12/2026 (ticket IT-2026-0038 e 0040)**: nella barra «Sposta» dei Documenti asset il pulsante «Elimina N file» (`elimina_selezionati` sull'azione `sposta_documenti`, stessi permessi, audit `delete_asset_document` per file con `in_blocco`); Manutenzione › «Interventi straordinari» esclude gli OdL `origin=PERIODIC` (le programmate stanno nei piani); per i gestori MAN il ticket apre `tickets:gestione_detail`. Pulizia dei 199 OdL preventivi rimasti aperti in prod: `docs/manutenzione/annulla_odl_preventivi_superati_20261214.sql`.
+
+## Planimetrie: pianta unica (22/12/2026)
+
+- **Pianta principale** (`services/planimetria_unica.pianta_principale`): base attiva con più livelli; senza livelli «Officina», poi quella con più asset collocati. `/assets/work-machines/map/` si apre lì; `?category=<livello>` rimanda alla base con il livello acceso.
+- **Sistema le piante** (`assets:plant_layout_editor?sistema=1`, permesso dell'editor): `allinea`, `leggi`, `allinea_verifica` sono passi JSON uno alla volta; `riunisci`, `conferma`, `reparti` moduli con audit. L'allineamento proposto sta in `PlantLayout.allineamento["proposta"]`, la riunione in `["riunita"]`.
+- Un asset già sulla principale o su un suo livello non si sposta riunendo; gli altri vanno sul livello della loro categoria, le macchine sulla principale.
+- **Verifiche come livelli**: `PeriodicCheckLayout.allineamento`; nella mappa hanno id negativo e si vedono solo con il permesso sulle verifiche.
+- Gli altri moduli leggono la pianta con `planimetria_livelli.marker_con_livelli` e `piante_autonome`, mai `layout.markers` da solo.
+- **File**: `PlanimetrieStorage` lascia i file in `MEDIA_ROOT` ma dà come indirizzo `/planimetrie/file/<percorso>` (`views/layout_file.py`): login per le piante attive, permesso dell'editor per bozze, PDF e anteprime. IIS blocca `media/assets_layouts`, `media/planimetrie_sorgenti` e `media/planimetrie_lettura`.

@@ -1,0 +1,95 @@
+{% extends "assets/base_shell.html" %}
+{% load static %}
+
+{% block title %}Sistema le piante{% endblock %}
+{% block assets_shell_head %}<link rel="stylesheet" href="{% static 'assets/css/pagine/planimetria_sistema.css' %}?v=20261222">{% endblock %}
+{% block assets_shell_title %}Sistema le piante{% endblock %}
+{% block assets_shell_subtitle %}{% if base %}<p>Pianta principale: <strong>{{ base.category }} · {{ base.name }}</strong></p>{% endif %}{% endblock %}
+{% block assets_shell_toolbar %}
+<a class="btn btn-secondary" href="{% url 'assets:plant_layout_map' %}">Apri la mappa</a>
+<a class="btn btn-secondary" href="{% url 'assets:plant_layout_editor' %}">Editor</a>
+<a class="btn btn-secondary" href="{% url 'assets:guida' %}#sistema-piante">? Guida</a>
+{% endblock %}
+
+{% block assets_shell_content %}
+{% if not base %}
+<p class="ps-nota">Serve una pianta attiva con l'immagine. <a href="{% url 'assets:plant_layout_editor' %}?new=1">Creala nell'editor</a>.</p>
+{% else %}
+<section class="ps-page" data-ps data-url="{{ url_sistema }}">
+  <article class="ps-card" id="vecchie">
+    <div class="ps-testa"><h2>1. Vecchie piante da riunire</h2>
+      {% if vecchie %}<button type="button" class="btn btn-secondary" data-ps-allinea>Trova dove vanno</button>{% endif %}</div>
+    {% if vecchie %}
+    <form method="post" class="ps-due" data-hub-confirm-ok="Riunisci" data-hub-confirm="Spostare le posizioni sulla pianta principale? Le vecchie piante diventano bozze: restano nell'editor e si possono ripubblicare.">
+      {% csrf_token %}<input type="hidden" name="action" value="riunisci">
+      <div>
+        <table class="ps-tab" data-fm-table-skip="1"><thead><tr><th></th><th>Pianta</th><th>Asset collocati</th><th>Esito</th></tr></thead><tbody>
+          {% for r in vecchie %}<tr data-ps-vecchia="{{ r.pianta.id }}">
+            <td><input type="checkbox" name="pianta" value="{{ r.pianta.id }}" aria-label="Riunisci {{ r.pianta.name }}" {% if not r.collocati %}checked{% else %}disabled{% endif %}></td>
+            <td>{{ r.pianta.name }}<small>{{ r.pianta.category }}</small></td>
+            <td>{{ r.collocati }}{% if r.segnaposti %}<small>{{ r.segnaposti }} mai collocati, restano nella bozza</small>{% endif %}</td>
+            <td data-ps-esito>{% if not r.collocati %}Niente da spostare{% elif r.allineata %}Già allineata{% else %}Da allineare{% endif %}</td>
+          </tr>{% endfor %}
+        </tbody></table>
+        <div class="ps-azioni" style="margin-top:10px"><button class="btn btn-primary" type="submit">Riunisci le selezionate</button></div>
+      </div>
+      <div class="ps-mappa" data-ps-mappa="vecchie"><img src="{{ base.image.url }}" alt="Pianta principale"></div>
+    </form>
+    {% else %}<p class="ps-nota">Nessuna: è tutto su una pianta sola.</p>{% endif %}
+  </article>
+
+  <article class="ps-card" id="posizioni">
+    <div class="ps-testa"><h2>2. Posizioni da confermare</h2>
+      {% if da_leggere %}<button type="button" class="btn btn-secondary" data-ps-leggi="{% for p in da_leggere %}{{ p.id }}{% if not forloop.last %},{% endif %}{% endfor %}">Leggi {{ da_leggere|length }} piant{{ da_leggere|length|pluralize:"a,e" }}</button>{% endif %}</div>
+    {% if da_leggere %}
+    {% if vecchie %}<p class="ps-nota">Conviene prima riunire le vecchie piante: così le posizioni messe a mano restano quelle buone.</p>{% endif %}
+    <p class="ps-nota" data-ps-avanza hidden role="status"></p>
+    <form method="post" data-ps-conferma hidden>
+      {% csrf_token %}<input type="hidden" name="action" value="conferma"><span data-ps-lette></span>
+      <div class="ps-due">
+        <div>
+          <h3 data-ps-tit="dubbi"></h3><div class="ps-scroll"><table class="ps-tab" data-fm-table-skip="1"><tbody data-ps-righe="dubbi"></tbody></table></div>
+          <h3 data-ps-tit="certe"></h3><div class="ps-scroll"><table class="ps-tab" data-fm-table-skip="1"><tbody data-ps-righe="certe"></tbody></table></div>
+          <div class="ps-azioni" style="margin-top:10px"><button class="btn btn-primary" type="submit" data-ps-invia>Conferma</button></div>
+        </div>
+        <div class="ps-mappa" data-ps-mappa="posizioni"><img src="{{ base.image.url }}" alt="Pianta principale"></div>
+      </div>
+    </form>
+    {% else %}<p class="ps-nota">Tutte le piante importate sono confermate.</p>{% endif %}
+  </article>
+
+  <article class="ps-card" id="reparti">
+    <h2>3. Reparti</h2>
+    {% if reparti.aree %}
+    <form method="post">
+      {% csrf_token %}<input type="hidden" name="action" value="reparti">
+      <table class="ps-tab" data-fm-table-skip="1"><thead><tr><th>Area disegnata</th><th>Macchine dentro</th><th>Reparto</th></tr></thead><tbody>
+        {% for r in reparti.aree %}<tr>
+          <td>{{ r.area.name }}</td><td>{{ r.dentro }}</td>
+          <td><select name="reparto_{{ r.area.pk }}" aria-label="Reparto di {{ r.area.name }}"><option value="">Nessuno</option>
+            {% for n in reparti.scelte %}<option value="{{ n }}" {% if n == r.valore %}selected{% endif %}>{{ n }}</option>{% endfor %}</select>
+            {% if r.proposta %}<small>Proposto: {{ r.perche }}</small>{% endif %}</td>
+        </tr>{% endfor %}
+      </tbody></table>
+      <div class="ps-azioni" style="margin-top:10px"><button class="btn btn-primary" type="submit">Salva i reparti</button></div>
+    </form>
+    {% endif %}
+    {% if reparti.senza_area %}<p class="ps-nota">Con macchine sulla pianta ma senza area:
+      {% for n, q in reparti.senza_area %}{{ n }} ({{ q }}){% if not forloop.last %}, {% endif %}{% endfor %}.
+      <a href="{% url 'assets:plant_layout_editor' %}?layout={{ base.id }}">Disegnali nell'editor</a>.</p>{% endif %}
+  </article>
+
+  <article class="ps-card" id="verifiche">
+    <h2>4. Verifiche impianti sulla mappa</h2>
+    {% if verifiche %}<table class="ps-tab" data-fm-table-skip="1"><thead><tr><th>Verifica</th><th>Punti</th><th>Esito</th><th></th></tr></thead><tbody>
+      {% for v in verifiche %}<tr data-ps-verifica="{{ v.layout.id }}">
+        <td>{{ v.layout.check_type.name }}<small>{{ v.layout.check_type.system.name }}</small></td><td>{{ v.punti }}</td>
+        <td data-ps-esito>{% if v.allineata %}Sulla mappa{% else %}Non ancora sulla mappa{% endif %}</td>
+        <td><button type="button" class="btn btn-secondary btn-sm" data-ps-metti>{% if v.allineata %}Riallinea{% else %}Metti sulla mappa{% endif %}</button></td>
+      </tr>{% endfor %}</tbody></table>
+    {% else %}<p class="ps-nota">Nessuna verifica con planimetria.</p>{% endif %}
+  </article>
+</section>
+<script src="{% static 'assets/js/planimetria_sistema.js' %}?v=20261222" defer></script>
+{% endif %}
+{% endblock %}

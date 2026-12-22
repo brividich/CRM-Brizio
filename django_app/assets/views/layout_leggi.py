@@ -19,7 +19,6 @@ from urllib.parse import quote
 
 from django.contrib import messages
 from django.core.files.base import ContentFile
-from django.core.files.storage import default_storage
 from django.db.models import Q
 from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import redirect, render
@@ -27,8 +26,10 @@ from django.urls import reverse
 
 from ..models import Asset, AssetCategory, PlantLayout, PlantLayoutArea, PlantLayoutMarker
 from ..services import planimetria_lettura as lettura
+from ..storage import PlanimetrieStorage
 
 _CARTELLA_TEMP = "planimetrie_lettura"
+_archivio = PlanimetrieStorage()
 _TOKEN = re.compile(r"^[0-9a-f]{32}$")
 _MAX_PDF = 60 * 1024 * 1024
 
@@ -60,15 +61,15 @@ def _pulisci_anteprime() -> None:
     from django.utils import timezone
 
     try:
-        _cartelle, files = default_storage.listdir(_CARTELLA_TEMP)
+        _cartelle, files = _archivio.listdir(_CARTELLA_TEMP)
     except (FileNotFoundError, NotImplementedError, OSError):
         return
     limite = timezone.now() - timedelta(days=1)
     for nome in files:
         percorso = f"{_CARTELLA_TEMP}/{nome}"
         try:
-            if default_storage.get_modified_time(percorso) < limite:
-                default_storage.delete(percorso)
+            if _archivio.get_modified_time(percorso) < limite:
+                _archivio.delete(percorso)
         except (OSError, NotImplementedError):
             continue
 
@@ -151,7 +152,7 @@ def leggi_planimetria(request: HttpRequest) -> HttpResponse:
             if request.POST.get("usa_pdf_immagine") == "1":
                 _pulisci_anteprime()
                 token = uuid.uuid4().hex
-                default_storage.save(f"{_CARTELLA_TEMP}/{token}.png", ContentFile(lettura.pagina_pdf_png(contenuto, pagina)))
+                _archivio.save(f"{_CARTELLA_TEMP}/{token}.png", ContentFile(lettura.pagina_pdf_png(contenuto, pagina)))
         else:
             if not layout.image:
                 raise lettura.ErroreLettura("La planimetria non ha un'immagine da leggere.")
@@ -170,7 +171,7 @@ def leggi_planimetria(request: HttpRequest) -> HttpResponse:
     contesto.update({
         "risultato": risultato,
         "token_immagine": token,
-        "anteprima_url": default_storage.url(f"{_CARTELLA_TEMP}/{token}.png") if token else (
+        "anteprima_url": _archivio.url(f"{_CARTELLA_TEMP}/{token}.png") if token else (
             layout.image.url if layout.image else ""
         ),
         "usa_ai": usa_ai,
@@ -210,17 +211,17 @@ def _applica(request: HttpRequest, layout: PlantLayout) -> HttpResponse:
 
     destinazione = layout
     token = (request.POST.get("token_immagine") or "").strip()
-    if token and _TOKEN.match(token) and default_storage.exists(f"{_CARTELLA_TEMP}/{token}.png"):
+    if token and _TOKEN.match(token) and _archivio.exists(f"{_CARTELLA_TEMP}/{token}.png"):
         from ..services.plant_layout_image import copy_layout_content
 
         percorso = f"{_CARTELLA_TEMP}/{token}.png"
         destinazione = PlantLayout(category=layout.category, name=f"{layout.name} (da PDF)"[:120],
                                    description=layout.description, is_active=False)
-        with default_storage.open(percorso, "rb") as f:
+        with _archivio.open(percorso, "rb") as f:
             destinazione.image.save(f"{token}.png", ContentFile(f.read()), save=False)
         destinazione.save()
         copy_layout_content(layout, destinazione)
-        default_storage.delete(percorso)
+        _archivio.delete(percorso)
 
     validi = set(Asset.objects.filter(pk__in=[s[0] for s in scelte]).values_list("pk", flat=True))
     cambi = []

@@ -491,6 +491,8 @@ GUIDA = {
                     "categoria modificabili, costruttore e descrizione dalla legenda), già collocate in quel punto. "
                     "«Reparti scritti sulla pianta»: i nomi di reparto letti diventano riquadri da rifinire; sono spuntati solo quelli con un "
                     "contorno disegnato tutto loro. «Applica le scelte» fa tutto insieme.",
+                    "«Sistema le piante» (dalla mappa o dall'editor): riunisce le vecchie piante sulla principale, conferma insieme "
+                    "le posizioni lette dai PDF, collega le aree ai reparti e porta le verifiche impianti sulla mappa.",
                     "«Importa planimetrie» (in alto nell'editor): scegli la pianta base e carica insieme tutti i PDF "
                     "delle piante di servizio. Ogni PDF diventa una pianta, livello della base, allineata da sola sui muri "
                     "(verde = combacia, giallo = da controllare, rosso = da allineare a mano in «Livello e scala»), con le "

@@ -2,6 +2,7 @@ from django.urls import path
 from django.views.generic import RedirectView
 
 from . import views, views_acronimi, views_anagrafica, views_asset_qr, views_asset_rete, views_mtconnect, views_rete, views_rete_rack, views_asset_storico, views_guida, views_it, views_report_catalog, views_maintenance, views_software, views_verifiche, views_reporting
+from .views import layout_file
 
 from .api_meters import api as meters_api
 from . import views_spare_parts
@@ -93,6 +94,8 @@ urlpatterns = [
     path("assets/work-machines/dashboard/", views.work_machine_dashboard, name="work_machine_dashboard"),
     path("assets/work-machines/map/", views.plant_layout_map, name="plant_layout_map"),
     path("assets/work-machines/map/editor/", views.plant_layout_editor, name="plant_layout_editor"),
+    # Immagini delle piante: le aprono anche ticket, incidenti e Contatori, quindi fuori da /assets/ (solo login).
+    path("planimetrie/file/<path:percorso>", layout_file.planimetria_file, name="planimetria_file"),
     path("assets/work-machines/export/", views.work_machine_export_excel, name="work_machine_export_excel"),
     path("assets/work-machines/export-pdf/", views.work_machine_export_pdf, name="work_machine_export_pdf"),
     path("assets/lista/export/", views.asset_list_export, name="asset_list_export"),

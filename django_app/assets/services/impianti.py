@@ -133,3 +133,22 @@ def impianti_di(asset) -> list[dict]:
         stato = checks.type_state(tipo, oggi)
         gruppi[tipo.system_id]["righe"].append({"type": tipo, "state": stato, "state_label": checks.STATE_LABELS[stato]})
     return list(gruppi.values())
+
+
+def url_pianta(system: PeriodicCheckSystem) -> str:
+    """Mappa con accesi i livelli dell'impianto: piante collegate e verifiche posizionate. Vuoto se non ce ne sono."""
+    from urllib.parse import urlencode
+
+    from django.urls import reverse
+
+    from . import planimetria_unica as unica
+
+    base = unica.pianta_principale()
+    if base is None:
+        return ""
+    livelli = [str(p.pk) for p in system.piante.filter(is_active=True, base=base) if p.allineato]
+    livelli += [f"-{r['layout'].pk}" for r in unica.piante_verifiche(base)
+                if r["allineata"] and r["layout"].check_type.system_id == system.pk]
+    if not livelli:
+        return ""
+    return f"{reverse('assets:plant_layout_map')}?{urlencode({'category': base.category, 'livelli': ','.join(livelli)})}"

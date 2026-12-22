@@ -125,10 +125,17 @@ def _planimetria_layout_options() -> list[dict]:
     """Piante attive per il selettore del punto nel modulo (id, nome, immagine)."""
     try:
         from assets.models import PlantLayout
+        from assets.services.planimetria_livelli import piante_autonome
+        from assets.services.planimetria_unica import pianta_principale
 
+        prima = pianta_principale()  # già scelta quando si apre il modulo
+        piante = sorted(
+            piante_autonome(PlantLayout.objects.filter(is_active=True)).order_by("category", "name"),
+            key=lambda row: prima is None or row.pk != prima.pk,
+        )
         return [
             {"id": row.id, "name": f"{row.category} · {row.name}", "image_url": row.image.url}
-            for row in PlantLayout.objects.filter(is_active=True).order_by("category", "name")
+            for row in piante
             if row.image
         ]
     except Exception:
@@ -1396,7 +1403,10 @@ def heatmap(request):
         })
 
     layout_id = (request.GET.get("layout") or "").strip()
-    layouts = PlantLayout.objects.filter(is_active=True).order_by("category", "name")
+    from assets.services.planimetria_livelli import piante_autonome
+    from assets.services.planimetria_unica import pianta_principale
+
+    layouts = piante_autonome(PlantLayout.objects.filter(is_active=True)).order_by("category", "name")
     layout = None
     if layout_id:
         try:
@@ -1404,7 +1414,7 @@ def heatmap(request):
         except (PlantLayout.DoesNotExist, ValueError):
             layout = None
     if layout is None:
-        layout = layouts.first()
+        layout = pianta_principale() or layouts.first()
 
     points: list[dict] = []
     fonti = Counter()
@@ -1442,7 +1452,7 @@ def heatmap_points(layout, rilevazioni) -> tuple[list[dict], Counter]:
     reparto, baricentro delle macchine collocate dello stesso reparto. Le rilevazioni
     di altre piante o senza alcun indizio restano fuori (contate in «fuori»)."""
     from assets.models import PlantLayoutArea, PlantLayoutMarker
-    from assets.services.plant_layout_image import marker_is_unplaced
+    from assets.services.planimetria_livelli import livelli_della_base, marker_con_livelli
 
     def norm(value) -> str:
         return str(value or "").strip().casefold()
@@ -1457,10 +1467,9 @@ def heatmap_points(layout, rilevazioni) -> tuple[list[dict], Counter]:
                 area_by_reparto.setdefault(key, area_center[a.id])
     marker_pos: dict[int, tuple[float, float]] = {}
     reparto_pts: dict[str, list[tuple[float, float]]] = defaultdict(list)
-    for m in PlantLayoutMarker.objects.filter(layout=layout).select_related("asset"):
-        if marker_is_unplaced(m):
-            continue
-        pos = (float(m.x_percent), float(m.y_percent))
+    livelli = {x.pk: x for x in livelli_della_base(layout)}
+    for m, px, py in marker_con_livelli(layout, PlantLayoutMarker.objects.select_related("asset")):
+        pos = (px, py)
         marker_pos[m.asset_id] = pos
         if norm(m.asset.reparto):
             reparto_pts[norm(m.asset.reparto)].append(pos)
@@ -1476,6 +1485,8 @@ def heatmap_points(layout, rilevazioni) -> tuple[list[dict], Counter]:
         pos, fonte = None, ""
         if r.planimetria_layout_id == layout.id and r.planimetria_x is not None and r.planimetria_y is not None:
             pos, fonte = (float(r.planimetria_x), float(r.planimetria_y)), "punto"
+        elif r.planimetria_layout_id in livelli and r.planimetria_x is not None and r.planimetria_y is not None:
+            pos, fonte = livelli[r.planimetria_layout_id].su_base(r.planimetria_x, r.planimetria_y), "punto"
         elif r.planimetria_layout_id:
             pos = None  # punto indicato su un'altra pianta: non va spostato qui
         elif r.asset_id and r.asset_id in marker_pos:

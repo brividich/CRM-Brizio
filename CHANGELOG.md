@@ -9,6 +9,13 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Planimetrie: una pianta sola, conferma unica, reparti e verifiche (22/12/2026)
+- La mappa si apre sulla pianta principale; i servizi sono livelli da accendere, con il pulsante «Disegni» (`assets/views/layout.py`, `plant_layout_map.html`). Ticket, asset critici e mappa incidenti leggono la pianta con i suoi livelli (`planimetria_livelli.marker_con_livelli`, `piante_autonome`).
+- Nuova pagina «Sistema le piante» (editor, `?sistema=1`; `assets/services/planimetria_unica.py`, `views/layout_sistema.py`): riunisce le vecchie piante sulla principale (diventano bozze), conferma insieme le posizioni lette dai PDF, collega le aree ai reparti, porta le verifiche impianti sulla mappa.
+- Scheda impianto: piante collegate e «Vedi sulla pianta».
+- Sicurezza: immagini e PDF delle piante passano da `/planimetrie/file/` con login (`views/layout_file.py`, `assets/storage.py`); bozze, PDF di origine e anteprime solo per chi usa l'editor; cartelle bloccate in IIS (`deployment/setup_wizard.py`, template `web.config`).
+- Migrazione assets 0195, `collectstatic`, `SetupWizard.exe` da rigenerare (lo fa `pacchetto.ps1`) e `web.config` da riscrivere.
+
 ### Tema scuro: controllo automatico sulle pagine nuove (22/12/2026)
 - Una pagina o un CSS con colori fissi senza il corrispondente scuro fa fallire il test `core.test_dark_safety` e il release guard: il pacchetto non si crea finché non si rigenera (`tools/release_guard.ps1`).
 - `tools/gen_dark_block.py --tutti --check` elenca i file da sistemare, vede anche quelli non ancora in git, funziona nell'export del pacchetto e segnala due errori da correggere a mano: scuro che segue il PC e regole che non si applicano mai.
