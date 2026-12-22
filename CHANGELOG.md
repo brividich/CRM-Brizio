@@ -13,9 +13,8 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 - **Uscite previste**: sotto ogni mansione che resterebbe scoperta «Chiedi formazione», già compilata per chi prende le consegne, o il codice della richiesta già aperta (`services/uscite.py`).
 - **Pratica d'ingresso**: mansioni assegnate con il livello e «Chiedi formazione»; nuova voce «Avviare la formazione sulla mansione» e la voce su ruolo, area e mansioni si chiudono da sole (`services/onboarding.py`).
 - **Scadenzario** (Anagrafica e generale): sessioni formative aperte, una voce per persona con la prima fine prevista (`services/sessioni.scadenze`).
-- **Gestione anomalie**, menu ⋯: «Richiedi formazione» con il riferimento all'anomalia scelta.
 - **Catalogo competenze**, «Corsi come obbligo»: anteprima in sola lettura di chi avrebbe un corso in più se il corso di una competenza diventasse obbligatorio (`services/competenze_corsi.py`).
-- Nessuna migrazione; `collectstatic` per il bundle delle anomalie.
+- Nessuna migrazione, nessun `collectstatic`.
 
 ### Formazione: documenti dell'edizione e delle giornate (22/12/2026)
 - **Un riquadro solo** (`services/formazione_allegati.py`, `views_allegati.py`, `components/_documenti.html`): nell'edizione si vedono tutti i documenti, divisi per giornata, con quelli che mancano; nella giornata i suoi e quelli validi per tutta l'edizione.
