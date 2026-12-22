@@ -210,6 +210,8 @@ Per i test: un `mock.patch` deve puntare al modulo dove il nome è **usato** (es
 
 ## Note di rilascio
 
+**Straordinaria nei ticket** (22/12/2026): si apre con `url_nuova_straordinaria()` (`tickets:nuovo`), non più con `wo_create`. `services/lavori_ticket.py` espone i ticket MAN conclusi con gli stessi attributi di `WorkOrder` (`LavoroTicket`); ogni nuova lettura di costi, ore o fermi deve sommare le due fonti con `lavori_da_ticket()`, che esclude i ticket con un OdL non annullato.
+
 **Dossier PART 145, scadenze** (22/12/2026): oltre alle manutenzioni aperte legge dal feed unico scadenze amministrative e verifiche impianti, e la prima scadenza dei piani applicati non ancora generata; esclude piani spenti e copie.
 
 **Dossier PART 145: UI pulita, robustezza, collegamenti e report** (ottobre 2026; sistema_gestione 0015, anomalie 0019). `costruisci(con_personale, con_audit, giorni)`; la view passa `visibilita(request)`. Parti accessorie dietro `_sicuro()` (avviso in `dati["avvisi"]` + log). Ordine sezioni: aperte («Da sistemare», colonna Priorità, `TIPI_PRIORITA_ALTA`), scadenze, processi, contratti, attrezzature (dismesse escluse, `dati["dismesse"]`), personale, formazione (`_formazione_richiesta`), audit (`_audit_part145`, campo `Audit.part145`), NC (`_nc_part145`, campo `AnomaliaNC.part145`), documenti (chiusa). `dati["kpi"]` per i riquadri, `BADGE` per i colori. `solo_attrezzature()` per gli elenchi operativi. Catalogo report: `part145-tarature`, `part145-da-sistemare`, `part145-scadenze` (area «Qualità e PART 145», senza dati del personale). Centro report: `part_145_tarature`, `part_145_controllo`; `part_145` con `dati_personali=True`.

@@ -93,7 +93,6 @@ from ._helpers import (  # noqa: F401
     _software_licenses_page_url,
     _ui_choices,
     _validate_asset_document_uploads,
-    _workorder_create_page_url,
 )
 from ._helpers_b import (  # noqa: F401
     _ensure_default_asset_detail_section_layouts,
@@ -1479,11 +1478,10 @@ def asset_detail(request: HttpRequest, id: int | None = None) -> HttpResponse:
         }
         for license_row in asset.software_licenses.all().order_by("category", "vendor", "product_name", "id")
     ]
-    asset_create_workorder_url = _workorder_create_page_url(
-        asset_id=asset.id,
-        rule_id=getattr(next_maintenance_row.get("base_rule"), "id", 0) if next_maintenance_row else 0,
-        source="asset_detail",
-    )
+    from ..services.lavori_ticket import url_nuova_straordinaria
+
+    # La straordinaria si apre con un ticket, non piu' con un ordine di lavoro.
+    nuova_straordinaria_url = url_nuova_straordinaria(request, asset)
     maintenance_suggestions = _contextual_maintenance_suggestions(
         asset=asset,
         schedule_row=next_maintenance_row,
@@ -1498,7 +1496,7 @@ def asset_detail(request: HttpRequest, id: int | None = None) -> HttpResponse:
     asset_delete_blocks = blocchi_eliminazione(asset) if can_delete_asset else []
     asset_assign_url = reverse("assets:asset_assign", kwargs={"id": asset.id})
 
-    buttons_by_zone = _build_action_buttons_for_asset(asset, create_workorder_url=asset_create_workorder_url)
+    buttons_by_zone = _build_action_buttons_for_asset(asset, create_workorder_url=nuova_straordinaria_url)
     buttons_by_zone = _promote_asset_detail_actions(
         buttons_by_zone,
         assign_url=asset_assign_url,
@@ -1836,7 +1834,7 @@ def asset_detail(request: HttpRequest, id: int | None = None) -> HttpResponse:
             "asset_primary_contract_state": primary_contract_state,
             "asset_next_maintenance_row": next_maintenance_row,
             "asset_schedule_rows": asset_schedule_rows,
-            "asset_create_workorder_url": asset_create_workorder_url,
+            "nuova_straordinaria_url": nuova_straordinaria_url,
             "maintenance_suggestions": maintenance_suggestions,
             "can_manage_licenses": _is_assets_admin(request),
             "asset_assign_url": asset_assign_url,
