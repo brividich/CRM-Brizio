@@ -16,6 +16,7 @@ from django.utils import timezone
 from django.utils.text import slugify
 
 from .storage import (
+    PlanimetrieStorage,
     PrivateAssetAdministrativeDeadlineStorage,
     PrivateAssetDocumentStorage,
     PrivatePeriodicCheckStorage,
@@ -2048,7 +2049,7 @@ class PlantLayout(models.Model):
     category = models.CharField(max_length=80, default=DEFAULT_CATEGORY, db_index=True)
     name = models.CharField(max_length=120)
     description = models.CharField(max_length=255, blank=True, default="")
-    image = models.ImageField(upload_to=_plant_layout_image_upload_to)
+    image = models.ImageField(upload_to=_plant_layout_image_upload_to, storage=PlanimetrieStorage())
     is_active = models.BooleanField(default=False, db_index=True)
     # Pianta base + livelli: un servizio (condizionatori, differenziali...) disegnato sullo
     # stesso edificio è un livello della pianta base, allineato con due punti.
@@ -2067,7 +2068,7 @@ class PlantLayout(models.Model):
     scala = models.JSONField(default=dict, blank=True)
     # «Importa planimetrie»: il PDF da cui è nata la pianta (la lettura degli asset lo rilegge)
     # e lo stato: {"file", "il", "da", "punteggio", "validata", "validata_il", "validata_da"}
-    sorgente_pdf = models.FileField(upload_to="planimetrie_sorgenti/", max_length=200, blank=True, default="")
+    sorgente_pdf = models.FileField(upload_to="planimetrie_sorgenti/", storage=PlanimetrieStorage(), max_length=200, blank=True, default="")
     importazione = models.JSONField(default=dict, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -5128,6 +5129,8 @@ class PeriodicCheckSystem(models.Model):
     )
     # Un impianto copre piu' asset (es. antincendio: estintori, idranti, centralina).
     assets = models.ManyToManyField(Asset, blank=True, related_name="impianti", verbose_name="Altri asset dell'impianto")
+    # Piante di servizio da mostrare per questo impianto (es. estintori, impianto gas).
+    piante = models.ManyToManyField("PlantLayout", blank=True, related_name="impianti", verbose_name="Piante dell'impianto")
     sort_order = models.PositiveIntegerField(default=100)
     is_active = models.BooleanField(default=True, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -5648,6 +5651,8 @@ class PeriodicCheckLayout(models.Model):
     # Zone della planimetria coperte sul foglio e ignorate nella lettura (es. il vecchio
     # cartiglio "non funzionanti / bassa autonomia"): [[x0, y0, x1, y1], ...] in punti PDF.
     exclude_areas = models.JSONField(default=list, blank=True)
+    # Posizione sulla pianta principale: {"base": id, "matrice": [...], "punteggio": 0.8, "base_immagine": "..."}
+    allineamento = models.JSONField(default=dict, blank=True)
     is_active = models.BooleanField(default=True, db_index=True)
     notes = models.CharField(max_length=255, blank=True, default="")
     created_by = models.ForeignKey(

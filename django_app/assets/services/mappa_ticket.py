@@ -19,7 +19,10 @@ from __future__ import annotations
 
 import logging
 
-from ..models import IT_DEVICE_TYPES, Asset, PlantLayout
+from django.db.models import Q
+
+from ..models import IT_DEVICE_TYPES, Asset, PlantLayout, PlantLayoutMarker
+from .planimetria_livelli import marker_con_livelli, piante_autonome
 from .responsabile_asset import chiave_reparto
 
 logger = logging.getLogger(__name__)
@@ -111,7 +114,6 @@ def mappe(
     ``solo_asset`` / ``solo_layout`` restringono alle piante che contengono quell'asset
     o a quella pianta (pagine di dettaglio del ticket).
     """
-    from .plant_layout_image import marker_is_unplaced
 
     try:
         indice = indice_unita()
@@ -120,10 +122,14 @@ def mappe(
         indice = {}
     mie = unita_utente(reparto_testo, anagrafica_id, indice)
     layouts = PlantLayout.objects.filter(is_active=True).prefetch_related("areas").order_by("category", "name", "id")
+    if not solo_layout:  # i livelli allineati si vedono sulla loro pianta base
+        layouts = piante_autonome(layouts)
     if solo_layout:
         layouts = layouts.filter(pk=solo_layout)
     elif solo_asset:
-        layouts = layouts.filter(markers__asset_id=solo_asset).distinct()
+        layouts = layouts.filter(
+            Q(markers__asset_id=solo_asset) | Q(livelli__is_active=True, livelli__markers__asset_id=solo_asset)
+        ).distinct()
 
     risultato = []
     for layout in layouts:
@@ -144,17 +150,13 @@ def mappe(
             })
         da_aree = modalita == MODALITA_AREE and bool(aree)
         markers = []
-        for m in (
-            layout.markers.filter(is_visible=True)
+        for m, x, y in marker_con_livelli(layout, (
+            PlantLayoutMarker.objects.filter(is_visible=True)
             .exclude(asset__asset_type__in=IT_DEVICE_TYPES)
             .exclude(asset__status=Asset.STATUS_RETIRED)
             .select_related("asset", "asset__asset_category")
-            .order_by("sort_order", "id")
-        ):
-            if marker_is_unplaced(m):
-                continue
+        )):
             a = m.asset
-            x, y = float(m.x_percent), float(m.y_percent)
             reparto = testo_reparto(a)
             if da_aree:
                 mio = any(area["mia"] and _dentro(area, x, y) for area in aree)

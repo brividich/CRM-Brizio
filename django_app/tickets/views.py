@@ -613,6 +613,13 @@ def _mappa_context(request, reparto: str, *, solo_asset: int | None = None,
             CategoriaTicket.objects.filter(tipo=TipoTicket.MAN).exclude(planimetria="")
             .values_list("codice", "planimetria")
         )
+        # una categoria legata a un livello apre la pianta base, dove il livello è disegnato
+        from assets.models import PlantLayout
+        basi = {
+            p.category.casefold(): p.base.category
+            for p in PlantLayout.objects.filter(is_active=True, base__is_active=True).select_related("base") if p.allineato
+        }
+        preferite = {k: basi.get(v.casefold(), v) for k, v in preferite.items()}
     except Exception:
         logger.warning("Planimetrie per il ticket non disponibili", exc_info=True)
         dati, preferite = [], {}
@@ -2689,8 +2696,9 @@ def _mappa_impostazioni() -> dict:
     """Planimetrie attive e quante aree di reparto hanno (riquadro «Mappa asset»)."""
     try:
         from assets.models import PlantLayout
+        from assets.services.planimetria_livelli import piante_autonome
         planimetrie = list(
-            PlantLayout.objects.filter(is_active=True)
+            piante_autonome(PlantLayout.objects.filter(is_active=True))
             .annotate(n_aree=Count("areas", distinct=True), n_marker=Count("markers", distinct=True))
             .order_by("category", "name")
             .values("category", "name", "n_aree", "n_marker")

@@ -21,6 +21,7 @@ from .models import (
     PeriodicCheckSystem,
     PeriodicCheckSystemDocument,
     PeriodicCheckType,
+    PlantLayout,
 )
 
 _DATE = {"type": "date"}
@@ -46,12 +47,13 @@ def _lines(text: str) -> list[str]:
 class PeriodicCheckSystemForm(forms.ModelForm):
     class Meta:
         model = PeriodicCheckSystem
-        fields = ["name", "description", "asset", "assets", "sort_order", "is_active"]
+        fields = ["name", "description", "asset", "assets", "piante", "sort_order", "is_active"]
         labels = {
             "name": "Impianto",
             "description": "Descrizione",
             "asset": "Asset principale",
             "assets": "Altri asset dell'impianto",
+            "piante": "Piante dell'impianto",
             "sort_order": "Ordine",
             "is_active": "Attivo",
         }
@@ -71,6 +73,10 @@ class PeriodicCheckSystemForm(forms.ModelForm):
         self.fields["assets"].required = False
         self.fields["assets"].widget.attrs["class"] = "js-searchable"
         self.fields["assets"].help_text = "Es. estintori, quadri, centraline: nella loro scheda compaiono le verifiche dell'impianto."
+        self.fields["piante"].queryset = PlantLayout.objects.filter(is_active=True, base__isnull=False).order_by("category", "name")
+        self.fields["piante"].required = False
+        self.fields["piante"].widget.attrs["class"] = "js-searchable"
+        self.fields["piante"].help_text = "Es. la pianta degli estintori: si apre dalla scheda dell'impianto."
 
 
 class PeriodicCheckSystemDocumentForm(forms.ModelForm):

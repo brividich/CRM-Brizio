@@ -5,17 +5,18 @@
 {% block title %}Planimetrie impianti{% endblock %}
 
 {% block assets_shell_head %}
-<link rel="stylesheet" href="{% static 'assets/css/pagine/plant_layout_map.css' %}?v=20261117">
+<link rel="stylesheet" href="{% static 'assets/css/pagine/plant_layout_map.css' %}?v=20261222">
 {% endblock %}
 
 {% block assets_shell_title %}Planimetrie impianti{% endblock %}
 {% block assets_shell_subtitle %}
-<p>Dove sono le macchine e cosa c'è da fare: stato delle CNC collegate, ticket, OdL, manutenzioni e verifiche direttamente sulla planimetria. Si aggiorna da sola ogni minuto.</p>
+<p>Dove sono le macchine e cosa c'è da fare: stato delle CNC collegate, ticket, manutenzioni e verifiche direttamente sulla planimetria. Si aggiorna da sola ogni minuto.</p>
 {% endblock %}
 {% block assets_shell_toolbar %}
 <a class="btn" href="{% url 'assets:work_machine_dashboard' %}">Dashboard officina</a>
 {% if layout %}<a class="btn" href="{% url 'assets:plant_layout_map' %}?category={{ selected_layout_category|urlencode }}&amp;stampa=1" target="_blank" rel="noopener">Stampa A3</a>{% endif %}
 {% if can_manage_map %}
+{% if piante_da_sistemare %}<a class="btn" href="{% url 'assets:plant_layout_editor' %}?sistema=1">Sistema le piante ({{ piante_da_sistemare }})</a>{% endif %}
 <a class="btn btn-primary" href="{% url 'assets:plant_layout_editor' %}{% if selected_layout_category %}?category={{ selected_layout_category|urlencode }}{% endif %}">Apri editor mappa</a>
 {% endif %}
 {% endblock %}
@@ -57,7 +58,7 @@
     <a class="pl-kpi kpi-link {% if alert_total %}is-warn{% endif %}" href="{% url 'assets:plant_layout_map' %}?category={{ selected_layout_category|urlencode }}&amp;mostra=da_guardare" title="Mostra sulla mappa solo le macchine da guardare">
       <span class="pl-kpi-label">Da guardare</span>
       <span class="pl-kpi-value" data-pl-kpi-alerts>{{ alert_total }}</span>
-      <span class="pl-kpi-sub">macchine con ticket, OdL, manutenzioni o verifiche</span>
+      <span class="pl-kpi-sub">macchine con ticket, manutenzioni o verifiche</span>
     </a>
     <a class="pl-kpi kpi-link {% if plant_layout_payload.alert_counts.ticket %}is-danger{% endif %}" href="{% url 'assets:plant_layout_map' %}?category={{ selected_layout_category|urlencode }}&amp;mostra=ticket_aperti" title="Mostra sulla mappa solo le macchine con ticket aperti">
       <span class="pl-kpi-label">Con ticket aperti</span>
@@ -104,7 +105,8 @@
           {% endfor %}
           {% if plant_layout_payload.areas %}<button type="button" class="pl-chip" data-pl-areas aria-pressed="true">Reparti</button>{% endif %}
           {% if plant_layout_payload.livelli %}<span class="pl-sep">Livelli</span>
-          {% for liv in plant_layout_payload.livelli %}<button type="button" class="pl-chip pl-chip-liv" data-pl-livello="{{ liv.id }}" aria-pressed="false" style="--liv:{{ liv.colore }}" title="{{ liv.pianta }}{% if liv.da_verificare %} · allineamento da verificare{% endif %}"><span class="pl-dot-liv"></span>{{ liv.nome }} <b>{{ liv.markers|length }}</b></button>{% endfor %}{% endif %}
+          {% for liv in plant_layout_payload.livelli %}<button type="button" class="pl-chip pl-chip-liv" data-pl-livello="{{ liv.id }}" aria-pressed="false" style="--liv:{{ liv.colore }}" title="{{ liv.pianta }}{% if liv.da_verificare %} · allineamento da verificare{% endif %}"><span class="pl-dot-liv"></span>{{ liv.nome }}{% if liv.markers %} <b>{{ liv.markers|length }}</b>{% endif %}</button>{% endfor %}
+          <button type="button" class="pl-chip pl-chip-liv" data-pl-disegni aria-pressed="false" title="Mostra anche il disegno dei livelli accesi">Disegni</button>{% endif %}
         </div>
         <div class="pl-tools">
           <span class="pl-fresh" data-pl-fresh title="La mappa rilegge stati, ticket e CNC ogni minuto">Aggiornata ora</span>
@@ -417,7 +419,7 @@
       open.forEach(function (m) { ul.appendChild(machineRow(markerMachine(m), function () { showMarker(m, true); })); });
       panel.appendChild(ul);
     } else {
-      panel.appendChild(el("p", "pl-empty", markers.length ? "Nessun ticket, OdL, manutenzione o verifica in sospeso per le macchine posizionate." : "Nessuna macchina posizionata: si posizionano dall'editor mappa."));
+      panel.appendChild(el("p", "pl-empty", markers.length ? "Nessun ticket, manutenzione o verifica in sospeso per le macchine posizionate." : "Nessuna macchina posizionata: si posizionano dall'editor mappa."));
     }
     if (areas.length) {
       panel.appendChild(el("h3", "pl-section-title", "Reparti"));
@@ -602,7 +604,7 @@
     var badge = el("span", "pl-badge");
     badge.style.setProperty("--pl-dot", "var(--pl-" + alert + ")");
     badge.appendChild(dot(alert));
-    badge.appendChild(document.createTextNode(labels[alert] || ""));
+    badge.appendChild(document.createTextNode((marker && marker.alert_label) || labels[alert] || ""));
     panel.appendChild(badge);
     var pills = el("div", "pl-pills");
     [machine.category, machine.status, machine.manufacturer, machine.model, machine.serial_number ? "Matricola " + machine.serial_number : "", machine.cnc_controlled ? "CNC" : "", machine.five_axes ? "5 assi" : "", machine.location ? "Posizione " + machine.location : ""]
@@ -665,7 +667,7 @@
       panel.appendChild(mb);
     }
     var acts = el("div", "pl-actions");
-    if (machine.detail_url) acts.appendChild(link(machine.detail_url, "btn btn-primary btn-sm", "Scheda macchina"));
+    if (machine.detail_url) acts.appendChild(link(machine.detail_url, "btn btn-primary btn-sm", machine.detail_label || "Scheda macchina"));
     if (acts.children.length) panel.appendChild(acts);
   }
 
@@ -687,7 +689,31 @@
   });
 
   /* ---- livelli di servizio sulla pianta base ---- */
+  var stage = document.querySelector("[data-pl-stage]");
+  var disegniOn = false;
+  var disegni = {};
+  function mostraDisegni() {
+    if (!stage) return;
+    livelli.forEach(function (l) {
+      // senza asset collocati un livello è solo il suo disegno: si vede subito
+      var acceso = !!l.disegno && livelliOn.has(Number(l.id)) && (disegniOn || !(l.markers || []).length);
+      var img = disegni[l.id];
+      if (acceso && !img) {
+        img = el("img", "pl-disegno"); img.alt = ""; img.src = l.disegno; img.style.transform = l.trasforma;
+        stage.insertBefore(img, stage.querySelector("img").nextSibling);
+        disegni[l.id] = img;
+      }
+      if (img) img.hidden = !acceso;
+    });
+  }
+  var disBtn = document.querySelector("[data-pl-disegni]");
+  if (disBtn) disBtn.addEventListener("click", function () {
+    disegniOn = !disegniOn;
+    disBtn.setAttribute("aria-pressed", disegniOn ? "true" : "false");
+    mostraDisegni();
+  });
   function salvaLivelli() {
+    mostraDisegni();
     try { window.localStorage.setItem(chiaveLivelli, Array.from(livelliOn).join(",")); } catch (e) { /* niente memoria: va bene lo stesso */ }
     document.querySelectorAll("[data-pl-livello]").forEach(function (c) {
       c.setAttribute("aria-pressed", livelliOn.has(Number(c.getAttribute("data-pl-livello"))) ? "true" : "false");
