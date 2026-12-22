@@ -43,6 +43,11 @@ def livello_competenza(codice: str) -> dict | None:
     return {"codice": str(voce[0]), "parola": voce[1], "valore": codice} if voce else None
 
 
+def livello_richiesta(richiesta) -> dict | None:
+    """Il livello chiesto: I-L-U-O per una mansione, 0-3 per le competenze."""
+    return (livello if richiesta.mansione_id else livello_competenza)(richiesta.livello)
+
+
 def _campo(etichetta: str, valore, url: str = "") -> dict:
     return {"etichetta": etichetta, "valore": valore, "url": url}
 

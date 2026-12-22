@@ -103,6 +103,58 @@ class CollegamentiSessioniTests(_Scenario):
         self.assertEqual(svc.chiudi_negativa(self.hr, s, motivo="Rapporto cessato").stato, S.STATO_NEGATIVA)
 
 
+class PiuCompetenzeTests(_Scenario):
+    def _chiedi(self, *cats, **extra):
+        return rq.crea(self.hr, **{**dict(tipo=R.TIPO_COMPETENZA, persona_id=self.rossi, competenza_id=cats[0].pk, livello="U",
+                                          altre_competenze=[c.pk for c in cats[1:]]), **extra})
+
+    def test_una_richiesta_e_una_sessione_per_tutte(self):
+        misure = self.v_misure.catalogo
+        r = self._chiedi(self.disegno, misure, altre_persone=[self.verdi])
+        self.assertEqual(r.competenze, [self.disegno, misure])
+        self.assertEqual(r.oggetto, "Lettura disegno, Misure")
+        s = svc.apri(self.hr, rq.decidi(self.mso, r, approva=True)) if not S.objects.filter(richiesta=r).exists() else r.sessione
+        self.assertEqual({(x.legacy_anagrafica_id, x.catalogo_id) for x in s.righe.all()},
+                         {(p, c.pk) for p in (self.rossi, self.verdi) for c in (self.disegno, misure)})
+
+    def test_doppia_se_una_sola_e_gia_chiesta(self):
+        prima = self._chiedi(self.disegno, self.v_misure.catalogo)
+        with self.assertRaisesMessage(rq.RichiestaNonValida, prima.codice):
+            self._chiedi(self.v_misure.catalogo)
+        with self.assertRaisesMessage(rq.RichiestaNonValida, "su «Misure»"):
+            self._chiedi(self.catalogo, self.v_misure.catalogo)
+
+    def test_competenza_spenta_si_segnala(self):
+        CompetenzaCatalogo.objects.filter(pk=self.disegno.pk).update(attiva=False)
+        with self.assertRaisesMessage(rq.RichiestaNonValida, "non c'è più"):
+            self._chiedi(self.v_misure.catalogo, self.disegno)
+
+    def test_unire_due_competenze_chieste_insieme(self):
+        misure = self.v_misure.catalogo
+        self.v_disegno.delete()   # nessuna mansione le chiede tutte e due
+        r = self._chiedi(self.disegno, misure)
+        cat.unisci(misure, self.disegno)
+        r = R.objects.get(pk=r.pk)
+        self.assertEqual(r.competenze, [self.disegno])
+        self.assertFalse(r.altre_competenze.exists())
+
+    def test_dalla_pagina(self):
+        admin = get_user_model().objects.create_superuser("piu_admin", "piu@example.invalid", "x")
+        self.client.force_login(admin)
+        url, misure = reverse("anagrafica:richiesta_nuova"), self.v_misure.catalogo
+        dati = {"tipo": "competenza", "persona": self.rossi, "competenza": [self.disegno.pk, misure.pk], "livello": "U"}
+        pagina = self.client.get(url, dati)
+        self.assertEqual([x["nome"] for x in pagina.context["sit"]["tabella"]], ["Lettura disegno", "Misure"])
+        self.assertNotContains(pagina, "Singola competenza")
+        self.client.post(url, dati)
+        r = R.objects.get(tipo=R.TIPO_COMPETENZA)
+        self.assertEqual(r.competenze, [self.disegno, misure])
+        dettaglio = self.client.get(reverse("anagrafica:richiesta", args=[r.pk]))
+        self.assertContains(dettaglio, "Lettura disegno, Misure")
+        self.assertEqual(dettaglio.context["livello"]["codice"], "2")
+        self.assertContains(self.client.get(reverse("anagrafica:richieste")), "Lettura disegno, Misure")
+
+
 class RuoloChiusoTests(_Scenario):
     def setUp(self):
         super().setUp()

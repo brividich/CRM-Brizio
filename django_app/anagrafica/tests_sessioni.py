@@ -317,7 +317,7 @@ class GruppoEStampeTests(_Scenario):
         with self.assertRaisesMessage(rq.RichiestaNonValida, "già una richiesta aperta uguale"):
             rq.crea(self.hr, tipo=R.TIPO_COMPETENZA, persona_id=self.verdi, competenza_id=self.disegno.pk, livello="U",
                     altre_persone=[self.bianchi])
-        with self.assertRaisesMessage(rq.RichiestaNonValida, "solo per un'assegnazione di mansione o una competenza"):
+        with self.assertRaisesMessage(rq.RichiestaNonValida, "solo per un'assegnazione di mansione o per le competenze"):
             rq.crea(self.capo, tipo=R.TIPO_SOSPENSIONE, persona_id=self.rossi, mansione_id=self.fresa.pk,
                     motivazione="Fuori reparto", altre_persone=[self.bianchi])
         # Il responsabile di Rossi vede la richiesta anche se nel gruppo c'è chi non è del suo team.

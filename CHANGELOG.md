@@ -16,7 +16,9 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 - **Livello cambiato fuori dalla sessione** (matrice, «Valuta»): la riga della sessione aperta si aggiorna e, se il livello basta, diventa «Già presente»; resta nella storia.
 - **Ruolo tolto o sostituito**: si vede quali mansioni restano senza ruolo e si tolgono nello stesso passaggio, dalla scheda della persona e da «Ruoli e mansioni in blocco».
 - **«Chiedi formazione»** già compilata dalla matrice delle competenze, dalla valutazione e dalla scheda della persona nel Mansionario.
-- Diario preposto: `login_required` rimesso sulla scheda della segnalazione. Nessuna migrazione, nessun `collectstatic`.
+- **Nuova richiesta, «Competenze»**: se ne scelgono più di una insieme, allo stesso livello; una sola approvazione e una sola sessione con una riga per ogni competenza da formare. Prima era «Singola competenza» (`models_richieste.altre_competenze`, `services/richieste.py`, `richiesta_nuova.html`).
+- Finestra di valutazione della matrice al centro dello schermo; pulsanti della sessione formativa non più tagliati.
+- Diario preposto: `login_required` rimesso sulla scheda della segnalazione. Migrazione anagrafica `0340`, nessun `collectstatic`.
 
 ### Controllo dimensionale: prima l'andamento, 3D solo su richiesta (22/12/2026)
 - **Grafico quota**: l'andamento usa tutta la larghezza; il pulsante «Distribuzione» mostra l'istogramma al suo posto, con i valori sull'asse.
