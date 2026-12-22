@@ -1083,7 +1083,19 @@ def mansionario_competenza(request, catalogo_id: int):
         dati["persone"] = [p for p in dati["persone"] if p["stato"] == filtro_stato and not p["sospesa"]]
     else:
         filtro_stato = ""
+    livello = request.GET.get("livello") or ""
+    per_livello = cat_svc.per_livello(dati["persone"])
+    if livello in {x["chiave"] for x in per_livello}:
+        dati["persone"] = [p for p in dati["persone"] if (p["livello"] or "-") == livello]
+    else:
+        livello = ""
+    from .services import richieste as richieste_svc
+
+    puo_chiedere = "competenza" in richieste_svc.tipi_ammessi(richieste_svc.attore(request))
     return render(request, "anagrafica/pages/mansionario_competenza.html", {
+        "riquadri": cat_svc.riquadri(cat, dati["voci"]),
+        "per_livello": per_livello, "filtro_livello": livello, "puo_chiedere": puo_chiedere,
+        "percorsi": sorted({v.percorso for v in dati["voci"] if v.percorso}),
         "filtro_stato": filtro_stato,
         "filtro_stato_label": cat_svc.STATI_SCHEDA.get(filtro_stato, ""),
         "page_title": cat.nome,

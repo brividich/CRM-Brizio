@@ -4,8 +4,8 @@ Sola lettura. Vede chi vede la Struttura organizzativa (amministrazione anagrafi
 dati HR): la pagina elenca le persone. Le strade verso costo orario e report compaiono
 solo a chi ha quei permessi; decidono comunque le pagine di destinazione.
 
-Due viste sugli stessi dati (23/11/2026): la semplice, di default, mostra quattro colonne e
-la scheda del punto scelto con ogni dato etichettato (``services/esplora_semplice.py``); la
+Due viste sugli stessi dati (23/11/2026): la semplice, di default, mostra i riquadri
+incrociati (``services/esplora_incrocio.py``) e la scheda del punto scelto (``services/esplora_semplice.py``); la
 completa è quella di prima, con numeri, costi, carichi e altre strade.
 """
 from __future__ import annotations
@@ -95,25 +95,29 @@ def esplora_struttura(request):
                 "vista": vista})
     # Il punto scelto resta quando si cambia vista: stesso indirizzo, altra vista.
     punto = request.GET.copy()
-    for chiave in ("parziale", "vista", "mansioni"):
+    for chiave in ("parziale", "vista"):
         punto.pop(chiave, None)
     for nome in (semplice.SEMPLICE, semplice.COMPLETA):
         altra = punto.copy()
         altra["vista"] = nome
         ctx[f"url_vista_{nome}"] = f"{reverse('anagrafica:esplora_struttura')}?{altra.urlencode()}"
     if vista == semplice.SEMPLICE:
+        from .services import esplora_incrocio as incrocio
         from .services import richieste
 
-        # La colonna «Mansioni» può stare per ultima o per prima: il comando porta alla stessa vista, spostata.
-        prima = semplice.posizione_mansioni(request) == semplice.PRIMA
-        sposta = punto.copy()
-        sposta["mansioni"] = semplice.ULTIMA if prima else semplice.PRIMA
-        ctx["url_sposta_mansioni"] = f"{reverse('anagrafica:esplora_struttura')}?{sposta.urlencode()}"
         ctx["semplice"] = semplice.costruisci(
             ctx, puo_gestire=_puo_gestire(request),
             puo_chiedere=bool(richieste.tipi_ammessi(richieste.attore(request))),
-            mansioni_prima=prima, strade=ctx["strade"], appena_spostata="mansioni" in request.GET,
+            strade=ctx["strade"],
         )
+        if request.GET.get("parziale") == "1":
+            return render(request, "anagrafica/partials/_esplora_scheda.html", ctx)
+        ctx["incrocio"] = {
+            **incrocio.costruisci(ctx["dati"].mansioni, anche=ctx["scelti"]["mansione"]),
+            "scelti": incrocio.scelti(request.GET, ctx),
+            "url_processo": reverse("sistema_gestione:processo_dettaglio", args=[0]),
+            "url_competenza": reverse("anagrafica:mansionario_competenza", args=[0]),
+        }
     ctx.pop("dati")
     # Nella pagina già aperta si cambia solo la parte viva: niente menu da ricaricare.
     if request.GET.get("parziale") == "1":

@@ -86,6 +86,8 @@ def costruisci(righe: list[dict], *, filtro: str, scelta_id: int | None, puo_esp
         if area and area != r["reparto"]:
             campi.append(("Area", area))
         campi += [
+            ("Centro di costo", m.area.centro_di_costo.nome if m.area_id and m.area.centro_di_costo_id else "Nessuno"),
+            ("Processo", m.processo_sgi.nome if m.processo_sgi_id else "Nessuno"),
             ("Ruolo", ruoli or "Nessuno"),
             ("Competenze richieste", str(len(r["competenze"]))),
             ("Persone", str(r["in_lista"])),

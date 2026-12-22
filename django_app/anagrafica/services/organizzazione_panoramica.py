@@ -3,8 +3,7 @@
 Non calcola niente di suo: ogni numero viene dalla stessa funzione della pagina a cui porta,
 così il numero e l'elenco non possono divergere.
 
-- numeri e struttura: ``struttura_vista`` (la pagina «Struttura organizzativa»), solo per chi
-  la può vedere;
+- numeri: ``esplora_incrocio`` (gli stessi riquadri di «Esplora la struttura»), solo per chi la può vedere;
 - richieste: ``richieste.da_fare`` (la pagina «Da fare»);
 - collegamenti: una tessera per pagina della sezione, mostrata solo a chi la può aprire.
 """
@@ -14,9 +13,9 @@ import logging
 
 from django.urls import reverse
 
-from ..models import CentroDiCosto, VoceMacchinaCatalogo
+from ..models import VoceMacchinaCatalogo
 from ..models_richieste import RichiestaCompetenze
-from . import capo_team, competenze_catalogo, richieste
+from . import capo_team, esplora_incrocio, richieste
 from .esplora_struttura import _quanti
 from . import struttura_revisioni as rev
 from . import struttura_vista as vista
@@ -48,8 +47,7 @@ def _struttura() -> dict:
                          .values_list("mansione_id", flat=True))
     return {
         "kpi": kpi,
-        "centri": CentroDiCosto.objects.filter(is_active=True).count(),
-        "competenze": len(competenze_catalogo.elenco()),
+        "n": esplora_incrocio.numeri(esplora_incrocio.costruisci(mansioni)),
         "persone": len(capo_team.mappa_capi_in_cache()),
         "senza_competenze": len(ids) - len(con_competenze),
         "da_completare": vista.da_completare(mansioni),
@@ -58,16 +56,18 @@ def _struttura() -> dict:
     }
 
 
-def _numeri(s: dict) -> list[dict]:
-    k = s["kpi"]
+def _numeri(request, s: dict) -> list[dict]:
+    n = s["n"]
+    processi = reverse("sistema_gestione:processi_catalogo")
+    if not _puo_aprire(request, processi):
+        processi = reverse("anagrafica:struttura_org") + "#processi"
     return [
-        {"n": s["centri"], "nome": "Centri di costo", "url": reverse("anagrafica:centri_costo")},
-        {"n": k["reparti"], "nome": "Reparti", "url": reverse("anagrafica:aree_list")},
-        {"n": k["aree"], "nome": "Aree", "url": reverse("anagrafica:aree_list")},
-        {"n": k["ruoli"], "nome": "Ruoli", "url": reverse("anagrafica:struttura_org") + "#ruoli"},
-        {"n": k["mansioni"], "nome": "Mansioni", "url": reverse("anagrafica:mansionario")},
-        {"n": s["competenze"], "nome": "Competenze", "url": reverse("anagrafica:mansionario_catalogo")},
-        {"n": s["persone"], "nome": "Persone in forza", "url": reverse("anagrafica:dipendenti_list")},
+        {"n": s["persone"], "nome": "Persone", "url": reverse("anagrafica:dipendenti_list")},
+        {"n": n["p"], "nome": "Processi", "url": processi},
+        {"n": n["r"], "nome": "Reparti", "url": reverse("anagrafica:aree_list")},
+        {"n": n["c"], "nome": "Centri di costo", "url": reverse("anagrafica:centri_costo")},
+        {"n": n["m"], "nome": "Mansioni", "url": reverse("anagrafica:mansionario")},
+        {"n": n["k"], "nome": "Competenze", "url": reverse("anagrafica:mansionario_catalogo")},
     ]
 
 
@@ -98,7 +98,7 @@ def _da_fare(dati_richieste: dict, s: dict | None) -> list[dict]:
 
 
 def _collegamenti(request, s: dict | None, attore, dati_richieste: dict) -> list[dict]:
-    k = s["kpi"] if s is not None else None
+    n = s["n"] if s is not None else None
     aperte = richieste.visibili(attore).filter(stato__in=RichiestaCompetenze.STATI_APERTI).count()
     revisione = ""
     if s is not None:
@@ -110,20 +110,25 @@ def _collegamenti(request, s: dict | None, attore, dati_richieste: dict) -> list
             revisione = "Nessuna revisione emessa"
     tessere = [
         {"nome": "Esplora la struttura", "icona": "grid", "url": reverse("anagrafica:esplora_struttura"),
-         "spiega": "Dal centro di costo alla mansione: che cosa richiede e chi ce l'ha.",
-         "etichetta": _quanti(s["centri"], "centro di costo", "centri di costo") if s else ""},
+         "spiega": "Processi, reparti, centri di costo, mansioni e competenze collegati fra loro.",
+         "etichetta": _quanti(n["m"], "mansione", "mansioni") if n else ""},
+        {"nome": "Processi aziendali", "icona": "book", "url": reverse("sistema_gestione:processi_catalogo"),
+         "spiega": "Responsabile, input, output, indicatori e procedure di ogni processo.",
+         "etichetta": _quanti(n["p"], "processo", "processi") if n else ""},
         {"nome": "Mansioni", "icona": "clipboard", "url": reverse("anagrafica:mansionario"),
          "spiega": "Le mansioni, le competenze richieste e le persone.",
-         "etichetta": _quanti(k["mansioni"], "mansione", "mansioni") if k else ""},
+         "etichetta": _quanti(n["k"], "competenza", "competenze") if n else ""},
         {"nome": "Richieste", "icona": "edit", "url": reverse("anagrafica:richieste"),
          "spiega": "Assegnare, sospendere o rimuovere una mansione; acquisire una competenza.",
          "etichetta": f"{aperte} apert{'a' if aperte == 1 else 'e'}", "attesa": len(dati_richieste["da_approvare"])},
         {"nome": "Reparti e capi", "icona": "users", "url": reverse("anagrafica:aree_list"),
-         "spiega": "Reparti, aree e responsabili.",
-         "etichetta": f"{_quanti(k['reparti'], 'reparto', 'reparti')} · {_quanti(k['aree'], 'area', 'aree')}" if k else ""},
+         "spiega": "I reparti e il loro responsabile.",
+         "etichetta": _quanti(n["r"], "reparto", "reparti") if n else ""},
         {"nome": "Centri di costo", "icona": "coins", "url": reverse("anagrafica:centri_costo"),
          "spiega": "Quali reparti stanno in quale centro di costo.",
-         "etichetta": _quanti(s["centri"], "centro", "centri") if s else ""},
+         "etichetta": _quanti(n["c"], "centro", "centri") if n else ""},
+        {"nome": "Skill Matrix", "icona": "grid", "url": reverse("anagrafica:skill_matrix_macchina"),
+         "spiega": "Persone e mansioni, livelli I/L/U/O.", "etichetta": ""},
         {"nome": "Organigramma", "icona": "building", "url": reverse("anagrafica:organigramma"),
          "spiega": "Chi riporta a chi.", "etichetta": ""},
         {"nome": "Prova un cambiamento", "icona": "refresh", "url": reverse("anagrafica:prospetti"),
@@ -150,7 +155,7 @@ def costruisci(request) -> dict:
         else:
             nota = f"La struttura coincide con la revisione {s['ultima'].numero} del {s['ultima'].emessa_il:%d/%m/%Y}."
     return {
-        "numeri": _numeri(s) if s is not None else [],
+        "numeri": _numeri(request, s) if s is not None else [],
         "da_fare": _da_fare(dati_richieste, s),
         "collegamenti": _collegamenti(request, s, attore, dati_richieste),
         "nota": nota,

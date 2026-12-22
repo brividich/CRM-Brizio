@@ -9,6 +9,13 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Organizzazione: riquadri incrociati e pagine più chiare (22/12/2026)
+- **Esplora la struttura**: cinque riquadri già pieni (processi, reparti, centri di costo, mansioni, competenze); scegliendo o cercando in uno gli altri si aggiornano, con l'elenco «Mansioni trovate» (`services/esplora_incrocio.py`, `views_esplora.py`, `_esplora_semplice.html`, `_esplora_scheda.html`, `_esplora_incrocio_js.html`). Tolta «Metti per prima»; la vista completa resta.
+- **Panoramica**: numeri per persone, processi, reparti, centri di costo, mansioni e competenze, uguali a quelli dei riquadri; tessere «Processi aziendali» e «Skill Matrix» (`organizzazione_panoramica.py`).
+- **Mansioni**: centro di costo e processo nella mansione scelta; le competenze aprono la loro scheda (`mansioni_semplice.py`, `_mansione_scheda.html`).
+- **Scheda della competenza** rifatta: dove serve, persone per livello 0-3 con filtro, come si acquisisce, ultime variazioni (`competenze_catalogo.py`, `mansionario_competenza.html`).
+- Guide e test aggiornati. Nessuna migrazione.
+
 ### Nuova richiesta e sessione formativa secondo lo schema della Qualità (22/12/2026)
 - **Nuova richiesta** in tre passi: persone scelte una volta sola, ruolo → reparto → mansione (o competenza), livello L/U/O oppure 1/2/3. «Che cosa manca» confronta competenze e persone e dice quante righe avrà la sessione (`services/richieste.py`, `views_richieste.py`, `richiesta_nuova.html`, `_richiesta_situazione.html`, `_richiesta_tabella.html`, `richiesta_dettaglio.html`).
 - **La sessione si apre da sola all'approvazione**, con le sole competenze sotto l'obiettivo (`services/sessioni.py`). «Approva e apri la sessione» non serve più.
