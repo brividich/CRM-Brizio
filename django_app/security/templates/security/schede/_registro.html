@@ -1,7 +1,7 @@
 {% comment %}Riquadro del Registro accessi nelle schede PC e persona. Numeri e link da registro_log/schede.py: ogni numero apre l'elenco con le stesse righe.
 Parametri: r (dati), titolo, colonna (intestazione della prima colonna), id_riquadro.{% endcomment %}
 <div class="pcs-card" id="{{ id_riquadro }}">
-  <div class="pcs-card-head"><div><span class="pcs-card-kicker">Registro accessi · ultimi {{ r.giorni }} giorni</span><h2>{{ titolo }}</h2></div><a class="pcs-link" href="{{ r.url.tutti }}">Apri nel registro</a></div>
+  <div class="pcs-card-head"><div><span class="pcs-card-kicker">Registro accessi · ultimi {{ r.giorni }} giorni</span><h2>{{ titolo }}</h2></div><span>{% if r.url.indagine %}<a class="pcs-link" href="{{ r.url.indagine }}" title="File, stampe e USB: serve un motivo">Apri un'indagine</a> · {% endif %}<a class="pcs-link" href="{{ r.url.tutti }}">Apri nel registro</a></span></div>
   {% if r.account %}<div class="pcs-chips" title="Nomi cercati negli eventi: account esatto o DOMINIO\nome">{% for a in r.account %}<span class="pcs-chip pcs-mono">{{ a }}</span>{% endfor %}</div>{% endif %}
   <div class="pcs-checks">
     <div class="is-{% if r.conti.accessi %}success{% else %}muted{% endif %}"><span>Accessi</span><strong><a href="{{ r.url.accessi }}">{{ r.conti.accessi }}</a></strong></div>

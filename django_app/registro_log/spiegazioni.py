@@ -139,7 +139,7 @@ SPIEGAZIONI: dict[str, tuple[str, str, str]] = {
         "controller di dominio che riconosce la persona quando accende o sblocca il PC.",
         "Normale durante l'orario di lavoro e dai PC che la persona usa di solito.",
         "Guardare gli accessi fuori orario, da PC o indirizzi insoliti, o di account di persone assenti o cessate. "
-        "Cercando l'account in «Consulta» si vede la giornata della persona.",
+        "Cercando l'account in «Archivi» si vede la giornata della persona.",
     ),
     "accesso_privilegiato": (
         "Un account con poteri di amministratore ha iniziato una sessione: può cambiare configurazioni, account e dati.",
@@ -275,6 +275,7 @@ SEZIONI_TESTO = {
     "share": "Accessi negati alle cartelle condivise del file server: chi, quale cartella, cosa voleva fare, da quale PC.",
     "amministratori": "Tutto ciò che hanno fatto gli account privilegiati e gli amministratori di sistema nominati, "
                       "qualunque sistema e tipo di evento.",
+    "sql": "Accessi a SQL Server riusciti e falliti, e ciò che registra SQL Server Audit.",
     "firewall": "Cosa ha visto il firewall WatchGuard: intrusioni, virus e minacce bloccate per PC, attacchi dall'esterno, "
                 "tunnel VPN tra sedi, collegamenti internet, cluster e licenze in scadenza. Il traffico normale resta "
                 "solo nell'archivio.",

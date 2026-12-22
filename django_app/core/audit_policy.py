@@ -29,7 +29,11 @@ from typing import Literal
 
 from .audit_policy_classe_a import APPS_DA_CLASSIFICARE, BUSINESS_FULL_MODELS  # noqa: F401 - parte della politica
 
-AUDIT_POLICY_VERSION = 7
+AUDIT_POLICY_VERSION = 8
+
+# Modelli usciti dall'audit le cui voci GIÀ scritte restano dove sono: ``audit_archive`` non le sposta.
+# Registro accessi (scelta del 22/12/2026): cambia solo ciò che si scrive da lì in avanti.
+STORICO_DA_TENERE: frozenset[str] = frozenset({"registro_log.eventoregistro"})
 
 # Esclusioni storiche (precedenti alla politica): ricorsione, cache, log già dedicati.
 _LEGACY_EXCLUDED_MODELS: frozenset[str] = frozenset({
@@ -92,6 +96,10 @@ TECHNICAL_EXCLUDED_MODELS: frozenset[str] = frozenset({
     "registro_log.rigaesterna",           # coda verso l'archivio: righe di Microsoft 365 e dell'audit stesso del portale
     "registro_log.paeseaccesso",          # memoria dei Paesi di accesso a Microsoft 365, riscritta a ogni lettura
     "registro_log.reportprodotto",        # ogni download è già nell'audit e nell'archivio (consultazioni.registra)
+    # v8 (22/12/2026, decisione D5 rivista): indice dell'archivio sigillato, tolto e rifatto da conservazione, alleggerimento
+    # e ricatalogo. Ogni voce tolta era copiata nell'audit con account e PC (130.842 righe), oltre la durata del registro.
+    # Al suo posto una voce per pulizia: ``registro_log.archivio.traccia_pulizia``.
+    "registro_log.eventoregistro",
     "security.pubblicazionemod177",       # è già lo storico delle pubblicazioni del MOD.177
     # 03/12/2026: storico di Rete e VPN, scritto a ogni lettura degli switch (ogni 15 minuti), tenuto 30 giorni.
     "assets.macpresenzagiorno",           # ore, porte e VLAN di ogni MAC per giorno

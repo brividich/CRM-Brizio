@@ -8,7 +8,7 @@
 {% block extra_head %}{{ block.super }}{% load static %}<link rel="stylesheet" href="{% static 'security/soc-rete-tech.css' %}?v=20261215a"><link rel="stylesheet" href="{% static 'security/scheda-alert.css' %}?v=20261221c">{% endblock %}
 
 {% block soc_content %}
-<p><a class="sec-button" href="{% url 'security:segnalazioni' %}">&lt; Torna alle segnalazioni</a></p>
+<p><a class="sec-button" href="{% url 'security:segnalazioni' %}">&lt; Torna alle segnalazioni</a>{% if url_indagine %} <a class="sec-button sec-button-primary" href="{{ url_indagine }}">Apri un'indagine</a>{% endif %}</p>
 
 <section class="sec-detail-hero sa sa-due">
   <div class="sa-colonna">

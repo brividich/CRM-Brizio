@@ -48,8 +48,30 @@ def url_elenco(*, host: str = "", account=(), **filtri) -> str:
     return reverse("security:registro_log_eventi") + "?" + urlencode(parametri)
 
 
+def url_indagine(*, account=(), host: str = "", vista: str = "", dal=None, al=None, riferimento: str = "") -> str:
+    """Il modulo «Apri un'indagine» già compilato: su una persona (tutti i suoi account) o su un PC. Il motivo si scrive a mano."""
+    account = ", ".join(account)[:500]
+    parametri = {"soggetto": "persona" if account else "pc", "account": account, "filtro_testo": "" if account else host,
+                 "vista": vista, "dal": dal.isoformat() if dal else "", "al": al.isoformat() if al else "", "riferimento": riferimento}
+    return reverse("security:registro_log_indagini") + "?" + urlencode({k: v for k, v in parametri.items() if v}) + "#apri"
+
+
+def url_indagine_alert(alert) -> str:
+    """L'indagine che chiarisce un alert su file o USB (gli unici senza dettagli nel SOC); vuoto per gli altri alert."""
+    from django.utils import timezone
+
+    p = (alert.event.payload or {}) if alert.event_id else {}
+    if alert.event_id is None or alert.event.event_type != "registro_log" or p.get("motivo") not in ("file_massivi", "usb_server"):
+        return ""
+    quando = alert.event.occurred_at or alert.created_at
+    giorno = timezone.localtime(quando).date()
+    usb = p["motivo"] == "usb_server" or str(p.get("categoria") or "").startswith("usb_")
+    return url_indagine(account=[p["account"]] if p.get("account") else (), host=str(p.get("host") or p.get("fonte") or ""),
+                        vista="usb" if usb else "file", dal=giorno, al=giorno, riferimento=f"Alert {alert.pk}")
+
+
 def _base(cond: Q):
-    """Lo stesso catalogo della pagina Consulta per il periodo dei riquadri (consulta.periodo)."""
+    """Lo stesso catalogo della pagina Archivi per il periodo dei riquadri (consulta.periodo)."""
     from . import consulta
 
     _tutto, per, _regole = consulta.periodo(consulta.Filtri(giorni=str(GIORNI)))

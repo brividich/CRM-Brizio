@@ -3,7 +3,7 @@
 {% block page_title %}Indagine: {{ ind.soggetto_testo }}{% endblock %}
 
 {% block soc_content %}
-<p class="rl-intro"><a href="{% url 'security:registro_log_indagini' %}">&larr; Tutte le indagini</a></p>
+<p class="rl-intro"><a href="{% url 'security:registro_log_indagini' %}">&larr; Tutte le indagini</a> <a class="sec-button sec-button-small" style="margin-left:10px" href="?export=pdf">Verbale PDF</a></p>
 
 <section class="sec-panel">
   <dl class="rl-kv">
@@ -15,6 +15,15 @@
   </dl>
   {% if incompleto %}<p class="sec-callout sec-callout-warning sec-small">I dati riservati si tengono {{ mesi_riservati }} mes{{ mesi_riservati|pluralize:"e,i" }}: prima del {{ incompleto|date:"d/m/Y" }} non c'è più nulla da vedere.</p>{% endif %}
 </section>
+
+{% if ind.prove %}<section class="sec-panel" style="margin-top:12px" id="prove">
+  <div class="sec-section-head"><h2>Prove scelte: {{ ind.prove|length }}</h2></div>
+  {% if ind.prove %}<div class="sec-table-wrap"><table class="sec-table sec-table-compact" data-table-enhanced="0">
+    <thead><tr><th>Quando</th><th>Chi</th><th>Cosa</th><th>Sistema</th>{% if ind.aperta %}<th><span class="sr-only">Azioni</span></th>{% endif %}</tr></thead>
+    <tbody>{% for p in ind.prove_lette %}<tr><td class="sec-nowrap">{{ p.quando|date:"d/m/Y H:i:s" }}</td><td>{{ p.account|default:"—" }}</td><td style="overflow-wrap:anywhere">{{ p.cosa }}</td><td>{{ p.host }}</td>
+      {% if ind.aperta %}<td class="rl-azioni-riga"><form method="post">{% csrf_token %}<input type="hidden" name="azione" value="prove_togli"><input type="hidden" name="torna" value="{{ parametri }}"><button class="sec-button sec-button-small" name="evento" value="{{ p.evento }}">Togli</button></form></td>{% endif %}</tr>{% endfor %}</tbody></table></div>
+  {% endif %}
+</section>{% endif %}
 
 {% if ind.aperta %}
 <section class="sec-grid sec-kpi-grid rl-kpi-4" style="margin-top:12px">
@@ -40,11 +49,13 @@
 {% endif %}
 
 <section class="sec-panel" style="margin-top:12px">
-  <div class="sec-section-head"><h2>{{ righe.paginator.count }} event{{ righe.paginator.count|pluralize:"o,i" }}</h2><span class="sec-muted sec-small">dal più vecchio</span></div>
+  <form method="post" id="f-prove">{% csrf_token %}<input type="hidden" name="azione" value="prove_aggiungi"><input type="hidden" name="torna" value="{{ parametri }}"></form>
+  <div class="sec-section-head"><h2>{{ righe.paginator.count }} event{{ righe.paginator.count|pluralize:"o,i" }}</h2><span class="sec-muted sec-small">dal più vecchio · quelli spuntati vanno nel verbale</span>{% if righe.object_list %}<button class="sec-button sec-button-small" type="submit" form="f-prove">Aggiungi alle prove</button>{% endif %}</div>
   {% if righe.object_list %}
   <div class="sec-table-wrap"><table class="sec-table sec-table-compact" data-table-enhanced="0">
-    <thead><tr><th>Quando</th><th>Chi</th><th>Cosa</th><th>Sistema</th></tr></thead>
+    <thead><tr><th><span class="sr-only">Prova</span></th><th>Quando</th><th>Chi</th><th>Cosa</th><th>Sistema</th></tr></thead>
     <tbody>{% for e in righe %}<tr>
+      <td>{% if e.pk in in_prove %}<span class="rl-tag ads">prova</span>{% else %}<input type="checkbox" name="evento" value="{{ e.pk }}" form="f-prove" aria-label="Scegli come prova">{% endif %}</td>
       <td class="sec-nowrap"><a href="{% url 'security:registro_log_evento' e.pk %}?indagine={{ ind.pk }}">{{ e.quando|date:"d/m/Y H:i:s" }}</a></td>
       <td>{{ e.account|default:"—" }}{% if e.ip_origine %}<span class="rl-sub">da {{ e.ip_origine }}</span>{% endif %}</td>
       <td>{% if e.categoria == "file_eliminato" or e.categoria == "usb_file_eliminato" %}<span class="sec-badge warning">Eliminato</span> {% elif e.categoria == "usb_file_scritto" %}<span class="sec-badge warning">Su chiavetta</span> {% elif e.esito == "ko" %}<span class="sec-badge warning">Non riuscito</span> {% endif %}<span style="overflow-wrap:anywhere">{{ e.descrizione }}</span>{% if e.tipo_accesso and e.categoria != "stampa" %}<span class="rl-sub">{% if vista != "accessi" %}con {% endif %}{{ e.tipo_accesso }}</span>{% endif %}</td>
@@ -59,7 +70,7 @@
   <div class="sec-section-head"><h2>Chiudi l'indagine</h2></div>
   <form method="post" class="rl-campo">{% csrf_token %}
     <label for="esito">Esito</label><textarea id="esito" name="esito" rows="3" placeholder="Cosa è emerso e cosa si è deciso"></textarea>
-    <div class="rl-azioni-form" style="margin-top:8px"><button class="sec-button sec-button-primary" type="submit" data-hub-confirm="Chiudere l'indagine? Dopo la chiusura i dati non si consultano più da qui.">Chiudi l'indagine</button></div>
+    <div class="rl-azioni-form" style="margin-top:8px"><button class="sec-button sec-button-primary" type="submit" data-hub-confirm="Chiudere l'indagine? Dopo la chiusura restano solo le prove scelte e il verbale.">Chiudi l'indagine</button></div>
   </form>
 </section>
 {% endif %}

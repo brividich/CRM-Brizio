@@ -12,7 +12,7 @@ In cima a ogni pagina c'è l'intestazione blu con il nome della pagina, la casel
 | **Segnalazioni** | Da gestire, Proposte AI, Eventi grezzi | |
 | **Dispositivi** | Elenco, Esposizione, Backup, Software, Rete e VPN | Esposizione: Da correggere, Installate, Tempi di correzione, Rischi accettati, Console WatchGuard · Rete e VPN: Indirizzi IP, Accessi VPN |
 | **Persone e accessi** | Utenti, Gruppi mail, Account AD, Accessi VPN | |
-| **Registro accessi** | Panoramica, Consulta, Report, Conformità | Conformità: Requisiti, Amministratori di sistema, Archivio e sigilli, Verifica annuale, Conservazione e trattamento |
+| **Registro accessi** | Panoramica, Archivi, Indagini, File degli amministratori, Report, Conformità | Conformità: Requisiti, Amministratori di sistema, Archivio e sigilli, Verifica annuale, Conservazione e trattamento |
 | **Conformità e report** | Analisi del periodo, ISO 27001, Librerie del portale | |
 | **Impostazioni** | Fonti dei dati, Avvisi e automatismi, Soppressioni e silenzi, Raccolta del registro, Configurazione, Guida | Fonti dei dati: Fonti (con il Battito del SOC), Caselle mail, Carica report · Raccolta del registro: Fonti, Server e virtualizzazione, Attività della raccolta, Spazio e manutenzione |
 

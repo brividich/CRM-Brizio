@@ -12,6 +12,9 @@ from django.utils import timezone
 
 from . import regole
 
+# Accessi riusciti e falliti di SQL Server e SQL Server Audit (gli stessi di ``regole.EVENTI_SQL``).
+EVENTI_SQL_ID = (18453, 18454, 18456, 33205)
+
 
 def codice(sezione: str) -> str:
     """Il codice di oggi di una sezione (anche dagli indirizzi vecchi, es. ``syslog``), o "" se sconosciuta."""
@@ -32,6 +35,8 @@ def filtra(qs, sezione: str):
     sezione = codice(sezione)
     if sezione == "amministratori":
         return qs.filter(privilegiato=True)  # account privilegiati in AD o con nomina AdS, qualunque categoria
+    if sezione == "sql":
+        return qs.filter(event_id__in=EVENTI_SQL_ID)
     if sezione == "apparati":
         return qs.filter(fonte_id__in=list(_fonti(FonteLog.TIPO_SYSLOG)))
     if sezione == "m365":

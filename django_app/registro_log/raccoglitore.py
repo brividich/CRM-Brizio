@@ -728,8 +728,9 @@ class Raccoglitore:
                             ev.inviato_soc = True  # giorni passati: niente ondata di alert nel SOC
                             nuovi.append(ev)
             with transaction.atomic(using=EventoRegistro.objects.db):
-                EventoRegistro.objects.filter(archivio_giorno=giorno).delete()
+                tolte = EventoRegistro.objects.filter(archivio_giorno=giorno).delete()[0]
                 EventoRegistro.objects.bulk_create(nuovi, batch_size=500)
+            archivio.traccia_pulizia("ricatalogo", tolte, giorno=giorno.isoformat(), voci_rifatte=len(nuovi))
             totale += len(nuovi)
             logger.info("Registro accessi: ricatalogato il %s, %s voci.", giorno, len(nuovi))
             registra_attivita("catalogo", sistema=f"{giorno:%d/%m/%Y}", righe=len(nuovi),

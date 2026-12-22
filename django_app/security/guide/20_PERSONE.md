@@ -52,7 +52,7 @@ Le sezioni:
 
 Le modifiche all'account in Microsoft 365 (disabilitarlo, cambiare licenze o gruppi) si fanno dall'interfaccia di amministrazione Microsoft: il SOC le legge al giro successivo.
 
-**Si arriva alla scheda anche da**: il nome dell'utente nella scheda PC e nella colonna Utente di Dispositivi, il pannello di un utente negli Accessi VPN, Registro accessi › Consulta («Scheda utente» nella giornata di un account), la scheda del dipendente in Anagrafica (riquadro «Account Microsoft 365»), la ricerca del SOC e «Cerca o vai a…» (Ctrl+K).
+**Si arriva alla scheda anche da**: il nome dell'utente nella scheda PC e nella colonna Utente di Dispositivi, il pannello di un utente negli Accessi VPN, Registro accessi › Archivi («Scheda utente» nella giornata di un account), la scheda del dipendente in Anagrafica (riquadro «Account Microsoft 365»), la ricerca del SOC e «Cerca o vai a…» (Ctrl+K).
 
 ## Gruppi mail
 
