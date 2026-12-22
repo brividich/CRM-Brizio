@@ -10,111 +10,6 @@
 body.theme-dark .wo-table tr.is-selected > td { background:rgba(96,165,250,.14); }
 .wo-check-cell { width:34px; }
 .wo-table tr.wo-group-row label { display:inline-flex; gap:8px; align-items:center; cursor:pointer; }
-.wo-create-dialog {
-  width: min(720px, calc(100vw - 32px));
-  max-height: min(760px, calc(calc(100 * var(--vh, 1vh)) - 32px));
-  margin: auto;
-  padding: 0;
-  border: 1px solid rgba(148, 163, 184, .42);
-  border-radius: 12px;
-  background: #fff;
-  box-shadow: 0 24px 80px rgba(15, 23, 42, .32);
-  overflow: hidden;
-}
-.wo-create-dialog::backdrop {
-  background: rgba(15, 23, 42, .46);
-  backdrop-filter: blur(2px);
-}
-.wo-create-form {
-  display: grid;
-  grid-template-rows: auto auto minmax(0, 1fr) auto;
-  max-height: inherit;
-}
-.wo-create-head,
-.wo-create-actions {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 16px 18px;
-  border-bottom: 1px solid #e2e8f0;
-}
-.wo-create-actions {
-  border-top: 1px solid #e2e8f0;
-  border-bottom: 0;
-  background: #f8fafc;
-}
-.wo-create-title {
-  margin: 0;
-  color: #17324f;
-  font-size: 1.05rem;
-  font-weight: 800;
-}
-.wo-create-search {
-  padding: 14px 18px 10px;
-  display: grid;
-  gap: 8px;
-}
-.wo-create-search input {
-  width: 100%;
-  min-height: 42px;
-  border: 1px solid #cbd5e1;
-  border-radius: 10px;
-  padding: 9px 12px;
-  color: #0f172a;
-  font: inherit;
-}
-.wo-create-count {
-  color: #64748b;
-  font-size: .82rem;
-  font-weight: 700;
-}
-.wo-asset-list {
-  min-height: 220px;
-  max-height: min(420px, calc(46 * var(--vh, 1vh)));
-  overflow: auto;
-  padding: 8px 18px 16px;
-  display: grid;
-  gap: 8px;
-}
-.wo-asset-option {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 10px;
-  align-items: start;
-  padding: 11px 12px;
-  border: 1px solid #dbe3ee;
-  border-radius: 10px;
-  background: #fff;
-  cursor: pointer;
-}
-.wo-asset-option:hover,
-.wo-asset-option:has(input:checked) {
-  border-color: #2f80ed;
-  background: #eff6ff;
-}
-.wo-asset-option strong {
-  display: block;
-  color: #17324f;
-  font-size: .94rem;
-}
-.wo-asset-option span {
-  display: block;
-  color: #64748b;
-  font-size: .82rem;
-  line-height: 1.35;
-}
-.wo-empty-search {
-  display: none;
-  padding: 16px;
-  border: 1px dashed #cbd5e1;
-  border-radius: 10px;
-  color: #64748b;
-  text-align: center;
-}
-.wo-empty-search.is-visible {
-  display: block;
-}
 .wo-list-page {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -331,31 +226,6 @@ body.theme-dark .wo-group-tab.is-active { background:var(--primary-mid,#2f5f89);
   color: #64748b;
   text-align: center;
 }
-body.theme-dark .wo-create-dialog {
-  background: #111827;
-  border-color: rgba(148, 163, 184, .28);
-}
-body.theme-dark .wo-create-head,
-body.theme-dark .wo-create-actions {
-  border-color: rgba(148, 163, 184, .22);
-}
-body.theme-dark .wo-create-actions {
-  background: #0f172a;
-}
-body.theme-dark .wo-create-title,
-body.theme-dark .wo-asset-option strong {
-  color: #e5e7eb;
-}
-body.theme-dark .wo-create-search input,
-body.theme-dark .wo-asset-option {
-  background: #0f172a;
-  border-color: rgba(148, 163, 184, .32);
-  color: #e5e7eb;
-}
-body.theme-dark .wo-asset-option:hover,
-body.theme-dark .wo-asset-option:has(input:checked) {
-  background: rgba(47, 128, 237, .18);
-}
 body.theme-dark .wo-filter-card,
 body.theme-dark .wo-table-card,
 body.theme-dark .wo-control-card,
@@ -483,9 +353,6 @@ body.theme-dark .wob-muted { color: var(--text-light); }
 body.theme-dark .wob-overdue { color: #fca5a5; }
   
 /* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
-body.theme-dark .wo-create-count{color:var(--text-light)}
-body.theme-dark .wo-asset-option span{color:var(--text-light)}
-body.theme-dark .wo-empty-search{border-color:var(--border);color:var(--text-light)}
 body.theme-dark .wo-advanced-filters summary::marker{color:#93c5fd}
 body.theme-dark .wo-title-link{color:#93c5fd}
 body.theme-dark .wo-empty-row{color:var(--text-light)}
@@ -495,38 +362,7 @@ body.theme-dark .wo-empty-row{color:var(--text-light)}
 {% block assets_shell_title %}Interventi{% endblock %}
 {% block assets_shell_subtitle %}<p>La coda è di tutti: apri un intervento, fallo e chiudilo — chiudendolo diventa tuo.</p>{% endblock %}
 {% block assets_shell_toolbar %}
-  <button type="button" onclick="document.getElementById('woCreateDlg').showModal()" class="btn btn-primary"{% if not workorder_create_asset_options %} disabled{% endif %}>+ Nuovo intervento</button>
-  <a class="btn btn-secondary" href="{% url 'assets:wo_campaign_create' %}">+ Campagna</a>
   <button type="button" onclick="document.getElementById('woExportDlg').showModal()" class="btn btn-secondary">&#8595; Esporta</button>
-  <dialog id="woCreateDlg" class="wo-create-dialog">
-    <form method="get" action="{% url 'assets:wo_create' %}" class="wo-create-form">
-      <div class="wo-create-head">
-        <h2 class="wo-create-title">Nuovo intervento</h2>
-        <button type="button" onclick="document.getElementById('woCreateDlg').close()" class="btn btn-secondary">Chiudi</button>
-      </div>
-      <input type="hidden" name="source" value="workorder_list">
-      <div class="wo-create-search">
-        <input type="search" id="woAssetSearch" data-wo-create-search placeholder="Cerca per tag, nome o reparto" autocomplete="off">
-        <div class="wo-create-count" data-wo-create-count>{{ workorder_create_asset_options|length }} asset disponibili</div>
-      </div>
-      <div class="wo-asset-list" data-wo-asset-list>
-        {% for asset in workorder_create_asset_options %}
-          <label class="wo-asset-option" data-wo-asset-option data-search="{{ asset.asset_tag }} {{ asset.acronimo }} {{ asset.name }} {{ asset.reparto }}">
-            <input type="radio" name="asset" value="{{ asset.id }}" required>
-            <span>
-              <strong>{{ asset.asset_tag }} - {{ asset.name }}</strong>
-              <span>{% if asset.reparto %}{{ asset.reparto }} - {% endif %}{{ asset.get_asset_type_display }} - {{ asset.get_status_display }}</span>
-            </span>
-          </label>
-        {% endfor %}
-        <div class="wo-empty-search" data-wo-empty-search>Nessun asset trovato.</div>
-      </div>
-      <div class="wo-create-actions">
-        <button type="button" onclick="document.getElementById('woCreateDlg').close()" class="btn btn-secondary">Annulla</button>
-        <button type="submit" class="btn btn-primary">Continua</button>
-      </div>
-    </form>
-  </dialog>
   <dialog id="woExportDlg" style="border:1px solid #dbe1ea;border-radius:14px;padding:20px;min-width:280px;box-shadow:0 8px 32px rgba(15,23,42,.15);">
     <div style="font-weight:700;font-size:1rem;margin-bottom:12px;color:#1e3a5f;">Esporta interventi</div>
     <div style="font-size:.875rem;font-weight:600;margin-bottom:6px;color:#64748b;">Ambito</div>
@@ -547,39 +383,11 @@ body.theme-dark .wo-empty-row{color:var(--text-light)}
 {{ block.super }}
 <script>
 (function(){
-  var search = document.querySelector("[data-wo-create-search]");
-  var options = Array.prototype.slice.call(document.querySelectorAll("[data-wo-asset-option]"));
-  var count = document.querySelector("[data-wo-create-count]");
-  var empty = document.querySelector("[data-wo-empty-search]");
-  if (!search || !options.length) return;
-  function normalize(value){return (value || "").toString().toLowerCase().trim();}
-  function update(){
-    var needle = normalize(search.value);
-    var visible = 0;
-    options.forEach(function(option){
-      var match = !needle || normalize(option.getAttribute("data-search")).indexOf(needle) !== -1;
-      option.hidden = !match;
-      if (match) visible += 1;
-    });
-    if (count) count.textContent = visible + " asset disponibili";
-    if (empty) empty.classList.toggle("is-visible", visible === 0);
-  }
-  search.addEventListener("input", update);
-  document.getElementById("woCreateDlg").addEventListener("close", function(){
-    search.value = "";
-    update();
-  });
-  update();
-})();
-(function(){
   var params = new URLSearchParams(window.location.search || "");
   function openDialog(id){
     var dialog = document.getElementById(id);
     if (!dialog || dialog.open || typeof dialog.showModal !== "function") return;
     dialog.showModal();
-  }
-  if (params.get("create") === "1" && document.querySelector("[data-wo-asset-option]")) {
-    openDialog("woCreateDlg");
   }
   if (params.get("export") === "1") {
     openDialog("woExportDlg");

@@ -95,7 +95,7 @@
           <div class="md-grid-2">
             <div class="md-field">
               <label for="id_performed_on">Data della verifica (scritta sul foglio)</label>
-              <input id="id_performed_on" type="date" name="performed_on" value="{{ session.performed_on|date:'Y-m-d' }}" max="{{ today|date:'Y-m-d' }}" required>
+              <input id="id_performed_on" type="date" name="performed_on" value="{{ session.performed_on|date:'Y-m-d' }}" required>
             </div>
             <div class="md-field">
               <label for="id_technician">Tecnico</label>
@@ -153,7 +153,7 @@
             {% csrf_token %}<input type="hidden" name="action" value="confirm_measures">
             <div class="md-grid-2">
               <div class="md-field"><label for="id_performed_on">Data della verifica (scritta sul foglio)</label>
-                <input id="id_performed_on" type="date" name="performed_on" value="{{ session.performed_on|date:'Y-m-d' }}" max="{{ today|date:'Y-m-d' }}" required></div>
+                <input id="id_performed_on" type="date" name="performed_on" value="{{ session.performed_on|date:'Y-m-d' }}" required></div>
               <div class="md-field"><label for="id_technician">Tecnico</label>
                 <input id="id_technician" type="text" name="technician" value="{{ session.technician }}" maxlength="120"></div>
             </div>

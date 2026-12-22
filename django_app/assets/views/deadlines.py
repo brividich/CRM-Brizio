@@ -694,8 +694,10 @@ def asset_administrative_deadline_list(request: HttpRequest) -> HttpResponse:
                     return redirect(redirect_url)
             else:
                 completed_on = today_local
-            if completed_on > today_local:
-                messages.error(request, "La data di completamento non puo essere futura.")
+            from ..forms_maintenance import ERRORE_DATA_ESECUZIONE, data_esecuzione_troppo_avanti
+
+            if data_esecuzione_troppo_avanti(completed_on):
+                messages.error(request, ERRORE_DATA_ESECUZIONE)
                 return redirect(redirect_url)
             next_due_raw = _clean_string(request.POST.get("execution_next_due"))
             next_due_date = None
