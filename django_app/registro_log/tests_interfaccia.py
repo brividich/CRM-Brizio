@@ -85,7 +85,7 @@ class MenuTests(_Base):
     def test_cinque_schede_e_terza_riga_conformita(self):
         html = self.pulita(self.client.get(reverse("security:registro_log_ads")))
         sub = self._nav(html, "soc-subnav")
-        self.assertEqual([x.split(">")[-1] for x in sub.split("</a>")[:-1]], ["Panoramica", "Consulta",
+        self.assertEqual([x.split(">")[-1] for x in sub.split("</a>")[:-1]], ["Panoramica", "Consulta", "Archivi",
                                                                                "File degli amministratori", "Report", "Conformità"])
         self.assertIn('aria-current="page">Conformità', sub)
         terza = self._nav(html, "soc-subsub")

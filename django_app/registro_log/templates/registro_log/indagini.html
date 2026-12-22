@@ -3,7 +3,13 @@
 {% block page_title %}Indagini: file, stampe e USB{% endblock %}
 
 {% block soc_content %}
-<p class="rl-intro">Accessi ai file, stampe e dispositivi USB vengono raccolti e sigillati come il resto, ma <strong>non compaiono nelle altre pagine</strong>. Si consultano solo qui, aprendo un'indagine quando è stato rilevato un problema (es. sospetto furto di file o di proprietà intellettuale): motivo, persone e periodo restano registrati, come ogni consultazione ed export.</p>
+<details class="rl-aiuto" style="margin:0 0 12px"><summary>Quando si apre un'indagine e cosa succede</summary>
+  <ul>
+    <li><strong>Quando:</strong> c'è un fatto da chiarire, per esempio file spariti o il sospetto che dei disegni siano usciti. Non serve a controllare come lavora una persona.</li>
+    <li><strong>Cosa si vede:</strong> file, stampe e chiavette USB delle persone e del periodo indicati, più i loro accessi. Nelle altre pagine questi dati non ci sono, tranne quelli degli amministratori.</li>
+    <li><strong>Cosa resta scritto:</strong> motivo, chi l'ha aperta, ogni consultazione e ogni file scaricato.</li>
+    <li><strong>Come finisce:</strong> si chiude con un esito. Da quel momento i dati non si vedono più; per riguardarli serve un'altra indagine.</li>
+  </ul></details>
 
 {% if not imp.controlli_lavoratori_ok %}
 <section class="sec-panel sec-callout sec-callout-warning" style="margin-bottom:12px"><strong>Raccolta non ancora attiva.</strong> Prima va confermata la voce «Informativa ai dipendenti e accordi verificati» in <a href="{% url 'security:registro_log_fonti' %}#impostazioni">Fonti › Impostazioni</a>, poi si accendono file, stampe e USB sulle fonti.</section>
@@ -20,22 +26,18 @@
 
 <section class="sec-panel">
   <div class="sec-section-head"><h2>Apri un'indagine</h2></div>
-  <form method="post">{% csrf_token %}{{ form.non_field_errors }}
-    <div class="rl-griglia">{% for f in form %}{% include "registro_log/_campo.html" with f=f %}{% endfor %}</div>
-    <div class="rl-azioni-form" style="margin-top:12px"><button class="sec-button sec-button-primary" type="submit">Apri l'indagine</button>
-      <span class="sec-muted sec-small">Senza persone indicate si vedono tutti gli account del periodo: restringere quando possibile.</span></div>
-  </form>
+  {% include "registro_log/_indagine_form.html" %}
 </section>
 
 <section class="sec-panel" style="margin-top:12px">
   <div class="sec-section-head"><h2>Indagini</h2></div>
   {% if elenco %}
   <div class="sec-table-wrap"><table class="sec-table sec-table-compact" data-table-enhanced="0">
-    <thead><tr><th>Aperta</th><th>Motivo</th><th>Persone</th><th>Periodo</th><th>Stato</th></tr></thead>
+    <thead><tr><th>Aperta</th><th>Motivo</th><th>Su cosa</th><th>Periodo</th><th>Stato</th></tr></thead>
     <tbody>{% for i in elenco %}<tr>
       <td class="sec-nowrap"><a href="{% url 'security:registro_log_indagine' i.pk %}">{{ i.aperta_il|date:"d/m/Y H:i" }}</a><span class="rl-sub">{{ i.aperta_da }}</span></td>
       <td>{{ i.motivo|truncatechars:140 }}{% if i.riferimento %}<span class="rl-sub">{{ i.riferimento }}</span>{% endif %}</td>
-      <td>{{ i.account|default:"tutti" }}</td>
+      <td>{{ i.soggetto_testo }}</td>
       <td class="sec-nowrap">{{ i.dal|date:"d/m/Y" }} – {{ i.al|date:"d/m/Y" }}</td>
       <td>{% if i.aperta %}<span class="sec-badge warning">Aperta</span>{% else %}<span class="sec-badge">Chiusa il {{ i.chiusa_il|date:"d/m/Y" }}</span>{% endif %}</td>
     </tr>{% endfor %}</tbody>
