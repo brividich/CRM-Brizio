@@ -8,6 +8,10 @@
 {% include "anagrafica/components/_fm_style.html" %}
 <style>
 .sc-riga td{vertical-align:middle}
+@media (min-width:901px) and (pointer:fine){
+  .sc-riga td{padding-top:4px;padding-bottom:4px}
+  .sc-riga input[type=checkbox]{min-height:0;vertical-align:middle}
+}
 .sc-dubbia{background:#fffbeb}
 body.theme-dark .sc-dubbia{background:#2c2415}
 .sc-mis{font-family:ui-monospace,Consolas,monospace;font-size:11px;color:#94a3b8}
