@@ -45,7 +45,7 @@ Filtri e azioni in core/js/mie_attivita.js; lo stile è in core/css/mie_attivita
 
   <div class="ma-grid" data-ma-grid>
     {% for s in sections_piene %}
-      <section class="ma-group" data-ma-group="{{ s.key }}">
+      <section class="ma-group{% if s.evidenza %} ma-group--evidenza{% endif %}" data-ma-group="{{ s.key }}">
         <header class="ma-group-h">
           <button type="button" class="ma-toggle" data-ma-toggle aria-expanded="true">
             <span class="ma-caret" aria-hidden="true">▾</span>
@@ -54,7 +54,7 @@ Filtri e azioni in core/js/mie_attivita.js; lo stile è in core/css/mie_attivita
             {% if s.nota %}<span class="ma-pill">{{ s.nota }}</span>{% endif %}
             {% if s.n_scadute %}<span class="ma-pill ma-pill--bad">{{ s.n_scadute }} scadut{% if s.n_scadute == 1 %}a{% else %}e{% endif %}</span>{% endif %}
           </button>
-          {% if s.all_url and s.all_url != "#" %}<a class="ma-open" href="{{ s.all_url }}">Apri modulo →</a>{% endif %}
+          {% if s.all_url and s.all_url != "#" %}<a class="ma-open" href="{{ s.all_url }}">{{ s.all_label|default:"Apri modulo" }} →</a>{% endif %}
         </header>
         <ul class="ma-list">
           {% for it in s.items %}
@@ -69,8 +69,10 @@ Filtri e azioni in core/js/mie_attivita.js; lo stile è in core/css/mie_attivita
                 </span>
               </a>
               <span class="ma-side">
-                {% if it.status %}<span class="ma-pill{% if it.urgenza == 'scaduta' %} ma-pill--bad{% elif it.urgenza == 'presto' %} ma-pill--warn{% endif %}">{{ it.status }}</span>{% endif %}
+                {% if it.status %}<span class="ma-pill{% if it.urgenza == 'scaduta' or it.prima %} ma-pill--bad{% elif it.urgenza == 'presto' %} ma-pill--warn{% endif %}">{{ it.status }}</span>{% endif %}
                 {% if it.path %}<a class="ma-btn" href="{{ it.path_href }}" data-tr-open="{{ it.path }}" title="{{ it.path }}">Apri cartella</a>{% endif %}
+                {% if it.registra_url %}<a class="ma-btn" href="{{ it.registra_url }}">Registra</a>{% endif %}
+                {% if it.quick_url %}<button type="button" class="ma-btn ma-btn--ok md-quick" data-md-quick="{{ it.quick_url }}" title="Registra oggi, senza note: hai 5 secondi per annullare">✓ Fatta oggi</button>{% endif %}
                 {% if it.done_url %}<button type="button" class="ma-btn ma-btn--ok" data-ma-done="{{ it.done_url }}">{{ it.done_label }}</button>{% endif %}
               </span>
             </li>
@@ -95,5 +97,6 @@ Filtri e azioni in core/js/mie_attivita.js; lo stile è in core/css/mie_attivita
   </p>
   {% endif %}
 </div>
+{% for s in sections_piene %}{% if s.evidenza %}{% include "assets/components/_quick_complete_script.html" %}{% endif %}{% endfor %}
 <script src="{% static 'tasks/js/tech_refs.js' %}?v=20261105a" defer></script>
-<script src="{% static 'core/js/mie_attivita.js' %}?v=20261105a" defer></script>
+<script src="{% static 'core/js/mie_attivita.js' %}?v=20261222m" defer></script>

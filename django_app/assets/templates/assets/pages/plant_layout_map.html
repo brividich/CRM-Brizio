@@ -666,7 +666,6 @@
     }
     var acts = el("div", "pl-actions");
     if (machine.detail_url) acts.appendChild(link(machine.detail_url, "btn btn-primary btn-sm", "Scheda macchina"));
-    if (machine.create_wo_url) acts.appendChild(link(machine.create_wo_url, "btn btn-secondary btn-sm", "Crea OdL"));
     if (acts.children.length) panel.appendChild(acts);
   }
 

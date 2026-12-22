@@ -157,11 +157,11 @@
              data-md-block="{{ block.key }}"{% if block.tone and block.rows %} open{% endif %}>
       <summary class="md-section-head">
         <h2>{{ block.title }}</h2>
-        {% if can_plan and block.rows %}<span class="md-sub" style="display:inline">selezionabili</span>{% endif %}
+        {% if can_execute and block.rows %}<span class="md-sub" style="display:inline">selezionabili</span>{% endif %}
         <span class="md-badge {% if block.tone == 'urgent' %}badge-danger{% elif block.tone == 'warn' %}badge-warning{% else %}badge-muted{% endif %}">{{ block.rows|length }}</span>
       </summary>
       {% if block.rows %}
-        {% include "assets/components/_occurrence_rows.html" with rows=block.rows selectable=can_plan show_plan=1 layout="op" %}
+        {% include "assets/components/_occurrence_rows.html" with rows=block.rows selectable=can_execute show_plan=1 layout="op" %}
       {% else %}
         <p class="md-quiet">{{ block.quiet }}</p>
       {% endif %}
@@ -202,7 +202,7 @@
   <details class="md-section" data-md-block="grouped">
     <summary class="md-section-head">
       <h2>Raggruppate per {{ group_label }}</h2>
-      {% if can_plan %}<span class="md-sub" style="display:inline">Seleziona le manutenzioni da raccogliere in un ordine di lavoro.</span>{% endif %}
+      {% if can_execute %}<span class="md-sub" style="display:inline">Seleziona le manutenzioni fatte per registrarle insieme.</span>{% endif %}
     </summary>
     <div class="md-groups" style="padding:12px">
       {% for group in groups %}
@@ -213,7 +213,7 @@
             {% if group.overdue %}<span class="md-badge badge-danger">{{ group.overdue }} scadute</span>{% endif %}
             <span class="md-group-count">{{ group.rows|length }}</span>
           </summary>
-          {% include "assets/components/_occurrence_rows.html" with rows=group.rows selectable=can_plan show_plan=1 layout="op" %}
+          {% include "assets/components/_occurrence_rows.html" with rows=group.rows selectable=can_execute show_plan=1 layout="op" %}
         </details>
       {% empty %}
         <p class="md-empty">Nessuna manutenzione aperta con i filtri correnti.</p>
@@ -221,26 +221,7 @@
     </div>
   </details>
 
-  {% if can_plan %}
-    <form class="md-bulk" id="md-bulk-form" method="post" action="{% url 'assets:occurrence_create_workorder' %}">
-      {% csrf_token %}
-      <input type="hidden" name="next" value="{{ request.get_full_path }}">
-      <span class="md-bulk-count"><span data-md-count>0</span> selezionate</span>
-      <button type="button" class="btn btn-sm btn-secondary" data-md-clear>Deseleziona</button>
-      <div class="md-field"><label for="{{ workorder_form.title.id_for_label }}">Titolo</label>{{ workorder_form.title }}</div>
-      <div class="md-field"><label for="{{ workorder_form.assigned_to.id_for_label }}">Assegna a</label>{{ workorder_form.assigned_to }}</div>
-      <div class="md-field"><label for="{{ workorder_form.due_at.id_for_label }}">Entro</label>{{ workorder_form.due_at }}</div>
-      <label class="md-field md-field-check" style="align-self:center"><span>{{ workorder_form.split_by_asset }} {{ workorder_form.split_by_asset.label }}</span></label>
-      <button type="submit" class="btn btn-primary">Crea ordine di lavoro</button>
-      {% if can_execute %}
-        <div class="md-field"><label for="{{ workorder_form.completed_on.id_for_label }}">Eseguite il</label>{{ workorder_form.completed_on }}</div>
-        <button type="submit" class="btn btn-primary" name="action" value="create_and_complete"
-                title="Crea l'ordine di lavoro e registra subito le manutenzioni selezionate come eseguite: l'intervento si chiude.">Crea OdL e chiudi intervento</button>
-        <button type="submit" class="btn btn-secondary" formaction="{% url 'assets:occurrence_quick_complete_bulk' %}"
-                title="Registra oggi le selezionate, senza note. Quelle che richiedono il documento o sono esterne restano escluse.">&#10003; Segna come fatte oggi</button>
-      {% endif %}
-    </form>
-  {% endif %}
+  {% include "assets/components/_occurrence_bulk_bar.html" %}
 </div>
 {% if can_execute %}{% include "assets/components/_quick_complete_script.html" %}{% endif %}
 {% endblock %}
@@ -263,77 +244,6 @@
       try { localStorage.setItem(STORAGE_KEY, JSON.stringify(stato)); } catch (e) {}
     });
   });
-
-  // ── Selezione multipla ───────────────────────────────────────────────────
-  // La stessa occorrenza compare sia nel blocco per urgenza sia nel gruppo per
-  // piano/famiglia/asset: le caselle con lo stesso valore vanno tenute in
-  // accordo, altrimenti la pagina mostra due verita' diverse sulla stessa riga.
-  var bar = document.querySelector(".md-bulk");
-  if (!bar) { return; }
-  var counter = bar.querySelector("[data-md-count]");
-
-  function tutte() {
-    return Array.prototype.slice.call(document.querySelectorAll("[data-md-check]"));
-  }
-
-  function selezionate() {
-    var valori = {};
-    tutte().forEach(function (box) { if (box.checked) { valori[box.value] = true; } });
-    return Object.keys(valori);
-  }
-
-  function aggiornaTeste() {
-    document.querySelectorAll("[data-md-check-all]").forEach(function (testa) {
-      var tabella = testa.closest("table");
-      if (!tabella) { return; }
-      var caselle = Array.prototype.slice.call(tabella.querySelectorAll("[data-md-check]"));
-      var spuntate = caselle.filter(function (box) { return box.checked; }).length;
-      testa.checked = caselle.length > 0 && spuntate === caselle.length;
-      testa.indeterminate = spuntate > 0 && spuntate < caselle.length;
-    });
-  }
-
-  function refresh() {
-    var n = selezionate().length;
-    counter.textContent = n;
-    bar.classList.toggle("is-visible", n > 0);
-    aggiornaTeste();
-  }
-
-  function allinea(valore, checked) {
-    tutte().forEach(function (box) {
-      if (box.value === valore && box.checked !== checked) { box.checked = checked; }
-    });
-  }
-
-  document.addEventListener("change", function (event) {
-    var target = event.target;
-    if (target.matches("[data-md-check-all]")) {
-      var tabella = target.closest("table");
-      if (tabella) {
-        tabella.querySelectorAll("[data-md-check]").forEach(function (box) {
-          box.checked = target.checked;
-          allinea(box.value, target.checked);
-        });
-      }
-      refresh();
-      return;
-    }
-    if (target.matches("[data-md-check]")) {
-      allinea(target.value, target.checked);
-      refresh();
-    }
-  });
-
-  var pulisci = bar.querySelector("[data-md-clear]");
-  if (pulisci) {
-    pulisci.addEventListener("click", function () {
-      tutte().forEach(function (box) { box.checked = false; });
-      refresh();
-    });
-  }
-
-  refresh();
 })();
 </script>
 {% endblock %}

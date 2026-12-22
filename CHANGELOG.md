@@ -9,6 +9,13 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Manutenzione: home del manutentore, «Fatta oggi», date future, via «Crea ordine di lavoro» (22/12/2026)
+- Home e «Le mie attività»: per chi ha il permesso «Esegui manutenzioni» la prima sezione è «Manutenzione», con interventi urgenti, manutenzioni e adempimenti scaduti o entro 7 giorni, «Registra» e «✓ Fatta oggi» (`assets/services/home_manutentore.py`, `dashboard/views_mie_attivita.py`, `mie_attivita_blocco.html`, `mie_attivita.css`, `mie_attivita.js`).
+- Corretto: «✓ Fatta oggi» non faceva nulla in Scadenzario, Panoramica e scheda del piano, dove mancava lo script (`_quick_complete_script.html`).
+- Tolti «Crea ordine di lavoro» e «Crea OdL e chiudi intervento» da Da fare, Scadenzario, Panoramica, scheda del piano, Calendario e mappa officina. Al loro posto, per chi esegue, «Fatte il» + «✓ Segna come fatte» (`_occurrence_bulk_bar.html`, `calendario_asset.html`, `views_maintenance.py`).
+- La data di esecuzione può essere futura, fino a un anno (`forms_maintenance.py`).
+- Guide, `docs/moduli/assets.md`. Nessuna migrazione; serve `collectstatic`.
+
 ### Competenze da 0 a 3, un livello per persona, vale la più bassa (22/12/2026)
 - Livello sulla competenza: 0 non la possiede, 1 base, 2 autonomo, 3 esperto. È uno solo per persona e vale su tutte le mansioni (`LivelloCompetenza`, migrazione 0334 che copia i livelli esistenti: conta l'ultima valutazione, senza storico il più alto; un «I» di prima diventa 0).
 - Livello sulla mansione = competenza più bassa (0 → I, 1 → L, 2 → U, 3 → O), operativi da L; senza requisito formale la competenza resta a 0. **La regola non cambia da sola**: Mansionario → «Regole» la propone già scelta, «Prova» mostra chi cambia, «Applica» la mette in uso.

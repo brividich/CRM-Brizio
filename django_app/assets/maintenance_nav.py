@@ -244,17 +244,17 @@ HELP_TEXTS: dict[str, tuple[str, ...]] = {
         "«Il mio lavoro» mostra le tue manutenzioni e quelle di nessuno; «Tutto» l'intera officina.",
         'Premi «Registra» su una riga per chiudere la manutenzione con esito e documento.',
         "Non si riesce a farla in tempo? Dalla pagina di registrazione premi «Rinvia»: nuova data e motivo, lo storico dei rinvii resta.",
-        "Chi pianifica seleziona piu' righe e le raccoglie in un solo ordine di lavoro.",
+        "Hai fatto piu' manutenzioni? Spunta le righe, scegli la data (anche futura) e premi «Segna come fatte».",
     ),
     'calendario': (
         'Clicca una scadenza per il dettaglio e le azioni; clicca un giorno per vedere cosa scade.',
         "Trascina una manutenzione su un altro giorno per rinviarla (chi pianifica): la scadenza originale resta registrata e alla chiusura il conteggio riparte dalla data di esecuzione.",
-        "«Crea OdL» o «Aggiungi alla selezione» raccolgono una o piu' scadenze in un ordine di lavoro.",
+        "«Aggiungi alla selezione» raccoglie piu' manutenzioni: scegli la data e premi «Segna come fatte».",
         'Viste Mese, Settimana, Elenco e Per asset; le tipologie si accendono e spengono in alto.',
     ),
     'scadenzario': (
         "Scegli il periodo (scadute, 7/30/90 giorni) e la tipologia con le schede in alto; «Svolte →» apre lo Storico con il lavoro gia' fatto.",
-        'Seleziona le manutenzioni e crea un ordine di lavoro unico dalla barra in fondo.',
+        'Seleziona le manutenzioni fatte e registrale insieme dalla barra in fondo, con la data che scegli.',
         "Scarica l'elenco in Excel o PDF con gli stessi filtri.",
     ),
     'amministrative': (

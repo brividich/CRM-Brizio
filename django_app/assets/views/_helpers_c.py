@@ -809,7 +809,6 @@ def _plant_layout_public_payload(layout: PlantLayout | None) -> dict[str, object
         row["legal"] = info.get("legal", [])
         row["due_soon"] = info.get("due_soon", 0)
         row["next_due"] = info.get("next_due", "") or row.get("next_maintenance_date", "")
-        row["create_wo_url"] = reverse("assets:wo_create", args=[row["id"]])
     machines_by_id = {row["id"]: row for row in machine_catalog}
     reparto_machine_rows: dict[str, list[dict[str, object]]] = defaultdict(list)
     for row in machine_catalog:

@@ -17,7 +17,6 @@ from core.guida_dinamica import LIVELLI, Comando, Pagina, Passo, Spiegazione
 
 MODULO = "Asset e manutenzione"
 CHI_ESEGUE = "chi ha il permesso «Assets - Esegui manutenzioni»"
-CHI_PIANIFICA = "chi ha il permesso «Assets - Pianifica manutenzioni»"
 CHI_AMMINISTRA = "chi amministra il modulo Asset"
 
 
@@ -143,8 +142,8 @@ class PaginaDaFare(Pagina):
         d = self._dati(request)
         pagina = reverse("assets:maintenance_da_fare")
         if d["pianifica"]:
-            come = ("Spunta le righe e premi «Crea ordine di lavoro» per assegnarle a qualcuno; quelle già eseguite "
-                    "si chiudono con «Registra».")
+            come = ("Sulla riga eseguita premi «Registra» o «✓ Fatta oggi»; per registrarne più insieme spunta le "
+                    "righe, scegli la data e premi «✓ Segna come fatte».")
         elif d["esegue"]:
             come = "Su ogni riga eseguita premi «Registra», oppure «✓ Fatta oggi» se non servono note né allegati."
         else:
@@ -187,7 +186,7 @@ class PaginaDaFare(Pagina):
             Spiegazione("Programmate", "Manutenzioni già dentro un ordine di lavoro aperto (pianificate o in corso) "
                         "e non ancora scadute."),
             Spiegazione(VIEW_STATE_LABELS[Occ.VIEW_TO_PLAN], "La manutenzione è dovuta ma non è ancora in nessun "
-                        "ordine di lavoro: chi pianifica la assegna con «Crea ordine di lavoro»."),
+                        "intervento: si registra con «Registra» o «✓ Fatta oggi»."),
             Spiegazione(VIEW_STATE_LABELS[Occ.VIEW_REPORT_MISSING], "Il lavoro è stato eseguito ma manca il rapporto "
                         "richiesto dal piano o dal fornitore: si chiude con «Allega rapporto»."),
             Spiegazione("Esterne", "Manutenzioni affidate a un fornitore."),
@@ -421,9 +420,8 @@ COMANDI = [
             "Asset e manutenzione › Interventi", "assets:wo_list"),
     Comando("manutenzione manutenzioni registrare registro eseguita fatta chiudere", "Registra",
             "Asset e manutenzione › Da fare", "assets:maintenance_da_fare", permesso=_puo_eseguire, chi=CHI_ESEGUE),
-    Comando("manutenzioni assegnare assegno pianificare distribuire ordine lavoro manutentore", "Crea ordine di lavoro",
-            "Asset e manutenzione › Da fare", "assets:maintenance_da_fare", permesso=_puo_pianificare,
-            chi=CHI_PIANIFICA),
+    Comando("manutenzioni registrare insieme blocco selezione piu fatte data futura", "✓ Segna come fatte",
+            "Asset e manutenzione › Da fare", "assets:maintenance_da_fare", permesso=_puo_eseguire, chi=CHI_ESEGUE),
     Comando("piano piani manutenzione periodica periodicita creare nuovo programmare", "+ Nuovo piano",
             "Asset e manutenzione › Piani", "assets:maintenance_plan_list", permesso=_puo_configurare_piani,
             chi=CHI_AMMINISTRA),

@@ -78,17 +78,19 @@ class CalendarioOdlTests(Ux2TestCase):
         self.assertEqual(libera["occurrence_id"], self.libera.id)
         self.assertFalse(events[f"occ-{self.di_altri.id}"]["plannable"])  # ha gia' un OdL
 
-    def test_vassoio_solo_per_chi_pianifica_e_crea_l_odl(self):
+    def test_vassoio_solo_per_chi_esegue_e_registra(self):
         page = self.client.get(reverse("assets:calendario_asset"))
         self.assertContains(page, 'id="cm-tray"', html=False)
+        self.assertNotContains(page, "Crea OdL")
         response = self.client.post(
-            reverse("assets:occurrence_create_workorder"),
+            reverse("assets:occurrence_quick_complete_bulk"),
             {"occurrence_ids": [self.libera.id], "next": reverse("assets:calendario_asset")},
         )
         self.libera.refresh_from_db()
-        self.assertIsNotNone(self.libera.work_order_id)
-        self.assertRedirects(response, reverse("assets:wo_view", args=[self.libera.work_order_id]), fetch_redirect_response=False)
-        with mock.patch("assets.views_maintenance.can_plan_maintenance", return_value=False):
+        self.assertEqual(self.libera.status, MaintenanceOccurrence.STATUS_DONE)
+        self.assertEqual(self.libera.completed_on, self.today)
+        self.assertRedirects(response, reverse("assets:calendario_asset"), fetch_redirect_response=False)
+        with mock.patch("assets.views_maintenance.can_execute_maintenance", return_value=False):
             self.assertNotContains(self.client.get(reverse("assets:calendario_asset")), 'id="cm-tray"', html=False)
 
 
