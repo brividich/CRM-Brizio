@@ -194,5 +194,10 @@ body.theme-dark .tim-btn-warn{ color:#fcd34d !important; border-color:rgba(252,2
 body.theme-dark .tim-btn-warn:hover{ background:rgba(180,83,9,.2) !important; }
 
 /* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
-body.theme-dark .tim-mini-copy.is-err{color:#fca5a5;background:rgba(229,62,62,.16)}
+body.theme-dark .tim-seg-btn.is-on .tim-seg-n{background:rgba(31,135,205,.12)}
+body.theme-dark .tim-mini:hover{border-color:var(--border)}
+body.theme-dark .tim-mini-copy.is-err{color:#fca5a5;border-color:rgba(229,62,62,.42);background:rgba(229,62,62,.16)}
+body.theme-dark .tim-xrow.is-open .tim-caret{border-color:var(--border)}
+body.theme-dark .tim-xpanel > td{background:var(--tim-wash)}
 body.theme-dark .tim-xmsg.is-err{color:#fca5a5}
+body.theme-dark .tim-embed-k strong{color:var(--tim-navy)}

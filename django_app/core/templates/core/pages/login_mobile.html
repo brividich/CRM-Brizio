@@ -325,12 +325,24 @@
     font-size: 11px;
     color: rgba(255, 255, 255, 0.72);
   }
-  
 /* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
-body.theme-dark .mobile-login-card{background:var(--surface)}
-body.theme-dark .mobile-login-field .input{background:var(--surface)}
+body.theme-dark .mobile-login-card{background:var(--surface);border-color:var(--border)}
+body.theme-dark .mobile-login-lock{border-color:var(--border);background:var(--surface-alt,#1b2738);color:#93c5fd}
+body.theme-dark .mobile-login-title{color:#93c5fd}
+body.theme-dark .mobile-login-subtitle{color:var(--text-light)}
+body.theme-dark .mobile-login-banner.info{background:rgba(59,130,246,.18);color:#93c5fd}
+body.theme-dark .mobile-login-banner.warning{background:rgba(214,158,46,.16);color:#fdba74}
+body.theme-dark .mobile-login-banner.danger{color:#fca5a5}
+body.theme-dark .mobile-login-banner.success{color:#86efac}
+body.theme-dark .mobile-login-error{color:#fca5a5}
+body.theme-dark .mobile-login-eye-btn:hover{color:#93c5fd}
+body.theme-dark .mobile-login-field .input{border-color:var(--border);background:var(--surface);color:#93c5fd}
+body.theme-dark .mobile-login-field .input::placeholder{color:#8a98ae}
 body.theme-dark .mobile-login-help{color:#93c5fd}
-body.theme-dark .mobile-login-sso-btn{background:var(--surface)}
+body.theme-dark .mobile-login-divider::before,body.theme-dark .mobile-login-divider::after{background:var(--surface-alt,#1b2738)}
+body.theme-dark .mobile-login-sso-btn{background:var(--surface);color:#93c5fd;border-color:var(--border)}
+body.theme-dark .mobile-login-sso-btn:hover{background:var(--surface-alt,#1b2738)}
+body.theme-dark .mobile-login-meta{color:var(--text-light)}
 </style>
 {% endblock %}
 

@@ -81,3 +81,9 @@ body.theme-dark .pa-chip--block { background:rgba(96,165,250,.08); border-color:
 .designer-action-card--native [data-preset-zone],
 .designer-action-card--native .designer-inline-banner { display:none !important; }
 .amp-native { margin-top:10px; display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .pa-pill--on{background:rgba(56,161,105,.16);color:#86efac}
+body.theme-dark .pa-pill--off{background:rgba(229,62,62,.16);color:#fca5a5}
+body.theme-dark .pa-chip--btn:hover{background:var(--surface-alt,#1b2738)}
+body.theme-dark .pa-adv > summary{color:#93c5fd}

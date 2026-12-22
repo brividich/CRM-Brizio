@@ -362,3 +362,12 @@ html.sc-bloccato, html.sc-bloccato body { overflow:hidden; }
   .sc-badge { height:50px; } .sc-badge b { font-size:18px; }
   .sc-btn-intero { display:none; }
 }
+
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .sc-dnum{color:var(--sc-mid)}
+body.theme-dark .sc-day.passato:not(.oggi) .sc-dnum{color:var(--sc-light)}
+body.theme-dark .sc-item-when small{color:var(--sc-light)}
+body.theme-dark .sc-badge small{color:var(--sc-light)}
+body.theme-dark .sc-day.festa .sc-dnum{color:var(--sc-red)}
+body.theme-dark .sc-vs-row > a.on{color:var(--sc-accent)}
+body.theme-dark .sc-auto a.on{background:var(--sc-accent)}

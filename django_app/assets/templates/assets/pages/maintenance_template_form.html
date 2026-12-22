@@ -13,12 +13,14 @@
 .mtf-cta { display:flex; gap:8px; align-items:center; flex-wrap:wrap; padding:10px 14px; border:1px dashed #bfdbfe; background:#eff6ff; border-radius:10px; }
 .mtf-cta a { color:#1d4ed8; font-weight:700; text-decoration:none; }
 .mtf-cta a:hover { text-decoration:underline; }
-body.theme-dark .mtf-checklist { background:#1e293b; border-color:#334155; }
+body.theme-dark .mtf-checklist { background:var(--surface-alt); border-color:var(--border); }
 body.theme-dark .mtf-checklist legend { color:var(--text); }
-body.theme-dark .mtf-cl-table th { color:#94a3b8; border-color:#334155; }
-body.theme-dark .mtf-cl-table td { border-color:#253347; }
-body.theme-dark .mtf-cta { background:#0d1f3c; border-color:#1e3a5f; }
+body.theme-dark .mtf-cl-table th { color:#94a3b8; border-color:var(--border); }
+body.theme-dark .mtf-cl-table td { border-color:var(--border); }
+body.theme-dark .mtf-cta { background:#0d1f3c; border-color:var(--border); }
 body.theme-dark .mtf-cta a { color:#60a5fa; }
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .mtf-cl-del{color:#94a3b8}
 </style>
 {% endblock %}
 

@@ -102,7 +102,7 @@
   /* ── Dark mode overrides (additive) ──────────────────────────────── */
   body.theme-dark .perm-mod-head,
   body.theme-dark .canonical-warn {
-    background: var(--surface-alt, #17222f);
+    background: var(--surface-alt, #1b2738);
   }
   body.theme-dark .pulsante-perm-row:hover {
     background: rgba(255,255,255,.04);
@@ -114,11 +114,17 @@
   body.theme-dark .canonical-warn a {
     color: var(--accent);
   }
-  
 /* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
 body.theme-dark .toggle-slider::before{background:var(--surface)}
+body.theme-dark .perm-tab{color:var(--text-muted,var(--text-light))}
+body.theme-dark .perm-tab.active{color:var(--accent, #3b82f6)}
+body.theme-dark .perm-tab:hover:not(.active){color:var(--text, #222)}
+body.theme-dark .perm-mod-icon{color:var(--accent, #3b82f6)}
+body.theme-dark .perm-mod-count{color:var(--text-muted,var(--text-light))}
 body.theme-dark .partial-badge{background:rgba(214,158,46,.16);color:#fcd34d}
-body.theme-dark .canonical-badge{background:rgba(139,92,246,.2)}
+body.theme-dark .canonical-badge{background:rgba(139,92,246,.2);color:#c4b5fd}
+body.theme-dark .pulsante-label{color:var(--text, #333)}
+body.theme-dark .pulsante-azione{color:var(--text-muted, #999)}
 </style>
 {% endblock %}
 

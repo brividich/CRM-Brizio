@@ -193,3 +193,12 @@
 .mp-snap-tab td { padding: 6px 8px; border-bottom: 1px solid var(--border); vertical-align: middle; }
 .mp-snap-tab td:last-child { text-align: right; }
 .mp-snap-tab form { margin: 0; }
+
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .mp-link{color:#93c5fd}
+body.theme-dark .mp-barra-el:hover{background:rgba(255,255,255,.06)}
+body.theme-dark .mp-barra-el.scelta{background:var(--surface);color:#93c5fd}
+body.theme-dark .mp-barra-el.vuota{border-color:var(--border)}
+body.theme-dark .mp-cat-icona{color:#93c5fd}
+body.theme-dark .mp-scheda-icona{color:#93c5fd}
+body.theme-dark .mp-azione svg{color:#93c5fd}

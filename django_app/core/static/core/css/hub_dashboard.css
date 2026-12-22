@@ -757,17 +757,17 @@
 }
 
 /* Dark mode overrides for admin toolbar */
-body.theme-dark .hub-page .hd-admin-toolbar {
+body.theme-dark.hub-page .hd-admin-toolbar {
   background: rgba(96, 165, 250, .08);
   border-color: rgba(96, 165, 250, .25);
 }
-body.theme-dark .hub-page .hd-admin-toolbar-label { color: #93c5fd; }
-body.theme-dark .hub-page .hd-admin-btn {
+body.theme-dark.hub-page .hd-admin-toolbar-label { color: #93c5fd; }
+body.theme-dark.hub-page .hd-admin-btn {
   background: rgba(30, 41, 59, .7);
   color: #93c5fd;
   border-color: rgba(96, 165, 250, .4);
 }
-body.theme-dark .hub-page .hd-admin-btn:hover {
+body.theme-dark.hub-page .hd-admin-btn:hover {
   background: #1d4ed8;
   color: #fff;
 }
@@ -953,8 +953,26 @@ body.theme-dark .hub-page .hd-admin-btn:hover {
 }
 
 /* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
-body.theme-dark .hub-page{--hub-bg:var(--surface);--hub-card:var(--surface);--hub-ink:var(--text);--hub-muted:var(--text-light);--hub-line:var(--border)}
-body.theme-dark .hub-page .hd-hero::after{background:rgba(255,255,255,.06)}
-body.theme-dark .hub-page .hd-hero-decoration{background:rgba(255,255,255,.06)}
-body.theme-dark .hub-page .hd-hero-logo{background:rgba(255,255,255,.06)}
-body.theme-dark .hub-page .hd-footer{background:var(--surface)}
+body.theme-dark.hub-page{--hub-blue:#3267a5;--hub-bg:var(--surface-alt,#1b2738);--hub-card:var(--surface);--hub-ink:var(--text);--hub-muted:var(--text-light);--hub-line:var(--surface-alt,#1b2738)}
+body.theme-dark.hub-page .hd-admin-badge{color:#93c5fd}
+body.theme-dark.hub-page .hd-hero-decoration{background:rgba(255,255,255,.06)}
+body.theme-dark.hub-page .hd-kpi-icon.blue{color:#93c5fd}
+body.theme-dark.hub-page .hd-kpi-icon.green{color:#86efac}
+body.theme-dark.hub-page .hd-kpi-icon.red{color:#fca5a5}
+body.theme-dark.hub-page .hd-stato-approvato{color:#86efac}
+body.theme-dark.hub-page .hd-stato-rifiutato{color:#fca5a5}
+body.theme-dark.hub-page .hd-status-val{color:#86efac}
+body.theme-dark.hub-page .hd-side-link{color:#93c5fd}
+body.theme-dark.hub-page .hd-counter-val{color:var(--hub-ink)}
+body.theme-dark.hub-page .hd-counter-blue .hd-counter-val{color:#93c5fd}
+body.theme-dark.hub-page .hd-counter-yellow .hd-counter-val{color:var(--hub-warning)}
+body.theme-dark.hub-page .hd-counter-green .hd-counter-val{color:#86efac}
+body.theme-dark.hub-page .hd-approve-link{color:#93c5fd}
+body.theme-dark.hub-page .hd-user-meta{color:#86efac}
+body.theme-dark.hub-page .hd-hero-logo{background:rgba(255,255,255,.06)}
+body.theme-dark.hub-page .hd-footer{background:var(--surface)}
+body.theme-dark.hub-page .hd-maint-coinvolti{color:#93c5fd}
+body.theme-dark.hub-page .hd-maint-done{color:#86efac}
+body.theme-dark.hub-page .hd-maint-todo{color:#fca5a5}
+body.theme-dark.hub-page .hd-safety-val{color:#86efac}
+body.theme-dark.hub-page .hd-safety-danger{color:#fca5a5}

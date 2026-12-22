@@ -57,14 +57,14 @@ body.theme-dark .op-numeri, body.theme-dark .op-tessera, body.theme-dark .op-far
 body.theme-dark .op-btn { color:var(--text); }
 body.theme-dark .op-btn-p { background:#ff6b00; border-color:#ff6b00; color:#fff; }
 body.theme-dark .op-numero, body.theme-dark .op-riga, body.theme-dark .op-t-piede { border-color:var(--border); }
-body.theme-dark .op-numero:hover, body.theme-dark .op-btn:hover { background:var(--surface-alt,#0f1b2d); }
+body.theme-dark .op-numero:hover, body.theme-dark .op-btn:hover { background:var(--surface-alt,#1b2738); }
 body.theme-dark .op-h { border-color:#7cc0f0; }
 body.theme-dark .op-h h2, body.theme-dark .op-riga > b { color:#7cc0f0; }
 body.theme-dark .op-t-ico { background:#1e3a5f; color:#7cc0f0; }
-body.theme-dark .op-chip { background:var(--surface-alt,#0f1b2d); color:var(--text-mid); }
+body.theme-dark .op-chip { background:var(--surface-alt,#1b2738); color:var(--text-mid); }
 body.theme-dark .op-riga.is-urgente { background:rgba(245,158,11,.12); }
 body.theme-dark .op-riga.is-urgente > b { color:#fdba74; }
-body.theme-dark .op-nota { background:var(--surface-alt,#0f1b2d); border-color:var(--border); color:var(--text-mid); }
+body.theme-dark .op-nota { background:var(--surface-alt,#1b2738); border-color:var(--border); color:var(--text-mid); }
 @media (max-width:1100px) {
   .op-due { grid-template-columns:minmax(0, 1fr); }
   .op-numeri { grid-auto-flow:row; grid-template-columns:repeat(4, minmax(0, 1fr)); }
@@ -75,6 +75,12 @@ body.theme-dark .op-nota { background:var(--surface-alt,#0f1b2d); border-color:v
   .op-numeri { grid-template-columns:repeat(2, minmax(0, 1fr)); }
   .op-azioni { margin-left:0; width:100%; }
 }
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .op-btn-p:hover{background:#e85f00}
+body.theme-dark .op-numero .op-ico{color:#94a3b8}
+body.theme-dark .op-tessera:hover{border-color:rgba(59,130,246,.42)}
+body.theme-dark .op-t-piede .op-ico{color:#94a3b8}
+body.theme-dark .op-nota .op-ico{color:#93c5fd}
 </style>
 {% endblock %}
 

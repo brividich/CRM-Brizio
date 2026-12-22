@@ -22,7 +22,24 @@
 .sk-ds{background:#fee2e2;color:#991b1b;border-radius:9px;padding:7px 10px;font-size:12px;margin-top:8px}
 .sk-row select,.sk-row input[type=date]{border:1px solid #cbd5e1;border-radius:8px;padding:4px 6px;font:inherit;font-size:12.5px}
 body.theme-dark .sk-h,body.theme-dark .sk-t{color:var(--text)}body.theme-dark .sk-btn{background:var(--surface);color:var(--text);border-color:var(--border)}
-body.theme-dark .sk-hint{background:#17233d;color:#cbd5e1}body.theme-dark .sk-seg label:has(input:checked){background:rgba(255,107,0,.12)}
+body.theme-dark .sk-hint{background:var(--surface-alt);color:#cbd5e1}body.theme-dark .sk-seg label:has(input:checked){background:rgba(255,107,0,.12)}
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .sk-sub{color:var(--text-light)}
+body.theme-dark .sk-kv{border-bottom-color:var(--border)}
+body.theme-dark .sk-kv span{color:var(--text-light)}
+body.theme-dark .sk-seg label{border-color:var(--border)}
+body.theme-dark .sk-seg label small{color:var(--text-light)}
+body.theme-dark .sk-in{border-color:var(--border)}
+body.theme-dark .sk-btn.p{background:#ff6b00;color:#fff}
+body.theme-dark .sk-st{color:var(--text-mid)}
+body.theme-dark .sk-warn{background:rgba(214,158,46,.16);color:#fcd34d}
+body.theme-dark .sk-rq{border-bottom-color:var(--border)}
+body.theme-dark .sk-rq small{color:var(--text-light)}
+body.theme-dark .sk-pl.valido{background:rgba(56,161,105,.18);color:#86efac}
+body.theme-dark .sk-pl.in_scadenza{background:rgba(214,158,46,.16);color:#fcd34d}
+body.theme-dark .sk-pl.scaduto,body.theme-dark .sk-pl.mancante{background:rgba(229,62,62,.16);color:#fca5a5}
+body.theme-dark .sk-ds{background:rgba(229,62,62,.16);color:#fca5a5}
+body.theme-dark .sk-row select,body.theme-dark .sk-row input[type=date]{border-color:var(--border)}
 </style>
 <h3 class="sk-h">{{ nome }}</h3>
 <div class="sk-sub">{{ comp.nome }}{% if not comp.asset_id %} · processo{% endif %} · {{ reparto }}</div>

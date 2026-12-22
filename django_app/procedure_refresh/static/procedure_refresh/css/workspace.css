@@ -304,4 +304,7 @@ body.theme-dark.pr-workspace-page .pr-subnav-link {
 }
 
 /* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
-body.theme-dark .pr-workspace-page .pr-page-title::before{color:#86efac}
+body.theme-dark.pr-workspace-page .pr-subnav-link:hover,body.theme-dark.pr-workspace-page .pr-tab:hover{color:#93c5fd;background:rgba(30, 64, 175, .08)}
+body.theme-dark.pr-workspace-page .pr-subnav-link.active,body.theme-dark.pr-workspace-page .pr-tab.active{background:#0f766e;color:#fff}
+body.theme-dark.pr-workspace-page .pr-page-title::before{color:#86efac}
+body.theme-dark.pr-workspace-page .pr-kpi::before{background:#1e40af}

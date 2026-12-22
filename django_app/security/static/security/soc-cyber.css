@@ -222,3 +222,8 @@ body.theme-dark .soc-module { --cy-kicker: var(--cy-cyan); }
    pulsante sticky e lo spingeva 60px in giù (spazio vuoto in alto, terza riga tagliata). */
 .soc-module .soc-head > .mnav-bar { top: auto; }
 .soc-module .soc-head > .soc-head-row + .mnav-bar { margin-top: 14px; }
+
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .soc-module .soc-head-mark{border-color:rgba(59,130,246,.42)}
+body.theme-dark .soc-module .cy-bus-core{border-color:rgba(20,184,166,.42)}
+body.theme-dark .soc-module .soc-subsub a:hover{background:rgba(255,255,255,.06)}

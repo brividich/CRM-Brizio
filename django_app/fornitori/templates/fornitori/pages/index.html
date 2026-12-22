@@ -92,13 +92,17 @@ body.theme-dark .fn-bar-label { color:var(--text); }
 body.theme-dark .fn-bar-track { background:var(--surface-alt); }
 body.theme-dark .fn-bar-val { color:var(--text-light); }
 body.theme-dark .fn-btn-ghost { background:var(--surface-alt); color:var(--text-mid); border-color:var(--border); }
-  
 /* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
 body.theme-dark .fn-hbtn-white{background:var(--surface)}
 body.theme-dark .fn-hbtn-white:hover{background:rgba(56,161,105,.18)}
 body.theme-dark .fn-hbtn-outline{background:rgba(255,255,255,.06)}
 body.theme-dark .fn-hbtn-outline:hover{background:rgba(255,255,255,.06)}
-body.theme-dark .fn-btn-ghost:hover{background:var(--surface-alt,#0f1b2d)}
+body.theme-dark .fn-kpi.green::before{background:#16a34a}
+body.theme-dark .fn-kpi.blue::before{background:#1d4ed8}
+body.theme-dark .fn-kpi.orange::before{background:#f59e0b}
+body.theme-dark .fn-kpi.red::before{background:#dc2626}
+body.theme-dark .fn-kpi.purple::before{background:#7c3aed}
+body.theme-dark .fn-btn-ghost:hover{background:var(--surface-alt,#1b2738)}
 </style>
 {% endblock %}
 

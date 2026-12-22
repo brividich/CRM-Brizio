@@ -45,6 +45,15 @@
 body.theme-dark .rgc-bulk{background:rgba(255,255,255,.06)}
 body.theme-dark .rgc-chip[aria-pressed=true]{background:#93c5fd;border-color:#93c5fd;color:#0b1220}
 body.theme-dark .rgc-x{background:rgba(255,255,255,.08);color:var(--text)}
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .rgc-w{color:#fdba74}
+body.theme-dark .rgc-mb{background:var(--surface-alt,#1b2738)}
+body.theme-dark .rgc-dato b{color:var(--text)}
+body.theme-dark .rgc-crono{border-left-color:var(--border)}
+body.theme-dark .rgc-crono li::before{background:var(--surface-alt,#1b2738);border-color:var(--border)}
+body.theme-dark .rgc-crono li.ok::before{background:#22a35a}
+body.theme-dark .rgc-crono li.ko::before{background:#f97316}
+body.theme-dark .rgc-crono li.info::before{background:#3b82f6}
 </style>
 
 <div data-registro-corso data-url-persona="{% url 'anagrafica:registro_corso_persona' corso.pk 0 %}" data-link-scheda="{{ link_scheda|default:'' }}">

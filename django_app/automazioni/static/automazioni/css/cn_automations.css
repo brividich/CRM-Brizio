@@ -185,3 +185,14 @@ body.theme-dark .designer-inline-toolbar [data-inline-json-clear] { color:var(--
   .cn-auto [data-action-config="branch"] > .designer-trigger-copy,
   .cn-auto [data-action-config="do_until"] > .designer-trigger-copy { grid-template-columns:repeat(2, minmax(0, 1fr)); }
 }
+
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .cn-auto .designer-editor-summary{color:#93c5fd}
+body.theme-dark .cn-auto .designer-subeditor-summary{color:#93c5fd}
+body.theme-dark .cn-auto [data-add-condition],body.theme-dark .cn-auto #actions-section .designer-section-body > .btn,body.theme-dark .cn-auto #actions-section [data-add-action]{color:#93c5fd}
+body.theme-dark .cn-auto [data-condition-card] + [data-condition-card]::before,body.theme-dark .cn-auto .designer-sortable + .designer-add-stack > [data-condition-card]:first-child::before,body.theme-dark .cn-auto .designer-add-stack > [data-condition-card] + [data-condition-card]::before{color:#c4b5fd;border-color:rgba(139,92,246,.42)}
+body.theme-dark .cn-auto .designer-branch-column--true .designer-branch-title,body.theme-dark .cn-auto .designer-inline-builder-column--success .designer-branch-title{color:#86efac}
+body.theme-dark .cn-auto .designer-branch-column--false .designer-branch-title,body.theme-dark .cn-auto .designer-inline-builder-column--timeout .designer-branch-title{color:#fca5a5}
+body.theme-dark .cn-inline-field{color:var(--cn-text,var(--text))}
+body.theme-dark .cn-inline-field input,body.theme-dark .cn-inline-field select,body.theme-dark .cn-inline-field textarea{background:var(--cn-card,var(--surface))}
+body.theme-dark .cn-inline-note{color:var(--cn-sub,var(--text-mid))}

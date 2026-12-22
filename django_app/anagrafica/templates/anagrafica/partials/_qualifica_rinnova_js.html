@@ -29,6 +29,19 @@ body.theme-dark .qr-pan{background:var(--surface);border-color:var(--border);col
 body.theme-dark .qr-grid input{background:var(--surface);color:var(--text);border-color:var(--border)}
 body.theme-dark .qr-b{background:var(--surface);color:var(--text);border-color:var(--border)}
 body.theme-dark .qr-drop{background:rgba(59,130,246,.12);border-color:#3b82f6;color:#93c5fd}
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .qr-x{background:var(--surface-alt,#1b2738)}
+body.theme-dark .qr-sub{color:var(--text-light)}
+body.theme-dark .qr-kv{border-bottom-color:var(--border)}
+body.theme-dark .qr-kv span{color:var(--text-light)}
+body.theme-dark .qr-pl.valida{background:rgba(56,161,105,.18);color:#86efac}
+body.theme-dark .qr-pl.in_scadenza{background:rgba(214,158,46,.16);color:#fcd34d}
+body.theme-dark .qr-pl.scaduta,body.theme-dark .qr-pl.mancante{background:rgba(229,62,62,.16);color:#fca5a5}
+body.theme-dark .qr-grid label{color:var(--text-light)}
+body.theme-dark .qr-grid input[type=date],body.theme-dark .qr-grid input[type=text]{border-color:var(--border);color:var(--text)}
+body.theme-dark .qr-drop.on{background:rgba(56,161,105,.18);color:#86efac}
+body.theme-dark .qr-hint{color:var(--text-light)}
+body.theme-dark .qr-b.p{background:#ff6b00;color:#fff}
 </style>
 <aside class="qr-pan" id="qr-pan" aria-live="polite" data-mx-pannello><button type="button" class="qr-x" id="qr-x" title="Chiudi (Esc)">✕</button><div id="qr-c"></div></aside>
 <script>
