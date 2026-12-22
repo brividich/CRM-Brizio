@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+## 1.40.0 - 2026-12-22
+
+### Release: versione 1.40.0
+- Bump di versione 1.39.0 → 1.40.0 con `tools/bump_version.py`. Il tag `prod-v1.40.0` va messo al deploy.
+
 ### Registro accessi: pagina Archivi e indagini guidate (22/12/2026)
 - Nuova scheda **Archivi** (`/soc/registro-log/archivi/`, `registro_log/archivi.py`, `views_archivi.py`, `archivi.html`): un archivio per tipo di evento con periodo, filtri, raggruppamento ed export; «Mostra tutto» legge le righe originali di un giorno dal file dell'archivio, 12 secondi per volta con ripresa. File, stampe e USB mostrano solo il numero e si aprono da un'indagine.
 - Indagini (`views.py`, `forms.py`, `indagini.html`, `indagine.html`, `_indagine_form.html`): si parte da persona, PC, file o tutti; dentro ci sono accessi delle persone, primi 5 per persona/sistema/file, filtri, Excel e avviso se il periodo supera la conservazione. La ricerca vale anche per l'indirizzo IP.
