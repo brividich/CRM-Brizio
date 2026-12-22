@@ -50,7 +50,7 @@ class FontiCompetenzePosizioniTests(TestCase):
         testo = "\n".join(b.righe)
         self.assertIn("Legge quote e tolleranze", testo)
         self.assertIn("Tornitura sint", testo)
-        self.assertIn("bloccante", testo)
+        self.assertNotIn("livello minimo", testo)
         self.assertIn("persone nella skill matrix della mansione: 0", testo)
 
     def test_brano_posizione_senza_nomi_di_candidati(self):

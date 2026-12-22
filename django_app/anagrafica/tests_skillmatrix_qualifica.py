@@ -17,12 +17,12 @@ from .models import (
     AbilitazioneMacchinaStorico,
     CompetenzaSkm,
     LivelloSkm,
-    SkillMatrixConfig,
     TrainingCourse,
     TrainingDeadline,
     TrainingPlan,
 )
 from .services import skillmatrix_qualifica as Q
+from .tests_mansionario import regole_di_prima
 
 
 def _corso(codice="QC"):
@@ -33,7 +33,7 @@ def _corso(codice="QC"):
 
 class GateSetup(TestCase):
     def setUp(self):
-        SkillMatrixConfig.get_instance()
+        regole_di_prima()
         self.asset = Asset.objects.create(asset_tag="CNC-Q", name="Macchina Q",
                                           asset_type="CNC", reparto="Officina")
         self.corso = _corso()

@@ -2,10 +2,6 @@
 <tr{% if not r.id %} class="mst-nuova-r"{% endif %}>
   <td><input type="hidden" name="r{{ r.i }}_id" value="{{ r.id|default:'' }}">
     <input type="text" name="r{{ r.i }}_nome" value="{{ r.nome }}" maxlength="150" placeholder="{% if r.id %}Nome{% else %}Nuova competenza{% endif %}" aria-label="Nome della competenza"></td>
-  <td><select name="r{{ r.i }}_livello_minimo" aria-label="Livello minimo">
-    {% for codice, etichetta in livelli_label %}<option value="{{ codice }}"{% if codice == r.livello_minimo %} selected{% endif %}>{{ codice }} · {{ etichetta }}</option>{% endfor %}
-  </select></td>
-  <td class="mst-c"><input type="checkbox" name="r{{ r.i }}_bloccante"{% if r.bloccante %} checked{% endif %} aria-label="Bloccante"></td>
   <td><select name="r{{ r.i }}_corso" aria-label="Corso richiesto">
     <option value="">—</option>
     {% for c in corsi_opts %}<option value="{{ c.id }}"{% if c.id == r.corso_id %} selected{% endif %}>{{ c.titolo|truncatechars:60 }}</option>{% endfor %}

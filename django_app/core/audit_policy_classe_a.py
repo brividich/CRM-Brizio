@@ -89,7 +89,8 @@ BUSINESS_FULL_MODELS: frozenset[str] = frozenset({
     "assets.workorderlog",
     # anagrafica (163)
     "anagrafica.abilitazionemacchina", "anagrafica.abilitazionemacchinastorico",
-    "anagrafica.abilitazionemacchinavoce", "anagrafica.abilitazioneprocesso", "anagrafica.adempimentocambiomansione",
+    "anagrafica.abilitazionemacchinavoce", "anagrafica.livellocompetenza",
+    "anagrafica.abilitazioneprocesso", "anagrafica.adempimentocambiomansione",
     "anagrafica.aliasesameprotocollo", "anagrafica.aliasesitoidoneita", "anagrafica.ambitoruolo",
     "anagrafica.anagraficaformazionepermission", "anagrafica.anagraficahrpermission",
     "anagrafica.anagraficastatpermission", "anagrafica.anagraficavisitemedichepermission",

@@ -46,6 +46,23 @@ ORDINE_LIVELLO: dict[str, int] = {
 }
 
 
+# Livello sulla singola competenza: 0-3 a video, stesso codice I/L/U/O nel database (briefing 21/12/2026).
+# La corrispondenza è esatta, quindi «vale la competenza più bassa» dà direttamente il livello sulla mansione:
+# una a 0 → I, una a 1 → L, una a 2 → U, tutte a 3 → O.
+LIVELLI_COMPETENZA: dict[str, tuple[int, str]] = {
+    LivelloSkm.IN_FORMAZIONE: (0, "Non la possiede"),
+    LivelloSkm.INTERMEDIO: (1, "Base"),
+    LivelloSkm.AUTONOMO: (2, "Autonomo"),
+    LivelloSkm.ESPERTO: (3, "Esperto"),
+}
+
+
+def numero_competenza(livello: str | None) -> str:
+    """Il livello di una competenza come si legge a video: «0»…«3», '' se non ancora valutata."""
+    voce = LIVELLI_COMPETENZA.get(livello or "")
+    return str(voce[0]) if voce else ""
+
+
 def ordinale_livello(livello: str | None) -> int:
     """Ordinale del livello (0 se assente/non valido)."""
     return ORDINE_LIVELLO.get(livello or "", 0)
@@ -65,17 +82,17 @@ class SkillMatrixConfig(models.Model):
     REGOLA_MEDIA_TETTO = "MEDIA_TETTO"
     REGOLA_MULTIVOCE_CHOICES = [
         (REGOLA_MEDIA_TETTO, "Media delle voci, mai sopra la voce bloccante più bassa"),
-        (REGOLA_MIN, "Minimo delle voci (più rigoroso)"),
+        (REGOLA_MIN, "Vale la competenza più bassa: 0 = I, 1 = L, 2 = U, 3 = O"),
         (REGOLA_MEDIA, "Media delle voci"),
         (REGOLA_BLOCCANTI, "Minimo sulle sole voci bloccanti"),
     ]
 
     soglia_operativa = models.CharField(
-        max_length=1, choices=LivelloSkm.choices, default=LivelloSkm.AUTONOMO,
+        max_length=1, choices=LivelloSkm.choices, default=LivelloSkm.INTERMEDIO,
         help_text="Livello minimo (≥) per contare come operativo nel pool capacità.",
     )
     regola_multivoce = models.CharField(
-        max_length=12, choices=REGOLA_MULTIVOCE_CHOICES, default=REGOLA_MEDIA_TETTO,
+        max_length=12, choices=REGOLA_MULTIVOCE_CHOICES, default=REGOLA_MIN,
         help_text="Come calcolare il livello della persona su una mansione con più competenze.",
     )
     finestra_continuita_mesi = models.PositiveSmallIntegerField(default=12)
@@ -124,6 +141,11 @@ class SkillMatrixConfig(models.Model):
     def get_instance(cls) -> "SkillMatrixConfig":
         obj, _ = cls.objects.get_or_create(pk=1)
         return obj
+
+    @property
+    def vale_la_piu_bassa(self) -> bool:
+        """Regola del 21/12/2026: niente livello minimo né «bloccante» sulla singola competenza."""
+        return self.regola_multivoce == self.REGOLA_MIN
 
     @property
     def soglia_operativa_ordinale(self) -> int:
@@ -587,8 +609,33 @@ class VoceMacchinaCatalogo(models.Model):
         return " · ".join(pezzi)
 
 
+class LivelloCompetenza(models.Model):
+    """Il livello di una persona su una competenza: uno solo, valido per tutte le mansioni che la chiedono.
+
+    Si scrive solo con ``services.competenze_catalogo.scrivi_livello``, che tiene lo storico. Il codice è
+    I/L/U/O e a video si legge 0/1/2/3 (``numero_competenza``). Senza riga = non ancora valutata.
+    """
+
+    legacy_anagrafica_id = models.IntegerField(db_index=True)
+    catalogo = models.ForeignKey(CompetenzaCatalogo, on_delete=models.CASCADE, related_name="livelli")
+    livello = models.CharField(max_length=1, choices=LivelloSkm.choices)
+    valutato_da = models.CharField(max_length=200, blank=True, default="")
+    valutato_il = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        verbose_name = "Livello sulla competenza"
+        verbose_name_plural = "Livelli sulle competenze"
+        constraints = [
+            models.UniqueConstraint(fields=["legacy_anagrafica_id", "catalogo"], name="skm_uniq_livello_competenza"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.legacy_anagrafica_id}/{self.catalogo_id} = {numero_competenza(self.livello)}"
+
+
 class AbilitazioneMacchinaVoce(models.Model):
-    """Livello per singola voce di un'abilitazione multivoce."""
+    """Livello per mansione usato fino al 22/12/2026. Non si legge né si scrive più: resta come copia
+    di quello che c'era prima di ``LivelloCompetenza`` (migrazione 0334)."""
 
     abilitazione = models.ForeignKey(
         AbilitazioneMacchina, on_delete=models.CASCADE, related_name="voci",

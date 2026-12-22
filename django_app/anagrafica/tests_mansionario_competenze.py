@@ -18,6 +18,7 @@ from .models import (
 from .services import mansionario_competenze as comp
 from .services import mansionario_struttura as svc
 from .tests import _ensure_anagrafica_table
+from .tests_mansionario import regole_di_prima
 
 User = get_user_model()
 
@@ -49,6 +50,7 @@ class ValutazioneTests(TestCase):
         _ensure_anagrafica_table()
 
     def setUp(self):
+        regole_di_prima()
         self.admin = User.objects.create_superuser("mnc_admin", "mnc@example.invalid", "x")
         asset = Asset.objects.create(name="Tornio sintetico C3", reparto="TORNI")
         self.mansione = CompetenzaSkm.objects.create(competenza_key="C3-TC", display="Tornio C3",
@@ -68,7 +70,7 @@ class ValutazioneTests(TestCase):
     def test_bloccante_sotto_minimo_non_abilitato(self):
         val = comp.registra_livelli(self.ab, {self.setup_voce.pk: "L", self.prog.pk: "O"})
         self.assertEqual(val.esito, comp.NON_ABILITATO)
-        self.assertIn("Set-up: L, richiesto U", val.mancanze)
+        self.assertIn("Set-up: livello 1, serve 2", val.mancanze)
 
     def test_non_bloccante_sotto_minimo_in_addestramento(self):
         val = comp.registra_livelli(self.ab, {self.setup_voce.pk: "O", self.prog.pk: "I"})
@@ -124,9 +126,9 @@ class ValutazioneTests(TestCase):
     def test_aggiungi_e_togli_competenza_dalla_pagina(self):
         self.client.force_login(self.admin)
         self.client.post(reverse("anagrafica:mansionario_competenza_salva", args=[self.mansione.pk]),
-                         {"nome": "Controllo dimensionale", "livello_minimo": "U", "bloccante": "on"})
+                         {"nome": "Controllo dimensionale"})
         voce = VoceMacchinaCatalogo.objects.get(mansione=self.mansione, nome="Controllo dimensionale")
-        self.assertTrue(voce.bloccante)
+        self.assertTrue(voce.attiva)
         self.client.post(reverse("anagrafica:mansionario_competenza_disattiva", args=[self.mansione.pk, voce.pk]))
         voce.refresh_from_db()
         self.assertFalse(voce.attiva)
@@ -135,10 +137,10 @@ class ValutazioneTests(TestCase):
         self.client.force_login(self.admin)
         url = reverse("anagrafica:mansionario_mansione", args=[self.mansione.pk])
         r = self.client.post(reverse("anagrafica:mansionario_competenza_salva", args=[self.mansione.pk]),
-                             {"voce": self.prog.pk, "nome": "Programmazione ISO", "livello_minimo": "U"})
+                             {"voce": self.prog.pk, "nome": "Programmazione ISO"})
         self.assertEqual(r["Location"], url + "#competenze")
         self.prog.refresh_from_db()
-        self.assertEqual((self.prog.nome, self.prog.livello_minimo, self.prog.bloccante), ("Programmazione ISO", "U", False))
+        self.assertEqual((self.prog.nome, self.prog.livello_minimo, self.prog.bloccante), ("Programmazione ISO", "L", False))
         self.assertEqual(VoceMacchinaCatalogo.objects.filter(mansione=self.mansione, attiva=True).count(), 2)
 
     def test_persona_senza_livelli_sulle_competenze_e_da_valutare(self):

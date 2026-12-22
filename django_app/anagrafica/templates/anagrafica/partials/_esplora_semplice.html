@@ -46,10 +46,10 @@
       {% if semplice.competenze %}
       {# Altezza fissa: con molte competenze l'elenco scorre nel riquadro e la pagina non si allunga. #}
       <div class="es-tab-wrap es-s-scorre" data-fm-table-skip="1" data-mcards-off><table class="es-s-tab">
-        <thead><tr><th>Competenza</th><th>Livello richiesto</th></tr></thead>
+        <thead><tr><th>Competenza</th><th>Requisito formale</th></tr></thead>
         <tbody>{% for c in semplice.competenze %}<tr{% if c.scelta %} class="is-scelta"{% endif %}>
-          <td><b>{{ c.nome }}</b>{% if c.bloccante %}<small>Bloccante: sotto il livello richiesto la persona non è abilitata</small>{% endif %}{% if c.requisito %}<small>Richiede: {{ c.requisito }}</small>{% endif %}{% if c.percorso %}<small>Percorso: {{ c.percorso }}</small>{% endif %}</td>
-          <td>{% include "anagrafica/partials/_esplora_livello.html" with l=c.livello %}</td>
+          <td><b>{{ c.nome }}</b>{% if c.percorso %}<small>Percorso: {{ c.percorso }}</small>{% endif %}</td>
+          <td>{{ c.requisito|default:"Nessuno" }}</td>
         </tr>{% endfor %}</tbody>
       </table></div>
       {% else %}<p class="es-s-vuoto">Nessuna competenza caricata per questa mansione.</p>{% endif %}
@@ -61,7 +61,7 @@
         <thead><tr><th>Persona</th><th>Livello</th><th>Stato</th></tr></thead>
         <tbody>{% for p in semplice.persone_mansione %}<tr>
           <td><a href="{{ p.url }}">{{ p.nome }}</a>{% if p.url_richiesta %}<small><a href="{{ p.url_richiesta }}">Nuova richiesta</a></small>{% endif %}</td>
-          <td>{% include "anagrafica/partials/_esplora_livello.html" with l=p.livello %}</td>
+          <td>{% include "anagrafica/partials/_esplora_livello.html" with l=p.livello vuoto="Nessun livello" %}</td>
           <td><span class="es-s-stato es-s-stato-{{ p.tono }}">{{ p.stato }}</span></td>
         </tr>{% endfor %}</tbody>
       </table></div>

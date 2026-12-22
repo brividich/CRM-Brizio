@@ -1,4 +1,4 @@
-{# Pannello «Situazione della persona» della nuova richiesta (views_richieste.nuova, ?parziale=stato). #}
+{% load anagrafica_extras %}{# Pannello «Situazione della persona» della nuova richiesta (views_richieste.nuova, ?parziale=stato). #}
 <div class="rq-sit" data-rq-sit{% if sit.scelta %} data-livello-proposto="{{ sit.scelta.livello_proposto }}"{% endif %}>
 {% if not sit %}
   <p class="rq-nota" style="margin:0">Scegli la persona: qui compaiono le sue mansioni, il livello di oggi e che cosa le manca.</p>
@@ -36,7 +36,7 @@
             <input type="hidden" name="corso_id" value="{{ c.corso_manca.pk }}"><input type="hidden" name="dipendenti_selezionati" value="{{ sit.persona_id }}"><input type="hidden" name="back" value="{{ torna_qui }}">
             <button type="submit" class="rq-btn rq-btn-s" title="Scegli un'edizione già pianificata del corso «{{ c.corso_manca.titolo }}» o creane una nuova, senza aspettare la sessione formativa. A corso completato la riga della sessione si compila da sola.">Iscrivi a un'edizione</button>
           </form>{% endif %}</td>
-        <td>{{ c.minimo }}</td><td>{{ c.livello|default:"—" }}</td><td>{{ c.percorso|default:"—" }}</td>
+        <td>{{ c.minimo|livello_num }}</td><td>{{ c.livello|livello_num|default:"—" }}</td><td>{{ c.percorso|default:"—" }}</td>
       </tr>{% endfor %}</tbody>
     </table></div>
     <p class="rq-nota" style="margin:6px 0 0">{% if s.mancanti %}{{ s.mancanti }} competenz{{ s.mancanti|pluralize:"a,e" }} da colmare{% if s.ore_previste %} · {{ s.ore_previste }} ore previste{% endif %}{% if s.fine_prevista %} · aprendo oggi la sessione, fine prevista {{ s.fine_prevista|date:"d/m/Y" }}{% endif %}.{% else %}Nessuna competenza da colmare.{% endif %}</p>

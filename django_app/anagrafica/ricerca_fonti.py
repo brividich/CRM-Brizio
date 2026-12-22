@@ -770,8 +770,7 @@ class FonteMansioniLavorative(Fonte):
                 righe.append("Competenze (compiti valutati):")
                 for v in competenze:
                     extra = ", ".join(x for x in (
-                        v.descrizione, f"livello minimo {v.get_livello_minimo_display()}",
-                        "bloccante" if v.bloccante else "",
+                        v.descrizione,
                         f"richiede il corso {v.corso.codice} {v.corso.titolo}" if v.corso_id else "",
                         f"richiede la qualifica {v.qualifica}" if v.qualifica_id else "",
                         f"richiede l'abilitazione MOD.128 {v.processo_mpq}" if v.processo_mpq_id else "",
@@ -1361,9 +1360,8 @@ class FonteCompetenze(Fonte):
 
     def brani(self):
         from .models import CompetenzaCatalogo
-        from .models_skillmatrix import AbilitazioneMacchina, LivelloSkm
+        from .models_skillmatrix import AbilitazioneMacchina
 
-        etichette_livello = dict(LivelloSkm.choices)
         abilitati: dict[int, int] = {}
         for riga_ab in (AbilitazioneMacchina.objects.filter(in_lista=True).values("competenza_id")
                         .annotate(n=Count("id")).order_by()):
@@ -1381,9 +1379,7 @@ class FonteCompetenze(Fonte):
                     f"qualifica {v.qualifica.nome}" if v.qualifica_id else "",
                     f"abilitazione MOD.128 {v.processo_mpq}" if v.processo_mpq_id else "",
                 ) if x]
-                parti = [f"livello minimo {etichette_livello.get(v.livello_minimo, v.livello_minimo)}"]
-                if v.bloccante:
-                    parti.append("bloccante")
+                parti = []
                 if requisiti:
                     parti.append("requisiti: " + ", ".join(requisiti))
                 if m is not None:

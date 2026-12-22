@@ -69,7 +69,7 @@ def _abilitazioni():
     return list(
         AbilitazioneMacchina.objects.filter(in_lista=True, competenza__isnull=False, competenza__attiva=True,
                                             competenza__tipo__in=("macchina", "processo"))
-        .select_related("competenza").prefetch_related("voci")
+        .select_related("competenza")
     )
 
 

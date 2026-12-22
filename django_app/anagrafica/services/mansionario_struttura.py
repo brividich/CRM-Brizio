@@ -94,7 +94,7 @@ def persone(mansione: CompetenzaSkm) -> list[dict]:
     from core.legacy_anagrafica import fetch_anagrafica_rows
 
     soglia = SkillMatrixConfig.get_instance().soglia_operativa_ordinale
-    abil = list(AbilitazioneMacchina.objects.filter(competenza=mansione, in_lista=True).prefetch_related("voci"))
+    abil = list(AbilitazioneMacchina.objects.filter(competenza=mansione, in_lista=True))
     nomi = {int(r["id"]): naming.nome_completo(r.get("nome"), r.get("cognome"))
             for r in fetch_anagrafica_rows(ids=[a.legacy_anagrafica_id for a in abil])} if abil else {}
     out = [{
@@ -185,7 +185,7 @@ def _livello_da_competenze(ab: AbilitazioneMacchina, livello: str, *, user=None)
     if not voci:
         return ""
     config = SkillMatrixConfig.get_instance()
-    ab = AbilitazioneMacchina.objects.prefetch_related("voci").get(pk=ab.pk)
+    ab = AbilitazioneMacchina.objects.get(pk=ab.pk)
     return livello_atteso(ab, comp.valuta(ab, voci=voci, config=config), config.soglia_operativa_ordinale)
 
 
@@ -358,8 +358,7 @@ def salva_editor(mansione: CompetenzaSkm, *, nome: str, ruoli_ids, rischi_ids, r
                  righe: list[dict], struttura: dict | None = None) -> dict:
     """Configurazione e competenze di una mansione in un colpo solo (editor della struttura).
 
-    ``righe``: una per competenza, ``{"id", "nome", "livello_minimo", "bloccante",
-    "corso_id", "qualifica_id", "processo_id", "ordine", "togli"}``; ``id`` vuoto =
+    ``righe``: una per competenza, ``{"id", "nome", "corso_id", "qualifica_id", "processo_id", "ordine", "togli"}``; ``id`` vuoto =
     competenza nuova (si salta se anche il nome è vuoto). Tutto o niente: al primo
     errore si annulla e si solleva ``ValueError`` con il numero della riga.
     """
@@ -388,8 +387,8 @@ def salva_editor(mansione: CompetenzaSkm, *, nome: str, ruoli_ids, rischi_ids, r
             continue
         try:
             salva_competenza(
-                mansione, voce=voce, nome=r.get("nome"), livello_minimo=(r.get("livello_minimo") or "U").upper(),
-                bloccante=bool(r.get("bloccante")), corso_id=r.get("corso_id"), qualifica_id=r.get("qualifica_id"),
+                mansione, voce=voce, nome=r.get("nome"), livello_minimo=r.get("livello_minimo") or None, bloccante=r.get("bloccante"),
+                corso_id=r.get("corso_id"), qualifica_id=r.get("qualifica_id"),
                 processo_id=r.get("processo_id"), ordine=r.get("ordine") or 0,
             )
         except ValueError as exc:

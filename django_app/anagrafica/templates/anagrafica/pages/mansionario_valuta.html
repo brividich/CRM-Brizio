@@ -1,5 +1,5 @@
 {% extends "core/base.html" %}
-{% load static %}
+{% load static %}{% load anagrafica_extras %}
 
 {% block title %}Valutazione · {{ nome }} · {{ mansione.nome }} | Anagrafica HR{% endblock %}
 
@@ -29,26 +29,24 @@
     <section class="fmd-panel fmd-block">
       <div class="fmd-block-head">
         <div class="fmd-block-title"><svg class="fmd-ico"><use href="#i-cap"/></svg>Livello per competenza</div>
-        <div class="fmd-block-aside">I in formazione · L intermedio · U autonomo · O esperto</div>
+        <div class="fmd-block-aside">{% for l in livelli %}{{ l.codice }} {{ l.parola|lower }}{% if not forloop.last %} · {% endif %}{% endfor %}. Il livello vale per tutte le mansioni della persona.</div>
       </div>
       <form method="post">
         {% csrf_token %}
         {% if da == "refresh" %}<input type="hidden" name="da" value="refresh"><input type="hidden" name="reparto" value="{{ reparto_refresh }}">{% endif %}
         <div class="fmd-tablewrap">
           <table class="fmd-table">
-            <thead><tr><th>Competenza</th><th>Minimo</th><th>Livello</th><th>Requisito formale</th></tr></thead>
+            <thead><tr><th>Competenza</th><th>Livello</th><th>Requisito formale</th></tr></thead>
             <tbody>
               {% for r in valutazione.voci %}
               <tr>
-                <td>{{ r.voce.nome }}{% if r.voce.bloccante %} <span class="fmd-badge fmd-b-red">bloccante</span>{% endif %}</td>
-                <td>{{ r.minimo }}</td>
+                <td>{{ r.voce.nome }}</td>
                 <td>
                   <select id="lv-{{ r.voce.pk }}" name="livello_{{ r.voce.pk }}" class="fm-input fm-select" style="max-width:180px;" aria-label="Livello su {{ r.voce.nome }}">
-                    <option value="">— nessuno —</option>
-                    {% for lv in livelli %}<option value="{{ lv }}"{% for v in abilitazione.voci.all %}{% if v.voce_id == r.voce.pk and v.livello == lv %} selected{% endif %}{% endfor %}>{{ lv }}</option>{% endfor %}
+                    <option value="">— non valutata —</option>
+                    {% for l in livelli %}<option value="{{ l.valore }}"{% if r.salvato == l.valore %} selected{% endif %}>{{ l.codice }} · {{ l.parola }}</option>{% endfor %}
                   </select>
-                  {% if r.noto %}<div class="mns-noto">Già valutato <b>{{ r.noto.livello }}</b> in «{{ r.noto.mansione.nome }}» <button type="button" class="fmd-btn fmd-btn-ghost fmd-btn-mini" data-mns-usa="lv-{{ r.voce.pk }}" data-livello="{{ r.noto.livello }}"{% if r.livello %} data-cambia="1"{% endif %}>Usa</button></div>{% endif %}
-                  {% if r.ultimo %}<div class="mns-noto">Ultima modifica {{ r.ultimo.valutato_il|date:"d/m/Y" }}{% if r.ultimo.valutato_da %} · {{ r.ultimo.valutato_da }}{% endif %}: {{ r.ultimo.livello_prima|default:"—" }} → {{ r.ultimo.livello|default:"—" }}</div>{% endif %}
+                  {% if r.ultimo %}<div class="mns-noto">Ultima modifica {{ r.ultimo.valutato_il|date:"d/m/Y" }}{% if r.ultimo.valutato_da %} · {{ r.ultimo.valutato_da }}{% endif %}: {{ r.ultimo.livello_prima|livello_num|default:"—" }} → {{ r.ultimo.livello|livello_num|default:"—" }}</div>{% endif %}
                 </td>
                 <td>{% if r.requisito %}<span class="fmd-badge fmd-b-red">manca {{ r.requisito }}</span>{% elif r.voce.corso or r.voce.qualifica or r.voce.processo_mpq %}<span class="fmd-badge fmd-b-green">presente</span>{% else %}<span class="fmd-muted">solo esperienza</span>{% endif %}</td>
               </tr>
@@ -57,7 +55,6 @@
           </table>
         </div>
         <div class="fmd-tfoot" style="justify-content:flex-end;">
-          {% if proposte_altrove %}<button type="button" class="fmd-btn fmd-btn-ghost" data-mns-usa-tutti>Riprendi {{ proposte_altrove }} livell{{ proposte_altrove|pluralize:"o,i" }} già valutat{{ proposte_altrove|pluralize:"o,i" }} su altre mansioni</button>{% endif %}
           {% if da == "refresh" %}<a class="fmd-btn fmd-btn-ghost" href="{% url 'anagrafica:skm_refresh' %}?reparto={{ reparto_refresh|urlencode }}">Torna al refresh</a>{% else %}<a class="fmd-btn fmd-btn-ghost" href="{% url 'anagrafica:mansionario_mansione' mansione.pk %}">Indietro</a>{% endif %}
           <button type="submit" class="fmd-btn fmd-btn-primary">Salva valutazione</button>
         </div>
@@ -68,17 +65,4 @@
 <style>
 .mns-noto{ margin-top:4px; font-size:11.5px; color:var(--fmd-muted, #64748b); display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
 </style>
-<script>
-(function () {
-  // Catalogo unico: «Usa» copia nel campo il livello già valutato su un'altra mansione (si salva solo con «Salva valutazione»).
-  function usa(btn) { var sel = document.getElementById(btn.dataset.mnsUsa); if (sel) sel.value = btn.dataset.livello; }
-  document.addEventListener('click', function (e) {
-    var b = e.target.closest('[data-mns-usa]');
-    if (b) { usa(b); return; }
-    if (e.target.closest('[data-mns-usa-tutti]')) {
-      document.querySelectorAll('[data-mns-usa]:not([data-cambia])').forEach(usa);
-    }
-  });
-})();
-</script>
 {% endblock %}
