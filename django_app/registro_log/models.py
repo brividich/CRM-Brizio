@@ -545,6 +545,14 @@ class Indagine(models.Model):
         return [a.strip() for a in (self.account or "").replace(";", ",").split(",") if a.strip()]
 
     @property
+    def soggetto_testo(self) -> str:
+        """Su cosa si indaga, in chiaro: persone e testo cercato, o tutti."""
+        parti = [", ".join(self.lista_account())] if self.lista_account() else []
+        if self.filtro_testo:
+            parti.append(f"«{self.filtro_testo}»")
+        return " · ".join(parti) or "tutte le persone"
+
+    @property
     def aperta(self) -> bool:
         return self.chiusa_il is None
 

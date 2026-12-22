@@ -111,6 +111,15 @@ Gli eventi importanti diventano alert secondo gli interruttori di Impostazioni �
 - **Raccolta interrotta**: l'alert si chiude da solo quando la raccolta riprende.
 - **Firewall** (titoli che iniziano con «Firewall:»): minacce **un alert per PC, tipo e giorno** con il numero di rilevamenti e il nome del PC (da WatchGuard Endpoint Security o dal DHCP); **tunnel VPN giù** da più di 15 minuti e **interfaccia giù** da più di 5 (si chiudono da soli quando il Firebox scrive che sono tornati su); controllo del link e SD-WAN, e cluster, un alert al giorno (chiuso dopo 24 ore senza nuovi problemi); **licenze** scadute (alto) o in scadenza entro 30 giorni (medio), un alert per licenza al mese.
 
+## Archivi
+
+Scheda **Archivi**: a sinistra gli archivi col numero di eventi, a destra la griglia. **Accessi**, **Accessi falliti**, **Amministratori**, **Account e gruppi**, **Sistema e servizi**, **Cartelle negate**, **SQL Server**, **Firewall e VPN**, **Syslog**, **Microsoft 365**.
+
+- **Eventi significativi** (di partenza): 7 giorni, altri periodi o **Date a scelta**; ricerca di persona, PC, IP o testo, esito, tipo di evento, fonte. **Uno per riga** oppure **Per persona**, **Per sistema**, **Per provenienza**, **Per tipo di evento**: un clic sul nome filtra gli eventi. I silenziati restano fuori se non si spunta «Anche i silenziati».
+- **Mostra tutto**: le righe originali di **un giorno**, dal file dell'archivio, nell'ordine di arrivo e 200 alla volta (**Altre righe**). Si filtra per testo, ora di arrivo («Ricevute dalle») e ID evento; ogni riga si apre coi campi originali. La ricerca si ferma dopo **12 secondi** e lo dice: **Continua la ricerca** riparte da lì. Si leggono i giorni ancora conservati.
+- **Excel** e **CSV**: al massimo 20.000 righe, con i filtri in testa. Se il file non è completo c'è scritto.
+- **File**, **Stampe** e **USB** («Solo da un'indagine»): si vede solo quanti eventi ci sono nel periodo, per tutte le persone insieme anche se è attiva una ricerca. Per aprirli si continua un'indagine aperta o se ne apre una. Quelli degli amministratori sono in **File degli amministratori**.
+
 ## Report
 
 Si sceglie il periodo con i chip **Mese**, **Trimestre**, **Anno** o **Personalizzato** (dal / al), poi **Applica**. Di serie il mese in corso; la fine non va mai oltre oggi. La riga sotto dice il periodo, il limite di **5000** righe per report e quanti giorni sono sigillati su quelli attesi.
@@ -307,7 +316,13 @@ Accessi ai file, stampe e dispositivi USB sono **controlli sull'attività delle 
 - vanno nel flusso **Riservati** (3 mesi di serie), anche quando li fa un amministratore, e **non compaiono** in Panoramica, Consulta, dettagli, report o verifica annuale;
 - si consultano **solo dentro un'indagine** (Consulta › **Indagini**, solo chi configura il SOC), da aprire quando è stato rilevato un problema.
 
-**Aprire un'indagine**: motivo, riferimento (es. numero dell'incidente), persone (vuoto = tutti), periodo, testo facoltativo. Dentro: riquadri (file, eliminazioni, stampe, pagine, USB), elenco con data, chi, cosa, sistema, programma e PC di provenienza; ogni riga apre l'evento sigillato; **Scarica CSV**. **Chiudi l'indagine** con l'esito: da quel momento i dati non si consultano più da lì.
+**Quando**: c'è un fatto da chiarire (file spariti, sospetto che dei disegni siano usciti). Non serve a controllare come lavora una persona.
+
+**Aprire un'indagine** (Consulta › **Indagini**, oppure Archivi › File, Stampe o USB): **Su cosa indaghi** (*Una persona*: account; *Un PC o un server*: nome o IP; *Un file, una cartella, una stampante o una chiavetta*: parte del nome; *Tutti, nel periodo*), date, riferimento e motivo.
+
+**Dentro**: riquadri **File**, **Stampe**, **USB** e, se ci sono persone indicate, **Accessi** (dove sono entrate nel periodo, anche i non riusciti). Per ogni riquadro i primi 5 nomi per persone, sistemi e file; filtri **Cerca**, **Giorno**, **Operazione**; ogni riga apre l'evento sigillato; **Excel** (20.000 righe) e **CSV** (100.000). Se il periodo parte prima di quanto si conservano i dati riservati, un avviso dice da quando ci sono.
+
+**Chiudi l'indagine** con l'esito: da quel momento i dati non si consultano più da lì; per riguardarli se ne apre un'altra.
 
 Cosa si raccoglie: **Accessi ai file** (*Modifiche, eliminazioni e permessi* oppure *Anche le letture*; le «eliminazioni» fatte da Office e dai CAD sono salvataggi e compaiono come **Salvato**), **Cartelle sorvegliate** (`D:\Dati\Progetti | letture, scritture, eliminazioni`), **Stampe** (evento 307; il nome del documento solo con «Registra anche il nome del documento»), **Dispositivi USB** (chiavette collegate e file copiati, aperti o eliminati su un'unità rimovibile).
 

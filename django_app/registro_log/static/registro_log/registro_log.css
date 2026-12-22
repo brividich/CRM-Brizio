@@ -200,6 +200,26 @@ body.theme-dark .soc-module details.rl-aiuto.rl-fatto summary { color: var(--tex
 .soc-module details.rl-norma[open] > summary h2::before { transform: rotate(90deg); }
 .soc-module details.rl-norma:not([open]) > summary { margin-bottom: 0; border-bottom: 0; padding-bottom: 0; }
 
+/* Archivi: elenco a sinistra, griglia a destra; indagine: riassunto */
+.soc-module .rl-archivi { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 12px; align-items: start; }
+.soc-module .rl-archivi-griglia { min-width: 0; }
+.soc-module .rl-archivi-elenco { padding: 8px; display: grid; gap: 2px; }
+.soc-module .rl-archivi-elenco a { display: flex; justify-content: space-between; gap: 8px; padding: 8px 10px; border-radius: 8px;
+  color: var(--text); text-decoration: none; }
+.soc-module .rl-archivi-elenco a:hover { background: var(--bg); }
+.soc-module .rl-archivi-elenco a.attivo { background: var(--primary); color: #fff; font-weight: 600; }
+.soc-module .rl-archivi-elenco a.attivo .rl-n { color: inherit; }
+.soc-module .rl-archivi-elenco h2 { margin: 10px 10px 4px; font-size: var(--fs-sm); color: var(--text-mid); }
+.soc-module .rl-archivi-elenco p { margin: 8px 10px 4px; }
+.soc-module .rl-archivi-modo { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 10px; }
+.soc-module .rl-archivi [hidden], .soc-module [data-indagine] [hidden] { display: none; }
+.soc-module .rl-riga-tutto summary { cursor: pointer; overflow-wrap: anywhere; }
+.soc-module .rl-riga-tutto[open] summary { margin-bottom: 8px; font-weight: 600; }
+.soc-module .rl-riga-tutto .rl-grezzo { margin: 8px 0 0; max-height: 260px; }
+.soc-module .rl-riassunto { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); margin-top: 12px; }
+.soc-module .rl-riassunto .rl-elenco a { overflow-wrap: anywhere; min-width: 0; }
+@media (max-width: 900px) { .soc-module .rl-archivi { grid-template-columns: 1fr; } }
+
 /* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
 body.theme-dark .soc-module .rl-ko{color:#fca5a5}
 body.theme-dark .soc-module .rl-campo .errorlist{color:#fca5a5}

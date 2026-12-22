@@ -1,0 +1,127 @@
+{% extends "registro_log/_base.html" %}
+{% block title %}Archivi | Security Center AI{% endblock %}
+{% block page_title %}Archivi{% endblock %}
+
+{% block soc_content %}
+<div class="rl-archivi">
+  <nav class="sec-panel rl-archivi-elenco" aria-label="Archivi">
+    {% for v in archivi %}<a href="?{{ parametri_archivio }}&amp;archivio={{ v.a.codice }}" title="{{ v.a.testo }}"{% if v.a.codice == a.codice %} class="attivo" aria-current="page"{% endif %}><span>{{ v.a.etichetta }}</span><span class="rl-n">{{ v.n }}</span></a>{% endfor %}
+    <h2>Solo da un'indagine</h2>
+    {% for v in riservati %}<a href="?{{ parametri_archivio }}&amp;archivio={{ v.a.codice }}" title="{{ v.a.testo }}"{% if v.a.codice == a.codice %} class="attivo" aria-current="page"{% endif %}><span>{{ v.a.etichetta }}</span><span class="rl-n">{{ v.n }}</span></a>{% endfor %}
+    <p class="sec-muted sec-small">Eventi significativi: {{ p.testo }}.</p>
+  </nav>
+
+  <div class="rl-archivi-griglia">
+  {% if a.riservato %}
+    <section class="sec-panel">
+      <div class="sec-section-head"><h2>{{ a.etichetta }}: {{ n }} event{{ n|pluralize:"o,i" }}, {{ p.testo }}</h2>
+        <a class="sec-button sec-button-small" href="{% url 'security:registro_log_file_ads' %}">File degli amministratori</a></div>
+      <p>Riguarda l'attività delle persone: per vedere chi e cosa si apre un'indagine con un motivo.</p>
+      {% if not puo_configurare %}<p class="sec-empty">Può aprirla solo chi configura il Security Center.</p>{% endif %}
+      {% if aperte %}<h3 style="margin-top:14px">Continua un'indagine aperta</h3>
+      <ul class="rl-elenco">{% for i in aperte %}<li><span><a href="{% url 'security:registro_log_indagine' i.pk %}?vista={{ a.riservato }}">{{ i.motivo|truncatechars:110 }}</a><span class="rl-sub">{{ i.soggetto_testo }} · {{ i.dal|date:"d/m/Y" }} – {{ i.al|date:"d/m/Y" }} · aperta da {{ i.aperta_da }}</span></span></li>{% endfor %}</ul>{% endif %}
+    </section>
+    {% if form %}<section class="sec-panel" style="margin-top:12px"><div class="sec-section-head"><h2>Apri un'indagine</h2></div>
+      {% include "registro_log/_indagine_form.html" with vista=a.riservato %}</section>{% endif %}
+  {% else %}
+    <div class="rl-archivi-modo">
+      <nav class="rl-chips" style="margin:0" aria-label="Cosa mostrare">
+        <a class="rl-chip{% if not tutto %} attivo{% endif %}" href="?{{ parametri_modo }}"{% if not tutto %} aria-current="true"{% endif %}>Eventi significativi</a>
+        <a class="rl-chip{% if tutto %} attivo{% endif %}" href="?{{ parametri_modo }}&amp;modo=tutto"{% if tutto %} aria-current="true"{% endif %}>Mostra tutto</a>
+      </nav>
+      <span class="rl-scarica" role="group" aria-label="Scarica">
+        <a class="sec-button sec-button-small" href="?{{ parametri }}&amp;export=xlsx">Excel</a>
+        <a class="sec-button sec-button-small" href="?{{ parametri }}&amp;export=csv">CSV</a>
+      </span>
+    </div>
+    <form class="rl-filtri sec-form" method="get">
+      <input type="hidden" name="archivio" value="{{ a.codice }}">
+      {% if tutto %}
+      <input type="hidden" name="modo" value="tutto">
+      <p><label for="a-giorno">Giorno</label><input id="a-giorno" type="date" name="giorno" value="{{ giorno|date:'Y-m-d' }}"{% if primo %} min="{{ primo|date:'Y-m-d' }}" max="{{ ultimo|date:'Y-m-d' }}"{% endif %}></p>
+      <p><label for="a-ora">Ricevute dalle</label><input id="a-ora" type="time" name="ora" value="{{ ora }}"></p>
+      <p><label for="a-q">Testo nella riga</label><input id="a-q" type="search" name="q" value="{{ q }}" placeholder="account, PC, IP…"></p>
+      {% if not a.chiave %}<p><label for="a-ev">ID evento</label><input id="a-ev" type="text" inputmode="numeric" pattern="[0-9]*" size="7" name="evento" value="{{ evento }}"></p>{% endif %}
+      {% else %}
+      {% if gruppo != "evento" %}<input type="hidden" name="gruppo" value="{{ gruppo }}">{% endif %}
+      {% for x in f.accounts %}<input type="hidden" name="account" value="{{ x }}">{% endfor %}
+      {% if f.host %}<input type="hidden" name="host" value="{{ f.host }}">{% endif %}
+      <p><label for="a-q">Cerca</label><input id="a-q" type="search" name="q" value="{{ q }}" placeholder="persona, PC, IP o testo"></p>
+      <p><label for="a-giorni">Periodo</label><select id="a-giorni" name="giorni">{% for v, l in periodi %}<option value="{{ v }}"{% if v == p.giorni %} selected{% endif %}>{{ l }}</option>{% endfor %}<option value="date"{% if not p.giorni %} selected{% endif %}>Date a scelta</option></select></p>
+      <p data-date{% if p.giorni %} hidden{% endif %}><label for="a-dal">Dal</label><input id="a-dal" type="date" name="dal" value="{{ p.dal|date:'Y-m-d' }}"></p>
+      <p data-date{% if p.giorni %} hidden{% endif %}><label for="a-al">Al</label><input id="a-al" type="date" name="al" value="{{ p.al|date:'Y-m-d' }}"></p>
+      <p><label for="a-esito">Esito</label><select id="a-esito" name="esito">{% for v, l in esiti %}<option value="{{ v }}"{% if v == f.esito %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></p>
+      {% if categorie|length > 1 %}<p><label for="a-cat">Tipo di evento</label><select id="a-cat" name="categoria"><option value="">Tutti</option>{% for k, l in categorie %}<option value="{{ k }}"{% if k == f.categoria %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></p>{% endif %}
+      <p><label for="a-fonte">Fonte</label><select id="a-fonte" name="fonte"><option value="">Tutte</option>{% for fo in fonti %}<option value="{{ fo.pk }}"{% if fo.pk|stringformat:"s" == f.fonte %} selected{% endif %}>{{ fo.nome }}</option>{% endfor %}</select></p>
+      <p class="rl-spunta-filtro"><label><input type="checkbox" name="silenziati" value="1"{% if f.silenziati %} checked{% endif %}> Anche i silenziati</label></p>
+      {% endif %}
+      <button class="sec-button sec-button-primary" type="submit">Filtra</button>
+      <a class="sec-button" href="?archivio={{ a.codice }}{% if tutto %}&amp;modo=tutto&amp;giorno={{ giorno|date:'Y-m-d' }}{% endif %}">Togli i filtri</a>
+    </form>
+    <p class="sec-muted sec-small rl-filtri-attivi">{{ descrizione_filtri }}</p>
+
+    <section class="sec-panel">
+    {% if tutto %}
+      <div class="sec-section-head"><h2>{{ a.etichetta }}, {{ giorno|date:"l j F Y" }}</h2>
+        <nav class="rl-chips" style="margin:0" aria-label="Giorno">
+          {% if giorno_prima %}<a class="rl-chip rl-chip-piccolo" href="?{{ parametri_giorno }}&amp;giorno={{ giorno_prima|date:'Y-m-d' }}">&larr; {{ giorno_prima|date:"d/m" }}</a>{% endif %}
+          {% if giorno_dopo %}<a class="rl-chip rl-chip-piccolo" href="?{{ parametri_giorno }}&amp;giorno={{ giorno_dopo|date:'Y-m-d' }}">{{ giorno_dopo|date:"d/m" }} &rarr;</a>{% endif %}
+        </nav></div>
+      {% if lettura.righe %}
+      <div class="sec-table-wrap"><table class="sec-table sec-table-compact" data-table-enhanced="0">
+        <thead><tr><th>Quando</th><th>{% if a.chiave %}Messaggio{% else %}Evento{% endif %}</th>{% if not a.chiave %}<th>Account</th><th>Da</th>{% endif %}<th>Sistema</th></tr></thead>
+        <tbody>{% for r in lettura.righe %}<tr>
+          <td class="sec-nowrap">{{ r.quando|date:"d/m/Y H:i:s" }}<span class="rl-sub">{{ r.flusso_nome }}, riga {{ r.n }}</span></td>
+          <td><details class="rl-riga-tutto"><summary>{% if r.id %}{{ r.id }} <span class="sec-muted">{{ r.canale }}</span>{% else %}{{ r.messaggio|default:r.canale|default:"Riga originale"|truncatechars:160 }}{% endif %}</summary>
+            {% if r.campi %}<dl class="rl-kv">{% for c in r.campi %}<dt>{{ c.etichetta }}</dt><dd>{{ c.valore }}</dd>{% endfor %}</dl>{% endif %}
+            <pre class="rl-grezzo">{{ r.json }}</pre></details></td>
+          {% if not a.chiave %}<td>{{ r.account|default:"—" }}</td><td>{{ r.ip|default:"—" }}</td>{% endif %}
+          <td>{{ r.host|default:"—" }}{% if r.fonte and r.fonte != r.host %}<span class="rl-sub">{{ r.fonte }}</span>{% endif %}</td>
+        </tr>{% endfor %}</tbody></table></div>
+      {% elif solo_storico %}<p class="sec-empty">Quel giorno non ha un file degli amministratori: è di prima che i flussi fossero separati. Le righe si leggono negli altri archivi.</p>
+      {% elif not lettura.file %}<p class="sec-empty">Nessun file per questo giorno: non è stato raccolto o la conservazione è finita.</p>
+      {% elif not lettura.prossima %}<p class="sec-empty">Nessuna riga con questi filtri.</p>{% endif %}
+      {% if lettura.file %}<div class="rl-azioni-form" style="margin-top:10px">
+        {% if da %}<a class="sec-button" href="?{{ parametri }}">Dall'inizio del giorno</a>{% endif %}
+        {% if lettura.prossima %}<a class="sec-button sec-button-primary" href="?{{ parametri }}&amp;da={{ lettura.prossima }}">{% if lettura.motivo == "tempo" %}Continua la ricerca{% else %}Altre righe{% endif %}</a>{% endif %}
+        <span class="sec-muted sec-small">{{ lettura.righe|length }} righe mostrate, {{ lettura.lette }} lette in questa pagina.{% if lettura.motivo == "tempo" %} Ricerca fermata dopo {{ secondi }} secondi: il giorno non è finito.{% elif not lettura.prossima %} Fine del giorno.{% endif %}</span>
+      </div>{% endif %}
+    {% else %}
+      <div class="sec-section-head"><h2>{{ a.etichetta }}: {{ totale }} event{{ totale|pluralize:"o,i" }}</h2>
+        <nav class="rl-chips" style="margin:0" aria-label="Raggruppa">{% for k, l in gruppi %}<a class="rl-chip rl-chip-piccolo{% if k == gruppo %} attivo{% endif %}" href="?{{ parametri_gruppo }}&amp;gruppo={{ k }}"{% if k == gruppo %} aria-current="true"{% endif %}>{{ l }}</a>{% endfor %}</nav></div>
+      {% if not pagina.object_list %}<p class="sec-empty">Nessun evento con questi filtri.</p>
+      {% elif gruppo == "evento" %}
+      <div class="sec-table-wrap"><table class="sec-table sec-table-compact" data-table-enhanced="0">
+        <thead><tr><th>Quando</th><th>Cosa</th><th>Chi</th><th>Da dove</th><th>Sistema</th></tr></thead>
+        <tbody>{% for e in pagina %}<tr>
+          <td class="sec-nowrap"><a href="{% url 'security:registro_log_evento' e.pk %}">{{ e.quando|date:"d/m/Y H:i:s" }}</a></td>
+          <td>{% if e.gravita == "high" %}<span class="sec-badge critical">Critico</span> {% elif e.esito == "ko" %}<span class="sec-badge warning">Non riuscito</span> {% endif %}<span class="rl-cat">{{ e.descrizione }}</span>{% if e.tipo_accesso or e.event_id %}<span class="rl-sub">{{ e.tipo_accesso }}{% if e.tipo_accesso and e.event_id %} · {% endif %}{% if e.event_id %}evento {{ e.event_id }}{% endif %}</span>{% endif %}</td>
+          <td>{{ e.account|default:"—" }}{% if e.privilegiato %}<span class="rl-tag ads" title="Amministratore di sistema o account con privilegi">admin</span>{% endif %}{% if e.fuori_orario %}<span class="rl-tag">fuori orario</span>{% endif %}{% if e.account_target %}<span class="rl-sub">su {{ e.account_target }}</span>{% endif %}</td>
+          <td>{{ e.ip_origine|default:"—" }}</td>
+          <td>{{ e.host_breve|default:e.fonte_nome }}</td>
+        </tr>{% endfor %}</tbody></table></div>
+      {% else %}
+      <div class="sec-table-wrap"><table class="sec-table sec-table-compact" data-table-enhanced="0">
+        <thead><tr><th>{{ gruppo_etichetta }}</th><th class="sec-num">Eventi</th><th class="sec-num">Non riusciti</th><th>Primo</th><th>Ultimo</th></tr></thead>
+        <tbody>{% for g in pagina %}<tr>
+          <td>{% if g.link %}<a href="?{{ g.link }}">{{ g.nome }}</a>{% else %}<span class="sec-muted">non indicato</span>{% endif %}</td>
+          <td class="sec-num"><strong>{{ g.n }}</strong></td><td class="sec-num">{{ g.falliti|default:"—" }}</td>
+          <td class="sec-nowrap">{{ g.primo|date:"d/m/Y H:i" }}</td><td class="sec-nowrap">{{ g.ultimo|date:"d/m/Y H:i" }}</td>
+        </tr>{% endfor %}</tbody></table></div>
+      {% endif %}
+      {% if pagina.has_other_pages %}<nav class="rl-chips" style="margin-top:10px" aria-label="Pagine">{% if pagina.has_previous %}<a class="rl-chip" href="?{{ parametri }}&amp;pagina={{ pagina.previous_page_number }}">&larr; Precedenti</a>{% endif %}<span class="sec-muted sec-small">Pagina {{ pagina.number }} di {{ pagina.paginator.num_pages }}</span>{% if pagina.has_next %}<a class="rl-chip" href="?{{ parametri }}&amp;pagina={{ pagina.next_page_number }}">Successivi &rarr;</a>{% endif %}</nav>{% endif %}
+    {% endif %}
+    </section>
+  {% endif %}
+  </div>
+</div>
+<script>
+(function () {
+  var s = document.getElementById("a-giorni");
+  if (!s) return;
+  s.addEventListener("change", function () {
+    document.querySelectorAll("[data-date]").forEach(function (p) { p.hidden = s.value !== "date"; });
+  });
+})();
+</script>
+{% endblock %}
