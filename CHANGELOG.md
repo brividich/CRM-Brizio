@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Scadenze amministrative nei piani di manutenzione (22/12/2026)
+- «Sposta nei piani»: corretti avvisi persi quando esisteva una vecchia riga spenta con lo stesso nome, falsi doppioni preselezionati per la sola sigla, ditta e documento obbligatorio non riportati, piani spenti che si riaccendevano. Nuovi: «una volta sola», «Forse doppione», «La tiene la verifica impianto».
+- Registrazione delle manutenzioni con durata, costo, numero e data del documento; i costi entrano in quelli dell'asset.
+- Le scadenze nuove nascono nei piani (`ASSETS_SCADENZE_NEI_PIANI`); scadono anche a macchina ferma o in magazzino; report, etichetta QR e mappa le riconoscono; una verifica impianto può registrarle insieme. Migrazione assets 0193.
+
 ### Ordini di lavoro: non se ne creano più (22/12/2026)
 - Nuovo intervento, campagne, OdL dalle scadenze, «Genera rapporto», anomalie e verifiche dopo «Risolto temporaneamente» passano a ticket o registrazione della scadenza (`ASSETS_ODL_CREAZIONE`, di serie spento). Gli OdL conclusi sono in sola lettura.
 - Nuova pagina «Interventi da sistemare» (`assets/workorders/close/aperti/`, `assets/services/odl_dismissione.py`): per ogni OdL aperto ticket, Scadenzario, annulla o chiudi.

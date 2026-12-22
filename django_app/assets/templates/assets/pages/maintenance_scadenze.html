@@ -10,6 +10,7 @@
 {% endblock %}
 
 {% block assets_shell_toolbar %}
+  {% if request.GET.plan_type == "administrative" %}<a class="btn btn-primary" href="{% url 'assets:asset_administrative_deadline_create' %}">+ Nuova scadenza amministrativa</a>{% endif %}
   {% comment %}Stesse righe e stessi filtri della pagina.{% endcomment %}
   <a class="btn btn-secondary" href="?{% if export_query %}{{ export_query }}&amp;{% endif %}format=xlsx">&#8595; Excel</a>
   <a class="btn btn-secondary" href="?{% if export_query %}{{ export_query }}&amp;{% endif %}format=pdf">&#8595; PDF</a>

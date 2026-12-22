@@ -462,6 +462,8 @@ def mirrored_deadline_subquery():
     """Scadenza amministrativa di cui un'occorrenza e' la copia migrata.
 
     Le scadenze spostate nei piani («Sposta nei piani») non hanno copie: il piano e' la fonte.
+    Una riga spenta (es. rinnovata anni fa, stesso titolo) nasconde solo le copie della vecchia
+    migrazione: prima nascondeva anche le manutenzioni vere del piano, senza alcun avviso.
     """
     return AssetAdministrativeDeadline.objects.filter(
         asset_id=OuterRef("asset_id"),
@@ -474,7 +476,12 @@ def mirror_occurrences_qs():
     """Occorrenze dei piani amministrativi che copiano una scadenza amministrativa."""
     return MaintenanceOccurrence.objects.filter(
         plan__maintenance_type=MaintenanceInterventionTemplate.TYPE_ADMINISTRATIVE,
-    ).filter(Exists(mirrored_deadline_subquery()))
+    ).filter(
+        Exists(mirrored_deadline_subquery().filter(is_active=True))
+        | Q(Exists(mirrored_deadline_subquery()), source=MaintenanceOccurrence.SOURCE_MIGRATION)
+    ).exclude(Exists(AssetAdministrativeDeadline.objects.filter(
+        asset_id=OuterRef("asset_id"), moved_to_plan_id=OuterRef("plan_id"),
+    )))
 
 
 def exclude_mirror_occurrences(qs):
@@ -485,7 +492,10 @@ def exclude_mirror_occurrences(qs):
 def _mirror_pairs() -> set[tuple[str, int]]:
     """(titolo, asset) delle scadenze amministrative: i piani con quell'etichetta
     su quell'asset sono copie e non proiettano scadenze previste."""
-    return set(AssetAdministrativeDeadline.objects.filter(moved_to_plan__isnull=True).values_list("title", "asset_id"))
+    spostate = AssetAdministrativeDeadline.objects.filter(moved_to_plan__isnull=False)
+    return set(
+        AssetAdministrativeDeadline.objects.filter(moved_to_plan__isnull=True).values_list("title", "asset_id")
+    ) - set(spostate.values_list("moved_to_plan__label", "asset_id"))
 
 
 def administrative_deadlines_qs():
@@ -770,7 +780,7 @@ def _forecasts(start: date | None, end: date | None, filters: FeedFilters, today
     wanted = filters.kinds & {KIND_ORDINARY, KIND_ADMINISTRATIVE}
     if not wanted or end is None:
         return []
-    assets = Asset.objects.filter(status=Asset.STATUS_IN_USE)
+    assets = Asset.objects.exclude(status=Asset.STATUS_RETIRED)
     if filters.category_ids is not None:
         assets = assets.filter(asset_category_id__in=filters.category_ids)
     if filters.reparto:
@@ -811,6 +821,12 @@ def _forecasts(start: date | None, end: date | None, filters: FeedFilters, today
         kind = KIND_ADMINISTRATIVE if plan.maintenance_type == admin_type else KIND_ORDINARY
         if kind not in wanted:
             continue
+        asset = assets_by_id.get(pair[1])
+        # Come la generazione: con la macchina ferma restano solo gli adempimenti.
+        if kind != KIND_ADMINISTRATIVE and (asset is None or asset.status != Asset.STATUS_IN_USE):
+            continue
+        if assignment.one_time and pair in open_due:
+            continue
         if kind == KIND_ADMINISTRATIVE and (plan.label, pair[1]) in mirrors:
             continue
         mode = assignment.effective_execution_mode
@@ -821,8 +837,7 @@ def _forecasts(start: date | None, end: date | None, filters: FeedFilters, today
             due = domain.compute_next_due(assignment, anchor=anchor, previous_due=open_due[pair], completion_date=open_due[pair])
         else:
             due = domain.compute_due_date_for(resolution, last_completed=last_done.get(pair), today=today)
-        asset = assets_by_id.get(pair[1])
-        for _ in range(60):
+        for _ in range(1 if assignment.one_time else 60):
             if due is None or due > end:
                 break
             if (start is None or due >= start) and due not in occupied.get(pair, set()) and due >= today:

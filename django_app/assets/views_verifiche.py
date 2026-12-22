@@ -685,6 +685,7 @@ def periodic_check_register(request: HttpRequest, type_id: int) -> HttpResponse:
                     # Il campo c'e' sempre nella pagina: senza (registrazioni esterne) vale quella collegata.
                     deadline_ids=([d.id for d in form.cleaned_data.get("deadlines") or []]
                                   if request.POST.get("deadlines_shown") else None),
+                    assignment_ids=[a.id for a in form.cleaned_data.get("plan_deadlines") or []],
                 ),
                 user=request.user,
                 files=uploads,
@@ -707,6 +708,8 @@ def periodic_check_register(request: HttpRequest, type_id: int) -> HttpResponse:
             check_type.refresh_from_db()
             due = f" Prossima scadenza: {check_type.next_due_date:%d/%m/%Y}." if check_type.next_due_date else ""
             messages.success(request, f"Verifica del {session.performed_on:%d/%m/%Y} registrata.{due}")
+            if session.piani_non_rinnovati:
+                messages.warning(request, "Adempimenti non registrati: " + "; ".join(session.piani_non_rinnovati[:10]))
             _collega_visite_scelte(request, session)
             _messaggio_scadenza_collegata(request, session)
             return redirect("assets:periodic_check_session_detail", session_id=session.id)
