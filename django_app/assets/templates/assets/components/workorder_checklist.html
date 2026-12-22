@@ -139,7 +139,7 @@
                   <a href="{% url 'assets:wo_view' item.existing_follow_up.id %}">#{{ item.existing_follow_up.id }} {{ item.existing_follow_up.title|truncatechars:60 }}</a>
                 {% elif checklist_followup_occurrences|length == 1 %}
                   {% for occurrence in checklist_followup_occurrences %}
-                    <a class="btn btn-sm btn-secondary" href="{% url 'assets:occurrence_followup_create' occurrence.pk %}?step={{ item.id }}">Apri intervento di verifica</a>
+                    <a class="btn btn-sm btn-secondary" href="{% url 'assets:occurrence_followup_create' occurrence.pk %}?step={{ item.id }}">{% if odl_attivi %}Apri intervento di verifica{% else %}Segnala anomalia{% endif %}</a>
                   {% endfor %}
                 {% elif checklist_followup_occurrences %}
                   <details>

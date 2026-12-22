@@ -70,7 +70,7 @@ body.theme-dark .qr-back{color:#93c5fd}
     {% if landing_url %}
       <a href="{{ landing_url }}" class="qr-back">&larr; Torna alla macchina</a>
     {% else %}
-      <a href="{% url 'assets:wo_list' %}" class="qr-back">&larr; Torna agli interventi</a>
+      <a href="{% url 'assets:maintenance_da_fare' %}" class="qr-back">&larr; Torna a Da fare</a>
     {% endif %}
   </header>
 
@@ -180,7 +180,7 @@ body.theme-dark .qr-back{color:#93c5fd}
 
         <div class="qr-actions">
           <button class="btn btn-primary" type="submit">Invia segnalazione</button>
-          <a class="btn btn-secondary" href="{% if landing_url %}{{ landing_url }}{% else %}{% url 'assets:wo_list' %}{% endif %}">Annulla</a>
+          <a class="btn btn-secondary" href="{% if landing_url %}{{ landing_url }}{% else %}{% url 'assets:maintenance_da_fare' %}{% endif %}">Annulla</a>
         </div>
       </form>
     </article>

@@ -32,7 +32,7 @@ body.theme-dark .ms-gaps h2,body.theme-dark .ms-gap{border-color:var(--border)}
 .pn-wrap{--pn-ord:var(--mk-ord);--pn-ord-bg:var(--mk-ord-bg);--pn-adm:var(--mk-adm);--pn-adm-bg:var(--mk-adm-bg);--pn-lic:var(--mk-lic);--pn-lic-bg:var(--mk-lic-bg);--pn-con:var(--mk-con);--pn-con-bg:var(--mk-con-bg);--pn-late:var(--mk-late);--pn-line:var(--border,#dbe1ea);--pn-card:var(--surface,#fff);--pn-soft:var(--mk-soft);--pn-text:var(--text,#0f172a);--pn-mid:var(--text-mid,#475569);--pn-faint:var(--text-light,#94a3b8);display:grid;gap:14px}
 .pn-filters{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:flex-end}
 .pn-filters label{display:flex;flex-direction:column;gap:3px;font-size:var(--fs-2xs);font-weight:700;color:var(--pn-faint)}
-.pn-filters label{flex:0 0 220px}.pn-filters select{width:100%!important;min-height:34px;padding:4px 32px 4px 10px}
+.pn-filters label{flex:0 0 220px}.pn-filters select:not(.ts-hidden-accessible){width:100%!important;min-height:34px;padding:4px 32px 4px 10px}
 .pn-filters .pn-links{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
 .pn-types{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px}
 .pn-type{border-radius:12px;padding:12px 14px;display:grid;gap:5px;text-decoration:none;color:var(--pn-text);border:1px solid transparent}
@@ -117,10 +117,13 @@ body.theme-dark .pn-wrap{--pn-line:var(--border);--pn-card:var(--surface);--pn-t
       <span class="md-kpi-label">In scadenza 7 giorni</span><span class="md-kpi-value">{{ headline.in_scadenza_7 }}</span>
       <span class="md-kpi-sub">da oggi a una settimana</span>
     </a>
-    <a class="md-kpi" href="#odl-attivi">
+    {% if odl_attivi %}<a class="md-kpi" href="#odl-attivi">
       <span class="md-kpi-label">Interventi aperti</span><span class="md-kpi-value">{{ headline.interventi_aperti }}</span>
       <span class="md-kpi-sub">correttivi compresi</span>
-    </a>
+    </a>{% else %}<a class="md-kpi" href="{% url 'tickets:gestione_list' %}?tipo=MAN&amp;vista=fare&amp;registro=1">
+      <span class="md-kpi-label">Straordinarie aperte</span><span class="md-kpi-value">{{ headline.straordinarie_aperte }}</span>
+      <span class="md-kpi-sub">ticket di manutenzione{% if headline.interventi_aperti %} · {{ headline.interventi_aperti }} vecchi interventi da sistemare{% endif %}</span>
+    </a>{% endif %}
     <a class="md-kpi {% if headline.puntualita_90_pct != None and headline.puntualita_90_pct < 80 %}is-warn{% endif %}" href="{% url 'assets:maintenance_history' %}?source=all&amp;date_from={{ since_90|date:'Y-m-d' }}" title="Fonte del dato: lavoro concluso negli ultimi 90 giorni nello Storico">
       <span class="md-kpi-label">Puntualità ultimi 90 giorni</span>
       <span class="md-kpi-value">{% if headline.puntualita_90_misurabile %}{{ headline.puntualita_90_pct }}%{% else %}n.d.{% endif %}</span>
@@ -330,11 +333,13 @@ body.theme-dark .pn-wrap{--pn-line:var(--border);--pn-card:var(--surface);--pn-t
 
   {% comment %}Ogni sezione si chiude cliccando il titolo; lo stato resta ricordato su
     questo browser. Ctrl+clic su una riga la seleziona per l'azione massiva.{% endcomment %}
+  {% if odl_attivi or open_workorders %}
   <details class="md-section{% if not open_workorders %} is-empty{% endif %}" id="odl-attivi" open data-md-collapsible>
     <summary class="md-section-head">
       <h2>Interventi aperti</h2>
       <span class="md-badge badge-muted">{{ open_workorders|length }}</span>
       {% if planned_workorders_count %}<span class="md-sub">{{ planned_workorders_count }} da manutenzione programmata</span>{% endif %}
+      {% if can_bulk_workorders and not odl_attivi %}<a class="btn btn-sm btn-primary" style="margin-left:auto" href="{% url 'assets:wo_da_sistemare' %}">Sistemali</a>{% endif %}
     </summary>
     <div class="md-scroll">
       <table class="md-table" data-fm-hide-search="1">
@@ -361,6 +366,7 @@ body.theme-dark .pn-wrap{--pn-line:var(--border);--pn-card:var(--surface);--pn-t
       </table>
     </div>
   </details>
+  {% endif %}
 
   {% if conflicts %}
     <details class="md-section is-urgent" id="conflitti" open data-md-collapsible>

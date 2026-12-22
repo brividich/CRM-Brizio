@@ -76,6 +76,9 @@ from ._helpers_c import (  # noqa: F401
     _workorder_list_page_url,
 )
 
+from ..services.lavori_ticket import url_nuova_straordinaria  # noqa: E402
+from ..services.odl_dismissione import creazione_attiva  # noqa: E402
+
 logger = logging.getLogger(__name__)
 
 
@@ -622,6 +625,9 @@ def workorder_campaign_create(request: HttpRequest) -> HttpResponse:
     stessa data. `reference_batch` raggruppa il lotto (stesso campo già usato da
     `generate_workorders_for_rule`); `origin` resta `ORIGIN_MANUAL` — una campagna è una
     creazione manuale multipla, non un nuovo tipo di origine da tracciare a parte."""
+    if not creazione_attiva():
+        messages.info(request, "Le campagne non si usano più: più manutenzioni insieme si registrano dallo Scadenzario.")
+        return redirect("assets:maintenance_scadenze")
     if not _can_admin_assets(request):
         messages.error(request, "Solo admin può creare campagne di manutenzione.")
         return redirect("assets:wo_list")
@@ -745,6 +751,11 @@ def il_mio_turno(request: HttpRequest) -> HttpResponse:
 
 @login_required
 def workorder_create(request: HttpRequest, id: int | None = None) -> HttpResponse:
+    if not creazione_attiva():
+        asset = Asset.objects.filter(pk=id or _as_int(request.GET.get("asset"), default=0)).first()
+        url = url_nuova_straordinaria(request, asset) if asset is not None else ""
+        messages.info(request, "Gli ordini di lavoro non si creano più: la straordinaria si apre con un ticket.")
+        return redirect(url or "assets:maintenance_da_fare")
     if id is None:
         selected_asset_id = _as_int(request.GET.get("asset") or request.POST.get("asset"), default=0)
         if selected_asset_id:
@@ -989,6 +1000,9 @@ def workorder_edit(request: HttpRequest, workorder_id: int) -> HttpResponse:
     workorder = get_object_or_404(WorkOrder.objects.select_related("asset", "supplier", "assigned_to"), pk=workorder_id)
     detail_url = reverse("assets:wo_view", kwargs={"id": workorder.id})
     is_closed = workorder.status != WorkOrder.STATUS_OPEN
+    if is_closed and not creazione_attiva():
+        messages.info(request, "Gli ordini di lavoro conclusi sono in sola lettura.")
+        return redirect(detail_url)
     asset = workorder.asset
     form_kwargs = {"asset": asset, "instance": workorder, "is_edit": True}
     if request.method == "POST":

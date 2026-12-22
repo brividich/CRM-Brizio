@@ -201,11 +201,13 @@ body.theme-dark .wmd-td-empty{color:var(--text-light)}
       <div class="wmd-kpi-value">{{ in_repair_machines }}</div>
       <div class="wmd-kpi-meta">Fermo o criticita</div>
     </a>
+    {% if odl_attivi or open_count %}
     <article class="wmd-kpi">
-      <div class="wmd-kpi-label">WO aperti</div>
+      <div class="wmd-kpi-label">Interventi aperti</div>
       <a class="wmd-kpi-value kpi-value-link" href="{{ wmd_kpi_links.wo_open }}" title="Apri l’elenco filtrato: OdL aperti sulle macchine di produzione">{{ open_count }}</a>
       <div class="wmd-kpi-meta"><a class="kpi-value-link" href="{{ wmd_kpi_links.wo_late }}" title="Apri l’elenco filtrato: OdL aperti in ritardo">{{ overdue_count }} oltre soglia {{ wo_overdue_days }} giorni</a></div>
     </article>
+    {% endif %}
     <a class="wmd-kpi kpi-link" href="#wmd-reminder" title="Vai al promemoria manutenzione qui sotto: scadute e in soglia">
       <div class="wmd-kpi-label">Scadenze manutenzione</div>
       <div class="wmd-kpi-value">{{ due_count }}</div>

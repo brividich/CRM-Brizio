@@ -327,7 +327,7 @@
                   {% csrf_token %}
                   <input type="hidden" name="action" value="prepare_planned_maintenance_report">
                   <input type="hidden" name="base_rule_id" value="{{ asset_next_maintenance_row.base_rule.id }}">
-                  <button class="af-btn af-btn-primary" type="submit">Genera rapporto</button>
+                  <button class="af-btn af-btn-primary" type="submit">{% if odl_attivi %}Genera rapporto{% else %}Registra{% endif %}</button>
                 </form>
               {% endif %}
             </div>
@@ -492,7 +492,7 @@
                             {% csrf_token %}
                             <input type="hidden" name="action" value="prepare_planned_maintenance_report">
                             <input type="hidden" name="base_rule_id" value="{{ row.base_rule.id }}">
-                            <button class="af-btn af-btn-primary" type="submit">Genera rapporto</button>
+                            <button class="af-btn af-btn-primary" type="submit">{% if odl_attivi %}Genera rapporto{% else %}Registra{% endif %}</button>
                           </form>
                         {% endif %}
                       </td>

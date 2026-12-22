@@ -74,7 +74,7 @@
         <div class="as-search"><span class="as-search-icon">&#128269;</span><input name="q" value="{{ request.GET.q|default:'' }}" autocomplete="off" aria-label="Cerca in tutto il modulo" aria-autocomplete="list" aria-controls="as-search-pop" placeholder="Cerca in tutto il modulo: asset, piani, scadenze, interventi, segnalazioni (Ctrl + K)"></div>
         <div class="as-search-pop" id="as-search-pop" role="listbox" hidden></div>
       </form>
-      <a class="as-tool" href="{% url 'assets:wo_list' %}" title="Avvisi">&#128276;</a>
+      <a class="as-tool" href="{% url 'assets:maintenance_da_fare' %}" title="Da fare">&#128276;</a>
       {% if not assets_shell_hide_new %}<a class="as-new" href="{{ assets_shell_new_url|default:'' }}" title="{{ assets_shell_new_label|default:'+ Nuovo asset' }}">{{ assets_shell_new_label|default:'+ Nuovo asset' }}</a>{% endif %}
     </header>
 

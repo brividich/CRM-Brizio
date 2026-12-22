@@ -447,8 +447,8 @@ body.theme-dark .btn-clear:hover{background:rgba(214,158,46,.16)}
     </div>
     <div class="ga-hero-kpis">
       <a class="ga-hkpi kpi-link" href="{% url 'assets:asset_list' %}" title="Apri l’inventario: tutti gli asset"><div class="ga-hkpi-val">{{ total_assets }}</div><div class="ga-hkpi-label">Asset</div></a>
-      <a class="ga-hkpi kpi-link" href="{% url 'assets:wo_list' %}?view=all" title="Apri l’elenco: tutti gli ordini di lavoro"><div class="ga-hkpi-val">{{ total_wo }}</div><div class="ga-hkpi-label">Work order</div></a>
-      <a class="ga-hkpi ga-hkpi--accent kpi-link" href="{% url 'assets:wo_list' %}?status=OPEN" title="Apri l’elenco filtrato: OdL aperti"><div class="ga-hkpi-val">{{ wo_by_status.OPEN|default:0 }}</div><div class="ga-hkpi-label">OdL aperti</div></a>
+      {% if odl_attivi or wo_by_status.OPEN %}<a class="ga-hkpi kpi-link" href="{% url 'assets:wo_list' %}?view=all" title="Apri l’elenco: tutti gli ordini di lavoro"><div class="ga-hkpi-val">{{ total_wo }}</div><div class="ga-hkpi-label">Work order</div></a>{% endif %}
+      {% if odl_attivi or wo_by_status.OPEN %}<a class="ga-hkpi ga-hkpi--accent kpi-link" href="{% url 'assets:wo_list' %}?status=OPEN" title="Apri l’elenco filtrato: OdL aperti"><div class="ga-hkpi-val">{{ wo_by_status.OPEN|default:0 }}</div><div class="ga-hkpi-label">OdL aperti</div></a>{% endif %}
     </div>
   </div>
 
@@ -476,9 +476,9 @@ body.theme-dark .btn-clear:hover{background:rgba(214,158,46,.16)}
     <a class="kpi kpi-link" href="{% url 'assets:asset_list' %}?status=IN_STOCK" title="Apri l’elenco filtrato: asset in magazzino"><div class="kpi-label">In magazzino</div><div class="kpi-val">{{ assets_by_status.IN_STOCK|default:0 }}</div></a>
     <a class="kpi kpi-link" href="{% url 'assets:asset_list' %}?status=IN_REPAIR" title="Apri l’elenco filtrato: asset in riparazione"><div class="kpi-label">In riparazione</div><div class="kpi-val">{{ assets_by_status.IN_REPAIR|default:0 }}</div></a>
     <a class="kpi kpi-link" href="{% url 'assets:asset_list' %}?status=RETIRED" title="Apri l’elenco filtrato: asset dismessi"><div class="kpi-label">Dismessi</div><div class="kpi-val">{{ assets_by_status.RETIRED|default:0 }}</div></a>
-    <a class="kpi kpi-link" href="{% url 'assets:wo_list' %}?view=all" title="Apri l’elenco: tutti gli ordini di lavoro"><div class="kpi-label">Work order totali</div><div class="kpi-val">{{ total_wo }}</div></a>
-    <a class="kpi kpi-link" href="{% url 'assets:wo_list' %}?status=OPEN" title="Apri l’elenco filtrato: OdL aperti"><div class="kpi-label">WO aperti</div><div class="kpi-val">{{ wo_by_status.OPEN|default:0 }}</div></a>
-    <a class="kpi kpi-link" href="{% url 'assets:wo_list' %}?status=DONE" title="Apri l’elenco filtrato: OdL chiusi (eseguiti)"><div class="kpi-label">WO chiusi</div><div class="kpi-val">{{ wo_by_status.DONE|default:0 }}</div></a>
+      {% if odl_attivi or wo_by_status.OPEN %}<a class="kpi kpi-link" href="{% url 'assets:wo_list' %}?view=all" title="Apri l’elenco: tutti gli ordini di lavoro"><div class="kpi-label">Work order totali</div><div class="kpi-val">{{ total_wo }}</div></a>{% endif %}
+      {% if odl_attivi or wo_by_status.OPEN %}<a class="kpi kpi-link" href="{% url 'assets:wo_list' %}?status=OPEN" title="Apri l’elenco filtrato: OdL aperti"><div class="kpi-label">WO aperti</div><div class="kpi-val">{{ wo_by_status.OPEN|default:0 }}</div></a>{% endif %}
+      {% if odl_attivi or wo_by_status.OPEN %}<a class="kpi kpi-link" href="{% url 'assets:wo_list' %}?status=DONE" title="Apri l’elenco filtrato: OdL chiusi (eseguiti)"><div class="kpi-label">WO chiusi</div><div class="kpi-val">{{ wo_by_status.DONE|default:0 }}</div></a>{% endif %}
   </div>
 
   <div class="section-grid">

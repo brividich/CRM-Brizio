@@ -432,6 +432,8 @@ def _assets_shell_context(
     new_label: str | None = None,
     search_placeholder: str | None = None,
 ) -> dict[str, object]:
+    from ..services.odl_dismissione import creazione_attiva
+
     logo_url = resolve_module_logo("assets", legacy_logo_keys=("assets_logo_image",)) or None
     display_label = resolve_module_label("assets", fallback="Assets", surface="display")
     return {
@@ -445,6 +447,7 @@ def _assets_shell_context(
         "can_gestione_admin": user_can_modulo_action(request, "assets", "admin_assets"),
         "assets_logo_url": logo_url,
         "assets_brand_label": display_label,
+        "odl_attivi": creazione_attiva(),
     }
 
 
