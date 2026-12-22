@@ -68,7 +68,7 @@
 .m3d-punto{position:absolute;transform:translate(-50%,-50%);width:18px;height:18px;border-radius:50%;background:#0f172a;color:#fff;font:700 10px/18px system-ui,sans-serif;text-align:center;pointer-events:none;box-shadow:0 0 0 2px #fff}
 .m3d-lettura{font:12px/1.4 ui-monospace,Consolas,monospace;color:#0f172a}.m3d-lettura:empty{display:none}
 .m3d-link{width:100%;max-width:640px;height:26px;font:12px ui-monospace,Consolas,monospace;border:1px solid #cbd5e1;border-radius:6px;padding:0 6px}
-.m3d-tend{color:#b45309}.m3d-valori .m3d-tend{flex-basis:100%;font-size:12px;margin:0}.m3d-riga:has(small.m3d-tend){flex-wrap:wrap;row-gap:0}.m3d-riga small.m3d-tend{flex-basis:100%;padding-left:42px;font-size:11px}.m3d-riga small.m3d-tend:empty{display:none}
+
 .m3d-sel-corto{max-width:220px}.m3d-segnala{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0 0}.m3d-segnala a{text-decoration:none}
 .aqd-anteprima.m3d-schema{border-color:#f59e0b;background:#fffbeb}
 /* le tendine diventano TomSelect: la larghezza va al contenitore */
@@ -137,7 +137,6 @@ body.theme-dark .m3d-riga:hover,body.theme-dark .m3d-riga:focus-visible,body.the
 body.theme-dark .m3d-riga span{color:var(--text-mid)}
 body.theme-dark .m3d-lettura{color:var(--text)}
 body.theme-dark .m3d-link{border-color:var(--border)}
-body.theme-dark .m3d-tend{color:#fcd34d}
 body.theme-dark .aqd-anteprima.m3d-schema{background:rgba(214,158,46,.16)}
 body.theme-dark .m3d-fuori.is-crit b{color:#fca5a5}
 body.theme-dark .m3d-faccia polygon{fill:var(--surface-alt,#1b2738);stroke:var(--text-light)}

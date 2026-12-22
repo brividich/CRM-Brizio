@@ -192,14 +192,12 @@ body.theme-dark .aq-badge.is-warn{color:var(--aq-warn)}
 .aq-svg text.g-evento-testo{fill:var(--text);font-weight:700}
 .aq-svg .g-segnale{fill:var(--aq-warn)}
 .aq-svg .g-segnale-punto{fill:none;stroke:#b07800;stroke-width:2.5}
-.aq-svg .g-deriva{stroke:var(--aq-c2);stroke-width:2.5;stroke-dasharray:7 4}
-.aq-svg text.g-deriva-testo{fill:var(--aq-c2);font-weight:800;font-size:12px;paint-order:stroke;stroke:var(--surface);stroke-width:4px}
 .aq-svg text.g-etichetta{paint-order:stroke;stroke:var(--surface);stroke-width:4px}
 .aq-svg .g-bandiera{cursor:pointer}
 .aq-svg .g-bandiera-asta{stroke:var(--aq-crit);stroke-width:1.6}
 .aq-svg .g-bandiera-telo{fill:var(--aq-crit)}
 .aq-svg .g-bandiera.is-chiusa{opacity:.45}
-.aq-legenda i.is-deriva{border-top:2px dashed var(--aq-c2)}
+
 .aq-legenda i.is-segnale{height:6px;border:0;background:var(--aq-warn);border-radius:3px}
 .aq-segnali{margin-top:10px}
 .aq-note{margin-top:10px;border-top:1px solid var(--border);padding-top:8px}

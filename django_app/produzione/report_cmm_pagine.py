@@ -398,7 +398,7 @@ def quota_pagina(q) -> dict | None:
         return None
     a, grafico = dettaglio_quota(dict(a, pk=q.pk))
     serie = a.get("serie") or []
-    return {"a": a, "grafico": grafico, "lettura": lettura_quota(a), "ultimo_report": serie[-1][2] if serie else None}
+    return {"a": a, "grafico": grafico, "lettura": lettura_quota(dict(a, deriva_info=None)), "ultimo_report": serie[-1][2] if serie else None}
 
 
 GRAVITA = {"fuori": 0, "limite": 1, "ok": 2, "nd": 3}

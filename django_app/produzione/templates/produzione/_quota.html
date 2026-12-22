@@ -3,7 +3,7 @@
         {% if parte != "resto" %}
         <div class="prot-qualita-head">
           {% if not pagina_quota %}<h3><span class="prot-ic is-{{ a.stato }}" aria-hidden="true"></span>{{ a.quota.nome }}</h3>{% endif %}
-          <span class="prod-nota">{{ a.prog }} · nominale {{ a.quota.nominale|floatformat:4 }} · limiti {{ a.lsl|floatformat:4 }} – {{ a.usl|floatformat:4 }} · ultimi {{ a.n }} pezzi validi · processo: <b class="prot-processo is-{{ a.processo }}">{{ a.processo_testo }}</b></span>
+          <span class="prod-nota">{{ a.prog }} · nominale {{ a.quota.nominale|floatformat:4 }} · limiti {{ a.lsl|floatformat:4 }} – {{ a.usl|floatformat:4 }} · ultimi {{ a.n }} pezzi validi{% if not pagina_quota or a.processo != "deriva" %} · processo: <b class="prot-processo is-{{ a.processo }}">{{ a.processo_testo }}</b>{% endif %}</span>
         </div>
         {% endif %}
         {% if a.tol_cambio and not pagina_quota %}<p class="prot-nota-tol">La tolleranza è cambiata da <a href="{% url 'produzione:report_cmm' a.tol_cambio.report %}">{{ a.tol_cambio.sn|default:"questo pezzo" }}</a> (prima {{ a.tol_cambio.lsl|floatformat:4 }} – {{ a.tol_cambio.usl|floatformat:4 }}): indici, segnali e limiti di controllo contano solo i pezzi da lì in poi.</p>{% endif %}

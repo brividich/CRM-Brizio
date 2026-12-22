@@ -31,7 +31,7 @@
     ops: new Set((iniziale.op || '').split('~').filter(Boolean)), sn: /^\d+$/.test(iniziale.r || '') ? +iniziale.r : null,
     tab: (['quota', 'mappa', 'confronto', 'pezzo'].includes(iniziale.tab) || (['disegno', 'modello'].includes(iniziale.tab) && document.querySelector(`[data-tab="${iniziale.tab}"]`))) ? iniziale.tab : 'quota',
     q: iniziale.q || '', nom: iniziale.nom || '', cmp: (iniziale.cmp || '').split('~').filter(Boolean),
-    filtro: iniziale.f || 'tutte', ord: iniziale.ord || '', cerca: '',
+    filtro: iniziale.f && iniziale.f !== 'deriva' ? iniziale.f : 'tutte', ord: iniziale.ord || '', cerca: '',
     media: true, sigma: false, perOp: false, scala: 'valore', zoom: null, pezzo2: null,
     prog3d: `*${iniziale.mod || (root.dataset.solo === '1' ? iniziale.prog || '' : '')}`, tutte: iniziale.tutte === '1', esclusi: iniziale.esclusi === '1', segnali: true,
     rs: new Set((iniziale.rs || '').split('~').filter(x => /^\d+$/.test(x)).map(Number)),
@@ -283,7 +283,7 @@
       const oggi = s.i0 ? pts.slice(s.i0) : pts;
       // senza tolleranza: valore che il report stampa senza limiti (coordinate di una posizione), solo andamento
       const senza = pts.length > 0 && pts.every(p => p.usl - p.lsl <= 0);
-      return { q, qi, pts, s, senza, deriva: deriva(oggi.map(p => p.u)),
+      return { q, qi, pts, s, senza,
         segnali: segnali(oggi.map(p => p.x), rifBase(q, oggi)).map(g => Object.assign({}, g, { da: g.da + s.i0, a: g.a + s.i0 })) };
     });
     unibili = 0;
@@ -333,7 +333,7 @@
     const dentro = new Map();
     gruppi.forEach(g => {
       const parti = g.slice(), pts = parti.flatMap(oggiDi).sort((a, b) => a.ri - b.ri), al = confrontoParti(parti);
-      const x = { q: Object.assign({}, g[0].q, { pk: null, base: null, unite: [] }), qi: g[0].qi, pts, parti, al, senza: false, deriva: null, segnali: [], s: statUnite(parti, pts, al) };
+      const x = { q: Object.assign({}, g[0].q, { pk: null, base: null, unite: [] }), qi: g[0].qi, pts, parti, al, senza: false, segnali: [], s: statUnite(parti, pts, al) };
       g.forEach(y => dentro.set(y, x));
     });
     const messe = new Set();
@@ -353,13 +353,10 @@
   const nomeQ = x => uniti() && !x.parti ? `${x.q.nome} · ${etProg(x.q.prog)}` : x.q.nome;
   /* Id in elenco di una quota: se è dentro una quota unita, l'id di quella. */
   const unitaDi = id => { const x = info.find(i => i.parti && i.parti.some(y => y.q.id === id)); return x ? x.q.id : id; };
-  const inDeriva = x => x.parti ? x.parti.some(p => p.deriva) : !!x.deriva;
   const conSegnali = x => x.parti ? x.parti.some(p => p.segnali.length) : x.segnali.length > 0;
   const progDi = x => x.parti ? x.parti.map(p => p.q.prog) : [x.q.prog];
   const noteDi = x => (D.note || []).filter(nt => progDi(x).includes(nt.prog) && (!nt.quota || nt.quota === x.q.qid));
 
-  /* Tendenza degli ultimi 20: la formula è in spc.js (la stessa di produzione/spc.py). */
-  const deriva = us => SPC.deriva(us);
   /* Regole di controllo: Nelson 1-8 ed EWMA, da spc.js. */
   const segnali = (xs, rif) => SPC.segnali(xs, null, rif);
   const testoSegnale = g => (SPC.testi[String(g.regola)] || [String(g.regola)])[0];
@@ -540,7 +537,6 @@
       tile('Misure fuori', mis ? pct(fuori / mis) : '—', `${fuori} su ${mis}`, { allerta: fuori > 0 }),
       tile('Andate fuori', `${conFuori}`, 'quote, almeno una volta', { allerta: conFuori > 0, onclick: () => scegliFiltro('fuori'), title: 'Mostra solo queste' }),
       tile('Sotto obiettivo', `${nonCap}`, 'al limite o non capaci', { allerta: nonCap > 0, onclick: () => scegliFiltro('cpk'), title: 'Mostra solo queste' }),
-      tile('In deriva', `${info.filter(inDeriva).length}`, 'quote verso un limite', { allerta: info.some(inDeriva), onclick: () => scegliFiltro('deriva'), title: 'Mostra solo queste' }),
       tile('Ultimo report', ult ? dataIt(ult[3]) : '—', ult ? ult[1] : '', { title: ult ? `${ult[1]} · ${ult[2] || ''}` : null }),
     );
     if (rimisurati.length) box.append(tile('Rimisurati', `${rimisurati.length} S/N`, S.tutte ? 'tutte le misure' : 'conta l\'ultima', { title: rimisurati.join(', ') }));
@@ -555,7 +551,6 @@
     ['fuori', 'Andate fuori', x => x.s.nFuori > 0],
     ['cpk', 'Sotto obiettivo', x => SPC.sotto_obiettivo(x.s.verdetto)],
     ['limite', 'Vicine al limite', x => vicina(x.s)],
-    ['deriva', 'In deriva', inDeriva],
     ['segnali', 'Con segnali', conSegnali],
     ['verifica', 'Da verificare', x => x.s.nVer > 0],
   ];
@@ -619,7 +614,6 @@
         cb,
         el('div', { class: 'aq-voce-nome' }, el('b', {}, iconaId(x.q.tipo), x.q.nome), el('small', {}, `${S.ord ? (uniti() ? progDi(x).map(etProg).join(' + ') : x.q.sezione || '') + ' · ' : ''}nom. ${num(x.q.nominale)}`,
           x.parti ? el('span', { class: `aq-mini${x.al.allineati ? '' : ' is-warn'}`, text: `${x.parti.length} programmi`, title: testoAllineamento(x) }) : null,
-          inDeriva(x) ? el('span', { class: 'aq-mini is-warn', text: 'deriva' }) : null,
           x.senza ? el('span', { class: 'aq-mini', text: 'senza toll.', title: 'Valore senza tolleranze nel report: solo andamento' }) : null, x.q.unite && x.q.unite.length ? el('span', { class: 'aq-mini', text: 'unita' }) : null)),
         sparkline(x), badge(x));
       box.append(voce);
@@ -757,19 +751,6 @@
           svg.append(sv('rect', { class: 'g-segnale', x: X(k0) - passo, y: H - B + 2, width: X(k1) - X(k0) + 2 * passo, height: 6, rx: 3 }));
         }
       });
-      // deriva: retta degli ultimi 20 e previsione
-      if (x.deriva && !S.zoom) {
-        const d = x.deriva, k0 = n - d.n, uFit = i => d.my + d.pendenza * (i - d.mx);
-        const ult = pts[n - 1];
-        const aVal = u => pc ? u * 100 : (ult.uni ? u * ult.usl : (ult.usl + ult.lsl) / 2 + u * (ult.usl - ult.lsl) / 2);
-        const avanti = Math.min(d.pezzi, Math.max(2, Math.round(n * 0.15)));
-        const passo = n > 1 ? X(1) - X(0) : 10;
-        const x1 = Math.min(X(n - 1) + avanti * passo, W - R);
-        svg.append(sv('line', { class: 'g-deriva', x1: X(k0), y1: Y(aVal(uFit(0))), x2: x1, y2: Y(aVal(uFit(d.n - 1 + (x1 - X(n - 1)) / passo))) }));
-        const t = sv('text', { class: 'g-deriva-testo', x: x1 - 4, y: Y(aVal(uFit(d.n - 1))) - 12, 'text-anchor': 'end' });
-        t.textContent = d.pezzi ? `al limite tra ~${d.pezzi} pezzi` : 'al limite';
-        svg.append(t);
-      }
       // anomalie aperte o chiuse sullo stesso OP e S/N
       const bandiere = [];
       pts.forEach((p, k) => {
@@ -970,13 +951,6 @@
       card.append(el('div', { class: 'aq-avviso-deriva' }, el('span', { class: 'aq-badge is-warn', text: 'Tolleranza cambiata' }),
         el('span', {}, 'da ', el('b', { text: rc[1] || dataIt(rc[3]) }), ` (prima ${num(pr.lsl)} – ${num(pr.usl)}): Cpk, Ppk, segnali e limiti di controllo contano solo i ${x.s.n} pezzi da lì in poi.`)));
     }
-    if (x.deriva) {
-      const d = x.deriva;
-      card.append(el('div', { class: 'aq-avviso-deriva' }, el('span', { class: 'aq-badge is-warn', text: 'In deriva' }),
-        el('span', {}, el('b', { text: x.q.nome }), ` ${d.verso === 'sup' ? 'sale' : 'scende'} verso il limite ${d.verso === 'sup' ? 'superiore' : 'inferiore'}: `,
-          el('b', { text: d.pezzi ? `al ritmo attuale ci arriva tra circa ${d.pezzi} pezzi` : 'la tendenza è già al limite' }),
-          ` (retta sugli ultimi ${d.n} pezzi, ${pct(Math.abs(d.pendenza) * d.n)} della tolleranza in quei pezzi). Controllare usura utensile o correzioni.`)));
-    }
     if ((S.sigma || solo) && !scalaPct(x) && !x.parti) card.append(rigaBase(x));
     if (x.q.unite && x.q.unite.length) {
       card.append(el('div', { class: 'aq-unite' }, 'Unite qui: ', ...x.q.unite.map(u => el('span', { class: 'aq-chip-unita' }, `${u.nome} · ${u.prog}`,
@@ -1020,7 +994,6 @@
     if (S.sigma && !distr && !scalaPct(x)) legenda.append(el('span', {}, el('i', { class: 'is-sigma' }), 'Limiti di controllo'));
     if (x.parti && !distr) progDi(x).forEach(pr => legenda.append(el('span', {}, el('i', { style: `border-top-color:${coloreProg(pr)};border-top-width:8px;width:8px;border-radius:50%` }), etProg(pr))));
     if (colori && !distr) colori.m.forEach((c, op) => legenda.append(el('span', {}, el('i', { style: `border-top-color:${c};border-top-width:8px;width:8px;border-radius:50%` }), op)));
-    if (x.deriva && !distr && !S.zoom) legenda.append(el('span', {}, el('i', { class: 'is-deriva' }), 'Tendenza'));
     if (S.segnali && !distr && x.segnali.length && !scalaPct(x)) legenda.append(el('span', {}, el('i', { class: 'is-segnale' }), 'Segnale di controllo'));
     if (!distr && x.pts.some(p => (D.anomalie || {})[p.ri])) legenda.append(el('span', {}, el('b', { class: 'aq-rosso', text: '⚑ ' }), 'Segnalazione di anomalia'));
     if (!distr) legenda.append(el('span', { text: 'Trascina sul grafico per ingrandire.' }));
@@ -1058,7 +1031,7 @@
       tb.append(el('tr', {}, el('td', { title: y.q.prog }, el('i', { class: 'aq-pallino', style: `background:${coloreProg(y.q.prog)}` }), etProg(y.q.prog)),
         el('td', { class: 'n', text: `${y.s.n}` }), el('td', { class: `n${y.s.nFuori ? ' aq-rosso' : ''}`, text: `${y.s.nFuori}` }), el('td', { class: 'n', text: num(y.s.media) }),
         el('td', { class: 'n', text: num(y.s.sigma_breve) }), el('td', { class: 'n', text: num(y.s.cpk, 2) }), el('td', { class: 'n', text: num(y.s.ppk, 2) }),
-        el('td', {}, st ? el('span', { class: `aq-badge is-${st.c}`, text: st.t }) : '—', y.deriva ? el('span', { class: 'aq-mini is-warn', text: 'deriva' }) : null,
+        el('td', {}, st ? el('span', { class: `aq-badge is-${st.c}`, text: st.t }) : '—',
           y.segnali.length ? el('span', { class: 'aq-mini', text: `${y.segnali.length} segnal${y.segnali.length === 1 ? 'e' : 'i'}` }) : null),
         el('td', {}, y.q.pk && root.dataset.urlQuota ? el('a', { class: 'aq-link', href: root.dataset.urlQuota.replace(/0\/?$/, `${y.q.pk}/`) }, 'Pagina della quota') : '—')));
     });
@@ -1464,7 +1437,6 @@
         el('p', { class: 'aqd-msg', text: [etProg(x.q.prog || S.prog), x.q.sezione, x.pts.length > P.length ? `ultimi ${P.length} pezzi di ${x.pts.length}` : ''].filter(Boolean).join(' · ') }), g,
         el('div', { class: 'aq-pann-valori' }, riga('Ultimo', num(u.x), u.f ? 'is-crit' : ''), conTol ? riga('Limiti', `${num(u.lsl)} – ${num(u.usl)}`) : null,
           Number.isFinite(x.s.cpk) ? riga('Cpk', num(x.s.cpk, 2)) : null, riga('Fuori', `${x.s.nFuori} su ${x.s.n}`, x.s.nFuori ? 'is-crit' : '')),
-        x.deriva ? el('p', { class: 'aqd-attenzione', text: `In deriva verso il limite ${x.deriva.verso === 'sup' ? 'superiore' : 'inferiore'}${x.deriva.pezzi ? `: ci arriva tra circa ${x.deriva.pezzi} pezzi` : ''}.` }) : null,
         altre.length ? el('div', {}, el('span', { class: 'aqd-et', text: 'Stesso punto del pezzo' }), el('ul', { class: 'aqd-quote' }, altre.map(o => el('li', {}, el('a', { href: '#', text: o.q.nome, onclick: e => { e.preventDefault(); apriQuota(unitaDi(o.q.id)); } }), badge(o))))) : null,
         segnala(x.parti || [x]));
     };
