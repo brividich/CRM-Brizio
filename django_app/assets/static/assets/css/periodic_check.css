@@ -324,3 +324,8 @@ body.theme-dark .pc-scan-view{background:var(--surface)}
 .pc-visita-who{flex:1 1 200px;min-width:0}
 .pc-visite-altri{margin-top:8px}
 .pc-visite-altri summary{cursor:pointer;color:var(--text-mid,#64748b);font-size:var(--fs-sm);font-weight:700}
+/* Impianti: due colonne, campi alti quanto serve, tendine con ricerca dentro la colonna. */
+.pc-form--impianto .md-grid-2{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+.pc-form--impianto .md-field{align-content:start;min-width:0}
+.pc-form--impianto .ts-wrapper{width:100%;min-width:0!important;max-width:100%;box-sizing:border-box}
+@media(max-width:720px){.pc-form--impianto .md-grid-2{grid-template-columns:minmax(0,1fr)}}

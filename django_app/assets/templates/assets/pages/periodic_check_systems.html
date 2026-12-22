@@ -6,11 +6,10 @@
 
 {% block assets_shell_title %}Impianti{% endblock %}
 {% block assets_shell_subtitle %}
-  <p>Gli impianti su cui si fanno verifiche periodiche. Per ognuno si puo' indicare l'asset di riferimento.</p>
 {% endblock %}
 {% block assets_shell_toolbar %}
   <a class="btn btn-secondary" href="{% url 'assets:periodic_check_list' %}">‹ Verifiche periodiche</a>
-  <a class="btn btn-secondary" href="{% url 'assets:periodic_check_categories' %}">Categorie</a>
+  {% if can_configure %}<a class="btn btn-secondary" href="{% url 'assets:periodic_check_categories' %}">Categorie</a>{% endif %}
 {% endblock %}
 
 {% block assets_shell_content %}
@@ -20,35 +19,38 @@
     {% if systems %}
       <div class="md-scroll">
         <table class="md-table pc-table" data-fm-table-skip="1">
-          <thead><tr><th>Impianto</th><th>Asset di riferimento</th><th class="md-right">Verifiche</th><th>Stato</th><th class="md-right"></th></tr></thead>
+          <thead><tr><th>Impianto</th><th>Stato</th><th>Prossima verifica</th><th>Verifiche</th><th>Asset</th><th class="md-right"></th></tr></thead>
           <tbody>
             {% for s in systems %}
               <tr>
-                <td class="pc-name"><strong>{{ s.name }}</strong>{% if s.description %}<span class="md-sub">{{ s.description }}</span>{% endif %}</td>
-                <td>{% if s.asset %}{{ s.asset.asset_tag|default:"" }} {{ s.asset.name }}{% else %}<span class="pc-muted">nessuno</span>{% endif %}</td>
-                <td class="md-right">{{ s.types_count }}</td>
-                <td>{% if s.is_active %}Attivo{% else %}<span class="pc-muted">Disattivato</span>{% endif %}</td>
-                <td class="md-right"><a class="btn btn-secondary btn-sm" href="?modifica={{ s.id }}#impianto">Modifica</a></td>
+                <td class="pc-name"><a class="md-asset" href="{% url 'assets:periodic_check_system_detail' s.id %}">{{ s.name }}</a>{% if s.description %}<span class="md-sub">{{ s.description }}</span>{% endif %}</td>
+                <td>{% if s.is_active %}<span class="pc-state is-{{ s.state }}">{{ s.state_label }}</span>{% else %}<span class="pc-muted">Disattivato</span>{% endif %}</td>
+                <td class="md-nowrap">{% if s.next_due %}{{ s.next_due|date:"d/m/Y" }}{% else %}<span class="pc-muted">—</span>{% endif %}</td>
+                <td>{{ s.types_count }}</td>
+                <td>{{ s.assets_count }}</td>
+                <td class="md-right">{% if can_configure %}<a class="btn btn-secondary btn-sm" href="?modifica={{ s.id }}#impianto">Modifica</a>{% endif %}</td>
               </tr>
             {% endfor %}
           </tbody>
         </table>
       </div>
     {% else %}
-      <p class="md-empty">Nessun impianto: crea il primo qui sotto.</p>
+      <p class="md-empty">Nessun impianto.</p>
     {% endif %}
   </section>
 
-  <form class="md-form pc-form" method="post" novalidate id="impianto">
+  {% if can_configure %}
+  <form class="md-form pc-form pc-form--impianto" method="post" novalidate id="impianto">
     {% csrf_token %}
     {% if editing %}<input type="hidden" name="system_id" value="{{ editing.id }}">{% endif %}
     {{ form.non_field_errors }}
     <fieldset class="md-fieldset pc-card">
-      <legend class="pc-card-head"><span class="pc-card-n">{% if editing %}✎{% else %}+{% endif %}</span><span><strong>{% if editing %}Modifica «{{ editing.name }}»{% else %}Nuovo impianto{% endif %}</strong><small>L'asset di riferimento e' facoltativo.</small></span></legend>
+      <legend class="pc-card-head"><span class="pc-card-n">{% if editing %}✎{% else %}+{% endif %}</span><span><strong>{% if editing %}Modifica «{{ editing.name }}»{% else %}Nuovo impianto{% endif %}</strong><small>Gli asset sono facoltativi.</small></span></legend>
       <div class="md-grid-2">
         {% include "assets/components/_md_field.html" with field=form.name %}
         {% include "assets/components/_md_field.html" with field=form.description %}
         {% include "assets/components/_md_field.html" with field=form.asset %}
+        {% include "assets/components/_md_field.html" with field=form.assets %}
         {% include "assets/components/_md_field.html" with field=form.sort_order %}
         {% include "assets/components/_md_field.html" with field=form.is_active %}
       </div>
@@ -58,5 +60,6 @@
       {% if editing %}<a class="btn btn-secondary" href="{% url 'assets:periodic_check_systems' %}">Annulla</a>{% endif %}
     </div>
   </form>
+  {% endif %}
 </div>
 {% endblock %}
