@@ -145,13 +145,7 @@ body.theme-dark .sp-vuoto{color:var(--text-mid,#94a3b8)}
     </div>
 
     <section class="fmd-panel" style="padding:0;">
-      <nav class="sp-steps" aria-label="Passi della preparazione">
-        {% for p in passi %}
-        <a class="sp-st{% if p.attivo %} on{% elif p.fatto %} fatto{% endif %}" href="?passo={{ p.codice }}"{% if p.attivo %} aria-current="step"{% endif %}>
-          <span class="sp-n">{% if p.fatto and not p.attivo %}✓{% else %}{{ p.n }}{% endif %}</span>{{ p.etichetta }}{% if p.facoltativo %} <small>se serve</small>{% endif %}
-        </a>
-        {% endfor %}
-      </nav>
+      {% include "anagrafica/components/_prepara_passi.html" %}
 
       <div class="sp-body">
         <div class="sp-main">
@@ -171,124 +165,7 @@ body.theme-dark .sp-vuoto{color:var(--text-mid,#94a3b8)}
           <div><a class="hr-btn hr-btn-ghost" href="{% url 'anagrafica:formazione_sessione_edit' sessione.pk %}">Modifica i dati</a></div>
 
         {% elif passo == "giornate" %}
-          <h2>{{ n_passo }} · Giornate</h2>
-          {% if in_aula %}
-          <div class="sp-card">
-            <form method="post" action="{{ azione_url }}sala/" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-              {% csrf_token %}<input type="hidden" name="next" value="{{ qui }}">
-              <label for="sp-sala" style="font-size:13px;font-weight:600;">Sala</label>
-              <select id="sp-sala" name="sala" data-no-search class="sp-mini" style="max-width:280px;" onchange="this.form.submit()">
-                <option value="">— nessuna sala aziendale —</option>
-                {% for s in sale %}<option value="{{ s.pk }}"{% if s.pk == sessione.sala_id %} selected{% endif %}>{{ s.nome }}{% if s.capienza %} · {{ s.capienza }} posti{% endif %}</option>{% endfor %}
-              </select>
-              <noscript><button type="submit" class="hr-btn hr-btn-sm hr-btn-outline">Scegli</button></noscript>
-              <a href="{% url 'reception:sale' %}" style="font-size:12px;" title="Reception → Configurazione → Sale: nome, posti e casella Microsoft 365">Gestisci le sale</a>
-            </form>
-            <span class="sp-sp">
-              {% if sessione.sala %}
-                {% if prenotazione.tutte %}<span style="color:#15803d;">✓ Prenotata in Outlook per tutte le giornate</span>
-                {% elif prenotazione.prenotate %}Prenotata in Outlook per {{ prenotazione.prenotate }} giornate su {{ prenotazione.n }}
-                {% elif lezioni %}Non ancora prenotata{% else %}Si prenota dopo aver messo le giornate{% endif %}
-              {% else %}Sceglila per vedere se è libera e prenotarla.{% endif %}
-            </span>
-            {% if sessione.sala and lezioni and not prenotazione.tutte %}
-            <form method="post" action="{{ azione_url }}prenota/">{% csrf_token %}<input type="hidden" name="next" value="{{ qui }}">
-              <button type="submit" class="hr-btn hr-btn-sm hr-btn-primary">Prenota la sala</button></form>
-            {% endif %}
-          </div>
-          {% endif %}
-          {% if precedente %}
-          <div class="sp-card tenue">
-            <span class="sp-sp"><b>Come l'ultima edizione?</b> {{ precedente.sessione.codice_sessione }} aveva {{ precedente.n }} giornat{{ precedente.n|pluralize:"a,e" }} ({{ precedente.ore|floatformat:"-2" }} ore, {{ precedente.orario }}): le rimetto uguali a partire dal {{ sessione.data_inizio|date:"d-m-Y" }}.</span>
-            <form method="post" action="{{ azione_url }}copia/">{% csrf_token %}<input type="hidden" name="next" value="{{ qui }}">
-              <input type="hidden" name="sorgente" value="{{ precedente.sessione.pk }}">
-              <button type="submit" class="hr-btn hr-btn-sm hr-btn-primary">Copia le giornate</button></form>
-          </div>
-          {% endif %}
-          {% if lezioni %}
-          <div class="sp-tbl" data-table-enhanced="0"><table class="hr-table">
-            <thead><tr><th>#</th><th>Data</th><th>Orario</th><th>Pausa</th><th>Ore</th><th></th></tr></thead>
-            <tbody>
-              {% for lz in lezioni %}
-              <tr>
-                <td>{{ lz.numero }}{% if lz.gruppo %} <small class="fmd-muted">G{{ lz.gruppo }}</small>{% endif %}</td>
-                <td>{{ lz.data|date:"D d-m-Y" }}{% if lz.avvisi %}<div class="sp-av">{% for a in lz.avvisi %}<span>{{ a }}</span>{% endfor %}</div>{% endif %}</td>
-                <td>{{ lz.ora_inizio|time:"H:i" }}–{{ lz.ora_fine|time:"H:i" }}</td>
-                <td>{{ lz.pausa_minuti|default:0 }}′</td>
-                <td>{{ lz.durata_ore|floatformat:"-2" }}</td>
-                <td style="text-align:right;">
-                  <form method="post" action="{% url 'anagrafica:formazione_lezione_delete' sessione.pk lz.pk %}" style="display:inline;"
-                        data-hub-confirm="Togliere la giornata {{ lz.numero }} del {{ lz.data|date:'d-m-Y' }}?">
-                    {% csrf_token %}<input type="hidden" name="next" value="{{ qui }}">
-                    <button type="submit" class="hr-btn hr-btn-sm hr-btn-ghost">Togli</button>
-                  </form>
-                </td>
-              </tr>
-              {% endfor %}
-            </tbody>
-          </table></div>
-          {% else %}
-          <p class="fmd-muted" style="margin:0;font-size:13px;">Ancora nessuna giornata. Indica l'orario-tipo: si crea una giornata per ogni giorno scelto fra il {{ sessione.data_inizio|date:"d-m-Y" }} e il {{ sessione.data_fine|date:"d-m-Y" }}.</p>
-          {% endif %}
-
-          {% if ore_teoriche %}
-            {% if not lezioni %}<div class="sp-hint">Il corso prevede {{ ore_teoriche|floatformat:"-2" }} ore.</div>
-            {% elif ore_scostamento == 0 %}<div class="sp-hint ok">✓ {{ ore_pianificate|floatformat:"-2" }} ore pianificate su {{ ore_teoriche|floatformat:"-2" }} del corso.</div>
-            {% elif ore_scostamento < 0 %}<div class="sp-hint warn">{{ ore_pianificate|floatformat:"-2" }} ore pianificate su {{ ore_teoriche|floatformat:"-2" }} del corso: mancano giornate o ore.</div>
-            {% else %}<div class="sp-hint warn">{{ ore_pianificate|floatformat:"-2" }} ore pianificate su {{ ore_teoriche|floatformat:"-2" }} del corso: ci sono ore in più (pausa dimenticata?).</div>{% endif %}
-          {% endif %}
-
-          {% if programma %}
-          <details class="sp-agg"{% if programma_scoperti %} open{% endif %}>
-            <summary>Programma per giornata {% if programma_scoperti %}<span class="fm-pill fm-pill-warning" style="font-size:10px;">{{ programma_scoperti }} argoment{{ programma_scoperti|pluralize:"o,i" }} senza giornata</span>{% else %}<span class="fm-pill fm-pill-ok" style="font-size:10px;">tutto assegnato</span>{% endif %}</summary>
-            <form method="post" action="{{ azione_url }}programma/" style="display:flex;flex-direction:column;gap:8px;margin-top:10px;">
-              {% csrf_token %}<input type="hidden" name="next" value="{{ qui }}">
-              <div class="sp-tbl" data-table-enhanced="0"><table class="sp-prog">
-                <thead><tr><th>Argomento</th>{% for lz in lezioni %}<th title="{{ lz.data|date:'d-m-Y' }}">G{{ lz.numero }}<br><small style="font-weight:400;">{{ lz.data|date:"d/m" }}</small></th>{% endfor %}</tr></thead>
-                <tbody>
-                  {% for r in programma %}
-                  <tr><td class="{% if not r.coperto %}no{% endif %}">{{ r.voce.argomento }}{% if r.voce.ore_previste %} <small>({{ r.voce.ore_previste|floatformat:"-2" }} h)</small>{% endif %}</td>
-                    {% for c in r.celle %}<td><input type="checkbox" name="p_{{ c.lz.pk }}_{{ r.voce.pk }}" aria-label="{{ r.voce.argomento }} giornata {{ c.lz.numero }}"{% if c.on %} checked{% endif %}></td>{% endfor %}
-                  </tr>
-                  {% endfor %}
-                </tbody>
-              </table></div>
-              <div><button type="submit" class="hr-btn hr-btn-sm hr-btn-outline">Salva il programma</button></div>
-            </form>
-          </details>
-          {% endif %}
-
-          <details class="sp-agg"{% if not lezioni %} open{% endif %}>
-            <summary>{% if lezioni %}Genera altre giornate{% else %}Genera le giornate{% endif %}</summary>
-            <form method="post" action="{% url 'anagrafica:formazione_lezioni_genera' sessione.pk %}" style="display:flex;flex-direction:column;gap:10px;margin-top:10px;">
-              {% csrf_token %}<input type="hidden" name="next" value="{{ qui }}">
-              <div class="sp-grid">
-                <div class="fm-f"><label>Ora inizio *</label>{{ genera_form.ora_inizio }}</div>
-                <div class="fm-f"><label>Ora fine *</label>{{ genera_form.ora_fine }}</div>
-                <div class="fm-f"><label>Pausa (minuti)</label>{{ genera_form.pausa_minuti }}</div>
-              </div>
-              <div class="fm-f">
-                <label>{{ genera_form.giorni_settimana.label }}</label>
-                <div class="sp-giorni">{% for scelta in genera_form.giorni_settimana %}<label>{{ scelta.tag }}{{ scelta.choice_label }}</label>{% endfor %}</div>
-              </div>
-              <div class="fmd-muted" style="font-size:12px;">La pausa si scala dalle ore: 08:00–17:00 con 60′ vale 8 ore. I giorni che hanno già una giornata vengono saltati.</div>
-              <div><button type="submit" class="hr-btn hr-btn-primary">Genera le giornate</button></div>
-            </form>
-          </details>
-          <details class="sp-agg">
-            <summary>Aggiungi una giornata singola</summary>
-            <form method="post" action="{% url 'anagrafica:formazione_lezione_add' sessione.pk %}" style="display:flex;flex-direction:column;gap:10px;margin-top:10px;">
-              {% csrf_token %}<input type="hidden" name="next" value="{{ qui }}">
-              <input type="hidden" name="argomento" value="{{ sessione.corso.titolo|truncatechars:500 }}">
-              <div class="sp-grid">
-                <div class="fm-f"><label for="sp-data">Data *</label><input id="sp-data" type="date" name="data" required class="fm-input"></div>
-                <div class="fm-f"><label for="sp-oi">Ora inizio *</label><input id="sp-oi" type="time" name="ora_inizio" required class="fm-input" value="{{ genera_form.ora_inizio.value|time:'H:i'|default:'08:00' }}"></div>
-                <div class="fm-f"><label for="sp-of">Ora fine *</label><input id="sp-of" type="time" name="ora_fine" required class="fm-input" value="{{ genera_form.ora_fine.value|time:'H:i'|default:'17:00' }}"></div>
-              </div>
-              <div class="fm-f" style="max-width:200px;"><label for="sp-pa">Pausa (minuti)</label><input id="sp-pa" type="number" name="pausa_minuti" min="0" max="480" step="15" value="{{ genera_form.pausa_minuti.value|default:0 }}" class="fm-input"></div>
-              <div><button type="submit" class="hr-btn hr-btn-outline">Aggiungi la giornata</button></div>
-            </form>
-          </details>
+          {% include "anagrafica/components/_prepara_giornate.html" %}
 
         {% elif passo == "iscritti" %}
           {% include "anagrafica/components/_prepara_iscritti.html" %}
@@ -343,28 +220,12 @@ body.theme-dark .sp-vuoto{color:var(--text-mid,#94a3b8)}
         </div>
 
         <aside class="sp-side">
-          <div class="sp-box">
-            <b style="font-size:13px;">Riepilogo</b>
-            <div class="sp-kv"><span>Periodo</span><b>{{ sessione.data_inizio|date:"d/m" }}{% if sessione.data_fine and sessione.data_fine != sessione.data_inizio %}–{{ sessione.data_fine|date:"d/m/Y" }}{% else %}/{{ sessione.data_inizio|date:"Y" }}{% endif %}</b></div>
-            {% if "giornate" in stato.passi %}<div class="sp-kv"><span>Giornate</span><b>{{ lezioni|length }} ({{ ore_pianificate|floatformat:"-2" }} h)</b></div>{% endif %}
-            {% if ore_teoriche %}<div class="sp-kv"><span>Ore del corso</span><b>{{ ore_teoriche|floatformat:"-2" }} h</b></div>{% endif %}
-            <div class="sp-kv"><span>Iscritti</span><b><span id="sp-n-iscritti">{{ iscrizioni|length }}</span>{% if posti %} / {{ posti }} posti{% endif %}</b></div>
-            {% if sessione.sala %}<div class="sp-kv"><span>Sala</span><b>{{ sessione.sala.nome }}</b></div>{% endif %}
-            {% if n_gruppi_edizione > 1 %}<div class="sp-kv"><span>Gruppi</span><b>{{ n_gruppi_edizione }}</b></div>{% endif %}
-          </div>
+          {% include "anagrafica/components/_prepara_riepilogo.html" %}
           <div class="sp-hint">Tutto si salva subito: puoi uscire e riprendere dalla pagina dell'edizione.</div>
         </aside>
       </div>
 
-      <div class="sp-foot">
-        <span class="sp-sp">Passo {{ n_passo }} di {{ n_passi }}</span>
-        {% if passo_prec %}<a class="hr-btn hr-btn-ghost" href="?passo={{ passo_prec }}">← Indietro</a>{% endif %}
-        {% if passo_succ %}
-          <a class="hr-btn hr-btn-primary" id="sp-avanti" href="?passo={{ passo_succ }}">{% if passo == "dati" or passo == "gruppi" or passo == "giornate" and lezioni or passo == "iscritti" and iscrizioni %}Avanti{% else %}Salta per ora{% endif %} →</a>
-        {% else %}
-          <a class="hr-btn hr-btn-primary" href="{% url 'anagrafica:formazione_sessione_detail' sessione.pk %}">Vai all'edizione</a>
-        {% endif %}
-      </div>
+      {% include "anagrafica/components/_prepara_piede.html" %}
     </section>
 
   </div>

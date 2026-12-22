@@ -175,53 +175,19 @@ def firma_telefono(lezione, enrollment, adesso=None, ip: str = "") -> tuple[str,
 
 def tutti_presenti(lezione, user) -> int:
     """Presente per chi è atteso alla lezione e non ha ancora una presenza registrata."""
-    from .training_turni import iscritti_attesi_lezione
-
-    if lezione.data and lezione.data > timezone.localdate():
-        raise AulaError(f"La giornata del {lezione.data:%d/%m/%Y} non si è ancora svolta.")
-    sessione = lezione.sessione
-    tutte = list(sessione.iscrizioni.exclude(stato="RITIRATO").order_by("legacy_anagrafica_id"))
-    attesi = iscritti_attesi_lezione(sessione, lezione, tutte)
-    gia = set(TrainingLessonAttendance.objects.filter(lezione=lezione).values_list("legacy_anagrafica_id", flat=True))
-    nuovi = [e for e in attesi if e.legacy_anagrafica_id not in gia]
-    if not nuovi:
-        return 0
-    TrainingLessonAttendance.objects.bulk_create([
-        TrainingLessonAttendance(lezione=lezione, legacy_anagrafica_id=e.legacy_anagrafica_id,
-                                 enrollment=e, stato_presenza="PRESENTE", registrato_da=user)
-        for e in nuovi])
-    # Ore e percentuale di tutti in un colpo (non una query per giornata per iscritto).
-    from ..views.formazione import _ricalcola_presenze_iscrizioni
-    try:
-        _ricalcola_presenze_iscrizioni(sessione, nuovi)
-    except Exception:
-        logger.exception("Presenze della lezione %s non ricalcolate", lezione.pk)
-    return len(nuovi)
+    from .formazione_presenze import segna_tutti
+    return len(segna_tutti(lezione, user).fatti)
 
 
 def segna(lezione, enrollment, stato: str, user, ingresso=None, uscita=None) -> TrainingLessonAttendance:
     """Presenza in un tocco: PRESENTE, ASSENTE_INGIUST, ASSENTE_GIUST o PARZIALE (con gli orari)."""
-    if stato not in dict(TrainingLessonAttendance.STATO_PRESENZA_CHOICES):
-        raise AulaError("Stato di presenza non valido.")
-    if lezione.data and lezione.data > timezone.localdate():
-        raise AulaError(f"La giornata del {lezione.data:%d/%m/%Y} non si è ancora svolta.")
-    p, _ = TrainingLessonAttendance.objects.get_or_create(
-        lezione=lezione, legacy_anagrafica_id=enrollment.legacy_anagrafica_id,
-        defaults={"enrollment": enrollment, "registrato_da": user})
-    p.stato_presenza = stato
-    p.registrato_da = user
-    if stato == "PARZIALE":
-        p.ora_ingresso = ingresso or p.ora_ingresso or lezione.ora_inizio
-        p.ora_uscita = uscita or p.ora_uscita or lezione.ora_fine
-        p.ore_effettive = ore_da_orari(lezione, p.ora_ingresso, p.ora_uscita)
-    elif stato == "PRESENTE":
-        p.ore_effettive = None
-    else:
-        p.ore_effettive = Decimal("0")
-    p.save()
-    _ricalcola(enrollment)
-    return p
-
+    from .formazione_presenze import segna_persone
+    lid = enrollment.legacy_anagrafica_id
+    esito = segna_persone(lezione, [lid], stato, user, ingresso, uscita)
+    if lid in esito.saltati:
+        raise AulaError(f"Presenza non registrata: la persona {esito.saltati[lid]}.")
+    enrollment.refresh_from_db(fields=["ore_frequentate", "percentuale_presenza"])
+    return TrainingLessonAttendance.objects.get(lezione=lezione, legacy_anagrafica_id=lid)
 
 
 # ── Presenze per eccezione ─────────────────────────────────────────────────

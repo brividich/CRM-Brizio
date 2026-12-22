@@ -1,0 +1,101 @@
+{# Passo «Giornate»: le parti calcolate dal server, ridisegnate dopo ogni azione. #}
+<div class="gg-zona" data-zona="sala">
+{% if in_aula %}
+<div class="sp-card">
+  <form method="post" action="{{ azione_url }}sala/" data-gg="sala" data-hub-no-bozza style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+    {% csrf_token %}<input type="hidden" name="next" value="{{ qui }}">
+    <label for="sp-sala" style="font-size:13px;font-weight:600;">Sala</label>
+    <select id="sp-sala" name="sala" data-no-search class="sp-mini" style="max-width:280px;">
+      <option value="">— nessuna sala aziendale —</option>
+      {% for s in sale %}<option value="{{ s.pk }}"{% if s.pk == sessione.sala_id %} selected{% endif %}>{{ s.nome }}{% if s.capienza %} · {{ s.capienza }} posti{% endif %}</option>{% endfor %}
+    </select>
+    <noscript><button type="submit" class="hr-btn hr-btn-sm hr-btn-outline">Scegli</button></noscript>
+    <a href="{% url 'reception:sale' %}" style="font-size:12px;" title="Reception → Configurazione → Sale: nome, posti e casella Microsoft 365">Gestisci le sale</a>
+  </form>
+  <span class="sp-sp">
+    {% if sessione.sala %}
+      {% if prenotazione.tutte %}<span class="gg-ok">✓ Prenotata in Outlook per tutte le giornate</span>
+      {% elif prenotazione.prenotate %}Prenotata in Outlook per {{ prenotazione.prenotate }} giornate su {{ prenotazione.n }}
+      {% elif lezioni %}Non ancora prenotata{% else %}Si prenota dopo aver messo le giornate{% endif %}
+    {% else %}Sceglila per vedere se è libera e prenotarla.{% endif %}
+  </span>
+  {% if sessione.sala and lezioni and not prenotazione.tutte %}
+  <form method="post" action="{{ azione_url }}prenota/" data-gg="prenota" data-hub-no-bozza>{% csrf_token %}<input type="hidden" name="next" value="{{ qui }}">
+    <button type="submit" class="hr-btn hr-btn-sm hr-btn-primary" data-attesa="Prenoto in Outlook…">Prenota la sala</button></form>
+  {% endif %}
+</div>
+{% endif %}
+</div>
+<div class="gg-zona" data-zona="copia">
+{% if precedente %}
+<div class="sp-card tenue">
+  <span class="sp-sp"><b>Come l'ultima edizione?</b> {{ precedente.sessione.codice_sessione }} aveva {{ precedente.n }} giornat{{ precedente.n|pluralize:"a,e" }} ({{ precedente.ore|floatformat:"-2" }} ore, {{ precedente.orario }}): le rimetto uguali a partire dal {{ sessione.data_inizio|date:"d-m-Y" }}.</span>
+  <form method="post" action="{{ azione_url }}copia/" data-gg="copia" data-hub-no-bozza>{% csrf_token %}<input type="hidden" name="next" value="{{ qui }}">
+    <input type="hidden" name="sorgente" value="{{ precedente.sessione.pk }}">
+    <button type="submit" class="hr-btn hr-btn-sm hr-btn-primary" data-attesa="Copio…">Copia le giornate</button></form>
+</div>
+{% endif %}
+</div>
+<div class="gg-zona" data-zona="tabella">
+<span id="gg-dati" hidden data-n="{{ lezioni|length }}" data-min="{{ sessione.data_inizio|date:'Y-m-d' }}" data-max="{{ sessione.data_fine|date:'Y-m-d' }}"></span>
+{% if lezioni %}
+<form method="post" action="{{ azione_url }}togli-giornate/" data-gg="togli" data-hub-no-bozza novalidate class="gg-form">
+  {% csrf_token %}<input type="hidden" name="next" value="{{ qui }}">
+  <div class="sp-tbl" data-table-enhanced="0"><table class="hr-table">
+    <thead><tr><th>#</th><th>Data</th><th>Orario</th><th>Pausa</th><th>Ore</th><th></th></tr></thead>
+    <tbody>
+      {% for lz in lezioni %}
+      <tr data-id="{{ lz.pk }}" data-numero="{{ lz.numero }}" data-url="{% url 'anagrafica:formazione_lezione_edit' sessione.pk lz.pk %}" data-giorno="{{ lz.data|date:'Y-m-d' }}" data-inizio="{{ lz.ora_inizio|time:'H:i' }}" data-fine="{{ lz.ora_fine|time:'H:i' }}" data-pausa="{{ lz.pausa_minuti|default:0 }}">
+        <td><label class="gg-n"><input type="checkbox" name="lezioni" value="{{ lz.pk }}" aria-label="Seleziona la giornata {{ lz.numero }}"> {{ lz.numero }}{% if lz.gruppo %} <small class="fmd-muted">G{{ lz.gruppo }}</small>{% endif %}</label></td>
+        <td data-c="giorno">{{ lz.data|date:"D d-m-Y" }}{% if lz.avvisi %}<div class="sp-av">{% for a in lz.avvisi %}<span>{{ a }}</span>{% endfor %}</div>{% endif %}</td>
+        <td data-c="orario">{{ lz.ora_inizio|time:"H:i" }}–{{ lz.ora_fine|time:"H:i" }}</td>
+        <td data-c="pausa">{{ lz.pausa_minuti|default:0 }}′</td>
+        <td>{{ lz.durata_ore|floatformat:"-2" }}</td>
+        <td class="gg-az" data-c="azioni">
+          {% if lz.n_presenze %}<small class="fmd-muted" title="Con presenze registrate data e orario non si cambiano">{{ lz.n_presenze }} presenz{{ lz.n_presenze|pluralize:"a,e" }}</small>
+          {% else %}<button type="button" class="hr-btn hr-btn-sm hr-btn-ghost" data-modifica id="gg-mod-{{ lz.pk }}" aria-label="Modifica la giornata {{ lz.numero }}">Modifica</button>{% endif %}
+          <button type="submit" class="hr-btn hr-btn-sm hr-btn-ghost" name="sola" value="{{ lz.pk }}" aria-label="Togli la giornata {{ lz.numero }}">Togli</button>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table></div>
+  {% if lezioni|length > 1 %}
+  <div class="gg-barra">
+    <button type="button" class="hr-btn hr-btn-sm hr-btn-ghost" id="gg-tutte">Seleziona tutte</button>
+    <button type="submit" class="hr-btn hr-btn-sm hr-btn-outline" id="gg-togli">Togli le selezionate</button>
+  </div>
+  {% endif %}
+</form>
+{% else %}
+<p class="fmd-muted" style="margin:0;font-size:13px;">Ancora nessuna giornata. Indica l'orario-tipo: si crea una giornata per ogni giorno scelto fra il {{ sessione.data_inizio|date:"d-m-Y" }} e il {{ sessione.data_fine|date:"d-m-Y" }}.</p>
+{% endif %}
+{% if ore_teoriche %}
+  {% if not lezioni %}<div class="sp-hint">Il corso prevede {{ ore_teoriche|floatformat:"-2" }} ore.</div>
+  {% elif ore_scostamento == 0 %}<div class="sp-hint ok">✓ {{ ore_pianificate|floatformat:"-2" }} ore pianificate su {{ ore_teoriche|floatformat:"-2" }} del corso.</div>
+  {% elif ore_scostamento < 0 %}<div class="sp-hint warn">{{ ore_pianificate|floatformat:"-2" }} ore pianificate su {{ ore_teoriche|floatformat:"-2" }} del corso: mancano giornate o ore.</div>
+  {% else %}<div class="sp-hint warn">{{ ore_pianificate|floatformat:"-2" }} ore pianificate su {{ ore_teoriche|floatformat:"-2" }} del corso: ci sono ore in più (pausa dimenticata?).</div>{% endif %}
+{% endif %}
+</div>
+<div class="gg-zona" data-zona="programma">
+{% if programma %}
+<details class="sp-agg"{% if programma_scoperti %} open{% endif %}>
+  <summary>Programma per giornata {% if programma_scoperti %}<span class="fm-pill fm-pill-warning" style="font-size:10px;">{{ programma_scoperti }} argoment{{ programma_scoperti|pluralize:"o,i" }} senza giornata</span>{% else %}<span class="fm-pill fm-pill-ok" style="font-size:10px;">tutto assegnato</span>{% endif %} <small class="fmd-muted" id="gg-prog-stato" role="status"></small></summary>
+  <form method="post" action="{{ azione_url }}programma/" data-gg="programma" data-hub-no-bozza style="display:flex;flex-direction:column;gap:8px;margin-top:10px;">
+    {% csrf_token %}<input type="hidden" name="next" value="{{ qui }}">
+    {% for lz in lezioni %}<input type="hidden" name="giornate" value="{{ lz.pk }}">{% endfor %}
+    <div class="sp-tbl" data-table-enhanced="0"><table class="sp-prog">
+      <thead><tr><th>Argomento</th>{% for lz in lezioni %}<th title="{{ lz.data|date:'d-m-Y' }}" data-mcards-label="G{{ lz.numero }} · {{ lz.data|date:'d/m' }}">G{{ lz.numero }}<br><small style="font-weight:400;">{{ lz.data|date:"d/m" }}</small></th>{% endfor %}</tr></thead>
+      <tbody>
+        {% for r in programma %}
+        <tr><td class="{% if not r.coperto %}no{% endif %}">{{ r.voce.argomento }}{% if r.voce.ore_previste %} <small>({{ r.voce.ore_previste|floatformat:"-2" }} h)</small>{% endif %}</td>
+          {% for c in r.celle %}<td><input type="checkbox" name="p_{{ c.lz.pk }}_{{ r.voce.pk }}" aria-label="{{ r.voce.argomento }} giornata {{ c.lz.numero }}"{% if c.on %} checked{% endif %}></td>{% endfor %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table></div>
+    <noscript><button type="submit" class="hr-btn hr-btn-sm hr-btn-outline">Salva il programma</button></noscript>
+  </form>
+</details>
+{% endif %}
+</div>

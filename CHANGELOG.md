@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Formazione: giornate, iscritti e presenze senza ricaricare la pagina (22/12/2026)
+- **Prepara l'edizione, «Giornate»**: aggiungere, generare, copiare, togliere (anche più giornate insieme), cambiare sala e programma si salvano in sottofondo; tabella, avvisi, ore, riepilogo e passi si aggiornano da soli. «Modifica» in riga per data, orario e pausa, bloccata con presenze registrate. Conferma con presenze e prenotazioni Outlook che si perdono (`views_prepara_giornate.py`, `_prepara_giornate*.html`).
+- **Pagina Iscritti**: scelta multipla, «Imposta stato o esito…» e «Togli N»; modifica, turni e iscrizioni in sottofondo. Prima dei completamenti si vede chi va a libretto e chi resta com'era, col motivo; forzatura solo per le persone spuntate, tracciata per ciascuna. L'iscrizione in blocco dalla pagina controlla i prerequisiti. Data completamento vuota = ultima presenza, altrimenti fine edizione (`services/formazione_iscrizioni.py`, `_iscritti_azioni.html`, `_iscritti_riga.html`).
+- **Presenze della giornata**: «Tutti presenti» e correzione delle eccezioni con un tocco, stato e orari a più persone, contatori che filtrano, «Annulla» che riporta esattamente a prima, layout per telefono e tablet. Presenze firmate: conferma in blocco e audit per persona, ora anche dal tocco sulla riga; l'ora di una firma non viene più sovrascritta dagli orari scritti a mano (`services/formazione_presenze.py`, `_presenze_registro.html`).
+- Nessuna migrazione, nessun `collectstatic`.
+
 ## 1.40.0 - 2026-12-22
 
 ### Release: versione 1.40.0

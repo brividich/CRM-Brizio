@@ -5,6 +5,7 @@ Spacchettamento di ``anagrafica/views.py`` (18/10/2026): le funzioni condivise s
 """
 from __future__ import annotations
 
+import json
 import logging
 from collections import defaultdict
 from datetime import datetime, date
@@ -41,7 +42,6 @@ from ..forms import (
     TrainingDividiGruppiForm,
     TrainingEnrollmentEditForm,
     TrainingInstructorForm,
-    TrainingLessonAttendanceForm,
     TrainingLessonForm,
     TrainingLezioniGeneraForm,
     TrainingPlanForm,
@@ -105,6 +105,7 @@ from ..forms import (
 )
 
 from . import _helpers  # noqa: E402
+from ..views_prepara_giornate import chiede_conferma, risponde_giornate
 from core.permessi.impostazioni import impostazioni_o
 
 logger = logging.getLogger(__name__)
@@ -3428,6 +3429,7 @@ def formazione_sessione_delete(request, sessione_id: int):
 
 # ── Lezioni ──────────────────────────────────────────────────────────────────
 
+@risponde_giornate
 @login_required
 @require_POST
 def formazione_lezione_add(request, sessione_id: int):
@@ -3443,7 +3445,7 @@ def formazione_lezione_add(request, sessione_id: int):
         lezione.sessione = sessione
         lezione.updated_by = request.user
         lezione.save()
-        messages.success(request, f'Lezione {lezione.numero} aggiunta.')
+        messages.success(request, f'Giornata {lezione.numero} aggiunta.')
     else:
         for field_errors in form.errors.values():
             for err in field_errors:
@@ -3451,27 +3453,48 @@ def formazione_lezione_add(request, sessione_id: int):
     return _dopo_azione(request, "anagrafica:formazione_sessione_detail", sessione_id)
 
 
+@risponde_giornate
 @login_required
 @require_POST
 def formazione_lezione_edit(request, sessione_id: int, lezione_id: int):
+    """Data, orario e pausa di una giornata (e, se inviati, argomento, docente e note)."""
     if not _helpers._can_edit_formazione(request):
         messages.error(request, "Non hai i permessi per modificare edizioni formative.")
-        return redirect("anagrafica:formazione_sessione_detail", sessione_id=sessione_id)
+        return _dopo_azione(request, "anagrafica:formazione_sessione_detail", sessione_id)
     if (blocco := _redirect_se_edizione_chiusa(request, sessione_id, "detail", livello="chiusa")) is not None:
         return blocco
     sessione = get_object_or_404(TrainingSession, pk=sessione_id)
     lezione  = get_object_or_404(TrainingLesson, pk=lezione_id, sessione=sessione)
+    if lezione.presenze.exists():
+        # Le firme valgono per quel giorno e quell'orario.
+        messages.error(request, f"La giornata {lezione.numero} ha già presenze registrate: data e orario non si cambiano.")
+        return _dopo_azione(request, "anagrafica:formazione_sessione_detail", sessione_id)
     form = TrainingLessonForm(request.POST, instance=lezione, sessione=sessione)
+    altri = ("argomento", "docente", "docente_ente", "docente_nome", "note")
+    if not any(campo in request.POST for campo in altri):
+        for campo in altri:  # solo il calendario: il resto della giornata resta com'è
+            del form.fields[campo]
     if form.is_valid():
+        spostata = {"data", "ora_inizio", "ora_fine"} & set(form.changed_data)
+        rimaste = 0
+        if spostata and lezione.outlook_event_id:
+            if attesa := chiede_conferma(request, f"Spostare la giornata {lezione.numero}? La prenotazione della sala "
+                                                  "in Outlook viene cancellata: poi si prenota di nuovo."):
+                return attesa
+            from ..services.formazione_preparazione import libera_giornate
+            _cancellate, rimaste = libera_giornate([lezione])
+            lezione.outlook_event_id = lezione.outlook_organizer_email = ""
         lz = form.save(commit=False)
         lz.updated_by = request.user
         lz.save()
-        messages.success(request, f'Lezione {lezione.numero} aggiornata.')
+        messages.success(request, f'Giornata {lezione.numero} aggiornata.')
+        if rimaste:
+            messages.warning(request, "La prenotazione di prima è rimasta in Outlook: cancellala a mano dal calendario.")
     else:
         for field_errors in form.errors.values():
             for err in field_errors:
                 messages.error(request, err)
-    return redirect("anagrafica:formazione_sessione_detail", sessione_id=sessione_id)
+    return _dopo_azione(request, "anagrafica:formazione_sessione_detail", sessione_id)
 
 
 @login_required
@@ -3483,20 +3506,17 @@ def formazione_lezione_delete(request, sessione_id: int, lezione_id: int):
     if (blocco := _redirect_se_edizione_chiusa(request, sessione_id, "detail", livello="chiusa")) is not None:
         return blocco
     lezione = get_object_or_404(TrainingLesson, pk=lezione_id, sessione_id=sessione_id)
-    num = lezione.numero
-    n_presenze = lezione.presenze.count()
-    data = lezione.data.isoformat() if lezione.data else ""
-    from ..services.formazione_preparazione import libera_giornata
-    libera_giornata(lezione)  # la sala prenotata in Outlook per quel giorno torna libera
-    lezione.delete()
-    _audit_formazione(request, "lezione_eliminata", {
-        "sessione_id": sessione_id, "lezione_id": lezione_id,
-        "numero": num, "data": data, "presenze_eliminate": n_presenze,
-    })
-    messages.success(request, f'Lezione {num} eliminata.')
+    from ..services.formazione_preparazione import togli_giornate
+    tolte, rimaste = togli_giornate(lezione.sessione, [lezione.pk])  # libera anche la sala in Outlook
+    for dettaglio in tolte:
+        _audit_formazione(request, "lezione_eliminata", {"sessione_id": sessione_id, **dettaglio})
+    messages.success(request, f'Lezione {lezione.numero} eliminata.')
+    if rimaste:
+        messages.warning(request, "La prenotazione della sala è rimasta in Outlook: cancellala a mano dal calendario.")
     return _dopo_azione(request, "anagrafica:formazione_sessione_detail", sessione_id)
 
 
+@risponde_giornate
 @login_required
 @require_POST
 def formazione_lezioni_genera(request, sessione_id: int):
@@ -3930,22 +3950,15 @@ def formazione_corso_completamento_diretto(request, corso_id: int):
     return redirect("anagrafica:formazione_corso_detail", corso_id=corso_id)
 
 
-@login_required
-def formazione_sessione_iscritti(request, sessione_id: int):
-    if not _helpers._can_view_formazione(request):
-        messages.error(request, "Non hai i permessi per visualizzare la sezione formazione.")
-        return redirect("anagrafica:index")
-    is_editor = _helpers._can_edit_formazione(request)
+def _righe_iscritti(sessione, nomi_map, solo=None):
+    """Righe della tabella «Iscrizioni»: tutte, o solo le persone ``solo`` (id anagrafica) appena toccate."""
+    from ..services.formazione_iscrizioni import cosa_si_perde
 
-    sessione = get_object_or_404(
-        TrainingSession.objects.select_related("corso", "corso__piano"),
-        pk=sessione_id,
-    )
-    iscrizioni = list(
-        TrainingEnrollment.objects.filter(sessione=sessione)
-        .select_related("avanzamento_online")
-        .order_by("legacy_anagrafica_id")
-    )
+    qs = TrainingEnrollment.objects.filter(sessione=sessione).select_related("avanzamento_online")
+    if solo is not None:
+        qs = qs.filter(legacy_anagrafica_id__in=list(solo))
+    ordine = _helpers._build_ordine_map()
+    iscrizioni = sorted(qs, key=lambda i: (ordine.get(i.legacy_anagrafica_id) or f"#{i.legacy_anagrafica_id}").casefold())
     lezioni = list(sessione.lezioni.order_by("data", "ora_inizio"))
 
     # Mappa presenze: {(legacy_id, lezione_id): stato_presenza}
@@ -3963,7 +3976,7 @@ def formazione_sessione_iscritti(request, sessione_id: int):
     from ..services.training_turni import mappa_turni_sessione
     turni_map = mappa_turni_sessione(sessione) if lezioni else {}
 
-    nomi_map = _helpers._build_nomi_map()
+    si_perde = cosa_si_perde(sessione, iscrizioni)
     # Completamenti a libretto per iscrizione: chi li ha non si elimina, si annulla.
     record_per_iscrizione = {
         r.enrollment_id: r for r in TrainingEmployeeRecord.objects.filter(enrollment__in=iscrizioni)
@@ -3973,6 +3986,15 @@ def formazione_sessione_iscritti(request, sessione_id: int):
     from ..services.formazione_completamento import COMPLETATO as _ST_COMPLETATO, stati_persona_corso
     _stati_corso = stati_persona_corso(sessione.corso, ids)
     for i in iscrizioni:
+        i.ordine = (ordine.get(i.legacy_anagrafica_id) or f"#{i.legacy_anagrafica_id}").casefold()
+        i.si_perde = si_perde.get(i.pk, "")
+        i.dati_modulo = json.dumps({
+            "stato": i.stato, "ore_frequentate": i.ore_frequentate, "percentuale_presenza": i.percentuale_presenza,
+            "idoneo": i.idoneo, "modalita_verifica": i.modalita_verifica, "punteggio": i.punteggio,
+            "punteggio_minimo": i.punteggio_minimo, "verifica_superata": i.verifica_superata,
+            "data_verifica": i.data_verifica, "esito_esame": i.esito_esame,
+            "data_completamento": i.data_completamento, "note": i.note,
+        }, default=str)
         i.nome_dip = nomi_map.get(i.legacy_anagrafica_id, f"#{i.legacy_anagrafica_id}")
         i.record_attivo = record_per_iscrizione.get(i.pk)
         _st = _stati_corso.get(i.legacy_anagrafica_id)
@@ -3996,6 +4018,54 @@ def formazione_sessione_iscritti(request, sessione_id: int):
             ", ".join(f"L{lz.numero}" for lz in lezioni if lz.pk in i.turni_ids)
             if i.turni_espliciti else "Tutte"
         )
+    return iscrizioni, lezioni
+
+
+def _vuole_json(request) -> bool:
+    return "application/json" in (request.headers.get("Accept") or "").lower()
+
+
+def _errore_json(testo: str, status: int, **extra) -> JsonResponse:
+    return JsonResponse({"errore": testo, **extra}, status=status)
+
+
+def _blocco_json(request, sessione, livello: str) -> JsonResponse | None:
+    """Permesso e stato dell'edizione per le risposte JSON: stesse regole di ``_redirect_se_edizione_chiusa``."""
+    from ..services.formazione_integrita import motivo_blocco_edizione
+    if not _helpers._can_edit_formazione(request):
+        return _errore_json("Non hai i permessi per gestire le iscrizioni.", 403)
+    if livello == "chiusa" or sessione.is_approvata:
+        if motivo := motivo_blocco_edizione(sessione):
+            return _errore_json(motivo, 409)
+    return None
+
+
+def _righe_json(request, sessione, persone) -> dict:
+    """HTML delle righe toccate: la pagina le sostituisce senza ricaricarsi."""
+    from django.template.loader import render_to_string
+    if not persone:
+        return {}
+    righe, lezioni = _righe_iscritti(sessione, _helpers._build_nomi_map(), solo=persone)
+    ctx = {"sessione": sessione, "lezioni": lezioni, "is_editor": True,
+           "puo_iscrivere": not sessione.is_chiusa, "puo_esiti": not sessione.is_approvata,
+           "ritorno": reverse("anagrafica:formazione_sessione_iscritti", args=[sessione.pk])}
+    return {i.legacy_anagrafica_id: render_to_string("anagrafica/partials/_iscritti_riga.html",
+                                                     {**ctx, "isc": i}, request=request) for i in righe}
+
+
+@login_required
+def formazione_sessione_iscritti(request, sessione_id: int):
+    if not _helpers._can_view_formazione(request):
+        messages.error(request, "Non hai i permessi per visualizzare la sezione formazione.")
+        return redirect("anagrafica:index")
+    is_editor = _helpers._can_edit_formazione(request)
+
+    sessione = get_object_or_404(
+        TrainingSession.objects.select_related("corso", "corso__piano"),
+        pk=sessione_id,
+    )
+    nomi_map = _helpers._build_nomi_map()
+    iscrizioni, lezioni = _righe_iscritti(sessione, nomi_map)
 
     # Lista dipendenti attivi per il form di iscrizione manuale: chi non è più
     # in forza (data_cessazione valorizzata) non si iscrive a un'edizione.
@@ -4012,8 +4082,12 @@ def formazione_sessione_iscritti(request, sessione_id: int):
     candidati = {"idonei": [], "non_idonei": [], "pool_filtrato": False, "n_preselect": 0}
     if is_editor:
         from ..services.training_eligibility import candidati_corso
-        candidati = candidati_corso(sessione.corso, sessione=sessione)
+        candidati = candidati_corso(sessione.corso, sessione=sessione, con_iscritti=True)
     candidati_rinnovo = candidati["idonei"] + candidati["non_idonei"]
+    # Chi è già iscritto resta nella pagina ma nascosto: se lo togli ricompare senza ricaricare.
+    _gia = {i.legacy_anagrafica_id for i in iscrizioni}
+    for c in candidati_rinnovo:
+        c["iscritto"] = c["legacy_id"] in _gia
 
     from ..services.formazione_integrita import motivo_blocco_edizione
     annullati = list(TrainingEmployeeRecord.tutti.filter(sessione=sessione, annullato_il__isnull=False)
@@ -4036,7 +4110,10 @@ def formazione_sessione_iscritti(request, sessione_id: int):
         "STATO_CHOICES":     TrainingEnrollment.STATO_CHOICES,
         "candidati":         candidati,
         "candidati_rinnovo": candidati_rinnovo,
-        "n_rinnovo_pre":     candidati["n_preselect"],
+        "n_rinnovo_pre":     sum(1 for c in candidati["idonei"] if c["preselect"] and not c["iscritto"]),
+        "n_idonei":          sum(1 for c in candidati["idonei"] if not c["iscritto"]),
+        "MODALITA_VERIFICA_CHOICES": TrainingEnrollment.MODALITA_VERIFICA_CHOICES,
+        "ritorno":           request.get_full_path(),
         **_contesto_iscrivi_massa(sessione, is_editor and not sessione.is_chiusa),
     })
 
@@ -4046,18 +4123,82 @@ def _contesto_iscrivi_massa(sessione, attivo: bool) -> dict:
     if not attivo:
         return {"persone_iscrivibili": []}
     from ..services import elearning_corso_gestione as g
-    persone = g.persone_iscrivibili(sessione)
+    persone = g.persone_iscrivibili(sessione, con_iscritti=True)
+    fuori = [p for p in persone if not p["iscritto"]]
     return {
         "persone_iscrivibili": persone,
         "opz_reparti": g.opzioni(persone, "reparto"),
         "opz_aree": g.opzioni(persone, "area"),
         "opz_mansioni": g.opzioni(persone, "mansione"),
         "conta_iscrivibili": {
-            "da_formare": sum(1 for p in persone if p["stato"] == "da_formare"),
-            "in_scadenza": sum(1 for p in persone if p["stato"] == "in_scadenza"),
-            "assegnati": sum(1 for p in persone if p["assegnato"]),
+            "tutti": len(fuori),
+            "da_formare": sum(1 for p in fuori if p["stato"] == "da_formare"),
+            "in_scadenza": sum(1 for p in fuori if p["stato"] == "in_scadenza"),
+            "assegnati": sum(1 for p in fuori if p["assegnato"]),
         },
     }
+
+
+def _id_persone(request) -> list[int]:
+    return [int(v) for v in request.POST.getlist("persone") if v.isascii() and v.isdigit() and 0 < int(v) < 2**31]
+
+
+def _iscrivi_json(request, sessione, ids: list[int]) -> JsonResponse:
+    """Iscrive una o più persone. Senza prerequisiti restano fuori, a meno di ``forza=1`` (secondo gesto
+    esplicito nella pagina, con nomi e prerequisiti): allora ognuna è tracciata in audit."""
+    from django.utils.http import url_has_allowed_host_and_scheme
+
+    from ..services.formazione_preparazione import iscrivi_persone
+    if not ids:
+        return _errore_json("Nessuna persona selezionata.", 400)
+    esito = iscrivi_persone(sessione, ids, request.user, note=(request.POST.get("note") or "").strip(),
+                            forza=request.POST.get("forza") == "1")
+    for lid, mancanti in esito["forzati"].items():
+        _helpers._audit_safe(request, "formazione_iscrizione_forzata", "formazione", {
+            "sessione_id": sessione.pk, "legacy_id": lid, "prerequisiti_mancanti": mancanti})
+    nxt = request.POST.get("next") or ""
+    if not url_has_allowed_host_and_scheme(nxt, allowed_hosts={request.get_host()}, require_https=request.is_secure()):
+        nxt = ""
+    return JsonResponse({
+        "fatti": esito["iscritti"], "nuovi": esito["nuovi"], "saltati": esito["saltati"],
+        "forzabili": esito["mancanti"], "righe": _righe_json(request, sessione, esito["iscritti"]), "vai": nxt})
+
+
+def _togli_json(request, sessione, ids: list[int]) -> JsonResponse:
+    from ..services.formazione_iscrizioni import cosa_si_perde
+    from ..services.formazione_preparazione import togli_persone
+    if not ids:
+        return _errore_json("Nessuna persona selezionata.", 400)
+    righe = list(sessione.iscrizioni.filter(legacy_anagrafica_id__in=ids))
+    si_perde = cosa_si_perde(sessione, righe)
+    esito = togli_persone(sessione, ids, anche_ritirati=True)
+    for dettaglio in esito["tolti"]:
+        _audit_formazione(request, "iscrizione_eliminata", {"sessione_id": sessione.pk, **dettaglio})
+    tolti = {d["iscrizione_id"] for d in esito["tolti"]}
+    return JsonResponse({
+        "fatti": [i for i in ids if i not in esito["saltati"]], "saltati": esito["saltati"],
+        "annullabili": [i.legacy_anagrafica_id for i in righe if i.pk not in si_perde and i.pk in tolti]})
+
+
+def _esito_json(request, sessione, ids: list[int]) -> JsonResponse:
+    """Stato/esito a più persone. ``prova=1`` controlla e basta: serve a dire prima quante vanno a libretto."""
+    from ..services.formazione_iscrizioni import CAMPI_BLOCCO, esiti_in_blocco
+    modifiche = {c: request.POST[c].strip() for c in CAMPI_BLOCCO if c in request.POST}
+    # «Vuoto» ha senso solo per l'idoneità (tornare a «non indicato» con Annulla).
+    modifiche = {c: v for c, v in modifiche.items() if v or c == "idoneo"}
+    if not ids or not modifiche:
+        return _errore_json("Scegli le persone e che cosa impostare.", 400)
+    if modifiche.get("stato") and modifiche["stato"] not in dict(TrainingEnrollment.STATO_CHOICES):
+        return _errore_json("Stato non valido.", 400)
+    prova = request.POST.get("prova") == "1"
+    esito = esiti_in_blocco(sessione, ids, modifiche, request.user, forza=request.POST.get("forza") == "1", prova=prova)
+    forzati = esito.pop("forzati")
+    if not prova:
+        for iscrizione_id, motivi in forzati:
+            _helpers._audit_safe(request, "formazione_completamento_forzato", "formazione", {
+                "sessione_id": sessione.pk, "iscrizione_id": iscrizione_id, "motivi": motivi, "via": "piu_persone"})
+        esito["righe"] = _righe_json(request, sessione, esito["fatti"])
+    return JsonResponse(esito)
 
 
 @login_required
@@ -4123,51 +4264,60 @@ def formazione_iscrizione_add(request, sessione_id: int):
 @login_required
 @require_POST
 def formazione_iscrizione_edit(request, sessione_id: int, iscrizione_id: int):
+    from ..services import formazione_iscrizioni as fisc
+
+    if _vuole_json(request):
+        return _iscrizione_edit_json(request, sessione_id, iscrizione_id)
     if not _helpers._can_edit_formazione(request):
         messages.error(request, "Non hai i permessi per gestire le iscrizioni.")
         return redirect("anagrafica:formazione_sessione_iscritti", sessione_id=sessione_id)
     if (blocco := _redirect_se_edizione_chiusa(request, sessione_id, "iscritti", livello="approvata")) is not None:
         return blocco
     iscrizione = get_object_or_404(TrainingEnrollment, pk=iscrizione_id, sessione_id=sessione_id)
-    stato_precedente = iscrizione.stato
-
-    form = TrainingEnrollmentEditForm(request.POST, instance=iscrizione)
-    if (form.is_valid() and stato_precedente == "COMPLETATO"
-            and form.cleaned_data.get("stato") != "COMPLETATO"
-            and TrainingEmployeeRecord.objects.filter(enrollment_id=iscrizione.pk).exists()):
-        messages.error(
-            request,
-            "Il completamento è già a libretto: per cambiare l'esito annulla prima il "
-            "completamento indicando il motivo.",
-        )
-        return redirect("anagrafica:formazione_sessione_iscritti", sessione_id=sessione_id)
-    if form.is_valid():
-        iscrizione = form.save()
-        # Se diventa COMPLETATO per la prima volta: gating conformità (Accordo SR 2025).
-        if iscrizione.stato == "COMPLETATO" and stato_precedente != "COMPLETATO":
-            force = request.POST.get("force") == "1"
-            motivi = _motivi_blocco_completamento(iscrizione)
-            if motivi and not force:
-                # Conserva i dati inseriti ma non avanza lo stato.
-                iscrizione.stato = stato_precedente
-                iscrizione.save(update_fields=["stato"])
-                messages.error(
-                    request,
-                    "Completamento bloccato: " + "; ".join(motivi)
-                    + ". Conferma la forzatura per registrarlo comunque.",
-                )
-                return redirect("anagrafica:formazione_sessione_iscritti", sessione_id=sessione_id)
-            if motivi and force:
-                _helpers._audit_safe(request, "formazione_completamento_forzato", "formazione", {
-                    "sessione_id": sessione_id, "iscrizione_id": iscrizione.pk, "motivi": motivi,
-                })
-            _crea_employee_record(iscrizione, request.user)
+    # Gating conformità (Accordo SR 2025): bloccato, conserva i dati inseriti ma non avanza lo stato.
+    esito = fisc.salva_iscrizione(iscrizione, request.POST, request.user,
+                                  forza=request.POST.get("force") == "1", conserva=True)
+    if esito.forzato:
+        _helpers._audit_safe(request, "formazione_completamento_forzato", "formazione", {
+            "sessione_id": sessione_id, "iscrizione_id": iscrizione.pk, "motivi": esito.forzato,
+        })
+    if esito.ok:
         messages.success(request, "Iscrizione aggiornata.")
-    else:
-        for field_errors in form.errors.values():
-            for err in field_errors:
-                messages.error(request, err)
+    elif esito.bloccanti:
+        messages.error(request, "Completamento bloccato: " + "; ".join(esito.bloccanti)
+                       + ". Conferma la forzatura per registrarlo comunque.")
+    for err in esito.errori:
+        messages.error(request, err)
     return redirect("anagrafica:formazione_sessione_iscritti", sessione_id=sessione_id)
+
+
+def _iscrizione_edit_json(request, sessione_id: int, iscrizione_id: int) -> JsonResponse:
+    """«Modifica» senza ricaricare: i campi non inviati restano com'erano; se la regola di superamento
+    blocca il completamento non si salva niente e la pagina chiede la forzatura con i motivi davanti."""
+    from ..services import formazione_iscrizioni as fisc
+    sessione = get_object_or_404(TrainingSession.objects.select_related("corso"), pk=sessione_id)
+    if (blocco := _blocco_json(request, sessione, "approvata")) is not None:
+        return blocco
+    iscrizione = TrainingEnrollment.objects.filter(pk=iscrizione_id, sessione_id=sessione_id).first()
+    if iscrizione is None:
+        return _errore_json("Non è più fra gli iscritti: ricarica la pagina.", 404)
+    iscrizione.sessione = sessione
+    dati = fisc.dati_attuali(iscrizione)
+    dati.update({k: request.POST[k] for k in dati if k in request.POST})
+    if dati["stato"] == "COMPLETATO" and iscrizione.stato != "COMPLETATO" and not dati["data_completamento"]:
+        dati["data_completamento"] = fisc.data_completamento_proposta(sessione, iscrizione, django_timezone.localdate())
+    esito = fisc.salva_iscrizione(iscrizione, dati, request.user, forza=request.POST.get("force") == "1")
+    if esito.bloccanti:
+        return _errore_json("Completamento bloccato.", 409, motivi=esito.bloccanti)
+    if not esito.ok:
+        return _errore_json(" ".join(esito.errori), 400)
+    if esito.forzato:
+        _helpers._audit_safe(request, "formazione_completamento_forzato", "formazione", {
+            "sessione_id": sessione_id, "iscrizione_id": iscrizione.pk, "motivi": esito.forzato,
+        })
+    lid = iscrizione.legacy_anagrafica_id
+    return JsonResponse({"fatti": [lid], "saltati": {}, "a_libretto": [lid] if esito.completato else [],
+                         "righe": _righe_json(request, sessione, [lid])})
 
 
 def _torna_iscritti(request, sessione_id: int):
@@ -4334,7 +4484,17 @@ def formazione_iscrizione_delete(request, sessione_id: int, iscrizione_id: int):
 @require_POST
 def formazione_iscrizione_bulk(request, sessione_id: int):
     """Iscrive in blocco i dipendenti selezionati (candidati al rinnovo del
-    corso) a questa edizione. Idempotente: chi è già iscritto viene saltato."""
+    corso) a questa edizione. Idempotente: chi è già iscritto viene saltato.
+
+    In JSON (pagina Iscritti) ``azione`` = iscrivi | togli | esito sulle ``persone`` indicate, con
+    risposta ``fatti`` / ``saltati`` {id: motivo} / ``righe`` {id: HTML}."""
+    if _vuole_json(request):
+        sessione = get_object_or_404(TrainingSession.objects.select_related("corso"), pk=sessione_id)
+        azione = request.POST.get("azione") or ""
+        fai = {"iscrivi": _iscrivi_json, "togli": _togli_json, "esito": _esito_json}.get(azione)
+        if (blocco := _blocco_json(request, sessione, "approvata" if azione == "esito" else "chiusa")) is not None:
+            return blocco
+        return fai(request, sessione, _id_persone(request)) if fai else _errore_json("Azione non riconosciuta.", 400)
     if not _helpers._can_edit_formazione(request):
         messages.error(request, "Non hai i permessi per gestire le iscrizioni.")
         return redirect("anagrafica:formazione_sessione_iscritti", sessione_id=sessione_id)
@@ -4393,6 +4553,13 @@ def formazione_iscrizione_turni(request, sessione_id: int, iscrizione_id: int):
 
     Nessuna selezione ⇒ l'iscritto torna "su tutte le lezioni" (default storico).
     Vedi :mod:`services.training_turni`."""
+    in_json = _vuole_json(request)
+    if in_json:
+        sessione = get_object_or_404(TrainingSession, pk=sessione_id)
+        if (blocco := _blocco_json(request, sessione, "chiusa")) is not None:
+            return blocco
+        if not TrainingEnrollment.objects.filter(pk=iscrizione_id, sessione=sessione).exists():
+            return _errore_json("Non è più fra gli iscritti: ricarica la pagina.", 404)
     if not _helpers._can_edit_formazione(request):
         messages.error(request, "Non hai i permessi per gestire i turni.")
         return redirect("anagrafica:formazione_sessione_iscritti", sessione_id=sessione_id)
@@ -4409,6 +4576,9 @@ def formazione_iscrizione_turni(request, sessione_id: int, iscrizione_id: int):
 
     from ..services.training_turni import set_turni
     set_turni(iscrizione, lezione_ids, user=request.user)
+    if in_json:
+        lid = iscrizione.legacy_anagrafica_id
+        return JsonResponse({"fatti": [lid], "saltati": {}, "righe": _righe_json(request, sessione, [lid])})
     if lezione_ids:
         messages.success(request, "Turni dell'iscritto aggiornati.")
     else:
@@ -4441,23 +4611,10 @@ def formazione_lezione_presenze(request, sessione_id: int, lezione_id: int):
     )
     iscrizioni = iscritti_attesi_lezione(sessione, lezione, tutte_iscrizioni)
     turno_filtrato = len(iscrizioni) != len(tutte_iscrizioni)
-    ids = [i.legacy_anagrafica_id for i in iscrizioni]
-    presenze_map = {
-        p.legacy_anagrafica_id: p
-        for p in TrainingLessonAttendance.objects.filter(
-            lezione=lezione, legacy_anagrafica_id__in=ids
-        )
-    }
+    from ..services.formazione_presenze import righe_presenze
     nomi_map = _helpers._build_nomi_map()
-    righe = []
-    for i in iscrizioni:
-        righe.append({
-            "enrollment": i,
-            "nome": nomi_map.get(i.legacy_anagrafica_id, f"#{i.legacy_anagrafica_id}"),
-            "presenza": presenze_map.get(i.legacy_anagrafica_id),
-        })
-
-    n_presenti = sum(1 for r in righe if r["presenza"] is not None)
+    righe = [{**r, "nome": nomi_map.get(r["id"], f"#{r['id']}")} for r in righe_presenze(lezione, iscrizioni)]
+    righe.sort(key=lambda r: r["nome"].casefold())
 
     allegati_lezione = list(lezione.allegati.order_by("-created_at"))
 
@@ -4471,8 +4628,11 @@ def formazione_lezione_presenze(request, sessione_id: int, lezione_id: int):
         "sessione":   sessione,
         "lezione":    lezione,
         "righe":      righe,
+        "presenze_dati": {
+            "righe": righe, "modifica": is_editor and not giornata_futura, "durata": lezione.durata_ore,
+            "inizio": f"{lezione.ora_inizio:%H:%M}", "fine": f"{lezione.ora_fine:%H:%M}",
+        },
         "is_editor":  is_editor,
-        "n_presenti": n_presenti,
         "turno_filtrato": turno_filtrato,
         "n_totale_iscritti": len(tutte_iscrizioni),
         "STATO_PRESENZA_CHOICES": TrainingLessonAttendance.STATO_PRESENZA_CHOICES,
@@ -4568,67 +4728,54 @@ def formazione_lezione_registro_qr(request, sessione_id: int, lezione_id: int):
 @login_required
 @require_POST
 def formazione_presenza_set(request, sessione_id: int, lezione_id: int):
+    """Dettaglio della presenza di una persona (stato, ore, firme, nota)."""
+    from ..services.formazione_aula import AulaError
+    from ..services.formazione_presenze import _verifica_giornata, salva_modulo
+    from ..views_aula import presenze_audit, presenze_json, presenze_rifiuto, vuole_json
+
+    json = vuole_json(request)
+    torna = redirect("anagrafica:formazione_lezione_presenze", sessione_id=sessione_id, lezione_id=lezione_id)
+
+    def rifiuta(errori: list[str]):
+        if json:
+            return JsonResponse({"errore": " ".join(errori)}, status=400)
+        for err in errori:
+            messages.error(request, err)
+        return torna
+
+    if json:
+        sessione = get_object_or_404(TrainingSession, pk=sessione_id)
+        if (no := presenze_rifiuto(request, sessione)) is not None:
+            return no
     if not _helpers._can_edit_formazione(request):
         messages.error(request, "Non hai i permessi per gestire le presenze.")
-        return redirect("anagrafica:formazione_lezione_presenze", sessione_id=sessione_id, lezione_id=lezione_id)
+        return torna
     if (blocco := _redirect_se_edizione_chiusa(request, sessione_id, "presenze", livello="chiusa", lezione_id=lezione_id)) is not None:
         return blocco
-    lezione = get_object_or_404(TrainingLesson, pk=lezione_id, sessione_id=sessione_id)
+    lezione = get_object_or_404(TrainingLesson.objects.select_related("sessione"), pk=lezione_id, sessione_id=sessione_id)
 
     try:
         legacy_id = int(request.POST.get("legacy_anagrafica_id") or 0)
     except (TypeError, ValueError):
         legacy_id = 0
     if not legacy_id:
-        messages.error(request, "ID dipendente non valido.")
-        return redirect("anagrafica:formazione_lezione_presenze", sessione_id=sessione_id, lezione_id=lezione_id)
-    if not TrainingEnrollment.objects.filter(sessione_id=sessione_id, legacy_anagrafica_id=legacy_id).exists():
-        messages.error(request, "La persona non è iscritta a questa edizione: iscrivila prima di registrare la presenza.")
-        return redirect("anagrafica:formazione_lezione_presenze", sessione_id=sessione_id, lezione_id=lezione_id)
-    from django.utils import timezone as _tz
-    if lezione.data and lezione.data > _tz.localdate():
-        messages.error(request, f"La giornata del {lezione.data:%d/%m/%Y} non si è ancora svolta: "
-                                "la presenza si registra dopo.")
-        return redirect("anagrafica:formazione_lezione_presenze", sessione_id=sessione_id, lezione_id=lezione_id)
+        return rifiuta(["ID dipendente non valido."])
+    enrollment = TrainingEnrollment.objects.filter(sessione_id=sessione_id, legacy_anagrafica_id=legacy_id).first()
+    if enrollment is None:
+        return rifiuta(["La persona non è iscritta a questa edizione: iscrivila prima di registrare la presenza."])
+    try:
+        _verifica_giornata(lezione)
+    except AulaError as exc:
+        return rifiuta([str(exc)])
 
-    presenza, creata = TrainingLessonAttendance.objects.get_or_create(
-        lezione=lezione,
-        legacy_anagrafica_id=legacy_id,
-        defaults={"registrato_da": request.user},
-    )
-    # Stato precedente: serve per capire se questa è una prima registrazione
-    # oppure il ritocco di una presenza già firmata (che va tracciato).
-    stato_prima = presenza.stato_presenza
-    firma_prima = presenza.signature_status
-    form = TrainingLessonAttendanceForm(request.POST, instance=presenza)
-    if form.is_valid():
-        p = form.save(commit=False)
-        p.registrato_da = request.user
-        p.save()
-
-        if not creata and (p.stato_presenza != stato_prima or firma_prima == "FIRMATO"):
-            _audit_formazione(request, "presenza_modificata", {
-                "sessione_id": sessione_id, "lezione_id": lezione_id,
-                "legacy_anagrafica_id": legacy_id,
-                "stato_precedente": stato_prima, "stato_nuovo": p.stato_presenza,
-                "firma_precedente": firma_prima, "firma_attuale": p.signature_status,
-            })
-
-        # Aggiorna ore_frequentate e percentuale nell'iscrizione
-        try:
-            enrollment = TrainingEnrollment.objects.get(
-                sessione_id=sessione_id, legacy_anagrafica_id=legacy_id
-            )
-            _ricalcola_presenza_enrollment(enrollment)
-        except TrainingEnrollment.DoesNotExist:
-            pass
-
-        messages.success(request, "Presenza registrata.")
-    else:
-        for field_errors in form.errors.values():
-            for err in field_errors:
-                messages.error(request, err)
-    return redirect("anagrafica:formazione_lezione_presenze", sessione_id=sessione_id, lezione_id=lezione_id)
+    esito, errori = salva_modulo(lezione, enrollment, request.POST, request.user)
+    if errori:
+        return rifiuta(errori)
+    presenze_audit(request, lezione, esito)
+    if json:
+        return presenze_json(lezione, esito)
+    messages.success(request, "Presenza registrata.")
+    return torna
 
 
 @login_required

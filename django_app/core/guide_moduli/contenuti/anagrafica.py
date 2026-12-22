@@ -1339,8 +1339,9 @@ GUIDA = {
                     "Giornate: sala aziendale con i posti (si gestiscono in Reception → Configurazione → Sale) e «Prenota la sala» in Outlook giornata per giornata; avvisi se sala o docente sono già occupati; «Copia le giornate» dall'edizione precedente; «Programma per giornata».",
                     "Iscritti: avvisi di ferie/assenze e di altri corsi nelle stesse ore; avviso se gli iscritti superano i posti della sala.",
                     "Gruppi: quanti (2–8), proposta a rotazione / per reparto / per mansione, calendario «stesso giorno orari diversi», «giorni diversi stesso orario» o «libero»; persone spostate trascinandole nella lavagna o in blocco dalla tabella. L'edizione resta una: giornate per gruppo («Gruppo N»), ognuno atteso solo alle sue; registro, chiusura e MOD.040 unici; chi si iscrive dopo va nel Gruppo 1.",
-                    "Giornate: orario-tipo, pausa e giorni della settimana → «Genera le giornate»; «Aggiungi una giornata singola» per una data sparsa; confronto con le ore del corso.",
+                    "Giornate: orario-tipo, pausa e giorni della settimana → «Genera le giornate»; «Aggiungi una giornata singola» per una data sparsa; «Modifica» nella riga per data, orario e pausa (non con presenze registrate); caselle e «Togli N giornate» per toglierne più insieme; confronto con le ore del corso. Tutto si salva senza ricaricare la pagina, anche ogni spunta di «Programma per giornata»; togliere, spostare o cambiare sala cancella la prenotazione Outlook, dopo conferma.",
                     "Iscritti: due elenchi, «Da iscrivere» (Da formare, Da rinnovare, Tutti) e «Iscritti». Clic per scegliere, Maiusc+clic per un intervallo, poi «Iscrivi N» o «Togli N»: si salva senza ricaricare la pagina e «Annulla» rimette com'era.",
+                    "Pagina Iscritti dell'edizione: clic sulle righe per sceglierle, Maiusc+clic per un intervallo, poi «Imposta stato o esito…» o «Togli N», senza ricaricare. Prima di portare più persone a «Completato» si vede chi va a libretto e chi resta com'era, col motivo; «Completa comunque…» e «Iscrivi comunque…» forzano solo chi spunti, con traccia nel registro attività.",
                     "Pronta: cosa manca e, in aula, foglio firme, QR d'aula e locandina.",
                     "«Salta per ora» non perde niente; finché mancano giornate o iscritti l'edizione mostra «Riprendi la preparazione».",
                     "Le edizioni «Online: slide + test» usano il loro percorso: slide, test, invio.",
@@ -1402,7 +1403,11 @@ GUIDA = {
             "blocchi": [
                 ("ul", [
                     "L'edizione è divisa in Prima · Durante · Dopo, con le azioni di ogni fase in cima alla pagina.",
-                    "«Tutti presenti» e poi Presente / Ritardo-uscita / Assente su ogni riga.",
+                    "«Tutti presenti» e poi Presente / Ritardo-uscita / Assente su ogni riga: si salva subito, senza ricaricare. "
+                    "✎ per ore, firme e note.",
+                    "Più persone insieme: clic, Maiusc+clic o «Seleziona i visibili», poi lo stato in basso (per i ritardi gli "
+                    "stessi orari). Se ci sono presenze già firmate chiede conferma con il numero; «Annulla» torna a prima "
+                    "dell'ultima azione.",
                     "QR d'aula: firma d'ingresso e uscita dal telefono con matricola e cognome, da 30' prima a 30' dopo la lezione.",
                     "«Apri il test ora»: test finale dal telefono con lo stesso QR (domande dell'edizione o del corso).",
                     "«Chiudi l'edizione»: esiti proposti da presenze e test, test su carta in percentuale, completamenti e attestati.",

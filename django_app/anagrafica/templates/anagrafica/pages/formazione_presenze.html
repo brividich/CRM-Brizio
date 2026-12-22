@@ -6,26 +6,6 @@
 {% block extra_head %}
 {% include "anagrafica/components/_hr_restyle.html" %}
 {% include "anagrafica/components/_fm_style.html" %}
-<style>
-/* Stili specifici della pagina presenze */
-.fm-toggle-btn{background:none;border:1px solid #d1d5db;border-radius:4px;padding:1px 6px;font-size:11px;cursor:pointer;color:#475569;min-width:22px;text-align:center}
-.fm-form-row>td{padding:0}
-.fm-form-panel{padding:12px 16px 16px;background:#f8fafc;border-top:1px solid #e2e8f0}
-body.theme-dark .fm-toggle-btn{border-color:var(--border);color:#94a3b8;background:var(--surface)}
-body.theme-dark .fm-form-panel{background:rgba(148,163,184,.06);border-color:var(--border)}
-.au-seg{display:inline-flex;border:1px solid #d1d9e3;border-radius:9px;overflow:hidden}
-.au-seg form{display:contents}
-.au-seg button{border:0;background:#fff;color:#475569;padding:5px 10px;font:600 12px inherit;font-family:inherit;cursor:pointer;border-left:1px solid #e2e8f0}
-.au-seg button:first-child{border-left:0}
-.au-seg button.on-p{background:#16a34a;color:#fff}.au-seg button.on-r{background:#d97706;color:#fff}.au-seg button.on-a{background:#dc2626;color:#fff}
-.au-ora{font-size:11.5px;color:#64748b;display:block}
-body.theme-dark .au-seg{border-color:var(--border)}body.theme-dark .au-seg button{background:var(--surface);color:#cbd5e1;border-color:var(--border)}
-/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
-body.theme-dark .au-seg button.on-p{background:#16a34a;color:#fff}
-body.theme-dark .au-seg button.on-r{background:#d97706;color:#fff}
-body.theme-dark .au-seg button.on-a{background:#dc2626;color:#fff}
-body.theme-dark .au-ora{color:var(--text-light)}
-</style>
 {% endblock %}
 
 {% block subnav %}{% include "anagrafica/components/subnav.html" %}{% endblock %}
@@ -68,8 +48,6 @@ body.theme-dark .au-ora{color:var(--text-light)}
       {% if lezione_successiva %}<a class="hr-btn hr-btn-outline" href="{% url 'anagrafica:formazione_lezione_presenze' sessione.pk lezione_successiva.pk %}" title="{{ lezione_successiva.argomento }}">Lezione {{ lezione_successiva.numero }} →</a>
       {% else %}<a class="hr-btn hr-btn-outline" href="{% url 'anagrafica:formazione_sessione_iscritti' sessione.pk %}" title="Ultima lezione: registra esiti e completamenti degli iscritti">Esiti e completamenti →</a>{% endif %}
       {% if is_editor and righe and not giornata_futura %}
-      <form method="post" action="{% url 'anagrafica:formazione_presenze_tutti' sessione.pk lezione.pk %}" style="display:inline;">{% csrf_token %}
-        <button class="hr-btn hr-btn-primary" type="submit" title="Presente per chi non ha ancora una presenza: poi tocchi solo chi manca">Tutti presenti</button></form>
       <a class="hr-btn hr-btn-outline" href="{% url 'anagrafica:formazione_aula_qr' sessione.pk %}" title="QR da mostrare in aula: firma d'ingresso e uscita dal telefono">QR d'aula</a>
       {% endif %}
       {% if is_editor and righe %}
@@ -81,53 +59,66 @@ body.theme-dark .au-ora{color:var(--text-light)}
     </div>
   </div>
 
-  {# ── KPI mini ────────────────────────────────────────────────────────────── #}
-  <div class="hr-metric-grid" style="margin-bottom:20px;">
-    <a class="hr-metric kpi-link" href="#lezione-registro" title="Vai al registro presenze della lezione: una riga per partecipante">
-      <div class="hr-metric-ico blue">👥</div>
-      <div class="hr-metric-body">
-        <div class="hr-metric-top">
-          <span class="hr-metric-lbl">Partecipanti</span>
-          <span class="hr-metric-val">{{ righe|length }}</span>
+  {# ── Pannello autocompilazione dal registro firmato ──────────────────────── #}
+  {% if is_editor and righe %}
+  <div id="panel-autocompila" style="display:none;margin-bottom:16px;">
+    <div class="hr-card" style="padding:16px 20px;">
+      <div style="font-size:13px;font-weight:700;color:#334155;margin-bottom:4px;">✍ Autocompila presenze dal registro firmato</div>
+      <p style="font-size:12px;color:#64748b;margin:0 0 12px;">
+        Spunta, per ciascun iscritto atteso, le firme presenti sul <strong>registro caricato</strong>
+        (ingresso e/o uscita). Alla conferma le presenze vengono compilate: <strong>Presente</strong> se
+        entrambe le firme, <strong>Parziale</strong> se una sola. Chi non ha spunte non viene modificato.
+      </p>
+      <form method="post" action="{% url 'anagrafica:formazione_registro_autocompila' sessione.pk lezione.pk %}">
+        {% csrf_token %}
+        <div style="overflow-x:auto;max-height:360px;border:1px solid #e2e8f0;border-radius:8px;">
+          <table class="hr-table" style="margin:0;">
+            <thead>
+              <tr>
+                <th>Dipendente</th>
+                <th style="width:120px;text-align:center;">Firma ingresso</th>
+                <th style="width:120px;text-align:center;">Firma uscita</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for r in righe %}
+              <tr>
+                <td style="font-weight:500;">{{ r.nome }}</td>
+                <td style="text-align:center;"><input type="checkbox" name="ingresso_{{ r.id }}" value="1" checked></td>
+                <td style="text-align:center;"><input type="checkbox" name="uscita_{{ r.id }}" value="1" checked></td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
         </div>
-        <div class="hr-metric-sub">Iscritti all'edizione</div>
-      </div>
-    </a>
-    <a class="hr-metric kpi-link" href="#lezione-registro" title="Vai al registro presenze: le righe con una presenza registrata sono questo numero">
-      <div class="hr-metric-ico green">✅</div>
-      <div class="hr-metric-body">
-        <div class="hr-metric-top">
-          <span class="hr-metric-lbl">Registrati</span>
-          <span class="hr-metric-val">{{ n_presenti }}</span>
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">
+          <button type="button" class="hr-btn hr-btn-ghost" onclick="toggleAutocompila()">Annulla</button>
+          <button type="submit" class="hr-btn hr-btn-primary">✍ Compila presenze</button>
         </div>
-        <div class="hr-metric-sub">Con presenza registrata</div>
-      </div>
-    </a>
-    <a class="hr-metric kpi-link" href="{% url 'anagrafica:formazione_sessione_detail' sessione.pk %}#sessione-lezioni" title="Apri le lezioni dell'edizione, dove si gestiscono orari e durata">
-      <div class="hr-metric-ico amber">⏱</div>
-      <div class="hr-metric-body">
-        <div class="hr-metric-top">
-          <span class="hr-metric-lbl">Durata</span>
-          <span class="hr-metric-val">{{ lezione.durata_ore }}h</span>
-        </div>
-        <div class="hr-metric-sub">{{ lezione.ora_inizio|time:"H:i" }} – {{ lezione.ora_fine|time:"H:i" }}</div>
-      </div>
-    </a>
-    <a class="hr-metric kpi-link" href="{% url 'anagrafica:formazione_sessione_detail' sessione.pk %}#sessione-lezioni" title="Apri le lezioni dell'edizione, dove si gestisce la data">
-      <div class="hr-metric-ico navy">📅</div>
-      <div class="hr-metric-body">
-        <div class="hr-metric-top">
-          <span class="hr-metric-lbl">Data</span>
-          <span class="hr-metric-val" style="font-size:14px;">{{ lezione.data|date:"d-m-Y" }}</span>
-        </div>
-        <div class="hr-metric-sub">{{ sessione.codice_sessione }}</div>
-      </div>
-    </a>
+      </form>
+    </div>
+  </div>
+  <script>
+  function toggleAutocompila() {
+    var el = document.getElementById('panel-autocompila');
+    el.style.display = el.style.display === 'none' ? 'block' : 'none';
+  }
+  </script>
+  {% endif %}
+
+  {# ── Registro presenze ───────────────────────────────────────────────────── #}
+  <div class="hr-card" id="lezione-registro">
+    {% if righe %}{% include "anagrafica/components/_presenze_registro.html" %}
+    {% else %}
+    <div style="padding:24px 16px;font-size:13px;color:#94a3b8;text-align:center;">
+      Nessun dipendente iscritto a questa edizione.
+    </div>
+    {% endif %}
   </div>
 
   {# ── Lettura della scansione del foglio con QR ───────────────────────────── #}
   {% if is_editor %}
-  <div class="hr-card" style="padding:16px 20px;margin-bottom:16px;">
+  <div class="hr-card" style="padding:16px 20px;margin-top:16px;">
     <div style="font-size:13px;font-weight:700;color:#334155;margin-bottom:4px;">▣ Leggi il foglio firme scansionato</div>
     <p style="font-size:12px;color:#64748b;margin:0 0 12px;">
       Carica la scansione di un <strong>foglio con QR</strong> emesso per questa giornata: il portale
@@ -155,205 +146,6 @@ body.theme-dark .au-ora{color:var(--text-light)}
     </p>
   </div>
   {% endif %}
-
-  {# ── Pannello autocompilazione dal registro firmato ──────────────────────── #}
-  {% if is_editor and righe %}
-  <div id="panel-autocompila" style="display:none;margin-bottom:16px;">
-    <div class="hr-card" style="padding:16px 20px;">
-      <div style="font-size:13px;font-weight:700;color:#334155;margin-bottom:4px;">✍ Autocompila presenze dal registro firmato</div>
-      <p style="font-size:12px;color:#64748b;margin:0 0 12px;">
-        Spunta, per ciascun iscritto atteso, le firme presenti sul <strong>registro caricato</strong>
-        (ingresso e/o uscita). Alla conferma le presenze vengono compilate: <strong>Presente</strong> se
-        entrambe le firme, <strong>Parziale</strong> se una sola. Chi non ha spunte non viene modificato.
-      </p>
-      <form method="post" action="{% url 'anagrafica:formazione_registro_autocompila' sessione.pk lezione.pk %}">
-        {% csrf_token %}
-        <div style="overflow-x:auto;max-height:360px;border:1px solid #e2e8f0;border-radius:8px;">
-          <table class="hr-table" style="margin:0;">
-            <thead>
-              <tr>
-                <th>Dipendente</th>
-                <th style="width:120px;text-align:center;">Firma ingresso</th>
-                <th style="width:120px;text-align:center;">Firma uscita</th>
-              </tr>
-            </thead>
-            <tbody>
-              {% for r in righe %}
-              <tr>
-                <td style="font-weight:500;">{{ r.nome }}</td>
-                <td style="text-align:center;"><input type="checkbox" name="ingresso_{{ r.enrollment.legacy_anagrafica_id }}" value="1" checked></td>
-                <td style="text-align:center;"><input type="checkbox" name="uscita_{{ r.enrollment.legacy_anagrafica_id }}" value="1" checked></td>
-              </tr>
-              {% endfor %}
-            </tbody>
-          </table>
-        </div>
-        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">
-          <button type="button" class="hr-btn hr-btn-ghost" onclick="toggleAutocompila()">Annulla</button>
-          <button type="submit" class="hr-btn hr-btn-primary">✍ Compila presenze</button>
-        </div>
-      </form>
-    </div>
-  </div>
-  <script>
-  function toggleAutocompila() {
-    var el = document.getElementById('panel-autocompila');
-    el.style.display = el.style.display === 'none' ? 'block' : 'none';
-  }
-  </script>
-  {% endif %}
-
-  {# ── Tabella presenze ────────────────────────────────────────────────────── #}
-  <div class="hr-card" id="lezione-registro">
-    <div class="hr-card-head">
-      <div class="hr-card-title">📋 Registro presenze</div>
-      {% if is_editor %}
-      <span style="font-size:11px;color:#94a3b8;">Tocca Presente o Assente; per ritardi e uscite anticipate usa ✏ (orari)</span>
-      {% endif %}
-    </div>
-
-    {% if righe %}
-    <div style="overflow-x:auto;">
-      <table class="hr-table">
-        <thead>
-          <tr>
-            {% if is_editor %}<th style="width:32px;"></th>{% endif %}
-            <th>Dipendente</th>
-            <th>Stato presenza</th>
-            <th>Ore effettive</th>
-            <th>Firma ingr.</th>
-            <th>Firma usc.</th>
-            <th>Note</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for riga in righe %}
-          <tr>
-            {% if is_editor %}
-            <td>
-              <button class="fm-toggle-btn"
-                      id="toggle-p-{{ riga.enrollment.pk }}"
-                      onclick="toggleFormRow('form-row-{{ riga.enrollment.pk }}', 'toggle-p-{{ riga.enrollment.pk }}')">✏</button>
-            </td>
-            {% endif %}
-            <td style="font-weight:500;">{{ riga.nome }}</td>
-            <td>
-              {% if is_editor and not giornata_futura %}
-              <span class="au-seg" role="group" aria-label="Presenza di {{ riga.nome }}">
-                <form method="post" action="{% url 'anagrafica:formazione_presenza_rapida' sessione.pk lezione.pk %}">{% csrf_token %}<input type="hidden" name="legacy_anagrafica_id" value="{{ riga.enrollment.legacy_anagrafica_id }}">
-                  <button type="submit" name="stato" value="PRESENTE" class="{% if riga.presenza.stato_presenza == 'PRESENTE' %}on-p{% endif %}">Presente</button>
-                  <button type="button" class="{% if riga.presenza.stato_presenza == 'PARZIALE' %}on-r{% endif %}" onclick="toggleFormRow('form-row-{{ riga.enrollment.pk }}', 'toggle-p-{{ riga.enrollment.pk }}')">Ritardo / uscita</button>
-                  <button type="submit" name="stato" value="ASSENTE_INGIUST" class="{% if riga.presenza.stato_presenza == 'ASSENTE_INGIUST' or riga.presenza.stato_presenza == 'ASSENTE_GIUST' %}on-a{% endif %}">Assente</button>
-                </form>
-              </span>
-              {% elif riga.presenza %}
-                {% if riga.presenza.stato_presenza == "PRESENTE" %}
-                  <span class="fm-pill fm-pill-valid">✓ Presente</span>
-                {% elif riga.presenza.stato_presenza == "ASSENTE_GIUST" %}
-                  <span class="fm-pill fm-pill-warning">J Giustificato</span>
-                {% elif riga.presenza.stato_presenza == "ASSENTE_INGIUST" %}
-                  <span class="fm-pill fm-pill-expired">✗ Assente</span>
-                {% elif riga.presenza.stato_presenza == "PARZIALE" %}
-                  <span class="fm-pill fm-pill-warning"
-                        style="background:#fff7ed;color:#c2410c;border-color:#fed7aa;">P Parziale</span>
-                {% else %}
-                  <span class="fm-pill fm-pill-missing">{{ riga.presenza.get_stato_presenza_display }}</span>
-                {% endif %}
-              {% else %}
-                <span style="font-size:11px;color:#94a3b8;">— Non registrata</span>
-              {% endif %}
-            </td>
-            <td style="font-size:12px;color:#475569;">
-              {% if riga.presenza and riga.presenza.ore_effettive %}{{ riga.presenza.ore_effettive }}h{% else %}—{% endif %}
-            </td>
-            <td style="font-size:12px;color:#475569;text-align:center;">
-              {% if riga.presenza %}
-                {% if riga.presenza.firma_ingresso %}✓{% if riga.presenza.ora_ingresso %}<span class="au-ora">{{ riga.presenza.ora_ingresso|time:"H:i" }}{% if riga.presenza.signature_method == "DIGITALE" %} · telefono{% endif %}</span>{% endif %}{% else %}—{% endif %}
-              {% else %}—{% endif %}
-            </td>
-            <td style="font-size:12px;color:#475569;text-align:center;">
-              {% if riga.presenza %}
-                {% if riga.presenza.firma_uscita %}✓{% if riga.presenza.ora_uscita %}<span class="au-ora">{{ riga.presenza.ora_uscita|time:"H:i" }}</span>{% endif %}{% else %}—{% endif %}
-              {% else %}—{% endif %}
-            </td>
-            <td style="font-size:12px;color:#475569;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
-              {% if riga.presenza %}{{ riga.presenza.note|default:"—" }}{% else %}—{% endif %}
-            </td>
-          </tr>
-
-          {# ── Form inline registrazione/modifica presenza ─────────────────── #}
-          {% if is_editor %}
-          <tr id="form-row-{{ riga.enrollment.pk }}" class="fm-form-row" data-fm-detail-row="1" style="display:none;">
-            <td colspan="7">
-              <div class="fm-form-panel">
-                <div style="font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;
-                            letter-spacing:.06em;margin-bottom:10px;">
-                  Presenza — {{ riga.nome }}
-                </div>
-                <form method="post"
-                      action="{% url 'anagrafica:formazione_presenza_set' sessione.pk lezione.pk %}"
-                      class="fm-inline-form"
-                      style="display:flex;flex-direction:column;align-items:stretch;gap:8px;">
-                  {% csrf_token %}
-                  <input type="hidden" name="legacy_anagrafica_id" value="{{ riga.enrollment.legacy_anagrafica_id }}">
-                  <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;">
-                    <div class="fm-f" style="grid-column:1/3;">
-                      <label>Stato presenza *</label>
-                      <select name="stato_presenza" required class="fm-input fm-select">
-                        {% for val, lbl in STATO_PRESENZA_CHOICES %}
-                        <option value="{{ val }}"
-                          {% if riga.presenza and riga.presenza.stato_presenza == val %}selected{% endif %}>
-                          {{ lbl }}
-                        </option>
-                        {% endfor %}
-                      </select>
-                    </div>
-                    <div class="fm-f">
-                      <label>Ore effettive</label>
-                      <input type="number" name="ore_effettive" min="0" step="0.25"
-                             value="{% if riga.presenza and riga.presenza.ore_effettive %}{{ riga.presenza.ore_effettive }}{% endif %}"
-                             class="fm-input" placeholder="{{ lezione.durata_ore }}">
-                    </div>
-                    <div class="fm-f" style="justify-content:flex-end;">
-                      <label style="display:flex;align-items:center;gap:6px;font-weight:400;cursor:pointer;margin-top:auto;padding-bottom:3px;">
-                        <input type="checkbox" name="firma_ingresso"
-                               {% if riga.presenza and riga.presenza.firma_ingresso %}checked{% endif %}
-                               style="width:auto;cursor:pointer;"> Firma ingresso
-                      </label>
-                      <label style="display:flex;align-items:center;gap:6px;font-weight:400;cursor:pointer;">
-                        <input type="checkbox" name="firma_uscita"
-                               {% if riga.presenza and riga.presenza.firma_uscita %}checked{% endif %}
-                               style="width:auto;cursor:pointer;"> Firma uscita
-                      </label>
-                    </div>
-                    <div class="fm-f" style="grid-column:1/-1;">
-                      <label>Note</label>
-                      <input type="text" name="note" maxlength="500" class="fm-input"
-                             value="{% if riga.presenza %}{{ riga.presenza.note|escapejs }}{% endif %}">
-                    </div>
-                  </div>
-                  <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:4px;">
-                    <button type="button" class="hr-btn hr-btn-ghost"
-                            onclick="toggleFormRow('form-row-{{ riga.enrollment.pk }}', 'toggle-p-{{ riga.enrollment.pk }}')">
-                      Annulla
-                    </button>
-                    <button type="submit" class="hr-btn hr-btn-primary">Salva presenza</button>
-                  </div>
-                </form>
-              </div>
-            </td>
-          </tr>
-          {% endif %}
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
-    {% else %}
-    <div style="padding:24px 16px;font-size:13px;color:#94a3b8;text-align:center;">
-      Nessun dipendente iscritto a questa edizione.
-    </div>
-    {% endif %}
-  </div>
 
   {# ── Registro firme firmato (livello lezione) ────────────────────────────── #}
   <div class="hr-card" style="margin-top:16px;">
@@ -420,18 +212,4 @@ body.theme-dark .au-ora{color:var(--text-light)}
   </div>
 
 </div>
-
-<script>
-function toggleFormRow(rowId, btnId) {
-  const row = document.getElementById(rowId);
-  const btn = document.getElementById(btnId);
-  if (row.style.display === 'none') {
-    row.style.display = '';
-    if (btn) btn.textContent = '✕';
-  } else {
-    row.style.display = 'none';
-    if (btn) btn.textContent = '✏';
-  }
-}
-</script>
 {% endblock %}
