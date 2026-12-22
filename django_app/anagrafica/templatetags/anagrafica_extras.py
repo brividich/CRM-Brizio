@@ -11,6 +11,14 @@ from core import naming
 register = template.Library()
 
 
+@register.filter(name="livello_num")
+def livello_num(codice):
+    """Livello di una competenza come numero 0-3 ('' se non valutata)."""
+    from anagrafica.models_skillmatrix import numero_competenza
+
+    return numero_competenza(codice)
+
+
 @register.filter(name="get_valore")
 def get_valore(valori, chiave):
     """Testo di una colonna configurabile dell'elenco (``riga["valori"][chiave] = (testo, ordine)``)."""

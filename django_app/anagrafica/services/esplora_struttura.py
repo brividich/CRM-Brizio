@@ -21,7 +21,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from ..models import AreaAziendale, CentroDiCosto, DipendenteRuoloOperativo, RuoloOperativo
-from ..models_skillmatrix import AbilitazioneMacchinaVoce, VoceMacchinaCatalogo
+from ..models_skillmatrix import AbilitazioneMacchina, LivelloCompetenza, VoceMacchinaCatalogo, numero_competenza
 from . import capo_team, mansionario_struttura, struttura_vista
 from .reparto_canonico import build_area_canonica_map
 
@@ -356,7 +356,7 @@ def _conteggi_voci(mansioni_ids) -> dict[int, int]:
 
 
 def _competenze_colonna(scelti, m) -> list:
-    return [_voce(v.pk, v.nome, sotto=f"minimo {v.livello_minimo}" + (" · bloccante" if v.bloccante else ""),
+    return [_voce(v.pk, v.nome, sotto="con requisito formale" if v.corso_id or v.qualifica_id or v.processo_mpq_id else "",
                   url_=url(centro=scelti["centro"], area=scelti["area"], ruolo=scelti["ruolo"], mansione=m.pk, competenza=v.pk),
                   scelta=scelti["competenza"] == v.pk)
             for v in VoceMacchinaCatalogo.objects.filter(mansione=m, attiva=True).order_by("ordine", "nome")]
@@ -626,11 +626,12 @@ def _dettaglio_mansione(d: Dati, s, m) -> dict:
 
 
 def _dettaglio_competenza(d: Dati, voce) -> dict:
-    valutazioni = list(AbilitazioneMacchinaVoce.objects.filter(
-        voce=voce, abilitazione__in_lista=True).select_related("abilitazione"))
-    valutazioni = [v for v in valutazioni if v.abilitazione.legacy_anagrafica_id in d.in_forza]
-    nomi = struttura_vista._nomi([v.abilitazione.legacy_anagrafica_id for v in valutazioni])
-    dati = [("Livello minimo", voce.get_livello_minimo_display()), ("Bloccante", "Sì" if voce.bloccante else "No")]
+    in_lista = set(AbilitazioneMacchina.objects.filter(competenza_id=voce.mansione_id, in_lista=True)
+                   .values_list("legacy_anagrafica_id", flat=True))
+    valutazioni = [v for v in LivelloCompetenza.objects.filter(catalogo_id=voce.catalogo_id)
+                   if v.legacy_anagrafica_id in d.in_forza and v.legacy_anagrafica_id in in_lista]
+    nomi = struttura_vista._nomi([v.legacy_anagrafica_id for v in valutazioni])
+    dati = []
     if voce.corso_id:
         dati.append(("Corso richiesto", voce.corso.titolo))
     if voce.qualifica_id:
@@ -645,9 +646,8 @@ def _dettaglio_competenza(d: Dati, voce) -> dict:
             if m is not None:
                 altre.append({"nome": m.nome, "sotto": "stessa competenza su un'altra mansione",
                               "url": d.url_mansione(m, competenza=v.pk)})
-    persone = [{"id": v.abilitazione.legacy_anagrafica_id,
-                "nome": nomi.get(v.abilitazione.legacy_anagrafica_id) or f"#{v.abilitazione.legacy_anagrafica_id}",
-                "nota": f"livello {v.livello}"} for v in valutazioni]
+    persone = [{"id": v.legacy_anagrafica_id, "nome": nomi.get(v.legacy_anagrafica_id) or f"#{v.legacy_anagrafica_id}",
+                "nota": f"livello {numero_competenza(v.livello)}"} for v in valutazioni]
     persone.sort(key=lambda p: p["nome"].casefold())
     return {
         "tipo": "Competenza", "titolo": voce.nome, "testo": voce.descrizione, "dati": dati,

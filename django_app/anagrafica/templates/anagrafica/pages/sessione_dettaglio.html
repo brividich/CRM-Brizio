@@ -1,5 +1,5 @@
 {% extends "core/base.html" %}
-{% load l10n %}
+{% load l10n %}{% load anagrafica_extras %}
 
 {% block title %}Sessione {{ s.codice }} | Anagrafica{% endblock %}
 
@@ -86,7 +86,7 @@ body.theme-dark .sf-evid.sf-manca { color:#fbbf24; }
             {% elif g.modalita == "A" %}<span class="sf-evid">Tutor: {{ g.tutor_nome|default:"da indicare" }}{% if g.ore %} · {{ g.ore }} ore{% endif %}{% if g.dal %} · dal {{ g.dal|date:"d/m/Y" }}{% endif %}{% if g.al %} al {{ g.al|date:"d/m/Y" }}{% endif %}{% if g.registro_mod040 %} · <a href="{% url 'anagrafica:sessione_file_riga' s.pk 'mod040' g.pk %}">registro MOD.040</a>{% elif not p %} · registro MOD.040 da caricare{% endif %}</span>
             {% elif g.modalita == "C" %}<span class="sf-evid">{% if g.corso.da_verificare %}<b>Corso da verificare</b> · {% endif %}{% if g.edizione %}Edizione {{ g.edizione.codice_sessione }} · {% endif %}{% if g.corso %}{{ g.corso.codice }} · {{ g.corso.titolo }}{% else %}{{ g.docente_ente|default:"Corso da indicare" }}{% endif %}{% if g.data_corso %} · {{ g.data_corso|date:"d/m/Y" }}{% endif %}{% if g.verifica %} · verifica: {{ g.get_verifica_display|lower }}{% endif %}</span>{% endif %}
             {% if x.corso_richiesto and not g.fatta %}<span class="sf-evid{% if x.requisito.corso %} sf-manca{% endif %}">Corso richiesto: «{{ x.corso_richiesto.titolo }}» · {% if x.requisito.corso %}mancante{% else %}valido{% endif %}{% if x.iscrizione and x.requisito.corso %} · edizione {{ x.iscrizione.sessione.codice_sessione }}: {{ x.iscrizione.get_stato_display|lower }}{% endif %}</span>{% endif %}
-            {% if x.requisito and not x.requisito.corso or x.requisito and g.fatta %}<span class="sf-evid sf-manca">Requisito formale mancante: {{ x.requisito.testo }}{% if g.fatta %} · rivaluta a I o completa il requisito{% endif %}</span>{% endif %}
+            {% if x.requisito and not x.requisito.corso or x.requisito and g.fatta %}<span class="sf-evid sf-manca">Requisito formale mancante: {{ x.requisito.testo }}{% if g.fatta %} · rivaluta a 0 o completa il requisito{% endif %}</span>{% endif %}
             {% if x.pronta %}<span class="sf-evid sf-ok">Corso completato: pronta da valutare</span>{% endif %}
             {% if not g.fatta and g.fine_prevista %}<span class="sf-evid{% if g.in_ritardo %} sf-manca{% endif %}">Fine prevista: {{ g.fine_prevista|date:"d/m/Y" }}{% if g.in_ritardo %} · in ritardo: valuta o sposta la data{% endif %}</span>{% endif %}
             {% if g.in_matrice_il and g.stato == "positiva" %}<span class="sf-evid sf-ok">Nella skill matrix dal {{ g.in_matrice_il|date:"d/m/Y" }}</span>{% endif %}
@@ -98,7 +98,7 @@ body.theme-dark .sf-evid.sf-manca { color:#fbbf24; }
           <td>{% if x.raggiunto %}{% include "anagrafica/partials/_esplora_livello.html" with l=x.raggiunto %}{% else %}<span class="sf-attesa">—</span>{% endif %}</td>
           <td><span class="es-s-stato {% if g.fatta %}es-s-stato-ok{% elif g.stato == 'in_acquisizione' %}es-s-stato-warning{% else %}es-s-stato-info{% endif %}">{{ g.get_stato_display }}</span></td>
           <td><div class="sf-azioni">{% if not x.motivo_non_valuta %}{% if not p or g.modalita != "A" or not g.fatta and not p.rendicontato %}<button type="button" class="rq-btn rq-btn-s" data-sf-valuta="{{ g.pk }}"
-                data-nome="{{ g.competenza_nome }}" data-richiesto="{{ g.livello_richiesto }}" data-modo="{{ g.modalita }}"
+                data-nome="{{ g.competenza_nome }}" data-richiesto="{{ g.livello_richiesto|livello_num }}" data-modo="{{ g.modalita }}"
                 data-livello="{{ g.livello_raggiunto }}" data-nota="{{ g.nota }}" data-descrizione="{{ g.descrizione }}"
                 data-verifica-il="{{ g.data_verifica|date:'Y-m-d' }}" data-tutor="{{ g.tutor_nome }}" data-dal="{{ g.dal|date:'Y-m-d' }}"
                 data-al="{{ g.al|date:'Y-m-d' }}" data-ore="{{ g.ore|default_if_none:'' }}" data-registro="{% if g.registro_mod040 %}1{% endif %}"
@@ -259,7 +259,7 @@ body.theme-dark .sf-evid.sf-manca { color:#fbbf24; }
         <div><label class="sf-l">Verifica</label><div class="rq-scelte">{% for c, n in verifiche %}<label><input type="radio" name="verifica" value="{{ c }}"> {{ n }}</label>{% endfor %}</div></div>
       </div>
       <div><label class="sf-l">Livello raggiunto <span id="sf-richiesto"></span></label>
-        <div class="rq-scelte"><label><input type="radio" name="livello" value="" checked> Non ancora</label>{% for l in livelli %}<label><input type="radio" name="livello" value="{{ l.codice }}"> {{ l.codice }} · {{ l.parola }}</label>{% endfor %}</div>
+        <div class="rq-scelte"><label><input type="radio" name="livello" value="" checked> Non ancora</label>{% for l in livelli %}<label><input type="radio" name="livello" value="{{ l.valore }}"> {{ l.codice }} · {{ l.parola }}</label>{% endfor %}</div>
         <div class="sf-tetto" id="sf-tetto"></div>
       </div>
       <div><label class="sf-l" for="sf-nota">Nota</label><input type="text" id="sf-nota" name="nota" maxlength="500"></div>
@@ -384,7 +384,7 @@ body.theme-dark .sf-evid.sf-manca { color:#fbbf24; }
       }
       document.getElementById('sf-percorso').classList.toggle('is-visibile', !d.modo && !!d.pModo);
       var tetto = document.getElementById('sf-tetto');
-      tetto.textContent = d.requisito ? 'Manca il requisito formale (' + d.requisito + '): la competenza resta al massimo a «I – in formazione».' : '';
+      tetto.textContent = d.requisito ? 'Manca il requisito formale (' + d.requisito + '): la competenza resta a 0.' : '';
       tetto.classList.toggle('is-visibile', !!d.requisito);
       document.getElementById('sf-registro-ok').textContent = d.registro ? '· già caricato, puoi sostituirlo' : '';
       mostraGruppo();

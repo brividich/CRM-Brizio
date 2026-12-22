@@ -7,7 +7,7 @@
 {% include "anagrafica/components/_hr_restyle.html" %}
 {% include "anagrafica/components/_fm_style.html" %}
 <link rel="stylesheet" href="{% static 'anagrafica/css/formazione_design.css' %}?v=16">
-<link rel="stylesheet" href="{% static 'anagrafica/css/mansionario.css' %}?v=10">
+<link rel="stylesheet" href="{% static 'anagrafica/css/mansionario.css' %}?v=11">
 {% include "anagrafica/components/_multiselect_picker.html" %}
 {% endblock %}
 
@@ -87,11 +87,11 @@
       {# ── 4. Competenze ── #}
       <section class="mnw-passo" data-mnw-passo="4" aria-labelledby="mnw-t4">
         <h2 id="mnw-t4">Quali competenze servono?</h2>
-        <p class="mnw-intro">Il livello della persona sulla mansione si calcola da queste competenze ({{ regole.regola_label|lower }}); è operativa da <b>{{ regole.soglia }}</b>. Una competenza <b>bloccante</b> sotto il minimo rende la persona non abilitata. Puoi anche lasciarle per dopo.</p>
+        <p class="mnw-intro">Il livello della persona sulla mansione si calcola da queste competenze ({{ regole.regola_label }}); è operativa da <b>{{ regole.soglia }}</b>. Se manca il requisito formale la competenza resta a 0. Puoi anche lasciarle per dopo.</p>
         <input type="hidden" name="n_righe" value="{{ dati.righe|length|add:3 }}" data-mnw-n>
         <div class="mst-scroll">
           <table class="fmd-table mnw-comp" data-fm-table-skip="1">
-            <thead><tr><th>Competenza</th><th>Livello minimo</th><th>Bloccante</th><th>Requisito formale</th><th class="mst-c"><span class="fmd-sr">Togli</span></th></tr></thead>
+            <thead><tr><th>Competenza</th><th>Requisito formale</th><th class="mst-c"><span class="fmd-sr">Togli</span></th></tr></thead>
             <tbody data-mnw-righe>
             {% for r in dati.righe %}{% include "anagrafica/components/_mansionario_nuova_riga.html" with i=forloop.counter0 riga=r %}{% endfor %}
             {% with n=dati.righe|length %}
@@ -145,7 +145,7 @@
     return Array.prototype.map.call(f.querySelectorAll('[data-mnw-riga]'),function(tr){
       var n=tr.querySelector('[data-c=nome]').value.trim();if(!n)return null;
       var req=tr.querySelector('[data-c=req]');
-      return {nome:n,min:tr.querySelector('[data-c=min]').value,bl:tr.querySelector('[data-c=bl]').checked,
+      return {nome:n,
               req:req.value?req.options[req.selectedIndex].textContent.trim():''};
     }).filter(Boolean);
   }
@@ -158,7 +158,7 @@
     var dd=r.querySelector('[data-r=competenze]');dd.textContent='';
     if(!co.length){dd.textContent='nessuna (le aggiungi dopo)';}
     else{var ul=document.createElement('ul');co.forEach(function(c){var li=document.createElement('li');
-      li.textContent=c.nome+' · minimo '+c.min+(c.bl?' · bloccante':'')+(c.req?' · '+c.req:'');ul.appendChild(li);});dd.appendChild(ul);}
+      li.textContent=c.nome+(c.req?' · '+c.req:'');ul.appendChild(li);});dd.appendChild(ul);}
     var m=f.querySelector('[data-mnw-mancano]');m.textContent='';
     [[!ru.length,'Senza ruolo: finirà in «Da collegare a un ruolo».'],[!rep.value,'Senza reparto: il refresh del caporeparto non la vede.'],
      [!ri.length,'Senza mansione di rischio: DPI, visite e schede di sicurezza non si ricavano.'],[!co.length,'Senza competenze: varrà il livello messo a mano.']]

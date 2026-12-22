@@ -285,7 +285,7 @@ def dettaglio(request, pk: int):
         "avviso_apertura": "" if sessione or richiesta.senza_sessione else sessioni.avviso_apertura(richiesta),
         "r": richiesta, "persona": riga["persona"], "tocca_a": riga["tocca_a"], "passi": svc.passi(richiesta),
         "fabbisogno": fabbisogno, "da_formare": sum(1 for f in fabbisogno if not f["presente"]),
-        "livello": esplora_semplice.livello(richiesta.livello), "legenda": esplora_semplice.LEGENDA,
+        "livello": esplora_semplice.livello(richiesta.livello), "legenda": esplora_semplice.LEGENDA_COMPETENZE,
         "sigla": svc.sigla_approva(richiesta), "motivo_non_decide": svc.motivo_non_decide(a, richiesta),
         "puo_approva_apri": bool(a.gestione and not richiesta.senza_sessione and not sessione
                                  and not sessioni.avviso_apertura(richiesta)),

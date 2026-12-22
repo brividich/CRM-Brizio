@@ -1,4 +1,4 @@
-{# Finestre del percorso nella sessione: periodo e tutor, rendiconto delle ore. #}
+{% load anagrafica_extras %}{# Finestre del percorso nella sessione: periodo e tutor, rendiconto delle ore. #}
 {% if puo_imposta %}
 <div class="sf-modal" id="pf-imposta" role="dialog" aria-modal="true" aria-labelledby="pf-imposta-titolo">
   <form class="sf-box" method="post" action="{% url 'anagrafica:percorso_imposta' s.pk %}">
@@ -45,8 +45,8 @@
       <div data-pf-modo="totale" hidden><label class="sf-l" for="pf-r-totale">Ore totali</label><input type="number" id="pf-r-totale" name="ore_totali" min="0.5" step="0.5" value="{% if p.ore_totali %}{{ p.ore_totali|stringformat:'s' }}{% endif %}"></div>
       <div><label class="sf-l" for="pf-r-attivita">Attività svolte (vanno nel MOD.040)</label><textarea id="pf-r-attivita" name="attivita" rows="3">{{ p.attivita }}</textarea></div>
       {% if p_righe %}<div><label class="sf-l">Livello raggiunto</label>
-        {% for x in p_righe %}<div class="pf-livello"><span>{{ x.r.competenza_nome }}{% if partecipanti|length > 1 %} · {{ x.persona }}{% endif %} <small class="sf-evid" style="display:inline">richiesto {{ x.r.livello_richiesto }}</small></span>
-          <select name="livello_{{ x.r.pk }}" aria-label="Livello raggiunto in {{ x.r.competenza_nome }}"><option value="">Non ancora</option>{% for l in livelli %}<option value="{{ l.codice }}"{% if x.r.livello_raggiunto == l.codice %} selected{% endif %}>{{ l.codice }} · {{ l.parola }}</option>{% endfor %}</select></div>{% endfor %}</div>{% endif %}
+        {% for x in p_righe %}<div class="pf-livello"><span>{{ x.r.competenza_nome }}{% if partecipanti|length > 1 %} · {{ x.persona }}{% endif %} <small class="sf-evid" style="display:inline">richiesto {{ x.r.livello_richiesto|livello_num }}</small></span>
+          <select name="livello_{{ x.r.pk }}" aria-label="Livello raggiunto in {{ x.r.competenza_nome }}"><option value="">Non ancora</option>{% for l in livelli %}<option value="{{ l.valore }}"{% if x.r.livello_raggiunto == l.valore %} selected{% endif %}>{{ l.codice }} · {{ l.parola }}</option>{% endfor %}</select></div>{% endfor %}</div>{% endif %}
     </div>
     <div class="sf-piede"><button type="button" class="rq-btn" data-sf-chiudi>Annulla</button><button type="submit" class="rq-btn rq-btn-p">Salva il rendiconto</button></div>
   </form>

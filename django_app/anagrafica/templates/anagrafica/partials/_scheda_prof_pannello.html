@@ -1,4 +1,4 @@
-{% if tipo == "persona" %}
+{% load anagrafica_extras %}{% if tipo == "persona" %}
 <div data-sp-titolo="{{ nome }}">
   <div class="sp-p-tipo">Persona</div>
   <h2 class="sp-p-titolo">{{ nome }}</h2>
@@ -27,7 +27,7 @@
 <div data-sp-titolo="{{ m.nome }}">
   <div class="sp-p-tipo">Mansione di {{ nome }}</div>
   <h2 class="sp-p-titolo">{{ m.nome }}</h2>
-  <div class="sp-p-sotto">{% include "anagrafica/partials/_esplora_livello.html" with l=m.livello %} · <span class="es-s-stato es-s-stato-{{ m.tono }}">{{ m.stato }}</span></div>
+  <div class="sp-p-sotto">{% include "anagrafica/partials/_esplora_livello.html" with l=m.livello vuoto="Nessun livello" %} · <span class="es-s-stato es-s-stato-{{ m.tono }}">{{ m.stato }}</span></div>
   <section class="sp-p-sez">
     <h3>Competenze della mansione: {{ m.competenze|length }}</h3>
     {% if m.competenze %}
@@ -63,7 +63,7 @@
   <section class="sp-p-sez">
     <h3>Storico dei livelli</h3>
     {% if storico %}
-    <ul class="sp-p-lista">{% for s in storico %}<li><b>{{ s.livello_prima|default:"Nessuno" }} → {{ s.livello|default:"tolto" }}</b><small>{{ s.valutato_il|date:"d/m/Y" }}{% if s.valutato_da %} · {{ s.valutato_da }}{% endif %}</small></li>{% endfor %}</ul>
+    <ul class="sp-p-lista">{% for s in storico %}<li><b>{{ s.livello_prima|livello_num|default:"Non valutata" }} → {{ s.livello|livello_num|default:"tolto" }}</b><small>{{ s.valutato_il|date:"d/m/Y" }}{% if s.valutato_da %} · {{ s.valutato_da }}{% endif %}</small></li>{% endfor %}</ul>
     {% else %}<p class="sp-p-vuoto">Nessuna valutazione registrata.</p>{% endif %}
   </section>
   <div class="sp-p-azioni">

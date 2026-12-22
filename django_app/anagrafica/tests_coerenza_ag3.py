@@ -27,6 +27,7 @@ from .models import (
     DipendenteAnagraficaAziendale,
     DipendenteQualifica,
     DipendenteRuoloOperativo,
+    LivelloCompetenza,
     LivelloSkm,
     RuoloOperativo,
     RuoloQualifica,
@@ -264,7 +265,7 @@ class CoperturaMacchineTests(TestCase):
         for p in (p1, p2):
             ab = AbilitazioneMacchina.objects.create(legacy_anagrafica_id=p.pk, asset=self.asset,
                                                      competenza=self.mansione, livello=LivelloSkm.AUTONOMO)
-            ab.voci.create(voce=voce, livello="U")
+            LivelloCompetenza.objects.create(legacy_anagrafica_id=p.pk, catalogo_id=voce.catalogo_id, livello="U")
         DipendenteQualifica.objects.create(legacy_anagrafica_id=p1.pk, tipo=patentino,
                                            data_scadenza=_oggi() + timedelta(days=200))
         soglia = SogliaCopertura.objects.create(nome="Copertura req AG3", asset=self.asset, minimo_abilitati=2,

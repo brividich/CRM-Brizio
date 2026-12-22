@@ -5,14 +5,15 @@ from django.test import TestCase
 
 from assets.models import Asset
 
-from .models import AbilitazioneMacchina, CompetenzaSkm, LivelloSkm, SkillMatrixConfig
+from .models import AbilitazioneMacchina, CompetenzaSkm, LivelloSkm
 from .services import skillmatrix_resolver as R
+from .tests_mansionario import regole_di_prima
 
 
 class ResolverTests(TestCase):
     def setUp(self):
-        # Soglia operativa = U (default). Macchina A in reparto "Officina".
-        SkillMatrixConfig.get_instance()
+        # Soglia operativa = U. Macchina A in reparto "Officina".
+        regole_di_prima()
         self.a = Asset.objects.create(asset_tag="CNC-A", name="Macchina A",
                                       asset_type="CNC", reparto="Officina")
         CompetenzaSkm.objects.create(competenza_key="A", tipo="macchina", asset=self.a)

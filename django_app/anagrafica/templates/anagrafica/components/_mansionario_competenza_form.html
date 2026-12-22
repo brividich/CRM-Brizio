@@ -1,6 +1,6 @@
 {% load l10n %}{% comment %}
 Form di una competenza della mansione (Mansionario). Parametri: mansione, voce (None = nuova),
-livelli_label, corsi_opts, qualifiche_opts, processi_opts. Gli id dei campi hanno il suffisso
+corsi_opts, qualifiche_opts, processi_opts. Gli id dei campi hanno il suffisso
 della voce, così più form nella stessa pagina non collidono.
 {% endcomment %}
 {% with sfx=voce.pk|default:"new" %}
@@ -9,9 +9,6 @@ della voce, così più form nella stessa pagina non collidono.
   {% if voce %}<input type="hidden" name="voce" value="{{ voce.pk }}"><input type="hidden" name="ordine" value="{{ voce.ordine }}">{% endif %}
   <div class="mns-form-inline">
     <div class="fm-form-field"><label for="mc-nome-{{ sfx }}">Competenza</label><input id="mc-nome-{{ sfx }}" name="nome" class="fm-input" maxlength="150" required placeholder="es. Set-up macchina" value="{{ voce.nome|default:'' }}" list="mc-catalogo" autocomplete="off"></div>
-    <div class="fm-form-field"><label for="mc-min-{{ sfx }}">Livello minimo</label>
-      <select id="mc-min-{{ sfx }}" name="livello_minimo" class="fm-input fm-select">{% for k, v in livelli_label %}<option value="{{ k }}" title="{{ v }}"{% if voce and voce.livello_minimo == k or not voce and k == "U" %} selected{% endif %}>{{ k }} · {{ v }}</option>{% endfor %}</select></div>
-    <label class="mns-check" for="mc-blocc-{{ sfx }}"><input id="mc-blocc-{{ sfx }}" type="checkbox" name="bloccante"{% if voce.bloccante %} checked{% endif %}>Bloccante</label>
     <div class="fm-form-field"><label for="mc-corso-{{ sfx }}">Corso richiesto</label>
       <select id="mc-corso-{{ sfx }}" name="corso" class="fm-input fm-select"><option value="">— nessuno —</option>{% for c in corsi_opts %}<option value="{{ c.pk }}"{% if voce and voce.corso_id == c.pk %} selected{% endif %}>{{ c.titolo }}</option>{% endfor %}</select></div>
     <div class="fm-form-field"><label for="mc-qual-{{ sfx }}">Qualifica o patentino</label>

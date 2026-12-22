@@ -6,7 +6,7 @@ lega per nome. Da qui:
 
 - una competenza si rinomina una volta e vale per tutte le mansioni;
 - due voci scritte in modo diverso si uniscono;
-- il livello già valutato su una mansione si propone sulle altre (``livelli_noti``);
+- la persona ha un solo livello per competenza (``LivelloCompetenza``), valido su tutte le mansioni;
 - la matrice persone × competenze dice chi sa fare cosa, al di là della mansione.
 """
 from __future__ import annotations
@@ -14,9 +14,10 @@ from __future__ import annotations
 import re
 
 from django.db import transaction
+from django.utils import timezone
 
 from ..models import (
-    AbilitazioneMacchina, AbilitazioneMacchinaVoce, CompetenzaCatalogo, CompetenzaSkm, ValutazioneCompetenzaStorico,
+    AbilitazioneMacchina, CompetenzaCatalogo, CompetenzaSkm, LivelloCompetenza, ValutazioneCompetenzaStorico,
     VoceMacchinaCatalogo, ordinale_livello,
 )
 
@@ -47,8 +48,7 @@ def elenco() -> list[dict]:
     voci = list(VoceMacchinaCatalogo.objects.filter(catalogo__isnull=False, attiva=True, mansione__isnull=False)
                 .select_related("mansione", "catalogo", "corso").order_by("mansione__display"))
     valutate: dict[int, set[int]] = {}
-    for cat_id, lid in (AbilitazioneMacchinaVoce.objects.filter(voce__catalogo__isnull=False)
-                        .values_list("voce__catalogo_id", "abilitazione__legacy_anagrafica_id")):
+    for cat_id, lid in LivelloCompetenza.objects.values_list("catalogo_id", "legacy_anagrafica_id"):
         valutate.setdefault(cat_id, set()).add(lid)
     righe: dict[int, dict] = {}
     for v in voci:
@@ -98,39 +98,58 @@ def unisci(da: CompetenzaCatalogo, in_: CompetenzaCatalogo) -> int:
         nomi = ", ".join(CompetenzaSkm.objects.filter(pk__in=doppie).order_by("display").values_list("display", flat=True))
         raise ValueError(f"Queste mansioni hanno già entrambe le competenze: {nomi}. Togline una dalla mansione, poi unisci.")
     n = VoceMacchinaCatalogo.objects.filter(catalogo=da).update(catalogo=in_, nome=in_.nome)
+    # Chi ha un livello su tutte e due tiene quello della competenza che resta.
+    gia = set(LivelloCompetenza.objects.filter(catalogo=in_).values_list("legacy_anagrafica_id", flat=True))
+    for x in LivelloCompetenza.objects.filter(catalogo=da):
+        if x.legacy_anagrafica_id in gia:
+            x.delete()
+        else:
+            x.catalogo = in_
+            x.save(update_fields=["catalogo"])
     ValutazioneCompetenzaStorico.objects.filter(catalogo=da).update(catalogo=in_)
     da.attiva = False
     da.save(update_fields=["attiva", "updated_at"])
     return n
 
 
-def livelli_noti(legacy_id: int, *, escludi_abilitazione_id=None) -> dict[int, dict]:
-    """{catalogo id: {livello, mansione}}: il livello più alto già valutato altrove dalla persona."""
-    out: dict[int, dict] = {}
-    qs = (AbilitazioneMacchinaVoce.objects
-          .filter(abilitazione__legacy_anagrafica_id=legacy_id, voce__catalogo__isnull=False)
-          .select_related("voce", "abilitazione__competenza"))
-    if escludi_abilitazione_id:
-        qs = qs.exclude(abilitazione_id=escludi_abilitazione_id)
-    for r in qs:
-        attuale = out.get(r.voce.catalogo_id)
-        if attuale is None or ordinale_livello(r.livello) > ordinale_livello(attuale["livello"]):
-            out[r.voce.catalogo_id] = {"livello": r.livello, "mansione": r.abilitazione.competenza}
-    return out
+def livelli_persone(legacy_ids) -> dict[tuple[int, int], str]:
+    """{(persona, competenza del catalogo): livello} per tutte le persone indicate."""
+    ids = [int(i) for i in legacy_ids if i]
+    if not ids:
+        return {}
+    return {(lid, cat): lv for lid, cat, lv in LivelloCompetenza.objects.filter(legacy_anagrafica_id__in=ids)
+            .values_list("legacy_anagrafica_id", "catalogo_id", "livello")}
 
 
-def registra_storico(abilitazione: AbilitazioneMacchina, voce: VoceMacchinaCatalogo, prima: str, dopo: str,
-                     *, user=None) -> None:
-    if (prima or "") == (dopo or ""):
-        return
-    nome = ""
-    if user is not None and getattr(user, "pk", None):
-        nome = (user.get_full_name() or user.get_username())[:200]
+def livelli_persona(legacy_id: int) -> dict[int, str]:
+    """{competenza del catalogo: livello} della persona."""
+    return {cat: lv for (_lid, cat), lv in livelli_persone([legacy_id]).items()}
+
+
+@transaction.atomic
+def scrivi_livello(legacy_id: int, catalogo_id: int, livello: str, *, voce: VoceMacchinaCatalogo | None = None,
+                   mansione_id=None, nome: str = "", da: str = "") -> str | None:
+    """Unico punto che scrive il livello di una persona su una competenza ('' = non più valutata), con lo storico.
+
+    Ritorna il livello di prima, ``None`` se non cambia niente. Non tocca i livelli sulle mansioni: chi chiama
+    fa seguire ``competenze_ricalcolo.ricalcola`` sulla persona.
+    """
+    attuale = LivelloCompetenza.objects.filter(legacy_anagrafica_id=legacy_id, catalogo_id=catalogo_id).first()
+    prima = attuale.livello if attuale else ""
+    livello = livello or ""
+    if prima == livello:
+        return None
+    if livello:
+        LivelloCompetenza.objects.update_or_create(
+            legacy_anagrafica_id=legacy_id, catalogo_id=catalogo_id,
+            defaults={"livello": livello, "valutato_da": (da or "")[:200], "valutato_il": timezone.now()})
+    else:
+        attuale.delete()
+    nome = nome or (voce.nome if voce else CompetenzaCatalogo.objects.values_list("nome", flat=True).get(pk=catalogo_id))
     ValutazioneCompetenzaStorico.objects.create(
-        legacy_anagrafica_id=abilitazione.legacy_anagrafica_id, voce=voce, catalogo_id=voce.catalogo_id,
-        mansione_id=abilitazione.competenza_id, competenza_nome=voce.nome[:150],
-        livello_prima=prima or "", livello=dopo or "", valutato_da=nome,
-    )
+        legacy_anagrafica_id=legacy_id, voce=voce, catalogo_id=catalogo_id, mansione_id=mansione_id,
+        competenza_nome=nome[:150], livello_prima=prima, livello=livello, valutato_da=(da or "")[:200])
+    return prima
 
 
 def storico_persona(legacy_id: int, limit: int = 40) -> list[ValutazioneCompetenzaStorico]:
@@ -139,7 +158,7 @@ def storico_persona(legacy_id: int, limit: int = 40) -> list[ValutazioneCompeten
 
 
 def matrice(reparto_id: int | None = None) -> dict:
-    """Persone in lista (sul reparto, se dato) × competenze del catalogo: il livello più alto per persona."""
+    """Persone in lista (sul reparto, se dato) × competenze del catalogo: il livello della persona."""
     from core import naming
     from core.legacy_anagrafica import fetch_anagrafica_rows
 
@@ -155,20 +174,13 @@ def matrice(reparto_id: int | None = None) -> dict:
     cessati = cessati_legacy_ids()
     in_forza = [(pk, lid) for pk, lid in abil.values_list("pk", "legacy_anagrafica_id") if lid not in cessati]
     abil_ids = [pk for pk, _lid in in_forza]
-    celle: dict[tuple[int, int], str] = {}
     colonne: dict[int, CompetenzaCatalogo] = {}
-    for r in (AbilitazioneMacchinaVoce.objects.filter(abilitazione_id__in=abil_ids, voce__catalogo__isnull=False,
-                                                      voce__attiva=True)
-              .select_related("voce__catalogo", "abilitazione")):
-        k = (r.abilitazione.legacy_anagrafica_id, r.voce.catalogo_id)
-        colonne[r.voce.catalogo_id] = r.voce.catalogo
-        if ordinale_livello(r.livello) > ordinale_livello(celle.get(k)):
-            celle[k] = r.livello
     # Anche le competenze richieste ma mai valutate: colonna vuota, si vede il buco.
     for v in (VoceMacchinaCatalogo.objects.filter(mansione__abilitazioni__pk__in=abil_ids, attiva=True,
                                                   catalogo__isnull=False).select_related("catalogo").distinct()):
         colonne.setdefault(v.catalogo_id, v.catalogo)
     persone_ids = sorted({lid for _pk, lid in in_forza})
+    celle = {k: lv for k, lv in livelli_persone(persone_ids).items() if k[1] in colonne}
     nomi = {int(r["id"]): naming.nome_completo(r.get("nome"), r.get("cognome"))
             for r in fetch_anagrafica_rows(ids=persone_ids)} if persone_ids else {}
     cols = sorted(colonne.values(), key=lambda c: c.nome.casefold())
@@ -188,7 +200,7 @@ STATO_DA_VALUTARE = "da_valutare"
 STATI_SCHEDA = {
     STATO_REQUISITO: "Manca il requisito",
     STATO_DA_VALUTARE: "Da valutare",
-    STATO_SOTTO: "Sotto il minimo",
+    STATO_SOTTO: "Da formare",
     STATO_OK: "La sa fare",
 }
 
@@ -211,8 +223,7 @@ def scheda(cat: CompetenzaCatalogo) -> dict:
     ).select_related("mansione", "corso", "qualifica", "processo_mpq").prefetch_related("mansione__ruoli")
         .order_by("mansione__display"))
     voce_di = {v.mansione_id: v for v in voci}
-    abil = list(AbilitazioneMacchina.objects.filter(competenza_id__in=list(voce_di), in_lista=True)
-                .prefetch_related("voci"))
+    abil = list(AbilitazioneMacchina.objects.filter(competenza_id__in=list(voce_di), in_lista=True))
     ids = sorted({a.legacy_anagrafica_id for a in abil})
     anag = {int(r["id"]): r for r in fetch_anagrafica_rows(ids=ids)} if ids else {}
     requisiti = comp_svc.Requisiti(ids, voci)
@@ -228,7 +239,7 @@ def scheda(cat: CompetenzaCatalogo) -> dict:
     for a in abil:
         v = voce_di[a.competenza_id]
         riga = comp_svc.valuta(a, voci=[v], requisiti=requisiti).voci[0]
-        salvato = next((x.livello for x in a.voci.all() if x.voce_id == v.pk), "")
+        salvato = requisiti.livello(v, a.legacy_anagrafica_id)
         sospesa = a.stato == AbilitazioneMacchina.STATO_SOSPESA
         if riga["requisito"]:
             stato = STATO_REQUISITO
@@ -245,7 +256,7 @@ def scheda(cat: CompetenzaCatalogo) -> dict:
             "reparto": (r.get("reparto") or "").strip(),
             "mansioni": [], "livello": "", "requisiti": [],
         })
-        p["mansioni"].append({"mansione": v.mansione, "livello": riga["livello"], "minimo": v.livello_minimo,
+        p["mansioni"].append({"mansione": v.mansione, "livello": riga["livello"], "minimo": riga["minimo"],
                               "stato": stato, "requisito": riga["requisito"], "sospesa": sospesa})
         if ordinale_livello(riga["livello"]) > ordinale_livello(p["livello"]):
             p["livello"] = riga["livello"]

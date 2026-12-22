@@ -35,7 +35,7 @@ from ..models import (
     LivelloSkm,
     ordinale_livello,
 )
-from ..models_skillmatrix import ore_testo
+from ..models_skillmatrix import SkillMatrixConfig, ore_testo
 from ..models_richieste import ContatoreRichieste, RichiestaCompetenze, RichiestaEvento, RichiestaPartecipante
 from . import competenze_catalogo, struttura_vista
 from . import mansionario_competenze as mc
@@ -190,7 +190,7 @@ def situazione(a: Attore, persona_id: int | None, mansione_id: int | None) -> di
         competenze = [{"nome": v["voce"].nome, "livello": v["livello"], "minimo": v["minimo"], "sotto": v["sotto"],
                        "requisito": v["requisito"], "voce": v["voce"]} for v in val.voci]
     else:
-        competenze = [{"nome": v.nome, "livello": "", "minimo": v.livello_minimo, "sotto": True, "requisito": "", "voce": v}
+        competenze = [{"nome": v.nome, "livello": "", "minimo": mc.richiesto(v, SkillMatrixConfig.get_instance()), "sotto": True, "requisito": "", "voce": v}
                       for v in mc.competenze(mansione)]
     # Corso richiesto che manca alla persona, con l'edizione a cui è già iscritta: da qui «Iscrivi a un'edizione».
     from . import sessioni as _sessioni
@@ -484,18 +484,17 @@ def conta_da_fare(a: Attore) -> int:
 
 def fabbisogno(richiesta: R) -> list[dict]:
     """Per un'assegnazione: le competenze della mansione, il livello richiesto e quello di oggi."""
-    from .esplora_semplice import livello as lv
+    from .esplora_semplice import livello_competenza as lv
 
     if richiesta.tipo != R.TIPO_AGGIUNTA or richiesta.mansione_id is None:
         return []
-    ab = abilitazione(richiesta.mansione, richiesta.legacy_anagrafica_id)
-    suoi = {v.voce_id: v.livello for v in ab.voci.all()} if ab is not None else {}
-    altrove = competenze_catalogo.livelli_noti(richiesta.legacy_anagrafica_id)
+    suoi = competenze_catalogo.livelli_persona(richiesta.legacy_anagrafica_id)
+    config = SkillMatrixConfig.get_instance()
     out = []
     for voce in mc.competenze(richiesta.mansione):
-        oggi = suoi.get(voce.pk) or (altrove.get(voce.catalogo_id) or {}).get("livello") or ""
-        presente = ordinale_livello(oggi) >= ordinale_livello(voce.livello_minimo)
-        out.append({"nome": voce.nome, "richiesto": lv(voce.livello_minimo), "oggi": lv(oggi), "presente": presente})
+        oggi, serve = suoi.get(voce.catalogo_id, ""), mc.richiesto(voce, config, richiesta.livello)
+        presente = ordinale_livello(oggi) >= ordinale_livello(serve)
+        out.append({"nome": voce.nome, "richiesto": lv(serve), "oggi": lv(oggi), "presente": presente})
     return out
 
 

@@ -19,7 +19,7 @@
 .sp-avanz .sp-barra { width:90px; flex:none; }
 .sp-metro { display:inline-flex; gap:3px; vertical-align:middle; }
 .sp-metro i { width:22px; height:9px; border-radius:3px; background:#e2e8f0; }
-.sp-metro i.on-I { background:#94a3b8; } .sp-metro i.on-L { background:#d69e2e; } .sp-metro i.on-U { background:#38a169; } .sp-metro i.on-O { background:#2f5f89; }
+.sp-metro i.on-I { background:#94a3b8; } .sp-metro i.on-0 { background:#94a3b8; } .sp-metro i.on-1 { background:#d69e2e; } .sp-metro i.on-2 { background:#38a169; } .sp-metro i.on-3 { background:#2f5f89; } .sp-metro i.on-L { background:#d69e2e; } .sp-metro i.on-U { background:#38a169; } .sp-metro i.on-O { background:#2f5f89; }
 .sp-metro i.req { outline:2px solid #0c2545; outline-offset:1px; }
 .sp-metro.is-form i.on { opacity:.45; }
 .sp-sotto { color:#b45309 !important; font-weight:600; }
@@ -91,7 +91,7 @@ body.theme-dark .sp-cart .es-s-h .sp-altre { background:var(--surface); border-c
       <thead><tr><th>Mansione</th><th>Livello</th><th>Competenze al livello richiesto</th><th>Sessione formativa</th><th>Data chiusura</th><th>Stato mansione</th></tr></thead>
       <tbody>{% for m in c_mansioni %}<tr{% if m.in_formazione %} class="sp-form"{% endif %}{% if m.sospesa %} data-sp-altra hidden{% endif %}>
         <td><a class="sp-c" data-sp-apri href="{% url 'anagrafica:scheda_professionale_pannello2' 'mansione' legacy_id m.id %}">{{ m.nome }}</a></td>
-        <td>{% include "anagrafica/partials/_esplora_livello.html" with l=m.livello %}</td>
+        <td>{% include "anagrafica/partials/_esplora_livello.html" with l=m.livello vuoto="Nessun livello" %}</td>
         <td>{% if m.tot %}<span class="sp-avanz"><span class="sp-barra{% if m.pct == 100 %} is-piena{% endif %}"><span style="width:{{ m.pct }}%"></span></span>{{ m.fatte }} di {{ m.tot }}</span>{% else %}—{% endif %}</td>
         <td>{% if m.sessione %}<a href="{{ m.sessione.url }}">{{ m.sessione.codice }}</a>{% else %}—{% endif %}</td>
         <td>{% if not m.sessione %}—{% elif m.sessione.chiusa_il %}{{ m.sessione.chiusa_il|date:"d/m/Y" }}{% else %}In corso{% endif %}</td>
@@ -120,7 +120,7 @@ body.theme-dark .sp-cart .es-s-h .sp-altre { background:var(--surface); border-c
       <tbody>{% for c in c_competenze %}<tr{% if c.formazione %} class="sp-form"{% elif not c.acquisita %} data-sp-altra hidden{% endif %}>
         <td>{% if c.voce_id and c.mansione_ab %}<a class="sp-c" data-sp-apri href="{% url 'anagrafica:scheda_professionale_pannello2' 'competenza' legacy_id c.voce_id %}">{{ c.nome }}</a>{% else %}{{ c.nome }}{% endif %}</td>
         <td>{% if c.livello %}{% include "anagrafica/partials/_esplora_livello.html" with l=c.livello %}{% if c.formazione %}<small>Livello da raggiungere</small>{% endif %}{% else %}—{% endif %}</td>
-        <td><span class="sp-metro{% if c.formazione %} is-form{% endif %}" role="img" aria-label="Livello {{ c.livello.parola|default:'nessuno' }}{% if c.richiesto %}, richiesto {{ c.richiesto.parola }}{% endif %}">{% for t in c.metro %}<i class="{% if t.pieno %}on on-{{ t.codice }}{% endif %}{% if t.richiesto %} req{% endif %}" title="{{ t.codice }}{% if t.richiesto %}: livello richiesto{% endif %}"></i>{% endfor %}</span>{% if c.manca %}<small class="sp-sotto">Manca il requisito: {% if c.corso_id %}<a href="{% url 'anagrafica:formazione_corso_detail' c.corso_id %}">{{ c.manca }}</a>{% else %}{{ c.manca }}{% endif %}: senza, il livello resta I</small>{% elif c.sotto %}<small class="sp-sotto">Sotto il livello richiesto</small>{% endif %}</td>
+        <td><span class="sp-metro{% if c.formazione %} is-form{% endif %}" role="img" aria-label="Livello {{ c.livello.parola|default:'nessuno' }}{% if c.richiesto %}, richiesto {{ c.richiesto.parola }}{% endif %}">{% for t in c.metro %}<i class="{% if t.pieno %}on on-{{ t.codice }}{% endif %}{% if t.richiesto %} req{% endif %}" title="{{ t.codice }}{% if t.richiesto %}: livello richiesto{% endif %}"></i>{% endfor %}</span>{% if c.manca %}<small class="sp-sotto">Manca il requisito: {% if c.corso_id %}<a href="{% url 'anagrafica:formazione_corso_detail' c.corso_id %}">{{ c.manca }}</a>{% else %}{{ c.manca }}{% endif %}: senza, il livello resta 0</small>{% elif c.sotto %}<small class="sp-sotto">Sotto il livello richiesto</small>{% endif %}</td>
         <td>{% if c.modo %}<span class="sp-modo sp-modo-{{ c.modo }}"><b>{{ c.modo }}</b>{{ c.modo_nome }}</span>{% else %}—{% endif %}</td>
         <td>{% if c.formazione %}In corso{% elif c.valutata_il %}{{ c.valutata_il|date:"d/m/Y" }}{% else %}—{% endif %}</td>
         <td>{% if c.sessione %}<a href="{{ c.sessione.url }}">{{ c.sessione.codice }}</a>{% else %}—{% endif %}</td>

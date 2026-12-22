@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Competenze da 0 a 3, un livello per persona, vale la più bassa (22/12/2026)
+- Livello sulla competenza: 0 non la possiede, 1 base, 2 autonomo, 3 esperto. È uno solo per persona e vale su tutte le mansioni (`LivelloCompetenza`, migrazione 0334 che copia i livelli esistenti: conta l'ultima valutazione, senza storico il più alto; un «I» di prima diventa 0).
+- Livello sulla mansione = competenza più bassa (0 → I, 1 → L, 2 → U, 3 → O), operativi da L; senza requisito formale la competenza resta a 0. **La regola non cambia da sola**: Mansionario → «Regole» la propone già scelta, «Prova» mostra chi cambia, «Applica» la mette in uso.
+- Via «livello minimo» e «bloccante» da moduli, schede, Esplora la struttura, wizard, Excel (le due colonne dei fogli vecchi si ignorano), ricerca e PDF. Nelle sessioni il livello da raggiungere è quello chiesto nella richiesta (`services/mansionario_competenze.py`, `competenze_catalogo.py`, `sessioni.py`, `richieste.py`, `esplora_*.py`, `scheda_professionale.py`, template collegati, guida).
+
 ### Rack: tipo e porte degli apparati, apparati nuovi, PC con cavo e Wi-Fi (21/12/2026)
 - Dalla pagina del rack: «+ Aggiungi apparato» (già censito o nuovo), «Modifica» con tipo, numero di porte, membro e prefisso, «Togli dal rack» (`services/rete_rack.py`, `views_rete_rack.py`, `rete_rack.html`, `rete_rack_detail.html`, `rete_apparato_campi.html`).
 - Firewall, SAN/NAS e server non prendono più le porte del rack; il frontale ha il numero di porte vero, scritto a mano o letto dal modello (`services/rete_switch.py`, `rete_switch_mappa.html`).
