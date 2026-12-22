@@ -65,6 +65,12 @@ def rapporto_ditta(supplier, today: date | None = None) -> RapportoDitta:
     closed_12m = [
         wo for wo in closed_wos if wo.closed_at and timezone.localtime(wo.closed_at).date() >= ultimo_anno
     ]
+    from .lavori_ticket import lavori_da_ticket
+
+    # Straordinarie affidate alla ditta con un ticket: stessi costi e conteggi degli OdL.
+    straordinarie = lavori_da_ticket(delegato_fornitore=supplier)
+    closed_wos = sorted([*closed_wos, *straordinarie], key=lambda x: x.closed_at or x.opened_at, reverse=True)
+    closed_12m += [x for x in straordinarie if timezone.localtime(x.closed_at).date() >= ultimo_anno]
     return RapportoDitta(
         contracts=contracts,
         rules=rules,

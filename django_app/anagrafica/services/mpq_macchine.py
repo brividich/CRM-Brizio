@@ -86,6 +86,16 @@ def stato_visuale(qm, oggi=None) -> dict:
             "scadenza": scad, "giorni": giorni, "operativa": qm.is_operativa(oggi)}
 
 
+def _prima_scadenza(piano_id, asset, oggi):
+    """Data della prima esecuzione se il piano è applicato alla macchina, altrimenti None."""
+    from assets.services.maintenance_domain import compute_due_date_for, resolve_plan_for_asset
+
+    risolto = resolve_plan_for_asset(plan_id=piano_id, asset=asset)
+    if risolto is None or not risolto.is_applied or risolto.assignment is None:
+        return None
+    return compute_due_date_for(risolto, last_completed=None, today=oggi)
+
+
 def stato_requisiti_macchina(processo, asset, *, oggi=None, requisiti=None) -> list[dict]:
     """Stato dei requisiti macchina del processo su un asset, dal motore manutenzioni."""
     from assets.models import MaintenanceOccurrence
@@ -109,7 +119,13 @@ def stato_requisiti_macchina(processo, asset, *, oggi=None, requisiti=None) -> l
         voce["ultima"] = getattr(fatta, "completed_on", None)
         voce["prossima"] = getattr(aperta, "due_date", None)
         if aperta is None and fatta is None:
-            voce.update(stato="mancante", label="Piano non applicato alla macchina")
+            prevista = _prima_scadenza(req.piano_id, asset, oggi)
+            if prevista is None:
+                voce.update(stato="mancante", label="Piano non applicato alla macchina")
+            else:
+                # Applicato, ma la prima manutenzione nasce solo dentro il preavviso: mai fatta.
+                voce.update(stato="mancante", prossima=prevista,
+                            label=f"Mai eseguita, prima scadenza {prevista:%d-%m-%Y}")
         elif aperta and aperta.due_date < oggi:
             voce.update(stato="scaduto", label=f"Scaduta il {aperta.due_date:%d-%m-%Y}")
         elif aperta and (aperta.due_date - oggi).days <= SOGLIA_IN_SCADENZA:
@@ -414,10 +430,50 @@ def _confronta_stato_odl(sender, instance, created=False, raw=False, **kwargs):
         transaction.on_commit(_dopo)
 
 
+def su_ticket_concluso(ticket):
+    """Straordinaria conclusa con un ticket su una macchina qualificata → «Da valutare».
+
+    Stessa regola degli OdL correttivi. Se dal ticket è nato un OdL decide la sua chiusura.
+    """
+    from assets.services.lavori_ticket import ticket_straordinari
+
+    if not ticket_straordinari().filter(pk=ticket.pk).exists():
+        return []
+    quando = timezone.localtime(ticket.closed_at).date()
+    return da_valutare_per_asset(
+        ticket.asset,
+        f"Manutenzione non programmata «{ticket.numero_ticket} {ticket.titolo}» conclusa il {quando:%d-%m-%Y}: "
+        "valutare se serve la riqualifica.",
+    )
+
+
+def _ticket_cambiato(sender, instance, created=False, raw=False, **kwargs):
+    """Dal registro dei cambi di stato del ticket: vale solo il passaggio da aperto a concluso."""
+    from tickets.models import StatoTicket, Ticket
+
+    conclusi = (StatoTicket.RISOLTO, StatoTicket.CHIUSO)
+    if raw or not created or instance.a_stato not in conclusi or instance.da_stato in conclusi:
+        return
+    pk = instance.ticket_id
+
+    def _dopo():
+        ticket = Ticket.objects.select_related("asset").filter(pk=pk).first()
+        if ticket is not None:
+            try:
+                su_ticket_concluso(ticket)
+            except Exception:
+                logger.exception("Qualifiche macchina non aggiornate dopo il ticket %s", pk)
+
+    transaction.on_commit(_dopo)
+
+
 def collega_segnali():
     from django.db.models.signals import post_save, pre_save
 
     from assets.models import WorkOrder
+    from tickets.models import TicketStatoLog
+
+    post_save.connect(_ticket_cambiato, sender=TicketStatoLog, dispatch_uid="mpq_ticket_concluso")
 
     pre_save.connect(_ricorda_stato_odl, sender=WorkOrder, dispatch_uid="mpq_odl_ricorda_stato")
     post_save.connect(_confronta_stato_odl, sender=WorkOrder, dispatch_uid="mpq_odl_confronta_stato")

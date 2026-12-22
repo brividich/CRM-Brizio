@@ -339,12 +339,19 @@ class PanoramicaKpiTests(DeadlineFeedTestCase):
         response = self.client.get(reverse("assets:maintenance_responsabile"), {"vista": "operativo"})
         self.assertEqual(response.status_code, 200)
         types = {t["kind"]: t for t in response.context["panoramica"]["types"]}
-        self.assertEqual(set(types), {"ordinary", "administrative", "check", "license", "contract"})
+        self.assertEqual(set(types), {"ordinary", "administrative", "check", "license", "contract", "document"})
         self.assertEqual(types["administrative"]["overdue"], 1)
         self.assertEqual(types["ordinary"]["due_30"], 1)
         self.assertEqual(types["license"]["next"].key, f"lic-{self.licenza.id}")
-        self.assertEqual(len(response.context["panoramica"]["heat"]), 28)
-        self.assertContains(response, "Prossime quattro settimane")
+        self.assertNotContains(response, "Prossime quattro settimane")
+
+    def test_filtri_pronti_con_i_conteggi_dell_elenco(self):
+        pan = self.client.get(reverse("assets:maintenance_responsabile")).context["panoramica"]
+        periodi = {f["key"]: f["count"] for f in pan["filtri_periodo"]}
+        self.assertEqual(periodi[""], len(pan["prossime"]))
+        self.assertEqual(periodi["scadute"] + periodi["30"], periodi[""])
+        self.assertEqual(periodi["scadute"], sum(1 for r in pan["prossime"] if r.due_date < self.today))
+        self.assertEqual(sum(f["count"] for f in pan["filtri_tipo"] if f["key"]), periodi[""])
 
     def test_panoramica_filtrata_per_famiglia(self):
         response = self.client.get(
@@ -449,4 +456,4 @@ class PanoramicaSelezioneTests(DeadlineFeedTestCase):
         self.assertTrue({occ.id for occ in extra} <= ids)
         self.assertGreaterEqual(pan["prossime_selectable"], 12)
         self.assertContains(response, "data-md-check-all", html=False)
-        self.assertContains(response, f"Seleziona tutte ({pan['prossime_selectable']})")
+        self.assertContains(response, "Seleziona tutte le visibili")

@@ -255,7 +255,7 @@ class SchedaAssetTests(Base):
         self.assertContains(response, "af-register-menu")
         register_url = reverse("assets:periodic_check_register", args=[self.check_type.id])
         self.assertContains(response, f'href="{register_url}"')
-        self.assertContains(response, "Nuovo intervento straordinario")
+        self.assertContains(response, "Straordinaria")
 
     def test_cartella_solo_di_questo_asset(self):
         other = Asset.objects.create(asset_tag="IMT-PROVA-002", name="Altro carroponte", asset_category=self.categoria)

@@ -237,7 +237,7 @@ HELP_TEXTS: dict[str, tuple[str, ...]] = {
     'panoramica': (
         "Vedi in un colpo d'occhio scadute, prossime 30 giorni e prossima scadenza per ordinarie, amministrative, licenze e contratti.",
         'Filtra per famiglia e reparto: i link a Calendario e Scadenzario si portano dietro i filtri.',
-        'Sotto trovi il lavoro: manutenzioni dovute ma senza ordine di lavoro, OdL aperti, rapporti mancanti, carico dei manutentori.',
+        '«Prossime scadenze»: i pulsanti filtrano per periodo (scadute, oggi, 7 o 30 giorni) e per tipologia; spunta le manutenzioni e registrale insieme.',
         "«Dettaglio indicatori» raccoglie puntualita', arretrato, copertura dei piani, adempimenti e rinnovi; «Report e budget» apre i report storici.",
     ),
     'da_fare': (

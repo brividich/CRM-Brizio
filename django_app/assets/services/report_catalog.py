@@ -531,7 +531,13 @@ def _costi(filtri: dict) -> RisultatoReport:
     tipi = dict(WorkOrder.KIND_CHOICES)
     gruppi: dict = OrderedDict()
     zero = Decimal("0")
-    for wo in qs.select_related("asset", "supplier").order_by("closed_at", "id")[:50000]:
+    from .lavori_ticket import lavori_da_ticket
+
+    straordinarie = []
+    if filtri.get("kind") in (None, "", WorkOrder.KIND_CORRECTIVE):
+        extra = {"asset__reparto__icontains": filtri["reparto"]} if filtri.get("reparto") else {}
+        straordinarie = lavori_da_ticket(dal=dal, prima_del=al + timedelta(days=1), **extra)
+    for wo in [*qs.select_related("asset", "supplier").order_by("closed_at", "id")[:50000], *straordinarie]:
         if raggruppa == "reparto":
             chiave = wo.asset.reparto or "Senza reparto"
         elif raggruppa == "tipo":
@@ -571,7 +577,8 @@ def _costi(filtri: dict) -> RisultatoReport:
         [etichetta, "Interventi", "Preventivi", "Correttivi", "Coperti da contratto", "Ore intervento", "Ore fermo",
          "Manodopera €", "Materiali €", "Totale €"],
         righe, totali, somma=somma,
-        note=["Ordini di lavoro chiusi nel periodo. Il totale è il costo indicato in chiusura oppure, se manca, "
+        note=["Interventi chiusi nel periodo: ordini di lavoro e ticket di manutenzione risolti o chiusi (correttivi). "
+              "Un ticket con il suo ordine di lavoro si conta una volta. Il totale è il costo indicato in chiusura oppure, se manca, "
               "manodopera + materiali."],
     )
 

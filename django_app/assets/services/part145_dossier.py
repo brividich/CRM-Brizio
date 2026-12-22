@@ -148,6 +148,47 @@ def _controllo_vuoto() -> dict:
     return {"classe": CLASSE_A_VISTA, "enti": [], "ultima": None, "prossima": None, "scaduta": False}
 
 
+def _aperte(ids):
+    """Manutenzioni aperte delle attrezzature con le stesse esclusioni dello Scadenzario:
+    niente piani spenti, asset dismessi o copie delle scadenze amministrative."""
+    from ..models import MaintenanceOccurrence
+    from .deadline_feed import exclude_mirror_occurrences
+    from .maintenance_domain import q_aperte_non_piu_dovute
+
+    return exclude_mirror_occurrences(MaintenanceOccurrence.objects.filter(
+        asset_id__in=ids, status=MaintenanceOccurrence.STATUS_OPEN)).exclude(q_aperte_non_piu_dovute())
+
+
+def _non_ancora_generate(ids, oggi, resolutions=None) -> list[tuple]:
+    """(asset_id, piano, data) dei piani applicati senza una manutenzione aperta.
+
+    La manutenzione nasce solo dentro il preavviso del piano (di solito 30 giorni): il
+    dossier guarda piu' avanti e senza questa lettura la prima scadenza non si vedrebbe."""
+    from ..models import Asset, MaintenanceInterventionTemplate as Piano, MaintenanceOccurrence
+    from .maintenance_domain import build_plan_resolutions, compute_due_date_for
+
+    if not ids:
+        return []
+    if resolutions is None:
+        resolutions = build_plan_resolutions(asset_queryset=Asset.objects.filter(pk__in=ids))
+    aperte, fatte = set(), {}
+    for o in (MaintenanceOccurrence.objects.filter(asset_id__in=ids).exclude(status=MaintenanceOccurrence.STATUS_CANCELED)
+              .order_by("due_date", "id")):
+        if o.status == MaintenanceOccurrence.STATUS_OPEN:
+            aperte.add((o.plan_id, o.asset_id))
+        else:
+            fatte[(o.plan_id, o.asset_id)] = o
+    esito = []
+    for coppia, r in resolutions.items():
+        if (coppia in aperte or not r.is_applied or r.assignment is None or not r.plan.is_active
+                or r.plan.maintenance_type == Piano.TYPE_ADMINISTRATIVE):
+            continue
+        data = compute_due_date_for(r, last_completed=fatte.get(coppia), today=oggi)
+        if data:
+            esito.append((coppia[1], r.plan, data))
+    return esito
+
+
 def _controlli_attrezzi(ids, oggi=None) -> dict:
     """Per asset: classe di controllo, ente di taratura, ultima e prossima taratura.
 
@@ -156,13 +197,14 @@ def _controlli_attrezzi(ids, oggi=None) -> dict:
     periodica»; nessun piano → «A vista» (controllo visivo prima dell'uso).
     """
     from ..models import Asset, MaintenanceInterventionTemplate as Piano, MaintenanceOccurrence
-    from .maintenance_domain import build_plan_resolutions
+    from .maintenance_domain import build_plan_resolutions, q_aperte_non_piu_dovute
 
     oggi = oggi or timezone.localdate()
     esito = {i: _controllo_vuoto() for i in ids}
     if not ids:
         return esito
-    for (_, asset_id), r in build_plan_resolutions(asset_queryset=Asset.objects.filter(pk__in=ids)).items():
+    risolti = build_plan_resolutions(asset_queryset=Asset.objects.filter(pk__in=ids))
+    for (_, asset_id), r in risolti.items():
         if asset_id not in esito or not r.is_applied or r.plan.maintenance_type == Piano.TYPE_ADMINISTRATIVE:
             continue
         voce = esito[asset_id]
@@ -178,16 +220,32 @@ def _controlli_attrezzi(ids, oggi=None) -> dict:
         elif voce["classe"] == CLASSE_A_VISTA:
             voce["classe"] = CLASSE_MANUTENZIONE
     for o in (MaintenanceOccurrence.objects.filter(asset_id__in=ids, plan__maintenance_type=Piano.TYPE_CALIBRATION)
-              .exclude(status=MaintenanceOccurrence.STATUS_CANCELED).values("asset_id", "status", "due_date", "completed_on")):
+              .exclude(status=MaintenanceOccurrence.STATUS_CANCELED).exclude(q_aperte_non_piu_dovute())
+              .values("asset_id", "status", "due_date", "completed_on")):
         voce = esito[o["asset_id"]]
         voce["classe"] = CLASSE_TARATURA
         if o["status"] == MaintenanceOccurrence.STATUS_DONE and o["completed_on"]:
             voce["ultima"] = max(filter(None, [voce["ultima"], o["completed_on"]]))
         elif o["status"] == MaintenanceOccurrence.STATUS_OPEN:
             voce["prossima"] = min(filter(None, [voce["prossima"], o["due_date"]]))
+    for asset_id, piano, data in _non_ancora_generate(ids, oggi, risolti):
+        if piano.maintenance_type == Piano.TYPE_CALIBRATION:
+            voce = esito[asset_id]
+            voce["prossima"] = min(filter(None, [voce["prossima"], data]))
     for voce in esito.values():
         voce["scaduta"] = bool(voce["prossima"] and voce["prossima"] < oggi)
     return esito
+
+
+def _amministrative_e_verifiche(ids, limite, oggi) -> list[tuple]:
+    """(asset_id, tipo, titolo, data) dal feed unico: registro scadenze amministrative e
+    verifiche periodiche degli impianti collegati a un'attrezzatura."""
+    from . import deadline_feed as feed
+
+    nomi = {feed.KIND_ADMINISTRATIVE: "Scadenza amministrativa", feed.KIND_CHECK: "Verifica impianto"}
+    presenti = set(ids)
+    righe = feed.collect(start=None, end=limite, filters=feed.FeedFilters(kinds=frozenset(nomi)), today=oggi)
+    return [(r.asset_id, nomi[r.kind], r.title, r.due_date) for r in righe if r.asset_id in presenti]
 
 
 def _documenti_sgi(documenti=None) -> list[dict]:
@@ -316,8 +374,7 @@ def costruisci(*, oggi=None, con_personale: bool = True, con_audit: bool = False
     aperti_per_asset: dict = {}
     for wo in odl_aperti:
         aperti_per_asset[wo.asset_id] = aperti_per_asset.get(wo.asset_id, 0) + 1
-    prossime = dict(MaintenanceOccurrence.objects.filter(asset_id__in=ids, status=MaintenanceOccurrence.STATUS_OPEN)
-                    .order_by().values("asset_id").annotate(p=Min("due_date")).values_list("asset_id", "p"))
+    prossime = dict(_aperte(ids).order_by().values("asset_id").annotate(p=Min("due_date")).values_list("asset_id", "p"))
     tipi_odl = dict(WorkOrder.KIND_CHOICES)
     processi_per_asset: dict = {}
     collegati_per_processo: dict = {}
@@ -500,12 +557,24 @@ def costruisci(*, oggi=None, con_personale: bool = True, con_audit: bool = False
             scadenze.append(([r.data_scadenza, "Contratto" if r.tipo == r.TIPO_CONTRATTO else "Requisito di processo",
                               r.descrizione, r.processo.nome, _stato_scadenza(r.data_scadenza, oggi)],
                              apri_mod128(r.processo), None))
-    for o in (MaintenanceOccurrence.objects.filter(asset_id__in=ids, status=MaintenanceOccurrence.STATUS_OPEN, due_date__lte=limite)
-              .select_related("asset", "plan").order_by("due_date")):
-        tipo = "Taratura" if o.plan.maintenance_type == MaintenanceInterventionTemplate.TYPE_CALIBRATION else "Manutenzione"
-        scadenze.append(([o.due_date, tipo, f"{o.asset.asset_tag} — {o.asset.name}", getattr(o.plan, "label", "") or "",
-                          _stato_scadenza(o.due_date, oggi)], ("Apri la scheda", reverse("assets:asset_view", args=[o.asset_id])),
-                         None))
+    # Manutenzioni aperte, prime scadenze dei piani non ancora generate, scadenze amministrative e verifiche impianti.
+    per_id = {a.pk: a for a in attrezzature}
+
+    def tipo_piano(piano):
+        return "Taratura" if piano.maintenance_type == MaintenanceInterventionTemplate.TYPE_CALIBRATION else "Manutenzione"
+
+    manutenzioni = [(o.asset_id, tipo_piano(o.plan), o.plan.label, o.due_date) for o in
+                    _aperte(ids).filter(due_date__lte=limite)
+                    .exclude(plan__maintenance_type=MaintenanceInterventionTemplate.TYPE_ADMINISTRATIVE).select_related("plan")]
+    manutenzioni += [(asset_id, tipo_piano(piano), piano.label, data)
+                     for asset_id, piano, data in _sicuro(avvisi, "Prime scadenze dei piani",
+                                                          lambda: _non_ancora_generate(ids, oggi), []) if data <= limite]
+    manutenzioni += _sicuro(avvisi, "Scadenze amministrative e verifiche impianti",
+                            lambda: _amministrative_e_verifiche(ids, limite, oggi), [])
+    for asset_id, tipo, nome, data in manutenzioni:
+        a = per_id[asset_id]
+        scadenze.append(([data, tipo, f"{a.asset_tag} — {a.name}", nome, _stato_scadenza(data, oggi)],
+                         ("Apri la scheda", reverse("assets:asset_view", args=[asset_id])), None))
     if con_personale and abilitazioni:
         for c in (CertificazioneIndividuale.objects.filter(abilitazione__in=abilitazioni, data_scadenza__lte=limite)
                   .select_related("abilitazione", "abilitazione__processo").order_by("data_scadenza")):
@@ -557,12 +626,20 @@ def costruisci(*, oggi=None, con_personale: bool = True, con_audit: bool = False
         if c["scaduta"]:
             aperta("Taratura scaduta", f"{a.asset_tag} — {a.name}",
                    f"scaduta il {_d(c['prossima'])}: segregare fino alla taratura (MOE §2.4.3.4)", scheda)
+        elif c["classe"] == CLASSE_TARATURA and not c["ultima"] and not c["prossima"]:
+            aperta("Taratura senza data", f"{a.asset_tag} — {a.name}",
+                   "piano di taratura applicato ma nessuna taratura registrata né prevista", scheda)
         if a.status == a.STATUS_IN_REPAIR:
             aperta("Attrezzatura in riparazione", f"{a.asset_tag} — {a.name}", a.reparto or "", scheda)
         mancanti = [n for v, n in ((a.serial_number, "seriale"), (a.reparto, "reparto")) if not v]
         if mancanti:
             aperta("Attrezzatura con dati mancanti", f"{a.asset_tag} — {a.name}", "manca " + " e ".join(mancanti),
                    ("Completa la scheda", reverse("assets:asset_edit", args=[a.pk])))
+    for asset_id, tipo, nome, data in manutenzioni:
+        # Le tarature scadute hanno gia' la loro voce, a priorita' alta.
+        if data < oggi and tipo != "Taratura":
+            aperta(f"{tipo} scaduta", f"{per_id[asset_id].asset_tag} — {per_id[asset_id].name}",
+                   f"{nome} · scaduta il {_d(data)}", ("Apri la scheda", reverse("assets:asset_view", args=[asset_id])))
     for wo in odl_aperti:
         aperta(f"OdL aperto ({tipi_odl.get(wo.kind, wo.kind)})", f"{wo.asset.asset_tag} — {wo.asset.name}",
                f"{wo.title} · aperto il {timezone.localtime(wo.opened_at):%d/%m/%Y}",

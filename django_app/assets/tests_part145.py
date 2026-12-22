@@ -209,6 +209,32 @@ class Part145AllineamentoSgiTests(TestCase):
         self.assertIn("Taratura scaduta", {r[1] for r in sezioni["aperte"].righe})
         self.assertIn("Taratura", {r[1] for r in sezioni["scadenze"].righe})
 
+    def test_scadenze_amministrative_prima_taratura_e_manutenzione_scaduta(self):
+        from .models import (AssetAdministrativeDeadline, MaintenanceInterventionTemplate, MaintenanceOccurrence,
+                             MaintenancePlanAssignment)
+
+        AssetAdministrativeDeadline.objects.create(asset=self.strumento, title="Certificato sintetico",
+                                                   due_date=self.oggi - timedelta(days=2))
+        pulizia = MaintenanceInterventionTemplate.objects.create(code="syn-pul", label="Pulizia sintetica")
+        MaintenanceOccurrence.objects.create(plan=pulizia, asset=self.strumento, due_date=self.oggi - timedelta(days=1))
+        spento = MaintenanceInterventionTemplate.objects.create(code="syn-off", label="Piano spento", is_active=False)
+        MaintenanceOccurrence.objects.create(plan=spento, asset=self.strumento, due_date=self.oggi)
+        # Prima taratura fra 60 giorni: fuori dal preavviso, quindi la manutenzione non esiste ancora.
+        prima = self.oggi + timedelta(days=60)
+        MaintenancePlanAssignment.objects.filter(plan=self.piano).update(first_due_date=prima)
+        MaintenancePlanAssignment.objects.get_or_create(
+            plan=self.piano, target_type="ASSET", asset=self.strumento,
+            defaults={"frequency": MaintenancePlanAssignment.FREQ_YEARS, "interval": 1, "first_due_date": prima})
+
+        sezioni = self._sezioni()
+        scadenze = {(r[1], r[3]) for r in sezioni["scadenze"].righe}
+        self.assertIn(("Scadenza amministrativa", "Certificato sintetico"), scadenze)
+        self.assertIn(("Taratura", self.piano.label), scadenze)
+        self.assertNotIn("Piano spento", {r[3] for r in sezioni["scadenze"].righe})
+        aperte = {r[1] for r in sezioni["aperte"].righe}
+        self.assertTrue({"Scadenza amministrativa scaduta", "Manutenzione scaduta"} <= aperte)
+        self.assertEqual(part145_dossier._controlli_attrezzi([self.strumento.pk], self.oggi)[self.strumento.pk]["prossima"], prima)
+
     def test_contratto_quadro_in_scadenza_e_scaduto(self):
         from anagrafica.models_mpq import RequisitoQualifica
 
@@ -251,6 +277,10 @@ class Part145AllineamentoSgiTests(TestCase):
         self.assertContains(pagina, "Documenti di riferimento")
 
     def test_avviso_scadenze_solo_se_ce_qualcosa(self):
+        from .models import MaintenancePlanAssignment as Applicazione
+
+        # Senza data la prima taratura sarebbe dovuta oggi.
+        Applicazione.objects.filter(plan=self.piano).update(first_due_date=self.oggi + timedelta(days=300))
         from .models import MaintenanceOccurrence
 
         with self.captureOnCommitCallbacks(execute=True):

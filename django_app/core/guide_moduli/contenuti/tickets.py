@@ -120,17 +120,17 @@ GUIDA = {
                     "Sotto si scrive, con le risposte rapide e la spunta «Nota interna»; poi «Allegati» e «Interventi» da aprire quando serve. "
                     "A destra «Scadenze» (presa in carico e risoluzione), «Stessa macchina» (altri ticket sullo stesso asset negli ultimi 12 mesi, con gli ultimi tre), «Asset collegato» (con «✕ Rimuovi» accanto all'asset per scollegarlo), l'eventuale manutenzione straordinaria con OdL, la planimetria e i «Dettagli». Il «Copilota AI» compare solo sui ticket appena aperti e non ancora assegnati.",
                     "Da smartphone «Prendo io» o «Risolvi» e «Foto» restano sempre in basso, sopra la barra del telefono.",
-                    "Se lavori con un OdL: «Apri OdL» riprende titolo e descrizione dal ticket. Chiudendolo con esito «Risolto» il ticket passa a «Risolto» (da confermare da chi l'ha aperto), se non ci sono altri OdL aperti.",
+                    "Il lavoro si registra nel ticket, in «Interventi»: ore, manodopera, materiali e ricambi; il fermo nei dati di chiusura. Da risolto entrano nei costi dell'asset. Gli ordini di lavoro già collegati restano visibili a destra; chiudendone uno con esito «Risolto» il ticket passa a «Risolto», se non ce ne sono altri aperti.",
                 ]),
                 ("ul", [
                     "Ticket di manutenzione fatto da una ditta esterna: nella scheda «Interventi» il riquadro «Presenze in azienda della ditta» propone gli ingressi della ditta delegata registrati al chiosco della reception; «Collega» li lega al ticket e confronta le ore registrate con la presenza in azienda (guida Fornitori, «Collegare l'ingresso della ditta»). Anche i ticket IT si collegano: da Fornitori → «Accessi esterni» → «Collega…» o dal referente della visita in «Annuncia una visita» → «Le tue visite»; poi il riquadro compare anche nel ticket IT.",
-                    "Per un lavoro di manutenzione programmato usa «+ Apri OdL» (ordine di lavoro nel modulo Asset).",
+                    "Una manutenzione programmata non si registra qui: usa lo Scadenzario del modulo Asset.",
                     "Gli allegati caricati dal QR della macchina vanno controllati: «Valida» oppure «Rifiuta» con motivo.",
-                    "Quando un ticket (IT o manutenzione) collegato a un asset passa a «Chiuso», i suoi allegati validati "
-                    "vengono copiati nei Documenti dell'asset, cartella «Interventi», sottocartella «Ticket <numero>»; "
-                    "restano anche nel ticket e nelle note interne compare «N allegati copiati nei Documenti dell'asset …». "
-                    "Quelli da validare o rifiutati non si copiano; uno validato a ticket già chiuso si copia in quel momento. "
-                    "Riaprire e richiudere il ticket copia solo i file nuovi. «Risolto» non basta: serve «Chiuso».",
+                    "Foto e documenti di un ticket (IT o manutenzione) collegato a un asset vengono copiati nei Documenti "
+                    "dell'asset appena sono validati, senza aspettare la chiusura: cartella «Interventi», sottocartella "
+                    "«Ticket <numero> - <titolo>». Restano anche nel ticket e nelle note interne compare «N allegati copiati "
+                    "nei Documenti dell'asset …». Quelli da validare o rifiutati non si copiano. Se colleghi l'asset dopo, "
+                    "la copia parte in quel momento; se lo cambi, i file passano al nuovo asset.",
                     "Per cambiare l'asset del ticket (riquadro «Asset collegato» → «Da catalogo») scrivi nome, n. interno, tag, modello o reparto: ogni risultato mostra n. interno, tag e il badge «Reparto …» per distinguere asset con lo stesso nome. Su un ticket già risolto o chiuso (es. aperto sulla macchina sbagliata) si sposta allo stesso modo, ma va scritto il motivo: lo storico registra «Asset spostato da … a … — motivo» e gli OdL nati dal ticket passano anche loro al nuovo asset. Dalla scheda asset (Manutenzione › Interventi straordinari) il numero del ticket apre direttamente la gestione.",
                     "Ticket di manutenzione, colonna a destra: il riquadro «Dove si trova» mostra l'asset sulla planimetria "
                     "(o il punto indicato dal richiedente). Tocca un altro punto per scegliere un asset diverso e premi «Salva»; "

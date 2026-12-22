@@ -14,11 +14,34 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 - **Skill Matrix**: le caselle vuote non sono più pulsanti, la pagina intera pesa circa un settimo. Clic e scheda come prima; con le frecce ci si sposta fra le caselle, Invio apre (`skill_matrix_macchina.html`).
 - **Esplora la struttura, Centri di costo, Reparti e capi, Organigramma, scheda della competenza, Mansioni**: persone, capi, ruoli e configurazione letti una volta per pagina (`esplora_struttura.py`, `carico_mansioni.py`, `centri_costo_albero.py`, `competenze_catalogo.py`, `views_centri_costo.py`, `views_capi_reparti.py`, `views/struttura.py`).
 
+### Manutenzione straordinaria nei ticket (22/12/2026)
+- «+ Straordinaria», «Apri ticket manutenzione» e «Registra» della scheda asset aprono un ticket con l'asset già scelto (IT su PC e server); dal ticket non si creano più ordini di lavoro (`tickets/views.py` risponde 410) e quelli esistenti restano visibili.
+- Nuovo `assets/services/lavori_ticket.py`: i ticket di manutenzione risolti o chiusi entrano in costi dell'asset, budget, MTTR, fermi, report «Costi e ore», report 90 giorni e scheda della ditta. Un ticket con il suo OdL si conta una volta.
+- MOD.128: un ticket di manutenzione concluso su una macchina qualificata la porta «Da valutare», come gli OdL correttivi (`anagrafica/services/mpq_macchine.py`). Nessuna migrazione.
+
+## 1.39.0 - 2026-12-22
+
+### Release: versione 1.39.0
+- Bump di versione 1.38.0 → 1.39.0 con `tools/bump_version.py`. Il tag `prod-v1.39.0` va messo al deploy.
+
 ### Organizzazione: catalogo delle mansioni e reparto unico (22/12/2026)
 - **Carica il catalogo** (Reparti e capi, solo amministratori): dall'Excel della Qualità aggiorna reparti, responsabili, centri di costo e mansioni, con prova, scelte sui dubbi e caricamento (`services/struttura_catalogo.py`, `views_capi_reparti.catalogo_struttura`, `catalogo_struttura.html`). Capi, persone, livelli e storico restano; niente si cancella.
 - **Un livello solo**: quando ogni area coincide col suo reparto le aree non si vedono e non si scelgono più; il centro di costo sta nel reparto (`services/reparto_unico.py`, tag `reparto_unico_attivo`, `aree_list.html`, scheda e creazione dipendente, `views/struttura.py`, `views/dipendenti.py`, `services/assegnazioni.py`).
 - **Skill Matrix** composta dalle mansioni: con un reparto scelto mostra anche quelle senza persone, sulla vista intera dice quante ne restano fuori (`services/skillmatrix_vista.py`). Nel menu il gruppo «Abilitazioni macchina» si chiama «Skill Matrix».
 - Migrazioni `anagrafica 0336` (permesso della pagina) e `0337` (menu). Guide, scheda del modulo e test aggiornati.
+
+### PART 145: tutte le scadenze delle attrezzature (22/12/2026)
+- Il dossier legge anche scadenze amministrative, verifiche impianti e la prima scadenza dei piani non ancora generata; esclude piani spenti e copie; manutenzioni e adempimenti scaduti compaiono in «Da sistemare» (`assets/services/part145_dossier.py`).
+- MOD.128: un piano applicato ma mai eseguito non risulta più «non applicato» (`anagrafica/services/mpq_macchine.py`). Nessuna migrazione.
+
+### Ticket: foto e documenti subito nell'asset (22/12/2026)
+- Gli allegati validati si copiano nei Documenti dell'asset appena caricati o validati (prima solo a ticket «Chiuso»), in «Interventi › Ticket <numero> - <titolo>». Coperti anche asset collegato o cambiato dopo e «Già risolto» con foto; un solo commento interno per ticket (`tickets/services/archivio_asset.py`, `apps.py`, `allegati.py`, `views.py`).
+- `api_allegato` rifiuta i file su ticket chiusi, come la pagina. Guide e `docs/moduli/tickets.md`. Nessuna migrazione.
+
+### Panoramica manutenzione: «Prossime scadenze» a tutta pagina; reception nelle scadenze amministrative (22/12/2026)
+- Panoramica: elenco a tutta larghezza con filtri pronti (scadute, oggi, 7 e 30 giorni; tipologia). Tolti griglia delle quattro settimane, «Per categoria», carico manutentori, «Aperti da oltre N giorni», rapporti mancanti, «non pianificate», «interventi di verifica» e gli indicatori ripetuti (`maintenance_responsabile.html`, `_panoramica_item.html`, `views_maintenance.py`).
+- «Registra adempimento» delle scadenze amministrative: riquadro con gli ingressi in reception da collegare e «Usa nel rapportino» per data, durata e note; la ditta è quella del campo «Fornitore», non più solo il nome dell'ente (`asset_admin_deadline_list.html`, `fornitori/ingressi.py`).
+- Guide e `docs/moduli/assets.md`. Nessuna migrazione.
 
 ### Gestione anomalie: tolta la sezione «Non conformità» (22/12/2026)
 - Non era usata: via elenco, scheda, PDF, allegati, proposta AI delle cause, promemoria, opzione «chi può chiudere» e creazione automatica della NC alla prima anomalia dell'OP (`anomalie/nc_views.py`, `nc_service.py`, `ai_nc.py`, `services/nc_pdf.py` eliminati; `urls.py`, `views.py`, `qualita_service.py`, `elimina_sposta.py`, `modifica_op.py`, `tasks.py`, `gestione_anomalie.jsx` e bundle). I vecchi link portano a Gestione anomalie.

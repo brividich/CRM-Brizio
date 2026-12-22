@@ -108,6 +108,12 @@ class DittaTests(Base):
         self.dl.refresh_from_db()
         self.assertEqual((self.occ.supplier, self.sc.fornitore, self.dl.issuer), (self.f, self.f, self.f.ragione_sociale))
 
+    def test_il_fornitore_della_scadenza_vale_anche_con_un_ente_diverso(self):
+        self.dl.issuer = "Ente Notificato Prova"
+        self.dl.fornitore = self.f
+        self.dl.save()
+        self.assertEqual(ing.intervento("amministrativa", self.dl.pk).fornitore, self.f)
+
     def test_l_ente_scritto_a_mano_non_si_sovrascrive(self):
         self.dl.issuer = "Ente Notificato Prova"
         self.dl.save()
