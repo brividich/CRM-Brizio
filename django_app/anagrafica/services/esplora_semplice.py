@@ -13,7 +13,7 @@ from urllib.parse import urlencode
 from django.urls import reverse
 
 from ..models import SkillMatrixConfig
-from ..models_skillmatrix import LivelloSkm
+from ..models_skillmatrix import LIVELLI_COMPETENZA, LivelloSkm
 from . import esplora_struttura as es
 from . import mansionario_competenze as mc
 from . import mansionario_struttura, struttura_vista
@@ -21,6 +21,7 @@ from . import mansionario_struttura, struttura_vista
 SEMPLICE, COMPLETA = "semplice", "completa"
 PAROLE_LIVELLO = {codice: etichetta.lower() for codice, etichetta in LivelloSkm.choices}
 LEGENDA = [{"codice": c, "parola": p} for c, p in PAROLE_LIVELLO.items()]
+LEGENDA_COMPETENZE = [{"codice": str(n), "parola": p, "valore": c} for c, (n, p) in LIVELLI_COMPETENZA.items()]
 _TONI = {mc.ABILITATO: "ok", mc.IN_ADDESTRAMENTO: "info", mc.NON_ABILITATO: "warning"}
 
 
@@ -60,6 +61,12 @@ def _colonna_mansioni(d, m) -> dict:
 def livello(codice: str) -> dict | None:
     codice = (codice or "").strip().upper()
     return {"codice": codice, "parola": PAROLE_LIVELLO.get(codice, "")} if codice else None
+
+
+def livello_competenza(codice: str) -> dict | None:
+    """Il livello di una singola competenza, 0-3 con la sua parola; ``None`` se non ancora valutata."""
+    voce = LIVELLI_COMPETENZA.get((codice or "").strip().upper())
+    return {"codice": str(voce[0]), "parola": voce[1], "valore": codice} if voce else None
 
 
 def _campo(etichetta: str, valore, url: str = "") -> dict:
@@ -111,7 +118,7 @@ def _requisito(voce) -> str:
 
 
 def _competenze(m, voce_scelta) -> list[dict]:
-    return [{"nome": v.nome, "livello": livello(v.livello_minimo), "bloccante": v.bloccante, "percorso": v.percorso,
+    return [{"nome": v.nome, "percorso": v.percorso,
              "requisito": _requisito(v), "scelta": voce_scelta is not None and v.pk == voce_scelta.pk}
             for v in mc.competenze(m)]
 

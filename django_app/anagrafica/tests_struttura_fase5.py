@@ -49,7 +49,7 @@ class CatalogoCompetenzeTests(TestCase):
         righe = cat_svc.elenco()
         self.assertEqual(len(righe[0]["mansioni"]), 2)
 
-    def test_storico_e_livello_proposto_altrove(self):
+    def test_storico_e_livello_unico_su_tutte_le_mansioni(self):
         comp_svc.registra_livelli(self.ab_fresa, {self.v_fresa.pk: "U"}, user=self.admin)
         comp_svc.registra_livelli(self.ab_fresa, {self.v_fresa.pk: "O"}, user=self.admin)
         storico = cat_svc.storico_persona(self.persona.pk)
@@ -58,12 +58,14 @@ class CatalogoCompetenzeTests(TestCase):
         # Nessuna variazione, nessuna riga.
         comp_svc.registra_livelli(self.ab_fresa, {self.v_fresa.pk: "O"}, user=self.admin)
         self.assertEqual(ValutazioneCompetenzaStorico.objects.count(), 2)
-        noti = cat_svc.livelli_noti(self.persona.pk, escludi_abilitazione_id=self.ab_tornio.pk)
-        self.assertEqual(noti[self.v_tornio.catalogo_id]["livello"], "O")
+        # Un livello solo per competenza: vale anche sul tornio, che si ricalcola da solo.
+        self.assertEqual(cat_svc.livelli_persona(self.persona.pk), {self.v_tornio.catalogo_id: "O"})
+        self.ab_tornio.refresh_from_db()
+        self.assertEqual(self.ab_tornio.livello, "O")
         self.client.force_login(self.admin)
         resp = self.client.get(reverse("anagrafica:mansionario_valuta", args=[self.tornio.pk, self.ab_tornio.pk]))
-        self.assertContains(resp, "Già valutato")
-        self.assertContains(resp, "Riprendi 1 livello già valutato")
+        self.assertContains(resp, '<option value="O" selected>3 · Esperto</option>', html=True)
+        self.assertNotContains(resp, "Bloccante")
         resp = self.client.get(reverse("anagrafica:mansionario_persona", args=[self.persona.pk]))
         self.assertContains(resp, "Storico delle valutazioni")
 

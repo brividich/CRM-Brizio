@@ -1,5 +1,5 @@
 {% extends "core/base.html" %}
-{% load static %}
+{% load static %}{% load anagrafica_extras %}
 
 {% block title %}{{ p.nome }} | Prova un cambiamento{% endblock %}
 
@@ -268,13 +268,13 @@ body.theme-dark .pp { --pp-navy:#0b1a30; --pp-blu-fg:#7cc0f0; --pp-blu-bg:rgba(1
       {% if f.competenze %}
       <div class="pp-scroll">
         <table class="pp-t" data-fm-table-skip="1">
-          <thead><tr><th>Competenza</th><th>Ha oggi</th><th>Minimo</th><th>Requisito formale</th><th>Esito</th></tr></thead>
+          <thead><tr><th>Competenza</th><th>Ha oggi</th><th>Serve</th><th>Requisito formale</th><th>Esito</th></tr></thead>
           <tbody>
             {% for c in f.competenze %}
             <tr>
-              <td><strong>{{ c.nome }}</strong>{% if c.bloccante %} <span class="pp-pill is-ko" style="font-size:10.5px;padding:1px 6px;">bloccante</span>{% endif %}{% if c.altrove %}<div class="pp-muto">valutata in {{ c.altrove }}</div>{% endif %}</td>
-              <td>{{ c.oggi|default:"—" }}</td>
-              <td><strong>{{ c.minimo }}</strong></td>
+              <td><strong>{{ c.nome }}</strong>{% if c.bloccante %} <span class="pp-pill is-ko" style="font-size:10.5px;padding:1px 6px;">bloccante</span>{% endif %}</td>
+              <td>{{ c.oggi|livello_num|default:"—" }}</td>
+              <td><strong>{{ c.minimo|livello_num }}</strong></td>
               <td>{% if c.vincolo %}{{ c.vincolo }}{% if c.requisito %}<div style="color:var(--pp-ko);font-weight:600;">manca</div>{% else %}<div style="color:var(--pp-ok);font-weight:600;">valido</div>{% endif %}{% else %}<span class="pp-muto">—</span>{% endif %}</td>
               <td><span class="pp-pill {% if c.stato == 'presente' %}is-ok{% elif c.stato == 'manca' %}is-att{% else %}is-ko{% endif %}">{% if c.stato == 'presente' %}già presente{% elif c.stato == 'manca' %}da acquisire{% elif c.stato == 'requisito' %}manca il requisito{% else %}bloccante sotto il minimo{% endif %}</span></td>
             </tr>
@@ -289,7 +289,7 @@ body.theme-dark .pp { --pp-navy:#0b1a30; --pp-blu-fg:#7cc0f0; --pp-blu-bg:rgba(1
     {% empty %}
     <span class="rc-none">Nessuno entra in una mansione nuova con questi cambiamenti.</span>
     {% endfor %}
-    <p class="pp-nota"><strong>Già presente</strong>: la persona ha già il livello minimo su quella competenza, nella mansione o valutata altrove sulla stessa voce del catalogo (la regola delle sessioni formative). Un corso, una qualifica o un processo MOD.128 mancante rende la persona non abilitata finché non c'è.</p>
+    <p class="pp-nota"><strong>Già presente</strong>: la persona ha già il livello che serve su quella competenza (la stessa regola delle sessioni formative). Un corso, una qualifica o un processo MOD.128 mancante rende la persona non abilitata finché non c'è.</p>
   </section>
 
   {% if persone %}

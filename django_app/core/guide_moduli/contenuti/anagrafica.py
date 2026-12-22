@@ -386,7 +386,7 @@ GUIDA = {
                 ("def", [
                     ("Aprire", "la Qualità o HR, con «Apri la sessione formativa» nella richiesta approvata (o "
                                "dall'elenco «Richieste approvate senza sessione»). Nasce una riga per ogni competenza "
-                               "della mansione con il suo livello minimo; quelle che la persona ha già a quel livello "
+                               "della mansione, da portare al livello chiesto (L = 1, U = 2, O = 3); quelle che la persona ha già a quel livello "
                                "entrano «Già presente» e non vanno rivalutate."),
                     ("Valutare", "il responsabile della persona, la Qualità o HR: «Valuta» sulla riga, scegli la "
                                  "modalità e il livello raggiunto. «Non ancora» lascia la riga «In acquisizione»."),
@@ -449,9 +449,9 @@ GUIDA = {
                                         "la sessione. In una sessione di gruppo «Valuta» propone le edizioni della "
                                         "persona della riga."),
                     ("Requisito formale", "come nella matrice del Mansionario: senza il corso, la qualifica o il "
-                                          "processo qualificato MOD.128 richiesti dalla competenza il livello non va oltre "
-                                          "«I – in formazione», con qualsiasi modalità. Se il requisito scade dopo la "
-                                          "valutazione, firma e chiusura si fermano finché la riga non è rivalutata a I o "
+                                          "processo qualificato MOD.128 richiesti dalla competenza il livello resta "
+                                          "a 0, con qualsiasi modalità. Se il requisito scade dopo la "
+                                          "valutazione, firma e chiusura si fermano finché la riga non è rivalutata a 0 o "
                                           "il requisito torna valido."),
                     ("Mansione senza competenze", "se la mansione non ha competenze richieste la sessione nascerebbe "
                                                   "senza righe da valutare: la richiesta lo dice prima di aprirla, con il "
@@ -482,9 +482,8 @@ GUIDA = {
                 ("p", "«Da fare» e la Dashboard mostrano a ognuno il suo passo: sessioni da aprire (Qualità, HR), "
                       "competenze da valutare (responsabile), sessioni da firmare (RDD, MSO), la propria formazione da "
                       "firmare (la persona), sessioni da chiudere (Qualità, HR)."),
-                ("nota", "La matrice C→M della specifica non è ancora decisa: per ora il livello richiesto di ogni "
-                         "competenza è il suo livello minimo e il livello della mansione alla chiusura è quello "
-                         "chiesto nella richiesta. Il registro della sessione è di sola aggiunta."),
+                ("nota", "La competenza valutata vale subito su tutte le mansioni della persona che la chiedono, e i "
+                         "loro livelli si ricalcolano. Il registro della sessione è di sola aggiunta."),
             ],
         },
         {
@@ -598,8 +597,8 @@ GUIDA = {
                 ("p", "L'elenco sta a sinistra: cliccando un nome, a destra compare «Persona scelta» con ogni dato "
                       "etichettato (persona, reparto, ruolo, centro di costo, obblighi della mansione), le sue «Mansioni» "
                       "con livello e stato e le sue «Competenze» con il livello raggiunto accanto al livello richiesto; "
-                      "«Sotto il livello richiesto» segnala dove serve formazione. Livelli: I in formazione, L intermedio, "
-                      "U autonomo, O formatore/esperto. «Apri la scheda» compare solo se hai il permesso di vederla."),
+                      "«Sotto il livello richiesto» segnala dove serve formazione. Mansioni: I in formazione, L intermedio, "
+                      "U autonomo, O formatore/esperto; competenze: 0 non la possiede, 1 base, 2 autonomo, 3 esperto. «Apri la scheda» compare solo se hai il permesso di vederla."),
                 ("p", "«Corsi da fare» elenca le persone del team con corsi scaduti, mai fatti o in scadenza entro 30 "
                       "giorni. «Ricorda a tutti» manda a ognuno una notifica nel portale con i suoi corsi, una volta al "
                       "giorno; chi non ha un utente del portale viene elencato, da avvisare a voce."),
@@ -2118,10 +2117,10 @@ GUIDA = {
                       "«Conferma») portano alle sue parti. «+ Aggiungi cambiamento» apre il pannello a destra: scegli "
                       "che cosa, chi (cerca, «Tutto il reparto», le persone scelte restano in alto) e dove."),
                 ("p", "«Competenze e formazione»: per chi entra in una mansione, o se la vede prevista dal ruolo nel "
-                      "reparto nuovo, ogni competenza con il livello che ha oggi, il minimo, il requisito formale "
-                      "(corso, qualifica, MOD.128) e l'esito: «già presente», «da acquisire», «manca il requisito», "
-                      "«bloccante sotto il minimo». «Già presente» segue la regola delle sessioni formative: conta anche "
-                      "il livello valutato su un'altra mansione con la stessa competenza. In cima i totali: competenze da "
+                      "reparto nuovo, ogni competenza con il livello che ha oggi, quello che serve, il requisito formale "
+                      "(corso, qualifica, MOD.128) e l'esito: «già presente», «da acquisire», «manca il requisito». "
+                      "«Già presente» segue la regola delle sessioni formative: il livello sulla competenza è uno solo e "
+                      "vale per tutte le mansioni. In cima i totali: competenze da "
                       "acquisire, sessioni formative da aprire, non abilitati dopo, mansioni senza competenze definite."),
                 ("def", [
                     ("Si prova", "reparto in un altro centro di costo; persona in un altro reparto (lascia o tiene le "
@@ -2147,7 +2146,7 @@ GUIDA = {
                 ("ul", [
                     "Si apre la vista semplice: quattro colonne (centro di costo, reparto, ruolo, mansione) e, sotto, "
                     "la scheda del punto scelto con ogni dato etichettato. Sulla mansione: «Competenze richieste dalla "
-                    "mansione» con il livello richiesto e «Persone con questa mansione» con livello e stato.",
+                    "mansione» con il requisito formale e «Persone con questa mansione» con livello e stato.",
                     "La colonna «Mansioni» si sposta: «‹ Metti per prima» sulla sua intestazione la porta davanti e la "
                     "riempie con tutte le mansioni; scelta una mansione, le altre colonne mostrano dove sta. «Metti per "
                     "ultima ›» la riporta in fondo. La scelta resta finché non la cambi.",
@@ -2231,14 +2230,14 @@ GUIDA = {
                       "mansioni. Clic su una mansione: si apre l'editor con le pastiglie di completezza (ruolo, reparto, "
                       "mansione di rischio, competenze, persone), nome, ruoli e mansioni di rischio (elenchi con ricerca: "
                       "si spunta, niente Ctrl+clic), reparto (solo per i processi; per le macchine vale quello della "
-                      "macchina), «Mansione attiva» e la tabella delle competenze (livello minimo I/L/U/O, bloccante, "
+                      "macchina), «Mansione attiva» e la tabella delle competenze ("
                       "corso, qualifica, abilitazione MOD.128, ordine). «Aggiungi competenza» aggiunge una riga, «Togli» "
                       "spegne. Finché non salvi compare «● modifiche non salvate». «Salva la mansione» registra tutto "
                       "insieme: se una riga è sbagliata non si salva niente e il messaggio dice quale."),
                 ("passi", [
                     "«Nuova mansione» (dalla Struttura o dalla home del Mansionario) apre la procedura guidata in cinque "
                     "passi: 1 Nome (avvisa se esiste già) · 2 Ruoli e reparto · 3 Mansioni di rischio · 4 Competenze "
-                    "(nome, livello minimo, bloccante e un requisito formale: corso, qualifica o MOD.128; «Aggiungi "
+                    "(nome e un requisito formale: corso, qualifica o MOD.128; «Aggiungi "
                     "competenza» per altre righe) · 5 Riepilogo, con l'elenco di cosa manca.",
                     "«Avanti»/«Indietro» o il clic sul numero del passo spostano tra i passi; si va avanti solo con un "
                     "nome valido. Si crea tutto insieme con «Crea la mansione»: se qualcosa non va non si crea niente e "
@@ -2703,12 +2702,13 @@ GUIDA = {
                                                "la matrice persone × competenze: ogni cella è una tendina (— = non "
                                                "valutata) che si salva al cambio, con storico della competenza e "
                                                "ricalcolo immediato del livello sulla mansione. Cella gialla = sotto "
-                                               "il minimo; rossa con «!» = manca il requisito formale (corso, "
-                                               "qualifica, MOD.128) e la competenza conta al massimo I."),
+                                               "il livello operativo; rossa con «!» = manca il requisito formale (corso, "
+                                               "qualifica, MOD.128) e la competenza resta a 0. Il livello è uno solo "
+                                               "per persona e competenza: cambia anche sulle altre mansioni."),
                     ("Ricalcolo automatico", "il livello sulla mansione si riallinea da solo quando cambia qualcosa "
                                              "da cui dipende: corso completato o scaduto, qualifica aggiunta, tolta o "
-                                             "scaduta, abilitazione MOD.128, competenze richieste (nuova, minimo, "
-                                             "bloccante, requisito), regola di calcolo o soglia. Gira dopo ogni "
+                                             "scaduta, abilitazione MOD.128, competenze richieste (nuova, tolta, "
+                                             "requisito), regola di calcolo o soglia. Gira dopo ogni "
                                              "salvataggio e ogni notte (per le scadenze che passano da sole). Ogni "
                                              "cambio è nello storico con fonte «Ricalcolo automatico» e il motivo. "
                                              "Chi è ancora da valutare tiene il livello di partenza, ma se non è "
@@ -2723,27 +2723,29 @@ GUIDA = {
                     ("Da valutare", "chi è in lista su una mansione con competenze ma non ha ancora un livello su "
                                     "nessuna di esse: il pulsante «Valuta» è evidenziato. Finché non è valutato non "
                                     "risulta abilitato."),
-                    ("Competenze", "ogni mansione ha le sue competenze (es. set-up, programmazione), ciascuna con un "
-                                   "livello minimo I/L/U/O, il segno «bloccante» e, se serve, un requisito formale: corso "
+                    ("Competenze", "ogni mansione ha le sue competenze (es. set-up, programmazione), ciascuna con, "
+                                   "se serve, un requisito formale: corso "
                                    "valido, qualifica o patentino valido, abilitazione MOD.128 operativa. Senza il "
-                                   "requisito la persona non supera «I – in formazione» su quella competenza. Nella "
+                                   "requisito la competenza resta a 0. Nella "
                                    "scheda «Competenze richieste»: «Aggiungi competenza», «Modifica» (si corregge sulla "
                                    "riga, poi «Salva modifiche») e «Togli» (i livelli già registrati restano)."),
-                    ("Valuta", "per ogni persona si indica il livello su ogni competenza. Il livello sulla mansione si "
-                               "calcola con la regola in vigore (di base: media delle competenze, arrotondata per "
-                               "difetto, mai sopra la competenza bloccante più bassa); si aggiorna da solo anche nella "
-                               "skill matrix."),
+                    ("Valuta", "per ogni persona si indica il livello su ogni competenza: 0 non la possiede, 1 base, "
+                               "2 autonomo, 3 esperto («—» = non ancora valutata, conta come 0). Vale per tutte le "
+                               "mansioni della persona. Sulla mansione conta la competenza più bassa: almeno una a 0 = I, "
+                               "a 1 = L, a 2 = U, tutte a 3 = O; si aggiorna da solo anche nella skill matrix."),
                     ("Regole", "Mansionario → «Regole» (amministrazione anagrafica o gestione skill matrix): «Da che "
-                               "livello si è operativi» (I/L/U/O, di base U), «Come si calcola il livello dalle "
-                               "competenze» (media con tetto sulla bloccante · minimo · media · minimo sulle bloccanti) e "
+                               "livello si è operativi» (di base L), «Come si calcola il livello dalle "
+                               "competenze» (vale la più bassa) e "
                                "«Operativi minimi per mansione» per il rischio uomo solo (di base 2). «Prova il calcolo» "
                                "mostra l'effetto su un esempio. «Prova» calcola senza salvare cosa cambierebbe: persone "
                                "operative, mansioni senza operativi o a rischio uomo solo, e chi cambia livello o esito. "
                                "«Applica le regole» salva e ricalcola i livelli, con una riga nello storico delle "
-                               "abilitazioni. Sono gli stessi valori delle impostazioni della skill matrix."),
-                    ("Esito", "Abilitato (livello pari o sopra la soglia, nessuna competenza sotto il minimo, requisiti "
+                               "abilitazioni. Sono gli stessi valori delle impostazioni della skill matrix. "
+                               "Se compare «Regola nuova da applicare» sono ancora in uso le regole di prima (media con "
+                               "tetto, operativi da U): guarda la prova e applica."),
+                    ("Esito", "Abilitato (livello pari o sopra la soglia, nessuna competenza sotto, requisiti "
                               "presenti) · In addestramento (manca solo livello) · Non abilitato (manca un requisito "
-                              "formale o una competenza bloccante è sotto il minimo: il livello sulla mansione resta "
+                              "formale: il livello sulla mansione resta "
                               "sotto la soglia, quindi la persona non conta tra gli operativi). Una mansione senza "
                               "competenze usa il livello assegnato a mano."),
                     ("Persona", "cliccando il nome si apre la scheda della persona nel Mansionario: mansioni con esito "
@@ -2757,18 +2759,18 @@ GUIDA = {
                                             "nome si sceglie dai suggerimenti del catalogo. L'amministrazione usa «Rinomina "
                                             "in tutte» (un nome già esistente va unito, non rinominato) e «Unisci» (non "
                                             "se una mansione ha già entrambe le competenze attive: prima togline una). "
-                                            "Minimo, bloccante e requisiti restano della singola mansione."),
+                                            "I requisiti formali restano della singola mansione."),
                     ("Scheda della competenza", "clic sul nome di una competenza (nel Catalogo, nella Matrice o nella "
                                                 "scheda «Competenze richieste» di una mansione). In alto il filo: "
                                                 "Ruoli → Mansioni che la chiedono → Competenza → Requisito formale, "
                                                 "ognuno cliccabile. Le schede: «Persone» (chi è in lista su quelle "
-                                                "mansioni, il livello per mansione con il minimo e lo stato: La sa "
-                                                "fare, Sotto il minimo, Da valutare, Manca il requisito; «Valuta» o "
-                                                "«Rivaluta» apre la mansione giusta), «Mansioni» (minimo, bloccante, "
+                                                "mansioni, il livello e lo stato: La sa "
+                                                "fare, Da formare, Da valutare, Manca il requisito; «Valuta» o "
+                                                "«Rivaluta» apre la mansione giusta), «Mansioni» ("
                                                 "requisito, quanti la sanno fare), «Requisiti e corsi» (chi è senza "
                                                 "il corso, la qualifica o il MOD.128 valido, con «↻ Iscrivi chi manca») "
                                                 "e «Storico» (ultime 25 valutazioni). I numeri sono gli stessi della "
-                                                "scheda mansione: senza requisito il livello resta «I»."),
+                                                "scheda mansione: senza requisito il livello resta 0."),
                     ("Cosa manca, cliccabile", "nella scheda persona del Mansionario e nelle «Lacune di "
                                                "competenza» ogni competenza in «Cosa manca» apre la sua scheda. Le "
                                                "Lacune hanno anche «Cosa fare»: «↻ Iscrivi a …» quando manca un corso "
@@ -2784,16 +2786,14 @@ GUIDA = {
                                             "mansione) e «Mansionario →» riporta al suo gruppo. Anche i ruoli nella "
                                             "testata della mansione e nella scheda competenza portano al gruppo del "
                                             "ruolo nel Mansionario."),
-                    ("Livelli già valutati", "nella valutazione di una persona, sotto ogni competenza valutata su "
-                                             "un'altra mansione compare «Già valutato X in «…»» con «Usa»; «Riprendi N "
-                                             "livelli già valutati» li copia tutti nei campi vuoti. Si salva solo con "
-                                             "«Salva valutazione»."),
+                    ("Livelli già valutati", "una competenza valutata su una mansione compare già con il suo livello "
+                                             "sulle altre: non si ricopia niente."),
                     ("Storico delle valutazioni", "ogni cambio di livello su una competenza resta registrato (prima, "
                                                   "dopo, chi, quando): sotto la competenza nella valutazione («Ultima "
                                                   "modifica») e nella scheda della persona nel Mansionario («Storico "
                                                   "delle valutazioni», ultime 40)."),
                     ("Matrice delle competenze", "dal Catalogo, «Matrice delle competenze»: persone in lista × "
-                                                 "competenze, il livello più alto su qualsiasi mansione, filtro per "
+                                                 "competenze, il livello di ognuno da 0 a 3, filtro per "
                                                  "reparto ed export Excel. Le colonne vuote sono competenze richieste "
                                                  "che nessuno ha ancora valutato."),
                     ("Refresh caporeparto", "la qualità, da «Refresh caporeparto» (Scadenzario refresh), avvia il "

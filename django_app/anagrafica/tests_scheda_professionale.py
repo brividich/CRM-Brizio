@@ -18,7 +18,7 @@ class _Base(_Scenario):
         super().setUp()
         oggi = timezone.localdate()
         self.sessione = self._aperta()
-        svc.valuta(self.capo, self._riga(self.sessione, self.v_disegno), modalita="P", livello="L",
+        svc.valuta(self.capo, self._riga(self.sessione, self.v_disegno), modalita="P", livello="U",
                    descrizione="Disegni letti in prova pratica", data_verifica=oggi)
         svc.valuta(self.capo, self._riga(self.sessione, self.v_misure), modalita="A", tutor_nome="Tutor di prova",
                    dal=oggi - timedelta(days=20), al=oggi + timedelta(days=160))

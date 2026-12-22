@@ -9,13 +9,15 @@ from io import BytesIO
 
 from django.utils import timezone
 
+from ..models_skillmatrix import numero_competenza
+
 DOC_TITOLO = "Verbale di sessione formativa"
 RIGA_VUOTA = "______________________________"
 
 
 def _evidenza(r) -> str:
     if r.stato == "gia_presente":
-        return f"Già nel profilo della persona (livello {r.livello_oggi})."
+        return f"Già nel profilo della persona (livello {numero_competenza(r.livello_oggi)})."
     if r.modalita == "P":
         testo = r.descrizione or "-"
         return testo + (f" · verificata il {r.data_verifica:%d/%m/%Y}" if r.data_verifica else "")
@@ -79,9 +81,9 @@ def build_pdf(sessione, persona: str) -> bytes:
         tab = [[P(h, styles["table_header"]) for h in ["Competenza", "Richiesto", "Modalità", "Evidenza", "Raggiunto", "Valutata da"]]]
         for x in righe:
             valutata = f"{x.valutato_da_nome}, {timezone.localtime(x.valutato_il):%d/%m/%Y}" if x.valutato_il else "-"
-            tab.append([P(x.competenza_nome, styles["cell"]), P(x.livello_richiesto, styles["cell"]),
+            tab.append([P(x.competenza_nome, styles["cell"]), P(numero_competenza(x.livello_richiesto), styles["cell"]),
                         P(x.get_modalita_display() or "-", styles["cell"]), P(_evidenza(x), styles["cell"]),
-                        P(x.livello_raggiunto or "-", styles["cell"]), P(valutata, styles["cell"])])
+                        P(numero_competenza(x.livello_raggiunto) or "-", styles["cell"]), P(valutata, styles["cell"])])
         story.append(data_table(tab, theme, col_widths=[110, 46, 62, None, 50, 90], repeat_rows=1))
     else:
         story.append(P("La mansione non ha competenze caricate.", styles["body"]))

@@ -4,7 +4,7 @@ from __future__ import annotations
 from io import BytesIO
 from xml.sax.saxutils import escape
 
-from ..models_skillmatrix import ore_testo
+from ..models_skillmatrix import numero_competenza, ore_testo
 from .mod040_pdf import DOC_CODICE, DOC_REVISIONE, DOC_TITOLO, RIGA_VUOTA
 
 
@@ -71,7 +71,7 @@ def build_pdf(sessione) -> bytes:
         for g in righe:
             chi = f"{g.valutato_da_nome}, {g.valutato_il:%d/%m/%Y}" if g.valutato_il else ("Già presente" if g.fatta else "")
             nome = g.competenza_nome + (f" - {nomi.get(g.legacy_anagrafica_id, '')}" if len(partecipanti) > 1 else "")
-            rows.append([T(nome), T(g.livello_richiesto), T(g.livello_raggiunto or "-"), T(chi)])
+            rows.append([T(nome), T(numero_competenza(g.livello_richiesto)), T(numero_competenza(g.livello_raggiunto) or "-"), T(chi)])
         story.append(data_table(rows, theme, col_widths=[None, 60, 60, 170], repeat_rows=1))
     else:
         story.append(T(f"{esito}. Livello da raggiungere: {r.livello or '-'}.", styles["body"]))

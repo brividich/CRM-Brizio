@@ -72,7 +72,7 @@ def ricalcola(legacy_ids=None, *, mansioni_ids=None, motivo: str = "", applica: 
         if not ids:
             return esito
         abil = abil.filter(legacy_anagrafica_id__in=ids)
-    abil = list(abil.select_related("competenza").prefetch_related("voci"))
+    abil = list(abil.select_related("competenza"))
     if not abil:
         return esito
     requisiti = comp.Requisiti({a.legacy_anagrafica_id for a in abil},

@@ -1,25 +1,21 @@
-"""Mansionario fase 3: competenze della mansione, livello calcolato, esito.
+"""Mansionario: competenze della mansione, livello calcolato, esito.
 
-Spec ``docs/superpowers/specs/2026-10-15-mansionario-ruolo-mansione-competenze-rischio-design.md`` §3.3.
+Ogni mansione ha le sue competenze (``VoceMacchinaCatalogo.mansione``), con requisiti formali facoltativi
+(corso valido, qualifica valida, MOD.128). La persona ha **un livello per competenza**, valido su tutte le
+mansioni (``LivelloCompetenza``): a video 0 non la possiede, 1 base, 2 autonomo, 3 esperto. Senza il
+requisito formale la competenza resta a 0.
 
-Ogni mansione ha le sue competenze (``VoceMacchinaCatalogo.mansione``, D17),
-ciascuna con livello minimo, flag bloccante e requisiti formali facoltativi
-(corso valido, qualifica valida, abilitazione MOD.128 operativa). La persona ha
-un livello I/L/U/O per competenza (``AbilitazioneMacchinaVoce``); il livello
-sulla mansione si calcola con ``SkillMatrixConfig.regola_multivoce`` (di default
-«media con tetto sulla voce bloccante», D16) e si riscrive su
-``AbilitazioneMacchina.livello``, così skill matrix, pool capacità e carichi
-macchina leggono già il valore giusto.
+Regola del 21/12/2026 (``SkillMatrixConfig.REGOLA_MIN``): sulla mansione vale la competenza più bassa,
+0 → I, 1 → L, 2 → U, 3 → O. Una competenza non ancora valutata conta come 0, ma resta distinta a video.
+Il risultato si scrive su ``AbilitazioneMacchina.livello``, così skill matrix, pool capacità e carichi
+macchina leggono già il valore giusto. Finché dalla pagina «Regole» non si applica la regola nuova valgono
+quelle di prima, con livello minimo e «bloccante» della singola competenza.
 
 Esito per persona e mansione:
 
-- **abilitato**: livello calcolato ≥ soglia operativa, nessuna competenza sotto
-  il proprio minimo, requisiti formali presenti;
-- **in addestramento**: manca solo livello (competenze non bloccanti sotto il
-  minimo, o livello complessivo sotto soglia);
-- **non abilitato**: manca un requisito formale, oppure una competenza
-  bloccante è sotto il minimo. Il livello sulla mansione resta sotto la soglia
-  operativa, quindi la persona non conta negli operativi né nel pool capacità.
+- **abilitato**: livello ≥ soglia operativa e requisiti formali presenti;
+- **in addestramento**: manca solo livello;
+- **non abilitato**: manca un requisito formale. Il livello sulla mansione resta sotto la soglia operativa.
 
 Una mansione senza competenze definite usa il livello assegnato a mano.
 """
@@ -35,11 +31,11 @@ from django.utils import timezone
 from ..models import (
     AbilitazioneMacchina,
     AbilitazioneMacchinaStorico,
-    AbilitazioneMacchinaVoce,
     CompetenzaSkm,
     LivelloSkm,
     SkillMatrixConfig,
     VoceMacchinaCatalogo,
+    numero_competenza,
     ordinale_livello,
 )
 
@@ -93,12 +89,17 @@ def _scrivi_percorso(voce: VoceMacchinaCatalogo, percorso: dict) -> None:
 
 @transaction.atomic
 def salva_competenza(mansione: CompetenzaSkm, *, voce: VoceMacchinaCatalogo | None = None, nome: str,
-                     livello_minimo: str = "U", bloccante: bool = False, corso_id=None, qualifica_id=None,
+                     livello_minimo: str | None = None, bloccante: bool | None = None, corso_id=None, qualifica_id=None,
                      processo_id=None, ordine: int = 0, percorso: dict | None = None) -> VoceMacchinaCatalogo:
     """``percorso`` (modalita, ore, giorni, tutor) si scrive solo se passato: import e struttura non lo toccano."""
     nome = (nome or "").strip()[:150]
     if not nome:
         raise ValueError("Il nome della competenza è obbligatorio.")
+    # Con «vale la competenza più bassa» minimo e bloccante non si scelgono più: se non arrivano restano com'erano.
+    if livello_minimo is None:
+        livello_minimo = voce.livello_minimo if voce is not None else LivelloSkm.AUTONOMO
+    if bloccante is None:
+        bloccante = voce.bloccante if voce is not None else False
     if livello_minimo not in dict(LivelloSkm.choices):
         raise ValueError(f"Livello minimo non valido: {livello_minimo!r}")
     doppione = VoceMacchinaCatalogo.objects.filter(mansione=mansione, attiva=True, nome__iexact=nome)
@@ -134,12 +135,12 @@ def livello_calcolato(livelli_voci: list[tuple[VoceMacchinaCatalogo, str]], rego
     """Livello sulla mansione dai livelli per competenza. Una competenza senza livello vale 0."""
     if not livelli_voci:
         return ""
+    if regola == SkillMatrixConfig.REGOLA_MIN:
+        return _DA_ORDINALE[min(ordinale_livello(lv) or 1 for _v, lv in livelli_voci)]
     ordinali = [(v, ordinale_livello(lv)) for v, lv in livelli_voci]
     tutti = [o for _, o in ordinali]
     bloccanti = [o for v, o in ordinali if v.bloccante]
-    if regola == SkillMatrixConfig.REGOLA_MIN:
-        valore = min(tutti)
-    elif regola == SkillMatrixConfig.REGOLA_MEDIA:
+    if regola == SkillMatrixConfig.REGOLA_MEDIA:
         valore = math.floor(sum(tutti) / len(tutti))
     elif regola == SkillMatrixConfig.REGOLA_BLOCCANTI:
         valore = min(bloccanti) if bloccanti else min(tutti)
@@ -150,30 +151,17 @@ def livello_calcolato(livelli_voci: list[tuple[VoceMacchinaCatalogo, str]], rego
     return _DA_ORDINALE.get(valore, "") if valore > 0 else ""
 
 
-def _requisito_mancante(voce: VoceMacchinaCatalogo, legacy_id: int, oggi) -> str:
-    """Testo del requisito formale che manca su questa competenza, '' se presente."""
-    from .skillmatrix_qualifica import corso_valido
-
-    if voce.corso_id and not corso_valido(legacy_id, voce.corso):
-        return f"corso «{voce.corso.titolo}»"
-    if voce.qualifica_id:
-        from ..models import DipendenteQualifica
-        # La registrazione corrente (conseguita per ultima); revocata o sospesa non vale.
-        corrente = (DipendenteQualifica.objects.filter(legacy_anagrafica_id=legacy_id, tipo_id=voce.qualifica_id)
-                    .order_by("-data_conseguimento", "-pk").first())
-        valida = corrente is not None and not corrente.is_scaduta
-        if not valida:
-            return f"qualifica «{voce.qualifica.nome}»"
-    if voce.processo_mpq_id:
-        # Qualificata sul processo (stesso calcolo della colonna «Qualifica»), non solo abilitata.
-        from .mpq_persone import qualificati
-        if (legacy_id, voce.processo_mpq_id) not in qualificati([legacy_id], [voce.processo_mpq_id], oggi=oggi):
-            return f"qualifica MOD.128 «{voce.processo_mpq.nome}»"
-    return ""
+def richiesto(voce: VoceMacchinaCatalogo, config: SkillMatrixConfig, obiettivo: str = "") -> str:
+    """Il livello che serve su una competenza: l'obiettivo della richiesta, altrimenti la soglia operativa."""
+    if not config.vale_la_piu_bassa:
+        return voce.livello_minimo
+    if obiettivo and ordinale_livello(obiettivo) > ordinale_livello(LivelloSkm.IN_FORMAZIONE):
+        return obiettivo
+    return config.soglia_operativa
 
 
 class Requisiti:
-    """Requisiti formali precaricati per un gruppo di persone e competenze.
+    """Livelli sulle competenze e requisiti formali precaricati per un gruppo di persone.
 
     Stesse regole di ``_requisito_mancante`` con tre query in tutto invece di
     fino a tre per persona e competenza: le pagine che valutano molte persone
@@ -193,8 +181,11 @@ class Requisiti:
         self.corsi_ok = set()
         self.qualifiche_ok = set()
         self.mpq_ok = set()
+        self.livelli: dict[tuple[int, int], str] = {}
         if not ids:
             return
+        from .competenze_catalogo import livelli_persone
+        self.livelli = livelli_persone(ids)
         if corsi:
             # Completamenti reali (regola unica di formazione_completamento), non la cache.
             from .formazione_completamento import ids_con_completamento_valido_multi
@@ -217,6 +208,10 @@ class Requisiti:
         if processi:
             from .mpq_persone import qualificati
             self.mpq_ok = qualificati(ids, processi, oggi=self.oggi)
+
+    def livello(self, voce: VoceMacchinaCatalogo, legacy_id: int) -> str:
+        """Il livello registrato, senza il tetto del requisito formale; '' se non ancora valutata."""
+        return self.livelli.get((legacy_id, voce.catalogo_id), "")
 
     def mancante(self, voce: VoceMacchinaCatalogo, legacy_id: int) -> str:
         if voce.corso_id and (legacy_id, voce.corso_id) not in self.corsi_ok:
@@ -250,24 +245,24 @@ def valuta(abilitazione: AbilitazioneMacchina, *, voci=None, config=None, oggi=N
         ok = abilitazione.is_operativa(soglia)
         return Valutazione(esito=ABILITATO if ok else IN_ADDESTRAMENTO, livello=abilitazione.livello,
                            mancanze=[] if ok else [f"livello {abilitazione.livello or '—'} sotto la soglia"])
-    livelli = {v.voce_id: v.livello for v in abilitazione.voci.all()}
+    requisiti = requisiti or Requisiti([abilitazione.legacy_anagrafica_id], voci, oggi=oggi)
     righe, mancanze = [], []
     non_abilitato = False
     for v in voci:
-        lv = livelli.get(v.pk, "")
-        requisito = (requisiti.mancante(v, abilitazione.legacy_anagrafica_id) if requisiti is not None
-                     else _requisito_mancante(v, abilitazione.legacy_anagrafica_id, oggi))
+        lv = requisiti.livello(v, abilitazione.legacy_anagrafica_id)
+        requisito = requisiti.mancante(v, abilitazione.legacy_anagrafica_id)
+        minimo = richiesto(v, config)
         if requisito:
-            # Senza requisito formale la competenza non supera «I – in formazione».
+            # Senza requisito formale la competenza resta a 0.
             lv = "I" if lv else ""
-        sotto = ordinale_livello(lv) < ordinale_livello(v.livello_minimo)
-        righe.append({"voce": v, "livello": lv, "minimo": v.livello_minimo, "sotto": sotto, "requisito": requisito})
+        sotto = ordinale_livello(lv) < ordinale_livello(minimo)
+        righe.append({"voce": v, "livello": lv, "minimo": minimo, "sotto": sotto, "requisito": requisito})
         if requisito:
             non_abilitato = True
             mancanze.append(f"{v.nome}: manca {requisito}")
         elif sotto:
-            non_abilitato = non_abilitato or v.bloccante
-            mancanze.append(f"{v.nome}: {lv or 'nessun livello'}, richiesto {v.livello_minimo}")
+            non_abilitato = non_abilitato or (v.bloccante and not config.vale_la_piu_bassa)
+            mancanze.append(f"{v.nome}: {'livello ' + numero_competenza(lv) if lv else 'non valutata'}, serve {numero_competenza(minimo)}")
     livello = livello_calcolato([(r["voce"], r["livello"]) for r in righe], config.regola_multivoce)
     if non_abilitato:
         esito = NON_ABILITATO
@@ -284,22 +279,24 @@ def valuta(abilitazione: AbilitazioneMacchina, *, voci=None, config=None, oggi=N
 
 @transaction.atomic
 def registra_livelli(abilitazione: AbilitazioneMacchina, livelli: dict[int, str], *, user=None) -> Valutazione:
-    """Salva i livelli per competenza, ricalcola il livello sulla mansione e lo storicizza."""
-    from .competenze_catalogo import registra_storico
+    """Salva i livelli per competenza, ricalcola il livello sulla mansione e lo storicizza.
+
+    Il livello vale ovunque: si ricalcolano anche le altre mansioni della persona con le stesse competenze.
+    """
+    from .competenze_catalogo import scrivi_livello
+    from .competenze_ricalcolo import ricalcola
 
     voci = {v.pk: v for v in competenze(abilitazione.competenza)}
-    prima = dict(AbilitazioneMacchinaVoce.objects.filter(abilitazione=abilitazione).values_list("voce_id", "livello"))
+    da = (user.get_full_name() or user.get_username()) if user is not None and getattr(user, "pk", None) else ""
+    cambiate = 0
     for voce_id, lv in livelli.items():
         voce = voci.get(int(voce_id))
-        if voce is None:
+        if voce is None or not voce.catalogo_id:
             continue
         lv = (lv or "").strip().upper()
-        if lv in dict(LivelloSkm.choices):
-            AbilitazioneMacchinaVoce.objects.update_or_create(abilitazione=abilitazione, voce=voce, defaults={"livello": lv})
-        else:
-            AbilitazioneMacchinaVoce.objects.filter(abilitazione=abilitazione, voce=voce).delete()
-            lv = ""
-        registra_storico(abilitazione, voce, prima.get(voce.pk, ""), lv, user=user)
+        lv = lv if lv in dict(LivelloSkm.choices) else ""
+        cambiate += scrivi_livello(abilitazione.legacy_anagrafica_id, voce.catalogo_id, lv, voce=voce,
+                                   mansione_id=abilitazione.competenza_id, da=da) is not None
     val = valuta(abilitazione, voci=list(voci.values()))
     if val.livello and val.livello != abilitazione.livello:
         abilitazione.livello = val.livello
@@ -310,6 +307,8 @@ def registra_livelli(abilitazione: AbilitazioneMacchina, livelli: dict[int, str]
         data_rilevazione=timezone.localdate(), fonte=AbilitazioneMacchinaStorico.FONTE_MANUALE,
         note=f"Mansionario: valutazione competenze ({val.esito_label})"[:255],
     )
+    if cambiate:
+        ricalcola([abilitazione.legacy_anagrafica_id], motivo="livelli sulle competenze cambiati")
     return val
 
 
@@ -320,7 +319,7 @@ def scheda_persona(legacy_id: int) -> dict:
     abil = list(
         AbilitazioneMacchina.objects.filter(legacy_anagrafica_id=legacy_id, in_lista=True, competenza__isnull=False)
         .select_related("competenza__asset", "competenza__reparto")
-        .prefetch_related("voci", "competenza__mansioni_rischio", "competenza__ruoli")
+        .prefetch_related("competenza__mansioni_rischio", "competenza__ruoli")
     )
     config = SkillMatrixConfig.get_instance()
     voci_per_mansione: dict[int, list] = {}
@@ -357,7 +356,7 @@ def lacune() -> list[dict]:
     cessati = cessati_legacy_ids()
     abil = [
         a for a in AbilitazioneMacchina.objects.filter(in_lista=True, competenza__isnull=False, competenza__attiva=True)
-        .select_related("competenza__asset", "competenza__reparto").prefetch_related("voci")
+        .select_related("competenza__asset", "competenza__reparto")
         if a.legacy_anagrafica_id not in cessati
     ]
     voci_per_mansione: dict[int, list] = {}

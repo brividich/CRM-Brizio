@@ -47,6 +47,8 @@ body.theme-dark .md-quick-error{color:#fca5a5}
         return;
       }
       if (row) { row.outerHTML = res.text; }
+      // Fuori da una tabella (home, «Le mie attività») la riga la toglie la pagina.
+      else { btn.dispatchEvent(new CustomEvent("md:fatta", { bubbles: true })); }
       if (res.trigger) { document.body.dispatchEvent(new CustomEvent(res.trigger, { bubbles: true })); }
     }).catch(function () {
       btn.disabled = false;

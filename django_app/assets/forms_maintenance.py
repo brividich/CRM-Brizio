@@ -524,6 +524,16 @@ class OccurrencePostponeForm(forms.Form):
         return (self.cleaned_data.get("reason") or "").strip()
 
 
+# Una manutenzione si puo' registrare anche con una data futura (lavoro gia' fissato).
+# Il limite serve solo a fermare un anno scritto male, che sposterebbe la scadenza successiva.
+MAX_GIORNI_DATA_ESECUZIONE = 365
+ERRORE_DATA_ESECUZIONE = "La data di esecuzione e' oltre un anno da oggi: controlla l'anno."
+
+
+def data_esecuzione_troppo_avanti(data) -> bool:
+    return (data - timezone.localdate()).days > MAX_GIORNI_DATA_ESECUZIONE
+
+
 class OccurrenceCompletionForm(forms.Form):
     """Chiusura di UNA manutenzione su UN asset: la chiusura non e' mai di lotto."""
 
@@ -586,9 +596,21 @@ class OccurrenceCompletionForm(forms.Form):
                 "Per completare questa scadenza e obbligatorio allegare il documento aggiornato.",
             )
         completed_on = cleaned.get("completed_on")
-        if completed_on and completed_on > timezone.localdate():
-            self.add_error("completed_on", "La data di esecuzione non puo essere nel futuro.")
+        if completed_on and data_esecuzione_troppo_avanti(completed_on):
+            self.add_error("completed_on", ERRORE_DATA_ESECUZIONE)
         return cleaned
+
+
+class OccurrenceQuickBulkForm(forms.Form):
+    """Data delle manutenzioni segnate come fatte dalla barra di selezione. Vuota = oggi."""
+
+    completed_on = forms.DateField(required=False)
+
+    def clean_completed_on(self):
+        completed_on = self.cleaned_data.get("completed_on") or timezone.localdate()
+        if data_esecuzione_troppo_avanti(completed_on):
+            raise forms.ValidationError(ERRORE_DATA_ESECUZIONE)
+        return completed_on
 
 
 class OccurrenceBulkCompletionForm(forms.Form):
@@ -624,8 +646,8 @@ class OccurrenceBulkCompletionForm(forms.Form):
 
     def clean_completed_on(self):
         completed_on = self.cleaned_data["completed_on"]
-        if completed_on > timezone.localdate():
-            raise forms.ValidationError("La data di esecuzione non puo essere nel futuro.")
+        if data_esecuzione_troppo_avanti(completed_on):
+            raise forms.ValidationError(ERRORE_DATA_ESECUZIONE)
         return completed_on
 
 
@@ -664,8 +686,8 @@ class WorkOrderFromOccurrencesForm(forms.Form):
 
     def clean_completed_on(self):
         completed_on = self.cleaned_data.get("completed_on")
-        if completed_on and completed_on > timezone.localdate():
-            raise forms.ValidationError("La data di esecuzione non puo essere nel futuro.")
+        if completed_on and data_esecuzione_troppo_avanti(completed_on):
+            raise forms.ValidationError(ERRORE_DATA_ESECUZIONE)
         return completed_on
 
 

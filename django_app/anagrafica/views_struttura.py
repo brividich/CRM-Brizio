@@ -129,7 +129,7 @@ def struttura(request):
 def _righe_da_db(mansione) -> list[dict]:
     from .services import mansionario_competenze as comp_svc
     return [{
-        "id": v.pk, "nome": v.nome, "livello_minimo": v.livello_minimo, "bloccante": v.bloccante,
+        "id": v.pk, "nome": v.nome,
         "corso_id": v.corso_id, "qualifica_id": v.qualifica_id, "processo_id": v.processo_mpq_id,
         "ordine": v.ordine, "togli": False,
     } for v in comp_svc.competenze(mansione)]
@@ -142,8 +142,6 @@ def _righe_da_post(request) -> list[dict]:
         righe.append({
             "id": _int_o_none(request.POST.get(p + "id")),
             "nome": (request.POST.get(p + "nome") or "").strip(),
-            "livello_minimo": (request.POST.get(p + "livello_minimo") or "U").strip().upper(),
-            "bloccante": request.POST.get(p + "bloccante") == "on",
             "corso_id": _int_o_none(request.POST.get(p + "corso")),
             "qualifica_id": _int_o_none(request.POST.get(p + "qualifica")),
             "processo_id": _int_o_none(request.POST.get(p + "processo")),
@@ -156,7 +154,7 @@ def _righe_da_post(request) -> list[dict]:
 def _render_editor(request, mansione, *, righe=None, config=None, errore="", salvato=""):
     if righe is None:
         righe = _righe_da_db(mansione)
-    vuota = {"id": None, "nome": "", "livello_minimo": "U", "bloccante": False, "corso_id": None,
+    vuota = {"id": None, "nome": "", "corso_id": None,
              "qualifica_id": None, "processo_id": None, "ordine": 0, "togli": False}
     righe = [r for r in righe if r.get("id") or r.get("nome")]
     n_salvate = sum(1 for r in righe if r.get("id") and not r.get("togli"))
@@ -247,8 +245,6 @@ def _righe_wizard(request) -> list[dict]:
         rid = _int_o_none(rid)
         righe.append({
             "id": None, "nome": nome,
-            "livello_minimo": (request.POST.get(p + "livello_minimo") or "U").strip().upper(),
-            "bloccante": request.POST.get(p + "bloccante") == "on",
             "corso_id": rid if tipo == "corso" else None,
             "qualifica_id": rid if tipo == "qualifica" else None,
             "processo_id": rid if tipo == "mpq" else None,

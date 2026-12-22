@@ -10,11 +10,12 @@ from django.urls import reverse
 
 from core.legacy_models import AnagraficaDipendente
 
-from .models import AbilitazioneMacchina, AbilitazioneMacchinaVoce, CompetenzaCatalogo, CompetenzaSkm, RuoloOperativo
+from .models import AbilitazioneMacchina, CompetenzaCatalogo, CompetenzaSkm, LivelloCompetenza, RuoloOperativo
 from .models_formazione import TrainingCourse, TrainingDeadline, TrainingPlan
 from .models_skillmatrix import VoceMacchinaCatalogo
 from .services import competenze_catalogo as cat_svc
 from .tests import _ensure_anagrafica_table
+from .tests_mansionario import regole_di_prima
 
 User = get_user_model()
 
@@ -29,6 +30,7 @@ class _DatiCompetenza(TestCase):
 
     def setUp(self):
         self.admin = User.objects.create_superuser("sc_admin", "sc@example.invalid", "x")
+        regole_di_prima()
         self.client.force_login(self.admin)
         self.ruolo = RuoloOperativo.objects.create(nome="Operatore sintetico")
         self.m1 = CompetenzaSkm.objects.create(competenza_key="P-TOR", display="Tornitura sintetica",
@@ -52,10 +54,12 @@ class _DatiCompetenza(TestCase):
             a = AbilitazioneMacchina.objects.create(legacy_anagrafica_id=p.pk, competenza=self.m1, livello="L",
                                                     in_lista=True)
             if lv:
-                AbilitazioneMacchinaVoce.objects.create(abilitazione=a, voce=self.v1, livello=lv)
+                LivelloCompetenza.objects.create(legacy_anagrafica_id=a.legacy_anagrafica_id,
+                                                 catalogo_id=self.v1.catalogo_id, livello=lv)
         a = AbilitazioneMacchina.objects.create(legacy_anagrafica_id=self.senza.pk, competenza=self.m2, livello="L",
                                                 in_lista=True)
-        AbilitazioneMacchinaVoce.objects.create(abilitazione=a, voce=self.v2, livello="U")
+        LivelloCompetenza.objects.create(legacy_anagrafica_id=a.legacy_anagrafica_id,
+                                         catalogo_id=self.v2.catalogo_id, livello="U")
         self.url = reverse("anagrafica:mansionario_competenza", args=[self.cat.pk])
 
 
@@ -132,7 +136,7 @@ class FiloLacunePersonaRischioTests(_DatiCompetenza):
         url = reverse("anagrafica:mansionario_persona", args=[self.sotto.pk])
         body = self.client.get(url).content.decode()
         self.assertIn(self.url, body)
-        self.assertIn("L, richiesto U", body)
+        self.assertIn("livello 1, serve 2", body)
 
     def test_corso_porta_alla_competenza(self):
         body = self.client.get(reverse("anagrafica:formazione_corso_detail", args=[self.corso.pk])).content.decode()

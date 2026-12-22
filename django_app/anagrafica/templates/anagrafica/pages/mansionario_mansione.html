@@ -1,5 +1,5 @@
 {% extends "core/base.html" %}
-{% load static %}
+{% load static %}{% load anagrafica_extras %}
 
 {% block title %}{{ mansione.nome }} · Mansionario | Anagrafica HR{% endblock %}
 
@@ -7,7 +7,7 @@
 {% include "anagrafica/components/_hr_restyle.html" %}
 {% include "anagrafica/components/_fm_style.html" %}
 <link rel="stylesheet" href="{% static 'anagrafica/css/formazione_design.css' %}?v=16">
-<link rel="stylesheet" href="{% static 'anagrafica/css/mansionario.css' %}?v=10">
+<link rel="stylesheet" href="{% static 'anagrafica/css/mansionario.css' %}?v=11">
 {% include "anagrafica/components/_multiselect_picker.html" %}
 {% endblock %}
 
@@ -133,21 +133,21 @@
           <div class="mns-add-title"><svg class="fmd-ico"><use href="#i-grid"/></svg>Livelli per competenza{% if puo_valutare %} <span class="fmd-muted" style="font-weight:400;">· cambia una cella: si salva e il livello sulla mansione si ricalcola</span>{% endif %}</div>
           <div class="fmd-tablewrap">
             <table class="fmd-table mns-mtx">
-              <thead><tr><th>Persona</th>{% for v in competenze %}<th title="Minimo {{ v.livello_minimo }}{% if v.bloccante %} · bloccante{% endif %}">{{ v.nome }} <span class="mns-mtx-min">min {{ v.livello_minimo }}{% if v.bloccante %} · bloccante{% endif %}</span></th>{% endfor %}<th>Sulla mansione</th></tr></thead>
+              <thead><tr><th>Persona</th>{% for v in competenze %}<th>{{ v.nome }}</th>{% endfor %}<th>Sulla mansione</th></tr></thead>
               <tbody>
                 {% for p in persone %}
                 <tr>
                   <td class="fmd-nowrap"><a class="fmd-data-link" href="{% url 'anagrafica:mansionario_persona' p.legacy_id %}">{{ p.nome }}</a></td>
                   {% for c in p.celle %}
-                  <td class="mns-mtx-cella{% if c.requisito %} mns-mtx-req{% elif c.sotto %} mns-mtx-sotto{% endif %}" data-sort-value="{{ c.salvato }}"{% if c.requisito %} title="Manca {{ c.requisito }}: conta al massimo I"{% elif c.sotto %} title="Sotto il minimo {{ c.minimo }}"{% endif %}>
+                  <td class="mns-mtx-cella{% if c.requisito %} mns-mtx-req{% elif c.sotto %} mns-mtx-sotto{% endif %}" data-sort-value="{{ c.salvato }}"{% if c.requisito %} title="Manca {{ c.requisito }}: resta a 0"{% elif c.sotto %} title="Serve almeno {{ c.minimo|livello_num }}"{% endif %}>
                     {% if puo_valutare %}
                     <form method="post" action="{% url 'anagrafica:mansionario_voce_livello' mansione.pk p.abilitazione.pk c.voce.pk %}" class="mns-lv-form">{% csrf_token %}<input type="hidden" name="next" value="{{ request.path }}#persone">
                       <select name="livello" class="fm-input fm-select mns-mtx-sel" data-mns-auto aria-label="{{ p.nome }}, {{ c.voce.nome }}">
                         <option value=""{% if not c.salvato %} selected{% endif %}>—</option>
-                        {% for k, v in livelli_label %}<option value="{{ k }}"{% if k == c.salvato %} selected{% endif %}>{{ k }}</option>{% endfor %}
+                        {% for l in livelli_competenza %}<option value="{{ l.valore }}"{% if l.valore == c.salvato %} selected{% endif %} title="{{ l.parola }}">{{ l.codice }}</option>{% endfor %}
                       </select><noscript><button type="submit" class="fmd-btn fmd-btn-ghost fmd-btn-mini">Salva</button></noscript>
                     </form>
-                    {% else %}<b>{{ c.salvato|default:"—" }}</b>{% endif %}
+                    {% else %}<b>{{ c.salvato|livello_num|default:"—" }}</b>{% endif %}
                     {% if c.requisito %}<span class="mns-mtx-flag" aria-hidden="true">!</span>{% endif %}
                   </td>
                   {% endfor %}
@@ -157,7 +157,7 @@
               </tbody>
             </table>
           </div>
-          <div class="fmd-legend"><span class="fmd-muted"><span class="mns-mtx-key mns-mtx-sotto"></span>sotto il minimo · <span class="mns-mtx-key mns-mtx-req"></span>manca il requisito formale (corso, qualifica, processo qualificato): la competenza conta al massimo I. Regola: {{ regole.regola_label|lower }}, operativo da {{ regole.soglia }}.</span></div>
+          <div class="fmd-legend"><span class="fmd-muted"><span class="mns-mtx-key mns-mtx-sotto"></span>sotto il livello operativo · <span class="mns-mtx-key mns-mtx-req"></span>manca il requisito formale (corso, qualifica, processo qualificato): la competenza resta a 0. Competenze: {% for l in livelli_competenza %}{{ l.codice }} {{ l.parola|lower }}{% if not forloop.last %}, {% endif %}{% endfor %}. Regola: {{ regole.regola_label }}, operativo da {{ regole.soglia }}.</span></div>
         </div>
         {% endif %}
         {% else %}
@@ -167,17 +167,15 @@
 
       {# ── Competenze ───────────────────────────────────────────────────── #}
       <div class="mns-pane" id="competenze" role="tabpanel" aria-labelledby="tab-competenze">
-        <p class="fmd-muted" style="margin:0 0 12px;font-size:12.5px;">Livello sulla mansione: {{ regole.regola_label|lower }}; operativo da {{ regole.soglia }}{% if is_admin %} (<a class="fmd-data-link" href="{% url 'anagrafica:mansionario_regole' %}">regole</a>){% endif %}. Senza il requisito formale (corso, qualifica, processo qualificato) la persona non supera «I – in formazione» su quella competenza.</p>
+        <p class="fmd-muted" style="margin:0 0 12px;font-size:12.5px;">Livello sulla mansione: {{ regole.regola_label }}; operativo da {{ regole.soglia }}{% if is_admin %} (<a class="fmd-data-link" href="{% url 'anagrafica:mansionario_regole' %}">regole</a>){% endif %}. Senza il requisito formale (corso, qualifica, processo qualificato) la competenza resta a 0.</p>
         {% if competenze %}
         <div class="fmd-tablewrap">
           <table class="fmd-table">
-            <thead><tr><th>Competenza</th><th>Minimo</th><th>Bloccante</th><th>Requisito formale</th><th title="Come si acquisisce di solito: la sessione formativa lo propone riga per riga.">Percorso formativo</th>{% if is_admin %}<th class="fmd-r">Azioni</th>{% endif %}</tr></thead>
+            <thead><tr><th>Competenza</th><th>Requisito formale</th><th title="Come si acquisisce di solito: la sessione formativa lo propone riga per riga.">Percorso formativo</th>{% if is_admin %}<th class="fmd-r">Azioni</th>{% endif %}</tr></thead>
             <tbody>
               {% for v in competenze %}
               <tr>
                 <td>{% if v.catalogo_id %}<a class="fmd-data-link" href="{% url 'anagrafica:mansionario_competenza' v.catalogo_id %}" title="Scheda della competenza: chi la sa fare su tutte le mansioni"><b>{{ v.nome }}</b></a>{% else %}<b>{{ v.nome }}</b>{% endif %}</td>
-                <td><span class="mns-lv mns-lv-{{ v.livello_minimo }}"><b>{{ v.livello_minimo }}</b></span></td>
-                <td>{% if v.bloccante %}<span class="fmd-badge fmd-b-red">bloccante</span>{% else %}<span class="fmd-muted">no</span>{% endif %}</td>
                 <td>{% if v.corso %}Corso «{{ v.corso.titolo }}»{% endif %}{% if v.qualifica %}{% if v.corso %} · {% endif %}Qualifica «{{ v.qualifica.nome }}»{% endif %}{% if v.processo_mpq %}{% if v.corso or v.qualifica %} · {% endif %}Processo qualificato «{{ v.processo_mpq.nome }}»{% endif %}{% if not v.corso and not v.qualifica and not v.processo_mpq %}<span class="fmd-muted">solo esperienza</span>{% endif %}</td>
                 <td>{% if v.percorso %}{{ v.percorso }}{% else %}<span class="fmd-muted">da decidere in sessione</span>{% endif %}</td>
                 {% if is_admin %}
@@ -193,7 +191,7 @@
               </tr>
               {% if is_admin %}
               <tr class="mns-edit-row" id="edit-{{ v.pk }}" hidden>
-                <td colspan="6">
+                <td colspan="4">
                   {% include "anagrafica/components/_mansionario_competenza_form.html" with voce=v %}
                 </td>
               </tr>
@@ -208,7 +206,7 @@
         {% if is_admin %}
         {# Catalogo unico: scrivendo il nome si sceglie una competenza già usata da altre mansioni. #}
         <datalist id="mc-catalogo">{% for c in catalogo_nomi %}<option value="{{ c }}">{% endfor %}</datalist>
-        <p class="fmd-muted" style="margin:10px 0 0;font-size:12px;">Il nome si sceglie dal <a class="fmd-data-link" href="{% url 'anagrafica:mansionario_catalogo' %}">catalogo competenze</a>: la stessa competenza su più mansioni si valuta una volta e si propone sulle altre.</p>
+        <p class="fmd-muted" style="margin:10px 0 0;font-size:12px;">Il nome si sceglie dal <a class="fmd-data-link" href="{% url 'anagrafica:mansionario_catalogo' %}">catalogo competenze</a>: la stessa competenza su più mansioni si valuta una volta e vale su tutte.</p>
         <details class="mns-add" style="display:block;margin-top:14px;"{% if not competenze %} open{% endif %}>
           <summary class="mns-add-title" style="cursor:pointer;"><svg class="fmd-ico"><use href="#i-plus"/></svg>Aggiungi competenza</summary>
           <div style="margin-top:10px;">{% include "anagrafica/components/_mansionario_competenza_form.html" with voce=None %}</div>

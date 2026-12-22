@@ -7,7 +7,7 @@
 {% include "anagrafica/components/_hr_restyle.html" %}
 {% include "anagrafica/components/_fm_style.html" %}
 <link rel="stylesheet" href="{% static 'anagrafica/css/formazione_design.css' %}?v=16">
-<link rel="stylesheet" href="{% static 'anagrafica/css/mansionario.css' %}?v=10">
+<link rel="stylesheet" href="{% static 'anagrafica/css/mansionario.css' %}?v=11">
 {% endblock %}
 
 {% block subnav %}{% include "anagrafica/components/subnav.html" %}{% endblock %}
@@ -43,6 +43,8 @@
         <div class="fmd-block-aside">«Prova» non salva niente</div>
       </div>
 
+      {% if da_aggiornare %}<p class="mst-nota"><b>Regola nuova da applicare.</b> Qui sotto è già scelta: competenze da 0 a 3, vale la più bassa, operativi da L. Premi «Prova» per vedere chi cambia livello, poi «Applica». Finché non la applichi restano in uso le regole di prima.</p>{% endif %}
+
       <fieldset class="mns-set-sez">
         <legend><span class="mns-set-n">1</span>Da che livello si è operativi</legend>
         <div class="mns-scala" role="radiogroup" aria-label="Soglia operativa">
@@ -60,7 +62,7 @@
           {% for codice, etichetta in regole_opts %}
           <label class="mns-regola"><input type="radio" name="regola" value="{{ codice }}"{% if codice == scelta.regola %} checked{% endif %} data-reg-regola>
             <span><b>{{ etichetta }}</b>
-              <small>{% if codice == "MEDIA_TETTO" %}Le competenze si compensano, ma una bloccante bassa fa da tetto. È la regola decisa per il Mansionario.{% elif codice == "MIN" %}Conta la competenza più debole: basta una competenza bassa per abbassare tutto.{% elif codice == "MEDIA" %}Le competenze si compensano sempre, anche le bloccanti.{% else %}Contano solo le bloccanti; se non ce ne sono, la più debole.{% endif %}</small></span></label>
+              <small>{% if codice == "MIN" %}Una competenza non ancora valutata conta come 0.{% else %}Regola usata finora: si basa sul livello minimo e sulle competenze bloccanti, che non si impostano più. Dopo il cambio non sarà più disponibile.{% endif %}</small></span></label>
           {% endfor %}
         </div>
         <div class="fm-help">Vale solo per le mansioni con le competenze definite; dove non ci sono resta il livello messo a mano. Se manca un requisito formale la persona resta comunque non abilitata.</div>
@@ -72,10 +74,9 @@
             <div class="mns-sim-r">
               <span>Competenza {{ n }}</span>
               <select data-sim-lv aria-label="Livello della competenza {{ n }}">
-                <option value="0">nessuno</option>
-                {% for codice, etichetta in livelli_label %}<option value="{{ forloop.counter }}">{{ codice }} · {{ etichetta }}</option>{% endfor %}
+                <option value="0">non valutata</option>
+                {% for l in livelli_competenza %}<option value="{{ forloop.counter }}">{{ l.codice }} · {{ l.parola }}</option>{% endfor %}
               </select>
-              <label class="mns-check"><input type="checkbox" data-sim-bl> bloccante</label>
             </div>
             {% endfor %}
           </div>
@@ -150,21 +151,18 @@
 (function(){
   var form=document.querySelector('[data-reg-form]');if(!form)return;
   var out=form.querySelector('[data-sim-out]'),nomi=['—','I','L','U','O'];
-  var etichette={'MEDIA_TETTO':'media con tetto','MIN':'minimo','MEDIA':'media','BLOCCANTI':'minimo sulle bloccanti'};
+  var etichette={'MEDIA_TETTO':'media con tetto','MIN':'vale la più bassa','MEDIA':'media','BLOCCANTI':'minimo sulle bloccanti'};
   // Stesso calcolo di services/mansionario_competenze.livello_calcolato.
   function calcola(regola,voci){
-    var tutti=voci.map(function(v){return v.lv;}),bl=voci.filter(function(v){return v.bl;}).map(function(v){return v.lv;});
-    var min=function(a){return Math.min.apply(null,a);},media=Math.floor(tutti.reduce(function(s,x){return s+x;},0)/tutti.length),val;
-    if(regola==='MIN')val=min(tutti);else if(regola==='MEDIA')val=media;
-    else if(regola==='BLOCCANTI')val=bl.length?min(bl):min(tutti);
-    else val=bl.length?Math.min(media,min(bl)):media;
-    return val;
+    var tutti=voci.map(function(v){return regola==='MIN'?Math.max(v.lv,1):v.lv;});
+    if(regola==='MIN'||regola==='BLOCCANTI')return Math.min.apply(null,tutti);
+    return Math.floor(tutti.reduce(function(s,x){return s+x;},0)/tutti.length);
   }
   function aggiorna(){
-    var lv=form.querySelectorAll('[data-sim-lv]'),bl=form.querySelectorAll('[data-sim-bl]'),voci=[];
-    lv.forEach(function(s,i){voci.push({lv:parseInt(s.value,10)||0,bl:bl[i].checked});});
+    var lv=form.querySelectorAll('[data-sim-lv]'),voci=[];
+    lv.forEach(function(s){voci.push({lv:parseInt(s.value,10)||0});});
     var r=form.querySelector('[data-reg-regola]:checked'),s=form.querySelector('[data-reg-soglia]:checked');
-    var regola=r?r.value:'MEDIA_TETTO',soglia=s?nomi.indexOf(s.value):3,val=calcola(regola,voci);
+    var regola=r?r.value:'MIN',soglia=s?nomi.indexOf(s.value):3,val=calcola(regola,voci);
     var op=val>=soglia;
     out.innerHTML='';
     var b=document.createElement('span');b.className='mns-lv mns-lv-'+nomi[val];b.innerHTML='<b>'+nomi[val]+'</b>';
@@ -172,7 +170,6 @@
     t.className=op?'fmd-c-ok':'fmd-c-s30';out.appendChild(b);out.appendChild(t);
   }
   var def=[3,2,1];form.querySelectorAll('[data-sim-lv]').forEach(function(s,i){s.value=String(def[i]||0);});
-  var b1=form.querySelector('[data-sim-bl]');if(b1)b1.checked=true;
   form.addEventListener('change',aggiorna);aggiorna();
   if(document.getElementById('impatto'))document.getElementById('impatto').scrollIntoView({block:'start'});
 })();

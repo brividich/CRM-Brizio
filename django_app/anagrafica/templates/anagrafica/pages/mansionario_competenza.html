@@ -1,12 +1,12 @@
 {% extends "core/base.html" %}
-{% load static %}
+{% load static %}{% load anagrafica_extras %}
 
 {% block title %}{{ cat.nome }} · Competenze | Anagrafica HR{% endblock %}
 
 {% block extra_head %}
 {% include "anagrafica/components/_hr_restyle.html" %}
 <link rel="stylesheet" href="{% static 'anagrafica/css/formazione_design.css' %}?v=16">
-<link rel="stylesheet" href="{% static 'anagrafica/css/mansionario.css' %}?v=10">
+<link rel="stylesheet" href="{% static 'anagrafica/css/mansionario.css' %}?v=11">
 {% endblock %}
 
 {% block subnav %}{% include "anagrafica/components/subnav.html" %}{% endblock %}
@@ -57,7 +57,7 @@
     {% url 'anagrafica:mansionario_competenza' cat.pk as u_cmp %}
     <div class="mns-stats" aria-label="Situazione delle persone">
       <a class="mns-stat mns-ok kpi-link" href="{{ u_cmp }}?stato=ok#persone" title="Apri l'elenco filtrato: chi la sa fare"><b>{{ conta.ok }}</b><span>la sanno fare</span></a>
-      <a class="mns-stat mns-mid kpi-link" href="{{ u_cmp }}?stato=sotto#persone" title="Apri l'elenco filtrato: sotto il minimo"><b>{{ conta.sotto }}</b><span>sotto il minimo</span></a>
+      <a class="mns-stat mns-mid kpi-link" href="{{ u_cmp }}?stato=sotto#persone" title="Apri l'elenco filtrato: da formare"><b>{{ conta.sotto }}</b><span>da formare</span></a>
       <a class="mns-stat kpi-link" href="{{ u_cmp }}?stato=da_valutare#persone" title="Apri l'elenco filtrato: da valutare"><b>{{ conta.da_valutare }}</b><span>da valutare</span></a>
       <a class="mns-stat mns-ko kpi-link" href="{{ u_cmp }}?stato=requisito#persone" title="Apri l'elenco filtrato: senza il requisito formale"><b>{{ conta.requisito }}</b><span>senza il requisito formale</span></a>
     </div>
@@ -73,7 +73,7 @@
       {# ── Persone ───────────────────────────────────────────────────── #}
       <div class="mns-pane mns-pane-on" id="persone" role="tabpanel" aria-labelledby="tab-persone">
         {% if filtro_stato %}<p class="mns-filtro">Filtro: <strong>{{ filtro_stato_label }}</strong> · {{ persone|length }} person{{ persone|length|pluralize:"a,e" }} · <a href="{{ u_cmp }}#persone">Mostra tutte</a></p>{% endif %}
-        <p class="fmd-muted" style="margin:0 0 12px;font-size:12.5px;">Chi è in lista su una mansione che chiede la competenza. Il livello vale per mansione, perché ogni mansione ha il suo minimo. In cima chi ha qualcosa da sistemare.</p>
+        <p class="fmd-muted" style="margin:0 0 12px;font-size:12.5px;">Chi è in lista su una mansione che chiede la competenza. Il livello è uno solo e vale su tutte; cambia solo se una mansione chiede un requisito che manca. In cima chi ha qualcosa da sistemare.</p>
         {% if persone %}
         <div class="fmd-tablewrap">
           <table class="fmd-table">
@@ -85,9 +85,8 @@
                 <td>
                   {% for m in p.mansioni %}
                   <div class="mns-cmp-riga">
-                    <span class="mns-lv mns-lv-{{ m.livello|default:'x' }}" title="Livello sulla competenza · minimo richiesto {{ m.minimo }}"><b>{{ m.livello|default:"–" }}</b></span>
+                    <span class="mns-lv mns-lv-{{ m.livello|default:'x' }}" title="Livello sulla competenza"><b>{{ m.livello|livello_num|default:"–" }}</b></span>
                     <a class="fmd-data-link" href="{% url 'anagrafica:mansionario_mansione' m.mansione.pk %}#persone">{{ m.mansione.nome }}</a>
-                    <span class="fmd-muted">min {{ m.minimo }}</span>
                     {% if m.sospesa %}<span class="fmd-badge fmd-b-grey">sospesa</span>{% endif %}
                   </div>
                   {% endfor %}
@@ -120,17 +119,16 @@
 
       {# ── Mansioni ──────────────────────────────────────────────────── #}
       <div class="mns-pane" id="mansioni" role="tabpanel" aria-labelledby="tab-mansioni">
-        <p class="fmd-muted" style="margin:0 0 12px;font-size:12.5px;">Minimo, bloccante e requisito si decidono sulla singola mansione, dalla sua scheda «Competenze richieste».</p>
+        <p class="fmd-muted" style="margin:0 0 12px;font-size:12.5px;">Il requisito formale si decide sulla singola mansione, dalla sua scheda «Competenze richieste».</p>
         {% if mansioni %}
         <div class="fmd-tablewrap">
           <table class="fmd-table">
-            <thead><tr><th>Mansione</th><th>Ruolo</th><th>Minimo</th><th>Requisito formale</th><th>La sanno fare</th></tr></thead>
+            <thead><tr><th>Mansione</th><th>Ruolo</th><th>Requisito formale</th><th>La sanno fare</th></tr></thead>
             <tbody>
               {% for m in mansioni %}
               <tr>
                 <td><a class="fmd-data-link" href="{% url 'anagrafica:mansionario_mansione' m.mansione.pk %}#competenze"><b>{{ m.mansione.nome }}</b></a><div class="fmd-muted" style="font-size:11.5px;">{{ m.mansione.get_tipo_display }}{% if m.mansione.reparto_effettivo %} · {{ m.mansione.reparto_effettivo }}{% endif %}</div></td>
                 <td>{% for r in m.mansione.ruoli.all %}<a class="fmd-badge fmd-b-cyan" href="{% url 'anagrafica:mansionario' %}?ruolo={{ r.pk }}#ruolo-{{ r.pk }}">{{ r.nome }}</a> {% empty %}<span class="mns-warn-txt">nessun ruolo</span>{% endfor %}</td>
-                <td><span class="mns-lv mns-lv-{{ m.voce.livello_minimo }}"><b>{{ m.voce.livello_minimo }}</b></span>{% if m.voce.bloccante %} <span class="fmd-badge fmd-b-red">bloccante</span>{% endif %}</td>
                 <td>{% if m.voce.corso %}<a class="fmd-data-link" href="{% url 'anagrafica:formazione_corso_detail' m.voce.corso.pk %}">Corso «{{ m.voce.corso.titolo }}»</a>{% endif %}{% if m.voce.qualifica %}{% if m.voce.corso %} · {% endif %}Qualifica «{{ m.voce.qualifica.nome }}»{% endif %}{% if m.voce.processo_mpq %}{% if m.voce.corso or m.voce.qualifica %} · {% endif %}Processo qualificato «{{ m.voce.processo_mpq.nome }}»{% endif %}{% if not m.voce.corso and not m.voce.qualifica and not m.voce.processo_mpq %}<span class="fmd-muted">solo esperienza</span>{% endif %}</td>
                 <td><b>{{ m.ok }}</b> <span class="fmd-muted">su {{ m.in_lista }}</span></td>
               </tr>
@@ -193,7 +191,7 @@
                 <td class="fmd-nowrap">{{ s.valutato_il|date:"d/m/Y H:i" }}</td>
                 <td><a class="fmd-data-link" href="{% url 'anagrafica:mansionario_persona' s.legacy_anagrafica_id %}">{{ s.persona_nome }}</a></td>
                 <td>{% if s.mansione %}<a class="fmd-data-link" href="{% url 'anagrafica:mansionario_mansione' s.mansione.pk %}">{{ s.mansione.nome }}</a>{% else %}<span class="fmd-muted">—</span>{% endif %}</td>
-                <td class="fmd-nowrap">{{ s.livello_prima|default:"—" }} → <b>{{ s.livello|default:"tolto" }}</b></td>
+                <td class="fmd-nowrap">{{ s.livello_prima|livello_num|default:"—" }} → <b>{{ s.livello|livello_num|default:"tolto" }}</b></td>
                 <td class="fmd-muted">{{ s.valutato_da|default:"—" }}</td>
               </tr>
               {% endfor %}

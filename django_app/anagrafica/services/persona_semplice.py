@@ -56,8 +56,8 @@ def costruisci(riga: dict, *, matricola: str = "") -> dict:
             stato, tono = val.esito_label, es._TONI[val.esito]
         mansioni.append({"nome": r["mansione"].nome, "livello": es.livello(abil.livello), "stato": stato, "tono": tono})
         for v in val.voci:
-            competenze.append({"nome": v["voce"].nome, "mansione": r["mansione"].nome, "livello": es.livello(v["livello"]),
-                               "richiesto": es.livello(v["minimo"]), "sotto": v["sotto"],
+            competenze.append({"nome": v["voce"].nome, "mansione": r["mansione"].nome, "livello": es.livello_competenza(v["livello"]),
+                               "richiesto": es.livello_competenza(v["minimo"]), "sotto": v["sotto"],
                                "manca": v["requisito"]})
     from django.urls import reverse
 
@@ -70,6 +70,6 @@ def costruisci(riga: dict, *, matricola: str = "") -> dict:
                          "tono": {"positiva": "ok", "negativa": "danger", "in_corso": "warning"}.get(s.stato, "info"),
                          "fatte": sum(1 for r in tutte if r.fatta), "totale": len(tutte),
                          "url": reverse("anagrafica:sessione", args=[s.pk])})
-    return {"campi": campi, "mansioni": mansioni, "competenze": competenze, "legenda": es.LEGENDA, "sessioni": sessioni,
+    return {"campi": campi, "mansioni": mansioni, "competenze": competenze, "legenda": es.LEGENDA_COMPETENZE, "sessioni": sessioni,
             "abilitazioni": _abilitazioni(legacy_id),
             "url_storico": reverse("anagrafica:storico_competenze_pdf", args=[legacy_id])}
