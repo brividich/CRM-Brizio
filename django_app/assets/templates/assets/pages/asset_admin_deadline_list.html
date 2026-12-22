@@ -49,7 +49,7 @@
 .ad-detail form .btn{justify-self:start}
 .ad-table thead th:last-child{text-align:right}
 /* Il reset globale azzera il margin:auto dei <dialog>: senza, la finestra finisce in alto a sinistra. */
-.ad-dialog{position:fixed;inset:0;margin:auto;height:fit-content;max-height:calc(92 * var(--vh, 1vh));overflow:auto;border:1px solid var(--border,#dbe1ea);border-radius:14px;padding:0;width:min(560px,94vw);background:var(--surface,#fff);color:var(--text,#0f172a)}
+.ad-dialog{position:fixed;inset:0;margin:auto;height:fit-content;max-height:calc(92 * var(--vh, 1vh));overflow:auto;border:1px solid var(--border,#dbe1ea);border-radius:14px;padding:0;width:min(820px,94vw);background:var(--surface,#fff);color:var(--text,#0f172a)}
 .ad-dialog::backdrop{background:rgba(15,23,42,.45)}
 .ad-dialog form{display:grid;gap:12px;padding:18px 20px}
 .ad-dialog h2{margin:0;font-size:var(--fs-md);font-weight:800}
@@ -58,6 +58,7 @@
 .ad-dialog-grid label{display:grid;gap:4px;font-size:var(--fs-xs);font-weight:700;color:var(--text-mid,#64748b)}
 .ad-dialog-grid .ad-wide{grid-column:1/-1}
 .ad-dialog :is(input,textarea){font:inherit;color:inherit;background:var(--surface,#fff);border:1px solid var(--border,#cbd5e1);border-radius:8px;padding:6px 8px}
+.ad-presenze{padding:0 20px 18px;overflow-x:auto}
 .ad-dialog-actions{display:flex;gap:8px;justify-content:flex-end}
 .ad-also-box{display:grid;gap:6px;border:1px solid var(--border,#dbe1ea);border-radius:10px;padding:10px 12px;background:var(--surface-alt,#f8fafc);font-size:var(--fs-sm)}
 .ad-also-box p{margin:0}
@@ -377,6 +378,8 @@
         <button type="submit" class="btn btn-primary" data-ad-submit>Registra</button>
       </div>
     </form>
+    {% comment %}Ingressi in reception della ditta: fuori dal form, il riquadro ha i suoi.{% endcomment %}
+    <div class="ad-presenze pz-con-rapportino" data-ad-presenze data-url="{% url 'fornitori:presenze_intervento' 'amministrativa' 0 %}"></div>
   </dialog>
   {% comment %}Elenco «stessa scadenza su altri asset» di ogni voce: la finestra copia quello della voce aperta.{% endcomment %}
   {% for row in deadline_rows %}
@@ -429,6 +432,24 @@
     if (all) { all.hidden = shown === 0; }
     refreshSubmit();
   }
+  // «Presenze in azienda»: ingressi in reception da collegare alla voce aperta.
+  function loadPresenze(id) {
+    var box = dialog.querySelector("[data-ad-presenze]");
+    if (!box || !window.htmx) { return; }
+    box.innerHTML = '<p class="ad-note">Caricamento ingressi in reception…</p>';
+    window.htmx.ajax("GET", box.dataset.url.replace("/0/", "/" + id + "/"), { target: box, swap: "innerHTML" });
+  }
+  // «Usa nel rapportino»: data, durata e note dagli ingressi; a salvare resta la persona.
+  document.addEventListener("click", function (event) {
+    var usa = event.target.closest("[data-pz-usa]");
+    if (!usa || !dialog || !dialog.contains(usa)) { return; }
+    dialog.querySelector("[name=execution_date]").value = usa.dataset.giorno;
+    dialog.querySelector("[name=execution_duration_minutes]").value = usa.dataset.minuti;
+    var note = dialog.querySelector("[name=execution_notes]");
+    if (note.value.indexOf(usa.dataset.nota) === -1) { note.value = (note.value ? note.value + "\n" : "") + usa.dataset.nota; }
+    usa.textContent = "Inserito: controlla e salva";
+    dialog.scrollTop = 0;
+  });
   function openRegister(id, title, due) {
     if (!dialog) { return; }
     dialog.querySelector('[data-ad-field="id"]').value = id;
@@ -440,6 +461,7 @@
       if (source) { alsoList.appendChild(source.content.cloneNode(true)); }
       alsoBox.hidden = !source;
     }
+    loadPresenze(id);
     applyWindow();
     if (typeof dialog.showModal === "function") { dialog.showModal(); } else { dialog.setAttribute("open", ""); }
   }

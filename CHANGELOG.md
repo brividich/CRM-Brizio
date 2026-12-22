@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Panoramica manutenzione: «Prossime scadenze» a tutta pagina; reception nelle scadenze amministrative (22/12/2026)
+- Panoramica: elenco a tutta larghezza con filtri pronti (scadute, oggi, 7 e 30 giorni; tipologia). Tolti griglia delle quattro settimane, «Per categoria», carico manutentori, «Aperti da oltre N giorni», rapporti mancanti, «non pianificate», «interventi di verifica» e gli indicatori ripetuti (`maintenance_responsabile.html`, `_panoramica_item.html`, `views_maintenance.py`).
+- «Registra adempimento» delle scadenze amministrative: riquadro con gli ingressi in reception da collegare e «Usa nel rapportino» per data, durata e note; la ditta è quella del campo «Fornitore», non più solo il nome dell'ente (`asset_admin_deadline_list.html`, `fornitori/ingressi.py`).
+- Guide e `docs/moduli/assets.md`. Nessuna migrazione.
+
 ### Gestione anomalie: tolta la sezione «Non conformità» (22/12/2026)
 - Non era usata: via elenco, scheda, PDF, allegati, proposta AI delle cause, promemoria, opzione «chi può chiudere» e creazione automatica della NC alla prima anomalia dell'OP (`anomalie/nc_views.py`, `nc_service.py`, `ai_nc.py`, `services/nc_pdf.py` eliminati; `urls.py`, `views.py`, `qualita_service.py`, `elimina_sposta.py`, `modifica_op.py`, `tasks.py`, `gestione_anomalie.jsx` e bundle). I vecchi link portano a Gestione anomalie.
 - Tolti i riferimenti in Le mie attività, Menu anomalie, Scadenzario, SMO, Registro OFI, Sistema di gestione, Dossier PART 145 e centro report. Report conformità: il punto 8.7 porta a Gestione anomalie.

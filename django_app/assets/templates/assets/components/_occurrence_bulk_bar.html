@@ -19,6 +19,10 @@
     var counter = bar.querySelector('[data-md-count]');
     function ambito(testa) { return testa.closest('[data-md-scope], table'); }
     function tutte() { return document.querySelectorAll('[data-md-check]'); }
+    // Le righe nascoste da un filtro della pagina non contano per «Seleziona tutte».
+    function visibili(scope) {
+      return Array.prototype.filter.call(scope.querySelectorAll('[data-md-check]'), function (box) { return !box.closest('[data-md-row][hidden]'); });
+    }
     function refresh() {
       // Valori distinti: la stessa manutenzione puo' stare in due liste della pagina.
       var ids = {};
@@ -29,8 +33,8 @@
       document.querySelectorAll('[data-md-check-all]').forEach(function (testa) {
         var scope = ambito(testa);
         if (!scope) { return; }
-        var caselle = scope.querySelectorAll('[data-md-check]');
-        var spuntate = scope.querySelectorAll('[data-md-check]:checked').length;
+        var caselle = visibili(scope);
+        var spuntate = caselle.filter(function (box) { return box.checked; }).length;
         testa.checked = caselle.length > 0 && spuntate === caselle.length;
         testa.indeterminate = spuntate > 0 && spuntate < caselle.length;
       });
@@ -43,7 +47,7 @@
       var target = event.target;
       if (target.matches('[data-md-check-all]')) {
         var scope = ambito(target), valore = target.checked;
-        if (scope) { scope.querySelectorAll('[data-md-check]').forEach(function (box) { imposta(box, valore); }); }
+        if (scope) { visibili(scope).forEach(function (box) { imposta(box, valore); }); }
       }
       // Dopo _multiselect_script, che allinea le caselle gemelle.
       if (target.matches('[data-md-check], [data-md-check-all]')) { setTimeout(refresh, 0); }
