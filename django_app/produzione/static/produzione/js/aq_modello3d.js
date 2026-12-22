@@ -9,9 +9,6 @@
   // «Colori: pezzo»: il valore di quel S/N in % della tolleranza (come la scheda Pezzo)
   const ETI_PEZZO = { ok: 'Dentro', warn: 'Oltre l\u201980% della tolleranza', crit: 'Fuori', nd: 'Non misurata' };
   const SOGLIA_PEZZO = 0.8;
-  // «Colori: tendenza»: la deriva degli ultimi 20 valori (la stessa del grafico della quota)
-  const ETI_TEND = { crit: 'Al limite entro 10 pezzi', warn: 'In deriva verso un limite', ok: 'Stabile', nd: 'Meno di 10 misure' };
-  const PEZZI_VICINO = 10;
   // «Colori: differenza fra due pezzi»: |B − A| in frazione della banda di tolleranza; «per OP»: media dell'OP contro
   // la media degli altri pezzi (almeno 3 per parte)
   const ETI_CONF = { crit: 'Cambiata più di metà tolleranza', warn: 'Cambiata più di un quarto', ok: 'Simile', nd: 'Non misurata in uno dei due' };
@@ -27,7 +24,7 @@
   let sel = null;
   let cercato = '', iTrov = -1, rifocus = false, trasparente = false;
   const nascosti = new Set();       // stati (colori) nascosti dalla legenda
-  let colori = 'cpk';               // 'cpk' stato della quota; 'tendenza' deriva; 'pezzo' valore del S/N; 'confronto' A↔B; 'op'
+  let colori = 'cpk';               // 'cpk' stato della quota; 'pezzo' valore del S/N; 'confronto' A↔B; 'op'
   let confA = null;                 // id del report del pezzo A nel confronto (B = il pezzo scelto)
   let opScelto = '';                // OP del confronto per OP
   const taglio = { asse: '', t: 0.5, inv: false };   // piano di taglio: asse x/y/z, posizione 0-1 nell'ingombro
@@ -122,7 +119,7 @@
       const o = v3dPendente; v3dPendente = null;
       if (Array.isArray(o.c) && o.c.length === 6 && o.c.every(Number.isFinite)) camere[k] = { yaw: o.c[0], pitch: o.c[1], dist: o.c[2], target: o.c.slice(3) };
       if (o.t && ['x', 'y', 'z'].includes(o.t[0])) Object.assign(taglio, { asse: o.t[0], t: Math.max(0, Math.min(1, +o.t[1] || 0.5)), inv: !!o.t[2] });
-      if (['cpk', 'tendenza', 'pezzo', 'confronto', 'op'].includes(o.k)) colori = o.k;
+      if (['cpk', 'pezzo', 'confronto', 'op'].includes(o.k)) colori = o.k;
       if (Number.isFinite(o.a)) confA = o.a;
       if (typeof o.op === 'string') opScelto = o.op;
       trasparente = !!o.tr;
@@ -145,7 +142,6 @@
     });
     const pezzi = ctx.pezzi || [];
     const pezzo = colori === 'pezzo' ? (pezzi.find(p => p.ids.has(ctx.snScelto)) || pezzi[0] || null) : null;
-    const tendenza = colori === 'tendenza';
     const confronto = colori === 'confronto' && pezzi.length > 1;
     const perOp = colori === 'op';
     const pB = confronto ? (pezzi.find(p => p.ids.has(ctx.snScelto)) || pezzi[0]) : null;
@@ -162,17 +158,15 @@
     const statoQ = x => {
       if (confronto) { const c = diffConf(x); return !c ? 'nd' : Math.abs(c.d) > 0.5 ? 'crit' : Math.abs(c.d) > 0.25 ? 'warn' : 'ok'; }
       if (perOp) { const c = spostOp(x); return !c ? 'nd' : Math.abs(c.d) > 0.25 ? 'crit' : Math.abs(c.d) > 0.1 ? 'warn' : 'ok'; }
-      if (tendenza) return x.deriva ? (x.deriva.pezzi <= PEZZI_VICINO ? 'crit' : 'warn') : x.pts.length >= 10 ? 'ok' : 'nd';
       if (!pezzo) return (ctx.statoCpk(x.s) || { c: 'muto' }).c;
       const v = valoreDi(x);
       if (!v || v.u === null || v.u === undefined) return v && v.f ? 'crit' : 'nd';
       return v.f || Math.abs(v.u) > 1 ? 'crit' : Math.abs(v.u) > SOGLIA_PEZZO ? 'warn' : 'ok';
     };
-    const etichette = pezzo ? ETI_PEZZO : tendenza ? ETI_TEND : confronto ? ETI_CONF : perOp ? ETI_OP : ETI;
+    const etichette = pezzo ? ETI_PEZZO : confronto ? ETI_CONF : perOp ? ETI_OP : ETI;
     const pc = v => `${v >= 0 ? '+' : '−'}${Math.round(Math.abs(v) * 100)}%`;
     const testoConf = x => { const c = diffConf(x), f = v => (ctx.num ? ctx.num(v, 3) : String(v)); return c ? `${pA.sn} ${f(c.a.x)} → ${pB.sn} ${f(c.b.x)}: ${pc(c.d)} della tolleranza` : `non misurata in ${pA.sn} o in ${pB.sn}`; };
     const testoOp = x => { const c = spostOp(x); return c ? `media ${opSel} (${c.n} pezzi) ${pc(c.d)} della tolleranza rispetto agli altri (${c.m})` : 'meno di 3 pezzi per parte'; };
-    const testoTend = x => (x.deriva ? `in deriva verso il limite ${x.deriva.verso === 'sup' ? 'superiore' : 'inferiore'}${x.deriva.pezzi ? `: al limite tra ~${x.deriva.pezzi} pezzi` : ': già al limite'}` : x.pts.length >= 10 ? 'stabile' : 'meno di 10 misure');
     const segni = [...gruppi.values()].map(g => {
       const stati = g.xs.map(statoQ);
       const c = stati.reduce((a, b) => RANK[b] > RANK[a] ? b : a, stati[0]);
@@ -212,9 +206,8 @@
     const V = viste[k] && viste[k].G === mesh[k] ? viste[k] : null;
     const box = V ? V.box : el('div', { class: 'm3d-box' });
     const scegliPezzo = el('select', { class: 'm3d-sel', 'aria-label': 'Colori dei segni', title: 'Colori dei segni: stato della quota (Cpk) o valore di un pezzo',
-      onchange: e => { const v = e.target.value; fermaScorri(); if (['cpk', 'tendenza', 'confronto', 'op'].includes(v)) colori = v; else { colori = 'pezzo'; ctx.snScelto = +v; if (ctx.scegliSn) ctx.scegliSn(+v); } ridisegna(); } },
+      onchange: e => { const v = e.target.value; fermaScorri(); if (['cpk', 'confronto', 'op'].includes(v)) colori = v; else { colori = 'pezzo'; ctx.snScelto = +v; if (ctx.scegliSn) ctx.scegliSn(+v); } ridisegna(); } },
       el('option', { value: 'cpk', text: 'Colori: stato della quota (Cpk)', selected: colori === 'cpk' }),
-      el('option', { value: 'tendenza', text: 'Colori: tendenza fra i pezzi (deriva)', selected: tendenza }),
       pezzi.length > 1 ? el('option', { value: 'confronto', text: 'Colori: differenza fra due pezzi', selected: confronto }) : null,
       ops.length > 1 ? el('option', { value: 'op', text: 'Colori: un OP contro gli altri', selected: perOp }) : null,
       ...pezzi.map(p => el('option', { value: String(p.id), selected: !!pezzo && p.id === pezzo.id, text: `Colori: pezzo ${p.sn}${p.op ? ` · ${p.op}` : ''} · ${p.data}${p.fuori ? ` · ${p.fuori} fuori` : ''}` })));
@@ -287,7 +280,7 @@
       taglio.asse ? el('button', { type: 'button', class: 'aq-chip', 'aria-pressed': taglio.inv ? 'true' : 'false', text: 'Inverti', title: 'Tiene l\u2019altra metà del pezzo',
         onclick: e => { taglio.inv = !taglio.inv; e.currentTarget.setAttribute('aria-pressed', taglio.inv ? 'true' : 'false'); if (vista) vista.taglia(taglio); } }) : null,
       null);
-    const salvaImmagine = () => vista && vista.immagine(`${schema ? 'Schema (senza CAD)' : '3D'} ${pn} · ${D.programma} · ${pezzo ? `pezzo ${pezzo.sn} · ${pezzo.data}` : confronto ? `differenza ${pA.sn} → ${pB.sn}` : perOp ? `OP ${opSel} contro gli altri` : tendenza ? 'tendenza fra i pezzi' : 'stato delle quote (Cpk)'}${ctx.filtroEt ? ` · filtro: ${ctx.filtroEt}` : ''} · ${new Date().toLocaleString('it-IT')}`,
+    const salvaImmagine = () => vista && vista.immagine(`${schema ? 'Schema (senza CAD)' : '3D'} ${pn} · ${D.programma} · ${pezzo ? `pezzo ${pezzo.sn} · ${pezzo.data}` : confronto ? `differenza ${pA.sn} → ${pB.sn}` : perOp ? `OP ${opSel} contro gli altri` : 'stato delle quote (Cpk)'}${ctx.filtroEt ? ` · filtro: ${ctx.filtroEt}` : ''} · ${new Date().toLocaleString('it-IT')}`,
       `3D_${pn}_${D.programma}${pezzo ? `_${pezzo.sn}` : ''}.png`.replace(/[^\w.\-]+/g, '_'));
     const conta = c => segni.filter(s => s.c === c).length;
     const leg = el('div', { class: 'aq-legenda' }, ...Object.keys(etichette).map(c => el('button', {
@@ -303,7 +296,6 @@
           u ? el('span', { class: 'm3d-val' + (u.f ? ' is-fuori' : ''), title: `${pezzo ? `Valore del pezzo ${pezzo.sn}` : 'Ultimo valore'} (${x.pts.length} misure). Nominale ${fmt(x.q.nominale)}, tolleranza ${fmt(u.ti)} / +${fmt(u.ts)}`,
             text: `${fmt(u.x)}  (${fmt(u.lsl)} ÷ ${fmt(u.usl)})` }) : null,
           ctx.sparkline && x.pts.length > 1 ? ctx.sparkline(x) : null,
-          tendenza ? el('span', { class: 'aqd-msg m3d-tend', text: testoTend(x) }) : null,
           confronto ? el('span', { class: 'aqd-msg m3d-tend', text: testoConf(x) }) : null,
           perOp ? el('span', { class: 'aqd-msg m3d-tend', text: testoOp(x) }) : null); })),
       segnala(g.xs),
@@ -325,7 +317,6 @@
           el('i', { class: 'aqd-pal', style: `border-color:${COL[sg.c]};background:${COL[sg.c]}44` }),
           el('b', { text: sg.etichetta }),
           el('span', { text: sg.xs.map(x => x.q.nome).slice(0, 2).join(' · ') + (sg.xs.length > 2 ? ` +${sg.xs.length - 2}` : '') }),
-          tendenza ? el('small', { class: 'm3d-tend', text: sg.xs.map(testoTend).find(t => t.startsWith('in deriva')) || '' }) : null,
           (confronto || perOp) && (sg.c === 'crit' || sg.c === 'warn') ? el('small', { class: 'm3d-tend', text: (confronto ? testoConf : testoOp)(sg.xs.find(x => statoQ(x) === sg.c) || sg.xs[0]) }) : null)))) :
         el('p', { class: 'aqd-msg', text: 'Nessun segno con questi filtri.' }));
     // comandi dentro il 3D: barra a icone (vista | quote | strumenti), riquadro aperto, giro delle quote fuori
@@ -343,12 +334,12 @@
       el('div', {}, bottone('adatta', 'Tutto il pezzo (F)', () => vista && vista.tutto()), bottone('indietro', 'Vista precedente (Backspace)', () => vista && vista.indietro()),
         bottone('trasparente', 'Pezzo trasparente: si vedono i segni dietro e dentro', () => { trasparente = !trasparente; ridisegna(); }, trasparente),
         largo && document.fullscreenEnabled ? bottone('schermo', document.fullscreenElement === pane ? 'Esci da schermo intero (Esc)' : 'Schermo intero', () => (document.fullscreenElement === pane ? document.exitFullscreen() : pane.requestFullscreen().catch(() => {})), document.fullscreenElement === pane) : null),
-      largo ? el('div', {}, bottone('cerca', 'Cerca un ballon o una quota', apri('cerca'), aperto === 'cerca'), bottone('colori', 'Colori: pezzo, Cpk, tendenza, confronto, OP', apri('colori'), aperto === 'colori'), bottone('elenco', 'Elenco dei segni a lato', () => { strumenti = !strumenti; ridisegna(); }, strumenti)) : null,
+      largo ? el('div', {}, bottone('cerca', 'Cerca un ballon o una quota', apri('cerca'), aperto === 'cerca'), bottone('colori', 'Colori: pezzo, Cpk, confronto, OP', apri('colori'), aperto === 'colori'), bottone('elenco', 'Elenco dei segni a lato', () => { strumenti = !strumenti; ridisegna(); }, strumenti)) : null,
       largo ? el('div', {}, bottone('taglio', 'Taglia il pezzo', apri('taglio'), aperto === 'taglio' || !!taglio.asse),
         bottone('misura', 'Misura fra due punti o due ballon (Esc per ricominciare)', () => { misurando = !misurando; if (!misurando) (misure[k] || []).length = 0; ridisegna(); }, misurando),
         bottone('link', 'Copia il link a questa vista', linkVista), bottone('immagine', 'Scarica l\u2019immagine (PNG)', salvaImmagine)) : null,
       el('div', {}, bottone('aiuto', 'Comandi e tasti', apri('aiuto'), aperto === 'aiuto')));
-    const NOME_CRIT = pezzo ? ['fuori', 'Nessuna fuori'] : tendenza ? ['al limite', 'Nessuna al limite'] : confronto || perOp ? ['spostate', 'Nessuna spostata'] : ['non capaci o fuori', 'Tutte capaci'];
+    const NOME_CRIT = pezzo ? ['fuori', 'Nessuna fuori'] : confronto || perOp ? ['spostate', 'Nessuna spostata'] : ['non capaci o fuori', 'Tutte capaci'];
     const giroFuori = mostrati.filter(x => x.c === 'crit').sort((a, b) => (parseInt(a.etichetta, 10) || 1e9) - (parseInt(b.etichetta, 10) || 1e9));
     const iFuori = giroFuori.findIndex(x => x.id === sel);
     const vaiFuori = passo => { if (!giroFuori.length || !vista) return; const n = giroFuori.length, i = iFuori < 0 ? (passo > 0 ? 0 : n - 1) : (iFuori + passo + n) % n; vista.vai(giroFuori[i], op.clic); };

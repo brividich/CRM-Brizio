@@ -18,6 +18,10 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 - Edizione completata: si possono solo aggiungere documenti; approvata: nessuna modifica.
 - Migrazione `anagrafica 0341`, nessun `collectstatic`. Test: `anagrafica/tests_formazione_documenti.py`.
 
+### Controllo dimensionale: tolto «in deriva» dalle pagine delle quote (22/12/2026)
+- Pagina del P/N, pagina della quota, 3D e «Analisi quota» di Gestione anomalie: via l'avviso giallo, la linea di tendenza sul grafico, l'etichetta nell'elenco, il filtro «In deriva», «Colori: tendenza» nel 3D e la voce «Deriva» nel riquadro della quota (anche nel dettaglio del report).
+- Il calcolo resta: lo usano gli avvisi, «Da guardare», la salute del P/N e la Qualità CMM. Nessuna migrazione; serve `collectstatic`.
+
 ### Mansioni, competenze e formazione restano collegate (22/12/2026)
 - **Unisci competenze**: richieste e sessioni formative aperte passano alla competenza che resta, i livelli delle mansioni si ricalcolano. Prima la valutazione finiva sulla competenza spenta (`services/competenze_catalogo.py`).
 - **Chi è uscito dall'azienda** non conta più fra gli abilitati a una macchina (Carichi macchina, KICK-OFF), non riceve promemoria e non blocca la sessione del suo gruppo. Se la sessione è solo sua compare in «Da fare» di Qualità e HR come «Persona uscita dall'azienda» (`services/skillmatrix_resolver.py`, `services/sessioni.py`).
