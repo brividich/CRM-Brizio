@@ -56,6 +56,7 @@ __all__ = [
     "TrainingDeadline",
     "TrainingExportLog",
     "TrainingAttachment",
+    "TrainingAttachmentTipo",
     "TrainingDispensaLettura",
     "TrainingDispensaApertura",
     # E-learning (micro-corsi interni: slide + quiz)
@@ -1950,6 +1951,11 @@ class TrainingScanIntakeConfig(models.Model):
                   "enorme non deve bloccare il lavoro periodico.",
     )
 
+    allega_registro = models.BooleanField(
+        default=True, verbose_name="La scansione letta diventa il registro firmato",
+        help_text="Il foglio con QR letto dal portale viene allegato da solo alla sua giornata.",
+    )
+
     conferma_automatica = models.BooleanField(
         default=False,
         help_text="Se accesa, una lettura pulita registra le presenze da sé senza "
@@ -2218,6 +2224,36 @@ def _training_attachment_upload_to(instance, filename: str) -> str:
     )
 
 
+class TrainingAttachmentTipo(models.Model):
+    """Tipo di documento di corsi, edizioni e giornate, e quando serve (Documenti › Configura).
+
+    ``codice`` è ciò che resta scritto sull'allegato e non cambia; il nome si può cambiare. I quattro
+    tipi di sistema non si eliminano; il registro firmato non si disattiva (lo leggono fascicolo e scansioni)."""
+
+    class Richiesto(models.TextChoices):
+        NO = "NO", "Facoltativo"
+        GIORNATA = "GIORNATA", "Uno per ogni giornata"
+        EDIZIONE = "EDIZIONE", "Uno per l'edizione"
+
+    codice = models.CharField(max_length=20, unique=True)
+    nome = models.CharField(max_length=80)
+    richiesto = models.CharField(max_length=10, choices=Richiesto.choices, default=Richiesto.NO)
+    attivo = models.BooleanField(default=True)
+    ordine = models.PositiveSmallIntegerField(default=100)
+
+    class Meta:
+        ordering = ["ordine", "nome"]
+        verbose_name = "Tipo di documento della formazione"
+        verbose_name_plural = "Tipi di documento della formazione"
+
+    def __str__(self) -> str:
+        return self.nome
+
+    @property
+    def di_sistema(self) -> bool:
+        return self.codice in TrainingAttachment.Tipo.values
+
+
 class TrainingAttachment(models.Model):
     """Allegato di un corso, di un'edizione o di una singola lezione.
 
@@ -2273,7 +2309,8 @@ class TrainingAttachment(models.Model):
                   "riproporre due volte lo stesso materiale sulla stessa edizione.",
     )
     tipo = models.CharField(
-        max_length=20, choices=Tipo.choices, default=Tipo.REGISTRO_FIRMATO, db_index=True,
+        max_length=20, default=Tipo.REGISTRO_FIRMATO, db_index=True,
+        help_text="Codice di TrainingAttachmentTipo.",
     )
     file = models.FileField(
         upload_to=_training_attachment_upload_to,
@@ -2337,6 +2374,16 @@ class TrainingAttachment(models.Model):
                 name="training_attachment_lezione_richiede_sessione",
             ),
         ]
+
+    def get_tipo_display(self) -> str:
+        """Nome configurato del tipo (negli elenchi lo mette già il servizio, senza una query per riga)."""
+        nome = TrainingAttachmentTipo.objects.filter(codice=self.tipo).values_list("nome", flat=True).first()
+        return nome or dict(self.Tipo.choices).get(self.tipo, self.tipo)
+
+    @property
+    def si_apre_nel_browser(self) -> bool:
+        from core.download_security import INLINE_SAFE_MIME_TYPES, guess_mime_from_name
+        return guess_mime_from_name(self.nome_originale) in INLINE_SAFE_MIME_TYPES
 
     @property
     def livello(self) -> str:

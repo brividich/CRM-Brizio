@@ -445,6 +445,7 @@ def togli_giornate(sessione, ids) -> tuple[list[dict], int]:
     l'audit, prenotazioni rimaste in Outlook). Chi non c'è più si salta."""
     from ..models_formazione import TrainingLessonAttendance
     from ..views.formazione import _ricalcola_presenze_iscrizioni
+    from .formazione_allegati import stacca_da_giornata
 
     righe = list(sessione.lezioni.filter(pk__in=list(ids)))
     _cancellate, rimaste = libera_giornate(righe)
@@ -455,7 +456,7 @@ def togli_giornate(sessione, ids) -> tuple[list[dict], int]:
                            .values_list("legacy_anagrafica_id", flat=True))
         for lz in righe:
             tolte.append({"lezione_id": lz.pk, "numero": lz.numero, "data": lz.data.isoformat() if lz.data else "",
-                          "presenze_eliminate": lz.presenze.count()})
+                          "presenze_eliminate": lz.presenze.count(), "documenti_tenuti": stacca_da_giornata(lz)})
             lz.delete()
         if tolte and con_presenze:
             _ricalcola_presenze_iscrizioni(sessione, sessione.iscrizioni.filter(legacy_anagrafica_id__in=con_presenze))

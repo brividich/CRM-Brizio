@@ -1,0 +1,57 @@
+{# Documenti dell'edizione o di una giornata: pagina e risposte JSON. ``d`` = services.formazione_allegati.riquadro. #}
+<div class="dc-testa">
+  <h2>📎 Documenti {% if d.lezione %}della giornata {{ d.lezione.numero }}{% else %}dell'edizione{% endif %} <span class="fm-count">{{ d.totale }}</span></h2>
+  {% for c in d.coperture %}<span class="dc-cop{% if c.fatte == c.su %} ok{% endif %}">{% if c.fatte == c.su %}✓ {% endif %}{{ c.tipo.nome }}: {{ c.fatte }} di {{ c.su }} giornate</span>{% endfor %}
+  <span class="dc-dx">
+    {% if d.lezione %}<a class="hr-btn hr-btn-sm" href="{% url 'anagrafica:formazione_sessione_detail' d.sessione.pk %}#documenti">Tutta l'edizione ({{ d.n_edizione }})</a>{% endif %}
+    {% if d.totale %}<a class="hr-btn hr-btn-sm" href="{% url 'anagrafica:formazione_allegati_zip' d.sessione.pk %}{% if d.lezione %}?lezione={{ d.lezione.pk }}{% endif %}">⬇ Scarica tutto</a>{% endif %}
+    {% if d.configura %}<a class="hr-btn hr-btn-sm" href="{% url 'anagrafica:formazione_allegati_impostazioni' %}">⚙ Configura</a>{% endif %}
+  </span>
+</div>
+{% if d.avviso %}<p class="dc-avviso">{{ d.avviso }}</p>{% endif %}
+{% if d.aggiunge %}
+<div class="dc-carica" data-carica>
+  <label class="hr-btn hr-btn-sm hr-btn-primary dc-file">Scegli i file<input type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx,.mp4" aria-label="Scegli i file da caricare"></label>
+  <span class="dc-sug">oppure trascinali{% if not d.lezione %} su una giornata{% endif %}, o incollali con Ctrl+V</span>
+  <label>Tipo <select data-c="tipo" class="fm-input" data-no-search>{% for t in d.tipi %}<option value="{{ t.codice }}"{% if t.codice == d.tipo_proposto %} selected{% endif %}>{{ t.nome }}</option>{% endfor %}</select></label>
+  {% if d.lezione %}<input type="hidden" data-c="lezione_id" value="{{ d.lezione.pk }}">
+  {% else %}<label>Per <select data-c="lezione_id" class="fm-input" data-no-search><option value="">Tutta l'edizione</option>{% for lz in d.lezioni %}<option value="{{ lz.pk }}">Giornata {{ lz.numero }} · {{ lz.data|date:"d-m-Y" }}</option>{% endfor %}</select></label>{% endif %}
+</div>
+{% endif %}
+{% if not d.lezione and d.totale or d.n_mancanti and not d.lezione %}
+<div class="dc-filtri">
+  <button type="button" class="dc-chip" data-f="" aria-pressed="true">Tutti <b>{{ d.totale }}</b></button>
+  {% if d.n_mancanti %}<button type="button" class="dc-chip dc-man" data-f="!" aria-pressed="false">Da completare <b>{{ d.n_mancanti }}</b></button>{% endif %}
+  {% for codice, nome, n in d.per_tipo %}<button type="button" class="dc-chip" data-f="{{ codice }}" aria-pressed="false">{{ nome }} <b>{{ n }}</b></button>{% endfor %}
+  {% if d.totale > 8 %}<input type="search" placeholder="Cerca un documento" aria-label="Cerca un documento">{% endif %}
+</div>
+{% endif %}
+{% for g in d.gruppi %}
+<section class="dc-g" data-g="{{ g.chiave }}"{% if g.mancano %} data-manca="{{ g.mancano.0.codice }}"{% endif %}{% if g.sola_lettura %} data-fisso{% endif %}{% if g.lezione %} id="documenti-{{ g.lezione.pk }}"{% endif %}>
+  <header>
+    <b>{{ g.titolo }}</b>
+    {% if g.lezione %}<span>{{ g.lezione.data|date:"d-m-Y" }}{% if g.lezione.argomento and not d.lezione %} · {{ g.lezione.argomento|truncatechars:70 }}{% endif %}</span>{% endif %}
+    {% for t in g.mancano %}<em>Manca: {{ t.nome }}</em>{% endfor %}
+    {% if not g.allegati and not g.mancano and not g.scansioni %}<span class="dc-vuoto">{% if g.lezione and not g.svolta %}da svolgere{% else %}nessun documento{% endif %}</span>{% endif %}
+    <span class="dc-dx">
+      {% if d.aggiunge and not g.sola_lettura %}<button type="button" class="dc-b dc-l" data-carica-qui>+ Carica</button>{% endif %}
+      {% if g.lezione and not d.lezione %}<a class="dc-b dc-l" href="{% url 'anagrafica:formazione_lezione_presenze' d.sessione.pk g.lezione.pk %}">Apri giornata →</a>{% endif %}
+    </span>
+  </header>
+  {% for a in g.allegati %}{% include "anagrafica/partials/_documenti_riga.html" with fisso=g.sola_lettura corso=False %}{% endfor %}
+  {% for s in g.scansioni %}
+  <div class="dc-r dc-scan">
+    <span></span><span class="dc-n"><a href="{% url 'anagrafica:formazione_scansione_scarica' s.pk %}">{{ s.nome_file|default:"scansione" }}</a><small>letta dal QR, non ancora fra i documenti</small></span>
+    <span class="dc-t">Scansione</span><span class="dc-q">{{ s.dimensione|filesizeformat }} · {{ s.creato_il|date:"d-m-Y H:i" }}</span>
+    <span class="dc-az">{% if d.aggiunge %}<button type="button" class="dc-b dc-l" data-scansione="{{ s.pk }}">Usa come registro</button>{% endif %}</span>
+  </div>
+  {% endfor %}
+</section>
+{% endfor %}
+{% if d.dal_corso %}
+<section class="dc-g" data-g="corso" data-fisso>
+  <header><b>Materiale del corso</b><span>non riportato su questa edizione</span></header>
+  {% for a in d.dal_corso %}{% include "anagrafica/partials/_documenti_riga.html" with fisso=True corso=True %}{% endfor %}
+</section>
+{% endif %}
+<p class="dc-niente" hidden>Nessun documento con questo filtro.</p>

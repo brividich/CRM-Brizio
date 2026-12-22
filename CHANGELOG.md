@@ -9,6 +9,15 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Formazione: documenti dell'edizione e delle giornate (22/12/2026)
+- **Un riquadro solo** (`services/formazione_allegati.py`, `views_allegati.py`, `components/_documenti.html`): nell'edizione si vedono tutti i documenti, divisi per giornata, con quelli che mancano; nella giornata i suoi e quelli validi per tutta l'edizione.
+- **Senza ricaricare**: più file insieme, trascinamento sulla giornata, Ctrl+V, anteprima di PDF e immagini, sposta, cambia tipo, descrizione, elimina in blocco, ZIP con una cartella per giornata, materiale del corso portato con un clic.
+- **Configurazione** (Formazione › «⚙ Configura»): tipi di documento e quali servono per ogni giornata o per l'edizione.
+- **Scansioni**: il foglio con QR letto diventa da solo il registro firmato della giornata (disattivabile); quelle già archiviate si usano con un clic.
+- Corretto: nella tabella delle giornate ogni allegato compariva come «Registro firmato». Togliendo una giornata i suoi documenti non si cancellano più.
+- Edizione completata: si possono solo aggiungere documenti; approvata: nessuna modifica.
+- Migrazione `anagrafica 0341`, nessun `collectstatic`. Test: `anagrafica/tests_formazione_documenti.py`.
+
 ### Mansioni, competenze e formazione restano collegate (22/12/2026)
 - **Unisci competenze**: richieste e sessioni formative aperte passano alla competenza che resta, i livelli delle mansioni si ricalcolano. Prima la valutazione finiva sulla competenza spenta (`services/competenze_catalogo.py`).
 - **Chi è uscito dall'azienda** non conta più fra gli abilitati a una macchina (Carichi macchina, KICK-OFF), non riceve promemoria e non blocca la sessione del suo gruppo. Se la sessione è solo sua compare in «Da fare» di Qualità e HR come «Persona uscita dall'azienda» (`services/skillmatrix_resolver.py`, `services/sessioni.py`).
