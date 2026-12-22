@@ -41,6 +41,38 @@ class DarkSafetyCssTests(SimpleTestCase):
         )
         self.assertEqual(esito.returncode, 0, esito.stdout + esito.stderr)
 
+    def _genera(self, testo):
+        sys.path.insert(0, str(REPO / "tools"))
+        try:
+            import gen_dark_block as gen
+        finally:
+            sys.path.pop(0)
+        percorso = str(REPO / "django_app" / "core" / "templates" / "core" / "pages" / "zz_prova.html").replace("\\", "/")
+        tk = gen.prepara({percorso: testo})
+        nuovo, _blocco = gen.genera(percorso, testo, tk)
+        self.assertEqual(gen.genera(percorso, nuovo, tk)[0], nuovo, "rigenerare due volte deve dare lo stesso file")
+        self.assertEqual(gen.problemi_a_mano(nuovo, tk.corpo), [])
+        return nuovo
+
+    def test_generatore_corregge_da_solo_le_regole_a_mano(self):
+        css = self._genera(
+            "{% block body_class %}zz-corpo{% endblock %}<style>\n"
+            "body.theme-dark .zz-corpo .b{color:#fff}\n"
+            "@media (prefers-color-scheme: dark) and (max-width:600px){.c{color:#eee}}\n"
+            "@media (prefers-color-scheme: dark){.d,.zz-corpo .e{color:#eee}}\n</style>"
+        )
+        self.assertIn("body.theme-dark.zz-corpo .b{color:#fff}", css)
+        self.assertNotIn("prefers-color-scheme", css)
+        self.assertIn("@media (max-width:600px){\nbody.theme-dark .c{color:#eee}\n}", css)
+        self.assertIn("body.theme-dark .d,body.theme-dark.zz-corpo .e{color:#eee}", css)
+
+    def test_generatore_corregge_il_testo_illeggibile_solo_in_scuro(self):
+        css = self._genera(
+            "<style>\n.a{background:#fff;color:#123456}\nbody.theme-dark .a{color:#101010}\n"
+            ".b{background:#ff6b00;color:#fff}\n</style>"
+        )
+        self.assertTrue(css.rstrip().endswith("body.theme-dark .a{color:var(--text)}\n</style>"), css)
+
     def test_base_html_carica_il_css(self):
         self.assertIn("core/css/dark-safety.css", BASE.read_text(encoding="utf-8"))
 

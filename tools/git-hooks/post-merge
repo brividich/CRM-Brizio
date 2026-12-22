@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Tema scuro nei merge senza conflitti: git non passa da pre-commit e ignora i cambi fatti da pre-merge-commit.
+# Se il merge appena creato ha pagine senza versione scura, la si genera e si completa quel commit di merge
+# (non ancora pushato). I fast-forward e gli squash non si toccano. Mai bloccante.
+[ "$1" = "1" ] && exit 0
+case "$(git reflog -1 --format=%gs)" in *"Merge made by"*) ;; *) exit 0 ;; esac
+git rev-parse -q --verify HEAD^2 >/dev/null || exit 0
+GEN=tools/gen_dark_block.py
+[ -f "$GEN" ] && grep -q -- '--staged' "$GEN" || exit 0
+git diff --quiet --diff-filter=ACMR HEAD^1 HEAD -- 'django_app/*.html' 'django_app/*.css' && exit 0
+PY=$(command -v python || command -v python3 || command -v py || true)
+if [ -z "$PY" ] || ! PYTHONIOENCODING=utf-8 "$PY" "$GEN" --staged HEAD^1; then
+  echo "ATTENZIONE: tema scuro non generato in questo merge. Rimedio: python $GEN --tutti --apply" >&2
+  exit 0
+fi
+git diff --cached --quiet && exit 0
+PADRI=$(git rev-list --parents -1 HEAD | cut -d' ' -f2- | sed 's/[^ ]*/-p &/g')
+NUOVO=$(git log -1 --format=%B | git commit-tree "$(git write-tree)" $PADRI -F -) \
+  && git update-ref -m "merge: tema scuro generato" HEAD "$NUOVO"
+exit 0

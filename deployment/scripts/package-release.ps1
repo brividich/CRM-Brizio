@@ -488,6 +488,24 @@ else {
         exit 1
     }
 
+    # Tema scuro (22/12/2026): se una pagina di release/prod non ha la versione scura la si genera e
+    # committa qui, prima della versione, cosi' il release guard non ha mai motivo di fermare il pacchetto.
+    # Lo script si prende dal ramo: il checkout condiviso puo' essere indietro.
+    if ($Branch -in @("release/prod", "origin/release/prod")) {
+        $darkPython = Resolve-SetupWizardBuildPython -RootPath $script:RepoRoot
+        $darkCode = (& git -C $script:RepoRoot show "origin/release/prod:tools/tema_scuro_automatico.py" 2>$null) -join "`n"
+        if ($darkPython -and $darkCode) {
+            Write-Log "Tema scuro delle pagine..." "STEP"
+            $darkScript = Join-Path ([System.IO.Path]::GetTempPath()) ("pn-tema-scuro-" + [Guid]::NewGuid().ToString("N").Substring(0, 8) + ".py")
+            [System.IO.File]::WriteAllText($darkScript, $darkCode, (New-Object System.Text.UTF8Encoding($false)))
+            & $darkPython $darkScript --ramo release/prod --repo $script:RepoRoot
+            if ($LASTEXITCODE -ne 0) {
+                Write-Log "Tema scuro non aggiornato in automatico: decide il release guard." "WARN"
+            }
+            Remove-Item -LiteralPath $darkScript -ErrorAction SilentlyContinue
+        }
+    }
+
     # Versione automatica (30/11/2026): prima dell'export, se in release/prod sono
     # entrati commit dall'ultimo bump, tools/versione_automatica.py alza la versione
     # (minore con feat o migrazioni nuove, altrimenti patch), committa il bump su
