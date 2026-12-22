@@ -186,6 +186,30 @@ SESSIONE_CATALOGO = "catalogo_struttura_file"
 MAX_CATALOGO = 5 * 1024 * 1024
 
 
+def file_in_prova(request, chiave: str) -> tuple[bytes, str, str]:
+    """(contenuto, nome, sha) dell'Excel appena scelto o di quello già in prova nella sessione."""
+    f = request.FILES.get("file")
+    if f is not None:
+        if not f.name.lower().endswith(".xlsx") or f.size > MAX_CATALOGO:
+            raise ValueError("Serve un file Excel .xlsx, al massimo 5 MB.")
+        contenuto = f.read()
+        return contenuto, f.name[:120], hashlib.sha256(contenuto).hexdigest()
+    salvato = request.session.get(chiave) or {}
+    if not salvato or salvato.get("sha") != request.POST.get("sha"):
+        raise ValueError("Scegli il file Excel e rifai la prova.")
+    return base64.b64decode(salvato["dati"]), salvato["nome"], salvato["sha"]
+
+
+def tieni_in_prova(request, chiave: str, contenuto: bytes, nome: str, sha: str) -> None:
+    request.session[chiave] = {"sha": sha, "nome": nome, "dati": base64.b64encode(contenuto).decode()}
+
+
+def scelte_excel(request, prefisso: str) -> dict[str, int]:
+    """I nomi viaggiano in coppia «chiave» + «valore»: una scelta vuota è una scelta non fatta."""
+    coppie = zip(request.POST.getlist(f"{prefisso}_chiave"), request.POST.getlist(f"{prefisso}_valore"), strict=False)
+    return {k: int(v) for k, v in coppie if v.isdigit()}
+
+
 @login_required
 def catalogo_struttura(request):
     """Catalogo delle mansioni della Qualità (Excel): prova, scelte sui dubbi, caricamento."""
@@ -198,28 +222,15 @@ def catalogo_struttura(request):
     if request.method != "POST":
         return render(request, pagina, ctx)
     f = request.FILES.get("file")
-    if f is not None:
-        if not f.name.lower().endswith(".xlsx") or f.size > MAX_CATALOGO:
-            messages.error(request, "Serve un file Excel .xlsx, al massimo 5 MB.")
-            return redirect("anagrafica:catalogo_struttura")
-        contenuto, nome_file = f.read(), f.name[:120]
-    else:
-        salvato = request.session.get(SESSIONE_CATALOGO) or {}
-        if not salvato or salvato.get("sha") != request.POST.get("sha"):
-            messages.error(request, "Scegli il file Excel e rifai la prova.")
-            return redirect("anagrafica:catalogo_struttura")
-        contenuto, nome_file = base64.b64decode(salvato["dati"]), salvato["nome"]
-    sha = hashlib.sha256(contenuto).hexdigest()
-
-    def scelte(prefisso):
-        # I nomi viaggiano in coppia «chiave» + «valore»: una scelta vuota è una scelta non fatta.
-        coppie = zip(request.POST.getlist(f"{prefisso}_chiave"), request.POST.getlist(f"{prefisso}_valore"), strict=False)
-        return {k: int(v) for k, v in coppie if v.isdigit()}
-
+    try:
+        contenuto, nome_file, sha = file_in_prova(request, SESSIONE_CATALOGO)
+    except ValueError as exc:
+        messages.error(request, str(exc))
+        return redirect("anagrafica:catalogo_struttura")
     applica = f is None and request.POST.get("azione") == "applica"
     try:
-        r = cat.carica(contenuto, applica=applica, user=request.user, scelte_reparti=scelte("rep") if f is None else {},
-                       scelte_mansioni=scelte("man") if f is None else {})
+        r = cat.carica(contenuto, applica=applica, user=request.user, scelte_reparti=scelte_excel(request, "rep") if f is None else {},
+                       scelte_mansioni=scelte_excel(request, "man") if f is None else {})
     except ValueError as exc:
         messages.error(request, str(exc))
         if f is not None:
@@ -231,7 +242,7 @@ def catalogo_struttura(request):
                                                "conteggi": r.conteggi()})
         messages.success(request, "Catalogo caricato: reparti, centri di costo e mansioni sono aggiornati.")
     else:
-        request.session[SESSIONE_CATALOGO] = {"sha": sha, "nome": nome_file, "dati": base64.b64encode(contenuto).decode()}
+        tieni_in_prova(request, SESSIONE_CATALOGO, contenuto, nome_file, sha)
         if applica:
             messages.warning(request, f"Mancano {len(r.sospese)} scelte: non è stato caricato niente.")
     nomi = {p["id"]: p["label"] for p in _helpers._dipendenti_picker_rows()}

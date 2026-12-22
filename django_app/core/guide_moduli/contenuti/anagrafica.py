@@ -2237,6 +2237,30 @@ GUIDA = {
             ],
         },
         {
+            "id": "competenze-da-excel",
+            "titolo": "Carica le competenze delle mansioni",
+            "blocchi": [
+                ("p", "Mansioni → Catalogo competenze → «Carica le competenze» (amministratori dell'anagrafica): dall'Excel "
+                      "della Qualità con i fogli «MX_…» dice quali competenze servono a ogni mansione. Prima va caricato il "
+                      "catalogo delle mansioni."),
+                ("passi", [
+                    "Scegli il file .xlsx e premi «Fai la prova»: non si salva niente.",
+                    "Per le mansioni e le competenze con un nome simile a una di oggi scegli se è la stessa.",
+                    "Guarda «Che cosa cambia» e, se c'è, «Persone a cui cambia il livello sulla mansione»: vale la competenza "
+                    "più bassa, e una competenza non ancora valutata conta 0.",
+                    "«Aggiorna la prova» rifà il conto; «Carica» si accende quando non manca nessuna scelta.",
+                ]),
+                ("ul", [
+                    "«Sì» aggiunge la competenza. «No» non toglie niente da solo: le competenze che il portale chiede già si "
+                    "tolgono solo con la spunta «Toglile da queste mansioni».",
+                    "Una riga senza «Sì» né «No» non è compilata e non si tocca. In una riga compilata le caselle vuote o con "
+                    "«?» restano in «Resta da guardare».",
+                    "Si può ricaricare il file man mano che la Qualità compila altri fogli: quello che c'è già resta com'è.",
+                    "Corsi, qualifiche e percorso della competenza si scelgono dalla scheda della mansione: il file non li tocca.",
+                ]),
+            ],
+        },
+        {
             "id": "catalogo-struttura",
             "titolo": "Carica il catalogo delle mansioni",
             "blocchi": [
