@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Controllo dimensionale: prima l'andamento, 3D solo su richiesta (22/12/2026)
+- **Grafico quota**: l'andamento usa tutta la larghezza; il pulsante «Distribuzione» mostra l'istogramma al suo posto, con i valori sull'asse.
+- **Pezzo in 3D**: all'apertura c'è solo il pulsante; apre la colonna, «Espandi» lo porta in grande, «×»/«Chiudi» lo toglie. Il modello si scarica solo allora. Tolta la scheda «3D espanso» (i link salvati funzionano).
+- File: `analisi_quote.js`, `aq_modello3d.js`, `analisi_quote.css`, `_analisi_app.html`, guide. Nessuna migrazione; serve `collectstatic`.
+
 ### Formazione: cinque difetti su presenze e completamenti (22/12/2026)
 - **Foglio firme** (`services/formazione_presenze.applica_firme_lezione`, `intake_scansioni.py`): non sovrascrive più le presenze già registrate, aggiunge le firme mancanti e segnala chi risulta assente; cambio di stato solo con la casella esplicita. Ogni ritocco è in audit per persona, anche dalla cartella di acquisizione. «Autocompila dal registro» parte senza firme spuntate.
 - **Presenza parziale** (`views/_helpers._ore_presenza`, `forms.py`, `formazione_giorno.py`): valgono le ore scritte, anche 0; senza ore metà giornata, sia nelle ore sia nella percentuale. Il dettaglio chiede le ore.

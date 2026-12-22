@@ -510,6 +510,11 @@
   $('[data-filtro="cerca"]').addEventListener('input', e => { S.cerca = e.target.value.trim().toLowerCase(); disegnaLista(); if (S.tab === 'mappa' || S.tab === 'pezzo') disegnaVista(); });
   $('[data-filtro="ord"]').value = S.ord;
   $('[data-filtro="ord"]').addEventListener('change', e => { S.ord = e.target.value; disegnaLista(); salvaUrl(); });
+  if ($('[data-apri3d]')) $('[data-apri3d]').addEventListener('click', () => {
+    const aperto = S.tab === 'modello' || (S.tab === 'quota' && S.col3d);
+    S.col3d = !aperto; S.tab = 'quota'; disegnaTutto();
+    const c = $('.aq-col3d'); if (S.col3d && c && getComputedStyle(c).position === 'static') c.scrollIntoView({ block: 'nearest' });   // schermi stretti: sta sotto
+  });
   $$('[data-tab]').forEach(b => b.addEventListener('click', () => { S.tab = b.dataset.tab; disegnaTutto(); }));
   // un clic fuori (o Esc) chiude i riquadri; alla pressione, perché il grafico si ridisegna prima del clic
   document.addEventListener('pointerdown', e => $$('.aq-filtri>[data-pop]').forEach(pop => { if (pop.open && !pop.contains(e.target)) pop.open = false; }), true);
@@ -867,42 +872,42 @@
     area.addEventListener('blur', () => { croce.setAttribute('visibility', 'hidden'); nascondiTooltip(); });
   }
 
-  /* istogramma dei valori con i limiti */
+  /* istogramma dei valori con i limiti: al posto dell'andamento, valori in orizzontale e pezzi in verticale */
   function istogramma(box, x, dominio) {
     const pts = x.pts.filter(p => nelZoom(p.ri) && dominio.val(p) !== null && isFinite(dominio.val(p)));
-    const W = 230, H = altezzaGrafico(), L = 10, R = 10, T = 14, B = 46;
+    const W = Math.max(420, box.clientWidth || 800), H = altezzaGrafico(), L = 46, R = 18, T = 14, B = 46;
     const pc = scalaPct(x);
     const svg = sv('svg', { class: 'aq-svg', viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': `Distribuzione di ${x.q.nome}` });
-    if (pts.length < 2) { box.replaceChildren(svg); return; }
+    if (pts.length < 2) { box.replaceChildren(el('p', { class: 'aq-vuoto', text: 'Servono almeno 2 misure per la distribuzione.' })); return; }
     const ult = pts[pts.length - 1];
-    const { lo, hi, val } = dominio;       // stessa scala verticale del grafico accanto
+    const { lo, hi, val } = dominio;       // stessi estremi del grafico di andamento
     const LSL = pc ? (ult.uni ? 0 : -100) : ult.lsl, USL = pc ? 100 : ult.usl;
     const nb = Math.max(8, Math.min(30, Math.ceil(Math.sqrt(pts.length)) + 4));
     const passo = (hi - lo) / nb;
     const conta = Array(nb).fill(0);
     pts.forEach(p => { conta[Math.max(0, Math.min(nb - 1, Math.floor((val(p) - lo) / passo)))]++; });
-    const max = Math.max(...conta);
-    // valori in verticale (stessa direzione del grafico accanto), conteggi in orizzontale
-    const Y = v => T + (hi - v) / (hi - lo) * (H - T - B);
-    const Xc = c => L + c / max * (W - L - R - 24);
+    const max = Math.max(...conta), fv = v => pc ? `${Math.round(v)}%` : num(v);
+    const X = v => L + (v - lo) / (hi - lo) * (W - L - R), Y = c => H - B - c / max * (H - T - B - 16);
+    const testo = (t, a) => { const n = sv('text', a); n.textContent = t; svg.append(n); };
+    const salto = Math.max(1, Math.ceil(max / 5));
+    for (let c = 0; c <= max; c += salto) { svg.append(sv('line', { class: 'g-griglia', x1: L, x2: W - R, y1: Y(c), y2: Y(c) })); testo(String(c), { x: L - 8, y: Y(c) + 4, 'text-anchor': 'end' }); }
     conta.forEach((c, i) => {
       if (!c) return;
       const v0 = lo + i * passo, v1 = v0 + passo, centro = (v0 + v1) / 2;
-      const fuori = !x.senza && (centro < LSL || centro > USL);
-      const y0 = Y(v1) + 1, h = Math.max(1, Y(v0) - Y(v1) - 2);
-      const b = sv('rect', { class: `g-barra${fuori ? ' is-fuori' : ''}`, x: L, y: y0, width: Math.max(2, Xc(c) - L), height: h, rx: 2 });
-      const fv = v => pc ? `${Math.round(v)}%` : num(v);
+      const b = sv('rect', { class: `g-barra${!x.senza && (centro < LSL || centro > USL) ? ' is-fuori' : ''}`, x: X(v0) + 1, y: Y(c), width: Math.max(1, X(v1) - X(v0) - 2), height: H - B - Y(c), rx: 2 });
       b.addEventListener('pointermove', ev => mostraTooltip(ev, [el('b', { text: `${c}` }), el('span', { text: ` misure fra ${fv(v0)} e ${fv(v1)}` })]));
       b.addEventListener('pointerleave', nascondiTooltip);
       svg.append(b);
     });
-    if (!x.senza) [LSL, USL].forEach(v => svg.append(sv('line', { class: 'g-limite', x1: L, x2: W - R, y1: Y(v), y2: Y(v) })));
+    const verticale = (v, cls) => svg.append(sv('line', { class: cls, x1: X(v), x2: X(v), y1: T, y2: H - B }));
+    if (!x.senza) [LSL, USL].forEach(v => verticale(v, 'g-limite'));
     if (!pc) {
-      svg.append(sv('line', { class: 'g-nominale', x1: L, x2: W - R, y1: Y(x.q.nominale), y2: Y(x.q.nominale) }));
+      verticale(x.q.nominale, 'g-nominale');
       const m = x.parti && !x.al.allineati ? null : statistiche(pts).media;
-      if (m !== null) svg.append(sv('line', { class: 'g-media', x1: L, x2: W - R, y1: Y(m), y2: Y(m) }));
+      if (S.media && m !== null) verticale(m, 'g-media');
     }
-    const t = sv('text', { x: W / 2, y: H - B + 16, 'text-anchor': 'middle' }); t.textContent = 'Distribuzione'; svg.append(t);
+    const passi = Math.max(3, Math.min(8, Math.floor((W - L - R) / 110)));
+    for (let i = 0; i <= passi; i++) testo(fv(lo + (hi - lo) * i / passi), { x: X(lo + (hi - lo) * i / passi), y: H - B + 18, 'text-anchor': i === passi ? 'end' : 'middle' });
     box.replaceChildren(svg);
   }
 
@@ -931,6 +936,7 @@
     const x = info.find(i => i.q.id === S.q) || (solo ? null : quoteFiltrate()[0]);
     if (!x) { pane.replaceChildren(el('div', { class: 'aq-card' }, el('p', { class: 'aq-vuoto', text: 'Nessuna quota con questi filtri.' }))); return; }
     S.q = x.q.id;
+    const distr = !!S.distr;                  // distribuzione al posto dell'andamento
     const card = el('div', { class: 'aq-card' });
     const toggle = (et, chiave, titolo) => el('button', { type: 'button', class: 'aq-toggle', 'aria-pressed': S[chiave] ? 'true' : 'false', title: titolo,
       onclick: () => { S[chiave] = !S[chiave]; disegnaVista(); } }, et);
@@ -941,10 +947,11 @@
         x.senza ? el('span', { class: 'aq-badge', text: 'Senza tolleranza', title: 'Il report stampa questo valore senza tolleranze: se ne segue l\'andamento, non si giudica fuori né si calcola il Cpk' })
         : el('button', { type: 'button', class: 'aq-toggle', 'aria-pressed': S.scala === 'pct' ? 'true' : 'false', title: 'Mostra quanta tolleranza usa ogni misura: 0 = centro, ±100% = limite',
           onclick: () => { S.scala = S.scala === 'pct' ? 'valore' : 'pct'; disegnaVista(); } }, '% tolleranza'),
+        toggle('Distribuzione', 'distr', 'Quante misure per ogni valore, al posto dell\'andamento; di nuovo = andamento'),
         toggle('Media', 'media', 'Linea della media'),
-        x.parti ? null : toggle('Limiti di controllo', 'sigma', 'LCS e LCI fissi: centro ± 3σ di breve periodo della base di 25 pezzi (carta I-MR)'),
-        x.parti ? null : toggle('Colori per OP', 'perOp', 'Colora i punti dei 3 OP più recenti'),
-        x.parti ? null : toggle('Segnali', 'segnali', 'Evidenzia i segnali di controllo statistico'),
+        x.parti || distr ? null : toggle('Limiti di controllo', 'sigma', 'LCS e LCI fissi: centro ± 3σ di breve periodo della base di 25 pezzi (carta I-MR)'),
+        x.parti || distr ? null : toggle('Colori per OP', 'perOp', 'Colora i punti dei 3 OP più recenti'),
+        x.parti || distr ? null : toggle('Segnali', 'segnali', 'Evidenzia i segnali di controllo statistico'),
         S.zoom ? el('button', { type: 'button', class: 'aq-toggle', onclick: () => { S.zoom = null; disegnaVista(); } }, 'Reimposta zoom') : null,
         ultimoRep ? el('a', { class: 'aq-link', href: urlReport(ultimoRep[0]) }, 'Ultimo report') : null,
         !solo && x.q.pk && root.dataset.urlQuota ? el('a', { class: 'aq-link', href: root.dataset.urlQuota.replace(/0\/?$/, `${x.q.pk}/`) }, 'Pagina della quota') : null)));
@@ -970,14 +977,14 @@
       el('span', { text: `${testoAllineamento(x)}. ${x.al.allineati ? 'Cpk complessivo calcolato, un pezzo conta una volta.' : 'Nessun Cpk complessivo: vale quello di ogni programma.'}` })));
     const tiles = el('div', { class: 'aq-tiles' });
     const grafici = el('div', { class: 'aq-grafici' });
-    const gbox = el('div', {}), hbox = el('div', {});
-    grafici.append(gbox, hbox);
+    const gbox = el('div', {});
+    grafici.append(gbox);
     const legenda = el('div', { class: 'aq-legenda' });
     card.append(tiles, grafici, legenda);
     if (x.parti) card.append(tabellaParti(x));
     pane.replaceChildren(card);
     const { s, colori, dominio } = graficoQuota(gbox, x);
-    if (dominio) istogramma(hbox, x, dominio);
+    if (distr && dominio) istogramma(gbox, x, dominio);
     const st = statoCpk(s);
     const t = (et, v, sub, cls) => el('div', { class: `aq-tile${cls ? ' ' + cls : ''}` }, el('span', { text: et }), el('b', { text: v }), sub || null);
     const ic = x.parti && !x.al.allineati ? 'vedi sotto, per programma' : x.senza ? 'senza tolleranza' : s.cpk_basso !== null && s.cpk_basso !== undefined ? `${num(s.cpk_basso, 2)} – ${num(s.cpk_alto, 2)} (95%)` : 'servono 5 misure';
@@ -991,18 +998,19 @@
       t('Rischio', s.rischio === null || s.rischio === undefined ? '—' : `${Math.round(s.rischio * 100)}%`, el('small', { text: 'prossimo pezzo fuori' }), s.rischio >= 0.1 ? 'is-allerta' : ''),
       t('Ultima', s.n ? num(s.ultimo.x) : '—', s.n ? el('small', { text: x.senza ? `${D.report[s.ultimo.ri][1]} · scarto ${segno(s.ultimo.x - x.q.nominale)}` : `${D.report[s.ultimo.ri][1]} · ${s.ultimo.u === null ? '—' : pct(Math.abs(s.ultimo.u))} toll.`, title: 'S/N · tolleranza usata' }) : null, s.n && s.ultimo.f ? 'is-allerta' : ''),
     );
-    legenda.append(el('span', {}, el('i'), 'Rilevato'));
-    if (!x.senza) legenda.append(el('span', {}, el('i', { class: 'is-punto' }), 'Fuori tolleranza'),
+    if (!distr) legenda.append(el('span', {}, el('i'), 'Rilevato'));
+    if (!x.senza && distr) legenda.append(el('span', {}, el('i', { class: 'is-limite' }), 'Limiti'));
+    if (!x.senza && !distr) legenda.append(el('span', {}, el('i', { class: 'is-punto' }), 'Fuori tolleranza'),
       el('span', {}, el('i', { class: 'is-banda' }), 'Zona di tolleranza'), el('span', {}, el('i', { class: 'is-limite' }), 'Limiti'));
     legenda.append(el('span', {}, el('i', { class: 'is-nominale' }), 'Nominale'));
     if (S.media && !scalaPct(x)) legenda.append(el('span', {}, el('i', { class: 'is-media' }), 'Media'));
-    if (S.sigma && !scalaPct(x)) legenda.append(el('span', {}, el('i', { class: 'is-sigma' }), 'Limiti di controllo'));
-    if (x.parti) progDi(x).forEach(pr => legenda.append(el('span', {}, el('i', { style: `border-top-color:${coloreProg(pr)};border-top-width:8px;width:8px;border-radius:50%` }), etProg(pr))));
-    if (colori) colori.m.forEach((c, op) => legenda.append(el('span', {}, el('i', { style: `border-top-color:${c};border-top-width:8px;width:8px;border-radius:50%` }), op)));
-    if (x.deriva && !S.zoom) legenda.append(el('span', {}, el('i', { class: 'is-deriva' }), 'Tendenza'));
-    if (S.segnali && x.segnali.length && !scalaPct(x)) legenda.append(el('span', {}, el('i', { class: 'is-segnale' }), 'Segnale di controllo'));
-    if (x.pts.some(p => (D.anomalie || {})[p.ri])) legenda.append(el('span', {}, el('b', { class: 'aq-rosso', text: '⚑ ' }), 'Segnalazione di anomalia'));
-    legenda.append(el('span', { text: 'Trascina sul grafico per ingrandire.' }));
+    if (S.sigma && !distr && !scalaPct(x)) legenda.append(el('span', {}, el('i', { class: 'is-sigma' }), 'Limiti di controllo'));
+    if (x.parti && !distr) progDi(x).forEach(pr => legenda.append(el('span', {}, el('i', { style: `border-top-color:${coloreProg(pr)};border-top-width:8px;width:8px;border-radius:50%` }), etProg(pr))));
+    if (colori && !distr) colori.m.forEach((c, op) => legenda.append(el('span', {}, el('i', { style: `border-top-color:${c};border-top-width:8px;width:8px;border-radius:50%` }), op)));
+    if (x.deriva && !distr && !S.zoom) legenda.append(el('span', {}, el('i', { class: 'is-deriva' }), 'Tendenza'));
+    if (S.segnali && !distr && x.segnali.length && !scalaPct(x)) legenda.append(el('span', {}, el('i', { class: 'is-segnale' }), 'Segnale di controllo'));
+    if (!distr && x.pts.some(p => (D.anomalie || {})[p.ri])) legenda.append(el('span', {}, el('b', { class: 'aq-rosso', text: '⚑ ' }), 'Segnalazione di anomalia'));
+    if (!distr) legenda.append(el('span', { text: 'Trascina sul grafico per ingrandire.' }));
     if (S.segnali && x.segnali.length) {
       const tb = el('tbody');
       x.segnali.forEach(g => tb.append(el('tr', {}, el('td', {}, el('span', { class: `aq-badge ${String(g.regola) === '1' ? 'is-crit' : 'is-warn'}`, text: testoSegnale(g) })),
@@ -1388,6 +1396,10 @@
     $$('[data-pane]').forEach(p => { p.hidden = p.dataset.pane !== S.tab; });
     $('[data-corpo]').classList.toggle('is-largo', ['mappa', 'disegno'].includes(S.tab));
     root.dataset.vistaOra = S.tab;
+    // il 3D si apre solo su richiesta: prima la colonna, poi «Espandi»; la larghezza va decisa prima di disegnare il grafico
+    const mini = $('[data-mini3d]'), apri3d = $('[data-apri3d]');
+    if (mini) mini.parentElement.hidden = S.tab !== 'quota' || !S.col3d;
+    if (apri3d) apri3d.setAttribute('aria-pressed', S.tab === 'modello' || (S.tab === 'quota' && S.col3d) ? 'true' : 'false');
     $('[data-conta-cmp]').textContent = S.cmp.length || '';
     nascondiTooltip();
     const pane = $(`[data-pane="${S.tab}"]`);
@@ -1414,7 +1426,8 @@
         vai: vai || S.q ? una(vai || S.q) : null, segui: !!vai, sparkline, num, csrf, etProg, urlReport, reportDi: ri => D.report[ri][0], programmi: progs(),
         pezzi: [...perSn.values()].reverse(), snScelto: S.sn, scegliSn: v => { S.sn = v; salvaUrl(); }, v3d: iniziale.v3d || '', colonna,
         espandi: () => { S.tab = 'modello'; disegnaTutto(); }, cambiaModello: v => { S.prog3d = v; disegnaVista(); },
-        senza: testo => { const n = $('[data-nota3d]'); root.classList.add('aq-senza-3d'); n.textContent = testo; n.hidden = false; },
+        chiudi: () => { S.col3d = false; S.tab = 'quota'; disegnaTutto(); }, riduci: () => { S.col3d = true; S.tab = 'quota'; disegnaTutto(); },
+        senza: testo => { const n = $('[data-nota3d]'), b = $('[data-apri3d]'); if (b) { b.disabled = true; b.setAttribute('aria-pressed', 'false'); } root.classList.add('aq-senza-3d'); n.textContent = testo; n.hidden = false; },
         scelto: id => { S.q = unitaDi(id); if (colonna) S.tab = 'quota'; disegnaTutto(); }, pannello: pannello3d });
     };
     // 3D espanso: la quota scelta in breve, accanto al pezzo
@@ -1443,8 +1456,7 @@
         segnala(x.parti || [x]));
     };
     ({ quota: vistaQuota, mappa: vistaMappa, confronto: vistaConfronto, pezzo: vistaPezzo, disegno, modello })[S.tab](pane);
-    const mini = $('[data-mini3d]');
-    if (mini) { mini.parentElement.hidden = S.tab !== 'quota'; if (S.tab === 'quota') modello(mini, true); }
+    if (mini && S.col3d && S.tab === 'quota') modello(mini, true);
     salvaUrl();
   }
   function disegnaTutto() {

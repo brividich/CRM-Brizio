@@ -186,7 +186,7 @@ SEZIONI: list[dict] = [
                  "Capace ≥ 1,33 / Al limite 1–1,33 / Non capace < 1, min÷max, ultima misura) e grafico con zona di "
                  "tolleranza, limiti, nominale e media; opzioni «% tolleranza», «±3σ», «Colori per OP» (i 3 OP più "
                  "recenti). Passando sul grafico si leggono S/N, OP, data e valore; clic evidenzia il S/N, doppio clic apre "
-                 "il report, trascinare ingrandisce («Reimposta zoom»). Accanto la distribuzione dei valori, sotto la "
+                 "il report, trascinare ingrandisce («Reimposta zoom»). «Distribuzione» mostra, al posto dell'andamento, quante misure cadono su ogni valore; di nuovo = andamento. Sotto la "
                  "tabella delle misure."),
                 ("Mappa", "tutte le quote (con i filtri dell'elenco) per tutti i report: ogni casella è una misura, dal "
                  "grigio (centro della tolleranza) al blu (sotto) o al rosso (sopra) man mano che si avvicina al limite; "
@@ -195,21 +195,21 @@ SEZIONI: list[dict] = [
                  "limite), per vedere se si muovono insieme. «Le 4 più critiche» le sceglie da sé."),
                 ("Pezzo", "tutte le quote di un S/N come barre in % della tolleranza, rosse se fuori; «Confronta con» "
                  "aggiunge un secondo S/N (rombo). Clic su una riga: l'andamento di quella quota."),
-                ("Pezzo in 3D", "colonna a destra del grafico: il pezzo del P/N, non di un programma solo. I programmi CALYPSO fatti sullo "
+                ("Pezzo in 3D", "si apre col pulsante «Pezzo in 3D» in alto a destra, in una colonna accanto al grafico; di nuovo, o «×», lo chiude. È il pezzo del P/N, non di un programma solo. I programmi CALYPSO fatti sullo "
                  "stesso modello stanno insieme, con le quote di tutti; se il P/N ha più modelli si scelgono dalla tendina e si parte da "
                  "quello dell'ultimo report, scritto sopra il pezzo con S/N, data e quote fuori. «Ultimo pezzo» colora con le misure "
                  "dell'ultimo report, «Storico (Cpk)» con la capacità. Clic su un segno = il grafico di quella quota, e viceversa. "
                  "«◀ 1 di 3 fuori ▶» passa da una quota fuori all'altra e la inquadra. La rotella fa scorrere la pagina finché non fai clic sul pezzo (oppure Ctrl + rotella). "
-                 "«Espandi» (o la scheda «3D espanso») lo apre grande con tutti i comandi, «Riduci» torna alla colonna. I modelli "
+                 "«Espandi» lo apre grande con tutti i comandi, «Riduci» torna alla colonna, «Chiudi» al solo grafico. I modelli "
                  "ancora da preparare sono elencati: arrivano da soli."),
                 ("Comandi del 3D", "la barra a icone a sinistra nel riquadro; il nome compare passandoci sopra. Vista: tutto il pezzo, vista precedente, "
-                 "trasparente, schermo intero. Quote (solo espanso): cerca, colori, elenco dei segni. Strumenti (solo espanso): taglio, misura, link, immagine. "
+                 "trasparente, schermo intero. Quote (solo in grande): cerca, colori, elenco dei segni. Strumenti (solo in grande): taglio, misura, link, immagine. "
                  "«?» = tutti i comandi e i tasti. Trascina = ruota attorno al punto toccato; tasto destro o Maiusc + trascina = sposta; doppio clic = avvicina. "
                  "Cubo in alto a destra: clic su una faccia, uno spigolo o un angolo = quella vista. Passa su un segno, un foro o una faccia: quota, valore, limiti e Cpk. "
                  "Clic sul foro o sulla faccia = la sua quota; se sono più d'una si sceglie dal menu. Tasto destro (sul tablet: tieni premuto) = apri la quota, inquadra, "
                  "taglia qui, misura da qui, segnala anomalia (con il permesso). Tasti, dopo un clic sul pezzo: frecce, + e −, F tutto il pezzo, 1 davanti, 2 sopra, 3 lato, "
                  "0 isometrica, Backspace vista precedente, N e Maiusc+N quota fuori successiva e precedente."),
-                ("3D espanso", "un segno su ogni quota CMM che ha una "
+                ("3D in grande", "un segno su ogni quota CMM che ha una "
                  "caratteristica con lo stesso nome nel programma e una posizione verificata sul modello: il foro, la "
                  "faccia, l'asse di un cilindro o il piano di mezzo (due facce parallele alla stessa distanza) della geometria "
                  "CAD devono esistere davvero lì. Le altre sono elencate sotto («Non sul modello»). Vale il filtro della "

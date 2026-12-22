@@ -72,7 +72,8 @@
     <button type="button" role="tab" data-tab="confronto">Confronto <span class="aq-conta" data-conta-cmp></span></button>
     <button type="button" role="tab" data-tab="pezzo">Scheda pezzo</button>
     {% if disegni_attivi %}<button type="button" role="tab" data-tab="disegno">Disegno <span class="aqd-badge">anteprima</span></button>{% endif %}
-    {% if modello3d_attivo %}<button type="button" role="tab" data-tab="modello">3D espanso</button>{% endif %}
+    {% if modello3d_attivo %}<button type="button" role="tab" data-tab="modello" hidden>3D</button>{% endif %}
+    {% if modello3d_attivo %}<button type="button" class="aq-toggle aq-apri3d" data-apri3d aria-pressed="false" title="Apre il pezzo in 3D accanto al grafico">Pezzo in 3D</button>{% endif %}
     <a data-porta="report" data-base="{% url 'produzione:pn' pn %}?sez=report" href="{% url 'produzione:pn' pn %}?sez=report">Report</a>
     <a href="{% url 'produzione:pn' pn %}?sez=op">OP</a>
     <a href="{% url 'produzione:pn' pn %}">Dati del P/N</a>
@@ -103,6 +104,6 @@
       <div class="aq-pane" data-pane="disegno" hidden></div>
       <div class="aq-pane" data-pane="modello" hidden></div>
     </section>
-    {% if modello3d_attivo and not pagina_quota %}<aside class="aq-card aq-col3d" aria-label="Pezzo in 3D"><div data-mini3d></div></aside>{% endif %}
+    {% if modello3d_attivo and not pagina_quota %}<aside class="aq-card aq-col3d" aria-label="Pezzo in 3D" hidden><div data-mini3d></div></aside>{% endif %}
   </div>
   <div class="aq-tooltip" data-tooltip role="tooltip" hidden></div>
