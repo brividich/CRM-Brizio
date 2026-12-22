@@ -9,6 +9,10 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Manutenzione: via «+ Nuovo intervento» e «+ Campagna» (22/12/2026)
+- Tolti da Interventi, barra di sezione, Calendario e Cruscotto asset (`workorder_list.html`, `calendario_asset.html`, `asset_dashboard.html`, `views/_helpers_c.py`). Restano «Segnala guasto» e, nella scheda dell'asset, «+ Straordinaria».
+- Guide, `docs/moduli/assets.md`. Nessuna migrazione.
+
 ### Manutenzione: home del manutentore, «Fatta oggi», date future, via «Crea ordine di lavoro» (22/12/2026)
 - Home e «Le mie attività»: per chi ha il permesso «Esegui manutenzioni» la prima sezione è «Manutenzione», con interventi urgenti, manutenzioni e adempimenti scaduti o entro 7 giorni, «Registra» e «✓ Fatta oggi» (`assets/services/home_manutentore.py`, `dashboard/views_mie_attivita.py`, `mie_attivita_blocco.html`, `mie_attivita.css`, `mie_attivita.js`).
 - Corretto: «✓ Fatta oggi» non faceva nulla in Scadenzario, Panoramica e scheda del piano, dove mancava lo script (`_quick_complete_script.html`).
