@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Tema scuro: controllo automatico sulle pagine nuove (22/12/2026)
+- Una pagina o un CSS con colori fissi senza il corrispondente scuro fa fallire il test `core.test_dark_safety` e il release guard: il pacchetto non si crea finché non si rigenera (`tools/release_guard.ps1`).
+- `tools/gen_dark_block.py --tutti --check` elenca i file da sistemare, vede anche quelli non ancora in git, funziona nell'export del pacchetto e segnala due errori da correggere a mano: scuro che segue il PC e regole che non si applicano mai.
+- Nessuna migrazione, nessun `collectstatic`.
+
 ### Scadenze amministrative nei piani di manutenzione (22/12/2026)
 - «Sposta nei piani»: corretti avvisi persi quando esisteva una vecchia riga spenta con lo stesso nome, falsi doppioni preselezionati per la sola sigla, ditta e documento obbligatorio non riportati, piani spenti che si riaccendevano. Nuovi: «una volta sola», «Forse doppione», «La tiene la verifica impianto».
 - Registrazione delle manutenzioni con durata, costo, numero e data del documento; i costi entrano in quelli dell'asset.

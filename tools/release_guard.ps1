@@ -562,6 +562,15 @@ if (-not $pythonExe) {
         [pscustomobject]@{ ExitCode = $LASTEXITCODE; Output = $out }
     }
 
+    # Tema scuro: ogni pagina o CSS con colori fissi deve avere il gemello generato.
+    # Gira sempre, anche senza -WithTests.
+    $darkBlockTool = Join-Path $SourcePath "tools\gen_dark_block.py"
+    $jobDark = Start-Job -ScriptBlock {
+        Set-Location $using:SourcePath
+        $out = & $using:pythonExe $using:darkBlockTool --tutti --check 2>&1 | ForEach-Object { "$_" }
+        [pscustomobject]@{ ExitCode = $LASTEXITCODE; Output = $out }
+    }
+
     if (-not $WithTests) {
         Write-GuardInfo "WARN: -WithTests non specificato - test suite e contract tests SALTATI."
         Write-Host "[release_guard][WARN] Test suite saltata. Usa -WithTests per eseguirla." -ForegroundColor Yellow
@@ -595,6 +604,7 @@ if (-not $pythonExe) {
     Receive-GuardJobResult -Job $jobCheck       -Label "Django check"
     Receive-GuardJobResult -Job $jobMigrations  -Label "makemigrations --check"
     Receive-GuardJobResult -Job $jobHygiene     -Label "secret_hygiene_check"
+    Receive-GuardJobResult -Job $jobDark        -Label "tema scuro (gen_dark_block --tutti --check)"
     if ($null -ne $jobContracts) {
         Receive-GuardJobResult -Job $jobContracts -Label "Contract tests (livello A)" `
             -FailOnPattern @("Found 0 test", "NO TESTS RAN") `
