@@ -244,7 +244,7 @@ HELP_TEXTS: dict[str, tuple[str, ...]] = {
         "«Il mio lavoro» mostra le tue manutenzioni e quelle di nessuno; «Tutto» l'intera officina.",
         'Premi «Registra» su una riga per chiudere la manutenzione con esito e documento.',
         "Non si riesce a farla in tempo? Dalla pagina di registrazione premi «Rinvia»: nuova data e motivo, lo storico dei rinvii resta.",
-        "Hai fatto piu' manutenzioni? Spunta le righe, scegli la data (anche futura) e premi «Segna come fatte».",
+        "Hai fatto piu' manutenzioni? Spunta le righe, scegli la data (anche futura) e premi «Segna come fatte», oppure «Registra tutte» per note e rapporto.",
     ),
     'calendario': (
         'Clicca una scadenza per il dettaglio e le azioni; clicca un giorno per vedere cosa scade.',
