@@ -27,6 +27,7 @@
         <p class="fmd-ph-sub">Ogni competenza una volta sola, con le mansioni che la chiedono: clic sul nome per la sua scheda. I requisiti restano della singola mansione; il livello di una persona vale su tutte.</p>
       </div>
       <div class="fmd-pagehead-actions">
+        {% if is_admin %}<a class="fmd-btn fmd-btn-navy" href="{% url 'anagrafica:competenze_da_excel' %}">Carica le competenze</a>{% endif %}
         <a class="fmd-btn fmd-btn-ghost" href="{% url 'anagrafica:mansionario_matrice_competenze' %}">Matrice delle competenze</a>
         <a class="fmd-btn fmd-btn-ghost" href="{% url 'guida_modulo' 'anagrafica' %}#mansionario" title="Come funziona questa pagina">? Guida</a>
       </div>
