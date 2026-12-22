@@ -240,13 +240,13 @@ GUIDA = {
                 ("p", "Anagrafica → Organizzazione si apre su «Panoramica»: da qui si arriva a tutte le pagine della "
                       "sezione senza passare dal menu."),
                 ("ul", [
-                    "In alto i numeri della struttura: «Centri di costo», «Reparti», «Aree», «Ruoli», «Mansioni», "
-                    "«Competenze», «Persone in forza». Ogni numero apre il suo elenco; li vede chi vede la Struttura "
-                    "organizzativa.",
+                    "In alto i numeri della struttura: «Persone», «Processi», «Reparti», «Centri di costo», «Mansioni», "
+                    "«Competenze». Sono gli stessi dei riquadri di «Esplora la struttura» e ognuno apre il suo elenco; li "
+                    "vede chi vede la Struttura organizzativa.",
                     "«Collegamenti diretti»: una tessera per pagina, con una riga che dice a che cosa serve: «Esplora "
-                    "la struttura», «Mansioni», «Richieste», «Reparti e capi», «Centri di costo», «Organigramma», "
-                    "«Prova un cambiamento», «Struttura e revisioni». Compaiono solo le pagine che puoi aprire. Il "
-                    "pallino arancione su «Richieste» conta quelle che aspettano te.",
+                    "la struttura», «Processi aziendali», «Mansioni», «Richieste», «Reparti e capi», «Centri di costo», "
+                    "«Skill Matrix», «Organigramma», «Prova un cambiamento», «Struttura e revisioni». Compaiono solo le "
+                    "pagine che puoi aprire. Il pallino arancione su «Richieste» conta quelle che aspettano te.",
                     "«Da fare»: solo ciò che aspetta in questa sezione, con il numero e il pulsante. «Richieste da "
                     "approvare», «Le mie richieste in attesa di altri», «Mansioni senza competenze», «Reparti senza "
                     "responsabile», «Rischi da confermare», «Altro da completare nella struttura». Una riga a zero "
@@ -2148,22 +2148,26 @@ GUIDA = {
             "id": "esplora-struttura",
             "titolo": "Esplora la struttura",
             "blocchi": [
-                ("p", "Persone → Esplora la struttura: in una pagina sola la catena centro di costo → reparto → ruolo → "
-                      "mansione → competenza. Sola lettura, per chi vede la Struttura organizzativa."),
+                ("p", "Organizzazione → Esplora la struttura: processi, reparti, centri di costo, mansioni e competenze "
+                      "collegati fra loro. Sola lettura, per chi vede la Struttura organizzativa."),
                 ("ul", [
-                    "Si apre la vista semplice: quattro colonne (centro di costo, reparto, ruolo, mansione) e, sotto, "
-                    "la scheda del punto scelto con ogni dato etichettato. Sulla mansione: «Competenze richieste dalla "
-                    "mansione» con il requisito formale e «Persone con questa mansione» con livello e stato.",
-                    "La colonna «Mansioni» si sposta: «‹ Metti per prima» sulla sua intestazione la porta davanti e la "
-                    "riempie con tutte le mansioni; scelta una mansione, le altre colonne mostrano dove sta. «Metti per "
-                    "ultima ›» la riporta in fondo. La scelta resta finché non la cambi.",
-                    "Sulla mansione, sotto le colonne: «Altre informazioni» («Persone abilitate», «Abilitazione con "
-                    "scadenza», «Richieste aperte») e «Pagine collegate», con i collegamenti alle pagine già aperte su "
-                    "ciò che hai scelto; la prima è «Richieste su questa mansione». Con molte competenze l'elenco "
-                    "scorre nel suo riquadro e la pagina non si allunga.",
-                    "«Vista completa», in fondo alla pagina, aggiunge la colonna delle competenze, numeri, costi, "
-                    "carichi e «Altre strade»; la scelta resta finché non clicchi «Torna alla vista semplice». I punti "
-                    "che seguono su altre strade, persone e centro di costo valgono per la vista completa.",
+                    "Si apre con cinque riquadri già pieni: «Processi», «Reparti», «Centri di costo», «Mansioni», "
+                    "«Competenze». Scegli una voce in uno qualsiasi e gli altri mostrano solo ciò che è collegato. Il "
+                    "numero accanto a ogni voce sono le mansioni.",
+                    "«Cerca…» in un riquadro fa lo stesso: scrivi «tolleranze» fra le competenze e vedi quali reparti e "
+                    "mansioni le chiedono. Puoi combinare più scelte e più ricerche.",
+                    "Sopra i riquadri ci sono le scelte attive: clicca una di loro (o di nuovo la voce) per toglierla.",
+                    "«Mansioni trovate» elenca le mansioni che rispettano tutte le scelte, con reparto, centro di costo, "
+                    "processo, competenze e persone in forza.",
+                    "Scelta una mansione, sotto compare la sua scheda: «Mansione scelta», «Competenze richieste dalla "
+                    "mansione», «Persone con questa mansione», «Altre informazioni» («Persone abilitate», «Abilitazione "
+                    "con scadenza», «Richieste aperte») e «Pagine collegate». Anche reparto e centro di costo hanno la "
+                    "loro scheda; con un processo o una competenza scelti c'è il link per aprirli.",
+                    "Le frecce della tastiera spostano fra le voci e fra i riquadri; Invio sceglie. L'indirizzo contiene "
+                    "le scelte: il link si può mandare.",
+                    "«Vista completa», in fondo alla pagina: colonne centro di costo → reparto → ruolo → mansione → "
+                    "competenza con numeri, costi, carichi e «Altre strade»; la scelta resta finché non clicchi «Torna "
+                    "alla vista semplice». I punti che seguono valgono per la vista completa.",
                     "Per scendere scegli una voce in una colonna; per risalire clicca un punto del percorso in alto.",
                     "«Altre strade»: stesso ruolo in altri reparti, «riporta a» e «gli riporta», stessa mansione sotto "
                     "un altro ruolo, stessa competenza su un'altra mansione, pagine già filtrate.",
@@ -2175,7 +2179,7 @@ GUIDA = {
                     "di carico, semaforo di conformità; a chi lavora sui dati HR anche contratto e costo orario del mese.",
                     "Sul centro di costo trovi i suoi reparti con responsabile, persone e mansioni da guardare; sul "
                     "reparto il responsabile e le mansioni da guardare.",
-                    "«Senza centro di costo», «Senza reparto» e «Senza ruolo» raccolgono quello che non è collegato.",
+                    "«Senza processo», «Senza centro di costo», «Senza reparto» e «Senza ruolo» raccolgono quello che non è collegato.",
                 ]),
                 ("nota", "Un ruolo compare in un reparto se è previsto dall'elenco aziendale, se lo ricopre una persona "
                          "del reparto o se una mansione del reparto sta sotto quel ruolo. Il numero a destra sono le "
@@ -2646,8 +2650,9 @@ GUIDA = {
                       "è una macchina o un processo: sono le colonne della skill matrix MOD.187."),
                 ("p", "La pagina si apre in vista semplice, «Mansioni»: un elenco con «Mansione», «Reparto», «Ruolo», "
                       "«Competenze», «Persone» e «Stato» («Completa», «Senza competenze», «Senza persone», «Da "
-                      "guardare»). Clicca una riga: a destra compaiono «Mansione scelta» con i suoi dati e «Apri la "
-                      "mansione», le «Competenze richieste» con il livello (il riquadro ha un'altezza fissa e scorre, "
+                      "guardare»). Clicca una riga: a destra compaiono «Mansione scelta» con i suoi dati, compresi "
+                      "«Centro di costo» e «Processo», e «Apri la mansione», le «Competenze richieste» (un clic apre la "
+                      "scheda della competenza; il riquadro ha un'altezza fissa e scorre, "
                       "anche con molte competenze) e le «Pagine collegate». Il campo di ricerca cerca mansione, reparto "
                       "o ruolo; i filtri accanto contano le mansioni di ogni stato. «Vista completa», in fondo, apre la "
                       "pagina descritta qui sotto; «Torna alla vista semplice» la richiude. La scelta resta finché non "
@@ -2768,15 +2773,16 @@ GUIDA = {
                                             "se una mansione ha già entrambe le competenze attive: prima togline una). "
                                             "I requisiti formali restano della singola mansione."),
                     ("Scheda della competenza", "clic sul nome di una competenza (nel Catalogo, nella Matrice o nella "
-                                                "scheda «Competenze richieste» di una mansione). In alto il filo: "
-                                                "Ruoli → Mansioni che la chiedono → Competenza → Requisito formale, "
-                                                "ognuno cliccabile. Le schede: «Persone» (chi è in lista su quelle "
-                                                "mansioni, il livello e lo stato: La sa "
-                                                "fare, Da formare, Da valutare, Manca il requisito; «Valuta» o "
-                                                "«Rivaluta» apre la mansione giusta), «Mansioni» ("
-                                                "requisito, quanti la sanno fare), «Requisiti e corsi» (chi è senza "
-                                                "il corso, la qualifica o il MOD.128 valido, con «↻ Iscrivi chi manca») "
-                                                "e «Storico» (ultime 25 valutazioni). I numeri sono gli stessi della "
+                                                "scheda «Competenze richieste» di una mansione). In alto quattro "
+                                                "riquadri dicono dove serve: «Processi», «Reparti», «Centri di costo» "
+                                                "(un clic apre «Esplora la struttura» già ristretta) e «Mansioni». "
+                                                "«Persone e livello»: quante persone a ogni livello da 0 a 3 (un clic "
+                                                "filtra l'elenco), lo stato (La sa fare, Da formare, Da valutare, "
+                                                "Manca il requisito) e la data; «Valuta» o «Rivaluta» apre la mansione "
+                                                "giusta. «Come si acquisisce»: corso, qualifica o MOD.128 richiesti, "
+                                                "chi ne è senza, con «Iscrivi chi manca», e il percorso previsto. "
+                                                "«Ultime variazioni»: le ultime 25 valutazioni. I numeri sono gli "
+                                                "stessi della "
                                                 "scheda mansione: senza requisito il livello resta 0."),
                     ("Cosa manca, cliccabile", "nella scheda persona del Mansionario e nelle «Lacune di "
                                                "competenza» ogni competenza in «Cosa manca» apre la sua scheda. Le "

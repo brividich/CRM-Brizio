@@ -1,0 +1,82 @@
+{# La scheda del punto scelto in «Esplora la struttura» (services/esplora_semplice.py): si ricarica da sola quando cambia la scelta. #}
+  <div class="fx-flusso">
+    {% if semplice.scheda %}
+    <div class="fx-blocco fx-largo"><section class="es-s-card">
+      <h2 class="es-s-h">{{ semplice.scheda.titolo }}</h2>
+      <div class="es-s-testa">
+        <dl class="es-s-campi">
+          {% for c in semplice.scheda.campi %}<div class="es-s-campo"><dt>{{ c.etichetta }}:</dt><dd>{% if c.url %}<a href="{{ c.url }}">{{ c.valore }}</a>{% else %}{{ c.valore }}{% endif %}</dd></div>{% endfor %}
+        </dl>
+        {% if semplice.scheda.azioni %}<div class="es-s-azioni">{% for a in semplice.scheda.azioni %}<a class="rc-btn {% if a.principale %}rc-btn-primary{% else %}rc-btn-ghost{% endif %}" href="{{ a.url }}">{{ a.nome }}</a>{% endfor %}</div>{% endif %}
+      </div>
+    </section></div>
+    {% endif %}
+
+    {% if mansione_obj %}
+    <div class="fx-blocco fx-largo"><section class="es-s-card">
+      <h2 class="es-s-h">Competenze richieste dalla mansione <span>{{ semplice.competenze|length }}</span></h2>
+      {% if semplice.competenze %}
+      {# Altezza fissa: con molte competenze l'elenco scorre nel riquadro e la pagina non si allunga. #}
+      <div class="es-tab-wrap es-s-scorre" data-fm-table-skip="1" data-mcards-off><table class="es-s-tab">
+        <thead><tr><th>Competenza</th><th>Requisito formale</th></tr></thead>
+        <tbody>{% for c in semplice.competenze %}<tr{% if c.scelta %} class="is-scelta"{% endif %}>
+          <td><b>{{ c.nome }}</b>{% if c.percorso %}<small>Percorso: {{ c.percorso }}</small>{% endif %}</td>
+          <td>{{ c.requisito|default:"Nessuno" }}</td>
+        </tr>{% endfor %}</tbody>
+      </table></div>
+      {% else %}<p class="es-s-vuoto">Nessuna competenza caricata per questa mansione.</p>{% endif %}
+    </section></div>
+    <div class="fx-blocco"><section class="es-s-card">
+      <h2 class="es-s-h">Persone con questa mansione <span>{{ semplice.persone_mansione|length }}</span></h2>
+      {% if semplice.persone_mansione %}
+      <div class="es-tab-wrap es-s-scorre" data-fm-table-skip="1" data-mcards-off><table class="es-s-tab">
+        <thead><tr><th>Persona</th><th>Livello</th><th>Stato</th></tr></thead>
+        <tbody>{% for p in semplice.persone_mansione %}<tr>
+          <td><a href="{{ p.url }}">{{ p.nome }}</a>{% if p.url_richiesta %}<small><a href="{{ p.url_richiesta }}">Nuova richiesta</a></small>{% endif %}</td>
+          <td>{% include "anagrafica/partials/_esplora_livello.html" with l=p.livello vuoto="Nessun livello" %}</td>
+          <td><span class="es-s-stato es-s-stato-{{ p.tono }}">{{ p.stato }}</span></td>
+        </tr>{% endfor %}</tbody>
+      </table></div>
+      {% else %}<p class="es-s-vuoto">Nessuna persona.</p>{% endif %}
+      <div class="es-s-legenda">{% for l in semplice.legenda %}<span><b>{{ l.codice }}</b> {{ l.parola }}</span>{% endfor %}</div>
+    </section></div>
+    <div class="fx-blocco"><section class="es-s-card">
+      <h2 class="es-s-h">Altre informazioni</h2>
+      <div class="es-s-testa"><dl class="es-s-campi es-s-campi-1">
+        {% for c in semplice.altre %}<div class="es-s-campo"><dt>{{ c.etichetta }}:</dt><dd>{% if c.url %}<a href="{{ c.url }}">{{ c.valore }}</a>{% else %}{{ c.valore }}{% endif %}</dd></div>{% endfor %}
+      </dl></div>
+    </section></div>
+    {% elif semplice.persone %}
+    <div class="fx-blocco fx-largo"><section class="es-s-card">
+      <h2 class="es-s-h">{{ semplice.persone.titolo }} <span>{{ semplice.persone.righe|length }}</span></h2>
+      {% if semplice.persone.righe %}
+      <div class="es-tab-wrap" data-fm-table-skip="1" data-mcards-off><table class="es-s-tab">
+        <thead><tr><th>Persona</th>{% if semplice.persone.ruolo %}<th>Ruolo</th>{% endif %}<th>Mansioni</th></tr></thead>
+        <tbody>{% for p in semplice.persone.righe %}<tr>
+          <td><a href="{{ p.url }}">{{ p.nome }}</a></td>
+          {% if semplice.persone.ruolo %}<td>{% for r in p.ruoli %}{{ r }}{% if not forloop.last %}, {% endif %}{% empty %}Nessuno{% endfor %}</td>{% endif %}
+          <td>{% for m in p.mansioni %}<a href="{{ m.url }}">{{ m.nome }}</a>{% if not forloop.last %}, {% endif %}{% empty %}Nessuna{% endfor %}</td>
+        </tr>{% endfor %}</tbody>
+      </table></div>
+      {% else %}<p class="es-s-vuoto">Nessuna persona.</p>{% endif %}
+    </section></div>
+    {% elif semplice.reparti %}
+    <div class="fx-blocco fx-largo"><section class="es-s-card">
+      <h2 class="es-s-h">Reparti del centro di costo <span>{{ semplice.reparti|length }}</span></h2>
+      <div class="es-tab-wrap" data-fm-table-skip="1" data-mcards-off><table class="es-s-tab">
+        <thead><tr><th>Reparto</th><th>Responsabile del reparto</th><th>Persone</th></tr></thead>
+        <tbody>{% for r in semplice.reparti %}<tr><td><a href="{{ r.url }}">{{ r.nome }}</a></td><td>{{ r.responsabili|default:"Nessuno" }}</td><td>{{ r.persone }}</td></tr>{% endfor %}</tbody>
+      </table></div>
+    </section></div>
+    {% endif %}
+
+    {% if semplice.collegate %}
+    {# Sulla mansione sta sotto le competenze, largo, con le voci affiancate: a destra restano persone e altre informazioni. Sugli altri punti va a destra. #}
+    <div class="fx-blocco{% if mansione_obj %} fx-largo{% endif %}"><section class="es-s-card">
+      <h2 class="es-s-h">Pagine collegate <span>{{ semplice.collegate|length }}</span></h2>
+      <div class="es-s-collegate">
+        {% for x in semplice.collegate %}<a href="{{ x.url }}" target="_self"><span><b>{{ x.nome }}</b>{% if x.spiega %}<small>{{ x.spiega }}</small>{% endif %}</span>{% if x.attesa %}<span class="es-s-conta" title="Richieste aperte">{{ x.attesa }}</span>{% endif %}<span class="es-s-freccia" aria-hidden="true">→</span></a>{% endfor %}
+      </div>
+    </section></div>
+    {% endif %}
+  </div>

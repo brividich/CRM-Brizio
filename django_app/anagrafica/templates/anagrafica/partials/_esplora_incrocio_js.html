@@ -1,0 +1,148 @@
+<script nonce="{{ csp_nonce }}">
+// Riquadri incrociati: ogni scelta o ricerca restringe gli altri. L'indirizzo resta condivisibile e «Indietro» funziona.
+(function () {
+  var D = JSON.parse(document.getElementById('es-incrocio').textContent), radice = document.getElementById('es-vivo');
+  var CHIAVI = D.riquadri.map(function (r) { return r.k; }), PARAM = { ruolo: 'ruolo' }, TITOLO = { ruolo: 'Ruolo' };
+  var UNO = { p: 'Processo', r: 'Reparto', c: 'Centro di costo', m: 'Mansione', k: 'Competenza' };
+  D.riquadri.forEach(function (r) { PARAM[r.k] = r.param; TITOLO[r.k] = UNO[r.k]; });
+  var sel = {}, testo = {}, scheda = radice.querySelector('[data-ei-scheda]'), turno = 0, pronta = '';
+  Object.keys(D.scelti).forEach(function (k) { sel[k] = D.scelti[k]; });
+
+  function piano(s) { return String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
+  var nomi = {}, piani = {}, ordine = {};
+  CHIAVI.concat('ruolo').forEach(function (k) {
+    nomi[k] = D.voci[k]; piani[k] = {};
+    ordine[k] = Object.keys(D.voci[k]).sort(function (a, b) {
+      return (a === '0') - (b === '0') || nomi[k][a].localeCompare(nomi[k][b], 'it', { numeric: true, sensitivity: 'base' });
+    });
+    ordine[k].forEach(function (i) { piani[k][i] = piano(nomi[k][i]); });
+  });
+  function valori(riga, k) { var v = riga[k]; return v === undefined ? [] : Array.isArray(v) ? v : [v]; }
+  function passa(riga, tranne) {
+    return CHIAVI.concat('ruolo').every(function (k) {
+      if (k === tranne) return true;
+      var v = valori(riga, k);
+      if (sel[k] !== undefined && v.indexOf(sel[k]) < 0) return false;
+      return !testo[k] || v.some(function (x) { return piani[k][x].indexOf(testo[k]) >= 0; });
+    });
+  }
+  function el(tag, cls, t) { var e = document.createElement(tag); if (cls) e.className = cls; if (t !== undefined) e.textContent = t; return e; }
+
+  function disegna() {
+    CHIAVI.forEach(function (k) {
+      var conta = {}, box = radice.querySelector('[data-ei="' + k + '"]'), ul = box.querySelector('ul'), n = 0, su = ul.scrollTop;
+      D.righe.forEach(function (r) { if (passa(r, k)) valori(r, k).forEach(function (v) { conta[v] = (conta[v] || 0) + 1; }); });
+      D.sole.forEach(function (r) { if (r[k] !== undefined && passa(r, k)) conta[r[k]] = conta[r[k]] || 0; });
+      if (sel[k] !== undefined && nomi[k][sel[k]] !== undefined) conta[sel[k]] = conta[sel[k]] || 0;
+      ul.textContent = '';
+      ordine[k].forEach(function (i) {
+        if (conta[i] === undefined || (testo[k] && piani[k][i].indexOf(testo[k]) < 0 && String(sel[k]) !== i)) return;
+        if (i !== '0') n++;
+        var li = el('li'), b = el('button', 'es-voce' + (String(sel[k]) === i ? ' is-scelta' : '') + (i === '0' ? ' is-senza' : ''));
+        b.type = 'button'; b.setAttribute('data-ei-voce', i); b.setAttribute('aria-pressed', String(sel[k]) === i ? 'true' : 'false');
+        b.appendChild(el('span', '', nomi[k][i]));
+        if (k !== 'm') { var c = el('span', 'es-n', conta[i]); c.title = conta[i] === 1 ? '1 mansione' : conta[i] + ' mansioni'; b.appendChild(c); }
+        li.appendChild(b); ul.appendChild(li);
+      });
+      if (!ul.children.length) ul.appendChild(el('li', 'es-attesa', 'Nessuna voce con queste scelte.'));
+      ul.scrollTop = su;
+      box.querySelector('[data-ei-n]').textContent = n;
+    });
+    var att = radice.querySelector('[data-ei-attivi]');
+    att.textContent = '';
+    CHIAVI.concat('ruolo').forEach(function (k) {
+      [sel[k] !== undefined ? nomi[k][sel[k]] || '?' : '', testo[k] ? '«' + testo[k] + '»' : ''].forEach(function (cosa, i) {
+        if (!cosa) return;
+        var b = el('button', '', TITOLO[k] + ': ' + cosa + ' ×');
+        b.type = 'button'; b.setAttribute('aria-label', 'Togli ' + TITOLO[k] + ' ' + cosa);
+        b.addEventListener('click', function () {
+          if (i) { delete testo[k]; radice.querySelector('[data-ei="' + k + '"] input').value = ''; disegna(); } else scegli(k, sel[k]);
+        });
+        att.appendChild(b);
+      });
+    });
+    if (!att.children.length) att.textContent = 'Scegli o cerca in un riquadro qualsiasi: gli altri si aggiornano.';
+    [['p', D.url_processo, 'Apri il processo'], ['k', D.url_competenza, 'Apri la competenza']].forEach(function (x) {
+      if (!sel[x[0]]) return;
+      var a = el('a', '', x[2] + ' →'); a.href = x[1].replace('/0/', '/' + sel[x[0]] + '/'); att.appendChild(a);
+    });
+    var trovate = radice.querySelector('[data-ei-trovate]'), corpo = trovate.querySelector('tbody');
+    trovate.hidden = sel.m !== undefined;
+    if (sel.m !== undefined) return;
+    var righe = D.righe.filter(function (r) { return passa(r); }).sort(function (a, b) { return nomi.m[a.m].localeCompare(nomi.m[b.m], 'it', { numeric: true }); });
+    trovate.querySelector('[data-ei-trovate-n]').textContent = righe.length;
+    corpo.textContent = '';
+    righe.forEach(function (r) {
+      var tr = el('tr'), td = el('td'), b = el('button', '', nomi.m[r.m]);
+      b.type = 'button'; b.setAttribute('data-ei-mansione', r.m); td.appendChild(b); tr.appendChild(td);
+      [r.r ? nomi.r[r.r] : '—', r.c ? nomi.c[r.c] : '—', r.p ? nomi.p[r.p] : '—', r.k.length, r.n].forEach(function (v) { tr.appendChild(el('td', '', v)); });
+      corpo.appendChild(tr);
+    });
+    if (!righe.length) { var vuota = el('tr'), una = el('td', 'es-attesa', 'Nessuna mansione con queste scelte.'); una.colSpan = 6; vuota.appendChild(una); corpo.appendChild(vuota); }
+  }
+  function indirizzo() {
+    var q = new URLSearchParams();
+    CHIAVI.concat('ruolo').forEach(function (k) { if (sel[k] !== undefined) q.set(PARAM[k], sel[k]); });
+    var s = q.toString();
+    return location.pathname + (s ? '?' + s : '');
+  }
+  // La scheda la dà il server: mansione se scelta, altrimenti reparto, altrimenti centro di costo.
+  function punto() {
+    var k = ['m', 'r', 'c'].filter(function (x) { return sel[x] !== undefined; })[0];
+    return k ? PARAM[k] + '=' + sel[k] : '';
+  }
+  function carica() {
+    var p = punto(), mio = ++turno;
+    if (p === pronta) return;
+    pronta = p;
+    if (!p) { scheda.textContent = ''; return; }
+    scheda.classList.add('is-attesa');
+    fetch(location.pathname + '?' + p + '&parziale=1', { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+      .then(function (r) { if (!r.ok || r.redirected) throw new Error(r.status); return r.text(); })
+      .then(function (html) { if (mio !== turno) return; scheda.innerHTML = html; scheda.classList.remove('is-attesa'); })
+      .catch(function () { if (mio === turno) location.href = location.pathname + '?' + p; });
+  }
+  function scegli(k, v) {
+    if (sel[k] === v) delete sel[k]; else sel[k] = v;
+    history.pushState(null, '', indirizzo());
+    disegna(); carica();
+  }
+  radice.addEventListener('click', function (e) {
+    var v = e.target.closest('[data-ei-voce]'), m = e.target.closest('[data-ei-mansione]');
+    if (v) {
+      var k = v.closest('[data-ei]').getAttribute('data-ei'), i = v.getAttribute('data-ei-voce');
+      scegli(k, Number(i));
+      var di_nuovo = radice.querySelector('[data-ei="' + k + '"] [data-ei-voce="' + i + '"]');
+      if (di_nuovo) di_nuovo.focus({ preventScroll: true });
+    } else if (m) {
+      scegli('m', Number(m.getAttribute('data-ei-mansione')));
+      radice.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    }
+  });
+  radice.addEventListener('input', function (e) {
+    var box = e.target.closest('[data-ei]');
+    if (!box) return;
+    var t = piano(e.target.value.trim());
+    if (t) testo[box.getAttribute('data-ei')] = t; else delete testo[box.getAttribute('data-ei')];
+    disegna();
+  });
+  // Frecce: su e giù nel riquadro, destra e sinistra fra i riquadri.
+  radice.addEventListener('keydown', function (e) {
+    var v = e.target.closest && e.target.closest('[data-ei-voce]');
+    if (!v || ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].indexOf(e.key) < 0) return;
+    e.preventDefault();
+    var li = v.parentNode, col = v.closest('[data-ei]');
+    var meta = e.key === 'ArrowUp' ? li.previousElementSibling : e.key === 'ArrowDown' ? li.nextElementSibling
+      : e.key === 'ArrowRight' ? col.nextElementSibling : col.previousElementSibling;
+    meta = meta && (meta.querySelector('.is-scelta') || meta.querySelector('[data-ei-voce]'));
+    if (meta) meta.focus();
+  });
+  window.addEventListener('popstate', function () { location.reload(); });
+  pronta = punto();
+  disegna();
+  radice.querySelectorAll('[data-ei]').forEach(function (c) {
+    var s = c.querySelector('.is-scelta'), l = c.querySelector('ul');
+    if (s && s.offsetTop - l.offsetTop > l.clientHeight - 40) l.scrollTop = s.offsetTop - l.offsetTop - 40;
+  });
+})();
+</script>

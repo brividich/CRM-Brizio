@@ -11,7 +11,7 @@ from django.urls import reverse
 from .models import SubnavLinkAnagrafica
 from .models_richieste import RichiestaCompetenze as R
 from .services import organizzazione_panoramica as svc
-from .services import struttura_vista as vista
+from .services import esplora_incrocio
 from .tests_richieste import _Scenario
 
 URL = "anagrafica:organizzazione"
@@ -28,17 +28,15 @@ class PanoramicaTests(_Scenario):
         self.assertEqual(r.status_code, 200)
         self.assertNotContains(r, "{#")
         numeri = {x["nome"]: x for x in r.context["numeri"]}
-        self.assertEqual(list(numeri), ["Centri di costo", "Reparti", "Aree", "Ruoli", "Mansioni", "Competenze",
-                                        "Persone in forza"])
-        # Stessi numeri della pagina «Struttura organizzativa», a cui portano.
-        mansioni = vista._mansioni()
-        kpi = vista.kpi(vista.albero(mansioni), vista.processi(mansioni), vista.ruoli(mansioni), mansioni)
-        self.assertEqual((numeri["Reparti"]["n"], numeri["Aree"]["n"], numeri["Ruoli"]["n"], numeri["Mansioni"]["n"]),
-                         (kpi["reparti"], kpi["aree"], kpi["ruoli"], kpi["mansioni"]))
+        self.assertEqual(list(numeri), ["Persone", "Processi", "Reparti", "Centri di costo", "Mansioni", "Competenze"])
+        # Stessi numeri dei riquadri di «Esplora la struttura».
+        n = esplora_incrocio.numeri(esplora_incrocio.costruisci())
+        self.assertEqual([numeri[x]["n"] for x in ("Processi", "Reparti", "Centri di costo", "Mansioni", "Competenze")],
+                         [n[k] for k in "prcmk"])
         self.assertEqual(numeri["Centri di costo"]["n"], 1)
         tessere = [t["nome"] for t in r.context["collegamenti"]]
-        self.assertEqual(tessere, ["Esplora la struttura", "Mansioni", "Richieste", "Reparti e capi", "Centri di costo",
-                                   "Organigramma", "Prova un cambiamento", "Struttura e revisioni"])
+        self.assertEqual(tessere, ["Esplora la struttura", "Processi aziendali", "Mansioni", "Richieste", "Reparti e capi",
+                                   "Centri di costo", "Skill Matrix", "Organigramma", "Prova un cambiamento", "Struttura e revisioni"])
         self.assertIn("bozza", r.context["nota"])
         self.assertContains(r, "Collegamenti diretti")
         for t in r.context["collegamenti"]:
