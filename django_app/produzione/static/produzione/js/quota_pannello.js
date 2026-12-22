@@ -67,7 +67,6 @@
       indice("Cpk", q.cpk === null || q.cpk === undefined ? "—" : num(q.cpk, 2), cpkCl) +
       indice("Ppk", q.ppk === null || q.ppk === undefined ? "—" : num(q.ppk, 2), q.ppk === null || q.ppk === undefined ? "" : (q.ppk < 1 ? "is-ko" : (q.ppk < 1.33 ? "is-wa" : "is-ok"))) +
       indice("Rischio", q.rischio === null || q.rischio === undefined ? "—" : Math.round(q.rischio * 100) + "%", q.rischio >= 0.1 ? "is-ko" : (q.rischio >= 0.01 ? "is-wa" : "")) +
-      indice("Deriva", q.deriva ? "sì" : "no", q.deriva ? "is-wa" : "") +
       indice("Fuori", q.n ? q.n_fuori + " / " + q.n : "—", q.n_fuori ? "is-ko" : "") +
       indice("Verdetto", q.verdetto || "—", q.verdetto === "non capace" ? "is-ko" : (q.verdetto === "al limite" ? "is-wa" : (q.verdetto === "capace" ? "is-ok" : "")),
         q.cpk_basso !== null && q.cpk_basso !== undefined && q.cpk_alto !== null && q.cpk_alto !== undefined ? num(q.cpk_basso, 2) + "–" + num(q.cpk_alto, 2) + " (95%)" : "") +

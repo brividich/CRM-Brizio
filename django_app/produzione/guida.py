@@ -235,10 +235,8 @@ SEZIONI: list[dict] = [
                  "non misurata, e nella scheda il valore di quel pezzo; «Taglio» X/Y/Z con il cursore taglia il pezzo con un "
                  "piano (si vedono fori e facce interne; «Inverti» tiene l'altra metà, i segni tagliati via spariscono); "
                  "«Immagine» scarica un PNG della vista con i ballon, P/N, programma, colori e data. A destra «Sul modello»: "
-                 "i segni dal più grave, passandoci sopra si accende il segno, clic = ci si va. «Colori: tendenza fra i pezzi» "
-                 "usa la deriva degli ultimi 20 valori (come il grafico della quota): rosso al limite entro 10 pezzi, arancio "
-                 "in deriva verso un limite, verde stabile, grigio meno di 10 misure; la scheda dice verso quale limite e tra "
-                 "quanti pezzi. ◀ ▶ passano al pezzo precedente/successivo, «Scorri» va da un pezzo al successivo fino al più "
+                 "i segni dal più grave, passandoci sopra si accende il segno, clic = ci si va. "
+                 "◀ ▶ passano al pezzo precedente/successivo, «Scorri» va da un pezzo al successivo fino al più "
                  "recente (o «Ferma»). «Misura»: clic su due punti del modello o su due ballon, distanza in mm con ΔX ΔY ΔZ "
                  "(fra due ballon è la distanza fra i centri degli elementi; sulla superficie è indicativa); Esc ricomincia. "
                  "«Link» copia un indirizzo che riapre la stessa vista (inquadratura, taglio, colori, pezzo, elemento "
@@ -280,9 +278,6 @@ SEZIONI: list[dict] = [
                  "l'ultima misura; «Tutte» le mostra tutte. Il riquadro «Rimisurati» dice quanti S/N sono stati misurati più volte."),
                 ("Report", "spunta a mano i report da usare (o «Ultimi 10», «Ultimi 30», «Solo l'ultimo OP»); vale per tutte le viste."),
                 ("Esclusi", "i report esclusi non contano; «Esclusi nascosti/mostrati» li fa rivedere (nel grafico il riquadro lo dice)."),
-                ("In deriva", "retta sugli ultimi 20 pezzi: se si sposta di almeno il 20% della tolleranza, è oltre metà "
-                 "tolleranza verso un limite e al ritmo attuale ci arriva entro 50 pezzi, la quota è «in deriva». Avviso giallo con "
-                 "la stima dei pezzi, linea tratteggiata arancione sul grafico, filtro e riquadro «In deriva»."),
                 ("Segnali", "regole di controllo statistico: punto oltre 3σ (cerchio), 9 punti di fila dallo stesso lato della media, 6 "
                  "di fila in salita o discesa (fascia gialla sotto l'asse). Sotto il grafico la tabella «Segnale / Dove / Cosa vuol dire»; "
                  "filtro «Con segnali», interruttore «Segnali»."),
@@ -353,7 +348,7 @@ SEZIONI: list[dict] = [
                   "quota. Nella barra compare «N di M quote» con «Togli filtri e ordine». L'ordinamento resta per i prossimi "
                   "report, i filtri no."),
             ("p", "A destra il dettaglio della quota scelta (all'apertura la prima fuori): valori, «Pezzo prima», l'andamento "
-                  "sugli ultimi 30 pezzi dello stesso programma con questo pezzo cerchiato, Cpk, Deriva e Fuori, «Analisi "
+                  "sugli ultimi 30 pezzi dello stesso programma con questo pezzo cerchiato, Cpk e Fuori, «Analisi "
                   "quote» e «Segnala anomalia». Si sceglie con un clic sulla riga o con le frecce ↑ ↓. I filtri «Tutte», "
                   "«Fuori», «Al limite» e «Cambiate dal pezzo prima» (oltre il 20% della tolleranza) restringono le righe; "
                   "«‹ S/N» e «S/N ›» passano al pezzo prima o dopo con lo stesso filtro; «Compatta» stringe le righe e il "

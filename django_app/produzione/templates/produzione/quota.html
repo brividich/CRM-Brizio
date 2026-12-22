@@ -4,8 +4,8 @@
 {% block title %}{{ a.quota.nome }} · {{ pn }}{% endblock %}
 {% block extra_head %}
 <link rel="stylesheet" href="{% static 'produzione/css/produzione.css' %}?v=20261222a">
-<link rel="stylesheet" href="{% static 'produzione/css/analisi_quote.css' %}?v=20261222d">
-{% if incorporata %}<link rel="stylesheet" href="{% static 'produzione/css/aq_disegno.css' %}?v=20261222b">{% endif %}
+<link rel="stylesheet" href="{% static 'produzione/css/analisi_quote.css' %}?v=20261222e">
+{% if incorporata %}<link rel="stylesheet" href="{% static 'produzione/css/aq_disegno.css' %}?v=20261222e">{% endif %}
 {% endblock %}
 
 {% block body_class %}{{ block.super }}{% if incorporata %} prod-incorporata{% endif %}{% endblock %}
@@ -50,6 +50,6 @@
   </section>
 </div>
 <script src="{% static 'produzione/js/spc.js' %}?v=20261218a" defer></script>
-{% if incorporata and modello3d_attivo %}<script src="{% static 'produzione/js/aq_modello3d.js' %}?v=20261222d" defer></script>{% endif %}
-<script src="{% static 'produzione/js/analisi_quote.js' %}?v=20261222d" defer></script>
+{% if incorporata and modello3d_attivo %}<script src="{% static 'produzione/js/aq_modello3d.js' %}?v=20261222e" defer></script>{% endif %}
+<script src="{% static 'produzione/js/analisi_quote.js' %}?v=20261222e" defer></script>
 {% endblock %}
