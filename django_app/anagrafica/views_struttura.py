@@ -471,6 +471,7 @@ def ruoli_in_blocco(request):
         "classificazione": (sorgente.get("classificazione") or "").strip().upper(),
         "data": sorgente.get("data") or timezone.localdate().isoformat(),
         "note": (sorgente.get("note") or "").strip()[:500],
+        "togli_mansioni": sorgente.get("togli_mansioni") == "1",
         # Da indirizzo (?persone=…) arrivano già spuntate: ci si arriva dall'avviso della nuova richiesta
         # («Cambia il livello registrato») e dalla scheda Persone della mansione.
         "persone": set(_ids(request, "persone")) if request.method == "POST" else {
@@ -521,7 +522,8 @@ def ruoli_in_blocco(request):
         else:
             try:
                 esiti = blocco.esegui(scelta["persone"], ruolo=ruolo, modo=scelta["modo"], data=_data(scelta["data"]),
-                                      note=scelta["note"], user=request.user, applica=applica)
+                                      note=scelta["note"], user=request.user, applica=applica,
+                                      togli_mansioni=scelta["togli_mansioni"])
             except ValueError as exc:
                 messages.error(request, str(exc))
             else:
@@ -531,6 +533,7 @@ def ruoli_in_blocco(request):
                     errori = sum(1 for e in esiti if e.azione == "errore")
                     log_action(request, "ruoli_in_blocco", MODULE, {
                         "ruolo": ruolo.pk, "modo": scelta["modo"], "data": scelta["data"],
+                        "togli_mansioni": scelta["togli_mansioni"],
                         "persone": sorted(scelta["persone"]), "registrati": fatti, "errori": errori,
                     }, oggetto=ruolo)
                     messages.success(request, f"{fatti} persone aggiornate" + (f", {errori} con errore." if errori else "."))

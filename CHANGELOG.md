@@ -9,6 +9,15 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Mansioni, competenze e formazione restano collegate (22/12/2026)
+- **Unisci competenze**: richieste e sessioni formative aperte passano alla competenza che resta, i livelli delle mansioni si ricalcolano. Prima la valutazione finiva sulla competenza spenta (`services/competenze_catalogo.py`).
+- **Chi è uscito dall'azienda** non conta più fra gli abilitati a una macchina (Carichi macchina, KICK-OFF), non riceve promemoria e non blocca la sessione del suo gruppo. Se la sessione è solo sua compare in «Da fare» di Qualità e HR come «Persona uscita dall'azienda» (`services/skillmatrix_resolver.py`, `services/sessioni.py`).
+- **Sessioni di gruppo**: nella scheda della mansione «in corso» compare per tutte le persone.
+- **Livello cambiato fuori dalla sessione** (matrice, «Valuta»): la riga della sessione aperta si aggiorna e, se il livello basta, diventa «Già presente»; resta nella storia.
+- **Ruolo tolto o sostituito**: si vede quali mansioni restano senza ruolo e si tolgono nello stesso passaggio, dalla scheda della persona e da «Ruoli e mansioni in blocco».
+- **«Chiedi formazione»** già compilata dalla matrice delle competenze, dalla valutazione e dalla scheda della persona nel Mansionario.
+- Diario preposto: `login_required` rimesso sulla scheda della segnalazione. Nessuna migrazione, nessun `collectstatic`.
+
 ### Controllo dimensionale: comandi dentro il 3D (22/12/2026)
 - **Barra a icone nel riquadro 3D** (vista, quote, strumenti) al posto dei pulsanti sopra; «?» elenca comandi e tasti. Nella colonna piccola solo i comandi della vista.
 - **Cubo delle viste** (facce, spigoli, angoli) con gli assi del programma, vista precedente, tastiera, movimenti graduali; si ruota attorno al punto toccato; nella colonna la rotella non blocca più la pagina.

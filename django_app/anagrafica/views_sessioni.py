@@ -107,6 +107,7 @@ def elenco(request):
         {"n": len(dati["da_firmare"]), "titolo": "Sessioni da firmare", "sotto": "Tutte le competenze valutate"},
         {"n": len(dati["da_firmare_io"]), "titolo": "Da firmare tu", "sotto": "La tua formazione è pronta"},
         {"n": len(dati["da_chiudere"]), "titolo": "Sessioni da chiudere", "sotto": "Firmate da tutti"},
+        {"n": len(dati["usciti"]), "titolo": "Persona uscita", "sotto": "Sessioni da chiudere come negative"},
         {"n": len(dati["da_verificare_nc"]), "titolo": "Verifiche NC", "sotto": "Sei mesi dopo la fine del percorso"},
     ) if x["n"]]
     from .models_sessioni import ContatoreMatricola
@@ -199,11 +200,12 @@ def dettaglio(request, pk: int):
 
     tutte = list(s.righe.select_related("corso", "area", "edizione", "voce__corso", "voce__qualifica", "voce__processo_mpq"))
     requisiti = svc.requisiti_mancanti([g for g in tutte if not g.fatta or svc.oltre_tetto(g.livello_raggiunto)])
+    fuori = svc.usciti(s)
     righe = []
     for riga in tutte:
         corso = svc.corso_richiesto(riga)
         proposta = svc.iscrizione_proposta(riga.legacy_anagrafica_id, corso.pk) if corso and not riga.fatta else None
-        righe.append({"r": riga, "persona": nomi.get(riga.legacy_anagrafica_id, ""),
+        righe.append({"r": riga, "uscita": riga.legacy_anagrafica_id in fuori, "persona": nomi.get(riga.legacy_anagrafica_id, ""),
                       "richiesto": esplora_semplice.livello_competenza(riga.livello_richiesto),
                       "raggiunto": esplora_semplice.livello_competenza(riga.livello_raggiunto),
                       "oggi": esplora_semplice.livello_competenza(riga.livello_oggi),
@@ -226,8 +228,9 @@ def dettaglio(request, pk: int):
         "motivo_non_firma_persona": svc.motivo_non_firma_persona(a, s, su_carta=False),
         "motivo_non_firma_carta": svc.motivo_non_firma_persona(a, s, su_carta=True),
         "partecipanti": [{"p": p, "nome": persona["nomi"].get(p.legacy_anagrafica_id) or f"#{p.legacy_anagrafica_id}",
+                          "uscita": p.legacy_anagrafica_id in fuori,
                           "sono_io": bool(a.legacy_id) and a.legacy_id == p.legacy_anagrafica_id} for p in s.partecipanti.all()],
-        "motivo_non_chiude": svc.motivo_non_chiude(a, s), "puo_chiudere_negativa": s.aperta and a.gestione,
+        "motivo_non_chiude": svc.motivo_non_chiude(a, s), "puo_chiudere_negativa": s.aperta and a.gestione, "usciti": svc.tutti_usciti(s),
         "eventi": eventi, "livelli_mansione": svc.livelli_mansione(s, nomi), "altre_mansioni": svc.altre_mansioni(eventi, s, nomi),
         "tutor_possibili": _tutor_possibili(tutte) if s.aperta else [], "corsi": TrainingCourse.objects.filter(is_active=True).only("pk", "codice", "titolo").order_by("titolo"),
         "modi": Riga.MODO_CHOICES, "verifiche": Riga.VERIFICA_CHOICES, "livelli": esplora_semplice.LEGENDA_COMPETENZE,

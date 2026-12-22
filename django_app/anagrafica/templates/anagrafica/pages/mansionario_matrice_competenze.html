@@ -19,10 +19,12 @@
 .mmat tr.mmat-n th{ text-align:center; padding:4px 2px; }
 .mmat-n button{ border:1px dashed #d69e2e; background:#fff7e6; color:#92610a; border-radius:7px; font:inherit; font-size:11.5px; font-weight:700; padding:2px 6px; cursor:pointer; }
 .mmat .via{ display:none; }
-.mmat-dlg{ border:1px solid var(--border,#d7e0ea); border-radius:14px; padding:20px; width:min(440px,92vw); background:var(--surface,#fff); color:var(--text,#0f172a); }
+.mmat-dlg{ margin:auto; border:1px solid var(--border,#d7e0ea); border-radius:14px; padding:20px; width:min(440px,92vw); background:var(--surface,#fff); color:var(--text,#0f172a); }
 .mmat-dlg::backdrop{ background:rgba(15,23,42,.45); }
 .mmat-dlg h2{ margin:0 0 4px; font-size:17px; } .mmat-dlg p{ margin:0 0 14px; font-size:13px; color:var(--text-mid,#475569); }
 .mmat-scelte{ display:grid; gap:8px; margin-bottom:14px; } .mmat-scelte .fmd-btn{ justify-content:flex-start; }
+.mmat-dlg [hidden]{ display:none; }
+.mmat-piede{ display:flex; align-items:center; justify-content:space-between; gap:12px; }
 .mmat-esito{ font-size:12.5px; margin:0 0 10px; min-height:18px; } .mmat-esito.ko{ color:var(--danger,#b91c1c); }
 .mmat td:first-child, .mmat th:first-child{ position:sticky; left:0; background:var(--fmd-card, #fff); z-index:1; }
 /* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
@@ -93,7 +95,7 @@ body.theme-dark .mmat td:first-child,body.theme-dark .mmat th:first-child{backgr
   <h2 id="mmat-t"></h2><p id="mmat-s"></p>
   <div class="mmat-scelte">{% for l in livelli_legenda %}<button type="button" class="fmd-btn fmd-btn-ghost" data-lv="{{ l.valore }}"><b>{{ l.codice }}</b>&nbsp; {{ l.parola }}</button>{% endfor %}
     <button type="button" class="fmd-btn fmd-btn-ghost" data-lv="" id="mmat-vuoto">Torna «non valutata»</button></div>
-  <button type="button" class="fmd-btn fmd-btn-ghost" data-chiudi>Annulla</button>
+  <div class="mmat-piede"><button type="button" class="fmd-btn fmd-btn-ghost" data-chiudi>Annulla</button>{% if puo_chiedere %}<a class="fmd-btn fmd-btn-ghost" id="mmat-chiedi" href="#">Chiedi formazione</a>{% endif %}</div>
 </dialog>
 {% endif %}
 <script>
@@ -113,6 +115,9 @@ body.theme-dark .mmat td:first-child,body.theme-dark .mmat th:first-child{backgr
   if(!dlg) return;
   var scelta=null, num={}, occupato=false;
   dlg.querySelectorAll("[data-lv]").forEach(function(b){ if(b.dataset.lv) num[b.dataset.lv]=b.querySelector("b").textContent; });
+  var chiedi=document.getElementById("mmat-chiedi");
+  // La richiesta di formazione nasce già compilata con persone e competenza.
+  function urlRichiesta(ids,i){ var p=new URLSearchParams({tipo:"competenza",competenza:teste[i].dataset.cat,da:location.pathname+location.search}); ids.forEach(function(x){p.append("persona",x);}); return "{% url 'anagrafica:richiesta_nuova' %}?"+p; }
   function nome(r){return r.cells[0].textContent.trim();}
   function competenza(i){return teste[i].title;}
   function scrivibile(c){return c&&c.classList.contains("c")&&!c.classList.contains("x");}
@@ -139,6 +144,7 @@ body.theme-dark .mmat td:first-child,body.theme-dark .mmat th:first-child{backgr
       var testo=competenza(i)+" · "+chi+": "+(lv?num[lv]:"non valutata");
       if(j.cambi.length) testo+=". Livello sulla mansione: "+j.cambi.slice(0,4).map(function(x){return x.mansione+" "+x.prima+" → "+x.dopo;}).join(", ")+(j.cambi.length>4?" e altre "+(j.cambi.length-4):"");
       esito.textContent=testo+".";
+      if(chiedi&&lv==="I"&&j.scritte.length){ var a=document.createElement("a"); a.className="fmd-data-link"; a.href=urlRichiesta(j.scritte,i); a.textContent="Chiedi formazione"; esito.append(" ",a); }
     }).catch(function(e){ esito.className="mmat-esito ko"; esito.textContent=e.message; }).then(function(){occupato=false;});
   }
   function apri(celle,i,nuove){
@@ -146,6 +152,7 @@ body.theme-dark .mmat td:first-child,body.theme-dark .mmat th:first-child{backgr
     document.getElementById("mmat-t").textContent=competenza(i);
     document.getElementById("mmat-s").textContent=nuove?"Stesso livello per "+(celle.length===1?"la persona ancora da valutare.":"le "+celle.length+" persone ancora da valutare. Chi ha già un livello non cambia."):nome(celle[0].parentNode);
     document.getElementById("mmat-vuoto").hidden=nuove||celle[0].classList.contains("q");
+    if(chiedi){ chiedi.hidden=nuove||celle[0].classList.contains("O"); chiedi.href=urlRichiesta([celle[0].parentNode.dataset.lid],i); }
     dlg.showModal();
   }
   dlg.addEventListener("click",function(e){

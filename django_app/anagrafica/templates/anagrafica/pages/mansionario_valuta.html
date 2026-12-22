@@ -47,6 +47,7 @@
                     {% for l in livelli %}<option value="{{ l.valore }}"{% if r.salvato == l.valore %} selected{% endif %}>{{ l.codice }} · {{ l.parola }}</option>{% endfor %}
                   </select>
                   {% if r.ultimo %}<div class="mns-noto">Ultima modifica {{ r.ultimo.valutato_il|date:"d/m/Y" }}{% if r.ultimo.valutato_da %} · {{ r.ultimo.valutato_da }}{% endif %}: {{ r.ultimo.livello_prima|livello_num|default:"—" }} → {{ r.ultimo.livello|livello_num|default:"—" }}</div>{% endif %}
+                  {% if puo_chiedere and r.sotto and r.salvato and r.voce.catalogo_id %}<div class="mns-noto">Serve {{ r.minimo|livello_num }} · <a class="fmd-data-link" href="{% url 'anagrafica:richiesta_nuova' %}?tipo=competenza&amp;persona={{ abilitazione.legacy_anagrafica_id }}&amp;competenza={{ r.voce.catalogo_id }}&amp;livello={{ r.minimo }}&amp;da={{ request.path|urlencode }}">Chiedi formazione</a></div>{% endif %}
                 </td>
                 <td>{% if r.requisito %}<span class="fmd-badge fmd-b-red">manca {{ r.requisito }}</span>{% elif r.voce.corso or r.voce.qualifica or r.voce.processo_mpq %}<span class="fmd-badge fmd-b-green">presente</span>{% else %}<span class="fmd-muted">solo esperienza</span>{% endif %}</td>
               </tr>

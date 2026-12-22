@@ -2340,7 +2340,10 @@ GUIDA = {
                       "il giorno precedente, reparto e mansione restano) o «Chiudi il ruolo» (la data è l'ultimo giorno, "
                       "di oggi o passata; se era il principale subentra il primo ruolo rimasto). «Anteprima» mostra cosa "
                       "succede a ciascuno senza salvare; «Registra» lo fa, al massimo 300 persone alla volta. Ogni "
-                      "operazione va nel registro attività. Filtri: reparto, area, ruolo, mansione, nome."),
+                      "operazione va nel registro attività. Filtri: reparto, area, ruolo, mansione, nome. Sostituendo o "
+                      "chiudendo un ruolo l'anteprima elenca le mansioni che restano senza ruolo: con «Togli anche le "
+                      "mansioni che restano senza ruolo» escono dalla lista insieme al ruolo (lo storico resta). Anche la × "
+                      "accanto al ruolo nella scheda della persona chiede quali togliere."),
                 ("p", "«Da collegare» (stessa pagina, anche da Organizzazione → Panoramica → «Persone da collegare»): chi è "
                       "senza reparto, senza ruolo o senza mansioni, chi ha una mansione senza il suo ruolo e chi ha tutte le "
                       "mansioni di un altro reparto. La colonna «Che cosa manca» dice il motivo. Se un solo ruolo copre le "
@@ -2875,7 +2878,11 @@ GUIDA = {
                                                  "tastiera: frecce e 0, 1, 2, 3); il numero sotto il nome della "
                                                  "competenza valuta insieme tutti quelli che mancano. Il livello sulle "
                                                  "mansioni si ricalcola subito e la riga sopra la tabella dice dove è "
-                                                 "cambiato."),
+                                                 "cambiato. Una sessione formativa aperta segue il livello nuovo. "
+                                                 "«Chiedi formazione», nella finestra della casella o dopo aver "
+                                                 "scritto 0, apre la richiesta già compilata; lo stesso collegamento è "
+                                                 "nella valutazione e nella scheda della persona nel Mansionario, dove "
+                                                 "il livello è sotto quello che serve."),
                     ("Refresh caporeparto", "la qualità, da «Refresh caporeparto» (Scadenzario refresh), avvia il "
                                             "refresh di un reparto con «Avvia refresh»: il caporeparto riceve notifica "
                                             "ed email. Con la campagna aperta compare «Sollecita», che gli manda un "

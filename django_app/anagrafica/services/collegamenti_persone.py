@@ -83,6 +83,33 @@ def analizza(persone: list[dict], *, mansioni=()) -> dict[int, Stato]:
     return out
 
 
+def mansioni_del_ruolo(legacy_ids, ruolo_di: dict[int, int], *, aggiunto: int | None = None) -> dict[int, list]:
+    """Le mansioni in lista che resterebbero senza ruolo togliendo a ognuno il ruolo ``ruolo_di[persona]``.
+
+    Restituisce persona → abilitazioni. Una mansione coperta anche da un altro ruolo della persona (o da quello
+    ``aggiunto`` nello stesso cambio) non c'è; le «Responsabilità» le decide «Reparti e capi».
+    """
+    from .ruoli_in_blocco import ruoli_in_essere
+
+    ids = [i for i in legacy_ids if ruolo_di.get(i)]
+    if not ids:
+        return {}
+    ruoli = {lid: {a.ruolo_id for a in ass} for lid, ass in ruoli_in_essere(ids).items()}
+    out: dict[int, list] = {}
+    for ab in (AbilitazioneMacchina.objects.filter(legacy_anagrafica_id__in=ids, in_lista=True, competenza__attiva=True,
+                                                   competenza__ruoli__in=set(ruolo_di.values())).distinct()
+               .select_related("competenza").prefetch_related("competenza__ruoli").order_by("competenza__display", "pk")):
+        lid, suoi = ab.legacy_anagrafica_id, {r.pk for r in ab.competenza.ruoli.all() if r.is_active}
+        restano = (ruoli.get(lid, set()) - {ruolo_di[lid]}) | {aggiunto}
+        if ruolo_di[lid] in {r.pk for r in ab.competenza.ruoli.all()} and not ab.competenza.is_responsabilita and not suoi & restano:
+            out.setdefault(lid, []).append(ab)
+    return out
+
+
+def nomi_mansioni(abilitazioni) -> str:
+    return ", ".join(f"«{ab.competenza.nome}»" for ab in abilitazioni)
+
+
 def conteggi(stati: dict[int, Stato]) -> dict[str, int]:
     return {TUTTE: len(stati), **{k: sum(1 for s in stati.values() if k in s.motivi) for k in MANCA}}
 

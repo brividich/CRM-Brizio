@@ -28,7 +28,9 @@
 .sf-tetto.is-visibile { display:block; }
 .sf-azioni { display:flex; flex-direction:column; gap:6px; align-items:flex-end; }
 .sf-azioni form { margin:0; }
-.sf-azioni .rq-btn { white-space:nowrap; }
+.sf-azioni .rq-btn { white-space:normal; text-align:center; line-height:1.25; height:auto; min-height:30px; }
+.sf-tab th, .sf-tab td { padding-left:9px; padding-right:9px; }
+.sf-tab th:first-child, .sf-tab td:first-child { padding-left:16px; min-width:150px; }
 body.theme-dark .sf-tetto { background:rgba(245,158,11,.12); border-color:rgba(245,158,11,.35); color:#fbbf24; }
 body.theme-dark .sf-evid.sf-manca { color:#fbbf24; }
 .sf-tab td { vertical-align:top; }
@@ -96,16 +98,16 @@ body.theme-dark .sf-evid.sf-ok{color:#86efac}
             {% if x.corso_richiesto and not g.fatta %}<span class="sf-evid{% if x.requisito.corso %} sf-manca{% endif %}">Corso richiesto: «{{ x.corso_richiesto.titolo }}» · {% if x.requisito.corso %}mancante{% else %}valido{% endif %}{% if x.iscrizione and x.requisito.corso %} · edizione {{ x.iscrizione.sessione.codice_sessione }}: {{ x.iscrizione.get_stato_display|lower }}{% endif %}</span>{% endif %}
             {% if x.requisito and not x.requisito.corso or x.requisito and g.fatta %}<span class="sf-evid sf-manca">Requisito formale mancante: {{ x.requisito.testo }}{% if g.fatta %} · rivaluta a 0 o completa il requisito{% endif %}</span>{% endif %}
             {% if x.pronta %}<span class="sf-evid sf-ok">Corso completato: pronta da valutare</span>{% endif %}
-            {% if not g.fatta and g.fine_prevista %}<span class="sf-evid{% if g.in_ritardo %} sf-manca{% endif %}">Fine prevista: {{ g.fine_prevista|date:"d/m/Y" }}{% if g.in_ritardo %} · in ritardo: valuta o sposta la data{% endif %}</span>{% endif %}
+            {% if not g.fatta and g.fine_prevista and not x.uscita %}<span class="sf-evid{% if g.in_ritardo %} sf-manca{% endif %}">Fine prevista: {{ g.fine_prevista|date:"d/m/Y" }}{% if g.in_ritardo %} · in ritardo: valuta o sposta la data{% endif %}</span>{% endif %}
             {% if g.in_matrice_il and g.stato == "positiva" %}<span class="sf-evid sf-ok">Nella skill matrix dal {{ g.in_matrice_il|date:"d/m/Y" }}</span>{% endif %}
             {% if g.valutato_da_nome %}<span class="sf-evid">Valutata da {{ g.valutato_da_nome }} il {{ g.valutato_il|date:"d/m/Y" }}{% if g.nota %} · {{ g.nota }}{% endif %}</span>{% endif %}
           </td>
-          {% if partecipanti|length > 1 %}<td>{{ x.persona }}</td>{% endif %}
+          {% if partecipanti|length > 1 %}<td>{{ x.persona }}{% if x.uscita %}<span class="sf-evid">Uscita dall'azienda</span>{% endif %}</td>{% endif %}
           <td><span class="es-s-lv" title="{{ x.richiesto.parola }}"><b class="es-s-lv-{{ x.richiesto.codice }}">{{ x.richiesto.codice }}</b></span></td>
           <td>{% if x.oggi %}<span class="es-s-lv" title="{{ x.oggi.parola }}"><b class="es-s-lv-{{ x.oggi.codice }}">{{ x.oggi.codice }}</b></span>{% else %}<span class="sf-attesa">—</span>{% endif %}</td>
           <td>{{ g.get_modalita_display|default:"—" }}</td>
           <td>{% if x.raggiunto %}<span class="es-s-lv" title="{{ x.raggiunto.parola }}"><b class="es-s-lv-{{ x.raggiunto.codice }}">{{ x.raggiunto.codice }}</b></span>{% else %}<span class="sf-attesa">—</span>{% endif %}</td>
-          <td><span class="es-s-stato {% if g.fatta %}es-s-stato-ok{% elif g.stato == 'in_acquisizione' %}es-s-stato-warning{% else %}es-s-stato-info{% endif %}">{{ g.get_stato_display }}</span></td>
+          <td>{% if x.uscita and not g.fatta %}<span class="es-s-stato">Non serve più</span>{% else %}<span class="es-s-stato {% if g.fatta %}es-s-stato-ok{% elif g.stato == 'in_acquisizione' %}es-s-stato-warning{% else %}es-s-stato-info{% endif %}">{{ g.get_stato_display }}</span>{% endif %}</td>
           <td><div class="sf-azioni">{% if not x.motivo_non_valuta %}{% if not p or g.modalita != "A" or not g.fatta and not p.rendicontato %}<button type="button" class="rq-btn rq-btn-s" data-sf-valuta="{{ g.pk }}"
                 data-nome="{{ g.competenza_nome }}" data-richiesto="{{ g.livello_richiesto|livello_num }}" data-modo="{{ g.modalita }}"
                 data-livello="{{ g.livello_raggiunto }}" data-nota="{{ g.nota }}" data-descrizione="{{ g.descrizione }}"
@@ -117,7 +119,7 @@ body.theme-dark .sf-evid.sf-ok{color:#86efac}
                 data-requisito="{{ x.requisito.testo|default:'' }}"{% if g.voce_id and not g.modalita %}
                 data-p-modo="{{ g.voce.modalita_prevista }}" data-p-tutor="{{ g.voce.tutor_proposto }}" data-p-ore="{% if g.voce.ore_previste %}{{ g.voce.ore_previste|unlocalize }}{% endif %}"{% endif %}>{% if p and g.modalita == "A" %}Passa a corso{% elif g.modalita %}Modifica{% else %}Valuta{% endif %}</button>{% endif %}
             {% if not linea and not g.fatta and not g.edizione_id and g.modalita != "P" and g.modalita != "A" %}<button type="button" class="rq-btn rq-btn-s" data-sf-nuovo-corso="{{ g.pk }}" data-nome="{{ g.competenza_nome }}" title="Il corso non è a catalogo: crealo qui con la sua edizione. Nasce «da verificare» per la Qualità.">Corso non a catalogo</button>{% endif %}{% endif %}
-            {% if puo_iscrivere and x.requisito.corso and not g.fatta and x.iscrizione.stato != "ISCRITTO" and x.iscrizione.stato != "IN_CORSO" %}
+            {% if puo_iscrivere and not x.uscita and x.requisito.corso and not g.fatta and x.iscrizione.stato != "ISCRITTO" and x.iscrizione.stato != "IN_CORSO" %}
             <form method="post" action="{% url 'anagrafica:formazione_rinnovo_da_scadenzario' %}">{% csrf_token %}
               <input type="hidden" name="corso_id" value="{{ x.requisito.corso.pk }}"><input type="hidden" name="dipendenti_selezionati" value="{{ g.legacy_anagrafica_id }}"><input type="hidden" name="back" value="{{ request.path }}">
               <button type="submit" class="rq-btn rq-btn-s" title="Scegli un'edizione già pianificata del corso «{{ x.requisito.corso.titolo }}» o creane una nuova. Quando il corso è completato, l'edizione entra da sola in questa riga.">Iscrivi a un'edizione</button>
@@ -194,6 +196,7 @@ body.theme-dark .sf-evid.sf-ok{color:#86efac}
         {% for x in partecipanti %}
         <div class="sf-firma-persona">{% if partecipanti|length > 1 %}<b>{{ x.nome }}</b> · {% endif %}
           {% if x.p.firmato %}<span class="sf-ok">{{ x.p.get_firma_modo_display }}, il {{ x.p.firma_il|date:"d/m/Y" }}</span>{% if x.p.firma_modo == "carta" %} · registrata da {{ x.p.firma_registrata_da }}{% endif %}{% if x.p.firma_file %} · <a href="{% url 'anagrafica:sessione_file_riga' s.pk 'firma' x.p.pk %}">foglio firmato</a>{% endif %}
+          {% elif x.uscita %}<span class="sf-attesa">Uscita dall'azienda: la firma non serve.</span>
           {% else %}
             {% if x.sono_io and not motivo_non_firma_persona %}
             <form method="post" action="{% url 'anagrafica:sessione_firma_persona' s.pk %}">{% csrf_token %}
@@ -221,10 +224,10 @@ body.theme-dark .sf-evid.sf-ok{color:#86efac}
           </form>
         {% else %}<span class="sf-attesa">{{ motivo_non_chiude }}</span>{% endif %}
         {% if puo_chiudere_negativa %}
-        <details style="margin-top:8px"><summary style="cursor:pointer;font-size:12.5px;color:#9a3412">Chiudi come negativa</summary>
+        <details style="margin-top:8px"{% if usciti %} open{% endif %}><summary style="cursor:pointer;font-size:12.5px;color:#9a3412">Chiudi come negativa</summary>
           <form method="post" action="{% url 'anagrafica:sessione_chiudi' s.pk %}">{% csrf_token %}
             <input type="hidden" name="esito" value="negativa">
-            <textarea name="motivo" required maxlength="1000" placeholder="Motivo (obbligatorio), es. contratto non confermato" aria-label="Motivo della chiusura negativa"></textarea>
+            <textarea name="motivo" required maxlength="1000" placeholder="Motivo (obbligatorio), es. contratto non confermato" aria-label="Motivo della chiusura negativa">{% if usciti %}Rapporto di lavoro cessato{% endif %}</textarea>
             <button type="submit" class="rq-btn rq-btn-s">Chiudi come negativa</button>
           </form>
         </details>
