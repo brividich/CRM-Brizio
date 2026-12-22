@@ -554,6 +554,13 @@ class OccurrenceCompletionForm(forms.Form):
     meter_value = forms.DecimalField(
         label="Valore del contatore", required=False, min_value=0, max_digits=12, decimal_places=2,
     )
+    cost_eur = forms.DecimalField(label="Costo (€)", required=False, min_value=0, max_digits=10, decimal_places=2)
+    duration_minutes = forms.IntegerField(label="Durata (minuti)", required=False, min_value=0)
+    reference_code = forms.CharField(label="Numero del documento", required=False, max_length=120)
+    document_issued_on = forms.DateField(
+        label="Documento rilasciato il", required=False,
+        widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+    )
 
     def __init__(self, *args, occurrence: MaintenanceOccurrence | None = None, **kwargs):
         super().__init__(*args, **kwargs)
@@ -576,6 +583,10 @@ class OccurrenceCompletionForm(forms.Form):
             del self.fields["meter_value"]
         if occurrence is not None and not occurrence.is_external:
             del self.fields["report_received_at"]
+        if occurrence is not None and not occurrence.is_administrative:
+            del self.fields["reference_code"], self.fields["document_issued_on"]
+            if not occurrence.is_external:
+                del self.fields["cost_eur"]
         if occurrence is not None and occurrence.attachment_required:
             self.fields["attachment"].help_text = (
                 "Obbligatorio: senza il documento aggiornato questa scadenza non si chiude."

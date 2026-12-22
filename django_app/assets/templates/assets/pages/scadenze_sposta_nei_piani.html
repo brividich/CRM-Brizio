@@ -50,12 +50,12 @@
           {% for p in analisi.proposte %}
             <tr data-sp-riga data-sp-azione="{{ p.azione }}">
               <td>{% if p.selezionabile %}<input type="checkbox" name="scelta" value="{{ p.chiave }}" class="sp-scelta" aria-label="Scegli {{ p.prima.title }} di {{ p.asset.asset_tag }}"{% if p.scelta_di_base %} checked{% endif %}>{% endif %}</td>
-              <td><span class="md-badge {% if p.azione == 'sposta' %}badge-success{% elif p.azione == 'doppione' %}badge-warning{% elif p.azione == 'senza_periodo' %}badge-info{% else %}badge-muted{% endif %}">{{ p.azione_label }}</span></td>
+              <td><span class="md-badge {% if p.azione == 'sposta' %}badge-success{% elif p.azione == 'doppione' or p.azione == 'forse' %}badge-warning{% elif p.azione == 'senza_periodo' %}badge-info{% else %}badge-muted{% endif %}">{{ p.azione_label }}</span></td>
               <td><a class="md-asset" href="{% url 'assets:asset_view' p.asset.id %}">{{ p.asset.asset_tag }}</a><span class="md-sub">{{ p.asset.name }}</span></td>
               <td>{{ p.prima.title }}{% if p.righe|length > 1 %}<span class="md-sub">{{ p.righe|length }} righe</span>{% endif %}{% if p.prima.issuer %}<span class="md-sub">{{ p.prima.issuer }}</span>{% endif %}</td>
               <td class="md-nowrap">{{ p.scadenza|date:"d/m/Y" }}</td>
-              <td>{% if p.azione == 'sposta' or p.azione == 'senza_periodo' %}<input type="number" name="mesi_{{ p.chiave }}" value="{{ p.mesi|default:'' }}" min="1" max="{{ mesi_max }}" style="width:76px" aria-label="Ogni quanti mesi" data-sp-mesi>{% else %}—{% endif %}</td>
-              <td>{% if p.piano_esistente %}<a href="{% url 'assets:maintenance_plan_detail' p.piano_esistente.id %}">{{ p.piano_esistente.label }}</a>{% if p.prossima_del_piano %}<span class="md-sub">prossima {{ p.prossima_del_piano|date:"d/m/Y" }}</span>{% endif %}{% elif p.azione == 'resta' %}—{% else %}Piano «{{ p.etichetta_piano }}»{% endif %}</td>
+              <td>{% if p.azione == 'sposta' or p.azione == 'senza_periodo' or p.azione == 'forse' %}<input type="number" name="mesi_{{ p.chiave }}" value="{{ p.mesi|default:'' }}" min="1" max="{{ mesi_max }}" style="width:76px" aria-label="Ogni quanti mesi" data-sp-mesi>{% if p.azione != 'sposta' %}<label class="md-sub" style="display:flex;gap:5px;align-items:center;margin-top:4px"><input type="checkbox" name="unica_{{ p.chiave }}" value="1" data-sp-mesi> una volta sola</label>{% endif %}{% else %}—{% endif %}</td>
+              <td>{% if p.piano_esistente %}<a href="{% url 'assets:maintenance_plan_detail' p.piano_esistente.id %}">{{ p.piano_esistente.label }}</a>{% if p.prossima_del_piano %}<span class="md-sub">prossima {{ p.prossima_del_piano|date:"d/m/Y" }}</span>{% endif %} {% if p.azione == 'forse' %}<select name="esito_{{ p.chiave }}" aria-label="È un doppione?" data-sp-mesi style="margin-top:4px"><option value="">Scegli…</option><option value="doppione">È la stessa cosa</option><option value="sposta">È diverso: diventa piano</option></select>{% endif %}{% elif p.verifica %}<a href="{% url 'assets:periodic_check_type_detail' p.verifica.id %}">{{ p.verifica.name }}</a>{% if p.verifica.next_due_date %}<span class="md-sub">prossima {{ p.verifica.next_due_date|date:"d/m/Y" }}</span>{% endif %}{% elif p.azione == 'resta' %}—{% else %}Piano «{{ p.etichetta_piano }}»{% endif %}</td>
               <td><span class="md-sub">{{ p.motivo }}</span></td>
             </tr>
           {% endfor %}
@@ -107,7 +107,7 @@
     aggiorna();
   });
   form.addEventListener("change", function (e) {
-    if (e.target.matches("[data-sp-mesi]") && e.target.value) {
+    if (e.target.matches("[data-sp-mesi]") && (e.target.type === "checkbox" ? e.target.checked : e.target.value)) {
       var box = e.target.closest("tr").querySelector(".sp-scelta");
       if (box) { box.checked = true; }
     }

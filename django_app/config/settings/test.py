@@ -59,6 +59,8 @@ SOC_STATISTICHE_CACHE_SECONDS = 0
 ASSETS_SOGLIA_RITARDO_CACHE_SECONDS = 0
 # I test storici degli OdL ne creano dal modulo; tests_odl_dismissione prova il portale vero (False).
 ASSETS_ODL_CREAZIONE = True
+# Idem per il registro delle scadenze amministrative: tests_scadenze_in_piani prova True.
+ASSETS_SCADENZE_NEI_PIANI = False
 HOME_MIE_ATTIVITA_DIFFERITA = False
 HOME_BACHECA_CACHE_SECONDS = 0
 ANAGRAFICA_CRUSCOTTO_CACHE_SECONDS = 0

@@ -242,12 +242,20 @@ def _scadenze(filtri: dict) -> RisultatoReport:
     def stato(giorno):
         return "Scaduta" if giorno < oggi else ("In scadenza" if giorno <= oggi + timedelta(days=30) else "Pianificata")
 
-    if tipo in ("", "manutenzione"):
-        qs = MaintenanceOccurrence.objects.filter(status=MaintenanceOccurrence.STATUS_OPEN, due_date__range=(dal, al))
+    if tipo in ("", "manutenzione", "amministrativa"):
+        from ..models import MaintenanceInterventionTemplate
+        from .deadline_feed import exclude_mirror_occurrences
+
+        amministrativo = MaintenanceInterventionTemplate.TYPE_ADMINISTRATIVE
+        qs = exclude_mirror_occurrences(MaintenanceOccurrence.objects.filter(status=MaintenanceOccurrence.STATUS_OPEN, due_date__range=(dal, al)))
+        if tipo == "manutenzione":
+            qs = qs.exclude(plan__maintenance_type=amministrativo)
+        elif tipo == "amministrativa":
+            qs = qs.filter(plan__maintenance_type=amministrativo)
         if reparto:
             qs = qs.filter(asset__reparto__icontains=reparto)
         for o in qs.select_related("asset", "plan").order_by("due_date", "asset__name")[:MAX_RIGHE]:
-            righe.append([o.due_date, "Manutenzione", o.asset.asset_tag, o.asset.name, o.asset.reparto, o.plan.label, stato(o.due_date)])
+            righe.append([o.due_date, "Amministrativa" if o.is_administrative else "Manutenzione", o.asset.asset_tag, o.asset.name, o.asset.reparto, o.plan.label, stato(o.due_date)])
     if tipo in ("", "amministrativa"):
         qs = AssetAdministrativeDeadline.objects.filter(is_active=True, due_date__range=(dal, al))
         if reparto:

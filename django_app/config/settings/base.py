@@ -998,6 +998,8 @@ TICKETS_PRIVATE_ROOT = Path(env("TICKETS_PRIVATE_ROOT", str(BASE_DIR / "media_pr
 # Dal QR pubblico dell'asset (senza login) si possono allegare foto/PDF ai ticket
 # aperti della macchina; i file nascono "da validare". False = interruttore di
 # emergenza: la landing torna in sola lettura.
+# Le scadenze amministrative nuove nascono nei piani di manutenzione, non nel vecchio registro.
+ASSETS_SCADENZE_NEI_PIANI = env_bool("ASSETS_SCADENZE_NEI_PIANI", True)
 # Ordini di lavoro: non se ne creano piu' (ticket per le straordinarie, scadenze per il resto).
 # True riaccende creazione e modifica, solo per emergenza.
 ASSETS_ODL_CREAZIONE = env_bool("ASSETS_ODL_CREAZIONE", False)

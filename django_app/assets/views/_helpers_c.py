@@ -691,11 +691,19 @@ def _plant_layout_machine_alerts(assets, *, today=None) -> dict[int, dict[str, o
                 "in_ritardo": bool(wo.due_at and wo.due_at < now),
                 "url": reverse("assets:wo_view", args=[wo.id]),
             })
+    from ..services.deadline_feed import exclude_mirror_occurrences
+
+    adempimenti = []
     for occ in (
-        MaintenanceOccurrence.objects.filter(asset_id__in=ids, status=MaintenanceOccurrence.STATUS_OPEN)
-        .only("asset_id", "due_date", "warning_days")
+        exclude_mirror_occurrences(
+            MaintenanceOccurrence.objects.filter(asset_id__in=ids, status=MaintenanceOccurrence.STATUS_OPEN))
+        .select_related("plan")
         .order_by("due_date")
     ):
+        if occ.is_administrative:
+            # Gli adempimenti nei piani si vedono come le altre scadenze di legge.
+            adempimenti.append(occ)
+            continue
         row = result[occ.asset_id]
         if not row["next_due"]:
             row["next_due"] = occ.due_date.strftime("%d/%m/%Y")
@@ -713,6 +721,10 @@ def _plant_layout_machine_alerts(assets, *, today=None) -> dict[int, dict[str, o
             "tipo": kind, "titolo": title, "scadenza": due.strftime("%d/%m/%Y"), "scaduta": days < 0, "giorni": days, "url": url,
         })
 
+    for occ in adempimenti:
+        if (occ.due_date - today).days <= (occ.warning_days or 0):
+            legal(occ.asset_id, "Scadenza amministrativa", occ.plan.label, occ.due_date,
+                  reverse("assets:occurrence_complete", args=[occ.id]))
     verifications_url = reverse("assets:periodic_verifications")
     for pv in (
         PeriodicVerification.objects.filter(is_active=True, assets__id__in=ids, next_verification_date__isnull=False)

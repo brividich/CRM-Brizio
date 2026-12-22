@@ -36,16 +36,20 @@ def scadenze_sposta_nei_piani(request: HttpRequest) -> HttpResponse:
         if not chiavi:
             messages.warning(request, "Nessuna scadenza scelta.")
             return redirect("assets:scadenze_sposta_nei_piani")
-        esito = sp.applica(chiavi, mesi=_mesi_scelti(request, chiavi), user=request.user)
+        esito = sp.applica(
+            chiavi, mesi=_mesi_scelti(request, chiavi), user=request.user,
+            una_volta={c for c in chiavi if request.POST.get(f"unica_{c}")},
+            esiti={c: v for c in chiavi if (v := request.POST.get(f"esito_{c}")) in (sp.AZIONE_SPOSTA, sp.AZIONE_DOPPIONE)},
+        )
         log_action(request, "scadenze_spostate_nei_piani", "assets", {
-            "scelte": len(chiavi), "applicazioni": esito.applicazioni, "doppioni": esito.doppioni,
+            "scelte": len(chiavi), "applicazioni": esito.applicazioni, "doppioni": esito.doppioni, "verifiche": esito.verifiche,
             "righe": esito.righe_spostate, "piani_creati": esito.piani_creati, "saltate": len(esito.saltate),
         })
-        if esito.applicazioni or esito.doppioni:
+        if esito.righe_spostate:
             messages.success(
                 request,
                 f"Spostate {esito.righe_spostate} righe: {esito.applicazioni} applicazioni di piano "
-                f"({esito.piani_creati} piani nuovi), {esito.doppioni} doppioni spenti, "
+                f"({esito.piani_creati} piani nuovi), {esito.doppioni} doppioni spenti, {esito.verifiche} passate alle verifiche impianto, "
                 f"{esito.occorrenze} manutenzioni generate.",
             )
         if esito.saltate:

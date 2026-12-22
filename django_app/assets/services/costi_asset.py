@@ -5,7 +5,8 @@ Somma solo importi gia' scritti altrove, senza stime:
 - rinnovi delle licenze software assegnate all'asset (``SoftwareLicenseRenewal.cost_eur``);
 - interventi chiusi (``WorkOrder``: costo totale, oppure manodopera + materiali) e straordinarie
   concluse nei ticket di manutenzione;
-- adempimenti amministrativi completati (``AssetAdministrativeDeadlineCompletion.cost_eur``).
+- adempimenti amministrativi completati (``AssetAdministrativeDeadlineCompletion.cost_eur``)
+  e manutenzioni dei piani registrate con un costo (``MaintenanceOccurrence.cost_eur``).
 
 Il canone dei contratti di assistenza attivi si mostra a parte: non ha un periodo
 esplicito, sommarlo darebbe un totale sbagliato. Per le MFC le fatture Copylab non
@@ -26,6 +27,7 @@ def costi_asset(asset, oggi=None) -> dict:
     from assets.models import (
         AssetAdministrativeDeadlineCompletion,
         AssistanceContract,
+        MaintenanceOccurrence,
         SoftwareLicenseRenewal,
         WorkOrder,
     )
@@ -55,6 +57,10 @@ def costi_asset(asset, oggi=None) -> dict:
         deadline__asset=asset, completed_on__gte=dal, cost_eur__isnull=False)
     adempimenti = completamenti.aggregate(t=Sum("cost_eur"))["t"] or Decimal("0")
 
+    da_piani = MaintenanceOccurrence.objects.filter(
+        asset=asset, status=MaintenanceOccurrence.STATUS_DONE, completed_on__gte=dal, cost_eur__isnull=False)
+    piani = da_piani.aggregate(t=Sum("cost_eur"))["t"] or Decimal("0")
+
     contratti = list(AssistanceContract.objects.filter(
         asset=asset, is_active=True, periodic_cost_eur__isnull=False).select_related("supplier")[:5])
 
@@ -62,11 +68,12 @@ def costi_asset(asset, oggi=None) -> dict:
         {"label": "Rinnovi licenze", "importo": licenze, "n": rinnovi.count()},
         {"label": "Interventi chiusi", "importo": interventi, "n": n_interventi},
         {"label": "Adempimenti", "importo": adempimenti, "n": completamenti.count()},
+        {"label": "Manutenzioni dei piani", "importo": piani, "n": da_piani.count()},
     ]
     return {
         "dal": dal,
         "al": oggi,
-        "totale": licenze + interventi + adempimenti,
+        "totale": licenze + interventi + adempimenti + piani,
         "voci": voci,
         "vuoto": not any(v["n"] for v in voci) and not contratti,
         "contratti": contratti,
