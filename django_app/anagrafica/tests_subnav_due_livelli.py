@@ -28,8 +28,9 @@ class VociDelMenuTests(TestCase):
         self.assertEqual(voci["anagrafica:mansionario"], "Struttura")
         self.assertEqual(voci["anagrafica:centri_costo"], "Reparti e costi")
 
-    def test_skill_matrix_diventa_abilitazioni(self):
-        self.assertFalse(SubnavLinkAnagrafica.objects.filter(gruppo__in=("Skill Matrix", "Trasversale")).exists())
+    def test_gruppo_skill_matrix(self):
+        # dal 22/12/2026 (0337) «Abilitazioni macchina» si chiama «Skill Matrix»
+        self.assertFalse(SubnavLinkAnagrafica.objects.filter(gruppo__in=("Abilitazioni macchina", "Trasversale")).exists())
         # dal 30/11/2026 la matrice delle qualifiche sta con le qualifiche (migrazione 0276)
         self.assertEqual(SubnavLinkAnagrafica.objects.get(url_value="anagrafica:matrice_competenze").gruppo,
                          "Qualifiche e certificati")
@@ -59,7 +60,7 @@ class DueLivelliTests(TestCase):
         # 0318: Competenze divisa in Formazione + Qualifiche.
         self.assertTrue(self._pilastro(barra, "Qualifiche")["active"])
         self.assertEqual([s["titolo"] for s in barra["seconda"]["sezioni"]],
-                         ["Qualifiche e certificati", "Abilitazioni macchina", "Processi MOD.128"])
+                         ["Qualifiche e certificati", "Skill Matrix", "Processi MOD.128"])
         self.assertEqual([s["titolo"] for s in barra["seconda"]["sezioni"] if s["active"]], ["Qualifiche e certificati"])
         self.assertIn("Catalogo", [v["label"] for v in barra["seconda"]["voci"]])
         self.assertNotIn("Corsi", [v["label"] for v in barra["seconda"]["voci"]])

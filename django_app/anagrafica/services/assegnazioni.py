@@ -216,6 +216,11 @@ def crea_assegnazione(
     # _sync_aziendale_from_reparto: un'area incoerente viene scartata invece di
     # bloccare lo spostamento.
     area_valida_id = None
+    from . import reparto_unico
+
+    if reparto and reparto_unico.attiva():  # un livello solo: l'area è il reparto
+        area_aziendale_id = (AreaAziendale.objects.filter(reparto__nome__iexact=reparto, nome__iexact=reparto)
+                             .values_list("pk", flat=True).first() or area_aziendale_id)
     if area_aziendale_id:
         area = (
             AreaAziendale.objects

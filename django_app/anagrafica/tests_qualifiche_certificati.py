@@ -103,7 +103,7 @@ class QualificheCertificatiTests(TestCase):
         voce = L.objects.filter(url_value="anagrafica:skm_scadenzario").first()
         if voce is None:
             self.skipTest("menu non presente nel database di prova")
-        self.assertEqual((voce.gruppo, voce.etichetta), ("Abilitazioni macchina", "Verifiche semestrali"))
+        self.assertEqual((voce.gruppo, voce.etichetta), ("Skill Matrix", "Verifiche semestrali"))
         self.assertEqual(L.objects.get(url_value="anagrafica:mpq_cruscotto").gruppo, "Processi MOD.128")
         self.assertFalse(L.objects.filter(url_value="anagrafica:skm_match_validazione", is_active=True).exists())
         url = reverse("anagrafica:matrice_competenze")

@@ -309,6 +309,7 @@ urlpatterns = [
     path("aree/centri-di-costo/<int:centro_id>/modifica", views_centri_costo.centro_costo_modifica, name="centro_costo_modifica"),
     path("aree/centri-di-costo/<int:centro_id>/elimina", views_centri_costo.centro_costo_elimina, name="centro_costo_elimina"),
     path("aree/centri-di-costo/reparto/<int:area_id>", views_centri_costo.centro_costo_reparto_salva, name="centro_costo_reparto_salva"),
+    path("aree/catalogo/", views_capi_reparti.catalogo_struttura, name="catalogo_struttura"),
     path("aree/capi/passaggio", views_capi_reparti.capi_passaggio, name="capi_passaggio"),
     path("aree/capi/ruolo-aree", views_capi_reparti.capi_ruolo_aree, name="capi_ruolo_aree"),
     path("aree/capi/<int:mansione_id>/assegna", views_capi_reparti.capo_assegna, name="capo_assegna"),

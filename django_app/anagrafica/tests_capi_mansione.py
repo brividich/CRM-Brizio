@@ -1,4 +1,4 @@
-"""Capo di reparto e area decisi dalla «Responsabilità» (26-27/10/2026) e pagina «Reparti, aree e capi».
+"""Capo di reparto e area decisi dalla «Responsabilità» (26-27/10/2026) e pagina «Reparti e capi».
 
 Stesso scenario di ``tests_capo_team``: Responsabile produzione ← Caporeparto ←
 Operatore; Fresatura (IN1, IN2), Saldatura (SA1).
@@ -223,7 +223,7 @@ class PaginaRepartiCapiTests(_ScenarioMansioni):
     def test_pagina_mostra_reparti_mansione_e_passaggio(self):
         resp = self.client.get(reverse("anagrafica:aree_list"))
         self.assertEqual(resp.status_code, 200)
-        self.assertContains(resp, "Reparti, aree e capi")
+        self.assertContains(resp, "Reparti e capi")
         self.assertContains(resp, "Responsabilità del reparto Fresatura")
         self.assertContains(resp, "Passaggio ai capi decisi dalla mansione")
 
