@@ -129,7 +129,16 @@ Segnalazione e gestione anomalie rilevate in produzione dagli operatori.
 
 - Il numero dell'OP ha già la causale: `codice.senza_doppio_op` toglie il doppio «OP» all'uscita unica delle mail (`send_and_log_email`, non sul «Reinvia») e nelle notifiche (`avvisi.invia_notifica`, da usare al posto di `core.notifiche`); nei template `{{ op_id|etichetta_op }}`.
 - Testata comune `email/_testata.html`; oggetti nella forma «P/N · OP · AN — cosa». Un tipo di mail nuovo va in `AnomalieEmailLog.Kind`, in `ANOMALIE_MAIL_FLUSSI` e in `automazioni/mail_inviate.py` (lo controlla `tests_mail_testi`).
-- I solleciti di `flusso.solleciti` partono dal lunedì al venerdì fra `tempi_ora_inizio` e `tempi_ora_fine` (`tasks.run_anomalie_escalation`).
+- I solleciti di `flusso.solleciti` (compiti scaduti, risposta cliente/terzista in ritardo) partono dal lunedì al venerdì fra `tempi_ora_inizio` e `tempi_ora_fine` (`tasks.run_anomalie_escalation`). Le richieste di informazioni non si sollecitano più (22/12/2026).
+
+## Meno mail ripetute (22/12/2026)
+
+Misura in produzione sui 30 giorni prima: 751 mail, 1.753 recapiti a 28 persone.
+
+- Richieste di informazioni: la notifica nel portale resta immediata, la mail va in coda (`AnomaliaRichiestaInfo.mail_il` vuoto, migrazione `anomalie 0044_richieste_info_mail_per_op`, che segna come già mandate le richieste esistenti). `qualita_mail.invia_richieste_in_attesa`, chiamata da `tasks.run_anomalie_pending_notifications`, manda una mail per persona e OP con tutte le domande quando l'ultima sull'OP ha `incaricati.MINUTI_ATTESA_MAIL` minuti. Con una domanda sola la mail è quella di prima; con più domande c'è una tabella e un solo link «Rispondi» per tutte (`rispondi_info` con più `anomalie_ids`). Le domande già risposte o su anomalie chiuse non partono. Se non parte nessuna mail del gruppo si ritenta (`mail_tentativi`, al massimo `MAX_TENTATIVI_MAIL`).
+- Niente solleciti automatici delle richieste di informazioni: prima erano 73 in 30 giorni, 32 dei quali a mezzanotte.
+- Riepilogo modifiche, oggetto fisso «P/N … · OP … — Riepilogo anomalie» e intestazioni `intestazioni_conversazione_op` (`Thread-Index` con i primi 22 byte ricavati dall'OP, `Thread-Topic`, `References`/`In-Reply-To` su una radice fissa): in Outlook una conversazione per OP; RDC/cliente/chiuse nella prima riga del testo (`send_and_log_email` accetta `headers`; il «Reinvia» del log non le rimette). Non lo riceve chi ha fatto tutte le modifiche (`email_autore_unico` su `modified_by_legacy_id`) né l'operatore del controllo (`controllo_service._email_operatore`). Attesa portata a 60 minuti da Configurazione → Notifiche («Riepilogo decisioni: invio dopo minuti di pausa», massimo 120).
+- Riepilogo modifiche: in `controllo_service.invia_mail_controllo` capocommessa, CAR e persone in copia della mail «Decisione richiesta» non ricevono anche il riepilogo (`exclude_emails`), e l'anteprima dei destinatari (`destinatari_display`) li toglie dalla riga «Riepilogo». Chi decide dal link della mail (`mail_action_views`) non riceve il riepilogo della propria decisione.
 
 ## Statistiche con l'ambito dell'utente (02/11/2026)
 

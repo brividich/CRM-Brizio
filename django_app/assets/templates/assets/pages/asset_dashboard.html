@@ -9,8 +9,7 @@
     Aggiorna
   </button>
   <button type="button" class="btn btn-secondary" onclick="adOpenCustomize()">Personalizza</button>
-  <a class="btn btn-secondary" href="{% url 'assets:asset_quick_report' %}">Segnala un guasto</a>
-  <a class="btn btn-primary" href="{% url 'assets:wo_list' %}?create=1">+ Nuovo intervento</a>
+  <a class="btn btn-primary" href="{% url 'assets:asset_quick_report' %}">Segnala un guasto</a>
 {% endblock %}
 
 {% block assets_shell_head %}
@@ -452,7 +451,6 @@ body.theme-dark details.ad-cats-more > summary{color:#93c5fd}
         <p class="ad-empty">Nessun intervento aperto.</p>
         {% endif %}
         <div class="ad-panel-foot">
-          <a class="ad-foot-link cta" href="{% url 'assets:wo_list' %}?create=1">+ Nuovo intervento</a>
           <a class="ad-foot-link" href="{% url 'assets:wo_list' %}?status=OPEN">Tutti gli OdL aperti &rsaquo;</a>
         </div>
       </div>

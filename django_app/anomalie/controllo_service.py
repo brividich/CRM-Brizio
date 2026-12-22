@@ -597,6 +597,10 @@ def destinatari_display(op_id: str, extra: list | None = None, car: dict | None 
         logger.warning("controllo: destinatari non risolti op=%s", op_id, exc_info=True)
         return {"to": "", "cc": "", "to_email": "", "cc_email": "", "extra": extra_out, **liste}
     nome = lambda rec: (rec.get("display") or rec.get("email") or "") if rec else ""  # noqa: E731
+    # Chi ha già la mail con il link non riceve anche il riepilogo (come in invia_mail_controllo).
+    gia = {str(e or "").strip().lower() for e in [*(r.get("email") for r in (primary, secondary) if r),
+                                                  *(d["email"] for d in extra_out)] if e}
+    liste["riepilogo"] = [p for p in liste["riepilogo"] if p["email"].strip().lower() not in gia]
     return {
         "to": nome(primary),
         "cc": nome(secondary),
@@ -767,6 +771,21 @@ def stati_superficie_configurati() -> bool:
         return False
 
 
+def _email_operatore(controllo) -> list[str]:
+    """Chi ha fatto il controllo non riceve il riepilogo del proprio controllo."""
+    try:
+        from core.legacy_utils import get_legacy_user
+
+        from .automazioni_service import contatto_operatore
+
+        legacy = get_legacy_user(controllo.operatore) if controllo.operatore_id else None
+        email = contatto_operatore(legacy.pk)[0] if legacy is not None else ""
+    except Exception:
+        logger.warning("controllo %s: operatore non risolto", controllo.pk, exc_info=True)
+        return []
+    return [email] if email else []
+
+
 def invia_mail_controllo(controllo) -> dict:
     """Manda al capocommessa (in copia il CAR) la mail con il link di decisione per
     le anomalie del controllo non ancora comunicate. Idempotente: svuota la coda
@@ -837,7 +856,8 @@ def invia_mail_controllo(controllo) -> dict:
     controllo.save(update_fields=["da_notificare", "ultima_mail_at", "mail_tentativi", "mail_errore", "updated_at"])
 
     # Copia di riepilogo (senza link) al segnalante e alla lista fissa «conferma
-    # aggiornamenti», come per ogni altro salvataggio; CC/CAR hanno già la mail sopra.
+    # aggiornamenti», come per ogni altro salvataggio; chi ha già la mail sopra (capocommessa,
+    # CAR, copie) non la riceve una seconda volta, anche se è nella lista fissa.
     try:
         send_anomalie_update_confirmation(
             op_id=controllo.op_id,
@@ -854,6 +874,7 @@ def invia_mail_controllo(controllo) -> dict:
             ],
             source_label=f"Controllo OP · fase {controllo.fase} · {controllo.operatore_display}",
             include_op_recipients=False,
+            exclude_emails=[primary["email"], *cc, *_email_operatore(controllo)],
             nuove=True,
         )
     except Exception:

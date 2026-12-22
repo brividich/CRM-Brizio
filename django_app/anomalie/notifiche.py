@@ -151,8 +151,12 @@ def stato_pannello() -> dict:
         },
         {
             "code": "riepilogo", "titolo": "Riepilogo modifiche",
-            "quando": "5 minuti dopo l'ultima modifica sull'OP; dalla pagina della mail parte subito.",
-            "auto": "Chi ha segnalato, capocommessa e CAR dell'OP.",
+            "quando": "Dopo i minuti di pausa sull'OP impostati qui sotto («Riepilogo decisioni: invio dopo minuti di "
+                      "pausa»); dalla pagina della mail parte subito. Oggetto uguale per l'OP: in Outlook i riepiloghi "
+                      "dello stesso OP stanno in una conversazione sola, con RDC, cliente e chiuse in cima al testo.",
+            "auto": "Chi ha segnalato, capocommessa e CAR dell'OP. Non lo riceve chi ha già la mail «Decisione "
+                    "richiesta» dello stesso controllo, chi ha fatto il controllo, chi ha appena deciso dalla mail "
+                    "né chi ha fatto lui tutte le modifiche del riepilogo.",
             "liste": ["conferma_aggiornamenti", "rdc_segnalazione"],
             "toggle": None, "attiva": True, "log": "conferma_aggiornamenti", "motore": "anomalie_pending_notifications",
         },
@@ -185,8 +189,9 @@ def stato_pannello() -> dict:
             "liste": [], "toggle": None, "attiva": True, "log": "messaggi", "motore": "anomalie_pending_notifications",
         },
         {
-            "code": "richieste_info", "titolo": "Richieste di informazioni, risposte e solleciti",
-            "quando": "Subito, alla domanda e alla risposta; sollecito una volta al giorno se la risposta è in ritardo.",
+            "code": "richieste_info", "titolo": "Richieste di informazioni e risposte",
+            "quando": "Domande: notifica subito; mail una sola per persona e OP con tutte le domande, 10 minuti dopo "
+                      "l'ultima domanda sull'OP. Risposte: subito. Nessun sollecito automatico.",
             "auto": "Chi deve rispondere; alla risposta, chi aveva chiesto.", "liste": [],
             "toggle": None, "attiva": True, "log": "richiesta_info", "motore": "",
         },

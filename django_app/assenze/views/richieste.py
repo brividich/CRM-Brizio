@@ -1231,7 +1231,7 @@ def gestione_assenze(request):
     )
     if not e_capo:
         richieste_da_approvare = []
-    richieste_personali = _helpers._load_personal(name, email, limit=40)
+    richieste_personali = _helpers._load_personal(name, email, limit=40, prima_aperte=True)
     solleciti_assenze.annota_richieste_personali(richieste_personali)
 
     # Le richieste dei propri dipendenti gia' decise: senza queste la pagina
@@ -1511,11 +1511,9 @@ def api_mia_assenza_update(request, item_id: int):
 
     # Verifica appartenenza: solo la propria richiesta
     name, email, _ = _helpers._legacy_identity(request)
-    rec_nome = str(current.get("copia_nome") or "").strip().upper()
     rec_email = str(current.get("email_esterna") or "").strip().upper()
-    user_nome = str(name or "").strip().upper()
     user_email = str(email or "").strip().upper()
-    is_own = (user_nome and rec_nome == user_nome) or (user_email and rec_email == user_email)
+    is_own = _helpers._stesso_nome(current.get("copia_nome"), name) or (user_email and rec_email == user_email)
     if not is_own:
         return _helpers._json_error("Puoi modificare solo le tue richieste.", status=403)
 

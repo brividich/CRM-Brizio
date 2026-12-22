@@ -157,7 +157,10 @@ class RiepilogoChiusaTests(TestCase):
         msg = self._invia([{"id": 320, "chiudere": 1, "avanzamento": "Azione di recupero"}],
                           [{"id": 320, "seriale": "SN-1", "avanzamento": "Azione di recupero", "chiudere": False,
                             "azione_effettuata": "Riparazione · pezzo riverificato conforme"}])
-        self.assertTrue(msg.subject.endswith("· 1 chiusa"), msg.subject)
+        # Oggetto fisso per l'OP (una conversazione sola in Outlook): le chiuse stanno nel testo.
+        self.assertTrue(msg.subject.endswith("— Riepilogo anomalie"), msg.subject)
+        self.assertTrue(msg.body.splitlines()[0].endswith("· 1 chiusa"), msg.body[:80])
+        self.assertIn("Thread-Index", msg.extra_headers)
         self.assertIn("[Chiusa]", msg.body)
         self.assertIn("Azione effettuata: Riparazione", msg.body)
         html = msg.alternatives[0][0]
@@ -168,4 +171,36 @@ class RiepilogoChiusaTests(TestCase):
         msg = self._invia([{"id": 321, "chiudere": 0, "avanzamento": "In attesa"}],
                           [{"id": 321, "seriale": "SN-2", "avanzamento": "Accetto lo stato", "chiudere": True}])
         self.assertNotIn("chius", msg.subject)
+        self.assertNotIn("chius", msg.body.splitlines()[0])
         self.assertNotIn("[Chiusa]", msg.body)
+
+
+class RiepilogoConversazioneTests(SimpleTestCase):
+    """Riepiloghi dello stesso OP nella stessa conversazione; chi ha modificato non lo riceve."""
+
+    def test_stesso_op_stessa_testa_del_thread_index(self):
+        import base64
+        import datetime as _dt
+
+        from anomalie.mail_action_service import intestazioni_conversazione_op
+
+        t = _dt.datetime(2026, 12, 22, 9, 0, tzinfo=_dt.timezone.utc)
+        a = intestazioni_conversazione_op("OP/2026/0555", "[Novicrom Hub] OP OP/2026/0555 — Riepilogo anomalie", t)
+        b = intestazioni_conversazione_op("op/2026/0555 ", "x", t + _dt.timedelta(hours=2))
+        c = intestazioni_conversazione_op("OP/2026/0556", "x", t)
+        ia, ib, ic = (base64.b64decode(h["Thread-Index"]) for h in (a, b, c))
+        self.assertEqual((len(ia), ia[:22]), (27, ib[:22]))
+        self.assertNotEqual(ia[22:], ib[22:])
+        self.assertNotEqual(ia[:22], ic[:22])
+        self.assertEqual(a["References"], b["References"])
+        self.assertEqual(a["Thread-Topic"], "OP OP/2026/0555 — Riepilogo anomalie")
+
+    def test_autore_unico_escluso_piu_autori_no(self):
+        from anomalie.mail_action_service import email_autore_unico
+
+        with patch("anomalie.automazioni_service.contatto_operatore",
+                   side_effect=lambda uid: (f"u{uid}@example.test", "")):
+            self.assertEqual(email_autore_unico([{"modified_by_legacy_id": 7}, {"modified_by_legacy_id": 7}]),
+                             ["u7@example.test"])
+            self.assertEqual(email_autore_unico([{"modified_by_legacy_id": 7}, {"modified_by_legacy_id": 8}]), [])
+            self.assertEqual(email_autore_unico([{"modified_by_legacy_id": 7}, {}]), [])

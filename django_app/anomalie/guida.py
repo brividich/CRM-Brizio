@@ -116,7 +116,8 @@ SEZIONI: list[dict] = [
                 "per qualunque altro collega «+ Aggiungi persona» e cercalo per nome, cognome o email. La × lo toglie.",
                 "Nelle righe «Riepilogo» e «Se RDC» vedi anche chi riceve il riepilogo senza link, dalle liste di "
                 "Configurazione → Notifiche («Riepilogo modifiche» sempre, «RDC / segnalazione cliente» solo se "
-                "un'anomalia è da aprire RDC o da segnalare al cliente). Lo stesso riquadro torna nel «Riepilogo del "
+                "un'anomalia è da aprire RDC o da segnalare al cliente). Chi è già in «A» o «In copia» non riceve "
+                "anche il riepilogo. Lo stesso riquadro torna nel «Riepilogo del "
                 "controllo», dove puoi ancora aggiungere o togliere persone prima di «Conferma e termina».",
                 "Premi «Inizia controllo».",
             ]),
@@ -657,8 +658,9 @@ SEZIONI: list[dict] = [
                 "scrivi cosa serve e, se vuoi, «entro il». La mail porta la domanda nell'oggetto e nel titolo, chi chiede, entro quando e i "
                 "dati dell'anomalia (P/N, S/N, misure fuori tolleranza, dove sono i pezzi), con il link per rispondere "
                 "senza accesso. L'avanzamento qualità diventa «In attesa chiarimenti» e l'anomalia è in carico a loro "
-                "finché non rispondono; senza risposta parte un sollecito al giorno dalla data indicata (senza data, "
-                "dopo 3 giorni; al massimo 5). La risposta torna a te con notifica e mail e l'anomalia ricompare fra le "
+                "finché non rispondono. La notifica nel portale arriva subito; la mail parte 10 minuti dopo l'ultima "
+                "domanda sull'OP, una sola per persona con tutte le domande, e si risponde a tutte nella stessa "
+                "pagina. Non ci sono solleciti automatici: la data «entro il» resta come promemoria. La risposta torna a te con notifica e mail e l'anomalia ricompare fra le "
                 "tue con «Risposta di …». Anche capocommessa e controllore possono chiedere a te: la "
                 "richiesta compare in cima con «Rispondi».",
                 "La decisione qualità entra nel riepilogo delle modifiche dell'OP.",
@@ -765,6 +767,10 @@ SEZIONI: list[dict] = [
                   "aziendali entri in automatico con l'utente Windows; da telefono o fuori rete si apre il login e, dopo "
                   "l'accesso, arrivi comunque all'OP. Il pulsante non contiene credenziali: inoltrare la mail non dà "
                   "accesso a nessuno."),
+            ("p", "Il riepilogo delle modifiche ha sempre lo stesso oggetto per l'OP («P/N … · OP … — Riepilogo "
+                  "anomalie»): in Outlook i riepiloghi dello stesso OP stanno in una conversazione sola e la prima "
+                  "riga dice cosa c'è (da aprire RDC, da segnalare al cliente, modifiche, chiuse). Non ricevi il "
+                  "riepilogo delle modifiche fatte solo da te."),
             ("p", "«Non voglio più aggiornamenti su questo OP», in fondo alla mail di decisione e al riepilogo, apre "
                   "la pagina «Aggiornamenti per OP» con il tuo accesso: confermi lì e vale solo per te e solo per "
                   "quell'OP. Non ricevi più copia della mail di decisione, riepilogo, decisioni, OP completato e "

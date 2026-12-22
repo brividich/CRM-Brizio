@@ -177,7 +177,7 @@ class FattaOggiTests(TestCase):
         for occ, expected in ((self.occurrence, "DONE"), (ok2, "DONE"), (doc, "OPEN")):
             occ.refresh_from_db()
             self.assertEqual(occ.status, expected)
-        self.assertContains(response, "2 registrate oggi, 1 esclusa (richiedono allegato o sono esterne)")
+        self.assertContains(response, "2 registrate oggi, 1 esclusa (richiedono allegato, sono a contatore o esterne)")
 
 
 # ---------------------------------------------------------------------------

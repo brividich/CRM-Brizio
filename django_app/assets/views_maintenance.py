@@ -46,6 +46,7 @@ from .forms_maintenance import (
     OccurrenceBulkCompletionForm,
     OccurrenceCompletionForm,
     OccurrenceFilterForm,
+    OccurrenceQuickBulkForm,
     WorkOrderFromOccurrencesForm,
     category_with_descendants,
 )
@@ -125,6 +126,11 @@ _OCCURRENCE_SELECT = (
     "work_order__assigned_to",
     "supplier",
 )
+
+
+def q_il_mio_lavoro(user) -> Q:
+    """Cio' che e' mio piu' cio' che non e' di nessuno: coda di «Da fare» e della home."""
+    return Q(work_order__isnull=True) | Q(work_order__assigned_to__isnull=True) | Q(work_order__assigned_to=user)
 
 
 def _base_occurrence_queryset():
@@ -450,11 +456,7 @@ def maintenance_da_fare(request: HttpRequest) -> HttpResponse:
     mine_param = _clean_string(request.GET.get("mio"))
     only_mine = mine_param == "1" if mine_param in {"0", "1"} else (can_execute and not can_plan)
     if only_mine:
-        queryset = queryset.filter(
-            Q(work_order__isnull=True)
-            | Q(work_order__assigned_to__isnull=True)
-            | Q(work_order__assigned_to=request.user)
-        )
+        queryset = queryset.filter(q_il_mio_lavoro(request.user))
     rows = _decorate(list(queryset[:DA_FARE_MAX_RIGHE]), today=today)
     # Oltre il limite la pagina lo dice, invece di mostrare numeri contati su una lista tagliata.
     rows_total = queryset.count() if len(rows) >= DA_FARE_MAX_RIGHE else len(rows)
@@ -604,7 +606,6 @@ def maintenance_da_fare(request: HttpRequest) -> HttpResponse:
             "can_execute": can_execute,
             "only_mine": only_mine,
             "mine_tabs": _tab_links(request, "mio", [("1", "Il mio lavoro"), ("0", "Tutto")], "1" if only_mine else "0"),
-            "workorder_form": WorkOrderFromOccurrencesForm(),
             "scoped_reparti": scoped_reparti,
         },
     )
@@ -931,7 +932,6 @@ def maintenance_scadenze(request: HttpRequest) -> HttpResponse:
             ),
             "can_plan": can_plan_maintenance(request),
             "can_execute": can_execute_maintenance(request),
-            "workorder_form": WorkOrderFromOccurrencesForm(),
             "scoped_reparti": scoped_reparti,
         },
     )
@@ -1516,7 +1516,6 @@ def _responsabile_response(request: HttpRequest) -> HttpResponse:
             "conflicts": conflicts[:40],
             "can_plan": can_plan_maintenance(request),
             "can_execute": can_execute_maintenance(request),
-            "workorder_form": WorkOrderFromOccurrencesForm(),
             "workorder_bulk_form": _workorder_bulk_form(),
             "can_bulk_workorders": can_execute_maintenance(request),
         },
@@ -1747,7 +1746,6 @@ def maintenance_plan_detail(request: HttpRequest, plan_id: int) -> HttpResponse:
             "can_manage": can_manage_maintenance_plans(request),
             "can_plan": can_plan_maintenance(request),
             "can_execute": can_execute_maintenance(request),
-            "workorder_form": WorkOrderFromOccurrencesForm(),
         },
     )
 
@@ -2980,7 +2978,7 @@ def occurrence_quick_complete(request: HttpRequest, occurrence_id: int) -> HttpR
 @login_required
 @require_POST
 def occurrence_quick_complete_bulk(request: HttpRequest) -> HttpResponse:
-    """«Segna come fatte oggi» sulle manutenzioni selezionate in «Da fare».
+    """«Segna come fatte» sulle manutenzioni selezionate, nella data indicata (vuota = oggi).
 
     Una transazione per manutenzione: una che fallisce non annulla le altre. Quelle
     che richiedono il documento o sono esterne vengono escluse e contate.
@@ -2993,10 +2991,17 @@ def occurrence_quick_complete_bulk(request: HttpRequest) -> HttpResponse:
         messages.error(request, "Seleziona almeno una manutenzione.")
         return redirect(back)
 
+    form = OccurrenceQuickBulkForm(request.POST)
+    if not form.is_valid():
+        messages.error(request, " ".join(form.errors.get("completed_on", ["Data non valida."])))
+        return redirect(back)
+    completed_on = form.cleaned_data["completed_on"]
+    quando = "oggi" if completed_on == timezone.localdate() else f"il {completed_on:%d/%m/%Y}"
+    note = QUICK_COMPLETE_NOTE if quando == "oggi" else "Registrata con «Segna come fatte»"
+
     registrate: list[MaintenanceOccurrence] = []
     escluse: list[str] = []
     fallite: list[str] = []
-    today = timezone.localdate()
     for occurrence in occurrences:
         etichetta = f"{occurrence.asset.asset_tag or occurrence.asset.name} · {occurrence.plan.label}"
         reason = occurrence.quick_complete_block_reason
@@ -3006,7 +3011,7 @@ def occurrence_quick_complete_bulk(request: HttpRequest) -> HttpResponse:
         try:
             with transaction.atomic():
                 domain.complete_occurrence(
-                    occurrence, completed_on=today, user=request.user, notes=QUICK_COMPLETE_NOTE,
+                    occurrence, completed_on=completed_on, user=request.user, notes=note,
                     downtime_minutes=None,
                 )
         except domain.OccurrenceCompletionError as exc:
@@ -3016,14 +3021,76 @@ def occurrence_quick_complete_bulk(request: HttpRequest) -> HttpResponse:
     for work_order in {occ.work_order_id: occ.work_order for occ in registrate if occ.work_order_id}.values():
         domain.close_workorder_if_complete(work_order, user=request.user)
 
-    riepilogo = f"{len(registrate)} registrat{'a' if len(registrate) == 1 else 'e'} oggi"
+    riepilogo = f"{len(registrate)} registrat{'a' if len(registrate) == 1 else 'e'} {quando}"
     if escluse:
-        riepilogo += f", {len(escluse)} esclus{'a' if len(escluse) == 1 else 'e'} (richiedono allegato o sono esterne)"
+        riepilogo += f", {len(escluse)} esclus{'a' if len(escluse) == 1 else 'e'} (richiedono allegato, sono a contatore o esterne)"
     (messages.success if registrate else messages.warning)(request, riepilogo + ".")
     if escluse:
         messages.info(request, "Escluse: " + "; ".join(escluse) + ".")
     if fallite:
         messages.warning(request, "Non registrate: " + "; ".join(fallite) + ".")
+    return redirect(back)
+
+
+@login_required
+@require_POST
+def occurrence_register_bulk(request: HttpRequest) -> HttpResponse:
+    """«Registra tutte»: le manutenzioni selezionate con data, note e rapporto unico.
+
+    A differenza di «Segna come fatte» accetta anche le esterne e quelle con documento
+    obbligatorio (se il rapporto c'e'). Ogni manutenzione si chiude per conto suo: chi non
+    si puo' registrare resta aperta e viene detta per nome.
+    """
+    back = _safe_back_url(request, reverse("assets:maintenance_da_fare"))
+    if not can_execute_maintenance(request):
+        return _deny(request, "Non hai i permessi per registrare le manutenzioni.")
+    occurrences = _selected_occurrences(request)
+    if not occurrences:
+        messages.error(request, "Seleziona almeno una manutenzione.")
+        return redirect(back)
+    form = OccurrenceBulkCompletionForm(request.POST, request.FILES)
+    if not form.is_valid():
+        messages.error(request, "Niente registrato. " + " ".join(e for errs in form.errors.values() for e in errs))
+        return redirect(back)
+
+    completed_on = form.cleaned_data["completed_on"]
+    upload = form.cleaned_data.get("attachment") or None
+    allegato = None
+    registrate: list[MaintenanceOccurrence] = []
+    saltate: list[str] = []
+    for occurrence in occurrences:
+        etichetta = f"{occurrence.asset.asset_tag or occurrence.asset.name} · {occurrence.plan.label}"
+        if occurrence.is_meter_based:
+            saltate.append(f"{etichetta} (a contatore: serve il valore letto)")
+            continue
+        try:
+            # Il file si salva una volta sola: le altre riusano lo stesso rapporto.
+            if upload is not None and allegato is None:
+                upload.seek(0)
+            _following, creato = _complete_with_attachment(
+                occurrence,
+                user=request.user,
+                upload=upload if allegato is None else None,
+                shared_attachment=allegato,
+                completed_on=completed_on,
+                notes=form.cleaned_data.get("notes") or "",
+            )
+        except domain.OccurrenceCompletionError as exc:
+            saltate.append(f"{etichetta} ({exc})")
+            continue
+        allegato = allegato or creato
+        registrate.append(occurrence)
+    for work_order in {occ.work_order_id: occ.work_order for occ in registrate if occ.work_order_id}.values():
+        domain.close_workorder_if_complete(work_order, user=request.user)
+
+    if registrate:
+        una = len(registrate) == 1
+        messages.success(
+            request,
+            f"{len(registrate)} manutenzion{'e' if una else 'i'} registrat{'a' if una else 'e'} il {completed_on:%d/%m/%Y}.",
+        )
+    if saltate:
+        messages.warning(request, "Non registrate: " + "; ".join(saltate) + ".")
     return redirect(back)
 
 

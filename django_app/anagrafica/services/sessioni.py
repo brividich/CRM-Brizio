@@ -155,8 +155,9 @@ def apri(a, richiesta: R, *, da_sola: bool = False) -> S:
             riga.fine_prevista = timezone.localdate() + timedelta(days=riga.voce.giorni_previsti)
             riga.save(update_fields=["fine_prevista"])
             col_percorso += 1
+    quando = ", all'approvazione" if da_sola else ""
     _evento(sessione, a, "Sessione aperta", dopo=sessione.get_stato_display(),
-            nota=f"Dalla richiesta {richiesta.codice}{', all\u0027approvazione' if da_sola else ''}. Da formare: {len(nuove)}. "
+            nota=f"Dalla richiesta {richiesta.codice}{quando}. Da formare: {len(nuove)}. "
                  f"Già al livello richiesto, fuori dalla sessione: {gia}."
                  + (f" Fine prevista dal percorso della mansione: {col_percorso}." if col_percorso else ""))
     rq._evento(richiesta, a, "Sessione formativa aperta", dopo=sessione.codice)

@@ -1,49 +1,55 @@
-{% comment %}Barra "crea OdL" delle tabelle di manutenzioni selezionabili (_occurrence_rows con selectable).
-   Ctrl+clic su una riga la seleziona (_multiselect_script).
-   Serve workorder_form e can_plan nel contesto. Le checkbox puntano a form="md-bulk-form",
-   quindi si seleziona anche fra tabelle e gruppi diversi, di asset diversi.{% endcomment %}
-{% if can_plan %}
-  <form class="md-bulk" id="md-bulk-form" method="post" action="{% url 'assets:occurrence_create_workorder' %}">
+{% comment %}Barra delle manutenzioni selezionate (_occurrence_rows con selectable): le registra
+   tutte come fatte nella data indicata. Ctrl+clic su una riga la seleziona (_multiselect_script).
+   Serve can_execute nel contesto. Le checkbox puntano a form="md-bulk-form", quindi si seleziona
+   anche fra tabelle e gruppi diversi, di asset diversi.{% endcomment %}
+{% if can_execute %}
+  <form class="md-bulk" id="md-bulk-form" method="post" action="{% url 'assets:occurrence_quick_complete_bulk' %}">
     {% csrf_token %}
     <input type="hidden" name="next" value="{{ request.get_full_path }}">
     <span class="md-bulk-count"><span data-md-count>0</span> selezionate</span>
-    <div class="md-field"><label for="{{ workorder_form.title.id_for_label }}">Titolo</label>{{ workorder_form.title }}</div>
-    <div class="md-field"><label for="{{ workorder_form.assigned_to.id_for_label }}">Assegna a</label>{{ workorder_form.assigned_to }}</div>
-    <div class="md-field"><label for="{{ workorder_form.supplier.id_for_label }}">Ditta esterna</label>{{ workorder_form.supplier }}</div>
-    <div class="md-field"><label for="{{ workorder_form.due_at.id_for_label }}">Entro</label>{{ workorder_form.due_at }}</div>
-    <label class="md-field md-field-check" style="align-self:center"><span>{{ workorder_form.split_by_asset }} {{ workorder_form.split_by_asset.label }}</span></label>
-    <button type="submit" class="btn btn-primary">Crea ordine di lavoro</button>
-    {% if can_execute %}
-      <div class="md-field"><label for="{{ workorder_form.completed_on.id_for_label }}">Eseguite il</label>{{ workorder_form.completed_on }}</div>
-      <button type="submit" class="btn btn-primary" name="action" value="create_and_complete"
-              title="Crea l'ordine di lavoro e registra subito le manutenzioni selezionate come eseguite: l'intervento si chiude.">Crea OdL e chiudi intervento</button>
-    {% endif %}
+    <button type="button" class="btn btn-sm btn-secondary" data-md-clear>Deseleziona</button>
+    <div class="md-field"><label for="md-bulk-date">Fatte il</label><input type="date" id="md-bulk-date" name="completed_on" value="{% now 'Y-m-d' %}" required></div>
+    {% include "assets/components/_registra_tutte.html" %}
+    <button type="submit" class="btn btn-secondary" title="Registra le selezionate con questa data, senza note. Restano escluse quelle che richiedono il documento, a contatore o esterne.">&#10003; Segna come fatte</button>
   </form>
   <script>
   (function () {
     var bar = document.getElementById('md-bulk-form');
     if (!bar) { return; }
     var counter = bar.querySelector('[data-md-count]');
+    function ambito(testa) { return testa.closest('[data-md-scope], table'); }
+    function tutte() { return document.querySelectorAll('[data-md-check]'); }
     function refresh() {
       // Valori distinti: la stessa manutenzione puo' stare in due liste della pagina.
       var ids = {};
-      document.querySelectorAll('[data-md-check]:checked').forEach(function (box) { ids[box.value] = true; });
+      tutte().forEach(function (box) { if (box.checked) { ids[box.value] = true; } });
       var checked = Object.keys(ids).length;
       counter.textContent = checked;
       bar.classList.toggle('is-visible', checked > 0);
+      document.querySelectorAll('[data-md-check-all]').forEach(function (testa) {
+        var scope = ambito(testa);
+        if (!scope) { return; }
+        var caselle = scope.querySelectorAll('[data-md-check]');
+        var spuntate = scope.querySelectorAll('[data-md-check]:checked').length;
+        testa.checked = caselle.length > 0 && spuntate === caselle.length;
+        testa.indeterminate = spuntate > 0 && spuntate < caselle.length;
+      });
+    }
+    function imposta(box, valore) {
+      box.checked = valore;
+      box.dispatchEvent(new Event('change', { bubbles: true }));
     }
     document.addEventListener('change', function (event) {
       var target = event.target;
       if (target.matches('[data-md-check-all]')) {
-        // L'ambito e' la tabella, oppure un elenco marcato data-md-scope (Panoramica).
-        var scope = target.closest('[data-md-scope], table');
-        if (!scope) { return; }
-        scope.querySelectorAll('[data-md-check]').forEach(function (box) {
-          box.checked = target.checked;
-          box.dispatchEvent(new Event('change', { bubbles: true }));
-        });
+        var scope = ambito(target), valore = target.checked;
+        if (scope) { scope.querySelectorAll('[data-md-check]').forEach(function (box) { imposta(box, valore); }); }
       }
-      if (target.matches('[data-md-check], [data-md-check-all]')) { refresh(); }
+      // Dopo _multiselect_script, che allinea le caselle gemelle.
+      if (target.matches('[data-md-check], [data-md-check-all]')) { setTimeout(refresh, 0); }
+    });
+    bar.querySelector('[data-md-clear]').addEventListener('click', function () {
+      document.querySelectorAll('[data-md-check]:checked').forEach(function (box) { imposta(box, false); });
     });
     refresh();
   })();

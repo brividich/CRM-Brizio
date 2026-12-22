@@ -37,9 +37,20 @@ def run_anomalie_pending_notifications(threshold_minutes: int = 5) -> dict:
             logger.warning("run_anomalie_pending_notifications: affidate %s", affidate)
     except Exception:
         logger.exception("run_anomalie_pending_notifications: mail affidate non inviate")
+    # Richieste di informazioni: una mail per persona e OP con tutte le domande (stessa attesa).
+    richieste = {}
+    try:
+        from anomalie.qualita_mail import invia_richieste_in_attesa
+
+        richieste = invia_richieste_in_attesa()
+        if richieste.get("fallite") or richieste.get("abbandonate"):
+            logger.warning("run_anomalie_pending_notifications: richieste info %s", richieste)
+    except Exception:
+        logger.exception("run_anomalie_pending_notifications: mail delle richieste non inviate")
     try:
         result = flush_pending_update_notifications(threshold_minutes=threshold_minutes)
         result["affidate"] = affidate
+        result["richieste_info"] = richieste
         if result.get("sent"):
             logger.info(
                 "run_anomalie_pending_notifications: inviate=%s controllate=%s",

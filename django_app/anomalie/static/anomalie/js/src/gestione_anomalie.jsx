@@ -2738,7 +2738,7 @@
         aggiornaSn({ richieste_info: d.richieste || [], in_carico_a_me: false,
           ...(d.avanzamento_qualita ? { avanzamento_qualita: d.avanzamento_qualita } : {}) });
         const inv = d.invio || {};
-        flash({ ok: !errAll, text: `Domanda inviata${inv.inviate ? ` · ${inv.inviate} mail` : ""}${(inv.senza_email || []).length ? ` · senza email: ${inv.senza_email.join(", ")}` : ""}${esitoAllegati(files, errAll)}` }, errAll ? 9000 : 6000);
+        flash({ ok: !errAll, text: `Domanda inviata${inv.mail_in_coda ? ` · mail tra ${inv.minuti || 10} minuti, insieme alle altre domande dell'OP` : inv.inviate ? ` · ${inv.inviate} mail` : ""}${(inv.senza_email || []).length ? ` · senza email: ${inv.senza_email.join(", ")}` : ""}${esitoAllegati(files, errAll)}` }, errAll ? 9000 : 6000);
         loadOrdini();
       };
       const chatPasso = async (testo) => {

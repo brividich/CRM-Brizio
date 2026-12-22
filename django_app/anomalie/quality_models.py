@@ -573,10 +573,15 @@ class AnomaliaRichiestaInfo(models.Model):
     risposta_il = models.DateTimeField(null=True, blank=True)
     # Chi chiede: «qualita» (di serie), «cc» o «controllore». Le richieste vanno nei due sensi.
     mittente_ruolo = models.CharField(max_length=16, blank=True, default="qualita", db_default="qualita")
-    # Entro quando serve la risposta; passata la data parte il sollecito (uno al giorno).
+    # Entro quando serve la risposta (dal 22/12/2026 nessun sollecito automatico).
     scadenza = models.DateField(null=True, blank=True)
     sollecito_il = models.DateTimeField(null=True, blank=True)
     solleciti = models.PositiveSmallIntegerField(default=0, db_default=0)
+    # Mail ai destinatari: parte una sola per persona e OP, quando passano
+    # ``incaricati.MINUTI_ATTESA_MAIL`` minuti senza nuove domande sullo stesso OP
+    # (``qualita_mail.invia_richieste_in_attesa``). Vuoto = ancora da mandare.
+    mail_il = models.DateTimeField(null=True, blank=True, db_index=True)
+    mail_tentativi = models.PositiveSmallIntegerField(default=0, db_default=0)
     # Chi ha chiesto ha visto la risposta: fino ad allora l'anomalia torna in carico a lui.
     vista_il = models.DateTimeField(null=True, blank=True)
 

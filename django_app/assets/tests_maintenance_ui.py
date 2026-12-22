@@ -360,9 +360,9 @@ class WorkOrderBulkCompletionTests(MaintenanceUITestCase):
             allegato = occurrence.attachments.first()
             self.assertTrue(allegato.file.size > 0, "il secondo allegato non deve salvarsi vuoto")
 
-    def test_data_futura_rifiutata_e_niente_viene_chiuso(self):
+    def test_data_oltre_un_anno_rifiutata_e_niente_viene_chiuso(self):
         work_order = self._create_workorder()
-        domani = timezone.localdate() + timedelta(days=1)
+        domani = timezone.localdate() + timedelta(days=366)
 
         response = self.client.post(
             reverse("assets:workorder_occurrences_complete", args=[work_order.pk]),

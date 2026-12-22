@@ -1,570 +1,128 @@
 {% extends "assenze/base_shell.html" %}
+{% load static %}
 
-{% block title %}Assenze | Portale Applicativo{% endblock %}
-
-{% block assenze_shell_class %}abs-menu-shell{% endblock %}
+{% block title %}Riepilogo assenze | Portale Applicativo{% endblock %}
 
 {% block assenze_shell_head %}
-  <style>
-    .abs-recent-list { display: grid; gap: 10px; }
-    .abs-recent-item {
-      display: flex;
-      gap: 12px;
-      align-items: flex-start;
-      padding: 12px 14px;
-      border: 1px solid #e5edf5;
-      border-radius: 14px;
-      background: #fbfdff;
-    }
-    .abs-recent-dot {
-      width: 12px;
-      height: 12px;
-      margin-top: 5px;
-      border-radius: 999px;
-      flex-shrink: 0;
-      background: #94a3b8;
-    }
-    .abs-recent-dot.ok { background: #16a34a; }
-    .abs-recent-dot.wait { background: #f59e0b; }
-    .abs-recent-dot.no { background: #dc2626; }
-    .abs-recent-main { display: grid; gap: 4px; }
-    .abs-recent-title { font-size: 14px; font-weight: 800; color: #0f172a; }
-    .abs-recent-meta { font-size: 12px; color: #64748b; }
-    /* ── Dark mode ──────────────────────────────────────────────────────────── */
-    body.theme-dark .abs-recent-item { background:var(--surface-alt); border-color:var(--border); }
-    body.theme-dark .abs-recent-title { color:var(--text); }
-    body.theme-dark .abs-recent-meta  { color:var(--text-light); }
-
-    .abs-menu-shell {
-      gap: 14px;
-      align-content: start;
-      grid-auto-rows: max-content;
-    }
-    .abs-menu-hero {
-      align-items: center;
-      padding: 20px 22px;
-      border-radius: 16px;
-      background: linear-gradient(135deg, rgba(9, 54, 61, .96) 0%, rgba(15, 118, 110, .96) 58%, rgba(20, 184, 166, .94) 100%);
-      box-shadow: 0 14px 30px rgba(15, 118, 110, .16);
-    }
-    .abs-menu-hero .abs-hero-copy {
-      gap: 8px;
-      max-width: 720px;
-    }
-    .abs-menu-hero .abs-eyebrow {
-      padding: 5px 10px;
-      font-size: 10px;
-      letter-spacing: .06em;
-    }
-    .abs-menu-hero h1 { font-size: 28px; }
-    .abs-menu-hero p {
-      max-width: 680px;
-      font-size: 13px;
-      line-height: 1.5;
-    }
-    .abs-menu-hero .abs-hero-pill {
-      min-height: 26px;
-      padding: 0 10px;
-      font-size: 11px;
-    }
-    .abs-menu-hero .abs-hero-action {
-      min-height: 38px;
-      padding: 0 13px;
-      border-radius: 9px;
-      font-size: 12px;
-    }
-    .abs-menu-cards {
-      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-      gap: 10px;
-    }
-    .abs-menu-card {
-      min-height: 112px;
-      padding: 14px;
-      border-radius: 12px;
-      box-shadow: 0 6px 18px rgba(15, 23, 42, .035);
-      background: #fff;
-    }
-    .abs-menu-card:hover {
-      transform: translateY(-1px);
-      box-shadow: 0 10px 24px rgba(15, 23, 42, .07);
-    }
-    .abs-menu-card .abs-card-icon {
-      width: 38px;
-      height: 38px;
-      border-radius: 11px;
-      font-size: 15px;
-    }
-    .abs-menu-card .abs-card-content { gap: 5px; }
-    .abs-menu-card .abs-card-title { font-size: 14px; }
-    .abs-menu-card .abs-card-text {
-      font-size: 12px;
-      line-height: 1.45;
-    }
-    .abs-menu-card .abs-card-count {
-      min-width: 20px;
-      height: 20px;
-      padding: 0 6px;
-      font-size: 10px;
-    }
-    .abs-menu-recent {
-      border-radius: 14px;
-      box-shadow: 0 8px 24px rgba(15, 23, 42, .035);
-    }
-    .abs-menu-recent .abs-panel-head {
-      align-items: center;
-      padding: 14px 18px;
-    }
-    .abs-menu-recent .abs-panel-title { font-size: 19px; }
-    .abs-menu-recent .abs-panel-subtitle {
-      font-size: 13px;
-      line-height: 1.4;
-    }
-    .abs-menu-recent .abs-panel-body {
-      padding: 14px 18px;
-      gap: 10px;
-    }
-    .abs-menu-recent .abs-panel-badge {
-      min-height: 24px;
-      padding: 0 9px;
-      font-size: 11px;
-    }
-    .abs-panel-badge-link { text-decoration: none; }
-    .abs-menu-recent .abs-recent-list { gap: 8px; }
-    .abs-menu-recent .abs-recent-item {
-      gap: 10px;
-      align-items: center;
-      min-height: 48px;
-      padding: 9px 11px;
-      border-radius: 12px;
-    }
-    .abs-menu-recent .abs-recent-dot {
-      width: 9px;
-      height: 9px;
-      margin-top: 0;
-    }
-    .abs-menu-recent .abs-recent-main {
-      grid-template-columns: minmax(0, 1fr) auto;
-      gap: 10px;
-      align-items: center;
-      width: 100%;
-      min-width: 0;
-    }
-    .abs-menu-recent .abs-recent-title {
-      min-width: 0;
-      font-size: 13px;
-      overflow-wrap: anywhere;
-    }
-    .abs-menu-recent .abs-recent-meta {
-      text-align: right;
-      white-space: nowrap;
-    }
-    @media (min-width: 1320px) {
-      .abs-menu-cards { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-    }
-    @media (max-width: 900px) {
-      .abs-menu-hero { padding: 18px; }
-      .abs-menu-hero h1 { font-size: 25px; }
-    }
-    @media (max-width: 640px) {
-      .abs-menu-recent .abs-recent-main { grid-template-columns: 1fr; gap: 3px; }
-      .abs-menu-recent .abs-recent-meta {
-        text-align: left;
-        white-space: normal;
-      }
-    }
-
-    .abs-icon-sprite { display: none; }
-    .abs-menu-hero {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) minmax(260px, 330px);
-      gap: 18px;
-      position: relative;
-      overflow: hidden;
-      isolation: isolate;
-      padding: 22px;
-      background:
-        linear-gradient(145deg, rgba(8, 47, 53, .98) 0%, rgba(15, 118, 110, .96) 54%, rgba(34, 197, 194, .9) 100%),
-        repeating-linear-gradient(135deg, rgba(255,255,255,.08) 0 1px, transparent 1px 16px);
-    }
-    .abs-menu-hero::before {
-      content: "";
-      position: absolute;
-      inset: 0;
-      background:
-        linear-gradient(90deg, rgba(255,255,255,.13), transparent 36%),
-        linear-gradient(180deg, transparent, rgba(2, 6, 23, .12));
-      pointer-events: none;
-      z-index: -1;
-    }
-    .abs-menu-hero-main {
-      display: grid;
-      gap: 14px;
-      align-content: center;
-    }
-    .abs-menu-hero .abs-hero-copy { max-width: 760px; }
-    .abs-menu-hero .abs-eyebrow {
-      background: rgba(255,255,255,.18);
-      box-shadow: inset 0 1px 0 rgba(255,255,255,.18);
-    }
-    .abs-menu-hero .abs-hero-actions { gap: 9px; }
-    .abs-menu-hero .abs-hero-action {
-      gap: 8px;
-      box-shadow: inset 0 1px 0 rgba(255,255,255,.18);
-    }
-    .abs-menu-hero .abs-hero-action svg,
-    .abs-hero-stat-icon svg,
-    .abs-card-icon svg,
-    .abs-recent-icon svg {
-      width: 18px;
-      height: 18px;
-      fill: none;
-      stroke: currentColor;
-      stroke-width: 2;
-      stroke-linecap: round;
-      stroke-linejoin: round;
-    }
-    .abs-hero-aside {
-      display: grid;
-      gap: 10px;
-      align-content: stretch;
-      min-width: 0;
-    }
-    .abs-hero-stat {
-      display: flex;
-      align-items: center;
-      gap: 11px;
-      min-height: 60px;
-      padding: 12px;
-      border-radius: 14px;
-      border: 1px solid rgba(255,255,255,.2);
-      background: rgba(255,255,255,.13);
-      box-shadow: inset 0 1px 0 rgba(255,255,255,.16);
-      backdrop-filter: blur(8px);
-    }
-    .abs-hero-stat-icon {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 36px;
-      height: 36px;
-      flex: 0 0 36px;
-      border-radius: 12px;
-      color: #0f766e;
-      background: rgba(255,255,255,.92);
-    }
-    .abs-hero-stat-copy {
-      display: grid;
-      gap: 2px;
-      min-width: 0;
-    }
-    .abs-hero-stat-value {
-      color: #fff;
-      font-size: 18px;
-      font-weight: 900;
-      line-height: 1;
-    }
-    .abs-hero-stat-label {
-      color: rgba(255,255,255,.78);
-      font-size: 11px;
-      font-weight: 800;
-      text-transform: uppercase;
-    }
-    .abs-menu-cards { gap: 12px; }
-    .abs-menu-card {
-      --card-accent: #0f766e;
-      --card-soft: #ecfeff;
-      --card-ink: #0f766e;
-      position: relative;
-      overflow: hidden;
-      min-height: 126px;
-      border-color: color-mix(in srgb, var(--card-accent) 18%, #dbe5ef);
-      background:
-        linear-gradient(180deg, #ffffff 0%, #fbfdff 100%),
-        linear-gradient(135deg, var(--card-soft), transparent 70%);
-    }
-    .abs-menu-card::before {
-      content: "";
-      position: absolute;
-      left: 0;
-      top: 12px;
-      bottom: 12px;
-      width: 4px;
-      border-radius: 0 999px 999px 0;
-      background: var(--card-accent);
-    }
-    .abs-menu-card::after {
-      content: "";
-      position: absolute;
-      right: -38px;
-      top: -42px;
-      width: 110px;
-      height: 110px;
-      border-radius: 24px;
-      rotate: 16deg;
-      background: var(--card-soft);
-      opacity: .95;
-      z-index: 0;
-    }
-    .abs-menu-card > * {
-      position: relative;
-      z-index: 1;
-    }
-    .abs-menu-card .abs-card-icon {
-      color: var(--card-ink);
-      background: var(--card-soft);
-      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--card-accent) 22%, transparent);
-    }
-    .abs-menu-card:hover { border-color: var(--card-accent); }
-    .abs-card-request { --card-accent: #0f766e; --card-soft: #dffcf7; --card-ink: #0f766e; }
-    .abs-card-manage { --card-accent: #2563eb; --card-soft: #e8f0ff; --card-ink: #1d4ed8; }
-    .abs-card-calendar { --card-accent: #7c3aed; --card-soft: #f1eaff; --card-ink: #6d28d9; }
-    .abs-card-presence { --card-accent: #d97706; --card-soft: #fff4d6; --card-ink: #b45309; }
-    .abs-card-alerts { --card-accent: #e11d48; --card-soft: #ffe7ed; --card-ink: #be123c; }
-    .abs-card-admin { --card-accent: #475569; --card-soft: #eef2f7; --card-ink: #334155; }
-    .abs-menu-recent .abs-panel-head {
-      background:
-        linear-gradient(90deg, #fbfdff 0%, #f7fffc 48%, #fffaf1 100%);
-    }
-    .abs-menu-recent .abs-recent-item {
-      background: linear-gradient(180deg, #ffffff 0%, #fbfdff 100%);
-      transition: border-color .15s ease, transform .15s ease, box-shadow .15s ease;
-    }
-    .abs-menu-recent .abs-recent-item:hover {
-      transform: translateY(-1px);
-      border-color: #99f6e4;
-      box-shadow: 0 8px 18px rgba(15, 23, 42, .05);
-    }
-    .abs-recent-icon {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 30px;
-      height: 30px;
-      flex: 0 0 30px;
-      border-radius: 10px;
-      color: #64748b;
-      background: #f1f5f9;
-    }
-    .abs-recent-icon.ok { color: #15803d; background: #dcfce7; }
-    .abs-recent-icon.wait { color: #b45309; background: #fef3c7; }
-    .abs-recent-icon.no { color: #b91c1c; background: #fee2e2; }
-    .abs-menu-recent .abs-recent-dot { display: none; }
-    @media (max-width: 1080px) {
-      .abs-menu-hero { grid-template-columns: 1fr; }
-      .abs-hero-aside { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    }
-    @media (max-width: 760px) {
-      /* I tre riquadri restano su una riga: numero sopra, etichetta sotto, senza icona. */
-      .abs-hero-aside { gap: 8px; }
-      .abs-hero-stat { min-height: 0; padding: 9px 10px; border-radius: 12px; }
-      .abs-hero-stat-icon { display: none; }
-      .abs-hero-stat-label { font-size: 10px; overflow-wrap: anywhere; }
-    }
-    @media (max-width: 640px) {
-      .abs-menu-hero { padding: 16px; gap: 12px; }
-      .abs-menu-hero h1 { font-size: 22px; }
-      .abs-menu-hero-main { gap: 10px; }
-    }
-    body.theme-dark .abs-menu-card {
-      background: var(--surface);
-      border-color: var(--border);
-    }
-    body.theme-dark .abs-menu-card::after { opacity: .08; }
-    body.theme-dark .abs-menu-recent .abs-panel-head { background: var(--bg); }
-    body.theme-dark .abs-menu-recent .abs-recent-item { background: var(--surface-alt); }
-    body.theme-dark .abs-recent-icon { background: rgba(255,255,255,.08); }
-  
-/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
-body.theme-dark .abs-menu-hero .abs-eyebrow{background:rgba(255,255,255,.06)}
-body.theme-dark .abs-hero-stat{background:rgba(255,255,255,.06)}
-body.theme-dark .abs-hero-stat-icon{color:#86efac;background:var(--surface)}
-body.theme-dark .abs-menu-card{--card-soft:rgba(59,130,246,.18)}
-body.theme-dark .abs-card-request{--card-soft:var(--surface)}
-body.theme-dark .abs-card-manage{--card-soft:var(--surface)}
-body.theme-dark .abs-card-calendar{--card-soft:var(--surface)}
-body.theme-dark .abs-card-presence{--card-soft:var(--surface)}
-body.theme-dark .abs-card-alerts{--card-soft:var(--surface)}
-body.theme-dark .abs-card-admin{--card-soft:var(--surface-alt,#0f1b2d)}
-body.theme-dark .abs-recent-icon{color:var(--text-light)}
-body.theme-dark .abs-recent-icon.ok{color:#86efac;background:rgba(56,161,105,.18)}
-body.theme-dark .abs-recent-icon.wait{color:#fcd34d;background:rgba(214,158,46,.16)}
-body.theme-dark .abs-recent-icon.no{color:#fca5a5;background:rgba(229,62,62,.16)}
-</style>
+  <link rel="stylesheet" href="{% static 'assenze/css/le_mie_richieste.css' %}?v=20261122">
+  <link rel="stylesheet" href="{% static 'assenze/css/riepilogo.css' %}?v=20261222">
 {% endblock %}
 
 {% block assenze_shell_content %}
-  <section class="abs-hero abs-menu-hero">
-    <div class="abs-menu-hero-main">
-      <div class="abs-hero-copy">
-        <span class="abs-eyebrow">Modulo assenze</span>
-        <h1>Assenze</h1>
-        <p>Richiedi ferie e permessi, controlla lo stato e apri calendario o certificazioni da un unico punto.</p>
-        <div class="abs-hero-meta">
-          <span class="abs-hero-pill">{{ recenti|length }} moviment{{ recenti|length|pluralize:"o,i" }} recent{{ recenti|length|pluralize:"e,i" }}</span>
-          {% if assenze_can_view_calendar %}
-            <span class="abs-hero-pill">Calendario disponibile</span>
-          {% endif %}
-          {% if assenze_can_view_team %}
-            <span class="abs-hero-pill">{{ car_pending_count }} in attesa reparto</span>
-          {% endif %}
-        </div>
-      </div>
-      <div class="abs-hero-actions">
-        <a href="{% url 'assenze_richiesta' %}" class="abs-hero-action abs-hero-action-primary">
-          <svg aria-hidden="true"><use href="#abs-i-plus-file"></use></svg>
-          Nuova richiesta
-        </a>
-        <a href="{% url 'assenze_gestione' %}" class="abs-hero-action">
-          <svg aria-hidden="true"><use href="#abs-i-clipboard"></use></svg>
-          Apri gestione
-        </a>
-        {% if assenze_can_view_calendar %}
-          <a href="{% url 'assenze_calendario' %}" class="abs-hero-action">
-            <svg aria-hidden="true"><use href="#abs-i-calendar"></use></svg>
-            Calendario
-          </a>
+<div class="mr rp">
+  <header class="rp-head">
+    <h1>Assenze</h1>
+    <div class="mr-head-actions">
+      {% if assenze_can_view_calendar %}<a href="{% url 'assenze_calendario' %}" class="btn btn-secondary">Calendario</a>{% endif %}
+      <a href="{% url 'assenze_richiesta' %}" class="btn">Nuova richiesta</a>
+    </div>
+  </header>
+
+  <div class="rp-kpi">
+    <a class="rp-k" href="#mie-assenze">
+      <span>La mia prossima assenza</span>
+      <b>{% if rp_prossima %}{{ rp_prossima.periodo_label }}{% else %}Nessuna{% endif %}</b>
+      <small>{% if rp_prossima %}{{ rp_prossima.tipo }}{% if rp_prossima.durata_label %} · {{ rp_prossima.durata_label }}{% endif %}{% else %}in programma{% endif %}</small>
+    </a>
+    <a class="rp-k{% if rp_attesa %} is-wait{% endif %}" href="#mie-sospese">
+      <span>Mie richieste in sospeso</span>
+      <b>{{ rp_attesa|length }}</b>
+      <small>in attesa del capo</small>
+    </a>
+    {% if rp_team %}
+    <a class="rp-k{% if rp_coda.n %} is-wait{% endif %}" href="#da-decidere">
+      <span>{% if rp_coda.azienda %}In sospeso in azienda{% else %}Da decidere{% endif %}</span>
+      <b>{{ rp_coda.n }}</b>
+      <small>{% if rp_coda.azienda %}{{ rp_coda.mie }} assegnat{{ rp_coda.mie|pluralize:"a,e" }} a te{% else %}richieste del reparto{% endif %}</small>
+    </a>
+    <a class="rp-k" href="#assenti">
+      <span>Assenti oggi</span>
+      <b>{{ rp_oggi.n|default:0 }}</b>
+      <small>{% if rp_coda.azienda %}in azienda{% else %}nel reparto{% endif %}{% if rp_oggi.n_attesa %} · altri {{ rp_oggi.n_attesa }} in attesa{% endif %}</small>
+    </a>
+    {% endif %}
+  </div>
+
+  <div class="rp-grid{% if not rp_team %} is-solo{% endif %}">
+    <div class="rp-col">
+    <section class="abs-panel" id="mie-assenze">
+      <div class="rp-ph"><h2>Le mie assenze</h2><a href="{% url 'assenze_gestione' %}">Tutte le mie richieste</a></div>
+      <div class="rp-pb">
+        {% if mr_ha_segmenti %}
+          <div class="mr-mesi rp-mesi" role="img" aria-label="Le mie assenze del {{ mr_anno }}, mese per mese">
+            {% for m in mr_mesi %}
+              <div class="mr-mese{% if m.corrente %} is-now{% endif %}"><span>{{ m.label }}</span>
+                <span class="mr-trk">{% for s in m.segmenti %}<i class="mr-seg t-{{ s.tipo_key }}{% if s.attesa %} is-attesa{% endif %}" style="{{ s.style }}" title="{{ s.titolo }}"></i>{% endfor %}</span></div>
+            {% endfor %}
+          </div>
+          <div class="mr-legenda"><span class="t-ferie"><i></i>Ferie</span><span class="t-permesso"><i></i>Permesso</span><span class="t-malattia"><i></i>Malattia</span><span class="t-flessibilita"><i></i>Flessibilità</span><span class="t-altro"><i></i>Altro</span></div>
         {% endif %}
-      </div>
-    </div>
-    <div class="abs-hero-aside" aria-label="Riepilogo rapido Assenze">
-      <a class="abs-hero-stat kpi-link" href="#richieste-recenti" title="Vai all'elenco: le tue richieste più recenti">
-        <span class="abs-hero-stat-icon"><svg aria-hidden="true"><use href="#abs-i-clipboard"></use></svg></span>
-        <span class="abs-hero-stat-copy">
-          <span class="abs-hero-stat-value">{{ recenti|length }}</span>
-          <span class="abs-hero-stat-label">recenti</span>
-        </span>
-      </a>
-      {% if assenze_can_view_team %}<a class="abs-hero-stat kpi-link" href="{% url 'assenze_car_dashboard' %}#in-attesa" title="Apri la coda: richieste che aspettano la tua decisione">{% else %}<div class="abs-hero-stat">{% endif %}
-        <span class="abs-hero-stat-icon"><svg aria-hidden="true"><use href="#abs-i-bell"></use></svg></span>
-        <span class="abs-hero-stat-copy">
-          <span class="abs-hero-stat-value">{{ car_pending_count }}</span>
-          <span class="abs-hero-stat-label">in coda</span>
-        </span>
-      {% if assenze_can_view_team %}</a>{% else %}</div>{% endif %}
-      {% if assenze_can_view_calendar %}<a class="abs-hero-stat kpi-link" href="{% url 'assenze_calendario' %}" title="Apri il calendario assenze">{% else %}<div class="abs-hero-stat">{% endif %}
-        <span class="abs-hero-stat-icon"><svg aria-hidden="true"><use href="#abs-i-calendar"></use></svg></span>
-        <span class="abs-hero-stat-copy">
-          <span class="abs-hero-stat-value">{% if assenze_can_view_calendar %}Si{% else %}--{% endif %}</span>
-          <span class="abs-hero-stat-label">calendario</span>
-        </span>
-      {% if assenze_can_view_calendar %}</a>{% else %}</div>{% endif %}
-    </div>
-  </section>
 
-  <section class="abs-card-grid abs-menu-cards">
-    <a class="abs-card-link abs-menu-card abs-card-request" href="{% url 'assenze_richiesta' %}">
-      <span class="abs-card-icon"><svg aria-hidden="true"><use href="#abs-i-plus-file"></use></svg></span>
-      <div class="abs-card-content">
-        <div class="abs-card-top">
-          <div class="abs-card-title">Nuova richiesta</div>
-        </div>
-        <div class="abs-card-text">Ferie, permessi, malattia e flessibilita.</div>
-      </div>
-    </a>
+        <h3 id="mie-sospese">In sospeso <em>{{ rp_attesa|length }}</em></h3>
+        {% for r in rp_attesa %}
+          <a class="rp-r is-wait t-{{ r.tipo_key }}" href="{% url 'assenze_gestione' %}#mr-attesa">
+            <span class="mr-tipo">{{ r.tipo }}</span><b>{{ r.periodo_label }}</b><small>{{ r.durata_label }}</small>
+            <span class="rp-fine">{% if r.attesa_label %}in attesa {{ r.attesa_label }}{% else %}in attesa{% endif %}</span>
+          </a>
+        {% empty %}<p class="rp-no">Nessuna richiesta in sospeso.</p>{% endfor %}
 
-    <a class="abs-card-link abs-menu-card abs-card-manage" href="{% url 'assenze_gestione' %}">
-      <span class="abs-card-icon"><svg aria-hidden="true"><use href="#abs-i-clipboard"></use></svg></span>
-      <div class="abs-card-content">
-        <div class="abs-card-top">
-          <div class="abs-card-title">Le mie richieste</div>
-        </div>
-        <div class="abs-card-text">Stato, note, certificati e modifiche rapide.</div>
+        <h3>In programma <em>{{ rp_n_programma }}</em></h3>
+        {% for r in rp_programma %}
+          <a class="rp-r t-{{ r.tipo_key }}" href="{% url 'assenze_gestione' %}#mr-programma">
+            <span class="mr-tipo">{{ r.tipo }}</span><b>{{ r.periodo_label }}</b><small>{{ r.durata_label }}</small>
+            <span class="rp-fine rp-ok">Approvata</span>
+          </a>
+        {% empty %}<p class="rp-no">Nessuna assenza in programma.</p>{% endfor %}
+        {% if rp_n_programma > rp_programma|length %}<p class="rp-altre"><a href="{% url 'assenze_gestione' %}#mr-programma">Mostrate le prime {{ rp_programma|length }} di {{ rp_n_programma }}</a></p>{% endif %}
       </div>
-    </a>
-
-    {% if assenze_can_view_calendar %}
-      <a class="abs-card-link abs-menu-card abs-card-calendar" href="{% url 'assenze_calendario' %}">
-        <span class="abs-card-icon"><svg aria-hidden="true"><use href="#abs-i-calendar"></use></svg></span>
-        <div class="abs-card-content">
-          <div class="abs-card-top">
-            <div class="abs-card-title">Calendario</div>
-          </div>
-          <div class="abs-card-text">Vista mensile, settimanale e agenda.</div>
-        </div>
-      </a>
+    </section>
+    {% if rp_team %}
+    <section class="abs-panel" id="assenti">
+      <div class="rp-ph"><h2>Chi è assente nei prossimi 7 giorni</h2><a href="{% url 'assenze_calendario' %}">Calendario</a></div>
+      <div class="rp-pb rp-giorni">
+        {% for g in rp_giorni %}
+          <details{% if forloop.first %} open{% endif %}>
+            <summary{% if g.festivo %} class="is-festivo"{% endif %}><span>{{ g.label }}</span><span class="rp-barra"><i style="{{ g.style }}"></i></span><b>{{ g.n }}</b></summary>
+            <div class="rp-persone">
+              {% for p in g.persone %}<span class="rp-p t-{{ p.tipo_key }}{% if p.attesa %} is-attesa{% endif %}" title="{{ p.tipo }} · {{ p.periodo_label }}{% if p.attesa %} · in attesa{% endif %}"><i></i>{{ p.dipendente }}<small>{{ p.orario|default:p.tipo }}{% if p.attesa %} · in attesa{% endif %}</small></span>
+              {% empty %}<p class="rp-no">Nessun assente.</p>{% endfor %}
+            </div>
+          </details>
+        {% endfor %}
+      </div>
+    </section>
     {% endif %}
-
-    <a class="abs-card-link abs-menu-card abs-card-presence" href="{% url 'assenze_certifica_presenza' %}">
-      <span class="abs-card-icon"><svg aria-hidden="true"><use href="#abs-i-clock"></use></svg></span>
-      <div class="abs-card-content">
-        <div class="abs-card-top">
-          <div class="abs-card-title">Certifica presenza</div>
-        </div>
-        <div class="abs-card-text">Ingressi e uscite giornaliere.</div>
-      </div>
-    </a>
-
-    {% if assenze_can_view_team %}
-      <a class="abs-card-link abs-menu-card abs-card-alerts" href="{% url 'assenze_car_dashboard' %}">
-        <span class="abs-card-icon"><svg aria-hidden="true"><use href="#abs-i-bell"></use></svg></span>
-        <div class="abs-card-content">
-          <div class="abs-card-top">
-            <div class="abs-card-title">Assenze del reparto</div>
-            {% if car_pending_count %}
-              <span class="abs-card-count">{{ car_pending_count }}</span>
-            {% endif %}
-          </div>
-          <div class="abs-card-text">
-            {% if assenze_group == "AMMINISTRAZIONE" %}
-              Approvazioni, diagnostica e reparto.
-            {% else %}
-              Richieste, storico e assenze future approvate.
-            {% endif %}
-          </div>
-        </div>
-      </a>
-    {% endif %}
-
-    {% if assenze_can_impostazioni %}
-      <a class="abs-card-link abs-menu-card abs-card-admin" href="{% url 'assenze_impostazioni' %}">
-        <span class="abs-card-icon"><svg aria-hidden="true"><use href="#abs-i-settings"></use></svg></span>
-        <div class="abs-card-content">
-          <div class="abs-card-top">
-            <div class="abs-card-title">Impostazioni</div>
-          </div>
-          <div class="abs-card-text">Tutte le assenze, moderazione e log.</div>
-        </div>
-      </a>
-    {% endif %}
-  </section>
-
-  <section class="abs-panel abs-menu-recent" id="richieste-recenti">
-    <div class="abs-panel-head">
-      <div class="abs-panel-title-wrap">
-        <h2 class="abs-panel-title"><svg aria-hidden="true"><use href="#abs-i-list-check"></use></svg>Ultime richieste</h2>
-        <p class="abs-panel-subtitle">Le richieste personali piu recenti.</p>
-      </div>
-      <div class="abs-panel-meta">
-        <span class="abs-panel-badge">{{ recenti|length }} mostrate</span>
-        <a class="abs-panel-badge soft abs-panel-badge-link" href="{% url 'assenze_gestione' %}">Apri gestione</a>
-      </div>
     </div>
-    <div class="abs-panel-body">
-      {% if recenti %}
-        <div class="abs-recent-list">
-          {% for r in recenti %}
-            {% with consenso=r.consenso|lower %}
-              <div class="abs-recent-item">
-                <span class="abs-recent-dot {% if 'approv' in consenso %}ok{% elif 'rifiut' in consenso %}no{% else %}wait{% endif %}"></span>
-                <span class="abs-recent-icon {% if 'approv' in consenso %}ok{% elif 'rifiut' in consenso %}no{% else %}wait{% endif %}">
-                  <svg aria-hidden="true">
-                    <use href="{% if 'approv' in consenso %}#abs-i-check{% elif 'rifiut' in consenso %}#abs-i-x{% else %}#abs-i-hourglass{% endif %}"></use>
-                  </svg>
-                </span>
-                <div class="abs-recent-main">
-                  <div class="abs-recent-title">{{ r.tipo }} - {{ r.consenso }}</div>
-                  <div class="abs-recent-meta">{{ r.inizio_label }}{% if r.fine_label %} - {{ r.fine_label }}{% endif %}</div>
-                </div>
-              </div>
-            {% endwith %}
-          {% endfor %}
-        </div>
-      {% else %}
-        <div class="abs-empty-state">
-          <h3 class="abs-empty-title">Nessun record disponibile</h3>
-          <p class="abs-empty-text">Quando inizierai a inserire richieste di assenza, qui troverai subito lo storico piu recente.</p>
-        </div>
-      {% endif %}
+    <div class="rp-col">
+    {% if rp_team %}
+    <section class="abs-panel" id="da-decidere">
+      <div class="rp-ph"><h2>{% if rp_coda.azienda %}Richieste in sospeso in azienda{% else %}Richieste in sospeso del reparto{% endif %}</h2>
+        <a href="{% url 'assenze_car_dashboard' %}{% if rp_coda.azienda %}?scope=all{% endif %}#in-attesa">Assenze del reparto</a></div>
+      <div class="rp-pb">
+        {% for r in rp_coda.righe %}
+          <a class="rp-r rp-r-persona is-wait t-{{ r.tipo_key }}" href="{% url 'assenze_car_dashboard' %}{% if rp_coda.azienda %}?scope=all{% endif %}#in-attesa">
+            <strong>{{ r.dipendente }}</strong><span class="mr-tipo">{{ r.tipo }}</span><b>{{ r.periodo_label }}</b>
+            <span class="rp-fine">{% if r.urgenza %}<mark>{{ r.urgenza }}</mark>{% endif %}{% if r.attesa_label %}<small>in attesa {{ r.attesa_label }}</small>{% endif %}</span>
+          </a>
+        {% empty %}<p class="rp-no">Nessuna richiesta da decidere.</p>{% endfor %}
+        {% if rp_coda.n > rp_coda.righe|length %}<p class="rp-altre"><a href="{% url 'assenze_car_dashboard' %}{% if rp_coda.azienda %}?scope=all{% endif %}#in-attesa">Mostrate le {{ rp_coda.righe|length }} più vicine di {{ rp_coda.n }}</a></p>{% endif %}
+      </div>
+    </section>
+    {% endif %}
+    <section class="abs-panel" id="certificazioni">
+      <div class="rp-ph"><h2>Certificazioni presenza</h2>
+        {% if assenze_is_admin %}<a href="{% url 'assenze_certifica_presenza' %}">Inserisci o cerca</a>{% else %}<a href="{% url 'assenze_richiesta' %}">Chiedi una certificazione</a>{% endif %}</div>
+      <div class="rp-pb">
+        {% for c in rp_cert %}
+          <div class="rp-r rp-r-cert{% if c.attesa %} is-wait{% endif %}">
+            {% if c.dipendente %}<strong>{{ c.dipendente }}</strong>{% endif %}<b>{{ c.periodo_label }}</b>
+            <span class="rp-fine{% if not c.attesa %} rp-ok{% endif %}">{% if c.attesa %}In attesa{% else %}Certificata{% endif %}</span>
+          </div>
+        {% empty %}<p class="rp-no">{% if rp_team %}Nessuna certificazione negli ultimi {{ rp_giorni_cert }} giorni.{% else %}Nessuna certificazione presenza.{% endif %}</p>{% endfor %}
+        {% if rp_team and rp_n_cert > rp_cert|length %}<p class="rp-altre">Mostrate le ultime {{ rp_cert|length }} di {{ rp_n_cert }} (ultimi {{ rp_giorni_cert }} giorni)</p>{% endif %}
+      </div>
+    </section>
     </div>
-  </section>
+  </div>
+</div>
 {% endblock %}

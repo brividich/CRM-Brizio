@@ -136,6 +136,17 @@
     });
   }
 
+  /* «✓ Fatta oggi» su una manutenzione (_quick_complete_script): la riga registrata esce dall'elenco. */
+  root.addEventListener('md:fatta', function (e) {
+    var riga = e.target.closest('.ma-row');
+    if (!riga) { return; }
+    var chiave = riga.dataset.maRow;
+    aggiustaConteggi(riga, -1);
+    tutti('[data-ma-row="' + chiave + '"]').forEach(function (r) { r.remove(); });
+    applica();
+    avviso('Manutenzione registrata con la data di oggi.');
+  });
+
   root.addEventListener('click', function (e) {
     var t = e.target;
     var urg = t.closest('[data-ma-urg]');

@@ -199,8 +199,7 @@ body.theme-dark .cm-page{--cm-card:var(--surface);--cm-line:var(--border);--cm-t
      data-json-url="{% url 'assets:calendario_asset_json' %}"
      data-can-plan="{% if can_plan %}1{% endif %}"
      data-csrf="{{ csrf_token }}"
-     data-reschedule-url="{% url 'assets:occurrence_reschedule' 0 %}"
-     data-new-workorder-url="{% url 'assets:wo_list' %}?create=1">
+     data-reschedule-url="{% url 'assets:occurrence_reschedule' 0 %}">
 
   <section class="cm-card cm-filters" data-tour-step="1" data-tour-title="Cosa vedere" data-tour-text="Accendi e spegni le tipologie; restringi per famiglia, reparto, gruppo ed esecuzione." aria-label="Filtri calendario">
     <div class="cm-row" role="group" aria-label="Tipologia">
@@ -265,10 +264,10 @@ body.theme-dark .cm-page{--cm-card:var(--surface);--cm-line:var(--border);--cm-t
       <div class="cm-byasset" id="cm-byasset" hidden></div>
       <p class="cm-status" id="cm-status" role="status" aria-live="polite"></p>
     </section>
-    <aside class="cm-card cm-drawer" data-tour-step="4" data-tour-title="Il pannello" data-tour-text="Qui compaiono dettaglio e azioni: registra, crea l&#x27;ordine di lavoro, apri l&#x27;asset." id="cm-drawer" aria-label="Dettaglio scadenza" tabindex="-1">
+    <aside class="cm-card cm-drawer" data-tour-step="4" data-tour-title="Il pannello" data-tour-text="Qui compaiono dettaglio e azioni: registra, apri l&#x27;asset." id="cm-drawer" aria-label="Dettaglio scadenza" tabindex="-1">
       <p class="cm-drawer-empty"><strong>Cosa puoi fare sul calendario</strong></p>
       <ul class="cm-hint">
-        <li><strong>Clicca una scadenza</strong>: dettaglio, registrazione, ordine di lavoro.</li>
+        <li><strong>Clicca una scadenza</strong>: dettaglio e registrazione.</li>
         <li><strong>Clicca un giorno</strong>: tutto quello che scade quel giorno.</li>
         {% if can_plan %}<li><strong>Trascina una manutenzione</strong> su un altro giorno per spostarne la scadenza.</li>{% endif %}
         <li>Accendi e spegni le <strong>tipologie</strong> in alto; «Per asset» raggruppa per macchina.</li>
@@ -276,31 +275,22 @@ body.theme-dark .cm-page{--cm-card:var(--surface);--cm-line:var(--border);--cm-t
     </aside>
   </div>
 
-  {% if can_plan %}
+  {% if can_execute %}
   {% comment %}
-    Vassoio "ordine di lavoro": raccoglie una o piu' manutenzioni scelte dal
-    calendario e le invia allo stesso endpoint dello Scadenzario. Dopo la
-    creazione si apre l'OdL; in caso di errore si torna qui.
+    Vassoio: raccoglie una o piu' manutenzioni scelte dal calendario e le registra
+    come fatte nella data indicata, con lo stesso endpoint di «Da fare».
   {% endcomment %}
-  <form class="cm-card cm-tray" id="cm-tray" method="post" action="{% url 'assets:occurrence_create_workorder' %}" hidden>
+  <form class="cm-card cm-tray" id="cm-tray" method="post" action="{% url 'assets:occurrence_quick_complete_bulk' %}" hidden>
     {% csrf_token %}
     <input type="hidden" name="next" value="{{ request.get_full_path }}" data-cm-next>
     <div class="cm-tray-head">
-      <strong><span data-cm-tray-count>0</span> manutenzioni per un ordine di lavoro</strong>
+      <strong><span data-cm-tray-count>0</span> manutenzioni da registrare</strong>
       <span class="cm-tray-items" data-cm-tray-items></span>
     </div>
     <div class="cm-tray-fields">
-      <div class="cm-field"><label for="{{ workorder_form.title.id_for_label }}">Titolo</label>{{ workorder_form.title }}</div>
-      <div class="cm-field"><label for="{{ workorder_form.assigned_to.id_for_label }}">Assegna a</label>{{ workorder_form.assigned_to }}</div>
-      <div class="cm-field"><label for="{{ workorder_form.supplier.id_for_label }}">Ditta esterna</label>{{ workorder_form.supplier }}</div>
-      <div class="cm-field"><label for="{{ workorder_form.due_at.id_for_label }}">Entro</label>{{ workorder_form.due_at }}</div>
-      <label class="md-field md-field-check" style="align-self:center"><span>{{ workorder_form.split_by_asset }} {{ workorder_form.split_by_asset.label }}</span></label>
-      <button type="submit" class="btn btn-primary">Crea ordine di lavoro</button>
-      {% if can_execute %}
-        <div class="cm-field"><label for="{{ workorder_form.completed_on.id_for_label }}">Eseguite il</label>{{ workorder_form.completed_on }}</div>
-        <button type="submit" class="btn btn-primary" name="action" value="create_and_complete"
-                title="Crea l'ordine di lavoro e registra subito le manutenzioni selezionate come eseguite: l'intervento si chiude.">Crea OdL e chiudi intervento</button>
-      {% endif %}
+      <div class="cm-field"><label for="cm-tray-date">Fatte il</label><input type="date" id="cm-tray-date" name="completed_on" value="{% now 'Y-m-d' %}" required></div>
+      {% include "assets/components/_registra_tutte.html" %}
+      <button type="submit" class="btn btn-secondary" title="Registra le selezionate con questa data, senza note. Restano escluse quelle che richiedono il documento, a contatore o esterne.">&#10003; Segna come fatte</button>
       <button type="button" class="btn btn-secondary" data-cm-tray-clear>Svuota</button>
     </div>
   </form>
@@ -330,7 +320,6 @@ body.theme-dark .cm-page{--cm-card:var(--surface);--cm-line:var(--border);--cm-t
   var canPlan = root.dataset.canPlan === "1";
   var csrf = root.dataset.csrf;
   var rescheduleUrl = root.dataset.rescheduleUrl;
-  var newWorkorderUrl = root.dataset.newWorkorderUrl;
 
   function openDrawer() {
     drawer.classList.add("is-open");
@@ -466,11 +455,8 @@ body.theme-dark .cm-page{--cm-card:var(--surface);--cm-line:var(--border);--cm-t
     if (tray && ev.plannable && ev.occurrence_id) {
       var plan = el("div", { "class": "cm-plan" });
       var inTray = !!picked[ev.occurrence_id];
-      var only = el("button", { type: "button", "class": "is-primary" }, "Crea OdL per questa");
-      only.addEventListener("click", function () { picked = {}; pick(ev); tray.scrollIntoView({ block: "nearest" }); });
       var add = el("button", { type: "button" }, inTray ? "Togli dalla selezione" : "Aggiungi alla selezione");
       add.addEventListener("click", function () { if (picked[ev.occurrence_id]) { unpick(ev.occurrence_id); } else { pick(ev); } showDetail(ev); });
-      plan.appendChild(only);
       plan.appendChild(add);
       drawer.appendChild(plan);
     }
@@ -504,10 +490,9 @@ body.theme-dark .cm-page{--cm-card:var(--surface);--cm-line:var(--border);--cm-t
       drawer.appendChild(list);
     }
     var actions = el("div", { "class": "cm-actions" });
-    actions.appendChild(el("a", { href: newWorkorderUrl }, "+ Nuovo intervento"));
     var plannable = ofDay.filter(function (ev) { return ev.plannable && ev.occurrence_id; });
     if (tray && plannable.length) {
-      var all = el("button", { type: "button", "class": "btn btn-secondary" }, "Metti le " + plannable.length + " da pianificare nella selezione");
+      var all = el("button", { type: "button", "class": "btn btn-secondary" }, "Metti le " + plannable.length + " manutenzioni nella selezione");
       all.addEventListener("click", function () { plannable.forEach(function (ev) { pick(ev); }); tray.scrollIntoView({ block: "nearest" }); });
       actions.appendChild(all);
     }

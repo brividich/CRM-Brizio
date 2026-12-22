@@ -142,6 +142,12 @@ class DestinatariApiTests(AnagraficaMixin, LegacyTableMixin, TestCase):
         ])
         self.assertEqual(d["riepilogo_rdc"], [{"email": "rdc@example.local", "nome": "rdc@example.local"}])
 
+    def test_chi_ha_la_mail_con_il_link_non_e_nel_riepilogo(self):
+        liste = {"conferma_aggiornamenti": ["car@example.local", "qualita@example.local"]}
+        with patch("anomalie.mail_action_service._resolve_lista_config", side_effect=lambda k: liste.get(k, [])):
+            d = self.client.get(reverse("api_anomalie_controllo_destinatari"), {"op_id": OP}).json()["destinatari"]
+        self.assertEqual([p["email"] for p in d["riepilogo"]], ["qualita@example.local"])
+
     def test_anteprima_negata_senza_permesso_sull_op(self):
         with patch("anomalie.views._can_edit_anomalie_for_op", return_value=False):
             r = self.client.get(reverse("api_anomalie_controllo_destinatari"), {"op_id": OP})
@@ -217,9 +223,12 @@ class MailConCopiaTests(LegacyTableMixin, TestCase):
 
     def test_persone_aggiunte_in_copia_senza_doppioni(self):
         with patch.object(cs, "_destinatari", return_value=CC_CAR), \
-                patch("anomalie.mail_action_service.send_anomalie_update_confirmation", return_value=True):
+                patch("anomalie.mail_action_service.send_anomalie_update_confirmation", return_value=True) as riep:
             esito = cs.invia_mail_controllo(self.controllo)
         self.assertTrue(esito["sent"])
+        # Capocommessa, CAR e persone in copia non ricevono anche il riepilogo.
+        self.assertEqual(riep.call_args.kwargs["exclude_emails"],
+                         ["cc@example.local", "car@example.local", "mario.rossi@example.local"])
         self.assertEqual(esito["extra"], ["ROSSI MARIO"])
         self.assertEqual(len(mail.outbox), 1)
         self.assertEqual(mail.outbox[0].to, ["cc@example.local"])
