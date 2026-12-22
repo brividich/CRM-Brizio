@@ -1,7 +1,7 @@
 """Percorsi formativi: avvio, rendiconto delle ore, MOD.040, libretto, verifica NC, conversione delle edizioni."""
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import timedelta
 from decimal import Decimal
 
 from django.urls import reverse
@@ -10,7 +10,7 @@ from django.utils import timezone
 from .models import TrainingCourse, TrainingEmployeeRecord, TrainingEnrollment, TrainingPlan, TrainingSession
 from .models_percorsi import PercorsoFormativo
 from .models_richieste import RichiestaCompetenze as R
-from .models_sessioni import SessioneFormativa as S, SessioneRiga as Riga
+from .models_sessioni import SessioneFormativa as S
 from .services import percorsi
 from .services import sessioni as svc
 from .services.formazione_efficacia import aggiungi_mesi
@@ -59,7 +59,7 @@ class AvviareTests(_Percorso):
         self.assertEqual(s.percorso.al, aggiungi_mesi(self.dal, 6))
         self.assertIn("Avvio diretto", [e.azione for e in s.richiesta.eventi.all()])
         righe = {r.competenza_nome: r for r in s.righe.all()}
-        self.assertEqual(righe["Set-up T9"].stato, Riga.STATO_GIA_PRESENTE)
+        self.assertNotIn("Set-up T9", righe)  # la persona lo sa già: resta fuori
         self.assertEqual((righe["Misure"].modalita, righe["Misure"].fine_prevista), ("A", s.percorso.al))
 
     def test_avvio_diretto_solo_qualita_o_hr(self):

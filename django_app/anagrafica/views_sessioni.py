@@ -131,7 +131,7 @@ def _dati_percorso(request, a) -> dict:
     chiesta = _int(request.GET.get("converti"))
     return {
         "da_convertire": da_convertire, "converti": next((x["i"].pk for x in da_convertire if x["i"].pk == chiesta), None),
-        "p_persone": rq.persone_ammesse(a), "p_mansioni": mansioni, "p_livelli": esplora_semplice.LEGENDA,
+        "p_persone": rq.persone_ammesse(a), "p_mansioni": mansioni, "p_livelli": [x for x in esplora_semplice.LEGENDA if x["codice"] in rq.OBIETTIVI],
         "p_competenze": CompetenzaCatalogo.objects.filter(attiva=True).order_by("nome"),
         "p_corsi": TrainingCourse.objects.filter(is_active=True).only("pk", "codice", "titolo").order_by("titolo"),
     }
@@ -179,6 +179,15 @@ def _edizione_completata(riga) -> bool:
                                              stato="COMPLETATO").exclude(idoneo=False).exists()
 
 
+def _tutor_possibili(righe) -> list[dict]:
+    """Chi può fare da tutor interno: le persone in forza (il controllo «non sé stesso» è nel servizio)."""
+    from core.naming import chiave_testo
+
+    ids = set(rq.in_forza()) | {r.tutor_legacy_id for r in righe if r.tutor_legacy_id}
+    nomi = rq.struttura_vista._nomi(sorted(ids))
+    return sorted(({"id": i, "nome": nomi[i]} for i in ids if nomi.get(i)), key=lambda p: chiave_testo(p["nome"]))
+
+
 @login_required
 def dettaglio(request, pk: int):
     from django.db.models import prefetch_related_objects
@@ -203,14 +212,17 @@ def dettaglio(request, pk: int):
                       "motivo_non_valuta": svc.motivo_non_valuta(a, riga),
                       "corso_richiesto": corso, "requisito": requisiti.get(riga.pk),
                       "iscrizione": proposta,
+                      "registro": riga.modalita == Riga.MODO_AFFIANCAMENTO and svc.registro_attivita(riga)[0] is not None,
                       "pronta": bool(riga.edizione_id and not riga.fatta and riga.pk not in requisiti
                                      and _edizione_completata(riga))})
     lezioni = svc.lezioni(s)
+    eventi = list(s.eventi.all())
     return render(request, "anagrafica/pages/sessione_dettaglio.html", {
         "s": s, "r": s.richiesta, "persona": persona["persona"], "tocca_a": persona["tocca_a"],
         "passi": svc.passi(s), "righe": righe, "in_attesa": persona["in_attesa"], "in_ritardo": persona["in_ritardo"],
         "fine_prevista": persona["fine_prevista"], "fatte": persona["fatte"], "totale": persona["totale"],
-        "livello": esplora_semplice.livello(s.richiesta.livello), "legenda": esplora_semplice.LEGENDA_COMPETENZE,
+        "livello": esplora_semplice.livello(s.richiesta.livello),
+        "obiettivo_numero": (esplora_semplice.livello_competenza(s.richiesta.livello) or {}).get("codice", ""), "legenda": esplora_semplice.LEGENDA_COMPETENZE,
         "sigla": svc.sigla_firma(s), "ha_affiancamento": svc.ha_affiancamento(s),
         "motivo_non_firma_approvatore": svc.motivo_non_firma_approvatore(a, s),
         "motivo_non_firma_persona": svc.motivo_non_firma_persona(a, s, su_carta=False),
@@ -218,7 +230,8 @@ def dettaglio(request, pk: int):
         "partecipanti": [{"p": p, "nome": persona["nomi"].get(p.legacy_anagrafica_id) or f"#{p.legacy_anagrafica_id}",
                           "sono_io": bool(a.legacy_id) and a.legacy_id == p.legacy_anagrafica_id} for p in s.partecipanti.all()],
         "motivo_non_chiude": svc.motivo_non_chiude(a, s), "puo_chiudere_negativa": s.aperta and a.gestione,
-        "eventi": list(s.eventi.all()), "corsi": TrainingCourse.objects.filter(is_active=True).only("pk", "codice", "titolo").order_by("titolo"),
+        "eventi": eventi, "livelli_mansione": svc.livelli_mansione(s, nomi), "altre_mansioni": svc.altre_mansioni(eventi, s, nomi),
+        "tutor_possibili": _tutor_possibili(tutte) if s.aperta else [], "corsi": TrainingCourse.objects.filter(is_active=True).only("pk", "codice", "titolo").order_by("titolo"),
         "modi": Riga.MODO_CHOICES, "verifiche": Riga.VERIFICA_CHOICES, "livelli": esplora_semplice.LEGENDA_COMPETENZE,
         "oggi": timezone.localdate(), "edizioni": svc.edizioni_partecipanti([s.richiesta.legacy_anagrafica_id] + [g.legacy_anagrafica_id for g in tutte]),
         "puo_iscrivere": s.aperta and _helpers._can_edit_formazione(request),
@@ -276,12 +289,15 @@ def valuta(request, riga_pk: int):
     def fai():
         svc.valuta(a, riga, modalita=p.get("modalita") or "", livello=p.get("livello") or "", nota=p.get("nota") or "",
                    conferma_cambio=p.get("conferma_cambio") == "1", descrizione=p.get("descrizione") or "",
-                   data_verifica=p.get("data_verifica"), tutor_nome=p.get("tutor_nome") or "", dal=p.get("dal"),
+                   data_verifica=p.get("data_verifica"), tutor_nome=p.get("tutor_nome") or "", tutor_id=_int(p.get("tutor")), dal=p.get("dal"),
                    al=p.get("al"), ore=p.get("ore"), registro=_file(request, "registro_mod040"),
                    corso_id=_int(p.get("corso")), docente_ente=p.get("docente_ente") or "",
                    data_corso=p.get("data_corso"), verifica=p.get("verifica") or "",
                    edizione_id=_int(p.get("edizione")), fine_prevista=p.get("fine_prevista"))
         dopo = S.objects.get(pk=s.pk)
+        tutor = Riga.objects.filter(pk=riga.pk).values_list("tutor_legacy_id", flat=True).first()
+        if tutor and tutor not in (riga.tutor_legacy_id, a.legacy_id):
+            _notifica({tutor}, f"{s.codice}: sei il tutor per «{riga.competenza_nome}».", reverse("anagrafica:sessione", args=[s.pk]))
         _avvisi_valutazione(a, dopo, mancanti_prima)
         return dopo
 

@@ -62,7 +62,7 @@ body.theme-dark .sf-evid.sf-manca { color:#fbbf24; }
   </div>
 
   {% if s.aperta %}
-  <div class="rq-tocca"><div><b>Tocca a: {{ tocca_a }}.</b><p>{% if in_attesa %}In attesa: {{ in_attesa }}. {% endif %}Ogni competenza valutata positiva entra subito nella skill matrix{% if r.tipo == "aggiunta" %}; il livello della mansione cambia alla chiusura, con le firme di {{ sigla }} e della persona{% endif %}.</p></div></div>
+  <div class="rq-tocca"><div><b>Tocca a: {{ tocca_a }}.</b><p>{% if in_attesa %}In attesa: {{ in_attesa }}. {% endif %}Ogni competenza valutata positiva entra subito nella skill matrix{% if r.tipo == "aggiunta" %}; la sessione si chiude con le firme di {{ sigla }} e {% if partecipanti|length > 1 %}delle persone{% else %}della persona{% endif %}{% endif %}.</p></div></div>
   {% elif s.stato == "negativa" %}
   <div class="rq-tocca"><div><b>Chiusa negativa il {{ s.chiusa_il|date:"d/m/Y" }} da {{ s.chiusa_da_nome }}.</b><p>Motivo: {{ s.motivo_negativo }}. Le competenze già valutate positive restano nella skill matrix{% if r.tipo == "aggiunta" %}; la mansione resta in formazione (I); per toglierla serve una richiesta di rimozione{% endif %}.</p></div></div>
   {% endif %}
@@ -70,20 +70,20 @@ body.theme-dark .sf-evid.sf-manca { color:#fbbf24; }
   <div class="fx-flusso">
     {% if p or puo_imposta %}{% include "anagrafica/partials/_percorso.html" %}{% endif %}
     <div class="fx-blocco fx-largo"><section class="es-s-card">
-      <h2 class="es-s-h">Competenze <span>{{ fatte }} di {{ totale }} valutate</span></h2>
+      <h2 class="es-s-h">Competenze{% if livello and not linea %} da portare a {{ obiettivo_numero }}{% endif %} <span>{{ fatte }} di {{ totale }} valutate</span></h2>
       {% if linea and s.aperta %}<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 16px;border-bottom:1px solid #f1f5f9;font-size:13.5px">
-        <span>Linea di partenza: controlla la colonna «Livello oggi». Dove è giusto lo confermi in un colpo; dove manca o è sbagliato usa «Valuta» sulla riga.</span>
-        {% if n_da_confermare %}<form method="post" action="{% url 'anagrafica:sessione_conferma_linea' s.pk %}" style="margin:0 0 0 auto" data-hub-confirm="Confermo come esperienza pregressa {{ n_da_confermare }} livell{{ n_da_confermare|pluralize:'o,i' }} così come sono nella colonna «Livello oggi»?">{% csrf_token %}
+        <span>Linea di partenza: controlla la colonna «Prima». Dove è giusto lo confermi in un colpo; dove manca o è sbagliato usa «Valuta» sulla riga.</span>
+        {% if n_da_confermare %}<form method="post" action="{% url 'anagrafica:sessione_conferma_linea' s.pk %}" style="margin:0 0 0 auto" data-hub-confirm="Confermo come esperienza pregressa {{ n_da_confermare }} livell{{ n_da_confermare|pluralize:'o,i' }} così come sono nella colonna «Prima»?">{% csrf_token %}
           <button type="submit" class="rq-btn rq-btn-p rq-btn-s">Conferma i livelli di oggi: {{ n_da_confermare }}</button></form>{% endif %}
       </div>{% endif %}
       {% if righe %}
       <div class="es-tab-wrap" data-fm-table-skip="1" data-mcards-off><table class="es-s-tab sf-tab">
-        <thead><tr><th>Competenza</th><th>Richiesto</th><th>Oggi</th><th>Modalità</th><th>Raggiunto</th><th>Stato</th><th></th></tr></thead>
+        <thead><tr><th>Competenza</th>{% if partecipanti|length > 1 %}<th>Persona</th>{% endif %}<th>Richiesto</th><th>Prima</th><th>Modalità</th><th>Raggiunto</th><th>Stato</th><th></th></tr></thead>
         <tbody>{% for x in righe %}{% with g=x.r %}<tr>
-          <td><b>{{ g.competenza_nome }}</b>{% if partecipanti|length > 1 %}<span class="sf-evid">Persona: {{ x.persona }}</span>{% endif %}
+          <td><b>{{ g.competenza_nome }}</b>
             {% if g.stato == "gia_presente" %}<span class="sf-evid">Già nel profilo della persona: non va rivalutata.</span>
             {% elif g.modalita == "P" %}<span class="sf-evid">{{ g.descrizione|default:"Verifica da descrivere" }}{% if g.data_verifica %} · verificata il {{ g.data_verifica|date:"d/m/Y" }}{% endif %}</span>
-            {% elif g.modalita == "A" %}<span class="sf-evid">Tutor: {{ g.tutor_nome|default:"da indicare" }}{% if g.ore %} · {{ g.ore }} ore{% endif %}{% if g.dal %} · dal {{ g.dal|date:"d/m/Y" }}{% endif %}{% if g.al %} al {{ g.al|date:"d/m/Y" }}{% endif %}{% if g.registro_mod040 %} · <a href="{% url 'anagrafica:sessione_file_riga' s.pk 'mod040' g.pk %}">registro MOD.040</a>{% elif not p %} · registro MOD.040 da caricare{% endif %}</span>
+            {% elif g.modalita == "A" %}<span class="sf-evid">Tutor: {{ g.tutor_nome|default:"da indicare" }}{% if g.ore %} · {{ g.ore }} ore{% endif %}{% if g.dal %} · dal {{ g.dal|date:"d/m/Y" }}{% endif %}{% if g.al %} al {{ g.al|date:"d/m/Y" }}{% endif %}{% if g.registro_mod040 %} · <a href="{% url 'anagrafica:sessione_file_riga' s.pk 'mod040' g.pk %}">registro MOD.040</a>{% elif not p %} · MOD.040: {% if x.registro %}attività registrate qui{% else %}attività da registrare o foglio da caricare{% endif %}{% endif %}</span>
             {% elif g.modalita == "C" %}<span class="sf-evid">{% if g.corso.da_verificare %}<b>Corso da verificare</b> · {% endif %}{% if g.edizione %}Edizione {{ g.edizione.codice_sessione }} · {% endif %}{% if g.corso %}{{ g.corso.codice }} · {{ g.corso.titolo }}{% else %}{{ g.docente_ente|default:"Corso da indicare" }}{% endif %}{% if g.data_corso %} · {{ g.data_corso|date:"d/m/Y" }}{% endif %}{% if g.verifica %} · verifica: {{ g.get_verifica_display|lower }}{% endif %}</span>{% endif %}
             {% if x.corso_richiesto and not g.fatta %}<span class="sf-evid{% if x.requisito.corso %} sf-manca{% endif %}">Corso richiesto: «{{ x.corso_richiesto.titolo }}» · {% if x.requisito.corso %}mancante{% else %}valido{% endif %}{% if x.iscrizione and x.requisito.corso %} · edizione {{ x.iscrizione.sessione.codice_sessione }}: {{ x.iscrizione.get_stato_display|lower }}{% endif %}</span>{% endif %}
             {% if x.requisito and not x.requisito.corso or x.requisito and g.fatta %}<span class="sf-evid sf-manca">Requisito formale mancante: {{ x.requisito.testo }}{% if g.fatta %} · rivaluta a 0 o completa il requisito{% endif %}</span>{% endif %}
@@ -92,15 +92,16 @@ body.theme-dark .sf-evid.sf-manca { color:#fbbf24; }
             {% if g.in_matrice_il and g.stato == "positiva" %}<span class="sf-evid sf-ok">Nella skill matrix dal {{ g.in_matrice_il|date:"d/m/Y" }}</span>{% endif %}
             {% if g.valutato_da_nome %}<span class="sf-evid">Valutata da {{ g.valutato_da_nome }} il {{ g.valutato_il|date:"d/m/Y" }}{% if g.nota %} · {{ g.nota }}{% endif %}</span>{% endif %}
           </td>
-          <td>{% include "anagrafica/partials/_esplora_livello.html" with l=x.richiesto %}</td>
-          <td>{% if x.oggi %}{% include "anagrafica/partials/_esplora_livello.html" with l=x.oggi %}{% else %}<span class="sf-attesa">—</span>{% endif %}</td>
+          {% if partecipanti|length > 1 %}<td>{{ x.persona }}</td>{% endif %}
+          <td><span class="es-s-lv" title="{{ x.richiesto.parola }}"><b class="es-s-lv-{{ x.richiesto.codice }}">{{ x.richiesto.codice }}</b></span></td>
+          <td>{% if x.oggi %}<span class="es-s-lv" title="{{ x.oggi.parola }}"><b class="es-s-lv-{{ x.oggi.codice }}">{{ x.oggi.codice }}</b></span>{% else %}<span class="sf-attesa">—</span>{% endif %}</td>
           <td>{{ g.get_modalita_display|default:"—" }}</td>
-          <td>{% if x.raggiunto %}{% include "anagrafica/partials/_esplora_livello.html" with l=x.raggiunto %}{% else %}<span class="sf-attesa">—</span>{% endif %}</td>
+          <td>{% if x.raggiunto %}<span class="es-s-lv" title="{{ x.raggiunto.parola }}"><b class="es-s-lv-{{ x.raggiunto.codice }}">{{ x.raggiunto.codice }}</b></span>{% else %}<span class="sf-attesa">—</span>{% endif %}</td>
           <td><span class="es-s-stato {% if g.fatta %}es-s-stato-ok{% elif g.stato == 'in_acquisizione' %}es-s-stato-warning{% else %}es-s-stato-info{% endif %}">{{ g.get_stato_display }}</span></td>
           <td><div class="sf-azioni">{% if not x.motivo_non_valuta %}{% if not p or g.modalita != "A" or not g.fatta and not p.rendicontato %}<button type="button" class="rq-btn rq-btn-s" data-sf-valuta="{{ g.pk }}"
                 data-nome="{{ g.competenza_nome }}" data-richiesto="{{ g.livello_richiesto|livello_num }}" data-modo="{{ g.modalita }}"
                 data-livello="{{ g.livello_raggiunto }}" data-nota="{{ g.nota }}" data-descrizione="{{ g.descrizione }}"
-                data-verifica-il="{{ g.data_verifica|date:'Y-m-d' }}" data-tutor="{{ g.tutor_nome }}" data-dal="{{ g.dal|date:'Y-m-d' }}"
+                data-verifica-il="{{ g.data_verifica|date:'Y-m-d' }}" data-tutor="{{ g.tutor_nome }}" data-tutor-id="{{ g.tutor_legacy_id|default_if_none:'' }}" data-dal="{{ g.dal|date:'Y-m-d' }}"
                 data-al="{{ g.al|date:'Y-m-d' }}" data-ore="{{ g.ore|default_if_none:'' }}" data-registro="{% if g.registro_mod040 %}1{% endif %}"
                 data-corso="{{ g.corso_id|default_if_none:'' }}" data-ente="{{ g.docente_ente }}" data-corso-il="{{ g.data_corso|date:'Y-m-d' }}"
                 data-verifica="{{ g.verifica }}" data-fine="{{ g.fine_prevista|date:'Y-m-d' }}" data-edizione="{{ g.edizione_id|default_if_none:'' }}" data-persona="{{ g.legacy_anagrafica_id }}"
@@ -116,15 +117,15 @@ body.theme-dark .sf-evid.sf-manca { color:#fbbf24; }
         </tr>{% endwith %}{% endfor %}</tbody>
       </table></div>
       <div class="es-s-legenda">{% for l in legenda %}<span><b>{{ l.codice }}</b> {{ l.parola }}</span>{% endfor %}</div>
-      {% else %}<p class="es-s-vuoto">{% if avviso_senza_competenze %}{{ avviso_senza_competenze }} <a href="{% url 'anagrafica:mansionario_mansione' r.mansione_id %}#competenze">Apri le competenze richieste</a>{% else %}Nessuna competenza da valutare: la sessione serve solo per le firme.{% endif %}</p>{% endif %}
+      {% else %}<p class="es-s-vuoto">{% if avviso_senza_competenze %}{{ avviso_senza_competenze }} <a href="{% url 'anagrafica:mansionario_mansione' r.mansione_id %}#competenze">Apri le competenze richieste</a>{% else %}Le competenze sono già tutte all'obiettivo: la sessione serve solo per le firme.{% endif %}</p>{% endif %}
     </section></div>
 
     {% if not linea and not p or lezioni %}<div class="fx-blocco fx-largo"><section class="es-s-card" id="lezioni">
-      <h2 class="es-s-h">Lezioni <span class="sf-lez-testa">{% if lezioni %}{{ lezioni|length }} lezion{{ lezioni|length|pluralize:"e,i" }} · {{ ore_lezioni }} ore{% else %}0{% endif %}
-        {% if not motivo_non_lezione %}<button type="button" class="rq-btn rq-btn-s" data-sf-lezione>+ Lezione</button>{% endif %}</span></h2>
+      <h2 class="es-s-h">Registro attività e lezioni <span class="sf-lez-testa">{% if lezioni %}{{ lezioni|length }} lezion{{ lezioni|length|pluralize:"e,i" }} · {{ ore_lezioni }} ore{% else %}0{% endif %}
+        {% if not motivo_non_lezione %}<button type="button" class="rq-btn rq-btn-s" data-sf-lezione>+ Attività</button>{% endif %}</span></h2>
       {% if lezioni %}
       <div class="es-tab-wrap" data-fm-table-skip="1" data-mcards-off><table class="es-s-tab sf-tab">
-        <thead><tr><th>Data</th><th>Ore</th><th>Argomento</th><th>Competenza</th><th>Docente o tutor</th><th>Presenti</th><th></th></tr></thead>
+        <thead><tr><th>Data</th><th>Ore</th><th>Attività o argomento</th><th>Competenza</th><th>Docente o tutor</th><th>Presenti</th><th></th></tr></thead>
         <tbody>{% for x in lezioni %}<tr>
           <td>{{ x.data|date:"d/m/Y" }}</td>
           <td>{{ x.ore }}</td>
@@ -135,7 +136,21 @@ body.theme-dark .sf-evid.sf-manca { color:#fbbf24; }
           <td>{% if x.pk and not motivo_non_lezione %}<form method="post" action="{% url 'anagrafica:sessione_lezione_togli' x.pk %}">{% csrf_token %}<button type="submit" class="rq-btn rq-btn-s" title="Toglie la lezione: resta scritto nella storia">Togli</button></form>{% endif %}</td>
         </tr>{% endfor %}</tbody>
       </table></div>
-      {% else %}<p class="es-s-vuoto">Nessuna lezione registrata.{% if motivo_non_lezione and s.aperta %} {{ motivo_non_lezione }}{% endif %}</p>{% endif %}
+      {% else %}<p class="es-s-vuoto">Nessuna attività registrata: per l'affiancamento è il MOD.040 (attività, data, ore).{% if motivo_non_lezione and s.aperta %} {{ motivo_non_lezione }}{% endif %}</p>{% endif %}
+    </section></div>{% endif %}
+
+    {% if livelli_mansione %}<div class="fx-blocco"><section class="es-s-card">
+      <h2 class="es-s-h">Livello della mansione</h2>
+      <div class="es-tab-wrap" data-fm-table-skip="1" data-mcards-off><table class="es-s-tab">
+        <thead><tr><th>Persona</th><th>Prima</th><th>Adesso</th><th>Obiettivo</th></tr></thead>
+        <tbody>{% for x in livelli_mansione %}<tr><td><b>{{ x.nome }}</b></td><td>{{ x.prima|default:"—" }}</td><td{% if x.raggiunto %} class="sf-ok"{% endif %}><b>{{ x.adesso|default:"—" }}</b></td><td>{{ x.obiettivo }}</td></tr>{% endfor %}</tbody>
+      </table></div>
+    </section></div>{% endif %}
+    {% if altre_mansioni %}<div class="fx-blocco"><section class="es-s-card">
+      <h2 class="es-s-h">Altre mansioni aggiornate <span>{{ altre_mansioni|length }}</span></h2>
+      <div class="es-tab-wrap" data-fm-table-skip="1" data-mcards-off><table class="es-s-tab">
+        <tbody>{% for x in altre_mansioni %}<tr><td><b>{{ x.nome }}</b><small>{{ x.mansione }}</small></td><td>da {{ x.da }} a {{ x.a }}</td></tr>{% endfor %}</tbody>
+      </table></div>
     </section></div>{% endif %}
 
     <div class="fx-blocco"><section class="es-s-card">
@@ -160,7 +175,7 @@ body.theme-dark .sf-evid.sf-manca { color:#fbbf24; }
         {% if s.firma_approvatore_il %}<span class="sf-ok">Firmata da {{ s.firma_approvatore_nome }} il {{ s.firma_approvatore_il|date:"d/m/Y" }}</span>{% if s.benestare_mod040 %} · visti i registri MOD.040{% endif %}
         {% elif not motivo_non_firma_approvatore %}
           <form method="post" action="{% url 'anagrafica:sessione_firma' s.pk %}">{% csrf_token %}
-            {% if ha_affiancamento %}<label><input type="checkbox" name="visto_mod040" value="1" required> {% if p %}Ho visto il MOD.040 del percorso{% else %}Ho visto i registri MOD.040 delle righe in apprendimento{% endif %}</label>{% endif %}
+            {% if ha_affiancamento %}<label><input type="checkbox" name="visto_mod040" value="1" required> {% if p %}Ho visto il MOD.040 del percorso{% else %}Ho visto i registri MOD.040 delle righe in affiancamento{% endif %}</label>{% endif %}
             <button type="submit" class="rq-btn rq-btn-p rq-btn-s">Firma come {{ sigla }}</button>
           </form>
         {% else %}<span class="sf-attesa">{{ motivo_non_firma_approvatore }}</span>{% endif %}
@@ -234,29 +249,33 @@ body.theme-dark .sf-evid.sf-manca { color:#fbbf24; }
       <div class="sf-cambio" id="sf-percorso">Proposto dal percorso della mansione: puoi cambiarlo.</div>
       <div class="sf-cambio" id="sf-cambio"><label><input type="checkbox" name="conferma_cambio" value="1"> Confermo il passaggio a «Corso»: resta scritto nella storia.</label></div>
       <div class="sf-gruppo" data-gruppo="P">
-        <div><label class="sf-l" for="sf-descrizione">Esperienza e come è stata verificata</label><textarea id="sf-descrizione" name="descrizione" rows="3" placeholder="Es. prova pratica sul tornio, colloquio tecnico"></textarea></div>
+        <div><label class="sf-l" for="sf-descrizione">Dichiarazione</label><textarea id="sf-descrizione" name="descrizione" rows="3" placeholder="Es. esperienza maturata in un precedente lavoro di 5 anni, verificata con una prova pratica"></textarea></div>
         <div><label class="sf-l" for="sf-verifica-il">Data della verifica</label><input type="date" id="sf-verifica-il" name="data_verifica"></div>
       </div>
       <div class="sf-gruppo" data-gruppo="A">
-        <div><label class="sf-l" for="sf-tutor">Tutor</label><input type="text" id="sf-tutor" name="tutor_nome" maxlength="160"></div>
+        <div class="sf-due">
+          <div><label class="sf-l" for="sf-tutor-id">Tutor</label><select id="sf-tutor-id" name="tutor"><option value="">Esterno: scrivi il nome</option>{% for x in tutor_possibili %}<option value="{{ x.id }}">{{ x.nome }}</option>{% endfor %}</select></div>
+          <div id="sf-tutor-esterno"><label class="sf-l" for="sf-tutor">Nome del tutor esterno</label><input type="text" id="sf-tutor" name="tutor_nome" maxlength="160"></div>
+        </div>
+        <small class="sf-evid">Il tutor interno può registrare le attività e valutare questa persona. Periodo e ore vuoti: valgono quelli delle attività registrate nella sessione.</small>
         <div class="sf-tre">
           <div><label class="sf-l" for="sf-dal">Dal</label><input type="date" id="sf-dal" name="dal"></div>
           <div><label class="sf-l" for="sf-al">Al (fine prevista)</label><input type="date" id="sf-al" name="al"></div>
           <div><label class="sf-l" for="sf-ore">Ore</label><input type="number" id="sf-ore" name="ore" min="0.5" step="0.5"></div>
         </div>
-        <div><label class="sf-l" for="sf-registro">Registro MOD.040 firmato (PDF o foto) <span id="sf-registro-ok" class="sf-ok"></span></label><input type="file" id="sf-registro" name="registro_mod040" accept=".pdf,.jpg,.jpeg,.png"></div>
+        <div><label class="sf-l" for="sf-registro">MOD.040 firmato, se è su carta (PDF o foto) <span id="sf-registro-ok" class="sf-ok"></span></label><input type="file" id="sf-registro" name="registro_mod040" accept=".pdf,.jpg,.jpeg,.png"></div>
       </div>
       <div class="sf-gruppo" data-gruppo="C">
-        {% if edizioni %}<div><label class="sf-l" for="sf-edizione">Edizione a cui la persona è iscritta</label><select id="sf-edizione" name="edizione"><option value="">Nessuna: indico corso o docente</option>{% for e in edizioni %}<option value="{{ e.id }}" data-persona="{{ e.persona }}">{{ e.testo }}</option>{% endfor %}</select>
+        {% if edizioni %}<div><label class="sf-l" for="sf-edizione">Edizione a cui la persona è iscritta</label><select id="sf-edizione" name="edizione"><option value="">Nessuna: scelgo il corso</option>{% for e in edizioni %}<option value="{{ e.id }}" data-persona="{{ e.persona }}">{{ e.testo }}</option>{% endfor %}</select>
           <small class="sf-evid">Corso, data, docente e, se l'ha completata da idoneo, la verifica «Attestato» vengono dall'edizione.</small></div>{% endif %}
-        <div><label class="sf-l" for="sf-corso">Corso a catalogo</label><select id="sf-corso" name="corso"><option value="">Nessuno: indico docente o ente</option>{% for c in corsi %}<option value="{{ c.pk }}">{{ c.codice }} · {{ c.titolo }}</option>{% endfor %}</select></div>
+        <div><label class="sf-l" for="sf-corso">Corso dal catalogo</label><select id="sf-corso" name="corso"><option value="">Scegli il corso</option>{% for c in corsi %}<option value="{{ c.pk }}">{{ c.codice }} · {{ c.titolo }}</option>{% endfor %}</select></div>
         <div class="sf-due">
           <div><label class="sf-l" for="sf-ente">Docente o ente</label><input type="text" id="sf-ente" name="docente_ente" maxlength="200"></div>
           <div><label class="sf-l" for="sf-corso-il">Data del corso</label><input type="date" id="sf-corso-il" name="data_corso"></div>
         </div>
         <div><label class="sf-l" for="sf-fine">Fine prevista</label><input type="date" id="sf-fine" name="fine_prevista">
           <small class="sf-evid">Vuota con un'edizione scelta: vale la fine dell'edizione. Passata senza valutazione, la riga risulta in ritardo.</small></div>
-        <div><label class="sf-l">Verifica</label><div class="rq-scelte">{% for c, n in verifiche %}<label><input type="radio" name="verifica" value="{{ c }}"> {{ n }}</label>{% endfor %}</div></div>
+        <div><label class="sf-l">Verifica (almeno una)</label><div class="rq-scelte">{% for c, n in verifiche %}<label><input type="radio" name="verifica" value="{{ c }}"> {{ n }}</label>{% endfor %}</div></div>
       </div>
       <div><label class="sf-l">Livello raggiunto <span id="sf-richiesto"></span></label>
         <div class="rq-scelte"><label><input type="radio" name="livello" value="" checked> Non ancora</label>{% for l in livelli %}<label><input type="radio" name="livello" value="{{ l.valore }}"> {{ l.codice }} · {{ l.parola }}</label>{% endfor %}</div>
@@ -273,21 +292,21 @@ body.theme-dark .sf-evid.sf-manca { color:#fbbf24; }
 <div class="sf-modal" id="sf-modal-lezione" role="dialog" aria-modal="true" aria-labelledby="sf-lezione-titolo">
   <form class="sf-box" method="post" id="sf-form-lezione" action="{% url 'anagrafica:sessione_lezione_aggiungi' s.pk %}">
     {% csrf_token %}
-    <h2 id="sf-lezione-titolo">Nuova lezione<small>{{ s.codice }} · una riga per data</small></h2>
+    <h2 id="sf-lezione-titolo">Nuova attività<small>{{ s.codice }} · una riga per data</small></h2>
     <div class="sf-campi">
       <div class="sf-lez-riga">
         <div><label class="sf-l" for="sf-lz-data">Data</label><input type="date" id="sf-lz-data" name="data" value="{{ oggi|date:'Y-m-d' }}" max="{{ oggi|date:'Y-m-d' }}" required></div>
         <div><label class="sf-l" for="sf-lz-ore">Ore</label><input type="number" id="sf-lz-ore" name="ore" min="0.5" max="24" step="0.5" required></div>
         <div><label class="sf-l" for="sf-lz-docente">Docente o tutor</label><input type="text" id="sf-lz-docente" name="docente" maxlength="160"></div>
       </div>
-      <div><label class="sf-l" for="sf-lz-argomento">Argomento</label><input type="text" id="sf-lz-argomento" name="argomento" maxlength="300" minlength="3" required></div>
+      <div><label class="sf-l" for="sf-lz-argomento">Attività o argomento</label><input type="text" id="sf-lz-argomento" name="argomento" maxlength="300" minlength="3" required></div>
       <div><label class="sf-l" for="sf-lz-riga">Competenza</label>
-        <select id="sf-lz-riga" name="riga"><option value="">Tutta la sessione</option>{% for x in righe %}<option value="{{ x.r.pk }}">{{ x.r.competenza_nome }}{% if partecipanti|length > 1 %} · {{ x.persona }}{% endif %}</option>{% endfor %}</select></div>
+        <select id="sf-lz-riga" name="riga"><option value="">Tutta la sessione</option>{% for x in righe %}<option value="{{ x.r.pk }}" data-persona="{{ x.r.legacy_anagrafica_id }}">{{ x.r.competenza_nome }}{% if partecipanti|length > 1 %} · {{ x.persona }}{% endif %}</option>{% endfor %}</select></div>
       {% if partecipanti|length > 1 %}<div><label class="sf-l">Presenti</label>
         <div class="rq-scelte">{% for x in partecipanti %}<label><input type="checkbox" name="presenti" value="{{ x.p.legacy_anagrafica_id }}" checked> {{ x.nome }}</label>{% endfor %}</div></div>
       {% else %}{% for x in partecipanti %}<input type="hidden" name="presenti" value="{{ x.p.legacy_anagrafica_id }}">{% endfor %}{% endif %}
     </div>
-    <div class="sf-piede"><button type="button" class="rq-btn" data-sf-chiudi>Annulla</button><button type="submit" class="rq-btn rq-btn-p">Registra la lezione</button></div>
+    <div class="sf-piede"><button type="button" class="rq-btn" data-sf-chiudi>Annulla</button><button type="submit" class="rq-btn rq-btn-p">Registra</button></div>
   </form>
 </div>
 <script nonce="{{ csp_nonce }}">
@@ -295,6 +314,11 @@ body.theme-dark .sf-evid.sf-manca { color:#fbbf24; }
   var ml = document.getElementById('sf-modal-lezione');
   document.querySelectorAll('[data-sf-lezione]').forEach(function (b) {
     b.addEventListener('click', function () { ml.classList.add('is-aperta'); document.getElementById('sf-lz-ore').focus(); });
+  });
+  // La competenza scelta è di una persona: era presente lei, gli altri si aggiungono a mano.
+  document.getElementById('sf-lz-riga').addEventListener('change', function () {
+    var p = this.selectedOptions[0].getAttribute('data-persona');
+    ml.querySelectorAll('input[type="checkbox"][name="presenti"]').forEach(function (c) { c.checked = !p || c.value === p; });
   });
   ml.addEventListener('click', function (e) { if (e.target === ml || e.target.hasAttribute('data-sf-chiudi')) ml.classList.remove('is-aperta'); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') ml.classList.remove('is-aperta'); });
@@ -349,7 +373,13 @@ body.theme-dark .sf-evid.sf-manca { color:#fbbf24; }
     form.querySelectorAll('.sf-gruppo').forEach(function (g) { g.classList.toggle('is-visibile', g.dataset.gruppo === m); });
     document.getElementById('sf-cambio').classList.toggle('is-visibile', !!modoAttuale && !!m && m !== modoAttuale);
   }
-  form.addEventListener('change', function (e) { if (e.target.name === 'modalita') mostraGruppo(); });
+  function mostraTutor() { document.getElementById('sf-tutor-esterno').hidden = !!campo('tutor').value; }
+  // Il tutor proposto dalla mansione è un nome: se è una persona dell'elenco si sceglie lei.
+  function mettiTutor(nome) {
+    var o = Array.prototype.filter.call(campo('tutor').options, function (x) { return x.value && x.textContent.trim().toLowerCase() === nome.trim().toLowerCase(); })[0];
+    campo('tutor').value = o ? o.value : ''; campo('tutor_nome').value = o ? '' : nome;
+  }
+  form.addEventListener('change', function (e) { if (e.target.name === 'modalita') mostraGruppo(); if (e.target.name === 'tutor') mostraTutor(); });
   // Sessione di gruppo: nel menu restano solo le edizioni della persona della riga.
   var tutteEdizioni = campo('edizione') ? Array.prototype.slice.call(campo('edizione').querySelectorAll('option[data-persona]')) : [];
   function mostraEdizioni(persona) {
@@ -367,7 +397,7 @@ body.theme-dark .sf-evid.sf-manca { color:#fbbf24; }
       modoAttuale = d.modo || '';
       scegli('modalita', d.modo); scegli('livello', d.livello); scegli('verifica', d.verifica);
       campo('nota').value = d.nota || ''; campo('descrizione').value = d.descrizione || '';
-      campo('data_verifica').value = d.verificaIl || ''; campo('tutor_nome').value = d.tutor || '';
+      campo('data_verifica').value = d.verificaIl || ''; campo('tutor').value = d.tutorId || ''; campo('tutor_nome').value = d.tutorId ? '' : d.tutor || '';
       campo('dal').value = d.dal || ''; campo('al').value = d.al || ''; campo('ore').value = (d.ore || '').replace(',', '.');
       if (campo('edizione')) { mostraEdizioni(d.persona); campo('edizione').value = d.edizione || ''; }
       campo('corso').value = d.corso || ''; campo('docente_ente').value = d.ente || ''; campo('data_corso').value = d.corsoIl || ''; campo('fine_prevista').value = d.fine || '';
@@ -380,14 +410,14 @@ body.theme-dark .sf-evid.sf-manca { color:#fbbf24; }
       // Percorso della mansione: modalità, tutor e ore proposti finché la riga non è stata assegnata.
       if (!d.modo && d.pModo) {
         scegli('modalita', d.pModo);
-        if (d.pModo === 'A') { campo('tutor_nome').value = d.pTutor || ''; campo('ore').value = d.pOre || ''; }
+        if (d.pModo === 'A') { mettiTutor(d.pTutor || ''); campo('ore').value = d.pOre || ''; }
       }
       document.getElementById('sf-percorso').classList.toggle('is-visibile', !d.modo && !!d.pModo);
       var tetto = document.getElementById('sf-tetto');
       tetto.textContent = d.requisito ? 'Manca il requisito formale (' + d.requisito + '): la competenza resta a 0.' : '';
       tetto.classList.toggle('is-visibile', !!d.requisito);
       document.getElementById('sf-registro-ok').textContent = d.registro ? '· già caricato, puoi sostituirlo' : '';
-      mostraGruppo();
+      mostraGruppo(); mostraTutor();
       modal.classList.add('is-aperta');
       var primo = form.querySelector('input[name="modalita"]'); if (primo) primo.focus();
     });

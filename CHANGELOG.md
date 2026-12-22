@@ -9,6 +9,13 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Nuova richiesta e sessione formativa secondo lo schema della Qualità (22/12/2026)
+- **Nuova richiesta** in tre passi: persone scelte una volta sola, ruolo → reparto → mansione (o competenza), livello L/U/O oppure 1/2/3. «Che cosa manca» confronta competenze e persone e dice quante righe avrà la sessione (`services/richieste.py`, `views_richieste.py`, `richiesta_nuova.html`, `_richiesta_situazione.html`, `_richiesta_tabella.html`, `richiesta_dettaglio.html`).
+- **La sessione si apre da sola all'approvazione**, con le sole competenze sotto l'obiettivo (`services/sessioni.py`). «Approva e apri la sessione» non serve più.
+- **Modalità**: Pregressa = dichiarazione; Affiancamento (era «Apprendimento») = tutor e MOD.040, con le attività scritte nel portale o il foglio firmato; Corso = corso dal catalogo e almeno una verifica fra presenza, attestato e test.
+- **Valutano** anche il CAR del reparto della mansione e il tutor scelto sulla riga, mai sé stessi (`SessioneRiga.tutor_legacy_id`, migrazione 0335).
+- Nella sessione: livello della mansione prima/adesso/obiettivo e altre mansioni aggiornate (`views_sessioni.py`, `sessione_dettaglio.html`). Guida e test aggiornati, nuovo `tests_acquisizione_competenze.py`.
+
 ### Manutenzione: «Registra tutte» nella selezione multipla (22/12/2026)
 - Nella barra delle selezionate (Da fare, Scadenzario, Panoramica, scheda del piano) e nel Calendario «Registra tutte» apre una finestra con data, note e rapporto unico; registra anche le esterne e quelle con documento obbligatorio, dice per nome quelle saltate (`_registra_tutte.html`, `views_maintenance.occurrence_register_bulk`).
 - Guide. Test: `tests_home_manutentore.py`. Nessuna migrazione.

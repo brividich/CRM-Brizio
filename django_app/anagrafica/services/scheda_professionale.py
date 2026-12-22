@@ -2,7 +2,7 @@
 
 Una riga per ogni fatto formativo della persona, da tre fonti:
 
-- le righe delle sessioni formative (RAM/RAC): pregressa, apprendimento, corso;
+- le righe delle sessioni formative (RAM/RAC): pregressa, affiancamento, corso;
 - le edizioni dei corsi a cui è iscritta senza una sessione formativa (obbligatori, sicurezza, rinnovi);
 - i completamenti a libretto senza edizione (storico importato, e-learning, link aperto).
 
@@ -18,7 +18,7 @@ from ..models import TrainingEmployeeRecord, TrainingEnrollment
 from ..models_sessioni import SessioneRiga as Riga
 from ..models_skillmatrix import numero_competenza
 
-TIPI = {"C": "Corso", "A": "Apprendimento", "P": "Pregressa"}
+TIPI = {"C": "Corso", "A": "Affiancamento", "P": "Pregressa"}
 STATI = {"in_corso": "In corso", "ritardo": "In ritardo", "fatta": "Conclusa", "negativa": "Non superata"}
 TONI = {"in_corso": "warning", "ritardo": "danger", "fatta": "ok", "negativa": "danger"}
 
@@ -117,7 +117,7 @@ def sessioni_formative(legacy_id: int, dati=None) -> list[dict]:
 
 FILTRI = {
     "corso": ("Corsi", lambda x: x["tipo"] == "C"),
-    "apprendimento": ("Apprendimento", lambda x: x["tipo"] == "A"),
+    "affiancamento": ("Affiancamento", lambda x: x["tipo"] == "A"),
     "pregressa": ("Pregresse", lambda x: x["tipo"] == "P"),
     "in_corso": ("In corso", lambda x: x["stato"] in ("in_corso", "ritardo")),
     "ritardo": ("In ritardo", lambda x: x["stato"] == "ritardo"),
@@ -210,7 +210,7 @@ def storico_competenza(legacy_id: int, voce_id: int, catalogo_id) -> list:
 
 # --- Cartella professionale: le tabelle sotto le sei righe (layout della Qualità) ---------------------------------
 
-MODI = {"P": "Pregressa", "A": "Apprendimento", "C": "Corso"}
+MODI = {"P": "Pregressa", "A": "Affiancamento", "C": "Corso"}
 SCALA = "ILUO"
 
 
@@ -394,7 +394,7 @@ def cartella_richieste(legacy_id: int, a, dati=None) -> list[dict]:
     for r in reversed([x for x in _dati(legacy_id, dati).richieste if x.tipo != "linea"]):
         if not rq.puo_vedere(a, r):
             continue
-        gap = sum(1 for x in rq.fabbisogno(r) if not x["presente"]) if r.tipo == r.TIPO_AGGIUNTA and r.aperta else None
+        gap = rq.da_formare(rq.fabbisogno(r)) if r.tipo == r.TIPO_AGGIUNTA and r.aperta else None
         out.append({"codice": r.codice, "url": reverse("anagrafica:richiesta", args=[r.pk]),
                     "data": timezone.localtime(r.creata_il).date(), "tipo": r.get_tipo_display(), "oggetto": r.oggetto,
                     "richiedente": r.richiedente_nome, "motivo": r.motivazione, "gap": gap, "stato": r.get_stato_display(),

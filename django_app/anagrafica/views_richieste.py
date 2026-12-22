@@ -168,42 +168,62 @@ def _nome_da(da: str) -> str:
     return "Torna alla pagina di partenza"
 
 
-def _situazione_ctx(request, a, persona_id, mansione_id) -> dict:
-    from .views_mansionario import _puo_gestire
-
-    sit = svc.situazione(a, persona_id, mansione_id)
-    parole = {x["codice"]: x["parola"] for x in esplora_semplice.LEGENDA}
-    if sit:
-        for m in sit["mansioni"]:
-            m["parola"] = parole.get(m["livello"], "")
-        if sit["scelta"]:
-            sit["scelta"]["parola"] = parole.get(sit["scelta"]["livello"], "")
-            sit["scelta"]["parola_proposto"] = parole.get(sit["scelta"]["livello_proposto"], "")
-    # «Cambia il livello registrato» porta a «Ruoli e mansioni in blocco»: è dell'amministrazione dell'anagrafica.
+def _situazione_ctx(request, a, dati: dict) -> dict:
     from urllib.parse import urlencode
 
     from .views import _helpers
+    from .views_mansionario import _puo_gestire
 
-    # «Iscrivi a un'edizione» riporta qui, con persona e mansione già scelte.
-    torna = {k: v for k, v in (("tipo", request.GET.get("tipo") or request.POST.get("tipo") or ""),
-                               ("persona", persona_id or ""), ("mansione", mansione_id or "")) if v}
-    return {"sit": sit, "puo_correggere": bool(sit) and _puo_gestire(request),
+    su_competenza = dati["tipo"] == R.TIPO_COMPETENZA
+    sit = svc.situazione(a, dati["persone"], mansione_id=None if su_competenza else dati["mansione"],
+                         competenza_id=dati["competenza"] if su_competenza else None, livello=dati["livello"])
+    if sit:
+        parole = {x["codice"]: x["parola"] for x in esplora_semplice.LEGENDA}
+        for m in sit["mansioni"]:
+            m["parola"] = parole.get(m["livello"], "")
+        for x in sit["livelli_oggi"]:
+            x["parola"] = parole.get(x["livello"], "")
+        numero = esplora_semplice.livello_competenza(sit["livello"])
+        sit["obiettivo"] = numero["codice"] if numero else ""
+    # «Iscrivi a un'edizione» riporta qui, con persone e mansione già scelte.
+    torna = [("tipo", dati["tipo"])] + [("persona", p) for p in dati["persone"]] + [("mansione", dati["mansione"] or "")]
+    return {"sit": sit, "su_competenza": su_competenza, "senza_sessione": dati["tipo"] in R.TIPI_SENZA_SESSIONE,
+            # «Cambia il livello registrato» porta a «Ruoli e mansioni in blocco»: è dell'amministrazione dell'anagrafica.
+            "puo_correggere": bool(sit) and _puo_gestire(request),
             "puo_iscrivere": bool(sit) and _helpers._can_edit_formazione(request),
-            "torna_qui": f"{reverse('anagrafica:richiesta_nuova')}?{urlencode(torna)}",
-            "tipi_ok": svc.tipi_ammessi(a, persona_id) if sit else []}
+            "torna_qui": f"{reverse('anagrafica:richiesta_nuova')}?{urlencode([(k, v) for k, v in torna if v])}",
+            "tipi_ok": svc.tipi_ammessi(a, sit["sola"]) if sit and sit["sola"] else []}
+
+
+NOMI_TIPO = {R.TIPO_AGGIUNTA: "Mansione", R.TIPO_COMPETENZA: "Singola competenza", R.TIPO_SOSPENSIONE: "Sospensione",
+             R.TIPO_RIMOZIONE: "Rimozione"}
 
 
 def _contesto_nuova(a, dati: dict, errore: str = "") -> dict:
-    from .models import CompetenzaCatalogo
+    from .models import CompetenzaCatalogo, VoceMacchinaCatalogo
 
     tipi = svc.tipi_ammessi(a)
-    mansioni = [{"id": m.pk, "nome": m.nome, "reparto": m.reparto_effettivo or ""} for m in mstr.mansioni()]
+    competenze: dict[int, list] = {}
+    for mid, cid in VoceMacchinaCatalogo.objects.filter(attiva=True, mansione__isnull=False, catalogo__isnull=False) \
+            .values_list("mansione_id", "catalogo_id"):
+        competenze.setdefault(mid, []).append(cid)
+    mansioni, ruoli = [], {}
+    for m in mstr.mansioni():
+        suoi = [r for r in m.ruoli.all() if r.is_active]
+        ruoli.update({r.pk: r.nome for r in suoi})
+        reparto = m.area.nome if m.area_id else m.reparto_effettivo or ""
+        mansioni.append({"id": m.pk, "nome": m.nome, "reparto": reparto, "ruoli": [r.pk for r in suoi],
+                         "competenze": competenze.get(m.pk, [])})
     mansioni.sort(key=lambda m: m["nome"].casefold())
     return {
-        "tipi": [{"chiave": c, "nome": n} for c, n in R.TIPO_CHOICES if c in tipi],
+        "tipi": [{"chiave": c, "nome": NOMI_TIPO[c]} for c in NOMI_TIPO if c in tipi],
         "persone": svc.persone_ammesse(a), "mansioni": mansioni,
+        "ruoli": sorted(({"id": k, "nome": n} for k, n in ruoli.items()), key=lambda r: r["nome"].casefold()),
+        "reparti": sorted({m["reparto"] for m in mansioni if m["reparto"]}, key=str.casefold),
         "competenze": list(CompetenzaCatalogo.objects.filter(attiva=True).order_by("nome").values("id", "nome")),
-        "livelli": esplora_semplice.LEGENDA, "dati": dati, "errore": errore,
+        "obiettivi": [{"valore": c, "mansione": {"L": "L · tutte almeno a 1", "U": "U · tutte almeno a 2", "O": "O · tutte a 3"}[c],
+                       "competenza": "{codice} · {parola}".format(**esplora_semplice.livello_competenza(c))} for c in svc.OBIETTIVI],
+        "dati": dati, "errore": errore,
         "tipi_mansione": list(R.TIPI_MANSIONE), "tipi_senza_livello": list(R.TIPI_SENZA_SESSIONE),
         "puo_onboarding": a.gestione, "inquadramenti": R.INQUADRAMENTO_CHOICES,
     }
@@ -216,33 +236,31 @@ def nuova(request):
         messages.error(request, "Non puoi aprire richieste: serve essere responsabile di un team, HR o MSO.")
         return redirect("anagrafica:richieste_da_fare")
     sorgente = request.POST if request.method == "POST" else request.GET
-    dati = {"tipo": sorgente.get("tipo") or "", "persona": _int(sorgente.get("persona")),
+    # Le persone si scelgono una volta sola; «altre_persone» resta per i collegamenti già in giro.
+    persone = [_int(x) for x in sorgente.getlist("persona") + sorgente.getlist("altre_persone")]
+    dati = {"tipo": sorgente.get("tipo") or "", "persone": list(dict.fromkeys(p for p in persone if p)),
             "mansione": _int(sorgente.get("mansione")), "competenza": _int(sorgente.get("competenza")),
             "livello": (sorgente.get("livello") or "").upper(), "motivazione": sorgente.get("motivazione") or "",
-            "altre": [i for i in (_int(x) for x in sorgente.getlist("altre_persone")) if i],
             "onboarding": sorgente.get("onboarding") == "1", "inquadramento": sorgente.get("inquadramento") or ""}
     da = _da(request)
     if request.method != "POST" and request.GET.get("parziale") == "stato":
-        # Pannello «Situazione della persona», ricaricato quando cambiano persona o mansione.
-        return render(request, "anagrafica/partials/_richiesta_situazione.html",
-                      _situazione_ctx(request, a, dati["persona"], dati["mansione"]))
-    if request.method != "POST":
-        ctx_sit = _situazione_ctx(request, a, dati["persona"], dati["mansione"])
-        if not dati["livello"]:
-            # Il livello parte da quello appena sopra l'attuale; senza mansione da «U» come prima.
-            scelta = (ctx_sit["sit"] or {}).get("scelta") or {}
-            dati["livello"] = scelta.get("livello_proposto") or "U" if scelta.get("ha") else "U"
-        ctx = _contesto_nuova(a, dati)
+        # Pannello «Che cosa manca», ricaricato quando cambia una scelta.
+        return render(request, "anagrafica/partials/_richiesta_situazione.html", _situazione_ctx(request, a, dati))
+    errore = ""
+    if request.method == "POST":
+        try:
+            richiesta = svc.crea(a, tipo=dati["tipo"], persona_id=dati["persone"][0] if dati["persone"] else None,
+                                 mansione_id=dati["mansione"], competenza_id=dati["competenza"], livello=dati["livello"],
+                                 motivazione=dati["motivazione"], altre_persone=dati["persone"][1:],
+                                 onboarding=dati["onboarding"], inquadramento=dati["inquadramento"])
+        except svc.RichiestaNonValida as exc:
+            errore = str(exc)
+    if request.method != "POST" or errore:
+        ctx_sit = _situazione_ctx(request, a, dati)
+        if dati["livello"] not in svc.OBIETTIVI:
+            dati["livello"] = (ctx_sit["sit"] or {}).get("livello") or "U"
+        ctx = _contesto_nuova(a, dati, errore)
         ctx.update(ctx_sit, da=da, nome_da=_nome_da(da))
-        return render(request, "anagrafica/pages/richiesta_nuova.html", ctx)
-    try:
-        richiesta = svc.crea(a, tipo=dati["tipo"], persona_id=dati["persona"], mansione_id=dati["mansione"],
-                             competenza_id=dati["competenza"], livello=dati["livello"], motivazione=dati["motivazione"],
-                             altre_persone=dati["altre"], onboarding=dati["onboarding"],
-                             inquadramento=dati["inquadramento"])
-    except svc.RichiestaNonValida as exc:
-        ctx = _contesto_nuova(a, dati, str(exc))
-        ctx.update(_situazione_ctx(request, a, dati["persona"], dati["mansione"]), da=da, nome_da=_nome_da(da))
         return render(request, "anagrafica/pages/richiesta_nuova.html", ctx)
     url = reverse("anagrafica:richiesta", args=[richiesta.pk])
     log_action(request, "richiesta_competenze_creata", MODULE, {
@@ -284,11 +302,10 @@ def dettaglio(request, pk: int):
         "sessione": sessione, "persone_gruppo": persone_gruppo, "motivo_non_apre": "" if sessione else sessioni.motivo_non_apre(a, richiesta),
         "avviso_apertura": "" if sessione or richiesta.senza_sessione else sessioni.avviso_apertura(richiesta),
         "r": richiesta, "persona": riga["persona"], "tocca_a": riga["tocca_a"], "passi": svc.passi(richiesta),
-        "fabbisogno": fabbisogno, "da_formare": sum(1 for f in fabbisogno if not f["presente"]),
+        "tabella": fabbisogno, "da_formare": svc.da_formare(fabbisogno),
+        "persone_tabella": [{"id": i, "nome": nomi_tutti.get(i) or f"#{i}"} for i in richiesta.persone_ids],
         "livello": esplora_semplice.livello(richiesta.livello), "legenda": esplora_semplice.LEGENDA_COMPETENZE,
         "sigla": svc.sigla_approva(richiesta), "motivo_non_decide": svc.motivo_non_decide(a, richiesta),
-        "puo_approva_apri": bool(a.gestione and not richiesta.senza_sessione and not sessione
-                                 and not sessioni.avviso_apertura(richiesta)),
         "eventi": list(richiesta.eventi.all()),
         "da": _da(request), "nome_da": _nome_da(_da(request)),
     })
@@ -304,7 +321,7 @@ def decidi(request, pk: int):
     from .services import sessioni
 
     azione = request.POST.get("azione")
-    approva = azione in ("approva", "approva_apri")
+    approva = azione == "approva"
     url = reverse("anagrafica:richiesta", args=[richiesta.pk])
     try:
         richiesta = svc.decidi(a, richiesta, approva=approva, nota=request.POST.get("nota") or "")
@@ -317,18 +334,23 @@ def decidi(request, pk: int):
     esito = "approvata" if approva else "respinta"
     _notifica({richiesta.richiedente_legacy_id} - {a.legacy_id}, f"{richiesta.codice}: richiesta {esito}.", url)
     messages.success(request, f"Richiesta {richiesta.codice} {esito}.")
-    if azione == "approva_apri" and not sessioni.motivo_non_apre(a, richiesta) and not sessioni.avviso_apertura(richiesta):
-        # Chi approva ed è anche Qualità o HR apre la sessione nello stesso clic: stessi controlli di «Apri la sessione».
+    avviso = sessioni.avviso_apertura(richiesta) if approva and not richiesta.senza_sessione else ""
+    if avviso:
+        messages.warning(request, f"La sessione formativa non si è aperta. {avviso}")
+    elif approva and not sessioni.motivo_non_apre(a, richiesta, da_sola=True):
+        # La sessione si apre con l'approvazione, con le sole competenze sotto l'obiettivo.
         from . import views_sessioni
 
         try:
-            s = sessioni.apri(a, richiesta)
+            s = sessioni.apri(a, richiesta, da_sola=True)
         except sessioni.SessioneNonValida as exc:
             messages.error(request, str(exc))
             return redirect(url)
         log_action(request, "sessione_formativa_aperta", MODULE, {"sessione": s.codice, "richiesta": richiesta.codice},
                    oggetto=s)
-        url = reverse("anagrafica:sessione", args=[s.pk])
-        _notifica(views_sessioni._persone_e_capi(richiesta) - {a.legacy_id}, f"{s.codice}: sessione formativa aperta.", url)
+        if sessioni.puo_vedere(a, s):
+            url = reverse("anagrafica:sessione", args=[s.pk])
+        _notifica(views_sessioni._persone_e_capi(richiesta) - {a.legacy_id}, f"{s.codice}: sessione formativa aperta.",
+                  reverse("anagrafica:sessione", args=[s.pk]))
         messages.success(request, f"Sessione {s.codice} aperta.")
     return redirect(url)

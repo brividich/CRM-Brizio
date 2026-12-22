@@ -9,12 +9,12 @@ Specifica della Qualità v1.0 (23/11/2026):
 - valuta il responsabile della persona, oppure la Qualità o HR;
 - la modalità di una riga, una volta scelta, cambia solo verso C (corso), e il cambio resta scritto;
 - si chiude quando ogni riga è fatta e ci sono le due firme: chi ha il ruolo che ha approvato (RDD
-  per le mansioni, MSO per le competenze; con righe in apprendimento conferma di aver visto i
+  per le mansioni, MSO per le competenze; con righe in affiancamento conferma di aver visto i
   MOD.040) e la persona, nel portale oppure su carta registrata da Qualità o HR;
 - ogni riga ha la sua fine prevista: passata senza valutazione, riga e sessione sono «in ritardo»
   (solo a video, nessuna mail);
 - una riga valutata positiva scrive subito il livello di quella competenza nella skill matrix
-  (scelta del 10/12/2026): un corso di una settimana non aspetta un apprendimento di sei mesi;
+  (scelta del 10/12/2026): un corso di una settimana non aspetta un affiancamento di sei mesi;
 - alla chiusura, in una transazione: livello della mansione (per le assegnazioni), competenze non
   ancora scritte, richiesta evasa, registro. Chiusa negativa: serve il motivo; la mansione non
   cambia, le competenze già acquisite restano.
@@ -98,75 +98,67 @@ def avviso_apertura(richiesta: R) -> str:
             "scheda «Competenze richieste».")
 
 
-def motivo_non_apre(a, richiesta: R) -> str:
-    """Perché questo attore non può aprire la sessione; '' se può."""
+def motivo_non_apre(a, richiesta: R, *, da_sola: bool = False) -> str:
+    """Perché la sessione non si può aprire; '' se si può. ``da_sola``: la apre il portale all'approvazione."""
     if richiesta.senza_sessione:
         return "Sospensione e rimozione non hanno sessione formativa."
     if richiesta.stato != R.STATO_APPROVATA:
         return "La sessione si apre su una richiesta approvata."
     if S.objects.filter(richiesta=richiesta).exists():
         return "La sessione di questa richiesta è già aperta."
-    if not a.gestione:
+    if not a.gestione and not da_sola:
         return "La sessione la aprono la Qualità o HR."
     return ""
 
 
-def _righe_nuove(richiesta: R) -> list[dict]:
-    persona = richiesta.legacy_anagrafica_id
-    if richiesta.tipo == R.TIPO_COMPETENZA:
-        # Una riga per ogni partecipante: le valutazioni restano per persona.
-        c, out = richiesta.competenza, []
-        for pid in richiesta.persone_ids:
-            oggi = competenze_catalogo.livelli_persona(pid).get(c.pk, "")
-            out.append({"persona": pid, "catalogo_id": c.pk, "competenza_nome": c.nome[:150],
-                        "livello_richiesto": richiesta.livello, "livello_oggi": oggi, "area_id": None})
-        return out
-    mansione = richiesta.mansione
-    voci = list(mc.competenze(mansione))
-    config = SkillMatrixConfig.get_instance()
-    out = []
-    for persona in richiesta.persone_ids:  # in gruppo: le stesse competenze per ogni persona
-        suoi = competenze_catalogo.livelli_persona(persona)
-        for voce in voci:
-            oggi = suoi.get(voce.catalogo_id, "")
-            out.append({"persona": persona, "voce": voce, "catalogo_id": voce.catalogo_id,
-                        "competenza_nome": voce.nome[:150], "livello_richiesto": mc.richiesto(voce, config, richiesta.livello),
-                        "livello_oggi": oggi, "area_id": mansione.area_id})
-    return out
+def _righe_nuove(richiesta: R) -> tuple[list[dict], int]:
+    """Le competenze sotto l'obiettivo, una riga per persona, e quante sono già a posto (restano fuori)."""
+    area_id = richiesta.mansione.area_id if richiesta.mansione_id else None
+    tabella = rq.fabbisogno(richiesta)
+    out, gia = [], 0
+    for i, persona in enumerate(richiesta.persone_ids):  # in gruppo: ogni persona ha solo le sue lacune
+        for x in tabella:
+            cella = x["celle"][i]
+            if not cella["manca"]:
+                gia += 1
+                continue
+            out.append({"persona": persona, "voce": x["voce"], "catalogo_id": x["catalogo_id"], "competenza_nome": x["nome"][:150],
+                        "livello_richiesto": x["livello"], "livello_oggi": cella["livello"], "area_id": area_id})
+    return out, gia
 
 
 @transaction.atomic
-def apri(a, richiesta: R) -> S:
+def apri(a, richiesta: R, *, da_sola: bool = False) -> S:
     richiesta = R.objects.select_for_update().get(pk=richiesta.pk)
-    motivo = motivo_non_apre(a, richiesta)
+    motivo = motivo_non_apre(a, richiesta, da_sola=da_sola)
     if motivo:
         raise SessioneNonValida(motivo)
     sessione = S.objects.create(codice=_nuovo_codice(), richiesta=richiesta, aperta_da=a.user,
                                 aperta_da_nome=(a.nome or "")[:160])
     for pid in richiesta.persone_ids:
         Part.objects.create(sessione=sessione, legacy_anagrafica_id=pid)
-    gia = col_percorso = 0
-    for i, dati in enumerate(_righe_nuove(richiesta)):
-        presente = _basta(dati["livello_oggi"], dati["livello_richiesto"])
-        gia += presente
+    col_percorso = 0
+    nuove, gia = _righe_nuove(richiesta)
+    for i, dati in enumerate(nuove):
         riga = Riga.objects.create(
             sessione=sessione, legacy_anagrafica_id=dati["persona"], ordine=i,
             voce=dati.get("voce"), catalogo_id=dati.get("catalogo_id"),
             competenza_nome=dati["competenza_nome"], area_id=dati.get("area_id"),
             livello_richiesto=dati["livello_richiesto"], livello_oggi=dati["livello_oggi"],
-            stato=Riga.STATO_GIA_PRESENTE if presente else Riga.STATO_DA_ASSEGNARE,
-            livello_raggiunto=dati["livello_oggi"] if presente else "",
+            stato=Riga.STATO_DA_ASSEGNARE,
         )
-        if not presente and riga.voce_id and riga.voce.corso_id:
+        if riga.voce_id and riga.voce.corso_id:
             # Corso richiesto già completato dalla persona: l'edizione entra subito nella riga.
             _collega_edizione(riga, attore_nome=a.nome or "")
-        if not presente and riga.voce_id and riga.voce.giorni_previsti and not riga.fatta and not riga.fine_prevista:
+        if riga.voce_id and riga.voce.giorni_previsti and not riga.fatta and not riga.fine_prevista:
             # Percorso della mansione: la fine prevista nasce con la sessione (l'edizione, se c'è, ha già deciso).
             riga.fine_prevista = timezone.localdate() + timedelta(days=riga.voce.giorni_previsti)
             riga.save(update_fields=["fine_prevista"])
             col_percorso += 1
+    quando = ", all'approvazione" if da_sola else ""
     _evento(sessione, a, "Sessione aperta", dopo=sessione.get_stato_display(),
-            nota=f"Dalla richiesta {richiesta.codice}. Competenze già presenti: {gia}."
+            nota=f"Dalla richiesta {richiesta.codice}{quando}. Da formare: {len(nuove)}. "
+                 f"Già al livello richiesto, fuori dalla sessione: {gia}."
                  + (f" Fine prevista dal percorso della mansione: {col_percorso}." if col_percorso else ""))
     rq._evento(richiesta, a, "Sessione formativa aperta", dopo=sessione.codice)
     return sessione
@@ -288,16 +280,34 @@ def motivo_non_valuta(a, riga: Riga) -> str:
         return "La competenza è già presente: non va rivalutata."
     if riga.sessione.firma_approvatore_il:
         return "La sessione è già firmata: le righe non cambiano più."
+    return "" if puo_valutare(a, riga) else "Valuta il responsabile della persona, il CAR del reparto, il tutor, la Qualità o HR."
+
+
+def puo_valutare(a, riga: Riga) -> bool:
+    """Schema della Qualità: verifica il responsabile, il CAR del reparto della mansione o il tutor."""
     if a.gestione or riga.legacy_anagrafica_id in a.team:
-        return ""
-    if riga.modalita == Riga.MODO_AFFIANCAMENTO and e_tutor(a, riga.sessione):
-        return ""
-    return "Valuta il responsabile della persona, la Qualità o HR."
+        return True
+    if not a.legacy_id or riga.legacy_anagrafica_id == a.legacy_id:
+        return False  # nessuno valuta sé stesso
+    return e_tutor(a, riga.sessione, persona_id=riga.legacy_anagrafica_id) or a.e_car(riga.sessione.richiesta.mansione)
 
 
-def e_tutor(a, sessione: S) -> bool:
+def e_tutor(a, sessione: S, *, persona_id: int | None = None) -> bool:
+    """Tutor del percorso o di una riga in affiancamento (di quella persona, se indicata)."""
+    if not a.legacy_id:
+        return False
     p = getattr(sessione, "percorso", None)
-    return bool(p and a.legacy_id and p.tutor_legacy_id == a.legacy_id)
+    if p and p.tutor_legacy_id == a.legacy_id:
+        return True
+    return any(r.tutor_legacy_id == a.legacy_id and persona_id in (None, r.legacy_anagrafica_id) for r in sessione.righe.all())
+
+
+def registro_attivita(riga: Riga) -> tuple:
+    """(prima data, ultima data, ore) delle attività scritte nel registro della sessione per questa riga."""
+    qs = (riga.sessione.lezioni.filter(Q(riga=riga) | Q(riga__isnull=True), presenti__legacy_anagrafica_id=riga.legacy_anagrafica_id)
+          .distinct())
+    voci = [(x.data, x.ore) for x in qs]
+    return (min(d for d, _ in voci), max(d for d, _ in voci), sum(o for _, o in voci)) if voci else (None, None, None)
 
 
 def manca_rendiconto(sessione: S) -> bool:
@@ -557,6 +567,17 @@ def attese_corso_per_mansione(mansione_id: int) -> dict[int, list[int]]:
     return out
 
 
+def _tutor(riga: Riga, tutor_id, nome: str) -> tuple[int | None, str]:
+    """Tutor interno (scelto dall'elenco: potrà valutare) oppure il nome di uno esterno."""
+    if not tutor_id:
+        return None, (nome or "").strip()[:160]
+    if tutor_id == riga.legacy_anagrafica_id:
+        raise SessioneNonValida("Il tutor non può essere la persona in formazione.")
+    if tutor_id != riga.tutor_legacy_id and tutor_id not in rq.in_forza():
+        raise SessioneNonValida("Il tutor scelto non è in forza.")
+    return tutor_id, (struttura_vista._nomi([tutor_id]).get(tutor_id) or f"#{tutor_id}")[:160]
+
+
 def _data(valore) -> date | None:
     if isinstance(valore, date):
         return valore
@@ -584,7 +605,7 @@ def _ore(valore) -> Decimal | None:
 
 @transaction.atomic
 def valuta(a, riga: Riga, *, modalita: str, livello: str = "", nota: str = "", conferma_cambio: bool = False,
-           descrizione: str = "", data_verifica=None, tutor_nome: str = "", dal=None, al=None, ore=None,
+           descrizione: str = "", data_verifica=None, tutor_nome: str = "", tutor_id=None, dal=None, al=None, ore=None,
            registro=None, corso_id=None, docente_ente: str = "", data_corso=None, verifica: str = "",
            edizione_id=None, fine_prevista=None) -> Riga:
     """Scrive modalità ed evidenza della riga. Con un livello è una valutazione; senza, la riga resta in acquisizione."""
@@ -595,7 +616,7 @@ def valuta(a, riga: Riga, *, modalita: str, livello: str = "", nota: str = "", c
     modalita = (modalita or "").strip().upper()
     livello = (livello or "").strip().upper()
     if modalita not in dict(Riga.MODO_CHOICES):
-        raise SessioneNonValida("Scegli la modalità: pregressa, apprendimento o corso.")
+        raise SessioneNonValida("Scegli la modalità: pregressa, affiancamento o corso.")
     if livello and livello not in LIVELLI:
         raise SessioneNonValida("Livello non valido.")
     prima_modo = riga.modalita
@@ -609,20 +630,31 @@ def valuta(a, riga: Riga, *, modalita: str, livello: str = "", nota: str = "", c
         riga.descrizione = (descrizione or "").strip()
         riga.data_verifica = _data(data_verifica)
         if livello and not (riga.descrizione and riga.data_verifica):
-            raise SessioneNonValida("Per la pregressa servono descrizione della verifica e data.")
+            raise SessioneNonValida("Per la pregressa servono la dichiarazione e la data.")
     elif modalita == Riga.MODO_AFFIANCAMENTO:
-        riga.tutor_nome = (tutor_nome or "").strip()[:160]
+        percorso = getattr(riga.sessione, "percorso", None)
+        if percorso:
+            tutor_id = percorso.tutor_legacy_id
+        riga.tutor_legacy_id, riga.tutor_nome = _tutor(riga, tutor_id, tutor_nome)
         riga.dal, riga.al, riga.ore = _data(dal), _data(al), _ore(ore)
         if riga.dal and riga.al and riga.al < riga.dal:
             raise SessioneNonValida("Il periodo finisce prima di cominciare.")
         if registro:
             riga.registro_mod040 = registro
-        if getattr(riga.sessione, "percorso", None):
+        if not percorso and not riga.registro_mod040:
+            # MOD.040 scritto nel portale: periodo e ore vengono dalle attività registrate.
+            prima_data, ultima_data, totale = registro_attivita(riga)
+            riga.dal, riga.al, riga.ore = riga.dal or prima_data, riga.al or ultima_data, riga.ore or totale
+            scritto_qui = prima_data is not None
+        else:
+            scritto_qui = False
+        if percorso:
             # Percorso: tutor, ore e MOD.040 sono del rendiconto, non della singola competenza.
             if livello and manca_rendiconto(riga.sessione):
                 raise SessioneNonValida("Prima rendiconta le ore del percorso: i livelli si assegnano lì.")
-        elif livello and not (riga.tutor_nome and riga.dal and riga.ore and riga.registro_mod040):
-            raise SessioneNonValida("Per l'apprendimento servono tutor, inizio, ore e il registro MOD.040 caricato.")
+        elif livello and not (riga.tutor_nome and riga.dal and riga.ore and (riga.registro_mod040 or scritto_qui)):
+            raise SessioneNonValida("Per l'affiancamento servono il tutor e il registro MOD.040: scrivi le attività con data e "
+                                    "ore in «Registro attività e lezioni», oppure indica inizio e ore e carica il foglio firmato.")
     else:
         riga.corso = TrainingCourse.objects.filter(pk=corso_id).first() if corso_id else None
         riga.docente_ente = (docente_ente or "").strip()[:200]
@@ -631,8 +663,8 @@ def valuta(a, riga: Riga, *, modalita: str, livello: str = "", nota: str = "", c
         riga.edizione = None
         if edizione_id:
             _da_edizione(riga, edizione_id)
-        if livello and not ((riga.corso or riga.docente_ente) and riga.verifica):
-            raise SessioneNonValida("Per il corso servono corso o docente/ente e una verifica: attestato, test o conferma.")
+        if livello and not (riga.corso and riga.verifica):
+            raise SessioneNonValida("Per il corso servono il corso dal catalogo e almeno una verifica: presenza, attestato o test.")
 
     if oltre_tetto(livello) and riga.voce_id:
         manca = requisiti_mancanti([riga]).get(riga.pk)
@@ -728,7 +760,7 @@ def firma_approvatore(a, sessione: S, *, visto_mod040: bool = False) -> S:
     if motivo:
         raise SessioneNonValida(motivo)
     if ha_affiancamento(sessione) and not visto_mod040:
-        raise SessioneNonValida("Ci sono righe in apprendimento: conferma di aver visto i registri MOD.040.")
+        raise SessioneNonValida("Ci sono righe in affiancamento: conferma di aver visto i registri MOD.040.")
     sessione.firma_approvatore_da, sessione.firma_approvatore_nome = a.user, (a.nome or "")[:160]
     sessione.firma_approvatore_il, sessione.benestare_mod040 = timezone.now(), bool(visto_mod040)
     sessione.save(update_fields=["firma_approvatore_da", "firma_approvatore_nome", "firma_approvatore_il",
@@ -962,7 +994,7 @@ def chiudi_negativa(a, sessione: S, *, motivo: str) -> S:
 # ═══════════════════════════════════════════════════════════════════════════
 
 def puo_vedere(a, sessione: S) -> bool:
-    return rq.puo_vedere(a, sessione.richiesta) or e_tutor(a, sessione)
+    return rq.puo_vedere(a, sessione.richiesta) or e_tutor(a, sessione) or a.e_car(sessione.richiesta.mansione)
 
 
 def visibili(a):
@@ -970,8 +1002,53 @@ def visibili(a):
     filtro = Q(richiesta__in=richieste.values("pk"))
     if a.legacy_id:
         filtro |= Q(percorso__tutor_legacy_id=a.legacy_id)
+        filtro |= Q(pk__in=Riga.objects.filter(tutor_legacy_id=a.legacy_id).values("sessione"))
+        aree, reparti = a.capo_di
+        if aree:
+            filtro |= Q(richiesta__mansione__area__in=aree)
+        if reparti:
+            filtro |= Q(richiesta__mansione__reparto__in=reparti)
     return (S.objects.select_related("richiesta__mansione", "richiesta__competenza", "percorso")
             .prefetch_related("partecipanti").filter(filtro))
+
+
+def livelli_mansione(sessione: S, nomi: dict) -> list[dict]:
+    """Per un'assegnazione: ogni persona con il livello sulla mansione all'apertura, adesso e l'obiettivo."""
+    r = sessione.richiesta
+    if r.tipo != R.TIPO_AGGIUNTA or not r.mansione_id:
+        return []
+    persone = r.persone_ids
+    chiave = {"asset_id": r.mansione.asset_id} if r.mansione.asset_id else {"competenza_id": r.mansione_id}
+    adesso = dict(AbilitazioneMacchina.objects.filter(legacy_anagrafica_id__in=persone, in_lista=True, **chiave)
+                  .values_list("legacy_anagrafica_id", "livello"))
+    prima: dict[int, str] = {}
+    for pid, livello in (AbilitazioneMacchinaStorico.objects
+                         .filter(legacy_anagrafica_id__in=persone, registrato_il__lte=sessione.aperta_il, **chiave)
+                         .order_by("registrato_il", "pk").values_list("legacy_anagrafica_id", "livello")):
+        prima[pid] = livello
+    return [{"nome": nomi.get(p) or f"#{p}", "prima": prima.get(p, ""), "adesso": adesso.get(p, ""), "obiettivo": r.livello,
+             "raggiunto": _basta(adesso.get(p, ""), r.livello)} for p in persone]
+
+
+def altre_mansioni(eventi, sessione: S, nomi: dict) -> list[dict]:
+    """Le altre mansioni il cui livello è cambiato con le valutazioni di questa sessione (dalla sua storia)."""
+    import re
+
+    r = sessione.richiesta
+    sua = r.mansione.nome if r.mansione_id else ""
+    persone = {x.pk: x.legacy_anagrafica_id for x in sessione.righe.all()}
+    out: dict[tuple, dict] = {}
+    for e in eventi:
+        if not e.riga_id or not e.nota:
+            continue
+        for riga in e.nota.splitlines():
+            m = re.fullmatch(r"Mansione (.+): (\S+) → (\S+)", riga.strip())
+            if not m or m[1] == sua:
+                continue
+            pid = persone.get(e.riga_id)
+            voce = out.setdefault((pid, m[1]), {"nome": nomi.get(pid) or f"#{pid}", "mansione": m[1], "da": m[2]})
+            voce["a"] = m[3]
+    return list(out.values())
 
 
 def fine_prevista(sessione: S):
@@ -988,7 +1065,7 @@ def in_ritardo(sessione: S) -> bool:
 
 
 def in_attesa(sessione: S) -> str:
-    """Che cosa manca, in una frase: «Apprendimento Misure, fine prevista 15/06/2027»."""
+    """Che cosa manca, in una frase: «Affiancamento Misure, fine prevista 15/06/2027»."""
     if not sessione.aperta:
         return ""
     pezzi = []
@@ -1112,7 +1189,7 @@ def da_fare(a) -> dict:
             mancanti = [r for r in mancanti if r.modalita != Riga.MODO_AFFIANCAMENTO]
             if not mancanti:
                 continue
-        if mancanti and (a.gestione or any(r.legacy_anagrafica_id in a.team for r in mancanti)):
+        if mancanti and any(puo_valutare(a, r) for r in mancanti):
             out["da_valutare"].append(s)
         elif not mancanti and not s.firma_approvatore_il and a.ha(sigla_firma(s)):
             out["da_firmare"].append(s)
@@ -1134,9 +1211,10 @@ def motivo_non_lezione(a, sessione: S) -> str:
         return "La sessione è chiusa."
     if sessione.firma_approvatore_il:
         return "La sessione è già firmata: le lezioni non cambiano più."
-    if a.gestione or any(p.legacy_anagrafica_id in a.team for p in sessione.partecipanti.all()):
+    if (a.gestione or any(p.legacy_anagrafica_id in a.team for p in sessione.partecipanti.all())
+            or e_tutor(a, sessione) or a.e_car(sessione.richiesta.mansione)):
         return ""
-    return "Le lezioni le registra il responsabile della persona, la Qualità o HR."
+    return "Attività e lezioni le registra il responsabile, il CAR del reparto, il tutor, la Qualità o HR."
 
 
 def lezioni(sessione: S) -> list[dict]:
@@ -1210,6 +1288,10 @@ def aggiungi_lezione(a, sessione: S, *, data, ore, argomento: str, docente: str 
             raise SessioneNonValida("La competenza scelta non è di questa sessione.")
     partecipanti = {p.legacy_anagrafica_id: p for p in sessione.partecipanti.all()}
     scelti = [partecipanti[i] for i in dict.fromkeys(int(x) for x in presenti if str(x).isdigit()) if i in partecipanti]
+    # La riga è di una persona: chi fa quell'attività c'era per forza, altrimenti le ore non le conterebbero.
+    sua = partecipanti.get(riga.legacy_anagrafica_id) if riga is not None else None
+    if sua is not None and sua not in scelti:
+        scelti.append(sua)
     if not scelti and len(partecipanti) == 1:
         scelti = list(partecipanti.values())
     if not scelti:
@@ -1250,7 +1332,7 @@ def chi_tocca(sessione: S) -> set[int]:
     if manca_rendiconto(sessione):
         persone |= {p.legacy_anagrafica_id for p in sessione.partecipanti.all()}
     if persone:
-        capi = {tutor}
+        capi = {tutor} | {r.tutor_legacy_id for r in mancanti}
         for pid in persone:
             capo = capo_team.capo_di(pid)
             capi.add(getattr(capo, "legacy_id", None))
