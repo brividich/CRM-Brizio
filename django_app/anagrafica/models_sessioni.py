@@ -5,7 +5,7 @@ raccoglie, competenza per competenza, come la persona l'ha acquisita e chi l'ha 
 sessione ha una sola richiesta di origine e si chiude con due firme: chi ha approvato (RDD per le
 mansioni, MSO per le competenze) e la persona.
 
-Le righe hanno tempi diversi (un corso di una settimana, un apprendimento di sei mesi): ognuna ha
+Le righe hanno tempi diversi (un corso di una settimana, un affiancamento di sei mesi): ognuna ha
 la sua fine prevista e, appena è valutata positiva, il livello di quella competenza entra nella
 skill matrix (scelta del 10/12/2026). Il livello della mansione cambia solo alla chiusura firmata.
 
@@ -13,8 +13,8 @@ Ogni riga è una competenza per la persona. Le modalità sono modi di raccoglier
 livelli:
 
 - **P, pregressa**: esperienza precedente verificata (descrizione, data della verifica);
-- **A, apprendimento** (affiancamento sul lavoro): tutor, periodo, ore e registro MOD.040 caricato;
-- **C, corso**: corso o docente/ente e una verifica tra attestato, test e conferma del responsabile.
+- **A, affiancamento**: tutor, periodo, ore e registro MOD.040 (attività, data, ore scritte qui o foglio firmato);
+- **C, corso**: corso dal catalogo e almeno una verifica tra presenza, attestato e test.
 
 Una competenza che la persona ha già al livello richiesto entra «già presente» e non va rivalutata.
 Il registro degli eventi è di sola aggiunta.
@@ -71,7 +71,7 @@ class SessioneFormativa(models.Model):
     firma_approvatore_nome = models.CharField(max_length=160, blank=True, default="")
     firma_approvatore_il = models.DateTimeField(null=True, blank=True)
     benestare_mod040 = models.BooleanField(
-        default=False, help_text="Chi firma come approvatore ha visto i registri MOD.040 delle righe in apprendimento.",
+        default=False, help_text="Chi firma come approvatore ha visto i registri MOD.040 delle righe in affiancamento.",
     )
 
     chiusa_da_nome = models.CharField(max_length=160, blank=True, default="")
@@ -125,7 +125,7 @@ class SessioneRiga(models.Model):
     MODO_PREGRESSA = "P"
     MODO_AFFIANCAMENTO = "A"
     MODO_CORSO = "C"
-    MODO_CHOICES = [(MODO_PREGRESSA, "Pregressa"), (MODO_AFFIANCAMENTO, "Apprendimento"), (MODO_CORSO, "Corso")]
+    MODO_CHOICES = [(MODO_PREGRESSA, "Pregressa"), (MODO_AFFIANCAMENTO, "Affiancamento"), (MODO_CORSO, "Corso")]
 
     STATO_DA_ASSEGNARE = "da_assegnare"
     STATO_IN_ACQUISIZIONE = "in_acquisizione"
@@ -145,7 +145,7 @@ class SessioneRiga(models.Model):
     VERIFICA_CHOICES = [
         (VERIFICA_ATTESTATO, "Attestato"),
         (VERIFICA_TEST, "Test"),
-        (VERIFICA_CONFERMA, "Conferma del responsabile"),
+        (VERIFICA_CONFERMA, "Presenza"),
     ]
 
     sessione = models.ForeignKey(SessioneFormativa, on_delete=models.CASCADE, related_name="righe")
@@ -178,7 +178,7 @@ class SessioneRiga(models.Model):
     fine_prevista = models.DateField(
         null=True, blank=True,
         help_text="Quando si prevede di valutare la riga: per un corso la fine dell'edizione, per un "
-                  "apprendimento la fine del periodo. Passata senza valutazione, la riga è in ritardo.",
+                  "affiancamento la fine del periodo. Passata senza valutazione, la riga è in ritardo.",
     )
     in_matrice_il = models.DateTimeField(
         null=True, blank=True, help_text="Quando il livello raggiunto è stato scritto nella skill matrix.",
@@ -187,8 +187,11 @@ class SessioneRiga(models.Model):
     # P — pregressa
     descrizione = models.TextField(blank=True, default="", help_text="Esperienza e come è stata verificata.")
     data_verifica = models.DateField(null=True, blank=True)
-    # A — apprendimento (affiancamento sul lavoro)
+    # A — affiancamento sul lavoro
     tutor_nome = models.CharField(max_length=160, blank=True, default="")
+    tutor_legacy_id = models.IntegerField(
+        null=True, blank=True, db_index=True, help_text="Il tutor interno valuta le competenze della persona; vuoto se è esterno.",
+    )
     dal = models.DateField(null=True, blank=True)
     al = models.DateField(null=True, blank=True)
     ore = models.DecimalField(max_digits=6, decimal_places=1, null=True, blank=True)

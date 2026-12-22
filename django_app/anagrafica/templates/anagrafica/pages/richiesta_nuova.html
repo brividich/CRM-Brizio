@@ -7,38 +7,47 @@
 {% include "anagrafica/components/_semplice_stili.html" %}
 {% include "anagrafica/components/_richieste_stili.html" %}
 <style>
-.rq-altre { max-height:220px; overflow:auto; display:grid; grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); gap:4px 12px; padding:8px 10px; border:1px solid #d7e0ea; border-radius:9px; margin-top:6px; }
-.rq-altre label { display:flex; align-items:center; gap:6px; font-size:13px; color:#0f172a; margin:0; }
-.rq-cerca-persone { width:100%; max-width:320px; padding:7px 10px; border:1px solid #d7e0ea; border-radius:9px; font-size:13px; }
-body.theme-dark .rq-altre, body.theme-dark .rq-cerca-persone { background:var(--surface-alt,#0f1b2d); border-color:var(--border); color:var(--text); }
-body.theme-dark .rq-altre label { color:var(--text); }
-.rq-due { display:grid; grid-template-columns:minmax(0,1.25fr) minmax(0,1fr); gap:16px; align-items:start; }
-@media (max-width:980px){ .rq-due { grid-template-columns:1fr; } }
+.rq-due { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.1fr); gap:16px; align-items:start; }
+.rq-form { max-width:none; }
 .rq-sit-card { position:sticky; top:12px; }
-.rq-sit .es-s-h { margin-top:0; }
+.rq-tre { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
+@media (max-width:980px){ .rq-due, .rq-tre { grid-template-columns:1fr; } .rq-sit-card { position:static; } }
+.rq-scelti { display:flex; flex-wrap:wrap; gap:6px; margin:0 0 8px; }
+.rq-scelti:empty { display:none; }
+.rq-scelti button { display:inline-flex; align-items:center; gap:6px; padding:5px 11px; border-radius:999px; border:1px solid #9cc6e6; background:#e8f3fb; font:600 12.5px inherit; font-family:inherit; color:#0c2545; cursor:pointer; }
+.rq-cerca-persone { width:100%; padding:9px 10px; border:1px solid #d7e0ea; border-radius:9px; font:inherit; font-size:13.5px; }
+/* Sopra al modulo: se spingesse giù i campi, chiudendosi il clic successivo andrebbe a vuoto. */
+[data-rq-persone] { position:relative; }
+.rq-lista { position:absolute; left:0; right:0; top:100%; z-index:20; background:#fff; box-shadow:0 12px 28px rgba(15,23,42,.16); max-height:260px; overflow:auto; border:1px solid #d7e0ea; border-radius:9px; margin-top:4px; padding:4px; }
+.rq-form .rq-lista label { display:flex; align-items:center; gap:8px; margin:0; padding:7px 9px; border-radius:7px; font-size:13.5px; color:#0f172a; cursor:pointer; }
+.rq-lista label:hover, .rq-lista label:focus-within { background:#f1f7fc; }
+.rq-lista input { width:auto; height:auto; min-height:0; margin:0; }
+.rq-form .rq-spunta { display:flex; align-items:center; gap:8px; margin:0; font-size:13.5px; color:#0f172a; cursor:pointer; }
+.rq-form .rq-spunta input { width:auto; min-height:0; margin:0; }
+body.theme-dark .rq-form .rq-spunta { color:var(--text); }
+.rq-form [hidden] { display:none !important; }
+.rq-form .rq-passo { display:flex; align-items:center; gap:8px; margin:8px 0 -4px; padding:14px 0 0; font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.04em; color:#475569; background:none; border:0; border-top:1px solid #e2e8f0; border-radius:0; }
+.rq-form .rq-passo:first-of-type { border-top:0; padding-top:0; margin-top:0; }
+.rq-form .rq-passo b { display:inline-grid; place-items:center; width:22px; height:22px; border-radius:50%; background:#1f87cd; color:#fff; font-size:12px; }
+.rq-avvisi { padding:12px 16px 2px; }
 .rq-avviso { border:1px solid #f5c26b; background:#fff8eb; border-radius:10px; padding:10px 12px; margin:0 0 10px; }
 .rq-avviso p { margin:0 0 8px; font-size:13px; color:#7a4b00; font-weight:600; }
 .rq-avviso-aperta { border-color:#93c5fd; background:#eff6ff; } .rq-avviso-aperta p { color:#1e3a8a; }
 .rq-avviso-azioni { display:flex; flex-wrap:wrap; gap:6px; }
-.rq-sit-dati { display:grid; gap:4px; margin:0 0 10px; font-size:13px; }
-.rq-sit-dati div { display:flex; gap:8px; } .rq-sit-dati dt { color:#64748b; min-width:120px; } .rq-sit-dati dd { margin:0; }
-.rq-sit-tab { max-height:240px; overflow:auto; }
-.rq-sit-tab small { display:block; color:#b45309; font-size:11.5px; }
-.rq-sit-manca td:first-child { font-weight:600; }
-.rq-sit-h3 { font-size:12px; text-transform:uppercase; letter-spacing:.05em; color:#64748b; margin:14px 0 6px; }
-.rq-sit-h3 span { font-weight:400; }
-.rq-form .rq-passo { display:flex; align-items:center; gap:8px; margin:8px 0 -4px; padding:14px 0 0; font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.04em; color:#475569; background:none; border:0; border-top:1px solid #e2e8f0; border-radius:0; box-shadow:none; }
-.rq-form .rq-passo:first-of-type { border-top:0; padding-top:0; margin-top:0; }
-.rq-passo b { display:inline-grid; place-items:center; width:22px; height:22px; border-radius:50%; background:#1f87cd; color:#fff; font-size:12px; }
-.rq-passo span { font-weight:500; text-transform:none; letter-spacing:0; color:#64748b; }
-body.theme-dark .rq-passo { color:var(--text-muted,#94a3b8); border-color:var(--border); }
-.rq-sit-mansioni { display:grid; gap:4px; max-height:260px; overflow:auto; }
+.rq-esito { margin:0; padding:12px 16px; font-size:13.5px; color:#0f172a; border-top:1px solid #f1f5f9; }
+.rq-sit .rq-sit-altre { border-top:1px solid #e2e8f0; }
+.rq-tb form { margin-top:4px; }
+.rq-sit-mansioni { display:grid; gap:4px; max-height:260px; overflow:auto; padding:10px 16px 14px; }
 .rq-sit-m { display:flex; justify-content:space-between; gap:10px; align-items:baseline; text-align:left; width:100%; border:1px solid #e2e8f0; background:#fff; border-radius:8px; padding:7px 10px; cursor:pointer; font:inherit; font-size:13px; color:#0f172a; }
 .rq-sit-m:hover { border-color:#1f87cd; } .rq-sit-m.is-scelta { border-color:#1f87cd; background:rgba(31,135,205,.08); }
 .rq-sit-m-liv { color:#64748b; font-size:12px; white-space:nowrap; }
+body.theme-dark .rq-cerca-persone, body.theme-dark .rq-lista, body.theme-dark .rq-sit-m { background:var(--surface-alt,#0f1b2d); border-color:var(--border); color:var(--text); }
+body.theme-dark .rq-form .rq-lista label, body.theme-dark .rq-esito { color:var(--text); }
+body.theme-dark .rq-lista label:hover { background:rgba(59,130,246,.14); }
+body.theme-dark .rq-scelti button { background:#1e3a5f; border-color:#2563a8; color:#fff; }
+body.theme-dark .rq-form .rq-passo { color:var(--text-muted,#94a3b8); border-color:var(--border); }
 body.theme-dark .rq-avviso { background:rgba(245,158,11,.12); border-color:rgba(245,158,11,.45); } body.theme-dark .rq-avviso p { color:#fcd34d; }
 body.theme-dark .rq-avviso-aperta { background:rgba(59,130,246,.12); border-color:rgba(59,130,246,.45); } body.theme-dark .rq-avviso-aperta p { color:#bfdbfe; }
-body.theme-dark .rq-sit-m { background:var(--surface-alt,#0f1b2d); border-color:var(--border); color:var(--text); }
 </style>
 {% endblock %}
 
@@ -59,65 +68,52 @@ body.theme-dark .rq-sit-m { background:var(--surface-alt,#0f1b2d); border-color:
     <form method="post" class="rq-form" id="rq-form">
       {% csrf_token %}
       {% if da %}<input type="hidden" name="da" value="{{ da }}">{% endif %}
-      <p class="rq-passo"><b>1</b> Che cosa e per chi</p>
+      <p class="rq-passo"><b>1</b> Per chi</p>
+      <div data-rq-persone>
+        <label for="rq-cerca">Persone:</label>
+        <div class="rq-scelti" data-rq-scelti></div>
+        <input type="search" id="rq-cerca" class="rq-cerca-persone" placeholder="Aggiungi una persona…" autocomplete="off">
+        <div class="rq-lista" data-rq-lista data-fm-table-skip="1">
+          {% for p in persone %}<label data-rq-nome="{{ p.nome|lower }}"><input type="checkbox" name="persona" value="{{ p.id }}"{% if p.id in dati.persone %} checked{% endif %}> <span>{{ p.nome }}</span></label>{% endfor %}
+        </div>
+      </div>
+      <p class="rq-passo"><b>2</b> Che cosa</p>
       <fieldset>
         <legend>Tipo di richiesta:</legend>
         <div class="rq-scelte">
-          {% for t in tipi %}<label><input type="radio" name="tipo" value="{{ t.chiave }}" required{% if dati.tipo == t.chiave or tipi|length == 1 %} checked{% endif %}> {{ t.nome }}</label>{% endfor %}
+          {% for t in tipi %}<label><input type="radio" name="tipo" value="{{ t.chiave }}" required{% if dati.tipo == t.chiave or not dati.tipo and forloop.first %} checked{% endif %}> {{ t.nome }}</label>{% endfor %}
         </div>
       </fieldset>
-      <div>
-        <label for="rq-persona">Persona:</label>
-        <select name="persona" id="rq-persona" required>
-          <option value="">Scegli la persona</option>
-          {% for p in persone %}<option value="{{ p.id }}"{% if dati.persona == p.id %} selected{% endif %}>{{ p.nome }}</option>{% endfor %}
-        </select>
+      <div class="rq-tre">
+        <div><label for="rq-ruolo">Ruolo:</label><select id="rq-ruolo"><option value="">Tutti</option>{% for r in ruoli %}<option value="{{ r.id }}">{{ r.nome }}</option>{% endfor %}</select></div>
+        <div><label for="rq-reparto">Reparto:</label><select id="rq-reparto"><option value="">Tutti</option>{% for r in reparti %}<option>{{ r }}</option>{% endfor %}</select></div>
+        <div><label for="rq-mansione">Mansione:</label><select name="mansione" id="rq-mansione"><option value="">Scegli la mansione</option>{% for m in mansioni %}<option value="{{ m.id }}"{% if dati.mansione == m.id %} selected{% endif %}>{{ m.nome }}</option>{% endfor %}</select></div>
       </div>
+      <div data-rq-per="competenza">
+        <label for="rq-competenza">Competenza<span data-rq-della> della mansione</span>:</label>
+        <select name="competenza" id="rq-competenza"><option value="">Scegli la competenza</option>{% for c in competenze %}<option value="{{ c.id }}"{% if dati.competenza == c.id %} selected{% endif %}>{{ c.nome }}</option>{% endfor %}</select>
+      </div>
+      <fieldset data-rq-per="livello">
+        <legend><span data-rq-per="mansione">Livello obiettivo della mansione:</span><span data-rq-per="competenza">Livello da raggiungere:</span></legend>
+        <div class="rq-scelte">
+          {% for l in obiettivi %}<label><input type="radio" name="livello" value="{{ l.valore }}"{% if dati.livello == l.valore %} checked{% endif %}> <span data-rq-per="mansione">{{ l.mansione }}</span><span data-rq-per="competenza">{{ l.competenza }}</span></label>{% endfor %}
+        </div>
+      </fieldset>
       {% if puo_onboarding %}
-      <div data-rq-per="mansione">
-        <label><input type="checkbox" name="onboarding" value="1"{% if dati.onboarding %} checked{% endif %} data-rq-onboarding> Formazione in ingresso di un nuovo assunto</label>
+      <div data-rq-per="ingresso">
+        <label class="rq-spunta"><input type="checkbox" name="onboarding" value="1"{% if dati.onboarding %} checked{% endif %} data-rq-onboarding> Formazione in ingresso di un nuovo assunto</label>
         <div data-rq-inquadramento style="margin-top:6px">
           <label for="rq-inquadramento">Inquadramento (decide il prefisso della matricola):</label>
           <select name="inquadramento" id="rq-inquadramento"><option value="">Scegli</option>{% for c, n in inquadramenti %}<option value="{{ c }}"{% if dati.inquadramento == c %} selected{% endif %}>{{ n }}</option>{% endfor %}</select>
         </div>
       </div>
       {% endif %}
-      <p class="rq-passo"><b>2</b> Mansione o competenza <span>a destra: che cosa manca e il percorso previsto</span></p>
-      <div data-rq-per="mansione">
-        <label for="rq-mansione">Mansione:</label>
-        <select name="mansione" id="rq-mansione">
-          <option value="">Scegli la mansione</option>
-          {% for m in mansioni %}<option value="{{ m.id }}"{% if dati.mansione == m.id %} selected{% endif %}>{{ m.nome }}{% if m.reparto %} · {{ m.reparto }}{% endif %}</option>{% endfor %}
-        </select>
-      </div>
-      <div data-rq-per="gruppo">
-        <label>Altre persone (facoltativo, per una formazione di gruppo):</label>
-        <input type="search" class="rq-cerca-persone" placeholder="Cerca una persona…" aria-label="Cerca tra le altre persone" data-rq-cerca-altre>
-        <div class="rq-altre" data-fm-table-skip="1">
-          {% for p in persone %}<label data-rq-altra="{{ p.nome|lower }}"><input type="checkbox" name="altre_persone" value="{{ p.id }}"{% if p.id in dati.altre %} checked{% endif %}> {{ p.nome }}</label>{% endfor %}
-        </div>
-        <p class="rq-nota" style="margin:4px 0 0">Una sola richiesta e una sola sessione per tutti; le valutazioni e le firme restano per persona.</p>
-      </div>
-      <div data-rq-per="competenza">
-        <label for="rq-competenza">Competenza:</label>
-        <select name="competenza" id="rq-competenza">
-          <option value="">Scegli la competenza</option>
-          {% for c in competenze %}<option value="{{ c.id }}"{% if dati.competenza == c.id %} selected{% endif %}>{{ c.nome }}</option>{% endfor %}
-        </select>
-      </div>
-      <p class="rq-passo"><b>3</b> Livello e motivo</p>
-      <fieldset data-rq-per="livello">
-        <legend>Livello da raggiungere:</legend>
-        <div class="rq-scelte">
-          {% for l in livelli %}<label><input type="radio" name="livello" value="{{ l.codice }}"{% if dati.livello == l.codice %} checked{% endif %}> {{ l.codice }} · {{ l.parola }}</label>{% endfor %}
-        </div>
-      </fieldset>
+      <p class="rq-passo"><b>3</b> Motivo e invio</p>
       <div>
-        <label for="rq-motivo">Motivo: <span data-rq-per="motivo-obbligatorio">(obbligatorio per sospendere o rimuovere)</span></label>
-        <textarea name="motivazione" id="rq-motivo" rows="3" maxlength="2000">{{ dati.motivazione }}</textarea>
+        <label for="rq-motivo">Motivo<span data-rq-per="motivo-obbligatorio"> (obbligatorio per sospendere o rimuovere)</span>:</label>
+        <textarea name="motivazione" id="rq-motivo" rows="2" maxlength="2000">{{ dati.motivazione }}</textarea>
       </div>
-      <p class="rq-passo"><b>4</b> Invio <span>poi approvazione e sessione formativa</span></p>
-      <p class="rq-nota">Le richieste su mansioni le approva RDD, quelle su competenze MSO. Nessuno approva la propria richiesta.</p>
+      <p class="rq-nota" style="margin:0">Le mansioni le approva RDD, le competenze MSO. Nessuno approva la propria richiesta.</p>
       <div><button type="submit" class="rq-btn rq-btn-p">Invia la richiesta</button></div>
     </form>
   </section>
@@ -128,72 +124,132 @@ body.theme-dark .rq-sit-m { background:var(--surface-alt,#0f1b2d); border-color:
 </div>
 {{ tipi_mansione|json_script:"rq-tipi-mansione" }}
 {{ tipi_senza_livello|json_script:"rq-tipi-senza-livello" }}
+{{ mansioni|json_script:"rq-mansioni" }}
 <script nonce="{{ csp_nonce }}">
 (function () {
   var form = document.getElementById('rq-form');
   if (!form) return;
-  var suMansione = JSON.parse(document.getElementById('rq-tipi-mansione').textContent);
-  var senzaLivello = JSON.parse(document.getElementById('rq-tipi-senza-livello').textContent);
-  function mostra(nome, si) {
-    form.querySelectorAll('[data-rq-per="' + nome + '"]').forEach(function (el) { el.hidden = !si; });
+  function leggi(id) { return JSON.parse(document.getElementById(id).textContent); }
+  var suMansione = leggi('rq-tipi-mansione'), senzaLivello = leggi('rq-tipi-senza-livello'), mansioni = leggi('rq-mansioni');
+  var selM = form.querySelector('#rq-mansione'), selR = form.querySelector('#rq-ruolo'), selP = form.querySelector('#rq-reparto'),
+      selC = form.querySelector('#rq-competenza'), box = document.getElementById('rq-sit-box'), giro = 0;
+  var opzioniM = Array.prototype.slice.call(selM.options), opzioniC = Array.prototype.slice.call(selC.options);
+  function tipo() { var s = form.querySelector('input[name="tipo"]:checked'); return s ? s.value : ''; }
+  function persone() { return Array.prototype.slice.call(form.querySelectorAll('input[name="persona"]:checked')); }
+  function mostra(nome, si) { form.querySelectorAll('[data-rq-per="' + nome + '"]').forEach(function (el) { el.hidden = !si; }); }
+
+  // Le opzioni si tolgono e si rimettono: nasconderle non basta in tutti i browser.
+  function filtra(sel, tutte, tieni) {
+    var valore = sel.value;
+    sel.textContent = '';
+    tutte.forEach(function (o) { if (!o.value || tieni(o.value)) sel.appendChild(o); });
+    sel.value = valore;
+    if (sel.selectedIndex < 0) sel.value = '';
+  }
+  function filtraMansioni() {
+    var ok = {};
+    mansioni.forEach(function (m) {
+      if ((!selR.value || m.ruoli.indexOf(Number(selR.value)) !== -1) && (!selP.value || m.reparto === selP.value)) ok[m.id] = true;
+    });
+    filtra(selM, opzioniM, function (v) { return ok[v]; });
+  }
+  function filtraReparti() {
+    var ok = {};
+    mansioni.forEach(function (m) { if (!selR.value || m.ruoli.indexOf(Number(selR.value)) !== -1) ok[m.reparto] = true; });
+    filtra(selP, opzioniP, function (v) { return ok[v]; });
+  }
+  var opzioniP = Array.prototype.slice.call(selP.options);
+  function filtraCompetenze() {
+    var m = mansioni.filter(function (x) { return String(x.id) === selM.value; })[0];
+    filtra(selC, opzioniC, function (v) { return !m || m.competenze.indexOf(Number(v)) !== -1; });
+    form.querySelector('[data-rq-della]').hidden = !m;
   }
   function aggiorna() {
-    var scelto = form.querySelector('input[name="tipo"]:checked');
-    var tipo = scelto ? scelto.value : '';
-    var mansione = !tipo || suMansione.indexOf(tipo) !== -1;
-    mostra('mansione', mansione);
-    mostra('competenza', !!tipo && !mansione);
-    mostra('gruppo', !tipo || tipo === 'aggiunta' || tipo === 'competenza');
-    mostra('livello', senzaLivello.indexOf(tipo) === -1);
-    mostra('motivo-obbligatorio', senzaLivello.indexOf(tipo) !== -1);
+    var t = tipo(), mansione = suMansione.indexOf(t) !== -1;
+    mostra('mansione', mansione); mostra('competenza', !mansione);
+    mostra('ingresso', t === 'aggiunta');
+    mostra('livello', senzaLivello.indexOf(t) === -1);
+    mostra('motivo-obbligatorio', senzaLivello.indexOf(t) !== -1);
+    selM.required = mansione; selC.required = !mansione;
   }
-  form.addEventListener('change', aggiorna);
-  aggiorna();
-  var ingresso = form.querySelector('[data-rq-onboarding]'), inq = form.querySelector('[data-rq-inquadramento]');
-  function aggiornaIngresso() { if (inq) inq.hidden = !(ingresso && ingresso.checked); }
-  if (ingresso) ingresso.addEventListener('change', aggiornaIngresso);
-  aggiornaIngresso();
-  // Situazione della persona: si ricarica quando cambiano persona o mansione.
-  var box = document.getElementById('rq-sit-box'), selP = form.querySelector('#rq-persona'), selM = form.querySelector('#rq-mansione');
-  var urlBase = window.location.pathname, giro = 0;
-  function tipoScelto() { var s = form.querySelector('input[name="tipo"]:checked'); return s ? s.value : ''; }
-  function ricarica() {
-    if (!box) return;
-    var q = new URLSearchParams({ parziale: 'stato', tipo: tipoScelto(), persona: selP ? selP.value : '', mansione: selM ? selM.value : '' });
+  function ricarica(tieniLivello) {
+    var q = new URLSearchParams({ parziale: 'stato', tipo: tipo(), mansione: selM.value, competenza: selC.value });
+    persone().forEach(function (p) { q.append('persona', p.value); });
+    var l = form.querySelector('input[name="livello"]:checked');
+    if (tieniLivello && l) q.append('livello', l.value);
     var mio = ++giro;
-    fetch(urlBase + '?' + q.toString(), { headers: { 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' })
+    fetch(window.location.pathname + '?' + q.toString(), { headers: { 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' })
       .then(function (r) { return r.ok ? r.text() : ''; })
       .then(function (html) {
         if (mio !== giro || !html) return;
         box.innerHTML = html;
-        var sit = box.querySelector('[data-rq-sit]'), proposto = sit && sit.getAttribute('data-livello-proposto');
-        var t = tipoScelto();
-        if (proposto && (!t || t === 'aggiunta')) {
-          var r = form.querySelector('input[name="livello"][value="' + proposto + '"]');
-          if (r) r.checked = true;
-        }
+        var sit = box.querySelector('[data-rq-sit]'), v = sit && sit.getAttribute('data-livello');
+        var r = v && form.querySelector('input[name="livello"][value="' + v + '"]');
+        if (r) r.checked = true;
       }).catch(function () { /* resta il pannello di prima */ });
   }
-  if (selP) selP.addEventListener('change', ricarica);
-  if (selM) selM.addEventListener('change', ricarica);
-  if (box) box.addEventListener('click', function (e) {
-    var bt = e.target.closest('[data-rq-metti-tipo]');
+
+  // Persone: si cercano, si spuntano e restano in alto come etichette.
+  var cerca = form.querySelector('#rq-cerca'), lista = form.querySelector('[data-rq-lista]'), scelti = form.querySelector('[data-rq-scelti]');
+  function mostraLista() {
+    var t = cerca.value.trim().toLowerCase();
+    lista.hidden = !t && document.activeElement !== cerca && !lista.contains(document.activeElement);
+    lista.querySelectorAll('label').forEach(function (l) { l.hidden = !!t && l.dataset.rqNome.indexOf(t) < 0; });
+  }
+  function mostraScelti() {
+    scelti.textContent = '';
+    persone().forEach(function (c) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.textContent = c.parentNode.querySelector('span').textContent + ' ×';
+      b.setAttribute('aria-label', 'Togli ' + c.parentNode.querySelector('span').textContent);
+      b.addEventListener('click', function () { c.checked = false; mostraScelti(); ricarica(false); });
+      scelti.appendChild(b);
+    });
+  }
+  cerca.addEventListener('focus', mostraLista);
+  cerca.addEventListener('input', mostraLista);
+  document.addEventListener('mousedown', function (e) { if (!e.target.closest('[data-rq-persone]')) { cerca.value = ''; lista.hidden = true; } });
+  form.querySelector('[data-rq-persone]').addEventListener('focusout', function (e) {
+    if (e.relatedTarget && !this.contains(e.relatedTarget)) lista.hidden = true;
+  });
+  lista.addEventListener('change', function () { cerca.value = ''; mostraScelti(); cerca.focus(); mostraLista(); ricarica(false); });
+  cerca.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') { cerca.value = ''; lista.hidden = true; return; }
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    var primo = cerca.value.trim() && lista.querySelector('label:not([hidden]) input:not(:checked)');
+    if (primo) { primo.checked = true; cerca.value = ''; mostraScelti(); mostraLista(); ricarica(false); }
+  });
+  form.addEventListener('submit', function (e) {
+    if (persone().length) return;
+    e.preventDefault(); cerca.focus();
+    cerca.setCustomValidity('Scegli almeno una persona.'); cerca.reportValidity(); cerca.setCustomValidity('');
+  });
+
+  form.addEventListener('change', function (e) {
+    var el = e.target;
+    if (el.name === 'tipo') { aggiorna(); ricarica(false); }
+    else if (el === selR) { filtraReparti(); filtraMansioni(); filtraCompetenze(); ricarica(false); }
+    else if (el === selP) { filtraMansioni(); filtraCompetenze(); ricarica(false); }
+    else if (el === selM) { filtraCompetenze(); ricarica(false); }
+    else if (el === selC) ricarica(false);
+    else if (el.name === 'livello') ricarica(true);
+  });
+  box.addEventListener('click', function (e) {
+    var bt = e.target.closest('[data-rq-metti-tipo]'), bm = e.target.closest('[data-rq-metti-mansione]');
     if (bt) {
       var radio = form.querySelector('input[name="tipo"][value="' + bt.getAttribute('data-rq-metti-tipo') + '"]');
-      if (radio) { radio.checked = true; aggiorna(); var mot = form.querySelector('#rq-motivo'); if (mot) mot.focus(); }
-      return;
-    }
-    var bm = e.target.closest('[data-rq-metti-mansione]');
-    if (bm && selM) {
+      if (radio) { radio.checked = true; aggiorna(); ricarica(false); form.querySelector('#rq-motivo').focus(); }
+    } else if (bm) {
+      selR.value = ''; filtraReparti(); selP.value = ''; filtraMansioni();
       selM.value = bm.getAttribute('data-rq-metti-mansione');
-      selM.dispatchEvent(new Event('change', { bubbles: true }));
+      filtraCompetenze(); ricarica(false);
     }
   });
-  var cerca = form.querySelector('[data-rq-cerca-altre]');
-  if (cerca) cerca.addEventListener('input', function () {
-    var t = cerca.value.trim().toLowerCase();
-    form.querySelectorAll('[data-rq-altra]').forEach(function (l) { l.hidden = !!t && l.dataset.rqAltra.indexOf(t) < 0; });
-  });
+  var ingresso = form.querySelector('[data-rq-onboarding]'), inq = form.querySelector('[data-rq-inquadramento]');
+  function aggiornaIngresso() { if (inq) inq.hidden = !ingresso.checked; }
+  if (ingresso) { ingresso.addEventListener('change', aggiornaIngresso); aggiornaIngresso(); }
+  aggiorna(); filtraCompetenze(); mostraScelti(); lista.hidden = true;
 })();
 </script>
 {% endblock %}

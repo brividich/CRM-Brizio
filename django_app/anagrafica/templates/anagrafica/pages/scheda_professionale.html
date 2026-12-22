@@ -167,7 +167,7 @@ body.theme-dark .sp-cart .es-s-h .sp-altre { background:var(--surface); border-c
       </tr>{% endfor %}</tbody>
     </table></div>
     {% endif %}
-    <p class="sp-nota">{% if c_sessioni %}<span class="sp-leg"></span>Sessione aperta. Modalità: P pregressa, A apprendimento, C corso. {% else %}Nessuna sessione formativa. {% endif %}{% if n_fuori_sessione %}<a class="sp-c" data-sp-apri href="{% url 'anagrafica:scheda_professionale_pannello' 'sessioni' legacy_id %}?tipo=corso">Corsi e completamenti senza sessione formativa: {{ n_fuori_sessione }}</a>{% endif %}</p>
+    <p class="sp-nota">{% if c_sessioni %}<span class="sp-leg"></span>Sessione aperta. Modalità: P pregressa, A affiancamento, C corso. {% else %}Nessuna sessione formativa. {% endif %}{% if n_fuori_sessione %}<a class="sp-c" data-sp-apri href="{% url 'anagrafica:scheda_professionale_pannello' 'sessioni' legacy_id %}?tipo=corso">Corsi e completamenti senza sessione formativa: {{ n_fuori_sessione }}</a>{% endif %}</p>
   </section>
 
   <section class="es-s-card sp-cart sp-cart-richieste" id="richieste" data-sp-cart>

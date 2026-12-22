@@ -27,6 +27,14 @@ from .services.competenze_catalogo import livelli_persona
 from .tests_richieste import _Scenario as _ScenarioRichieste
 
 
+def corso_prova() -> int:
+    from .models import TrainingCourse, TrainingPlan
+
+    piano, _ = TrainingPlan.objects.get_or_create(codice="PIANO-PROVA", defaults={"nome": "Piano di prova"})
+    return TrainingCourse.objects.get_or_create(codice="CRS-PROVA", defaults={
+        "titolo": "Corso di prova", "durata_ore_teorica": 4, "piano": piano})[0].pk
+
+
 def _pdf(nome="mod040.pdf"):
     return SimpleUploadedFile(nome, b"%PDF-1.4 prova sintetica", content_type="application/pdf")
 
@@ -43,7 +51,7 @@ class _Scenario(_ScenarioRichieste):
         misure = CompetenzaCatalogo.objects.create(nome="Misure", chiave="misure")
         self.v_misure = VoceMacchinaCatalogo.objects.create(codice="T9-3", nome="Misure", mansione=self.torno, catalogo=misure,
                                                             livello_minimo="U", ordine=3)
-        # Rossi sa già fare il set-up a livello U sulla fresa: sul tornio entra «già presente».
+        # Rossi sa già fare il set-up a livello U sulla fresa: sul tornio è già a posto e resta fuori dalla sessione.
         ab_fresa = AbilitazioneMacchina.objects.get(legacy_anagrafica_id=self.rossi, competenza=self.fresa)
         LivelloCompetenza.objects.create(legacy_anagrafica_id=ab_fresa.legacy_anagrafica_id,
                                          catalogo_id=self.voce.catalogo_id, livello="U")
@@ -83,8 +91,8 @@ class AprireTests(_Scenario):
     def test_righe_dalle_competenze_della_mansione_e_gia_presenti(self):
         s = self._aperta()
         righe = {r.competenza_nome: r for r in s.righe.all()}
-        self.assertEqual(list(righe), ["Set-up T9", "Lettura disegno", "Misure"])
-        self.assertEqual((righe["Set-up T9"].stato, righe["Set-up T9"].livello_oggi), (Riga.STATO_GIA_PRESENTE, "U"))
+        self.assertEqual(list(righe), ["Lettura disegno", "Misure"])  # il set-up è già a U
+        self.assertIn("fuori dalla sessione: 1", s.eventi.get(azione="Sessione aperta").nota)
         self.assertEqual(righe["Lettura disegno"].livello_richiesto, "U")
         self.assertEqual(righe["Misure"].stato, Riga.STATO_DA_ASSEGNARE)
         self.assertEqual(righe["Misure"].area, self.in1)
@@ -104,14 +112,14 @@ class ValutareTests(_Scenario):
         with self.assertRaisesMessage(svc.SessioneNonValida, "registro MOD.040"):
             svc.valuta(self.capo, riga, modalita="A", livello="U", tutor_nome="Tutor", dal=timezone.localdate(), ore="8")
         with self.assertRaisesMessage(svc.SessioneNonValida, "verifica"):
-            svc.valuta(self.capo, riga, modalita="C", livello="U", docente_ente="Ente di prova")
+            svc.valuta(self.capo, riga, modalita="C", livello="U", corso_id=corso_prova())
         riga = svc.valuta(self.capo, riga, modalita="C")
         self.assertEqual(riga.stato, Riga.STATO_IN_ACQUISIZIONE)
         s.refresh_from_db()
         self.assertEqual(s.stato, S.STATO_IN_CORSO)
-        riga = svc.valuta(self.capo, riga, modalita="C", livello="L", docente_ente="Ente di prova", verifica="test")
+        riga = svc.valuta(self.capo, riga, modalita="C", livello="L", corso_id=corso_prova(), verifica="test")
         self.assertEqual(riga.stato, Riga.STATO_IN_ACQUISIZIONE)  # L non basta: serve U
-        riga = svc.valuta(self.capo, riga, modalita="C", livello="U", docente_ente="Ente di prova", verifica="test")
+        riga = svc.valuta(self.capo, riga, modalita="C", livello="U", corso_id=corso_prova(), verifica="test")
         self.assertEqual((riga.stato, riga.livello_raggiunto), (Riga.STATO_POSITIVA, "U"))
 
     def test_la_modalita_cambia_solo_verso_corso_e_resta_scritto(self):
@@ -126,8 +134,11 @@ class ValutareTests(_Scenario):
         self.assertEqual((ev.prima, ev.dopo, ev.nota), ("P", "C", "Serve il corso"))
 
     def test_gia_presente_non_si_rivaluta(self):
+        # Le sessioni aperte prima del 22/12/2026 hanno anche le righe «già presente».
         s = self._aperta()
-        self.assertIn("già presente", svc.motivo_non_valuta(self.capo, self._riga(s, self.v_setup)))
+        riga = Riga.objects.create(sessione=s, legacy_anagrafica_id=self.rossi, competenza_nome="Set-up T9", voce=self.v_setup,
+                                   livello_richiesto="U", livello_oggi="U", stato=Riga.STATO_GIA_PRESENTE)
+        self.assertIn("già presente", svc.motivo_non_valuta(self.capo, riga))
 
 
 class FirmareEChiudereTests(_Scenario):
@@ -182,7 +193,7 @@ class FirmareEChiudereTests(_Scenario):
         s = svc.apri(self.hr, r)
         riga = s.righe.get()
         self.assertEqual((riga.catalogo, riga.livello_richiesto), (self.disegno, "U"))
-        svc.valuta(self.capo, riga, modalita="C", livello="U", docente_ente="Ente di prova", verifica="attestato")
+        svc.valuta(self.capo, riga, modalita="C", livello="U", corso_id=corso_prova(), verifica="attestato")
         self.assertIn("MSO", svc.motivo_non_firma_approvatore(self.rdd, s))
         svc.firma_approvatore(self.mso, s)
         s = svc.firma_persona(self.persona, s)
@@ -243,7 +254,7 @@ class PagineTests(_Scenario):
             riga.refresh_from_db()
             self.assertEqual((riga.stato, riga.ore), (Riga.STATO_POSITIVA, 16))
             self.assertEqual(self.client.get(reverse("anagrafica:sessione_file_riga", args=[s.pk, "mod040", riga.pk])).status_code, 200)
-            svc.valuta(self.capo, self._riga(s, self.v_disegno), modalita="C", livello="U", docente_ente="Ente",
+            svc.valuta(self.capo, self._riga(s, self.v_disegno), modalita="C", livello="U", corso_id=corso_prova(),
                        verifica="conferma")
         with self._come(self.rdd):
             r = self.client.post(reverse("anagrafica:sessione_firma", args=[s.pk]), {"visto_mod040": "1"})
@@ -314,7 +325,7 @@ class GruppoEStampeTests(_Scenario):
         s = svc.apri(self.hr, r)
         self.assertEqual(sorted(s.righe.values_list("legacy_anagrafica_id", flat=True)), sorted([self.rossi, self.bianchi]))
         for riga in s.righe.all():
-            svc.valuta(self.hr, riga, modalita="C", livello="U", docente_ente="Ente di prova", verifica="test")
+            svc.valuta(self.hr, riga, modalita="C", livello="U", corso_id=corso_prova(), verifica="test")
         s = svc.firma_approvatore(self.mso, s)
         s = svc.firma_persona(self.persona, s)
         self.assertEqual(svc.tocca_a(s), "Le persone: firmare (1 di 2)")
@@ -386,7 +397,7 @@ class GruppoEStampeTests(_Scenario):
         with mock.patch("anagrafica.services.richieste.attore", return_value=self.capo),                 mock.patch("anagrafica.views_sessioni._notifica") as avviso:
             self.client.force_login(self.capo.user)
             self.client.post(reverse("anagrafica:sessione_valuta", args=[self._riga(s, self.v_misure).pk]), {
-                "modalita": "C", "livello": "U", "docente_ente": "Ente", "verifica": "conferma"})
+                "modalita": "C", "livello": "U", "corso": corso_prova(), "verifica": "conferma"})
         destinatari = [c.args[0] for c in avviso.call_args_list]
         self.assertIn({self.neri}, destinatari)  # Neri è RDD: tocca a lui firmare
 
@@ -418,7 +429,7 @@ class RefreshEIngressoTests(_Scenario):
                         onboarding=True, inquadramento="operatore")
             s = svc.apri(self.hr, rq.decidi(self.rdd, r, approva=True))
             for riga in s.righe.exclude(stato=Riga.STATO_GIA_PRESENTE):
-                svc.valuta(self.hr, riga, modalita="C", livello="U", docente_ente="Ente", verifica="test")
+                svc.valuta(self.hr, riga, modalita="C", livello="U", corso_id=corso_prova(), verifica="test")
             s = svc.firma_approvatore(self.rdd, s)
             s = svc.firma_persona(self.persona, s)
             return svc.chiudi(self.hr, s)
@@ -473,7 +484,7 @@ class TempiDiversiTests(_Scenario):
         self.assertTrue(riga.in_ritardo)
         s = S.objects.prefetch_related("righe", "partecipanti").select_related("richiesta").get(pk=s.pk)
         self.assertTrue(svc.in_ritardo(s))
-        self.assertIn("Apprendimento Misure", svc.in_attesa(s))
+        self.assertIn("Affiancamento Misure", svc.in_attesa(s))
         self.assertIn("in ritardo", svc.in_attesa(s))
         riga = svc.valuta(self.capo, riga, modalita="A", tutor_nome="Tutor di prova",
                           dal=oggi - timedelta(days=200), al=oggi + timedelta(days=30))
@@ -510,7 +521,7 @@ class TempiDiversiTests(_Scenario):
         with mock.patch("anagrafica.services.richieste.attore", return_value=self.hr):
             pagina = self.client.get(reverse("anagrafica:sessione", args=[s.pk]))
             self.assertContains(pagina, "In ritardo")
-            self.assertContains(pagina, "Apprendimento")
+            self.assertContains(pagina, "Affiancamento")
             elenco = self.client.get(reverse("anagrafica:sessioni") + "?stato=ritardo")
             self.assertContains(elenco, s.codice)
             self.assertContains(elenco, "Fine prevista")
@@ -724,7 +735,7 @@ class PercorsoTests(_Scenario):
                                 percorso={"modalita": "a", "ore": "16", "giorni": "30", "tutor": " Tutor di prova "})
         self.assertEqual((v.modalita_prevista, v.ore_previste, v.giorni_previsti, v.tutor_proposto),
                          ("A", Decimal("16"), 30, "Tutor di prova"))
-        self.assertEqual(v.percorso, "Apprendimento · 16 ore · entro 30 giorni · tutor Tutor di prova")
+        self.assertEqual(v.percorso, "Affiancamento · 16 ore · entro 30 giorni · tutor Tutor di prova")
 
     def test_import_e_struttura_non_toccano_il_percorso(self):
         mc.salva_competenza(self.torno, voce=self.v_misure, nome="Misure", percorso={"modalita": "A", "giorni": "30"})
@@ -742,7 +753,7 @@ class PercorsoTests(_Scenario):
         VoceMacchinaCatalogo.objects.filter(pk=self.v_setup.pk).update(giorni_previsti=10)
         s = self._aperta()
         self.assertEqual(self._riga(s, self.v_misure).fine_prevista, timezone.localdate() + timedelta(days=30))
-        self.assertIsNone(self._riga(s, self.v_setup).fine_prevista)  # già presente: niente da prevedere
+        self.assertFalse(s.righe.filter(voce=self.v_setup).exists())  # già a posto: fuori dalla sessione
         self.assertIsNone(self._riga(s, self.v_disegno).fine_prevista)  # percorso non definito
         self.assertEqual(svc.fine_prevista(s), timezone.localdate() + timedelta(days=30))
         self.assertIn("Fine prevista dal percorso della mansione: 1.", s.eventi.get(azione="Sessione aperta").nota)
@@ -789,7 +800,7 @@ class GruppoSuMansioneTests(_Scenario):
     def test_sessione_con_righe_per_persona_e_chiusura_per_tutti(self):
         s = svc.apri(self.hr, self._gruppo())
         self.assertEqual(s.partecipanti.count(), 2)
-        self.assertEqual(s.righe.count(), 6)  # tre competenze per due persone
+        self.assertEqual(s.righe.count(), 5)  # tre competenze per due persone, meno il set-up che Rossi sa già
         oggi = timezone.localdate()
         for riga in s.righe.all():
             if not riga.fatta:
@@ -816,34 +827,31 @@ class GuidaERiepilogoTests(_Scenario):
     def test_situazione_con_percorso_ore_e_fine_prevista(self):
         mc.salva_competenza(self.torno, voce=self.v_misure, nome="Misure",
                             percorso={"modalita": "A", "ore": "16", "giorni": "30"})
-        scelta = rq.situazione(self.hr, self.rossi, self.torno.pk)["scelta"]
-        per_nome = {c["nome"]: c["percorso"] for c in scelta["competenze"]}
-        self.assertEqual(per_nome["Misure"], "Apprendimento · 16 ore · entro 30 giorni")
+        scelta = rq.situazione(self.hr, [self.rossi], mansione_id=self.torno.pk)
+        per_nome = {c["nome"]: c.get("percorso") for c in scelta["tabella"]}
+        self.assertEqual(per_nome["Misure"], "Affiancamento · 16 ore · entro 30 giorni")
         self.assertEqual(scelta["ore_previste"], "16")
         self.assertEqual(scelta["fine_prevista"], timezone.localdate() + timedelta(days=30))
         with self._come(self.hr):
             html = self.client.get(reverse("anagrafica:richiesta_nuova"),
                                    {"persona": self.rossi, "mansione": self.torno.pk}).content.decode()
         self.assertIn("16 ore previste", html)
-        self.assertIn("Apprendimento · 16 ore · entro 30 giorni", html)
+        self.assertIn("Affiancamento · 16 ore · entro 30 giorni", html)
 
-    def test_approva_e_apri_solo_per_chi_puo_entrambe(self):
+    def test_l_approvazione_apre_la_sessione_da_sola(self):
         richiesta = self._ram()
-        rdd_gestione = self._attore("rq_rdd_hr", self.verdi, sigle={"RDD"}, gestione=True)
-        with self._come(self.rdd):  # RDD senza gestione: approva, la sessione resta da aprire
-            self.assertNotContains(self.client.get(reverse("anagrafica:richiesta", args=[richiesta.pk])),
-                                   "Approva e apri la sessione")
-        with self._come(rdd_gestione):
-            self.assertContains(self.client.get(reverse("anagrafica:richiesta", args=[richiesta.pk])),
-                                "Approva e apri la sessione")
-            r = self.client.post(reverse("anagrafica:richiesta_decidi", args=[richiesta.pk]), {"azione": "approva_apri"})
+        with self._come(self.rdd):  # RDD non è Qualità né HR: la sessione si apre lo stesso
+            pagina = self.client.get(reverse("anagrafica:richiesta", args=[richiesta.pk]))
+            self.assertContains(pagina, "si apre la sessione formativa con 2 righe")
+            r = self.client.post(reverse("anagrafica:richiesta_decidi", args=[richiesta.pk]), {"azione": "approva"})
         s = S.objects.get(richiesta=richiesta)
+        self.assertEqual(sorted(s.righe.values_list("competenza_nome", flat=True)), ["Lettura disegno", "Misure"])
         self.assertRedirects(r, reverse("anagrafica:sessione", args=[s.pk]), fetch_redirect_response=False)
 
-    def test_approva_e_apri_da_chi_non_e_gestione_approva_soltanto(self):
-        richiesta = self._ram()
+    def test_senza_competenze_la_sessione_non_si_apre_da_sola(self):
+        richiesta = self._ram(mansione_id=self._crea_mansione("Montaggio M9", self.in1, self.op).pk)
         with self._come(self.rdd):
-            self.client.post(reverse("anagrafica:richiesta_decidi", args=[richiesta.pk]), {"azione": "approva_apri"})
+            self.client.post(reverse("anagrafica:richiesta_decidi", args=[richiesta.pk]), {"azione": "approva"})
         richiesta.refresh_from_db()
         self.assertEqual(richiesta.stato, R.STATO_APPROVATA)
         self.assertFalse(S.objects.filter(richiesta=richiesta).exists())
@@ -951,8 +959,8 @@ class EdizioniEIscrizioneTests(_Scenario):
     def test_iscrivi_dal_corso_mancante_nella_nuova_richiesta(self):
         corso = self._corso()
         VoceMacchinaCatalogo.objects.filter(pk=self.v_misure.pk).update(corso=corso)
-        misure = next(c for c in rq.situazione(self.hr, self.rossi, self.torno.pk)["scelta"]["competenze"]
-                      if c["nome"] == "Misure")
+        misure = next(c for c in rq.situazione(self.hr, [self.rossi], mansione_id=self.torno.pk)["tabella"]
+                      if c["nome"] == "Misure")["celle"][0]
         self.assertEqual((misure["corso_manca"], misure["iscrizione"], misure["da_iscrivere"]), (corso, None, True))
         dati = {"tipo": R.TIPO_AGGIUNTA, "persona": self.rossi, "mansione": self.torno.pk}
         with self._come(self.hr), mock.patch("anagrafica.views._helpers._can_edit_formazione", return_value=True):
