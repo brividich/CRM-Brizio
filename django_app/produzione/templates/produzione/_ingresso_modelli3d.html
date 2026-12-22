@@ -1,0 +1,34 @@
+  {% if attivo %}
+  <section class="prot" id="modelli3d">
+    <div class="prot-barra">
+      <span class="prot-titolo">Modelli 3D in background</span>
+      <span class="prot-conta">Pronti {{ modelli3d_conta.pronto|default:0 }} · in coda {{ modelli3d_conta.coda|default:0 }} · in calcolo {{ modelli3d_conta.corso|default:0 }} · errori {{ modelli3d_conta.errore|default:0 }} · senza programma {{ modelli3d_conta.vuoto|default:0 }}</span>
+      <span class="prot-spazio"></span>
+      {% if prod_puo_quote %}<form method="post" action="{% url 'produzione:modelli3d_prepara' %}">{% csrf_token %}<button class="prot-filtro" type="submit" title="Accoda il 3D dei programmi con report negli ultimi 30 giorni che non l'hanno pronto (fino a 50)">Prepara i programmi recenti</button></form>{% endif %}
+    </div>
+    {% if modelli3d %}
+    <div class="prot-tabella">
+      <table class="prot-tab" data-fm-table-skip="1">
+        <thead><tr><th class="l">P/N</th><th class="l">Programma</th><th class="l">Stato</th><th class="l">Perché</th><th class="l">Chiesto</th><th>Durata</th><th>Triangoli</th><th>Quote sul modello</th><th>Peso</th><th class="l">Errore</th></tr></thead>
+        <tbody>
+          {% for m in modelli3d %}
+          <tr class="prot-riga is-{% if m.stato == 'errore' %}fuori{% elif m.stato == 'pronto' %}ok{% else %}limite{% endif %}">
+            <td class="l"><a class="prot-link" href="{% url 'produzione:pn_quote' %}?pn={{ m.pn|urlencode }}&amp;prog={{ m.programma|urlencode }}&amp;tab=modello">{{ m.pn }}</a></td>
+            <td class="l">{{ m.programma }}</td>
+            <td class="l">{{ m.get_stato_display }}</td>
+            <td class="l">{{ m.motivo|default:"—" }}</td>
+            <td class="l">{{ m.richiesto_il|date:"d/m H:i"|default:"—" }}</td>
+            <td>{% if m.finito_il %}{{ m.secondi|floatformat:1 }} s{% else %}—{% endif %}</td>
+            <td>{% if m.triangoli %}{{ m.triangoli }}{% if m.mostrati and m.mostrati < m.triangoli %} <span class="prot-tenue">({{ m.mostrati }} a video)</span>{% endif %}{% elif m.stato == 'pronto' %}<span title="Programma fatto senza CAD: si vede lo schema degli elementi">schema, senza CAD</span>{% else %}—{% endif %}</td>
+            <td>{% if m.stato == 'pronto' %}{{ m.posizionate }} di {{ m.caratteristiche }}{% else %}—{% endif %}</td>
+            <td>{% if m.byte_modello %}{{ m.byte_modello|filesizeformat }}{% else %}—{% endif %}</td>
+            <td class="l">{{ m.errore|default:"" }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <p class="prot-limite">Gli ultimi {{ modelli3d|length }} lavori. Il giro dei report prepara da solo 10 programmi con report recenti ogni volta; ogni report nuovo rifà il suo. Di notte (20-24 e 5-6) si preparano gli altri, dal report più recente.{% if modelli3d_notte %} Ultimo giro notturno {{ modelli3d_notte.quando|date:"d/m H:i" }}: {{ modelli3d_notte.pronti }} pronti, {{ modelli3d_notte.senza_programma }} senza programma, {{ modelli3d_notte.errori }} errori, ne restano {{ modelli3d_notte.restano }}.{% if modelli3d_notte.fermato %} Fermato: {{ modelli3d_notte.fermato }}.{% endif %}{% endif %}</p>
+    {% else %}<p class="prod-vuoto">Nessun modello 3D preparato finora: si preparano col giro dei report o alla prima apertura del P/N.</p>{% endif %}
+  </section>
+  {% endif %}

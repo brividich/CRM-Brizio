@@ -80,7 +80,7 @@ class ElencoTest(ProduzioneBase):
             cur.execute("ALTER TABLE ordini_produzione RENAME TO op_altrove")
         legacy_table_columns.cache_clear()
         try:
-            self.assertContains(self.client.get(reverse("produzione:elenco")), "L'elenco degli OP non è disponibile")
+            self.assertContains(self.client.get(reverse("produzione:elenco")), "Gli OP del portale non sono disponibili")
         finally:
             with connection.cursor() as cur:
                 cur.execute("ALTER TABLE op_altrove RENAME TO ordini_produzione")
@@ -176,7 +176,7 @@ class PercorsoTest(ProduzioneBase):
         self.assertEqual([r["op"] for r in pagina.context["pagina"]], ["OP/2026/100", "OP/2025/900"])
         pagina = self.client.get(reverse("produzione:elenco"), {"manca": "anomalie"})
         self.assertEqual([r["op"] for r in pagina.context["pagina"]], ["OP/2026/100"])
-        self.assertEqual(pagina.context["totale_tutti"], 3)
+        self.assertEqual({o["chiave"]: o["n"] for o in pagina.context["origini"]}, {"": 3, "portale": 3, "report": 0})
 
 
 @override_settings(PRODUZIONE_REPORT_CMM_ROOT="")   # mai la share vera nei test
@@ -185,21 +185,22 @@ class PartNumberTest(ProduzioneBase):
 
     def test_elenco_una_riga_per_pn(self):
         self._fai("")
-        pagina = self.client.get(reverse("produzione:pn_elenco"))
+        self.assertEqual([r["a"].pn for r in self.client.get(reverse("produzione:pn_elenco")).context["pagina"]], ["PN-ALFA-1"])   # da guardare
+        pagina = self.client.get(reverse("produzione:pn_elenco"), {"mostra": "tutti"})
         self.assertEqual(pagina.status_code, 200)
         righe = {r["a"].pn: r for r in pagina.context["pagina"]}
         self.assertEqual(list(righe), ["PN-ALFA-1", "PN-BETA-2"])               # da guardare (anomalia aperta) prima
         alfa = righe["PN-ALFA-1"]
-        self.assertEqual((alfa["a"].n_op, alfa["n_fai"], alfa["anomalie"]), (2, 1, 1))
+        self.assertEqual((alfa["n_op"], alfa["n_fai"], alfa["anomalie"]), (2, 1, 1))
         self.assertTrue(alfa["guardare"])
         self.assertEqual(alfa["op"]["ultimo_op"]["op"], "OP/2026/100")
         self.assertEqual(alfa["situazione"].codice, "in_corso")
         conta = {c["chiave"]: c["n"] for c in pagina.context["chips_mostra"]}
-        self.assertEqual((conta[""], conta["guardare"], conta["senza_fai"], conta["con_op"]), (2, 1, 1, 2))
+        self.assertEqual((conta["tutti"], conta["guardare"], conta["senza_fai"], conta["con_op"]), (2, 1, 1, 2))
 
     def test_ricerca_per_op_conta_tutti_gli_op_del_pn(self):
         pagina = self.client.get(reverse("produzione:pn_elenco"), {"q": "2025/900"})
-        self.assertEqual([(r["a"].pn, r["a"].n_op) for r in pagina.context["pagina"]], [("PN-ALFA-1", 2)])
+        self.assertEqual([(r["a"].pn, r["n_op"]) for r in pagina.context["pagina"]], [("PN-ALFA-1", 2)])
 
     def test_filtro_senza_fai(self):
         self._fai("")

@@ -1,0 +1,24 @@
+  {% if anomalie_aprire %}
+  <section class="prot">
+    <div class="prot-barra"><span class="prot-titolo">Anomalie da aprire</span><span class="prot-spazio"></span><span class="prot-conta">Report degli ultimi 30 giorni con quote fuori e nessuna segnalazione aperta per lo stesso S/N</span></div>
+    {% if anomalie_candidati > anomalie_aprire|length %}<p class="prot-limite">Le {{ anomalie_aprire|length }} più recenti: in tutto {{ anomalie_candidati }} report degli ultimi 30 giorni hanno quote fuori (quelli con una segnalazione già aperta non sono qui). Le altre compaiono man mano che apri queste.</p>{% endif %}
+    <div class="prot-tabella">
+      <table class="prot-tab" data-fm-table-skip="1">
+        <thead><tr><th class="l">Report</th><th class="l">P/N</th><th class="l">OP</th><th class="l">Data</th><th class="l">Quote fuori</th><th class="l"></th></tr></thead>
+        <tbody>
+          {% for x in anomalie_aprire %}{% with r=x.report %}
+          <tr class="prot-riga is-fuori">
+            <td class="l"><span class="prot-ic is-fuori" aria-hidden="true"></span> <a class="prot-link" href="{% url 'produzione:report_cmm' r.id %}"><b>{{ r.seriale|default:r.file }}</b></a></td>
+            <td class="l">{{ r.pn }}</td>
+            <td class="l">{{ r.op|default:"—" }}</td>
+            <td class="l">{{ r.data|date:"d/m/Y" }}</td>
+            <td class="l">{{ r.fuori }}: {{ x.quote|join:", " }}{% if r.fuori > x.quote|length %}…{% endif %}</td>
+            <td class="l">{% if x.con_op %}<a class="prod-btn prod-btn-piccolo prod-btn-primary" href="{{ x.url }}">Segnala anomalia</a>{% else %}<span class="prot-tenue" title="In Gestione anomalie ci sono solo gli OP aperti dal portale: crea l'OP da «OP › Nuovo OP», poi segnala">OP non in Gestione anomalie</span>{% endif %}</td>
+          </tr>
+          {% endwith %}{% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {% else %}<p class="prod-vuoto">Nessun report degli ultimi 30 giorni con quote fuori senza segnalazione.</p>
+  {% endif %}

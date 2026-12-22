@@ -12,4 +12,11 @@
     var m = e.key === "Escape" && menu.filter(function (x) { return x.open; })[0];
     if (m) { m.open = false; m.querySelector("summary").focus(); }
   });
+  /* «Analisi quote» dalle pagine dello stesso P/N: si torna con gli stessi filtri (li salva analisi_quote.js, solo in
+     questa scheda del browser). Un collegamento che porta già a un programma o a un report resta com'è. */
+  document.querySelectorAll('a[data-vista="analisi"]').forEach(function (a) {
+    var u = new URL(a.href, location.href), chiavi = Array.from(u.searchParams.keys());
+    if (chiavi.length !== 1 || chiavi[0] !== "pn") return;
+    try { var q = sessionStorage.getItem("aq:" + u.searchParams.get("pn")); if (q) a.href = u.pathname + "?" + q; } catch (e) { /* senza memoria: si apre senza filtri */ }
+  });
 })();

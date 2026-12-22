@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Controllo dimensionale: 3D del P/N, ingresso unico, OP dai report CMM (22/12/2026)
+- Pagina del P/N (`produzione/pn/quote/`): pezzo in 3D in una colonna a destra, espandibile. Mostra il P/N e non un programma: i programmi con lo stesso modello stanno insieme, si parte dal modello dell'ultimo report con l'evidenza di S/N, data e quote fuori; clic su un segno = grafico della quota. Senza `?prog=` si apre con tutti i programmi (fino a 8). `calypso_3d.modelli_del_pn`, `Modello3D.impronta`, `aq_modello3d.js`, `analisi_quote.js`.
+- Ingresso unico «P/N» (`produzione/pn/`): riunisce Catalogo P/N e Quote CMM con tre riquadri (P/N, quote, anomalie da aprire), ricerca anche per OP, cliente e ordine. `produzione/quote/` porta qui con gli stessi filtri. La pagina del P/N non si apre più già scorsa in basso.
+- OP letti nei report CMM: registro `OrdineReport` aggiornato dal giro orario (`ordini_report.py`), nell'elenco OP, nella scheda P/N, nei collegamenti, nella ricerca e nell'AI, con scheda propria (`produzione/op/scheda/?op=`). Solo storico in Controllo dimensionale: Gestione anomalie non cambia.
+- Migrazione `produzione 0022`; ACL v16; `collectstatic`.
+
 ### Tema scuro: controllo automatico sulle pagine nuove (22/12/2026)
 - Una pagina o un CSS con colori fissi senza il corrispondente scuro fa fallire il test `core.test_dark_safety` e il release guard: il pacchetto non si crea finché non si rigenera (`tools/release_guard.ps1`).
 - `tools/gen_dark_block.py --tutti --check` elenca i file da sistemare, vede anche quelli non ancora in git, funziona nell'export del pacchetto e segnala due errori da correggere a mano: scuro che segue il PC e regole che non si applicano mai.

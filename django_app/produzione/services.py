@@ -44,18 +44,32 @@ def url_anomalie(titolo: str) -> str:
 
 
 def righe_elenco(request, testo: str = "", stato: str = "") -> list[dict]:
+    """Gli OP del portale (Gestione anomalie) con documenti, FAI, anomalie e report CMM."""
+    from .models import OrdineReport
+
     ops = op_db.elenco(testo, stato)
     documenti = Counter(t.lower() for t in DocumentoOP.objects.values_list("op", flat=True))
     fai = fai_per_pn(request) if _vede_kickoff(request) else {}
     anomalie = op_db.anomalie_aperte_per_op()
+    report = {o.op: o for o in OrdineReport.objects.filter(op__in=[o["op"].upper() for o in ops])} if ops else {}
     for op in ops:
         chiave = op["op"].lower()
         op["pn_norm"] = normalize_part_number(op["pn"])
-        op["url_pn"] = url_pn(op["pn_norm"]) if op["pn_norm"] else ""
+        op["url"], op["url_pn"] = url_op(op), url_pn(op["pn_norm"]) if op["pn_norm"] else ""
         op["n_documenti"] = documenti.get(chiave, 0)
         op["n_fai"] = len(fai.get(op["pn_norm"], {}).get("fai", [])) if op["pn_norm"] else 0
         op["n_anomalie_aperte"] = anomalie.get(chiave, 0)
+        r = report.get(op["op"].upper())
+        op["n_report"], op["con_fuori"], op["ultimo"] = (r.n_report, r.con_fuori, r.ultimo) if r else (0, 0, None)
     return ops
+
+
+def riga_da_report(o) -> dict:
+    """Riga dell'elenco per un OP che sta solo nei report CMM."""
+    from . import ordini_report
+
+    op = ordini_report.come_op(o)
+    return {**op, "url": url_op(op), "url_pn": url_pn(o.pn) if o.pn else ""}
 
 
 def fai_per_pn(request) -> dict[str, dict]:
@@ -100,7 +114,7 @@ def viste(pn: str, corrente: str, *, op: dict | None = None, sn: str = "", repor
     Le voci che non si possono aprire non ci sono; ``extra`` = (nome, nota) di una pagina in più, quella aperta."""
     voci = [("pn", "P/N", pn if corrente != "pn" else "", url_pn(pn))] if pn else []
     if op:
-        voci.append(("op", "OP", op["op"].removeprefix("OP/") if corrente != "op" else "", reverse("produzione:scheda", args=[op["id"]])))
+        voci.append(("op", "OP", op["op"].removeprefix("OP/") if corrente != "op" else "", url_op(op)))
     if sn:
         voci.append(("pezzo", "Pezzo", sn if corrente != "pezzo" else "", f"{reverse('produzione:pezzo')}?{urlencode({'pn': pn, 'sn': sn})}"))
     if report is not None:
@@ -111,6 +125,13 @@ def viste(pn: str, corrente: str, *, op: dict | None = None, sn: str = "", repor
     if extra:
         voci.append(("extra", extra[0], extra[1], "#"))
     return [{"chiave": c, "nome": n, "nota": nota, "url": u, "on": c == corrente} for c, n, nota, u in voci]
+
+
+def url_op(op: dict) -> str:
+    """La scheda dell'OP: per id se è del portale, per titolo se è ricavato dai report CMM."""
+    if op.get("id"):
+        return reverse("produzione:scheda", args=[op["id"]])
+    return f"{reverse('produzione:op_titolo')}?{urlencode({'op': op['op']})}"
 
 
 def url_nuova_anomalia(op_id, **altro) -> str:
@@ -159,17 +180,18 @@ MANCA_PN = (
     ("scadenza", "FAI da ripetere o verificare"),
 )
 
-MOSTRA_CATALOGO = (("", "Tutti"), ("attivi", "Attivi"), ("guardare", "Da guardare"), ("con_op", "Con OP"),
-                   ("senza_fai", "Con OP senza FAI"), ("archivio", "Solo archivio Collaudo"))
+MOSTRA_CATALOGO = (("guardare", "Da guardare"), ("attivi", "Attivi"), ("fermi", "Fermi"), ("con_op", "Con OP del portale"),
+                   ("senza_fai", "Con OP senza FAI"), ("archivio", "Senza report né OP"), ("tutti", "Tutti"))
 _MANCA_VECCHIO = {"fai": "senza_fai", "anomalie": "guardare", "scadenza": "guardare"}   # link del vecchio elenco P/N
 ORDINA_CATALOGO = (("", "Più problemi prima"), ("recenti", "Attività più recente"), ("pn", "P/N A→Z"))
 
 
-def catalogo(request, testo: str = "", mostra: str = "", cliente: str = "", ordina: str = "") -> dict:
-    """Catalogo dei P/N: tutti gli articoli dell'anagrafica (OP, KICK-OFF, cartelle Collaudo) con il riepilogo
-    precalcolato, più per chi ha OP: ultimo OP, anomalie aperte e situazione FAI. Al primo uso, se l'anagrafica è
-    vuota, la crea (senza Cpk)."""
+def catalogo(request, testo: str = "", mostra: str = "", cliente: str = "", ordina: str = "", cruscotto: list[dict] | None = None) -> dict:
+    """I P/N dell'ingresso: tutti gli articoli dell'anagrafica (OP, KICK-OFF, cartelle Collaudo) con i numeri dei report
+    CMM (``report_cmm_indice.cruscotto``) e, per chi ha OP, anomalie aperte e situazione FAI. Senza filtro si vedono
+    quelli da guardare; con una ricerca o un cliente, tutti. Al primo uso, se l'anagrafica è vuota, la crea (senza Cpk)."""
     from . import articoli as art
+    from . import ordini_report
     from .models import ArticoloPN
 
     if not ArticoloPN.objects.exists():
@@ -177,64 +199,68 @@ def catalogo(request, testo: str = "", mostra: str = "", cliente: str = "", ordi
             art.sincronizza()
         except Exception:  # pragma: no cover - fonti non raggiungibili: catalogo vuoto con avviso
             pass
-    con_op = {r["pn"]: r for r in (righe_pn(request) if op_db.disponibile() else [])}
-    art._crea_mancanti({pn: "op" for pn in con_op})          # un OP nuovo compare subito, senza aspettare il giro
-    trovati_op = {r["pn"] for r in righe_pn(request, testo)} if (testo and op_db.disponibile()) else set()
-    qs = ArticoloPN.objects.all()
-    clienti = sorted({c for c in qs.exclude(cliente="").values_list("cliente", flat=True)}, key=str.lower)
-    if cliente:
-        qs = qs.filter(cliente=cliente)
-    righe = []
-    t = testo.lower()
+    disponibile = op_db.disponibile()
+    con_op = {r["pn"]: r for r in (righe_pn(request) if disponibile else [])}
+    cmm = {r["pn"]: r for r in (report_cmm_indice.cruscotto() if cruscotto is None else cruscotto)}
+    # un OP o un report nuovo compare subito, senza aspettare il giro
+    art._crea_mancanti({**{pn: "collaudo" for pn in cmm}, **{pn: "op" for pn in con_op}})
+    portale = ordini_report.titoli_portale()
+    op_report = ordini_report.conta_per_pn(portale)
+    trovati_op = set()
+    if testo:
+        if disponibile:
+            trovati_op = {normalize_part_number(o["pn"]) for o in op_db.elenco(testo)}
+        if len(testo) >= 4:                                       # «OP/2026/123» o una sua parte
+            trovati_op |= set(ordini_report.solo_da_report(portale=portale).filter(op__icontains=testo).values_list("pn", flat=True))
+    qs = list(ArticoloPN.objects.all())
+    clienti = sorted({a.cliente for a in qs if a.cliente}, key=str.lower)
+    righe, n_guardare, t = [], 0, testo.lower()
     for a in qs:
-        if t and not (t in a.pn.lower() or t in a.descrizione.lower() or t in a.cliente.lower() or a.pn in trovati_op):
-            continue
-        op = con_op.get(a.pn)
-        if op:
-            a.n_op = op["n_op"]                                   # conteggio vivo degli OP (il riepilogo è orario)
+        op, c = con_op.get(a.pn), cmm.get(a.pn)
         situazione = op["situazione"] if op else None
         anomalie = op["n_anomalie_aperte"] if op else 0
+        guardare = bool(c and c["da_guardare"]) or art.da_guardare_altro(anomalie, situazione.codice if situazione else "")
+        n_guardare += guardare
+        if (cliente and a.cliente != cliente) or (t and not (
+                t in a.pn.lower() or t in a.descrizione.lower() or t in a.cliente.lower() or a.pn in trovati_op)):
+            continue
+        n_portale = op["n_op"] if op else 0                       # conteggio vivo (il riepilogo è orario)
+        url = url_pn(a.pn)
         righe.append({
-            "a": a, "op": op, "url": url_pn(a.pn), "stato": a.stato_effettivo, "anomalie": anomalie,
-            "situazione": situazione, "n_fai": op["n_fai"] if op else 0,
-            "guardare": art.da_guardare(a, anomalie, situazione.codice if situazione else ""),
-            "andamento": [int(x) for x in a.andamento.split(",")] if a.andamento else [],
+            "a": a, "op": op, "cmm": c, "url": url, "anomalie": anomalie, "situazione": situazione, "n_fai": op["n_fai"] if op else 0,
+            "url_apri": f"{reverse('produzione:pn_quote')}?{urlencode({'pn': a.pn})}" if c else url,
+            "n_op": n_portale + op_report.get(a.pn, 0), "guardare": guardare,
         })
-    conta = {
-        "": len(righe), "attivi": sum(r["stato"] == "attivo" for r in righe), "guardare": sum(r["guardare"] for r in righe),
-        "con_op": sum(1 for r in righe if r["op"]), "archivio": sum(1 for r in righe if not r["op"] and not r["a"].n_op),
-        "senza_fai": sum(1 for r in righe if r["op"] and not r["n_fai"]),
-    }
     filtri = {
-        "attivi": lambda r: r["stato"] == "attivo", "guardare": lambda r: r["guardare"], "con_op": lambda r: r["op"],
-        "archivio": lambda r: not r["op"] and not r["a"].n_op, "senza_fai": lambda r: r["op"] and not r["n_fai"],
+        "guardare": lambda r: r["guardare"], "attivi": lambda r: r["cmm"] and r["cmm"]["attivo"], "fermi": lambda r: r["cmm"] and not r["cmm"]["attivo"],
+        "con_op": lambda r: r["op"], "senza_fai": lambda r: r["op"] and not r["n_fai"],
+        "archivio": lambda r: not r["cmm"] and not r["n_op"], "tutti": lambda r: True,
     }
+    conta = {k: sum(1 for r in righe if f(r)) for k, f in filtri.items()}
     mostra = _MANCA_VECCHIO.get(mostra, mostra)
-    if mostra in filtri:
-        righe = [r for r in righe if filtri[mostra](r)]
-    else:
-        mostra = ""
+    scelta = mostra in filtri
+    if not scelta:
+        mostra = "tutti" if testo or cliente else "guardare"
+    righe = [r for r in righe if filtri[mostra](r)]
+
+    def ultimo(r):
+        return r["cmm"]["ultima"] if r["cmm"] and r["cmm"]["ultima"] else date.min
     if ordina == "pn":
         righe.sort(key=lambda r: r["a"].pn)
     elif ordina == "recenti":
-        righe.sort(key=lambda r: (r["a"].ultimo_report or date.min, r["a"].pn), reverse=True)
+        righe.sort(key=lambda r: (ultimo(r), r["a"].pn), reverse=True)
     else:
         ordina = ""
-        righe.sort(key=lambda r: (not r["guardare"], -(r["a"].quote_non_capaci or 0), -(r["a"].fuori_30g or 0),
-                                  -(r["anomalie"] or 0), -(r["a"].ultimo_report or date.min).toordinal(), r["a"].pn))
-    for r in righe:
-        r["spark"] = _spark(r["andamento"])
-    return {"righe": righe, "conta": conta, "mostra": mostra, "clienti": clienti, "cliente": cliente, "ordina": ordina,
-            "aggiornato": ArticoloPN.objects.order_by("-riepilogo_il").values_list("riepilogo_il", flat=True).first()}
 
-
-def _spark(valori: list[int], w: int = 84, h: int = 20) -> str:
-    """Punti della mini barra dei report per mese (SVG ``points`` di una polilinea)."""
-    if not valori or not any(valori):
-        return ""
-    m = max(valori) or 1
-    passo = w / max(1, len(valori) - 1)
-    return " ".join(f"{i * passo:.1f},{h - 1 - v / m * (h - 3):.1f}" for i, v in enumerate(valori))
+        def gravita(r):
+            c = r["cmm"] or {}
+            salute = c.get("salute")
+            return (not r["guardare"], not c.get("attivo"), salute if salute is not None else 101, -c.get("fuori_ultimo", 0), -c.get("fuori_rec", 0),
+                    -r["anomalie"], r["a"].pn)
+        righe.sort(key=gravita)
+    return {"righe": righe, "conta": conta, "mostra": mostra, "scelta": scelta, "clienti": clienti, "cliente": cliente, "ordina": ordina,
+            "n_guardare": n_guardare,
+            "aggiornato": max((a.riepilogo_il for a in qs if a.riepilogo_il), default=None)}
 
 
 def filtra_manca_pn(righe: list[dict], manca: str) -> list[dict]:
@@ -255,6 +281,7 @@ def conteggi_manca_pn(righe: list[dict], vede_kickoff: bool) -> list[dict]:
 
 
 MAX_KICKOFF = 10       # KICK-OFF del P/N in pagina (i più recenti)
+MAX_OP_REPORT = 100    # OP ricavati dai report nella sezione OP del P/N (i più recenti)
 MAX_ALTRI_OP = 10      # altri OP dello stesso P/N nella scheda OP
 
 
@@ -272,6 +299,8 @@ def _kickoff_del_pn(request, pn_norm: str) -> tuple[list, list]:
 
 
 def scheda(request, op: dict) -> dict:
+    from . import ordini_report
+
     titolo, pn = op["op"], op.get("pn") or ""
     pn_norm = normalize_part_number(pn)
     kickoff = _vede_kickoff(request)
@@ -299,10 +328,16 @@ def scheda(request, op: dict) -> dict:
         "url_quote": f"{reverse('produzione:pn_quote')}?{urlencode({'pn': pn_norm})}" if pn_norm else "",
         "altri_op": [o for o in (op_db.elenco(pn) if pn else []) if o["id"] != op["id"] and normalize_part_number(o["pn"]) == pn_norm],
     }
-    dati["altri_op_tot"] = len(dati["altri_op"])
+    for o in dati["altri_op"]:
+        o["url"] = url_op(o)
+    storici = ordini_report.solo_da_report(pn=pn_norm).exclude(op=titolo.upper()) if pn_norm else None
+    dati["altri_op_tot"] = len(dati["altri_op"]) + (storici.count() if storici is not None else 0)
     dati["altri_op"] = dati["altri_op"][:MAX_ALTRI_OP]
+    if storici is not None and len(dati["altri_op"]) < MAX_ALTRI_OP:
+        dati["altri_op"] += [riga_da_report(o) for o in storici[:MAX_ALTRI_OP - len(dati["altri_op"])]]
     dati["progetti_altri"] = progetti_altri
-    dati["passi"] = percorso(request, dati)
+    # un OP ricavato dai report è storico: niente percorso con documenti e anomalie da fare
+    dati["passi"] = [] if op.get("da_report") else percorso(request, dati)
     dati["prossimo"] = prossimo_passo(dati["passi"])
     return dati
 
@@ -341,6 +376,7 @@ def collega_programmi_cmm(pn_norm: str, programmi: list) -> None:
 
 def scheda_pn(request, pn: str) -> dict | None:
     """Scheda del P/N: i suoi OP, KICK-OFF, programmi e FAI. ``None`` se nessun OP ha quel P/N."""
+    from . import ordini_report
     from .models import ArticoloPN
 
     pn_norm = normalize_part_number(pn)
@@ -355,6 +391,7 @@ def scheda_pn(request, pn: str) -> dict | None:
     for o in ops:
         o["n_documenti"] = documenti.get(o["op"].lower(), 0)
         o["n_anomalie_aperte"] = anomalie.get(o["op"].lower(), 0)
+    storici = ordini_report.solo_da_report(pn=pn_norm)
     kickoff = _vede_kickoff(request)
     fai, situazione, progetti, programmi, articoli, progetti_altri = [], None, [], [], [], False
     if kickoff:
@@ -365,6 +402,8 @@ def scheda_pn(request, pn: str) -> dict | None:
         "pn": pn_norm,
         "articolo": articolo,
         "ops": ops,
+        "op_report": [riga_da_report(o) for o in storici[:MAX_OP_REPORT]],
+        "op_report_tot": storici.count(),
         "ultimo_op": ops[0] if ops else None,
         "vede_kickoff": kickoff,
         "fai_pn": fai,

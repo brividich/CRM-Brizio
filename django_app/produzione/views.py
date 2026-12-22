@@ -30,7 +30,7 @@ from tasks.tech_paths import normalizza_percorso
 
 from . import articoli
 from . import guida as guida_mod
-from . import disegni_ballon, nuovo_op, segnalazioni, services
+from . import disegni_ballon, nuovo_op, ordini_report, segnalazioni, services
 from . import report_cmm_indice as cmm
 from . import report_cmm_pagine as pagine_cmm
 from .acl_bootstrap import PERM_ARTICOLI, PERM_DOCUMENTI, PERM_IMPOSTAZIONI, PERM_QUOTE, PERM_VIEW
@@ -61,10 +61,15 @@ def _ctx(request, corrente: str, **extra) -> dict:
     }
 
 
+ORIGINI_OP = (("", "Tutti"), ("portale", "Del portale"), ("report", "Solo da report CMM"))
+
+
 @login_required
 @require_GET
 def elenco(request):
-    testo = (request.GET.get("q") or "").strip()
+    """Tutti gli OP: prima quelli del portale (Gestione anomalie), poi quelli ricavati dai report CMM (storico). Stato e
+    «Da sistemare» valgono solo per i primi."""
+    testo = (request.GET.get("q") or "").strip()[:100]
     stato = (request.GET.get("stato") or "").strip()
     disponibile = op_db.disponibile()
     manca = (request.GET.get("manca") or "").strip()
@@ -73,36 +78,73 @@ def elenco(request):
     chips = services.conteggi_manca(righe, vede_kickoff)
     if manca not in {c["chiave"] for c in chips}:
         manca = ""
-    righe_filtrate = services.filtra_manca(righe, manca)
+    da = request.GET.get("da") if request.GET.get("da") in dict(ORIGINI_OP) else ""
+    if stato or manca:
+        da = "portale"
+    registro = ordini_report.solo_da_report(testo)
+    tutti = ordini_report.ElencoOP([] if da == "report" else services.filtra_manca(righe, manca), None if da == "portale" else registro, services.riga_da_report)
+    n_report = len(tutti) - len(tutti.portale) if da != "portale" else registro.count()
+    base = [(k, x) for k, x in (("q", testo), ("stato", stato)) if x]
     return render(request, "produzione/elenco.html", _ctx(
-        request, "elenco", disponibile=disponibile, pagina=pagina_elenco(request, righe_filtrate),
-        totale=len(righe_filtrate), totale_tutti=len(righe), chips=chips, manca=manca, vede_kickoff=vede_kickoff,
-        q=testo, stato=stato, stati=op_db.stati() if disponibile else [], nuovo_op=nuovo_op.contesto(request),
+        request, "elenco", disponibile=disponibile, pagina=pagina_elenco(request, tutti), totale=len(tutti), chips=chips, manca=manca,
+        vede_kickoff=vede_kickoff, q=testo, stato=stato, stati=op_db.stati() if disponibile else [], nuovo_op=nuovo_op.contesto(request),
+        da=da, origini=[{"chiave": k, "nome": n, "n": {"": len(righe) + n_report, "portale": len(righe), "report": n_report}[k]} for k, n in ORIGINI_OP],
+        query_base=urlencode([("q", testo)] if testo else []), query_chips=urlencode(base),
+        query_pagina=urlencode(base + [(k, x) for k, x in (("manca", manca), ("da", da)) if x]),
     ))
 
 
 @login_required
 @require_GET
 def pn_elenco(request):
-    """Catalogo dei P/N: tutti gli articoli (OP, KICK-OFF, cartelle Collaudo) con riepilogo, filtri e ordine."""
-    testo = (request.GET.get("q") or "").strip()
-    vede_kickoff = services._vede_kickoff(request)
-    dati = services.catalogo(request, testo, request.GET.get("mostra") or request.GET.get("manca", ""),
-                             request.GET.get("cliente", ""), request.GET.get("ordina", ""))
-    from datetime import timedelta
+    """Ingresso di Controllo dimensionale: P/N da guardare (con ricerca, filtri e mappa delle ultime 12 settimane), quote
+    da guardare, anomalie da aprire; dal menu «Altro» il confronto di una caratteristica fra P/N e i modelli 3D."""
+    from django.db.models import Count
 
-    report_mese = ReportCMM.objects.filter(righe__gt=0, escluso=False, data__gte=timezone.localdate() - timedelta(days=30)).count()
-    filtro = {k: v for k, v in (("q", testo), ("mostra", dati["mostra"]), ("cliente", dati["cliente"]), ("ordina", dati["ordina"])) if v}
-    return render(request, "produzione/pn_elenco.html", _ctx(
-        request, "pn", pagina=pagina_elenco(request, dati["righe"]), totale=len(dati["righe"]), q=testo,
-        conta=dati["conta"], mostra=dati["mostra"], clienti=dati["clienti"], cliente=dati["cliente"], ordina=dati["ordina"],
-        aggiornato=dati["aggiornato"], report_mese=report_mese, vede_kickoff=vede_kickoff,
-        chips_mostra=[{"chiave": k, "nome": v, "n": dati["conta"][k]} for k, v in services.MOSTRA_CATALOGO
-                      if k != "senza_fai" or vede_kickoff],
-        scelte_ordina=services.ORDINA_CATALOGO,
-        query_filtri=urlencode({k: v for k, v in filtro.items() if k != "mostra"}), query_pagina=urlencode(filtro),
-        puo_articoli=request_has_permission_code(request, PERM_ARTICOLI),
-    ))
+    from . import calypso_3d
+    from .models import Modello3D, QuotaCapacita
+
+    vista = request.GET.get("v") if request.GET.get("v") in VISTE_INGRESSO else ""
+    testo = (request.GET.get("q") or "").strip()[:100]
+    righe = cmm.cruscotto()
+    dati = services.catalogo(request, testo, request.GET.get("mostra") or request.GET.get("manca", ""),
+                             request.GET.get("cliente", ""), request.GET.get("ordina", ""), cruscotto=righe)
+    vede_kickoff = services._vede_kickoff(request)
+    tot_quote: dict = {}
+    quote_guardare = cmm.quote_da_guardare_tutte([r["pn"] for r in righe if r["da_guardare"] and r["analisi_pronta"]], totale=tot_quote)
+    anomalie = pagine_cmm.anomalie_da_aprire(QUANTE_ANOMALIE)
+    ctx = {
+        "vista": vista, "n_guardare": dati["n_guardare"], "quote_guardare": quote_guardare, "quote_guardare_tot": tot_quote, "anomalie_aprire": anomalie,
+        "anomalie_candidati": (ReportCMM.objects.filter(righe__gt=0, fuori__gt=0, escluso=False, data__gte=timezone.localdate() - timedelta(days=pagine_cmm.GIORNI_NUOVI)).count()
+                               if len(anomalie) >= QUANTE_ANOMALIE else len(anomalie)),
+        "attivo": cmm.attivo(), "vede_kickoff": vede_kickoff, "puo_articoli": request_has_permission_code(request, PERM_ARTICOLI),
+    }
+    if vista == "caratteristiche":
+        car = (request.GET.get("car") or "").strip()[:80]
+        ctx.update(car=car, max_caratteristiche=MAX_CARATTERISTICHE, caratteristiche=list(
+            QuotaCapacita.objects.filter(caratteristica__icontains=car.upper()).order_by("caratteristica", "-indice")[:MAX_CARATTERISTICHE]) if car else [])
+    elif vista == "modelli3d":
+        ctx.update(modelli3d=list(Modello3D.objects.order_by("-richiesto_il", "-pk").defer("dati")[:MAX_MODELLI3D]), modelli3d_notte=cache.get(calypso_3d.STATO_NOTTE),
+                   modelli3d_conta={r["stato"]: r["n"] for r in Modello3D.objects.values("stato").annotate(n=Count("pk"))})
+    elif not vista:
+        giorni, conta = cmm.giorni_attivo(), dati["conta"]
+        aiuti = {"guardare": "P/N attivi con quote fuori, in deriva o sotto obiettivo nei programmi in uso; anomalie aperte; FAI da ripetere o verificare",
+                 "attivi": f"Con report negli ultimi {giorni} giorni", "fermi": f"Con report, ma nessuno negli ultimi {giorni} giorni",
+                 "con_op": "Con OP in Gestione anomalie", "archivio": "Solo la cartella Collaudo o il KICK-OFF"}
+        frasi = {"guardare": f"Solo i P/N da guardare: {conta['guardare']} di {conta['tutti']}. «Tutti» per gli altri.",
+                 "attivi": f"Solo P/N con report negli ultimi {giorni} giorni: {conta['attivi']} di {conta['tutti']}, {conta['fermi']} fermi esclusi.",
+                 "fermi": f"Solo P/N senza report negli ultimi {giorni} giorni: {conta['fermi']} di {conta['tutti']}.",
+                 "tutti": f"Tutti i P/N{' con questi filtri' if testo or dati['cliente'] else ''}: {conta['tutti']}."}
+        filtro = {k: x for k, x in (("q", testo), ("cliente", dati["cliente"]), ("ordina", dati["ordina"])) if x}
+        ctx.update(
+            pagina=pagina_elenco(request, dati["righe"]), totale=len(dati["righe"]), q=testo, conta=conta, mostra=dati["mostra"], mostra_scelta=dati["scelta"],
+            clienti=dati["clienti"], cliente=dati["cliente"], ordina=dati["ordina"], aggiornato=dati["aggiornato"], settimane=cmm.settimane_mappa(),
+            giorni_attivo=giorni, scelte_ordina=services.ORDINA_CATALOGO, da_calcolare=sum(1 for r in righe if r["attivo"] and not r["analisi_pronta"]),
+            frase=frasi.get(dati["mostra"], f"{len(dati['righe'])} P/N di {conta['tutti']}."),
+            chips_mostra=[{"chiave": k, "nome": n, "n": conta[k], "aiuto": aiuti.get(k, "")} for k, n in services.MOSTRA_CATALOGO
+                          if k != "senza_fai" or vede_kickoff],
+            query_filtri=urlencode(filtro), query_pagina=urlencode({**filtro, "mostra": dati["mostra"]}))
+    return render(request, "produzione/pn_elenco.html", _ctx(request, "pn", **ctx))
 
 
 @login_required
@@ -177,7 +219,7 @@ def pn_scheda(request, pn: str | None = None):
     sezione = request.GET.get("sez", "")
     if sezione not in sezioni:
         sezione = ""
-    conta = {"op": len(dati["ops"]), "report": dati["report_cmm"]["n"], "programmi": len(dati["programmi"]),
+    conta = {"op": len(dati["ops"]) + dati["op_report_tot"], "report": dati["report_cmm"]["n"], "programmi": len(dati["programmi"]),
              "fai": len(dati["fai_pn"])}
     if sezione == "report":
         qs = cmm.ReportCMM.objects.filter(pn=dati["pn"], righe__gt=0, escluso=False)
@@ -236,32 +278,37 @@ def _smo_pn(request, dati: dict, elenco: bool) -> bool:
         return False
 
 
+MAX_PROGRAMMI_APERTI = 8      # programmi che la pagina del P/N apre da sola (gli altri si aggiungono da «Programmi»)
+
+
 @login_required
 @require_GET
 def pn_quote(request):
-    """Analisi quote del P/N: la pagina si disegna nel browser con i dati di ``api_quote``."""
+    """Pagina del P/N: elenco quote, grafico e pezzo in 3D. Si disegna nel browser con i dati di ``api_quote``."""
     from tasks.identity import normalize_part_number
 
     pn = normalize_part_number(request.GET.get("pn") or "")
     if not pn:
         raise Http404
     programmi = cmm.programmi_del_pn(pn)
+    noti = [p["programma_base"] for p in programmi]              # dal report più recente
     prog = (request.GET.get("prog") or "").strip()
-    if prog not in {p["programma_base"] for p in programmi}:
-        prog = programmi[0]["programma_base"] if programmi else ""
+    scelto = prog in noti
+    if not scelto:
+        prog = noti[0] if noti else ""
     stato = {k: (request.GET.get(k) or "").strip()[:2000] for k in ("q", "nom", "r", "tab", "per", "da", "a", "op", "cmp", "f", "ord",
-                                                                   "rs", "tutte", "esclusi", "v3d", "uq")}
+                                                                   "rs", "tutte", "esclusi", "v3d", "uq", "mod")}
     stato["fin"] = cmm.finestra()
     stato["prog"] = prog
-    # programmi da vedere insieme a quello scelto (?pu=<programma>, ripetuto): solo quelli del P/N
-    noti = [p["programma_base"] for p in programmi]
-    stato["pu"] = [p for p in dict.fromkeys(request.GET.getlist("pu")) if p in noti and p != prog]
-    # barra delle pagine collegate e «Segnala anomalia»: seguono il pezzo evidenziato (analisi_quote.js)
-    viste = services.viste(pn, "analisi", prog=prog)
-    viste[1:1] = [{"chiave": c, "nome": n, "nota": "", "url": "", "on": False} for c, n in (("op", "OP"), ("pezzo", "Pezzo"), ("report", "Report"))]
+    # Il P/N si apre con tutti i suoi programmi (gli ultimi MAX_PROGRAMMI_APERTI se sono tanti); un indirizzo con
+    # ?prog= apre quello, insieme a quelli in ?pu= (ripetuto).
+    stato["aperti"] = noti[:MAX_PROGRAMMI_APERTI]
+    stato["pu"] = [p for p in dict.fromkeys(request.GET.getlist("pu")) if p in noti and p != prog] if scelto else stato["aperti"][1:]
+    if scelto and len(noti) > 1 and not stato["mod"]:
+        stato["mod"] = prog                                      # e il 3D si apre sul modello di quel programma
     op_pn = {o["op"]: o["id"] for o in (op_db.elenco(pn) if op_db.disponibile() else [])}
     return render(request, "produzione/quote.html", _ctx(
-        request, "pn", viste=viste, op_pn=op_pn, pn=pn, programmi=programmi, prog=prog, stato=stato, url_smo_nuova=_url_smo_nuova(request),
+        request, "pn", articolo=ArticoloPN.objects.filter(pn=pn).first(), op_pn=op_pn, pn=pn, programmi=programmi, prog=prog, stato=stato, url_smo_nuova=_url_smo_nuova(request),
         cartella=CartellaReportCMM.objects.filter(pn=pn).order_by("-letta_il").first(), attivo=cmm.attivo(),
         disegni_attivi=disegni_ballon.attivo(), modello3d_attivo=cmm.attivo(),
     ))
@@ -456,14 +503,8 @@ def report_escludi(request, pk: int):
     return redirect("produzione:report_cmm", report.pk)
 
 
-FILTRI_MAPPA = {
-    "guardare": lambda r: r["da_guardare"],
-    "attivi": lambda r: r["attivo"],
-    "fermi": lambda r: not r["attivo"],
-    "tutti": lambda r: True,
-}
-RIGHE_MAPPA = 200      # righe della mappa in pagina: oltre, la ricerca per P/N
 QUANTE_ANOMALIE = 15   # anomalie da aprire in pagina (le più recenti)
+VISTE_INGRESSO = ("quote", "anomalie", "caratteristiche", "modelli3d")
 MAX_CARATTERISTICHE = 200
 MAX_MODELLI3D = 15     # lavori 3D mostrati nel cruscotto (i più recenti)
 
@@ -471,45 +512,16 @@ MAX_MODELLI3D = 15     # lavori 3D mostrati nel cruscotto (i più recenti)
 @login_required
 @require_GET
 def quote_cruscotto(request):
-    """Quote CMM di tutti i P/N, dalla salute più bassa: mappa, anomalie da aprire (solo report nuovi), quote da
-    guardare e la stessa caratteristica su P/N diversi (``?car=``)."""
-    from django.db.models import Count
-
-    from . import calypso_3d
-    from .models import Modello3D, QuotaCapacita
-
-    righe = cmm.cruscotto()
-    filtro = request.GET.get("f") or "guardare"
-    if filtro not in FILTRI_MAPPA:
-        filtro = "guardare"
-    cerca = (request.GET.get("q") or "").strip().upper()[:60]
-    car = (request.GET.get("car") or "").strip()[:80]
-    caratteristiche = (list(QuotaCapacita.objects.filter(caratteristica__icontains=car.upper())
-                            .order_by("caratteristica", "-indice")[:MAX_CARATTERISTICHE]) if car else [])
-    attivi = [r for r in righe if r["attivo"]]
-    conta = {"guardare": sum(1 for r in righe if r["da_guardare"]), "attivi": len(attivi), "fermi": len(righe) - len(attivi),
-             "tutti": len(righe)}
-    visibili = [r for r in righe if FILTRI_MAPPA[filtro](r) and (not cerca or cerca in r["pn"].upper())]
-    tot_quote: dict = {}
-    anomalie = pagine_cmm.anomalie_da_aprire(QUANTE_ANOMALIE)
-    candidati = (ReportCMM.objects.filter(righe__gt=0, fuori__gt=0, escluso=False,
-                                          data__gte=timezone.localdate() - timedelta(days=pagine_cmm.GIORNI_NUOVI)).count()
-                 if len(anomalie) >= QUANTE_ANOMALIE else len(anomalie))
-    return render(request, "produzione/quote_cruscotto.html", _ctx(
-        request, "quote", righe=visibili[:RIGHE_MAPPA], tagliate=max(0, len(visibili) - RIGHE_MAPPA), filtro=filtro, cerca=cerca,
-        conta=conta, giorni_attivo=cmm.giorni_attivo(), settimane=cmm.settimane_mappa(),
-        quote_guardare=cmm.quote_da_guardare_tutte([r["pn"] for r in righe if r["da_guardare"] and r["analisi_pronta"]],
-                                                   totale=tot_quote),
-        quote_guardare_tot=tot_quote, anomalie_aprire=anomalie, anomalie_candidati=candidati,
-        anomalie_max=QUANTE_ANOMALIE, car=car, caratteristiche=caratteristiche, max_caratteristiche=MAX_CARATTERISTICHE,
-        da_calcolare=sum(1 for r in attivi if not r["analisi_pronta"]),
-        tot={"pn": len(attivi), "fuori": sum(1 for r in attivi if r["fuori_rec"]), "cpk": sum(r["cpk_bassi"] for r in attivi),
-             "deriva": sum(r["deriva"] for r in attivi)},
-        oggi=ReportCMM.objects.filter(letto_il__date=timezone.localdate(), righe__gt=0).count(), attivo=cmm.attivo(),
-        modelli3d=list(Modello3D.objects.order_by("-richiesto_il", "-pk").defer("dati")[:MAX_MODELLI3D]),
-        modelli3d_notte=cache.get(calypso_3d.STATO_NOTTE),
-        modelli3d_conta={r["stato"]: r["n"] for r in Modello3D.objects.values("stato").annotate(n=Count("pk"))},
-    ))
+    """Indirizzo di prima di «Quote CMM»: porta all'ingresso unico con gli stessi filtri."""
+    q = {}
+    if request.GET.get("car"):
+        q = {"v": "caratteristiche", "car": request.GET["car"]}
+    else:
+        if request.GET.get("f") in dict(services.MOSTRA_CATALOGO):
+            q["mostra"] = request.GET["f"]
+        if request.GET.get("q"):
+            q["q"] = request.GET["q"]
+    return redirect(reverse("produzione:pn_elenco") + (f"?{urlencode(q)}" if q else ""))
 
 
 @login_required
@@ -738,7 +750,7 @@ def report_cmm(request, pk: int):
         gruppi += blocco
         pannello += voci
     con = urlencode([("u", u["prog"]) for u in uniti])
-    viste = services.viste(report.pn, "report", op=op, sn=report.seriale, report=report, prog=report.programma_base,
+    viste = services.viste(report.pn, "report", op=op or ordini_report.per_titolo(report.op), sn=report.seriale, report=report, prog=report.programma_base,
                            uniti=[u["prog"] for u in uniti])
     return render(request, "produzione/report_cmm.html", _ctx(
         request, "pn", viste=viste, report=report, righe=righe, gruppi=gruppi, esito=esito, unibili=unibili, parti=parti if uniti else [],
@@ -760,7 +772,7 @@ def report_confronta(request):
         messages.info(request, "Per confrontare servono almeno due report: spunta le righe nell'elenco e premi «Confronta».")
         if reports:
             return redirect("produzione:report_cmm", reports[0].pk)
-        return redirect("produzione:quote_cruscotto")
+        return redirect("produzione:pn_elenco")
     dati = pagine_cmm.confronta(reports, solo_cambiate=solo)
     if request.GET.get("formato") == "csv":
         import csv
@@ -841,11 +853,12 @@ def _render_scheda(request, op: dict, sezione: str, status: int = 200, **extra):
     """Scheda dell'OP a sezioni (``?sez=``): Pezzi (matrice pezzi × fasi e cronologia), Report CMM, Documenti,
     FAI e Programmi (questi due per chi vede i KICK-OFF)."""
     dati = services.scheda(request, op)
-    sezioni = dict(SEZIONI_OP)
+    storico = bool(op.get("da_report"))              # OP ricavato dai report: solo storico, niente documenti e anomalie
+    sezioni = {k: n for k, n in SEZIONI_OP if not (storico and k in ("quote", "documenti"))}
     if sezione not in sezioni or (sezione in ("fai", "programmi") and not dati["vede_kickoff"]):
         sezione = ""
     if not sezione:
-        dati["matrice"] = pagine_cmm.matrice_op(op["op"], op_db.anomalie_aperte_per_seriale(op))
+        dati["matrice"] = pagine_cmm.matrice_op(op["op"], {} if storico else op_db.anomalie_aperte_per_seriale(op))
         dati["cronologia"] = pagine_cmm.cronologia_op(op["op"], dati["documenti"])
     quadro = segnalazioni.quadro_op(op["op"], tutte=sezione == "quote")
     if sezione == "quote":
@@ -854,11 +867,12 @@ def _render_scheda(request, op: dict, sezione: str, status: int = 200, **extra):
     dati["quote_da_segnalare"] = quadro["conta"]["da_segnalare"]
     conta = {"report": len(dati["report_cmm"]), "documenti": len(dati["documenti"]), "fai": len(dati["fai_pn"]),
              "programmi": len(dati["programmi"]), "quote": quadro["conta"]["da_segnalare"] or None}
-    url = reverse("produzione:scheda", args=[op["id"]])
-    tab = [{"chiave": k, "nome": v, "n": conta.get(k), "url": f"{url}?sez={k}" if k else url}
-           for k, v in SEZIONI_OP if k not in ("fai", "programmi") or dati["vede_kickoff"]]
+    url = services.url_op(op)
+    tab = [{"chiave": k, "nome": v, "n": conta.get(k), "url": f"{url}{'&' if '?' in url else '?'}sez={k}" if k else url}
+           for k, v in sezioni.items() if k not in ("fai", "programmi") or dati["vede_kickoff"]]
     dati["viste"] = services.viste(normalize_part_number(op["pn"] or ""), "op", op=op)
-    dati["url_nuova_anomalia"] = services.url_nuova_anomalia(op["id"])
+    dati["url_nuova_anomalia"] = "" if storico else services.url_nuova_anomalia(op["id"])
+    dati["storico"] = storico
     return render(request, "produzione/scheda.html", _ctx(request, "scheda", sezione=sezione, sezioni=tab, **dati, **extra),
                   status=status)
 
@@ -930,6 +944,19 @@ def scheda(request, pk: int):
     sezione = "documenti" if (modifica or apri) else request.GET.get("sez", "")
     return _render_scheda(request, op, sezione, form=form, modifica=modifica, tipi=TipoDocumento.objects.filter(attivo=True),
                           apri_form=apri)
+
+
+@login_required
+@require_GET
+def op_titolo(request):
+    """La scheda di un OP dal titolo (``?op=OP/2026/123``): se è del portale porta alla sua, altrimenti lo storico
+    ricavato dai report CMM."""
+    op = ordini_report.trova((request.GET.get("op") or "").strip()[:100])
+    if op is None:
+        raise Http404
+    if op["id"]:
+        return redirect("produzione:scheda", pk=op["id"])
+    return _render_scheda(request, op, request.GET.get("sez", ""))
 
 
 @login_required
@@ -1080,7 +1107,7 @@ def pezzo(request):
         url_anomalia = f"{reverse('apertura_segnalazione')}?{urlencode({'op_id': op['id'], 'report_cmm': dati['ultimo'].pk})}"
     return render(request, "produzione/pezzo.html", _ctx(
         request, "pn", op=op, url_anomalia=url_anomalia, url_pn=services.url_pn(pn),
-        viste=services.viste(pn, "pezzo", op=op, sn=dati["sn"], report=dati["ultimo"], prog=dati["ultimo"].programma_base),
+        viste=services.viste(pn, "pezzo", op=op or ordini_report.per_titolo(dati["ultimo"].op), sn=dati["sn"], report=dati["ultimo"], prog=dati["ultimo"].programma_base),
         query_base=urlencode({"pn": pn, "sn": dati["sn"]}), ids_confronto="&".join(f"r={c.pk}" for c in dati["colonne"][-6:]),
         **dati))
 
@@ -1190,12 +1217,53 @@ def _info_lavoro(rec) -> dict | None:
             "errore": rec.errore, "trascorsi": max(trascorsi, 0)}
 
 
+def _modello3d_pn(request):
+    """3D del P/N (``prog=*`` o ``*<programma>``): le quote di tutti i programmi che stanno sullo stesso modello. Si
+    apre sul modello dell'ultimo report; ``*<programma>`` = il modello di quel programma. ``mesh_prog`` è il programma
+    da chiedere ad ``api_modello3d_mesh``."""
+    from tasks.identity import normalize_part_number
+
+    from . import calypso_3d
+
+    if not request.user.is_authenticated:
+        return _json_err("Autenticazione richiesta.", 401)
+    pn = normalize_part_number(request.GET.get("pn") or "")
+    if not pn:
+        return _json_err("Serve il P/N.")
+    chiesto = (request.GET.get("prog") or "*")[1:].strip()
+    try:
+        esito = calypso_3d.modelli_del_pn(pn, [p["programma_base"] for p in cmm.programmi_del_pn(pn) if p["programma_base"]],
+                                          subito=request.GET.get("subito") == "1")
+        modelli = esito["modelli"]
+        if not modelli:
+            if esito["attesa"]:
+                return JsonResponse({"ok": False, "in_corso": True, "pn": pn, "lavoro": _info_lavoro(calypso_3d.lavoro(pn, esito["attesa"][0]))})
+            return JsonResponse({"ok": False, "vuoto": True, "error": f"Il modello non si prepara: {esito['errore']}" if esito["errore"]
+                                 else "Nella cartella Collaudo del P/N non c'è un programma CALYPSO con il nome scritto nei report."})
+        g = next((x for x in modelli if chiesto in x["progs"]), modelli[0])
+        versione = calypso_3d.versione(g["lavoro"].cartella)
+    except (OSError, ValueError) as exc:
+        logger.warning("Modello 3D del P/N %s non leggibile: %s", pn, exc)
+        return _json_err("La cartella Collaudo non è raggiungibile.", 502)
+
+    def ultimo(x):
+        u = x["ultimo"]
+        return {**u, "data": f"{u['data']:%d/%m/%Y}", "del_pn": x["del_pn"]} if u else None
+    return JsonResponse({
+        "ok": True, "pn": pn, "programma": " + ".join(g["progs"]), "scelto": g["progs"][0], "mesh_prog": g["lavoro"].programma,
+        "triangoli": g["triangoli"], "schema": g["schema"], "caratteristiche": g["car"], "versione": versione,
+        "lavoro": _info_lavoro(g["lavoro"]), "puo_ricalcolare": request_has_permission_code(request, PERM_QUOTE), "in_preparazione": esito["attesa"],
+        "modelli": [{"progs": x["progs"], "schema": x["schema"], "posizionate": sum(1 for c in x["car"] if c["pos"]), "ultimo": ultimo(x)} for x in modelli]})
+
+
 @require_GET
 def api_modello3d(request):
     """Caratteristiche del programma CALYPSO con la posizione verificata sul modello 3D (anteprima). Se non sono
     pronte: modello piccolo = si preparano subito; grande = lavoro in background e risposta «in_corso»."""
     from . import calypso_3d
 
+    if (request.GET.get("prog") or "").startswith("*"):
+        return _modello3d_pn(request)
     pn, prog, cartella, err = _programma_3d(request)
     if err:
         return err
@@ -1275,7 +1343,7 @@ def modello3d_segnala(request):
             indici.append(i)
     op = op_db.per_titolo(report.op) if report.op and op_db.disponibile() else None
     if not op:
-        messages.warning(request, f"L'OP «{report.op or '—'}» del pezzo non è nell'elenco degli ordini: segnala dal report.")
+        messages.warning(request, f"L'OP «{report.op or '—'}» del pezzo non è in Gestione anomalie: crealo da «OP › Nuovo OP», poi segnala.")
         return redirect("produzione:report_cmm", pk=report.pk)
     q = {"op_id": op["id"]}
     if indici:
@@ -1313,7 +1381,7 @@ def modelli3d_prepara(request):
     n = calypso_3d.prepara_recenti(quanti=50)
     log_action(request, "produzione_modelli3d_prepara", "produzione", {"accodati": n})
     messages.success(request, f"Modelli 3D accodati: {n}." if n else "Nessun modello 3D da preparare: sono già pronti o in coda.")
-    return redirect(reverse("produzione:quote_cruscotto") + "#modelli3d")
+    return redirect(reverse("produzione:pn_elenco") + "?v=modelli3d")
 
 
 @require_POST

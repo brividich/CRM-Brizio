@@ -20,6 +20,9 @@ GUIDA = {
                 ("p", "«Controllo dimensionale» nel menu Produzione. Gli OP sono quelli di Gestione anomalie, letti e non "
                       "copiati, dal più recente. Per ogni OP: P/N, capocommessa, CAR, stato e quanti documenti, FAI e "
                       "anomalie aperte ha. Cerca per OP, P/N, capocommessa o CAR, filtra per stato."),
+                ("p", "Sotto ci sono gli OP letti solo nei report CMM (dal 2016), con l'etichetta «da report CMM»: storico e informazioni "
+                      "(pezzi, report, quote fuori), senza stato, documenti e anomalie. Restano solo qui: in Gestione anomalie ci sono "
+                      "soltanto gli OP aperti dal portale. Filtri «Del portale» e «Solo da report CMM»."),
                 ("p", "«+ Nuovo OP» apre un pannello a lato (causale, anno, numero, P/N, fase, capocommessa, CAR, collaudo "
                       "di benestare, note): stesse regole di Gestione anomalie, titolo causale/anno/numero non ripetibile. "
                       "Lo stesso pannello si apre dalla scheda FAI e mette l'OP creato nel campo OP."),
@@ -29,10 +32,10 @@ GUIDA = {
             "id": "pn",
             "titolo": "P/N",
             "blocchi": [
-                ("p", "Il P/N è l'articolo principale: ha più OP e i FAI sono suoi, non del singolo OP. La scheda «P/N» "
-                      "è il catalogo di tutti i P/N (OP, KICK-OFF e cartelle Collaudo) con cliente, stato, OP, report degli "
-                      "ultimi 12 mesi, Cpk peggiore, quote non capaci, fuori nell'ultimo mese, anomalie e FAI; «Mostra» "
-                      "filtra Attivi, «Da guardare», Con OP, «Con OP senza FAI» e «Solo archivio Collaudo»."),
+                ("p", "Il P/N è l'articolo principale: ha più OP e i FAI sono suoi, non del singolo OP. La pagina «P/N» "
+                      "è l'ingresso: tre riquadri («P/N da guardare», «Quote da guardare», «Anomalie da aprire») e la tabella di tutti i "
+                      "P/N (OP, KICK-OFF, cartelle Collaudo) con salute, ultime 12 settimane, rischio, OP, anomalie e FAI. Si apre su "
+                      "«Da guardare»; «Tutti» per gli altri. «Cerca» trova anche per cliente, descrizione od OP. Clic sul P/N: quote e pezzo in 3D."),
                 ("p", "Nella scheda del P/N «Anagrafica» apre il pannello con descrizione, cliente, disegno, revisione, "
                       "materiale, famiglia, stato e note (permesso «Anagrafica P/N»)."),
                 ("p", "La scheda del P/N (indirizzo fisso /produzione/pn/<P/N>/) ha in alto la striscia del percorso "
@@ -89,7 +92,8 @@ GUIDA = {
                       "di capacità e CSV con i filtri attivi; in «Altri filtri» OP, report, misure ed esclusi; l'indirizzo conserva la vista. Anche i valori senza tolleranze del report "
                       "(coordinate di una posizione, «… Pos P5.Y») si registrano: «senza toll.», solo andamento, mai fuori. "
                       "Di una quota ricalcolata vale il valore stampato; restano fuori le righe con due valori visibili uno sopra l'altro."),
-                ("p", "Scheda «3D» (anteprima): il modello del pezzo dal programma CALYPSO nella cartella Collaudo, con "
+                ("p", "Il pezzo in 3D del P/N sta a destra del grafico: insieme i programmi fatti sullo stesso modello, si parte da quello "
+                      "dell'ultimo report; clic su un segno = grafico della quota; «Espandi» lo apre grande, «Riduci» torna alla colonna. Il modello del pezzo dal programma CALYPSO nella cartella Collaudo, con "
                       "un segno sulle quote CMM la cui caratteristica ha una posizione verificata sul modello (foro, faccia, "
                       "asse di un cilindro o piano di mezzo fra due facce presenti davvero), colorato dallo stato della quota; "
                       "le altre sono elencate a parte. Segue il filtro e la ricerca della pagina; i segni vicini si raggruppano "
@@ -98,8 +102,8 @@ GUIDA = {
                       "cambiano vista (di nuovo = dal lato opposto); doppio clic = avvicina quel punto; «Trasparente» mostra i segni dietro e dentro il pezzo. Clic su un segno: per ogni quota "
                       "l'ultimo valore con i limiti e il mini-andamento. Sotto, per ogni quota non sul modello, il motivo. "
                       "Il 3D usa tutta la larghezza; «Schermo intero» (Esc per uscire). Cercando un ballon la vista si mette "
-                      "lungo l'asse del foro o davanti alla faccia. I modelli grandi si preparano in background; in Quote CMM "
-                      "la sezione «Modelli 3D in background» mostra lo stato dei lavori. «Colori: pezzo» colora i segni col "
+                      "lungo l'asse del foro o davanti alla faccia. I modelli grandi si preparano in background; in P/N › «Altro» "
+                      "la voce «Modelli 3D in background» mostra lo stato dei lavori. «Colori: pezzo» colora i segni col "
                       "valore di un S/N (dentro, oltre l'80% della tolleranza, fuori, non misurata); «Taglio» X/Y/Z apre il "
                       "pezzo con un piano; «Immagine» scarica la vista in PNG; l'elenco «Sul modello» a destra ordina i segni "
                       "dal più grave (passaci sopra = si accende, clic = ci vai). «Colori: tendenza» colora per deriva "
@@ -117,7 +121,7 @@ GUIDA = {
                 ("p", "Filtri anche per misure (ultima per S/N o tutte), report scelti a mano ed esclusi. Quote in deriva "
                       "(retta sugli ultimi 20 pezzi, stima dei pezzi al limite), segnali di controllo (oltre 3σ, 9 dallo stesso "
                       "lato, 6 in salita/discesa), eventi (cambio revisione, note), bandierine delle anomalie, quote unite fra "
-                      "programmi, «PDF di capacità». «Quote CMM» ha la «Mappa qualità» (P/N × ultime 12 settimane, in ogni casella "
+                      "programmi, «PDF di capacità». La pagina «P/N» ha la mappa (P/N × ultime 12 settimane, in ogni casella "
                       "report con quote fuori su report misurati, clic = i report di quella settimana) e le «Quote da guardare» "
                       "di tutti i P/N; Impostazioni › «Avvisi delle quote CMM» sceglie chi riceve gli avvisi."),
                 ("p", "Pagina della quota (da Qualità CMM, da «Quote da guardare» e dal dettaglio di un report): indirizzo "
@@ -132,7 +136,7 @@ GUIDA = {
                       "e ora del file, metodo dei "
                       "percentili per forma e posizione, rischio che il prossimo pezzo esca, limiti di controllo, regole di Nelson "
                       "ed EWMA, punto in cui il processo è cambiato, quote che si muovono insieme, confronto fra OP, quanta "
-                      "tolleranza consuma la misura (dalle rimisure). Quote CMM: «Salute» 0-100, «Anomalie da aprire» (solo report "
+                      "tolleranza consuma la misura (dalle rimisure). Pagina «P/N»: «Salute» 0-100, «Anomalie da aprire» (solo report "
                       "degli ultimi 30 giorni), «Stessa caratteristica su P/N diversi»."),
                 ("p", "Scheda del P/N, sezione «Qualità CMM»: programmi e quote dalla peggiore per Cpk, carta di controllo "
                       "degli ultimi 30 pezzi con distribuzione, Cpk, Cp, media, σ, fuori, deriva e una «Lettura» scritta dai "
@@ -180,17 +184,19 @@ GUIDA = {
                      "leggere la share. Primo caricamento lungo: «manage.py leggi_report_cmm --minuti 120». Legge anche il "
                      "formato vecchio (fino al 2024); i report già in elenco senza quote si rileggono da soli, prima le "
                      "cartelle che ne hanno. Avvisi solo per i report degli ultimi 30 giorni. Alla fine del giro calcola Cpk, deriva e "
-                     "fuori dei P/N cambiati (li legge «Quote CMM»)."),
+                     "fuori dei P/N cambiati (li legge la pagina «P/N») e aggiorna il registro degli OP letti nei report (produzione_ordinereport): nuovi, cambiati e "
+                     "tolti, senza scrivere in Gestione anomalie."),
                     ("Modelli 3D di notte", "lavoro pianificato «produzione_modelli3d_notte» (20-24 e 5-6, 12 minuti a giro): "
                      "prepara i programmi CALYPSO senza 3D, dal report più recente, leggendo soltanto la cartella Collaudo. "
                      "Modelli e posizioni sono file in media_private/produzione_3d (circa 2 MB a modello, 4-5 GB in tutto); "
-                     "con meno di 20 GB liberi si ferma. Quanti ne restano: Quote CMM › «Modelli 3D in background»."),
+                     "con meno di 20 GB liberi si ferma. Quanti ne restano: P/N › «Altro» › «Modelli 3D in background»."),
                     ("Database", "statistiche e indici delle tabelle del modulo li tratta la manutenzione notturna di tutto il "
                      "database (lavoro pianificato «db_maintenance», ogni notte alle 00:30, solo SQL Server; stato in Monitoring → "
                      "«Backup e ripristino» → «Manutenzione DB»): non parte durante un giro e, finché gira, il giro dei report salta. Le "
                      "misure CMM sono ordinate per report e compresse (migrazione produzione 0009)."),
                     ("Elenco OP", "tabella ordini_produzione, la stessa di Gestione anomalie; gli OP nuovi si creano qui, "
-                     "dalla scheda FAI o da Gestione anomalie, con la stessa funzione."),
+                     "dalla scheda FAI o da Gestione anomalie, con la stessa funzione. Gli OP «da report CMM» stanno in una tabella a parte "
+                     "(produzione_ordinereport) e non entrano mai in Gestione anomalie."),
                 ]),
             ],
         },
@@ -209,7 +215,7 @@ GUIDA = {
                      "I modelli grandi si preparano in background quando arriva un report nuovo, col giro dei report "
                      "(10 programmi recenti per volta), di notte o alla prima apertura; poi restano pronti finché il programma "
                      "CALYPSO non cambia. Se la coda dei lavori è ferma, dopo 90 secondi la pagina li calcola da sola.",
-                     "Stato ed errori dei lavori: Quote CMM › «Modelli 3D in background». Un errore resta finché il "
+                     "Stato ed errori dei lavori: P/N › «Altro» › «Modelli 3D in background». Un errore resta finché il "
                      "programma non cambia: chi gestisce le quote CMM può premere «Riprova» o «Ricalcola»."],
         },
         {

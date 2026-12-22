@@ -2,7 +2,7 @@
 {% load static %}
 
 {% block title %}{{ pn }} · Controllo dimensionale{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'produzione/css/produzione.css' %}?v=20261218g">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'produzione/css/produzione.css' %}?v=20261222a">{% endblock %}
 
 {% block content %}
 <div class="prod{% if sezione == 'qualita' %} prod-largo{% endif %}">
@@ -84,7 +84,7 @@
   <div class="prod-griglia-2">
     <section class="prod-card">
       <div class="prod-card-head"><h2>OP</h2><a class="prod-btn prod-btn-piccolo" href="?sez=op">Tutti</a></div>
-      {% if not ops %}<p class="prod-vuoto">Nessun OP nel portale per questo P/N.</p>{% else %}
+      {% if not ops %}<p class="prod-vuoto">Nessun OP del portale per questo P/N.{% if op_report_tot %} Nei report CMM: <a href="?sez=op">{{ op_report_tot }} OP</a>.{% endif %}</p>{% else %}
       <div class="prod-scorri">
         <table class="prod-tab">
           <thead><tr><th>OP</th><th>CAR</th><th>Stato</th><th class="prod-n">Documenti</th><th class="prod-n">Anomalie aperte</th></tr></thead>
@@ -107,8 +107,8 @@
 
   {% elif sezione == "op" %}
   <section class="prod-card">
-    <div class="prod-card-head"><h2>OP del P/N</h2></div>
-      <div class="prod-scorri">
+    <div class="prod-card-head"><h2>OP del portale</h2></div>
+      {% if ops %}<div class="prod-scorri">
         <table class="prod-tab">
           <thead><tr><th>OP</th><th>CAR</th><th>Stato</th><th class="prod-n">Documenti</th><th class="prod-n">Anomalie aperte</th></tr></thead>
           <tbody>
@@ -124,7 +124,20 @@
             {% endfor %}
           </tbody>
         </table>
-      </div>  </section>
+      </div>{% else %}<p class="prod-vuoto">Nessun OP del portale per questo P/N.</p>{% endif %}
+  </section>
+  {% if op_report %}
+  <section class="prod-card">
+    <div class="prod-card-head"><h2>OP letti nei report CMM</h2><span class="prod-nota">Storico: non sono in Gestione anomalie</span></div>
+    <div class="prod-scorri">
+      <table class="prod-tab">
+        <thead><tr><th>OP</th><th class="prod-n">Report</th><th class="prod-n">Con quote fuori</th><th>Primo report</th><th>Ultimo report</th></tr></thead>
+        <tbody>{% for o in op_report %}<tr><td><a class="prod-op" href="{{ o.url }}">{{ o.op }}</a>{% if o.altri_pn %}<span class="prod-sub">report anche di altri P/N</span>{% endif %}</td><td class="prod-n">{{ o.n_report }}</td><td class="prod-n">{% if o.con_fuori %}<span class="prot-num-allerta">{{ o.con_fuori }}</span>{% else %}<span class="prod-zero">0</span>{% endif %}</td><td>{{ o.primo|date:"d/m/Y"|default:"—" }}</td><td>{{ o.ultimo|date:"d/m/Y"|default:"—" }}</td></tr>{% endfor %}</tbody>
+      </table>
+    </div>
+    {% if op_report_tot > op_report|length %}<p class="prot-limite">I {{ op_report|length }} più recenti di {{ op_report_tot }}: tutti nell'<a href="{% url 'produzione:elenco' %}?da=report&amp;q={{ pn|urlencode }}">elenco degli OP</a>.</p>{% endif %}
+  </section>
+  {% endif %}
 
   {% elif sezione == "report" %}
   {% if report_cmm.attivo %}<p class="prod-nota prot-rimando">Quote fuori, Cpk e deriva sono in <a href="?sez=qualita">Qualità CMM</a>.</p>{% endif %}

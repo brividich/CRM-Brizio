@@ -417,6 +417,28 @@ class PosizioneBallon(models.Model):
         indexes = [models.Index(fields=["disegno", "attiva"], name="prod_posb_dis_att")]
 
 
+class OrdineReport(models.Model):
+    """OP ricavato dai report CMM (``ordini_report.aggiorna``, a ogni giro): storico e informazioni di Controllo
+    dimensionale. Non è l'elenco di Gestione anomalie (``ordini_produzione``), che resta degli OP nati nel portale."""
+
+    op = models.CharField(max_length=100, unique=True, verbose_name="OP")
+    pn = models.CharField(max_length=100, blank=True, default="", db_index=True, verbose_name="P/N con più report")
+    altri_pn = models.CharField(max_length=500, blank=True, default="", verbose_name="Altri P/N nei report dell'OP")
+    n_report = models.PositiveIntegerField(default=0, verbose_name="Report letti")
+    con_fuori = models.PositiveIntegerField(default=0, verbose_name="Report validi con quote fuori")
+    primo = models.DateField(null=True, blank=True, verbose_name="Primo report")
+    ultimo = models.DateField(null=True, blank=True, db_index=True, verbose_name="Ultimo report")
+    registrato_il = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-ultimo", "-op"]
+        verbose_name = "OP da report CMM"
+        verbose_name_plural = "OP da report CMM"
+
+    def __str__(self) -> str:
+        return self.op
+
+
 class Modello3D(models.Model):
     """Preparazione in background della scheda «3D» di Analisi quote per un P/N e un programma (``calypso_3d``):
     stato del lavoro, numeri e posizioni calcolate (restano anche se la cache si svuota). Il modello compresso
@@ -435,6 +457,7 @@ class Modello3D(models.Model):
     chiave = models.CharField(max_length=600, blank=True, default="", help_text="Versione dei file letti (cambia se cambiano).")
     stato = models.CharField(max_length=10, choices=Stato.choices, default=Stato.CODA)
     motivo = models.CharField(max_length=40, blank=True, default="", help_text="Chi l'ha chiesto: report nuovo, apertura, giro, a mano.")
+    impronta = models.CharField(max_length=40, blank=True, default="", help_text="Impronta del modello CAD: programmi con la stessa impronta stanno sullo stesso 3D del P/N.")
     triangoli = models.PositiveIntegerField(default=0)
     mostrati = models.PositiveIntegerField(default=0, help_text="Triangoli mandati al browser (semplificato oltre 450.000).")
     caratteristiche = models.PositiveIntegerField(default=0)

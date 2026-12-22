@@ -102,7 +102,6 @@ PROPOSTE: dict[str, list[tuple[str, str]]] = {
     ],
     "produzione:elenco": [
         ("P/N", "produzione:pn_elenco"),
-        ("Quote CMM", "produzione:quote_cruscotto"),
     ],
     "glossario_tecnico:index": [
         ("Nuovo termine", "glossario_tecnico:termine_nuovo"),

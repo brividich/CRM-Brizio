@@ -33,7 +33,7 @@
     q: iniziale.q || '', nom: iniziale.nom || '', cmp: (iniziale.cmp || '').split('~').filter(Boolean),
     filtro: iniziale.f || 'tutte', ord: iniziale.ord || '', cerca: '',
     media: true, sigma: false, perOp: false, scala: 'valore', zoom: null, pezzo2: null,
-    tutte: iniziale.tutte === '1', esclusi: iniziale.esclusi === '1', segnali: true,
+    prog3d: `*${iniziale.mod || ''}`, tutte: iniziale.tutte === '1', esclusi: iniziale.esclusi === '1', segnali: true,
     rs: new Set((iniziale.rs || '').split('~').filter(x => /^\d+$/.test(x)).map(Number)),
   };
   const puoQuote = root.dataset.puoQuote === '1';
@@ -125,11 +125,12 @@
 
   /* ── stato nell'indirizzo (link condivisibili) ───────────────────────── */
   function salvaUrl() {
-    const p = new URLSearchParams(solo ? {} : { pn: root.dataset.pn, prog: S.prog });
-    if (!solo) S.altri.forEach(x => p.append('pu', x));
+    const p = new URLSearchParams(solo ? {} : { pn: root.dataset.pn });
+    if (!solo && !tuttiAperti()) { p.set('prog', S.prog); S.altri.forEach(x => p.append('pu', x)); }
     if (S.altri.length && S.uq) p.set('uq', '1');
     if (S.q && !solo) p.set('q', S.q);
     if (S.tab !== 'quota') p.set('tab', S.tab);
+    if (S.prog3d !== '*') p.set('mod', S.prog3d.slice(1));
     if (S.per !== 'fin') p.set('per', S.per || 'tutto');
     if (S.per === 'custom') { if (S.da) p.set('da', S.da); if (S.a) p.set('a', S.a); }
     if (S.ops.size) p.set('op', [...S.ops].join('~'));
@@ -142,6 +143,10 @@
     if (S.rs.size) p.set('rs', [...S.rs].join('~'));
     if (solo) { ['f', 'ord', 'cmp', 'tab'].forEach(k => p.delete(k)); history.replaceState(null, '', `${location.pathname}${p.toString() ? '?' + p : ''}`); return; }
     history.replaceState(null, '', `${root.dataset.urlPagina}?${p}`);
+    try { sessionStorage.setItem(`aq:${root.dataset.pn}`, `${p}`); } catch (e) { /* memoria del browser spenta: si torna senza filtri */ }
+    // «Report» si apre sullo stesso periodo
+    const { da, a } = periodo(), rep = $('[data-porta="report"]');
+    if (rep) rep.href = `${rep.dataset.base}${da || a ? `&${new URLSearchParams({ da: da || '2000-01-01', a: a || new Date().toISOString().slice(0, 10) })}` : ''}`;
   }
 
   /* ── dati ────────────────────────────────────────────────────────────── */
@@ -163,6 +168,9 @@
   })();
   const etProg = p => etichetteProg.get(p) || p || '(senza nome)';
   const progs = () => [S.prog, ...S.altri];
+  // i programmi che la pagina apre da sola (tutti, o gli ultimi MAX_PROGRAMMI_APERTI): l'indirizzo non li elenca
+  const apertiDaSoli = iniziale.aperti || [];
+  const tuttiAperti = () => progs().length === apertiDaSoli.length && apertiDaSoli.every(p => progs().includes(p));
   const coloreProg = p => { const i = progs().indexOf(p); return i < 0 || i > 5 ? 'var(--aq-altro)' : `var(--aq-c${i + 1})`; };
   /* I dati di più programmi in uno: report in ordine di data, quote una dopo l'altra. Ogni quota sa il suo programma
      (q.prog) e il suo id nel portale (q.qid); un programma aggiunto ha l'id con il suffisso, così non si confondono. */
@@ -421,7 +429,7 @@
       a.hidden = !href;
       if (href) { a.href = href; a.querySelector('small').textContent = nota; }
     };
-    voce('op', r && opPn[r[2]] ? root.dataset.urlOp.replace(/0\/?$/, `${opPn[r[2]]}/`) : '', r ? String(r[2] || '').replace(/^OP\//, '') : '');
+    voce('op', r && r[2] ? (opPn[r[2]] ? root.dataset.urlOp.replace(/0\/?$/, `${opPn[r[2]]}/`) : `${root.dataset.urlOpTitolo}?${new URLSearchParams({ op: r[2] })}`) : '', r ? String(r[2] || '').replace(/^OP\//, '') : '');
     voce('pezzo', r && r[1] ? `${root.dataset.urlPezzo}?${new URLSearchParams({ pn: root.dataset.pn, sn: r[1] })}` : '', r ? r[1] : '');
     voce('report', r ? urlReport(r[0]) : '', r ? dataIt(r[3]) : '');
     const b = $('[data-segnala-pezzo]');
@@ -436,17 +444,21 @@
     b.href = `${root.dataset.urlModello3dSegnala}?${new URLSearchParams({ report: String(r[0]), q: xs.map(x => x.q.id.split(SEP)[0]).join('~') })}`;
     b.title = `S/N ${r[1] || '—'} · ${r[2] || 'senza OP'}${xs.length === 1 ? ` · ${xs[0].q.nome} già scelta` : xs.length ? ` · ${xs.length} quote già scelte` : ''}`;
   }
-  /* «Insieme a»: gli altri programmi del P/N da vedere con quello scelto. */
+  /* «Programmi»: quali programmi del P/N si guardano insieme (almeno uno). */
   function disegnaInsieme() {
     const pop = $('[data-pop="pu"]');
     if (!pop) return;
-    $('[data-pu-lista]').replaceChildren(...tuttiProg.filter(p => p !== S.prog).map(p => {
-      const cb = el('input', { type: 'checkbox', checked: S.altri.includes(p) });
-      cb.addEventListener('change', () => { S.altri = cb.checked ? [...S.altri, p] : S.altri.filter(x => x !== p); S.zoom = null; carica(true); });
-      const opt = $$('[data-filtro="prog"] option').find(o => o.value === p);
-      return el('label', { title: p }, cb, el('span', { text: etProg(p) }), el('small', { text: opt && opt.dataset.n ? `${opt.dataset.n} report` : '' }));
-    }));
-    $('[data-pu-etichetta]').textContent = !S.altri.length ? 'nessuno' : S.altri.length === 1 ? etProg(S.altri[0]) : `${S.altri.length} programmi`;
+    const scegli = l => { S.prog = l[0]; S.altri = l.slice(1); S.prog3d = l.length < tuttiProg.length ? `*${l[0]}` : '*'; S.zoom = null; carica(true); };
+    const azione = (testo, l) => el('button', { type: 'button', text: testo, onclick: () => scegli(l) });
+    $('[data-pu-lista]').replaceChildren(
+      el('div', { class: 'aq-pop-azioni aq-pop-in-alto' }, azione('Tutti', tuttiProg), apertiDaSoli.length < tuttiProg.length ? azione(`Ultimi ${apertiDaSoli.length}`, apertiDaSoli) : null, azione('Solo l\u2019ultimo', tuttiProg.slice(0, 1))),
+      ...tuttiProg.map(p => {
+        const cb = el('input', { type: 'checkbox', checked: progs().includes(p) });
+        cb.addEventListener('change', () => { const l = tuttiProg.filter(x => (x === p ? cb.checked : progs().includes(x))); if (l.length) scegli(l); else cb.checked = true; });
+        const opt = $$('[data-filtro="prog"] option').find(o => o.value === p);
+        return el('label', { title: p }, cb, el('span', { text: etProg(p) }), el('small', { text: opt && opt.dataset.n ? `${opt.dataset.n} report` : '' }));
+      }));
+    $('[data-pu-etichetta]').textContent = progs().length === tuttiProg.length ? `tutti (${tuttiProg.length})` : progs().length === 1 ? etProg(S.prog) : `${progs().length} di ${tuttiProg.length}`;
     const b = $('[data-filtro="uq"]');
     b.hidden = !uniti();
     b.disabled = !unibili;
@@ -576,6 +588,7 @@
     const chips = $('[data-chips]');
     chips.replaceChildren(...FILTRI.map(([k, et, f]) => {
       const n = info.filter(x => x.pts.length && f(x)).length;
+      if (!n && S.filtro !== k) return '';           // gli stati senza quote non occupano la barra
       return el('button', { type: 'button', class: `aq-chip${S.filtro === k ? ' is-on' : ''}`, 'aria-pressed': S.filtro === k ? 'true' : 'false', onclick: () => scegliFiltro(k) }, et, el('b', { text: `${n}` }));
     }));
     const box = $('[data-lista]');
@@ -605,10 +618,15 @@
       box.append(voce);
     });
     const on = box.querySelector('.aq-voce.is-on');
-    if (on && S.tab === 'quota') on.scrollIntoView({ block: 'nearest' });
+    if (on && S.tab === 'quota') {                          // scorre solo l'elenco, mai la pagina
+      let box = on.parentElement;
+      while (box && box !== root && !(box.scrollHeight > box.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(box).overflowY))) box = box.parentElement;
+      if (box && box !== root) { const a = on.getBoundingClientRect(), b = box.getBoundingClientRect(); if (a.top < b.top) box.scrollTop += a.top - b.top; else if (a.bottom > b.bottom) box.scrollTop += a.bottom - b.bottom; }
+    }
   }
   function apriQuota(id, sn) {
-    S.q = id; S.tab = 'quota';
+    S.q = id; S.vai3d = id;
+    if (S.tab !== 'modello') S.tab = 'quota';          // col 3D espanso resta il 3D: la quota si vede a destra
     if (sn) S.sn = sn;
     disegnaTutto();
   }
@@ -928,8 +946,6 @@
         x.parti ? null : toggle('Colori per OP', 'perOp', 'Colora i punti dei 3 OP più recenti'),
         x.parti ? null : toggle('Segnali', 'segnali', 'Evidenzia i segnali di controllo statistico'),
         S.zoom ? el('button', { type: 'button', class: 'aq-toggle', onclick: () => { S.zoom = null; disegnaVista(); } }, 'Reimposta zoom') : null,
-        !solo && document.querySelector('[data-tab="modello"]') ? el('button', { type: 'button', class: 'aq-toggle', title: `Apri la scheda 3D centrata sull'elemento di questa quota`,
-          onclick: () => { S.vai3d = x.q.id; S.tab = 'modello'; disegnaTutto(); } }, 'Vedi sul 3D') : null,
         ultimoRep ? el('a', { class: 'aq-link', href: urlReport(ultimoRep[0]) }, 'Ultimo report') : null,
         !solo && x.q.pk && root.dataset.urlQuota ? el('a', { class: 'aq-link', href: root.dataset.urlQuota.replace(/0\/?$/, `${x.q.pk}/`) }, 'Pagina della quota') : null)));
     if (x.s.i0) {
@@ -1370,7 +1386,8 @@
     disegnaCollegate();
     $$('[data-tab]').forEach(b => { b.classList.toggle('is-on', b.dataset.tab === S.tab); b.setAttribute('aria-selected', b.dataset.tab === S.tab ? 'true' : 'false'); });
     $$('[data-pane]').forEach(p => { p.hidden = p.dataset.pane !== S.tab; });
-    $('[data-corpo]').classList.toggle('is-largo', ['mappa', 'disegno', 'modello'].includes(S.tab));
+    $('[data-corpo]').classList.toggle('is-largo', ['mappa', 'disegno'].includes(S.tab));
+    root.dataset.vistaOra = S.tab;
     $('[data-conta-cmp]').textContent = S.cmp.length || '';
     nascondiTooltip();
     const pane = $(`[data-pane="${S.tab}"]`);
@@ -1381,28 +1398,53 @@
     // Modello 3D dal programma CALYPSO (anteprima): in aq_modello3d.js.
     const filtroEt = [S.filtro !== 'tutte' ? (FILTRI.find(x => x[0] === S.filtro) || FILTRI[0])[1] : '', S.cerca ? `«${S.cerca}»` : ''].filter(Boolean).join(' + ');
     const vai = S.vai3d; S.vai3d = null;
-    // Il 3D è di un programma alla volta: con più programmi insieme, quello della quota scelta (o quello indicato sopra).
-    const modelloUniti = p => {
-      const singole = info.flatMap(x => x.parti || [x]);
-      const daVai = vai && singole.find(x => x.q.id === vai);
-      if (daVai) S.prog3d = daVai.q.prog;
-      if (!progs().includes(S.prog3d)) { const q = singole.find(x => x.q.id === S.q); S.prog3d = q ? q.q.prog : S.prog; }
-      const pr = S.prog3d, vero = new Map();
-      const mie = l => l.filter(x => x.q.prog === pr).map(x => { vero.set(x.q.qid, x.q.id); return Object.assign({}, x, { q: Object.assign({}, x.q, { id: x.q.qid }) }); });
-      const sel = el('select', { onchange: e => { S.prog3d = e.target.value; disegnaVista(); } }, ...progs().map(x => el('option', { value: x, text: etProg(x), selected: x === pr })));
-      const box = el('div', {});
-      p.replaceChildren(el('label', { class: 'aq-campo aq-prog3d' }, 'Programma del 3D', sel), box);
-      if (!window.AQModello3D) { box.append(el('p', { class: 'aq-vuoto', text: 'Scheda non caricata.' })); return; }
-      window.AQModello3D(box, { el, root, info: mie(singole), statoCpk, apriQuota: (id, sn) => apriQuota(unitaDi(vero.get(id) || id), sn), prog: pr,
-        filtrate: mie(quoteFiltrate().flatMap(x => x.parti || [x])), filtroEt, vai: daVai ? daVai.q.qid : null, sparkline, num, csrf,
-        pezzi: D.report.map((r, i) => ({ ri: i, id: r[0], sn: r[1], op: r[2], data: dataIt(r[3]), fuori: r[5], prog: r[9] })).filter(x => vis[x.ri] && x.prog === pr).reverse(),
-        snScelto: S.sn, scegliSn: v => { S.sn = v; salvaUrl(); }, v3d: iniziale.v3d || '' });
+    // 3D del P/N: il pezzo intero, con le quote di tutti i programmi scelti che stanno sullo stesso modello.
+    const modello = (p, colonna) => {
+      if (!window.AQModello3D) { p.replaceChildren(el('p', { class: 'aq-vuoto', text: 'Scheda non caricata.' })); return; }
+      const singole = l => l.flatMap(x => x.parti || [x]);
+      const una = id => { const x = info.find(i => i.q.id === id); return x && x.parti ? x.parti[0].q.id : id; };
+      const perSn = new Map();                  // un pezzo = un S/N, con i report di tutti i programmi
+      D.report.forEach((r, i) => {
+        if (!vis[i]) return;
+        const s = chiaveSn(r[1]) || `#${i}`, o = perSn.get(s) || { ris: new Set(), ids: new Set(), fuori: 0 };
+        perSn.delete(s); o.ris.add(i); o.ids.add(r[0]); o.fuori += r[5];
+        perSn.set(s, Object.assign(o, { ri: i, id: r[0], sn: r[1] || '—', op: r[2], data: dataIt(r[3]) }));
+      });
+      window.AQModello3D(p, { el, root, info: singole(info), statoCpk, apriQuota: (id, sn) => apriQuota(unitaDi(id), sn), prog: S.prog3d, filtrate: singole(quoteFiltrate()), filtroEt,
+        vai: vai || S.q ? una(vai || S.q) : null, segui: !!vai, sparkline, num, csrf, etProg, urlReport, reportDi: ri => D.report[ri][0], programmi: progs(),
+        pezzi: [...perSn.values()].reverse(), snScelto: S.sn, scegliSn: v => { S.sn = v; salvaUrl(); }, v3d: iniziale.v3d || '', colonna,
+        espandi: () => { S.tab = 'modello'; disegnaTutto(); }, cambiaModello: v => { S.prog3d = v; disegnaVista(); },
+        senza: testo => { const n = $('[data-nota3d]'); root.classList.add('aq-senza-3d'); n.textContent = testo; n.hidden = false; },
+        scelto: id => { S.q = unitaDi(id); if (colonna) S.tab = 'quota'; disegnaTutto(); }, pannello: pannello3d });
     };
-    const modello = p => uniti() ? modelloUniti(p) : (window.AQModello3D ? window.AQModello3D(p, { el, root, info, statoCpk, apriQuota, prog: S.prog, filtrate: quoteFiltrate(), filtroEt, vai, sparkline, num, csrf,
-      pezzi: D.report.map((r, i) => ({ ri: i, id: r[0], sn: r[1], op: r[2], data: dataIt(r[3]), fuori: r[5] })).filter(p => vis[p.ri]).reverse(),
-      snScelto: S.sn, scegliSn: v => { S.sn = v; salvaUrl(); }, v3d: iniziale.v3d || '' })
-      : p.replaceChildren(el('p', { class: 'aq-vuoto', text: 'Scheda non caricata.' })));
+    // 3D espanso: la quota scelta in breve, accanto al pezzo
+    const pannello3d = (xs, segnala) => {
+      const x = info.find(i => i.q.id === S.q);
+      if (!x || !x.pts.length) return el('div', { class: 'aq-card' }, el('p', { class: 'aq-vuoto', text: 'Scegli una quota nell\u2019elenco o un numero sul pezzo.' }));
+      const st = statoCpk(x.s) || { c: 'muto', t: 'Pochi dati' }, u = x.pts[x.pts.length - 1], riga = (a, b, c) => el('div', {}, el('span', { text: a }), el('b', { class: c || '', text: b }));
+      const L = 340, H = 170, P = x.pts.slice(-50), g = sv('svg', { viewBox: `0 0 ${L} ${H}`, class: 'aq-pann-graf', role: 'img', 'aria-label': `Andamento di ${x.q.nome}` });
+      const vv = P.flatMap(p => [p.x, p.lsl, p.usl]).filter(Number.isFinite), mi = Math.min(...vv), ma = Math.max(...vv), m = (ma - mi) * .08 || 1;
+      const y = v => 8 + (ma + m - v) / (ma - mi + 2 * m) * (H - 16), xx = i => 6 + i * (L - 12) / Math.max(1, P.length - 1);
+      const conTol = Number.isFinite(u.usl) && Number.isFinite(u.lsl);
+      if (conTol) {
+        g.append(sv('rect', { x: 0, y: y(u.usl), width: L, height: y(u.lsl) - y(u.usl), fill: 'var(--aq-banda)' }));
+        [u.usl, u.lsl].forEach(v => g.append(sv('line', { x1: 0, x2: L, y1: y(v), y2: y(v), stroke: 'var(--aq-crit)', 'stroke-dasharray': '5 4' })));
+      }
+      g.append(sv('polyline', { points: P.map((p, i) => `${xx(i)},${y(p.x)}`).join(' '), fill: 'none', stroke: 'var(--aq-serie)', 'stroke-width': 1.6 }));
+      P.forEach((p, i) => g.append(sv('circle', { cx: xx(i), cy: y(p.x), r: 2.6, fill: p.f ? 'var(--aq-crit)' : 'var(--aq-serie)' })));
+      const altre = (xs || []).filter(o => unitaDi(o.q.id) !== x.q.id);
+      return el('div', { class: 'aq-card aq-pann' },
+        el('div', { class: 'aq-card-head' }, el('h3', {}, iconaId(x.q.tipo), x.q.nome), el('span', { class: `aq-stato is-${st.c}`, text: st.t })),
+        el('p', { class: 'aqd-msg', text: [etProg(x.q.prog || S.prog), x.q.sezione, x.pts.length > P.length ? `ultimi ${P.length} pezzi di ${x.pts.length}` : ''].filter(Boolean).join(' · ') }), g,
+        el('div', { class: 'aq-pann-valori' }, riga('Ultimo', num(u.x), u.f ? 'is-crit' : ''), conTol ? riga('Limiti', `${num(u.lsl)} – ${num(u.usl)}`) : null,
+          Number.isFinite(x.s.cpk) ? riga('Cpk', num(x.s.cpk, 2)) : null, riga('Fuori', `${x.s.nFuori} su ${x.s.n}`, x.s.nFuori ? 'is-crit' : '')),
+        x.deriva ? el('p', { class: 'aqd-attenzione', text: `In deriva verso il limite ${x.deriva.verso === 'sup' ? 'superiore' : 'inferiore'}${x.deriva.pezzi ? `: ci arriva tra circa ${x.deriva.pezzi} pezzi` : ''}.` }) : null,
+        altre.length ? el('div', {}, el('span', { class: 'aqd-et', text: 'Stesso punto del pezzo' }), el('ul', { class: 'aqd-quote' }, altre.map(o => el('li', {}, el('a', { href: '#', text: o.q.nome, onclick: e => { e.preventDefault(); apriQuota(unitaDi(o.q.id)); } }), badge(o))))) : null,
+        segnala(x.parti || [x]));
+    };
     ({ quota: vistaQuota, mappa: vistaMappa, confronto: vistaConfronto, pezzo: vistaPezzo, disegno, modello })[S.tab](pane);
+    const mini = $('[data-mini3d]');
+    if (mini) { mini.parentElement.hidden = S.tab !== 'quota'; if (S.tab === 'quota') modello(mini, true); }
     salvaUrl();
   }
   function disegnaTutto() {
@@ -1410,8 +1452,12 @@
     disegnaFiltri();
     disegnaKpi();
     if (solo) S.tab = 'quota';
-    if (!solo && S.tab === 'quota' && !info.some(x => x.q.id === S.q && x.pts.length)) { const f = quoteFiltrate()[0]; S.q = f ? f.q.id : ''; }
-    root.classList.toggle('aq-pagina-intera', S.tab === 'modello');   // il 3D usa tutta la larghezza della pagina
+    // senza una quota scelta: fuori nell'ultimo report, poi più volte fuori, poi la meno capace
+    if (!solo && !info.some(x => x.q.id === S.q && x.pts.length)) {
+      const ultimo = D.report.reduce((m, r, i) => (vis[i] ? i : m), -1), ora = x => { const p = x.pts[x.pts.length - 1]; return p && p.f && p.ri === ultimo ? 1 : 0; };
+      const f = quoteFiltrate().slice().sort((a, b) => ora(b) - ora(a) || b.s.nFuori - a.s.nFuori || (a.s.indice ?? 99) - (b.s.indice ?? 99))[0];
+      S.q = f ? f.q.id : '';
+    }
     disegnaLista();
     disegnaVista();
   }
