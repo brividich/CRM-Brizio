@@ -25,8 +25,6 @@ from django.utils import timezone
 
 from core.audit import log_action
 from .. import registra_insieme
-from ..registro_permessi import MODULO_ODL
-from ..services.visibilita import filtra as filtra_visibili
 from ..services.visibilita import filtra_odl
 
 # Etichetta con cui le voci di audit si agganciano all'asset: e' la stessa che
@@ -612,13 +610,6 @@ def workorder_list(request: HttpRequest) -> HttpResponse:
             "category_options": category_options,
             "user_options": user_options,
             "active_filter_chips": active_filter_chips,
-            "workorder_create_asset_options": filtra_visibili(
-                request, Asset.objects.all(), MODULO_ODL
-            ).exclude(status=Asset.STATUS_RETIRED).order_by(
-                "asset_tag",
-                "name",
-                "id",
-            ),
             **_assets_shell_context(request, rows=_as_int(request.GET.get("rows"), default=25)),
         },
     )
@@ -763,9 +754,9 @@ def workorder_create(request: HttpRequest, id: int | None = None) -> HttpRespons
             target_url = reverse("assets:wo_create", kwargs={"id": selected_asset_id})
             query_string = query.urlencode()
             return redirect(f"{target_url}?{query_string}" if query_string else target_url)
-        # Un OdL richiede sempre un asset: un ingresso globale deve aprire il
-        # selettore canonico, non arrestarsi sulla lista interventi.
-        return redirect(_workorder_list_page_url(create=1))
+        # Un intervento richiede sempre un asset: senza, si dice da dove si apre.
+        messages.info(request, "Un intervento si apre dalla scheda dell'asset, con «+ Straordinaria».")
+        return redirect("assets:wo_list")
     asset = get_object_or_404(Asset, pk=id)
     source = normalize_workorder_source(request.GET.get("source"))
     back_to_list = source == "workorder_list"

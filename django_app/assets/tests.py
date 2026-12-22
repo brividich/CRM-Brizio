@@ -3958,11 +3958,7 @@ class AssetsRoutingTests(TestCase):
         # Licenze, catalogo software, indirizzi e rack sono il ramo «IT e rete» (0156): non piu' qui.
         self.assertContains(plans_response, f'href="{reverse("assets:mtconnect_collegamenti")}">Macchine collegate</a>', html=False)
         self.assertNotContains(plans_response, f'class="as-section-tab" href="{reverse("assets:software_license_list")}"', html=False)
-        self.assertContains(
-            hub_response,
-            f'class="as-section-action as-section-action--primary" href="{reverse("assets:wo_list")}?create=1" data-as-section-action="new-workorder">+ Nuovo intervento</a>',
-            html=False,
-        )
+        self.assertNotContains(hub_response, "+ Nuovo intervento")
         # Solo l'azione che serve alla pagina: export OdL e "+ Nuovo piano" stanno
         # nelle pagine Interventi e Piani, non ripetuti in ogni barra.
         self.assertNotContains(hub_response, 'data-as-section-action="export-workorders"', html=False)
@@ -3992,8 +3988,8 @@ class AssetsRoutingTests(TestCase):
             f'class="as-section-tab active" href="{reverse("assets:wo_list")}" aria-current="page">Interventi</a>',
             html=False,
         )
-        self.assertContains(workorders_response, 'params.get("create") === "1"', html=False)
-        self.assertContains(workorders_response, 'openDialog("woCreateDlg")', html=False)
+        self.assertNotContains(workorders_response, "+ Nuovo intervento")
+        self.assertNotContains(workorders_response, "+ Campagna")
         self.assertContains(workorders_response, 'params.get("export") === "1"', html=False)
         self.assertContains(workorders_response, 'openDialog("woExportDlg")', html=False)
 
@@ -5075,18 +5071,15 @@ class WorkOrderFlowTests(TestCase):
             status=Asset.STATUS_IN_USE,
         )
 
-    def test_workorder_list_exposes_new_intervention_selector(self):
+    def test_workorder_list_senza_nuovo_intervento_ne_campagna(self):
         self.client.force_login(self.user)
 
         response = self.client.get(reverse("assets:wo_list"))
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "+ Nuovo intervento")
-        self.assertContains(response, 'name="asset"')
-        self.assertContains(response, 'class="wo-create-dialog"', html=False)
-        self.assertContains(response, "data-wo-create-search", html=False)
-        self.assertContains(response, "data-wo-asset-option", html=False)
-        self.assertContains(response, self.asset.asset_tag)
+        self.assertNotContains(response, "+ Nuovo intervento")
+        self.assertNotContains(response, "+ Campagna")
+        self.assertNotContains(response, "woCreateDlg")
 
     def test_workorder_list_filters_by_asset_from_qr_landing_link(self):
         other_asset = Asset.objects.create(
@@ -5131,14 +5124,14 @@ class WorkOrderFlowTests(TestCase):
         )
         self.assertRedirects(response, expected_url, fetch_redirect_response=False)
 
-    def test_global_workorder_create_without_asset_opens_asset_selector(self):
+    def test_global_workorder_create_without_asset_goes_to_list(self):
         self.client.force_login(self.user)
 
         response = self.client.get(reverse("assets:wo_create"))
 
         self.assertRedirects(
             response,
-            f'{reverse("assets:wo_list")}?create=1',
+            reverse("assets:wo_list"),
             fetch_redirect_response=False,
         )
 
