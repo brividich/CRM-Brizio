@@ -417,11 +417,8 @@ body.theme-dark .fm-static-sm{ background:var(--surface-alt,#1b2738); border-col
                  target="_blank" rel="noopener"
                  title="Foglio firme tracciato: elenco congelato alla stampa e QR che riaggancia la scansione a questa giornata">▣ Foglio con QR</a>
               {% endif %}
-              {% if lz.allegati_list %}
-                {% for a in lz.allegati_list %}
-                <a class="hr-btn hr-btn-sm hr-btn-outline" href="{% url 'anagrafica:formazione_allegato_download' a.pk %}"
-                   title="{{ a.nome_originale }}">✅ Registro firmato</a>
-                {% endfor %}
+              {% if lz.documenti.allegati or lz.documenti.mancano %}
+              <a class="hr-btn hr-btn-sm" href="#documenti-{{ lz.pk }}" title="{% for t in lz.documenti.mancano %}Manca: {{ t.nome }}. {% endfor %}Vai ai documenti della giornata">📎 {{ lz.documenti.allegati|length }}{% if lz.documenti.mancano %} · incompleti{% endif %}</a>
               {% endif %}
             </td>
             {% if is_editor %}
@@ -524,65 +521,8 @@ body.theme-dark .fm-static-sm{ background:var(--surface-alt,#1b2738); border-col
   <div hx-get="{% url 'fornitori:presenze_intervento' 'formazione' sessione.pk %}" hx-trigger="load" hx-swap="outerHTML"><p class="muted" style="font-size:12px;">Caricamento presenze in azienda del docente…</p></div>
   {% endif %}
 
-  {# ── Allegati dell'edizione: registro firmato + materiale ──────────────── #}
-  <div class="hr-card fm-section">
-    <div class="fm-section-head">
-      <div class="fm-section-title">📎 Allegati dell'edizione
-        <span class="fm-count">{{ allegati_sessione|length }}</span>
-      </div>
-      <span class="muted" style="font-size:11px;">Registro firmato e materiale consegnato</span>
-    </div>
-    <div style="padding:8px 16px 4px;font-size:12px;color:#64748b;">
-      Stampa il foglio firme dalle singole lezioni (colonna «Foglio firme»), raccogli le firme in aula,
-      poi ricarica qui la scansione firmata. Per il registro di una <strong>singola lezione</strong> usa la
-      pagina <em>Presenze</em> della lezione. Qui compare anche il <strong>materiale del corso</strong>
-      riportato su questa edizione alla sua creazione: è una copia, modificabile senza toccare il corso.
-    </div>
-    {% if allegati_sessione %}
-    <div class="fm-table-wrap">
-      <table class="fm-table">
-        <thead><tr><th>File</th><th>Tipo</th><th class="nowrap">Caricato</th><th class="nowrap"></th></tr></thead>
-        <tbody>
-          {% for a in allegati_sessione %}
-          <tr>
-            <td><a class="fm-link" href="{% url 'anagrafica:formazione_allegato_download' a.pk %}">{{ a.nome_originale }}</a></td>
-            <td class="muted">{{ a.get_tipo_display }}</td>
-            <td class="nowrap muted">{{ a.created_at|date:"d-m-Y H:i" }}{% if a.created_by_display %} · {{ a.created_by_display|upper }}{% endif %}</td>
-            <td class="nowrap">
-              {% if is_editor %}
-              <form method="post" action="{% url 'anagrafica:formazione_allegato_delete' a.pk %}" style="display:inline;"
-                    data-hub-confirm="Eliminare l'allegato «{{ a.nome_originale }}»?">
-                {% csrf_token %}
-                <button type="submit" class="hr-btn hr-btn-sm hr-btn-danger">✕</button>
-              </form>
-              {% endif %}
-            </td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
-    {% else %}
-    <div class="fm-empty">Nessun allegato per questa edizione.</div>
-    {% endif %}
-    {% if is_editor %}
-    <form method="post" action="{% url 'anagrafica:formazione_allegato_upload' sessione.pk %}"
-          enctype="multipart/form-data" class="fm-inline-form" style="align-items:flex-end;">
-      {% csrf_token %}
-      <div class="fm-f" style="flex:1;min-width:240px;">
-        <label>Carica registro firmato (PDF o scansione)</label>
-        <input type="file" name="file" required accept=".pdf,.jpg,.jpeg,.png,.webp">
-      </div>
-      <div class="fm-f">
-        <label>Tipo</label>
-        <select name="tipo">
-          {% for val, lbl in ATTACH_TIPI %}<option value="{{ val }}">{{ lbl }}</option>{% endfor %}
-        </select>
-      </div>
-      <button type="submit" class="hr-btn hr-btn-sm hr-btn-primary">⬆ Carica</button>
-    </form>
-    {% endif %}
-  </div>
+  {# ── Documenti: tutta l'edizione, giornata per giornata ──────────────── #}
+  {% include "anagrafica/components/_documenti.html" %}
 
   {% if sessione.note %}
   <div style="margin-top:14px;padding:14px 18px;background:#f8fafc;border-radius:10px;font-size:13px;color:#334155;">

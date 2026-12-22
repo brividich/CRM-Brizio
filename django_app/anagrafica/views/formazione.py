@@ -105,8 +105,9 @@ from ..forms import (
 )
 
 from . import _helpers  # noqa: E402
-from ..views_prepara_giornate import chiede_conferma, risponde_giornate
+from ..views_prepara_giornate import chiede_conferma, risponde_giornate, vuole_json
 from core.permessi.impostazioni import impostazioni_o
+from ..services.formazione_allegati import tipi as tipi_documento
 
 logger = logging.getLogger(__name__)
 
@@ -431,6 +432,8 @@ def formazione_allegato_upload(request, sessione_id: int):
     """
     sessione = get_object_or_404(TrainingSession, pk=sessione_id)
     if not _helpers._can_edit_formazione(request):
+        if vuole_json(request):
+            return JsonResponse({"errore": "Non hai i permessi per caricare documenti."}, status=403)
         messages.error(request, "Non hai i permessi per caricare allegati.")
         return redirect("anagrafica:formazione_sessione_detail", sessione_id=sessione_id)
 
@@ -439,54 +442,39 @@ def formazione_allegato_upload(request, sessione_id: int):
     if lezione_raw.isdigit():
         lezione = TrainingLesson.objects.filter(pk=int(lezione_raw), sessione=sessione).first()
 
-    tipo = (request.POST.get("tipo") or TrainingAttachment.Tipo.REGISTRO_FIRMATO).strip()
-    if tipo not in TrainingAttachment.Tipo.values:
-        tipo = TrainingAttachment.Tipo.REGISTRO_FIRMATO
-
-    def _back():
-        if lezione is not None:
-            return redirect("anagrafica:formazione_lezione_presenze", sessione_id=sessione_id, lezione_id=lezione.pk)
-        return redirect("anagrafica:formazione_sessione_detail", sessione_id=sessione_id)
-
-    uploaded = request.FILES.get("file")
-    if not uploaded:
-        messages.error(request, "Seleziona un file da caricare.")
-        return _back()
-
-    # SEC: tipo verificato dal contenuto, senza ripiego sul Content-Type del browser.
-    from ..services.upload_documenti import UploadMimeValidationError, valida_documento
-    try:
-        mime = valida_documento(uploaded, _helpers._ALLOWED_DOC_EXTENSIONS)
-    except UploadMimeValidationError as exc:
-        messages.error(request, f"File rifiutato: {exc} Ammessi: PDF, immagini (JPG, PNG, WEBP), DOC/DOCX, XLS/XLSX.")
-        return _back()
-
-    att = TrainingAttachment(
-        sessione=sessione,
-        lezione=lezione,
-        tipo=tipo,
-        nome_originale=uploaded.name[:255],
-        tipo_mime=mime,
-        dimensione_bytes=uploaded.size,
-        descrizione=(request.POST.get("descrizione") or "").strip()[:300],
-        created_by=request.user,
-        created_by_display=request.user.get_full_name() or request.user.username,
-    )
-    att.file = uploaded
-    att.save()
-
-    try:
-        from core.audit import log_action
+    from ..services import formazione_allegati as doc
+    from ..views_allegati import risposta_documenti
+    json_ = vuole_json(request)
+    files = request.FILES.getlist("file")
+    creati, errori = [], ["Seleziona un file da caricare."]
+    if files:
+        try:
+            creati, errori = doc.carica(
+                sessione, files, request.user, lezione=lezione, descrizione=request.POST.get("descrizione") or "",
+                tipo=doc.tipo_valido(request.POST.get("tipo"), TrainingAttachment.Tipo.REGISTRO_FIRMATO))
+        except doc.AllegatoError as exc:
+            errori = [str(exc)]
+    from core.audit import log_action
+    for att in creati:
         log_action(request, "FORMAZIONE_ALLEGATO_UPLOAD", "anagrafica", {
             "attachment_id": att.pk, "sessione_id": sessione_id,
-            "lezione_id": lezione.pk if lezione else None, "tipo": tipo,
+            "lezione_id": lezione.pk if lezione else None, "tipo": att.tipo,
             "nome_originale": att.nome_originale,
         })
-    except Exception:
-        logger.warning("Audit FORMAZIONE_ALLEGATO_UPLOAD fallito", exc_info=True)
-
-    messages.success(request, f"Allegato «{att.nome_originale}» caricato.")
-    return _back()
+    testo = ("" if not creati else f"Allegato «{creati[0].nome_originale}» caricato." if len(creati) == 1
+             else f"{len(creati)} documenti caricati.")
+    if json_:
+        if not creati:
+            return JsonResponse({"errore": " ".join(errori)}, status=400)
+        testo = f"{testo[:-1]} come «{creati[0].get_tipo_display()}»."
+        return risposta_documenti(request, sessione, testo, errori)
+    for e in errori:
+        messages.error(request, e)
+    if testo:
+        messages.success(request, testo)
+    if lezione is not None:
+        return redirect("anagrafica:formazione_lezione_presenze", sessione_id=sessione_id, lezione_id=lezione.pk)
+    return redirect("anagrafica:formazione_sessione_detail", sessione_id=sessione_id)
 
 
 @login_required
@@ -555,9 +543,11 @@ def formazione_allegato_download(request, attachment_id: int):
     except FileNotFoundError:
         return HttpResponse("File non trovato sul server.", status=404)
     filename = att.nome_originale or f"allegato_{att.pk}.bin"
-    resp = FileResponse(fh, as_attachment=True, filename=filename)
+    # ``?vista=1``: anteprima nella pagina, solo per i tipi sicuri (PDF e immagini).
+    vista = request.GET.get("vista") == "1"
+    resp = FileResponse(fh, as_attachment=not vista, filename=filename)
     from core.download_security import harden_file_response
-    return harden_file_response(resp, filename, inline=False)
+    return harden_file_response(resp, filename, inline=vista)
 
 
 @login_required
@@ -576,8 +566,8 @@ def formazione_corso_allegato_upload(request, corso_id: int):
         return redirect("anagrafica:formazione_corso_detail", corso_id=corso_id)
 
     tipo = (request.POST.get("tipo") or TrainingAttachment.Tipo.MATERIALE).strip()
-    if tipo not in TrainingAttachment.Tipo.values:
-        tipo = TrainingAttachment.Tipo.MATERIALE
+    from ..services.formazione_allegati import tipo_valido
+    tipo = tipo_valido(tipo, TrainingAttachment.Tipo.MATERIALE)
 
     def _back():
         return redirect("anagrafica:formazione_corso_detail", corso_id=corso_id)
@@ -1899,7 +1889,7 @@ def formazione_corso_detail(request, corso_id: int):
         "allegati_corso": list(corso.allegati.annotate(
             n_letture=Count("letture", distinct=True), n_aperture=Count("aperture", distinct=True),
         ).order_by("tipo", "-created_at")),
-        "tipi_allegato": TrainingAttachment.Tipo.choices,
+        "tipi_allegato": [(t.codice, t.nome) for t in tipi_documento()],
         "prerequisiti": prerequisiti,
         "programma": list(corso.programma.all()),
         "versioni": versioni,
@@ -3206,16 +3196,13 @@ def formazione_sessione_detail(request, sessione_id: int):
             .annotate(n=Count("id"))
         )
     }
-    # Allegati (registro firmato / materiale): livello sessione + per-lezione.
-    allegati = list(sessione.allegati.select_related("lezione").order_by("-created_at"))
-    allegati_sessione = [a for a in allegati if a.lezione_id is None]
-    allegati_per_lezione: dict[int, list] = {}
-    for a in allegati:
-        if a.lezione_id is not None:
-            allegati_per_lezione.setdefault(a.lezione_id, []).append(a)
+    # Documenti: tutta l'edizione, giornata per giornata.
+    from ..views_allegati import contesto_documenti
+    documenti = contesto_documenti(request, sessione)
+    documenti_di = {g["lezione"].pk: g for g in documenti["gruppi"] if g["lezione"]}
     for lz in lezioni:
         lz.n_presenze = presenze_per_lezione.get(lz.pk, 0)
-        lz.allegati_list = allegati_per_lezione.get(lz.pk, [])
+        lz.documenti = documenti_di.get(lz.pk)
 
     # Programma dell'edizione con la copertura: per ogni argomento, in quali
     # giornate è stato svolto. È il confronto fra previsto ed erogato.
@@ -3291,8 +3278,7 @@ def formazione_sessione_detail(request, sessione_id: int):
         "programma":          programma,
         "programma_scoperti": programma_scoperti,
         "is_editor":    is_editor,
-        "allegati_sessione": allegati_sessione,
-        "ATTACH_TIPI":  TrainingAttachment.Tipo.choices,
+        "d": documenti,
         "gruppi_gemelli": gruppi_gemelli,
         "dividi_form":    dividi_form,
         "online":         _contesto_lezione_online(request, sessione),
@@ -4621,7 +4607,7 @@ def formazione_lezione_presenze(request, sessione_id: int, lezione_id: int):
     righe = [{**r, "nome": nomi_map.get(r["id"], f"#{r['id']}")} for r in righe_presenze(lezione, iscrizioni)]
     righe.sort(key=lambda r: r["nome"].casefold())
 
-    allegati_lezione = list(lezione.allegati.order_by("-created_at"))
+    from ..views_allegati import contesto_documenti
 
     # Il passo dopo: la lezione successiva o, all'ultima, esiti e attestati.
     lezione_successiva = (TrainingLesson.objects.filter(sessione=sessione, numero__gt=lezione.numero)
@@ -4641,8 +4627,7 @@ def formazione_lezione_presenze(request, sessione_id: int, lezione_id: int):
         "turno_filtrato": turno_filtrato,
         "n_totale_iscritti": len(tutte_iscrizioni),
         "STATO_PRESENZA_CHOICES": TrainingLessonAttendance.STATO_PRESENZA_CHOICES,
-        "allegati_lezione": allegati_lezione,
-        "ATTACH_TIPI": TrainingAttachment.Tipo.choices,
+        "d": contesto_documenti(request, sessione, lezione),
     })
 
 
@@ -4876,6 +4861,11 @@ def formazione_registro_scansione(request, sessione_id: int, lezione_id: int):
 
     registra_lettura(**comune, token_digitato=token_digitato, token_letto=token_letto,
                      esito="OK", esito_lettura=esito)
+    from ..services.formazione_allegati import registro_automatico
+    registro = registro_automatico(lezione, contenuto, caricato.name, request.user, foglio)
+    if registro is not None:
+        _audit_formazione(request, "scansione_allegata", {
+            "sessione_id": sessione_id, "lezione_id": lezione_id, "attachment_id": registro.pk, "automatica": True})
 
     _audit_formazione(request, "scansione_registro_letta", {
         "sessione_id": sessione_id, "lezione_id": lezione_id,
@@ -4891,6 +4881,7 @@ def formazione_registro_scansione(request, sessione_id: int, lezione_id: int):
         "esito": esito,
         "nome_file": caricato.name,
         "token_da_qr": token_letto,
+        "registro": registro,
     })
 
 

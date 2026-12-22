@@ -1,0 +1,18 @@
+{# Un documento: ``a``, ``g`` (gruppo) e ``d`` (riquadro). ``fisso`` = riga in sola lettura. #}
+<div class="dc-r" data-id="{{ a.pk }}" data-tipo="{{ a.tipo }}" data-lezione="{{ a.lezione_id|default:"" }}" data-nome="{{ a.nome_originale }}" data-descrizione="{{ a.descrizione }}">
+  {% if fisso %}<span></span>{% else %}<input type="checkbox" aria-label="Scegli {{ a.nome_originale }}">{% endif %}
+  <span class="dc-n">
+    {% if a.apribile %}<a href="{% url 'anagrafica:formazione_allegato_download' a.pk %}?vista=1" data-vedi="{% if a.is_pdf %}pdf{% else %}img{% endif %}" target="_blank" rel="noopener">{{ a.nome_originale }}</a>
+    {% else %}<a href="{% url 'anagrafica:formazione_allegato_download' a.pk %}">{{ a.nome_originale }}</a>{% endif %}
+    {% if a.descrizione %}<small>{{ a.descrizione }}</small>{% endif %}
+  </span>
+  <span class="dc-t">{{ a.nome_tipo }}</span>
+  <span class="dc-q">{{ a.dimensione_bytes|filesizeformat }} · {{ a.created_at|date:"d-m-Y H:i" }}{% if a.created_by_display %} · {{ a.created_by_display|upper }}{% endif %}</span>
+  <span class="dc-az">
+    <a class="dc-b" href="{% url 'anagrafica:formazione_allegato_download' a.pk %}" title="Scarica" aria-label="Scarica {{ a.nome_originale }}">⬇</a>
+    {% if corso and d.aggiunge %}<button type="button" class="dc-b dc-l" data-porta="{{ a.pk }}">Porta nell'edizione</button>{% endif %}
+    {% if d.modifica and not fisso %}
+    <button type="button" class="dc-b" data-modifica title="Modifica" aria-label="Modifica {{ a.nome_originale }}">✎</button>
+    <button type="button" class="dc-b dc-x" data-elimina title="Elimina" aria-label="Elimina {{ a.nome_originale }}">✕</button>{% endif %}
+  </span>
+</div>
