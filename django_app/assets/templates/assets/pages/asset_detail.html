@@ -581,6 +581,29 @@
           </div>
           </details>
 
+          {% if asset_impianti %}
+          <details class="af-acc" open>
+            <summary><span class="af-acc-label">Impianti e verifiche ({{ asset_impianti|length }})</span></summary>
+            <div class="af-table-wrap">
+            <table class="af-table">
+              <thead><tr><th>Impianto</th><th>Verifica</th><th>Prossima</th><th>Stato</th></tr></thead>
+              <tbody>
+                {% for g in asset_impianti %}{% for r in g.righe %}
+                <tr>
+                  <td><a href="{% url 'assets:periodic_check_system_detail' g.system.id %}">{{ g.system.name }}</a></td>
+                  <td><a href="{% url 'assets:periodic_check_type_detail' r.type.id %}">{{ r.type.name }}</a></td>
+                  <td style="white-space:nowrap;">{% if r.type.next_due_date %}{{ r.type.next_due_date|date:"d/m/Y" }}{% else %}&mdash;{% endif %}</td>
+                  <td>{{ r.state_label }}</td>
+                </tr>
+                {% empty %}
+                <tr><td><a href="{% url 'assets:periodic_check_system_detail' g.system.id %}">{{ g.system.name }}</a></td><td colspan="3">Nessuna verifica</td></tr>
+                {% endfor %}{% endfor %}
+              </tbody>
+            </table>
+            </div>
+          </details>
+          {% endif %}
+
           {# ── Scadenze eseguite (completamenti amministrativi) ──────── #}
           {% if deadline_completion_history %}
           <details class="af-acc">

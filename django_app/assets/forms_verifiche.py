@@ -9,6 +9,7 @@ from django.utils import timezone
 
 from anagrafica.models import Fornitore
 
+from .upload_rules import clean_document_upload
 from .models import (
     PERIODIC_FREQUENCY_LABELS,
     Asset,
@@ -18,6 +19,7 @@ from .models import (
     PeriodicCheckMeasureField,
     PeriodicCheckSession,
     PeriodicCheckSystem,
+    PeriodicCheckSystemDocument,
     PeriodicCheckType,
 )
 
@@ -44,11 +46,12 @@ def _lines(text: str) -> list[str]:
 class PeriodicCheckSystemForm(forms.ModelForm):
     class Meta:
         model = PeriodicCheckSystem
-        fields = ["name", "description", "asset", "sort_order", "is_active"]
+        fields = ["name", "description", "asset", "assets", "sort_order", "is_active"]
         labels = {
             "name": "Impianto",
             "description": "Descrizione",
-            "asset": "Asset di riferimento",
+            "asset": "Asset principale",
+            "assets": "Altri asset dell'impianto",
             "sort_order": "Ordine",
             "is_active": "Attivo",
         }
@@ -57,6 +60,30 @@ class PeriodicCheckSystemForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.fields["asset"].queryset = Asset.objects.order_by("asset_tag", "name")
         self.fields["asset"].required = False
+        self.fields["asset"].widget.attrs["class"] = "js-searchable"
+        self.fields["asset"].help_text = "Quello che compare nelle scadenze."
+        self.fields["assets"].queryset = Asset.objects.exclude(status=Asset.STATUS_RETIRED).order_by("asset_tag", "name")
+        if self.instance.pk:
+            self.fields["assets"].queryset = Asset.objects.filter(
+                Q(pk__in=Asset.objects.exclude(status=Asset.STATUS_RETIRED).values("pk"))
+                | Q(pk__in=self.instance.assets.values("pk"))
+            ).order_by("asset_tag", "name")
+        self.fields["assets"].required = False
+        self.fields["assets"].widget.attrs["class"] = "js-searchable"
+        self.fields["assets"].help_text = "Es. estintori, quadri, centraline: nella loro scheda compaiono le verifiche dell'impianto."
+
+
+class PeriodicCheckSystemDocumentForm(forms.ModelForm):
+    class Meta:
+        model = PeriodicCheckSystemDocument
+        fields = ["title", "file", "issued_on", "expires_on"]
+        labels = {"title": "Documento", "file": "File", "issued_on": "Data del documento", "expires_on": "Scade il"}
+        widgets = {"issued_on": forms.DateInput(attrs=_DATE, format="%Y-%m-%d"),
+                   "expires_on": forms.DateInput(attrs=_DATE, format="%Y-%m-%d")}
+        help_texts = {"title": "Es. dichiarazione di conformità, progetto, denuncia, libretto."}
+
+    def clean_file(self):
+        return clean_document_upload(self.cleaned_data.get("file"), label="Documento")
 
 
 class PeriodicCheckCategoryForm(forms.ModelForm):

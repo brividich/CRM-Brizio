@@ -5124,8 +5124,10 @@ class PeriodicCheckSystem(models.Model):
         null=True,
         blank=True,
         related_name="periodic_check_systems",
-        help_text="Asset proposto sugli ordini di lavoro nati dalle verifiche di questo impianto.",
+        help_text="Asset principale dell'impianto: e' quello che compare nelle scadenze.",
     )
+    # Un impianto copre piu' asset (es. antincendio: estintori, idranti, centralina).
+    assets = models.ManyToManyField(Asset, blank=True, related_name="impianti", verbose_name="Altri asset dell'impianto")
     sort_order = models.PositiveIntegerField(default=100)
     is_active = models.BooleanField(default=True, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -5138,6 +5140,41 @@ class PeriodicCheckSystem(models.Model):
 
     def __str__(self) -> str:
         return self.name
+
+
+def _periodic_system_document_upload_to(instance, filename: str) -> str:
+    suffix = Path(filename or "").suffix.lower()[:20]
+    stem = slugify(Path(filename or "").stem)[:80] or "documento"
+    return f"assets_periodic_checks/impianto-{instance.system_id or 'tmp'}/{uuid.uuid4().hex[:12]}_{stem}{suffix}"
+
+
+class PeriodicCheckSystemDocument(models.Model):
+    """Fascicolo dell'impianto: progetto, dichiarazione di conformita', denuncia, libretto..."""
+
+    system = models.ForeignKey(PeriodicCheckSystem, on_delete=models.CASCADE, related_name="documents")
+    title = models.CharField(max_length=200)
+    file = models.FileField(upload_to=_periodic_system_document_upload_to, storage=PrivatePeriodicCheckStorage())
+    original_name = models.CharField(max_length=255, blank=True, default="")
+    issued_on = models.DateField(null=True, blank=True)
+    expires_on = models.DateField(null=True, blank=True, db_index=True)
+    uploaded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["title", "-id"]
+        verbose_name = "Documento impianto"
+        verbose_name_plural = "Documenti impianto"
+
+    def __str__(self) -> str:
+        return self.title
+
+    def delete(self, *args, **kwargs):
+        storage, nome = self.file.storage, self.file.name
+        super().delete(*args, **kwargs)
+        if nome and storage.exists(nome):
+            storage.delete(nome)
 
 
 class PeriodicCheckCategory(models.Model):

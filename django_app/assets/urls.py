@@ -232,6 +232,11 @@ urlpatterns = [
     # --- Verifiche periodiche sugli impianti (docs/ai/VERIFICHE_PERIODICHE.md) ---
     path("assets/manutenzione/verifiche-impianti/", views_verifiche.periodic_check_list, name="periodic_check_list"),
     path("assets/manutenzione/verifiche-impianti/impianti/", views_verifiche.periodic_check_systems, name="periodic_check_systems"),
+    path("assets/manutenzione/verifiche-impianti/impianti/<int:system_id>/", views_verifiche.periodic_check_system_detail, name="periodic_check_system_detail"),
+    path(
+        "assets/manutenzione/verifiche-impianti/impianti/<int:system_id>/documenti/<int:document_id>/",
+        views_verifiche.periodic_check_system_document_download, name="periodic_check_system_document",
+    ),
     path("assets/manutenzione/verifiche-impianti/categorie/", views_verifiche.periodic_check_categories, name="periodic_check_categories"),
     path("assets/manutenzione/verifiche-impianti/acquisizione/", views_verifiche.periodic_check_intake, name="periodic_check_intake"),
     path("assets/manutenzione/verifiche-impianti/acquisizione/<int:log_id>/scansione/", views_verifiche.periodic_check_intake_scan, name="periodic_check_intake_scan"),
@@ -465,6 +470,8 @@ def _protezioni_per_record():
         "workorder_id": (MODULO_ODL, (models.WorkOrder, filtra_odl)),
         "session_id": (MODULO_VERIFICHE, (models.PeriodicCheckSession, partial(
             filtra_per_asset, modulo=MODULO_VERIFICHE, campo="check_type__system__asset"))),
+        "system_id": (MODULO_VERIFICHE, (models.PeriodicCheckSystem, partial(
+            filtra_per_asset, modulo=MODULO_VERIFICHE))),
         "type_id": (MODULO_VERIFICHE, (models.PeriodicCheckType, partial(
             filtra_per_asset, modulo=MODULO_VERIFICHE, campo="system__asset"))),
         "attachment_id@verifiche": (MODULO_VERIFICHE, (models.PeriodicCheckAttachment, partial(
@@ -517,7 +524,7 @@ def _proteggi_pagine_asset(patterns):
             p.callback = richiede_record_visibile("attachment_id", *protezioni["attachment_id@workorders"])(p.callback)
         if "<int:document_id>" in percorso and percorso.startswith("assets/documenti/"):
             p.callback = richiede_record_visibile("document_id", *protezioni["document_id"])(p.callback)
-        for kwarg in ("occurrence_id", "plan_id", "workorder_id", "session_id", "type_id"):
+        for kwarg in ("occurrence_id", "plan_id", "workorder_id", "session_id", "type_id", "system_id"):
             if f"<int:{kwarg}>" in percorso:
                 p.callback = richiede_record_visibile(kwarg, *protezioni[kwarg])(p.callback)
 

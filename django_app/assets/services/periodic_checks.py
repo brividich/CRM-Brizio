@@ -284,8 +284,9 @@ def deadline_link_issues(check_type: PeriodicCheckType) -> list[str]:
     if not deadline.is_active:
         issues.append("La scadenza amministrativa collegata non è più attiva.")
         return issues
-    asset_id = check_type.system.asset_id if check_type.system_id else None
-    if asset_id and deadline.asset_id != asset_id:
+    from .impianti import copre
+
+    if check_type.system.asset_id and not copre(check_type.system, deadline.asset_id):
         issues.append("La scadenza è di un asset diverso da quello dell'impianto.")
     if check_type.next_due_date and deadline.due_date != check_type.next_due_date:
         issues.append(
