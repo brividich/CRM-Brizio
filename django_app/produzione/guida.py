@@ -182,7 +182,7 @@ SEZIONI: list[dict] = [
                   "mai fuori e non ha Cpk. Se il programma ha ricalcolato una quota vale il valore stampato. Non si registrano le righe con due valori visibili uno sopra "
                   "l'altro, perché il dato non è certo: per quelle vale il PDF."),
             ("def", [
-                ("Quota", "statistiche (misure, fuori, media e scarto dal nominale, deviazione standard σ, Cp, Cpk con "
+                ("Quota", "sopra il grafico misure, fuori, media con lo scarto dal nominale e ultima misura; nella «Pagina della quota» anche il resto (deviazione standard σ, Cpk e Ppk con "
                  "Capace ≥ 1,33 / Al limite 1–1,33 / Non capace < 1, min÷max, ultima misura) e grafico con zona di "
                  "tolleranza, limiti, nominale e media; opzioni «% tolleranza», «±3σ», «Colori per OP» (i 3 OP più "
                  "recenti). Passando sul grafico si leggono S/N, OP, data e valore; clic evidenzia il S/N, doppio clic apre "

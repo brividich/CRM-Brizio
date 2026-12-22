@@ -542,7 +542,7 @@ def quota(request, pk: int):
     stato = {k: (request.GET.get(k) or "").strip()[:2000] for k in ("r", "per", "da", "a", "op", "rs", "tutte", "esclusi")}
     stato.update(prog=q.prog, q=q.quota_id, fin=cmm.finestra())
     return render(request, "produzione/quota.html", _ctx(
-        request, "pn", viste=services.viste(q.pn, "extra", prog=q.prog, extra=("Quota", "")), pn=q.pn, quota=q, pagina_quota=True, stato=stato, incorporata=request.GET.get("incorporata") == "1", prog=q.prog, programmi=cmm.programmi_del_pn(q.pn),
+        request, "pn", viste=services.viste(q.pn, "extra", prog=q.prog, extra=("Quota", "")), pn=q.pn, quota=q, pagina_quota=True, stato=stato, incorporata=request.GET.get("incorporata") == "1", modello3d_attivo=cmm.attivo(), prog=q.prog, programmi=cmm.programmi_del_pn(q.pn),
         cartella=CartellaReportCMM.objects.filter(pn=q.pn).order_by("-letta_il").first(), attivo=cmm.attivo(), **dati))
 
 

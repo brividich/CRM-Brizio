@@ -182,6 +182,10 @@ class RegistroQuoteTests(QuoteBase):
         self.assertContains(dentro, "prod-incorporata")
         self.assertNotContains(intera, "prod-incorporata")
         self.assertContains(dentro, "data-analisi")
+        # il 3D su richiesta c'è nel pannello, non nella pagina intera
+        self.assertContains(dentro, "data-mini3d")
+        self.assertContains(dentro, "aq_modello3d.js")
+        self.assertNotContains(intera, "data-mini3d")
         # dalla scheda P/N e da Quote CMM si arriva alla pagina della quota
         scheda = self.client.get(reverse("produzione:pn", args=["PN-ALFA-1"]) + "?sez=qualita")
         self.assertContains(scheda, reverse("produzione:quota", args=[q.pk]))
