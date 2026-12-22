@@ -289,7 +289,7 @@ body.theme-dark .aq select,body.theme-dark .aq input[type=search],body.theme-dar
 .aq-pann-valori{display:grid;grid-template-columns:1fr 1fr;gap:8px 14px;margin:8px 0 12px}.aq-pann-valori span{display:block;font-size:11px;font-weight:700;color:var(--text-mid)}.aq-pann-valori b{font-size:15px}.aq-pann-valori .is-crit{color:var(--danger)}
 @media (max-width:1400px){.aq-pn[data-vista-ora=quota]:not(.aq-senza-3d) .aq-layout:has(.aq-col3d){grid-template-columns:260px minmax(0,1fr) 320px}}
 @media (max-width:1100px){.aq-pn .aq-layout,.aq-pn[data-vista-ora=quota]:not(.aq-senza-3d) .aq-layout:has(.aq-col3d),.aq-pn .aqd-griglia.con-scheda{grid-template-columns:minmax(0,1fr)}.aq-col3d,.aq-pn .aq-lato{position:static}}
-.aq-pn .m3d-modello{padding-right:34px;box-sizing:border-box;text-overflow:ellipsis}
+.aq-pn .m3d-modello.ts-wrapper{padding-right:0}.aq-pn [data-pane=modello] .m3d-modello{min-width:280px}
 @media (max-width:1650px){.aq-pn .aq-tiles{grid-template-columns:repeat(4,minmax(0,1fr))}}
 body.theme-dark .aq-pn .aq-chip.is-on b{color:inherit}
 
