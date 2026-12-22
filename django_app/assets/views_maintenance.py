@@ -2734,9 +2734,17 @@ def occurrence_complete(request: HttpRequest, occurrence_id: int) -> HttpRespons
             report_received = form.cleaned_data.get("report_received_at")
 
             def _save_report_received():
+                campi = {
+                    nome: form.cleaned_data.get(nome)
+                    for nome in ("cost_eur", "duration_minutes", "reference_code", "document_issued_on")
+                    if form.cleaned_data.get(nome) not in (None, "")
+                }
                 if report_received:
-                    occurrence.report_received_at = report_received
-                    occurrence.save(update_fields=["report_received_at", "updated_at"])
+                    campi["report_received_at"] = report_received
+                if campi:
+                    for nome, valore in campi.items():
+                        setattr(occurrence, nome, valore)
+                    occurrence.save(update_fields=[*campi, "updated_at"])
 
             new_attachment = None
             try:

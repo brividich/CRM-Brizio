@@ -95,7 +95,7 @@
               <td class="md-nowrap">{{ occ.completed_on|date:"d/m/Y" }}</td>
               <td>{{ occ.plan.label }}</td>
               <td>{% if occ.completed_by %}{% firstof occ.completed_by.get_full_name occ.completed_by.username %}{% else %}<span class="md-sub">—</span>{% endif %}</td>
-              <td>{{ occ.completion_notes|truncatechars:80 }}</td>
+              <td>{{ occ.completion_notes|truncatechars:80 }}{% if occ.reference_code %}<span class="md-sub">documento {{ occ.reference_code }}{% if occ.document_issued_on %} del {{ occ.document_issued_on|date:"d/m/Y" }}{% endif %}</span>{% endif %}{% if occ.cost_eur %}<span class="md-sub">€ {{ occ.cost_eur|floatformat:2 }}</span>{% endif %}</td>
               <td>
                 {% for attachment in occ.attachments.all %}
                   <a href="{% url 'assets:occurrence_attachment_download' attachment.pk %}">{{ attachment.original_name|default:"allegato" }}</a>{% if not forloop.last %}, {% endif %}

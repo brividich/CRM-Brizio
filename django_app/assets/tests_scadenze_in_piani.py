@@ -80,9 +80,11 @@ class ScadenzeInPianiTests(TestCase):
         )
         d = self._dl(self.a1, "Verifica VTS", 20, recurrence_months=12)
         p = self._proposta(d)
-        self.assertEqual(p.azione, sp.AZIONE_DOPPIONE)
+        # Solo la sigla in comune: non si decide da soli.
+        self.assertEqual((p.azione, p.scelta_di_base), (sp.AZIONE_FORSE, False))
         self.assertEqual(p.piano_esistente, piano)
-        esito = sp.applica([p.chiave], user=self.admin)
+        self.assertTrue(sp.applica([p.chiave], user=self.admin).saltate)
+        esito = sp.applica([p.chiave], esiti={p.chiave: sp.AZIONE_DOPPIONE}, user=self.admin)
         self.assertEqual((esito.doppioni, esito.applicazioni), (1, 0))
         d.refresh_from_db()
         self.assertEqual((d.is_active, d.moved_to_plan), (False, piano))
@@ -99,10 +101,10 @@ class ScadenzeInPianiTests(TestCase):
         self.assertEqual(esito.applicazioni, 1)
         self.assertEqual(MaintenancePlanAssignment.objects.get(asset=self.a1).interval, 24)
 
-    def test_collegata_a_verifica_impianto_resta(self):
+    def test_collegata_a_verifica_di_un_altro_impianto_resta(self):
         d = self._dl(self.a1, "Verifica SAT", 10, recurrence_months=12)
-        system = PeriodicCheckSystem.objects.create(name="Sollevamento", asset=self.a1)
-        PeriodicCheckType.objects.create(system=system, name="SAT", administrative_deadline=d)
+        system = PeriodicCheckSystem.objects.create(name="Sollevamento", asset=self.a2)
+        PeriodicCheckType.objects.create(system=system, name="SAT", administrative_deadline=d, next_due_date=d.due_date)
         p = self._proposta(d)
         self.assertEqual(p.azione, sp.AZIONE_RESTA)
         sp.applica([p.chiave], user=self.admin)
@@ -128,3 +130,141 @@ class ScadenzeInPianiTests(TestCase):
         response = self.client.post(reverse("assets:scadenze_sposta_nei_piani"), {"scelta": [chiave]})
         self.assertRedirects(response, reverse("assets:scadenze_sposta_nei_piani"), fetch_redirect_response=False)
         self.assertFalse(AssetAdministrativeDeadline.objects.get(pk=d.pk).is_active)
+
+    # --- 22/12/2026: correzioni e campi mancanti ---
+
+    def _chiavi_feed(self, asset, giorni=60):
+        return [r.key for r in feed.collect(start=None, end=self.oggi + timedelta(days=giorni),
+                                            filters=feed.FeedFilters(asset_id=asset.id), today=self.oggi)]
+
+    def test_una_vecchia_riga_spenta_non_nasconde_la_manutenzione_del_piano(self):
+        self._dl(self.a1, "Verifica annuale funi", -400, is_active=False)
+        d = self._dl(self.a1, "Verifica annuale funi", 10, recurrence_months=12)
+        sp.applica([self._proposta(d).chiave], user=self.admin)
+        occ = MaintenanceOccurrence.objects.get(asset=self.a1)
+        self.assertIn(f"occ-{occ.id}", self._chiavi_feed(self.a1))
+        # La copia della vecchia migrazione di una scadenza ormai chiusa resta invece nascosta.
+        self._dl(self.a2, "Vecchio certificato", -10, is_active=False)
+        piano = MaintenanceInterventionTemplate.objects.create(code="vc", label="Vecchio certificato", maintenance_type="ADMINISTRATIVE")
+        copia = MaintenanceOccurrence.objects.create(
+            plan=piano, asset=self.a2, due_date=self.oggi, source=MaintenanceOccurrence.SOURCE_MIGRATION)
+        self.assertNotIn(f"occ-{copia.id}", self._chiavi_feed(self.a2))
+
+    def test_stesso_nome_ma_data_diversa_non_e_preselezionato(self):
+        piano = MaintenanceInterventionTemplate.objects.create(code="rev", label="Revisione gru", maintenance_type="ADMINISTRATIVE")
+        a = MaintenancePlanAssignment.objects.create(plan=piano, asset=self.a1, target_type="ASSET", frequency="MONTHS",
+                                                     interval=12, first_due_date=self.oggi)
+        MaintenanceOccurrence.objects.create(plan=piano, asset=self.a1, assignment=a, due_date=self.oggi)
+        p = self._proposta(self._dl(self.a1, "Revisione gru", 90, recurrence_months=12))
+        self.assertEqual((p.azione, p.scelta_di_base), (sp.AZIONE_DOPPIONE, False))
+
+    def test_ditta_documento_e_note_seguono_la_scadenza(self):
+        from anagrafica.models import Fornitore
+
+        ditta = Fornitore.objects.create(ragione_sociale="Collaudi Esempio Srl")
+        d = self._dl(self.a1, "Collaudo", 5, recurrence_months=12, fornitore=ditta, reference_code="RIF-7", notes="Chiamare prima")
+        sp.applica([self._proposta(d).chiave], user=self.admin)
+        a = MaintenancePlanAssignment.objects.get(asset=self.a1)
+        self.assertEqual((a.supplier, a.execution_mode), (ditta, "EXTERNAL"))
+        self.assertTrue(a.plan.attachment_required)
+        self.assertIn("RIF-7", a.notes)
+        self.assertIn("Chiamare prima", a.notes)
+
+    def test_piano_spento_con_lo_stesso_nome_non_si_riaccende(self):
+        vecchio = MaintenanceInterventionTemplate.objects.create(code="amm-collaudo", label="Collaudo", is_active=False)
+        MaintenancePlanAssignment.objects.create(plan=vecchio, asset=self.a2, target_type="ASSET", frequency="MONTHS",
+                                                 interval=1, first_due_date=self.oggi)
+        d = self._dl(self.a1, "Collaudo", 5, recurrence_months=12)
+        sp.applica([self._proposta(d).chiave], user=self.admin)
+        vecchio.refresh_from_db()
+        self.assertFalse(vecchio.is_active)
+        self.assertFalse(MaintenanceOccurrence.objects.filter(asset=self.a2).exists())
+
+    def test_adempimento_scade_anche_con_la_macchina_ferma(self):
+        from assets.services import maintenance_domain as domain
+
+        d = self._dl(self.a1, "Collaudo", 90, recurrence_months=12)
+        sp.applica([self._proposta(d).chiave], user=self.admin)
+        ordinario = MaintenanceInterventionTemplate.objects.create(code="ord", label="Pulizia")
+        MaintenancePlanAssignment.objects.create(plan=ordinario, asset=self.a1, target_type="ASSET", first_due_date=self.oggi)
+        Asset.objects.filter(pk=self.a1.pk).update(status=Asset.STATUS_IN_REPAIR)
+        domain.generate_occurrences(today=self.oggi + timedelta(days=80))
+        self.assertEqual([o.plan.label for o in MaintenanceOccurrence.objects.filter(asset=self.a1)], ["Collaudo"])
+
+    def test_una_volta_sola_non_ne_genera_altre(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        from assets.services import maintenance_domain as domain
+
+        d = self._dl(self.a1, "Certificato unico", 5)
+        p = self._proposta(d)
+        sp.applica([p.chiave], una_volta={p.chiave}, user=self.admin)
+        occ = MaintenanceOccurrence.objects.get(asset=self.a1)
+        url = reverse("assets:occurrence_complete", args=[occ.pk])
+        dati = {"completed_on": self.oggi.isoformat(), "cost_eur": "120.50", "duration_minutes": "45",
+                "reference_code": "CERT-1", "document_issued_on": self.oggi.isoformat()}
+        self.client.post(url, dati)
+        occ.refresh_from_db()
+        self.assertEqual(occ.status, "OPEN", "senza documento non si chiude")
+        self.client.post(url, {**dati, "attachment": SimpleUploadedFile("c.pdf", b"%PDF-1.4 prova", "application/pdf")})
+        occ.refresh_from_db()
+        self.assertEqual((occ.status, str(occ.cost_eur), occ.duration_minutes, occ.reference_code), ("DONE", "120.50", 45, "CERT-1"))
+        domain.generate_occurrences(today=self.oggi + timedelta(days=400))
+        self.assertEqual(MaintenanceOccurrence.objects.filter(asset=self.a1).count(), 1)
+        from assets.services.costi_asset import costi_asset
+
+        self.assertEqual(float(costi_asset(self.a1)["totale"]), 120.5)
+        # Un nuovo certificato con lo stesso nome non e' un doppione di quello gia' fatto.
+        nuovo = self._dl(self.a1, "Certificato unico", 20)
+        sp.porta_nei_piani([nuovo], user=self.admin)
+        self.assertEqual(MaintenanceOccurrence.objects.get(asset=self.a1, status="OPEN").due_date, nuovo.due_date)
+
+    def test_la_verifica_dello_stesso_asset_tiene_la_scadenza(self):
+        d = self._dl(self.a1, "Verifica SAT", 10, recurrence_months=12)
+        impianto = PeriodicCheckSystem.objects.create(name="Sollevamento", asset=self.a1)
+        tipo = PeriodicCheckType.objects.create(system=impianto, name="SAT", administrative_deadline=d, next_due_date=d.due_date)
+        p = self._proposta(d)
+        self.assertEqual(p.azione, sp.AZIONE_VERIFICA)
+        sp.applica([p.chiave], user=self.admin)
+        chiavi = self._chiavi_feed(self.a1)
+        self.assertIn(f"chk-{tipo.id}", chiavi)
+        self.assertNotIn(f"dl-{d.id}", chiavi)
+
+    def test_la_verifica_registra_gli_adempimenti_nei_piani(self):
+        from assets.services import periodic_checks as checks
+
+        d = self._dl(self.a1, "Verifica SAT", 200, recurrence_months=12)
+        sp.applica([self._proposta(d).chiave], user=self.admin)
+        a = MaintenancePlanAssignment.objects.get(asset=self.a1)
+        tipo = PeriodicCheckType.objects.create(system=PeriodicCheckSystem.objects.create(name="Gru"), name="SAT")
+        dati = checks.SessionInput(check_type=tipo, performed_on=self.oggi, outcome="OK", assignment_ids=[a.id])
+        senza = checks.register_session(dati, user=self.admin)
+        self.assertTrue(senza.piani_non_rinnovati, "senza documento non si registra")
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        checks.register_session(dati, user=self.admin, files=[SimpleUploadedFile("v.pdf", b"%PDF-1.4 x", "application/pdf")])
+        fatta = MaintenanceOccurrence.objects.get(asset=self.a1, status="DONE")
+        self.assertEqual((fatta.completed_on, fatta.attachments.count()), (self.oggi, 1))
+        self.assertEqual(MaintenanceOccurrence.objects.filter(asset=self.a1, status="OPEN").count(), 1)
+
+    @override_settings(ASSETS_SCADENZE_NEI_PIANI=True)
+    def test_la_scadenza_nuova_nasce_nei_piani(self):
+        r = self.client.post(reverse("assets:asset_administrative_deadline_create"), {
+            "asset": self.a1.pk, "deadline_type": "CERTIFICATE", "title": "Certificato nuovo",
+            "due_date": (self.oggi + timedelta(days=200)).isoformat(), "warning_days": 30, "is_active": "on"})
+        self.assertIn(reverse("assets:maintenance_scadenze"), r["Location"])
+        self.assertTrue(MaintenancePlanAssignment.objects.get(asset=self.a1).one_time)
+        self.assertContains(self.client.get(r["Location"]), "Certificato nuovo")
+        vuoto = self.client.get(reverse("assets:asset_administrative_deadline_list"))
+        self.assertIn("plan_type=administrative", vuoto["Location"])
+
+    def test_report_e_qr_vedono_gli_adempimenti_dei_piani(self):
+        from assets.services.report_catalog import _scadenze
+
+        d = self._dl(self.a1, "Collaudo", 5, recurrence_months=12)
+        sp.applica([self._proposta(d).chiave], user=self.admin)
+        self.assertEqual([r[1] for r in _scadenze({"tipo": "amministrativa"}).righe], ["Amministrativa"])
+        self.assertEqual(_scadenze({"tipo": "manutenzione"}).righe, [])
+        from assets.views._helpers_c import _plant_layout_machine_alerts
+
+        self.assertEqual(len(_plant_layout_machine_alerts([self.a1])[self.a1.id]["legal"]), 1)
