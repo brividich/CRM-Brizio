@@ -74,6 +74,7 @@ TECHNICAL_EXCLUDED_MODELS: frozenset[str] = frozenset({
     "produzione.cartellareportcmm",       # stato della lettura di ogni cartella, riscritto a ogni giro
     "produzione.reportcmm",               # riletto dalla share (l'esclusione a mano ha la sua voce)
     "produzione.misuracmm",               # misure del report, ricreate a ogni rilettura
+    "produzione.ordinereport",            # OP ricavati dai report CMM dal giro
     "produzione.quotacapacita",           # analisi calcolata dal giro
     "produzione.modello3d",               # 3D preparato in background dal programma CALYPSO (rifatto se cambia)
     # v6 (29/11/2026): gli altri scrittori automatici misurati in produzione dal 25/11, nessuna persona dietro.

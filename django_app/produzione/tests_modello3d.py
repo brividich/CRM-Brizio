@@ -582,7 +582,7 @@ class VisteTests(ProduzioneBase):
         self.dir = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.dir, True)
         self.p = programma(os.path.join(self.dir, "70_PN-ALFA_REV0"))
-        impostazioni = override_settings(PRODUZIONE_3D_DIR=os.path.join(self.dir, "cache3d"))
+        impostazioni = override_settings(PRODUZIONE_3D_DIR=os.path.join(self.dir, "cache3d"), PRODUZIONE_REPORT_CMM_ROOT=self.dir)   # mai la share vera
         impostazioni.enable()
         self.addCleanup(impostazioni.disable)
         self.cartella = mock.patch.object(c3, "cartella_programma", return_value=self.p)
@@ -667,7 +667,7 @@ class VisteTests(ProduzioneBase):
         Modello3D.objects.filter(programma="80_PN-ALFA").update(stato="pronto", finito_il=timezone.now(), chiave=c3._PREFISSO)
         with mock.patch("django_q.tasks.async_task") as coda:
             self.assertEqual(c3.prepara_recenti(10), 0)              # pronti dopo l'ultimo report
-        self.assertEqual(self.client.get(reverse("produzione:quote_cruscotto")).status_code, 200)
+        self.assertEqual(self.client.get(reverse("produzione:pn_elenco"), {"v": "modelli3d"}).status_code, 200)
         Modello3D.objects.filter(programma="80_PN-ALFA").update(chiave="produzione_calypso3d:6:x")
         with mock.patch("django_q.tasks.async_task") as coda:
             self.assertEqual(c3.prepara_recenti(10), 1)              # letto con le regole di prima: si rifà
@@ -699,7 +699,7 @@ class VisteTests(ProduzioneBase):
         self.assertIsNone(cache.get(m.chiave))
         with mock.patch.object(c3, "_calcola", side_effect=AssertionError("non si ricalcola")):
             self.assertTrue(self.get().json()["ok"])
-        self.assertContains(self.client.get(reverse("produzione:quote_cruscotto")), "Ultimo giro notturno")
+        self.assertContains(self.client.get(reverse("produzione:pn_elenco"), {"v": "modelli3d"}), "Ultimo giro notturno")
 
     def test_notte_si_ferma_senza_share_o_disco(self):
         self._report("70_PN-ALFA")
@@ -736,7 +736,7 @@ class VisteTests(ProduzioneBase):
         self.assertEqual((j["ok"], j["schema"], j["lavoro"]["stato"]), (True, True, "pronto"))
         r = self.get("api_modello3d_mesh", q={"v": j["versione"]})
         self.assertEqual((b"".join(r.streaming_content) if r.streaming else r.content)[:4], b"M3D3")
-        self.assertContains(self.client.get(reverse("produzione:quote_cruscotto")), "schema, senza CAD")
+        self.assertContains(self.client.get(reverse("produzione:pn_elenco"), {"v": "modelli3d"}), "schema, senza CAD")
 
     def test_cartella_con_o_senza_cad(self):
         from .models import CartellaReportCMM, ReportCMM

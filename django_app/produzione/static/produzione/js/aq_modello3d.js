@@ -1,5 +1,6 @@
-/* Analisi quote › 3D (anteprima): il modello del pezzo dal programma CALYPSO del programma scelto, con un segno su
-   ogni caratteristica che ha una quota CMM e una posizione verificata sul modello (foro o faccia presenti davvero).
+/* Pagina del P/N › 3D: il modello del pezzo dai programmi CALYPSO, con un segno su ogni caratteristica che ha una
+   quota CMM e una posizione verificata sul modello (foro o faccia presenti davvero). Insieme le quote di tutti i
+   programmi fatti sullo stesso modello CAD. ctx.colonna = in piccolo accanto al grafico; altrimenti espanso.
    WebGL senza librerie. Chiamata da analisi_quote.js: window.AQModello3D(pane, ctx). */
 (function () {
   'use strict';
@@ -34,6 +35,7 @@
   const misure = {};        // `${pn}|${prog}` → punti della misura [{ p, et }]
   let misurando = false;
   let scorre = null;        // timer di «Scorri i pezzi»
+  let strumenti = false;    // barra avanzata: colori, taglio, misura, link, immagine
   let v3dPendente = null, v3dVisto = false;    // vista arrivata da un link (parametro v3d), applicata una volta
   const COME = {
     foro: p => `Foro Ø ${(p.r * 2).toFixed(2).replace('.', ',')} mm sul modello.`,
@@ -65,10 +67,10 @@
       document.addEventListener('fullscreenchange', () => { const b = pane.querySelector('.m3d-schermo'); if (b) b.textContent = document.fullscreenElement === pane ? 'Esci (Esc)' : 'Schermo intero'; });
     }
     const schema = !!(dati[k] && dati[k].schema);      // programma fatto senza CAD: segni degli elementi, non il pezzo
-    const avviso = schema ? el('div', { class: 'aqd-anteprima m3d-schema' }, el('b', { text: 'Schema, non è il modello del pezzo.' }), ' Il programma CALYPSO è stato fatto senza CAD: si vedono solo gli elementi misurati, nelle posizioni nominali del programma. Anelli = fori e cilindri (diametro nominale), quadratini = facce, puntini = punti e assi. Altezza degli anelli e grandezza dei quadratini non sono quelle vere.')
-      : el('div', { class: 'aqd-anteprima' }, el('b', { text: 'Anteprima' }), ' Il modello e le posizioni vengono dal programma CALYPSO nella cartella Collaudo. Si mostrano solo le caratteristiche il cui foro o la cui faccia esistono davvero lì sul modello; le altre sono elencate sotto. In caso di dubbio fa fede il programma.');
-    if (!prog) { pane.replaceChildren(avviso, el('p', { class: 'aq-vuoto', text: 'Scegli un programma in alto.' })); return; }
+    const avviso = schema ? el('div', { class: 'aqd-anteprima m3d-schema' }, el('b', { text: 'Schema, non è il modello del pezzo.' }), ' Il programma CALYPSO è stato fatto senza CAD: si vedono solo gli elementi misurati, nelle posizioni nominali del programma. Anelli = fori e cilindri (diametro nominale), quadratini = facce, puntini = punti e assi. Altezza degli anelli e grandezza dei quadratini non sono quelle vere.') : '';
     const D = dati[k];
+    if (!v3dVisto) { v3dVisto = true; colori = 'pezzo'; }      // si apre sui valori dell'ultimo report
+    const via = () => { delete dati[k]; delete mesh[k]; delete viste[k]; ridisegna(); };
     if (!D || D.then || D.attesa) {
       // modello grande non ancora calcolato: il server lo prepara in background, qui si richiede ogni 4 s;
       // dopo 90 s (coda ferma?) si chiede di calcolarlo subito
@@ -77,7 +79,7 @@
         if (Date.now() - t0 > 90000) q.set('subito', '1');
         dati[k] = fetch(`${root.dataset.apiModello3d}?${q}`, { credentials: 'same-origin', headers: { Accept: 'application/json' } })
           .then(r => r.json()).catch(() => ({ ok: false, error: 'Il modello non si carica.' }))
-          .then(j => (j.ok ? fetch(`${root.dataset.apiModello3dMesh}?${new URLSearchParams({ pn, prog, v: j.versione || '' })}`, { credentials: 'same-origin' }).then(r => r.ok ? r.arrayBuffer() : null).then(b => { if (b) mesh[k] = geometria(b); else { j.ok = false; j.error = 'Il modello non si carica.'; } return j; }) : j))
+          .then(j => (j.ok ? fetch(`${root.dataset.apiModello3dMesh}?${new URLSearchParams({ pn, prog: j.mesh_prog, v: j.versione || '' })}`, { credentials: 'same-origin' }).then(r => r.ok ? r.arrayBuffer() : null).then(b => { if (b) mesh[k] = geometria(b); else { j.ok = false; j.error = 'Il modello non si carica.'; } return j; }) : j))
           .then(j => {
             if (j.in_corso) { dati[k] = { attesa: true, t0, lavoro: j.lavoro }; setTimeout(() => carica(t0), 4000); }
             else dati[k] = j;
@@ -86,17 +88,22 @@
       };
       if (!D) carica(Date.now());
       const L = D && D.attesa ? (D.lavoro || {}) : null;
-      pane.replaceChildren(avviso, el('p', { class: 'aq-vuoto', text: L
+      pane.replaceChildren(el('p', { class: 'aq-vuoto', text: L
         ? `Modello grande, preparato in background: ${L.stato === 'corso' ? `in calcolo da ${L.trascorsi} s` : `in coda da ${L.trascorsi || 0} s`}. Poi resta pronto finché il programma CALYPSO non cambia.`
         : 'Carico il modello dal programma CALYPSO…' }));
       return;
     }
-    const ricalcola = () => fetch(root.dataset.apiModello3dRicalcola, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-CSRFToken': ctx.csrf ? ctx.csrf() : '' }, body: JSON.stringify({ pn, prog }) })
-      .then(r => r.json()).catch(() => ({})).then(() => { delete dati[k]; delete mesh[k]; delete viste[k]; ridisegna(); });
+    const mod = (D.modelli || []).find(m => m.progs.includes(D.scelto)) || {};
+    const ricalcola = () => Promise.all((mod.progs || []).map(x => fetch(root.dataset.apiModello3dRicalcola, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-CSRFToken': ctx.csrf ? ctx.csrf() : '' }, body: JSON.stringify({ pn, prog: x }) }).catch(() => null))).then(via);
     if (!D.ok) {
-      pane.replaceChildren(avviso, el('p', { class: 'aq-vuoto', text: D.error || 'Modello non disponibile.' }),
-        D.puo_ricalcolare && root.dataset.apiModello3dRicalcola ? el('button', { type: 'button', class: 'aq-chip', text: 'Riprova', onclick: ricalcola }) : null);
+      if (D.vuoto && ctx.colonna) { pane.replaceChildren(); ctx.senza(`3D non disponibile. ${D.error || ''}`); return; }
+      pane.replaceChildren(el('p', { class: 'aq-vuoto', text: D.error || 'Modello non disponibile.' }), el('button', { type: 'button', class: 'aq-chip', text: 'Riprova', onclick: via }));
       return;
+    }
+    // quota scelta di un programma che sta su un altro modello: si passa a quello
+    if (ctx.segui && ctx.vai) {
+      const x = ctx.info.find(i => i.q.id === ctx.vai), altro = x && !(mod.progs || []).includes(x.q.prog) && D.modelli.find(m => m.progs.includes(x.q.prog));
+      if (altro) { ctx.cambiaModello(`*${altro.progs[0]}`); return; }
     }
 
     if (v3dPendente) {          // link «Copia link alla vista»: si riapre com'era
@@ -108,13 +115,16 @@
       if (typeof o.op === 'string') opScelto = o.op;
       trasparente = !!o.tr;
       if (typeof o.e === 'string') sel = o.e;
+      strumenti = !!taglio.asse || !['cpk', 'pezzo'].includes(colori);
     }
-    // quote CMM del programma scelto ↔ caratteristiche del programma CALYPSO (stesso nome)
+    // quote CMM dei programmi scelti ↔ caratteristiche dello stesso programma CALYPSO (stesso nome)
     // solo le quote del filtro e della ricerca della pagina (come Mappa e Pezzo)
     const base = ctx.filtrate || ctx.info;
+    const ck = x => `${x.q.prog}\u0001${chiave(x.q.nome)}`;
+    const suo = (p, z) => z.ris.has(p.ri);          // la misura è di quel pezzo (un S/N ha più report)
     const perChiave = new Map(D.caratteristiche.map(c => [c.chiave, c]));
-    const quote = base.map(x => ({ x, c: perChiave.get(chiave(x.q.nome)) })).filter(o => o.c);
-    const senza = base.filter(x => !perChiave.has(chiave(x.q.nome)));
+    const quote = base.map(x => ({ x, c: perChiave.get(ck(x)) })).filter(o => o.c);
+    const senza = base.filter(x => !perChiave.has(ck(x)));
     const gruppi = new Map();                     // elemento → segno sul modello con le sue quote
     quote.forEach(o => {
       if (!o.c.pos) return;
@@ -122,21 +132,21 @@
       g.xs.push(o.x);
     });
     const pezzi = ctx.pezzi || [];
-    const pezzo = colori === 'pezzo' ? (pezzi.find(p => p.id === ctx.snScelto) || pezzi[0] || null) : null;
+    const pezzo = colori === 'pezzo' ? (pezzi.find(p => p.ids.has(ctx.snScelto)) || pezzi[0] || null) : null;
     const tendenza = colori === 'tendenza';
     const confronto = colori === 'confronto' && pezzi.length > 1;
     const perOp = colori === 'op';
-    const pB = confronto ? (pezzi.find(p => p.id === ctx.snScelto) || pezzi[0]) : null;
+    const pB = confronto ? (pezzi.find(p => p.ids.has(ctx.snScelto)) || pezzi[0]) : null;
     const pA = confronto ? (pezzi.find(p => p.id === confA && p !== pB) || pezzi.find(p => p !== pB)) : null;
     const ops = [...new Set(pezzi.map(p => p.op || '—'))];
     const opSel = perOp ? (ops.includes(opScelto) ? opScelto : (pezzi[0] && (pezzi[0].op || '—')) || '') : '';
     const riOp = new Set(pezzi.filter(p => (p.op || '—') === opSel).map(p => p.ri));
     const media = a => a.reduce((x, y) => x + y, 0) / a.length;
-    const diffConf = x => { const a = x.pts.find(p => p.ri === pA.ri), b = x.pts.find(p => p.ri === pB.ri);
+    const diffConf = x => { const a = x.pts.find(p => suo(p, pA)), b = x.pts.find(p => suo(p, pB));
       return a && b && a.u !== null && b.u !== null && a.u !== undefined && b.u !== undefined ? { a, b, d: (b.u - a.u) / 2 } : null; };
     const spostOp = x => { const dentro = x.pts.filter(p => riOp.has(p.ri) && p.u !== null && p.u !== undefined).map(p => p.u), fuori = x.pts.filter(p => !riOp.has(p.ri) && p.u !== null && p.u !== undefined).map(p => p.u);
       return dentro.length >= 3 && fuori.length >= 3 ? { n: dentro.length, m: fuori.length, d: (media(dentro) - media(fuori)) / 2 } : null; };
-    const valoreDi = x => (pezzo ? x.pts.find(p => p.ri === pezzo.ri) : x.pts[x.pts.length - 1]);
+    const valoreDi = x => (pezzo ? x.pts.find(p => suo(p, pezzo)) : x.pts[x.pts.length - 1]);
     const statoQ = x => {
       if (confronto) { const c = diffConf(x); return !c ? 'nd' : Math.abs(c.d) > 0.5 ? 'crit' : Math.abs(c.d) > 0.25 ? 'warn' : 'ok'; }
       if (perOp) { const c = spostOp(x); return !c ? 'nd' : Math.abs(c.d) > 0.25 ? 'crit' : Math.abs(c.d) > 0.1 ? 'warn' : 'ok'; }
@@ -159,13 +169,14 @@
     });
     const conPos = quote.filter(o => o.c.pos).length;
     const mostrati = segni.filter(s => !nascosti.has(s.c));
-    // «Vedi sul 3D» dalla scheda di una quota: si apre il suo elemento
-    let vaiA = null, avvisoVai = null;
+    // la quota scelta nella pagina: si evidenzia il suo elemento
+    let avvisoVai = null;
     if (ctx.vai) {
       const x = ctx.info.find(i => i.q.id === ctx.vai);
       ctx.vai = null;                 // solo alla prima apertura, non a ogni ridisegno
       const s = x && segni.find(g => g.xs.includes(x));
-      if (s) { sel = s.id; vaiA = s; nascosti.delete(s.c); if (!mostrati.includes(s)) mostrati.push(s); }
+      sel = null;
+      if (s) { sel = s.id; nascosti.delete(s.c); if (!mostrati.includes(s)) mostrati.push(s); }
       else if (x) avvisoVai = el('p', { class: 'aqd-msg', text: `«${x.q.nome}» non è sul modello${base.includes(x) ? '' : ' (o è esclusa dal filtro della pagina)'}: vedi l'elenco sotto.` });
     }
 
@@ -178,10 +189,13 @@
       oninput: e => { cercato = e.target.value; trovati = trovaIn(cercato); iTrov = -1; mostraEsito(); if (vista) vista.evidenzia(new Set(trovati.map(s => s.id))); },
       onkeydown: e => { if (e.key !== 'Enter' || !trovati.length || !vista) return; e.preventDefault(); iTrov = (iTrov + 1) % trovati.length; vista.vai(trovati[iTrov]); } });
     mostraEsito();
+    const scegliModello = () => (D.modelli.length > 1 ? el('select', { class: 'm3d-sel m3d-modello', 'aria-label': 'Modello', onchange: e => ctx.cambiaModello(e.target.value) },
+      ...D.modelli.map(m => el('option', { value: `*${m.progs[0]}`, selected: m === mod, text: `${m.progs.map(ctx.etProg).join(' + ')}${m.schema ? ' (schema, senza CAD)' : ''}` }))) : null);
     const testa = el('div', { class: 'aq-card-head aqd-testa' },
       el('h2', {}, schema ? 'Schema degli elementi' : 'Modello 3D', el('small', { text: `${D.programma} · ${conPos} di ${base.length} quote ${schema ? 'nello schema' : 'sul modello'}${ctx.filtroEt ? ` · filtro: ${ctx.filtroEt}` : ''}` }),
         D.lavoro && D.lavoro.finito ? el('small', { class: 'm3d-lavoro', text: `Preparato il ${D.lavoro.finito} in ${String(D.lavoro.secondi).replace('.', ',')} s${D.lavoro.mostrati && D.lavoro.mostrati < D.lavoro.triangoli ? ` · a video ${D.lavoro.mostrati.toLocaleString('it-IT')} triangoli su ${D.lavoro.triangoli.toLocaleString('it-IT')}` : ''}` },
           D.puo_ricalcolare && root.dataset.apiModello3dRicalcola ? el('button', { type: 'button', class: 'm3d-ricalcola', text: 'Ricalcola', title: 'Rifà posizioni e modello (dopo una modifica al programma CALYPSO)', onclick: ricalcola }) : null) : null),
+      scegliModello(),
       el('div', { class: 'aqd-azioni' },
         cerca,
         el('button', { type: 'button', class: 'aq-chip', text: '+', onclick: () => vista && vista.zoom(1 / 1.3) }),
@@ -193,6 +207,9 @@
         el('button', { type: 'button', class: 'aq-chip', 'aria-pressed': trasparente ? 'true' : 'false', text: 'Trasparente', title: 'Pezzo semitrasparente: si vedono i segni dietro o dentro',
           onclick: e => { trasparente = !trasparente; e.currentTarget.setAttribute('aria-pressed', trasparente ? 'true' : 'false'); if (vista) vista.trasparenza(trasparente); } })));
     const V = viste[k] && viste[k].G === mesh[k] ? viste[k] : null;
+    testa.querySelector('.aqd-azioni').append(
+      el('button', { type: 'button', class: 'aq-chip', 'aria-pressed': strumenti ? 'true' : 'false', text: 'Strumenti', title: 'Cerca un ballon, colori per pezzo o OP, taglio, misura, link, immagine', onclick: () => { strumenti = !strumenti; ridisegna(); } }),
+      el('button', { type: 'button', class: 'aq-chip', text: 'Riduci', title: 'Torna al grafico della quota con il 3D nella colonna a destra', onclick: () => document.querySelector('[data-tab="quota"]').click() }));
     const box = V ? V.box : el('div', { class: 'm3d-box' });
     const scegliPezzo = el('select', { class: 'm3d-sel', 'aria-label': 'Colori dei segni', title: 'Colori dei segni: stato della quota (Cpk) o valore di un pezzo',
       onchange: e => { const v = e.target.value; fermaScorri(); if (['cpk', 'tendenza', 'confronto', 'op'].includes(v)) colori = v; else { colori = 'pezzo'; ctx.snScelto = +v; if (ctx.scegliSn) ctx.scegliSn(+v); } ridisegna(); } },
@@ -230,13 +247,14 @@
     const lettura = el('span', { class: 'aqd-msg m3d-lettura', 'aria-live': 'polite' });
     // «Segnala anomalia»: apertura della segnalazione sull'OP del pezzo con le quote dell'elemento (quelle fuori se ci
     // sono); il link alla vista va negli appunti, da incollare nella descrizione
-    const segnala = g => {
+    const segnala = xs0 => {
       const pz = pezzo || pB || pezzi[0];
       if (!pz || !root.dataset.urlModello3dSegnala) return null;
-      const fuori = g.xs.filter(x => { const v = x.pts.find(p => p.ri === pz.ri); return v && v.f; });
-      const xs = fuori.length ? fuori : g.xs.filter(x => x.pts.some(p => p.ri === pz.ri));
-      if (!xs.length) return null;
-      const href = `${root.dataset.urlModello3dSegnala}?${new URLSearchParams({ report: String(pz.id), q: xs.map(x => x.q.id).join('~') })}`;
+      const mis = xs0.map(x => ({ x, p: x.pts.filter(p => suo(p, pz)).pop() })).filter(o => o.p);
+      const fuori = mis.filter(o => o.p.f), scelte = fuori.length ? fuori : mis;
+      if (!scelte.length) return null;
+      const xs = scelte.filter(o => o.p.ri === scelte[0].p.ri).map(o => o.x);          // una segnalazione = un report
+      const href = `${root.dataset.urlModello3dSegnala}?${new URLSearchParams({ report: String(ctx.reportDi(scelte[0].p.ri)), q: xs.map(x => x.q.qid || x.q.id).join('~') })}`;
       return el('p', { class: 'm3d-segnala' }, el('a', { class: 'aq-chip', href, text: `Segnala anomalia · ${pz.sn}`,
         title: `Apre la segnalazione sull'OP ${pz.op || ''} con ${xs.length === 1 ? 'questa quota' : `queste ${xs.length} quote`}${fuori.length ? ' fuori' : ''} già scelte; il link alla vista 3D va negli appunti`,
         onclick: () => { copia(urlVista()); } }), el('span', { class: 'aqd-msg', text: `${xs.length} ${xs.length === 1 ? 'quota' : 'quote'}${fuori.length ? ' fuori' : ''} · link alla vista negli appunti` }));
@@ -295,12 +313,12 @@
           tendenza ? el('span', { class: 'aqd-msg m3d-tend', text: testoTend(x) }) : null,
           confronto ? el('span', { class: 'aqd-msg m3d-tend', text: testoConf(x) }) : null,
           perOp ? el('span', { class: 'aqd-msg m3d-tend', text: testoOp(x) }) : null); })),
-      segnala(g),
+      segnala(g.xs),
       el('p', { class: 'aqd-msg', text: (COME[g.pos.come] || COME[g.pos.r ? 'foro' : 'faccia'])(g.pos) })) : null;
     const nonSul = quote.filter(o => !o.c.pos).map(o => o.x);
     const elenco = (nonSul.length || senza.length) ? el('details', { class: 'aqd-numeri' },
       el('summary', { class: 'aqd-et', text: `${schema ? 'Non nello schema' : 'Non sul modello'}: ${nonSul.length} con posizione non ${schema ? 'certa' : 'verificata'}, ${senza.length} senza caratteristica con lo stesso nome nel programma CALYPSO` }),
-      el('ul', { class: 'aqd-quote m3d-non' }, [...nonSul, ...senza].map(x => { const c = perChiave.get(chiave(x.q.nome));
+      el('ul', { class: 'aqd-quote m3d-non' }, [...nonSul, ...senza].map(x => { const c = perChiave.get(ck(x));
         return el('li', {}, el('a', { href: '#', text: x.q.nome, onclick: e => { e.preventDefault(); ctx.apriQuota(x.q.id); } }),
           el('span', { class: 'aqd-msg', text: c ? (c.motivo || '') : 'Nel programma CALYPSO non c\u2019è una caratteristica con questo nome.' })); }))) : null;
     // elenco a lato: i segni sul modello dal più grave; passandoci sopra si accende il segno, clic = ci si va
@@ -318,17 +336,33 @@
           (confronto || perOp) && (sg.c === 'crit' || sg.c === 'warn') ? el('small', { class: 'm3d-tend', text: (confronto ? testoConf : testoOp)(sg.xs.find(x => statoQ(x) === sg.c) || sg.xs[0]) }) : null)))) :
         el('p', { class: 'aqd-msg', text: 'Nessun segno con questi filtri.' }));
     const tela = el('div', { class: 'aq-card aqd-tela' }, testa, barra, el('div', { class: 'm3d-sotto' }, esito, avvisoVai, lettura), box, leg, elenco);
-    pane.replaceChildren(avviso, el('div', { class: 'aqd-griglia con-scheda' }, tela, el('div', { class: 'm3d-lato' }, scheda, elencoLato)));
+    const preparo = D.in_preparazione && D.in_preparazione.length ? el('p', { class: 'aqd-msg' }, `In preparazione: ${D.in_preparazione.map(ctx.etProg).join(', ')}. `, el('button', { type: 'button', class: 'm3d-ricalcola', text: 'Aggiorna', onclick: via })) : null;
+    const u = mod.ultimo;
+    const ultimo = u ? el('p', { class: `m3d-ultimo${u.fuori ? ' is-fuori' : ''}` }, el('b', { text: u.del_pn ? 'Ultimo report del P/N' : 'Ultimo report di questo modello' }), ' ',
+      el('a', { href: ctx.urlReport(u.pk), text: `${u.seriale || '—'} · ${u.data} · ${ctx.etProg(u.programma_base)}` }), el('b', { class: 'm3d-ultimo-esito', text: u.fuori ? `${u.fuori} fuori` : 'tutto dentro' })) : null;
+    if (ctx.colonna) {
+      const su = (testo, v) => { const on = (v === 'cpk') === (colori === 'cpk'); return el('button', { type: 'button', class: `aq-chip${on ? ' is-on' : ''}`, 'aria-pressed': on ? 'true' : 'false', text: testo, onclick: () => { colori = v; ridisegna(); } }); };
+      pane.replaceChildren(
+        el('div', { class: 'aq-card-head' }, el('h3', { text: schema ? 'Schema degli elementi' : 'Pezzo in 3D' }), el('button', { type: 'button', class: 'aq-chip', text: '⤢ Espandi', onclick: ctx.espandi })),
+        scegliModello() || '', ultimo || '', preparo || '',
+        el('div', { class: 'aq-chips' }, su(pezzo && pezzo !== pezzi[0] ? `Pezzo ${pezzo.sn}` : 'Ultimo pezzo', 'pezzo'), su('Storico (Cpk)', 'cpk')), avvisoVai || '', box, leg);
+    } else {
+      if (!strumenti) { barra.hidden = true; cerca.hidden = true; }
+      const lato = el('div', { class: 'm3d-lato' }, ctx.pannello(g ? g.xs : null, strumenti && scheda ? () => null : segnala));
+      if (strumenti) lato.append(...[scheda, elencoLato].filter(Boolean));
+      pane.replaceChildren(avviso, ultimo || '', el('div', { class: 'aqd-griglia con-scheda' }, tela, lato));
+      if (preparo) tela.prepend(preparo);
+    }
     let vista = V ? V.api : null;
     const op = {
       colore: s => COL[s.c], selezionato: sel, trovati: new Set(trovati.map(s => s.id)), trasparente, taglio, acceso: null, misura: misurando,
-      clic: s => { sel = sel === s.id ? null : s.id; ridisegna(); },
+      // clic su un segno = la sua quota messa peggio diventa quella della pagina
+      clic: s => { sel = s.id; ctx.scelto(s.xs.slice().sort((a, b) => RANK[statoQ(b)] - RANK[statoQ(a)])[0].q.id); },
       scegli: s => { sel = s.id; rifocus = true; ridisegna(); },
       punti: misure[k] || (misure[k] = []),
       letto: testo => { lettura.textContent = testo; },
     };
     const dopo = () => {
-      if (vista && vaiA) vista.vai(vaiA, true);
       if (rifocus) { rifocus = false; cerca.focus(); cerca.setSelectionRange(cerca.value.length, cerca.value.length); }
     };
     // la vista WebGL si crea una volta per modello: ai disegni successivi si aggiornano solo segni e opzioni

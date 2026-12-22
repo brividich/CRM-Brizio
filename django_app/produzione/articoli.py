@@ -334,4 +334,9 @@ def da_guardare(a: ArticoloPN, anomalie: int = 0, fai_codice: str = "") -> bool:
     """Un P/N «da guardare»: quote non capaci, report con quote fuori nell'ultimo mese, anomalie aperte,
     FAI da ripetere o da verificare."""
     return (cmm.pn_da_guardare(a.quote_non_capaci, a.quote_deriva, a.quote_fuori_ultimo, a.fuori_30g, cmm.pn_attivo(a.ultimo_report))
-            or bool(anomalie or fai_codice in ("da_ripetere", "da_verificare")))
+            or da_guardare_altro(anomalie, fai_codice))
+
+
+def da_guardare_altro(anomalie: int = 0, fai_codice: str = "") -> bool:
+    """«Da guardare» per motivi che non sono le misure: anomalie aperte, FAI da ripetere o da verificare."""
+    return bool(anomalie or fai_codice in ("da_ripetere", "da_verificare"))

@@ -161,16 +161,16 @@ class AnalisiTests(QuoteBase):
 
         ArticoloPN.objects.create(pn="PN-ALFA-1")
         with mock.patch.object(cmm, "analisi_pn", side_effect=AssertionError("la tabella non deve ricalcolare")):
-            prima = self.client.get(reverse("produzione:quote_cruscotto"), {"f": "tutti"})
-        self.assertFalse(prima.context["righe"][0]["analisi_pronta"])
+            prima = self.client.get(reverse("produzione:pn_elenco"), {"mostra": "tutti"})
+        self.assertFalse(prima.context["pagina"][0]["cmm"]["analisi_pronta"])
         self.assertContains(prima, "in calcolo")
         self.assertEqual(articoli.aggiorna_cpk(60), 1)                   # il giro: analisi del P/N
         self.assertEqual(articoli.da_analizzare(), [])                   # niente di nuovo da rifare
         a = ArticoloPN.objects.get(pn="PN-ALFA-1")
         self.assertEqual((a.quote_fuori_ultimo, a.quote_deriva), (1, 0))
-        pagina = self.client.get(reverse("produzione:quote_cruscotto"))
+        pagina = self.client.get(reverse("produzione:pn_elenco"))
         self.assertEqual(pagina.status_code, 200)
-        r = pagina.context["righe"][0]
+        r = pagina.context["pagina"][0]["cmm"]
         self.assertEqual((r["pn"], r["fuori_rec"], r["fuori_ultimo"]), ("PN-ALFA-1", 1, 1))
         self.assertEqual(r["ultimo"][0], "SN2")                           # ultimo report del P/N (sottoquery)
         from . import manutenzione_db, tasks
@@ -179,16 +179,15 @@ class AnalisiTests(QuoteBase):
             self.assertFalse(manutenzione_db.ricostruisci_quote())
         self.assertEqual(tasks.prepara_manutenzione_db(1), {"analisi_compresse": 0})
         self.assertTrue(r["da_guardare"])
-        self.assertContains(pagina, "Quote CMM")
+        self.assertContains(pagina, "P/N da guardare")
         # mappa: l'ultima settimana ha SN2 (fuori) → cella rossa, link ai report di quella settimana
         cella = r["celle"][-1]
         self.assertEqual((cella["fuori"], cella["n"], cella["livello"]), (1, 1, "alto"))
         self.assertEqual(len(pagina.context["settimane"]), 12)
-        self.assertContains(pagina, "Mappa qualità")
         self.assertContains(pagina, f"da={cella['da']:%Y-%m-%d}")
         self.assertEqual(pagina.context["quote_guardare"][0].pn, "PN-ALFA-1")
         self.assertIsNotNone(ArticoloPN.objects.get(pn="PN-ALFA-1").salute)
-        car = self.client.get(reverse("produzione:quote_cruscotto"), {"car": "d10"})
+        car = self.client.get(reverse("produzione:quote_cruscotto"), {"car": "d10"}, follow=True)
         self.assertEqual([q.pn for q in car.context["caratteristiche"]], ["PN-ALFA-1"])   # stessa caratteristica fra P/N
         self.assertEqual(cmm._cella_mappa(0, 0, date.today())["livello"], "vuoto")
         self.assertEqual(cmm._cella_mappa(0, 5, date.today())["livello"], "zero")
@@ -315,7 +314,7 @@ class QuoteDaGuardareTests(QuoteBase):
         self.assertEqual(articoli.aggiorna_cpk(60, pn=["PN-ALFA-1"]), 1)
         self.assertTrue(QuotaCapacita.objects.filter(pn="PN-ALFA-1", fuori_ultimo=True).exists())
         with mock.patch.object(cmm, "analisi_pn") as analisi:
-            pagina = self.client.get(reverse("produzione:quote_cruscotto"), {"f": "tutti"})
+            pagina = self.client.get(reverse("produzione:pn_elenco"), {"mostra": "tutti"})
         analisi.assert_not_called()
         self.assertEqual(pagina.status_code, 200)
         self.assertEqual({q.pn for q in pagina.context["quote_guardare"]}, {"PN-ALFA-1"})
@@ -329,5 +328,5 @@ class QuoteDaGuardareTests(QuoteBase):
         coda.assert_called_once()
         self.assertFalse(QuotaCapacita.objects.filter(pn="PN-ALFA-1", fuori_ultimo=True).exists())
         with mock.patch.object(cmm, "analisi_pn") as analisi:
-            self.client.get(reverse("produzione:quote_cruscotto"))
+            self.client.get(reverse("produzione:pn_elenco"))
         analisi.assert_not_called()

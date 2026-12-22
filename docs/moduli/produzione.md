@@ -196,7 +196,7 @@ Un documento cita l'OP col suo titolo, come anomalie e FAI. FAI, programmi e KIC
 
 | Codice | Default | Rotte |
 |---|---|---|
-| `produzione.op.view` | tutti i ruoli | elenco, scheda, pn_elenco, pn_scheda, pn_quote, api_quote, api_quote_candidati, api_quote_nota(_elimina), quote_cruscotto, quota, quote_pdf, pn_leggi_report, report_cmm, report_cmm_pdf, guida |
+| `produzione.op.view` | tutti i ruoli | elenco, scheda, pn_elenco, pn_scheda, pn_quote, op_titolo, api_quote, api_quote_candidati, api_quote_nota(_elimina), quote_cruscotto, quota, quote_pdf, pn_leggi_report, report_cmm, report_cmm_pdf, guida |
 | `produzione.documenti.manage` | admin | documento, documento_elimina |
 | `produzione.impostazioni.manage` | admin | impostazioni |
 | `produzione.op.manage` | admin | op_nuovo (risponde in JSON 401/403/400) |
@@ -220,3 +220,10 @@ Nella matrice di Ruoli e permessi il modulo è «Controllo dimensionale» (area 
 - Che cosa si registra (stessa versione 4): nel formato vecchio i nomi stanno a sinistra di «Name», quindi una riga vale come misura, e non come titolo, quando rilevato − nominale = Diff (`_rilevato_coerente`): angoli in gradi, valori senza tolleranza, tipi lunghi finiti sotto «Aktual». Fino a 5.000 quote per report (`MAX_RIGHE_PDF`). Quote ricalcolate: sotto il valore stampato il PDF tiene quello di prima, trasparente; `_parole_stampate` lo toglie e vale lo stampato. Restano fuori le righe con due valori visibili nello stesso punto e le tabelle senza l'intestazione CALYPSO.
 - `GET /produzione/api/quota-pannello/` (JSON, 401/403/404) e `GET /produzione/op/quote/` (frammento HTML): pannelli laterali di `static/produzione/js/quota_pannello.js`, usati anche da Gestione anomalie. Permesso: vista di Controllo dimensionale.
 - Icona «ID» anche in Analisi quote, confronto report e pagina del pezzo.
+
+### 3D del P/N, ingresso unico e OP dai report (22/12/2026)
+- **3D del P/N**: `GET /produzione/api/modello3d/?pn=&prog=*` (oppure `*<programma>`) → `views._modello3d_pn` → `calypso_3d.modelli_del_pn`: raggruppa i programmi con la stessa impronta (`Modello3D.impronta`, sha1 di `model.fct`, calcolata in `prepara()`); senza CAD (schema) ogni programma resta da solo. Ordine: prima i modelli CAD, poi il report più recente. Le chiavi delle caratteristiche sono `<programma>\x01<quota>`; `mesh_prog` dice quale modello chiedere, `in_preparazione` i programmi ancora in coda. I programmi piccoli si preparano nella richiesta entro `SECONDI_PN` secondi, gli altri in background.
+- **Pagina del P/N** (`pn_quote`): senza `prog` parte con i programmi del P/N, al massimo `MAX_PROGRAMMI_APERTI` (8), dal più recente. Tre colonne elenco | grafico | 3D (`.aq-col3d`); «Espandi» = scheda «3D espanso».
+- **Ingresso** (`pn_elenco`, `/produzione/pn/`): `v` = vuoto | `quote` | `anomalie` | `caratteristiche` | `modelli3d`; `mostra`, `cliente`, `ordina`, `q`. `services.catalogo` unisce l'anagrafica a `report_cmm_indice.cruscotto()`; «da guardare» = `pn_da_guardare` oppure `articoli.da_guardare_altro` (anomalie aperte, FAI). `quote_cruscotto` è solo un reindirizzamento.
+- **OP dai report**: `OrdineReport` (`produzione_ordinereport`), `ordini_report.aggiorna()` alla fine del giro; forma accettata `OP|OG/anno/numero`; il P/N è quello con più report, gli altri in `altri_pn`. Un OP presente in `ordini_produzione` vale sempre come OP del portale. Senza report letti il registro non si svuota. `ordini_report.trova`, `services.url_op`, `op_titolo` (`/produzione/op/scheda/?op=`): niente stato, documenti, anomalie né segnalazione. Non si scrive mai in `ordini_produzione`.
+- Test: `tests_pn3d_op.py`.

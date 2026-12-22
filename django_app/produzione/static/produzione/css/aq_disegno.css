@@ -36,7 +36,6 @@
 .aqd-ricerca{margin:6px 0;padding:6px 10px;border-radius:8px;background:#fff7ed;color:#9a3412;font-size:.86rem}.aqd-ricerca.is-err{background:#fef2f2;color:#991b1b}
 /* Analisi quote › 3D (anteprima) */
 .m3d-box{position:relative;isolation:isolate;height:max(480px,calc(100vh - 190px));border:1px solid #e2e8f0;border-radius:10px;overflow:hidden;background:#fff;touch-action:none}
-.prod.aq.aq-pagina-intera{max-width:none}
 [data-pane="modello"]:fullscreen{background:var(--bg,#f8fafc);padding:12px;overflow:auto}
 [data-pane="modello"]:fullscreen .aqd-anteprima{display:none}
 [data-pane="modello"]:fullscreen .m3d-box{height:calc(100vh - 130px)}

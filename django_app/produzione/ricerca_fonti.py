@@ -78,6 +78,19 @@ class FonteArticoli(Fonte):
                 "preview": a.descrizione[:160],
                 "url": url_pn(a.pn),
             })
+        # OP letti solo nei report CMM (storico): quelli del portale li trova Gestione anomalie
+        testo = q.strip()
+        if len(testo) >= 4 and any(c.isdigit() for c in testo):
+            from . import ordini_report
+            from .services import url_op
+
+            for o in ordini_report.solo_da_report().filter(op__icontains=testo)[: max(0, self.limite - len(righe))]:
+                righe.append({
+                    "label": o.op,
+                    "sub": " · ".join(x for x in (o.pn, f"{o.n_report} report CMM", f"ultimo {o.ultimo:%d/%m/%Y}" if o.ultimo else "") if x),
+                    "preview": "OP ricavato dai report CMM (storico)",
+                    "url": url_op(ordini_report.come_op(o)),
+                })
         return righe
 
     # ── assistente ──
@@ -113,11 +126,19 @@ class FonteArticoli(Fonte):
         except Exception:
             logger.warning("ricerca_fonti produzione: elenco OP non letto", exc_info=True)
 
+        # OP letti solo nei report: storico, dal più recente
+        from . import ordini_report
+
+        op_report = defaultdict(list)
+        for op, pn, n, ultimo in ordini_report.solo_da_report().values_list("op", "pn", "n_report", "ultimo"):
+            if len(op_report[pn]) < MAX_OP:
+                op_report[pn].append(f"{op} ({n} report{f', ultimo {ultimo:%d/%m/%Y}' if ultimo else ''})")
+
         documenti = defaultdict(list)
         for d in DocumentoOP.objects.select_related("tipo").order_by("op", "tipo__ordine", "-data"):
             documenti[d.op.strip().lower()].append(d)
 
-        return {"programmi": programmi, "quote": quote, "ops": ops, "documenti": documenti}
+        return {"programmi": programmi, "quote": quote, "ops": ops, "op_report": op_report, "documenti": documenti}
 
     def brani(self):
         from .models import ArticoloPN
@@ -170,6 +191,9 @@ class FonteArticoli(Fonte):
                 if p["ultima"]:
                     parti.append(f"ultimo {p['ultima']:%d/%m/%Y}")
                 righe.append("- " + " · ".join(parti))
+        op_report = dati["op_report"].get(a.pn, [])
+        if op_report:
+            righe.append(f"OP letti nei report CMM, non in Gestione anomalie (i {len(op_report)} più recenti): " + "; ".join(op_report))
         quote = dati["quote"].get(a.pn, [])
         if quote:
             righe.append(f"Quote da guardare ({len(quote)}):")
