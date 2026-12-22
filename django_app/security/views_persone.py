@@ -361,8 +361,11 @@ def _parte_scheda(request, u, parte, vede_registro):
     registro, m365 = None, None
     if vede_registro:
         from registro_log import schede
+        from registro_log.permessi import puo_configurare
 
         registro = schede.per_account(svc.account_persona(u, svc._account_ad(u)))
+        if registro and puo_configurare(request.user):
+            registro["url"]["indagine"] = schede.url_indagine(account=registro["account"])
         m365 = svc.accessi_m365(u)
         # Anche gli accessi a Microsoft 365 sono dati del registro: chi li vede finisce nelle consultazioni.
         schede.registra_consultazione(request, "persona", u.upn)

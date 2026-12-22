@@ -272,7 +272,11 @@ def alert_detail(request, pk, ai=None, ai_risoluzione=None):
     occurrences = occorrenze(alert).select_related("report").order_by("-occurred_at")[:25]
     action_logs = alert.action_logs.select_related("ticket").order_by("-created_at")[:25]
     payload = alert.event.payload if alert.event_id else {}
+    from registro_log import schede as registro_schede
+    from registro_log.permessi import puo_configurare as puo_indagare
+
     context = {
+        "url_indagine": registro_schede.url_indagine_alert(alert) if puo_indagare(request.user) else "",
         "alert": alert,
         "ai": ai,
         "ai_risoluzione": ai_risoluzione,

@@ -148,7 +148,7 @@ Scrittori massivi (schedule `produzione_report_cmm_giro` ogni ora ai :40, `autom
 | `security.watchguardaggiornamento` | delete per host (`watchguard_api.py:509`) | **B** |
 | `security.defendervulnerabilita` | delete+bulk_create a ogni import (`defender_vuln.py:73`) | **B** |
 | `security.posturagiorno`, `security.securityexternalfeedcache` | `manutenzione_soc.py:96`, `:41` | **B** |
-| `registro_log.eventoregistro` | delete in `archivio.py:518`, `spazio.py:222`, `raccoglitore.py:586` | **lasciare A**: decisione da far prendere (traccia delle cancellazioni del registro accessi); annotarla in §7 |
+| `registro_log.eventoregistro` | delete in `archivio.py:518`, `spazio.py:222`, `raccoglitore.py:586` | **classe B dal 22/12/2026** (vedi D5); prima: decisione da far prendere (traccia delle cancellazioni del registro accessi); annotarla in §7 |
 
 Restano A: `documentoop`, `tipodocumento`, `notaquotacmm`, `aliasquotacmm`, `impostazioniquotecmm`.
 
@@ -332,7 +332,7 @@ Rischi: REBUILD OFFLINE prende un lock Sch-M (secondi/minuti su `core_audit_ogge
 | D2 | Modalità di blocco | primo mese **unlocked/GOVERNANCE** (prova), poi **locked/COMPLIANCE** |
 | D3 | Autenticazione | app Entra con **certificato** in LocalMachine (chiave privata leggibile solo dall'account dei task), ruolo senza delete; alternativa SAS write-only a rotazione |
 | D4 | Cifratura lato client oltre a quella del provider | sì, AES-256-GCM con chiave nel Recovery Kit (i documenti privati sono già cifrati; il `.bak` no) |
-| D5 | `registro_log.eventoregistro` in classe B | **no** (resta A) finché non si verifica che sigilli e `OperazioneManutenzione` bastino |
+| D5 | `registro_log.eventoregistro` in classe B | **sì dal 22/12/2026** (era no): una voce per pulizia, `registro_log_catalogo_pulito`; le voci già scritte restano |
 | D6 | CHECKDB mensile sul DB vivo | sì, `PHYSICAL_ONLY`, prima domenica 01:00 |
 | D7 | Manutenzione indici: SQL Agent o portale | **portale** (`hub_db_maintenance`, visibile e con pulsante); Agent solo pulizia msdb e allarmi |
 | D10 | Conservazione storico SNMP non TVCC | 180 giorni |

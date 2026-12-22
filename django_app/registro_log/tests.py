@@ -409,9 +409,9 @@ class RaccoglitoreTests(_ConArchivio):
         self.assertEqual(r.context["pagina"].paginator.count, 1)  # i due accessi uguali sono un gruppo
         self.assertEqual(self.client.get(url, {"giorni": "1", "sezione": "accessi", "righe": "tutte"})
                          .context["pagina"].paginator.count, 2)
-        self.assertEqual({s["codice"]: s["n"] for s in r.context["sezioni"]},
+        self.assertEqual({v["a"].codice: v["n"] for v in r.context["archivi"]},
                          {"": 4, "accessi": 2, "falliti": 1, "share": 0, "amministratori": 0, "account": 1,
-                          "sistema": 0, "firewall": 0, "m365": 0, "apparati": 0})
+                          "sistema": 0, "sql": 0, "firewall": 0, "m365": 0, "apparati": 0})
         vecchio = self.client.get(url, {"giorni": "1", "vista": "falliti"})  # link di prima
         self.assertEqual(vecchio.context["sezione"], "falliti")
         self.assertEqual(self.client.get(url, {"giorni": "1", "sezione": "syslog"}).context["sezione"], "apparati")
@@ -1283,7 +1283,7 @@ class CatalogoSilenziTests(_ConArchivio):
 
     def test_kpi_e_gruppi(self):
         r = self.client.get(self.url, {"giorni": "1"})
-        conti = {x["codice"]: x["n"] for x in r.context["sezioni"]}
+        conti = {v["a"].codice: v["n"] for v in r.context["archivi"]}
         self.assertEqual((conti["falliti"], conti["amministratori"]), (1, 6))
         gruppi = {(g["account"], g["n"]) for g in r.context["pagina"]}
         self.assertIn(("svc-qlik", 5), gruppi)

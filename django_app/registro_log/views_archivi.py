@@ -1,4 +1,4 @@
-"""Pagina «Archivi» del Registro accessi (``/soc/registro-log/archivi/``)."""
+"""Pezzi della pagina Archivi (``views.eventi``): righe originali di un giorno, archivi riservati, file da scaricare."""
 from __future__ import annotations
 
 import csv
@@ -6,17 +6,14 @@ import io
 import json
 from datetime import timedelta
 
-from django.core.paginator import Paginator
 from django.http import HttpResponse
-from django.shortcuts import render
 from django.utils import timezone
 
-from . import archivi, consulta, consultazioni, flussi, regole, silenzi, sezioni, spiegazioni
-from .models import FonteLog, Indagine
-from .permessi import puo_configurare
+from . import archivi, consulta, consultazioni, flussi, spiegazioni
+from .models import Indagine
 
 
-def _cella(v):
+def cella(v):
     """Un testo che Excel leggerebbe come formula (arriva dai log: lo scrive chiunque) resta testo."""
     return "'" + v if isinstance(v, str) and v[:1] in ("=", "+", "-", "@", "\t") else v
 
@@ -25,7 +22,7 @@ def scarica(request, *, formato: str, nome: str, titolo: str, colonne: list, rig
     adesso = timezone.localtime()
     chi = (request.user.get_username() or "")[:150]
     file = f"{nome}-{adesso:%Y%m%d-%H%M}"
-    righe = [[_cella(v) for v in r] for r in righe]
+    righe = [[cella(v) for v in r] for r in righe]
     if formato == "xlsx":
         from core.excel_export import make_xlsx_response
 
@@ -43,96 +40,25 @@ def scarica(request, *, formato: str, nome: str, titolo: str, colonne: list, rig
     return resp
 
 
-def _senza(request, *chiavi) -> str:
-    p = request.GET.copy()
-    for k in ("pagina", "export", "da", *chiavi):
-        p.pop(k, None)
-    return p.urlencode()
+def riservato(a, f, puo: bool, n: int) -> dict:
+    """File, stampe e USB: quanti sono, le indagini aperte e il modulo per aprirne una coi dati della ricerca."""
+    from .forms import IndagineForm
+
+    if not puo:
+        return {"n": n}
+    pc = f.tipo_chi in ("pc", "ip")
+    oggi = timezone.localdate()
+    dal, al = (f.dal, f.al) if f.giorni == "date" else (oggi - timedelta(days=int(f.giorni)), oggi)
+    return {"n": n, "aperte": Indagine.objects.filter(chiusa_il__isnull=True)[:20],
+            "form": IndagineForm(initial={"dal": dal, "al": al, "account": f.chi if f.tipo_chi == "account" else f.account,
+                                          "soggetto": "pc" if pc else "persona", "filtro_testo": f.chi if pc else f.testo})}
 
 
-def pagina_archivi(request):
-    a = archivi.ARCHIVI.get(request.GET.get("archivio") or "") or archivi.ARCHIVI["accessi"]
-    f = consulta.filtri_da(request.GET)
-    f.sezione = ""
-    if f.categoria and a.codice != "sql" and f.categoria not in sezioni.categorie(a.codice):
-        f.categoria = ""  # filtro rimasto da un altro archivio
-    p = archivi.periodo_da(request.GET)
-    tutto = request.GET.get("modo") == "tutto" and not a.riservato
+def righe_originali(request, a, ctx, senza):
+    """«Mostra tutto»: le righe del file di un giorno. Riempie ``ctx`` o risponde col file da scaricare."""
     formato = request.GET.get("export") if request.GET.get("export") in ("csv", "xlsx") else ""
-    configura = puo_configurare(request.user)
-    ctx = {
-        "a": a, "f": f, "p": p, "q": f.chi or f.testo, "tutto": tutto, "periodi": consulta.PERIODI, "esiti": consulta.ESITI,
-        "puo_configurare": configura, "parametri": _senza(request), "parametri_archivio": _senza(request, "archivio", "categoria", "gruppo"),
-        "parametri_modo": _senza(request, "modo", "evento", "ora"), "parametri_gruppo": _senza(request, "gruppo"),
-    }
-    if a.riservato:
-        from .forms import IndagineForm
-
-        ctx.update({
-            "n": archivi.riservati(a, p),
-            "form": IndagineForm(initial={"dal": p.dal, "al": p.al, "account": f.chi if f.tipo_chi == "account" else "",
-                                          "soggetto": "pc" if f.tipo_chi in ("pc", "ip") else "persona",
-                                          "filtro_testo": f.testo or (f.chi if f.tipo_chi in ("pc", "ip") else "")}) if configura else None,
-            "aperte": Indagine.objects.filter(chiusa_il__isnull=True)[:20] if configura else [],
-        })
-    elif tutto:
-        risposta = _tutto(request, a, ctx, formato)
-        if risposta is not None:
-            return risposta
-    else:
-        risposta = _puliti(request, a, f, p, ctx, formato)
-        if risposta is not None:
-            return risposta
-    voci = archivi.elenco(f, p)
-    ctx["archivi"] = [v for v in voci if not v["a"].riservato]
-    ctx["riservati"] = [v for v in voci if v["a"].riservato]
-    return render(request, "registro_log/archivi.html", ctx)
-
-
-def _puliti(request, a, f, p, ctx, formato):
-    qs = archivi.eventi(a, f, p)
-    testo = archivi.descrizione(a, f, p)
-    if formato:
-        righe = consulta.righe_export(qs)
-        testo += f" · {len(righe)} righe" + (f" (prime {consulta.LIMITE_EXPORT})" if len(righe) >= consulta.LIMITE_EXPORT else "")
-        consultazioni.registra(request, "registro_log_archivio_export", {"archivio": a.codice, "formato": formato,
-                                                                         "filtri": testo[:500], "righe": len(righe)})
-        return scarica(request, formato=formato, nome=f"registro-{a.codice}", titolo=f"Registro accessi · {a.etichetta}",
-                       colonne=consulta.COLONNE_EXPORT, righe=righe, filtri=testo)
-    if not request.GET.get("pagina"):
-        consultazioni.registra(request, "registro_log_archivio_visto", {"archivio": a.codice, "filtri": testo[:500]})
-    gruppo = request.GET.get("gruppo") if request.GET.get("gruppo") in dict(archivi.GRUPPI) else "evento"
-    if gruppo == "evento":
-        pagina = Paginator(qs.order_by("-quando", "-id"), 100).get_page(request.GET.get("pagina"))
-        for e in pagina:
-            e.host_breve = silenzi.nome_breve(e.host)
-        totale = pagina.paginator.count
-    else:
-        totale = qs.count()
-        pagina = Paginator(archivi.raggruppa(qs, gruppo), 100).get_page(request.GET.get("pagina"))
-        chiave = {"ip_origine": "q"}.get(gruppo, gruppo)
-        for g in pagina:
-            valore = g[gruppo] or ""
-            g["nome"] = regole.CATEGORIE.get(valore, (valore,))[0] if gruppo == "categoria" else valore
-            par = request.GET.copy()
-            for k in ("pagina", "gruppo", chiave):
-                par.pop(k, None)
-            par[chiave] = valore
-            g["link"] = par.urlencode() if valore else ""
-    categorie = sezioni.categorie(a.codice) if a.codice != "sql" else ()
-    ctx.update({
-        "pagina": pagina, "totale": totale, "gruppo": gruppo, "gruppi": archivi.GRUPPI, "descrizione_filtri": testo,
-        "gruppo_etichetta": dict(archivi.GRUPPI)[gruppo].replace("Per ", "").capitalize(),
-        "fonti": FonteLog.objects.all(),
-        "categorie": sorted(((k, regole.CATEGORIE[k][0]) for k in categorie if k not in regole.CATEGORIE_RISERVATE),
-                            key=lambda x: x[1]),
-    })
-    return None
-
-
-def _tutto(request, a, ctx, formato):
     giorni = archivi.giorni_disponibili(a)
-    giorno = archivi.data_da(request.GET.get("giorno")) or (giorni[-1] if giorni else timezone.localdate())
+    giorno = consulta.data_da(request.GET.get("giorno")) or (giorni[-1] if giorni else timezone.localdate())
     testo = (request.GET.get("q") or "").strip()[:150]
     evento = (request.GET.get("evento") or "").strip()[:6]
     ora = (request.GET.get("ora") or "").strip()[:5]
@@ -148,7 +74,7 @@ def _tutto(request, a, ctx, formato):
                        else " (ricerca fermata al tempo massimo: il giorno NON è completo)")
         consultazioni.registra(request, "registro_log_archivio_tutto_export", {
             "archivio": a.codice, "formato": formato, "filtri": filtri[:500], "righe": len(lettura.righe)})
-        return scarica(request, formato=formato, nome=f"registro-{a.codice}-{giorno:%Y%m%d}-tutto",
+        return scarica(request, formato=formato, nome=f"registro-{a.codice or 'tutti'}-{giorno:%Y%m%d}-tutto",
                        titolo=f"Registro accessi · {a.etichetta}, righe originali", colonne=archivi.COLONNE_TUTTO,
                        righe=archivi.righe_export_tutto(lettura), filtri=filtri)
     da = request.GET.get("da") or ""
@@ -165,7 +91,7 @@ def _tutto(request, a, ctx, formato):
         "primo": giorni[0] if giorni else None, "ultimo": giorni[-1] if giorni else None,
         "giorno_prima": prima if giorni and prima >= giorni[0] else None,
         "giorno_dopo": dopo if giorni and dopo <= giorni[-1] else None,
-        "parametri_giorno": _senza(request, "giorno"), "secondi": archivi.SECONDI_TUTTO,
+        "parametri_giorno": senza("giorno"), "secondi": archivi.SECONDI_TUTTO,
         # Le righe di prima dei flussi non dicono a quale amministratore appartengono.
         "solo_storico": a.codice == "amministratori" and not lettura.file,
     })

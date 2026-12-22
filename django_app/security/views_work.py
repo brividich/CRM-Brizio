@@ -530,8 +530,11 @@ def pc_detail(request):
     registro = None
     if can_view_registro_accessi(request):
         from registro_log import schede
+        from registro_log.permessi import puo_configurare
 
         registro = schede.per_host(data["name"])
+        if registro and puo_configurare(request.user):
+            registro["url"]["indagine"] = schede.url_indagine(host=data["name"])
         schede.registra_consultazione(request, "pc", data["name"])
     ticket_hub_pc = []
     if data.get("hub_asset") is not None:

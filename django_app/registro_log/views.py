@@ -20,7 +20,7 @@ from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
-from . import archivio, consultazioni, flussi, regole
+from . import archivio, consultazioni, flussi, indagini as indagini_servizio, regole
 from .permessi import puo_configurare
 from .forms import AmministratoreForm, ApparatoForm, FonteForm, ImpostazioniForm, IndagineForm, VerificaForm
 from .models import (
@@ -86,7 +86,7 @@ def panoramica(request):
     })
 
 
-# ── Consulta ─────────────────────────────────────────────────────────────────
+# ── Archivi ─────────────────────────────────────────────────────────────────
 
 
 def _giornata(request, filtri, sezione: str) -> dict:
@@ -134,27 +134,27 @@ def _filtra_sezione(qs, sezione: str):
 
 
 def _export(request, filtri, qs, formato: str):
-    """CSV, Excel o PDF del risultato della Consulta, con i filtri scritti in testa al file."""
-    from . import consulta
+    """CSV, Excel o PDF del risultato, con i filtri scritti in testa al file."""
+    from . import consulta, views_archivi
 
     limite = consulta.LIMITE_PDF if formato == "pdf" else consulta.LIMITE_EXPORT
     righe = consulta.righe_export(qs, limite)
     testo_filtri = consulta.descrizione(filtri, righe=len(righe), limite=limite)
     adesso = timezone.localtime()
-    nome = f"registro-consulta-{adesso:%Y%m%d-%H%M}"
+    nome = f"registro-archivi-{adesso:%Y%m%d-%H%M}"
     consultazioni.registra(request, "registro_log_eventi_export", {"formato": formato, "filtri": testo_filtri[:500],
                                                                    "righe": len(righe)})
     if formato == "xlsx":
         from core.excel_export import make_xlsx_response
 
-        return make_xlsx_response(filename=f"{nome}.xlsx", columns=consulta.COLONNE_EXPORT, rows=righe, sheet_title="Consulta",
-                                  title="Registro accessi · Consulta",
+        return make_xlsx_response(filename=f"{nome}.xlsx", columns=consulta.COLONNE_EXPORT, rows=righe, sheet_title="Archivio",
+                                  title="Registro accessi · Archivi",
                                   subtitle=f"Scaricato il {adesso:%d/%m/%Y %H:%M} da {_utente(request)}",
                                   filters_label=f"Filtri: {testo_filtri}")
     if formato == "pdf":
         from security.services.soc_pdf import _Doc
 
-        d = _Doc("Registro accessi · Consulta", f"Scaricato il {adesso:%d/%m/%Y %H:%M} da {_utente(request)}", landscape="auto")
+        d = _Doc("Registro accessi · Archivi", f"Scaricato il {adesso:%d/%m/%Y %H:%M} da {_utente(request)}", landscape="auto")
         d.facts([("Filtri", testo_filtri)], columns=1)
         d.table(consulta.COLONNE_EXPORT[:8], [r[:8] for r in righe], widths=[1.6, 3.6, 1, 1.6, 1.4, 1.3, 1.6, 1.3],
                 empty="Nessun evento con questi filtri.")
@@ -166,36 +166,80 @@ def _export(request, filtri, qs, formato: str):
 
     buf = io.StringIO()
     w = csv.writer(buf, delimiter=";")
-    w.writerow([f"Registro accessi · Consulta, scaricato il {adesso:%d/%m/%Y %H:%M} da {_utente(request)}"])
+    w.writerow([f"Registro accessi · Archivi, scaricato il {adesso:%d/%m/%Y %H:%M} da {_utente(request)}"])
     w.writerow([f"Filtri: {testo_filtri}"])
     w.writerow([])
     w.writerow([c.lower() for c in consulta.COLONNE_EXPORT])
-    w.writerows(righe)
+    w.writerows([[views_archivi.cella(v) for v in r] for r in righe])
     resp = HttpResponse("\ufeff" + buf.getvalue(), content_type="text/csv; charset=utf-8")
     resp["Content-Disposition"] = f'attachment; filename="{nome}.csv"'
     return resp
 
 
 def eventi(request):
-    """Consulta: una casella di ricerca, le sezioni, i filtri e l'export del risultato."""
+    """Archivi: un elenco per tipo di evento, la ricerca di una persona o di un PC, i filtri e l'export (ex Consulta)."""
     from django.db.models import Max, Min
+    from urllib.parse import urlencode
 
-    from . import consulta, silenzi
+    from . import archivi, consulta, silenzi, views_archivi
 
     filtri = consulta.filtri_da(request.GET)
-    base, periodo, regole_s = consulta.periodo(filtri)
+    a = archivi.dell_indirizzo(request.GET, filtri)
+    puo = _puo_configurare(request)
+    tutto = request.GET.get("modo") == "tutto" and not a.riservato
+
+    def senza(*chiavi) -> str:
+        p = request.GET.copy()
+        for k in ("pagina", "export", "da", *chiavi):
+            p.pop(k, None)
+        return p.urlencode()
+
+    ctx = {
+        "a": a, "f": filtri, "q": filtri.chi or filtri.testo, "sezione": a.codice, "tutto": tutto, "puo_configurare": puo,
+        "giorni": filtri.giorni, "periodi": consulta.PERIODI, "parametri_periodo": urlencode(filtri.parametri_periodo()),
+        "parametri": senza(), "parametri_senza_sezione": senza("sezione", "categoria"), "parametri_modo": senza("modo", "evento", "ora", "giorno"),
+        "titolo_sezione": a.etichetta if a.codice else "Tutti gli eventi",
+    }
+    if tutto:
+        risposta = views_archivi.righe_originali(request, a, ctx, senza)
+        if risposta is not None:
+            return risposta
+        voci = archivi.elenco(None, filtri, con_numeri=False)
+    else:
+        base, periodo, regole_s = consulta.periodo(filtri)
+        voci = archivi.elenco(consulta.applica(periodo, filtri, con_sezione=False), filtri)
+    ctx["archivi"] = [v for v in voci if not v["a"].riservato]
+    ctx["riservati"] = [v for v in voci if v["a"].riservato]
+    if a.riservato:
+        ctx.update(views_archivi.riservato(a, filtri, puo, next(v["n"] for v in voci if v["a"] is a)))
+    if a.riservato or tutto:
+        return render(request, "registro_log/eventi.html", ctx)
+
     n_silenziati = silenzi.solo_silenziati(base, regole_s).count() if regole_s and not filtri.silenziati else 0
     qs = consulta.applica(periodo, filtri)
     formato = request.GET.get("export", "")
     if formato in ("csv", "xlsx", "pdf"):
         return _export(request, filtri, qs, formato)
-    if (filtri.account or filtri.host or filtri.chi or filtri.testo) and not request.GET.get("pagina"):
-        # Ricerca su una persona, un PC o un testo: è una consultazione (le pagine successive no).
-        consultazioni.registra(request, "registro_log_ricerca", {"filtri": request.GET.urlencode()[:500]})
+    if not request.GET.get("pagina"):
+        # Ricerca su una persona, un PC o un testo, o archivio aperto: è una consultazione (le pagine successive no).
+        cercato = filtri.account or filtri.host or filtri.chi or filtri.testo
+        consultazioni.registra(request, "registro_log_ricerca" if cercato else "registro_log_archivio_visto",
+                               {"archivio": a.codice, "filtri": request.GET.urlencode()[:500]})
 
-    raggruppa = request.GET.get("righe") != "tutte"
+    gruppo = request.GET.get("gruppo") or ("evento" if request.GET.get("righe") == "tutte" else "")
+    if gruppo not in dict(archivi.GRUPPI):
+        gruppo = ""
     totale = qs.count()
-    if raggruppa:
+
+    def con(**valori) -> str:
+        p = request.GET.copy()
+        for k in ("pagina", "gruppo", "righe", *valori):
+            p.pop(k, None)
+        for k, v in valori.items():
+            p[k] = v
+        return p.urlencode()
+
+    if not gruppo:
         gruppi = (qs.values("categoria", "descrizione", "account", "host")
                   .annotate(n=Count("id"), primo=Min("quando"), ultimo=Max("quando"), ultimo_id=Max("id"),
                             critici=Count("id", filter=Q(gravita="high")), falliti=Count("id", filter=Q(esito="ko")),
@@ -208,37 +252,27 @@ def eventi(request):
             g["host_breve"] = silenzi.nome_breve(g["host"])
             g["etichetta"] = regole.CATEGORIE.get(g["categoria"], (g["categoria"],))[0]
             g["etichetta_utile"] = "" if g["etichetta"].lower() in (g["descrizione"] or "").lower() else g["etichetta"]
-    else:
+            g["link"] = con(righe="tutte", categoria=g["categoria"], account=g["account"], host=g["host"], esatto="1")
+    elif gruppo == "evento":
         pagina = Paginator(qs.order_by("-quando", "-id"), 100).get_page(request.GET.get("pagina"))
         for e in pagina:
             e.silenziato = bool(regole_s) and silenzi.silenziato(regole_s, categoria=e.categoria, account=e.account,
                                                                   host=e.host, descrizione=e.descrizione)
             e.host_breve = silenzi.nome_breve(e.host)
-    parametri = request.GET.copy()
-    for k in ("pagina", "export"):
-        parametri.pop(k, None)
-    senza_righe = parametri.copy()
-    senza_righe.pop("righe", None)
-    senza_sezione = parametri.copy()
-    for k in ("sezione", "categoria", "pagina"):
-        senza_sezione.pop(k, None)
-    # Una voce per sezione, col numero di eventi con gli altri filtri (persona, periodo, fonte, esito…).
+    else:
+        pagina = Paginator(archivi.raggruppa(qs, gruppo), 100).get_page(request.GET.get("pagina"))
+        for g in pagina:
+            valore = g[gruppo] or ""
+            g["nome"] = regole.CATEGORIE.get(valore, (valore,))[0] if gruppo == "categoria" else valore
+            g["link"] = con(**{{"ip_origine": "q"}.get(gruppo, gruppo): valore}) if valore else ""
     from . import sezioni as _sezioni
-    from .spiegazioni import SEZIONI_TESTO
 
-    sotto = consulta.applica(periodo, filtri, con_sezione=False)
-    sezioni = [{"codice": "", "etichetta": "Tutti", "n": sotto.count(), "testo": SEZIONI_TESTO.get("", "")}] + [
-        {"codice": codice, "etichetta": etichetta, "n": _filtra_sezione(sotto, codice).count(),
-         "testo": SEZIONI_TESTO.get(codice, "")}
-        for codice, (etichetta, _categorie) in regole.SEZIONI.items()]
-    senza_giorno = parametri.copy()
-    senza_giorno.pop("giorno", None)
-
-    return render(request, "registro_log/eventi.html", {
-        "f": filtri, "q": filtri.chi or filtri.testo, "pagina": pagina, "raggruppa": raggruppa, "totale": totale,
-        "giorni": filtri.giorni, "periodi": consulta.PERIODI, "rapidi": consulta.FILTRI_RAPIDI, "esiti": consulta.ESITI,
-        "vista": filtri.vista, "sezione": filtri.sezione, "sezioni": sezioni,
-        "titolo_sezione": regole.SEZIONI[filtri.sezione][0] if filtri.sezione else "Tutti gli eventi",
+    altri = sum(map(bool, (filtri.esito, filtri.vista, filtri.categoria, filtri.fonte, filtri.silenziati)))
+    senza_giorno = senza("giorno")
+    ctx.update({
+        "pagina": pagina, "raggruppa": not gruppo, "gruppo": gruppo, "gruppi": archivi.GRUPPI, "totale": totale,
+        "gruppo_etichetta": dict(archivi.GRUPPI)[gruppo].replace("Per ", "").capitalize(),
+        "rapidi": consulta.FILTRI_RAPIDI, "esiti": consulta.ESITI, "vista": filtri.vista, "altri_filtri": altri,
         "categoria": filtri.categoria, "categorie": sorted(((k, v) for k, v in regole.CATEGORIE.items()
                                                            if k not in regole.CATEGORIE_RISERVATE
                                                            and k in _sezioni.categorie(filtri.sezione)),
@@ -248,13 +282,13 @@ def eventi(request):
         "n_silenziati": n_silenziati, "regole_silenzio": len(regole_s),
         "descrizione_filtri": consulta.descrizione(filtri),
         "giornata": _giornata(request, filtri, filtri.sezione) if filtri.chi else None,
-        "parametri": parametri.urlencode(), "parametri_senza_righe": senza_righe.urlencode(),
-        "parametri_senza_sezione": senza_sezione.urlencode(),
-        "parametri_giorno": (senza_giorno.urlencode() + "&") if senza_giorno else "",
-        "puo_configurare": _puo_configurare(request),
+        "parametri_gruppo": senza("gruppo", "righe"), "parametri_senza_account": senza("account", "esatto"),
+        "parametri_senza_host": senza("host", "esatto"),
+        "parametri_giorno": senza_giorno + "&" if senza_giorno else "",
         "durate": silenzi.DURATE, "non_silenziabili": silenzi.NON_SILENZIABILI,
         "torna": request.get_full_path()[:1000],
     })
+    return render(request, "registro_log/eventi.html", ctx)
 
 
 @require_POST
@@ -321,11 +355,11 @@ def silenzi_pagina(request):
     return render(request, "registro_log/silenzi.html", {"righe": silenzi.righe_pagina(), "puo_configurare": puo})
 
 
-# ── Persona o PC (ora dentro Consulta) ──────────────────────────────────────
+# ── Persona o PC (ora dentro Archivi) ──────────────────────────────────────
 
 
 def persona(request):
-    """Indirizzo vecchio: la giornata di una persona, un PC o un IP ora si apre dalla ricerca della Consulta."""
+    """Indirizzo vecchio: la giornata di una persona, un PC o un IP ora si apre dalla ricerca degli Archivi."""
     from urllib.parse import urlencode
 
     parametri = {}
@@ -346,7 +380,7 @@ def evento(request, pk: int):
     if ev.categoria in regole.CATEGORIE_RISERVATE:
         # Evento riservato: solo dentro un'indagine aperta che lo comprende, e solo per chi configura il SOC.
         indagine = Indagine.objects.filter(pk=request.GET.get("indagine") or 0, chiusa_il__isnull=True).first()
-        if not (_puo_configurare(request) and indagine and _indagine_qs(indagine).filter(pk=ev.pk).exists()):
+        if not (_puo_configurare(request) and indagine and indagini_servizio.eventi(indagine).filter(pk=ev.pk).exists()):
             return _nego()
     riga = (archivio.leggi_riga(ev.archivio_giorno, ev.archivio_riga, ev.flusso)
             if ev.archivio_giorno and ev.archivio_riga else None)
@@ -675,25 +709,16 @@ def postazioni(request, pk: int):
 # ── Indagini (eventi riservati: file, stampe, USB) ───────────────────────────
 
 
-def _indagine_qs(ind):
-    qs = EventoRegistro.objects.filter(categoria__in=regole.CATEGORIE_RISERVATE, quando__date__gte=ind.dal,
-                                       quando__date__lte=ind.al)
-    nomi = [a.split("\\")[-1].split("@")[0] for a in ind.lista_account()]
-    if nomi:
-        filtro = Q()
-        for n in nomi:
-            filtro |= Q(account__iexact=n) | Q(account__iendswith="\\" + n)
-        qs = qs.filter(filtro)
-    if ind.filtro_testo:
-        t = ind.filtro_testo
-        qs = qs.filter(Q(oggetto__icontains=t) | Q(descrizione__icontains=t) | Q(host__icontains=t) | Q(ip_origine=t))
-    return qs
-
-
 def indagini(request):
     if not _puo_configurare(request):
         return _nego()
-    form = IndagineForm(initial={"dal": timezone.localdate() - timedelta(days=30), "al": timezone.localdate()})
+    from . import consulta
+
+    # Arrivando dalla scheda di una persona, di un PC o da un alert il modulo è già compilato (schede.url_indagine).
+    iniziali = {k: (request.GET.get(k) or "")[:500] for k in ("soggetto", "account", "filtro_testo", "riferimento")}
+    form = IndagineForm(initial={**{k: x for k, x in iniziali.items() if x},
+                                 "dal": consulta.data_da(request.GET.get("dal")) or timezone.localdate() - timedelta(days=30),
+                                 "al": consulta.data_da(request.GET.get("al")) or timezone.localdate()})
     if request.method == "POST":
         form = IndagineForm(request.POST)
         if form.is_valid():
@@ -710,6 +735,7 @@ def indagini(request):
     from . import file_ads
 
     return render(request, "registro_log/indagini.html", {
+        "vista": request.POST.get("vista") or request.GET.get("vista") or "",
         "form": form, "elenco": Indagine.objects.all()[:200], "imp": imp, "fonti_raccolte": raccolti,
         "salute": file_ads.salute(), "ore_silenzio": file_ads.ORE_SILENZIO,
     })
@@ -719,26 +745,41 @@ def indagine(request, pk: int):
     if not _puo_configurare(request):
         return _nego()
     ind = get_object_or_404(Indagine, pk=pk)
+    from . import consulta, file_ads
+    from .views_archivi import scarica
+
     if request.method == "POST" and ind.aperta:
+        azione = request.POST.get("azione")
+        if azione in ("prove_aggiungi", "prove_togli"):
+            ids = [int(x) for x in request.POST.getlist("evento") if x.isdigit()]
+            n = indagini_servizio.aggiungi_prove(ind, ids, _utente(request)) if azione == "prove_aggiungi" else indagini_servizio.togli_prove(ind, ids)
+            consultazioni.registra(request, f"registro_log_indagine_{azione}", {"indagine": ind.pk, "eventi": ids[:200], "fatti": n})
+            if azione == "prove_togli":
+                messages.success(request, "Tolto dalle prove.")
+            elif n < len(ids):
+                messages.warning(request, f"Aggiunti alle prove {n} eventi su {len(ids)}: gli altri c'erano già, non fanno parte "
+                                          f"dell'indagine o superano il massimo di {indagini_servizio.MASSIMO_PROVE}.")
+            else:
+                messages.success(request, f"Aggiunti alle prove: {n}." if n else "Nessun evento scelto.")
+            torna = request.POST.get("torna", "")
+            return redirect(reverse("security:registro_log_indagine", args=[ind.pk]) + ("?" + torna if torna else "") + "#prove")
+        indagini_servizio.salva_numeri(ind)
         ind.esito = (request.POST.get("esito") or "").strip()
         ind.chiusa_il, ind.chiusa_da = timezone.now(), _utente(request)
         ind.save(update_fields=["esito", "chiusa_il", "chiusa_da"])
         consultazioni.registra(request, "registro_log_indagine_chiusa", {"indagine": ind.pk, "esito": ind.esito[:300]})
-        messages.success(request, "Indagine chiusa: i dati non sono più consultabili da qui.")
+        messages.success(request, "Indagine chiusa: i dati non sono più consultabili da qui. Restano le prove scelte, nel verbale.")
         return redirect("security:registro_log_indagine", pk=ind.pk)
+    if request.GET.get("export") == "pdf":
+        consultazioni.registra(request, "registro_log_indagine_verbale", {"indagine": ind.pk, "prove": len(ind.prove)})
+        resp = HttpResponse(indagini_servizio.verbale(ind, _utente(request)), content_type="application/pdf")
+        resp["Content-Disposition"] = f'attachment; filename="indagine-{ind.pk}-verbale.pdf"'
+        return resp
     if not ind.aperta:
         return render(request, "registro_log/indagine.html", {"ind": ind})
-    from . import archivi, consulta, file_ads, schede
-    from .views_archivi import scarica
 
-    qs = _indagine_qs(ind)
-    # Gli accessi delle stesse persone nel periodo: il contesto (da dove è entrato chi ha copiato i file).
-    accessi = EventoRegistro.objects.none()
-    if ind.lista_account():
-        accessi = EventoRegistro.objects.filter(
-            schede.condizione_account([a.split("\\")[-1].split("@")[0] for a in ind.lista_account()]),
-            categoria__in=regole.SEZIONI["accessi"][1] + regole.SEZIONI["falliti"][1],
-            quando__date__gte=ind.dal, quando__date__lte=ind.al)
+    qs = indagini_servizio.eventi(ind)
+    accessi = indagini_servizio.accessi(ind)
     insiemi = {k: qs.filter(categoria__in=v[1]) for k, v in file_ads.GRUPPI_RISERVATI.items()} | {"accessi": accessi}
     vista = request.GET.get("vista") if request.GET.get("vista") in insiemi else "file"
     conteggi = {k: v.count() for k, v in insiemi.items()}
@@ -747,7 +788,7 @@ def indagine(request, pk: int):
     if q:
         righe = righe.filter(Q(oggetto__icontains=q) | Q(descrizione__icontains=q) | Q(host__icontains=q)
                              | Q(account__icontains=q) | Q(ip_origine__icontains=q))
-    giorno = archivi.data_da(request.GET.get("giorno"))
+    giorno = consulta.data_da(request.GET.get("giorno"))
     if giorno:
         righe = righe.filter(quando__date=giorno)
     categorie = file_ads.GRUPPI_RISERVATI[vista][1] if vista != "accessi" else regole.SEZIONI["accessi"][1] + regole.SEZIONI["falliti"][1]
@@ -793,7 +834,7 @@ def indagine(request, pk: int):
     imp = Impostazioni.corrente()
     primo_utile = flussi.limite(flussi.RISERVATI, timezone.localdate(), imp)
     return render(request, "registro_log/indagine.html", {
-        "ind": ind, "righe": Paginator(righe.order_by("quando", "id"), 200).get_page(request.GET.get("pagina")), "vista": vista,
+        "ind": ind, "in_prove": {p["evento"] for p in ind.prove}, "righe": Paginator(righe.order_by("quando", "id"), 200).get_page(request.GET.get("pagina")), "vista": vista,
         "conteggi": conteggi, "riepilogo": riepilogo, "riassunto": riassunto, "q": q, "giorno": giorno,
         "operazioni": operazioni, "operazione": operazione, "parametri": parametri.urlencode(),
         "incompleto": primo_utile if ind.dal < primo_utile else None, "mesi_riservati": flussi.mesi(flussi.RISERVATI, imp),
@@ -1296,7 +1337,7 @@ ETICHETTE_CONSULTAZIONI = {
     "registro_log_sigillo_scaricato": "Sigillo di un giorno scaricato",
     "registro_log_verifica_vista": "Verifica annuale consultata",
     "registro_log_consultazioni_viste": "Elenco delle consultazioni guardato",
-    "registro_log_eventi_export": "Risultato della Consulta scaricato",
+    "registro_log_eventi_export": "Archivio scaricato",
     "registro_log_file_ads": "File degli amministratori consultati",
     "registro_log_file_ads_export": "File degli amministratori scaricati",
     "registro_log_cartelle_sensibili": "Cartelle sensibili cambiate",
@@ -1305,10 +1346,12 @@ ETICHETTE_CONSULTAZIONI = {
     "registro_log_indagine_consultata": "Indagine consultata",
     "registro_log_indagine_export": "Indagine scaricata",
     "registro_log_archivio_visto": "Archivio consultato",
-    "registro_log_archivio_export": "Archivio scaricato",
     "registro_log_archivio_tutto": "Archivio: righe originali di un giorno consultate",
     "registro_log_archivio_tutto_export": "Archivio: righe originali di un giorno scaricate",
     "registro_log_indagine_chiusa": "Indagine chiusa",
+    "registro_log_indagine_prove_aggiungi": "Indagine: eventi aggiunti alle prove",
+    "registro_log_indagine_prove_togli": "Indagine: eventi tolti dalle prove",
+    "registro_log_indagine_verbale": "Verbale dell'indagine scaricato",
     "registro_log_scarica": "File dell'archivio scaricato",
     "registro_log_verifica_pdf": "Verbale della verifica scaricato",
     "registro_log_nomina_scaricata": "Lettera di nomina scaricata",

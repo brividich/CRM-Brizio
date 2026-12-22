@@ -4,6 +4,11 @@
 #is-tab tr[data-lid]{cursor:pointer}
 #is-tab td input[type=checkbox],#is-tutti{width:15px;height:15px;margin:0;cursor:pointer}
 #is-tab tr.is-scelto>td{background:var(--accent-light,#fff4ea)}
+@media (min-width:901px) and (pointer:fine){
+  #is-tab tr[data-lid]>td{padding-top:3px;padding-bottom:3px}
+  #is-tab td input[type=checkbox],#is-tutti{min-height:0;vertical-align:middle}
+  #is-tab tr[data-lid] .hr-btn-sm{padding-top:3px;padding-bottom:3px;min-height:0}
+}
 #is-tab tr.is-attesa>td{opacity:.6}
 #is-tab tr.is-via,#is-tab tr.is-via+.fm-expand-row{display:none!important}
 .is-barra{position:sticky;bottom:0;z-index:20;display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 16px;border-top:1px solid var(--border,#d7e0ea);background:var(--surface,#fff);font-size:13px;box-shadow:0 -6px 14px -10px rgba(15,23,42,.35);border-radius:0 0 12px 12px}

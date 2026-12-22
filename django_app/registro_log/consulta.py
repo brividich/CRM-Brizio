@@ -1,6 +1,6 @@
-"""Consulta del Registro accessi: un solo posto che trasforma i filtri della pagina in un elenco.
+"""Filtri degli Archivi del Registro accessi: un solo posto che trasforma i filtri della pagina in un elenco.
 
-La pagina Consulta, i suoi export (CSV, Excel, PDF), i riquadri della Panoramica e i report usano
+La pagina Archivi, i suoi export (CSV, Excel, PDF), i riquadri della Panoramica e i report usano
 :func:`filtri_da` + :func:`elenco`: un numero mostrato porta sempre all'elenco che mostra esattamente
 quelle righe, e un file scaricato contiene le stesse righe della pagina, con i filtri scritti in testa.
 
@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import ipaddress
 from dataclasses import dataclass, field
-from datetime import timedelta
+from datetime import date, datetime, time, timedelta
 
 from django.db.models import Q
 from django.utils import timezone
@@ -32,7 +32,7 @@ VISTE_DIVENTATE_SEZIONI = {"falliti": "falliti", "modifiche": "account"}
 LIMITE_EXPORT = 20000  # righe massime in un file scaricato (scritto in testa al file)
 LIMITE_PDF = 2000  # il PDF è per leggere: oltre, Excel o CSV
 TIPI_CHI = {"account": "Persona", "pc": "PC", "ip": "Indirizzo IP"}
-# «Da guardare»: critici e da guardare, o amministratori fuori orario. Lo usano la Panoramica e la Consulta.
+# «Da guardare»: critici e da guardare, o amministratori fuori orario. Lo usano la Panoramica e gli Archivi.
 Q_IMPORTANTI = Q(gravita__in=("high", "warning")) | Q(privilegiato=True, fuori_orario=True)
 
 
@@ -54,10 +54,31 @@ class Filtri:
     # ?esatto=1: account e sistema esattamente come scritti, anche vuoti (le righe di «Da guardare»)
     esatto: bool = False
     extra: dict = field(default_factory=dict)
+    # ?giorni=date&dal=&al=: due date a scelta, comprese (``giorni`` resta "date")
+    dal: date | None = None
+    al: date | None = None
+
+    @property
+    def periodo_testo(self) -> str:
+        if self.giorni == "date":
+            return f"dal {self.dal:%d/%m/%Y} al {self.al:%d/%m/%Y}"
+        return dict(PERIODI)[self.giorni].lower()
+
+    def parametri_periodo(self) -> dict:
+        if self.giorni == "date":
+            return {"giorni": "date", "dal": self.dal.isoformat(), "al": self.al.isoformat()}
+        return {"giorni": self.giorni}
+
+    def nel_periodo(self, qs):
+        if self.giorni == "date":
+            inizio = timezone.make_aware(datetime.combine(self.dal, time.min))
+            fine = timezone.make_aware(datetime.combine(self.al + timedelta(days=1), time.min))
+            return qs.filter(quando__gte=inizio, quando__lt=fine)
+        return qs.filter(quando__gte=timezone.now() - timedelta(days=int(self.giorni)))
 
     def parametri(self) -> dict:
-        """I filtri come parametri dell'indirizzo della pagina Consulta (per i link e per i test)."""
-        p = {"giorni": self.giorni}
+        """I filtri come parametri dell'indirizzo della pagina Archivi (per i link e per i test)."""
+        p = self.parametri_periodo()
         for k in ("sezione", "vista", "categoria", "fonte", "esito", "host"):
             if getattr(self, k):
                 p[k] = getattr(self, k)
@@ -116,6 +137,13 @@ def condizione_chi(q: str, tipo: str | None = None):
     return tipo, nome, cond
 
 
+def data_da(valore) -> date | None:
+    try:
+        return date.fromisoformat(str(valore or "").strip()[:10])
+    except ValueError:
+        return None
+
+
 def filtri_da(get) -> Filtri:
     """I filtri dalla querystring (``request.GET`` o un dict), validati."""
     f = Filtri()
@@ -157,6 +185,10 @@ def filtri_da(get) -> Filtri:
             f.testo = q
     # Chi cerca una persona o un PC guarda di solito la settimana: è il periodo di partenza.
     f.giorni = giorni if giorni in dict(PERIODI) else ("7" if f.chi else "1")
+    dal, al = data_da(get.get("dal")), data_da(get.get("al"))
+    if giorni == "date" and (dal or al):
+        dal, al = dal or al, al or timezone.localdate()
+        f.giorni, f.dal, f.al = "date", min(dal, al), max(dal, al)
     return f
 
 
@@ -165,8 +197,7 @@ def periodo(f: Filtri):
     from . import silenzi
     from .models import EventoRegistro
 
-    base = EventoRegistro.objects.filter(quando__gte=timezone.now() - timedelta(days=int(f.giorni))).exclude(
-        categoria__in=regole.CATEGORIE_RISERVATE)
+    base = f.nel_periodo(EventoRegistro.objects.exclude(categoria__in=regole.CATEGORIE_RISERVATE))
     regole_s = silenzi.regole_in_vigore()
     if f.silenziati:
         return base, base, regole_s
@@ -210,13 +241,13 @@ def applica(qs, f: Filtri, *, con_sezione: bool = True):
 
 
 def elenco(f: Filtri):
-    """Le voci del catalogo che la pagina Consulta mostra con questi filtri."""
+    """Le voci del catalogo che la pagina Archivi mostra con questi filtri."""
     _base, per, _regole = periodo(f)
     return applica(per, f)
 
 
 def conta(parametri: dict) -> int:
-    """Quante righe mostra la pagina Consulta con questi parametri (riquadri della Panoramica)."""
+    """Quante righe mostra la pagina Archivi con questi parametri (riquadri della Panoramica)."""
     return elenco(filtri_da(parametri)).count()
 
 
@@ -224,9 +255,9 @@ def descrizione(f: Filtri, *, righe: int | None = None, limite: int | None = Non
     """I filtri in chiaro, per la testa dei file scaricati e per la pagina."""
     from .models import FonteLog
 
-    parti = [f"Periodo: {dict(PERIODI)[f.giorni].lower()}"]
+    parti = [f"Periodo: {f.periodo_testo}"]
     if f.sezione:
-        parti.append(f"Sezione: {regole.SEZIONI[f.sezione][0]}")
+        parti.append(f"Archivio: {regole.SEZIONI[f.sezione][0]}")
     if f.vista:
         parti.append(f"Mostra: {dict(FILTRI_RAPIDI)[f.vista].lower()}")
     if f.categoria:

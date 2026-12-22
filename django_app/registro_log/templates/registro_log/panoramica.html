@@ -34,7 +34,7 @@
 
 <nav class="hub-kpi-riga" style="margin-top:12px" aria-label="Ultime 24 ore">
   {% for r in riquadri %}
-  <a class="hub-kpi{% if r.n and r.tono == 'critical' %} hub-kpi--pericolo{% elif r.n and r.tono %} hub-kpi--avviso{% endif %}{% if not r.n %} is-zero{% endif %}" href="{{ r.url }}" title="Ultime 24 ore · {{ r.sotto }} — apri l'elenco in Consulta"><span class="hub-kpi__n">{{ r.n }}</span><span class="hub-kpi__l">{{ r.titolo|capfirst }}</span></a>
+  <a class="hub-kpi{% if r.n and r.tono == 'critical' %} hub-kpi--pericolo{% elif r.n and r.tono %} hub-kpi--avviso{% endif %}{% if not r.n %} is-zero{% endif %}" href="{{ r.url }}" title="Ultime 24 ore · {{ r.sotto }} — apri l'elenco negli Archivi"><span class="hub-kpi__n">{{ r.n }}</span><span class="hub-kpi__l">{{ r.titolo|capfirst }}</span></a>
   {% endfor %}
   <span class="sec-muted sec-small">ultime 24 ore</span>
 </nav>
@@ -47,11 +47,11 @@
     <thead><tr><th>Cosa</th><th>Chi</th><th>Sistema</th><th class="sec-num">Volte</th><th>Ultima</th></tr></thead>
     <tbody>{% for g in da_guardare.righe %}<tr>
       <td>{% if g.critici %}<span class="sec-badge critical">Critico</span>{% endif %}
-        <a class="rl-cat" href="{{ g.url }}" title="{% if g.spiegazione %}{{ g.spiegazione }} — {% endif %}Apri questi eventi in Consulta">{{ g.etichetta }}</a>
+        <a class="rl-cat" href="{{ g.url }}" title="{% if g.spiegazione %}{{ g.spiegazione }} — {% endif %}Apri questi eventi negli Archivi">{{ g.etichetta }}</a>
         {% if g.fuori %}<span class="rl-tag">fuori orario</span>{% endif %}</td>
       <td>{% if g.account %}<a href="{% url 'security:registro_log_eventi' %}?account={{ g.account|urlencode }}&amp;esatto=1" title="Tutti gli eventi di questo account">{{ g.account }}</a>{% else %}—{% endif %}</td>
       <td>{% if g.host %}<a href="{% url 'security:registro_log_eventi' %}?host={{ g.host|urlencode }}&amp;esatto=1" title="Tutti gli eventi di questo sistema">{{ g.host_breve }}</a>{% else %}—{% endif %}</td>
-      <td class="sec-num"><a href="{{ g.url }}" title="Apri questi eventi in Consulta"><strong>{{ g.n }}</strong></a></td>
+      <td class="sec-num"><a href="{{ g.url }}" title="Apri questi eventi negli Archivi"><strong>{{ g.n }}</strong></a></td>
       <td class="sec-nowrap"><a href="{% url 'security:registro_log_evento' g.ultimo_id %}">{{ g.ultimo|date:"d/m H:i" }}</a></td>
     </tr>{% endfor %}</tbody>
   </table></div>

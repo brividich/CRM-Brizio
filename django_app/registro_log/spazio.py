@@ -232,6 +232,9 @@ def _alleggerisci(mesi: int) -> tuple[str, dict, bool]:
         if not ids:
             break
         righe += EventoRegistro.objects.filter(pk__in=ids).delete()[0]
+    from . import archivio
+
+    archivio.traccia_pulizia("alleggerimento", righe, prima_del=timezone.localtime(limite).date().isoformat(), mesi=mesi)
     return (f"Tolte dal catalogo {righe} voci più vecchie di {mesi} mesi (prima del {timezone.localtime(limite):%d/%m/%Y}). "
             "Restano nell'archivio sigillato."), {"mesi": mesi, "righe": righe}, True
 

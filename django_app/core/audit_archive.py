@@ -89,6 +89,8 @@ def classify_row(row: dict) -> str:
     if azione not in AUTO_AZIONI:
         return "keep"
     key = _model_key(row)
+    if key in audit_policy.STORICO_DA_TENERE:
+        return "keep"
     classe = audit_policy.classify_key(key)
     det = row.get("dettaglio") if isinstance(row.get("dettaglio"), dict) else {}
     if classe == "excluded":
