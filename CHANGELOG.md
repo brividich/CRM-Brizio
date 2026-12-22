@@ -13,6 +13,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 - Tolti da Interventi, barra di sezione, Calendario e Cruscotto asset (`workorder_list.html`, `calendario_asset.html`, `asset_dashboard.html`, `views/_helpers_c.py`). Restano «Segnala guasto» e, nella scheda dell'asset, «+ Straordinaria».
 - Guide, `docs/moduli/assets.md`. Nessuna migrazione.
 
+### Gestione anomalie: meno mail ripetute (22/12/2026)
+- Richieste di informazioni: una mail per persona e OP con tutte le domande, 10 minuti dopo l'ultima domanda sull'OP; la notifica nel portale resta immediata (`anomalie/qualita_mail.py`, `quality_models.py`, migrazione `anomalie 0044_richieste_info_mail_per_op`, `tasks.py`, `static/anomalie/js/src/gestione_anomalie.jsx` + bundle).
+- Tolti i solleciti automatici delle richieste di informazioni; restano quelli dei compiti e delle risposte di cliente/terzista (`anomalie/flusso.py`).
+- Chi riceve la mail «Decisione richiesta» del controllo (capocommessa, CAR, copie) non riceve anche il riepilogo dello stesso invio; chi decide dal link della mail non riceve il riepilogo della propria decisione (`controllo_service.py`, `mail_action_views.py`).
+- Guida in-app, Centro guide, catalogo notifiche e `docs/moduli/anomalie.md` aggiornati (`guida.py`, `core/guide_moduli/contenuti/anomalie.py`, `notifiche.py`); test in `tests_flusso.py` e `tests_controllo_destinatari.py`.
+
 ### Manutenzione: home del manutentore, «Fatta oggi», date future, via «Crea ordine di lavoro» (22/12/2026)
 - Home e «Le mie attività»: per chi ha il permesso «Esegui manutenzioni» la prima sezione è «Manutenzione», con interventi urgenti, manutenzioni e adempimenti scaduti o entro 7 giorni, «Registra» e «✓ Fatta oggi» (`assets/services/home_manutentore.py`, `dashboard/views_mie_attivita.py`, `mie_attivita_blocco.html`, `mie_attivita.css`, `mie_attivita.js`).
 - Corretto: «✓ Fatta oggi» non faceva nulla in Scadenzario, Panoramica e scheda del piano, dove mancava lo script (`_quick_complete_script.html`).

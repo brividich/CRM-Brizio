@@ -26,9 +26,6 @@ from anomalie.avvisi import invia_notifica as _invia_notifica
 
 logger = logging.getLogger(__name__)
 
-# Senza una scadenza indicata, una richiesta di informazioni si sollecita dopo questi giorni.
-GIORNI_SOLLECITO_RICHIESTA = 3
-MAX_SOLLECITI = 5
 NOTA_COMPITO_CHIUSO = "Chiuso con l'anomalia."
 A_CHI = {"cliente": "del cliente", "terzista": "del terzista"}
 
@@ -399,38 +396,16 @@ def _gia_oggi(quando, oggi) -> bool:
 
 
 def solleciti(now=None) -> dict:
-    """Un sollecito al giorno per voce scaduta. Ritorna i conteggi."""
-    from datetime import timedelta
+    """Un sollecito al giorno per compito scaduto e per risposta di cliente/terzista in ritardo.
+    Le richieste di informazioni non si sollecitano. Ritorna i conteggi."""
 
-    from .quality_models import AnomaliaCompito, AnomaliaRichiestaInfo, AnomaliaSchedaQualita
+    from .quality_models import AnomaliaCompito, AnomaliaSchedaQualita
 
     now = now or timezone.now()
     oggi = timezone.localtime(now).date()
     out = {"richieste": 0, "compiti": 0, "risposte_attese": 0}
 
-    # 1) Richieste di informazioni senza risposta oltre la scadenza (o da troppi giorni).
-    try:
-        soglia = now - timedelta(days=GIORNI_SOLLECITO_RICHIESTA)
-        aperte = [r for r in AnomaliaRichiestaInfo.objects.filter(risposta_il__isnull=True, solleciti__lt=MAX_SOLLECITI)
-                  if (r.scadenza < oggi if r.scadenza else r.created_at < soglia)
-                  and not _gia_oggi(r.sollecito_il, oggi)]
-        righe = _righe_aperte(r.anomalia_id for r in aperte)
-        from .qualita_mail import invia_richiesta_info
-
-        for r in aperte:
-            row = righe.get(r.anomalia_id)
-            if not row:
-                continue
-            try:
-                invia_richiesta_info(richiesta=r, op_id=str(row.get("ex_op_nominativo") or "").strip(),
-                                     seriale=str(row.get("seriale") or ""),
-                                     descrizione=str(row.get("descrizione") or ""), sollecito=True)
-                AnomaliaRichiestaInfo.objects.filter(pk=r.pk).update(sollecito_il=now, solleciti=(r.solleciti or 0) + 1)
-                out["richieste"] += 1
-            except Exception:
-                logger.warning("solleciti: richiesta %s non sollecitata", r.pk, exc_info=True)
-    except Exception:
-        logger.warning("solleciti: richieste non lette", exc_info=True)
+    # Le richieste di informazioni non si sollecitano più (22/12/2026): troppe mail ripetute.
 
     # 2) Compiti scaduti.
     try:
