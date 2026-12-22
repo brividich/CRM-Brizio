@@ -9,6 +9,8 @@
 - ``ultima_edizione`` / ``copia_giornate``: «come l'ultima edizione»;
 - ``salva_programma``: quali argomenti del programma si fanno in quale giornata;
 - ``sposta_iscritti``: spostamento di persone fra i gruppi della stessa edizione;
+- ``iscrivi_persone`` / ``togli_persone``: passo «Iscritti», più persone insieme e
+  senza ricaricare la pagina (rispondono con chi è passato e chi no, col motivo);
 - ``prenota_sala`` / ``libera_giornata`` / ``libera_sala``: prenotazione Outlook.
 
 Tutti i controlli sono avvisi, mai blocchi, e non falliscono mai: una sorgente
@@ -384,3 +386,79 @@ def libera_sala(sessione) -> int:
         n += 1
     sessione.lezioni.exclude(outlook_event_id="").update(outlook_event_id="", outlook_organizer_email="")
     return n
+
+
+# ── Iscritti: più persone insieme, senza ricaricare la pagina ───────────
+
+RITIRATO_MOTIVO = "ritirato da questa edizione: si riattiva dalla pagina iscritti"
+
+
+def iscrivi_persone(sessione, ids, user) -> dict:
+    """Iscrive le persone indicate. ``{"iscritti": [id], "saltati": {id: motivo}}``.
+
+    Chi è già iscritto conta come riuscito (un secondo invio non è un errore). Restano
+    fuori, col motivo: ritirati, cessati, sconosciuti e chi non ha i prerequisiti (la
+    forzatura, tracciata, resta nella pagina iscritti)."""
+    from core.legacy_models import AnagraficaDipendente
+    from core.persone_tendine import cessati_anagrafica_ids
+
+    from ..models_formazione import TrainingAssignment
+    from .training_eligibility import prerequisiti_mancanti_molti
+
+    ids = list(dict.fromkeys(int(i) for i in ids))
+    noti = set(AnagraficaDipendente.objects.filter(id__in=ids).values_list("id", flat=True))
+    cessati = cessati_anagrafica_ids()
+    gia = dict(TrainingEnrollment.objects.filter(sessione=sessione, legacy_anagrafica_id__in=ids)
+               .values_list("legacy_anagrafica_id", "stato"))
+    mancanti = prerequisiti_mancanti_molti(sessione.corso, [i for i in ids if i not in gia])
+    assegnazioni = {a.legacy_anagrafica_id: a for a in TrainingAssignment.objects.filter(
+        corso=sessione.corso, legacy_anagrafica_id__in=ids)}
+    iscritti: list[int] = []
+    saltati: dict[int, str] = {}
+    with transaction.atomic():
+        for lid in ids:
+            if gia.get(lid) == "RITIRATO":
+                saltati[lid] = RITIRATO_MOTIVO
+            elif lid in gia:
+                iscritti.append(lid)
+            elif lid not in noti:
+                saltati[lid] = "persona non trovata"
+            elif lid in cessati:
+                saltati[lid] = "non è più in forza"
+            elif lid in mancanti:
+                saltati[lid] = "senza prerequisiti: " + ", ".join(mancanti[lid])
+            else:
+                TrainingEnrollment.objects.get_or_create(
+                    sessione=sessione, legacy_anagrafica_id=lid,
+                    defaults={"stato": "ISCRITTO", "iscritto_da": user, "assignment": assegnazioni.get(lid)})
+                iscritti.append(lid)
+    return {"iscritti": iscritti, "saltati": saltati}
+
+
+def con_presenze(sessione) -> set[int]:
+    """Chi ha già presenze registrate in una giornata dell'edizione."""
+    from ..models_formazione import TrainingLessonAttendance
+    return set(TrainingLessonAttendance.objects.filter(lezione__sessione=sessione)
+               .values_list("legacy_anagrafica_id", flat=True))
+
+
+def togli_persone(sessione, ids) -> dict:
+    """Toglie le persone dagli iscritti. ``{"tolti": [dettaglio per l'audit], "saltati": {id: motivo}}``.
+    Chi ha il completamento a libretto resta, come nella pagina iscritti."""
+    from ..models_formazione import TrainingEmployeeRecord
+
+    righe = list(TrainingEnrollment.objects.filter(sessione=sessione, legacy_anagrafica_id__in=list(ids))
+                 .exclude(stato="RITIRATO"))
+    a_libretto = set(TrainingEmployeeRecord.objects.filter(enrollment__in=righe).values_list("enrollment_id", flat=True))
+    presenze = con_presenze(sessione)
+    tolti: list[dict] = []
+    saltati: dict[int, str] = {}
+    with transaction.atomic():
+        for isc in righe:
+            if isc.pk in a_libretto:
+                saltati[isc.legacy_anagrafica_id] = "ha già il completamento a libretto"
+                continue
+            tolti.append({"iscrizione_id": isc.pk, "legacy_anagrafica_id": isc.legacy_anagrafica_id,
+                          "stato": isc.stato, "aveva_presenze": isc.legacy_anagrafica_id in presenze})
+            isc.delete()
+    return {"tolti": tolti, "saltati": saltati}

@@ -157,6 +157,23 @@ def prerequisiti_mancanti(corso, legacy_id: int) -> list[str]:
     return [d.prerequisito.titolo for d in deps if d.prerequisito_id not in fatti]
 
 
+def prerequisiti_mancanti_molti(corso, legacy_ids) -> dict[int, list[str]]:
+    """Come :func:`prerequisiti_mancanti` per più persone insieme, con due query in tutto.
+    Nel risultato c'è solo chi non ha tutti i prerequisiti obbligatori."""
+    from ..models_formazione import TrainingCourseDependency, TrainingEmployeeRecord
+
+    deps = list(TrainingCourseDependency.objects.filter(corso_principale=corso, obbligatorio=True)
+                .select_related("prerequisito"))
+    ids = {int(i) for i in legacy_ids}
+    if not deps or not ids:
+        return {}
+    fatti = set(TrainingEmployeeRecord.objects.filter(
+        corso_id__in=[d.prerequisito_id for d in deps], legacy_anagrafica_id__in=ids, idoneo=True,
+    ).values_list("legacy_anagrafica_id", "corso_id"))
+    esito = {lid: [d.prerequisito.titolo for d in deps if (lid, d.prerequisito_id) not in fatti] for lid in ids}
+    return {lid: titoli for lid, titoli in esito.items() if titoli}
+
+
 def candidati_corso(corso, *, sessione=None, oggi: date | None = None, ctx=None,
                     dipendenti: dict | None = None) -> dict[str, Any]:
     """Candidati alla (ri)formazione per ``corso``, divisi in ``idonei`` / ``non_idonei``.

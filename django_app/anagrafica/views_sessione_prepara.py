@@ -17,6 +17,7 @@ from datetime import datetime, time
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
@@ -184,20 +185,7 @@ def formazione_sessione_prepara(request, sessione_id: int):
             ]
             ctx["programma_scoperti"] = sum(1 for v in programma if v.pk not in coperti)
     elif passo == "iscritti":
-        from core.persone_tendine import cessati_anagrafica_ids
-
-        from .services.training_eligibility import candidati_corso
-        candidati = candidati_corso(sessione.corso, sessione=sessione)
-        gia = {i.legacy_anagrafica_id for i in iscrizioni}
-        cessati = cessati_anagrafica_ids()
-        ctx["candidati"] = candidati
-        ctx["dipendenti_attivi"] = sorted(
-            ((lid, nome) for lid, nome in nomi.items() if lid not in cessati and lid not in gia),
-            key=lambda x: x[1].lower(),
-        )
-        ids = gia | {c["legacy_id"] for c in candidati.get("idonei", [])}
-        ctx["conflitti"] = prep.conflitti_persone(sessione, lezioni, ids)
-        ctx["n_iscritti_conflitto"] = sum(1 for lid in gia if lid in ctx["conflitti"])
+        ctx.update(_contesto_iscritti(sessione, iscrizioni, lezioni, nomi, len(gruppi) > 1))
     elif passo == "gruppi":
         ctx.update(_contesto_gruppi(sessione, gruppi, lezioni, nomi))
     elif passo == "pronta":
@@ -208,6 +196,62 @@ def formazione_sessione_prepara(request, sessione_id: int):
             ctx["riepilogo_gruppi"] = [{"nome": g.nome, "n": len(g.iscrizioni), "lezioni": len(g.lezioni),
                                         "quando": g.quando} for g in gruppi]
     return render(request, "anagrafica/pages/formazione_sessione_prepara.html", ctx)
+
+
+def _contesto_iscritti(sessione, iscrizioni, lezioni, nomi, divisa: bool) -> dict:
+    """Tutte le persone del passo «Iscritti» in un elenco solo, che la pagina filtra e
+    sposta da sé: iscritti, da formare per il corso e gli altri in forza."""
+    from core.persone_tendine import cessati_anagrafica_ids
+
+    from .services.training_eligibility import candidati_corso
+
+    candidati = candidati_corso(sessione.corso, sessione=sessione)
+    per_id = {c["legacy_id"]: c for c in candidati["idonei"] + candidati["non_idonei"]}
+    attuali = {i.legacy_anagrafica_id: i for i in iscrizioni}
+    ritirati = set(sessione.iscrizioni.filter(stato="RITIRATO").values_list("legacy_anagrafica_id", flat=True))
+    cessati = cessati_anagrafica_ids()
+    ids = set(attuali) | {lid for lid in nomi if lid not in cessati}
+    conflitti = prep.conflitti_persone(sessione, lezioni, set(attuali) | {c["legacy_id"] for c in candidati["idonei"]})
+    presenze = prep.con_presenze(sessione)
+    info, ordine = _persone_info(ids), _helpers._build_ordine_map()
+    persone = []
+    for lid in ids:
+        c, isc, dati = per_id.get(lid), attuali.get(lid), info.get(lid, {})
+        blocco = ""
+        if lid in ritirati:
+            blocco = prep.RITIRATO_MOTIVO
+        elif c and not c["idoneo"] and isc is None:
+            blocco = "senza prerequisiti: " + ", ".join(c["prerequisiti_mancanti"])
+        conferma = ""
+        if isc is not None:
+            if lid in presenze:
+                conferma = "ha già presenze registrate"
+            elif isc.stato != "ISCRITTO":
+                conferma = f"è «{isc.get_stato_display()}»"
+            elif isc.note:
+                conferma = "ha una nota sull'iscrizione"
+            elif divisa:
+                conferma = "è in un gruppo"
+        persone.append({
+            "id": lid, "nome": nomi.get(lid, f"#{lid}"),
+            "reparto": dati.get("reparto", ""), "mansione": dati.get("mansione", ""),
+            "iscritto": isc is not None, "stato": isc.get_stato_display() if isc else "",
+            "corso": c["stato"] if c else "",
+            "scade": c["data_scadenza"].strftime("%d-%m-%Y") if c and c["data_scadenza"] else "",
+            "altrove": bool(c and c["gia_iscritto_altrove"]),
+            "scelto": bool(c and c["preselect"] and not blocco),
+            "blocco": blocco, "conferma": conferma, "avvisi": conflitti.get(lid, []),
+        })
+    persone.sort(key=lambda p: (ordine.get(p["id"]) or p["nome"]).casefold())
+    return {
+        "candidati": candidati,
+        "iscritti_dati": {
+            "persone": persone,
+            "posti": sessione.sala.capienza if sessione.sala_id and sessione.sala.capienza else 0,
+            "sala": sessione.sala.nome if sessione.sala_id else "",
+            "gruppi": "gruppi" in passi_per(sessione),
+        },
+    }
 
 
 def _contesto_gruppi(sessione, gruppi, lezioni, nomi) -> dict:
@@ -272,10 +316,36 @@ def _ora(valore: str) -> time | None:
         return None
 
 
+def _iscritti_json(request, sessione, azione: str) -> JsonResponse:
+    """«iscrivi» e «togli» del passo Iscritti: rispondono in JSON, la pagina non si ricarica."""
+    from .services.formazione_integrita import motivo_blocco_edizione
+    from .views.formazione import _audit_formazione
+
+    if not _helpers._can_edit_formazione(request):
+        return JsonResponse({"errore": "Non hai i permessi per gestire le iscrizioni."}, status=403)
+    if motivo := motivo_blocco_edizione(sessione):
+        return JsonResponse({"errore": motivo}, status=409)
+    ids = [int(v) for v in request.POST.getlist("persone") if v.isascii() and v.isdigit() and 0 < int(v) < 2**31]
+    if not ids:
+        return JsonResponse({"errore": "Nessuna persona selezionata."}, status=400)
+    if azione == "iscrivi":
+        esito = prep.iscrivi_persone(sessione, ids, request.user)
+        lezioni = list(sessione.lezioni.all())
+        return JsonResponse({"fatti": esito["iscritti"], "saltati": esito["saltati"],
+                             "avvisi": prep.conflitti_persone(sessione, lezioni, esito["iscritti"])})
+    esito = prep.togli_persone(sessione, ids)
+    for dettaglio in esito["tolti"]:
+        _audit_formazione(request, "iscrizione_eliminata", {"sessione_id": sessione.pk, **dettaglio})
+    # Chi non è più tra gli iscritti (già tolto da un'altra finestra) conta come tolto.
+    return JsonResponse({"fatti": [i for i in ids if i not in esito["saltati"]], "saltati": esito["saltati"]})
+
+
 @login_required
 @require_POST
 def formazione_sessione_prepara_azione(request, sessione_id: int, azione: str):
     sessione = get_object_or_404(TrainingSession.objects.select_related("corso", "sala"), pk=sessione_id)
+    if azione in ("iscrivi", "togli"):
+        return _iscritti_json(request, sessione, azione)
     if (blocco := _blocco(request, sessione)) is not None:
         return blocco
     from .views.formazione import _audit_formazione
