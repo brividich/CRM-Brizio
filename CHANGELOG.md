@@ -19,6 +19,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 - Nuova pagina «Interventi da sistemare» (`assets/workorders/close/aperti/`, `assets/services/odl_dismissione.py`): per ogni OdL aperto ticket, Scadenzario, annulla o chiudi.
 - «Interventi» fuori da menu e sidebar (migrazione assets 0192), campanella su «Da fare», riquadri OdL di dashboard e Panoramica visibili solo se ce ne sono di aperti; fermi e costi aprono il report «Costi e ore». Serve `migrate`.
 
+### Mansioni: «Carica le competenze» dall'Excel della Qualità (22/12/2026)
+- Nuova pagina da Catalogo competenze (amministratori): legge i fogli «MX_…», mostra competenze che si aggiungono, nomi simili da confermare e persone a cui cambia il livello; si salva solo con «Carica» (`services/competenze_da_excel.py`, `views_competenze_excel.py`, `competenze_da_excel.html`).
+- «Sì» aggiunge, «No» toglie solo con la spunta, le righe non compilate restano come sono: il file si ricarica man mano che si completa.
+- Migrazione `anagrafica 0338` (permesso della pagina). Guide, scheda del modulo e test aggiornati.
+
 ### Anagrafica: pagine più veloci (22/12/2026)
 - **Menu di Anagrafica**: l'indirizzo delle voci si cerca una volta sola e non a ogni pagina (`subnav_gates.py`).
 - **Skill Matrix**: le caselle vuote non sono più pulsanti, la pagina intera pesa circa un settimo. Clic e scheda come prima; con le frecce ci si sposta fra le caselle, Invio apre (`skill_matrix_macchina.html`).

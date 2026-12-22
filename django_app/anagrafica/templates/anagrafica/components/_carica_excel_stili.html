@@ -1,0 +1,26 @@
+<style>
+.ct-card { margin:0 0 14px; }
+.ct-pad { padding:14px 16px; font-size:13px; color:#475569; }
+.ct-pad p { margin:0 0 10px; }
+.ct-file { display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+.ct-card select { min-width:240px; max-width:100%; padding:7px 9px; border:1px solid #d7e0ea; border-radius:9px; font-size:13px; background:#fff; color:#0f172a; }
+.ct-manca select { border-color:#f59e0b; background:#fffbeb; }
+.ct-card details { border-top:1px solid #f1f5f9; }
+.ct-card details > summary { cursor:pointer; padding:11px 16px; font-size:13.5px; font-weight:600; color:#0f172a; }
+.ct-card details > summary span { color:#64748b; font-weight:500; margin-left:6px; }
+.ct-card .es-tab-wrap { overflow-x:auto; position:relative; }
+.ct-scorre { max-height:420px; overflow-y:auto; }
+.ct-barra.ct-fine { position:static; }
+@media (max-width:760px) { .ct-barra { position:static; } }
+.ct-barra { position:sticky; bottom:0; display:flex; flex-wrap:wrap; gap:10px; align-items:center; padding:12px 16px; background:#fff; border:1px solid #e2e8f0; border-radius:12px; z-index:2; font-size:13px; color:#475569; }
+.ct-barra span { margin-right:auto; }
+body.theme-dark .ct-pad, body.theme-dark .ct-barra { color:var(--text-mid); }
+body.theme-dark .ct-barra { background:var(--surface); border-color:var(--border); }
+body.theme-dark .ct-card select { background:var(--surface-alt,#0f1b2d); border-color:var(--border); color:var(--text); }
+body.theme-dark .ct-manca select { border-color:#f59e0b; }
+body.theme-dark .ct-card details { border-color:var(--border); }
+body.theme-dark .ct-card details > summary { color:var(--text); }
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .ct-manca select{background:rgba(214,158,46,.16)}
+body.theme-dark .ct-card details > summary span{color:var(--text-light)}
+</style>
