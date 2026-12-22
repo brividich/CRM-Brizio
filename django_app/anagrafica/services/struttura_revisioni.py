@@ -204,8 +204,7 @@ def pdf(revisione: StrutturaRevisione) -> bytes:
     righe = [[P(x, "table_header") for x in ("Area", "Mansione", "Ruoli", "Processo", "Mansioni di rischio",
                                              "Competenze richieste")]]
     for m in sorted(d.get("mansioni") or [], key=lambda m: (m["reparto"], m["area"], m["nome"])):
-        comp = "; ".join(f"{c['nome']} ({c['livello_minimo']}{', bloccante' if c['bloccante'] else ''})"
-                         for c in m.get("competenze") or [])
+        comp = "; ".join(c["nome"] for c in m.get("competenze") or [])
         nome = m["nome"] + (" [abilitazione con validità]" if m.get("abilitazione_con_scadenza") else "")
         righe.append([P(m["area"] or m["reparto"]), P(nome), P(", ".join(m["ruoli"])), P(m["processo"]),
                       P(", ".join(m["mansioni_rischio"])), P(comp or "-")])

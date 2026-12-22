@@ -22,6 +22,7 @@ from .models import (
     SkmCorsiAttivati,
     ordinale_livello,
 )
+from .tests_mansionario import regole_di_prima
 
 
 @override_settings(SECURE_SSL_REDIRECT=False)
@@ -44,7 +45,7 @@ class SkillMatrixModelTests(TestCase):
         c2 = SkillMatrixConfig.get_instance()
         self.assertEqual(c1.pk, c2.pk)
         self.assertEqual(c1.pk, 1)
-        self.assertEqual(c1.soglia_operativa, LivelloSkm.AUTONOMO)
+        self.assertEqual(c1.soglia_operativa, LivelloSkm.INTERMEDIO)
         self.assertEqual(c1.etichetta(LivelloSkm.AUTONOMO), "Autonomo")
 
     # ── Abilitazione + vincolo unique ───────────────────────────────────────
@@ -65,6 +66,7 @@ class SkillMatrixModelTests(TestCase):
 
     # ── is_operational ───────────────────────────────────────────────────────
     def test_is_operational_soglia(self):
+        regole_di_prima()
         ab_u = AbilitazioneMacchina.objects.create(
             legacy_anagrafica_id=1, asset=self.asset, livello=LivelloSkm.AUTONOMO,
         )
@@ -94,6 +96,7 @@ class SkillMatrixModelTests(TestCase):
         self.assertFalse(ab_sosp.is_operational)
 
     def test_is_operational_soglia_configurabile(self):
+        regole_di_prima()
         ab_l = AbilitazioneMacchina.objects.create(
             legacy_anagrafica_id=6, asset=self.asset, livello=LivelloSkm.INTERMEDIO,
         )

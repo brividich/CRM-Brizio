@@ -195,7 +195,7 @@ class TeamEHomeTests(_Base):
         mansione = next(m for m in persona["mansioni"] if m["nome"] == self.m1.nome)
         self.assertEqual(mansione["livello"]["codice"], "L")
         competenza = next(c for c in persona["competenze"] if c["nome"] == "Lettura disegno")
-        self.assertEqual((competenza["richiesto"]["codice"], competenza["livello"], competenza["sotto"]), ("U", None, True))
+        self.assertEqual((competenza["richiesto"]["codice"], competenza["livello"], competenza["sotto"]), ("2", None, True))
         self.assertContains(r, "<dt>Persona:</dt>")
         self.assertContains(r, "Livello richiesto")
         self.assertNotContains(r, "{#")

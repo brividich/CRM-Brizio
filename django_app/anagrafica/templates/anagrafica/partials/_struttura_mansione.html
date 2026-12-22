@@ -52,7 +52,7 @@
   <div class="mst-scroll">
   <table class="fmd-table mst-comp" data-fm-table-skip="1">
     <thead><tr>
-      <th>Competenza</th><th>Livello minimo</th><th title="Sotto il minimo blocca l'abilitazione">Bloccante</th>
+      <th>Competenza</th>
       <th>Corso</th><th>Qualifica</th><th>Processo qualificato</th><th>Ordine</th><th>Togli</th>
     </tr></thead>
     <tbody data-mst-righe>
@@ -62,7 +62,7 @@
   </div>
   <template data-mst-modello>{% include "anagrafica/components/_struttura_riga.html" with r=riga_vuota %}</template>
   <button type="button" class="fmd-btn fmd-btn-ghost fmd-btn-mini" data-mst-aggiungi><svg class="fmd-ico"><use href="#i-plus"/></svg>Aggiungi competenza</button>
-  <p class="mst-nota">«Togli» spegne la competenza: i livelli già registrati restano e tornano se la riattivi con lo stesso nome. Il livello sulla mansione: {{ regole.regola_label|lower }}, operativo da {{ regole.soglia }}.</p>
+  <p class="mst-nota">«Togli» spegne la competenza: i livelli già registrati restano e tornano se la riattivi con lo stesso nome. Il livello sulla mansione: {{ regole.regola_label }}, operativo da {{ regole.soglia }}.</p>
 
   <div class="mst-azioni">
     <button type="submit" class="fmd-btn fmd-btn-navy">Salva la mansione</button>

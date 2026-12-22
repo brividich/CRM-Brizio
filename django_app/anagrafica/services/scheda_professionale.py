@@ -16,6 +16,7 @@ from django.utils import timezone
 
 from ..models import TrainingEmployeeRecord, TrainingEnrollment
 from ..models_sessioni import SessioneRiga as Riga
+from ..models_skillmatrix import numero_competenza
 
 TIPI = {"C": "Corso", "A": "Apprendimento", "P": "Pregressa"}
 STATI = {"in_corso": "In corso", "ritardo": "In ritardo", "fatta": "Conclusa", "negativa": "Non superata"}
@@ -56,7 +57,7 @@ def _da_righe(legacy_id: int, dati=None) -> tuple[list[dict], set[int]]:
         out.append({"data": data, "periodo": _periodo(dal, al), "tipo": r.modalita, "tipo_nome": TIPI.get(r.modalita, "Da assegnare"),
                     "cosa": r.competenza_nome, "evidenza": evidenza, "origine": s.codice,
                     "origine_sotto": s.richiesta.codice, "url": reverse("anagrafica:sessione", args=[s.pk]),
-                    "livello": r.livello_raggiunto, "stato": stato, "scadenza": None,
+                    "livello": numero_competenza(r.livello_raggiunto), "stato": stato, "scadenza": None,
                     "voce_id": r.voce_id, "catalogo_id": r.catalogo_id,
                     "fine_prevista": r.fine_prevista if not r.fatta else None})
     return out, edizioni
@@ -189,7 +190,7 @@ def mansioni_persona(legacy_id: int) -> list[dict]:
         out.append({"id": ab.pk, "mansione_id": r["mansione"].pk, "nome": r["mansione"].nome,
                     "livello": es.livello(ab.livello), "stato": stato, "tono": tono,
                     "competenze": [{"id": v["voce"].pk, "catalogo_id": v["voce"].catalogo_id, "nome": v["voce"].nome,
-                                    "livello": es.livello(v["livello"]), "richiesto": es.livello(v["minimo"]),
+                                    "livello": es.livello_competenza(v["livello"]), "richiesto": es.livello_competenza(v["minimo"]),
                                     "sotto": v["sotto"], "manca": v["requisito"],
                                     "corso_id": v["voce"].corso_id, "qualifica_id": v["voce"].qualifica_id,
                                     "qualifica_nome": v["voce"].qualifica.nome if v["voce"].qualifica_id else ""}
@@ -213,11 +214,18 @@ MODI = {"P": "Pregressa", "A": "Apprendimento", "C": "Corso"}
 SCALA = "ILUO"
 
 
+def _passo(livello: dict) -> int:
+    """Posizione sulla scala: 0-3 per le competenze, I/L/U/O per le mansioni."""
+    codice = livello["codice"]
+    return int(codice) if codice.isdigit() else SCALA.find(codice)
+
+
 def metro(livello: dict | None, richiesto: dict | None = None) -> list[dict]:
     """La scala dei livelli a tacche: quelle raggiunte piene, quella richiesta segnata."""
-    ha = SCALA.find(livello["codice"]) if livello else -1
-    serve = SCALA.find(richiesto["codice"]) if richiesto else -1
-    return [{"codice": c, "pieno": i <= ha, "richiesto": i == serve} for i, c in enumerate(SCALA)]
+    ha = _passo(livello) if livello else -1
+    serve = _passo(richiesto) if richiesto else -1
+    scala = "0123" if (livello or richiesto or {"codice": "I"})["codice"].isdigit() else SCALA
+    return [{"codice": c, "pieno": i <= ha, "richiesto": i == serve} for i, c in enumerate(scala)]
 
 
 class Dati:
@@ -329,7 +337,7 @@ def cartella_competenze(legacy_id: int, mansioni: list[dict], dati=None) -> list
             aperte[chiave] = r
 
     def riga(v: dict, r: Riga | None, *, formazione: bool) -> dict:
-        livello = es.livello(r.livello_richiesto) if formazione and r else (v["livello"] or (es.livello(r.livello_raggiunto) if r else None))
+        livello = es.livello_competenza(r.livello_richiesto) if formazione and r else (v["livello"] or (es.livello_competenza(r.livello_raggiunto) if r else None))
         return {"nome": v["nome"], "livello": livello, "modo": r.modalita if r else "", "modo_nome": MODI.get(r.modalita, "") if r else "",
                 "valutata_il": timezone.localtime(r.valutato_il).date() if r and r.valutato_il and not formazione else None,
                 "sessione": {"codice": r.sessione.codice, "url": reverse("anagrafica:sessione", args=[r.sessione_id])} if r else None,
@@ -402,10 +410,12 @@ def mansioni_attivabili(legacy_id: int, mansioni: list[dict]) -> list[dict]:
 
     Solo una segnalazione: per assegnarla serve una richiesta approvata.
     """
-    from ..models import VoceMacchinaCatalogo, ordinale_livello
+    from ..models import SkillMatrixConfig, VoceMacchinaCatalogo, ordinale_livello
+    from .mansionario_competenze import richiesto
     from . import competenze_catalogo
 
-    noti = {k: v.get("livello", "") for k, v in competenze_catalogo.livelli_noti(legacy_id).items()}
+    noti = competenze_catalogo.livelli_persona(legacy_id)
+    config = SkillMatrixConfig.get_instance()
     if not noti:
         return []
     sue = {m["mansione_id"] for m in mansioni}
@@ -418,7 +428,7 @@ def mansioni_attivabili(legacy_id: int, mansioni: list[dict]) -> list[dict]:
         per_mansione.setdefault(v.mansione_id, []).append(v)
     out = []
     for voci_ in per_mansione.values():
-        if all(v.catalogo_id and ordinale_livello(noti.get(v.catalogo_id, "")) >= ordinale_livello(v.livello_minimo)
+        if all(v.catalogo_id and ordinale_livello(noti.get(v.catalogo_id, "")) >= ordinale_livello(richiesto(v, config))
                for v in voci_):
             out.append({"mansione_id": voci_[0].mansione_id, "nome": voci_[0].mansione.nome, "competenze": len(voci_)})
     out.sort(key=lambda x: x["nome"].casefold())

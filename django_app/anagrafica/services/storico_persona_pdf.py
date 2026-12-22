@@ -12,6 +12,7 @@ from django.utils import timezone
 
 from ..models import ValutazioneCompetenzaStorico
 from ..models_sessioni import SessioneFormativa
+from ..models_skillmatrix import numero_competenza
 
 DOC_TITOLO = "Storico di formazione e competenze"
 
@@ -113,7 +114,7 @@ def build_pdf(legacy_id: int, persona: dict) -> bytes:
     if storia:
         righe = [[P(h, styles["table_header"]) for h in ["Data", "Competenza", "Prima", "Dopo", "Valutata da"]]]
         righe += [[P(f"{timezone.localtime(v.valutato_il):%d/%m/%Y}", styles["cell"]), P(v.competenza_nome or "-", styles["cell"]),
-                   P(v.livello_prima or "-", styles["cell"]), P(v.livello or "tolto", styles["cell"]),
+                   P(numero_competenza(v.livello_prima) or "-", styles["cell"]), P(numero_competenza(v.livello) or "tolto", styles["cell"]),
                    P(v.valutato_da or "-", styles["cell"])] for v in storia]
         story.append(data_table(righe, theme, col_widths=[60, None, 40, 40, 110], repeat_rows=1))
     else:

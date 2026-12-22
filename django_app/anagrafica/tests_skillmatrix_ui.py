@@ -115,9 +115,9 @@ class SkillMatrixImpostazioniViewTests(TestCase):
     def test_post_invalido_non_salva(self):
         from .models import SkillMatrixConfig
         # soglia_uomo_solo < 1 -> errore di clean, niente salvataggio
-        resp = self.client.post(self.url, self._payload(soglia_operativa="L", soglia_uomo_solo=0))
+        resp = self.client.post(self.url, self._payload(soglia_operativa="O", soglia_uomo_solo=0))
         self.assertEqual(resp.status_code, 200)
-        self.assertEqual(SkillMatrixConfig.get_instance().soglia_operativa, "U")
+        self.assertEqual(SkillMatrixConfig.get_instance().soglia_operativa, "L")
 
     def test_accesso_negato_senza_permesso(self):
         self.client.logout()

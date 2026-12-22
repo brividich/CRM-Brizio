@@ -16,7 +16,7 @@ from assets.models import Asset
 from core.legacy_models import AnagraficaDipendente
 
 from .models import (
-    AbilitazioneMacchina, AbilitazioneMacchinaStorico, AbilitazioneMacchinaVoce, AmbitoRuolo, CompetenzaSkm,
+    AbilitazioneMacchina, AbilitazioneMacchinaStorico, LivelloCompetenza, AmbitoRuolo, CompetenzaSkm,
     DipendenteAnagraficaAziendale, DipendenteQualifica, DipendenteRuoloOperativo, Mansione, Reparto,
     RuoloOperativo, TipoQualifica, VoceMacchinaCatalogo,
 )
@@ -81,7 +81,8 @@ class RobustezzaTests(_Base):
     def test_competenza_tolta_si_riattiva_con_i_suoi_livelli(self):
         voce = comp.salva_competenza(self.processo, nome="Uso flessibile")
         ab = svc.assegna(self.processo, legacy_anagrafica_id=self.p1.pk, livello="L")
-        AbilitazioneMacchinaVoce.objects.create(abilitazione=ab, voce=voce, livello="U")
+        LivelloCompetenza.objects.create(legacy_anagrafica_id=ab.legacy_anagrafica_id,
+                                         catalogo_id=voce.catalogo_id, livello="U")
         voce.attiva = False
         voce.save()
         di_nuovo = comp.salva_competenza(self.processo, nome="uso flessibile")
@@ -113,7 +114,8 @@ class RobustezzaTests(_Base):
         ab1 = svc.assegna(self.processo, legacy_anagrafica_id=self.p1.pk, livello="U")
         ab2 = svc.assegna(self.processo, legacy_anagrafica_id=self.p2.pk, livello="U")
         for ab in (ab1, ab2):
-            AbilitazioneMacchinaVoce.objects.create(abilitazione=ab, voce=voce, livello="U")
+            LivelloCompetenza.objects.create(legacy_anagrafica_id=ab.legacy_anagrafica_id,
+                                             catalogo_id=voce.catalogo_id, livello="U")
         DipendenteQualifica.objects.create(legacy_anagrafica_id=self.p1.pk, tipo=self.qualifica,
                                            data_scadenza=timezone.localdate() + timedelta(days=30))
         DipendenteQualifica.objects.create(legacy_anagrafica_id=self.p2.pk, tipo=self.qualifica,
@@ -141,7 +143,7 @@ class ExcelTests(_Base):
 
     def test_la_prova_non_scrive_e_l_applica_si(self):
         file = _xlsx({"Competenze": [
-            ["Chiave mansione", "Mansione", "Competenza", "Livello minimo", "Bloccante", "Qualifica"],
+            ["Chiave mansione", "Mansione", "Competenza", "Livello minimo", "Bloccante", "Qualifica"],  # le due colonne dei fogli vecchi si ignorano
             ["", "Sbavatura", "Uso mola", "U", "SI", "Patentino sintetico"],
             ["FR-09", "", "Set-up", "L", "", ""],
         ]})
@@ -150,9 +152,9 @@ class ExcelTests(_Base):
         self.assertFalse(VoceMacchinaCatalogo.objects.exists())
         xl.importa(file, applica=True)
         mola = VoceMacchinaCatalogo.objects.get(mansione=self.processo, nome="Uso mola")
-        self.assertTrue(mola.bloccante)
+        self.assertFalse(mola.bloccante)
         self.assertEqual(mola.qualifica_id, self.qualifica.pk)
-        self.assertEqual(VoceMacchinaCatalogo.objects.get(mansione=self.fresa).livello_minimo, "L")
+        self.assertEqual(VoceMacchinaCatalogo.objects.get(mansione=self.fresa).nome, "Set-up")
 
     def test_processo_mod128_per_nome_con_processi_in_catalogo(self):
         """Regressione 23/11: con un ProcessoQualificato in archivio l'import andava in 500 (campo codice)."""
@@ -263,14 +265,14 @@ class EditorTests(_Base):
         self.assertContains(r, 'name="r0_nome"')
 
     def test_salva_configurazione_e_competenze_insieme(self):
-        r = self._post(self.processo, [{"nome": "Uso mola", "livello_minimo": "L", "bloccante": "on"},
+        r = self._post(self.processo, [{"nome": "Uso mola"},
                                        {"nome": ""}], ruoli=[self.ruolo.pk], reparto=str(self.reparto.pk))
         self.assertContains(r, "Salvato.")
         self.processo.refresh_from_db()
         self.assertEqual(list(self.processo.ruoli.all()), [self.ruolo])
         self.assertEqual(self.processo.reparto_id, self.reparto.pk)
         voce = VoceMacchinaCatalogo.objects.get(mansione=self.processo)
-        self.assertEqual((voce.nome, voce.livello_minimo, voce.bloccante), ("Uso mola", "L", True))
+        self.assertEqual(voce.nome, "Uso mola")
 
     def test_errore_annulla_tutto(self):
         r = self._post(self.processo, [{"nome": "Doppia"}, {"nome": "doppia"}], ruoli=[self.ruolo.pk])

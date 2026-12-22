@@ -269,3 +269,14 @@ class DaRivedereDopoSpostamentoTests(_Base):
         )
         self.assertRedirects(resp, reverse("anagrafica:mansionario_mansione", args=[self.processo.pk]),
                              fetch_redirect_response=False)
+
+
+def regole_di_prima():
+    """Media con tetto e soglia U: restano in uso finché dalla pagina «Regole» non si applica «vale la più bassa»."""
+    from .models import SkillMatrixConfig
+
+    config = SkillMatrixConfig.get_instance()
+    config.regola_multivoce, config.soglia_operativa = SkillMatrixConfig.REGOLA_MEDIA_TETTO, "U"
+    config.save()
+
+

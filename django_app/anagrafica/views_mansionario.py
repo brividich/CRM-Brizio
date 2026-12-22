@@ -21,7 +21,6 @@ from core.audit import log_action
 
 from .models import (
     AbilitazioneMacchina,
-    AbilitazioneMacchinaVoce,
     CompetenzaCatalogo,
     CompetenzaSkm,
     LivelloSkm,
@@ -31,6 +30,7 @@ from .models import (
     VoceMacchinaCatalogo,
 )
 from .services import mansionario_struttura as svc
+from .services.esplora_semplice import LEGENDA_COMPETENZE
 
 MODULE = "anagrafica"
 
@@ -393,8 +393,7 @@ def mansionario_mansione(request, mansione_id: int):
         p["da_valutare"] = bool(competenze) and not any(r["livello"] or r["requisito"] for r in val.voci)
         # Matrice persone × competenze: il livello salvato (quello che si cambia) e
         # quello che conta, col tetto quando manca il requisito formale.
-        salvati = {v.voce_id: v.livello for v in p["abilitazione"].voci.all()}
-        p["celle"] = [{**r, "salvato": salvati.get(r["voce"].pk, "")} for r in val.voci]
+        p["celle"] = [{**r, "salvato": requisiti.livello(r["voce"], p["legacy_id"])} for r in val.voci]
     # Ogni persona in una sola casella: sospesa, da valutare, poi l'esito calcolato.
     for p in persone:
         p["stato"] = "sospesa" if p["sospesa"] else "da_valutare" if p["da_valutare"] else p["valutazione"].esito
@@ -455,6 +454,7 @@ def mansionario_mansione(request, mansione_id: int):
         **(_opzioni_requisiti() if is_admin else {}),
         "livelli": svc.LIVELLI,
         "livelli_label": list(LIVELLO_LABEL.items()),
+        "livelli_competenza": LEGENDA_COMPETENZE,
         "ruoli_opts": list(RuoloOperativo.objects.filter(is_active=True).select_related("ambito").order_by("nome")),
         "rischi_opts": list(Mansione.objects.filter(is_active=True).order_by("nome")),
         "reparti_opts": list(Reparto.objects.filter(is_active=True).order_by("nome")),
@@ -656,8 +656,10 @@ def mansionario_voce_livello(request, mansione_id: int, abilitazione_id: int, vo
     if livello and livello not in svc.LIVELLI:
         messages.error(request, "Livello non valido.")
         return _torna_a_next(request) or _alla_scheda(mansione_id, "persone")
-    prima_voce = AbilitazioneMacchinaVoce.objects.filter(abilitazione=ab, voce=voce).values_list(
-        "livello", flat=True).first() or ""
+    from .models_skillmatrix import numero_competenza
+    from .services.competenze_catalogo import livelli_persona
+
+    prima_voce = livelli_persona(ab.legacy_anagrafica_id).get(voce.catalogo_id, "")
     if prima_voce != livello:
         prima = ab.livello
         val = comp_svc.registra_livelli(ab, {voce.pk: livello}, user=request.user)
@@ -666,7 +668,7 @@ def mansionario_voce_livello(request, mansione_id: int, abilitazione_id: int, vo
             "livello_prima": prima_voce, "livello": livello, "mansione_prima": prima, "mansione_dopo": ab.livello,
             "esito": val.esito,
         }, oggetto=ab)
-        messages.success(request, f"«{voce.nome}»: {prima_voce or '—'} → {livello or '—'}. "
+        messages.success(request, f"«{voce.nome}»: {numero_competenza(prima_voce) or '—'} → {numero_competenza(livello) or '—'}. "
                                   f"Livello sulla mansione {prima or '—'} → {ab.livello or '—'} ({val.esito_label.lower()}).")
     return _torna_a_next(request) or _alla_scheda(mansione_id, "persone")
 
@@ -741,8 +743,6 @@ def mansionario_competenza_salva(request, mansione_id: int):
     try:
         voce = comp_svc.salva_competenza(
             mansione, voce=voce, nome=request.POST.get("nome"),
-            livello_minimo=(request.POST.get("livello_minimo") or "U").strip().upper(),
-            bloccante=request.POST.get("bloccante") == "on",
             corso_id=_int_o_none(request.POST.get("corso")), qualifica_id=_int_o_none(request.POST.get("qualifica")),
             processo_id=_int_o_none(request.POST.get("processo_mpq")), ordine=_int_o_none(request.POST.get("ordine")) or 0,
             percorso={"modalita": request.POST.get("modalita_prevista"), "ore": request.POST.get("ore_previste"),
@@ -752,8 +752,8 @@ def mansionario_competenza_salva(request, mansione_id: int):
         messages.error(request, str(exc))
         return _alla_scheda(mansione.pk, "competenze")
     log_action(request, "mansionario_competenza", MODULE, {
-        "mansione": mansione.pk, "competenza": voce.pk, "nome": voce.nome, "livello_minimo": voce.livello_minimo,
-        "bloccante": voce.bloccante, "corso": voce.corso_id, "qualifica": voce.qualifica_id, "mod128": voce.processo_mpq_id,
+        "mansione": mansione.pk, "competenza": voce.pk, "nome": voce.nome,
+        "corso": voce.corso_id, "qualifica": voce.qualifica_id, "mod128": voce.processo_mpq_id,
         "percorso": voce.percorso,
     }, oggetto=mansione)
     messages.success(request, f"Competenza «{voce.nome}» salvata.")
@@ -799,26 +799,22 @@ def mansionario_valuta(request, mansione_id: int, abilitazione_id: int):
         return _ritorno_refresh(request) or redirect("anagrafica:mansionario_mansione", mansione_id=mansione_id)
     righe = fetch_anagrafica_rows(ids=[ab.legacy_anagrafica_id])
     nome = naming.nome_completo(righe[0].get("nome"), righe[0].get("cognome")) if righe else f"#{ab.legacy_anagrafica_id}"
-    valutazione = comp_svc.valuta(ab, voci=competenze)
-    # Catalogo unico: il livello già valutato su un'altra mansione si propone qui; più l'ultima modifica.
+    requisiti = comp_svc.Requisiti([ab.legacy_anagrafica_id], competenze)
+    valutazione = comp_svc.valuta(ab, voci=competenze, requisiti=requisiti)
     from .models import ValutazioneCompetenzaStorico
-    from .services.competenze_catalogo import livelli_noti
 
-    noti = livelli_noti(ab.legacy_anagrafica_id, escludi_abilitazione_id=ab.pk)
     ultimi: dict[int, ValutazioneCompetenzaStorico] = {}
     for s in ValutazioneCompetenzaStorico.objects.filter(legacy_anagrafica_id=ab.legacy_anagrafica_id,
-                                                         voce_id__in=[v.pk for v in competenze]):
-        ultimi.setdefault(s.voce_id, s)
+                                                         catalogo_id__in=[v.catalogo_id for v in competenze]):
+        ultimi.setdefault(s.catalogo_id, s)
     for r in valutazione.voci:
-        noto = noti.get(r["voce"].catalogo_id)
-        r["noto"] = noto if noto and noto["livello"] != r["livello"] else None
-        r["ultimo"] = ultimi.get(r["voce"].pk)
+        r["salvato"] = requisiti.livello(r["voce"], ab.legacy_anagrafica_id)
+        r["ultimo"] = ultimi.get(r["voce"].catalogo_id)
     return render(request, "anagrafica/pages/mansionario_valuta.html", {
         "page_title": f"Valutazione · {nome}",
         "abilitazione": ab, "mansione": ab.competenza, "nome": nome,
         "valutazione": valutazione,
-        "proposte_altrove": sum(1 for r in valutazione.voci if r["noto"] and not r["livello"]),
-        "livelli": svc.LIVELLI,
+        "livelli": LEGENDA_COMPETENZE,
         "da": "refresh" if request.GET.get("da") == "refresh" else "",
         "reparto_refresh": (request.GET.get("reparto") or "").strip(),
     })
@@ -838,7 +834,10 @@ def mansionario_regole(request):
     from .services import mansionario_regole as regole_svc
 
     config = SkillMatrixConfig.get_instance()
-    scelta = {"soglia": config.soglia_operativa, "regola": config.regola_multivoce, "uomo_solo": config.soglia_uomo_solo}
+    # Finché è in uso una regola di prima si propone quella nuova (briefing 21/12/2026): la applica chi guarda la prova.
+    da_aggiornare = not config.vale_la_piu_bassa
+    scelta = {"soglia": LivelloSkm.INTERMEDIO.value if da_aggiornare else config.soglia_operativa,
+              "regola": SkillMatrixConfig.REGOLA_MIN, "uomo_solo": config.soglia_uomo_solo}
     impatto = None
     if request.method == "POST":
         scelta = {"soglia": request.POST.get("soglia") or "", "regola": request.POST.get("regola") or "",
@@ -863,7 +862,10 @@ def mansionario_regole(request):
             scelta["soglia"] != config.soglia_operativa or scelta["regola"] != config.regola_multivoce
             or str(scelta["uomo_solo"]) != str(config.soglia_uomo_solo) or impatto.n_cambi),
         "livelli_label": list(LIVELLO_LABEL.items()),
-        "regole_opts": SkillMatrixConfig.REGOLA_MULTIVOCE_CHOICES,
+        "da_aggiornare": da_aggiornare,
+        "livelli_competenza": LEGENDA_COMPETENZE,
+        "regole_opts": [(k, v) for k, v in SkillMatrixConfig.REGOLA_MULTIVOCE_CHOICES
+                        if k in (SkillMatrixConfig.REGOLA_MIN, config.regola_multivoce)],
         "max_righe": regole_svc.MAX_RIGHE,
     })
 
@@ -1096,7 +1098,7 @@ def mansionario_competenza(request, catalogo_id: int):
 
 @login_required
 def mansionario_matrice_competenze(request):
-    """Persone × competenze del catalogo (livello più alto su qualsiasi mansione), per reparto; Excel."""
+    """Persone × competenze del catalogo (il livello di ognuno), per reparto; Excel."""
     if not _puo_vedere(request):
         return _nega(request)
     from .services import competenze_catalogo as cat_svc
@@ -1107,8 +1109,11 @@ def mansionario_matrice_competenze(request):
     if request.GET.get("formato") == "xlsx":
         from core.excel_export import make_xlsx_response
 
+        from .models_skillmatrix import numero_competenza
+
         intestazioni = ["Persona"] + [c.nome for c in dati["colonne"]]
-        righe = [[r["nome"], *r["livelli"]] for r in dati["righe"]]
+        righe = [[r["nome"], *[numero_competenza(x) for x in r["livelli"]]] for r in dati["righe"]]
+        # Celle vuote = competenza non ancora valutata.
         log_action(request, "matrice_competenze_export", MODULE, {"reparto": reparto.pk if reparto else None,
                                                                   "righe": len(righe)})
         from django.utils import timezone
@@ -1117,12 +1122,12 @@ def mansionario_matrice_competenze(request):
         return make_xlsx_response(
             filename=f"matrice-competenze{'-' + slugify(reparto.nome) if reparto else ''}-{timezone.localdate():%Y%m%d}.xlsx",
             columns=intestazioni, rows=righe, sheet_title="Matrice competenze",
-            title="Matrice delle competenze", subtitle=f"{reparto.nome if reparto else 'Tutti i reparti'} · livello più "
-            f"alto su qualsiasi mansione, al {timezone.localdate():%d/%m/%Y}",
+            title="Matrice delle competenze", subtitle=f"{reparto.nome if reparto else 'Tutti i reparti'} · livello delle persone "
+            f"su ogni competenza, al {timezone.localdate():%d/%m/%Y}",
         )
     return render(request, "anagrafica/pages/mansionario_matrice_competenze.html", {
         "page_title": "Matrice delle competenze",
         **dati, "reparto": reparto,
-        "livelli_legenda": list(LivelloSkm.choices),
+        "livelli_legenda": LEGENDA_COMPETENZE,
         "reparti": list(Reparto.objects.filter(is_active=True).order_by("nome")),
     })

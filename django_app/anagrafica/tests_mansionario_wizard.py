@@ -13,6 +13,7 @@ from .services import mansionario_competenze as comp
 from .services import mansionario_struttura as svc
 from .services import struttura_excel as xl
 from .tests_struttura import _Base, _xlsx
+from .tests_mansionario import regole_di_prima
 
 
 def _riga(colonne, **valori):
@@ -111,9 +112,8 @@ class WizardTests(_Base):
         r = self.client.post(self._url(), {
             "nome": "Collaudo T", "ruoli": [self.ruolo.pk], "reparto": str(self.reparto.pk),
             "mansioni_rischio": [self.rischio.pk], "n_righe": "3",
-            "r0_nome": "Lettura disegno", "r0_livello_minimo": "L", "r0_bloccante": "on",
-            "r0_requisito": f"qualifica:{self.qualifica.pk}",
-            "r1_nome": "", "r2_nome": "Uso calibro", "r2_livello_minimo": "U",
+            "r0_nome": "Lettura disegno", "r0_requisito": f"qualifica:{self.qualifica.pk}",
+            "r1_nome": "", "r2_nome": "Uso calibro",
         })
         m = CompetenzaSkm.objects.get(display="Collaudo T")
         self.assertRedirects(r, reverse("anagrafica:mansionario_mansione", args=[m.pk]),
@@ -123,8 +123,8 @@ class WizardTests(_Base):
         self.assertEqual(list(m.ruoli.all()), [self.ruolo])
         self.assertEqual(list(m.mansioni_rischio.all()), [self.rischio])
         voci = list(VoceMacchinaCatalogo.objects.filter(mansione=m).order_by("ordine"))
-        self.assertEqual([(v.nome, v.livello_minimo, v.bloccante, v.qualifica_id) for v in voci],
-                         [("Lettura disegno", "L", True, self.qualifica.pk), ("Uso calibro", "U", False, None)])
+        self.assertEqual([(v.nome, v.qualifica_id) for v in voci],
+                         [("Lettura disegno", self.qualifica.pk), ("Uso calibro", None)])
 
     def test_errore_competenze_non_crea_niente(self):
         r = self.client.post(self._url(), {"nome": "Collaudo T", "n_righe": "2",
@@ -143,6 +143,7 @@ class WizardTests(_Base):
 class RegoleTests(_Base):
     def setUp(self):
         super().setUp()
+        regole_di_prima()
         self.config = SkillMatrixConfig.get_instance()
         self.v1 = comp.salva_competenza(self.processo, nome="A", livello_minimo="I")
         self.v2 = comp.salva_competenza(self.processo, nome="B", livello_minimo="I", bloccante=True)

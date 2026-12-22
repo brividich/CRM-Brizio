@@ -7,18 +7,20 @@ from django.core.management import call_command
 from django.urls import reverse
 
 from .models import (
-    AbilitazioneMacchina, AbilitazioneMacchinaStorico, AbilitazioneMacchinaVoce, DipendenteQualifica,
+    AbilitazioneMacchina, AbilitazioneMacchinaStorico, DipendenteQualifica, LivelloCompetenza,
     SkillMatrixConfig, TipoQualifica, ValutazioneCompetenzaStorico,
 )
 from .services import competenze_ricalcolo as ric
 from .services import mansionario_competenze as comp
 from .services import mansionario_struttura as svc
 from .tests_struttura import _Base
+from .tests_mansionario import regole_di_prima
 
 
 class RicalcoloCompetenzeTests(_Base):
     def setUp(self):
         super().setUp()
+        regole_di_prima()
         self.patentino = TipoQualifica.objects.create(nome="Patentino sbavatore sintetico")
         self.uso = comp.salva_competenza(self.processo, nome="Uso sbavatore", livello_minimo="U", bloccante=True,
                                          qualifica_id=self.patentino.pk)
@@ -31,7 +33,7 @@ class RicalcoloCompetenzeTests(_Base):
         with self.captureOnCommitCallbacks(execute=True):
             svc.assegna(self.processo, legacy_anagrafica_id=self.p1.pk, livello="U", user=self.admin)
         ab = self._ab()
-        self.assertFalse(AbilitazioneMacchinaVoce.objects.filter(abilitazione=ab).exists())  # resta «da valutare»
+        self.assertFalse(LivelloCompetenza.objects.filter(legacy_anagrafica_id=self.p1.pk).exists())  # resta «da valutare»
         self.assertEqual(ab.livello, "L")  # non abilitato: sotto la soglia U, non operativo
         self.assertIn("partenza U → L", AbilitazioneMacchinaStorico.objects.filter(
             competenza=self.processo).order_by("-id").first().note)
@@ -110,4 +112,4 @@ class RicalcoloCompetenzeTests(_Base):
         self.client.force_login(get_user_model().objects.create_user("cmp_nessuno", "n@example.invalid", "x"))
         self.client.post(reverse("anagrafica:mansionario_voce_livello", args=[self.processo.pk, ab.pk, self.uso.pk]),
                          {"livello": "O"})
-        self.assertFalse(AbilitazioneMacchinaVoce.objects.filter(abilitazione=ab).exists())
+        self.assertFalse(LivelloCompetenza.objects.filter(legacy_anagrafica_id=self.p1.pk).exists())

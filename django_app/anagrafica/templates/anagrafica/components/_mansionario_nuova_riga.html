@@ -1,10 +1,6 @@
 {% comment %}Riga competenza del wizard «Nuova mansione». i = indice; riga = dict o None.{% endcomment %}
 <tr data-mnw-riga>
   <td><input type="text" name="r{{ i }}_nome" value="{{ riga.nome|default:'' }}" maxlength="150" placeholder="Es. Lettura del disegno" aria-label="Nome della competenza" data-c="nome"></td>
-  <td><select name="r{{ i }}_livello_minimo" aria-label="Livello minimo" data-c="min">
-    {% for codice, etichetta in livelli_label %}<option value="{{ codice }}"{% if riga and codice == riga.livello_minimo or not riga and codice == "U" %} selected{% endif %}>{{ codice }} · {{ etichetta }}</option>{% endfor %}
-  </select></td>
-  <td class="mst-c"><input type="checkbox" name="r{{ i }}_bloccante"{% if riga.bloccante %} checked{% endif %} aria-label="Bloccante" data-c="bl"></td>
   <td><select name="r{{ i }}_requisito" aria-label="Requisito formale" data-c="req">
     <option value="">solo esperienza</option>
     {% if corsi_opts %}<optgroup label="Corso valido">{% for c in corsi_opts %}<option value="corso:{{ c.id }}"{% if riga.corso_id == c.id %} selected{% endif %}>{{ c.titolo|truncatechars:60 }}</option>{% endfor %}</optgroup>{% endif %}

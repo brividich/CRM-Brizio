@@ -29,7 +29,7 @@ def _conta_asset(asset_id, livello_minimo) -> int:
     soglia_ord = ordinale_livello(livello_minimo)
     cessati = cessati_legacy_ids()
     candidati = [
-        ab for ab in (AbilitazioneMacchina.objects.filter(asset_id=asset_id).prefetch_related("voci"))
+        ab for ab in (AbilitazioneMacchina.objects.filter(asset_id=asset_id))
         if ab.stato == AbilitazioneMacchina.STATO_ATTIVA and ab.in_lista and ab.conteggiabile_nel_carico
         and ab.ordinale >= soglia_ord and ab.legacy_anagrafica_id not in cessati
     ]

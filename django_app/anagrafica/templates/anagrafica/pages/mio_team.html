@@ -92,7 +92,7 @@ body.theme-dark .mt-sotto, body.theme-dark .es-s-tab td small.mt-sotto { color:#
             <thead><tr><th>Mansione</th><th>Livello</th><th>Stato</th></tr></thead>
             <tbody>{% for m in persona.mansioni %}<tr>
               <td><b>{{ m.nome }}</b></td>
-              <td>{% include "anagrafica/partials/_esplora_livello.html" with l=m.livello %}</td>
+              <td>{% include "anagrafica/partials/_esplora_livello.html" with l=m.livello vuoto="Nessun livello" %}</td>
               <td><span class="es-s-stato es-s-stato-{{ m.tono }}">{{ m.stato }}</span></td>
             </tr>{% endfor %}</tbody>
           </table></div>

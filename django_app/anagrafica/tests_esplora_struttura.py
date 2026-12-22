@@ -71,7 +71,7 @@ class ScendereTests(_Base):
         self.assertEqual([v["nome"] for v in self.colonna(r, "competenza")], ["Set-up F1"])
         r = self.get(centro=self.centro.pk, area=self.in1.pk, ruolo=self.op.pk, mansione=self.fresa.pk, competenza=self.voce.pk)
         self.assertEqual(r.context["dettaglio"]["tipo"], "Competenza")
-        self.assertEqual(dict(r.context["dettaglio"]["dati"])["Bloccante"], "Sì")
+        self.assertNotIn("Bloccante", dict(r.context["dettaglio"]["dati"]))
 
     def test_la_voce_scelta_e_evidenziata_a_ogni_livello(self):
         r = self.get(centro=self.centro.pk, area=self.in1.pk, ruolo=self.op.pk, mansione=self.fresa.pk)
@@ -351,8 +351,7 @@ class VistaSempliceTests(_Base):
 
     def test_competenze_e_persone_della_mansione(self):
         s = self._mansione().context["semplice"]
-        self.assertEqual([(c["nome"], c["livello"]["codice"], c["livello"]["parola"], c["bloccante"]) for c in s["competenze"]],
-                         [("Set-up F1", "U", "autonomo", True)])
+        self.assertEqual([(c["nome"], c["requisito"]) for c in s["competenze"]], [("Set-up F1", "")])
         riga = s["persone_mansione"][0]
         self.assertEqual(riga["livello"]["codice"], "U")
         self.assertIn(riga["stato"], {"Abilitato", "In addestramento", "Non abilitato"})

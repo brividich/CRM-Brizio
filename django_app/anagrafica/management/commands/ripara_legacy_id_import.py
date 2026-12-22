@@ -63,7 +63,7 @@ TARGET_MODELS = [
     # MPQ
     "AbilitazioneProcesso",
     # skill matrix
-    "AbilitazioneMacchina", "AbilitazioneMacchinaStorico", "ContinuitaOperativa",
+    "AbilitazioneMacchina", "AbilitazioneMacchinaStorico", "LivelloCompetenza", "ContinuitaOperativa",
     "SkmCorsiAttivati",
     # visite mediche
     "VisitaMedica",
