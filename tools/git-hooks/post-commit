@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Dopo `git commit -- <file>`: riporta nell'indice vero il tema scuro che pre-commit ha messo nel commit.
+NOTA=$(git rev-parse --git-path tema-scuro-indice)
+[ -f "$NOTA" ] || exit 0
+while read -r MODO PRIMA DOPO FILE; do
+  QUI=$(git ls-files -s -- "$FILE" | cut -d' ' -f2)
+  if [ "$QUI" = "$PRIMA" ]; then git update-index --cacheinfo "$MODO,$DOPO,$FILE"; fi
+done < "$NOTA"
+rm -f "$NOTA"
+exit 0

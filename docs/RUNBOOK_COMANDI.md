@@ -247,7 +247,7 @@ Ordine tipico di un rilascio (parametri esatti nell'header di ciascuno script so
 | Cmd | | Cosa fa |
 |---|---|---|
 | `.\tools\update-deps.ps1` | 🟢 | Aggiorna/compila le dipendenze (`requirements`) |
-| `.\tools\install-git-hooks.ps1` | 🟢 | Installa gli hook Git del repo |
+| `.\tools\install-git-hooks.ps1` | 🟢 | Installa gli hook Git del repo (blocco segreti, tema scuro automatico) |
 | `.\tools\build_anomalie_ui.ps1` | 🟡 | Build della UI React del modulo anomalie |
 | `.\tools\check_migra_formazione.ps1` | 🟢 | Verifica la migrazione formazione DEV→PROD |
 | `python django_app\manage.py deduplicate_nav` | 🟡 | Deduplica le voci del navigation registry |
