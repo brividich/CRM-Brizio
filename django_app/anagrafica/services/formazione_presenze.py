@@ -22,48 +22,67 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 
 
-def applica_firme_lezione(lezione, firme: dict, *, utente=None, metodo: str = "UPLOAD") -> list:
-    """Registra le firme sulla giornata. Ritorna gli iscritti toccati.
+def applica_firme_lezione(lezione, firme: dict, *, utente=None, metodo: str = "UPLOAD",
+                          sostituisci: bool = False) -> EsitoPresenze:
+    """Registra sulla giornata le firme lette dal foglio.
 
     `firme` è `{legacy_anagrafica_id: (firma_ingresso, firma_uscita)}`.
-    Lo stato diventa `PRESENTE` con entrambe le firme, `PARZIALE` con una sola.
-    """
+    Presenza nuova: `PRESENTE` con entrambe le firme, `PARZIALE` con una sola.
+
+    Presenza già registrata: il foglio **aggiunge** le firme mancanti e basta. Stato, ore, orari e
+    firme già raccolte (telefono compreso) restano; chi risulta assente finisce in ``saltati``.
+    Con ``sostituisci`` (scelta esplicita di una persona) lo stato diventa quello del foglio.
+    ``fatti`` = persone scritte; ``ritocchi`` = voci di audit, che scrive chi chiama."""
+    from django.db import transaction
     from django.utils import timezone
 
-    from ..models_formazione import TrainingLessonAttendance
+    from ..models_formazione import TrainingLessonAttendance as Presenza
+    from ..views.formazione import _ricalcola_presenze_iscrizioni
     from .formazione_integrita import verifica_edizione_modificabile
+    from .training_turni import iscritti_attesi_lezione
 
     # Edizione chiusa: le presenze sono già l'evidenza degli attestati.
     verifica_edizione_modificabile(lezione.sessione)
-    from .training_turni import iscritti_attesi_lezione
 
     adesso = timezone.now()
-    toccati = []
-
-    for iscritto in iscritti_attesi_lezione(lezione.sessione, lezione):
-        ingresso, uscita = firme.get(iscritto.legacy_anagrafica_id, (False, False))
-        if not ingresso and not uscita:
-            continue
-
-        presenza, _ = TrainingLessonAttendance.objects.get_or_create(
-            lezione=lezione, legacy_anagrafica_id=iscritto.legacy_anagrafica_id,
-            defaults={"registrato_da": utente},
-        )
-        presenza.firma_ingresso = ingresso
-        presenza.firma_uscita = uscita
-        presenza.signature_status = "FIRMATO"
-        presenza.signature_method = metodo
-        presenza.signed_at = adesso
-        presenza.stato_presenza = "PRESENTE" if (ingresso and uscita) else "PARZIALE"
-        presenza.registrato_da = utente
-        presenza.save()
-        toccati.append(iscritto)
-
-    if toccati:
-        from ..views.formazione import _ricalcola_presenze_iscrizioni
-        _ricalcola_presenze_iscrizioni(lezione.sessione, toccati)
-
-    return toccati
+    esito, scritti = EsitoPresenze(), []
+    firmati = [e for e in iscritti_attesi_lezione(lezione.sessione, lezione)
+               if any(firme.get(e.legacy_anagrafica_id, ()))]
+    with transaction.atomic():
+        for iscritto in firmati:
+            lid = iscritto.legacy_anagrafica_id
+            ingresso, uscita = map(bool, firme[lid])
+            p, nuova = Presenza.objects.select_for_update().get_or_create(
+                lezione=lezione, legacy_anagrafica_id=lid,
+                defaults={"enrollment": iscritto, "registrato_da": utente, "firma_ingresso": ingresso,
+                          "firma_uscita": uscita, "signature_status": "FIRMATO", "signature_method": metodo,
+                          "signed_at": adesso, "stato_presenza": "PRESENTE" if ingresso and uscita else "PARZIALE"})
+            if not nuova:
+                if p.stato_presenza.startswith("ASSENTE") and not sostituisci:
+                    esito.saltati[lid] = "risulta assente"
+                    continue
+                foto, era_firmata, firma_prima = _foto(p), firmata(p), p.signature_status
+                aggiunte = [n for n, c, v in (("ingresso", "firma_ingresso", ingresso), ("uscita", "firma_uscita", uscita))
+                            if v and not getattr(p, c)]
+                p.firma_ingresso, p.firma_uscita = p.firma_ingresso or ingresso, p.firma_uscita or uscita
+                dal_foglio = "PRESENTE" if p.firma_ingresso and p.firma_uscita else "PARZIALE"
+                # «Parziale» senza ore = solo la firma mancante l'aveva reso tale.
+                completa = foto["stato_presenza"] == "PARZIALE" and foto["ore_effettive"] is None
+                if (sostituisci or completa) and p.stato_presenza != dal_foglio:
+                    p.stato_presenza, p.ore_effettive = dal_foglio, None
+                    p.registrato_da = utente
+                if not aggiunte and p.stato_presenza == foto["stato_presenza"]:
+                    continue
+                if p.signature_status != "FIRMATO":
+                    p.signature_status, p.signature_method, p.signed_at = "FIRMATO", metodo, adesso
+                p.save()
+                if voce := _ritocco(p, foto, era_firmata, firma_prima):
+                    esito.ritocchi.append({**voce, "origine": "foglio firme", "firme_aggiunte": aggiunte})
+            esito.fatti.append(lid)
+            scritti.append(iscritto)
+        if scritti:
+            _ricalcola_presenze_iscrizioni(lezione.sessione, scritti)
+    return esito
 
 
 # ── Presenze segnate da una persona: una o molte, e il loro «Annulla» ────────

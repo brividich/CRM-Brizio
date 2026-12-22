@@ -931,6 +931,8 @@ GUIDA = {
                     "Onboarding: le voci automatiche (visita, corso, DPI, account) hanno il pulsante per farle; quando "
                     "non resta niente da spuntare compare «✓ Chiudi la pratica».",
                     "Registro presenze: in alto «Lezione N →» per la successiva; all'ultima, «Esiti e completamenti →».",
+                    "Foglio firme: a chi ha già una presenza si aggiungono solo le firme mancanti; chi risulta assente viene "
+                    "segnalato. Presenza parziale: valgono le ore scritte, senza ore metà giornata.",
                 ]),
             ],
         },

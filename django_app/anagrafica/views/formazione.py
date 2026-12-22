@@ -3731,7 +3731,12 @@ def _crea_employee_record(enrollment: TrainingEnrollment, created_by) -> Trainin
     Ritorna None se il record esiste già (idempotente).
     Segna TrainingDeadline.needs_refresh=True per invalidare la cache scadenze.
     """
-    if hasattr(enrollment, "record_completamento") and enrollment.record_completamento_id:
+    esistente = TrainingEmployeeRecord.objects.filter(enrollment_id=enrollment.pk).first()
+    if esistente is not None:
+        # Già a libretto: vale quel completamento, l'iscrizione ne riprende la data.
+        if enrollment.data_completamento != esistente.data_completamento:
+            enrollment.data_completamento = esistente.data_completamento
+            enrollment.save(update_fields=["data_completamento"])
         return None
 
     corso    = enrollment.sessione.corso
@@ -5058,11 +5063,9 @@ def formazione_registro_autocompila(request, sessione_id: int, lezione_id: int):
     """Autocompila le presenze di una lezione dal **registro firme** firmato.
 
     Per ogni iscritto *atteso* alla lezione (rispetta i turni) imposta firma
-    ingresso/uscita in base ai campi spuntati nel modulo (= "a seconda dei campi
-    firmati"), lo stato presenza (PRESENTE se entrambe, PARZIALE se una sola),
-    ``signature_status=FIRMATO`` / ``signature_method=UPLOAD`` / ``signed_at``, e
-    ricalcola ore/percentuale dell'iscrizione. Gli iscritti senza alcuna firma
-    spuntata non vengono toccati.
+    ingresso/uscita in base ai campi spuntati nel modulo e ricalcola ore e percentuale.
+    Chi non ha firme spuntate non viene toccato; a chi ha già una presenza si aggiungono solo
+    le firme mancanti, salvo ``sostituisci=1`` (regole in ``applica_firme_lezione``).
     """
     if not _helpers._can_edit_formazione(request):
         messages.error(request, "Non hai i permessi per gestire le presenze.")
@@ -5085,15 +5088,25 @@ def formazione_registro_autocompila(request, sessione_id: int, lezione_id: int):
         )
         for e in iscritti_attesi_lezione(sessione, lezione)
     }
-    n = len(applica_firme_lezione(lezione, firme, utente=request.user))
+    esito = applica_firme_lezione(lezione, firme, utente=request.user,
+                                  sostituisci=request.POST.get("sostituisci") == "1")
+    n = len(esito.fatti)
+    from ..views_aula import presenze_audit
+    presenze_audit(request, lezione, esito)
+    if esito.saltati:
+        nomi = _helpers._build_nomi_map()
+        messages.warning(request, "Hanno firmato ma risultano assenti, presenza non cambiata: "
+                         + ", ".join(sorted(nomi.get(i, f"#{i}") for i in esito.saltati)) + ".")
 
     if n:
         _helpers._audit_safe(request, "formazione_registro_autocompila", "formazione", {
             "sessione_id": sessione_id, "lezione_id": lezione_id, "iscritti": n,
         })
-        messages.success(request, f"Presenze autocompilate dal registro per {n} iscritti.")
-    else:
+        messages.success(request, f"Presenze compilate dal registro per {n} iscritti.")
+    elif not any(any(f) for f in firme.values()):
         messages.info(request, "Nessuna firma selezionata: nessuna presenza modificata.")
+    elif not esito.saltati:
+        messages.info(request, "Le firme indicate erano già registrate: niente da cambiare.")
     return redirect("anagrafica:formazione_lezione_presenze", sessione_id=sessione_id, lezione_id=lezione_id)
 
 

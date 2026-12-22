@@ -48,7 +48,8 @@ body.theme-dark .sc-si{color:#86efac}
     <p style="font-size:12.5px;color:#64748b;margin:0 0 14px;">
       Questa è una <strong>proposta</strong> letta dalla scansione, non una registrazione.
       Controlla le spunte — in particolare le righe evidenziate, dove il segno è troppo debole per
-      decidere — e conferma. Chi resta senza spunte <strong>non viene modificato</strong>.
+      decidere — e conferma. Chi resta senza spunte <strong>non viene modificato</strong>; a chi ha già
+      una presenza si aggiungono solo le firme mancanti.
     </p>
 
     <form method="post" action="{% url 'anagrafica:formazione_registro_autocompila' sessione.pk lezione.pk %}">
@@ -90,6 +91,10 @@ body.theme-dark .sc-si{color:#86efac}
         </table>
       </div>
 
+      <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;margin-top:12px;">
+        <input type="checkbox" name="sostituisci" value="1">
+        Cambia anche lo stato di chi ha già una presenza registrata
+      </label>
       <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px;">
         <a class="hr-btn" href="{% url 'anagrafica:formazione_lezione_presenze' sessione.pk lezione.pk %}">Annulla</a>
         <button type="submit" class="hr-btn hr-btn-primary">Conferma le presenze</button>
