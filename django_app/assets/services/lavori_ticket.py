@@ -11,6 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
+from urllib.parse import urlencode
 
 from django.urls import reverse
 
@@ -152,14 +153,20 @@ def costo_totale(lavori) -> Decimal:
     return sum((x.resolved_total_cost_eur or Decimal("0") for x in lavori), Decimal("0"))
 
 
-def url_nuova_straordinaria(request, asset) -> str:
-    """Modulo «Nuovo ticket» con l'asset gia' scelto; vuoto se la persona non puo' aprirne."""
-    from tickets.views import _can_open_tickets
-
+def tipo_straordinaria(asset) -> str:
+    """Su PC, server e stampanti il guasto lo segue l'IT, sul resto la manutenzione."""
     from .it_presentation import it_context
 
-    # Su PC, server e stampanti il guasto lo segue l'IT.
-    tipo = "IT" if it_context(asset) is not None else "MAN"
+    return "IT" if it_context(asset) is not None else "MAN"
+
+
+def url_nuova_straordinaria(request, asset, **precompila) -> str:
+    """Modulo «Nuovo ticket» con l'asset gia' scelto; vuoto se la persona non puo' aprirne.
+
+    ``precompila``: titolo, descrizione (valori proposti, l'utente li controlla)."""
+    from tickets.views import _can_open_tickets
+
+    tipo = tipo_straordinaria(asset)
     if not _can_open_tickets(request, tipo):
         return ""
-    return f"{reverse('tickets:nuovo')}?tipo={tipo}&asset={asset.pk}"
+    return f"{reverse('tickets:nuovo')}?{urlencode({'tipo': tipo, 'asset': asset.pk, **precompila})}"

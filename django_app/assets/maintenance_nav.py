@@ -110,16 +110,13 @@ MAINTENANCE_NAV: tuple[NavGroup, ...] = (
                     "periodic_check_layout_image", "periodic_check_intake", "periodic_check_intake_scan",
                 }),
             ),
-            NavItem(
-                "interventi",
-                "Interventi",
-                "wo_list",
-                sidebar_code="maintenance_interventi",
-                routes=frozenset({"wo_view", "wo_create", "wo_close", "wo_campaign_create"}),
-            ),
             # Dashboard officina: stato macchine e reparti, prima raggiungibile solo dall'elenco asset.
             NavItem("officina", "Officina", "work_machine_dashboard", sidebar_code="maintenance_officina"),
-            NavItem("storico", "Storico", "maintenance_history", sidebar_code="maintenance_storico"),
+            # Gli ordini di lavoro non si creano piu': elenco e schede restano raggiungibili dallo Storico.
+            NavItem(
+                "storico", "Storico", "maintenance_history", sidebar_code="maintenance_storico",
+                routes=frozenset({"wo_list", "wo_view", "wo_create", "wo_close", "wo_campaign_create", "wo_da_sistemare"}),
+            ),
             # Segnalazione rapida di un guasto (ticket MAN): il punto d'ingresso del
             # lavoro correttivo, prima fuori dal menu.
             NavItem("segnala", "Segnala guasto", "asset_quick_report", sidebar_code="maintenance_segnala"),

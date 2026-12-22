@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Ordini di lavoro: non se ne creano più (22/12/2026)
+- Nuovo intervento, campagne, OdL dalle scadenze, «Genera rapporto», anomalie e verifiche dopo «Risolto temporaneamente» passano a ticket o registrazione della scadenza (`ASSETS_ODL_CREAZIONE`, di serie spento). Gli OdL conclusi sono in sola lettura.
+- Nuova pagina «Interventi da sistemare» (`assets/workorders/close/aperti/`, `assets/services/odl_dismissione.py`): per ogni OdL aperto ticket, Scadenzario, annulla o chiudi.
+- «Interventi» fuori da menu e sidebar (migrazione assets 0192), campanella su «Da fare», riquadri OdL di dashboard e Panoramica visibili solo se ce ne sono di aperti; fermi e costi aprono il report «Costi e ore». Serve `migrate`.
+
 ### Manutenzione straordinaria nei ticket (22/12/2026)
 - «+ Straordinaria», «Apri ticket manutenzione» e «Registra» della scheda asset aprono un ticket con l'asset già scelto (IT su PC e server); dal ticket non si creano più ordini di lavoro (`tickets/views.py` risponde 410) e quelli esistenti restano visibili.
 - Nuovo `assets/services/lavori_ticket.py`: i ticket di manutenzione risolti o chiusi entrano in costi dell'asset, budget, MTTR, fermi, report «Costi e ore», report 90 giorni e scheda della ditta. Un ticket con il suo OdL si conta una volta.

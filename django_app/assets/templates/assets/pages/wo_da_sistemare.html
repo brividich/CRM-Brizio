@@ -1,0 +1,61 @@
+{% extends "assets/base_shell.html" %}
+
+{% block title %}Interventi da sistemare{% endblock %}
+{% block assets_shell_head %}{% include "assets/components/maintenance_domain_styles.html" %}
+<style>
+.ods-scelte{display:flex;gap:14px;flex-wrap:wrap}.ods-scelte label{display:inline-flex;gap:6px;align-items:center;cursor:pointer;min-height:32px}.ods-scelte{align-items:center}.ods-scelte .ods-chiudi{display:inline-flex;align-items:center;min-height:32px;margin:0;position:static}
+.ods-barra{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 12px}
+</style>{% endblock %}
+{% block assets_shell_title %}Interventi da sistemare{% endblock %}
+{% block assets_shell_subtitle %}<p>Gli ordini di lavoro non si usano più. Per ognuno di quelli ancora aperti scegli cosa farne.</p>{% endblock %}
+{% block assets_shell_toolbar %}<a class="btn btn-secondary" href="{% url 'assets:guida' %}#odl-da-sistemare">? Guida</a>{% endblock %}
+
+{% block assets_shell_content %}
+{% if righe %}
+<form method="post">
+  {% csrf_token %}
+  <div class="ods-barra">
+    <strong>{{ righe|length }} apert{{ righe|length|pluralize:"o,i" }}</strong>
+    {% if n_proposte %}<button type="button" class="btn btn-secondary" data-ods-proposte>Usa le proposte ({{ n_proposte }})</button>{% endif %}
+    <button type="button" class="btn btn-secondary" data-ods-azzera>Azzera le scelte</button>
+    <button type="submit" class="btn btn-primary" data-ods-applica disabled>Applica</button>
+  </div>
+  <div class="md-section"><div class="md-scroll">
+    <table class="md-table" data-fm-hide-search="1">
+      <thead><tr><th>Intervento</th><th>Asset</th><th>Assegnato a</th><th>Aperto il</th><th>Cosa ne faccio</th></tr></thead>
+      <tbody>
+      {% for r in righe %}
+        <tr data-ods-riga data-proposta="{{ r.proposta }}">
+          <td><a class="md-asset" href="{% url 'assets:wo_view' r.pk %}">{{ r.title }}</a><span class="md-sub">n. {{ r.pk }} · {{ r.get_kind_display }}{% if r.supplier %} · {{ r.supplier }}{% endif %}</span></td>
+          <td>{% firstof r.asset.asset_tag r.asset.name %}<span class="md-sub">{{ r.asset.name }}</span></td>
+          <td>{% if r.assigned_to %}{% firstof r.assigned_to.get_full_name r.assigned_to.username %}{% else %}<span class="md-sub">nessuno</span>{% endif %}</td>
+          <td class="md-nowrap">{{ r.opened_at|date:"d/m/Y" }}</td>
+          <td>
+            <div class="ods-scelte">
+              {% if not r.n_scadenze %}<label><input type="radio" name="odl-{{ r.pk }}" value="ticket"> {% if r.ticket_id %}Continua nel ticket{% else %}Trasforma in ticket{% endif %}</label>{% endif %}
+              <label><input type="radio" name="odl-{{ r.pk }}" value="annulla"> {% if r.n_scadenze %}Rimanda allo Scadenzario ({{ r.n_scadenze }}){% else %}Annulla{% endif %}</label>
+              <a class="ods-chiudi" href="{% url 'assets:wo_close' r.pk %}">È già fatto: chiudilo</a>
+            </div>
+            <span class="md-sub">{% if r.proposta %}Proposta: {% endif %}{{ r.proposta_motivo }}</span>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div></div>
+</form>
+<script>
+(function(){
+  var applica=document.querySelector('[data-ods-applica]'),righe=document.querySelectorAll('[data-ods-riga]');
+  function conta(){var n=document.querySelectorAll('[data-ods-riga] input:checked').length;applica.disabled=!n;applica.textContent=n?'Applica a '+n:'Applica';}
+  document.addEventListener('change',conta);
+  var p=document.querySelector('[data-ods-proposte]');
+  if(p)p.addEventListener('click',function(){righe.forEach(function(r){var i=r.dataset.proposta&&r.querySelector('input[value="'+r.dataset.proposta+'"]');if(i)i.checked=true;});conta();});
+  document.querySelector('[data-ods-azzera]').addEventListener('click',function(){righe.forEach(function(r){r.querySelectorAll('input').forEach(function(i){i.checked=false;});});conta();});
+  conta();
+})();
+</script>
+{% else %}
+<div class="md-section"><p class="md-empty">Nessun ordine di lavoro aperto. Quelli conclusi sono nello <a href="{% url 'assets:maintenance_history' %}">Storico</a>.</p></div>
+{% endif %}
+{% endblock %}

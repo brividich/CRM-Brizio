@@ -63,6 +63,7 @@ from .models import (
 from . import registra_insieme
 from .registro_permessi import MODULO_MANUTENZIONE
 from .services import maintenance_domain as domain
+from .services.lavori_ticket import ticket_straordinari
 from .services import maintenance_history_import as history_import
 from .services.visibilita import filtra as filtra_visibili
 from .services.visibilita import filtra_odl, filtra_per_asset, filtra_piani, ids_visibili
@@ -1355,6 +1356,7 @@ def _responsabile_response(request: HttpRequest) -> HttpResponse:
             if not r["overdue"] and today <= r["occurrence"].due_date <= week_end
         ),
         "interventi_aperti": kpi["workorders_open"],
+        "straordinarie_aperte": ticket_straordinari(conclusi=False, request=request).count(),
         "puntualita_90_pct": sintesi["puntualita_90_pct"],
         "puntualita_90_misurabile": sintesi["puntualita_90_misurabile"],
         "concluse_90": sintesi["concluse_90"],
@@ -2449,6 +2451,11 @@ def occurrence_create_workorder(request: HttpRequest) -> HttpResponse:
     from core.redirects import safe_next
 
     back = safe_next(request, request.POST.get("next"), reverse("assets:maintenance_da_fare"))  # audit B4
+    from .services.odl_dismissione import creazione_attiva
+
+    if not creazione_attiva():
+        messages.info(request, "Gli ordini di lavoro non si creano più: registra le manutenzioni con «Registra» o «Registra tutte».")
+        return redirect(back)
     if not can_plan_maintenance(request):
         return _deny(request, "Non hai i permessi per pianificare gli ordini di lavoro.")
 
@@ -3277,6 +3284,18 @@ def occurrence_followup_create(request: HttpRequest, occurrence_id: int) -> Http
     checklist_item_id = _as_int(request.GET.get("step"), default=0) or _as_int(
         request.POST.get("checklist_item"), default=0
     )
+    from .services.odl_dismissione import creazione_attiva
+
+    if not creazione_attiva():
+        from .services.lavori_ticket import url_nuova_straordinaria
+
+        descrizione = f"Emersa durante «{occurrence.plan.label}» del {occurrence.due_date:%d/%m/%Y}."
+        voce = occurrence.work_order.checklist_items.filter(pk=checklist_item_id).first() if occurrence.work_order_id else None
+        if voce is not None:
+            descrizione += f" Controllo: {voce}."
+        url = url_nuova_straordinaria(request, occurrence.asset, titolo=f"Anomalia rilevata — {occurrence.asset.asset_tag}",
+                                      descrizione=descrizione)
+        return redirect(url) if url else _deny(request, "Non hai i permessi per aprire un ticket di manutenzione.")
 
     if request.method == "POST":
         form = FollowUpForm(request.POST)

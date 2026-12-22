@@ -263,8 +263,8 @@ _WIDGET_META: dict[str, dict] = {
     "scadenze_scadute": {"label": "Scadenze scadute", "icon": "alert-triangle", "color": "red"},
     "scadenze_30gg": {"label": "Scadenze 30 gg", "icon": "clock", "color": "yellow"},
     "scadenze_90gg": {"label": "Scadenze 90 gg", "icon": "calendar", "color": "slate"},
-    "wo_aperte": {"label": "OdL aperte", "icon": "clipboard-list", "color": "blue"},
-    "wo_chiuse_mese": {"label": "OdL chiuse (mese)", "icon": "clipboard-check", "color": "green"},
+    "wo_aperte": {"label": "Interventi aperti", "icon": "clipboard-list", "color": "blue"},
+    "wo_chiuse_mese": {"label": "Interventi chiusi (mese)", "icon": "clipboard-check", "color": "green"},
     "verifiche_scadute": {"label": "Piani scaduti", "icon": "shield-alert", "color": "red"},
     "verifiche_30gg": {"label": "Piani in scadenza 30 gg", "icon": "shield-check", "color": "yellow"},
     "asset_per_stato": {"label": "Asset per stato", "icon": "bar-chart", "color": "slate"},
@@ -312,6 +312,10 @@ def _compute_dashboard_kpis(request: HttpRequest, today: date) -> dict:
     wo_chiuse_mese = wo_qs.filter(
         status=WorkOrder.STATUS_DONE, closed_at__date__gte=first_day_month
     ).count()
+    from ..services.lavori_ticket import ticket_straordinari
+
+    # Le straordinarie concluse nei ticket contano come gli OdL.
+    wo_chiuse_mese += ticket_straordinari(request=request).filter(closed_at__date__gte=first_day_month).count()
 
     # Verifiche periodiche
     pv_qs = PeriodicVerification.objects.filter(is_active=True, is_legacy=False, next_verification_date__isnull=False)
@@ -517,13 +521,17 @@ def _dashboard_deadlines(request: HttpRequest, today: date, limit: int = 8) -> d
 def _dashboard_launcher(request: HttpRequest, counters: dict) -> list[dict]:
     """Collegamenti alle parti principali del modulo, filtrati con la stessa
     decisione ACL del middleware (fail-closed): non si mostrano porte chiuse."""
+    from ..services.odl_dismissione import creazione_attiva
+
     from core.middleware import acl_allows_path
 
     tiles = [
         ("inventory", "Inventario", "Tutti gli asset, filtri ed export", reverse("assets:asset_list"), counters.get("assets"), ""),
         ("hub", "Centro manutenzione", "Punto di partenza del manutentore", reverse("assets:maintenance_hub"), None, ""),
         ("todo", "Da fare", "Manutenzioni programmate aperte", reverse("assets:maintenance_da_fare"), counters.get("maintenance_overdue"), "red"),
-        ("workorders", "Ordini di lavoro", "Interventi aperti e chiusi", reverse("assets:wo_list"), counters.get("wo_open"), "amber"),
+        ("workorders", "Ordini di lavoro", "Interventi aperti e chiusi", reverse("assets:wo_list"), counters.get("wo_open"), "amber")
+        if creazione_attiva()
+        else ("workorders", "Storico", "Manutenzioni, interventi e ticket conclusi", reverse("assets:maintenance_history"), None, "amber"),
         ("shift", "Il mio lavoro", "Le manutenzioni e gli interventi tuoi e di nessuno", f"{reverse('assets:maintenance_da_fare')}?mio=1", counters.get("wo_mine"), "blue"),
         ("deadlines", "Scadenzario", "Scadenze di piani, adempimenti e contratti", reverse("assets:maintenance_scadenze"), counters.get("deadlines_overdue"), "red"),
         ("plans", "Piani di manutenzione", "Cicli e frequenze per asset", reverse("assets:maintenance_plan_list"), None, ""),

@@ -181,6 +181,8 @@ urlpatterns = [
         views_maintenance.workorder_close_if_complete,
         name="workorder_close_if_complete",
     ),
+    # Sotto il prefisso della chiusura: stessi permessi di chi chiude un intervento.
+    path("assets/workorders/close/aperti/", views.wo_da_sistemare, name="wo_da_sistemare"),
     path("assets/workorders/close/", views.workorder_close, name="wo_close"),
     path("assets/workorders/close/<int:id>/", views.workorder_close, name="wo_close"),
     path("assets/workorders/<int:id>/claim/", views.workorder_claim, name="wo_claim"),

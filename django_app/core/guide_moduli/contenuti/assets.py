@@ -215,6 +215,9 @@ GUIDA = {
                     "Manutenzione straordinaria: «+ Straordinaria» sulla scheda asset apre un ticket con l'asset già scelto "
                     "(ticket IT su PC e server). Ore, costi, fermo e ditta si scrivono nel ticket e, quando è risolto, entrano "
                     "nei costi dell'asset, nei report e nella scheda della ditta come gli interventi.",
+                    "Gli ordini di lavoro (OdL) non si creano più. Quelli rimasti aperti: «Panoramica → Interventi aperti → "
+                    "Sistemali», una scelta per riga (trasforma in ticket, rimanda allo Scadenzario, annulla, chiudi). Quelli "
+                    "conclusi sono in «Storico», in sola lettura.",
                     "Interventi (OdL) già presenti: «Chi lo esegue» Interno (già scelto: «Assegnato a» propone la "
                     "squadra manutenzione e il manutentore predefinito) o Esterno («Ditta esterna» obbligatoria: scrivi per "
                     "cercare fra i fornitori; se non c'è, «＋ Nuova ditta» la crea in anagrafica al salvataggio). La "
