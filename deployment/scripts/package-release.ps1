@@ -502,7 +502,7 @@ else {
             if ($LASTEXITCODE -ne 0) {
                 Write-Log "Tema scuro non aggiornato in automatico: decide il release guard." "WARN"
             }
-            Remove-Item -LiteralPath $darkScript -ErrorAction SilentlyContinue
+            [System.IO.File]::Delete($darkScript)
         }
     }
 
