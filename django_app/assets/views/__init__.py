@@ -138,6 +138,7 @@ from .layout import (  # noqa: F401
     plant_layout_editor,
     plant_layout_map,
 )
+from .odl_dismissione import wo_da_sistemare  # noqa: F401
 from .workorders import (  # noqa: F401
     il_mio_turno,
     workorder_campaign_create,

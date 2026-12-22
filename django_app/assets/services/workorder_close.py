@@ -247,7 +247,10 @@ def _close_locked(workorder_id, *, data: CloseData, user, identity: RequestIdent
         [WorkOrderExecutionDay(work_order=workorder, execution_date=day) for day in execution_days]
     )
 
+    from .odl_dismissione import crea_ticket, creazione_attiva
+
     follow_up = None
+    ticket_verifica = None
     if reopened_as_unresolved:
         workorder.outcome = esito
         workorder.save(update_fields=["outcome"])
@@ -258,7 +261,15 @@ def _close_locked(workorder_id, *, data: CloseData, user, identity: RequestIdent
             workorder.follow_up_date = data.follow_up_date
             outcome_fields.append("follow_up_date")
         workorder.save(update_fields=outcome_fields)
-        if esito == WorkOrder.OUTCOME_RESOLVED_TEMP:
+        if esito == WorkOrder.OUTCOME_RESOLVED_TEMP and not creazione_attiva():
+            entro = f" Verifica entro il {data.follow_up_date:%d/%m/%Y}." if data.follow_up_date else ""
+            ticket_verifica = crea_ticket(
+                asset=workorder.asset, titolo=f"Verifica: {workorder.title}", user=author, supplier=workorder.supplier,
+                assegnato=workorder.assigned_to,
+                descrizione=f"Verifica dell'intervento n. {workorder.id}, risolto temporaneamente il "
+                            f"{timezone.localtime(workorder.closed_at):%d/%m/%Y}.{entro}",
+            )
+        elif esito == WorkOrder.OUTCOME_RESOLVED_TEMP:
             follow_up = WorkOrder.objects.create(
                 asset=workorder.asset,
                 supplier=workorder.supplier,
@@ -332,6 +343,8 @@ def _close_locked(workorder_id, *, data: CloseData, user, identity: RequestIdent
             f"{closure_note} Intervento di verifica #{follow_up.id} creato "
             f"(verifica entro il {workorder.follow_up_date:%d/%m/%Y})."
         )
+    if ticket_verifica is not None:
+        closure_note = f"{closure_note} Verifica aperta con il ticket {ticket_verifica.numero_ticket}."
     if assignee_changed:
         closure_note = (
             f"{closure_note} Assegnatario aggiornato: {previous_assignee_label} → "
@@ -370,6 +383,8 @@ def _close_locked(workorder_id, *, data: CloseData, user, identity: RequestIdent
         success = "Intervento registrato come non risolto: resta aperto."
     if follow_up is not None:
         success = f"{success} Creato l'intervento di verifica #{follow_up.id}."
+    if ticket_verifica is not None:
+        success = f"{success} Per la verifica è aperto il ticket {ticket_verifica.numero_ticket}."
     if ticket_resolved:
         success = f"{success} La segnalazione {workorder.ticket.numero_ticket} e' ora Chiusa."
     messages = [success]

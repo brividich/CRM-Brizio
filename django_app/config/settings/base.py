@@ -998,6 +998,9 @@ TICKETS_PRIVATE_ROOT = Path(env("TICKETS_PRIVATE_ROOT", str(BASE_DIR / "media_pr
 # Dal QR pubblico dell'asset (senza login) si possono allegare foto/PDF ai ticket
 # aperti della macchina; i file nascono "da validare". False = interruttore di
 # emergenza: la landing torna in sola lettura.
+# Ordini di lavoro: non se ne creano piu' (ticket per le straordinarie, scadenze per il resto).
+# True riaccende creazione e modifica, solo per emergenza.
+ASSETS_ODL_CREAZIONE = env_bool("ASSETS_ODL_CREAZIONE", False)
 ASSETS_QR_PUBLIC_TICKET_UPLOAD = env_bool("ASSETS_QR_PUBLIC_TICKET_UPLOAD", True)
 # Allegati asset sensibili: storage privato con fallback compatibile sui file legacy in MEDIA_ROOT.
 ASSETS_PRIVATE_ROOT = Path(env("ASSETS_PRIVATE_ROOT", str(BASE_DIR / "media_private")))

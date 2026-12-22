@@ -1192,7 +1192,6 @@ def _default_sidebar_buttons(request: HttpRequest, rows: int = 25) -> list[dict]
     reports = reverse("assets:reports")
     it_reports = f"{reports}?scope=it"
     production_reports = f"{reports}?scope=production"
-    wo_list = reverse("assets:wo_list")
     asset_quick_report = reverse("assets:asset_quick_report")
     maintenance_todo = reverse("assets:maintenance_todo")
     maintenance_da_fare = reverse("assets:maintenance_da_fare")
@@ -1401,13 +1400,6 @@ def _default_sidebar_buttons(request: HttpRequest, rows: int = 25) -> list[dict]
             "url": production_reports,
             "is_subitem": True,
             "active": current_route == "reports" and current_report_scope == "production",
-        },
-        {
-            "section": AssetSidebarButton.SECTION_MAIN,
-            "label": "Interventi",
-            "url": wo_list,
-            "is_subitem": True,
-            "active": current_route in nav["maintenance_interventi"],
         },
         {
             "section": AssetSidebarButton.SECTION_MAIN,
@@ -1680,7 +1672,7 @@ def _default_sidebar_seed_rows() -> list[dict]:
             "is_subitem": True,
             "parent_code": "manutenzione_hub",
             "sort_order": 30,
-            "is_visible": True,
+            "is_visible": False,
         },
         {
             "code": "maintenance_piani",

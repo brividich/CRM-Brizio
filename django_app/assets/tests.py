@@ -3938,7 +3938,7 @@ class AssetsRoutingTests(TestCase):
         self.assertContains(hub_response, f'href="{reverse("assets:maintenance_responsabile")}">Panoramica</a>', html=False)
         self.assertContains(hub_response, f'href="{reverse("assets:calendario_asset")}">Calendario</a>', html=False)
         self.assertContains(hub_response, f'href="{reverse("assets:maintenance_scadenze")}">Scadenzario</a>', html=False)
-        self.assertContains(hub_response, f'href="{reverse("assets:wo_list")}">Interventi</a>', html=False)
+        self.assertNotContains(hub_response, f'href="{reverse("assets:wo_list")}">Interventi</a>', html=False)
         self.assertContains(hub_response, f'href="{reverse("assets:maintenance_history")}">Storico</a>', html=False)
         # KPI e' confluita nella Panoramica: niente piu' voce propria nella barra.
         self.assertNotContains(hub_response, '>KPI</a>', html=False)
@@ -3985,7 +3985,7 @@ class AssetsRoutingTests(TestCase):
         self.assertEqual(workorders_response.status_code, 200)
         self.assertContains(
             workorders_response,
-            f'class="as-section-tab active" href="{reverse("assets:wo_list")}" aria-current="page">Interventi</a>',
+            f'class="as-section-tab active" href="{reverse("assets:maintenance_history")}" aria-current="page">Storico</a>',
             html=False,
         )
         self.assertNotContains(workorders_response, "+ Nuovo intervento")

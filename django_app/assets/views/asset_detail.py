@@ -253,9 +253,25 @@ def asset_detail(request: HttpRequest, id: int | None = None) -> HttpResponse:
             if MaintenancePlanAssignment.objects.filter(legacy_rule_id=base_rule_id).exists():
                 messages.error(
                     request,
-                    "Questa manutenzione è già nei piani: registrala o mettila in un OdL da «Da fare» o dalla scheda del piano.",
+                    "Questa manutenzione è già nei piani: registrala da «Da fare» o dalla scheda del piano.",
                 )
                 return redirect("assets:asset_view", id=asset.id)
+
+            from ..services.odl_dismissione import creazione_attiva
+
+            if not creazione_attiva():
+                # Regola del vecchio metodo: diventa un piano e si registra la sua scadenza, senza OdL.
+                from ..models import MaintenanceOccurrence
+                from .maintenance_legacy import _porta_regole_nei_piani
+
+                plan_ids = _porta_regole_nei_piani([schedule_row["base_rule"]])
+                scadenza = MaintenanceOccurrence.objects.filter(
+                    asset=asset, plan_id__in=plan_ids, status=MaintenanceOccurrence.STATUS_OPEN
+                ).order_by("due_date", "id").first()
+                if scadenza is not None:
+                    return redirect("assets:occurrence_complete", scadenza.pk)
+                messages.info(request, "La manutenzione è nei piani: si registra dallo Scadenzario quando entra nel preavviso.")
+                return redirect(f"{reverse('assets:maintenance_scadenze')}?window=&asset={asset.id}")
 
             workorder = None
             created = False
