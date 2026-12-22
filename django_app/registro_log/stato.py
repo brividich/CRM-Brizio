@@ -21,6 +21,7 @@ from . import archivio, consulta, flussi, regole
 OK, ATTENZIONE, KO, INFO = "ok", "attenzione", "ko", "info"
 GIORNI_RICEVUTA = 8  # la ricevuta parte ogni lunedì: oltre 8 giorni ne è saltata una
 GIORNI_BACKUP = 8
+GIORNI_GIORNALIERO = 2  # oltre, il controllo giornaliero dell'archivio è fermo e «nessuno alterato» non vale più
 MESI_PROVA_RIPRISTINO = 12
 MINUTI_INTERRUZIONE = 30  # sotto, un'interruzione non va giustificata (come nella verifica annuale)
 
@@ -71,7 +72,7 @@ def fonti_salute(ora=None) -> list[dict]:
 
 
 def fatti(imp=None) -> dict:
-    from .ciclo import battito
+    from .ciclo import battito, giorni_senza_giornaliero
     from .models import AmministratoreSistema, FonteLog, Impostazioni, Interruzione, SigilloGiorno, VerificaAnnuale
     from .raccoglitore import privilegiati_senza_nomina
 
@@ -80,7 +81,8 @@ def fatti(imp=None) -> dict:
     oggi = timezone.localdate()
     b = battito()
     attive = FonteLog.objects.filter(attiva=True)
-    fonti_ok = sum(1 for r in fonti_salute(ora) if r["risponde"])
+    salute = fonti_salute(ora)
+    fonti_ok = sum(1 for r in salute if r["risponde"])
     vivi = SigilloGiorno.objects.filter(eliminato_il__isnull=True)
     insiemi = archivio.insiemi_sigilli()
     ads = [a for a in AmministratoreSistema.objects.all() if a.attivo]
@@ -96,6 +98,8 @@ def fatti(imp=None) -> dict:
     return {
         "imp": imp, "battito": b, "oggi": oggi, "ora": ora,
         "fonti": attive.count(), "fonti_ok": fonti_ok,
+        "fonti_mute": [r["nome"] for r in salute if not r["risponde"]],
+        "giornaliero_fermo": giorni_senza_giornaliero(oggi) if imp.attivo else None,
         "interruzioni_aperte": list(Interruzione.objects.filter(al__isnull=True).order_by("-dal")),
         "da_giustificare": len(da_giustificare),
         "giorni_sigillati": vivi.values("giorno").distinct().count(),
@@ -157,12 +161,16 @@ def semaforo(f: dict | None = None) -> dict:
         ok, nota = False, "Nessuna fonte collegata."
     else:
         ok, nota = f["fonti_ok"] >= f["fonti"], f"{f['fonti_ok']} fonti su {f['fonti']} rispondono."
+        if f.get("fonti_mute"):
+            nota += f" Ferme: {', '.join(f['fonti_mute'][:4])}."
     controlli.append(_controllo("fonti", "Tutte le fonti rispondono", ok, nota, _url("registro_log_fonti", "fonti")))
     # 3. integrità
     if not f["giorni_sigillati"]:
         ok, nota = None, "Nessun giorno ancora sigillato."
     elif f["non_integri"]:
         ok, nota = False, f"{f['non_integri']} giorn{'o' if f['non_integri'] == 1 else 'i'} non integr{'o' if f['non_integri'] == 1 else 'i'}."
+    elif (f.get("giornaliero_fermo") or 0) > GIORNI_GIORNALIERO:
+        ok, nota = False, f"Il controllo giornaliero dell'archivio non finisce da {f['giornaliero_fermo']} giorni."
     else:
         ok, nota = True, f"{f['giorni_sigillati']} giorni sigillati, nessuno alterato."
     controlli.append(_controllo("integrita", "Archivio integro", ok, nota,

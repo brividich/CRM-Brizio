@@ -711,6 +711,14 @@ GUIDA = {
     ],
     "problemi": [
         {
+            "sintomo": "Registro accessi: da un server non arriva più nulla dopo che ha cambiato nome",
+            "perche": "La fonte cerca ancora il nome vecchio. «Tutte le fonti rispondono» in Conformità dice quali fonti sono ferme.",
+            "fare": [
+                "In Raccolta del registro › Fonti apri la fonte che c'è già, cambia nome e server con quelli nuovi e salva.",
+                "Premi «Prova». Non creare una fonte nuova: quella esistente riprende da dove era arrivata.",
+            ],
+        },
+        {
             "sintomo": "Il SOC segnala una versione vecchia, ma sul PC o sul server il programma è aggiornato",
             "perche": "WatchGuard rende l'ultimo elenco programmi ricevuto dall'agente, anche se è di mesi fa. Il SOC riconosce il "
                       "caso quando l'agente nell'elenco è più vecchio di quello vero e da 14 giorni non arrivano novità: "

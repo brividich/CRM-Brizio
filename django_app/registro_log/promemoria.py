@@ -47,7 +47,8 @@ SOGLIE = {
 }
 # Gravità dell'alert per punto: nessuno è un attacco, sono adempimenti.
 GRAVITA = {"chiave": "high", "copia": "medium", "fonti": "medium", "ricevuta": "medium", "ads": "medium",
-           "verifica": "medium", "ads_revisione": "low", "riservati": "medium", "letture": "medium"}
+           "verifica": "medium", "ads_revisione": "low", "riservati": "medium", "letture": "medium",
+           "giornaliero": "medium"}
 CHIAVE_RIEPILOGO = "registro_log.promemoria.riepilogo_settimana"
 ORA_RIEPILOGO = 7
 
@@ -98,6 +99,14 @@ def calcola(oggi: date | None = None, semaforo: dict | None = None, rossi_dal: d
         if oggi >= scadenza:
             voci.append({"codice": codice, "titolo": c["titolo"], "nota": c["nota"], "url": c["prova"],
                          "dal": dal.isoformat(), "scadenza": scadenza.isoformat(), "gravita": GRAVITA[codice]})
+    # Il giorno non integro ha già il suo alert; il controllo giornaliero fermo no, e senza di lui nessuno se ne accorge.
+    integrita = next((c for c in semaforo["controlli"] if c["codice"] == "integrita"), None)
+    if integrita and integrita["ok"] is False and "controllo giornaliero" in integrita["nota"]:
+        dal = date.fromisoformat(precedenti.get("giornaliero") or oggi.isoformat())
+        rossi["giornaliero"] = dal.isoformat()
+        voci.append({"codice": "giornaliero", "titolo": "Controllo giornaliero dell'archivio fermo", "nota": integrita["nota"],
+                     "url": integrita["prova"], "dal": dal.isoformat(), "scadenza": dal.isoformat(),
+                     "gravita": GRAVITA["giornaliero"]})
     # Lettura di file, stampe e USB ferma (soglia di silenzio in file_ads.ORE_SILENZIO): una voce per fonte.
     try:
         from . import file_ads

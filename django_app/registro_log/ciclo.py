@@ -32,6 +32,9 @@ CHIAVE_GIORNALIERO = "registro_log.ultimo_giro_giornaliero"
 CHIAVE_GIORNALIERO_PASSI = "registro_log.giornaliero.passi"
 PASSI_PESANTI = {"portale", "copia_oraria", "sigilli"}
 PASSO_LENTO_SECONDI = 20
+# Verifica dell'archivio: quanto può durare in un giro. Il lavoro ha 590 s: il resto serve al file in corso (un giorno dei
+# PC sono milioni di righe) e ai sigilli. Quello che manca si riprende al giro dopo, 5 minuti più tardi.
+VERIFICA_SECONDI = 120
 EVENT_TYPE = "registro_log"
 SOURCE_NAME = "Registro accessi (log dei server)"
 
@@ -95,27 +98,59 @@ def giornaliero(forza: bool = False) -> dict | None:
         return None
     # Ogni passo finito resta annotato: se il lavoro viene interrotto, il giro dopo riprende da quello che manca.
     fatti = {} if forza else _passi_fatti(oggi)
+
+    def annota() -> None:
+        SiteConfig.objects.update_or_create(chiave=CHIAVE_GIORNALIERO_PASSI, defaults={
+            "valore": json.dumps({"giorno": oggi, "fatti": fatti}, default=str)})
+
+    def verifica() -> dict:
+        def salva(parziale: dict) -> None:
+            fatti["verifica_parziale"] = parziale
+            annota()
+
+        return archivio.verifica_a_rotazione(secondi=None if forza else VERIFICA_SECONDI,
+                                             stato=fatti.get("verifica_parziale"), salva=salva)
+
     for nome, passo in (("copia", archivio.copia_mancanti), ("conservazione", archivio.applica_conservazione),
                         ("diario", pulisci_diario), ("consultazioni", _pulisci_consultazioni), ("esterne", _pulisci_esterne),
-                        ("verifica", archivio.verifica_a_rotazione)):
+                        ("verifica", verifica)):
         if nome in fatti:
             continue
         logger.info("Registro accessi: giro giornaliero, passo %s avviato", nome)
-        fatti[nome] = passo()
-        SiteConfig.objects.update_or_create(chiave=CHIAVE_GIORNALIERO_PASSI, defaults={
-            "valore": json.dumps({"giorno": oggi, "fatti": fatti}, default=str)})
+        esito_passo = passo()
+        if nome == "verifica" and esito_passo.get("restano"):
+            logger.info("Registro accessi: verifica dell'archivio, %s sigilli fatti e %s da fare al prossimo giro",
+                        esito_passo["verificati"], esito_passo["restano"])
+            return {**fatti, "verifica": esito_passo}
+        fatti[nome] = esito_passo
+        fatti.pop(f"{nome}_parziale", None)
+        annota()
     esito = fatti
     SiteConfig.objects.update_or_create(chiave=CHIAVE_GIORNALIERO, defaults={"valore": oggi})
     from .raccoglitore import registra_attivita
 
     v, c, k = esito["verifica"], esito["copia"], esito["conservazione"]
-    rotti = v.get("rotti") or []
+    rotti, saltati = v.get("rotti") or [], v.get("saltati") or []
     registra_attivita(
-        "giornaliero", esito="errore" if rotti or c.get("errori") else "ok",
+        "giornaliero", esito="errore" if rotti or saltati or c.get("errori") else "ok",
         messaggio=(f"Verificati {v.get('verificati', 0)} sigilli" + (f", NON integri: {', '.join(str(g) for g in rotti)}" if rotti else "")
+                   + (f", {len(saltati)} saltati perché la verifica si è interrotta a metà" if saltati else "")
                    + f"; copiati {c.get('copiati', 0)}" + (f" ({c['errori']} non riusciti)" if c.get("errori") else "")
                    + f"; conservazione: {k.get('giorni_eliminati', 0)} giorni eliminati; diario: {esito['diario']} righe vecchie tolte."))
     return esito
+
+
+def giorni_senza_giornaliero(oggi=None) -> int | None:
+    """Da quanti giorni il giro giornaliero (verifica, copia, conservazione) non arriva in fondo. None = mai finito."""
+    from datetime import date
+
+    from core.models import SiteConfig
+
+    try:
+        ultimo = date.fromisoformat(SiteConfig.get(CHIAVE_GIORNALIERO, "") or "")
+    except ValueError:
+        return None
+    return ((oggi or timezone.localdate()) - ultimo).days
 
 
 def _pulisci_consultazioni() -> int:
