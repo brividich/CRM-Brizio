@@ -33,7 +33,7 @@ def alberi(d, centri_ids) -> dict[int, list[dict]]:
     """Per ogni centro: i suoi reparti, ognuno con i ruoli e le mansioni."""
     per_mansione = _persone_per_mansione(d)
     aree_per_centro = {cid: d.aree_centro(cid) for cid in centri_ids}
-    responsabili = {a.pk: es._responsabili(d, a) for aree in aree_per_centro.values() for a in aree}
+    responsabili = es.responsabili_aree(d, {a.pk: a for aree in aree_per_centro.values() for a in aree}.values())
     nomi = struttura_vista._nomi(sorted({i for ids in responsabili.values() for i in ids}))
     out: dict[int, list[dict]] = {}
     for cid, aree in aree_per_centro.items():

@@ -147,7 +147,7 @@ def aree_senza_ruolo() -> list:
 
     return [a for a in AreaAziendale.objects.filter(is_active=True, reparto__isnull=False,
                                                      ruolo_responsabile__isnull=True)
-            .select_related("reparto").order_by("reparto__nome", "nome")
+            .select_related("reparto__ruolo_responsabile").order_by("reparto__nome", "nome")
             if not area_coincide_col_reparto(a)]
 
 

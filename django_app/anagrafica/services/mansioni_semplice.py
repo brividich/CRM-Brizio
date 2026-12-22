@@ -43,11 +43,12 @@ def vista_scelta(request) -> str:
 
 def _competenze(ids) -> dict[int, list[dict]]:
     out: dict[int, list[dict]] = {}
+    base = reverse("anagrafica:mansionario_competenza", args=[0])
     for v in (VoceMacchinaCatalogo.objects.filter(mansione_id__in=ids, attiva=True)
               .only("pk", "nome", "catalogo_id", "mansione_id",
                     "modalita_prevista", "ore_previste", "giorni_previsti", "tutor_proposto").order_by("ordine", "pk")):
         out.setdefault(v.mansione_id, []).append(
-            {"nome": v.nome, "catalogo_id": v.catalogo_id, "percorso": v.percorso})
+            {"nome": v.nome, "catalogo_id": v.catalogo_id, "url": base.replace("/0/", f"/{v.catalogo_id}/"), "percorso": v.percorso})
     return out
 
 
