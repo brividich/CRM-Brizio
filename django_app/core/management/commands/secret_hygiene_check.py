@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import re
 import subprocess
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
@@ -190,12 +191,16 @@ def _scan_content(path: str, text: str) -> list[Finding]:
     findings: list[Finding] = []
     is_example = path.lower().endswith((".example", ".env.example", ".ini.example"))
     scan_assignments = _is_assignment_candidate(path)
+    # Nessun pattern di token attraversa un a capo: se non c'e' nel testo intero non c'e' in nessuna riga.
+    token_patterns = [(rule, pattern) for rule, pattern in TOKEN_PATTERNS if pattern.search(text)]
+    if not token_patterns and not scan_assignments and not is_example:
+        return findings
 
     for line_number, line in enumerate(text.splitlines(), start=1):
         stripped = line.strip()
         if "hygiene: skip" in line or "hygiene:skip" in line:
             continue
-        for rule, pattern in TOKEN_PATTERNS:
+        for rule, pattern in token_patterns:
             if pattern.search(line):
                 findings.append(Finding("HIGH", rule, path, line_number, "pattern secret ad alta confidenza"))
 
@@ -216,24 +221,31 @@ def _scan_content(path: str, text: str) -> list[Finding]:
     return findings
 
 
+def _read_text(full_path: Path, max_bytes: int) -> str | None:
+    try:
+        if full_path.stat().st_size > max_bytes:
+            return None
+        return full_path.read_text(encoding="utf-8-sig", errors="ignore")
+    except OSError:
+        return None
+
+
 def scan_repo(repo_root: Path, *, include_untracked: bool = False, max_bytes: int = 2_000_000) -> list[Finding]:
     findings: list[Finding] = []
+    to_read: list[str] = []
     for relative_path in _iter_git_files(repo_root, include_untracked):
         normalized_path = relative_path.replace("\\", "/")
-        full_path = repo_root / normalized_path
         if _is_sensitive_path(normalized_path):
             findings.append(Finding("HIGH", "sensitive_file_tracked", normalized_path, None, "file sensibile presente tra i file Git"))
-            continue
-        if _should_skip_content(normalized_path):
-            continue
-        try:
-            if full_path.stat().st_size > max_bytes:
-                continue
-            text = full_path.read_text(encoding="utf-8-sig", errors="ignore")
-        except OSError:
-            continue
-        findings.extend(_scan_content(normalized_path, text))
-    return findings
+        elif not _should_skip_content(normalized_path):
+            to_read.append(normalized_path)
+    # L'antivirus controlla ogni file all'apertura (~10 ms): in fila sono quasi tutto il tempo del comando.
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        texts = pool.map(lambda path: _read_text(repo_root / path, max_bytes), to_read)
+        for path, text in zip(to_read, texts):
+            if text is not None:
+                findings.extend(_scan_content(path, text))
+    return sorted(findings, key=lambda item: (item.path, item.line or 0))
 
 
 class Command(BaseCommand):

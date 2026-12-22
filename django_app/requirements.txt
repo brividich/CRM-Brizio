@@ -76,7 +76,7 @@ requests==2.33.1          # via -r requirements.in, msal
 six==1.17.0               # via python-dateutil, pyvmomi
 snowballstemmer==3.1.1    # via -r requirements.in
 sortedcontainers==2.4.0   # via asyncua
-sqlparse==0.6.0           # via django
+sqlparse==0.6.1           # via django
 sspilib==0.5.0            # via pyspnego
 tzdata==2026.2            # via django
 typing-extensions==4.16.0  # via asyncua, azure-storage-blob, pydantic, pyopenssl, python-docx
