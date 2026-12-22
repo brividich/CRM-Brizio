@@ -92,8 +92,8 @@ GUIDA = {
                       "di capacità e CSV con i filtri attivi; in «Altri filtri» OP, report, misure ed esclusi; l'indirizzo conserva la vista. Anche i valori senza tolleranze del report "
                       "(coordinate di una posizione, «… Pos P5.Y») si registrano: «senza toll.», solo andamento, mai fuori. "
                       "Di una quota ricalcolata vale il valore stampato; restano fuori le righe con due valori visibili uno sopra l'altro."),
-                ("p", "Il pezzo in 3D del P/N sta a destra del grafico: insieme i programmi fatti sullo stesso modello, si parte da quello "
-                      "dell'ultimo report; clic su un segno = grafico della quota; «Espandi» lo apre grande, «Riduci» torna alla colonna. Il modello del pezzo dal programma CALYPSO nella cartella Collaudo, con "
+                ("p", "Il pulsante «Pezzo in 3D» apre il pezzo del P/N in una colonna accanto al grafico: insieme i programmi fatti sullo stesso modello, si parte da quello "
+                      "dell'ultimo report; clic su un segno = grafico della quota; «Espandi» lo apre grande, «Riduci» torna alla colonna, «Chiudi» lo toglie. Il pulsante «Distribuzione» mostra l'istogramma al posto dell'andamento. Il modello del pezzo dal programma CALYPSO nella cartella Collaudo, con "
                       "un segno sulle quote CMM la cui caratteristica ha una posizione verificata sul modello (foro, faccia, "
                       "asse di un cilindro o piano di mezzo fra due facce presenti davvero), colorato dallo stato della quota; "
                       "le altre sono elencate a parte. Segue il filtro e la ricerca della pagina; i segni vicini si raggruppano "

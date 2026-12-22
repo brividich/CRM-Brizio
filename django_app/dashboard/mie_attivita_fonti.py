@@ -172,6 +172,7 @@ def _competenze(request) -> list[dict]:
     sf = sessioni.da_fare(a)
     for chiave, stato in (("da_rendicontare", "Ore da rendicontare"), ("da_valutare", "Da valutare"), ("da_firmare", "Da firmare"),
                           ("da_firmare_io", "Da firmare"), ("da_chiudere", "Da chiudere"),
+                          ("usciti", "Da chiudere: persona uscita"),
                           ("da_verificare_nc", "Verifica NC a 6 mesi")):
         for x in sf[chiave][:MAX_PER_FONTE]:
             s = x["sessione"]

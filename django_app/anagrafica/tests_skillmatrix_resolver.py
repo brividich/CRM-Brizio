@@ -32,6 +32,19 @@ class ResolverTests(TestCase):
     def test_pool_esclude_car_sottosoglia_sospese_e_fuorilista(self):
         self.assertEqual(set(R.pool_abilitati(self.a)), {101, 102})
 
+    def test_pool_senza_chi_e_uscito(self):
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        from .models import DipendenteAnagraficaAziendale
+
+        DipendenteAnagraficaAziendale.objects.create(legacy_anagrafica_id=102,
+                                                     data_cessazione=timezone.localdate() - timedelta(days=1))
+        self.assertEqual(R.pool_abilitati(self.a), [101])
+        self.assertEqual(R.pool_abilitati_bulk([self.a.id]), {self.a.id: [101]})
+        self.assertTrue(R.kpi_uomo_solo(self.a)["a_rischio"])
+
     def test_pool_include_car_come_riserva_se_richiesto(self):
         self.assertEqual(set(R.pool_abilitati(self.a, includi_riserva=True)), {101, 102, 104})
 

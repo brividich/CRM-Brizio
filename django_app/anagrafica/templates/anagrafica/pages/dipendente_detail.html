@@ -1723,7 +1723,9 @@ body.theme-dark .aa-pericolo-t{color:#fca5a5}
               {% for a in gruppo.elementi %}
               <span class="dp-ruolo-badge" style="background-color:{{ a.ruolo.colore }};"{% if a.is_principale %} title="Ruolo aziendale principale: è quello che compare nella scheda e negli spostamenti"{% endif %}>
                 {% if a.is_principale %}⭐ {% endif %}{% if a.ruolo.icona %}{{ a.ruolo.icona }} {% endif %}{{ a.ruolo.nome }}
-                {% if is_admin %}
+                {% if is_admin and a.mansioni_scoperte %}
+                  <button type="button" class="dp-ruolo-remove" title="Rimuovi ruolo" aria-label="Rimuovi il ruolo {{ a.ruolo.nome }}" data-dp-dialog="dp-ruolo-{{ a.id }}">×</button>
+                {% elif is_admin %}
                   <form method="post" action="{% url 'anagrafica:dipendente_ruolo_rimuovi' legacy_id a.id %}" style="display:inline;">
                     {% csrf_token %}
                     <button type="submit" class="dp-ruolo-remove" title="Rimuovi ruolo" data-hub-confirm="Rimuovere il ruolo {{ a.ruolo.nome }}?">×</button>
@@ -1737,6 +1739,20 @@ body.theme-dark .aa-pericolo-t{color:#fca5a5}
           <div class="dp-ruoli-list"><span style="font-size:13px;color:#94a3b8;">Nessun ruolo operativo assegnato.</span></div>
         {% endfor %}
       </div>
+      {% for a in ruoli_assegnati %}{% if is_admin and a.mansioni_scoperte %}
+      <dialog id="dp-ruolo-{{ a.id }}" class="dp-modal" aria-labelledby="dp-ruolo-t-{{ a.id }}">
+        <form method="post" action="{% url 'anagrafica:dipendente_ruolo_rimuovi' legacy_id a.id %}" class="dp-modal-body">
+          {% csrf_token %}
+          <h2 class="dp-modal-title" id="dp-ruolo-t-{{ a.id }}">Rimuovi il ruolo {{ a.ruolo.nome }}</h2>
+          <p class="dp-sub">Nessun altro suo ruolo copre queste mansioni. Quelle spuntate escono dalla sua lista, lo storico resta.</p>
+          {% for ab in a.mansioni_scoperte %}<label style="display:flex;gap:8px;align-items:center;font-size:14px;"><input type="checkbox" name="togli_mansioni" value="{{ ab.pk }}" checked> {{ ab.competenza.nome }}</label>{% endfor %}
+          <div class="dp-modal-footer">
+            <button type="button" class="dp-btn dp-btn-ghost" data-dp-dialog-close>Annulla</button>
+            <button type="submit" class="dp-btn dp-btn-primary">Rimuovi il ruolo</button>
+          </div>
+        </form>
+      </dialog>
+      {% endif %}{% endfor %}
       {% if ruoli_assegnati %}
       <div style="font-size:11px;color:#94a3b8;margin-top:6px;">
         ⭐ = ruolo aziendale principale, quello mostrato nella scheda e negli spostamenti. Gli altri restano assegnati.

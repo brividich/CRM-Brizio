@@ -7,7 +7,7 @@
 {% include "anagrafica/components/_hr_restyle.html" %}
 <link rel="stylesheet" href="{% static 'anagrafica/css/formazione_design.css' %}?v=16">
 <link rel="stylesheet" href="{% static 'anagrafica/css/mansionario.css' %}?v=11">
-<style>.mst-filtri select{min-width:150px}</style>
+<style>.mst-filtri select{min-width:150px} .mst-check[hidden]{display:none}</style>
 {% endblock %}
 
 {% block subnav %}{% include "anagrafica/components/subnav.html" %}{% endblock %}
@@ -105,6 +105,7 @@
           </select></label>
         <label class="mst-campo"><span>Dal / il</span><input type="date" name="data" value="{{ scelta.data }}" data-mst-req></label>
         <label class="mst-campo mst-largo"><span>Nota (facoltativa)</span><input type="text" name="note" value="{{ scelta.note }}" maxlength="500"></label>
+        <label class="mst-check mst-largo" data-mst-togli><input type="checkbox" name="togli_mansioni" value="1"{% if scelta.togli_mansioni %} checked{% endif %}> Togli anche le mansioni che restano senza ruolo (l'anteprima dice quali)</label>
       </div>
       <div data-mst-per="proposta"><p class="mst-nota" style="margin:0 0 12px;">A ogni persona spuntata si aggiunge il suo ruolo proposto: l'unico che copre le mansioni che ha già. Vale dalla data di oggi; se il ruolo dà accessi al portale, li riceve anche la persona.</p></div>
       <div class="mst-config" data-mst-per="mansione">
@@ -228,6 +229,9 @@
     form.querySelectorAll('[data-mst-cosa]').forEach(function(r){r.parentNode.classList.toggle('fmd-on',r.checked);});
   }
   form.querySelectorAll('[data-mst-cosa]').forEach(function(r){r.addEventListener('change',mostra);});
+  var modo=form.elements.modo,togli=form.querySelector('[data-mst-togli]');
+  function mostraTogli(){togli.hidden=modo.value==='aggiungi';if(togli.hidden)togli.querySelector('input').checked=false;}
+  modo.addEventListener('change',mostraTogli);mostraTogli();
   mostra();
   var reg=document.querySelector('[data-mst-conferma]');
   if(reg)reg.addEventListener('click',function(){
