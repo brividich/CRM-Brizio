@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Tema scuro: controllo automatico sulle pagine nuove (22/12/2026)
+- Una pagina o un CSS con colori fissi senza il corrispondente scuro fa fallire il test `core.test_dark_safety` e il release guard: il pacchetto non si crea finché non si rigenera (`tools/release_guard.ps1`).
+- `tools/gen_dark_block.py --tutti --check` elenca i file da sistemare, vede anche quelli non ancora in git, funziona nell'export del pacchetto e segnala due errori da correggere a mano: scuro che segue il PC e regole che non si applicano mai.
+- Nessuna migrazione, nessun `collectstatic`.
+
 ### Scheda impianto (22/12/2026)
 - Ogni impianto ha una scheda con stato, verifiche, rilievi aperti, asset, ditte, storico e costi (`assets/services/impianti.py`); più asset per impianto, riquadro «Impianti e verifiche» nella scheda asset.
 - Fascicolo documenti dell'impianto con scadenze nello Scadenzario; verifiche impianti e documenti nella mail promemoria. Migrazione assets 0194.
