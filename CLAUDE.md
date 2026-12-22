@@ -67,7 +67,7 @@ Appena avvii un processo, un subagente o un lavoro in background (`run_in_backgr
   - guida in-app del modulo (pulsante «? Guida», es. `anomalie/guida.py`, `timbri/guida.py`, `security/guide/`) con le etichette e le soglie reali del codice; link «? Guida» sulle pagine nuove; se il modulo non ha una guida, va creata;
   - Centro guide `core/guide_moduli/contenuti/<modulo>.py` (parti `uso`, `admin`, `problemi`; un modulo nuovo va registrato in `core/guide_moduli/__init__.py`);
   - per tabelle, app o integrazioni nuove: `hub_tools/schema_db.py` (`APP_INFO`, `CONNESSIONI_ESTERNE`).
-- Cambiano colori, CSS o `<style>` di pagina: `python tools/gen_dark_block.py --tutti --apply` (tema scuro; il release guard blocca se manca) e controllo a video in scuro. Regole in [04_FRONTEND_DIRECTION.md](docs/ai/04_FRONTEND_DIRECTION.md).
+- Cambiano colori, CSS o `<style>` di pagina: il tema scuro si genera da solo al commit (gancio git; a mano `python tools/gen_dark_block.py --tutti --apply`); resta da fare il controllo a video in scuro. Regole in [04_FRONTEND_DIRECTION.md](docs/ai/04_FRONTEND_DIRECTION.md).
 - Versione: la alza da sola la GitHub Action «Versione automatica» al merge in `release/prod`, solo per i grossi aggiornamenti (`tools/versione_automatica.py`); niente bump a mano nei branch e, dopo un merge in release, `git fetch` prima del successivo. Dettagli e bump manuale (`tools/bump_version.py`) in [06_TESTING_AND_QUALITY_GATES.md](docs/ai/06_TESTING_AND_QUALITY_GATES.md).
 - Cambia `deployment/setup_wizard.py`: rigenera `deployment/dist/SetupWizard.exe` rispettando le esclusioni del bundle.
 - Questo file resta corto: qui solo regole operative, i dettagli nel file giusto di `docs/ai/`.

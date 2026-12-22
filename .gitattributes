@@ -6,3 +6,6 @@ CHANGELOG.md text eol=lf
 # nessuna conversione dei fine riga, altrimenti l'impronta del file estratto non coincide.
 deployment/sql/ola/*.sql -text
 deployment/sql/ola/LICENSE -text
+
+# Ganci git: script bash, mai CRLF.
+tools/git-hooks/* text eol=lf

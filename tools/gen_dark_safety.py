@@ -4,6 +4,8 @@ per i colori scritti INLINE (style="...") nei template.
 Uso: python tools/gen_dark_safety.py django_app/core/static/core/css/dark-safety.css
 Le stesse mappe sono usate da tools/gen_dark_block.py per i <style> di pagina.
 """
+import json
+import os
 import sys
 
 # testo scuro -> token del tema / tinta chiara
@@ -42,6 +44,15 @@ BORDER = {
     "rgba(59,130,246,.42)": ["bfdbfe", "c7d2fe", "bae6fd"],
     "rgba(139,92,246,.42)": ["ddd6fe"],
 }
+
+# colori inline comparsi dopo: li aggiunge da solo gen_dark_block.py (--apply e gancio del commit).
+# "lasciati" = colori che in scuro devono restare com'e' (campioni, anteprime, segnali), decisi a mano.
+EXTRA_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "dark_inline.json")
+with open(EXTRA_PATH, encoding="utf-8") as _f:
+    EXTRA = json.load(_f)
+for _nome, _tab in (("TEXT", TEXT), ("BG", BG), ("BORDER", BORDER)):
+    for _tok, _hexes in EXTRA.get(_nome, {}).items():
+        _tab.setdefault(_tok, []).extend(_hexes)
 
 HEADER = """/* Rete di sicurezza del tema scuro per gli stili INLINE (style="...") nei template.
    Un colore scritto nell'attributo style vince su qualsiasi regola di classe: l'unico modo per
