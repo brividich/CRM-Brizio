@@ -9,6 +9,10 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Asset: data futura anche per verifiche periodiche e scadenze amministrative (22/12/2026)
+- «Registra» delle scadenze amministrative, conferma dei fogli scansionati delle verifiche e vecchi piani periodici accettano una data futura, fino a un anno, come le manutenzioni (`views/deadlines.py`, `views_verifiche.py`, `views/maintenance_legacy.py` e relativi template).
+- Guide. Test: `tests_home_manutentore.py`. Nessuna migrazione.
+
 ### Manutenzione: via «+ Nuovo intervento» e «+ Campagna» (22/12/2026)
 - Tolti da Interventi, barra di sezione, Calendario e Cruscotto asset (`workorder_list.html`, `calendario_asset.html`, `asset_dashboard.html`, `views/_helpers_c.py`). Restano «Segnala guasto» e, nella scheda dell'asset, «+ Straordinaria».
 - Guide, `docs/moduli/assets.md`. Nessuna migrazione.

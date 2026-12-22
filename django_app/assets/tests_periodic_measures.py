@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import io
 import tempfile
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 
 import fitz
@@ -111,12 +111,14 @@ class MisureTests(TestCase):
         self.assertEqual(session.status, PeriodicCheckSession.STATUS_DRAFT)
         url = reverse("assets:periodic_check_session_detail", args=[session.id])
         self.assertContains(self.client.get(url), "Riporta i valori dal foglio")
-        self.client.post(url, {"action": "confirm_measures", "performed_on": "2026-09-20", "technician": "Tecnico",
+        futura = timezone.localdate() + timedelta(days=10)  # la data futura e' ammessa
+        self.client.post(url, {"action": "confirm_measures", "performed_on": futura.isoformat(), "technician": "Tecnico",
                                f"m_{self.b1.id}_{self.fine.id}": "10,9"})
         session.refresh_from_db()
         self.assertEqual((session.status, session.outcome), (PeriodicCheckSession.STATUS_CONFIRMED, PeriodicCheckSession.OUTCOME_REMARKS))
         self.ups.refresh_from_db()
-        self.assertEqual(self.ups.next_due_date, date(2027, 1, 20))
+        self.assertEqual(session.performed_on, futura)
+        self.assertEqual(self.ups.next_due_date, self.ups.next_due_from(futura))
 
     def test_foglio_bloccato_senza_grandezze(self):
         self.ups.measure_fields.all().delete()

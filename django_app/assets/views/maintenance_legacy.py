@@ -793,8 +793,10 @@ def periodic_verification_list(request: HttpRequest) -> HttpResponse:
                     return redirect(redirect_url)
             else:
                 executed_on = today
-            if executed_on > today:
-                messages.error(request, "La data di esecuzione non puo essere futura.")
+            from ..forms_maintenance import ERRORE_DATA_ESECUZIONE, data_esecuzione_troppo_avanti
+
+            if data_esecuzione_troppo_avanti(executed_on):
+                messages.error(request, ERRORE_DATA_ESECUZIONE)
                 return redirect(redirect_url)
             duration_minutes = max(0, _as_int(request.POST.get("execution_duration_minutes"), default=0))
             try:
