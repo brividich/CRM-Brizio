@@ -1,7 +1,7 @@
 {% with current=request.resolver_match.url_name %}
 <nav class="abs-subnav" aria-label="Navigazione modulo assenze">
   <a class="abs-subnav-link{% if current == 'assenze_menu' %} active{% endif %}" href="{% url 'assenze_menu' %}">
-    <svg aria-hidden="true"><use href="#abs-i-grid"></use></svg>Menu
+    <svg aria-hidden="true"><use href="#abs-i-grid"></use></svg>Riepilogo
   </a>
   <span class="abs-subnav-sep"></span>
   <a class="abs-subnav-link{% if current == 'assenze_richiesta' %} active{% endif %}" href="{% url 'assenze_richiesta' %}">

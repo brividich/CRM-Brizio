@@ -1,0 +1,64 @@
+/* NOVICROM HUB — Assenze, pagina «Riepilogo» (assenze/pages/menu.html).
+ * Token, colori dei tipi e tema scuro arrivano da le_mie_richieste.css (.mr). */
+.rp-head { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+.rp-head h1 { margin: 0; font-size: 26px; font-weight: 900; letter-spacing: -.02em; color: var(--mr-ink); }
+
+.rp-kpi { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+.rp-k { display: grid; gap: 2px; padding: 12px 16px; border: 1px solid var(--mr-line); border-left: 4px solid var(--mr-teal-fill); border-radius: 14px; background: var(--surface); color: var(--mr-ink); text-decoration: none; }
+.rp-k:hover { border-color: var(--mr-teal); }
+.rp-k.is-wait { border-left-color: #f59e0b; }
+.rp-k span { font-size: 12px; font-weight: 700; color: var(--mr-soft); }
+.rp-k b { font-size: 22px; font-weight: 900; line-height: 1.25; font-variant-numeric: tabular-nums; }
+.rp-k small { font-size: 12px; color: var(--mr-mid); }
+
+.rp-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
+.rp-grid.is-solo { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+.rp-col { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-content: start; min-width: 0; }
+.rp-col > section { scroll-margin-top: 90px; min-width: 0; }
+.rp-ph { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; justify-content: space-between; padding: 11px 16px; border-bottom: 1px solid var(--mr-line); background: var(--mr-head); }
+.rp-ph h2 { margin: 0; font-size: 16px; font-weight: 800; color: var(--mr-ink); }
+.rp-ph a, .rp-altre a { font-size: 13px; font-weight: 700; color: var(--mr-teal); }
+.rp-pb { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 12px 16px 14px; }
+.rp-pb h3 { display: flex; gap: 8px; align-items: center; margin: 8px 0 0; font-size: 13px; font-weight: 800; color: var(--mr-mid); scroll-margin-top: 90px; }
+.rp-pb h3 em { padding: 0 8px; border-radius: 999px; background: var(--mr-alt); color: var(--mr-ink); font-style: normal; font-size: 12px; }
+.rp-mesi .mr-mese { cursor: default; border: 0; }
+.rp-no, .rp-altre { margin: 0; font-size: 13px; color: var(--mr-soft); }
+
+.rp-r { display: flex; flex-wrap: wrap; gap: 2px 12px; align-items: center; padding: 8px 12px; border: 1px solid var(--mr-line); border-radius: 10px; background: var(--surface); color: var(--mr-ink); text-decoration: none; }
+a.rp-r:hover { border-color: var(--mr-teal); }
+.rp-r.is-wait { border-color: var(--mr-wait-line); }
+.rp-r b { font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.rp-r strong { flex: 1 1 100%; font-weight: 800; }
+.rp-r-cert strong { flex: 1 1 180px; }
+.rp-r small { font-size: 12px; color: var(--mr-soft); }
+.rp-r mark { padding: 1px 8px; border-radius: 999px; background: var(--mr-bad-bg); color: var(--mr-bad); font-weight: 800; }
+.rp-fine { display: inline-flex; gap: 8px; align-items: center; margin-left: auto; font-size: 12px; font-weight: 700; color: var(--mr-wait); }
+.rp-fine.rp-ok { color: var(--mr-ok); }
+
+.rp-giorni { gap: 0; }
+.rp-giorni details + details { border-top: 1px solid var(--mr-line); }
+.rp-giorni summary { display: grid; grid-template-columns: 92px minmax(0, 1fr) 34px; gap: 10px; align-items: center; padding: 8px 0; cursor: pointer; list-style: none; font-weight: 700; color: var(--mr-ink); }
+.rp-giorni summary::-webkit-details-marker { display: none; }
+.rp-giorni summary:hover > span:first-child { color: var(--mr-teal); }
+.rp-giorni summary.is-festivo > span:first-child { color: var(--mr-soft); }
+.rp-giorni summary b { text-align: right; font-variant-numeric: tabular-nums; }
+.rp-barra { height: 8px; border-radius: 4px; background: var(--mr-alt); overflow: hidden; }
+.rp-barra i { display: block; height: 100%; border-radius: 4px; background: var(--mr-teal-fill); }
+.rp-persone { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 0 12px; }
+.rp-p { display: inline-flex; gap: 6px; align-items: center; padding: 3px 10px; border: 1px solid var(--mr-line); border-radius: 999px; font-size: 13px; color: var(--mr-ink); }
+.rp-p i { width: 8px; height: 8px; border-radius: 50%; background: var(--mr-tc, var(--mr-soft)); }
+.rp-p small { color: var(--mr-soft); }
+.rp-p.is-attesa { border-style: dashed; border-color: var(--mr-wait-line); }
+
+@media (max-width: 1000px) {
+  .rp-grid, .rp-grid.is-solo { grid-template-columns: minmax(0, 1fr); }
+  .rp-col { display: contents; }
+  #da-decidere { order: 1; }
+  #assenti { order: 2; }
+  #certificazioni { order: 3; }
+}
+@media (max-width: 560px) {
+  .rp-kpi { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .rp-k { padding: 10px 12px; }
+  .rp-k b { font-size: 17px; }
+}

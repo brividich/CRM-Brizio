@@ -60,10 +60,12 @@ class AssenzeKpiLinkTests(TestCase):
 
     def test_menu_coda_porta_alla_dashboard_segnalazioni(self):
         html = render_to_string("assenze/pages/menu.html", {
-            "assenze_can_view_team": True, "car_pending_count": 4, "recenti": [],
+            "assenze_can_view_team": True, "rp_team": True, "rp_coda": {"n": 4, "mie": 4, "righe": []},
         })
         self.assertIn(f'href="{reverse("assenze_car_dashboard")}#in-attesa"', html)
-        self.assertIn('id="richieste-recenti"', html)
+        for ancora in ("mie-assenze", "mie-sospese", "da-decidere", "assenti", "certificazioni"):
+            self.assertIn(f'href="#{ancora}"' if ancora != "certificazioni" else 'id="certificazioni"', html)
+            self.assertIn(f'id="{ancora}"', html)
 
 
 class MieRichiesteContestoTests(SimpleTestCase):

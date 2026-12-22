@@ -9,6 +9,23 @@ GUIDA = {
     "prefissi": ("/assenze/",),
     "uso": [
         {
+            "id": "riepilogo",
+            "titolo": "Il riepilogo",
+            "blocchi": [
+                ("p", "«Riepilogo» è la prima pagina di Assenze. In alto: «La mia prossima assenza» e «Mie richieste in sospeso»; "
+                      "clicca un riquadro per andare all'elenco."),
+                ("def", [
+                    ("Le mie assenze", "l'anno mese per mese, le richieste «In sospeso» e le prime 5 «In programma»."),
+                    ("Certificazioni presenza", "le tue; chi vede il reparto o l'azienda vede le ultime 8 degli ultimi 30 giorni. "
+                     "«Chiedi una certificazione» apre la nuova richiesta; per l'amministrazione c'è «Inserisci o cerca»."),
+                    ("Richieste in sospeso del reparto (o in azienda)", "solo per chi vede il reparto o tutta l'azienda: le 8 più vicine, "
+                     "con «oggi», «domani» o «già iniziata» se mancano al massimo 3 giorni. Un clic apre «Assenze del reparto», dove si decide."),
+                    ("Chi è assente nei prossimi 7 giorni", "per lo stesso perimetro: il numero conta le assenze approvate, una volta per persona; "
+                     "quelle in attesa sono tratteggiate. Flessibilità e certificazioni presenza non contano. Clicca un giorno per i nomi."),
+                ]),
+            ],
+        },
+        {
             "id": "chiedere",
             "titolo": "Chiedere ferie o un permesso",
             "blocchi": [

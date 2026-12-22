@@ -1,4 +1,4 @@
-"""Guida dinamica delle Assenze: «Menu», «Le mie richieste» e «Assenze del reparto».
+"""Guida dinamica delle Assenze: «Riepilogo», «Le mie richieste» e «Assenze del reparto».
 
 Privacy: di chi chiede solo conteggi per stato e date delle proprie richieste; di chi approva solo IL NUMERO
 di richieste in attesa. Mai nomi, tipi di assenza altrui, motivazioni, note o certificati.
@@ -56,7 +56,7 @@ def _gruppi_personali(request) -> list[dict]:
     from .views import _helpers
 
     nome, email, _legacy_id = _helpers._legacy_identity(request)
-    righe = _helpers._load_personal(nome, email, limit=LIMITE_ELENCO)
+    righe = _helpers._load_personal(nome, email, limit=LIMITE_ELENCO, prima_aperte=True)
     solleciti.annota_richieste_personali(righe)
     return mie_richieste.contesto(righe)["mr_gruppi"]
 
@@ -161,7 +161,7 @@ class PaginaMieRichieste(Pagina):
 
 class PaginaMenuAssenze(PaginaMieRichieste):
     rotte = ("assenze_menu",)
-    titolo = "Menu"
+    titolo = "Riepilogo"
     in_pagina = False
 
 
