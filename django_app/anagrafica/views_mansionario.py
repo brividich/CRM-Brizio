@@ -1110,8 +1110,9 @@ def mansionario_competenza(request, catalogo_id: int):
 
 @login_required
 def mansionario_matrice_competenze(request):
-    """Persone × competenze del catalogo (il livello di ognuno), per reparto; Excel."""
-    if not _puo_vedere(request):
+    """Persone × competenze del catalogo (il livello di ognuno), per reparto; Excel. Chi valuta scrive da qui."""
+    puo_valutare = _puo_valutare(request)
+    if not (_puo_vedere(request) or puo_valutare):
         return _nega(request)
     from .services import competenze_catalogo as cat_svc
 
@@ -1139,7 +1140,36 @@ def mansionario_matrice_competenze(request):
         )
     return render(request, "anagrafica/pages/mansionario_matrice_competenze.html", {
         "page_title": "Matrice delle competenze",
-        **dati, "reparto": reparto,
+        **dati, "reparto": reparto, "puo_valutare": puo_valutare,
+        "testate": list(zip(dati["colonne"], dati["da_valutare_colonne"], strict=True)),
+        "solo": request.GET.get("solo") == "da_valutare",
         "livelli_legenda": LEGENDA_COMPETENZE,
         "reparti": list(Reparto.objects.filter(is_active=True).order_by("nome")),
     })
+
+
+@login_required
+@require_POST
+def mansionario_matrice_valuta(request):
+    """Un livello su una competenza per una o più persone, dalla matrice (JSON)."""
+    from django.http import JsonResponse
+
+    from .services import competenze_catalogo as cat_svc
+
+    if not _puo_valutare(request):
+        return JsonResponse({"ok": False, "errore": "Non hai i permessi per valutare le competenze."}, status=403)
+    try:
+        ids = [int(x) for x in request.POST.getlist("persone")]
+        esito = cat_svc.valuta_persone(
+            ids, _int_o_none(request.POST.get("competenza")) or 0, (request.POST.get("livello") or "").strip().upper(),
+            solo_nuove=request.POST.get("solo_nuove") == "1", da=request.user.get_full_name() or request.user.get_username())
+    except ValueError as exc:
+        testo = str(exc) if not str(exc).startswith("invalid literal") else "Richiesta non valida."
+        return JsonResponse({"ok": False, "errore": testo}, status=400)
+    if esito["scritte"]:
+        log_action(request, "matrice_competenze_valutazione", MODULE, {
+            "competenza": request.POST.get("competenza"), "livello": request.POST.get("livello") or "",
+            "persone": esito["scritte"], "livelli_mansione_cambiati": len(esito["cambi"])})
+    return JsonResponse({"ok": True, "scritte": esito["scritte"],
+                         "cambi": [{"persona": lid, "mansione": m, "prima": prima or "—", "dopo": dopo}
+                                   for lid, m, prima, dopo in esito["cambi"]]})

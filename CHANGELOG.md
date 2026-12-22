@@ -15,6 +15,15 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 - OP letti nei report CMM: registro `OrdineReport` aggiornato dal giro orario (`ordini_report.py`), nell'elenco OP, nella scheda P/N, nei collegamenti, nella ricerca e nell'AI, con scheda propria (`produzione/op/scheda/?op=`). Solo storico in Controllo dimensionale: Gestione anomalie non cambia.
 - Migrazione `produzione 0022`; ACL v16; `collectstatic`.
 
+### Tema scuro: controllo automatico sulle pagine nuove (22/12/2026)
+- Una pagina o un CSS con colori fissi senza il corrispondente scuro fa fallire il test `core.test_dark_safety` e il release guard: il pacchetto non si crea finché non si rigenera (`tools/release_guard.ps1`).
+- `tools/gen_dark_block.py --tutti --check` elenca i file da sistemare, vede anche quelli non ancora in git, funziona nell'export del pacchetto e segnala due errori da correggere a mano: scuro che segue il PC e regole che non si applicano mai.
+- Nessuna migrazione, nessun `collectstatic`.
+
+### Registro accessi: il controllo giornaliero torna a finire (22/12/2026)
+- La verifica dell'archivio lavora a tempo (120 s per giro) e riprende dal sigillo che manca: prima ricontrollava 42 file in un colpo, veniva interrotta a 590 s e ripartiva all'infinito, con il ciclo mai concluso (`registro_log/archivio.py`, `registro_log/ciclo.py`). Un file interrotto a metà si salta per quel giorno.
+- «Archivio integro» diventa rosso e nasce un promemoria se il controllo giornaliero non finisce da più di 2 giorni; «Tutte le fonti rispondono» dice quali sono ferme (`stato.py`, `promemoria.py`). Guida: server che ha cambiato nome.
+
 ### Scheda impianto (22/12/2026)
 - Ogni impianto ha una scheda con stato, verifiche, rilievi aperti, asset, ditte, storico e costi (`assets/services/impianti.py`); più asset per impianto, riquadro «Impianti e verifiche» nella scheda asset.
 - Fascicolo documenti dell'impianto con scadenze nello Scadenzario; verifiche impianti e documenti nella mail promemoria. Migrazione assets 0194.
@@ -32,6 +41,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 - Nuovo intervento, campagne, OdL dalle scadenze, «Genera rapporto», anomalie e verifiche dopo «Risolto temporaneamente» passano a ticket o registrazione della scadenza (`ASSETS_ODL_CREAZIONE`, di serie spento). Gli OdL conclusi sono in sola lettura.
 - Nuova pagina «Interventi da sistemare» (`assets/workorders/close/aperti/`, `assets/services/odl_dismissione.py`): per ogni OdL aperto ticket, Scadenzario, annulla o chiudi.
 - «Interventi» fuori da menu e sidebar (migrazione assets 0192), campanella su «Da fare», riquadri OdL di dashboard e Panoramica visibili solo se ce ne sono di aperti; fermi e costi aprono il report «Costi e ore». Serve `migrate`.
+
+### Persone, ruoli, mansioni e competenze: chi non è collegato e valutazione dalla matrice (22/12/2026)
+- **Matrice delle competenze** compilabile: clic sulla casella o tastiera (frecce, 0-3), una competenza per tutti quelli che mancano, filtro «Solo da valutare»; «?» dove una mansione chiede la competenza e nessuno l'ha valutata (`competenze_catalogo.valuta_persone`, `mansionario_matrice_valuta`).
+- **Ruoli e mansioni in blocco**: filtri «Da collegare» e colonna «Che cosa manca»; «Il ruolo proposto» aggiunge a ognuno il ruolo che copre le sue mansioni (`services/collegamenti_persone.py`). Sostituiscono «Solo chi non ha ruoli».
+- **Panoramica di Organizzazione**: «Persone da collegare» e «Persone con competenze da valutare», con il collegamento all'elenco filtrato.
+- Migrazione `anagrafica 0339` (permesso della valutazione). Guide, scheda del modulo e test aggiornati.
 
 ### Mansioni: «Carica le competenze» dall'Excel della Qualità (22/12/2026)
 - Nuova pagina da Catalogo competenze (amministratori): legge i fogli «MX_…», mostra competenze che si aggiungono, nomi simili da confermare e persone a cui cambia il livello; si salva solo con «Carica» (`services/competenze_da_excel.py`, `views_competenze_excel.py`, `competenze_da_excel.html`).

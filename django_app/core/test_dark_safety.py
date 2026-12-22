@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import importlib.util
+import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
@@ -31,11 +33,19 @@ class DarkSafetyCssTests(SimpleTestCase):
                 "dark-safety.css non coincide con tools/gen_dark_safety.py: rigenerarlo",
             )
 
+    def test_tutte_le_pagine_hanno_il_tema_scuro_allineato(self):
+        """Pagine e CSS nuovi o modificati: colori fissi senza il gemello scuro fanno fallire il test."""
+        esito = subprocess.run(
+            [sys.executable, str(REPO / "tools" / "gen_dark_block.py"), "--tutti", "--check"],
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+        )
+        self.assertEqual(esito.returncode, 0, esito.stdout + esito.stderr)
+
     def test_base_html_carica_il_css(self):
         self.assertIn("core/css/dark-safety.css", BASE.read_text(encoding="utf-8"))
 
     def test_regole_solo_sotto_tema_scuro(self):
         for line in CSS.read_text(encoding="utf-8").splitlines():
-            if line.startswith(("/*", " ", "")) or line.startswith("   "):
+            if line.startswith(("/*", " ")) or not line.strip():
                 continue
             self.assertTrue(line.startswith("body.theme-dark"), line[:80])

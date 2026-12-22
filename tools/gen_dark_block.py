@@ -543,8 +543,19 @@ def genera(path: str, originale: str, tk: Token) -> tuple[str, str]:
 
 
 def file_del_portale() -> list[str]:
-    ls = subprocess.run(["git", "-C", RADICE, "ls-files", "django_app/*.html", "django_app/*.css"],
-                        capture_output=True, text=True, check=True).stdout.split("\n")
+    """HTML e CSS del portale: anche i file nuovi non ancora in git, e anche nell'export del pacchetto (senza .git)."""
+    if os.path.exists(os.path.join(RADICE, ".git")):
+        ls = subprocess.run(["git", "-C", RADICE, "-c", "core.quotepath=off", "ls-files", "-co", "--exclude-standard",
+                             "django_app/*.html", "django_app/*.css"],
+                            capture_output=True, text=True, encoding="utf-8", check=True).stdout.split("\n")
+        ls = [f for f in ls if f and os.path.exists(os.path.join(RADICE, f))]
+    else:
+        ls = []
+        for cartella, sotto, nomi in os.walk(os.path.join(RADICE, "django_app")):
+            sotto[:] = [s for s in sotto if s not in ("staticfiles", "media", "node_modules", "__pycache__")]
+            ls += [os.path.relpath(os.path.join(cartella, n), RADICE).replace("\\", "/")
+                   for n in nomi if n.endswith((".html", ".css"))]
+    ls = sorted(set(ls))
     return [os.path.join(RADICE, f).replace("\\", "/") for f in ls if f and "/vendor/" not in f and "/migrations/" not in f]
 
 
@@ -557,6 +568,17 @@ def nel_perimetro(path: str, src: str) -> bool:
         return False
     # documenti completi: solo quelli che applicano il tema dell'utente
     return "<html" not in src.lower() or re.search(r"<body[^>]*theme_mode", src) is not None
+
+
+def problemi_a_mano(testo: str, corpo: set[str]) -> list[str]:
+    """Errori che il generatore non puo' correggere da solo."""
+    css = strip_comments(testo)
+    out = []
+    if re.search(r"@media[^{]*prefers-color-scheme\s*:\s*dark[^{]*\{(?!\s*body\.public-shell)", css):
+        out.append("prefers-color-scheme: dark segue il PC, non la preferenza utente: usare body.theme-dark")
+    for c in sorted(set(re.findall(r"body\.theme-dark\s+\.([\w-]+)", css)) & corpo):
+        out.append(f"body.theme-dark .{c} non si applica mai: la classe e' sul body, scrivere body.theme-dark.{c}")
+    return out
 
 
 def main(args: list[str]) -> int:
@@ -576,7 +598,10 @@ def main(args: list[str]) -> int:
     else:
         scelti = [os.path.abspath(a).replace("\\", "/") for a in args if not a.startswith("--")]
     cambiati = 0
+    errori: list[str] = []
     for p in scelti:
+        if check:
+            errori += [f"{os.path.relpath(p, RADICE)}: {e}" for e in problemi_a_mano(testi.get(p) or leggi_file(p), tk.corpo)]
         vecchio = testi.get(p) or leggi_file(p)
         nuovo, blocco = genera(p, vecchio, tk)
         if nuovo == vecchio:
@@ -585,10 +610,19 @@ def main(args: list[str]) -> int:
         if apply:
             with open(p, "w", encoding="utf-8", newline="") as f:
                 f.write(nuovo)
-        elif not check:
+        elif check:
+            errori.append(f"{os.path.relpath(p, RADICE)}: tema scuro da rigenerare")
+        else:
             print(f"== {p}\n{blocco}\n")
     print(f"file esaminati: {len(scelti)}, {'aggiornati' if apply else 'da aggiornare'}: {cambiati}")
-    return 1 if check and cambiati else 0
+    for e in errori:
+        print("  " + e)
+    if check and cambiati:
+        print("Rimedio: python tools/gen_dark_block.py --tutti --apply")
+    if check and not scelti:
+        print("nessun file esaminato: controllo non valido")
+        return 1
+    return 1 if errori else 0
 
 
 if __name__ == "__main__":
