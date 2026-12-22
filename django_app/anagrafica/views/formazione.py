@@ -41,7 +41,6 @@ from ..forms import (
     TrainingDividiGruppiForm,
     TrainingEnrollmentEditForm,
     TrainingInstructorForm,
-    TrainingLessonAttendanceForm,
     TrainingLessonForm,
     TrainingLezioniGeneraForm,
     TrainingPlanForm,
@@ -4441,23 +4440,10 @@ def formazione_lezione_presenze(request, sessione_id: int, lezione_id: int):
     )
     iscrizioni = iscritti_attesi_lezione(sessione, lezione, tutte_iscrizioni)
     turno_filtrato = len(iscrizioni) != len(tutte_iscrizioni)
-    ids = [i.legacy_anagrafica_id for i in iscrizioni]
-    presenze_map = {
-        p.legacy_anagrafica_id: p
-        for p in TrainingLessonAttendance.objects.filter(
-            lezione=lezione, legacy_anagrafica_id__in=ids
-        )
-    }
+    from ..services.formazione_presenze import righe_presenze
     nomi_map = _helpers._build_nomi_map()
-    righe = []
-    for i in iscrizioni:
-        righe.append({
-            "enrollment": i,
-            "nome": nomi_map.get(i.legacy_anagrafica_id, f"#{i.legacy_anagrafica_id}"),
-            "presenza": presenze_map.get(i.legacy_anagrafica_id),
-        })
-
-    n_presenti = sum(1 for r in righe if r["presenza"] is not None)
+    righe = [{**r, "nome": nomi_map.get(r["id"], f"#{r['id']}")} for r in righe_presenze(lezione, iscrizioni)]
+    righe.sort(key=lambda r: r["nome"].casefold())
 
     allegati_lezione = list(lezione.allegati.order_by("-created_at"))
 
@@ -4471,8 +4457,11 @@ def formazione_lezione_presenze(request, sessione_id: int, lezione_id: int):
         "sessione":   sessione,
         "lezione":    lezione,
         "righe":      righe,
+        "presenze_dati": {
+            "righe": righe, "modifica": is_editor and not giornata_futura, "durata": lezione.durata_ore,
+            "inizio": f"{lezione.ora_inizio:%H:%M}", "fine": f"{lezione.ora_fine:%H:%M}",
+        },
         "is_editor":  is_editor,
-        "n_presenti": n_presenti,
         "turno_filtrato": turno_filtrato,
         "n_totale_iscritti": len(tutte_iscrizioni),
         "STATO_PRESENZA_CHOICES": TrainingLessonAttendance.STATO_PRESENZA_CHOICES,
@@ -4568,67 +4557,54 @@ def formazione_lezione_registro_qr(request, sessione_id: int, lezione_id: int):
 @login_required
 @require_POST
 def formazione_presenza_set(request, sessione_id: int, lezione_id: int):
+    """Dettaglio della presenza di una persona (stato, ore, firme, nota)."""
+    from ..services.formazione_aula import AulaError
+    from ..services.formazione_presenze import _verifica_giornata, salva_modulo
+    from ..views_aula import presenze_audit, presenze_json, presenze_rifiuto, vuole_json
+
+    json = vuole_json(request)
+    torna = redirect("anagrafica:formazione_lezione_presenze", sessione_id=sessione_id, lezione_id=lezione_id)
+
+    def rifiuta(errori: list[str]):
+        if json:
+            return JsonResponse({"errore": " ".join(errori)}, status=400)
+        for err in errori:
+            messages.error(request, err)
+        return torna
+
+    if json:
+        sessione = get_object_or_404(TrainingSession, pk=sessione_id)
+        if (no := presenze_rifiuto(request, sessione)) is not None:
+            return no
     if not _helpers._can_edit_formazione(request):
         messages.error(request, "Non hai i permessi per gestire le presenze.")
-        return redirect("anagrafica:formazione_lezione_presenze", sessione_id=sessione_id, lezione_id=lezione_id)
+        return torna
     if (blocco := _redirect_se_edizione_chiusa(request, sessione_id, "presenze", livello="chiusa", lezione_id=lezione_id)) is not None:
         return blocco
-    lezione = get_object_or_404(TrainingLesson, pk=lezione_id, sessione_id=sessione_id)
+    lezione = get_object_or_404(TrainingLesson.objects.select_related("sessione"), pk=lezione_id, sessione_id=sessione_id)
 
     try:
         legacy_id = int(request.POST.get("legacy_anagrafica_id") or 0)
     except (TypeError, ValueError):
         legacy_id = 0
     if not legacy_id:
-        messages.error(request, "ID dipendente non valido.")
-        return redirect("anagrafica:formazione_lezione_presenze", sessione_id=sessione_id, lezione_id=lezione_id)
-    if not TrainingEnrollment.objects.filter(sessione_id=sessione_id, legacy_anagrafica_id=legacy_id).exists():
-        messages.error(request, "La persona non è iscritta a questa edizione: iscrivila prima di registrare la presenza.")
-        return redirect("anagrafica:formazione_lezione_presenze", sessione_id=sessione_id, lezione_id=lezione_id)
-    from django.utils import timezone as _tz
-    if lezione.data and lezione.data > _tz.localdate():
-        messages.error(request, f"La giornata del {lezione.data:%d/%m/%Y} non si è ancora svolta: "
-                                "la presenza si registra dopo.")
-        return redirect("anagrafica:formazione_lezione_presenze", sessione_id=sessione_id, lezione_id=lezione_id)
+        return rifiuta(["ID dipendente non valido."])
+    enrollment = TrainingEnrollment.objects.filter(sessione_id=sessione_id, legacy_anagrafica_id=legacy_id).first()
+    if enrollment is None:
+        return rifiuta(["La persona non è iscritta a questa edizione: iscrivila prima di registrare la presenza."])
+    try:
+        _verifica_giornata(lezione)
+    except AulaError as exc:
+        return rifiuta([str(exc)])
 
-    presenza, creata = TrainingLessonAttendance.objects.get_or_create(
-        lezione=lezione,
-        legacy_anagrafica_id=legacy_id,
-        defaults={"registrato_da": request.user},
-    )
-    # Stato precedente: serve per capire se questa è una prima registrazione
-    # oppure il ritocco di una presenza già firmata (che va tracciato).
-    stato_prima = presenza.stato_presenza
-    firma_prima = presenza.signature_status
-    form = TrainingLessonAttendanceForm(request.POST, instance=presenza)
-    if form.is_valid():
-        p = form.save(commit=False)
-        p.registrato_da = request.user
-        p.save()
-
-        if not creata and (p.stato_presenza != stato_prima or firma_prima == "FIRMATO"):
-            _audit_formazione(request, "presenza_modificata", {
-                "sessione_id": sessione_id, "lezione_id": lezione_id,
-                "legacy_anagrafica_id": legacy_id,
-                "stato_precedente": stato_prima, "stato_nuovo": p.stato_presenza,
-                "firma_precedente": firma_prima, "firma_attuale": p.signature_status,
-            })
-
-        # Aggiorna ore_frequentate e percentuale nell'iscrizione
-        try:
-            enrollment = TrainingEnrollment.objects.get(
-                sessione_id=sessione_id, legacy_anagrafica_id=legacy_id
-            )
-            _ricalcola_presenza_enrollment(enrollment)
-        except TrainingEnrollment.DoesNotExist:
-            pass
-
-        messages.success(request, "Presenza registrata.")
-    else:
-        for field_errors in form.errors.values():
-            for err in field_errors:
-                messages.error(request, err)
-    return redirect("anagrafica:formazione_lezione_presenze", sessione_id=sessione_id, lezione_id=lezione_id)
+    esito, errori = salva_modulo(lezione, enrollment, request.POST, request.user)
+    if errori:
+        return rifiuta(errori)
+    presenze_audit(request, lezione, esito)
+    if json:
+        return presenze_json(lezione, esito)
+    messages.success(request, "Presenza registrata.")
+    return torna
 
 
 @login_required

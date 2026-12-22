@@ -10,7 +10,7 @@ from datetime import time
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.http import HttpResponse
+from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
@@ -45,34 +45,110 @@ def _url_presenze(sessione_id, lezione_id):
 
 # ── Presenze in un tocco ───────────────────────────────────────────────────
 
+def vuole_json(request) -> bool:
+    return "application/json" in (request.headers.get("Accept") or "").lower()
+
+
+def presenze_rifiuto(request, sessione) -> JsonResponse | None:
+    """Risposta JSON se le presenze dell'edizione non si possono modificare, None se si può."""
+    if not _puo(request):
+        return JsonResponse({"errore": "Non hai i permessi per gestire le presenze."}, status=403)
+    if motivo := _blocco(request, sessione):
+        return JsonResponse({"errore": motivo}, status=409)
+    return None
+
+
+def presenze_audit(request, lezione, esito) -> None:
+    """Una voce per ogni presenza esistente ritoccata, più una per le registrazioni tolte da «Annulla»."""
+    from .views.formazione import _audit_formazione
+    base = {"sessione_id": lezione.sessione_id, "lezione_id": lezione.pk}
+    for voce in esito.ritocchi:
+        _audit_formazione(request, "presenza_modificata", {**base, **voce})
+    if esito.tolte:
+        _audit_formazione(request, "presenze_annullate", {**base, "persone": esito.tolte})
+
+
+def presenze_json(lezione, esito, *, tutte: bool = False) -> JsonResponse:
+    """Esito di un salvataggio con le righe aggiornate: la pagina non si ricarica."""
+    from .services.formazione_presenze import righe_presenze
+    from .services.training_turni import iscritti_attesi_lezione
+    toccati = set(esito.fatti) | set(esito.saltati)
+    righe = [e for e in iscritti_attesi_lezione(lezione.sessione, lezione)
+             if tutte or e.legacy_anagrafica_id in toccati]
+    return JsonResponse({"fatti": esito.fatti, "saltati": esito.saltati, "annulla": esito.annulla,
+                         "righe": righe_presenze(lezione, righe)})
+
+
 @login_required
 @require_POST
 def presenze_tutti(request, sessione_id: int, lezione_id: int):
+    from .services.formazione_presenze import segna_tutti
     lezione = get_object_or_404(TrainingLesson.objects.select_related("sessione"), pk=lezione_id, sessione_id=sessione_id)
+    json = vuole_json(request)
+    if json and (no := presenze_rifiuto(request, lezione.sessione)) is not None:
+        return no
     if not _puo(request) or _blocco(request, lezione.sessione):
         messages.error(request, "Non puoi modificare le presenze di questa edizione.")
         return redirect(_url_presenze(sessione_id, lezione_id))
     try:
-        n = aula.tutti_presenti(lezione, request.user)
+        esito = segna_tutti(lezione, request.user)
+        if json:
+            return presenze_json(lezione, esito, tutte=True)
+        n = len(esito.fatti)
         messages.success(request, f"{n} presenti registrati: ora tocca solo chi manca o è arrivato in ritardo." if n
                          else "Tutti gli attesi avevano già una presenza registrata.")
     except aula.AulaError as exc:
+        if json:
+            return JsonResponse({"errore": str(exc)}, status=400)
         messages.error(request, str(exc))
     return redirect(_url_presenze(sessione_id, lezione_id) + "#lezione-registro")
+
+
+def _presenza_rapida_json(request, lezione) -> JsonResponse:
+    """``persone`` (una o più) + ``stato`` ed eventuali orari, oppure ``annulla`` col gettone
+    dell'ultima azione. Se il blocco tocca presenze firmate risponde 409 con ``firmate``: si
+    riprova con ``firmate`` = quel numero."""
+    from .services import formazione_presenze as fp
+    if (no := presenze_rifiuto(request, lezione.sessione)) is not None:
+        return no
+    dati = request.POST
+    try:
+        if dati.get("annulla"):
+            esito = fp.annulla(lezione, dati["annulla"], request.user)
+        else:
+            ids = [int(v) for v in dati.getlist("persone") if v.isascii() and v.isdigit() and 0 < int(v) < 2**31]
+            if not ids:
+                return JsonResponse({"errore": "Nessuna persona selezionata."}, status=400)
+            conferma = dati.get("firmate") or ""
+            esito = fp.segna_persone(lezione, ids, dati.get("stato") or "", request.user,
+                                     _ora(dati.get("ingresso")), _ora(dati.get("uscita")),
+                                     int(conferma) if conferma.isascii() and conferma.isdigit() else None)
+    except fp.FirmateDaConfermare as exc:
+        return JsonResponse({"errore": str(exc), "firmate": exc.n}, status=409)
+    except aula.AulaError as exc:
+        return JsonResponse({"errore": str(exc)}, status=400)
+    presenze_audit(request, lezione, esito)
+    return presenze_json(lezione, esito)
 
 
 @login_required
 @require_POST
 def presenza_rapida(request, sessione_id: int, lezione_id: int):
+    from .services.formazione_presenze import segna_persone
     lezione = get_object_or_404(TrainingLesson.objects.select_related("sessione"), pk=lezione_id, sessione_id=sessione_id)
+    if vuole_json(request):
+        return _presenza_rapida_json(request, lezione)
     if not _puo(request) or _blocco(request, lezione.sessione):
         messages.error(request, "Non puoi modificare le presenze di questa edizione.")
         return redirect(_url_presenze(sessione_id, lezione_id))
     enr = get_object_or_404(TrainingEnrollment, sessione_id=sessione_id,
                             legacy_anagrafica_id=request.POST.get("legacy_anagrafica_id") or 0)
     try:
-        aula.segna(lezione, enr, request.POST.get("stato") or "", request.user,
-                   _ora(request.POST.get("ingresso")), _ora(request.POST.get("uscita")))
+        esito = segna_persone(lezione, [enr.legacy_anagrafica_id], request.POST.get("stato") or "", request.user,
+                              _ora(request.POST.get("ingresso")), _ora(request.POST.get("uscita")))
+        presenze_audit(request, lezione, esito)
+        for motivo in esito.saltati.values():
+            messages.error(request, f"Presenza non registrata: la persona {motivo}.")
     except aula.AulaError as exc:
         messages.error(request, str(exc))
     return redirect(_url_presenze(sessione_id, lezione_id) + "#lezione-registro")

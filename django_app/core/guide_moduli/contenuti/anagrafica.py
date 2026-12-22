@@ -1402,7 +1402,11 @@ GUIDA = {
             "blocchi": [
                 ("ul", [
                     "L'edizione è divisa in Prima · Durante · Dopo, con le azioni di ogni fase in cima alla pagina.",
-                    "«Tutti presenti» e poi Presente / Ritardo-uscita / Assente su ogni riga.",
+                    "«Tutti presenti» e poi Presente / Ritardo-uscita / Assente su ogni riga: si salva subito, senza ricaricare. "
+                    "✎ per ore, firme e note.",
+                    "Più persone insieme: clic, Maiusc+clic o «Seleziona i visibili», poi lo stato in basso (per i ritardi gli "
+                    "stessi orari). Se ci sono presenze già firmate chiede conferma con il numero; «Annulla» torna a prima "
+                    "dell'ultima azione.",
                     "QR d'aula: firma d'ingresso e uscita dal telefono con matricola e cognome, da 30' prima a 30' dopo la lezione.",
                     "«Apri il test ora»: test finale dal telefono con lo stesso QR (domande dell'edizione o del corso).",
                     "«Chiudi l'edizione»: esiti proposti da presenze e test, test su carta in percentuale, completamenti e attestati.",
