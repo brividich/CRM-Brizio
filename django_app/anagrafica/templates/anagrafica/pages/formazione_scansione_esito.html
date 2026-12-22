@@ -107,8 +107,8 @@ body.theme-dark .sc-si{color:#86efac}
   </div>
 
   <p style="font-size:12px;color:#94a3b8;margin-top:12px;">
-    Ricorda di allegare comunque la scansione alla giornata come <strong>registro firmato</strong>:
-    il documento cartaceo resta la prova, questa lettura è solo il modo di non ribattere le presenze a mano.
+    {% if registro %}La scansione è già fra i documenti della giornata come <strong>registro firmato</strong>.
+    {% else %}La scansione è archiviata: nei documenti della giornata si può usare come <strong>registro firmato</strong>.{% endif %}
   </p>
 
 </div>

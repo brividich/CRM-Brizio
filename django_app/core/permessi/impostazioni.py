@@ -158,7 +158,7 @@ IMPOSTAZIONI: dict[str, PagineImpostazioni] = {
         codici=("formazione.impostazioni.manage",),
         rotte=(
             "anagrafica:attestato_impostazioni", "anagrafica:formazione_elearning_settings",
-            "anagrafica:formazione_scansioni_impostazioni",
+            "anagrafica:formazione_scansioni_impostazioni", "anagrafica:formazione_allegati_impostazioni",
             # Sotto-pagine delle impostazioni e-learning: corsi online e regola FAD del corso.
             "anagrafica:elearning_impostazioni_corsi", "anagrafica:elearning_regola_corso",
         ),

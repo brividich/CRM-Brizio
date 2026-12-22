@@ -935,6 +935,9 @@ GUIDA = {
                     "Registro presenze: in alto «Lezione N →» per la successiva; all'ultima, «Esiti e completamenti →».",
                     "Foglio firme: a chi ha già una presenza si aggiungono solo le firme mancanti; chi risulta assente viene "
                     "segnalato. Presenza parziale: valgono le ore scritte, senza ore metà giornata.",
+                    "Documenti: nell'edizione si vedono tutti, giornata per giornata, con «Manca: …» dove serve; nella pagina "
+                    "della giornata i suoi. Si trascinano sulla giornata; «Scarica tutto» fa uno ZIP. I tipi e quelli "
+                    "obbligatori si scelgono in «⚙ Configura».",
                 ]),
             ],
         },

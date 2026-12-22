@@ -33,11 +33,13 @@
     q: iniziale.q || '', nom: iniziale.nom || '', cmp: (iniziale.cmp || '').split('~').filter(Boolean),
     filtro: iniziale.f || 'tutte', ord: iniziale.ord || '', cerca: '',
     media: true, sigma: false, perOp: false, scala: 'valore', zoom: null, pezzo2: null,
-    prog3d: `*${iniziale.mod || ''}`, tutte: iniziale.tutte === '1', esclusi: iniziale.esclusi === '1', segnali: true,
+    prog3d: `*${iniziale.mod || (root.dataset.solo === '1' ? iniziale.prog || '' : '')}`, tutte: iniziale.tutte === '1', esclusi: iniziale.esclusi === '1', segnali: true,
     rs: new Set((iniziale.rs || '').split('~').filter(x => /^\d+$/.test(x)).map(Number)),
   };
   const puoQuote = root.dataset.puoQuote === '1';
   const solo = root.dataset.solo === '1';      // pagina della quota: una sola quota, niente elenco né schede
+  const incorporata = root.dataset.incorporata === '1';      // la stessa pagina dentro «Analisi quota» di Gestione anomalie: valori essenziali, 3D su richiesta
+  const contaCmp = () => { const n = $('[data-conta-cmp]'); if (n) n.textContent = S.cmp.length || ''; };      // nella pagina della quota non c'è
   const errore = msg => { const av = $('[data-avviso]'); av.textContent = msg; av.hidden = false; av.scrollIntoView({ block: 'nearest' }); };
   const csrf = () => (document.cookie.split(';').map(c => c.trim()).find(c => c.startsWith('csrftoken=')) || '').split('=')[1] || '';
   async function posta(url, corpo) {
@@ -141,7 +143,7 @@
     if (S.tutte) p.set('tutte', '1');
     if (S.esclusi) p.set('esclusi', '1');
     if (S.rs.size) p.set('rs', [...S.rs].join('~'));
-    if (solo) { ['f', 'ord', 'cmp', 'tab'].forEach(k => p.delete(k)); history.replaceState(null, '', `${location.pathname}${p.toString() ? '?' + p : ''}`); return; }
+    if (solo) { ['f', 'ord', 'cmp', 'tab'].forEach(k => p.delete(k)); if (incorporata) p.set('incorporata', '1'); history.replaceState(null, '', `${location.pathname}${p.toString() ? '?' + p : ''}`); return; }
     history.replaceState(null, '', `${root.dataset.urlPagina}?${p}`);
     try { sessionStorage.setItem(`aq:${root.dataset.pn}`, `${p}`); } catch (e) { /* memoria del browser spenta: si torna senza filtri */ }
     // «Report» si apre sullo stesso periodo
@@ -591,7 +593,7 @@
   }
   function disegnaLista() {
     const chips = $('[data-chips]');
-    chips.replaceChildren(...FILTRI.map(([k, et, f]) => {
+    if (chips) chips.replaceChildren(...FILTRI.map(([k, et, f]) => {
       const n = info.filter(x => x.pts.length && f(x)).length;
       if (!n && S.filtro !== k) return '';           // gli stati senza quote non occupano la barra
       return el('button', { type: 'button', class: `aq-chip${S.filtro === k ? ' is-on' : ''}`, 'aria-pressed': S.filtro === k ? 'true' : 'false', onclick: () => scegliFiltro(k) }, et, el('b', { text: `${n}` }));
@@ -608,7 +610,7 @@
       cb.addEventListener('click', e => e.stopPropagation());
       cb.addEventListener('change', () => {
         if (cb.checked) { if (S.cmp.length >= 6) { cb.checked = false; return; } S.cmp.push(x.q.id); } else S.cmp = S.cmp.filter(id => id !== x.q.id);
-        $('[data-conta-cmp]').textContent = S.cmp.length || '';
+        contaCmp();
         if (S.tab === 'confronto') disegnaVista();
         salvaUrl();
       });
@@ -629,7 +631,13 @@
       if (box && box !== root) { const a = on.getBoundingClientRect(), b = box.getBoundingClientRect(); if (a.top < b.top) box.scrollTop += a.top - b.top; else if (a.bottom > b.bottom) box.scrollTop += a.bottom - b.bottom; }
     }
   }
+  /* pagina della quota: un'altra quota si apre nella sua pagina, qui il titolo e i valori restano di questa */
+  function apriPagina(id) {
+    const x = info.find(i => i.q.id === id);
+    if (x && x.q.pk) window.open(root.dataset.urlQuota.replace(/0\/?$/, `${x.q.pk}/`), '_blank', 'noopener');
+  }
   function apriQuota(id, sn) {
+    if (solo && id !== S.q) { apriPagina(id); return; }
     S.q = id; S.vai3d = id;
     if (S.tab !== 'modello') S.tab = 'quota';          // col 3D espanso resta il 3D: la quota si vede a destra
     if (sn) S.sn = sn;
@@ -951,6 +959,8 @@
         toggle('Media', 'media', 'Linea della media'),
         x.parti || distr ? null : toggle('Limiti di controllo', 'sigma', 'LCS e LCI fissi: centro ± 3σ di breve periodo della base di 25 pezzi (carta I-MR)'),
         x.parti || distr ? null : toggle('Colori per OP', 'perOp', 'Colora i punti dei 3 OP più recenti'),
+        incorporata && $('[data-mini3d]') ? el('button', { type: 'button', class: 'aq-toggle', 'data-apri3d': true, 'aria-pressed': S.col3d ? 'true' : 'false', disabled: root.classList.contains('aq-senza-3d'), title: 'Apre il pezzo in 3D accanto al grafico',
+          onclick: () => { S.col3d = !S.col3d; disegnaVista(); const c = $('.aq-col3d'); if (S.col3d && getComputedStyle(c).position === 'static') c.scrollIntoView({ block: 'nearest' }); } }, 'Pezzo in 3D') : null,
         x.parti || distr ? null : toggle('Segnali', 'segnali', 'Evidenzia i segnali di controllo statistico'),
         S.zoom ? el('button', { type: 'button', class: 'aq-toggle', onclick: () => { S.zoom = null; disegnaVista(); } }, 'Reimposta zoom') : null,
         ultimoRep ? el('a', { class: 'aq-link', href: urlReport(ultimoRep[0]) }, 'Ultimo report') : null,
@@ -992,10 +1002,13 @@
       t('Misure', `${s.n || 0}`, S.zoom ? el('small', { text: 'nello zoom' }) : null),
       t('Fuori', `${s.nFuori || 0}`, el('small', { text: s.n ? pct(s.nFuori / s.n) : '' }), s.nFuori ? 'is-allerta' : ''),
       t('Media', num(s.media), el('small', { text: s.n ? (x.parti && !x.al.allineati ? 'per programma' : `scarto dal nom. ${segno(s.media - x.q.nominale)}`) : '' })),
+      // nella pagina del P/N bastano questi; dispersione e capacità stanno nella pagina della quota
+      ...(solo && !incorporata ? [
       t('Sigma breve', num(s.sigma_breve), el('small', { text: `σ totale ${num(s.sd)}`, title: 'σ di breve periodo (escursioni mobili / 1,128) e di tutti i pezzi' })),
       t('Cpk', num(s.cpk, 2), el('small', { text: ic, title: 'Capacità della macchina (σ di breve periodo); intervallo sul peggiore fra Cpk e Ppk' })),
       t('Ppk', num(s.ppk, 2), x.parti && !x.al.allineati ? el('small', { text: st ? `peggiore: ${etProg(s.peggiore)}, ${st.t.toLowerCase()}` : '' }) : st ? el('span', { class: `aq-stato is-${st.c}`, text: st.t + (s.metodo === 'percentili' ? ' · percentili' : '') }) : el('small', { text: x.senza ? 'senza tolleranza' : 'servono 5 misure' })),
       t('Rischio', s.rischio === null || s.rischio === undefined ? '—' : `${Math.round(s.rischio * 100)}%`, el('small', { text: 'prossimo pezzo fuori' }), s.rischio >= 0.1 ? 'is-allerta' : ''),
+      ] : []),
       t('Ultima', s.n ? num(s.ultimo.x) : '—', s.n ? el('small', { text: x.senza ? `${D.report[s.ultimo.ri][1]} · scarto ${segno(s.ultimo.x - x.q.nominale)}` : `${D.report[s.ultimo.ri][1]} · ${s.ultimo.u === null ? '—' : pct(Math.abs(s.ultimo.u))} toll.`, title: 'S/N · tolleranza usata' }) : null, s.n && s.ultimo.f ? 'is-allerta' : ''),
     );
     if (!distr) legenda.append(el('span', {}, el('i'), 'Rilevato'));
@@ -1400,7 +1413,7 @@
     const mini = $('[data-mini3d]'), apri3d = $('[data-apri3d]');
     if (mini) mini.parentElement.hidden = S.tab !== 'quota' || !S.col3d;
     if (apri3d) apri3d.setAttribute('aria-pressed', S.tab === 'modello' || (S.tab === 'quota' && S.col3d) ? 'true' : 'false');
-    $('[data-conta-cmp]').textContent = S.cmp.length || '';
+    contaCmp();
     nascondiTooltip();
     const pane = $(`[data-pane="${S.tab}"]`);
     // Disegno ballonato (anteprima): in aq_disegno.js, con gli aiuti di questa pagina.
@@ -1428,7 +1441,7 @@
         espandi: () => { S.tab = 'modello'; disegnaTutto(); }, cambiaModello: v => { S.prog3d = v; disegnaVista(); },
         chiudi: () => { S.col3d = false; S.tab = 'quota'; disegnaTutto(); }, riduci: () => { S.col3d = true; S.tab = 'quota'; disegnaTutto(); },
         senza: testo => { const n = $('[data-nota3d]'), b = $('[data-apri3d]'); if (b) { b.disabled = true; b.setAttribute('aria-pressed', 'false'); } root.classList.add('aq-senza-3d'); n.textContent = testo; n.hidden = false; },
-        scelto: id => { S.q = unitaDi(id); if (colonna) S.tab = 'quota'; disegnaTutto(); }, pannello: pannello3d });
+        scelto: id => { if (solo && id !== S.q) { apriPagina(id); return; } S.q = unitaDi(id); if (colonna) S.tab = 'quota'; disegnaTutto(); }, pannello: pannello3d });
     };
     // 3D espanso: la quota scelta in breve, accanto al pezzo
     const pannello3d = (xs, segnala) => {
@@ -1463,7 +1476,7 @@
     if (!D) return;
     disegnaFiltri();
     disegnaKpi();
-    if (solo) S.tab = 'quota';
+    if (solo && S.tab !== 'modello') S.tab = 'quota';
     // senza una quota scelta: fuori nell'ultimo report, poi più volte fuori, poi la meno capace
     if (!solo && !info.some(x => x.q.id === S.q && x.pts.length)) {
       const ultimo = D.report.reduce((m, r, i) => (vis[i] ? i : m), -1), ora = x => { const p = x.pts[x.pts.length - 1]; return p && p.f && p.ri === ultimo ? 1 : 0; };

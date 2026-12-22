@@ -41,6 +41,7 @@ VOCI = [
     Voce("configurazione", "anagrafica:attestato_impostazioni", "Attestati", "Modello e firme degli attestati di formazione."),
     Voce("configurazione", "anagrafica:formazione_elearning_settings", "E-learning", "Impostazioni dei corsi online."),
     Voce("configurazione", "anagrafica:elearning_impostazioni_corsi", "Corsi online", "Catalogo e pubblicazione dei corsi e-learning."),
+    Voce("configurazione", "anagrafica:formazione_allegati_impostazioni", "Documenti delle edizioni", "Tipi di documento, quali servono per giornata o per edizione."),
     Voce("configurazione", "anagrafica:formazione_scansioni_impostazioni", "Scansioni formazione", "Cartelle e regole di acquisizione dei fogli firme."),
     Voce("configurazione", "anagrafica:referti_impostazioni", "Referti sanitari", "Acquisizione e abbinamento dei referti."),
     Voce("configurazione", "anagrafica:skm_impostazioni", "Skill matrix", "Livelli e regole della matrice competenze."),

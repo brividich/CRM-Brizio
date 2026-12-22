@@ -17,6 +17,15 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 - **Catalogo competenze**, «Corsi come obbligo»: anteprima in sola lettura di chi avrebbe un corso in più se il corso di una competenza diventasse obbligatorio (`services/competenze_corsi.py`).
 - Nessuna migrazione; `collectstatic` per il bundle delle anomalie.
 
+### Formazione: documenti dell'edizione e delle giornate (22/12/2026)
+- **Un riquadro solo** (`services/formazione_allegati.py`, `views_allegati.py`, `components/_documenti.html`): nell'edizione si vedono tutti i documenti, divisi per giornata, con quelli che mancano; nella giornata i suoi e quelli validi per tutta l'edizione.
+- **Senza ricaricare**: più file insieme, trascinamento sulla giornata, Ctrl+V, anteprima di PDF e immagini, sposta, cambia tipo, descrizione, elimina in blocco, ZIP con una cartella per giornata, materiale del corso portato con un clic.
+- **Configurazione** (Formazione › «⚙ Configura»): tipi di documento e quali servono per ogni giornata o per l'edizione.
+- **Scansioni**: il foglio con QR letto diventa da solo il registro firmato della giornata (disattivabile); quelle già archiviate si usano con un clic.
+- Corretto: nella tabella delle giornate ogni allegato compariva come «Registro firmato». Togliendo una giornata i suoi documenti non si cancellano più.
+- Edizione completata: si possono solo aggiungere documenti; approvata: nessuna modifica.
+- Migrazione `anagrafica 0341`, nessun `collectstatic`. Test: `anagrafica/tests_formazione_documenti.py`.
+
 ### Mansioni, competenze e formazione restano collegate (22/12/2026)
 - **Unisci competenze**: richieste e sessioni formative aperte passano alla competenza che resta, i livelli delle mansioni si ricalcolano. Prima la valutazione finiva sulla competenza spenta (`services/competenze_catalogo.py`).
 - **Chi è uscito dall'azienda** non conta più fra gli abilitati a una macchina (Carichi macchina, KICK-OFF), non riceve promemoria e non blocca la sessione del suo gruppo. Se la sessione è solo sua compare in «Da fare» di Qualità e HR come «Persona uscita dall'azienda» (`services/skillmatrix_resolver.py`, `services/sessioni.py`).
@@ -29,9 +38,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 - Diario preposto: `login_required` rimesso sulla scheda della segnalazione. Migrazione anagrafica `0340`, nessun `collectstatic`.
 
 ### Controllo dimensionale: prima l'andamento, 3D solo su richiesta (22/12/2026)
-- **Grafico quota**: l'andamento usa tutta la larghezza; il pulsante «Distribuzione» mostra l'istogramma al suo posto, con i valori sull'asse.
+- **Grafico quota**: l'andamento usa tutta la larghezza; il pulsante «Distribuzione» mostra l'istogramma al suo posto, con i valori sull'asse. Sopra il grafico restano Misure, Fuori, Media e Ultima; sigma, Cpk, Ppk e rischio nella «Pagina della quota».
 - **Pezzo in 3D**: all'apertura c'è solo il pulsante; apre la colonna, «Espandi» lo porta in grande, «×»/«Chiudi» lo toglie. Il modello si scarica solo allora. Tolta la scheda «3D espanso» (i link salvati funzionano).
-- File: `analisi_quote.js`, `aq_modello3d.js`, `analisi_quote.css`, `_analisi_app.html`, guide. Nessuna migrazione; serve `collectstatic`.
+- **Gestione anomalie, «Analisi quota»**: stesse regole nel pannello (andamento, «Distribuzione», quattro valori, «Pezzo in 3D» su richiesta e in grande).
+- Corretta la pagina della quota, e quindi il pannello: i dati non si caricavano dopo l'ingresso unico (mancavano filtri e contatore che lo script dava per presenti).
+- File: `analisi_quote.js`, `aq_modello3d.js`, `analisi_quote.css`, `_analisi_app.html`, `quota.html`, `views.py`, guide. Nessuna migrazione; serve `collectstatic`.
 
 ### Registro accessi: una pagina sola, indagini con prove e verbale, audit riassunto (22/12/2026)
 - **Consulta e Archivi in una pagina sola** (`registro_log/views.eventi`, `archivi.py`, `views_archivi.py`, `consulta.py`, `templates/registro_log/eventi.html`; tolti `archivi.html` e la rotta `registro_log_archivi`, mai rilasciata): archivi a sinistra, ricerca, giornata, Silenzia, PDF, «Mostra tutto», raggruppamenti, date a scelta. I link di prima continuano a funzionare. Nomi unici: «Accessi falliti», «Cartelle negate», «Amministratori»; nuovo archivio «SQL Server».

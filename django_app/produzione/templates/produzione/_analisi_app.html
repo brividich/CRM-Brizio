@@ -78,8 +78,8 @@
     <a href="{% url 'produzione:pn' pn %}?sez=op">OP</a>
     <a href="{% url 'produzione:pn' pn %}">Dati del P/N</a>
   </div>
-  <p class="aq-nota3d" data-nota3d hidden></p>
   {% endif %}
+  <p class="aq-nota3d" data-nota3d hidden></p>
 
   <div class="aq-layout" data-corpo>
     <aside class="aq-lato" aria-label="Quote del programma">
@@ -104,6 +104,6 @@
       <div class="aq-pane" data-pane="disegno" hidden></div>
       <div class="aq-pane" data-pane="modello" hidden></div>
     </section>
-    {% if modello3d_attivo and not pagina_quota %}<aside class="aq-card aq-col3d" aria-label="Pezzo in 3D" hidden><div data-mini3d></div></aside>{% endif %}
+    {% if modello3d_attivo %}{% if not pagina_quota or incorporata %}<aside class="aq-card aq-col3d" aria-label="Pezzo in 3D" hidden><div data-mini3d></div></aside>{% endif %}{% endif %}
   </div>
   <div class="aq-tooltip" data-tooltip role="tooltip" hidden></div>

@@ -1,0 +1,196 @@
+{# Documenti di un'edizione (tutto) o di una giornata (solo i suoi). Vuole ``d`` (views_allegati.contesto_documenti). #}
+<style>
+.dc{padding:0;overflow:visible;margin-top:16px}
+.dc-testa,.dc-carica,.dc-filtri{display:flex;gap:8px 12px;flex-wrap:wrap;align-items:center;padding:10px 16px}
+.dc-testa h2{margin:0;font-size:16px;font-weight:800}
+.dc-dx{margin-left:auto;display:inline-flex;gap:6px;flex-wrap:wrap;align-items:center}
+.dc-cop{font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px;background:#fff3e0;color:#9a4b00}
+.dc-cop.ok{background:#e6f6ec;color:#166534}
+.dc-avviso{margin:0;padding:0 16px 10px;font-size:12.5px;color:var(--text-mid,#64748b)}
+.dc-carica{border-top:1px solid var(--border,#e2e8f0);background:var(--bg,#f8fafc)}
+.dc-carica label:not(.dc-file){display:inline-flex;gap:6px;align-items:center;font-size:12.5px;font-weight:600}
+.dc-carica select{min-height:32px;padding:3px 8px;font-size:12.5px;width:auto;max-width:260px}
+.dc-file{position:relative;cursor:pointer}
+.dc-file input{position:absolute;inset:0;opacity:0;width:100%;min-height:0;cursor:pointer}
+.dc-file:focus-within{outline:2px solid #1f87cd;outline-offset:2px}
+.dc-sug{font-size:12.5px;color:var(--text-mid,#64748b);margin-right:auto}
+.dc-filtri{border-top:1px solid var(--border,#e2e8f0);gap:6px}
+.dc-filtri input{margin-left:auto;min-height:32px;padding:4px 10px;font:inherit;font-size:13px;border:1px solid var(--border,#d7e0ea);border-radius:8px;background:var(--surface,#fff);color:inherit}
+.dc-chip{border:1px solid var(--border,#d7e0ea);background:none;border-radius:999px;padding:4px 11px;font:inherit;font-size:12.5px;cursor:pointer;color:inherit}
+.dc-chip.dc-man b{color:#b45309}
+.dc-chip[aria-pressed=true]{background:#0c2545;border-color:#0c2545;color:#fff}
+.dc-chip[aria-pressed=true] b{color:#fff}
+.dc-g{border-top:1px solid var(--border,#d7e0ea);scroll-margin-top:170px}
+.dc-g>header{display:flex;gap:4px 10px;flex-wrap:wrap;align-items:center;padding:5px 16px;background:var(--bg,#f8fafc);font-size:13px}
+.dc-g>header span{color:var(--text-mid,#64748b);font-size:12.5px}
+.dc-g>header em{font-style:normal;font-size:12px;font-weight:700;color:#b45309}
+.dc-r{display:grid;grid-template-columns:18px minmax(180px,1fr) 170px 330px 96px;gap:12px;align-items:center;padding:4px 16px;border-top:1px solid var(--border,#eef2f7);font-size:13px}
+.dc-g[data-fisso] .dc-r,.dc-scan{grid-template-columns:18px minmax(180px,1fr) 170px 250px auto}
+.dc-r input[type=checkbox]{width:15px;height:15px;min-height:0;margin:0;cursor:pointer}
+.dc-n{min-width:0;overflow-wrap:anywhere}
+.dc-n a{color:var(--accent-text,#1d5fa8);font-weight:600;text-decoration:none}
+.dc-n a:hover{text-decoration:underline}
+.dc-n small{margin-left:8px;color:var(--text-mid,#64748b);font-size:12px}
+.dc-t,.dc-q{font-size:12px;color:var(--text-mid,#64748b)}
+.dc-az{display:flex;gap:4px;justify-content:flex-end}
+.dc-b{display:inline-flex;align-items:center;justify-content:center;min-width:28px;height:26px;border:1px solid var(--border,#d7e0ea);border-radius:7px;background:var(--surface,#fff);color:inherit;font:inherit;font-size:12.5px;text-decoration:none;cursor:pointer;padding:0 6px}
+.dc-g>header .dc-b,.dc-l{font-size:12px;font-weight:600;padding:0 9px;white-space:nowrap}
+.dc-x{color:#b91c1c}
+.dc-r.scelto{background:var(--accent-light,#fff4ea)}
+.dc-g.sopra,.dc-carica.sopra{outline:2px dashed #1f87cd;outline-offset:-2px;background:rgba(31,135,205,.08)}
+.dc-niente{margin:0;padding:14px 16px;font-size:13px;color:var(--text-mid,#64748b)}
+.dc-piede{position:sticky;bottom:0;z-index:6;display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:8px 16px;border-top:1px solid var(--border,#d7e0ea);background:var(--surface,#fff);border-radius:0 0 16px 16px;font-size:13px}
+.dc-piede[hidden]{display:none}
+.dc-piede select{width:auto;min-height:32px;padding:3px 8px;font-size:12.5px}
+.dc-esito{padding:8px 16px;font-size:13px;border-top:1px solid var(--border,#e2e8f0)}
+.dc-esito:empty{display:none}
+.dc-esito.err{color:#b91c1c;font-weight:600}
+.dc.occupato .dc-carica,.dc.occupato .dc-az,.dc.occupato .dc-piede{opacity:.55;pointer-events:none}
+.dc-dlg{border:0;border-radius:14px;padding:20px 24px;width:min(480px,94vw);background:var(--surface,#fff);color:inherit;box-shadow:0 20px 60px rgba(0,0,0,.3);margin:auto}
+.dc-dlg::backdrop{background:rgba(0,0,0,.45)}
+.dc-dlg h3{margin:0 0 12px;font-size:16px;overflow-wrap:anywhere}
+.dc-dlg label{display:grid;gap:4px;font-size:12.5px;font-weight:600;margin-bottom:10px}
+.dc-dlg footer{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
+.dc-dlg.dc-vista{width:min(1200px,96vw);height:92vh;padding:12px 16px}
+.dc-dlg.dc-vista[open]{display:flex;flex-direction:column}
+.dc-vista header{display:flex;gap:10px;align-items:center;margin-bottom:8px}
+.dc-vista header h3{margin:0 auto 0 0}
+.dc-vista iframe,.dc-vista .dc-img{flex:1;min-height:0;border:1px solid var(--border,#d7e0ea);border-radius:8px;width:100%}
+.dc-vista .dc-img{overflow:auto;text-align:center}
+.dc-vista img{max-width:100%}
+@media (max-width:1000px){
+  .dc-r,.dc-g[data-fisso] .dc-r,.dc-scan{grid-template-columns:22px minmax(0,1fr) auto;gap:2px 10px;padding:8px 12px}
+  .dc-t{grid-column:2;grid-row:2}.dc-q{grid-column:2;grid-row:3}.dc-az{grid-column:3;grid-row:1/span 3}
+  .dc-r input[type=checkbox]{width:20px;height:20px}
+  .dc-b{min-width:36px;height:36px}
+  .dc-n small{display:block;margin:0}
+}
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .dc-cop{background:rgba(214,158,46,.16);color:#fdba74}
+body.theme-dark .dc-cop.ok{background:rgba(56,161,105,.16);color:#86efac}
+body.theme-dark .dc-avviso{color:var(--text-mid,#64748b)}
+body.theme-dark .dc-sug{color:var(--text-mid,#64748b)}
+body.theme-dark .dc-chip.dc-man b{color:#fcd34d}
+body.theme-dark .dc-chip[aria-pressed=true]{background:#3267a5;border-color:#3267a5;color:#fff}
+body.theme-dark .dc-chip[aria-pressed=true] b{color:#fff}
+body.theme-dark .dc-g>header em{color:#fcd34d}
+body.theme-dark .dc-n a{color:var(--accent-text,#93c5fd)}
+body.theme-dark .dc-t,body.theme-dark .dc-q{color:var(--text-mid,#64748b)}
+body.theme-dark .dc-x{color:#fca5a5}
+body.theme-dark .dc-niente{color:var(--text-mid,#64748b)}
+body.theme-dark .dc-esito.err{color:#fca5a5}
+</style>
+<div class="hr-card dc" id="documenti" data-url="{% url 'anagrafica:formazione_allegati_azione' d.sessione.pk %}" data-carica-url="{% url 'anagrafica:formazione_allegato_upload' d.sessione.pk %}" data-zip="{% url 'anagrafica:formazione_allegati_zip' d.sessione.pk %}" data-vista="{{ d.lezione.pk|default:"" }}">
+  <div id="dc-zona">{% include "anagrafica/partials/_documenti_zona.html" %}</div>
+  <div class="dc-esito" id="dc-esito" role="status" aria-live="polite"></div>
+  <div class="dc-piede" id="dc-piede" hidden>
+    <b id="dc-n"></b>
+    {% if d.modifica %}
+    <select id="dc-sposta" aria-label="Sposta i documenti scelti" class="fm-input" data-no-search><option value="-">Sposta in…</option><option value="">Tutta l'edizione</option>{% for lz in d.lezioni %}<option value="{{ lz.pk }}">Giornata {{ lz.numero }} · {{ lz.data|date:"d-m-Y" }}</option>{% endfor %}</select>
+    <select id="dc-cambia" aria-label="Cambia tipo ai documenti scelti" class="fm-input" data-no-search><option value="-">Cambia tipo…</option>{% for t in d.tipi %}<option value="{{ t.codice }}">{{ t.nome }}</option>{% endfor %}</select>
+    {% endif %}
+    <button type="button" class="hr-btn hr-btn-sm" id="dc-zip">⬇ Scarica</button>
+    {% if d.modifica %}<button type="button" class="hr-btn hr-btn-sm hr-btn-danger" id="dc-elimina">Elimina</button>{% endif %}
+    <button type="button" class="hr-btn hr-btn-sm hr-btn-ghost" id="dc-nessuno">Nessuno</button>
+  </div>
+</div>
+{% if d.modifica %}
+<dialog class="dc-dlg" id="dc-dlg"><form method="dialog" data-hub-no-bozza>
+  <h3></h3>
+  <label>Tipo<select name="tipo" class="fm-input" data-no-search>{% for t in d.tipi_tutti %}<option value="{{ t.codice }}">{{ t.nome }}</option>{% endfor %}</select></label>
+  <label>Per<select name="lezione_id" class="fm-input" data-no-search><option value="">Tutta l'edizione</option>{% for lz in d.lezioni %}<option value="{{ lz.pk }}">Giornata {{ lz.numero }} · {{ lz.data|date:"d-m-Y" }}</option>{% endfor %}</select></label>
+  <label>Descrizione<input name="descrizione" maxlength="300" class="fm-input"></label>
+  <footer><button type="button" class="hr-btn" data-chiudi>Annulla</button><button type="submit" class="hr-btn hr-btn-primary">Salva</button></footer>
+</form></dialog>
+{% endif %}
+<dialog class="dc-dlg dc-vista" id="dc-vista"><header><h3></h3><a class="hr-btn hr-btn-sm" data-scarica>⬇ Scarica</a><button type="button" class="hr-btn hr-btn-sm" data-chiudi>Chiudi</button></header></dialog>
+<script>
+(function(){
+  var box=document.getElementById("documenti"),zona=document.getElementById("dc-zona"),esito=document.getElementById("dc-esito"),
+      piede=document.getElementById("dc-piede"),dlg=document.getElementById("dc-dlg"),vista=document.getElementById("dc-vista"),
+      scelti=new Set(),filtro="",cerca="",occupato=false,tipoScelto=false;
+  function q(s){return Array.prototype.slice.call(zona.querySelectorAll(s));}
+  function dice(t,err){esito.textContent=t||"";esito.classList.toggle("err",!!err);}
+  function invia(url,dati,attesa){
+    if(occupato)return Promise.resolve(false);
+    occupato=true;box.classList.add("occupato");dice(attesa||"Salvo…");
+    dati.append("vista",box.dataset.vista);
+    var meta=document.querySelector("meta[name='csrf-token']");
+    return fetch(url,{method:"POST",body:dati,credentials:"same-origin",headers:{"Accept":"application/json","X-CSRFToken":meta?meta.content:"","X-Requested-With":"XMLHttpRequest"}})
+      .then(function(r){return r.json().catch(function(){throw new Error(r.status===413?"File troppo grande.":"Risposta non valida: ricarica la pagina.");})
+        .then(function(j){if(!r.ok)throw new Error(j.errore||j.error||j.detail||"Operazione non riuscita.");return j;});})
+      .then(function(j){var tipo=val("tipo"),per=val("lezione_id");zona.innerHTML=j.html;
+        if(tipoScelto)metti("tipo",tipo);metti("lezione_id",per);ridisegna();
+        var e=j.errori||[];dice([j.testo].concat(e).join(" "),e.length);return true;})
+      .catch(function(e){dice(e instanceof TypeError?"Rete assente: niente è stato confermato, controlla l'elenco e riprova.":e.message,true);return false;})
+      .finally(function(){occupato=false;box.classList.remove("occupato");});
+  }
+  function val(c){var e=zona.querySelector("[data-c="+c+"]");return e?e.value:null;}
+  function metti(c,v){var e=zona.querySelector("[data-c="+c+"]");if(e&&v!==null&&e.type!=="hidden"&&e.querySelector('option[value="'+v+'"]'))e.value=v;}
+  function azione(nome,ids,altri){var d=new FormData();d.append("azione",nome);ids.forEach(function(i){d.append("ids",i);});
+    Object.keys(altri||{}).forEach(function(k){d.append(k,altri[k]);});return invia(box.dataset.url,d);}
+  function carica(files,gruppo){
+    files=Array.prototype.slice.call(files||[]);if(!files.length||!zona.querySelector("[data-carica]"))return;
+    var d=new FormData();files.forEach(function(f){d.append("file",f,f.name);});
+    // Tipo non scelto a mano: sulla giornata vale quello che le manca, altrimenti materiale.
+    d.append("tipo",(!tipoScelto&&gruppo&&(gruppo.dataset.manca||(zona.querySelector('[data-c=tipo] option[value=MATERIALE]')&&"MATERIALE")))||val("tipo")||"");
+    var g=gruppo&&gruppo.dataset.g;d.append("lezione_id",g?(g==="edizione"?"":g):(val("lezione_id")||""));
+    invia(box.dataset.caricaUrl,d,files.length===1?"Carico «"+files[0].name+"»…":"Carico "+files.length+" file…");
+  }
+  function ridisegna(){
+    var ci={};q(".dc-g:not([data-fisso]) .dc-r[data-id]").forEach(function(r){ci[r.dataset.id]=1;var s=scelti.has(r.dataset.id);
+      r.classList.toggle("scelto",s);r.querySelector("input").checked=s;});
+    scelti.forEach(function(i){if(!ci[i])scelti.delete(i);});
+    piede.hidden=!scelti.size;document.getElementById("dc-n").textContent=scelti.size===1?"1 scelto":scelti.size+" scelti";
+    if(filtro&&!q('.dc-chip[data-f="'+filtro+'"]').length)filtro="";
+    q(".dc-chip").forEach(function(c){c.setAttribute("aria-pressed",String(c.dataset.f===filtro));});
+    var s=zona.querySelector(".dc-filtri input");if(s&&s.value!==cerca)s.value=cerca;if(!s)cerca="";
+    var t=cerca.trim().toLowerCase(),visti=0;
+    q(".dc-g").forEach(function(g){var n=0;Array.prototype.forEach.call(g.querySelectorAll(".dc-r"),function(r){
+        var ok=(!filtro||filtro==="!"||r.dataset.tipo===filtro)&&(!t||((r.dataset.nome||r.textContent)+" "+(r.dataset.descrizione||"")).toLowerCase().indexOf(t)>=0);
+        r.style.display=ok?"":"none";if(ok)n++;});
+      var su=filtro==="!"?"manca" in g.dataset:(!(filtro||t)||n>0);g.style.display=su?"":"none";if(su)visti++;});
+    zona.querySelector(".dc-niente").hidden=visti>0;
+  }
+  zona.addEventListener("input",function(e){if(e.target.type==="search"){cerca=e.target.value;ridisegna();}});
+  zona.addEventListener("change",function(e){var i=e.target;
+    if(i.dataset.c==="tipo")tipoScelto=true;
+    else if(i.type==="file"){carica(i.files,i._gruppo);i._gruppo=null;i.value="";}
+    else if(i.type==="checkbox"){var id=i.closest(".dc-r").dataset.id;if(i.checked)scelti.add(id);else scelti.delete(id);ridisegna();}});
+  zona.addEventListener("click",function(e){
+    var b=e.target.closest("button,a"),r=e.target.closest(".dc-r"),g=e.target.closest(".dc-g");if(!b)return;
+    if(b.classList.contains("dc-chip")){filtro=b.dataset.f;ridisegna();}
+    else if("caricaQui" in b.dataset){var i=zona.querySelector("[data-carica] input[type=file]");i._gruppo=g;i.click();}
+    else if(b.dataset.porta)azione("porta",[b.dataset.porta]);
+    else if(b.dataset.scansione)azione("scansione",[b.dataset.scansione]);
+    else if("elimina" in b.dataset)elimina([r.dataset.id],"Eliminare «"+r.dataset.nome+"»?");
+    else if("modifica" in b.dataset){var f=dlg.querySelector("form");dlg.querySelector("h3").textContent=r.dataset.nome;dlg._id=r.dataset.id;
+      f.elements.tipo.value=r.dataset.tipo;f.elements.lezione_id.value=r.dataset.lezione;f.elements.descrizione.value=r.dataset.descrizione;dlg.showModal();}
+    else if(b.dataset.vedi&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey){e.preventDefault();
+      vista.querySelector("h3").textContent=b.textContent;vista.querySelector("[data-scarica]").href=b.href.split("?")[0];
+      var v;if(b.dataset.vedi==="pdf"){v=document.createElement("iframe");v.src=b.href;v.title=b.textContent;}
+      else{v=document.createElement("div");v.className="dc-img";var im=document.createElement("img");im.src=b.href;im.alt=b.textContent;v.appendChild(im);}
+      vista.appendChild(v);vista.showModal();}
+  });
+  function elimina(ids,testo){window.hubConfirm(testo+" Il file non si recupera.",{ok:"Elimina",tone:"danger"}).then(function(si){if(si)azione("elimina",ids);});}
+  vista.addEventListener("close",function(){var v=vista.querySelector("iframe,.dc-img");if(v)v.remove();});
+  [dlg,vista].forEach(function(x){if(x)x.addEventListener("click",function(e){if(e.target===x||e.target.closest("[data-chiudi]"))x.close();});});
+  if(dlg)dlg.querySelector("form").addEventListener("submit",function(e){e.preventDefault();var f=e.target.elements;
+    azione("modifica",[dlg._id],{tipo:f.tipo.value,lezione_id:f.lezione_id.value,descrizione:f.descrizione.value});dlg.close();});
+  function massa(id,campo){var s=document.getElementById(id);if(s)s.addEventListener("change",function(){if(s.value==="-")return;var o={};o[campo]=s.value;s.value="-";azione("modifica",Array.from(scelti),o);});}
+  massa("dc-sposta","lezione_id");massa("dc-cambia","tipo");
+  document.getElementById("dc-zip").addEventListener("click",function(){location.href=box.dataset.zip+"?"+Array.from(scelti).map(function(i){return "ids="+i;}).join("&");});
+  var el=document.getElementById("dc-elimina");if(el)el.addEventListener("click",function(){elimina(Array.from(scelti),scelti.size===1?"Eliminare il documento scelto?":"Eliminare "+scelti.size+" documenti?");});
+  document.getElementById("dc-nessuno").addEventListener("click",function(){scelti.clear();ridisegna();});
+  function conFile(e){return e.dataTransfer&&Array.prototype.indexOf.call(e.dataTransfer.types||[],"Files")>=0&&zona.querySelector("[data-carica]");}
+  function pulisci(){q(".sopra").forEach(function(x){x.classList.remove("sopra");});}
+  function meta(e){return e.target.closest(".dc-g:not([data-fisso])")||zona.querySelector("[data-carica]");}
+  box.addEventListener("dragover",function(e){if(!conFile(e))return;e.preventDefault();pulisci();meta(e).classList.add("sopra");});
+  box.addEventListener("dragleave",function(e){if(!box.contains(e.relatedTarget))pulisci();});
+  box.addEventListener("drop",function(e){if(!conFile(e))return;e.preventDefault();var m=meta(e);pulisci();carica(e.dataTransfer.files,m.classList.contains("dc-g")?m:null);});
+  document.addEventListener("paste",function(e){var f=e.clipboardData&&e.clipboardData.files;
+    if(!f||!f.length||/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.nodeName)||e.target.isContentEditable||document.querySelector("dialog[open]"))return;
+    e.preventDefault();carica(f);box.scrollIntoView({block:"nearest"});});
+  ridisegna();
+})();
+</script>

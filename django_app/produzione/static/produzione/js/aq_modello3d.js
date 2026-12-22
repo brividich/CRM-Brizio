@@ -266,7 +266,8 @@
       if (sel) o.e = sel;
       if (confronto && pA) o.a = pA.id;
       if (perOp) o.op = opSel;
-      const u = new URL(location.href); u.searchParams.set('tab', 'modello'); u.searchParams.set('v3d', JSON.stringify(o));
+      const u = root.dataset.incorporata === '1' ? new URL(`${root.dataset.urlPagina}?${new URLSearchParams({ pn })}`, location.origin) : new URL(location.href);      // dal pannello delle anomalie: la pagina del P/N
+      u.searchParams.set('tab', 'modello'); u.searchParams.set('v3d', JSON.stringify(o));
       if (pezzo || pB) u.searchParams.set('r', String((pezzo || pB).id));
       return u.toString();
     };
