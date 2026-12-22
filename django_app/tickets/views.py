@@ -2838,7 +2838,10 @@ def api_allegato(request):
     if not f:
         return _json_err("Nessun file")
 
-    from .allegati import AllegatoError, carica_allegato, registra_caricamento
+    from .allegati import AllegatoError, carica_allegato, registra_caricamento, ticket_accetta_allegati
+
+    if not ticket_accetta_allegati(ticket):
+        return _json_err("Il ticket e' chiuso: non accetta altri allegati.")
 
     # Stessa regola della pagina web: chi non gestisce il ticket carica "da validare".
     auto_valida = bool(is_gestore or is_admin)
@@ -3207,6 +3210,18 @@ def api_asset(request):
             odl_spostati = list(odl.values_list("id", flat=True))
             odl.update(asset=asset_obj)
 
+    # Anche gli allegati gia' nei Documenti seguono il ticket; poi si copiano quelli mancanti.
+    doc_spostati = 0
+    if asset_obj is not None and cambia_asset:
+        from .services import archivio_asset
+
+        if vecchio is not None:
+            try:
+                doc_spostati = archivio_asset.segui_asset(ticket, vecchio, asset_obj)
+            except Exception:
+                logger.exception("Ticket %s: documenti non spostati sull'asset %s", ticket.pk, asset_obj.pk)
+        archivio_asset.archivia_dopo_commit(ticket.pk)
+
     name, email, _ = _legacy_identity(request)
     label = _etichetta(asset_obj) or (asset_lib or "—")
     if cambia_asset and vecchio is not None:
@@ -3217,6 +3232,8 @@ def api_asset(request):
         testo += f" — motivo: {motivo}"
     if odl_spostati:
         testo += f" (spostati anche {len(odl_spostati)} OdL)"
+    if doc_spostati:
+        testo += f" (spostati anche {doc_spostati} documenti)"
     TicketCommento.objects.create(
         ticket=ticket,
         autore_nome=name,
