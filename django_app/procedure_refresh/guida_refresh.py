@@ -86,7 +86,7 @@ ADMIN: list[dict] = [
                 "«+ Aggiungi persone» e «+ Aggiungi documenti»: un documento aggiunto va a tutte le persone già nel refresh.",
                 "«Togli» annulla le letture non ancora fatte di una persona; quelle confermate restano.",
                 "«Note delle persone» raccoglie le note lasciate confermando; nella griglia ✎ segna le letture con una nota (passaci sopra per leggerla).",
-                "«Altre azioni»: «Chiudi il refresh» (le letture restano), «Report ed esportazione», «Elimina» solo per i refresh di prova.",
+                "«Altre azioni»: «Chiudi il refresh» (le letture restano), «Report ed esportazione», «Elimina» solo per i refresh di prova: se qualcuno ha già confermato una lettura o fatto un quiz il refresh non si elimina, si chiude.",
             ]),
             ("p", "«Avanzamento» apre i report per persona, per documento, per refresh e la matrice per reparto, con l'esportazione CSV per gli audit."),
             ("p", "«Impostazioni» (del Refresh) ha i numeri di tutte le letture (chieste, lette, da leggere, scadute, con una nota: ogni numero apre il report) "

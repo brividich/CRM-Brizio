@@ -1734,6 +1734,25 @@ class CampaignDeleteTests(TestCase):
         self.assertFalse(ProcedureCampaignDocument.objects.filter(campaign_id=self.camp.pk).exists())
         self.assertTrue(ProcedureRevision.objects.filter(pk=self.rev.pk).exists())
 
+    def test_refresh_con_lettura_confermata_non_si_elimina(self):
+        """DAT-05: una lettura confermata è una prova d'audit, il refresh si chiude e basta."""
+        self.assignment.read_confirmed_at = timezone.now()
+        self.assignment.read_confirmed_flag = True
+        self.assignment.save(update_fields=["read_confirmed_at", "read_confirmed_flag"])
+        self.client.force_login(self.admin)
+        resp = self.client.post(reverse("procedure_refresh:campaign_delete", args=[self.camp.pk]), follow=True)
+        self.assertTrue(ProcedureCampaign.objects.filter(pk=self.camp.pk).exists())
+        self.assertTrue(ProcedureAssignment.objects.filter(pk=self.assignment.pk).exists())
+        self.assertContains(resp, "non si può eliminare")
+
+    def test_account_con_letture_non_si_elimina_dal_database(self):
+        """DAT-05: seconda barriera, sul modello: l'account con assegnazioni è protetto."""
+        from django.db.models import ProtectedError
+
+        with self.assertRaises(ProtectedError):
+            self.admin.delete()
+        self.assertTrue(ProcedureAssignment.objects.filter(pk=self.assignment.pk).exists())
+
     def test_get_non_elimina(self):
         self.client.force_login(self.admin)
         resp = self.client.get(reverse("procedure_refresh:campaign_delete", args=[self.camp.pk]))

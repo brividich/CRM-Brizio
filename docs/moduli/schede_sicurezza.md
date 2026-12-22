@@ -33,3 +33,7 @@ Archivio schede dati di sicurezza (SDS) dei prodotti chimici, assegnate alle man
 **Audit 22/11/2026 (H1-H2):** «Da rivedere» parte da `data_revisione_fornitore` (campo nel caricamento e in «Modifica campi estratti»), con `data_caricamento` come ripiego; regola unica `SchedaSicurezza.q_da_rivedere()` / `scaduta` per elenco, card e assistente AI. Cambio di versione corrente in transazione con `select_for_update` e vincolo `ss_una_scheda_corrente` (migrazione 0007, che prima lascia corrente solo la versione più recente per prodotto).
 
 **Report presa visione (audit P8, 23/11/2026):** `matrice_presa_visione` legge anagrafica e profili una volta per tutte le mansioni (`services.assegnazioni.utenti_legacy_per_mansione_rischio`, `reports._user_ids_attivi_per_mansioni`); prima l'intera anagrafica veniva riletta per ogni mansione.
+
+## Prese visione protette (dicembre 2026)
+
+`PresaVisioneScheda.operatore` è `on_delete=PROTECT` (migrazione `0009`): eliminando un account le sue prese visione non spariscono più a catena. Da «Utenti» un account con prese visione si può solo disattivare.

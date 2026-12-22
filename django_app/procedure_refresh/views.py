@@ -35,6 +35,7 @@ from .models import (
     ProcedureCampaignDocument,
     ProcedureChangeRequest,
     ProcedureDocument,
+    ProcedureQuizAttempt,
     ProcedureReadEvent,
     ProcedureRevision,
     ReadEventType,
@@ -1343,18 +1344,42 @@ def campaign_close(request, pk: int):
     return redirect("procedure_refresh:campaign_detail", pk=pk)
 
 
+def prove_di_lettura_del_refresh(campaign) -> dict[str, int]:
+    """Letture confermate e quiz registrati in un refresh: finché ce ne sono, non si elimina."""
+    return {
+        "letture": ProcedureAssignment.objects.filter(campaign=campaign, read_confirmed_at__isnull=False).count(),
+        "quiz": ProcedureQuizAttempt.objects.filter(assignment__campaign=campaign).count(),
+    }
+
+
 @login_required
 @require_POST
 def campaign_delete(request, pk: int):
-    """Elimina definitivamente una sessione (es. di prova) con assegnazioni, letture e
-    note collegate: spariscono anche dallo scadenzario e da «Le mie attività».
-    I documenti e le revisioni SGI restano."""
+    """Elimina una sessione di prova con le sue assegnazioni: spariscono anche dallo
+    scadenzario e da «Le mie attività». I documenti e le revisioni SGI restano.
+    Se qualcuno ha già confermato una lettura o fatto un quiz, l'eliminazione è rifiutata."""
     if not _puo_gestire_refresh(request):
         messages.error(request, "Accesso non autorizzato.")
         return redirect("procedure_refresh:my_assignments")
 
     campaign = get_object_or_404(ProcedureCampaign, pk=pk)
     nome = campaign.name
+    prove = prove_di_lettura_del_refresh(campaign)
+    if prove["letture"] or prove["quiz"]:
+        # Le letture confermate e i quiz sono le prove mostrate in audit: un refresh
+        # che ne contiene si chiude, non si elimina.
+        log_action(
+            request,
+            "elimina_rifiutata",
+            "procedure_refresh",
+            _audit_detail("Eliminazione rifiutata: il refresh ha prove di lettura", campaign_id=pk, name=nome, **prove),
+        )
+        messages.error(
+            request,
+            f"Il refresh «{nome}» non si può eliminare: contiene {prove['letture']} letture confermate "
+            f"e {prove['quiz']} quiz. Chiudilo: resta in archivio con le sue prove.",
+        )
+        return redirect("procedure_refresh:campaign_detail", pk=pk)
     n_assegnazioni = ProcedureAssignment.objects.filter(campaign=campaign).count()
     n_documenti = ProcedureCampaignDocument.objects.filter(campaign=campaign).count()
     campaign.delete()
@@ -1370,7 +1395,7 @@ def campaign_delete(request, pk: int):
             documenti=n_documenti,
         ),
     )
-    messages.success(request, f"Refresh «{nome}» eliminato con {n_assegnazioni} letture.")
+    messages.success(request, f"Refresh «{nome}» eliminato con {n_assegnazioni} assegnazioni, nessuna ancora letta.")
     return redirect("procedure_refresh:campaign_list")
 
 
