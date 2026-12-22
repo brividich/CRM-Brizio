@@ -277,9 +277,9 @@ def _occurrences(start: date | None, end: date | None, filters: FeedFilters, tod
         if occ.work_order_id:
             actions.append({"label": "Apri OdL", "url": reverse("assets:wo_view", args=[occ.work_order_id])})
         elif occ.status == MaintenanceOccurrence.STATUS_OPEN:
-            # L'OdL si crea dallo Scadenzario, dove si possono raccogliere piu' asset.
+            # Tutte le scadenze aperte dello stesso asset, da registrare anche insieme.
             actions.append({
-                "label": "Pianifica nello Scadenzario",
+                "label": "Apri nello Scadenzario",
                 "url": f"{reverse('assets:maintenance_scadenze')}?window=&q={occ.asset.asset_tag}",
             })
         actions.append({"label": "Apri asset", "url": reverse("assets:asset_view", args=[occ.asset_id])})
