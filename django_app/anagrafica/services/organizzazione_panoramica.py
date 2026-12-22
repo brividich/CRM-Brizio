@@ -15,7 +15,7 @@ from django.urls import reverse
 
 from ..models import VoceMacchinaCatalogo
 from ..models_richieste import RichiestaCompetenze
-from . import capo_team, esplora_incrocio, richieste
+from . import capo_team, collegamenti_persone, competenze_catalogo, esplora_incrocio, richieste, ruoli_in_blocco
 from .esplora_struttura import _quanti
 from . import struttura_revisioni as rev
 from . import struttura_vista as vista
@@ -35,7 +35,7 @@ def _puo_aprire(request, url: str) -> bool:
         return False
 
 
-def _struttura() -> dict:
+def _struttura(*, amministra: bool = False) -> dict:
     """Numeri della struttura, con le stesse funzioni delle pagine a cui portano."""
     mansioni = vista._mansioni()
     alb, procs, rls = vista.albero(mansioni), vista.processi(mansioni), vista.ruoli(mansioni)
@@ -51,6 +51,9 @@ def _struttura() -> dict:
         "persone": len(capo_team.mappa_capi_in_cache()),
         "senza_competenze": len(ids) - len(con_competenze),
         "da_completare": vista.da_completare(mansioni),
+        # Si corregge da «Ruoli e mansioni in blocco», che è dell'amministrazione: agli altri non si mostra.
+        "da_collegare": len(collegamenti_persone.analizza(ruoli_in_blocco.persone(), mansioni=mansioni)) if amministra else 0,
+        "da_valutare": competenze_catalogo.persone_da_valutare(),
         "ultima": ultima,
         "n_modifiche": sum(len(s["aggiunte"]) + len(s["tolte"]) + len(s["cambiate"]) for s in modifiche or []),
     }
@@ -84,6 +87,12 @@ def _da_fare(dati_richieste: dict, s: dict | None) -> list[dict]:
         completare = {x["titolo"]: len(x["voci"]) for x in s["da_completare"]}
         url_completare = reverse("anagrafica:struttura_org") + "#completare"
         righe += [
+            {"titolo": "Persone da collegare", "sotto": "Senza reparto, ruolo o mansioni, o con una mansione senza il suo ruolo",
+             "n": s["da_collegare"], "url": reverse("anagrafica:ruoli_in_blocco") + "?manca=tutte", "azione": "Collega",
+             "urgente": False},
+            {"titolo": "Persone con competenze da valutare", "sotto": "Le mansioni le chiedono, nessuno le ha ancora valutate",
+             "n": s["da_valutare"], "url": reverse("anagrafica:mansionario_matrice_competenze") + "?solo=da_valutare",
+             "azione": "Valuta", "urgente": False},
             {"titolo": "Mansioni senza competenze", "sotto": "Nessuna competenza richiesta è ancora caricata",
              "n": s["senza_competenze"], "url": reverse("anagrafica:mansionario"), "azione": "Apri", "urgente": False},
             {"titolo": "Reparti senza responsabile", "sotto": "Manca il ruolo responsabile del reparto",
@@ -140,11 +149,11 @@ def _collegamenti(request, s: dict | None, attore, dati_richieste: dict) -> list
 
 
 def costruisci(request) -> dict:
-    from ..views_mansionario import _puo_vedere
+    from ..views_mansionario import _puo_gestire, _puo_vedere
 
     attore = richieste.attore(request)
     dati_richieste = richieste.da_fare(attore)
-    s = _struttura() if _puo_vedere(request) else None
+    s = _struttura(amministra=_puo_gestire(request)) if _puo_vedere(request) else None
     nota = ""
     if s is not None:
         if s["ultima"] is None:

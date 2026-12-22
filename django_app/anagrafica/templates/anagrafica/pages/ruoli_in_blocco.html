@@ -7,6 +7,7 @@
 {% include "anagrafica/components/_hr_restyle.html" %}
 <link rel="stylesheet" href="{% static 'anagrafica/css/formazione_design.css' %}?v=16">
 <link rel="stylesheet" href="{% static 'anagrafica/css/mansionario.css' %}?v=11">
+<style>.mst-filtri select{min-width:150px}</style>
 {% endblock %}
 
 {% block subnav %}{% include "anagrafica/components/subnav.html" %}{% endblock %}
@@ -49,10 +50,17 @@
           {% for m in mansioni_opts %}<option value="{{ m.pk }}"{% if m.pk == filtri.mansione_id %} selected{% endif %}>{{ m.nome }}</option>{% endfor %}
         </select></label>
       <label class="mst-campo"><span>Cerca</span><input type="search" name="cerca" value="{{ filtri.cerca }}" placeholder="Nome, reparto o area"></label>
-      <label class="mst-check"><input type="checkbox" name="senza_ruoli" value="1"{% if filtri.senza_ruoli %} checked{% endif %}> Solo chi non ha ruoli</label>
+      <input type="hidden" name="manca" value="{{ filtri.manca }}">
       <div class="mst-azioni" style="margin-top:0;"><button type="submit" class="fmd-btn fmd-btn-ghost">Filtra</button>
         <a class="fmd-btn fmd-btn-ghost" href="{% url 'anagrafica:ruoli_in_blocco' %}">Togli i filtri</a></div>
     </form>
+
+    {% if chip_manca %}
+    <nav class="fmd-chips" aria-label="Che cosa manca" style="margin:0 0 14px;">
+      <a class="fmd-chip{% if not filtri.manca %} fmd-on{% endif %}" href="{{ url_tutti }}">Tutte le persone</a>
+      {% for c in chip_manca %}<a class="fmd-chip{% if c.on %} fmd-on{% endif %}" href="{{ c.url }}"{% if c.on %} aria-current="true"{% endif %}>{{ c.nome }} · {{ c.n }}</a>{% endfor %}
+    </nav>
+    {% endif %}
 
     {% if esiti %}
     <section class="fmd-panel fmd-block" aria-label="Esito">
@@ -78,12 +86,13 @@
       <input type="hidden" name="filtro_area" value="{{ filtri.area_id|default:'' }}">
       <input type="hidden" name="filtro_ruolo" value="{{ filtri.ruolo_id|default:'' }}">
       <input type="hidden" name="filtro_mansione" value="{{ filtri.mansione_id|default:'' }}">
-      <input type="hidden" name="senza_ruoli" value="{% if filtri.senza_ruoli %}1{% endif %}">
+      <input type="hidden" name="manca" value="{{ filtri.manca }}">
       <input type="hidden" name="cerca" value="{{ filtri.cerca }}">
       <div class="fmd-block-head"><div class="fmd-block-title"><svg class="fmd-ico"><use href="#i-refresh"/></svg>Che cosa cambia</div></div>
       <div class="fmd-chips" role="radiogroup" aria-label="Ruolo o mansione" style="margin-bottom:12px;">
-        <label class="fmd-chip{% if scelta.cosa != 'mansione' %} fmd-on{% endif %}"><input type="radio" name="cosa" value="ruolo" {% if scelta.cosa != 'mansione' %}checked{% endif %} data-mst-cosa hidden> Un ruolo</label>
+        <label class="fmd-chip{% if scelta.cosa == 'ruolo' %} fmd-on{% endif %}"><input type="radio" name="cosa" value="ruolo" {% if scelta.cosa == 'ruolo' %}checked{% endif %} data-mst-cosa hidden> Un ruolo</label>
         <label class="fmd-chip{% if scelta.cosa == 'mansione' %} fmd-on{% endif %}"><input type="radio" name="cosa" value="mansione" {% if scelta.cosa == 'mansione' %}checked{% endif %} data-mst-cosa hidden> Una mansione</label>
+        {% if n_proposte or scelta.cosa == 'proposta' %}<label class="fmd-chip{% if scelta.cosa == 'proposta' %} fmd-on{% endif %}"><input type="radio" name="cosa" value="proposta" {% if scelta.cosa == 'proposta' %}checked{% endif %} data-mst-cosa hidden> Il ruolo proposto</label>{% endif %}
       </div>
       <div class="mst-config" data-mst-per="ruolo">
         <label class="mst-campo"><span>Operazione</span>
@@ -97,6 +106,7 @@
         <label class="mst-campo"><span>Dal / il</span><input type="date" name="data" value="{{ scelta.data }}" data-mst-req></label>
         <label class="mst-campo mst-largo"><span>Nota (facoltativa)</span><input type="text" name="note" value="{{ scelta.note }}" maxlength="500"></label>
       </div>
+      <div data-mst-per="proposta"><p class="mst-nota" style="margin:0 0 12px;">A ogni persona spuntata si aggiunge il suo ruolo proposto: l'unico che copre le mansioni che ha già. Vale dalla data di oggi; se il ruolo dà accessi al portale, li riceve anche la persona.</p></div>
       <div class="mst-config" data-mst-per="mansione">
         <label class="mst-campo"><span>Operazione</span>
           <select name="modo_mansione">{% for codice, etichetta in modi_mansione %}<option value="{{ codice }}"{% if codice == scelta.modo_mansione %} selected{% endif %}>{{ etichetta }}</option>{% endfor %}</select>
@@ -123,14 +133,15 @@
       </div>
       <div class="mst-scroll mst-persone">
       <table class="fmd-table" data-fm-table-skip="1">
-        <thead><tr><th></th><th>Persona</th><th>Reparto / area</th><th>Ruolo principale</th><th>Ruoli in essere</th><th>Mansioni in lista</th></tr></thead>
+        <thead><tr><th></th><th>Persona</th><th>Reparto / area</th><th>Ruolo principale</th><th>Ruoli in essere</th><th>Mansioni in lista</th><th>Che cosa manca</th></tr></thead>
         <tbody>
         {% for p in persone %}
           <tr><td class="mst-c"><input type="checkbox" name="persone" value="{{ p.legacy_id }}"{% if p.legacy_id in scelta.persone %} checked{% endif %} aria-label="{{ p.nome }}"></td>
-            <td>{{ p.nome }}</td><td>{{ p.reparto|default:"—" }}{% if p.area and p.area != p.reparto %} / {{ p.area }}{% endif %}</td><td>{{ p.principale|default:"—" }}</td><td>{{ p.ruoli|join:", "|default:"—" }}</td>
-            <td>{% if p.mansioni %}<span title="{{ p.mansioni|join:', ' }}">{{ p.mansioni|length }}: {{ p.mansioni|slice:":3"|join:", " }}{% if p.mansioni|length > 3 %}…{% endif %}</span>{% else %}—{% endif %}</td></tr>
+            <td><a class="fmd-data-link" href="{% url 'anagrafica:mansionario_persona' p.legacy_id %}" title="Mansioni e competenze della persona">{{ p.nome }}</a></td><td>{{ p.reparto|default:"—" }}{% if p.area and p.area != p.reparto %} / {{ p.area }}{% endif %}</td><td>{{ p.principale|default:"—" }}</td><td>{{ p.ruoli|join:", "|default:"—" }}</td>
+            <td>{% if p.mansioni %}<span title="{{ p.mansioni|join:', ' }}">{{ p.mansioni|length }}: {{ p.mansioni|slice:":3"|join:", " }}{% if p.mansioni|length > 3 %}…{% endif %}</span>{% else %}—{% endif %}</td>
+            <td>{% for t in p.manca %}<div>{{ t|capfirst }}</div>{% empty %}—{% endfor %}{% if p.proposta %}<div><b>Proposta: ruolo «{{ p.proposta.nome }}»</b></div>{% endif %}</td></tr>
         {% empty %}
-          <tr><td colspan="6" class="mst-vuoto">Nessuna persona con questi filtri.</td></tr>
+          <tr><td colspan="7" class="mst-vuoto">Nessuna persona con questi filtri.</td></tr>
         {% endfor %}
         </tbody>
       </table>
