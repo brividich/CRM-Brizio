@@ -224,7 +224,7 @@ class QualitaPnTests(QuoteBase):
         self.assertEqual(pagine.qualita_pn("PN-ALFA-1", "sbagliata")["scelta"]["chiave"], quote[0]["chiave"])
 
     def test_lettura_media_fuori(self):
-        a = {"media": 39.9997, "lsl": 40.0, "usl": 40.025, "quota": {"nominale": 40.0}, "deriva_info": None,
+        a = {"media": 39.9997, "lsl": 40.0, "usl": 40.025, "quota": {"nominale": 40.0},
              "cpk": -0.02, "n_fuori": 16, "n": 30}
         frase = pagine.lettura_quota(a)
         self.assertIn("fuori tolleranza: oltre il limite inferiore di 0,3 µm", frase)

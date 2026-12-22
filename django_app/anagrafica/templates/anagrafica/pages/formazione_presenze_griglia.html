@@ -1,0 +1,178 @@
+{% extends "core/base.html" %}
+
+{% block title %}Presenze di tutte le giornate | {{ sessione.codice_sessione }} | Anagrafica HR{% endblock %}
+
+{% block extra_head %}
+{% include "anagrafica/components/_hr_restyle.html" %}
+{% include "anagrafica/components/_fm_style.html" %}
+<style>
+.pg-barra,.pg-piede{display:flex;gap:8px 10px;flex-wrap:wrap;align-items:center;padding:10px 14px;font-size:13px}
+.pg-barra input[type=search]{flex:1 1 180px;max-width:320px;margin-left:auto;font:inherit;font-size:13px;min-height:34px;padding:5px 10px;border:1px solid var(--border,#d7e0ea);border-radius:8px;background:var(--surface,#fff);color:inherit}
+.pg-penne{display:inline-flex;gap:6px;flex-wrap:wrap}
+.pg-penna{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--border,#d7e0ea);background:none;border-radius:999px;padding:5px 12px;font:inherit;font-size:12.5px;font-weight:600;color:inherit;cursor:pointer}
+.pg-penna[aria-pressed=true]{background:#0c2545;border-color:#0c2545;color:#fff}
+#pg-ore{width:76px;min-height:32px;font:inherit;font-size:13px;padding:3px 8px;border:1px solid var(--border,#d7e0ea);border-radius:8px;background:var(--surface,#fff);color:inherit}
+.pg-tab{overflow:auto;max-height:calc(100vh - 330px);min-height:220px;border-top:1px solid var(--border,#d7e0ea)}
+.pg-tab table{border-collapse:separate;border-spacing:0;font-size:13px;min-width:100%}
+.pg-tab th,.pg-tab td{border-bottom:1px solid var(--border,#eef2f7);padding:2px 4px;text-align:center;white-space:nowrap}
+.pg-tab thead th{position:sticky;top:0;z-index:2;background:var(--bg,#f8fafc);font-size:12px;font-weight:600;padding:5px 4px}
+.pg-tab tbody .pg-n{background:var(--surface,#fff)}
+.pg-tab .pg-n{position:sticky;left:0;z-index:1;text-align:left;padding:2px 12px;min-width:190px}
+.pg-tab thead .pg-n{z-index:3}
+.pg-tab .pg-tot{text-align:right;padding-right:14px;font-size:12.5px;font-variant-numeric:tabular-nums}
+.pg-fine{width:100%}
+.pg-t{border:0;background:none;font:inherit;color:inherit;cursor:pointer;padding:3px 6px;border-radius:6px;font-weight:600;text-align:inherit}
+.pg-t small{display:block;font-weight:400;font-size:11.5px;color:var(--text-mid,#64748b)}
+.pg-n .pg-t small{display:inline;margin-left:8px}
+button.pg-t:hover{background:rgba(31,135,205,.12)}
+.pg-c{width:52px;height:26px;border:1px solid var(--border,#d7e0ea);border-radius:6px;background:var(--surface,#fff);color:var(--text-mid,#94a3b8);font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;padding:0}
+.pg-c.p{background:#dcfce7;border-color:#86efac;color:#166534}
+.pg-c.r{background:#fef3c7;border-color:#fcd34d;color:#92400e}
+.pg-c.a{background:#fee2e2;border-color:#fca5a5;color:#991b1b}
+.pg-c.g{background:#ede9fe;border-color:#c4b5fd;color:#5b21b6}
+.pg-c:disabled{cursor:default}
+.pg-c.v:disabled{border-style:dashed;opacity:.6}
+.pg-c:focus-visible,.pg-t:focus-visible{outline:2px solid #1f87cd;outline-offset:1px}
+.pg-piede{border-top:1px solid var(--border,#d7e0ea);min-height:50px}
+.pg-piede.err{color:#b91c1c;font-weight:600}
+.pg-leg{margin-left:auto;color:var(--text-mid,#64748b);font-size:12px;font-weight:400}
+.pg.occupato .pg-tab{opacity:.75;pointer-events:none}
+@media (max-width:900px),(pointer:coarse){
+  .pg-c{width:56px;height:40px}.pg-penna{min-height:40px}
+  .pg-tab .pg-n{min-width:0;max-width:140px;white-space:normal;padding:2px 6px}
+  .pg-n .pg-t small{display:block;margin:0}
+  .pg-barra input[type=search]{max-width:none;flex-basis:100%;font-size:16px}
+}
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .pg-penna[aria-pressed=true]{background:#3267a5;border-color:#3267a5}
+body.theme-dark .pg-c.p{background:rgba(56,161,105,.18);border-color:rgba(56,161,105,.42);color:#86efac}
+body.theme-dark .pg-c.r{background:rgba(214,158,46,.16);border-color:rgba(214,158,46,.42);color:#fcd34d}
+body.theme-dark .pg-c.a{background:rgba(229,62,62,.16);border-color:rgba(229,62,62,.42);color:#fca5a5}
+body.theme-dark .pg-c.g{background:rgba(139,92,246,.2);border-color:rgba(139,92,246,.42);color:#c4b5fd}
+body.theme-dark .pg-piede.err{color:#fca5a5}
+</style>
+{% endblock %}
+
+{% block subnav %}{% include "anagrafica/components/subnav.html" %}{% endblock %}
+
+{% block content %}
+<div class="hr-shell">
+  {% include "anagrafica/components/flash_messages.html" %}
+  {% if motivo_blocco %}<div class="fm-cache-banner" role="status">🔒 {{ motivo_blocco }}</div>{% endif %}
+  <div class="hr-pagehead">
+    <div>
+      <div class="hr-pagehead-eyebrow">
+        <a href="{% url 'anagrafica:formazione_sessioni_list' %}">Edizioni</a> &rsaquo;
+        <a href="{% url 'anagrafica:formazione_sessione_detail' sessione.pk %}">{{ sessione.codice_sessione }}</a> &rsaquo; Presenze
+      </div>
+      <h2 class="hr-pagehead-title">Presenze di tutte le giornate</h2>
+      <p class="hr-pagehead-desc">{{ sessione.corso.titolo }}</p>
+    </div>
+    <div><a class="hr-btn" href="{% url 'anagrafica:formazione_sessione_detail' sessione.pk %}">← Edizione</a></div>
+  </div>
+  {% if dati.giornate and dati.persone %}
+  <div class="hr-card pg" id="pg" style="padding:0;">
+    <div class="pg-barra">
+      {% if modifica %}
+      <span>Segna come</span>
+      <span class="pg-penne" role="group" aria-label="Segna come">
+        <button type="button" class="pg-penna" data-s="PRESENTE" aria-pressed="true">Presente</button>
+        <button type="button" class="pg-penna" data-s="ASSENTE_INGIUST" aria-pressed="false">Assente</button>
+        <button type="button" class="pg-penna" data-s="ASSENTE_GIUST" aria-pressed="false">Assente giustificato</button>
+        <button type="button" class="pg-penna" data-s="PARZIALE" aria-pressed="false">Ore</button>
+      </span>
+      <input type="number" id="pg-ore" min="0.25" step="0.25" placeholder="ore" aria-label="Ore da segnare" hidden>
+      <button type="button" class="hr-btn hr-btn-sm hr-btn-primary" id="pg-tutte"></button>
+      {% endif %}
+      <input type="search" placeholder="Cerca una persona" aria-label="Cerca una persona">
+    </div>
+    <div class="pg-tab" data-table-enhanced="0"><table data-table-enhanced="0"><thead></thead><tbody></tbody></table></div>
+    <div class="pg-piede"><span id="pg-esito" role="status" aria-live="polite"></span><span id="pg-dopo"></span>
+      <span class="pg-leg">P presente · A assente · G giustificato · 2,5 = ore fatte · ✓ firmata</span></div>
+  </div>
+  {{ dati|json_script:"pg-dati" }}
+  <script>
+  (function(){
+    var D=JSON.parse(document.getElementById("pg-dati").textContent),M={{ modifica|yesno:"true,false" }},box=document.getElementById("pg"),
+        testa=box.querySelector("thead"),corpo=box.querySelector("tbody"),cerca=box.querySelector("input[type=search]"),
+        oreInp=document.getElementById("pg-ore"),tutte=document.getElementById("pg-tutte"),penna="PRESENTE",occupato=false;
+    var NOMI={PRESENTE:"presente",PARZIALE:"presente in parte",ASSENTE_INGIUST:"assente",ASSENTE_GIUST:"assente giustificato"};
+    function esc(s){var d=document.createElement("i");d.textContent=s==null?"":s;return d.innerHTML.replace(/"/g,"&quot;");}
+    function num(n){return (Math.round(n*100)/100).toLocaleString("it-IT");}
+    function piatto(s){return (s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");}
+    function vuote(g,p){var n=0;D.persone.forEach(function(x){if(x.ritirato||p&&x!==p)return;D.giornate.forEach(function(y){
+      if(!y.futura&&(!g||g===y)&&x.celle[y.id]&&!x.celle[y.id].s)n++;});});return n;}
+    function cella(p,g){
+      var c=p.celle[g.id];if(!c)return '<td title="Non attesa in questa giornata">·</td>';
+      var t={PRESENTE:["p",c.o==null?"P":num(c.o)],PARZIALE:["r",c.o==null?"½":num(c.o)],ASSENTE_INGIUST:["a","A"],ASSENTE_GIUST:["g","G"]}[c.s]||["v","–"];
+      var fermo=!M||g.futura,titolo=p.nome+", giornata "+g.n+": "+(NOMI[c.s]||(g.futura?"da svolgere":"da registrare"))+(c.f?", firmata":"")+(c.n?" · "+c.n:"");
+      return '<td><button type="button" class="pg-c '+t[0]+'" data-p="'+p.id+'" data-g="'+g.id+'" title="'+esc(titolo)+'" aria-label="'+esc(titolo)+'"'+(fermo?" disabled":"")+'>'+t[1]+(c.f?" ✓":"")+'</button></td>';
+    }
+    function disegna(){
+      var a=document.activeElement,k=a&&a.dataset&&a.dataset.g&&a.dataset.p?[a.dataset.p,a.dataset.g]:null,t=piatto(cerca.value).trim();
+      testa.innerHTML='<tr><th class="pg-n">Persona</th>'+D.giornate.map(function(g){
+        var n=M?vuote(g):0,x="<span>"+g.n+(g.gruppo?" · G"+esc(g.gruppo):"")+"</span> <small>"+g.data+" · "+num(g.ore)+" h</small>";
+        return '<th title="'+esc(g.argomento)+'">'+(n?'<button type="button" class="pg-t" data-colonna="'+g.id+'" title="Riempi le '+n+' caselle vuote della giornata">'+x+'</button>':'<div class="pg-t" style="cursor:default">'+x+'</div>')+'</th>';}).join("")
+        +'<th class="pg-fine"></th><th class="pg-tot">Ore</th><th class="pg-tot">Presenza</th></tr>';
+      corpo.innerHTML=D.persone.filter(function(p){return !t||piatto(p.nome).indexOf(t)>=0;}).map(function(p){
+        var n=M&&!p.ritirato?vuote(null,p):0,x=esc(p.nome)+(p.ritirato?"<small>ritirato</small>":"");
+        return '<tr><td class="pg-n">'+(n?'<button type="button" class="pg-t" data-riga="'+p.id+'" title="Riempi le '+n+' caselle vuote della persona">'+x+'</button>':'<span class="pg-t" style="cursor:default">'+x+'</span>')+'</td>'
+          +D.giornate.map(function(g){return cella(p,g);}).join("")+'<td class="pg-fine"></td><td class="pg-tot">'+num(p.ore)+'</td><td class="pg-tot">'+(p.pct==null?"—":num(p.pct)+"%")+'</td></tr>';}).join("")
+        ||'<tr><td class="pg-n">Nessuna persona</td></tr>';
+      if(k){var b=trova(k[0],k[1]);if(b)b.focus({preventScroll:true});}
+      if(!M)return;
+      var v=vuote();tutte.disabled=!v;tutte.textContent=v?"Riempi le vuote ("+v+")":"Tutto registrato";
+      oreInp.hidden=penna!=="PARZIALE";
+      Array.prototype.forEach.call(box.querySelectorAll(".pg-penna"),function(b){b.setAttribute("aria-pressed",String(b.dataset.s===penna));});
+    }
+    function trova(p,g){return corpo.querySelector('[data-p="'+p+'"][data-g="'+g+'"]');}
+    function esito(t,err,gettoni){
+      document.getElementById("pg-esito").textContent=t;box.querySelector(".pg-piede").classList.toggle("err",!!err);
+      var d=document.getElementById("pg-dopo");d.textContent="";if(!gettoni||!gettoni.length)return;
+      var b=document.createElement("button");b.type="button";b.className="hr-btn hr-btn-sm";b.textContent="Annulla";
+      b.addEventListener("click",function(){var f=new FormData();gettoni.forEach(function(x){f.append("annulla",x);});invia(f,function(j){return "Annullato"+(j.saltati?": "+j.saltati+" non toccate perché cambiate nel frattempo":"")+".";},true);});
+      d.appendChild(b);
+    }
+    function invia(f,testo,annullo){
+      if(occupato)return;occupato=true;box.classList.add("occupato");esito("Salvo…");
+      var meta=document.querySelector("meta[name='csrf-token']");
+      fetch(location.pathname,{method:"POST",body:f,credentials:"same-origin",headers:{"Accept":"application/json","X-CSRFToken":meta?meta.content:"","X-Requested-With":"XMLHttpRequest"}})
+        .then(function(r){return r.json().catch(function(){throw new Error("Risposta non valida: ricarica la pagina.");}).then(function(j){if(!r.ok)throw new Error(j.errore||j.error||j.detail||"Non salvato.");return j;});})
+        .then(function(j){D=j.dati;esito(testo(j),false,annullo?null:j.annulla);})
+        .catch(function(e){esito(e instanceof TypeError?"Rete assente: controlla la griglia e riprova.":e.message,true);})
+        .finally(function(){occupato=false;box.classList.remove("occupato");disegna();});
+    }
+    function segna(g,p,stato){
+      stato=stato||penna;var f=new FormData();f.append("stato",stato);if(g)f.append("lezione",g);if(p)f.append("persona",p);
+      if(stato==="PARZIALE"){if(!(parseFloat(oreInp.value)>0)){esito("Scrivi prima quante ore ha fatto.",true);oreInp.focus();return;}f.append("ore",oreInp.value);}
+      var chi=p&&D.persone.filter(function(x){return String(x.id)===String(p);})[0],gi=g&&D.giornate.filter(function(x){return String(x.id)===String(g);})[0];
+      var cosa=stato==="PARZIALE"?num(parseFloat(oreInp.value))+" ore":NOMI[stato];
+      function vai(){invia(f,function(j){return chi&&gi?chi.nome+", giornata "+gi.n+": "+cosa+".":j.n+(j.n===1?" casella segnata: ":" caselle segnate: ")+cosa+".";});}
+      if(chi&&gi&&chi.celle[g].f&&chi.celle[g].s!==stato)
+        window.hubConfirm("La presenza di "+chi.nome+" è già firmata. Cambiarla? La modifica resta tracciata col tuo nome.",{ok:"Cambia"}).then(function(si){if(si)vai();});
+      else vai();
+    }
+    cerca.addEventListener("input",disegna);
+    if(M){
+      box.querySelector(".pg-penne").addEventListener("click",function(e){var b=e.target.closest("[data-s]");if(b){penna=b.dataset.s;disegna();if(penna==="PARZIALE")oreInp.focus();}});
+      box.querySelector(".pg-tab").addEventListener("click",function(e){var b=e.target.closest("button");if(!b)return;
+        if(b.dataset.colonna)segna(b.dataset.colonna,null);else if(b.dataset.riga)segna(null,b.dataset.riga);else segna(b.dataset.g,b.dataset.p);});
+      tutte.addEventListener("click",function(){segna(null,null);});
+      corpo.addEventListener("keydown",function(e){
+        var b=e.target.closest(".pg-c");if(!b||e.ctrlKey||e.metaKey||e.altKey)return;
+        var s={p:"PRESENTE",a:"ASSENTE_INGIUST",g:"ASSENTE_GIUST"}[e.key.toLowerCase()];
+        if(s){e.preventDefault();segna(b.dataset.g,b.dataset.p,s);return;}
+        var td=b.parentNode,tr=td.parentNode,i=td.cellIndex,x=null;
+        if(e.key==="ArrowRight")x=td.nextElementSibling;else if(e.key==="ArrowLeft")x=td.previousElementSibling;
+        else if(e.key==="ArrowDown")x=tr.nextElementSibling&&tr.nextElementSibling.cells[i];else if(e.key==="ArrowUp")x=tr.previousElementSibling&&tr.previousElementSibling.cells[i];else return;
+        e.preventDefault();var n=x&&x.querySelector(".pg-c");if(n)n.focus();});
+      esito("Clic su una casella per segnarla; sul nome o sulla giornata per riempire le vuote. Si salva da solo.");
+    }
+    disegna();
+  })();
+  </script>
+  {% else %}
+  <div class="hr-card"><p style="margin:0;">Servono almeno una giornata e un iscritto. <a class="fm-link" href="{% url 'anagrafica:formazione_sessione_detail' sessione.pk %}">Torna all'edizione</a></p></div>
+  {% endif %}
+</div>
+{% endblock %}

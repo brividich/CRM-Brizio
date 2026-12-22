@@ -8,7 +8,7 @@
         <tbody>
           {% for q in quote_guardare %}
           <tr class="prot-riga is-{% if q.fuori_ultimo %}fuori{% else %}limite{% endif %}">
-            <td class="l"><span class="prot-ic is-{% if q.fuori_ultimo %}fuori{% else %}limite{% endif %}" aria-hidden="true"></span> <a class="prot-link" href="{% url 'produzione:quota' q.pk %}"><b>{{ q.nome }}</b></a>{% if q.deriva %} <span class="prot-deriva">deriva</span>{% endif %}</td>
+            <td class="l"><span class="prot-ic is-{% if q.fuori_ultimo %}fuori{% else %}limite{% endif %}" aria-hidden="true"></span> <a class="prot-link" href="{% url 'produzione:quota' q.pk %}"><b>{{ q.nome }}</b></a></td>
             <td class="l">{{ q.pn }}</td>
             <td class="l">{{ q.prog|default:"—" }}</td>
             <td>{% if q.cpk is not None %}{{ q.cpk|floatformat:2 }}{% else %}—{% endif %}</td>

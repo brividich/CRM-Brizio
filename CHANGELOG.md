@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Formazione: presenze di tutte le giornate a mano, registri di più giornate e su carta (22/12/2026)
+- **Griglia delle presenze** (`/anagrafica/formazione/sessioni/<id>/presenze/`, `views_aula.presenze_griglia`, `services/formazione_presenze.py`): persone in riga, giornate in colonna; una casella per clic, oppure riga, colonna o tutte le vuote insieme; ore scritte a mano, tastiera, «Annulla».
+- **Registro di più giornate**: un file può valere per le giornate scelte (`TrainingAttachment.giornate`).
+- **Documento su carta**: si registra dove si trova, senza file; conta come presente e il fascicolo lo riporta come «su carta».
+- Migrazione `anagrafica 0342`, nessun `collectstatic`. Test: `tests_formazione_presenze_griglia.py`, `tests_formazione_documenti.py`.
+
 ### La formazione si chiede da dove nasce il bisogno (22/12/2026)
 - **Uscite previste**: sotto ogni mansione che resterebbe scoperta «Chiedi formazione», già compilata per chi prende le consegne, o il codice della richiesta già aperta (`services/uscite.py`).
 - **Pratica d'ingresso**: mansioni assegnate con il livello e «Chiedi formazione»; nuova voce «Avviare la formazione sulla mansione» e la voce su ruolo, area e mansioni si chiudono da sole (`services/onboarding.py`).
@@ -25,9 +31,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 - Edizione completata: si possono solo aggiungere documenti; approvata: nessuna modifica.
 - Migrazione `anagrafica 0341`, nessun `collectstatic`. Test: `anagrafica/tests_formazione_documenti.py`.
 
-### Controllo dimensionale: tolto «in deriva» dalle pagine delle quote (22/12/2026)
-- Pagina del P/N, pagina della quota, 3D e «Analisi quota» di Gestione anomalie: via l'avviso giallo, la linea di tendenza sul grafico, l'etichetta nell'elenco, il filtro «In deriva», «Colori: tendenza» nel 3D e la voce «Deriva» nel riquadro della quota (anche nel dettaglio del report).
-- Il calcolo resta: lo usano gli avvisi, «Da guardare», la salute del P/N e la Qualità CMM. Nessuna migrazione; serve `collectstatic`.
+### Controllo dimensionale: tolto «in deriva» ovunque (22/12/2026)
+- Via da pagina del P/N, pagina della quota, 3D, «Analisi quota» delle anomalie, scheda del P/N (Panoramica e Qualità CMM), elenco dei P/N, report CMM, FAI, ricerca e assistente.
+- Non conta più: una quota è «da guardare» se è fuori nell'ultimo report o sotto obiettivo; la salute non toglie punti per la deriva; il rischio parte dal livello attuale, come già in Analisi quote.
+- Tolti l'avviso «Una quota va in deriva» e il suo interruttore in Impostazioni (`avvisi_cmm.py`).
+- `spc.deriva` e `SPC.deriva` eliminate. Le colonne `deriva`, `deriva_verso`, `quote_deriva`, `avvisa_deriva` restano nel database, non usate.
+- Migrazione `produzione 0023`: segna da ricalcolare i soli P/N che avevano quote in deriva. Serve `collectstatic`.
 
 ### Mansioni, competenze e formazione restano collegate (22/12/2026)
 - **Unisci competenze**: richieste e sessioni formative aperte passano alla competenza che resta, i livelli delle mansioni si ricalcolano. Prima la valutazione finiva sulla competenza spenta (`services/competenze_catalogo.py`).

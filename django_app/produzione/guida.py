@@ -70,8 +70,8 @@ SEZIONI: list[dict] = [
                  "fuori); «Quote CMM da guardare, per programma»: una matrice con una riga per quota e una colonna per "
                  "ogni programma CMM in uso (report negli ultimi 90 giorni dall'ultimo del P/N); in testa alla colonna "
                  "l'ultimo report, le quote fuori e quante da guardare. Ogni casella dice lo stato della quota in quel "
-                 "programma: «fuori 9/9» (fuori nell'ultimo report, in 9 report su 9 della finestra) con il Cpk, «deriva» "
-                 "(verso il limite), «Cpk 0,80» (sotto 1,33) o «—» (a posto o non misurata lì). Così si vede se la stessa "
+                 "programma: «fuori 9/9» (fuori nell'ultimo report, in 9 report su 9 della finestra) con il Cpk, "
+                 "«Cpk 0,80» (sotto 1,33) o «—» (a posto o non misurata lì). Così si vede se la stessa "
                  "quota va male in più programmi. Quote dalla più grave; se ne vedono 12, «Mostra tutte» apre le altre. "
                  "Clic sulla casella = andamento, sul programma = sua analisi. Sotto, gli OP."),
                 ("OP", "gli OP del portale con CAR, stato, documenti e anomalie aperte, poi quelli letti nei report CMM (i 100 più recenti); «Manca» e il numero delle anomalie portano "
@@ -79,10 +79,10 @@ SEZIONI: list[dict] = [
                 ("Report CMM", "i programmi CMM letti (con «Analisi quote») e gli ultimi 60 report, da spuntare per il "
                  "confronto; arrivando dalla mappa della pagina «P/N» solo i report di quella settimana («tutti» li rimostra)."),
                 ("Qualità CMM", "a sinistra i programmi e le loro quote, dalla peggiore (icona rossa = fuori nell'ultimo "
-                 "report, gialla = al limite, non capace o in deriva, verde = capace, grigia = pochi pezzi per il Cpk) con il Cpk "
+                 "report, gialla = al limite, non capace, verde = capace, grigia = pochi pezzi per il Cpk) con il Cpk "
                  "accanto. Al centro la quota scelta: carta di controllo dei singoli valori sui pezzi della finestra "
                  "(fascia di tolleranza, LS e LI, media x̄, punti rossi = fuori, cerchiato l'ultimo pezzo), «Distribuzione», "
-                 "Cpk, Cp, Media, σ, Fuori e Deriva, e una «Lettura» scritta dai numeri (dove lavora la media, la deriva, il "
+                 "Cpk, Cp, Media, σ e Fuori, e una «Lettura» scritta dai numeri (dove lavora la media, il "
                  "Cpk). «Tabella Cpk» elenca tutte le quote dal Cpk più basso; «Apri in Analisi quote» porta allo strumento completo."),
                 ("Programmi", "i programmi CAM e CMM del KICK-OFF."),
                 ("FAI", "la situazione per cliente (con la data «entro» cui ripeterlo), tutti i FAI del P/N con il loro OP e "
@@ -151,7 +151,7 @@ SEZIONI: list[dict] = [
             ("p", "Il portale legge da solo i report CMM in PDF della cartella Collaudo (una cartella per P/N, dentro una "
                   "per OP) e ne tiene le misure: ogni ora i PDF nuovi o cambiati, senza toccare i file. Nella scheda del "
                   "P/N la Panoramica mostra «Quote CMM da guardare, per programma» (sui pezzi della finestra di "
-                  "ogni programma in uso: fuori nell'ultimo report, in deriva o sotto obiettivo, divise per programma) e gli ultimi report; nella scheda dell'OP "
+                  "ogni programma in uso: fuori nell'ultimo report o sotto obiettivo, divise per programma) e gli ultimi report; nella scheda dell'OP "
                   "ci sono i report di quell'OP."),
             ("p", "Si leggono sia i report di oggi sia quelli del formato vecchio (CALYPSO stampato con novaPDF, colonne "
                   "«Aktual», «pos Tol», «neg Tol», «<--|-->», fino al 2024, anche con la testata in italiano «Nome piano», "
@@ -302,9 +302,9 @@ SEZIONI: list[dict] = [
                   "toglie tutti. «Segnala anomalia» apre la segnalazione sul pezzo evidenziato (altrimenti sull'ultimo report) "
                   "con le quote spuntate per il Confronto, oppure con la quota aperta se su quel pezzo è fuori."),
             ("p", "Pagina «P/N», l'ingresso del modulo: tre riquadri dicono cosa guardare. «P/N da guardare», «Quote da guardare» (le 15 "
-                  "più gravi: fuori nell'ultimo report, in deriva o sotto obiettivo) e «Anomalie da aprire» (report degli ultimi 30 giorni "
+                  "più gravi: fuori nell'ultimo report o sotto obiettivo) e «Anomalie da aprire» (report degli ultimi 30 giorni "
                   "con quote fuori e senza segnalazione)."),
-            ("p", "La tabella dei P/N si apre su «Da guardare»: P/N attivi con quote fuori, in deriva o sotto obiettivo nei programmi in "
+            ("p", "La tabella dei P/N si apre su «Da guardare»: P/N attivi con quote fuori o sotto obiettivo nei programmi in "
                   "uso, anomalie aperte, FAI da ripetere o verificare. Gli altri filtri: «Attivi» (report negli ultimi 90 giorni, si cambia in "
                   "Impostazioni), «Fermi», «Con OP del portale», «Con OP senza FAI», «Senza report né OP», «Tutti»; più «Cliente» e «Ordina». "
                   "«Cerca» trova P/N, descrizione, cliente o un suo OP, anche fra quelli letti nei report. Una colonna per settimana (ultime "
@@ -322,8 +322,8 @@ SEZIONI: list[dict] = [
                   "e nota. Resta scritto chi e quando; «Riammetti» lo rimette. Il PDF non si tocca. Serve il permesso «Gestire le "
                   "quote CMM» (di default solo admin)."),
             ("p", "Avvisi: in Impostazioni › «Avvisi delle quote CMM» si sceglie chi li riceve (campanella del portale) e se "
-                  "avvisare per i report nuovi con quote fuori e per le quote che vanno in deriva (al massimo un avviso al mese per "
-                  "quota). Il FAI mostra il «Report CMM del primo articolo» del suo OP con il Cpk sui pezzi dopo."),
+                  "avvisare per i report nuovi con quote fuori. "
+                  "Il FAI mostra il «Report CMM del primo articolo» del suo OP con il Cpk sui pezzi dopo."),
             ("p", "Il report (clic su un S/N) è un protocollo come quello della CMM. In alto il timbro «Esito»: NOK con "
                   "quote fuori, DA VERIFICARE se il calcolo e l'eccedenza stampata non coincidono, OK, ESCLUSO se tolto "
                   "dall'analisi; accanto P/N, S/N, OP, programma, data e quote (fuori, al limite, totale)."),
@@ -339,7 +339,7 @@ SEZIONI: list[dict] = [
                   "nominale), «Grafico», «Fuori di» (di quanto supera il limite) e «Usata» (quanto della metà tolleranza è "
                   "consumato: 100% = al limite). Il grafico mostra la zona di tolleranza fra i due limiti, la fascia fino "
                   "all'80%, il nominale tratteggiato e la barra dal centro della tolleranza alla misura: verde dentro, gialla "
-                  "al limite, rossa fuori; per forma e posizione parte da zero. Accanto alla quota «deriva» se va verso un limite."),
+                  "al limite, rossa fuori; per forma e posizione parte da zero."),
             ("p", "Ogni colonna della tabella (tranne «Grafico») si ordina e si filtra. Clic sul nome della colonna o su ↕: "
                   "crescente, decrescente, poi di nuovo l'ordine del report; Maiusc+clic aggiunge una seconda colonna. L'imbuto "
                   "apre il filtro: testo per «Quota», tipo per «ID», «Da» e «A» (estremi compresi, anche uno solo, anche "
@@ -369,7 +369,7 @@ SEZIONI: list[dict] = [
         "blocchi": [
             ("p", "Ogni quota ha la sua pagina con indirizzo stabile («Pagina della quota», anche da «Quote da guardare» in Quote "
                   "CMM, dal dettaglio di un report e da Analisi quote). In alto «processo»: stabile, media spostata (dal pezzo "
-                  "indicato), in deriva, segnali sulla carta, pochi pezzi. In mezzo la stessa analisi di Analisi quote, ma su "
+                  "indicato), segnali sulla carta, pochi pezzi. In mezzo la stessa analisi di Analisi quote, ma su "
                   "questa sola quota: periodo, OP, report, misure, zoom, note sul grafico, «Unisci un'altra quota», tabella "
                   "delle misure, PDF di capacità ed Esporta CSV; i filtri scelti restano nell'indirizzo. Sotto: quando il "
                   "processo è cambiato, le quote che si muovono insieme, il confronto fra OP e la lettura. «Tutte le quote "
@@ -400,8 +400,8 @@ SEZIONI: list[dict] = [
                  "ultimi 50 pezzi."),
                 ("Forma e posizione", "planarità, rotondità, posizione, concentricità (nominale 0, solo limite superiore) non "
                  "hanno una distribuzione normale: indice col metodo dei percentili (ISO 22514-2), segnato «percentili»."),
-                ("Rischio", "probabilità che il prossimo pezzo esca, dal livello attuale della quota (media mobile EWMA, più la "
-                 "deriva) e dalla sua dispersione. Rosso dal 10%, giallo dall'1%."),
+                ("Rischio", "probabilità che il prossimo pezzo esca, dal livello attuale della quota (media mobile EWMA) "
+                 "e dalla sua dispersione. Rosso dal 10%, giallo dall'1%."),
                 ("Limiti di controllo", "LCS e LCI = centro ± 3σ di breve periodo della base: dove il processo resta se nulla "
                  "cambia; sono diversi dai limiti di tolleranza LS e LI del disegno. In Analisi quote l'interruttore «Limiti di "
                  "controllo» e la riga «Limiti fissi» / «Limiti provvisori» che dice da dove vengono."),
@@ -410,7 +410,6 @@ SEZIONI: list[dict] = [
                  "spostamenti piccoli. Ognuno dice cosa vuol dire."),
                 ("Il processo è cambiato", "il punto dove la media è cambiata di almeno 1σ (linea arancione tratteggiata sulla "
                  "carta), con la media prima e dopo e il pezzo da cui parte."),
-                ("Deriva", "retta sugli ultimi 20 pezzi; ora con la forchetta al 95% dei pezzi al limite (es. «12 – 59 pezzi»)."),
                 ("Si muove insieme a", "quote dello stesso programma che salgono e scendono insieme (correlazione almeno 0,7 su "
                  "almeno 15 pezzi in comune): probabilmente una causa sola."),
                 ("Gli OP sono diversi?", "test di Kruskal-Wallis fra gli OP con almeno 5 pezzi: «Sì» se p < 0,05, con l'indice di "
@@ -420,8 +419,8 @@ SEZIONI: list[dict] = [
                  "metodo di misura, non il pezzo. Servono almeno 5 coppie."),
             ]),
             ("p", "Pagina «P/N»: «Salute» del P/N da 0 a 100 (si parte da 100 e si toglie fino a 40 per il rischio, 10 per ogni quota "
-                  "fuori nell'ultimo report fino a 20, 5 per ogni quota non capace fino a 25, 2 per ogni quota al limite fino a 10, "
-                  "5 per ogni quota in deriva fino a 15; verde da 80, giallo da 50); la tabella parte dalla salute più bassa. "
+                  "fuori nell'ultimo report fino a 20, 5 per ogni quota non capace fino a 25, 2 per ogni quota al limite fino a 10; "
+                  "verde da 80, giallo da 50); la tabella parte dalla salute più bassa. "
                   "«Anomalie da aprire»: report degli ultimi 30 giorni con quote fuori, non esclusi, senza una segnalazione aperta "
                   "per lo stesso S/N, con «Segnala anomalia» già compilata; i report vecchi riletti non compaiono. Lo stesso link "
                   "arriva nell'avviso «Anomalia da aprire». «Stessa caratteristica su P/N diversi»: scrivi «Ø40 H7» o "
@@ -472,7 +471,7 @@ SEZIONI: list[dict] = [
         "blocchi": [
             ("p", "Scheda «Impostazioni» (permesso «Controllo dimensionale - Impostazioni»): i tipi di documento, con nome, "
                   "descrizione e ordine. Un tipo spento non si propone più, ma i documenti già registrati lo tengono."),
-            ("p", "«Avvisi delle quote CMM»: report nuovi con quote fuori tolleranza, quote in deriva, e chi riceve gli avvisi. "
+            ("p", "«Avvisi delle quote CMM»: report nuovi con quote fuori tolleranza, e chi riceve gli avvisi. "
                   "Nessuno scelto = nessun avviso."),
             ("p", "«Analisi delle quote CMM»: su quanti pezzi si calcolano Cpk e Ppk (ultimi 30, 50 o 100). Vale in tutte le "
                   "pagine e nel PDF di capacità; dopo il cambio i numeri si aggiornano al prossimo giro dei report."),

@@ -198,6 +198,7 @@ class ImpostazioniQuoteCMM(models.Model):
     """Una sola riga: chi riceve gli avvisi delle quote CMM e quando."""
 
     avvisa_fuori = models.BooleanField(default=True, verbose_name="Avvisa quando un report nuovo ha quote fuori tolleranza")
+    # non usato dal 22/12/2026, come ``quote_deriva``, ``deriva`` e ``deriva_verso``: colonne tenute per non toccare i dati
     avvisa_deriva = models.BooleanField(default=True, verbose_name="Avvisa quando una quota va in deriva")
     destinatari = models.ManyToManyField(settings.AUTH_USER_MODEL, blank=True, related_name="+", verbose_name="Chi riceve gli avvisi")
     finestra = models.PositiveSmallIntegerField(

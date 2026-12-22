@@ -4,7 +4,7 @@ Il link porta alla scheda stabile del P/N (``produzione:pn`` → ``/produzione/p
 ``@login_required`` + ACLMiddleware (``produzione.view``), senza filtri per riga.
 
 Il brano riporta l'anagrafica del P/N, il riepilogo precalcolato (OP, report CMM, Cpk), i programmi CMM con
-i loro report, le quote da guardare (sotto obiettivo, in deriva o fuori nell'ultimo report), gli OP con i
+i loro report, le quote da guardare (sotto obiettivo o fuori nell'ultimo report), gli OP con i
 loro documenti di produzione (``DocumentoOP``: tipo, titolo, revisione, data, cartella, note). Restano fuori
 le SMO (brani propri ``smo:`` col permesso SMO), KICK-OFF e FAI (in pagina solo con ``tasks_view``) e i nomi di
 capocommessa e incaricato degli OP.
@@ -115,7 +115,7 @@ class FonteArticoli(Fonte):
 
         quote = quote_da_guardare_per_pn(MAX_QUOTE, (
             "pn", "prog", "nome", "caratteristica", "nominale", "lsl", "usl", "n", "indice",
-            "verdetto", "deriva", "deriva_verso", "fuori_ultimo", "n_fuori", "ultima_data"))
+            "verdetto", "fuori_ultimo", "n_fuori", "ultima_data"))
 
         ops = defaultdict(list)
         try:
@@ -174,7 +174,6 @@ class FonteArticoli(Fonte):
             riga("Ultimo report CMM", a.ultimo_report),
             riga("Cpk peggiore (quote in uso)", _num(a.cpk_peggiore)),
             riga("Quote al limite o non capaci", a.quote_non_capaci),
-            riga("Quote in deriva", a.quote_deriva),
             riga("Quote fuori nell'ultimo report", a.quote_fuori_ultimo),
             riga("Salute CMM (0-100)", a.salute),
             riga("Rischio massimo che il prossimo pezzo esca", f"{a.rischio_max * 100:.0f}%" if a.rischio_max is not None else ""),
@@ -201,8 +200,6 @@ class FonteArticoli(Fonte):
                 motivi = []
                 if q["fuori_ultimo"]:
                     motivi.append("fuori nell'ultimo report")
-                if q["deriva"]:
-                    motivi.append("in deriva" + (f" verso il limite {q['deriva_verso']}" if q["deriva_verso"] else ""))
                 if q["verdetto"]:
                     motivi.append(q["verdetto"])
                 limiti = " / ".join(x for x in (_num(q["lsl"], 3), _num(q["usl"], 3)) if x)

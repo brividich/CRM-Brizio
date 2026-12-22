@@ -443,14 +443,18 @@ def formazione_allegato_upload(request, sessione_id: int):
         lezione = TrainingLesson.objects.filter(pk=int(lezione_raw), sessione=sessione).first()
 
     from ..services import formazione_allegati as doc
+    giornate: list[int] = []
     from ..views_allegati import risposta_documenti
     json_ = vuole_json(request)
     files = request.FILES.getlist("file")
     creati, errori = [], ["Seleziona un file da caricare."]
     if files:
         try:
+            if request.POST.getlist("giornate"):  # più giornate insieme
+                lezione_id, giornate = doc.posto(sessione, request.POST.getlist("giornate"))
+                lezione = sessione.lezioni.filter(pk=lezione_id).first() if lezione_id else None
             creati, errori = doc.carica(
-                sessione, files, request.user, lezione=lezione, descrizione=request.POST.get("descrizione") or "",
+                sessione, files, request.user, lezione=lezione, giornate=giornate, descrizione=request.POST.get("descrizione") or "",
                 tipo=doc.tipo_valido(request.POST.get("tipo"), TrainingAttachment.Tipo.REGISTRO_FIRMATO))
         except doc.AllegatoError as exc:
             errori = [str(exc)]
@@ -458,7 +462,7 @@ def formazione_allegato_upload(request, sessione_id: int):
     for att in creati:
         log_action(request, "FORMAZIONE_ALLEGATO_UPLOAD", "anagrafica", {
             "attachment_id": att.pk, "sessione_id": sessione_id,
-            "lezione_id": lezione.pk if lezione else None, "tipo": att.tipo,
+            "lezione_id": lezione.pk if lezione else None, "giornate": giornate, "tipo": att.tipo,
             "nome_originale": att.nome_originale,
         })
     testo = ("" if not creati else f"Allegato «{creati[0].nome_originale}» caricato." if len(creati) == 1
