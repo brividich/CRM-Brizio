@@ -175,7 +175,7 @@ def prerequisiti_mancanti_molti(corso, legacy_ids) -> dict[int, list[str]]:
 
 
 def candidati_corso(corso, *, sessione=None, oggi: date | None = None, ctx=None,
-                    dipendenti: dict | None = None) -> dict[str, Any]:
+                    dipendenti: dict | None = None, con_iscritti: bool = False) -> dict[str, Any]:
     """Candidati alla (ri)formazione per ``corso``, divisi in ``idonei`` / ``non_idonei``.
 
     Ritorna un dict::
@@ -198,6 +198,8 @@ def candidati_corso(corso, *, sessione=None, oggi: date | None = None, ctx=None,
     scadenza e Da registrare sono a posto; Completato entro la soglia di preavviso = in scadenza;
     Scaduto; tutto il resto da fare. Senza nessun tenuto restano i candidati da scadenza.
     ``ctx`` / ``dipendenti``: contesto e persone in forza già letti dal chiamante (facoltativi).
+    ``con_iscritti``: tiene anche chi è già iscritto a ``sessione`` (la pagina iscritti lo nasconde e lo
+    rimostra se viene tolto, senza ricaricare).
     """
     from django.utils import timezone
 
@@ -237,7 +239,7 @@ def candidati_corso(corso, *, sessione=None, oggi: date | None = None, ctx=None,
 
     # Iscritti a questa edizione → esclusi.
     iscritti_sessione: set[int] = set()
-    if sessione is not None:
+    if sessione is not None and not con_iscritti:
         iscritti_sessione = set(
             TrainingEnrollment.objects.filter(sessione=sessione)
             .values_list("legacy_anagrafica_id", flat=True)

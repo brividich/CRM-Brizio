@@ -397,11 +397,13 @@ def persone_assegnabili(corso) -> list[dict]:
     return out
 
 
-def persone_iscrivibili(sessione) -> list[dict]:
+def persone_iscrivibili(sessione, *, con_iscritti: bool = False) -> list[dict]:
     """Dipendenti attivi non ancora iscritti alla sessione, con lo stato rispetto al corso.
 
     ``stato``: ``da_formare`` (nessun completamento valido), ``in_scadenza`` (scade entro
-    ``GIORNI_PREAVVISO`` giorni), ``in_regola``. ``assegnato`` = ha un'assegnazione aperta del corso."""
+    ``GIORNI_PREAVVISO`` giorni), ``in_regola``. ``assegnato`` = ha un'assegnazione aperta del corso.
+    ``manca`` = prerequisiti obbligatori non completati. ``con_iscritti``: anche chi è già iscritto, con
+    ``iscritto`` vero (la pagina lo nasconde e lo rimostra se viene tolto)."""
     from datetime import timedelta
 
     from ..models import DipendenteAnagraficaAziendale
@@ -415,6 +417,8 @@ def persone_iscrivibili(sessione) -> list[dict]:
     assegnati = set(TrainingAssignment.objects.filter(corso=corso).exclude(stato__in=("COMPLETATO", "ESONERATO"))
                     .values_list("legacy_anagrafica_id", flat=True))
     from ..scadenze_soglie import GIORNI_PREAVVISO
+    from .training_eligibility import prerequisiti_mancanti_molti
+    manca = prerequisiti_mancanti_molti(corso, attivi)
     oggi = timezone.localdate()
     tra90 = oggi + timedelta(days=GIORNI_PREAVVISO)
     migliore: dict[int, object] = {}
@@ -428,7 +432,7 @@ def persone_iscrivibili(sessione) -> list[dict]:
     out = []
     for lid in attivi:
         r = anag.get(lid)
-        if r is None or lid in iscritti:
+        if r is None or (lid in iscritti and not con_iscritti):
             continue
         scad = migliore.get(lid, "assente")
         if scad == "assente" or (scad is not None and scad < oggi):
@@ -445,6 +449,7 @@ def persone_iscrivibili(sessione) -> list[dict]:
             "ha_utente": bool(r.get("utente_id")),
             "stato": stato, "scadenza": scad if scad not in ("assente", None) else None,
             "assegnato": lid in assegnati,
+            "iscritto": lid in iscritti, "manca": ", ".join(manca.get(lid, [])),
         })
     out.sort(key=lambda x: x["nome"])
     return out
