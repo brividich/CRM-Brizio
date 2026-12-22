@@ -26,8 +26,12 @@
 .mmat-esito{ font-size:12.5px; margin:0 0 10px; min-height:18px; } .mmat-esito.ko{ color:var(--danger,#b91c1c); }
 .mmat td:first-child, .mmat th:first-child{ position:sticky; left:0; background:var(--fmd-card, #fff); z-index:1; }
 /* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .mmat td.c.q::before{background:rgba(214,158,46,.16);color:#fcd34d}
+body.theme-dark .mmat-n button{background:rgba(214,158,46,.16);color:#fcd34d}
+body.theme-dark .mmat-dlg{background:var(--surface,#fff);color:var(--text,#0f172a)}
+body.theme-dark .mmat-dlg::backdrop{background:rgba(15,23,42,.45)}
+body.theme-dark .mmat-esito.ko{color:#fca5a5}
 body.theme-dark .mmat td:first-child,body.theme-dark .mmat th:first-child{background:var(--fmd-card,var(--surface))}
-body.theme-dark .mmat td.c.q::before,body.theme-dark .mmat-n button{background:rgba(214,158,46,.16);color:#f3c969}
 </style>
 {% endblock %}
 
