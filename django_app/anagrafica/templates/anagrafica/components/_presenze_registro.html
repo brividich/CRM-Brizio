@@ -1,0 +1,333 @@
+{# Registro presenze di una giornata: un tocco per riga, scelta multipla, salvataggio in sottofondo. #}
+<style>
+#lezione-registro{overflow:visible}
+.pz-testa{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px 14px;border-bottom:1px solid var(--border,#e2e8f0)}
+.pz-testa input[type=search]{flex:1 1 170px;min-width:0;font:inherit;font-size:13px;padding:7px 10px;border:1px solid var(--border,#d7e0ea);border-radius:8px;background:var(--surface,#fff);color:inherit}
+.pz-chips{display:flex;gap:6px;flex-wrap:wrap}
+.pz-chip{border:1px solid var(--border,#d7e0ea);background:none;border-radius:999px;padding:5px 11px;font:inherit;font-size:12.5px;cursor:pointer;color:inherit}
+.pz-chip b{font-weight:800}
+.pz-chip[aria-pressed=true]{background:#0c2545;border-color:#0c2545;color:#fff}
+.pz-ore{font-size:12.5px;color:var(--text-mid,#64748b);margin-left:auto}
+.pz-r{display:grid;grid-template-columns:20px minmax(150px,1fr) auto 138px 34px;gap:12px;align-items:center;padding:7px 14px;border-bottom:1px solid var(--border,#eef2f7);font-size:13.5px;user-select:none}
+.pz-r.legge{grid-template-columns:minmax(150px,1fr) auto 138px}
+#pz-tutti:disabled{opacity:.55;cursor:default}
+.pz-r.sceglie{cursor:pointer}
+.pz-r.sceglie:hover{background:#f8fafc}
+.pz-r.scelto,.pz-r.scelto:hover{background:#fff4ea}
+.pz-r input[type=checkbox]{margin:0;width:17px;height:17px;cursor:pointer}
+.pz-nome{min-width:0;font-weight:600;overflow-wrap:anywhere}
+.pz-nome small{display:block;font-weight:400;font-size:12px;color:var(--text-mid,#64748b);white-space:pre-line}
+.pz-st{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.pz-seg{display:inline-flex;border:1px solid #d1d9e3;border-radius:9px;overflow:hidden}
+.pz-seg button{border:0;border-left:1px solid #e2e8f0;background:#fff;color:#475569;padding:7px 12px;font:inherit;font-weight:600;font-size:12.5px;cursor:pointer;touch-action:manipulation}
+.pz-seg button:first-child{border-left:0}
+.pz-seg button[aria-pressed=true].p{background:#15803d;color:#fff}
+.pz-seg button[aria-pressed=true].r{background:#b45309;color:#fff}
+.pz-seg button[aria-pressed=true].a{background:#dc2626;color:#fff}
+.pz-seg button:focus-visible{outline:2px solid #1f87cd;outline-offset:-3px}
+.pz-dx{text-align:right;font-size:13px;white-space:nowrap}
+.pz-dx small{display:block;font-size:11.5px;color:var(--text-mid,#64748b)}
+.pz-mod{border:1px solid var(--border,#d1d5db);border-radius:8px;background:none;color:inherit;width:34px;height:32px;font-size:14px;cursor:pointer}
+.pz-piede{position:sticky;bottom:0;z-index:5;background:var(--surface,#fff);border-top:1px solid var(--border,#d7e0ea);border-radius:0 0 16px 16px;padding:8px 14px;display:flex;flex-direction:column;gap:8px;font-size:13px}
+.pz-esito{display:flex;gap:10px;align-items:center;flex-wrap:wrap;min-height:32px}
+.pz-esito.err{color:#b91c1c;font-weight:600}
+.pz-blocco{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.pz-blocco[hidden],#pz-nessuno[hidden]{display:none}
+.pz-dlg label{display:grid;gap:4px;font-size:12.5px;font-weight:600;margin-bottom:10px}
+.pz-dlg label.pz-spunta{display:flex;align-items:center;gap:8px;font-weight:400;font-size:13.5px}
+.pz-dlg input:not([type=checkbox]),.pz-dlg select,.pz-dlg textarea{width:100%;box-sizing:border-box;min-height:38px;font:inherit;font-size:14px;padding:6px 10px;border:1px solid var(--border,#d7e0ea);border-radius:8px;background:var(--surface,#fff);color:inherit}
+.pz-due{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pz-err{color:#b91c1c;font-size:12.5px;font-weight:600}
+@media (max-width:900px),(pointer:coarse){
+  .pz-seg button{min-height:42px}
+  .pz-r{grid-template-columns:24px minmax(130px,1fr) auto 138px 42px}
+  .pz-mod{width:42px;height:42px}
+  .pz-r input[type=checkbox]{width:22px;height:22px}
+  .pz-chip{min-height:36px}
+}
+@media (max-width:720px){
+  .pz-r{grid-template-columns:24px minmax(0,1fr) auto 42px;gap:8px 10px;padding:10px 12px}
+  .pz-r .pz-st{grid-column:1/-1;grid-row:2}
+  .pz-r.legge{grid-template-columns:minmax(0,1fr) auto}
+  .pz-st .pz-seg{flex:1 1 auto;display:flex}
+  .pz-st .pz-seg button{flex:1 1 0;padding:7px 6px}
+  .pz-ore{margin-left:0}
+  .pz-testa>.hr-btn{flex:1 1 100%;justify-content:center;min-height:44px}
+  .pz-testa input[type=search]{flex-basis:100%;min-height:40px;font-size:16px}
+  .pz-blocco .hr-btn{flex:1 1 40%;justify-content:center;min-height:42px}
+  .pz-blocco>span{flex:1 1 100%}
+  body:has(.mbar) .pz-piede{bottom:calc(61px + env(safe-area-inset-bottom,0px))}
+}
+/* ── Tema scuro ── */
+body.theme-dark .pz-chip[aria-pressed=true]{background:#93c5fd;border-color:#93c5fd;color:#0b1220}
+body.theme-dark .pz-r.sceglie:hover{background:#17233d}
+body.theme-dark .pz-r.scelto,body.theme-dark .pz-r.scelto:hover{background:rgba(255,107,0,.14)}
+body.theme-dark .pz-seg{border-color:var(--border)}
+body.theme-dark .pz-seg button{background:var(--surface);color:#cbd5e1;border-color:var(--border)}
+body.theme-dark .pz-seg button[aria-pressed=true].p{background:#15803d;color:#fff}
+body.theme-dark .pz-seg button[aria-pressed=true].r{background:#b45309;color:#fff}
+body.theme-dark .pz-seg button[aria-pressed=true].a{background:#dc2626;color:#fff}
+body.theme-dark .pz-esito.err,body.theme-dark .pz-err{color:#fca5a5}
+</style>
+<noscript><div style="padding:12px 16px;">Per vedere e segnare le presenze serve JavaScript.</div></noscript>
+<div id="pz" data-tutti="{% url 'anagrafica:formazione_presenze_tutti' sessione.pk lezione.pk %}"
+     data-rapida="{% url 'anagrafica:formazione_presenza_rapida' sessione.pk lezione.pk %}"
+     data-set="{% url 'anagrafica:formazione_presenza_set' sessione.pk lezione.pk %}">
+  <div class="pz-testa">
+    {% if presenze_dati.modifica %}<button type="button" class="hr-btn hr-btn-primary" id="pz-tutti" title="Presente per chi non ha ancora una presenza: poi tocchi solo chi manca">Tutti presenti</button>{% endif %}
+    <div class="pz-chips" role="group" aria-label="Chi mostrare"></div>
+    <input type="search" placeholder="Cerca una persona" aria-label="Cerca una persona">
+    <span class="pz-ore"></span>
+  </div>
+  <div id="pz-lista" role="group" aria-label="Presenze"></div>
+  {% if presenze_dati.modifica %}
+  <div class="pz-piede">
+    <div class="pz-blocco" hidden>
+      <span></span>
+      <button type="button" class="hr-btn hr-btn-sm hr-btn-outline" data-b="PRESENTE">Presente</button>
+      <button type="button" class="hr-btn hr-btn-sm hr-btn-outline" data-b="PARZIALE">Ritardo / uscita</button>
+      <button type="button" class="hr-btn hr-btn-sm hr-btn-outline" data-b="ASSENTE_INGIUST">Assente</button>
+      <button type="button" class="hr-btn hr-btn-sm hr-btn-outline" data-b="ASSENTE_GIUST">Assente giustificato</button>
+    </div>
+    <div class="pz-esito">
+      <span id="pz-esito" role="status" aria-live="polite"></span>
+      <span id="pz-dopo"></span>
+      <span style="flex:1"></span>
+      <button type="button" class="hr-btn hr-btn-sm hr-btn-ghost" id="pz-visibili">Seleziona i visibili</button>
+      <button type="button" class="hr-btn hr-btn-sm hr-btn-ghost" id="pz-nessuno" hidden>Nessuno</button>
+    </div>
+  </div>
+  {% endif %}
+</div>
+
+{% if presenze_dati.modifica %}
+<dialog id="pz-orari" class="hub-finestra hub-finestra--stretta pz-dlg">
+  <form method="dialog">
+    <div class="hub-finestra__testa"><h2></h2><button type="button" class="hub-finestra__chiudi" data-hub-chiudi aria-label="Chiudi">×</button></div>
+    <div class="hub-finestra__corpo">
+      <div class="pz-due"><label>Arrivo<input type="time" name="ingresso" required></label><label>Uscita<input type="time" name="uscita" required></label></div>
+      <div class="pz-err" role="alert"></div>
+    </div>
+    <div class="hub-finestra__piede"><button type="button" class="hr-btn hr-btn-ghost" data-hub-chiudi>Annulla</button><button type="submit" class="hr-btn hr-btn-primary">Salva</button></div>
+  </form>
+</dialog>
+<dialog id="pz-dettaglio" class="hub-finestra pz-dlg">
+  <form method="dialog">
+    <div class="hub-finestra__testa"><h2></h2><button type="button" class="hub-finestra__chiudi" data-hub-chiudi aria-label="Chiudi">×</button></div>
+    <div class="hub-finestra__corpo">
+      <input type="hidden" name="legacy_anagrafica_id">
+      <div class="pz-due">
+        <label>Stato presenza<select name="stato_presenza" data-no-search>{% for val, lbl in STATO_PRESENZA_CHOICES %}<option value="{{ val }}">{{ lbl }}</option>{% endfor %}</select></label>
+        <label>Ore effettive<input type="number" name="ore_effettive" min="0" step="0.01" placeholder="tutta la giornata"></label>
+        <label class="pz-spunta"><input type="checkbox" name="firma_ingresso"> Firma ingresso</label>
+        <label class="pz-spunta"><input type="checkbox" name="firma_uscita"> Firma uscita</label>
+      </div>
+      <label>Note<textarea name="note" rows="3"></textarea></label>
+    </div>
+    <div class="hub-finestra__piede"><button type="button" class="hr-btn hr-btn-ghost" data-hub-chiudi>Annulla</button><button type="submit" class="hr-btn hr-btn-primary">Salva presenza</button></div>
+  </form>
+</dialog>
+{% endif %}
+
+{{ presenze_dati|json_script:"pz-dati" }}
+<script>
+(function(){
+  var D=JSON.parse(document.getElementById("pz-dati").textContent), radice=document.getElementById("pz"), lista=document.getElementById("pz-lista");
+  var per={}, filtro="tutti", visti=[], ultimo=null, coda=Promise.resolve(), inCorso=0, fallito=false, aiuto=true;
+  /* c = come sta sul server, v = come si vede (anche prima che il salvataggio sia finito), n = salvataggi in corso */
+  var P=D.righe.map(function(r){var p={id:r.id,nome:r.nome,cerca:piatto(r.nome),c:r,v:r,n:0,scelto:false}; per[r.id]=p; return p;});
+  function piatto(s){return (s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");}
+  function esc(s){var d=document.createElement("i");d.textContent=s==null?"":s;return d.innerHTML.replace(/"/g,"&quot;");}
+  function $(id){return document.getElementById(id);}
+  function num(n){return (Math.round(n*100)/100).toLocaleString("it-IT");}
+  function quanti(n,uno,tanti){return n+" "+(n===1?uno:tanti);}
+  function chi(ps){return ps.length===1?ps[0].nome:quanti(ps.length,"persona","persone");}
+  function gruppo(s){return !s?"da":s.indexOf("ASSENTE")===0?"ASSENTE":s;}
+  function ore(v){return v.stato==="PRESENTE"?(v.ore||D.durata):v.stato==="PARZIALE"?v.ore:v.stato?0:null;}
+  var NOMI={PRESENTE:"Presente",PARZIALE:"Ritardo / uscita",ASSENTE_INGIUST:"Assente",ASSENTE_GIUST:"Assente giustificato"};
+  var SEG=[["PRESENTE","p","Presente"],["PARZIALE","r","Ritardo / uscita"],["ASSENTE_INGIUST","a","Assente"]];
+  var FILTRI=[["tutti","Tutti"],["da","Da registrare"],["PRESENTE","Presenti"],["PARZIALE","Ritardi / uscite"],["ASSENTE","Assenti"]];
+  var PILLOLE={PRESENTE:"valid",PARZIALE:"warning",ASSENTE_GIUST:"warning",ASSENTE_INGIUST:"expired"};
+
+  function sotto(p){
+    var v=p.v, t=[];
+    if(v.ritirato) t.push("Ritirato");
+    if(v.stato==="PARZIALE"){
+      if(!v.ingresso&&!v.uscita&&v.dalle&&v.alle) t.push(v.dalle+"–"+v.alle);
+      else if(v.ingresso&&!v.uscita&&v.alle) t.push("uscita alle "+v.alle);
+      else if(v.uscita&&!v.ingresso&&v.dalle) t.push("arrivo alle "+v.dalle);
+    }
+    if(v.ingresso||v.uscita){
+      var f=[]; if(v.ingresso) f.push("ingresso"+(v.dalle?" "+v.dalle:"")); if(v.uscita) f.push("uscita"+(v.alle?" "+v.alle:""));
+      t.push("✓ firma "+f.join(", ")+(v.telefono?" dal telefono":""));
+    } else if(v.firmata) t.push("✓ firmata");
+    /* La firma dal telefono scrive anche una riga di nota: qui è già detta. */
+    var nota=(v.note||"").split("\n").filter(function(r){return !v.telefono||!/^Firma (ingresso|uscita) dal telefono/.test(r);}).join("\n").trim();
+    if(nota) t.push(nota);
+    return t.length?"<small>"+esc(t.join(" · "))+"</small>":"";
+  }
+  function riga(p){
+    var v=p.v, g=gruppo(v.stato), st, o=ore(v), sceglie=D.modifica&&!v.ritirato;
+    if(D.modifica){
+      st='<span class="pz-seg" role="group" aria-label="Presenza di '+esc(p.nome)+'">'+SEG.map(function(s){
+        return '<button type="button" class="'+s[1]+'" data-s="'+s[0]+'" data-k="'+p.id+s[1]+'" aria-pressed="'+(g===gruppo(s[0]))+'">'+s[2]+'</button>';}).join("")+'</span>';
+      if(g==="ASSENTE") st+='<button type="button" class="pz-chip" data-giust data-k="'+p.id+'g" aria-pressed="'+(v.stato==="ASSENTE_GIUST")+'">Giustificato</button>';
+    } else st=v.stato?'<span class="fm-pill fm-pill-'+PILLOLE[v.stato]+'">'+NOMI[v.stato]+'</span>':'<span class="fm-pill fm-pill-missing">Non registrata</span>';
+    return '<div class="pz-r'+(D.modifica?"":" legge")+(sceglie?" sceglie":"")+(p.scelto?" scelto":"")+'" data-id="'+p.id+'">'
+      +(D.modifica?'<input type="checkbox" data-k="'+p.id+'c" aria-label="Scegli '+esc(p.nome)+'"'+(p.scelto?" checked":"")+(sceglie?"":" disabled")+'>':"")
+      +'<span class="pz-nome">'+esc(p.nome)+sotto(p)+'</span><span class="pz-st">'+st+'</span>'
+      +'<span class="pz-dx">'+(p.n?"Salvo…":o==null?(v.stato?"ore da indicare":"—"):num(o)+" h")
+      +'<small title="Ore e presenza sulle giornate dell\'edizione">edizione '+num(v.ore_tot)+" h"+(v.pct==null?"":" · "+num(v.pct)+"%")+'</small></span>'
+      +(D.modifica?'<button type="button" class="pz-mod" data-mod data-k="'+p.id+'m" title="Ore, firme e note" aria-label="Ore, firme e note di '+esc(p.nome)+'">✎</button>':"")+'</div>';
+  }
+  function disegna(){
+    var fuoco=document.activeElement&&lista.contains(document.activeElement)?document.activeElement.dataset.k:null;
+    var parole=piatto(radice.querySelector("input[type=search]").value).split(/\s+/), n={tutti:0,da:0,PRESENTE:0,PARZIALE:0,ASSENTE:0}, fatte=0;
+    P.forEach(function(p){ if(p.v.ritirato) return; n.tutti++; n[gruppo(p.v.stato)]++; fatte+=ore(p.v)||0; });
+    visti=P.filter(function(p){
+      if(filtro!=="tutti"&&(p.v.ritirato||gruppo(p.v.stato)!==filtro)) return false;
+      return parole.every(function(t){return p.cerca.indexOf(t)>=0;});
+    });
+    lista.innerHTML=visti.map(riga).join("")||'<div style="padding:22px 16px;text-align:center;">Nessuna persona con questo filtro.</div>';
+    if(fuoco){var e=lista.querySelector('[data-k="'+fuoco+'"]'); if(e) e.focus({preventScroll:true});}
+    radice.querySelector(".pz-chips").innerHTML=FILTRI.map(function(f){
+      return '<button type="button" class="pz-chip" data-f="'+f[0]+'" aria-pressed="'+(f[0]===filtro)+'">'+f[1]+' <b>'+n[f[0]]+'</b></button>';}).join("");
+    radice.querySelector(".pz-ore").textContent="Ore di presenza "+num(fatte)+" su "+num(n.tutti*D.durata);
+    if(!D.modifica) return;
+    var t=$("pz-tutti"); t.disabled=!n.da; t.textContent=n.da?"Tutti presenti ("+n.da+")":"Tutti registrati";
+    var s=scelti(), nascosti=s.filter(function(p){return visti.indexOf(p)<0;}).length, b=radice.querySelector(".pz-blocco");
+    if(aiuto) $("pz-esito").textContent=s.length?"":"Si salva da solo. "+(matchMedia("(pointer:coarse)").matches?"Tocca i nomi per scegliere più persone.":"Clic sulle persone per sceglierne più di una, Maiusc+clic per un intervallo.");
+    b.hidden=!s.length; $("pz-nessuno").hidden=!s.length;
+    b.querySelector("span").textContent=quanti(s.length,"persona scelta","persone scelte")+(nascosti?" ("+nascosti+" fuori dal filtro)":"")+":";
+  }
+  function scelti(){return P.filter(function(p){return p.scelto;});}
+
+  /* ── Salvataggi: la riga cambia subito, il server riceve una richiesta alla volta ── */
+  function esito(testo,errore,etichetta,azione){
+    var e=$("pz-esito"), dopo=$("pz-dopo"); aiuto=false; e.textContent=testo; e.parentNode.classList.toggle("err",!!errore); dopo.textContent="";
+    if(!azione) return;
+    var b=document.createElement("button"); b.type="button"; b.className="hr-btn hr-btn-sm hr-btn-outline"; b.textContent=etichetta;
+    b.addEventListener("click",function(){b.disabled=true;azione();}); dopo.appendChild(b);
+  }
+  function applica(r){var p=per[r.id]; if(p) p.c=r;}
+  function posa(p){if(!p.n) p.v=p.c;}
+  function salva(o){   /* o = {url, dati, ps, vista, testo, annullabile, conferma} */
+    o.ps.forEach(function(p){p.n++; if(o.vista) p.v=Object.assign({},p.v,o.vista);});
+    inCorso++; disegna();
+    var meta=document.querySelector("meta[name='csrf-token']"), stop=new AbortController(), orologio;
+    coda=coda.then(function(){
+      orologio=setTimeout(function(){stop.abort();},20000);
+      return fetch(o.url,{method:"POST",body:o.dati,credentials:"same-origin",signal:stop.signal,
+        headers:{"X-CSRFToken":meta?meta.content:"","X-Requested-With":"XMLHttpRequest","Accept":"application/json"}});
+    }).then(function(r){
+      if((r.headers.get("content-type")||"").indexOf("json")<0) throw new Error(r.redirected||r.status===403?"sessione scaduta o permesso mancante, ricarica la pagina":"il server non ha risposto come previsto ("+r.status+")");
+      return r.json().then(function(j){
+        if(r.ok) return j;
+        var e=new Error(j.errore||j.error||j.detail||"errore "+r.status); e.firmate=j.firmate; e.rifiuto=r.status<500; throw e;
+      });
+    }).then(function(j){
+      fallito=false; j.righe.forEach(applica);
+      var no=Object.keys(j.saltati), t=o.testo(j.fatti.length,j);
+      if(no.length) t+=(t?" ":"")+"Non cambiati: "+no.map(function(i){return (per[i]?per[i].nome:"#"+i)+" ("+j.saltati[i]+")";}).join("; ")+".";
+      esito(t,!!no.length,"Annulla",j.annulla?function(){riporta(j.annulla,j.fatti);}:null);
+    }).catch(function(e){
+      if(e.firmate&&o.conferma) return setTimeout(function(){o.conferma(e.firmate);},0);
+      fallito=true;
+      var rete=e instanceof TypeError||e.name==="AbortError";
+      esito("Non salvato: "+(rete?"rete non raggiungibile":e.message.replace(/\.$/,""))+".",true,"Riprova",e.rifiuto?null:function(){salva(o);});
+    }).then(function(){
+      clearTimeout(orologio); inCorso--; o.ps.forEach(function(p){p.n--;}); P.forEach(posa); disegna();
+    });
+  }
+  function modulo(campi){var f=new FormData(); Object.keys(campi).forEach(function(k){[].concat(campi[k]).forEach(function(v){f.append(k,v);});}); return f;}
+  function riporta(gettone,ids){
+    salva({url:radice.dataset.rapida,dati:modulo({annulla:gettone}),ps:ids.map(function(i){return per[i];}).filter(Boolean),
+      testo:function(n){return n?"Annullato: "+quanti(n,"persona torna","persone tornano")+" com'era"+(n===1?"":"no")+" prima.":"";}});
+  }
+  function chiediFirmate(ps,n,poi){
+    window.hubConfirm("Cambiare la presenza di "+chi(ps)+"? "+(n===1?"1 presenza è già firmata":n+" presenze sono già firmate")+": ogni modifica resta tracciata col tuo nome.",{ok:"Cambia "+ps.length}).then(function(si){if(si)poi(n);});
+  }
+  function segna(ps,stato,orari,firmate){
+    var cambia=ps.filter(function(p){return p.c.firmata&&(p.c.stato!==stato||stato==="PARZIALE"||p.c.ore&&stato==="PRESENTE");}).length;
+    var invia=function(n){
+      var campi={persone:ps.map(function(p){return p.id;}),stato:stato}; if(orari){campi.ingresso=orari[0];campi.uscita=orari[1];} if(n) campi.firmate=n;
+      ps.forEach(function(p){p.scelto=false;});
+      salva({url:radice.dataset.rapida,dati:modulo(campi),ps:ps,
+        vista:Object.assign({stato:stato,ore:stato==="PRESENTE"?null:stato==="PARZIALE"?null:0},orari?{dalle:orari[0],alle:orari[1]}:{}),
+        testo:function(k){return k?(ps.length===1?ps[0].nome:quanti(k,"persona","persone"))+": "+NOMI[stato].toLowerCase()+".":"";},
+        conferma:function(m){chiediFirmate(ps,m,invia);}});
+    };
+    if(ps.length>1&&cambia) chiediFirmate(ps,cambia,invia); else invia(0);
+  }
+  function scegliStato(ps,stato){if(stato==="PARZIALE") apriOrari(ps); else segna(ps,stato);}
+
+  /* ── Finestre ── */
+  var dOrari=$("pz-orari"), dDett=$("pz-dettaglio"), perOrari=[];
+  function apriOrari(ps){
+    var f=dOrari.querySelector("form"), uno=ps.length===1&&ps[0].v.stato==="PARZIALE"?ps[0].v:{};
+    perOrari=ps; dOrari.querySelector("h2").textContent="Ritardo / uscita · "+chi(ps);
+    f.ingresso.value=uno.dalle||D.inizio; f.uscita.value=uno.alle||D.fine; dOrari.querySelector(".pz-err").textContent="";
+    dOrari.showModal(); f.ingresso.focus();
+  }
+  function apriDettaglio(p){
+    var f=dDett.querySelector("form"), v=p.v;
+    dDett.querySelector("h2").textContent="Presenza · "+p.nome;
+    f.legacy_anagrafica_id.value=p.id; f.stato_presenza.value=v.stato||"PRESENTE"; f.ore_effettive.value=v.ore||"";
+    f.firma_ingresso.checked=v.ingresso; f.firma_uscita.checked=v.uscita; f.note.value=v.note;
+    f.ore_effettive.max=D.durata>0?D.durata:""; dDett.showModal();
+  }
+  if(D.modifica){
+    dOrari.querySelector("form").addEventListener("submit",function(e){
+      e.preventDefault();
+      var da=this.ingresso.value, a=this.uscita.value, err="";
+      if(a<=da) err="L'uscita deve essere dopo l'arrivo.";
+      else if(a<=D.inizio||da>=D.fine) err="La giornata va dalle "+D.inizio+" alle "+D.fine+".";
+      else if(da<=D.inizio&&a>=D.fine) err="Con questi orari la persona c'è per tutta la giornata: usa «Presente».";
+      if(err&&D.durata>0){dOrari.querySelector(".pz-err").textContent=err;return;}
+      dOrari.close(); segna(perOrari,"PARZIALE",[da,a]);
+    });
+    dDett.querySelector("form").addEventListener("submit",function(e){
+      e.preventDefault();
+      var p=per[this.legacy_anagrafica_id.value], dati=new FormData(this); dDett.close();
+      salva({url:radice.dataset.set,dati:dati,ps:[p],vista:{stato:dati.get("stato_presenza"),ore:+dati.get("ore_effettive")||null,note:dati.get("note")},
+        testo:function(){return p.nome+": presenza salvata.";}});
+    });
+    $("pz-tutti").addEventListener("click",function(){
+      var ps=P.filter(function(p){return !p.v.stato&&!p.v.ritirato;});
+      salva({url:radice.dataset.tutti,dati:new FormData(),ps:ps,vista:{stato:"PRESENTE",ore:null},
+        testo:function(n){return n?quanti(n,"presente registrato","presenti registrati")+": ora tocca solo chi manca o è arrivato in ritardo.":"Tutti avevano già una presenza registrata.";}});
+    });
+    $("pz-visibili").addEventListener("click",function(){visti.forEach(function(p){if(!p.v.ritirato)p.scelto=true;});disegna();});
+    $("pz-nessuno").addEventListener("click",function(){P.forEach(function(p){p.scelto=false;});disegna();});
+    radice.querySelector(".pz-blocco").addEventListener("click",function(e){
+      var b=e.target.closest("[data-b]"), s=scelti(); if(b&&s.length) scegliStato(s,b.dataset.b);
+    });
+    lista.addEventListener("click",function(e){
+      var r=e.target.closest(".pz-r"); if(!r) return;
+      var p=per[r.dataset.id], b=e.target.closest("button");
+      if(b){
+        if(b.dataset.s){ if(b.dataset.s==="PARZIALE"||b.getAttribute("aria-pressed")!=="true"||(b.dataset.s==="PRESENTE"&&p.v.ore)) scegliStato([p],b.dataset.s); }
+        else if("giust" in b.dataset) segna([p],p.v.stato==="ASSENTE_GIUST"?"ASSENTE_INGIUST":"ASSENTE_GIUST");
+        else if("mod" in b.dataset) apriDettaglio(p);
+        return;
+      }
+      if(p.v.ritirato) return;
+      var a=visti.indexOf(per[ultimo]), z=visti.indexOf(p), si=!p.scelto;
+      if(e.shiftKey&&a>=0) visti.slice(Math.min(a,z),Math.max(a,z)+1).forEach(function(x){if(!x.v.ritirato)x.scelto=si;});
+      else p.scelto=si;
+      ultimo=p.id;
+      setTimeout(disegna,0);  /* dopo il clic, altrimenti il browser rimette la spunta di prima */
+    });
+  }
+  radice.querySelector("input[type=search]").addEventListener("input",function(){ultimo=null;disegna();});
+  radice.querySelector(".pz-chips").addEventListener("click",function(e){var b=e.target.closest("[data-f]");if(b){filtro=b.dataset.f;ultimo=null;disegna();}});
+
+  /* Uscita dalla pagina con un salvataggio in corso: prima si finisce. */
+  document.addEventListener("click",function(e){
+    var a=e.target.closest(".hr-shell a[href]"); if(!a||!inCorso||a.target||e.ctrlKey||e.metaKey||e.button||a.getAttribute("href")[0]==="#") return;
+    e.preventDefault(); coda.then(function(){if(!fallito)location.href=a.href;});
+  });
+  window.addEventListener("beforeunload",function(e){if(inCorso){e.preventDefault();e.returnValue="";}});
+  disegna();
+})();
+</script>
