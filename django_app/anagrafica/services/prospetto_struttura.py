@@ -530,14 +530,14 @@ def _formazione(base: Base, righe_persone: list[dict]) -> list[dict]:
     """Per chi entra in una mansione (o se la vede prevista dal ruolo nel reparto nuovo):
     competenze richieste, livello che la persona ha già, requisiti formali e richieste aperte.
 
-    «Già presente» con la regola delle sessioni formative: il livello sulla stessa competenza
-    della mansione, altrimenti il più alto valutato altrove sulla stessa voce del catalogo.
+    «Già presente» con la regola delle sessioni formative: il livello che la persona ha sulla
+    competenza, unico per tutte le mansioni.
     Un requisito formale mancante (corso, qualifica, MOD.128) rende la persona non abilitata.
     """
-    from ..models import AbilitazioneMacchinaVoce, VoceMacchinaCatalogo
+    from ..models import VoceMacchinaCatalogo
     from ..models_richieste import RichiestaCompetenze
-    from .competenze_catalogo import livelli_noti
-    from .mansionario_competenze import Requisiti
+    from .competenze_catalogo import livelli_persone
+    from .mansionario_competenze import Requisiti, richiesto
 
     coppie = [(r, mid, "entra") for r in righe_persone for mid in r.get("nuove_ids", [])]
     coppie += [(r, mid, "da_assegnare") for r in righe_persone for mid in r.get("da_assegnare_ids", [])]
@@ -554,11 +554,11 @@ def _formazione(base: Base, righe_persone: list[dict]) -> list[dict]:
         if pid in pids:
             ids_di[pid].add(legacy)
     tutti_ids = {i for v in ids_di.values() for i in v}
-    propri: dict = defaultdict(dict)  # (persona, mansione) → {voce: livello}
-    for lid, mid, vid, lv in AbilitazioneMacchinaVoce.objects.filter(
-            abilitazione__legacy_anagrafica_id__in=tutti_ids, abilitazione__competenza_id__in=mids,
-    ).values_list("abilitazione__legacy_anagrafica_id", "abilitazione__competenza_id", "voce_id", "livello"):
-        propri[(base.alias.get(lid, lid), mid)][vid] = lv
+    noti: dict = defaultdict(dict)  # persona → {competenza del catalogo: livello}, il più alto fra i suoi alias
+    for (lid, cat), lv in livelli_persone(tutti_ids).items():
+        suoi = noti[base.alias.get(lid, lid)]
+        if ordinale_livello(lv) > ordinale_livello(suoi.get(cat)):
+            suoi[cat] = lv
     aperte: dict = defaultdict(list)
     for rq in (RichiestaCompetenze.objects.filter(legacy_anagrafica_id__in=tutti_ids, mansione_id__in=mids,
                                                   stato__in=RichiestaCompetenze.STATI_APERTI)
@@ -571,32 +571,22 @@ def _formazione(base: Base, righe_persone: list[dict]) -> list[dict]:
             {"codice": rq.codice, "stato": rq.get_stato_display(),
              "sessione": sess.codice if sess is not None and sess.aperta else ""})
     req = Requisiti(tutti_ids, [v for vs in voci.values() for v in vs])
-    noti: dict[int, dict] = {}
     out = []
     for r, mid, come in coppie:
         pid = r["id"]
-        if pid not in noti:
-            noti[pid] = {}
-            for lid in ids_di[pid]:
-                for cat, x in livelli_noti(lid).items():
-                    if cat not in noti[pid] or ordinale_livello(x["livello"]) > ordinale_livello(noti[pid][cat]["livello"]):
-                        noti[pid][cat] = x
         righe, mancano, bloccanti = [], 0, 0
         for v in voci.get(mid, []):
-            oggi, altrove = propri[(pid, mid)].get(v.pk, ""), ""
-            if not oggi and v.catalogo_id and v.catalogo_id in noti[pid]:
-                oggi = noti[pid][v.catalogo_id]["livello"]
-                altrove = noti[pid][v.catalogo_id]["mansione"].nome
+            oggi, serve = noti[pid].get(v.catalogo_id, ""), richiesto(v, base.config)
+            bloccante = v.bloccante and not base.config.vale_la_piu_bassa
             mancanti = [req.mancante(v, lid) for lid in ids_di[pid]]
             requisito = "" if any(not m for m in mancanti) else mancanti[0]
-            presente = bool(oggi) and ordinale_livello(oggi) >= ordinale_livello(v.livello_minimo) and not requisito
-            stato = "presente" if presente else ("requisito" if requisito else ("bloccante" if v.bloccante else "manca"))
+            presente = bool(oggi) and ordinale_livello(oggi) >= ordinale_livello(serve) and not requisito
+            stato = "presente" if presente else ("requisito" if requisito else ("bloccante" if bloccante else "manca"))
             mancano += not presente
             bloccanti += stato in ("requisito", "bloccante")
             vincolo = (f"Corso {v.corso.codice}" if v.corso_id else f"Qualifica {v.qualifica.nome}" if v.qualifica_id
                        else f"MOD.128 {v.processo_mpq.nome}" if v.processo_mpq_id else "")
-            righe.append({"nome": v.nome, "minimo": v.livello_minimo, "oggi": oggi, "altrove": altrove,
-                          "bloccante": v.bloccante, "vincolo": vincolo, "requisito": requisito, "stato": stato})
+            righe.append({"nome": v.nome, "minimo": serve, "oggi": oggi, "bloccante": bloccante, "vincolo": vincolo, "requisito": requisito, "stato": stato})
         esito = (FORM_SENZA if not righe else FORM_NON_ABILITATO if bloccanti
                  else FORM_ADDESTRAMENTO if mancano else FORM_ABILITATO)
         mans = base.mansioni[mid]

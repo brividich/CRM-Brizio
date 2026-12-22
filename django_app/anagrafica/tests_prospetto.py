@@ -24,6 +24,7 @@ from .reportistica.dati import SENZA_CENTRO, Contesto, Perimetro
 from .services import capo_team, mansionario_struttura as mstr
 from .services import prospetto_struttura as svc
 from .tests_capi_mansione import _ScenarioMansioni
+from .tests_mansionario import regole_di_prima
 
 User = get_user_model()
 
@@ -42,6 +43,7 @@ class _Base(_ScenarioMansioni):
         self.m3 = self._crea("Taglio T2", self.sa1, self.op)
         SkillMatrixConfig.get_instance()
         mstr.assegna(self.m1, legacy_anagrafica_id=self.rossi, livello="U")
+        regole_di_prima()
         mstr.assegna(self.m1, legacy_anagrafica_id=self.bianchi, livello="U")
         mstr.assegna(self.m2, legacy_anagrafica_id=self.verdi, livello="U")
         mstr.assegna(self.m3, legacy_anagrafica_id=self.verdi, livello="U")
@@ -346,7 +348,6 @@ class FormazioneTests(_Base):
         rossi = per[(self.rossi, self.m2.pk)]
         stati = {c["nome"]: c for c in rossi["competenze"]}
         self.assertEqual(stati["Lettura disegno"]["stato"], "presente")
-        self.assertEqual(stati["Lettura disegno"]["altrove"], "Fresa F1")
         self.assertEqual(stati["Taglio laser"]["stato"], "bloccante")
         self.assertEqual((rossi["esito"], rossi["sessione_da_aprire"]), (svc.FORM_NON_ABILITATO, True))
         self.assertEqual(per[(self.bianchi, self.m3.pk)]["esito"], svc.FORM_SENZA)
@@ -354,7 +355,7 @@ class FormazioneTests(_Base):
         self.assertEqual((tot["da_acquisire"], tot["presenti"], tot["sessioni"], tot["non_abilitati"], tot["senza_competenze"]),
                          (1, 1, 1, 1, 1))
         r = self.client.get(reverse("anagrafica:prospetto", args=[self.p.pk]))
-        for testo in ("Competenze e formazione", "Sessione da aprire", "valutata in Fresa F1", "Definisci le competenze"):
+        for testo in ("Competenze e formazione", "Sessione da aprire", "Definisci le competenze"):
             self.assertContains(r, testo)
         self.assertNotContains(r, "{#")
 

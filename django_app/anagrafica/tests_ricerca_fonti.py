@@ -195,7 +195,7 @@ class RicercaFontiAnagraficaTests(TestCase):
                          [reverse("anagrafica:mansionario_mansione", args=[self.mansione_lav.pk])])
         testo = _testo([_brano(rf.FonteMansioniLavorative(), f"mansionelav:{self.mansione_lav.pk}")])
         for atteso in ("Saldatura sint", "Officina sint", "SLD · Saldatore sintetico", "SALDATORE SINT",
-                       "SINT-001", "Preparazione lembi sint", "bloccante"):
+                       "SINT-001", "Preparazione lembi sint"):
             self.assertIn(atteso, testo)
         self.assertSenzaDatiPersonali(testo)
 

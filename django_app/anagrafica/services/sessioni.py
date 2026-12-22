@@ -4,9 +4,8 @@ Specifica della Qualità v1.0 (23/11/2026):
 
 - la sessione la apre la Qualità o HR («gestione») su una richiesta approvata che la prevede
   (assegnazione di mansione o acquisizione di competenza); una richiesta, una sessione;
-- le righe nascono dalle competenze della mansione con il loro livello minimo; quelle che la
-  persona ha già a quel livello entrano «già presenti» e non vanno rivalutate. La matrice C→M della
-  specifica non esiste ancora: vale il livello minimo di ogni competenza;
+- le righe nascono dalle competenze della mansione con il livello chiesto (L = 1, U = 2, O = 3); quelle che la
+  persona ha già a quel livello entrano «già presenti» e non vanno rivalutate;
 - valuta il responsabile della persona, oppure la Qualità o HR;
 - la modalità di una riga, una volta scelta, cambia solo verso C (corso), e il cambio resta scritto;
 - si chiude quando ogni riga è fatta e ci sono le due firme: chi ha il ruolo che ha approvato (RDD
@@ -32,16 +31,14 @@ from django.utils import timezone
 from ..models import (
     AbilitazioneMacchina,
     AbilitazioneMacchinaStorico,
-    AbilitazioneMacchinaVoce,
     LivelloSkm,
     TrainingCourse,
     TrainingEnrollment,
     TrainingSession,
-    ValutazioneCompetenzaStorico,
     ordinale_livello,
 )
 from ..models_richieste import ContatoreRichieste, RichiestaCompetenze
-from ..models_skillmatrix import SkillMatrixConfig, ore_testo
+from ..models_skillmatrix import SkillMatrixConfig, numero_competenza, ore_testo
 from ..models_sessioni import ContatoreMatricola, SessioneEvento, SessioneFormativa, SessionePartecipante, SessioneRiga
 from . import competenze_catalogo, struttura_vista
 from . import mansionario_competenze as mc
@@ -120,24 +117,21 @@ def _righe_nuove(richiesta: R) -> list[dict]:
         # Una riga per ogni partecipante: le valutazioni restano per persona.
         c, out = richiesta.competenza, []
         for pid in richiesta.persone_ids:
-            oggi = (competenze_catalogo.livelli_noti(pid).get(c.pk) or {}).get("livello", "")
+            oggi = competenze_catalogo.livelli_persona(pid).get(c.pk, "")
             out.append({"persona": pid, "catalogo_id": c.pk, "competenza_nome": c.nome[:150],
                         "livello_richiesto": richiesta.livello, "livello_oggi": oggi, "area_id": None})
         return out
     mansione = richiesta.mansione
     voci = list(mc.competenze(mansione))
+    config = SkillMatrixConfig.get_instance()
     out = []
     for persona in richiesta.persone_ids:  # in gruppo: le stesse competenze per ogni persona
-        noti = competenze_catalogo.livelli_noti(persona)
-        ab = rq.abilitazione(mansione, persona)
-        suoi = {v.voce_id: v.livello for v in ab.voci.all()} if ab is not None else {}
+        suoi = competenze_catalogo.livelli_persona(persona)
         for voce in voci:
-            oggi = suoi.get(voce.pk) or ""
-            if not oggi and voce.catalogo_id:
-                oggi = (noti.get(voce.catalogo_id) or {}).get("livello", "")
+            oggi = suoi.get(voce.catalogo_id, "")
             out.append({"persona": persona, "voce": voce, "catalogo_id": voce.catalogo_id,
-                        "competenza_nome": voce.nome[:150], "livello_richiesto": voce.livello_minimo,
-                        "livello_oggi": oggi or "", "area_id": mansione.area_id})
+                        "competenza_nome": voce.nome[:150], "livello_richiesto": mc.richiesto(voce, config, richiesta.livello),
+                        "livello_oggi": oggi, "area_id": mansione.area_id})
     return out
 
 
@@ -186,24 +180,24 @@ DESCRIZIONE_LINEA = "Esperienza pregressa riconosciuta alla linea di partenza"
 
 def _righe_linea(persona: int) -> list[dict]:
     """Le competenze delle mansioni attive della persona con il livello che ha oggi nel portale ('' se non c'è)."""
-    noti = competenze_catalogo.livelli_noti(persona)
+    suoi = competenze_catalogo.livelli_persona(persona)
+    config = SkillMatrixConfig.get_instance()
     out, viste = [], set()
     abilitazioni = (AbilitazioneMacchina.objects
                     .filter(legacy_anagrafica_id=persona, in_lista=True, competenza__isnull=False,
                             stato=AbilitazioneMacchina.STATO_ATTIVA)
-                    .select_related("competenza").prefetch_related("voci").order_by("competenza__display"))
+                    .select_related("competenza").order_by("competenza__display"))
     for ab in abilitazioni:
-        suoi = {v.voce_id: v.livello for v in ab.voci.all()}
         for voce in mc.competenze(ab.competenza):
-            if voce.pk in viste:
+            # Un solo livello per competenza: se la chiedono due mansioni la riga è una.
+            chiave = voce.catalogo_id or f"voce-{voce.pk}"
+            if chiave in viste:
                 continue
-            viste.add(voce.pk)
-            oggi = suoi.get(voce.pk) or ""
-            if not oggi and voce.catalogo_id:
-                oggi = (noti.get(voce.catalogo_id) or {}).get("livello", "")
+            viste.add(chiave)
+            oggi = suoi.get(voce.catalogo_id, "")
             out.append({"persona": persona, "voce": voce, "catalogo_id": voce.catalogo_id,
-                        "competenza_nome": voce.nome[:150], "livello_richiesto": voce.livello_minimo,
-                        "livello_oggi": oggi or "", "area_id": ab.competenza.area_id, "mansione": ab.competenza.nome})
+                        "competenza_nome": voce.nome[:150], "livello_richiesto": mc.richiesto(voce, config),
+                        "livello_oggi": oggi, "area_id": ab.competenza.area_id, "mansione": ab.competenza.nome})
     return out
 
 
@@ -356,7 +350,7 @@ def _da_edizione(riga: Riga, edizione_id) -> None:
 # ═══════════════════════════════════════════════════════════════════════════
 
 # Senza il requisito formale della competenza (corso, qualifica, processo qualificato MOD.128)
-# la persona non supera «I – in formazione»: vale nella matrice e quindi anche qui.
+# la competenza resta a 0: vale nella matrice e quindi anche qui.
 LIVELLO_TETTO = LivelloSkm.IN_FORMAZIONE
 
 
@@ -508,8 +502,8 @@ def oltre_tetto(livello: str) -> bool:
 
 
 def _testo_tetto(nome: str, requisito: str) -> str:
-    return (f"«{nome}»: manca il requisito formale ({requisito}). Senza, la competenza resta al massimo a "
-            "«I – in formazione»: scegli I oppure completa prima il requisito.")
+    return (f"«{nome}»: manca il requisito formale ({requisito}). Senza, la competenza resta "
+            "a 0: scegli 0 oppure completa prima il requisito.")
 
 
 def righe_senza_requisito(sessione: S) -> list[tuple[Riga, str]]:
@@ -526,7 +520,7 @@ def _motivo_requisiti(sessione: S) -> str:
         return ""
     riga, testo = bloccate[0]
     altre = f" (e altre {len(bloccate) - 1})" if len(bloccate) > 1 else ""
-    return f"«{riga.competenza_nome}»{altre}: manca il requisito formale ({testo}). Rivaluta a I o completa il requisito."
+    return f"«{riga.competenza_nome}»{altre}: manca il requisito formale ({testo}). Rivaluta a 0 o completa il requisito."
 
 
 def in_corso_per_mansione(mansione_id: int) -> dict[int, list[dict]]:
@@ -678,7 +672,7 @@ def valuta(a, riga: Riga, *, modalita: str, livello: str = "", nota: str = "", c
         _evento(s, a, "Fine prevista spostata", riga=riga, prima=f"{fine_prima:%d/%m/%Y}",
                 dopo=f"{riga.fine_prevista:%d/%m/%Y}" if riga.fine_prevista else "nessuna", nota=riga.competenza_nome)
     _evento(s, a, "Competenza valutata" if livello else "Modalità scelta", riga=riga, prima=stato_prima,
-            dopo=f"{riga.get_stato_display()}{f' · livello {livello}' if livello else ''}",
+            dopo=f"{riga.get_stato_display()}{f' · livello {numero_competenza(livello)}' if livello else ''}",
             nota=f"{riga.competenza_nome} · {riga.get_modalita_display()}")
     if livello and (riga.stato == Riga.STATO_POSITIVA or scritto):
         _scrivi_in_matrice(a, riga, corregge=scritto)
@@ -687,14 +681,12 @@ def valuta(a, riga: Riga, *, modalita: str, livello: str = "", nota: str = "", c
 
 def _scrivi_in_matrice(a, riga: Riga, *, corregge: str = "") -> None:
     """Il livello della riga entra subito nella skill matrix, senza aspettare la chiusura della sessione."""
-    abilitazioni = list(AbilitazioneMacchina.objects.filter(legacy_anagrafica_id=riga.legacy_anagrafica_id, in_lista=True)
-                        .select_related("competenza").prefetch_related("competenza__competenze"))
-    note = _applica_competenza(a, riga, abilitazioni, corregge=corregge)
+    note = _applica_competenza(a, riga, corregge=corregge)
     riga.in_matrice_il = timezone.now()
     riga.save(update_fields=["in_matrice_il"])
     if note:
-        _evento(riga.sessione, a, "Skill matrix: competenza aggiornata", riga=riga, dopo=riga.livello_raggiunto,
-                nota="\n".join(note) + "\nSessione ancora aperta: la mansione cambia alla chiusura.")
+        _evento(riga.sessione, a, "Skill matrix: competenza aggiornata", riga=riga, dopo=numero_competenza(riga.livello_raggiunto),
+                nota="\n".join(note))
 
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -830,40 +822,29 @@ def motivo_non_chiude(a, sessione: S) -> str:
     return ""
 
 
-def _applica_competenza(a, riga: Riga, abilitazioni, *, corregge: str = "") -> list[str]:
-    """Scrive il livello raggiunto sulle competenze della persona; restituisce le righe di storia.
+def _applica_competenza(a, riga: Riga, *, corregge: str = "") -> list[str]:
+    """Scrive il livello raggiunto sulla competenza della persona e ricalcola le sue mansioni; ritorna la storia.
 
     Non abbassa mai un livello, tranne quando la riga stessa viene corretta: ``corregge`` è il livello
-    che questa riga aveva già scritto, e solo le voci rimaste a quel livello scendono al nuovo.
+    che questa riga aveva già scritto, e si scende solo se è rimasto quello.
     """
-    note = []
+    from .competenze_ricalcolo import ricalcola
+
     nuovo = riga.livello_raggiunto
-    if not nuovo or (riga.stato != Riga.STATO_POSITIVA and not corregge):
-        return note
+    catalogo_id = riga.catalogo_id or (riga.voce.catalogo_id if riga.voce_id else None)
+    if not nuovo or not catalogo_id or (riga.stato != Riga.STATO_POSITIVA and not corregge):
+        return []
+    persona = riga.legacy_anagrafica_id
+    prima = competenze_catalogo.livelli_persona(persona).get(catalogo_id, "")
     ribasso = bool(corregge) and ordinale_livello(nuovo) < ordinale_livello(corregge)
-    trovate = 0
-    for ab in abilitazioni:
-        voci = [v for v in ab.competenza.competenze.all()
-                if (riga.voce_id and v.pk == riga.voce_id) or (riga.catalogo_id and v.catalogo_id == riga.catalogo_id)] \
-            if ab.competenza_id else []
-        for voce in voci:
-            trovate += 1
-            esistente = AbilitazioneMacchinaVoce.objects.filter(abilitazione=ab, voce=voce).first()
-            prima = esistente.livello if esistente else ""
-            if _basta(prima, nuovo) and not (ribasso and prima == corregge):
-                continue
-            AbilitazioneMacchinaVoce.objects.update_or_create(abilitazione=ab, voce=voce, defaults={"livello": nuovo})
-            competenze_catalogo.registra_storico(ab, voce, prima, nuovo, user=a.user)
-            note.append(f"{voce.nome}: {prima or '—'} → {nuovo}" + (" (valutazione corretta)" if ribasso else ""))
-    gia_a_storico = bool(riga.in_matrice_il) and not (corregge and corregge != nuovo)
-    if not trovate and riga.catalogo_id and not gia_a_storico:
-        # La competenza non è ancora richiesta da nessuna mansione della persona: resta nello storico.
-        ValutazioneCompetenzaStorico.objects.create(
-            legacy_anagrafica_id=riga.legacy_anagrafica_id, catalogo_id=riga.catalogo_id,
-            competenza_nome=riga.competenza_nome, livello_prima=corregge or riga.livello_oggi, livello=nuovo,
-            valutato_da=(a.nome or "")[:200])
-        note.append(f"{riga.competenza_nome}: {corregge or riga.livello_oggi or '—'} → {nuovo} (solo storico)")
-    return note
+    if _basta(prima, nuovo) and not (ribasso and prima == corregge):
+        return []
+    competenze_catalogo.scrivi_livello(persona, catalogo_id, nuovo, voce=riga.voce, nome=riga.competenza_nome,
+                                       mansione_id=riga.voce.mansione_id if riga.voce_id else None, da=a.nome or "")
+    note = [f"{riga.competenza_nome}: {numero_competenza(prima) or '—'} → {numero_competenza(nuovo)}"
+            + (" (valutazione corretta)" if ribasso else "")]
+    esito = ricalcola([persona], motivo=f"sessione {riga.sessione.codice}")
+    return note + [f"Mansione {nome}: {da or '—'} → {dopo}" for _pid, nome, da, dopo in esito["cambi"]]
 
 
 PREFISSO_MATRICOLA = {R.INQ_OPERATORE: "CNO", R.INQ_TECNICO: "T", R.INQ_AMMINISTRATIVO: "A"}
@@ -909,13 +890,9 @@ def chiudi(a, sessione: S) -> S:
         raise SessioneNonValida(motivo)
     richiesta = sessione.richiesta
     persona = richiesta.legacy_anagrafica_id
-    per_persona: dict[int, list] = {}
-    for ab in (AbilitazioneMacchina.objects.filter(legacy_anagrafica_id__in=richiesta.persone_ids, in_lista=True)
-               .select_related("competenza").prefetch_related("competenza__competenze")):
-        per_persona.setdefault(ab.legacy_anagrafica_id, []).append(ab)
     storia = []
     for riga in sessione.righe.all():
-        storia += _applica_competenza(a, riga, per_persona.get(riga.legacy_anagrafica_id, []))
+        storia += _applica_competenza(a, riga)
     if richiesta.tipo == R.TIPO_AGGIUNTA:
         persone = richiesta.persone_ids
         nomi = struttura_vista._nomi(persone) if len(persone) > 1 else {}

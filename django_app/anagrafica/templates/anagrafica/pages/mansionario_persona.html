@@ -1,5 +1,5 @@
 {% extends "core/base.html" %}
-{% load static %}
+{% load static %}{% load anagrafica_extras %}
 
 {% block title %}{{ nome }} · Mansionario | Anagrafica HR{% endblock %}
 
@@ -7,7 +7,7 @@
 {% include "anagrafica/components/_hr_restyle.html" %}
 {% if puo_valutare %}{% include "anagrafica/components/_fm_style.html" %}{% endif %}
 <link rel="stylesheet" href="{% static 'anagrafica/css/formazione_design.css' %}?v=16">
-<link rel="stylesheet" href="{% static 'anagrafica/css/mansionario.css' %}?v=10">
+<link rel="stylesheet" href="{% static 'anagrafica/css/mansionario.css' %}?v=11">
 {% if puo_valutare %}{% include "anagrafica/components/_multiselect_picker.html" %}{% endif %}
 {% endblock %}
 
@@ -148,7 +148,7 @@
               <td class="fmd-muted">{{ s.valutato_il|date:"d/m/Y H:i" }}</td>
               <td>{% if s.mansione %}<a class="fmd-data-link" href="{% url 'anagrafica:mansionario_mansione' s.mansione.pk %}">{{ s.mansione.nome }}</a>{% else %}—{% endif %}</td>
               <td>{% if s.catalogo_id %}<a class="fmd-data-link" href="{% url 'anagrafica:mansionario_competenza' s.catalogo_id %}">{{ s.competenza_nome }}</a>{% else %}{{ s.competenza_nome }}{% endif %}</td>
-              <td>{{ s.livello_prima|default:"—" }} → <b>{{ s.livello|default:"tolto" }}</b></td>
+              <td>{{ s.livello_prima|livello_num|default:"—" }} → <b>{{ s.livello|livello_num|default:"tolto" }}</b></td>
               <td class="fmd-muted">{{ s.valutato_da|default:"—" }}</td>
             </tr>
             {% endfor %}

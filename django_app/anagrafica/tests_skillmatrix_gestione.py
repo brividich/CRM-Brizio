@@ -15,6 +15,7 @@ from .models import (AbilitazioneMacchina, AbilitazioneMacchinaStorico, Competen
                      Reparto)
 from .services import skillmatrix_vista as vista
 from .tests import _ensure_anagrafica_table
+from .tests_mansionario import regole_di_prima
 
 User = get_user_model()
 
@@ -26,6 +27,7 @@ class SkillMatrixGestioneTests(TestCase):
         _ensure_anagrafica_table()
 
     def setUp(self):
+        regole_di_prima()
         self.admin = User.objects.create_superuser("skg", "skg@example.invalid", "x")
         self.client.force_login(self.admin)
         self.url = reverse("anagrafica:skill_matrix_macchina")

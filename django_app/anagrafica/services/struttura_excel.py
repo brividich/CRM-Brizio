@@ -23,7 +23,7 @@ from io import BytesIO
 
 from django.db import transaction
 
-from ..models import CompetenzaSkm, LivelloSkm, VoceMacchinaCatalogo
+from ..models import CompetenzaSkm, VoceMacchinaCatalogo
 from .mansionario_struttura import TIPI_MANSIONE, chiave_nuova
 
 FOGLIO_RUOLI = "Ruoli"
@@ -33,13 +33,12 @@ FOGLIO_ISTRUZIONI = "Istruzioni"
 
 COL_RUOLI = ["Ruolo", "Ambito", "Riporta a", "Descrizione", "Attivo"]
 COL_MANSIONI = ["Chiave", "Mansione", "Tipo", "Macchina", "Reparto", "Ruoli", "Mansioni di rischio", "Attiva"]
-COL_COMPETENZE = ["Chiave mansione", "Mansione", "Competenza", "Livello minimo", "Bloccante", "Corso",
+COL_COMPETENZE = ["Chiave mansione", "Mansione", "Competenza", "Corso",
                   "Qualifica", "Processo MOD.128", "Ordine", "Attiva"]
 
 SEP_LISTA = re.compile(r"\s*[;\n]\s*")
 _SI = {"SI", "SÌ", "S", "X", "1", "TRUE", "VERO", "YES", "Y"}
 _NO = {"NO", "N", "0", "FALSE", "FALSO"}
-LIVELLI = {c for c, _ in LivelloSkm.choices}
 MAX_RIGHE = 5000
 
 ISTRUZIONI = [
@@ -103,7 +102,7 @@ def righe_export() -> dict[str, list[list]]:
             "; ".join(sorted(x.nome for x in m.mansioni_rischio.all())), _si_no(m.attiva),
         ])
     competenze = [
-        [v.mansione.competenza_key, v.mansione.nome, v.nome, v.livello_minimo, _si_no(v.bloccante),
+        [v.mansione.competenza_key, v.mansione.nome, v.nome,
          _codice_corso(v.corso), v.qualifica.nome if v.qualifica_id else "",
          v.processo_mpq.nome if v.processo_mpq_id else "", v.ordine, _si_no(v.attiva)]
         for v in (VoceMacchinaCatalogo.objects.filter(mansione__isnull=False, mansione__tipo__in=TIPI_MANSIONE)
@@ -152,10 +151,8 @@ def esporta_xlsx() -> bytes:
         fine = MAX_RIGHE + 1
         for j, col in enumerate(colonne, 1):
             lettera = get_column_letter(j)
-            if col in {"Attivo", "Attiva", "Bloccante"}:
+            if col in {"Attivo", "Attiva"}:
                 dv = DataValidation(type="list", formula1='"SI,NO"', allow_blank=True)
-            elif col == "Livello minimo":
-                dv = DataValidation(type="list", formula1='"I,L,U,O"', allow_blank=True)
             elif col == "Tipo":
                 dv = DataValidation(type="list", formula1='"processo,macchina"', allow_blank=True)
             else:
@@ -535,29 +532,23 @@ def _importa_competenze(righe, cat: _Cataloghi, mans: _Mansioni, esito: Esito):
                     else:
                         esito.aggiungi(FOGLIO_COMPETENZE, numero, etichetta, INVARIATO)
                     continue
-                livello = _testo(r.get("Livello minimo")).upper()
-                if livello and livello not in LIVELLI:
-                    raise ErroreRiga(f"livello minimo «{livello}»: scrivi I, L, U oppure O")
-                bloccante = _bool(r.get("Bloccante"), "Bloccante")
                 corso = _testo(r.get("Corso"))
                 qualifica = _testo(r.get("Qualifica"))
                 processo = _testo(r.get("Processo MOD.128"))
                 ordine_t = _testo(r.get("Ordine"))
                 if ordine_t and not ordine_t.isdigit():
                     raise ErroreRiga(f"ordine «{ordine_t}»: serve un numero")
-                prima = None if nuovo else (voce.livello_minimo, voce.bloccante, voce.corso_id, voce.qualifica_id,
+                prima = None if nuovo else (voce.corso_id, voce.qualifica_id,
                                             voce.processo_mpq_id, voce.ordine, voce.attiva, voce.nome)
                 voce = salva_competenza(
                     m, voce=voce, nome=nome if nuovo or nome != voce.nome else voce.nome,
-                    livello_minimo=livello or (voce.livello_minimo if voce else LivelloSkm.AUTONOMO),
-                    bloccante=bloccante if bloccante is not None else (voce.bloccante if voce else False),
                     corso_id=cat.corso(corso).pk if corso else (voce.corso_id if voce else None),
                     qualifica_id=(cat.uno(cat.qualifiche, qualifica, "qualifica").pk if qualifica
                                   else (voce.qualifica_id if voce else None)),
                     processo_id=cat.processo(processo).pk if processo else (voce.processo_mpq_id if voce else None),
                     ordine=int(ordine_t) if ordine_t else (voce.ordine if voce else 0),
                 )
-                dopo = (voce.livello_minimo, voce.bloccante, voce.corso_id, voce.qualifica_id,
+                dopo = (voce.corso_id, voce.qualifica_id,
                         voce.processo_mpq_id, voce.ordine, voce.attiva, voce.nome)
         except ErroreRiga as exc:
             esito.aggiungi(FOGLIO_COMPETENZE, numero, etichetta, ERRORE, str(exc))
@@ -566,8 +557,7 @@ def _importa_competenze(righe, cat: _Cataloghi, mans: _Mansioni, esito: Esito):
             esito.aggiungi(FOGLIO_COMPETENZE, numero, etichetta, ERRORE, str(exc))
             continue
         if nuovo:
-            esito.aggiungi(FOGLIO_COMPETENZE, numero, etichetta, NUOVO,
-                           f"minimo {voce.livello_minimo}" + (", bloccante" if voce.bloccante else ""))
+            esito.aggiungi(FOGLIO_COMPETENZE, numero, etichetta, NUOVO)
         else:
             esito.aggiungi(FOGLIO_COMPETENZE, numero, etichetta, MODIFICATO if dopo != prima else INVARIATO)
 

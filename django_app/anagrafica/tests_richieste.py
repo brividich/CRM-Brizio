@@ -173,7 +173,7 @@ class VedereTests(_Scenario):
         r = self._ram(mansione_id=self.fresa.pk, livello="O")
         riga = svc.fabbisogno(r)[0]
         self.assertEqual((riga["nome"], riga["richiesto"]["codice"], riga["oggi"], riga["presente"]),
-                         ("Set-up F1", "U", None, False))
+                         ("Set-up F1", "3", None, False))
 
 
 class PagineTests(_Scenario):
