@@ -1731,6 +1731,8 @@ class TrainingLessonAttendanceForm(forms.ModelForm):
             # Un'assenza non ha ore: lasciarle scritte confonde il registro.
             dati["ore_effettive"] = None
             return dati
+        if stato == "PARZIALE" and not ore and "ore_effettive" not in self.errors:
+            self.add_error("ore_effettive", "Presenza parziale: scrivi le ore di presenza (se non c'era, segna «Assente»).")
         if ore is not None:
             if ore < 0:
                 self.add_error("ore_effettive", "Le ore non possono essere negative.")

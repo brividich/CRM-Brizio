@@ -9,6 +9,14 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Formazione: cinque difetti su presenze e completamenti (22/12/2026)
+- **Foglio firme** (`services/formazione_presenze.applica_firme_lezione`, `intake_scansioni.py`): non sovrascrive più le presenze già registrate, aggiunge le firme mancanti e segnala chi risulta assente; cambio di stato solo con la casella esplicita. Ogni ritocco è in audit per persona, anche dalla cartella di acquisizione. «Autocompila dal registro» parte senza firme spuntate.
+- **Presenza parziale** (`views/_helpers._ore_presenza`, `forms.py`, `formazione_giorno.py`): valgono le ore scritte, anche 0; senza ore metà giornata, sia nelle ore sia nella percentuale. Il dettaglio chiede le ore.
+- **Giornata tolta** (`togli_giornate`): ore e percentuale ricalcolate per chi ha presenze.
+- **Modifica iscrizione**: «idoneo» e «verifica superata» non inviati restano com'erano, non diventano «No».
+- **Completamento già a libretto** (`_crea_employee_record`): riportare l'iscrizione a «Completato» non dà più errore e riprende la data del libretto.
+- Nessuna migrazione, nessun `collectstatic`. Test: `anagrafica/tests_formazione_difetti.py`.
+
 ### Formazione: giornate, iscritti e presenze senza ricaricare la pagina (22/12/2026)
 - **Prepara l'edizione, «Giornate»**: aggiungere, generare, copiare, togliere (anche più giornate insieme), cambiare sala e programma si salvano in sottofondo; tabella, avvisi, ore, riepilogo e passi si aggiornano da soli. «Modifica» in riga per data, orario e pausa, bloccata con presenze registrate. Conferma con presenze e prenotazioni Outlook che si perdono (`views_prepara_giornate.py`, `_prepara_giornate*.html`).
 - **Pagina Iscritti**: scelta multipla, «Imposta stato o esito…» e «Togli N»; modifica, turni e iscrizioni in sottofondo. Prima dei completamenti si vede chi va a libretto e chi resta com'era, col motivo; forzatura solo per le persone spuntate, tracciata per ciascuna. L'iscrizione in blocco dalla pagina controlla i prerequisiti. Data completamento vuota = ultima presenza, altrimenti fine edizione (`services/formazione_iscrizioni.py`, `_iscritti_azioni.html`, `_iscritti_riga.html`).

@@ -443,14 +443,22 @@ def conferma_togli_giornate(sessione, ids) -> tuple[str, bool]:
 def togli_giornate(sessione, ids) -> tuple[list[dict], int]:
     """Cancella le giornate e libera la sala prenotata in Outlook. Ritorna (dettagli per
     l'audit, prenotazioni rimaste in Outlook). Chi non c'è più si salta."""
+    from ..models_formazione import TrainingLessonAttendance
+    from ..views.formazione import _ricalcola_presenze_iscrizioni
+
     righe = list(sessione.lezioni.filter(pk__in=list(ids)))
     _cancellate, rimaste = libera_giornate(righe)
     tolte = []
     with transaction.atomic():
+        # Solo chi ha presenze registrate: le ore scritte a mano o importate senza presenze restano.
+        con_presenze = set(TrainingLessonAttendance.objects.filter(lezione__sessione=sessione)
+                           .values_list("legacy_anagrafica_id", flat=True))
         for lz in righe:
             tolte.append({"lezione_id": lz.pk, "numero": lz.numero, "data": lz.data.isoformat() if lz.data else "",
                           "presenze_eliminate": lz.presenze.count()})
             lz.delete()
+        if tolte and con_presenze:
+            _ricalcola_presenze_iscrizioni(sessione, sessione.iscrizioni.filter(legacy_anagrafica_id__in=con_presenze))
     return tolte, rimaste
 
 

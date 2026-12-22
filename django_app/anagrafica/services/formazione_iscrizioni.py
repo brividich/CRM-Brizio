@@ -47,20 +47,24 @@ def salva_iscrizione(iscrizione, dati, user, *, forza=False, conserva=False, pro
     from ..forms import TrainingEnrollmentEditForm
     from ..views.formazione import _crea_employee_record, _motivi_blocco_completamento
 
-    prima = iscrizione.stato
+    prima, idoneo_prima, verifica_prima = iscrizione.stato, iscrizione.idoneo, iscrizione.verifica_superata
     form = TrainingEnrollmentEditForm(dati, instance=iscrizione)
     if not form.is_valid():
         return Esito(errori=[str(e) for errori in form.errors.values() for e in errori])
-    # Casella inviata vuota = «non indicato»: la spunta da sola non distingue il no dal non so.
+    # Vuoto = «non indicato», non inviato = com'era: la spunta da sola non distingue il no dal non so.
     dedotta = form.cleaned_data.get("punteggio") is not None and form.cleaned_data.get("punteggio_minimo") is not None
-    if dati.get("idoneo") == "":
-        iscrizione.idoneo = None
-    if dati.get("verifica_superata") == "" and not dedotta:
-        iscrizione.verifica_superata = None
+    if not dati.get("idoneo"):
+        iscrizione.idoneo = None if "idoneo" in dati else idoneo_prima
+    if not dati.get("verifica_superata") and not dedotta:
+        iscrizione.verifica_superata = None if "verifica_superata" in dati else verifica_prima
     if (prima == "COMPLETATO" and iscrizione.stato != "COMPLETATO"
             and TrainingEmployeeRecord.objects.filter(enrollment_id=iscrizione.pk).exists()):
         return Esito(errori=[A_LIBRETTO])
     completa = iscrizione.stato == "COMPLETATO" and prima != "COMPLETATO"
+    if completa and iscrizione.idoneo is not False and TrainingEmployeeRecord.objects.filter(
+            enrollment_id=iscrizione.pk, idoneo=False).exists():
+        return Esito(errori=["A libretto c'è già un completamento «non idoneo» per questa iscrizione: "
+                             "annullalo indicando il motivo, poi registra quello nuovo."])
     motivi = _motivi_blocco_completamento(iscrizione) if completa else []
     if motivi and not forza:
         if conserva:
