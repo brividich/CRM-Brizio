@@ -435,8 +435,11 @@ GUIDA = {
                     "si scarica solo con il permesso di configurazione del SOC.",
                     "Silenzia… (solo chi configura) nasconde un evento ripetuto con motivo e scadenza; non si possono silenziare registri "
                     "cancellati o svuotati, audit modificato, aggiunte a gruppi di amministratori, criteri del dominio.",
-                    "Indagini (pulsante in Consulta, solo chi configura il SOC): file, stampe e chiavette USB si consultano solo aprendo "
-                    "un'indagine con motivo, persone e periodo; vanno nel flusso «Riservati» anche quando li fa un amministratore.",
+                    "«Archivi»: un elenco per tipo (Accessi, Accessi falliti, Amministratori, Account e gruppi, Sistema e servizi, Cartelle "
+                    "negate, SQL Server, Firewall e VPN, Syslog, Microsoft 365). «Eventi significativi» su un periodo, anche raggruppati; "
+                    "«Mostra tutto» legge le righe originali di un giorno, con una ricerca di 12 secondi per volta che si può continuare.",
+                    "Indagini (pulsante in Consulta o da Archivi › File, Stampe, USB; solo chi configura il SOC): file, stampe e chiavette "
+                    "USB si consultano solo aprendo un'indagine su una persona, un PC, un file o tutti, con motivo e periodo; vanno nel flusso «Riservati» anche quando li fa un amministratore.",
                     "Ogni ricerca, evento aperto, export, report e download resta nell'audit e nel flusso sigillato «Consultazioni», "
                     "anche il riquadro del registro visto nella scheda PC o persona.",
                 ]),

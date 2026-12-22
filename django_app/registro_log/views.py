@@ -686,7 +686,7 @@ def _indagine_qs(ind):
         qs = qs.filter(filtro)
     if ind.filtro_testo:
         t = ind.filtro_testo
-        qs = qs.filter(Q(oggetto__icontains=t) | Q(descrizione__icontains=t) | Q(host__icontains=t))
+        qs = qs.filter(Q(oggetto__icontains=t) | Q(descrizione__icontains=t) | Q(host__icontains=t) | Q(ip_origine=t))
     return qs
 
 
@@ -702,7 +702,9 @@ def indagini(request):
             ind.save()
             consultazioni.registra(request, "registro_log_indagine_aperta", {"indagine": ind.pk, "motivo": ind.motivo[:300],
                                                                       "account": ind.account, "dal": str(ind.dal), "al": str(ind.al)})
-            return redirect("security:registro_log_indagine", pk=ind.pk)
+            vista = request.POST.get("vista")
+            return redirect(reverse("security:registro_log_indagine", args=[ind.pk])
+                            + (f"?vista={vista}" if vista in ("file", "stampe", "usb") else ""))
     imp = Impostazioni.corrente()
     raccolti = FonteLog.objects.filter(attiva=True).filter(Q(audit_stampe=True) | Q(audit_usb=True) | ~Q(audit_file=""))
     from . import file_ads
@@ -724,39 +726,77 @@ def indagine(request, pk: int):
         consultazioni.registra(request, "registro_log_indagine_chiusa", {"indagine": ind.pk, "esito": ind.esito[:300]})
         messages.success(request, "Indagine chiusa: i dati non sono più consultabili da qui.")
         return redirect("security:registro_log_indagine", pk=ind.pk)
-    qs = _indagine_qs(ind) if ind.aperta else EventoRegistro.objects.none()
-    vista = request.GET.get("vista", "file")
-    gruppi = {"file": ("file_letto", "file_modificato", "file_eliminato", "file_permessi"), "stampe": ("stampa",),
-              "usb": ("usb_collegato", "usb_file_scritto", "usb_file_letto", "usb_file_eliminato")}
-    conteggi = {k: qs.filter(categoria__in=v).count() for k, v in gruppi.items()}
-    righe = qs.filter(categoria__in=gruppi.get(vista, gruppi["file"])).order_by("quando", "id")
-    if request.GET.get("export") == "csv" and ind.aperta:
-        import csv
-        import io
+    if not ind.aperta:
+        return render(request, "registro_log/indagine.html", {"ind": ind})
+    from . import archivi, consulta, file_ads, schede
+    from .views_archivi import scarica
 
-        buf = io.StringIO()
-        w = csv.writer(buf, delimiter=";")
-        w.writerow(["quando", "account", "cosa", "oggetto", "programma", "pagine", "sistema", "da", "giorno archivio",
-                    "flusso", "riga archivio"])
-        for e in righe[:100000]:
-            w.writerow([timezone.localtime(e.quando).strftime("%d/%m/%Y %H:%M:%S"), e.account, e.descrizione, e.oggetto,
-                        e.tipo_accesso, e.quantita or "", e.host, e.ip_origine, e.archivio_giorno or "", e.flusso,
-                        e.archivio_riga or ""])
-        consultazioni.registra(request, "registro_log_indagine_export", {"indagine": ind.pk, "vista": vista, "righe": righe.count()})
-        resp = HttpResponse("\ufeff" + buf.getvalue(), content_type="text/csv; charset=utf-8")
-        resp["Content-Disposition"] = f'attachment; filename="indagine-{ind.pk}-{vista}.csv"'
-        return resp
-    if ind.aperta:
-        consultazioni.registra(request, "registro_log_indagine_consultata", {"indagine": ind.pk, "vista": vista})
+    qs = _indagine_qs(ind)
+    # Gli accessi delle stesse persone nel periodo: il contesto (da dove è entrato chi ha copiato i file).
+    accessi = EventoRegistro.objects.none()
+    if ind.lista_account():
+        accessi = EventoRegistro.objects.filter(
+            schede.condizione_account([a.split("\\")[-1].split("@")[0] for a in ind.lista_account()]),
+            categoria__in=regole.SEZIONI["accessi"][1] + regole.SEZIONI["falliti"][1],
+            quando__date__gte=ind.dal, quando__date__lte=ind.al)
+    insiemi = {k: qs.filter(categoria__in=v[1]) for k, v in file_ads.GRUPPI_RISERVATI.items()} | {"accessi": accessi}
+    vista = request.GET.get("vista") if request.GET.get("vista") in insiemi else "file"
+    conteggi = {k: v.count() for k, v in insiemi.items()}
+    righe = insiemi[vista]
+    q = (request.GET.get("q") or "").strip()[:150]
+    if q:
+        righe = righe.filter(Q(oggetto__icontains=q) | Q(descrizione__icontains=q) | Q(host__icontains=q)
+                             | Q(account__icontains=q) | Q(ip_origine__icontains=q))
+    giorno = archivi.data_da(request.GET.get("giorno"))
+    if giorno:
+        righe = righe.filter(quando__date=giorno)
+    categorie = file_ads.GRUPPI_RISERVATI[vista][1] if vista != "accessi" else regole.SEZIONI["accessi"][1] + regole.SEZIONI["falliti"][1]
+    operazioni = [(c, file_ads.ETICHETTE.get(c) or regole.CATEGORIE[c][0]) for c in categorie]
+    operazione = request.GET.get("operazione") if request.GET.get("operazione") in dict(operazioni) else ""
+    if operazione:
+        righe = righe.filter(categoria=operazione)
+    formato = request.GET.get("export", "")
+    if formato in ("csv", "xlsx"):
+        colonne = ["Quando", "Account", "Cosa", "Oggetto", "Programma", "Pagine", "Sistema", "Da", "Giorno archivio", "Flusso",
+                   "Riga archivio"]
+        limite = 100000 if formato == "csv" else consulta.LIMITE_EXPORT
+        dati = [[timezone.localtime(e.quando).strftime("%d/%m/%Y %H:%M:%S"), e.account, e.descrizione, e.oggetto,
+                 e.tipo_accesso, e.quantita or "", e.host, e.ip_origine, e.archivio_giorno or "", e.flusso,
+                 e.archivio_riga or ""] for e in righe.order_by("quando", "id")[:limite]]
+        testo = " · ".join(x for x in (
+            f"Indagine {ind.pk}: {ind.soggetto_testo}", f"dal {ind.dal:%d/%m/%Y} al {ind.al:%d/%m/%Y}", vista,
+            dict(operazioni).get(operazione, ""), f"testo: {q}" if q else "", f"giorno {giorno:%d/%m/%Y}" if giorno else "",
+            f"{len(dati)} righe" + (f" (prime {limite})" if len(dati) >= limite else "")) if x)
+        consultazioni.registra(request, "registro_log_indagine_export", {"indagine": ind.pk, "vista": vista, "formato": formato,
+                                                                        "filtri": testo[:500], "righe": len(dati)})
+        return scarica(request, formato=formato, nome=f"indagine-{ind.pk}-{vista}", titolo=f"Registro accessi · Indagine {ind.pk}",
+                       colonne=colonne, righe=dati, filtri=testo)
+    consultazioni.registra(request, "registro_log_indagine_consultata", {"indagine": ind.pk, "vista": vista, "q": q})
     riepilogo = {
-        "pagine": sum(x or 0 for x in qs.filter(categoria="stampa").values_list("quantita", flat=True)),
+        "pagine": qs.filter(categoria="stampa").aggregate(n=Sum("quantita"))["n"] or 0,
         "eliminati": qs.filter(categoria="file_eliminato").count(),
         "dispositivi": qs.filter(categoria="usb_collegato").values("oggetto").distinct().count(),
         "su_usb": qs.filter(categoria="usb_file_scritto").count(),
     }
+
+    def primi(campo):
+        return [{"nome": r[campo], "n": r["n"]} for r in righe.exclude(**{campo: ""}).values(campo).annotate(
+            n=Count("id")).order_by("-n", campo)[:5]]
+
+    riassunto = [{"titolo": "Persone", "righe": primi("account")}, {"titolo": "Sistemi", "righe": primi("host")}]
+    riassunto.append({"titolo": "Provenienza", "righe": primi("ip_origine")} if vista == "accessi" else
+                     {"titolo": {"file": "File più toccati", "stampe": "Stampanti e documenti", "usb": "Dispositivi e file"}[vista],
+                      "righe": primi("oggetto")})
+    parametri = request.GET.copy()
+    for k in ("pagina", "export"):
+        parametri.pop(k, None)
+    imp = Impostazioni.corrente()
+    primo_utile = flussi.limite(flussi.RISERVATI, timezone.localdate(), imp)
     return render(request, "registro_log/indagine.html", {
-        "ind": ind, "righe": Paginator(righe, 200).get_page(request.GET.get("pagina")), "vista": vista,
-        "conteggi": conteggi, "riepilogo": riepilogo,
+        "ind": ind, "righe": Paginator(righe.order_by("quando", "id"), 200).get_page(request.GET.get("pagina")), "vista": vista,
+        "conteggi": conteggi, "riepilogo": riepilogo, "riassunto": riassunto, "q": q, "giorno": giorno,
+        "operazioni": operazioni, "operazione": operazione, "parametri": parametri.urlencode(),
+        "incompleto": primo_utile if ind.dal < primo_utile else None, "mesi_riservati": flussi.mesi(flussi.RISERVATI, imp),
     })
 
 
@@ -1263,7 +1303,11 @@ ETICHETTE_CONSULTAZIONI = {
     "registro_log_ricevuta_prova": "Ricevuta dei sigilli di prova mandata",
     "registro_log_indagine_aperta": "Indagine aperta",
     "registro_log_indagine_consultata": "Indagine consultata",
-    "registro_log_indagine_export": "Indagine scaricata (CSV)",
+    "registro_log_indagine_export": "Indagine scaricata",
+    "registro_log_archivio_visto": "Archivio consultato",
+    "registro_log_archivio_export": "Archivio scaricato",
+    "registro_log_archivio_tutto": "Archivio: righe originali di un giorno consultate",
+    "registro_log_archivio_tutto_export": "Archivio: righe originali di un giorno scaricate",
     "registro_log_indagine_chiusa": "Indagine chiusa",
     "registro_log_scarica": "File dell'archivio scaricato",
     "registro_log_verifica_pdf": "Verbale della verifica scaricato",
