@@ -9,6 +9,10 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Registro accessi: il controllo giornaliero torna a finire (22/12/2026)
+- La verifica dell'archivio lavora a tempo (120 s per giro) e riprende dal sigillo che manca: prima ricontrollava 42 file in un colpo, veniva interrotta a 590 s e ripartiva all'infinito, con il ciclo mai concluso (`registro_log/archivio.py`, `registro_log/ciclo.py`). Un file interrotto a metà si salta per quel giorno.
+- «Archivio integro» diventa rosso e nasce un promemoria se il controllo giornaliero non finisce da più di 2 giorni; «Tutte le fonti rispondono» dice quali sono ferme (`stato.py`, `promemoria.py`). Guida: server che ha cambiato nome.
+
 ### Scheda impianto (22/12/2026)
 - Ogni impianto ha una scheda con stato, verifiche, rilievi aperti, asset, ditte, storico e costi (`assets/services/impianti.py`); più asset per impianto, riquadro «Impianti e verifiche» nella scheda asset.
 - Fascicolo documenti dell'impianto con scadenze nello Scadenzario; verifiche impianti e documenti nella mail promemoria. Migrazione assets 0194.

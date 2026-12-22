@@ -504,6 +504,69 @@ class CicloTests(_ConArchivio):
             self.assertIsNone(ciclo.giornaliero())
         copia.assert_called_once()
 
+    def _sigilli(self, quanti):
+        return [SigilloGiorno.objects.create(giorno=date(2026, 10, 1) + timedelta(days=i), righe=0, hash_sigillo=f"{i:064d}",
+                                             hash_precedente="0" * 64) for i in range(quanti)]
+
+    def test_verifica_a_tempo_riprende_fino_alla_fine(self):
+        from unittest import mock
+
+        from registro_log import archivio, ciclo
+
+        sigilli = self._sigilli(3)
+        mattina = timezone.localtime().replace(hour=8)
+        visti = []
+        with mock.patch.object(ciclo.timezone, "localtime", return_value=mattina), \
+                mock.patch.object(ciclo, "VERIFICA_SECONDI", 0), \
+                mock.patch.object(archivio, "verifica_sigillo", side_effect=lambda s: (visti.append(s.pk) or True, "ok")):
+            self.assertEqual(ciclo.giornaliero()["verifica"]["restano"], 2)
+            self.assertIsNone(ciclo.giorni_senza_giornaliero())
+            self.assertEqual(ciclo.giornaliero()["verifica"]["restano"], 1)
+            esito = ciclo.giornaliero()["verifica"]
+            self.assertEqual((esito["restano"], esito["verificati"], esito["saltati"]), (0, 3, []))
+            self.assertIsNone(ciclo.giornaliero())
+        self.assertEqual(visti, [s.pk for s in sigilli])
+        self.assertEqual(ciclo.giorni_senza_giornaliero(), 0)
+
+    def test_verifica_uccisa_a_meta_salta_solo_quel_sigillo(self):
+        from unittest import mock
+
+        from registro_log import archivio
+
+        a, b = self._sigilli(2)
+        memoria = {}
+
+        class Ucciso(BaseException):
+            pass
+
+        with mock.patch.object(archivio, "verifica_sigillo", side_effect=Ucciso), self.assertRaises(Ucciso):
+            archivio.verifica_a_rotazione(secondi=60, salva=lambda s: memoria.update(s))
+        self.assertEqual(memoria["in_corso"], a.pk)
+        with mock.patch.object(archivio, "verifica_sigillo", return_value=(True, "ok")) as v:
+            esito = archivio.verifica_a_rotazione(secondi=60, stato=memoria)
+        self.assertEqual([c.args[0].pk for c in v.call_args_list], [b.pk])
+        self.assertEqual((esito["saltati"], esito["verificati"], esito["restano"]), ([a.pk], 1, 0))
+
+    def test_giornaliero_fermo_diventa_rosso_e_promemoria(self):
+        from core.models import SiteConfig
+        from registro_log import ciclo, promemoria, stato
+
+        self._sigilli(1)
+        imp = Impostazioni.corrente()
+        imp.attivo = True
+        imp.save()
+
+        def integrita():
+            return next(c for c in stato.semaforo()["controlli"] if c["codice"] == "integrita")
+
+        ieri, vecchio = (timezone.localdate() - timedelta(days=g) for g in (1, 35))
+        SiteConfig.set(ciclo.CHIAVE_GIORNALIERO, ieri.isoformat())
+        self.assertTrue(integrita()["ok"])
+        SiteConfig.set(ciclo.CHIAVE_GIORNALIERO, vecchio.isoformat())
+        self.assertFalse(integrita()["ok"])
+        self.assertIn("35 giorni", integrita()["nota"])
+        self.assertIn("giornaliero", [v["codice"] for v in promemoria.calcola()["voci"]])
+
     def test_archivio_lento_non_ferma_alert_e_promemoria(self):
         from unittest import mock
 

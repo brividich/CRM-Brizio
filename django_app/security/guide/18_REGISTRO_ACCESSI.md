@@ -38,8 +38,8 @@ Otto controlli calcolati adesso, ognuno con il titolo che porta alla prova. Il b
 | Controllo | A posto quando |
 | --- | --- |
 | Raccolta attiva e continua | raccolta accesa, raccoglitore vivo, nessuna interruzione in corso |
-| Tutte le fonti rispondono | ogni fonte attiva ha mandato dati nei tempi |
-| Archivio integro | nessun giorno «non integro» (non valutabile finché non c'è un sigillo) |
+| Tutte le fonti rispondono | ogni fonte attiva ha mandato dati nei tempi (la nota dice quali sono ferme) |
+| Archivio integro | nessun giorno «non integro» e controllo giornaliero dell'archivio finito negli ultimi 2 giorni (non valutabile finché non c'è un sigillo) |
 | Sigilli con chiave (HMAC) | `REGISTRO_LOG_CHIAVE_SIGILLO` è nel config/.env del server |
 | Seconda copia aggiornata | NAS o SharePoint impostati e nessun sigillo di più di un giorno fa da copiare |
 | Ricevuta dei sigilli a chi non è amministratore | ricevuta inviata negli ultimi **8 giorni** e riuscita |
@@ -164,7 +164,7 @@ Ogni flusso ha un file per giorno, `AAAA/MM/<flusso>/registro-AAAA-MM-GG.jsonl` 
 
 **Riquadri in alto**: **Giorni sigillati** e **Giorni non integri** (giorni distinti, qualunque flusso), **Sigilli da copiare** nella seconda copia, **Sigilli nuovi** («Con chiave», HMAC-SHA256 v2, oppure «Senza chiave» in rosso), **Consultazioni da archiviare** (consultazioni già nell'audit in attesa che il raccoglitore le scriva: le scrive ogni minuto; gialla oltre 500).
 
-**Giorni**: un sigillo per giorno e flusso, legato al sigillo del giorno prima dello stesso flusso; chip per flusso, colonna **Flusso**, righe, dimensione, **Integro** / **Non integro** / **Da verificare** / «File eliminato a fine conservazione», seconda copia. Ogni giorno vengono ricontrollati i 7 giorni verificati da più tempo; **Verifica gli ultimi 2 mesi adesso** lo fa su richiesta. **File** e **Sigillo** (solo chi configura) scaricano `registro-<flusso>-AAAA-MM-GG.jsonl.gz` e il suo `.sigillo.json`.
+**Giorni**: un sigillo per giorno e flusso, legato al sigillo del giorno prima dello stesso flusso; chip per flusso, colonna **Flusso**, righe, dimensione, **Integro** / **Non integro** / **Da verificare** / «File eliminato a fine conservazione», seconda copia. Ogni giorno vengono ricontrollati i 7 giorni verificati da più tempo, un po' alla volta: circa 2 minuti a ogni giro del controllo (ogni 5 minuti), poi si riprende da dove si era. Un file la cui verifica si interrompe a metà si salta fino al giorno dopo e resta scritto in Attività; **Verifica gli ultimi 2 mesi adesso** lo fa su richiesta. **File** e **Sigillo** (solo chi configura) scaricano `registro-<flusso>-AAAA-MM-GG.jsonl.gz` e il suo `.sigillo.json`.
 
 **Sigilli con e senza chiave.** Con `REGISTRO_LOG_CHIAVE_SIGILLO` nel config/.env del server i sigilli nuovi sono **v2** (HMAC-SHA256): senza la chiave nessuno può rifare un sigillo valido. Senza chiave restano **v1** (SHA-256) e il controllo «Sigilli con chiave» è rosso. I sigilli v1 di prima restano verificabili. Un sigillo v1 nato dopo un sigillo v2 dello stesso flusso, o che l'audit ricorda come v2, risulta **non integro**: è il segno di qualcuno che ha rifatto un giorno senza la chiave.
 
@@ -331,6 +331,8 @@ Il controllo gira ogni 5 minuti; ogni evento apre al massimo un alert.
 
 ## Problemi frequenti
 
+- **Un server ha cambiato nome** (es. un controller di dominio sostituito con lo stesso IP): la fonte resta sul nome vecchio e non arriva più nulla. In Fonti aprire la fonte **esistente**, cambiare nome e server, salvare e premere **Prova**. Non creare una fonte nuova: quella esistente riprende da dove era arrivata.
+- **«Controllo giornaliero dell'archivio fermo»**: verifica, seconda copia e conservazione non finiscono da più di 2 giorni. Nel log del qcluster cercare «Registro accessi: giro giornaliero, passo …»: l'ultimo passo avviato è quello che non finisce.
 - **Pagina «accesso negato» sul Registro accessi** (o JSON 403): manca l'azione «Consultare il registro accessi». Assegnarla al ruolo in Ruoli e permessi › Security Center e premere **Sincronizza i permessi delle pagine**.
 - **«Sigilli con chiave» rosso**: manca `REGISTRO_LOG_CHIAVE_SIGILLO` nel config/.env del server; dopo averla scritta riavviare il portale e il raccoglitore. I sigilli vecchi restano v1 e validi.
 - **Un giorno «non integro» con «sigillo senza chiave dopo uno con chiave»**: la chiave è sparita dal server o qualcuno ha rifatto il giorno senza chiave. Rimettere la chiave e confrontare il sigillo con la ricevuta settimanale e con la seconda copia.
