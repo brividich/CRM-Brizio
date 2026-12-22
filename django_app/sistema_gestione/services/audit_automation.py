@@ -213,7 +213,7 @@ def priorita_processi(processi, oggi=None):
                           f"({dagli_enti['nc']} NC): +{punti}")
         altri = dagli_altri_moduli.get(processo.pk)
         if altri:
-            # Tetto basso: molte non conformità di produzione non devono coprire audit e rilievi.
+            # Tetto basso: molti eventi degli altri moduli non devono coprire audit e rilievi.
             punti = min(15, sum(c["gravi"] * 3 + (c["totale"] - c["gravi"]) for c in altri.values()))
             score += punti
             motivi.append("Eventi degli altri moduli negli ultimi 24 mesi ("

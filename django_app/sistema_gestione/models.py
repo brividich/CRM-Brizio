@@ -1047,7 +1047,7 @@ class AuditPreparazione(models.Model):
 
 
 class AzioneCorrettivaAudit(models.Model):
-    # Stesso schema dell'analisi cause delle NC di produzione (anomalie.AnomaliaNC), così i due
+    # Stesso schema dell'analisi cause delle NC di produzione (anomalie.AnomaliaNC, sezione tolta), così i due
     # registri si leggono allo stesso modo.
     METODO_CINQUE_PERCHE = "CINQUE_PERCHE"
     METODO_ISHIKAWA = "ISHIKAWA"
@@ -1658,7 +1658,6 @@ class RegolaProcesso(models.Model):
     """
 
     FONTE_CHOICES = [
-        ("nc", "Non conformità di produzione"),
         ("incidente", "Incidenti e quasi infortuni"),
         ("suggerimento", "Suggestion Corner"),
         ("soc", "Incidenti informatici"),

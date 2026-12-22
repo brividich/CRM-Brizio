@@ -20,10 +20,8 @@
   {% if p_nc_dovuta and p_puo_nc %}
   <form class="pf-nc" method="post" action="{% url 'anagrafica:percorso_verifica_nc' s.pk %}">{% csrf_token %}
     <strong>Nei 6 mesi dopo la fine ci sono state NC riconducibili a questa formazione?</strong>
-    {% if p_nc %}<div class="sf-evid sf-manca">Da guardare: {% for n in p_nc %}{{ n.protocollo }} (OP {{ n.op }}, {{ n.motivo }}){% if not forloop.last %}; {% endif %}{% endfor %}</div>
-    {% else %}<div class="sf-evid">Nel periodo nessuna NC ha come causa manodopera o formazione.</div>{% endif %}
     <div class="rq-scelte" style="margin-top:8px">
-      <label><input type="radio" name="esito" value="SI" required{% if not p_nc %} checked{% endif %}> Nessuna NC</label>
+      <label><input type="radio" name="esito" value="SI" required> Nessuna NC</label>
       <label><input type="radio" name="esito" value="NO"> Sì, ci sono NC</label>
       <label><input type="radio" name="esito" value="NA"> Non applicabile</label>
     </div>

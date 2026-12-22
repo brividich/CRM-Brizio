@@ -755,14 +755,12 @@ def salva_dettaglio(local_id, dettaglio, tipo_difetto_id, testo, dove_pezzi=None
 
 
 def _sync_scheda(local_id: int) -> None:
-    """Scheda qualità / NC dell'OP: stesso aggancio di ``api_salva``, mai bloccante."""
+    """Scheda qualità: stesso aggancio di ``api_salva``, mai bloccante."""
     try:
         from .qualita_service import sync_da_anomalia
 
         with transaction.atomic():
-            scheda = sync_da_anomalia(local_id)
-            if scheda and scheda.nc_id:
-                AnomaliaSegnalazioneMeta.objects.filter(anomalia_id=local_id).update(nc_id=scheda.nc_id)
+            sync_da_anomalia(local_id)
     except Exception:
         logger.warning("controllo: scheda qualita' non aggiornata id=%s", local_id, exc_info=True)
 

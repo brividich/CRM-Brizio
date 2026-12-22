@@ -43,7 +43,7 @@ SEZIONI: list[dict] = [
                 "prende un'altra persona (chi rileva non decide, EN 9100 §8.7). Fa eccezione il capocommessa (o il "
                 "CAR) dell'OP: decide anche le anomalie che ha aperto lui, e lo storico lo registra.",
                 "L'operatore che ha segnalato riceve una mail con la decisione e una notifica nel portale.",
-                "Le anomalie chiuse restano consultabili; statistiche, estrazioni e non conformità raccolgono lo storico.",
+                "Le anomalie chiuse restano consultabili; statistiche ed estrazioni raccolgono lo storico.",
             ]),
             ("def", [
                 ("OP", "l'ordine di produzione, con P/N, capocommessa e CAR."),
@@ -85,7 +85,6 @@ SEZIONI: list[dict] = [
                 ("Apertura Segnalazione", "apre un nuovo controllo su un OP e registra le anomalie."),
                 ("Segnalazioni Aperte", "apre Gestione anomalie sugli OP con anomalie aperte."),
                 ("Segnalazioni in Carico", "apre Gestione anomalie sugli OP di cui sei capocommessa o CAR."),
-                ("Non Conformità", "le schede di non conformità per OP."),
                 ("Configurazione liste", "in basso a destra, solo per gli amministratori."),
             ]),
         ],
@@ -588,8 +587,8 @@ SEZIONI: list[dict] = [
                 "«In attesa»; la riapertura resta nella «Cronologia azioni».",
                 "«Elimina» e «✂ Taglia» nella card «Segnalazione»: «Elimina» c'è solo per chi ha inserito l'anomalia, "
                 "«Taglia» anche per chi può modificare l'OP. «Taglia» sposta l'anomalia su un altro S/N dello stesso OP "
-                "o su un altro OP (scrivi OP e S/N; i S/N noti dell'OP vengono proposti). Su un altro OP passa alla sua "
-                "NC e il suo capocommessa la trova nel riepilogo delle modifiche. Entrambe le azioni si può solo finché nessuno ci ha lavorato: niente decisione del capocommessa, niente presa in carico dal link della mail, niente risposte del cliente o azioni registrate; "
+                "o su un altro OP (scrivi OP e S/N; i S/N noti dell'OP vengono proposti). Su un altro OP "
+                "il suo capocommessa la trova nel riepilogo delle modifiche. Entrambe le azioni si può solo finché nessuno ci ha lavorato: niente decisione del capocommessa, niente presa in carico dal link della mail, niente risposte del cliente o azioni registrate; "
                 "lo spostamento resta nella «Cronologia azioni».",
                 "«Modifica OP» nella scheda dell'OP in cima alla colonna Anomalie, accanto a «Clona»: c'è per gli OP "
                 "creati dal portale («+ Nuovo OP»), non per quelli che arrivano dal gestionale. Lo vedono il "
@@ -598,7 +597,7 @@ SEZIONI: list[dict] = [
                 "autorizzati modifica»). Corregge il numero (causale, anno, numero), P/N, fase, capocommessa, CAR, note "
                 "e «Collaudo di benestare»; il «Motivo della modifica» è obbligatorio. Se il numero non segue lo schema "
                 "(es. «OP/2026/1729/2026/AW5025») la finestra lo segnala e propone causale, anno e numero letti dal "
-                "titolo. Con il numero nuovo passano anomalie, controlli, NC, incarichi, link delle mail e cronologia; "
+                "titolo. Con il numero nuovo passano anomalie, controlli, incarichi, link delle mail e cronologia; "
                 "un numero già usato da un altro OP viene rifiutato. Se sono proprio anomalie finite sull'OP sbagliato "
                 "usa «✂ Taglia». La modifica (prima → dopo e motivo) resta nella «Cronologia azioni» dell'OP.",
                 "«Applica la stessa decisione anche a» copia la decisione (avanzamento, RDC, cliente, note) su altre "
@@ -784,33 +783,6 @@ SEZIONI: list[dict] = [
         ],
     },
     {
-        "id": "non-conformita",
-        "titolo": "Non conformità per OP",
-        "blocchi": [
-            ("p", "Ogni OP con anomalie ha una scheda di non conformità (protocollo NC-anno-numero) secondo ISO 9001 "
-                  "§10.2. Tutte le sezioni sono facoltative: lo stato si calcola da ciò che è compilato."),
-            ("ul", [
-                "L'elenco filtra per stato (Aperte, Contenimento, Analisi cause, Azioni in corso, In verifica, Chiusa, "
-                "Tutte), cerca per OP, P/N o protocollo e ha «Solo le mie» e «Con azioni scadute».",
-                "Nella scheda: «Azioni di contenimento», analisi delle cause (5 perché, Ishikawa o documento esterno) con "
-                "«Causa radice», azioni correttive con responsabile e scadenza, verifica di efficacia, allegati e storico. "
-                "Ogni sezione ha il suo pulsante di salvataggio. L'allegato si sceglie con «Scegli file», si trascina "
-                "nel riquadro o si incolla con Ctrl+V.",
-                "«Proponi analisi e azioni» chiede all'AI una proposta: non salva nulla.",
-                "Sotto ogni azione correttiva, «+ SMO» apre una scheda modifica lavorazione (MOD.003) già compilata con "
-                "P/N, OP, protocollo e azione, per modifiche ad attrezzatura, programma o ciclo; le SMO collegate compaiono "
-                "lì con numero e stato. Chi chiude la SMO come conforme può segnare l'azione come «Fatta». «+ SMO senza "
-                "azione» la lega alla sola NC. Serve un ruolo della casella Redattore (Impostazioni SMO).",
-                "«Chiudi NC» e «Riapri NC» sono riservati a chi è indicato nella configurazione (scheda Qualità).",
-                "«PDF» scarica la scheda; «Anomalie dell'OP» riporta alla gestione.",
-                "«Segna come Part 145» (in alto, per chi può modificare la NC aperta) indica che la NC riguarda un "
-                "componente lavorato per l'organizzazione di manutenzione (MT CN 70 §6.13): la NC compare nel Dossier "
-                "PART 145 tra le situazioni da sistemare, da comunicare all'organizzazione di manutenzione. Un secondo "
-                "clic la toglie; la scelta resta nello storico della NC.",
-            ]),
-        ],
-    },
-    {
         "id": "statistiche",
         "titolo": "Statistiche ed estrazioni",
         "blocchi": [
@@ -860,7 +832,7 @@ SEZIONI: list[dict] = [
                  "le regole, anche prima di salvarle; passando su una regola si evidenzia la sua parte e sotto c'è "
                  "l'elenco delle parti nascoste. «Salva campi» vale subito: il controllore "
                  "ricarica la pagina. Nascondere una parte non cancella i dati già inseriti."),
-                ("Qualità", "catalogo dei tipi difetto e chi può chiudere le non conformità."),
+                ("Qualità", "catalogo dei tipi difetto e chi ha in carico l'anomalia in ogni momento."),
                 ("Permessi", "ruoli operativi (sola lettura, dall'Anagrafica) e regole di accesso per ruolo e per "
                  "singolo utente."),
                 ("Record", "le ultime anomalie registrate, con ricerca."),
@@ -903,8 +875,6 @@ PAGINE = {
     "gestione_anomalie_page": "gestione",
     "anomalie_statistiche_page": "statistiche",
     "anomalie_configurazione_page": "configurazione",
-    "anomalie_nc_lista": "non-conformita",
-    "anomalie_nc_dettaglio": "non-conformita",
     "anomalie_mail_action": "mail",
     "anomalie_op_silenzia": "avvisi",
 }

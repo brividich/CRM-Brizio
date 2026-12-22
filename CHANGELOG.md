@@ -9,6 +9,13 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Gestione anomalie: tolta la sezione «Non conformità» (22/12/2026)
+- Non era usata: via elenco, scheda, PDF, allegati, proposta AI delle cause, promemoria, opzione «chi può chiudere» e creazione automatica della NC alla prima anomalia dell'OP (`anomalie/nc_views.py`, `nc_service.py`, `ai_nc.py`, `services/nc_pdf.py` eliminati; `urls.py`, `views.py`, `qualita_service.py`, `elimina_sposta.py`, `modifica_op.py`, `tasks.py`, `gestione_anomalie.jsx` e bundle). I vecchi link portano a Gestione anomalie.
+- Tolti i riferimenti in Le mie attività, Menu anomalie, Scadenzario, SMO, Registro OFI, Sistema di gestione, Dossier PART 145 e centro report. Report conformità: il punto 8.7 porta a Gestione anomalie.
+- Verifica «assenza NC» a 6 mesi del MOD.040: nessuna proposta automatica, l'esito si sceglie a mano (`anagrafica/services/formazione_verifica_nc.py` eliminato).
+- Permesso «Anomalie - Gestione NC» disattivato (migrazione `anomalie 0045`); `sistema_gestione 0025` cambia solo le scelte. Le tabelle NC restano nel database fino a un rilascio successivo.
+- Guide in-app, Centro guide, `docs/moduli/anomalie.md` e `smo.md` aggiornati. Serve `collectstatic`.
+
 ### Organizzazione: riquadri incrociati e pagine più chiare (22/12/2026)
 - **Esplora la struttura**: cinque riquadri già pieni (processi, reparti, centri di costo, mansioni, competenze); scegliendo o cercando in uno gli altri si aggiornano, con l'elenco «Mansioni trovate» (`services/esplora_incrocio.py`, `views_esplora.py`, `_esplora_semplice.html`, `_esplora_scheda.html`, `_esplora_incrocio_js.html`). Tolta «Metti per prima»; la vista completa resta.
 - **Panoramica**: numeri per persone, processi, reparti, centri di costo, mansioni e competenze, uguali a quelli dei riquadri; tessere «Processi aziendali» e «Skill Matrix» (`organizzazione_panoramica.py`).

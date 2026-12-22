@@ -25,7 +25,6 @@ class Fonte:
 
 
 FONTI = {
-    "nc": Fonte(("anomalie", "anomalianc"), "anomalie", "anomalie_nc_dettaglio", "Non conformità {}", RegistroOFI.TIPO_NC),
     "incidente": Fonte(("rilevazione_incidenti", "rilevazioneincidente"), "rilevazione_incidenti",
                        "rilevazione_incidenti:dettaglio", "Segnalazione di sicurezza #{}", norma="norma_iso45001"),
     "suggerimento": Fonte(("suggestion_corner", "suggestioncorner"), "suggestion_corner",
@@ -43,7 +42,7 @@ def url_evento(chiave: str, pk: int) -> str:
 
 
 def etichetta(chiave: str, oggetto) -> str:
-    return FONTI[chiave].etichetta.format(oggetto.protocollo if chiave == "nc" else oggetto.pk)
+    return FONTI[chiave].etichetta.format(oggetto.pk)
 
 
 def voce_esistente(chiave: str, pk: int):
@@ -62,9 +61,6 @@ def evento_visibile(request, chiave: str, pk: int):
     oggetto = _tipo(chiave).model_class().objects.filter(pk=pk).first()
     if oggetto is None:
         return None
-    if chiave == "nc":
-        from anomalie.nc_views import _permessi
-        return oggetto if _permessi(request, oggetto)["vede"] else None
     from rilevazione_incidenti.views import _get_impostazioni, _nega_se_non_visibile, _use_local
 
     # Con le rilevazioni su SharePoint l'id della pagina non è quello del database locale.
@@ -78,10 +74,7 @@ def iniziali(chiave: str, oggetto) -> dict:
     from sistema_gestione.services.processi_collegati import eventi
 
     fonte = FONTI[chiave]
-    if chiave == "nc":
-        testo = f"Dalla non conformità {oggetto.protocollo}, OP {oggetto.op_titolo}" + (
-            f", P/N {oggetto.part_number}" if oggetto.part_number else "")
-    elif chiave == "incidente":
+    if chiave == "incidente":
         testo = f"{oggetto.get_tipo_evento_display()}" + (f", reparto {oggetto.reparto}" if oggetto.reparto else "")
         if oggetto.descrizione_avvenimento.strip():
             testo += f"\n{oggetto.descrizione_avvenimento.strip()}"

@@ -48,7 +48,7 @@ class GuidaPagineTests(TestCase):
 
     def test_la_guida_si_apre_da_ogni_pagina_del_modulo(self):
         for name in ("gestione_anomalie_page", "apertura_segnalazione", "anomalie_statistiche_page",
-                     "anomalie_configurazione_page", "anomalie_nc_lista", "anomalie_menu"):
+                     "anomalie_configurazione_page", "anomalie_menu"):
             with self.subTest(pagina=name):
                 response = self.client.get(reverse(name), {"guida": "1"})
                 self.assertEqual(response.status_code, 200)
@@ -66,7 +66,7 @@ class GuidaPagineTests(TestCase):
         for name, sezione_id in (("gestione_anomalie_page", "gestione"), ("apertura_segnalazione", "controllo"),
                                  ("anomalie_statistiche_page", "statistiche"),
                                  ("anomalie_configurazione_page", "configurazione"),
-                                 ("anomalie_nc_lista", "non-conformita"), ("anomalie_menu", "menu")):
+                                 ("anomalie_menu", "menu")):
             with self.subTest(pagina=name):
                 response = self.client.get(reverse(name))
                 self.assertEqual(response.status_code, 200)

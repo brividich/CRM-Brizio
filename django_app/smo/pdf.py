@@ -202,8 +202,6 @@ def render(smo: SMO) -> bytes:
     y -= 17 * mm
 
     origine = smo.get_origine_display()
-    if smo.nc_id:
-        origine += f" · NC {smo.nc.protocollo}"
     y = _riga(c, L, y, "Motivazione Modifica", f"{smo.motivazione}\n(origine: {origine})", w, spunta=True, max_h=20 * mm)
     attr = ", ".join(p for p in [smo.attrezzatura.codice if smo.attrezzatura_id else "", smo.utensili] if p)
     y = _riga(c, L, y, "Attrezzatura / Utensili", attr, w, spunta=smo.mod_attrezzatura, max_h=9 * mm)

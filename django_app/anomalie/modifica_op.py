@@ -11,7 +11,7 @@ sincronizzazione riscriverebbe la correzione.
 
 Si correggono P/N, capocommessa, CAR, fase, collaudo di benestare, note e il
 numero dell'OP (causale/anno/numero, stesse regole di «+ Nuovo OP»: ``valida_numero``).
-Anomalie, controlli, NC, incarichi, code di notifica, link delle mail e cronologia
+Anomalie, controlli, incarichi, code di notifica, link delle mail e cronologia
 sono agganciati al titolo: ``_rinomina_collegati`` li porta tutti sul numero nuovo,
 nella stessa transazione. Un numero già usato da un altro OP è rifiutato.
 
@@ -298,7 +298,7 @@ def _rinomina_collegati(vecchio: str, nuovo: str) -> dict:
     from .mail_log_models import AnomalieEmailLog
     from .conversazione_models import AnomaliaLettura, AnomaliaMessaggio
     from .incaricati import op_key
-    from .quality_models import (AnomaliaAffidataInAttesa, AnomaliaControllo, AnomaliaNC, AnomaliaOpIncaricato,
+    from .quality_models import (AnomaliaAffidataInAttesa, AnomaliaControllo, AnomaliaOpIncaricato,
                                  AnomaliaSchedaQualita)
 
     out = {}
@@ -306,7 +306,6 @@ def _rinomina_collegati(vecchio: str, nuovo: str) -> dict:
         cur.execute("UPDATE anomalie SET ex_op_nominativo = %s WHERE UPPER(ex_op_nominativo) = UPPER(%s)", [nuovo, vecchio])
         out["anomalie"] = cur.rowcount
     for nome, qs, campi in (
-        ("nc", AnomaliaNC.objects.filter(op_titolo__iexact=vecchio), {"op_titolo": nuovo}),
         ("schede_qualita", AnomaliaSchedaQualita.objects.filter(op_titolo__iexact=vecchio), {"op_titolo": nuovo}),
         ("controlli", AnomaliaControllo.objects.filter(op_id__iexact=vecchio), {"op_id": nuovo}),
         ("incaricati", AnomaliaOpIncaricato.objects.filter(op_key=op_key(vecchio)),

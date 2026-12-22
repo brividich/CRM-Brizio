@@ -100,6 +100,7 @@ class SchedaModifica(models.Model):
     note = models.TextField(blank=True, default="")
 
     # Collegamenti con Gestione anomalie e Controllo dimensionale
+    # ``nc`` e ``nc_azione``: sezione NC tolta il 22/12/2026, colonne tenute fino alla rimozione delle tabelle.
     nc = models.ForeignKey("anomalie.AnomaliaNC", on_delete=models.SET_NULL, null=True, blank=True, related_name="smo")
     nc_azione = models.ForeignKey("anomalie.AnomaliaNCAzione", on_delete=models.SET_NULL, null=True, blank=True,
                                   related_name="smo")

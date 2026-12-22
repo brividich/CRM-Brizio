@@ -1051,7 +1051,7 @@ def report_esistenti() -> list[dict]:
          "filtri": "Finestra, piano, gruppo, asset, reparto, tipo, fornitore", "output": "Pagina, Excel, PDF", "area": "Manutenzione e scadenze"},
         {"titolo": "Dossier PART 145", "url": reverse("assets:part_145_list"),
          "descrizione": "Processi del perimetro, contratti, attrezzature con tarature, personale e formazione "
-                        "(MOD.128), audit, NC Part 145, scadenze, situazioni da sistemare e documenti SGI.",
+                        "(MOD.128), audit, scadenze, situazioni da sistemare e documenti SGI.",
          "filtri": "Ricerca libera", "output": "Pagina, Excel (un foglio per sezione), PDF", "area": "Qualità e PART 145"},
         {"titolo": "Controllo semestrale attrezzature PART 145", "url": reverse("assets:part_145_export_controllo"),
          "descrizione": "Una pagina per reparto con le attrezzature da controllare a gennaio e giugno, da timbrare e "

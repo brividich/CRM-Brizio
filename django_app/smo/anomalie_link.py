@@ -193,15 +193,6 @@ def crea(request, dati: dict) -> SMO:
     d["descrizione"] = d["descrizione"] or ""
     if not d["descrizione"].strip():
         raise Errore("Scrivi cosa cambiare.")
-    try:
-        from anomalie.quality_models import AnomaliaSchedaQualita
-
-        nc_id = (AnomaliaSchedaQualita.objects.filter(anomalia_id__in=list(trovate), nc__isnull=False)
-                 .values_list("nc_id", flat=True).first())
-        if nc_id:
-            d["nc_id"] = nc_id
-    except Exception:
-        logger.warning("SMO da anomalia: NC delle anomalie non letta", exc_info=True)
     with transaction.atomic():
         smo = sv.crea(d, request.user, emetti=False, request=request)
         for i, r in trovate.items():

@@ -3266,8 +3266,7 @@ def _handle_anomalie_tipo_difetto_post(request):
 def _anomalie_qualita_tab_context() -> dict:
     from django.db.models import Count
 
-    from . import nc_service
-    from .quality_models import AnomaliaNC, AnomaliaSchedaQualita, AnomaliaTipoDifetto
+    from .quality_models import AnomaliaSchedaQualita, AnomaliaTipoDifetto
 
     tipi = list(AnomaliaTipoDifetto.objects.annotate(n_schede=Count("schede")).order_by("ordine", "nome"))
     from . import regole_carico as rc
@@ -3284,13 +3283,9 @@ def _anomalie_qualita_tab_context() -> dict:
         "regole_ruoli": [(f"ruolo:{v}", label) for v, label in rc.RUOLI_DESTINAZIONE],
         "regole_persone": [{**p, "v": f"persona:{p['id']}"} for p in persone("cc")],
         "tipi_difetto": tipi,
-        "nc_chiusura": nc_service.get_chiusura_mode(),
-        "nc_chiusura_choices": nc_service.CHIUSURA_CHOICES,
         "qualita_stats": {
             "schede": AnomaliaSchedaQualita.objects.count(),
             "classificate": AnomaliaSchedaQualita.objects.exclude(tipo_difetto__isnull=True).count(),
-            "nc_totali": AnomaliaNC.objects.count(),
-            "nc_aperte": AnomaliaNC.objects.exclude(stato=AnomaliaNC.Stato.CHIUSA).count(),
             "tipi_attivi": sum(1 for t in tipi if t.attivo),
         },
     }
@@ -4756,9 +4751,8 @@ def api_salva(request):
         return JsonResponse({"success": False, "error": result.get("error", "")}, status=result.get("status", 500))
     local_id = result.get("local_id")
 
-    # Scheda qualita' + NC dell'OP (fire-and-forget, savepoint: un errore qui
+    # Scheda qualita' (fire-and-forget, savepoint: un errore qui
     # non deve mai invalidare il salvataggio della segnalazione).
-    protocollo = ""
     if local_id is not None:
         try:
             from anomalie.qualita_service import sync_da_anomalia
@@ -4773,8 +4767,7 @@ def api_salva(request):
                 if meta is not None:
                     if fase_segnalazione:
                         meta.fase = fase_segnalazione
-                    meta.nc = scheda.nc if scheda and scheda.nc_id else None
-                    meta.save(update_fields=["fase", "nc", "updated_at"])
+                    meta.save(update_fields=["fase", "updated_at"])
                     # Risposte per descrizione (segnalazioni con piu' descrizioni nella
                     # stessa riga): si registra solo cio' che e' davvero cambiato, cosi'
                     # autore e data della risposta restano quelli di chi l'ha scritta.
@@ -4792,7 +4785,6 @@ def api_salva(request):
                             detail.risposta_da = risposta_da or ""
                             detail.risposta_il = timezone.now()
                             detail.save(update_fields=["risposta_capocommessa", "risposta_da", "risposta_il", "updated_at"])
-            protocollo = scheda.nc.protocollo if scheda and scheda.nc_id else ""
         except Exception:
             logger.warning("api_salva: scheda qualita' non aggiornata id=%s", local_id, exc_info=True)
 
@@ -4801,9 +4793,14 @@ def api_salva(request):
             "success": True,
             "item_id": result.get("item_id"),
             "local_id": local_id,
-            "protocollo": protocollo,
         }
     )
+
+
+@login_required
+def nc_dismessa_redirect(request, resto=""):
+    """Vecchi link della sezione «Non conformità», tolta: si va a Gestione anomalie."""
+    return redirect("gestione_anomalie_page")
 
 
 @login_required
@@ -6227,18 +6224,6 @@ def anomalie_configurazione_page(request):
             return _handle_anomalie_email_resend_post(request)
         if action in {"save_tipo_difetto", "toggle_tipo_difetto"}:
             return _handle_anomalie_tipo_difetto_post(request)
-        if action == "save_nc_chiusura":
-            from . import nc_service
-            if nc_service.set_chiusura_mode(request.POST.get("nc_chiusura")):
-                messages.success(request, "Regola di chiusura delle NC aggiornata.")
-                try:
-                    log_action(request, "anomalie_nc_chiusura_config", "anomalie",
-                               {"valore": nc_service.get_chiusura_mode()})
-                except Exception:
-                    logger.exception("anomalie_configurazione_page: registro attività non scritto")
-            else:
-                messages.error(request, "Valore non valido per la chiusura delle NC.")
-            return _anomalie_settings_redirect("qualita")
         if action == "save_regole_carico":
             from . import regole_carico as rc
             from .incaricati import persone
@@ -7011,8 +6996,6 @@ def api_anomalie_qualita(request):
             errori = qs.applica_modifiche(scheda, data, user=request.user)
             if errori:
                 return JsonResponse({"success": False, "error": " ".join(errori)}, status=400)
-            from anomalie import nc_service
-            nc_service.aggancia_a_nc(scheda, row)
         try:
             from ai_assistant.apprendimento import registra_decisione
 
@@ -7024,7 +7007,6 @@ def api_anomalie_qualita(request):
         try:
             log_action(request, "anomalia_scheda_qualita", "anomalie", {
                 "local_id": local_id, "op_id": op_id,
-                "nc": scheda.nc.protocollo if scheda.nc_id else None,
             })
         except Exception:
             logger.exception("api_anomalie_qualita: registro attività non scritto")
@@ -7033,8 +7015,6 @@ def api_anomalie_qualita(request):
     with transaction.atomic():
         scheda, _ = qs.get_or_create_scheda(local_id, row=row)
         qs.aggiorna_automatici(scheda, row)
-        from anomalie import nc_service
-        nc_service.aggancia_a_nc(scheda, row)
     return JsonResponse({
         "success": True,
         "scheda": qs.serializza(scheda),

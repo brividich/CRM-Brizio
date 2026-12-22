@@ -41,7 +41,6 @@ SOURCE_GDPR = "gdpr"
 SOURCE_PROCEDURE = "procedure"
 SOURCE_FORNITORI = "fornitori"
 SOURCE_OFI = "ofi"
-SOURCE_ANOMALIE = "anomalie"
 SOURCE_LAVORO = "lavoro"
 SOURCE_SUGGESTION = "suggestion"
 SOURCE_ATTREZZATURE = "attrezzature"
@@ -58,7 +57,6 @@ SOURCE_LABELS = {
     SOURCE_PROCEDURE: "Presa visione procedure",
     SOURCE_FORNITORI: "Fornitori (documenti di sicurezza)",
     SOURCE_OFI: "Registro OFI",
-    SOURCE_ANOMALIE: "Anomalie e NC",
     SOURCE_LAVORO: "KICK-OFF e attività",
     SOURCE_SUGGESTION: "Suggestion Corner",
     SOURCE_ATTREZZATURE: "Attrezzature",
@@ -108,7 +106,6 @@ TIPI = {
     SOURCE_PROCEDURE: {"assegnazione": "Presa visione", "campagna": "Campagna di presa visione"},
     SOURCE_FORNITORI: {"documento": "Documento fornitore"},
     SOURCE_OFI: {"ofi": "Chiusura OFI"},
-    SOURCE_ANOMALIE: {"azione_nc": "Azione su NC", "verifica_nc": "Verifica di efficacia NC"},
     SOURCE_LAVORO: {"attivita": "Attività", "azione_incontro": "Azione da incontro"},
     SOURCE_SUGGESTION: {"esecuzione": "Da eseguire", "controllo": "Da controllare"},
     SOURCE_ATTREZZATURE: {"task": "Attività su attrezzatura"},
@@ -603,28 +600,6 @@ def collect_ofi(ctx) -> list:
                   _url("registro_ofi:dettaglio", v.pk), extra={"utente_id": v.responsabile_id}) for v in qs]
 
 
-def collect_anomalie(ctx) -> list:
-    from anomalie.quality_models import AnomaliaNC, AnomaliaNCAzione
-
-    azioni = AnomaliaNCAzione.objects.filter(stato__in=("DA_FARE", "IN_CORSO"), scadenza__isnull=False,
-                                             scadenza__lte=ctx.orizzonte).select_related("nc")
-    tutte = _apre(ctx, "anomalie_nc_lista")
-    if not tutte:
-        legacy = _legacy_id(ctx)
-        if not legacy:
-            return []
-        azioni = azioni.filter(responsabile_legacy_id=legacy)
-    items = [_item(ctx, SOURCE_ANOMALIE, "azione_nc", (a.descrizione or "")[:200], a.responsabile_nome, a.scadenza,
-                   _url("anomalie_nc_dettaglio", a.nc_id), elemento=a.get_tipo_display(),
-                   extra={"legacy_user_id": a.responsabile_legacy_id}) for a in azioni]
-    if tutte:
-        for nc in AnomaliaNC.objects.exclude(stato="CHIUSA").filter(verifica_prevista__isnull=False, verifica_data__isnull=True,
-                                                                    verifica_prevista__lte=ctx.orizzonte):
-            items.append(_item(ctx, SOURCE_ANOMALIE, "verifica_nc", f"Verifica di efficacia {nc}"[:200], "", nc.verifica_prevista,
-                               _url("anomalie_nc_dettaglio", nc.pk)))
-    return items
-
-
 def collect_lavoro(ctx) -> list:
     """Solo le proprie: attività e azioni degli incontri assegnate a chi guarda."""
     from tasks.models import MeetingActionItem, Task
@@ -772,7 +747,6 @@ PROVIDERS = {
     SOURCE_PROCEDURE: collect_procedure,
     SOURCE_FORNITORI: collect_fornitori,
     SOURCE_OFI: lambda ctx: _sicuro(ctx, collect_ofi),
-    SOURCE_ANOMALIE: lambda ctx: _sicuro(ctx, collect_anomalie),
     SOURCE_LAVORO: lambda ctx: _sicuro(ctx, collect_lavoro),
     SOURCE_SUGGESTION: lambda ctx: _sicuro(ctx, collect_suggestion),
     SOURCE_ATTREZZATURE: lambda ctx: _sicuro(ctx, collect_attrezzature),

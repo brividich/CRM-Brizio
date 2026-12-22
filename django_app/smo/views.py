@@ -71,9 +71,9 @@ def _filtra(request):
     from . import persone
 
     g = request.GET
-    qs = SMO.objects.select_related("redattore", "esecutore", "eseguita_da", "verificata_da", "nc").prefetch_related("programmi")
+    qs = SMO.objects.select_related("redattore", "esecutore", "eseguita_da", "verificata_da").prefetch_related("programmi")
     f = {k: (g.get(k) or "").strip() for k in ("q", "stato", "origine", "tipo", "priorita", "esecutore", "da", "a",
-                                                "scadute", "pn", "nc", "persona")}
+                                                "scadute", "pn", "persona")}
     if not f["stato"]:
         f["stato"] = "tutte" if f["q"] or f["persona"] else "aperte"   # chi cerca un testo lo cerca anche nelle chiuse
     if f["stato"] == "aperte":
@@ -111,8 +111,6 @@ def _filtra(request):
         qs = qs.filter(emessa_il__date__lte=f["a"])
     if f["scadute"]:
         qs = qs.filter(stato__in=(S.DA_ESEGUIRE, S.DA_VERIFICARE), scadenza__lt=timezone.localdate())
-    if f["nc"].isdigit():
-        qs = qs.filter(nc_id=int(f["nc"]))
     return qs.order_by("-anno", "-progressivo"), f
 
 
@@ -191,7 +189,7 @@ def report(request):
         from core.excel_export import make_xlsx_response
 
         righe = [rep.riga_export(s) for s in rep.emesse(da, a).select_related(
-            "redattore", "esecutore", "eseguita_da", "verificata_da", "nc").order_by("anno", "progressivo")]
+            "redattore", "esecutore", "eseguita_da", "verificata_da").order_by("anno", "progressivo")]
         return make_xlsx_response(filename=f"SMO_report_{da:%Y%m%d}_{a:%Y%m%d}.xlsx", columns=rep.COLONNE_EXPORT,
                                   rows=righe, sheet_title="SMO emesse", title="Report SMO",
                                   filters_label=f"SMO emesse dal {da:%d/%m/%Y} al {a:%d/%m/%Y}")
@@ -230,7 +228,7 @@ def _report_pdf(d: dict) -> HttpResponse:
         ["Giorni medi emissione → chiusura", fmt(d["gg_totale"])],
         ["Eseguite entro la scadenza (chiuse nel periodo)", fmt(d["pct_in_tempo"], "%")],
         ["Respinte almeno una volta dal CQU", fmt(d["pct_respinte"], "%")],
-        ["Nate da una NC / da una quota CMM", f"{d['da_nc']} / {d['da_cmm']}"],
+        ["Nate da una quota CMM", d["da_cmm"]],
     ]))
     for titolo, righe in (("Per origine", d["per_origine"]), ("Per tipologia", d["per_tipologia"]),
                           ("P/N con più SMO", d["per_pn"]), ("Macchine con più SMO", d["per_macchina"])):
@@ -251,44 +249,11 @@ def _report_pdf(d: dict) -> HttpResponse:
 
 # ── Nuova / modifica ────────────────────────────────────────────────────────
 
-def _nc_visibile(request, nc_id) -> object | None:
-    """La NC, solo se l'utente la può vedere in Gestione anomalie: chi redige SMO non deve leggere (né collegare)
-    NC di OP che non vede passando un numero a mano."""
-    try:
-        from anomalie import nc_views
-        from anomalie.quality_models import AnomaliaNC
-
-        nc = AnomaliaNC.objects.filter(pk=int(nc_id)).first()
-        if nc is not None and nc_views._permessi(request, nc)["vede"]:
-            return nc
-    except Exception:
-        logger.warning("SMO: NC %s non verificata", nc_id, exc_info=True)
-    return None
-
-
 def _precompila(request) -> tuple[dict, str]:
-    """Dati iniziali da ``?pn=&op=&nc=&azione=&prog=&quota=&origine=``; ritorna (initial, testo del collegamento)."""
+    """Dati iniziali da ``?pn=&op=&prog=&quota=&origine=``; ritorna (initial, testo del collegamento)."""
     g = request.GET
     ini, da_dove = {}, ""
     pn = (g.get("pn") or "").strip()
-    if g.get("nc", "").isdigit():
-        try:
-            from anomalie.quality_models import AnomaliaNCAzione
-
-            nc = _nc_visibile(request, g["nc"])
-            if nc is not None:
-                ini.update(nc=nc.pk, origine=SMO.Origine.ANOMALIA, op_titolo=nc.op_titolo,
-                           motivazione=f"NC {nc.protocollo}: ")
-                pn = pn or nc.part_number
-                da_dove = f"NC {nc.protocollo}"
-                if g.get("azione", "").isdigit():
-                    az = AnomaliaNCAzione.objects.filter(pk=int(g["azione"]), nc=nc).first()
-                    if az is not None:
-                        ini["nc_azione"] = az.pk
-                        ini["descrizione"] = az.descrizione
-                        da_dove += " · azione correttiva"
-        except Exception:
-            logger.warning("SMO: NC %s non letta per la precompilazione", g.get("nc"), exc_info=True)
     if g.get("prog") and g.get("quota"):
         nome = g["quota"].rpartition("|")[0] or g["quota"]
         ini.update(origine=SMO.Origine.CMM, cmm_programma=g["prog"][:200], cmm_quota=g["quota"][:230],
@@ -328,26 +293,6 @@ def _precompila(request) -> tuple[dict, str]:
     return ini, da_dove
 
 
-def _collega(smo: SMO, request) -> None:
-    """Collegamenti che arrivano dal form nascosto (NC e azione correttiva)."""
-    try:
-        from anomalie.quality_models import AnomaliaNCAzione
-
-        nc_id = request.POST.get("nc")
-        if nc_id and nc_id.isdigit():
-            smo.nc = _nc_visibile(request, nc_id)
-        az_id = request.POST.get("nc_azione")
-        if az_id and az_id.isdigit() and smo.nc_id:
-            smo.nc_azione = AnomaliaNCAzione.objects.filter(pk=int(az_id), nc_id=smo.nc_id).first()
-    except Exception:
-        logger.warning("SMO: collegamento NC non salvato", exc_info=True)
-
-
-def _campi_collegati(form) -> tuple[str, str]:
-    ini = form.initial
-    return str(ini.get("nc") or ""), str(ini.get("nc_azione") or "")
-
-
 @login_required
 def nuova(request):
     p = sv.permessi(request)
@@ -358,9 +303,6 @@ def nuova(request):
         form = SmoForm(request.POST, esecutori=esecutori)
         if form.is_valid():
             dati = {k: v for k, v in form.cleaned_data.items()}
-            smo_tmp = SMO()
-            _collega(smo_tmp, request)
-            dati.update(nc=smo_tmp.nc, nc_azione=smo_tmp.nc_azione)
             try:
                 # La firma del redattore si mette nella scheda, con il timbro: qui si salva sempre come bozza.
                 with transaction.atomic():
@@ -370,13 +312,11 @@ def nuova(request):
                 messages.error(request, str(e))
             else:
                 return _dopo_salvataggio(request, smo)
-        nc, az = request.POST.get("nc", ""), request.POST.get("nc_azione", "")
         da_dove = ""
     else:
         ini, da_dove = _precompila(request)
         form = SmoForm(initial=ini, esecutori=esecutori)
-        nc, az = _campi_collegati(form)
-    return render(request, "smo/form.html", _ctx(request, "nuova", form=form, nc_id=nc, azione_id=az, da_dove=da_dove,
+    return render(request, "smo/form.html", _ctx(request, "nuova", form=form, da_dove=da_dove,
                                                  smo=None, esecutori=esecutori, altri_programmi=form.altri))
 
 
@@ -445,8 +385,7 @@ def modifica(request, pk: int):
         form = SmoForm(instance=smo, esecutori=esecutori)
         form.altri = [{"programma": p.programma, "revisione_prima": p.revisione_prima,
                        "programma_origine": p.programma_origine} for p in programmi.altri(smo)]
-    return render(request, "smo/form.html", _ctx(request, "modifica", form=form, smo=smo, nc_id=smo.nc_id or "",
-                                                 azione_id=smo.nc_azione_id or "", da_dove="", esecutori=esecutori,
+    return render(request, "smo/form.html", _ctx(request, "modifica", form=form, smo=smo, da_dove="", esecutori=esecutori,
                                                  altri_programmi=form.altri))
 
 
@@ -456,7 +395,7 @@ def modifica(request, pk: int):
 @require_GET
 def dettaglio(request, pk: int):
     smo = get_object_or_404(SMO.objects.select_related(
-        "redattore", "esecutore", "eseguita_da", "verificata_da", "nc", "nc_azione", "attrezzatura"), pk=pk)
+        "redattore", "esecutore", "eseguita_da", "verificata_da", "attrezzatura"), pk=pk)
     p = sv.permessi(request)
     azioni = sv.azioni_possibili(smo, request.user, p)
     confronto = None
@@ -467,14 +406,6 @@ def dettaglio(request, pk: int):
             confronto = prima_dopo(smo)
         except Exception:
             logger.warning("SMO %s: confronto CMM non calcolato", smo.pk, exc_info=True)
-    puo_segnare_azione = False
-    if azioni["verifica"] and smo.nc_azione_id and smo.nc_azione.stato not in ("FATTA", "ANNULLATA"):
-        try:
-            from anomalie import nc_views
-
-            puo_segnare_azione = nc_views._permessi(request, smo.nc_azione.nc)["modifica"]
-        except Exception:
-            puo_segnare_azione = False
     from .models import SmoCartacea, nome_utente
 
     cartacea = SmoCartacea.objects.select_related("trascritta_da").filter(scheda=smo).first()
@@ -504,7 +435,7 @@ def dettaglio(request, pk: int):
         request, "dettaglio", smo=smo, azioni=azioni, esecutori=sv.esecutori_possibili(), confronto=confronto,
         eventi=list(smo.eventi.select_related("utente")[:60]), allegati=list(smo.allegati.select_related("caricato_da")),
         passi=passi, passo_corrente={S.BOZZA: 1, S.DA_ESEGUIRE: 2, S.DA_VERIFICARE: 3}.get(smo.stato, -1),
-        puo_segnare_azione=puo_segnare_azione, altre=altre, oggi=timezone.localdate(),
+        altre=altre, oggi=timezone.localdate(),
         url_pn=_url_pn(smo.pn), cartacea=cartacea, da_anomalie=da_anomalie,
         puo_trascrivere=_puo_trascrivere(p),
         opzioni_firma=firme.opzioni(request.user) if firma_serve else [], usa_totp=usa_totp(request.user),
@@ -602,8 +533,6 @@ def _esegui_azione(request, smo):
                 if conforme:  # chiude con la firma del CQU; il respingimento non firma, lascia le note
                     _firma(request, smo, firme.C.CQU)
                 sv.verifica(smo, request.user, conforme=conforme, note=request.POST.get("note", ""), request=request)
-            if conforme and request.POST.get("segna_azione") and sv.segna_azione_nc_fatta(smo, request):
-                messages.info(request, "Azione correttiva della NC segnata come fatta.")
             messages.success(request, f"{smo.numero} {'chiusa' if conforme else 'respinta all esecutore'}.".replace("all esecutore", "all'esecutore"))
         elif tipo == "annulla":
             sv.annulla(smo, request.user, motivo=request.POST.get("motivo", ""), request=request)
@@ -664,7 +593,7 @@ def firma_immagine(request, firma_id: int, tipo: str):
 def pdf(request, pk: int):
     from .pdf import render as render_pdf
 
-    smo = get_object_or_404(SMO.objects.select_related("redattore", "eseguita_da", "verificata_da", "nc", "attrezzatura"), pk=pk)
+    smo = get_object_or_404(SMO.objects.select_related("redattore", "eseguita_da", "verificata_da", "attrezzatura"), pk=pk)
     resp = HttpResponse(render_pdf(smo), content_type="application/pdf")
     disp = "attachment" if request.GET.get("scarica") else "inline"
     resp["Content-Disposition"] = f'{disp}; filename="{smo.numero}.pdf"'

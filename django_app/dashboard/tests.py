@@ -628,7 +628,7 @@ class CoseDaGestireTests(TestCase):
         keys = [s["key"] for s in data["sections"]]
         self.assertEqual(
             set(keys),
-            {"kickoff", "approvazioni", "ticket", "anomalie", "non_conformita", "procedure", "dpi", "dpi_da_fare", "elearning", "formazione_scadenza", "efficacia", "edizioni_da_chiudere", "mod040", "skm_refresh",
+            {"kickoff", "approvazioni", "ticket", "anomalie", "procedure", "dpi", "dpi_da_fare", "elearning", "formazione_scadenza", "efficacia", "edizioni_da_chiudere", "mod040", "skm_refresh",
              "ordini_lavoro", "approvazioni_varie", "assegnate"},
         )
         self.assertIn("total", data)

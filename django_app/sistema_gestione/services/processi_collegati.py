@@ -1,6 +1,6 @@
 """Eventi degli altri moduli attribuiti ai processi del catalogo SGI.
 
-Un evento (non conformità di produzione, incidente, suggerimento, incidente informatico) va a
+Un evento (incidente, suggerimento, incidente informatico) va a
 un processo in quest'ordine: correzione sulla singola voce (``AssegnazioneProcesso``), regola
 sul suo reparto, area o tipo (``RegolaProcesso``). Senza corrispondenza resta «da collegare»:
 nessuna attribuzione indovinata finisce nei conteggi. I dati si leggono soltanto, gli originali
@@ -63,20 +63,6 @@ def _giorno(valore) -> date | None:
 
 # --- Lettura delle fonti ------------------------------------------------------------
 
-def _nc(dal: date) -> list[Evento]:
-    modello = apps.get_model("anomalie", "AnomaliaNC")
-    out = []
-    for nc in modello.objects.filter(created_at__date__gte=dal).prefetch_related("schede__reparto").order_by("-pk"):
-        schede = list(nc.schede.all())
-        reparti = [s.reparto.nome for s in schede if s.reparto_id]
-        origini = [s.get_origine_display() for s in schede if s.origine]
-        out.append(Evento(
-            "nc", nc.pk, _giorno(nc.created_at), nc.protocollo,
-            " · ".join(p for p in (f"OP {nc.op_titolo}", nc.part_number, nc.get_stato_display()) if p),
-            _chiavi(*reparti, *origini), not nc.is_chiusa, True, _url("anomalie_nc_dettaglio", nc.pk)))
-    return out
-
-
 def _incidenti(dal: date) -> list[Evento]:
     modello = apps.get_model("rilevazione_incidenti", "RilevazioneIncidente")
     return [Evento(
@@ -110,7 +96,7 @@ def _soc(dal: date) -> list[Evento]:
 
 
 _LETTORI: dict[str, Callable[[date], list[Evento]]] = {
-    "nc": _nc, "incidente": _incidenti, "suggerimento": _suggerimenti, "soc": _soc,
+    "incidente": _incidenti, "suggerimento": _suggerimenti, "soc": _soc,
 }
 NOMI = dict(RegolaProcesso.FONTE_CHOICES)
 

@@ -3275,8 +3275,6 @@ def formazione_sessione_detail(request, sessione_id: int):
         "motivo_blocco": motivo_blocco_edizione(sessione),
         "requisiti_approvazione": requisiti_approvazione(sessione),
         "verifica_nc_scaduta": bool(dovuta and dovuta <= django_timezone.localdate()),
-        "verifica_nc": _proposta_verifica_nc(sessione) if (can_approve and sessione.is_approvata
-                                                          and not sessione.verifica_nc_esito) else None,
         "sessione":     sessione,
         "lezioni":      lezioni,
         "prossimo_numero_lezione": prossimo_numero_lezione,
@@ -3655,12 +3653,6 @@ def _redirect_se_edizione_chiusa(request, sessione_id: int, dest: str = "detail"
     if dest == "presenze" and lezione_id:
         return redirect("anagrafica:formazione_lezione_presenze", sessione_id=sessione_id, lezione_id=lezione_id)
     return redirect("anagrafica:formazione_sessione_detail", sessione_id=sessione_id)
-
-
-def _proposta_verifica_nc(sessione) -> dict:
-    from ..services.formazione_verifica_nc import proposta
-    esito, elenco = proposta(sessione)
-    return {"esito": esito, "elenco": elenco}
 
 
 def _ricalcola_presenza_enrollment(enrollment: TrainingEnrollment) -> None:

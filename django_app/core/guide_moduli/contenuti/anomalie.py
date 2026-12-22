@@ -42,7 +42,7 @@ GUIDA = {
                       "benestare)? In Gestione anomalie, nella scheda dell'OP in cima alla colonna Anomalie, «Modifica OP» "
                       "apre una finestra per correggerli. C'è per gli OP creati dal portale e la vedono il controllore che "
                       "l'ha creato, il capocommessa dell'OP e chi ha i permessi in Configurazione liste; chiede il «Motivo "
-                      "della modifica». Con il numero nuovo passano anomalie, controlli, NC e cronologia; la modifica "
+                      "della modifica». Con il numero nuovo passano anomalie, controlli e cronologia; la modifica "
                       "resta nella «Cronologia azioni» dell'OP."),
                 ("p", "Guide rapide con le immagini delle pagine, da scaricare in PDF: dal pulsante «? Guida» di "
                       "qualunque pagina Anomalie scegli «Guida del controllore» o «Guida del capocommessa / CAR»."),
@@ -64,7 +64,7 @@ GUIDA = {
                       "del cliente e l'azione effettuata (rilavorazione, scarto…) con mail, foto e documenti allegati. "
                       "Con «Azione di recupero» l'anomalia si chiude solo registrando l'azione effettuata; dopo una "
                       "rilavorazione o riparazione serve «Pezzo riverificato conforme». In Statistiche i tempi per "
-                      "capocommessa, nella scheda NC quelli delle sue anomalie."),
+                      "capocommessa."),
                 ("p", "«Non voglio più aggiornamenti su questo OP», in fondo alla mail di decisione e al riepilogo, "
                       "chiede conferma nel portale e vale solo per chi è collegato e solo per quell'OP. La mail con il "
                       "link di decisione continua ad arrivare a chi deve decidere. «Aggiornamenti per OP» nel Menu "
@@ -82,7 +82,7 @@ GUIDA = {
                       "«Registra risposta…» chiede l'esito e poi chiude oppure affida il passo successivo a una persona "
                       "con scadenza («Tocca a …», «Segna fatto…»). Le richieste di informazioni vanno nei due sensi "
                       "(«Chiedi informazioni…»), con «Risposta entro il» (riepilogo modifiche: una conversazione per OP in Outlook, non a chi ha fatto le modifiche; nessun sollecito automatico; una mail per persona e OP con tutte le domande); ogni finestra del giro ha "
-                      "il campo «Allegati» (mail, foto, report), che finiscono fra gli allegati dell'anomalia. Ogni riquadro allegati (segnalazione, decisione, qualità, finestre, NC, pagine dal link della mail) accetta i file trascinati e quelli incollati con Ctrl+V dopo un clic nel riquadro. «In carico a me» mostra "
+                      "il campo «Allegati» (mail, foto, report), che finiscono fra gli allegati dell'anomalia. Ogni riquadro allegati (segnalazione, decisione, qualità, finestre, pagine dal link della mail) accetta i file trascinati e quelli incollati con Ctrl+V dopo un clic nel riquadro. «In carico a me» mostra "
                       "solo gli OP e le anomalie che toccano a te (capocommessa, qualità, CAR segnalato, controllore a "
                       "cui sono chieste informazioni). Il link della mail fa lo stesso, con le stesse scelte (avanzamenti di "
                       "Configurazione, «A quale CAR?», «Pezzi precedenti al benestare») e accetta allegati, anche .msg ed "
@@ -156,8 +156,6 @@ GUIDA = {
                 ("p", "Un'anomalia chiusa la riapre chi ne è incaricato (capocommessa, CAR, controllore che l'ha "
                       "segnalata, chi può modificare l'OP) con «Riapri anomalia»: torna «In attesa». Accanto al "
                       "numero dell'OP, in cima al dettaglio, c'è il P/N."),
-                ("p", "Nella scheda di una NC aperta «Segna come Part 145» indica che riguarda un componente lavorato per "
-                      "l'organizzazione di manutenzione: la NC compare nel Dossier PART 145 del modulo Asset."),
                 ("p", "La guida completa, con ogni schermata, è nel collegamento in cima."),
             ],
         },

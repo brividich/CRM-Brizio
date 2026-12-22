@@ -13,7 +13,6 @@ ORIGINI = (
     ("audit_interno", "Audit interni"),
     ("audit_esterno", "Audit degli enti"),
     ("mod133", "Specifiche / MOD.133"),
-    ("nc", "Non conformità di produzione"),
     ("incidente", "Segnalazioni di sicurezza"),
     ("suggerimento", "Suggestion Corner"),
     ("manuale", "Inserite a mano"),

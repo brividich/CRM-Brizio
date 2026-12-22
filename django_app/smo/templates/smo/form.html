@@ -17,10 +17,9 @@
   </div>
 
   <form method="post" class="smo-form" novalidate data-url-suggerimenti="{% url 'smo:api_suggerimenti' %}" data-url-pn="{% url 'smo:api_pn' %}" data-smo="{{ smo.pk|default:'' }}">{% csrf_token %}
-    <input type="hidden" name="nc" value="{{ nc_id }}"><input type="hidden" name="nc_azione" value="{{ azione_id }}">
     {{ form.cmm_programma }}{{ form.cmm_quota }}
-    {% if da_dove or form.initial.cmm_quota or smo.cmm_quota or nc_id %}
-      <div class="tk2-banner info"><div>Collegata a {% if da_dove %}{{ da_dove }}{% elif smo.nc_id %}NC {{ smo.nc.protocollo }}{% endif %}{% if form.cmm_quota.value %}{% if da_dove or nc_id %} · {% endif %}quota CMM <b>{{ form.cmm_quota.value }}</b> del programma {{ form.cmm_programma.value }}{% endif %}: i campi sotto sono già compilati, completali.</div></div>
+    {% if da_dove or form.initial.cmm_quota or smo.cmm_quota %}
+      <div class="tk2-banner info"><div>Collegata a {% if da_dove %}{{ da_dove }}{% endif %}{% if form.cmm_quota.value %}{% if da_dove %} · {% endif %}quota CMM <b>{{ form.cmm_quota.value }}</b> del programma {{ form.cmm_programma.value }}{% endif %}: i campi sotto sono già compilati, completali.</div></div>
     {% endif %}
     {% include "smo/_simboli.html" %}
     {% if form.non_field_errors %}<div class="tk2-banner warn"><div>{% for e in form.non_field_errors %}{{ e }} {% endfor %}</div></div>{% endif %}

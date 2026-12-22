@@ -118,7 +118,7 @@ body.theme-dark .p145-azione { color:#fca5a5; }
 {% endblock %}
 
 {% block assets_shell_title %}Dossier PART 145{% endblock %}
-{% block assets_shell_subtitle %}<p>Processi, attrezzature{% if dossier.con_personale %}, personale e formazione{% endif %}{% if dossier.con_audit %}, audit{% endif %}{% if dossier.con_nc %}, non conformità{% endif %} e documenti SGI · aggiornato al {{ dossier.oggi|date:"d/m/Y" }}</p>{% endblock %}
+{% block assets_shell_subtitle %}<p>Processi, attrezzature{% if dossier.con_personale %}, personale e formazione{% endif %}{% if dossier.con_audit %}, audit{% endif %} e documenti SGI · aggiornato al {{ dossier.oggi|date:"d/m/Y" }}</p>{% endblock %}
 
 {% block assets_shell_toolbar %}
 <a class="btn btn-secondary" href="{% url 'assets:guida' %}#part145">? Guida</a>

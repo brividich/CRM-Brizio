@@ -94,7 +94,6 @@ def riepilogo(da: date, a: date) -> dict:
         "n_in_tempo_base": len(in_tempo),
         "pct_respinte": round(100 * sum(1 for s in ch if s.n_respinte) / len(ch)) if ch else None,
         "n_respinte": sum(1 for s in ch if s.n_respinte),
-        "da_nc": sum(1 for s in em if s.nc_id),
         "da_cmm": sum(1 for s in em if s.cmm_programma),
         "per_origine": _per_origine(em),
         "per_tipologia": _per_tipologia(em),
@@ -171,7 +170,7 @@ def trend_mensile(a: date, mesi: int = 12) -> list[dict]:
 COLONNE_EXPORT = ["N° SMO", "Stato", "Priorità", "Origine", "P/N", "ESP", "Denominazione", "OP", "Macchina", "Tipologia",
                   "Programma", "Rev. prima", "Rev. dopo", "Motivazione", "Descrizione", "Redattore", "Emessa il",
                   "Scadenza", "Esecutore", "Eseguita il", "Verificata da", "Verificata il", "Respinte",
-                  "Giorni per eseguire", "Giorni per verificare", "Entro scadenza", "NC"]
+                  "Giorni per eseguire", "Giorni per verificare", "Entro scadenza"]
 
 
 def _dt(v) -> str:
@@ -188,4 +187,4 @@ def riga_export(s: SMO) -> list:
             s.nome_verificata_da, _dt(s.verificata_il), s.n_respinte,
             "" if t["esecuzione"] is None else round(t["esecuzione"], 1),
             "" if t["verifica"] is None else round(t["verifica"], 1),
-            "" if es is None else ("Sì" if es else "No"), s.nc.protocollo if s.nc_id else ""]
+            "" if es is None else ("Sì" if es else "No")]

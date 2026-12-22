@@ -353,26 +353,6 @@ def _attrezzatura(smo: SMO, passaggio: str, user, **kw) -> None:
     attrezzatura.al_passaggio(smo, passaggio, user, **kw)
 
 
-def segna_azione_nc_fatta(smo: SMO, request) -> bool:
-    """Dopo la chiusura: segna «Fatta» l'azione correttiva collegata, se chi chiude può modificare la NC."""
-    azione = smo.nc_azione
-    if azione is None or azione.stato in ("FATTA", "ANNULLATA"):
-        return False
-    try:
-        from anomalie import nc_views
-
-        if not nc_views._permessi(request, azione.nc)["modifica"]:
-            return False
-    except Exception:
-        return False
-    azione.stato = "FATTA"
-    azione.completata_il = timezone.localdate()
-    azione.esito = (azione.esito + " · " if azione.esito else "") + f"{smo.numero} verificata conforme"
-    azione.save(update_fields=["stato", "completata_il", "esito"])
-    evento(smo, SmoEvento.Tipo.MODIFICATA, request.user, f"Azione correttiva della NC {azione.nc.protocollo} segnata come fatta.")
-    return True
-
-
 # ── Coda «Da gestire» ───────────────────────────────────────────────────────
 
 def _ordina(qs):

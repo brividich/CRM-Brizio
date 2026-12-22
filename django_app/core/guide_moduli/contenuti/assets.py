@@ -259,7 +259,7 @@ GUIDA = {
                     "Il menu «↓ Scarica» ha Dossier PDF ed Excel, «Strumenti tarati» (Excel, da comunicare "
                     "all'organizzazione di manutenzione) e «Controllo semestrale» (PDF per reparto da firmare, MT CN 17).",
                     "Il Dossier mostra anche, a chi ha il permesso del modulo, la formazione richiesta dai processi "
-                    "(MOD.128), gli audit interni Part 145 (Sistema di gestione) e le NC Part 145 aperte (Anomalie).",
+                    "(MOD.128) e gli audit interni Part 145 (Sistema di gestione).",
                     "Nel Catalogo report, area «Qualità e PART 145»: tarature delle attrezzature, da sistemare, scadenze.",
                     "Scheda del mezzo, riquadro «Chi può usarlo»: le persone con l'abilitazione chiesta dalla categoria "
                     "(es. Carrelli elevatori → carrellista), con la scadenza; chi l'ha scaduta è segnato. La categoria si "

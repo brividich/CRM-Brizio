@@ -81,7 +81,6 @@ PROPOSTE: dict[str, list[tuple[str, str]]] = {
     "anomalie_menu": [
         ("Apertura segnalazione", "apertura_segnalazione"),
         ("Gestione anomalie", "gestione_anomalie_page"),
-        ("Non conformità", "anomalie_nc_lista"),
         ("Statistiche", "anomalie_statistiche_page"),
     ],
     "gestione_specifiche:lista": [
