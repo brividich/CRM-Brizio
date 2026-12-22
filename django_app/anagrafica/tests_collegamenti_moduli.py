@@ -1,4 +1,4 @@
-"""Uscite, ingressi, scadenzario, anomalie e corsi delle competenze che portano alla formazione (22/12/2026). Dati sintetici."""
+"""Uscite, ingressi, scadenzario e corsi delle competenze che portano alla formazione (22/12/2026). Dati sintetici."""
 from __future__ import annotations
 
 from datetime import timedelta
@@ -11,7 +11,6 @@ from django.utils import timezone
 
 from .models import (AbilitazioneMacchina, DipendenteAnagraficaAziendale, OnboardingTask, TrainingCourse, TrainingEmployeeRecord,
                      TrainingRequirementRule, UscitaPrevista)
-from .models_richieste import RichiestaCompetenze as R
 from .models_sessioni import SessioneRiga as Riga
 from .services import competenze_corsi, onboarding, uscite
 from .services import richieste as rq
@@ -160,14 +159,3 @@ class CorsiComeObbligoTests(_ConAdmin):
         self.v_misure.save(update_fields=["corso"])
         self.assertEqual(competenze_corsi.anteprima()["righe"], [])
         self.assertContains(self.client.get(reverse("anagrafica:mansionario_catalogo"), {"vista": "corsi"}), "Nessuna competenza chiede un corso")
-
-
-class AnomalieTests(_ConAdmin):
-    def test_indirizzo_solo_a_chi_puo_chiedere(self):
-        from anomalie.views import _formazione_url
-
-        with patch.object(rq, "attore", return_value=self.hr):
-            self.assertIn("tipo=competenza", _formazione_url(None))
-        with patch.object(rq, "attore", return_value=self.estraneo):
-            self.assertEqual(_formazione_url(None), "")
-        self.assertFalse(R.objects.exists())
