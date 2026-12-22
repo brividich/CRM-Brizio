@@ -218,26 +218,43 @@ def _scadenziario_legale(params: ReportParams) -> ReportResult:
         logger.warning("scadenziario legale: visite non disponibili", exc_info=True)
 
     try:
-        from assets.models import PeriodicVerification
+        from assets.models import PeriodicCheckType, PeriodicVerification
+        from assets.services.deadline_feed import checks_without_active_deadline
 
-        qs = PeriodicVerification.objects.filter(is_active=True)
+        # Verifiche degli impianti (una che adempie una scadenza amministrativa attiva e' gia'
+        # contata sotto) piu' le voci del vecchio registro non ancora diventate piani.
+        impianti = checks_without_active_deadline(
+            PeriodicCheckType.objects.filter(is_active=True, system__is_active=True))
+        registro = PeriodicVerification.objects.filter(is_active=True, is_legacy=False)
         voci.append(_conta(
             "Verifiche periodiche attrezzature e impianti", "D.Lgs. 81/08 art. 71, DM 11/04/2011",
-            qs.filter(next_verification_date__lt=oggi).count(),
-            qs.filter(next_verification_date__range=(oggi, limite)).count(), qs.count(),
-            "assets:periodic_verifications",
+            impianti.filter(next_due_date__lt=oggi).count()
+            + registro.filter(next_verification_date__lt=oggi).count(),
+            impianti.filter(next_due_date__range=(oggi, limite)).count()
+            + registro.filter(next_verification_date__range=(oggi, limite)).count(),
+            impianti.count() + registro.count(),
+            "assets:periodic_check_list",
         ))
     except Exception:
         logger.warning("scadenziario legale: verifiche non disponibili", exc_info=True)
 
     try:
-        from assets.models import AssetAdministrativeDeadline
+        from assets.services import deadline_feed
 
-        qs = AssetAdministrativeDeadline.objects.filter(is_active=True)
+        # Dal registro e dai piani: una scadenza spostata nei piani resta contata.
+        date_amm = [r.due_date for r in deadline_feed.administrative_dues()]
         voci.append(_conta(
             "Scadenze amministrative asset", "Libretti, revisioni, collaudi, certificazioni",
-            qs.filter(due_date__lt=oggi).count(), qs.filter(due_date__range=(oggi, limite)).count(), qs.count(),
-            "assets:maintenance_scadenze",
+            sum(1 for x in date_amm if x < oggi), sum(1 for x in date_amm if oggi <= x <= limite), len(date_amm),
+            "assets:maintenance_scadenze", "window=&plan_type=administrative",
+        ))
+        date_ord = [r.due_date for r in deadline_feed.collect(
+            start=None, end=None, today=oggi,
+            filters=deadline_feed.FeedFilters(kinds=frozenset({deadline_feed.KIND_ORDINARY})))]
+        voci.append(_conta(
+            "Manutenzioni programmate", "D.Lgs. 81/08 art. 71 c. 4",
+            sum(1 for x in date_ord if x < oggi), sum(1 for x in date_ord if oggi <= x <= limite), len(date_ord),
+            "assets:maintenance_scadenze", "window=&plan_type=ordinary",
         ))
     except Exception:
         logger.warning("scadenziario legale: scadenze asset non disponibili", exc_info=True)

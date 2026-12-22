@@ -275,7 +275,7 @@ def reports_dashboard(request: HttpRequest) -> HttpResponse:
             "month_label": _month_label(month_start),
             "period_label": f'{month_start.strftime("%d-%m-%Y")} - {month_end.strftime("%d-%m-%Y")}',
         }
-    from ..services.lavori_ticket import lavori_da_ticket
+    from ..services.lavori_ticket import lavori_da_ticket, ticket_straordinari
 
     # Straordinarie concluse nei ticket: entrano in costi, tempi e riepiloghi come gli OdL.
     done_workorder_rows = list(recent_done_workorders)
@@ -379,9 +379,11 @@ def reports_dashboard(request: HttpRequest) -> HttpResponse:
             "overdue_rows": overdue_rows[:8],
             "warning_rows": warning_rows[:8],
             "upcoming_rows": upcoming_rows[:8],
-            "open_count": open_workorders.count(),
+            # Straordinarie aperte nei ticket piu' i vecchi OdL rimasti aperti.
+            "open_count": open_workorders.count() + ticket_straordinari(conclusi=False, request=request).filter(
+                asset__asset_type__in=report_asset_types).count(),
             "late_count": late_open_workorders.count(),
-            "done_recent_count": len(done_workorder_rows),
+            "done_recent_count": len(done_rows),
             "done_ticket_count": len(done_ticket_rows),
             "total_cost": total_cost,
             "avg_duration_minutes": avg_duration_minutes,
@@ -395,6 +397,7 @@ def reports_dashboard(request: HttpRequest) -> HttpResponse:
             "missing_count": len(missing_rows),
             "pm_kpi": pm_kpi,
             "budget_kpi": budget_kpi,
+            "budget_in_uso": any(row.get("has_budget") for row in budget_kpi["rows"]),
             "budget_rows": budget_rows,
             # Stessi insiemi dei KPI: tipi di asset dell'ambito del report, ritardo con
             # la regola unica (soglia di SiteConfig, non 30 giorni fissi), chiusi da 90 gg.
@@ -404,6 +407,8 @@ def reports_dashboard(request: HttpRequest) -> HttpResponse:
             "late_workorders_url": _workorder_list_page_url(
                 status=WorkOrder.STATUS_OPEN, ritardo=1, tipo_asset=",".join(report_asset_types)
             ),
+            "open_tickets_url": f"{reverse('tickets:gestione_list')}?tipo=MAN",
+            "done_history_url": reverse("assets:maintenance_history"),
             "done_workorders_url": _workorder_list_page_url(
                 status=WorkOrder.STATUS_DONE, chiusi_dal=period_start_day.isoformat(),
                 tipo_asset=",".join(report_asset_types),

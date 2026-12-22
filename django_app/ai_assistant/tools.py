@@ -1461,6 +1461,27 @@ def _workorder_line(workorder) -> str:
     )
 
 
+def _maintenance_line(row, today: date) -> str:
+    """Manutenzione dei piani o verifica di impianto, dalla fonte comune delle scadenze."""
+    dove = f"{row.asset_tag} {row.asset_name}".strip() or row.target_label or "asset non specificato"
+    giorni = row.days_until(today)
+    quando = f"scaduta da {-giorni} giorni" if giorni < 0 else f"tra {giorni} giorni"
+    ditta = f", ditta {row.supplier}" if row.supplier else ""
+    return f"- {dove}: {row.title}, {row.kind_label}, prevista {_short_date(row.due_date)} ({quando}){ditta}"
+
+
+def _maintenance_done_line(occorrenza) -> str:
+    asset = occorrenza.asset
+    return f"- {asset.asset_tag} {asset.name}: {occorrenza.plan.label}, fatta il {_short_date(occorrenza.completed_on)}"
+
+
+def _repair_ticket_line(ticket) -> str:
+    asset = ticket.asset
+    ditta = f", ditta {ticket.delegato_fornitore}" if ticket.delegato_fornitore_id else ""
+    return (f"- {asset.asset_tag} {asset.name}: {ticket.numero_ticket} {ticket.titolo}, stato "
+            f"{ticket.get_stato_display()}{ditta}, aperto {_short_datetime(ticket.created_at)}")
+
+
 def _verification_line(verification) -> str:
     try:
         assets = list(verification.assets.all()[:3])
@@ -2269,7 +2290,8 @@ def _assets_context(request, prompt: str) -> RuntimeContext:
     if not _should_run(request, "assets", _wants_asset_context(prompt)):
         return RuntimeContext()
 
-    from assets.models import Asset, PeriodicVerification, WorkOrder
+    from assets.models import Asset, MaintenanceOccurrence, PeriodicVerification, WorkOrder
+    from assets.registro_permessi import MODULO_ODL
     from assets.views import _is_assets_admin
     from core.acl import user_can_modulo_action
 
@@ -2292,7 +2314,7 @@ def _assets_context(request, prompt: str) -> RuntimeContext:
     personal_scope = bool(re.search(r"\b(miei|mie|mio|personali|assegnati a me|assegnate a me)\b", text))
     filters: list[str] = []
 
-    from assets.services.visibilita import filtra as filtra_visibili
+    from assets.services.visibilita import filtra as filtra_visibili, filtra_per_asset
 
     # Ambito «Propri / team» del ruolo: l'assistente vede gli stessi asset dell'elenco.
     assets_qs = filtra_visibili(request, Asset.objects.select_related("asset_category"))
@@ -2373,7 +2395,8 @@ def _assets_context(request, prompt: str) -> RuntimeContext:
     # (stessa fonte delle pagine manutenzione).
     from assets.services import deadline_feed
 
-    if re.search(r"\b(scadut[aeio]|arretrat[aeio])\b", text):
+    _solo_scadute = bool(re.search(r"\b(scadut[aeio]|arretrat[aeio])\b", text))
+    if _solo_scadute:
         deadline_rows = deadline_feed.administrative_dues(
             asset_filter={"id__in": asset_ids_qs}, due_to=today - timedelta(days=1), exclude_retired=False
         )
@@ -2385,17 +2408,46 @@ def _assets_context(request, prompt: str) -> RuntimeContext:
         filters.append("scadenze<=30gg")
     deadline_rows = deadline_rows[:15]
 
-    workorder_qs = WorkOrder.objects.filter(asset_id__in=asset_ids_qs).select_related("asset", "supplier")
-    if re.search(r"\b(chius[ioe]|completat[ie])\b", text):
-        workorder_qs = workorder_qs.filter(status=WorkOrder.STATUS_DONE)
-        filters.append("odl=chiusi")
+    # Il lavoro di manutenzione sta nei piani (ordinaria), nelle verifiche degli impianti e nei
+    # ticket (straordinaria). Gli ordini di lavoro sono dismessi: solo quelli rimasti aperti.
+    from assets.services.lavori_ticket import ticket_straordinari
+
+    conclusi = bool(re.search(r"\b(chius[ieoa]|completat[ieoa]|fatt[ieoa]|eseguit[ieoa]|conclus[ieoa])\b", text))
+    repair_qs = ticket_straordinari(conclusi=conclusi, request=request).filter(
+        asset_id__in=asset_ids_qs).select_related("asset", "delegato_fornitore")
+    workorder_rows = []
+    if conclusi:
+        filters.append("manutenzioni=concluse")
+        fatte = MaintenanceOccurrence.objects.filter(
+            status=MaintenanceOccurrence.STATUS_DONE, asset_id__in=asset_ids_qs).select_related("asset", "plan")
+        maintenance_total = fatte.count()
+        maintenance_text = [_maintenance_done_line(o) for o in fatte.order_by("-completed_on", "-id")[:15]]
+        repair_qs = repair_qs.order_by("-closed_at", "-pk")
     else:
-        workorder_qs = workorder_qs.filter(status=WorkOrder.STATUS_OPEN)
-        filters.append("odl=aperti")
-    workorder_rows = list(workorder_qs.order_by("opened_at", "asset__asset_tag")[:15])
+        kinds = {deadline_feed.KIND_ORDINARY}
+        if deadline_feed.KIND_CHECK in deadline_feed.allowed_kinds(request):
+            kinds.add(deadline_feed.KIND_CHECK)
+        filters.append("manutenzioni=aperte" + ("" if _solo_scadute else "<=30gg"))
+        visibili = set(asset_ids_qs.values_list("id", flat=True))
+        righe = [
+            r for r in deadline_feed.collect(
+                start=None, end=today - timedelta(days=1) if _solo_scadute else horizon,
+                filters=deadline_feed.FeedFilters(kinds=frozenset(kinds)), today=today)
+            # Le verifiche senza asset (impianti generali) non sono «mie»: solo nell'ambito del modulo.
+            if (r.asset_id in visibili if r.asset_id else not personal_scope)
+        ]
+        maintenance_total = len(righe)
+        maintenance_text = [_maintenance_line(r, today) for r in righe[:15]]
+        repair_qs = repair_qs.order_by("created_at", "pk")
+        workorder_rows = list(
+            filtra_per_asset(request, WorkOrder.objects.filter(status=WorkOrder.STATUS_OPEN), MODULO_ODL)
+            .filter(asset_id__in=asset_ids_qs).select_related("asset", "supplier").order_by("opened_at", "id")[:15])
+    repair_total = repair_qs.count()
+    repair_rows = list(repair_qs[:15])
 
     verification_qs = (
-        PeriodicVerification.objects.filter(is_active=True, next_verification_date__lte=horizon, assets__id__in=asset_ids_qs)
+        PeriodicVerification.objects.filter(
+            is_active=True, is_legacy=False, next_verification_date__lte=horizon, assets__id__in=asset_ids_qs)
         .prefetch_related("assets")
         .distinct()
     )
@@ -2407,10 +2459,13 @@ def _assets_context(request, prompt: str) -> RuntimeContext:
         if deadline_rows
         else "Nessuna scadenza asset trovata nel periodo richiesto."
     )
-    workorder_lines = (
-        "\n".join(_workorder_line(workorder) for workorder in workorder_rows)
-        if workorder_rows
-        else "Nessun OdL trovato per i filtri richiesti."
+    maintenance_lines = "\n".join(maintenance_text) or "Nessuna manutenzione trovata per i filtri richiesti."
+    repair_lines = "\n".join(_repair_ticket_line(t) for t in repair_rows) or "Nessun ticket di manutenzione trovato."
+    # Vecchi ordini di lavoro: compaiono solo se ne resta qualcuno aperto.
+    workorder_block = (
+        f"Vecchi ordini di lavoro ancora aperti: {len(workorder_rows)}.\n"
+        + "\n".join(_workorder_line(workorder) for workorder in workorder_rows) + "\n\n"
+        if workorder_rows else ""
     )
     verification_lines = (
         "\n".join(_verification_line(verification) for verification in verification_rows)
@@ -2424,12 +2479,16 @@ def _assets_context(request, prompt: str) -> RuntimeContext:
             f"Ambito autorizzato: {'asset assegnati all utente corrente' if personal_scope else 'inventario visibile dal modulo'}.\n"
             f"Filtri applicati: {', '.join(filters)}.\n"
             f"Asset trovati: {len(asset_rows)}.\n"
-            "ISTRUZIONE RISPOSTA: elenca tutti gli asset, scadenze, OdL e verifiche qui sotto uno per uno. "
+            "ISTRUZIONE RISPOSTA: elenca tutti gli asset, scadenze, manutenzioni, ticket e verifiche qui sotto uno per uno. "
+            "Se le righe mostrate sono meno del totale, dillo. "
             "Non sintetizzare, non raggruppare, non inventare. "
             "Riporta codice, nome, categoria, stato, responsabile, reparto e collocazione.\n"
             f"{asset_lines}\n\n"
             f"Scadenze trovate: {len(deadline_rows)}.\n{deadline_lines}\n\n"
-            f"OdL trovati: {len(workorder_rows)}.\n{workorder_lines}\n\n"
+            f"Manutenzioni ordinarie e verifiche impianti: {maintenance_total} (mostrate {len(maintenance_text)}).\n"
+            f"{maintenance_lines}\n\n"
+            f"Manutenzioni straordinarie (ticket): {repair_total} (mostrate {len(repair_rows)}).\n{repair_lines}\n\n"
+            f"{workorder_block}"
             f"Verifiche trovate: {len(verification_rows)}.\n{verification_lines}"
         ),
         sources=("tool:assets:riepilogo",),
@@ -2440,6 +2499,8 @@ def _assets_context(request, prompt: str) -> RuntimeContext:
             "filters": filters,
             "asset_count": len(asset_rows),
             "deadline_count": len(deadline_rows),
+            "maintenance_count": maintenance_total,
+            "repair_ticket_count": repair_total,
             "workorder_count": len(workorder_rows),
             "verification_count": len(verification_rows),
         },

@@ -390,7 +390,7 @@ const AVAIL_URL_BASE='/tasks/api/asset/';
 const AVAIL_URL_SUFFIX='/availability/';
 const currentTaskId={{ task.id|default:"null" }};
 const severityLabels={ok:'Asset disponibile',warning:'Attenzione',block:'Conflitto'};
-const kindLabels={workorder:'OdL',verification:'Verifica',ticket:'Ticket',task:'Attivita',asset_status:'Stato asset'};
+const kindLabels={workorder:'OdL',verification:'Verifica',maintenance:'Manutenzione',ticket:'Ticket',task:'Attivita',asset_status:'Stato asset'};
 const pendingTimers={};
 function escHtml(v){return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\"/g,'&quot;').replace(/'/g,'&#39;');}
 function getDateInputs(){
