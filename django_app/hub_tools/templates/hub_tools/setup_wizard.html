@@ -233,7 +233,7 @@ body.theme-dark .sw-save-result.ok{color:#86efac}
         </div>
         <div class="sw-fg">
           <label>Password SQL</label>
-          <input type="password" id="f_db_password" value="{{ env.DB_PASSWORD|default:'' }}" placeholder="••••••••">
+          <input type="password" id="f_db_password" value="" autocomplete="new-password" placeholder="{% if segreti_impostati.DB_PASSWORD %}Già impostata: lascia vuoto per non cambiarla{% else %}Non impostata{% endif %}">
         </div>
       </div>
       <div class="sw-fg">
@@ -295,7 +295,7 @@ body.theme-dark .sw-save-result.ok{color:#86efac}
         </div>
         <div class="sw-fg">
           <label>Password di servizio</label>
-          <input type="password" id="f_ldap_service_password" value="{{ env.LDAP_SERVICE_PASSWORD|default:'' }}">
+          <input type="password" id="f_ldap_service_password" value="" autocomplete="new-password" placeholder="{% if segreti_impostati.LDAP_SERVICE_PASSWORD %}Già impostata: lascia vuoto per non cambiarla{% else %}Non impostata{% endif %}">
         </div>
       </div>
       <div class="sw-fg">
@@ -329,7 +329,7 @@ body.theme-dark .sw-save-result.ok{color:#86efac}
       </div>
       <div class="sw-fg">
         <label>Client Secret</label>
-        <input type="password" id="f_graph_client_secret" value="{{ env.GRAPH_CLIENT_SECRET|default:'' }}">
+        <input type="password" id="f_graph_client_secret" value="" autocomplete="new-password" placeholder="{% if segreti_impostati.GRAPH_CLIENT_SECRET %}Già impostata: lascia vuoto per non cambiarla{% else %}Non impostata{% endif %}">
       </div>
       <div class="sw-fg">
         <label>Site ID (SharePoint)</label>
@@ -389,7 +389,7 @@ body.theme-dark .sw-save-result.ok{color:#86efac}
         </div>
         <div class="sw-fg">
           <label>Password SMTP</label>
-          <input type="password" id="f_email_password" value="{{ env.EMAIL_HOST_PASSWORD|default:'' }}">
+          <input type="password" id="f_email_password" value="" autocomplete="new-password" placeholder="{% if segreti_impostati.EMAIL_HOST_PASSWORD %}Già impostata: lascia vuoto per non cambiarla{% else %}Non impostata{% endif %}">
         </div>
       </div>
       <div class="sw-tog">

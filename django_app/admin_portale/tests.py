@@ -2218,7 +2218,7 @@ class AdminPortaleReleaseOpsTests(TestCase):
             ) as mocked_run:
                 response = self.client.post(
                     url,
-                    data=json.dumps({"environment": "test", "command": "manage.py check"}),
+                    data=json.dumps({"environment": "test", "command": "manage.py check --settings=config.settings.prod"}),
                     content_type="application/json",
                 )
 
@@ -2229,11 +2229,77 @@ class AdminPortaleReleaseOpsTests(TestCase):
             self.assertIn("System check", payload["stdout"])
             argv = mocked_run.call_args.args[0]
             self.assertEqual(argv[0], str(deploy_root / "test" / "venv" / "Scripts" / "python.exe"))
-            self.assertEqual(argv[1:], ["manage.py", "check"])
+            self.assertEqual(argv[1:], ["manage.py", "check", "--settings=config.settings.prod"])
             self.assertEqual(mocked_run.call_args.kwargs["cwd"], str(deploy_root / "test" / "current" / "django_app"))
             env = mocked_run.call_args.kwargs["env"]
             self.assertEqual(env["DJANGO_SETTINGS_MODULE"], "config.settings.prod")
             self.assertEqual(env["PORTAL_SKIP_RUNTIME_BOOTSTRAP"], "1")
+        finally:
+            shutil.rmtree(deploy_root, ignore_errors=True)
+
+    def test_release_terminal_rifiuta_comandi_fuori_elenco(self):
+        """SEC-12: niente testo libero. PowerShell, `python -c` e varianti non partono."""
+        from core.models import AuditLog
+
+        self._login()
+        deploy_root = self._deploy_tree()
+        try:
+            url = reverse("admin_portale:api_release_terminal_command")
+            tentativi = [
+                "Get-ChildItem C:\\",
+                "whoami",
+                'python -c "import os"',
+                "py -m pip list",
+                "manage.py shell",
+                "manage.py check --settings=config.settings.prod; whoami",
+                "manage.py dbshell --settings=config.settings.prod",
+            ]
+            with patch("admin_portale.decorators.get_legacy_user", return_value=None), patch(
+                "admin_portale.views.release._release_deploy_base_dir",
+                return_value=deploy_root,
+            ), patch("admin_portale.views.subprocess.run") as mocked_run:
+                for comando in tentativi:
+                    with self.subTest(comando=comando):
+                        response = self.client.post(
+                            url,
+                            data=json.dumps({"environment": "test", "command": comando}),
+                            content_type="application/json",
+                        )
+                        self.assertEqual(response.status_code, 400)
+                        self.assertFalse(response.json()["ok"])
+                        self.assertIn("non ammesso", response.json()["error"])
+            mocked_run.assert_not_called()
+            self.assertTrue(AuditLog.objects.filter(azione="release_terminal_rifiutato").exists())
+        finally:
+            shutil.rmtree(deploy_root, ignore_errors=True)
+
+    def test_release_terminal_log_waitress_letto_senza_processi(self):
+        self._login()
+        deploy_root = self._deploy_tree()
+        try:
+            logs = deploy_root / "test" / "logs"
+            logs.mkdir(parents=True, exist_ok=True)
+            (logs / "waitress_stdout.log").write_text("riga uno\nriga due\n", encoding="utf-8")
+            url = reverse("admin_portale:api_release_terminal_command")
+            with patch("admin_portale.decorators.get_legacy_user", return_value=None), patch(
+                "admin_portale.views.release._release_deploy_base_dir",
+                return_value=deploy_root,
+            ), patch("admin_portale.views.subprocess.run") as mocked_run:
+                pagina = self.client.get(reverse("admin_portale:crea_release"))
+                comando = next(
+                    preset["command"]
+                    for preset in pagina.context["release_ops"]["terminal_presets"]
+                    if preset["label"] == "Tail waitress log"
+                )
+                response = self.client.post(
+                    url,
+                    data=json.dumps({"environment": "test", "command": comando}),
+                    content_type="application/json",
+                )
+            self.assertEqual(response.status_code, 200)
+            self.assertTrue(response.json()["command_ok"])
+            self.assertIn("riga due", response.json()["stdout"])
+            mocked_run.assert_not_called()
         finally:
             shutil.rmtree(deploy_root, ignore_errors=True)
 
@@ -2411,7 +2477,7 @@ class AdminPortaleSensitiveOperationSecurityTests(TestCase):
 
         response = self.client.post(
             url,
-            data=json.dumps({"environment": "test", "command": "manage.py check"}),
+            data=json.dumps({"environment": "test", "command": "manage.py check --settings=config.settings.prod"}),
             content_type="application/json",
         )
 
@@ -3647,6 +3713,68 @@ class AdminPortaleAuditLogTests(TestCase):
             AuditLog.objects.filter(azione="utente_delete").count(),
             count_before + 1,
         )
+
+    def _account_con_lettura(self):
+        from datetime import date
+
+        from procedure_refresh.models import (
+            AssignmentStatus,
+            CampaignStatus,
+            ProcedureAssignment,
+            ProcedureCampaign,
+            ProcedureDocument,
+            ProcedureRevision,
+            SourceType,
+        )
+
+        django_user = User.objects.create_user(username="target-audit", password="pass12345")
+        Profile.objects.update_or_create(
+            user=django_user,
+            defaults={"legacy_user_id": self.target_legacy.id, "legacy_ruolo_id": 6, "legacy_ruolo": "utente"},
+        )
+        documento = ProcedureDocument.objects.create(code="MT-DAT05-001", title="t", is_active=True)
+        revisione = ProcedureRevision.objects.create(
+            document=documento, revision_code="1", revision_date=date.today(),
+            effective_date=date.today(), source_type=SourceType.FILESERVER,
+            source_path="C:/share/x.pdf", file_name="x.pdf", is_current=True,
+        )
+        campagna = ProcedureCampaign.objects.create(
+            name="Refresh sintetico", status=CampaignStatus.CLOSED,
+            start_date=date.today(), due_date=date.today(), created_by=self.admin_user,
+        )
+        return ProcedureAssignment.objects.create(
+            campaign=campagna, revision=revisione, user=django_user,
+            status=AssignmentStatus.READ_CONFIRMED, due_date=date.today(), read_confirmed_at=timezone.now(),
+        )
+
+    def test_utente_con_prove_di_lettura_non_si_elimina(self):
+        """DAT-05: l'account con letture registrate si disattiva, non si elimina."""
+        from core.models import AuditLog
+        from procedure_refresh.models import ProcedureAssignment
+
+        lettura = self._account_con_lettura()
+        tid = self.target_legacy.id
+        response = self._do_post(
+            reverse("admin_portale:utente_delete", args=[tid]),
+            {"next": reverse("admin_portale:utenti_list")},
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(UtenteLegacy.objects.filter(id=tid).exists())
+        self.assertTrue(ProcedureAssignment.objects.filter(pk=lettura.pk).exists())
+        self.assertTrue(AuditLog.objects.filter(azione="utente_delete_rifiutata").exists())
+        self.assertFalse(AuditLog.objects.filter(azione="utente_delete").exists())
+
+    def test_eliminazione_in_blocco_salta_chi_ha_prove_di_lettura(self):
+        from procedure_refresh.models import ProcedureAssignment
+
+        lettura = self._account_con_lettura()
+        tid = self.target_legacy.id
+        self._do_post(
+            reverse("admin_portale:utenti_bulk_action"),
+            {"user_ids": [str(tid)], "bulk_mode": "delete"},
+        )
+        self.assertTrue(UtenteLegacy.objects.filter(id=tid).exists())
+        self.assertTrue(ProcedureAssignment.objects.filter(pk=lettura.pk).exists())
 
 
 @override_settings(LEGACY_AUTH_ENABLED=False, SECURE_SSL_REDIRECT=False)

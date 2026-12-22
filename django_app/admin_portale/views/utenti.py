@@ -1961,9 +1961,48 @@ def utente_create(request):
     return redirect("admin_portale:utenti_list")
 
 
+class UtenteConProveDiLettura(Exception):
+    """L'account ha prove di lettura: non si elimina, si disattiva."""
+
+    def __init__(self, prove: dict[str, int]):
+        self.prove = prove
+        super().__init__(_descrivi_prove_di_lettura(prove))
+
+
+# Prove che in audit dimostrano «questa persona ha letto»: eliminando l'account
+# sparivano a catena. (etichetta, app, modello, campo che punta all'account)
+_PROVE_DI_LETTURA = (
+    ("letture di procedure assegnate", "procedure_refresh", "ProcedureAssignment", "user_id"),
+    ("quiz sulle procedure", "procedure_refresh", "ProcedureQuizAttempt", "user_id"),
+    ("prese visione di schede di sicurezza", "schede_sicurezza", "PresaVisioneScheda", "operatore_id"),
+)
+
+
+def _prove_di_lettura_utente(django_user_id: int | None) -> dict[str, int]:
+    """Quante prove di lettura sono legate all'account (solo le voci presenti)."""
+    prove: dict[str, int] = {}
+    if not django_user_id:
+        return prove
+    for etichetta, app_label, nome_modello, campo in _PROVE_DI_LETTURA:
+        if not django_apps.is_installed(app_label):
+            continue
+        modello = django_apps.get_model(app_label, nome_modello)
+        quante = modello.objects.filter(**{campo: django_user_id}).count()
+        if quante:
+            prove[etichetta] = quante
+    return prove
+
+
+def _descrivi_prove_di_lettura(prove: dict[str, int]) -> str:
+    return ", ".join(f"{quante} {etichetta}" for etichetta, quante in prove.items())
+
+
 def _delete_legacy_user_with_dependencies(utente: UtenteLegacy) -> dict[str, int]:
     profile = Profile.objects.select_related("user").filter(legacy_user_id=utente.id).first()
     django_user_id = int(profile.user_id) if profile and profile.user_id else 0
+    prove = _prove_di_lettura_utente(django_user_id)
+    if prove:
+        raise UtenteConProveDiLettura(prove)
     asset_model = _asset_model()
     released_assets = 0
 
@@ -2132,12 +2171,15 @@ def utenti_bulk_action(request):
                 skipped = len(ids) - len(safe_ids)
                 deleted = 0
                 errors = 0
+                con_prove: list[int] = []
                 for uid in safe_ids:
                     try:
                         utente = UtenteLegacy.objects.filter(id=uid).first()
                         if utente:
                             _delete_legacy_user_with_dependencies(utente)
                             deleted += 1
+                    except UtenteConProveDiLettura:
+                        con_prove.append(uid)
                     except Exception:
                         _helpers.logger.exception("utenti_bulk_delete: errore uid=%s", uid)
                         errors += 1
@@ -2146,13 +2188,19 @@ def utenti_bulk_action(request):
                     "deleted": deleted,
                     "errors": errors,
                     "skipped_self": skipped,
+                    "non_eliminati_con_prove_di_lettura": con_prove,
                 })
                 parts = [f"Eliminati {deleted} utenti."]
                 if skipped:
                     parts.append(f"{skipped} saltati (utente corrente).")
+                if con_prove:
+                    parts.append(
+                        f"{len(con_prove)} non eliminati perché hanno prove di lettura "
+                        "(procedure o schede di sicurezza): si possono solo disattivare."
+                    )
                 if errors:
                     parts.append(f"{errors} errori durante l'eliminazione.")
-                if errors:
+                if errors or con_prove:
                     messages.warning(request, " ".join(parts))
                 else:
                     messages.success(request, " ".join(parts))
@@ -2337,6 +2385,18 @@ def utente_delete(request, user_id: int):
             },
         )
         messages.success(request, f"Utente #{user_id} eliminato definitivamente.")
+    except UtenteConProveDiLettura as exc:
+        log_action(
+            request,
+            "utente_delete_rifiutata",
+            "admin_portale",
+            {"target_legacy_user_id": int(user_id), "prove_di_lettura": exc.prove},
+        )
+        messages.error(
+            request,
+            f"{user_label} non si può eliminare: ha {exc} che sparirebbero con l'account. "
+            "Disattivalo: non entra più e le prove restano.",
+        )
     except Exception as exc:
         _helpers.logger.exception("utente_delete: errore eliminazione utente_id=%s", user_id)
         messages.error(request, f"Errore eliminazione utente: {exc}")

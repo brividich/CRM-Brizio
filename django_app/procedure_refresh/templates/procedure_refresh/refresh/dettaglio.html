@@ -121,7 +121,7 @@
     </div>
     {% endif %}
     <form method="post" action="{% url 'procedure_refresh:campaign_delete' pk=campaign.pk %}" class="rf-elimina">{% csrf_token %}
-      <label><input type="checkbox" required> Elimina definitivamente il refresh con tutte le sue letture (per i refresh di prova)</label>
+      <label><input type="checkbox" required> Elimina definitivamente il refresh (solo per i refresh di prova: se qualcuno ha già confermato una lettura o fatto un quiz non si elimina, si chiude)</label>
       <button class="cn-btn rf-btn-bad">Elimina</button>
     </form>
   </div>

@@ -266,8 +266,9 @@ body.theme-dark .release-terminal-status{color:var(--text-light)}
             </select>
             <input id="release-terminal-command" type="text"
                    value="{{ release_ops.terminal_presets.0.command }}"
-                   spellcheck="false" autocomplete="off"
-                   aria-label="Comando terminale">
+                   readonly spellcheck="false" autocomplete="off"
+                   title="La console esegue solo i comandi dell'elenco"
+                   aria-label="Comando che verrà eseguito (solo dall'elenco)">
             <button type="button" class="btn-create" id="release-terminal-run">
               Esegui
             </button>
