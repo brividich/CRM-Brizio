@@ -1,0 +1,111 @@
+{% extends "assets/base_shell.html" %}
+
+{% block title %}{{ system.name }} — Impianti{% endblock %}
+{% block assets_shell_head %}{% include "assets/components/periodic_check_styles.html" %}{% endblock %}
+{% block assets_shell_title %}{{ system.name }}{% endblock %}
+{% block assets_shell_subtitle %}{% if system.description %}<p>{{ system.description }}</p>{% endif %}{% endblock %}
+{% block assets_shell_toolbar %}
+  <a class="btn btn-secondary" href="{% url 'assets:periodic_check_systems' %}">‹ Impianti</a>
+  {% if can_configure %}<a class="btn btn-secondary" href="{% url 'assets:periodic_check_systems' %}?modifica={{ system.id }}#impianto">Modifica</a>{% endif %}
+  <a class="btn btn-secondary" href="{% url 'assets:guida' %}#impianti">? Guida</a>
+{% endblock %}
+
+{% block assets_shell_content %}
+<div class="md-page">
+  <div class="md-kpis pc-kpis">
+    <a class="md-kpi {% if stato == 'overdue' %}is-danger{% elif stato == 'ok' %}is-ok{% else %}is-warn{% endif %}" href="#verifiche"><span class="md-kpi-label">Stato</span><span class="md-kpi-value pc-kpi-date">{{ stato_label }}</span></a>
+    <a class="md-kpi" href="#verifiche"><span class="md-kpi-label">Prossima verifica</span><span class="md-kpi-value pc-kpi-date">{% if prossima %}{{ prossima|date:"d/m/Y" }}{% else %}—{% endif %}</span></a>
+    <a class="md-kpi {% if rilievi %}is-warn{% endif %}" href="#rilievi"><span class="md-kpi-label">Rilievi aperti</span><span class="md-kpi-value">{{ rilievi|length }}</span></a>
+    <a class="md-kpi" href="#asset"><span class="md-kpi-label">Costi ultimi 12 mesi</span><span class="md-kpi-value pc-kpi-date">€ {{ costi|floatformat:0 }}</span><span class="md-kpi-sub">sugli asset dell'impianto</span></a>
+  </div>
+
+  <section class="md-section" id="verifiche">
+    <div class="md-section-head"><h2>Verifiche</h2><span class="md-badge badge-muted">{{ righe|length }}</span></div>
+    {% if righe %}
+    <div class="md-scroll"><table class="md-table pc-table" data-fm-table-skip="1">
+      <thead><tr><th>Verifica</th><th>Stato</th><th>Prossima</th><th>Ultima</th><th>Chi la fa</th><th></th></tr></thead>
+      <tbody>{% for r in righe %}
+        <tr>
+          <td><a class="md-asset" href="{% url 'assets:periodic_check_type_detail' r.type.id %}">{{ r.type.name }}</a><span class="md-sub">{{ r.type.frequency_label }}{% if r.type.legal_reference %} · {{ r.type.legal_reference }}{% endif %}</span></td>
+          <td><span class="pc-state is-{{ r.state }}">{{ r.state_label }}</span></td>
+          <td class="md-nowrap">{% if r.type.next_due_date %}{{ r.type.next_due_date|date:"d/m/Y" }}{% else %}—{% endif %}</td>
+          <td class="md-nowrap">{% if r.last %}<a href="{% url 'assets:periodic_check_session_detail' r.last.id %}">{{ r.last.performed_on|date:"d/m/Y" }}</a><span class="md-sub">{{ r.last.get_outcome_display }}</span>{% else %}—{% endif %}</td>
+          <td>{{ r.type.performer_label|default:"—" }}</td>
+          <td class="md-right">{% if can_register %}<a class="btn btn-sm btn-primary" href="{% url 'assets:periodic_check_register' r.type.id %}">Registra</a>{% endif %}</td>
+        </tr>{% endfor %}
+      </tbody></table></div>
+    {% else %}<p class="md-empty">Nessuna verifica su questo impianto.{% if can_configure %} <a href="{% url 'assets:periodic_check_type_create' %}">Aggiungila</a>.{% endif %}</p>{% endif %}
+  </section>
+
+  {% if rilievi %}
+  <section class="md-section" id="rilievi">
+    <div class="md-section-head"><h2>Rilievi aperti</h2><span class="md-sub">dall'ultima verifica di ogni tipo</span></div>
+    <div class="md-scroll"><table class="md-table" data-fm-table-skip="1"><tbody>
+      {% for r in rilievi %}<tr><td>{{ r.label }}{% if r.note %}<span class="md-sub">{{ r.note }}</span>{% endif %}</td><td><a href="{% url 'assets:periodic_check_session_detail' r.session_id %}">{{ r.session.check_type.name }}, {{ r.session.performed_on|date:"d/m/Y" }}</a></td></tr>{% endfor %}
+    </tbody></table></div>
+  </section>
+  {% endif %}
+
+  <section class="md-section" id="documenti">
+    <div class="md-section-head"><h2>Fascicolo documenti</h2><span class="md-badge badge-muted">{{ documenti|length }}</span></div>
+    {% if documenti %}
+    <div class="md-scroll"><table class="md-table" data-fm-table-skip="1">
+      <thead><tr><th>Documento</th><th>Data</th><th>Scade il</th><th></th></tr></thead>
+      <tbody>{% for d in documenti %}
+        <tr>
+          <td><a class="md-asset" href="{% url 'assets:periodic_check_system_document' system.id d.id %}" target="_blank" rel="noopener">{{ d.title }}</a><span class="md-sub">{{ d.original_name }}</span></td>
+          <td class="md-nowrap">{% if d.issued_on %}{{ d.issued_on|date:"d/m/Y" }}{% else %}—{% endif %}</td>
+          <td class="md-nowrap">{% if d.expires_on %}<span class="pc-state is-{{ d.stato }}">{{ d.expires_on|date:"d/m/Y" }}</span>{% else %}non scade{% endif %}</td>
+          <td class="md-right">{% if can_configure %}<form method="post" data-hub-confirm="Eliminare il documento «{{ d.title }}»? Il file si cancella.">{% csrf_token %}<button class="btn btn-sm btn-secondary" name="elimina_documento" value="{{ d.id }}">Elimina</button></form>{% endif %}</td>
+        </tr>{% endfor %}
+      </tbody></table></div>
+    {% else %}<p class="md-empty">Nessun documento.</p>{% endif %}
+    {% if can_configure %}
+    <details {% if doc_form.errors %}open{% endif %} style="padding:12px 16px">
+      <summary class="btn btn-secondary btn-sm">+ Aggiungi documento</summary>
+      <form class="md-form" method="post" enctype="multipart/form-data" novalidate style="margin-top:12px">
+        {% csrf_token %}{{ doc_form.non_field_errors }}
+        <div class="md-grid-2">
+          {% include "assets/components/_md_field.html" with field=doc_form.title %}
+          {% include "assets/components/_md_field.html" with field=doc_form.file %}
+          {% include "assets/components/_md_field.html" with field=doc_form.issued_on %}
+          {% include "assets/components/_md_field.html" with field=doc_form.expires_on %}
+        </div>
+        <div class="md-form-actions"><button type="submit" class="btn btn-primary">Aggiungi</button></div>
+      </form>
+    </details>
+    {% endif %}
+  </section>
+
+  <section class="md-section" id="asset">
+    <div class="md-section-head"><h2>Asset dell'impianto</h2><span class="md-badge badge-muted">{{ asset|length }}</span></div>
+    {% if asset %}
+    <div class="md-scroll"><table class="md-table" data-fm-table-skip="1">
+      <thead><tr><th>Asset</th><th>Reparto</th><th>Stato</th></tr></thead>
+      <tbody>{% for a in asset %}<tr><td><a class="md-asset" href="{% url 'assets:asset_view' a.pk %}">{% firstof a.asset_tag a.name %}</a><span class="md-sub">{{ a.name }}{% if a.pk == system.asset_id %} · principale{% endif %}</span></td><td>{{ a.reparto|default:"—" }}</td><td>{{ a.get_status_display }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% else %}<p class="md-empty">Nessun asset collegato.{% if can_configure %} <a href="{% url 'assets:periodic_check_systems' %}?modifica={{ system.id }}#impianto">Collegali</a>.{% endif %}</p>{% endif %}
+  </section>
+
+  {% if ditte %}
+  <section class="md-section" id="ditte">
+    <div class="md-section-head"><h2>Chi fa le verifiche</h2></div>
+    <div class="md-scroll"><table class="md-table" data-fm-table-skip="1"><tbody>
+      {% for d in ditte %}<tr><td><strong>{{ d.nome }}</strong></td><td>{{ d.verifiche|join:", " }}</td></tr>{% endfor %}
+    </tbody></table></div>
+  </section>
+  {% endif %}
+
+  <section class="md-section" id="storico">
+    <div class="md-section-head"><h2>Ultime verifiche fatte</h2></div>
+    {% if storico %}
+    <div class="md-scroll"><table class="md-table" data-fm-table-skip="1">
+      <thead><tr><th>Data</th><th>Verifica</th><th>Esito</th><th>Eseguita da</th><th>Documenti</th></tr></thead>
+      <tbody>{% for s in storico %}<tr>
+        <td class="md-nowrap"><a href="{% url 'assets:periodic_check_session_detail' s.id %}">{{ s.performed_on|date:"d/m/Y" }}</a></td><td>{{ s.check_type.name }}</td><td>{{ s.get_outcome_display }}</td>
+        <td>{% firstof s.supplier s.technician "—" %}</td><td>{{ s.attachments.all|length }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% else %}<p class="md-empty">Nessuna verifica registrata.</p>{% endif %}
+  </section>
+</div>
+{% endblock %}

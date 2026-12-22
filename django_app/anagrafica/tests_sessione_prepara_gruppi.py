@@ -111,7 +111,8 @@ class PreparaGruppiTests(TestCase):
         r = self.client.get(reverse("anagrafica:formazione_sessione_prepara", args=[self.sess.pk]) + "?passo=giornate")
         self.assertContains(r, "Aula Prova già occupata 10:00–11:00")
         r = self.client.get(reverse("anagrafica:formazione_sessione_prepara", args=[self.sess.pk]) + "?passo=iscritti")
-        self.assertContains(r, "la sala Aula Prova ha 2 posti")
+        self.assertEqual(r.context["iscritti_dati"]["posti"], 2)
+        self.assertEqual(sum(p["iscritto"] for p in r.context["iscritti_dati"]["persone"]), 4)
 
     def test_sala_occupata_vista_da_reception_e_kickoff(self):
         self.sess.sala = self.sala

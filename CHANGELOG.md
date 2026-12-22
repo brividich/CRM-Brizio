@@ -9,6 +9,23 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Tema scuro: controllo automatico sulle pagine nuove (22/12/2026)
+- Una pagina o un CSS con colori fissi senza il corrispondente scuro fa fallire il test `core.test_dark_safety` e il release guard: il pacchetto non si crea finché non si rigenera (`tools/release_guard.ps1`).
+- `tools/gen_dark_block.py --tutti --check` elenca i file da sistemare, vede anche quelli non ancora in git, funziona nell'export del pacchetto e segnala due errori da correggere a mano: scuro che segue il PC e regole che non si applicano mai.
+- Nessuna migrazione, nessun `collectstatic`.
+
+### Registro accessi: il controllo giornaliero torna a finire (22/12/2026)
+- La verifica dell'archivio lavora a tempo (120 s per giro) e riprende dal sigillo che manca: prima ricontrollava 42 file in un colpo, veniva interrotta a 590 s e ripartiva all'infinito, con il ciclo mai concluso (`registro_log/archivio.py`, `registro_log/ciclo.py`). Un file interrotto a metà si salta per quel giorno.
+- «Archivio integro» diventa rosso e nasce un promemoria se il controllo giornaliero non finisce da più di 2 giorni; «Tutte le fonti rispondono» dice quali sono ferme (`stato.py`, `promemoria.py`). Guida: server che ha cambiato nome.
+
+### Scheda impianto (22/12/2026)
+- Ogni impianto ha una scheda con stato, verifiche, rilievi aperti, asset, ditte, storico e costi (`assets/services/impianti.py`); più asset per impianto, riquadro «Impianti e verifiche» nella scheda asset.
+- Fascicolo documenti dell'impianto con scadenze nello Scadenzario; verifiche impianti e documenti nella mail promemoria. Migrazione assets 0194.
+
+### Prepara l'edizione: iscritti senza ricaricare la pagina (22/12/2026)
+- Passo «Iscritti» in due elenchi affiancati (`_prepara_iscritti.html`): scelta multipla con clic, Maiusc+clic e «Seleziona i visibili», ricerca per nome e mansione, filtro per reparto, «Da formare / Da rinnovare / Tutti». «Iscrivi N» e «Togli N» spostano subito le persone e salvano in sottofondo, con «Annulla»; chi il server rifiuta torna al suo posto con il motivo.
+- Azioni JSON `iscrivi` e `togli` di `formazione_sessione_prepara_azione` (`formazione_preparazione.iscrivi_persone` / `togli_persone`): controllano anche prerequisiti, cessati e ritirati (`prerequisiti_mancanti_molti`). Nessuna migrazione né static.
+
 ### Scadenze amministrative nei piani di manutenzione (22/12/2026)
 - «Sposta nei piani»: corretti avvisi persi quando esisteva una vecchia riga spenta con lo stesso nome, falsi doppioni preselezionati per la sola sigla, ditta e documento obbligatorio non riportati, piani spenti che si riaccendevano. Nuovi: «una volta sola», «Forse doppione», «La tiene la verifica impianto».
 - Registrazione delle manutenzioni con durata, costo, numero e data del documento; i costi entrano in quelli dell'asset.

@@ -310,6 +310,9 @@ GUIDA = {
                     "Le scadenze amministrative nuove nascono nei piani e si registrano come le altre manutenzioni, con "
                     "documento obbligatorio, costo, durata, numero e data del documento. Scadono anche a macchina ferma. "
                     "Registrando una verifica impianto si chiudono insieme con «Adempimenti nei piani da registrare insieme».",
+                    "Verifiche periodiche → «Impianti»: ogni impianto ha la sua scheda con stato, verifiche, rilievi aperti, "
+                    "fascicolo documenti con scadenza, asset collegati, ditte, storico e costi. Verifiche e documenti in "
+                    "scadenza arrivano nella mail promemoria; nella scheda asset c'è «Impianti e verifiche».",
                     "Registrando una verifica, il campo «Scadenze amministrative da chiudere e rinnovare» chiude e "
                     "rinnova anche altre scadenze (es. certificati dello stesso asset): ognuna prende la data e i documenti "
                     "della verifica e passa alla prossima data (sua periodicità, altrimenti quella della verifica).",

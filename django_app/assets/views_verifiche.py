@@ -31,12 +31,14 @@ from .forms_verifiche import (
     PeriodicCheckIntakeConfigForm,
     PeriodicCheckRegisterForm,
     PeriodicCheckSessionEditForm,
+    PeriodicCheckSystemDocumentForm,
     PeriodicCheckSystemForm,
     PeriodicCheckTypeForm,
 )
 from .registro_permessi import MODULO_VERIFICHE
-from .services.visibilita import filtra_per_asset
+from .services.visibilita import filtra as filtra_asset_visibili, filtra_per_asset
 from .models import (
+    Asset,
     PeriodicCheckAttachment,
     PeriodicCheckCategory,
     PeriodicCheckIntakeConfig,
@@ -45,8 +47,10 @@ from .models import (
     PeriodicCheckResult,
     PeriodicCheckSession,
     PeriodicCheckSystem,
+    PeriodicCheckSystemDocument,
     PeriodicCheckType,
 )
+from .services import impianti
 from .services import periodic_checks as checks
 from .services import periodic_intake, periodic_stats
 from .views import _assets_shell_context, _validate_workorder_attachment_uploads
@@ -249,7 +253,7 @@ def periodic_check_list(request: HttpRequest) -> HttpResponse:
             })
         else:
             system = row["type"].system
-            group = groups.setdefault(system.id, {"name": system.name, "color": "", "rows": []})
+            group = groups.setdefault(system.id, {"name": system.name, "color": "", "rows": [], "system_id": system.id})
         group["rows"].append(row)
     category_chips = [
         {"key": str(c.id), "name": c.name, "color": c.color, "count": category_counts.get(c.id, 0)}
@@ -1276,7 +1280,7 @@ def _assign_categories(request: HttpRequest) -> HttpResponse:
 
 @login_required
 def periodic_check_systems(request: HttpRequest) -> HttpResponse:
-    if not can_manage_maintenance_plans(request):
+    if request.method == "POST" and not can_manage_maintenance_plans(request):
         return _deny(request, "Solo chi configura la manutenzione puo' gestire gli impianti.")
     edit_id = request.GET.get("modifica") or request.POST.get("system_id")
     instance = get_object_or_404(PeriodicCheckSystem, pk=edit_id) if edit_id else None
@@ -1287,14 +1291,79 @@ def periodic_check_systems(request: HttpRequest) -> HttpResponse:
                    {"system_id": saved.id, "created": instance is None, "name": saved.name},
                    oggetto_tipo="assets.periodic_check_system", oggetto_id=saved.id)
         messages.success(request, f"Impianto «{saved.name}» salvato.")
-        return redirect("assets:periodic_check_systems")
-    systems = PeriodicCheckSystem.objects.select_related("asset").annotate(types_count=Count("check_types"))
+        return redirect("assets:periodic_check_system_detail", system_id=saved.id)
+    today = timezone.localdate()
+    systems = list(
+        filtra_per_asset(request, PeriodicCheckSystem.objects.all(), MODULO_VERIFICHE)
+        .select_related("asset").prefetch_related(
+            Prefetch("check_types", queryset=PeriodicCheckType.objects.filter(is_active=True)), "documents", "assets")
+    )
+    for system in systems:
+        tipi = list(system.check_types.all())
+        system.types_count = len(tipi)
+        system.assets_count = len({a.pk for a in system.assets.all()} | ({system.asset_id} if system.asset_id else set()))
+        system.next_due = min((t.next_due_date for t in tipi if t.next_due_date), default=None)
+        system.state = impianti.stato_impianto(tipi, list(system.documents.all()), today)
+        system.state_label = checks.STATE_LABELS[system.state]
     return _render(request, "periodic_check_systems.html", {
         "page_title": "Impianti",
         "form": form,
         "editing": instance,
         "systems": systems,
     })
+
+
+@login_required
+def periodic_check_system_detail(request: HttpRequest, system_id: int) -> HttpResponse:
+    system = get_object_or_404(PeriodicCheckSystem.objects.select_related("asset"), pk=system_id)
+    can_configure = can_manage_maintenance_plans(request)
+    form = PeriodicCheckSystemDocumentForm(request.POST or None, request.FILES or None)
+    if request.method == "POST":
+        if not can_configure:
+            return _deny(request, "Solo chi configura la manutenzione puo' modificare il fascicolo.")
+        elimina = (request.POST.get("elimina_documento") or "").strip()
+        if elimina.isdigit():
+            documento = get_object_or_404(system.documents, pk=int(elimina))
+            dati = {"system_id": system.id, "documento": documento.title, "file": documento.original_name}
+            documento.delete()
+            log_action(request, "periodic_check_system_document_delete", "assets", dati,
+                       oggetto_tipo="assets.periodic_check_system", oggetto_id=system.id)
+            messages.success(request, f"Documento «{dati['documento']}» eliminato.")
+            return redirect("assets:periodic_check_system_detail", system_id=system.id)
+        if form.is_valid():
+            documento = form.save(commit=False)
+            documento.system = system
+            documento.original_name = Path(form.cleaned_data["file"].name).name[:255]
+            documento.uploaded_by = request.user
+            documento.save()
+            log_action(request, "periodic_check_system_document_add", "assets",
+                       {"system_id": system.id, "document_id": documento.id, "documento": documento.title},
+                       oggetto_tipo="assets.periodic_check_system", oggetto_id=system.id)
+            messages.success(request, f"Documento «{documento.title}» aggiunto al fascicolo.")
+            return redirect("assets:periodic_check_system_detail", system_id=system.id)
+    return _render(request, "periodic_check_system_detail.html", {
+        "page_title": system.name,
+        "system": system,
+        "doc_form": form,
+        **impianti.scheda(system, filtra_asset_visibili(request, Asset.objects.all(), MODULO_VERIFICHE)),
+    })
+
+
+@login_required
+def periodic_check_system_document_download(request: HttpRequest, system_id: int, document_id: int):
+    documento = get_object_or_404(PeriodicCheckSystemDocument, pk=document_id, system_id=system_id)
+    storage = documento.file.storage
+    if not documento.file.name or not storage.exists(documento.file.name):
+        return HttpResponse("Documento non trovato.", status=404)
+    nome = documento.original_name or Path(documento.file.name).name
+    log_action(request, "download_periodic_check_system_document", "assets",
+               {"system_id": system_id, "document_id": documento.id, "filename": nome},
+               oggetto_tipo="assets.periodic_check_system", oggetto_id=system_id)
+    return FileResponse(
+        storage.open(documento.file.name, "rb"),
+        as_attachment=not nome.lower().endswith((".pdf", ".png", ".jpg", ".jpeg")),
+        filename=nome, content_type=mimetypes.guess_type(nome)[0] or "application/octet-stream",
+    )
 
 
 @login_required

@@ -43,6 +43,7 @@ import os
 import shutil
 from datetime import date, datetime, timedelta
 from pathlib import Path
+from time import monotonic
 
 from django.conf import settings
 from django.utils import timezone
@@ -658,12 +659,39 @@ def verifica(sigilli) -> dict:
     return {"verificati": n, "rotti": rotti}
 
 
-def verifica_a_rotazione(quanti: int = 7 * len(flussi.TUTTI)) -> dict:
-    """Ogni giorno: i sigilli verificati da più tempo (tutto l'archivio ruota in qualche settimana)."""
+def verifica_a_rotazione(quanti: int = 7 * len(flussi.TUTTI), *, secondi: float | None = None, stato: dict | None = None,
+                         salva=None) -> dict:
+    """Ogni giorno: i sigilli verificati da più tempo (tutto l'archivio ruota in qualche settimana).
+
+    Con ``secondi`` si ferma tra un sigillo e l'altro quando il tempo è finito: ``restano`` dice quanti ne mancano e il
+    giro dopo riparte da ``stato`` (gli esiti parziali). ``salva(stato)`` è chiamata prima e dopo ogni sigillo: se il
+    lavoro viene ucciso a metà di un file, quel sigillo si salta per oggi invece di bloccare tutti gli altri.
+    """
     from .models import SigilloGiorno
 
-    coda = SigilloGiorno.objects.filter(eliminato_il__isnull=True).order_by("verificato_il", "giorno", "flusso")[:quanti]
-    return verifica(list(coda))
+    s = {"verificati": 0, "rotti": [], "saltati": [], "in_corso": None, **(stato or {})}
+    salva = salva or (lambda _s: None)
+    if s["in_corso"]:
+        logger.error("Registro accessi: verifica del sigillo %s interrotta a metà, saltato per oggi", s["in_corso"])
+        s["saltati"], s["in_corso"] = [*s["saltati"], s["in_corso"]], None
+    mezzanotte = timezone.localtime().replace(hour=0, minute=0, second=0, microsecond=0)
+    # Chi è già stato verificato oggi non si ripete: con un archivio piccolo il giro finisce prima di «quanti».
+    coda = list(SigilloGiorno.objects.filter(eliminato_il__isnull=True).exclude(pk__in=s["saltati"])
+                .exclude(verificato_il__gte=mezzanotte).order_by("verificato_il", "giorno", "flusso")
+                [:max(0, quanti - s["verificati"] - len(s["saltati"]))])
+    inizio, fatti = monotonic(), 0
+    for sigillo in coda:
+        if secondi is not None and fatti and monotonic() - inizio >= secondi:
+            break
+        s["in_corso"] = sigillo.pk
+        salva(s)
+        esito = verifica([sigillo])
+        fatti += 1
+        s["in_corso"] = None
+        s["verificati"] += 1
+        s["rotti"] = [*s["rotti"], *(g.isoformat() for g in esito["rotti"] if g.isoformat() not in s["rotti"])]
+        salva(s)
+    return {**s, "restano": len(coda) - fatti}
 
 
 def stato_giorni(sigilli) -> dict[date, dict]:

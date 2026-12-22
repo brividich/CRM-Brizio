@@ -1340,7 +1340,7 @@ GUIDA = {
                     "Iscritti: avvisi di ferie/assenze e di altri corsi nelle stesse ore; avviso se gli iscritti superano i posti della sala.",
                     "Gruppi: quanti (2–8), proposta a rotazione / per reparto / per mansione, calendario «stesso giorno orari diversi», «giorni diversi stesso orario» o «libero»; persone spostate trascinandole nella lavagna o in blocco dalla tabella. L'edizione resta una: giornate per gruppo («Gruppo N»), ognuno atteso solo alle sue; registro, chiusura e MOD.040 unici; chi si iscrive dopo va nel Gruppo 1.",
                     "Giornate: orario-tipo, pausa e giorni della settimana → «Genera le giornate»; «Aggiungi una giornata singola» per una data sparsa; confronto con le ore del corso.",
-                    "Iscritti: «Da formare per questo corso» con già spuntati scaduti e in scadenza → «Iscrivi i selezionati»; «Aggiungi un'altra persona» per gli altri.",
+                    "Iscritti: due elenchi, «Da iscrivere» (Da formare, Da rinnovare, Tutti) e «Iscritti». Clic per scegliere, Maiusc+clic per un intervallo, poi «Iscrivi N» o «Togli N»: si salva senza ricaricare la pagina e «Annulla» rimette com'era.",
                     "Pronta: cosa manca e, in aula, foglio firme, QR d'aula e locandina.",
                     "«Salta per ora» non perde niente; finché mancano giornate o iscritti l'edizione mostra «Riprendi la preparazione».",
                     "Le edizioni «Online: slide + test» usano il loro percorso: slide, test, invio.",

@@ -10,8 +10,8 @@
 {% endblock %}
 {% block assets_shell_toolbar %}
   <a class="btn btn-secondary" href="{% url 'assets:periodic_check_intake' %}">Cartella scansioni{% if intake_pending %} <span class="pc-flag is-ko">{{ intake_pending }}</span>{% endif %}</a>
+  <a class="btn btn-secondary" href="{% url 'assets:periodic_check_systems' %}">Impianti</a>
   {% if can_configure %}
-    <a class="btn btn-secondary" href="{% url 'assets:periodic_check_systems' %}">Impianti</a>
     <a class="btn btn-secondary" href="{% url 'assets:periodic_check_categories' %}">Categorie</a>
     <a class="btn btn-primary" href="{% url 'assets:periodic_check_type_create' %}">+ Nuova verifica</a>
   {% endif %}
@@ -90,7 +90,7 @@
   {% for group in groups %}
     <section class="md-section pc-system{% if group.color %} pc-group-cat is-{{ group.color }}{% endif %}">
       <div class="md-section-head">
-        <h2>{{ group.name }}</h2>
+        <h2>{% if group.system_id %}<a href="{% url 'assets:periodic_check_system_detail' group.system_id %}">{{ group.name }}</a>{% else %}{{ group.name }}{% endif %}</h2>
         <span class="md-badge badge-muted">{{ group.rows|length }}</span>
       </div>
       <div class="md-scroll">

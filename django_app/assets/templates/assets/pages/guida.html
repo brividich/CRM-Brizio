@@ -41,6 +41,7 @@ body.theme-dark .ag a{color:var(--link,#93c5fd)}
     <a href="#rinvio">Rinvio di una manutenzione</a>
     <a href="#scadenze-amministrative">Scadenze amministrative</a>
     <a href="#sposta-nei-piani">Spostare le scadenze nei piani</a>
+    <a href="#impianti">Scheda dell'impianto</a>
     <a href="#verifiche-collegate">Verifiche impianti, ditta e «Registra»</a>
     <a href="#registra-insieme">Registrare insieme su più asset</a>
     <a href="#fatta-oggi">«Fatta oggi» e segnalazione dal QR</a>
@@ -228,6 +229,17 @@ body.theme-dark .ag a{color:var(--link,#93c5fd)}
       <p>Le scadenze nuove (<span class="ag-btn">+ Nuova scadenza amministrativa</span>) nascono già nei piani. Quando il registro è vuoto, «Scadenze amministrative» apre lo Scadenzario con quelle dei piani. Le registra chi esegue manutenzioni: il documento è obbligatorio, e ci sono costo, durata, numero e data del documento. Gli adempimenti scadono anche se la macchina è ferma o in magazzino.</p>
       <p>Registrando una verifica impianto, «Adempimenti nei piani da registrare insieme» chiude anche quelli scelti, con la stessa data e gli stessi documenti.</p>
       <p class="ag-note">Non si cancella niente: la scadenza resta, non attiva, con il suo storico e la nota «Spostata nel piano…». Le scelte si ricontrollano al momento dello spostamento.</p>
+    </section>
+
+    <section class="ag-sec" id="impianti">
+      <h2>Scheda dell'impianto</h2>
+      <p>Verifiche periodiche &rsaquo; <span class="ag-btn">Impianti</span>, oppure il nome dell'impianto nell'elenco. La scheda raccoglie stato, prossima verifica, rilievi aperti, costi degli ultimi 12 mesi, verifiche con <span class="ag-btn">Registra</span>, documenti, asset, ditte e ultime verifiche.</p>
+      <ul>
+        <li><strong>Asset dell'impianto</strong>: un asset principale (quello che compare nelle scadenze) e gli altri collegati, da <span class="ag-btn">Modifica</span>. Nella scheda di ognuno compare il riquadro «Impianti e verifiche».</li>
+        <li><strong>Fascicolo documenti</strong>: progetto, dichiarazione di conformità, denuncia, libretto. Con «Scade il» il documento entra nello Scadenzario (scheda «Verifiche impianti») e pesa sullo stato da 30 giorni prima.</li>
+        <li><strong>Avvisi</strong>: verifiche e documenti scaduti o in scadenza arrivano nella mail promemoria della manutenzione.</li>
+      </ul>
+      <p class="ag-note">I rilievi sono quelli dell'ultima verifica di ogni tipo e restano segnalazioni. Impianti e documenti li modifica chi configura la manutenzione.</p>
     </section>
 
     <section class="ag-sec" id="verifiche-collegate">

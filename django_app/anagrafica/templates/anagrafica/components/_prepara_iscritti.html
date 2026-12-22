@@ -1,0 +1,245 @@
+{# Passo «Iscritti» del percorso Prepara: due elenchi affiancati, scelta multipla, salvataggio in sottofondo. #}
+<style>
+.pi-due{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
+@media (max-width:1080px){.pi-due{grid-template-columns:1fr}}
+.pi-col{border:1px solid var(--border,#d7e0ea);border-radius:12px;background:var(--surface,#fff);display:flex;flex-direction:column;min-width:0;overflow:hidden}
+.pi-h{padding:10px 12px;border-bottom:1px solid var(--border,#d7e0ea);display:flex;flex-direction:column;gap:8px}
+.pi-h h3{margin:0;font-size:14px;color:var(--fmd-navy,#0c2545)}
+.pi-r{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.fmd .sp-main .pi-r input[type=search]{flex:1 1 150px;min-width:0;width:auto;font:inherit;font-size:13px;padding:6px 10px;border:1px solid var(--border,#d7e0ea);border-radius:8px;background:var(--surface,#fff);color:inherit}
+.pi-chip{border:1px solid var(--border,#d7e0ea);background:none;border-radius:999px;padding:4px 11px;font:inherit;font-size:12.5px;cursor:pointer;color:inherit}
+.pi-chip[aria-pressed=true]{background:var(--fmd-navy,#0c2545);border-color:var(--fmd-navy,#0c2545);color:#fff}
+.pi-lista{height:420px;overflow-y:auto;padding:4px;user-select:none}
+.pi-p{display:grid;grid-template-columns:18px minmax(0,1fr) auto;gap:9px;align-items:center;padding:5px 8px;border-radius:8px;cursor:pointer;font-size:13px}
+.pi-p:hover{background:#f1f5f9}
+.pi-p.scelto{background:var(--accent-light,#fff4ea)}
+.pi-p.fermo{cursor:not-allowed;opacity:.65}
+.pi-p.attesa{opacity:.6}
+.fmd .sp-main .pi-lista input[type=checkbox]{margin:0;width:15px!important;height:15px!important;min-height:0!important;padding:0!important;pointer-events:none}
+.pi-p small{display:block;font-size:11.5px;color:var(--text-mid,#64748b)}
+.pi-dx{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;font-size:11.5px;text-align:right}
+.pi-f{padding:9px 12px;border-top:1px solid var(--border,#d7e0ea);display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12.5px}
+.pi-f .sp-sp{flex:1}
+.pi-esito{min-height:34px;box-sizing:border-box;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.pi-esito.err{background:#fdecec;color:#b91c1c}
+body.theme-dark .pi-h h3{color:#e2e8f0}
+body.theme-dark .pi-p:hover{background:#17233d}
+body.theme-dark .pi-p.scelto{background:rgba(255,107,0,.14)}
+body.theme-dark .pi-chip[aria-pressed=true]{background:#93c5fd;border-color:#93c5fd;color:#0b1220}
+body.theme-dark .pi-esito.err{background:rgba(239,68,68,.15);color:#fca5a5}
+</style>
+<h2>{{ n_passo }} · Iscritti</h2>
+<noscript><div class="sp-hint warn">Per scegliere le persone serve JavaScript: altrimenti usa la <a href="{% url 'anagrafica:formazione_sessione_iscritti' sessione.pk %}">pagina iscritti</a>.</div></noscript>
+<div class="sp-hint warn" id="pi-posti" hidden></div>
+<div class="sp-hint pi-esito" id="pi-esito" role="status" aria-live="polite">Clic sulle persone per sceglierle, Maiusc+clic per un intervallo. Si salva da solo.</div>
+
+<div class="pi-due" id="pi" data-url="{{ azione_url }}">
+  <section class="pi-col" data-lato="fuori" aria-label="Persone da iscrivere">
+    <div class="pi-h">
+      <h3>Da iscrivere</h3>
+      <div class="pi-r" role="group" aria-label="Chi mostrare">
+        <button type="button" class="pi-chip" data-vista="corso">Da formare <span></span></button>
+        <button type="button" class="pi-chip" data-vista="rinnovo">Da rinnovare <span></span></button>
+        <button type="button" class="pi-chip" data-vista="tutti">Tutti <span></span></button>
+      </div>
+      <div class="pi-r">
+        <input type="search" placeholder="Cerca nome o mansione, Invio sceglie il primo" aria-label="Cerca fra le persone da iscrivere">
+        <select class="sp-mini" data-no-search aria-label="Reparto"></select>
+      </div>
+    </div>
+    <div class="pi-lista" role="listbox" aria-multiselectable="true" aria-label="Persone da iscrivere"></div>
+    <div class="pi-f">
+      <button type="button" class="hr-btn hr-btn-sm hr-btn-ghost" data-tutti>Seleziona i visibili</button>
+      <button type="button" class="hr-btn hr-btn-sm hr-btn-ghost" data-nessuno>Nessuno</button>
+      <span class="sp-sp"></span>
+      <button type="button" class="hr-btn hr-btn-primary" data-vai></button>
+    </div>
+  </section>
+
+  <section class="pi-col" data-lato="dentro" aria-label="Iscritti">
+    <div class="pi-h">
+      <h3>Iscritti <span id="pi-n"></span></h3>
+      <div class="pi-r">
+        <input type="search" placeholder="Cerca fra gli iscritti" aria-label="Cerca fra gli iscritti">
+        <button type="button" class="pi-chip" data-avvisi aria-pressed="false" hidden></button>
+      </div>
+    </div>
+    <div class="pi-lista" role="listbox" aria-multiselectable="true" aria-label="Iscritti"></div>
+    <div class="pi-f">
+      <button type="button" class="hr-btn hr-btn-sm hr-btn-ghost" data-tutti>Seleziona i visibili</button>
+      <button type="button" class="hr-btn hr-btn-sm hr-btn-ghost" data-nessuno>Nessuno</button>
+      <span class="sp-sp"></span>
+      <button type="button" class="hr-btn hr-btn-outline" data-vai></button>
+    </div>
+  </section>
+</div>
+{% if candidati.non_idonei %}<div class="fmd-muted" style="font-size:12.5px;">Chi non ha i prerequisiti del corso si iscrive forzando dalla <a href="{% url 'anagrafica:formazione_sessione_iscritti' sessione.pk %}">pagina iscritti</a>, con traccia.</div>{% endif %}
+
+{{ iscritti_dati|json_script:"pi-dati" }}
+<script>
+(function(){
+  var D=JSON.parse(document.getElementById("pi-dati").textContent), radice=document.getElementById("pi");
+  var P=D.persone, per={}, coda=Promise.resolve(), inCorso=0;
+  P.forEach(function(p){per[p.id]=p; p.cerca=piatto(p.nome+" "+p.mansione);});
+  function piatto(s){return (s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");}
+  function esc(s){var d=document.createElement("i");d.textContent=s==null?"":s;return d.innerHTML.replace(/"/g,"&quot;");}
+  function $(id){return document.getElementById(id);}
+  function quanti(n,uno,tanti){return n+" "+(n===1?uno:tanti);}
+  var STATI={SCADUTO:["expired","Scaduto"],IN_SCADENZA_30:["warning","In scadenza ≤30gg"],IN_SCADENZA_90:["warning","In scadenza ≤90gg"],MAI_FREQUENTATO:["missing","Mai frequentato"]};
+  function rinnovo(p){return !!p.corso&&p.corso!=="MAI_FREQUENTATO";}
+
+  var lati={};
+  radice.querySelectorAll("[data-lato]").forEach(function(el){
+    var L=lati[el.dataset.lato]={el:el,dentro:el.dataset.lato==="dentro",lista:el.querySelector(".pi-lista"),
+      testo:el.querySelector("input[type=search]"),vai:el.querySelector("[data-vai]"),vista:"tutti",reparto:"",soloAvvisi:false,visti:[],ultimo:null};
+    L.lista.addEventListener("click",function(e){
+      var r=e.target.closest(".pi-p"); if(!r) return;
+      scegli(L,+r.dataset.id,e.shiftKey);
+    });
+    L.lista.addEventListener("keydown",function(e){
+      var r=e.target.closest(".pi-p"); if(!r) return;
+      if(e.key===" "||e.key==="Enter"){e.preventDefault();scegli(L,+r.dataset.id,e.shiftKey);fuoco(L,+r.dataset.id);}
+      else if(e.key==="ArrowDown"||e.key==="ArrowUp"){
+        var v=e.key==="ArrowDown"?r.nextElementSibling:r.previousElementSibling;
+        if(v&&v.classList.contains("pi-p")){e.preventDefault();v.focus();}
+      }
+    });
+    L.testo.addEventListener("input",function(){L.ultimo=null;disegna(L);});
+    L.testo.addEventListener("keydown",function(e){
+      if(e.key!=="Enter") return;
+      e.preventDefault();
+      var primo=L.visti.filter(libero)[0];
+      if(!L.testo.value.trim()||!primo) return;
+      primo.scelto=true; L.testo.value=""; disegna(L);
+    });
+    el.querySelector("[data-tutti]").addEventListener("click",function(){L.visti.filter(libero).forEach(function(p){p.scelto=true;});disegna(L);});
+    el.querySelector("[data-nessuno]").addEventListener("click",function(){P.forEach(function(p){if(p.iscritto===L.dentro)p.scelto=false;});disegna(L);});
+    L.vai.addEventListener("click",function(){vai(L);});
+  });
+  var F=lati.fuori, I=lati.dentro;
+
+  function libero(p){return !p.attesa&&(p.iscritto||!p.blocco);}
+  function fuoco(L,id){var r=L.lista.querySelector('[data-id="'+id+'"]');if(r)r.focus();}
+  function scegli(L,id,intervallo){
+    var p=per[id]; if(!libero(p)) return;
+    var a=L.visti.indexOf(per[L.ultimo]), b=L.visti.indexOf(p), v=!p.scelto;
+    if(intervallo&&a>=0) L.visti.slice(Math.min(a,b),Math.max(a,b)+1).filter(libero).forEach(function(x){x.scelto=v;});
+    else p.scelto=v;
+    L.ultimo=id; disegna(L);
+  }
+  function mostra(L,p){
+    if(p.iscritto!==L.dentro) return false;
+    if(!L.dentro){
+      if(L.vista==="corso"&&!p.corso) return false;
+      if(L.vista==="rinnovo"&&!rinnovo(p)) return false;
+      if(L.reparto&&p.reparto!==L.reparto) return false;
+    } else if(L.soloAvvisi&&!p.avvisi.length) return false;
+    return piatto(L.testo.value).split(/\s+/).every(function(t){return p.cerca.indexOf(t)>=0;});
+  }
+  function riga(L,p){
+    var dx="", st=STATI[p.corso];
+    if(L.dentro) dx='<span>'+esc(p.attesa?"Salvo…":p.stato)+'</span>';
+    else {
+      if(p.altrove) dx+='<span class="fm-pill fm-pill-warning" style="font-size:10px;">altra edizione</span>';
+      if(st) dx+='<span class="fm-pill fm-pill-'+st[0]+'">'+st[1]+'</span>';
+      if(p.scade) dx+='<span>'+esc(p.scade)+'</span>';
+    }
+    return '<div class="pi-p'+(p.scelto?" scelto":"")+(p.attesa?" attesa":"")+(libero(p)?"":" fermo")+'" role="option" tabindex="0" data-id="'+p.id+'" aria-selected="'+!!p.scelto+'"'+(libero(p)?"":' aria-disabled="true"')+'>'
+      +'<input type="checkbox" tabindex="-1" aria-hidden="true"'+(p.scelto?" checked":"")+(libero(p)?"":" disabled")+'>'
+      +'<span>'+esc(p.nome)+'<small>'+esc([p.reparto,p.mansione].filter(Boolean).join(" · ")||"—")+(!L.dentro&&p.blocco?" · "+esc(p.blocco):"")+'</small>'
+      +(p.avvisi.length?'<span class="sp-av">'+p.avvisi.map(function(a){return "<span>"+esc(a)+"</span>";}).join("")+'</span>':"")+'</span>'
+      +'<span class="pi-dx">'+dx+'</span></div>';
+  }
+  function disegna(L){
+    var y=L.lista.scrollTop;
+    L.visti=P.filter(function(p){return mostra(L,p);});
+    L.lista.innerHTML=L.visti.map(function(p){return riga(L,p);}).join("")
+      ||'<div class="sp-vuoto">'+(L.dentro?(P.some(function(p){return p.iscritto;})?"Nessun iscritto con questo filtro.":"Ancora nessun iscritto."):"Nessuna persona con questi filtri.")+'</div>';
+    L.lista.scrollTop=y;
+    var scelti=P.filter(function(p){return p.iscritto===L.dentro&&p.scelto;}), nascosti=scelti.filter(function(p){return L.visti.indexOf(p)<0;}).length;
+    L.vai.disabled=!scelti.length;
+    L.vai.textContent=(L.dentro?"Togli":"Iscrivi")+(scelti.length?" "+scelti.length:"")+(L.dentro?"":" →");
+    L.el.querySelector(".pi-f .sp-sp").textContent=nascosti?quanti(nascosti,"scelto","scelti")+" fuori dal filtro":"";
+  }
+  function conteggi(){
+    var fuori=P.filter(function(p){return !p.iscritto;}), dentro=P.filter(function(p){return p.iscritto;}), n=dentro.length;
+    var viste={corso:fuori.filter(function(p){return p.corso;}).length,rinnovo:fuori.filter(rinnovo).length,tutti:fuori.length};
+    F.el.querySelectorAll("[data-vista]").forEach(function(b){b.querySelector("span").textContent=viste[b.dataset.vista];b.setAttribute("aria-pressed",b.dataset.vista===F.vista);});
+    var av=dentro.filter(function(p){return p.avvisi.length;}).length, chip=I.el.querySelector("[data-avvisi]");
+    if(!av) I.soloAvvisi=false;
+    chip.hidden=!av; chip.textContent="Assenti o in altro corso "+av; chip.setAttribute("aria-pressed",I.soloAvvisi);
+    $("pi-n").textContent="· "+n+(D.posti?" / "+D.posti+" posti":"");
+    var lato=$("sp-n-iscritti"); if(lato) lato.textContent=n;
+    var av2=$("sp-avanti"); if(av2) av2.textContent=(n?"Avanti":"Salta per ora")+" →";
+    var box=$("pi-posti"), oltre=D.posti&&n>D.posti; box.hidden=!oltre;
+    if(oltre) box.textContent=n+" iscritti, la sala "+D.sala+" ha "+D.posti+" posti"+(D.gruppi?": al passo successivo li dividi in "+Math.max(2,Math.ceil(n/D.posti))+" gruppi.":".");
+  }
+  function tutto(){conteggi();disegna(F);disegna(I);}
+
+  function esito(testo,errore,annulla){
+    var e=$("pi-esito"); e.className="sp-hint pi-esito "+(errore?"err":"ok"); e.textContent=testo;
+    if(annulla){
+      var b=document.createElement("button"); b.type="button"; b.className="hr-btn hr-btn-sm hr-btn-ghost"; b.textContent="Annulla";
+      b.addEventListener("click",function(){b.disabled=true;annulla();}); e.appendChild(b);
+    }
+  }
+  function nomi(ps){return ps.length===1?ps[0].nome:quanti(ps.length,"persona","persone");}
+
+  function vai(L){
+    var ps=P.filter(function(p){return p.iscritto===L.dentro&&p.scelto&&!p.attesa;}); if(!ps.length) return;
+    var delicati=L.dentro?ps.filter(function(p){return p.conferma;}):[];
+    if(!delicati.length) return sposta(ps,!L.dentro);
+    var testo="Togliere "+nomi(ps)+" dagli iscritti? "+delicati.slice(0,5).map(function(p){return p.nome+" "+p.conferma;}).join("; ")
+      +(delicati.length>5?"; e altri "+(delicati.length-5):"")+". Rimettendoli, stato, nota e gruppo ripartono da capo.";
+    window.hubConfirm(testo,{ok:"Togli",tone:"danger"}).then(function(si){if(si)sposta(ps,false);});
+  }
+
+  /* Le persone passano subito nell'altro elenco; il salvataggio va in coda, uno alla
+     volta. Chi il server rifiuta torna dov'era, con il motivo. */
+  function sposta(ps,dentro,silenzioAnnulla){
+    ps.forEach(function(p){p.prima={stato:p.stato,conferma:p.conferma};p.iscritto=dentro;p.scelto=false;p.attesa=true;if(dentro){p.stato="Iscritto";p.conferma="";}});
+    inCorso++; tutto();
+    var dati=new FormData(); ps.forEach(function(p){dati.append("persone",p.id);});
+    var meta=document.querySelector("meta[name='csrf-token']");
+    coda=coda.then(function(){
+      return fetch(radice.dataset.url+(dentro?"iscrivi":"togli")+"/",{method:"POST",body:dati,credentials:"same-origin",
+        headers:{"X-CSRFToken":meta?meta.content:"","X-Requested-With":"XMLHttpRequest","Accept":"application/json"}});
+    }).then(function(r){
+      var json=(r.headers.get("content-type")||"").indexOf("json")>=0;
+      if(!json) throw new Error(r.redirected||r.status===403?"sessione scaduta o permesso mancante, ricarica la pagina":"il server non ha risposto come previsto ("+r.status+")");
+      return r.json().then(function(j){if(!r.ok)throw new Error(j.errore||j.detail||"errore "+r.status);return j;});
+    }).then(function(j){
+      var fatti={}; j.fatti.forEach(function(i){fatti[i]=1;});
+      var ok=ps.filter(function(p){return fatti[p.id];}), no=ps.filter(function(p){return !fatti[p.id];});
+      ps.forEach(function(p){p.attesa=false;});
+      if(dentro) ok.forEach(function(p){p.avvisi=(j.avvisi||{})[p.id]||[];});
+      no.forEach(function(p){indietro(p,dentro);if(dentro)p.blocco=j.saltati[p.id]||"non iscritto";});
+      var t=ok.length?(dentro?quanti(ok.length,"persona iscritta","persone iscritte"):quanti(ok.length,"persona tolta","persone tolte"))+".":"";
+      if(no.length) t+=(t?" ":"")+(dentro?"Non iscritti: ":"Non tolti: ")+no.map(function(p){return p.nome+" ("+(j.saltati[p.id]||"non salvato")+")";}).join("; ")+".";
+      esito(t,!!no.length,ok.length&&!silenzioAnnulla?function(){sposta(ok,!dentro,true);}:null);
+    }).catch(function(e){
+      ps.forEach(function(p){p.attesa=false;indietro(p,dentro);p.scelto=true;});
+      esito("Non salvato: "+(e instanceof TypeError?"rete non raggiungibile, riprova":e.message)+".",true);
+    }).then(function(){inCorso--;tutto();});
+  }
+  function indietro(p,dentro){p.iscritto=!dentro;p.stato=p.prima.stato;p.conferma=p.prima.conferma;}
+
+  /* Reparti, viste, avvisi */
+  var sel=F.el.querySelector("select"), rep={};
+  P.forEach(function(p){if(p.reparto)rep[p.reparto]=1;});
+  sel.innerHTML='<option value="">Tutti i reparti</option>'+Object.keys(rep).sort(function(a,b){return a.localeCompare(b,"it");}).map(function(r){return '<option value="'+esc(r)+'">'+esc(r)+'</option>';}).join("");
+  sel.addEventListener("change",function(){F.reparto=sel.value;F.ultimo=null;disegna(F);});
+  F.el.querySelectorAll("[data-vista]").forEach(function(b){b.addEventListener("click",function(){F.vista=b.dataset.vista;F.ultimo=null;tutto();});});
+  I.el.querySelector("[data-avvisi]").addEventListener("click",function(){I.soloAvvisi=!I.soloAvvisi;tutto();});
+
+  /* Cambio passo o uscita con un salvataggio in corso: prima si finisce. */
+  document.addEventListener("click",function(e){
+    var a=e.target.closest(".sp-steps a,.sp-foot a"); if(!a||!inCorso||e.ctrlKey||e.metaKey||e.button) return;
+    e.preventDefault(); coda.then(function(){if($("pi-esito").classList.contains("err"))return;location.href=a.href;});
+  });
+  window.addEventListener("beforeunload",function(e){if(inCorso){e.preventDefault();e.returnValue="";}});
+
+  F.vista=P.some(function(p){return !p.iscritto&&p.corso;})?"corso":"tutti";
+  tutto();
+})();
+</script>
