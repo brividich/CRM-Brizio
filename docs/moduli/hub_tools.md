@@ -23,3 +23,7 @@ Collezione di tool sotto `/admin-portale/hub/` protetti da `@legacy_admin_requir
 ## Ripristino del database disattivato (ottobre 2026)
 
 Il ripristino da Hub → «Database» è disattivato (`HUB_TOOLS_DB_RESTORE_ENABLED=False`, decisione del 16/10/2026): l'endpoint risponde 403 JSON `restore_disabled` e la pagina rimanda a Monitoring → «Backup e ripristino». Il ripristino si fa con il tool dedicato (`deployment/scripts/restore-host.ps1`). Il backup al volo resta.
+
+## «Riconfigura» senza password in pagina (dicembre 2026)
+
+La pagina `/hub/setup-wizard/` non riceve più i segreti del `.env` (password del database, di LDAP, della posta, segreto Graph e ogni chiave con `PASSWORD`, `SECRET`, `TOKEN`, `KEY` nel nome): la vista li toglie dal contesto e passa solo l'informazione «impostata / non impostata». Un campo lasciato vuoto conserva il valore attuale (`api_reconfigure`). Per cambiare una password basta scriverla; da questa pagina non si può più svuotarla.

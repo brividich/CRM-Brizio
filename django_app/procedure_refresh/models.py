@@ -358,9 +358,10 @@ class ProcedureAssignment(models.Model):
         related_name="assignments",
         verbose_name="Revisione",
     )
+    # PROTECT: una prova di lettura non deve sparire eliminando l'account (DAT-05).
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
-        on_delete=models.CASCADE,
+        on_delete=models.PROTECT,
         related_name="procedure_assignments",
         verbose_name="Utente",
     )
@@ -583,9 +584,10 @@ class ProcedureQuizAttempt(models.Model):
         related_name="quiz_attempts",
         verbose_name="Assegnazione",
     )
+    # PROTECT: una prova di lettura non deve sparire eliminando l'account (DAT-05).
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
-        on_delete=models.CASCADE,
+        on_delete=models.PROTECT,
         related_name="procedure_quiz_attempts",
         verbose_name="Utente",
     )

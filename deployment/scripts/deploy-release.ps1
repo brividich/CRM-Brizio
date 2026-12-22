@@ -14,7 +14,7 @@
     4b. Riallinea ACL su static\ e media\ per IIS_IUSRS (mitiga la perdita
         di ereditarieta NTFS dopo collectstatic --clear, che altrimenti
         fa rispondere 401 a IIS StaticFileModule su tutti i CSS/JS)
-    5. Esegue migrate
+    5. Backup completo del database se ci sono migrazioni da applicare, poi migrate
     6. Allinea schema legacy/runtime SQL Server
     7. Applica trigger SQL Server (trg_*.sql in automazioni/migrations/ e sql/)
     8. Riallinea assenze.tipo_assenza a Flessibilita su SQL Server
@@ -65,6 +65,7 @@ param(
 
     [switch]$AutoActivate,
     [switch]$SkipMigrate,
+    [switch]$SkipPreMigrateBackup,
     [switch]$SkipCollectStatic,
     [switch]$SkipSqlTriggers,
     [switch]$AllowEnvDrift
@@ -504,6 +505,88 @@ if ($paths.MediaPrivate -and (Test-Path $paths.MediaPrivate)) {
     }
 } else {
     Write-Log "  media_private inesistente, salto ACL scrittura: $($paths.MediaPrivate)" "WARN"
+}
+
+# ---------------------------------------------------------------------------
+# 5b. Backup completo del database SUBITO PRIMA delle migrazioni
+#     Senza questo passo una migrazione sbagliata lascia come unica via di
+#     ritorno il backup della notte: si perdono le ore di lavoro in mezzo.
+#     Il backup parte solo se ci sono migrazioni da applicare e gira con il
+#     codice della release ATTIVA (quello che conosce il database di adesso).
+#     In PROD un backup non riuscito ferma il deploy prima di toccare il DB.
+#     Emergenze: -SkipPreMigrateBackup (resta scritto nel log).
+# ---------------------------------------------------------------------------
+if (-not $SkipMigrate) {
+    $pendingBefore = -1
+    try {
+        $prevEAP = $ErrorActionPreference
+        $ErrorActionPreference = "Continue"
+        $planOutput = & "$($paths.Venv)\Scripts\python.exe" "$djangoApp\manage.py" showmigrations `
+            --settings=$settingsMod --plan 2>&1 | Out-String
+        $planExit = $LASTEXITCODE
+        $ErrorActionPreference = $prevEAP
+        if ($planExit -eq 0) {
+            $pendingBefore = @(($planOutput -split "`n") | Where-Object { $_ -match "^\s*\[ \]" }).Count
+        }
+    }
+    catch {
+        $ErrorActionPreference = "Stop"
+        $pendingBefore = -1
+    }
+
+    $currentDjangoApp = "$($paths.Current)\django_app"
+    if ($pendingBefore -eq 0) {
+        Write-Log "[5b] Nessuna migrazione da applicare: backup pre-migrazione non necessario." "INFO"
+    }
+    elseif ($SkipPreMigrateBackup) {
+        Write-Log "[5b] Backup pre-migrazione SALTATO (flag -SkipPreMigrateBackup): se una migrazione va male si torna solo al backup della notte." "WARN"
+    }
+    elseif (-not (Test-Path "$currentDjangoApp\manage.py")) {
+        Write-Log "[5b] Nessuna release attiva (prima installazione): nessun database da salvare prima delle migrazioni." "WARN"
+    }
+    else {
+        if ($pendingBefore -gt 0) {
+            Write-Log "[5b] $pendingBefore migrazioni da applicare: backup completo del database prima di procedere..." "STEP"
+        } else {
+            Write-Log "[5b] Elenco delle migrazioni non leggibile: per prudenza backup completo del database prima di procedere..." "STEP"
+        }
+        $backupOk = $false
+        $backupOutput = ""
+        $origDirBackup = $PWD
+        try {
+            $prevEAP = $ErrorActionPreference
+            $ErrorActionPreference = "Continue"
+            Set-Location $currentDjangoApp
+            $backupOutput = & "$($paths.Venv)\Scripts\python.exe" "$currentDjangoApp\manage.py" hub_backup `
+                --type full --settings=$settingsMod 2>&1 | Out-String
+            $backupExit = $LASTEXITCODE
+            $ErrorActionPreference = $prevEAP
+            # hub_backup: 0 = OK, 1 = con avvisi, 2 = fallito. Un errore di configurazione
+            # esce anch'esso con 1: per questo serve anche la riga "esito:" del backup.
+            $backupOk = (($backupExit -eq 0) -or ($backupExit -eq 1)) -and ($backupOutput -match "esito:\s+(OK|WARNING)")
+        }
+        catch {
+            $ErrorActionPreference = "Stop"
+            $backupOutput = "$backupOutput`n$_"
+        }
+        finally {
+            Set-Location $origDirBackup
+        }
+        ($backupOutput -split "`n") | Where-Object { $_.Trim() } | ForEach-Object { Write-Log "  $($_.TrimEnd())" "INFO" }
+
+        if ($backupOk) {
+            Write-Log "Backup pre-migrazione completato e verificato. Per tornare indietro: manage.py hub_restore_plan." "SUCCESS"
+        }
+        elseif ($Environment -eq "prod") {
+            Write-Log "Backup pre-migrazione NON riuscito: deploy fermato PRIMA delle migrazioni. Il database non e' stato toccato." "ERROR"
+            Write-Log "Sistemare il backup (manage.py hub_backup_doctor) e rilanciare; solo in emergenza -SkipPreMigrateBackup." "WARN"
+            Remove-Item $releaseDir -Recurse -Force
+            exit 1
+        }
+        else {
+            Write-Log "Backup pre-migrazione non riuscito in TEST: si prosegue (in PROD il deploy si sarebbe fermato)." "WARN"
+        }
+    }
 }
 
 # ---------------------------------------------------------------------------

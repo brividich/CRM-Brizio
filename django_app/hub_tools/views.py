@@ -574,6 +574,17 @@ def _render_text_guide_html(guide: dict, content: str) -> str:
 </html>"""
 
 
+# Chiavi del .env che «Riconfigura» non deve mai stampare nella pagina.
+_ENV_CHIAVI_SEGRETE = ("DB_PASSWORD", "LDAP_SERVICE_PASSWORD", "GRAPH_CLIENT_SECRET", "EMAIL_HOST_PASSWORD")
+_ENV_PAROLE_SEGRETE = ("PASSWORD", "SECRET", "TOKEN", "KEY", "CREDENTIAL", "PWD")
+
+
+def _env_chiave_segreta(chiave: str) -> bool:
+    """True per le chiavi del .env il cui valore non deve arrivare al browser."""
+    nome = str(chiave or "").upper()
+    return nome in _ENV_CHIAVI_SEGRETE or any(parola in nome for parola in _ENV_PAROLE_SEGRETE)
+
+
 def _read_env() -> dict:
     """Legge il file .env e restituisce un dizionario chiaveâ†’valore (senza virgolette)."""
     values = {}
@@ -1038,7 +1049,17 @@ def homepage_builder_tool(request):
 def setup_wizard_hub(request):
     """Mostra il Setup Wizard precompilato con i valori del .env corrente."""
     env = _normalize_env_booleans(_read_env())
-    return render(request, "hub_tools/setup_wizard.html", {"env": env})
+    # Le password di sistema NON vanno nella pagina: nemmeno in un campo di tipo
+    # password, perche' il valore resta leggibile nell'HTML (sorgente, cache del
+    # browser, estensioni, strumenti di sviluppo). La pagina sa solo SE una
+    # password e' impostata; un campo lasciato vuoto la conserva (api_reconfigure).
+    segreti_impostati = {chiave: bool(env.get(chiave)) for chiave in _ENV_CHIAVI_SEGRETE}
+    env_pagina = {chiave: valore for chiave, valore in env.items() if not _env_chiave_segreta(chiave)}
+    return render(
+        request,
+        "hub_tools/setup_wizard.html",
+        {"env": env_pagina, "segreti_impostati": segreti_impostati},
+    )
 
 
 # â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
