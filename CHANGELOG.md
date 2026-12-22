@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+## 1.39.0 - 2026-12-22
+
+### Release: versione 1.39.0
+- Bump di versione 1.38.0 → 1.39.0 con `tools/bump_version.py`. Il tag `prod-v1.39.0` va messo al deploy.
+
 ### Organizzazione: catalogo delle mansioni e reparto unico (22/12/2026)
 - **Carica il catalogo** (Reparti e capi, solo amministratori): dall'Excel della Qualità aggiorna reparti, responsabili, centri di costo e mansioni, con prova, scelte sui dubbi e caricamento (`services/struttura_catalogo.py`, `views_capi_reparti.catalogo_struttura`, `catalogo_struttura.html`). Capi, persone, livelli e storico restano; niente si cancella.
 - **Un livello solo**: quando ogni area coincide col suo reparto le aree non si vedono e non si scelgono più; il centro di costo sta nel reparto (`services/reparto_unico.py`, tag `reparto_unico_attivo`, `aree_list.html`, scheda e creazione dipendente, `views/struttura.py`, `views/dipendenti.py`, `services/assegnazioni.py`).
