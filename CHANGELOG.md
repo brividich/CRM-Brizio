@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Controllo dimensionale: comandi dentro il 3D (22/12/2026)
+- **Barra a icone nel riquadro 3D** (vista, quote, strumenti) al posto dei pulsanti sopra; «?» elenca comandi e tasti. Nella colonna piccola solo i comandi della vista.
+- **Cubo delle viste** (facce, spigoli, angoli) con gli assi del programma, vista precedente, tastiera, movimenti graduali; si ruota attorno al punto toccato; nella colonna la rotella non blocca più la pagina.
+- **«◀ fuori ▶»** fra le quote fuori, etichetta al passaggio (valore, limiti, Cpk), clic su foro o faccia = la sua quota, menu del tasto destro (taglia qui, misura da qui, segnala anomalia); sul tablet pressione lunga.
+- 3D con sfondo scuro nel tema scuro (l'immagine scaricata resta bianca). File: `aq_modello3d.js`, `aq_disegno.css`, `analisi_quote.css`, `quote.html`, `quota.html`, guide. Nessuna migrazione; serve `collectstatic`.
+
 ### Formazione: giornate, iscritti e presenze senza ricaricare la pagina (22/12/2026)
 - **Prepara l'edizione, «Giornate»**: aggiungere, generare, copiare, togliere (anche più giornate insieme), cambiare sala e programma si salvano in sottofondo; tabella, avvisi, ore, riepilogo e passi si aggiornano da soli. «Modifica» in riga per data, orario e pausa, bloccata con presenze registrate. Conferma con presenze e prenotazioni Outlook che si perdono (`views_prepara_giornate.py`, `_prepara_giornate*.html`).
 - **Pagina Iscritti**: scelta multipla, «Imposta stato o esito…» e «Togli N»; modifica, turni e iscrizioni in sottofondo. Prima dei completamenti si vede chi va a libretto e chi resta com'era, col motivo; forzatura solo per le persone spuntate, tracciata per ciascuna. L'iscrizione in blocco dalla pagina controlla i prerequisiti. Data completamento vuota = ultima presenza, altrimenti fine edizione (`services/formazione_iscrizioni.py`, `_iscritti_azioni.html`, `_iscritti_riga.html`).
