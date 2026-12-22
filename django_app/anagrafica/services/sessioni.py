@@ -1124,6 +1124,26 @@ def fine_prevista(sessione: S):
     return max(date_) if date_ and sessione.aperta else None
 
 
+def scadenze(attore=None) -> list[dict]:
+    """Per lo scadenzario: ogni persona di una sessione aperta con la sua prossima fine prevista.
+
+    ``attore``: solo le sessioni che può aprire; ``None`` = tutte (raccolta di sistema)."""
+    base = S.objects.all() if attore is None else visibili(attore)
+    elenco = list(base.filter(stato__in=S.STATI_APERTI).select_related("richiesta__mansione", "richiesta__competenza", "percorso")
+                  .prefetch_related("righe").distinct())
+    prefetch_related_objects([s for s in elenco if s.richiesta.competenza_id], "richiesta__altre_competenze")
+    segna_usciti(elenco)
+    out = []
+    for s in elenco:
+        rendiconto = s.percorso.al if manca_rendiconto(s) else None
+        per_persona: dict[int, list] = {}
+        for r in righe_attive(s):
+            if not r.fatta:
+                per_persona.setdefault(r.legacy_anagrafica_id, []).extend(d for d in (r.fine_prevista, rendiconto) if d)
+        out += [{"legacy_id": pid, "data": min(date_), "sessione": s} for pid, date_ in per_persona.items() if date_]
+    return out
+
+
 def in_ritardo(sessione: S) -> bool:
     if not sessione.aperta or tutti_usciti(sessione):
         return False

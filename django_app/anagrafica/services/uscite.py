@@ -62,11 +62,38 @@ def _chi_sa_cosa(ids: set[int]) -> dict[tuple, dict]:
             continue
         chiave = ("a", a.asset_id) if a.asset_id else ("c", a.competenza_id)
         nome = (a.competenza.display or a.competenza.competenza_key) if a.competenza_id else str(a.asset)
-        out.setdefault(chiave, {"nome": nome, "tipo": "mansione", "persone": set()})["persone"].add(a.legacy_anagrafica_id)
+        out.setdefault(chiave, {"nome": nome, "tipo": "mansione", "chiave": chiave, "persone": set()})["persone"].add(a.legacy_anagrafica_id)
     for lid, assegnati in ruoli_in_essere(ids).items():
         for r in assegnati:
             out.setdefault(("r", r.ruolo_id), {"nome": r.ruolo.nome, "tipo": "ruolo", "persone": set()})["persone"].add(lid)
     return out
+
+
+def collega_formazione(righe: list[dict], *, ritorno: str) -> None:
+    """A ogni mansione che resterebbe scoperta la richiesta già aperta per chi prende le consegne, o il link per farla."""
+    from ..models import CompetenzaSkm
+    from . import mansionario_struttura as mstr
+    from . import richieste as rq
+
+    voci = [(r, d) for r in righe for d in r["scoperte"] if d["tipo"] == "mansione"]
+    if not voci:
+        return
+    per_asset, attive = {}, set()
+    for pk, asset_id in CompetenzaSkm.objects.filter(attiva=True, tipo__in=mstr.TIPI_MANSIONE).values_list("pk", "asset_id"):
+        attive.add(pk)
+        if asset_id:
+            per_asset.setdefault(asset_id, pk)
+    for _r, d in voci:
+        tipo, pk = d["chiave"]
+        d["mansione_id"] = per_asset.get(pk) if tipo == "a" else (pk if pk in attive else None)
+    aperte = rq.aperte_su_mansioni({r["affianca_id"] for r, _d in voci}, {d["mansione_id"] for _r, d in voci if d["mansione_id"]})
+    for r, d in voci:
+        if not d["mansione_id"]:
+            continue
+        d["richiesta"] = aperte.get((r["affianca_id"], d["mansione_id"]))
+        d["url_chiedi"] = rq.url_nuova(
+            tipo="aggiunta", mansione=d["mansione_id"], persona=r["affianca_id"], livello="U", da=ritorno,
+            motivazione=f"Passaggio di consegne: {r['nome']} esce il {r['quando']:%d/%m/%Y} ({r['fonte_label']}).")
 
 
 def calcola(*, eta: int = ETA_PREDEFINITA, anni: int = 5, oggi: date | None = None) -> dict:
@@ -116,7 +143,7 @@ def calcola(*, eta: int = ETA_PREDEFINITA, anni: int = 5, oggi: date | None = No
         if len(restano) > 1:
             continue
         for lid in voce["persone"] & in_uscita:
-            dettaglio = {"nome": voce["nome"], "tipo": voce["tipo"],
+            dettaglio = {"nome": voce["nome"], "tipo": voce["tipo"], "chiave": voce.get("chiave"),
                          "resta": nomi.get(next(iter(restano)), "") if restano else ""}
             per_id[lid]["una_sola" if restano else "scoperte"].append(dettaglio)
     for r in righe:

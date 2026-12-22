@@ -6,6 +6,7 @@
 {% block extra_head %}
 {% include "anagrafica/components/_hr_restyle.html" %}
 <link rel="stylesheet" href="{% static 'anagrafica/css/formazione_design.css' %}?v=18">
+<style>.usc-form{ display:flex; width:max-content; margin:3px 0 9px; } .usc-form:last-child{ margin-bottom:0; }</style>
 {% endblock %}
 
 {% block subnav %}{% include "anagrafica/components/subnav.html" %}{% endblock %}
@@ -66,7 +67,7 @@
               <td data-sort-value="{{ r.eta|default_if_none:'' }}">{{ r.eta|default_if_none:"—" }}</td>
               <td data-sort-value="{{ r.quando|date:'Y-m-d' }}" class="fmd-nowrap">{{ r.quando|date:"d/m/Y" }}
                 <span class="fmd-cell-sub" style="display:block;{% if r.passata %}color:#b45309;{% endif %}">{{ r.fonte_label }}{% if r.passata %} · data passata{% endif %}</span></td>
-              <td>{% for d in r.scoperte %}<span class="fmd-badge fmd-b-amber fmd-voce">{% if d.tipo == "ruolo" %}Ruolo: {% endif %}{{ d.nome }}</span>{% empty %}<span class="fmd-muted">—</span>{% endfor %}</td>
+              <td>{% for d in r.scoperte %}<span class="fmd-badge fmd-b-amber fmd-voce">{% if d.tipo == "ruolo" %}Ruolo: {% endif %}{{ d.nome }}</span>{% if d.richiesta %}<a class="fmd-act usc-form" href="{% url 'anagrafica:richiesta' d.richiesta.pk %}">{{ d.richiesta.codice }} · {{ d.richiesta.get_stato_display|lower }}</a>{% elif d.url_chiedi %}<a class="fmd-act usc-form" href="{{ d.url_chiedi }}" title="{% if r.affianca %}Richiesta già compilata per {{ r.affianca }}{% else %}Richiesta già compilata: scegli tu la persona{% endif %}">Chiedi formazione</a>{% endif %}{% empty %}<span class="fmd-muted">—</span>{% endfor %}</td>
               <td>{% for d in r.una_sola %}<span class="fmd-voce-riga">{% if d.tipo == "ruolo" %}Ruolo: {% endif %}{{ d.nome }} <span class="fmd-cell-sub">{{ d.resta }}</span></span>{% empty %}<span class="fmd-muted">—</span>{% endfor %}</td>
               <td data-sort-value="{{ r.affianca }}">
                 <button type="button" class="fmd-act" data-uscita="{{ r.legacy_id }}" data-nome="{{ r.nome }}" data-data="{{ r.data_indicata|date:'Y-m-d' }}" data-affianca="{{ r.affianca_id|default_if_none:'' }}" data-nota="{{ r.nota }}" title="Indica data e consegne">✎ {% if r.affianca %}{{ r.affianca }}{% else %}Indica{% endif %}</button>

@@ -293,6 +293,28 @@ def abilitazione(mansione: CompetenzaSkm, legacy_id: int) -> AbilitazioneMacchin
     return AbilitazioneMacchina.objects.filter(legacy_anagrafica_id=legacy_id, in_lista=True, **chiave).first()
 
 
+def aperte_su_mansioni(persone, mansioni) -> dict[tuple[int, int], R]:
+    """``{(persona, mansione): richiesta}`` delle assegnazioni ancora aperte, anche se chieste per un gruppo."""
+    persone = {int(p) for p in persone if p}
+    out: dict[tuple[int, int], R] = {}
+    if not persone:
+        return out
+    for r in (R.objects.filter(tipo=R.TIPO_AGGIUNTA, stato__in=R.STATI_APERTI, mansione__in=list(mansioni))
+              .prefetch_related("partecipanti").order_by("pk")):
+        for pid in persone & set(r.persone_ids):
+            out[(pid, r.mansione_id)] = r
+    return out
+
+
+def url_nuova(**campi) -> str:
+    """La pagina «Nuova richiesta» già compilata; i campi vuoti non entrano nell'indirizzo."""
+    from urllib.parse import urlencode
+
+    from django.urls import reverse
+
+    return f"{reverse('anagrafica:richiesta_nuova')}?{urlencode({k: v for k, v in campi.items() if v})}"
+
+
 def _nuovo_codice(tipo: str) -> str:
     anno = timezone.localdate().year
     prefisso = PREFISSO[tipo]

@@ -59,6 +59,7 @@ def uscite_previste(request):
     filtri = uscite_filtri(request)
     righe, calcolo = uscite_righe(filtri)
     tutte = calcolo["righe"]
+    U.collega_formazione(righe, ritorno=request.get_full_path())
     base = f"{reverse('anagrafica:uscite_previste')}?anni={filtri['anni']}&eta={filtri['eta']}"
     scoperte = {(d["tipo"], d["nome"]) for r in tutte for d in r["scoperte"]}
     n_scoperte = sum(1 for r in tutte if r["scoperte"])
