@@ -793,6 +793,16 @@ body.theme-dark .ag a{color:var(--link,#93c5fd)}
         <li><strong>Togli dalla mappa</strong> (accanto all'elenco delle versioni) toglie una planimetria attiva dalla mappa officina senza cancellarla: resta come bozza con reparti e posizioni e si ripubblica con «Pubblica come attiva». Serve per le piante doppie o non usate.</li>
       </ul>
       <p>Una macchina il cui reparto ha una planimetria dedicata (categoria uguale al reparto, o un reparto disegnato con quel codice) viene mostrata su quella; se il segnaposto mai collocato era su un'altra pianta viene spostato lì. Una macchina <strong>già collocata a mano</strong> su qualunque pianta resta dov'è e la scheda mostra quella posizione. Una macchina nuova senza pianta del reparto va dove sono già posizionate macchine dello stesso reparto, poi della stessa categoria o dello stesso tipo; se non c'è nessun indizio e le piante attive sono più d'una, non viene messa da nessuna parte e la scheda propone «Posiziona ora».</p>
+      <h3 id="sistema-piante">Una pianta sola: «Sistema le piante»</h3>
+      <p>La mappa si apre sulla pianta principale. Condizionatori, carroponti, estintori e gli altri servizi sono <strong>livelli</strong>: si accendono dai pulsanti sopra la mappa. «Disegni» mostra anche il disegno del livello; un livello senza asset collocati mostra sempre il suo disegno.</p>
+      <p>Chi gestisce la mappa apre «Sistema le piante» dalla mappa o dall'editor:</p>
+      <ol>
+        <li><strong>Vecchie piante da riunire</strong>: «Trova dove vanno» cerca i muri sulla pianta principale e mostra i punti; «Riunisci le selezionate» sposta asset, reparti e punti di ticket e incidenti. Chi è già collocato sulla principale non si muove. Le vecchie piante diventano bozze.</li>
+        <li><strong>Posizioni da confermare</strong>: legge tutte le piante importate. Le <strong>certe</strong> sono già spuntate; in <strong>Da decidere</strong> ci sono quelle che oggi stanno a più del 3% di distanza, scritte in più punti o su cui le piante non sono d'accordo. Passando sulla riga si vede il punto; in grigio la posizione di oggi.</li>
+        <li><strong>Reparti</strong>: collega ogni area disegnata al reparto delle macchine. La proposta viene dalle macchine che ci stanno dentro.</li>
+        <li><strong>Verifiche impianti sulla mappa</strong>: porta i punti delle verifiche (luci, differenziali) sulla mappa, con l'esito dell'ultima verifica.</li>
+      </ol>
+      <p>Nella scheda di un impianto si scelgono le sue piante: «Vedi sulla pianta» apre la mappa con quei livelli accesi.</p>
     </section>
 
     <section class="ag-sec" id="part145">

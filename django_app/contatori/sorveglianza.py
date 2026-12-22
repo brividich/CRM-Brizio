@@ -1873,7 +1873,7 @@ def mappa(*, gestione: bool = False) -> list[dict]:
     la guarda anche chi ha solo il Semaforo (reception), che non vede dettagli tecnici. Gli switch collocati sulla
     stessa pianta (marker del loro asset) diventano i capi delle linee del livello «Collegamenti agli switch»."""
     from assets.models import PlantLayout, PlantLayoutMarker
-    from assets.services.plant_layout_image import marker_is_unplaced
+    from assets.services.planimetria_livelli import marker_con_livelli, piante_autonome
 
     colori = {v["asset_id"]: v for v in semaforo()}
     if not colori:
@@ -1881,15 +1881,13 @@ def mappa(*, gestione: bool = False) -> list[dict]:
     sorv = {x.asset_id: x for x in SorveglianzaAsset.objects.filter(asset_id__in=list(colori)).select_related("asset", "switch")}
     giu = switch_giu()
     out = []
-    for layout in PlantLayout.objects.filter(is_active=True, markers__asset_id__in=list(colori)).distinct().order_by("category", "name"):
+    for layout in piante_autonome(PlantLayout.objects.filter(is_active=True)).order_by("category", "name"):
         if not layout.image:
             continue
         punti, switch_ids = [], set()
-        for m in layout.markers.filter(asset_id__in=list(colori), is_visible=True).order_by("sort_order", "pk"):
-            if marker_is_unplaced(m):
-                continue
+        for m, px, py in marker_con_livelli(layout, PlantLayoutMarker.objects.filter(asset_id__in=list(colori), is_visible=True)):
             v, x = colori[m.asset_id], sorv[m.asset_id]
-            punto = {"id": x.pk, "x": float(m.x_percent), "y": float(m.y_percent), "nome": v["nome"], "colore": v["colore"],
+            punto = {"id": x.pk, "x": px, "y": py, "nome": v["nome"], "colore": v["colore"],
                      "testo": v["testo"], "dove": v["dove"], "tipo": x.asset.get_asset_type_display(),
                      "dal": timezone.localtime(v["dal"]).strftime("%d/%m %H:%M") if v["dal"] else "", "preso": v["preso"],
                      "cono": ({"dir": x.cono_direzione, "ap": x.cono_apertura, "port": x.cono_portata}
@@ -1904,10 +1902,9 @@ def mappa(*, gestione: bool = False) -> list[dict]:
         if not punti:
             continue
         sw_pos = {}
-        for sw in DispositivoSNMP.objects.filter(pk__in=switch_ids).exclude(asset_id=None):
-            mk = PlantLayoutMarker.objects.filter(layout=layout, asset_id=sw.asset_id, is_visible=True).first()
-            if mk and not marker_is_unplaced(mk):
-                sw_pos[sw.pk] = {"x": float(mk.x_percent), "y": float(mk.y_percent)}
+        sw_asset = dict(DispositivoSNMP.objects.filter(pk__in=switch_ids).exclude(asset_id=None).values_list("asset_id", "pk"))
+        for mk, px, py in marker_con_livelli(layout, PlantLayoutMarker.objects.filter(asset_id__in=list(sw_asset), is_visible=True)):
+            sw_pos[sw_asset[mk.asset_id]] = {"x": px, "y": py}
         switch = [{"id": sw.pk, "nome": sw.nome, "giu": giu.get(sw.pk, ""), **(sw_pos.get(sw.pk) or {}), "collocato": sw.pk in sw_pos}
                   for sw in DispositivoSNMP.objects.filter(pk__in=switch_ids).order_by("nome")]
         out.append({"id": layout.pk, "nome": layout.name, "immagine": layout.image.url, "punti": punti, "switch": switch,
