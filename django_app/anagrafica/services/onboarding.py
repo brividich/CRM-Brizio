@@ -58,6 +58,11 @@ GIORNI_PRIMA_FINE_PROVA = {
     "hr_esito_prova": 0,
 }
 
+# Voci che il portale chiude da solo guardando mansioni e richieste (``_struttura_a_posto``).
+VOCE_STRUTTURA = "responsabile_struttura_mansioni"
+VOCE_FORMAZIONE = "responsabile_formazione_mansione"
+VOCI_STRUTTURA = (VOCE_STRUTTURA, VOCE_FORMAZIONE)
+
 # Voci manuali sempre presenti. Visite, DPI, corsi e SDS vengono dalla mansione
 # (:func:`_voci_mansione`); se la mansione non è a catalogo restano i fallback.
 TASK_BASE = [
@@ -78,11 +83,15 @@ TASK_BASE = [
     {"codice": "responsabile_postazione_affiancamento", "fase": T.FASE_GIORNO1, "categoria": T.CATEGORIA_RESPONSABILE,
      "titolo": "Accogliere in reparto, preparare la postazione e assegnare il tutor",
      "descrizione": "Presentazione del reparto, postazione e strumenti pronti, affiancamento iniziale."},
-    {"codice": "responsabile_struttura_mansioni", "fase": T.FASE_GIORNO1, "categoria": T.CATEGORIA_RESPONSABILE,
+    {"codice": VOCE_STRUTTURA, "fase": T.FASE_GIORNO1, "categoria": T.CATEGORIA_RESPONSABILE,
      "titolo": "Assegnare ruolo, area e mansioni della struttura",
      "descrizione": "Nella pratica (riquadro «Posizione nella struttura») o nella scheda dipendente: ruolo della "
                     "struttura, area e, una per una, le mansioni previste dal ruolo (all'ingresso di norma "
                     "livello I, in formazione). Da qui dipendono competenze richieste, formazione e rischio."},
+    {"codice": VOCE_FORMAZIONE, "fase": T.FASE_SETTIMANA1, "categoria": T.CATEGORIA_RESPONSABILE,
+     "titolo": "Avviare la formazione sulla mansione",
+     "descrizione": "Dal riquadro «Posizione nella struttura», con «Chiedi formazione»: la richiesta approvata apre la "
+                    "sessione con le competenze da formare."},
     {"codice": "hr_informativa_regolamento", "fase": T.FASE_GIORNO1, "categoria": T.CATEGORIA_HR,
      "titolo": "Consegnare informativa privacy e regolamento aziendale",
      "descrizione": "Con firma per ricevuta."},
@@ -727,6 +736,35 @@ def _account_collegato(legacy_ids: Iterable[int]) -> bool:
     return AnagraficaDipendente.objects.filter(pk__in=list(legacy_ids), utente_id__isnull=False).exists()
 
 
+def _struttura_a_posto(codice: str, legacy_id: int) -> str:
+    """Perché la voce su mansioni o formazione è fatta; '' se manca ancora qualcosa."""
+    from ..models_richieste import RichiestaCompetenze as R
+    from . import struttura_persona
+
+    if codice == VOCE_STRUTTURA:
+        p = struttura_persona.posizione(legacy_id)
+        if p["senza_ruolo"] or p["senza_area"] or not p["abilitazioni"]:
+            return ""
+        return "Ruolo, area e mansioni assegnati"
+    r = (R.objects.filter(Q(legacy_anagrafica_id=legacy_id) | Q(partecipanti__legacy_anagrafica_id=legacy_id),
+                          tipo=R.TIPO_AGGIUNTA, stato__in=(R.STATO_APPROVATA, R.STATO_EVASA)).order_by("pk").first())
+    return f"Richiesta {r.codice} approvata" if r else ""
+
+
+def formazione_mansioni(legacy_id: int, abilitazioni, *, ritorno: str) -> None:
+    """A ogni mansione assegnata la richiesta aperta, o il link per chiedere la formazione (chi è già operativo: niente)."""
+    from . import richieste as rq
+    from .sessioni import matricola_di
+
+    aperte = rq.aperte_su_mansioni([legacy_id], [a.competenza_id for a in abilitazioni])
+    ingresso = "" if matricola_di(legacy_id) else "1"   # la matricola si assegna alla chiusura
+    for a in abilitazioni:
+        a.richiesta_aperta = aperte.get((legacy_id, a.competenza_id))
+        a.url_chiedi = "" if a.richiesta_aperta or a.semaforo != "addestramento" else rq.url_nuova(
+            tipo="aggiunta", persona=legacy_id, mansione=a.competenza_id, onboarding=ingresso, da=ritorno,
+            motivazione="Formazione in ingresso.")
+
+
 def aggiorna_pratiche(*, pratiche: Iterable[OnboardingPratica] | None = None,
                       legacy_ids: Iterable[int] | None = None) -> dict[str, int]:
     """Chiude le voci aperte il cui requisito ora risulta soddisfatto.
@@ -747,7 +785,7 @@ def aggiorna_pratiche(*, pratiche: Iterable[OnboardingPratica] | None = None,
     pratiche = [p for p in pratiche if p.legacy_anagrafica_id and p.is_aperta]
     task_aperti = list(
         OnboardingTask.objects.filter(pratica__in=pratiche, stato=OnboardingTask.STATO_DA_FARE)
-        .exclude(tipo=OnboardingTask.TIPO_MANUALE).select_related("pratica")
+        .exclude(Q(tipo=OnboardingTask.TIPO_MANUALE) & ~Q(codice__in=VOCI_STRUTTURA)).select_related("pratica")
     )
     if not task_aperti:
         return {"controllati": 0, "chiusi": 0}
@@ -764,7 +802,9 @@ def aggiorna_pratiche(*, pratiche: Iterable[OnboardingPratica] | None = None,
         if persona is None:
             continue
         try:
-            if task.tipo == OnboardingTask.TIPO_ACCOUNT:
+            if task.codice in VOCI_STRUTTURA:
+                motivo = _struttura_a_posto(task.codice, persona.id)
+            elif task.tipo == OnboardingTask.TIPO_ACCOUNT:
                 motivo = "Account del portale collegato" if _account_collegato(persona.tutti_gli_id) else ""
             else:
                 motivo = requisito_soddisfatto(

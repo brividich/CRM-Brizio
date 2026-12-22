@@ -892,6 +892,46 @@ def _build_scadenzario_voci(
                 "scaduta":      delta < 0,
             })
 
+    # ── Sessioni formative aperte: la prossima fine prevista di ogni persona ─
+    if can_view_formazione and filtro_tipo in ("", "sessione"):
+        from ..services import richieste as _richieste
+        from ..services import sessioni as _sessioni
+
+        for s in _sessioni.scadenze(None if tutte_le_fonti else _richieste.attore(request)):
+            fine, legacy_id = s["data"], s["legacy_id"]
+            if legacy_id in cessati:
+                continue
+            if periodo:
+                if not (periodo[0] <= fine <= periodo[1]):
+                    continue
+            elif filtro_stato == "scaduta":
+                if fine >= oggi:
+                    continue
+            elif filtro_stato in ("30", "60"):
+                if not (oggi <= fine <= (soglia_30 if filtro_stato == "30" else soglia_60)):
+                    continue
+            elif fine > soglia_60:
+                continue
+            dip = dip_map.get(legacy_id, {})
+            reparto = str(dip.get("reparto") or "").strip()
+            if filtro_reparto and reparto.casefold() != filtro_reparto.casefold():
+                continue
+            delta = (fine - oggi).days
+            voci.append({
+                "kind":         "sessione",
+                "kind_label":   "Sessione formativa",
+                "legacy_id":    legacy_id,
+                "cognome":      str(dip.get("cognome") or f"ID {legacy_id}").strip(),
+                "nome":         str(dip.get("nome") or "").strip(),
+                "reparto":      reparto,
+                "tipo_nome":    " · ".join(x for x in (s["sessione"].richiesta.oggetto, s["sessione"].codice) if x),
+                "sessione_id":  s["sessione"].pk,
+                "categoria":    "Sessione formativa",
+                "data_scadenza": fine,
+                "giorni":       delta,
+                "scaduta":      delta < 0,
+            })
+
     # ── Contratti a termine e periodi di prova (gated: dato HR) ─────────────
     if can_view_contratti and filtro_tipo in ("", "contratto"):
         # `cessati` è già calcolato a monte (usato da tutte le sorgenti).

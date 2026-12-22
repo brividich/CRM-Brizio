@@ -83,6 +83,18 @@
         <div><dt>Area</dt><dd>{% if posizione.area %}{{ posizione.reparto.nome|default:"—" }} / {{ posizione.area.nome }}{% else %}da indicare{% endif %}</dd></div>
         <div><dt>Mansioni assegnate</dt><dd>{{ posizione.abilitazioni|length }}</dd></div>
       </dl>
+      {% if posizione.abilitazioni %}
+      <ul class="obd-mansioni">
+        {% for a in posizione.abilitazioni %}
+        <li>
+          <a href="{% url 'anagrafica:mansionario_mansione' a.competenza_id %}">{{ a.competenza.nome }}</a>
+          <span class="fmd-cell-sub" style="margin-right:auto;">livello {{ a.livello|default:"—" }}{% if a.semaforo == "operativa" %} · operativa{% elif a.semaforo == "sospesa" %} · sospesa{% endif %}</span>
+          {% if a.richiesta_aperta %}<a class="fmd-data-link" href="{% url 'anagrafica:richiesta' a.richiesta_aperta.pk %}">{{ a.richiesta_aperta.codice }} · {{ a.richiesta_aperta.get_stato_display|lower }}</a>
+          {% elif a.url_chiedi and pratica.is_aperta %}<a class="fmd-btn fmd-btn-ghost fmd-btn-mini" href="{{ a.url_chiedi }}">Chiedi formazione</a>{% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+      {% endif %}
       {% if posizione.proposte %}
       <p class="obd-note">Mansioni previste dal ruolo: assegnale una per una (all'ingresso di norma livello I, in formazione).</p>
       <ul class="obd-mansioni">

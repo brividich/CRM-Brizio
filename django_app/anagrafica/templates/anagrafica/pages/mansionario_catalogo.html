@@ -24,15 +24,17 @@
       <div>
         <template data-hub-percorso-gerarchia><a href="{% url 'anagrafica:mansionario' %}">Mansionario</a><span class="fmd-sep"> / </span><span class="fmd-cur">Catalogo competenze</span></template>
         <h1><svg class="fmd-ico" style="font-size:24px;color:var(--fmd-cyan);"><use href="#i-cap"/></svg>Catalogo competenze</h1>
-        <p class="fmd-ph-sub">Ogni competenza una volta sola, con le mansioni che la chiedono: clic sul nome per la sua scheda. I requisiti restano della singola mansione; il livello di una persona vale su tutte.</p>
+        <p class="fmd-ph-sub">{% if vista == "corsi" %}Chi avrebbe un corso in più se il corso chiesto da una competenza diventasse obbligatorio per la mansione.{% else %}Ogni competenza una volta sola, con le mansioni che la chiedono: clic sul nome per la sua scheda. I requisiti restano della singola mansione; il livello di una persona vale su tutte.{% endif %}</p>
       </div>
       <div class="fmd-pagehead-actions">
         {% if is_admin %}<a class="fmd-btn fmd-btn-navy" href="{% url 'anagrafica:competenze_da_excel' %}">Carica le competenze</a>{% endif %}
+        {% if vista == "corsi" %}<a class="fmd-btn fmd-btn-ghost" href="{% url 'anagrafica:mansionario_catalogo' %}">Elenco competenze</a>{% else %}<a class="fmd-btn fmd-btn-ghost" href="?vista=corsi" title="Quante persone avrebbero un corso in più se il corso di una competenza diventasse obbligatorio">Corsi come obbligo</a>{% endif %}
         <a class="fmd-btn fmd-btn-ghost" href="{% url 'anagrafica:mansionario_matrice_competenze' %}">Matrice delle competenze</a>
         <a class="fmd-btn fmd-btn-ghost" href="{% url 'guida_modulo' 'anagrafica' %}#mansionario" title="Come funziona questa pagina">? Guida</a>
       </div>
     </div>
 
+    {% if vista == "corsi" %}{% include "anagrafica/partials/_catalogo_corsi.html" %}{% else %}
     <section class="fmd-panel fmd-block">
       <div class="fmd-block-head" style="flex-wrap:wrap;gap:8px;">
         <div class="fmd-block-title"><svg class="fmd-ico"><use href="#i-cap"/></svg>Competenze <span class="fmd-count">{{ righe|length }}</span></div>
@@ -78,6 +80,7 @@
       <div class="fmd-empty"><span class="fmd-et">Nessuna competenza</span><span class="fmd-em">Le competenze si aggiungono dalla scheda di una mansione (scheda «Competenze richieste»): finiscono qui da sole.</span></div>
       {% endif %}
     </section>
+    {% endif %}
   </div>
 </div>
 {% endblock %}

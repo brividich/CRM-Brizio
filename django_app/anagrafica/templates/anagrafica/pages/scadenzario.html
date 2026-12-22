@@ -30,7 +30,7 @@
       <div>
         <template data-hub-percorso-gerarchia><a href="{% url 'anagrafica:index' %}">Anagrafica HR</a><span class="fmd-sep"> / </span><span class="fmd-cur">Scadenzario</span></template>
         <h1><svg class="fmd-ico" style="font-size:24px;color:var(--fmd-cyan);"><use href="#i-alarm"/></svg>Scadenzario HR generale</h1>
-        <p class="fmd-ph-sub">Qualifiche, visite mediche, formazione obbligatoria e contratti scaduti o in scadenza nei prossimi 90 giorni (visite mediche: 60 giorni, regola propria).</p>
+        <p class="fmd-ph-sub">Qualifiche, visite mediche, formazione obbligatoria, sessioni formative e contratti scaduti o in scadenza nei prossimi 90 giorni (visite mediche: 60 giorni, regola propria).</p>
       </div>
       <div class="fmd-pagehead-actions">
         <a class="fmd-btn fmd-btn-ghost" href="{% url 'scadenze_globali' %}?sorgente=hr" title="Queste scadenze insieme a quelle di tutti gli altri moduli">Scadenzario generale</a>
@@ -64,7 +64,8 @@
           <option value="" {% if not filtro_tipo %}selected{% endif %}>Tutti i tipi</option>
           <option value="qualifica" {% if filtro_tipo == "qualifica" %}selected{% endif %}>Solo qualifiche</option>
           {% if can_view_visite %}<option value="visita" {% if filtro_tipo == "visita" %}selected{% endif %}>Solo visite mediche</option>{% endif %}
-          {% if can_view_formazione %}<option value="formazione" {% if filtro_tipo == "formazione" %}selected{% endif %}>Solo formazione obbligatoria</option>{% endif %}
+          {% if can_view_formazione %}<option value="formazione" {% if filtro_tipo == "formazione" %}selected{% endif %}>Solo formazione obbligatoria</option>
+          <option value="sessione" {% if filtro_tipo == "sessione" %}selected{% endif %}>Solo sessioni formative</option>{% endif %}
           {% if can_view_contratti %}<option value="contratto" {% if filtro_tipo == "contratto" %}selected{% endif %}>Solo contratti / prova</option>{% endif %}
         </select>
         <select name="stato" class="fmd-select" aria-label="Filtra per stato" onchange="this.form.submit()">
@@ -106,6 +107,7 @@
           <summary style="display:flex;align-items:center;gap:10px;padding:10px 14px;cursor:pointer;font-weight:700;color:var(--fmd-navy);">
             {% if g.kind == "qualifica" %}<span class="fmd-badge fmd-plain fmd-b-cyan">Qualifica</span>
             {% elif g.kind == "formazione" %}<span class="fmd-badge fmd-plain fmd-b-orange">Formazione</span>
+            {% elif g.kind == "sessione" %}<span class="fmd-badge fmd-plain fmd-b-green">Sessione</span>
             {% elif g.kind == "contratto" %}<span class="fmd-badge fmd-plain fmd-b-grey">Contratto</span>
             {% else %}<span class="fmd-badge fmd-plain fmd-b-violet">Visita medica</span>{% endif %}
             <span style="flex:1 1 auto;">{{ g.tipo_nome }}</span>
@@ -174,6 +176,7 @@
               <td>
                 {% if v.kind == "qualifica" %}<span class="fmd-badge fmd-plain fmd-b-cyan">Qualifica</span>
                 {% elif v.kind == "formazione" %}<span class="fmd-badge fmd-plain fmd-b-orange">Formazione</span>
+                {% elif v.kind == "sessione" %}<span class="fmd-badge fmd-plain fmd-b-green">Sessione</span>
                 {% elif v.kind == "contratto" %}<span class="fmd-badge fmd-plain fmd-b-grey">Contratto</span>
                 {% else %}<span class="fmd-badge fmd-plain fmd-b-violet">Visita medica</span>{% endif %}
               </td>

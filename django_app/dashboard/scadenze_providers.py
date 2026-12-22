@@ -388,6 +388,8 @@ def collect_hr(ctx: ScadenzeContext) -> list[ScadenzaItem]:
         url = f"{base_url}?tipo={kind}" if base_url and kind else base_url
         if kind == "formazione" and io and v.get("legacy_id") == io and v.get("corso_id"):
             url = reverse("anagrafica:dispense_corso", args=[v["corso_id"]])
+        elif kind == "sessione":
+            url = reverse("anagrafica:sessione", args=[v["sessione_id"]])
         elif v.get("legacy_id"):
             # La scheda della persona, sulla parte giusta.
             url = reverse("anagrafica:dipendente_detail", args=[v["legacy_id"]]) + schede.get(kind, "")

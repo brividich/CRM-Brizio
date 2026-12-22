@@ -507,6 +507,7 @@ def _scadenzario_filters(request: HttpRequest) -> str:
         "qualifica": "Solo qualifiche",
         "visita": "Solo visite mediche",
         "formazione": "Solo formazione obbligatoria",
+        "sessione": "Solo sessioni formative",
         "contratto": "Solo contratti / prova",
     }
     filtro_tipo = (request.GET.get("tipo") or "").strip()
