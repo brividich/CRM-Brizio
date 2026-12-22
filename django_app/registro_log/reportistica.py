@@ -48,7 +48,7 @@ REPORT = (
            flussi=(flussi.ADS, flussi.ACCESSI, flussi.APPARATI)),
     Report("ads", "Attività degli amministratori", "Tutto ciò che hanno fatto gli account privilegiati e gli amministratori di sistema nominati.", controlla_ads=True),
     Report("privilegi", "Modifiche ad account e gruppi privilegiati", "Account creati, eliminati, modificati; gruppi di amministratori, GPO, criteri del dominio.", controlla_ads=True),
-    Report("share", "Share negate", "Accessi negati alle cartelle condivise, per persona e cartella.",
+    Report("share", "Cartelle negate", "Accessi negati alle cartelle condivise, per persona e cartella.",
            flussi=(flussi.ADS, flussi.ACCESSI, flussi.RISERVATI)),
     Report("integrita", "Integrità e continuità dell'archivio", "Sigilli per giorno e flusso, verifiche, copie e interruzioni della raccolta.", controlla_ads=True),
     Report("consultazioni", "Chi ha consultato il registro", "Ricerche, eventi aperti, export, download e modifiche al registro.", True, controlla_ads=True,

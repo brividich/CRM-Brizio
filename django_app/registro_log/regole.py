@@ -119,9 +119,9 @@ GIORNI_RICATALOGO = 31
 # in :func:`registro_log.views._filtra_sezione`.
 SEZIONI = {
     "accessi": ("Accessi", ("accesso", "accesso_privilegiato", "uscita", "accesso_insolito")),
-    "falliti": ("Falliti ai dispositivi", ("accesso_fallito", "account_bloccato")),
-    "share": ("Share negate", ("share_negata",)),
-    "amministratori": ("Amministratori di dominio", ()),
+    "falliti": ("Accessi falliti", ("accesso_fallito", "account_bloccato")),
+    "share": ("Cartelle negate", ("share_negata",)),
+    "amministratori": ("Amministratori", ()),
     "account": ("Account e gruppi", ("account_creato", "account_eliminato", "account_modificato", "gruppo_privilegiato",
                                      "gruppo_modificato", "oggetto_ad", "gpo_modificata", "criteri_dominio",
                                      "credenziali_esplicite", "m365_criteri", "m365_amministrazione",
@@ -129,6 +129,7 @@ SEZIONI = {
     "sistema": ("Sistema e log", ("registro_cancellato", "registro_svuotato", "audit_modificato", "servizio_installato",
                                   "attivita_pianificata", "ora_modificata", "avvio_arresto", "configurazione",
                                   "comando_privilegiato")),
+    "sql": ("SQL Server", ()),
     "firewall": ("Firewall e VPN", CATEGORIE_FIREWALL),
     "m365": ("Microsoft 365", ()),
     "apparati": ("Apparati", ()),

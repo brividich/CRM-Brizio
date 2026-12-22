@@ -1,7 +1,7 @@
 """Numeri e controlli delle pagine Panoramica e Conformità del Registro accessi: un solo posto per ognuno.
 
 - :func:`semaforo`: «Il registro è a norma?», 8 controlli calcolati, ognuno col link alla prova;
-- :func:`riquadri`: i 6 riquadri della Panoramica, contati con gli stessi filtri della pagina Consulta che aprono;
+- :func:`riquadri`: i 6 riquadri della Panoramica, contati con gli stessi filtri della pagina Archivi che aprono;
 - :func:`da_guardare`: un fatto per riga (eventi uguali raggruppati), con il link all'elenco esatto;
 - :func:`requisiti`: la tabella R1-R17 di PROGETTO.md con lo stato calcolato;
 - :func:`trattamento` e :func:`backup`: la scheda per il registro dei trattamenti (R16) e backup/ripristino (R17);
@@ -226,9 +226,9 @@ def semaforo(f: dict | None = None) -> dict:
 # ── Riquadri e «Da guardare» della Panoramica ────────────────────────────────
 
 RIQUADRI = (
-    # (codice, titolo, parametri della pagina Consulta, tono se > 0, sotto)
-    ("falliti", "Falliti ai dispositivi", {"giorni": "1", "sezione": "falliti"}, "warning", "accessi non riusciti e account bloccati"),
-    ("share", "Share negate", {"giorni": "1", "sezione": "share"}, "warning", "cartelle condivise rifiutate"),
+    # (codice, titolo, parametri della pagina Archivi, tono se > 0, sotto)
+    ("falliti", "Accessi falliti", {"giorni": "1", "sezione": "falliti"}, "warning", "accessi non riusciti e account bloccati"),
+    ("share", "Cartelle negate", {"giorni": "1", "sezione": "share"}, "warning", "cartelle condivise rifiutate"),
     ("amministratori", "Attività degli amministratori", {"giorni": "1", "sezione": "amministratori"}, "", "account privilegiati e AdS"),
     ("gruppi", "Gruppi privilegiati modificati", {"giorni": "1", "sezione": "account", "categoria": "gruppo_privilegiato"},
      "critical", "aggiunte e tolte ai gruppi di amministratori"),

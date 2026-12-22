@@ -303,7 +303,7 @@ class CoperturaPoliticaTests(SimpleTestCase):
         self.assertEqual(sorted(audit_policy.BUSINESS_FULL_MODELS & altre), [])
         self.assertTrue(audit_policy.BUSINESS_FULL_MODELS <= audit_policy.configured_keys())
         for chiave in ("produzione.documentoop", "produzione.tipodocumento", "produzione.notaquotacmm",
-                       "produzione.aliasquotacmm", "produzione.impostazioniquotecmm", "registro_log.eventoregistro"):
+                       "produzione.aliasquotacmm", "produzione.impostazioniquotecmm"):
             self.assertIn(chiave, audit_policy.BUSINESS_FULL_MODELS, chiave)
             self.assertEqual(audit_policy.classify_key(chiave), "full", chiave)
 
@@ -324,8 +324,8 @@ class CoperturaPoliticaTests(SimpleTestCase):
 
 class PoliticaV6Tests(SimpleTestCase):
     def test_versione(self):
-        self.assertEqual(audit_policy.AUDIT_POLICY_VERSION, 7)
-        self.assertEqual(audit_policy.summary()["version"], 7)
+        self.assertEqual(audit_policy.AUDIT_POLICY_VERSION, 8)
+        self.assertEqual(audit_policy.summary()["version"], 8)
 
     def test_scrittori_automatici_esclusi_senza_listener(self):
         from django.apps import apps
@@ -341,12 +341,12 @@ class PoliticaV6Tests(SimpleTestCase):
             self.assertFalse(post_delete.has_listeners(modello), chiave)
             self.assertFalse(post_save.has_listeners(modello), chiave)
 
-    def test_registro_accessi_resta_in_audit_completo(self):
-        # decisione D5: le cancellazioni dal registro accessi restano tracciate
+    def test_voci_del_registro_accessi_escluse(self):
+        # decisione D5 rivista il 22/12/2026: una voce per pulizia (archivio.traccia_pulizia), non una per evento tolto
         from registro_log.models import EventoRegistro
 
-        self.assertEqual(audit_policy.classify(EventoRegistro), "full")
-        self.assertTrue(audit_signals.is_audited(EventoRegistro))
+        self.assertEqual(audit_policy.classify(EventoRegistro), "excluded")
+        self.assertFalse(audit_signals.is_audited(EventoRegistro))
 
     def test_riepilogo_del_pn_in_classe_d(self):
         from produzione.models import ArticoloPN

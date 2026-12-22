@@ -57,13 +57,13 @@ MENU = [
         # La pagina VPN vive in Dispositivi › Rete e VPN: qui è una scorciatoia e non accende la voce.
         ("Accessi VPN", "vpn_history", (), False),
     ]),
-    # PROGETTO §5: quattro schede. Conformità ha le sue pagine in terza riga (GRUPPI); Consulta comprende la
-    # giornata di una persona o di un PC e le indagini (pulsante solo per chi configura).
+    # PROGETTO §5. Conformità ha le sue pagine in terza riga (GRUPPI); Archivi comprende la
+    # giornata di una persona o di un PC; Indagini solo per chi configura.
     ("Registro accessi", "registro_log", [
         ("Panoramica", "registro_log", ("registro_log",), False),
-        ("Consulta", "registro_log_eventi", ("registro_log_eventi", "registro_log_evento", "registro_log_silenzi",
-                                             "registro_log_persona", "registro_log_indagini", "registro_log_indagine"), False),
-        ("Archivi", "registro_log_archivi", ("registro_log_archivi",), False),
+        ("Archivi", "registro_log_eventi", ("registro_log_eventi", "registro_log_evento", "registro_log_silenzi",
+                                            "registro_log_persona"), False),
+        ("Indagini", "registro_log_indagini", ("registro_log_indagini", "registro_log_indagine"), True),
         ("File degli amministratori", "registro_log_file_ads", ("registro_log_file_ads",), False),
         ("Report", "registro_log_report", ("registro_log_report",), False),
         ("Conformità", "registro_log_conformita", ("registro_log_conformita", "registro_log_ads", "registro_log_archivio",

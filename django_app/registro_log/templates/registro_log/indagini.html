@@ -24,7 +24,7 @@
 {% if imp.controlli_lavoratori_il %}<p class="sec-muted sec-small">Informativa e accordi confermati il {{ imp.controlli_lavoratori_il|date:"d/m/Y" }}{% if imp.controlli_lavoratori_da %} da {{ imp.controlli_lavoratori_da }}{% endif %}{% if imp.controlli_lavoratori_nota %}: {{ imp.controlli_lavoratori_nota }}{% endif %}.</p>{% endif %}
 {% endif %}
 
-<section class="sec-panel">
+<section class="sec-panel" id="apri">
   <div class="sec-section-head"><h2>Apri un'indagine</h2></div>
   {% include "registro_log/_indagine_form.html" %}
 </section>
