@@ -293,15 +293,14 @@ class MenoHomeTests(TestCase):
         response = self.client.get(reverse("assets:maintenance_responsabile"), {"vista": "sintesi", "reparto": "A"})
         self.assertEqual(response["Location"], reverse("assets:maintenance_responsabile") + "?reparto=A#dettaglio")
 
-    def test_panoramica_sei_tessere_in_testa_e_dettaglio(self):
+    def test_panoramica_quattro_tessere_in_testa_e_dettaglio(self):
         response = self.client.get(reverse("assets:maintenance_responsabile"))
         self.assertEqual(response.status_code, 200)
         html = response.content.decode()
         start = html.index("data-panoramica-headline")
         end = html.index('class="pn-wrap"', start)
-        self.assertEqual(len(re.findall(r'<(?:a|div) class="md-kpi[ "]', html[start:end])), 6)
-        for label in ("Scadute", "In scadenza 7 giorni", "Non pianificate", "Interventi aperti",
-                      "Puntualità ultimi 90 giorni", "Arretrato"):
+        self.assertEqual(len(re.findall(r'<(?:a|div) class="md-kpi[ "]', html[start:end])), 4)
+        for label in ("Scadute", "In scadenza 7 giorni", "Interventi aperti", "Puntualità ultimi 90 giorni"):
             self.assertIn(label, html[start:end])
         self.assertContains(response, '<details class="md-section" id="dettaglio"', html=False)
         self.assertContains(response, "Dettaglio indicatori")

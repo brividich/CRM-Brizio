@@ -20,6 +20,19 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 - **Skill Matrix** composta dalle mansioni: con un reparto scelto mostra anche quelle senza persone, sulla vista intera dice quante ne restano fuori (`services/skillmatrix_vista.py`). Nel menu il gruppo «Abilitazioni macchina» si chiama «Skill Matrix».
 - Migrazioni `anagrafica 0336` (permesso della pagina) e `0337` (menu). Guide, scheda del modulo e test aggiornati.
 
+### PART 145: tutte le scadenze delle attrezzature (22/12/2026)
+- Il dossier legge anche scadenze amministrative, verifiche impianti e la prima scadenza dei piani non ancora generata; esclude piani spenti e copie; manutenzioni e adempimenti scaduti compaiono in «Da sistemare» (`assets/services/part145_dossier.py`).
+- MOD.128: un piano applicato ma mai eseguito non risulta più «non applicato» (`anagrafica/services/mpq_macchine.py`). Nessuna migrazione.
+
+### Ticket: foto e documenti subito nell'asset (22/12/2026)
+- Gli allegati validati si copiano nei Documenti dell'asset appena caricati o validati (prima solo a ticket «Chiuso»), in «Interventi › Ticket <numero> - <titolo>». Coperti anche asset collegato o cambiato dopo e «Già risolto» con foto; un solo commento interno per ticket (`tickets/services/archivio_asset.py`, `apps.py`, `allegati.py`, `views.py`).
+- `api_allegato` rifiuta i file su ticket chiusi, come la pagina. Guide e `docs/moduli/tickets.md`. Nessuna migrazione.
+
+### Panoramica manutenzione: «Prossime scadenze» a tutta pagina; reception nelle scadenze amministrative (22/12/2026)
+- Panoramica: elenco a tutta larghezza con filtri pronti (scadute, oggi, 7 e 30 giorni; tipologia). Tolti griglia delle quattro settimane, «Per categoria», carico manutentori, «Aperti da oltre N giorni», rapporti mancanti, «non pianificate», «interventi di verifica» e gli indicatori ripetuti (`maintenance_responsabile.html`, `_panoramica_item.html`, `views_maintenance.py`).
+- «Registra adempimento» delle scadenze amministrative: riquadro con gli ingressi in reception da collegare e «Usa nel rapportino» per data, durata e note; la ditta è quella del campo «Fornitore», non più solo il nome dell'ente (`asset_admin_deadline_list.html`, `fornitori/ingressi.py`).
+- Guide e `docs/moduli/assets.md`. Nessuna migrazione.
+
 ### Gestione anomalie: tolta la sezione «Non conformità» (22/12/2026)
 - Non era usata: via elenco, scheda, PDF, allegati, proposta AI delle cause, promemoria, opzione «chi può chiudere» e creazione automatica della NC alla prima anomalia dell'OP (`anomalie/nc_views.py`, `nc_service.py`, `ai_nc.py`, `services/nc_pdf.py` eliminati; `urls.py`, `views.py`, `qualita_service.py`, `elimina_sposta.py`, `modifica_op.py`, `tasks.py`, `gestione_anomalie.jsx` e bundle). I vecchi link portano a Gestione anomalie.
 - Tolti i riferimenti in Le mie attività, Menu anomalie, Scadenzario, SMO, Registro OFI, Sistema di gestione, Dossier PART 145 e centro report. Report conformità: il punto 8.7 porta a Gestione anomalie.
