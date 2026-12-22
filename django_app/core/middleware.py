@@ -176,6 +176,9 @@ _ACL_SHARED_PREFIXES = _ACL_ONBOARDING_SHARED_PREFIXES + (
     # deciso nella view (gestore del ticket, chi apre l'OdL, formazione). I nomi in
     # _ACL_SHARED_ROUTE_NAMES non bastano: le rotte hanno parametri e reverse() fallisce.
     "/fornitori/presenze/",
+    # Immagini delle planimetrie, mostrate anche da ticket, incidenti e Contatori: login e
+    # controllo del file (pianta attiva, oppure editor) dentro la view.
+    "/planimetrie/file/",
     # Scadenzario generale (pannello e scadenze generiche): permesso deciso nelle
     # view dalle regole del pannello (scadenzario/permessi.py).
     "/scadenze/gestione/",

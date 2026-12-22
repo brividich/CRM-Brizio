@@ -103,3 +103,16 @@ class PrivatePeriodicCheckStorage(_PrivateEncryptedAssetStorage):
         raise NotImplementedError(
             "Usa reverse('assets:periodic_check_attachment_download', args=[id]) al posto di .file.url"
         )
+
+
+# Cartelle di MEDIA_ROOT con piante dello stabilimento (anche telecamere e allarmi): bloccate in IIS.
+CARTELLE_PLANIMETRIE = ("assets_layouts", "planimetrie_sorgenti", "planimetrie_lettura")
+
+
+class PlanimetrieStorage(FileSystemStorage):
+    """Piante e PDF di origine: stanno in MEDIA_ROOT, ma l'indirizzo passa dalla view con login."""
+
+    def url(self, name):
+        from django.urls import reverse
+
+        return reverse("assets:planimetria_file", args=[str(name).replace("\\", "/")])

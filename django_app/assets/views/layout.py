@@ -132,7 +132,10 @@ def _plant_layout_category_switches(
         base_url = "/assets/work-machines/map/"
     switches: list[dict[str, object]] = []
     seen_categories: set[str] = set()
+    basi_attive = {row.pk for row in active_layouts}
     for layout in active_layouts:
+        if layout.allineato and layout.base_id in basi_attive:
+            continue  # è un livello: si accende sulla sua pianta base
         category_key = _clean_string(layout.category).casefold()
         if category_key in seen_categories:
             continue
@@ -151,7 +154,27 @@ def _plant_layout_category_switches(
     return switches
 
 
+def _vede_verifiche(request: HttpRequest) -> bool:
+    from ..services.deadline_feed import KIND_CHECK, allowed_kinds
+
+    return KIND_CHECK in allowed_kinds(request)
+
+
+def _da_sistemare(request: HttpRequest, layout) -> int:
+    """Per chi gestisce la mappa: vecchie piante da riunire e PDF importati mai confermati."""
+    from ..services.planimetria_unica import pianta_principale, piante_da_leggere, piante_da_riunire
+
+    if layout is None or not user_can_modulo_action(request, "assets", "admin_assets"):
+        return 0
+    base = pianta_principale()
+    if base is None or not base.livelli.exists():
+        return 0
+    return len(piante_da_riunire(base)) + len(piante_da_leggere(base))
+
+
 def plant_layout_map(request: HttpRequest) -> HttpResponse:
+    from ..services.planimetria_unica import pianta_principale
+
     # ?format=json: lo stato aggiornato che la pagina rilegge ogni minuto (JSON 401, mai redirect)
     wants_json = request.GET.get("format") == "json"
     if not request.user.is_authenticated:
@@ -172,11 +195,25 @@ def plant_layout_map(request: HttpRequest) -> HttpResponse:
         (row for row in active_layouts if _clean_string(row.category).casefold() == _clean_string(selected_category).casefold()),
         active_layouts[0] if active_layouts else None,
     )
+    # la mappa si apre sulla pianta principale; un servizio si apre come livello acceso sulla sua base
+    if not requested_category:
+        layout = pianta_principale(active_layouts) or layout
+    elif layout is not None and layout.allineato and layout.base.is_active:
+        parametri = request.GET.copy()
+        accesi = [x for x in _clean_string(parametri.get("livelli")).split(",") if x]
+        parametri["category"] = layout.base.category
+        parametri["livelli"] = ",".join(dict.fromkeys([*accesi, str(layout.pk)]))
+        return redirect(f"{request.path}?{parametri.urlencode()}")
+    selected_category = layout.category if layout is not None else selected_category
     from ..services.visibilita import ids_visibili
     from ._helpers_c import _plant_layout_ambito
 
     visibili = ids_visibili(request)
     payload = _plant_layout_ambito(_plant_layout_public_payload(layout), visibili)
+    if visibili is None and layout is not None and _vede_verifiche(request):
+        from ..services.planimetria_unica import livelli_verifiche
+
+        payload["livelli"] = [*(payload.get("livelli") or []), *livelli_verifiche(layout)]
     if visibili is not None and focus_asset_id not in visibili:
         focus_asset_id = 0
     if wants_json:
@@ -231,6 +268,7 @@ def plant_layout_map(request: HttpRequest) -> HttpResponse:
             ],
             "alert_total": sum(v for k, v in payload["alert_counts"].items() if k != "ok"),
             "can_manage_map": user_can_modulo_action(request, "assets", "admin_assets"),
+            "piante_da_sistemare": _da_sistemare(request, layout),
             **_assets_shell_context(
                 request,
                 rows=_as_int(request.GET.get("rows"), default=25),
@@ -439,6 +477,11 @@ def plant_layout_editor(request: HttpRequest) -> HttpResponse:
         from .layout_importa import importa_planimetrie
 
         return importa_planimetrie(request)
+    if request.GET.get("sistema") == "1":
+        # «Sistema le piante»: una pianta sola, posizioni confermate insieme, reparti e verifiche collegati
+        from .layout_sistema import sistema_piante
+
+        return sistema_piante(request)
     if request.GET.get("leggi") == "1":
         # «Leggi planimetria»: stessa rotta, quindi stesso permesso dell'editor
         from .layout_leggi import leggi_planimetria

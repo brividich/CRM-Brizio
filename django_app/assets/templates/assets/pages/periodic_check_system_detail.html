@@ -6,6 +6,7 @@
 {% block assets_shell_subtitle %}{% if system.description %}<p>{{ system.description }}</p>{% endif %}{% endblock %}
 {% block assets_shell_toolbar %}
   <a class="btn btn-secondary" href="{% url 'assets:periodic_check_systems' %}">‹ Impianti</a>
+  {% if url_pianta %}<a class="btn btn-secondary" href="{{ url_pianta }}">Vedi sulla pianta</a>{% endif %}
   {% if can_configure %}<a class="btn btn-secondary" href="{% url 'assets:periodic_check_systems' %}?modifica={{ system.id }}#impianto">Modifica</a>{% endif %}
   <a class="btn btn-secondary" href="{% url 'assets:guida' %}#impianti">? Guida</a>
 {% endblock %}

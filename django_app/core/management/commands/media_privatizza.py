@@ -38,6 +38,10 @@ CARTELLE_PROTETTE = (
     "tasks_vrf",
     "tasks_attachments",
     "attrezzature_import_preview",
+    # piante dello stabilimento: servite da assets:planimetria_file
+    "assets_layouts",
+    "planimetrie_sorgenti",
+    "planimetrie_lettura",
 )
 
 
