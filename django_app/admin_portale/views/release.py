@@ -1,4 +1,4 @@
-"""Viste del Pannello di amministrazione — Crea release: pacchetti, terminale e riavvio servizio.
+"""Viste del Pannello di amministrazione — Crea release: pacchetti, console a comandi fissi e riavvio servizio.
 
 Spacchettamento di ``admin_portale/views.py`` (18/10/2026): le funzioni condivise stanno in
 ``_helpers`` e si chiamano ``_helpers.nome`` così i test patchano un solo punto.
@@ -147,17 +147,51 @@ def _release_split_command(command: str) -> list[str]:
     return cleaned
 
 
+# Comandi ammessi dalla console di «Crea release». Elenco CHIUSO: la console non
+# esegue testo libero (prima qualunque riga finiva a `powershell.exe -Command`,
+# cioè bastava un account amministratore compromesso per comandare il server).
+# Per aggiungere un comando si aggiunge una riga qui, con una revisione del codice.
+_RELEASE_TERMINAL_LOG_WAITRESS = "log waitress (ultime 80 righe)"
+_RELEASE_TERMINAL_PRESETS: tuple[tuple[str, str], ...] = (
+    ("Django check", "manage.py check --settings=config.settings.prod"),
+    ("Stato migrations", "manage.py showmigrations --settings=config.settings.prod"),
+    ("Migrate", "manage.py migrate --settings=config.settings.prod --noinput"),
+    ("Allinea schema runtime", "manage.py ensure_legacy_schema --settings=config.settings.prod"),
+    ("Collectstatic dry-run", "manage.py collectstatic --dry-run --noinput --clear --settings=config.settings.prod -v 0"),
+    ("ACL dry-run", "manage.py bootstrap_acl_v2 --dry-run --settings=config.settings.prod"),
+    ("Seed descrizioni pulsanti", "manage.py seed_pulsanti_descrizioni --settings=config.settings.prod"),
+    ("Tail waitress log", _RELEASE_TERMINAL_LOG_WAITRESS),
+)
+_RELEASE_TERMINAL_COMANDI_AMMESSI = frozenset(comando for _, comando in _RELEASE_TERMINAL_PRESETS)
+_RELEASE_TERMINAL_RIGHE_LOG = 80
+
+
+def _release_comando_ammesso(command: str) -> bool:
+    """True solo per i comandi dell'elenco chiuso, confrontati per intero."""
+    return " ".join(command.split()) in _RELEASE_TERMINAL_COMANDI_AMMESSI
+
+
 def _release_command_argv(command: str, venv_python: Path) -> tuple[list[str], bool]:
-    stripped = command.strip()
-    lower = stripped.lower()
-    if lower == "manage.py" or lower.startswith("manage.py "):
-        return [str(venv_python), *_release_split_command(stripped)], True
-    if lower == "python" or lower.startswith("python ") or lower.startswith("py "):
-        parts = _release_split_command(stripped)
-        if parts and parts[0].lower() in {"python", "py"}:
-            parts = parts[1:]
-        return [str(venv_python), *parts], True
-    return ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", stripped], False
+    """Argomenti di un comando `manage.py` dell'elenco chiuso, eseguito con il Python dell'ambiente.
+
+    Chi chiama deve aver gia' controllato `_release_comando_ammesso`: qui non c'e'
+    piu' nessun ramo che passa il testo a una shell.
+    """
+    stripped = " ".join(command.split())
+    if stripped not in _RELEASE_TERMINAL_COMANDI_AMMESSI or not stripped.lower().startswith("manage.py "):
+        raise ValueError("Comando non ammesso.")
+    return [str(venv_python), *_release_split_command(stripped)], True
+
+
+def _release_coda_log_waitress(env_root: Path) -> tuple[bool, str]:
+    """Ultime righe del log di Waitress, lette dal portale (nessun processo esterno)."""
+    percorso = env_root / "logs" / "waitress_stdout.log"
+    try:
+        with percorso.open("r", encoding="utf-8", errors="replace") as fh:
+            righe = fh.readlines()[-_RELEASE_TERMINAL_RIGHE_LOG:]
+    except OSError as exc:
+        return False, f"Log non leggibile: {percorso} ({exc.__class__.__name__})."
+    return True, "".join(righe).strip()
 
 
 def _release_terminal_env(environment: str, django_app: Path) -> dict[str, str]:
@@ -198,16 +232,7 @@ def _release_ops_context() -> dict[str, object]:
         "deploy_base": str(base_dir),
         "current_environment": current_env,
         "environments": envs,
-        "terminal_presets": [
-            {"label": "Django check", "command": "manage.py check --settings=config.settings.prod"},
-            {"label": "Stato migrations", "command": "manage.py showmigrations --settings=config.settings.prod"},
-            {"label": "Migrate", "command": "manage.py migrate --settings=config.settings.prod --noinput"},
-            {"label": "Allinea schema runtime", "command": "manage.py ensure_legacy_schema --settings=config.settings.prod"},
-            {"label": "Collectstatic dry-run", "command": "manage.py collectstatic --dry-run --noinput --clear --settings=config.settings.prod -v 0"},
-            {"label": "ACL dry-run", "command": "manage.py bootstrap_acl_v2 --dry-run --settings=config.settings.prod"},
-            {"label": "Seed descrizioni pulsanti", "command": "manage.py seed_pulsanti_descrizioni --settings=config.settings.prod"},
-            {"label": "Tail waitress log", "command": r'Get-Content "$env:PORTAL_ENV_ROOT\logs\waitress_stdout.log" -Tail 80'},
-        ],
+        "terminal_presets": [{"label": label, "command": comando} for label, comando in _RELEASE_TERMINAL_PRESETS],
         "terminal_timeout_seconds": _RELEASE_TERMINAL_DEFAULT_TIMEOUT,
     }
 
@@ -614,6 +639,22 @@ def api_release_terminal_command(request):
     command = str(payload.get("command") or "").strip()
     if not command:
         return JsonResponse({"ok": False, "error": "Comando mancante."}, status=400)
+    if not _release_comando_ammesso(command):
+        _helpers._audit_safe(
+            request,
+            "release_terminal_rifiutato",
+            "admin_portale",
+            {"environment": environment, "command": command[:200]},
+        )
+        return JsonResponse(
+            {
+                "ok": False,
+                "error": "Comando non ammesso: la console esegue solo i comandi dell'elenco.",
+                "environment": environment,
+            },
+            status=400,
+        )
+    command = " ".join(command.split())
 
     timeout_seconds = _helpers._int_or_none(payload.get("timeout_seconds")) or _RELEASE_TERMINAL_DEFAULT_TIMEOUT
     timeout_seconds = max(5, min(timeout_seconds, _RELEASE_TERMINAL_MAX_TIMEOUT))
@@ -628,6 +669,29 @@ def api_release_terminal_command(request):
                 "env_root": str(env_root),
             },
             status=400,
+        )
+
+    if command == _RELEASE_TERMINAL_LOG_WAITRESS:
+        letto, testo = _release_coda_log_waitress(env_root)
+        _helpers._audit_safe(
+            request,
+            "release_terminal_command",
+            "admin_portale",
+            {"environment": environment, "command": command, "returncode": 0 if letto else 1, "ok": letto},
+        )
+        return JsonResponse(
+            {
+                "ok": True,
+                "command_ok": letto,
+                "environment": environment,
+                "cwd": str(django_app),
+                "argv": [command],
+                "returncode": 0 if letto else 1,
+                "stdout": testo if letto else "",
+                "stderr": "" if letto else testo,
+                "error": "" if letto else testo,
+            },
+            status=200,
         )
 
     venv_python = env_root / "venv" / "Scripts" / "python.exe"

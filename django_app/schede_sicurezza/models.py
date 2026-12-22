@@ -240,9 +240,10 @@ class PresaVisioneScheda(models.Model):
         related_name="prese_visione",
         verbose_name="Scheda",
     )
+    # PROTECT: la presa visione è una prova, non deve sparire eliminando l'account (DAT-05).
     operatore = models.ForeignKey(
         settings.AUTH_USER_MODEL,
-        on_delete=models.CASCADE,
+        on_delete=models.PROTECT,
         related_name="prese_visione_schede_sicurezza",
         verbose_name="Operatore",
     )

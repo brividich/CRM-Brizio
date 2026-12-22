@@ -397,3 +397,7 @@ Se la catena ha un buco, il comando esce con exit 2.
 - `hub_restore_drill` reale: FULL + log ripristinati su `PN_R2_TEST_drill` con CHECKDB pulito e migrazioni identiche. Conteggi identici (utenti 140, anagrafica 145, asset 774, ticket 691), decifratura ok, RTO DB 10 s, copia eliminata.
 - La prova ha trovato un bug, già corretto: `sqlcmd -h 1` ripeteva l'intestazione a ogni riga e `FILELISTONLY` veniva letto male. Corretti anche i messaggi d'errore localizzati («Messaggio N»).
 - Pagina verificata a video in tema chiaro, scuro e su telefono a 390 px, senza scroll orizzontale.
+
+## Backup prima delle migrazioni (dicembre 2026)
+
+Un rilascio con migrazioni da applicare fa da solo un `hub_backup --type full` subito prima del `migrate`, con il codice della release attiva. Vale per `deploy-release.ps1` (passo 5b) e per il Setup Wizard (`backup_prima_delle_migrazioni` in `deployment/setup_wizard.py`). Il backup conta come riuscito solo con exit code 0 o 1 **e** la riga `esito: OK` o `esito: WARNING`. In PROD un backup non riuscito ferma il rilascio prima di toccare il database; in TEST si prosegue con un avviso. Senza migrazioni da applicare il backup non parte. Emergenze: `-SkipPreMigrateBackup` (script) o `HUB_SALTA_BACKUP_PRE_MIGRAZIONE=1` (wizard): resta scritto nel log. Per tornare indietro: `hub_restore_plan`.

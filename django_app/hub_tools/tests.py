@@ -290,6 +290,83 @@ class HubSetupWizardEnvTests(TestCase):
         self.assertContains(response, 'id="f_db_trust_cert" checked')
         self.assertContains(response, 'id="f_ldap_enabled" checked')
 
+    def test_setup_wizard_non_stampa_le_password_di_sistema(self):
+        """SEC-01: i segreti del file di configurazione non arrivano al browser."""
+        segreti = {
+            "DB_PASSWORD": "Sintetica-DB-9f3a",
+            "LDAP_SERVICE_PASSWORD": "Sintetica-LDAP-71c2",
+            "GRAPH_CLIENT_SECRET": "Sintetico-Graph-55e0",
+            "EMAIL_HOST_PASSWORD": "Sintetica-SMTP-08bd",
+            "DJANGO_SECRET_KEY": "Sintetica-Django-aa41",
+            "DOCUMENT_ENCRYPTION_KEY": "Sintetica-Doc-c7d9",
+        }
+        self.env_path.write_text(
+            "\n".join(["DB_HOST=sql.test.local", "DB_USER=utente_test"] + [f"{k}={v}" for k, v in segreti.items()]),
+            encoding="utf-8",
+        )
+
+        with (
+            self._admin_access(),
+            patch("hub_tools.views._ENV_PATH", self.env_path),
+        ):
+            response = self.client.get(reverse("hub_tools:hub_setup_wizard"))
+
+        self.assertEqual(response.status_code, 200)
+        pagina = response.content.decode("utf-8")
+        for chiave, valore in segreti.items():
+            self.assertNotIn(valore, pagina, chiave)
+            self.assertNotIn(chiave, response.context["env"])
+        self.assertTrue(response.context["segreti_impostati"]["DB_PASSWORD"])
+        self.assertContains(response, 'id="f_db_password" value=""')
+        self.assertContains(response, "lascia vuoto per non cambiarla")
+        self.assertContains(response, "sql.test.local")
+
+    def test_reconfigure_campo_password_vuoto_conserva_quella_attuale(self):
+        self.env_path.write_text(
+            "\n".join(
+                [
+                    "INSTANCE_NAME=NOVICROM HUB",
+                    "APP_VERSION=1.0.0",
+                    "DJANGO_SECRET_KEY=test-secret",
+                    "DB_ENGINE=sqlserver",
+                    "DB_HOST=sql.test.local",
+                    "DB_NAME=PortaleTest",
+                    "DB_PASSWORD=Sintetica-DB-9f3a",
+                    "LDAP_SERVICE_PASSWORD=Sintetica-LDAP-71c2",
+                    "GRAPH_CLIENT_SECRET=Sintetico-Graph-55e0",
+                    "EMAIL_HOST_PASSWORD=Sintetica-SMTP-08bd",
+                ]
+            ),
+            encoding="utf-8",
+        )
+
+        with (
+            self._admin_access(),
+            patch("hub_tools.views._ENV_PATH", self.env_path),
+            patch("hub_tools.views.update_env_file_values", side_effect=self._update_env_without_process),
+        ):
+            response = self.client.post(
+                reverse("hub_tools:hub_api_reconfigure"),
+                data=json.dumps(
+                    {
+                        "db_host": "sql.test.local",
+                        "db_password": "",
+                        "ldap_service_password": "",
+                        "graph_client_secret": "",
+                        "email_password": "Nuova-SMTP-123",
+                    }
+                ),
+                content_type="application/json",
+            )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json()["ok"])
+        updated = load_env_file_values(self.env_path)
+        self.assertEqual(updated["DB_PASSWORD"], "Sintetica-DB-9f3a")
+        self.assertEqual(updated["LDAP_SERVICE_PASSWORD"], "Sintetica-LDAP-71c2")
+        self.assertEqual(updated["GRAPH_CLIENT_SECRET"], "Sintetico-Graph-55e0")
+        self.assertEqual(updated["EMAIL_HOST_PASSWORD"], "Nuova-SMTP-123")
+
     def test_reconfigure_preserves_db_trust_cert_when_field_is_missing(self):
         self.env_path.write_text(
             "\n".join(
