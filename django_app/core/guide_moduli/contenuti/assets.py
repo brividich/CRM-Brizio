@@ -1009,7 +1009,7 @@ GUIDA = {
                 "Le scadenze di un asset dismesso non compaiono più in Scadenzario, Panoramica e cruscotti.",
                 "«Scadute» conta tutte le manutenzioni con la data passata, anche quelle già in un OdL aperto: "
                 "in Da fare stanno nel blocco «Scadute» (non in «Programmate») con il riferimento «OdL n.». "
-                "Stesso numero dello Scadenzario; «Non pianificate» conta solo quelle senza OdL.",
+                "Stesso numero dello Scadenzario.",
             ],
         },
         {

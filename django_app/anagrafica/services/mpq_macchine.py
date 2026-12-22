@@ -86,6 +86,16 @@ def stato_visuale(qm, oggi=None) -> dict:
             "scadenza": scad, "giorni": giorni, "operativa": qm.is_operativa(oggi)}
 
 
+def _prima_scadenza(piano_id, asset, oggi):
+    """Data della prima esecuzione se il piano è applicato alla macchina, altrimenti None."""
+    from assets.services.maintenance_domain import compute_due_date_for, resolve_plan_for_asset
+
+    risolto = resolve_plan_for_asset(plan_id=piano_id, asset=asset)
+    if risolto is None or not risolto.is_applied or risolto.assignment is None:
+        return None
+    return compute_due_date_for(risolto, last_completed=None, today=oggi)
+
+
 def stato_requisiti_macchina(processo, asset, *, oggi=None, requisiti=None) -> list[dict]:
     """Stato dei requisiti macchina del processo su un asset, dal motore manutenzioni."""
     from assets.models import MaintenanceOccurrence
@@ -109,7 +119,13 @@ def stato_requisiti_macchina(processo, asset, *, oggi=None, requisiti=None) -> l
         voce["ultima"] = getattr(fatta, "completed_on", None)
         voce["prossima"] = getattr(aperta, "due_date", None)
         if aperta is None and fatta is None:
-            voce.update(stato="mancante", label="Piano non applicato alla macchina")
+            prevista = _prima_scadenza(req.piano_id, asset, oggi)
+            if prevista is None:
+                voce.update(stato="mancante", label="Piano non applicato alla macchina")
+            else:
+                # Applicato, ma la prima manutenzione nasce solo dentro il preavviso: mai fatta.
+                voce.update(stato="mancante", prossima=prevista,
+                            label=f"Mai eseguita, prima scadenza {prevista:%d-%m-%Y}")
         elif aperta and aperta.due_date < oggi:
             voce.update(stato="scaduto", label=f"Scaduta il {aperta.due_date:%d-%m-%Y}")
         elif aperta and (aperta.due_date - oggi).days <= SOGLIA_IN_SCADENZA:

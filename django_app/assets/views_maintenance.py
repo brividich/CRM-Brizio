@@ -1042,24 +1042,7 @@ def _sintesi_direzione(request: HttpRequest, *, today: date, open_rows: list[dic
     )
     totale_chiusi = chiusi["totale"] or 0
 
-    # Prossime scadenze amministrative: revisioni, certificati, garanzie. Sono le
-    # uniche che la direzione guarda per data e non per carico di lavoro. Vivono
-    # nel loro modello, separate dai piani (stessa fonte di Calendario e Scadenzario).
-    from .services import deadline_feed as feed
-
-    amministrative = feed.administrative_dues()
-    visibili = ids_visibili(request, MODULO_MANUTENZIONE)
-    if visibili is not None:
-        amministrative = [due for due in amministrative if due.asset.id in visibili]
-    prossime_amministrative = [due for due in amministrative if due.due_date >= today][:5]
-    # Un adempimento gia' scaduto non e' una "prossima scadenza" e non va mescolato
-    # alle altre, ma nemmeno taciuto: se ce ne sono, la sezione lo dichiara in una
-    # riga sola invece di mostrare un calendario che sembra a posto.
-    amministrative_scadute = sum(1 for due in amministrative if due.due_date < today)
-
     return {
-        "prossime_amministrative": prossime_amministrative,
-        "amministrative_scadute": amministrative_scadute,
         "concluse_12m": concluse,
         "concluse_totali_12m": concluse_totali,
         "concluse_non_misurabili_12m": concluse_totali - concluse,
@@ -1104,13 +1087,13 @@ def _sintesi_direzione(request: HttpRequest, *, today: date, open_rows: list[dic
 
 
 # Righe massime di «Prossime scadenze» nella Panoramica (scadute + 30 giorni).
-PROSSIME_MAX = 150
+PROSSIME_MAX = 400
 
 
 def _panoramica(request: HttpRequest, *, today: date) -> dict[str, Any]:
     """Il colpo d'occhio della Panoramica, sullo stesso servizio di Calendario e
-    Scadenzario (``deadline_feed``): per tipologia, prossime quattro settimane,
-    prossime scadenze e ripartizione per categoria asset.
+    Scadenzario (``deadline_feed``): per tipologia e prossime scadenze
+    (scadute + 30 giorni) con i filtri pronti per periodo e tipologia.
 
     Filtri facoltativi ``category`` (famiglia, con sottocategorie) e ``reparto``:
     restano nell'URL e i link verso Scadenzario e Calendario li portano con se'.
@@ -1128,11 +1111,9 @@ def _panoramica(request: HttpRequest, *, today: date) -> dict[str, Any]:
     reparto = _clean_string(request.GET.get("reparto"))
     kinds = feed.allowed_kinds(request)
     horizon = today + timedelta(days=30)
-    week_start = today - timedelta(days=today.weekday())
-    heat_end = week_start + timedelta(days=27)
     rows = feed.collect(
         start=None,
-        end=max(horizon, heat_end),
+        end=horizon,
         filters=feed.FeedFilters(
             kinds=kinds,
             category_ids=frozenset(category_with_descendants(category_id)) if category_id else None,
@@ -1176,63 +1157,48 @@ def _panoramica(request: HttpRequest, *, today: date) -> dict[str, Any]:
             "calendar_url": f"{calendario_url}?{urlencode({**shared, 'kinds': kind})}",
         })
 
-    # Quattro settimane da lunedi': quante scadenze aperte per giorno.
-    per_day: dict[date, list] = {}
-    for row in open_rows:
-        if week_start <= row.due_date <= heat_end:
-            per_day.setdefault(row.due_date, []).append(row)
-    peak = max((len(day_rows) for day_rows in per_day.values()), default=0)
-    heat = []
-    for offset in range(28):
-        day = week_start + timedelta(days=offset)
-        day_rows = per_day.get(day, [])
-        count = len(day_rows)
-        for row in day_rows:
-            row.days = row.days_until(today)
-            row.days_late = -row.days if row.days < 0 else 0
-        # Livelli 0-4: il colore dice "quanto", il numero resta nel titolo.
-        level = 0 if not count else min(4, 1 + (3 * count) // max(peak, 1))
-        heat.append({
-            "day": day,
-            "count": count,
-            "level": level,
-            "is_today": day == today,
-            "past": day < today,
-            # Cliccando il giorno si apre il suo elenco sotto la griglia: non serve
-            # cambiare pagina per sapere cosa scade il 14.
-            "rows": day_rows[:25],
-            "more": max(0, count - 25),
-            "selectable": sum(1 for row in day_rows[:25] if row.plannable and row.occurrence_id),
-            "calendar_url": f"{calendario_url}?{urlencode({**shared, 'data': day.isoformat(), 'vista': 'dayGridWeek'})}",
-        })
-
     # Scaduta = data passata, anche se gia' in un OdL (stessa regola dello Scadenzario).
     overdue = [row for row in open_rows if row.due_date < today]
     upcoming = [row for row in open_rows if today <= row.due_date <= horizon]
     # Tutte le scadute e tutte quelle dei prossimi 30 giorni (l'elenco scorre): con
     # dieci righe fisse le manutenzioni selezionabili per l'OdL erano due o tre.
     prossime = (overdue + upcoming)[:PROSSIME_MAX]
+    # «Fatta oggi» sulle righe: stessa regola di Da fare.
+    veloci = {
+        occ.pk
+        for occ in MaintenanceOccurrence.objects.filter(
+            pk__in=[row.occurrence_id for row in prossime if row.occurrence_id]
+        ).select_related("plan", "asset", "assignment")
+        if not occ.quick_complete_block_reason
+    }
     for row in prossime:
+        row.quick_ok = row.occurrence_id in veloci
         row.days = row.days_until(today)
         row.days_late = -row.days if row.days < 0 else 0
 
-    per_category: dict[str, int] = {}
-    for row in open_rows:
-        if row.due_date <= horizon:
-            per_category[row.category_label or "Senza categoria"] = per_category.get(row.category_label or "Senza categoria", 0) + 1
-    category_peak = max(per_category.values(), default=0)
-    categories = [
-        {"label": label, "count": count, "pct": round(100 * count / category_peak) if category_peak else 0}
-        for label, count in sorted(per_category.items(), key=lambda item: (-item[1], item[0]))[:8]
+    def periodo(key: str, label: str, dentro) -> dict[str, Any]:
+        return {"key": key, "label": label, "count": sum(1 for row in prossime if dentro(row.days))}
+
+    filtri_periodo = [
+        periodo("", "Tutte", lambda d: True),
+        periodo("scadute", "Scadute", lambda d: d < 0),
+        periodo("oggi", "Oggi", lambda d: d == 0),
+        periodo("7", "Entro 7 giorni", lambda d: 0 <= d <= 7),
+        periodo("30", "Entro 30 giorni", lambda d: d >= 0),
     ]
+    filtri_tipo = [{"key": "", "label": "Tutte le tipologie", "count": len(prossime)}]
+    for tipo in types:
+        quante = sum(1 for row in prossime if row.kind == tipo["kind"])
+        if quante:
+            filtri_tipo.append({"key": tipo["kind"], "label": tipo["label"], "count": quante})
 
     return {
         "types": types,
-        "heat": heat,
         "prossime": prossime,
         "prossime_selectable": sum(1 for row in prossime if row.plannable and row.occurrence_id),
         "prossime_more": max(0, len(overdue) + len(upcoming) - PROSSIME_MAX),
-        "categories": categories,
+        "filtri_periodo": filtri_periodo,
+        "filtri_tipo": filtri_tipo,
         "category_choices": category_filter_choices(),
         "category_id": str(category_id or ""),
         "reparto": reparto,
@@ -1336,12 +1302,6 @@ def _responsabile_response(request: HttpRequest) -> HttpResponse:
         today=today,
     )
 
-    unplanned = [
-        row
-        for row in open_rows
-        if row["occurrence"].work_order_id is None
-        and row["state"] in (MaintenanceOccurrence.VIEW_OVERDUE, MaintenanceOccurrence.VIEW_DUE_SOON)
-    ]
     report_missing = _report_missing_rows(done_rows)
 
     # "ODL attivi" sono TUTTI gli ordini aperti, correttivi compresi: il responsabile
@@ -1361,98 +1321,13 @@ def _responsabile_response(request: HttpRequest) -> HttpResponse:
         .distinct()
         .count()
     )
-    follow_ups_qs = odl().filter(status=WorkOrder.STATUS_OPEN, follow_up_occurrence__isnull=False)
-    # Il numero si conta sul queryset intero: prima si contava la lista tagliata a 50.
-    follow_ups_count = follow_ups_qs.count()
-    follow_ups = (
-        follow_ups_qs
-        .select_related("asset", "follow_up_occurrence", "follow_up_occurrence__plan")
-        .order_by("-opened_at")[:50]
-    )
-
-    # OdL aperti da troppo tempo. NON si chiamano "in ritardo": ``WorkOrder.due_at``
-    # esiste ma in pratica non viene valorizzato, quindi non c'e' una scadenza vera da
-    # sforare — quello che si misura qui e' l'anzianita', ``opened_at`` oltre la soglia
-    # condivisa di SiteConfig (assets_wo_overdue_days), la stessa del promemoria.
-    # Presentare come ritardo cio' che e' soltanto vecchio e' una promessa che i dati
-    # non mantengono. Sono un SOTTOINSIEME di open_workorders.
-    from .maintenance import get_workorder_overdue_days
-
-    from .maintenance import q_odl_in_ritardo
-
-    wo_overdue_days = get_workorder_overdue_days()
-    # Stessa regola di dashboard e report; il numero si conta sul queryset, la
-    # lista mostra i 40 più vecchi (prima il numero era len() della lista: max 40).
-    overdue_qs = odl().filter(q_odl_in_ritardo(), status=WorkOrder.STATUS_OPEN)
-    n_overdue_workorders = overdue_qs.count()
-    overdue_workorders = []
-    for work_order in overdue_qs.select_related("asset", "assigned_to").order_by("opened_at")[:40]:
-        # I giorni si contano qui: il template non deve fare aritmetica, e
-        # "1 mese, 1 settimana" e' meno leggibile di "38 giorni" in una colonna.
-        work_order.days_open = (today - timezone.localtime(work_order.opened_at).date()).days
-        overdue_workorders.append(work_order)
-
-    # --- Carico dei manutentori -------------------------------------------------
-    # Una sola query aggregata, GROUP BY server-side: chi ha troppo lavoro e quanto
-    # non e' di nessuno. ``order_by`` esplicito perche' Meta.ordering insieme a
-    # values()+annotate() su SQL Server produce l'errore 8127.
-    week_end = today + timedelta(days=7)
-    carico_rows = list(
-        occorrenze_tutte().filter(status=MaintenanceOccurrence.STATUS_OPEN)
-        .values(
-            "work_order__assigned_to",
-            "work_order__assigned_to__username",
-            "work_order__assigned_to__first_name",
-            "work_order__assigned_to__last_name",
-        )
-        .annotate(
-            aperte=Count("id"),
-            scadute=Count("id", filter=Q(due_date__lt=today)),
-            settimana=Count("id", filter=Q(due_date__gte=today, due_date__lte=week_end)),
-        )
-        .order_by("-aperte")
-    )
-    carico = []
-    non_assegnate = None
-    for row in carico_rows:
-        user_id = row["work_order__assigned_to"]
-        if user_id is None:
-            # Non assegnate: sia le occorrenze senza ordine di lavoro sia quelle in un
-            # ordine che non ha ancora un assegnatario. Per il responsabile sono la
-            # stessa domanda: "chi ci va?".
-            non_assegnate = {
-                "user_id": None,
-                "label": "Non assegnate",
-                "aperte": row["aperte"],
-                "scadute": row["scadute"],
-                "settimana": row["settimana"],
-            }
-            continue
-        nome = " ".join(
-            part for part in (row["work_order__assigned_to__first_name"],
-                              row["work_order__assigned_to__last_name"]) if part
-        ).strip()
-        carico.append({
-            "user_id": user_id,
-            "label": nome or row["work_order__assigned_to__username"],
-            "aperte": row["aperte"],
-            "scadute": row["scadute"],
-            "settimana": row["settimana"],
-        })
-
     resolutions = domain.build_plan_resolutions(asset_queryset=asset_visibili.filter(status=Asset.STATUS_IN_USE))
     conflicts = [resolution for resolution in resolutions.values() if resolution.is_conflict]
 
     kpi = {
         "overdue": sum(1 for r in open_rows if r["overdue"]),
         "due_soon": sum(1 for r in open_rows if r["state"] == MaintenanceOccurrence.VIEW_DUE_SOON),
-        "unplanned": len(unplanned),
         "workorders_open": open_workorders.count(),
-        "workorders_running": sum(1 for wo in open_workorders if wo.started_at and not wo.is_waiting),
-        "waiting": sum(1 for wo in open_workorders if wo.is_waiting),
-        "workorders_overdue": n_overdue_workorders,
-        "report_missing": len(report_missing),
-        "follow_ups": follow_ups_count,
         "conflicts": len(conflicts),
         "spare_below_min": _spare_below_min_count(),
         # Liste caricate al massimo per 3000 aperte / 1000 eseguite: oltre, i numeri
@@ -1470,7 +1345,7 @@ def _responsabile_response(request: HttpRequest) -> HttpResponse:
         resolutions=resolutions,
     )
     week_end = today + timedelta(days=7)
-    # Le sei tessere in testa. «In scadenza 7 giorni» = aperte, non ancora scadute,
+    # Le tessere in testa. «In scadenza 7 giorni» = aperte, non ancora scadute,
     # con scadenza da oggi a 7 giorni; «Arretrato» = da quanti giorni e' scaduta la
     # piu' vecchia (non quante: quello e' «Scadute»).
     headline = {
@@ -1479,7 +1354,6 @@ def _responsabile_response(request: HttpRequest) -> HttpResponse:
             1 for r in open_rows
             if not r["overdue"] and today <= r["occurrence"].due_date <= week_end
         ),
-        "non_pianificate": kpi["unplanned"],
         "interventi_aperti": kpi["workorders_open"],
         "puntualita_90_pct": sintesi["puntualita_90_pct"],
         "puntualita_90_misurabile": sintesi["puntualita_90_misurabile"],
@@ -1504,15 +1378,8 @@ def _responsabile_response(request: HttpRequest) -> HttpResponse:
             "conformita": _conformita(request, today=today),
             "pareto": _failure_pareto(request, today=today),
             "kpi": kpi,
-            "unplanned": unplanned[:60],
-            "report_missing": report_missing[:40],
             "open_workorders": list(open_workorders[:40]),
-            "overdue_workorders": overdue_workorders,
-            "wo_overdue_days": wo_overdue_days,
             "planned_workorders_count": planned_workorders_count,
-            "carico": carico,
-            "carico_non_assegnate": non_assegnate,
-            "follow_ups": list(follow_ups),
             "conflicts": conflicts[:40],
             "can_plan": can_plan_maintenance(request),
             "can_execute": can_execute_maintenance(request),

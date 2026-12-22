@@ -9155,25 +9155,23 @@ class WorkOrderOverdueThresholdTests(TestCase):
 
         self.assertEqual(get_workorder_overdue_days(), 21)
 
-    def test_siteconfig_threshold_drives_cockpit_and_reminder_together(self):
+    def test_siteconfig_threshold_drives_the_reminder(self):
         self.SiteConfig.objects.create(chiave="assets_wo_overdue_days", valore="7")
         self.client.force_login(self.admin)
 
-        response = self.client.get(reverse("assets:maintenance_responsabile"), {"vista": "operativo"})
+        # La Panoramica non elenca piu' gli «anziani»: la soglia resta per promemoria e report.
         out = io.StringIO()
         call_command("send_maintenance_reminders", dry_run=True, stdout=out)
 
-        self.assertEqual(list(response.context["overdue_workorders"]), [self.workorder])
         self.assertIn("OdL APERTI DA PIÙ DI 7 GIORNI", out.getvalue())
 
     def test_workorder_is_not_overdue_below_the_threshold(self):
         self.client.force_login(self.admin)
 
-        response = self.client.get(reverse("assets:maintenance_responsabile"), {"vista": "operativo"})
+        # La Panoramica non elenca piu' gli «anziani»: la soglia resta per promemoria e report.
         out = io.StringIO()
         call_command("send_maintenance_reminders", dry_run=True, stdout=out)
 
-        self.assertEqual(list(response.context["overdue_workorders"]), [])
         self.assertNotIn("OdL APERTI", out.getvalue())
 
 

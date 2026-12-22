@@ -38,21 +38,17 @@ class PanoramicaTests(TestCase):
             plan=self.plan, asset=self.asset, due_date=self.today + timedelta(days=2), warning_days=10
         )
 
-    def test_giorni_cliccabili_con_elenco_del_giorno_e_link_al_calendario(self):
+    def test_elenco_con_riga_filtrabile_e_una_sola_casella(self):
         response = self.client.get(reverse("assets:maintenance_responsabile"))
-        day = (self.today + timedelta(days=2)).isoformat()
-        self.assertContains(response, f'data-pn-day="{day}"')
-        self.assertContains(response, f'data-pn-dayview="{day}"')
-        self.assertContains(response, f"data={day}")
-        # La manutenzione del giorno si seleziona anche da li' (e da Prossime scadenze).
-        self.assertContains(response, f'value="{self.occ.id}" form="md-bulk-form"', count=3)
+        self.assertContains(response, 'data-pn-giorni="2" data-pn-kind="ordinary"')
+        self.assertContains(response, f'value="{self.occ.id}" form="md-bulk-form"', count=1)
 
     def test_sezioni_chiudibili_e_odl_selezionabili(self):
         wo = WorkOrder.objects.create(asset=self.asset, title="Intervento sintetico")
         response = self.client.get(reverse("assets:maintenance_responsabile"))
-        for section in ("non-pianificate", "odl-attivi", "carico-manutentori", "odl-anziani",
-                        "rapporti-mancanti", "follow-up"):
-            self.assertContains(response, f'id="{section}" open data-md-collapsible')
+        self.assertContains(response, 'id="odl-attivi" open data-md-collapsible')
+        for section in ("non-pianificate", "carico-manutentori", "odl-anziani", "rapporti-mancanti", "follow-up"):
+            self.assertNotContains(response, f'id="{section}"')
         self.assertContains(response, f'value="{wo.pk}" form="wo-bulk-form"')
         self.assertContains(response, 'id="wo-bulk-form"')
         self.assertContains(response, "__mdMultiSelect")
