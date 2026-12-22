@@ -127,7 +127,7 @@ def _schede(request, righe) -> None:
         if r.mansione_id:
             campi.append(("Mansione", r.mansione.nome))
         if r.competenza_id:
-            campi.append(("Competenza", r.competenza.nome))
+            campi.append(("Competenze" if len(r.competenze) > 1 else "Competenza", ", ".join(c.nome for c in r.competenze)))
         dopo = [("Richiesta da", f"{r.richiedente_nome} · {timezone.localtime(r.creata_il):%d/%m/%Y}"),
                 ("Tocca a", x["tocca_a"] or "Nessuno")]
         if r.motivazione:
@@ -143,7 +143,7 @@ def _schede(request, righe) -> None:
                                   "url": esplora_struttura.url(mansione=r.mansione_id)})
             collegate.append({"nome": "Richieste su questa mansione", "spiega": "Tutte quelle della stessa mansione",
                               "url": f"{reverse('anagrafica:richieste')}?mansione={r.mansione_id}"})
-        x["scheda"] = {"campi": campi, "livello": esplora_semplice.livello(r.livello), "dopo": dopo, "collegate": collegate}
+        x["scheda"] = {"campi": campi, "livello": esplora_semplice.livello_richiesta(r), "dopo": dopo, "collegate": collegate}
 
 
 def _da(request) -> str:
@@ -177,7 +177,7 @@ def _situazione_ctx(request, a, dati: dict) -> dict:
 
     su_competenza = dati["tipo"] == R.TIPO_COMPETENZA
     sit = svc.situazione(a, dati["persone"], mansione_id=None if su_competenza else dati["mansione"],
-                         competenza_id=dati["competenza"] if su_competenza else None, livello=dati["livello"])
+                         competenze_ids=dati["competenze"] if su_competenza else (), livello=dati["livello"])
     if sit:
         parole = {x["codice"]: x["parola"] for x in esplora_semplice.LEGENDA}
         for m in sit["mansioni"]:
@@ -196,7 +196,7 @@ def _situazione_ctx(request, a, dati: dict) -> dict:
             "tipi_ok": svc.tipi_ammessi(a, sit["sola"]) if sit and sit["sola"] else []}
 
 
-NOMI_TIPO = {R.TIPO_AGGIUNTA: "Mansione", R.TIPO_COMPETENZA: "Singola competenza", R.TIPO_SOSPENSIONE: "Sospensione",
+NOMI_TIPO = {R.TIPO_AGGIUNTA: "Mansione", R.TIPO_COMPETENZA: "Competenze", R.TIPO_SOSPENSIONE: "Sospensione",
              R.TIPO_RIMOZIONE: "Rimozione"}
 
 
@@ -240,7 +240,7 @@ def nuova(request):
     # Le persone si scelgono una volta sola; «altre_persone» resta per i collegamenti già in giro.
     persone = [_int(x) for x in sorgente.getlist("persona") + sorgente.getlist("altre_persone")]
     dati = {"tipo": sorgente.get("tipo") or "", "persone": list(dict.fromkeys(p for p in persone if p)),
-            "mansione": _int(sorgente.get("mansione")), "competenza": _int(sorgente.get("competenza")),
+            "mansione": _int(sorgente.get("mansione")), "competenze": list(dict.fromkeys(c for c in map(_int, sorgente.getlist("competenza")) if c)),
             "livello": (sorgente.get("livello") or "").upper(), "motivazione": sorgente.get("motivazione") or "",
             "onboarding": sorgente.get("onboarding") == "1", "inquadramento": sorgente.get("inquadramento") or ""}
     da = _da(request)
@@ -251,7 +251,8 @@ def nuova(request):
     if request.method == "POST":
         try:
             richiesta = svc.crea(a, tipo=dati["tipo"], persona_id=dati["persone"][0] if dati["persone"] else None,
-                                 mansione_id=dati["mansione"], competenza_id=dati["competenza"], livello=dati["livello"],
+                                 mansione_id=dati["mansione"], competenza_id=dati["competenze"][0] if dati["competenze"] else None,
+                                 altre_competenze=dati["competenze"][1:], livello=dati["livello"],
                                  motivazione=dati["motivazione"], altre_persone=dati["persone"][1:],
                                  onboarding=dati["onboarding"], inquadramento=dati["inquadramento"])
         except svc.RichiestaNonValida as exc:
@@ -266,7 +267,7 @@ def nuova(request):
     url = reverse("anagrafica:richiesta", args=[richiesta.pk])
     log_action(request, "richiesta_competenze_creata", MODULE, {
         "richiesta": richiesta.codice, "tipo": richiesta.tipo, "persona": richiesta.legacy_anagrafica_id,
-        "mansione": richiesta.mansione_id, "competenza": richiesta.competenza_id, "livello": richiesta.livello,
+        "mansione": richiesta.mansione_id, "competenze": [c.pk for c in richiesta.competenze], "livello": richiesta.livello,
     }, oggetto=richiesta)
     sigla = svc.sigla_approva(richiesta)
     _notifica(svc.titolari(sigla) - {a.legacy_id}, f"{richiesta.codice}: richiesta da approvare ({sigla}).", url)
@@ -305,7 +306,7 @@ def dettaglio(request, pk: int):
         "r": richiesta, "persona": riga["persona"], "tocca_a": riga["tocca_a"], "passi": svc.passi(richiesta),
         "tabella": fabbisogno, "da_formare": svc.da_formare(fabbisogno),
         "persone_tabella": [{"id": i, "nome": nomi_tutti.get(i) or f"#{i}"} for i in richiesta.persone_ids],
-        "livello": esplora_semplice.livello(richiesta.livello), "legenda": esplora_semplice.LEGENDA_COMPETENZE,
+        "livello": esplora_semplice.livello_richiesta(richiesta), "legenda": esplora_semplice.LEGENDA_COMPETENZE,
         "sigla": svc.sigla_approva(richiesta), "motivo_non_decide": svc.motivo_non_decide(a, richiesta),
         "eventi": list(richiesta.eventi.all()),
         "da": _da(request), "nome_da": _nome_da(_da(request)),

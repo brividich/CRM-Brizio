@@ -78,6 +78,10 @@ class RichiestaCompetenze(models.Model):
     competenza = models.ForeignKey(
         "anagrafica.CompetenzaCatalogo", on_delete=models.PROTECT, null=True, blank=True, related_name="richieste",
     )
+    altre_competenze = models.ManyToManyField(
+        "anagrafica.CompetenzaCatalogo", blank=True, related_name="richieste_insieme",
+        help_text="Le altre competenze chieste insieme alla prima, allo stesso livello.",
+    )
     livello = models.CharField(
         max_length=1, choices=LivelloSkm.choices, blank=True, default="",
         help_text="Livello da raggiungere (vuoto per sospensione e rimozione).",
@@ -145,7 +149,16 @@ class RichiestaCompetenze(models.Model):
             return "Linea di partenza"
         if self.mansione_id:
             return self.mansione.nome
-        return self.competenza.nome if self.competenza_id else ""
+        nomi = [c.nome for c in self.competenze]
+        return ", ".join(nomi) if len(nomi) <= 2 else f"{nomi[0]} e altre {len(nomi) - 1} competenze"
+
+    @property
+    def competenze(self) -> list:
+        """Le competenze chieste: la prima e quelle aggiunte alla stessa richiesta."""
+        if not self.competenza_id:
+            return []
+        altre = sorted((c for c in self.altre_competenze.all() if c.pk != self.competenza_id), key=lambda c: c.nome.casefold())
+        return [self.competenza, *altre]
 
 
 class RichiestaPartecipante(models.Model):

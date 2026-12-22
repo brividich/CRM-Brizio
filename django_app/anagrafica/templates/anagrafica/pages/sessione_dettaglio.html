@@ -170,7 +170,7 @@ body.theme-dark .sf-evid.sf-ok{color:#86efac}
         {% if linea %}<div class="es-s-campo"><dt>Causale:</dt><dd>Esperienza pregressa (linea di partenza), senza richiesta</dd></div>
         {% else %}<div class="es-s-campo"><dt>Richiesta:</dt><dd>{{ r.codice }} · {{ r.get_tipo_display }}</dd></div>{% endif %}
         {% if r.mansione_id %}<div class="es-s-campo"><dt>Mansione:</dt><dd>{{ r.mansione.nome }}</dd></div>{% endif %}
-        {% if r.competenza_id %}<div class="es-s-campo"><dt>Competenza:</dt><dd>{{ r.competenza.nome }}</dd></div>{% endif %}
+        {% if r.competenza_id %}<div class="es-s-campo"><dt>Competenz{{ r.competenze|length|pluralize:"a,e" }}:</dt><dd>{% for c in r.competenze %}{{ c.nome }}{% if not forloop.last %}, {% endif %}{% endfor %}</dd></div>{% endif %}
         {% if livello %}<div class="es-s-campo"><dt>Livello da raggiungere:</dt><dd>{% include "anagrafica/partials/_esplora_livello.html" with l=livello %}</dd></div>{% endif %}
         {% if not linea %}<div class="es-s-campo"><dt>Approvata da:</dt><dd>{{ r.deciso_da_nome }} · {{ r.decisa_il|date:"d/m/Y" }}</dd></div>{% endif %}
         <div class="es-s-campo"><dt>Aperta da:</dt><dd>{{ s.aperta_da_nome }} · {{ s.aperta_il|date:"d/m/Y" }}</dd></div>

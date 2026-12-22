@@ -74,9 +74,9 @@ def _scheda(s, riga: dict) -> dict:
     if r.mansione_id:
         campi.append(("Mansione", r.mansione.nome))
     if r.competenza_id:
-        campi.append(("Competenza", r.competenza.nome))
-    parola = esplora_semplice.PAROLE_LIVELLO.get(r.livello, "")
-    campi += [("Livello da raggiungere", f"{r.livello} · {parola}" if r.livello else "—"), ("Competenze valutate", f"{riga['fatte']} di {riga['totale']}"),
+        campi.append(("Competenze" if len(r.competenze) > 1 else "Competenza", ", ".join(c.nome for c in r.competenze)))
+    lv = esplora_semplice.livello_richiesta(r)
+    campi += [("Livello da raggiungere", "{codice} · {parola}".format(**lv) if lv else "—"), ("Competenze valutate", f"{riga['fatte']} di {riga['totale']}"),
               ("Fine prevista", (f"{riga['fine_prevista']:%d/%m/%Y}" + (" · in ritardo" if riga["in_ritardo"] else "")) if riga["fine_prevista"] else "—"),
               ("Stato", s.get_stato_display()), ("Tocca a", riga["tocca_a"] or "Nessuno"),
               ("Aperta da", f"{s.aperta_da_nome} · {timezone.localtime(s.aperta_il):%d/%m/%Y}")]
@@ -221,7 +221,7 @@ def dettaglio(request, pk: int):
         "s": s, "r": s.richiesta, "persona": persona["persona"], "tocca_a": persona["tocca_a"],
         "passi": svc.passi(s), "righe": righe, "in_attesa": persona["in_attesa"], "in_ritardo": persona["in_ritardo"],
         "fine_prevista": persona["fine_prevista"], "fatte": persona["fatte"], "totale": persona["totale"],
-        "livello": esplora_semplice.livello(s.richiesta.livello),
+        "livello": esplora_semplice.livello_richiesta(s.richiesta),
         "obiettivo_numero": (esplora_semplice.livello_competenza(s.richiesta.livello) or {}).get("codice", ""), "legenda": esplora_semplice.LEGENDA_COMPETENZE,
         "sigla": svc.sigla_firma(s), "ha_affiancamento": svc.ha_affiancamento(s),
         "motivo_non_firma_approvatore": svc.motivo_non_firma_approvatore(a, s),

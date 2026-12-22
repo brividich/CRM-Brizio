@@ -4,7 +4,7 @@
   <h2 class="es-s-h">Che cosa manca</h2>
   <p class="es-s-vuoto">Scegli le persone e la mansione: qui compaiono le competenze da formare, persona per persona.</p>
 {% else %}
-  <h2 class="es-s-h">Che cosa manca{% if sit.tabella and not senza_sessione %} <span>{% if sit.competenza %}obiettivo {{ sit.obiettivo }}{% else %}obiettivo {{ sit.livello }}{% if not sit.serve_diverso %}: {% if sit.livello == "O" %}tutte a 3{% else %}tutte almeno a {{ sit.obiettivo }}{% endif %}{% endif %}{% endif %}</span>{% endif %}</h2>
+  <h2 class="es-s-h">Che cosa manca{% if sit.tabella and not senza_sessione %} <span>{% if sit.competenze %}obiettivo {{ sit.obiettivo }}{% else %}obiettivo {{ sit.livello }}{% if not sit.serve_diverso %}: {% if sit.livello == "O" %}tutte a 3{% else %}tutte almeno a {{ sit.obiettivo }}{% endif %}{% endif %}{% endif %}</span>{% endif %}</h2>
   {% if sit.avvisi %}<div class="rq-avvisi">{% for av in sit.avvisi %}
     {% if not senza_sessione or av.chiave == "aperta" %}<div class="rq-avviso rq-avviso-{{ av.chiave }}" role="alert">
       <p>{{ av.testo }}</p>
@@ -22,8 +22,8 @@
     <p class="rq-esito">{% if sit.da_formare %}<b>All'approvazione si apre una sessione con {{ sit.da_formare }} rig{{ sit.da_formare|pluralize:"a,he" }}</b>, solo le competenze sotto l'obiettivo.{% if sit.ore_previste or sit.fine_prevista %} Dal percorso della mansione:{% if sit.ore_previste %} {{ sit.ore_previste }} ore previste{% endif %}{% if sit.fine_prevista %}{% if sit.ore_previste %},{% endif %} fine prevista {{ sit.fine_prevista|date:"d/m/Y" }}{% endif %}.{% endif %}{% else %}<b>Nessuna competenza da formare</b>: la sessione serve solo per le firme.{% endif %}</p>
   {% elif sit.mansione and not senza_sessione %}
     <p class="es-s-vuoto">La mansione non ha competenze caricate: la sessione non si apre da sola. <a href="{% url 'anagrafica:mansionario_mansione' sit.mansione.pk %}#competenze">Apri le competenze richieste</a></p>
-  {% elif not sit.mansione and not sit.competenza %}
-    <p class="es-s-vuoto">{% if su_competenza %}Scegli la competenza.{% else %}Scegli la mansione.{% endif %}</p>
+  {% elif not sit.mansione and not sit.competenze %}
+    <p class="es-s-vuoto">{% if su_competenza %}Scegli le competenze.{% else %}Scegli la mansione.{% endif %}</p>
   {% endif %}
   {% if sit.sola and not su_competenza %}{% with p=sit.persone.0 %}
   <h2 class="es-s-h rq-sit-altre">Mansioni di {{ p.nome }} <span>{{ sit.mansioni|length }}</span></h2>

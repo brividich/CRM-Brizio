@@ -60,7 +60,7 @@
           <div class="es-s-campo"><dt>{% if persone_gruppo %}Persone:{% else %}Persona:{% endif %}</dt><dd>{% if persone_gruppo %}{{ persone_gruppo|join:", " }}{% else %}{{ persona }}{% endif %}</dd></div>
           {% if r.mansione_id %}<div class="es-s-campo"><dt>Mansione:</dt><dd>{{ r.mansione.nome }}</dd></div>
           <div class="es-s-campo"><dt>Reparto della mansione:</dt><dd>{{ r.mansione.reparto_effettivo|default:"Nessuno" }}</dd></div>{% endif %}
-          {% if r.competenza_id %}<div class="es-s-campo"><dt>Competenza:</dt><dd>{{ r.competenza.nome }}</dd></div>{% endif %}
+          {% if r.competenza_id %}<div class="es-s-campo"><dt>Competenz{{ r.competenze|length|pluralize:"a,e" }}:</dt><dd>{% for c in r.competenze %}{{ c.nome }}{% if not forloop.last %}, {% endif %}{% endfor %}</dd></div>{% endif %}
           {% if livello %}<div class="es-s-campo"><dt>Livello da raggiungere:</dt><dd>{% include "anagrafica/partials/_esplora_livello.html" with l=livello %}</dd></div>{% endif %}
           <div class="es-s-campo"><dt>Richiesta da:</dt><dd>{{ r.richiedente_nome }} · {{ r.creata_il|date:"d/m/Y" }}</dd></div>
           <div class="es-s-campo"><dt>Motivo:</dt><dd>{{ r.motivazione|default:"Non indicato" }}</dd></div>

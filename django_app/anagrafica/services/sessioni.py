@@ -25,7 +25,7 @@ from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
 
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Q, prefetch_related_objects
 from django.utils import timezone
 
 from ..models import (
@@ -1177,6 +1177,7 @@ def righe(sessioni) -> list[dict]:
     nomi = struttura_vista._nomi(sorted({p.legacy_anagrafica_id for s in sessioni for p in s.partecipanti.all()}
                                         | {s.richiesta.legacy_anagrafica_id for s in sessioni}))
     out = []
+    prefetch_related_objects([s for s in sessioni if s.richiesta.competenza_id], "richiesta__altre_competenze")
     segna_usciti(sessioni)
     for s in sessioni:
         tutte = righe_attive(s) if not tutti_usciti(s) else list(s.righe.all())
