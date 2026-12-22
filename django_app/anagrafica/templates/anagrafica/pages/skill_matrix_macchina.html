@@ -95,17 +95,17 @@ body.theme-dark .sm-emi.in{background:rgba(99,102,241,.12);border-color:#4338ca;
 body.theme-dark .sm-k,body.theme-dark .sm-legd .sm-leg{background:var(--surface);border-color:var(--border);color:var(--text-mid)}body.theme-dark .sm-k b,body.theme-dark .sm-head h2{color:var(--text)}
 body.theme-dark .sm-tool,body.theme-dark .sm-wrap,body.theme-dark .sm-pan,body.theme-dark .sm-exp-m{background:var(--surface);border-color:var(--border)}
 body.theme-dark .sm-chip{background:var(--surface);border-color:var(--border);color:var(--text-mid)}
-body.theme-dark .sm-chip.on{background:#1f87cd;border-color:#1f87cd;color:#fff}
-body.theme-dark .sm-t thead th,body.theme-dark .sm-t thead .nm{background:#0f1b2d;color:var(--text-mid)}
+body.theme-dark .sm-chip.on{background:#2874b2;border-color:#2874b2;color:#fff}
+body.theme-dark .sm-t thead th,body.theme-dark .sm-t thead .nm{background:var(--surface-alt);color:var(--text-mid)}
 body.theme-dark .sm-t thead tr.g th{color:var(--text)}
 body.theme-dark .sm-t .nm{background:var(--surface);color:var(--text)}
 body.theme-dark .sm-t th,body.theme-dark .sm-t td{border-color:var(--border)}
-body.theme-dark .sm-t tr.rep td{background:#17233d;color:var(--text)}
-body.theme-dark .sm-t tbody tr:hover td{background:#13203a}
+body.theme-dark .sm-t tr.rep td{background:var(--surface-alt);color:var(--text)}
+body.theme-dark .sm-t tbody tr:hover td{background:var(--surface-alt)}
 body.theme-dark .sm-t tr.sel td,body.theme-dark .sm-t tr.sel td.nm{background:rgba(255,107,0,.14)}
-body.theme-dark .sm-exp-m a{color:var(--text)}body.theme-dark .sm-exp-m a:hover{background:#17233d}
+body.theme-dark .sm-exp-m a{color:var(--text)}body.theme-dark .sm-exp-m a:hover{background:var(--surface-alt)}
 body.theme-dark .sm-tab.active{color:var(--text)}body.theme-dark .sm-tabs{border-color:var(--border)}
-body.theme-dark .sm-t td.v::before{border-color:#334155}
+body.theme-dark .sm-t td.v::before{border-color:var(--border)}
 #mx-stampa .sm-t td.v::before{border:0}
 /* Una colonna sola (?colonna= / ?macchina=): intestazione in piano e dati accanto al livello */
 .sm-t thead tr.v th a{color:inherit;text-decoration:none}
@@ -121,6 +121,50 @@ body.theme-dark .sm-t td.v::before{border-color:#334155}
 .sm-st.ok{background:#dcfce7;color:#166534}.sm-st.ko{background:#fee2e2;color:#991b1b}
 @media (max-width:640px){.sm-t.una .nm{min-width:150px}.sm-una-l{margin-left:0}}
 body.theme-dark .sm-una{background:var(--surface);border-color:var(--border)}body.theme-dark .sm-una-n{color:var(--text)}
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .sm-tab{color:var(--text-light)}
+body.theme-dark .sm-cerca{border-color:var(--border)}
+body.theme-dark .sm-tool input[type=date]{border-color:var(--border)}
+body.theme-dark .sm-k.btn{background:#3267a5;border-color:#3267a5;color:#fff}
+body.theme-dark .sm-info{color:var(--text-light)}
+body.theme-dark .sm-leg{color:var(--text-mid)}
+body.theme-dark .sm-t thead tr.g th{border-left-color:var(--border)}
+body.theme-dark .sm-t thead tr.g th small{color:var(--text-light)}
+body.theme-dark .sm-t thead tr.o th{color:#86efac}
+body.theme-dark .sm-t thead tr.o th.zero{color:#fca5a5}
+body.theme-dark .sm-t tbody tr:hover td.nm{background:rgba(59,130,246,.18)}
+body.theme-dark .sm-car{color:#0c2545}
+body.theme-dark .sm-or{color:var(--text-light);border-color:var(--border)}
+body.theme-dark .sm-c.I{background:rgba(214,158,46,.24);color:#fcd34d}
+body.theme-dark .sm-c.L{background:rgba(59,130,246,.18);color:#93c5fd}
+body.theme-dark .sm-c.U{background:rgba(56,161,105,.18);color:#86efac}
+body.theme-dark .sm-c.O{background:rgba(59,130,246,.24);color:#c4b5fd}
+body.theme-dark .sm-c.so{background:var(--surface-alt,#1b2738)!important;color:#94a3b8!important}
+body.theme-dark .sm-disp.ass{background:rgba(229,62,62,.16);color:#fca5a5}
+body.theme-dark .sm-disp.dub{background:rgba(214,158,46,.16);color:#fcd34d}
+body.theme-dark .sm-pan-x{background:var(--surface-alt,#1b2738)}
+body.theme-dark .sm-k.wa{border-color:rgba(214,158,46,.42);background:rgba(214,158,46,.16)}
+body.theme-dark .sm-k.wa b{color:#fdba74}
+body.theme-dark .sm-k.ko{border-color:rgba(229,62,62,.42);background:rgba(229,62,62,.16)}
+body.theme-dark .sm-k.ko b{color:#fca5a5}
+body.theme-dark .sm-legd>summary{color:#93c5fd}
+body.theme-dark .sm-pan .vuoto{color:var(--text-light)}
+body.theme-dark .sm-bar{background:#3267a5;color:#fff}
+body.theme-dark .sm-bar a{color:#fff}
+body.theme-dark .sm-exp-m small{color:var(--text-light)}
+body.theme-dark .sm-empty{color:var(--text-mid)}
+body.theme-dark .sm-c.ds{background:rgba(229,62,62,.16)!important;color:#fca5a5!important}
+body.theme-dark .sm-c.ds::before{background:#dc2626;color:#fff}
+body.theme-dark .sm-c.rq::before{border-color:var(--border)}
+body.theme-dark .sm-rs.ok{background:rgba(56,161,105,.18);color:#86efac}
+body.theme-dark .sm-rs.ko{background:rgba(229,62,62,.16);color:#fca5a5}
+body.theme-dark .sm-rs.wa{background:rgba(214,158,46,.16);color:#fcd34d}
+body.theme-dark .sm-rs.in{background:rgba(139,92,246,.2);color:#c4b5fd}
+body.theme-dark .sm-t thead tr.v th a:hover{color:#93c5fd}
+body.theme-dark .sm-una-l a{color:#93c5fd}
+body.theme-dark .sm-st{background:var(--surface-alt,#1b2738);color:var(--text-mid)}
+body.theme-dark .sm-st.ok{background:rgba(56,161,105,.18);color:#86efac}
+body.theme-dark .sm-st.ko{background:rgba(229,62,62,.16);color:#fca5a5}
 </style>
 {% endblock %}
 

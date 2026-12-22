@@ -220,13 +220,6 @@ body.theme-dark .rcr-posti-n { color: var(--text); }
 a.rcr-card-name { display: block; text-decoration: none; }
 a.rcr-card-name:hover { color: #1f87cd; }
 
-/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
-body.theme-dark .rcr-tab.on .fmd-ico{color:#93c5fd}
-body.theme-dark .rcr-tab-link{color:#93c5fd}
-body.theme-dark .rcr-card-sub{color:var(--text-light)}
-body.theme-dark .rcr-card-score{color:#93c5fd}
-body.theme-dark a.rcr-card-name:hover{color:#93c5fd}
-
 /* ── Telefono: criterio sopra, punteggio sotto; pulsanti che vanno a capo ── */
 @media (max-width: 720px) {
   .rcr-crit-row { grid-template-columns: minmax(0, 1fr); gap: 8px; }
@@ -280,3 +273,19 @@ body.theme-dark a.rcr-card-name:hover{color:#93c5fd}
 
 .rcr-l68 { border-left: 3px solid var(--hub-violet, #7c3aed); }
 .rcr-obbligo-tab td:first-child { font-weight: 700; }
+
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .rcr-crit-peso{color:#93c5fd}
+body.theme-dark .rcr-dl dt{color:var(--text-light)}
+body.theme-dark .rcr-tab .fmd-ico{color:#94a3b8}
+body.theme-dark .rcr-tab.on{background:#3267a5;color:#fff}
+body.theme-dark .rcr-tab.on .fmd-ico{color:#93c5fd}
+body.theme-dark .rcr-tab-link{color:#93c5fd}
+body.theme-dark .rcr-card:hover{border-color:rgba(59,130,246,.42)}
+body.theme-dark .rcr-card-sub{color:var(--text-light)}
+body.theme-dark .rcr-card-score{color:#93c5fd}
+body.theme-dark a.rcr-card-name:hover{color:#93c5fd}
+body.theme-dark .rcr-anno:hover{color:var(--text)}
+body.theme-dark .rcr-link-btn:hover{color:var(--hub-danger-fg,#fca5a5)}
+body.theme-dark .rcr-drop .fmd-ico{color:#93c5fd}
+body.theme-dark .rcr-drop b{color:var(--text)}

@@ -36,14 +36,16 @@
 
   /* Dark mode overrides (additive) */
   body.theme-dark .cl-voce-row { border-bottom-color: var(--border); }
-  body.theme-dark .cl-voce-tipo { background: var(--surface-alt, #17222f); }
+  body.theme-dark .cl-voce-tipo { background: var(--surface-alt, #1b2738); }
   body.theme-dark .cl-btn-edit { color: var(--text-mid); }
   body.theme-dark .cl-modal { background: var(--surface); }
-  
 /* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
-body.theme-dark .cl-badge-obblig{background:rgba(214,158,46,.16);color:#fcd34d}
-body.theme-dark .cl-btn-del{color:#fca5a5}
+body.theme-dark .cl-tipo-head{color:var(--text-muted,var(--text-light))}
+body.theme-dark .cl-voce-tipo{color:var(--text-muted,var(--text-light))}
+body.theme-dark .cl-badge-obblig{background:rgba(214,158,46,.16);color:#fcd34d;border-color:rgba(214,158,46,.42)}
+body.theme-dark .cl-btn-del{border-color:rgba(229,62,62,.42);color:#fca5a5}
 body.theme-dark .cl-ok{color:#86efac}
+body.theme-dark .cl-modal label{color:var(--text-muted,var(--text-light))}
 </style>
 {% endblock %}
 

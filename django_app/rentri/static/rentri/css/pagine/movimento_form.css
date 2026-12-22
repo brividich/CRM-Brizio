@@ -136,3 +136,36 @@ body.theme-dark .rnf-cand-cerca { background:var(--surface); border-color:var(--
 .rnf-cand-stato.gia { color:#92400e; }
 body.theme-dark .rnf-cand-stato { color:#93c5fd; }
 body.theme-dark .rnf-cand-stato.gia { color:#fcd34d; }
+
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .rnf[data-tipo="O"]{--rnf-soft:rgba(249,115,22,.16);--rnf-text:#fdba74}
+body.theme-dark .rnf[data-tipo="M"]{--rnf-soft:rgba(56,161,105,.16);--rnf-text:#86efac}
+body.theme-dark .rnf[data-tipo="R"]{--rnf-soft:rgba(214,158,46,.16);--rnf-text:#fdba74}
+body.theme-dark .rnf-badge{color:#fff}
+body.theme-dark .rnf-sub{color:var(--hub-muted)}
+body.theme-dark .rnf-num{color:var(--rnf-text)}
+body.theme-dark .rnf .hub-fsec-h{color:var(--rnf-text)}
+body.theme-dark .rnf-file-now{color:var(--hub-muted)}
+body.theme-dark .rnf-file-now a{color:#93c5fd}
+body.theme-dark .rnf-cer-opt{color:var(--hub-ink)}
+body.theme-dark .rnf-cer-new{color:var(--rnf-text)}
+body.theme-dark .rnf-cand-meta{color:var(--hub-muted)}
+body.theme-dark .rnf-cand-empty{color:var(--hub-muted-2)}
+body.theme-dark .rnf-sum-h{color:var(--hub-muted)}
+body.theme-dark .rnf-todo li.ok{color:#86efac}
+body.theme-dark .rnf .hub-btn-primary{color:#fff}
+body.theme-dark .rnf-alert.err{color:var(--hub-bad-fg)}
+body.theme-dark .rnf-alert.ok{color:#86efac}
+body.theme-dark .rnf-alert.info{color:var(--hub-blue-fg)}
+body.theme-dark .rnf-cer-desc{color:var(--hub-muted)}
+body.theme-dark .rnf-cer-sep{color:var(--hub-muted-2)}
+body.theme-dark .rnf-info.ok{color:#86efac;background:var(--hub-ok-bg)}
+body.theme-dark .rnf-info.warn{background:var(--hub-warn-bg);color:var(--hub-warn-fg)}
+body.theme-dark .rnf-proposto{color:var(--rnf-text)}
+body.theme-dark .rnf-fir-k{color:var(--hub-muted)}
+body.theme-dark .rnf-fir-v{color:var(--hub-ink)}
+body.theme-dark .rnf-fir-ai{color:var(--hub-warn-fg)}
+body.theme-dark .rnf-cand-conta{color:var(--hub-muted)}
+body.theme-dark .rnf-cand-gruppo{color:var(--hub-muted)}
+body.theme-dark .rnf-cand-giorni{color:var(--hub-muted)}
+body.theme-dark .rnf-cand-tutti{color:var(--text-mid, #475569)}

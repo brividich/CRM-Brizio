@@ -202,3 +202,12 @@
 .rf-set-f { display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
 .rf-set-f .cn-form { width: 100%; }
 @media (max-width: 980px) { .rf-kpi.rf-kpi-6 { grid-template-columns: 1fr 1fr; } .cn-set-kpi { grid-template-columns: minmax(0, 1fr); } }
+
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .rf-avanz b{color:var(--text)}
+body.theme-dark .rf-vuoto b{color:var(--text)}
+body.theme-dark .rf-kpi-c > b{color:#93c5fd}
+body.theme-dark .rf-kpi-c.bad > b{color:var(--cn-bad)}
+body.theme-dark .rf-ris b{color:var(--accent)}
+body.theme-dark .rf-gruppo b{color:var(--accent)}
+body.theme-dark .rf-gruppo.on b{color:var(--cn-ok)}

@@ -113,12 +113,16 @@ body.theme-dark .obv-completato .obv-title { color: var(--text-light); text-deco
 
 /* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
 body.theme-dark .obd-late{color:#fdba74}
+body.theme-dark .obd-resp-lbl{color:var(--text-light)}
 body.theme-dark .obd-resp-chip b{color:#93c5fd}
-body.theme-dark .obd-resp-chip:hover{color:var(--text)}
+body.theme-dark .obd-resp-chip:hover{border-color:rgba(59,130,246,.42);color:var(--text)}
+body.theme-dark .obd-resp-chip.on b{color:#7cc4f0}
 body.theme-dark .obd-resp-late b{color:#fdba74}
+body.theme-dark .obd-facts dt{color:var(--text-light)}
 body.theme-dark .obd-dates summary,body.theme-dark .obv-exc summary{color:#93c5fd}
 body.theme-dark .obd-mansioni li{border-color:var(--border)}
 body.theme-dark .obf-n{color:#93c5fd}
-body.theme-dark .obv-auto{color:#93c5fd}
+body.theme-dark .obv-eccezione .obv-box-on{background:#d97706}
+body.theme-dark .obv-auto{color:#93c5fd;border-color:rgba(59,130,246,.42)}
 body.theme-dark .obv-done-auto{color:#86efac}
 body.theme-dark .obv-done{color:var(--text-light)}

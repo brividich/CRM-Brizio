@@ -300,7 +300,7 @@
 .ped-mac-box h3 { font-size: 14px; font-weight: 700; margin: 0 0 14px; }
 /* Dark mode (additivo) */
 body.theme-dark .ped-tool-btn:not(.active):not(.danger):not(.success) {
-  background: var(--surface-alt, #17222f);
+  background: var(--surface-alt, #1b2738);
   border-color: var(--border);
   color: var(--text);
 }
@@ -310,12 +310,12 @@ body.theme-dark .ped-tool-btn:not(.active):not(.danger):not(.success):hover {
   color: var(--text);
 }
 body.theme-dark #ped-container {
-  background: var(--surface-alt, #17222f);
+  background: var(--surface-alt, #1b2738);
   border-color: var(--border);
 }
 body.theme-dark .ped-no-img {
   background: repeating-linear-gradient(
-    45deg, var(--border) 0, var(--border) 1px, var(--surface-alt, #17222f) 0, var(--surface-alt, #17222f) 50%
+    45deg, var(--border) 0, var(--border) 1px, var(--surface-alt, #1b2738) 0, var(--surface-alt, #1b2738) 50%
   );
   background-size: 16px 16px;
 }
@@ -324,7 +324,7 @@ body.theme-dark .ped-card {
   border-color: var(--border);
 }
 body.theme-dark .ped-card-head {
-  background: var(--surface-alt, #17222f);
+  background: var(--surface-alt, #1b2738);
   border-bottom-color: var(--border);
 }
 body.theme-dark .ped-field label { color: var(--text-mid); }
@@ -343,7 +343,7 @@ body.theme-dark .ped-field select:focus {
 body.theme-dark .ped-color-swatch.active { border-color: var(--text); }
 body.theme-dark .ped-mac-row { border-bottom-color: var(--border); }
 body.theme-dark .ped-btn:not(.primary):not(.danger) {
-  background: var(--surface-alt, #17222f);
+  background: var(--surface-alt, #1b2738);
   border-color: var(--border);
   color: var(--text);
 }
@@ -358,19 +358,21 @@ body.theme-dark #ped-plan-select {
 }
 body.theme-dark .ped-upload-box { background: var(--surface); }
 body.theme-dark .ped-mac-box { background: var(--surface); }
-  
 /* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
-body.theme-dark .ped-tool-btn{border-color:var(--border);background:var(--surface-alt,#0f1b2d);color:var(--text)}
-body.theme-dark .ped-tool-btn:hover{background:rgba(59,130,246,.18);color:#93c5fd}
-body.theme-dark .ped-tool-btn.danger{background:rgba(229,62,62,.16);color:#fca5a5}
-body.theme-dark .ped-tool-btn.success{background:rgba(56,161,105,.18);color:#86efac}
+body.theme-dark .ped-tool-btn{border-color:var(--border);background:var(--surface-alt,#1b2738);color:var(--text)}
+body.theme-dark .ped-tool-btn:hover{background:rgba(59,130,246,.18);color:#93c5fd;border-color:rgba(59,130,246,.42)}
+body.theme-dark .ped-tool-btn.active{background:#2563eb;color:#fff}
+body.theme-dark .ped-tool-btn.danger{background:rgba(229,62,62,.16);color:#fca5a5;border-color:rgba(229,62,62,.42)}
+body.theme-dark .ped-tool-btn.danger:hover{background:#dc2626;color:#fff}
+body.theme-dark .ped-tool-btn.success{background:rgba(56,161,105,.18);color:#86efac;border-color:rgba(56,161,105,.42)}
 body.theme-dark .pmed-move-handle{background:var(--surface);color:var(--text-mid)}
 body.theme-dark .pmed-resize{background:var(--surface)}
-body.theme-dark .ped-card-head{border-color:var(--border)}
-body.theme-dark .ped-mac-row{border-color:var(--border)}
-body.theme-dark .ped-btn{border-color:var(--border);background:var(--surface-alt,#0f1b2d);color:var(--text)}
-body.theme-dark .ped-btn:hover{background:rgba(59,130,246,.18);color:#93c5fd}
-body.theme-dark .ped-btn.danger{background:rgba(229,62,62,.16);color:#fca5a5}
+body.theme-dark .ped-btn{border-color:var(--border);background:var(--surface-alt,#1b2738);color:var(--text)}
+body.theme-dark .ped-btn:hover{background:rgba(59,130,246,.18);color:#93c5fd;border-color:rgba(59,130,246,.42)}
+body.theme-dark .ped-btn.primary{background:#2563eb;color:#fff}
+body.theme-dark .ped-btn.primary:hover{background:#1d4ed8}
+body.theme-dark .ped-btn.danger{background:rgba(229,62,62,.16);color:#fca5a5;border-color:rgba(229,62,62,.42)}
+body.theme-dark .ped-btn.danger:hover{background:#dc2626;color:#fff}
 body.theme-dark #ped-status{color:#86efac}
 body.theme-dark #ped-status.err{color:#fca5a5}
 </style>

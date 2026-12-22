@@ -82,7 +82,7 @@ body.theme-dark .flatpickr-calendar.inline .flatpickr-day{ color:var(--text); }
 body.theme-dark .flatpickr-calendar.inline .flatpickr-day.flatpickr-disabled,
 body.theme-dark .flatpickr-calendar.inline .flatpickr-day.prevMonthDay,
 body.theme-dark .flatpickr-calendar.inline .flatpickr-day.nextMonthDay{ color:var(--text-mid,#94a3b8); }
-body.theme-dark .flatpickr-calendar.inline .flatpickr-day:hover{ background:var(--surface-alt,#17222f); }
+body.theme-dark .flatpickr-calendar.inline .flatpickr-day:hover{ background:var(--surface-alt,#1b2738); }
 body.theme-dark .flatpickr-calendar.inline .numInputWrapper span.arrowUp:after{ border-bottom-color:var(--text); }
 body.theme-dark .flatpickr-calendar.inline .numInputWrapper span.arrowDown:after{ border-top-color:var(--text); }
 body.theme-dark .flatpickr-calendar.inline .flatpickr-prev-month svg,
@@ -118,7 +118,7 @@ body.theme-dark .fmd-modal-head strong{ color:var(--text); }
 /* Chip icona: tinte leggermente più sature per restare leggibili su sfondo scuro */
 body.theme-dark .fmd-form-sec:nth-of-type(odd) .fmd-form-sec-h .fmd-ico{ background:rgba(31,135,205,.22); }
 body.theme-dark .fmd-form-sec:nth-of-type(even) .fmd-form-sec-h .fmd-ico{ background:rgba(255,138,31,.22); }
-body.theme-dark .fmd-form-sec-n{ background:var(--surface-alt,#17222f); color:var(--text-mid,#94a3b8); }
+body.theme-dark .fmd-form-sec-n{ background:var(--surface-alt,#1b2738); color:var(--text-mid,#94a3b8); }
 body.theme-dark .fmd-check:has(input:checked){ background:rgba(31,135,205,.14); }
 body.theme-dark .fmd-field input:not([type=checkbox]):not([type=radio]):not([type=file]),
 body.theme-dark .fmd-field select,
@@ -126,16 +126,13 @@ body.theme-dark .fmd-field textarea{
   background:var(--surface); border-color:var(--border); color:var(--text);
 }
 body.theme-dark .fmd-field input.fmd-autofill{ background:rgba(31,135,205,.12); border-color:rgba(31,135,205,.4); }
-body.theme-dark .fmd-static{ background:var(--surface-alt,#17222f); border-color:var(--border); color:var(--text); }
+body.theme-dark .fmd-static{ background:var(--surface-alt,#1b2738); border-color:var(--border); color:var(--text); }
 body.theme-dark .fmd-static.fmd-autofill{ background:rgba(31,135,205,.12); border-color:rgba(31,135,205,.4); }
-body.theme-dark .fmd-check{ background:var(--surface-alt,#17222f); border-color:var(--border); color:var(--text); }
+body.theme-dark .fmd-check{ background:var(--surface-alt,#1b2738); border-color:var(--border); color:var(--text); }
 body.theme-dark .fmd-form-foot,
-body.theme-dark .fmd-modal-foot{ background:var(--surface-alt,#17222f); border-top-color:var(--border); }
+body.theme-dark .fmd-modal-foot{ background:var(--surface-alt,#1b2738); border-top-color:var(--border); }
 body.theme-dark .fmd-modal-card{ background:var(--surface); }
 body.theme-dark .fmd-modal-head{ border-bottom-color:var(--border); }
-
-/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
-body.theme-dark .fmd-ferr{color:#fca5a5}
 
 /* ── Sezioni compatte (14/11/2026) ────────────────────────────
    «griglia»: campi affiancati che vanno a capo da soli; «chiusa»: sezione facoltativa
@@ -150,3 +147,14 @@ body.theme-dark .fmd-ferr{color:#fca5a5}
 .fmd-form-sec-facolt{ margin-left:auto; font-size:11px; color:var(--fmd-muted,#6b7a90); }
 .fmd-form-sec details > summary .fmd-form-sec-facolt::after{ content:" ▸"; }
 .fmd-form-sec details[open] > summary .fmd-form-sec-facolt::after{ content:" ▾"; }
+
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .fmd-form-sec:nth-of-type(odd) .fmd-form-sec-h .fmd-ico{color:#93c5fd}
+body.theme-dark .fmd-form-sec:nth-of-type(even) .fmd-form-sec-h .fmd-ico{color:var(--fmd-orange,#ff8a1f)}
+body.theme-dark .fmd-form-sec-d{color:var(--fmd-muted,var(--text-light))}
+body.theme-dark .fmd-field > label{color:var(--fmd-muted,var(--text-light))}
+body.theme-dark .fmd-field textarea::placeholder{color:var(--fmd-muted-2,#94a3b8)}
+body.theme-dark .fmd-ferr{color:#fca5a5}
+body.theme-dark .fmd-check:hover{border-color:var(--border)}
+body.theme-dark .fmd-modal-x:hover{color:var(--text)}
+body.theme-dark .fmd-form-sec-facolt{color:var(--fmd-muted,var(--text-light))}

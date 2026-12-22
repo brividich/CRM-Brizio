@@ -101,16 +101,21 @@ body.theme-dark .dpi-modal { background:var(--surface); }
 body.theme-dark .dpi-modal-title { color:var(--text); }
 body.theme-dark .dpi-modal-close { color:var(--text-light); }
 body.theme-dark .dpi-img-preview { border-color:var(--border); }
-  
-/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
-body.theme-dark .dpi-btn-red:hover{background:rgba(229,62,62,.16)}
-body.theme-dark .dpi-catalog-actions a{background:rgba(59,130,246,.18);color:#93c5fd}
 /* Telefono: colonne una sotto l'altra, schede meno imbottite */
 @media (max-width:720px) {
   .dpi-grid, .dpi-grid-2, .dpi-filters { grid-template-columns:minmax(0,1fr)!important; }
   .dpi-grid > *, .dpi-grid-2 > * { min-width:0; }
   .dpi-card { padding:16px; }
 }
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .dpi-btn-green{background:#16a34a;color:#fff}
+body.theme-dark .dpi-btn-green:hover{background:#15803d}
+body.theme-dark .dpi-btn-blue{background:#0369a1;color:#fff}
+body.theme-dark .dpi-btn-blue:hover{background:#075985}
+body.theme-dark .dpi-btn-red:hover{background:rgba(229,62,62,.16)}
+body.theme-dark .dpi-catalog-actions a{background:rgba(59,130,246,.18);color:#93c5fd}
+body.theme-dark .dpi-modal-overlay{background:rgba(0,0,0,.45)}
+body.theme-dark .dpi-modal-close{background:none}
 </style>
 {% endblock %}
 

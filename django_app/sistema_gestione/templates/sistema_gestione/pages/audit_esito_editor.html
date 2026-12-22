@@ -17,6 +17,8 @@
 .sg-upload-azioni input[type=file]{position:absolute;width:1px;height:1px;opacity:0}
 body.theme-dark .sg-esiti-scelta label:has(input:checked){background:rgba(31,135,205,.22)}
 body.theme-dark .sg-savebar{box-shadow:0 -4px 12px rgba(0,0,0,.35)}
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .sg-savebar [data-save-status][data-error="1"],body.theme-dark [data-upload-status][data-error="1"]{color:#fca5a5}
 </style>{% endblock %}
 {% block content %}{% load sg_guida %}{% sg_menu %}{% sg_guida_link %}<div class="rc-wrap"><a class="rc-back" href="{% url 'sistema_gestione:audit_dettaglio' audit.pk %}#esito-{{ esito.pk }}">Torna alla checklist · {{ audit.numero }}</a>
 <nav class="sg-editor-nav" aria-label="Verifiche dell'audit"><span>Verifica <strong>{{ posizione }}</strong> di {{ totale }}</span><span class="sg-actions">{% if precedente_pk %}<a class="btn btn-secondary" href="{% url 'sistema_gestione:audit_esito_editor' audit.pk precedente_pk %}">← Precedente</a>{% endif %}{% if successiva_pk %}<a class="btn btn-secondary" href="{% url 'sistema_gestione:audit_esito_editor' audit.pk successiva_pk %}">Successiva →</a>{% endif %}{% if prossima %}<a class="btn" href="{% url 'sistema_gestione:audit_esito_editor' audit.pk prossima.pk %}">Prossima da completare: {{ prossima.punti }}</a>{% endif %}</span></nav>

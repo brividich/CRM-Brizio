@@ -266,7 +266,7 @@ body.theme-dark .ap-section.emerald .mod:hover{ background:rgba(5,150,105,.15); 
 body.theme-dark .ap-section.slate  .mod:hover { background:rgba(71,85,105,.15);  border-color:#475569; box-shadow:0 2px 8px rgba(71,85,105,.15); }
 body.theme-dark .ap-section.indigo .mod:hover { background:rgba(79,70,229,.15);  border-color:#4f46e5; box-shadow:0 2px 8px rgba(79,70,229,.15); }
 body.theme-dark .ap-section.rose   .mod:hover { background:rgba(225,29,72,.15);  border-color:#e11d48; box-shadow:0 2px 8px rgba(225,29,72,.15); }
-body.theme-dark .ap-section.dark   .mod:hover { background:rgba(30,58,95,.15);   border-color:#1e3a5f; box-shadow:0 2px 8px rgba(30,58,95,.15); }
+body.theme-dark .ap-section.dark   .mod:hover { background:rgba(30,58,95,.15);   border-color:var(--border); box-shadow:0 2px 8px rgba(30,58,95,.15); }
 
 body.theme-dark .hub-mod { background: var(--surface); border-color: var(--border); }
 body.theme-dark .hub-mod-name { color: var(--text); }
@@ -288,22 +288,6 @@ body.theme-dark .ap-version-note  { color: var(--text-light); }
 
 body.theme-dark .ap-qn-pill { background: var(--surface); color: var(--text-mid); border-color: var(--border); }
 body.theme-dark .ap-qn-pill:hover { background: var(--accent-light); color: var(--accent); border-color: var(--accent); }
-  
-/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
-body.theme-dark .ap-hero-badge{background:rgba(255,255,255,.06)}
-body.theme-dark .ap-hero-stat{background:rgba(255,255,255,.06)}
-body.theme-dark .ap-section.emerald.mod:hover,body.theme-dark .ap-section.emerald .mod:hover{background:rgba(56,161,105,.18)}
-body.theme-dark .ap-mod-card-icon{background:rgba(139,92,246,.2)}
-body.theme-dark .ap-mod-link.gestione{color:#93c5fd;background:rgba(59,130,246,.18)}
-body.theme-dark .ap-mod-link.gestione:hover{background:rgba(59,130,246,.18)}
-body.theme-dark .ap-mod-link.impostazioni{background:rgba(56,161,105,.18)}
-body.theme-dark .ap-mod-link.impostazioni:hover{background:rgba(56,161,105,.18)}
-body.theme-dark .ap-mod-link.admin{background:rgba(139,92,246,.2)}
-body.theme-dark .ap-mod-link.admin:hover{background:rgba(139,92,246,.2)}
-body.theme-dark .ap-mod-link.report{background:rgba(214,158,46,.16)}
-body.theme-dark .ap-mod-link.report:hover{background:rgba(214,158,46,.16)}
-body.theme-dark .ap-mod-link.django{color:var(--text-light);border-color:var(--border);background:var(--surface-alt,#0f1b2d)}
-body.theme-dark .ap-mod-link.django:hover{background:var(--surface-alt,#0f1b2d);border-color:var(--border)}
 /* Telefono (in fondo: le regole base di questi blocchi stanno più su). */
 @media (max-width: 600px) {
   .hub-mods-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 10px; }
@@ -316,6 +300,32 @@ body.theme-dark .ap-mod-link.django:hover{background:var(--surface-alt,#0f1b2d);
   .ap-qn-pill { min-height: 36px; }
   .ap-version-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .ap-hero-badge{background:rgba(255,255,255,.06)}
+body.theme-dark .ap-section.blue{--section-color:#93c5fd}
+body.theme-dark .ap-section.teal{--section-color:#5eead4}
+body.theme-dark .ap-section.purple{--section-color:#c4b5fd}
+body.theme-dark .ap-section.orange{--section-color:#fdba74}
+body.theme-dark .ap-section.emerald{--section-color:#86efac}
+body.theme-dark .ap-section.slate{--section-color:var(--text-mid)}
+body.theme-dark .ap-section.indigo{--section-color:#c4b5fd}
+body.theme-dark .ap-section.rose{--section-color:#fca5a5}
+body.theme-dark .ap-section.dark{--section-color:var(--text-mid)}
+body.theme-dark .ap-section.emerald.mod:hover{background:rgba(56,161,105,.18)}
+body.theme-dark .ap-section.hub-section{--section-color:#93c5fd}
+body.theme-dark .ap-section.hub-section .ap-section-head{background:linear-gradient(90deg,#1a3a5c 0%,#1e4976 100%)}
+body.theme-dark .ap-section.hub-section .ap-section-title{color:#e2e8f0}
+body.theme-dark .ap-mod-card-icon{background:rgba(139,92,246,.2)}
+body.theme-dark .ap-mod-link.gestione{color:#93c5fd;border-color:rgba(59,130,246,.42);background:rgba(59,130,246,.18)}
+body.theme-dark .ap-mod-link.gestione:hover{background:rgba(59,130,246,.18);border-color:rgba(59,130,246,.42)}
+body.theme-dark .ap-mod-link.impostazioni{color:#86efac;border-color:rgba(56,161,105,.42);background:rgba(56,161,105,.18)}
+body.theme-dark .ap-mod-link.impostazioni:hover{background:rgba(56,161,105,.18);border-color:rgba(56,161,105,.42)}
+body.theme-dark .ap-mod-link.admin{color:#c4b5fd;border-color:rgba(139,92,246,.42);background:rgba(139,92,246,.2)}
+body.theme-dark .ap-mod-link.admin:hover{background:rgba(139,92,246,.2);border-color:rgba(139,92,246,.42)}
+body.theme-dark .ap-mod-link.report{color:#fcd34d;border-color:rgba(214,158,46,.42);background:rgba(214,158,46,.16)}
+body.theme-dark .ap-mod-link.report:hover{background:rgba(214,158,46,.16);border-color:rgba(214,158,46,.42)}
+body.theme-dark .ap-mod-link.django{color:var(--text-light);border-color:var(--border);background:var(--surface-alt,#1b2738)}
+body.theme-dark .ap-mod-link.django:hover{background:var(--surface-alt,#1b2738);border-color:var(--border)}
 </style>
 {% endblock %}
 

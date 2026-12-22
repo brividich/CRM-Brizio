@@ -53,3 +53,9 @@ body.theme-dark .fc-theme-standard .fc-scrollgrid { border-color:var(--border) !
 body.theme-dark .fc .fc-list-day-cushion { background:rgba(255,255,255,.05) !important; }
 body.theme-dark .ac-skeleton-row { background:rgba(255,255,255,.07); }
 body.theme-dark .ac-legend-item { color:var(--text-light); }
+
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .fc .fc-button:hover{background:var(--surface-alt,#1b2738)!important}
+body.theme-dark .fc .fc-button-active,body.theme-dark .fc .fc-button-primary:not(:disabled).fc-button-active{color:#fff!important}
+body.theme-dark .fc .fc-daygrid-day.fc-day-today .fc-daygrid-day-number{color:#93c5fd!important}
+body.theme-dark .fc .fc-list-event-title a{color:#93c5fd!important}

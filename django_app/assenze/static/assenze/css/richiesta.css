@@ -496,15 +496,24 @@ body.theme-dark .abs-corsi-close{color:#fde68a}
 
 /* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
 body.theme-dark .abs-request-hero::after{background:rgba(255,255,255,.06)}
-body.theme-dark .abs-live-badge{background:rgba(59,130,246,.18);color:#86efac}
+body.theme-dark .abs-confirm{color:var(--text)}
+body.theme-dark .abs-confirm-icon{color:var(--surface, #fff)}
+body.theme-dark .abs-confirm-lead{color:var(--text-mid)}
+body.theme-dark .abs-live-title svg{stroke:#86efac}
+body.theme-dark .abs-live-badge{border-color:rgba(56,161,105,.42);background:rgba(59,130,246,.18);color:#86efac}
 body.theme-dark .abs-live-row-icon{color:#86efac;background:rgba(59,130,246,.18)}
 body.theme-dark .abs-type-card{color:var(--text)}
-body.theme-dark .abs-type-ferie{--type-ink:#86efac}
-body.theme-dark .abs-type-permesso{--type-ink:#93c5fd}
-body.theme-dark .abs-type-malattia{--type-ink:#fca5a5}
-body.theme-dark .abs-type-flessibilita{--type-ink:#c4b5fd}
-body.theme-dark .abs-type-presenza{--type-ink:#fcd34d}
+body.theme-dark .abs-type-card:hover{border-color:rgba(59,130,246,.42)}
+body.theme-dark .abs-type-card-icon{color:var(--type-ink,#86efac);background:var(--type-soft,rgba(59,130,246,.18))}
+body.theme-dark .abs-type-ferie{--type-soft:rgba(20,184,166,.16);--type-ink:#86efac}
+body.theme-dark .abs-type-permesso{--type-soft:var(--surface-alt,#1b2738);--type-ink:#93c5fd}
+body.theme-dark .abs-type-malattia{--type-soft:rgba(229,62,62,.16);--type-ink:#fca5a5}
+body.theme-dark .abs-type-flessibilita{--type-soft:rgba(139,92,246,.16);--type-ink:#c4b5fd}
+body.theme-dark .abs-type-presenza{--type-soft:rgba(214,158,46,.16);--type-ink:#fcd34d}
+body.theme-dark .abs-toggle-slider{background:var(--surface-alt,#1b2738)}
 body.theme-dark .abs-toggle-slider::before{background:var(--surface)}
+body.theme-dark .abs-toggle input:checked + .abs-toggle-slider{background:#16a34a}
+body.theme-dark .abs-presenza-banner{color:#fff}
 body.theme-dark .abs-presenza-icon{background:rgba(255,255,255,.06)}
 body.theme-dark .abs-corsi-stato{color:#fcd34d}
 body.theme-dark .abs-corsi-close:hover{color:#fdba74}

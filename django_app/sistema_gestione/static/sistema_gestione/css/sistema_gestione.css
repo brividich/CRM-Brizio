@@ -324,4 +324,74 @@ body.theme-dark .sg-rz-link{color:var(--text-mid)}
 @media (max-width:1180px){.sg-menu-collegati{margin:0 0 6px;padding-left:0;border-left:0}}
 
 /* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .sg-guida-link a{color:var(--text-mid)}
 body.theme-dark .sg-guida-link a:hover{color:#93c5fd}
+body.theme-dark .sg-state{color:var(--text-mid)}
+body.theme-dark .sg-state.is-BOZZA{color:var(--warning)}
+body.theme-dark .sg-state.is-PROPOSTA{color:var(--accent)}
+body.theme-dark .sg-state.is-PROPOSTO{color:var(--accent)}
+body.theme-dark .sg-state.is-APPROVATO{color:var(--success)}
+body.theme-dark .sg-state.is-APPROVATA{color:var(--success)}
+body.theme-dark .sg-meta{color:var(--text-mid)}
+body.theme-dark .sg-meta strong{color:var(--text)}
+body.theme-dark .sg-level{background:var(--badge-bg,var(--surface-alt,#1b2738));color:var(--text)}
+body.theme-dark .sg-level.l4{background:var(--success-bg);color:var(--success)}
+body.theme-dark .sg-level.l1,body.theme-dark .sg-level.l2,body.theme-dark .sg-level.l3{background:var(--warning-bg);color:var(--warning)}
+body.theme-dark .sg-level.l0{background:transparent;color:var(--text-light)}
+body.theme-dark .sg-muted{color:var(--text-light)}
+body.theme-dark .sg-changed{color:var(--accent)}
+body.theme-dark .sg-kpi strong{color:var(--text)}
+body.theme-dark .sg-badge{color:var(--text-mid)}
+body.theme-dark .sg-badge.ok{color:var(--success)}
+body.theme-dark .sg-badge.warn{color:var(--warning)}
+body.theme-dark .sg-badge.danger{color:#fca5a5}
+body.theme-dark .sg-alert{color:var(--text)}
+body.theme-dark .sg-isms-evidenze{color:var(--text-mid)}
+body.theme-dark .sg-risk{color:var(--text)}
+body.theme-dark .sg-risk.zero,body.theme-dark .sg-risk.f1{color:var(--success)}
+body.theme-dark .sg-risk.f2,body.theme-dark .sg-risk.f3{color:var(--warning)}
+body.theme-dark .sg-risk.f4,body.theme-dark .sg-risk.f5{color:#fca5a5}
+body.theme-dark .sg-isms-errore{color:#fca5a5}
+body.theme-dark .sg-choice{color:var(--text)}
+body.theme-dark [data-save-status]{color:var(--text)}
+body.theme-dark [data-save-status][data-error="1"]{color:var(--warning)}
+body.theme-dark .sg-rz-togli{color:var(--text-mid)}
+body.theme-dark .sg-muted{color:var(--text-mid)}
+body.theme-dark .sg-conta{color:var(--text-mid)}
+body.theme-dark .sg-kpi.is-danger strong{color:#fca5a5}
+body.theme-dark .sg-badge.ok,body.theme-dark .sg-state.is-APPROVATO,body.theme-dark .sg-state.is-APPROVATA{color:color-mix(in srgb,var(--success) 72%,var(--text))}
+body.theme-dark .sg-badge.warn,body.theme-dark .sg-state.is-BOZZA{color:color-mix(in srgb,var(--warning) 62%,var(--text))}
+body.theme-dark .sg-badge.danger{color:color-mix(in srgb,var(--danger) 80%,var(--text))}
+body.theme-dark .sg-todo-riga a{color:var(--text)}
+body.theme-dark .sg-vuoto{color:var(--text-mid)}
+body.theme-dark .sg-vuoto::before{color:var(--success)}
+body.theme-dark .sg-rz-persone li strong{color:var(--text-mid)}
+body.theme-dark .sg-rz-togli:hover{color:#fca5a5}
+body.theme-dark .sg-rz-date{color:var(--text-mid)}
+body.theme-dark .sg-rz-date strong{color:var(--text)}
+body.theme-dark .sg-cert-chip{color:var(--text)}
+body.theme-dark .sg-cert-chip .is-danger{color:color-mix(in srgb,var(--danger) 80%,var(--text))}
+body.theme-dark .sg-cert-chip .is-warn{color:color-mix(in srgb,var(--warning) 62%,var(--text))}
+body.theme-dark .sg-cert-chip .is-ok{color:color-mix(in srgb,var(--success) 72%,var(--text))}
+body.theme-dark .sg-voce{color:var(--text)}
+body.theme-dark .sg-colonna-vuota{color:var(--text-mid)}
+body.theme-dark .sg-rz-avanz{color:var(--text-mid)}
+body.theme-dark .sg-rz-avanz strong{color:var(--text)}
+body.theme-dark .sg-rz-gruppo{color:var(--text-mid)}
+body.theme-dark .sg-rz-voce{color:var(--text)}
+body.theme-dark .sg-rz-voce.is-vuoto{color:var(--text-mid)}
+body.theme-dark .sg-rz-voce.is-attiva{color:var(--text)}
+body.theme-dark .sg-rz-sopra{color:var(--text-mid)}
+body.theme-dark .sg-rz-dati-testa{color:var(--text-mid)}
+body.theme-dark .sg-rz-report>a{color:var(--text)}
+body.theme-dark .sg-rz-dati strong{color:var(--text)}
+body.theme-dark .sg-rz-etichetta{color:var(--text)}
+body.theme-dark .sg-rz-testo{color:var(--text)}
+body.theme-dark .sg-menu-sezioni a{color:var(--text-mid)}
+body.theme-dark .sg-menu-sezioni a:hover{color:var(--text)}
+body.theme-dark .sg-menu-sezioni a.is-attiva{color:var(--text)}
+body.theme-dark .sg-menu-collegati a{color:var(--text-mid)}
+body.theme-dark .sg-menu-collegati a:hover{color:var(--text)}
+body.theme-dark .sg-menu-sotto a{color:var(--text-mid)}
+body.theme-dark .sg-menu-sotto a:hover{color:var(--text)}
+body.theme-dark .sg-menu-sotto a.is-attiva{color:var(--text)}

@@ -213,7 +213,13 @@
         padding: 22px 24px;
       }
     }
-  </style>
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .back-link{color:#93c5fd}
+body.theme-dark .back-link:hover{color:#93c5fd}
+body.theme-dark .access-note{background:rgba(255,255,255,.06);color:#93c5fd}
+body.theme-dark .config-link{color:#93c5fd;background:rgba(255,255,255,.06)}
+body.theme-dark .config-link:hover{background:var(--surface);color:#93c5fd}
+</style>
 </head>
 <body class="fs-{{ ui_prefs.font_scale|default:'normal' }}{% if ui_prefs.theme_mode == 'dark' %} theme-dark{% endif %}">
 

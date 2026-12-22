@@ -31,34 +31,32 @@
   /* Dark mode (additivo) */
   body.theme-dark .sc-title { color: var(--text); }
   body.theme-dark .sc-sub { color: var(--text-mid); }
-  body.theme-dark .sc-btn { border-color: var(--border); background: var(--surface-alt, #17222f); color: var(--text); }
+  body.theme-dark .sc-btn { border-color: var(--border); background: var(--surface-alt, #1b2738); color: var(--text); }
   body.theme-dark .sc-btn:hover { background: var(--border); }
   body.theme-dark .sc-section { background: var(--surface); border-color: var(--border); }
   body.theme-dark .sc-sec-head { border-bottom-color: var(--border); }
   body.theme-dark .sc-sec-label { color: var(--text); }
   body.theme-dark .sc-sec-desc { color: var(--text-mid); }
-  body.theme-dark .sc-table th { background: var(--surface-alt, #17222f); color: var(--text-mid); border-bottom-color: var(--border); }
-  body.theme-dark .sc-table td { border-bottom-color: var(--surface-alt, #17222f); color: var(--text); }
-  body.theme-dark .sc-table tr:hover td { background: var(--surface-alt, #17222f); }
+  body.theme-dark .sc-table th { background: var(--surface-alt, #1b2738); color: var(--text-mid); border-bottom-color: var(--border); }
+  body.theme-dark .sc-table td { border-bottom-color: var(--surface-alt, #1b2738); color: var(--text); }
+  body.theme-dark .sc-table tr:hover td { background: var(--surface-alt, #1b2738); }
   body.theme-dark .sc-id { color: var(--text-mid); }
   @media print {
     .subnav, .sc-actions { display:none !important; }
     .sc-section { border-color:#cbd5e1; break-inside:avoid; }
   }
-  
+  .sc-bulk { gap:8px; flex-wrap:wrap; background:#f8fafc; }
+  .sc-bulk-date { padding:5px 8px; border:1px solid #d1d5db; border-radius:7px; font:inherit; }
+  body.theme-dark .sc-bulk { background: var(--surface-alt, #1b2738); }
+  body.theme-dark .sc-bulk-date { background: var(--surface); color: var(--text); border-color: var(--border); }
 /* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
-body.theme-dark .sc-sec-head{border-color:var(--border)}
+body.theme-dark .sc-btn-primary{background:#3267a5}
+body.theme-dark .sc-btn-primary:hover{background:#3267a5}
 body.theme-dark .sc-count-danger{background:rgba(229,62,62,.16);color:#fca5a5}
 body.theme-dark .sc-count-warning{background:rgba(214,158,46,.16);color:#fdba74}
 body.theme-dark .sc-count-info{background:rgba(59,130,246,.18);color:#93c5fd}
-body.theme-dark .sc-table th{border-color:var(--border)}
-body.theme-dark .sc-table td{border-color:var(--border)}
 body.theme-dark .sc-age.warn{color:#fcd34d}
 body.theme-dark .sc-age.bad{color:#fca5a5}
 body.theme-dark .sc-link{color:#93c5fd}
 body.theme-dark .sc-emptyall{color:#86efac}
-  .sc-bulk { gap:8px; flex-wrap:wrap; background:#f8fafc; }
-  .sc-bulk-date { padding:5px 8px; border:1px solid #d1d5db; border-radius:7px; font:inherit; }
-  body.theme-dark .sc-bulk { background: var(--surface-alt, #17222f); }
-  body.theme-dark .sc-bulk-date { background: var(--surface); color: var(--text); border-color: var(--border); }
 </style>

@@ -73,6 +73,37 @@
 .ouf-st-doc .o-ico { width:54px; height:54px; margin:6px auto 4px; }
 .ouf-st-doc .o-auto { font-size:10px; color:#16a34a; margin-top:6px; }
 @media print { .ouf-b .o-auto { display:none; } .ouf-b, .ouf-g, .ouf-g > .ouf-gt, .o-rep, .o-chip, .o-av, .o-ico { -webkit-print-color-adjust:exact; print-color-adjust:exact; } }
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .ouf-st-hub .ouf-linee path{stroke:var(--border-strong,#465a76)}
+body.theme-dark .ouf-st-doc .ouf-linee path{stroke:var(--text)}
+body.theme-dark .ouf-linee path.ouf-presa:hover,body.theme-dark .ouf-linee path.ouf-presa.is-attiva{stroke:#93c5fd!important}
+body.theme-dark .ouf-vuoto{color:var(--text-light)}
+body.theme-dark .ouf-st-hub{color:var(--text)}
+body.theme-dark .ouf-st-hub .ouf-g{border-color:var(--border)}
+body.theme-dark .ouf-st-hub .ouf-g > .ouf-gt{background:var(--c)}
+body.theme-dark .ouf-st-hub .ouf-b{background:var(--surface);border-color:var(--border)}
+body.theme-dark .ouf-st-hub .ouf-b--tratteggio{background:var(--surface-alt,#1b2738)}
+body.theme-dark .ouf-st-hub .o-rep{background:var(--c)}
+body.theme-dark .ouf-st-hub .ouf-b--pieno .o-rep{background:rgba(255,255,255,.06)}
+body.theme-dark .ouf-st-hub .o-chip{background:var(--surface)}
+body.theme-dark .ouf-st-hub .ouf-b--pieno .o-chip{background:rgba(255,255,255,.06)}
+body.theme-dark .ouf-st-hub .o-av{background:var(--surface)}
+body.theme-dark .ouf-st-hub .ouf-b--pieno .o-av{background:var(--surface)}
+body.theme-dark .ouf-st-hub .o-note,body.theme-dark .ouf-st-hub .o-muto{color:var(--text-light)}
+body.theme-dark .ouf-st-hub .ouf-b--pieno .o-note,body.theme-dark .ouf-st-hub .ouf-b--pieno .o-muto{color:rgba(255,255,255,.78)}
+body.theme-dark .ouf-st-hub .o-mem{border-top-color:var(--border);color:var(--text)}
+body.theme-dark .ouf-st-hub .o-ico{background:var(--surface)}
+body.theme-dark .ouf-st-hub .o-auto{color:#86efac}
+body.theme-dark .ouf-st-doc{color:var(--text)}
+body.theme-dark .ouf-st-doc .ouf-g > .ouf-gt{background:var(--surface)}
+body.theme-dark .ouf-st-doc .ouf-b{background:var(--surface);border-color:var(--border-strong,#465a76)}
+body.theme-dark .ouf-st-doc .o-ru{color:var(--text)}
+body.theme-dark .ouf-st-doc.ruoli-blu .o-ru{color:#93c5fd}
+body.theme-dark .ouf-st-doc.ruoli-blu .ouf-b--pieno .o-ru{color:var(--text)}
+body.theme-dark .ouf-st-doc .o-pe,body.theme-dark .ouf-st-doc .o-resp{color:#93c5fd}
+body.theme-dark .ouf-st-doc:not(.ruoli-blu) .o-pe,body.theme-dark .ouf-st-doc:not(.ruoli-blu) .o-resp{color:var(--text)}
+body.theme-dark .ouf-st-doc .o-note,body.theme-dark .ouf-st-doc .o-muto{color:var(--text)}
+body.theme-dark .ouf-st-doc .o-auto{color:#86efac}
 </style>
 <script>
 window.OUF = window.OUF || (function () {
