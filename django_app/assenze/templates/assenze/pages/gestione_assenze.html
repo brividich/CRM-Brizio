@@ -106,7 +106,7 @@
 
           <div class="mr-toolbar">
             <input id="filterSearch" class="mr-search" type="search" placeholder="Cerca tipo, motivazione o note" aria-label="Cerca nelle mie richieste" autocomplete="off">
-            {% if summary_personali.total >= limite_elenco %}<span class="mr-limite">In elenco le ultime {{ limite_elenco }} richieste.</span>{% endif %}
+            {% if summary_personali.total >= limite_elenco %}<span class="mr-limite">In elenco le prime {{ limite_elenco }}: quelle aperte e le più recenti.</span>{% endif %}
           </div>
 
           {% for g in mr_gruppi %}

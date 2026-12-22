@@ -2732,4 +2732,4 @@ class AssenzeUnaSolaPerGiornoTests(SimpleTestCase):
         _err, fetch = self._valida("Permesso", "2026-12-23 06:00", "2026-12-23 14:00", [])
         sql, params = fetch.call_args[0]
         self.assertIn("data_inizio < %s AND data_fine > %s", sql)
-        self.assertEqual(params, ["PAUSATA ALESSANDRO", self._dt("2026-12-23 14:00"), self._dt("2026-12-23 06:00")])
+        self.assertEqual(params, ["PAUSATA ALESSANDRO", "ALESSANDRO PAUSATA", self._dt("2026-12-23 14:00"), self._dt("2026-12-23 06:00")])

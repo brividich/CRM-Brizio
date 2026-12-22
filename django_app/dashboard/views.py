@@ -2425,7 +2425,7 @@ def dashboard_hub_preview(request):
         from assenze.views.richieste import _summarize_personal_requests
 
         nome, email, _legacy_id = assenze_helpers._legacy_identity(request)
-        riepilogo = _summarize_personal_requests(assenze_helpers._load_personal(nome, email, limit=40))
+        riepilogo = _summarize_personal_requests(assenze_helpers._load_personal(nome, email, limit=40, prima_aperte=True))
         ctx.update({
             "richieste_total": riepilogo["total"],
             "richieste_attesa": riepilogo["waiting"],
