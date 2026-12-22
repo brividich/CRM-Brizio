@@ -547,7 +547,7 @@ automazioni) si gestisce dal pannello centrale
 SharePoint: il suo archivio documenti e interamente locale.
 
 ```powershell
-# Installa il pre-commit hook (una-tantum per sviluppatore)
+# Installa i ganci git: blocco dei segreti e tema scuro automatico (una-tantum per sviluppatore)
 powershell tools\install-git-hooks.ps1
 ```
 
