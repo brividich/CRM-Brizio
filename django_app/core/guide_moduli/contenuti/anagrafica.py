@@ -45,7 +45,7 @@ GUIDA = {
                                        "dei cambiamenti, mansionario) e Reparti e costi (reparti, centri di costo)."),
                     ("Competenze", "Formazione (corsi, sessioni, e-learning, copertura); Qualifiche e certificati "
                                    "(Cruscotto, Matrice, Scadenzario, Sessioni di rinnovo, Per reparto, Catalogo); "
-                                   "Abilitazioni macchina (Skill Matrix MOD.187, Verifiche semestrali, Refresh del CAR, "
+                                   "Skill Matrix (Skill Matrix MOD.187, Verifiche semestrali, Refresh del CAR, "
                                    "Copertura minima); Processi MOD.128 (processi qualificati, matrice processi, MOD.176). "
                                    "Qualifica = patentino o attestato con scadenza (carrellista, antincendio…); abilitazione "
                                    "macchina = livello I/L/U/O della Skill Matrix; certificazione MOD.128 = certificato "
@@ -70,7 +70,7 @@ GUIDA = {
                     ("Impostazioni", "cataloghi (ruoli, mansioni di rischio, aree, reparti) e permessi HR."),
                 ]),
                 ("p", "Vedi solo le voci per cui hai il permesso. Le voci con un codice di modulo (es. «Processi "
-                      "qualificati» = MOD.128, «Abilitazioni macchina» = MOD.187) lo spiegano al passaggio del mouse."),
+                      "qualificati» = MOD.128, «Skill Matrix» = MOD.187) lo spiegano al passaggio del mouse."),
                 ("p", "Sul telefono il menu è un pulsante sotto la barra in alto che mostra la pagina aperta: "
                       "toccandolo si apre dal basso l'elenco di tutte le voci, divise per sezione "
                       "(Persone, Salute e sicurezza…), con «Filtra le voci» in cima."),
@@ -1382,8 +1382,8 @@ GUIDA = {
             "titolo": "Skill Matrix: gestione dalla matrice e PDF MOD.187",
             "blocchi": [
                 ("ul", [
-                    "Qualifiche → Abilitazioni macchina → «Skill Matrix MOD.187» (/anagrafica/skill-matrix/): colonne = macchine e processi, raggruppate per reparto con il capo reparto (CAR) sopra; persone raggruppate per reparto, il CAR per primo con il segno «CAR», l'orario (N, T1, T2) accanto al nome.",
-                    "Filtri: reparto, «Cerca persona o colonna», «Solo da rivalutare», «Solo sospese», «Solo macchine», «Disponibili il» (assenze del giorno). Le tessere «Macchine scoperte», «Rischio uomo-solo» e «Da rivalutare» aprono la matrice filtrata.",
+                    "Qualifiche → Skill Matrix → «Skill Matrix MOD.187» (/anagrafica/skill-matrix/): colonne = mansioni (le macchine e i processi), raggruppate per reparto con il capo reparto (CAR) sopra; persone raggruppate per reparto, il CAR per primo con il segno «CAR», l'orario (N, T1, T2) accanto al nome.",
+                    "Con un reparto scelto si vedono tutte le sue mansioni, anche senza persone. Su «Tutti i reparti» quelle senza nessuno in lista (macchine escluse) non sono mostrate: «N senza persone non mostrate» ne apre l'elenco. Filtri: reparto, «Cerca persona o mansione», «Solo da rivalutare», «Solo sospese», «Solo macchine», «Disponibili il» (assenze del giorno). Le tessere «Macchine scoperte», «Rischio uomo-solo» e «Da rivalutare» aprono la matrice filtrata.",
                     "Skill Matrix di una sola macchina o processo: clic sul nome della colonna (oppure, dalla scheda della macchina in Asset, riquadro «Operatori abilitati», «Apri la Skill Matrix della macchina →»). Restano solo quella colonna e le persone in lista, con accanto al livello «Stato» (Operativo, In addestramento, Sospesa, Da sospendere con il requisito che manca), «Richiesto» e «Prossima rivalutazione»; in testa in lista, operativi, livelli, «scoperta» o «rischio uomo-solo» e i link alla scheda della mansione e della macchina. «mostra tutta la matrice» torna alla vista intera; Esporta esce con la sola colonna. Una macchina senza mansione attiva abbinata lo dice in cima, con il link «Abbina le macchine». Il riquadro «Operatori abilitati» della macchina conta come la matrice: anche chi è in lista sulla sola mansione della macchina, senza i cessati.",
                     "Clic su una cella: scheda a destra con livello, livello richiesto, stato, prossima rivalutazione e storico. Con il permesso «Skill Matrix - Gestisci»: «Cambia livello» (motivo obbligatorio), «Sospendi» / «Riattiva», «Togli dalla lista» (motivo obbligatorio), «Rivalutazione al», «Orario della persona». Su una cella vuota «Chiedi l'abilitazione» e, su chi è già in lista sotto O, «Chiedi il livello più alto»: aprono la richiesta RAM già compilata con persona e mansione, che segue il flusso di sempre (approvazione RDD, sessione formativa con valutazione P/A/C, livello registrato alla chiusura); dalla matrice non si abilita più direttamente. Se una richiesta è già aperta la scheda la mostra con il suo stato. Ogni modifica scrive uno scatto nello storico con il motivo. Se la mansione ha le competenze definite il livello si cambia solo da «Valuta» nel Mansionario.",
                     "Spunta più persone: «Prossima rivalutazione al … Sposta» per tutte le loro abilitazioni, oppure «Esporta solo loro» in Excel, PDF HUB o PDF MOD.187.",
@@ -2076,6 +2076,9 @@ GUIDA = {
                       "reparto compaiono a destra «Reparto scelto» con i suoi dati e le «Pagine collegate»; a fianco «Da "
                       "fare» (reparti da sistemare, persone senza capo, aree senza reparto) e «Capi delle persone». «Nuovo "
                       "reparto» e «Nuova area» sono in alto."),
+                ("p", "Quando ogni area coincide col suo reparto (dopo «Carica il catalogo») c'è un livello solo: le aree "
+                      "non si vedono e non si scelgono più, il centro di costo si mette nel reparto e l'area della scheda "
+                      "persona segue il reparto."),
                 ("p", "Dentro il reparto aperto: «Ruolo responsabile», "
                       "«Capo», le aree con il «Responsabile» e gli avvisi («Scegli il ruolo responsabile», «Nessuno ha "
                       "la «Responsabilità del reparto»: vale l'organigramma dei ruoli», «Senza ruolo responsabile: segue "
@@ -2231,6 +2234,32 @@ GUIDA = {
                 ]),
                 ("nota", "Il centro di costo non ha uno storico: è quello di oggi dell'area della persona, anche per i "
                          "mesi passati del costo orario."),
+            ],
+        },
+        {
+            "id": "catalogo-struttura",
+            "titolo": "Carica il catalogo delle mansioni",
+            "blocchi": [
+                ("p", "Organizzazione → Reparti → «Carica il catalogo» (amministratori dell'anagrafica): dall'Excel della "
+                      "Qualità, foglio «MEGA MANSIONI», aggiorna reparti, responsabili, centri di costo e mansioni. Ogni "
+                      "reparto del file diventa un reparto vero, senza aree sotto."),
+                ("passi", [
+                    "Scegli il file .xlsx e premi «Fai la prova»: non si salva niente.",
+                    "«Quale reparto di oggi diventa»: per ogni reparto con un nome diverso conferma quello di oggi (tiene "
+                    "persone e storico) oppure «È nuovo». La proposta guarda il nome e le mansioni in comune.",
+                    "«Mansioni con un nome simile a una di oggi»: scegli se è la stessa (tiene persone e livelli) o «È una "
+                    "mansione nuova».",
+                    "«Aggiorna la prova» rifà il conto; «Carica» si accende quando non manca nessuna scelta.",
+                ]),
+                ("ul", [
+                    "Il capo di oggi resta capo del reparto nuovo; il ruolo responsabile arriva dalla riga con RESPONSABILE = Y.",
+                    "Le persone seguono il reparto. Se un reparto si divide, si spostano da sole solo quelle con tutte le "
+                    "mansioni in uno dei nuovi; le altre sono in «Resta da guardare».",
+                    "Niente si cancella: una mansione che non è nel file resta com'è, un reparto vuoto si spegne, uno ancora "
+                    "usato resta attivo e la riga dice da che cosa.",
+                    "Documenti, specifiche e processi condivisi con il reparto di prima passano anche a quelli nati da lui.",
+                    "Lo stesso file caricato due volte non cambia niente.",
+                ]),
             ],
         },
         {

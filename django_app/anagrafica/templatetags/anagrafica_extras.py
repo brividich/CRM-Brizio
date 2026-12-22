@@ -19,6 +19,14 @@ def livello_num(codice):
     return numero_competenza(codice)
 
 
+@register.simple_tag
+def reparto_unico_attivo():
+    """Vero se le aree coincidono coi reparti: le pagine mostrano e chiedono solo il reparto."""
+    from ..services import reparto_unico
+
+    return reparto_unico.attiva()
+
+
 @register.filter(name="get_valore")
 def get_valore(valori, chiave):
     """Testo di una colonna configurabile dell'elenco (``riga["valori"][chiave] = (testo, ordine)``)."""

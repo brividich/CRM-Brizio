@@ -176,14 +176,14 @@ body.theme-dark .sm-una{background:var(--surface);border-color:var(--border)}bod
     {% if filtro_reparto %}<input type="hidden" name="reparto" value="{{ filtro_reparto }}">{% endif %}
     <a class="sm-chip{% if not filtro_reparto %} on{% endif %}" href="?{% if solo %}solo={{ solo }}&amp;{% endif %}{% if solo_macchine %}tipo=macchine&amp;{% endif %}data={{ data_sel|date:'Y-m-d' }}#sm-matrice">Tutti i reparti</a>
     {% for r in reparti %}<a class="sm-chip{% if r == filtro_reparto %} on{% endif %}" href="?reparto={{ r|urlencode }}{% if solo %}&amp;solo={{ solo }}{% endif %}{% if solo_macchine %}&amp;tipo=macchine{% endif %}&amp;data={{ data_sel|date:'Y-m-d' }}#sm-matrice">{{ r }}</a>{% endfor %}
-    <input type="search" class="sm-cerca" id="sm-cerca" data-mx-cerca placeholder="Cerca persona o colonna" aria-label="Cerca persona o colonna">
+    <input type="search" class="sm-cerca" id="sm-cerca" data-mx-cerca placeholder="Cerca persona o mansione" aria-label="Cerca persona o mansione">
     <a class="sm-chip{% if solo == 'rivalutare' %} on{% endif %}" href="?{% if filtro_reparto %}reparto={{ filtro_reparto|urlencode }}&amp;{% endif %}{% if solo != 'rivalutare' %}solo=rivalutare&amp;{% endif %}{% if solo_macchine %}tipo=macchine&amp;{% endif %}data={{ data_sel|date:'Y-m-d' }}#sm-matrice">Solo da rivalutare</a>
     <a class="sm-chip{% if solo == 'sospese' %} on{% endif %}" href="?{% if filtro_reparto %}reparto={{ filtro_reparto|urlencode }}&amp;{% endif %}{% if solo != 'sospese' %}solo=sospese&amp;{% endif %}{% if solo_macchine %}tipo=macchine&amp;{% endif %}data={{ data_sel|date:'Y-m-d' }}#sm-matrice">Solo sospese</a>
     <a class="sm-chip{% if solo == 'sospendere' %} on{% endif %}" href="?{% if filtro_reparto %}reparto={{ filtro_reparto|urlencode }}&amp;{% endif %}{% if solo != 'sospendere' %}solo=sospendere&amp;{% endif %}{% if solo_macchine %}tipo=macchine&amp;{% endif %}data={{ data_sel|date:'Y-m-d' }}#sm-matrice">Da sospendere</a>
     <a class="sm-chip{% if solo_macchine %} on{% endif %}" href="?{% if filtro_reparto %}reparto={{ filtro_reparto|urlencode }}&amp;{% endif %}{% if solo %}solo={{ solo }}&amp;{% endif %}{% if not solo_macchine %}tipo=macchine&amp;{% endif %}data={{ data_sel|date:'Y-m-d' }}#sm-matrice">Solo macchine</a>
     <label class="sm-info" for="sm-data" title="Assenze e disponibilità a questa data">al</label>
     <input type="date" id="sm-data" name="data" value="{{ data_sel|date:'Y-m-d' }}" onchange="this.form.submit()">
-    <span class="sm-info" title="Clic su una cella per la scheda; spunta più persone per esportare solo loro{% if can_manage %} o spostarne la rivalutazione{% endif %}">{{ totale_persone }} persone · {{ n_macchine }} colonne{% if n_assenti %} · <b style="color:#991b1b;">{{ n_assenti }} assenti</b>{% endif %}{% if n_da_confermare %} · <b style="color:#854d0e;">{{ n_da_confermare }} da confermare</b>{% endif %}</span>
+    <span class="sm-info" title="Clic su una cella per la scheda; spunta più persone per esportare solo loro{% if can_manage %} o spostarne la rivalutazione{% endif %}">{{ totale_persone }} persone · {{ n_macchine }} mansioni{% if dati.n_senza_persone and not colonna_sel %} · <a href="{% url 'anagrafica:mansionario' %}?filtro=senza-persone" title="Mansioni senza nessuno in lista: nella matrice si vedono scegliendo un reparto">{{ dati.n_senza_persone }} senza persone non mostrate</a>{% endif %}{% if n_assenti %} · <b style="color:#991b1b;">{{ n_assenti }} assenti</b>{% endif %}{% if n_da_confermare %} · <b style="color:#854d0e;">{{ n_da_confermare }} da confermare</b>{% endif %}</span>
     <details class="sm-legd"><summary>Legenda ▾</summary><div class="sm-leg" data-mx-legenda>
       {% for k, etichetta, testo in legenda %}<span><span class="sm-c {{ k }}">{{ k }}</span> {{ etichetta }}</span>{% endfor %}
       <span><span class="sm-c U ar"></span> da rivalutare</span><span><span class="sm-c U st"></span> sotto il richiesto</span><span><span class="sm-c U ds"></span> da sospendere</span><span><span class="sm-c U rq"></span> requisito in scadenza</span>
@@ -192,8 +192,8 @@ body.theme-dark .sm-una{background:var(--surface);border-color:var(--border)}bod
 
   {% if matrice_vuota %}
     <div class="sm-empty">
-      <p style="font-size:15px;font-weight:700;color:#0c2545;">Nessuna abilitazione macchina presente.</p>
-      <p>Nessuna persona è in lista su una macchina o un processo. Le persone si mettono in lista dal Mansionario o dalla <a href="{% url 'anagrafica:skm_match_validazione' %}">validazione abbinamento macchine</a>.</p>
+      <p style="font-size:15px;font-weight:700;color:#0c2545;">Nessuna persona ha ancora una mansione.</p>
+      <p>Le persone si mettono in lista dal Mansionario o dalla <a href="{% url 'anagrafica:skm_match_validazione' %}">validazione abbinamento macchine</a>.</p>
     </div>
   {% else %}
     {% if colonna_sel %}

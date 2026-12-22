@@ -9,6 +9,8 @@ cambiano solo gli amministratori dell'anagrafica.
 """
 from __future__ import annotations
 
+import base64
+import hashlib
 from collections import Counter
 
 from django.contrib import messages
@@ -21,7 +23,7 @@ from core.audit import log_action
 
 from .models import AreaAziendale, CentroDiCosto, Reparto, RuoloOperativo
 from .models_skillmatrix import AbilitazioneMacchina, CompetenzaSkm
-from .services import capi_mansione, capo_team, mansionario_struttura
+from .services import capi_mansione, capo_team, mansionario_struttura, reparto_unico
 from .views import _helpers
 
 MODULE = "anagrafica"
@@ -138,6 +140,7 @@ def _contesto(request) -> dict:
         a["nome"] = nomi.get(a["legacy_id"], "")
     return {
         "regola_attiva": regola,
+        "reparto_unico": reparto_unico.attiva(),
         "schede": schede,
         "aree_senza_reparto": aree_per_reparto.get(None, []),
         "kpi": {
@@ -177,6 +180,73 @@ def reparti_capi(request):
     ctx["scelta"] = next((s for s in ctx["schede"] if s["aperto"]), None)
     ctx["da_fare"] = vista.da_fare(ctx)
     return render(request, "anagrafica/pages/aree_list.html", ctx)
+
+
+SESSIONE_CATALOGO = "catalogo_struttura_file"
+MAX_CATALOGO = 5 * 1024 * 1024
+
+
+@login_required
+def catalogo_struttura(request):
+    """Catalogo delle mansioni della Qualità (Excel): prova, scelte sui dubbi, caricamento."""
+    from .services import struttura_catalogo as cat
+
+    if (negato := _solo_admin(request)) is not None:
+        return negato
+    ctx = {"page_title": "Carica il catalogo delle mansioni", "NUOVO": cat.NUOVO}
+    pagina = "anagrafica/pages/catalogo_struttura.html"
+    if request.method != "POST":
+        return render(request, pagina, ctx)
+    f = request.FILES.get("file")
+    if f is not None:
+        if not f.name.lower().endswith(".xlsx") or f.size > MAX_CATALOGO:
+            messages.error(request, "Serve un file Excel .xlsx, al massimo 5 MB.")
+            return redirect("anagrafica:catalogo_struttura")
+        contenuto, nome_file = f.read(), f.name[:120]
+    else:
+        salvato = request.session.get(SESSIONE_CATALOGO) or {}
+        if not salvato or salvato.get("sha") != request.POST.get("sha"):
+            messages.error(request, "Scegli il file Excel e rifai la prova.")
+            return redirect("anagrafica:catalogo_struttura")
+        contenuto, nome_file = base64.b64decode(salvato["dati"]), salvato["nome"]
+    sha = hashlib.sha256(contenuto).hexdigest()
+
+    def scelte(prefisso):
+        # I nomi viaggiano in coppia «chiave» + «valore»: una scelta vuota è una scelta non fatta.
+        coppie = zip(request.POST.getlist(f"{prefisso}_chiave"), request.POST.getlist(f"{prefisso}_valore"), strict=False)
+        return {k: int(v) for k, v in coppie if v.isdigit()}
+
+    applica = f is None and request.POST.get("azione") == "applica"
+    try:
+        r = cat.carica(contenuto, applica=applica, user=request.user, scelte_reparti=scelte("rep") if f is None else {},
+                       scelte_mansioni=scelte("man") if f is None else {})
+    except ValueError as exc:
+        messages.error(request, str(exc))
+        if f is not None:
+            return redirect("anagrafica:catalogo_struttura")
+        return render(request, pagina, {**ctx, "sha": sha, "nome_file": nome_file, "errore": True})
+    if r.applicato:
+        request.session.pop(SESSIONE_CATALOGO, None)
+        log_action(request, "update", MODULE, {"oggetto": "catalogo_struttura", "file": nome_file, "sha256": sha,
+                                               "conteggi": r.conteggi()})
+        messages.success(request, "Catalogo caricato: reparti, centri di costo e mansioni sono aggiornati.")
+    else:
+        request.session[SESSIONE_CATALOGO] = {"sha": sha, "nome": nome_file, "dati": base64.b64encode(contenuto).decode()}
+        if applica:
+            messages.warning(request, f"Mancano {len(r.sospese)} scelte: non è stato caricato niente.")
+    nomi = {p["id"]: p["label"] for p in _helpers._dipendenti_picker_rows()}
+    gruppi: dict[str, list] = {}
+    for x in r.righe:
+        if x.fase == "persone" and x.oggetto[1:].isdigit():
+            x.oggetto = nomi.get(int(x.oggetto[1:]), x.oggetto)
+        gruppi.setdefault("Da decidere dopo" if x.azione == "segnala" else {"centri": "Centri di costo"}.get(x.fase, x.fase.capitalize()), []).append(x)
+    decidere = gruppi.pop("Da decidere dopo", [])
+    return render(request, pagina, {
+        **ctx, "r": r, "sha": sha, "nome_file": nome_file,
+        "gruppi": [{"nome": k, "righe": v} for k, v in gruppi.items()], "da_decidere": decidere,
+        "aree_oggi": list(AreaAziendale.objects.filter(is_active=True).select_related("reparto").order_by("nome")),
+        "dubbi": [x for x in r.reparti if not x["certo"]], "certi": [x for x in r.reparti if x["certo"]],
+    })
 
 
 def _solo_admin(request):

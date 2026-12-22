@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Organizzazione: catalogo delle mansioni e reparto unico (22/12/2026)
+- **Carica il catalogo** (Reparti e capi, solo amministratori): dall'Excel della Qualità aggiorna reparti, responsabili, centri di costo e mansioni, con prova, scelte sui dubbi e caricamento (`services/struttura_catalogo.py`, `views_capi_reparti.catalogo_struttura`, `catalogo_struttura.html`). Capi, persone, livelli e storico restano; niente si cancella.
+- **Un livello solo**: quando ogni area coincide col suo reparto le aree non si vedono e non si scelgono più; il centro di costo sta nel reparto (`services/reparto_unico.py`, tag `reparto_unico_attivo`, `aree_list.html`, scheda e creazione dipendente, `views/struttura.py`, `views/dipendenti.py`, `services/assegnazioni.py`).
+- **Skill Matrix** composta dalle mansioni: con un reparto scelto mostra anche quelle senza persone, sulla vista intera dice quante ne restano fuori (`services/skillmatrix_vista.py`). Nel menu il gruppo «Abilitazioni macchina» si chiama «Skill Matrix».
+- Migrazioni `anagrafica 0336` (permesso della pagina) e `0337` (menu). Guide, scheda del modulo e test aggiornati.
+
 ### Gestione anomalie: tolta la sezione «Non conformità» (22/12/2026)
 - Non era usata: via elenco, scheda, PDF, allegati, proposta AI delle cause, promemoria, opzione «chi può chiudere» e creazione automatica della NC alla prima anomalia dell'OP (`anomalie/nc_views.py`, `nc_service.py`, `ai_nc.py`, `services/nc_pdf.py` eliminati; `urls.py`, `views.py`, `qualita_service.py`, `elimina_sposta.py`, `modifica_op.py`, `tasks.py`, `gestione_anomalie.jsx` e bundle). I vecchi link portano a Gestione anomalie.
 - Tolti i riferimenti in Le mie attività, Menu anomalie, Scadenzario, SMO, Registro OFI, Sistema di gestione, Dossier PART 145 e centro report. Report conformità: il punto 8.7 porta a Gestione anomalie.
