@@ -139,10 +139,11 @@ def _previsione(p: dict, assegnati: list, ruolo: RuoloOperativo, modo: str, data
 
 
 def esegui(legacy_ids, *, ruolo: RuoloOperativo, modo: str, data, note: str = "", user=None,
-           applica: bool = False, per_id: dict | None = None) -> list[Esito]:
+           applica: bool = False, per_id: dict | None = None, togli_mansioni: bool = False) -> list[Esito]:
     """Anteprima (``applica=False``) o registrazione del cambio per ogni persona scelta.
 
     ``per_id``: le righe di ``persone()`` già lette da chi chiama più volte (un ruolo diverso per gruppo).
+    ``togli_mansioni``: con il ruolo che finisce escono dalla lista anche le mansioni che nessun altro ruolo copre.
     """
     _controlla(ruolo, modo, data)
     ids = list(dict.fromkeys(int(i) for i in legacy_ids))
@@ -150,8 +151,12 @@ def esegui(legacy_ids, *, ruolo: RuoloOperativo, modo: str, data, note: str = ""
         raise ValueError("Scegli almeno una persona.")
     if len(ids) > MAX_PERSONE:
         raise ValueError(f"Al massimo {MAX_PERSONE} persone alla volta.")
+    from . import mansionario_struttura
+    from .collegamenti_persone import nomi_mansioni
+
     per_id = per_id if per_id is not None else {p["legacy_id"]: p for p in persone()}
     ruoli = ruoli_in_essere(ids)
+    orfane = _mansioni_orfane(ids, ruolo, modo, data, per_id, ruoli)
     esiti = []
     for lid in ids:
         p = per_id.get(lid)
@@ -159,14 +164,35 @@ def esegui(legacy_ids, *, ruolo: RuoloOperativo, modo: str, data, note: str = ""
             esiti.append(Esito(lid, f"#{lid}", "", "errore", "non è un dipendente attivo"))
             continue
         azione, dettaglio = _previsione(p, ruoli.get(lid, []), ruolo, modo, data)
+        sue = orfane.get(lid, []) if azione == "cambia" else []
         if applica and azione == "cambia":
             try:
                 with transaction.atomic():
                     dettaglio = _applica_una(lid, p, ruolo, modo, data, note, user) or dettaglio
+                    if togli_mansioni:
+                        for ab in sue:
+                            mansionario_struttura.togli(ab)
             except Exception as exc:  # una persona non ferma le altre; il motivo si mostra
-                azione, dettaglio = "errore", str(exc) or exc.__class__.__name__
+                azione, dettaglio, sue = "errore", str(exc) or exc.__class__.__name__, []
+        if sue:
+            dettaglio += (". Mansioni tolte: " if togli_mansioni else ". Restano senza ruolo: ") + nomi_mansioni(sue)
         esiti.append(Esito(lid, p["nome"], p["principale"], azione, dettaglio))
     return esiti
+
+
+def _mansioni_orfane(ids, ruolo, modo: str, data, per_id: dict, ruoli: dict) -> dict[int, list]:
+    """Le mansioni che il ruolo chiuso (o sostituito) lascia scoperte. Un cambio futuro non le tocca oggi."""
+    from .collegamenti_persone import mansioni_del_ruolo
+
+    if modo == AGGIUNGI or data > timezone.localdate():
+        return {}
+    if modo == CHIUDI:
+        return mansioni_del_ruolo(ids, {i: ruolo.pk for i in ids})
+    di_prima = {}
+    for i in ids:
+        principale = (per_id.get(i) or {}).get("principale", "").casefold()
+        di_prima[i] = next((a.ruolo_id for a in ruoli.get(i, []) if a.ruolo.nome.casefold() == principale), None)
+    return mansioni_del_ruolo(ids, di_prima, aggiunto=ruolo.pk)
 
 
 def _applica_una(lid: int, p: dict, ruolo: RuoloOperativo, modo: str, data, note: str, user) -> str:
