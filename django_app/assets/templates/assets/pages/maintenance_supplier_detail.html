@@ -77,9 +77,9 @@ body.theme-dark .msd-cov span{color:var(--text-light)}
       <strong>{{ open_total }}</strong>
       <span>interventi aperti{% if open_overdue %} · {{ open_overdue }} oltre la scadenza{% endif %}</span>
     </a>
-    <a class="msd-kpi kpi-link" href="{{ supplier_kpi_links.closed_12m }}" title="Apri l’elenco filtrato: interventi conclusi negli ultimi 12 mesi">
+    <a class="msd-kpi kpi-link" href="{% if ticket_12m %}#interventi-conclusi{% else %}{{ supplier_kpi_links.closed_12m }}{% endif %}" title="Apri l’elenco filtrato: interventi conclusi negli ultimi 12 mesi">
       <strong>{{ closed_12m }}</strong>
-      <span>conclusi negli ultimi 12 mesi ({{ closed_total }} in tutto)</span>
+      <span>conclusi negli ultimi 12 mesi ({{ closed_total }} in tutto){% if ticket_12m %} · {{ ticket_12m }} con ticket{% endif %}</span>
     </a>
     <a class="msd-kpi kpi-link" href="{{ supplier_kpi_links.contracts }}" title="Apri l’elenco filtrato: contratti non disattivati di questo fornitore">
       <strong>{{ contracts_active }}</strong>
@@ -248,7 +248,7 @@ body.theme-dark .msd-cov span{color:var(--text-light)}
     </div>
   </section>
 
-  <section class="msd-card as-collapse as-collapse--cap">
+  <section id="interventi-conclusi" class="msd-card as-collapse as-collapse--cap">
     <div class="msd-head"><h2>Ultimi interventi conclusi</h2></div>
     <div class="msd-table-wrap">
       <table class="msd-table">
@@ -261,7 +261,7 @@ body.theme-dark .msd-cov span{color:var(--text-light)}
         <tbody>
           {% for wo in closed_recent %}
           <tr>
-            <td><a class="msd-link" href="{% url 'assets:wo_view' wo.id %}">{{ wo.display_number }}</a> — {{ wo.title }}</td>
+            <td><a class="msd-link" href="{% if wo.is_ticket %}{{ wo.url }}{% else %}{% url 'assets:wo_view' wo.id %}{% endif %}">{{ wo.display_number }}</a> — {{ wo.title }}</td>
             <td>{% if wo.asset %}{{ wo.asset.name }}{% else %}<span class="msd-muted">—</span>{% endif %}</td>
             <td>{% if wo.closed_at %}{{ wo.closed_at|date:"d/m/Y" }}{% else %}<span class="msd-muted">—</span>{% endif %}</td>
             <td>{% if wo.intervention_duration_minutes %}{{ wo.intervention_duration_minutes }} min{% else %}<span class="msd-muted">non registrata</span>{% endif %}</td>

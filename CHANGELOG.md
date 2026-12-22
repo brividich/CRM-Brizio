@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Manutenzione straordinaria nei ticket (22/12/2026)
+- «+ Straordinaria», «Apri ticket manutenzione» e «Registra» della scheda asset aprono un ticket con l'asset già scelto (IT su PC e server); dal ticket non si creano più ordini di lavoro (`tickets/views.py` risponde 410) e quelli esistenti restano visibili.
+- Nuovo `assets/services/lavori_ticket.py`: i ticket di manutenzione risolti o chiusi entrano in costi dell'asset, budget, MTTR, fermi, report «Costi e ore», report 90 giorni e scheda della ditta. Un ticket con il suo OdL si conta una volta.
+- MOD.128: un ticket di manutenzione concluso su una macchina qualificata la porta «Da valutare», come gli OdL correttivi (`anagrafica/services/mpq_macchine.py`). Nessuna migrazione.
+
 ## 1.39.0 - 2026-12-22
 
 ### Release: versione 1.39.0

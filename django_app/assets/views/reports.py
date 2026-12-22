@@ -13,7 +13,6 @@ from types import SimpleNamespace
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import DatabaseError
-from django.db.models import Avg
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
@@ -276,7 +275,14 @@ def reports_dashboard(request: HttpRequest) -> HttpResponse:
             "month_label": _month_label(month_start),
             "period_label": f'{month_start.strftime("%d-%m-%Y")} - {month_end.strftime("%d-%m-%Y")}',
         }
-    done_rows = list(recent_done_workorders)
+    from ..services.lavori_ticket import lavori_da_ticket
+
+    # Straordinarie concluse nei ticket: entrano in costi, tempi e riepiloghi come gli OdL.
+    done_workorder_rows = list(recent_done_workorders)
+    done_ticket_rows = lavori_da_ticket(
+        dal=period_start_day, request=request, asset__asset_type__in=report_asset_types
+    )
+    done_rows = sorted([*done_workorder_rows, *done_ticket_rows], key=lambda row: row.closed_at, reverse=True)
     total_cost = sum((workorder.resolved_total_cost_eur or Decimal("0")) for workorder in done_rows)
     duration_values = [
         workorder.intervention_duration_minutes
@@ -286,7 +292,7 @@ def reports_dashboard(request: HttpRequest) -> HttpResponse:
     avg_duration_minutes = round(sum(duration_values) / len(duration_values), 1) if duration_values else None
     # Stessi OdL del riepilogo (ambito del ruolo compreso: prima la media leggeva
     # tutta l'azienda accanto a conteggi e costi ristretti all'ambito).
-    avg_downtime_minutes = recent_done_workorders.order_by().aggregate(value=Avg("downtime_minutes")).get("value")
+    avg_downtime_minutes = sum(row.downtime_minutes or 0 for row in done_rows) / len(done_rows) if done_rows else None
     covered_count = sum(1 for workorder in done_rows if workorder.covered_by_contract)
     uncovered_count = len(done_rows) - covered_count
 
@@ -375,7 +381,8 @@ def reports_dashboard(request: HttpRequest) -> HttpResponse:
             "upcoming_rows": upcoming_rows[:8],
             "open_count": open_workorders.count(),
             "late_count": late_open_workorders.count(),
-            "done_recent_count": len(done_rows),
+            "done_recent_count": len(done_workorder_rows),
+            "done_ticket_count": len(done_ticket_rows),
             "total_cost": total_cost,
             "avg_duration_minutes": avg_duration_minutes,
             "avg_downtime_minutes": round(avg_downtime_minutes, 1) if avg_downtime_minutes is not None else None,

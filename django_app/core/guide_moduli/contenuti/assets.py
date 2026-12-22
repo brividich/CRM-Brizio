@@ -212,7 +212,10 @@ GUIDA = {
                     "fresca la lettura. Un valore non può scendere: per un azzeramento serve la nota. I piani «a "
                     "contatore» chiedono il valore letto quando si registra la manutenzione.",
                     "Un ordine di lavoro (OdL) si registra e si chiude dalla sua scheda; si possono chiudere più OdL insieme.",
-                    "Nuovo intervento («+ Straordinaria»): «Chi lo esegue» Interno (già scelto: «Assegnato a» propone la "
+                    "Manutenzione straordinaria: «+ Straordinaria» sulla scheda asset apre un ticket con l'asset già scelto "
+                    "(ticket IT su PC e server). Ore, costi, fermo e ditta si scrivono nel ticket e, quando è risolto, entrano "
+                    "nei costi dell'asset, nei report e nella scheda della ditta come gli interventi.",
+                    "Interventi (OdL) già presenti: «Chi lo esegue» Interno (già scelto: «Assegnato a» propone la "
                     "squadra manutenzione e il manutentore predefinito) o Esterno («Ditta esterna» obbligatoria: scrivi per "
                     "cercare fra i fornitori; se non c'è, «＋ Nuova ditta» la crea in anagrafica al salvataggio). La "
                     "risoluzione si scrive solo in «Chiudi intervento». Le foto scelte in «Allegati» si vedono subito in anteprima. Ogni intervento, anche già chiuso, si corregge "

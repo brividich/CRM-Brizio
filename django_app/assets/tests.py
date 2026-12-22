@@ -6115,7 +6115,8 @@ class AssetAdministrativeStepOneTests(TestCase):
         self.assertEqual(detail_page.status_code, 200)
         self.assertContains(detail_page, "Torna indietro")
         self.assertNotContains(detail_page, "Dettaglio asset")
-        self.assertContains(detail_page, "Crea intervento")
+        self.assertContains(detail_page, "+ Straordinaria")
+        self.assertNotContains(detail_page, "Crea intervento")
         self.assertContains(detail_page, "Apri scadenze")
 
 

@@ -120,11 +120,11 @@ GUIDA = {
                     "Sotto si scrive, con le risposte rapide e la spunta «Nota interna»; poi «Allegati» e «Interventi» da aprire quando serve. "
                     "A destra «Scadenze» (presa in carico e risoluzione), «Stessa macchina» (altri ticket sullo stesso asset negli ultimi 12 mesi, con gli ultimi tre), «Asset collegato» (con «✕ Rimuovi» accanto all'asset per scollegarlo), l'eventuale manutenzione straordinaria con OdL, la planimetria e i «Dettagli». Il «Copilota AI» compare solo sui ticket appena aperti e non ancora assegnati.",
                     "Da smartphone «Prendo io» o «Risolvi» e «Foto» restano sempre in basso, sopra la barra del telefono.",
-                    "Se lavori con un OdL: «Apri OdL» riprende titolo e descrizione dal ticket. Chiudendolo con esito «Risolto» il ticket passa a «Risolto» (da confermare da chi l'ha aperto), se non ci sono altri OdL aperti.",
+                    "Il lavoro si registra nel ticket, in «Interventi»: ore, manodopera, materiali e ricambi; il fermo nei dati di chiusura. Da risolto entrano nei costi dell'asset. Gli ordini di lavoro già collegati restano visibili a destra; chiudendone uno con esito «Risolto» il ticket passa a «Risolto», se non ce ne sono altri aperti.",
                 ]),
                 ("ul", [
                     "Ticket di manutenzione fatto da una ditta esterna: nella scheda «Interventi» il riquadro «Presenze in azienda della ditta» propone gli ingressi della ditta delegata registrati al chiosco della reception; «Collega» li lega al ticket e confronta le ore registrate con la presenza in azienda (guida Fornitori, «Collegare l'ingresso della ditta»). Anche i ticket IT si collegano: da Fornitori → «Accessi esterni» → «Collega…» o dal referente della visita in «Annuncia una visita» → «Le tue visite»; poi il riquadro compare anche nel ticket IT.",
-                    "Per un lavoro di manutenzione programmato usa «+ Apri OdL» (ordine di lavoro nel modulo Asset).",
+                    "Una manutenzione programmata non si registra qui: usa lo Scadenzario del modulo Asset.",
                     "Gli allegati caricati dal QR della macchina vanno controllati: «Valida» oppure «Rifiuta» con motivo.",
                     "Foto e documenti di un ticket (IT o manutenzione) collegato a un asset vengono copiati nei Documenti "
                     "dell'asset appena sono validati, senza aspettare la chiusura: cartella «Interventi», sottocartella "

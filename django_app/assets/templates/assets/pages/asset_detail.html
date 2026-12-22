@@ -90,7 +90,7 @@
       <div class="af-action-title">Azioni rapide</div>
       <div class="af-header-actions">
         {% if it_ticket_create_url %}<a class="af-btn af-btn-primary" href="{{ it_ticket_create_url }}">Apri ticket IT</a>{% endif %}
-        <a class="af-btn {% if it_presentation %}af-btn-secondary{% else %}af-btn-primary{% endif %}" href="{{ asset_create_workorder_url }}">Crea intervento</a>
+        {% if not it_presentation and nuova_straordinaria_url %}<a class="af-btn af-btn-primary" href="{{ nuova_straordinaria_url }}">Apri ticket manutenzione</a>{% endif %}
         {% for button in header_action_buttons %}{% if button.style == 'PRIMARY' %}
           {% if button.href %}
             <a class="af-btn af-btn-primary" href="{{ button.href }}" {% if button.new_tab %}target="_blank" rel="noopener"{% endif %} data-ui-action="{{ button.data_action|default:'' }}">{{ button.label }}</a>
@@ -297,7 +297,7 @@
                 {% endif %}
                 <a class="af-btn af-btn-ghost" href="{{ asset_maintenance_schedule_url }}" title="Scadenzario manutenzioni">Scadenzario</a>
                 <a class="af-btn af-btn-ghost" href="{{ periodic_verification_manage_url }}" title="Manutenzione periodica">Periodica</a>
-                <a class="af-btn af-btn-primary" href="{% url 'assets:wo_create' asset.id %}?kind=CORRECTIVE&source=asset_detail" title="Nuova manutenzione straordinaria">+ Straordinaria</a>
+                {% if nuova_straordinaria_url %}<a class="af-btn af-btn-primary" href="{{ nuova_straordinaria_url }}" title="La manutenzione straordinaria si apre con un ticket">+ Straordinaria</a>{% endif %}
               </div>
             {% elif card.code == "LICENSES" %}
               {% if can_manage_licenses %}
