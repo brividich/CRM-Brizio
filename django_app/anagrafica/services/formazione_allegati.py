@@ -6,7 +6,8 @@ configurano (:class:`TrainingAttachmentTipo`): «uno per ogni giornata» o «uno
 
 Regole: si aggiunge finché l'edizione non è approvata o annullata (la carta firmata arriva spesso a corso
 finito); si modifica, sposta o elimina solo finché non è chiusa, perché da lì è evidenza degli attestati.
-Un documento dell'edizione del tipo atteso vale per tutte le giornate (registro unico).
+Un documento può valere per una giornata (``lezione``), per alcune (``giornate``) o per tutta l'edizione
+(nessuna delle due). Senza file è un documento su carta: ``descrizione`` dice dove si trova.
 """
 from __future__ import annotations
 
@@ -78,19 +79,30 @@ def _scansioni_da_usare(sessione, allegati) -> dict[int, list]:
     return per_lezione
 
 
+def vale_per(a, lezione_id: int) -> bool:
+    """Il documento copre la giornata? ``giornate`` va già caricato con prefetch."""
+    if a.lezione_id:
+        return a.lezione_id == lezione_id
+    ids = [g.pk for g in a.giornate.all()]
+    return not ids or lezione_id in ids
+
+
 def riquadro(sessione, *, lezione=None, gestore: bool = False, configura: bool = False) -> dict:
     """Tutto ciò che serve a disegnare i documenti dell'edizione, o di una sola giornata."""
     from ..models_formazione import TrainingAttachment
 
     oggi = timezone.localdate()
-    tutti = list(sessione.allegati.select_related("lezione").order_by("-created_at", "-pk"))
+    tutti = list(sessione.allegati.select_related("lezione").prefetch_related("giornate").order_by("-created_at", "-pk"))
     usati = {a.tipo for a in tutti}
     elenco_tipi = tipi(anche=usati)
     nomi = {t.codice: t.nome for t in elenco_tipi}
     for a in tutti:
         a.nome_tipo = nomi.get(a.tipo) or a.get_tipo_display()
         a.apribile = a.si_apre_nel_browser
-    dell_edizione = [a for a in tutti if a.lezione_id is None]
+        a.elenco_giornate = sorted(a.giornate.all(), key=lambda g: g.numero) if a.lezione_id is None else []
+        a.posto = ",".join(str(g.pk) for g in a.elenco_giornate) or str(a.lezione_id or "")
+    condivisi = [a for a in tutti if a.elenco_giornate]
+    dell_edizione = [a for a in tutti if a.lezione_id is None and not a.elenco_giornate]
     tipi_edizione = {a.tipo for a in dell_edizione}
     lezioni = list(sessione.lezioni.order_by("data", "ora_inizio", "numero"))
     scansioni = _scansioni_da_usare(sessione, tutti)
@@ -103,26 +115,32 @@ def riquadro(sessione, *, lezione=None, gestore: bool = False, configura: bool =
         "chiave": "edizione", "lezione": None, "titolo": "Tutta l'edizione", "allegati": dell_edizione,
         "mancano": mancano_edizione if finita else [], "scansioni": [],
     }]
+    if condivisi:
+        gruppi.append({"chiave": "piu", "lezione": None, "titolo": "Più giornate", "allegati": condivisi,
+                       "mancano": [], "scansioni": []})
     for lz in lezioni:
         miei = [a for a in tutti if a.lezione_id == lz.pk]
-        presenti = {a.tipo for a in miei}
+        altri = [a for a in condivisi if vale_per(a, lz.pk)]
+        presenti = {a.tipo for a in miei + altri}
         svolta = bool(lz.data and lz.data <= oggi)
         gruppi.append({
             "chiave": str(lz.pk), "lezione": lz, "titolo": f"Giornata {lz.numero}", "allegati": miei,
             "mancano": [t for t in per_giornata if t.codice not in presenti] if svolta else [],
-            "scansioni": scansioni.get(lz.pk, []), "svolta": svolta,
+            "scansioni": scansioni.get(lz.pk, []), "svolta": svolta, "condivisi": altri, "presenti": presenti,
+            "n_documenti": len(miei) + len(altri),
         })
     svolte = [g for g in gruppi if g["lezione"] and g["svolta"]]
     coperture = [{
         "tipo": t, "su": len(svolte),
         "fatte": len(svolte) if t.codice in tipi_edizione
-        else sum(1 for g in svolte if any(a.tipo == t.codice for a in g["allegati"])),
+        else sum(1 for g in svolte if t.codice in g["presenti"]),
     } for t in attesi if t.richiesto == "GIORNATA" and svolte]
 
     if lezione is not None:
         della_giornata = [g for g in gruppi if g["chiave"] == str(lezione.pk)]
-        gruppi = della_giornata + ([{**gruppi[0], "titolo": "Valgono per tutta l'edizione", "sola_lettura": True}]
-                                   if dell_edizione else [])
+        comuni = (della_giornata[0]["condivisi"] if della_giornata else []) + dell_edizione
+        gruppi = della_giornata + ([{**gruppi[0], "titolo": "Valgono anche per questa giornata", "allegati": comuni,
+                                     "sola_lettura": True}] if comuni else [])
         coperture = []
     copiati = {a.copiato_da_id for a in tutti if a.copiato_da_id}
     dal_corso = [] if lezione is not None else [
@@ -160,7 +178,36 @@ def _autore(user) -> dict:
     return {"created_by": user, "created_by_display": user.get_full_name() or user.username}
 
 
-def carica(sessione, files, user, *, lezione=None, tipo: str = "", descrizione: str = "") -> tuple[list, list[str]]:
+def posto(sessione, valori) -> tuple[int | None, list[int]]:
+    """Giornate scelte → ``(lezione_id, giornate)``: nessuna = tutta l'edizione, una = la sua, più = elenco."""
+    ids = {int(v) for v in valori if str(v).isdigit()}
+    sue = list(sessione.lezioni.filter(pk__in=ids).order_by("numero").values_list("pk", flat=True)) if ids else []
+    if len(sue) != len(ids):
+        raise AllegatoError("La giornata scelta non è di questa edizione.")
+    return (sue[0], []) if len(sue) == 1 else (None, sue)
+
+
+def registra_carta(sessione, user, *, tipo: str, giornate, dove: str):
+    """Documento che esiste solo su carta: conta come presente, senza file."""
+    from ..models_formazione import TrainingAttachment
+
+    if motivo := motivo_non_aggiungibile(sessione):
+        raise AllegatoError(motivo)
+    dove = (dove or "").strip()[:300]
+    if not dove:
+        raise AllegatoError("Scrivi dove si trova il documento su carta.")
+    if not (codice := tipo_valido(tipo, "")):
+        raise AllegatoError("Tipo di documento non valido.")
+    lezione_id, piu = posto(sessione, giornate)
+    with transaction.atomic():
+        a = TrainingAttachment.objects.create(sessione=sessione, lezione_id=lezione_id, tipo=codice,
+                                              nome_originale="Documento su carta", descrizione=dove, **_autore(user))
+        a.giornate.set(piu)
+    return a
+
+
+def carica(sessione, files, user, *, lezione=None, giornate=(), tipo: str = "",
+           descrizione: str = "") -> tuple[list, list[str]]:
     """Carica uno o più file. Ritorna (creati, errori): un file rifiutato non ferma gli altri."""
     from ..models_formazione import TrainingAttachment
     from ..views._helpers import _ALLOWED_DOC_EXTENSIONS
@@ -182,36 +229,42 @@ def carica(sessione, files, user, *, lezione=None, tipo: str = "", descrizione: 
                                  **_autore(user))
         att.file = f
         att.save()
+        if giornate and lezione is None:
+            att.giornate.set(giornate)
         creati.append(att)
     return creati, errori
 
 
 def aggiorna(sessione, ids, modifiche: dict) -> list[dict]:
-    """Cambia tipo, posto (``lezione_id``: numero o "" = edizione) o descrizione. Ritorna le voci per l'audit."""
+    """Cambia tipo, posto (``giornate``: elenco, vuoto = tutta l'edizione) o descrizione. Ritorna le voci per l'audit."""
     verifica_modificabile(sessione)
     valori = {}
     if "tipo" in modifiche:
         valori["tipo"] = tipo_valido(modifiche["tipo"], "")
         if not valori["tipo"]:
             raise AllegatoError("Tipo di documento non valido.")
-    if "lezione_id" in modifiche:
-        raw = str(modifiche["lezione_id"] or "")
-        if raw and not (raw.isdigit() and sessione.lezioni.filter(pk=int(raw)).exists()):
-            raise AllegatoError("La giornata scelta non è di questa edizione.")
-        valori["lezione_id"] = int(raw) if raw else None
+    piu = None
+    if "giornate" in modifiche:
+        valori["lezione_id"], piu = posto(sessione, modifiche["giornate"])
     if "descrizione" in modifiche:
         valori["descrizione"] = (modifiche["descrizione"] or "").strip()[:300]
     voci = []
     with transaction.atomic():
         for a in sessione.allegati.select_for_update().filter(pk__in=ids):
+            if a.su_carta and valori.get("descrizione") == "":
+                raise AllegatoError("Scrivi dove si trova il documento su carta.")
             prima = {c: getattr(a, c) for c in valori if getattr(a, c) != valori[c]}
-            if not prima:
-                continue
             for c in prima:
                 setattr(a, c, valori[c])
-            a.save(update_fields=list(prima))
+            if prima:
+                a.save(update_fields=list(prima))
+            if piu is not None and (erano := sorted(a.giornate.values_list("pk", flat=True))) != sorted(piu):
+                a.giornate.set(piu)
+                prima["giornate"] = erano
+            if not prima:
+                continue
             voci.append({"attachment_id": a.pk, "nome_originale": a.nome_originale,
-                         "prima": prima, "dopo": {c: valori[c] for c in prima}})
+                         "prima": prima, "dopo": {c: piu if c == "giornate" else valori[c] for c in prima}})
     return voci
 
 
@@ -286,7 +339,13 @@ def stacca_da_giornata(lezione) -> int:
     from ..models_formazione import TrainingAttachmentTipo
     per_giornata = set(TrainingAttachmentTipo.objects.filter(richiesto="GIORNATA").values_list("codice", flat=True)) | {REGISTRO}
     n = 0
-    for a in lezione.allegati.all():
+    condivisi = []
+    for a in lezione.documenti_condivisi.all():
+        a.giornate.remove(lezione)
+        # Senza più giornate diventerebbe «tutta l'edizione»: si tratta come quelli della sola giornata.
+        if not a.giornate.exists():
+            condivisi.append(a)
+    for a in [*lezione.allegati.all(), *condivisi]:
         da = f"{a.get_tipo_display()} · giornata {lezione.numero}" + (f" del {lezione.data:%d-%m-%Y}" if lezione.data else "") + " (tolta)"
         a.descrizione = (f"{a.descrizione} — {da}" if a.descrizione else da)[:300]
         a.lezione = None
@@ -305,14 +364,15 @@ def _pulito(testo: str) -> str:
 
 def crea_zip(sessione, allegati) -> tuple[bytes, int, list[str]]:
     """ZIP con una cartella per l'edizione e una per giornata. Ritorna (byte, quanti, file non leggibili)."""
-    allegati = list(allegati)
+    allegati = [a for a in allegati if a.file]
     if sum(a.dimensione_bytes or 0 for a in allegati) > MAX_ZIP_BYTES:
         raise AllegatoError("I documenti scelti superano 500 MB: scaricane meno per volta.")
     buf, usati, persi, n = io.BytesIO(), set(), [], 0
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
         for a in allegati:
             lz = a.lezione
-            cartella = "Edizione" if lz is None else _pulito(
+            piu = [str(g.numero) for g in a.giornate.all()] if lz is None else []
+            cartella = (f"Giornate {'-'.join(piu)}" if piu else "Edizione") if lz is None else _pulito(
                 f"Giornata {lz.numero}" + (f" {lz.data:%Y-%m-%d}" if lz.data else ""))
             nome = _pulito(a.nome_originale or f"allegato_{a.pk}")
             stem, punto, est = nome.rpartition(".")

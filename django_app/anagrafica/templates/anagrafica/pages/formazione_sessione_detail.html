@@ -380,6 +380,7 @@ body.theme-dark .fm-static-sm{ background:var(--surface-alt,#1b2738); border-col
     </div>
 
     {% if lezioni %}
+    <div style="display:flex;justify-content:flex-end;padding:8px 14px;"><a class="hr-btn hr-btn-sm hr-btn-primary" href="{% url 'anagrafica:formazione_presenze_griglia' sessione.pk %}">▦ Presenze di tutte le giornate</a></div>
     <div class="fm-table-wrap">
       <table class="fm-table" data-table-id="formazione.sessione.lezioni">
         <thead>
@@ -417,9 +418,7 @@ body.theme-dark .fm-static-sm{ background:var(--surface-alt,#1b2738); border-col
                  target="_blank" rel="noopener"
                  title="Foglio firme tracciato: elenco congelato alla stampa e QR che riaggancia la scansione a questa giornata">▣ Foglio con QR</a>
               {% endif %}
-              {% if lz.documenti.allegati or lz.documenti.mancano %}
-              <a class="hr-btn hr-btn-sm" href="#documenti-{{ lz.pk }}" title="{% for t in lz.documenti.mancano %}Manca: {{ t.nome }}. {% endfor %}Vai ai documenti della giornata">📎 {{ lz.documenti.allegati|length }}{% if lz.documenti.mancano %} · incompleti{% endif %}</a>
-              {% endif %}
+              <a class="hr-btn hr-btn-sm" href="#documenti-{{ lz.pk }}" data-doc-giornata="{{ lz.pk }}" title="Vai ai documenti della giornata"{% if not lz.documenti.allegati and not lz.documenti.condivisi and not lz.documenti.mancano %} hidden style="display:none"{% endif %}>📎 {{ lz.documenti.n_documenti }}{% if lz.documenti.mancano %} · incompleti{% endif %}</a>
             </td>
             {% if is_editor %}
             <td class="nowrap">

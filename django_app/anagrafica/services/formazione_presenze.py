@@ -142,13 +142,28 @@ def _verifica_giornata(lezione) -> None:
                         "la presenza si registra dopo.")
 
 
-def _valori(lezione, p, stato, ingresso, uscita) -> dict:
+def _valori(lezione, p, stato, ingresso, uscita, ore_a_mano=None) -> dict:
     """Cosa diventa la presenza ``p`` (None = nuova) con lo stato scelto."""
     from .formazione_aula import AulaError, ore_da_orari
     if stato == "PRESENTE":
         return {"stato_presenza": stato, "ore_effettive": None}
     if stato != "PARZIALE":
         return {"stato_presenza": stato, "ore_effettive": Decimal("0")}
+    if ore_a_mano is not None:
+        if ore_a_mano <= 0:
+            raise AulaError("Con zero ore usa «Assente».")
+        if lezione.durata_ore > 0 and float(ore_a_mano) >= lezione.durata_ore:
+            if float(ore_a_mano) > lezione.durata_ore:
+                it = lambda v: f"{float(v):g}".replace(".", ",")  # noqa: E731
+                raise AulaError(f"La giornata {lezione.numero} dura {it(lezione.durata_ore)} ore: "
+                                f"non se ne possono segnare {it(ore_a_mano)}.")
+            return {"stato_presenza": "PRESENTE", "ore_effettive": None}
+        nuovi = {"stato_presenza": stato, "ore_effettive": ore_a_mano, "ora_ingresso": None, "ora_uscita": None}
+        if p is not None and p.firma_ingresso:  # l'ora di una firma resta
+            del nuovi["ora_ingresso"]
+        if p is not None and p.firma_uscita:
+            del nuovi["ora_uscita"]
+        return nuovi
     dalle = ingresso or (p and p.ora_ingresso) or lezione.ora_inizio
     alle = uscita or (p and p.ora_uscita) or lezione.ora_fine
     ore = ore_da_orari(lezione, dalle, alle)
@@ -203,7 +218,7 @@ def _chiudi_scrittura(lezione, user, scritti: list, prima: dict) -> str:
 
 
 def segna_persone(lezione, ids, stato: str, user, ingresso=None, uscita=None,
-                  firmate_confermate: int | None = None) -> EsitoPresenze:
+                  firmate_confermate: int | None = None, ore=None) -> EsitoPresenze:
     """Lo stesso stato (e gli stessi orari) a una o più persone attese alla giornata.
 
     In blocco, se fra le presenze da cambiare ce ne sono di già firmate, il numero deve
@@ -233,7 +248,7 @@ def segna_persone(lezione, ids, stato: str, user, ingresso=None, uscita=None,
                 esito.saltati[lid] = "è ritirata: si corregge dalla sua riga"
             else:
                 p = gia.get(lid)
-                nuovi = _valori(lezione, p, stato, ingresso, uscita)
+                nuovi = _valori(lezione, p, stato, ingresso, uscita, ore)
                 if p is None or any(getattr(p, c) != v for c, v in nuovi.items()):
                     da_fare.append((e, p, nuovi))
                 esito.fatti.append(lid)
@@ -397,3 +412,85 @@ def righe_presenze(lezione, iscrizioni) -> list[dict]:
                      note=p.note)
         righe.append(r)
     return righe
+
+
+# ── Tutte le giornate insieme: persone in riga, giornate in colonna ─────────
+
+def griglia(sessione) -> dict:
+    """Dati della griglia, pronti per il JSON. Cella assente = persona non attesa a quella giornata."""
+    from django.utils import timezone
+
+    from ..models_formazione import TrainingLessonAttendance as Presenza
+    from ..views import _helpers
+    from .training_turni import mappa_turni_sessione
+
+    oggi = timezone.localdate()
+    lezioni = list(sessione.lezioni.order_by("data", "ora_inizio", "numero"))
+    iscritti = list(sessione.iscrizioni.order_by("legacy_anagrafica_id"))
+    turni = mappa_turni_sessione(sessione) or {}
+    presenze = {(p.legacy_anagrafica_id, p.lezione_id): p
+                for p in Presenza.objects.filter(lezione__sessione=sessione)}
+    nomi = _helpers._build_nomi_map()
+    persone = []
+    for e in iscritti:
+        celle = {}
+        for lz in lezioni:
+            p = presenze.get((e.legacy_anagrafica_id, lz.pk))
+            if p is None and e.pk in turni and lz.pk not in turni[e.pk]:
+                continue
+            celle[lz.pk] = {"s": p.stato_presenza if p else "",
+                            "o": float(p.ore_effettive) if p and p.ore_effettive is not None else None,
+                            "f": bool(p and firmata(p)), "n": p.note if p else ""}
+        persone.append({
+            "id": e.legacy_anagrafica_id, "nome": nomi.get(e.legacy_anagrafica_id, f"#{e.legacy_anagrafica_id}"),
+            "ritirato": e.stato == "RITIRATO", "ore": float(e.ore_frequentate or 0),
+            "pct": None if e.percentuale_presenza is None else float(e.percentuale_presenza), "celle": celle})
+    persone.sort(key=lambda r: r["nome"].casefold())
+    return {"persone": persone, "giornate": [
+        {"id": lz.pk, "n": lz.numero, "data": f"{lz.data:%d-%m}" if lz.data else "", "ore": lz.durata_ore,
+         "argomento": lz.argomento, "gruppo": lz.gruppo or "", "futura": bool(lz.data and lz.data > oggi)}
+        for lz in lezioni]}
+
+
+def segna_griglia(sessione, stato: str, user, *, lezione_id=None, persona_id=None, ore=None) -> list[tuple]:
+    """Segna dalla griglia. Persona **e** giornata = quella cella, anche se già scritta. Solo una delle
+    due, o nessuna = riempie le celle vuote della riga, della colonna o di tutta la griglia: giornate
+    future, ritirati e presenze già registrate non si toccano. Ritorna ``[(lezione, esito)]``."""
+    from django.db import transaction
+
+    from .formazione_aula import AulaError
+
+    dati = griglia(sessione)
+    if stato == "PARZIALE" and ore is None:
+        raise AulaError("Scrivi quante ore ha fatto.")
+    fuori = []
+    with transaction.atomic():
+        lezioni = {lz.pk: lz for lz in sessione.lezioni.select_related("sessione")}
+        if lezione_id is not None and lezione_id not in lezioni:
+            raise AulaError("La giornata non è di questa edizione.")
+        if lezione_id is not None and persona_id is not None:
+            esito = segna_persone(lezioni[lezione_id], [persona_id], stato, user, ore=ore)
+            if esito.saltati:
+                raise AulaError(f"Presenza non registrata: la persona {next(iter(esito.saltati.values()))}.")
+            return [(lezioni[lezione_id], esito)]
+        for g in dati["giornate"]:
+            if g["futura"] or lezione_id not in (None, g["id"]):
+                continue
+            ids = [p["id"] for p in dati["persone"] if persona_id in (None, p["id"]) and not p["ritirato"]
+                   and g["id"] in p["celle"] and not p["celle"][g["id"]]["s"]]
+            if ids:
+                fuori.append((lezioni[g["id"]], segna_persone(lezioni[g["id"]], ids, stato, user, ore=ore)))
+    return fuori
+
+
+def annulla_griglia(sessione, gettoni: list[str], user) -> list[tuple]:
+    """Annulla un'azione della griglia: i gettoni ``lezione:gettone`` si riportano dall'ultimo al primo."""
+    from django.db import transaction
+    lezioni = {str(lz.pk): lz for lz in sessione.lezioni.select_related("sessione")}
+    fuori = []
+    with transaction.atomic():
+        for g in reversed(gettoni):
+            pk, _, gettone = g.partition(":")
+            if pk in lezioni:
+                fuori.append((lezioni[pk], annulla(lezioni[pk], gettone, user)))
+    return fuori

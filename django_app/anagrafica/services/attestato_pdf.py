@@ -718,10 +718,15 @@ def build_fascicolo_sessione_pdf_bytes(sessione) -> bytes:
             d["firmati"] += 1
     try:
         _reg = TrainingAttachment.objects.filter(sessione=sessione, tipo="REGISTRO_FIRMATO")
-        reg_per_lez = set(_reg.exclude(lezione=None).values_list("lezione_id", flat=True))
-        reg_sessione = _reg.filter(lezione__isnull=True).exists()
+        # Giornata → come c'è il registro: file (vince) o carta. None = tutta l'edizione.
+        reg_per_lez = {}
+        for a in _reg.prefetch_related("giornate"):
+            for k in [a.lezione_id] if a.lezione_id else [g.pk for g in a.giornate.all()] or [None]:
+                if not a.su_carta or k not in reg_per_lez:
+                    reg_per_lez[k] = "su carta" if a.su_carta else "allegato"
+        reg_sessione = reg_per_lez.pop(None, "")
     except Exception:  # tabella allegati assente su installazioni vecchie
-        reg_per_lez, reg_sessione = set(), False
+        reg_per_lez, reg_sessione = {}, ""
 
     theme = PdfTheme.from_branding()
     styles = build_styles(theme)
@@ -859,9 +864,9 @@ def build_fascicolo_sessione_pdf_bytes(sessione) -> bytes:
         for lz in lezioni:
             d = pres_per_lez.get(lz.pk, {"tot": 0, "presenti": 0, "firmati": 0})
             if lz.pk in reg_per_lez:
-                reg = "allegato"
+                reg = reg_per_lez[lz.pk]
             elif reg_sessione:
-                reg = "a livello edizione"
+                reg = "su carta, per l'edizione" if reg_sessione == "su carta" else "a livello edizione"
             else:
                 reg = "NON allegato"
             rows.append([
@@ -892,12 +897,13 @@ def build_fascicolo_sessione_pdf_bytes(sessione) -> bytes:
         ))
         senza_reg = sum(1 for lz in lezioni if lz.pk not in reg_per_lez)
         if reg_sessione and senza_reg:
-            esito_reg = "Registro allegato a livello edizione"
+            esito_reg = f"Registro {reg_sessione} a livello edizione"
         elif senza_reg == 0:
-            esito_reg = "Completo"
+            carta = sum(1 for lz in lezioni if reg_per_lez[lz.pk] == "su carta")
+            esito_reg = f"Completo ({carta} su carta)" if carta else "Completo"
         else:
             esito_reg = f"Mancante su {senza_reg} di {len(lezioni)}"
-        controlli.append(("Registro firmato allegato", esito_reg))
+        controlli.append(("Registro firmato", esito_reg))
     if programma:
         scoperti = sum(1 for v in programma if not coperti.get(v.pk))
         controlli.append((

@@ -44,7 +44,8 @@ def risposta_documenti(request, sessione, testo: str, errori=()) -> JsonResponse
 @login_required
 @require_POST
 def formazione_allegati_azione(request, sessione_id: int):
-    """``azione`` = modifica | elimina | porta (dal corso) | scansione, sugli ``ids`` indicati."""
+    """``azione`` = modifica | elimina | porta (dal corso) | scansione sugli ``ids``, o carta (nuovo, senza file).
+    ``giornate`` = giornate a cui vale; con ``posto=1`` e nessuna giornata vale per tutta l'edizione."""
     from .views.formazione import _audit_formazione
 
     if not _permessi(request)["gestore"]:
@@ -52,12 +53,14 @@ def formazione_allegati_azione(request, sessione_id: int):
     sessione = get_object_or_404(TrainingSession, pk=sessione_id)
     ids = [int(i) for i in request.POST.getlist("ids") if i.isdigit()]
     azione = request.POST.get("azione") or ""
-    if not ids:
+    if not ids and azione != "carta":
         return JsonResponse({"errore": "Scegli almeno un documento."}, status=400)
     base = {"sessione_id": sessione.pk}
     try:
         if azione == "modifica":
-            modifiche = {c: request.POST.get(c) for c in ("tipo", "lezione_id", "descrizione") if c in request.POST}
+            modifiche = {c: request.POST.get(c) for c in ("tipo", "descrizione") if c in request.POST}
+            if request.POST.get("posto") == "1":
+                modifiche["giornate"] = request.POST.getlist("giornate")
             voci = doc.aggiorna(sessione, ids, modifiche)
             for v in voci:
                 _audit_formazione(request, "allegato_modificato", {**base, **v})
@@ -67,6 +70,13 @@ def formazione_allegati_azione(request, sessione_id: int):
             for v in voci:
                 _audit_formazione(request, "allegato_eliminato", v)
             testo = f"{len(voci)} document{'o eliminato' if len(voci) == 1 else 'i eliminati'}."
+        elif azione == "carta":
+            att = doc.registra_carta(sessione, request.user, tipo=request.POST.get("tipo") or "",
+                                     giornate=request.POST.getlist("giornate"), dove=request.POST.get("descrizione") or "")
+            _audit_formazione(request, "documento_su_carta", {
+                **base, "attachment_id": att.pk, "tipo": att.tipo, "lezione_id": att.lezione_id,
+                "giornate": list(att.giornate.values_list("pk", flat=True)), "dove": att.descrizione})
+            testo = f"«{att.get_tipo_display()}» registrato su carta."
         elif azione == "porta":
             from .services.formazione_pianificazione import copia_allegati_dal_corso
             if motivo := doc.motivo_non_aggiungibile(sessione):
@@ -99,7 +109,7 @@ def formazione_allegati_zip(request, sessione_id: int):
     sessione = get_object_or_404(TrainingSession, pk=sessione_id)
     ids = [int(i) for i in request.GET.getlist("ids") if i.isdigit()]
     lezione = request.GET.get("lezione") or ""
-    qs = sessione.allegati.select_related("lezione").order_by("lezione__data", "lezione__numero", "nome_originale", "pk")
+    qs = sessione.allegati.select_related("lezione").prefetch_related("giornate").order_by("lezione__data", "lezione__numero", "nome_originale", "pk")
     if ids:
         qs = qs.filter(pk__in=ids)
     elif lezione.isdigit():
