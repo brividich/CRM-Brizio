@@ -304,9 +304,15 @@ GUIDA = {
                     "documenti; nei calendari e negli scadenzari compare una volta sola, con «Registra» che apre la verifica.",
                     "Scadenze amministrative → «Sposta nei piani» (chi configura i piani): le scadenze diventano piani di "
                     "manutenzione di tipo «Scadenza amministrativa» (un piano per titolo, un'applicazione per asset, ogni N "
-                    "mesi dalla scadenza teorica). Anteprima con «Doppione di un piano» (stesso titolo o sigla già "
-                    "pianificati sull'asset: si spegne la scadenza, fa fede il piano), «Senza periodicità» (si indica a mano) "
-                    "e «Resta nel registro» (adempiute da una verifica impianto). Niente si cancella.",
+                    "mesi dalla scadenza teorica). Anteprima con «Doppione di un piano» (stesso titolo: fa fede il piano), «Forse "
+                    "doppione» (stessa sigla: scegli tu), «Senza periodicità» (mesi oppure «una volta sola»), «La tiene la "
+                    "verifica impianto» e «Resta nel registro». Niente si cancella.",
+                    "Le scadenze amministrative nuove nascono nei piani e si registrano come le altre manutenzioni, con "
+                    "documento obbligatorio, costo, durata, numero e data del documento. Scadono anche a macchina ferma. "
+                    "Registrando una verifica impianto si chiudono insieme con «Adempimenti nei piani da registrare insieme».",
+                    "Verifiche periodiche → «Impianti»: ogni impianto ha la sua scheda con stato, verifiche, rilievi aperti, "
+                    "fascicolo documenti con scadenza, asset collegati, ditte, storico e costi. Verifiche e documenti in "
+                    "scadenza arrivano nella mail promemoria; nella scheda asset c'è «Impianti e verifiche».",
                     "Registrando una verifica, il campo «Scadenze amministrative da chiudere e rinnovare» chiude e "
                     "rinnova anche altre scadenze (es. certificati dello stesso asset): ognuna prende la data e i documenti "
                     "della verifica e passa alla prossima data (sua periodicità, altrimenti quella della verifica).",

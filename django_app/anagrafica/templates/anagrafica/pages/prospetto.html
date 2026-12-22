@@ -13,7 +13,7 @@
   --pp-testo:#22314f; --pp-forte:#0f172a; --pp-muto:#64748b; --pp-ok-bg:#dcfce7; --pp-ok:#166534; --pp-att-bg:#fef3c7; --pp-att:#92400e; --pp-ko-bg:#fee2e2; --pp-ko:#b91c1c;
   display:flex; flex-direction:column; gap:16px; color:var(--pp-testo); }
 body.theme-dark .pp { --pp-navy:#0b1a30; --pp-blu-fg:#7cc0f0; --pp-blu-bg:rgba(124,192,240,.12); --pp-bordo:var(--border,#24344d); --pp-linea:var(--border,#24344d);
-  --pp-sup:var(--surface,#13223a); --pp-sup2:var(--surface-alt,#0f1b2d); --pp-testo:var(--text-mid,#cbd5e1); --pp-forte:var(--text,#f1f5f9); --pp-muto:var(--text-light,#94a3b8);
+  --pp-sup:var(--surface,#13223a); --pp-sup2:var(--surface-alt,#1b2738); --pp-testo:var(--text-mid,#cbd5e1); --pp-forte:var(--text,#f1f5f9); --pp-muto:var(--text-light,#94a3b8);
   --pp-ok-bg:rgba(34,197,94,.16); --pp-ok:#86efac; --pp-att-bg:rgba(245,158,11,.16); --pp-att:#fcd34d; --pp-ko-bg:rgba(239,68,68,.18); --pp-ko:#fca5a5; }
 .pp-hero { background:linear-gradient(120deg,#0c2545 0%,#123a66 100%); color:#fff; border-radius:18px; padding:20px 24px; display:flex; flex-wrap:wrap; gap:16px; align-items:center; justify-content:space-between; }
 .pp-hero-kicker { font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:#9fc3e6; }
@@ -159,6 +159,14 @@ body.theme-dark .pp { --pp-navy:#0b1a30; --pp-blu-fg:#7cc0f0; --pp-blu-bg:rgba(1
 .pp-riassunto { font-size:12.5px; color:var(--pp-testo); background:var(--pp-blu-bg); border-radius:10px; padding:10px 12px; line-height:1.5; }
 @media (max-width:900px) { .pp-passi { grid-template-columns:repeat(2,minmax(0,1fr)); } .pp-applica-griglia { grid-template-columns:1fr; } .pp-campi { grid-template-columns:1fr; } }
 @media print { .pp-passi, .pp-cassetto, .pp-cassetto-velo, .pp-hero-azioni { display:none !important; } }
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .pp-hero-azioni .rc-btn-ghost:hover{background:rgba(255,255,255,.06)}
+body.theme-dark .pp-hero-azioni .fmd-btn:hover{background:rgba(255,255,255,.06)!important}
+body.theme-dark .pp-passi a:hover{border-color:rgba(59,130,246,.42)}
+body.theme-dark .pp-cambio.is-ko{border-color:rgba(229,62,62,.42)}
+body.theme-dark .pp-tile.is-peggio{border-color:rgba(229,62,62,.42)}
+body.theme-dark .pp-tile.is-meglio{border-color:rgba(56,161,105,.42)}
+body.theme-dark .pp-applica{border-color:rgba(214,158,46,.42)}
 </style>
 {% endblock %}
 

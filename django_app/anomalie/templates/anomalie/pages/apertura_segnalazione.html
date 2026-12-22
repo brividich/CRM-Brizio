@@ -486,7 +486,27 @@
       .range-row { flex-direction: column; gap: 6px; }
       .range-sep { display: none; }
     }
-  </style>
+body.theme-dark .step-num{ color:#16202e }
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .topbar-sep{background:rgba(255,255,255,.06)}
+body.theme-dark .op-info-back{background:rgba(255,255,255,.06)}
+body.theme-dark .op-info-back:hover{background:rgba(255,255,255,.06)}
+body.theme-dark .op-info-chip{background:rgba(255,255,255,.06)}
+body.theme-dark button.op-info-chip:hover:not(:disabled){background:rgba(255,255,255,.06);border-color:var(--border)}
+body.theme-dark .req{color:#fca5a5}
+body.theme-dark .copilot-err{color:#fca5a5}
+body.theme-dark .op-info-chip.is-benestare{background:var(--accent)}
+body.theme-dark .link-btn{color:#93c5fd}
+body.theme-dark .link-btn--danger{color:#fca5a5}
+body.theme-dark .dest-chip button:hover{color:#fca5a5}
+body.theme-dark .sn-chip__x:hover{color:#fca5a5}
+body.theme-dark .anom-card__edit{color:#93c5fd}
+body.theme-dark .dett-x:hover{color:#fca5a5}
+body.theme-dark .seg-mini button.is-on{background:var(--accent)}
+body.theme-dark .mis-esito.is-ko{color:#fca5a5}
+body.theme-dark .cmm-archivio__voce em{color:#fca5a5}
+body.theme-dark .cmm-side__filtro button.is-on{background:var(--accent-light)}
+</style>
 </head>
 <body class="fs-{{ ui_prefs.font_scale|default:'normal' }}{% if ui_prefs.theme_mode == 'dark' %} theme-dark{% endif %}">
   {% include "core/components/percorso.html" with variante="testata" %}

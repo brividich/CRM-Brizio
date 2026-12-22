@@ -26,3 +26,6 @@
 .sl-msg.is-grave{color:var(--danger,#b91c1c);font-weight:600}
 .sl-msg.is-ok{color:var(--success,#15803d);font-weight:600}
 @media (max-width:640px){.sl-r{grid-template-columns:86px minmax(0,1fr)}}
+
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .sl-msg.is-grave{color:#fca5a5}

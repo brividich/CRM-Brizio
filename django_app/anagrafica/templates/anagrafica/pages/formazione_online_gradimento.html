@@ -72,7 +72,11 @@
 .elg-voto small{ font-size:11px; color:var(--fmd-muted, #64748b); line-height:1.15; }
 .elg-voto input:checked + span{ border-color:#1f87cd; box-shadow:0 0 0 2px rgba(31,135,205,.25); background:#eef6fc; }
 .elg-voto input:focus-visible + span{ outline:2px solid #1f87cd; outline-offset:2px; }
-body.theme-dark .elg-voto span{ background:var(--fmd-surface, #1b2433); border-color:#334155; }
+body.theme-dark .elg-voto span{ background:var(--fmd-surface, #1b2433); border-color:var(--border); }
 body.theme-dark .elg-voto input:checked + span{ background:#123049; }
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .elg-commento label{color:var(--text)}
+body.theme-dark .elg-q legend{color:var(--text)}
+body.theme-dark .elg-voto small{color:var(--fmd-muted,var(--text-light))}
 </style>
 {% endblock %}

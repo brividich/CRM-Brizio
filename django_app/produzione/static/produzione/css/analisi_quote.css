@@ -292,3 +292,28 @@ body.theme-dark .aq select,body.theme-dark .aq input[type=search],body.theme-dar
 .aq-pn .m3d-modello{padding-right:34px;box-sizing:border-box;text-overflow:ellipsis}
 @media (max-width:1650px){.aq-pn .aq-tiles{grid-template-columns:repeat(4,minmax(0,1fr))}}
 body.theme-dark .aq-pn .aq-chip.is-on b{color:inherit}
+
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .aq{--aq-good:#86efac;--aq-muto:var(--text-light)}
+body.theme-dark .aq-campo select{color:var(--text);background:var(--surface)}
+body.theme-dark .aq-tile b{color:var(--text)}
+body.theme-dark .aq-tile.is-allerta b{color:#fca5a5}
+body.theme-dark .aq-chip b{color:var(--text)}
+body.theme-dark .aq-chip.is-on b{color:var(--surface)}
+body.theme-dark .aq-ordina select{background:var(--surface);color:var(--text)}
+body.theme-dark .aq-voce-nome b{color:var(--text)}
+body.theme-dark .aq-badge.is-crit{color:#fca5a5}
+body.theme-dark .aq-stato.is-crit{color:#fca5a5}
+body.theme-dark .aq-svg .g-limite{stroke:#fca5a5}
+body.theme-dark .aq-svg .g-punto.is-fuori{fill:#fca5a5}
+body.theme-dark .aq-svg .g-barra.is-fuori{fill:#fca5a5}
+body.theme-dark .aq-tab tr.is-fuori td.f{color:#fca5a5}
+body.theme-dark .aq-tooltip .t-fuori{color:#fca5a5}
+body.theme-dark .aq-rosso{color:#fca5a5}
+body.theme-dark .aq-svg .g-segnale-punto{stroke:#fcd34d}
+body.theme-dark .aq-svg .g-bandiera-asta{stroke:#fca5a5}
+body.theme-dark .aq-svg .g-bandiera-telo{fill:#fca5a5}
+body.theme-dark .aq-nota-esito{color:#fca5a5}
+body.theme-dark .aq-base .aq-badge.is-warn{color:var(--aq-warn)}
+body.theme-dark .m3d-ultimo.is-fuori .m3d-ultimo-esito{color:#fca5a5}
+body.theme-dark .aq-pann-valori .is-crit{color:#fca5a5}

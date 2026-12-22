@@ -9,6 +9,7 @@ from django.utils import timezone
 
 from anagrafica.models import Fornitore
 
+from .upload_rules import clean_document_upload
 from .models import (
     PERIODIC_FREQUENCY_LABELS,
     Asset,
@@ -18,6 +19,7 @@ from .models import (
     PeriodicCheckMeasureField,
     PeriodicCheckSession,
     PeriodicCheckSystem,
+    PeriodicCheckSystemDocument,
     PeriodicCheckType,
 )
 
@@ -44,11 +46,12 @@ def _lines(text: str) -> list[str]:
 class PeriodicCheckSystemForm(forms.ModelForm):
     class Meta:
         model = PeriodicCheckSystem
-        fields = ["name", "description", "asset", "sort_order", "is_active"]
+        fields = ["name", "description", "asset", "assets", "sort_order", "is_active"]
         labels = {
             "name": "Impianto",
             "description": "Descrizione",
-            "asset": "Asset di riferimento",
+            "asset": "Asset principale",
+            "assets": "Altri asset dell'impianto",
             "sort_order": "Ordine",
             "is_active": "Attivo",
         }
@@ -57,6 +60,30 @@ class PeriodicCheckSystemForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.fields["asset"].queryset = Asset.objects.order_by("asset_tag", "name")
         self.fields["asset"].required = False
+        self.fields["asset"].widget.attrs["class"] = "js-searchable"
+        self.fields["asset"].help_text = "Quello che compare nelle scadenze."
+        self.fields["assets"].queryset = Asset.objects.exclude(status=Asset.STATUS_RETIRED).order_by("asset_tag", "name")
+        if self.instance.pk:
+            self.fields["assets"].queryset = Asset.objects.filter(
+                Q(pk__in=Asset.objects.exclude(status=Asset.STATUS_RETIRED).values("pk"))
+                | Q(pk__in=self.instance.assets.values("pk"))
+            ).order_by("asset_tag", "name")
+        self.fields["assets"].required = False
+        self.fields["assets"].widget.attrs["class"] = "js-searchable"
+        self.fields["assets"].help_text = "Es. estintori, quadri, centraline: nella loro scheda compaiono le verifiche dell'impianto."
+
+
+class PeriodicCheckSystemDocumentForm(forms.ModelForm):
+    class Meta:
+        model = PeriodicCheckSystemDocument
+        fields = ["title", "file", "issued_on", "expires_on"]
+        labels = {"title": "Documento", "file": "File", "issued_on": "Data del documento", "expires_on": "Scade il"}
+        widgets = {"issued_on": forms.DateInput(attrs=_DATE, format="%Y-%m-%d"),
+                   "expires_on": forms.DateInput(attrs=_DATE, format="%Y-%m-%d")}
+        help_texts = {"title": "Es. dichiarazione di conformità, progetto, denuncia, libretto."}
+
+    def clean_file(self):
+        return clean_document_upload(self.cleaned_data.get("file"), label="Documento")
 
 
 class PeriodicCheckCategoryForm(forms.ModelForm):
@@ -249,6 +276,12 @@ class PeriodicCheckRegisterForm(forms.Form):
             "la sua periodicità, altrimenti quella della verifica. Senza periodicità si chiude."
         ),
     )
+    plan_deadlines = forms.ModelMultipleChoiceField(
+        label="Adempimenti nei piani da registrare insieme",
+        queryset=None,
+        required=False,
+        help_text="Si registrano con la data e i documenti di questa verifica; la prossima scadenza la calcola il piano.",
+    )
 
     def __init__(self, *args, check_type: PeriodicCheckType, **kwargs):
         super().__init__(*args, **kwargs)
@@ -266,6 +299,17 @@ class PeriodicCheckRegisterForm(forms.Form):
         ).order_by("_prima", "asset__asset_tag", "due_date", "title")
         field.label_from_instance = lambda d: f"{d.asset.asset_tag} · {d.title} (scade il {d.due_date:%d/%m/%Y})"
         field.widget.attrs["class"] = "js-searchable"
+        from .models import MaintenanceInterventionTemplate, MaintenancePlanAssignment
+
+        piani = self.fields["plan_deadlines"]
+        piani.queryset = MaintenancePlanAssignment.objects.filter(
+            plan__maintenance_type=MaintenanceInterventionTemplate.TYPE_ADMINISTRATIVE, plan__is_active=True,
+            target_type=MaintenancePlanAssignment.TARGET_ASSET, is_active=True, is_excluded=False,
+        ).select_related("asset", "plan").annotate(
+            _prima=Case(When(asset_id=asset_id, then=Value(0)), default=Value(1), output_field=IntegerField())
+        ).order_by("_prima", "asset__asset_tag", "plan__label")
+        piani.label_from_instance = lambda a: f"{a.asset.asset_tag} · {a.plan.label}"
+        piani.widget.attrs["class"] = "js-searchable"
         if not self.is_bound and check_type.administrative_deadline_id:
             field.initial = [check_type.administrative_deadline_id]
         if not self.is_bound:

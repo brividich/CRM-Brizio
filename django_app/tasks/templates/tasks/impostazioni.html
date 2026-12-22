@@ -142,7 +142,9 @@
     body.theme-dark .settings-summary-item { border-color:var(--border); }
     .ts-tipi-layout { display:grid; grid-template-columns:260px 1fr; gap:18px; align-items:start; }
     @media(max-width:768px) { .ts-tipi-layout { grid-template-columns:1fr; } }
-  </style>
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .admin-log-head > span{color:var(--text-light)}
+</style>
 {% endblock %}
 
 {% block tasks_shell_eyebrow %}Amministrazione{% endblock %}

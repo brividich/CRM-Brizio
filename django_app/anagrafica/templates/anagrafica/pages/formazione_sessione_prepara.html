@@ -88,20 +88,34 @@ details.sp-agg>summary{cursor:pointer;font-size:13px;font-weight:600;color:var(-
 .sp-chip.lock{cursor:not-allowed;opacity:.6}
 .sp-chip.drag{opacity:.4}
 .sp-vuoto{font-size:12px;color:var(--text-mid,#94a3b8);text-align:center;padding:14px 0}
-body.theme-dark .sp-col{background:#0f1a2e;border-color:#334155}
+body.theme-dark .sp-col{background:var(--surface);border-color:var(--border)}
 body.theme-dark .sp-col.drop{background:rgba(255,107,0,.12)}
-body.theme-dark .sp-chip,body.theme-dark .sp-card{background:#111c33;border-color:#334155}
-body.theme-dark .sp-card.tenue{background:#17233d}
+body.theme-dark .sp-chip,body.theme-dark .sp-card{background:var(--surface);border-color:var(--border)}
+body.theme-dark .sp-card.tenue{background:var(--surface-alt)}
 body.theme-dark .sp-col-h b,body.theme-dark .sp-modo b{color:#e2e8f0}
 body.theme-dark .sp-av span{background:rgba(251,191,36,.15);color:#fbbf24}
 body.theme-dark .sp-modo:has(input:checked){background:rgba(255,107,0,.1)}
-body.theme-dark .sp-num button{background:#1e2b45;color:#e2e8f0}
-body.theme-dark .sp-n{background:#1e2b45;color:#cbd5e1}
+body.theme-dark .sp-num button{background:var(--surface-alt);color:#e2e8f0}
+body.theme-dark .sp-n{background:var(--surface-alt);color:#cbd5e1}
 body.theme-dark .sp-st.on,body.theme-dark .sp-main h2,body.theme-dark details.sp-agg>summary{color:#e2e8f0}
-body.theme-dark .sp-box{background:#111c33;border-color:#334155}
-body.theme-dark .sp-hint{background:#17233d;color:#cbd5e1}
+body.theme-dark .sp-box{background:var(--surface);border-color:var(--border)}
+body.theme-dark .sp-hint{background:var(--surface-alt);color:#cbd5e1}
 body.theme-dark .sp-hint.ok{background:rgba(22,163,74,.15);color:#4ade80}
 body.theme-dark .sp-hint.warn{background:rgba(251,191,36,.12);color:#fbbf24}
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .sp-st{color:var(--text-mid,#4a5568)}
+body.theme-dark .sp-st+.sp-st::before{background:var(--border,#d7e0ea)}
+body.theme-dark .sp-st.fatto .sp-n{background:#16a34a;color:#fff}
+body.theme-dark .sp-st.on .sp-n{background:var(--accent,#ff6b00);color:#fff}
+body.theme-dark .sp-foot .sp-sp{color:var(--text-mid,#4a5568)}
+body.theme-dark .sp-pronta .ok .sp-ic,body.theme-dark .sp-pronta li.ok .sp-ic{color:#86efac}
+body.theme-dark .sp-pronta li.no .sp-ic{color:#fcd34d}
+body.theme-dark .sp-mini{background:var(--surface,#fff)}
+body.theme-dark .sp-prog td.no{color:#fcd34d}
+body.theme-dark .sp-seg button{background:none;color:var(--text-mid,#4a5568)}
+body.theme-dark .sp-seg button.on{background:var(--fmd-navy,#0c2545);color:#fff}
+body.theme-dark .sp-col-h .over{color:#fca5a5}
+body.theme-dark .sp-vuoto{color:var(--text-mid,#94a3b8)}
 </style>
 {% endblock %}
 
@@ -277,75 +291,7 @@ body.theme-dark .sp-hint.warn{background:rgba(251,191,36,.12);color:#fbbf24}
           </details>
 
         {% elif passo == "iscritti" %}
-          <h2>{{ n_passo }} · Iscritti</h2>
-          {% if oltre_posti %}<div class="sp-hint warn">{{ iscrizioni|length }} iscritti, la sala {{ sessione.sala.nome }} ha {{ posti }} posti: al passo successivo li dividi in {{ gruppi_suggeriti }} gruppi.</div>{% endif %}
-          {% if n_iscritti_conflitto %}<div class="sp-hint warn">{{ n_iscritti_conflitto }} iscritt{{ n_iscritti_conflitto|pluralize:"o,i" }} in quei giorni risulta assente o in un altro corso: vedi sotto.</div>{% endif %}
-          {% if iscrizioni %}
-          <div class="sp-tbl" data-table-enhanced="0"><table class="hr-table">
-            <thead><tr><th>Iscritto</th><th>Stato</th><th></th></tr></thead>
-            <tbody>
-              {% for isc in iscrizioni %}
-              <tr>
-                <td>{{ isc.nome }}{% with av=conflitti|dictlookup:isc.legacy_anagrafica_id %}{% if av %}<div class="sp-av">{% for a in av %}<span>{{ a }}</span>{% endfor %}</div>{% endif %}{% endwith %}</td>
-                <td style="font-size:12px;">{{ isc.get_stato_display }}</td>
-                <td style="text-align:right;">
-                  <form method="post" action="{% url 'anagrafica:formazione_iscrizione_delete' sessione.pk isc.pk %}" style="display:inline;"
-                        data-hub-confirm="Togliere {{ isc.nome }} dagli iscritti?">
-                    {% csrf_token %}<input type="hidden" name="next" value="{{ qui }}">
-                    <button type="submit" class="hr-btn hr-btn-sm hr-btn-ghost">Togli</button>
-                  </form>
-                </td>
-              </tr>
-              {% endfor %}
-            </tbody>
-          </table></div>
-          {% endif %}
-
-          {% if candidati.idonei %}
-          <form method="post" action="{% url 'anagrafica:formazione_iscrizione_bulk' sessione.pk %}" style="display:flex;flex-direction:column;gap:8px;">
-            {% csrf_token %}<input type="hidden" name="next" value="{{ qui }}">
-            <div style="font-size:13px;"><b>Da formare per questo corso</b> · {{ candidati.idonei|length }} person{{ candidati.idonei|length|pluralize:"a,e" }}{% if candidati.n_preselect %}, {{ candidati.n_preselect }} da rinnovare già spuntat{{ candidati.n_preselect|pluralize:"a,e" }}{% endif %}{% if candidati.pool_filtrato %} · solo chi ha l'obbligo del corso{% endif %}</div>
-            <div class="sp-tbl alto" data-table-enhanced="0"><table class="hr-table">
-              <thead><tr>
-                <th style="width:40px;text-align:center;"><input type="checkbox" id="sp-tutti" aria-label="Seleziona tutti"></th>
-                <th>Persona</th><th>Situazione</th><th>Scadenza</th>
-              </tr></thead>
-              <tbody>
-                {% for c in candidati.idonei %}
-                <tr>
-                  <td style="text-align:center;"><input type="checkbox" class="sp-cb" name="dipendenti_selezionati" value="{{ c.legacy_id }}" aria-label="{{ c.nome }}"{% if c.preselect %} checked{% endif %}></td>
-                  <td>{{ c.nome }}{% if c.gia_iscritto_altrove %} <span class="fm-pill fm-pill-warning" style="font-size:10px;">altra edizione</span>{% endif %}{% with av=conflitti|dictlookup:c.legacy_id %}{% if av %}<div class="sp-av">{% for a in av %}<span>{{ a }}</span>{% endfor %}</div>{% endif %}{% endwith %}</td>
-                  <td style="font-size:12px;">
-                    {% if c.stato == "SCADUTO" %}<span class="fm-pill fm-pill-expired">Scaduto</span>
-                    {% elif c.stato == "IN_SCADENZA_30" %}<span class="fm-pill fm-pill-warning">In scadenza ≤30gg</span>
-                    {% elif c.stato == "IN_SCADENZA_90" %}<span class="fm-pill fm-pill-warning">In scadenza ≤90gg</span>
-                    {% else %}<span class="fm-pill fm-pill-missing">Mai frequentato</span>{% endif %}
-                  </td>
-                  <td style="font-size:12px;">{{ c.data_scadenza|date:"d-m-Y"|default:"—" }}</td>
-                </tr>
-                {% endfor %}
-              </tbody>
-            </table></div>
-            <div><button type="submit" class="hr-btn hr-btn-primary">Iscrivi i selezionati</button></div>
-          </form>
-          {% elif not iscrizioni %}
-          <div class="sp-hint">Nessuno risulta da formare per questo corso: aggiungi le persone qui sotto.</div>
-          {% endif %}
-          {% if candidati.non_idonei %}
-          <div class="sp-hint warn">{{ candidati.non_idonei|length }} person{{ candidati.non_idonei|length|pluralize:"a,e" }} senza i prerequisiti del corso: si iscrivono forzando dalla <a href="{% url 'anagrafica:formazione_sessione_iscritti' sessione.pk %}">pagina iscritti</a>, con traccia.</div>
-          {% endif %}
-
-          <form method="post" action="{% url 'anagrafica:formazione_iscrizione_add' sessione.pk %}" style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;">
-            {% csrf_token %}<input type="hidden" name="next" value="{{ qui }}">
-            <div class="fm-f" style="flex:1;min-width:240px;">
-              <label for="sp-pers">Aggiungi un'altra persona</label>
-              <select id="sp-pers" name="legacy_anagrafica_id" required class="fm-input fm-select">
-                <option value="">— Seleziona —</option>
-                {% for lid, lnome in dipendenti_attivi %}<option value="{{ lid }}">{{ lnome }}</option>{% endfor %}
-              </select>
-            </div>
-            <button type="submit" class="hr-btn hr-btn-outline">Iscrivi</button>
-          </form>
+          {% include "anagrafica/components/_prepara_iscritti.html" %}
 
         {% elif passo == "gruppi" %}
           {% include "anagrafica/components/_prepara_gruppi.html" %}
@@ -402,7 +348,7 @@ body.theme-dark .sp-hint.warn{background:rgba(251,191,36,.12);color:#fbbf24}
             <div class="sp-kv"><span>Periodo</span><b>{{ sessione.data_inizio|date:"d/m" }}{% if sessione.data_fine and sessione.data_fine != sessione.data_inizio %}–{{ sessione.data_fine|date:"d/m/Y" }}{% else %}/{{ sessione.data_inizio|date:"Y" }}{% endif %}</b></div>
             {% if "giornate" in stato.passi %}<div class="sp-kv"><span>Giornate</span><b>{{ lezioni|length }} ({{ ore_pianificate|floatformat:"-2" }} h)</b></div>{% endif %}
             {% if ore_teoriche %}<div class="sp-kv"><span>Ore del corso</span><b>{{ ore_teoriche|floatformat:"-2" }} h</b></div>{% endif %}
-            <div class="sp-kv"><span>Iscritti</span><b>{{ iscrizioni|length }}{% if posti %} / {{ posti }} posti{% endif %}</b></div>
+            <div class="sp-kv"><span>Iscritti</span><b><span id="sp-n-iscritti">{{ iscrizioni|length }}</span>{% if posti %} / {{ posti }} posti{% endif %}</b></div>
             {% if sessione.sala %}<div class="sp-kv"><span>Sala</span><b>{{ sessione.sala.nome }}</b></div>{% endif %}
             {% if n_gruppi_edizione > 1 %}<div class="sp-kv"><span>Gruppi</span><b>{{ n_gruppi_edizione }}</b></div>{% endif %}
           </div>
@@ -414,7 +360,7 @@ body.theme-dark .sp-hint.warn{background:rgba(251,191,36,.12);color:#fbbf24}
         <span class="sp-sp">Passo {{ n_passo }} di {{ n_passi }}</span>
         {% if passo_prec %}<a class="hr-btn hr-btn-ghost" href="?passo={{ passo_prec }}">← Indietro</a>{% endif %}
         {% if passo_succ %}
-          <a class="hr-btn hr-btn-primary" href="?passo={{ passo_succ }}">{% if passo == "dati" or passo == "gruppi" or passo == "giornate" and lezioni or passo == "iscritti" and iscrizioni %}Avanti{% else %}Salta per ora{% endif %} →</a>
+          <a class="hr-btn hr-btn-primary" id="sp-avanti" href="?passo={{ passo_succ }}">{% if passo == "dati" or passo == "gruppi" or passo == "giornate" and lezioni or passo == "iscritti" and iscrizioni %}Avanti{% else %}Salta per ora{% endif %} →</a>
         {% else %}
           <a class="hr-btn hr-btn-primary" href="{% url 'anagrafica:formazione_sessione_detail' sessione.pk %}">Vai all'edizione</a>
         {% endif %}
@@ -423,14 +369,5 @@ body.theme-dark .sp-hint.warn{background:rgba(251,191,36,.12);color:#fbbf24}
 
   </div>
 </div>
-<script>
-(function(){
-  var tutti=document.getElementById("sp-tutti");
-  if(!tutti) return;
-  tutti.addEventListener("change",function(){
-    document.querySelectorAll(".sp-cb").forEach(function(c){c.checked=tutti.checked;});
-  });
-})();
-</script>
 {% include "anagrafica/components/_select_search.html" %}
 {% endblock %}

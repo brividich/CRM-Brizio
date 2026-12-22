@@ -701,20 +701,28 @@ body.theme-dark .nz-head .nz-btn:hover { background: rgba(255, 255, 255, .14); }
 body.theme-dark .nz-card:hover, body.theme-dark .nz-confirm { box-shadow: 0 10px 26px rgba(0, 0, 0, .35); }
 
 /* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
-body.theme-dark .nz{--nz-muted:var(--text-light)}
 body.theme-dark .nz-head .nz-btn{background:rgba(255,255,255,.06)}
+body.theme-dark .nz-head .nz-btn-primary{border-color:var(--border)}
+body.theme-dark .nz-btn{background:var(--surface)}
+body.theme-dark .nz-btn-primary{background:var(--nz-teal);color:#fff}
+body.theme-dark .nz-btn-primary:hover{color:#fff}
+body.theme-dark .nz-btn-danger:hover{color:#fca5a5}
+body.theme-dark .nz-badge{color:var(--text-light)}
 body.theme-dark .nz-badge.is-obbligatoria,body.theme-dark .nz-badge.is-non_conforme{color:#fca5a5;background:rgba(229,62,62,.16)}
 body.theme-dark .nz-badge.is-conforme,body.theme-dark .nz-badge.is-pubblicata{color:#86efac;background:rgba(56,161,105,.18)}
 body.theme-dark .nz-badge.is-aperto,body.theme-dark .nz-badge.is-bozza{color:#fcd34d;background:rgba(214,158,46,.16)}
-body.theme-dark .nz-badge.is-archiviata{color:var(--text-mid);background:var(--surface-alt,#0f1b2d)}
+body.theme-dark .nz-badge.is-archiviata{color:var(--text-mid);background:var(--surface-alt,#1b2738)}
 body.theme-dark .nz-badge.is-pdf{color:#fca5a5;background:rgba(229,62,62,.16)}
 body.theme-dark .nz-state.is-conforme{background:rgba(56,161,105,.18);color:#86efac}
 body.theme-dark .nz-state.is-aperto{background:rgba(214,158,46,.16);color:#fcd34d}
 body.theme-dark .nz-state.is-non_conforme{background:rgba(229,62,62,.16);color:#fca5a5}
+body.theme-dark .nz-file-ico{color:var(--text-light)}
 body.theme-dark .nz-file-ico.is-pdf{background:rgba(229,62,62,.16);color:#fca5a5}
 body.theme-dark .nz-file-ico.is-img{background:rgba(59,130,246,.18);color:#93c5fd}
+body.theme-dark .nz-file-ico.is-link{color:var(--nz-teal-ink)}
 body.theme-dark .nz-gate-ico{background:rgba(229,62,62,.16);color:#fca5a5}
 body.theme-dark .nz-gate-ico.is-ok{background:rgba(56,161,105,.18);color:#86efac}
+body.theme-dark .nz-err{color:#fca5a5}
 body.theme-dark .nz-alert{background:rgba(229,62,62,.16);color:#fca5a5}
 body.theme-dark .nz-alert.is-info{background:rgba(214,158,46,.16);color:#fcd34d}
 body.theme-dark .nz-status.is-conforme{color:#86efac;background:rgba(56,161,105,.18)}

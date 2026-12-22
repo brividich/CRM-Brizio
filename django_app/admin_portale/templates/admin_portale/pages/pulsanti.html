@@ -285,7 +285,7 @@
   body.theme-dark .pulsante-codice,
   body.theme-dark .tut-body code,
   body.theme-dark .modal-close {
-    background: var(--surface-alt, #17222f);
+    background: var(--surface-alt, #1b2738);
   }
   body.theme-dark .pulsante-thumb,
   body.theme-dark .card-image-preview,
@@ -306,13 +306,23 @@
   body.theme-dark .proposed-row {
     border-bottom-color: var(--border);
   }
-  
 /* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
 body.theme-dark .toggle-slider::before{background:var(--surface)}
+body.theme-dark .perm-mod-count{color:var(--text-muted,var(--text-light))}
+body.theme-dark .pulsante-state-bar{background:#22c55e}
+body.theme-dark .pulsante-row.is-disabled .pulsante-state-bar{background:var(--surface-alt,#1b2738)}
 body.theme-dark .chip-slot{background:rgba(139,92,246,.2);color:#c4b5fd}
 body.theme-dark .chip-section{background:rgba(59,130,246,.18);color:#93c5fd}
 body.theme-dark .chip-off{background:rgba(229,62,62,.16);color:#fca5a5}
-body.theme-dark .btn-icon.danger:hover{background:rgba(229,62,62,.16)}
+body.theme-dark .btn-icon.danger:hover{background:rgba(229,62,62,.16);border-color:rgba(229,62,62,.42)}
+body.theme-dark .edit-panel-grid .ef label{color:var(--text-muted,var(--text-light))}
+body.theme-dark .edit-panel-grid .ef.ef-checks label{color:var(--text, #333)}
+body.theme-dark .create-form-grid .cf label{color:var(--text-muted,var(--text-light))}
+body.theme-dark .create-form-grid .cf.cf-checks label{color:var(--text, #333)}
+body.theme-dark .proposed-list{color:var(--text-muted,var(--text-light))}
+body.theme-dark .filter-bar .fb-field label{color:var(--text-muted,var(--text-light))}
+body.theme-dark .route-table th{color:var(--text-muted,var(--text-light))}
+body.theme-dark .help-btn{border-color:rgba(59,130,246,.42)}
 </style>
 {% endblock %}
 

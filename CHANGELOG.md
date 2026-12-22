@@ -15,15 +15,42 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 - OP letti nei report CMM: registro `OrdineReport` aggiornato dal giro orario (`ordini_report.py`), nell'elenco OP, nella scheda P/N, nei collegamenti, nella ricerca e nell'AI, con scheda propria (`produzione/op/scheda/?op=`). Solo storico in Controllo dimensionale: Gestione anomalie non cambia.
 - Migrazione `produzione 0022`; ACL v16; `collectstatic`.
 
+### Scheda impianto (22/12/2026)
+- Ogni impianto ha una scheda con stato, verifiche, rilievi aperti, asset, ditte, storico e costi (`assets/services/impianti.py`); più asset per impianto, riquadro «Impianti e verifiche» nella scheda asset.
+- Fascicolo documenti dell'impianto con scadenze nello Scadenzario; verifiche impianti e documenti nella mail promemoria. Migrazione assets 0194.
+
+### Prepara l'edizione: iscritti senza ricaricare la pagina (22/12/2026)
+- Passo «Iscritti» in due elenchi affiancati (`_prepara_iscritti.html`): scelta multipla con clic, Maiusc+clic e «Seleziona i visibili», ricerca per nome e mansione, filtro per reparto, «Da formare / Da rinnovare / Tutti». «Iscrivi N» e «Togli N» spostano subito le persone e salvano in sottofondo, con «Annulla»; chi il server rifiuta torna al suo posto con il motivo.
+- Azioni JSON `iscrivi` e `togli` di `formazione_sessione_prepara_azione` (`formazione_preparazione.iscrivi_persone` / `togli_persone`): controllano anche prerequisiti, cessati e ritirati (`prerequisiti_mancanti_molti`). Nessuna migrazione né static.
+
+### Scadenze amministrative nei piani di manutenzione (22/12/2026)
+- «Sposta nei piani»: corretti avvisi persi quando esisteva una vecchia riga spenta con lo stesso nome, falsi doppioni preselezionati per la sola sigla, ditta e documento obbligatorio non riportati, piani spenti che si riaccendevano. Nuovi: «una volta sola», «Forse doppione», «La tiene la verifica impianto».
+- Registrazione delle manutenzioni con durata, costo, numero e data del documento; i costi entrano in quelli dell'asset.
+- Le scadenze nuove nascono nei piani (`ASSETS_SCADENZE_NEI_PIANI`); scadono anche a macchina ferma o in magazzino; report, etichetta QR e mappa le riconoscono; una verifica impianto può registrarle insieme. Migrazione assets 0193.
+
 ### Ordini di lavoro: non se ne creano più (22/12/2026)
 - Nuovo intervento, campagne, OdL dalle scadenze, «Genera rapporto», anomalie e verifiche dopo «Risolto temporaneamente» passano a ticket o registrazione della scadenza (`ASSETS_ODL_CREAZIONE`, di serie spento). Gli OdL conclusi sono in sola lettura.
 - Nuova pagina «Interventi da sistemare» (`assets/workorders/close/aperti/`, `assets/services/odl_dismissione.py`): per ogni OdL aperto ticket, Scadenzario, annulla o chiudi.
 - «Interventi» fuori da menu e sidebar (migrazione assets 0192), campanella su «Da fare», riquadri OdL di dashboard e Panoramica visibili solo se ce ne sono di aperti; fermi e costi aprono il report «Costi e ore». Serve `migrate`.
 
+### Mansioni: «Carica le competenze» dall'Excel della Qualità (22/12/2026)
+- Nuova pagina da Catalogo competenze (amministratori): legge i fogli «MX_…», mostra competenze che si aggiungono, nomi simili da confermare e persone a cui cambia il livello; si salva solo con «Carica» (`services/competenze_da_excel.py`, `views_competenze_excel.py`, `competenze_da_excel.html`).
+- «Sì» aggiunge, «No» toglie solo con la spunta, le righe non compilate restano come sono: il file si ricarica man mano che si completa.
+- Migrazione `anagrafica 0338` (permesso della pagina). Guide, scheda del modulo e test aggiornati.
+
 ### Anagrafica: pagine più veloci (22/12/2026)
 - **Menu di Anagrafica**: l'indirizzo delle voci si cerca una volta sola e non a ogni pagina (`subnav_gates.py`).
 - **Skill Matrix**: le caselle vuote non sono più pulsanti, la pagina intera pesa circa un settimo. Clic e scheda come prima; con le frecce ci si sposta fra le caselle, Invio apre (`skill_matrix_macchina.html`).
 - **Esplora la struttura, Centri di costo, Reparti e capi, Organigramma, scheda della competenza, Mansioni**: persone, capi, ruoli e configurazione letti una volta per pagina (`esplora_struttura.py`, `carico_mansioni.py`, `centri_costo_albero.py`, `competenze_catalogo.py`, `views_centri_costo.py`, `views_capi_reparti.py`, `views/struttura.py`).
+
+### Tema scuro rivisto su tutto il portale (22/12/2026)
+- Testi scuri su fondo scuro corretti in tutte le pagine: casi illeggibili da 146 a meno di 10, misurati su 721 pagine con dati di prova. Tema chiaro invariato.
+- Colori coerenti: sfondo, schede, testate e popup su quattro piani, bordi e blu uguali ovunque (`core/css/theme.css`, `tokens.css`, `components.css`, `base.html`); anche calendari, tendine, campi del browser e barre di scorrimento.
+- Etichette attive, pulsanti e stati (schede, filtri, badge) di nuovo riconoscibili in scuro: prima il blocco generato copriva lo stato attivo.
+- Grafici leggibili in scuro (`core/js/chart-helper.js`, statistiche sicurezza).
+- Stampa dal tema scuro sempre su fondo chiaro (`core/js/hub-regole.js`); tolto lo scuro che seguiva il PC anche con portale chiaro (contatori, verifiche periodiche, pagina QR).
+- `tools/gen_dark_block.py` riscritto (`--tutti --apply`, `--tutti --check`), `tools/gen_dark_safety.py` esteso; blocchi rigenerati nei CSS e template dei moduli. Regole in `docs/ai/04_FRONTEND_DIRECTION.md`.
+- Nessuna migrazione. Serve `collectstatic`.
 
 ### Manutenzione straordinaria nei ticket (22/12/2026)
 - «+ Straordinaria», «Apri ticket manutenzione» e «Registra» della scheda asset aprono un ticket con l'asset già scelto (IT su PC e server); dal ticket non si creano più ordini di lavoro (`tickets/views.py` risponde 410) e quelli esistenti restano visibili.

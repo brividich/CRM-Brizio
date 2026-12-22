@@ -346,8 +346,20 @@ class Command(BaseCommand):
             and (no_throttle or should_remind_upcoming((row.due_date - today).days, deadline_days))
         ]
 
+        # Verifiche sugli impianti e documenti del loro fascicolo: prima non arrivavano per mail.
+        check_rows = deadline_feed.collect(
+            start=None, end=horizon,
+            filters=deadline_feed.FeedFilters(kinds=frozenset({deadline_feed.KIND_CHECK})), today=today,
+        )
+        check_overdue = [row for row in check_rows if row.due_date < today]
+        check_due = [
+            row for row in check_rows
+            if row.due_date >= today
+            and (no_throttle or should_remind_upcoming((row.due_date - today).days, deadline_days))
+        ]
+
         overdue_total = (
-            len(admin_overdue) + len(periodic_overdue) + len(rule_overdue) + len(occ_overdue)
+            len(check_overdue) + len(admin_overdue) + len(periodic_overdue) + len(rule_overdue) + len(occ_overdue)
             + len(renewal_overdue)
         )
 
@@ -366,6 +378,7 @@ class Command(BaseCommand):
             or occ_due
             or occ_report_missing
             or renewal_due
+            or check_due
             or spare_below
         ):
             self.stdout.write("Nessun promemoria da inviare.")
@@ -386,6 +399,11 @@ class Command(BaseCommand):
                 lines.append(
                     f"  [SCADUTA da {late}gg] Scadenza amministrativa — {d.asset.asset_tag} — {d.title} "
                     f"— era il {d.due_date:%d-%m-%Y}"
+                )
+            for row in check_overdue:
+                lines.append(
+                    f"  [SCADUTA da {(today - row.due_date).days}gg] {row.kind_label} — {_renewal_line(row)} "
+                    f"— era il {row.due_date:%d-%m-%Y}"
                 )
             for v in periodic_overdue:
                 late = (today - v.next_verification_date).days
@@ -441,6 +459,12 @@ class Command(BaseCommand):
                 lines.append(f"  [{days_left}gg] {d.asset.asset_tag} — {d.title} — scadenza {d.due_date:%d-%m-%Y}")
             lines.append("")
 
+        if check_due:
+            lines.append(f"VERIFICHE IMPIANTI nei prossimi {deadline_days} giorni ({len(check_due)}):")
+            for row in check_due:
+                lines.append(f"  [{(row.due_date - today).days}gg] {_renewal_line(row)} — scadenza {row.due_date:%d-%m-%Y}")
+            lines.append("")
+
         if renewal_due:
             lines.append(f"LICENZE E CONTRATTI in scadenza nei prossimi {deadline_days} giorni ({len(renewal_due)}):")
             for row in renewal_due:
@@ -485,6 +509,8 @@ class Command(BaseCommand):
             subject_parts.append(f"{len(rule_missing)} non valutabili")
         if occ_report_missing:
             subject_parts.append(f"{len(occ_report_missing)} senza rapporto")
+        if check_due:
+            subject_parts.append(f"{len(check_due)} verifiche impianti")
         if renewal_due:
             subject_parts.append(f"{len(renewal_due)} licenze/contratti")
         if use_occurrences:
@@ -558,6 +584,12 @@ class Command(BaseCommand):
                         "asset_scadenza",
                         f"SCADUTA da {late} giorni: {d.asset.asset_tag} - {d.title}.",
                         f"/assets/scadenze/?focus_deadline={d.pk}",
+                    )
+                for row in [*check_overdue, *check_due]:
+                    giorni = (row.due_date - today).days
+                    quando = f"SCADUTA da {-giorni} giorni" if giorni < 0 else f"in scadenza tra {giorni} giorni"
+                    invia_notifica_email(
+                        email, "asset_scadenza", f"Verifica impianto {quando}: {_renewal_line(row)}.", row.detail_url,
                     )
                 for v in periodic_overdue:
                     late = (today - v.next_verification_date).days

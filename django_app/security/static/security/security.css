@@ -890,13 +890,6 @@ body.theme-dark .soc-module .sec-panel a.pc-area { color: var(--text); }
 .soc-module .sr-grid { columns: 3 300px; column-gap: 12px; margin-top: 12px; }
 .soc-module .sr-grid > section { break-inside: avoid; margin-bottom: 12px; }
 
-/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
-body.theme-dark .soc-module a{color:#93c5fd}
-body.theme-dark .soc-module a:hover{color:#93c5fd}
-body.theme-dark .soc-module button:hover,body.theme-dark .soc-module .button:hover,body.theme-dark .soc-module .sec-button:hover{color:#93c5fd}
-body.theme-dark .soc-module .sec-btn-link{color:#93c5fd}
-body.theme-dark .soc-module .sec-btn-link:hover{color:#93c5fd}
-
 /* Microsoft Secure Score (Panoramica, services/secure_score.py) */
 .sec-secure-score .sec-ss-body { display: grid; grid-template-columns: minmax(180px, 260px) 1fr; gap: 18px; align-items: start; }
 .sec-secure-score .sec-ss-score { display: flex; flex-direction: column; gap: 4px; }
@@ -1084,3 +1077,146 @@ body.theme-dark .soc-module .sec-btn-link:hover{color:#93c5fd}
 .soc-module .soc-dentro[open] > summary::before { content: "▾ "; }
 .soc-module .soc-dentro ul { list-style: none; margin: 6px 0 2px; padding: 0; display: grid; gap: 4px; }
 .soc-module .soc-dentro li { overflow-wrap: anywhere; }
+
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .soc-module a{color:#93c5fd}
+body.theme-dark .soc-module a:hover{color:#93c5fd}
+body.theme-dark .soc-module .soc-nav a{color:var(--text-mid)}
+body.theme-dark .soc-module .soc-nav a:hover{color:var(--text)}
+body.theme-dark .soc-module .soc-nav a.active{color:var(--accent)}
+body.theme-dark .soc-module .soc-nav-label{color:var(--text-light)}
+body.theme-dark .soc-module .bk-subnav a{color:var(--text-mid)}
+body.theme-dark .soc-module .bk-subnav a:hover{color:var(--text)}
+body.theme-dark .soc-module .bk-subnav a.active{color:var(--accent)}
+body.theme-dark .soc-module .bk-late{color:#fca5a5}
+body.theme-dark .soc-module .inc-deadline-when{color:var(--text-mid)}
+body.theme-dark .soc-module .inc-log-body{color:var(--text)}
+body.theme-dark .soc-module .inc-urgent-row{color:var(--text)}
+body.theme-dark .soc-module .inc-urgent-row:hover{color:var(--text)}
+body.theme-dark .soc-module .inc-urgent-when{color:var(--text-mid)}
+body.theme-dark .soc-module .sec-kpi-label{color:var(--text-mid)}
+body.theme-dark .soc-module .sec-kpi-value{color:var(--text)}
+body.theme-dark .soc-module .sec-kpi-value.critical{color:#fca5a5}
+body.theme-dark .soc-module .sec-kpi-delta{color:var(--warning)}
+body.theme-dark .soc-module .sec-kpi-delta.sec-good{color:var(--success)}
+body.theme-dark .soc-module .sec-ring strong{color:var(--text)}
+body.theme-dark .soc-module .sec-ring-note{color:var(--text-light)}
+body.theme-dark .soc-module .sec-trend-legend{color:var(--text)}
+body.theme-dark .soc-module .sec-title-cell strong{color:var(--text)}
+body.theme-dark .soc-module .sec-muted{color:var(--text-mid)}
+body.theme-dark .soc-module .sec-code-block{color:var(--text-mid)}
+body.theme-dark .soc-module .sec-badge,body.theme-dark .soc-module .badge{color:var(--text-mid)}
+body.theme-dark .soc-module .critical{color:#fca5a5}
+body.theme-dark .soc-module .high,body.theme-dark .soc-module .warning{color:var(--warning)}
+body.theme-dark .soc-module .medium{color:var(--warning)}
+body.theme-dark .soc-module .low,body.theme-dark .soc-module .info{color:var(--success)}
+body.theme-dark .soc-module .badge.critical,body.theme-dark .soc-module .sec-badge.critical,body.theme-dark .soc-module .sec-badge-critical{color:#fca5a5}
+body.theme-dark .soc-module .badge.high,body.theme-dark .soc-module .badge.warning,body.theme-dark .soc-module .badge.medium,body.theme-dark .soc-module .sec-badge.high,body.theme-dark .soc-module .sec-badge.warning,body.theme-dark .soc-module .sec-badge.medium,body.theme-dark .soc-module .sec-badge-warning{color:var(--warning)}
+body.theme-dark .soc-module .badge.low,body.theme-dark .soc-module .badge.info,body.theme-dark .soc-module .sec-badge.low,body.theme-dark .soc-module .sec-badge.info,body.theme-dark .soc-module .sec-badge-success{color:var(--success)}
+body.theme-dark .soc-module .badge.open,body.theme-dark .soc-module .badge.new,body.theme-dark .soc-module .sec-badge.open,body.theme-dark .soc-module .sec-badge.new{color:#fca5a5}
+body.theme-dark .soc-module .badge.acknowledged,body.theme-dark .soc-module .badge.in_progress,body.theme-dark .soc-module .badge.snoozed,body.theme-dark .soc-module .sec-badge.acknowledged,body.theme-dark .soc-module .sec-badge.in_progress,body.theme-dark .soc-module .sec-badge.snoozed{color:var(--warning)}
+body.theme-dark .soc-module .badge.closed,body.theme-dark .soc-module .badge.resolved,body.theme-dark .soc-module .sec-badge.closed,body.theme-dark .soc-module .sec-badge.resolved,body.theme-dark .soc-module .sec-badge.ok{color:var(--success)}
+body.theme-dark .soc-module .badge.false_positive,body.theme-dark .soc-module .badge.suppressed,body.theme-dark .soc-module .badge.muted,body.theme-dark .soc-module .sec-badge.false_positive,body.theme-dark .soc-module .sec-badge.suppressed,body.theme-dark .soc-module .sec-badge.muted,body.theme-dark .soc-module .sec-badge-muted,body.theme-dark .soc-module .sec-badge.disabled{color:var(--text-light)}
+body.theme-dark .soc-module .sec-badge.misconfigured{color:#fca5a5}
+body.theme-dark .soc-module .sec-chip{color:var(--text)}
+body.theme-dark .soc-module .sec-chip.sev-critical strong{color:#fca5a5}
+body.theme-dark .soc-module .sec-chip.sev-high strong,body.theme-dark .soc-module .sec-chip.sev-warning strong,body.theme-dark .soc-module .sec-chip.sev-medium strong{color:var(--warning)}
+body.theme-dark .soc-module .sec-steps{color:var(--text)}
+body.theme-dark .soc-module .sec-form .helptext{color:var(--text-light)}
+body.theme-dark .soc-module .button,body.theme-dark .soc-module .sec-button{color:var(--text)}
+body.theme-dark .soc-module button:hover,body.theme-dark .soc-module .button:hover,body.theme-dark .soc-module .sec-button:hover{color:#93c5fd}
+body.theme-dark .soc-module .button.primary,body.theme-dark .soc-module .sec-button-primary{color:#fff}
+body.theme-dark .soc-module button.primary:hover,body.theme-dark .soc-module .button.primary:hover,body.theme-dark .soc-module .sec-button-primary:hover{color:#fff}
+body.theme-dark .soc-module .sec-btn-link{color:#93c5fd}
+body.theme-dark .soc-module .sec-btn-link:hover{color:#93c5fd}
+body.theme-dark .soc-module .sec-check{color:var(--text-mid)}
+body.theme-dark .soc-module .sec-task-list li.is-done .sec-task-title{color:var(--text-light)}
+body.theme-dark .soc-module .sec-task-check{color:var(--success)}
+body.theme-dark .soc-module .sec-timeline-item.is-note{color:var(--text)}
+body.theme-dark .soc-module .sec-message,body.theme-dark .soc-module .sec-action-result{color:var(--text)}
+body.theme-dark .soc-module .sec-message.sec-error,body.theme-dark .soc-module .sec-error{color:#fca5a5}
+body.theme-dark .soc-module .sec-fact strong{color:var(--text)}
+body.theme-dark .soc-module .sec-timeline-item{color:var(--text-mid)}
+body.theme-dark .soc-module .sec-empty,body.theme-dark .soc-module .sec-empty-state{color:var(--text-light)}
+body.theme-dark .soc-module .sec-doc-list{color:var(--text-mid)}
+body.theme-dark .soc-module .vpn-chart .bar-ko{fill:#fca5a5}
+body.theme-dark .soc-module .cfg-danger{color:#fca5a5}
+body.theme-dark .soc-module .kpi-chip{color:var(--text-mid)}
+body.theme-dark .soc-module .kpi-chip.active{color:#fff}
+body.theme-dark .soc-module .kpi-tile{color:var(--text)}
+body.theme-dark .soc-module .kpi-label{color:var(--text-mid)}
+body.theme-dark .soc-module .kpi-value{color:var(--text)}
+body.theme-dark .soc-module .kpi-delta{color:var(--text-mid)}
+body.theme-dark .soc-module .kpi-foot{color:var(--text-light)}
+body.theme-dark .soc-module .kpi-hero{color:var(--text)}
+body.theme-dark .soc-module .proc-n{color:#fff}
+body.theme-dark .soc-module .proc-step:not(:last-child)::after{color:var(--text-light)}
+body.theme-dark .soc-module .proc-problem{color:#fca5a5}
+body.theme-dark .soc-module .proc-ok{color:var(--success)}
+body.theme-dark .soc-module .kpi-tile.kpi-warn .kpi-value{color:#fca5a5}
+body.theme-dark .soc-module .vpn-rank a{color:var(--text)}
+body.theme-dark .soc-module .vpn-rank-num em{color:#fca5a5}
+body.theme-dark .soc-module .ov-icon{color:#fff}
+body.theme-dark .soc-module .lvl-critical .ov-level,body.theme-dark .soc-module .lvl-high .ov-level{color:#fca5a5}
+body.theme-dark .soc-module .lvl-warning .ov-level{color:var(--warning)}
+body.theme-dark .soc-module .ov-area{color:var(--text-mid)}
+body.theme-dark .soc-module .ov-state{color:var(--text-mid)}
+body.theme-dark .soc-module .ov-number{color:var(--text)}
+body.theme-dark .soc-module .ov-fresh{color:var(--text-light)}
+body.theme-dark .soc-module .ov-fresh.stale{color:var(--warning)}
+body.theme-dark .soc-module .ai-foot{color:var(--text-light)}
+body.theme-dark .soc-module .soc-tip{color:var(--text)}
+body.theme-dark .soc-module .soc-tip em{color:var(--text-light)}
+body.theme-dark .soc-module .soc-day-chip{color:var(--accent)}
+body.theme-dark .soc-module .soc-day-chip a{color:var(--accent)}
+body.theme-dark .soc-module .ev-decision{color:var(--text)}
+body.theme-dark .soc-module .ev-pill{color:var(--text-mid)}
+body.theme-dark .soc-module .ev-pill.d-alert{color:#fca5a5}
+body.theme-dark .soc-module .ev-pill.d-ok{color:var(--success)}
+body.theme-dark .soc-module .ev-pill.d-pending{color:var(--warning)}
+body.theme-dark .soc-module .ev-table .ev-summary{color:var(--text-mid)}
+body.theme-dark .soc-module .vpn-chart .bar-alert{fill:#fca5a5}
+body.theme-dark .soc-module .vpn-chart .bar-other{fill:#93c5fd}
+body.theme-dark .soc-module .ev-verdict.alarm{color:#fca5a5}
+body.theme-dark .soc-module .ev-verdict.ok{color:var(--success)}
+body.theme-dark .soc-module .ov-stat{color:var(--text)}
+body.theme-dark .soc-module .ov-stat.hot strong{color:#fca5a5}
+body.theme-dark .soc-module .ov-number em{color:var(--text-light)}
+body.theme-dark .soc-module .pc-area{color:var(--text)}
+body.theme-dark .soc-module .pc-area:hover{color:var(--text)}
+body.theme-dark .soc-module .pc-tone-success{color:var(--success)}
+body.theme-dark .soc-module .pc-tone-warning{color:var(--warning)}
+body.theme-dark .soc-module .pc-tone-critical{color:#fca5a5}
+body.theme-dark .soc-module .pc-tone-muted{color:var(--text-light)}
+body.theme-dark .soc-module .st-switch{color:var(--text)}
+body.theme-dark .soc-module .st-field{color:var(--text-mid)}
+body.theme-dark .soc-module .st-inline{color:var(--text-mid)}
+body.theme-dark .soc-module .st-help{color:var(--text-light)}
+body.theme-dark .soc-module .st-preview{color:var(--text-mid)}
+body.theme-dark .soc-module .soc-subnav a{color:var(--text-mid)}
+body.theme-dark .soc-module .soc-subnav a:hover{color:var(--text)}
+body.theme-dark .soc-module .soc-subnav a.active{color:var(--accent)}
+body.theme-dark .soc-module .sec-fact.sec-kpi.is-good strong{color:var(--success)}
+body.theme-dark .soc-module .sec-fact.sec-kpi.is-bad strong{color:#fca5a5}
+body.theme-dark .soc-module .sec-fact.sec-kpi.is-warn strong{color:var(--warning)}
+body.theme-dark .soc-module .sec-kpi-delta{color:var(--text-mid)}
+body.theme-dark .soc-module .sec-kpi-delta.is-good{color:var(--success)}
+body.theme-dark .soc-module .sec-kpi-delta.is-bad{color:var(--warning)}
+body.theme-dark .soc-module .sec-kpi-foot{color:var(--text-mid)}
+body.theme-dark .soc-module .sec-spark{color:#93c5fd}
+body.theme-dark .soc-module .sec-kpi.is-good .sec-spark{color:var(--success)}
+body.theme-dark .soc-module .sec-kpi.is-bad .sec-spark{color:#fca5a5}
+body.theme-dark .soc-module .sec-strip-ico{color:var(--warning)}
+body.theme-dark .soc-module .sec-strip.is-done .sec-strip-ico{color:var(--success)}
+body.theme-dark .soc-module .sec-ico{color:#93c5fd}
+body.theme-dark .sec-piano-testa .sec-fact.is-good strong{color:var(--success, #15803d)}
+body.theme-dark .bs-num.is-ko strong{color:#fca5a5}
+body.theme-dark .bs-num.is-warn strong{color:#fcd34d}
+body.theme-dark .bs-num.is-ok strong{color:var(--success, #15803d)}
+body.theme-dark .cf-subito .cf-urgenza{color:#fca5a5}
+body.theme-dark .cf-settimana .cf-urgenza{color:#fcd34d}
+body.theme-dark .cf-area{color:var(--text-mid)}
+body.theme-dark .cf-chiude{color:var(--text-mid)}
+body.theme-dark .cf-dove{color:var(--text-mid)}
+body.theme-dark .cf-vuoto{color:var(--text-mid)}
+body.theme-dark .soc-module .soc-dentro > summary{color:var(--sec-link,#93c5fd)}

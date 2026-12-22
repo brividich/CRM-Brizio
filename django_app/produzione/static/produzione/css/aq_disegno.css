@@ -74,3 +74,39 @@
 .aqd-anteprima.m3d-schema{border-color:#f59e0b;background:#fffbeb}
 /* le tendine diventano TomSelect: la larghezza va al contenitore */
 .m3d-barra .ts-wrapper{width:290px;max-width:100%}.m3d-barra .ts-wrapper.m3d-sel-corto{width:220px}
+
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .aqd-badge{background:rgba(214,158,46,.16);color:#fdba74;border-color:rgba(214,158,46,.42)}
+body.theme-dark .aqd-anteprima{background:rgba(214,158,46,.16);border-color:rgba(214,158,46,.42);color:#fdba74}
+body.theme-dark .aqd-dapos{border-color:rgba(214,158,46,.42);color:#fdba74}
+body.theme-dark .aqd-dapos.is-on{color:#fff}
+body.theme-dark .aqd-cornice{background:var(--surface)}
+body.theme-dark .aqd-piazza{background:rgba(214,158,46,.16);border-color:rgba(214,158,46,.42)}
+body.theme-dark .aqd-piazza b{color:#fdba74}
+body.theme-dark .aqd-piazza.is-chiedi{background:rgba(229,62,62,.16);border-color:rgba(229,62,62,.42)}
+body.theme-dark .aqd-piazza.is-chiedi b{color:#fca5a5}
+body.theme-dark .aqd-piazza img{background:var(--surface)}
+body.theme-dark .aqd-attenzione{background:rgba(214,158,46,.16);border-color:rgba(214,158,46,.42);color:#fcd34d}
+body.theme-dark .aqd-n.is-valida{color:#86efac;background:rgba(56,161,105,.18)}
+body.theme-dark .aqd-n.is-verifica{color:#fcd34d;background:rgba(214,158,46,.16)}
+body.theme-dark .aqd-n.is-assente{border-color:var(--border-strong,#465a76);color:var(--text-light)}
+body.theme-dark .aqd-n.is-manca{color:#fdba74}
+body.theme-dark .aqd-ricerca{background:rgba(214,158,46,.16);color:#fdba74}
+body.theme-dark .aqd-ricerca.is-err{background:rgba(229,62,62,.16);color:#fca5a5}
+body.theme-dark .m3d-box{border-color:var(--border);background:var(--surface)}
+body.theme-dark .m3d-b{color:var(--text)}
+body.theme-dark .m3d-cerca{border-color:var(--border)}
+body.theme-dark .m3d-stato:hover{background:var(--surface-alt,#1b2738)}
+body.theme-dark .m3d-val{color:var(--text)}
+body.theme-dark .m3d-val.is-fuori{color:#fca5a5}
+body.theme-dark .aq-chip[aria-pressed="true"]{background:#3267a5}
+body.theme-dark .m3d-lavoro{color:var(--text-light)}
+body.theme-dark .m3d-ricalcola{color:#93c5fd}
+body.theme-dark .m3d-et{color:var(--text-mid)}
+body.theme-dark .m3d-sel{border-color:var(--border);background:var(--surface)}
+body.theme-dark .m3d-riga:hover,body.theme-dark .m3d-riga:focus-visible,body.theme-dark .m3d-riga.is-sel{background:rgba(59,130,246,.18)}
+body.theme-dark .m3d-riga span{color:var(--text-mid)}
+body.theme-dark .m3d-lettura{color:var(--text)}
+body.theme-dark .m3d-link{border-color:var(--border)}
+body.theme-dark .m3d-tend{color:#fcd34d}
+body.theme-dark .aqd-anteprima.m3d-schema{background:rgba(214,158,46,.16)}

@@ -362,6 +362,11 @@ body.theme-dark .contatori-module .cnav a.active{background:color-mix(in srgb,va
 
 /* Consumabili a 390 px: la riga del consumabile non sfora la scheda (stima dei giorni sotto). */
 @media (max-width:600px){.contatori-module .cons-voci{min-width:0}.contatori-module .cons-voce{grid-template-columns:minmax(0,1fr) minmax(48px,80px) 40px;gap:4px 8px}.contatori-module .cons-giorni{grid-column:1/-1;text-align:right;font-size:12px}.contatori-module .cons-giorni:empty{display:none}}
+
 /* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
-body.theme-dark .contatori-module{--cm-surface:var(--surface);--cm-text:var(--text);--cm-muted:var(--text-light);--cm-border:var(--border)}
+body.theme-dark .contatori-module .form-actions .btn.ghost{color:var(--cm-text)}
+body.theme-dark .contatori-module .btn.ghost.danger{color:var(--cm-danger)}
+body.theme-dark .contatori-module .btn.ghost.on-hero{border-color:var(--border);color:#fff}
 body.theme-dark .contatori-module .btn.ghost.on-hero:hover{background:rgba(255,255,255,.06)}
+body.theme-dark .contatori-module .riconc-vista a.active{background:color-mix(in srgb,var(--cm-accent) 12%,var(--cm-surface));color:var(--cm-text)}
+body.theme-dark .contatori-module .lg-tabs a.active{color:var(--cm-text);background:var(--cm-surface)}

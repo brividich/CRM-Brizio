@@ -26,15 +26,14 @@
   .cov-badge.danger { border-color:#fca5a5; background:#fef2f2; color:#991b1b; }
 
   /* ── Dark mode overrides (additive) ──────────────────────────────── */
-  body.theme-dark .cov-mini { background: var(--surface-alt, #17222f); border-color: var(--border); }
+  body.theme-dark .cov-mini { background: var(--surface-alt, #1b2738); border-color: var(--border); }
   body.theme-dark .cov-mini .n { color: var(--text); }
   body.theme-dark .cov-mini .l { color: var(--text-mid); }
-  body.theme-dark .cov-badge:not(.warn):not(.danger) { background: var(--surface-alt, #17222f); border-color: var(--border); color: var(--text-mid); }
-  
+  body.theme-dark .cov-badge:not(.warn):not(.danger) { background: var(--surface-alt, #1b2738); border-color: var(--border); color: var(--text-mid); }
 /* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
-body.theme-dark .cov-badge{background:var(--surface-alt,#0f1b2d);color:var(--text)}
-body.theme-dark .cov-badge.warn{background:rgba(214,158,46,.16);color:#fcd34d}
-body.theme-dark .cov-badge.danger{background:rgba(229,62,62,.16);color:#fca5a5}
+body.theme-dark .cov-badge{border-color:var(--border);background:var(--surface-alt,#1b2738);color:var(--text)}
+body.theme-dark .cov-badge.warn{border-color:rgba(214,158,46,.42);background:rgba(214,158,46,.16);color:#fcd34d}
+body.theme-dark .cov-badge.danger{border-color:rgba(229,62,62,.42);background:rgba(229,62,62,.16);color:#fca5a5}
 </style>
 {% endblock %}
 

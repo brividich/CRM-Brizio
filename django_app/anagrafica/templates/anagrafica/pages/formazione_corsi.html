@@ -60,7 +60,15 @@
     .cl-bulk.has-sel .cl-az{display:inline-flex}.cl-bulk.has-sel .cl-az-vuoto{display:none}
     .cl-bulk .cl-sep{display:inline-block;width:1px;height:24px;background:var(--fmd-line,#e2e8f0)}
     .cl-bulk select, .cl-bulk .ts-wrapper{min-width:190px}
-    </style>
+body.theme-dark .cl-chip.on b{ color:#1b2738 }
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .cl-chip b{color:var(--text-mid,#64748b)}
+body.theme-dark .cl-modo.sempre{background:rgba(249,115,22,.16);color:#fcd34d}
+body.theme-dark .cl-modo.ONLINE{background:rgba(59,130,246,.18);color:#93c5fd}
+body.theme-dark .cl-modo.REMOTO{background:rgba(139,92,246,.2);color:#c4b5fd}
+body.theme-dark .cl-modo.IN_SEDE{background:rgba(59,130,246,.18);color:#93c5fd}
+body.theme-dark .cl-bulk .cl-sep{background:var(--fmd-line,var(--surface-alt,#1b2738))}
+</style>
     <section class="fmd-panel">
       <form method="get" class="fmd-toolbar cl-toolbar" hx-target="#cl-risultati" hx-swap="innerHTML" hx-push-url="true" hx-include="closest form" hx-indicator="#cl-attesa">
         <input type="hidden" name="modo" value="{{ filtro_modo }}"><input type="hidden" name="tipo" value="{{ filtro_tipo }}">{% if filtro_rinnovo %}<input type="hidden" name="rinnovo" value="1">{% endif %}

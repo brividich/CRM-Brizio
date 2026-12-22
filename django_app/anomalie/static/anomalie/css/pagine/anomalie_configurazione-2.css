@@ -29,3 +29,6 @@
 .cc-pv-hidden { font-size: 12px; color: var(--text-mid); }
 .cc-preview [data-parte][hidden] { display: none !important; }
 
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .cc-pv-ko{color:#fca5a5}
+body.theme-dark .cc-pv-link{color:#93c5fd}

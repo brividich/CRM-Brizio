@@ -83,7 +83,7 @@ body.theme-dark .dpi { --dpi-bar:#0fa596; --dpi-ok:#2dd4bf; --dpi-avviso:#fbbf24
 body.theme-dark .dpi-title, body.theme-dark .dpi-tappa-title, body.theme-dark .dpi-check, body.theme-dark .dpi-ctx-val,
 body.theme-dark .dpi-bar-col.is-questa .dpi-bar-lbl { color:var(--text); }
 body.theme-dark .dpi-tappa-quando, body.theme-dark .dpi-bar-val, body.theme-dark .dpi-ctx-lbl, body.theme-dark .dpi-box-title { color:var(--text-mid); }
-body.theme-dark .dpi-box { background:var(--surface-alt,#0f1b2d); border-color:var(--border); }
+body.theme-dark .dpi-box { background:var(--surface-alt,#1b2738); border-color:var(--border); }
 body.theme-dark .dpi-tappa::before { background:var(--border); }
 body.theme-dark .dpi-tappa-dot { border-color:var(--surface); box-shadow:0 0 0 1px var(--border); background:#0f766e; }
 body.theme-dark .dpi-check-ico { background:#0f766e; }
@@ -96,4 +96,22 @@ body.theme-dark .dpi-esito.is-critico { background:rgba(229,62,62,.16); border-c
 body.theme-dark .dpi-numeri summary, body.theme-dark .dpi-nav a { color:#2dd4bf; }
 body.theme-dark .dpi-nav { border-color:var(--border); }
 body.theme-dark .dpi-bar-col[data-tip]:hover::after, body.theme-dark .dpi-bar-col[data-tip]:focus::after { background:#e2e8f0; color:#0f172a; }
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .dpi-sub{color:var(--dpi-muted)}
+body.theme-dark .dpi-esito.is-ok{color:var(--dpi-ok)}
+body.theme-dark .dpi-esito.is-avviso{color:var(--dpi-avviso)}
+body.theme-dark .dpi-esito.is-critico{color:var(--dpi-critico)}
+body.theme-dark .dpi-tappa-dot{color:#fff}
+body.theme-dark .dpi-tappa.is-assente .dpi-tappa-title{color:var(--dpi-muted)}
+body.theme-dark .dpi-tappa-dopo{color:var(--dpi-muted)}
+body.theme-dark .dpi-tappa.is-avviso .dpi-tappa-dopo,body.theme-dark .dpi-tappa.is-avviso .dpi-tappa-nota{color:var(--dpi-avviso)}
+body.theme-dark .dpi-tappa.is-critico .dpi-tappa-dopo,body.theme-dark .dpi-tappa.is-critico .dpi-tappa-nota{color:var(--dpi-critico)}
+body.theme-dark .dpi-tappa-nota{color:var(--dpi-muted)}
+body.theme-dark .dpi-check-ico{color:#fff}
+body.theme-dark .dpi-check li.is-assente .dpi-check-ico{border-color:var(--border-strong,#465a76)}
+body.theme-dark .dpi-check-det{color:var(--dpi-muted)}
+body.theme-dark .dpi-check li.is-avviso .dpi-check-det{color:var(--dpi-avviso)}
+body.theme-dark .dpi-check li.is-critico .dpi-check-det{color:var(--dpi-critico)}
+body.theme-dark .dpi-bar-lbl{color:var(--dpi-muted)}
+body.theme-dark .dpi-bars-note{color:var(--dpi-muted)}
 </style>

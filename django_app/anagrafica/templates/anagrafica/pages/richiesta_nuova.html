@@ -41,13 +41,20 @@ body.theme-dark .rq-form .rq-spunta { color:var(--text); }
 .rq-sit-m { display:flex; justify-content:space-between; gap:10px; align-items:baseline; text-align:left; width:100%; border:1px solid #e2e8f0; background:#fff; border-radius:8px; padding:7px 10px; cursor:pointer; font:inherit; font-size:13px; color:#0f172a; }
 .rq-sit-m:hover { border-color:#1f87cd; } .rq-sit-m.is-scelta { border-color:#1f87cd; background:rgba(31,135,205,.08); }
 .rq-sit-m-liv { color:#64748b; font-size:12px; white-space:nowrap; }
-body.theme-dark .rq-cerca-persone, body.theme-dark .rq-lista, body.theme-dark .rq-sit-m { background:var(--surface-alt,#0f1b2d); border-color:var(--border); color:var(--text); }
+body.theme-dark .rq-cerca-persone, body.theme-dark .rq-lista, body.theme-dark .rq-sit-m { background:var(--surface-alt,#1b2738); border-color:var(--border); color:var(--text); }
 body.theme-dark .rq-form .rq-lista label, body.theme-dark .rq-esito { color:var(--text); }
 body.theme-dark .rq-lista label:hover { background:rgba(59,130,246,.14); }
 body.theme-dark .rq-scelti button { background:#1e3a5f; border-color:#2563a8; color:#fff; }
 body.theme-dark .rq-form .rq-passo { color:var(--text-muted,#94a3b8); border-color:var(--border); }
 body.theme-dark .rq-avviso { background:rgba(245,158,11,.12); border-color:rgba(245,158,11,.45); } body.theme-dark .rq-avviso p { color:#fcd34d; }
 body.theme-dark .rq-avviso-aperta { background:rgba(59,130,246,.12); border-color:rgba(59,130,246,.45); } body.theme-dark .rq-avviso-aperta p { color:#bfdbfe; }
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .rq-lista label:focus-within{background:var(--surface-alt,#1b2738)}
+body.theme-dark .rq-form .rq-passo{background:none}
+body.theme-dark .rq-esito{border-top-color:var(--border)}
+body.theme-dark .rq-sit .rq-sit-altre{border-top-color:var(--border)}
+body.theme-dark .rq-sit-m.is-scelta{background:rgba(31,135,205,.08)}
+body.theme-dark .rq-sit-m-liv{color:var(--text-light)}
 </style>
 {% endblock %}
 

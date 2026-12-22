@@ -283,8 +283,8 @@
 /* ── Tema scuro ───────────────────────────────────────────────────────── */
 body.theme-dark .mr {
   --mr-line: var(--border);
-  --mr-alt: var(--surface-alt, #0f1b2d);
-  --mr-head: linear-gradient(180deg, var(--surface-alt, #0f1b2d), var(--surface-alt, #0f1b2d));
+  --mr-alt: var(--surface-alt, #1b2738);
+  --mr-head: linear-gradient(180deg, var(--surface-alt, #1b2738), var(--surface-alt, #1b2738));
   --mr-ink: var(--text);
   --mr-mid: var(--text-mid);
   --mr-soft: var(--text-light);
@@ -305,3 +305,8 @@ body.theme-dark .mr {
   --mr-t-flessibilita: #d97706;
   --mr-t-altro: #64748b;
 }
+
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .mr-legenda i{background:var(--mr-tc, var(--mr-soft))}
+body.theme-dark .mr-tipi label i{background:var(--mr-tc)}
+body.theme-dark .mr-tipi label:has(input:checked) i{background:var(--surface)}

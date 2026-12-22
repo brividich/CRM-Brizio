@@ -35,3 +35,21 @@ a.at-tile:hover{border-color:var(--accent)}
 @media (max-width:640px){.at-card{padding:14px}.at-link{width:100%}.at-link a{flex:1 1 auto;justify-content:center}}
 .at-link--pagina{align-items:center;margin:0 0 14px}
 .at-link-titolo{font-size:11px;text-transform:uppercase;letter-spacing:.07em;font-weight:700;color:var(--text-light);margin-right:4px}
+
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .at-card{color:var(--text)}
+body.theme-dark .at-sigla{color:#fff}
+body.theme-dark .at-titolo{color:var(--text)}
+body.theme-dark .at-titolo:hover{color:#93c5fd}
+body.theme-dark .at-sotto{color:var(--text-mid)}
+body.theme-dark .at-tag{color:var(--accent)}
+body.theme-dark .at-stato{color:var(--success)}
+body.theme-dark .at-stato--IN_REPAIR,body.theme-dark .at-stato--IN_STOCK{color:var(--warning)}
+body.theme-dark .at-stato--RETIRED{color:#fca5a5}
+body.theme-dark .at-link a{color:#93c5fd}
+body.theme-dark .at-tile{color:var(--text)}
+body.theme-dark .at-tile-label{color:var(--text-light)}
+body.theme-dark .at-tile--bad .at-tile-value{color:#fca5a5}
+body.theme-dark .at-tile--warn .at-tile-value{color:var(--warning)}
+body.theme-dark .at-tile-sub{color:var(--text-mid)}
+body.theme-dark .at-link-titolo{color:var(--text-light)}

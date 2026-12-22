@@ -4618,6 +4618,10 @@ class MaintenancePlanAssignment(models.Model):
         max_digits=12, decimal_places=2, null=True, blank=True,
         help_text="Valore di partenza: vuoto = valore del contatore alla prima generazione.",
     )
+    one_time = models.BooleanField(
+        "Una volta sola", default=False,
+        help_text="Scadenza unica: dopo la registrazione non ne nasce un'altra.",
+    )
     legacy_rule = models.ForeignKey(
         "MaintenanceRule",
         on_delete=models.SET_NULL,
@@ -4747,7 +4751,7 @@ class MaintenancePlanAssignment(models.Model):
     def recurrence_label(self) -> str:
         from .services.recurrence import describe_recurrence
 
-        return describe_recurrence(self)
+        return "Una volta sola" if self.one_time else describe_recurrence(self)
 
 
 class MaintenanceOccurrence(models.Model):
@@ -4846,6 +4850,12 @@ class MaintenanceOccurrence(models.Model):
         default=0,
         help_text="Fermo macchina imputato a questo asset (l'OdL massivo non basta: serve il dato per asset).",
     )
+
+    # --- Dati dell'esecuzione che prima stavano solo nelle scadenze amministrative
+    cost_eur = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    duration_minutes = models.PositiveIntegerField(default=0)
+    reference_code = models.CharField(max_length=120, blank=True, default="", help_text="Numero del documento rilasciato.")
+    document_issued_on = models.DateField(null=True, blank=True)
 
     # --- Manutenzione esterna: eseguito != praticamente completo --------------
     supplier = models.ForeignKey(
@@ -5114,8 +5124,10 @@ class PeriodicCheckSystem(models.Model):
         null=True,
         blank=True,
         related_name="periodic_check_systems",
-        help_text="Asset proposto sugli ordini di lavoro nati dalle verifiche di questo impianto.",
+        help_text="Asset principale dell'impianto: e' quello che compare nelle scadenze.",
     )
+    # Un impianto copre piu' asset (es. antincendio: estintori, idranti, centralina).
+    assets = models.ManyToManyField(Asset, blank=True, related_name="impianti", verbose_name="Altri asset dell'impianto")
     sort_order = models.PositiveIntegerField(default=100)
     is_active = models.BooleanField(default=True, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -5128,6 +5140,41 @@ class PeriodicCheckSystem(models.Model):
 
     def __str__(self) -> str:
         return self.name
+
+
+def _periodic_system_document_upload_to(instance, filename: str) -> str:
+    suffix = Path(filename or "").suffix.lower()[:20]
+    stem = slugify(Path(filename or "").stem)[:80] or "documento"
+    return f"assets_periodic_checks/impianto-{instance.system_id or 'tmp'}/{uuid.uuid4().hex[:12]}_{stem}{suffix}"
+
+
+class PeriodicCheckSystemDocument(models.Model):
+    """Fascicolo dell'impianto: progetto, dichiarazione di conformita', denuncia, libretto..."""
+
+    system = models.ForeignKey(PeriodicCheckSystem, on_delete=models.CASCADE, related_name="documents")
+    title = models.CharField(max_length=200)
+    file = models.FileField(upload_to=_periodic_system_document_upload_to, storage=PrivatePeriodicCheckStorage())
+    original_name = models.CharField(max_length=255, blank=True, default="")
+    issued_on = models.DateField(null=True, blank=True)
+    expires_on = models.DateField(null=True, blank=True, db_index=True)
+    uploaded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["title", "-id"]
+        verbose_name = "Documento impianto"
+        verbose_name_plural = "Documenti impianto"
+
+    def __str__(self) -> str:
+        return self.title
+
+    def delete(self, *args, **kwargs):
+        storage, nome = self.file.storage, self.file.name
+        super().delete(*args, **kwargs)
+        if nome and storage.exists(nome):
+            storage.delete(nome)
 
 
 class PeriodicCheckCategory(models.Model):

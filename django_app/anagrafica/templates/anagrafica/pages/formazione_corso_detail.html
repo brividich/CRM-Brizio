@@ -109,7 +109,11 @@
   .csf-cell small{display:block;color:var(--text-mid,#64748b);font-size:12px}
   .csf-cell b{font-size:20px;color:var(--fmd-navy,#0c2545)}
   body.theme-dark .csf-box.on{background:rgba(255,107,0,.08)}
-  </style>
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .csf-h strong{color:var(--text)}
+body.theme-dark .csf-num{color:var(--text)}
+body.theme-dark .csf-cell b{color:var(--text)}
+</style>
   {% include "anagrafica/components/_link_pubblico.html" %}
   <section class="fmd-panel fmd-block" id="come-si-fa" style="margin-bottom:16px;">
     <div class="fmd-block-head">
@@ -977,8 +981,12 @@
   .fm-add>summary{cursor:pointer;font-size:12px;font-weight:700;color:var(--fmd-cyan,#0369a1);list-style:none;}
   .fm-add>summary::-webkit-details-marker{display:none;}
   .fm-add[open]>summary{margin-bottom:8px;}
-  body.theme-dark .corso-tabs{border-bottom-color:#334155;}
+  body.theme-dark .corso-tabs{border-bottom-color:var(--border);}
   body.theme-dark .corso-tabs a.on{color:#e2e8f0;}
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .corso-tabs a{color:var(--text-light)}
+body.theme-dark .corso-tabs a:hover{color:var(--text)}
+body.theme-dark .fm-add>summary{color:#93c5fd}
 </style>
 <script>
 (function(){

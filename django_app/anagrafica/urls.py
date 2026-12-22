@@ -26,6 +26,7 @@ from . import views_struttura
 from . import views_struttura_org
 from . import views_coerenza_capi
 from . import views_capi_reparti
+from . import views_competenze_excel
 from . import views_centri_costo
 from . import views_esplora
 from . import views_prospetto
@@ -600,6 +601,7 @@ urlpatterns = [
     path("mansionario/lacune/", views_mansionario.mansionario_lacune, name="mansionario_lacune"),
     path("mansionario/regole/", views_mansionario.mansionario_regole, name="mansionario_regole"),
     path("mansionario/competenze/", views_mansionario.mansionario_catalogo, name="mansionario_catalogo"),
+    path("mansionario/competenze/carica/", views_competenze_excel.competenze_da_excel, name="competenze_da_excel"),
     path("mansionario/competenze/<int:catalogo_id>/", views_mansionario.mansionario_competenza,
          name="mansionario_competenza"),
     path("mansionario/matrice-competenze/", views_mansionario.mansionario_matrice_competenze,

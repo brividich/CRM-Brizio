@@ -1018,6 +1018,7 @@ def _asset_register_menu(request, asset, rows) -> list[dict[str, str]]:
     poi le verifiche degli impianti dell'asset senza scadenza e l'intervento straordinario.
     """
     from ..models import PeriodicCheckType
+    from ..services.impianti import q_impianto_di
 
     menu: list[dict[str, str]] = []
     seen: set[str] = set()
@@ -1035,7 +1036,7 @@ def _asset_register_menu(request, asset, rows) -> list[dict[str, str]]:
         })
         if len(menu) >= 10:
             break
-    for check_type in PeriodicCheckType.objects.filter(system__asset=asset, is_active=True).order_by("name")[:10]:
+    for check_type in PeriodicCheckType.objects.filter(q_impianto_di(asset.pk, "system__"), is_active=True).distinct().order_by("name")[:10]:
         url = reverse("assets:periodic_check_register", args=[check_type.id])
         if url not in seen:
             seen.add(url)

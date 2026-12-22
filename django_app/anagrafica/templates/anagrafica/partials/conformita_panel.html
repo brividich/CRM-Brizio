@@ -49,6 +49,13 @@ a.cf-chip:hover { border-color:#1f87cd; }
 body.theme-dark .cf-todo, body.theme-dark .cf-todo li, body.theme-dark .cf-chip { border-color:var(--border); }
 body.theme-dark .cf-chip { background:var(--surface-alt); }
 body.theme-dark .cf-sintesi, body.theme-dark .cf-todo-nome small, body.theme-dark .cf-chip small { color:var(--text-light); }
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .cf-led-na{background:var(--surface-alt,#1b2738)}
+body.theme-dark .cf-badge-ok{background:var(--hr-ok-bg,rgba(56,161,105,.18));color:var(--hr-ok-fg,#86efac)}
+body.theme-dark .cf-badge-warn{background:var(--hr-warn-bg,rgba(214,158,46,.16));color:var(--hr-warn-fg,#fcd34d)}
+body.theme-dark .cf-badge-ko{background:var(--hr-ko-bg,rgba(229,62,62,.16));color:var(--hr-ko-fg,#fca5a5)}
+body.theme-dark .cf-badge-na{background:var(--hr-na-bg,var(--surface-alt,#1b2738));color:var(--hr-na-fg,var(--text-light))}
+body.theme-dark .cf-link{color:#93c5fd}
 </style>
 
 {% if parte != 'profilo' %}{% with r=riepilogo %}

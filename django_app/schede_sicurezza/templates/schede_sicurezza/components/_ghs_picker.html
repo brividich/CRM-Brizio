@@ -27,6 +27,8 @@ compaia (scheda prodotto, form prodotto, form asset chimico).
 body.theme-dark .ssp-pick { background:var(--surface); border-color:var(--border); }
 body.theme-dark .ssp-code { color:var(--text-mid); }
 @media (prefers-reduced-motion: reduce) { .ssp-pick { transition:none; } }
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .ssp-pick.ssp-on,body.theme-dark .ssp-pick:has(input:checked){background:rgba(224,35,26,.05)}
 </style>
 <div class="ssp-picker">
   {% for p in catalogo %}

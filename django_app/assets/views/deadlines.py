@@ -603,6 +603,12 @@ def _da_spostare_nei_piani(request: HttpRequest) -> int:
 
 @login_required
 def asset_administrative_deadline_list(request: HttpRequest) -> HttpResponse:
+    from ..services import scadenze_in_piani
+
+    if (request.method == "GET" and not request.GET and scadenze_in_piani.nascono_nei_piani()
+            and not AssetAdministrativeDeadline.objects.filter(is_active=True).exists()):
+        # Registro svuotato: gli adempimenti sono nei piani.
+        return redirect(f"{reverse('assets:maintenance_scadenze')}?plan_type=administrative&window=")
     can_manage_outlook_calendar = _is_assets_admin(request)
     calendar_user_choices: list[tuple[str, str]] = []
     calendar_user_details: dict[str, dict[str, str]] = {}
@@ -1195,6 +1201,21 @@ def asset_administrative_deadline_create(request: HttpRequest) -> HttpResponse:
                     f"Creata anche su {len(copies)} altr{'o' if len(copies) == 1 else 'i'} asset: "
                     + ", ".join(copy.asset.asset_tag or copy.asset.name for copy in copies) + ".",
                 )
+            from ..services import scadenze_in_piani
+
+            if scadenze_in_piani.nascono_nei_piani() and deadline.is_active:
+                scadenze_in_piani.porta_nei_piani([deadline, *copies], user=request.user)
+                deadline.refresh_from_db()
+                if deadline.is_active:
+                    messages.warning(
+                        request,
+                        "Su questo asset c'è già un piano con lo stesso nome: la scadenza è rimasta nel registro, "
+                        "decidi da «Sposta nei piani».",
+                    )
+                else:
+                    return redirect(
+                        f"{reverse('assets:maintenance_scadenze')}?plan_type=administrative&window=&asset={deadline.asset_id}"
+                    )
             return redirect(
                 _asset_administrative_deadline_page_url(
                     asset_id=deadline.asset_id,

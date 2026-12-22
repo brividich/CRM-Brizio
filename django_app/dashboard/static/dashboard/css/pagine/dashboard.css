@@ -499,19 +499,32 @@ body.theme-dark .dash-footer { border-color:var(--border); color:var(--text-ligh
 body.theme-dark .dash-footer strong { color:var(--text); }
 
 /* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .eb-widget-title{color:var(--text, #0f172a)}
+body.theme-dark .eb-widget-handle{color:#94a3b8}
+body.theme-dark .eb-widget-hide{background:transparent;color:#94a3b8}
 body.theme-dark .eb-widget-hide:hover{background:rgba(229,62,62,.16);color:#fca5a5}
+body.theme-dark .eb-list-dot{background:#94a3b8}
+body.theme-dark .eb-list-dot.blue{background:#3b82f6}
+body.theme-dark .eb-list-dot.green{background:#22c55e}
+body.theme-dark .eb-list-dot.yellow{background:#eab308}
+body.theme-dark .eb-list-dot.red{background:#ef4444}
+body.theme-dark .eb-btn.primary{background:var(--accent, #3b82f6);color:#fff}
+body.theme-dark .eb-btn.primary:hover{background:#2563eb}
 body.theme-dark .eb-btn.danger:hover{background:rgba(229,62,62,.16)}
 body.theme-dark .eb-btn.success:hover{background:rgba(56,161,105,.18)}
-body.theme-dark .dash-mod-btn{background:var(--surface-alt,#0f1b2d)}
+body.theme-dark .dash-mod-btn{background:var(--surface-alt,#1b2738)}
 body.theme-dark .dash-mod-btn:hover{background:var(--surface)}
 body.theme-dark .dash-mod-icon{color:#93c5fd;background:var(--surface)}
 body.theme-dark .dash-mod-name{color:var(--text)}
-body.theme-dark .dash-mod-drag{background:var(--surface);border-color:var(--border)}
+body.theme-dark .dash-mod-drag{background:var(--surface);border-color:var(--border);color:#94a3b8}
+body.theme-dark .dash-mod-remove{background:#dc2626;color:#fff}
 body.theme-dark .dash-mod-size-ctrl{background:var(--surface);border-color:var(--border)}
-body.theme-dark .dash-mod-size-ctrl button{border-color:var(--border);background:var(--surface-alt,#0f1b2d);color:var(--text-mid)}
-body.theme-dark .dash-mod-size-ctrl button.active{background:rgba(59,130,246,.18);color:#93c5fd}
-body.theme-dark .dash-mod-size-ctrl button:hover:not(.active){background:var(--surface-alt,#0f1b2d)}
-body.theme-dark .dash-add-card{border-color:var(--border);background:var(--surface-alt,#0f1b2d)}
+body.theme-dark .dash-mod-size-ctrl button{border-color:var(--border);background:var(--surface-alt,#1b2738);color:var(--text-mid)}
+body.theme-dark .dash-mod-size-ctrl button.active{background:rgba(59,130,246,.18);color:#93c5fd;border-color:rgba(59,130,246,.42)}
+body.theme-dark .dash-mod-size-ctrl button:hover:not(.active){background:var(--surface-alt,#1b2738)}
+body.theme-dark #dash-add-panel{background:var(--bg-card,var(--surface))}
+body.theme-dark .dash-add-card{border-color:var(--border);background:var(--surface-alt,#1b2738)}
 body.theme-dark .dash-add-card:hover{background:var(--surface)}
 body.theme-dark .dash-add-card-icon{background:var(--surface);color:#93c5fd}
 body.theme-dark .dash-add-card-name{color:var(--text)}
+body.theme-dark .dash-add-card-plus{background:#22c55e;color:#fff}

@@ -669,3 +669,75 @@ body.prod-incorporata .content{padding:10px!important;margin:0!important;max-wid
 .prod .prod-cerca-pn select{padding-right:34px!important;box-sizing:border-box;min-width:150px;max-width:260px;text-overflow:ellipsis}
 .prod-origine{display:inline-block;padding:1px 7px;border-radius:999px;border:1px solid var(--border);font-size:11px;font-weight:700;color:var(--text-mid);white-space:nowrap}
 @media (max-width:800px){.prod-lavori{grid-template-columns:minmax(0,1fr)}}
+
+body.theme-dark .prot-timbro { background: #56657a; }
+body.theme-dark .prot-timbro.is-nok { background: #c93a3a; }
+body.theme-dark .prot-timbro.is-ok { background: #1f8a4c; }
+body.theme-dark .prot-timbro.is-verifica { background: #b45f06; }
+
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .prod-btn-link{color:#fca5a5}
+body.theme-dark .prod-filtri input{color:var(--text)}
+body.theme-dark .prod-allerta{color:#fca5a5}
+body.theme-dark .prod-dato.is-allerta b{color:#fca5a5}
+body.theme-dark .prod-campo input{color:var(--text)}
+body.theme-dark .prod-err{color:#fca5a5}
+body.theme-dark .prod-tipo input{color:var(--text)}
+body.theme-dark .prod-chip b{color:var(--text-mid)}
+body.theme-dark .prod-chip.is-on b{color:var(--surface)}
+body.theme-dark .prod-chip.is-allerta:not(.is-on) b{color:#fca5a5}
+body.theme-dark .prod-manca.is-allerta{color:#fca5a5}
+body.theme-dark .prod-prossimo-etichetta{color:var(--accent)}
+body.theme-dark .prod-prossimo.is-allerta .prod-prossimo-etichetta{color:#fca5a5}
+body.theme-dark .prod-prossimo.is-attesa .prod-prossimo-etichetta{color:var(--warning)}
+body.theme-dark .prod-prossimo.is-fatto .prod-prossimo-etichetta{color:var(--success)}
+body.theme-dark .prod-passo-n{color:var(--text-mid)}
+body.theme-dark .is-fatto .prod-passo-n{color:#fff}
+body.theme-dark .is-dafare .prod-passo-n{color:var(--accent)}
+body.theme-dark .is-allerta .prod-passo-n{color:#fca5a5}
+body.theme-dark .is-attesa .prod-passo-n{color:var(--warning)}
+body.theme-dark .prod-grafico .g-limite{stroke:#fca5a5}
+body.theme-dark .prod-grafico .g-punto.is-fuori{fill:#fca5a5;stroke:#fca5a5}
+body.theme-dark .prod-tab td.is-fuori{color:#fca5a5}
+body.theme-dark .prod-dialogo input{color:var(--text)}
+body.theme-dark .prod-sett rect.is-fuori{fill:#fca5a5}
+body.theme-dark .prod-rosso{color:#fca5a5}
+body.theme-dark .prod-cmp-col b{color:var(--text)}
+body.theme-dark .prod-cmp-su{color:#fca5a5}
+body.theme-dark .prod-stato.is-allerta{color:#fca5a5}
+body.theme-dark .prod-qp-rosso{color:#fca5a5}
+body.theme-dark .prod-stato.is-obsoleto{color:#fca5a5}
+body.theme-dark .prod-meta b{color:var(--text)}
+body.theme-dark .prot-campo b{color:var(--text)}
+body.theme-dark .prot-rosso{color:#fca5a5}
+body.theme-dark .prot-giallo{color:var(--warning-text,#fcd34d)}
+body.theme-dark .prot-riga.is-fuori .prot-dev,body.theme-dark .prot-riga.is-fuori .prot-ecc,body.theme-dark .prot-riga.is-fuori .prot-usata,body.theme-dark .prot-riga.is-fuori .prot-mis{color:#fca5a5}
+body.theme-dark .prot-riga.is-limite .prot-dev,body.theme-dark .prot-riga.is-limite .prot-usata{color:var(--warning-text,#fcd34d)}
+body.theme-dark .prot-deriva{color:var(--warning-text,#fcd34d)}
+body.theme-dark .prot-graf .b,body.theme-dark .prot-graf .m{fill:var(--success,#16a34a)}
+body.theme-dark .is-limite .prot-graf .b,body.theme-dark .is-limite .prot-graf .m{fill:var(--warning,#d97706)}
+body.theme-dark .is-fuori .prot-graf .b,body.theme-dark .is-fuori .prot-graf .m{fill:#fca5a5}
+body.theme-dark .is-verifica .prot-graf .b,body.theme-dark .is-verifica .prot-graf .m{fill:var(--info,#93c5fd)}
+body.theme-dark .prot-kv b.is-fuori{color:#fca5a5}
+body.theme-dark .prot-carta .lim{stroke:#fca5a5}
+body.theme-dark .prot-carta .p{fill:var(--info,#93c5fd)}
+body.theme-dark .prot-carta .p.is-fuori{fill:#fca5a5}
+body.theme-dark .prot-indici div b{color:var(--text)}
+body.theme-dark .prot-indici .is-ko b{color:#fca5a5}
+body.theme-dark .prot-indici .is-wa b{color:var(--warning-text,#fcd34d)}
+body.theme-dark .prot-indici .is-ok b{color:var(--success,#16a34a)}
+body.theme-dark .prot-istogramma rect.is-fuori{fill:color-mix(in srgb,var(--danger,#dc2626) 60%,transparent)}
+body.theme-dark .prot-istogramma .lim{stroke:#fca5a5}
+body.theme-dark .prot-campo.is-allerta b{color:#fca5a5}
+body.theme-dark .prot-num-allerta{color:#fca5a5}
+body.theme-dark .prot-salute.is-wa{color:var(--warning-text,#fcd34d)}
+body.theme-dark .prot-cerca input{color:var(--text)}
+body.theme-dark .prot-carta .ctl{stroke:var(--info,#93c5fd)}
+body.theme-dark .prot-carta .segn1{stroke:#fca5a5}
+body.theme-dark .prot-processo.is-deriva,body.theme-dark .prot-processo.is-segnali{color:var(--warning-text,#fcd34d)}
+body.theme-dark .prot-processo.is-spostato{color:#fca5a5}
+body.theme-dark .prot-nodo .prot-n.is-ko{color:var(--danger-text,#fca5a5)}
+body.theme-dark .prot-nodo .prot-n.is-wa{color:var(--warning-text,#fcd34d)}
+body.theme-dark .prot-errore{color:#fca5a5}
+body.theme-dark .prot-uniti>b{color:var(--text)}
+body.theme-dark .prot-unisci-elenco small.prot-giallo{color:var(--warning-text,#fcd34d)}

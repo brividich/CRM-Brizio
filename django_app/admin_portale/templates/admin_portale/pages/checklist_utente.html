@@ -50,12 +50,14 @@
   /* Dark mode overrides (additive) */
   body.theme-dark .cl-voce-item,
   body.theme-dark .st-risposta { border-bottom-color: var(--border); }
-  body.theme-dark .st-esec-head { background: var(--surface-alt, #17222f); }
+  body.theme-dark .st-esec-head { background: var(--surface-alt, #1b2738); }
   body.theme-dark .st-esec-head:hover { background: rgba(255,255,255,.04); }
   body.theme-dark .st-risp-label { color: var(--text-mid); }
-  
 /* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
-body.theme-dark .cl-voce-badge{background:rgba(214,158,46,.16);color:#fcd34d}
+body.theme-dark .cl-tab{color:var(--text-muted,var(--text-mid))}
+body.theme-dark .cl-tab.active{color:var(--accent,#3b82f6)}
+body.theme-dark .cl-tab:hover:not(.active){color:var(--text,#111)}
+body.theme-dark .cl-voce-badge{background:rgba(214,158,46,.16);color:#fcd34d;border-color:rgba(214,158,46,.42)}
 body.theme-dark .st-tipo-checkin{background:rgba(56,161,105,.18);color:#86efac}
 body.theme-dark .st-tipo-checkout{background:rgba(229,62,62,.16);color:#fca5a5}
 body.theme-dark .st-val-check-ok{color:#86efac}

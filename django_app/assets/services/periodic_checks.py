@@ -75,6 +75,8 @@ class SessionInput:
     import_key: str = ""
     # Scadenze amministrative da chiudere e rinnovare (None = quella collegata al tipo).
     deadline_ids: list[int] | None = None
+    # Adempimenti nei piani (applicazioni su asset) da registrare con questa verifica.
+    assignment_ids: list[int] = field(default_factory=list)
 
 
 def outcome_from_results(results: Iterable[ResultInput], *, fallback: str) -> str:
@@ -120,6 +122,7 @@ def register_session(data: SessionInput, *, user=None, files: Iterable = ()) -> 
         _stamp_confirmation(session, user)
         refresh_next_due(session.check_type)
         renew_deadlines(session, data.deadline_ids, user=user)
+        session.piani_non_rinnovati = renew_plan_deadlines(session, data.assignment_ids, user=user)
     return session
 
 
@@ -224,6 +227,54 @@ def renew_deadlines(session: PeriodicCheckSession, deadline_ids=None, *, user=No
     return completions
 
 
+def renew_plan_deadlines(session: PeriodicCheckSession, assignment_ids, *, user=None) -> list[str]:
+    """Registra con questa verifica gli adempimenti che stanno nei piani di manutenzione.
+
+    Data e documenti sono quelli della verifica (file condivisi, non copiati); la prossima
+    scadenza la calcola il piano. Ritorna cosa non si e' potuto registrare e perche'."""
+    from ..models import MaintenanceOccurrence, MaintenanceOccurrenceAttachment, MaintenancePlanAssignment
+    from . import maintenance_domain as domain
+
+    saltate: list[str] = []
+    note = f"Dalla verifica impianto «{session.check_type.name}» del {session.performed_on:%d/%m/%Y}: {session.get_outcome_display()}."
+    allegati = list(session.attachments.all())
+    author = user if getattr(user, "is_authenticated", False) else None
+    for assegnazione in MaintenancePlanAssignment.objects.filter(
+        pk__in=list(assignment_ids or []), target_type=MaintenancePlanAssignment.TARGET_ASSET,
+    ).select_related("plan", "asset"):
+        nome = f"{assegnazione.asset.asset_tag} «{assegnazione.plan.label}»"
+        fatte = MaintenanceOccurrence.objects.filter(
+            plan=assegnazione.plan, asset=assegnazione.asset, status=MaintenanceOccurrence.STATUS_DONE)
+        if fatte.filter(completed_on__gte=session.performed_on).exists():
+            saltate.append(f"{nome}: c'è già una registrazione in questa data o dopo")
+            continue
+        try:
+            with transaction.atomic():
+                scadenza = MaintenanceOccurrence.objects.filter(
+                    plan=assegnazione.plan, asset=assegnazione.asset, status=MaintenanceOccurrence.STATUS_OPEN,
+                ).order_by("due_date", "id").first()
+                if scadenza is None:
+                    # Fatta prima del preavviso: la scadenza non e' ancora nata.
+                    domain.generate_occurrences(
+                        plan_ids=[assegnazione.plan_id],
+                        asset_queryset=type(assegnazione.asset).objects.filter(pk=assegnazione.asset_id),
+                        horizon_days=3660,
+                    )
+                    scadenza = MaintenanceOccurrence.objects.filter(
+                        plan=assegnazione.plan, asset=assegnazione.asset, status=MaintenanceOccurrence.STATUS_OPEN,
+                    ).order_by("due_date", "id").first()
+                if scadenza is None:
+                    saltate.append(f"{nome}: nessuna scadenza aperta")
+                    continue
+                for allegato in allegati:
+                    MaintenanceOccurrenceAttachment.objects.create(
+                        occurrence=scadenza, file=allegato.file.name, original_name=allegato.original_name, uploaded_by=author)
+                domain.complete_occurrence(scadenza, completed_on=session.performed_on, user=user, notes=note)
+        except domain.OccurrenceCompletionError as exc:
+            saltate.append(f"{nome}: {exc}")
+    return saltate
+
+
 def deadline_link_issues(check_type: PeriodicCheckType) -> list[str]:
     """Controllo di coerenza verifica ↔ scadenza amministrativa, per la scheda della verifica."""
     issues: list[str] = []
@@ -233,8 +284,9 @@ def deadline_link_issues(check_type: PeriodicCheckType) -> list[str]:
     if not deadline.is_active:
         issues.append("La scadenza amministrativa collegata non è più attiva.")
         return issues
-    asset_id = check_type.system.asset_id if check_type.system_id else None
-    if asset_id and deadline.asset_id != asset_id:
+    from .impianti import copre
+
+    if check_type.system.asset_id and not copre(check_type.system, deadline.asset_id):
         issues.append("La scadenza è di un asset diverso da quello dell'impianto.")
     if check_type.next_due_date and deadline.due_date != check_type.next_due_date:
         issues.append(
