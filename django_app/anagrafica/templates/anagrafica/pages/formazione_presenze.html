@@ -61,6 +61,12 @@
 
   {# ── Pannello autocompilazione dal registro firmato ──────────────────────── #}
   {% if is_editor and righe %}
+  <style>
+@media (min-width:901px) and (pointer:fine){
+  #panel-autocompila td{padding-top:4px;padding-bottom:4px}
+  #panel-autocompila input[type=checkbox]{min-height:0;vertical-align:middle}
+}
+  </style>
   <div id="panel-autocompila" style="display:none;margin-bottom:16px;">
     <div class="hr-card" style="padding:16px 20px;">
       <div style="font-size:13px;font-weight:700;color:#334155;margin-bottom:4px;">✍ Autocompila presenze dal registro firmato</div>
@@ -70,23 +76,23 @@
         entrambe le firme, <strong>Parziale</strong> se una sola. Chi non ha spunte non viene modificato;
         a chi ha già una presenza si aggiungono solo le firme mancanti.
       </p>
-      <form method="post" action="{% url 'anagrafica:formazione_registro_autocompila' sessione.pk lezione.pk %}">
+      <form method="post" data-hub-no-bozza action="{% url 'anagrafica:formazione_registro_autocompila' sessione.pk lezione.pk %}">
         {% csrf_token %}
         <div style="overflow-x:auto;max-height:360px;border:1px solid #e2e8f0;border-radius:8px;">
           <table class="hr-table" style="margin:0;">
             <thead>
               <tr>
                 <th>Dipendente</th>
-                <th style="width:140px;text-align:center;"><label><input type="checkbox" onchange="tutteFirme(this,'ingresso_')"> Firma ingresso</label></th>
-                <th style="width:140px;text-align:center;"><label><input type="checkbox" onchange="tutteFirme(this,'uscita_')"> Firma uscita</label></th>
+                <th style="width:190px;text-align:center;"><label style="display:inline-flex;align-items:center;gap:6px;white-space:nowrap;"><input type="checkbox" onchange="tutteFirme(this,'ingresso_')"> Firma ingresso</label></th>
+                <th style="width:190px;text-align:center;"><label style="display:inline-flex;align-items:center;gap:6px;white-space:nowrap;"><input type="checkbox" onchange="tutteFirme(this,'uscita_')"> Firma uscita</label></th>
               </tr>
             </thead>
             <tbody>
               {% for r in righe %}
               <tr>
                 <td style="font-weight:500;">{{ r.nome }}{% if r.stato %} <span class="muted" style="font-weight:400;">· {% for v, l in STATO_PRESENZA_CHOICES %}{% if v == r.stato %}{{ l }}{% endif %}{% endfor %}</span>{% endif %}</td>
-                <td style="text-align:center;"><input type="checkbox" name="ingresso_{{ r.id }}" value="1">{% if r.ingresso %} <span class="muted">già registrata</span>{% endif %}</td>
-                <td style="text-align:center;"><input type="checkbox" name="uscita_{{ r.id }}" value="1">{% if r.uscita %} <span class="muted">già registrata</span>{% endif %}</td>
+                <td style="text-align:center;white-space:nowrap;"><input type="checkbox" name="ingresso_{{ r.id }}" value="1">{% if r.ingresso %} <span class="muted">già registrata</span>{% endif %}</td>
+                <td style="text-align:center;white-space:nowrap;"><input type="checkbox" name="uscita_{{ r.id }}" value="1">{% if r.uscita %} <span class="muted">già registrata</span>{% endif %}</td>
               </tr>
               {% endfor %}
             </tbody>

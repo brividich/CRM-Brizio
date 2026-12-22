@@ -25,6 +25,7 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ### Formazione: cinque difetti su presenze e completamenti (22/12/2026)
 - **Foglio firme** (`services/formazione_presenze.applica_firme_lezione`, `intake_scansioni.py`): non sovrascrive più le presenze già registrate, aggiunge le firme mancanti e segnala chi risulta assente; cambio di stato solo con la casella esplicita. Ogni ritocco è in audit per persona, anche dalla cartella di acquisizione. «Autocompila dal registro» parte senza firme spuntate.
+- **Righe più basse** su PC in Iscritti, presenze, «Autocompila dal registro» ed esito della scansione.
 - **Presenza parziale** (`views/_helpers._ore_presenza`, `forms.py`, `formazione_giorno.py`): valgono le ore scritte, anche 0; senza ore metà giornata, sia nelle ore sia nella percentuale. Il dettaglio chiede le ore.
 - **Giornata tolta** (`togli_giornate`): ore e percentuale ricalcolate per chi ha presenze.
 - **Modifica iscrizione**: «idoneo» e «verifica superata» non inviati restano com'erano, non diventano «No».
