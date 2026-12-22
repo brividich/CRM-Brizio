@@ -49,6 +49,7 @@ SIGLA_APPROVA = {R.TIPO_AGGIUNTA: SIGLA_MANSIONI, R.TIPO_SOSPENSIONE: SIGLA_MANS
 PREFISSO = {R.TIPO_AGGIUNTA: "RAM", R.TIPO_SOSPENSIONE: "RAM", R.TIPO_RIMOZIONE: "RAM", R.TIPO_COMPETENZA: "RAC",
             R.TIPO_LINEA: "LP"}
 LIVELLI = [c for c, _ in LivelloSkm.choices]
+OBIETTIVI = [c for c in LIVELLI if c != LivelloSkm.IN_FORMAZIONE]  # si chiede 1, 2 o 3: lo 0 non è un traguardo
 
 
 class RichiestaNonValida(ValueError):
@@ -78,6 +79,28 @@ class Attore:
     gestione: bool = False       # HR, Qualità, Direzione: amministrazione anagrafica o dati HR
     sigle: set = field(default_factory=set)
     mod040: bool = False         # approva il MOD.040: ruolo MSO o permesso «Formazione (approva MOD.040)»
+    _capo_di: tuple | None = None
+
+    @property
+    def capo_di(self) -> tuple[set, set]:
+        """(aree, reparti) di cui ha la «Responsabilità del reparto»: è il CAR che valuta le competenze di lì."""
+        if self._capo_di is None:
+            aree, reparti = set(), set()
+            if self.legacy_id:
+                for area, reparto in (AbilitazioneMacchina.objects
+                                      .filter(legacy_anagrafica_id=self.legacy_id, in_lista=True,
+                                              stato=AbilitazioneMacchina.STATO_ATTIVA, competenza__attiva=True)
+                                      .filter(Q(competenza__responsabilita_area__isnull=False)
+                                              | Q(competenza__responsabilita_reparto__isnull=False))
+                                      .values_list("competenza__responsabilita_area_id", "competenza__responsabilita_reparto_id")):
+                    aree |= {area} - {None}
+                    reparti |= {reparto} - {None}
+            self._capo_di = (aree, reparti)
+        return self._capo_di
+
+    def e_car(self, mansione) -> bool:
+        aree, reparti = self.capo_di if mansione is not None and self.legacy_id else (set(), set())
+        return bool(mansione and (mansione.area_id in aree or mansione.reparto_id in reparti))
 
     def ha(self, sigla: str) -> bool:
         return sigla in self.sigle
@@ -140,35 +163,13 @@ def persone_ammesse(a: Attore) -> list[dict]:
 
 
 def livello_successivo(livello: str) -> str:
-    """Il livello appena sopra (I → L → U → O); '' se è già il massimo. Senza livello: «I»."""
-    codici = [c for c, _ in sorted(LivelloSkm.choices, key=lambda x: ordinale_livello(x[0]))]
-    if not livello:
-        return codici[0]
-    sopra = [c for c in codici if ordinale_livello(c) > ordinale_livello(livello)]
+    """Il primo livello da chiedere sopra quello di oggi (L → U → O); '' se è già il massimo."""
+    sopra = [c for c in OBIETTIVI if ordinale_livello(c) > ordinale_livello(livello)]
     return sopra[0] if sopra else ""
 
 
-def situazione(a: Attore, persona_id: int | None, mansione_id: int | None) -> dict | None:
-    """Che cosa sa il portale della persona scelta nella nuova richiesta: le sue mansioni con livello
-    ed esito e, sulla mansione scelta, livello attuale, competenze mancanti e gli avvisi prima di inviare
-    (ha già la mansione, è già al massimo, c'è già una richiesta aperta). Solo per chi può chiedere per lei."""
-    if not persona_id or persona_id not in {p["id"] for p in persone_ammesse(a)}:
-        return None
-    scheda = mc.scheda_persona(persona_id)
-    nome = struttura_vista._nomi([persona_id]).get(persona_id) or f"#{persona_id}"
-    mansioni = [{
-        "id": r["mansione"].pk, "nome": r["mansione"].nome, "livello": r["abilitazione"].livello or "",
-        "sospesa": r["abilitazione"].stato == AbilitazioneMacchina.STATO_SOSPESA,
-        "esito": r["valutazione"].esito_label, "esito_chiave": r["valutazione"].esito,
-    } for r in scheda["righe"]]
-    out = {"persona_id": persona_id, "nome": nome, "mansioni": mansioni, "scelta": None}
-    mansione = (CompetenzaSkm.objects.filter(pk=mansione_id, tipo__in=mstr.TIPI_MANSIONE, attiva=True).first()
-                if mansione_id else None)
-    if mansione is None:
-        return out
-    riga = next((r for r in scheda["righe"] if r["mansione"].pk == mansione.pk), None)
-    ab = riga["abilitazione"] if riga else None
-    val = riga["valutazione"] if riga else None
+def avvisi_persona(nome: str, persona_id: int, mansione, ab) -> list[dict]:
+    """Che cosa dire prima di inviare: ha già la mansione, è al massimo, è sospesa, c'è una richiesta aperta."""
     avvisi = []
     livello = (ab.livello or "") if ab else ""
     if ab is not None and ab.stato == AbilitazioneMacchina.STATO_SOSPESA:
@@ -186,38 +187,96 @@ def situazione(a: Attore, persona_id: int | None, mansione_id: int | None) -> di
         avvisi.append({"chiave": "aperta", "testo": f"C'è già una richiesta aperta su questa mansione: {aperta.codice} "
                                                     f"({aperta.get_tipo_display().lower()}, {aperta.get_stato_display().lower()}).",
                        "richiesta": aperta})
-    if val is not None:
-        competenze = [{"nome": v["voce"].nome, "livello": v["livello"], "minimo": v["minimo"], "sotto": v["sotto"],
-                       "requisito": v["requisito"], "voce": v["voce"]} for v in val.voci]
-    else:
-        competenze = [{"nome": v.nome, "livello": "", "minimo": mc.richiesto(v, SkillMatrixConfig.get_instance()), "sotto": True, "requisito": "", "voce": v}
-                      for v in mc.competenze(mansione)]
-    # Corso richiesto che manca alla persona, con l'edizione a cui è già iscritta: da qui «Iscrivi a un'edizione».
+    return avvisi
+
+
+def _avvisi_del_gruppo(avvisi: list[dict], obiettivo: str) -> list[dict]:
+    """In un gruppo il livello di ognuno è già in tabella: si avvisa solo per chi è già all'obiettivo,
+    e una richiesta aperta che comprende più persone si dice una volta."""
+    out, richieste = [], set()
+    for x in avvisi:
+        if x["chiave"] in ("ha_gia", "massimo") and ordinale_livello(x["livello"]) < ordinale_livello(obiettivo):
+            continue
+        if x["chiave"] == "aperta":
+            if x["richiesta"].pk in richieste:
+                continue
+            richieste.add(x["richiesta"].pk)
+        out.append(x)
+    return out
+
+
+def situazione(a: Attore, persone, *, mansione_id=None, competenza_id=None, livello: str = "") -> dict | None:
+    """Il pannello «Che cosa manca» della nuova richiesta, per una persona o per un gruppo.
+
+    Avvisi prima di inviare (ha già la mansione, è al massimo, c'è una richiesta aperta) e la tabella
+    competenze × persone: le celle da formare sono le righe della sessione che si aprirà. Solo le persone
+    per cui chi guarda può chiedere; per una persona sola anche le mansioni che ha.
+    """
+    ammesse = {p["id"]: p["nome"] for p in persone_ammesse(a)}
+    persone = [p for p in dict.fromkeys(persone) if p in ammesse]
+    if not persone:
+        return None
+    out = {"persone": [{"id": p, "nome": ammesse[p]} for p in persone], "sola": persone[0] if len(persone) == 1 else None,
+           "mansioni": [], "mansione": None, "competenza": None, "avvisi": [], "livello": livello, "proposto": "", "tabella": [],
+           "da_formare": 0, "livelli_oggi": []}
+    if out["sola"]:
+        out["mansioni"] = [{
+            "id": r["mansione"].pk, "nome": r["mansione"].nome, "livello": r["abilitazione"].livello or "",
+            "sospesa": r["abilitazione"].stato == AbilitazioneMacchina.STATO_SOSPESA,
+            "esito": r["valutazione"].esito_label, "esito_chiave": r["valutazione"].esito,
+        } for r in mc.scheda_persona(persone[0])["righe"]]
+    if competenza_id:
+        competenza = CompetenzaCatalogo.objects.filter(pk=competenza_id, attiva=True).first()
+        if competenza is not None:
+            out["competenza"] = competenza
+            oggi = competenze_catalogo.livelli_persone(persone)
+            out["proposto"] = livello_successivo(min((oggi.get((p, competenza.pk), "") for p in persone), key=ordinale_livello))
+            out["livello"] = livello if livello in OBIETTIVI else out["proposto"] or LivelloSkm.AUTONOMO.value
+            out["tabella"] = che_cosa_manca(persone, competenza=competenza, livello=out["livello"])
+    elif mansione_id:
+        mansione = CompetenzaSkm.objects.filter(pk=mansione_id, tipo__in=mstr.TIPI_MANSIONE, attiva=True).first()
+        if mansione is not None:
+            out["mansione"] = mansione
+            livelli = []
+            for p in persone:
+                ab = abilitazione(mansione, p)
+                livelli.append((ab.livello or "") if ab else "")
+                sospesa = ab is not None and ab.stato == AbilitazioneMacchina.STATO_SOSPESA
+                out["livelli_oggi"].append({"id": p, "livello": livelli[-1], "ha": ab is not None, "sospesa": sospesa})
+                out["avvisi"] += [{**x, "persona": p, "livello": livelli[-1], "sospesa": sospesa}
+                                  for x in avvisi_persona(ammesse[p], p, mansione, ab)]
+            if not any(x["sospesa"] for x in out["livelli_oggi"]):
+                out["proposto"] = livello_successivo(min(livelli, key=ordinale_livello))
+            out["livello"] = livello if livello in OBIETTIVI else out["proposto"] or LivelloSkm.AUTONOMO.value
+            out["avvisi"] = _avvisi_del_gruppo(out["avvisi"], out["livello"]) if len(persone) > 1 else out["avvisi"]
+            out["tabella"] = che_cosa_manca(persone, mansione=mansione, livello=out["livello"])
+            # Finché vale la regola di prima ogni competenza ha il suo livello: allora la tabella lo mostra.
+            out["serve_diverso"] = any(r["livello"] != out["livello"] for r in out["tabella"])
+    _percorso_previsto(out)
+    return out
+
+
+def _percorso_previsto(out: dict) -> None:
+    """Percorso, ore e fine prevista delle competenze da colmare; corso che manca ed edizione già iscritta."""
     from . import sessioni as _sessioni
 
-    req = mc.Requisiti({persona_id}, [c["voce"] for c in competenze])
-    for c in competenze:
-        voce = c["voce"]
-        manca = bool(voce.corso_id) and (persona_id, voce.corso_id) not in req.corsi_ok
-        c["corso_manca"] = voce.corso if manca else None
-        c["iscrizione"] = _sessioni.iscrizione_proposta(persona_id, voce.corso_id) if manca else None
-        c["da_iscrivere"] = manca and (c["iscrizione"] is None or c["iscrizione"].stato not in ("ISCRITTO", "IN_CORSO"))
-    # Percorso della mansione sulle competenze da colmare: è ciò che la sessione formativa proporrà.
-    da_colmare = [c["voce"] for c in competenze if c["sotto"] or c["requisito"]]
-    for c in competenze:
-        c["percorso"] = c["voce"].percorso if (c["sotto"] or c["requisito"]) else ""
-    ore = sum((v.ore_previste for v in da_colmare if v.ore_previste), 0)
-    giorni = max((v.giorni_previsti for v in da_colmare if v.giorni_previsti), default=0)
-    out["scelta"] = {
-        "mansione": mansione, "ha": ab is not None, "livello": livello, "sospesa": bool(ab and ab.stato == AbilitazioneMacchina.STATO_SOSPESA),
-        "esito": val.esito_label if val else "", "competenze": competenze,
-        "mancanti": sum(1 for c in competenze if c["sotto"] or c["requisito"]),
-        "livello_proposto": livello_successivo(livello) if not (ab and ab.stato == AbilitazioneMacchina.STATO_SOSPESA) else "",
-        "avvisi": avvisi, "abilitazione": ab,
-        "ore_previste": ore_testo(ore) if ore else "",
-        "fine_prevista": timezone.localdate() + timedelta(days=giorni) if giorni else None,
-    }
-    return out
+    ore, giorni = 0, 0
+    for riga in out["tabella"]:
+        voce = riga["voce"]
+        for c in riga["celle"]:
+            if not c["manca"]:
+                continue
+            out["da_formare"] += 1
+            if voce is not None:
+                ore += voce.ore_previste or 0
+                giorni = max(giorni, voce.giorni_previsti or 0)
+                riga["percorso"] = voce.percorso
+            if c["corso_manca"]:
+                i = _sessioni.iscrizione_proposta(c["persona"], voce.corso_id)
+                c["iscrizione"] = i
+                c["da_iscrivere"] = i is None or i.stato not in ("ISCRITTO", "IN_CORSO")
+    out["ore_previste"] = ore_testo(ore) if ore else ""
+    out["fine_prevista"] = timezone.localdate() + timedelta(days=giorni) if giorni else None
 
 
 def abilitazione(mansione: CompetenzaSkm, legacy_id: int) -> AbilitazioneMacchina | None:
@@ -269,8 +328,8 @@ def crea(a: Attore, *, tipo: str, persona_id: int, mansione_id=None, competenza_
             raise RichiestaNonValida("Scegli la mansione.")
         ab = abilitazione(mansione, persona_id)
         if tipo == R.TIPO_AGGIUNTA:
-            if livello not in LIVELLI:
-                raise RichiestaNonValida("Scegli il livello da raggiungere.")
+            if livello not in OBIETTIVI:
+                raise RichiestaNonValida("Scegli il livello da raggiungere: L, U o O.")
             _non_ha_gia(mansione, persona_id, livello)
         else:
             livello = ""
@@ -284,8 +343,8 @@ def crea(a: Attore, *, tipo: str, persona_id: int, mansione_id=None, competenza_
         competenza = CompetenzaCatalogo.objects.filter(pk=competenza_id, attiva=True).first()
         if competenza is None:
             raise RichiestaNonValida("Scegli la competenza.")
-        if livello not in LIVELLI:
-            raise RichiestaNonValida("Scegli il livello da raggiungere.")
+        if livello not in OBIETTIVI:
+            raise RichiestaNonValida("Scegli il livello da raggiungere: 1, 2 o 3.")
 
     altre = []
     if onboarding:
@@ -482,20 +541,50 @@ def conta_da_fare(a: Attore) -> int:
     return len(da_fare(a)["da_approvare"])
 
 
-def fabbisogno(richiesta: R) -> list[dict]:
-    """Per un'assegnazione: le competenze della mansione, il livello richiesto e quello di oggi."""
+def che_cosa_manca(persone, *, mansione=None, competenza=None, livello: str = "") -> list[dict]:
+    """Competenze × persone con il livello di oggi, quello che serve e chi va formato.
+
+    È la stessa tabella della nuova richiesta, del dettaglio e della sessione che si apre
+    all'approvazione: la sessione ha una riga per ogni cella «da formare». Senza il requisito formale
+    (corso, qualifica, processo qualificato) la competenza vale 0, quindi è da formare.
+    """
     from .esplora_semplice import livello_competenza as lv
 
-    if richiesta.tipo != R.TIPO_AGGIUNTA or richiesta.mansione_id is None:
-        return []
-    suoi = competenze_catalogo.livelli_persona(richiesta.legacy_anagrafica_id)
+    persone = list(dict.fromkeys(persone))
     config = SkillMatrixConfig.get_instance()
+    voci = list(mc.competenze(mansione)) if mansione is not None else []
+    req = mc.Requisiti(persone, voci)
+    if mansione is None:
+        righe_ = [(None, competenza.pk, competenza.nome, livello)] if competenza is not None else []
+        if righe_:
+            req.livelli = competenze_catalogo.livelli_persone(persone)
+    else:
+        righe_ = [(v, v.catalogo_id, v.nome, mc.richiesto(v, config, livello)) for v in voci]
     out = []
-    for voce in mc.competenze(richiesta.mansione):
-        oggi, serve = suoi.get(voce.catalogo_id, ""), mc.richiesto(voce, config, richiesta.livello)
-        presente = ordinale_livello(oggi) >= ordinale_livello(serve)
-        out.append({"nome": voce.nome, "richiesto": lv(serve), "oggi": lv(oggi), "presente": presente})
+    for voce, catalogo_id, nome, serve in righe_:
+        celle = []
+        for pid in persone:
+            oggi = req.livelli.get((pid, catalogo_id), "")
+            requisito = req.mancante(voce, pid) if voce is not None else ""
+            if requisito and oggi:
+                oggi = LivelloSkm.IN_FORMAZIONE.value
+            manca = bool(requisito) or ordinale_livello(oggi) < ordinale_livello(serve)
+            corso = bool(requisito and voce.corso_id) and (pid, voce.corso_id) not in req.corsi_ok
+            celle.append({"persona": pid, "livello": oggi, "oggi": lv(oggi), "manca": manca, "requisito": requisito,
+                          "corso_manca": voce.corso if corso else None})
+        out.append({"voce": voce, "catalogo_id": catalogo_id, "nome": nome, "livello": serve, "richiesto": lv(serve), "celle": celle})
     return out
+
+
+def fabbisogno(richiesta: R) -> list[dict]:
+    if richiesta.senza_sessione or richiesta.tipo == R.TIPO_LINEA:
+        return []
+    return che_cosa_manca(richiesta.persone_ids, mansione=richiesta.mansione, competenza=richiesta.competenza,
+                          livello=richiesta.livello)
+
+
+def da_formare(tabella) -> int:
+    return sum(1 for riga in tabella for c in riga["celle"] if c["manca"])
 
 
 def passi(richiesta: R) -> list[dict]:
@@ -508,7 +597,7 @@ def passi(richiesta: R) -> list[dict]:
         corrente = {R.STATO_IN_APPROVAZIONE: 1, R.STATO_RESPINTA: 1}.get(richiesta.stato, 3)
     else:
         nomi = [("Richiesta", richiesta.richiedente_nome), ("Approvazione", f"Tocca a {sigla}"),
-                ("Formazione", "Apre la Qualità o HR"), ("Firme di chiusura", firma),
+                ("Formazione", "Sessione aperta da sola"), ("Firme di chiusura", firma),
                 ("Chiusa", "Livello nella skill matrix")]
         corrente = {R.STATO_IN_APPROVAZIONE: 1, R.STATO_RESPINTA: 1, R.STATO_APPROVATA: 2}.get(richiesta.stato, 5)
     out = []

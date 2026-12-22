@@ -16,6 +16,17 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 - Permesso «Anomalie - Gestione NC» disattivato (migrazione `anomalie 0045`); `sistema_gestione 0025` cambia solo le scelte. Le tabelle NC restano nel database fino a un rilascio successivo.
 - Guide in-app, Centro guide, `docs/moduli/anomalie.md` e `smo.md` aggiornati. Serve `collectstatic`.
 
+### Nuova richiesta e sessione formativa secondo lo schema della Qualità (22/12/2026)
+- **Nuova richiesta** in tre passi: persone scelte una volta sola, ruolo → reparto → mansione (o competenza), livello L/U/O oppure 1/2/3. «Che cosa manca» confronta competenze e persone e dice quante righe avrà la sessione (`services/richieste.py`, `views_richieste.py`, `richiesta_nuova.html`, `_richiesta_situazione.html`, `_richiesta_tabella.html`, `richiesta_dettaglio.html`).
+- **La sessione si apre da sola all'approvazione**, con le sole competenze sotto l'obiettivo (`services/sessioni.py`). «Approva e apri la sessione» non serve più.
+- **Modalità**: Pregressa = dichiarazione; Affiancamento (era «Apprendimento») = tutor e MOD.040, con le attività scritte nel portale o il foglio firmato; Corso = corso dal catalogo e almeno una verifica fra presenza, attestato e test.
+- **Valutano** anche il CAR del reparto della mansione e il tutor scelto sulla riga, mai sé stessi (`SessioneRiga.tutor_legacy_id`, migrazione 0335).
+- Nella sessione: livello della mansione prima/adesso/obiettivo e altre mansioni aggiornate (`views_sessioni.py`, `sessione_dettaglio.html`). Guida e test aggiornati, nuovo `tests_acquisizione_competenze.py`.
+
+### Manutenzione: «Registra tutte» nella selezione multipla (22/12/2026)
+- Nella barra delle selezionate (Da fare, Scadenzario, Panoramica, scheda del piano) e nel Calendario «Registra tutte» apre una finestra con data, note e rapporto unico; registra anche le esterne e quelle con documento obbligatorio, dice per nome quelle saltate (`_registra_tutte.html`, `views_maintenance.occurrence_register_bulk`).
+- Guide. Test: `tests_home_manutentore.py`. Nessuna migrazione.
+
 ### Asset: data futura anche per verifiche periodiche e scadenze amministrative (22/12/2026)
 - «Registra» delle scadenze amministrative, conferma dei fogli scansionati delle verifiche e vecchi piani periodici accettano una data futura, fino a un anno, come le manutenzioni (`views/deadlines.py`, `views_verifiche.py`, `views/maintenance_legacy.py` e relativi template).
 - Guide. Test: `tests_home_manutentore.py`. Nessuna migrazione.
@@ -28,7 +39,14 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 - Richieste di informazioni: una mail per persona e OP con tutte le domande, 10 minuti dopo l'ultima domanda sull'OP; la notifica nel portale resta immediata (`anomalie/qualita_mail.py`, `quality_models.py`, migrazione `anomalie 0044_richieste_info_mail_per_op`, `tasks.py`, `static/anomalie/js/src/gestione_anomalie.jsx` + bundle).
 - Tolti i solleciti automatici delle richieste di informazioni; restano quelli dei compiti e delle risposte di cliente/terzista (`anomalie/flusso.py`).
 - Chi riceve la mail «Decisione richiesta» del controllo (capocommessa, CAR, copie) non riceve anche il riepilogo dello stesso invio; chi decide dal link della mail non riceve il riepilogo della propria decisione (`controllo_service.py`, `mail_action_views.py`).
+- Riepilogo modifiche: oggetto uguale per l'OP e intestazioni di conversazione, così Outlook raccoglie i riepiloghi dello stesso OP in una conversazione sola (RDC, cliente e chiuse nella prima riga); non lo riceve chi ha fatto lui tutte le modifiche né l'operatore del controllo (`mail_action_service.py`, `controllo_service.py`, `tests_chiusure.py`).
 - Guida in-app, Centro guide, catalogo notifiche e `docs/moduli/anomalie.md` aggiornati (`guida.py`, `core/guide_moduli/contenuti/anomalie.py`, `notifiche.py`); test in `tests_flusso.py` e `tests_controllo_destinatari.py`.
+
+### Assenze: pagina «Riepilogo» e assenze proprie che non si vedevano (22/12/2026)
+- Corretto: «Le mie richieste» non mostrava le assenze registrate come «COGNOME NOME» senza email (arrivate da SharePoint o dall'import), che il calendario invece mostrava. Ora la persona si riconosce nei due ordini anche in export CSV, modifica ed eliminazione delle proprie, controllo delle sovrapposizioni, limite di flessibilità e divieto di approvare la propria assenza (`assenze/views/_helpers.py`, `eventi.py`, `richieste.py`).
+- «Le mie richieste»: il limite di 40 non taglia più le richieste aperte o future (`prima_aperte`; anche `guida_dinamica.py` e `dashboard/views.py`).
+- `/assenze/` diventa «Riepilogo»: le mie assenze, richieste in sospeso, certificazioni presenza; per chi vede reparto o azienda anche coda da decidere e assenti dei prossimi 7 giorni (`assenze/riepilogo.py`, `menu.html`, `riepilogo.css`, `subnav.html`).
+- Test `tests_nome_due_ordini.py`, `tests_riepilogo.py`; guida e `docs/moduli/assenze.md`. Nessuna migrazione; serve `collectstatic`.
 
 ### Manutenzione: home del manutentore, «Fatta oggi», date future, via «Crea ordine di lavoro» (22/12/2026)
 - Home e «Le mie attività»: per chi ha il permesso «Esegui manutenzioni» la prima sezione è «Manutenzione», con interventi urgenti, manutenzioni e adempimenti scaduti o entro 7 giorni, «Registra» e «✓ Fatta oggi» (`assets/services/home_manutentore.py`, `dashboard/views_mie_attivita.py`, `mie_attivita_blocco.html`, `mie_attivita.css`, `mie_attivita.js`).

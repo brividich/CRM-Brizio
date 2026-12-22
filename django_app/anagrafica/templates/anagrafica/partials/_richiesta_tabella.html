@@ -1,0 +1,18 @@
+{# Competenze × persone: livello di oggi, in arancio le celle da formare (services.richieste.che_cosa_manca). #}
+<div class="es-tab-wrap" data-fm-table-skip="1" data-mcards-off><table class="es-s-tab rq-tb">
+  <thead><tr><th>Competenza</th>{% if obiettivo_colonna %}<th>Serve</th>{% endif %}{% for p in persone %}<th>{{ p.nome }}</th>{% endfor %}</tr></thead>
+  <tbody>{% for r in tabella %}<tr>
+    <td><b>{{ r.nome }}</b>{% if r.percorso %}<small>Percorso: {{ r.percorso }}</small>{% endif %}</td>
+    {% if obiettivo_colonna %}<td><span class="es-s-lv"><b class="es-s-lv-{{ r.richiesto.codice }}">{{ r.richiesto.codice }}</b></span></td>{% endif %}
+    {% for c in r.celle %}<td class="{% if c.manca %}rq-manca{% endif %}"><span class="es-s-lv"><b class="es-s-lv-{{ c.oggi.codice|default:'n' }}">{{ c.oggi.codice|default:"–" }}</b></span>
+      {% if c.requisito %}<small>Manca: {{ c.requisito }}</small>{% endif %}
+      {% if c.iscrizione %}<small>Edizione {{ c.iscrizione.sessione.codice_sessione }}: {{ c.iscrizione.get_stato_display|lower }}</small>{% endif %}
+      {% if puo_iscrivere and c.da_iscrivere %}<form method="post" action="{% url 'anagrafica:formazione_rinnovo_da_scadenzario' %}" class="rq-sit-iscrivi">{% csrf_token %}
+        <input type="hidden" name="corso_id" value="{{ c.corso_manca.pk }}"><input type="hidden" name="dipendenti_selezionati" value="{{ c.persona }}"><input type="hidden" name="back" value="{{ torna_qui }}">
+        <button type="submit" class="rq-btn rq-btn-s" title="Scegli un'edizione già pianificata del corso «{{ c.corso_manca.titolo }}» o creane una nuova. A corso completato la riga della sessione si compila da sola.">Iscrivi a un'edizione</button>
+      </form>{% endif %}</td>{% endfor %}
+  </tr>{% endfor %}
+  {% if livelli_oggi %}<tr class="rq-tb-mansione"><td><b>Livello della mansione oggi</b></td>{% if obiettivo_colonna %}<td></td>{% endif %}{% for x in livelli_oggi %}<td>{% if x.ha %}<b title="{{ x.parola }}">{{ x.livello|default:"–" }}</b>{% if x.sospesa %}<small>sospesa</small>{% endif %}{% else %}<small>non assegnata</small>{% endif %}</td>{% endfor %}</tr>{% endif %}
+  </tbody>
+</table></div>
+<div class="es-s-legenda"><span>Sfondo arancio: da formare</span><span><b>–</b> non ancora valutata</span><span>0 non la possiede · 1 base · 2 autonomo · 3 esperto</span></div>

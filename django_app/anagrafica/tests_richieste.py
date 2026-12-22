@@ -172,8 +172,8 @@ class VedereTests(_Scenario):
     def test_fabbisogno_confronta_richiesto_e_oggi(self):
         r = self._ram(mansione_id=self.fresa.pk, livello="O")
         riga = svc.fabbisogno(r)[0]
-        self.assertEqual((riga["nome"], riga["richiesto"]["codice"], riga["oggi"], riga["presente"]),
-                         ("Set-up F1", "3", None, False))
+        self.assertEqual((riga["nome"], riga["richiesto"]["codice"], riga["celle"][0]["oggi"], riga["celle"][0]["manca"]),
+                         ("Set-up F1", "3", None, True))
 
 
 class PagineTests(_Scenario):
@@ -209,21 +209,20 @@ class PagineTests(_Scenario):
 
     def test_situazione_della_persona_e_avvisi(self):
         # rossi ha «Fresa F1» a livello U: avviso, livello proposto O, mansione tra le sue.
-        sit = svc.situazione(self.capo, self.rossi, self.fresa.pk)
+        sit = svc.situazione(self.capo, [self.rossi], mansione_id=self.fresa.pk)
         self.assertIn(self.fresa.pk, [m["id"] for m in sit["mansioni"]])
-        self.assertEqual(sit["scelta"]["livello"], "U")
-        self.assertEqual(sit["scelta"]["livello_proposto"], "O")
-        self.assertEqual([x["chiave"] for x in sit["scelta"]["avvisi"]], ["ha_gia"])
-        # Mansione che non ha: nessun avviso, competenze tutte da colmare.
-        nuova = svc.situazione(self.capo, self.rossi, self.torno.pk)
-        self.assertFalse(nuova["scelta"]["ha"])
-        self.assertEqual(nuova["scelta"]["avvisi"], [])
+        self.assertEqual((sit["livelli_oggi"][0]["livello"], sit["proposto"], sit["livello"]), ("U", "O", "O"))
+        self.assertEqual([x["chiave"] for x in sit["avvisi"]], ["ha_gia"])
+        # Mansione che non ha: nessun avviso, si parte da L.
+        nuova = svc.situazione(self.capo, [self.rossi], mansione_id=self.torno.pk)
+        self.assertEqual((nuova["livelli_oggi"][0]["ha"], nuova["avvisi"], nuova["proposto"]), (False, [], "L"))
         # Richiesta già aperta sulla stessa mansione: avviso col codice.
         aperta = self._ram()
-        self.assertIn(aperta.codice, svc.situazione(self.capo, self.rossi, self.torno.pk)["scelta"]["avvisi"][0]["testo"])
-        # Chi non può chiedere per la persona non vede niente.
-        self.assertIsNone(svc.situazione(self.estraneo, self.rossi, self.fresa.pk))
-        self.assertEqual(svc.livello_successivo(""), "I")
+        self.assertIn(aperta.codice, svc.situazione(self.capo, [self.rossi], mansione_id=self.torno.pk)["avvisi"][0]["testo"])
+        # Chi non può chiedere per la persona non vede niente; in un gruppo restano solo le sue.
+        self.assertIsNone(svc.situazione(self.estraneo, [self.rossi], mansione_id=self.fresa.pk))
+        self.assertEqual([p["id"] for p in svc.situazione(self.capo, [self.verdi, self.rossi])["persone"]], [self.rossi])
+        self.assertEqual(svc.livello_successivo(""), "L")
         self.assertEqual(svc.livello_successivo("O"), "")
 
     def test_pannello_parziale_livello_proposto_e_ritorno(self):
@@ -232,7 +231,7 @@ class PagineTests(_Scenario):
             pannello = self.client.get(reverse("anagrafica:richiesta_nuova"),
                                        {"parziale": "stato", "persona": self.rossi, "mansione": self.fresa.pk})
             self.assertContains(pannello, "ha già questa mansione a livello U")
-            self.assertContains(pannello, 'data-livello-proposto="O"')
+            self.assertContains(pannello, 'data-livello="O"')
             self.assertContains(pannello, 'data-rq-metti-tipo="sospensione"')
             self.assertNotContains(pannello, "{#")
             pagina = self.client.get(reverse("anagrafica:richiesta_nuova"),

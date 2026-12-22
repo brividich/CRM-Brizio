@@ -1,58 +1,37 @@
-{% load anagrafica_extras %}{# Pannello «Situazione della persona» della nuova richiesta (views_richieste.nuova, ?parziale=stato). #}
-<div class="rq-sit" data-rq-sit{% if sit.scelta %} data-livello-proposto="{{ sit.scelta.livello_proposto }}"{% endif %}>
+{# Pannello «Che cosa manca» della nuova richiesta (views_richieste.nuova, ?parziale=stato). #}
+<div class="rq-sit" data-rq-sit data-livello="{{ sit.livello }}">
 {% if not sit %}
-  <p class="rq-nota" style="margin:0">Scegli la persona: qui compaiono le sue mansioni, il livello di oggi e che cosa le manca.</p>
+  <h2 class="es-s-h">Che cosa manca</h2>
+  <p class="es-s-vuoto">Scegli le persone e la mansione: qui compaiono le competenze da formare, persona per persona.</p>
 {% else %}
-  <h2 class="es-s-h">Situazione di {{ sit.nome }}</h2>
-  {% with s=sit.scelta %}
-  {% if s %}
-    {% for av in s.avvisi %}
-    <div class="rq-avviso rq-avviso-{{ av.chiave }}" role="alert">
+  <h2 class="es-s-h">Che cosa manca{% if sit.tabella and not senza_sessione %} <span>{% if sit.competenza %}obiettivo {{ sit.obiettivo }}{% else %}obiettivo {{ sit.livello }}{% if not sit.serve_diverso %}: {% if sit.livello == "O" %}tutte a 3{% else %}tutte almeno a {{ sit.obiettivo }}{% endif %}{% endif %}{% endif %}</span>{% endif %}</h2>
+  {% if sit.avvisi %}<div class="rq-avvisi">{% for av in sit.avvisi %}
+    {% if not senza_sessione or av.chiave == "aperta" %}<div class="rq-avviso rq-avviso-{{ av.chiave }}" role="alert">
       <p>{{ av.testo }}</p>
       <div class="rq-avviso-azioni">
-        {% if av.chiave == "aperta" %}
-          <a class="rq-btn" href="{% url 'anagrafica:richiesta' av.richiesta.pk %}">Apri {{ av.richiesta.codice }}</a>
+        {% if av.chiave == "aperta" %}<a class="rq-btn rq-btn-s" href="{% url 'anagrafica:richiesta' av.richiesta.pk %}">Apri {{ av.richiesta.codice }}</a>
         {% else %}
-          {% if "sospensione" in tipi_ok and not s.sospesa %}<button type="button" class="rq-btn" data-rq-metti-tipo="sospensione">Chiedi la sospensione</button>{% endif %}
-          {% if "rimozione" in tipi_ok %}<button type="button" class="rq-btn" data-rq-metti-tipo="rimozione">Chiedi la rimozione</button>{% endif %}
-          {% if puo_correggere %}<a class="rq-btn" href="{% url 'anagrafica:ruoli_in_blocco' %}?cosa=mansione&amp;mansione={{ s.mansione.pk }}&amp;modo_mansione=assegna&amp;filtro_mansione={{ s.mansione.pk }}&amp;persone={{ sit.persona_id }}{% if s.livello %}&amp;livello={{ s.livello }}{% endif %}" title="Il livello registrato è sbagliato? Cambialo da «Mansioni in blocco», anche per più persone: anteprima e conferma">Cambia il livello registrato</a>{% endif %}
+          {% if "sospensione" in tipi_ok and not av.sospesa %}<button type="button" class="rq-btn rq-btn-s" data-rq-metti-tipo="sospensione">Chiedi la sospensione</button>{% endif %}
+          {% if "rimozione" in tipi_ok %}<button type="button" class="rq-btn rq-btn-s" data-rq-metti-tipo="rimozione">Chiedi la rimozione</button>{% endif %}
+          {% if puo_correggere %}<a class="rq-btn rq-btn-s" href="{% url 'anagrafica:ruoli_in_blocco' %}?cosa=mansione&amp;mansione={{ sit.mansione.pk }}&amp;modo_mansione=assegna&amp;filtro_mansione={{ sit.mansione.pk }}&amp;persone={{ av.persona }}{% if av.livello %}&amp;livello={{ av.livello }}{% endif %}" title="Il livello registrato è sbagliato? Cambialo da «Mansioni in blocco», anche per più persone: anteprima e conferma">Cambia il livello registrato</a>{% endif %}
         {% endif %}
       </div>
-    </div>
-    {% endfor %}
-    <dl class="rq-sit-dati">
-      <div><dt>Mansione:</dt><dd>{{ s.mansione.nome }}</dd></div>
-      <div><dt>Livello di oggi:</dt><dd>{% if s.ha %}<b>{{ s.livello|default:"—" }}</b> {{ s.parola }}{% if s.sospesa %} · sospesa{% endif %}{% else %}Non assegnata{% endif %}</dd></div>
-      {% if s.esito %}<div><dt>Stato:</dt><dd>{{ s.esito }}</dd></div>{% endif %}
-      {% if s.livello_proposto %}<div><dt>Livello proposto:</dt><dd><b>{{ s.livello_proposto }}</b> {{ s.parola_proposto }}</dd></div>{% endif %}
-    </dl>
-    {% if s.competenze %}
-    <div class="rq-sit-tab" data-fm-table-skip="1" data-mcards-off><table class="es-s-tab">
-      <thead><tr><th>Competenza della mansione</th><th>Richiesto</th><th>Oggi</th><th title="Come la sessione formativa proporrà di acquisirla: si definisce in Mansionario, «Competenze richieste».">Percorso</th></tr></thead>
-      <tbody>{% for c in s.competenze %}<tr{% if c.sotto or c.requisito %} class="rq-sit-manca"{% endif %}>
-        <td>{{ c.nome }}{% if c.requisito %}<small>Manca: {{ c.requisito }}</small>{% elif c.corso_manca %}<small>Corso richiesto: «{{ c.corso_manca.titolo }}» · mancante</small>{% endif %}
-          {% if c.corso_manca and c.iscrizione %}<small>Edizione {{ c.iscrizione.sessione.codice_sessione }}: {{ c.iscrizione.get_stato_display|lower }}</small>{% endif %}
-          {% if puo_iscrivere and c.da_iscrivere %}<form method="post" action="{% url 'anagrafica:formazione_rinnovo_da_scadenzario' %}" class="rq-sit-iscrivi" style="margin-top:4px">{% csrf_token %}
-            <input type="hidden" name="corso_id" value="{{ c.corso_manca.pk }}"><input type="hidden" name="dipendenti_selezionati" value="{{ sit.persona_id }}"><input type="hidden" name="back" value="{{ torna_qui }}">
-            <button type="submit" class="rq-btn rq-btn-s" title="Scegli un'edizione già pianificata del corso «{{ c.corso_manca.titolo }}» o creane una nuova, senza aspettare la sessione formativa. A corso completato la riga della sessione si compila da sola.">Iscrivi a un'edizione</button>
-          </form>{% endif %}</td>
-        <td>{{ c.minimo|livello_num }}</td><td>{{ c.livello|livello_num|default:"—" }}</td><td>{{ c.percorso|default:"—" }}</td>
-      </tr>{% endfor %}</tbody>
-    </table></div>
-    <p class="rq-nota" style="margin:6px 0 0">{% if s.mancanti %}{{ s.mancanti }} competenz{{ s.mancanti|pluralize:"a,e" }} da colmare{% if s.ore_previste %} · {{ s.ore_previste }} ore previste{% endif %}{% if s.fine_prevista %} · aprendo oggi la sessione, fine prevista {{ s.fine_prevista|date:"d/m/Y" }}{% endif %}.{% else %}Nessuna competenza da colmare.{% endif %}</p>
-    {% else %}
-    <p class="rq-nota" style="margin:6px 0 0">La mansione non ha competenze caricate: vale il livello assegnato.</p>
-    {% endif %}
+    </div>{% endif %}{% endfor %}</div>{% endif %}
+  {% if sit.tabella and not senza_sessione %}
+    {% include "anagrafica/partials/_richiesta_tabella.html" with tabella=sit.tabella persone=sit.persone obiettivo_colonna=sit.serve_diverso livelli_oggi=sit.livelli_oggi %}
+    <p class="rq-esito">{% if sit.da_formare %}<b>All'approvazione si apre una sessione con {{ sit.da_formare }} rig{{ sit.da_formare|pluralize:"a,he" }}</b>, solo le competenze sotto l'obiettivo.{% if sit.ore_previste or sit.fine_prevista %} Dal percorso della mansione:{% if sit.ore_previste %} {{ sit.ore_previste }} ore previste{% endif %}{% if sit.fine_prevista %}{% if sit.ore_previste %},{% endif %} fine prevista {{ sit.fine_prevista|date:"d/m/Y" }}{% endif %}.{% endif %}{% else %}<b>Nessuna competenza da formare</b>: la sessione serve solo per le firme.{% endif %}</p>
+  {% elif sit.mansione and not senza_sessione %}
+    <p class="es-s-vuoto">La mansione non ha competenze caricate: la sessione non si apre da sola. <a href="{% url 'anagrafica:mansionario_mansione' sit.mansione.pk %}#competenze">Apri le competenze richieste</a></p>
+  {% elif not sit.mansione and not sit.competenza %}
+    <p class="es-s-vuoto">{% if su_competenza %}Scegli la competenza.{% else %}Scegli la mansione.{% endif %}</p>
   {% endif %}
-  {% endwith %}
-  <h3 class="rq-sit-h3">Mansioni di {{ sit.nome }} <span>{{ sit.mansioni|length }}</span></h3>
-  {% if sit.mansioni %}
-  <div class="rq-sit-mansioni">
-    {% for m in sit.mansioni %}<button type="button" class="rq-sit-m{% if sit.scelta and sit.scelta.mansione.pk == m.id %} is-scelta{% endif %}" data-rq-metti-mansione="{{ m.id }}" title="Parti da questa mansione">
+  {% if sit.sola and not su_competenza %}{% with p=sit.persone.0 %}
+  <h2 class="es-s-h rq-sit-altre">Mansioni di {{ p.nome }} <span>{{ sit.mansioni|length }}</span></h2>
+  {% if sit.mansioni %}<div class="rq-sit-mansioni">
+    {% for m in sit.mansioni %}<button type="button" class="rq-sit-m{% if sit.mansione.pk == m.id %} is-scelta{% endif %}" data-rq-metti-mansione="{{ m.id }}" title="Parti da questa mansione">
       <span class="rq-sit-m-nome">{{ m.nome }}</span>
       <span class="rq-sit-m-liv"><b>{{ m.livello|default:"—" }}</b> {{ m.parola }}{% if m.sospesa %} · sospesa{% else %} · {{ m.esito|lower }}{% endif %}</span>
     </button>{% endfor %}
-  </div>
-  {% else %}<p class="rq-nota" style="margin:0">Nessuna mansione assegnata.</p>{% endif %}
+  </div>{% else %}<p class="es-s-vuoto">Nessuna mansione assegnata.</p>{% endif %}{% endwith %}{% endif %}
 {% endif %}
 </div>

@@ -27,23 +27,22 @@
   <div class="rq-tocca">
     {% if not motivo_non_decide %}
     <div><b>Tocca a te: approvare o respingere la richiesta.</b>
-      <p>{% if r.senza_sessione %}Se approvi, la skill matrix si aggiorna subito.{% elif r.tipo == "aggiunta" %}Se approvi, la persona entra nella mansione in formazione e la Qualità o HR aprono la sessione formativa{% if da_formare %} sulle {{ da_formare }} competenze da formare{% endif %}.{% else %}Se approvi, la Qualità o HR aprono la sessione formativa.{% endif %}</p></div>
+      <p>{% if r.senza_sessione %}Se approvi, la skill matrix si aggiorna subito.{% elif r.tipo == "aggiunta" %}Se approvi, la mansione entra in formazione e {% if avviso_apertura %}la sessione formativa resta da aprire: mancano le competenze richieste.{% else %}si apre la sessione formativa{% if da_formare %} con {{ da_formare }} rig{{ da_formare|pluralize:'a,he' }}, solo le competenze sotto l'obiettivo{% endif %}.{% endif %}{% else %}Se approvi, si apre la sessione formativa.{% endif %}</p></div>
     <form method="post" action="{% url 'anagrafica:richiesta_decidi' r.pk %}">
       {% csrf_token %}
       <input type="text" name="nota" maxlength="500" placeholder="Nota (obbligatoria per respingere)" aria-label="Nota della decisione">
       <button type="submit" class="rq-btn" name="azione" value="respingi">Respingi</button>
       <button type="submit" class="rq-btn rq-btn-p" name="azione" value="approva">Approva</button>
-      {% if puo_approva_apri %}<button type="submit" class="rq-btn" name="azione" value="approva_apri" title="Approva e apre subito la sessione formativa, con una riga per ogni competenza">Approva e apri la sessione</button>{% endif %}
     </form>
     {% else %}
     <div><b>Tocca a {{ sigla }}: approvare o respingere la richiesta.</b><p>{{ motivo_non_decide }}</p></div>
     {% endif %}
   </div>
   {% elif r.stato == "approvata" and sessione %}
-  <div class="rq-tocca"><div><b>Sessione formativa {{ sessione.codice }}: {{ tocca_a }}.</b><p>Il livello cambia nella skill matrix solo alla chiusura della sessione, con le firme.</p></div>
+  <div class="rq-tocca"><div><b>Sessione formativa {{ sessione.codice }}: {{ tocca_a }}.</b><p>Ogni competenza valutata positiva entra subito nella skill matrix.</p></div>
     <a class="rq-btn rq-btn-p" style="margin-left:auto" href="{% url 'anagrafica:sessione' sessione.pk %}">Apri la sessione</a></div>
   {% elif r.stato == "approvata" %}
-  <div class="rq-tocca"><div><b>Tocca alla Qualità o a HR: aprire la sessione formativa.</b><p>{% if not motivo_non_apre %}La sessione parte con una riga per ogni competenza{% if r.tipo == "aggiunta" %} della mansione; quelle che la persona ha già al livello richiesto entrano già valutate{% endif %}.{% else %}Il livello cambia nella skill matrix solo alla chiusura della sessione, con le firme.{% endif %}</p></div>
+  <div class="rq-tocca"><div><b>Tocca alla Qualità o a HR: aprire la sessione formativa.</b><p>{% if not motivo_non_apre %}La sessione parte con le sole competenze sotto l'obiettivo.{% else %}Il livello cambia nella skill matrix solo alla chiusura della sessione, con le firme.{% endif %}</p></div>
     {% if not motivo_non_apre %}<form method="post" action="{% url 'anagrafica:sessione_apri' r.pk %}"{% if avviso_apertura %} data-hub-confirm="La mansione non ha competenze richieste: la sessione nascerebbe senza righe da valutare. Aprirla lo stesso?"{% endif %}>{% csrf_token %}<button type="submit" class="rq-btn rq-btn-p">Apri la sessione formativa</button></form>{% endif %}</div>
   {% if avviso_apertura %}<div class="rq-tocca"><div><b>Prima di aprire la sessione formativa</b><p>{{ avviso_apertura }} <a href="{% url 'anagrafica:mansionario_mansione' r.mansione_id %}#competenze">Apri le competenze richieste</a></p></div></div>{% endif %}
   {% elif r.stato == "evasa" and sessione %}
@@ -73,20 +72,10 @@
     </section>
 
     <div>
-      {% if r.tipo == "aggiunta" %}
+      {% if not r.senza_sessione %}
       <section class="es-s-card">
-        <h2 class="es-s-h">Che cosa serve per la mansione <span>{{ fabbisogno|length }} competenz{{ fabbisogno|length|pluralize:"a,e" }}</span></h2>
-        {% if fabbisogno %}
-        <div class="es-tab-wrap" data-fm-table-skip="1" data-mcards-off><table class="es-s-tab">
-          <thead><tr><th>Competenza</th><th>Richiesto</th><th>Oggi</th><th>Da fare</th></tr></thead>
-          <tbody>{% for f in fabbisogno %}<tr>
-            <td><b>{{ f.nome }}</b></td>
-            <td>{% include "anagrafica/partials/_esplora_livello.html" with l=f.richiesto %}</td>
-            <td>{% include "anagrafica/partials/_esplora_livello.html" with l=f.oggi %}</td>
-            <td>{% if f.presente %}<span class="es-s-stato es-s-stato-ok">Già presente</span>{% else %}<span class="es-s-stato es-s-stato-warning">Da formare</span>{% endif %}</td>
-          </tr>{% endfor %}</tbody>
-        </table></div>
-        <div class="es-s-legenda">{% for l in legenda %}<span><b>{{ l.codice }}</b> {{ l.parola }}</span>{% endfor %}</div>
+        <h2 class="es-s-h">Che cosa manca <span>{% if da_formare %}{{ da_formare }} da formare{% elif tabella %}niente da formare{% endif %}</span></h2>
+        {% if tabella %}{% include "anagrafica/partials/_richiesta_tabella.html" with persone=persone_tabella obiettivo_colonna=1 %}
         {% else %}<p class="es-s-vuoto">Nessuna competenza caricata per questa mansione.</p>{% endif %}
       </section>
       {% endif %}

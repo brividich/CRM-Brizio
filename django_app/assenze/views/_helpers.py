@@ -1005,6 +1005,30 @@ def _week_window(value: datetime) -> tuple[datetime, datetime]:
     return monday, monday + timedelta(days=7)
 
 
+def _varianti_nome(name) -> list[str]:
+    """Il nominativo in MAIUSCOLO in tutti gli ordini «NOME COGNOME» / «COGNOME NOME».
+
+    ``copia_nome`` è scritto nei due modi (le richieste arrivate da SharePoint o
+    dall'import sono «COGNOME NOME», spesso senza email). Le rotazioni delle parole
+    coprono anche nomi e cognomi composti senza sapere dove finisce il nome.
+    """
+    parole = str(name or "").upper().split()
+    return list(dict.fromkeys(" ".join(parole[i:] + parole[:i]) for i in range(len(parole))))
+
+
+def _stesso_nome(a, b) -> bool:
+    """I due nominativi sono la stessa persona, in qualunque ordine siano scritti?"""
+    return " ".join(str(a or "").upper().split()) in _varianti_nome(b)
+
+
+def _where_nome(name) -> tuple[str, list[str]]:
+    """Condizione SQL su ``copia_nome`` per un nominativo (vuota se manca)."""
+    varianti = _varianti_nome(name)
+    if not varianti:
+        return "", []
+    return f"UPPER(LTRIM(RTRIM(COALESCE(copia_nome,'')))) IN ({', '.join(['%s'] * len(varianti))})", varianti
+
+
 def _count_flessibilita_week(
     *,
     person_name: str,
@@ -1018,9 +1042,10 @@ def _count_flessibilita_week(
 
     who_clauses = []
     who_params: list = []
-    if person_name:
-        who_clauses.append("UPPER(COALESCE(copia_nome,'')) = UPPER(%s)")
-        who_params.append(person_name)
+    nome_sql, nome_params = _where_nome(person_name)
+    if nome_sql:
+        who_clauses.append(nome_sql)
+        who_params.extend(nome_params)
     if person_email:
         who_clauses.append("UPPER(COALESCE(email_esterna,'')) = UPPER(%s)")
         who_params.append(person_email)
@@ -1068,10 +1093,12 @@ def _assenza_sovrapposta(
     if not _table_exists("assenze"):
         return None
     if person_name:
-        who_sql, who_param = "UPPER(LTRIM(RTRIM(COALESCE(copia_nome,'')))) = UPPER(%s)", person_name.strip()
+        who_sql, who_params = _where_nome(person_name)
     elif person_email:
-        who_sql, who_param = "UPPER(LTRIM(RTRIM(COALESCE(email_esterna,'')))) = UPPER(%s)", person_email.strip()
+        who_sql, who_params = "UPPER(LTRIM(RTRIM(COALESCE(email_esterna,'')))) = UPPER(%s)", [person_email.strip()]
     else:
+        return None
+    if not who_sql:
         return None
     cols = legacy_table_columns("assenze")
     if not {"id", "tipo_assenza", "data_inizio", "data_fine", "copia_nome" if person_name else "email_esterna"} <= set(cols):
@@ -1080,7 +1107,7 @@ def _assenza_sovrapposta(
     rows = _fetch_all_dict(
         f"SELECT {_quoted_columns(select_cols)} FROM assenze "
         f"WHERE {who_sql} AND data_inizio < %s AND data_fine > %s ORDER BY data_inizio",
-        [who_param, dt_end, dt_start],
+        [*who_params, dt_end, dt_start],
     )
     for row in rows:
         rid = _as_int(row.get("id"))
@@ -2247,15 +2274,21 @@ def _sp_refresh_motivazioni() -> None:
         cache.set(_SP_MOTIVAZIONI_CACHE_KEY, values, timeout=_SP_MOTIVAZIONI_CACHE_TTL)
 
 
-def _load_personal(name: str, email: str, limit: int = 20) -> list[dict]:
+def _load_personal(name: str, email: str, limit: int = 20, *, prima_aperte: bool = False) -> list[dict]:
+    """Le richieste di una persona, dalla più recente.
+
+    ``prima_aperte``: quelle in attesa o non ancora finite vengono prime, così il
+    limite taglia solo lo storico e mai un'assenza futura inserita da tempo.
+    """
     if not _table_exists("assenze"):
         return []
 
     clauses = []
     params: list = []
-    if name:
-        clauses.append("UPPER(COALESCE(copia_nome,'')) = UPPER(%s)")
-        params.append(name)
+    nome_sql, nome_params = _where_nome(name)
+    if nome_sql:
+        clauses.append(nome_sql)
+        params.extend(nome_params)
     if email:
         clauses.append("UPPER(COALESCE(email_esterna,'')) = UPPER(%s)")
         params.append(email)
@@ -2277,7 +2310,11 @@ def _load_personal(name: str, email: str, limit: int = 20) -> list[dict]:
         FROM assenze
         WHERE ({' OR '.join(clauses)})
     """
-    sql = _select_limited(base_sql, "ORDER BY COALESCE(created_datetime, data_inizio) DESC, id DESC", limit)
+    ordine = "COALESCE(created_datetime, data_inizio) DESC, id DESC"
+    if prima_aperte:
+        ordine = f"CASE WHEN COALESCE(moderation_status, 2) = 2 OR data_fine >= %s THEN 0 ELSE 1 END, {ordine}"
+        params.append(timezone.localtime().replace(hour=0, minute=0, second=0, microsecond=0, tzinfo=None))
+    sql = _select_limited(base_sql, f"ORDER BY {ordine}", limit)
     rows = _fetch_all_dict(sql, params)
 
     out = []
@@ -3909,11 +3946,9 @@ def _e_propria_assenza(request, current: dict) -> bool:
     if legacy_user is not None and _as_int(current.get("utente_id")) == int(legacy_user.id):
         return True
     name, email, _ = _legacy_identity(request)
-    rec_nome = str(current.get("copia_nome") or "").strip().upper()
     rec_email = str(current.get("email_esterna") or "").strip().upper()
-    user_nome = str(name or "").strip().upper()
     user_email = str(email or "").strip().upper()
-    return bool((user_email and rec_email == user_email) or (user_nome and rec_nome == user_nome))
+    return bool((user_email and rec_email == user_email) or _stesso_nome(current.get("copia_nome"), name))
 
 
 def _e_mia_richiesta(request, current: dict) -> bool:
@@ -3933,7 +3968,7 @@ def _e_mia_richiesta(request, current: dict) -> bool:
         return rec_username.casefold() == username.casefold()
     if email and rec_email:
         return rec_email.casefold() == email.casefold()
-    return bool(name) and str(current.get("copia_nome") or "").strip().casefold() == str(name).strip().casefold()
+    return _stesso_nome(current.get("copia_nome"), name)
 
 
 def _notify_assenza_modificata(request, record: dict, modifiche: list[dict], *, motivo: str = "") -> None:

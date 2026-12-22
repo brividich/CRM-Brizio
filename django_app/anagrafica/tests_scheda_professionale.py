@@ -223,9 +223,9 @@ class PannelliTests(_Base):
         with self.come(self.capo):
             r = self.pannello("sessioni", self.rossi)
             self.assertEqual(len(r.context["sessioni"]), 2)
-            r = self.pannello("sessioni", self.rossi, tipo="apprendimento")
+            r = self.pannello("sessioni", self.rossi, tipo="affiancamento")
             self.assertEqual([x["cosa"] for x in r.context["sessioni"]], ["Misure"])
-            self.assertContains(r, "tipo=apprendimento")
+            self.assertContains(r, "tipo=affiancamento")
             r = self.pannello("competenze", self.rossi)
             self.assertContains(r, "Lettura disegno")
             self.assertNotContains(r, "{#")
@@ -260,7 +260,7 @@ class ExportTests(_Base):
 
         with mock.patch("anagrafica.services.richieste.attore", return_value=self.capo):
             righe = self._righe("scheda_professionale_sessioni", persona=str(self.rossi))
-            self.assertEqual({r["tipo"] for r in righe}, {"Pregressa", "Apprendimento"})
+            self.assertEqual({r["tipo"] for r in righe}, {"Pregressa", "Affiancamento"})
             self.assertEqual(len(self._righe("scheda_professionale_sessioni", persona=str(self.rossi), tipo="pregressa")), 1)
         with mock.patch("anagrafica.services.richieste.attore", return_value=self.estraneo):
             with self.assertRaises(Http404):

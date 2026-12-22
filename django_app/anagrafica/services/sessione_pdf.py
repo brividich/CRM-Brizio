@@ -108,7 +108,7 @@ def build_pdf(sessione, persona: str) -> bytes:
         testo = (f"{sigla}: firmata da {(sessione.firma_approvatore_nome or '').upper()} il "
                  f"{timezone.localtime(sessione.firma_approvatore_il):%d/%m/%Y} nel portale.")
         if sessione.benestare_mod040:
-            testo += " Visti i registri MOD.040 delle righe in apprendimento."
+            testo += " Visti i registri MOD.040 delle righe in affiancamento."
         story.append(P(testo, styles["body"]))
     else:
         story.append(P(f"{sigla}: Firma {RIGA_VUOTA}   Data ________", styles["body"]))
