@@ -175,20 +175,95 @@ def matrice(reparto_id: int | None = None) -> dict:
     cessati = cessati_legacy_ids()
     in_forza = [(pk, lid) for pk, lid in abil.values_list("pk", "legacy_anagrafica_id") if lid not in cessati]
     abil_ids = [pk for pk, _lid in in_forza]
+    persone_di: dict[int, set[int]] = {}   # mansione → persone in lista
+    for mid, lid in AbilitazioneMacchina.objects.filter(pk__in=abil_ids).values_list("competenza_id", "legacy_anagrafica_id"):
+        persone_di.setdefault(mid, set()).add(lid)
     colonne: dict[int, CompetenzaCatalogo] = {}
+    richieste: set[tuple[int, int]] = set()   # (persona, competenza) chieste da una sua mansione
     # Anche le competenze richieste ma mai valutate: colonna vuota, si vede il buco.
     for v in (VoceMacchinaCatalogo.objects.filter(mansione__abilitazioni__pk__in=abil_ids, attiva=True,
                                                   catalogo__isnull=False).select_related("catalogo").distinct()):
         colonne.setdefault(v.catalogo_id, v.catalogo)
+        richieste.update((lid, v.catalogo_id) for lid in persone_di.get(v.mansione_id, ()))
     persone_ids = sorted({lid for _pk, lid in in_forza})
     celle = {k: lv for k, lv in livelli_persone(persone_ids).items() if k[1] in colonne}
     nomi = {int(r["id"]): naming.nome_completo(r.get("nome"), r.get("cognome"))
             for r in fetch_anagrafica_rows(ids=persone_ids)} if persone_ids else {}
     cols = sorted(colonne.values(), key=lambda c: c.nome.casefold())
     righe = [{"legacy_id": pid, "nome": nomi.get(pid, f"#{pid}"),
-              "livelli": [celle.get((pid, c.pk), "") for c in cols]} for pid in persone_ids]
+              "livelli": [celle.get((pid, c.pk), "") for c in cols],
+              "celle": [(celle.get((pid, c.pk), ""), (pid, c.pk) in richieste) for c in cols]} for pid in persone_ids]
     righe.sort(key=lambda r: r["nome"].casefold())
-    return {"colonne": cols, "righe": righe}
+    mancano = {k for k in richieste if not celle.get(k)}
+    per_colonna: dict[int, int] = {}
+    for _lid, cat in mancano:
+        per_colonna[cat] = per_colonna.get(cat, 0) + 1
+    return {"colonne": cols, "righe": righe, "da_valutare": len(mancano),
+            "da_valutare_colonne": [per_colonna.get(c.pk, 0) for c in cols]}
+
+
+def persone_da_valutare() -> int:
+    """Persone in forza con almeno una competenza chiesta da una loro mansione e mai valutata (Panoramica)."""
+    from .organigramma_albero import cessati_legacy_ids
+
+    chieste: dict[int, set[int]] = {}
+    for mid, cat in VoceMacchinaCatalogo.objects.filter(
+            attiva=True, catalogo__isnull=False, mansione__attiva=True).values_list("mansione_id", "catalogo_id"):
+        chieste.setdefault(mid, set()).add(cat)
+    di_persona: dict[int, set[int]] = {}
+    for lid, mid in AbilitazioneMacchina.objects.filter(in_lista=True, competenza__attiva=True).values_list(
+            "legacy_anagrafica_id", "competenza_id"):
+        if mid in chieste:
+            di_persona.setdefault(lid, set()).update(chieste[mid])
+    if not di_persona:
+        return 0
+    valutate: dict[int, set[int]] = {}
+    for lid, cat in LivelloCompetenza.objects.exclude(livello="").values_list("legacy_anagrafica_id", "catalogo_id"):
+        valutate.setdefault(lid, set()).add(cat)
+    cessati = cessati_legacy_ids()
+    return sum(1 for lid, cats in di_persona.items() if lid not in cessati and cats - valutate.get(lid, set()))
+
+
+MAX_VALUTA = 300
+
+
+@transaction.atomic
+def valuta_persone(legacy_ids, catalogo_id: int, livello: str, *, solo_nuove: bool = False, da: str = "") -> dict:
+    """Lo stesso livello su una competenza per una o più persone, dalla matrice. '' = torna «non valutata».
+
+    Solo chi ha la competenza in una sua mansione, o l'ha già valutata. ``solo_nuove``: chi ha già un livello
+    non si tocca. Ritorna le persone scritte e i livelli sulle mansioni che ne seguono.
+    """
+    from ..models import LivelloSkm
+    from .competenze_ricalcolo import ricalcola
+
+    if livello and livello not in LivelloSkm.values:
+        raise ValueError("Livello non valido.")
+    ids = list(dict.fromkeys(int(i) for i in legacy_ids))
+    if not ids or len(ids) > MAX_VALUTA:
+        raise ValueError(f"Scegli da 1 a {MAX_VALUTA} persone.")
+    cat = CompetenzaCatalogo.objects.filter(pk=catalogo_id).first()
+    if cat is None:
+        raise ValueError("La competenza non c'è più: ricarica la pagina.")
+    voci = {v.mansione_id: v for v in VoceMacchinaCatalogo.objects.filter(
+        catalogo=cat, attiva=True, mansione__attiva=True)}
+    voce_di = {lid: voci[mid] for lid, mid in AbilitazioneMacchina.objects.filter(
+        legacy_anagrafica_id__in=ids, in_lista=True, competenza_id__in=list(voci))
+        .values_list("legacy_anagrafica_id", "competenza_id")}
+    gia = {lid for (lid, c), lv in livelli_persone(ids).items() if c == cat.pk and lv}
+    if fuori := [i for i in ids if i not in voce_di and i not in gia]:
+        raise ValueError(f"Nessuna mansione di {'questa persona' if len(fuori) == 1 else f'{len(fuori)} persone'} chiede "
+                         f"«{cat.nome}»: ricarica la pagina.")
+    scritte = []
+    for lid in ids:
+        if solo_nuove and lid in gia:
+            continue
+        voce = voce_di.get(lid)
+        if scrivi_livello(lid, cat.pk, livello, voce=voce, mansione_id=voce.mansione_id if voce else None,
+                          nome=cat.nome, da=da) is not None:
+            scritte.append(lid)
+    cambi = ricalcola(scritte, motivo="livelli sulle competenze cambiati")["cambi"] if scritte else []
+    return {"scritte": scritte, "cambi": cambi, "nome": cat.nome}
 
 
 # ---------------------------------------------------------------------------

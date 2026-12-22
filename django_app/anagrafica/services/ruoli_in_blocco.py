@@ -139,15 +139,18 @@ def _previsione(p: dict, assegnati: list, ruolo: RuoloOperativo, modo: str, data
 
 
 def esegui(legacy_ids, *, ruolo: RuoloOperativo, modo: str, data, note: str = "", user=None,
-           applica: bool = False) -> list[Esito]:
-    """Anteprima (``applica=False``) o registrazione del cambio per ogni persona scelta."""
+           applica: bool = False, per_id: dict | None = None) -> list[Esito]:
+    """Anteprima (``applica=False``) o registrazione del cambio per ogni persona scelta.
+
+    ``per_id``: le righe di ``persone()`` già lette da chi chiama più volte (un ruolo diverso per gruppo).
+    """
     _controlla(ruolo, modo, data)
     ids = list(dict.fromkeys(int(i) for i in legacy_ids))
     if not ids:
         raise ValueError("Scegli almeno una persona.")
     if len(ids) > MAX_PERSONE:
         raise ValueError(f"Al massimo {MAX_PERSONE} persone alla volta.")
-    per_id = {p["legacy_id"]: p for p in persone()}
+    per_id = per_id if per_id is not None else {p["legacy_id"]: p for p in persone()}
     ruoli = ruoli_in_essere(ids)
     esiti = []
     for lid in ids:

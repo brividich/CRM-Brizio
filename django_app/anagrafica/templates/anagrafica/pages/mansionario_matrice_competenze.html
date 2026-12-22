@@ -9,9 +9,28 @@
 <link rel="stylesheet" href="{% static 'anagrafica/css/mansionario.css' %}">
 <style>
 .mmat th.mmat-col{ writing-mode:vertical-rl; transform:rotate(180deg); white-space:nowrap; font-size:11.5px; padding:8px 4px; max-height:180px; }
-.mmat td.mmat-cel{ text-align:center; padding:4px; }
+.mmat td.c{ text-align:center; padding:3px; min-width:32px; font-size:12px; font-weight:800; color:#fff; }
+.mmat td.c::before{ content:attr(data-n); display:inline-flex; align-items:center; justify-content:center; width:24px; height:24px; border-radius:7px; background:#9aa8bb; }
+.mmat td.c.L::before{ background:#d6a516; } .mmat td.c.U::before{ background:#2f9e6b; } .mmat td.c.O::before{ background:#2f5f89; }
+.mmat td.c.q::before{ content:"?"; background:#fff7e6; border:1px dashed #d69e2e; color:#92610a; box-sizing:border-box; }
+.mmat td.c.x::before{ background:none; width:0; }
+.mmat.scrive td.c:not(.x){ cursor:pointer; }
+.mmat td.c:focus{ outline:2px solid #1f87cd; outline-offset:-2px; }
+.mmat tr.mmat-n th{ text-align:center; padding:4px 2px; }
+.mmat-n button{ border:1px dashed #d69e2e; background:#fff7e6; color:#92610a; border-radius:7px; font:inherit; font-size:11.5px; font-weight:700; padding:2px 6px; cursor:pointer; }
+.mmat .via{ display:none; }
+.mmat-dlg{ border:1px solid var(--border,#d7e0ea); border-radius:14px; padding:20px; width:min(440px,92vw); background:var(--surface,#fff); color:var(--text,#0f172a); }
+.mmat-dlg::backdrop{ background:rgba(15,23,42,.45); }
+.mmat-dlg h2{ margin:0 0 4px; font-size:17px; } .mmat-dlg p{ margin:0 0 14px; font-size:13px; color:var(--text-mid,#475569); }
+.mmat-scelte{ display:grid; gap:8px; margin-bottom:14px; } .mmat-scelte .fmd-btn{ justify-content:flex-start; }
+.mmat-esito{ font-size:12.5px; margin:0 0 10px; min-height:18px; } .mmat-esito.ko{ color:var(--danger,#b91c1c); }
 .mmat td:first-child, .mmat th:first-child{ position:sticky; left:0; background:var(--fmd-card, #fff); z-index:1; }
 /* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .mmat td.c.q::before{background:rgba(214,158,46,.16);color:#fcd34d}
+body.theme-dark .mmat-n button{background:rgba(214,158,46,.16);color:#fcd34d}
+body.theme-dark .mmat-dlg{background:var(--surface,#fff);color:var(--text,#0f172a)}
+body.theme-dark .mmat-dlg::backdrop{background:rgba(15,23,42,.45)}
+body.theme-dark .mmat-esito.ko{color:#fca5a5}
 body.theme-dark .mmat td:first-child,body.theme-dark .mmat th:first-child{background:var(--fmd-card,var(--surface))}
 </style>
 {% endblock %}
@@ -27,7 +46,7 @@ body.theme-dark .mmat td:first-child,body.theme-dark .mmat th:first-child{backgr
       <div>
         <template data-hub-percorso-gerarchia><a href="{% url 'anagrafica:mansionario' %}">Mansionario</a><span class="fmd-sep"> / </span><a href="{% url 'anagrafica:mansionario_catalogo' %}">Catalogo competenze</a><span class="fmd-sep"> / </span><span class="fmd-cur">Matrice</span></template>
         <h1><svg class="fmd-ico" style="font-size:24px;color:var(--fmd-cyan);"><use href="#i-grid"/></svg>Matrice delle competenze</h1>
-        <p class="fmd-ph-sub">Chi sa fare cosa: per ogni persona in lista il livello su ogni competenza. Le colonne vuote sono competenze richieste che nessuno ha ancora valutato.</p>
+        <p class="fmd-ph-sub">Chi sa fare cosa: per ogni persona in lista il livello su ogni competenza. «?» = la chiede una sua mansione e nessuno l'ha ancora valutata.{% if puo_valutare %} Clic sulla casella per valutare; da tastiera le frecce spostano e 0, 1, 2, 3 scrivono il livello.{% endif %}</p>
       </div>
       <div class="fmd-pagehead-actions">
         <a class="fmd-btn fmd-btn-ghost" href="?formato=xlsx{% if reparto %}&amp;reparto={{ reparto.pk }}{% endif %}"><svg class="fmd-ico"><use href="#i-download"/></svg>Excel</a>
@@ -38,23 +57,26 @@ body.theme-dark .mmat td:first-child,body.theme-dark .mmat th:first-child{backgr
     <section class="fmd-panel fmd-block">
       <div class="fmd-block-head" style="flex-wrap:wrap;gap:8px;">
         <div class="fmd-block-title"><svg class="fmd-ico"><use href="#i-users"/></svg>{{ righe|length }} person{{ righe|length|pluralize:"a,e" }} · {{ colonne|length }} competenz{{ colonne|length|pluralize:"a,e" }}</div>
-        <form method="get" style="display:flex;gap:6px;align-items:center;">
+        <form method="get" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+          <label style="font-size:12.5px;display:inline-flex;gap:6px;align-items:center;"><input type="checkbox" name="solo" value="da_valutare" id="mmat-solo"{% if solo %} checked{% endif %}><span>Solo da valutare (<span id="mmat-n">{{ da_valutare }}</span>)</span></label>
           <label for="mmat-rep" class="fmd-muted" style="font-size:12.5px;">Reparto</label>
-          <select id="mmat-rep" name="reparto" class="fm-input fm-select" onchange="this.form.submit()" style="height:32px;">
+          <select id="mmat-rep" name="reparto" class="fm-input fm-select" onchange="this.form.submit()" style="height:32px;min-width:170px;">
             <option value="">Tutti</option>{% for r in reparti %}<option value="{{ r.pk }}"{% if reparto and reparto.pk == r.pk %} selected{% endif %}>{{ r.nome }}</option>{% endfor %}
           </select>
         </form>
       </div>
       {% if righe and colonne %}
       <p class="fmd-muted" style="font-size:12.5px;margin:6px 0 10px;">Livelli: {% for l in livelli_legenda %}<span class="mns-lv mns-lv-{{ l.valore }}"><b>{{ l.codice }}</b></span> {{ l.parola }}{% if not forloop.last %} · {% endif %}{% endfor %}</p>
+      <p class="mmat-esito" id="mmat-esito" role="status" aria-live="polite"></p>
       <div class="fmd-tablewrap">
-        <table class="fmd-table mmat">
-          <thead><tr><th>Persona</th>{% for c in colonne %}<th class="mmat-col" title="{{ c.nome }}"><a class="fmd-data-link" href="{% url 'anagrafica:mansionario_competenza' c.pk %}">{{ c.nome|truncatechars:34 }}</a></th>{% endfor %}</tr></thead>
+        <table class="fmd-table mmat{% if puo_valutare %} scrive{% endif %}" id="mmat" data-fm-table-skip="1" data-mcards-off>
+          <thead><tr><th>Persona</th>{% for c in colonne %}<th class="mmat-col" data-cat="{{ c.pk }}" title="{{ c.nome }}"><a class="fmd-data-link" href="{% url 'anagrafica:mansionario_competenza' c.pk %}">{{ c.nome|truncatechars:34 }}</a></th>{% endfor %}</tr>
+            {% if da_valutare %}<tr class="mmat-n"><th>Da valutare</th>{% for c, n in testate %}<th>{% if n %}{% if puo_valutare %}<button type="button" title="Valuta insieme chi manca su «{{ c.nome }}»">{{ n }}</button>{% else %}{{ n }}{% endif %}{% endif %}</th>{% endfor %}</tr>{% endif %}</thead>
           <tbody>
             {% for r in righe %}
-            <tr>
+            <tr data-lid="{{ r.legacy_id }}">
               <td><a class="fmd-data-link" href="{% url 'anagrafica:mansionario_persona' r.legacy_id %}">{{ r.nome }}</a></td>
-              {% for lv in r.livelli %}<td class="mmat-cel">{% if lv %}<span class="mns-lv mns-lv-{{ lv }}"><b>{{ lv|livello_num }}</b></span>{% else %}<span class="fmd-muted">·</span>{% endif %}</td>{% endfor %}
+              {% for lv, req in r.celle %}<td class="c {% if lv %}{{ lv }}{% elif req %}q{% else %}x{% endif %}"{% if lv %} data-n="{{ lv|livello_num }}"{% endif %}></td>{% endfor %}
             </tr>
             {% endfor %}
           </tbody>
@@ -66,4 +88,92 @@ body.theme-dark .mmat td:first-child,body.theme-dark .mmat th:first-child{backgr
     </section>
   </div>
 </div>
+{% if puo_valutare %}
+<dialog class="mmat-dlg" id="mmat-dlg" aria-labelledby="mmat-t">
+  <h2 id="mmat-t"></h2><p id="mmat-s"></p>
+  <div class="mmat-scelte">{% for l in livelli_legenda %}<button type="button" class="fmd-btn fmd-btn-ghost" data-lv="{{ l.valore }}"><b>{{ l.codice }}</b>&nbsp; {{ l.parola }}</button>{% endfor %}
+    <button type="button" class="fmd-btn fmd-btn-ghost" data-lv="" id="mmat-vuoto">Torna «non valutata»</button></div>
+  <button type="button" class="fmd-btn fmd-btn-ghost" data-chiudi>Annulla</button>
+</dialog>
+{% endif %}
+<script>
+(function(){
+  var t=document.getElementById("mmat"); if(!t) return;
+  var teste=t.tHead.rows[0].cells, conta=t.tHead.rows[1], corpo=t.tBodies[0], solo=document.getElementById("mmat-solo"),
+      esito=document.getElementById("mmat-esito"), dlg=document.getElementById("mmat-dlg");
+  function filtra(){
+    var on=solo.checked, col=[];
+    Array.prototype.forEach.call(corpo.rows,function(r){
+      var q=0; for(var i=1;i<r.cells.length;i++) if(r.cells[i].classList.contains("q")){q++;col[i]=1;}
+      r.classList.toggle("via",on&&!q);
+    });
+    Array.prototype.forEach.call(t.rows,function(r){for(var i=1;i<r.cells.length;i++) r.cells[i].classList.toggle("via",on&&!col[i]);});
+  }
+  solo.addEventListener("change",filtra); if(solo.checked) filtra();
+  if(!dlg) return;
+  var scelta=null, num={}, occupato=false;
+  dlg.querySelectorAll("[data-lv]").forEach(function(b){ if(b.dataset.lv) num[b.dataset.lv]=b.querySelector("b").textContent; });
+  function nome(r){return r.cells[0].textContent.trim();}
+  function competenza(i){return teste[i].title;}
+  function scrivibile(c){return c&&c.classList.contains("c")&&!c.classList.contains("x");}
+  function dipingi(c,lv){ c.className="c "+(lv||"q"); if(lv) c.dataset.n=num[lv]; else c.removeAttribute("data-n"); }
+  function ricontate(i){
+    var n=corpo.querySelectorAll("td.q").length; document.getElementById("mmat-n").textContent=n;
+    if(!conta) return; var k=0; Array.prototype.forEach.call(corpo.rows,function(r){if(r.cells[i].classList.contains("q"))k++;});
+    var b=conta.cells[i].querySelector("button"); if(b){b.textContent=k; b.hidden=!k;}
+  }
+  function salva(celle,i,lv,nuove){
+    if(occupato||!celle.length) return; occupato=true;
+    var d=new FormData(); d.append("competenza",teste[i].dataset.cat); d.append("livello",lv); if(nuove) d.append("solo_nuove","1");
+    celle.forEach(function(c){d.append("persone",c.parentNode.dataset.lid);});
+    esito.className="mmat-esito"; esito.textContent="Salvo…";
+    fetch("{% url 'anagrafica:mansionario_matrice_valuta' %}",{method:"POST",body:d,credentials:"same-origin",
+      headers:{"X-CSRFToken":"{{ csrf_token }}","X-Requested-With":"XMLHttpRequest","Accept":"application/json"}})
+    .then(function(r){return r.json().catch(function(){throw new Error("Sessione scaduta o errore del server: ricarica la pagina.");});})
+    .then(function(j){
+      if(!j.ok) throw new Error(j.errore||"Non salvato.");
+      var fatte={}; j.scritte.forEach(function(x){fatte[x]=1;});
+      celle.forEach(function(c){ if(fatte[c.parentNode.dataset.lid]) dipingi(c,lv); });
+      ricontate(i);
+      var chi=celle.length===1?nome(celle[0].parentNode):j.scritte.length+" persone";
+      var testo=competenza(i)+" · "+chi+": "+(lv?num[lv]:"non valutata");
+      if(j.cambi.length) testo+=". Livello sulla mansione: "+j.cambi.slice(0,4).map(function(x){return x.mansione+" "+x.prima+" → "+x.dopo;}).join(", ")+(j.cambi.length>4?" e altre "+(j.cambi.length-4):"");
+      esito.textContent=testo+".";
+    }).catch(function(e){ esito.className="mmat-esito ko"; esito.textContent=e.message; }).then(function(){occupato=false;});
+  }
+  function apri(celle,i,nuove){
+    scelta={celle:celle,i:i,nuove:nuove};
+    document.getElementById("mmat-t").textContent=competenza(i);
+    document.getElementById("mmat-s").textContent=nuove?"Stesso livello per "+(celle.length===1?"la persona ancora da valutare.":"le "+celle.length+" persone ancora da valutare. Chi ha già un livello non cambia."):nome(celle[0].parentNode);
+    document.getElementById("mmat-vuoto").hidden=nuove||celle[0].classList.contains("q");
+    dlg.showModal();
+  }
+  dlg.addEventListener("click",function(e){
+    var b=e.target.closest("button"); if(!b){ if(e.target===dlg) dlg.close(); return; }
+    dlg.close(); if(!("chiudi" in b.dataset)&&scelta) salva(scelta.celle,scelta.i,b.dataset.lv,scelta.nuove);
+    if(scelta&&!scelta.nuove) scelta.celle[0].focus();
+  });
+  corpo.addEventListener("click",function(e){var c=e.target.closest("td"); if(!scrivibile(c)) return; attiva(c); apri([c],c.cellIndex,false);});
+  if(conta) conta.addEventListener("click",function(e){
+    var b=e.target.closest("button"); if(!b) return; var i=b.closest("th").cellIndex;
+    apri(Array.prototype.map.call(corpo.rows,function(r){return r.cells[i];}).filter(function(c){return c.classList.contains("q");}),i,true);
+  });
+  // Tastiera: una casella sola nel giro del Tab, poi frecce, cifre e Invio.
+  var att=null;
+  function attiva(c){ if(att) att.tabIndex=-1; att=c; c.tabIndex=0; }
+  var prima=corpo.querySelector("td.c:not(.x):not(.via)"); if(prima) attiva(prima);
+  corpo.addEventListener("keydown",function(e){
+    var c=e.target.closest("td.c"); if(!c) return;
+    var dx={ArrowLeft:-1,ArrowRight:1}[e.key]||0, dy={ArrowUp:-1,ArrowDown:1}[e.key]||0;
+    if(dx||dy){
+      e.preventDefault(); var r=c.parentNode, i=c.cellIndex;
+      for(;;){ if(dx) i+=dx; else r=dy>0?r.nextElementSibling:r.previousElementSibling;
+        var n=r&&r.cells[i]; if(!n||i<1) return;
+        if(scrivibile(n)&&!n.classList.contains("via")&&!r.classList.contains("via")){attiva(n);n.focus();return;} }
+    }
+    if(e.key==="Enter"){e.preventDefault();apri([c],c.cellIndex,false);}
+    for(var lv in num) if(num[lv]===e.key&&!e.ctrlKey&&!e.altKey&&!e.metaKey){e.preventDefault();salva([c],c.cellIndex,lv,false);}
+  });
+})();
+</script>
 {% endblock %}
