@@ -249,6 +249,12 @@ class PeriodicCheckRegisterForm(forms.Form):
             "la sua periodicità, altrimenti quella della verifica. Senza periodicità si chiude."
         ),
     )
+    plan_deadlines = forms.ModelMultipleChoiceField(
+        label="Adempimenti nei piani da registrare insieme",
+        queryset=None,
+        required=False,
+        help_text="Si registrano con la data e i documenti di questa verifica; la prossima scadenza la calcola il piano.",
+    )
 
     def __init__(self, *args, check_type: PeriodicCheckType, **kwargs):
         super().__init__(*args, **kwargs)
@@ -266,6 +272,17 @@ class PeriodicCheckRegisterForm(forms.Form):
         ).order_by("_prima", "asset__asset_tag", "due_date", "title")
         field.label_from_instance = lambda d: f"{d.asset.asset_tag} · {d.title} (scade il {d.due_date:%d/%m/%Y})"
         field.widget.attrs["class"] = "js-searchable"
+        from .models import MaintenanceInterventionTemplate, MaintenancePlanAssignment
+
+        piani = self.fields["plan_deadlines"]
+        piani.queryset = MaintenancePlanAssignment.objects.filter(
+            plan__maintenance_type=MaintenanceInterventionTemplate.TYPE_ADMINISTRATIVE, plan__is_active=True,
+            target_type=MaintenancePlanAssignment.TARGET_ASSET, is_active=True, is_excluded=False,
+        ).select_related("asset", "plan").annotate(
+            _prima=Case(When(asset_id=asset_id, then=Value(0)), default=Value(1), output_field=IntegerField())
+        ).order_by("_prima", "asset__asset_tag", "plan__label")
+        piani.label_from_instance = lambda a: f"{a.asset.asset_tag} · {a.plan.label}"
+        piani.widget.attrs["class"] = "js-searchable"
         if not self.is_bound and check_type.administrative_deadline_id:
             field.initial = [check_type.administrative_deadline_id]
         if not self.is_bound:

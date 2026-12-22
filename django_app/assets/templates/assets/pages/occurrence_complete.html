@@ -23,7 +23,9 @@
 
   <div class="md-preview">
     Stato attuale: <span class="md-badge {{ state.badge_class }}">{{ state.label }}</span>.
-    {% if occurrence.original_due_date %}
+    {% if occurrence.assignment.one_time %}
+      Scadenza <strong>unica</strong>: dopo la registrazione non ne nasce un'altra.
+    {% elif occurrence.original_due_date %}
       Manutenzione <strong>rinviata</strong>: la prossima scadenza ripartira' dalla <strong>data di esecuzione</strong> che indichi qui sotto.
     {% elif occurrence.schedule_anchor == "FIXED_CALENDAR" %}
       La prossima scadenza sara' calcolata dalla <strong>scadenza teorica</strong> ({{ occurrence.due_date|date:"d/m/Y" }}): eseguirla in ritardo non sposta il calendario.
@@ -93,7 +95,11 @@
       {% include "assets/components/_md_field.html" with field=form.completed_on %}
       {% include "assets/components/_md_field.html" with field=form.downtime_minutes %}
       {% if form.meter_value %}{% include "assets/components/_md_field.html" with field=form.meter_value %}{% endif %}
+      {% include "assets/components/_md_field.html" with field=form.duration_minutes %}
+      {% if form.cost_eur %}{% include "assets/components/_md_field.html" with field=form.cost_eur %}{% endif %}
       {% if form.report_received_at %}{% include "assets/components/_md_field.html" with field=form.report_received_at %}{% endif %}
+      {% if form.reference_code %}{% include "assets/components/_md_field.html" with field=form.reference_code %}{% endif %}
+      {% if form.document_issued_on %}{% include "assets/components/_md_field.html" with field=form.document_issued_on %}{% endif %}
     </div>
     {% include "assets/components/_md_field.html" with field=form.notes %}
   </fieldset>

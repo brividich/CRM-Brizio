@@ -43,7 +43,8 @@
       </div>
     </div>
     <input type="hidden" name="deadlines_shown" value="1">
-    {% include "assets/components/_md_field.html" with field=form.deadlines %}
+    {% if form.deadlines.field.queryset.exists %}{% include "assets/components/_md_field.html" with field=form.deadlines %}{% endif %}
+    {% if form.plan_deadlines.field.queryset.exists %}{% include "assets/components/_md_field.html" with field=form.plan_deadlines %}{% endif %}
   </fieldset>
 
   {% if item_rows %}

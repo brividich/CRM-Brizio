@@ -729,6 +729,14 @@ def get_asset_maintenance_costs(asset_id: int, today: date | None = None) -> dic
             _kpi_error("conteggio OdL asset")
             return KpiNonDisponibile()
 
+    def _costo_piani(**periodo) -> Decimal:
+        """Costi scritti registrando le manutenzioni dei piani (scadenze amministrative comprese)."""
+        from ..models import MaintenanceOccurrence
+
+        return MaintenanceOccurrence.objects.filter(
+            asset_id=asset_id, status=MaintenanceOccurrence.STATUS_DONE, cost_eur__isnull=False, **periodo,
+        ).aggregate(total=Sum("cost_eur"))["total"] or ZERO
+
     def _deadline_cost(start: date, end: date) -> Decimal:
         try:
             val = (
@@ -742,7 +750,8 @@ def get_asset_maintenance_costs(asset_id: int, today: date | None = None) -> dic
                 .aggregate(total=Sum("cost_eur"))
                 .get("total")
             )
-            return Decimal(str(val)) if val is not None else ZERO
+            return (Decimal(str(val)) if val is not None else ZERO) + _costo_piani(
+                completed_on__gte=start, completed_on__lt=end)
         except Exception:
             _kpi_error("costo scadenze asset")
             return DecimalNonDisponibile()
@@ -777,7 +786,7 @@ def get_asset_maintenance_costs(asset_id: int, today: date | None = None) -> dic
             .aggregate(total=Sum("cost_eur"))
             .get("total")
         )
-        tco_deadlines = Decimal(str(val)) if val is not None else ZERO
+        tco_deadlines = (Decimal(str(val)) if val is not None else ZERO) + _costo_piani()
     except Exception:
         _kpi_error("tco_deadlines")
         tco_deadlines = DecimalNonDisponibile()

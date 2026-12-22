@@ -660,6 +660,17 @@ def _render_asset_qr_landing(request: HttpRequest, asset: Asset, *, public: bool
         .values("id", "title", "due_date")
         .first()
     )
+    from ..models import MaintenanceInterventionTemplate, MaintenanceOccurrence
+    from ..services.deadline_feed import exclude_mirror_occurrences
+
+    dai_piani = (
+        exclude_mirror_occurrences(MaintenanceOccurrence.objects.filter(
+            asset=asset, status=MaintenanceOccurrence.STATUS_OPEN,
+            plan__maintenance_type=MaintenanceInterventionTemplate.TYPE_ADMINISTRATIVE,
+        )).order_by("due_date").values("id", "plan__label", "due_date").first()
+    )
+    if dai_piani and (next_deadline is None or dai_piani["due_date"] < next_deadline["due_date"]):
+        next_deadline = {"id": None, "title": dai_piani["plan__label"], "due_date": dai_piani["due_date"]}
 
     # Stato manutenzione: giorni dall'ultimo intervento
     days_since_last = None
