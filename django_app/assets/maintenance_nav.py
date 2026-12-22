@@ -280,7 +280,7 @@ HELP_TEXTS: dict[str, tuple[str, ...]] = {
     ),
     'interventi': (
         'Tutti gli ordini di lavoro aperti: chi li prende, a che punto sono, cosa li blocca.',
-        "«+ Nuovo intervento» apre un guasto o un lavoro su un asset; «+ Campagna» su piu' asset.",
+        "Un guasto si segnala da «Segnala guasto»; un lavoro straordinario si apre dalla scheda dell'asset con «+ Straordinaria».",
         'Apri un intervento per avviarlo, sospenderlo o chiuderlo con esito e costi.',
     ),
     'storico': (

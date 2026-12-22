@@ -199,8 +199,7 @@ body.theme-dark .cm-page{--cm-card:var(--surface);--cm-line:var(--border);--cm-t
      data-json-url="{% url 'assets:calendario_asset_json' %}"
      data-can-plan="{% if can_plan %}1{% endif %}"
      data-csrf="{{ csrf_token }}"
-     data-reschedule-url="{% url 'assets:occurrence_reschedule' 0 %}"
-     data-new-workorder-url="{% url 'assets:wo_list' %}?create=1">
+     data-reschedule-url="{% url 'assets:occurrence_reschedule' 0 %}">
 
   <section class="cm-card cm-filters" data-tour-step="1" data-tour-title="Cosa vedere" data-tour-text="Accendi e spegni le tipologie; restringi per famiglia, reparto, gruppo ed esecuzione." aria-label="Filtri calendario">
     <div class="cm-row" role="group" aria-label="Tipologia">
@@ -320,7 +319,6 @@ body.theme-dark .cm-page{--cm-card:var(--surface);--cm-line:var(--border);--cm-t
   var canPlan = root.dataset.canPlan === "1";
   var csrf = root.dataset.csrf;
   var rescheduleUrl = root.dataset.rescheduleUrl;
-  var newWorkorderUrl = root.dataset.newWorkorderUrl;
 
   function openDrawer() {
     drawer.classList.add("is-open");
@@ -491,7 +489,6 @@ body.theme-dark .cm-page{--cm-card:var(--surface);--cm-line:var(--border);--cm-t
       drawer.appendChild(list);
     }
     var actions = el("div", { "class": "cm-actions" });
-    actions.appendChild(el("a", { href: newWorkorderUrl }, "+ Nuovo intervento"));
     var plannable = ofDay.filter(function (ev) { return ev.plannable && ev.occurrence_id; });
     if (tray && plannable.length) {
       var all = el("button", { type: "button", "class": "btn btn-secondary" }, "Metti le " + plannable.length + " manutenzioni nella selezione");

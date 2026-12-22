@@ -9,6 +9,10 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Manutenzione: via «+ Nuovo intervento» e «+ Campagna» (22/12/2026)
+- Tolti da Interventi, barra di sezione, Calendario e Cruscotto asset (`workorder_list.html`, `calendario_asset.html`, `asset_dashboard.html`, `views/_helpers_c.py`). Restano «Segnala guasto» e, nella scheda dell'asset, «+ Straordinaria».
+- Guide, `docs/moduli/assets.md`. Nessuna migrazione.
+
 ### Gestione anomalie: meno mail ripetute (22/12/2026)
 - Richieste di informazioni: una mail per persona e OP con tutte le domande, 10 minuti dopo l'ultima domanda sull'OP; la notifica nel portale resta immediata (`anomalie/qualita_mail.py`, `quality_models.py`, migrazione `anomalie 0044_richieste_info_mail_per_op`, `tasks.py`, `static/anomalie/js/src/gestione_anomalie.jsx` + bundle).
 - Tolti i solleciti automatici delle richieste di informazioni; restano quelli dei compiti e delle risposte di cliente/terzista (`anomalie/flusso.py`).
