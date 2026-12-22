@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Formazione: presenze di tutte le giornate a mano, registri di più giornate e su carta (22/12/2026)
+- **Griglia delle presenze** (`/anagrafica/formazione/sessioni/<id>/presenze/`, `views_aula.presenze_griglia`, `services/formazione_presenze.py`): persone in riga, giornate in colonna; una casella per clic, oppure riga, colonna o tutte le vuote insieme; ore scritte a mano, tastiera, «Annulla».
+- **Registro di più giornate**: un file può valere per le giornate scelte (`TrainingAttachment.giornate`).
+- **Documento su carta**: si registra dove si trova, senza file; conta come presente e il fascicolo lo riporta come «su carta».
+- Migrazione `anagrafica 0342`, nessun `collectstatic`. Test: `tests_formazione_presenze_griglia.py`, `tests_formazione_documenti.py`.
+
 ### Formazione: documenti dell'edizione e delle giornate (22/12/2026)
 - **Un riquadro solo** (`services/formazione_allegati.py`, `views_allegati.py`, `components/_documenti.html`): nell'edizione si vedono tutti i documenti, divisi per giornata, con quelli che mancano; nella giornata i suoi e quelli validi per tutta l'edizione.
 - **Senza ricaricare**: più file insieme, trascinamento sulla giornata, Ctrl+V, anteprima di PDF e immagini, sposta, cambia tipo, descrizione, elimina in blocco, ZIP con una cartella per giornata, materiale del corso portato con un clic.

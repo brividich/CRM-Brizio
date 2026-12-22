@@ -935,7 +935,10 @@ GUIDA = {
                     "segnalato. Presenza parziale: valgono le ore scritte, senza ore metà giornata.",
                     "Documenti: nell'edizione si vedono tutti, giornata per giornata, con «Manca: …» dove serve; nella pagina "
                     "della giornata i suoi. Si trascinano sulla giornata; «Scarica tutto» fa uno ZIP. I tipi e quelli "
-                    "obbligatori si scelgono in «⚙ Configura».",
+                    "obbligatori si scelgono in «⚙ Configura». Un registro può valere per «Più giornate…» o essere «È su "
+                    "carta», con scritto dove si trova.",
+                    "Presenze a mano di tutto il corso: «▦ Presenze di tutte le giornate» nel dettaglio dell'edizione, "
+                    "persone in riga e giornate in colonna; «Riempi le vuote» segna solo le caselle senza presenza.",
                 ]),
             ],
         },

@@ -154,6 +154,49 @@ def presenza_rapida(request, sessione_id: int, lezione_id: int):
     return redirect(_url_presenze(sessione_id, lezione_id) + "#lezione-registro")
 
 
+@login_required
+def presenze_griglia(request, sessione_id: int):
+    """Presenze di tutte le giornate in una griglia sola. POST = salvataggio JSON di una cella, di una
+    riga, di una colonna o di tutto (``lezione`` / ``persona`` facoltativi), oppure ``annulla``."""
+    from decimal import Decimal, InvalidOperation
+
+    from .services import formazione_presenze as fp
+    sessione = get_object_or_404(TrainingSession.objects.select_related("corso"), pk=sessione_id)
+    if request.method != "POST":
+        if not _helpers._can_view_formazione(request):
+            messages.error(request, "Non hai i permessi per visualizzare la sezione formazione.")
+            return redirect("anagrafica:index")
+        motivo = _blocco(request, sessione)
+        return render(request, "anagrafica/pages/formazione_presenze_griglia.html", {
+            "sessione": sessione, "motivo_blocco": motivo, "modifica": _puo(request) and not motivo,
+            "dati": fp.griglia(sessione)})
+    if (no := presenze_rifiuto(request, sessione)) is not None:
+        return no
+    dati = request.POST
+    intero = lambda v: int(v) if v and v.isascii() and v.isdigit() and len(v) < 10 else None  # noqa: E731
+    try:
+        if gettoni := dati.getlist("annulla"):
+            esiti = fp.annulla_griglia(sessione, gettoni, request.user)
+        else:
+            ore = None
+            if dati.get("stato") == "PARZIALE":
+                try:
+                    ore = Decimal((dati.get("ore") or "").replace(",", ".")).quantize(Decimal("0.01"))
+                except InvalidOperation:
+                    return JsonResponse({"errore": "Scrivi quante ore ha fatto."}, status=400)
+            esiti = fp.segna_griglia(sessione, dati.get("stato") or "", request.user, ore=ore,
+                                     lezione_id=intero(dati.get("lezione")), persona_id=intero(dati.get("persona")))
+    except (aula.AulaError, InvalidOperation) as exc:
+        return JsonResponse({"errore": str(exc) or "Ore non valide."}, status=400)
+    except fp.FirmateDaConfermare as exc:  # firmata in questo istante dal telefono
+        return JsonResponse({"errore": f"{exc} Ricarica la pagina."}, status=409)
+    for lezione, esito in esiti:
+        presenze_audit(request, lezione, esito)
+    return JsonResponse({"dati": fp.griglia(sessione), "n": sum(len(e.fatti) for _, e in esiti),
+                         "saltati": sum(len(e.saltati) for _, e in esiti),
+                         "annulla": [f"{lz.pk}:{e.annulla}" for lz, e in esiti if e.annulla]})
+
+
 # ── QR d'aula e test ───────────────────────────────────────────────────────
 
 def _url_qr(request, sessione) -> str:

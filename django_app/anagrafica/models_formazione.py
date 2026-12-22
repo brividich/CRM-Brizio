@@ -2312,9 +2312,15 @@ class TrainingAttachment(models.Model):
         max_length=20, default=Tipo.REGISTRO_FIRMATO, db_index=True,
         help_text="Codice di TrainingAttachmentTipo.",
     )
+    giornate = models.ManyToManyField(
+        "anagrafica.TrainingLesson", blank=True, related_name="documenti_condivisi",
+        help_text="Solo senza ``lezione``: le giornate coperte, se non sono tutte. Vuoto = tutta l'edizione.",
+    )
     file = models.FileField(
         upload_to=_training_attachment_upload_to,
         storage=PrivateAnagraficaStorage(),
+        blank=True,
+        help_text="Vuoto = documento su carta: la descrizione dice dove si trova.",
     )
     nome_originale   = models.CharField(max_length=255, blank=True, default="")
     tipo_mime        = models.CharField(max_length=100, blank=True, default="")
@@ -2374,6 +2380,10 @@ class TrainingAttachment(models.Model):
                 name="training_attachment_lezione_richiede_sessione",
             ),
         ]
+
+    @property
+    def su_carta(self) -> bool:
+        return not self.file
 
     def get_tipo_display(self) -> str:
         """Nome configurato del tipo (negli elenchi lo mette già il servizio, senza una query per riga)."""
