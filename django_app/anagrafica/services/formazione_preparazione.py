@@ -459,12 +459,13 @@ def togli_giornate(sessione, ids) -> tuple[list[dict], int]:
 RITIRATO_MOTIVO = "ritirato da questa edizione: si riattiva dalla pagina iscritti"
 
 
-def iscrivi_persone(sessione, ids, user) -> dict:
-    """Iscrive le persone indicate. ``{"iscritti": [id], "saltati": {id: motivo}}``.
+def iscrivi_persone(sessione, ids, user, *, note: str = "", forza: bool = False) -> dict:
+    """Iscrive le persone indicate. ``{"iscritti": [id], "saltati": {id: motivo}}``, più ``nuovi`` (iscritti
+    adesso), ``mancanti`` {id: prerequisiti} di chi è rimasto fuori solo per quelli e ``forzati`` {id: prerequisiti}.
 
     Chi è già iscritto conta come riuscito (un secondo invio non è un errore). Restano
-    fuori, col motivo: ritirati, cessati, sconosciuti e chi non ha i prerequisiti (la
-    forzatura, tracciata, resta nella pagina iscritti)."""
+    fuori, col motivo: ritirati, cessati, sconosciuti e chi non ha i prerequisiti, salvo
+    ``forza`` (solo dalla pagina iscritti: chi chiama traccia ``forzati`` in audit)."""
     from core.legacy_models import AnagraficaDipendente
     from core.persone_tendine import cessati_anagrafica_ids
 
@@ -481,6 +482,9 @@ def iscrivi_persone(sessione, ids, user) -> dict:
         corso=sessione.corso, legacy_anagrafica_id__in=ids)}
     iscritti: list[int] = []
     saltati: dict[int, str] = {}
+    nuovi: list[int] = []
+    fermi: dict[int, list[str]] = {}
+    forzati: dict[int, list[str]] = {}
     with transaction.atomic():
         for lid in ids:
             if gia.get(lid) == "RITIRATO":
@@ -491,14 +495,19 @@ def iscrivi_persone(sessione, ids, user) -> dict:
                 saltati[lid] = "persona non trovata"
             elif lid in cessati:
                 saltati[lid] = "non è più in forza"
-            elif lid in mancanti:
+            elif lid in mancanti and not forza:
+                fermi[lid] = mancanti[lid]
                 saltati[lid] = "senza prerequisiti: " + ", ".join(mancanti[lid])
             else:
                 TrainingEnrollment.objects.get_or_create(
                     sessione=sessione, legacy_anagrafica_id=lid,
-                    defaults={"stato": "ISCRITTO", "iscritto_da": user, "assignment": assegnazioni.get(lid)})
+                    defaults={"stato": "ISCRITTO", "iscritto_da": user, "assignment": assegnazioni.get(lid),
+                              "note": note})
                 iscritti.append(lid)
-    return {"iscritti": iscritti, "saltati": saltati}
+                nuovi.append(lid)
+                if lid in mancanti:
+                    forzati[lid] = mancanti[lid]
+    return {"iscritti": iscritti, "saltati": saltati, "nuovi": nuovi, "mancanti": fermi, "forzati": forzati}
 
 
 def con_presenze(sessione) -> set[int]:
@@ -508,13 +517,14 @@ def con_presenze(sessione) -> set[int]:
                .values_list("legacy_anagrafica_id", flat=True))
 
 
-def togli_persone(sessione, ids) -> dict:
+def togli_persone(sessione, ids, *, anche_ritirati: bool = False) -> dict:
     """Toglie le persone dagli iscritti. ``{"tolti": [dettaglio per l'audit], "saltati": {id: motivo}}``.
-    Chi ha il completamento a libretto resta, come nella pagina iscritti."""
+    Chi ha il completamento a libretto resta. ``anche_ritirati``: dalla pagina iscritti, dove si vedono."""
     from ..models_formazione import TrainingEmployeeRecord
 
-    righe = list(TrainingEnrollment.objects.filter(sessione=sessione, legacy_anagrafica_id__in=list(ids))
-                 .exclude(stato="RITIRATO"))
+    righe = list(TrainingEnrollment.objects.filter(sessione=sessione, legacy_anagrafica_id__in=list(ids)))
+    if not anche_ritirati:
+        righe = [i for i in righe if i.stato != "RITIRATO"]
     a_libretto = set(TrainingEmployeeRecord.objects.filter(enrollment__in=righe).values_list("enrollment_id", flat=True))
     presenze = con_presenze(sessione)
     tolti: list[dict] = []

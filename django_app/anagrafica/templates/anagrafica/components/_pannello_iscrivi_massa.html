@@ -1,7 +1,9 @@
 {% comment %}
 Pannello laterale «Aggiungi iscritti» (iscrizione in blocco a una sessione).
 Contesto: sessione, persone_iscrivibili, opz_reparti, opz_aree, opz_mansioni, conta_iscrivibili.
-Invia a formazione_iscrizione_bulk i campi «dipendenti_selezionati».
+Invia a formazione_iscrizione_bulk i campi «dipendenti_selezionati»; se la pagina offre
+window.iscrittiIscrivi (pagina Iscritti) iscrive senza ricaricare. Chi è già iscritto sta
+nell'elenco ma nascosto: ricompare se viene tolto (evento «iscritti:cambio»).
 {% endcomment %}
 <style>
 .pim-mask{position:fixed;inset:0;background:rgba(12,37,69,.35);z-index:900}
@@ -25,6 +27,7 @@ Invia a formazione_iscrizione_bulk i campi «dipendenti_selezionati».
 .pim-p:hover{background:var(--surface-alt,#f4f7fa)}
 .pim-p[hidden]{display:none}
 .pim-p small{display:block;color:var(--text-mid,#64748b);font-size:11.5px}
+.pim-manca{color:#b45309;font-size:inherit}
 .pim-tag{font-size:11px;font-weight:600;border-radius:999px;padding:2px 8px;white-space:nowrap}
 .pim-tag.da_formare{background:#fff5f5;color:#b91c1c}.pim-tag.in_scadenza{background:#fffbeb;color:#92400e}.pim-tag.in_regola{background:#ecfdf5;color:#065f46}
 .pim-tag.ass{background:#eff6ff;color:#1f6fae}
@@ -34,6 +37,7 @@ body.theme-dark .pim-x{background:rgba(255,255,255,.08);color:var(--text)}
 body.theme-dark .pim-chip[aria-pressed=true]{background:#93c5fd;border-color:#93c5fd;color:#0b1220}
 /* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
 body.theme-dark .pim-t{color:#93c5fd}
+body.theme-dark .pim-manca{color:#fcd34d}
 body.theme-dark .pim-tag.da_formare{background:rgba(229,62,62,.16);color:#fca5a5}
 body.theme-dark .pim-tag.in_scadenza{background:rgba(214,158,46,.16);color:#fcd34d}
 body.theme-dark .pim-tag.in_regola{background:rgba(56,161,105,.18);color:#86efac}
@@ -45,12 +49,12 @@ body.theme-dark .pim-tag.ass{background:rgba(59,130,246,.18);color:#93c5fd}
     {% csrf_token %}{% if request.GET.next %}<input type="hidden" name="next" value="{{ request.GET.next }}">{% endif %}
     <div class="pim-h">
       <div><div class="pim-t">Aggiungi iscritti</div>
-        <div class="pim-sub">{{ sessione.codice_sessione }} · {{ sessione.corso.titolo }} · {{ persone_iscrivibili|length }} dipendenti attivi non ancora iscritti</div></div>
+        <div class="pim-sub">{{ sessione.codice_sessione }} · {{ sessione.corso.titolo }} · <span id="pim-n">{{ conta_iscrivibili.tutti }}</span> dipendenti attivi non ancora iscritti</div></div>
       <button type="button" class="pim-x" data-pim-chiudi aria-label="Chiudi">×</button>
     </div>
     <div class="pim-f">
       <div class="full pim-chips" role="group" aria-label="Rispetto al corso">
-        <button type="button" class="pim-chip" data-pim-stato="" aria-pressed="false">Tutti<span class="n">{{ persone_iscrivibili|length }}</span></button>
+        <button type="button" class="pim-chip" data-pim-stato="" aria-pressed="false">Tutti<span class="n">{{ conta_iscrivibili.tutti }}</span></button>
         <button type="button" class="pim-chip" data-pim-stato="da_formare" aria-pressed="true">Da formare<span class="n">{{ conta_iscrivibili.da_formare }}</span></button>
         <button type="button" class="pim-chip" data-pim-stato="in_scadenza" aria-pressed="false">In scadenza entro 90 gg<span class="n">{{ conta_iscrivibili.in_scadenza }}</span></button>
         <button type="button" class="pim-chip" data-pim-stato="assegnato" aria-pressed="false">Assegnati al corso<span class="n">{{ conta_iscrivibili.assegnati }}</span></button>
@@ -67,15 +71,15 @@ body.theme-dark .pim-tag.ass{background:rgba(59,130,246,.18);color:#93c5fd}
     </div>
     <div class="pim-b">
       {% for d in persone_iscrivibili %}
-      <label class="pim-p" data-nome="{{ d.nome|lower }}" data-reparto="{{ d.reparto|lower }}" data-area="{{ d.area|lower }}" data-mansione="{{ d.mansione|lower }}" data-utente="{% if d.ha_utente %}1{% endif %}" data-stato="{{ d.stato }}" data-assegnato="{% if d.assegnato %}1{% endif %}">
+      <label class="pim-p" data-lid="{{ d.legacy_id }}" data-iscritto="{% if d.iscritto %}1{% endif %}" data-nome="{{ d.nome|lower }}" data-reparto="{{ d.reparto|lower }}" data-area="{{ d.area|lower }}" data-mansione="{{ d.mansione|lower }}" data-utente="{% if d.ha_utente %}1{% endif %}" data-stato="{{ d.stato }}" data-assegnato="{% if d.assegnato %}1{% endif %}">
         <input type="checkbox" name="dipendenti_selezionati" value="{{ d.legacy_id }}">
-        <span><strong>{{ d.nome }}</strong><small>{{ d.reparto|default:"—" }}{% if d.mansione %} · {{ d.mansione }}{% endif %}</small></span>
+        <span><strong>{{ d.nome }}</strong><small>{{ d.reparto|default:"—" }}{% if d.mansione %} · {{ d.mansione }}{% endif %}{% if d.manca %} · <span class="pim-manca">manca: {{ d.manca }}</span>{% endif %}</small></span>
         <span style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;">
           {% if d.assegnato %}<span class="pim-tag ass">Assegnato</span>{% endif %}
           {% if d.stato == "da_formare" %}<span class="pim-tag da_formare">Da formare</span>{% elif d.stato == "in_scadenza" %}<span class="pim-tag in_scadenza">Scade il {{ d.scadenza|date:"d-m-Y" }}</span>{% else %}<span class="pim-tag in_regola">In regola</span>{% endif %}
         </span>
       </label>
-      {% empty %}<p class="pim-sub" style="padding:12px;">Tutti i dipendenti attivi sono già iscritti.</p>{% endfor %}
+      {% endfor %}
       <p class="pim-sub" id="pim-vuota" style="padding:12px;" hidden>Nessun dipendente con questi filtri.</p>
     </div>
     <div class="pim-foot">
@@ -109,11 +113,11 @@ body.theme-dark .pim-tag.ass{background:rgba(59,130,246,.18);color:#93c5fd}
     var soloSenza = document.getElementById('pim-senzautente').checked;
     persone.forEach(function (p) {
       var okStato = !statoSel || (statoSel === 'assegnato' ? p.dataset.assegnato === '1' : p.dataset.stato === statoSel);
-      var ok = okStato && (!t || p.dataset.nome.indexOf(t) !== -1) && (!rep || p.dataset.reparto === rep)
+      var ok = p.dataset.iscritto !== '1' && okStato && (!t || p.dataset.nome.indexOf(t) !== -1) && (!rep || p.dataset.reparto === rep)
             && (!area || p.dataset.area === area) && (!man || p.dataset.mansione === man) && !(soloSenza && p.dataset.utente === '1');
       p.hidden = !ok; if (ok) vis++;
     });
-    var v = document.getElementById('pim-vuota'); if (v) v.hidden = vis > 0 || !persone.length;
+    var v = document.getElementById('pim-vuota'); if (v) v.hidden = vis > 0;
   }
   chips.forEach(function (c) { c.addEventListener('click', function () {
     statoSel = c.dataset.pimStato; chips.forEach(function (x) { x.setAttribute('aria-pressed', x === c ? 'true' : 'false'); }); filtra();
@@ -124,6 +128,30 @@ body.theme-dark .pim-tag.ass{background:rgba(59,130,246,.18);color:#93c5fd}
   document.getElementById('pim-tutti').addEventListener('click', function () { persone.forEach(function (p) { if (!p.hidden) p.querySelector('input').checked = true; }); conta(); });
   document.getElementById('pim-nessuno').addEventListener('click', function () { persone.forEach(function (p) { p.querySelector('input').checked = false; }); conta(); });
   side.addEventListener('change', function (e) { if (e.target.name === 'dipendenti_selezionati') conta(); });
+  function conteggi() {
+    var fuori = [].filter.call(persone, function (p) { return p.dataset.iscritto !== '1'; });
+    chips.forEach(function (c) {
+      var s = c.dataset.pimStato;
+      c.querySelector('.n').textContent = fuori.filter(function (p) { return !s || (s === 'assegnato' ? p.dataset.assegnato === '1' : p.dataset.stato === s); }).length;
+    });
+    document.getElementById('pim-n').textContent = fuori.length;
+  }
+  document.addEventListener('iscritti:cambio', function (e) {
+    persone.forEach(function (p) {
+      var id = +p.dataset.lid;
+      if (e.detail.dentro.indexOf(id) >= 0) { p.dataset.iscritto = '1'; p.querySelector('input').checked = false; }
+      else if (e.detail.fuori.indexOf(id) >= 0) p.dataset.iscritto = '';
+    });
+    conteggi(); filtra(); conta();
+  });
+  side.querySelector('form').addEventListener('submit', function (e) {
+    if (!window.iscrittiIscrivi) return;
+    e.preventDefault();
+    var ids = [].map.call(side.querySelectorAll('.pim-p input:checked'), function (i) { return +i.value; }), nxt = e.target.elements.next;
+    if (!ids.length) return;
+    apri(false);
+    window.iscrittiIscrivi(ids, { next: nxt ? nxt.value : '' });
+  });
   filtra();
   if (location.hash === '#aggiungi-iscritti') apri(true);
 })();

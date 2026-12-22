@@ -1,0 +1,140 @@
+{# Una riga della tabella «Iscrizioni» (più il dettaglio turni/presenze): pagina e risposte JSON. #}
+<tr data-lid="{{ isc.legacy_anagrafica_id }}" data-pk="{{ isc.pk }}" data-nome="{{ isc.nome_dip }}" data-ordine="{{ isc.ordine }}"
+    data-perde="{{ isc.si_perde }}" data-libretto="{% if isc.record_attivo %}1{% endif %}"{% if puo_esiti %} data-dati="{{ isc.dati_modulo }}"{% endif %}>
+  {% if puo_esiti %}<td class="is-sc"><input type="checkbox" aria-label="Scegli {{ isc.nome_dip }}"></td>{% endif %}
+  {% if lezioni %}
+  <td>
+    <button type="button" aria-label="Turni e presenze di {{ isc.nome_dip }}" class="fm-toggle-btn"
+            id="toggle-{{ isc.pk }}"
+            onclick="toggleExpand({{ isc.pk }})">▶</button>
+  </td>
+  {% endif %}
+  <td style="font-weight:500;">{{ isc.nome_dip }}</td>
+  <td data-stato>
+    {% if isc.da_registrare %}<span class="fm-pill fm-pill-warning" title="Verifica superata: manca il completamento a libretto">Da registrare</span>
+    {% elif isc.stato == "ISCRITTO" %}<span class="fm-pill fm-pill-enrolled">Iscritto</span>
+    {% elif isc.stato == "IN_CORSO" %}<span class="fm-pill fm-pill-warning">In corso</span>
+    {% elif isc.stato == "COMPLETATO" %}<span class="fm-pill fm-pill-valid">Completato</span>
+    {% elif isc.stato == "NON_IDONEO" %}<span class="fm-pill fm-pill-expired">Non idoneo</span>
+    {% elif isc.stato == "ASSENTE" %}<span class="fm-pill fm-pill-expired">Assente</span>
+    {% else %}<span class="fm-pill fm-pill-missing">{{ isc.get_stato_display }}</span>{% endif %}
+  </td>
+  <td style="font-size:12px;color:#475569;">
+    {% if isc.ore_frequentate %}{{ isc.ore_frequentate }}h{% else %}—{% endif %}
+  </td>
+  <td style="font-size:12px;color:#475569;">
+    {% if isc.percentuale_presenza %}{{ isc.percentuale_presenza }}%{% else %}—{% endif %}
+  </td>
+  <td style="font-size:12px;">
+    {% if isc.idoneo is None %}—
+    {% elif isc.idoneo %}<span class="fm-pill fm-pill-valid">✓</span>
+    {% else %}<span class="fm-pill fm-pill-expired">✗</span>{% endif %}
+  </td>
+  <td style="font-size:12px;color:#475569;">{{ isc.data_completamento|date:"d-m-Y"|default:"—" }}</td>
+  {% if lezioni %}
+  <td style="font-size:12px;color:#475569;">
+    {% if isc.turni_espliciti %}<span class="fm-pill fm-pill-enrolled" title="Turni assegnati">{{ isc.turni_label }}</span>
+    {% else %}<span style="color:#94a3b8;">Tutte</span>{% endif %}
+  </td>
+  {% endif %}
+  {% if is_editor %}
+  <td>
+    {% if puo_esiti %}
+    <button type="button" class="hr-btn hr-btn-sm" data-modifica>Modifica</button>
+    <button type="button" class="hr-btn hr-btn-sm"
+            title="Carica l'attestato rilasciato dall'organizzatore e chiudi il corso"
+            onclick="openAttestatoIscrizione({{ isc.pk }}, '{{ isc.nome_dip|escapejs }}')">📎 Attestato</button>
+    {% endif %}
+    {% if isc.record_attivo %}
+    {% if puo_esiti %}
+    <details style="display:inline-block;vertical-align:top;">
+      <summary class="hr-btn hr-btn-sm hr-btn-danger" style="list-style:none;cursor:pointer;"
+               title="Annulla il completamento a libretto indicando il motivo (non si cancella)">Annulla compl.</summary>
+      <form method="post" action="{% url 'anagrafica:formazione_record_annulla' isc.record_attivo.pk %}"
+            style="display:flex;gap:6px;margin-top:6px;">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ ritorno }}">
+        <input type="text" name="motivo" required maxlength="500" class="fm-input"
+               placeholder="Motivo dell'annullamento" aria-label="Motivo dell'annullamento">
+        <button type="submit" class="hr-btn hr-btn-sm hr-btn-danger">Conferma</button>
+      </form>
+    </details>
+    {% endif %}
+    {% elif puo_iscrivere %}
+    <button type="button" class="hr-btn hr-btn-sm hr-btn-danger" data-togli title="Togli dagli iscritti" aria-label="Togli {{ isc.nome_dip }} dagli iscritti">✕</button>
+    {% endif %}
+  </td>
+  {% endif %}
+</tr>
+{# ── Riga espandibile: griglia presenze per lezione ──────────────── #}
+{% if lezioni %}
+<tr id="expand-{{ isc.pk }}" class="fm-expand-row" data-fm-detail-row="1" style="display:none;">
+  <td colspan="{% if puo_esiti %}10{% elif is_editor %}9{% else %}8{% endif %}"
+      class="is-dett">
+    <div style="padding:10px 16px 14px;">
+      {% if puo_iscrivere %}
+      {# ── Assegnazione turni (lezioni frequentate) ─────────────────── #}
+      <form method="post" action="{% url 'anagrafica:formazione_iscrizione_turni' sessione.pk isc.pk %}"
+            data-turni style="margin:0 0 14px;">
+        {% csrf_token %}
+        <div style="font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;
+                    letter-spacing:.06em;margin-bottom:6px;">Turni — lezioni frequentate</div>
+        <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;">
+          {% for lz, on in isc.turni_griglia %}
+          <label style="display:flex;align-items:center;gap:5px;font-size:12px;cursor:pointer;font-weight:400;">
+            <input type="checkbox" name="lezioni_turno" value="{{ lz.pk }}" {% if on %}checked{% endif %}
+                   style="width:auto;cursor:pointer;">
+            L{{ lz.numero }} · {{ lz.data|date:"d-m" }} {{ lz.ora_inizio|time:"H:i" }}
+          </label>
+          {% endfor %}
+          <button type="submit" class="hr-btn hr-btn-sm hr-btn-primary">Salva turni</button>
+          <span style="font-size:11px;color:#94a3b8;">Nessuna spunta = tutte le lezioni</span>
+        </div>
+      </form>
+      {% endif %}
+      <div style="font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;
+                  letter-spacing:.06em;margin-bottom:8px;">Griglia presenze per lezione</div>
+      <table class="fm-mini-grid">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Data</th>
+            <th>Argomento</th>
+            <th>Stato presenza</th>
+            <th>Registro</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for lz, stato in isc.lezioni_presenze %}
+          <tr>
+            <td style="color:#94a3b8;">{{ lz.numero }}</td>
+            <td>{{ lz.data|date:"d-m-Y" }}</td>
+            <td>{{ lz.argomento|truncatechars:55 }}</td>
+            <td>
+              {% if stato == "PRESENTE" %}
+                <span class="fm-pill fm-pill-valid" style="font-size:10px;">✓ Presente</span>
+              {% elif stato == "ASSENTE_GIUST" %}
+                <span class="fm-pill fm-pill-warning" style="font-size:10px;">J Giustificato</span>
+              {% elif stato == "ASSENTE_INGIUST" %}
+                <span class="fm-pill fm-pill-expired" style="font-size:10px;">✗ Assente</span>
+              {% elif stato == "PARZIALE" %}
+                <span class="fm-pill fm-pill-warning"
+                      style="font-size:10px;background:#fff7ed;color:#c2410c;border-color:#fed7aa;">P Parziale</span>
+              {% else %}
+                <span style="font-size:11px;color:#94a3b8;">— Non registrata</span>
+              {% endif %}
+            </td>
+            <td>
+              <a href="{% url 'anagrafica:formazione_lezione_presenze' sessione.pk lz.pk %}"
+                 style="font-size:11px;color:#3b82f6;text-decoration:none;">
+                Registro presenze →
+              </a>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </td>
+</tr>
+{% endif %}
