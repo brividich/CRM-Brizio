@@ -340,6 +340,11 @@ urlpatterns = [
         name="occurrence_quick_complete",
     ),
     path(
+        "assets/manutenzione/scadenze/registra-tutte/",
+        views_maintenance.occurrence_register_bulk,
+        name="occurrence_register_bulk",
+    ),
+    path(
         "assets/manutenzione/scadenze/fatte-oggi/",
         views_maintenance.occurrence_quick_complete_bulk,
         name="occurrence_quick_complete_bulk",

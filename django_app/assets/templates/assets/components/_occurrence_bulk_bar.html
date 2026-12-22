@@ -9,7 +9,8 @@
     <span class="md-bulk-count"><span data-md-count>0</span> selezionate</span>
     <button type="button" class="btn btn-sm btn-secondary" data-md-clear>Deseleziona</button>
     <div class="md-field"><label for="md-bulk-date">Fatte il</label><input type="date" id="md-bulk-date" name="completed_on" value="{% now 'Y-m-d' %}" required></div>
-    <button type="submit" class="btn btn-primary" title="Registra le selezionate con questa data, senza note. Restano escluse quelle che richiedono il documento, a contatore o esterne.">&#10003; Segna come fatte</button>
+    {% include "assets/components/_registra_tutte.html" %}
+    <button type="submit" class="btn btn-secondary" title="Registra le selezionate con questa data, senza note. Restano escluse quelle che richiedono il documento, a contatore o esterne.">&#10003; Segna come fatte</button>
   </form>
   <script>
   (function () {

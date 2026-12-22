@@ -1,0 +1,44 @@
+{% comment %}«Registra tutte»: pulsante e finestra dentro il form delle manutenzioni selezionate
+   (_occurrence_bulk_bar, vassoio del Calendario). Stesse caselle e stessa data «Fatte il» del
+   form (campo completed_on); in piu' note e rapporto unico.{% endcomment %}
+<button type="button" class="btn btn-primary" data-rt-apri title="Registra le selezionate con data, note e rapporto: anche quelle con documento obbligatorio ed esterne.">Registra tutte</button>
+<dialog class="rt-dlg" data-rt aria-label="Registra tutte le manutenzioni selezionate">
+  <h2>Registra <span data-rt-n></span></h2>
+  <div class="rt-campo"><label for="rt-data">Fatte il</label><input type="date" id="rt-data" data-rt-data></div>
+  <div class="rt-campo"><label for="rt-note">Note</label><textarea id="rt-note" name="notes" rows="3"></textarea></div>
+  <div class="rt-campo"><label for="rt-file">Rapporto unico</label><input type="file" id="rt-file" name="attachment">
+    <small>Vale per tutte. Serve per quelle con documento obbligatorio. Quelle a contatore si registrano una per una.</small></div>
+  <div class="rt-azioni">
+    <button type="button" class="btn btn-secondary" data-rt-chiudi>Annulla</button>
+    <button type="submit" class="btn btn-primary" data-rt-invia formaction="{% url 'assets:occurrence_register_bulk' %}" formenctype="multipart/form-data">Registra tutte</button>
+  </div>
+</dialog>
+<style>
+.rt-dlg{width:min(480px,calc(100vw - 32px));margin:auto;padding:20px;border:1px solid var(--border);border-radius:14px;background:var(--surface);color:var(--text)}
+.rt-dlg::backdrop{background:rgba(15,23,42,.5)}
+.rt-dlg h2{margin:0 0 14px;font-size:18px}
+.rt-campo{display:grid;gap:4px;margin-bottom:12px}
+.rt-campo label{font-size:13px;font-weight:700}
+.rt-campo input,.rt-campo textarea{width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);font:inherit}
+.rt-campo small{color:var(--text-mid)}
+.rt-azioni{display:flex;justify-content:flex-end;gap:8px}
+</style>
+<script>
+(function () {
+  var dlg = document.currentScript.parentNode.querySelector('[data-rt]');
+  var form = dlg.closest('form'), data = dlg.querySelector('[data-rt-data]');
+  var dataForm = form.querySelector('[name=completed_on]');
+  form.querySelector('[data-rt-apri]').addEventListener('click', function () {
+    var n = parseInt(form.querySelector('[data-md-count],[data-cm-tray-count]').textContent, 10) || 0;
+    dlg.querySelector('[data-rt-n]').textContent = n === 1 ? '1 manutenzione' : n + ' manutenzioni';
+    data.value = dataForm.value;
+    dlg.showModal();
+  });
+  data.addEventListener('input', function () { dataForm.value = data.value; });
+  // Invio nella data: conferma la finestra, non il primo pulsante della barra.
+  data.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); dlg.querySelector('[data-rt-invia]').click(); }
+  });
+  dlg.querySelector('[data-rt-chiudi]').addEventListener('click', function () { dlg.close(); });
+})();
+</script>

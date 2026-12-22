@@ -289,7 +289,8 @@ body.theme-dark .cm-page{--cm-card:var(--surface);--cm-line:var(--border);--cm-t
     </div>
     <div class="cm-tray-fields">
       <div class="cm-field"><label for="cm-tray-date">Fatte il</label><input type="date" id="cm-tray-date" name="completed_on" value="{% now 'Y-m-d' %}" required></div>
-      <button type="submit" class="btn btn-primary" title="Registra le selezionate con questa data, senza note. Restano escluse quelle che richiedono il documento, a contatore o esterne.">&#10003; Segna come fatte</button>
+      {% include "assets/components/_registra_tutte.html" %}
+      <button type="submit" class="btn btn-secondary" title="Registra le selezionate con questa data, senza note. Restano escluse quelle che richiedono il documento, a contatore o esterne.">&#10003; Segna come fatte</button>
       <button type="button" class="btn btn-secondary" data-cm-tray-clear>Svuota</button>
     </div>
   </form>
