@@ -3034,6 +3034,68 @@ def occurrence_quick_complete_bulk(request: HttpRequest) -> HttpResponse:
 
 @login_required
 @require_POST
+def occurrence_register_bulk(request: HttpRequest) -> HttpResponse:
+    """«Registra tutte»: le manutenzioni selezionate con data, note e rapporto unico.
+
+    A differenza di «Segna come fatte» accetta anche le esterne e quelle con documento
+    obbligatorio (se il rapporto c'e'). Ogni manutenzione si chiude per conto suo: chi non
+    si puo' registrare resta aperta e viene detta per nome.
+    """
+    back = _safe_back_url(request, reverse("assets:maintenance_da_fare"))
+    if not can_execute_maintenance(request):
+        return _deny(request, "Non hai i permessi per registrare le manutenzioni.")
+    occurrences = _selected_occurrences(request)
+    if not occurrences:
+        messages.error(request, "Seleziona almeno una manutenzione.")
+        return redirect(back)
+    form = OccurrenceBulkCompletionForm(request.POST, request.FILES)
+    if not form.is_valid():
+        messages.error(request, "Niente registrato. " + " ".join(e for errs in form.errors.values() for e in errs))
+        return redirect(back)
+
+    completed_on = form.cleaned_data["completed_on"]
+    upload = form.cleaned_data.get("attachment") or None
+    allegato = None
+    registrate: list[MaintenanceOccurrence] = []
+    saltate: list[str] = []
+    for occurrence in occurrences:
+        etichetta = f"{occurrence.asset.asset_tag or occurrence.asset.name} · {occurrence.plan.label}"
+        if occurrence.is_meter_based:
+            saltate.append(f"{etichetta} (a contatore: serve il valore letto)")
+            continue
+        try:
+            # Il file si salva una volta sola: le altre riusano lo stesso rapporto.
+            if upload is not None and allegato is None:
+                upload.seek(0)
+            _following, creato = _complete_with_attachment(
+                occurrence,
+                user=request.user,
+                upload=upload if allegato is None else None,
+                shared_attachment=allegato,
+                completed_on=completed_on,
+                notes=form.cleaned_data.get("notes") or "",
+            )
+        except domain.OccurrenceCompletionError as exc:
+            saltate.append(f"{etichetta} ({exc})")
+            continue
+        allegato = allegato or creato
+        registrate.append(occurrence)
+    for work_order in {occ.work_order_id: occ.work_order for occ in registrate if occ.work_order_id}.values():
+        domain.close_workorder_if_complete(work_order, user=request.user)
+
+    if registrate:
+        una = len(registrate) == 1
+        messages.success(
+            request,
+            f"{len(registrate)} manutenzion{'e' if una else 'i'} registrat{'a' if una else 'e'} il {completed_on:%d/%m/%Y}.",
+        )
+    if saltate:
+        messages.warning(request, "Non registrate: " + "; ".join(saltate) + ".")
+    return redirect(back)
+
+
+@login_required
+@require_POST
 def workorder_bulk_action(request: HttpRequest) -> HttpResponse:
     """Azione su piu' OdL selezionati nelle tabelle della Panoramica.
 

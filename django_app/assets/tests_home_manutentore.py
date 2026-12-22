@@ -1,11 +1,13 @@
 """Sezione «Manutenzione» di «Le mie attività», date future e script di «Fatta oggi»."""
+import tempfile
 from datetime import timedelta
 from unittest import mock
 
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import override_settings
 from django.urls import reverse
 
-from assets.models import AssetAdministrativeDeadline, MaintenanceOccurrence, MaintenancePlanAssignment, WorkOrder
+from assets.models import AssetAdministrativeDeadline, MaintenanceInterventionTemplate, MaintenanceOccurrence, MaintenancePlanAssignment, WorkOrder
 from assets.tests_maintenance_ux2 import Ux2TestCase
 
 PERMESSO = "core.acl.user_can_modulo_action"
@@ -99,3 +101,29 @@ class RegistrazioneTests(Ux2TestCase):
         futura = self.today + timedelta(days=6)
         self.client.post(url, {**dati, "execution_date": futura.isoformat()})
         self.assertEqual(scadenza.completions.get().completed_on, futura)
+
+    def test_registra_tutte_con_note_e_rapporto_unico(self):
+        piano = MaintenanceInterventionTemplate.objects.create(
+            code="hm-doc", label="Verifica con verbale", attachment_required=True)
+        doc = MaintenanceOccurrence.objects.create(plan=piano, asset=self.asset2, due_date=self.today, warning_days=30)
+        url = reverse("assets:occurrence_register_bulk")
+        dati = {"occurrence_ids": [self.libera.pk, doc.pk], "completed_on": self.today.isoformat(), "notes": "Giro unico"}
+        with tempfile.TemporaryDirectory() as cartella, override_settings(
+            MEDIA_ROOT=cartella, ASSETS_PRIVATE_ROOT=cartella
+        ):
+            self.client.post(url, {**dati, "occurrence_ids": [doc.pk]})
+            doc.refresh_from_db()
+            self.assertEqual(doc.status, MaintenanceOccurrence.STATUS_OPEN)  # senza rapporto resta aperta
+            self.client.post(url, {**dati, "attachment": SimpleUploadedFile(
+                "rapporto.pdf", b"%PDF-1.4 rapporto", content_type="application/pdf")})
+            for occ in (self.libera, doc):
+                occ.refresh_from_db()
+                self.assertEqual((occ.status, occ.completion_notes), (MaintenanceOccurrence.STATUS_DONE, "Giro unico"))
+                self.assertEqual(occ.attachments.count(), 1)
+
+    def test_registra_tutte_senza_permesso_non_registra(self):
+        with mock.patch("assets.views_maintenance.can_execute_maintenance", return_value=False):
+            self.client.post(reverse("assets:occurrence_register_bulk"), {
+                "occurrence_ids": [self.libera.pk], "completed_on": self.today.isoformat()})
+        self.libera.refresh_from_db()
+        self.assertEqual(self.libera.status, MaintenanceOccurrence.STATUS_OPEN)

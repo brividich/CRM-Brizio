@@ -200,7 +200,8 @@ GUIDA = {
                     "«Manutenzione» mostra lo scadenzario unico, dal più urgente.",
                     "In «Da fare», «✓ Fatta oggi» registra con un tap le manutenzioni semplici (interne, senza documento "
                     "obbligatorio): hai 5 secondi per annullare. Con più righe selezionate: scegli «Fatte il» e premi "
-                    "«Segna come fatte». La data può essere anche futura, fino a un anno: vale anche per verifiche periodiche e scadenze amministrative.",
+                    "«Segna come fatte», oppure «Registra tutte» per aggiungere note e un rapporto unico (vale anche per quelle "
+                    "con documento obbligatorio e le esterne). La data può essere anche futura, fino a un anno: vale anche per verifiche periodiche e scadenze amministrative.",
                     "In home, la prima sezione di «Le mie attività» è «Manutenzione»: urgenti, scadute ed entro 7 giorni, da "
                     "registrare lì (serve il permesso «Esegui manutenzioni»).",
                     "«Il mio turno» è la scheda «Il mio lavoro» di Da fare; i KPI sono nella Panoramica, sotto "

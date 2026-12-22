@@ -9,6 +9,10 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Manutenzione: «Registra tutte» nella selezione multipla (22/12/2026)
+- Nella barra delle selezionate (Da fare, Scadenzario, Panoramica, scheda del piano) e nel Calendario «Registra tutte» apre una finestra con data, note e rapporto unico; registra anche le esterne e quelle con documento obbligatorio, dice per nome quelle saltate (`_registra_tutte.html`, `views_maintenance.occurrence_register_bulk`).
+- Guide. Test: `tests_home_manutentore.py`. Nessuna migrazione.
+
 ### Asset: data futura anche per verifiche periodiche e scadenze amministrative (22/12/2026)
 - «Registra» delle scadenze amministrative, conferma dei fogli scansionati delle verifiche e vecchi piani periodici accettano una data futura, fino a un anno, come le manutenzioni (`views/deadlines.py`, `views_verifiche.py`, `views/maintenance_legacy.py` e relativi template).
 - Guide. Test: `tests_home_manutentore.py`. Nessuna migrazione.
