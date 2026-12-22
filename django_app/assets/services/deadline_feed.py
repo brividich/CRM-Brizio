@@ -611,7 +611,8 @@ def _checks(start: date | None, end: date | None, filters: FeedFilters, today: d
     if filters.group_id:
         qs = qs.filter(system__asset__group_memberships__group_id=filters.group_id)
     if filters.asset_id:
-        qs = qs.filter(system__asset_id=filters.asset_id)
+        # Anche dagli altri asset dell'impianto (es. un estintore dell'antincendio).
+        qs = qs.filter(Q(system__asset_id=filters.asset_id) | Q(system__assets=filters.asset_id))
     rows = []
     for check_type in qs.order_by("next_due_date", "id").distinct()[:1000]:
         register_url = reverse("assets:periodic_check_register", args=[check_type.id])
@@ -635,6 +636,42 @@ def _checks(start: date | None, end: date | None, filters: FeedFilters, today: d
             detail_url=detail_url,
             actions=actions,
             **_asset_fields(asset),
+        ))
+    return rows + _system_documents(start, end, filters, today)
+
+
+def _system_documents(start: date | None, end: date | None, filters: FeedFilters, today: date) -> list[Deadline]:
+    """Documenti con scadenza nel fascicolo degli impianti (stesso permesso delle verifiche)."""
+    from ..models import PeriodicCheckSystemDocument
+    from .impianti import PREAVVISO_DOCUMENTI
+
+    qs = PeriodicCheckSystemDocument.objects.filter(expires_on__isnull=False, system__is_active=True).select_related(
+        "system", "system__asset", "system__asset__asset_category")
+    if start:
+        qs = qs.filter(expires_on__gte=start)
+    if end:
+        qs = qs.filter(expires_on__lte=end)
+    if filters.category_ids is not None:
+        qs = qs.filter(system__asset__asset_category_id__in=filters.category_ids)
+    if filters.reparto:
+        qs = qs.filter(system__asset__reparto=filters.reparto)
+    if filters.group_id:
+        qs = qs.filter(system__asset__group_memberships__group_id=filters.group_id)
+    if filters.asset_id:
+        qs = qs.filter(Q(system__asset_id=filters.asset_id) | Q(system__assets=filters.asset_id))
+    rows = []
+    for doc in qs.order_by("expires_on", "id").distinct()[:500]:
+        url = f"{reverse('assets:periodic_check_system_detail', args=[doc.system_id])}#documenti"
+        rows.append(Deadline(
+            key=f"docimp-{doc.id}",
+            kind=KIND_CHECK,
+            title=f"Documento impianto: {doc.title}",
+            due_date=doc.expires_on,
+            state=_simple_state(doc.expires_on, today, PREAVVISO_DOCUMENTI),
+            target_label="" if doc.system.asset_id else doc.system.name,
+            detail_url=url,
+            actions=[{"label": "Apri impianto", "url": url}],
+            **_asset_fields(doc.system.asset if doc.system.asset_id else None),
         ))
     return rows
 

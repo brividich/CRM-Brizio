@@ -43,6 +43,8 @@ from ..models import (
     PeriodicCheckType,
 )
 
+from .impianti import copre
+
 AZIONE_SPOSTA = "sposta"
 AZIONE_DOPPIONE = "doppione"
 AZIONE_SENZA_PERIODO = "senza_periodo"
@@ -200,7 +202,7 @@ def analizza(*, asset_ids: set[int] | None = None) -> Analisi:
         etichetta = _etichetta(lead)
         verifica = next((collegate[r.id] for r in righe if r.id in collegate), None)
         if verifica is not None:
-            passa = verifica.system.is_active and verifica.system.asset_id == asset_id and verifica.next_due_date
+            passa = verifica.system.is_active and copre(verifica.system, asset_id) and verifica.next_due_date
             analisi.proposte.append(Proposta(
                 chiave, AZIONE_VERIFICA if passa else AZIONE_RESTA, righe, etichetta,
                 verifica=verifica, prossima_del_piano=verifica.next_due_date if passa else None,
