@@ -1,0 +1,119 @@
+{% extends "core/base.html" %}
+{% load static %}
+
+{% block title %}Carica il catalogo delle mansioni | Anagrafica{% endblock %}
+
+{% block extra_head %}
+{% include "anagrafica/components/_hr_restyle.html" %}
+<link rel="stylesheet" href="{% static 'anagrafica/css/formazione_design.css' %}?v=16">
+{% include "anagrafica/components/_rc_stili.html" %}
+{% include "anagrafica/components/_semplice_stili.html" %}
+<style>
+.ct-card { margin:0 0 14px; }
+.ct-pad { padding:14px 16px; font-size:13px; color:#475569; }
+.ct-pad p { margin:0 0 10px; }
+.ct-file { display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+.ct-card select { min-width:240px; max-width:100%; padding:7px 9px; border:1px solid #d7e0ea; border-radius:9px; font-size:13px; background:#fff; color:#0f172a; }
+.ct-manca select { border-color:#f59e0b; background:#fffbeb; }
+.ct-card details { border-top:1px solid #f1f5f9; }
+.ct-card details > summary { cursor:pointer; padding:11px 16px; font-size:13.5px; font-weight:600; color:#0f172a; }
+.ct-card details > summary span { color:#64748b; font-weight:500; margin-left:6px; }
+.ct-card .es-tab-wrap { overflow-x:auto; position:relative; }
+.ct-scorre { max-height:420px; overflow-y:auto; }
+.ct-fine { position:static; }
+@media (max-width:760px) { .ct-barra { position:static; } }
+.ct-barra { position:sticky; bottom:0; display:flex; flex-wrap:wrap; gap:10px; align-items:center; padding:12px 16px; background:#fff; border:1px solid #e2e8f0; border-radius:12px; z-index:2; font-size:13px; color:#475569; }
+.ct-barra span { margin-right:auto; }
+body.theme-dark .ct-pad, body.theme-dark .ct-barra { color:var(--text-mid); }
+body.theme-dark .ct-barra { background:var(--surface); border-color:var(--border); }
+body.theme-dark .ct-card select { background:var(--surface-alt,#0f1b2d); border-color:var(--border); color:var(--text); }
+body.theme-dark .ct-manca select { border-color:#f59e0b; }
+body.theme-dark .ct-card details { border-color:var(--border); }
+body.theme-dark .ct-card details > summary { color:var(--text); }
+</style>
+{% endblock %}
+
+{% block subnav %}{% include "anagrafica/components/subnav.html" %}{% endblock %}
+
+{% block content %}
+<div class="rc-page">
+  {% include "anagrafica/components/flash_messages.html" %}
+  <div class="rc-top">
+    <div>
+      <template data-hub-percorso-gerarchia><a href="{% url 'anagrafica:aree_list' %}">Reparti e capi</a><span class="fmd-sep"> / </span><span class="fmd-cur">Carica il catalogo</span></template>
+      <div class="rc-title">Carica il catalogo delle mansioni</div>
+    </div>
+    <div class="rc-actions"><a class="rc-btn rc-btn-ghost" href="{% url 'guida_modulo' 'anagrafica' %}#catalogo-struttura">? Guida</a></div>
+  </div>
+
+  {% if not r.applicato %}
+  <section class="es-s-card ct-card">
+    <h2 class="es-s-h">File della Qualità {% if nome_file %}<span>{{ nome_file }}</span>{% endif %}</h2>
+    <div class="ct-pad">
+      <p>Excel con il foglio «MEGA MANSIONI». Prima vedi che cosa cambia: niente si salva finché non premi «Carica».</p>
+      <form method="post" enctype="multipart/form-data" class="ct-file">{% csrf_token %}
+        <input type="file" name="file" accept=".xlsx" required aria-label="File Excel del catalogo">
+        <button type="submit" class="rc-btn {% if r %}rc-btn-ghost{% else %}rc-btn-primary{% endif %}">Fai la prova</button>
+      </form>
+    </div>
+  </section>
+  {% endif %}
+
+  {% if r %}
+  {% if not r.applicato %}<form method="post">{% csrf_token %}<input type="hidden" name="sha" value="{{ sha }}">{% endif %}
+  {% if dubbi and not r.applicato %}
+  <section class="es-s-card ct-card">
+    <h2 class="es-s-h">Quale reparto di oggi diventa <span>{{ dubbi|length }}</span></h2>
+    <div class="es-tab-wrap" data-fm-table-skip="1" data-mcards-off><table class="es-s-tab">
+      <thead><tr><th>Reparto del file</th><th>Centro di costo</th><th>Responsabile</th><th>Mansioni</th><th>Oggi è</th></tr></thead>
+      <tbody>{% for x in dubbi %}<tr>
+        <td><b>{{ x.nome }}</b></td><td>{{ x.centro|default:"—" }}</td><td>{{ x.ruolo|default:"—" }}</td><td>{{ x.mansioni }}</td>
+        <td{% if not x.decisa %} class="ct-manca"{% endif %}><input type="hidden" name="rep_chiave" value="{{ x.chiave }}">
+          <select name="rep_valore" aria-label="Reparto di oggi per {{ x.nome }}">
+            {% if not x.decisa %}<option value="">Scegli… (proposta: {{ x.oggi }})</option>{% endif %}
+            <option value="{{ NUOVO }}"{% if x.decisa and not x.area %} selected{% endif %}>È nuovo</option>
+            {% for a in aree_oggi %}<option value="{{ a.pk }}"{% if x.decisa and x.area.pk == a.pk %} selected{% endif %}>{{ a.nome }}{% if a.reparto_id and a.reparto.nome != a.nome %} ({{ a.reparto.nome }}){% endif %}</option>{% endfor %}
+          </select></td>
+      </tr>{% endfor %}</tbody>
+    </table></div>
+  </section>
+  {% endif %}
+  {% if r.simili and not r.applicato %}
+  <section class="es-s-card ct-card">
+    <h2 class="es-s-h">Mansioni con un nome simile a una di oggi <span>{{ r.simili|length }}</span></h2>
+    <div class="es-tab-wrap ct-scorre" data-fm-table-skip="1" data-mcards-off><table class="es-s-tab">
+      <thead><tr><th>Mansione del file</th><th>Reparto</th><th>Che cos'è</th></tr></thead>
+      <tbody>{% for x in r.simili %}<tr>
+        <td><b>{{ x.nome }}</b></td><td>{{ x.reparto }}</td>
+        <td{% if x.scelta is None %} class="ct-manca"{% endif %}><input type="hidden" name="man_chiave" value="{{ x.chiave }}">
+          <select name="man_valore" aria-label="Che cos'è {{ x.nome }}">
+            {% if x.scelta is None %}<option value="">Scegli…</option>{% endif %}
+            <option value="{{ x.simile.pk }}"{% if x.scelta == x.simile.pk %} selected{% endif %}>È «{{ x.simile.nome }}»: tiene persone e livelli</option>
+            <option value="{{ NUOVO }}"{% if x.scelta == NUOVO %} selected{% endif %}>È una mansione nuova</option>
+          </select></td>
+      </tr>{% endfor %}</tbody>
+    </table></div>
+  </section>
+  {% endif %}
+
+  <section class="es-s-card ct-card">
+    <h2 class="es-s-h">{% if r.applicato %}Che cosa è cambiato{% else %}Che cosa cambia{% endif %}</h2>
+    {% for g in gruppi %}<details><summary>{{ g.nome }}<span>{{ g.righe|length }}</span></summary>
+      <div class="es-tab-wrap ct-scorre" data-fm-table-skip="1" data-mcards-off><table class="es-s-tab"><tbody>{% for x in g.righe %}<tr><td>{{ x.azione|capfirst }}</td><td><b>{{ x.oggetto }}</b></td><td>{{ x.dettaglio }}</td></tr>{% endfor %}</tbody></table></div>
+    </details>{% empty %}<p class="es-s-vuoto">Niente: il portale è già come il file.</p>{% endfor %}
+  </section>
+  {% if da_decidere %}
+  <section class="es-s-card ct-card">
+    <h2 class="es-s-h">Resta da guardare <span>{{ da_decidere|length }}</span></h2>
+    <div class="es-tab-wrap ct-scorre" data-fm-table-skip="1" data-mcards-off><table class="es-s-tab"><tbody>{% for x in da_decidere %}<tr><td>{{ x.fase|capfirst }}</td><td><b>{{ x.oggetto }}</b></td><td>{{ x.dettaglio }}</td></tr>{% endfor %}</tbody></table></div>
+  </section>
+  {% endif %}
+  {% if not r.applicato %}
+  <div class="ct-barra"><span>{% if r.sospese %}Mancano {{ r.sospese|length }} scelte.{% else %}Tutte le scelte sono fatte.{% endif %} Capi, persone, livelli e storico di oggi restano.</span>
+    <button type="submit" name="azione" value="prova" class="rc-btn rc-btn-ghost">Aggiorna la prova</button>
+    <button type="submit" name="azione" value="applica" class="rc-btn rc-btn-primary"{% if r.sospese %} disabled title="Prima fai le scelte e premi «Aggiorna la prova»"{% endif %}>Carica</button>
+  </div></form>
+  {% else %}<div class="ct-barra ct-fine"><span></span><a class="rc-btn rc-btn-primary" href="{% url 'anagrafica:aree_list' %}">Vai a Reparti e capi</a></div>{% endif %}
+  {% endif %}
+</div>
+{% endblock %}

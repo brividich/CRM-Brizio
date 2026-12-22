@@ -28,7 +28,7 @@ class SkillMatrixMacchinaViewTests(TestCase):
         resp = self.client.get(self.url)
         self.assertEqual(resp.status_code, 200)
         self.assertContains(resp, "Skill Matrix")
-        self.assertContains(resp, "Nessuna abilitazione macchina")
+        self.assertContains(resp, "Nessuna persona ha ancora una mansione")
 
     def test_render_con_abilitazione(self):
         a = Asset.objects.create(asset_tag="CNC-DM3-1", name="DM3", asset_type="CNC", reparto="Off")
@@ -37,7 +37,7 @@ class SkillMatrixMacchinaViewTests(TestCase):
         resp = self.client.get(self.url)
         self.assertEqual(resp.status_code, 200)
         self.assertContains(resp, "DM3")
-        self.assertNotContains(resp, "Nessuna abilitazione macchina")
+        self.assertNotContains(resp, "Nessuna persona ha ancora una mansione")
 
     def test_export_csv(self):
         a = Asset.objects.create(asset_tag="CNC-DM3-2", name="DM3", asset_type="CNC", reparto="Off")
@@ -129,10 +129,10 @@ class SkillMatrixImpostazioniViewTests(TestCase):
 
 class SkillMatrixNavTests(TestCase):
     def test_voci_menu_create_dalla_migration(self):
-        # Seminate dalla 0072; dal 14/12/2026 (0318) stanno in Qualifiche › Abilitazioni macchina.
+        # Seminate dalla 0072; dal 14/12/2026 (0318) stanno in Qualifiche › Skill Matrix.
         for url_value in ("anagrafica:skill_matrix_macchina", "anagrafica:skm_match_validazione"):
             link = SubnavLinkAnagrafica.objects.filter(url_value=url_value).first()
             self.assertIsNotNone(link, f"voce subnav mancante: {url_value}")
-            self.assertEqual(link.gruppo, "Abilitazioni macchina")
+            self.assertEqual(link.gruppo, "Skill Matrix")
             self.assertEqual(link.categoria.nome, "Qualifiche")
         self.assertEqual(SubnavLinkAnagrafica.objects.filter(url_value="anagrafica:skill_matrix_macchina").count(), 1)

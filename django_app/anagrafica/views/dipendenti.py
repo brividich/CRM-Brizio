@@ -5596,6 +5596,14 @@ def _sync_aziendale_from_reparto(
         az.area_aziendale_id if area_aziendale_id is AREA_NON_SPECIFICATA else area_aziendale_id
     )
 
+    # Un livello solo (services/reparto_unico): l'area è il reparto, nessuno deve sceglierla.
+    if rep is not None:
+        from anagrafica.services import reparto_unico
+
+        gemella = reparto_unico.gemella(rep)
+        if gemella is not None and reparto_unico.attiva():
+            area_candidata_id = gemella.pk
+
     area_id_valido = None
     if area_candidata_id and rep is not None:
         area = AreaAziendale.objects.filter(pk=area_candidata_id, reparto_id=rep.id).first()

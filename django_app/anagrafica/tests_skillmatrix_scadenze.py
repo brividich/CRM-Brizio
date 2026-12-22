@@ -218,4 +218,4 @@ class VoceOrganizzazioneTests(TestCase):
         if not voci:
             self.skipTest("database senza menu")
         self.assertEqual(len(voci), 1)
-        self.assertEqual((voci[0].categoria.nome, voci[0].gruppo), ("Qualifiche", "Abilitazioni macchina"))
+        self.assertEqual((voci[0].categoria.nome, voci[0].gruppo), ("Qualifiche", "Skill Matrix"))

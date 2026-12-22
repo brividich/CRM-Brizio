@@ -44,6 +44,7 @@ def arricchisci(request, ctx: dict, *, da_sistemare, scelto: int | None) -> None
         ruolo = r.ruolo_responsabile.nome if r.ruolo_responsabile_id else ""
         s["riga"] = {
             "centri": ", ".join(sorted(centri.values(), key=str.casefold)),
+            "centro_id": next(iter(centri), None),
             "capo": capi[0] if capi else "",
             "ruolo": ruolo,
             "stato": stato,
@@ -59,7 +60,7 @@ def arricchisci(request, ctx: dict, *, da_sistemare, scelto: int | None) -> None
         campi += [
             ("Ruolo responsabile", ruolo or "Da scegliere"),
             ("Persone", str(s["persone"])),
-            ("Aree", ", ".join(a.nome for a in aree) or "Nessuna"),
+            *([] if ctx["reparto_unico"] else [("Aree", ", ".join(a.nome for a in aree) or "Nessuna")]),
             ("Stato", stato["nome"]),
         ]
         if s["senza_capo"]:

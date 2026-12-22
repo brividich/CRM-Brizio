@@ -977,6 +977,9 @@ def area_create(request):
     if not nome:
         messages.error(request, "Il nome del reparto è obbligatorio.")
         return _helpers._back_to_caller(request, "anagrafica:aree_list")
+    from anagrafica.services import reparto_unico
+
+    unico = reparto_unico.attiva()  # un livello solo: il reparto nasce con la sua area gemella
     obj, created = Reparto.objects.get_or_create(
         nome__iexact=nome,
         defaults={
@@ -987,6 +990,8 @@ def area_create(request):
         },
     )
     if created:
+        if unico:
+            reparto_unico.allinea(obj, centro=_centro_di_costo_da_post(request.POST.get("centro_di_costo")), tocca_centro=True)
         _capo_da_post(request, obj, "caporeparto_legacy_id")
         messages.success(request, f'Reparto "{nome}" creato.')
     else:
@@ -1001,6 +1006,9 @@ def area_edit(request, area_id: int):
     if not _helpers._is_anagrafica_admin(request):
         messages.error(request, "Non hai i permessi per modificare reparti.")
         return _helpers._back_to_caller(request, "anagrafica:aree_list")
+    from anagrafica.services import reparto_unico
+
+    unico = reparto_unico.attiva()
     rep = get_object_or_404(Reparto, pk=area_id)
     nome = (request.POST.get("nome") or "").strip()[:100]
     if not nome:
@@ -1013,7 +1021,14 @@ def area_edit(request, area_id: int):
     nome_prima = Reparto.objects.filter(pk=rep.pk).values_list("nome", flat=True).first()
     if "ruolo_responsabile" in request.POST:  # le Impostazioni non lo mandano: resta com'è
         rep.ruolo_responsabile = _ruolo_responsabile_da_post(request.POST.get("ruolo_responsabile"))
+    if unico and nome_prima and nome_prima.casefold() != nome.casefold() \
+            and Reparto.objects.filter(nome__iexact=nome).exclude(pk=rep.pk).exists():
+        messages.error(request, f'Esiste già un reparto con il nome "{nome}".')
+        return _helpers._back_to_caller(request, "anagrafica:aree_list")
     rep.save()  # segnali_capi: riallinea capi, schede e mapping
+    if unico:
+        reparto_unico.allinea(rep, nome_prima=nome_prima or "", centro=_centro_di_costo_da_post(request.POST.get("centro_di_costo")),
+                              tocca_centro="centro_di_costo" in request.POST)
     if nome_prima and nome_prima != rep.nome:
         from core.models import RepartoCapoMapping
 
@@ -1031,6 +1046,17 @@ def area_delete(request, area_id: int):
         messages.error(request, "Non hai i permessi per eliminare reparti.")
         return _helpers._back_to_caller(request, "anagrafica:aree_list")
     rep = get_object_or_404(Reparto, pk=area_id)
+    from anagrafica.models import DipendenteAnagraficaAziendale
+    from anagrafica.models_skillmatrix import CompetenzaSkm
+    from anagrafica.services import reparto_unico
+
+    gemella = reparto_unico.gemella(rep) if reparto_unico.attiva() else None
+    if gemella is not None:
+        if DipendenteAnagraficaAziendale.objects.filter(area_aziendale=gemella).exists() or \
+                CompetenzaSkm.objects.filter(area=gemella, responsabilita_reparto__isnull=True).exists():
+            messages.error(request, f'Impossibile eliminare: il reparto "{rep.nome}" ha persone o mansioni. Spostale prima.')
+            return _helpers._back_to_caller(request, "anagrafica:aree_list")
+        gemella.delete()
     if rep.aree_aziendali.exists():
         messages.error(request, f'Impossibile eliminare: il reparto "{rep.nome}" ha aree aziendali associate. Riassegna prima le aree.')
         return _helpers._back_to_caller(request, "anagrafica:aree_list")
