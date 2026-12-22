@@ -310,31 +310,13 @@ class TicketWorkorderLinkTests(_TicketFixtureMixin, TestCase):
 
         return self.client.post(reverse(url_name), data=json.dumps(payload), content_type="application/json")
 
-    def test_odl_da_ticket_aperto_ha_origine_ticket_e_prende_in_carico(self):
-        from tickets.models import StatoTicket, TicketStatoLog
-
+    def test_dal_ticket_non_si_creano_piu_odl(self):
         self.client.force_login(self.manager)
         response = self._post_json("tickets:api_crea_workorder", {"ticket_id": self.ticket.pk})
-        self.assertEqual(response.status_code, 200, response.content[:300])
-        wo = WorkOrder.objects.get(ticket=self.ticket)
-        self.assertEqual(wo.origin, WorkOrder.ORIGIN_TICKET)
+        self.assertEqual(response.status_code, 410)
+        self.assertFalse(WorkOrder.objects.filter(ticket=self.ticket).exists())
         self.ticket.refresh_from_db()
-        self.assertEqual(self.ticket.stato, StatoTicket.IN_CARICO)
-        self.assertIsNotNone(self.ticket.data_presa_in_carico)
-        log = TicketStatoLog.objects.get(ticket=self.ticket)
-        self.assertEqual((log.da_stato, log.a_stato), ("APERTA", "IN_CARICO"))
-        self.assertEqual(log.nota, f"Creato intervento #{wo.pk}")
-
-    def test_odl_da_ticket_gia_in_carico_non_cambia_stato(self):
-        from tickets.models import TicketStatoLog
-
-        self.ticket.stato = "IN_ATTESA"
-        self.ticket.save(update_fields=["stato"])
-        self.client.force_login(self.manager)
-        self._post_json("tickets:api_crea_workorder", {"ticket_id": self.ticket.pk})
-        self.ticket.refresh_from_db()
-        self.assertEqual(self.ticket.stato, "IN_ATTESA")
-        self.assertFalse(TicketStatoLog.objects.filter(ticket=self.ticket).exists())
+        self.assertEqual(self.ticket.stato, "APERTA")
 
     def test_api_stato_fa_quello_che_faceva(self):
         from tickets.models import TicketCommento, TicketStatoLog

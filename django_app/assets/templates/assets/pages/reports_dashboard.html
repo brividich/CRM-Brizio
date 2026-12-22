@@ -241,6 +241,7 @@ body.theme-dark .rd-budget-status.missing{color:var(--text-light)}
     <div class="rd-card-body">
       <div class="rd-summary-meta">
         <span>Interventi chiusi: <a href="{{ done_workorders_url }}" title="Apri l’elenco filtrato: interventi chiusi negli ultimi 90 giorni"><strong>{{ done_recent_count }}</strong></a></span>
+        {% if done_ticket_count %}<span>Straordinarie da ticket: <strong>{{ done_ticket_count }}</strong></span>{% endif %}
         <span>Durata media: <strong>{% if avg_duration_minutes %}{{ avg_duration_minutes }} min{% else %}-{% endif %}</strong></span>
         <span>Fermo medio: <strong>{% if avg_downtime_minutes %}{{ avg_downtime_minutes }} min{% else %}-{% endif %}</strong></span>
         <span>Coperti: <strong>{{ covered_count }}</strong></span>
@@ -387,7 +388,7 @@ body.theme-dark .rd-budget-status.missing{color:var(--text-light)}
           <table class="rd-table">
             <thead>
               <tr>
-                <th>Work order</th>
+                <th>Intervento</th>
                 <th>Asset</th>
                 <th>Chiuso il</th>
                 <th>Costo</th>
@@ -397,7 +398,7 @@ body.theme-dark .rd-budget-status.missing{color:var(--text-light)}
             <tbody>
               {% for wo in recent_done_workorders %}
                 <tr>
-                  <td><a href="{% url 'assets:wo_view' wo.id %}">#{{ wo.id }} - {{ wo.title }}</a></td>
+                  <td>{% if wo.is_ticket %}<a href="{{ wo.url }}">{{ wo.display_number }} - {{ wo.title }}</a>{% else %}<a href="{% url 'assets:wo_view' wo.id %}">#{{ wo.id }} - {{ wo.title }}</a>{% endif %}</td>
                   <td>{{ wo.asset.asset_tag }} - {{ wo.asset.name }}</td>
                   <td>{{ wo.closed_at|date:"d-m-Y" }}</td>
                   <td>{{ wo.resolved_total_cost_eur|default:"0" }} €</td>

@@ -4243,48 +4243,8 @@ def api_crea_workorder_da_ticket(request):
     if denied is not None:
         return denied
 
-    if not ticket.asset_id:
-        return _json_err("Il ticket non ha un asset collegato: collegalo prima dal riquadro «Asset collegato».")
-
-    from assets.models import WorkOrder
-
-    title       = (payload.get("title") or ticket.titolo).strip()[:255]
-    description = (payload.get("description") or ticket.descrizione).strip()
-
-    from django.db import transaction
-
-    with transaction.atomic():
-        wo = WorkOrder.objects.create(
-            asset=ticket.asset,
-            ticket=ticket,
-            supplier=ticket.delegato_fornitore,
-            kind=WorkOrder.KIND_CORRECTIVE,
-            origin=WorkOrder.ORIGIN_TICKET,
-            title=title,
-            description=description,
-        )
-        # Aprire l'intervento vuol dire prendere in carico la segnalazione: senza
-        # questo il ticket restava «Aperta» con un OdL gia' al lavoro.
-        if ticket.stato == StatoTicket.APERTA:
-            name, email, _ = _legacy_identity(request)
-            cambia_stato_ticket(
-                ticket,
-                StatoTicket.IN_CARICO,
-                utente_nome=name,
-                utente_email=email,
-                nota=f"Creato intervento #{wo.pk}",
-            )
-
-    wo_url = reverse("assets:wo_view", args=[wo.pk])
-    return JsonResponse({
-        "ok": True,
-        "workorder_id": wo.pk,
-        "workorder_url": wo_url,
-        "numero": wo.pk,
-        "title": wo.title,
-        "asset_name": ticket.asset.name,
-        "asset_tag": ticket.asset.asset_tag,
-    })
+    # Dal 22/12/2026 la straordinaria si gestisce nel ticket: gli OdL restano solo come storico.
+    return _json_err("Gli ordini di lavoro non si creano più: registra il lavoro nel ticket, in «Interventi».", status=410)
 
 
 def _sla_orario_context() -> dict:

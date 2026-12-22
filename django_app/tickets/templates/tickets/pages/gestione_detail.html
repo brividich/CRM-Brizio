@@ -326,18 +326,9 @@
             <div style="position:relative;"><div style="display:flex;gap:6px;margin-bottom:8px;"><button type="button" class="tkt-btn-sm tkt-btn-gray tkt-asset-tog-btn active" id="ag-tog-catalogo" onclick="agToggle('catalogo')" style="padding:6px 11px;border-radius:999px;">Da catalogo</button><button type="button" class="tkt-btn-sm tkt-btn-gray tkt-asset-tog-btn" id="ag-tog-libero" onclick="agToggle('libero')" style="padding:6px 11px;border-radius:999px;">Descrizione libera</button></div><div id="ag-catalogo"><input type="text" id="ag-search" style="width:100%;padding:9px 11px;border:1px solid #e2e8f0;border-radius:10px;font-size:13px;box-sizing:border-box;" placeholder="Nome, n. interno, tag, tipo, modello..." autocomplete="off"><div id="ag-results" style="display:none;position:absolute;z-index:100;left:0;right:0;border:1px solid #e2e8f0;border-radius:12px;background:#fff;margin-top:4px;max-height:220px;overflow-y:auto;font-size:13px;box-shadow:0 10px 30px rgba(15,23,42,.12);"></div></div><div id="ag-libero" style="display:none;"><input type="text" id="ag-libero-input" style="width:100%;padding:9px 11px;border:1px solid #e2e8f0;border-radius:10px;font-size:13px;box-sizing:border-box;" placeholder="Descrizione macchinario/dispositivo..." maxlength="300"></div></div>
             <div style="display:flex;align-items:center;gap:8px;margin-top:12px;flex-wrap:wrap;"><button class="tkt-btn-sm tkt-btn-blue" id="ag-save">Salva</button><span id="ag-status" style="font-size:12px;color:#64748b;"></span></div>
           </div>
-        {% if ticket.delegato_fornitore and not ticket.is_chiuso %}
-        <div class="tkt-card" id="man-straord-card" style="border:1px solid #bae6fd;background:#f0f9ff;">
-          <div class="tkt-card-title" style="color:#0369a1;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
-            <span>Manutenzione straordinaria — {{ ticket.delegato_fornitore.ragione_sociale }}</span>
-            {% if ticket.asset %}<button type="button" class="tkt-btn-sm" id="man-toggle-form" style="background:#0369a1;color:#fff;padding:7px 14px;">+ Apri OdL</button>{% endif %}
-          </div>
-
-          {% if not ticket.asset %}
-          <div style="font-size:13px;color:#64748b;padding:8px 0;">Per aprire un Ordine di Lavoro collega prima un asset dal riquadro <strong>Asset collegato</strong>.</div>
-          {% endif %}
-
-          {% if workorders_generati %}
+        {% if workorders_generati %}
+        <div class="tkt-card" id="man-straord-card">
+          <div class="tkt-card-title">Ordini di lavoro già collegati</div>
           <div style="margin-top:10px;display:flex;flex-direction:column;gap:8px;" id="man-wo-list">
             {% for wo in workorders_generati %}
             <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;background:#fff;border:1px solid #e2e8f0;border-radius:12px;font-size:13px;">
@@ -346,24 +337,6 @@
             </div>
             {% endfor %}
           </div>
-          {% else %}
-          <div id="man-wo-empty" style="font-size:13px;color:#64748b;margin-top:8px;">Nessun OdL collegato a questo ticket.</div>
-          {% endif %}
-
-          {% if ticket.asset %}
-          <div id="man-form" style="display:none;background:#fff;border:1px solid #bae6fd;border-radius:14px;padding:14px;margin-top:14px;">
-            <div style="font-size:12px;font-weight:700;color:#0369a1;margin-bottom:10px;">Nuovo Ordine di Lavoro correttivo</div>
-            <div style="display:grid;grid-template-columns:1fr;gap:10px;">
-              <div class="tkt-field"><label>Titolo OdL</label><input type="text" id="man-title" maxlength="255" value="{{ ticket.titolo }}"></div>
-              <div class="tkt-field"><label>Descrizione</label><textarea id="man-description" rows="3">{{ ticket.descrizione }}</textarea></div>
-            </div>
-            <div style="margin-top:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-              <button type="button" class="tkt-btn-sm tkt-btn-blue" id="man-save">Crea OdL</button>
-              <button type="button" class="tkt-btn-sm tkt-btn-gray" id="man-cancel">Annulla</button>
-              <span id="man-status" style="font-size:12px;color:#64748b;"></span>
-            </div>
-          </div>
-          {% endif %}
         </div>
         {% endif %}
           {% if mappe_ticket %}
@@ -408,7 +381,7 @@
 {% endif %}
 <script>
 const ASSETS=(function(){try{return JSON.parse(document.getElementById("assets-list-data").textContent)||[]}catch(e){return[]}})();
-const TICKET_ID={{ ticket.pk }},CSRF="{{ csrf_token }}",API_COMM="{% url 'tickets:api_commento' %}",API_STATO="{% url 'tickets:api_stato' %}",API_ASSEGNA="{% url 'tickets:api_assegna' %}",API_ASSET="{% url 'tickets:api_asset' %}",API_ANALYTICS="{% url 'tickets:api_analytics' %}",API_INTERVENTO="{% url 'tickets:api_intervento' %}",API_COMPONENTE="{% url 'tickets:api_componente' %}",API_CREA_WORKORDER="{% url 'tickets:api_crea_workorder' %}",DETAIL_TAB_KEY="tickets:gestione-detail:tab";
+const TICKET_ID={{ ticket.pk }},CSRF="{{ csrf_token }}",API_COMM="{% url 'tickets:api_commento' %}",API_STATO="{% url 'tickets:api_stato' %}",API_ASSEGNA="{% url 'tickets:api_assegna' %}",API_ASSET="{% url 'tickets:api_asset' %}",API_ANALYTICS="{% url 'tickets:api_analytics' %}",API_INTERVENTO="{% url 'tickets:api_intervento' %}",API_COMPONENTE="{% url 'tickets:api_componente' %}",DETAIL_TAB_KEY="tickets:gestione-detail:tab";
 function escapeHtml(v){return String(v||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;")}
 function activateTicketTab(t){const d=document.querySelector('details[data-panel="'+t+'"]');if(d)d.open=true}
 function apriAllegati(){activateTicketTab("allegati");document.getElementById("allegati")?.scrollIntoView({block:"start"})}if(location.hash==="#allegati")apriAllegati();document.querySelectorAll('a[href="#allegati"]').forEach(a=>a.addEventListener("click",apriAllegati));
@@ -431,10 +404,6 @@ let pendingStato=null;const statoDlg=document.getElementById("stato-dialog");con
 document.getElementById("an-save")?.addEventListener("click",async()=>{const st=document.getElementById("an-status");st.textContent="Salvataggio...";const payload={ticket_id:TICKET_ID,componente:document.getElementById("an-componente").value.trim(),tipo_fermo:document.getElementById("an-tipo-fermo").value,ore_fermo_macchina:document.getElementById("an-ore-fermo").value||null,causa_radice:document.getElementById("an-causa-radice").value.trim(),ricorrente:document.getElementById("an-ricorrente").checked};const includeRegistro=document.getElementById("an-include-registro");if(includeRegistro)payload.include_in_maintenance_register=includeRegistro.checked;try{const r=await fetch(API_ANALYTICS,{method:"POST",headers:{"Content-Type":"application/json","X-CSRFToken":CSRF},body:JSON.stringify(payload)}),d=await r.json();st.textContent=d.ok?"Salvato.":(d.error||"Errore.")}catch(e){st.textContent="Errore di rete."}});
 document.getElementById("interv-toggle-form")?.addEventListener("click",()=>{const f=document.getElementById("interv-form");f.style.display=f.style.display==="none"?"":"none";activateTicketTab("interventi");if(f.style.display!=="none"&&!document.getElementById("if-inizio").value){const now=new Date();now.setSeconds(0,0);document.getElementById("if-inizio").value=now.toISOString().slice(0,16)}});document.getElementById("if-cancel")?.addEventListener("click",()=>{document.getElementById("interv-form").style.display="none"});
 document.getElementById("if-save")?.addEventListener("click",async()=>{const st=document.getElementById("if-status"),inizio=document.getElementById("if-inizio").value;if(!inizio){st.textContent="Inserire data inizio.";return}st.textContent="Salvataggio...";try{const r=await fetch(API_INTERVENTO,{method:"POST",headers:{"Content-Type":"application/json","X-CSRFToken":CSRF},body:JSON.stringify({ticket_id:TICKET_ID,tecnico_nome:document.getElementById("if-tecnico").value.trim(),data_inizio:inizio,data_fine:document.getElementById("if-fine").value||null,ore_lavorate:document.getElementById("if-ore").value||null,componente_interessato:document.getElementById("if-componente").value.trim(),descrizione_lavoro:document.getElementById("if-descrizione").value.trim(),azioni_svolte:document.getElementById("if-azioni").value.trim(),esito:document.getElementById("if-esito").value,costo_manodopera_eur:document.getElementById("if-costo-manodopera").value||null,materiali_costo_eur:document.getElementById("if-costo-materiali").value||null,numero_rapportino:document.getElementById("if-rapportino").value.trim()})}),d=await r.json();if(d.ok)location.reload();else st.textContent=d.error||"Errore."}catch(e){st.textContent="Errore di rete."}});
-// Manutenzione straordinaria
-document.getElementById("man-toggle-form")?.addEventListener("click",()=>{const f=document.getElementById("man-form");if(f)f.style.display=f.style.display==="none"?"":"none"});
-document.getElementById("man-cancel")?.addEventListener("click",()=>{const f=document.getElementById("man-form");if(f)f.style.display="none"});
-document.getElementById("man-save")?.addEventListener("click",async()=>{const st=document.getElementById("man-status");st.textContent="Creazione OdL...";try{const r=await fetch(API_CREA_WORKORDER,{method:"POST",headers:{"Content-Type":"application/json","X-CSRFToken":CSRF},body:JSON.stringify({ticket_id:TICKET_ID,title:document.getElementById("man-title").value.trim(),description:document.getElementById("man-description").value.trim()})}),d=await r.json();if(d.ok){st.textContent="OdL creato!";const list=document.getElementById("man-wo-list"),empty=document.getElementById("man-wo-empty");const html=`<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;background:#fff;border:1px solid #e2e8f0;border-radius:12px;font-size:13px;"><div><span style="font-weight:800;color:#0f172a;">OdL #${d.workorder_id}</span> — ${escapeHtml(d.title)}<br><span style="font-size:11px;color:#64748b;">${escapeHtml(d.asset_name)} [${escapeHtml(d.asset_tag)}]</span></div><div><span style="padding:3px 9px;border-radius:999px;font-size:11px;font-weight:700;background:#dbeafe;color:#1e40af;">Aperto</span> <a href="${d.workorder_url}" style="font-size:12px;font-weight:700;color:#0369a1;text-decoration:none;" target="_blank">Apri</a></div></div>`;if(list)list.insertAdjacentHTML("beforeend",html);else{const newList=document.createElement("div");newList.id="man-wo-list";newList.setAttribute("style","margin-top:10px;display:flex;flex-direction:column;gap:8px;");newList.innerHTML=html;document.getElementById("man-form").insertAdjacentElement("beforebegin",newList)}if(empty)empty.style.display="none";document.getElementById("man-form").style.display="none"}else st.textContent=d.error||"Errore."}catch(e){st.textContent="Errore di rete."}});
 // Componenti sostituiti
 document.querySelectorAll(".comp-save-btn").forEach(btn=>btn.addEventListener("click",async function(){const iid=parseInt(this.dataset.interv,10),nome=document.querySelector(`.comp-nome[data-interv="${iid}"]`).value.trim(),pn=document.querySelector(`.comp-pn[data-interv="${iid}"]`).value.trim(),qty=document.querySelector(`.comp-qty[data-interv="${iid}"]`).value,costo=document.querySelector(`.comp-costo[data-interv="${iid}"]`).value,note=document.querySelector(`.comp-note[data-interv="${iid}"]`).value.trim(),st=document.querySelector(`.comp-status[data-interv="${iid}"]`);if(!nome){st.textContent="Nome obbligatorio.";return}st.textContent="Salvataggio...";try{const r=await fetch(API_COMPONENTE,{method:"POST",headers:{"Content-Type":"application/json","X-CSRFToken":CSRF},body:JSON.stringify({intervento_id:iid,nome,codice_parte:pn,quantita:qty||1,costo_unitario_eur:costo||null,note})}),d=await r.json();if(d.ok)location.reload();else st.textContent=d.error||"Errore."}catch(e){st.textContent="Errore di rete."}}));
 document.querySelectorAll(".comp-delete-btn").forEach(btn=>btn.addEventListener("click",async function(){if(!(await hubConfirm("Eliminare questo componente?")))return;try{const r=await fetch(API_COMPONENTE,{method:"DELETE",headers:{"Content-Type":"application/json","X-CSRFToken":CSRF},body:JSON.stringify({id:parseInt(this.dataset.id,10)})}),d=await r.json();if(d.ok)location.reload();else alert(d.error||"Errore.")}catch(e){alert("Errore di rete.")}}));
