@@ -208,7 +208,7 @@
         D.lavoro && D.lavoro.finito ? el('small', { class: 'm3d-lavoro', text: `Preparato il ${D.lavoro.finito} in ${String(D.lavoro.secondi).replace('.', ',')} s${D.lavoro.mostrati && D.lavoro.mostrati < D.lavoro.triangoli ? ` · a video ${D.lavoro.mostrati.toLocaleString('it-IT')} triangoli su ${D.lavoro.triangoli.toLocaleString('it-IT')}` : ''}` },
           D.puo_ricalcolare && root.dataset.apiModello3dRicalcola ? el('button', { type: 'button', class: 'm3d-ricalcola', text: 'Ricalcola', title: 'Rifà posizioni e modello (dopo una modifica al programma CALYPSO)', onclick: ricalcola }) : null) : null),
       scegliModello(),
-      el('div', { class: 'aqd-azioni' }, el('button', { type: 'button', class: 'aq-chip', text: 'Riduci', title: 'Torna al grafico della quota con il 3D nella colonna a destra', onclick: () => document.querySelector('[data-tab="quota"]').click() })));
+      el('div', { class: 'aqd-azioni' }, el('button', { type: 'button', class: 'aq-chip', text: 'Riduci', title: 'Torna al grafico della quota con il 3D nella colonna a destra', onclick: ctx.riduci }), el('button', { type: 'button', class: 'aq-chip', text: 'Chiudi', title: 'Chiude il 3D e torna al grafico', onclick: ctx.chiudi })));
     const V = viste[k] && viste[k].G === mesh[k] ? viste[k] : null;
     const box = V ? V.box : el('div', { class: 'm3d-box' });
     const scegliPezzo = el('select', { class: 'm3d-sel', 'aria-label': 'Colori dei segni', title: 'Colori dei segni: stato della quota (Cpk) o valore di un pezzo',
@@ -364,7 +364,7 @@
     if (ctx.colonna) {
       const su = (testo, v) => { const on = (v === 'cpk') === (colori === 'cpk'); return el('button', { type: 'button', class: `aq-chip${on ? ' is-on' : ''}`, 'aria-pressed': on ? 'true' : 'false', text: testo, onclick: () => { colori = v; ridisegna(); } }); };
       pane.replaceChildren(
-        el('div', { class: 'aq-card-head' }, el('h3', { text: schema ? 'Schema degli elementi' : 'Pezzo in 3D' }), el('button', { type: 'button', class: 'aq-chip', text: '⤢ Espandi', onclick: ctx.espandi })),
+        el('div', { class: 'aq-card-head' }, el('h3', { text: schema ? 'Schema degli elementi' : 'Pezzo in 3D' }), el('div', { class: 'aqd-azioni' }, el('button', { type: 'button', class: 'aq-chip', text: '⤢ Espandi', onclick: ctx.espandi }), el('button', { type: 'button', class: 'aq-chip', text: '×', title: 'Chiudi il 3D', 'aria-label': 'Chiudi il 3D', onclick: ctx.chiudi }))),
         scegliModello() || '', ultimo || '', preparo || '',
         el('div', { class: 'aq-chips' }, su(pezzo && pezzo !== pezzi[0] ? `Pezzo ${pezzo.sn}` : 'Ultimo pezzo', 'pezzo'), su('Storico (Cpk)', 'cpk')), avvisoVai || '', cornice, leg);
     } else {

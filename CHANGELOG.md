@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Controllo dimensionale: prima l'andamento, 3D solo su richiesta (22/12/2026)
+- **Grafico quota**: l'andamento usa tutta la larghezza; il pulsante «Distribuzione» mostra l'istogramma al suo posto, con i valori sull'asse.
+- **Pezzo in 3D**: all'apertura c'è solo il pulsante; apre la colonna, «Espandi» lo porta in grande, «×»/«Chiudi» lo toglie. Il modello si scarica solo allora. Tolta la scheda «3D espanso» (i link salvati funzionano).
+- File: `analisi_quote.js`, `aq_modello3d.js`, `analisi_quote.css`, `_analisi_app.html`, guide. Nessuna migrazione; serve `collectstatic`.
+
 ### Controllo dimensionale: comandi dentro il 3D (22/12/2026)
 - **Barra a icone nel riquadro 3D** (vista, quote, strumenti) al posto dei pulsanti sopra; «?» elenca comandi e tasti. Nella colonna piccola solo i comandi della vista.
 - **Cubo delle viste** (facce, spigoli, angoli) con gli assi del programma, vista precedente, tastiera, movimenti graduali; si ruota attorno al punto toccato; nella colonna la rotella non blocca più la pagina.
