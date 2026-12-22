@@ -9,6 +9,14 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Tema scuro rivisto su tutto il portale (22/12/2026)
+- Testi scuri su fondo scuro corretti in tutte le pagine: casi illeggibili da 146 a meno di 10, misurati su 721 pagine con dati di prova. Tema chiaro invariato.
+- Colori coerenti: sfondo, schede, testate e popup su quattro piani, bordi e blu uguali ovunque (`core/css/theme.css`, `tokens.css`, `components.css`, `base.html`); anche calendari, tendine, campi del browser e barre di scorrimento.
+- Etichette attive, pulsanti e stati (schede, filtri, badge) di nuovo riconoscibili in scuro: prima il blocco generato copriva lo stato attivo.
+- Stampa dal tema scuro sempre su fondo chiaro (`core/js/hub-regole.js`); tolto lo scuro che seguiva il PC anche con portale chiaro (contatori, verifiche periodiche, pagina QR).
+- `tools/gen_dark_block.py` riscritto (`--tutti --apply`, `--tutti --check`), `tools/gen_dark_safety.py` esteso; blocchi rigenerati nei CSS e template dei moduli. Regole in `docs/ai/04_FRONTEND_DIRECTION.md`.
+- Nessuna migrazione. Serve `collectstatic`.
+
 ### Gestione anomalie: tolta la sezione «Non conformità» (22/12/2026)
 - Non era usata: via elenco, scheda, PDF, allegati, proposta AI delle cause, promemoria, opzione «chi può chiudere» e creazione automatica della NC alla prima anomalia dell'OP (`anomalie/nc_views.py`, `nc_service.py`, `ai_nc.py`, `services/nc_pdf.py` eliminati; `urls.py`, `views.py`, `qualita_service.py`, `elimina_sposta.py`, `modifica_op.py`, `tasks.py`, `gestione_anomalie.jsx` e bundle). I vecchi link portano a Gestione anomalie.
 - Tolti i riferimenti in Le mie attività, Menu anomalie, Scadenzario, SMO, Registro OFI, Sistema di gestione, Dossier PART 145 e centro report. Report conformità: il punto 8.7 porta a Gestione anomalie.

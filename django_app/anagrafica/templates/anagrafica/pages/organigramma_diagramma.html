@@ -239,10 +239,12 @@
   .ogd-toggle, .ogd-count-badge { display:none !important; }
   .ogd-card.is-trovata { outline:0; box-shadow:none; }
 }
-  
 /* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
 body.theme-dark .ogd-level--top > .ogd-node > .ogd-card .ogd-count-badge{background:rgba(255,255,255,.06)}
 body.theme-dark .ogd-avatar--ph,body.theme-dark .ogd-avatar--vac,body.theme-dark .ogd-avatar--gruppo{color:#93c5fd}
+body.theme-dark .ogd-avatar--vac{color:var(--text-light)}
+body.theme-dark .ogd-avatar--gruppo{color:#fff}
+body.theme-dark .ogd-count-badge{background:var(--surface-alt,#eef2f7)}
 body.theme-dark .ogp-foto--ph{color:#93c5fd}
 </style>
 {% endblock %}

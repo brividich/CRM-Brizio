@@ -45,9 +45,9 @@
 .rp-pad { padding:12px 16px 14px; }
 .rp-pad .rc-list { margin:0; }
 #passaggio { margin-bottom:14px; }
-body.theme-dark .rp-filtri input[type=search], body.theme-dark .rp-chip { background:var(--surface-alt,#0f1b2d); border-color:var(--border); color:var(--text); }
+body.theme-dark .rp-filtri input[type=search], body.theme-dark .rp-chip { background:var(--surface-alt,#1b2738); border-color:var(--border); color:var(--text); }
 body.theme-dark .rp-chip.is-scelto, body.theme-dark .rp-rep[open] > summary, body.theme-dark .rp-rep.is-scelto > summary { background:#1e3a5f; border-color:#2563a8; color:#fff; }
-body.theme-dark .rp-intest, body.theme-dark .rp-gestione { background:var(--surface-alt,#0f1b2d); border-color:var(--border); color:var(--text-light); }
+body.theme-dark .rp-intest, body.theme-dark .rp-gestione { background:var(--surface-alt,#1b2738); border-color:var(--border); color:var(--text-light); }
 body.theme-dark .rp-rep, body.theme-dark .rp-fare { border-color:var(--border); }
 body.theme-dark .rp-rep > summary b, body.theme-dark .rp-fare strong { color:var(--text); }
 body.theme-dark .rp-fare small { color:var(--text-light); }
@@ -58,6 +58,9 @@ body.theme-dark .rp-fare > b { color:#7cc0f0; }
   .rp-intest { display:none; }
   .rp-gestione { padding-left:16px; }
 }
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .rp-rep.is-off > summary b{color:var(--text-light)}
+body.theme-dark .rp-fr{color:#93c5fd}
 </style>
 {% endblock %}
 

@@ -49,7 +49,7 @@
   /* Dark mode (additivo) */
   body.theme-dark .reg {
     --r-border: var(--border);
-    --r-surf: var(--surface-alt, #17222f);
+    --r-surf: var(--surface-alt, #1b2738);
     --r-mid: var(--text-mid);
     color: var(--text);
   }
@@ -60,9 +60,15 @@
   body.theme-dark .reg-filtri .clr { background: var(--surface); color: var(--text); }
   body.theme-dark .reg-table { background: var(--surface); }
   body.theme-dark .reg-table td { border-top: 1px solid var(--border); }
-  
 /* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
-body.theme-dark .reg{--r-navy:var(--text)}
+body.theme-dark .reg-crea{color:#86efac}
+body.theme-dark .reg-modifica{color:#93c5fd}
+body.theme-dark .reg-elimina{color:#fca5a5}
+body.theme-dark .reg-sposta{color:#fdba74}
+body.theme-dark .reg-duplica{color:#c4b5fd}
+body.theme-dark .reg-config{color:var(--text-mid)}
+body.theme-dark .reg-undo{color:var(--text-mid)}
+body.theme-dark .reg-note{color:#fcd34d}
 </style>
 {% endblock %}
 

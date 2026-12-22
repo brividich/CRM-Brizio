@@ -216,4 +216,18 @@
   .sc-actions-bar .note{margin-right:auto;color:var(--text-light);font-size:var(--fs-sm)}
 
 /* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .sc-stat.is-active .n{color:var(--accent)}
+body.theme-dark .sc-chip[data-sms="SMS_NO"]{color:#fca5a5}
+body.theme-dark .sc-kpi .sc-stat.warn .n{color:var(--warning)}
+body.theme-dark .sc-kpi .sc-stat.danger .n{color:#fca5a5}
+body.theme-dark .sc-kpi .sc-stat.ok .n{color:var(--success)}
 body.theme-dark .hub-btn:hover{color:#93c5fd}
+body.theme-dark .hub-btn-primary:hover{border-color:var(--border-strong,#465a76)}
+body.theme-dark .hub-btn-danger{color:#fca5a5}
+body.theme-dark .hub-btn-danger:hover{color:#fca5a5}
+body.theme-dark .hub-field-error{color:#fca5a5}
+body.theme-dark .hub-alert-error,body.theme-dark .hub-alert-danger{color:#fca5a5}
+body.theme-dark .sc-kpi .sc-stat.is-zero .n{color:var(--text-light)}
+body.theme-dark .sc-cadenza .mk .tx{color:var(--text-light)}
+body.theme-dark .sc-cadenza .mk.due .tx{color:var(--accent)}
+body.theme-dark .sc-cadenza .mk.esc .tx{color:#fca5a5}

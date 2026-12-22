@@ -71,8 +71,12 @@ body.theme-dark .tkt-btn-gray:hover { background:var(--hover-bg); }
 body.theme-dark .tkt-ag-reparto { color:#67e8f9; background:rgba(14,116,144,.2); border-color:rgba(14,116,144,.4); }
 
 /* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
-body.theme-dark .tkt-az-carico{background:rgba(214,158,46,.16);color:#fcd34d}
-body.theme-dark .tkt-az-risolto{background:rgba(56,161,105,.18);color:#86efac}
-body.theme-dark .tkt-az-chiudi{background:var(--surface-alt,#0f1b2d);color:var(--text-mid);border-color:var(--border)}
-body.theme-dark .tkt-az-annulla{background:rgba(229,62,62,.16);color:#fca5a5}
+body.theme-dark .tkt-hero{color:#fff}
+body.theme-dark .tkt-btn-blue{color:#fff}
+body.theme-dark .tkt-az-carico{background:rgba(214,158,46,.16);color:#fcd34d;border-color:rgba(214,158,46,.42)}
+body.theme-dark .tkt-az-attesa{background:rgba(139,92,246,.16);color:#c4b5fd;border-color:rgba(139,92,246,.42)}
+body.theme-dark .tkt-az-risolto{background:rgba(56,161,105,.18);color:#86efac;border-color:rgba(56,161,105,.42)}
+body.theme-dark .tkt-az-chiudi{background:var(--surface-alt,#1b2738);color:var(--text-mid);border-color:var(--border)}
+body.theme-dark .tkt-az-annulla{background:rgba(229,62,62,.16);color:#fca5a5;border-color:rgba(229,62,62,.42)}
 body.theme-dark .tkt-meta-val a{color:#93c5fd}
+body.theme-dark .tkt-feed-date{color:#94a3b8}

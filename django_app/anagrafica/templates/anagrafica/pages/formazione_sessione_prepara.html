@@ -88,20 +88,34 @@ details.sp-agg>summary{cursor:pointer;font-size:13px;font-weight:600;color:var(-
 .sp-chip.lock{cursor:not-allowed;opacity:.6}
 .sp-chip.drag{opacity:.4}
 .sp-vuoto{font-size:12px;color:var(--text-mid,#94a3b8);text-align:center;padding:14px 0}
-body.theme-dark .sp-col{background:#0f1a2e;border-color:#334155}
+body.theme-dark .sp-col{background:var(--surface);border-color:var(--border)}
 body.theme-dark .sp-col.drop{background:rgba(255,107,0,.12)}
-body.theme-dark .sp-chip,body.theme-dark .sp-card{background:#111c33;border-color:#334155}
-body.theme-dark .sp-card.tenue{background:#17233d}
+body.theme-dark .sp-chip,body.theme-dark .sp-card{background:var(--surface);border-color:var(--border)}
+body.theme-dark .sp-card.tenue{background:var(--surface-alt)}
 body.theme-dark .sp-col-h b,body.theme-dark .sp-modo b{color:#e2e8f0}
 body.theme-dark .sp-av span{background:rgba(251,191,36,.15);color:#fbbf24}
 body.theme-dark .sp-modo:has(input:checked){background:rgba(255,107,0,.1)}
-body.theme-dark .sp-num button{background:#1e2b45;color:#e2e8f0}
-body.theme-dark .sp-n{background:#1e2b45;color:#cbd5e1}
+body.theme-dark .sp-num button{background:var(--surface-alt);color:#e2e8f0}
+body.theme-dark .sp-n{background:var(--surface-alt);color:#cbd5e1}
 body.theme-dark .sp-st.on,body.theme-dark .sp-main h2,body.theme-dark details.sp-agg>summary{color:#e2e8f0}
-body.theme-dark .sp-box{background:#111c33;border-color:#334155}
-body.theme-dark .sp-hint{background:#17233d;color:#cbd5e1}
+body.theme-dark .sp-box{background:var(--surface);border-color:var(--border)}
+body.theme-dark .sp-hint{background:var(--surface-alt);color:#cbd5e1}
 body.theme-dark .sp-hint.ok{background:rgba(22,163,74,.15);color:#4ade80}
 body.theme-dark .sp-hint.warn{background:rgba(251,191,36,.12);color:#fbbf24}
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .sp-st{color:var(--text-mid,#4a5568)}
+body.theme-dark .sp-st+.sp-st::before{background:var(--border,#d7e0ea)}
+body.theme-dark .sp-st.fatto .sp-n{background:#16a34a;color:#fff}
+body.theme-dark .sp-st.on .sp-n{background:var(--accent,#ff6b00);color:#fff}
+body.theme-dark .sp-foot .sp-sp{color:var(--text-mid,#4a5568)}
+body.theme-dark .sp-pronta .ok .sp-ic,body.theme-dark .sp-pronta li.ok .sp-ic{color:#86efac}
+body.theme-dark .sp-pronta li.no .sp-ic{color:#fcd34d}
+body.theme-dark .sp-mini{background:var(--surface,#fff)}
+body.theme-dark .sp-prog td.no{color:#fcd34d}
+body.theme-dark .sp-seg button{background:none;color:var(--text-mid,#4a5568)}
+body.theme-dark .sp-seg button.on{background:var(--fmd-navy,#0c2545);color:#fff}
+body.theme-dark .sp-col-h .over{color:#fca5a5}
+body.theme-dark .sp-vuoto{color:var(--text-mid,#94a3b8)}
 </style>
 {% endblock %}
 

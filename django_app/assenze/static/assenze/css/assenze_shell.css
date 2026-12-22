@@ -652,16 +652,6 @@
     body.theme-dark .abs-hero-action-primary { background: rgba(255,255,255,.15); color: #fff; border-color: rgba(255,255,255,.2); }
     body.theme-dark .abs-hero-action-primary:hover { background: rgba(255,255,255,.22); }
 
-/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
-body.theme-dark .abs-subnav-link.active .abs-subnav-badge{background:var(--surface);color:#86efac}
-body.theme-dark .abs-eyebrow{background:rgba(255,255,255,.06)}
-body.theme-dark .abs-hero-pill{background:rgba(255,255,255,.06)}
-body.theme-dark .abs-hero-action{background:rgba(255,255,255,.06)}
-body.theme-dark .abs-hero-action:hover{background:rgba(255,255,255,.06)}
-body.theme-dark .abs-kpi.red .abs-kpi-value{color:#fca5a5}
-body.theme-dark .abs-panel-title svg{color:#86efac}
-body.theme-dark .abs-field-error{color:#fca5a5}
-
 /* ── Certifica presenza: orari proposti + entrata/uscita (partials/_presenza_orari.html) ── */
 .pt-orari { display: grid; gap: 14px; }
 .pt-preset-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
@@ -727,3 +717,23 @@ body.theme-dark .pt-orari-durata.is-error { background: rgba(185,28,28,.22); col
 @media (max-width: 760px) { .pt-righe { grid-template-columns: 1fr; } }
 body.theme-dark .pt-pausa.is-active { background: rgba(20,184,166,.14); border-color: #2dd4bf; }
 body.theme-dark .pt-pausa:hover { border-color: #2dd4bf; }
+
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .abs-subnav::-webkit-scrollbar-thumb{background:rgba(15,118,110,.25)}
+body.theme-dark .abs-subnav-badge{background:#dc2626;color:#fff}
+body.theme-dark .abs-subnav-link.active .abs-subnav-badge{background:var(--surface);color:#86efac}
+body.theme-dark .abs-eyebrow{background:rgba(255,255,255,.06)}
+body.theme-dark .abs-hero-pill{background:rgba(255,255,255,.06)}
+body.theme-dark .abs-hero-action{background:rgba(255,255,255,.06)}
+body.theme-dark .abs-hero-action:hover{background:rgba(255,255,255,.06)}
+body.theme-dark .abs-kpi::before{background:#0f766e}
+body.theme-dark .abs-kpi.amber::before{background:#d97706}
+body.theme-dark .abs-kpi.green::before{background:#16a34a}
+body.theme-dark .abs-kpi.red::before{background:#dc2626}
+body.theme-dark .abs-panel-title svg{color:#86efac}
+body.theme-dark .abs-field-error{color:#fca5a5}
+body.theme-dark .abs-tab.active{background:#0f766e;color:#fff}
+@media (max-width: 900px){
+body.theme-dark .abs-table td::before{color:var(--text-light)}
+}
+body.theme-dark .pt-preset.is-active::after{background:#0d9488}

@@ -58,6 +58,13 @@ th.num .sv-q>div{left:auto;right:-12px}
 .sv-voce{align-items:flex-start!important;padding:6px 0;border-bottom:1px solid rgba(127,127,127,.15)}.sv-voce input{margin-top:3px}
 .sv-evidenzia{outline:3px solid #f59e0b;outline-offset:2px;border-radius:6px;transition:outline-color 1.5s}
 @media (max-width:900px){.sv-imp,.sv-griglia3,.sv-ctl{grid-template-columns:1fr}}
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .sv-heat span{color:var(--muted,var(--text-light))}
+body.theme-dark .sv-passi summary{color:var(--muted,var(--text-light))}
+body.theme-dark .sv-passi li .sv-segno{color:var(--text-light)}
+body.theme-dark .sv-passi li.fatto .sv-segno{color:#86efac}
+body.theme-dark .sv-passi li.fatto .sv-ptesto{color:var(--muted,var(--text-light))}
+body.theme-dark .sv-ok-riga{color:#86efac}
 </style>
 <div class="row"><div><h1>Asset critici</h1>
 <p class="sub">Controllati ogni {{ intervallo }} minuti; dopo {{ cfg.soglia }} giri andati male (circa {{ soglia_minuti }} minuti) parte l'avviso.{% if not guardia.ferma and not guardia.nessuno %} Ultimo giro {{ guardia.ultimo_giro|date:"H:i" }} su {{ cfg.controllati_ultimo_giro }} asset.{% endif %}{% if prova.confermata_il %} Ultima prova dell'allarme {{ prova.inizio|date:"d/m" }} ricevuta da {{ prova.confermata_da }}.{% endif %}</p></div><div class="spacer"></div>

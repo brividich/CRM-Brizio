@@ -173,3 +173,6 @@ body.theme-dark table.mcards tbody td{border-color:var(--border)}
   .content summary{min-height:36px;align-items:center;box-sizing:border-box}
   .content summary:not([class]){padding-top:8px;padding-bottom:8px}
 }
+
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .mnav-bar--tabs .mnav-trigger{background:var(--surface,#fff)}

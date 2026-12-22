@@ -57,8 +57,6 @@
 .soc-module .sec-chip.is-active { border-color: var(--accent); background: var(--accent-light); color: var(--accent); }
 
 .soc-module .soc-hint > span:first-child { flex: none; width: 18px; height: 18px; border-radius: 50%; background: var(--primary-mid); color: #fff; font-size: 11px; font-weight: 700; text-align: center; line-height: 18px; font-style: italic; }
-
-/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
 body.theme-dark .soc-drawer a{color:#93c5fd}
 
 /* Pannello CVE (inventario software, scheda asset, SOC): elenco per pericolo + scheda breve */
@@ -258,3 +256,49 @@ body.theme-dark .soc-module .soc-selmenu-estendi { border-color: rgba(148, 163, 
 .soc-module .soc-selmenu-n { color: var(--text-muted, #64748b); font-variant-numeric: tabular-nums; }
 .soc-module .soc-selmenu-piede { display: flex; justify-content: flex-end; gap: 8px; }
 .soc-module .soc-selmenu-piede [data-bulk-go] { margin-left: 0; }
+
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .soc-module .soc-live-item{color:var(--text-mid)}
+body.theme-dark .soc-module .soc-live-item:hover{color:var(--text)}
+body.theme-dark .soc-module .soc-live-item strong{color:var(--text)}
+body.theme-dark .soc-module .soc-live-item.tone-critical strong{color:#fca5a5}
+body.theme-dark .soc-module .soc-live-item.tone-warning strong{color:var(--warning)}
+body.theme-dark .soc-module .soc-live-item.tone-success strong{color:var(--success)}
+body.theme-dark .soc-module .soc-live-meta{color:var(--text-light)}
+body.theme-dark .soc-drawer .pc-tone-success{color:var(--success)}
+body.theme-dark .soc-drawer .pc-tone-warning{color:var(--warning)}
+body.theme-dark .soc-drawer .pc-tone-critical{color:#fca5a5}
+body.theme-dark .soc-drawer .ai-foot{color:var(--text-light)}
+body.theme-dark .soc-module .soc-hint{color:var(--text-mid)}
+body.theme-dark .soc-module .soc-hint strong{color:var(--text)}
+body.theme-dark .soc-module .sec-chip.is-active{color:var(--accent)}
+body.theme-dark .soc-module .soc-hint > span:first-child{background:var(--primary-mid)}
+body.theme-dark .soc-drawer .cvp-kicker{color:var(--text-light)}
+body.theme-dark .soc-drawer .cvp-item{color:var(--text)}
+body.theme-dark .soc-drawer .cvp-desc{color:var(--text-mid)}
+body.theme-dark .soc-drawer .cvp-meta{color:var(--text-light)}
+body.theme-dark .soc-drawer .cvp-pill--low,body.theme-dark .soc-drawer .cvp-pill--muted{color:var(--text-mid)}
+body.theme-dark .soc-drawer .cvp-pill--kev{color:#fff}
+body.theme-dark .cvp-card .cvp-pill--ok{color:#86efac}
+body.theme-dark .soc-drawer .cvp-group-ver{color:var(--text-light)}
+body.theme-dark .soc-drawer .cvp-note,body.theme-dark .soc-drawer .cvp-empty{color:var(--text-mid)}
+body.theme-dark .soc-drawer .cvp-host-why{color:var(--text-light)}
+body.theme-dark .soc-drawer .cvp-tag{color:var(--text-mid)}
+body.theme-dark .soc-drawer .cvp-ranges{color:var(--text-mid)}
+body.theme-dark .cvp-card-kev{color:#fff}
+body.theme-dark .cvp-card-score{color:var(--text-mid, #64748b)}
+body.theme-dark .cvp-card-desc{color:var(--text-mid, #64748b)}
+body.theme-dark .soc-drawer .cvp-btn{color:var(--text)}
+body.theme-dark .soc-drawer .cvp-btn--primary:hover{background:var(--primary, #1d4ed8)}
+body.theme-dark .soc-drawer .cvp-ai .ai-web-check{color:var(--text-light)}
+body.theme-dark .soc-module .soc-pick span{background:var(--card-bg,var(--surface))}
+body.theme-dark .soc-module .soc-pick input:checked + span,body.theme-dark .soc-module .soc-pick input:indeterminate + span{background:var(--accent)}
+body.theme-dark .soc-module .soc-pick input:checked + span::after{border-color:var(--border)}
+body.theme-dark .soc-module .soc-pick input:indeterminate + span::after{background:var(--surface)}
+body.theme-dark .soc-module .soc-selbar-count{color:var(--text)}
+body.theme-dark .soc-module .soc-selbar-count strong{color:#fff}
+body.theme-dark .soc-drawer .pv-n-aperti{color:#fca5a5}
+body.theme-dark .soc-drawer .pv-simili-ultima{color:var(--text-mid)}
+body.theme-dark .soc-drawer .pv-inline-reason{color:var(--text-light)}
+body.theme-dark .soc-module .soc-selmenu-campo{color:var(--text)}
+body.theme-dark .soc-module .soc-selmenu-n{color:var(--text-muted,var(--text-light))}

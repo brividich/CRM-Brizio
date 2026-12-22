@@ -78,5 +78,9 @@
 .elv-dati dt{ color:var(--fmd-muted, #64748b); font-size:13px; }
 .elv-dati dd{ margin:0; font-weight:600; overflow-wrap:anywhere; }
 body.theme-dark .elv-valido .elv-titolo{ color:#4ade80; }
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .elv-titolo{color:var(--text)}
+body.theme-dark .elv-esito{border-left-color:var(--border-strong,#465a76)}
+body.theme-dark .elv-dati dt{color:var(--fmd-muted,var(--text-light))}
 </style>
 {% endblock %}

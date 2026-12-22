@@ -90,3 +90,22 @@ body.theme-dark .tkt-pop-box,body.theme-dark .tkt-dialog{background:var(--surfac
 .tkt-asset-togli:hover{background:#fef2f2}
 .tkt-asset-togli[hidden]{display:none}
 body.theme-dark .tkt-asset-togli{border-color:rgba(252,165,165,.4);color:#fca5a5}
+
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .tkt-apri>summary{color:var(--text-light,#64748b)}
+body.theme-dark .tkt-rapida{color:var(--text-mid,#334155)}
+body.theme-dark .tkt-az-prim{color:#fff}
+body.theme-dark .tkt-az-prim:hover{color:#fff}
+body.theme-dark .tkt-az-sec{color:var(--text-mid,#334155)}
+body.theme-dark .tkt-chiuso-ok{border-color:rgba(56,161,105,.42)}
+body.theme-dark .tkt-risolvi-tit{color:var(--text,#0f172a)}
+body.theme-dark .tkt-risolvi-nota{color:var(--text-light,#64748b)}
+body.theme-dark .tkt-risolvi-check{color:var(--text,#0f172a)}
+body.theme-dark .tkt-data-corr summary{color:#93c5fd}
+body.theme-dark .tkt-data-corr button{color:#fff}
+body.theme-dark .tkt-hero-chi{color:rgba(255,255,255,.78)}
+body.theme-dark .tkt-hero-chi .tkt-data-corr summary{color:#bae6fd}
+body.theme-dark .tkt-pop-voce{color:var(--text,#0f172a)}
+body.theme-dark .tkt-attesa-conferma{color:var(--text-light,#64748b)}
+body.theme-dark .tkt-dialog::backdrop{background:rgba(15,23,42,.45)}
+body.theme-dark .tkt-asset-togli:hover{background:rgba(229,62,62,.16)}

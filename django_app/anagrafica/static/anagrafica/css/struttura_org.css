@@ -72,18 +72,6 @@ body.theme-dark .sto-rev-nessuna{ background:rgba(148,163,184,.10); border-color
 .sto-rischi select[multiple]{ min-width:240px; border:1px solid var(--fmd-line); border-radius:7px; background:#fff; color:var(--fmd-ink); font:inherit; font-size:12.5px; }
 .sr-only{ position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
 
-/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
-body.theme-dark .sto-area{background:var(--surface)}
-body.theme-dark .sto-ok{color:#86efac}
-body.theme-dark .sto-inline select,body.theme-dark .sto-inline input[type=text],body.theme-dark .sto-form select,body.theme-dark .sto-form input[type=text]{background:var(--surface)}
-body.theme-dark .sto-todo{background:var(--surface)}
-body.theme-dark .sto-diff{background:var(--surface)}
-body.theme-dark .sto-agg{color:#86efac}
-body.theme-dark .sto-tolta{color:#fca5a5}
-body.theme-dark .sto-camb{color:#fcd34d}
-body.theme-dark .sto-emetti input[type=text]{background:var(--surface)}
-body.theme-dark .sto-rischi select[multiple]{background:var(--surface)}
-
 /* ── Scheda laterale (ruolo, mansione, reparto) ─────────────────────────── */
 .sto-ruolo-nome[href]{ text-decoration:none; }
 .sto-ruolo-nome[href]:hover{ color:var(--fmd-cyan); text-decoration:underline; }
@@ -123,3 +111,42 @@ body.theme-dark .sto-sch-kpi b{ color:var(--text); }
 /* Scheda ruolo: accessi al portale da spuntare */
 .sto-sch-checks{ display:grid; grid-template-columns:repeat(auto-fill, minmax(190px, 1fr)); gap:4px 12px; max-height:260px; overflow:auto; padding:2px 0; }
 .sto-form label.sto-check{ flex-direction:row; align-items:center; gap:6px; color:var(--fmd-ink); }
+
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .sto-rev-link{color:#93c5fd}
+body.theme-dark .sto-resp{color:var(--fmd-muted)}
+body.theme-dark .sto-resp a{color:#93c5fd}
+body.theme-dark .sto-area{background:var(--surface)}
+body.theme-dark .sto-area-warn{border-color:rgba(249,115,22,.42);background:var(--surface)}
+body.theme-dark .sto-area-nome{color:var(--text)}
+body.theme-dark .sto-area-meta{color:var(--fmd-muted)}
+body.theme-dark .sto-ruolo-nome{color:var(--fmd-ink)}
+body.theme-dark .sto-mansioni a{color:var(--fmd-ink)}
+body.theme-dark .sto-mansioni a:hover{color:#93c5fd}
+body.theme-dark .sto-nota{color:var(--fmd-muted)}
+body.theme-dark .sto-small{color:var(--fmd-muted)}
+body.theme-dark .sto-ok{color:#86efac}
+body.theme-dark .sto-inline select,body.theme-dark .sto-inline input[type=text],body.theme-dark .sto-form select,body.theme-dark .sto-form input[type=text]{background:var(--surface)}
+body.theme-dark .sto-link{color:#93c5fd}
+body.theme-dark .sto-edit > summary{color:#93c5fd}
+body.theme-dark .sto-todo{background:var(--surface)}
+body.theme-dark .sto-todo > summary{color:var(--fmd-ink)}
+body.theme-dark .sto-diff{background:var(--surface)}
+body.theme-dark .sto-diff h3{color:var(--text)}
+body.theme-dark .sto-agg{color:#86efac}
+body.theme-dark .sto-tolta{color:#fca5a5}
+body.theme-dark .sto-camb{color:#fcd34d}
+body.theme-dark .sto-emetti input[type=text]{background:var(--surface)}
+body.theme-dark .sto-rischi select[multiple]{background:var(--surface)}
+body.theme-dark .sto-ruolo-nome[href]:hover{color:#93c5fd}
+body.theme-dark .sto-apri-btn{color:#93c5fd}
+body.theme-dark .sto-drawer{color:var(--text,#1a202c)}
+body.theme-dark .sto-sch-tipo{color:var(--fmd-muted)}
+body.theme-dark .sto-sigla{color:#fff}
+body.theme-dark .sto-sch-sub{color:var(--fmd-muted)}
+body.theme-dark .sto-sch-sub a,body.theme-dark .sto-sch-lista a{color:#93c5fd}
+body.theme-dark .sto-sch-x{color:var(--fmd-muted)}
+body.theme-dark .sto-sch-x:hover{color:var(--fmd-ink)}
+body.theme-dark .sto-sch-sez h3{color:var(--fmd-muted)}
+body.theme-dark .sto-sch-vuoto{color:var(--fmd-muted)}
+body.theme-dark .sto-sch-det > summary{color:var(--fmd-muted)}

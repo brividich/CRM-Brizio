@@ -184,3 +184,18 @@
 
   window.HubRegole = { apri: apri, chiudi: chiudi, tieniDentro: tieniDentro };
 })();
+
+/* Stampa (Ctrl+P) dal tema scuro: il foglio e' bianco e il browser non stampa gli sfondi, quindi il testo chiaro
+   sparirebbe. Durante la stampa la pagina torna al tema chiaro, poi riprende quello dell'utente. */
+(function () {
+  "use strict";
+  var eraScuro = false;
+  window.addEventListener("beforeprint", function () {
+    eraScuro = document.body.classList.contains("theme-dark");
+    if (eraScuro) document.body.classList.remove("theme-dark");
+  });
+  window.addEventListener("afterprint", function () {
+    if (eraScuro) document.body.classList.add("theme-dark");
+    eraScuro = false;
+  });
+})();

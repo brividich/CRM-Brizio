@@ -12,8 +12,10 @@
 .ef-esiti label{border:1px solid #d1d9e3;border-radius:8px;padding:5px 10px;font-size:12.5px;font-weight:600;cursor:pointer;display:flex;gap:6px;align-items:center}
 .ef-muted{font-size:12px;color:#64748b}
 @media (max-width:900px){.ef-row{grid-template-columns:1fr}}
-body.theme-dark .ef-row{border-color:#334155}
-body.theme-dark .ef-f select,body.theme-dark .ef-f textarea,body.theme-dark .ef-esiti label{background:#0f172a;border-color:#334155;color:#e2e8f0}
+body.theme-dark .ef-row{border-color:var(--border)}
+body.theme-dark .ef-f select,body.theme-dark .ef-f textarea,body.theme-dark .ef-esiti label{background:var(--surface);border-color:var(--border);color:#e2e8f0}
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .ef-muted{color:var(--text-light)}
 </style>
 {% endblock %}
 {% block subnav %}{% include "anagrafica/components/subnav.html" %}{% endblock %}
