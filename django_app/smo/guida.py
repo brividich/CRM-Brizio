@@ -108,12 +108,7 @@ SEZIONI: list[dict] = [
         "id": "anomalie",
         "titolo": "Collegamento con Gestione anomalie",
         "blocchi": [
-            ("p", "Nella scheda di una NC, sezione «Azioni correttive», ogni azione ha «+ SMO»: la SMO nasce con P/N, OP, "
-                  "origine «Anomalia / NC», protocollo nella motivazione e l'azione nella descrizione. Le SMO collegate "
-                  "compaiono sotto l'azione con numero e stato."),
-            ("p", "Quando il CQU chiude la SMO come conforme può segnare, con la casella proposta, l'azione correttiva come "
-                  "«Fatta» (solo se ha il permesso di modificare la NC)."),
-            ("p", "Dall'anomalia stessa, nel blocco «Capocommessa», «＋ Crea SMO» apre la finestra «Nuova SMO»: P/N, OP e "
+            ("p", "Dall'anomalia, nel blocco «Capocommessa», «＋ Crea SMO» apre la finestra «Nuova SMO»: P/N, OP e "
                   "motivazione (il testo dell'anomalia) sono già compilati; una SMO può valere per più anomalie aperte dello "
                   "stesso OP («Tutte le aperte dell'OP»), e le anomalie arrivate dopo si collegano a una SMO ancora aperta di "
                   "quell'OP («Collega»). Programma: sotto il campo «Già usati su questo P/N» propone i programmi già usati; "
@@ -162,7 +157,7 @@ SEZIONI: list[dict] = [
                   "l'assistente AI («chi ha fatto la SMO X?»)."),
             ("p", "Report: periodo a scelta (di default gli ultimi 12 mesi). Emesse e chiuse nel periodo; aperte, scadute e "
                   "urgenti adesso; giorni medi emissione → esecuzione, esecuzione → verifica, emissione → chiusura; quota "
-                  "eseguita entro la scadenza; quota respinta almeno una volta dal CQU; SMO nate da NC o da quote CMM; "
+                  "eseguita entro la scadenza; quota respinta almeno una volta dal CQU; SMO nate da quote CMM; "
                   "distribuzione per origine, tipologia, P/N e macchina; tabella degli esecutori; andamento mensile. I "
                   "riquadri e le barre aprono l'elenco filtrato. Excel = dettaglio delle SMO emesse nel periodo con i tempi; "
                   "PDF = il riepilogo."),

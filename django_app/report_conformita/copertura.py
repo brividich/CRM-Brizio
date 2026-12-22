@@ -66,7 +66,7 @@ _PAGINE_QUALITA = {
     **_PAGINE_COMUNI,
     "8.2": (("Specifiche cliente", "gestione_specifiche:lista"),),
     "8.5": (("Modifiche SMO", "smo:elenco"),),
-    "8.7": (("Non conformità di produzione", "anomalie_nc_lista"),),
+    "8.7": (("Anomalie di produzione e decisione sul materiale", "gestione_anomalie_page"),),
 }
 _RISCHI_ISMS = (("Analisi dei rischi", "sistema_gestione:soa_rischi"),)
 PAGINE: dict[str, dict[str, tuple[tuple[str, str], ...]]] = {

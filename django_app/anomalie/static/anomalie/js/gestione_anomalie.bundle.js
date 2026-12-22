@@ -1195,7 +1195,7 @@ const TimelineOp = ({
   }, it.note))))));
 };
 
-// --- Scheda qualita' della singola anomalia (classificazione, NC dell'OP, proposta AI) ---
+// --- Scheda qualita' della singola anomalia (classificazione, proposta AI) ---
 // Consuma /api/anomalie/qualita (GET crea la scheda al primo accesso) e
 // /api/anomalie/qualita/copilota (proposta AI, non salva nulla).
 const GRAVITA_COLORS = {
@@ -1391,7 +1391,6 @@ const SchedaQualita = ({
     const hit = (list || []).find(o => String(o.value) === String(value));
     return hit ? hit.label : "";
   };
-  const nc = scheda && scheda.nc;
   const grav = GRAVITA_COLORS[draft.gravita] || null;
   return /*#__PURE__*/React.createElement("div", {
     style: {
@@ -1427,32 +1426,7 @@ const SchedaQualita = ({
       fontWeight: 700,
       textTransform: "uppercase"
     }
-  }, label(scelte && scelte.gravita, draft.gravita)), /*#__PURE__*/React.createElement("span", {
-    style: {
-      marginLeft: "auto"
-    }
-  }), nc && /*#__PURE__*/React.createElement("a", {
-    href: nc.url || "#",
-    target: "_blank",
-    rel: "noopener",
-    className: "text-xs font-semibold",
-    style: {
-      display: "inline-flex",
-      alignItems: "center",
-      gap: 6,
-      padding: "3px 10px",
-      borderRadius: 99,
-      textDecoration: "none",
-      fontWeight: 700,
-      background: nc.chiusa ? "var(--success-bg)" : "var(--warning-bg)",
-      color: nc.chiusa ? "var(--success)" : "var(--warning)"
-    },
-    title: "Non conformit\xE0 dell'OP: contenimento, analisi, azioni e verifica"
-  }, /*#__PURE__*/React.createElement("span", {
-    style: {
-      fontFamily: "ui-monospace,monospace"
-    }
-  }, nc.protocollo), " \xB7 ", nc.stato_label)), /*#__PURE__*/React.createElement("div", {
+  }, label(scelte && scelte.gravita, draft.gravita))), /*#__PURE__*/React.createElement("div", {
     style: {
       padding: "14px 16px"
     }
@@ -1628,7 +1602,7 @@ const SchedaQualita = ({
       marginBottom: 4
     }
   }, "Casi simili"), ai.simili.map(c => /*#__PURE__*/React.createElement("div", {
-    key: c.anomalia_id || c.protocollo,
+    key: c.anomalia_id,
     className: "text-xs",
     style: {
       color: "var(--text-mid)",
@@ -1640,7 +1614,7 @@ const SchedaQualita = ({
       fontFamily: "ui-monospace,monospace",
       color: "var(--text)"
     }
-  }, c.protocollo), " · ", c.tipo_difetto_label, c.part_number ? ` · P/N ${c.part_number}` : "", " \u2014 ", c.descrizione)))), /*#__PURE__*/React.createElement("div", {
+  }, `#${c.anomalia_id}`), " · ", c.tipo_difetto_label, c.part_number ? ` · P/N ${c.part_number}` : "", " \u2014 ", c.descrizione)))), /*#__PURE__*/React.createElement("div", {
     style: {
       display: "flex",
       alignItems: "center",
@@ -4176,7 +4150,7 @@ function GestioneAnomalie() {
       }
       if (testo) flash({
         ok: true,
-        text: data.protocollo ? `${testo} · ${data.protocollo}` : testo
+        text: testo
       });
       loadOrdini();
       caricaCoda();
@@ -6756,10 +6730,7 @@ function GestioneAnomalie() {
     className: "ga-btn ga-btn--accent",
     href: nuovaAnomaliaUrl,
     title: "Apri un nuovo controllo con segnalazione di anomalie"
-  }, Ico.plus, !isMobile && /*#__PURE__*/React.createElement("span", null, "Nuova segnalazione")), !isMobile && API.nc_lista && /*#__PURE__*/React.createElement("a", {
-    className: "ga-btn ga-btn--ghost",
-    href: API.nc_lista
-  }, "Non conformit\xE0"), CAN_REGISTRO && !pagina && !isMobile && /*#__PURE__*/React.createElement("button", {
+  }, Ico.plus, !isMobile && /*#__PURE__*/React.createElement("span", null, "Nuova segnalazione")), CAN_REGISTRO && !pagina && !isMobile && /*#__PURE__*/React.createElement("button", {
     type: "button",
     className: "ga-btn ga-btn--ghost",
     onClick: () => setPagina({
@@ -6794,10 +6765,7 @@ function GestioneAnomalie() {
     role: "menuitem",
     disabled: !canEditSelected,
     onClick: duplica
-  }, "Duplica anomalia come nuovo record"), isMobile && API.nc_lista && /*#__PURE__*/React.createElement("a", {
-    role: "menuitem",
-    href: API.nc_lista
-  }, "Non conformit\xE0"), isMobile && CAN_REGISTRO && !pagina && /*#__PURE__*/React.createElement("button", {
+  }, "Duplica anomalia come nuovo record"), isMobile && CAN_REGISTRO && !pagina && /*#__PURE__*/React.createElement("button", {
     type: "button",
     role: "menuitem",
     onClick: () => {
@@ -7530,7 +7498,7 @@ function GestioneAnomalie() {
     value: s
   })))), /*#__PURE__*/React.createElement("div", {
     className: "ga-hint"
-  }, String(azAnom.op || "").trim().toLowerCase() === String(op.id || "").toLowerCase() ? "Stesso OP: cambia solo il S/N (nel controllo va nel blocco che ha già quel S/N)." : "Altro OP: passa alla NC di quell'OP e il suo capocommessa la trova nel riepilogo delle modifiche.")), azAnom.err && /*#__PURE__*/React.createElement("div", {
+  }, String(azAnom.op || "").trim().toLowerCase() === String(op.id || "").toLowerCase() ? "Stesso OP: cambia solo il S/N (nel controllo va nel blocco che ha già quel S/N)." : "Altro OP: il suo capocommessa la trova nel riepilogo delle modifiche.")), azAnom.err && /*#__PURE__*/React.createElement("div", {
     className: "ga-note ga-note--warn"
   }, azAnom.err), /*#__PURE__*/React.createElement("div", {
     className: "ga-modal__acts"
@@ -8254,7 +8222,7 @@ function GestioneAnomalie() {
     onChange: e => campoModOp("numero", e.target.value.replace(/\D/g, ""))
   }))), `${modOp.dati.causale}/${modOp.dati.anno}/${modOp.dati.numero}` !== modOp.dati.op_id && /*#__PURE__*/React.createElement("div", {
     className: "ga-hint"
-  }, "Diventa ", /*#__PURE__*/React.createElement("b", null, modOp.dati.causale, "/", modOp.dati.anno, "/", modOp.dati.numero), ": anomalie, controlli, NC, incarichi e cronologia passano sul nuovo numero."), /*#__PURE__*/React.createElement("div", {
+  }, "Diventa ", /*#__PURE__*/React.createElement("b", null, modOp.dati.causale, "/", modOp.dati.anno, "/", modOp.dati.numero), ": anomalie, controlli, incarichi e cronologia passano sul nuovo numero."), /*#__PURE__*/React.createElement("div", {
     className: "ga-modop__grid"
   }, /*#__PURE__*/React.createElement("label", {
     className: "ga-field"

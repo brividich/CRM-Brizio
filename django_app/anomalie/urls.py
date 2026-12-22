@@ -3,7 +3,6 @@ from django.urls import path
 from . import views
 from . import mail_action_views
 from . import silenzia_views
-from . import nc_views
 from . import controllo_views
 from . import flusso_views
 from . import incaricati_views
@@ -20,12 +19,9 @@ urlpatterns = [
     path("anomalie-op-silenzia", silenzia_views.op_silenzia_page, name="anomalie_op_silenzia"),
     path("gestione-anomalie/nuova-segnalazione", views.apertura_segnalazione_page, name="apertura_segnalazione"),
     path("gestione-anomalie/configurazione", views.anomalie_configurazione_page, name="anomalie_configurazione_page"),
-    # Non conformita' per OP (ISO 9001 §10.2): sotto /gestione-anomalie per ereditare il gate ACL.
-    path("gestione-anomalie/nc/", nc_views.nc_lista, name="anomalie_nc_lista"),
-    path("gestione-anomalie/nc/<int:pk>/", nc_views.nc_dettaglio, name="anomalie_nc_dettaglio"),
-    path("gestione-anomalie/nc/<int:pk>/copilota/", nc_views.nc_copilota, name="anomalie_nc_copilota"),
-    path("gestione-anomalie/nc/<int:pk>/pdf/", nc_views.nc_pdf, name="anomalie_nc_pdf"),
-    path("gestione-anomalie/nc/<int:pk>/allegati/<int:allegato_id>/", nc_views.nc_allegato, name="anomalie_nc_allegato"),
+    # Sezione «Non conformità» tolta il 22/12/2026: i vecchi link portano a Gestione anomalie.
+    path("gestione-anomalie/nc/", views.nc_dismessa_redirect, name="anomalie_nc_lista"),
+    path("gestione-anomalie/nc/<path:resto>", views.nc_dismessa_redirect),
     path("gestione-anomalie/apertura", views.legacy_apertura_redirect, name="legacy_gestione_anomalie_apertura"),
     path(
         "gestione-anomalie/apertura/anomalie",

@@ -318,19 +318,6 @@ class Part145IntegrazioniTests(TestCase):
         self.assertNotIn("Audit Part 145 di sistema da pianificare", tipi)
         self.assertIn("Azione da audit scaduta", tipi)
 
-    def test_nc_part145_aperta_e_segnalazione_dal_dettaglio(self):
-        from anomalie.quality_models import AnomaliaNC
-
-        nc = AnomaliaNC.objects.create(protocollo="NC-SYN-145", op_titolo="OP-SYN-1", part_number="PN-SYN")
-        self.assertEqual(self._sezioni(con_nc=True)["nc"].righe, [])
-        self.client.post(reverse("anomalie_nc_dettaglio", args=[nc.pk]), {"action": "part145", "part145": "1"})
-        nc.refresh_from_db()
-        self.assertTrue(nc.part145)
-        sezioni = self._sezioni(con_nc=True)
-        self.assertEqual([r[0] for r in sezioni["nc"].righe], ["NC-SYN-145"])
-        self.assertIn("NC Part 145 aperta", {r[1] for r in sezioni["aperte"].righe})
-        self.assertNotIn("nc", self._sezioni())
-
     def test_parte_accessoria_rotta_non_fa_cadere_il_dossier(self):
         with patch("assets.services.part145_dossier._documenti_sgi", side_effect=RuntimeError("sintetico")):
             dati = part145_dossier.costruisci()

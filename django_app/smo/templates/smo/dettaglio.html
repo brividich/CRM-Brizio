@@ -169,7 +169,6 @@
               <label><input type="radio" name="esito" value="NON_CONFORME"> Non conforme: respingi</label>
             </div>
             <div><label class="tk2-lab" for="smo-note">Note (obbligatorie per respingere)</label><textarea class="tk2-in" id="smo-note" name="note" rows="3" placeholder="es. verificato al CMM sui primi 3 pezzi, quota in tolleranza"></textarea></div>
-            {% if puo_segnare_azione %}<label class="smo-check"><input type="checkbox" name="segna_azione" value="1" checked> Se conforme, segna come fatta l'azione correttiva della NC {{ smo.nc.protocollo }}</label>{% endif %}
             <div data-smo-solo-conforme>{% include "smo/_firma.html" with casella="CQU" id="cq" %}</div>
             <button class="tk2-btn tk2-btn-p" type="submit" data-smo-invio-cqu>Firma CQU e chiudi</button>
           </form>
@@ -199,11 +198,10 @@
       <section class="tk2-box">
         <h2 class="tk2-box-t">Collegamenti</h2>
         {% if url_pn %}<div class="tk2-kv"><span>P/N</span><span><a class="tk2-num" href="{{ url_pn }}">{{ smo.pn }}</a><div class="tk2-sub">Controllo dimensionale</div></span></div>{% endif %}
-        {% if smo.nc_id %}<div class="tk2-kv"><span>Non conformità</span><span><a class="tk2-num" href="{% url 'anomalie_nc_dettaglio' smo.nc_id %}#azioni">{{ smo.nc.protocollo }}</a>{% if smo.nc_azione_id %}<div class="tk2-sub">{{ smo.nc_azione.descrizione|truncatechars:60 }} · {{ smo.nc_azione.get_stato_display }}</div>{% endif %}</span></div>{% endif %}
         {% if da_anomalie %}<div class="tk2-kv"><span>Anomalie</span><span><a class="tk2-num" href="#anomalie">{% for a in da_anomalie.righe %}{{ a.codice }}{% if not forloop.last %} · {% endif %}{% endfor %}</a><div class="tk2-sub">OP {{ da_anomalie.op }}</div></span></div>{% endif %}
         {% if smo.cmm_quota %}<div class="tk2-kv"><span>Quota CMM</span><span><a class="tk2-num" href="#confronto">{{ smo.cmm_quota }}</a><div class="tk2-sub">programma {{ smo.cmm_programma }}</div></span></div>{% endif %}
         {% if smo.attrezzatura_id %}<div class="tk2-kv"><span>Attrezzatura</span><span>{{ smo.attrezzatura.codice }}</span></div>{% endif %}
-        {% if not url_pn and not smo.nc_id and not smo.cmm_quota and not smo.attrezzatura_id and not da_anomalie %}<div class="tk2-note">Nessun collegamento.</div>{% endif %}
+        {% if not url_pn and not smo.cmm_quota and not smo.attrezzatura_id and not da_anomalie %}<div class="tk2-note">Nessun collegamento.</div>{% endif %}
       </section>
 
       {% if altre %}

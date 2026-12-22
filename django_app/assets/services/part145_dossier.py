@@ -59,7 +59,7 @@ PRIORITA_MEDIA = "Media"
 # Situazioni che bloccano l'operatività o l'audit: in cima, in rosso.
 TIPI_PRIORITA_ALTA = {"Processo scaduto", "Processo non attivo", "Contratto scaduto", "Requisito di processo scaduto",
                       "Taratura scaduta", "Timbro sospeso", "Abilitazione revocata", "Abilitazione sospesa",
-                      "Formazione scaduta", "Azione da audit scaduta", "NC Part 145 aperta"}
+                      "Formazione scaduta", "Azione da audit scaduta"}
 
 
 @dataclass
@@ -221,11 +221,9 @@ def visibilita(request) -> dict:
         except Exception:
             return False
 
-    from anomalie.acl_bootstrap import PERM_ANOMALIE_NC
     from sistema_gestione.acl_bootstrap import PERM_AUDIT_VIEW
 
-    return {"con_personale": puo_vedere_personale(request), "con_audit": ha(PERM_AUDIT_VIEW),
-            "con_nc": ha(PERM_ANOMALIE_NC)}
+    return {"con_personale": puo_vedere_personale(request), "con_audit": ha(PERM_AUDIT_VIEW)}
 
 
 def _formazione_richiesta(processi, abilitazioni) -> tuple[list, list]:
@@ -273,12 +271,6 @@ def _audit_part145(anno) -> tuple[list, list]:
     return audit, rilievi
 
 
-def _nc_part145() -> list:
-    from anomalie.quality_models import AnomaliaNC
-
-    return list(AnomaliaNC.objects.filter(part145=True).exclude(stato=AnomaliaNC.Stato.CHIUSA).order_by("created_at"))
-
-
 def solo_attrezzature(*, oggi=None) -> dict:
     """Dati minimi per gli elenchi operativi (strumenti tarati, controllo semestrale)."""
     from ..models import Asset
@@ -289,9 +281,9 @@ def solo_attrezzature(*, oggi=None) -> dict:
             "controlli": _controlli_attrezzi([a.pk for a in attrezzature], oggi)}
 
 
-def costruisci(*, oggi=None, con_personale: bool = True, con_audit: bool = False, con_nc: bool = False,
+def costruisci(*, oggi=None, con_personale: bool = True, con_audit: bool = False,
                 giorni: int = GIORNI_SCADENZE) -> dict:
-    """Tutto il dossier. Personale, audit e NC compaiono solo con il permesso del rispettivo modulo."""
+    """Tutto il dossier. Personale e audit compaiono solo con il permesso del rispettivo modulo."""
     from anagrafica.models_mpq import AbilitazioneProcesso, CertificazioneIndividuale, RequisitoQualifica
 
     from ..models import Asset, MaintenanceInterventionTemplate, MaintenanceOccurrence, WorkOrder
@@ -494,17 +486,6 @@ def costruisci(*, oggi=None, con_personale: bool = True, con_audit: bool = False
                           au.get_stato_display(), rilievi_per_audit.get(au.pk, 0)],
                          ("Apri l'audit", reverse("sistema_gestione:audit_dettaglio", args=[au.pk])))
 
-    # ── Non conformità Part 145 (Anomalie) ───────────────────────────────────
-    nc_aperte = _sicuro(avvisi, "Non conformità", _nc_part145, []) if con_nc else []
-    s_nc = Sezione("nc", "Non conformità Part 145 aperte", ["NC", "OP", "P/N", "Stato", "Aperta il", "Verifica prevista"],
-                   nota="NC segnate «Componente Part 145» nel modulo Anomalie (MT CN 70 §6.13): vanno comunicate "
-                        "all'organizzazione di manutenzione, che decide le azioni.",
-                   vuoto="Nessuna NC Part 145 aperta.")
-    for nc in nc_aperte:
-        s_nc.aggiungi([nc.protocollo, nc.op_titolo, nc.part_number, nc.get_stato_display(),
-                       _d(timezone.localtime(nc.created_at).date()) if nc.created_at else "", _d(nc.verifica_prevista)],
-                      ("Apri la NC", reverse("anomalie_nc_dettaglio", args=[nc.pk])))
-
     # ── Scadenze ─────────────────────────────────────────────────────────────
     s_scad = Sezione("scadenze", f"Scadenze entro {giorni} giorni (e già scadute)",
                      ["Data", "Tipo", "Riferimento", "Dettaglio", "Stato"], vuoto=f"Nessuna scadenza nei prossimi {giorni} giorni.")
@@ -540,11 +521,6 @@ def costruisci(*, oggi=None, con_personale: bool = True, con_audit: bool = False
             scadenze.append(([r.scadenza_azione, "Azione da audit", r.audit.numero, r.get_esito_display(),
                               _stato_scadenza(r.scadenza_azione, oggi)],
                              ("Apri l'audit", reverse("sistema_gestione:audit_dettaglio", args=[r.audit_id])), None))
-    for nc in nc_aperte:
-        if nc.verifica_prevista and nc.verifica_prevista <= limite:
-            scadenze.append(([nc.verifica_prevista, "Verifica NC", nc.protocollo, nc.part_number or nc.op_titolo,
-                              _stato_scadenza(nc.verifica_prevista, oggi)],
-                             ("Apri la NC", reverse("anomalie_nc_dettaglio", args=[nc.pk])), None))
     scadenze.sort(key=lambda t: t[0][0])
     for riga, azione, _ in scadenze:
         riga[0] = _d(riga[0])
@@ -619,9 +595,6 @@ def costruisci(*, oggi=None, con_personale: bool = True, con_audit: bool = False
                 aperta("Azione da audit scaduta", r.audit.numero,
                        f"{r.get_esito_display()} · azione scaduta il {_d(r.scadenza_azione)}",
                        ("Apri l'audit", reverse("sistema_gestione:audit_dettaglio", args=[r.audit_id])))
-    for nc in nc_aperte:
-        aperta("NC Part 145 aperta", nc.protocollo, f"{nc.part_number or nc.op_titolo} · {nc.get_stato_display()}",
-               ("Apri la NC", reverse("anomalie_nc_dettaglio", args=[nc.pk])))
     s_aperte.ordina(lambda riga: 0 if riga[0] == PRIORITA_ALTA else 1)
 
     # ── Documenti di riferimento ─────────────────────────────────────────────
@@ -645,7 +618,7 @@ def costruisci(*, oggi=None, con_personale: bool = True, con_audit: bool = False
                            apri_mod128(p))
 
     sezioni = ([s_aperte, s_scad, s_processi, s_req, s_attr] + ([s_pers, s_form] if con_personale else [])
-               + ([s_audit] if con_audit else []) + ([s_nc] if con_nc else []) + [s_doc])
+               + ([s_audit] if con_audit else []) + [s_doc])
 
     # ── Riepilogo ────────────────────────────────────────────────────────────
     in_uso = sum(1 for a in attrezzature if a.status == a.STATUS_IN_USE)
@@ -676,9 +649,6 @@ def costruisci(*, oggi=None, con_personale: bool = True, con_audit: bool = False
         kpi.append({"etichetta": f"Audit Part 145 {oggi.year}", "valore": len(audit_anno), "sezione": "audit",
                     "nota": f"{len(rilievi)} rilievi aperti" if rilievi else ("manca sistema o prodotto" if mancano else "sistema e prodotto"),
                     "stato": "warn" if mancano or rilievi else "ok"})
-    if con_nc:
-        kpi.append({"etichetta": "NC Part 145 aperte", "valore": len(nc_aperte), "sezione": "nc",
-                    "nota": "da comunicare all'AMO" if nc_aperte else "nessuna", "stato": "ko" if nc_aperte else "ok"})
     riepilogo = [("Processi PART 145", len(processi)), ("Attrezzature", len(attrezzature)), ("In uso", in_uso),
                  ("Con taratura", tarate)]
     if con_personale:
@@ -686,8 +656,6 @@ def costruisci(*, oggi=None, con_personale: bool = True, con_audit: bool = False
     riepilogo += [(f"Scadenze {giorni} giorni", len(s_scad.righe)), ("Situazioni aperte", len(s_aperte.righe))]
     if con_audit:
         riepilogo.append((f"Audit Part 145 {oggi.year}", len(audit_anno)))
-    if con_nc:
-        riepilogo.append(("NC Part 145 aperte", len(nc_aperte)))
     return {"oggi": oggi, "riepilogo": riepilogo, "kpi": kpi, "sezioni": sezioni, "con_personale": con_personale,
             "avvisi": avvisi, "dismesse": dismesse, "badge": BADGE,
             "attrezzature": attrezzature, "controlli": controlli, "stati_asset": stati_asset}
@@ -893,7 +861,7 @@ def notifica_scadenze(*, oggi=None, override=None, fail_silently: bool = True) -
     recipients = get_reminder_recipients(MSM_CONFIG_KEY, override=override)
     if not recipients:
         return 0
-    dati = costruisci(oggi=oggi, con_personale=True, con_audit=True, con_nc=True)
+    dati = costruisci(oggi=oggi, con_personale=True, con_audit=True)
     scadenze = next(s for s in dati["sezioni"] if s.codice == "scadenze")
     if not scadenze.righe:
         return 0

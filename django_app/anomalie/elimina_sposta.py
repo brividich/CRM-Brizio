@@ -127,14 +127,12 @@ def _allegati_in_cestino(local_id: int) -> str:
 
 def elimina(local_id: int) -> dict:
     """Elimina la riga e i suoi dati collegati. Ritorna l'istantanea per l'audit."""
-    from .nc_service import ricalcola_stato, registra_evento
     from .quality_models import AnomaliaSchedaQualita, AnomaliaSegnalazioneMeta
 
     row = riga(local_id) or {}
     op_id = str(row.get("ex_op_nominativo") or "").strip()
     meta = AnomaliaSegnalazioneMeta.objects.filter(anomalia_id=local_id).first()
-    scheda = AnomaliaSchedaQualita.objects.filter(anomalia_id=local_id).select_related("nc").first()
-    nc = scheda.nc if scheda is not None and scheda.nc_id else None
+    scheda = AnomaliaSchedaQualita.objects.filter(anomalia_id=local_id).first()
     istantanea = {
         "local_id": local_id,
         "op_id": op_id,
@@ -166,13 +164,6 @@ def elimina(local_id: int) -> dict:
         _togli_da_controllo(meta.controllo_id, local_id)
     _togli_da_riepilogo(op_id, local_id)
     istantanea["allegati_in"] = _allegati_in_cestino(local_id)
-    if nc is not None:
-        sn = istantanea["seriale"]
-        registra_evento(nc, "anomalia", f"Anomalia #{local_id} eliminata da chi l'aveva inserita{f' (S/N {sn})' if sn else ''}")
-        try:
-            ricalcola_stato(nc)
-        except Exception:
-            logger.warning("elimina anomalia %s: stato NC non ricalcolato", local_id, exc_info=True)
     return istantanea
 
 
@@ -205,7 +196,6 @@ def _blocco_per(controllo, voci: list[str], origine):
 
 def sposta(local_id: int, *, op_dest: str, op_dest_item_id, voci: list[str]) -> dict:
     """Sposta l'anomalia. Ritorna ``{"da": {...}, "a": {...}, "cambia_op": bool}``."""
-    from .nc_service import ricalcola_stato, registra_evento
     from .quality_models import AnomaliaSchedaQualita, AnomaliaSegnalazioneMeta
 
     voci = normalizza_voci(voci)
@@ -245,40 +235,28 @@ def sposta(local_id: int, *, op_dest: str, op_dest_item_id, voci: list[str]) -> 
             if cambia_op:
                 meta.controllo = None
                 meta.blocco = None
-                meta.nc = None
             else:
                 meta.blocco = blocco_a if blocco_a is not None else meta.blocco
             meta.save()
             if blocco_da is not None and (blocco_a is None or blocco_a.pk != blocco_da.pk):
                 _blocco_vuoto_via(blocco_da.pk)
 
-        nc_da = None
-        scheda = AnomaliaSchedaQualita.objects.filter(anomalia_id=local_id).select_related("nc").first()
+        scheda = AnomaliaSchedaQualita.objects.filter(anomalia_id=local_id).first()
         if scheda is not None and cambia_op:
             from .mail_action_service import _fetch_pn_for_ops
 
-            nc_da = scheda.nc if scheda.nc_id else None
             scheda.op_titolo = op_dest.strip()[:100]
             scheda.part_number = ((_fetch_pn_for_ops([op_dest.strip()]) or {}).get(op_dest.strip().lower(), "") or "")[:120]
-            scheda.nc = None
-            scheda.save(update_fields=["op_titolo", "part_number", "nc", "updated_at"])
+            scheda.save(update_fields=["op_titolo", "part_number", "updated_at"])
 
     if cambia_op:
         _togli_da_controllo(controllo_da, local_id)
         _togli_da_riepilogo(op_da, local_id)
-        if nc_da is not None:
-            registra_evento(nc_da, "anomalia", f"Anomalia #{local_id} spostata sull'OP {op_dest.strip()}")
-            try:
-                ricalcola_stato(nc_da)
-            except Exception:
-                logger.warning("sposta anomalia %s: stato NC non ricalcolato", local_id, exc_info=True)
     try:
         from .qualita_service import sync_da_anomalia
 
         with transaction.atomic():
-            nuova = sync_da_anomalia(local_id)
-            if nuova is not None and nuova.nc_id:
-                AnomaliaSegnalazioneMeta.objects.filter(anomalia_id=local_id).update(nc_id=nuova.nc_id)
+            sync_da_anomalia(local_id)
     except Exception:
         logger.warning("sposta anomalia %s: scheda qualita' non aggiornata", local_id, exc_info=True)
     return {
@@ -325,7 +303,6 @@ def cambia_op_controllo(controllo, *, op_dest: str, op_dest_item_id) -> dict:
     from core.legacy_utils import legacy_table_columns
 
     from .mail_action_service import _fetch_pn_for_ops
-    from .nc_service import ricalcola_stato, registra_evento
     from .quality_models import AnomaliaSchedaQualita, AnomaliaSegnalazioneMeta
     from .qualita_service import legacy_rows
     from .views import _resolve_op_lookup_id
@@ -340,7 +317,6 @@ def cambia_op_controllo(controllo, *, op_dest: str, op_dest_item_id) -> dict:
     cols = legacy_table_columns("anomalie") or set()
     lookup = _resolve_op_lookup_id(op_dest_item_id, op_dest) if "op_lookup_id" in cols else None
     pn = ((_fetch_pn_for_ops([op_dest]) or {}).get(op_dest.lower(), "") or "")[:120]
-    nc_vecchie = {}
     with transaction.atomic():
         if ids:
             sets, params = ["ex_op_nominativo = %s"], [op_dest]
@@ -350,12 +326,9 @@ def cambia_op_controllo(controllo, *, op_dest: str, op_dest_item_id) -> dict:
             ph = ",".join(["%s"] * len(ids))
             with connections["default"].cursor() as cur:
                 cur.execute(f"UPDATE anomalie SET {', '.join(sets)} WHERE id IN ({ph})", params + ids)
-            for scheda in AnomaliaSchedaQualita.objects.filter(anomalia_id__in=ids).select_related("nc"):
-                if scheda.nc_id:
-                    nc_vecchie[scheda.nc_id] = scheda.nc
-                scheda.op_titolo, scheda.part_number, scheda.nc = op_dest, pn, None
-                scheda.save(update_fields=["op_titolo", "part_number", "nc", "updated_at"])
-            AnomaliaSegnalazioneMeta.objects.filter(anomalia_id__in=ids).update(nc=None)
+            for scheda in AnomaliaSchedaQualita.objects.filter(anomalia_id__in=ids):
+                scheda.op_titolo, scheda.part_number = op_dest, pn
+                scheda.save(update_fields=["op_titolo", "part_number", "updated_at"])
         pending = [int(i) for i in (controllo.da_notificare or []) if str(i).isdigit()]
         controllo.op_id = op_dest
         controllo.op_item_id = str(op_dest_item_id or "")[:100]
@@ -363,20 +336,12 @@ def cambia_op_controllo(controllo, *, op_dest: str, op_dest_item_id) -> dict:
         controllo.save(update_fields=["op_id", "op_item_id", "op_nuovo", "updated_at"])
     for i in ids:
         _togli_da_riepilogo(op_da, i)
-    for nc in nc_vecchie.values():
-        registra_evento(nc, "anomalia", f"{len(ids)} anomalie del controllo #{controllo.pk} spostate sull'OP {op_dest}")
-        try:
-            ricalcola_stato(nc)
-        except Exception:
-            logger.warning("cambio OP controllo %s: stato NC non ricalcolato", controllo.pk, exc_info=True)
     from .qualita_service import sync_da_anomalia
 
     for i in ids:
         try:
             with transaction.atomic():
-                scheda = sync_da_anomalia(i)
-                if scheda is not None and scheda.nc_id:
-                    AnomaliaSegnalazioneMeta.objects.filter(anomalia_id=i).update(nc_id=scheda.nc_id)
+                sync_da_anomalia(i)
         except Exception:
             logger.warning("cambio OP controllo: scheda %s non aggiornata", i, exc_info=True)
     return {"ids": ids, "gia_comunicate": [i for i in ids if i not in pending], "op_da": op_da, "righe": righe}

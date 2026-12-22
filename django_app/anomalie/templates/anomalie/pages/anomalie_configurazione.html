@@ -938,7 +938,7 @@
 
 {# ========== TAB QUALITA ========== #}
 {% if tab == 'qualita' %}
-  <div class="stats" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px;">
+  <div class="stats" style="grid-template-columns:repeat(3,1fr);margin-bottom:16px;">
     <a class="stat kpi-link" href="{% url 'anomalie_statistiche_page' %}" title="Apri le statistiche: schede qualità e Pareto dei difetti">
       <div class="stat-icon-wrap blue">&#128203;</div>
       <div><div class="stat-num">{{ qualita_stats.schede }}</div><div class="stat-lbl">Schede qualit&agrave;</div></div>
@@ -946,10 +946,6 @@
     <a class="stat kpi-link" href="{% url 'anomalie_statistiche_page' %}" title="Apri le statistiche: Pareto per tipo difetto">
       <div class="stat-icon-wrap green">&#10003;</div>
       <div><div class="stat-num">{{ qualita_stats.classificate }}</div><div class="stat-lbl">Con tipo difetto</div></div>
-    </a>
-    <a class="stat kpi-link" href="{% url 'anomalie_nc_lista' %}?stato=APERTE" title="Apri l'elenco filtrato: non conformità aperte">
-      <div class="stat-icon-wrap yellow">&#9888;</div>
-      <div><div class="stat-num">{{ qualita_stats.nc_aperte }}</div><div class="stat-lbl">NC aperte (su {{ qualita_stats.nc_totali }})</div></div>
     </a>
     <a class="stat kpi-link" href="#catalogo-tipi-difetto" title="Vai al catalogo dei tipi difetto">
       <div class="stat-icon-wrap blue">&#9776;</div>
@@ -1004,29 +1000,6 @@
         </div>
         <button type="submit" class="btn" style="margin-top:10px;">Salva</button>
       </form>
-    </div>
-  </div>
-
-  <div class="card" style="margin-bottom:18px;">
-    <div class="card-head">
-      <div>
-        <div class="card-title">Non conformit&agrave; per OP (ISO 9001 &sect;10.2)</div>
-        <div class="page-sub" style="margin-top:4px;">Alla prima anomalia di un OP nasce la sua NC (<code>NC-anno-numero</code>); le anomalie successive si aggiungono finch&eacute; &egrave; aperta, dopo la chiusura se ne apre una nuova collegata come ricaduta. Contenimento, analisi delle cause, azioni correttive e verifica di efficacia sono tutte facoltative: lo stato si calcola da ci&ograve; che &egrave; compilato e dall'avanzamento dato dal capocommessa alle anomalie.</div>
-      </div>
-      <a href="{% url 'anomalie_nc_lista' %}" class="btn btn-secondary btn-sm">Apri non conformit&agrave;</a>
-    </div>
-    <div class="card-body">
-      <form method="post" style="display:flex;gap:10px;align-items:end;flex-wrap:wrap;">
-        {% csrf_token %}
-        <input type="hidden" name="action" value="save_nc_chiusura">
-        <label class="field" style="margin:0;flex:1;min-width:260px;">Chi pu&ograve; chiudere una NC
-          <select name="nc_chiusura" class="ga-select">
-            {% for val, label in nc_chiusura_choices %}<option value="{{ val }}"{% if val == nc_chiusura %} selected{% endif %}>{{ label }}</option>{% endfor %}
-          </select>
-        </label>
-        <button type="submit" class="btn">Salva</button>
-      </form>
-      <small style="display:block;margin-top:8px;color:var(--text-light);">Il permesso &laquo;Anomalie - Gestione NC&raquo; si assegna ai ruoli da Accessi. Una verifica di efficacia positiva registrata da chi pu&ograve; chiudere chiude la NC.</small>
     </div>
   </div>
 

@@ -194,7 +194,7 @@ _PAGINE_AUDIT = [
                 "I rilievi degli audit esterni degli ultimi 24 mesi pesano sul processo indicato nel rilievo (15 punti per "
                 "NC, 5 per osservazione o OFI, al massimo 30): il campo «Processo / area» del rilievo deve riportare il "
                 "codice o il nome del catalogo, che il modulo propone mentre scrivi.",
-                "Gli eventi degli altri moduli collegati al processo negli ultimi 24 mesi (non conformità di produzione, "
+                "Gli eventi degli altri moduli collegati al processo negli ultimi 24 mesi ("
                 "incidenti, suggerimenti, incidenti informatici) valgono 3 punti se gravi e 1 se no, al massimo 15.",
                 "«Frequenza e ultimo audit» mostra la frequenza raccomandata (mai oltre 12 mesi), «Mai auditato» o "
                 "«oltre la frequenza».",
@@ -796,7 +796,7 @@ _PAGINE_OFI = [
                 "«Processo del catalogo», «PROCESSO (testo del MOD.174)» e OPPORTUNITY.",
                 "Scegliendo il «Processo del catalogo» il testo PROCESSO si compila da solo e, se il «Responsabile (utente)» "
                 "è vuoto, diventa il responsabile del processo.",
-                "Da «Porta nel Registro OFI» nel dettaglio di una non conformità, di una segnalazione di sicurezza o di un "
+                "Da «Porta nel Registro OFI» nel dettaglio di una segnalazione di sicurezza o di un "
                 "suggerimento il modulo arriva già compilato e la voce resta collegata all'evento. Un evento ha una sola "
                 "voce: se c'è già, il pulsante la apre. I nomi delle persone non vengono copiati.",
                 "Da «Nuova OFI / NC su questo processo» nella scheda del processo il modulo arriva con processo, responsabile, "

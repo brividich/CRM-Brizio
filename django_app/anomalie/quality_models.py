@@ -1,4 +1,8 @@
-"""Qualita' delle anomalie: classificazione per S/N e scheda NC per OP (ISO 9001 §10.2).
+"""Qualita' delle anomalie: classificazione per S/N.
+
+La sezione «Non conformita'» per OP e' stata tolta il 22/12/2026 (non usata): i modelli
+``AnomaliaNC*`` e i campi ``nc`` restano solo per conservare i dati gia' scritti, nessun
+codice li aggiorna. Si eliminano, con un export, in un rilascio successivo.
 
 La segnalazione resta una riga della tabella legacy ``anomalie`` (con il suo trigger
 SQL delle automazioni): tutto quello che segue vive in tabelle Django agganciate per

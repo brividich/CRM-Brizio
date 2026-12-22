@@ -140,8 +140,6 @@ COMANDI = [
             chi="un amministratore delle Anomalie (o chi è fra i supervisori in Configurazione)"),
     Comando("anomalie report stampare stampa pdf riepilogo ordine", "Report OP",
             "Anomalie › Gestione anomalie › menu ⋯ (con un OP selezionato)", "gestione_anomalie_page"),
-    Comando("non conformita conformità elenco aprire vedere", "Non conformità", "Anomalie › Non conformità",
-            "anomalie_nc_lista"),
     Comando("anomalie configurazione configurare liste notifiche soglie orari tempi", "Configurazione modulo",
             "Anomalie › Gestione anomalie › menu ⋯", "anomalie_configurazione_page", permesso=_configura),
 ]

@@ -156,7 +156,6 @@ class EsitiApiTests(TestCase):
             patch("anomalie.views._mark_attachment_pending"),
             patch("anomalie.qualita_service.legacy_row", side_effect=lambda i: (_fetch_sqlite(
                 "SELECT * FROM anomalie WHERE id = %s", [i]) or [None])[0]),
-            patch("anomalie.nc_service.aggancia_a_nc"),
         ]
         for p in self._patches:
             p.start()

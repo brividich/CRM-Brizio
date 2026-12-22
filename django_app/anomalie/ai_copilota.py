@@ -123,7 +123,7 @@ def casi_simili(*, descrizione: str, part_number: str = "", escludi_anomalia_id=
         schede = list(
             AnomaliaSchedaQualita.objects.filter(tipo_difetto__isnull=False)
             .exclude(anomalia_id=escludi_anomalia_id or 0)
-            .select_related("tipo_difetto", "nc")
+            .select_related("tipo_difetto")
             .order_by("-id")[:candidati]
         )
         if not schede or "descrizione" not in _anomalie_cols():
@@ -150,7 +150,6 @@ def casi_simili(*, descrizione: str, part_number: str = "", escludi_anomalia_id=
         if score <= 0.05:
             continue
         out.append({
-            "protocollo": s.nc.protocollo if s.nc_id else f"#{s.anomalia_id}",
             "anomalia_id": s.anomalia_id,
             "tipo_difetto": s.tipo_difetto_id,
             "tipo_difetto_label": s.tipo_difetto.nome,
@@ -193,7 +192,7 @@ def proponi_classificazione_qualita(*, descrizione: str, note: str = "", part_nu
     except Exception:  # noqa: BLE001
         lezioni = ""
     simili_lines = "\n".join(
-        f"- {c['protocollo']}: {c['tipo_difetto_label']} (gravita' {c['gravita'] or 'n.d.'}, "
+        f"- #{c['anomalia_id']}: {c['tipo_difetto_label']} (gravita' {c['gravita'] or 'n.d.'}, "
         f"{c['disposizione']}) - {c['descrizione']}"
         for c in simili
     ) or "(nessuno)"

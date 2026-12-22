@@ -55,21 +55,13 @@
     {% else %}
       <p class="muted" style="font-size:12px;margin:4px 0 6px;">Dovuta dal {{ sessione.verifica_nc_dovuta_dal|date:"d/m/Y" }}{% if verifica_nc_scaduta %} — <strong>è il momento di registrarla</strong>{% endif %}.</p>
     {% endif %}
-    {% if verifica_nc %}
-      {% if verifica_nc.elenco %}
-      <div class="muted" style="font-size:12.5px;margin:4px 0 6px;">Da Anomalie, NC aperte nel periodo con causa sulla manodopera o sulla formazione: guardale prima di decidere.
-        <ul style="margin:4px 0 0;padding-left:18px;">{% for nc in verifica_nc.elenco %}<li><a href="{% url 'anomalie_nc_dettaglio' nc.pk %}" target="_blank" rel="noopener">{{ nc.protocollo }}</a> · OP {{ nc.op }} · {{ nc.aperta_il|date:"d/m/Y" }} — {{ nc.motivo }}</li>{% endfor %}</ul></div>
-      {% else %}
-      <p class="muted" style="font-size:12.5px;margin:4px 0 6px;">Da Anomalie: nessuna NC nel periodo con causa sulla manodopera o sulla formazione. Proposto «Sì, nessuna NC».</p>
-      {% endif %}
-    {% endif %}
     {% if can_approve %}
     <form method="post" action="{% url 'anagrafica:formazione_sessione_verifica_nc' sessione.pk %}" class="fm-inline-form" style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;">
       {% csrf_token %}
       <div class="fm-f"><label for="nc-esito">Esito</label>
         <select id="nc-esito" name="esito" class="fm-select" required>
           <option value="">—</option>
-          {% for val, lab in sessione.VERIFICA_NC_CHOICES %}<option value="{{ val }}" {% if sessione.verifica_nc_esito == val or not sessione.verifica_nc_esito and verifica_nc.esito == val %}selected{% endif %}>{{ lab }}</option>{% endfor %}
+          {% for val, lab in sessione.VERIFICA_NC_CHOICES %}<option value="{{ val }}" {% if sessione.verifica_nc_esito == val %}selected{% endif %}>{{ lab }}</option>{% endfor %}
         </select></div>
       <div class="fm-f" style="flex:1;min-width:220px;"><label for="nc-note">Esito / azione (obbligatorio se «No»)</label>
         <input type="text" id="nc-note" name="note" maxlength="1000" class="fm-input" value="{{ sessione.verifica_nc_note }}"></div>
