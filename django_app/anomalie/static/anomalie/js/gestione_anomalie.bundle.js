@@ -4566,7 +4566,7 @@ function GestioneAnomalie() {
     const inv = d.invio || {};
     flash({
       ok: !errAll,
-      text: `Domanda inviata${inv.inviate ? ` · ${inv.inviate} mail` : ""}${(inv.senza_email || []).length ? ` · senza email: ${inv.senza_email.join(", ")}` : ""}${esitoAllegati(files, errAll)}`
+      text: `Domanda inviata${inv.mail_in_coda ? ` · mail tra ${inv.minuti || 10} minuti, insieme alle altre domande dell'OP` : inv.inviate ? ` · ${inv.inviate} mail` : ""}${(inv.senza_email || []).length ? ` · senza email: ${inv.senza_email.join(", ")}` : ""}${esitoAllegati(files, errAll)}`
     }, errAll ? 9000 : 6000);
     loadOrdini();
   };

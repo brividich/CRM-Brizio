@@ -258,26 +258,111 @@ class RichiesteDueSensiTests(_Api):
             r = self._post(qv.api_qualita_richiedi_info, destinatari=["qualita"], messaggio="?")
         self.assertEqual(r.status_code, 403)
 
-    def test_sollecito_una_volta_al_giorno(self):
+    def test_richieste_mai_sollecitate_compiti_si(self):
         ieri = timezone.localdate() - datetime.timedelta(days=1)
         scaduta = AnomaliaRichiestaInfo.objects.create(anomalia_id=self.aid, destinatari=["cc"], messaggio="Misura?",
                                                        scadenza=ieri)
-        AnomaliaRichiestaInfo.objects.create(anomalia_id=self.aid, destinatari=["cc"], messaggio="Recente")
+        AnomaliaRichiestaInfo.objects.filter(pk=scaduta.pk).update(
+            created_at=timezone.now() - datetime.timedelta(days=10))
         compito = flusso.crea_compito(anomalia_id=self.aid, origine="cliente", esito="rilavora", cosa="Ripassare",
                                       persona=PERSONA, scadenza=ieri, chi="Qualità", chi_legacy_id=7)
         esito = flusso.solleciti()
-        self.assertEqual((esito["richieste"], esito["compiti"]), (1, 1))
-        self.assertIn(("richiesta", True), self.mail)
+        self.assertEqual((esito["richieste"], esito["compiti"]), (0, 1))
+        self.assertEqual([m for m in self.mail if m[0] == "richiesta"], [])
         self.assertIn(("compito", compito.pk), self.mail)
         scaduta.refresh_from_db()
-        self.assertEqual(scaduta.solleciti, 1)
-        self.assertEqual(flusso.solleciti()["richieste"], 0)  # oggi già fatto
-        # Anomalia chiusa: niente solleciti.
-        AnomaliaRichiestaInfo.objects.update(sollecito_il=None)
+        self.assertEqual(scaduta.solleciti, 0)
+
+
+class MailRichiesteInCodaTests(_Api):
+    """Una mail per persona e OP con tutte le domande, dopo l'attesa."""
+
+    def setUp(self):
+        super().setUp()
+        from types import SimpleNamespace
+
         from django.db import connection
+
         with connection.cursor() as cur:
-            cur.execute("UPDATE anomalie SET chiudere = 1 WHERE id = %s", [self.aid])
-        self.assertEqual(flusso.solleciti()["richieste"], 0)
+            cur.execute("INSERT INTO anomalie (ex_op_nominativo, seriale, descrizione, chiudere, avanzamento, "
+                        "created_datetime) VALUES (%s, 'LCN00010', 'Ammaccatura', 0, 'In attesa', "
+                        "'2026-11-12 08:00:00')", [OP])
+            self.aid2 = cur.lastrowid
+        self.inviate = []
+        self.esito_send = True
+        mario = SimpleNamespace(pk=41, nome="ROSSI MARIO")
+        self._p3 = [
+            patch("anomalie.qualita_mail._destinatari_legacy", return_value=[("cc", mario)]),
+            patch("anomalie.automazioni_service.contatto_operatore",
+                  return_value=("mario.rossi@example.test", "ROSSI MARIO")),
+            patch("anomalie.automazioni_service.op_portal_link", return_value="https://hub.example.test/op"),
+            patch("anomalie.automazioni_service._send",
+                  side_effect=lambda **k: self.inviate.append(k) or self.esito_send),
+        ]
+        for p in self._p3:
+            p.start()
+
+    def tearDown(self):
+        for p in self._p3:
+            p.stop()
+        super().tearDown()
+
+    def _domanda(self, aid, testo, minuti_fa=15):
+        r = AnomaliaRichiestaInfo.objects.create(anomalia_id=aid, destinatari=["cc"], messaggio=testo,
+                                                 richiesta_da_display="BIANCHI ANNA")
+        AnomaliaRichiestaInfo.objects.filter(pk=r.pk).update(
+            created_at=timezone.now() - datetime.timedelta(minutes=minuti_fa))
+        return r
+
+    def test_due_domande_stesso_op_una_mail(self):
+        from anomalie.qualita_mail import invia_richieste_in_attesa
+
+        self._domanda(self.aid, "Quota del foro B?")
+        self._domanda(self.aid2, "Dove sono i pezzi?")
+        esito = invia_richieste_in_attesa()
+        self.assertEqual((esito["inviate"], esito["richieste"]), (1, 2))
+        self.assertEqual(len(self.inviate), 1)
+        mail = self.inviate[0]
+        self.assertEqual((mail["kind"], mail["to"]), ("richiesta_info", ["mario.rossi@example.test"]))
+        self.assertIn("2 domande per te", mail["subject"])
+        self.assertIn("Quota del foro B?", mail["html"])
+        self.assertIn("Dove sono i pezzi?", mail["html"])
+        self.assertFalse(AnomaliaRichiestaInfo.objects.filter(mail_il__isnull=True).exists())
+        self.assertEqual(invia_richieste_in_attesa()["inviate"], 0)  # già mandata
+
+    def test_domanda_appena_fatta_si_aspetta(self):
+        from anomalie.qualita_mail import invia_richieste_in_attesa
+
+        self._domanda(self.aid, "Quota del foro B?")
+        self._domanda(self.aid2, "Dove sono i pezzi?", minuti_fa=1)
+        self.assertEqual(invia_richieste_in_attesa()["inviate"], 0)
+        self.assertEqual(self.inviate, [])
+
+    def test_una_domanda_sola_resta_la_mail_di_sempre(self):
+        from anomalie.qualita_mail import invia_richieste_in_attesa
+
+        self._domanda(self.aid, "Quota del foro B?")
+        invia_richieste_in_attesa()
+        self.assertIn("BIANCHI ANNA chiede: Quota del foro B?", self.inviate[0]["subject"])
+
+    def test_risposta_gia_data_non_parte(self):
+        from anomalie.qualita_mail import invia_richieste_in_attesa
+
+        r = self._domanda(self.aid, "Quota del foro B?")
+        AnomaliaRichiestaInfo.objects.filter(pk=r.pk).update(risposta_il=timezone.now(), risposta="12,02")
+        self.assertEqual(invia_richieste_in_attesa()["saltate"], 1)
+        self.assertEqual(self.inviate, [])
+
+    def test_posta_ferma_si_ritenta(self):
+        from anomalie.qualita_mail import invia_richieste_in_attesa
+
+        r = self._domanda(self.aid, "Quota del foro B?")
+        self.esito_send = False
+        self.assertEqual(invia_richieste_in_attesa()["fallite"], 1)
+        r.refresh_from_db()
+        self.assertEqual((r.mail_il, r.mail_tentativi), (None, 1))
+        self.esito_send = True
+        self.assertEqual(invia_richieste_in_attesa()["inviate"], 1)
 
 
 class MailRichiestaTests(_Api):

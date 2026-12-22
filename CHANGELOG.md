@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Gestione anomalie: meno mail ripetute (22/12/2026)
+- Richieste di informazioni: una mail per persona e OP con tutte le domande, 10 minuti dopo l'ultima domanda sull'OP; la notifica nel portale resta immediata (`anomalie/qualita_mail.py`, `quality_models.py`, migrazione `anomalie 0044_richieste_info_mail_per_op`, `tasks.py`, `static/anomalie/js/src/gestione_anomalie.jsx` + bundle).
+- Tolti i solleciti automatici delle richieste di informazioni; restano quelli dei compiti e delle risposte di cliente/terzista (`anomalie/flusso.py`).
+- Chi riceve la mail «Decisione richiesta» del controllo (capocommessa, CAR, copie) non riceve anche il riepilogo dello stesso invio; chi decide dal link della mail non riceve il riepilogo della propria decisione (`controllo_service.py`, `mail_action_views.py`).
+- Guida in-app, Centro guide, catalogo notifiche e `docs/moduli/anomalie.md` aggiornati (`guida.py`, `core/guide_moduli/contenuti/anomalie.py`, `notifiche.py`); test in `tests_flusso.py` e `tests_controllo_destinatari.py`.
+
 ### Rack: tipo e porte degli apparati, apparati nuovi, PC con cavo e Wi-Fi (21/12/2026)
 - Dalla pagina del rack: «+ Aggiungi apparato» (già censito o nuovo), «Modifica» con tipo, numero di porte, membro e prefisso, «Togli dal rack» (`services/rete_rack.py`, `views_rete_rack.py`, `rete_rack.html`, `rete_rack_detail.html`, `rete_apparato_campi.html`).
 - Firewall, SAN/NAS e server non prendono più le porte del rack; il frontale ha il numero di porte vero, scritto a mano o letto dal modello (`services/rete_switch.py`, `rete_switch_mappa.html`).
