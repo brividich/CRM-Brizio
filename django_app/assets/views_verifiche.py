@@ -25,6 +25,7 @@ from django.utils import timezone
 
 from core.audit import log_action
 
+from .forms_maintenance import ERRORE_DATA_ESECUZIONE, data_esecuzione_troppo_avanti
 from .forms_verifiche import (
     PeriodicCheckCategoryForm,
     PeriodicCheckIntakeConfigForm,
@@ -1112,8 +1113,8 @@ def _confirm_measures(request: HttpRequest, session: PeriodicCheckSession) -> Ht
     except ValueError:
         messages.error(request, "Indica la data della verifica (quella scritta sul foglio).")
         return redirect(back)
-    if performed_on > timezone.localdate():
-        messages.error(request, "La data della verifica non puo' essere futura.")
+    if data_esecuzione_troppo_avanti(performed_on):
+        messages.error(request, ERRORE_DATA_ESECUZIONE)
         return redirect(back)
     rows, errors = _parse_measure_grid(request.POST, session.check_type)
     if errors:
@@ -1137,8 +1138,8 @@ def _confirm_points(request: HttpRequest, session: PeriodicCheckSession) -> Http
     except ValueError:
         messages.error(request, "Indica la data della verifica (quella scritta sul foglio).")
         return redirect(back)
-    if performed_on > timezone.localdate():
-        messages.error(request, "La data della verifica non puo' essere futura.")
+    if data_esecuzione_troppo_avanti(performed_on):
+        messages.error(request, ERRORE_DATA_ESECUZIONE)
         return redirect(back)
     decisions = {}
     for result in session.results.filter(kind=PeriodicCheckResult.KIND_POINT):
