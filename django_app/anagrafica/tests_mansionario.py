@@ -134,7 +134,7 @@ class PagineTests(_Base):
         self.assertNotContains(r, "{#")
         VoceMacchinaCatalogo.objects.filter(codice="VS-0").update(modalita_prevista="A", ore_previste=16, giorni_previsti=30)
         r = self.client.get(reverse("anagrafica:mansionario"), {"mansione": self.tornio.pk})
-        self.assertContains(r, "<small>Percorso: Apprendimento · 16 ore · entro 30 giorni</small>")
+        self.assertContains(r, "<small>Percorso: Affiancamento · 16 ore · entro 30 giorni</small>")
         campi = dict(r.context["scelta"]["scheda"]["campi"])
         self.assertEqual((campi["Mansione"], campi["Ruolo"], campi["Competenze richieste"]),
                          (self.tornio.nome, self.ruolo.nome, "60"))

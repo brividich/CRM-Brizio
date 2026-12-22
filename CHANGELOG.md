@@ -9,6 +9,13 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Nuova richiesta e sessione formativa secondo lo schema della Qualità (22/12/2026)
+- **Nuova richiesta** in tre passi: persone scelte una volta sola, ruolo → reparto → mansione (o competenza), livello L/U/O oppure 1/2/3. «Che cosa manca» confronta competenze e persone e dice quante righe avrà la sessione (`services/richieste.py`, `views_richieste.py`, `richiesta_nuova.html`, `_richiesta_situazione.html`, `_richiesta_tabella.html`, `richiesta_dettaglio.html`).
+- **La sessione si apre da sola all'approvazione**, con le sole competenze sotto l'obiettivo (`services/sessioni.py`). «Approva e apri la sessione» non serve più.
+- **Modalità**: Pregressa = dichiarazione; Affiancamento (era «Apprendimento») = tutor e MOD.040, con le attività scritte nel portale o il foglio firmato; Corso = corso dal catalogo e almeno una verifica fra presenza, attestato e test.
+- **Valutano** anche il CAR del reparto della mansione e il tutor scelto sulla riga, mai sé stessi (`SessioneRiga.tutor_legacy_id`, migrazione 0335).
+- Nella sessione: livello della mansione prima/adesso/obiettivo e altre mansioni aggiornate (`views_sessioni.py`, `sessione_dettaglio.html`). Guida e test aggiornati, nuovo `tests_acquisizione_competenze.py`.
+
 ### Competenze da 0 a 3, un livello per persona, vale la più bassa (22/12/2026)
 - Livello sulla competenza: 0 non la possiede, 1 base, 2 autonomo, 3 esperto. È uno solo per persona e vale su tutte le mansioni (`LivelloCompetenza`, migrazione 0334 che copia i livelli esistenti: conta l'ultima valutazione, senza storico il più alto; un «I» di prima diventa 0).
 - Livello sulla mansione = competenza più bassa (0 → I, 1 → L, 2 → U, 3 → O), operativi da L; senza requisito formale la competenza resta a 0. **La regola non cambia da sola**: Mansionario → «Regole» la propone già scelta, «Prova» mostra chi cambia, «Applica» la mette in uso.

@@ -16,11 +16,10 @@ from unittest import mock
 from django.urls import reverse
 from django.utils import timezone
 
-from .models import VoceMacchinaCatalogo
 from .models_formazione import TrainingCourse, TrainingDeadline, TrainingEnrollment, TrainingPlan, TrainingSession
 from .models_sessioni import SessioneEvento, SessioneRiga as Riga
 from .services import sessioni as svc
-from .tests_sessioni import _Scenario as _ScenarioSessioni
+from .tests_sessioni import _Scenario as _ScenarioSessioni, corso_prova
 
 
 class _Scenario(_ScenarioSessioni):
@@ -86,11 +85,11 @@ class RequisitoFormaleTests(_Scenario):
         s = self._aperta()
         riga = self._riga(s, self.v_misure)
         with self.assertRaisesMessage(svc.SessioneNonValida, "manca il requisito formale (corso «Strumenti di misura»)"):
-            svc.valuta(self.capo, riga, modalita="C", livello="U", docente_ente="Ente di prova", verifica="test")
-        riga = svc.valuta(self.capo, riga, modalita="C", livello="I", docente_ente="Ente di prova", verifica="test")
+            svc.valuta(self.capo, riga, modalita="C", livello="U", corso_id=corso_prova(), verifica="test")
+        riga = svc.valuta(self.capo, riga, modalita="C", livello="I", corso_id=corso_prova(), verifica="test")
         self.assertEqual(riga.stato, Riga.STATO_IN_ACQUISIZIONE)
         self._valido()
-        riga = svc.valuta(self.capo, riga, modalita="C", livello="U", docente_ente="Ente di prova", verifica="test")
+        riga = svc.valuta(self.capo, riga, modalita="C", livello="U", corso_id=corso_prova(), verifica="test")
         self.assertEqual(riga.stato, Riga.STATO_POSITIVA)
 
     def test_vale_anche_per_pregressa_e_affiancamento(self):
