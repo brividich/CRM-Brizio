@@ -5,10 +5,10 @@
 {% block soc_content %}
 <div class="rl-archivi">
   <nav class="sec-panel rl-archivi-elenco" aria-label="Archivi">
-    {% for v in archivi %}<a href="?{{ parametri_archivio }}&amp;archivio={{ v.a.codice }}" title="{{ v.a.testo }}"{% if v.a.codice == a.codice %} class="attivo" aria-current="page"{% endif %}><span>{{ v.a.etichetta }}</span><span class="rl-n">{{ v.n }}</span></a>{% endfor %}
+    {% for v in archivi %}<a href="?{{ parametri_archivio }}&amp;archivio={{ v.a.codice }}" title="{{ v.a.testo }}"{% if v.a.codice == a.codice %} class="attivo" aria-current="page"{% endif %}><span>{{ v.a.etichetta }}</span>{% if v.n is not None %}<span class="rl-n">{{ v.n }}</span>{% endif %}</a>{% endfor %}
     <h2>Solo da un'indagine</h2>
-    {% for v in riservati %}<a href="?{{ parametri_archivio }}&amp;archivio={{ v.a.codice }}" title="{{ v.a.testo }}"{% if v.a.codice == a.codice %} class="attivo" aria-current="page"{% endif %}><span>{{ v.a.etichetta }}</span><span class="rl-n">{{ v.n }}</span></a>{% endfor %}
-    <p class="sec-muted sec-small">Eventi significativi: {{ p.testo }}.</p>
+    {% for v in riservati %}<a href="?{{ parametri_archivio }}&amp;archivio={{ v.a.codice }}" title="{{ v.a.testo }}"{% if v.a.codice == a.codice %} class="attivo" aria-current="page"{% endif %}><span>{{ v.a.etichetta }}</span>{% if v.n is not None %}<span class="rl-n">{{ v.n }}</span>{% endif %}</a>{% endfor %}
+    {% if not tutto %}<p class="sec-muted sec-small">Eventi significativi: {{ p.testo }}.</p>{% endif %}
   </nav>
 
   <div class="rl-archivi-griglia">

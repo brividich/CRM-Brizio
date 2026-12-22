@@ -83,7 +83,7 @@ def pagina_archivi(request):
         risposta = _puliti(request, a, f, p, ctx, formato)
         if risposta is not None:
             return risposta
-    voci = archivi.elenco(f, p)
+    voci = archivi.elenco(f, p, con_numeri=not tutto)
     ctx["archivi"] = [v for v in voci if not v["a"].riservato]
     ctx["riservati"] = [v for v in voci if v["a"].riservato]
     return render(request, "registro_log/archivi.html", ctx)

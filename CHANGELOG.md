@@ -9,6 +9,10 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Registro accessi: ritocchi ad Archivi e File degli amministratori (22/12/2026)
+- Archivi: in «Mostra tutto» l'elenco a sinistra non mostra più i numeri del periodo, che non riguardano il giorno aperto; su schermi stretti l'elenco sta su una riga che scorre (`archivi.py`, `views_archivi.py`, `archivi.html`, `registro_log.css`).
+- File degli amministratori: la pagina non esce più dallo schermo, su PC e telefono. Nessuna migrazione; `collectstatic`.
+
 ### Tema scuro: si genera da solo (22/12/2026)
 - **Al commit**: pagine e CSS ricevono da soli la versione scura, anche nei merge (`tools/git-hooks/pre-commit`, `post-merge`, `post-commit`; `tools/gen_dark_block.py --staged`).
 - **Su GitHub e nel pacchetto**: a ogni push su `main` e `release/prod` (`.github/workflows/tema-scuro.yml`) e prima del pacchetto (`deployment/scripts/package-release.ps1`) `tools/tema_scuro_automatico.py` genera e committa quello che manca. Il release guard resta come ultima rete.

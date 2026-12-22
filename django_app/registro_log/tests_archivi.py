@@ -125,6 +125,10 @@ class ArchiviTests(_Base):
         azioni = set(ConsultazioneDaArchiviare.objects.values_list("azione", flat=True))
         self.assertTrue({"registro_log_archivio_visto", "registro_log_archivio_export", "registro_log_archivio_tutto_export"} <= azioni)
 
+    def test_mostra_tutto_senza_numeri_del_periodo(self):
+        r = self.client.get(self.url, {"archivio": "accessi", "modo": "tutto", "giorno": self.giorno.isoformat()})
+        self.assertEqual({v["n"] for v in r.context["archivi"] + r.context["riservati"]}, {None})
+
     def test_date_a_scelta(self):
         EventoRegistro.objects.create(quando=timezone.now() - timedelta(days=20), categoria="accesso", account="vecchio.prova",
                                       host="DC-PROVA", descrizione="Accesso")

@@ -138,8 +138,13 @@ def riservati(a: Archivio, p: Periodo) -> int:
     return p.filtra(EventoRegistro.objects.filter(categoria__in=file_ads.GRUPPI_RISERVATI[a.riservato][1])).count()
 
 
-def elenco(f: consulta.Filtri, p: Periodo) -> list[dict]:
-    """Gli archivi col numero di eventi: con i filtri della pagina, tranne i riservati (solo il periodo)."""
+def elenco(f: consulta.Filtri, p: Periodo, *, con_numeri: bool = True) -> list[dict]:
+    """Gli archivi col numero di eventi: con i filtri della pagina, tranne i riservati (solo il periodo).
+
+    Senza numeri in «Mostra tutto»: sarebbero quelli puliti di un altro periodo, accanto alle righe di un giorno.
+    """
+    if not con_numeri:
+        return [{"a": a, "n": None} for a in ARCHIVI.values()]
     qs = base(f, p)
     return [{"a": a, "n": riservati(a, p) if a.riservato else _filtra(qs, a).count()} for a in ARCHIVI.values()]
 

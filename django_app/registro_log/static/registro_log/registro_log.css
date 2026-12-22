@@ -218,7 +218,16 @@ body.theme-dark .soc-module details.rl-aiuto.rl-fatto summary { color: var(--tex
 .soc-module .rl-riga-tutto .rl-grezzo { margin: 8px 0 0; max-height: 260px; }
 .soc-module .rl-riassunto { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); margin-top: 12px; }
 .soc-module .rl-riassunto .rl-elenco a { overflow-wrap: anywhere; min-width: 0; }
-@media (max-width: 900px) { .soc-module .rl-archivi { grid-template-columns: 1fr; } }
+@media (max-width: 900px) {
+  .soc-module .rl-archivi { grid-template-columns: minmax(0, 1fr); }
+  .soc-module .rl-archivi-elenco { display: flex; overflow-x: auto; }
+  .soc-module .rl-archivi-elenco a { flex: 0 0 auto; white-space: nowrap; }
+  .soc-module .rl-archivi-elenco h2 { flex: 0 0 auto; align-self: center; margin: 0 4px 0 10px; white-space: nowrap; }
+  .soc-module .rl-archivi-elenco p { display: none; }
+}
+/* La casella nascosta dentro la scelta deve restarci: senza, allargava la pagina oltre lo schermo. */
+.soc-module .rl-filtri-file .rl-chip { position: relative; }
+@media (max-width: 640px) { .soc-module .sec-kpi-grid.rl-kpi-6 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 /* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
 body.theme-dark .soc-module .rl-ko{color:#fca5a5}
