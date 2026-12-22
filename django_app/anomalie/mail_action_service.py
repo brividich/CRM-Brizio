@@ -65,6 +65,7 @@ def send_and_log_email(
     created_by=None,
     fail_silently: bool = False,
     resend_of=None,
+    headers: dict | None = None,
 ):
     """Invia una mail del modulo anomalie registrandola in ``AnomalieEmailLog``.
 
@@ -84,7 +85,8 @@ def send_and_log_email(
     sent = False
     try:
         msg = EmailMultiAlternatives(
-            subject=subject, body=body_text, from_email=_from, to=to_list, cc=cc_list or None
+            subject=subject, body=body_text, from_email=_from, to=to_list, cc=cc_list or None,
+            headers=dict(headers or {}) or None,
         )
         if body_html:
             msg.attach_alternative(body_html, "text/html")
@@ -638,6 +640,48 @@ def righe_extra_decisione(u: dict) -> list[str]:
     return out
 
 
+def email_autore_unico(updates: list[dict]) -> list[str]:
+    """``[email]`` di chi ha fatto tutte le modifiche del riepilogo: non riceve il riepilogo
+    delle proprie modifiche. Con più autori nessuno esce (ognuno vede quelle degli altri)."""
+    autori = {u.get("modified_by_legacy_id") for u in updates or []}
+    if len(autori) != 1 or None in autori:
+        return []
+    try:
+        from .automazioni_service import contatto_operatore
+
+        email = contatto_operatore(next(iter(autori)))[0]
+    except Exception:
+        logger.warning("riepilogo: autore non risolto", exc_info=True)
+        return []
+    return [email] if email else []
+
+
+def intestazioni_conversazione_op(op_id: str, oggetto: str, quando=None) -> dict:
+    """Intestazioni che fanno finire tutti i riepiloghi di un OP nella stessa conversazione.
+
+    ``Thread-Index`` (Outlook/Exchange): i primi 22 byte (1 riservato, 5 di data, 16 di GUID)
+    sono gli stessi per l'OP, ricavati dal suo numero; si aggiungono 5 byte per ogni
+    invio. ``References``/``In-Reply-To`` puntano a un messaggio radice fisso per l'OP
+    (gli altri programmi di posta), ``Thread-Topic`` è l'oggetto fisso.
+    """
+    import base64
+    import hashlib
+    import struct
+
+    chiave = str(op_id or "").strip().lower()
+    seme = hashlib.md5(f"novicrom-hub|riepilogo|{chiave}".encode()).digest()
+    testa = b"\x01" + seme[:5] + seme
+    quando = quando or timezone.now()
+    coda = struct.pack(">Q", int(quando.timestamp() * 1000) & 0x7FFFFFFFFF)[-5:]
+    radice = f"<riepilogo.{seme.hex()}@novicrom-hub>"
+    return {
+        "Thread-Topic": oggetto.removeprefix("[Novicrom Hub] ")[:250],
+        "Thread-Index": base64.b64encode(testa + coda).decode("ascii"),
+        "References": radice,
+        "In-Reply-To": radice,
+    }
+
+
 def send_anomalie_update_confirmation(
     *,
     op_id: str,
@@ -726,21 +770,20 @@ def send_anomalie_update_confirmation(
     n_chiuse = sum(1 for u in updates_summary if u.get("chiudere"))
     n_aprire = len(aprire_rdc_rows)
     n_segnalare = len(segnalare_rows)
-    # P/N davanti all'OP nell'oggetto
+    # Oggetto uguale per tutti i riepiloghi dello stesso OP: con le intestazioni di
+    # ``intestazioni_conversazione_op`` Outlook li raccoglie in una conversazione sola.
+    # Cosa c'è da fare (RDC, cliente, chiuse) sta in cima al testo.
     pn_subj = f"P/N {op_pn} · " if op_pn else ""
-    if has_rdc:
-        parti = []
-        if n_aprire:
-            parti.append(f"{n_aprire} da APRIRE RDC")
-        if n_segnalare:
-            parti.append(f"{n_segnalare} da SEGNALARE A CLIENTE")
-        subject = f"[Novicrom Hub] {pn_subj}OP {op_id} — " + " / ".join(parti)
-    else:
-        subject = f"[Novicrom Hub] {pn_subj}OP {op_id} — " + (
-            f"{n} anomali{'a inviata' if n == 1 else 'e inviate'} al capocommessa" if nuove
-            else f"Aggiornamento anomalie: {n} modific{'a' if n == 1 else 'he'}")
+    subject = f"[Novicrom Hub] {pn_subj}OP {op_id} — Riepilogo anomalie"
+    in_breve = []
+    if n_aprire:
+        in_breve.append(f"{n_aprire} da APRIRE RDC")
+    if n_segnalare:
+        in_breve.append(f"{n_segnalare} da SEGNALARE A CLIENTE")
+    in_breve.append(f"{n} anomali{'a inviata' if n == 1 else 'e inviate'} al capocommessa" if nuove
+                    else f"{n} modific{'a' if n == 1 else 'he'}")
     if n_chiuse:
-        subject += f" · {n_chiuse} chius{'a' if n_chiuse == 1 else 'e'}"
+        in_breve.append(f"{n_chiuse} chius{'a' if n_chiuse == 1 else 'e'}")
 
     def _fmt_row(u, prefix="  • "):
         flags = []
@@ -774,6 +817,8 @@ def send_anomalie_update_confirmation(
 
     # Corpo testo
     lines = [
+        " · ".join(in_breve).upper() if has_rdc else " · ".join(in_breve),
+        "",
         f"{'Il capocommessa ha ricevuto la mail per decidere sulle nuove anomalie' if nuove else 'Sono state registrate modifiche sulle anomalie'}"
         f" dell'OP {op_id}{(' · P/N ' + op_pn) if op_pn else ''}"
         f"{(' — ' + op_nominativo) if op_nominativo and op_nominativo != op_id else ''}.",
@@ -844,6 +889,7 @@ def send_anomalie_update_confirmation(
         from_email=from_email,
         to=to_list,
         op_id=op_id,
+        headers=intestazioni_conversazione_op(op_id, subject),
         context={
             "op_nominativo": op_nominativo,
             "op_pn": op_pn,
@@ -1026,7 +1072,8 @@ def flush_pending_update_notifications(*, threshold_minutes: int = 5, op_id: str
                 updates_summary=snapshot,
                 source_label=("Modifiche da portale (inviate subito)" if op_id
                               else f"Modifiche da portale (debounce {threshold_minutes} min)"),
-                exclude_emails=[g["email"] for g in piano_operatori if g.get("email")],
+                exclude_emails=[g["email"] for g in piano_operatori if g.get("email")]
+                + email_autore_unico(snapshot),
             )
         except Exception as exc:
             # Errore SMTP: le decisioni tornano in coda e si ritenta al prossimo giro fino alla soglia.
