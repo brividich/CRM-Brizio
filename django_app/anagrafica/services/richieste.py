@@ -23,7 +23,7 @@ from dataclasses import dataclass, field
 from datetime import timedelta
 
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Q, prefetch_related_objects
 from django.utils import timezone
 
 from ..models import (
@@ -205,7 +205,7 @@ def _avvisi_del_gruppo(avvisi: list[dict], obiettivo: str) -> list[dict]:
     return out
 
 
-def situazione(a: Attore, persone, *, mansione_id=None, competenza_id=None, livello: str = "") -> dict | None:
+def situazione(a: Attore, persone, *, mansione_id=None, competenze_ids=(), livello: str = "") -> dict | None:
     """Il pannello «Che cosa manca» della nuova richiesta, per una persona o per un gruppo.
 
     Avvisi prima di inviare (ha già la mansione, è al massimo, c'è una richiesta aperta) e la tabella
@@ -217,7 +217,7 @@ def situazione(a: Attore, persone, *, mansione_id=None, competenza_id=None, live
     if not persone:
         return None
     out = {"persone": [{"id": p, "nome": ammesse[p]} for p in persone], "sola": persone[0] if len(persone) == 1 else None,
-           "mansioni": [], "mansione": None, "competenza": None, "avvisi": [], "livello": livello, "proposto": "", "tabella": [],
+           "mansioni": [], "mansione": None, "competenze": [], "avvisi": [], "livello": livello, "proposto": "", "tabella": [],
            "da_formare": 0, "livelli_oggi": []}
     if out["sola"]:
         out["mansioni"] = [{
@@ -225,14 +225,15 @@ def situazione(a: Attore, persone, *, mansione_id=None, competenza_id=None, live
             "sospesa": r["abilitazione"].stato == AbilitazioneMacchina.STATO_SOSPESA,
             "esito": r["valutazione"].esito_label, "esito_chiave": r["valutazione"].esito,
         } for r in mc.scheda_persona(persone[0])["righe"]]
-    if competenza_id:
-        competenza = CompetenzaCatalogo.objects.filter(pk=competenza_id, attiva=True).first()
-        if competenza is not None:
-            out["competenza"] = competenza
+    if competenze_ids:
+        competenze = _competenze(competenze_ids)
+        if competenze:
+            out["competenze"] = competenze
             oggi = competenze_catalogo.livelli_persone(persone)
-            out["proposto"] = livello_successivo(min((oggi.get((p, competenza.pk), "") for p in persone), key=ordinale_livello))
+            out["proposto"] = livello_successivo(min((oggi.get((p, c.pk), "") for p in persone for c in competenze),
+                                                      key=ordinale_livello))
             out["livello"] = livello if livello in OBIETTIVI else out["proposto"] or LivelloSkm.AUTONOMO.value
-            out["tabella"] = che_cosa_manca(persone, competenza=competenza, livello=out["livello"])
+            out["tabella"] = che_cosa_manca(persone, competenze=competenze, livello=out["livello"])
     elif mansione_id:
         mansione = CompetenzaSkm.objects.filter(pk=mansione_id, tipo__in=mstr.TIPI_MANSIONE, attiva=True).first()
         if mansione is not None:
@@ -254,6 +255,13 @@ def situazione(a: Attore, persone, *, mansione_id=None, competenza_id=None, live
             out["serve_diverso"] = any(r["livello"] != out["livello"] for r in out["tabella"])
     _percorso_previsto(out)
     return out
+
+
+def _competenze(ids) -> list[CompetenzaCatalogo]:
+    """Le competenze attive scelte, nell'ordine in cui sono state scelte."""
+    ids = list(dict.fromkeys(int(i) for i in ids if i))
+    per_id = CompetenzaCatalogo.objects.filter(attiva=True).in_bulk(ids)
+    return [per_id[i] for i in ids if i in per_id]
 
 
 def _percorso_previsto(out: dict) -> None:
@@ -311,7 +319,7 @@ def _non_ha_gia(mansione, persona_id: int, livello: str, *, nome: bool = False) 
 
 
 def crea(a: Attore, *, tipo: str, persona_id: int, mansione_id=None, competenza_id=None, livello: str = "",
-         motivazione: str = "", altre_persone=(), onboarding: bool = False, inquadramento: str = "") -> R:
+         motivazione: str = "", altre_persone=(), altre_competenze=(), onboarding: bool = False, inquadramento: str = "") -> R:
     motivazione = (motivazione or "").strip()
     livello = (livello or "").strip().upper()
     if tipo not in dict(R.TIPO_CHOICES):
@@ -322,6 +330,7 @@ def crea(a: Attore, *, tipo: str, persona_id: int, mansione_id=None, competenza_
         raise RichiestaNonValida("Non puoi aprire questo tipo di richiesta per questa persona.")
 
     mansione = competenza = None
+    competenze: list[CompetenzaCatalogo] = []
     if tipo in R.TIPI_MANSIONE:
         mansione = CompetenzaSkm.objects.filter(pk=mansione_id, tipo__in=mstr.TIPI_MANSIONE, attiva=True).first()
         if mansione is None:
@@ -340,9 +349,13 @@ def crea(a: Attore, *, tipo: str, persona_id: int, mansione_id=None, competenza_
             if not motivazione:
                 raise RichiestaNonValida("Per sospendere o rimuovere una mansione serve la motivazione.")
     else:
-        competenza = CompetenzaCatalogo.objects.filter(pk=competenza_id, attiva=True).first()
-        if competenza is None:
-            raise RichiestaNonValida("Scegli la competenza.")
+        chieste = {int(i) for i in (competenza_id, *altre_competenze) if i}
+        competenze = _competenze([competenza_id, *altre_competenze])
+        if not competenze:
+            raise RichiestaNonValida("Scegli almeno una competenza.")
+        if len(competenze) != len(chieste):
+            raise RichiestaNonValida("Una delle competenze scelte non c'è più: ricontrolla l'elenco.")
+        competenza = competenze[0]
         if livello not in OBIETTIVI:
             raise RichiestaNonValida("Scegli il livello da raggiungere: 1, 2 o 3.")
 
@@ -358,7 +371,7 @@ def crea(a: Attore, *, tipo: str, persona_id: int, mansione_id=None, competenza_
         if pid == persona_id:
             continue
         if tipo not in R.TIPI_DI_GRUPPO:
-            raise RichiestaNonValida("Più persone insieme solo per un'assegnazione di mansione o una competenza.")
+            raise RichiestaNonValida("Più persone insieme solo per un'assegnazione di mansione o per le competenze.")
         if onboarding:
             raise RichiestaNonValida("La formazione in ingresso si chiede per una persona alla volta: ognuno ha la sua matricola.")
         if pid not in in_forza() or tipo not in tipi_ammessi(a, pid):
@@ -368,11 +381,16 @@ def crea(a: Attore, *, tipo: str, persona_id: int, mansione_id=None, competenza_
         altre.append(pid)
 
     for pid in [persona_id, *altre]:
-        doppia = (R.objects.filter(tipo=tipo, mansione=mansione, competenza=competenza, stato__in=R.STATI_APERTI)
+        oggetto = Q(competenza__in=competenze) | Q(altre_competenze__in=competenze) if competenze else Q(mansione=mansione)
+        doppia = (R.objects.filter(oggetto, tipo=tipo, stato__in=R.STATI_APERTI)
                   .filter(Q(legacy_anagrafica_id=pid) | Q(partecipanti__legacy_anagrafica_id=pid)).first())
         if doppia is not None:
             nome = struttura_vista._nomi([pid]).get(pid) or f"#{pid}"
-            raise RichiestaNonValida(f"C'è già una richiesta aperta uguale per {nome}: {doppia.codice}.")
+            quale = ""
+            if len(competenze) > 1:
+                gia = {c.pk for c in doppia.competenze}
+                quale = " su " + ", ".join(f"«{c.nome}»" for c in competenze if c.pk in gia)
+            raise RichiestaNonValida(f"C'è già una richiesta aperta uguale per {nome}{quale}: {doppia.codice}.")
 
     richiesta = R.objects.create(
         codice=_nuovo_codice(tipo), tipo=tipo, legacy_anagrafica_id=persona_id, mansione=mansione,
@@ -380,6 +398,7 @@ def crea(a: Attore, *, tipo: str, persona_id: int, mansione_id=None, competenza_
         onboarding=bool(onboarding), inquadramento=inquadramento,
         richiedente_legacy_id=a.legacy_id, richiedente_nome=a.nome[:160],
     )
+    richiesta.altre_competenze.set(competenze[1:])
     for pid in altre:
         RichiestaPartecipante.objects.create(richiesta=richiesta, legacy_anagrafica_id=pid)
     nota = motivazione + (f"\nPersone: {1 + len(altre)}." if altre else "")
@@ -512,6 +531,7 @@ def tocca_a(richiesta: R) -> str:
 def righe(richieste) -> list[dict]:
     """Le richieste con nome della persona e prossimo passo, pronte per un elenco."""
     richieste = list(richieste)
+    prefetch_related_objects([r for r in richieste if r.competenza_id], "altre_competenze")
     nomi = struttura_vista._nomi(sorted({r.legacy_anagrafica_id for r in richieste}))
     oggi = timezone.localdate()
     out = []
@@ -541,7 +561,7 @@ def conta_da_fare(a: Attore) -> int:
     return len(da_fare(a)["da_approvare"])
 
 
-def che_cosa_manca(persone, *, mansione=None, competenza=None, livello: str = "") -> list[dict]:
+def che_cosa_manca(persone, *, mansione=None, competenze=(), livello: str = "") -> list[dict]:
     """Competenze × persone con il livello di oggi, quello che serve e chi va formato.
 
     È la stessa tabella della nuova richiesta, del dettaglio e della sessione che si apre
@@ -555,7 +575,7 @@ def che_cosa_manca(persone, *, mansione=None, competenza=None, livello: str = ""
     voci = list(mc.competenze(mansione)) if mansione is not None else []
     req = mc.Requisiti(persone, voci)
     if mansione is None:
-        righe_ = [(None, competenza.pk, competenza.nome, livello)] if competenza is not None else []
+        righe_ = [(None, c.pk, c.nome, livello) for c in competenze]
         if righe_:
             req.livelli = competenze_catalogo.livelli_persone(persone)
     else:
@@ -579,7 +599,7 @@ def che_cosa_manca(persone, *, mansione=None, competenza=None, livello: str = ""
 def fabbisogno(richiesta: R) -> list[dict]:
     if richiesta.senza_sessione or richiesta.tipo == R.TIPO_LINEA:
         return []
-    return che_cosa_manca(richiesta.persone_ids, mansione=richiesta.mansione, competenza=richiesta.competenza,
+    return che_cosa_manca(richiesta.persone_ids, mansione=richiesta.mansione, competenze=richiesta.competenze,
                           livello=richiesta.livello)
 
 

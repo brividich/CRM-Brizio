@@ -105,6 +105,12 @@ def unisci(da: CompetenzaCatalogo, in_: CompetenzaCatalogo) -> int:
         raise ValueError(f"Queste mansioni hanno già entrambe le competenze: {nomi}. Togline una dalla mansione, poi unisci.")
     n = VoceMacchinaCatalogo.objects.filter(catalogo=da).update(catalogo=in_, nome=in_.nome)
     RichiestaCompetenze.objects.filter(competenza=da).update(competenza=in_)
+    for r in da.richieste_insieme.all():
+        r.altre_competenze.add(in_)
+        r.altre_competenze.remove(da)
+    # Chieste tutte e due nella stessa richiesta: resta una volta sola.
+    for r in RichiestaCompetenze.objects.filter(competenza=in_, altre_competenze=in_):
+        r.altre_competenze.remove(in_)
     SessioneRiga.objects.filter(catalogo=da).update(catalogo=in_)
     # Chi ha un livello su tutte e due tiene quello della competenza che resta.
     gia = set(LivelloCompetenza.objects.filter(catalogo=in_).values_list("legacy_anagrafica_id", flat=True))

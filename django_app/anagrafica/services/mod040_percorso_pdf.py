@@ -34,7 +34,8 @@ def build_pdf(sessione) -> bytes:
     meta = [
         ("Corso n°", f"{p.corso.codice} - percorso {sessione.codice}" if p.corso_id else f"Percorso {sessione.codice}"),
         ("Oggetto", oggetto),
-        ("Mansione" if r.mansione_id else "Competenza", r.oggetto),
+        ("Mansione" if r.mansione_id else "Competenze" if len(r.competenze) > 1 else "Competenza",
+         r.oggetto if r.mansione_id else ", ".join(c.nome for c in r.competenze)),
         ("Argomento", p.attivita or "Vedi le attività per periodo"),
         ("Tutor / docente", p.tutor_nome),
         ("Periodo", f"dal {p.dal:%d/%m/%Y} al {(p.fine_effettiva or p.al):%d/%m/%Y}" + ("" if p.rendicontato else " (previsto)")),

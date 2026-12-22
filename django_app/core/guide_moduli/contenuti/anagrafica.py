@@ -503,8 +503,8 @@ GUIDA = {
                       "approvato."),
                 ("ul", [
                     "«Nuova richiesta» (anche da «Il mio team», dalla mansione in «Esplora la struttura» e dalla scheda "
-                    "della persona, «Nuova richiesta per questa persona»): scegli le persone, il tipo, la mansione o la "
-                    "competenza, il livello da raggiungere e il motivo. Da Esplora la struttura, con una sola persona sulla "
+                    "della persona, «Nuova richiesta per questa persona»): scegli le persone, il tipo, la mansione o le "
+                    "competenze (anche più di una insieme, allo stesso livello), il livello da raggiungere e il motivo. Da Esplora la struttura, con una sola persona sulla "
                     "mansione, la persona è già scelta; con più persone ogni riga ha il suo «Nuova richiesta».",
                     "«Che cosa manca», accanto al modulo: una riga per competenza e una colonna per persona, con il livello "
                     "di oggi; in arancio le celle da formare. Sotto, il livello di ognuno sulla mansione e quante righe avrà "
