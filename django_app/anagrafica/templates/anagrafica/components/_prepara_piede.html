@@ -1,0 +1,10 @@
+{# Piede del percorso Prepara: passo, Indietro, Avanti o Salta. #}
+<div class="sp-foot" data-zona="piede">
+  <span class="sp-sp">Passo {{ n_passo }} di {{ n_passi }}</span>
+  {% if passo_prec %}<a class="hr-btn hr-btn-ghost" href="?passo={{ passo_prec }}">← Indietro</a>{% endif %}
+  {% if passo_succ %}
+    <a class="hr-btn hr-btn-primary" id="sp-avanti" href="?passo={{ passo_succ }}">{% if passo == "dati" or passo == "gruppi" or passo == "giornate" and lezioni or passo == "iscritti" and iscrizioni %}Avanti{% else %}Salta per ora{% endif %} →</a>
+  {% else %}
+    <a class="hr-btn hr-btn-primary" href="{% url 'anagrafica:formazione_sessione_detail' sessione.pk %}">Vai all'edizione</a>
+  {% endif %}
+</div>

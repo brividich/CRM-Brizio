@@ -1,0 +1,256 @@
+{# Passo «Giornate» del percorso Prepara: ogni azione si salva e ridisegna le zone senza ricaricare la pagina. #}
+<style>
+.gg-zona{display:contents}
+.gg-ok{color:#15803d}
+.gg-form{display:flex;flex-direction:column;gap:8px;margin:0}
+.gg-n{display:inline-flex;gap:7px;align-items:center;cursor:pointer;font-weight:400;white-space:nowrap}
+.gg-az{text-align:right;white-space:nowrap}
+.gg-barra{display:flex;gap:8px;flex-wrap:wrap}
+.gg-riga-scelta td{background:var(--accent-light,#fff4ea)}
+.gg-riga-attesa,.gg-form button:disabled{opacity:.5}
+#gg-esito{position:sticky;bottom:10px;z-index:5;background:var(--surface,#fff);border-radius:9px;box-shadow:0 4px 14px rgba(15,23,42,.14)}
+@media (max-width:720px){#gg-esito{bottom:76px}}
+#gg-esito:empty{display:none}
+#gg-esito .err{background:#fdecec;color:#b91c1c}
+.fmd .sp-main .gg-form input.gg-in{height:28px!important;min-height:0!important;width:auto!important;padding:1px 6px!important;font:inherit;font-size:12.5px;border:1px solid var(--border,#d7e0ea);border-radius:7px;background:var(--surface,#fff);color:inherit;max-width:100%}
+.fmd .sp-main .gg-form input.gg-in[type=number]{width:64px!important}
+.gg-gira::before{content:"";display:inline-block;width:11px;height:11px;margin-right:6px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;vertical-align:-1px;animation:gg-gira .8s linear infinite}
+@keyframes gg-gira{to{transform:rotate(360deg)}}
+body.theme-dark .gg-riga-scelta td{background:rgba(255,107,0,.14)}
+body.theme-dark .gg-ok{color:#86efac}
+body.theme-dark #gg-esito .err{background:rgba(239,68,68,.15);color:#fca5a5}
+</style>
+<h2>{{ n_passo }} · Giornate</h2>
+{% include "anagrafica/components/_prepara_giornate_zone.html" %}
+
+<details class="sp-agg" id="gg-genera"{% if not lezioni %} open{% endif %}>
+  <summary>{% if lezioni %}Genera altre giornate{% else %}Genera le giornate{% endif %}</summary>
+  <form method="post" action="{% url 'anagrafica:formazione_lezioni_genera' sessione.pk %}" data-gg="genera" data-hub-no-bozza style="display:flex;flex-direction:column;gap:10px;margin-top:10px;">
+    {% csrf_token %}<input type="hidden" name="next" value="{{ qui }}">
+    <div class="sp-grid">
+      <div class="fm-f"><label>Ora inizio *</label>{{ genera_form.ora_inizio }}</div>
+      <div class="fm-f"><label>Ora fine *</label>{{ genera_form.ora_fine }}</div>
+      <div class="fm-f"><label>Pausa (minuti)</label>{{ genera_form.pausa_minuti }}</div>
+    </div>
+    <div class="fm-f">
+      <label>{{ genera_form.giorni_settimana.label }}</label>
+      <div class="sp-giorni">{% for scelta in genera_form.giorni_settimana %}<label>{{ scelta.tag }}{{ scelta.choice_label }}</label>{% endfor %}</div>
+    </div>
+    <div class="fmd-muted" style="font-size:12px;">La pausa si scala dalle ore: 08:00–17:00 con 60′ vale 8 ore. I giorni che hanno già una giornata vengono saltati.</div>
+    <div><button type="submit" class="hr-btn hr-btn-primary" data-attesa="Genero…">Genera le giornate</button></div>
+  </form>
+</details>
+<details class="sp-agg">
+  <summary>Aggiungi una giornata singola</summary>
+  <form method="post" action="{% url 'anagrafica:formazione_lezione_add' sessione.pk %}" data-gg="aggiungi" data-hub-no-bozza style="display:flex;flex-direction:column;gap:10px;margin-top:10px;">
+    {% csrf_token %}<input type="hidden" name="next" value="{{ qui }}">
+    <input type="hidden" name="argomento" value="{{ sessione.corso.titolo|truncatechars:500 }}">
+    <div class="sp-grid">
+      <div class="fm-f"><label for="sp-data">Data *</label><input id="sp-data" type="date" name="data" required class="fm-input" min="{{ sessione.data_inizio|date:'Y-m-d' }}" max="{{ sessione.data_fine|date:'Y-m-d' }}"></div>
+      <div class="fm-f"><label for="sp-oi">Ora inizio *</label><input id="sp-oi" type="time" name="ora_inizio" required class="fm-input" value="{{ genera_form.ora_inizio.value|time:'H:i'|default:'08:00' }}"></div>
+      <div class="fm-f"><label for="sp-of">Ora fine *</label><input id="sp-of" type="time" name="ora_fine" required class="fm-input" value="{{ genera_form.ora_fine.value|time:'H:i'|default:'17:00' }}"></div>
+    </div>
+    <div class="fm-f" style="max-width:200px;"><label for="sp-pa">Pausa (minuti)</label><input id="sp-pa" type="number" name="pausa_minuti" min="0" max="480" step="15" value="{{ genera_form.pausa_minuti.value|default:0 }}" class="fm-input"></div>
+    <div><button type="submit" class="hr-btn hr-btn-outline" data-attesa="Aggiungo…">Aggiungi la giornata</button></div>
+  </form>
+</details>
+<div id="gg-esito" role="status" aria-live="polite"></div>
+<script>
+(function(){
+  var coda=Promise.resolve(), inCorso=0, andata=true, daMostrare=null, server={}, modifica=null, ultima=null, via=0, progInCoda=false;
+  function $(id){return document.getElementById(id);}
+  function zona(nome){return document.querySelector('[data-zona="'+nome+'"]');}
+  function righe(){return Array.prototype.slice.call(zona("tabella").querySelectorAll("tr[data-id]"));}
+  function riga(id){return zona("tabella").querySelector('tr[data-id="'+id+'"]');}
+  function caselle(){return Array.prototype.slice.call(zona("tabella").querySelectorAll("input[name=lezioni]"));}
+  /* L'esito sta in fondo al passo, sempre in vista: i riquadri in basso a destra coprirebbero «Avanti». */
+  function avviso(livello,testo){
+    var e=$("gg-esito"), d=document.createElement("div"); clearTimeout(via); e.textContent=""; if(!testo) return;
+    d.className="sp-hint "+({success:"ok",warning:"warn",error:"err"}[livello]||""); d.textContent=testo; e.appendChild(d);
+    if(livello==="success"||livello==="info") via=setTimeout(function(){e.textContent="";},8000);
+  }
+  function impronta(html){return html.replace(/name="csrfmiddlewaretoken" value="[^"]*"/g,"").replace(/\s+/g," ");}
+  document.querySelectorAll("[data-zona]").forEach(function(z){server[z.dataset.zona]=z.innerHTML;});
+
+  /* ── Richieste: una alla volta; se serve una conferma il testo lo scrive il server ── */
+  function chiama(url,dati,ok){
+    var meta=document.querySelector("meta[name='csrf-token']");
+    return fetch(url,{method:"POST",body:dati,credentials:"same-origin",
+      headers:{"X-CSRFToken":meta?meta.content:"","X-Requested-With":"XMLHttpRequest","Accept":"application/json"}
+    }).then(function(r){
+      if((r.headers.get("content-type")||"").indexOf("json")<0)
+        throw new Error(r.redirected||r.status===403?"sessione scaduta o permesso mancante, ricarica la pagina":"il server non ha risposto come previsto ("+r.status+")");
+      return r.json().then(function(j){
+        if(r.ok) return j;
+        if(!j.conferma) throw new Error(j.errore||j.detail||"errore "+r.status);
+        return window.hubConfirm(j.conferma,{ok:ok||"Conferma",tone:"danger"}).then(function(si){
+          if(!si) throw null;
+          dati.set("conferma","1");
+          return chiama(url,dati,ok);
+        });
+      });
+    });
+  }
+  /* opz: dati (funzione, letta quando tocca a lei), ok (verbo della conferma), muto, fatto, fallito */
+  function accoda(url,opz){
+    inCorso++;
+    coda=coda.then(function(){return chiama(url,opz.dati(),opz.ok);}).then(function(j){
+      andata=true; if(opz.fatto) opz.fatto(j);
+      daMostrare=j.html;
+      if(!opz.muto) avviso(j.livello,j.testo);
+    }).catch(function(e){
+      andata=false;
+      if(e) avviso("error",e instanceof TypeError?"Non salvato: rete non raggiungibile, riprova.":"Non salvato: "+e.message);
+      if(opz.fallito) opz.fallito();
+    }).then(function(){
+      inCorso--;
+      if(!inCorso&&daMostrare!==null){var h=daMostrare;daMostrare=null;mostra(h);}
+      if(opz.fine) opz.fine();
+      stato();
+    });
+    return coda;
+  }
+
+  /* ── Zone: si sostituiscono solo quelle cambiate, tenendo scelte, modifica aperta e fuoco ── */
+  function mostra(html){
+    var t=document.createElement("template"); t.innerHTML=html;
+    var prima=+$("gg-dati").dataset.n;
+    t.content.querySelectorAll("[data-zona]").forEach(function(z){
+      var nome=z.dataset.zona, nuovo=z.innerHTML, uguale=impronta(nuovo)===impronta(server[nome]||"");
+      server[nome]=nuovo;
+      if(!uguale) rimetti(nome);
+    });
+    var d=$("gg-dati").dataset, n=+d.n, g=$("gg-genera"), data=$("sp-data");
+    g.querySelector("summary").textContent=n?"Genera altre giornate":"Genera le giornate";
+    if(!n&&prima) g.open=true;
+    data.min=d.min; data.max=d.max;
+  }
+  function rimetti(nome){
+    var z=zona(nome); if(!z) return;
+    var f=document.activeElement, fuoco=f&&z.contains(f)?(f.id?"#"+f.id:f.name?'[name="'+f.name+'"]'+(f.value&&f.type!=="text"?'[value="'+f.value+'"]':""):""):"";
+    var det=z.querySelector("details"), aperto=det&&det.open;
+    var scelte=nome==="tabella"?caselle().filter(function(c){return c.checked;}).map(function(c){return c.value;}):[];
+    if(nome==="tabella") leggiModifica();
+    z.innerHTML=server[nome];
+    if(det&&z.querySelector("details")) z.querySelector("details").open=aperto;
+    if(nome==="tabella"){
+      caselle().forEach(function(c){c.checked=scelte.indexOf(c.value)>=0;});
+      if(modifica){if(riga(modifica.id))apri(modifica.id,modifica.v);else modifica=null;}
+      ultima=null;
+    }
+    if(fuoco){var e=z.querySelector(fuoco);if(e)e.focus({preventScroll:true});}
+    z.dispatchEvent(new CustomEvent("htmx:afterSettle",{bubbles:true,detail:{elt:z,target:z}}));  // tabelle a schede sul telefono
+  }
+
+  /* ── Selezione ── */
+  function stato(){
+    var c=caselle(), n=c.filter(function(x){return x.checked;}).length, t=$("gg-togli"), tutte=$("gg-tutte");
+    c.forEach(function(x){x.closest("tr").classList.toggle("gg-riga-scelta",x.checked);});
+    if(t&&!t.classList.contains("gg-gira")){t.disabled=!n;t.textContent=n?"Togli "+n+(n===1?" giornata":" giornate"):"Togli le selezionate";}
+    if(tutte) tutte.textContent=n&&n===c.length?"Deseleziona tutte":"Seleziona tutte";
+  }
+
+  /* ── Modifica in riga ── */
+  function campo(tipo,nome,valore,extra){return '<input class="gg-in" type="'+tipo+'" id="gg-m-'+nome+'" value="'+valore+'" required '+(extra||"")+'>';}
+  function apri(id,v){
+    var r=riga(id), d=$("gg-dati").dataset, c=function(n){return r.querySelector('[data-c="'+n+'"]');};
+    v=v||{giorno:r.dataset.giorno,inizio:r.dataset.inizio,fine:r.dataset.fine,pausa:r.dataset.pausa};
+    modifica={id:id,v:v};
+    c("giorno").innerHTML=campo("date","giorno",v.giorno,'min="'+d.min+'" max="'+d.max+'" aria-label="Data"');
+    c("orario").innerHTML=campo("time","inizio",v.inizio,'aria-label="Ora inizio"')+" – "+campo("time","fine",v.fine,'aria-label="Ora fine"');
+    c("pausa").innerHTML=campo("number","pausa",v.pausa,'min="0" max="480" aria-label="Pausa in minuti"')+"′";
+    c("azioni").innerHTML='<button type="button" class="hr-btn hr-btn-sm hr-btn-primary" id="gg-m-salva">Salva</button> <button type="button" class="hr-btn hr-btn-sm hr-btn-ghost" id="gg-m-lascia">Annulla</button>';
+  }
+  function leggiModifica(){
+    if(!modifica||!$("gg-m-giorno")) return;
+    ["giorno","inizio","fine","pausa"].forEach(function(k){modifica.v[k]=$("gg-m-"+k).value;});
+  }
+  function sporca(){
+    if(!modifica||!riga(modifica.id)) return false;
+    leggiModifica();
+    var d=riga(modifica.id).dataset, v=modifica.v;
+    return v.giorno!==d.giorno||v.inizio!==d.inizio||v.fine!==d.fine||v.pausa!==d.pausa;
+  }
+  function chiudi(){var id=modifica.id;modifica=null;rimetti("tabella");stato();var b=$("gg-mod-"+id);if(b)b.focus({preventScroll:true});}
+  function salva(){
+    var campi=["giorno","inizio","fine","pausa"].map(function(k){return $("gg-m-"+k);}), b=$("gg-m-salva");
+    if(b.disabled||!campi.every(function(c){return c.reportValidity();})) return;
+    if(!sporca()) return chiudi();
+    var id=modifica.id, v=modifica.v, dati=new FormData();
+    dati.append("data",v.giorno);dati.append("ora_inizio",v.inizio);dati.append("ora_fine",v.fine);dati.append("pausa_minuti",v.pausa);
+    attesa(b,"Salvo…"); campi.forEach(function(c){c.disabled=true;});
+    accoda(riga(id).dataset.url,{dati:function(){return dati;},ok:"Sposta",
+      fatto:function(){modifica=null;},
+      fallito:function(){if($("gg-m-salva")){libera($("gg-m-salva"));campi.forEach(function(c){c.disabled=false;});}},
+      fine:function(){if(!modifica&&$("gg-m-salva")&&!inCorso)rimetti("tabella");var m=$("gg-mod-"+id);if(m&&document.activeElement===document.body)m.focus({preventScroll:true});}});
+  }
+  function attesa(b,testo){b.dataset.testo=b.textContent;b.textContent=testo;b.disabled=true;b.classList.add("gg-gira");}
+  function libera(b){if(!b.classList.contains("gg-gira"))return;b.textContent=b.dataset.testo;b.disabled=false;b.classList.remove("gg-gira");}
+
+  /* ── Moduli ── */
+  document.addEventListener("submit",function(e){
+    var f=e.target.closest("form[data-gg]"); if(!f) return;
+    e.preventDefault();
+    var tipo=f.dataset.gg, b=e.submitter||f.querySelector("button[type=submit]");
+    if(tipo==="programma") return programma();
+    var dati=new FormData(f);
+    if(tipo==="togli"){
+      if(b&&b.name==="sola"){dati.delete("lezioni");dati.set("sola",b.value);}
+      var ids=dati.get("sola")?[dati.get("sola")]:dati.getAll("lezioni"); if(!ids.length) return;
+      var tr=ids.map(riga).filter(Boolean); tr.forEach(function(r){r.classList.add("gg-riga-attesa");});
+    }
+    if(b&&b.disabled) return;
+    var testo=b&&(b.dataset.attesa||(tipo==="togli"?"Tolgo…":"")); if(testo) attesa(b,testo);
+    accoda(f.action,{dati:function(){return dati;},ok:tipo==="togli"?"Togli":tipo==="sala"?"Cambia sala":"",
+      fatto:function(j){
+        if(tipo==="aggiungi"){$("sp-data").value="";if(document.activeElement===document.body||f.contains(document.activeElement))$("sp-data").focus({preventScroll:true});}
+        if((tipo==="genera"||tipo==="copia")&&j.livello==="success") $("gg-genera").open=false;
+      },
+      fallito:function(){if(tipo==="sala")rimetti("sala");},
+      fine:function(){if(testo)libera(b);if(tr)tr.forEach(function(r){r.classList.remove("gg-riga-attesa");});}});
+  });
+  document.addEventListener("change",function(e){
+    var f=e.target.closest("form[data-gg]"); if(!f) return;
+    if(f.dataset.gg==="sala") f.requestSubmit();
+    else if(f.dataset.gg==="programma") programma();
+    else if(e.target.name==="lezioni") stato();
+  });
+  /* Più spunte di fila diventano un salvataggio solo: i dati si leggono quando tocca a lui. */
+  function programma(){
+    $("gg-prog-stato").textContent="Salvo…";
+    if(progInCoda) return;
+    progInCoda=true; var esito="";
+    accoda(document.querySelector("form[data-gg=programma]").action,{muto:true,
+      dati:function(){progInCoda=false;return new FormData(document.querySelector("form[data-gg=programma]"));},
+      fatto:function(){esito="✓ Salvato";},
+      fallito:function(){if(!progInCoda)rimetti("programma");},
+      fine:function(){if(!progInCoda&&$("gg-prog-stato"))$("gg-prog-stato").textContent=esito;}});
+  }
+  document.addEventListener("click",function(e){
+    var t=e.target;
+    if(t.name==="lezioni"){
+      var c=caselle(), i=c.indexOf(t);
+      if(e.shiftKey&&ultima!==null) c.slice(Math.min(i,ultima),Math.max(i,ultima)+1).forEach(function(x){x.checked=t.checked;});
+      ultima=i; stato(); return;
+    }
+    if(t.id==="gg-tutte"){var tutti=caselle(), v=!tutti.every(function(x){return x.checked;}); tutti.forEach(function(x){x.checked=v;}); return stato();}
+    if(t.id==="gg-m-salva") return salva();
+    if(t.id==="gg-m-lascia") return chiudi();
+    if(t.closest("[data-modifica]")){
+      if(sporca()){avviso("warning","Salva o annulla prima la giornata "+riga(modifica.id).dataset.numero+".");return $("gg-m-giorno").focus();}
+      if(modifica){modifica=null;rimetti("tabella");stato();}
+      apri(t.closest("tr").dataset.id); return $("gg-m-giorno").focus();
+    }
+    /* Cambio passo con un salvataggio in corso: prima si finisce. */
+    var a=t.closest(".sp-steps a,.sp-foot a"); if(!a||!inCorso||e.ctrlKey||e.metaKey||e.button) return;
+    e.preventDefault(); var meta=a.href; coda.then(function(){if(andata)location.href=meta;});
+  });
+  document.addEventListener("keydown",function(e){
+    if(!e.target.classList||!e.target.classList.contains("gg-in")) return;
+    if(e.key==="Enter"){e.preventDefault();salva();}
+    else if(e.key==="Escape"){e.preventDefault();chiudi();}
+  });
+  window.addEventListener("beforeunload",function(e){if(inCorso||sporca()){e.preventDefault();e.returnValue="";}});
+  stato();
+})();
+</script>

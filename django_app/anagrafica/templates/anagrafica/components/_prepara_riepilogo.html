@@ -1,0 +1,10 @@
+{# Riepilogo a destra del percorso Prepara. #}
+<div class="sp-box" data-zona="riepilogo">
+  <b style="font-size:13px;">Riepilogo</b>
+  <div class="sp-kv"><span>Periodo</span><b>{{ sessione.data_inizio|date:"d/m" }}{% if sessione.data_fine and sessione.data_fine != sessione.data_inizio %}–{{ sessione.data_fine|date:"d/m/Y" }}{% else %}/{{ sessione.data_inizio|date:"Y" }}{% endif %}</b></div>
+  {% if "giornate" in stato.passi %}<div class="sp-kv"><span>Giornate</span><b>{{ lezioni|length }} ({{ ore_pianificate|floatformat:"-2" }} h)</b></div>{% endif %}
+  {% if ore_teoriche %}<div class="sp-kv"><span>Ore del corso</span><b>{{ ore_teoriche|floatformat:"-2" }} h</b></div>{% endif %}
+  <div class="sp-kv"><span>Iscritti</span><b><span id="sp-n-iscritti">{{ iscrizioni|length }}</span>{% if posti %} / {{ posti }} posti{% endif %}</b></div>
+  {% if sessione.sala %}<div class="sp-kv"><span>Sala</span><b>{{ sessione.sala.nome }}</b></div>{% endif %}
+  {% if n_gruppi_edizione > 1 %}<div class="sp-kv"><span>Gruppi</span><b>{{ n_gruppi_edizione }}</b></div>{% endif %}
+</div>

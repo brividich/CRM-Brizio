@@ -5,7 +5,8 @@ pezzi: resta qui e passa Dati → Giornate → Iscritti → Gruppi → Pronta. O
 usa le azioni che esistono già (generatore giornate, aggiunta lezione, candidati
 del corso, iscrizione in blocco) e ci ritorna con ``next``; le azioni proprie del
 percorso (sala, prenotazione Outlook, programma per giornata, copia dall'ultima
-edizione, gruppi) passano da ``formazione_sessione_prepara_azione``. Nessuno
+edizione, gruppi) passano da ``formazione_sessione_prepara_azione``; quelle del passo
+«Giornate» stanno in ``views_prepara_giornate``. Nessuno
 stato proprio: un passo è fatto quando i dati ci sono, quindi si esce e si
 riprende quando si vuole. Le sessioni «Online: slide + test» hanno già il loro
 percorso (``sessione_online_prepara``) e vengono mandate lì.
@@ -17,11 +18,13 @@ from datetime import datetime, time
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.db.models import Count
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
+from . import views_prepara_giornate
 from .forms import TrainingLezioniGeneraForm
 from .models_formazione import TrainingLessonAttendance, TrainingSession
 from .services import formazione_preparazione as prep
@@ -102,11 +105,17 @@ def formazione_sessione_prepara(request, sessione_id: int):
     if (blocco := _blocco(request, sessione)) is not None:
         return blocco
 
-    lezioni = list(sessione.lezioni.select_related("docente").order_by("data", "ora_inizio"))
+    ctx = contesto_passo(sessione, request.GET.get("passo"))
+    return render(request, "anagrafica/pages/formazione_sessione_prepara.html", ctx)
+
+
+def contesto_passo(sessione, passo: str | None) -> dict:
+    """Dati del passo richiesto (o del primo mancante): pagina intera e pezzi aggiornati da sé."""
+    lezioni = list(sessione.lezioni.select_related("docente").annotate(n_presenze=Count("presenze"))
+                   .order_by("data", "ora_inizio"))
     iscrizioni = list(sessione.iscrizioni.exclude(stato="RITIRATO").order_by("pk"))
     stato = stato_preparazione(sessione, n_lezioni=len(lezioni), n_iscritti=len(iscrizioni))
     passi = stato["passi"]
-    passo = request.GET.get("passo")
     if passo not in passi:
         passo = stato["primo_mancante"]
     idx = passi.index(passo)
@@ -115,13 +124,11 @@ def formazione_sessione_prepara(request, sessione_id: int):
     from .services import formazione_gruppi as fg
     ore_pianificate = ore_per_partecipante(lezioni)
     ore_teoriche = float(sessione.corso.durata_ore_teorica or 0)
-    nomi = _helpers._build_nomi_map()
-    for isc in iscrizioni:
-        isc.nome = nomi.get(isc.legacy_anagrafica_id, f"#{isc.legacy_anagrafica_id}")
-    iscrizioni.sort(key=lambda i: i.nome.lower())
+    nomi = _helpers._build_nomi_map() if passo in ("iscritti", "gruppi") else {}
     posti = sessione.sala.capienza if sessione.sala_id and sessione.sala.capienza else 0
     gruppi = fg.gruppi(sessione) if "gruppi" in passi else []
 
+    azione_url = reverse("anagrafica:formazione_sessione_prepara", args=[sessione.pk])  # + "<azione>/"
     ctx = {
         "sessione": sessione,
         "passo": passo,
@@ -142,8 +149,8 @@ def formazione_sessione_prepara(request, sessione_id: int):
         "ore_teoriche": ore_teoriche,
         "ore_scostamento": round(ore_pianificate - ore_teoriche, 2) if ore_teoriche else 0.0,
         "in_aula": sessione.modalita in MODALITA_AULA,
-        "qui": f"{request.path}?passo={passo}",
-        "azione_url": reverse("anagrafica:formazione_sessione_prepara", args=[sessione.pk]),  # + "<azione>/"
+        "qui": f"{azione_url}?passo={passo}",
+        "azione_url": azione_url,
         "posti": posti,
         "oltre_posti": bool(posti and len(iscrizioni) > posti),
         "gruppi_suggeriti": max(2, math.ceil(len(iscrizioni) / posti)) if posti and len(iscrizioni) > posti else 2,
@@ -195,7 +202,7 @@ def formazione_sessione_prepara(request, sessione_id: int):
         if len(gruppi) > 1:
             ctx["riepilogo_gruppi"] = [{"nome": g.nome, "n": len(g.iscrizioni), "lezioni": len(g.lezioni),
                                         "quando": g.quando} for g in gruppi]
-    return render(request, "anagrafica/pages/formazione_sessione_prepara.html", ctx)
+    return ctx
 
 
 def _contesto_iscritti(sessione, iscrizioni, lezioni, nomi, divisa: bool) -> dict:
@@ -346,56 +353,11 @@ def formazione_sessione_prepara_azione(request, sessione_id: int, azione: str):
     sessione = get_object_or_404(TrainingSession.objects.select_related("corso", "sala"), pk=sessione_id)
     if azione in ("iscrivi", "togli"):
         return _iscritti_json(request, sessione, azione)
+    if azione in views_prepara_giornate.AZIONI:
+        return views_prepara_giornate.azione_giornate(request, sessione_id, azione)
     if (blocco := _blocco(request, sessione)) is not None:
         return blocco
     from .views.formazione import _audit_formazione
-
-    if azione == "sala":
-        valore = (request.POST.get("sala") or "").strip()
-        from tasks.models import MeetingRoom
-        nuova = MeetingRoom.objects.filter(pk=int(valore), attiva=True).first() if valore.isdigit() else None
-        if valore and nuova is None:
-            messages.error(request, "Sala non trovata.")
-            return _torna(request, sessione, "giornate")
-        if (nuova.pk if nuova else None) != sessione.sala_id:
-            liberate = prep.libera_sala(sessione)
-            sessione.sala = nuova
-            campi = ["sala"]
-            if nuova and not sessione.sede:
-                sessione.sede = nuova.nome
-                campi.append("sede")
-            sessione.save(update_fields=campi)
-            testo = f"Sala {nuova.nome} scelta" if nuova else "Sala tolta"
-            if liberate:
-                testo += f": {liberate} prenotazioni Outlook della sala di prima cancellate"
-            messages.success(request, testo + ".")
-        return _torna(request, sessione, "giornate")
-
-    if azione == "prenota":
-        livello, testo = prep.prenota_sala(sessione, getattr(request.user, "email", ""))
-        getattr(messages, livello if livello in ("success", "info", "warning", "error") else "info")(request, testo)
-        return _torna(request, sessione, "giornate")
-
-    if azione == "copia":
-        sorgente = TrainingSession.objects.filter(
-            pk=request.POST.get("sorgente") or 0, corso_id=sessione.corso_id).exclude(pk=sessione.pk).first()
-        if sorgente is None:
-            messages.error(request, "Edizione da copiare non trovata.")
-        else:
-            n = prep.copia_giornate(sessione, sorgente, user=request.user)
-            messages.success(request, f"{n} giornat{'a' if n == 1 else 'e'} copiat{'a' if n == 1 else 'e'} da {sorgente.codice_sessione}."
-                             if n else "Nessuna giornata nuova: quei giorni erano già pianificati.")
-        return _torna(request, sessione, "giornate")
-
-    if azione == "programma":
-        scelte: dict[int, set[int]] = {}
-        for chiave in request.POST:
-            parti = chiave.split("_")
-            if len(parti) == 3 and parti[0] == "p" and parti[1].isdigit() and parti[2].isdigit():
-                scelte.setdefault(int(parti[1]), set()).add(int(parti[2]))
-        n = prep.salva_programma(sessione, scelte)
-        messages.success(request, f"Programma per giornata salvato ({n} argomenti assegnati).")
-        return _torna(request, sessione, "giornate")
 
     if azione == "dividi":
         return _dividi(request, sessione, _audit_formazione)

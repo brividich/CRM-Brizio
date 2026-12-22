@@ -105,6 +105,7 @@ from ..forms import (
 )
 
 from . import _helpers  # noqa: E402
+from ..views_prepara_giornate import chiede_conferma, risponde_giornate
 from core.permessi.impostazioni import impostazioni_o
 
 logger = logging.getLogger(__name__)
@@ -3428,6 +3429,7 @@ def formazione_sessione_delete(request, sessione_id: int):
 
 # ── Lezioni ──────────────────────────────────────────────────────────────────
 
+@risponde_giornate
 @login_required
 @require_POST
 def formazione_lezione_add(request, sessione_id: int):
@@ -3443,7 +3445,7 @@ def formazione_lezione_add(request, sessione_id: int):
         lezione.sessione = sessione
         lezione.updated_by = request.user
         lezione.save()
-        messages.success(request, f'Lezione {lezione.numero} aggiunta.')
+        messages.success(request, f'Giornata {lezione.numero} aggiunta.')
     else:
         for field_errors in form.errors.values():
             for err in field_errors:
@@ -3451,27 +3453,48 @@ def formazione_lezione_add(request, sessione_id: int):
     return _dopo_azione(request, "anagrafica:formazione_sessione_detail", sessione_id)
 
 
+@risponde_giornate
 @login_required
 @require_POST
 def formazione_lezione_edit(request, sessione_id: int, lezione_id: int):
+    """Data, orario e pausa di una giornata (e, se inviati, argomento, docente e note)."""
     if not _helpers._can_edit_formazione(request):
         messages.error(request, "Non hai i permessi per modificare edizioni formative.")
-        return redirect("anagrafica:formazione_sessione_detail", sessione_id=sessione_id)
+        return _dopo_azione(request, "anagrafica:formazione_sessione_detail", sessione_id)
     if (blocco := _redirect_se_edizione_chiusa(request, sessione_id, "detail", livello="chiusa")) is not None:
         return blocco
     sessione = get_object_or_404(TrainingSession, pk=sessione_id)
     lezione  = get_object_or_404(TrainingLesson, pk=lezione_id, sessione=sessione)
+    if lezione.presenze.exists():
+        # Le firme valgono per quel giorno e quell'orario.
+        messages.error(request, f"La giornata {lezione.numero} ha già presenze registrate: data e orario non si cambiano.")
+        return _dopo_azione(request, "anagrafica:formazione_sessione_detail", sessione_id)
     form = TrainingLessonForm(request.POST, instance=lezione, sessione=sessione)
+    altri = ("argomento", "docente", "docente_ente", "docente_nome", "note")
+    if not any(campo in request.POST for campo in altri):
+        for campo in altri:  # solo il calendario: il resto della giornata resta com'è
+            del form.fields[campo]
     if form.is_valid():
+        spostata = {"data", "ora_inizio", "ora_fine"} & set(form.changed_data)
+        rimaste = 0
+        if spostata and lezione.outlook_event_id:
+            if attesa := chiede_conferma(request, f"Spostare la giornata {lezione.numero}? La prenotazione della sala "
+                                                  "in Outlook viene cancellata: poi si prenota di nuovo."):
+                return attesa
+            from ..services.formazione_preparazione import libera_giornate
+            _cancellate, rimaste = libera_giornate([lezione])
+            lezione.outlook_event_id = lezione.outlook_organizer_email = ""
         lz = form.save(commit=False)
         lz.updated_by = request.user
         lz.save()
-        messages.success(request, f'Lezione {lezione.numero} aggiornata.')
+        messages.success(request, f'Giornata {lezione.numero} aggiornata.')
+        if rimaste:
+            messages.warning(request, "La prenotazione di prima è rimasta in Outlook: cancellala a mano dal calendario.")
     else:
         for field_errors in form.errors.values():
             for err in field_errors:
                 messages.error(request, err)
-    return redirect("anagrafica:formazione_sessione_detail", sessione_id=sessione_id)
+    return _dopo_azione(request, "anagrafica:formazione_sessione_detail", sessione_id)
 
 
 @login_required
@@ -3483,20 +3506,17 @@ def formazione_lezione_delete(request, sessione_id: int, lezione_id: int):
     if (blocco := _redirect_se_edizione_chiusa(request, sessione_id, "detail", livello="chiusa")) is not None:
         return blocco
     lezione = get_object_or_404(TrainingLesson, pk=lezione_id, sessione_id=sessione_id)
-    num = lezione.numero
-    n_presenze = lezione.presenze.count()
-    data = lezione.data.isoformat() if lezione.data else ""
-    from ..services.formazione_preparazione import libera_giornata
-    libera_giornata(lezione)  # la sala prenotata in Outlook per quel giorno torna libera
-    lezione.delete()
-    _audit_formazione(request, "lezione_eliminata", {
-        "sessione_id": sessione_id, "lezione_id": lezione_id,
-        "numero": num, "data": data, "presenze_eliminate": n_presenze,
-    })
-    messages.success(request, f'Lezione {num} eliminata.')
+    from ..services.formazione_preparazione import togli_giornate
+    tolte, rimaste = togli_giornate(lezione.sessione, [lezione.pk])  # libera anche la sala in Outlook
+    for dettaglio in tolte:
+        _audit_formazione(request, "lezione_eliminata", {"sessione_id": sessione_id, **dettaglio})
+    messages.success(request, f'Lezione {lezione.numero} eliminata.')
+    if rimaste:
+        messages.warning(request, "La prenotazione della sala è rimasta in Outlook: cancellala a mano dal calendario.")
     return _dopo_azione(request, "anagrafica:formazione_sessione_detail", sessione_id)
 
 
+@risponde_giornate
 @login_required
 @require_POST
 def formazione_lezioni_genera(request, sessione_id: int):
