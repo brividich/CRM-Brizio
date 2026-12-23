@@ -138,4 +138,13 @@ def _reparti(request: HttpRequest, base: PlantLayout) -> HttpResponse:
     return redirect(_url("#reparti"))
 
 
-_SCRITTURE = {"riunisci": _riunisci, "conferma": _conferma, "reparti": _reparti}
+def _automatico(request: HttpRequest, base: PlantLayout) -> HttpResponse:
+    from django_q.tasks import async_task
+
+    async_task("assets.tasks.run_sistema_piante", group="assets_sistema_piante")
+    log_action(request, "planimetrie_automatico", "assets", {"base": base.name}, oggetto_tipo="assets.plantlayout", oggetto_id=base.pk)
+    messages.success(request, "Il portale sta sistemando le piante: ci vuole qualche minuto, poi ricarica la pagina.")
+    return redirect(_url())
+
+
+_SCRITTURE = {"automatico": _automatico, "riunisci": _riunisci, "conferma": _conferma, "reparti": _reparti}

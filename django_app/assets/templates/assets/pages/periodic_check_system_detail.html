@@ -7,6 +7,8 @@
 {% block assets_shell_toolbar %}
   <a class="btn btn-secondary" href="{% url 'assets:periodic_check_systems' %}">‹ Impianti</a>
   {% if url_pianta %}<a class="btn btn-secondary" href="{{ url_pianta }}">Vedi sulla pianta</a>{% endif %}
+  {% if principale %}<a class="btn btn-secondary" href="{% url 'assets:asset_view' principale.pk %}">Scheda asset</a>
+  <a class="btn btn-secondary" href="{% url 'tickets:nuovo' %}?tipo=MAN&amp;asset={{ principale.pk }}">+ Ticket</a>{% endif %}
   {% if can_configure %}<a class="btn btn-secondary" href="{% url 'assets:periodic_check_systems' %}?modifica={{ system.id }}#impianto">Modifica</a>{% endif %}
   <a class="btn btn-secondary" href="{% url 'assets:guida' %}#impianti">? Guida</a>
 {% endblock %}
@@ -17,6 +19,7 @@
     <a class="md-kpi {% if stato == 'overdue' %}is-danger{% elif stato == 'ok' %}is-ok{% else %}is-warn{% endif %}" href="#verifiche"><span class="md-kpi-label">Stato</span><span class="md-kpi-value pc-kpi-date">{{ stato_label }}</span></a>
     <a class="md-kpi" href="#verifiche"><span class="md-kpi-label">Prossima verifica</span><span class="md-kpi-value pc-kpi-date">{% if prossima %}{{ prossima|date:"d/m/Y" }}{% else %}—{% endif %}</span></a>
     <a class="md-kpi {% if rilievi %}is-warn{% endif %}" href="#rilievi"><span class="md-kpi-label">Rilievi aperti</span><span class="md-kpi-value">{{ rilievi|length }}</span></a>
+    <a class="md-kpi {% if ticket_aperti %}is-warn{% endif %}" href="#ticket"><span class="md-kpi-label">Ticket aperti</span><span class="md-kpi-value">{{ ticket_aperti }}</span><span class="md-kpi-sub">{{ ticket_totale }} in tutto</span></a>
     <a class="md-kpi" href="#asset"><span class="md-kpi-label">Costi ultimi 12 mesi</span><span class="md-kpi-value pc-kpi-date">€ {{ costi|floatformat:0 }}</span><span class="md-kpi-sub">sugli asset dell'impianto</span></a>
   </div>
 
@@ -47,6 +50,19 @@
   </section>
   {% endif %}
 
+  {% if ticket %}
+  <section class="md-section" id="ticket">
+    <div class="md-section-head"><h2>Ticket</h2><span class="md-badge badge-muted">{{ ticket_totale }}</span></div>
+    <div class="md-scroll"><table class="md-table" data-fm-table-skip="1">
+      <thead><tr><th>Ticket</th><th>Asset</th><th>Aperto il</th><th>Stato</th></tr></thead>
+      <tbody>{% for t in ticket %}<tr>
+        <td>{% if t.url %}<a class="md-asset" href="{{ t.url }}">{{ t.numero_ticket }}</a>{% else %}{{ t.numero_ticket }}{% endif %}<span class="md-sub">{{ t.titolo }}</span></td>
+        <td>{{ t.asset.name }}</td><td class="md-nowrap">{{ t.created_at|date:"d/m/Y" }}</td><td>{{ t.label_stato }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% if ticket_totale > ticket|length %}<p class="md-sub" style="padding:8px 16px">Prima gli aperti, poi i più recenti: {{ ticket|length }} su {{ ticket_totale }}.{% if principale %} <a href="{% url 'assets:asset_view' principale.pk %}">Gli altri nella scheda asset</a>.{% endif %}</p>{% endif %}
+  </section>
+  {% endif %}
+
   <section class="md-section" id="documenti">
     <div class="md-section-head"><h2>Fascicolo documenti</h2><span class="md-badge badge-muted">{{ documenti|length }}</span></div>
     {% if documenti %}
@@ -60,7 +76,18 @@
           <td class="md-right">{% if can_configure %}<form method="post" data-hub-confirm="Eliminare il documento «{{ d.title }}»? Il file si cancella.">{% csrf_token %}<button class="btn btn-sm btn-secondary" name="elimina_documento" value="{{ d.id }}">Elimina</button></form>{% endif %}</td>
         </tr>{% endfor %}
       </tbody></table></div>
-    {% else %}<p class="md-empty">Nessun documento.</p>{% endif %}
+    {% elif not doc_asset %}<p class="md-empty">Nessun documento.</p>{% endif %}
+    {% if doc_asset %}
+    <div class="md-section-head"><h2>Documenti degli asset</h2><span class="md-badge badge-muted">{{ doc_asset_totale }}</span></div>
+    <div class="md-scroll"><table class="md-table" data-fm-table-skip="1">
+      <thead><tr><th>Documento</th><th>Asset</th><th>Data</th></tr></thead>
+      <tbody>{% for d in doc_asset %}<tr>
+        <td><a class="md-asset" href="{% url 'assets:asset_document_download' d.id %}" target="_blank" rel="noopener">{{ d.original_name|default:"Documento" }}</a></td>
+        <td><a href="{% url 'assets:asset_view' d.asset_id %}">{{ d.asset.name }}</a></td>
+        <td class="md-nowrap">{% if d.document_date %}{{ d.document_date|date:"d/m/Y" }}{% else %}—{% endif %}</td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% if doc_asset_totale > doc_asset|length %}<p class="md-sub" style="padding:8px 16px">I {{ doc_asset|length }} più recenti su {{ doc_asset_totale }}.{% if principale %} <a href="{% url 'assets:asset_view' principale.pk %}">Tutti nella scheda asset</a>.{% endif %}</p>{% endif %}
+    {% endif %}
     {% if can_configure %}
     <details {% if doc_form.errors %}open{% endif %} style="padding:12px 16px">
       <summary class="btn btn-secondary btn-sm">+ Aggiungi documento</summary>

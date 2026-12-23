@@ -28,6 +28,13 @@ def run_generate_maintenance_occurrences() -> dict:
         raise
 
 
+def run_sistema_piante() -> dict:
+    """«Sistema le piante» da sola: riunisce, colloca e collega solo dove e' sicuro (``planimetria_auto``)."""
+    from .services.planimetria_auto import sistema_da_sola
+
+    return {"ok": True, **sistema_da_sola()}
+
+
 def run_part145_scadenze() -> dict:
     """Avviso settimanale scadenze PART 145 a Qualità (wrappa ``part145_avviso_scadenze``)."""
     from django.core.management import call_command

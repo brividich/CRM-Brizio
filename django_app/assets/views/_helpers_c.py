@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections import defaultdict
 from datetime import date, timedelta
 from pathlib import Path
@@ -152,6 +153,7 @@ def _build_sidebar_groups(request: HttpRequest, rows: int = 25) -> list[dict]:
                         root_payload["expanded"] = True
                 if root_payload["has_children"]:
                     _append_root_assets(request, button, root_payload)
+                    _unisci_impianti(request, button, children_by_parent.get(button.id, []), root_payload)
     else:
         for payload in _default_sidebar_buttons(request, rows=rows):
             grouped[payload["section"]].append(payload)
@@ -208,6 +210,49 @@ def _append_root_assets(request: HttpRequest, button: AssetSidebarButton, root_p
         )
         if active:
             root_payload["expanded"] = True
+
+
+def _unisci_impianti(request: HttpRequest, button: AssetSidebarButton, figli: list, root_payload: dict) -> None:
+    """Categoria, asset e impianto con lo stesso nome (es. «Impianto elettrico») sono una voce sola,
+    che apre la scheda dell'impianto. Chi non puo' aprirla tiene le voci separate."""
+    if not (button.code or "").startswith(CATEGORY_BUTTON_PREFIX):
+        return
+    from core.middleware import acl_allows_path
+
+    from ..services.impianti import voci_unite
+
+    unite = voci_unite()
+    if not (unite["categorie"] or unite["asset"]):
+        return
+    impianto_di: dict = {f"asset-{pk}": s for pk, s in unite["asset"].items()}
+    for figlio in figli:
+        trovato = re.search(r"[?&]asset_category=(\d+)", figlio.target_url or "")
+        if trovato and int(trovato.group(1)) in unite["categorie"]:
+            impianto_di[figlio.id] = unite["categorie"][int(trovato.group(1))]
+    voci, messe = [], {}
+    for voce in root_payload["children"]:
+        impianto = impianto_di.get(voce["id"])
+        if impianto is None:
+            voci.append(voce)
+            continue
+        if impianto.pk in messe:
+            unita = messe[impianto.pk]
+            if unita is None:
+                voci.append(voce)
+            elif voce["active"]:
+                unita["active"] = True
+            continue
+        url = reverse("assets:periodic_check_system_detail", args=[impianto.pk])
+        if not acl_allows_path(url, django_user=request.user, legacy_user=getattr(request, "legacy_user", None), request=request):
+            messe[impianto.pk] = None
+            voci.append(voce)
+            continue
+        voce = {**voce, "label": impianto.name, "url": url, "active": voce["active"] or request.path == url}
+        messe[impianto.pk] = voce
+        voci.append(voce)
+    root_payload["children"] = voci
+    if any(v["active"] for v in voci):
+        root_payload["expanded"] = True
 
 
 def _category_sidebar_target(category_id: int) -> str:

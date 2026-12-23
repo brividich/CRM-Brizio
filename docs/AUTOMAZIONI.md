@@ -4,7 +4,7 @@
 > Fonte unica: `django_app/automazioni/schedules.py`. **Non modificare a mano**:
 > si rigenera identico a ogni aggiunta di un'automazione (e a ogni deploy via `setup_q_schedules`).
 
-**Totale automazioni disponibili:** 143
+**Totale automazioni disponibili:** 145
 
 Ogni automazione è un task periodico gestito da django-q2 e può essere **disattivata** dalla Centrale di comando (Monitoring → ScheduleControl) senza toccare il codice.
 
@@ -175,6 +175,12 @@ Ogni automazione è un task periodico gestito da django-q2 e può essere **disat
 - **Quando gira:** ogni minuto
 - **Task eseguito:** `assets.services.reporting.dispatch_due_reports`
 - **Cosa fa:** ASSETS — reportistica programmata dalle Impostazioni: controlla le scadenze, archivia snapshot e PDF/Excel, recupera gli errori temporanei (max 3 tentativi).
+
+### `assets_sistema_piante`
+
+- **Quando gira:** ogni giorno, alle 03:20
+- **Task eseguito:** `assets.tasks.run_sistema_piante`
+- **Cosa fa:** ASSETS — «Sistema le piante»: riunisce le vecchie piante e colloca gli asset dove e' sicuro; i casi dubbi restano nella pagina. Senza novita' non tocca nulla.
 
 ### `assets_storico_retention`
 
@@ -851,6 +857,12 @@ Ogni automazione è un task periodico gestito da django-q2 e può essere **disat
 - **Quando gira:** da lun a ven, alle 07:15
 - **Task eseguito:** `sistema_gestione.tasks.run_car_solleciti`
 - **Cosa fa:** AUDIT INTERNI — solleciti CAR in ritardo (analisi 1 mese, chiusura 3 mesi o proroga, verifica di efficacia programmata) e una sola escalation a RSGI oltre soglia.
+
+### `sistema_gestione_indicatori_mensili`
+
+- **Quando gira:** il giorno 1 del mese, alle 06:20
+- **Task eseguito:** `sistema_gestione.tasks.run_indicatori_mensili`
+- **Cosa fa:** INDICATORI SGI — misura del mese concluso dai report di Report conformità; a RSGI solo se qualcuno è fuori target.
 
 ### `sistema_gestione_scadenze_esterni`
 

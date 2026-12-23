@@ -11,6 +11,7 @@ from anagrafica.models import Fornitore
 
 from .upload_rules import clean_document_upload
 from .models import (
+    AssetCategory,
     PERIODIC_FREQUENCY_LABELS,
     Asset,
     PeriodicCheckCategory,
@@ -47,11 +48,12 @@ def _lines(text: str) -> list[str]:
 class PeriodicCheckSystemForm(forms.ModelForm):
     class Meta:
         model = PeriodicCheckSystem
-        fields = ["name", "description", "asset", "assets", "piante", "sort_order", "is_active"]
+        fields = ["name", "description", "asset", "asset_category", "assets", "piante", "sort_order", "is_active"]
         labels = {
             "name": "Impianto",
             "description": "Descrizione",
             "asset": "Asset principale",
+            "asset_category": "Categoria di asset",
             "assets": "Altri asset dell'impianto",
             "piante": "Piante dell'impianto",
             "sort_order": "Ordine",
@@ -64,6 +66,10 @@ class PeriodicCheckSystemForm(forms.ModelForm):
         self.fields["asset"].required = False
         self.fields["asset"].widget.attrs["class"] = "js-searchable"
         self.fields["asset"].help_text = "Quello che compare nelle scadenze."
+        self.fields["asset_category"].queryset = AssetCategory.objects.filter(is_active=True).order_by("label")
+        self.fields["asset_category"].required = False
+        self.fields["asset_category"].widget.attrs["class"] = "js-searchable"
+        self.fields["asset_category"].help_text = "Tutti i suoi asset fanno parte dell'impianto, anche quelli nuovi."
         self.fields["assets"].queryset = Asset.objects.exclude(status=Asset.STATUS_RETIRED).order_by("asset_tag", "name")
         if self.instance.pk:
             self.fields["assets"].queryset = Asset.objects.filter(

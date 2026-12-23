@@ -5129,6 +5129,11 @@ class PeriodicCheckSystem(models.Model):
     )
     # Un impianto copre piu' asset (es. antincendio: estintori, idranti, centralina).
     assets = models.ManyToManyField(Asset, blank=True, related_name="impianti", verbose_name="Altri asset dell'impianto")
+    # Tutti gli asset della categoria fanno parte dell'impianto: quelli nuovi entrano da soli.
+    asset_category = models.ForeignKey(
+        "AssetCategory", on_delete=models.SET_NULL, null=True, blank=True, related_name="impianti",
+        verbose_name="Categoria di asset",
+    )
     # Piante di servizio da mostrare per questo impianto (es. estintori, impianto gas).
     piante = models.ManyToManyField("PlantLayout", blank=True, related_name="impianti", verbose_name="Piante dell'impianto")
     sort_order = models.PositiveIntegerField(default=100)
