@@ -18,7 +18,7 @@ from django.contrib import messages
 from django.core.cache import cache
 from django.contrib.auth.decorators import login_required
 from django.db.models import Count, Prefetch, Q
-from django.http import FileResponse, HttpRequest, HttpResponse
+from django.http import FileResponse, HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -52,7 +52,7 @@ from .models import (
 )
 from .services import impianti
 from .services import periodic_checks as checks
-from .services import periodic_intake, periodic_stats
+from .services import periodic_intake, periodic_stats, verifiche_rapide
 from .views import _assets_shell_context, _validate_workorder_attachment_uploads
 from .views_maintenance import can_execute_maintenance, can_manage_maintenance_plans
 
@@ -123,7 +123,7 @@ def _object_page(check_type: PeriodicCheckType, active_tab: str = "") -> dict:
 
 
 def _todo_queue(types, today) -> list[dict]:
-    """«Cosa fare adesso»: il lavoro aperto di tutte le verifiche, in ordine di urgenza."""
+    """«Da completare»: fogli in giro e scansioni da confermare. Le scadute sono già in cima all'elenco."""
     todo = []
     by_id = {t.id: t for t in types}
     for session in (
@@ -146,23 +146,6 @@ def _todo_queue(types, today) -> list[dict]:
             "detail": f"Foglio {session.sheet_token} stampato il {timezone.localtime(session.created_at):%d/%m/%Y}: quando torna, carica la scansione.",
             "url": reverse("assets:periodic_check_session_detail", args=[session.id]), "action": "Carica scansione",
         })
-    for check_type in types:
-        state = checks.type_state(check_type, today)
-        # I rilievi si segnalano sulla riga della verifica: non chiedono un ordine di lavoro.
-        if state == checks.STATE_OVERDUE and not check_type.issued:
-            todo.append({
-                "tone": "danger", "rank": 0, "kind": "Scaduta",
-                "title": check_type.name,
-                "detail": f"Scaduta il {check_type.next_due_date:%d/%m/%Y} ({_days_label(check_type.next_due_date, today)}).",
-                "url": reverse("assets:periodic_check_type_detail", args=[check_type.id]), "action": "Apri",
-            })
-        elif state == checks.STATE_DUE_SOON and not check_type.issued:
-            todo.append({
-                "tone": "warn", "rank": 3, "kind": "In scadenza",
-                "title": check_type.name,
-                "detail": f"Da fare entro il {check_type.next_due_date:%d/%m/%Y} ({_days_label(check_type.next_due_date, today)}).",
-                "url": reverse("assets:periodic_check_type_detail", args=[check_type.id]), "action": "Apri",
-            })
     todo.sort(key=lambda row: row["rank"])
     return todo
 
@@ -172,7 +155,7 @@ def periodic_check_list(request: HttpRequest) -> HttpResponse:
     today = timezone.localdate()
     show = (request.GET.get("stato") or "").strip()
     category_filter = (request.GET.get("categoria") or "").strip()
-    group_by = "categoria" if request.GET.get("raggruppa") == "categoria" else "impianto"
+    group_by = request.GET.get("raggruppa") if request.GET.get("raggruppa") in ("categoria", "impianto") else "scadenza"
     categories = list(PeriodicCheckCategory.objects.filter(is_active=True))
     types = list(
         filtra_per_asset(request, PeriodicCheckType.objects.all(), MODULO_VERIFICHE, "system__asset")
@@ -234,6 +217,10 @@ def periodic_check_list(request: HttpRequest) -> HttpResponse:
             "state_label": checks.STATE_LABELS[state],
             "days_label": _days_label(check_type.next_due_date, today),
             "last": last.get(check_type.id),
+            "stampabile": {
+                PeriodicCheckType.METHOD_LAYOUT: bool(check_type.has_layout),
+                PeriodicCheckType.METHOD_MEASURES: bool(check_type.n_items and check_type.n_fields),
+            }.get(check_type.method, bool(check_type.n_items) or bool(verifiche_rapide.voci(check_type))),
         })
     if show in _STATE_ORDER:
         rows = [row for row in rows if row["state"] == show]
@@ -243,8 +230,12 @@ def periodic_check_list(request: HttpRequest) -> HttpResponse:
     if group_by == "categoria":
         order = {c.id: index for index, c in enumerate(categories)}
         rows.sort(key=lambda row: order.get(row["type"].category_id, len(order)))
+    if group_by == "scadenza":
+        rows.sort(key=lambda row: (row["type"].next_due_date or date.max, row["type"].name))
     for row in rows:
-        if group_by == "categoria":
+        if group_by == "scadenza":
+            group = groups.setdefault("scadenza", {"name": "Tutte le verifiche", "color": "", "rows": []})
+        elif group_by == "categoria":
             category = row["type"].category
             key = category.id if category else None
             group = groups.setdefault(key, {
@@ -279,6 +270,64 @@ def periodic_check_list(request: HttpRequest) -> HttpResponse:
     })
 
 
+def _tipi_attivi(request: HttpRequest):
+    return (filtra_per_asset(request, PeriodicCheckType.objects.all(), MODULO_VERIFICHE, "system__asset")
+            .select_related("system", "supplier").filter(is_active=True, system__is_active=True))
+
+
+@login_required
+def periodic_check_batch(request: HttpRequest) -> HttpResponse:
+    """«Registra più PDF»: un file per verifica, riconosciuti dal nome. Ogni riga si registra
+    con ``periodic_check_register``; qui non si scrive niente."""
+    if not can_execute_maintenance(request):
+        if "nome" in request.GET:
+            return JsonResponse({"ok": False, "errori": ["Non hai il permesso di registrare verifiche."]}, status=403)
+        return _deny(request, "Non hai il permesso di registrare verifiche.")
+    tipi = list(_tipi_attivi(request).order_by("name"))
+    if "nome" in request.GET:
+        conosciuti = verifiche_rapide.nomi_conosciuti(tipi)
+        righe = []
+        for nome in request.GET.getlist("nome")[:50]:
+            giorno, nota = verifiche_rapide.data_dal_nome(nome)
+            righe.append({"tipo": verifiche_rapide.riconosci_verifica(nome, conosciuti),
+                          "data": giorno.isoformat() if giorno else "", "nota": nota})
+        return JsonResponse({"ok": True, "righe": righe})
+    return _render(request, "periodic_check_batch.html", {
+        "page_title": "Registra più PDF",
+        "tipi": tipi,
+        "esiti": [c for c in PeriodicCheckSession.OUTCOME_CHOICES if c[0] != PeriodicCheckSession.OUTCOME_ARCHIVE],
+    })
+
+
+@login_required
+def periodic_check_sheets(request: HttpRequest) -> HttpResponse:
+    """Fogli delle verifiche scelte in un PDF solo, pronto da stampare."""
+    if request.method != "POST":
+        return redirect("assets:periodic_check_list")
+    if not can_execute_maintenance(request):
+        return _deny(request, "Non hai il permesso di stampare fogli di verifica.")
+    scelti = [int(v) for v in request.POST.getlist("tipo") if v.isdigit()]
+    fogli, saltati = [], []
+    for check_type in _tipi_attivi(request).filter(pk__in=scelti):
+        try:
+            pdf, session, nuova = verifiche_rapide.foglio(check_type, user=request.user)
+        except checks.LayoutError as exc:
+            saltati.append(f"{check_type.name}: {exc}")
+            continue
+        fogli.append(pdf)
+        if session is not None:
+            log_action(request, "periodic_check_sheet_issue" if nuova else "periodic_check_sheet_pdf", "assets",
+                       {"session_id": session.id, "check_type_id": check_type.id, "token": session.sheet_token},
+                       oggetto_tipo=AUDIT_OGGETTO, oggetto_id=session.id)
+    if saltati:
+        messages.warning(request, "Senza foglio: " + "; ".join(saltati))
+    if not fogli:
+        if not saltati:
+            messages.error(request, "Scegli almeno una verifica da stampare.")
+        return redirect("assets:periodic_check_list")
+    return _pdf_response(verifiche_rapide.unisci_pdf(fogli), "fogli-verifiche.pdf")
+
+
 @login_required
 def periodic_check_type_detail(request: HttpRequest, type_id: int) -> HttpResponse:
     check_type = get_object_or_404(
@@ -304,6 +353,7 @@ def periodic_check_type_detail(request: HttpRequest, type_id: int) -> HttpRespon
         "state": state,
         "state_label": checks.STATE_LABELS[state],
         "is_layout": check_type.method == PeriodicCheckType.METHOD_LAYOUT,
+        "stampabile": verifiche_rapide.stampabile(check_type),
         "layout": layout,
         "layout_points": layout.points.count() if layout else 0,
         "tab": tab,
@@ -380,8 +430,11 @@ def _guide(request: HttpRequest, check_type: PeriodicCheckType, layout) -> dict:
              {"label": "Conferma", "url": reverse("assets:periodic_check_session_detail", args=[first_draft.id])}
              if first_draft else None)
     elif method == PeriodicCheckType.METHOD_CHECKLIST:
-        count = check_type.items.filter(is_active=True).count()
-        if count:
+        voci = verifiche_rapide.voci(check_type)
+        count = len(voci)
+        if count and voci[0].item is None:
+            step("Asset da controllare", f"{count} asset: ognuno si segna OK, non OK o non applicabile.", "done")
+        elif count:
             step("Voci da controllare", f"{count} voci: ognuna si segna OK, non OK o non applicabile.", "done",
                  {"label": "Vedi le voci", "url": f"{base}?tab=impostazioni"})
         else:
@@ -626,8 +679,9 @@ def periodic_check_register(request: HttpRequest, type_id: int) -> HttpResponse:
     check_type = get_object_or_404(PeriodicCheckType.objects.select_related("system"), pk=type_id)
     back = reverse("assets:periodic_check_type_detail", args=[check_type.id])
     if not can_execute_maintenance(request):
+        if _modo_rapido(request):
+            return JsonResponse({"ok": False, "errori": ["Non hai il permesso di registrare verifiche."]}, status=403)
         return _deny(request, "Non hai il permesso di registrare verifiche.", back)
-    items = list(check_type.items.filter(is_active=True)) if check_type.method == PeriodicCheckType.METHOD_CHECKLIST else []
     form = PeriodicCheckRegisterForm(request.POST or None, check_type=check_type)
     layout = check_type.active_layout if check_type.method == PeriodicCheckType.METHOD_LAYOUT else None
     point_rows = [
@@ -637,14 +691,19 @@ def periodic_check_register(request: HttpRequest, type_id: int) -> HttpResponse:
     is_measures = check_type.method == PeriodicCheckType.METHOD_MEASURES
     grid = _measure_grid(check_type, post=request.POST if request.method == "POST" else None) if is_measures else None
     item_rows = []
-    for item in items:
+    for voce in verifiche_rapide.voci(check_type):
         item_rows.append({
-            "item": item,
-            "result": request.POST.get(f"item_{item.id}", PeriodicCheckResult.RESULT_OK) if request.method == "POST" else PeriodicCheckResult.RESULT_OK,
-            "note": request.POST.get(f"item_note_{item.id}", "") if request.method == "POST" else "",
+            "item": voce.item, "key": voce.key, "label": voce.label,
+            "result": request.POST.get(f"item_{voce.key}", PeriodicCheckResult.RESULT_OK) if request.method == "POST" else PeriodicCheckResult.RESULT_OK,
+            "note": request.POST.get(f"item_note_{voce.key}", "") if request.method == "POST" else "",
         })
     if request.method == "POST" and form.is_valid():
         uploads, upload_errors = _validate_workorder_attachment_uploads(request, field_name="files")
+        giorno = form.cleaned_data["performed_on"]
+        if _modo_rapido(request) == "insieme" and check_type.sessions.filter(
+                performed_on=giorno, status=PeriodicCheckSession.STATUS_CONFIRMED).exists():
+            # Lo stesso PDF trascinato due volte non fa due verifiche.
+            upload_errors = [*upload_errors, f"C'è già una verifica del {giorno:%d/%m/%Y}: se è un'altra, registrala dall'elenco."]
         if upload_errors:
             for error in upload_errors:
                 form.add_error(None, error)
@@ -652,7 +711,7 @@ def periodic_check_register(request: HttpRequest, type_id: int) -> HttpResponse:
             valid_results = {code for code, _label in PeriodicCheckResult.RESULT_CHOICES}
             results = [
                 checks.ResultInput(
-                    label=row["item"].label,
+                    label=row["label"],
                     item=row["item"],
                     result=row["result"] if row["result"] in valid_results else PeriodicCheckResult.RESULT_OK,
                     note=(row["note"] or "").strip(),
@@ -716,8 +775,20 @@ def periodic_check_register(request: HttpRequest, type_id: int) -> HttpResponse:
                 messages.warning(request, "Adempimenti non registrati: " + "; ".join(session.piani_non_rinnovati[:10]))
             _collega_visite_scelte(request, session)
             _messaggio_scadenza_collegata(request, session)
+            if _modo_rapido(request):
+                risposta = {"ok": True, "url": reverse("assets:periodic_check_session_detail", args=[session.id])}
+                if _modo_rapido(request) == "insieme":
+                    # Più file nella stessa pagina: l'esito si legge accanto al file.
+                    risposta["messaggi"] = [str(m) for m in messages.get_messages(request)]
+                return JsonResponse(risposta)
             return redirect("assets:periodic_check_session_detail", session_id=session.id)
     return _register_page(request, check_type, form, item_rows, point_rows, grid)
+
+
+def _modo_rapido(request: HttpRequest) -> str:
+    """«finestra» o «insieme»: la stessa registrazione, chiesta da una pagina che non si lascia."""
+    modo = request.headers.get("X-Verifica", "")
+    return modo if modo in ("finestra", "insieme") else ""
 
 
 VISITE_MAX = 20
@@ -816,16 +887,33 @@ def periodic_check_register_visits(request: HttpRequest, type_id: int) -> HttpRe
 
 
 def _register_page(request, check_type, form, item_rows, point_rows, grid=None):
-    return _render(request, "periodic_check_register.html", {
+    modo = _modo_rapido(request)
+    if modo and request.method == "POST":
+        errori = [
+            (f"{form.fields[campo].label}: {e}" if campo in form.fields else str(e))
+            for campo, elenco in form.errors.items() for e in elenco
+        ]
+        return JsonResponse({"ok": False, "errori": errori}, status=400)
+    ultima = (check_type.sessions.filter(status=PeriodicCheckSession.STATUS_CONFIRMED)
+              .order_by("-performed_on", "-id").first())
+    if not form.is_bound and ultima is not None:
+        # Come l'ultima volta: ditta e tecnico di solito non cambiano.
+        form.initial.update({"technician": ultima.technician,
+                             "supplier": check_type.supplier_id or ultima.supplier_id})
+    contesto = {
         "page_title": f"Registra: {check_type.name}",
         "check_type": check_type,
-        **_object_page(check_type),
+        "ultima": ultima,
+        "finestra": modo == "finestra",
         "form": form,
         "item_rows": item_rows,
         "point_rows": point_rows,
         "grid": grid,
         "result_choices": PeriodicCheckResult.RESULT_CHOICES,
-    })
+    }
+    if modo:
+        return render(request, "assets/partials/periodic_check_register_form.html", contesto)
+    return _render(request, "periodic_check_register.html", {**_object_page(check_type), **contesto})
 
 
 FREE_MEASURE_ROWS = 4

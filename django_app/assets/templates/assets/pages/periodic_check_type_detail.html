@@ -12,12 +12,8 @@
   <a class="btn btn-secondary" href="{% url 'assets:periodic_check_list' %}">‹ Tutte le verifiche</a>
   {% if can_configure %}<a class="btn btn-secondary" href="{% url 'assets:periodic_check_type_edit' check_type.id %}">Modifica</a>{% endif %}
   {% if can_register %}
-    {% if is_layout and layout %}
-      <a class="btn btn-secondary" href="{% url 'assets:periodic_check_register' check_type.id %}">Registra a mano</a>
-      <form method="post" action="{% url 'assets:periodic_check_sheet_issue' check_type.id %}" style="display:inline">{% csrf_token %}<button class="btn btn-primary" type="submit">Stampa foglio per il tecnico</button></form>
-    {% else %}
-      <a class="btn btn-primary" href="{% url 'assets:periodic_check_register' check_type.id %}">Registra verifica</a>
-    {% endif %}
+    {% if stampabile %}<form method="post" action="{% url 'assets:periodic_check_sheets' %}" target="_blank" style="display:inline">{% csrf_token %}<input type="hidden" name="tipo" value="{{ check_type.id }}"><button class="btn btn-secondary" type="submit">Stampa foglio per il tecnico</button></form>{% endif %}
+    <a class="btn btn-primary" href="{% url 'assets:periodic_check_register' check_type.id %}" data-pc-registra="{{ check_type.name }}">Registra verifica</a>
   {% endif %}
 {% endblock %}
 
@@ -33,4 +29,5 @@
   {% else %}{% include "assets/partials/periodic_check_tab_impostazioni.html" %}{% endif %}
 </div>
 {% include "assets/partials/periodic_check_form_js.html" %}
+{% if can_register %}{% include "assets/partials/periodic_check_finestra.html" %}{% endif %}
 {% endblock %}

@@ -1,0 +1,88 @@
+{# Registrazione di una verifica: la stessa nella finestra (finestra=True) e a pagina intera. #}
+<form class="md-form pc-form pc-reg" method="post" enctype="multipart/form-data" novalidate action="{% url 'assets:periodic_check_register' check_type.id %}" data-pc-reg>
+  {% csrf_token %}
+  <div class="pc-form-errors" data-pc-errori role="alert"{% if not form.non_field_errors %} hidden{% endif %}>{{ form.non_field_errors }}</div>
+  <section class="pc-card">
+    <label class="pc-drop" for="id_files">
+      <input id="id_files" type="file" name="files" multiple data-pc-drop>
+      <span class="pc-drop-icon" aria-hidden="true">⇪</span>
+      <span class="pc-drop-text"><strong>Rapportino o verbale</strong>: sceglilo o trascinalo qui<small data-pc-drop-names>PDF o immagini, anche più di uno.</small></span>
+    </label>
+    <div class="md-field">
+      <span class="pc-label" id="lbl-outcome">{{ form.outcome.label }}</span>
+      <div class="pc-tiles pc-tiles--outcome" role="radiogroup" aria-labelledby="lbl-outcome">
+        {% for radio in form.outcome %}<label class="pc-tile is-{{ radio.data.value }}">{{ radio.tag }}<span class="pc-tile-title">{{ radio.choice_label }}</span></label>{% endfor %}
+      </div>
+      {{ form.outcome.errors }}
+    </div>
+    <div class="pc-reg-campi">
+      {% include "assets/components/_md_field.html" with field=form.performed_on %}
+      {% include "assets/components/_md_field.html" with field=form.supplier %}
+      {% include "assets/components/_md_field.html" with field=form.technician %}
+    </div>
+    <div class="md-field" data-pc-rilievi>{% include "assets/components/_md_field.html" with field=form.remarks_text %}</div>
+  </section>
+
+  {% if item_rows %}
+  <details class="pc-card pc-apri"{% if not finestra or form.is_bound %} open{% endif %}>
+    <summary><strong>{% if item_rows.0.item %}Voci{% else %}Asset{% endif %} da controllare ({{ item_rows|length }})</strong><small>Tutto OK di partenza: segna solo quello che non va.</small></summary>
+    <div class="pc-checklist">
+      {% for row in item_rows %}
+        <div class="pc-check">
+          <span class="pc-check-label">{{ row.label }}</span>
+          <span class="pc-seg" role="radiogroup" aria-label="{{ row.label }}">
+            {% for code, label in result_choices %}<label class="{% if code == 'KO' %}is-ko{% elif code == 'NA' %}is-na{% endif %}"><input type="radio" name="item_{{ row.key }}" value="{{ code }}"{% if row.result == code %} checked{% endif %}>{% if code == "NA" %}N/A{% else %}{{ label }}{% endif %}</label>{% endfor %}
+          </span>
+          <input type="text" name="item_note_{{ row.key }}" value="{{ row.note }}" placeholder="Nota (facoltativa)" aria-label="Nota per {{ row.label }}">
+        </div>
+      {% endfor %}
+    </div>
+  </details>
+  {% endif %}
+
+  {% if point_rows %}
+  <details class="pc-card pc-apri"{% if not finestra or form.is_bound %} open{% endif %}>
+    <summary><strong>Punti segnalati</strong><small>I numeri sulla planimetria, separati da virgola o spazio. Il foglio con il QR li legge da solo: caricalo da «Cartella scansioni».</small></summary>
+    <div class="md-grid-2">
+      {% for row in point_rows %}
+        <div class="md-field"><label for="id_codes_{{ row.index }}">{{ row.category }}</label><input id="id_codes_{{ row.index }}" type="text" name="codes_{{ row.index }}" value="{{ row.value }}" placeholder="es. 7, 14, 22" autocomplete="off"></div>
+      {% endfor %}
+    </div>
+  </details>
+  {% endif %}
+
+  {% if grid and grid.fields %}
+  <details class="pc-card pc-apri"{% if not finestra or form.is_bound %} open{% endif %}>
+    <summary><strong>Valori misurati</strong><small>Facoltativi se sono nel rapportino. Quelli fuori soglia si colorano mentre scrivi.</small></summary>
+    {% include "assets/partials/periodic_check_measure_grid.html" %}
+  </details>
+  {% endif %}
+
+  <section class="pc-card">
+    <div class="md-field">
+      <span class="pc-label">Visita della ditta</span>
+      <div id="pc-visite" hx-get="{% url 'assets:periodic_check_register_visits' check_type.id %}" hx-trigger="load, change from:#id_performed_on, change from:#id_supplier" hx-include="#id_performed_on, #id_supplier, #pc-visite" hx-swap="innerHTML">
+        <p class="pc-muted">Caricamento degli ingressi della ditta…</p>
+      </div>
+    </div>
+    {% if finestra %}
+      {% if check_type.administrative_deadline %}<p class="pc-muted">Rinnova anche la scadenza «{{ check_type.administrative_deadline.title }}».</p>{% endif %}
+      <p class="pc-muted"><a href="{% url 'assets:periodic_check_register' check_type.id %}">Altri campi</a>: note, prossima scadenza diversa, altre scadenze da chiudere.</p>
+    {% else %}
+      <input type="hidden" name="deadlines_shown" value="1">
+      {% if form.deadlines.field.queryset.exists %}{% include "assets/components/_md_field.html" with field=form.deadlines %}{% endif %}
+      {% if form.plan_deadlines.field.queryset.exists %}{% include "assets/components/_md_field.html" with field=form.plan_deadlines %}{% endif %}
+      <div class="md-grid-2">
+        {% include "assets/components/_md_field.html" with field=form.next_due_date %}
+        {% include "assets/components/_md_field.html" with field=form.notes %}
+      </div>
+    {% endif %}
+  </section>
+
+  <div class="md-form-actions pc-form-actions">
+    <button type="submit" class="btn btn-primary">Registra verifica</button>
+    {% if finestra %}<button type="button" class="btn btn-secondary" data-pc-chiudi>Annulla</button>
+    {% else %}<a class="btn btn-secondary" href="{% url 'assets:periodic_check_type_detail' check_type.id %}">Annulla</a>{% endif %}
+    {% if ultima %}<span class="pc-muted">Ultima: {{ ultima.performed_on|date:"d/m/Y" }} · {{ ultima.get_outcome_display }}</span>{% endif %}
+  </div>
+</form>

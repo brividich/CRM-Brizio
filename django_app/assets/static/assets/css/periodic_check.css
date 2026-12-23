@@ -323,6 +323,37 @@ body.theme-dark .pc-form-actions{box-shadow:none}
 .pc-form--impianto .ts-wrapper{width:100%;min-width:0!important;max-width:100%;box-sizing:border-box}
 @media(max-width:720px){.pc-form--impianto .md-grid-2{grid-template-columns:minmax(0,1fr)}}
 
+/* Registrazione rapida: finestra, più PDF, scelta per la stampa */
+.pc-dlg{width:min(820px,calc(100vw - 24px));max-height:calc(100vh - 32px);margin:auto;padding:0;border:1px solid var(--border,#dbe1ea);border-radius:16px;background:var(--surface,#fff);color:var(--text,#0f172a);overflow:auto}
+.pc-dlg::backdrop{background:rgba(15,23,42,.5)}
+.pc-dlg-head{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;background:var(--surface,#fff);border-bottom:1px solid var(--border,#dbe1ea)}
+.pc-dlg-head h2{margin:0;font-size:var(--fs-lg)}
+.pc-dlg [data-pc-corpo]{padding:14px 18px 0}
+.pc-dlg .pc-form-actions{position:sticky;bottom:0;margin:0 -18px;padding:12px 18px;border:0;border-top:1px solid var(--border,#dbe1ea);border-radius:0;box-shadow:none;background:var(--surface,#fff)}
+.pc-reg{display:grid;gap:12px}
+.pc-reg .pc-card{display:grid;border:1px solid var(--border,#dbe1ea);background:var(--surface,#fff)}
+.pc-reg-campi{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
+.pc-reg .pc-apri:not([open]){display:block}
+.pc-reg .pc-apri > summary{float:none;cursor:pointer;display:grid;gap:2px}
+.pc-reg .pc-apri > summary small{color:var(--text-mid,#64748b)}
+.pc-reg .pc-apri > summary strong::after{content:" ▾"}
+.pc-reg .pc-apri[open] > summary strong::after{content:" ▴"}
+.pc-reg [hidden],.pc-scelte[hidden]{display:none}
+.pc-scelte{position:sticky;top:8px;z-index:3;display:flex;align-items:center;gap:10px;padding:10px 14px;border:1px solid var(--mk-chk);border-radius:12px;background:var(--surface,#fff)}
+.pc-elenco{table-layout:auto}
+.pc-elenco .pc-actions{flex-wrap:nowrap;justify-content:flex-end}
+.pc-elenco td:last-child{white-space:nowrap;width:1%}
+.pc-reg .pc-tile input{top:50%;height:16px;min-height:0;transform:translateY(-50%)}
+.pc-elenco .pc-c-sel{width:34px;text-align:center}
+.pc-elenco .pc-c-sel input{width:18px;height:18px;min-height:0}
+.pc-drop--grande{padding:30px 24px}
+.pc-batch select,.pc-batch input{width:100%;min-width:130px;box-sizing:border-box;padding:7px 9px;border:1px solid var(--border,#dbe1ea);border-radius:8px;background:var(--surface,#fff);color:var(--text,#0f172a);font:inherit}
+.pc-batch input[type=text]{margin-top:6px}
+.pc-batch .pc-batch-file{max-width:280px;overflow-wrap:anywhere}
+.pc-batch{table-layout:fixed;min-width:940px}.pc-batch th:nth-child(1){width:26%}.pc-batch th:nth-child(2){width:38%}.pc-batch th:nth-child(3){width:14%}.pc-batch th:nth-child(4){width:15%}
+.pc-batch .md-sub.is-ko{color:var(--mk-late);font-weight:700}
+.pc-batch .md-sub.is-ok{color:var(--pc-ok);font-weight:700}
+
 /* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
 body.theme-dark .pc-seg input:checked + span{color:#fff}
 body.theme-dark .pc-draft{border-color:rgba(214,158,46,.42)}

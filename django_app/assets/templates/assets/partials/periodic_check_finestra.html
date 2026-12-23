@@ -1,0 +1,42 @@
+{# Finestra «Registra»: i link con data-pc-registra si aprono qui, senza lasciare la pagina. #}
+<dialog class="pc-dlg" data-pc-dlg aria-labelledby="pc-dlg-titolo">
+  <header class="pc-dlg-head"><h2 id="pc-dlg-titolo"></h2><button type="button" class="btn btn-secondary btn-sm" data-pc-chiudi aria-label="Chiudi">✕</button></header>
+  <div data-pc-corpo></div>
+</dialog>
+<script>
+(function () {
+  var dlg = document.querySelector("[data-pc-dlg]"), corpo = dlg.querySelector("[data-pc-corpo]");
+  var SCADUTA = "La sessione è scaduta o il portale non risponde: ricarica la pagina e riprova.";
+  document.addEventListener("click", function (e) {
+    var a = e.target.closest("[data-pc-registra]");
+    if (!a || e.ctrlKey || e.metaKey || e.shiftKey || !dlg.showModal || !window.fetch) return;
+    e.preventDefault(); e.stopPropagation();
+    fetch(a.href, {headers: {"X-Verifica": "finestra"}, credentials: "same-origin"}).then(function (r) {
+      if (!r.ok || r.redirected) throw 0;
+      return r.text();
+    }).then(function (html) {
+      if (html.indexOf("data-pc-reg") < 0) throw 0;
+      dlg.querySelector("h2").textContent = a.dataset.pcRegistra;
+      corpo.innerHTML = html;
+      dlg.showModal();
+      window.pcPrepara(corpo);
+      if (window.htmx) window.htmx.process(corpo);
+    }).catch(function () { location.href = a.href; });
+  }, true);
+  dlg.addEventListener("click", function (e) { if (e.target.closest("[data-pc-chiudi]")) dlg.close(); });
+  dlg.addEventListener("close", function () { corpo.innerHTML = ""; });
+  dlg.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var form = e.target, invia = form.querySelector("[type=submit]"), err = form.querySelector("[data-pc-errori]");
+    invia.disabled = true; err.hidden = true;
+    fetch(form.action, {method: "POST", body: new FormData(form), headers: {"X-Verifica": "finestra"}, credentials: "same-origin"})
+      .then(function (r) { return r.json(); })
+      .then(function (d) { if (d.ok) { location.reload(); return; } throw d.errori || []; })
+      .catch(function (x) {
+        invia.disabled = false;
+        err.textContent = Array.isArray(x) && x.length ? x.join(" ") : SCADUTA;
+        err.hidden = false; err.scrollIntoView({block: "nearest"});
+      });
+  });
+})();
+</script>
