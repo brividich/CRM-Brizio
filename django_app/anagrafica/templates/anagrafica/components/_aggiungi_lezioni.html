@@ -1,4 +1,5 @@
-{# «Aggiungi lezioni»: giorni scelti sul calendario, orario scritto una volta, elenco da ritoccare. Vuole ``lezioni_dati``. #}
+{% comment %} «Aggiungi lezioni»: giorni scelti sul calendario, orario scritto una volta, elenco da ritoccare. Dettaglio edizione e «Prepara»:
+   la pagina mette ``lezioni_dati`` in #al-dati; dopo il salvataggio la finestra rilegge ``qui`` (o la pagina stessa). {% endcomment %}
 <style>
 .al{border:0;border-radius:14px;padding:0;width:min(1240px,96vw);max-height:calc(94 * var(--vh, 1vh));background:var(--surface,#fff);color:var(--text,#0f172a);box-shadow:0 20px 60px rgba(0,0,0,.3);margin:auto;overflow:hidden}
 .al[open]{display:flex;flex-direction:column}
@@ -71,7 +72,7 @@ body.theme-dark .al-nota{color:#fdba74}
 body.theme-dark .al-r.ko .al-nota{color:#fca5a5}
 body.theme-dark #al-fatto:not(:empty){background:rgba(56,161,105,.16);color:#86efac}
 </style>
-<dialog class="al" id="al" aria-labelledby="al-tit" data-url="{% url 'anagrafica:formazione_lezioni_insieme' sessione.pk %}">
+<dialog class="al" id="al" aria-labelledby="al-tit" data-url="{% url 'anagrafica:formazione_lezioni_insieme' sessione.pk %}" data-pagina="{% firstof qui request.path %}">
   <div class="al-testa"><h3 id="al-tit">Aggiungi lezioni</h3><button type="button" class="hr-btn hr-btn-sm hr-btn-ghost" data-al-chiudi aria-label="Chiudi">✕</button></div>
   <div class="al-corpo">
     <div class="al-cal">
@@ -99,7 +100,6 @@ body.theme-dark #al-fatto:not(:empty){background:rgba(56,161,105,.16);color:#86e
   <div class="al-piede"><div role="status" aria-live="polite"><span id="al-tot"></span><small id="al-sotto"></small></div>
     <button type="button" class="hr-btn hr-btn-ghost" data-al-chiudi>Annulla</button><button type="button" class="hr-btn hr-btn-primary" id="al-salva">Aggiungi</button></div>
 </dialog>
-{{ lezioni_dati|json_script:"al-dati" }}
 <script>
 (function(){
   var $=function(i){return document.getElementById(i);},dlg=$("al"),D,tipo,righe=[],mese,ultimo=null,esito={errori:{},avvisi:{}},timer=0,giro=0,salvo=false,prossimo=1;
@@ -198,8 +198,9 @@ body.theme-dark #al-fatto:not(:empty){background:rgba(56,161,105,.16);color:#86e
   }
   /* La pagina resta dov'è: si riprendono dal server solo i pezzi che dipendono dalle lezioni. */
   function aggiorna(testo){
-    return fetch(location.pathname,{credentials:"same-origin"}).then(function(r){if(!r.ok)throw 0;return r.text();}).then(function(h){
-      var n=new DOMParser().parseFromString(h,"text/html");if(!n.getElementById("sessione-lezioni"))throw 0;
+    return fetch(dlg.dataset.pagina,{credentials:"same-origin"}).then(function(r){if(!r.ok)throw 0;return r.text();}).then(function(h){
+      var n=new DOMParser().parseFromString(h,"text/html");if(!n.getElementById("al-dati"))throw 0;
+      if(!document.dispatchEvent(new CustomEvent("lezioni:salvate",{cancelable:true,detail:{html:n.body.innerHTML,testo:testo}})))return;
       ["#sessione-lezioni",".hr-metric-grid",".hr-pagehead-desc",".af",".af-body","#dc-zona","#dc-sposta","#dc-dlg .dc-piu","#al-dati"].forEach(function(s){
         var a=document.querySelector(s),b=n.querySelector(s);if(!a||!b)return;a.innerHTML=b.innerHTML;Object.keys(b.dataset).forEach(function(k){a.dataset[k]=b.dataset[k];});});
       leggi();var f=$("al-fatto");f.textContent=testo;setTimeout(function(){f.textContent="";},8000);

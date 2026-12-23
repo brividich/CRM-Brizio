@@ -32,6 +32,15 @@ class LezioniInsiemeTests(_Base):
         self.assertContains(r, self.url)
         self.assertNotContains(r, "Genera giornate")
 
+    def test_prepara_usa_la_stessa_finestra(self):
+        r = self.client.get(reverse("anagrafica:formazione_sessione_prepara", args=[self.s.pk]) + "?passo=giornate")
+        self.assertContains(r, "+ Aggiungi lezioni")
+        self.assertContains(r, self.url)
+        self.assertContains(r, 'id="al-dati"', count=1)
+        self.assertContains(r, "prepara/?passo=giornate\"")
+        self.assertNotContains(r, "Genera le giornate")
+        self.assertNotContains(r, "giornata singola")
+
     def test_salva_tutte_con_righe_diverse_e_allarga_il_periodo(self):
         ente = TrainingProvider.objects.create(nome="Ente demo")
         r = self._post([self._riga(40, argomento="Pratica", docente=f"e{ente.pk}"), self._riga(3), self._riga(3, ora_inizio="14:00", ora_fine="15:30", pausa_minuti="")])

@@ -409,7 +409,7 @@ body.theme-dark .fm-static-sm{ background:var(--surface-alt,#1b2738); border-col
   </div>
 </div>
 
-{% if not solo_online %}{% include "anagrafica/components/_aggiungi_lezioni.html" %}{% endif %}
+{% if not solo_online %}{{ lezioni_dati|json_script:"al-dati" }}{% include "anagrafica/components/_aggiungi_lezioni.html" %}{% endif %}
 
 {# ── Modal modifica lezione ──────────────────────────────────────────────── #}
 <div id="modal-edit-lezione" style="display:none;position:fixed;inset:0;z-index:1000;align-items:center;justify-content:center;background:rgba(0,0,0,.4);">

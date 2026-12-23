@@ -2,7 +2,7 @@
 
 Dopo «Crea sessione» l'utente non torna alla pagina della sessione a cercare i
 pezzi: resta qui e passa Dati → Giornate → Iscritti → Gruppi → Pronta. Ogni passo
-usa le azioni che esistono già (generatore giornate, aggiunta lezione, candidati
+usa le azioni che esistono già («Aggiungi lezioni» dal calendario, candidati
 del corso, iscrizione in blocco) e ci ritorna con ``next``; le azioni proprie del
 percorso (sala, prenotazione Outlook, programma per giornata, copia dall'ultima
 edizione, gruppi) passano da ``formazione_sessione_prepara_azione``; quelle del passo
@@ -25,7 +25,7 @@ from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from . import views_prepara_giornate
-from .forms import TrainingLezioniGeneraForm
+from .forms import TrainingLessonForm
 from .models_formazione import TrainingLessonAttendance, TrainingSession
 from .services import formazione_preparazione as prep
 from .views import _helpers
@@ -160,12 +160,8 @@ def contesto_passo(sessione, passo: str | None) -> dict:
     }
 
     if passo == "giornate":
-        ultima = lezioni[-1] if lezioni else None
-        ctx["genera_form"] = TrainingLezioniGeneraForm(initial={
-            "ora_inizio": ultima.ora_inizio if ultima else "08:00",
-            "ora_fine": ultima.ora_fine if ultima else "17:00",
-            "pausa_minuti": ultima.pausa_minuti if ultima else 60,
-        })
+        from .services.formazione_lezioni import dati_calendario
+        ctx["lezioni_dati"] = dati_calendario(sessione, lezioni, TrainingLessonForm(sessione=sessione))
         avvisi = prep.conflitti_lezioni(sessione, lezioni)
         for lz in lezioni:
             lz.avvisi = avvisi.get(lz.pk, [])

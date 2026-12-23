@@ -57,7 +57,7 @@ class PreparaSessioneTests(TestCase):
     def test_si_apre_sul_primo_passo_mancante(self):
         r = self.client.get(self._url())
         self.assertContains(r, 'aria-current="step"')
-        self.assertContains(r, "Genera le giornate")
+        self.assertContains(r, "+ Aggiungi lezioni")
         self.assertContains(r, "Salta per ora")
         self._lezione()
         r = self.client.get(self._url())
