@@ -68,8 +68,9 @@
   {% endif %}
 </form>
 {% else %}
-<p class="fmd-muted" style="margin:0;font-size:13px;">Ancora nessuna giornata. Indica l'orario-tipo: si crea una giornata per ogni giorno scelto fra il {{ sessione.data_inizio|date:"d-m-Y" }} e il {{ sessione.data_fine|date:"d-m-Y" }}.</p>
+<p class="fmd-muted" style="margin:0;font-size:13px;">Ancora nessuna giornata.</p>
 {% endif %}
+<div><button type="button" class="hr-btn {% if lezioni %}hr-btn-outline{% else %}hr-btn-primary{% endif %}" id="gg-aggiungi" data-lezioni-apri>+ Aggiungi lezioni</button></div>
 {% if ore_teoriche %}
   {% if not lezioni %}<div class="sp-hint">Il corso prevede {{ ore_teoriche|floatformat:"-2" }} ore.</div>
   {% elif ore_scostamento == 0 %}<div class="sp-hint ok">✓ {{ ore_pianificate|floatformat:"-2" }} ore pianificate su {{ ore_teoriche|floatformat:"-2" }} del corso.</div>
@@ -77,6 +78,7 @@
   {% else %}<div class="sp-hint warn">{{ ore_pianificate|floatformat:"-2" }} ore pianificate su {{ ore_teoriche|floatformat:"-2" }} del corso: ci sono ore in più (pausa dimenticata?).</div>{% endif %}
 {% endif %}
 </div>
+<div class="gg-zona" data-zona="calendario">{{ lezioni_dati|json_script:"al-dati" }}</div>
 <div class="gg-zona" data-zona="programma">
 {% if programma %}
 <details class="sp-agg"{% if programma_scoperti %} open{% endif %}>
