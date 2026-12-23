@@ -118,13 +118,7 @@ def _sala(request, sessione, prep):
         return None
     if attesa := chiede_conferma(request, prep.conferma_cambio_sala(sessione)):
         return attesa
-    cancellate, rimaste = prep.libera_giornate(sessione.lezioni.all())
-    sessione.sala = nuova
-    campi = ["sala"]
-    if nuova and not sessione.sede:
-        sessione.sede = nuova.nome
-        campi.append("sede")
-    sessione.save(update_fields=campi)
+    cancellate, rimaste = prep.cambia_sala(sessione, nuova)
     messages.success(request, (f"Sala {nuova.nome} scelta" if nuova else "Sala tolta")
                      + (f": {cancellate} prenotazioni Outlook della sala di prima cancellate" if cancellate else "") + ".")
     _avvisa_rimaste(request, rimaste)

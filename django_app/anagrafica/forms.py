@@ -1417,6 +1417,13 @@ class TrainingSessioneUnicaForm(forms.Form):
         label="Docente", required=False, queryset=TrainingInstructor.objects.none(),
         widget=forms.Select(attrs=_FM_SELECT),
     )
+    sala = forms.ModelChoiceField(
+        label="Sala", required=False, queryset=TrainingSession.objects.none(), empty_label="— nessuna sala aziendale —",
+        widget=forms.Select(attrs=_FM_SELECT),
+    )
+    prenota = forms.BooleanField(
+        label="Prenota la sala in Outlook", required=False, widget=forms.CheckboxInput(attrs=_FM_CHECK),
+    )
     n_gruppi = forms.IntegerField(
         label="Numero di gruppi", required=False, initial=1, min_value=1, max_value=10,
         help_text="Più di 1 = il corso nasce già diviso in gruppi paralleli (stesso programma, "
@@ -1429,6 +1436,8 @@ class TrainingSessioneUnicaForm(forms.Form):
         super().__init__(*args, **kwargs)
         self.fields["docente"].queryset = _docenti_in_forza(getattr(getattr(self, "instance", None), "docente_id", None) or self.initial.get("docente"))
         self.fields["docente"].empty_label = "— Nessuno —"
+        from tasks.services.sale import sale_attive
+        self.fields["sala"].queryset = sale_attive()
 
     def clean(self):
         cd = super().clean()

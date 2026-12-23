@@ -1451,10 +1451,13 @@ def formazione_corso_create(request):
                             genera_giornate=False,
                             user=request.user,
                         )
-                        from ..services.formazione_lezioni import salva as salva_lezioni
+                        from ..services.formazione_lezioni import MODALITA_AULA, salva as salva_lezioni
                         _nuove, errori = salva_lezioni(sessione, cd["righe_lezioni"], request.user)
                         if errori:
                             raise ValueError(" ".join(errori.values()))
+                        if cd.get("sala") and sessione.modalita in MODALITA_AULA:
+                            from ..services.formazione_preparazione import cambia_sala
+                            cambia_sala(sessione, cd["sala"])
                         if n_gruppi > 1:
                             from ..services.formazione_gruppi import dividi as dividi_gruppi
                             dividi_gruppi(sessione, n_gruppi, request.user)
@@ -1471,6 +1474,10 @@ def formazione_corso_create(request):
                         f'Corso "{corso.titolo}" creato con l\'edizione {sessione.codice_sessione}{extra_gruppi} '
                         f'({n_lez} giornat{"a" if n_lez == 1 else "e"} a gruppo, {sessione.ore_pianificate:g} ore formative).',
                     )
+                    if sessione.sala_id and sess_form.cleaned_data.get("prenota"):
+                        from ..views_lezioni import _prenota
+                        livello, testo = _prenota(request, sessione)
+                        getattr(messages, livello)(request, testo)
                     return redirect("anagrafica:formazione_sessione_detail", sessione_id=sessione.pk)
                 messages.success(request, f'Corso "{corso.titolo}" creato.')
                 if corso.is_elearning:

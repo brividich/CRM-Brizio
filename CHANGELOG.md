@@ -19,7 +19,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 - **«+ Aggiungi lezioni»** nel dettaglio dell'edizione (`components/_aggiungi_lezioni.html`, `views_lezioni.py`, `services/formazione_lezioni.py`, `/anagrafica/formazione/sessioni/<id>/lezioni/insieme`): giorni scelti sul calendario o per giorno della settimana, orario/argomento/docente scritti una volta e modificabili riga per riga, avvisi su festivi, sovrapposizioni, sala e docente. Salva tutte le lezioni o nessuna, senza ricaricare la pagina. Sostituisce «Genera giornate» e «Aggiungi lezione» di quella pagina.
 - **Stessa finestra in «Prepara l'edizione» → Giornate** (`_prepara_giornate.html`, `_prepara_giornate_zone.html`, `views_sessione_prepara.py`): sostituisce «Genera le giornate» e «Aggiungi una giornata singola».
 - **Stessa finestra in «Nuovo corso» › Programmazione** (`formazione_corso_form.html`, `TrainingSessioneUnicaForm`, `/anagrafica/formazione/corsi/nuovo/lezioni`): al posto di date, orario unico, giorni della settimana e date puntuali; ogni lezione può avere orario, argomento e docente propri.
-- Test `anagrafica/tests_formazione_lezioni_insieme.py`. Nessuna migrazione, nessun `collectstatic`.
+- **Assenze e sala sul calendario** (`services/formazione_occupazione.py`, `/anagrafica/formazione/sessioni/<id>/lezioni/mese`): iscritti assenti o a un altro corso e sala occupata, anche in Outlook, prima di scegliere il giorno.
+- **Modifica di più lezioni insieme** nella stessa finestra (orario, argomento, docente, spostamento di N giorni), dal dettaglio e da «Prepara»: sostituisce la vecchia finestra «Modifica lezione» e la modifica in riga. Traccia nel registro attività.
+- **Programma collegato**: gli argomenti svolti si scelgono mentre si aggiunge o si modifica la lezione.
+- **Sala e prenotazione Outlook** dalla finestra e da «Nuovo corso»; spostare una lezione prenotata chiede conferma.
+- Test `anagrafica/tests_formazione_lezioni_insieme.py` e `tests_formazione_lezioni_modifica.py`. Nessuna migrazione, nessun `collectstatic`.
 
 ### Controllo dimensionale: OP dai report registrati subito dopo la lettura (23/12/2026)
 - `report_cmm_indice.giro`: il registro degli OP si aggiorna prima delle analisi delle quote. Con molte analisi da rifare (dopo un aggiornamento) il giro finiva il tempo e gli OP restavano fuori.

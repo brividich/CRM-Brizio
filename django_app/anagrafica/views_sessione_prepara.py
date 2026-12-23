@@ -28,6 +28,7 @@ from . import views_prepara_giornate
 from .forms import TrainingLessonForm
 from .models_formazione import TrainingLessonAttendance, TrainingSession
 from .services import formazione_preparazione as prep
+from .services.formazione_lezioni import MODALITA_AULA
 from .views import _helpers
 
 ETICHETTE = {
@@ -39,8 +40,6 @@ ETICHETTE = {
 }
 # Passi che non bloccano «pronta»: si fanno solo se servono.
 FACOLTATIVI = ("gruppi",)
-# Modalità che hanno lezioni, presenze e foglio firme in azienda.
-MODALITA_AULA = ("IN_SEDE", "MISTO")
 MAX_GRUPPI = 8
 
 

@@ -42,10 +42,10 @@ def finestra(giorno: date | None, inizio: time | None, fine: time | None) -> tup
     return (a, b) if b > a else (a, a + timedelta(minutes=MINUTI_PREDEFINITI))
 
 
-def _visite_con_sala(giorno: date, *, escludi_pk=None):
+def _visite_con_sala(giorno: date, *, escludi_pk=None, al: date | None = None):
     from .models import Preregistrazione
 
-    qs = Preregistrazione.objects.select_related("sala").filter(data_visita=giorno, sala__isnull=False,
+    qs = Preregistrazione.objects.select_related("sala").filter(data_visita__range=(giorno, al or giorno), sala__isnull=False,
                                                                 ora_inizio__isnull=False, scade_il__gte=timezone.now())
     return qs.exclude(pk=escludi_pk) if escludi_pk else qs
 
@@ -69,6 +69,13 @@ def blocchi_visite(giorno: date) -> list[dict]:
             righe.append({"sala_id": p.sala_id, "inizio": f[0], "fine": f[1], "titolo": f"Visita ospiti · {p.referente_nome}",
                           "organizzatore": p.outlook_organizer_email if p.outlook_event_id else ""})
     return righe
+
+
+def visite_in_sala(sala, dal: date, al: date) -> list[tuple[tuple[datetime, datetime], bool]]:
+    """``(finestra, è in Outlook?)`` delle visite in una sala fra due date."""
+    righe = ((finestra(p.data_visita, p.ora_inizio, p.ora_fine), bool(p.outlook_event_id))
+             for p in _visite_con_sala(dal, al=al).filter(sala=sala))
+    return [r for r in righe if r[0]]
 
 
 def verifica(sala, giorno: date | None, inizio: time | None, fine: time | None, *, escludi_pk=None) -> str:

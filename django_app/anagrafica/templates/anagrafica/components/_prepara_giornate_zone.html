@@ -37,7 +37,6 @@
 {% endif %}
 </div>
 <div class="gg-zona" data-zona="tabella">
-<span id="gg-dati" hidden data-n="{{ lezioni|length }}" data-min="{{ sessione.data_inizio|date:'Y-m-d' }}" data-max="{{ sessione.data_fine|date:'Y-m-d' }}"></span>
 {% if lezioni %}
 <form method="post" action="{{ azione_url }}togli-giornate/" data-gg="togli" data-hub-no-bozza novalidate class="gg-form">
   {% csrf_token %}<input type="hidden" name="next" value="{{ qui }}">
@@ -45,15 +44,15 @@
     <thead><tr><th>#</th><th>Data</th><th>Orario</th><th>Pausa</th><th>Ore</th><th></th></tr></thead>
     <tbody>
       {% for lz in lezioni %}
-      <tr data-id="{{ lz.pk }}" data-numero="{{ lz.numero }}" data-url="{% url 'anagrafica:formazione_lezione_edit' sessione.pk lz.pk %}" data-giorno="{{ lz.data|date:'Y-m-d' }}" data-inizio="{{ lz.ora_inizio|time:'H:i' }}" data-fine="{{ lz.ora_fine|time:'H:i' }}" data-pausa="{{ lz.pausa_minuti|default:0 }}">
+      <tr data-id="{{ lz.pk }}"{% if lz.n_presenze %} data-ferma="1"{% endif %}>
         <td><label class="gg-n"><input type="checkbox" name="lezioni" value="{{ lz.pk }}" aria-label="Seleziona la giornata {{ lz.numero }}"> {{ lz.numero }}{% if lz.gruppo %} <small class="fmd-muted">G{{ lz.gruppo }}</small>{% endif %}</label></td>
-        <td data-c="giorno">{{ lz.data|date:"D d-m-Y" }}{% if lz.avvisi %}<div class="sp-av">{% for a in lz.avvisi %}<span>{{ a }}</span>{% endfor %}</div>{% endif %}</td>
-        <td data-c="orario">{{ lz.ora_inizio|time:"H:i" }}–{{ lz.ora_fine|time:"H:i" }}</td>
-        <td data-c="pausa">{{ lz.pausa_minuti|default:0 }}′</td>
+        <td>{{ lz.data|date:"D d-m-Y" }}{% if lz.avvisi %}<div class="sp-av">{% for a in lz.avvisi %}<span>{{ a }}</span>{% endfor %}</div>{% endif %}</td>
+        <td>{{ lz.ora_inizio|time:"H:i" }}–{{ lz.ora_fine|time:"H:i" }}</td>
+        <td>{{ lz.pausa_minuti|default:0 }}′</td>
         <td>{{ lz.durata_ore|floatformat:"-2" }}</td>
-        <td class="gg-az" data-c="azioni">
-          {% if lz.n_presenze %}<small class="fmd-muted" title="Con presenze registrate data e orario non si cambiano">{{ lz.n_presenze }} presenz{{ lz.n_presenze|pluralize:"a,e" }}</small>
-          {% else %}<button type="button" class="hr-btn hr-btn-sm hr-btn-ghost" data-modifica id="gg-mod-{{ lz.pk }}" aria-label="Modifica la giornata {{ lz.numero }}">Modifica</button>{% endif %}
+        <td class="gg-az">
+          {% if lz.n_presenze %}<small class="fmd-muted" title="Con presenze registrate la giornata non si modifica">{{ lz.n_presenze }} presenz{{ lz.n_presenze|pluralize:"a,e" }}</small>
+          {% else %}<button type="button" class="hr-btn hr-btn-sm hr-btn-ghost" data-lezioni-modifica="{{ lz.pk }}" id="gg-mod-{{ lz.pk }}" aria-label="Modifica la giornata {{ lz.numero }}">Modifica</button>{% endif %}
           <button type="submit" class="hr-btn hr-btn-sm hr-btn-ghost" name="sola" value="{{ lz.pk }}" aria-label="Togli la giornata {{ lz.numero }}">Togli</button>
         </td>
       </tr>
@@ -63,6 +62,7 @@
   {% if lezioni|length > 1 %}
   <div class="gg-barra">
     <button type="button" class="hr-btn hr-btn-sm hr-btn-ghost" id="gg-tutte">Seleziona tutte</button>
+    <button type="button" class="hr-btn hr-btn-sm hr-btn-outline" id="gg-modifica" data-lezioni-modifica="">Modifica le selezionate</button>
     <button type="submit" class="hr-btn hr-btn-sm hr-btn-outline" id="gg-togli">Togli le selezionate</button>
   </div>
   {% endif %}

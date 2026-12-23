@@ -12,8 +12,6 @@
 @media (max-width:720px){#gg-esito{bottom:76px}}
 #gg-esito:empty{display:none}
 #gg-esito .err{background:#fdecec;color:#b91c1c}
-.fmd .sp-main .gg-form input.gg-in{height:28px!important;min-height:0!important;width:auto!important;padding:1px 6px!important;font:inherit;font-size:12.5px;border:1px solid var(--border,#d7e0ea);border-radius:7px;background:var(--surface,#fff);color:inherit;max-width:100%}
-.fmd .sp-main .gg-form input.gg-in[type=number]{width:64px!important}
 .gg-gira::before{content:"";display:inline-block;width:11px;height:11px;margin-right:6px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;vertical-align:-1px;animation:gg-gira .8s linear infinite}
 @keyframes gg-gira{to{transform:rotate(360deg)}}
 body.theme-dark .gg-riga-scelta td{background:rgba(255,107,0,.14)}
@@ -27,7 +25,7 @@ body.theme-dark #gg-esito .err{background:rgba(239,68,68,.15);color:#fca5a5}
 <div id="gg-esito" role="status" aria-live="polite"></div>
 <script>
 (function(){
-  var coda=Promise.resolve(), inCorso=0, andata=true, daMostrare=null, server={}, modifica=null, ultima=null, via=0, progInCoda=false;
+  var coda=Promise.resolve(), inCorso=0, andata=true, daMostrare=null, server={}, ultima=null, via=0, progInCoda=false;
   function $(id){return document.getElementById(id);}
   function zona(nome){return document.querySelector('[data-zona="'+nome+'"]');}
   function righe(){return Array.prototype.slice.call(zona("tabella").querySelectorAll("tr[data-id]"));}
@@ -81,7 +79,7 @@ body.theme-dark #gg-esito .err{background:rgba(239,68,68,.15);color:#fca5a5}
     return coda;
   }
 
-  /* ── Zone: si sostituiscono solo quelle cambiate, tenendo scelte, modifica aperta e fuoco ── */
+  /* ── Zone: si sostituiscono solo quelle cambiate, tenendo scelte e fuoco ── */
   function mostra(html){
     var t=document.createElement("template"); t.innerHTML=html;
     t.content.querySelectorAll("[data-zona]").forEach(function(z){
@@ -95,12 +93,10 @@ body.theme-dark #gg-esito .err{background:rgba(239,68,68,.15);color:#fca5a5}
     var f=document.activeElement, fuoco=f&&z.contains(f)?(f.id?"#"+f.id:f.name?'[name="'+f.name+'"]'+(f.value&&f.type!=="text"?'[value="'+f.value+'"]':""):""):"";
     var det=z.querySelector("details"), aperto=det&&det.open;
     var scelte=nome==="tabella"?caselle().filter(function(c){return c.checked;}).map(function(c){return c.value;}):[];
-    if(nome==="tabella") leggiModifica();
     z.innerHTML=server[nome];
     if(det&&z.querySelector("details")) z.querySelector("details").open=aperto;
     if(nome==="tabella"){
       caselle().forEach(function(c){c.checked=scelte.indexOf(c.value)>=0;});
-      if(modifica){if(riga(modifica.id))apri(modifica.id,modifica.v);else modifica=null;}
       ultima=null;
     }
     if(fuoco){var e=z.querySelector(fuoco);if(e)e.focus({preventScroll:true});}
@@ -109,46 +105,14 @@ body.theme-dark #gg-esito .err{background:rgba(239,68,68,.15);color:#fca5a5}
 
   /* ── Selezione ── */
   function stato(){
-    var c=caselle(), n=c.filter(function(x){return x.checked;}).length, t=$("gg-togli"), tutte=$("gg-tutte");
+    var c=caselle(), n=c.filter(function(x){return x.checked;}).length, t=$("gg-togli"), tutte=$("gg-tutte"), m=$("gg-modifica");
     c.forEach(function(x){x.closest("tr").classList.toggle("gg-riga-scelta",x.checked);});
     if(t&&!t.classList.contains("gg-gira")){t.disabled=!n;t.textContent=n?"Togli "+n+(n===1?" giornata":" giornate"):"Togli le selezionate";}
+    if(m){var libere=c.filter(function(x){return x.checked&&!x.closest("tr").dataset.ferma;}).map(function(x){return x.value;});
+      m.disabled=!libere.length;m.dataset.lezioniModifica=libere.join(",");m.textContent=libere.length?"Modifica "+libere.length+(libere.length===1?" giornata":" giornate"):"Modifica le selezionate";}
     if(tutte) tutte.textContent=n&&n===c.length?"Deseleziona tutte":"Seleziona tutte";
   }
 
-  /* ── Modifica in riga ── */
-  function campo(tipo,nome,valore,extra){return '<input class="gg-in" type="'+tipo+'" id="gg-m-'+nome+'" value="'+valore+'" required '+(extra||"")+'>';}
-  function apri(id,v){
-    var r=riga(id), d=$("gg-dati").dataset, c=function(n){return r.querySelector('[data-c="'+n+'"]');};
-    v=v||{giorno:r.dataset.giorno,inizio:r.dataset.inizio,fine:r.dataset.fine,pausa:r.dataset.pausa};
-    modifica={id:id,v:v};
-    c("giorno").innerHTML=campo("date","giorno",v.giorno,'min="'+d.min+'" max="'+d.max+'" aria-label="Data"');
-    c("orario").innerHTML=campo("time","inizio",v.inizio,'aria-label="Ora inizio"')+" – "+campo("time","fine",v.fine,'aria-label="Ora fine"');
-    c("pausa").innerHTML=campo("number","pausa",v.pausa,'min="0" max="480" aria-label="Pausa in minuti"')+"′";
-    c("azioni").innerHTML='<button type="button" class="hr-btn hr-btn-sm hr-btn-primary" id="gg-m-salva">Salva</button> <button type="button" class="hr-btn hr-btn-sm hr-btn-ghost" id="gg-m-lascia">Annulla</button>';
-  }
-  function leggiModifica(){
-    if(!modifica||!$("gg-m-giorno")) return;
-    ["giorno","inizio","fine","pausa"].forEach(function(k){modifica.v[k]=$("gg-m-"+k).value;});
-  }
-  function sporca(){
-    if(!modifica||!riga(modifica.id)) return false;
-    leggiModifica();
-    var d=riga(modifica.id).dataset, v=modifica.v;
-    return v.giorno!==d.giorno||v.inizio!==d.inizio||v.fine!==d.fine||v.pausa!==d.pausa;
-  }
-  function chiudi(){var id=modifica.id;modifica=null;rimetti("tabella");stato();var b=$("gg-mod-"+id);if(b)b.focus({preventScroll:true});}
-  function salva(){
-    var campi=["giorno","inizio","fine","pausa"].map(function(k){return $("gg-m-"+k);}), b=$("gg-m-salva");
-    if(b.disabled||!campi.every(function(c){return c.reportValidity();})) return;
-    if(!sporca()) return chiudi();
-    var id=modifica.id, v=modifica.v, dati=new FormData();
-    dati.append("data",v.giorno);dati.append("ora_inizio",v.inizio);dati.append("ora_fine",v.fine);dati.append("pausa_minuti",v.pausa);
-    attesa(b,"Salvo…"); campi.forEach(function(c){c.disabled=true;});
-    accoda(riga(id).dataset.url,{dati:function(){return dati;},ok:"Sposta",
-      fatto:function(){modifica=null;},
-      fallito:function(){if($("gg-m-salva")){libera($("gg-m-salva"));campi.forEach(function(c){c.disabled=false;});}},
-      fine:function(){if(!modifica&&$("gg-m-salva")&&!inCorso)rimetti("tabella");var m=$("gg-mod-"+id);if(m&&document.activeElement===document.body)m.focus({preventScroll:true});}});
-  }
   function attesa(b,testo){b.dataset.testo=b.textContent;b.textContent=testo;b.disabled=true;b.classList.add("gg-gira");}
   function libera(b){if(!b.classList.contains("gg-gira"))return;b.textContent=b.dataset.testo;b.disabled=false;b.classList.remove("gg-gira");}
 
@@ -195,24 +159,12 @@ body.theme-dark #gg-esito .err{background:rgba(239,68,68,.15);color:#fca5a5}
       ultima=i; stato(); return;
     }
     if(t.id==="gg-tutte"){var tutti=caselle(), v=!tutti.every(function(x){return x.checked;}); tutti.forEach(function(x){x.checked=v;}); return stato();}
-    if(t.id==="gg-m-salva") return salva();
-    if(t.id==="gg-m-lascia") return chiudi();
-    if(t.closest("[data-modifica]")){
-      if(sporca()){avviso("warning","Salva o annulla prima la giornata "+riga(modifica.id).dataset.numero+".");return $("gg-m-giorno").focus();}
-      if(modifica){modifica=null;rimetti("tabella");stato();}
-      apri(t.closest("tr").dataset.id); return $("gg-m-giorno").focus();
-    }
     /* Cambio passo con un salvataggio in corso: prima si finisce. */
     var a=t.closest(".sp-steps a,.sp-foot a"); if(!a||!inCorso||e.ctrlKey||e.metaKey||e.button) return;
     e.preventDefault(); var meta=a.href; coda.then(function(){if(andata)location.href=meta;});
   });
-  document.addEventListener("lezioni:salvate",function(e){e.preventDefault();mostra(e.detail.html);stato();avviso("success",e.detail.testo);});
-  document.addEventListener("keydown",function(e){
-    if(!e.target.classList||!e.target.classList.contains("gg-in")) return;
-    if(e.key==="Enter"){e.preventDefault();salva();}
-    else if(e.key==="Escape"){e.preventDefault();chiudi();}
-  });
-  window.addEventListener("beforeunload",function(e){if(inCorso||sporca()){e.preventDefault();e.returnValue="";}});
+  document.addEventListener("lezioni:salvate",function(e){e.preventDefault();mostra(e.detail.html);stato();avviso(e.detail.livello||"success",e.detail.testo);});
+  window.addEventListener("beforeunload",function(e){if(inCorso){e.preventDefault();e.returnValue="";}});
   stato();
 })();
 </script>

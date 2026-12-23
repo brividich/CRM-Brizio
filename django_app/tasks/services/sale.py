@@ -59,8 +59,12 @@ def sale_attive():
 
 
 def incontri_in_sala(giorno: date, *, escludi_id=None):
+    return incontri_in_sala_tra(giorno, giorno, escludi_id=escludi_id)
+
+
+def incontri_in_sala_tra(dal: date, al: date, *, escludi_id=None):
     qs = (
-        KickoffMeeting.objects.filter(data=giorno, sala__isnull=False)
+        KickoffMeeting.objects.filter(data__range=(dal, al), sala__isnull=False)
         .exclude(stato=MeetingStatus.ANNULLATO)
         .select_related("project", "sala")
         .prefetch_related("agenda_rows")
