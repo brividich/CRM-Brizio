@@ -1386,7 +1386,7 @@ def _parse_date_puntuali(testo: str) -> list:
     return sorted(set(date_lista))
 
 
-class TrainingSessioneUnicaForm(_TrainingOrarioMixin):
+class TrainingSessioneUnicaForm(forms.Form):
     """Blocco «Programmazione» del wizard nuovo corso: la sessione unica.
 
     Opzionale per costruzione — se ``pianifica`` è spento il corso nasce senza
@@ -1399,14 +1399,9 @@ class TrainingSessioneUnicaForm(_TrainingOrarioMixin):
         help_text="Crea insieme al corso la sua unica edizione, con le giornate già a calendario.",
         widget=forms.CheckboxInput(attrs=_FM_CHECK),
     )
-    data_inizio = forms.DateField(
-        label="Data", required=False,
-        widget=forms.DateInput(attrs=_FM_DATE),
-    )
-    data_fine = forms.DateField(
-        label="Data fine", required=False,
-        help_text="Vuoto = corso di un solo giorno.",
-        widget=forms.DateInput(attrs=_FM_DATE),
+    lezioni = forms.CharField(
+        label="Lezioni", required=False,
+        widget=forms.Textarea(attrs={"hidden": True, "id": "sess-lezioni"}),  # la scrive «Aggiungi lezioni»
     )
     modalita = forms.ChoiceField(
         label="Modalità", required=False, initial="IN_SEDE",
@@ -1421,22 +1416,6 @@ class TrainingSessioneUnicaForm(_TrainingOrarioMixin):
     docente = forms.ModelChoiceField(
         label="Docente", required=False, queryset=TrainingInstructor.objects.none(),
         widget=forms.Select(attrs=_FM_SELECT),
-    )
-    giorni_settimana = forms.MultipleChoiceField(
-        label="Giorni della settimana", required=False, choices=GIORNI_SETTIMANA_CHOICES,
-        initial=_GIORNI_FERIALI,
-        help_text="Solo questi giorni, dentro l'intervallo sopra, generano una lezione — utile "
-                  "per un corso settimanale (es. solo Mar e Gio). Ignorato se compili «Date puntuali».",
-        widget=forms.CheckboxSelectMultiple,
-    )
-    date_puntuali = forms.CharField(
-        label="Date puntuali (facoltativo)", required=False,
-        help_text="Clicca le giornate sul calendario (selezione multipla), per lezioni non "
-                  "consecutive: sostituisce l'intervallo e i giorni della settimana sopra.",
-        widget=forms.Textarea(attrs={
-            **_FM, "class": _FM["class"] + " js-datepicker-multi", "rows": 2,
-            "placeholder": "06/06/2026\n13/06/2026\n02/07/2026",
-        }),
     )
     n_gruppi = forms.IntegerField(
         label="Numero di gruppi", required=False, initial=1, min_value=1, max_value=10,
@@ -1453,49 +1432,24 @@ class TrainingSessioneUnicaForm(_TrainingOrarioMixin):
 
     def clean(self):
         cd = super().clean()
+        cd["righe_lezioni"] = []
         if not cd.get("pianifica"):
             return cd
-        try:
-            cd["date_puntuali_lista"] = _parse_date_puntuali(cd.get("date_puntuali") or "")
-        except ValueError as exc:
-            self.add_error("date_puntuali", f"Data non valida: «{exc}». Usa il formato gg/mm/aaaa.")
-            cd["date_puntuali_lista"] = []
-        if len(cd["date_puntuali_lista"]) > MAX_DATE_PUNTUALI:
-            self.add_error(
-                "date_puntuali",
-                f"Troppe date puntuali ({len(cd['date_puntuali_lista'])}): il massimo è "
-                f"{MAX_DATE_PUNTUALI}. Usa l'intervallo con i giorni della settimana.",
-            )
-        usa_date_puntuali = bool(cd["date_puntuali_lista"])
-        if not usa_date_puntuali and not cd.get("data_inizio"):
-            self.add_error(
-                "data_inizio",
-                "Indica la data della sessione, elenca le date puntuali, o togli la spunta «Pianifica subito».",
-            )
-        if not cd.get("ora_inizio") or not cd.get("ora_fine"):
-            self.add_error("ora_fine", "Indica l'orario della giornata (o togli la spunta «Pianifica subito»).")
-        d_i, d_f = cd.get("data_inizio"), cd.get("data_fine")
-        if not usa_date_puntuali:
-            if d_i and not d_f:
-                cd["data_fine"] = d_f = d_i
-            if d_i and d_f and d_f < d_i:
-                self.add_error("data_fine", "La data di fine non può essere precedente alla data di inizio.")
-            if not cd.get("giorni_settimana"):
-                self.add_error(
-                    "giorni_settimana",
-                    "Seleziona almeno un giorno della settimana, o elenca le date puntuali.",
-                )
-        self._valida_orario(cd)
-        return cd
+        from .services import formazione_lezioni
 
-    @property
-    def ore_giornata(self) -> float:
-        """Ore formative di una giornata secondo i dati validati (0 se incompleti)."""
-        cd = getattr(self, "cleaned_data", None) or {}
-        if not cd.get("ora_inizio") or not cd.get("ora_fine"):
-            return 0.0
-        from .services.formazione_pianificazione import ore_nette
-        return ore_nette(cd["ora_inizio"], cd["ora_fine"], cd.get("pausa_minuti") or 0)
+        try:
+            righe = formazione_lezioni.leggi_righe(cd.get("lezioni"))
+        except ValueError as exc:
+            self.add_error("lezioni", f"{exc} Oppure togli la spunta «Pianifica subito»." if not cd.get("lezioni") else str(exc))
+            return cd
+        bozza = TrainingSession(corso=TrainingCourse(titolo="Nuovo corso"), docente=cd.get("docente"))
+        nuove, errori, _avvisi = formazione_lezioni.prepara(bozza, righe)
+        for n, testo in sorted(errori.items()):
+            self.add_error("lezioni", f"Lezione {n + 1}: {testo}")
+        if not errori:
+            cd["righe_lezioni"] = righe
+            cd["data_inizio"], cd["data_fine"] = min(lz.data for lz in nuove), max(lz.data for lz in nuove)
+        return cd
 
 
 class TrainingLezioniGeneraForm(_TrainingOrarioMixin):

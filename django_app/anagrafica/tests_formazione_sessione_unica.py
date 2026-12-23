@@ -11,6 +11,7 @@ ai non-superuser (vedi memoria assets_test_legacy_auth_disabled).
 """
 from __future__ import annotations
 
+import json
 from datetime import date, time
 from decimal import Decimal
 
@@ -287,84 +288,57 @@ class CorsoCreateConSessioneUnicaTests(TestCase):
         self.assertEqual(corso.sessioni.count(), 0)
         self.assertIn(f"/corsi/{corso.pk}/", resp["Location"])
 
+    def _righe(self, *date_iso, **altro):
+        return json.dumps([{"data": d, "ora_inizio": "08:00", "ora_fine": "17:00", "pausa_minuti": "60", **altro} for d in date_iso])
+
     def test_corso_con_sessione_unica(self):
         resp = self._post_corso(**{
-            "sess-pianifica": "on",
-            "sess-data_inizio": "2026-09-10",
-            "sess-ora_inizio": "08:00",
-            "sess-ora_fine": "17:00",
-            "sess-pausa_minuti": "60",
-            "sess-modalita": "IN_SEDE",
-            "sess-sede": "Aula A",
-            "sess-giorni_settimana": ["0", "1", "2", "3", "4"],
+            "sess-pianifica": "on", "sess-modalita": "IN_SEDE", "sess-sede": "Aula A",
+            "sess-lezioni": self._righe("2026-09-10"),
         })
         self.assertEqual(resp.status_code, 302)
         corso = TrainingCourse.objects.get(titolo="Corso wizard")
         sess = corso.sessioni.get()
         self.assertRegex(sess.codice_sessione, r"^\d{5}-\d{2}E1$")
         self.assertEqual(sess.sede, "Aula A")
-        self.assertEqual(sess.lezioni.count(), 1)
+        self.assertEqual(sess.lezioni.get().argomento, "Corso wizard")
         self.assertEqual(sess.ore_pianificate, 8.0)
         # Si atterra sulla sessione appena creata, non sul corso
         self.assertIn(f"/sessioni/{sess.pk}/", resp["Location"])
 
-    def test_corso_con_giorni_settimana_ristretti(self):
-        # 2026-09-01 (Mar) .. 2026-09-14 (Lun), solo Mar+Gio: 4 lezioni (1,3,8,10 sett.).
-        resp = self._post_corso(**{
-            "sess-pianifica": "on",
-            "sess-data_inizio": "2026-09-01",
-            "sess-data_fine": "2026-09-14",
-            "sess-ora_inizio": "08:00",
-            "sess-ora_fine": "17:00",
-            "sess-pausa_minuti": "60",
-            "sess-modalita": "IN_SEDE",
-            "sess-giorni_settimana": ["1", "3"],
-        })
+    def test_lezioni_sparse_con_orari_diversi_e_gruppi(self):
+        righe = json.loads(self._righe("2026-09-20", "2026-09-06", argomento="Teoria"))
+        righe.append({"data": "2026-09-13", "ora_inizio": "09:00", "ora_fine": "11:00", "pausa_minuti": "", "argomento": "Pratica"})
+        resp = self._post_corso(**{"sess-pianifica": "on", "sess-n_gruppi": "2", "sess-lezioni": json.dumps(righe)})
         self.assertEqual(resp.status_code, 302)
         sess = TrainingCourse.objects.get(titolo="Corso wizard").sessioni.get()
-        self.assertEqual(sess.lezioni.count(), 4)
-        self.assertEqual(sess.ore_pianificate, 32.0)
+        self.assertEqual((sess.data_inizio, sess.data_fine), (date(2026, 9, 6), date(2026, 9, 20)))
+        primo = sess.lezioni.filter(gruppo=1).order_by("data")
+        self.assertEqual([(lz.argomento, lz.durata_ore) for lz in primo], [("Teoria", 8.0), ("Pratica", 2.0), ("Teoria", 8.0)])
+        self.assertEqual(sess.lezioni.filter(gruppo=2).count(), 3)
 
-    def test_corso_senza_giorni_settimana_ne_date_puntuali_blocca_il_salvataggio(self):
-        resp = self._post_corso(**{
-            "sess-pianifica": "on",
-            "sess-data_inizio": "2026-09-10",
-            "sess-ora_inizio": "08:00",
-            "sess-ora_fine": "17:00",
-            "sess-giorni_settimana": [],
-        })
-        self.assertEqual(resp.status_code, 200)
-        self.assertFalse(TrainingCourse.objects.filter(titolo="Corso wizard").exists())
+    def test_programmazione_non_valida_blocca_il_salvataggio(self):
+        for lezioni in ("", "[]", "{", self._righe("2026-09-10", ora_fine="07:00"), self._righe("2026-09-10", "2026-09-10")):
+            resp = self._post_corso(**{"sess-pianifica": "on", "sess-lezioni": lezioni})
+            self.assertEqual(resp.status_code, 200, lezioni)
+            self.assertTrue(resp.context["sess_form"].errors["lezioni"])
+            self.assertFalse(TrainingCourse.objects.filter(titolo="Corso wizard").exists())
 
-    def test_corso_con_date_puntuali_deriva_intervallo_e_ignora_giorni_settimana(self):
-        resp = self._post_corso(**{
-            "sess-pianifica": "on",
-            "sess-ora_inizio": "08:00",
-            "sess-ora_fine": "17:00",
-            "sess-pausa_minuti": "60",
-            "sess-giorni_settimana": [],
-            "sess-date_puntuali": "06/09/2026\n13/09/2026\n20/09/2026",
-        })
-        self.assertEqual(resp.status_code, 302)
-        corso = TrainingCourse.objects.get(titolo="Corso wizard")
-        sess = corso.sessioni.get()
-        self.assertEqual(sess.data_inizio, date(2026, 9, 6))
-        self.assertEqual(sess.data_fine, date(2026, 9, 20))
-        self.assertEqual(sess.lezioni.count(), 3)
+    def test_lezioni_ignorate_senza_la_spunta(self):
+        self._post_corso(**{"sess-lezioni": self._righe("2026-09-10")})
+        self.assertEqual(TrainingCourse.objects.get(titolo="Corso wizard").sessioni.count(), 0)
 
-    def test_programmazione_senza_data_blocca_il_salvataggio(self):
-        resp = self._post_corso(**{
-            "sess-pianifica": "on",
-            "sess-ora_inizio": "08:00",
-            "sess-ora_fine": "17:00",
-        })
-        self.assertEqual(resp.status_code, 200)
-        self.assertFalse(TrainingCourse.objects.filter(titolo="Corso wizard").exists())
-
-    def test_form_creazione_espone_la_tappa_programmazione(self):
+    def test_form_creazione_usa_la_finestra_comune(self):
+        url = reverse("anagrafica:formazione_lezioni_nuovo_corso")
         body = self.client.get(reverse("anagrafica:formazione_corso_create")).content.decode()
-        self.assertIn('name="sess-pianifica"', body)
-        self.assertIn('name="sess-pausa_minuti"', body)
+        for pezzo in ('name="sess-pianifica"', 'name="sess-lezioni"', "data-lezioni-apri", 'id="al-dati"', url):
+            self.assertIn(pezzo, body)
+        self.assertNotIn("date_puntuali", body)
+        j = self.client.post(url, {"righe": self._righe("2026-12-25"), "docente": ""}).json()
+        self.assertIn("Natale", j["avvisi"]["0"][0])
+        self.assertEqual(self.client.post(url, {"righe": "[]"}).status_code, 400)
+        self.client.logout()
+        self.assertEqual(self.client.post(url, {"righe": self._righe("2026-12-25")}, HTTP_ACCEPT="application/json").status_code, 401)
 
 
 @override_settings(LEGACY_AUTH_ENABLED=False, SECURE_SSL_REDIRECT=False)

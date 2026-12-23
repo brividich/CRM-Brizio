@@ -1441,24 +1441,20 @@ def formazione_corso_create(request):
                     if sess_form.cleaned_data.get("pianifica"):
                         from ..services.formazione_pianificazione import crea_sessione_unica
                         cd = sess_form.cleaned_data
-                        date_puntuali = cd.get("date_puntuali_lista") or []
-                        giorni_settimana = (
-                            None if date_puntuali else {int(g) for g in cd.get("giorni_settimana") or []}
-                        )
                         sessione = crea_sessione_unica(
                             corso,
                             data_inizio=cd.get("data_inizio"),
                             data_fine=cd.get("data_fine"),
-                            ora_inizio=cd.get("ora_inizio"),
-                            ora_fine=cd.get("ora_fine"),
-                            pausa_minuti=cd.get("pausa_minuti") or 0,
                             sede=cd.get("sede") or "",
                             docente=cd.get("docente"),
                             modalita=cd.get("modalita") or "IN_SEDE",
-                            giorni_settimana=giorni_settimana,
-                            date_puntuali=date_puntuali or None,
+                            genera_giornate=False,
                             user=request.user,
                         )
+                        from ..services.formazione_lezioni import salva as salva_lezioni
+                        _nuove, errori = salva_lezioni(sessione, cd["righe_lezioni"], request.user)
+                        if errori:
+                            raise ValueError(" ".join(errori.values()))
                         if n_gruppi > 1:
                             from ..services.formazione_gruppi import dividi as dividi_gruppi
                             dividi_gruppi(sessione, n_gruppi, request.user)
@@ -1497,9 +1493,11 @@ def formazione_corso_create(request):
                 initial["validita_mesi"] = cfg.validita_mesi_default
         form = TrainingCourseForm(initial=initial)
         sess_form = TrainingSessioneUnicaForm(prefix="sess")
+    from ..services.formazione_lezioni import dati_nuovo_corso
     return render(request, "anagrafica/pages/formazione_corso_form.html", {
         "form": form,
         "sess_form": sess_form,
+        "lezioni_dati": dati_nuovo_corso(django_timezone.localdate()),
         "modo": "crea",
     })
 

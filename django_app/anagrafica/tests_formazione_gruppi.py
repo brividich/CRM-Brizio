@@ -258,12 +258,8 @@ class WizardCorsoConGruppiTests(TestCase):
             "quiz_punteggio_minimo": "70", "stato": "ATTIVO", "versione": "1.0",
             "is_active": "on",
             "sess-pianifica": "on",
-            "sess-data_inizio": "2026-09-10",
-            "sess-ora_inizio": "08:00",
-            "sess-ora_fine": "17:00",
-            "sess-pausa_minuti": "60",
+            "sess-lezioni": '[{"data": "2026-09-10", "ora_inizio": "08:00", "ora_fine": "17:00", "pausa_minuti": "60"}]',
             "sess-modalita": "IN_SEDE",
-            "sess-giorni_settimana": ["0", "1", "2", "3", "4"],
             "sess-n_gruppi": "3",
         })
         self.assertEqual(resp.status_code, 302)
@@ -279,12 +275,8 @@ class WizardCorsoConGruppiTests(TestCase):
             "quiz_punteggio_minimo": "70", "stato": "ATTIVO", "versione": "1.0",
             "is_active": "on",
             "sess-pianifica": "on",
-            "sess-data_inizio": "2026-09-10",
-            "sess-ora_inizio": "08:00",
-            "sess-ora_fine": "17:00",
-            "sess-pausa_minuti": "60",
+            "sess-lezioni": '[{"data": "2026-09-10", "ora_inizio": "08:00", "ora_fine": "17:00", "pausa_minuti": "60"}]',
             "sess-modalita": "IN_SEDE",
-            "sess-giorni_settimana": ["0", "1", "2", "3", "4"],
         })
         self.assertEqual(resp.status_code, 302)
         corso = TrainingCourse.objects.get(titolo="Corso singolo")

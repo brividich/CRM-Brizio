@@ -1,12 +1,10 @@
 """«Aggiungi lezioni» dell'edizione: più lezioni insieme dal calendario, in JSON (23/12/2026)."""
 from __future__ import annotations
 
-import json
-
 from django.http import JsonResponse
 from django.views.decorators.http import require_POST
 
-from .models_formazione import TrainingSession
+from .models_formazione import TrainingCourse, TrainingSession
 from .services import formazione_lezioni as servizio
 from .views import _helpers
 
@@ -32,15 +30,9 @@ def lezioni_insieme(request, sessione_id: int):
     if motivo:
         return _errore(motivo, 409)
     try:
-        righe = json.loads(request.POST.get("righe") or "[]")
-    except ValueError:
-        righe = None
-    if not isinstance(righe, list) or not all(isinstance(r, dict) for r in righe):
-        return _errore("Elenco delle lezioni non leggibile: ricarica la pagina.", 400)
-    if not righe:
-        return _errore("Scegli almeno un giorno.", 400)
-    if len(righe) > servizio.MAX_RIGHE:
-        return _errore(f"Al massimo {servizio.MAX_RIGHE} lezioni per volta.", 400)
+        righe = servizio.leggi_righe(request.POST.get("righe"))
+    except ValueError as exc:
+        return _errore(str(exc), 400)
 
     if request.POST.get("controlla") == "1":
         _nuove, errori, avvisi = servizio.prepara(sessione, righe)
@@ -54,3 +46,21 @@ def lezioni_insieme(request, sessione_id: int):
     fine = "e" if len(nuove) == 1 else "i"
     testo = f"{len(nuove)} lezion{fine} aggiunt{'a' if len(nuove) == 1 else 'e'} ({ore} ore formative)."
     return JsonResponse({"n": len(nuove), "testo": testo})
+
+
+@require_POST
+def lezioni_nuovo_corso(request):
+    """Errori e avvisi per le lezioni di un corso ancora da creare: si salvano con il corso."""
+    if not request.user.is_authenticated:
+        return _errore("La sessione è scaduta: ricarica la pagina.", 401)
+    if not _helpers._can_edit_formazione(request):
+        return _errore("Non hai i permessi per creare corsi formativi.", 403)
+    try:
+        righe = servizio.leggi_righe(request.POST.get("righe"))
+    except ValueError as exc:
+        return _errore(str(exc), 400)
+    docente = request.POST.get("docente") or ""
+    bozza = TrainingSession(corso=TrainingCourse(titolo="Nuovo corso"),
+                            docente_id=int(docente) if docente.isascii() and docente.isdigit() else None)
+    _nuove, errori, avvisi = servizio.prepara(bozza, righe)
+    return JsonResponse({"errori": errori, "avvisi": avvisi})
