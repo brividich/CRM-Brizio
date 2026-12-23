@@ -116,7 +116,7 @@ def conflitti_persone(sessione, lezioni, anagrafica_ids) -> dict[int, list[str]]
 
 def _altre_lezioni_giorno(giorno: date, sessione):
     return (
-        TrainingLesson.objects.filter(data=giorno).exclude(sessione=sessione)
+        TrainingLesson.objects.filter(data=giorno).exclude(sessione_id=sessione.pk or 0)
         .exclude(sessione__stato="ANNULLATA").select_related("sessione", "sessione__sala")
     )
 

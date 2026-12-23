@@ -1,11 +1,12 @@
 """Più lezioni insieme dal calendario dell'edizione (23/12/2026).
 
 ``dati_calendario``: cosa serve alla finestra «Aggiungi lezioni» (giorni già occupati, festivi,
-orario dell'ultima lezione, docenti); ``prepara``: righe della finestra → lezioni non salvate,
+orario dell'ultima lezione, docenti); ``prepara`` (anche per un'edizione non ancora salvata): righe della finestra → lezioni non salvate,
 errori (bloccano) e avvisi (non bloccano), riga per riga; ``salva``: tutte o nessuna.
 """
 from __future__ import annotations
 
+import json
 from collections import defaultdict
 from datetime import date, timedelta
 
@@ -24,6 +25,37 @@ def _festivita(inizio: date, fine: date) -> dict[date, str]:
     for anno in range(inizio.year, fine.year + 1):
         giorni.update(festivita_aziendali(anno))
     return {g: nome for g, nome in giorni.items() if inizio <= g <= fine}
+
+
+def dati_nuovo_corso(oggi: date) -> dict:
+    """Come ``dati_calendario`` quando corso ed edizione non esistono ancora: titolo, docente e
+    durata li legge la pagina dal modulo."""
+    from ..models_formazione import TrainingProvider
+
+    return {
+        "inizio": "", "fine": "", "corso": "", "docente": "", "ore_teoriche": 0, "gruppi": False,
+        "tipo": {"ora_inizio": "08:00", "ora_fine": "17:00", "pausa_minuti": 60},
+        "lezioni": [], "argomenti": [], "docenti": [],
+        "festivi": {g.isoformat(): nome for g, nome in
+                    _festivita(oggi - timedelta(days=366), oggi + timedelta(days=1096)).items()},
+        "enti": [[f"e{pk}", nome] for pk, nome in
+                 TrainingProvider.objects.filter(is_active=True).order_by("nome").values_list("pk", "nome")],
+    }
+
+
+def leggi_righe(testo: str) -> list[dict]:
+    """Righe della finestra dal JSON inviato. ``ValueError`` con il motivo se non si possono usare."""
+    try:
+        righe = json.loads(testo or "[]")
+    except ValueError:
+        righe = None
+    if not isinstance(righe, list) or not all(isinstance(r, dict) for r in righe):
+        raise ValueError("Elenco delle lezioni non leggibile: ricarica la pagina.")
+    if not righe:
+        raise ValueError("Scegli almeno un giorno.")
+    if len(righe) > MAX_RIGHE:
+        raise ValueError(f"Al massimo {MAX_RIGHE} lezioni per volta.")
+    return righe
 
 
 def dati_calendario(sessione, lezioni, lezione_form) -> dict:
@@ -86,7 +118,8 @@ def prepara(sessione, righe: list[dict]) -> tuple[list[TrainingLesson], dict[int
         nuove[i] = lz
 
     per_giorno: dict[date, list[tuple[TrainingLesson, str]]] = defaultdict(list)
-    for lz in sessione.lezioni.filter(data__in={lz.data for lz in nuove.values()}):
+    esistenti = sessione.lezioni.filter(data__in={lz.data for lz in nuove.values()}) if sessione.pk else ()
+    for lz in esistenti:
         per_giorno[lz.data].append((lz, f"alla lezione {lz.numero}"))
     festivi = {}
     if nuove:
