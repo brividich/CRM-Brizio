@@ -121,8 +121,8 @@ def _altre_lezioni_giorno(giorno: date, sessione):
     )
 
 
-def conflitti_lezioni(sessione, lezioni) -> dict[int, list[str]]:
-    """``{lezione_id: [avvisi]}``: sala occupata e docente già impegnato."""
+def conflitti_lezioni(sessione, lezioni, *, con_sala: bool = True) -> dict[int, list[str]]:
+    """``{lezione_id: [avvisi]}``: sala occupata (se ``con_sala``) e docente già impegnato."""
     esito: dict[int, list[str]] = defaultdict(list)
     docente_sessione = sessione.docente_id
     per_giorno: dict[date, list] = defaultdict(list)
@@ -131,7 +131,7 @@ def conflitti_lezioni(sessione, lezioni) -> dict[int, list[str]]:
     for giorno, del_giorno in per_giorno.items():
         altre = list(_altre_lezioni_giorno(giorno, sessione))
         occupazioni_sala: list[tuple[tuple[datetime, datetime], str]] = []
-        if sessione.sala_id:
+        if con_sala and sessione.sala_id:
             for o in altre:
                 if o.sessione.sala_id == sessione.sala_id:
                     occupazioni_sala.append((_finestra(giorno, o.ora_inizio, o.ora_fine),
@@ -340,9 +340,9 @@ def stato_prenotazione(sessione, lezioni) -> dict:
     return {"n": n, "prenotate": prenotate, "tutte": n > 0 and prenotate == n}
 
 
-def prenota_sala(sessione, organizzatore: str) -> tuple[str, str]:
+def prenota_sala(sessione, organizzatore: str, *, dal: date | None = None) -> tuple[str, str]:
     """Crea in Outlook un evento per ogni giornata non ancora prenotata, nel
-    calendario di ``organizzatore``, con la sala invitata come risorsa: se la sala
+    calendario di ``organizzatore`` (solo da ``dal`` in poi, se indicato), con la sala invitata come risorsa: se la sala
     è già occupata Outlook la rifiuta e all'organizzatore arriva la risposta."""
     sala = sessione.sala
     if sala is None:
@@ -357,7 +357,10 @@ def prenota_sala(sessione, organizzatore: str) -> tuple[str, str]:
     if "@" not in organizzatore:
         return ("warning", "Il tuo utente non ha un'email: la sala resta segnata solo nel portale.")
     ok = ko = 0
-    for lz in sessione.lezioni.filter(outlook_event_id="").order_by("data", "ora_inizio"):
+    da_prenotare = sessione.lezioni.filter(outlook_event_id="").order_by("data", "ora_inizio")
+    if dal:
+        da_prenotare = da_prenotare.filter(data__gte=dal)
+    for lz in da_prenotare:
         payload = {
             "subject": f"Formazione: {sessione.corso.titolo} ({sessione.codice_sessione})"[:255],
             "body": {"contentType": "HTML", "content": f"<p>Giornata {lz.numero} dell'edizione formativa "
@@ -411,6 +414,19 @@ def libera_giornate(lezioni) -> tuple[int, int]:
 
 
 # ── Togliere giornate, cambiare sala: cosa si perde ─────────────────────
+
+def cambia_sala(sessione, nuova) -> tuple[int, int]:
+    """Sceglie (o toglie) la sala dell'edizione e cancella le prenotazioni Outlook di quella di prima.
+    Ritorna (cancellate, rimaste in Outlook)."""
+    cancellate, rimaste = libera_giornate(sessione.lezioni.all())
+    sessione.sala = nuova
+    campi = ["sala"]
+    if nuova and not sessione.sede:
+        sessione.sede = nuova.nome
+        campi.append("sede")
+    sessione.save(update_fields=campi)
+    return cancellate, rimaste
+
 
 def conferma_cambio_sala(sessione) -> str:
     """Domanda da fare prima di cambiare sala; vuota se non c'è niente di prenotato."""
