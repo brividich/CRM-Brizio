@@ -418,6 +418,9 @@ def alerts_bulk(request):
             fatti.append(alert)
     done = len(fatti)
     skipped = len(alerts) - done
+    ticket = {pk for a in fatti for pk in getattr(a, "ticket_chiusi", [])}
+    if ticket:
+        messages.success(request, "Chiusi anche i ticket rimasti senza alert aperti: " + ", ".join(f"#{pk}" for pk in sorted(ticket)) + ".")
     messages.success(request, f"Azione applicata a {done} alert" + (f"; {skipped} saltati perché già in uno stato non compatibile." if skipped else "."))
     if action == "close":
         from .views import _silenzia_alla_chiusura

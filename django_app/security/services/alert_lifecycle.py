@@ -147,7 +147,14 @@ def close_alert(alert, actor="system", reason="", outcome="resolved", batch="", 
     )
     if outcome != "resolved":
         _record_dismissal(alert, outcome, actor, reason, batch, user)
+    _chiudi_ticket(alert, actor, reason)
     return alert
+
+
+def _chiudi_ticket(alert, actor, reason):
+    from security.services.auto_resolution import chiudi_ticket_di
+
+    alert.ticket_chiusi = chiudi_ticket_di(alert, actor, reason)  # per il messaggio a video
 
 
 def mark_false_positive(alert, actor="system", reason="", batch="", user=None, motivo="falso"):
@@ -163,6 +170,7 @@ def mark_false_positive(alert, actor="system", reason="", batch="", user=None, m
         motivo_chiusura=motivo,
     )
     _record_dismissal(alert, "false_positive", actor, reason, batch, user)
+    _chiudi_ticket(alert, actor, reason)
     return alert
 
 

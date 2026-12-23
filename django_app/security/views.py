@@ -681,19 +681,20 @@ def alert_action(request, pk, action):
         messages.error(request, str(exc))
         return redirect("security:alert_detail", pk=alert.pk)
     silenziato, errore_silenzio = _silenzia_alla_chiusura(request, [alert], motivo, reason) if action == "close" else ("", "")
+    anche = "".join(f" Chiuso anche il ticket #{pk}." for pk in getattr(alert, "ticket_chiusi", []))
     if request.headers.get("HX-Request"):
         context = _alert_lifecycle_context(alert)
         context.update(
             {
                 "alert": alert,
-                "action_result": f"Azione alert registrata: {action}.",
+                "action_result": f"Azione alert registrata: {action}.{anche}",
                 "action_result_canonical": f"Alert action recorded: {action}.",
                 "silenziato": silenziato,
                 "action_error": errore_silenzio,
             }
         )
         return render(request, "security/partials/alert_lifecycle_panel.html", context)
-    messages.success(request, f"Azione alert registrata: {action}." + (f" {silenziato}" if silenziato else ""))
+    messages.success(request, f"Azione alert registrata: {action}.{anche}" + (f" {silenziato}" if silenziato else ""))
     if errore_silenzio:
         messages.warning(request, errore_silenzio)
     return redirect("security:alert_detail", pk=alert.pk)
