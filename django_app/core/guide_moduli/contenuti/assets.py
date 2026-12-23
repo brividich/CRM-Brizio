@@ -315,6 +315,9 @@ GUIDA = {
                     "Verifiche periodiche → «Impianti»: ogni impianto ha la sua scheda con stato, verifiche, rilievi aperti, "
                     "fascicolo documenti con scadenza, asset collegati, ditte, storico e costi. Verifiche e documenti in "
                     "scadenza arrivano nella mail promemoria; nella scheda asset c'è «Impianti e verifiche».",
+                    "Categoria, asset e impianto con lo stesso nome (es. «Impianto elettrico») sono una voce sola nel menu: "
+                    "apre la scheda dell'impianto, con anche ticket e documenti. In «Modifica» la «Categoria di asset» "
+                    "porta nell'impianto tutti i suoi asset.",
                     "Registrando una verifica, il campo «Scadenze amministrative da chiudere e rinnovare» chiude e "
                     "rinnova anche altre scadenze (es. certificati dello stesso asset): ognuna prende la data e i documenti "
                     "della verifica e passa alla prossima data (sua periodicità, altrimenti quella della verifica).",
@@ -494,7 +497,8 @@ GUIDA = {
                     "«Reparti scritti sulla pianta»: i nomi di reparto letti diventano riquadri da rifinire; sono spuntati solo quelli con un "
                     "contorno disegnato tutto loro. «Applica le scelte» fa tutto insieme.",
                     "«Sistema le piante» (dalla mappa o dall'editor): riunisce le vecchie piante sulla principale, conferma insieme "
-                    "le posizioni lette dai PDF, collega le aree ai reparti e porta le verifiche impianti sulla mappa.",
+                    "le posizioni lette dai PDF, collega le aree ai reparti e porta le verifiche impianti sulla mappa. Lo fa il "
+                    "portale ogni notte, o subito con «Sistema da solo»: alle persone restano i casi dubbi.",
                     "«Importa planimetrie» (in alto nell'editor): scegli la pianta base e carica insieme tutti i PDF "
                     "delle piante di servizio. Ogni PDF diventa una pianta, livello della base, allineata da sola sui muri "
                     "(verde = combacia, giallo = da controllare, rosso = da allineare a mano in «Livello e scala»), con le "

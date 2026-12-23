@@ -18,6 +18,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 - `report_cmm_indice.giro`: il registro degli OP si aggiorna prima delle analisi delle quote. Con molte analisi da rifare (dopo un aggiornamento) il giro finiva il tempo e gli OP restavano fuori.
 - Le analisi si fermano a 14 minuti, prima dei 15 in cui il cluster chiude il lavoro. Nessuna migrazione, niente `collectstatic`.
 
+### Asset: un impianto solo per nome, piante che si sistemano da sole (23/12/2026)
+- **Menu**: categoria, asset e impianto con lo stesso nome («Impianto elettrico», «Impianto antincendio», «Scale») sono una voce sola che apre la scheda dell'impianto (`views/_helpers_c.py`, `services/impianti.py`).
+- **Scheda impianto**: anche ticket e documenti degli asset, pulsanti «Scheda asset» e «+ Ticket». Tutti gli asset della categoria collegata ne fanno parte. Migrazioni `assets 0197-0198`: collegano da sole i nomi uguali, senza toccare i collegamenti già scelti.
+- **Sistema le piante**: lo fa il portale ogni notte o con «Sistema da solo»; restano da guardare solo i casi dubbi (`services/planimetria_auto.py`, automazione `assets_sistema_piante`: serve `setup_q_schedules`).
+
 ### KICK-OFF: solo attività, conversazione, VRF che non blocca (22/12/2026)
 - **Un elenco solo**: in riunione si registrano attività e decisioni; problemi e azioni d'incontro già scritti diventano attività con incontro e punto di origine (`services/filo_incontro.py`, `views/meetings.py`). Quelle aperte tornano nell'incontro successivo.
 - **Conversazione** della commessa e dell'attività al posto dei commenti: con «@» si avvisa una persona, gli altri non ricevono niente (`services/conversazione.py`, `views/conversazione.py`, `conversazione.js`).

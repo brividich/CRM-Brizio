@@ -331,14 +331,15 @@ def reparti(base: PlantLayout | None) -> dict:
     aree = []
     for area in base.areas.order_by("sort_order", "name", "id"):
         dentro = Counter((r or "").strip() for x, y, r in macchine if area.contiene(x, y))
-        proposta, perche = "", ""
+        proposta, perche, quota = "", "", 0.0
         if not area.reparto_code:
             if dentro:
                 proposta, quante = dentro.most_common(1)[0]
                 perche = f"{quante} macchine su {sum(dentro.values())} dentro l'area"
+                quota = quante / sum(dentro.values())
             elif area.name.strip().casefold() in per_nome:
                 proposta, perche = per_nome[area.name.strip().casefold()], "stesso nome"
-        aree.append({"area": area, "dentro": sum(dentro.values()), "proposta": proposta, "perche": perche,
+        aree.append({"area": area, "dentro": sum(dentro.values()), "proposta": proposta, "perche": perche, "quota": quota,
                      "valore": area.reparto_code or proposta})
     collegati = {a["area"].reparto_code.casefold() for a in aree if a["area"].reparto_code}
     conta = Counter((r or "").strip() for _x, _y, r in macchine)

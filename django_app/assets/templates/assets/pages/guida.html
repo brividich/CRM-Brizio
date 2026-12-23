@@ -234,9 +234,10 @@ body.theme-dark .ag a{color:var(--link,#93c5fd)}
 
     <section class="ag-sec" id="impianti">
       <h2>Scheda dell'impianto</h2>
+      <p>Dal menu a sinistra, sotto la sede: quando categoria, asset e impianto si chiamano allo stesso modo (es. «Impianto elettrico») sono <strong>una voce sola</strong> che apre questa scheda, con dentro anche ticket e documenti degli asset. Chi non può aprire le verifiche vede ancora le voci separate.</p>
       <p>Verifiche periodiche &rsaquo; <span class="ag-btn">Impianti</span>, oppure il nome dell'impianto nell'elenco. La scheda raccoglie stato, prossima verifica, rilievi aperti, costi degli ultimi 12 mesi, verifiche con <span class="ag-btn">Registra</span>, documenti, asset, ditte e ultime verifiche.</p>
       <ul>
-        <li><strong>Asset dell'impianto</strong>: un asset principale (quello che compare nelle scadenze) e gli altri collegati, da <span class="ag-btn">Modifica</span>. Nella scheda di ognuno compare il riquadro «Impianti e verifiche».</li>
+        <li><strong>Asset dell'impianto</strong>: un asset principale (quello che compare nelle scadenze) e gli altri collegati, da <span class="ag-btn">Modifica</span>. Con <strong>Categoria di asset</strong> entrano da soli tutti gli asset della categoria, anche quelli nuovi. Nella scheda di ognuno compare il riquadro «Impianti e verifiche».</li>
         <li><strong>Fascicolo documenti</strong>: progetto, dichiarazione di conformità, denuncia, libretto. Con «Scade il» il documento entra nello Scadenzario (scheda «Verifiche impianti») e pesa sullo stato da 30 giorni prima.</li>
         <li><strong>Avvisi</strong>: verifiche e documenti scaduti o in scadenza arrivano nella mail promemoria della manutenzione.</li>
       </ul>
@@ -796,7 +797,8 @@ body.theme-dark .ag a{color:var(--link,#93c5fd)}
       <p>Una macchina il cui reparto ha una planimetria dedicata (categoria uguale al reparto, o un reparto disegnato con quel codice) viene mostrata su quella; se il segnaposto mai collocato era su un'altra pianta viene spostato lì. Una macchina <strong>già collocata a mano</strong> su qualunque pianta resta dov'è e la scheda mostra quella posizione. Una macchina nuova senza pianta del reparto va dove sono già posizionate macchine dello stesso reparto, poi della stessa categoria o dello stesso tipo; se non c'è nessun indizio e le piante attive sono più d'una, non viene messa da nessuna parte e la scheda propone «Posiziona ora».</p>
       <h3 id="sistema-piante">Una pianta sola: «Sistema le piante»</h3>
       <p>La mappa si apre sulla pianta principale. Condizionatori, carroponti, estintori e gli altri servizi sono <strong>livelli</strong>: si accendono dai pulsanti sopra la mappa. «Disegni» mostra anche il disegno del livello; un livello senza asset collocati mostra sempre il suo disegno.</p>
-      <p>Chi gestisce la mappa apre «Sistema le piante» dalla mappa o dall'editor:</p>
+      <p><strong>Lo fa il portale</strong>, ogni notte o subito con <span class="ag-btn">Sistema da solo</span>: riunisce le vecchie piante che combaciano, colloca gli asset riconosciuti con certezza, collega i reparti quando almeno 8 macchine su 10 sono dello stesso e mette le verifiche sulla mappa. Restano a te solo i casi dubbi. Le vecchie piante diventano bozze: dall'editor si ripubblicano.</p>
+      <p>Per decidere i dubbi, o fare tutto a mano, apri «Sistema le piante» dalla mappa o dall'editor:</p>
       <ol>
         <li><strong>Vecchie piante da riunire</strong>: «Trova dove vanno» cerca i muri sulla pianta principale e mostra i punti; «Riunisci le selezionate» sposta asset, reparti e punti di ticket e incidenti. Chi è già collocato sulla principale non si muove. Le vecchie piante diventano bozze.</li>
         <li><strong>Posizioni da confermare</strong>: legge tutte le piante importate. Le <strong>certe</strong> sono già spuntate; in <strong>Da decidere</strong> ci sono quelle che oggi stanno a più del 3% di distanza, scritte in più punti o su cui le piante non sono d'accordo. Passando sulla riga si vede il punto; in grigio la posizione di oggi.</li>
