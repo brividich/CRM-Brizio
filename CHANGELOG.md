@@ -9,6 +9,10 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Formazione: più lezioni insieme dal calendario (23/12/2026)
+- **«+ Aggiungi lezioni»** nel dettaglio dell'edizione (`components/_aggiungi_lezioni.html`, `views_lezioni.py`, `services/formazione_lezioni.py`, `/anagrafica/formazione/sessioni/<id>/lezioni/insieme`): giorni scelti sul calendario o per giorno della settimana, orario/argomento/docente scritti una volta e modificabili riga per riga, avvisi su festivi, sovrapposizioni, sala e docente. Salva tutte le lezioni o nessuna, senza ricaricare la pagina. Sostituisce «Genera giornate» e «Aggiungi lezione» di quella pagina; il percorso «Prepara l'edizione» non cambia.
+- Test `anagrafica/tests_formazione_lezioni_insieme.py`. Nessuna migrazione, nessun `collectstatic`.
+
 ### KICK-OFF: solo attività, conversazione, VRF che non blocca (22/12/2026)
 - **Un elenco solo**: in riunione si registrano attività e decisioni; problemi e azioni d'incontro già scritti diventano attività con incontro e punto di origine (`services/filo_incontro.py`, `views/meetings.py`). Quelle aperte tornano nell'incontro successivo.
 - **Conversazione** della commessa e dell'attività al posto dei commenti: con «@» si avvisa una persona, gli altri non ricevono niente (`services/conversazione.py`, `views/conversazione.py`, `conversazione.js`).

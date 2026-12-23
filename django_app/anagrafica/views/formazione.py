@@ -3184,10 +3184,6 @@ def formazione_sessione_detail(request, sessione_id: int):
         pk=sessione_id,
     )
     lezioni  = list(sessione.lezioni.select_related("docente").order_by("data", "ora_inizio"))
-    # Il numero della giornata non si digita: si mostra quello che verra' assegnato
-    # (massimo in uso + 1, non il conteggio: un numero gia' stampato sul registro
-    # firme non deve rinascere).
-    prossimo_numero_lezione = max((lz.numero for lz in lezioni), default=0) + 1
     n_iscritti = sessione.iscrizioni.exclude(stato="RITIRATO").count()
 
     # Presenze registrate per lezione (1 query aggregata).
@@ -3223,15 +3219,6 @@ def formazione_sessione_detail(request, sessione_id: int):
 
     edit_form   = TrainingSessionForm(instance=sessione)
     lezione_form = TrainingLessonForm(sessione=sessione)
-    # Generatore giornate: propone l'orario-tipo dell'ultima lezione già inserita,
-    # così allungare una sessione non fa ridigitare orari e pausa.
-    _ultima = lezioni[-1] if lezioni else None
-    genera_form = TrainingLezioniGeneraForm(initial={
-        "ora_inizio":   _ultima.ora_inizio if _ultima else "08:00",
-        "ora_fine":     _ultima.ora_fine if _ultima else "17:00",
-        "pausa_minuti": _ultima.pausa_minuti if _ultima else 60,
-    })
-
     # Monte ore pianificato vs durata teorica del corso: lo scostamento è il primo
     # segnale che il calendario non regge (pausa dimenticata, giornata mancante).
     from ..models_formazione import ore_per_partecipante
@@ -3257,6 +3244,7 @@ def formazione_sessione_detail(request, sessione_id: int):
     dovuta = sessione.verifica_nc_dovuta_dal
 
     from ..services import percorsi
+    from ..services.formazione_lezioni import dati_calendario
 
     return render(request, "anagrafica/pages/formazione_sessione_detail.html", {
         "percorsi_nati": list(sessione.percorsi.select_related("sessione")),
@@ -3269,11 +3257,9 @@ def formazione_sessione_detail(request, sessione_id: int):
         "verifica_nc_scaduta": bool(dovuta and dovuta <= django_timezone.localdate()),
         "sessione":     sessione,
         "lezioni":      lezioni,
-        "prossimo_numero_lezione": prossimo_numero_lezione,
         "n_iscritti":   n_iscritti,
         "edit_form":    edit_form,
         "lezione_form": lezione_form,
-        "genera_form":  genera_form,
         "ore_pianificate": ore_pianificate,
         "ore_teoriche":    ore_teoriche,
         "ore_scostamento": ore_scostamento,
@@ -3283,6 +3269,7 @@ def formazione_sessione_detail(request, sessione_id: int):
         "programma_scoperti": programma_scoperti,
         "is_editor":    is_editor,
         "d": documenti,
+        "lezioni_dati":  dati_calendario(sessione, lezioni, lezione_form) if is_editor else None,
         "gruppi_gemelli": gruppi_gemelli,
         "dividi_form":    dividi_form,
         "online":         _contesto_lezione_online(request, sessione),
