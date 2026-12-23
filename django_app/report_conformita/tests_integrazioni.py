@@ -206,6 +206,12 @@ class PagineTest(TestCase):
         self.assertNotContains(r, get_report("competenze").title)
         self.assertNotContains(r, reverse("sistema_gestione:audit_index") + '"')
 
+    def test_senza_permessi_si_torna_alla_home(self):
+        for nome in ("index", "copertura", "riesame"):
+            with self.subTest(pagina=nome), patch("report_conformita.views._has_perm", return_value=False):
+                r = self.client.get(reverse(f"report_conformita:{nome}"))
+                self.assertRedirects(r, reverse("dashboard_home"), fetch_redirect_response=False)
+
     def test_parita_solo_con_il_suo_permesso(self):
         url = reverse("report_conformita:report", args=["parita-genere"])
         consentiti = {PERM_VIEW, *PERM_AREA.values()} - {PERM_AREA[AREA_PARITA]}
