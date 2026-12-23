@@ -929,6 +929,16 @@ SCHEDULES: list[dict] = [
         "kwargs": {},
     },
     {
+        # ASSETS — «Sistema le piante»: riunisce le vecchie piante e colloca gli asset dove
+        # e' sicuro; i casi dubbi restano nella pagina. Senza novita' non tocca nulla.
+        "name": "assets_sistema_piante",
+        "func": "assets.tasks.run_sistema_piante",
+        "schedule_type": "C",       # Schedule.CRON
+        "cron": "20 3 * * *",       # ogni notte alle 03:20
+        "repeats": -1,
+        "kwargs": {},
+    },
+    {
         # ASSETS — genera le OCCORRENZE di manutenzione dovute dai piani attivi.
         # Non apre più un OdL per ogni asset: raggruppare le manutenzioni in ordini di
         # lavoro è una decisione umana (pagina "Da fare"). Idempotente: la terna

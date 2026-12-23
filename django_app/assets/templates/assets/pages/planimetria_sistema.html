@@ -16,6 +16,13 @@
 <p class="ps-nota">Serve una pianta attiva con l'immagine. <a href="{% url 'assets:plant_layout_editor' %}?new=1">Creala nell'editor</a>.</p>
 {% else %}
 <section class="ps-page" data-ps data-url="{{ url_sistema }}">
+  {% if vecchie or da_leggere %}
+  <article class="ps-card">
+    <div class="ps-testa"><h2>Fallo fare al portale</h2>
+      <form method="post">{% csrf_token %}<input type="hidden" name="action" value="automatico"><button class="btn btn-primary" type="submit">Sistema da solo</button></form></div>
+    <p class="ps-nota">Riunisce le piante che combaciano e colloca gli asset riconosciuti con certezza. Lo fa anche ogni notte; qui sotto restano i casi da decidere.</p>
+  </article>
+  {% endif %}
   <article class="ps-card" id="vecchie">
     <div class="ps-testa"><h2>1. Vecchie piante da riunire</h2>
       {% if vecchie %}<button type="button" class="btn btn-secondary" data-ps-allinea>Trova dove vanno</button>{% endif %}</div>

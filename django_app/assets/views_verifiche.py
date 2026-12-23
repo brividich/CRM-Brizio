@@ -1287,6 +1287,8 @@ def periodic_check_systems(request: HttpRequest) -> HttpResponse:
     form = PeriodicCheckSystemForm(request.POST or None, instance=instance)
     if request.method == "POST" and form.is_valid():
         saved = form.save()
+        if instance is None:
+            impianti.collega_per_nome(saved)
         log_action(request, "periodic_check_system_save", "assets",
                    {"system_id": saved.id, "created": instance is None, "name": saved.name},
                    oggetto_tipo="assets.periodic_check_system", oggetto_id=saved.id)
@@ -1301,7 +1303,7 @@ def periodic_check_systems(request: HttpRequest) -> HttpResponse:
     for system in systems:
         tipi = list(system.check_types.all())
         system.types_count = len(tipi)
-        system.assets_count = len({a.pk for a in system.assets.all()} | ({system.asset_id} if system.asset_id else set()))
+        system.assets_count = impianti.asset_dell_impianto(system).count()
         system.next_due = min((t.next_due_date for t in tipi if t.next_due_date), default=None)
         system.state = impianti.stato_impianto(tipi, list(system.documents.all()), today)
         system.state_label = checks.STATE_LABELS[system.state]
@@ -1311,6 +1313,17 @@ def periodic_check_systems(request: HttpRequest) -> HttpResponse:
         "editing": instance,
         "systems": systems,
     })
+
+
+def _collega_ticket(request: HttpRequest, ticket: list) -> None:
+    """Link al ticket solo per chi lo puo' aprire, come nella scheda asset."""
+    from tickets.models import TipoTicket
+
+    from .views.asset_detail_helpers import _asset_ticket_detail_url, _can_manage_ticket_type_for_asset_view
+
+    gestibili = {t for t in (TipoTicket.IT, TipoTicket.MAN) if _can_manage_ticket_type_for_asset_view(request, t)}
+    for t in ticket:
+        t.url = _asset_ticket_detail_url(request, t, gestibili)
 
 
 @login_required
@@ -1341,12 +1354,15 @@ def periodic_check_system_detail(request: HttpRequest, system_id: int) -> HttpRe
                        oggetto_tipo="assets.periodic_check_system", oggetto_id=system.id)
             messages.success(request, f"Documento «{documento.title}» aggiunto al fascicolo.")
             return redirect("assets:periodic_check_system_detail", system_id=system.id)
+    dati = impianti.scheda(system, filtra_asset_visibili(request, Asset.objects.all(), MODULO_VERIFICHE))
+    _collega_ticket(request, dati["ticket"])
     return _render(request, "periodic_check_system_detail.html", {
         "page_title": system.name,
         "system": system,
         "doc_form": form,
         "url_pianta": impianti.url_pianta(system),
-        **impianti.scheda(system, filtra_asset_visibili(request, Asset.objects.all(), MODULO_VERIFICHE)),
+        "principale": next((a for a in dati["asset"] if a.pk == system.asset_id), None),
+        **dati,
     })
 
 
