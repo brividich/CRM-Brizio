@@ -330,8 +330,7 @@ SEZIONI: list[dict] = [
                 "intervallo appare come «LCN00060 → LCN00065») e il numero di pezzi. Se l'anomalia riguarda solo una "
                 "parte del controllo, gli altri seriali compaiono barrati e sbiaditi, con «su N del controllo».",
                 "«Nuova segnalazione» apre un controllo sull'OP. Il menu ⋯ contiene «Report OP», «Report OP in PDF», "
-                "«Duplica anomalia come nuovo record», «Richiedi formazione» (con un'anomalia scelta: apre la richiesta di "
-                "competenze con il riferimento già scritto, la persona la scegli tu) e, per gli amministratori, «Configurazione modulo».",
+                "«Duplica anomalia come nuovo record» e, per gli amministratori, «Configurazione modulo».",
             ]),
         ],
     },

@@ -121,14 +121,6 @@ MAINTENANCE_NAV: tuple[NavGroup, ...] = (
             # Segnalazione rapida di un guasto (ticket MAN): il punto d'ingresso del
             # lavoro correttivo, prima fuori dal menu.
             NavItem("segnala", "Segnala guasto", "asset_quick_report", sidebar_code="maintenance_segnala"),
-            # Ricambi minimi: anagrafica, giacenza, sotto scorta, scarico sugli interventi.
-            NavItem(
-                "ricambi",
-                "Ricambi",
-                "spare_part_list",
-                sidebar_code="maintenance_ricambi",
-                routes=frozenset({"spare_part_create", "spare_part_detail", "spare_part_edit", "workorder_spare_parts"}),
-            ),
         ),
     ),
     NavGroup(
@@ -136,7 +128,18 @@ MAINTENANCE_NAV: tuple[NavGroup, ...] = (
         label="Configurazione",
         sidebar_code="maintenance_configurazione",
         items=(
-            NavItem("imposta", "Imposta", "maintenance_setup", sidebar_code="maintenance_imposta"),
+            NavItem(
+                "imposta",
+                "Imposta",
+                "maintenance_setup",
+                sidebar_code="maintenance_imposta",
+                # Funzioni tolte dal menu perche' mai usate (``services.voci_ritirate``): si aprono da qui.
+                routes=frozenset({
+                    "asset_group_list", "asset_group_create", "asset_group_edit", "assistance_contract_list",
+                    "spare_part_list", "spare_part_create", "spare_part_detail", "spare_part_edit",
+                    "workorder_spare_parts",
+                }),
+            ),
             NavItem(
                 "piani",
                 "Piani",
@@ -156,13 +159,6 @@ MAINTENANCE_NAV: tuple[NavGroup, ...] = (
                 }),
             ),
             NavItem(
-                "gruppi",
-                "Gruppi asset",
-                "asset_group_list",
-                sidebar_code="maintenance_asset_groups",
-                routes=frozenset({"asset_group_create", "asset_group_edit"}),
-            ),
-            NavItem(
                 "copertura",
                 "Copertura",
                 "maintenance_coverage",
@@ -176,7 +172,6 @@ MAINTENANCE_NAV: tuple[NavGroup, ...] = (
                 sidebar_code="maintenance_fornitori",
                 routes=frozenset({"maintenance_supplier_detail"}),
             ),
-            NavItem("contratti", "Contratti assistenza", "assistance_contract_list", sidebar_code="maintenance_contratti"),
             NavItem("mtconnect", "Macchine collegate", "mtconnect_collegamenti", sidebar_code="mtconnect_collegamenti"),
         ),
     ),
@@ -286,11 +281,6 @@ HELP_TEXTS: dict[str, tuple[str, ...]] = {
         "Filtra per asset, periodo o testo; «Origine» mostra un solo tipo (es. «Scadenze amministrative svolte»).",
         "Ci arrivi anche da «Svolte →» nelle pagine Scadenze manutenzione e Scadenze amministrative.",
     ),
-    'ricambi': (
-        "Cosa c'e' a magazzino: giacenza, scorta minima, scaffale. «Sotto scorta» mostra cosa sta finendo.",
-        "Gli scarichi si fanno dall'intervento («Ricambi usati»): il costo materiali si calcola da solo.",
-        'Carichi e rettifiche di inventario si registrano dalla scheda del ricambio (amministratori).',
-    ),
     'imposta': (
         "Segui i passi dall'alto: ognuno dice cosa manca e porta alla pagina dove si sistema.",
         'Quando tutti i passi obbligatori sono verdi, le scadenze nascono da sole e sono complete.',
@@ -300,10 +290,6 @@ HELP_TEXTS: dict[str, tuple[str, ...]] = {
         'Apri un piano per applicarlo a un asset, un gruppo o una categoria e per modificarne checklist e istruzioni.',
         "«+ Nuovo piano» per un'attivita' nuova; «Importa storico» per partire dall'ultima esecuzione nota.",
     ),
-    'gruppi': (
-        'Un gruppo raccoglie asset di famiglie diverse (una linea, un reparto) per applicarci un piano.',
-        'Se il piano vale per tutta una famiglia non serve un gruppo: applicalo alla categoria.',
-    ),
     'copertura': (
         "Ogni riga e' un asset, ogni colonna un piano: vedi i buchi e i conflitti di periodicita'.",
         "Un conflitto blocca le scadenze di quel piano su quell'asset finche' non lo risolvi.",
@@ -311,10 +297,6 @@ HELP_TEXTS: dict[str, tuple[str, ...]] = {
     'fornitori': (
         'Le ditte che eseguono manutenzioni esterne, con piani e interventi collegati.',
         "L'anagrafica completa del fornitore si gestisce nel modulo Fornitori.",
-    ),
-    'contratti': (
-        'Contratti di assistenza per asset, categoria o generali, con scadenza e costo.',
-        'Le scadenze dei contratti compaiono anche in Calendario, Scadenzario e promemoria.',
     ),
     'licenze': (
         'Licenze software assegnate a un asset, a una persona o a un reparto.',

@@ -17,13 +17,33 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 - Piano fissato, dipendenze nel Gantt, utensili e proposte di punti compaiono solo sulle commesse che li usano già.
 - Migrazioni `tasks 0076` e `0077` (conversione dello storico, senza perdite); `collectstatic`. Test: `tasks/tests_conversazione.py`.
 
+### Pacchetto più veloce e sqlparse 0.6.1 (22/12/2026)
+- **Release guard** (`tools/release_guard.ps1`): stessi controlli in circa 90 s invece di 6-7 minuti. Copertura ACL, validazione deploy e gate AI girano insieme, ognuno su una copia del DB di test (`PN_TEST_RUNTIME_DB` in `config/settings/test.py`); la copertura ACL si calcola una volta sola; `pip-audit` parte subito e legge le versioni fissate senza ricostruire un ambiente. Se un controllo fallisce si vedono solo le voci da sistemare; durata di ogni passo e totale in uscita.
+- **`secret_hygiene_check`**: file letti in parallelo e righe analizzate solo dove serve, stessi risultati (`core/test_secret_hygiene_check.py`).
+- **Dipendenze**: `sqlparse` 0.6.0 → 0.6.1 (CVE-2026-112307). Nessuna migrazione, nessun `collectstatic`.
+
+### Guida dinamica: caso di prova sugli interventi allineato (22/12/2026)
+- `ai_assistant/eval/golden_guida_assets.jsonl`: «dove apro un nuovo ordine di lavoro?» si aspettava ancora «+ Nuovo intervento», tolto con gli ordini di lavoro; ora «+ Straordinaria» dall'elenco asset, come risponde la guida. Bloccava il release guard. Nessuna migrazione, nessun `collectstatic`.
+
+### Sicurezza e affidabilità: quattro correzioni dall'assessment (22/12/2026)
+- **Console di «Crea release» a comandi fissi** (`admin_portale/views/release.py`, `crea_release.html`): la console eseguiva qualunque testo come comando PowerShell sul server. Ora accetta solo gli otto comandi dell'elenco, confrontati per intero; il campo è di sola lettura; il log di Waitress è letto dal portale, senza processi esterni. Un tentativo fuori elenco è rifiutato e scritto nell'audit (`release_terminal_rifiutato`).
+- **«Riconfigura» non mostra più le password** (`hub_tools/views.py`, `setup_wizard.html`): password del database, di LDAP, della posta e segreto Graph non arrivano più alla pagina. Un campo lasciato vuoto conserva la password attuale.
+- **Le prove di lettura non si cancellano più** (`admin_portale/views/utenti.py`, `procedure_refresh/views.py`, `procedure_refresh/models.py`, `schede_sicurezza/models.py`): un account con letture di procedure, quiz o prese visione di schede di sicurezza non si elimina (né singolo né in blocco): si disattiva. Un refresh con letture confermate o quiz non si elimina: si chiude. Migrazioni `procedure_refresh 0021` e `schede_sicurezza 0009` (cambiano solo la regola di cancellazione, nessun dato toccato).
+- **Backup del database prima delle migrazioni** (`deployment/scripts/deploy-release.ps1`, `deployment/setup_wizard.py`): se ci sono migrazioni da applicare, parte un backup completo verificato con il codice della release attiva. In PROD un backup non riuscito ferma il rilascio prima di toccare il database. Emergenze: `-SkipPreMigrateBackup` nello script, `HUB_SALTA_BACKUP_PRE_MIGRAZIONE=1` nel wizard. `SetupWizard.exe` va rigenerato (lo fa `package-release.ps1`).
+- Test: `admin_portale`, `hub_tools`, `procedure_refresh`, `schede_sicurezza`, `core.test_wizard_migrate_pendenti`.
+
+### Formazione: presenze di tutte le giornate a mano, registri di più giornate e su carta (22/12/2026)
+- **Griglia delle presenze** (`/anagrafica/formazione/sessioni/<id>/presenze/`, `views_aula.presenze_griglia`, `services/formazione_presenze.py`): persone in riga, giornate in colonna; una casella per clic, oppure riga, colonna o tutte le vuote insieme; ore scritte a mano, tastiera, «Annulla».
+- **Registro di più giornate**: un file può valere per le giornate scelte (`TrainingAttachment.giornate`).
+- **Documento su carta**: si registra dove si trova, senza file; conta come presente e il fascicolo lo riporta come «su carta».
+- Migrazione `anagrafica 0342`, nessun `collectstatic`. Test: `tests_formazione_presenze_griglia.py`, `tests_formazione_documenti.py`.
+
 ### La formazione si chiede da dove nasce il bisogno (22/12/2026)
 - **Uscite previste**: sotto ogni mansione che resterebbe scoperta «Chiedi formazione», già compilata per chi prende le consegne, o il codice della richiesta già aperta (`services/uscite.py`).
 - **Pratica d'ingresso**: mansioni assegnate con il livello e «Chiedi formazione»; nuova voce «Avviare la formazione sulla mansione» e la voce su ruolo, area e mansioni si chiudono da sole (`services/onboarding.py`).
 - **Scadenzario** (Anagrafica e generale): sessioni formative aperte, una voce per persona con la prima fine prevista (`services/sessioni.scadenze`).
-- **Gestione anomalie**, menu ⋯: «Richiedi formazione» con il riferimento all'anomalia scelta.
 - **Catalogo competenze**, «Corsi come obbligo»: anteprima in sola lettura di chi avrebbe un corso in più se il corso di una competenza diventasse obbligatorio (`services/competenze_corsi.py`).
-- Nessuna migrazione; `collectstatic` per il bundle delle anomalie.
+- Nessuna migrazione, nessun `collectstatic`.
 
 ### Formazione: documenti dell'edizione e delle giornate (22/12/2026)
 - **Un riquadro solo** (`services/formazione_allegati.py`, `views_allegati.py`, `components/_documenti.html`): nell'edizione si vedono tutti i documenti, divisi per giornata, con quelli che mancano; nella giornata i suoi e quelli validi per tutta l'edizione.
@@ -34,9 +54,20 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 - Edizione completata: si possono solo aggiungere documenti; approvata: nessuna modifica.
 - Migrazione `anagrafica 0341`, nessun `collectstatic`. Test: `anagrafica/tests_formazione_documenti.py`.
 
-### Controllo dimensionale: tolto «in deriva» dalle pagine delle quote (22/12/2026)
-- Pagina del P/N, pagina della quota, 3D e «Analisi quota» di Gestione anomalie: via l'avviso giallo, la linea di tendenza sul grafico, l'etichetta nell'elenco, il filtro «In deriva», «Colori: tendenza» nel 3D e la voce «Deriva» nel riquadro della quota (anche nel dettaglio del report).
-- Il calcolo resta: lo usano gli avvisi, «Da guardare», la salute del P/N e la Qualità CMM. Nessuna migrazione; serve `collectstatic`.
+### Controllo dimensionale: tolto «in deriva» ovunque (22/12/2026)
+- Via da pagina del P/N, pagina della quota, 3D, «Analisi quota» delle anomalie, scheda del P/N (Panoramica e Qualità CMM), elenco dei P/N, report CMM, FAI, ricerca e assistente.
+- Non conta più: una quota è «da guardare» se è fuori nell'ultimo report o sotto obiettivo; la salute non toglie punti per la deriva; il rischio parte dal livello attuale, come già in Analisi quote.
+- Tolti l'avviso «Una quota va in deriva» e il suo interruttore in Impostazioni (`avvisi_cmm.py`).
+- `spc.deriva` e `SPC.deriva` eliminate. Le colonne `deriva`, `deriva_verso`, `quote_deriva`, `avvisa_deriva` restano nel database, non usate.
+- Migrazione `produzione 0023`: segna da ricalcolare i soli P/N che avevano quote in deriva. Serve `collectstatic`.
+
+### Asset: numeri giusti senza gli OdL e menu ripulito (22/12/2026)
+- **Report di conformità**: lo scadenziario legale e il registro delle verifiche contano le verifiche degli impianti e i piani di manutenzione. Una scadenza amministrativa spostata nei piani resta contata (`report_conformita/reports/sicurezza.py`, `qualita.py`).
+- **Assistente AI**: vede manutenzioni ordinarie, verifiche degli impianti e ticket di manutenzione; i vecchi OdL solo se ancora aperti (`ai_assistant/tools.py`).
+- **Prenotazione macchine nelle attività**: avvisa delle manutenzioni in programma nel periodo; corretto il collegamento al ticket (`tasks/services/asset_conflicts.py`).
+- **Fornitori**: «lavori aperti affidati a una ditta» conta ticket e manutenzioni. **Report asset**: aperti e chiusi comprendono i ticket. **Home**, «Scadenze imminenti»: conta anche piani e verifiche degli impianti.
+- **Dati BI**: manutenzioni dei piani in `bi_scadenze_asset`, nuova vista `bi_manutenzioni_eseguite`, `GET /api/v1/manutenzioni/` (migrazione `dati_bi 0003`).
+- **Menu Asset**: fuori Ricambi, Componenti, Contratti assistenza e Gruppi asset, mai usati; restano in Configurazione › Imposta. Budget e ricambi compaiono solo se hanno dati. Il menu laterale vecchio rimasto in produzione torna uguale alla barra di sezione, senza voci doppie (migrazione `assets 0196`, `services/menu_predefinito.py`, `services/voci_ritirate.py`). In «Imposta» il passo sulle scadenze amministrative porta a «Sposta nei piani»; la scheda «Codici guasto» compare solo se si creano ancora OdL.
 
 ### Mansioni, competenze e formazione restano collegate (22/12/2026)
 - **Unisci competenze**: richieste e sessioni formative aperte passano alla competenza che resta, i livelli delle mansioni si ricalcolano. Prima la valutazione finiva sulla competenza spenta (`services/competenze_catalogo.py`).

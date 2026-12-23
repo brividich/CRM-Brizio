@@ -10,7 +10,8 @@ from django.db import migrations
 def crea(apps, schema_editor):
     from dati_bi.viste import crea_viste
 
-    crea_viste(schema_editor.connection)
+    # Nata dopo: legge colonne di migrazioni successive, la crea la 0003.
+    crea_viste(schema_editor.connection, escludi=("bi_manutenzioni_eseguite",))
 
 
 def elimina(apps, schema_editor):

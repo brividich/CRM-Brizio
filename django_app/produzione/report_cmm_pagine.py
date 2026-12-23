@@ -106,7 +106,7 @@ def righe_report(report: ReportCMM, stato=False) -> dict:
             "g": grafico(m.nominale, lsl, usl, m.misurato),
             "delta": (m.misurato - prec[qid]) if qid in prec else None,
             "prima": prec.get(qid),
-            "cpk": a["cpk"] if a else None, "cp": a.get("cp") if a else None, "deriva": bool(a and a["deriva"]),
+            "cpk": a["cpk"] if a else None, "cp": a.get("cp") if a else None,
             "ppk": a.get("ppk") if a else None, "indice": a.get("indice") if a else None,
             "cpk_basso": a.get("cpk_basso") if a else None, "cpk_alto": a.get("cpk_alto") if a else None, "verdetto": a.get("verdetto") if a else None,
             "rischio": a.get("rischio") if a else None, "controllo": a.get("controllo") if a else None,
@@ -194,7 +194,7 @@ def pannello(righe: list[dict], report: ReportCMM) -> list[dict]:
         out.append({
             "i": r.get("k", m.indice), "nome": m.nome, "gruppo": (m.sezione or "").strip(), "tipo": m.tipo, "idt": r["idt"], "segn": r["segn"], "stato": r["stato"], "nom": m.nominale, "sup": m.tol_sup,
             "inf": m.tol_inf, "x": m.misurato, "dev": r["dev"], "ecc": r["ecc"], "u": r["u_pct"], "prima": r["prima"],
-            "cpk": r["cpk"], "cp": r["cp"], "deriva": r["deriva"], "media": r["media"], "sd": r["sd"],
+            "cpk": r["cpk"], "cp": r["cp"], "media": r["media"], "sd": r["sd"],
             "ppk": r["ppk"], "indice": r["indice"], "cpk_basso": r["cpk_basso"], "cpk_alto": r["cpk_alto"], "verdetto": r["verdetto"],
             "rischio": r["rischio"], "controllo": r["controllo"],
             "n_fuori": r["n_fuori"], "n": r["n"], "lsl": r["lsl"], "usl": r["usl"], "chiave": m.chiave,
@@ -291,11 +291,11 @@ def anomalie_da_aprire(quante: int = 15, pns: list[str] | None = None) -> list[d
 # --- Scheda P/N: Qualità CMM -----------------------------------------------------------------------------
 
 def _stato_quota(a: dict) -> str:
-    """Icona della quota nell'albero: fuori nell'ultimo report, da guardare (Cpk sotto 1,33 o deriva), capace,
+    """Icona della quota nell'albero: fuori nell'ultimo report, da guardare (Cpk sotto 1,33), capace,
     senza Cpk (pochi pezzi)."""
     if a["fuori_ultimo"]:
         return "fuori"
-    if spc.da_guardare(False, a["deriva"], a.get("verdetto")):
+    if spc.da_guardare(False, a.get("verdetto")):
         return "limite"
     return "ok" if a["indice"] is not None else "nd"
 
@@ -305,7 +305,7 @@ def chiave_quota(a: dict) -> str:
 
 
 def lettura_quota(a: dict) -> str:
-    """Una frase sulla quota scelta, solo dai numeri: dove lavora la media, la deriva, il Cpk."""
+    """Una frase sulla quota scelta, solo dai numeri: dove lavora la media, il Cpk."""
     if a.get("media") is None or a.get("lsl") is None:
         return ""
     banda = a["usl"] - a["lsl"]
@@ -325,11 +325,6 @@ def lettura_quota(a: dict) -> str:
         else:
             vicino, dist = ("superiore", dal_sup) if dal_sup < dal_inf else ("inferiore", dal_inf)
             frase = f"La media lavora verso il limite {vicino}: ne dista {um(dist)} µm su {um(banda)} µm di tolleranza."
-    d = a.get("deriva_info")
-    if d:
-        verso = "superiore" if d.get("verso") == "sup" else "inferiore"
-        frase += (f" È in deriva verso il limite {verso}" + (f": al ritmo attuale ci arriva in circa {d['pezzi']} pezzi."
-                                                              if d.get("pezzi") else ", già raggiunto."))
     if a.get("indice") is not None:
         cpk = "—" if a.get("cpk") is None else f"{a['cpk']:.2f}".replace(".", ",")
         ppk = "—" if a.get("ppk") is None else f"{a['ppk']:.2f}".replace(".", ",")
@@ -346,7 +341,7 @@ def lettura_quota(a: dict) -> str:
     return frase
 
 
-PROCESSO = {"deriva": "in deriva", "spostato": "media spostata", "segnali": "segnali sulla carta",
+PROCESSO = {"spostato": "media spostata", "segnali": "segnali sulla carta",
             "pochi": "pochi pezzi", "stabile": "stabile"}
 
 
@@ -368,7 +363,7 @@ def dettaglio_quota(a: dict) -> tuple[dict, dict]:
     a["segnali_testo"] = [
         {"titolo": spc.TESTI_REGOLE[r][0], "spiega": spc.TESTI_REGOLE[r][1], "pezzi": ", ".join(t[:4]) + ("…" if len(t) > 4 else "")}
         for r, t in ((int(k) if str(k).isdigit() else k, v) for k, v in gruppi.items())]
-    stato = a.get("processo") or spc.stato_processo(a.get("deriva"), a.get("cambi"), a.get("segnali"), a.get("n") or 0)
+    stato = spc.stato_processo(a.get("cambi"), a.get("segnali"), a.get("n") or 0)
     testo = PROCESSO.get(stato, stato)
     if stato == "spostato" and a.get("cambi") and a["cambi"][-1].get("sn"):
         testo = f"media spostata da {a['cambi'][-1]['sn']}"
@@ -398,7 +393,7 @@ def quota_pagina(q) -> dict | None:
         return None
     a, grafico = dettaglio_quota(dict(a, pk=q.pk))
     serie = a.get("serie") or []
-    return {"a": a, "grafico": grafico, "lettura": lettura_quota(dict(a, deriva_info=None)), "ultimo_report": serie[-1][2] if serie else None}
+    return {"a": a, "grafico": grafico, "lettura": lettura_quota(a), "ultimo_report": serie[-1][2] if serie else None}
 
 
 GRAVITA = {"fuori": 0, "limite": 1, "ok": 2, "nd": 3}
@@ -417,15 +412,14 @@ def riepilogo_quote(pn: str, prog: str | None = None, qs=None) -> list[dict]:
     out = []
     for q in qs.values(
             "pk", "prog", "quota_id", "nome", "nominale", "ordine", "n", "n_fuori", "cpk", "ppk", "indice", "cpk_basso",
-            "cpk_alto", "verdetto", "metodo", "rischio", "deriva", "deriva_verso", "fuori_ultimo", "media", "sigma_breve",
+            "cpk_alto", "verdetto", "metodo", "rischio", "fuori_ultimo", "media", "sigma_breve",
             "attiva", "lsl", "usl"):
-        der = {"verso": q["deriva_verso"] or "sup"} if q["deriva"] else None
         out.append({
             "pk": q["pk"], "prog": q["prog"], "quota": {"id": q["quota_id"], "nome": q["nome"], "nominale": q["nominale"],
                                                         "ordine": q["ordine"]},
             "n": q["n"], "n_fuori": q["n_fuori"], "cpk": q["cpk"], "ppk": q["ppk"], "indice": q["indice"],
             "cpk_basso": q["cpk_basso"], "cpk_alto": q["cpk_alto"], "verdetto": q["verdetto"] or None, "metodo": q["metodo"],
-            "rischio": q["rischio"], "deriva": der, "deriva_info": der, "fuori_ultimo": q["fuori_ultimo"],
+            "rischio": q["rischio"], "fuori_ultimo": q["fuori_ultimo"],
             "media": q["media"], "sigma_breve": q["sigma_breve"], "attiva": q["attiva"], "lsl": q["lsl"], "usl": q["usl"],
         })
     return out
@@ -457,7 +451,7 @@ def _riassunto_programmi(pn: str) -> list[dict]:
 
     from .models import QuotaCapacita
 
-    sotto = Q(deriva=True) | Q(verdetto__in=spc.SOTTO_OBIETTIVO)
+    sotto = Q(verdetto__in=spc.SOTTO_OBIETTIVO)
     out = []
     for r in QuotaCapacita.objects.filter(pn=pn).values("prog").annotate(
             n=Count("id"), fuori=Count("id", filter=Q(fuori_ultimo=True)), limite=Count("id", filter=sotto & Q(fuori_ultimo=False)),

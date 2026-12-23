@@ -30,6 +30,7 @@ if (-not $SourcePath) {
 }
 
 $failures = [System.Collections.Generic.List[string]]::new()
+$guardStart = Get-Date
 
 if (-not $ArtifactDir) {
     $ArtifactDir = Join-Path $SourcePath "django_app"
@@ -138,54 +139,122 @@ function Invoke-GuardCommand {
     }
 }
 
-function Invoke-RagRegressionGate {
-    # Gate anti-regressione del retrieval RAG: esegue `ai_eval --rag --json` sulla KB
-    # curata e FALLISCE se il recall non e' totale o l'MRR scende sotto la soglia.
-    # Forza OLLAMA_EMBED_ENABLED=0 -> BM25 puro: deterministico, nessuna dipendenza
-    # da GPU/TEI (il --rag-sgi resta una verifica di prod, richiede il corpus SGI).
+function Start-GuardProcess {
+    # Avvia un comando Python in background; Complete-GuardProcess ne raccoglie l'esito.
+    # -DbName: copia del DB di test riservata al comando (PN_TEST_RUNTIME_DB), cosi' piu'
+    # comandi possono girare insieme senza contendersi lo stesso file SQLite.
     param(
         [string]$PythonExe,
-        [string]$ManagePy,
+        [string[]]$Arguments,
+        [string]$Label,
+        [string]$DbName = "",
+        [hashtable]$EnvVars = @{}
+    )
+    $tempRoot = Join-Path $SourcePath ".tmp_tests\release_guard"
+    New-Item -ItemType Directory -Path $tempRoot -Force | Out-Null
+    $id = [guid]::NewGuid().ToString("N")
+    $stdoutPath = Join-Path $tempRoot "stdout-$id.log"
+    $stderrPath = Join-Path $tempRoot "stderr-$id.log"
+    $vars = @{} + $EnvVars
+    if ($DbName) {
+        $dbDir = Join-Path $SourcePath "django_app\.tmp_tests"
+        $baseDb = Join-Path $dbDir "runtime.sqlite3"
+        if (Test-Path -LiteralPath $baseDb) {
+            Copy-Item -LiteralPath $baseDb -Destination (Join-Path $dbDir $DbName) -Force
+            $vars["PN_TEST_RUNTIME_DB"] = $DbName
+        }
+    }
+    Write-GuardInfo "Avvio in background: $Label"
+    $job = Start-Job -ScriptBlock {
+        param($WorkDir, $Exe, $CommandArgs, $Vars, $OutPath, $ErrPath)
+        Set-Location $WorkDir
+        foreach ($k in $Vars.Keys) { [Environment]::SetEnvironmentVariable($k, $Vars[$k]) }
+        $start = Get-Date
+        & $Exe @CommandArgs 1> $OutPath 2> $ErrPath
+        [pscustomobject]@{ ExitCode = $LASTEXITCODE; Seconds = [int]((Get-Date) - $start).TotalSeconds }
+    } -ArgumentList $SourcePath, $PythonExe, $Arguments, $vars, $stdoutPath, $stderrPath
+    return [pscustomobject]@{ Job = $job; Label = $Label; StdoutPath = $stdoutPath; StderrPath = $stderrPath; DbName = $DbName }
+}
+
+function Complete-GuardProcess {
+    param(
+        [pscustomobject]$Process,
+        [string]$ArtifactPath = "",
+        [string]$FailOnOutputPattern = "",
+        [string]$FailOnOutputMessage = "",
+        # Il chiamante valuta da solo l'esito (es. pip-audit, gate RAG).
+        [switch]$NoFail
+    )
+    $r = Receive-Job -Job $Process.Job -Wait -AutoRemoveJob -ErrorAction SilentlyContinue
+    $exitCode = if ($null -eq $r) { -1 } else { [int]$r.ExitCode }
+    $seconds = if ($null -eq $r) { 0 } else { [int]$r.Seconds }
+    $stdout = @(Get-Content -LiteralPath $Process.StdoutPath -ErrorAction SilentlyContinue | ForEach-Object { "$_" })
+    $stderr = @(Get-Content -LiteralPath $Process.StderrPath -ErrorAction SilentlyContinue | ForEach-Object { "$_" })
+    $toRemove = @($Process.StdoutPath, $Process.StderrPath)
+    if ($Process.DbName) { $toRemove += Join-Path $SourcePath "django_app\.tmp_tests\$($Process.DbName)" }
+    foreach ($p in $toRemove) {
+        if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Force -ErrorAction SilentlyContinue }
+    }
+
+    if ($ArtifactPath) { Write-TextArtifact -Path $ArtifactPath -Lines $stdout }
+
+    if (-not $NoFail) {
+        $problem = ""
+        if ($exitCode -ne 0) {
+            $problem = "$($Process.Label) fallito con exit code $exitCode"
+        } elseif ($FailOnOutputPattern -and [regex]::IsMatch(($stdout -join "`n"), $FailOnOutputPattern, "IgnoreCase")) {
+            $problem = $FailOnOutputMessage
+        }
+        if ($problem) {
+            Add-Failure($problem)
+            if (-not $Quiet) {
+                # Dal JSON di ai_eval e della copertura ACL bastano le voci che non vanno: tutto l'elenco nasconde il motivo.
+                $failedCases = @()
+                try {
+                    $json = ($stdout -join "`n") | ConvertFrom-Json
+                    if ($json.PSObject.Properties["results"]) {
+                        $failedCases = @($json.results | Where-Object { $_.PSObject.Properties["ok"] -and -not $_.ok })
+                    } elseif ($json.PSObject.Properties["routes"]) {
+                        $failedCases = @($json.routes | Where-Object { $_.status -eq "missing" } | Select-Object name, path)
+                    }
+                } catch { }
+                if ($failedCases.Count -gt 0) {
+                    $failedCases | ForEach-Object { Write-Host "  DA SISTEMARE: $($_ | ConvertTo-Json -Compress)" }
+                } else {
+                    $stdout | ForEach-Object { Write-Host "  $_" }
+                }
+                $stderr | ForEach-Object { Write-Host "  $_" }
+            }
+        } else {
+            Write-GuardInfo "$($Process.Label) OK (${seconds}s)"
+        }
+    }
+    return [pscustomobject]@{ ExitCode = $exitCode; Seconds = $seconds; Stdout = $stdout; Stderr = $stderr }
+}
+
+function Complete-RagRegressionGate {
+    # Gate anti-regressione del retrieval RAG: valuta l'esito di `ai_eval --rag --json` (KB
+    # curata) o `--rag-guide` e FALLISCE se mancano troppi casi o l'MRR scende sotto la soglia.
+    # Il comando va avviato con OLLAMA_EMBED_ENABLED=0 -> BM25 puro: deterministico, nessuna
+    # dipendenza da GPU/TEI (il --rag-sgi resta una verifica di prod, richiede il corpus SGI).
+    param(
+        [pscustomobject]$Process,
         [string]$ArtifactPath = "",
         [double]$MinMrr = 0.90,
-        # "--rag" = KB curata; "--rag-guide" = domande «come faccio a…» -> guida d'uso attesa.
-        [string]$Mode = "--rag",
         # Casi che possono mancare senza far fallire il gate (0 = recall totale).
         [int]$MaxMiss = 0
     )
 
-    $Label = "ai_eval $Mode (regression gate RAG)"
-    Write-GuardInfo "Eseguo ${Label}: BM25 deterministico, no GPU"
-    Push-Location $SourcePath
-    $previousEAP = $ErrorActionPreference
-    $hadEmbedVar = Test-Path Env:\OLLAMA_EMBED_ENABLED
-    $prevEmbed = if ($hadEmbedVar) { $env:OLLAMA_EMBED_ENABLED } else { $null }
-    $tempRoot = Join-Path $SourcePath ".tmp_tests\release_guard"
-    New-Item -ItemType Directory -Path $tempRoot -Force | Out-Null
-    $stdoutPath = Join-Path $tempRoot ("rag-{0}.json" -f ([guid]::NewGuid().ToString("N")))
-    $stderrPath = Join-Path $tempRoot ("rag-{0}.err" -f ([guid]::NewGuid().ToString("N")))
-    try {
-        $ErrorActionPreference = "Continue"
-        $env:OLLAMA_EMBED_ENABLED = "0"
-        & $PythonExe $ManagePy ai_eval $Mode --json --settings=config.settings.test 1> $stdoutPath 2> $stderrPath
-        $exitCode = $LASTEXITCODE
-        $stdout = Get-Content -LiteralPath $stdoutPath -Raw -ErrorAction SilentlyContinue
-    } finally {
-        $ErrorActionPreference = $previousEAP
-        # Ripristina lo stato precedente: $prevEmbed = $null (var non settata) -> la rimuove.
-        [Environment]::SetEnvironmentVariable('OLLAMA_EMBED_ENABLED', $prevEmbed)
-        foreach ($p in @($stdoutPath, $stderrPath)) {
-            if ($p -and (Test-Path -LiteralPath $p)) { Remove-Item -LiteralPath $p -Force -ErrorAction SilentlyContinue }
-        }
-        Pop-Location
-    }
+    $Label = $Process.Label
+    $result = Complete-GuardProcess -Process $Process -ArtifactPath $ArtifactPath -NoFail
+    $exitCode = $result.ExitCode
+    $stdout = $result.Stdout -join "`n"
 
-    if ($ArtifactPath -and $stdout) {
-        Write-TextArtifact -Path $ArtifactPath -Lines @($stdout)
-        Write-GuardInfo "Artifact aggiornato: $ArtifactPath"
+    if ($exitCode -ne 0) {
+        Add-Failure("$Label fallito con exit code $exitCode")
+        if (-not $Quiet) { $result.Stderr | ForEach-Object { Write-Host "  $_" } }
+        return
     }
-
-    if ($exitCode -ne 0) { Add-Failure("$Label fallito con exit code $exitCode"); return }
     if (-not $stdout) { Add-Failure("$Label non ha prodotto output JSON"); return }
 
     try {
@@ -210,7 +279,7 @@ function Invoke-RagRegressionGate {
         Add-Failure(("${Label}: regressione MRR KB {0} < soglia {1} (recall {2}/{3})" -f $mrr, $MinMrr, $recall, $cases))
         return
     }
-    Write-GuardInfo ("$Label OK: recall {0}/{1}, MRR {2}" -f $recall, $cases, $mrr)
+    Write-GuardInfo ("$Label OK ($($result.Seconds)s): recall {0}/{1}, MRR {2}" -f $recall, $cases, $mrr)
 }
 
 function Assert-FileExists {
@@ -571,6 +640,21 @@ if (-not $pythonExe) {
         [pscustomobject]@{ ExitCode = $LASTEXITCODE; Output = $out }
     }
 
+    # Vulnerabilita' note (pip-audit): attende la rete, quindi parte subito. Le versioni in
+    # requirements.txt sono tutte fissate, dipendenze indirette comprese: --no-deps --disable-pip
+    # le controlla cosi' come sono, senza creare un venv e risolvere tutto da capo (96 s -> 8 s).
+    $requirementsFile = Join-Path $SourcePath "django_app\requirements.txt"
+    & $pythonExe -m pip_audit --version *> $null
+    $procAudit = $null
+    if ($LASTEXITCODE -eq 0) {
+        $procAudit = Start-GuardProcess -PythonExe $pythonExe -Label "pip-audit" `
+            -Arguments @("-m", "pip_audit", "-r", $requirementsFile, "--no-deps", "--disable-pip", "--progress-spinner", "off")
+    }
+
+    # Unico controllo che scrive nel DB di test condiviso: i successivi ne usano una copia.
+    $procBootstrap = Start-GuardProcess -PythonExe $pythonExe -Label "bootstrap_acl_v2 --apply (test DB)" `
+        -Arguments @($djangoManage, "bootstrap_acl_v2", "--apply", "--settings=config.settings.test")
+
     if (-not $WithTests) {
         Write-GuardInfo "WARN: -WithTests non specificato - test suite e contract tests SALTATI."
         Write-Host "[release_guard][WARN] Test suite saltata. Usa -WithTests per eseguirla." -ForegroundColor Yellow
@@ -600,6 +684,44 @@ if (-not $pythonExe) {
             -FailOnOutputMessage "Test gate invalid because Django discovered zero tests.")
     }
 
+    # ── WAVE 2: controlli sul DB con le ACL applicate, in parallelo ──────────
+    # Partono appena finisce bootstrap_acl_v2, senza aspettare il resto della Wave 1;
+    # ognuno lavora sulla propria copia del DB.
+    [void](Complete-GuardProcess -Process $procBootstrap)
+    Write-GuardInfo "WAVE 2: copertura ACL, validazione deploy e gate AI in parallelo..."
+
+    $procAcl = Start-GuardProcess -PythonExe $pythonExe -DbName "guard_acl.sqlite3" `
+        -Label "acl_coverage_report --max-missing $AclMaxMissing" `
+        -Arguments @($djangoManage, "acl_coverage_report", "--format", "json", "--max-missing", "$AclMaxMissing", "--settings=config.settings.test")
+
+    $deploymentValidationArgs = @($djangoManage, "validate_deployment", "--format", "json", "--settings=config.settings.test")
+    if ($FailOnDeploymentWarn) {
+        $deploymentValidationArgs += "--fail-on-warn"
+    }
+    $procValidate = Start-GuardProcess -PythonExe $pythonExe -DbName "guard_validate.sqlite3" `
+        -Label "validate_deployment" -Arguments $deploymentValidationArgs
+
+    # Regression gate RAG (KB curata): BM25 deterministico, no GPU. Cattura a monte le
+    # regressioni di retrieval (chunking / stopword / stemming / seed) prima che si
+    # manifestino nella chat in prod. Il --rag-sgi resta verifica di prod (corpus SGI).
+    $bm25 = @{ OLLAMA_EMBED_ENABLED = "0" }
+    $procRag = Start-GuardProcess -PythonExe $pythonExe -DbName "guard_rag.sqlite3" -EnvVars $bm25 `
+        -Label "ai_eval --rag (regression gate RAG)" `
+        -Arguments @($djangoManage, "ai_eval", "--rag", "--json", "--settings=config.settings.test")
+
+    # Stesso gate sulle domande «come faccio a…»: la guida d'uso del modulo deve restare fra i brani scelti.
+    $procHowto = Start-GuardProcess -PythonExe $pythonExe -DbName "guard_howto.sqlite3" -EnvVars $bm25 `
+        -Label "ai_eval --rag-guide (regression gate RAG)" `
+        -Arguments @($djangoManage, "ai_eval", "--rag-guide", "--json", "--settings=config.settings.test")
+
+    # Guida dinamica «Cosa faccio qui?»: ogni caso dei golden_guida*.jsonl deve portare al pulsante
+    # vero della pagina e ogni modulo del registro deve avere i suoi casi minimi. Gira sempre, anche
+    # senza -WithTests: gli scenari creano righe di prova in una transazione sempre annullata.
+    # ai_eval esce con errore se un caso fallisce.
+    $procGuida = Start-GuardProcess -PythonExe $pythonExe -DbName "guard_guida.sqlite3" `
+        -Label "ai_eval --guida (gate guida dinamica)" `
+        -Arguments @($djangoManage, "ai_eval", "--guida", "--json", "--settings=config.settings.test")
+
     # Raccolta Wave 1
     Receive-GuardJobResult -Job $jobCheck       -Label "Django check"
     Receive-GuardJobResult -Job $jobMigrations  -Label "makemigrations --check"
@@ -614,80 +736,30 @@ if (-not $pythonExe) {
     # ── Vulnerabilita' note nelle dipendenze (pip-audit) ─────────────────────
     # Facoltativo: serve il pacchetto pip-audit e l'accesso al database OSV/PyPI.
     # Se manca si segnala e si prosegue; con -FailOnVulnerabilities i CVE bloccano.
-    $requirementsFile = Join-Path $SourcePath "django_app\requirements.txt"
-    & $pythonExe -m pip_audit --version *> $null
-    if ($LASTEXITCODE -ne 0) {
+    if ($null -eq $procAudit) {
         Write-Host "[release_guard][WARN] pip-audit non installato: controllo CVE dipendenze saltato (pip install pip-audit)." -ForegroundColor Yellow
     } else {
-        $auditOut = & $pythonExe -m pip_audit -r $requirementsFile --progress-spinner off 2>&1 | ForEach-Object { "$_" }
-        $auditExit = $LASTEXITCODE
-        if ($auditExit -eq 0) {
-            Write-GuardInfo "pip-audit OK: nessuna vulnerabilita' nota nelle dipendenze"
-        } elseif ($FailOnVulnerabilities) {
-            Add-Failure("pip-audit ha trovato vulnerabilita' note nelle dipendenze (exit $auditExit)")
-            if (-not $Quiet) { $auditOut | ForEach-Object { Write-Host "  $_" } }
+        $audit = Complete-GuardProcess -Process $procAudit -NoFail
+        if ($audit.ExitCode -eq 0) {
+            Write-GuardInfo "pip-audit OK: nessuna vulnerabilita' nota nelle dipendenze ($($audit.Seconds)s)"
         } else {
-            Write-Host "[release_guard][WARN] pip-audit: vulnerabilita' note o controllo non riuscito (exit $auditExit). Usa -FailOnVulnerabilities per bloccare." -ForegroundColor Yellow
-            if (-not $Quiet) { $auditOut | ForEach-Object { Write-Host "  $_" } }
+            if ($FailOnVulnerabilities) {
+                Add-Failure("pip-audit ha trovato vulnerabilita' note nelle dipendenze (exit $($audit.ExitCode))")
+            } else {
+                Write-Host "[release_guard][WARN] pip-audit: vulnerabilita' note o controllo non riuscito (exit $($audit.ExitCode)). Usa -FailOnVulnerabilities per bloccare." -ForegroundColor Yellow
+            }
+            if (-not $Quiet) { @($audit.Stdout + $audit.Stderr) | ForEach-Object { Write-Host "  $_" } }
         }
     }
 
-    # ── WAVE 2: bootstrap + ACL coverage + validation (sequenziali) ──────────
-    # Queste operazioni scrivono/leggono il test DB condiviso e devono restare
-    # sequenziali tra loro. Girano dopo Wave 1 per garantire che il DB sia pronto.
-    [void](Invoke-GuardCommand `
-        -PythonExe $pythonExe `
-        -ManagePy $djangoManage `
-        -Arguments @("bootstrap_acl_v2", "--apply", "--settings=config.settings.test") `
-        -Label "bootstrap_acl_v2 --apply (test DB)")
-
-    [void](Invoke-GuardCommand `
-        -PythonExe $pythonExe `
-        -ManagePy $djangoManage `
-        -Arguments @("acl_coverage_report", "--max-missing", "$AclMaxMissing", "--settings=config.settings.test") `
-        -Label "acl_coverage_report --max-missing $AclMaxMissing")
-
-    [void](Invoke-GuardCommand `
-        -PythonExe $pythonExe `
-        -ManagePy $djangoManage `
-        -Arguments @("acl_coverage_report", "--format", "json", "--settings=config.settings.test") `
-        -Label "acl_coverage_report JSON artifact" `
-        -ArtifactPath $aclArtifact)
-
-    $deploymentValidationArgs = @("validate_deployment", "--format", "json", "--settings=config.settings.test")
-    if ($FailOnDeploymentWarn) {
-        $deploymentValidationArgs += "--fail-on-warn"
-    }
-    [void](Invoke-GuardCommand `
-        -PythonExe $pythonExe `
-        -ManagePy $djangoManage `
-        -Arguments $deploymentValidationArgs `
-        -Label "validate_deployment JSON artifact" `
-        -ArtifactPath $deploymentArtifact)
-
-    # Regression gate RAG (KB curata): BM25 deterministico, no GPU. Cattura a monte le
-    # regressioni di retrieval (chunking / stopword / stemming / seed) prima che si
-    # manifestino nella chat in prod. Il --rag-sgi resta verifica di prod (corpus SGI).
-    $ragArtifact = Join-Path $ArtifactDir "rag_eval.json"
-    Invoke-RagRegressionGate -PythonExe $pythonExe -ManagePy $djangoManage -ArtifactPath $ragArtifact -MinMrr 0.90
-
-    # Stesso gate sulle domande «come faccio a…»: la guida d'uso del modulo deve restare fra i brani scelti.
+    # Raccolta Wave 2
+    [void](Complete-GuardProcess -Process $procAcl -ArtifactPath $aclArtifact)
+    [void](Complete-GuardProcess -Process $procValidate -ArtifactPath $deploymentArtifact)
+    Complete-RagRegressionGate -Process $procRag -ArtifactPath (Join-Path $ArtifactDir "rag_eval.json") -MinMrr 0.90
     # Soglie dalla misura del 09/12/2026 (20/20, MRR 0,695): al massimo un caso mancato.
-    $howtoArtifact = Join-Path $ArtifactDir "rag_guide_eval.json"
-    Invoke-RagRegressionGate -PythonExe $pythonExe -ManagePy $djangoManage -ArtifactPath $howtoArtifact -MinMrr 0.60 -Mode "--rag-guide" -MaxMiss 1
-
-    # Guida dinamica «Cosa faccio qui?»: ogni caso dei golden_guida*.jsonl deve portare al pulsante
-    # vero della pagina e ogni modulo del registro deve avere i suoi casi minimi. Gira sempre, anche
-    # senza -WithTests: usa il DB di test gia' migrato dal pacchetto, gli scenari creano righe di prova
-    # in una transazione sempre annullata. ai_eval esce con errore se un caso fallisce.
-    $guidaArtifact = Join-Path $ArtifactDir "guida_dinamica_eval.json"
-    [void](Invoke-GuardCommand `
-        -PythonExe $pythonExe `
-        -ManagePy $djangoManage `
-        -Arguments @("ai_eval", "--guida", "--json", "--settings=config.settings.test") `
-        -Label "ai_eval --guida (gate guida dinamica)" `
-        -ArtifactPath $guidaArtifact `
-        -FailOnOutputPattern @('"cases":\s*0,') `
+    Complete-RagRegressionGate -Process $procHowto -ArtifactPath (Join-Path $ArtifactDir "rag_guide_eval.json") -MinMrr 0.60 -MaxMiss 1
+    [void](Complete-GuardProcess -Process $procGuida -ArtifactPath (Join-Path $ArtifactDir "guida_dinamica_eval.json") `
+        -FailOnOutputPattern '"cases":\s*0,' `
         -FailOnOutputMessage "ai_eval --guida: 0 casi valutati (golden_guida*.jsonl vuoti o non trovati).")
 
     if ($WithLive) {
@@ -704,6 +776,8 @@ if (-not $pythonExe) {
         }
     }
 }
+
+Write-GuardInfo "Durata totale: $([int]((Get-Date) - $guardStart).TotalSeconds)s"
 
 if ($failures.Count -gt 0) {
     Write-Host ""

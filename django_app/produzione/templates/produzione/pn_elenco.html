@@ -2,7 +2,7 @@
 {% load static %}
 
 {% block title %}P/N · Controllo dimensionale{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'produzione/css/produzione.css' %}?v=20261222a">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'produzione/css/produzione.css' %}?v=20261222f">{% endblock %}
 
 {% block content %}
 <div class="prod prod-largo">
@@ -20,7 +20,7 @@
   {% if not attivo %}<p class="prod-avviso">La cartella dei report CMM non è impostata (PRODUZIONE_REPORT_CMM_ROOT).</p>{% endif %}
 
   <nav class="prod-lavori" aria-label="Cosa guardare">
-    <a href="?"{% if not vista %} class="is-on" aria-current="page"{% endif %}><b>{{ n_guardare }}</b><span>P/N da guardare<small>quote fuori, in deriva o sotto obiettivo, anomalie aperte{% if vede_kickoff %}, FAI da rifare{% endif %}</small></span></a>
+    <a href="?"{% if not vista %} class="is-on" aria-current="page"{% endif %}><b>{{ n_guardare }}</b><span>P/N da guardare<small>quote fuori o sotto obiettivo, anomalie aperte{% if vede_kickoff %}, FAI da rifare{% endif %}</small></span></a>
     <a href="?v=quote"{% if vista == "quote" %} class="is-on" aria-current="page"{% endif %}><b>{{ quote_guardare_tot.n|default:0 }}</b><span>Quote da guardare<small>dalla più grave</small></span></a>
     <a href="?v=anomalie"{% if vista == "anomalie" %} class="is-on" aria-current="page"{% endif %}><b>{{ anomalie_aprire|length }}{% if anomalie_candidati > anomalie_aprire|length %}+{% endif %}</b><span>Anomalie da aprire<small>report fuori senza segnalazione</small></span></a>
   </nav>
@@ -46,7 +46,7 @@
     {% if pagina.object_list %}
     <div class="prot-tabella">
       <table class="prot-tab prot-mappa" data-fm-table-skip="1">
-        <thead><tr><th class="l">P/N</th><th class="l">Cliente</th><th title="Salute CMM 0-100: rischio, quote fuori, non capaci, in deriva">Salute</th>{% for s in settimane %}<th class="prot-sett" title="Report con quote fuori / report misurati">S{{ s.n }}<span>{{ s.da|date:"d/m" }}</span></th>{% endfor %}<th title="Rischio più alto che il prossimo pezzo esca">Rischio</th><th title="Quote fuori nell'ultimo report">Fuori ora</th><th title="Cpk o Ppk sotto 1,33">Sotto obiettivo</th><th>Deriva</th><th title="Il più basso fra Cpk e Ppk delle quote, ultimi {{ prod_finestra }} pezzi">Indice peggiore</th><th title="OP del portale e OP ricavati dai report CMM">OP</th><th title="Anomalie aperte">Anomalie</th>{% if vede_kickoff %}<th class="l">FAI</th>{% endif %}<th class="l">Ultimo report</th></tr></thead>
+        <thead><tr><th class="l">P/N</th><th class="l">Cliente</th><th title="Salute CMM 0-100: rischio, quote fuori, non capaci, al limite">Salute</th>{% for s in settimane %}<th class="prot-sett" title="Report con quote fuori / report misurati">S{{ s.n }}<span>{{ s.da|date:"d/m" }}</span></th>{% endfor %}<th title="Rischio più alto che il prossimo pezzo esca">Rischio</th><th title="Quote fuori nell'ultimo report">Fuori ora</th><th title="Cpk o Ppk sotto 1,33">Sotto obiettivo</th><th title="Il più basso fra Cpk e Ppk delle quote, ultimi {{ prod_finestra }} pezzi">Indice peggiore</th><th title="OP del portale e OP ricavati dai report CMM">OP</th><th title="Anomalie aperte">Anomalie</th>{% if vede_kickoff %}<th class="l">FAI</th>{% endif %}<th class="l">Ultimo report</th></tr></thead>
         <tbody>
           {% for r in pagina %}{% with a=r.a c=r.cmm %}
           <tr>
@@ -59,10 +59,9 @@
             <td>{% if c.rischio is not None %}<span class="{% if c.rischio >= 0.1 %}prot-num-allerta{% elif c.rischio >= 0.01 %}prot-giallo{% endif %}">{% widthratio c.rischio 1 100 %}%</span>{% else %}—{% endif %}</td>
             <td>{% if c.fuori_ultimo %}<span class="prot-num-allerta">{{ c.fuori_ultimo }}</span>{% else %}0{% endif %}</td>
             <td>{% if c.cpk_bassi %}<span class="prot-num-allerta">{{ c.cpk_bassi }}</span>{% else %}0{% endif %}</td>
-            <td>{% if c.deriva %}<span class="prot-deriva">{{ c.deriva }}</span>{% else %}0{% endif %}</td>
             <td>{% if a.cpk_peggiore is not None %}{{ a.cpk_peggiore|floatformat:2 }}{% else %}—{% endif %}</td>
-            {% else %}<td colspan="5" class="prot-tenue" title="Il giro orario dei report calcola l'analisi di questo P/N">in calcolo</td>{% endif %}
-            {% else %}<td colspan="18" class="prot-tenue">nessun report CMM</td>{% endif %}
+            {% else %}<td colspan="4" class="prot-tenue" title="Il giro orario dei report calcola l'analisi di questo P/N">in calcolo</td>{% endif %}
+            {% else %}<td colspan="17" class="prot-tenue">nessun report CMM</td>{% endif %}
             <td>{% if r.n_op %}<a class="prot-link" href="{{ r.url }}?sez=op">{{ r.n_op }}</a>{% else %}0{% endif %}</td>
             <td>{% if r.anomalie %}<a class="prot-num-allerta" href="{{ r.url }}?sez=op">{{ r.anomalie }}</a>{% else %}0{% endif %}</td>
             {% if vede_kickoff %}<td class="l">{% if r.situazione %}<span class="prod-stato is-{{ r.situazione.classe }}" title="{{ r.situazione.nota }}">{{ r.situazione.etichetta }}</span>{% elif r.op %}<a class="prod-manca" href="{{ r.url }}?sez=fai">Manca</a>{% else %}—{% endif %}</td>{% endif %}

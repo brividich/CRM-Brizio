@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import logging
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from django.urls import reverse
 from django.utils import timezone
@@ -68,7 +68,7 @@ def _asset_availability_report(
     # senza titolo (che puo' contenere P/N o riferimenti cliente) ne' link.
     """Calcola il report di disponibilita per un asset nella finestra [start, end].
 
-    Il risultato contiene: stato asset, OdL aperti, verifiche periodiche, ticket
+    Il risultato contiene: stato asset, vecchi OdL aperti, manutenzioni e verifiche, ticket
     manutenzione aperti, task sovrapposti (via TaskExtraRef), severita
     complessiva.
     """
@@ -124,10 +124,35 @@ def _asset_availability_report(
         })
         bump("block")
 
-    # 3) Verifiche periodiche in finestra
+    # 3) Manutenzioni dei piani, scadenze amministrative e verifiche dell'impianto in
+    #    finestra, dalla stessa fonte di Calendario e Scadenzario. Senza finestra: quelle
+    #    gia' scadute e dei prossimi 30 giorni.
+    from assets.services import deadline_feed
+
+    oggi = timezone.localdate()
+    dal, al = (start, end) if start and end else (None, oggi + timedelta(days=30))
+    for riga in deadline_feed.collect(
+        start=dal, end=al, today=oggi,
+        filters=deadline_feed.FeedFilters(asset_id=asset.id, kinds=frozenset({
+            deadline_feed.KIND_ORDINARY, deadline_feed.KIND_ADMINISTRATIVE, deadline_feed.KIND_CHECK})),
+    )[:20]:
+        if riga.key.startswith("docimp-"):
+            continue  # la scadenza di un documento non ferma la macchina
+        conflicts.append({
+            "type": "maintenance",
+            "severity": "warning",
+            "title": f"{riga.kind_label}: {riga.title}",
+            "detail": riga.state_label,
+            "when": riga.due_date.isoformat(),
+            "url": asset_view_url,
+        })
+        bump("warning")
+
+    #    Verifiche del vecchio registro non ancora diventate piani.
     pv_qs = PeriodicVerification.objects.filter(
         assets=asset,
         is_active=True,
+        is_legacy=False,
         next_verification_date__isnull=False,
     )
     if start and end:
@@ -153,7 +178,7 @@ def _asset_availability_report(
         ]
         for tk in Ticket.objects.filter(asset=asset, stato__in=open_states).order_by("-pk")[:20]:
             try:
-                tk_url = reverse("tickets:detail", kwargs={"ticket_id": tk.id})
+                tk_url = reverse("tickets:detail", kwargs={"pk": tk.id})
             except Exception:
                 tk_url = ""
             conflicts.append({

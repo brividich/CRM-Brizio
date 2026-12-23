@@ -36,6 +36,14 @@
 .dc-b{display:inline-flex;align-items:center;justify-content:center;min-width:28px;height:26px;border:1px solid var(--border,#d7e0ea);border-radius:7px;background:var(--surface,#fff);color:inherit;font:inherit;font-size:12.5px;text-decoration:none;cursor:pointer;padding:0 6px}
 .dc-g>header .dc-b,.dc-l{font-size:12px;font-weight:600;padding:0 9px;white-space:nowrap}
 .dc-x{color:#b91c1c}
+.dc-g>header .dc-ok{color:#166534;font-weight:600}
+.dc-piu{flex:1 1 100%;display:flex;gap:6px;flex-wrap:wrap}
+.dc-piu[hidden]{display:none}
+.dc-piu label,.dc-carica .dc-piu label,.dc-dlg .dc-piu label{display:inline-flex;gap:6px;align-items:center;margin:0;padding:4px 10px;border:1px solid var(--border,#d7e0ea);border-radius:999px;background:var(--surface,#fff);font-size:12.5px;font-weight:600;cursor:pointer}
+.dc-piu input{width:15px;height:15px;min-height:0;margin:0}
+.dc-dlg fieldset{border:0;padding:0;margin:0 0 10px}
+.dc-dlg legend{padding:0;margin-bottom:5px;font-size:12.5px;font-weight:600}
+.dc-dlg .dc-err{color:#b91c1c;font-size:12.5px;font-weight:600}
 .dc-r.scelto{background:var(--accent-light,#fff4ea)}
 .dc-g.sopra,.dc-carica.sopra{outline:2px dashed #1f87cd;outline-offset:-2px;background:rgba(31,135,205,.08)}
 .dc-niente{margin:0;padding:14px 16px;font-size:13px;color:var(--text-mid,#64748b)}
@@ -77,6 +85,8 @@ body.theme-dark .dc-g>header em{color:#fcd34d}
 body.theme-dark .dc-n a{color:var(--accent-text,#93c5fd)}
 body.theme-dark .dc-t,body.theme-dark .dc-q{color:var(--text-mid,#64748b)}
 body.theme-dark .dc-x{color:#fca5a5}
+body.theme-dark .dc-g>header .dc-ok{color:#86efac}
+body.theme-dark .dc-dlg .dc-err{color:#fca5a5}
 body.theme-dark .dc-niente{color:var(--text-mid,#64748b)}
 body.theme-dark .dc-esito.err{color:#fca5a5}
 </style>
@@ -94,12 +104,13 @@ body.theme-dark .dc-esito.err{color:#fca5a5}
     <button type="button" class="hr-btn hr-btn-sm hr-btn-ghost" id="dc-nessuno">Nessuno</button>
   </div>
 </div>
-{% if d.modifica %}
+{% if d.aggiunge %}
 <dialog class="dc-dlg" id="dc-dlg"><form method="dialog" data-hub-no-bozza>
   <h3></h3>
   <label>Tipo<select name="tipo" class="fm-input" data-no-search>{% for t in d.tipi_tutti %}<option value="{{ t.codice }}">{{ t.nome }}</option>{% endfor %}</select></label>
-  <label>Per<select name="lezione_id" class="fm-input" data-no-search><option value="">Tutta l'edizione</option>{% for lz in d.lezioni %}<option value="{{ lz.pk }}">Giornata {{ lz.numero }} · {{ lz.data|date:"d-m-Y" }}</option>{% endfor %}</select></label>
-  <label>Descrizione<input name="descrizione" maxlength="300" class="fm-input"></label>
+  <fieldset><legend>Vale per</legend><div class="dc-piu"><label><input type="checkbox" value="" data-tutta> Tutta l'edizione</label>{% for lz in d.lezioni %}<label><input type="checkbox" name="giornate" value="{{ lz.pk }}"> {{ lz.numero }} · {{ lz.data|date:"d-m" }}</label>{% endfor %}</div></fieldset>
+  <label><span data-etichetta>Descrizione</span><input name="descrizione" maxlength="300" class="fm-input"></label>
+  <div class="dc-err" role="alert"></div>
   <footer><button type="button" class="hr-btn" data-chiudi>Annulla</button><button type="submit" class="hr-btn hr-btn-primary">Salva</button></footer>
 </form></dialog>
 {% endif %}
@@ -120,21 +131,33 @@ body.theme-dark .dc-esito.err{color:#fca5a5}
       .then(function(r){return r.json().catch(function(){throw new Error(r.status===413?"File troppo grande.":"Risposta non valida: ricarica la pagina.");})
         .then(function(j){if(!r.ok)throw new Error(j.errore||j.error||j.detail||"Operazione non riuscita.");return j;});})
       .then(function(j){var tipo=val("tipo"),per=val("lezione_id");zona.innerHTML=j.html;
-        if(tipoScelto)metti("tipo",tipo);metti("lezione_id",per);ridisegna();
+        if(tipoScelto)metti("tipo",tipo);metti("lezione_id",per);piu();ridisegna();
+        q(".dc-g[data-n]").forEach(function(g){var a=document.querySelector('[data-doc-giornata="'+g.dataset.g+'"]'),m="manca" in g.dataset;
+          if(a){a.hidden=!m&&g.dataset.n==="0";a.style.display=a.hidden?"none":"";a.textContent="📎 "+g.dataset.n+(m?" · incompleti":"");}});
         var e=j.errori||[];dice([j.testo].concat(e).join(" "),e.length);return true;})
       .catch(function(e){dice(e instanceof TypeError?"Rete assente: niente è stato confermato, controlla l'elenco e riprova.":e.message,true);return false;})
       .finally(function(){occupato=false;box.classList.remove("occupato");});
   }
+  function piu(){var e=zona.querySelector(".dc-carica .dc-piu");if(e)e.hidden=val("lezione_id")!=="*";}
+  function apri(titolo,id,carta,tipo,posti,testo){
+    var f=dlg.querySelector("form"),t=f.elements.tipo;dlg._id=id;dlg._carta=carta;dlg.querySelector("h3").textContent=titolo;dlg.querySelector(".dc-err").textContent="";
+    if(tipo)t.value=tipo;Array.prototype.forEach.call(f.querySelectorAll(".dc-piu input"),function(x){x.checked=x.value?posti.indexOf(x.value)>=0:!posti.length;});
+    f.querySelector("[data-etichetta]").textContent=carta?"Dove si trova":"Descrizione";f.elements.descrizione.placeholder=carta?"Es. Archivio HR, faldone formazione 2026":"";
+    f.elements.descrizione.value=testo;dlg.showModal();}
   function val(c){var e=zona.querySelector("[data-c="+c+"]");return e?e.value:null;}
   function metti(c,v){var e=zona.querySelector("[data-c="+c+"]");if(e&&v!==null&&e.type!=="hidden"&&e.querySelector('option[value="'+v+'"]'))e.value=v;}
   function azione(nome,ids,altri){var d=new FormData();d.append("azione",nome);ids.forEach(function(i){d.append("ids",i);});
-    Object.keys(altri||{}).forEach(function(k){d.append(k,altri[k]);});return invia(box.dataset.url,d);}
+    Object.keys(altri||{}).forEach(function(k){[].concat(altri[k]).forEach(function(v){d.append(k,v);});});return invia(box.dataset.url,d);}
   function carica(files,gruppo){
     files=Array.prototype.slice.call(files||[]);if(!files.length||!zona.querySelector("[data-carica]"))return;
     var d=new FormData();files.forEach(function(f){d.append("file",f,f.name);});
     // Tipo non scelto a mano: sulla giornata vale quello che le manca, altrimenti materiale.
     d.append("tipo",(!tipoScelto&&gruppo&&(gruppo.dataset.manca||(zona.querySelector('[data-c=tipo] option[value=MATERIALE]')&&"MATERIALE")))||val("tipo")||"");
-    var g=gruppo&&gruppo.dataset.g;d.append("lezione_id",g?(g==="edizione"?"":g):(val("lezione_id")||""));
+    var g=gruppo&&gruppo.dataset.g,per=val("lezione_id")||"";if(g==="piu")g=null;
+    if(!g&&per==="*"){
+      var ci=q(".dc-carica .dc-piu input:checked");if(!ci.length){dice("Scegli le giornate a cui vale il documento.",true);return;}
+      ci.forEach(function(x){d.append("giornate",x.value);});
+    } else d.append("lezione_id",g?(g==="edizione"?"":g):per);
     invia(box.dataset.caricaUrl,d,files.length===1?"Carico «"+files[0].name+"»…":"Carico "+files.length+" file…");
   }
   function ridisegna(){
@@ -155,6 +178,8 @@ body.theme-dark .dc-esito.err{color:#fca5a5}
   zona.addEventListener("input",function(e){if(e.target.type==="search"){cerca=e.target.value;ridisegna();}});
   zona.addEventListener("change",function(e){var i=e.target;
     if(i.dataset.c==="tipo")tipoScelto=true;
+    else if(i.dataset.c==="lezione_id")piu();
+    else if(i.closest(".dc-piu"))return;
     else if(i.type==="file"){carica(i.files,i._gruppo);i._gruppo=null;i.value="";}
     else if(i.type==="checkbox"){var id=i.closest(".dc-r").dataset.id;if(i.checked)scelti.add(id);else scelti.delete(id);ridisegna();}});
   zona.addEventListener("click",function(e){
@@ -164,8 +189,9 @@ body.theme-dark .dc-esito.err{color:#fca5a5}
     else if(b.dataset.porta)azione("porta",[b.dataset.porta]);
     else if(b.dataset.scansione)azione("scansione",[b.dataset.scansione]);
     else if("elimina" in b.dataset)elimina([r.dataset.id],"Eliminare «"+r.dataset.nome+"»?");
-    else if("modifica" in b.dataset){var f=dlg.querySelector("form");dlg.querySelector("h3").textContent=r.dataset.nome;dlg._id=r.dataset.id;
-      f.elements.tipo.value=r.dataset.tipo;f.elements.lezione_id.value=r.dataset.lezione;f.elements.descrizione.value=r.dataset.descrizione;dlg.showModal();}
+    else if("modifica" in b.dataset)apri("carta" in r.dataset?"Documento su carta":r.dataset.nome,r.dataset.id,"carta" in r.dataset,r.dataset.tipo,r.dataset.posto?r.dataset.posto.split(","):[],r.dataset.descrizione);
+    else if("cartaNuova" in b.dataset){var per=val("lezione_id");
+      apri("Documento su carta",null,true,g&&g.dataset.manca||"REGISTRO_FIRMATO",g?[g.dataset.g]:per==="*"?q(".dc-carica .dc-piu input:checked").map(function(x){return x.value;}):per?[per]:[],"");}
     else if(b.dataset.vedi&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey){e.preventDefault();
       vista.querySelector("h3").textContent=b.textContent;vista.querySelector("[data-scarica]").href=b.href.split("?")[0];
       var v;if(b.dataset.vedi==="pdf"){v=document.createElement("iframe");v.src=b.href;v.title=b.textContent;}
@@ -175,10 +201,15 @@ body.theme-dark .dc-esito.err{color:#fca5a5}
   function elimina(ids,testo){window.hubConfirm(testo+" Il file non si recupera.",{ok:"Elimina",tone:"danger"}).then(function(si){if(si)azione("elimina",ids);});}
   vista.addEventListener("close",function(){var v=vista.querySelector("iframe,.dc-img");if(v)v.remove();});
   [dlg,vista].forEach(function(x){if(x)x.addEventListener("click",function(e){if(e.target===x||e.target.closest("[data-chiudi]"))x.close();});});
-  if(dlg)dlg.querySelector("form").addEventListener("submit",function(e){e.preventDefault();var f=e.target.elements;
-    azione("modifica",[dlg._id],{tipo:f.tipo.value,lezione_id:f.lezione_id.value,descrizione:f.descrizione.value});dlg.close();});
-  function massa(id,campo){var s=document.getElementById(id);if(s)s.addEventListener("change",function(){if(s.value==="-")return;var o={};o[campo]=s.value;s.value="-";azione("modifica",Array.from(scelti),o);});}
-  massa("dc-sposta","lezione_id");massa("dc-cambia","tipo");
+  if(dlg){dlg.addEventListener("change",function(e){var t=dlg.querySelector("[data-tutta]"),g=Array.prototype.slice.call(dlg.querySelectorAll("[name=giornate]"));
+      if(e.target===t&&t.checked)g.forEach(function(x){x.checked=false;});else if(e.target.name==="giornate"&&e.target.checked)t.checked=false;});
+    dlg.querySelector("form").addEventListener("submit",function(e){e.preventDefault();var f=e.target.elements,err=dlg.querySelector(".dc-err"),
+        g=Array.prototype.slice.call(dlg.querySelectorAll("[name=giornate]:checked")).map(function(x){return x.value;}),testo=f.descrizione.value.trim();
+      if(!g.length&&!dlg.querySelector("[data-tutta]").checked){err.textContent="Scegli le giornate o «Tutta l'edizione».";return;}
+      if(dlg._carta&&!testo){err.textContent="Scrivi dove si trova il documento.";f.descrizione.focus();return;}
+      azione(dlg._id?"modifica":"carta",dlg._id?[dlg._id]:[],{tipo:f.tipo.value,posto:"1",giornate:g,descrizione:testo});dlg.close();});}
+  function massa(id,campo){var s=document.getElementById(id);if(s)s.addEventListener("change",function(){if(s.value==="-")return;var o={};if(campo==="giornate"){o.posto="1";o.giornate=s.value?[s.value]:[];}else o[campo]=s.value;s.value="-";azione("modifica",Array.from(scelti),o);});}
+  massa("dc-sposta","giornate");massa("dc-cambia","tipo");
   document.getElementById("dc-zip").addEventListener("click",function(){location.href=box.dataset.zip+"?"+Array.from(scelti).map(function(i){return "ids="+i;}).join("&");});
   var el=document.getElementById("dc-elimina");if(el)el.addEventListener("click",function(){elimina(Array.from(scelti),scelti.size===1?"Eliminare il documento scelto?":"Eliminare "+scelti.size+" documenti?");});
   document.getElementById("dc-nessuno").addEventListener("click",function(){scelti.clear();ridisegna();});

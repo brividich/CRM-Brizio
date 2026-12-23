@@ -15,7 +15,7 @@
         <td>{{ r.misura.nome }}</td>
         <td class="prod-num{% if r.misura.fuori %} is-fuori{% endif %}">{{ r.misura.misurato|floatformat:4 }}</td>
         <td class="prod-num">{% if r.cpk is not None %}{{ r.cpk|floatformat:2 }}{% else %}—{% endif %}</td>
-        <td>{% if r.cpk is None %}<span class="prod-zero">pochi pezzi</span>{% elif r.cpk >= 1.33 %}<span class="prod-stato is-ok">Capace</span>{% elif r.cpk >= 1 %}<span class="prod-stato is-warn">Al limite</span>{% else %}<span class="prod-stato is-danger">Non capace</span>{% endif %}{% if r.deriva %} <span class="prod-stato is-warn">in deriva</span>{% endif %}</td>
+        <td>{% if r.cpk is None %}<span class="prod-zero">pochi pezzi</span>{% elif r.cpk >= 1.33 %}<span class="prod-stato is-ok">Capace</span>{% elif r.cpk >= 1 %}<span class="prod-stato is-warn">Al limite</span>{% else %}<span class="prod-stato is-danger">Non capace</span>{% endif %}</td>
       </tr>
       {% endfor %}
     </tbody>

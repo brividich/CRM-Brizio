@@ -26,6 +26,8 @@
         <a href="{% url 'anagrafica:formazione_sessione_detail' sessione.pk %}" style="color:#94a3b8;text-decoration:none;">{{ sessione.codice_sessione }}</a>
         &rsaquo;
         <a href="{% url 'anagrafica:formazione_sessione_iscritti' sessione.pk %}" style="color:#94a3b8;text-decoration:none;">Iscritti</a>
+        &rsaquo;
+        <a href="{% url 'anagrafica:formazione_presenze_griglia' sessione.pk %}" style="color:#94a3b8;text-decoration:none;">Tutte le giornate</a>
         &rsaquo; Lezione {{ lezione.numero }}
       </div>
       <h2 class="hr-pagehead-title">Registro presenze — Lezione {{ lezione.numero }}</h2>

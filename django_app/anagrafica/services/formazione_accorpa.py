@@ -298,6 +298,9 @@ def _unisci_edizione(altra, tenuta) -> dict:
                 pass
         TrainingSignatureSheet.objects.filter(lezione=lez).update(lezione=stessa)
         TrainingAttachment.objects.filter(lezione=lez).update(lezione=stessa, sessione=tenuta)
+        for doc in lez.documenti_condivisi.all():
+            doc.giornate.add(stessa)
+            doc.giornate.remove(lez)
     out["documenti"] = TrainingAttachment.objects.filter(sessione=altra).update(sessione=tenuta)
     return out
 

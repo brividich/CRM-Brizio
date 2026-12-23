@@ -3220,7 +3220,7 @@ class AssetsRoutingTests(TestCase):
 
         self.assertEqual(response.status_code, 302)
         self.assertTrue(AssetSidebarButton.objects.filter(code="dashboard").exists())
-        self.assertTrue(AssetSidebarButton.objects.filter(code="software_licenses").exists())
+        self.assertTrue(AssetSidebarButton.objects.filter(code="licenze").exists())
 
     def _post_gestione_admin(self, data):
         request = self.factory.post(reverse("assets:gestione_admin"), data)
@@ -3947,14 +3947,14 @@ class AssetsRoutingTests(TestCase):
         plans_response = self.client.get(reverse("assets:maintenance_plan_list"))
         self.assertEqual(plans_response.status_code, 200)
         self.assertContains(plans_response, 'aria-label="Configurazione"', html=False)
-        self.assertContains(plans_response, f'href="{reverse("assets:asset_group_list")}">Gruppi asset</a>', html=False)
+        self.assertNotContains(plans_response, ">Gruppi asset</a>", html=False)
         # Catalogo attivita' e Piani erano la stessa lista: resta Piani.
         self.assertNotContains(plans_response, ">Catalogo attività</a>", html=False)
         self.assertRedirects(
             self.client.get(reverse("assets:maintenance_impostazioni")),
             reverse("assets:maintenance_plan_list"), fetch_redirect_response=False,
         )
-        self.assertContains(plans_response, f'href="{reverse("assets:assistance_contract_list")}">Contratti assistenza</a>', html=False)
+        self.assertNotContains(plans_response, ">Contratti assistenza</a>", html=False)
         # Licenze, catalogo software, indirizzi e rack sono il ramo «IT e rete» (0156): non piu' qui.
         self.assertContains(plans_response, f'href="{reverse("assets:mtconnect_collegamenti")}">Macchine collegate</a>', html=False)
         self.assertNotContains(plans_response, f'class="as-section-tab" href="{reverse("assets:software_license_list")}"', html=False)
@@ -7149,8 +7149,8 @@ class AssetMaintenanceStepThreeTests(TestCase):
         response = self.client.get(reverse("assets:reports") + "?scope=production")
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Apri tutti gli aperti")
-        self.assertContains(response, "?status=OPEN")
+        # Gli aperti sono i ticket: i vecchi OdL si contano ma non hanno piu' un elenco proprio.
+        self.assertContains(response, reverse("tickets:gestione_list") + "?tipo=MAN")
         self.assertContains(response, "Interventi aperti")
         # Un asset in uso senza piano applicato: l'azione porta ai suoi piani.
         self.assertContains(response, "Applica un piano")

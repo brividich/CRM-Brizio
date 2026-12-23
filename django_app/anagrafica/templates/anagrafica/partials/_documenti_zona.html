@@ -15,7 +15,9 @@
   <span class="dc-sug">oppure trascinali{% if not d.lezione %} su una giornata{% endif %}, o incollali con Ctrl+V</span>
   <label>Tipo <select data-c="tipo" class="fm-input" data-no-search>{% for t in d.tipi %}<option value="{{ t.codice }}"{% if t.codice == d.tipo_proposto %} selected{% endif %}>{{ t.nome }}</option>{% endfor %}</select></label>
   {% if d.lezione %}<input type="hidden" data-c="lezione_id" value="{{ d.lezione.pk }}">
-  {% else %}<label>Per <select data-c="lezione_id" class="fm-input" data-no-search><option value="">Tutta l'edizione</option>{% for lz in d.lezioni %}<option value="{{ lz.pk }}">Giornata {{ lz.numero }} · {{ lz.data|date:"d-m-Y" }}</option>{% endfor %}</select></label>{% endif %}
+  {% else %}<label>Per <select data-c="lezione_id" class="fm-input" data-no-search><option value="">Tutta l'edizione</option>{% for lz in d.lezioni %}<option value="{{ lz.pk }}">Giornata {{ lz.numero }} · {{ lz.data|date:"d-m-Y" }}</option>{% endfor %}{% if d.lezioni|length > 1 %}<option value="*">Più giornate…</option>{% endif %}</select></label>{% endif %}
+  <button type="button" class="hr-btn hr-btn-sm" data-carta-nuova title="Il documento c'è solo su carta: registra dove si trova">📄 È su carta</button>
+  <div class="dc-piu" hidden>{% for lz in d.lezioni %}<label><input type="checkbox" value="{{ lz.pk }}"> {{ lz.numero }} · {{ lz.data|date:"d-m" }}</label>{% endfor %}</div>
 </div>
 {% endif %}
 {% if not d.lezione and d.totale or d.n_mancanti and not d.lezione %}
@@ -27,14 +29,16 @@
 </div>
 {% endif %}
 {% for g in d.gruppi %}
-<section class="dc-g" data-g="{{ g.chiave }}"{% if g.mancano %} data-manca="{{ g.mancano.0.codice }}"{% endif %}{% if g.sola_lettura %} data-fisso{% endif %}{% if g.lezione %} id="documenti-{{ g.lezione.pk }}"{% endif %}>
+<section class="dc-g" data-g="{{ g.chiave }}"{% if g.lezione %} data-n="{{ g.n_documenti }}"{% endif %}{% if g.mancano %} data-manca="{{ g.mancano.0.codice }}"{% endif %}{% if g.sola_lettura %} data-fisso{% endif %}{% if g.lezione %} id="documenti-{{ g.lezione.pk }}"{% endif %}>
   <header>
     <b>{{ g.titolo }}</b>
     {% if g.lezione %}<span>{{ g.lezione.data|date:"d-m-Y" }}{% if g.lezione.argomento and not d.lezione %} · {{ g.lezione.argomento|truncatechars:70 }}{% endif %}</span>{% endif %}
     {% for t in g.mancano %}<em>Manca: {{ t.nome }}</em>{% endfor %}
-    {% if not g.allegati and not g.mancano and not g.scansioni %}<span class="dc-vuoto">{% if g.lezione and not g.svolta %}da svolgere{% else %}nessun documento{% endif %}</span>{% endif %}
+    {% if not d.lezione %}{% for a in g.condivisi %}<span class="dc-ok">✓ {{ a.nome_tipo }}, in «Più giornate»</span>{% endfor %}{% endif %}
+    {% if not g.allegati and not g.mancano and not g.scansioni and not g.condivisi %}<span class="dc-vuoto">{% if g.lezione and not g.svolta %}da svolgere{% else %}nessun documento{% endif %}</span>{% endif %}
     <span class="dc-dx">
-      {% if d.aggiunge and not g.sola_lettura %}<button type="button" class="dc-b dc-l" data-carica-qui>+ Carica</button>{% endif %}
+      {% if d.aggiunge and g.mancano and g.lezione %}<button type="button" class="dc-b dc-l" data-carta-nuova>È su carta</button>{% endif %}
+      {% if d.aggiunge and not g.sola_lettura and g.chiave != "piu" %}<button type="button" class="dc-b dc-l" data-carica-qui>+ Carica</button>{% endif %}
       {% if g.lezione and not d.lezione %}<a class="dc-b dc-l" href="{% url 'anagrafica:formazione_lezione_presenze' d.sessione.pk g.lezione.pk %}">Apri giornata →</a>{% endif %}
     </span>
   </header>

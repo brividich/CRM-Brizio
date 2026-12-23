@@ -44,3 +44,19 @@ class WizardMigratePendentiTests(SimpleTestCase):
         sorgente = WIZARD.read_text(encoding="utf-8")
         self.assertEqual(sorgente.count("return run_migrate_pendenti("), 2)
         self.assertNotIn('"migrate", m["app_label"]', sorgente)
+
+    def test_backup_prima_delle_migrazioni_riconosce_esito(self):
+        """REL-01: conta solo un backup davvero riuscito, non il solo codice di uscita."""
+        esito = _funzione("_esito_backup_pre_migrazione")
+        self.assertTrue(esito(0, "== full\n  esito: OK · set 20261222_230000_full · verifica ok"))
+        self.assertTrue(esito(1, "  esito: WARNING · set x\n  avviso: spazio in calo"))
+        self.assertFalse(esito(2, "  esito: FAILED\n  errore: disco pieno"))
+        self.assertFalse(esito(1, "CommandError: BACKUP_TARGET non configurato"))
+        self.assertFalse(esito(0, "  esito: SKIPPED"))
+        self.assertFalse(esito(0, ""))
+
+    def test_il_migrate_parte_solo_dopo_il_backup(self):
+        sorgente = WIZARD.read_text(encoding="utf-8")
+        corpo = sorgente[sorgente.index("def run_migrate_pendenti("):sorgente.index("def _load_app_version(")]
+        self.assertLess(corpo.index("backup_prima_delle_migrazioni("), corpo.index('"migrate"'))
+        self.assertLess(corpo.index("if pending == []:"), corpo.index("backup_prima_delle_migrazioni("))

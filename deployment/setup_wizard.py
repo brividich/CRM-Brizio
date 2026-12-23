@@ -238,6 +238,66 @@ def _parse_pending_migrations(plan_output: str) -> list[str]:
     return pending
 
 
+def _esito_backup_pre_migrazione(returncode: int, output: str) -> bool:
+    """True solo se `hub_backup --type full` ha davvero prodotto un backup.
+
+    hub_backup esce con 0 (OK), 1 (con avvisi) o 2 (fallito); un errore di
+    configurazione esce anch'esso con 1, quindi serve anche la riga «esito:».
+    """
+    return returncode in (0, 1) and re.search(r"esito:\s+(OK|WARNING)", output or "") is not None
+
+
+def _release_attiva_di(django_app) -> "Path | None":
+    """`<ambiente>\\current\\django_app` a partire da `<ambiente>\\releases\\<tag>\\django_app`."""
+    percorso = Path(django_app)
+    if percorso.parent.parent.name.lower() != "releases":
+        return None
+    attiva = percorso.parent.parent.parent / "current" / "django_app"
+    return attiva if (attiva / "manage.py").exists() else None
+
+
+def backup_prima_delle_migrazioni(page, *, venv_py, django_app, env_vars, settings) -> bool:
+    """Backup completo del database SUBITO PRIMA delle migrazioni.
+
+    Senza questo passo una migrazione sbagliata lascia come unica via di ritorno
+    il backup della notte. Gira con il codice della release ATTIVA (quello che
+    conosce il database di adesso). In PROD un backup non riuscito ferma tutto
+    prima di toccare il database; in TEST si prosegue con un avviso.
+    Emergenze: variabile d'ambiente HUB_SALTA_BACKUP_PRE_MIGRAZIONE=1.
+    """
+    if str(os.environ.get("HUB_SALTA_BACKUP_PRE_MIGRAZIONE", "")).strip() == "1":
+        page._log_line("  ⚠ Backup prima delle migrazioni SALTATO (HUB_SALTA_BACKUP_PRE_MIGRAZIONE=1)", "warn")
+        return True
+    attiva = _release_attiva_di(django_app)
+    if attiva is None:
+        page._log_line("  → Nessuna release attiva (prima installazione): nessun database da salvare", "dim")
+        return True
+    ambiente = attiva.parent.parent.name.lower()
+    page._log_line("  $ manage.py hub_backup --type full   (backup prima delle migrazioni)", "dim")
+    try:
+        r = subprocess.run(
+            [str(venv_py), "manage.py", "hub_backup", "--type", "full", f"--settings={settings}"],
+            cwd=str(attiva), env={**env_vars, "PYTHONPATH": str(attiva)},
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+            creationflags=subprocess.CREATE_NO_WINDOW,
+        )
+        uscita = f"{r.stdout or ''}\n{r.stderr or ''}"
+        riuscito = _esito_backup_pre_migrazione(r.returncode, uscita)
+    except Exception as e:
+        uscita, riuscito = str(e), False
+    for riga in [x for x in uscita.splitlines() if x.strip()][-12:]:
+        page._log_line(f"    {riga.rstrip()}", "dim")
+    if riuscito:
+        page._log_line("  ✓ Backup completato e verificato: si può tornare indietro (manage.py hub_restore_plan)", "ok")
+        return True
+    if ambiente == "prod":
+        page._log_line("  ✗ Backup prima delle migrazioni NON riuscito: mi fermo, il database non è stato toccato", "err")
+        page._log_line("    Controlla con: manage.py hub_backup_doctor", "err")
+        return False
+    page._log_line("  ⚠ Backup prima delle migrazioni non riuscito in TEST: proseguo (in PROD mi sarei fermato)", "warn")
+    return True
+
+
 def run_migrate_pendenti(page, *, venv_py, django_app, env_vars, settings) -> bool:
     """Applica SOLO le migrazioni pendenti (funzione di modulo condivisa).
 
@@ -279,6 +339,11 @@ def run_migrate_pendenti(page, *, venv_py, django_app, env_vars, settings) -> bo
             page._log_line(f"    • {labels.get(app_label, app_label)}: {n}", "dim")
     else:
         page._log_line("  → Applico le migrazioni pendenti (elenco non letto)", "dim")
+
+    if not backup_prima_delle_migrazioni(
+        page, venv_py=venv_py, django_app=django_app, env_vars=env_vars, settings=settings,
+    ):
+        return False
 
     ok = page._cmd(
         [str(venv_py), "manage.py", "migrate", f"--settings={settings}", "--noinput"],

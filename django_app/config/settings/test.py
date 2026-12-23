@@ -27,7 +27,8 @@ CSRF_TRUSTED_ORIGINS = [
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.sqlite3",
-        "NAME": _TEST_DB_DIR / "runtime.sqlite3",
+        # Il release guard fa girare piu' controlli insieme, ognuno sulla sua copia del DB.
+        "NAME": _TEST_DB_DIR / (os.environ.get("PN_TEST_RUNTIME_DB") or "runtime.sqlite3"),
         "TEST": {
             "NAME": _TEST_DB_DIR / f"suite_{os.getpid()}.sqlite3",
         },

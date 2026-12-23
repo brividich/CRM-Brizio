@@ -463,22 +463,19 @@ QUOTE_MATRICE = 12          # righe della matrice visibili prima di «Mostra tut
 def quote_per_programma(pn: str, righe: list[dict], quante: int = QUOTE_PER_PROGRAMMA) -> dict:
     """Le quote da guardare (``spc.da_guardare``) dei programmi CMM in uso, un gruppo per programma: prima i
     programmi con più quote fuori nell'ultimo report, in ogni gruppo le ``quante`` più a rischio (le righe arrivano
-    già ordinate: fuori, poi rischio). Ogni quota dice perché è lì: fuori, in deriva o sotto obiettivo. ``matrice``:
+    già ordinate: fuori, poi rischio). Ogni quota dice perché è lì: fuori o sotto obiettivo. ``matrice``:
     una riga per quota con una casella per programma (``None`` = a posto o non misurata lì), dalla più grave; la
     Panoramica ne mostra le prime ``QUOTE_MATRICE`` e le altre con «Mostra tutte»."""
     gruppi: dict[str, dict] = {}
     for r in righe:
         if not r.get("attiva", True):
             continue
-        g = gruppi.setdefault(r["prog"], {"prog": r["prog"], "quote": [], "n": 0, "fuori": 0, "deriva": 0,
+        g = gruppi.setdefault(r["prog"], {"prog": r["prog"], "quote": [], "n": 0, "fuori": 0,
                                           "ultima_data": None})
         g["n"] += 1
         if r["fuori_ultimo"]:
             g["fuori"] += 1
             motivo = "fuori"
-        elif r.get("deriva"):
-            g["deriva"] += 1
-            motivo = "deriva"
         else:
             motivo = "capacita"
         giorno = r.get("ultima_data")
@@ -497,7 +494,7 @@ def quote_per_programma(pn: str, righe: list[dict], quante: int = QUOTE_PER_PROG
             riga = nomi.setdefault(r["quota"]["nome"], {"nome": r["quota"]["nome"], "celle": [None] * len(elenco), "peso": 0})
             riga["celle"][k] = {"motivo": r["motivo"], "n_fuori": r["n_fuori"], "n": r["n"], "cpk": r.get("cpk"),
                                 "url": f"{reverse('produzione:pn_quote')}?{urlencode({'pn': pn, 'prog': r['prog'], 'q': r['quota']['id']})}"}
-            riga["peso"] += {"fuori": 100, "deriva": 10}.get(r["motivo"], 1)
+            riga["peso"] += {"fuori": 100}.get(r["motivo"], 1)
     matrice = sorted(nomi.values(), key=lambda x: (-x["peso"], x["nome"]))
     for g in elenco:
         g["altre"] = g["n"] - len(g["quote"])

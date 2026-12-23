@@ -71,6 +71,8 @@ class MenuUnicoTests(TestCase):
         self.assertEqual(find_active("rete_rack_detail")[0].label, "IT e rete")
         self.assertEqual(find_active("mtconnect_collegamenti")[0].label, "Configurazione")
         self.assertEqual(find_active("assistance_contract_list")[0].label, "Configurazione")
+        # Fuori dal menu, si aprono da Imposta.
+        self.assertEqual(find_active("assistance_contract_list")[1].key, "imposta")
         self.assertIsNone(find_active("asset_list"))
 
     def test_evidenziazione_sidebar_per_nome_rotta(self):

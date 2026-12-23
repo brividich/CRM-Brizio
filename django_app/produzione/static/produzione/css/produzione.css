@@ -369,7 +369,6 @@ a.prod-dato:hover{background:var(--tbody-hover)}
 .prot-riga.is-fuori .prot-dev,.prot-riga.is-fuori .prot-ecc,.prot-riga.is-fuori .prot-usata,.prot-riga.is-fuori .prot-mis{color:var(--danger);font-weight:800}
 .prot-riga.is-limite .prot-dev,.prot-riga.is-limite .prot-usata{color:var(--warning-text,#a16207);font-weight:800}
 .prot-tipo{display:block;font-size:11px;color:var(--text-mid);font-weight:400;margin-left:21px}
-.prot-deriva{display:inline-block;padding:0 6px;border-radius:999px;background:var(--warning-bg);color:var(--warning-text,#a16207);font-size:10.5px;font-weight:800}
 .prot-graf{display:block;width:150px;height:16px}
 .prot-graf .z{fill:color-mix(in srgb,var(--success,#16a34a) 14%,transparent)}
 .prot-graf .a{fill:color-mix(in srgb,var(--success,#16a34a) 24%,transparent)}
@@ -455,10 +454,10 @@ a.prod-dato:hover{background:var(--tbody-hover)}
 .prot-istogramma rect.is-fuori{fill:color-mix(in srgb,var(--danger,#dc2626) 60%,transparent)}
 .prot-istogramma .lim{stroke:var(--danger,#dc2626);stroke-width:1.4}
 .prot-istogramma text{font-size:10px;fill:var(--text-mid)}
-.prot-indici-6{grid-template-columns:repeat(6,minmax(0,1fr))}
+.prot-indici-5{grid-template-columns:repeat(6,minmax(0,1fr))}
 .prot-lettura{margin:0;padding:9px 12px;border-radius:10px;background:var(--warning-bg);border:1px solid color-mix(in srgb,var(--warning,#d97706) 35%,transparent);font-size:13px}
 .prot-legenda .prot-ic{width:12px;height:12px;font-size:9px;margin-right:3px}
-@media (max-width:1100px){.prot-qualita-grafici{grid-template-columns:1fr}.prot-indici-6{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:1100px){.prot-qualita-grafici{grid-template-columns:1fr}.prot-indici-5{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .prot-tab th.nt{text-transform:none}
 .prot-lettura.is-ok{background:var(--success-bg,#dcfce7);border-color:color-mix(in srgb,var(--success,#16a34a) 35%,transparent)}
 /* Quote CMM: mappa P/N × settimane */
@@ -511,7 +510,7 @@ a.prod-dato:hover{background:var(--tbody-hover)}
 
 /* Pagina della quota: stato del processo, tolleranza cambiata, barre per OP */
 .prot-processo{font-weight:800}
-.prot-processo.is-deriva,.prot-processo.is-segnali{color:var(--warning-text,#a16207)}
+.prot-processo.is-segnali{color:var(--warning-text,#a16207)}
 .prot-processo.is-spostato{color:var(--danger)}
 .prot-processo.is-stabile{color:var(--success,#15803d)}
 .prot-nota-tol{margin:0 0 8px;padding:6px 10px;border:1px dashed var(--border);border-radius:8px;font-size:12.5px;color:var(--text-mid)}
@@ -554,7 +553,6 @@ a.prod-dato:hover{background:var(--tbody-hover)}
 .prod-vc-cella{text-align:center}
 .prod-vc-val{display:inline-block;font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;text-decoration:none;white-space:nowrap;background:color-mix(in srgb,var(--text-mid) 15%,transparent);color:var(--text-mid)}
 .prod-vc-val.is-fuori{background:var(--danger);color:#fff}
-.prod-vc-val.is-deriva{background:color-mix(in srgb,var(--warning) 20%,transparent);color:var(--warning)}
 .prod-legenda .prod-vc-val{margin:0 4px 0 10px}
 .prod-vc-cpk{display:block;font-size:11px;color:var(--text-mid);margin-top:2px}
 .prod-vc td:first-child{white-space:nowrap}
@@ -713,7 +711,6 @@ body.theme-dark .prot-rosso{color:#fca5a5}
 body.theme-dark .prot-giallo{color:var(--warning-text,#fcd34d)}
 body.theme-dark .prot-riga.is-fuori .prot-dev,body.theme-dark .prot-riga.is-fuori .prot-ecc,body.theme-dark .prot-riga.is-fuori .prot-usata,body.theme-dark .prot-riga.is-fuori .prot-mis{color:#fca5a5}
 body.theme-dark .prot-riga.is-limite .prot-dev,body.theme-dark .prot-riga.is-limite .prot-usata{color:var(--warning-text,#fcd34d)}
-body.theme-dark .prot-deriva{color:var(--warning-text,#fcd34d)}
 body.theme-dark .prot-graf .b,body.theme-dark .prot-graf .m{fill:var(--success,#16a34a)}
 body.theme-dark .is-limite .prot-graf .b,body.theme-dark .is-limite .prot-graf .m{fill:var(--warning,#d97706)}
 body.theme-dark .is-fuori .prot-graf .b,body.theme-dark .is-fuori .prot-graf .m{fill:#fca5a5}
@@ -734,7 +731,7 @@ body.theme-dark .prot-salute.is-wa{color:var(--warning-text,#fcd34d)}
 body.theme-dark .prot-cerca input{color:var(--text)}
 body.theme-dark .prot-carta .ctl{stroke:var(--info,#93c5fd)}
 body.theme-dark .prot-carta .segn1{stroke:#fca5a5}
-body.theme-dark .prot-processo.is-deriva,body.theme-dark .prot-processo.is-segnali{color:var(--warning-text,#fcd34d)}
+body.theme-dark .prot-processo.is-segnali{color:var(--warning-text,#fcd34d)}
 body.theme-dark .prot-processo.is-spostato{color:#fca5a5}
 body.theme-dark .prot-nodo .prot-n.is-ko{color:var(--danger-text,#fca5a5)}
 body.theme-dark .prot-nodo .prot-n.is-wa{color:var(--warning-text,#fcd34d)}

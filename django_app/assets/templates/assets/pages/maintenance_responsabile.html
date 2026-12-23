@@ -119,7 +119,7 @@ body.theme-dark .pn-item-asset{color:var(--pn-mid)}
 
 {% block assets_shell_toolbar %}
   {% comment %}In testata solo cio' che la barra di sezione non ha gia': i report storici (budget, export, PDF).{% endcomment %}
-  <a class="btn btn-secondary" href="{% url 'assets:reports' %}?scope=production">Report e budget</a>
+  <a class="btn btn-secondary" href="{% url 'assets:reports' %}?scope=production">Report</a>
 {% endblock %}
 
 {% block assets_shell_content %}
@@ -226,10 +226,10 @@ body.theme-dark .pn-item-asset{color:var(--pn-mid)}
     <div class="md-conflict" role="status"><p style="margin:0">Troppe manutenzioni da contare qui (oltre 3000 aperte o 1000 eseguite negli ultimi 120 giorni): questi numeri sono parziali. Per i totali usa Scadenze e Storico con i filtri.</p></div>
   {% endif %}
   <div class="md-kpis md-kpis--sub">
-    <a class="md-kpi {% if kpi.spare_below_min %}is-warn{% endif %}" href="{% url 'assets:spare_part_list' %}?sotto_scorta=1">
+    {% if kpi.ricambi_in_uso %}<a class="md-kpi {% if kpi.spare_below_min %}is-warn{% endif %}" href="{% url 'assets:spare_part_list' %}?sotto_scorta=1">
       <span class="md-kpi-label">Ricambi sotto scorta</span><span class="md-kpi-value">{{ kpi.spare_below_min }}</span>
       <span class="md-kpi-sub">giacenza alla scorta minima o sotto</span>
-    </a>
+    </a>{% endif %}
     <a class="md-kpi {% if kpi.conflicts %}is-warn{% endif %}" href="{% url 'assets:maintenance_coverage' %}">
       <span class="md-kpi-label">Conflitti</span><span class="md-kpi-value">{{ kpi.conflicts }}</span>
       <span class="md-kpi-sub">periodicita in contrasto</span>
