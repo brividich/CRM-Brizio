@@ -9,6 +9,10 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Formazione: più lezioni insieme dal calendario (23/12/2026)
+- **«+ Aggiungi lezioni»** nel dettaglio dell'edizione (`components/_aggiungi_lezioni.html`, `views_lezioni.py`, `services/formazione_lezioni.py`, `/anagrafica/formazione/sessioni/<id>/lezioni/insieme`): giorni scelti sul calendario o per giorno della settimana, orario/argomento/docente scritti una volta e modificabili riga per riga, avvisi su festivi, sovrapposizioni, sala e docente. Salva tutte le lezioni o nessuna, senza ricaricare la pagina. Sostituisce «Genera giornate» e «Aggiungi lezione» di quella pagina; il percorso «Prepara l'edizione» non cambia.
+- Test `anagrafica/tests_formazione_lezioni_insieme.py`. Nessuna migrazione, nessun `collectstatic`.
+
 ### Pacchetto più veloce e sqlparse 0.6.1 (22/12/2026)
 - **Release guard** (`tools/release_guard.ps1`): stessi controlli in circa 90 s invece di 6-7 minuti. Copertura ACL, validazione deploy e gate AI girano insieme, ognuno su una copia del DB di test (`PN_TEST_RUNTIME_DB` in `config/settings/test.py`); la copertura ACL si calcola una volta sola; `pip-audit` parte subito e legge le versioni fissate senza ricostruire un ambiente. Se un controllo fallisce si vedono solo le voci da sistemare; durata di ogni passo e totale in uscita.
 - **`secret_hygiene_check`**: file letti in parallelo e righe analizzate solo dove serve, stessi risultati (`core/test_secret_hygiene_check.py`).

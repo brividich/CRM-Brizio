@@ -44,6 +44,7 @@ from . import views_elearning_senza_accesso as views_senza_accesso
 from . import views_registro_corso
 from . import views_sessione_online
 from . import views_aula
+from . import views_lezioni
 from . import views_locandina
 from . import views_formazione_tipi
 from . import views_sorveglianza
@@ -885,6 +886,7 @@ urlpatterns = [
     # Lezioni inline nella sessione
     path("formazione/sessioni/<int:sessione_id>/lezioni/add", views.formazione_lezione_add, name="formazione_lezione_add"),
     # Generatore giornate: una lezione per giorno dell'intervallo, orario-tipo comune
+    path("formazione/sessioni/<int:sessione_id>/lezioni/insieme", views_lezioni.lezioni_insieme, name="formazione_lezioni_insieme"),
     path("formazione/sessioni/<int:sessione_id>/lezioni/genera", views.formazione_lezioni_genera, name="formazione_lezioni_genera"),
     # Divide gli iscritti già presenti in più gruppi logistici (edizione condivisa)
     path("formazione/sessioni/<int:sessione_id>/dividi-gruppi", views.formazione_sessione_dividi_gruppi, name="formazione_sessione_dividi_gruppi"),
