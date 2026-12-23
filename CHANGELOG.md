@@ -9,6 +9,10 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Setup Wizard: web.config si completa da solo (23/12/2026)
+- **Attivazione release** e nuovo pulsante **«Aggiorna web.config»** in Gestisci server (`deployment/setup_wizard.py`, `aggiorna_webconfig`): aggiungono i blocchi mancanti per le cartelle riservate di `/media/` leggendoli dal modello della release, con copia del file e senza toccare il resto. In produzione mancavano `assets_layouts`, `planimetrie_sorgenti` e `planimetrie_lettura`: le piante si aprivano senza login.
+- `SetupWizard.exe` da rigenerare; nessuna migrazione, nessun `collectstatic`. Test: `core/test_wizard_webconfig.py`.
+
 ### Correzioni: «Prova» delle fonti e Report conformità (23/12/2026)
 - **Registro accessi › Fonti › «Prova»**: non dà più errore 500 sotto IIS (`registro_log/sorgenti/windows.py`: `wevtutil` avviato con `stdin=DEVNULL`, prima WinError 6). La raccolta non era toccata.
 - **Report conformità** senza permesso: si torna alla home col messaggio invece dell'errore 500 (`report_conformita/views.py`, rimando `dashboard_home`). Nessuna migrazione, nessun `collectstatic`.
