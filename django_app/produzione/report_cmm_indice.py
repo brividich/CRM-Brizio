@@ -390,25 +390,29 @@ def giro(minuti: int | None = None) -> dict:
             tot[k] += s[k]
         if not s["completa"]:
             tot["da_finire"] += 1
-    # Anagrafica dei P/N: articoli nuovi dalla share e dagli OP, riepilogo del catalogo; Cpk dei P/N letti ora.
-    try:
-        from . import articoli
-
-        tot["articoli"] = articoli.sincronizza(cartelle)
-        lette_ora = [pn for pn, _p, _m in cartelle[: tot["cartelle"]]]   # le cartelle lette in questo giro
-        tot["analizzati"] = articoli.aggiorna_cpk(max(30.0, scadenza - time.monotonic() + 60), pn=lette_ora)
-        # poi gli altri P/N con l'analisi vecchia o mai fatta (Quote CMM legge questi numeri)
-        tot["analizzati"] += articoli.aggiorna_cpk(max(60.0, scadenza - time.monotonic() + 120))
-        tot["compresse"] = comprimi_vecchie(60)          # le analisi salvate nel vecchio formato, un po' per giro
-    except Exception:  # pragma: no cover - il catalogo non deve fermare la lettura dei report
-        logger.exception("report CMM: sincronizzazione degli articoli")
-    # OP ricavati dai report: registro di Controllo dimensionale (mai nell'elenco di Gestione anomalie)
+    # OP ricavati dai report: registro di Controllo dimensionale (mai nell'elenco di Gestione anomalie).
+    # Subito dopo la lettura: le analisi qui sotto possono occupare tutto il resto del giro
     try:
         from . import ordini_report
 
         tot["op_report"] = ordini_report.aggiorna()
     except Exception:  # il registro non deve fermare la lettura dei report
         logger.exception("report CMM: registro degli OP")
+    # Anagrafica dei P/N: articoli nuovi dalla share e dagli OP, riepilogo del catalogo; Cpk dei P/N letti ora.
+    try:
+        from . import articoli
+
+        tot["articoli"] = articoli.sincronizza(cartelle)
+        lette_ora = [pn for pn, _p, _m in cartelle[: tot["cartelle"]]]   # le cartelle lette in questo giro
+        # le analisi si fermano un minuto dopo la scadenza (14 minuti): a 15 il cluster chiude il lavoro a metà e il
+        # blocco del giro resterebbe per due ore
+        fine = scadenza + 60
+        tot["analizzati"] = articoli.aggiorna_cpk(fine - time.monotonic(), pn=lette_ora)
+        # poi gli altri P/N con l'analisi vecchia o mai fatta (Quote CMM legge questi numeri)
+        tot["analizzati"] += articoli.aggiorna_cpk(fine - time.monotonic())
+        tot["compresse"] = comprimi_vecchie(max(0.0, min(60.0, fine - time.monotonic())))          # le analisi salvate nel vecchio formato, un po' per giro
+    except Exception:  # pragma: no cover - il catalogo non deve fermare la lettura dei report
+        logger.exception("report CMM: sincronizzazione degli articoli")
     # Scheda 3D di Analisi quote: preparata in background per i programmi con report recenti (10 per giro)
     try:
         from . import calypso_3d

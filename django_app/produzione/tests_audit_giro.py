@@ -3,6 +3,7 @@ d'audit v6, 29/11/2026). Share e PDF sintetici."""
 from __future__ import annotations
 
 import os
+from unittest import mock
 
 from django.db import connection
 from django.db.models.signals import post_delete
@@ -29,6 +30,21 @@ def _scritture_cartella(queries) -> list[str]:
 
 
 class GiroSenzaAuditTests(ArchivioBase):
+    def test_registro_op_prima_delle_analisi_e_analisi_a_tempo(self):
+        """Le analisi possono riempire il giro (23/12/2026): gli OP si registrano prima e il tempo totale resta sotto i 15 minuti."""
+        ordine, tempi = [], []
+
+        def analisi(secondi, pn=None):
+            ordine.append("analisi")
+            tempi.append(secondi)
+            return 0
+
+        with mock.patch("produzione.ordini_report.aggiorna", side_effect=lambda: ordine.append("op") or {}), \
+                mock.patch("produzione.articoli.aggiorna_cpk", side_effect=analisi):
+            cmm.giro(13)
+        self.assertEqual(ordine, ["op", "analisi", "analisi"])
+        self.assertLessEqual(max(tempi), 14 * 60)
+
     def test_giro_e_analisi_non_scrivono_audit(self):
         for n in range(1, 4):
             self.scrivi(f"210_OP-2026-100_ZPN_SN00{n}_A.pdf", _pdf_report_sintetico(f"SN00{n}"))
