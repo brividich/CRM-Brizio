@@ -9,6 +9,10 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Correzioni: «Prova» delle fonti e Report conformità (23/12/2026)
+- **Registro accessi › Fonti › «Prova»**: non dà più errore 500 sotto IIS (`registro_log/sorgenti/windows.py`: `wevtutil` avviato con `stdin=DEVNULL`, prima WinError 6). La raccolta non era toccata.
+- **Report conformità** senza permesso: si torna alla home col messaggio invece dell'errore 500 (`report_conformita/views.py`, rimando `dashboard_home`). Nessuna migrazione, nessun `collectstatic`.
+
 ## 1.41.0 - 2026-12-23
 
 ### Release: versione 1.41.0

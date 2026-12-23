@@ -111,7 +111,7 @@ def index(request):
     aree = _aree_consentite(request)
     if not aree:
         messages.error(request, "Non hai accesso ai Report conformità.")
-        return redirect("dashboard:dashboard")
+        return redirect("dashboard_home")
     norma = request.GET.get("norma", "")
     if norma not in NORME:
         norma = ""
@@ -148,7 +148,7 @@ def copertura(request):
     aree = _aree_consentite(request)
     if not aree:
         messages.error(request, "Non hai accesso ai Report conformità.")
-        return redirect("dashboard:dashboard")
+        return redirect("dashboard_home")
     norma = request.GET.get("norma", "")
     if norma not in NORME:
         norma = NORME[0]
@@ -316,7 +316,7 @@ def riesame(request):
     aree = _aree_consentite(request)
     if not aree:
         messages.error(request, "Non hai accesso ai Report conformità.")
-        return redirect("dashboard:dashboard")
+        return redirect("dashboard_home")
     from sistema_gestione.services.riesame import argomento_per_report
 
     params = ReportParams.from_querydict(request.GET)
