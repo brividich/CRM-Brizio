@@ -42,6 +42,7 @@ body.theme-dark .ag a{color:var(--link,#93c5fd)}
     <a href="#scadenze-amministrative">Scadenze amministrative</a>
     <a href="#sposta-nei-piani">Spostare le scadenze nei piani</a>
     <a href="#impianti">Scheda dell'impianto</a>
+    <a href="#registra-verifiche">Verifiche: registrare e stampare in fretta</a>
     <a href="#verifiche-collegate">Verifiche impianti, ditta e «Registra»</a>
     <a href="#registra-insieme">Registrare insieme su più asset</a>
     <a href="#fatta-oggi">«Fatta oggi» e segnalazione dal QR</a>
@@ -244,13 +245,24 @@ body.theme-dark .ag a{color:var(--link,#93c5fd)}
       <p class="ag-note">I rilievi sono quelli dell'ultima verifica di ogni tipo e restano segnalazioni. Impianti e documenti li modifica chi configura la manutenzione.</p>
     </section>
 
+    <section class="ag-sec" id="registra-verifiche">
+      <h2>Verifiche periodiche: registrare e stampare in fretta</h2>
+      <ul>
+        <li><strong>Elenco</strong>: una lista sola, le più urgenti in cima. «Per impianto» e «Per categoria» la dividono. Sopra restano solo i fogli in attesa e le scansioni da confermare.</li>
+        <li><strong>Una verifica</strong>: <span class="ag-btn">Registra</span> apre una finestra, anche dalla scheda dell'impianto e della verifica. Trascina il rapportino, controlla data ed esito e conferma: ditta e tecnico sono quelli dell'ultima volta. «Altri campi» apre la pagina completa.</li>
+        <li><strong>Tante verifiche</strong>: <span class="ag-btn">Registra più PDF</span>. Trascina i file, uno per verifica: il portale propone la verifica dal nome (confrontandolo con i documenti già caricati) e la data, se è scritta per intero. Con solo mese e anno il giorno lo scegli tu. Una verifica già registrata in quella data non si registra due volte.</li>
+        <li><strong>Fogli per il tecnico</strong>: <span class="ag-btn">Stampa</span> sulla riga, oppure spunta più verifiche e <span class="ag-btn">Stampa i fogli</span>: esce un PDF solo. Un foglio già stampato e non ancora tornato si ristampa uguale. La checklist non ha il QR: allegala quando registri.</li>
+        <li><strong>Checklist senza voci</strong>: le righe sono gli asset della categoria nominata nella verifica (es. «Verifica trimestrale scale» elenca tutte le scale), altrimenti quelli dell'impianto. Se scrivi delle voci in Modifica, valgono quelle.</li>
+      </ul>
+    </section>
+
     <section class="ag-sec" id="verifiche-collegate">
       <h2>Verifiche impianti, ditta e «Registra»</h2>
       <ul>
-        <li><strong>Visita della ditta</strong>: in Verifiche periodiche &rsaquo; <span class="ag-btn">Registra</span>, sotto «Quando e chi», compaiono gli ingressi del fornitore della verifica dal GuestPortal, da tre giorni prima a un giorno dopo la data della verifica. Quelli del giorno sono già spuntati; cambiando data o fornitore l'elenco si aggiorna da solo. In «Altre ditte entrate il …» ci sono le altre ditte del giorno. Alla registrazione gli ingressi spuntati si collegano alla verifica. Dalla verifica registrata il riquadro «Presenze in azienda della ditta» collega o toglie ingressi anche dopo, come negli OdL.</li>
+        <li><strong>Visita della ditta</strong>: in Verifiche periodiche &rsaquo; <span class="ag-btn">Registra</span> compaiono gli ingressi del fornitore della verifica dal GuestPortal, da tre giorni prima a un giorno dopo la data della verifica. Quelli del giorno sono già spuntati; cambiando data o fornitore l'elenco si aggiorna da solo. In «Altre ditte entrate il …» ci sono le altre ditte del giorno. Alla registrazione gli ingressi spuntati si collegano alla verifica. Dalla verifica registrata il riquadro «Presenze in azienda della ditta» collega o toglie ingressi anche dopo, come negli OdL.</li>
         <li><strong>Da Accessi esterni</strong>: <span class="ag-btn">Collega</span> su un ingresso elenca anche le verifiche impianti (filtro «Verifiche impianti»): quelle eseguite a tre giorni dall'ingresso e quelle della ditta nel mese. La ricerca si aggiorna mentre scrivi.</li>
         <li><strong>Verifica che adempie una scadenza amministrativa</strong> (es. verifica SAT di un carroponte): nella verifica &rsaquo; Modifica, campo <strong>«Scadenza amministrativa che adempie»</strong>. Registrando la verifica la scadenza si rinnova da sola con la stessa data della verifica e i suoi documenti (nell'elenco delle scadenze compare l'esecuzione «Dalla verifica impianto …»). Una verifica più vecchia dell'ultima esecuzione non la riporta indietro. Nei calendari e negli scadenzari la voce compare <strong>una volta sola</strong>, come scadenza amministrativa, con <span class="ag-btn">Registra</span> che apre la registrazione della verifica.</li>
-        <li><strong>Chiudere e rinnovare scadenze amministrative registrando la verifica</strong>: nella registrazione, sotto «Visita della ditta», il campo <strong>«Scadenze amministrative da chiudere e rinnovare»</strong> (si cerca scrivendo; prima quelle dell'asset dell'impianto, la scadenza collegata è già scelta). Ognuna registra l'esecuzione con la data e i documenti della verifica e passa alla prossima data: la sua periodicità, altrimenti quella della verifica; senza nessuna delle due si chiude. Togliendo la scadenza collegata, questa volta non si rinnova.</li>
+        <li><strong>Chiudere e rinnovare scadenze amministrative registrando la verifica</strong>: nella pagina completa («Altri campi»), sotto «Visita della ditta», il campo <strong>«Scadenze amministrative da chiudere e rinnovare»</strong> (si cerca scrivendo; prima quelle dell'asset dell'impianto, la scadenza collegata è già scelta). Ognuna registra l'esecuzione con la data e i documenti della verifica e passa alla prossima data: la sua periodicità, altrimenti quella della verifica; senza nessuna delle due si chiude. Togliendo la scadenza collegata, questa volta non si rinnova.</li>
         <li>Se verifica e scadenza non sono allineate (date diverse, asset diverso, scadenza non più attiva) la scheda della verifica mostra l'avviso giallo «Verifica e scadenza amministrativa non allineate».</li>
         <li><strong>Scadenzario</strong>: la scheda <strong>«Verifiche impianti»</strong> elenca le verifiche in scadenza; ogni riga di scadenze amministrative e verifiche ha <span class="ag-btn">Registra</span>. Il filtro Fornitore vale anche su queste righe (confronta il nome dell'ente o della ditta); il filtro Esecuzione separa interne ed esterne.</li>
         <li><strong>Da fare</strong>: il blocco <strong>«Scadenze amministrative e verifiche impianti»</strong> mostra quelle scadute o entro 30 giorni, con <span class="ag-btn">Registra</span>.</li>

@@ -234,6 +234,8 @@ urlpatterns = [
     path("api/assets/dashboard/config/", views.api_asset_dashboard_save_config, name="api_dashboard_save_config"),
     # --- Verifiche periodiche sugli impianti (docs/ai/VERIFICHE_PERIODICHE.md) ---
     path("assets/manutenzione/verifiche-impianti/", views_verifiche.periodic_check_list, name="periodic_check_list"),
+    path("assets/manutenzione/verifiche-impianti/registra-pdf/", views_verifiche.periodic_check_batch, name="periodic_check_batch"),
+    path("assets/manutenzione/verifiche-impianti/fogli/", views_verifiche.periodic_check_sheets, name="periodic_check_sheets"),
     path("assets/manutenzione/verifiche-impianti/impianti/", views_verifiche.periodic_check_systems, name="periodic_check_systems"),
     path("assets/manutenzione/verifiche-impianti/impianti/<int:system_id>/", views_verifiche.periodic_check_system_detail, name="periodic_check_system_detail"),
     path(

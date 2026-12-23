@@ -298,7 +298,11 @@ GUIDA = {
                     "In testata della scheda asset «Registra ▾» elenca cosa si può registrare su quella macchina: manutenzioni, "
                     "scadenze amministrative, verifiche degli impianti collegati all'asset e nuovo intervento straordinario. "
                     "Anche le righe di «Scadenze di questo asset» hanno «Registra».",
-                    "Verifiche periodiche → «Registra»: sotto «Quando e chi» la «Visita della ditta» propone gli ingressi del "
+                    "Verifiche periodiche: l'elenco è per scadenza. «Registra» apre una finestra (rapportino, data, esito; ditta e "
+                    "tecnico dell'ultima volta). «Registra più PDF»: trascini i rapportini e il portale propone verifica e data dal "
+                    "nome del file. «Stampa» fa il foglio per il tecnico, anche di più verifiche spuntate in un PDF solo. Una "
+                    "checklist senza voci elenca gli asset (es. tutte le scale).",
+                    "Verifiche periodiche → «Registra»: la «Visita della ditta» propone gli ingressi del "
                     "fornitore dal GuestPortal (da tre giorni prima a un giorno dopo la verifica; quelli del giorno già spuntati) "
                     "e alla registrazione li collega alla verifica. Dalla verifica registrata si collegano anche dopo.",
                     "Una verifica può adempiere una scadenza amministrativa (es. verifica SAT): campo «Scadenza amministrativa "

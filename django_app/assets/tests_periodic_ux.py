@@ -1,4 +1,4 @@
-"""Verifiche periodiche: categorie, «Cosa fare adesso», schede della verifica anche
+"""Verifiche periodiche: categorie, elenco per scadenza, schede della verifica anche
 sulla singola verifica, testata sotto la barra del modulo."""
 
 from __future__ import annotations
@@ -55,17 +55,15 @@ class VerificheUxTests(TestCase):
         page = self._list(raggruppa="categoria")
         self.assertEqual([g["name"] for g in page.context["groups"]], ["Antincendio", "Senza categoria"])
 
-    def test_cosa_fare_adesso(self):
+    def test_scadute_in_cima_senza_doppioni(self):
         session = PeriodicCheckSession.objects.create(
             check_type=self.plain, performed_on=timezone.localdate(), outcome=PeriodicCheckSession.OUTCOME_REMARKS)
         PeriodicCheckResult.objects.create(session=session, label="Picchetto corroso",
                                            kind=PeriodicCheckResult.KIND_REMARK, result=PeriodicCheckResult.RESULT_KO)
-        todo = self._list().context["todo"]
-        kinds = {(row["kind"], row["title"]) for row in todo}
-        self.assertIn(("Scaduta", "Estintori"), kinds)
-        # I rilievi si segnalano sulla riga, non sono una cosa da fare (niente OdL da aprire).
-        self.assertNotIn("Terra", {row["title"] for row in todo})
-        self.assertEqual(todo[0]["tone"], "danger")
+        page = self._list()
+        # La scaduta e' gia' in cima all'elenco, i rilievi sulla riga: nessun doppione in «Da completare».
+        self.assertEqual(page.context["todo"], [])
+        self.assertEqual([r["type"].name for g in page.context["groups"] for r in g["rows"]], ["Estintori", "Terra"])
         self.assertContains(self._list(), "1 rilievo</span>")
 
     def test_singola_verifica_ha_le_schede_e_la_testata_sotto_la_barra(self):

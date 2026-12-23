@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Verifiche periodiche: registrare, trovare e stampare in fretta (23/12/2026)
+- **Registra** in una finestra dall'elenco, dalla scheda impianto e dalla scheda verifica: rapportino, data, esito; ditta e tecnico dell'ultima volta (`partials/periodic_check_register_form.html`, `periodic_check_finestra.html`).
+- **Registra più PDF**: verifica e data proposte dal nome dei file, un esito per riga, nessun doppione nella stessa data (`services/verifiche_rapide.py`, `views_verifiche.periodic_check_batch`).
+- **Elenco** unico per scadenza; «Da completare» solo per fogli in attesa e scansioni da confermare.
+- **Stampa**: foglio anche per le checklist, più verifiche in un PDF, ristampa dello stesso foglio invece di uno nuovo. Le checklist senza voci usano gli asset (scale, armadi). `collectstatic`, nessuna migrazione.
+
 ### Formazione: più lezioni insieme dal calendario (23/12/2026)
 - **«+ Aggiungi lezioni»** nel dettaglio dell'edizione (`components/_aggiungi_lezioni.html`, `views_lezioni.py`, `services/formazione_lezioni.py`, `/anagrafica/formazione/sessioni/<id>/lezioni/insieme`): giorni scelti sul calendario o per giorno della settimana, orario/argomento/docente scritti una volta e modificabili riga per riga, avvisi su festivi, sovrapposizioni, sala e docente. Salva tutte le lezioni o nessuna, senza ricaricare la pagina. Sostituisce «Genera giornate» e «Aggiungi lezione» di quella pagina.
 - **Stessa finestra in «Prepara l'edizione» → Giornate** (`_prepara_giornate.html`, `_prepara_giornate_zone.html`, `views_sessione_prepara.py`): sostituisce «Genera le giornate» e «Aggiungi una giornata singola».

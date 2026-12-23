@@ -294,6 +294,10 @@ def build_measure_sheet(
     fields: list[dict],
     printed_on: date | None = None,
     blank_rows: int = 4,
+    legend: str = "Scrivi i valori misurati; spunta «Da sostituire» e scrivi una nota dove serve.",
+    label_w: float = 150.0,
+    extra: tuple = (("Da sostituire", 46.0), ("Note", 96.0)),
+    check_columns: tuple = ("Da sostituire",),
 ) -> bytes:
     """Foglio A4 delle verifiche a misure: griglia punti × grandezze da compilare a mano,
     con la soglia sotto ogni colonna. Piu' pagine se servono, ognuna col suo QR.
@@ -307,8 +311,6 @@ def build_measure_sheet(
     per_page = max(1, int((bottom - top - head_h) // MEASURE_ROW_H))
     pages = [rows[i:i + per_page] for i in range(0, len(rows), per_page)] or [[]]
     left, right = PLAN_MARGIN, SHEET_W - PLAN_MARGIN
-    label_w = 150.0
-    extra = [("Da sostituire", 46.0), ("Note", 96.0)]
     value_w = max(40.0, (right - left - label_w - sum(w for _, w in extra)) / max(1, len(fields)))
     columns = [("Punto", label_w, "")] + [(f["label"], value_w, f"{f.get('unit', '')} {f.get('range', '')}".strip()) for f in fields]
     columns += [(label, width, "") for label, width in extra]
@@ -318,7 +320,7 @@ def build_measure_sheet(
         page = out.new_page(width=SHEET_W, height=SHEET_H)
         _draw_frame(
             page, title=title, subtitle=subtitle, token=token, printed_on=printed_on,
-            legend="Scrivi i valori misurati; spunta «Da sostituire» e scrivi una nota dove serve.",
+            legend=legend,
             page_label=f"pagina {index + 1} di {len(pages)}" if len(pages) > 1 else "",
         )
         x = left
@@ -336,8 +338,8 @@ def build_measure_sheet(
                 cell = fitz.Rect(x, y, x + width, y + MEASURE_ROW_H)
                 page.draw_rect(cell, color=(0.45, 0.45, 0.45), width=0.4)
                 if col_index == 0 and label:
-                    page.insert_textbox(cell + (3, 4, -3, -1), label, fontsize=7, fontname="helv", color=(0, 0, 0))
-                if _label == "Da sostituire":
+                    _fit_text(page, cell + (3, 4, -3, 2), label, size=7, font="helv")
+                if _label in check_columns:
                     box = fitz.Rect(cell.x0 + width / 2 - 4.5, cell.y0 + 4, cell.x0 + width / 2 + 4.5, cell.y0 + 13)
                     page.draw_rect(box, color=(0.2, 0.2, 0.2), width=0.6)
                 x += width
@@ -345,6 +347,18 @@ def build_measure_sheet(
     data = out.tobytes(deflate=True, garbage=3)
     out.close()
     return data
+
+
+def build_checklist_sheet(*, title: str, subtitle: str, rows: list[str]) -> bytes:
+    """Checklist da compilare a mano: OK / Non OK / N/A e nota per ogni voce o asset."""
+    caselle = ("OK", "Non OK", "N/A")
+    larghezza_nota = 150.0
+    return build_measure_sheet(
+        title=title, subtitle=subtitle, rows=rows, fields=[], blank_rows=2,
+        legend="Una spunta per riga; scrivi una nota dove non va.",
+        label_w=SHEET_W - 2 * PLAN_MARGIN - larghezza_nota - 38.0 * len(caselle),
+        extra=(*((c, 38.0) for c in caselle), ("Note", larghezza_nota)), check_columns=caselle,
+    )
 
 
 def build_sheet(
