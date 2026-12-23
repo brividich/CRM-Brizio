@@ -35,7 +35,7 @@
           <td class="md-nowrap">{% if r.type.next_due_date %}{{ r.type.next_due_date|date:"d/m/Y" }}{% else %}—{% endif %}</td>
           <td class="md-nowrap">{% if r.last %}<a href="{% url 'assets:periodic_check_session_detail' r.last.id %}">{{ r.last.performed_on|date:"d/m/Y" }}</a><span class="md-sub">{{ r.last.get_outcome_display }}</span>{% else %}—{% endif %}</td>
           <td>{{ r.type.performer_label|default:"—" }}</td>
-          <td class="md-right">{% if can_register %}<a class="btn btn-sm btn-primary" href="{% url 'assets:periodic_check_register' r.type.id %}">Registra</a>{% endif %}</td>
+          <td class="md-right">{% if can_register %}<a class="btn btn-sm btn-primary" href="{% url 'assets:periodic_check_register' r.type.id %}" data-pc-registra="{{ r.type.name }}">Registra</a>{% endif %}</td>
         </tr>{% endfor %}
       </tbody></table></div>
     {% else %}<p class="md-empty">Nessuna verifica su questo impianto.{% if can_configure %} <a href="{% url 'assets:periodic_check_type_create' %}">Aggiungila</a>.{% endif %}</p>{% endif %}
@@ -136,4 +136,6 @@
     {% else %}<p class="md-empty">Nessuna verifica registrata.</p>{% endif %}
   </section>
 </div>
+{% if can_register %}{% include "assets/partials/periodic_check_form_js.html" %}
+{% include "assets/partials/periodic_check_finestra.html" %}{% endif %}
 {% endblock %}

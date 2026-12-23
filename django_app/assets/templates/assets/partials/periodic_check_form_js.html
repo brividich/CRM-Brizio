@@ -2,7 +2,17 @@
 <script>
 (function () {
   // Caricamento file: mostra cosa e' stato scelto, anche per trascinamento.
-  document.querySelectorAll("[data-pc-drop]").forEach(function (input) {
+  window.pcPrepara = function (radice) {
+  // I rilievi servono solo se l'esito non è «Conforme».
+  radice.querySelectorAll("[data-pc-reg]").forEach(function (form) {
+    var riquadro = form.querySelector("[data-pc-rilievi]");
+    function mostra() {
+      var esito = form.querySelector("input[name=outcome]:checked");
+      riquadro.hidden = !!esito && esito.value === "OK" && !riquadro.querySelector("textarea").value.trim();
+    }
+    form.addEventListener("change", mostra); mostra();
+  });
+  radice.querySelectorAll("[data-pc-drop]").forEach(function (input) {
     var zone = input.closest(".pc-drop");
     var names = zone && zone.querySelector("[data-pc-drop-names]");
     var initial = names ? names.textContent : "";
@@ -19,6 +29,8 @@
       zone.addEventListener(name, function () { zone.classList.remove("is-over"); });
     });
   });
+  };
+  window.pcPrepara(document);
 
   // Form del tipo di verifica: le voci servono solo alla checklist, i tipi di segnalazione alla planimetria.
   var methods = document.querySelectorAll("input[name=method]");

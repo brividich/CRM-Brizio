@@ -127,7 +127,9 @@ class CartellaTests(TestCase):
         self.assertContains(page, "caricato-p2.pdf")
         self.assertNotContains(page, "{#")
         log = PeriodicCheckIntakeLog.objects.get(outcome=PeriodicCheckIntakeLog.OUTCOME_UNMATCHED)
-        self.assertEqual(self.client.get(reverse("assets:periodic_check_intake_scan", args=[log.id])).status_code, 200)
+        scansione = self.client.get(reverse("assets:periodic_check_intake_scan", args=[log.id]))
+        self.assertEqual(scansione.status_code, 200)
+        b"".join(scansione.streaming_content)  # letto fino in fondo si chiude: su Windows un file aperto non si cancella
         response = self.client.post(url, {"action": "assign", "log_id": log.id, "session_id": other.id})
         self.assertRedirects(response, reverse("assets:periodic_check_session_detail", args=[other.id]),
                              fetch_redirect_response=False)

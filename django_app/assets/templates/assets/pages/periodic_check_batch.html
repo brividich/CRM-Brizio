@@ -1,0 +1,98 @@
+{% extends "assets/base_shell.html" %}
+
+{% block title %}Registra più PDF — Verifiche periodiche{% endblock %}
+
+{% block assets_shell_head %}{% include "assets/components/periodic_check_styles.html" %}{% endblock %}
+
+{% block assets_shell_title %}Registra più PDF{% endblock %}
+{% block assets_shell_toolbar %}
+  <a class="btn btn-secondary" href="{% url 'assets:periodic_check_list' %}">‹ Tutte le verifiche</a>
+  <a class="btn btn-secondary" href="{% url 'assets:guida' %}#registra-verifiche">? Guida</a>
+{% endblock %}
+
+{% block assets_shell_content %}
+<div class="md-page" data-pc-batch data-registra="{% url 'assets:periodic_check_register' 0 %}">
+  {% csrf_token %}
+  <label class="pc-drop pc-drop--grande" for="pc-batch-file">
+    <input id="pc-batch-file" type="file" multiple accept=".pdf,image/*">
+    <span class="pc-drop-icon" aria-hidden="true">⇪</span>
+    <span class="pc-drop-text"><strong>Trascina qui i rapportini</strong>, uno per verifica<small>Verifica e data si propongono dal nome del file: controllale prima di registrare.</small></span>
+  </label>
+  <section class="md-section" data-pc-righe hidden>
+    <div class="md-scroll"><table class="md-table pc-table pc-batch" data-fm-table-skip="1">
+      <thead><tr><th>File</th><th>Verifica</th><th>Data</th><th>Esito</th><th></th></tr></thead>
+      <tbody></tbody>
+    </table></div>
+    <div class="md-form-actions pc-form-actions"><button type="button" class="btn btn-primary" data-pc-tutte>Registra</button><span class="pc-muted" data-pc-stato role="status"></span></div>
+  </section>
+  <template data-pc-modello><tr>
+    <td class="pc-batch-file"><a target="_blank" rel="noopener"></a><span class="md-sub"></span></td>
+    <td><select data-c="tipo" aria-label="Verifica"><option value="">Scegli la verifica</option>{% for t in tipi %}<option value="{{ t.id }}">{{ t.name }} — {{ t.system.name }}</option>{% endfor %}</select></td>
+    <td><input type="date" data-c="data" aria-label="Data della verifica"></td>
+    <td><select data-c="esito" aria-label="Esito">{% for v, l in esiti %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select><input type="text" data-c="rilievi" placeholder="Cosa non va" aria-label="Rilievi" hidden></td>
+    <td class="md-right"><button type="button" class="btn btn-secondary btn-sm" data-c="togli">Togli</button></td>
+  </tr></template>
+</div>
+<script>
+(function () {
+  var pag = document.querySelector("[data-pc-batch]"), scelta = document.getElementById("pc-batch-file");
+  var corpo = pag.querySelector("tbody"), sezione = pag.querySelector("[data-pc-righe]"), stato = pag.querySelector("[data-pc-stato]");
+  var bottone = pag.querySelector("[data-pc-tutte]"), modello = pag.querySelector("[data-pc-modello]");
+  var csrf = pag.querySelector("[name=csrfmiddlewaretoken]").value, righe = [];
+  function el(r, n) { return r.tr.querySelector('[data-c="' + n + '"]'); }
+  function nota(r, testo, tono) { var s = r.tr.querySelector(".md-sub"); s.textContent = testo; s.className = "md-sub" + (tono ? " is-" + tono : ""); }
+  function aggiorna() {
+    var aperte = righe.filter(function (r) { return !r.fatta; });
+    sezione.hidden = !righe.length;
+    bottone.hidden = !aperte.length;
+    bottone.textContent = aperte.length === 1 ? "Registra 1 verifica" : "Registra " + aperte.length + " verifiche";
+  }
+  function aggiungi(files) {
+    files = Array.prototype.slice.call(files, 0, 50);
+    if (!files.length) return;
+    var nuove = files.map(function (f) {
+      var tr = modello.content.firstElementChild.cloneNode(true), a = tr.querySelector("a"), r = {file: f, tr: tr};
+      a.textContent = f.name; a.href = URL.createObjectURL(f);
+      corpo.appendChild(tr); righe.push(r);
+      el(r, "togli").addEventListener("click", function () { tr.remove(); righe.splice(righe.indexOf(r), 1); aggiorna(); });
+      el(r, "esito").addEventListener("change", function () { el(r, "rilievi").hidden = this.value === "OK"; });
+      return r;
+    });
+    aggiorna();
+    fetch("?" + nuove.map(function (r) { return "nome=" + encodeURIComponent(r.file.name); }).join("&"), {credentials: "same-origin", headers: {"X-Requested-With": "XMLHttpRequest"}})
+      .then(function (x) { return x.json(); }).then(function (d) {
+        d.righe.forEach(function (p, i) {
+          if (p.tipo && !el(nuove[i], "tipo").value) el(nuove[i], "tipo").value = p.tipo;
+          if (p.data && !el(nuove[i], "data").value) el(nuove[i], "data").value = p.data;
+          nota(nuove[i], [p.tipo ? "" : "Verifica non riconosciuta: sceglila.", p.nota].filter(Boolean).join(" "));
+        });
+      }).catch(function () { nuove.forEach(function (r) { nota(r, "Scegli verifica e data."); }); });
+  }
+  scelta.addEventListener("change", function () { aggiungi(scelta.files); scelta.value = ""; });
+  function registra(r) {
+    if (!el(r, "tipo").value || !el(r, "data").value) { nota(r, "Mancano la verifica o la data.", "ko"); return Promise.resolve(false); }
+    var dati = new FormData();
+    dati.append("csrfmiddlewaretoken", csrf); dati.append("files", r.file);
+    dati.append("performed_on", el(r, "data").value); dati.append("outcome", el(r, "esito").value);
+    dati.append("remarks_text", el(r, "esito").value === "OK" ? "" : el(r, "rilievi").value);
+    nota(r, "Registrazione…");
+    return fetch(pag.dataset.registra.replace("/0/", "/" + el(r, "tipo").value + "/"), {method: "POST", body: dati, credentials: "same-origin", headers: {"X-Verifica": "insieme"}})
+      .then(function (x) { return x.json(); }).then(function (d) {
+        if (!d.ok) { nota(r, d.errori.join(" "), "ko"); return false; }
+        r.fatta = true;
+        r.tr.querySelectorAll("select,input").forEach(function (c) { c.disabled = true; });
+        var b = el(r, "togli"), a = document.createElement("a");
+        a.className = "btn btn-secondary btn-sm"; a.href = d.url; a.textContent = "Apri"; b.replaceWith(a);
+        nota(r, "✓ " + d.messaggi.join(" "), "ok"); return true;
+      }).catch(function () { nota(r, "Non registrata: ricarica la pagina e riprova.", "ko"); return false; });
+  }
+  bottone.addEventListener("click", function () {
+    var aperte = righe.filter(function (r) { return !r.fatta; }), fatte = 0;
+    bottone.disabled = true;
+    aperte.reduce(function (p, r) { return p.then(function () { return registra(r); }).then(function (ok) { if (ok) fatte += 1; }); }, Promise.resolve())
+      .then(function () { bottone.disabled = false; stato.textContent = fatte + " registrate" + (fatte < aperte.length ? ", " + (aperte.length - fatte) + " da correggere" : ""); aggiorna(); });
+  });
+  window.addEventListener("beforeunload", function (e) { if (righe.some(function (r) { return !r.fatta; })) e.preventDefault(); });
+})();
+</script>
+{% endblock %}
