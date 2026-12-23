@@ -1,6 +1,7 @@
 """Scheda impianto: stato, verifiche, rilievi, fascicolo, ditte, storico e costi in una pagina."""
 from __future__ import annotations
 
+import unicodedata
 from datetime import timedelta
 from decimal import Decimal
 
@@ -8,6 +9,9 @@ from django.db.models import Q, Sum
 from django.utils import timezone
 
 from ..models import (
+    Asset,
+    AssetCategory,
+    AssetDocument,
     AssetAdministrativeDeadlineCompletion,
     MaintenanceOccurrence,
     PeriodicCheckResult,
@@ -19,16 +23,63 @@ from ..models import (
 from . import periodic_checks as checks
 
 PREAVVISO_DOCUMENTI = 30
+MAX_RIGHE = 20
 _ORDINE = [checks.STATE_OVERDUE, checks.STATE_DUE_SOON, checks.STATE_UNSCHEDULED, checks.STATE_OK]
 
 
 def q_impianto_di(asset_id: int, prefisso: str = "") -> Q:
-    """Impianti che coprono un asset: come principale o fra gli altri collegati."""
-    return Q(**{f"{prefisso}asset_id": asset_id}) | Q(**{f"{prefisso}assets": asset_id})
+    """Impianti che coprono un asset: come principale, fra gli altri collegati o con la sua categoria."""
+    return (Q(**{f"{prefisso}asset_id": asset_id}) | Q(**{f"{prefisso}assets": asset_id})
+            | Q(**{f"{prefisso}asset_category__assets": asset_id}))
+
+
+def asset_dell_impianto(system: PeriodicCheckSystem):
+    """Principale, collegati a mano e asset in uso della categoria."""
+    return Asset.objects.filter(
+        Q(pk=system.asset_id) | Q(pk__in=system.assets.order_by().values("pk"))
+        | (Q(asset_category_id=system.asset_category_id) & ~Q(status=Asset.STATUS_RETIRED)
+           if system.asset_category_id else Q(pk__in=[]))
+    )
 
 
 def copre(system: PeriodicCheckSystem, asset_id: int) -> bool:
-    return system.asset_id == asset_id or system.assets.filter(pk=asset_id).exists()
+    return asset_dell_impianto(system).filter(pk=asset_id).exists()
+
+
+def chiave_nome(nome: str) -> str:
+    """Nome confrontabile: maiuscole, accenti, spazi e il refuso «anticendio» non contano."""
+    testo = unicodedata.normalize("NFKD", nome or "").encode("ascii", "ignore").decode().casefold()
+    return " ".join(testo.replace("anticendio", "antincendio").split())
+
+
+def collega_per_nome(system: PeriodicCheckSystem) -> bool:
+    """Collega l'asset e la categoria che si chiamano come l'impianto. Non cambia i collegamenti gia' scelti."""
+    chiave, campi = chiave_nome(system.name), []
+    if not system.asset_category_id:
+        trovate = [pk for pk, n in AssetCategory.objects.filter(is_active=True).values_list("pk", "label") if chiave_nome(n) == chiave]
+        if len(trovate) == 1:
+            system.asset_category_id = trovate[0]
+            campi.append("asset_category")
+    if not system.asset_id:
+        trovati = [pk for pk, n in Asset.objects.exclude(status=Asset.STATUS_RETIRED).values_list("pk", "name") if chiave_nome(n) == chiave]
+        if len(trovati) == 1:
+            system.asset_id = trovati[0]
+            campi.append("asset")
+    if campi:
+        system.save(update_fields=[*campi, "updated_at"])
+    return bool(campi)
+
+
+def voci_unite() -> dict[str, dict[int, PeriodicCheckSystem]]:
+    """Per il menu: categorie e asset che hanno lo stesso nome del loro impianto."""
+    unite: dict[str, dict[int, PeriodicCheckSystem]] = {"categorie": {}, "asset": {}}
+    for s in PeriodicCheckSystem.objects.filter(is_active=True).select_related("asset", "asset_category"):
+        chiave = chiave_nome(s.name)
+        if s.asset_category_id and chiave_nome(s.asset_category.label) == chiave:
+            unite["categorie"][s.asset_category_id] = s
+        if s.asset_id and chiave_nome(s.asset.name) == chiave:
+            unite["asset"][s.asset_id] = s
+    return unite
 
 
 def stato_documento(doc, oggi) -> str:
@@ -88,7 +139,7 @@ def scheda(system: PeriodicCheckSystem, asset_visibili=None) -> dict:
         stato = checks.type_state(tipo, oggi)
         righe.append({"type": tipo, "state": stato, "state_label": checks.STATE_LABELS[stato], "last": ultime.get(tipo.id)})
     righe.sort(key=lambda r: (_ORDINE.index(r["state"]), r["type"].next_due_date or oggi))
-    asset = {a.pk: a for a in system.assets.order_by("asset_tag", "name")}
+    asset = {a.pk: a for a in asset_dell_impianto(system).order_by("asset_tag", "name")}
     if system.asset_id:
         asset = {system.asset_id: system.asset, **asset}
     if asset_visibili is not None:
@@ -112,6 +163,7 @@ def scheda(system: PeriodicCheckSystem, asset_visibili=None) -> dict:
         ),
         "documenti": documenti,
         "asset": list(asset.values()),
+        **_documenti_e_ticket(list(asset)),
         "ditte": list(ditte.values()),
         "storico": list(
             PeriodicCheckSession.objects.filter(check_type__system=system, status=PeriodicCheckSession.STATUS_CONFIRMED)
@@ -119,6 +171,24 @@ def scheda(system: PeriodicCheckSystem, asset_visibili=None) -> dict:
         ),
         "costi": costi(list(asset), dal),
         "oggi": oggi,
+    }
+
+
+def _documenti_e_ticket(asset_ids: list[int]) -> dict:
+    """Documenti e ticket degli asset dell'impianto (solo quelli visibili a chi guarda)."""
+    from tickets.models import StatoTicket, Ticket
+
+    documenti = AssetDocument.objects.filter(asset_id__in=asset_ids)
+    ticket = Ticket.objects.filter(asset_id__in=asset_ids)
+    chiusi = (StatoTicket.RISOLTO, StatoTicket.CHIUSO)
+    ordinati = [*ticket.exclude(stato__in=chiusi).select_related("asset").order_by("-created_at")[:MAX_RIGHE],
+                *ticket.filter(stato__in=chiusi).select_related("asset").order_by("-created_at")[:MAX_RIGHE]]
+    return {
+        "doc_asset": list(documenti.select_related("asset").order_by("-document_date", "-id")[:MAX_RIGHE]),
+        "doc_asset_totale": documenti.count(),
+        "ticket": ordinati[:MAX_RIGHE],
+        "ticket_aperti": ticket.exclude(stato__in=chiusi).count(),
+        "ticket_totale": ticket.count(),
     }
 
 

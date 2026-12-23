@@ -263,3 +263,78 @@ class MatriceTests(TestCase):
         x, y = unica.porta(unica.inversa(m), *unica.porta(m, 33, 44))
         self.assertAlmostEqual(x, 33, places=4)
         self.assertAlmostEqual(y, 44, places=4)
+
+
+class AutomaticoTests(_Base):
+    """``planimetria_auto``: fa i passi sicuri, i dubbi restano alle persone."""
+
+    def _vecchia(self, punteggio):
+        v = _pianta("Officina 1", "Officina vecchia")
+        v.allineamento = {"proposta": {"base": self.base.pk, "base_immagine": self.base.image.name, "immagine": v.image.name,
+                                       "matrice": [0.5, 0, 40, 0, 0.5, 40], "punteggio": punteggio}}
+        v.save()
+        self.metti(v, self.asset("PA-M"), 20, 20)
+        return v
+
+    def test_riunisce_se_combacia_e_la_seconda_volta_non_fa_nulla(self):
+        from assets.services.planimetria_auto import sistema_da_sola
+        from core.models import AuditLog
+
+        v, vuota = self._vecchia(0.9), _pianta("Gru", "Solo segnaposti")
+        self.metti(vuota, self.asset("PA-S"), 50, 50)
+        esito = sistema_da_sola()
+        self.assertEqual((esito["riunite"], esito["spostati"], esito["dubbi"]), (2, 1, []))
+        for p in (v, vuota):
+            p.refresh_from_db()
+            self.assertFalse(p.is_active)
+        self.assertEqual(AuditLog.objects.filter(azione="planimetria_riunita").count(), 2)
+        self.assertEqual({k: x for k, x in sistema_da_sola().items() if x}, {})
+
+    def test_punteggio_basso_resta_alle_persone(self):
+        from assets.services.planimetria_auto import sistema_da_sola
+
+        v = self._vecchia(0.6)
+        self.assertEqual(sistema_da_sola()["dubbi"], [v.name])
+        v.refresh_from_db()
+        self.assertTrue(v.is_active)
+        self.assertIn("proposta", v.allineamento)  # la persona la puo' ancora riunire
+        self.assertEqual(sistema_da_sola()["dubbi"], [v.name])
+
+    def test_colloca_solo_i_certi_e_lascia_i_dubbi(self):
+        from assets.models import AssetTimelineEntry
+        from assets.services.planimetria_auto import sistema_da_sola
+
+        nuovo, spostato = self.asset("PA-1", internal_number="701"), self.asset("PA-2", internal_number="702")
+        pdf = _pdf(sigle=((20, 20, "-701-"), (60, 20, "-702-")))
+        p = _pianta("Macchine", "Macchine lette", _png_da_pdf(pdf), base=self.base, allineamento={"matrice": [1, 0, 0, 0, 1, 0]}, importazione={"file": "x.pdf"})
+        p.sorgente_pdf.save("x.pdf", ContentFile(pdf), save=True)
+        self.metti(self.base, spostato, 5, 90)
+        esito = sistema_da_sola()
+        self.assertEqual((esito["collocati"], esito["da_guardare"]), (1, 1))
+        self.assertTrue(PlantLayoutMarker.objects.filter(asset=nuovo).exists())
+        self.assertTrue(AssetTimelineEntry.objects.filter(asset=nuovo, tag="PLANIMETRIA").exists())
+        self.assertEqual(float(PlantLayoutMarker.objects.get(asset=spostato).x_percent), 5.0)
+        self.assertEqual(unica.piante_da_leggere(self.base), [p])  # resta aperta per il dubbio
+        self.assertEqual(sistema_da_sola()["da_guardare"], 1)
+
+    def test_reparto_solo_se_quasi_tutte_le_macchine(self):
+        from assets.services.planimetria_auto import sistema_da_sola
+
+        for i, reparto in enumerate(("Torni", "Torni", "Torni", "Frese")):
+            self.metti(self.base, self.asset(f"PA-T{i}", reparto=reparto), 10 + i, 10)
+        area = PlantLayoutArea.objects.create(layout=self.base, name="Zona A", x_percent=5, y_percent=5, width_percent=20, height_percent=20)
+        self.assertEqual(sistema_da_sola()["reparti"], 0)
+        Asset.objects.filter(reparto="Frese").update(reparto="Torni")
+        self.assertEqual(sistema_da_sola()["reparti"], 1)
+        area.refresh_from_db()
+        self.assertEqual(area.reparto_code, "Torni")
+
+    def test_pulsante_mette_in_coda(self):
+        from unittest.mock import patch
+
+        self._vecchia(0.9)
+        url = reverse("assets:plant_layout_editor") + "?sistema=1"
+        self.assertContains(self.client.get(url), "Sistema da solo")
+        with patch("django_q.tasks.async_task") as coda:
+            self.client.post(url, {"action": "automatico"})
+            self.assertEqual(coda.call_args[0][0], "assets.tasks.run_sistema_piante")
