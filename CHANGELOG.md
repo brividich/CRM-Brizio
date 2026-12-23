@@ -9,6 +9,10 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Setup Wizard: web.config si completa da solo (23/12/2026)
+- **Attivazione release** e nuovo pulsante **«Aggiorna web.config»** in Gestisci server (`deployment/setup_wizard.py`, `aggiorna_webconfig`): aggiungono i blocchi mancanti per le cartelle riservate di `/media/` leggendoli dal modello della release, con copia del file e senza toccare il resto. In produzione mancavano `assets_layouts`, `planimetrie_sorgenti` e `planimetrie_lettura`: le piante si aprivano senza login.
+- `SetupWizard.exe` da rigenerare; nessuna migrazione, nessun `collectstatic`. Test: `core/test_wizard_webconfig.py`.
+
 ### Security Center: un programma da aggiornare è un alert solo, senza ticket doppio (23/12/2026)
 - **Niente ticket automatico** per i programmi con CVE: era l'alert scritto due volte. Quelli già aperti e mai toccati si chiudono al primo ricalcolo, gli alert restano (`services/cve_programmi.py`, `chiudi_ticket_doppi`).
 - **Chiudere l'alert chiude anche il ticket** che non ha altri alert aperti né attività, da ogni pagina e con lo stesso motivo (`services/alert_lifecycle.py`, `services/auto_resolution.py`). Prima valeva solo nell'altro verso.
