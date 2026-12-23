@@ -12,6 +12,7 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 ### Formazione: più lezioni insieme dal calendario (23/12/2026)
 - **«+ Aggiungi lezioni»** nel dettaglio dell'edizione (`components/_aggiungi_lezioni.html`, `views_lezioni.py`, `services/formazione_lezioni.py`, `/anagrafica/formazione/sessioni/<id>/lezioni/insieme`): giorni scelti sul calendario o per giorno della settimana, orario/argomento/docente scritti una volta e modificabili riga per riga, avvisi su festivi, sovrapposizioni, sala e docente. Salva tutte le lezioni o nessuna, senza ricaricare la pagina. Sostituisce «Genera giornate» e «Aggiungi lezione» di quella pagina.
 - **Stessa finestra in «Prepara l'edizione» → Giornate** (`_prepara_giornate.html`, `_prepara_giornate_zone.html`, `views_sessione_prepara.py`): sostituisce «Genera le giornate» e «Aggiungi una giornata singola».
+- **Stessa finestra in «Nuovo corso» › Programmazione** (`formazione_corso_form.html`, `TrainingSessioneUnicaForm`, `/anagrafica/formazione/corsi/nuovo/lezioni`): al posto di date, orario unico, giorni della settimana e date puntuali; ogni lezione può avere orario, argomento e docente propri.
 - Test `anagrafica/tests_formazione_lezioni_insieme.py`. Nessuna migrazione, nessun `collectstatic`.
 
 ### KICK-OFF: solo attività, conversazione, VRF che non blocca (22/12/2026)

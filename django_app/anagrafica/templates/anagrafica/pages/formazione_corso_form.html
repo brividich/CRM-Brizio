@@ -173,35 +173,18 @@ body.theme-dark .acs-altro>summary{color:#93c5fd}
 
               <div id="sess-blocco" style="margin-top:14px;" hidden>
                 <div class="fmd-stack">
-                  {% include "anagrafica/partials/_fmd_field.html" with field=sess_form.data_inizio %}
-                  {% include "anagrafica/partials/_fmd_field.html" with field=sess_form.data_fine %}
-                  {% include "anagrafica/partials/_fmd_field.html" with field=sess_form.ora_inizio %}
-                  {% include "anagrafica/partials/_fmd_field.html" with field=sess_form.ora_fine %}
-                  {% include "anagrafica/partials/_fmd_field.html" with field=sess_form.pausa_minuti %}
                   {% include "anagrafica/partials/_fmd_field.html" with field=sess_form.modalita %}
                   {% include "anagrafica/partials/_fmd_field.html" with field=sess_form.sede full=1 %}
                   {% include "anagrafica/partials/_fmd_field.html" with field=sess_form.docente full=1 %}
                   {% include "anagrafica/partials/_fmd_field.html" with field=sess_form.n_gruppi %}
                 </div>
-                <div class="fmd-field fmd-col-full{% if sess_form.giorni_settimana.errors %} fmd-field-err{% endif %}" style="margin-top:10px;">
-                  <label>{{ sess_form.giorni_settimana.label }}</label>
-                  <div class="fmd-checks" style="flex-wrap:wrap;">
-                    {% for scelta in sess_form.giorni_settimana %}
-                      <label class="fmd-check">{{ scelta.tag }}<span>{{ scelta.choice_label }}</span></label>
-                    {% endfor %}
-                  </div>
-                  {% if sess_form.giorni_settimana.help_text %}<div class="fmd-fhelp">{{ sess_form.giorni_settimana.help_text }}</div>{% endif %}
-                  {% for err in sess_form.giorni_settimana.errors %}<div class="fmd-ferr">{{ err }}</div>{% endfor %}
+                <div class="fmd-field{% if sess_form.lezioni.errors %} fmd-field-err{% endif %}" style="margin-top:12px;">
+                  {{ sess_form.lezioni }}
+                  <ul id="sess-elenco" style="margin:0 0 8px;padding:0;list-style:none;display:grid;gap:3px;font-size:13px;max-height:260px;overflow:auto;"></ul>
+                  <div><button type="button" class="fmd-btn fmd-btn-ghost" id="sess-apri" data-lezioni-apri>+ Aggiungi lezioni</button></div>
+                  {% for err in sess_form.lezioni.errors %}<div class="fmd-ferr">{{ err }}</div>{% endfor %}
                 </div>
-                <div class="fmd-stack" style="margin-top:10px;">
-                  {% include "anagrafica/partials/_fmd_field.html" with field=sess_form.date_puntuali full=1 %}
-                </div>
-                {% comment %}
-                Anteprima del calcolo: è il punto che l'utente sbaglia più spesso
-                (08:00–17:00 non sono 9 ore formative se c'è un'ora di pausa). Con più
-                di un gruppo, il totale "ore formative" resta quello DI UN GRUPPO — ogni
-                iscritto fa comunque il programma per intero, i gruppi lo erogano in parallelo.
-                {% endcomment %}
+                {% comment %}Con più gruppi il totale resta quello DI UN GRUPPO: ogni iscritto fa tutto il programma.{% endcomment %}
                 <div class="kp-help" id="sess-riepilogo" style="margin-top:12px;font-weight:600;"></div>
               </div>
             </div>
@@ -271,6 +254,7 @@ body.theme-dark .acs-altro>summary{color:#93c5fd}
   </div>{# .fmd-wrap #}
 </div>{# .fmd #}
 
+{% if sess_form %}{{ lezioni_dati|json_script:"al-dati" }}{% include "anagrafica/components/_aggiungi_lezioni.html" with modulo="sess-lezioni" %}{% endif %}
 {% include "anagrafica/partials/_quick_add.html" %}
 {# DOPO _quick_add: adotta il suo «+ nuovo» nella stessa riga strumenti. #}
 {% include "anagrafica/components/_select_search.html" %}
@@ -317,7 +301,7 @@ body.theme-dark .acs-altro>summary{color:#93c5fd}
 
 {% if sess_form %}
 /* Tappa «Programmazione»: mostra il blocco solo se la sessione unica è richiesta,
-   calcola le ORE FORMATIVE (aula meno pausa: 08:00–17:00 con 60' = 8h, non 9) e
+   elenca le lezioni confermate in «Aggiungi lezioni» con le ORE FORMATIVE (pausa esclusa) e
    preimposta con quelle la durata teorica del corso se ancora vuota. Un corso
    e-learning non ha aula: la tappa si spegne da sola. */
 (function(){
@@ -328,80 +312,43 @@ body.theme-dark .acs-altro>summary{color:#93c5fd}
   const station   = document.getElementById('kp-programmazione');
   if (!pianifica || !blocco) return;
 
-  const dIni = q('data_inizio'), dFin = q('data_fine');
-  const oIni = q('ora_inizio'),  oFin = q('ora_fine');
-  const pausa = q('pausa_minuti'), nGruppi = q('n_gruppi');
-  const datePuntuali = q('date_puntuali');
+  const nGruppi = q('n_gruppi'), campo = document.getElementById('sess-lezioni');
+  const elenco = document.getElementById('sess-elenco'), apri = document.getElementById('sess-apri');
   const durata = document.querySelector('[name="durata_ore_teorica"]');
   const elearning = document.querySelector('[name="is_elearning"]');
 
-  function minutiDa(v){
-    const m = /^(\d{1,2}):(\d{2})/.exec(v || '');
-    return m ? (parseInt(m[1],10)*60 + parseInt(m[2],10)) : null;
+  function leggi(){ try { return JSON.parse(campo.value || '[]'); } catch (e) { return []; } }
+  function ore(r){
+    const m = (v) => { const p = /^(\d{1,2}):(\d{2})/.exec(v || ''); return p ? p[1]*60 + +p[2] : NaN; };
+    const x = m(r.ora_fine) - m(r.ora_inizio) - (parseInt(r.pausa_minuti, 10) || 0);
+    return x > 0 ? x/60 : 0;
   }
-  function giorniSettimanaScelti(){
-    const out = new Set();
-    document.querySelectorAll('input[name="sess-giorni_settimana"]:checked').forEach(function(el){
-      out.add(parseInt(el.value, 10));
-    });
-    return out;
-  }
-  function contaDatePuntuali(){
-    if (!datePuntuali) return 0;
-    return datePuntuali.value.split('\n').map(function(s){ return s.trim(); })
-      .filter(function(s){ return s.length > 0; }).length;
-  }
-  function giornate(){
-    // Le date puntuali, se compilate, sostituiscono intervallo e giorni della settimana.
-    if (datePuntuali && datePuntuali.value.trim()) return contaDatePuntuali();
-    if (!dIni || !dIni.value) return 0;
-    const ammessi = giorniSettimanaScelti();
-    if (!ammessi.size) return 0;
-    const a = new Date(dIni.value + 'T00:00:00');
-    const b = new Date(((dFin && dFin.value) || dIni.value) + 'T00:00:00');
-    if (isNaN(a) || isNaN(b) || b < a) return 0;
-    let n = 0;
-    for (let d = new Date(a); d <= b; d.setDate(d.getDate() + 1)) {
-      // JS getDay(): Dom=0…Sab=6. Python weekday(): Lun=0…Dom=6 (usato dai checkbox).
-      const wdPy = (d.getDay() + 6) % 7;
-      if (ammessi.has(wdPy)) n++;
-    }
-    return n;
-  }
+  const num = (n) => String(Math.round(n*100)/100).replace('.', ',');
   function aggiorna(){
-    const on = pianifica.checked;
-    blocco.hidden = !on;
-    if (!on) { if (riepilogo) riepilogo.textContent = ''; return; }
-    const mi = minutiDa(oIni && oIni.value), mf = minutiDa(oFin && oFin.value);
-    const pz = Math.max(0, parseInt((pausa && pausa.value) || '0', 10) || 0);
-    if (mi === null || mf === null || mf <= mi) {
-      if (riepilogo) riepilogo.textContent = 'Indica un orario di inizio e di fine per vedere le ore formative.';
-      return;
-    }
-    const oreGiorno = Math.max(0, (mf - mi - pz)) / 60;
-    const n = giornate();
-    const tot = Math.round(oreGiorno * n * 100) / 100;
+    blocco.hidden = !pianifica.checked;
+    const righe = leggi(), tot = righe.reduce((s, r) => s + ore(r), 0);
+    elenco.textContent = '';
+    righe.forEach(function(r){
+      const li = document.createElement('li'), p = String(r.data).split('-'), b = document.createElement('b');
+      b.textContent = new Date(+p[0], p[1]-1, +p[2]).toLocaleDateString('it-IT', {weekday:'short'}) + ' ' + p.reverse().join('-');
+      li.append(b, ' · ' + r.ora_inizio + '–' + r.ora_fine + ' · ' + num(ore(r)) + ' h' + (r.argomento ? ' · ' + r.argomento : ''));
+      elenco.appendChild(li);
+    });
+    apri.textContent = righe.length ? 'Modifica lezioni' : '+ Aggiungi lezioni';
     const gruppi = Math.max(1, parseInt((nGruppi && nGruppi.value) || '1', 10) || 1);
-    if (riepilogo) {
-      riepilogo.textContent =
-        n + (n === 1 ? ' giornata' : ' giornate') + ' × ' +
-        (Math.round(oreGiorno*100)/100) + 'h formative' +
-        (pz ? ' (pausa ' + pz + '′ già scalata)' : '') +
-        ' = ' + tot + ' ore totali' +
-        (gruppi > 1 ? ' per ciascuno dei ' + gruppi + ' gruppi (stesso programma, iscritti separati).' : '.');
-    }
-    // Preimposta la durata teorica solo se l'utente non l'ha ancora toccata: resta
-    // quella DI UN GRUPPO, non si moltiplica per il numero di gruppi paralleli.
-    if (durata && tot > 0 && !String(durata.value || '').trim()) {
-      durata.value = tot;
+    riepilogo.textContent = righe.length
+      ? righe.length + (righe.length === 1 ? ' lezione · ' : ' lezioni · ') + num(tot) + ' ore formative' +
+        (gruppi > 1 ? ' per ciascuno dei ' + gruppi + ' gruppi' : '')
+      : '';
+    riepilogo.hidden = !righe.length;
+    // Preimposta la durata teorica solo se vuota: resta quella DI UN GRUPPO.
+    if (pianifica.checked && durata && tot > 0 && !String(durata.value || '').trim()) {
+      durata.value = Math.round(tot*100)/100;
       durata.classList.add('fmd-autofill');
     }
   }
-  [pianifica, dIni, dFin, oIni, oFin, pausa, nGruppi, datePuntuali].forEach(function(el){
+  [pianifica, nGruppi, campo].forEach(function(el){
     if (el) { el.addEventListener('change', aggiorna); el.addEventListener('input', aggiorna); }
-  });
-  document.querySelectorAll('input[name="sess-giorni_settimana"]').forEach(function(el){
-    el.addEventListener('change', aggiorna);
   });
   if (durata) durata.addEventListener('input', function(){ durata.classList.remove('fmd-autofill'); });
 
