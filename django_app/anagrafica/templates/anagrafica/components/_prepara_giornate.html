@@ -23,37 +23,7 @@ body.theme-dark #gg-esito .err{background:rgba(239,68,68,.15);color:#fca5a5}
 <h2>{{ n_passo }} · Giornate</h2>
 {% include "anagrafica/components/_prepara_giornate_zone.html" %}
 
-<details class="sp-agg" id="gg-genera"{% if not lezioni %} open{% endif %}>
-  <summary>{% if lezioni %}Genera altre giornate{% else %}Genera le giornate{% endif %}</summary>
-  <form method="post" action="{% url 'anagrafica:formazione_lezioni_genera' sessione.pk %}" data-gg="genera" data-hub-no-bozza style="display:flex;flex-direction:column;gap:10px;margin-top:10px;">
-    {% csrf_token %}<input type="hidden" name="next" value="{{ qui }}">
-    <div class="sp-grid">
-      <div class="fm-f"><label>Ora inizio *</label>{{ genera_form.ora_inizio }}</div>
-      <div class="fm-f"><label>Ora fine *</label>{{ genera_form.ora_fine }}</div>
-      <div class="fm-f"><label>Pausa (minuti)</label>{{ genera_form.pausa_minuti }}</div>
-    </div>
-    <div class="fm-f">
-      <label>{{ genera_form.giorni_settimana.label }}</label>
-      <div class="sp-giorni">{% for scelta in genera_form.giorni_settimana %}<label>{{ scelta.tag }}{{ scelta.choice_label }}</label>{% endfor %}</div>
-    </div>
-    <div class="fmd-muted" style="font-size:12px;">La pausa si scala dalle ore: 08:00–17:00 con 60′ vale 8 ore. I giorni che hanno già una giornata vengono saltati.</div>
-    <div><button type="submit" class="hr-btn hr-btn-primary" data-attesa="Genero…">Genera le giornate</button></div>
-  </form>
-</details>
-<details class="sp-agg">
-  <summary>Aggiungi una giornata singola</summary>
-  <form method="post" action="{% url 'anagrafica:formazione_lezione_add' sessione.pk %}" data-gg="aggiungi" data-hub-no-bozza style="display:flex;flex-direction:column;gap:10px;margin-top:10px;">
-    {% csrf_token %}<input type="hidden" name="next" value="{{ qui }}">
-    <input type="hidden" name="argomento" value="{{ sessione.corso.titolo|truncatechars:500 }}">
-    <div class="sp-grid">
-      <div class="fm-f"><label for="sp-data">Data *</label><input id="sp-data" type="date" name="data" required class="fm-input" min="{{ sessione.data_inizio|date:'Y-m-d' }}" max="{{ sessione.data_fine|date:'Y-m-d' }}"></div>
-      <div class="fm-f"><label for="sp-oi">Ora inizio *</label><input id="sp-oi" type="time" name="ora_inizio" required class="fm-input" value="{{ genera_form.ora_inizio.value|time:'H:i'|default:'08:00' }}"></div>
-      <div class="fm-f"><label for="sp-of">Ora fine *</label><input id="sp-of" type="time" name="ora_fine" required class="fm-input" value="{{ genera_form.ora_fine.value|time:'H:i'|default:'17:00' }}"></div>
-    </div>
-    <div class="fm-f" style="max-width:200px;"><label for="sp-pa">Pausa (minuti)</label><input id="sp-pa" type="number" name="pausa_minuti" min="0" max="480" step="15" value="{{ genera_form.pausa_minuti.value|default:0 }}" class="fm-input"></div>
-    <div><button type="submit" class="hr-btn hr-btn-outline" data-attesa="Aggiungo…">Aggiungi la giornata</button></div>
-  </form>
-</details>
+{% include "anagrafica/components/_aggiungi_lezioni.html" %}
 <div id="gg-esito" role="status" aria-live="polite"></div>
 <script>
 (function(){
@@ -114,16 +84,11 @@ body.theme-dark #gg-esito .err{background:rgba(239,68,68,.15);color:#fca5a5}
   /* ── Zone: si sostituiscono solo quelle cambiate, tenendo scelte, modifica aperta e fuoco ── */
   function mostra(html){
     var t=document.createElement("template"); t.innerHTML=html;
-    var prima=+$("gg-dati").dataset.n;
     t.content.querySelectorAll("[data-zona]").forEach(function(z){
       var nome=z.dataset.zona, nuovo=z.innerHTML, uguale=impronta(nuovo)===impronta(server[nome]||"");
       server[nome]=nuovo;
       if(!uguale) rimetti(nome);
     });
-    var d=$("gg-dati").dataset, n=+d.n, g=$("gg-genera"), data=$("sp-data");
-    g.querySelector("summary").textContent=n?"Genera altre giornate":"Genera le giornate";
-    if(!n&&prima) g.open=true;
-    data.min=d.min; data.max=d.max;
   }
   function rimetti(nome){
     var z=zona(nome); if(!z) return;
@@ -202,10 +167,6 @@ body.theme-dark #gg-esito .err{background:rgba(239,68,68,.15);color:#fca5a5}
     if(b&&b.disabled) return;
     var testo=b&&(b.dataset.attesa||(tipo==="togli"?"Tolgo…":"")); if(testo) attesa(b,testo);
     accoda(f.action,{dati:function(){return dati;},ok:tipo==="togli"?"Togli":tipo==="sala"?"Cambia sala":"",
-      fatto:function(j){
-        if(tipo==="aggiungi"){$("sp-data").value="";if(document.activeElement===document.body||f.contains(document.activeElement))$("sp-data").focus({preventScroll:true});}
-        if((tipo==="genera"||tipo==="copia")&&j.livello==="success") $("gg-genera").open=false;
-      },
       fallito:function(){if(tipo==="sala")rimetti("sala");},
       fine:function(){if(testo)libera(b);if(tr)tr.forEach(function(r){r.classList.remove("gg-riga-attesa");});}});
   });
@@ -245,6 +206,7 @@ body.theme-dark #gg-esito .err{background:rgba(239,68,68,.15);color:#fca5a5}
     var a=t.closest(".sp-steps a,.sp-foot a"); if(!a||!inCorso||e.ctrlKey||e.metaKey||e.button) return;
     e.preventDefault(); var meta=a.href; coda.then(function(){if(andata)location.href=meta;});
   });
+  document.addEventListener("lezioni:salvate",function(e){e.preventDefault();mostra(e.detail.html);stato();avviso("success",e.detail.testo);});
   document.addEventListener("keydown",function(e){
     if(!e.target.classList||!e.target.classList.contains("gg-in")) return;
     if(e.key==="Enter"){e.preventDefault();salva();}
