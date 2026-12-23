@@ -149,7 +149,6 @@ def per_pagina():
 
 def _chiudi_uno(alert, esito, actor, motivo, batch, user, perche=""):
     from security.services.alert_lifecycle import TransizioneNonAmmessa, close_alert, mark_false_positive
-    from security.services.auto_resolution import _cases_of, maybe_resolve_case
 
     try:
         if esito == "false_positive":
@@ -158,8 +157,6 @@ def _chiudi_uno(alert, esito, actor, motivo, batch, user, perche=""):
             close_alert(alert, actor=actor, reason=motivo, outcome=esito, batch=batch, user=user, motivo=perche)
     except TransizioneNonAmmessa:
         return  # gia' chiuso da un altro operatore nel frattempo
-    for case in _cases_of(alert):
-        maybe_resolve_case(case)
 
 
 def chiudi(*, esito, motivo, max_pk, user, chiave="", tipo="", perche=""):
