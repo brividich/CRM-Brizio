@@ -39,8 +39,9 @@ GUIDA = {
                     "Un problema, una riga: l'alert che sta in un ticket aperto è dentro la riga del ticket («N alert dentro»), salvo che sia più "
                     "grave; con «Alert» in alto si vedono tutti. «Altri filtri»: fonte, programmi da aggiornare, solo rete e asset critici, date, "
                     "ticket assegnati a me. Coda alert, Ticket e Avvisi di rete aprono questa pagina.",
-                    "Le CVE aprono un alert e un ticket per programma da aggiornare, non uno per CVE: si aggiornano a ogni ricalcolo e si chiudono "
-                    "da soli quando nessun PC è più impattato.",
+                    "Le CVE aprono un alert per programma da aggiornare, non uno per CVE e senza un ticket gemello: si aggiorna a ogni ricalcolo e si "
+                    "chiude da solo quando nessun PC è più impattato. Il ticket lo apri tu, se serve assegnare il lavoro o raggruppare più alert.",
+                    "Chiudendo un alert si chiude anche il suo ticket, se non contiene altri alert aperti né attività da fare.",
                     "Chiudendo un alert che non è un problema scegli «Non avvisarmi più per questi»: per cosa vale, per quanto, e quanti alert avrebbe "
                     "evitato in 30 giorni. Mai per malware e CVE sfruttate. In Impostazioni › Soppressioni e silenzi il portale propone le regole "
                     "ricavate dalle vostre chiusure.",

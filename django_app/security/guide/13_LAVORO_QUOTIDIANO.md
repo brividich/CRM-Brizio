@@ -76,7 +76,7 @@ Ogni riga dice il tipo, la gravità, che cosa è, dove (il PC o la sorgente), lo
 
 **Altri filtri**: fonte, argomento (programmi da aggiornare), solo rete e asset critici, date di creazione e di chiusura, ticket aperti dal portale o a mano, ticket assegnati a me. I filtri di un solo tipo mostrano solo quel tipo. Gli indirizzi della vecchia Coda alert, della lista Ticket e degli Avvisi di rete aprono questa pagina con gli stessi filtri.
 
-**Programmi da aggiornare.** Le CVE critiche o sfruttate non aprono più un alert ciascuna: ce n'è uno per programma («Aggiorna Google Chrome su 31 PC»), con il suo ticket. Dentro ci sono PC, versione da installare e CVE; si aggiorna a ogni ricalcolo e si chiude da solo quando nessun PC è più impattato. Si spegne in Impostazioni › Avvisi e automatismi (torna un alert per CVE).
+**Programmi da aggiornare.** Le CVE critiche o sfruttate non aprono più un alert ciascuna: ce n'è uno per programma («Aggiorna Google Chrome su 31 PC»). Il ticket non nasce da solo: lo apri tu, se serve assegnare il lavoro o raggruppare più alert. Dentro ci sono PC, versione da installare e CVE; si aggiorna a ogni ricalcolo e si chiude da solo quando nessun PC è più impattato. Si spegne in Impostazioni › Avvisi e automatismi (torna un alert per CVE).
 
 **Segnali sullo stesso PC, persona o indirizzo.** Ogni mezz'ora circa il portale incrocia le fonti (WatchGuard, Firebox, Entra, Registro accessi, VPN, Defender): se sullo stesso soggetto ci sono segnali di due tipi diversi (malware, contatti pericolosi, accessi anomali, cambi di privilegi), o un malware su un PC senza protezione, apre un alert solo con tutti i fatti in ordine di tempo.
 
@@ -216,7 +216,7 @@ Il **ticket** è il caso su cui si lavora: raccoglie uno o più alert e porta re
 - **Attività**: i passi da fare per chiudere il ticket, da spuntare man mano. Se c'è una procedura consigliata per quel tipo di problema, la aggiungi con un clic. **Proponi con l'AI** in «Prossimi passi» suggerisce cosa fare dopo (con **Cerca anche sul web** anche dagli avvisi ufficiali su CVE, KB e codici d'errore del ticket); scegli tu quali passi diventano attività.
 - **Note di lavoro**: tutto quello che serve a chi verrà dopo. Finisce nella timeline insieme alle azioni sugli alert collegati.
 - **Chiusura**: in **Cambia stato** scegli l'esito (Risolto, Chiuso, Falso positivo) e scrivi il motivo; con la spunta chiudi insieme gli alert ancora aperti. **Scrivi l'esito con l'AI** prepara una bozza da rivedere.
-- **Chiusura automatica**: quando tutti gli alert del ticket rientrano da soli, il ticket si chiude come Risolto, a meno che abbia attività ancora da fare.
+- **Chiusura automatica**: quando tutti gli alert del ticket sono chiusi (da soli o da te), il ticket si chiude con loro, a meno che abbia attività ancora da fare.
 - **Incidente**: se il problema ha avuto un impatto reale, **Apri incidente** dal ticket. Vedi [Incidenti e report](/soc/docs/14-incidenti-e-report/).
 
 In Segnalazioni il chip **Senza responsabile** mostra anche i ticket che nessuno sta seguendo.

@@ -172,7 +172,15 @@ def _cases_of(alert):
     )
 
 
-def maybe_resolve_case(case):
+def chiudi_ticket_di(alert, actor, reason=""):
+    """Dopo una chiusura decisa da una persona (o dall'AI): il ticket senza altri alert né attività si chiude con l'alert.
+
+    Vale per ogni strada (scheda, anteprima, più righe insieme, gruppi): la chiamano ``close_alert`` e ``mark_false_positive``."""
+    motivo = f"Chiuso con l'alert #{alert.pk}" + (f": {reason}" if reason else ".")
+    return [c.pk for c in _cases_of(alert) if maybe_resolve_case(c, stato=alert.status, actor=actor, motivo=motivo)]
+
+
+def maybe_resolve_case(case, stato=Status.RESOLVED, actor=AUTO_ACTOR, motivo=""):
     """Chiude il caso se tutti i suoi alert sono chiusi e non ha attività aperte."""
     from security.services.cases import ACTIVE_CASE_STATUSES, case_alerts
 
@@ -184,23 +192,23 @@ def maybe_resolve_case(case):
     open_tasks = case.tasks.filter(done=False).count()
     if open_tasks:
         SecurityAlertActionLog.objects.create(
-            ticket=case, action="case_alerts_all_resolved", actor=AUTO_ACTOR,
-            details={"reason": "Tutti gli alert sono rientrati, ma restano attività da completare.", "open_tasks": open_tasks},
+            ticket=case, action="case_alerts_all_resolved", actor=actor,
+            details={"reason": "Tutti gli alert sono chiusi, ma restano attività da completare.", "open_tasks": open_tasks},
         )
         return False
     old_status = case.status
-    case.status = Status.RESOLVED
+    case.status = stato
     case.closed_at = timezone.now()
-    case.resolution = case.resolution or "Risolto automaticamente: tutti gli alert collegati sono rientrati."
+    case.resolution = case.resolution or motivo or "Risolto automaticamente: tutti gli alert collegati sono rientrati."
     case.save(update_fields=["status", "closed_at", "resolution", "updated_at"])
     SecurityAlertActionLog.objects.create(
-        ticket=case, action="case_auto_resolved", actor=AUTO_ACTOR,
-        details={"old_status": old_status, "new_status": Status.RESOLVED, "reason": case.resolution},
+        ticket=case, action="case_auto_resolved", actor=actor,
+        details={"old_status": old_status, "new_status": stato, "reason": case.resolution},
     )
     from security.services import traccia
 
-    traccia.registra(traccia.CASO_AUTO_CHIUSO, {"caso_id": case.pk, "old_status": old_status, "new_status": Status.RESOLVED,
-                                                "reason": case.resolution}, oggetto=case)
+    traccia.registra(traccia.CASO_AUTO_CHIUSO, {"caso_id": case.pk, "old_status": old_status, "new_status": stato,
+                                                "reason": case.resolution}, oggetto=case, attore=actor)
     return True
 
 

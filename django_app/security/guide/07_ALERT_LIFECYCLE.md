@@ -63,7 +63,7 @@ Il **ticket** è il caso su cui si lavora: raccoglie uno o più alert e porta re
 - **Automatici**: CVE critiche (aggregate per prodotto) e backup falliti aprono o alimentano un ticket da soli.
 - **A mano**: dalla scheda di un alert («Apri ticket») o da Segnalazioni, selezionando più alert e scegliendo «Apri un ticket con i selezionati» o «Aggiungi a un ticket aperto». Gli alert nuovi inseriti in un ticket passano a «Preso in carico».
 - **Stati**: Aperto → In lavorazione (automatico quando si assegna un responsabile o si aggiunge un'attività) → Risolto / Chiuso / Falso positivo. Per chiudere serve l'esito; si può chiudere insieme anche gli alert ancora aperti.
-- **Chiusura automatica**: quando tutti gli alert del ticket sono rientrati, il ticket si chiude da solo come Risolto. Se ha ancora attività da fare resta aperto e la timeline lo segnala.
+- **Chiusura automatica**: quando tutti gli alert del ticket sono rientrati, il ticket si chiude da solo come Risolto. Se ha ancora attività da fare resta aperto e la timeline lo segnala. Vale anche se chiudi tu l'ultimo alert: il ticket si chiude insieme, con lo stesso motivo.
 
 ## Azioni massive
 
