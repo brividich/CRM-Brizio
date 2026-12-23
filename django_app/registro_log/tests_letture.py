@@ -27,6 +27,20 @@ class _Base(TestCase):
                                           stato=FonteLog.STATO_OK, ultima_lettura_il=timezone.now())
 
 
+class ProvaFonteTests(_Base):
+    def test_wevtutil_non_eredita_lo_stdin_del_processo_web(self):
+        """Sotto IIS lo stdin ereditato non è valido: senza DEVNULL «Prova» dava 500 (WinError 6)."""
+        import subprocess
+
+        esito = subprocess.CompletedProcess([], 0, stdout=b"<Events></Events>", stderr=b"")
+        with mock.patch("registro_log.sorgenti.windows.subprocess.run", return_value=esito) as run:
+            r = self.client.post(reverse("security:registro_log_fonti"), {"azione": "prova", "id": self.dc.pk})
+        self.assertEqual(r.status_code, 200)
+        self.assertTrue(run.called)
+        for chiamata in run.call_args_list:
+            self.assertEqual(chiamata.kwargs.get("stdin"), subprocess.DEVNULL)
+
+
 class CaloTests(_Base):
     def _ore(self, adesso, prima):
         ora = timezone.now()

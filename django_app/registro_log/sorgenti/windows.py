@@ -36,7 +36,7 @@ class ErroreLettura(RuntimeError):
 def esegui(args: list[str], timeout: int = TIMEOUT) -> str:
     """Lancia ``wevtutil`` e torna l'output come testo. Errori di wevtutil → :class:`ErroreLettura`."""
     try:
-        r = subprocess.run(["wevtutil", *args], capture_output=True, timeout=timeout,
+        r = subprocess.run(["wevtutil", *args], capture_output=True, stdin=subprocess.DEVNULL, timeout=timeout,
                            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     except FileNotFoundError as exc:
         raise ErroreLettura("wevtutil non trovato: il raccoglitore deve girare su Windows.") from exc
