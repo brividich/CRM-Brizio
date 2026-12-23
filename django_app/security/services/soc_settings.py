@@ -192,6 +192,7 @@ SECTIONS = [
                    "«Aggiorna Chrome su 31 PC» invece di un alert per ogni CVE: dentro ci sono le CVE e i PC, e si chiude da solo "
                    "quando i PC sono aggiornati. Vale anche per le mail di Defender e i termini di correzione. Spento: un alert per CVE."),
             Option("cve.impatto.ticket", True, "Apri anche il ticket di rimedio",
+                   "Vale solo con «Un alert per programma da aggiornare» spento: gli alert per programma non aprono ticket. "
                    "Se la CVE ha già un ticket aperto (per esempio da Defender), l'alert si collega a quello."),
             Option("cve.windows.per_build", False, "Riconosci la release di Windows dalla build",
                    "Abbina ogni PC Windows solo ai criteri NVD della sua release (21H2, 24H2, Server 2022…), letta dalla build "

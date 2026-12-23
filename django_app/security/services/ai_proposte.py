@@ -508,8 +508,6 @@ def _chiudi(alert, esito, actor, reason, user=None):
 
 def chiudi_da_sola(proposta_obj, alert):
     """Chiude l'alert per conto dell'AI: motivo e prove in timeline, casi collegati aggiornati."""
-    from security.services.auto_resolution import _cases_of, maybe_resolve_case
-
     stato = fiducia(proposta_obj.schema, proposta_obj.esito)
     proposta_obj.stato = SecurityAlertProposta.CHIUSA_AUTO
     proposta_obj.decisa_da = ACTOR
@@ -519,14 +517,11 @@ def chiudi_da_sola(proposta_obj, alert):
     reason = (f"Chiuso dall'AI (appreso da {stato['conferme']} conferme di fila): {proposta_obj.motivo}"
               + (f" Prove: {prove}" if prove else ""))[:2000]
     _chiudi(alert, proposta_obj.esito, ACTOR, reason)
-    for case in _cases_of(alert):
-        maybe_resolve_case(case)
     _chiudi_resto_del_gruppo(proposta_obj, alert, reason)
 
 
 def _chiudi_resto_del_gruppo(proposta_obj, alert, reason):
     """Gli alert uguali più vecchi seguono la decisione: ciascuno passa dagli stessi limiti (mai critici, minacce, KEV)."""
-    from security.services.auto_resolution import _cases_of, maybe_resolve_case
     from security.services.learned_suppression import effective_severity, guardrail_reason
 
     for altro in getattr(alert, "_gruppo_alert", None) or []:
@@ -539,8 +534,6 @@ def _chiudi_resto_del_gruppo(proposta_obj, alert, reason):
         elif altro.severity == Severity.CRITICAL:
             continue
         _chiudi(altro, proposta_obj.esito, ACTOR, f"Stesso gruppo dell'alert #{alert.pk}. {reason}"[:2000])
-        for case in _cases_of(altro):
-            maybe_resolve_case(case)
 
 
 # --- Giro automatico ---------------------------------------------------------------------------------

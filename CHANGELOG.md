@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Security Center: un programma da aggiornare è un alert solo, senza ticket doppio (23/12/2026)
+- **Niente ticket automatico** per i programmi con CVE: era l'alert scritto due volte. Quelli già aperti e mai toccati si chiudono al primo ricalcolo, gli alert restano (`services/cve_programmi.py`, `chiudi_ticket_doppi`).
+- **Chiudere l'alert chiude anche il ticket** che non ha altri alert aperti né attività, da ogni pagina e con lo stesso motivo (`services/alert_lifecycle.py`, `services/auto_resolution.py`). Prima valeva solo nell'altro verso.
+- **Nomi diversi dello stesso programma** («Openssl» e «OpenSSL», «Edge chromium-based» e «Microsoft Edge») sono una riga e un alert soli; quelli già doppi si uniscono e una chiusura vale per tutti i nomi (`services/piano_aggiornamenti.py`).
+- Nessuna migrazione, nessun `collectstatic`. Test: `security/tests/test_cve_programmi.py`.
+
 ### Correzioni: «Prova» delle fonti e Report conformità (23/12/2026)
 - **Registro accessi › Fonti › «Prova»**: non dà più errore 500 sotto IIS (`registro_log/sorgenti/windows.py`: `wevtutil` avviato con `stdin=DEVNULL`, prima WinError 6). La raccolta non era toccata.
 - **Report conformità** senza permesso: si torna alla home col messaggio invece dell'errore 500 (`report_conformita/views.py`, rimando `dashboard_home`). Nessuna migrazione, nessun `collectstatic`.

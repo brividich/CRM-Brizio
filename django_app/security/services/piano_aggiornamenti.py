@@ -42,6 +42,20 @@ def _parole(testo: str) -> set:
     return {p for p in re.split(r"[^a-z0-9]+", (testo or "").lower()) if p and p not in _PAROLE_VUOTE}
 
 
+# Produttori scritti da una fonte sì e dall'altra no: «Edge» e «Microsoft Edge» sono lo stesso programma.
+_PRODUTTORI = {"microsoft", "google", "mozilla", "adobe", "oracle", "java", "apache", "erlang", "ericsson"}
+
+
+def identita(nome: str) -> str:
+    """Lo stesso programma scritto in due modi dà lo stesso testo: «Openssl» = «OpenSSL v3.0.0», «Oracle Jre» = «Java (JRE)»."""
+    from security.services.cosa_fare import _programma
+
+    testo = _programma(nome or "").lower()
+    # «+» e «#» restano: Notepad++ non è Notepad.
+    parole = {p for p in re.split(r"[^a-z0-9+#]+", testo) if p and p not in _PAROLE_VUOTE}
+    return " ".join(sorted(parole - _PRODUTTORI or parole)) or testo
+
+
 def _windows(nome: str) -> str:
     """«Windows 11» / «Windows Server 2019» per i sistemi operativi; '' per il resto."""
     m = _WINDOWS.search(nome or "")
@@ -129,18 +143,19 @@ def _cve_degli_alert() -> dict:
 
 
 def _alert_dei_programmi() -> dict:
-    """{chiave della riga: (id, CVE seguite)} degli alert aperti per programma."""
+    """{chiave della riga: (id, CVE seguite, identità del programma)} degli alert aperti per programma."""
     from security.services.alert_lifecycle import ACTIVE_ALERT_STATUSES
 
     out = {}
     for pk, p in SecurityAlert.objects.filter(status__in=ACTIVE_ALERT_STATUSES, event__event_type=TIPO_PROGRAMMA).values_list(
             "pk", "event__payload"):
-        out[((p or {}).get("blocco") or {}).get("chiave")] = (pk, (p or {}).get("cve_elenco") or [])
+        blocco = (p or {}).get("blocco") or {}
+        out[blocco.get("chiave")] = (pk, (p or {}).get("cve_elenco") or [], identita(blocco.get("nome")))
     return out
 
 
 def cve_dei_programmi() -> set:
-    return {c for _pk, cve in _alert_dei_programmi().values() for c in cve}
+    return {c for _pk, cve, _id in _alert_dei_programmi().values() for c in cve}
 
 
 def calcola(oggi=None, cve_in_piu=None, voci=None) -> dict:
@@ -159,7 +174,7 @@ def calcola(oggi=None, cve_in_piu=None, voci=None) -> dict:
     cve_con_programma = set()
     dei_programmi = _alert_dei_programmi()
     if cve_in_piu is None:
-        cve_in_piu = {c for _pk, cve in dei_programmi.values() for c in cve}
+        cve_in_piu = {c for _pk, cve, _id in dei_programmi.values() for c in cve}
     voci = [v for v in (cve_sla.esposizioni_aperte(oggi) if voci is None else voci) if not v["accettata"]]
     installazioni = SoftwareInstallation.objects.in_bulk({v["impatto"].installation_id for v in voci} - {None})
     for v in voci:
@@ -210,12 +225,14 @@ def calcola(oggi=None, cve_in_piu=None, voci=None) -> dict:
             g["alert"] |= alert_per_cve.get(r.cve_id, set())
             cve_con_programma.add(r.cve_id)
 
-    for chiave, (pk, _cve) in dei_programmi.items():
-        if chiave in gruppi:
-            gruppi[chiave]["alert"].add(pk)
+    gruppi = _unisci_gemelli(gruppi)
+    for g in gruppi.values():
+        for chiave, (pk, _cve, chi) in dei_programmi.items():
+            if chiave in g["chiavi"] or (not g["sistema"] and chi == g["identita"]):
+                g["alert"].add(pk)
     righe = [_finale(g) for g in gruppi.values()]
     righe.sort(key=lambda r: (-r["n_alert"], -r["n_kev"], -r["n_oltre"], -r["n_pc"], r["nome"].lower()))
-    alert_totali = {pk for pk, _cve in dei_programmi.values()}.union(*alert_per_cve.values())
+    alert_totali = {pk for pk, _cve, _id in dei_programmi.values()}.union(*alert_per_cve.values())
     senza = sorted(set().union(*(ids for c, ids in alert_per_cve.items() if c not in cve_con_programma)) if alert_per_cve else set())
     coperti, cumulata = set(), []
     for r in righe:
@@ -239,9 +256,39 @@ def _gruppo_per_nome(gruppi: dict, nome: str):
     return max(candidati, key=lambda g: len(g["pc"]), default=None)
 
 
+def _nome(g: dict) -> str:
+    return g["nome"] if g["sistema"] else _maiuscola(g["nomi"].most_common(1)[0][0] if g["nomi"] else g["nome"])
+
+
+def _unisci_gemelli(gruppi: dict) -> dict:
+    """Una riga sola per programma: due fonti (o due produttori) che lo scrivono in modo diverso non fanno due righe."""
+    per_nome = defaultdict(list)
+    for chiave, g in gruppi.items():
+        g["identita"] = _nome(g) if g["sistema"] else identita(_nome(g))
+        per_nome[g["sistema"], g["identita"]].append(chiave)
+    out = {}
+    for chiavi in per_nome.values():
+        chiavi.sort(key=lambda c: (c.startswith("def:"), c))  # sempre la stessa, qualunque sia l'ordine di lettura
+        primo = gruppi[chiavi[0]]
+        for altra in chiavi[1:]:
+            g = gruppi[altra]
+            for k, p in g["pc"].items():
+                qui = primo["pc"].setdefault(k, p)
+                if qui is not p:
+                    qui["versioni"] |= p["versioni"]
+                    qui["oltre"], qui["grave"] = qui["oltre"] or p["oltre"], qui["grave"] or p["grave"]
+            for campo in ("cve", "kev", "oltre", "gravi", "critiche", "correzioni", "kb", "alert", "fonti"):
+                primo[campo] |= g[campo]
+            primo["cvss"] = max(primo["cvss"], g["cvss"])
+            primo["nomi"] += g["nomi"]
+        primo["chiavi"] = chiavi
+        out[chiavi[0]] = primo
+    return out
+
+
 def _finale(g: dict) -> dict:
     correzioni = sorted(g["correzioni"], key=_versione)
-    nome = g["nome"] if g["sistema"] else _maiuscola(g["nomi"].most_common(1)[0][0] if g["nomi"] else g["nome"])
+    nome = _nome(g)
     if g["sistema"]:
         cosa = "Installa gli aggiornamenti di Windows (Windows Update) e riavvia"
         if g["kb"]:
@@ -253,7 +300,7 @@ def _finale(g: dict) -> dict:
     pc = sorted(({"nome": p["nome"], "versioni": sorted(p["versioni"], key=_versione), "oltre": p["oltre"], "grave": p["grave"]}
                  for p in g["pc"].values()), key=lambda p: (not p["oltre"], p["nome"].lower()))
     return {
-        "chiave": g["chiave"], "nome": nome, "sistema": g["sistema"], "cosa": cosa, "pc": pc, "pc_chiavi": set(g["pc"]),
+        "chiave": g["chiave"], "chiavi": g["chiavi"], "identita": g["identita"], "nome": nome, "sistema": g["sistema"], "cosa": cosa, "pc": pc, "pc_chiavi": set(g["pc"]),
         "n_pc": len(pc), "cve": sorted(g["cve"]), "n_cve": len(g["cve"]), "n_kev": len(g["kev"]), "n_oltre": len(g["oltre"]),
         "kev": g["kev"], "oltre": g["oltre"], "cve_gravi": g["gravi"], "n_critiche": len(g["critiche"]), "cvss": g["cvss"],
         "alert_ids": g["alert"], "n_alert": len(g["alert"]), "fonti": sorted(g["fonti"]),

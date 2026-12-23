@@ -1,4 +1,4 @@
-"""Un alert e un ticket per programma da aggiornare, non uno per CVE (``cve_programmi``). Dati sintetici."""
+"""Un alert per programma da aggiornare, senza ticket gemello, non uno per CVE (``cve_programmi``). Dati sintetici."""
 from datetime import timedelta
 from unittest.mock import patch
 
@@ -45,17 +45,110 @@ class ProgrammiTests(_Base):
         SoftwareInstallation.objects.filter(host=host).update(version_raw=versione)
         cve_impact.recompute_all()
 
-    def test_un_alert_e_un_ticket_per_programma_con_piu_cve(self):
+    def test_un_alert_senza_ticket_per_programma_con_piu_cve(self):
         _record("CVE-2099-0802", kev=True, cvss=7.5)
         cve_impact.recompute_all()
         alert, = self._aperti()
         self.assertEqual(alert.event.event_type, cp.EVENTO)
         self.assertEqual(alert.title, "Aggiorna Acme Viewer su 2 PC: 2 CVE, 1 già sfruttata")
         self.assertEqual(alert.severity, Severity.CRITICAL)
-        caso = SecurityRemediationTicket.objects.get()
-        self.assertEqual((caso.title, sorted(caso.cve_ids)), (alert.title, [CVE, "CVE-2099-0802"]))
+        self.assertFalse(SecurityRemediationTicket.objects.exists())
         eventi = SecurityEventRecord.objects.filter(event_type="cve_impact_confirmed")
         self.assertEqual({e.decision_trace["decision"] for e in eventi}, {cp.DECISIONE})
+
+    def _ticket(self, alert, **campi):
+        campi = {"title": alert.title, "dedup_hash": alert.dedup_hash, **campi}
+        caso = SecurityRemediationTicket.objects.create(source=alert.source, alert=alert, **campi)
+        caso.linked_alerts.add(alert)
+        return caso
+
+    def test_il_ticket_doppio_si_chiude_e_l_alert_resta(self):
+        alert, = self._aperti()
+        copia = self._ticket(alert)
+        mio = self._ticket(alert, assignee=self.admin, dedup_hash="c" * 64)
+        con_nota = self._ticket(alert, dedup_hash="d" * 64)
+        con_nota.notes.create(body="ci sto lavorando")
+        self.assertEqual(cp.sincronizza()["ticket_chiusi"], 1)
+        for caso, atteso in ((copia, Status.CLOSED), (mio, Status.OPEN), (con_nota, Status.OPEN)):
+            caso.refresh_from_db()
+            self.assertEqual(caso.status, atteso)
+        self.assertEqual([a.pk for a in self._aperti()], [alert.pk])
+        self.assertEqual(cp.sincronizza()["ticket_chiusi"], 0)
+
+    def test_stesso_programma_con_nome_diverso_e_un_alert_solo(self):
+        riga = pa.calcola()["righe"][0]
+        gemella = {"x|viewer": self._gruppo("x|viewer", "ACME viewer", "PC-7"), "y|viewer": self._gruppo("y|viewer", "Acme Viewer", "pc-7"),
+                   "z|altro": self._gruppo("z|altro", "Acme Viewer Pro", "PC-7")}
+        unite = pa._unisci_gemelli(gemella)
+        self.assertEqual([g["chiavi"] for g in unite.values()], [["x|viewer", "y|viewer"], ["z|altro"]])
+        self.assertEqual(len(unite["x|viewer"]["pc"]), 1)
+        self.assertEqual(riga["identita"], pa.identita("ACME VIEWER 1.0"))
+
+    def _gruppo(self, chiave, nome, pc):
+        gruppi = {}
+        g = pa._riga(gruppi, chiave, nome)
+        pa._aggiungi_pc(g, pc, pc, "1.0", grave=True)
+        return g
+
+    def test_identita(self):
+        for a, b in (("Openssl", "OpenSSL v3.0.0 FIPS"), ("Edge chromium-based", "Microsoft Edge"), ("Oracle Jre", "Java (JRE)"),
+                     ("Ericsson Otp", "Erlang OTP 27.3.4 (15.2)"), (".net framework", "Microsoft .net Framework")):
+            self.assertEqual(pa.identita(a), pa.identita(b), (a, b))
+        for a, b in (("Notepad", "Notepad++"), ("Microsoft Teams", "Microsoft Teams classic"), ("Microsoft .NET", "Microsoft .NET Framework"),
+                     ("Zoom", "Zoom Workplace"), ("Openssl", "Openssh")):
+            self.assertNotEqual(pa.identita(a), pa.identita(b), (a, b))
+
+    def _alert_gemello(self, alert, stato=Status.NEW, **campi):
+        """L'alert aperto prima della correzione con la chiave dell'altra fonte."""
+        payload = {**alert.event.payload, "programma": "ACME viewer",
+                   "blocco": {**alert.event.payload["blocco"], "chiave": "altra fonte|viewer", "nome": "ACME viewer"}}
+        payload["pc_elenco"] = [p.lower() for p in payload["pc_elenco"]]
+        h = cp._dedup(alert.source, "altra fonte|viewer")
+        ev = SecurityEventRecord.objects.create(source=alert.source, event_type=cp.EVENTO, severity=alert.severity, fingerprint=h,
+                                                dedup_hash=h, payload=payload, occurred_at=timezone.now())
+        return SecurityAlert.objects.create(source=alert.source, event=ev, severity=alert.severity, title="Aggiorna ACME viewer", dedup_hash=h,
+                                            status=stato, decision_trace={cp.CHIAVE: payload["blocco"]}, **campi)
+
+    def test_i_due_alert_gemelli_gia_aperti_si_uniscono(self):
+        alert, = self._aperti()
+        gemello = self._alert_gemello(alert)
+        copia = self._ticket(gemello)
+        self.assertEqual(cp.sincronizza()["invariati"], 1)
+        gemello.refresh_from_db()
+        copia.refresh_from_db()
+        self.assertEqual((gemello.status, copia.status), (Status.CLOSED, Status.CLOSED))
+        self.assertEqual([a.pk for a in self._aperti()], [alert.pk])
+
+    def test_chiuso_con_l_altro_nome_non_torna(self):
+        alert, = self._aperti()
+        self._alert_gemello(alert)
+        SecurityEventRecord.objects.filter(pk=alert.event_id).delete()
+        SecurityAlert.objects.filter(pk=alert.pk).delete()
+        gemello, = self._aperti()
+        close_alert(gemello, actor="tecnico", reason="lo teniamo", outcome="accepted_risk")
+        self.assertEqual(cp.sincronizza()["decisi"], 1)
+        self.assertEqual(self._aperti(), [])
+
+    def test_chiudere_l_alert_chiude_il_ticket(self):
+        alert, = self._aperti()
+        solo = self._ticket(alert, assignee=self.admin)
+        con_lavoro = self._ticket(alert, dedup_hash="f" * 64)
+        con_lavoro.tasks.create(title="Avvisare il reparto")
+        close_alert(alert, actor="tecnico", reason="aggiornato", outcome="resolved", motivo="corretto")
+        solo.refresh_from_db()
+        con_lavoro.refresh_from_db()
+        self.assertEqual((solo.status, con_lavoro.status), (Status.CLOSED, Status.OPEN))
+        self.assertIn("aggiornato", solo.resolution)
+        self.assertEqual(alert.ticket_chiusi, [solo.pk])
+
+    def test_ticket_con_un_altro_alert_aperto_resta(self):
+        alert, = self._aperti()
+        altro = self._alert_gemello(alert)
+        caso = self._ticket(alert)
+        caso.linked_alerts.add(altro)
+        close_alert(alert, actor="tecnico", reason="fatto", outcome="resolved")
+        caso.refresh_from_db()
+        self.assertEqual(caso.status, Status.OPEN)
 
     def test_giro_senza_novita_non_crea_eventi(self):
         n = SecurityEventRecord.objects.filter(event_type=cp.EVENTO).count()
@@ -74,6 +167,7 @@ class ProgrammiTests(_Base):
 
     def test_si_chiude_solo_con_le_prove(self):
         alert, = self._aperti()
+        caso = self._ticket(alert, assignee=self.admin)
         for h in ("pc-sla-01", "pc-sla-02"):
             SoftwareInstallation.objects.filter(host=h).update(version_raw="2.0")
         cve_impact.recompute_all()
@@ -85,7 +179,8 @@ class ProgrammiTests(_Base):
             self.assertEqual(cp.sincronizza()["chiusi"], 1)
         alert.refresh_from_db()
         self.assertEqual(alert.status, Status.RESOLVED)
-        self.assertEqual(SecurityRemediationTicket.objects.get().status, Status.RESOLVED)
+        caso.refresh_from_db()
+        self.assertEqual(caso.status, Status.RESOLVED)
 
     def test_pc_sparito_dall_inventario_non_vale_come_corretto(self):
         SoftwareInstallation.objects.filter(host__startswith="pc-sla").update(still_detected=False)
