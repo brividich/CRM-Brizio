@@ -175,6 +175,8 @@ body.theme-dark .acs-altro>summary{color:#93c5fd}
                 <div class="fmd-stack">
                   {% include "anagrafica/partials/_fmd_field.html" with field=sess_form.modalita %}
                   {% include "anagrafica/partials/_fmd_field.html" with field=sess_form.sede full=1 %}
+                  <div data-solo-aula>{% include "anagrafica/partials/_fmd_field.html" with field=sess_form.sala full=1 %}
+                  <div class="fmd-checks" style="margin-top:8px;">{% include "anagrafica/partials/_fmd_field.html" with field=sess_form.prenota %}</div></div>
                   {% include "anagrafica/partials/_fmd_field.html" with field=sess_form.docente full=1 %}
                   {% include "anagrafica/partials/_fmd_field.html" with field=sess_form.n_gruppi %}
                 </div>
@@ -347,6 +349,14 @@ body.theme-dark .acs-altro>summary{color:#93c5fd}
       durata.classList.add('fmd-autofill');
     }
   }
+  const modalita = q('modalita'), sala = q('sala'), prenota = q('prenota');
+  function aula(){
+    document.querySelector('[data-solo-aula]').hidden = !['IN_SEDE', 'MISTO'].includes(modalita.value);
+    prenota.disabled = !sala.value;
+    if (!sala.value) prenota.checked = false;
+  }
+  [modalita, sala].forEach((el) => el.addEventListener('change', aula));
+  aula();
   [pianifica, nGruppi, campo].forEach(function(el){
     if (el) { el.addEventListener('change', aggiorna); el.addEventListener('input', aggiorna); }
   });

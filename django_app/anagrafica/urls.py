@@ -729,6 +729,7 @@ urlpatterns = [
     path("formazione/corsi/azione/", views.formazione_corsi_azione, name="formazione_corsi_azione"),
     path("formazione/corsi/nuovo/", views.formazione_corso_create, name="formazione_corso_create"),
     path("formazione/corsi/nuovo/lezioni", views_lezioni.lezioni_nuovo_corso, name="formazione_lezioni_nuovo_corso"),
+    path("formazione/corsi/nuovo/lezioni/mese", views_lezioni.lezioni_mese, name="formazione_lezioni_mese_nuovo_corso"),
     path("formazione/corsi/<int:corso_id>/", views.formazione_corso_detail, name="formazione_corso_detail"),
     path("formazione/corsi/<int:corso_id>/modifica", views.formazione_corso_edit, name="formazione_corso_edit"),
     path("formazione/corsi/<int:corso_id>/elimina", views.formazione_corso_delete, name="formazione_corso_delete"),
@@ -888,6 +889,7 @@ urlpatterns = [
     path("formazione/sessioni/<int:sessione_id>/lezioni/add", views.formazione_lezione_add, name="formazione_lezione_add"),
     # Generatore giornate: una lezione per giorno dell'intervallo, orario-tipo comune
     path("formazione/sessioni/<int:sessione_id>/lezioni/insieme", views_lezioni.lezioni_insieme, name="formazione_lezioni_insieme"),
+    path("formazione/sessioni/<int:sessione_id>/lezioni/mese", views_lezioni.lezioni_mese, name="formazione_lezioni_mese"),
     path("formazione/sessioni/<int:sessione_id>/lezioni/genera", views.formazione_lezioni_genera, name="formazione_lezioni_genera"),
     # Divide gli iscritti già presenti in più gruppi logistici (edizione condivisa)
     path("formazione/sessioni/<int:sessione_id>/dividi-gruppi", views.formazione_sessione_dividi_gruppi, name="formazione_sessione_dividi_gruppi"),
