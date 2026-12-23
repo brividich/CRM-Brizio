@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+## 1.41.0 - 2026-12-23
+
+### Release: versione 1.41.0
+- Bump di versione 1.40.0 → 1.41.0 con `tools/bump_version.py`. Il tag `prod-v1.41.0` va messo al deploy.
+
 ### Verifiche periodiche: registrare, trovare e stampare in fretta (23/12/2026)
 - **Registra** in una finestra dall'elenco, dalla scheda impianto e dalla scheda verifica: rapportino, data, esito; ditta e tecnico dell'ultima volta (`partials/periodic_check_register_form.html`, `periodic_check_finestra.html`).
 - **Registra più PDF**: verifica e data proposte dal nome dei file, un esito per riga, nessun doppione nella stessa data (`services/verifiche_rapide.py`, `views_verifiche.periodic_check_batch`).
