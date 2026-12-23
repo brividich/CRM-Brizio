@@ -14,6 +14,7 @@ from ..models import (
     MeetingActionItem,
     MeetingDecision,
     MeetingIssue,
+    TaskStatus,
     MeetingStatus,
 )
 
@@ -73,6 +74,18 @@ def voce_action(action: MeetingActionItem, punti: dict, project_id: int, meeting
     }
 
 
+def voce_task(task, punti: dict) -> dict:
+    """Attività nata in riunione: è già nel piano, qui si apre soltanto."""
+    punto = punti.get(task.nata_dal_punto or "")
+    return {
+        "kind": "task", "label": "Attività", "id": task.pk, "titolo": task.title,
+        "chiusa": task.status in ("DONE", "CANCELED"), "stato": task.get_status_display(),
+        "chi": _nome(task.assigned_to) or "Da assegnare", "scadenza": task.due_date, "scaduta": task.is_overdue,
+        "punto": task.nata_dal_punto, "punto_num": punto["num"] if punto else None,
+        "punto_titolo": punto["titolo"] if punto else "", "apri": reverse("tasks:detail", args=[task.pk]),
+    }
+
+
 def voce_decision(decision: MeetingDecision, punti: dict) -> dict:
     punto = punti.get(decision.punto or "")
     return {
@@ -93,7 +106,7 @@ def voce_decision(decision: MeetingDecision, punti: dict) -> dict:
 def emersi(meeting: KickoffMeeting, items=None) -> dict:
     """Quello che e' nato in questo incontro, diviso per tipo e per punto.
 
-    Ritorna {"issues", "actions", "decisions", "per_punto": {id: [voci]}, "totale"}.
+    Ritorna {"tasks", "issues", "actions", "decisions", "per_punto": {id: [voci]}, "totale"}.
     """
     items = meeting.agenda_items if items is None else items
     punti = punti_index(items)
@@ -110,16 +123,21 @@ def emersi(meeting: KickoffMeeting, items=None) -> dict:
         voce_decision(d, punti)
         for d in meeting.decisions.select_related("decisa_da").order_by("created_at", "id")
     ]
+    tasks = [
+        voce_task(t, punti)
+        for t in meeting.attivita_nate.select_related("assigned_to").order_by("created_at", "id")
+    ]
     per_punto: dict[str, list[dict]] = {}
-    for voce in issues + actions + decisions:
+    for voce in tasks + issues + actions + decisions:
         if voce["punto_num"]:
             per_punto.setdefault(voce["punto"], []).append(voce)
     return {
+        "tasks": tasks,
         "issues": issues,
         "actions": actions,
         "decisions": decisions,
         "per_punto": per_punto,
-        "totale": len(issues) + len(actions) + len(decisions),
+        "totale": len(tasks) + len(issues) + len(actions) + len(decisions),
     }
 
 
@@ -250,7 +268,13 @@ def _aperti_precedenti(meeting: KickoffMeeting):
     project = meeting.project
     issues = [i for i in _open_meeting_issues_for_project(project) if precedente(i)]
     actions = [a for a in _open_meeting_actions_for_project(project) if precedente(a)]
-    return issues, actions
+    # Attività nate in un altro incontro e non ancora finite.
+    tasks = list(
+        project.tasks.filter(nata_in__isnull=False).exclude(nata_in=meeting)
+        .exclude(status__in=[TaskStatus.DONE, TaskStatus.CANCELED])
+        .select_related("assigned_to", "nata_in").order_by("due_date", "id")
+    )
+    return issues, actions, tasks
 
 
 def _ids_in_odg(items, chiave: str) -> set[int]:
@@ -274,7 +298,8 @@ def dagli_incontri_precedenti(meeting: KickoffMeeting, items=None) -> list[dict]
     solo quelle che mancano, così «Aggiungi all'ordine del giorno» non crea doppioni.
     """
     items = meeting.agenda_items if items is None else items
-    issues, actions = _aperti_precedenti(meeting)
+    issues, actions, tasks = _aperti_precedenti(meeting)
+    task_ids = _ids_in_odg(items, "task_id")
     issue_ids = _ids_in_odg(items, "issue_id")
     action_ids = _ids_in_odg(items, "action_id")
     voci = [
@@ -295,6 +320,14 @@ def dagli_incontri_precedenti(meeting: KickoffMeeting, items=None) -> list[dict]
         }
         for a in actions
     ]
+    voci += [
+        {
+            "tipo": "task", "label": "Attività", "id": t.pk, "titolo": t.title,
+            "chi": _nome(t.assigned_to), "scadenza": t.due_date, "scaduta": t.is_overdue,
+            "origine": t.nata_in.numero, "in_odg": t.pk in task_ids,
+        }
+        for t in tasks
+    ]
     return voci
 
 
@@ -305,7 +338,7 @@ def punto_da_precedente(meeting: KickoffMeeting, tipo: str, voce_id: int) -> tup
     """
     from .agenda import _meeting_action_agenda_item, _meeting_issue_agenda_item
 
-    issues, actions = _aperti_precedenti(meeting)
+    issues, actions, tasks = _aperti_precedenti(meeting)
     items = meeting.agenda_items
     if tipo == "issue":
         obj = next((i for i in issues if i.pk == voce_id), None)
@@ -317,4 +350,10 @@ def punto_da_precedente(meeting: KickoffMeeting, tipo: str, voce_id: int) -> tup
         if obj is None:
             return None, False
         return _meeting_action_agenda_item(obj), obj.pk in _ids_in_odg(items, "action_id")
+    if tipo == "task" and any(t.pk == voce_id for t in tasks):
+        from .kickoff_avvio import agenda_da_attivita
+
+        punti, _responsabili = agenda_da_attivita(meeting.project, str(voce_id))
+        if punti:
+            return {**punti[0], "nota": ""}, voce_id in _ids_in_odg(items, "task_id")
     return None, False

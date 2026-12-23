@@ -178,6 +178,8 @@ def percorso(project, *, con_nomi: bool = False, utente=None) -> dict:
         if tipo is None:
             continue
         elenco = attivita.get(key, [])
+        if key == TappaKickoff.UTENSILI and not elenco:
+            continue  # tappa mai usata: resta solo dove ha già un'attività
         mancanti: list[str] = []
         for t in elenco:
             for m in col.manca(t, per_attivita[t.pk]):
@@ -240,8 +242,6 @@ def assegna(
 ) -> Task:
     """Crea l'attività della tappa. ``titolo``: quello scritto in riunione; senza, il nome del tipo."""
     from .meeting_tasks import (
-        KickoffBloccatoVRF,
-        kickoff_bloccato_vrf,
         meeting_task_marker,
         notify_task_assignment,
         titolo_attivita,
@@ -254,8 +254,6 @@ def assegna(
         raise TappaNonValida("Questa tappa ha già la sua attività.")
     if start_date and due_date and due_date < start_date:
         raise TappaNonValida("«Entro il» non può venire prima dell'inizio.")
-    if kickoff_bloccato_vrf(project):
-        raise KickoffBloccatoVRF()
 
     oggi = timezone.localdate()
     if meeting is not None:

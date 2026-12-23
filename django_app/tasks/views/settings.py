@@ -1901,7 +1901,6 @@ def _impostazioni_post(request, cfg, config_url):
         cfg.giorni_preavviso = _coerce_positive_int(request.POST.get("giorni_preavviso"), default=3)
         cfg.note_generali = request.POST.get("note_generali", "").strip()
         cfg.vrf_reminder_days = _coerce_positive_int(request.POST.get("vrf_reminder_days"), default=7)
-        cfg.vrf_blocking_days = _coerce_positive_int(request.POST.get("vrf_blocking_days"), default=30)
         cfg.asset_conflict_check_enabled = bool(request.POST.get("asset_conflict_check_enabled"))
         cfg.asset_conflict_block = bool(request.POST.get("asset_conflict_block"))
         cfg.cc_predefinite_email = "\n".join(

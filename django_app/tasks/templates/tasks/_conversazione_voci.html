@@ -1,0 +1,14 @@
+{# Voci del filo: messaggi e, in piccolo, i fatti della commessa. Param: conv. #}
+{% for v in conv.voci %}
+  {% if v.giorno %}<li class="kv-giorno">{{ v.giorno|date:"j F" }}</li>{% endif %}
+  {% if v.messaggio %}
+  <li class="kv-msg{% if v.mio %} is-mio{% endif %}{% if v.nuovo %} is-nuovo{% endif %}">
+    <div class="kv-testa"><strong>{{ v.chi }}</strong>{% if v.task %}<a href="{% url 'tasks:detail' v.task.pk %}" data-preview="{% url 'tasks:detail' v.task.pk %}">{{ v.task.title }}</a>{% endif %}<time datetime="{{ v.quando|date:'c' }}">{{ v.quando|date:"H:i" }}</time></div>
+    <div class="kv-testo">{% for t, citato in v.pezzi %}{% if citato %}<b class="kv-cit">{{ t }}</b>{% else %}{{ t }}{% endif %}{% endfor %}</div>
+  </li>
+  {% else %}
+  <li class="kv-fatto"><a href="{{ v.url }}">{% if v.chi %}{{ v.chi }} {% endif %}{{ v.testo }}</a></li>
+  {% endif %}
+{% empty %}
+  <li class="kv-vuoto">Ancora nessun messaggio. Scrivi il primo: con «@» avvisi una persona.</li>
+{% endfor %}

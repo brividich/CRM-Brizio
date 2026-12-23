@@ -133,7 +133,9 @@ class GanttPaginaTests(TasksBaseTestCase):
         inizio = html.index('id="g-finestra"')
         fine = html.index("</form>", inizio)
         self.assertNotIn("baseline", html[inizio:fine])
-        self.assertIn(reverse("tasks:project_gantt_fix_baseline", args=[self.project.id]), html)
+        # Piano fissato e dipendenze: solo sulle commesse che li hanno già.
+        self.assertNotIn(reverse("tasks:project_gantt_fix_baseline", args=[self.project.id]), html)
+        self.assertNotIn("Dipendenze tra attività", html)
         self.assertNotIn("Â·", html)
 
     def test_form_nuova_attivita_mette_prima_l_essenziale(self):

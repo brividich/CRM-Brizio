@@ -383,7 +383,7 @@ def project_vrf_compile(request, project_id: int):
                     "richiesto il coinvolgimento del CEO.",
                 )
             else:
-                messages.success(request, "VRF compilato e salvato. Kickoff sbloccato.")
+                messages.success(request, "VRF compilato e salvato.")
             return _dopo_vrf(project)
 
         messages.error(request, "Azione non riconosciuta.")

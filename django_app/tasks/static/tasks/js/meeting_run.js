@@ -212,8 +212,7 @@ var KO_MEETING_RUN_CFG = (document.currentScript && document.currentScript.datas
       }).then(function (data) {
         const err = card.querySelector('[data-role=task-new-err]');
         if (!data || !data.ok) {
-          /* Il kickoff bloccato per VRF mancante e' un no motivato, non un
-             silenzio: senza messaggio il pulsante sembrava non funzionare. */
+          /* Un no motivato, non un silenzio: senza messaggio il pulsante sembrava non funzionare. */
           if (err) {
             err.textContent = (data && data.message) || 'Attività non creata.';
             err.hidden = false;
@@ -342,15 +341,13 @@ var KO_MEETING_RUN_CFG = (document.currentScript && document.currentScript.datas
   const puntoEl = document.getElementById('capture-punto');
   const titoloEl = document.getElementById('capture-titolo');
   const KIND_UI = {
-    issue: { list: 'cat-problema', ph: 'Cosa non torna? Scrivi e premi Invio' },
-    action: { list: 'cat-azione', ph: 'Chi fa cosa? Scrivi e premi Invio' },
     decision: { list: '', ph: 'Cosa è stato deciso? Scrivi e premi Invio' },
-    task: { list: 'cat-attivita', ph: 'Nuova attività del piano: scrivi e premi Invio' },
+    task: { list: 'cat-attivita', ph: 'Chi fa cosa? Scrivi e premi Invio' },
   };
 
   function getKind() {
     const el = document.querySelector('input[name=capture-kind]:checked');
-    return el ? el.value : 'issue';
+    return el ? el.value : 'task';
   }
   function setKind(kind) {
     const el = document.querySelector('input[name=capture-kind][value="' + kind + '"]');
@@ -361,7 +358,7 @@ var KO_MEETING_RUN_CFG = (document.currentScript && document.currentScript.datas
     const isDecision = kind === 'decision';
     if (impattoEl) impattoEl.hidden = !isDecision;
     if (dueEl) dueEl.hidden = isDecision;
-    const ui = KIND_UI[kind] || KIND_UI.issue;
+    const ui = KIND_UI[kind] || KIND_UI.task;
     if (titoloEl) {
       titoloEl.placeholder = ui.ph;
       if (ui.list) titoloEl.setAttribute('list', ui.list); else titoloEl.removeAttribute('list');
@@ -396,7 +393,9 @@ var KO_MEETING_RUN_CFG = (document.currentScript && document.currentScript.datas
     li.setAttribute('data-voce', voce.kind + '-' + voce.id);
     li.appendChild(testo('span', 'mvoce-tipo', voce.label));
     const main = testo('span', 'mvoce-main');
-    main.appendChild(testo('span', 'mvoce-titolo', voce.titolo));
+    const titolo = testo(voce.apri ? 'a' : 'span', 'mvoce-titolo', voce.titolo);
+    if (voce.apri) { titolo.href = voce.apri; titolo.setAttribute('data-preview', voce.apri); }
+    main.appendChild(titolo);
     const meta = testo('span', 'mvoce-meta');
     if (voce.chi) meta.appendChild(testo('span', '', voce.chi));
     if (voce.scadenza) meta.appendChild(testo('span', '', 'entro ' + voce.scadenza.slice(0, 5)));
@@ -458,8 +457,10 @@ var KO_MEETING_RUN_CFG = (document.currentScript && document.currentScript.datas
         aggiungiAiMenu(data.id, data.titolo);
         const group = document.getElementById('reg-task-group');
         if (group) group.hidden = false;
-        document.getElementById('reg-task')?.appendChild(voceLi({ kind: 'task', id: data.id, label: 'Attività', titolo: data.titolo, stato: 'Nel piano', punto_num: card ? card.getAttribute('data-num') : null }, true));
+        document.getElementById('reg-task')?.appendChild(voceLi(data.voce, true));
         aggiornaConteggio('task', 1);
+        const ulPunto = card && card.querySelector('[data-role=emersi]');
+        if (ulPunto) { ulPunto.appendChild(voceLi(data.voce, false)); ulPunto.hidden = false; }
         if (card && data.task_collegata) {
           const sel = card.querySelector('[data-role=task-select]');
           if (sel) sel.value = String(data.id);

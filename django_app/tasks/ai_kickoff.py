@@ -71,15 +71,15 @@ def commesse_simili(project, *, limite: int = 4, candidati: int = 300, scope_que
     chiede. Senza, il copilota leggeva e mandava all'LLM problemi e decisioni di
     commesse fuori dal perimetro dell'utente.
     """
-    from .models import MeetingActionStatus, MeetingIssueStatus, Project
+    from .models import MeetingActionStatus, MeetingIssueStatus, Project, TaskStatus
 
     base = _tokens(f"{project.name} {project.description}")
     cliente = (project.client_name or "").strip().lower()
     pn = (project.part_number or "").strip().lower()
-    filtro = Q(meeting_issues__isnull=False) | Q(meeting_decisions__isnull=False) | Q(meeting_actions__isnull=False) | Q(vrf_assessment__isnull=False)
+    filtro = Q(meeting_issues__isnull=False) | Q(meeting_decisions__isnull=False) | Q(meeting_actions__isnull=False) | Q(vrf_assessment__isnull=False) | Q(tasks__nata_in__isnull=False)
     base_qs = scope_queryset if scope_queryset is not None else Project.objects.none()
     altre = (base_qs.exclude(pk=project.pk).filter(filtro).distinct()
-             .prefetch_related("meeting_issues", "meeting_decisions", "meeting_actions").order_by("-id")[:candidati])
+             .prefetch_related("meeting_issues", "meeting_decisions", "meeting_actions", "tasks").order_by("-id")[:candidati])
     out = []
     for other in altre:
         parole = _tokens(f"{other.name} {other.description}")
@@ -93,7 +93,11 @@ def commesse_simili(project, *, limite: int = 4, candidati: int = 300, scope_que
             motivi.append("stesso P/N")
         if score < 0.2:
             continue
-        problemi = [{"titolo": i.title[:160], "risolto": i.status == MeetingIssueStatus.RESOLVED} for i in other.meeting_issues.all()][:6]
+        problemi = [{"titolo": i.title[:160], "risolto": i.status == MeetingIssueStatus.RESOLVED} for i in other.meeting_issues.all()]
+        # Quello che è emerso negli incontri oggi è un'attività nata lì.
+        problemi += [{"titolo": t.title[:160], "risolto": t.status == TaskStatus.DONE} for t in other.tasks.all()
+                     if t.nata_in_id and t.status != TaskStatus.CANCELED]
+        problemi = problemi[:6]
         out.append({
             "pk": other.pk,
             "nome": other.name,
@@ -147,7 +151,7 @@ def contesto(project, meeting, simili: list[dict]) -> str:
         f"Descrizione: {(project.description or '(nessuna)')[:600]}",
         f"Incontro n. {meeting.numero}" + (f" «{meeting.titolo}»" if meeting.titolo else "") + ".",
         "Punti già in agenda: " + ("; ".join(str(i.get('titolo')) for i in (meeting.agenda_items or []) if isinstance(i, dict)) or "nessuno"),
-        "Problemi aperti di questa commessa: " + ("; ".join(i.title for i in project.meeting_issues.filter(status="OPEN")[:6]) or "nessuno"),
+        "Attività nate negli incontri e ancora aperte: " + ("; ".join(project.tasks.filter(nata_in__isnull=False).exclude(status__in=["DONE", "CANCELED"]).order_by("due_date", "id").values_list("title", flat=True)[:6]) or "nessuna"),
         "COMMESSE SIMILI GIÀ FATTE:" if simili else "COMMESSE SIMILI: nessuna.",
     ]
     for caso in simili:

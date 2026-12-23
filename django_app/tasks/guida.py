@@ -29,10 +29,8 @@ SEZIONI: list[dict] = [
             ("def", [
                 ("Commessa (kickoff)", "la scheda con oggetto «Cliente · P/N rev. · Descrizione pezzo», team, attività, fase e VRF. Il catalogo delle nuove industrializzazioni."),
                 ("Scheda VRF", "il modulo MOD.073 «Scheda valutazione rischi e fornitura»: 9 rischi con probabilità, gravità e Totale Rischio."),
-                ("Attività", "lavoro pianificato con data inizio, data fine, responsabile e avanzamento. Compare sul Gantt."),
+                ("Attività", "lavoro pianificato con data inizio, data fine, responsabile e avanzamento. Compare sul Gantt. Ce n'è un tipo solo: quelle decise in un incontro stanno nello stesso elenco e ricordano da quale punto sono nate."),
                 ("Incontro", "riunione di commessa: convocazione, conduzione, esito e minuta."),
-                ("Attività d'incontro", "impegno deciso in un incontro: chi fa cosa entro quando."),
-                ("Problema", "criticità emersa in un incontro, seguita finché non è risolta."),
                 ("Decisione", "scelta presa in un incontro, conservata nel registro decisioni della commessa."),
             ]),
             ("p", "In alto, le voci del modulo: «Dashboard» (il tuo quadro; da qui «Calendario incontri»), «Le mie attività», «Le mie commesse», "
@@ -54,7 +52,7 @@ SEZIONI: list[dict] = [
                 "Scrivi il piano nella sezione «Piano», vista «Gantt», con la riga rapida sopra il diagramma.",
                 "Il giorno dell'incontro premi «Inizia l'incontro» (o la fase «Durante»); alla fine «Termina l'incontro», registra l'esito, approva la minuta e inviala.",
                 "Quando il semaforo di prontezza è verde («Pronto»), porta la commessa «In esecuzione».",
-                "Durante il lavoro aggiorna le attività e tieni i successivi incontri: problemi e attività d'incontro aperti tornano da soli nell'ordine del giorno.",
+                "Durante il lavoro aggiorna le attività e tieni i successivi incontri: le attività nate in riunione e ancora aperte tornano da sole nell'ordine del giorno.",
                 "A lavoro finito porta la commessa in «Completata».",
             ]),
         ],
@@ -67,8 +65,8 @@ SEZIONI: list[dict] = [
             ("ul", [
                 "I riquadri in alto contano le attività nel tuo perimetro: In scope, In corso, Da fare, Overdue (scadute e ancora aperte), Completate, Annullate.",
                 "«Prossimi incontri»: data, commessa e quanto manca.",
-                "«Incontri da gestire»: esito mai registrato per un incontro passato, minuta da approvare, problemi rimasti aperti, con il pulsante per farlo subito.",
-                "«Le mie attività»: le attività d'incontro e i problemi a tuo nome, scaduti in testa.",
+                "«Incontri da gestire»: esito mai registrato per un incontro passato, minuta da approvare, con il pulsante per farlo subito.",
+                "«Le mie attività»: quelle a tuo nome, scadute in testa.",
                 "«Alert operativi»: attività non assegnate, senza data fine, in scadenza a 7 giorni, ferme da oltre 7 giorni; quante commesse sono Pronte, Quasi pronte, Non pronte.",
                 "«Le tue attività»: l'elenco, con «Le mie» o «Tutte» e i filtri «In corso» e «Scadute». Le righe sono le stesse del registro della commessa (stato e scadenza sul posto, nota, «↳ dopo …», menu «⋯»), con la colonna «Commessa», «Raggruppa» per stato o responsabile e le pagine da 40.",
             ]),
@@ -82,8 +80,8 @@ SEZIONI: list[dict] = [
             ("p", "La voce «Kickoff» apre il «Portfolio kickoff», con tutte le commesse che puoi vedere."),
             ("ul", [
                 "Una sola ricerca in alto (nome, P/N, cliente, descrizione pezzo): nell'Elenco filtra le righe mentre scrivi; con Invio vale anche per Board e Timeline.",
-                "Filtri rapidi col conteggio: «Tutti», «Bozza», «VRF», «In esecuzione», «Completata» e «Con problemi» (attività o altre voci scadute: problemi aperti, attività d'incontro, sotto-attività).",
-                "«Filtri ▾» apre Cliente, Documento VRF (caricato, in attesa, bloccato, da caricare, N/A) e Ordina per (nome, scadenza, avanzamento, criticità): si applicano appena scegli; il numero sul pulsante dice quanti filtri sono attivi, «Togli i filtri» li azzera. Clic sull'intestazione di una colonna per ordinare.",
+                "Filtri rapidi col conteggio: «Tutti», «Bozza», «VRF», «In esecuzione», «Completata» e «Con problemi» (attività o sotto-attività scadute).",
+                "«Filtri ▾» apre Cliente, Documento VRF (caricato, in attesa, da caricare, N/A) e Ordina per (nome, scadenza, avanzamento, criticità): si applicano appena scegli; il numero sul pulsante dice quanti filtri sono attivi, «Togli i filtri» li azzera. Clic sull'intestazione di una colonna per ordinare.",
                 "Ogni riga: P/N, nome, cliente, fase, una riga di stato (rossa se ci sono scadute, arancio se non è pronta, verde «In regola» con la prossima scadenza), avanzamento e capocommessa.",
                 "«Apri» porta alla commessa; «···» ha Attività, Gantt, Incontri, Documento VRF, «Copia VRF» e «Copia senza P/N». La riga di stato rossa è un link: apre le voci scadute della commessa.",
             ]),
@@ -178,7 +176,6 @@ SEZIONI: list[dict] = [
             ]),
             ("ul", [
                 "«Già pianificate» elenca le attività aperte del kickoff, per non scriverle due volte.",
-                "Con il kickoff bloccato per VRF mancante la pagina rimanda alla scheda VRF.",
             ]),
         ],
     },
@@ -219,7 +216,8 @@ SEZIONI: list[dict] = [
                 ("Consegna a rischio", "un'attività aperta finisce dopo la data di consegna."),
             ]),
             ("p", "Chi non gestisce la commessa vede le righe senza i pulsanti che non può usare. Quando non manca niente compare «Tutto a posto» con «Chiudi il kickoff»: il capocommessa scrive una nota (facoltativa) e la commessa passa a «Completata»; si può riaprire."),
-            ("p", "«Percorso del kickoff» è chiuso finché non serve: lo apre «Assegna» o un clic sul titolo. In testa ci sono i filtri «Tutte», «Le mie», «In ritardo», «Da assegnare» (solo a video) e «Fissa il piano», che fotografa le date di adesso. Da lì ogni tappa mostra «+N gg sul piano» e il Percorso il ritardo complessivo; lo stesso piano vale nel Gantt (baseline). Dopo ogni modifica al Percorso, «Cosa manca» e la linea del tempo si aggiornano da soli."),
+            ("p", "«Percorso del kickoff» è chiuso finché non serve: lo apre «Assegna» o un clic sul titolo. In testa ci sono i filtri «Tutte», «Le mie», «In ritardo», «Da assegnare» (solo a video). Dopo ogni modifica al Percorso, «Cosa manca» e la linea del tempo si aggiornano da soli."),
+            ("p", "«Già nel portale su» compare solo se per il P/N della commessa c'è già qualcosa: altri kickoff, quote e 3D del controllo dimensionale, anomalie degli OP, attrezzature. Sono collegamenti, visibili a chi può aprire quelle pagine; su un P/N nuovo il riquadro non c'è."),
             ("p", "Nell'anteprima della tappa e nel pannello «⋯», accanto al responsabile si vede quante attività aperte ha già nello stesso periodo: aiuta a non caricare sempre la stessa persona."),
             ("img", (_IMG + "panoramica.jpg", "La Panoramica di una commessa")),
         ],
@@ -253,16 +251,15 @@ SEZIONI: list[dict] = [
     },
     {
         "id": "blocco-vrf",
-        "titolo": "Avviso e blocco per VRF mancante",
+        "titolo": "Avviso per VRF mancante",
         "blocchi": [
             ("p", "Finché il VRF non è a posto, il portale conta i giorni dalla creazione della commessa."),
             ("ul", [
                 "Dopo 7 giorni compare l'avviso nel Piano e sul portfolio.",
-                "Dopo 30 giorni il kickoff è bloccato: non si creano né si modificano attività, nemmeno dalle scorciatoie degli incontri.",
-                "La scheda VRF resta compilabile anche a kickoff bloccato: è proprio quello che lo sblocca.",
-                "Se il VRF non serve, «Non richiesto per questo kickoff» toglie avviso e blocco.",
+                "È solo un promemoria: attività, incontri e modifiche si fanno lo stesso.",
+                "Se il VRF non serve, «Non richiesto per questo kickoff» toglie l'avviso.",
             ]),
-            ("nota", "7 e 30 giorni sono i valori predefiniti: chi gestisce il modulo può cambiarli in Impostazioni › Configurazione."),
+            ("nota", "7 giorni è il valore predefinito: chi gestisce il modulo può cambiarlo in Impostazioni › Configurazione."),
         ],
     },
     {
@@ -291,17 +288,17 @@ SEZIONI: list[dict] = [
                 "«dopo 2» sotto il nome: l'attività parte dopo la 2 (FS se non è indicato altro). Non puoi trascinarla prima di quel vincolo: la barra si ferma e compare un avviso.",
                 "«insieme a 3» in arancio: stessa persona, stesso periodo. È ammesso, serve a vedere chi ha troppo lavoro insieme.",
                 "Una sola barra sopra il Gantt: «Finestra» cambia il periodo mostrato, «Zoom» la larghezza dei giorni.",
-                "Sotto il nome di ogni attività: responsabile («da assegnare» in rosso se manca), date, giorni di assenza del responsabile nel periodo e, con la baseline, lo scostamento della data fine.",
+                "Sotto il nome di ogni attività: responsabile («da assegnare» in rosso se manca), date, giorni di assenza del responsabile nel periodo e, se la commessa ha un piano fissato, lo scostamento della data fine.",
                 "Riga «Incontri» sotto i giorni: un cerchio viola per ogni incontro della commessa (pieno se pianificato, vuoto se svolto) e una linea tratteggiata che attraversa il piano; cliccando si apre l'incontro. Gli incontri annullati non compaiono.",
-                "Attività d'incontro, problemi, programmi CAM/CMM e FAI aperti collegati a un'attività ancora aperta compaiono come etichetta sotto il nome di quell'attività (rossa se scaduta).",
-                "Quelli non collegati, o collegati a un'attività già chiusa, stanno in fondo in «Scadenze da incontri, programmi e FAI», una riga ciascuno con un rombo sulla data: azzurro per le attività d'incontro, arancio per i problemi, verde per programmi e FAI, rosso se scaduti. Il pulsante «N scadenze … ↓» nella barra porta lì.",
+                "Programmi CAM/CMM e FAI aperti collegati a un'attività ancora aperta compaiono come etichetta sotto il nome di quell'attività (rossa se scaduta).",
+                "Quelli non collegati, o collegati a un'attività già chiusa, stanno in fondo, una riga ciascuno con un rombo sulla data (rosso se scaduti). Il pulsante «N scadenze … ↓» nella barra porta lì.",
                 "Il periodo mostrato si allarga da solo per comprendere incontri e scadenze.",
             ]),
             ("def", [
-                ("Dipendenze tra attività", "pannello richiudibile sotto il Gantt: scegli predecessore e successore per numero (WBS), il tipo e l'eventuale ritardo «Lag (gg)» (negativo = anticipo). Tipi: Fine → Inizio (FS, parte quando la precedente finisce), Inizio → Inizio (SS, partono insieme), Fine → Fine (FF, finiscono insieme), Inizio → Fine (SF). Se la successiva è già troppo presto viene spostata subito in avanti. Una dipendenza che chiude un giro (A aspetta B che aspetta A) viene rifiutata."),
+                ("Dipendenze tra attività", "pannello sotto il Gantt, presente solo sulle commesse che hanno già dipendenze (si creano dalla scheda dell'attività, «Viene dopo»): scegli predecessore e successore per numero (WBS), il tipo e l'eventuale ritardo «Lag (gg)» (negativo = anticipo). Tipi: Fine → Inizio (FS, parte quando la precedente finisce), Inizio → Inizio (SS, partono insieme), Fine → Fine (FF, finiscono insieme), Inizio → Fine (SF). Se la successiva è già troppo presto viene spostata subito in avanti. Una dipendenza che chiude un giro (A aspetta B che aspetta A) viene rifiutata."),
                 ("Chi può modificare cosa", "pannello sotto il Gantt con la scala dei permessi, dall'alto in basso: Amministratore del modulo (tutto); Responsabile del kickoff (struttura del piano: nuove attività, ordine delle righe, dipendenze, baseline; date, priorità e stato di tutte le attività); Chi ha creato l'attività (date, priorità, stato e avanzamento delle sue); Ruolo con permesso di modifica (date, stato e avanzamento, la priorità no); Responsabile dell'attività (lo stato della propria: Inizia, Fatta, Riapri); Chi vede il kickoff (legge e commenta). Con più ruoli vale il più alto; «Tu: …» indica il tuo. Il server applica le stesse regole: la priorità è bloccata anche nel form completo."),
-                ("Fissa baseline", "salva le date di oggi come riferimento. Da quel momento sotto ogni riga compare di quanti giorni si è spostata la data fine (+N gg in rosso se in ritardo)."),
-                ("Commenti kickoff", "note di coordinamento della commessa, con notifica a una persona se serve."),
+                ("Piano fissato", "dove le date erano già state fissate come riferimento, sotto ogni riga compare di quanti giorni si è spostata la data fine (+N gg in rosso se in ritardo)."),
+                ("Conversazione", "i messaggi della commessa stanno in «Panoramica»: vedi «Conversazione»."),
             ]),
             ("p", "I riquadri in alto contano Attività, Avanzamento, Scadute, In 7 giorni, Senza responsabile e Da controllare (conflitti con assenze e date non valide). Con un piano vuoto non compaiono."),
         ],
@@ -329,9 +326,6 @@ SEZIONI: list[dict] = [
                 "Ogni lunedì la mail «Scadenze KICK-OFF» elenca anche le attività scadute e quelle che scadono nei 7 giorni.",
                 "Se la persona ha altri impegni nello stesso periodo, il form completo lo segnala e «Se l'operatore ha altri impegni nello stesso periodo» decide cosa fare della priorità.",
                 "Portando un'attività a «Completata» l'avanzamento passa al 100%.",
-                "Un'attività completata chiude da sola le attività d'incontro e i problemi d'incontro collegati a lei; "
-                "un'attività d'incontro o un problema collegati a un'attività già completata nascono chiusi.",
-                "Su una commessa bloccata per VRF mancante non si creano attività, nemmeno dalle scorciatoie degli incontri.",
             ]),
         ],
     },
@@ -339,11 +333,11 @@ SEZIONI: list[dict] = [
         "id": "percorso-kickoff",
         "titolo": "Percorso del kickoff: le attività base",
         "blocchi": [
-            ("p", "In «Panoramica» e nel dettaglio dell'incontro il riquadro «Percorso del kickoff» elenca le attività che ogni commessa deve avere a posto: Arrivo materiali, Programma CAM, Programma CMM, Macchina, Attrezzatura, Utensili, Terzista, Processi speciali e FAI. In alto il conteggio «N/9 a posto»: una tappa è a posto quando la sua attività è completata o quando è segnata «Non serve»."),
+            ("p", "In «Panoramica» e nel dettaglio dell'incontro il riquadro «Percorso del kickoff» elenca le attività che ogni commessa deve avere a posto: Arrivo materiali, Programma CAM, Programma CMM, Macchina, Attrezzatura, Terzista, Processi speciali e FAI (Utensili solo se la commessa li usa già). In alto il conteggio «N/8 a posto»: una tappa è a posto quando la sua attività è completata o quando è segnata «Non serve»."),
             ("passi", [
                 "Premi «Assegna» sulla tappa: nasce l'attività del tipo giusto e si apre nel pannello laterale. Il Percorso è solo l'indice: non ha campi suoi.",
                 "Nel pannello scegli responsabile e date con «Modifica» o con il menu «⋯» della riga.",
-                "Il riquadro «Collegamenti» è già aperto su quello che la tappa si aspetta (per «Programma CMM» il programma CMM, per «Utensili» l'utensile, e così via): cerca il codice e premi «Collega», o «Aggiungi e collega» se è nuovo.",
+                "Il riquadro «Collegamenti» è già aperto su quello che la tappa si aspetta (per «Programma CMM» il programma CMM, e così via): cerca il codice e premi «Collega», o «Aggiungi e collega» se è nuovo.",
                 "Chiudi il pannello: sotto la tappa leggi i collegamenti dell'attività e lo stato aggiornato.",
             ]),
             ("p", "Ogni tappa assegnata è un'attività normale: chi la riceve ha la notifica e la mail, la trova in «Le mie attività» e nel Gantt e la porta avanti dalla tendina dello stato («In corso», «Completata»). Se la assegni dentro un incontro compare anche tra le «Attività di questo incontro». Programma CAM, Programma CMM e FAI creano anche la loro riga «da inserire» nel registro «Programmi e FAI»; codice e cartella si scrivono dal riquadro «Collegamenti» dell'attività."),
@@ -357,7 +351,7 @@ SEZIONI: list[dict] = [
                 ("Non serve", "deciso da chi gestisce la commessa; «Serve» torna indietro. Non si può dire «Non serve» a una tappa che ha già un'attività: prima va annullata."),
             ]),
             ("p", "Con una data «Entro il» l'attività entra anche nello scadenzario personale del responsabile. Il promemoria nel portale qualche giorno prima della scadenza e l'evento nel calendario Outlook del responsabile (spunta «Anche in Outlook») sono flussi di automazione spenti finché un amministratore non li accende: la spunta compare solo con il flusso acceso."),
-            ("p", "Attrezzatura e Utensili sono solo codici: si collegano all'attività della tappa dal riquadro «Collegamenti», e un codice nuovo entra in catalogo per le commesse successive. Niente stati, quantità o richieste. Fornitore del Terzista e processo dei Processi speciali si scrivono nel form dell'attività («Modifica»)."),
+            ("p", "Le attrezzature sono solo codici: si collegano all'attività della tappa dal riquadro «Collegamenti», e un codice nuovo entra in catalogo per le commesse successive. Niente stati, quantità o richieste. Fornitore del Terzista e processo dei Processi speciali si scrivono nel form dell'attività («Modifica»)."),
             ("p", "Macchina, Attrezzatura, Terzista e Processi speciali ammettono più attività («+ Altra»), le altre tappe una sola. Le tappe sono tipi attività: in Impostazioni → Tipi attività il campo «Tappa del kickoff» dice quale tipo rappresenta ogni tappa; un tipo disattivato toglie la tappa dal percorso."),
         ],
     },
@@ -440,10 +434,10 @@ SEZIONI: list[dict] = [
                 ("Stato", "una sola tendina («Da fare», «In corso», «Completata»; «Annullata» solo per il capocommessa) e il pulsante «Segna completata». Vale anche per il responsabile senza permesso di modifica, con le stesse regole di «Le mie attività». Accanto: priorità, «In ritardo dal …» e la barra dell'avanzamento."),
                 ("Completamento", "quando l'attività passa a Completata, chi l'ha creata riceve una notifica nel portale (non se la chiude da sé)."),
                 ("Nota", "cosa deve sapere chi fa l'attività: chi gestisce la commessa la corregge sul posto («Salva la nota» compare quando cambia). Se l'attività è nata in un incontro, a destra resta «Dall'incontro #n»."),
-                ("Collegamenti", "un riquadro solo per quello che serve all'attività: Macchina, Attrezzatura, Utensile, Programma CAM, Programma CMM, FAI e Incontro. Il gesto è lo stesso per tutti: premi «+ Utensile» (o un altro tipo), scrivi codice o nome, premi «Collega» sulla riga trovata; se il codice non c'è, «Aggiungi e collega» lo mette in catalogo e lo collega (per il FAI: «Apri nuovo FAI»). Utensili e attrezzature sono solo codici, con la descrizione se vuoi: accanto a ogni codice trovato leggi in quante commesse è già servito. La macchina arriva dall'anagrafica macchine, con la disponibilità nel periodo dell'attività e gli abilitati disponibili. Se nel periodo è già impegnata o in manutenzione si collega lo stesso: sulla riga resta l'«Avviso» con cosa la impegna e quando («Già impegnata nel periodo» per altre attività, ordini di lavoro o riparazione; «Da verificare nel periodo» per verifiche, ticket e carichi), finché il conflitto esiste. Un'attività può avere più macchine, perché il lavoro si fa in più operazioni: ogni macchina è una riga con il numero dell'operazione (10, 20, 30… proposto da solo, si corregge) e la «Lavorazione» (es. sgrossatura, finitura); si salvano appena esci dal campo e le macchine si leggono nell'ordine delle operazioni. «+ Operazione su altra macchina» aggiunge la successiva: cerchi la macchina e «Collega» apre il form dell'operazione con Operazione (proposta la successiva), Lavorazione, «Dal» e «Al» (vuoti = il periodo dell'attività; servono anche per disponibilità e avvisi), «Programma che ci gira» (fra i programmi CAM/CMM dell'attività) e «Note per l'operatore»; tutto facoltativo, poi «Collega la macchina». Su una macchina già collegata «Dettagli» apre gli stessi campi, salvati appena esci dal campo. Più programmi CAM o CMM sono ammessi; il FAI è uno solo. «+ Programma CAM» (o CMM) apre sotto la ricerca il form «Nuovo programma»: Codice, Descrizione, Responsabile (proposto quello dell'attività), «Entro il» (proposta la scadenza dell'attività) e «Fase di partenza» (Da scrivere, In scrittura, Da provare in macchina, Validato: per un programma che esiste già); «Aggiungi e collega». Un programma già usato si sceglie dalla ricerca; «Aggiungi e collega» sulla riga «non è in catalogo» porta il codice scritto nel form. Un'attività di «Programmazione CAM» prende solo programmi CAM (lo stesso per CMM). Sul programma le quattro fasi (Da scrivere, In scrittura, Da provare in macchina, Validato) sono a passi: il pulsante arancione fa il passo successivo (es. «Pronto da provare», «Validato in macchina»), gli altri le alternative («Da correggere», «Nuova revisione»); sotto, le ultime cinque fasi con data, revisione e chi l'ha segnata. Con «Modifica» correggi codice e cartella. Per il FAI il pulsante «Compila la scheda FAI» (o «Apri la scheda FAI» se c'è già) apre la scheda. «+ Incontro» elenca gli incontri pianificati della commessa e «Porta all'ordine del giorno» crea il punto collegato all'attività (uno solo per incontro); poi la riga dell'incontro dice quale punto è («punto 5 dell'ordine del giorno») e ci porta con un clic. Se il tipo dell'attività si aspetta un collegamento, il suo pulsante è arancione e in alto leggi «Manca: …». La × toglie il collegamento, il codice resta in catalogo; un programma tolto resta nella commessa, senza attività. Macchina, attrezzatura e utensili li collega chi gestisce l'attività o la commessa, il responsabile e il team; programmi e FAI chi gestisce e il responsabile; l'incontro chi gestisce la commessa. Gli altri vedono senza comandi. Sotto, «Viene dopo» e «Prima di» dicono quali attività aspetta e quali la aspettano. Chi gestisce la commessa ne aggiunge con «Viene dopo…» o «Viene prima di…»: l'elenco delle altre attività si apre solo allora; clicca l'attività, oppure trascina il pulsante sopra di lei. La × toglie un collegamento. Un collegamento che chiuderebbe un giro viene rifiutato."),
+                ("Collegamenti", "un riquadro solo per quello che serve all'attività: Macchina, Attrezzatura, Programma CAM, Programma CMM, FAI e Incontro (Utensile solo dove è già usato). Il gesto è lo stesso per tutti: premi «+ Attrezzatura» (o un altro tipo), scrivi codice o nome, premi «Collega» sulla riga trovata; se il codice non c'è, «Aggiungi e collega» lo mette in catalogo e lo collega (per il FAI: «Apri nuovo FAI»). Utensili e attrezzature sono solo codici, con la descrizione se vuoi: accanto a ogni codice trovato leggi in quante commesse è già servito. La macchina arriva dall'anagrafica macchine, con la disponibilità nel periodo dell'attività e gli abilitati disponibili. Se nel periodo è già impegnata o in manutenzione si collega lo stesso: sulla riga resta l'«Avviso» con cosa la impegna e quando («Già impegnata nel periodo» per altre attività, ordini di lavoro o riparazione; «Da verificare nel periodo» per verifiche, ticket e carichi), finché il conflitto esiste. Un'attività può avere più macchine, perché il lavoro si fa in più operazioni: ogni macchina è una riga con il numero dell'operazione (10, 20, 30… proposto da solo, si corregge) e la «Lavorazione» (es. sgrossatura, finitura); si salvano appena esci dal campo e le macchine si leggono nell'ordine delle operazioni. «+ Operazione su altra macchina» aggiunge la successiva: cerchi la macchina e «Collega» apre il form dell'operazione con Operazione (proposta la successiva), Lavorazione, «Dal» e «Al» (vuoti = il periodo dell'attività; servono anche per disponibilità e avvisi), «Programma che ci gira» (fra i programmi CAM/CMM dell'attività) e «Note per l'operatore»; tutto facoltativo, poi «Collega la macchina». Su una macchina già collegata «Dettagli» apre gli stessi campi, salvati appena esci dal campo. Più programmi CAM o CMM sono ammessi; il FAI è uno solo. «+ Programma CAM» (o CMM) apre sotto la ricerca il form «Nuovo programma»: Codice, Descrizione, Responsabile (proposto quello dell'attività), «Entro il» (proposta la scadenza dell'attività) e «Fase di partenza» (Da scrivere, In scrittura, Da provare in macchina, Validato: per un programma che esiste già); «Aggiungi e collega». Un programma già usato si sceglie dalla ricerca; «Aggiungi e collega» sulla riga «non è in catalogo» porta il codice scritto nel form. Un'attività di «Programmazione CAM» prende solo programmi CAM (lo stesso per CMM). Sul programma le quattro fasi (Da scrivere, In scrittura, Da provare in macchina, Validato) sono a passi: il pulsante arancione fa il passo successivo (es. «Pronto da provare», «Validato in macchina»), gli altri le alternative («Da correggere», «Nuova revisione»); sotto, le ultime cinque fasi con data, revisione e chi l'ha segnata. Con «Modifica» correggi codice e cartella. Per il FAI il pulsante «Compila la scheda FAI» (o «Apri la scheda FAI» se c'è già) apre la scheda. «+ Incontro» elenca gli incontri pianificati della commessa e «Porta all'ordine del giorno» crea il punto collegato all'attività (uno solo per incontro); poi la riga dell'incontro dice quale punto è («punto 5 dell'ordine del giorno») e ci porta con un clic. Se il tipo dell'attività si aspetta un collegamento, il suo pulsante è arancione e in alto leggi «Manca: …». La × toglie il collegamento, il codice resta in catalogo; un programma tolto resta nella commessa, senza attività. Macchina, attrezzatura e utensili li collega chi gestisce l'attività o la commessa, il responsabile e il team; programmi e FAI chi gestisce e il responsabile; l'incontro chi gestisce la commessa. Gli altri vedono senza comandi. Sotto, «Viene dopo» e «Prima di» dicono quali attività aspetta e quali la aspettano. Chi gestisce la commessa ne aggiunge con «Viene dopo…» o «Viene prima di…»: l'elenco delle altre attività si apre solo allora; clicca l'attività, oppure trascina il pulsante sopra di lei. La × toglie un collegamento. Un collegamento che chiuderebbe un giro viene rifiutato."),
                 ("Sposta la scadenza", "in «Dettagli»: nuova data e motivo. Per il responsabile il motivo è obbligatorio e diventa una richiesta al capocommessa (la data cambia quando approva); per chi ha pieni poteri il motivo è facoltativo e la data cambia subito. Una richiesta aperta compare in «Dettagli» con «Approva», «Rifiuta» o «Ritira la richiesta». Dal registro attività della commessa, cambiando la scadenza sul posto, sotto la data compare il motivo: lì è facoltativo."),
                 ("Sotto-attività", "con responsabile, data e ordine, per spezzare il lavoro: si aggiungono con «+ Aggiungi sotto-attività»."),
-                ("Cronologia", "commenti, cambi di stato, spostamenti di data e modifiche in un solo elenco, dal più recente. In cima si scrive un nuovo commento; «Avvisa» manda la notifica a una persona."),
+                ("Cronologia", "cambi di stato, spostamenti di data e modifiche in un solo elenco, dal più recente. I messaggi stanno in «Conversazione»."),
                 ("Allegati", "file dell'attività e del kickoff collegato; «+ Carica un file» e «Dove» scelgono su quale dei due salvarlo."),
                 ("Modifica", "apre il form completo nel pannello laterale (anche per cambiare la data di inizio); chiuso il pannello, la scheda mostra le modifiche salvate."),
             ]),
@@ -466,8 +460,8 @@ SEZIONI: list[dict] = [
             ("p", "Nel riquadro «Convocazione» del dettaglio, accanto alla sala, c'è lo stato della prenotazione: «Richiesta inviata alla sala», «Sala confermata», «Sala in forse», «Sala rifiutata: è già occupata», «Prenotazione cancellata in Outlook: la sala è libera». «Verifica» lo chiede di nuovo a Outlook; il portale lo rilegge comunque ogni 2 ore (7-19, lunedì-venerdì) e, se la sala è stata rifiutata o cancellata, avvisa per mail una volta chi ha mandato l'invito e chi ha creato l'incontro. Una sala senza casella Microsoft 365 vale solo nel portale: si vede nella disponibilità ma non si prenota in Outlook. Se un'altra riunione del portale occupa la stessa sala nello stesso orario, al salvataggio compare un avviso."),
             ("img", (_IMG + "convocazione.jpg", "La convocazione: informazioni, partecipanti e ordine del giorno")),
             ("ul", [
-                "Mentre scrivi un punto, un'attività d'incontro, un'attività o un problema, il portale propone le voci del catalogo: tutto quello che è già stato scritto, con le più usate in cima. I punti dell'ordine del giorno portano con sé la nota predefinita.",
-                "Se arrivi dalle attività pianificate, l'ordine del giorno parte con quelle attività da confermare e i loro responsabili fra i convocati. Poi i problemi e le attività d'incontro ancora aperti, con i punti non trattati nell'incontro precedente e con le tappe del Percorso da assegnare, in corso o in ritardo.",
+                "Mentre scrivi un punto o un'attività, il portale propone le voci del catalogo: tutto quello che è già stato scritto, con le più usate in cima. I punti dell'ordine del giorno portano con sé la nota predefinita.",
+                "Se arrivi dalle attività pianificate, l'ordine del giorno parte con quelle attività da confermare e i loro responsabili fra i convocati. Poi le attività nate negli altri incontri e ancora aperte, con i punti non trattati nell'incontro precedente e con le tappe del Percorso da assegnare, in corso o in ritardo.",
                 "Ogni punto legato a un'attività la mostra com'è adesso: stato, responsabile, scadenza, macchine (una riga per operazione) e programmi. Un punto scritto a mano con lo stesso titolo di un'attività della commessa si lega a lei da solo; il punto di una tappa del Percorso («Macchina: da assegnare») si lega alla sua attività appena c'è e il titolo diventa quello che è stato collegato («Macchine: CNC-744, CNC-901»). In un incontro ancora da fare, quando le attività del punto sono tutte completate il punto si segna «Trattato · attività completata» da solo; non torna indietro da solo.",
                 "Le attività si gestiscono dall'ordine del giorno senza lasciare la pagina: nella scheda dell'incontro (fase Prima) «Attività» sul punto apre la sua attività nel pannello laterale (stato, date, nota, collegamenti); «+ Attività» su un punto che non ne ha apre il form già col titolo del punto (per una tappa del Percorso, col suo tipo) e, salvato, il punto la riporta. Nel form della convocazione «Apri l'attività» sotto il punto apre il pannello senza perdere quello che stai scrivendo; i punti hanno lo stesso titolo aggiornato della scheda.",
                 "«Pianifica prossimo incontro», dal dettaglio di un incontro svolto, riprende convocati, persone in copia, luogo, "
@@ -505,17 +499,17 @@ SEZIONI: list[dict] = [
             ("img", (_IMG + "incontro.jpg", "Il dettaglio di un incontro pianificato, con «Percorso, attività e programmi della commessa» aperto")),
             ("p", "Prima dell'incontro (stato «Pianificato») il dettaglio è la fase «Prima», su due colonne (una sola su telefono): a sinistra l'ordine del giorno, a destra «Convocazione» e «Dagli incontri precedenti»."),
             ("def", [
-                ("Ordine del giorno (fase «Prima»)", "chi gestisce la commessa lo cambia sul posto, senza ricaricare la pagina: scrivi in «Nuovo punto» e premi Invio o «+ Punto»; le frecce «Sposta su» e «Sposta giù» cambiano l'ordine; «Togli» chiede conferma e toglie il punto. Un punto su cui in conduzione sono già nati problemi, attività d'incontro o decisioni non ha «Togli». I punti non hanno tempi. Tutti gli altri vedono la lista in sola lettura."),
+                ("Ordine del giorno (fase «Prima»)", "chi gestisce la commessa lo cambia sul posto, senza ricaricare la pagina: scrivi in «Nuovo punto» e premi Invio o «+ Punto»; le frecce «Sposta su» e «Sposta giù» cambiano l'ordine; «Togli» chiede conferma e toglie il punto. Un punto su cui in conduzione sono già nate attività o decisioni non ha «Togli». I punti non hanno tempi. Tutti gli altri vedono la lista in sola lettura."),
                 ("Proposte nella lista", "le proposte dei convocati stanno sotto i punti, con chi le ha fatte: «Accetta» la fa diventare un punto (con «Proposto da»), «Rifiuta» la lascia in elenco come «Rifiutata»; la «Nota (facoltativa)» resta accanto all'esito. Chi è convocato ma non gestisce trova lì «Proponi un punto all'ordine del giorno»."),
                 ("Convocazione (fase «Prima»)", "«Quando», «Sala» con lo stato della prenotazione, «Convocati» e lo stato dell'invio, con i pulsanti «Invia invito Outlook» / «Reinvia invito Outlook», «Invia convocazione per mail» / «Invia aggiornamento convocazione» / «Mail con l'ordine del giorno». Dopo una modifica all'ordine del giorno di una convocazione già inviata compare subito «Convocazione da reinviare» con l'elenco di cosa è cambiato. «Modifica data, sala, convocati» apre la pagina di convocazione. Sotto, i partecipanti."),
-                ("Dagli incontri precedenti", "i problemi ancora aperti e le attività d'incontro ancora aperte della commessa nati in altri incontri, con l'incontro d'origine, il responsabile e la scadenza. «Aggiungi all'ordine del giorno» crea il punto con un clic («Problema aperto: …», «Attività aperta: …») e la voce esce dal riquadro: niente doppioni. Se togli il punto, la voce torna qui. Dal punto il problema o l'attività si chiudono con «Risolto» o «Fatta». Il riquadro non compare se non c'è niente da portare."),
+                ("Dagli incontri precedenti", "le attività nate in altri incontri e non ancora finite, con l'incontro d'origine, il responsabile e la scadenza. «Aggiungi all'ordine del giorno» crea il punto con un clic e la voce esce dal riquadro: niente doppioni. Se togli il punto, la voce torna qui. Il punto mostra com'è l'attività adesso e risulta trattato quando è completata. Il riquadro non compare se non c'è niente da portare."),
                 ("Nell'intestazione", "prima dell'incontro «Annulla incontro» ed «Elimina»; a incontro svolto «Aggiorna esito», «Pianifica prossimo incontro» e «Modifica incontro» (o «Correggi ordine del giorno» a minuta approvata)."),
                 ("Percorso, attività e programmi della commessa", "riquadro chiuso: si apre con un clic e contiene il Percorso del kickoff, «Attività di questo incontro» e «Codici, cartelle e schede FAI»."),
                 ("Attività di questo incontro", "scrivi il titolo e premi Invio: la pagina non si ricarica, il responsabile resta e si riparte dal titolo. Sotto, l'elenco delle attività nate dall'incontro. «Più opzioni» apre sotto la riga tipo e priorità, oppure «Aggiorna un'attività già creata» per correggerne date e responsabile senza crearne un'altra."),
                 ("Minuta", "a incontro svolto la riga «Minuta» con «Invia minuta», «Scarica minuta PDF», «Approva e chiudi minuta». Il comando che è già nel pulsante arancione non si ripete."),
                 ("Partecipanti", "convocati, email esterne e, a incontro svolto, presenti e assenti. Prima dell'incontro stanno nel riquadro «Convocazione»."),
-                ("Ordine del giorno e verbale", "a incontro svolto: i punti, con la spunta di trattato e le note. Sotto un punto che riporta un problema o un'attività d'incontro c'è il loro stato; sotto ogni punto, i problemi, le attività d'incontro e le decisioni nati lì."),
-                ("Problemi trovati, Decisioni, Attività d'incontro", "quello che riguarda l'incontro, con «Segna risolto» e «Segna fatta». L'etichetta «punto N» porta al punto da cui la voce è nata. Prima dell'incontro qui c'è solo quello che è nato in questo incontro: il resto è nei punti o in «Dagli incontri precedenti»."),
+                ("Ordine del giorno e verbale", "a incontro svolto: i punti, con la spunta di trattato e le note. Sotto ogni punto, le attività e le decisioni nate lì."),
+                ("Attività di questo incontro e Decisioni", "quello che è nato nell'incontro. L'etichetta «punto N» porta al punto da cui la voce è nata."),
                 ("Modifiche", "in fondo, riquadro chiuso: convocazione ed esito modificati, minuta approvata o riaperta, annullamento, con chi, quando, «prima → dopo» e il motivo."),
                 ("Due persone sullo stesso incontro", "se mentre modifichi la convocazione o l'esito qualcun altro salva (anche una nota in «Conduci incontro»), il salvataggio si ferma e chiede se ricaricare o salvare comunque: le note prese in riunione non si perdono più."),
             ]),
@@ -544,20 +538,20 @@ SEZIONI: list[dict] = [
             ("passi", [
                 "Presenti: apri «Presenti 0 su N» e spunta chi c'è. Il dato si salva subito e vale anche per l'esito e la minuta.",
                 "Su ogni punto scrivi la nota: si salva da sola. Il punto su cui scrivi o clicchi diventa il punto in discussione (bordo azzurro).",
-                "Un punto «Problema aperto: …» o «Attività aperta: …» riporta una voce di un incontro precedente: sotto il titolo vedi responsabile, scadenza e stato, e la chiudi subito con «Risolto» o «Fatta». Il punto risulta trattato da solo; «Riapri» lo rimette com'era.",
+                "I punti nati da un'attività di un incontro precedente ne mostrano stato, responsabile e scadenza com'è adesso.",
                 "Serve del lavoro? «+ Nuova attività» sul punto (parte dal titolo del punto, poi responsabile, inizio e fine; «Crea e collega»), oppure scegli un'attività già esistente in «Attività collegata».",
                 "I punti che vengono dal Percorso del kickoff («Arrivo materiali: da assegnare», «Macchina: in ritardo»...) hanno «Assegna la tappa»: titolo, responsabile e date, poi «Crea e apri i collegamenti». Nasce l'attività della tappa, collegata al punto, con notifica e mail a chi la riceve, e si apre nel pannello laterale sul riquadro «Collegamenti»: lì colleghi macchina, attrezzatura, utensili, programmi o FAI senza lasciare la riunione. La nota del punto si salva da sola, anche quando esci dal campo o apri il pannello.",
-                "Quello che emerge mentre si parla va nel «Registro dell'incontro», a destra (sugli schermi stretti sopra i punti): scegli Problema, Attività d'incontro, Decisione o Attività del piano, controlla il punto (è quello in discussione, oppure «Nessun punto in particolare»), scrivi e premi Invio.",
-                "Più rapido dal punto: «+ Problema», «+ Attività d'incontro», «+ Decisione» in fondo alla scheda del punto preparano il registro per quel punto.",
-                "Ogni voce registrata compare sotto il suo punto e nel registro, divisa in «Problemi trovati», «Attività d'incontro», «Decisioni» e «Attività del piano create»; problemi e attività d'incontro si chiudono da lì con «Risolto» o «Fatta».",
+                "Quello che emerge mentre si parla va nel «Registro dell'incontro», a destra (sugli schermi stretti sopra i punti): scegli Attività o Decisione, controlla il punto (è quello in discussione, oppure «Nessun punto in particolare»), scrivi e premi Invio. Un problema da risolvere è un'attività: chi lo risolve ed entro quando.",
+                "Più rapido dal punto: «+ Attività» e «+ Decisione» in fondo alla scheda del punto preparano il registro per quel punto.",
+                "Ogni voce registrata compare sotto il suo punto e nel registro, divisa in «Attività» e «Decisioni».",
                 "A fine riunione premi «Termina l'incontro»: si apre l'esito.",
             ]),
             ("img", (_IMG + "conduci.jpg", "Conduci incontro: i punti e il registro dell'incontro")),
             ("ul", [
                 "Ogni modifica si salva da sola e solo sul punto toccato.",
                 "«Aggiungi un punto» inserisce un argomento nato in riunione: entra nell'ordine del giorno, quindi conta per spunte e minuta.",
-                "Il responsabile di un'attività, di un'attività d'incontro o di un problema registrati riceve subito una notifica.",
-                "Le attività entrano nel Piano; attività d'incontro e problemi rientrano da soli nell'ordine del giorno del prossimo incontro; le decisioni finiscono nel registro di commessa.",
+                "Il responsabile di un'attività registrata riceve subito una notifica.",
+                "Le attività entrano nel Piano e, se restano aperte, rientrano da sole nell'ordine del giorno del prossimo incontro; le decisioni finiscono nel registro di commessa.",
             ]),
         ],
     },
@@ -569,42 +563,53 @@ SEZIONI: list[dict] = [
                 "Apri la fase «Dopo» (o «Termina l'incontro» dalla conduzione).",
                 "Presenze: togli la spunta a chi non si è presentato; aggiungi chi c'era e non era convocato.",
                 "Ordine del giorno e verbale: spunta i punti trattati e scrivi cosa è emerso. Spunte e note si salvano subito.",
-                "Problemi trovati: spunta «risolto» su quelli chiusi e aggiungi i nuovi con «Aggiungi problema». Quelli registrati in conduzione sono già qui.",
                 "Decisioni: «Aggiungi decisione», con motivazione, chi ha deciso e impatto.",
-                "Attività: spunta quelle completate e aggiungi le nuove con «Aggiungi attività»: chi fa cosa entro quando.",
-                "Problemi, decisioni e attività nuovi hanno il menu del punto («Nessun punto in particolare» o «Punto N. …»): così compaiono sotto quel punto nel dettaglio e nella minuta.",
+                "Attività: scrivi il titolo in «Attività di questo incontro» e premi Invio, con responsabile e date. Quelle registrate in conduzione sono già qui.",
+                "Le decisioni nuove hanno il menu del punto («Nessun punto in particolare» o «Punto N. …»): così compaiono sotto quel punto nel dettaglio e nella minuta.",
                 "Premi «Registra esito» in fondo: l'incontro passa a «Svolto».",
                 "Nella scheda, ora in fase «Dopo», premi «Approva la minuta» e poi «Invia la minuta» (il pulsante arancione cambia da solo); nella riga «Minuta» ci sono anche il PDF e l'invio prima dell'approvazione.",
             ]),
             ("img", (_IMG + "esito.jpg", "La pagina esito")),
             ("ul", [
-                "«Attività di questo incontro» c'è anche qui: Invio salva l'attività e non registra l'esito.",
-                "Problemi e attività d'incontro hanno responsabile e scadenza; finché restano aperti tornano nell'ordine del giorno degli incontri successivi.",
+                "In «Attività di questo incontro» Invio salva l'attività e non registra l'esito.",
+                "Le attività hanno responsabile e scadenza; finché restano aperte tornano nell'ordine del giorno degli incontri successivi.",
                 "«Note generali» è solo per ciò che non riguarda un punto in particolare.",
                 "Le decisioni non si riscrivono: se una è sbagliata, se ne registra una nuova che la supera.",
                 "I vecchi campi di testo libero (ordine del giorno testuale, problemi aperti, next steps) restano consultabili "
                 "negli incontri storici ma non si compilano più.",
                 "«Approva e chiudi minuta» la segna come approvata e mette l'esito in sola lettura. Dopo l'approvazione solo il capocommessa della commessa (o l'amministratore del modulo) vede «Correggi minuta», «Riapri minuta» e «Correggi ordine del giorno». «Correggi minuta» apre l'esito con il campo «Motivo della correzione» (obbligatorio): «Salva correzione» lascia la minuta approvata e mette motivo e campi cambiati nelle Modifiche dell'incontro; se la minuta era già stata inviata, rimandala con «Invia aggiornamento minuta». «Riapri minuta» (anche lei con motivo) la torna a bozza, da riapprovare.",
                 "Dopo «Invia minuta» il dettaglio dice quando è partita. Se poi cambiano verbale, ordine del giorno, decisioni o attività compare «La minuta è cambiata dopo l'invio» e il pulsante diventa «Invia aggiornamento minuta»: la mail esce con oggetto «Aggiornamento minuta».",
-                "Salvare l'esito due volte non raddoppia le attività d'incontro: un'attività d'incontro aperta con lo stesso titolo e lo stesso responsabile nello stesso incontro non viene ricreata.",
+                "Salvare l'esito due volte non raddoppia le attività: un'attività aperta con lo stesso titolo e lo stesso responsabile nello stesso incontro non viene ricreata.",
                 "«Invia minuta» la manda ai presenti, con gli assenti in copia e il PDF allegato.",
             ]),
-            ("img", (_IMG + "incontro_svolto.jpg", "Un incontro svolto: minuta, problemi, decisioni e attività")),
+            ("img", (_IMG + "incontro_svolto.jpg", "Un incontro svolto: minuta, decisioni e attività")),
+        ],
+    },
+    {
+        "id": "conversazione",
+        "titolo": "Conversazione",
+        "blocchi": [
+            ("p", "I messaggi della commessa stanno in un filo solo, in «Panoramica»; nella scheda di un'attività si vedono quelli di quell'attività."),
+            ("ul", [
+                "Scrivi «@» e scegli una persona: riceve la notifica. Si può citare chi lavora alla commessa o partecipa ai suoi incontri.",
+                "Un messaggio scritto da un'attività avvisa anche il suo responsabile. Gli altri non ricevono niente.",
+                "«N nuovi» conta i messaggi arrivati dall'ultima volta che hai aperto la conversazione.",
+                "I commenti scritti prima sono già nella conversazione, con autore e data originali.",
+            ]),
         ],
     },
     {
         "id": "azioni-problemi",
-        "titolo": "Attività d'incontro, problemi e attività del piano: come si legano",
+        "titolo": "Attività nate negli incontri: un elenco solo",
         "blocchi": [
-            ("p", "Un'attività d'incontro o un problema restano voci dell'incontro; quando servono date e pianificazione vi si collega un'attività."),
+            ("p", "Quello che un incontro lascia da fare è un'attività della commessa, come tutte le altre: sta nel Piano, nel Gantt e in «Le mie attività». I problemi e le attività d'incontro registrati prima del 22/12/2026 sono stati trasformati in attività, con titolo, dettaglio, responsabile, scadenza, stato e punto di origine; quello che era già chiuso resta chiuso."),
             ("ul", [
-                "Il responsabile di un'attività d'incontro o di un problema li chiude da sé, dal dettaglio incontro o da «Le mie attività», "
+                "Il responsabile la porta avanti da sé, dalla scheda o da «Le mie attività», "
                 "senza passare da chi gestisce la commessa.",
-                "Ogni problema, attività d'incontro o decisione ricorda il punto dell'ordine del giorno da cui è nato: lo si vede come «punto N» "
+                "Ogni attività o decisione presa in riunione ricorda il punto dell'ordine del giorno da cui è nato: lo si vede come «punto N» "
                 "nel dettaglio, nell'esito e nel Registro attività («Incontro 2 · punto 3 «Materiali»»).",
-                "Un problema o un'attività d'incontro ancora aperti tornano come punto nel prossimo incontro e lì si chiudono in conduzione.",
-                "Se l'attività collegata viene completata, l'attività d'incontro o il problema si chiudono da soli.",
-                "Il lunedì il promemoria KICK-OFF elenca le attività d'incontro e i problemi scaduti e quelli in scadenza nei 7 giorni.",
+                "Un'attività nata in riunione e ancora aperta torna come punto nel prossimo incontro.",
+                "Il lunedì il promemoria KICK-OFF elenca le attività scadute e quelle in scadenza nei 7 giorni.",
             ]),
         ],
     },
@@ -612,7 +617,7 @@ SEZIONI: list[dict] = [
         "id": "cruscotto",
         "titolo": "Le mie commesse (cruscotto)",
         "blocchi": [
-            ("p", "«Le mie commesse», nella barra del modulo, elenca le commesse dove sei capocommessa (o hai pieni poteri da Impostazioni), una riga ciascuna: tappe a posto su 9 con quelle in ritardo, consegna con «a rischio», scostamento dal piano, prossimo incontro, spostamenti da decidere e il passo più urgente. In cima le commesse con più problemi. Un clic apre la Panoramica."),
+            ("p", "«Le mie commesse», nella barra del modulo, elenca le commesse dove sei capocommessa (o hai pieni poteri da Impostazioni), una riga ciascuna: tappe a posto con quelle in ritardo, consegna con «a rischio», scostamento dal piano, prossimo incontro, spostamenti da decidere e il passo più urgente. In cima le commesse con più problemi. Un clic apre la Panoramica."),
             ("p", "Filtri: «Aperte» e «Chiuse»; chi amministra il modulo vede anche «Tutte le commesse»."),
         ],
     },
@@ -621,13 +626,12 @@ SEZIONI: list[dict] = [
         "titolo": "Le mie attività",
         "blocchi": [
             ("p", "La pagina «Le mie attività» raccoglie tutto quello di cui sei responsabile, su tutte le commesse che puoi vedere: "
-                  "attività del piano, attività e problemi degli incontri, programmi e FAI. È il punto dove chi riceve un'attività la gestisce; "
+                  "attività, programmi e FAI. È il punto dove chi riceve un'attività la gestisce; "
                   "ci porta il pulsante della mail di assegnazione. Nella dashboard del portale la colonna «Le mie attività KICK-OFF» mostra le prime, scadute in testa."),
             ("ul", [
-                "Filtri: Aperte, Chiuse, Tutte; tipo (attività del piano, attività d'incontro, problemi, programmi e FAI); scadenza (Scadute, In scadenza entro 7 giorni, Senza scadenza); "
+                "Filtri: Aperte, Chiuse, Tutte; tipo; scadenza (Scadute, In scadenza entro 7 giorni, Senza scadenza); "
                 "commessa; ricerca nel testo.",
-                "Le righe sono le stesse del registro della commessa, con la colonna «Commessa»: per le attività lo stato si cambia dalla tendina («Da fare», «In corso», «Completata») e la scadenza dalla data; chi deve chiedere lo spostamento vede sotto la data il motivo (facoltativo) e «Chiedi». Il titolo apre la scheda, «⋯» il menu delle attività d'incontro rapide.",
-                "«Fatta» o «Risolto» chiudono le attività d'incontro e i problemi, «Riapri» li riporta aperti.",
+                "Le righe sono le stesse del registro della commessa, con la colonna «Commessa»: per le attività lo stato si cambia dalla tendina («Da fare», «In corso», «Completata») e la scadenza dalla data; chi deve chiedere lo spostamento vede sotto la data il motivo (facoltativo) e «Chiedi». Il titolo apre la scheda, «⋯» il menu delle modifiche rapide.",
                 "«Raggruppa»: Nessuno, Stato, Responsabile. Più di 40 voci: «Successive» e «Precedenti» in fondo.",
             ]),
             ("img", (_IMG + "mie_azioni.jpg", "Le mie attività")),
@@ -637,7 +641,7 @@ SEZIONI: list[dict] = [
         "id": "registro-azioni",
         "titolo": "Registro attività della commessa",
         "blocchi": [
-            ("p", "Nella commessa, la sezione «Piano» si apre sulla vista «Elenco»: mostra in un solo elenco attività, sotto-attività e quanto deciso negli incontri (problemi e attività d'incontro)."),
+            ("p", "Nella commessa, la sezione «Piano» si apre sulla vista «Elenco»: mostra in un solo elenco attività e sotto-attività, comprese quelle decise negli incontri."),
             ("ul", [
                 "«Linea del tempo»: una barra per attività con data, «oggi» e gli incontri; la barra apre l'attività, «Apri il Piano» porta al Piano completo.",
                 "Prima riga, «Aggiungi un'attività e premi Invio»: titolo, responsabile e scadenza facoltativi, «Aggiungi».",
@@ -676,9 +680,9 @@ SEZIONI: list[dict] = [
         "id": "da-gestire",
         "titolo": "Da gestire",
         "blocchi": [
-            ("p", "«Da gestire» ha una riga per commessa, le più urgenti in cima (contano soprattutto scadute e problemi aperti). In alto la ricerca e «Portfolio» (tutte le commesse) o «Le mie» (attività tue o che segui, problemi e attività d'incontro a tuo nome)."),
+            ("p", "«Da gestire» ha una riga per commessa, le più urgenti in cima (contano soprattutto le scadute). In alto la ricerca e «Portfolio» (tutte le commesse) o «Le mie» (attività tue o che segui)."),
             ("def", [
-                ("Etichette rosse", "«N scadute» (attività, problemi e attività d'incontro oltre la scadenza) e «N problemi aperti»."),
+                ("Etichette rosse", "«N scadute»: attività oltre la scadenza."),
                 ("Etichette arancio", "«N non assegnate», «N senza data», «N ferme da più di 7 giorni» e «manca VRF / Incontro kickoff / Team / Piano attività» (quello che serve per l'avvio)."),
                 ("Vedi N", "apre la riga con l'elenco delle voci: un clic porta dove si risolve. Di base è aperta la prima commessa; il nome apre la Panoramica."),
             ]),
@@ -703,7 +707,7 @@ SEZIONI: list[dict] = [
             ("ul", [
                 "I convocati ricevono il promemoria dell'incontro il giorno lavorativo precedente: il venerdì per un incontro del lunedì, "
                 "prima di un festivo per il giorno dopo.",
-                "Il lunedì arriva il riepilogo di attività d'incontro e problemi scaduti e in scadenza nella settimana.",
+                "Il lunedì arriva il riepilogo delle attività scadute e in scadenza nella settimana.",
                 "Più avvisi per la stessa persona nello stesso giorno arrivano in una sola email.",
             ]),
             ("nota", "Le notifiche nel portale rispettano le preferenze dell'utente e l'interruttore generale delle notifiche."),
@@ -723,7 +727,6 @@ SEZIONI: list[dict] = [
             ("def", [
                 ("Chi gestisce la commessa", "chi l'ha creata, chi ha i permessi di amministrazione del modulo e i ruoli con «Modifica tutto»: modifica dati e team, VRF, incontri, minute e piano."),
                 ("Chi ha un'attività", "con «Modifica solo i task assegnati» aggiorna le proprie attività e vede il resto."),
-                ("Il responsabile di un'attività d'incontro o di un problema", "li chiude da sé, anche senza gestire la commessa."),
                 ("Un convocato", "vede l'incontro e può proporre un punto all'ordine del giorno."),
             ]),
             ("nota", "Se ti manca un pulsante che ti serve, chiedilo a chi gestisce il modulo: lo trova in Impostazioni › Accessi."),
@@ -734,7 +737,7 @@ SEZIONI: list[dict] = [
         "titolo": "Impostazioni (per chi gestisce il modulo)",
         "blocchi": [
             ("def", [
-                ("Configurazione", "email e preavviso delle notifiche di scadenza, «Giorni avviso» e «Giorni blocco» del VRF (9999 toglie il blocco), verifica disponibilità degli asset, destinatari in copia predefiniti."),
+                ("Configurazione", "email e preavviso delle notifiche di scadenza, «Giorni avviso» del VRF, verifica disponibilità degli asset, destinatari in copia predefiniti."),
                 ("Riepilogo", "il quadro del modulo."),
                 ("Ruoli operativi", "catalogo dei ruoli e assegnazione delle persone: sono le liste del team. «Da anagrafica (Reparti)» legge i Caporeparto dai reparti; «Manuale» li assegna a mano."),
                 ("Accessi", "per ogni ruolo e per la singola persona: Vede tutto, Modifica solo i task assegnati, Modifica tutto."),
@@ -754,7 +757,6 @@ SEZIONI: list[dict] = [
         "blocchi": [
             ("def", [
                 ("Non vedo una commessa", "non sei nel team e non hai permessi su di lei: chiedi di essere aggiunto da «Modifica kickoff»."),
-                ("Non riesco a creare attività: kickoff bloccato", "compila la scheda VRF o segnala «Non richiesto per questo kickoff»."),
                 ("«Conferma e genera xlsx» non crea il file", "il messaggio elenca i rischi senza Probabilità: sceglila per tutti i 9, N/A se non si applica."),
                 ("La persona non è nell'elenco del team", "le liste vengono dai ruoli operativi: chi gestisce il modulo la aggiunge in Impostazioni › Ruoli operativi."),
                 ("Ho salvato l'incontro ma nessuno ha ricevuto niente", "salvare non invia email: premi «Invia convocazione» nel dettaglio."),

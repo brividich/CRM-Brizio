@@ -113,15 +113,15 @@ def attivita_per_riga(ref: ProjectTechRef, user=None, *, notifica: bool = True) 
     Prima la riga restava una voce a parte: niente Gantt, niente «In corso», niente
     mail a chi la riceveva. Ora nasce l'attività del tipo che «richiede» quel
     programma, con stesso responsabile e stessa data; la riga si chiude con lei.
-    Non crea nulla se la riga non ha responsabile, è già chiusa o collegata, se
-    nessun tipo attivo la richiede o se il kickoff è bloccato per VRF.
+    Non crea nulla se la riga non ha responsabile, è già chiusa o collegata o se
+    nessun tipo attivo la richiede.
     """
-    from .meeting_tasks import kickoff_bloccato_vrf, meeting_task_marker, notify_task_assignment, titolo_attivita
+    from .meeting_tasks import meeting_task_marker, notify_task_assignment, titolo_attivita
 
     if ref.task_id or not ref.assigned_to_id or not ref.is_open or not ref.project_id:
         return None
     tipo = tipo_per(ref.kind)
-    if tipo is None or kickoff_bloccato_vrf(ref.project):
+    if tipo is None:
         return None
     autore = user if getattr(user, "is_authenticated", False) else (ref.created_by or ref.project.created_by)
     if autore is None:

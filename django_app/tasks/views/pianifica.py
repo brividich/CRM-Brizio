@@ -189,7 +189,6 @@ def project_pianifica(request, project_id: int):
         righe_dal_post,
         rimanda_avviso_alla_minuta,
     )
-    from ..services.meeting_tasks import kickoff_bloccato_vrf
 
     project = get_object_or_404(scoped_projects_queryset(request), pk=project_id)
     if not can_manage_project(request, project):
@@ -207,9 +206,6 @@ def project_pianifica(request, project_id: int):
     ordine = _ordine_dal_post(request.POST)
     aspetta_minuta = con_incontro and request.POST.get("invio") == "minuta"
     errori = []
-    if righe and kickoff_bloccato_vrf(project):
-        messages.error(request, "Kickoff bloccato per VRF mancante: compila la scheda VRF per pianificare le attività.")
-        return redirect("tasks:project_vrf_compile", project_id=project.id)
     if not righe and not con_incontro:
         errori.append("Scrivi almeno un'attività, oppure convoca un incontro.")
 
@@ -312,14 +308,10 @@ def project_attivita_pianifica(request, project_id: int):
     nell'ordine del giorno, da confermare in riunione.
     """
     from ..services.kickoff_avvio import crea_attivita, notifica_assegnazioni, righe_dal_post
-    from ..services.meeting_tasks import kickoff_bloccato_vrf
 
     project = get_object_or_404(scoped_projects_queryset(request), pk=project_id)
     if not can_manage_project(request, project):
         return render(request, "core/pages/forbidden.html", {"page_title": "Accesso negato"}, status=403)
-    if kickoff_bloccato_vrf(project):
-        messages.error(request, "Kickoff bloccato per VRF mancante: compila la scheda VRF per pianificare le attività.")
-        return redirect("tasks:project_vrf_compile", project_id=project.id)
 
     utenti = [{"id": u.pk, "label": etichetta_utente(u)} for u in task_active_users_queryset()]
     utenti_per_id = {str(u["id"]): u["label"] for u in utenti}

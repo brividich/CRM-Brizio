@@ -100,9 +100,8 @@ def _vrf_status_detail(project, cfg: "TaskImpostazioni") -> dict:
     """Calcola lo stato del documento VRF per un kickoff.
 
     Restituisce dict con:
-      status: 'ok' | 'na' | 'pending' | 'warning' | 'blocked'
+      status: 'ok' | 'na' | 'pending' | 'warning'
       label: str (messaggio utente)
-      is_blocked: bool
       days_pending: int | None
       show_upload_cta: bool
     """
@@ -114,7 +113,6 @@ def _vrf_status_detail(project, cfg: "TaskImpostazioni") -> dict:
         return {
             "status": "ok",
             "label": "Documento VRF caricato.",
-            "is_blocked": False,
             "days_pending": None,
             "show_upload_cta": False,
         }
@@ -123,7 +121,6 @@ def _vrf_status_detail(project, cfg: "TaskImpostazioni") -> dict:
         return {
             "status": "na",
             "label": "Documento VRF non richiesto per questo kickoff.",
-            "is_blocked": False,
             "days_pending": None,
             "show_upload_cta": False,
         }
@@ -133,27 +130,12 @@ def _vrf_status_detail(project, cfg: "TaskImpostazioni") -> dict:
     created_date = project.created_at.date() if project.created_at else today
     days = (today - created_date).days
 
-    if days >= cfg.vrf_blocking_days:
-        return {
-            "status": "blocked",
-            "label": (
-                f"Kickoff BLOCCATO: scheda VRF mancante da {days} giorni "
-                f"(soglia blocco: {cfg.vrf_blocking_days} giorni). "
-                "Non si possono aggiungere o modificare attività finché la scheda non viene compilata o caricata."
-            ),
-            "is_blocked": True,
-            "days_pending": days,
-            "show_upload_cta": True,
-        }
-
     if days >= cfg.vrf_reminder_days:
         return {
             "status": "warning",
             "label": (
-                f"Attenzione: scheda VRF da compilare ({days} giorni dalla creazione del kickoff). "
-                f"Il kickoff sarà bloccato dopo {cfg.vrf_blocking_days} giorni."
+                f"Attenzione: scheda VRF da compilare ({days} giorni dalla creazione del kickoff)."
             ),
-            "is_blocked": False,
             "days_pending": days,
             "show_upload_cta": True,
         }
@@ -161,7 +143,6 @@ def _vrf_status_detail(project, cfg: "TaskImpostazioni") -> dict:
     return {
         "status": "pending",
         "label": f"Scheda VRF da compilare ({days} giorni dalla creazione del kickoff).",
-        "is_blocked": False,
         "days_pending": days,
         "show_upload_cta": True,
     }
