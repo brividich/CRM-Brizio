@@ -14,6 +14,10 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 - **Stessa finestra in «Prepara l'edizione» → Giornate** (`_prepara_giornate.html`, `_prepara_giornate_zone.html`, `views_sessione_prepara.py`): sostituisce «Genera le giornate» e «Aggiungi una giornata singola».
 - Test `anagrafica/tests_formazione_lezioni_insieme.py`. Nessuna migrazione, nessun `collectstatic`.
 
+### Controllo dimensionale: OP dai report registrati subito dopo la lettura (23/12/2026)
+- `report_cmm_indice.giro`: il registro degli OP si aggiorna prima delle analisi delle quote. Con molte analisi da rifare (dopo un aggiornamento) il giro finiva il tempo e gli OP restavano fuori.
+- Le analisi si fermano a 14 minuti, prima dei 15 in cui il cluster chiude il lavoro. Nessuna migrazione, niente `collectstatic`.
+
 ### KICK-OFF: solo attività, conversazione, VRF che non blocca (22/12/2026)
 - **Un elenco solo**: in riunione si registrano attività e decisioni; problemi e azioni d'incontro già scritti diventano attività con incontro e punto di origine (`services/filo_incontro.py`, `views/meetings.py`). Quelle aperte tornano nell'incontro successivo.
 - **Conversazione** della commessa e dell'attività al posto dei commenti: con «@» si avvisa una persona, gli altri non ricevono niente (`services/conversazione.py`, `views/conversazione.py`, `conversazione.js`).
