@@ -40,6 +40,8 @@ Wizard Django 12 step raggiungibile su `/setup/`, usato quando `SETUP_COMPLETED=
 
 ## Ripristina da backup (ottobre 2026)
 
+**Cartelle riservate in web.config**: a ogni attivazione di una release, e dal pulsante Gestisci server → «🛡 Aggiorna web.config» (solo da Administrator), il wizard aggiunge a `<ambiente>\web.config` i blocchi `media/…` presenti nel modello della release (`deployment/config/web.config.httpplatform.template`) e assenti sul server. Il resto del file non cambia, prima si salva una copia `web.config.bak_<data>_<ora>` e il portale si riavvia solo se c'era qualcosa da aggiungere. Una nuova cartella riservata va quindi messa nel modello.
+
 **Rinnovo del certificato HTTPS** (Gestisci server → «🔒 Rinnova certificato HTTPS», solo da Administrator): mostra i binding https del sito scelto con scadenza; «Controlla» verifica il `.pfx` (chiave privata, scadenza, catena, copertura di tutti i nomi dei binding); «Rinnova» importa in `LocalMachine\My`, collega il certificato a tutti i binding e ricontrolla, poi crea e verifica un nuovo Recovery Kit nella cartella scelta (`hub_recovery_kit export`/`verify`, passphrase su stdin). Entra Application Proxy resta manuale.
 
 Dal launcher «♻ Ripristina da backup» (o `SetupWizard.exe --mode restore`): quattro pagine — backup e piano (anteprima dai manifest), segreti e macchina (Recovery Kit, nomi, identità, SQL, simulazione), esecuzione (log e barra per fase di `restore-host.ps1`, ripresa dopo un errore), completato (RTO, azioni manuali, report). Tutta l'esecuzione sta in `deployment/scripts/restore-host.ps1`; i segreti passano su stdin. Runbook: `deployment/RUNBOOK_RIPRISTINO.pdf` (sorgente `docs/dr/RUNBOOK_RIPRISTINO.md`).

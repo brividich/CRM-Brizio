@@ -354,6 +354,71 @@ def run_migrate_pendenti(page, *, venv_py, django_app, env_vars, settings) -> bo
     return ok
 
 
+def completa_webconfig(attuale: str, modello: str) -> tuple[str, list[str], list[str]]:
+    """Aggiunge al `web.config` del server le cartelle riservate di /media/ che il modello blocca.
+
+    Restituisce (testo, cartelle aggiunte, cartelle presenti ma senza blocco). Si aggiunge e basta:
+    il resto del file (processi, limiti, regole messe a mano) resta identico. Una cartella già
+    presente non si ripete, perché due `location` uguali danno errore 500.19 su tutto il sito.
+    """
+    import xml.etree.ElementTree as ET
+
+    def cartelle(testo):
+        trovate = {}
+        for loc in ET.fromstring(testo.lstrip("\ufeff")).iter("location"):
+            percorso = (loc.get("path") or "").strip("/")
+            if percorso.lower().startswith("media/"):
+                bloccata = any(a.get("sequence") == "." for d in loc.iter("denyUrlSequences") for a in d.iter("add"))
+                trovate[percorso.lower()] = (percorso, bloccata)
+        return trovate
+
+    presenti = cartelle(attuale)
+    richieste = {k: percorso for k, (percorso, bloccata) in cartelle(modello).items() if bloccata}
+    mancanti = [percorso for k, percorso in richieste.items() if k not in presenti]
+    aperte = [percorso for k, percorso in richieste.items() if k in presenti and not presenti[k][1]]
+    if not mancanti:
+        return attuale, [], aperte
+    a_capo = "\r\n" if "\r\n" in attuale else "\n"
+    blocchi = "".join(
+        f'  <location path="{percorso}"><system.webServer><security><requestFiltering><denyUrlSequences>'
+        f'<add sequence="." /></denyUrlSequences></requestFiltering></security></system.webServer></location>{a_capo}'
+        for percorso in mancanti
+    )
+    fine = attuale.rindex("</configuration>")
+    nuovo = attuale[:fine] + blocchi + attuale[fine:]
+    dopo = cartelle(nuovo)
+    if any(not dopo.get(percorso.lower(), ("", False))[1] for percorso in mancanti):
+        raise ValueError("blocchi non riconosciuti dopo l'aggiunta")
+    return nuovo, mancanti, aperte
+
+
+def aggiorna_webconfig(ep, release, scrivi) -> bool:
+    """Porta in `<ambiente>\\web.config` i blocchi del modello della release, con copia del file prima."""
+    percorso = Path(ep) / "web.config"
+    modello = Path(release) / "deployment" / "config" / "web.config.httpplatform.template"
+    try:
+        originale = percorso.read_bytes()
+        bom = originale.startswith(b"\xef\xbb\xbf")
+        testo, aggiunte, aperte = completa_webconfig(originale.decode("utf-8-sig"), modello.read_text(encoding="utf-8-sig"))
+        if aggiunte:
+            copia = percorso.with_name(f"web.config.bak_{datetime.now():%Y%m%d_%H%M%S}")
+            copia.write_bytes(originale)
+            try:
+                percorso.write_bytes((b"\xef\xbb\xbf" if bom else b"") + testo.encode("utf-8"))
+            except Exception:
+                percorso.write_bytes(originale)
+                raise
+            scrivi(f"  ✓ web.config: bloccate {', '.join(aggiunte)} (copia: {copia.name})", "ok")
+        elif not aperte:
+            scrivi("  ✓ web.config: cartelle riservate già bloccate", "ok")
+    except Exception as e:
+        scrivi(f"  ✗ web.config non aggiornato: {e}", "err")
+        return False
+    if aperte:
+        scrivi(f"  ⚠ web.config: {', '.join(aperte)} ha una regola senza blocco, da correggere a mano", "warn")
+    return not aperte
+
+
 def _load_app_version(default: str = _DEFAULT_APP_VERSION) -> str:
     try:
         first_line = _VERSION_FILE.read_text(encoding="utf-8").splitlines()[0]
@@ -6236,6 +6301,8 @@ class ReleaseRunPage(Page):
         if not activated_release:
             self._log_line("  Skip — App Pool IIS non riavviato (release non attivata)", "warn")
         else:
+            if not aggiorna_webconfig(ep, rel_dir, self._log_line):
+                self._append_error(errors, "web.config: cartelle riservate")
             ps = (f"Restart-WebAppPool -Name '{cfg.app_pool_name}' -ErrorAction SilentlyContinue; "
                   f"Start-Website -Name '{site_name}' -ErrorAction SilentlyContinue")
             try:
@@ -8121,20 +8188,25 @@ class ServerDashboard:
                  fg=GRAY600, bg="white").pack(anchor="w", pady=(0, 8))
         btn_row = frame(ctrl, bg="white")
         btn_row.pack(anchor="w")
+        # Seconda riga: su finestre da 980 px una riga sola taglierebbe gli ultimi pulsanti.
+        btn_row2 = frame(ctrl, bg="white")
+        btn_row2.pack(anchor="w", pady=(8, 0))
 
         self._btn_start   = PrimaryButton(btn_row, "▶  Avvia",    lambda: self._iis_action("start"),   bg=GREEN)
         self._btn_stop    = PrimaryButton(btn_row, "■  Ferma",    lambda: self._iis_action("stop"),    bg=RED)
         self._btn_restart = PrimaryButton(btn_row, "↺  Riavvia",  lambda: self._iis_action("restart"))
         self._btn_recycle = SecondaryButton(btn_row, "♻  Ricicla Pool", lambda: self._iis_action("recycle"))
         self._btn_browser = SecondaryButton(btn_row, "🌐  Apri browser", self._open_browser)
-        self._btn_reset_password = SecondaryButton(btn_row, "🔑  Reset password live", self._open_live_password_reset)
-        self._btn_cert = SecondaryButton(btn_row, "🔒  Rinnova certificato HTTPS", self._open_cert_renew)
-        for b in (self._btn_start, self._btn_stop, self._btn_restart,
-                  self._btn_recycle, self._btn_browser, self._btn_reset_password, self._btn_cert):
+        self._btn_reset_password = SecondaryButton(btn_row2, "🔑  Reset password live", self._open_live_password_reset)
+        self._btn_cert = SecondaryButton(btn_row2, "🔒  Rinnova certificato HTTPS", self._open_cert_renew)
+        self._btn_webconfig = SecondaryButton(btn_row2, "🛡  Aggiorna web.config", self._aggiorna_webconfig)
+        for b in (self._btn_start, self._btn_stop, self._btn_restart, self._btn_recycle,
+                  self._btn_browser, self._btn_reset_password, self._btn_cert, self._btn_webconfig):
             b.pack(side="left", padx=(0, 8))
         if not self._admin_mode:
             self._btn_reset_password.set_enabled(False)
             self._btn_cert.set_enabled(False)
+            self._btn_webconfig.set_enabled(False)
 
         admin_note = (
             "Reset password live disponibile: aggiorna subito un account locale sull'ambiente attivo."
@@ -10513,6 +10585,29 @@ try {{
             self.root.after(500, self._refresh)
 
         self._cnc_powershell(ps, _done, timeout=30)
+
+    # ── web.config: cartelle riservate di /media/ ────────────────
+    def _aggiorna_webconfig(self):
+        if not self._admin_mode:
+            messagebox.showwarning("Privilegi richiesti",
+                                   "Per modificare web.config avvia il Setup Wizard come Administrator.")
+            return
+        env = self._selected_env.get()
+        ep = Path(self.BASE_DIR) / env
+        if not messagebox.askyesno(
+                f"Aggiorna web.config - {env.upper()}",
+                "Aggiungo a web.config i blocchi mancanti per le cartelle riservate, così i file si aprono "
+                "solo con il login. Il resto del file non cambia e ne resta una copia.\n\n"
+                "Se c'è qualcosa da aggiungere il portale si riavvia. Continuare?"):
+            return
+        righe = []
+
+        def scrivi(testo, livello=None):
+            righe.append(testo.strip())
+            self._append_terminal(testo + "\n", livello)
+
+        ok = aggiorna_webconfig(ep, ep / "current", scrivi)
+        (messagebox.showinfo if ok else messagebox.showwarning)("web.config", "\n".join(righe))
 
     # ── Rinnovo certificato HTTPS: IIS + Recovery Kit ────────────
     def _cert_ps(self, mode, site, pfx_path="", pfx_password=""):
