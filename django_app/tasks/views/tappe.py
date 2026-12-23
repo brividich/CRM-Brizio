@@ -13,7 +13,6 @@ from core.audit import log_action
 from ..access import can_manage_project, scoped_projects_queryset, task_permissions_required
 from ..models import KickoffMeeting, TappaKickoff
 from ..services import tappe as svc
-from ..services.meeting_tasks import KickoffBloccatoVRF
 
 
 def _con_nomi(request) -> bool:
@@ -104,8 +103,6 @@ def tappa_azione(request, project_id: int):
             log_action(request, f"kickoff_tappa_{azione}", "tasks", {"project_id": project.pk, "tappa": key})
         else:
             return _errore("Azione non valida.")
-    except KickoffBloccatoVRF:
-        return _errore("Kickoff bloccato: manca la VRF.", 409)
     except svc.TappaNonValida as exc:
         return _errore(str(exc))
 

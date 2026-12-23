@@ -77,14 +77,10 @@ class MeetingIssueWorkflowTests(TasksBaseTestCase):
         meeting_1.refresh_from_db()
         self.assertEqual(meeting_1.stato, MeetingStatus.SVOLTO)
         self.assertIsNotNone(meeting_1.svolto_at)
-        issue = MeetingIssue.objects.get(project=self.project)
-        self.assertEqual(issue.status, MeetingIssueStatus.OPEN)
-        self.assertEqual(issue.source_meeting, meeting_1)
-        self.assertEqual(issue.assigned_to, self.user)
+        self.assertEqual(meeting_1.attivita_nate.get().assigned_to, self.user)
 
         response = self.client.get(reverse("tasks:project_meeting_create", args=[self.project.id]))
         self.assertContains(response, "Materiale mancante")
-        self.assertContains(response, "Problema aperto")
 
     def test_minutes_can_resolve_existing_issue_and_status_endpoint_can_reopen(self):
         self.client.force_login(self.user)

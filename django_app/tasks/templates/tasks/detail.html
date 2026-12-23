@@ -92,6 +92,7 @@
     <article class="td-card" id="collegamenti">
       <h2 class="td-titolo">Collegamenti</h2>
       {% include "tasks/_collegamenti.html" %}
+      {% if collegamenti_prima or collegamenti_dopo %}
       <div class="ka-colleg">
         <div class="ka-colleg-gruppo">
           <span class="ka-etichetta">Viene dopo</span>
@@ -126,6 +127,7 @@
             {% endfor %}
           </ul>
         </div>
+      {% endif %}
       {% endif %}
     </article>
     {% endif %}
@@ -195,19 +197,18 @@
       {% endif %}
     </article>
 
+    {% if conv %}{% include "tasks/_conversazione.html" %}{% endif %}
+
     <article class="td-card" id="cronologia">
       <div class="td-testa">
         <h2 class="td-titolo">Cronologia</h2>
         <span class="td-conta">{{ cronologia|length }}</span>
       </div>
-      {% if can_comment %}
+      {% if can_comment and not conv %}
         <form method="post" action="{% url 'tasks:add_comment' task.id %}" class="td-commento">
           {% csrf_token %}
           <label class="fai-campo"><span>Nuovo commento</span>{{ comment_form.body }}</label>
-          <div class="td-commento-piede">
-            <label class="fai-campo td-notifica"><span>Avvisa (facoltativo)</span>{{ comment_form.target_user }}</label>
-            <button type="submit" class="btn btn-sm">Commenta</button>
-          </div>
+          <div class="td-commento-piede"><button type="submit" class="btn btn-sm">Commenta</button></div>
         </form>
       {% endif %}
       {% if cronologia %}
@@ -236,7 +237,7 @@
           {% endfor %}
         </ol>
       {% else %}
-        <p class="td-vuoto">Ancora niente: commenti, cambi di stato e spostamenti di data compariranno qui.</p>
+        <p class="td-vuoto">Ancora niente: cambi di stato e spostamenti di data compariranno qui.</p>
       {% endif %}
     </article>
   </div>

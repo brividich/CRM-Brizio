@@ -5,7 +5,7 @@ from datetime import date
 
 from django.urls import reverse
 
-from .models import TaskComment, TaskPriority, TaskSpostamento, TaskStatus
+from .models import KickoffMessaggio, TaskPriority, TaskSpostamento, TaskStatus
 from .tests_spostamenti import SpostamentiBase
 
 
@@ -49,7 +49,7 @@ class AzioniRapideTests(SpostamentiBase):
         self.client.post(self.url(), {"azione": "annulla", "motivo": "Cliente ha sospeso"})
         self.task.refresh_from_db()
         self.assertEqual(self.task.status, TaskStatus.CANCELED)
-        self.assertTrue(TaskComment.objects.filter(task=self.task, body__contains="Cliente ha sospeso").exists())
+        self.assertTrue(KickoffMessaggio.objects.filter(task=self.task, testo__contains="Cliente ha sospeso").exists())
         self.client.post(self.url(), {"azione": "riapri"})
         self.task.refresh_from_db()
         self.assertEqual(self.task.status, TaskStatus.TODO)

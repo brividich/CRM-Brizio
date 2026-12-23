@@ -35,7 +35,7 @@ class TappeTests(_TappeBase):
 
     def test_percorso_vuoto(self):
         dati = svc.percorso(self.project)
-        self.assertEqual(dati["totale"], 9)
+        self.assertEqual(dati["totale"], 8)  # «Utensili» compare solo se ha già un'attività
         self.assertEqual(dati["a_posto"], 0)
         self.assertTrue(all(r["stato"] == "vuota" for r in dati["righe"]))
 
@@ -198,7 +198,7 @@ class TappeDateFlussiTests(_TappeBase):
         self.assertNotContains(pagina, "Anche in Outlook")
         for campo in ('data-tp="start"', 'data-tp="due"', 'data-tp="owner"', "data-tp-form", "data-tp-ut-add", 'data-tp="asset"'):
             self.assertNotContains(pagina, campo)
-        self.assertContains(pagina, 'data-tp-action="assegna"', count=9)
+        self.assertContains(pagina, 'data-tp-action="assegna"', count=8)
 
 
 
@@ -244,8 +244,7 @@ class AttrezzaturaUtensiliTests(_TappeBase):
             quantita=2, created_by=self.user,
         )
         # ...il Percorso non la legge: niente stati, niente quantità, la tappa aspetta la sua attività.
-        riga = next(r for r in svc.percorso(self.project)["righe"] if r["key"] == "UTENSILI")
-        self.assertEqual((riga["stato"], riga["stato_label"]), ("vuota", "Da assegnare"))
+        self.assertNotIn("UTENSILI", [r["key"] for r in svc.percorso(self.project)["righe"]])
         html = self.client.get(reverse("tasks:tappa_azione", args=[self.project.pk]), HTTP_ACCEPT="application/json").json()["html"]
         for vietato in ("da ordinare", "Da ordinare", " pz", "Disponibile a magazzino", "data-tp-ut"):
             self.assertNotIn(vietato, html)

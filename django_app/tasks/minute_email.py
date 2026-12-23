@@ -839,12 +839,10 @@ def send_meeting_cancellation(meeting, *, sent_by=None) -> dict:
 def create_tasks_from_next_steps(meeting) -> int:
     """Crea un'attivita' KICK-OFF per ogni riga dei next steps (dedup per titolo+incontro).
 
-    Passa dal servizio unico: stesso taglio del titolo e stesso blocco VRF
-    delle altre strade. Un kickoff bloccato non riceve attivita' nuove.
+    Passa dal servizio unico: stesso taglio del titolo delle altre strade.
     """
     from tasks.models import Task
     from tasks.services.meeting_tasks import (
-        KickoffBloccatoVRF,
         crea_attivita_da_incontro,
         meeting_task_marker,
         titolo_attivita,
@@ -865,11 +863,8 @@ def create_tasks_from_next_steps(meeting) -> int:
         ).exists()
         if already:
             continue
-        try:
-            crea_attivita_da_incontro(
-                project=meeting.project, meeting=meeting, user=creator, title=title, notifica=False,
-            )
-        except KickoffBloccatoVRF:
-            return created
+        crea_attivita_da_incontro(
+            project=meeting.project, meeting=meeting, user=creator, title=title, notifica=False,
+        )
         created += 1
     return created

@@ -71,7 +71,7 @@ class TaskAdminSettingsTests(TasksBaseTestCase):
         self.assertContains(response, 'name="giorni_preavviso"', html=False)
         self.assertContains(response, 'name="note_generali"', html=False)
         self.assertContains(response, 'name="vrf_reminder_days"', html=False)
-        self.assertContains(response, 'name="vrf_blocking_days"', html=False)
+        self.assertNotContains(response, 'name="vrf_blocking_days"', html=False)
         self.assertContains(response, 'name="branding_display_label"', html=False)
 
         post_response = self.client.post(
@@ -82,7 +82,6 @@ class TaskAdminSettingsTests(TasksBaseTestCase):
                 "giorni_preavviso": "5",
                 "note_generali": "Note test admin",
                 "vrf_reminder_days": "11",
-                "vrf_blocking_days": "40",
             },
         )
         self.assertRedirects(post_response, f"{reverse('tasks:impostazioni')}?tab=config")
@@ -93,7 +92,6 @@ class TaskAdminSettingsTests(TasksBaseTestCase):
         self.assertEqual(cfg.giorni_preavviso, 5)
         self.assertEqual(cfg.note_generali, "Note test admin")
         self.assertEqual(cfg.vrf_reminder_days, 11)
-        self.assertEqual(cfg.vrf_blocking_days, 40)
 
     def test_record_elimina_kickoff_solo_con_motivazione(self):
         from tasks.models import Project, Task
@@ -165,7 +163,6 @@ class TaskAdminSettingsTests(TasksBaseTestCase):
                 "giorni_preavviso": "3",
                 "note_generali": "",
                 "vrf_reminder_days": "7",
-                "vrf_blocking_days": "30",
                 "cc_predefiniti_utenti": [str(self.admin_user.pk)],
                 "cc_predefinite_email": "direzione@example.com\nriga-non-valida\n",
             },

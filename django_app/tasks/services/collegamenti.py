@@ -370,7 +370,7 @@ def riquadro(task: Task, *, con_stato_macchina: bool = True, visibili=None) -> d
         "manca_testo": manca_testo(mancanti),
         "tipi": [
             {"codice": tipo, "nome": INFO[tipo]["nome"], "serve": tipo in mancanti}
-            for tipo in TIPI
+            for tipo in TIPI if tipo != UTENSILE or tipo in mancanti or any(v["tipo"] == UTENSILE for v in voci)
         ],
     }
 

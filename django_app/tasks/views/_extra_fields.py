@@ -141,10 +141,12 @@ def _persist_task_extra_data(task: "Task", post_data) -> None:
     """
     task.extra_data = task.extra_data or {}
     macchina = _macchina_collegata(task, post_data)
+    # Non sono campi del tipo: l'originale delle voci d'incontro convertite non si perde con una modifica.
+    fissi = {k: v for k, v in task.extra_data.items() if k == "da_incontro"}
 
     if not task.category_id:
         if task.extra_data:
-            task.extra_data = {CAMPO_MACCHINA: macchina} if macchina else {}
+            task.extra_data = {**fissi, **({CAMPO_MACCHINA: macchina} if macchina else {})}
             task.save(update_fields=["extra_data"])
         TaskExtraRef.objects.filter(task=task).exclude(field_code=CAMPO_MACCHINA if macchina else "").delete()
         return
@@ -205,7 +207,7 @@ def _persist_task_extra_data(task: "Task", post_data) -> None:
 
     if macchina:
         parsed[CAMPO_MACCHINA] = macchina
-    task.extra_data = parsed
+    task.extra_data = {**fissi, **parsed}
     task.save(update_fields=["extra_data"])
     TaskExtraRef.objects.filter(task=task).exclude(field_code=CAMPO_MACCHINA if macchina else "").delete()
     if refs_to_create:

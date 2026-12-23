@@ -41,6 +41,8 @@ urlpatterns = [
         views.project_overview,
         name="project_overview",
     ),
+    path("tasks/projects/<int:project_id>/conversazione/", views.conversazione_leggi, name="conversazione_leggi"),
+    path("tasks/projects/<int:project_id>/conversazione/scrivi/", views.conversazione_scrivi, name="conversazione_scrivi"),
     path("tasks/projects/<int:project_id>/modifica/", views.project_edit, name="project_edit"),
     path("tasks/projects/<int:project_id>/attivita-rapida/", views.project_quick_task, name="project_quick_task"),
     path("tasks/projects/<int:project_id>/come-procedi/", views.project_pianifica, name="project_pianifica"),

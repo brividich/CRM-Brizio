@@ -160,7 +160,7 @@ def collegamenti_context_nuova(request, project) -> dict:
     gestisce = can_manage_project(request, project)
     tipi = [
         {"codice": tipo, "nome": svc.INFO[tipo]["nome"], "serve": False}
-        for tipo in svc.TIPI if tipo != svc.INCONTRO or gestisce
+        for tipo in svc.TIPI if tipo != svc.UTENSILE and (tipo != svc.INCONTRO or gestisce)
     ]
     return {"col": {
         "task": None, "voci": [], "manca": [], "manca_testo": "", "tipi": tipi, "puo": True, "in_attesa": True,

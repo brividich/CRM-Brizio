@@ -5,7 +5,7 @@
 {% block tasks_shell_guide_anchor %}#conduzione{% endblock %}
 
 {% block tasks_shell_content %}
-{% load catalogo %}{% catalogo_datalist "ATTIVITA" %}{% catalogo_datalist "AZIONE" %}{% catalogo_datalist "PROBLEMA" %}
+{% load catalogo %}{% catalogo_datalist "ATTIVITA" %}
 {% include "tasks/_meeting_fasi.html" %}
 <div class="md-hero">{% include "tasks/_meeting_testa.html" %}</div>
 <div class="run-wrap">
@@ -69,7 +69,7 @@
               </select>
             </label>
             <a class="mf-btn-sm ghost" data-role="task-link" href="#"{% if not item.task_id %} hidden{% endif %}>Apri</a>
-            <button type="button" class="mf-btn-sm {% if item.source|slice:':6' == 'tappa:' and not item.task_id %}primary{% else %}ghost{% endif %}" data-role="task-new-toggle">{% if item.source|slice:':6' == 'tappa:' %}Assegna la tappa{% else %}+ Nuova attività{% endif %}</button>
+            {% if item.source|slice:':6' == 'tappa:' %}<button type="button" class="mf-btn-sm {% if not item.task_id %}primary{% else %}ghost{% endif %}" data-role="task-new-toggle">Assegna la tappa</button>{% endif %}
           </div>
           <div class="run-item-task-new" data-role="task-new" hidden>
             {# Tappa del Percorso: titolo, responsabile e date; i collegamenti si aprono nel pannello laterale. #}
@@ -92,8 +92,7 @@
             </button>
             <span class="run-item-saved" data-role="saved" hidden>salvato</span>
             <span class="run-item-add" aria-label="Registra da questo punto">
-              <button type="button" class="run-add-btn run-add-btn--issue" data-capture="issue">+ Problema</button>
-              <button type="button" class="run-add-btn run-add-btn--action" data-capture="action">+ Attività d'incontro</button>
+              <button type="button" class="run-add-btn run-add-btn--action" data-capture="task">+ Attività</button>
               <button type="button" class="run-add-btn run-add-btn--decision" data-capture="decision">+ Decisione</button>
             </span>
           </div>
@@ -116,7 +115,6 @@
         </select>
       </label>
       <a class="mf-btn-sm ghost" data-role="task-link" href="#" hidden>Apri</a>
-      <button type="button" class="mf-btn-sm ghost" data-role="task-new-toggle">+ Nuova attività</button>
     </div>
     <div class="run-item-task-new" data-role="task-new" hidden>
       <input class="input" type="text" data-role="task-new-title" maxlength="200" list="cat-attivita" placeholder="Titolo della nuova attività">
@@ -134,8 +132,7 @@
   </template>
   <template id="run-item-add-template">
     <span class="run-item-add" aria-label="Registra da questo punto">
-      <button type="button" class="run-add-btn run-add-btn--issue" data-capture="issue">+ Problema</button>
-      <button type="button" class="run-add-btn run-add-btn--action" data-capture="action">+ Attività d'incontro</button>
+      <button type="button" class="run-add-btn run-add-btn--action" data-capture="task">+ Attività</button>
       <button type="button" class="run-add-btn run-add-btn--decision" data-capture="decision">+ Decisione</button>
     </span>
   </template>
@@ -165,16 +162,14 @@
       <div class="ts-panel-body">
         <div class="run-capture-form" id="run-capture">
           <div class="run-kind" role="radiogroup" aria-label="Cosa registri">
-            <label><input type="radio" name="capture-kind" value="issue" checked><span>Problema</span></label>
-            <label><input type="radio" name="capture-kind" value="action"><span>Attività d'incontro</span></label>
+            <label><input type="radio" name="capture-kind" value="task" checked><span>Attività</span></label>
             <label><input type="radio" name="capture-kind" value="decision"><span>Decisione</span></label>
-            <label><input type="radio" name="capture-kind" value="task"><span>Attività del piano</span></label>
           </div>
           <select class="input" id="capture-punto" aria-label="Punto dell'ordine del giorno">
             <option value="">Nessun punto in particolare</option>
             {% for item in agenda_items %}<option value="{{ item.id }}">{{ forloop.counter }}. {{ item.titolo|truncatechars:60 }}</option>{% endfor %}
           </select>
-          <input class="input" type="text" id="capture-titolo" maxlength="400" list="cat-problema" placeholder="Cosa non torna? Scrivi e premi Invio">
+          <input class="input" type="text" id="capture-titolo" maxlength="400" list="cat-attivita" placeholder="Chi fa cosa? Scrivi e premi Invio">
           <div class="run-capture-row">
             <select class="input" id="capture-owner" aria-label="Responsabile">
               <option value="">Responsabile</option>
@@ -191,23 +186,24 @@
           <p class="qt-err" id="capture-err" role="alert" hidden></p>
         </div>
 
-        <div class="run-reg-group">
+        <div class="run-reg-group" id="reg-task-group">
+          <h3>Attività <b id="reg-count-task">{{ emersi.tasks|length }}</b></h3>
+          <ul class="mvoci" id="reg-task">{% for voce in emersi.tasks %}{% include "tasks/_meeting_voce.html" with mostra_punto=True %}{% endfor %}</ul>
+        </div>
+        {# Voci registrate prima, quando problemi e attività d'incontro erano separati: si chiudono da qui. #}
+        {% if emersi.issues %}<div class="run-reg-group">
           <h3>Problemi trovati <b id="reg-count-issue">{{ emersi.issues|length }}</b></h3>
           <ul class="mvoci" id="reg-issue">{% for voce in emersi.issues %}{% include "tasks/_meeting_voce.html" with interattiva=True js=True mostra_punto=True %}{% endfor %}</ul>
-        </div>
-        <div class="run-reg-group">
+        </div>{% endif %}
+        {% if emersi.actions %}<div class="run-reg-group">
           <h3>Attività d'incontro <b id="reg-count-action">{{ emersi.actions|length }}</b></h3>
           <ul class="mvoci" id="reg-action">{% for voce in emersi.actions %}{% include "tasks/_meeting_voce.html" with interattiva=True js=True mostra_punto=True %}{% endfor %}</ul>
-        </div>
+        </div>{% endif %}
         <div class="run-reg-group">
           <h3>Decisioni <b id="reg-count-decision">{{ emersi.decisions|length }}</b></h3>
           <ul class="mvoci" id="reg-decision">{% for voce in emersi.decisions %}{% include "tasks/_meeting_voce.html" with mostra_punto=True %}{% endfor %}</ul>
         </div>
-        <div class="run-reg-group" id="reg-task-group" hidden>
-          <h3>Attività del piano create <b id="reg-count-task">0</b></h3>
-          <ul class="mvoci" id="reg-task"></ul>
-        </div>
-        <p class="mf-hint run-reg-foot">Problemi e attività d'incontro aperti tornano da soli nel prossimo incontro; le decisioni vanno nel registro di commessa; tutto finisce nella minuta.</p>
+        <p class="mf-hint run-reg-foot">Le attività entrano subito nel piano; le decisioni nel registro di commessa. Tutto finisce nella minuta.</p>
       </div>
     </section>
   </aside>
@@ -218,7 +214,7 @@
 {% block tasks_shell_scripts %}
 {{ project_tasks_json|json_script:"project-tasks-data" }}
 <script src="{% static 'tasks/js/collegamenti.js' %}?v=20261124b" defer></script>
-<script src="{% static 'tasks/js/meeting_run.js' %}?v=20261123a" data-item-update-url="{{ item_update_url }}" data-quick-capture-url="{{ quick_capture_url }}" data-item-task-create-url="{{ item_task_create_url }}" data-item-delete-url="{{ item_delete_url }}" data-task-detail-url="{% url 'tasks:detail' 0 %}" data-planned-minutes="{{ planned_minutes|default:0 }}"></script>
+<script src="{% static 'tasks/js/meeting_run.js' %}?v=20261222a" data-item-update-url="{{ item_update_url }}" data-quick-capture-url="{{ quick_capture_url }}" data-item-task-create-url="{{ item_task_create_url }}" data-item-delete-url="{{ item_delete_url }}" data-task-detail-url="{% url 'tasks:detail' 0 %}" data-planned-minutes="{{ planned_minutes|default:0 }}"></script>
 <script src="{% static 'tasks/js/meeting_agenda_add.js' %}" defer></script>
 <script>
   (function () {

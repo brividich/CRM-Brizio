@@ -35,11 +35,11 @@ class CosaMancaTests(FiloBase):
         dati = self.calcola()
         titoli = [r["titolo"] for r in dati["righe"]]
         self.assertIn("Pianifica il primo incontro", titoli)
-        # Kickoff appena nato: nove tappe da assegnare stanno in una riga sola, ma nel totale valgono nove.
-        riga = next(r for r in dati["righe"] if r["titolo"] == "9 tappe del Percorso da assegnare")
+        # Kickoff appena nato: otto tappe da assegnare stanno in una riga sola, ma nel totale valgono otto.
+        riga = next(r for r in dati["righe"] if r["titolo"] == "8 tappe del Percorso da assegnare")
         self.assertIn("Programma CAM", riga["dettaglio"])
         self.assertEqual((riga["url"], riga["azione"], riga["tono"]), ("#percorso", "Assegna", "warn"))
-        self.assertEqual(dati["totale"], len(dati["righe"]) + 8 + len(dati["a_posto"]))
+        self.assertEqual(dati["totale"], len(dati["righe"]) + 7 + len(dati["a_posto"]))
 
     def test_poche_tappe_da_assegnare_una_riga_ciascuna(self):
         self.project.tappe_escluse = ["MATERIALI", "CMM", "ATTREZZATURA", "UTENSILI", "TERZISTA", "PROCESSI", "FAI"]
