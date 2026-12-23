@@ -87,7 +87,7 @@ def project_quick_task(request, project_id: int):
     from django.utils.dateparse import parse_date
 
     from ..forms import task_active_users_queryset
-    from ..services.meeting_tasks import KickoffBloccatoVRF, crea_attivita_rapida
+    from ..services.meeting_tasks import crea_attivita_rapida
 
     project = get_object_or_404(scoped_projects_queryset(request), pk=project_id)
     if not can_manage_project(request, project):
@@ -119,9 +119,6 @@ def project_quick_task(request, project_id: int):
             start_date=_data("start_date"),
             due_date=_data("due_date"),
         )
-    except KickoffBloccatoVRF:
-        messages.error(request, "Kickoff bloccato per VRF mancante: compila la scheda VRF per aggiungere attività.")
-        return redirect(destinazione)
     except ValueError as exc:
         if str(exc) == "date_range":
             messages.error(request, "La data fine non può precedere la data inizio.")

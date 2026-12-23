@@ -436,6 +436,12 @@ class Task(models.Model):
         related_name="tasks",
     )
     extra_data = models.JSONField(default=dict, blank=True)
+    # Nata in un incontro, parlando di quel punto dell'ordine del giorno (id stabile del punto).
+    nata_in = models.ForeignKey(
+        "tasks.KickoffMeeting", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="attivita_nate", verbose_name="Nata nell'incontro",
+    )
+    nata_dal_punto = models.CharField(max_length=255, blank=True, default="", verbose_name="Punto dell'ordine del giorno")
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -725,7 +731,7 @@ class TaskImpostazioni(models.Model):
     vrf_blocking_days = models.PositiveSmallIntegerField(
         default=30,
         verbose_name="Giorni blocco VRF",
-        help_text="Blocca la creazione/modifica di VRF su quel progetto dopo N giorni senza documento VRF.",
+        help_text="Non più usato: dal 22/12/2026 la VRF mancante è solo un avviso.",
     )
     asset_conflict_check_enabled = models.BooleanField(
         default=True,
@@ -1582,11 +1588,23 @@ class KickoffMeeting(models.Model):
             "presenti_extra": self.presenti_email_extra,
             "odg": [(i.get("titolo"), i.get("done"), i.get("nota"), i.get("esito")) for i in (self.agenda_items or []) if isinstance(i, dict)],
             "decisioni": list(self.decisions.order_by("pk").values_list("pk", "testo")) if self.pk else [],
-            "azioni": [
-                (a.pk, a.title, a.status, a.assigned_to_id, str(a.due_date or ""))
-                for a in MeetingActionItem.objects.filter(source_meeting=self).order_by("pk")
-            ] if self.pk else [],
+            "azioni": [],
         }
+        if self.pk:
+            azioni = [
+                (a.pk, a.title, a.status, a.assigned_to_id, str(a.due_date or ""))
+                for a in MeetingActionItem.objects.filter(source_meeting=self)
+            ]
+            nate = []
+            for t in self.attivita_nate.order_by("pk"):
+                origine = [o for o in (t.extra_data or {}).get("da_incontro", []) if o.get("meeting") == self.pk]
+                # Voci convertite: contano com'erano, così una minuta già inviata non risulta cambiata.
+                azioni += [tuple(o["firma"]) for o in origine if o.get("tipo") == "azione"]
+                if not origine:
+                    nate.append((t.pk, t.title))
+            dati["azioni"] = sorted(azioni)
+            if nate:
+                dati["attivita"] = nate
         raw = json.dumps(dati, sort_keys=True, ensure_ascii=False, default=str)
         return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
@@ -2800,3 +2818,42 @@ class ModelloCommessa(models.Model):
     @property
     def chiavi(self) -> list[str]:
         return [v.get("tappa") for v in self.tappe or [] if isinstance(v, dict) and v.get("tappa")]
+
+
+class KickoffMessaggio(models.Model):
+    """Messaggio della conversazione di commessa; con ``task`` riguarda quell'attività (regole in ``services/conversazione.py``)."""
+
+    project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name="messaggi", verbose_name="Kickoff")
+    task = models.ForeignKey(Task, on_delete=models.CASCADE, null=True, blank=True, related_name="messaggi", verbose_name="Attività")
+    testo = models.TextField(verbose_name="Messaggio")
+    # Persone citate con «@Nome Cognome» nel testo.
+    citati = models.ManyToManyField(settings.AUTH_USER_MODEL, blank=True, related_name="+", verbose_name="Citati")
+    autore = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    created_at = models.DateTimeField(default=timezone.now, db_index=True)
+    # Commento di prima della conversazione («task:12», «project:3»): serve a non copiarlo due volte.
+    origine = models.CharField(max_length=40, blank=True, default="")
+
+    class Meta:
+        ordering = ["created_at", "id"]
+        verbose_name = "Messaggio kickoff"
+        verbose_name_plural = "Messaggi kickoff"
+
+    def __str__(self) -> str:
+        return f"Messaggio #{self.pk} kickoff {self.project_id}"
+
+
+class KickoffLettura(models.Model):
+    """Fin dove una persona ha letto la conversazione di una commessa."""
+
+    utente = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+")
+    project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name="+")
+    ultimo_id = models.BigIntegerField(default=0)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Lettura conversazione kickoff"
+        verbose_name_plural = "Letture conversazioni kickoff"
+        constraints = [models.UniqueConstraint(fields=["utente", "project"], name="tasks_kickoff_lettura_unica")]
+
+    def __str__(self) -> str:
+        return f"{self.utente_id} kickoff {self.project_id}: {self.ultimo_id}"

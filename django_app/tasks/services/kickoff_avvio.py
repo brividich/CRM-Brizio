@@ -151,6 +151,7 @@ def attivita_dell_incontro(meeting) -> list[Task]:
         t.pk: t for t in Task.objects.filter(project_id=meeting.project_id)
         .exclude(status=TaskStatus.CANCELED).select_related("assigned_to").order_by("id")
         if t.pk in ids
+        or t.nata_in_id == meeting.pk
         or (t.description or "").startswith(meeting_task_marker(meeting))
         or (t.extra_data or {}).get(AVVISO_CON_MINUTA) == meeting.pk
     }
@@ -247,21 +248,21 @@ def segni_attivita(items) -> list[tuple[bool, str]]:
     return [(bool(i.get("crea_attivita")) and not i.get("task_id"), i.get("scadenza") or "") for i in (items or [])]
 
 
-def crea_attivita_dai_punti(meeting, user, segni) -> tuple[int, bool]:
+def crea_attivita_dai_punti(meeting, user, segni) -> int:
     """Punti ODG segnati «diventa attività»: nasce l'attività, il punto la collega.
 
     ``segni`` viene da `segni_attivita` (stesso ordine dei punti salvati).
-    Restituisce (attività create, bloccato_vrf).
+    Restituisce quante attività sono nate.
     """
     from ..forms import task_active_users_queryset
-    from .meeting_tasks import KickoffBloccatoVRF, crea_attivita_da_incontro
+    from .meeting_tasks import crea_attivita_da_incontro
 
     if not any(crea for crea, _ in segni or []):
-        return 0, False
+        return 0
     items = list(meeting.agenda_items or [])
     ids = {i.get("responsabile_id") for i in items if i.get("responsabile_id")}
     utenti = {u.pk: u for u in task_active_users_queryset().filter(pk__in=ids)} if ids else {}
-    create, bloccato = 0, False
+    create = 0
     for item, (crea, scad) in zip(items, segni, strict=False):
         if not crea or item.get("task_id"):
             continue
@@ -273,11 +274,8 @@ def crea_attivita_dai_punti(meeting, user, segni) -> tuple[int, bool]:
             task = crea_attivita_da_incontro(
                 project=meeting.project, meeting=meeting, user=user, title=item.get("titolo", ""),
                 assigned_to=utenti.get(item.get("responsabile_id")), due_date=scadenza,
-                nota=item.get("nota", ""),
+                nota=item.get("nota", ""), punto=str(item.get("id") or ""),
             )
-        except KickoffBloccatoVRF:
-            bloccato = True
-            break
         except ValueError:
             continue
         item["task_id"] = task.pk
@@ -286,4 +284,4 @@ def crea_attivita_dai_punti(meeting, user, segni) -> tuple[int, bool]:
     if create:
         meeting.agenda_items = items
         meeting.save()
-    return create, bloccato
+    return create

@@ -1133,14 +1133,6 @@ class KickoffEditAndQuickTaskTests(TasksBaseTestCase):
         self.client.post(url, {"title": "X", "start_date": "2026-11-12", "due_date": "2026-11-10"})
         self.assertEqual(self.project.tasks.count(), 0)
 
-    def test_quick_task_refused_when_vrf_blocked(self):
-        from unittest.mock import patch
-
-        bloccato = {"status": "blocked", "label": "", "is_blocked": True, "days_pending": 40, "show_upload_cta": True}
-        with patch("tasks.views._shared._vrf_status_detail", return_value=bloccato):
-            self.client.post(reverse("tasks:project_quick_task", args=[self.project.id]), {"title": "X"})
-        self.assertEqual(self.project.tasks.count(), 0)
-
     def test_quick_task_get_not_allowed(self):
         response = self.client.get(reverse("tasks:project_quick_task", args=[self.project.id]))
         self.assertEqual(response.status_code, 405)
@@ -1157,15 +1149,6 @@ class KickoffEditAndQuickTaskTests(TasksBaseTestCase):
         self.assertContains(response, "Bozza salvata: TR 9")
         self.assertContains(response, "Riprendi la scheda VRF")
         self.assertNotContains(response, "Stato kickoff")
-
-    def test_compile_stays_open_when_vrf_blocked(self):
-        from unittest.mock import patch
-
-        bloccato = {"status": "blocked", "label": "Bloccato", "is_blocked": True, "days_pending": 40, "show_upload_cta": True}
-        with patch("tasks.views.vrf._vrf_status_detail", return_value=bloccato):
-            response = self.client.get(reverse("tasks:project_vrf_compile", args=[self.project.id]))
-        self.assertEqual(response.status_code, 200)
-
 
 class MeetingQuickTaskTests(TasksBaseTestCase):
     """Creazione rapida di attivita' dentro l'incontro. Dati sintetici."""
@@ -1222,26 +1205,6 @@ class MeetingQuickTaskTests(TasksBaseTestCase):
         self.assertEqual(task.next_step_due, timezone.localdate())
         self.assertEqual(task.due_date, due)
         self.assertTrue(task.description.startswith("Dall'incontro #"))
-
-    def test_capture_task_refused_when_blocked(self):
-        from unittest.mock import patch
-
-        bloccato = {"status": "blocked", "label": "", "is_blocked": True, "days_pending": 40, "show_upload_cta": True}
-        with patch("tasks.views._shared._vrf_status_detail", return_value=bloccato):
-            response = self.client.post(reverse("tasks:project_meeting_quick_capture", args=self.args), {
-                "kind": "task", "titolo": "X",
-            })
-        self.assertEqual(response.status_code, 409)
-        self.assertEqual(self.project.tasks.count(), 0)
-
-    def test_blocked_bar_points_to_vrf(self):
-        from unittest.mock import patch
-
-        bloccato = {"status": "blocked", "label": "", "is_blocked": True, "days_pending": 40, "show_upload_cta": True}
-        with patch("tasks.views._shared._vrf_status_detail", return_value=bloccato):
-            response = self.client.get(reverse("tasks:project_meeting_detail", args=self.args))
-        self.assertContains(response, "Compila la scheda VRF")
-        self.assertNotContains(response, 'data-qt="title"')
 
     def test_run_page_has_task_capture_and_start_field(self):
         response = self.client.get(reverse("tasks:project_meeting_run", args=self.args))

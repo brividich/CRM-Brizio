@@ -7,9 +7,9 @@ from django.test import override_settings
 from django.urls import reverse
 
 from tasks.models import (
+    KickoffMessaggio,
     SpostamentoStato,
     Task,
-    TaskComment,
     TaskDependency,
     TaskEvent,
     TaskEventType,
@@ -72,7 +72,7 @@ class SchedaAttivitaTests(TasksBaseTestCase):
         self.assertEqual(self.task.status, TaskStatus.DONE)
 
     def test_cronologia_unisce_commenti_stati_e_spostamenti(self):
-        TaskComment.objects.create(task=self.task, author=self.pm, body="Grezzo arrivato in magazzino")
+        KickoffMessaggio.objects.create(project=self.task.project, task=self.task, autore=self.pm, testo="Grezzo arrivato in magazzino")
         TaskEvent.objects.create(task=self.task, actor=self.pm, type=TaskEventType.COMMENT_ADDED, payload={})
         TaskEvent.objects.create(
             task=self.task, actor=self.pm, type=TaskEventType.STATUS_CHANGE, payload={"from": "TODO", "to": "IN_PROGRESS"},
@@ -83,8 +83,7 @@ class SchedaAttivitaTests(TasksBaseTestCase):
         self.client.force_login(self.pm)
         pagina = self.client.get(self.url)
         cronologia = pagina.context["cronologia"]
-        self.assertEqual([v["tipo"] for v in cronologia].count("commento"), 1)
-        self.assertEqual(len(cronologia), 3)  # il «commento aggiunto» non si ripete
+        self.assertEqual(len(cronologia), 2)  # i messaggi stanno nella conversazione
         self.assertContains(pagina, "Cronologia")
         self.assertContains(pagina, "Grezzo arrivato in magazzino")
         self.assertContains(pagina, "Macchina ferma")

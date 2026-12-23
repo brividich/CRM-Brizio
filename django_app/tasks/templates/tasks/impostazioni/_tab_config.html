@@ -51,8 +51,8 @@
   <div class="ts-panel" style="margin-top:14px;">
     <div class="ts-panel-head">
       <div class="ts-panel-title-wrap">
-        <h2 class="ts-panel-title">Documento VRF - obbligo e reminder</h2>
-        <p class="ts-panel-subtitle">Configura dopo quanti giorni dalla creazione del kickoff il sistema mostra l'avviso e blocca le operazioni sulle attivita kickoff.</p>
+        <h2 class="ts-panel-title">Documento VRF: avviso</h2>
+        <p class="ts-panel-subtitle">Configura dopo quanti giorni dalla creazione del kickoff il sistema mostra l'avviso. La VRF mancante non ferma le attività.</p>
       </div>
     </div>
     <div class="ts-panel-body">
@@ -62,14 +62,9 @@
           <input type="number" id="vrf_reminder_days" name="vrf_reminder_days" value="{{ cfg.vrf_reminder_days }}" min="1" max="365">
           <span class="ts-field-help">Dopo quanti giorni dalla creazione del kickoff viene mostrato l'avviso se il documento VRF non e stato caricato.</span>
         </div>
-        <div class="ts-field">
-          <label for="vrf_blocking_days">Giorni blocco</label>
-          <input type="number" id="vrf_blocking_days" name="vrf_blocking_days" value="{{ cfg.vrf_blocking_days }}" min="1" max="36500">
-          <span class="ts-field-help">Dopo quanti giorni il sistema impedisce di aggiungere o modificare attivita kickoff finche il documento non viene caricato. Imposta 9999 per disabilitare il blocco.</span>
-        </div>
       </div>
       <div class="ts-note-box" style="margin-top:12px;">
-        <strong>Soglie attive:</strong> avviso dopo {{ cfg.vrf_reminder_days }} giorni &bull; blocco dopo {{ cfg.vrf_blocking_days }} giorni.
+        <strong>Soglia attiva:</strong> avviso dopo {{ cfg.vrf_reminder_days }} giorni.
         Il timer parte dalla data di creazione del kickoff.
       </div>
     </div>

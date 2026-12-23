@@ -13,12 +13,7 @@
   {% include "tasks/_percorso_lifecycle.html" with current="vrf" %}
 
   {# --- Banner stato VRF attuale --- #}
-  {% if vrf_detail.status == 'blocked' %}
-    <div class="vrf-status-banner blocked">
-      <span class="vrf-status-icon">🔒</span>
-      <div style="flex:1;">{{ vrf_detail.label }}</div>
-    </div>
-  {% elif vrf_detail.status == 'warning' %}
+  {% if vrf_detail.status == 'warning' %}
     <div class="vrf-status-banner warning">
       <span class="vrf-status-icon">⚠️</span>
       <div style="flex:1;">{{ vrf_detail.label }}</div>

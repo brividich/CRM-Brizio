@@ -56,12 +56,11 @@ class FiloIncontroTests(TasksBaseTestCase):
     def _ajax(self, url, data):
         return self.client.post(url, data, HTTP_X_REQUESTED_WITH="XMLHttpRequest")
 
-    def test_cattura_dal_punto_lega_il_problema(self):
-        response = self._ajax(self.capture_url, {"kind": "issue", "titolo": "Grezzo corto", "item_id": "p1"})
+    def test_cattura_dal_punto_lega_l_attivita(self):
+        response = self._ajax(self.capture_url, {"kind": "task", "titolo": "Grezzo corto", "item_id": "p1"})
         data = response.json()
         self.assertTrue(data["ok"])
-        issue = MeetingIssue.objects.get(title="Grezzo corto")
-        self.assertEqual(issue.punto, "p1")
+        self.assertEqual(self.meeting.attivita_nate.get(title="Grezzo corto").nata_dal_punto, "p1")
         self.assertEqual(data["voce"]["punto_num"], 1)
 
     def test_punto_inesistente_non_viene_salvato(self):
@@ -110,7 +109,7 @@ class FiloIncontroTests(TasksBaseTestCase):
         url = reverse("tasks:project_meeting_minutes", args=[self.project.pk, self.meeting.pk])
         self.client.post(url, {"note": "", "new_issue_title": ["Staffa storta"], "new_issue_punto": ["p1"],
                                "new_decision_testo": ["Rifare staffa"], "new_decision_punto": ["inesistente"]})
-        self.assertEqual(MeetingIssue.objects.get(title="Staffa storta").punto, "p1")
+        self.assertEqual(self.meeting.attivita_nate.get(title="Staffa storta").nata_dal_punto, "p1")
         self.assertEqual(MeetingDecision.objects.get(testo="Rifare staffa").punto, "")
 
     def test_registro_azioni_riporta_il_punto(self):

@@ -140,13 +140,6 @@ class IncontriAzioniTests(TasksBaseTestCase):
         notify.assert_called_once()
         self.assertEqual(notify.call_args.args[0], self.other)
 
-    def test_crea_da_step_rispetta_il_blocco_vrf(self):
-        bloccato = {"status": "blocked", "label": "", "is_blocked": True, "days_pending": 40, "show_upload_cta": True}
-        with patch("tasks.views._shared._vrf_status_detail", return_value=bloccato):
-            response = self.client.post(self._url("tasks:project_meeting_task_from_step"), {"title": "Bloccata"})
-        self.assertEqual(response.status_code, 409)
-        self.assertFalse(Task.objects.filter(title="Bloccata").exists())
-
     # ── convocazione ────────────────────────────────────────────────────
     def test_invio_convocazione_tracciato_e_aggiornamento(self):
         self.client.post(self._url("tasks:project_meeting_send_invite"))

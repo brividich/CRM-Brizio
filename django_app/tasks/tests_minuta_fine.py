@@ -141,4 +141,4 @@ class AzioniNonDoppieTests(TasksBaseTestCase):
                 "new_action_title": ["Ordinare il materiale"], "new_action_assigned_to": [str(self.pm.pk)]}
         self.client.post(url, dati)
         self.client.post(url, dati)
-        self.assertEqual(MeetingActionItem.objects.filter(source_meeting=self.meeting).count(), 1)
+        self.assertEqual(self.meeting.attivita_nate.count(), 1)

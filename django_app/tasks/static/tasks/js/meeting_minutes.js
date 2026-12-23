@@ -79,72 +79,12 @@ var KO_MEETING_MINUTES_CFG = (document.currentScript && document.currentScript.d
     return '<option value="">Responsabile</option>' + document.getElementById('ko-minutes-responsabili').innerHTML;
   }
 
-  function taskOptionsHtml() {
-    if (!projectTasks.length) return '<option value="">Task collegato</option>';
-    return '<option value="">Task collegato</option>' + projectTasks.map(t => `<option value="${t.id}">${esc(t.title)}</option>`).join('');
-  }
-
   /* Punto dell'ordine del giorno da cui viene la voce: la lega al punto anche nella minuta. */
   function puntoSelectHtml(name) {
     const tpl = document.getElementById('ko-minutes-punti');
     if (!tpl || tpl.content.querySelectorAll('option').length < 2) return '';
     return `<select class="input mf-punto-select" name="${name}" aria-label="Punto dell'ordine del giorno" style="width:100%;box-sizing:border-box">${tpl.innerHTML}</select>`;
   }
-
-  function addIssueRow() {
-    const list = document.getElementById('new-issues-list');
-    if (!list) return;
-    const row = document.createElement('div');
-    row.className = 'mf-new-issue-row';
-    row.innerHTML = `
-      <div>
-        <input class="input" type="text" name="new_issue_title" maxlength="220" list="cat-problema" placeholder="Problema trovato" style="width:100%;box-sizing:border-box">
-        <textarea class="input" name="new_issue_description" rows="2" placeholder="Dettaglio / contesto" style="width:100%;box-sizing:border-box;margin-top:6px"></textarea>
-        ${puntoSelectHtml('new_issue_punto')}
-      </div>
-      <div>
-        <select class="input" name="new_issue_assigned_to" style="width:100%;box-sizing:border-box">${userOptionsHtml()}</select>
-        <select class="input" name="new_issue_task" style="width:100%;box-sizing:border-box;margin-top:6px">${taskOptionsHtml()}</select>
-      </div>
-      <input class="input" type="date" name="new_issue_due_date" title="Scadenza">
-      <button type="button" class="mf-new-issue-remove" title="Rimuovi problema">
-        <svg fill="none" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"/></svg>
-      </button>
-    `;
-    row.querySelector('.mf-new-issue-remove')?.addEventListener('click', () => row.remove());
-    list.appendChild(row);
-    row.querySelector('input[name="new_issue_title"]')?.focus();
-  }
-
-  const addIssueBtn = document.getElementById('add-issue-btn');
-  if (addIssueBtn) addIssueBtn.addEventListener('click', addIssueRow);
-
-  /* Nuove azioni: stessa griglia dei problemi, campi propri */
-  function addActionRow() {
-    const list = document.getElementById('new-actions-list');
-    if (!list) return;
-    const row = document.createElement('div');
-    row.className = 'mf-new-issue-row';
-    row.innerHTML = `
-      <div>
-        <input class="input" type="text" name="new_action_title" maxlength="220" list="cat-azione" placeholder="Attività decisa" style="width:100%;box-sizing:border-box">
-        <textarea class="input" name="new_action_description" rows="2" placeholder="Dettaglio / contesto" style="width:100%;box-sizing:border-box;margin-top:6px"></textarea>
-        ${puntoSelectHtml('new_action_punto')}
-      </div>
-      <div>
-        <select class="input" name="new_action_assigned_to" style="width:100%;box-sizing:border-box">${userOptionsHtml()}</select>
-        <select class="input" name="new_action_task" style="width:100%;box-sizing:border-box;margin-top:6px">${taskOptionsHtml()}</select>
-      </div>
-      <input class="input" type="date" name="new_action_due_date" title="Scadenza">
-      <button type="button" class="mf-new-issue-remove" title="Rimuovi attività">
-        <svg fill="none" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"/></svg>
-      </button>
-    `;
-    row.querySelector('.mf-new-issue-remove')?.addEventListener('click', () => row.remove());
-    list.appendChild(row);
-    row.querySelector('input[name="new_action_title"]')?.focus();
-  }
-  document.getElementById('add-action-btn')?.addEventListener('click', addActionRow);
 
   /* Nuove decisioni */
   function impactOptionsHtml() {

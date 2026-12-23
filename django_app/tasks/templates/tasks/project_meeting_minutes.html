@@ -3,7 +3,6 @@
 {% block tasks_shell_guide_anchor %}#esito{% endblock %}
 
 {% block tasks_shell_content %}
-{% load catalogo %}{% catalogo_datalist "AZIONE" %}{% catalogo_datalist "PROBLEMA" %}
 {% include "tasks/_meeting_fasi.html" %}
 <div class="md-hero">{% include "tasks/_meeting_testa.html" %}</div>
 <div class="mf-wrap">
@@ -15,7 +14,7 @@
   <nav class="mf-jump" aria-label="Sezioni dell'esito">
     <a href="#sec-presenze">Presenze</a>
     <a href="#sec-agenda">Ordine del giorno e verbale</a>
-    <a href="#sec-problemi">Problemi trovati{% if meeting_issues %} <b>{{ meeting_issues|length }}</b>{% endif %}</a>
+    {% if meeting_issues or meeting.problemi_aperti %}<a href="#sec-problemi">Problemi trovati{% if meeting_issues %} <b>{{ meeting_issues|length }}</b>{% endif %}</a>{% endif %}
     <a href="#sec-decisioni">Decisioni{% if meeting_decisions %} <b>{{ meeting_decisions|length }}</b>{% endif %}</a>
     <a href="#sec-azioni">Attività{% if meeting_actions %} <b>{{ meeting_actions|length }}</b>{% endif %}</a>
   </nav>
@@ -109,6 +108,8 @@
       </div>
     </div>
 
+    {# Problemi registrati prima dell'elenco unico delle attività. #}
+    {% if meeting_issues or meeting.problemi_aperti %}
     <div class="mf-section" id="sec-problemi">
       <div class="mf-section-head">
         <svg fill="none" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z"/></svg>
@@ -148,16 +149,6 @@
           </div>
         {% endif %}
 
-        <div class="mf-field">
-          <label class="mf-label">Nuovi problemi emersi in questo incontro</label>
-          <div class="mf-new-issues" id="new-issues-list"></div>
-          <button type="button" class="agenda-btn-add" id="add-issue-btn" style="margin-top:10px">
-            <svg fill="none" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
-            Aggiungi problema
-          </button>
-          <p class="mf-hint">Ogni nuovo problema resta tracciato sul kickoff e viene riproposto negli incontri successivi finché non viene risolto.</p>
-        </div>
-
         {% if meeting.problemi_aperti %}
         <div class="mf-field" style="margin-bottom:0">
           <button type="button" class="mf-collapsible-toggle open" id="toggle-problems-note">
@@ -167,13 +158,14 @@
           <div class="mf-collapsible-body open" id="problems-note">
             <div style="margin-top:10px">
               <p style="margin:0;padding:10px 12px;border:1px solid var(--border, #d7dde6);border-radius:8px;background:var(--surface-alt, #f8fafc);color:var(--text, inherit)">{{ meeting.problemi_aperti|linebreaksbr }}</p>
-              <p class="mf-hint">Testo libero degli incontri precedenti ai problemi strutturati: resta consultabile ma non si modifica più. I problemi nuovi si aggiungono sopra.</p>
+              <p class="mf-hint">Testo libero degli incontri precedenti ai problemi strutturati: resta consultabile ma non si modifica più.</p>
             </div>
           </div>
         </div>
         {% endif %}
       </div>
     </div>
+    {% endif %}
 
     {# Decisioni: append-only, restano nel registro di commessa. #}
     <div class="mf-section" id="sec-decisioni">
@@ -245,16 +237,6 @@
             </div>
           </div>
         {% endif %}
-
-        <div class="mf-field">
-          <label class="mf-label">Nuove attività decise in questo incontro</label>
-          <div class="mf-new-issues" id="new-actions-list"></div>
-          <button type="button" class="agenda-btn-add" id="add-action-btn" style="margin-top:10px">
-            <svg fill="none" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
-            Aggiungi attività
-          </button>
-          <p class="mf-hint">Chi fa cosa entro quando: responsabile e scadenza restano tracciati fino alla chiusura.</p>
-        </div>
 
         {% include "tasks/_quick_task_bar.html" %}
         {# Registro della commessa, come in «Programmi e FAI»: niente <form> né campi con name, può stare qui dentro. #}
