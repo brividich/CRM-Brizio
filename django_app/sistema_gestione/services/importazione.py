@@ -18,6 +18,7 @@ from ..models import (
     ScenarioRischioOT,
     SoaVoce,
 )
+from .checklist_norme import identita_domande
 from .rischio import residuo
 from .soa import nuova_revisione
 
@@ -26,6 +27,8 @@ from .soa import nuova_revisione
 def scrivi_checklist_en9100(sezioni, revisione: int, *, origine: str) -> ChecklistModello:
     """Crea la revisione del Folder B e la mette in uso al posto della precedente."""
     codice = ChecklistModello.CODICE_EN9100_FOLDER_B
+    precedente = ChecklistModello.objects.filter(codice=codice).order_by("-attivo", "-revisione").first()
+    chiavi = iter(identita_domande(precedente, [(s.codice, d.punti, d.testo) for s in sezioni for d in s.domande]))
     ChecklistModello.objects.filter(codice=codice, attivo=True).update(attivo=False)
     modello = ChecklistModello.objects.create(
         codice=codice,
@@ -41,7 +44,8 @@ def scrivi_checklist_en9100(sezioni, revisione: int, *, origine: str) -> Checkli
             criteri=src.criteri, ordine=ordine_sezione * 10,
         )
         ChecklistDomanda.objects.bulk_create([
-            ChecklistDomanda(sezione=sezione, punti=domanda.punti, testo=domanda.testo, ordine=ordine * 10)
+            ChecklistDomanda(sezione=sezione, punti=domanda.punti, testo=domanda.testo, ordine=ordine * 10,
+                             chiave=next(chiavi))
             for ordine, domanda in enumerate(src.domande, start=1)
         ])
     return modello

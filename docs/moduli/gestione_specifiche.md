@@ -11,6 +11,10 @@ Area **Operations** · URL `/gestione-specifiche/` · codice [`django_app/gestio
 
 > **Dal 26/10/2026 il Registro OFI è un modulo a sé**: viste, URL, permessi, dashboard e guida sono in [`registro_ofi`](registro_ofi.md) (`django_app/registro_ofi/`). Qui restano i modelli (`RegistroOFI`, `RegistroOFIEvento`, `RegistroOFIAllegato`), il servizio `gestione_specifiche/registro_ofi.py` e il permesso di inserimento `registroofi.add`. Le sezioni sotto sono lo storico: dove citano `specifica.view` per il registro o il cruscotto, oggi valgono i permessi e la dashboard del modulo.
 
+## MOD.133 → checklist di audit (29/12/2026)
+
+- «Checklist audit» su ogni riga, con la specifica in validità: segna la domanda della checklist da riverificare e poi mostra audit ed esito. Dettagli in [`sistema_gestione`](sistema_gestione.md).
+
 ## Catalogo per cartella e sincronizzazione con la share (11/11/2026)
 
 - **Copertine per cartella** (`scaffale_clienti.py`): una copertina per cartella di primo livello sotto `GESTIONE_SPECIFICHE_SHARE_ROOTS`. `cartella_di()` (una sola regola per copertine, filtro e conteggi): cartella del `percorso_esterno` (`share_write.cartella_top_da_percorso`, ripiego sul penultimo segmento se la radice è scritta diversamente), altrimenti cartella mappata al cliente in `ClienteCartellaShare`, altrimenti «Senza cartella» (`?cartella=_`). `?cartella=<nome>` filtra con `q_della_cartella()` (Q su `percorso_esterno__icontains="\<nome>\"` più i clienti mappati senza file; niente `IN` di id, limite parametri SQL Server). Copertine personalizzabili (`CopertinaCliente`, chiave = cartella minuscola; migrazione 0017) da «Personalizza copertina», POST `copertina/` (solo `utente_puo_admin`), logo `copertina/<pk>/logo/`. `?vista=copertine|elenco` nel cookie `gs_vista`; `nuova/?cliente=` precompila cliente e fonte.

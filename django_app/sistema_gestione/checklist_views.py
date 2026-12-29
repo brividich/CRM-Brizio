@@ -21,8 +21,10 @@ from core.upload_mime import UploadMimeValidationError, validate_extension_and_m
 from .acl_bootstrap import PERM_AUDIT_EDIT, PERM_AUDIT_VIEW
 from .audit_views import _deny
 from .models import ChecklistDomanda, ChecklistModello, ChecklistSezione
+from .requisiti_views import puo_vedere_specifiche
 from .services import checklist_excel as excel
 from .services import checklist_norme as service
+from .services import requisiti
 from .views import MODULE, _has_perm
 
 
@@ -93,6 +95,7 @@ def checklist_norme(request):
         "page_title": "Checklist di audit", "norme": norme,
         "argomenti": sorted(argomenti.values(), key=lambda v: (v["ultima"].cliente.lower(), v["ultima"].titolo.lower())),
         "form_argomento": ChecklistTestataForm(),
+        "da_riverificare": requisiti.con_domanda(requisiti.aperti()), "vede_specifiche": puo_vedere_specifiche(request),
         "puo_modificare": _has_perm(request, PERM_AUDIT_EDIT),
     })
 
@@ -179,12 +182,14 @@ def checklist_modello(request, pk: int):
             messages.error(request, "Questa revisione non è modificabile: aprine una nuova.")
             return redirect(_url(modello))
         return _salva(request, modello)
+    da_riverificare = requisiti.per_modello(modello)
     sezioni = []
     for sezione in modello.sezioni.prefetch_related("domande"):
         sezioni.append({
             "sezione": sezione,
             "form": ChecklistSezioneForm(instance=sezione, prefix=f"s{sezione.pk}"),
-            "domande": [{"domanda": d, "form": ChecklistDomandaForm(instance=d, prefix=f"d{d.pk}")} for d in sezione.domande.all()],
+            "domande": [{"domanda": d, "form": ChecklistDomandaForm(instance=d, prefix=f"d{d.pk}"),
+                         "requisiti": da_riverificare.get(d.chiave, [])} for d in sezione.domande.all()],
             "nuova": ChecklistDomandaForm(prefix=f"n{sezione.pk}", initial={"ordine": (sezione.domande.count() + 1) * 10}),
         })
     return render(request, "sistema_gestione/pages/checklist_modello.html", {

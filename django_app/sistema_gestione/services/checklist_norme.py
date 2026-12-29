@@ -9,6 +9,8 @@ procedure MT CN. La bozza nasce inattiva: RSGI la verifica, la completa e la att
 """
 from __future__ import annotations
 
+import uuid
+
 from django.db import transaction
 from django.db.models import Max
 from django.utils import timezone
@@ -211,7 +213,7 @@ def nuova_revisione(modello: ChecklistModello, *, utente, motivo: str) -> Checkl
             ChecklistDomanda.objects.create(
                 sezione=copia, specifica=domanda.specifica, punti=domanda.punti, requisito=domanda.requisito,
                 testo=domanda.testo, evidenza_richiesta=domanda.evidenza_richiesta, ordine=domanda.ordine,
-                attiva=domanda.attiva,
+                attiva=domanda.attiva, chiave=domanda.chiave,
             )
     return nuova
 
@@ -221,6 +223,13 @@ def attiva(modello: ChecklistModello, *, utente) -> ChecklistModello:
     modello = ChecklistModello.objects.select_for_update().get(pk=modello.pk)
     if not ChecklistDomanda.objects.filter(sezione__modello=modello, attiva=True).exists():
         raise ChecklistNonModificabile("La checklist non ha domande attive.")
+    from .requisiti import persi
+
+    mancanti = persi(modello)
+    if mancanti:
+        raise ChecklistNonModificabile(
+            "Mancano domande con un requisito da riverificare: " + "; ".join(mancanti)
+            + ". Rimettile, oppure togli il collegamento dalla specifica.")
     ChecklistModello.objects.filter(codice=modello.codice, attivo=True).exclude(pk=modello.pk).update(attivo=False)
     modello.attivo = True
     modello.attivato_da = utente
@@ -234,6 +243,32 @@ def disattiva(modello: ChecklistModello) -> ChecklistModello:
     modello.attivo = False
     modello.save(update_fields=["attivo"])
     return modello
+
+
+def identita_domande(modello: ChecklistModello | None, voci: list[tuple[str, str, str]]) -> list[uuid.UUID]:
+    """``chiave`` per ogni (sezione, paragrafo, testo) di un file: quella della stessa domanda di ``modello``, o nuova.
+
+    È la stessa se sezione, paragrafo e testo coincidono, o se nel paragrafo ne resta una sola per parte."""
+    def norm(valore):
+        return " ".join(str(valore or "").split()).casefold()
+
+    prima: dict[tuple, list] = {}
+    for d in ChecklistDomanda.objects.filter(sezione__modello=modello).select_related("sezione"):
+        prima.setdefault((norm(d.sezione.codice), norm(d.punti)), []).append(d)
+    chiavi: list = [None] * len(voci)
+    restano: dict[tuple, list[int]] = {}
+    for i, (sezione, punti, testo) in enumerate(voci):
+        punto = (norm(sezione), norm(punti))
+        uguale = next((d for d in prima.get(punto, []) if norm(d.testo) == norm(testo)), None)
+        if uguale is None:
+            restano.setdefault(punto, []).append(i)
+            continue
+        prima[punto].remove(uguale)
+        chiavi[i] = uguale.chiave
+    for punto, indici in restano.items():
+        if len(indici) == 1 and len(prima.get(punto, [])) == 1:
+            chiavi[indici[0]] = prima[punto][0].chiave
+    return [c or uuid.uuid4() for c in chiavi]
 
 
 def salva_testata(modello: ChecklistModello) -> ChecklistModello:

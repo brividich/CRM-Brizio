@@ -12,7 +12,7 @@ import logging
 from django.db.models import Q
 from django.urls import reverse
 
-from core.ricerca_contenuti import Brano, Fonte, parole, riga
+from core.ricerca_contenuti import Brano, Fonte, parole, q_parole, riga
 
 from .acl_bootstrap import PERM_AUDIT_VIEW, PERM_RIESAME_VIEW
 
@@ -689,6 +689,72 @@ class FonteProcesso(Fonte):
 
 # ── Audit ISMS (MOD.171 / MOD.168) ──────────────────────────────────────────
 
+class FonteChecklist(Fonte):
+    """Checklist di audit (revisione attiva o ultima), con i requisiti MOD.133 da riverificare."""
+
+    chiave = "checklist_audit"
+    tipo = "audit"
+    etichetta = "Checklist di audit"
+
+    def puo_vedere(self, request) -> bool:
+        return _gate(request, PERM_AUDIT_VIEW, reverse("sistema_gestione:checklist_norme"))
+
+    @staticmethod
+    def _correnti() -> dict:
+        from .models import ChecklistModello
+
+        correnti: dict = {}
+        for m in ChecklistModello.objects.order_by("codice", "-attivo", "-revisione"):
+            correnti.setdefault(m.codice, m)
+        return correnti
+
+    def cerca(self, request, q: str) -> list[dict]:
+        from .models import ChecklistDomanda, ChecklistModello, RequisitoDaRiverificare
+
+        q = _senza(q, {"checklist"})
+        if not q:
+            return []
+        correnti = self._correnti()
+        pks = [m.pk for m in correnti.values()]
+        codici = set(ChecklistModello.objects.filter(pk__in=pks).filter(
+            q_parole(q, ("titolo", "norma", "cliente"))).values_list("codice", flat=True))
+        codici |= set(ChecklistDomanda.objects.filter(sezione__modello__in=pks, attiva=True).filter(
+            q_parole(q, ("punti", "testo", "requisito", "specifica", "evidenza_richiesta")),
+        ).values_list("sezione__modello__codice", flat=True))
+        codici |= set(RequisitoDaRiverificare.objects.filter(esito__isnull=True).filter(q_parole(q, (
+            "riga__mod133__specifica__codice", "riga__rif_paragrafo", "riga__argomento", "riga__descrizione_modifiche",
+        ))).values_list("checklist", flat=True))
+        trovate = sorted((correnti[c] for c in codici if c in correnti), key=lambda m: m.titolo.casefold())
+        return [{
+            "label": f"{m.titolo} Rev.{m.revisione}",
+            "sub": " · ".join(x for x in ("Checklist di audit", m.norma, m.cliente, "" if m.attivo else "non attiva") if x),
+            "url": reverse("sistema_gestione:checklist_modello", kwargs={"pk": m.pk}),
+        } for m in trovate[: self.limite]]
+
+    def brani(self):
+        from .services.requisiti import per_modello
+
+        for m in self._correnti().values():
+            aperti = per_modello(m)
+            righe = [riga("Specifica e revisione", m.norma), riga("Cliente o ente", m.cliente), riga("Attiva", m.attivo)]
+            for s in m.sezioni.prefetch_related("domande"):
+                for d in s.domande.all():
+                    if not d.attiva:
+                        continue
+                    righe.append(riga(f"{s.codice} {d.punti}", " — ".join(x for x in (
+                        d.testo, f"requisito: {d.requisito}" if d.requisito else "",
+                        f"evidenza richiesta: {d.evidenza_richiesta}" if d.evidenza_richiesta else "",
+                        *(f"da riverificare in audit: {r.riga.mod133.specifica.codice} {r.riga.rif_paragrafo} {r.riga.argomento}"
+                          for r in aperti.get(d.chiave, []))) if x)))
+            yield Brano(
+                chiave=f"{self.prefisso}{m.pk}",
+                titolo=f"Checklist di audit {m.titolo} Rev.{m.revisione}",
+                url=reverse("sistema_gestione:checklist_modello", kwargs={"pk": m.pk}),
+                righe=righe,
+                contesto=f"{CONTESTO} · Checklist di audit",
+            )
+
+
 class FonteAuditIsms(Fonte):
     """Dati propri dell'audit ISMS: testata, modifiche, valutazioni, requisiti e 93 controlli.
     Il numero dell'audit si cerca già nella fonte ``audit``: qui solo i brani per l'assistente
@@ -790,5 +856,6 @@ FONTI = [
     FonteCertificazione(),
     FonteAuditEsterno(),
     FonteProcesso(),
+    FonteChecklist(),
     FonteAuditIsms(),
 ]

@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import calendar
 import os
+import uuid
 
 from django.core.exceptions import ValidationError
 from django.conf import settings
@@ -856,12 +857,47 @@ class ChecklistDomanda(models.Model):
     evidenza_richiesta = models.TextField("Evidenza richiesta", blank=True, default="")
     ordine = models.PositiveIntegerField(default=100)
     attiva = models.BooleanField(default=True)
+    # Identità della domanda: resta la stessa nelle nuove revisioni della checklist.
+    chiave = models.UUIDField(default=uuid.uuid4, editable=False, db_index=True)
 
     class Meta:
         ordering = ["ordine", "id"]
 
     def __str__(self) -> str:
         return f"{self.punti} - {self.testo[:60]}"
+
+
+class RequisitoDaRiverificare(models.Model):
+    """Riga del MOD.133 collegata a una domanda di checklist: da riverificare nel primo audit utile.
+
+    Punta alla ``chiave`` della domanda, non alla riga: così vale in ogni revisione della checklist.
+    Non crea voci nel MOD.174 e non tocca la scadenza di recepimento della specifica.
+    """
+
+    riga = models.ForeignKey(
+        "gestione_specifiche.RigaMOD133", on_delete=models.PROTECT, related_name="requisiti_checklist",
+        verbose_name="Riga MOD.133",
+    )
+    checklist = models.CharField("Checklist", max_length=40)  # ChecklistModello.codice
+    chiave = models.UUIDField("Domanda", db_index=True)
+    collegato_da = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    collegato_il = models.DateTimeField(default=timezone.now)
+    # Valorizzati alla chiusura dell'audit che ha verificato la domanda.
+    esito = models.ForeignKey(
+        "AuditEsito", null=True, blank=True, on_delete=models.PROTECT, related_name="requisiti_verificati",
+    )
+    verificato_il = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        verbose_name = "Requisito da riverificare"
+        verbose_name_plural = "Requisiti da riverificare"
+        ordering = ["collegato_il", "id"]
+        constraints = [
+            models.UniqueConstraint(fields=["riga", "chiave"], name="sg_requisito_riga_domanda_unici"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.riga} -> {self.checklist}"
 
 
 class ChecklistProcesso(models.Model):

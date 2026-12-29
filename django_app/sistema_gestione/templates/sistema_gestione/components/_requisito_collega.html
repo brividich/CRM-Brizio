@@ -1,0 +1,30 @@
+{% comment %}Finestra della scheda specifica: collega una riga MOD.133 alla checklist di audit.{% endcomment %}
+<div class="gs-chk">
+  <p class="gs-chk__riga"><strong>{{ riga.rif_paragrafo }}</strong> {{ riga.argomento }}</p>
+  {% for r in collegati %}<div class="gs-chk__voce"><span>{% if r.domanda %}{{ r.domanda.sezione.modello.titolo }} · {{ r.domanda.punti }} · {{ r.domanda.testo|truncatechars:90 }}{% else %}Domanda tolta dalla checklist{% endif %}</span>
+    {% if r.esito_id %}<span class="gs-tag is-green">Verificato</span>{% else %}<form method="post" action="{% url 'sistema_gestione:requisito_scollega' r.pk %}">{% csrf_token %}<button class="gs-btn" type="submit" data-hub-confirm="Togliere il collegamento? La domanda non sarà più da riverificare per questa riga.">Togli</button></form>{% endif %}</div>{% endfor %}
+  {% if elenco %}
+  <form method="post" action="{% url 'sistema_gestione:requisito_collega' riga.pk %}">{% csrf_token %}<input type="hidden" name="azione" value="collega">
+    <label class="gs-flabel" for="gs-chk-cerca">Domanda da riverificare</label>
+    <input class="gs-input" id="gs-chk-cerca" type="search" placeholder="Cerca per paragrafo o testo" autocomplete="off" data-chk-cerca>
+    <div class="gs-chk__elenco">
+      {% for c in elenco %}<details data-chk-gruppo{% if c.aperta %} open data-aperta{% endif %}><summary>{{ c.modello.titolo }} · Rev.{{ c.modello.revisione }}{% if not c.modello.attivo %} · non attiva{% endif %}</summary>
+        {% for s in c.sezioni %}{% for d in s.domande %}<label class="gs-chk__domanda" data-chk-domanda><input type="checkbox" name="domanda" value="{{ d.pk }}"{% if d.collegata %} checked disabled{% elif d.proposta %} checked{% endif %}><span><strong>{{ d.punti }}</strong> {{ d.testo }}{% if d.proposta and not d.collegata %} <span class="gs-tag is-blue">Stesso paragrafo</span>{% endif %}</span></label>{% endfor %}{% endfor %}
+      </details>{% endfor %}
+      <p class="gs-chk__vuoto" data-chk-vuoto hidden>Nessuna domanda trovata.</p>
+    </div>
+    <div class="gs-chk__azioni"><button class="gs-btn gs-btn--cyan" type="submit">Segna da riverificare</button></div>
+  </form>
+  <details class="gs-chk__nuova"><summary>La domanda non c'è: aggiungila</summary>
+    <form method="post" action="{% url 'sistema_gestione:requisito_collega' riga.pk %}">{% csrf_token %}<input type="hidden" name="azione" value="crea">
+      <label class="gs-flabel" for="gs-chk-sezione">Checklist e sezione</label>
+      <select class="gs-input" id="gs-chk-sezione" name="sezione" required><option value="">Scegli…</option>{% for c in elenco %}<optgroup label="{{ c.modello.titolo }}">{% for s in c.sezioni %}<option value="{{ s.sezione.pk }}">{{ s.sezione.codice }} · {{ s.sezione.titolo }}</option>{% endfor %}</optgroup>{% endfor %}</select>
+      <label class="gs-flabel" for="gs-chk-punti">Paragrafo</label><input class="gs-input" id="gs-chk-punti" name="punti" maxlength="100" required value="{{ riga.rif_paragrafo }}">
+      <label class="gs-flabel" for="gs-chk-testo">Domanda guida</label><textarea class="gs-input" id="gs-chk-testo" name="testo" rows="2" required></textarea>
+      <label class="gs-flabel" for="gs-chk-requisito">Requisito</label><textarea class="gs-input" id="gs-chk-requisito" name="requisito" rows="2">{{ riga.descrizione_modifiche|default:riga.argomento }}</textarea>
+      <label class="gs-flabel" for="gs-chk-evidenza">Evidenza richiesta</label><textarea class="gs-input" id="gs-chk-evidenza" name="evidenza_richiesta" rows="2"></textarea>
+      <p class="gs-chk__vuoto">Se la checklist è in uso si apre una nuova revisione, da attivare in «Checklist di audit».</p>
+      <div class="gs-chk__azioni"><button class="gs-btn gs-btn--cyan" type="submit">Aggiungi e segna da riverificare</button></div>
+    </form></details>
+  {% else %}<p>Nessuna checklist di audit. <a href="{% url 'sistema_gestione:checklist_norme' %}">Crea la prima</a>.</p>{% endif %}
+</div>

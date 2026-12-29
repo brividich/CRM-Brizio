@@ -167,9 +167,9 @@
       </div>
       <div style="padding:6px 0;">
         {% for r in righe %}
-        <div style="display:flex; gap:13px; padding:14px 18px; {% if not forloop.last %}border-bottom:1px solid #f1f5fa;{% endif %}">
+        <div style="display:flex; flex-wrap:wrap; gap:13px; padding:14px 18px; {% if not forloop.last %}border-bottom:1px solid #f1f5fa;{% endif %}">
           <span class="gs-row133__n">{{ forloop.counter|stringformat:"02d" }}</span>
-          <div style="flex:1;">
+          <div style="flex:1 1 220px; min-width:0;">
             <div style="display:flex; align-items:center; gap:9px; flex-wrap:wrap;">
               {% if r.rif_paragrafo %}<span style="font-size:12.5px; font-weight:800; color:#0c2545;">{{ r.rif_paragrafo }}</span>{% endif %}
               <span style="font-size:13px; color:#1c2b42;">{{ r.argomento|default:"—" }}</span>
@@ -182,8 +182,14 @@
               {% if r.ofi %}<span class="gs-tag is-orange">OFI #{{ r.ofi }} → MOD.174</span>
               {% elif r.genera_ofi %}<span class="gs-tag is-orange">Genera OFI</span>{% endif %}
               {% if not r.impatto_documenti and not r.impatto_operativo and not r.genera_ofi %}<span class="gs-tag is-grey">Nessun impatto documentale</span>{% endif %}
+              {% for q in r.requisiti %}
+              {% if q.esito_id %}{% if vede_audit %}<a class="gs-tag is-green" style="text-decoration:none;" href="{% url 'sistema_gestione:audit_esito_editor' q.esito.audit_id q.esito_id %}">Verificato in {{ q.esito.audit.numero }} · {{ q.esito.esito_label }}</a>{% else %}<span class="gs-tag is-green">Verificato in {{ q.esito.audit.numero }} · {{ q.esito.esito_label }}</span>{% endif %}
+              {% elif q.domanda %}{% if vede_audit %}<a class="gs-tag is-amber" style="text-decoration:none;" href="{% url 'sistema_gestione:checklist_modello' q.domanda.sezione.modello_id %}#dom-{{ q.domanda.pk }}">Da riverificare in audit · {{ q.domanda.sezione.modello.titolo|truncatechars:40 }} {{ q.domanda.punti }}{% if not q.in_uso %} · Rev.{{ q.domanda.sezione.modello.revisione }} da attivare{% endif %}</a>{% else %}<span class="gs-tag is-amber">Da riverificare in audit</span>{% endif %}
+              {% else %}<span class="gs-tag is-orange">Domanda tolta dalla checklist</span>{% endif %}
+              {% endfor %}
             </div>
           </div>
+          {% if puo_collegare %}<button class="gs-btn" type="button" style="align-self:center; min-height:34px; flex:0 0 auto;" data-chk-apri hx-get="{% url 'sistema_gestione:requisito_collega' r.pk %}" hx-target="#gs-chk-corpo">Checklist audit</button>{% endif %}
         </div>
         {% empty %}
         <div style="padding:18px; text-align:center; color:#92a0b5; font-size:13px;">Nessuna riga compilata.</div>
@@ -340,6 +346,55 @@
     </div>
   </div>
 </div>
+{% endif %}
+
+{# ---- Finestra: riga MOD.133 → checklist di audit --------------------- #}
+{% if puo_collegare %}
+<style>
+.gs-chk{padding:0 24px 22px;font-size:13px}
+.gs-chk__riga{margin:0 0 12px}
+.gs-chk__voce{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+.gs-chk__elenco{max-height:300px;overflow-y:auto;margin-top:8px;border:1px solid var(--border);border-radius:10px;padding:8px 12px}
+.gs-chk summary{cursor:pointer;font-weight:700;padding:5px 0}
+.gs-chk__domanda{display:flex;gap:9px;align-items:flex-start;padding:6px 0;cursor:pointer;line-height:1.45}
+.gs-chk__domanda[hidden]{display:none}
+.gs-chk__domanda input{flex:0 0 auto;width:16px;height:16px;min-height:0;margin:2px 0 0}
+.gs-chk__vuoto{margin:8px 0 0;font-size:12px;color:var(--text-mid)}
+.gs-chk__azioni{display:flex;justify-content:flex-end;margin-top:14px}
+.gs-chk__nuova{margin-top:14px;border-top:1px solid var(--border);padding-top:8px}
+.gs-chk__nuova .gs-flabel{margin-top:10px}
+body.theme-dark .gs-modal-ov{background:rgba(0,0,0,.6)}
+</style>
+<div class="gs-modal-ov" id="gs-chk-modal" role="dialog" aria-modal="true" aria-labelledby="gs-chk-titolo">
+  <div class="gs-modal">
+    <div class="gs-modal__head"><h2 id="gs-chk-titolo" style="flex:1; margin:4px 0 0; font-size:18px; font-weight:800; color:#0c2545;">Requisito nella checklist di audit</h2>
+      <button class="gs-modal__close" type="button" data-chk-chiudi aria-label="Chiudi">{% include "gestione_specifiche/partials/_icon.html" with name="x" size=16 %}</button></div>
+    <div id="gs-chk-corpo"></div>
+  </div>
+</div>
+<script nonce="{{ csp_nonce }}">
+(function(){
+  var modale = document.getElementById('gs-chk-modal'), corpo = document.getElementById('gs-chk-corpo');
+  function chiudi(){ modale.classList.remove('is-open'); }
+  document.addEventListener('click', function(e){
+    if(e.target.closest('[data-chk-apri]')){ corpo.innerHTML = ''; modale.classList.add('is-open'); }
+    else if(e.target === modale || e.target.closest('[data-chk-chiudi]')) chiudi();
+  });
+  document.addEventListener('keydown', function(e){ if(e.key === 'Escape') chiudi(); });
+  corpo.addEventListener('input', function(e){
+    if(!e.target.matches('[data-chk-cerca]')) return;
+    var q = e.target.value.trim().toLowerCase(), trovate = 0;
+    corpo.querySelectorAll('[data-chk-gruppo]').forEach(function(g){
+      var n = 0;
+      g.querySelectorAll('[data-chk-domanda]').forEach(function(d){
+        var ok = !q || d.textContent.toLowerCase().indexOf(q) !== -1; d.hidden = !ok; if(ok) n++;
+      });
+      g.hidden = !!q && !n; g.open = q ? n > 0 : g.hasAttribute('data-aperta'); trovate += n;
+    });
+    corpo.querySelector('[data-chk-vuoto]').hidden = !q || trovate > 0;
+  });
+})();
+</script>
 {% endif %}
 
 <script>
