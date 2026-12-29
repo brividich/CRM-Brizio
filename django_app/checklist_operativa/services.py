@@ -28,28 +28,34 @@ def dipendente_di(request):
     """Scheda anagrafica di chi guarda: ``AnagraficaDipendente.utente`` punta a ``utenti.id`` (legacy).
 
     Cercarla con l'id Django non trovava il responsabile quando i due id non coincidono:
-    le sue voci non comparivano né in Gestione né in «Le mie attività». L'id Django resta
-    come ripiego per chi non ha un utente legacy.
+    le sue voci non comparivano né in Gestione né in «Le mie attività». L'id Django vale
+    solo senza login legacy (sviluppo e test): altrimenti è l'id di un'altra persona, e chi non ha
+    una scheda agirebbe a suo nome.
     """
+    from django.conf import settings
+
     from core.legacy_models import AnagraficaDipendente
     from core.legacy_utils import get_legacy_user
 
     legacy = getattr(request, "legacy_user", None) or get_legacy_user(request.user)
     if legacy is not None:
-        trovato = AnagraficaDipendente.objects.filter(utente_id=legacy.id).first()
-        if trovato is not None:
-            return trovato
+        return AnagraficaDipendente.objects.filter(utente_id=legacy.id).first()
+    if getattr(settings, "LEGACY_AUTH_ENABLED", True):
+        return None
     return AnagraficaDipendente.objects.filter(utente_id=request.user.id).first()
 
 
 def legacy_id_di(user) -> int | None:
-    """Id a cui mandare la campanella: le notifiche usano l'utente legacy, che può differire da quello Django."""
+    """Id a cui mandare la campanella: le notifiche usano l'utente legacy, mai l'id Django.
+
+    Senza utente legacy collegato torna None: l'id Django indicherebbe un'altra persona.
+    """
     from core.legacy_utils import get_legacy_user
 
     if user is None:
         return None
     legacy = get_legacy_user(user)
-    return legacy.id if legacy is not None else user.pk
+    return legacy.id if legacy is not None else None
 
 
 def voci_da_confermare(dipendente):
@@ -370,7 +376,7 @@ def _notifica_eccezione(voce: ChiusuraVoce, dipendente, nota: str) -> None:
 
     from core.notifiche import invia_notifica
 
-    evento = ChiusuraEvento.objects.get(pk=voce.evento_id)
+    evento = ChiusuraEvento.objects.select_related("creato_da").get(pk=voce.evento_id)
     path = f"/checklist-operativa/?evento={evento.pk}"
     descr = voce.descrizione[:80]
     try:
@@ -384,7 +390,7 @@ def _notifica_eccezione(voce: ChiusuraVoce, dipendente, nota: str) -> None:
                 )
         elif voce.esito == ChiusuraVoce.ESITO_NON_SERVE and evento.creato_da_id:
             invia_notifica(
-                evento.creato_da_id, "checklist",
+                legacy_id_di(evento.creato_da), "checklist",
                 f"Chiusura '{evento.nome}': {dipendente} ha segnato «{descr}» come non necessaria. Motivo: {nota[:120]}",
                 path,
             )
@@ -539,7 +545,7 @@ def avvisa_nuova_proposta(proposta: ChiusuraProposta) -> int:
     try:
         legacy_id = legacy_id_di(gestore)
         invia_notifica(legacy_id, "checklist", testo[:500], path)
-        scheda = AnagraficaDipendente.objects.filter(utente_id=legacy_id).first()
+        scheda = AnagraficaDipendente.objects.filter(utente_id=legacy_id).first() if legacy_id else None
         indirizzo = _indirizzo(scheda) or (gestore.email or "").strip()
         if indirizzo:
             fragment, link = text_to_html(testo), portal_link(path)
@@ -979,7 +985,8 @@ def destinatari_completamento(evento: ChiusuraEvento) -> list[str]:
             indirizzi.append(indirizzo)
 
     if evento.avvisa_creatore and evento.creato_da_id:
-        scheda = AnagraficaDipendente.objects.filter(utente_id=evento.creato_da_id).first()
+        legacy_id = legacy_id_di(evento.creato_da)
+        scheda = AnagraficaDipendente.objects.filter(utente_id=legacy_id).first() if legacy_id else None
         _aggiungi(getattr(scheda, "email_notifica", "") or getattr(evento.creato_da, "email", ""))
     if evento.avvisa_coinvolti:
         persone = AnagraficaDipendente.objects.filter(
@@ -1008,7 +1015,7 @@ def invia_mail_completamento(evento_id: int) -> int:
         try:
             from core.notifiche import invia_notifica
             invia_notifica(
-                evento.creato_da_id, "checklist",
+                legacy_id_di(evento.creato_da), "checklist",
                 f"Checklist chiusura '{evento.nome}' completata e archiviata.",
                 f"/checklist-operativa/?evento={evento.pk}",
             )
