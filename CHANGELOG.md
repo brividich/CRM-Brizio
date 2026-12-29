@@ -9,6 +9,13 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Audit: checklist per argomento e ripresa dall'audit precedente (29/12/2026)
+- **Checklist per argomento o cliente**, scelte nel piano, con specifica, requisito ed evidenza richiesta; si scaricano e si caricano in Excel (`services/checklist_norme.py`, `services/checklist_excel.py`, `checklist_views.py`).
+- **«Nuovo audit da questo»**: stesse norme, processi, team e checklist, senza esiti (`services/ripresa.py`, `audit_forms.py`, `audit_views.py`).
+- **Audit precedente nella verifica**: esito ed evidenza da consultare, con «Requisito modificato» e «Nuova domanda».
+- **Corretto**: le domande di follow-up non comparivano nella scheda dell'audit; una nuova revisione attivata dopo il piano aggiungeva domande doppie.
+- Migrazione `sistema_gestione` 0028; nessun `collectstatic`.
+
 ### Audit: calendario unico e documenti nel fascicolo (29/12/2026)
 - **Calendario annuale** con audit interni, dei clienti e di enti, filtrabile per tipo; anche quelli con il solo mese, i ricorrenti, le celle del programma e le sorveglianze ancora da pianificare (`services/calendario.py`, `programma_views.py`, `audit_calendario.html`).
 - **Audit esterni**: mese previsto senza giorno, «Si ripete», motivo e storico degli spostamenti (`models.py`, `esterni_forms.py`, `esterni_views.py`); scadenzario, panoramica, ricerca e report usano il periodo previsto.

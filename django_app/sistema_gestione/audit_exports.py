@@ -333,6 +333,18 @@ def _filigrana_bozza(canvas, doc):
     canvas.restoreState()
 
 
+def _testo_domanda(esito) -> str:
+    """Domanda guida, con requisito ed evidenza richiesta quando la checklist li riporta."""
+    snapshot = esito.domanda_snapshot
+    righe = [snapshot.get("requisito"), esito.testo]
+    if snapshot.get("evidenza_richiesta"):
+        righe.append(f"Evidenza richiesta: {snapshot['evidenza_richiesta']}")
+    specifica = snapshot.get("specifica")
+    if specifica and specifica != snapshot.get("norma"):
+        righe.insert(0, specifica)
+    return "\n".join(r for r in righe if r)
+
+
 def rapporto_audit_pdf(audit: Audit, *, bozza: bool = False, nota: str = "") -> bytes:
     """MOD.035B. Con ``bozza`` ogni pagina porta la filigrana: è l'anteprima prima della chiusura.
     ``nota`` compare in testa (es. rapporto rigenerato di un audit chiuso prima dell'archiviazione)."""
@@ -422,7 +434,7 @@ def rapporto_audit_pdf(audit: Audit, *, bozza: bool = False, nota: str = "") -> 
             if esito.esito in AuditEsito.ESITI_RILIEVO and esito.clausola and esito.clausola != esito.punti:
                 rilievo += f"\n§ {esito.clausola}"
             checklist.append([
-                _p(esito.punti, styles["head"]), _p(esito.testo, styles["small"]),
+                _p(esito.punti, styles["head"]), _p(_testo_domanda(esito), styles["small"]),
                 _p(testo_evidenza(esito), styles["small"]), _p(rilievo, styles["small"]),
             ])
         section_rows.append(len(checklist))

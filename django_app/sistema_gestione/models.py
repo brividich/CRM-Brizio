@@ -573,6 +573,16 @@ class Audit(models.Model):
     processi = models.TextField(blank=True, default="")
     processi_catalogo = models.ManyToManyField(Processo, blank=True, related_name="audit")
     processi_snapshot = models.JSONField(default=list, blank=True)
+    checklist_norme = models.BooleanField(
+        "Carica le checklist delle norme spuntate", default=True,
+        help_text="Togli la spunta per un audit con le sole checklist per argomento.")
+    checklist_argomenti = models.ManyToManyField(
+        "ChecklistModello", blank=True, related_name="audit_scelti", verbose_name="Checklist per argomento o cliente")
+    ripresa_da = models.ForeignKey(
+        "self", null=True, blank=True, on_delete=models.SET_NULL, related_name="riprese",
+        verbose_name="Riprendi la checklist di un audit precedente",
+        help_text="Riporta le stesse checklist per argomento, nella revisione attiva, e le domande aggiuntive. "
+                  "Gli esiti non si copiano: si consultano nella verifica.")
     punti_norma = models.TextField(blank=True, default="")
     procedure_criteri = models.TextField(blank=True, default="")
     esclusioni = models.TextField(blank=True, default="Nessuna")
@@ -779,8 +789,11 @@ class ChecklistModello(models.Model):
         "iso45001": CODICE_ISO45001,
         "pdr125": CODICE_PDR125,
     }
+    # Checklist per argomento o cliente: codice generato, si scelgono nel piano invece di seguire la norma.
+    PREFISSO_ARGOMENTO = "ARG-"
     codice = models.CharField(max_length=40)
-    norma = models.CharField(max_length=100)
+    norma = models.CharField("Specifica e revisione", max_length=100)
+    cliente = models.CharField("Cliente o ente", max_length=100, blank=True, default="")
     revisione = models.PositiveSmallIntegerField(default=0)
     titolo = models.CharField(max_length=255)
     origine = models.CharField(max_length=255, blank=True, default="")
@@ -803,6 +816,10 @@ class ChecklistModello(models.Model):
 
     def __str__(self) -> str:
         return f"{self.titolo} Rev.{self.revisione}"
+
+    @property
+    def per_argomento(self) -> bool:
+        return self.codice.startswith(self.PREFISSO_ARGOMENTO)
 
     @staticmethod
     def chiave_sezione(sezione) -> tuple:
@@ -831,8 +848,12 @@ class ChecklistSezione(models.Model):
 
 class ChecklistDomanda(models.Model):
     sezione = models.ForeignKey(ChecklistSezione, on_delete=models.CASCADE, related_name="domande")
+    specifica = models.CharField("Specifica e revisione", max_length=100, blank=True, default="",
+                                 help_text="Solo se diversa da quella della checklist.")
     punti = models.CharField(max_length=100)
+    requisito = models.TextField("Requisito", blank=True, default="")
     testo = models.TextField()
+    evidenza_richiesta = models.TextField("Evidenza richiesta", blank=True, default="")
     ordine = models.PositiveIntegerField(default=100)
     attiva = models.BooleanField(default=True)
 

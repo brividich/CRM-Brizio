@@ -128,13 +128,35 @@ def modello_attivo(codice: str) -> ChecklistModello | None:
 
 
 def modelli_per_audit(audit) -> list[ChecklistModello]:
-    return [m for flag, codice in ChecklistModello.CODICE_PER_NORMA.items()
-            if getattr(audit, flag, False) and (m := modello_attivo(codice))]
+    norme = [m for flag, codice in ChecklistModello.CODICE_PER_NORMA.items()
+             if getattr(audit, flag, False) and (m := modello_attivo(codice))] if audit.checklist_norme else []
+    return norme + list(audit.checklist_argomenti.order_by("titolo", "pk"))
+
+
+def argomenti_attivi():
+    return ChecklistModello.objects.filter(attivo=True, codice__startswith=ChecklistModello.PREFISSO_ARGOMENTO)
+
+
+@transaction.atomic
+def nuovo_argomento(*, titolo: str, norma: str, cliente: str = "", utente) -> ChecklistModello:
+    """Checklist vuota Rev.0, non attiva, per un argomento o un cliente."""
+    titolo = " ".join(titolo.split())
+    prefisso = ChecklistModello.PREFISSO_ARGOMENTO
+    if ChecklistModello.objects.filter(codice__startswith=prefisso, titolo__iexact=titolo).exists():
+        raise ChecklistNonModificabile("Esiste già una checklist con questo titolo: apri una nuova revisione.")
+    numeri = [int(c[len(prefisso):]) for c in ChecklistModello.objects.filter(codice__startswith=prefisso)
+              .values_list("codice", flat=True).distinct() if c[len(prefisso):].isdigit()]
+    return ChecklistModello.objects.create(
+        codice=f"{prefisso}{max(numeri, default=0) + 1:03d}", titolo=titolo, norma=norma.strip(),
+        cliente=cliente.strip(), revisione=0, attivo=False, preparato_da=utente, origine="Creata nel portale",
+        motivo="Prima emissione",
+    )
 
 
 def usato(modello: ChecklistModello) -> bool:
     return (AuditEsito.objects.filter(domanda__sezione__modello=modello).exists()
-            or AuditSezioneCar.objects.filter(sezione__modello=modello).exists())
+            or AuditSezioneCar.objects.filter(sezione__modello=modello).exists()
+            or modello.audit_scelti.exists())
 
 
 def modificabile(modello: ChecklistModello) -> bool:
@@ -178,7 +200,7 @@ def nuova_revisione(modello: ChecklistModello, *, utente, motivo: str) -> Checkl
         raise ChecklistNonModificabile("Indica il motivo della nuova revisione.")
     numero = (ChecklistModello.objects.filter(codice=modello.codice).aggregate(n=Max("revisione"))["n"] or 0) + 1
     nuova = ChecklistModello.objects.create(
-        codice=modello.codice, norma=modello.norma, revisione=numero, titolo=modello.titolo, attivo=False,
+        codice=modello.codice, norma=modello.norma, cliente=modello.cliente, revisione=numero, titolo=modello.titolo, attivo=False,
         origine=f"Copia della Rev.{modello.revisione}"[:255], preparato_da=utente, motivo=motivo.strip()[:255],
     )
     for sezione in modello.sezioni.prefetch_related("domande"):
@@ -187,7 +209,9 @@ def nuova_revisione(modello: ChecklistModello, *, utente, motivo: str) -> Checkl
         )
         for domanda in sezione.domande.all():
             ChecklistDomanda.objects.create(
-                sezione=copia, punti=domanda.punti, testo=domanda.testo, ordine=domanda.ordine, attiva=domanda.attiva,
+                sezione=copia, specifica=domanda.specifica, punti=domanda.punti, requisito=domanda.requisito,
+                testo=domanda.testo, evidenza_richiesta=domanda.evidenza_richiesta, ordine=domanda.ordine,
+                attiva=domanda.attiva,
             )
     return nuova
 
@@ -209,6 +233,12 @@ def attiva(modello: ChecklistModello, *, utente) -> ChecklistModello:
 def disattiva(modello: ChecklistModello) -> ChecklistModello:
     modello.attivo = False
     modello.save(update_fields=["attivo"])
+    return modello
+
+
+def salva_testata(modello: ChecklistModello) -> ChecklistModello:
+    _verifica_modificabile(modello)
+    modello.save(update_fields=["titolo", "norma", "cliente"])
     return modello
 
 
