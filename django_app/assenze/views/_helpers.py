@@ -2224,6 +2224,21 @@ def _find_duplicate_assenza_id(payload: dict) -> int | None:
     return None
 
 
+def _esito_deciso_sul_portale(assenza_id: int) -> bool:
+    """True se la richiesta è nata sul portale e ha già un esito (approvata o rifiutata).
+
+    L'esito di queste richieste lo decide solo il portale. Sulla lista SharePoint un
+    flusso mette lo stato nativo «Approvato» a tutto ciò che il portale invia, anche ai
+    rifiuti: letto così com'è, trasformava ogni rifiuto in un'approvazione (#10625, #10652).
+    """
+    from ..models import AssenzaOrigineSharePoint as Origine
+
+    if not Origine.objects.filter(assenza_id=assenza_id, creata_su_sharepoint=False).exists():
+        return False
+    current = _get_assenza(assenza_id) or {}
+    return _as_int(current.get("moderation_status")) in (0, 1)
+
+
 def _apply_sp_item_to_local(item: dict, row_id: int | None, *, assenze_cols, has_dip: bool, has_capi: bool) -> str:
     """Scrive un elemento SharePoint nella tabella locale. Ritorna 'inserted'/'updated'/'skipped'."""
     sp_id, payload = _sp_item_to_local(item)
@@ -2240,6 +2255,9 @@ def _apply_sp_item_to_local(item: dict, row_id: int | None, *, assenze_cols, has
         else:
             updates = dict(data)
             updates.pop("sharepoint_item_id", None)
+            if _esito_deciso_sul_portale(row_id):
+                updates.pop("consenso", None)
+                updates.pop("moderation_status", None)
             if updates:
                 sets = ", ".join(f"{_quote_identifier(k)} = %s" for k in updates.keys())
                 cursor.execute(f"UPDATE assenze SET {sets} WHERE id = %s", [*list(updates.values()), row_id])
