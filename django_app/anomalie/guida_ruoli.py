@@ -57,6 +57,8 @@ SEZIONI_CONTROLLORE: list[dict] = [
                 "Foto: trascinale nel riquadro o incolla uno screenshot con Ctrl+V.",
                 "Solo alcuni pezzi? Togli «Presente su tutti i … seriali del blocco» e tocca i seriali interessati.",
                 "Altra anomalia sugli stessi pezzi: «+ Nuova anomalia su questi seriali».",
+                "Hai inserito le quote dal report CMM? Non riscriverle a mano: a mano solo ciò che il report non contiene.",
+                "Misura a mano su più pezzi: premi «Scrivi il valore di ogni pezzo» e completa la riga di ogni S/N.",
                 "Premi «Salva blocco» e passa al blocco successivo.",
             ]),
             ("img", (_IMG + "c3_blocco.jpg", "Un blocco pronto da salvare, con «Dove sono i pezzi?» e una misura fuori tolleranza")),
