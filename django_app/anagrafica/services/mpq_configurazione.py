@@ -76,7 +76,9 @@ def riepilogo(processo, **kwargs) -> dict:
     """``{"voci", "fatte", "totale", "completa"}`` per il riquadro «Configurazione»."""
     elenco = voci(processo, **kwargs)
     fatte = sum(1 for v in elenco if v["ok"])
-    return {"processo": processo, "voci": elenco, "fatte": fatte, "totale": len(elenco),
+    from .mpq_profili import profilo
+
+    return {"processo": processo, "proposta": bool(profilo(processo)), "voci": elenco, "fatte": fatte, "totale": len(elenco),
             "completa": fatte == len(elenco)}
 
 

@@ -601,6 +601,13 @@ class OccurrenceCompletionError(Exception):
     """Chiusura rifiutata (allegato obbligatorio mancante, occorrenza gia' chiusa...)."""
 
 
+def qualifica_da_verificare(occurrence: MaintenanceOccurrence):
+    """Qualifica macchina (MOD.128) che questa manutenzione verifica, None per le altre."""
+    from anagrafica.services.mpq_macchine import verifica_della_scadenza
+
+    return verifica_della_scadenza(occurrence)
+
+
 @transaction.atomic
 def complete_occurrence(
     occurrence: MaintenanceOccurrence,
@@ -611,6 +618,7 @@ def complete_occurrence(
     downtime_minutes: int | None = None,
     create_next: bool = True,
     meter_value=None,
+    con_verifica: bool = False,
 ) -> MaintenanceOccurrence | None:
     """Chiude un'occorrenza e crea la successiva. Ritorna la nuova occorrenza.
 
@@ -627,6 +635,10 @@ def complete_occurrence(
     )
     if MaintenanceOccurrence.STATUS_DONE in (occurrence.status, current_status):
         raise OccurrenceCompletionError("La manutenzione risulta gia' eseguita.")
+    if not con_verifica and qualifica_da_verificare(occurrence) is not None:
+        raise OccurrenceCompletionError(
+            "E' la verifica di qualifica della macchina: si chiude con «Registra» inserendo le misure."
+        )
     if occurrence.attachment_required and not occurrence.attachments.exists():
         raise OccurrenceCompletionError(
             "Per completare questa scadenza e' obbligatorio allegare il documento aggiornato."

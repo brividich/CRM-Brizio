@@ -907,6 +907,9 @@ class QualificaMacchina(models.Model):
     limitazioni = models.TextField(
         blank=True, default="", help_text="Per una macchina declassata: lavorazioni escluse.",
     )
+    # Fino a questo giorno gli interventi sulla macchina sono già stati valutati da Qualità
+    # («Non incide»): non fanno più tornare la qualifica «Da valutare».
+    interventi_valutati_al = models.DateField(null=True, blank=True)
     note = models.TextField(blank=True, default="")
     aggiornato_da = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+",
@@ -1009,6 +1012,10 @@ class ParametroVerificaMacchina(models.Model):
     unita = models.CharField(max_length=20, blank=True, default="")
     tolleranza_pct = models.DecimalField(max_digits=6, decimal_places=2, null=True, blank=True)
     valore_minimo = models.DecimalField(max_digits=12, decimal_places=3, null=True, blank=True)
+    punti = models.PositiveSmallIntegerField(
+        default=1, verbose_name="Punti di misura",
+        help_text="Quante misure si possono registrare per questa voce (es. giri a 3 velocità diverse).",
+    )
     ordine = models.PositiveSmallIntegerField(default=0)
     attivo = models.BooleanField(default=True)
 
@@ -1051,6 +1058,16 @@ class VerificaMacchina(models.Model):
     data = models.DateField()
     esito = models.CharField(max_length=2, choices=ESITO_CHOICES, default=ESITO_OK)
     eseguita_da = models.CharField(max_length=150, blank=True, default="")
+    strumento = models.CharField(max_length=150, blank=True, default="", verbose_name="Strumento usato",
+                                 help_text="Strumento campione e matricola.")
+    strumento_certificato = models.CharField(max_length=120, blank=True, default="",
+                                             verbose_name="Certificato di taratura")
+    strumento_scadenza = models.DateField(null=True, blank=True, verbose_name="Taratura valida fino al")
+    # La manutenzione programmata chiusa con questa verifica (es. qualifica annuale).
+    occorrenza = models.ForeignKey(
+        "assets.MaintenanceOccurrence", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="verifiche_mpq",
+    )
     documento = models.FileField(
         upload_to=_documento_mpq_upload_to, storage=PrivateAnagraficaStorage(),
         null=True, blank=True, help_text="Rapporto firmato (es. MOD.161).",

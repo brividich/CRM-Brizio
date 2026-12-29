@@ -281,6 +281,7 @@ def mpq_parametro_add(request, processo_id: int):
             processo=proc, nome=nome, tipo=tipo, unita=(request.POST.get("unita") or "").strip()[:20],
             tolleranza_pct=tol if tipo == ParametroVerificaMacchina.TIPO_TOLLERANZA else None,
             valore_minimo=minimo if tipo == ParametroVerificaMacchina.TIPO_MINIMO else None,
+            punti=min(10, max(1, int(request.POST.get("punti")))) if (request.POST.get("punti") or "").isdigit() else 1,
             ordine=proc.parametri_verifica.count(),
         )
         _mpq_log(request, processo=proc, evento="Voce di verifica macchina aggiunta", dettaglio=nome)
@@ -324,7 +325,12 @@ def mpq_qualifica_macchina(request, qm_id: int):
     """Scheda della macchina sul processo: stato, requisiti, verifiche, azioni."""
     if not _check_mpq_permission(request):
         return _mpq_denied(request)
-    from .services.mpq_macchine import periodo_da_riesaminare, stato_requisiti_macchina, stato_visuale
+    from .services.mpq_macchine import (
+        interventi_dopo,
+        periodo_da_riesaminare,
+        stato_requisiti_macchina,
+        stato_visuale,
+    )
 
     qm = get_object_or_404(QualificaMacchina.objects.select_related("processo", "processo__cliente", "asset"),
                            pk=qm_id)
@@ -338,6 +344,7 @@ def mpq_qualifica_macchina(request, qm_id: int):
         "qm": qm, "processo": qm.processo, "asset": qm.asset,
         "stato": stato_visuale(qm, oggi),
         "requisiti": stato_requisiti_macchina(qm.processo, qm.asset, oggi=oggi),
+        "interventi": interventi_dopo(qm),
         "verifiche": verifiche,
         "riesame": riesame,
         "can_manage": _check_manage(request),
@@ -370,7 +377,7 @@ def mpq_qualifica_macchina_edit(request, qm_id: int):
 
 # Azioni di stato: (nuovo stato, messaggio, motivo obbligatorio)
 _AZIONI_STATO = {
-    "non_incide": (QualificaMacchina.STATO_QUALIFICATA, "Confermato: la manutenzione non incide, macchina di nuovo qualificata.", False),
+    "non_incide": (QualificaMacchina.STATO_QUALIFICATA, "Confermato: la manutenzione non incide, macchina di nuovo qualificata.", True),
     "riqualifica": (QualificaMacchina.STATO_SOSPESA, "Macchina sospesa: registra la verifica di riqualifica.", False),
     "sospendi": (QualificaMacchina.STATO_SOSPESA, "Macchina sospesa.", True),
     "declassa": (QualificaMacchina.STATO_DECLASSATA, "Macchina declassata.", True),
@@ -404,6 +411,7 @@ def mpq_qualifica_macchina_stato(request, qm_id: int):
         motivo = motivo or "Serve la riqualifica dopo la manutenzione."
     if azione == "non_incide":
         motivo = motivo or "Valutata: la manutenzione non incide sul processo."
+        qm.interventi_valutati_al = timezone.localdate()
     if azione == "ritira":
         scollega(qm.processo, qm.asset, user=request.user)
         _mpq_log(request, processo=qm.processo, evento=f"Attrezzatura scollegata: {qm.asset.asset_tag}",
@@ -421,9 +429,58 @@ def mpq_verifica_add(request, qm_id: int):
     """Registra una verifica di qualifica con le misure dei parametri del processo."""
     if not _check_manage(request):
         return _mpq_denied(request)
-    from .services.mpq_macchine import registra_verifica
-
     qm = get_object_or_404(QualificaMacchina.objects.select_related("processo", "asset"), pk=qm_id)
+    return pagina_verifica(request, qm)
+
+
+def _data_iso(valore):
+    from datetime import date as _date
+
+    try:
+        return _date.fromisoformat(valore or "")
+    except ValueError:
+        return None
+
+
+def _righe_verifica(request, parametri) -> tuple[list, list, list]:
+    """(righe da registrare, righe per il form, errori). Primo punto obbligatorio, gli altri facoltativi."""
+    righe, nel_form, errori = [], [], []
+    for par in parametri:
+        punti = 1 if par.tipo == par.TIPO_PROVA else max(1, par.punti)
+        for n in range(punti):
+            suff = f"{par.pk}" if n == 0 else f"{par.pk}_{n}"
+            v = {
+                "nominale": (request.POST.get(f"nom_{suff}") or "").strip(),
+                "misurato": (request.POST.get(f"mis_{suff}") or "").strip(),
+                "conforme": request.POST.get(f"ok_{suff}") == "1",
+            }
+            nel_form.append({"p": par, "v": v, "suff": suff, "punto": n + 1 if punti > 1 else None})
+            if request.method != "POST" or (n and not v["nominale"] and not v["misurato"]):
+                continue
+            nome = f"«{par.nome}»" + (f" punto {n + 1}" if punti > 1 else "")
+            esito = request.POST.get(f"ok_{suff}")
+            if par.tipo == par.TIPO_TOLLERANZA:
+                nominale, misurato = _decimale(v["nominale"]), _decimale(v["misurato"])
+                if not nominale or misurato is None:
+                    errori.append(f"{nome}: servono valore nominale e misurato.")
+            elif par.tipo == par.TIPO_MINIMO and _decimale(v["misurato"]) is None:
+                errori.append(f"{nome}: serve il valore misurato.")
+            elif par.tipo == par.TIPO_PROVA and esito not in ("0", "1"):
+                errori.append(f"{nome}: indica se la prova è conforme.")
+            v["risposto"] = esito in ("0", "1")
+            righe.append((par, {k: v[k] for k in ("nominale", "misurato", "conforme")}))
+    return righe, nel_form, errori
+
+
+def pagina_verifica(request, qm, *, occorrenza=None, back_url=""):
+    """Form della verifica: dalla scheda della macchina o chiudendo la manutenzione programmata.
+
+    Il permesso lo controlla chi chiama (gestione MOD.128, oppure esecuzione manutenzioni).
+    """
+    from assets.upload_rules import clean_document_upload
+
+    from .services.mpq_macchine import VerificaNonValida, registra_verifica
+
     parametri = list(qm.processo.parametri_verifica.filter(attivo=True))
     if qm.stato in (QualificaMacchina.STATO_DA_QUALIFICARE,) and not qm.verifiche.exists():
         tipo_default = VerificaMacchina.TIPO_INIZIALE
@@ -431,54 +488,75 @@ def mpq_verifica_add(request, qm_id: int):
         tipo_default = VerificaMacchina.TIPO_RIQUALIFICA
     else:
         tipo_default = VerificaMacchina.TIPO_PERIODICA
-    errori = []
-    valori = {}
+    ritorno = back_url or reverse("anagrafica:mpq_qualifica_macchina", args=[qm.pk])
+    righe, righe_form, errori = _righe_verifica(request, parametri)
     if request.method == "POST":
-        from datetime import date as _date
+        from django.core.exceptions import ValidationError
 
         tipo = request.POST.get("tipo") or tipo_default
         if tipo not in dict(VerificaMacchina.TIPO_CHOICES):
             tipo = tipo_default
-        try:
-            data = _date.fromisoformat(request.POST.get("data") or "")
-        except ValueError:
-            data = None
+        data = _data_iso(request.POST.get("data"))
+        strumento = (request.POST.get("strumento") or "").strip()
+        scadenza = _data_iso(request.POST.get("strumento_scadenza"))
+        documento = request.FILES.get("documento")
+        if data is None:
             errori.append("Indica la data della verifica.")
-        righe = []
-        for par in parametri:
-            v = {
-                "nominale": request.POST.get(f"nom_{par.pk}"),
-                "misurato": request.POST.get(f"mis_{par.pk}"),
-                "conforme": request.POST.get(f"ok_{par.pk}") == "1",
-            }
-            valori[par.pk] = v
-            if par.tipo == par.TIPO_TOLLERANZA and (not v["nominale"] or not v["misurato"]):
-                errori.append(f"«{par.nome}»: servono valore nominale e misurato.")
-            elif par.tipo == par.TIPO_MINIMO and not v["misurato"]:
-                errori.append(f"«{par.nome}»: serve il valore misurato.")
-            righe.append((par, v))
-        if data and data > timezone.localdate():
+        elif data > timezone.localdate():
             errori.append("La data non può essere futura.")
+        if not strumento and any(p.tipo != p.TIPO_PROVA for p in parametri):
+            errori.append("Indica lo strumento usato per le misure.")
+        try:
+            documento = clean_document_upload(documento, label="Rapporto")
+        except ValidationError as exc:
+            errori += exc.messages
         if not errori:
-            ver = registra_verifica(
-                qm, tipo=tipo, data=data, righe=righe,
-                eseguita_da=(request.POST.get("eseguita_da") or "").strip(),
-                note=(request.POST.get("note") or "").strip(),
-                documento=request.FILES.get("documento"), user=request.user,
-            )
-            if ver.esito == VerificaMacchina.ESITO_OK:
-                messages.success(request, f"Verifica conforme: {qm.asset.asset_tag} qualificata.")
+            try:
+                ver = registra_verifica(
+                    qm, tipo=tipo, data=data, righe=righe,
+                    eseguita_da=(request.POST.get("eseguita_da") or "").strip(),
+                    note=(request.POST.get("note") or "").strip(),
+                    documento=documento or None, user=request.user, strumento=strumento,
+                    strumento_certificato=(request.POST.get("strumento_certificato") or "").strip(),
+                    strumento_scadenza=scadenza, occorrenza=occorrenza,
+                )
+            except VerificaNonValida as exc:
+                errori.append(str(exc))
             else:
-                messages.error(request, f"Verifica NON conforme: {qm.asset.asset_tag} sospesa. "
-                                        "Riesamina le parti lavorate nel periodo indicato.")
-            return redirect("anagrafica:mpq_qualifica_macchina", qm_id=qm.pk)
+                if ver.esito != VerificaMacchina.ESITO_OK:
+                    messages.error(request, f"Verifica NON conforme: {qm.asset.asset_tag} sospesa. "
+                                            "Riesamina le parti lavorate nel periodo indicato."
+                                   + (" La manutenzione resta aperta fino alla verifica conforme." if occorrenza else ""))
+                elif qm.stato == QualificaMacchina.STATO_DA_VALUTARE:
+                    messages.warning(request, f"Verifica conforme registrata, ma {qm.asset.asset_tag} è da valutare: "
+                                              f"{qm.motivo_stato}")
+                else:
+                    messages.success(request, f"Verifica conforme: {qm.asset.asset_tag} qualificata.")
+                return redirect(ritorno)
     return render(request, "anagrafica/pages/mpq_verifica_form.html", {
         "qm": qm, "processo": qm.processo, "asset": qm.asset, "parametri": parametri,
-        "righe_form": [(p, valori.get(p.pk, {})) for p in parametri], "errori": errori, "tipi": VerificaMacchina.TIPO_CHOICES,
+        "righe_form": righe_form, "errori": errori, "tipi": VerificaMacchina.TIPO_CHOICES,
         "tipo_sel": request.POST.get("tipo") or tipo_default,
         "data_sel": request.POST.get("data") or timezone.localdate().isoformat(),
         "post": request.POST if request.method == "POST" else {},
+        "ritorno": ritorno, "occorrenza": occorrenza,
     })
+
+
+@login_required
+def mpq_verifica_rapporto(request, ver_id: int):
+    """Rapporto della verifica in PDF, generato dalle misure registrate."""
+    if not _check_mpq_permission(request):
+        return _mpq_denied(request)
+    from django.http import HttpResponse
+
+    from .services.mpq_rapporto import pdf_verifica
+
+    ver = get_object_or_404(VerificaMacchina.objects.select_related("qualifica__asset", "qualifica__processo"), pk=ver_id)
+    contenuto, nome = pdf_verifica(ver)
+    resp = HttpResponse(contenuto, content_type="application/pdf")
+    resp["Content-Disposition"] = f'attachment; filename="{nome}"'
+    return resp
 
 
 @login_required
@@ -663,3 +741,31 @@ def mpq_attivita(request, ab_id: int):
              dettaglio=f"{data:%d-%m-%Y}")
     messages.success(request, f"Attività del {data:%d-%m-%Y} registrata.")
     return redirect(_dettaglio(ab.processo_id))
+
+
+@login_required
+def mpq_completa(request, processo_id: int):
+    """«Completa la configurazione»: le proposte per P11TF12 e PART 145, applicate solo se spuntate."""
+    if not _check_manage(request):
+        return _mpq_denied(request)
+    from .services.mpq_profili import applica, proposte
+
+    proc = get_object_or_404(ProcessoQualificato.objects.select_related("cliente"), pk=processo_id)
+    errore = ""
+    if request.method == "POST":
+        try:
+            fatto = applica(proc, request.POST, user=request.user)
+        except ValueError as exc:
+            errore = str(exc)
+        else:
+            if fatto:
+                messages.success(request, "Aggiunto: " + ", ".join(fatto) + ".")
+                return redirect(_dettaglio(proc.pk))
+            errore = "Niente da applicare: spunta almeno una voce."
+    elenco = proposte(proc)
+    return render(request, "anagrafica/pages/mpq_completa.html", {
+        "processo": proc, "errore": errore, "certe": [p for p in elenco if p["certa"]],
+        "da_confermare": [p for p in elenco if not p["certa"]], "back_url": _dettaglio(proc.pk),
+        "scelte_post": set(request.POST.getlist("voce")) if request.method == "POST" else None,
+        "post": request.POST,
+    })

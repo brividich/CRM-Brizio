@@ -51,7 +51,7 @@ body.theme-dark .p11-r-warn td { background:rgba(245,158,11,.10); }
             {% endif %}
             {% if in_asset %}<a class="fmd-btn fmd-btn-ghost" href="{% url 'assets:processo_sezione' dossier.sigla %}"><svg class="fmd-ico"><use href="#i-grid"/></svg>Vista macchine e utensili (Asset)</a>{% endif %}
             <a class="fmd-btn fmd-btn-ghost" href="{% url 'anagrafica:mpq_cruscotto' %}"><svg class="fmd-ico"><use href="#i-clipboard"/></svg>Tutti i processi qualificati</a>
-            <a class="fmd-btn fmd-btn-ghost" href="{% url 'anagrafica:mpq_sezione_export' dossier.sigla 'pdf' %}" title="Tutte le parti mostrate, pronto per l'audit"><svg class="fmd-ico"><use href="#i-download"/></svg>Scarica PDF</a>
+            <a class="fmd-btn fmd-btn-ghost" href="{% url 'anagrafica:mpq_sezione_export' dossier.sigla 'pdf' %}" title="Tutte le parti mostrate, uso interno"><svg class="fmd-ico"><use href="#i-download"/></svg>Scarica PDF</a>
             <a class="fmd-btn fmd-btn-ghost" href="{% url 'anagrafica:mpq_sezione_export' dossier.sigla 'xlsx' %}" title="Riepilogo + un foglio per parte"><svg class="fmd-ico"><use href="#i-download"/></svg>Scarica Excel</a>
             <a class="fmd-btn fmd-btn-ghost" hidden data-solo-trovate href="{% url 'anagrafica:mpq_sezione_export' dossier.sigla 'pdf' %}" title="Solo le righe trovate dalla ricerca"><svg class="fmd-ico"><use href="#i-download"/></svg>PDF righe trovate</a>
             <a class="fmd-btn fmd-btn-ghost" hidden data-solo-trovate href="{% url 'anagrafica:mpq_sezione_export' dossier.sigla 'xlsx' %}" title="Solo le righe trovate dalla ricerca"><svg class="fmd-ico"><use href="#i-download"/></svg>Excel righe trovate</a>
