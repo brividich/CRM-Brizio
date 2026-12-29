@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Anomalie: la pagina «Rispondi» della mail torna a funzionare (29/12/2026)
+- **Corretto**: un apostrofo nello script bloccava la pagina dal 18/11/2026, non si potevano aprire le anomalie né inviare decisioni (`templates/anomalie/pages/mail_action_form.html`). Un test controlla ora la sintassi dello script.
+- **«A chi chiedi le informazioni?»** con «In attesa di ulteriori informazioni», come in Gestione anomalie: chi viene scelto prende in carico l'anomalia ed è avvisato (`mail_action_views.py`). Solo ruoli, mai l'elenco delle persone: la pagina è senza login.
+- Guide aggiornate. Nessuna migrazione né `collectstatic`. Test: `anomalie/tests_mail_action_a_chi.py`.
+
 ### Anomalie: «In attesa di ulteriori informazioni» dice a chi si chiede (29/12/2026)
 - **Il capocommessa sceglie a chi chiedere** in «Poi passa a»: senza una scelta non si salva, prima l'anomalia restava a lui e nessuno era avvisato (`static/anomalie/js/src/gestione_anomalie.jsx`).
 - **Messaggio corretto**: via il simbolo di pausa (sembrava «IL») e «Rimandata al capocommessa» quando a scegliere è lui.

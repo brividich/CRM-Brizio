@@ -742,7 +742,9 @@ SEZIONI: list[dict] = [
                 "(automatico)» si calcola da solo. Le scelte di «Nuovo avanzamento» sono le stesse di Gestione "
                 "anomalie (Configurazione → «Scelte Avanzamento»). Con «Segnala a CAR?» scegli in «A quale CAR?» fra "
                 "il CAR dell'OP e i capi reparto: la mail parte solo ai CAR aggiunti ora. C'è anche «Pezzi precedenti "
-                "al benestare». Dove sono i pezzi si indica in Gestione anomalie.",
+                "al benestare». Dove sono i pezzi si indica in Gestione anomalie. Con «In attesa di ulteriori informazioni» "
+                "compare «A chi chiedi le informazioni?»: capocommessa, CAR dell'OP, controllore o qualità (per un'altra "
+                "persona usa Gestione anomalie); senza la scelta la decisione non si salva.",
                 "Per dare la stessa decisione ad altre anomalie scegli in «Applica la stessa decisione anche a» lo stesso "
                 "blocco, tutte le aperte della pagina o quelle scelte a mano, poi «Salva»: un riepilogo le mostra tutte "
                 "prima di confermare; avanzamento, RDC, cliente e note vengono copiati, come in Gestione anomalie.",

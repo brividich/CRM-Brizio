@@ -155,6 +155,8 @@ Statistiche, Ricerca dettaglio, tendina degli OP e contatore della home passano 
 
 La pagina del link mail (`mail_action_form.html`) usa le stesse scelte del dettaglio di Gestione anomalie: «Nuovo avanzamento» dalle «Scelte Avanzamento» di Configurazione (`_avanzamenti_config`, prima lista fissa), «Segnala a CAR?» con «A quale CAR?» fra il CAR dell'OP e i capi reparto (`_car_opzioni`; nomi fuori elenco ignorati, mail solo ai CAR aggiunti ora) e «Pezzi precedenti al benestare» (`pezzo_recuperato`). Nessuna migrazione.
 
+Con «In attesa di ulteriori informazioni» (29/12/2026) il link chiede «A chi chiedi le informazioni?» (`_passa_a_opzioni`, solo ruoli: la pagina è senza login e non elenca le persone); controllo anche lato server (`_manca_a_chi`), salvataggio e avviso con `_salva_passa_a_mail`. Esenti: referente RDC non capocommessa, richiesta già aperta, anomalia già passata. `tests_mail_action_a_chi.py` controlla con Node la sintassi dello script della pagina, rotta da un apostrofo dal 18/11 al 29/12/2026.
+
 ## Hardening ottobre 2026
 
 - Correzione 10/10: la copia di riepilogo al segnalante non partiva mai (la query cercava `utenti.cognome`, colonna inesistente, e avrebbe usato `utenti.email`, che è il login). Ora l'indirizzo è l'`email_notifica` della scheda anagrafica.
