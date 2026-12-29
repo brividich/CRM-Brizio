@@ -1070,7 +1070,7 @@
     const PREF_RAGGRUPPA = "ga_raggruppa_anomalie";
     const PREF_VISTA_OP = "ga_vista_ordini";
     // Viste delle due colonne: «elenco» e «sn»/«stato» sono quelle di sempre.
-    const VISTE_ORDINI = [["elenco", "Elenco"], ["coda", "Coda di lavoro"], ["persona", "Per capocommessa"], ["tabella", "Tabella"]];
+    const VISTE_ORDINI = [["elenco", "Elenco"], ["coda", "Coda di lavoro"], ["persona", "Per capocommessa"], ["controllore", "Per controllore"], ["tabella", "Tabella"]];
     const VISTE_ANOMALIE = [["sn", "Per S/N"], ["stato", "Per stato"], ["kanban", "Percorso"], ["ruolo", "Per ruolo"], ["tabella", "Tabella"], ["pezzi", "Pezzi"]];
     const VISTE_LARGHE = ["kanban", "tabella", "pezzi"];
     const PREF_GRUPPI_CHIUSI = "ga_gruppi_chiusi";
@@ -1685,6 +1685,8 @@
       const [selectedSnId, setSelectedSnId] = useState("");
       const [searchOp, setSearchOp] = useState("");
       const [searchSn, setSearchSn] = useState("");
+      // «Per controllore»: aprendo un OP dal gruppo di una persona si vedono solo le sue anomalie ({opKey, id, nome}).
+      const [soloDi, setSoloDi] = useState(null);
       const [pageFilter, setPageFilter] = useState(ACTIVE_FILTER);
       const [snFilter, setSnFilter] = useState("tutte");   // "tutte" | "da_decidere"
       // Raggruppamento delle anomalie («sn» per blocco di seriali, «stato») e gruppi
@@ -1948,22 +1950,31 @@
           ? Boolean(o.in_carico) : (peopleMatchCurrentUser(o?.capo) || peopleMatchCurrentUser(o?.car)));
         return true;
       };
-      const ordiniCercati = useMemo(() => {
+      // Chi ha inserito le anomalie dell'OP: con «Con aperte» e «In carico a me» solo chi ne ha di aperte.
+      const controlloriDi = (o, filtro) => (Array.isArray(o?.controllori) ? o.controllori : [])
+        .filter((c) => (filtro === "tutti" ? c.totale : c.aperte) > 0);
+      // Nome in qualunque ordine: «Rossi Mario» trova «MARIO ROSSI».
+      const nomeCorrisponde = (nome, q) => {
+        const n = String(nome || "").toLowerCase();
+        return q.split(/\s+/).filter(Boolean).every((p) => n.includes(p));
+      };
+      const cercaOrdini = (filtro) => {
         const q = searchOp.trim().toLowerCase();
-        if (!q) return ordini;
-        return ordini.filter((o) => [o.id, o.pn, o.capo, o.car].some((v) => String(v || "").toLowerCase().includes(q)));
-      }, [ordini, searchOp]);
+        return ordini.filter((o) => orderMatches(o, filtro) && (!q
+          || [o.id, o.pn].some((v) => String(v || "").toLowerCase().includes(q))
+          || [o.capo, o.car, ...controlloriDi(o, filtro).map((c) => c.nome)].some((v) => nomeCorrisponde(v, q))));
+      };
       const contatoriFiltro = useMemo(() => ({
-        tutti: ordiniCercati.length,
-        aperte: ordiniCercati.filter((o) => orderMatches(o, "aperte")).length,
-        in_carico: ordiniCercati.filter((o) => orderMatches(o, "in_carico")).length,
-      }), [ordiniCercati]);
+        tutti: cercaOrdini("tutti").length,
+        aperte: cercaOrdini("aperte").length,
+        in_carico: cercaOrdini("in_carico").length,
+      }), [ordini, searchOp]);
       const filteredOrdini = useMemo(() => {
-        const list = ordiniCercati.filter((o) => orderMatches(o, pageFilter));
+        const list = cercaOrdini(pageFilter);
         // Nei filtri operativi prima gli OP con decisioni in sospeso.
         if (pageFilter !== "tutti") return [...list].sort((a, b) => daDecidereDi(b) - daDecidereDi(a));
         return list;
-      }, [ordiniCercati, pageFilter]);
+      }, [ordini, searchOp, pageFilter]);
 
       // L'OP resta selezionato anche se una ricerca lo nasconde dall'elenco.
       const op = useMemo(() => (
@@ -2019,9 +2030,12 @@
       }, [ordini]);
 
       // ── Anomalie dell'OP ──
+      const soloDiQui = soloDi && soloDi.opKey === opKey(op) ? soloDi : null;
+      const anomalieDiChi = soloDiQui ? anomalie.filter((a) => a.autore_id === soloDiQui.id) : anomalie;
       const filteredSeriali = useMemo(() => {
         const q = searchSn.trim().toLowerCase();
         return anomalie.filter((a) => {
+          if (soloDiQui && a.autore_id !== soloDiQui.id) return false;
           if (pageFilter === "in_carico" && !mostraTutte && !a.in_carico_a_me) return false;
           // «Per stato» ha già il gruppo «Da decidere»: il filtro vale solo «Per S/N».
           if (raggruppa === "sn" && snFilter === "da_decidere" && !isDaDecidere(a)) return false;
@@ -2029,10 +2043,10 @@
           // Codice «AN-00123», «an123», «#123» o «123»: cerca per numero dell'anomalia.
           const m = /^(?:an-?|#)\s*0*(\d+)$/i.exec(q);
           if (m && String(a.local_id) === m[1]) return true;
-          return [a.sn, a.blocco_label, a.testo, a.desc, a.fase, a.avanzamento, a.local_id && codiceAnomalia(a.local_id).toLowerCase()]
+          return [a.sn, a.blocco_label, a.testo, a.desc, a.fase, a.avanzamento, a.inserita_da, a.controllo_operatore, a.local_id && codiceAnomalia(a.local_id).toLowerCase()]
             .some((v) => String(v || "").toLowerCase().includes(q));
         });
-      }, [anomalie, searchSn, snFilter, raggruppa, pageFilter, mostraTutte]);
+      }, [anomalie, searchSn, snFilter, raggruppa, pageFilter, mostraTutte, soloDiQui]);
       const nInCarico = useMemo(() => anomalie.filter((a) => a.in_carico_a_me).length, [anomalie]);
       const fasiOp = useMemo(() => fasiDellOp(anomalie, op.car), [anomalie, op.car]);
       const gruppiAnomalie = useMemo(() => raggruppaAnomalie(filteredSeriali, raggruppa, fasiOp), [filteredSeriali, raggruppa, fasiOp]);
@@ -2137,13 +2151,21 @@
             // Si apre l'anomalia chiesta dal registro, altrimenti la prima che aspetta.
             const chiesta = daAprireRef.current && list.find((a) => String(a.local_id) === String(daAprireRef.current));
             daAprireRef.current = null;
-            const first = chiesta || list.find((a) => a.in_carico_a_me) || list.find(isDaDecidere) || list.find((a) => !a.chiudere);
+            const sue = soloDi && soloDi.opKey === opKey(op) ? list.filter((a) => a.autore_id === soloDi.id) : list;
+            const first = chiesta || sue.find((a) => a.in_carico_a_me) || sue.find(isDaDecidere) || sue.find((a) => !a.chiudere);
             setSelectedSnId(first ? first.item_id : "");
             setLoadingAnom(false);
           })
           .catch(e => { if (alive) { console.error("Errore caricamento anomalie:", e); setLoadingAnom(false); } });
         return () => { alive = false; };
       }, [op.item_id]);
+      // Stesso OP già aperto, scelto sotto un controllore: si passa a una sua anomalia.
+      useEffect(() => {
+        if (!soloDiQui || !anomalie.length || sn.autore_id === soloDiQui.id) return;
+        const sue = anomalie.filter((a) => a.autore_id === soloDiQui.id);
+        const first = sue.find(isDaDecidere) || sue.find((a) => !a.chiudere) || sue[0];
+        if (first) setSelectedSnId(first.item_id);
+      }, [soloDi]);
 
       // Valori «di partenza» della decisione: servono a capire se ci sono modifiche.
       const baseline = useMemo(() => {
@@ -2215,7 +2237,7 @@
         action();
       };
       const selectSn = (a) => guard(() => { setSelectedSnId(a.item_id); if (isMobile) setMobilePanel("dettaglio"); });
-      const selectOp = (o) => guard(() => { setSelectedOpKey(opKey(o)); if (isMobile) setMobilePanel("serie"); });
+      const selectOp = (o, contr) => guard(() => { setSoloDi(contr ? { opKey: opKey(o), id: contr.id, nome: contr.nome } : null); setSelectedOpKey(opKey(o)); if (isMobile) setMobilePanel("serie"); });
       const avviaClona = (o) => guard(() => {
         setSelectedOpKey(opKey(o));
         setClona({ opKey: opKey(o), ids: [] });
@@ -3422,15 +3444,16 @@
         const n = chat && opKey(o) === opKey(op) ? chat.non_letti : Number(o.messaggi_non_letti || 0);
         return n > 0 ? <span className="cv-n" title={n === 1 ? "1 messaggio non letto" : `${n} messaggi non letti`}>{Ico.chat}{n}</span> : null;
       };
-      const renderOpRiga = (o) => {
-                    const sel = opKey(o) === opKey(op);
-                    const tot = Number(o.anomalie_count || 0);
-                    const aperte = apertiDi(o);
-                    const daDec = daDecidereDi(o);
+      // «contr»: riga sotto un controllore, con i conteggi delle sue sole anomalie.
+      const renderOpRiga = (o, contr) => {
+                    const sel = opKey(o) === opKey(op) && (!contr || (soloDiQui && soloDiQui.id === contr.id));
+                    const tot = contr ? contr.totale : Number(o.anomalie_count || 0);
+                    const aperte = contr ? contr.aperte : apertiDi(o);
+                    const daDec = contr ? contr.da_decidere : daDecidereDi(o);
                     const inCorso = Math.max(0, aperte - daDec);
                     return (
-                      <button type="button" key={opKey(o)} className={`ga-opr${sel ? " is-sel" : ""}`} onClick={() => selectOp(o)}
-                        title={`Capocommessa ${o.capo || "—"} · CAR ${o.car || "—"}`}>
+                      <button type="button" key={opKey(o)} className={`ga-opr${sel ? " is-sel" : ""}`} onClick={() => selectOp(o, contr)}
+                        title={`Capocommessa ${o.capo || "—"} · CAR ${o.car || "—"}${controlloriDi(o, "tutti").length ? ` · Inserite da ${controlloriDi(o, "tutti").map((c) => c.nome).join(", ")}` : ""}`}>
                         <span className="ga-opr__id">
                           {o.id}
                           {String(o.stato || "").toLowerCase() === "benestare" && <span className="ga-pill ga-pill--ben">Benestare</span>}
@@ -3634,7 +3657,37 @@
                       <span className="ga-grp__n">{per[capo].length}</span>{daDec > 0 && <span className="ga-blk__todo">{daDec} da decidere</span>}</span>
                   </button>
                 </div>
-                {!chiuso && <div className="ga-grp__body">{per[capo].map(renderOpRiga)}</div>}
+                {!chiuso && <div className="ga-grp__body">{per[capo].map((o) => renderOpRiga(o))}</div>}
+              </div>
+            );
+          });
+        }
+        if (vistaOp === "controllore") {
+          // Un OP con anomalie di più persone sta sotto ognuna. Se si cerca un nome, restano solo i controllori che
+          // corrispondono; cercando OP, P/N o capocommessa restano tutti quelli degli OP trovati.
+          const q = searchOp.trim().toLowerCase();
+          const per = {};
+          filteredOrdini.forEach((o) => controlloriDi(o, pageFilter).forEach((c) => {
+            (per[c.id] = per[c.id] || { id: c.id, nome: c.nome, righe: [] }).righe.push([o, c]);
+          }));
+          const tutti = Object.values(per).sort((a, b) => a.nome.localeCompare(b.nome));
+          const trovati = q ? tutti.filter((p) => nomeCorrisponde(p.nome, q)) : [];
+          const gruppi = trovati.length ? trovati : tutti;
+          if (!gruppi.length) return <div className="ga-empty">Nessun controllore per questi OP.</div>;
+          return gruppi.map((p) => {
+            const g = { key: `contr:${p.id}`, chiusoDiSerie: !trovati.length };
+            const chiuso = gruppoChiuso(g);
+            const somma = (k) => p.righe.reduce((n, [, c]) => n + c[k], 0);
+            const aperte = somma("aperte"), daDec = somma("da_decidere");
+            return (
+              <div key={p.id} className={`ga-grp ga-grp--blocco${chiuso ? " is-chiuso" : ""}`}>
+                <div className="ga-grp__head">
+                  <button type="button" className="ga-grp__toggle" aria-expanded={!chiuso} onClick={() => toggleGruppo(g)}>
+                    <span className="ga-grp__line"><span className="ga-grp__caret" aria-hidden="true">▾</span><span className="ga-grp__label">{p.nome}</span>
+                      <span className="ga-grp__n" title="Anomalie aperte inserite da questa persona">{aperte} apert{aperte === 1 ? "a" : "e"}</span>{daDec > 0 && <span className="ga-blk__todo">{daDec} da decidere</span>}</span>
+                  </button>
+                </div>
+                {!chiuso && <div className="ga-grp__body">{p.righe.map(([o, c]) => renderOpRiga(o, c))}</div>}
               </div>
             );
           });
@@ -3680,10 +3733,11 @@
             </table></div>
           );
         }
-        return filteredOrdini.map(renderOpRiga);
+        return filteredOrdini.map((o) => renderOpRiga(o));
       };
       const apriDalRegistro = (e) => {
         setPagina(null);
+        setSoloDi(null);
         const o = ordini.find((x) => String(x.id || "").toLowerCase() === String(e.op_id || "").toLowerCase());
         if (!o) { flash({ ok: false, text: `OP ${e.op_id} non presente nell'elenco` }); return; }
         if (opKey(o) === opKey(op)) {
@@ -4107,7 +4161,7 @@
                 </div>
                 <div className="ga-search">
                   {Ico.search}
-                  <input value={searchOp} onChange={(e) => setSearchOp(e.target.value)} placeholder="Cerca OP, P/N, capocommessa, CAR…" />
+                  <input value={searchOp} onChange={(e) => setSearchOp(e.target.value)} placeholder="Cerca OP, P/N, capocommessa, CAR, controllore…" />
                 </div>
               </div>
               <div className="ga-col__body">
@@ -4199,16 +4253,21 @@
                       <span>Mostra tutte ({anomalie.length}) · tue {nInCarico}</span>
                     </label>
                   )}
+                  {soloDiQui && (
+                    <div className="ga-chips">
+                      <button type="button" className="ga-chip-opt is-on" title="Mostra le anomalie di tutti" onClick={() => setSoloDi(null)}>Solo di {soloDiQui.nome} ✕</button>
+                    </div>
+                  )}
                   {raggruppa === "sn" && (
                     <div className="ga-chips">
-                      <Chip active={snFilter === "tutte"} onClick={() => setSnFilter("tutte")} count={anomalie.length}>Tutte</Chip>
-                      <Chip active={snFilter === "da_decidere"} onClick={() => setSnFilter("da_decidere")} count={nDaDecidere} tone="warn">Da decidere</Chip>
+                      <Chip active={snFilter === "tutte"} onClick={() => setSnFilter("tutte")} count={anomalieDiChi.length}>Tutte</Chip>
+                      <Chip active={snFilter === "da_decidere"} onClick={() => setSnFilter("da_decidere")} count={anomalieDiChi.filter(isDaDecidere).length} tone="warn">Da decidere</Chip>
                     </div>
                   )}
                 </div>
                 <div className="ga-search">
                   {Ico.search}
-                  <input value={searchSn} onChange={(e) => setSearchSn(e.target.value)} placeholder="Cerca S/N, testo, codice AN-…" />
+                  <input value={searchSn} onChange={(e) => setSearchSn(e.target.value)} placeholder="Cerca S/N, testo, controllore, codice AN-…" />
                 </div>
               </div>
               <div className="ga-col__body">
@@ -4216,7 +4275,7 @@
                   : !op.id ? <div className="ga-empty">Seleziona un ordine.</div>
                   : filteredSeriali.length === 0 ? (
                     <div className="ga-empty">
-                      {pageFilter === "in_carico" && !mostraTutte && anomalie.length ? "Nessuna anomalia di questo OP tocca a te. «Mostra tutte» per vederle."
+                      {soloDiQui && anomalie.length ? `Nessuna anomalia di ${soloDiQui.nome} con questi filtri.` : pageFilter === "in_carico" && !mostraTutte && anomalie.length ? "Nessuna anomalia di questo OP tocca a te. «Mostra tutte» per vederle."
                         : raggruppa === "sn" && snFilter === "da_decidere" && anomalie.length ?"Nessuna anomalia da decidere: tutto gestito. ✓" : (searchSn ? "Nessuna anomalia corrisponde alla ricerca." : "Nessuna anomalia registrata.")}
                       {canEditCurrentOp && !anomalie.length && <a className="ga-btn ga-btn--accent ga-btn--sm" href={nuovaAnomaliaUrl}>{Ico.plus}Nuova segnalazione</a>}
                     </div>
