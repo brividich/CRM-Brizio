@@ -112,6 +112,69 @@ class ConversazioneFase2Tests(_Base):
                 invia_notifica(8, "anomalia_da_gestire", "citato", ignora_preferenza=True)
         self.assertEqual(Notifica.objects.filter(legacy_user_id=8).count(), 1)
 
+    def _chiudi(self, chi=8):
+        from django.db import connection
+
+        from anomalie.mail_action_models import AnomaliaActionLog
+
+        with connection.cursor() as cur:
+            cur.execute("UPDATE anomalie SET chiudere = 1 WHERE id = %s", [self.aid])
+        AnomaliaActionLog.objects.create(anomalia_id=self.aid, op_id=OP, action="chiudi", legacy_user_id=chi,
+                                         user_display="x", new_status="Chiusa")
+
+    def _interessati(self, *coppie):
+        from types import SimpleNamespace
+
+        return patch("anomalie.qualita_mail._destinatari_legacy",
+                     side_effect=lambda aid, op, ruoli: [(r, SimpleNamespace(pk=u)) for r, u in coppie if r in ruoli])
+
+    def _destinatari(self, user, **dati):
+        request = RequestFactory().get("/api/anomalie/conversazione/destinatari", data=dati)
+        request.user = user
+        r = cv.api_destinatari(request)
+        return r.status_code, json.loads(r.content)
+
+    def test_anomalia_chiusa_avvisa_capocommessa_segnalatore_e_chi_ha_chiuso(self):
+        self._chiudi(chi=8)
+        # 7 scrive (è il capocommessa): restano chi ha segnalato (9) e chi ha chiuso (8).
+        with self._interessati(("cc", 7), ("controllore", 9)):
+            _, d = self._scrivi(self.mario, anomalia_id=self.aid, testo="Ripensandoci, da ritoccare")
+        self.assertEqual(d["avvisi"], {"citati": [], "non_vedono": []})
+        self.assertEqual(set(AnomaliaAffidataInAttesa.objects.values_list("legacy_user_id", "ruolo")),
+                         {(9, "chiusa"), (8, "chiusa")})
+        self.assertEqual(self._manda()["inviate"], 2)
+        corpo = "\n".join(self.mail[0]["lines"])
+        self.assertIn("Ripensandoci, da ritoccare", corpo)
+        self.assertIn("Riapri anomalia", corpo)
+        self.assertNotIn("in carico", corpo)
+
+    def test_chi_ha_chiuso_ma_non_vede_piu_l_op_non_riceve(self):
+        self._chiudi(chi=9)  # 9 non ha un accesso al portale
+        with self._interessati(("cc", 7)):
+            _, d = self._scrivi(self.mario, anomalia_id=self.aid, testo="x")
+        self.assertTrue(d["avvisi"]["nessuno"])
+        self.assertEqual(AnomaliaAffidataInAttesa.objects.count(), 0)
+
+    def test_nessuno_avvisato_lo_dice_a_chi_scrive(self):
+        _, d = self._scrivi(self.mario, op_id=OP, testo="Generale senza citazioni")
+        self.assertTrue(d["avvisi"]["nessuno"])
+        _, d = self._scrivi(self.mario, anomalia_id=self.aid, testo="In carico a Bianchi")
+        self.assertNotIn("nessuno", d["avvisi"])
+
+    def test_destinatari_prima_di_scrivere(self):
+        with self._interessati(("cc", 7), ("controllore", 9)):
+            _, aperta = self._destinatari(self.mario, anomalia_id=self.aid)
+            self._chiudi(chi=8)
+            _, chiusa = self._destinatari(self.mario, anomalia_id=self.aid)
+            _, generale = self._destinatari(self.qualita, op_id=OP)
+        self.assertEqual(aperta["mail"], ["Bianchi Ugo"])
+        self.assertEqual([p["nome"] for p in aperta["suggeriti"]], ["Verdi Lia"])
+        self.assertEqual(chiusa["mail"], ["Verdi Lia", "Bianchi Ugo"])
+        self.assertEqual([(p["id"], p["ruolo"]) for p in chiusa["suggeriti"]], [(9, "l'ha segnalata"), (8, "l'ha chiusa")])
+        self.assertEqual((generale["mail"], [p["id"] for p in generale["suggeriti"]]), ([], [7]))
+        with patch("anomalie.views._can_view_anomalie_for_op", return_value=False):
+            self.assertEqual(self._destinatari(self.mario, anomalia_id=self.aid)[0], 403)
+
     def test_messaggio_gia_letto_non_parte(self):
         self._scrivi(self.mario, anomalia_id=self.aid, testo="Letto subito")
         self._letto(self.qualita, {self.aid: AnomaliaMessaggio.objects.get().pk})

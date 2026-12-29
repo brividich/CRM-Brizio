@@ -3,6 +3,7 @@
 - ``GET  /api/anomalie/conversazione?op_id=``: thread delle anomalie dell'OP più quello
   generale, e tutte le voci in un solo flusso (la pagina le filtra per thread);
 - ``POST /api/anomalie/conversazione/messaggio``: nuovo messaggio (o nota interna);
+- ``GET  /api/anomalie/conversazione/destinatari``: chi riceverà il messaggio e chi suggerire;
 - ``POST /api/anomalie/conversazione/letto``: segna letti i thread fino all'ultimo messaggio visto.
 
 Legge e scrive chi vede l'OP. Le note interne le legge e le scrive solo la qualità.
@@ -38,6 +39,7 @@ EVENTI = {
     "prendi_in_carico": ("Presa in carico", "cc"),
     "chiudi": ("Chiusa", "cc"),
     "riapri": ("Riaperta", "cc"),
+    "corretta": ("Corretta (resta chiusa)", "cc"),
     "segnalato": ("Segnalazione registrata", "cc"),
     "qualita": ("Decisione qualità", "qualita"),
     "risposta_cliente": ("Risposta del cliente", "esiti"),
@@ -361,6 +363,18 @@ def api_messaggio(request):
         logger.exception("conversazione: registro attività non scritto")
     return JsonResponse({"success": True, "voce": _voce_messaggio(m, request.user), "errors": errori,
                          "avvisi": avvisi.avvisa(request, m, row)})
+
+
+@login_required
+@require_GET
+def api_destinatari(request):
+    """Chi riceverà il messaggio e chi conviene citare, prima di inviarlo (``anomalia_id`` oppure ``op_id``)."""
+    from .conversazione_avvisi import destinatari
+
+    aid, op_id, row, errore = _dove(request, request.GET)
+    if errore is not None:
+        return errore
+    return JsonResponse({"success": True, **destinatari(request, aid, op_id, row)})
 
 
 def segna_letto(utente, anomalia_id, op_id: str, fino: int) -> None:

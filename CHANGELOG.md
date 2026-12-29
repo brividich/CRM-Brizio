@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Gestione anomalie: messaggi e correzioni sulle anomalie chiuse (29/12/2026)
+- **Messaggi che non avvisavano nessuno**: su un'anomalia chiusa, senza «@», la mail non partiva perché l'anomalia non è in carico a nessuno. Ora arriva al capocommessa dell'OP, a chi l'ha segnalata e a chi l'ha chiusa (escluso chi scrive), con l'indicazione di come riaprirla (`conversazione_avvisi.py`).
+- **La pagina lo dice prima dell'invio**: accanto a «Invia» c'è chi riceve la mail, o che così non avvisa nessuno; sopra il testo i pulsanti «@Nome» propongono capocommessa, chi ha segnalato e chi ha chiuso (`GET /api/anomalie/conversazione/destinatari`). Su un'anomalia chiusa si ricorda che il messaggio non la riapre.
+- **«Correggi» senza riaprire**: nel riquadro verde delle anomalie chiuse e fra le «Azioni» della conversazione. Il capocommessa (anche affidato) corregge testo e note, il controllore il testo; serve il motivo, l'anomalia resta chiusa e nel registro c'è «prima → dopo» (`correggi_chiusa.py`, `POST /api/anomalie/correggi-chiusa`). Per cambiare la decisione resta «Riapri anomalia».
+- Nessuna migrazione; serve `collectstatic` (bundle). Test: `tests_conversazione_fase2.py`, `tests_correggi_chiusa.py`.
+
 ### Assenze staccate da SharePoint, un rifiuto resta un rifiuto (29/12/2026)
 - **Le assenze stanno solo sul portale**: niente più invio né lettura della lista SharePoint, che riscriveva in «Approvato» i rifiuti decisi dal capo. Tolti il lavoro `assenze_sharepoint_sync`, la coda, gli endpoint `/assenze/api/sync/*`, il comando `sync_assenze_sharepoint`, «Sincronizza ora» e l'etichetta «Gestita su SharePoint» (`assenze/views/`, `assenze/tasks.py`, `assenze/solleciti.py`, template, `automazioni/schedules.py`, `monitoring/quadro.py`). La lista SharePoint resta com'era e non si aggiorna più.
 - **Motivazioni della richiesta** ora nel portale (`MOTIVAZIONI_ASSENZA`, `assenze/constants.py`), con gli stessi testi di prima.

@@ -204,7 +204,8 @@ class AccessoConversazioneTests(TestCase):
 
         from core.middleware import resolve_acl_gate_target_path
 
-        for nome in ("api_anomalie_conversazione", "api_anomalie_conversazione_messaggio", "api_anomalie_conversazione_letto"):
+        for nome in ("api_anomalie_conversazione", "api_anomalie_conversazione_messaggio", "api_anomalie_conversazione_letto",
+                     "api_anomalie_conversazione_destinatari", "api_anomalie_correggi_chiusa"):
             self.assertEqual(resolve_acl_gate_target_path(reverse(nome)), "/gestione-anomalie")
 
     def test_anomalia_in_carico_a_una_persona_apre_l_op(self):

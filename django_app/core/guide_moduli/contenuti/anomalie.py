@@ -111,7 +111,10 @@ GUIDA = {
                       "dell'ordine, in «Elenco» o in «Chat unica» divisa per codice AN, più una generale. Scrive chi vede "
                       "l'OP; le «Note interne» le vede solo la qualità. Con «@» si citano solo le persone abilitate a Gestione anomalie: la notifica arriva anche a chi le ha spente nelle sue preferenze. Chi è citato e chi ha l'anomalia "
                       "in carico ricevono una mail sola per OP, 10 minuti dopo l'ultimo messaggio, senza quelli già letti. "
-                      "Le «Azioni» sopra il messaggio («Decidi», «Decisione qualità», «Cambia incaricato», «Riapri anomalia») sono "
+                      "Su un'anomalia chiusa la mail va al capocommessa, a chi l'ha segnalata e a chi l'ha chiusa. Accanto a "
+                      "«Invia» leggi chi la riceve; i pulsanti «@Nome» propongono chi citare. Un messaggio non riapre "
+                      "l'anomalia: se c'è ancora da lavorarci serve «Riapri anomalia». "
+                      "Le «Azioni» sopra il messaggio («Decidi», «Decisione qualità», «Cambia incaricato», «Riapri anomalia», «Correggi (resta chiusa)») sono "
                       "gli stessi comandi della scheda. "
                       "Da qui si scrivono anche «Domanda», «Risposta» e «Passo fatto»; «Affida come compito» trasforma un "
                       "messaggio in un compito con scadenza; «Parlane» cita una quota CMM o una sezione. I «Messaggi rapidi» "
@@ -154,7 +157,9 @@ GUIDA = {
                       "solo a quelli spuntati, il CAR dell'OP riceve già il riepilogo. Gli "
                       "allegati della decisione si caricano anche ad anomalia chiusa."),
                 ("p", "Un'anomalia chiusa la riapre chi ne è incaricato (capocommessa, CAR, controllore che l'ha "
-                      "segnalata, chi può modificare l'OP) con «Riapri anomalia»: torna «In attesa». Accanto al "
+                      "segnalata, chi può modificare l'OP) con «Riapri anomalia»: torna «In attesa». Senza riaprirla, "
+                      "«✎ Correggi (resta chiusa)» permette al controllore di correggere il testo e al capocommessa le "
+                      "note, con il motivo, che resta nella Cronologia. Accanto al "
                       "numero dell'OP, in cima al dettaglio, c'è il P/N."),
                 ("p", "La guida completa, con ogni schermata, è nel collegamento in cima."),
             ],
