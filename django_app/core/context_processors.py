@@ -933,6 +933,10 @@ def legacy_nav(request):
             from checklist_operativa.scadenze import allarmi_attivi_per
 
             result["checklist_allarmi"] = allarmi_attivi_per(int(legacy_user_id))
+
+            from checklist_operativa.riapertura import allarmi_riapertura_per
+
+            result["checklist_allarmi_rientro"] = allarmi_riapertura_per(int(legacy_user_id))
         except Exception:
             logger.debug("allarmi checklist non calcolati", exc_info=True)
 

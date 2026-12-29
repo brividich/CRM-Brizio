@@ -1,0 +1,35 @@
+{# Riga della checklist di riapertura. Contesto: r (annotata da contesto_riapertura). #}
+<li class="ma-row{% if r.stato == 'fatta' %} co-row--done{% elif r.stato == 'accesa' %} co-row--done co-row--skip{% elif r.ritardo or r.scoperta %} ma-row--scaduta co-row--ritardo{% if r.allarme_il %} co-row--allarme{% endif %}{% else %} ma-row--presto{% endif %}">
+  <div class="ma-row-link">
+    <span class="co-check" aria-hidden="true">{% if r.stato == 'accesa' %}–{% else %}✓{% endif %}</span>
+    <span class="ma-body">
+      <span class="ma-title">{{ r.titolo }}</span>
+      <span class="ma-meta">
+        {% if r.stato == 'fatta' %}Riacceso da {{ r.fatta_da|default:"—" }} il {{ r.fatta_il|date:"d/m/Y H:i" }}
+        {% elif r.stato == 'accesa' %}Alla chiusura: «Non serve questa volta»{% if r.voce.note %} · {{ r.voce.note }}{% endif %}
+        {% else %}
+          {% if not r.responsabile %}Nessuno se ne occupa{% elif r.assenza == 'assente' %}{{ r.responsabile }} quel giorno risulta assente{% else %}<b>{{ r.responsabile }}</b>{% if r.delegata_da and not r.delega_a %}, per delega di {{ r.delegata_da }}{% endif %}{% if r.assenza == 'in_parte' %} · quel giorno ha un permesso{% endif %}{% endif %}
+          {% if r.delega_a %} · chiesto a {{ r.delega_a }}, in attesa di risposta{% endif %}
+          {% if r.stato == 'da_verificare' %} · <b>spegnimento mai confermato: controlla se è acceso</b>{% elif r.voce.confermato_il %} · spento il {{ r.voce.confermato_il|date:"d/m H:i" }}{% endif %}
+          {% if r.nota %} · Nota: {{ r.nota }}{% endif %}
+        {% endif %}
+      </span>
+      {% if r.aperta and r.quando %}<span class="co-scad co-scad--{% if r.allarme_il %}allarme{% elif r.ritardo %}ritardo{% else %}oggi{% endif %}">{% if r.allarme_il %}ALLARME · {% elif r.ritardo %}In ritardo · {% endif %}{{ r.quando }}</span>{% endif %}
+    </span>
+  </div>
+  {% if dipendente or can_impostazioni %}
+  <span class="ma-side co-side-ecc">
+    {% if r.aperta %}
+    <form class="co-row-form" method="post" action="{% url 'checklist_operativa:riaccensione' r.pk %}">
+      {% csrf_token %}
+      {% if r.delega_mia %}<button class="ma-btn ma-btn--ok" name="azione" value="accetta">Accetto</button><button class="ma-btn" name="azione" value="rifiuta">Non posso</button>{% endif %}
+      {% if r.puo_prendere %}<button class="ma-btn ma-btn--ok" name="azione" value="prendi">Me ne occupo io</button>{% endif %}
+      {% if dipendente %}<button class="ma-btn{% if r.mia %} ma-btn--ok{% endif %}" name="azione" value="riacceso"{% if not r.mia %} data-hub-confirm="Segnare come riacceso da te? Chi doveva occuparsene riceve una notifica."{% endif %}>Riacceso</button>{% endif %}
+    </form>
+    {% if r.puo_delegare %}<button type="button" class="ma-btn" data-co-delega data-url="{% url 'checklist_operativa:riaccensione' r.pk %}" data-voce="{{ r.titolo }}" data-nota="{{ r.nota }}">Delega</button>{% endif %}
+    {% elif r.puo_annullare %}
+    <form class="co-row-form" method="post" action="{% url 'checklist_operativa:riaccensione' r.pk %}">{% csrf_token %}<button class="ma-btn" name="azione" value="annulla">Annulla</button></form>
+    {% endif %}
+  </span>
+  {% endif %}
+</li>

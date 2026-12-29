@@ -17,6 +17,22 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 - **Fascicolo per il cliente** in PDF, per periodo e con i rapporti in coda; personale solo in numeri (`assets/services/fascicolo_cliente.py`, `fascicolo_cliente.html`).
 - Migrazioni `anagrafica` 0343 e 0344 (dati: completa P11TF12 solo dove manca); nessun `collectstatic`. Test: `assets/tests_prove_cliente.py`.
 
+### Checklist chiusura: riapertura con deleghe, rimandi e promemoria che non si perdono (29/12/2026)
+- **Riapertura** (`/checklist-operativa/riapertura/`): cosa riaccendere al rientro, chi e entro che ora, in ordine di orario; in rosso le voci scoperte, a parte quelle il cui spegnimento non è mai stato confermato (`checklist_operativa/riapertura.py`, `models.py`, `views.py`, `pages/riapertura.html`).
+- **Chi riaccende si decide alla chiusura**: confermando lo spegnimento si sceglie «Me ne occupo io» o si delega un collega, che deve accettare. Chi risulta assente quel giorno (da Assenze, senza mostrare il tipo) non si può delegare.
+- **Avvisi al rientro**: elenco l'ultimo giorno di lavoro, promemoria almeno un'ora prima, sollecito dopo 15 minuti e ALLARME dopo 30 (soglie nelle impostazioni), anche nella striscia rossa (`core/context_processors.py`).
+- **«Rimanda»**: giorno e motivo obbligatori, al posto di chiudere con «Non serve» una voce ancora da fare.
+- **Promemoria**: continuano dopo l'inizio della chiusura e partono anche se la chiusura nasce il giorno stesso dopo le 7:15 (a Natale non ne era partito nessuno).
+- **Chi gestisce viene avvisato** delle nuove proposte, delle voci senza vice e dei responsabili assenti.
+- Migrazioni `checklist_operativa` 0010 e 0011 (spunta 15 mansioni storiche «Da riaccendere»); serve `collectstatic`. Test: `checklist_operativa/tests_riapertura.py`.
+
+### Anomalie: meno errori in inserimento (29/12/2026)
+- **Corretto «+ Nuova anomalia» dopo «Dal report CMM»**: riusava l'ultima misura del report credendola vuota, e la descrizione finiva sopra la misura di un'altra quota (`static/anomalie/js/src/apertura_segnalazione.jsx`). Le righe del report ora contano anche nel controllo dei S/N senza anomalia e nella bozza.
+- **Righe doppie**: avviso mentre si scrive a mano una quota già presa dal report sugli stessi S/N; al salvataggio «Togli le righe doppie e salva» o conferma. Le quote già inserite nel controllo si saltano reinserendo il report.
+- **Una misura per più pezzi**: avviso e pulsante «Scrivi il valore di ogni pezzo»; al salvataggio va confermata.
+- **S/N in due forme** (`SN5025` / `LCN05025`): quello del report è ricondotto al seriale del blocco.
+- Guide aggiornate. Nessuna migrazione; al deploy `collectstatic`. Test: `anomalie/tests_inserimento_errori.py`.
+
 ### Audit: calendario unico e documenti nel fascicolo (29/12/2026)
 - **Calendario annuale** con audit interni, dei clienti e di enti, filtrabile per tipo; anche quelli con il solo mese, i ricorrenti, le celle del programma e le sorveglianze ancora da pianificare (`services/calendario.py`, `programma_views.py`, `audit_calendario.html`).
 - **Audit esterni**: mese previsto senza giorno, «Si ripete», motivo e storico degli spostamenti (`models.py`, `esterni_forms.py`, `esterni_views.py`); scadenzario, panoramica, ricerca e report usano il periodo previsto.
@@ -1400,7 +1416,6 @@ Un corso di una settimana e un affiancamento di sei mesi nella stessa sessione: 
 - **Controllo `backup_audit_growth`** (`core/db_diagnostics.py`, `audit_growth`): le righe d'audit per mese si contano con un conteggio per mese sull'indice della data (`_audit_righe_per_mese`), non più con un `GROUP BY` sul mese calcolato riga per riga (1,1 s e 4,7 s di CPU a controllo, circa 17 volte al giorno, su 2,8 milioni di righe). Stessi numeri, ora locale compresa. Test in `core/test_db_diagnostics.py`.
 - **Binding rotta → permesso in memoria di processo** (`config/settings/base.py`, `core/acl_v2.py`): `ACL_BINDINGS_CACHE_SECONDS` da 60 a 600. A ogni pagina si rilegge comunque l'impronta dei binding e dei permessi (numero, ultimo id, ultimo salvataggio, somma delle priorità): ogni modifica fatta dal portale o dai comandi fa rileggere la lista subito. I secondi sono solo la rete di sicurezza per le modifiche che l'impronta non vede (SQL a mano). Con 60 secondi e 6 processi web (meno di una pagina al minuto per processo) la lista da 1.700 righe risultava quasi sempre scaduta e si rileggeva lo stesso a ogni pagina (circa 140 ms). Test `core/test_acl_memo.py` (`test_modifiche_in_blocco_viste_dall_impronta`).
 
-
 ### Monitoring: meno rumore — segnalazioni ferme chiuse da sole, controlli a una riga al giorno
 
 - **Perché** (misura del 10/12/2026, scelte dell'utente): 655 segnalazioni aperte di «accesso negato» (300) e «pagina lenta» (355) che nessuno chiudeva; i controlli di salute scrivevano una riga ogni 30 minuti, così un avviso aperto da una settimana risultava «336 errori».
@@ -1424,7 +1439,6 @@ Un corso di una settimana e un affiancamento di sei mesi nella stessa sessione: 
 - **Perché** (misura di produzione del 10/12/2026): i 500 di `assets:asset_qr_image` e `report_conformita:index` comparivano come `HTTP500Response` senza punto del codice. Django trasforma l'eccezione di una view in risposta prima che torni al middleware, quindi il ramo che salvava la traccia non veniva mai eseguito.
 - `django_app/monitoring/middleware.py`: `IssueCaptureMiddleware.process_exception` registra classe, messaggio e traccia; la riga `HTTP500Response` non viene più scritta per la stessa richiesta e resta per le pagine che rispondono 500 senza eccezione. Gravità invariata (alta): nessuna mail in più. `Http404`, `PermissionDenied`, `SuspiciousOperation`, `BadRequest` esclusi.
 - Test `django_app/monitoring/test_middleware_eccezioni.py` (6 casi; senza la correzione il primo fallisce con `'HTTP500Response' != 'RuntimeError'`). Guide: `django_app/core/guide_moduli/contenuti/amministrazione.py`, `docs/moduli/monitoring.md`. Nessuna migrazione.
-
 
 ### Asset › Dalle fonti: dati tecnici e regole imparate dalle scelte
 - **Dati tecnici** (`assets/services/proposte_fonti.py` `_tecnici`, `windows`, `gb`; migrazione assets 0189): sistema operativo (versione principale di Windows da Intune, o dall'agente WatchGuard), RAM (oltre il 10%) e disco (oltre il 15%, GiB contro GB) sui dettagli IT dell'asset; IP dall'agente WatchGuard visto negli ultimi 3 giorni, solo nelle sottoreti dei punti rete già registrati; MAC Ethernet di Intune sull'unico punto rete. Campo vuoto = applicato da solo, il resto da confermare. Stima in produzione al 10/12: 1 sistema, 3 RAM, 7 dischi, 2 IP da cambiare e 2 da scrivere, nessun MAC.
@@ -2175,7 +2189,6 @@ Dall'analisi dei dati di produzione del 10/12/2026: 23 completamenti nel futuro,
 - Scheda PC: utente e asset secondo le fonti, «Fonti in disaccordo», «Assegna l'asset a …», ticket dell'asset (`identita.confronto_pc`, `pc_overview.py`, `views_work.pc_assegna_utente`, `pc_detail.html`); scheda asset: riquadri SOC anche via Intune/WatchGuard/CVE e «Utente del PC» (`assets/services/asset_kpis.py`).
 - Ticket SOC «Apri il ticket per la ditta» (`services/delega_fornitore.py`, `views_cases.case_delega_fornitore`, `case_detail.html`, `SecurityRemediationTicket.ticket_hub`); link inverso nel ticket HUB (`tickets/templates/tickets/pages/detail.html`); attività con link alla scheda PC.
 - Guide: `security/guide/20_PERSONE.md`, `fornitori/guida.py`, `core/guide_moduli/contenuti/security.py` e `fornitori.py`; schede `docs/moduli/security.md`, `fornitori.md`; `hub_tools/schema_db.py`. Test `security/tests/test_identita.py`. Migrazioni: anagrafica 0287, security 0051-0052, assets 0179, rilevazione_incidenti 0010; collectstatic; «Sincronizza schedule».
-
 
 ### Anomalie: «Poi passa a» del capocommessa, richieste della qualità senza doppioni
 - Dopo «Azione di recupero» l'anomalia andava sempre alla qualità: sotto «Avanzamento» c'è «Poi passa a», una riga di pulsanti (capocommessa, CAR dell'OP, controllore, qualità, una persona precisa, «Chiudi l'anomalia» / «Segnala e chiudi l'anomalia»), precompilato dall'avanzamento; chi viene scelto ha l'anomalia in carico e riceve notifica e mail.

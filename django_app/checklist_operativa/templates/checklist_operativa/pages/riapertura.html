@@ -1,0 +1,104 @@
+{% extends "core/base.html" %}
+{% load static %}
+{% comment %}
+Checklist di riapertura: chi riaccende cosa al rientro, in ordine di orario. Nasce dalla chiusura e resta
+usabile anche quando la chiusura è già archiviata. Contesto: riapertura() in checklist_operativa/views.py.
+{% endcomment %}
+{% block title %}Riapertura · Checklist chiusura{% endblock %}
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'core/css/mie_attivita.css' %}?v=20261208t">
+<link rel="stylesheet" href="{% static 'checklist_operativa/css/checklist.css' %}?v=20261229a">
+{% endblock %}
+{% block content %}
+<div class="ma co co-riap">
+  <header class="ma-hero">
+    <div class="ma-hero-t">
+      <p class="ma-eyebrow">Checklist di riapertura{% if evento %} · {{ evento.nome }}{% endif %}</p>
+      <h1>{% if not righe %}Niente da riaccendere{% elif evento.riapertura_il %}Riapertura di {{ evento.riapertura_il|date:"l j F" }}, ore {{ evento.riapertura_ora|time:"H:i" }}{% else %}Riapertura senza data{% endif %}</h1>
+      {% if righe %}<div class="co-progress" aria-hidden="true"><span style="width:{{ percentuale }}%"></span></div>{% endif %}
+    </div>
+    {% if righe %}
+    <div class="ma-tiles" aria-label="Avanzamento">
+      <div class="ma-tile{% if n_aperte %} ma-tile--warn{% endif %}"><span class="ma-tile-n">{{ n_aperte }}</span><span class="ma-tile-l">Da riaccendere</span></div>
+      <div class="ma-tile{% if scoperte %} co-tile-rossa{% endif %}"><span class="ma-tile-n">{{ scoperte|length }}</span><span class="ma-tile-l">Scoperte</span></div>
+      <div class="ma-tile"><span class="ma-tile-n">{{ fatte|length }}</span><span class="ma-tile-l">Riaccese</span></div>
+    </div>
+    {% endif %}
+  </header>
+
+  <div class="co-actions">
+    <a class="ma-btn" href="{% url 'checklist_operativa:gestione' %}{% if evento %}?evento={{ evento.pk }}{% endif %}">Checklist di chiusura</a>
+    <span class="co-spacer"></span>
+    {% if can_impostazioni and righe %}
+    <button type="button" class="ma-btn" data-co-open="co-data">Giorno e ora del rientro</button>
+    {% if n_aperte %}<form method="post" action="{% url 'checklist_operativa:evento_riapertura' evento.pk %}" style="margin:0">{% csrf_token %}<button class="ma-btn" name="azione" value="sollecita" data-hub-confirm="Mandare notifica ed email a chi ha ancora qualcosa da riaccendere?">Sollecita</button></form>{% endif %}
+    {% endif %}
+    <a class="ma-btn" href="{% url 'guida_modulo' 'checklist_operativa' %}#riapertura">? Guida</a>
+  </div>
+
+  {% if righe and not evento.riapertura_il %}<div class="co-msg co-msg--bad" role="alert">Manca il giorno del rientro: senza, non partono promemoria né allarmi.{% if can_impostazioni %} Impostalo con «Giorno e ora del rientro».{% endif %}</div>{% endif %}
+
+  {% if not righe %}
+  <div class="ma-none"><p>{% if evento %}In questa chiusura nessuna voce è «Da riaccendere».{% else %}Nessuna chiusura con qualcosa da riaccendere.{% endif %}</p></div>
+  {% endif %}
+  {% if scoperte %}<section class="ma-group"><header class="ma-group-h"><span class="ma-toggle"><span class="ma-group-t">Scoperte: serve qualcuno</span><span class="ma-count">{{ scoperte|length }}</span></span></header><ul class="ma-list">{% for r in scoperte %}{% include "checklist_operativa/partials/_riaccensione.html" %}{% endfor %}</ul></section>{% endif %}
+  {% if da_verificare %}<section class="ma-group"><header class="ma-group-h"><span class="ma-toggle"><span class="ma-group-t">Stato da verificare</span><span class="ma-count">{{ da_verificare|length }}</span></span></header><ul class="ma-list">{% for r in da_verificare %}{% include "checklist_operativa/partials/_riaccensione.html" %}{% endfor %}</ul></section>{% endif %}
+  {% if da_fare %}<section class="ma-group"><header class="ma-group-h"><span class="ma-toggle"><span class="ma-group-t">Da riaccendere</span><span class="ma-count">{{ da_fare|length }}</span></span></header><ul class="ma-list">{% for r in da_fare %}{% include "checklist_operativa/partials/_riaccensione.html" %}{% endfor %}</ul></section>{% endif %}
+  {% if fatte %}<section class="ma-group"><header class="ma-group-h"><span class="ma-toggle"><span class="ma-group-t">Riaccese</span><span class="ma-count">{{ fatte|length }}</span></span></header><ul class="ma-list">{% for r in fatte %}{% include "checklist_operativa/partials/_riaccensione.html" %}{% endfor %}</ul></section>{% endif %}
+  {% if accese %}<section class="ma-group"><header class="ma-group-h"><span class="ma-toggle"><span class="ma-group-t">Rimaste accese</span><span class="ma-count">{{ accese|length }}</span></span></header><ul class="ma-list">{% for r in accese %}{% include "checklist_operativa/partials/_riaccensione.html" %}{% endfor %}</ul></section>{% endif %}
+</div>
+
+{% if righe %}
+<div class="co-modal" id="co-delega" role="dialog" aria-modal="true" aria-labelledby="co-delega-t">
+  <div class="co-modal-card">
+    <div class="co-modal-head"><strong id="co-delega-t">Delega la riaccensione</strong><button type="button" class="co-modal-close" data-co-close aria-label="Chiudi">&times;</button></div>
+    <form method="post" action="" class="co-modal-body" id="co-delega-form">
+      {% csrf_token %}
+      <input type="hidden" name="azione" value="delega">
+      <p class="co-small co-riga" id="co-delega-voce"></p>
+      {% include "checklist_operativa/partials/_riaccensione_campi.html" with prefisso="co-delega" %}
+      <label>Nota per chi riaccende (facoltativa)<textarea name="nota_riaccensione" rows="2" maxlength="500"></textarea></label>
+      <div class="co-modal-foot"><button type="button" class="ma-btn" data-co-close>Annulla</button><button type="submit" class="ma-btn ma-btn--ok">Manda la richiesta</button></div>
+    </form>
+  </div>
+</div>
+{% if can_impostazioni %}
+<div class="co-modal" id="co-data" role="dialog" aria-modal="true" aria-labelledby="co-data-t">
+  <div class="co-modal-card">
+    <div class="co-modal-head"><strong id="co-data-t">Giorno e ora del rientro</strong><button type="button" class="co-modal-close" data-co-close aria-label="Chiudi">&times;</button></div>
+    <form method="post" action="{% url 'checklist_operativa:evento_riapertura' evento.pk %}" class="co-modal-body">
+      {% csrf_token %}
+      <label>Giorno<input type="date" name="riapertura_il" class="hub-input" required value="{{ evento.riapertura_il|date:'Y-m-d' }}"></label>
+      <label>Ora di apertura<input type="time" name="riapertura_ora" class="hub-input" required value="{{ evento.riapertura_ora|time:'H:i' }}"></label>
+      <p class="co-small co-riga">Gli orari delle riaccensioni si spostano insieme e gli avvisi ripartono.</p>
+      <div class="co-modal-foot"><button type="button" class="ma-btn" data-co-close>Annulla</button><button type="submit" class="ma-btn ma-btn--ok">Salva</button></div>
+    </form>
+  </div>
+</div>
+{% endif %}
+{% endif %}
+<script>
+(function () {
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-co-delega]');
+    if (b) {
+      var form = document.getElementById('co-delega-form');
+      form.reset();
+      form.action = b.dataset.url;
+      form.elements.nota_riaccensione.value = b.dataset.nota || '';
+      document.getElementById('co-delega-delegato').required = true;
+      document.getElementById('co-delega-voce').textContent = '«' + b.dataset.voce + '»';
+      document.getElementById('co-delega').classList.add('is-open');
+      return;
+    }
+    var apri = e.target.closest('[data-co-open]');
+    if (apri) { document.getElementById(apri.dataset.coOpen).classList.add('is-open'); return; }
+    var modale = e.target.closest('.co-modal');
+    if (modale && (e.target === modale || e.target.closest('[data-co-close]'))) { modale.classList.remove('is-open'); }
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') { document.querySelectorAll('.co-modal.is-open').forEach(function (m) { m.classList.remove('is-open'); }); }
+  });
+})();
+</script>
+{% endblock %}

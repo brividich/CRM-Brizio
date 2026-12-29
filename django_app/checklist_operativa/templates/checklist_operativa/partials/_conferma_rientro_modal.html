@@ -1,0 +1,48 @@
+{% comment %}
+Finestra «Confermo lo spegnimento» delle voci da riaccendere: chi se ne occupa al rientro si decide qui,
+mentre l'impianto si spegne. La aprono i pulsanti con data-co-rientro (data-url, data-voce, data-testo, data-entro).
+Senza JS il form classico non basta: la vista risponde «Indica chi la riaccende al rientro».
+{% endcomment %}
+<div class="co-modal" id="co-rientro" role="dialog" aria-modal="true" aria-labelledby="co-rientro-t">
+  <div class="co-modal-card">
+    <div class="co-modal-head"><strong id="co-rientro-t">Confermo lo spegnimento</strong><button type="button" class="co-modal-close" data-co-close aria-label="Chiudi">&times;</button></div>
+    <form method="post" action="" class="co-modal-body" id="co-rientro-form">
+      {% csrf_token %}
+      <input type="hidden" name="azione" value="conferma">
+      <p class="co-small co-riga" id="co-rientro-voce"></p>
+      <fieldset>
+        <legend>Chi se ne occupa al rientro?</legend>
+        <p class="co-riga" id="co-rientro-testo"></p>
+        <label class="co-check-row"><input type="radio" name="riaccende" value="io" required><span>Me ne occupo io</span></label>
+        <label class="co-check-row"><input type="radio" name="riaccende" value="delega"><span>Delego un collega, quel giorno non ci sono</span></label>
+        <div id="co-rientro-delega" class="co-delega" hidden>{% include "checklist_operativa/partials/_riaccensione_campi.html" with prefisso="co-rientro" %}</div>
+      </fieldset>
+      <label>Entro quando<input type="datetime-local" name="entro" class="hub-input" id="co-rientro-entro"></label>
+      <label>Nota per chi riaccende (facoltativa)<textarea name="nota_riaccensione" rows="2" maxlength="500"></textarea></label>
+      <label>Nota sullo spegnimento (facoltativa)<input type="text" name="note" class="hub-input"></label>
+      <div class="co-modal-foot"><button type="button" class="ma-btn" data-co-close>Annulla</button><button type="submit" class="ma-btn ma-btn--ok">Confermo</button></div>
+    </form>
+  </div>
+</div>
+<script>
+(function () {
+  var modale = document.getElementById('co-rientro'), form = document.getElementById('co-rientro-form');
+  var delega = document.getElementById('co-rientro-delega'), collega = document.getElementById('co-rientro-delegato');
+  function mostra() {
+    var si = form.elements.riaccende.value === 'delega';
+    delega.hidden = !si; collega.required = si;
+  }
+  form.addEventListener('change', mostra);
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-co-rientro]');
+    if (!b) { return; }
+    form.reset();
+    form.action = b.dataset.url;
+    document.getElementById('co-rientro-voce').textContent = '«' + b.dataset.voce + '»';
+    document.getElementById('co-rientro-testo').textContent = b.dataset.testo;
+    document.getElementById('co-rientro-entro').value = b.dataset.entro || '';
+    mostra();
+    modale.classList.add('is-open');
+  });
+})();
+</script>

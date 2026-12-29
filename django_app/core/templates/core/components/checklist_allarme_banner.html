@@ -1,11 +1,15 @@
-{% if checklist_allarmi %}
+{% if checklist_allarmi or checklist_allarmi_rientro %}
 {# ALLARME checklist chiusure: resta in cima a ogni pagina, per chi deve agire, finché la voce non è confermata. #}
 <div class="hub-allarme-striscia" role="alert">
-  <strong>ALLARME checklist chiusura</strong>
+  <strong>ALLARME checklist {% if checklist_allarmi %}chiusura{% else %}riapertura{% endif %}</strong>
   {% for v in checklist_allarmi %}
   <span>«{{ v.descrizione|truncatechars:70 }}» ({{ v.evento.nome }}) non è confermata: andava fatta il {{ v.da_fare_il|date:"d/m" }}{% if v.entro_le %} entro le {{ v.entro_le|time:"H:i" }}{% endif %}.</span>
   {% endfor %}
-  <a href="/checklist-operativa/?evento={{ checklist_allarmi.0.evento_id }}">Apri e conferma</a>
+  {% for r in checklist_allarmi_rientro %}
+  <span>«{{ r.titolo|truncatechars:70 }}» ({{ r.voce.evento.nome }}) non risulta riacceso: andava fatto il {{ r.limite|date:"d/m" }} entro le {{ r.limite|date:"H:i" }}.</span>
+  {% endfor %}
+  {% if checklist_allarmi %}<a href="/checklist-operativa/?evento={{ checklist_allarmi.0.evento_id }}">Apri e conferma</a>{% endif %}
+  {% if checklist_allarmi_rientro %}<a href="/checklist-operativa/riapertura/?evento={{ checklist_allarmi_rientro.0.voce.evento_id }}">Apri la riapertura</a>{% endif %}
 </div>
 <style>
 .hub-allarme-striscia{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:8px 16px 0;padding:10px 16px;border-radius:10px;background:var(--danger,#c53030);color:#fff;font-size:13.5px;box-shadow:0 0 0 3px rgba(229,62,62,.25);animation:hub-allarme 1.4s ease-in-out infinite}

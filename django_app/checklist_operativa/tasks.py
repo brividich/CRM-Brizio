@@ -26,11 +26,13 @@ def run_checklist_chiusura_reminders() -> dict:
 
 
 def run_checklist_scadenze_voci() -> dict:
-    """Ogni 10 minuti: promemoria, sollecito e ALLARME delle voci con «Da fare il» (checklist_operativa.scadenze)."""
+    """Ogni 10 minuti: avvisi delle voci con «Da fare il», delle riaccensioni al rientro e promemoria da recuperare."""
+    from .riapertura import controlla_riaperture
     from .scadenze import controlla
+    from .services import recupera_promemoria
 
     try:
-        return {"ok": True, **controlla()}
+        return {"ok": True, **controlla(), "riapertura": controlla_riaperture(), "recupero": recupera_promemoria()}
     except Exception:
         logger.exception("run_checklist_scadenze_voci: eccezione inattesa")
         raise

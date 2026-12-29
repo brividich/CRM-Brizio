@@ -2693,7 +2693,8 @@ var newEditor = function newEditor() {
     attiva: 0,
     bloccato: false,
     confermaRipetuti: false,
-    confermaScoperti: ''
+    confermaScoperti: '',
+    confermaDubbi: ''
   };
 };
 var editorFromBlocco = function editorFromBlocco(b) {
@@ -2806,11 +2807,163 @@ var editorDaBozza = function editorDaBozza(bz, blocchi) {
     daClona: !!bz.daClona
   });
 };
+/* == controlli inserimento: inizio (funzioni pure, provate da tests_inserimento_errori.py) == */
+var senzaSpazi = function senzaSpazi(v) {
+  return String(v == null ? '' : v).replace(/\s+/g, ' ').trim().toLowerCase();
+};
+// Misura presa da un report CMM: il punto comincia con la caratteristica («car. 017,00 · …»).
+var daReport = function daReport(m) {
+  return /^car\./i.test(String(m && m.dove || '').trim());
+};
+var misureReport = function misureReport(a) {
+  return a && a.dett && a.dett.tipo === 'misura' ? (a.dett.misure || []).filter(daReport) : [];
+};
+var chiaveMisura = function chiaveMisura(sn, m) {
+  return [sn, m.dove, m.ril].map(senzaSpazi).join('|');
+};
+/* «car. 017,00» -> {n: 17, sub: 0}; null se la caratteristica non è un ballone («Dia_Cono1»). */
+var balloneDi = function balloneDi(m) {
+  var x = String(m.dove || '').match(/^\s*car\.\s*0*(\d{1,4})(?:[,.](\d{1,2}))?(?![\d.,])/i);
+  return x ? {
+    n: Number(x[1]),
+    sub: x[2] ? Number(x[2]) : 0
+  } : null;
+};
+/* Balloni citati nel testo: «BALLONI 57 E 61», «ballone 8,02», «Ball. 031,01». */
+var balloniNelTesto = function balloniNelTesto(testo) {
+  var out = [];
+  var re = /\bball(?:on[ei]|\.)?\s*(?:n[.°]?\s*)?(\d{1,4}(?:[,.]\d{2}(?!\d))?(?:\s*(?:,|;|\be\b|\/)\s*\d{1,4}(?:[,.]\d{2}(?!\d))?(?![,.]?\d))*)/gi;
+  var x;
+  while (x = re.exec(String(testo || ''))) {
+    x[1].split(/\s*(?:;|\be\b|\/|,(?=\s)|,(?!\d{2}(?!\d)))\s*/i).filter(Boolean).forEach(function (t) {
+      var y = t.match(/^0*(\d{1,4})(?:[,.](\d{2}))?$/);
+      if (y) out.push({
+        n: Number(y[1]),
+        sub: y[2] ? Number(y[2]) : 0
+      });
+    });
+  }
+  return out;
+};
+var GEOMETRIE = [['concentricita', /◎|concentricit/i], ['posizione', /⌖|posizion/i], ['simmetria', /⌯|simmetri/i], ['perpendicolarita', /⊥|perpendicolar/i], ['parallelismo', /∥|parallelis/i], ['planarita', /⏥|planarit/i], ['circolarita', /○|circolarit|rotondit/i], ['oscillazione', /↗|oscillazion/i]];
+/* Il testo scritto a mano parla di questa misura del report? Prima il ballone, poi il tipo o il nominale. */
+var testoCitaMisura = function testoCitaMisura(testo, m) {
+  var citati = balloniNelTesto(testo);
+  var suo = balloneDi(m);
+  if (citati.length && suo) return citati.some(function (c) {
+    return c.n === suo.n && (!c.sub || !suo.sub || c.sub === suo.sub);
+  });
+  var geo = GEOMETRIE.filter(function (_ref45) {
+    var _ref46 = _slicedToArray(_ref45, 2),
+      re = _ref46[1];
+    return re.test(testo || '');
+  }).map(function (_ref47) {
+    var _ref48 = _slicedToArray(_ref47, 1),
+      k = _ref48[0];
+    return k;
+  });
+  if (geo.length || GEOMETRIE.some(function (_ref49) {
+    var _ref50 = _slicedToArray(_ref49, 1),
+      k = _ref50[0];
+    return k === m.car;
+  })) return geo.includes(m.car);
+  var nom = numero(m.nom);
+  if (nom == null || nom === 0 || /rugosit|\bR\.?a\b/i.test(testo || '')) return false;
+  // Il nominale conta solo accanto alla stessa grandezza: «quota 2» non è il raggio 2.
+  var prima = m.car === 'diametro' ? /(?:Ø|diametr\w*|\bdiam\.?|svasatur\w*)[^\d]{0,25}$/i : m.car === 'raggio' ? /(?:\bR|ragg\w*)[^\d]{0,15}$/i : /(?:quota|misura|lunghezz\w*|larghezz\w*|spessor\w*|distanz\w*|altezz\w*|profondit\S*|dimensione)[^\d]{0,25}$/i;
+  return _toConsumableArray(String(testo || '').matchAll(/\d+(?:[.,]\d+)?/g)).some(function (x) {
+    return Number(x[0].replace(',', '.')) === Math.abs(nom) && prima.test(testo.slice(0, x.index));
+  });
+};
+var serialiDi = function serialiDi(a, tokens) {
+  if (a.tutti || tokens.length <= 1) return tokens;
+  var k = new Set((a.sel || []).map(function (t) {
+    return t.toLowerCase();
+  }));
+  return tokens.filter(function (t) {
+    return k.has(t.toLowerCase());
+  });
+};
+/* Righe scritte a mano su quote che il blocco ha già dal report CMM, sugli stessi S/N. */
+var righeDoppie = function righeDoppie(anomalie, tokens) {
+  var daCmm = anomalie.map(function (a, i) {
+    return {
+      a: a,
+      i: i
+    };
+  }).filter(function (_ref51) {
+    var a = _ref51.a;
+    return misureReport(a).length;
+  });
+  if (!daCmm.length) return [];
+  return anomalie.map(function (a, i) {
+    if (a.gestita || !(a.testo || '').trim() || misureReport(a).length) return null;
+    var miei = new Set(serialiDi(a, tokens).map(function (t) {
+      return t.toLowerCase();
+    }));
+    var con = daCmm.filter(function (_ref52) {
+      var r = _ref52.a;
+      return serialiDi(r, tokens).some(function (t) {
+        return miei.has(t.toLowerCase());
+      }) && misureReport(r).some(function (m) {
+        return testoCitaMisura(a.testo, m);
+      });
+    }).map(function (_ref53) {
+      var j = _ref53.i;
+      return j;
+    });
+    return con.length ? {
+      i: i,
+      key: a.key,
+      con: con
+    } : null;
+  }).filter(Boolean);
+};
+var PAROLE_MISURA = /maggiorat|minorat|fuori\s+toll|\bo\.?\s?t\b|fino\s+a\s+[\d,.]/i;
+/* S/N senza un valore proprio in una riga che dà una sola misura per più pezzi. */
+var serialiSenzaValore = function serialiSenzaValore(a, tokens) {
+  var miei = serialiDi(a, tokens);
+  if (a.gestita || a.localId || miei.length < 2 || misureReport(a).length) return [];
+  if (!PAROLE_MISURA.test(a.testo || '') || !/\d/.test(a.testo)) return [];
+  var righe = String(a.testo).split('\n').map(function (r) {
+    return r.trim().toLowerCase();
+  });
+  return miei.filter(function (t) {
+    return !righe.some(function (r) {
+      return r.startsWith(t.toLowerCase()) && /^\s*[:=]\s*\S*\d/.test(r.slice(t.length));
+    });
+  });
+};
+/* S/N del report già nel blocco scritto in un altro modo: «SN5025» e «LCN05025» sono lo stesso pezzo.
+   Vale solo se uno dei due non ha un prefisso suo e il numero corrisponde a un solo seriale. */
+var serialeEquivalente = function serialeEquivalente(seriale, tokens) {
+  var parti = function parti(t) {
+    var x = String(t || '').trim().match(/^(.*?)0*(\d+)$/);
+    return x ? {
+      p: x[1].replace(/[\s./_-]/g, '').toLowerCase(),
+      n: x[2]
+    } : null;
+  };
+  var generico = function generico(p) {
+    return p === '' || p === 'sn';
+  };
+  var s = parti(seriale);
+  if (!s) return '';
+  var uguali = tokens.filter(function (t) {
+    var x = parti(t);
+    return x && x.n === s.n && (x.p === s.p || generico(x.p) || generico(s.p));
+  });
+  return uguali.length === 1 ? uguali[0] : '';
+};
+// Anomalia con qualcosa dentro: anche le sole misure del report, che non hanno testo.
+var anomaliaPiena = function anomaliaPiena(a) {
+  return !!(a.localId || a.origineId || (a.testo || '').trim() || a.files.length || frasiDett(a.dett).length);
+};
+/* == controlli inserimento: fine == */
+
 /* S/N del blocco senza nessuna anomalia (stessa regola di controllo_service.seriali_senza_anomalia). */
 var serialiScoperti = function serialiScoperti(tokens, anomalie) {
-  var piene = (anomalie || []).filter(function (a) {
-    return a.localId || a.testo.trim() || a.files.length;
-  });
+  var piene = (anomalie || []).filter(anomaliaPiena);
   if (tokens.length <= 1 || !piene.length || piene.some(function (a) {
     return a.tutti;
   })) return [];
@@ -2858,12 +3011,10 @@ var comprimiTokens = function comprimiTokens(tokens) {
   return out;
 };
 var editorDirty = function editorDirty(ed) {
-  return !!ed && (ed.bloccoId !== null || ed.voci.length > 0 || ed.stati.length > 0 || ed.anomalie.some(function (a) {
-    return a.testo.trim() || a.files.length;
-  }));
+  return !!ed && (ed.bloccoId !== null || ed.voci.length > 0 || ed.stati.length > 0 || ed.anomalie.some(anomaliaPiena));
 };
-var StatoPill = function StatoPill(_ref45) {
-  var a = _ref45.a;
+var StatoPill = function StatoPill(_ref54) {
+  var a = _ref54.a;
   if (a.chiusa) return /*#__PURE__*/React.createElement("span", {
     className: "pill pill-ok"
   }, "Chiusa");
@@ -2876,11 +3027,11 @@ var StatoPill = function StatoPill(_ref45) {
 };
 
 /* Campo seriali a «chip»: Invio, virgola o spazio confermano; si incollano anche elenchi. */
-var SerialInput = function SerialInput(_ref46) {
-  var voci = _ref46.voci,
-    onChange = _ref46.onChange,
-    disabled = _ref46.disabled,
-    inputRef = _ref46.inputRef;
+var SerialInput = function SerialInput(_ref55) {
+  var voci = _ref55.voci,
+    onChange = _ref55.onChange,
+    disabled = _ref55.disabled,
+    inputRef = _ref55.inputRef;
   var _useState53 = useState(''),
     _useState54 = _slicedToArray(_useState53, 2),
     text = _useState54[0],
@@ -2957,13 +3108,13 @@ var SerialInput = function SerialInput(_ref46) {
 };
 var ORDINI_CACHE = null;
 /* Cambio OP dalla pagina di inserimento: si clicca su OP o P/N in alto. */
-var CambiaOpPanel = function CambiaOpPanel(_ref47) {
-  var opAttuale = _ref47.opAttuale,
-    nSalvate = _ref47.nSalvate,
-    busy = _ref47.busy,
-    err = _ref47.err,
-    onScegli = _ref47.onScegli,
-    onCancel = _ref47.onCancel;
+var CambiaOpPanel = function CambiaOpPanel(_ref56) {
+  var opAttuale = _ref56.opAttuale,
+    nSalvate = _ref56.nSalvate,
+    busy = _ref56.busy,
+    err = _ref56.err,
+    onScegli = _ref56.onScegli,
+    onCancel = _ref56.onCancel;
   var _useState55 = useState(ORDINI_CACHE || []),
     _useState56 = _slicedToArray(_useState55, 2),
     ordini = _useState56[0],
@@ -3040,11 +3191,11 @@ var CambiaOpPanel = function CambiaOpPanel(_ref47) {
 };
 
 /* «Taglia»: sposta un'anomalia salvata su un altro S/N (stesso OP o un altro OP). */
-var TagliaPanel = function TagliaPanel(_ref48) {
-  var anomalia = _ref48.anomalia,
-    opCorrente = _ref48.opCorrente,
-    onDone = _ref48.onDone,
-    onCancel = _ref48.onCancel;
+var TagliaPanel = function TagliaPanel(_ref57) {
+  var anomalia = _ref57.anomalia,
+    opCorrente = _ref57.opCorrente,
+    onDone = _ref57.onDone,
+    onCancel = _ref57.onCancel;
   var _useState61 = useState(opCorrente || ''),
     _useState62 = _slicedToArray(_useState61, 2),
     opId = _useState62[0],
@@ -3091,7 +3242,7 @@ var TagliaPanel = function TagliaPanel(_ref48) {
   }, [opId]);
   var altroOp = opId.trim().toLowerCase() !== String(opCorrente || '').toLowerCase();
   var conferma = /*#__PURE__*/function () {
-    var _ref49 = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee11() {
+    var _ref58 = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee11() {
       var sel, j, _t0;
       return _regenerator().w(function (_context11) {
         while (1) switch (_context11.p = _context11.n) {
@@ -3139,7 +3290,7 @@ var TagliaPanel = function TagliaPanel(_ref48) {
       }, _callee11, null, [[3, 5]]);
     }));
     return function conferma() {
-      return _ref49.apply(this, arguments);
+      return _ref58.apply(this, arguments);
     };
   }();
   return /*#__PURE__*/React.createElement("div", {
@@ -3207,12 +3358,12 @@ var TagliaPanel = function TagliaPanel(_ref48) {
 };
 
 /* Allegati di una anomalia: trascina, sfoglia o incolla (Ctrl+V) dagli appunti. */
-var AttachmentZone = function AttachmentZone(_ref50) {
-  var files = _ref50.files,
-    existing = _ref50.existing,
-    onAdd = _ref50.onAdd,
-    onRemove = _ref50.onRemove,
-    disabled = _ref50.disabled;
+var AttachmentZone = function AttachmentZone(_ref59) {
+  var files = _ref59.files,
+    existing = _ref59.existing,
+    onAdd = _ref59.onAdd,
+    onRemove = _ref59.onRemove,
+    disabled = _ref59.disabled;
   var _useState73 = useState(false),
     _useState74 = _slicedToArray(_useState73, 2),
     over = _useState74[0],
@@ -3320,11 +3471,11 @@ var AttachmentZone = function AttachmentZone(_ref50) {
 };
 
 /* Sezione che si apre e si chiude: la scelta resta nel browser. */
-var Sezione = function Sezione(_ref51) {
-  var id = _ref51.id,
-    titolo = _ref51.titolo,
-    className = _ref51.className,
-    children = _ref51.children;
+var Sezione = function Sezione(_ref60) {
+  var id = _ref60.id,
+    titolo = _ref60.titolo,
+    className = _ref60.className,
+    children = _ref60.children;
   var chiave = "segnalazione.sez.".concat(id);
   var _useState75 = useState(function () {
       try {
@@ -3359,12 +3510,12 @@ var Sezione = function Sezione(_ref51) {
 var chiavePersona = function chiavePersona(n) {
   return String(n || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/\s+/).filter(Boolean).sort().join(' ');
 };
-var SceltaCar = function SceltaCar(_ref52) {
-  var id = _ref52.id,
-    carOp = _ref52.carOp,
-    value = _ref52.value,
-    _onChange = _ref52.onChange,
-    disabled = _ref52.disabled;
+var SceltaCar = function SceltaCar(_ref61) {
+  var id = _ref61.id,
+    carOp = _ref61.carOp,
+    value = _ref61.value,
+    _onChange = _ref61.onChange,
+    disabled = _ref61.disabled;
   var opzioni = CFG_CAPI_REPARTO.filter(function (n) {
     return chiavePersona(n) !== chiavePersona(carOp);
   });
@@ -3388,11 +3539,11 @@ var SceltaCar = function SceltaCar(_ref52) {
 };
 
 /* Blocco già salvato: sola lettura, compatto. */
-var BloccoCongelato = function BloccoCongelato(_ref53) {
-  var b = _ref53.b,
-    index = _ref53.index,
-    onEdit = _ref53.onEdit,
-    canEdit = _ref53.canEdit;
+var BloccoCongelato = function BloccoCongelato(_ref62) {
+  var b = _ref62.b,
+    index = _ref62.index,
+    onEdit = _ref62.onEdit,
+    canEdit = _ref62.canEdit;
   var _useState77 = useState(false),
     _useState78 = _slicedToArray(_useState77, 2),
     open = _useState78[0],
@@ -3512,12 +3663,12 @@ var serialiMultiBlocco = function serialiMultiBlocco(blocchi) {
 /* Destinatari della mail: capocommessa/CAR risolti dall'OP + persone aggiunte in copia.
    Si aggiungono solo persone dell'anagrafica (ricerca per nome o email): il server
    rifiuta gli indirizzi non collegati a nessuno, perché la mail porta il link di decisione. */
-var DestinatariMail = function DestinatariMail(_ref54) {
-  var destinatari = _ref54.destinatari,
-    extra = _ref54.extra,
-    onChange = _ref54.onChange,
-    disabled = _ref54.disabled,
-    compact = _ref54.compact;
+var DestinatariMail = function DestinatariMail(_ref63) {
+  var destinatari = _ref63.destinatari,
+    extra = _ref63.extra,
+    onChange = _ref63.onChange,
+    disabled = _ref63.disabled,
+    compact = _ref63.compact;
   var _useState81 = useState(false),
     _useState82 = _slicedToArray(_useState81, 2),
     aperto = _useState82[0],
@@ -3738,11 +3889,11 @@ var DestinatariMail = function DestinatariMail(_ref54) {
     className: "copilot-err"
   }, msg));
 };
-var RiepilogoControllo = function RiepilogoControllo(_ref55) {
-  var op = _ref55.op,
-    controllo = _ref55.controllo,
-    destinatari = _ref55.destinatari,
-    onChangeExtra = _ref55.onChangeExtra;
+var RiepilogoControllo = function RiepilogoControllo(_ref64) {
+  var op = _ref64.op,
+    controllo = _ref64.controllo,
+    destinatari = _ref64.destinatari,
+    onChangeExtra = _ref64.onChangeExtra;
   var blocchi = controllo.blocchi || [];
   var pezzi = new Set();
   blocchi.forEach(function (b) {
@@ -3938,8 +4089,8 @@ var ControlliSospesi = function ControlliSospesi() {
 };
 
 /* Chi lavora sul controllo condiviso: presente adesso, sta scrivendo un blocco. */
-var Partecipanti = function Partecipanti(_ref56) {
-  var lista = _ref56.lista;
+var Partecipanti = function Partecipanti(_ref65) {
+  var lista = _ref65.lista;
   var persone = (lista || []).filter(function (p) {
     return p.nome || p.mio;
   });
@@ -3961,14 +4112,14 @@ var Partecipanti = function Partecipanti(_ref56) {
     }), p.nome, p.scrive ? ' · scrive' : '');
   }));
 };
-var Step2Controllo = function Step2Controllo(_ref57) {
-  var op = _ref57.op,
-    onBack = _ref57.onBack,
-    onDone = _ref57.onDone,
-    clona = _ref57.clona,
-    onOpCreato = _ref57.onOpCreato,
-    riprendiId = _ref57.riprendiId,
-    onCambiaOp = _ref57.onCambiaOp;
+var Step2Controllo = function Step2Controllo(_ref66) {
+  var op = _ref66.op,
+    onBack = _ref66.onBack,
+    onDone = _ref66.onDone,
+    clona = _ref66.clona,
+    onOpCreato = _ref66.onOpCreato,
+    riprendiId = _ref66.riprendiId,
+    onCambiaOp = _ref66.onCambiaOp;
   // OP nuovo non ancora creato: nasce con il primo «Salva blocco»; uscendo prima non resta niente.
   var opRef = useRef(op);
   var daCreare = !!op.daCreare;
@@ -4291,7 +4442,7 @@ var Step2Controllo = function Step2Controllo(_ref57) {
     }) || v;
   };
   var apriControllo = /*#__PURE__*/function () {
-    var _ref58 = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee12() {
+    var _ref67 = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee12() {
       var j, _t1;
       return _regenerator().w(function (_context12) {
         while (1) switch (_context12.p = _context12.n) {
@@ -4346,11 +4497,11 @@ var Step2Controllo = function Step2Controllo(_ref57) {
       }, _callee12, null, [[2, 4, 5, 6]]);
     }));
     return function apriControllo() {
-      return _ref58.apply(this, arguments);
+      return _ref67.apply(this, arguments);
     };
   }();
   var riprendi = /*#__PURE__*/function () {
-    var _ref59 = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee13(c) {
+    var _ref68 = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee13(c) {
       var j, daRiaprire, _t10;
       return _regenerator().w(function (_context13) {
         while (1) switch (_context13.p = _context13.n) {
@@ -4397,11 +4548,11 @@ var Step2Controllo = function Step2Controllo(_ref57) {
       }, _callee13, null, [[1, 5, 6, 7]]);
     }));
     return function riprendi(_x15) {
-      return _ref59.apply(this, arguments);
+      return _ref68.apply(this, arguments);
     };
   }();
   var prendiInCarico = /*#__PURE__*/function () {
-    var _ref60 = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee14() {
+    var _ref69 = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee14() {
       var j, msg, _t11;
       return _regenerator().w(function (_context14) {
         while (1) switch (_context14.p = _context14.n) {
@@ -4441,7 +4592,7 @@ var Step2Controllo = function Step2Controllo(_ref57) {
       }, _callee14, null, [[2, 4, 5, 6]]);
     }));
     return function prendiInCarico() {
-      return _ref60.apply(this, arguments);
+      return _ref69.apply(this, arguments);
     };
   }();
   var applicaRipresa = function applicaRipresa(j) {
@@ -4558,7 +4709,7 @@ var Step2Controllo = function Step2Controllo(_ref57) {
     };
   }, [controllo && controllo.id, controllo && controllo.terminato, riepilogo]);
   var salvaImpostazioni = /*#__PURE__*/function () {
-    var _ref61 = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee15(patch) {
+    var _ref70 = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee15(patch) {
       var j, _t12;
       return _regenerator().w(function (_context15) {
         while (1) switch (_context15.p = _context15.n) {
@@ -4591,7 +4742,7 @@ var Step2Controllo = function Step2Controllo(_ref57) {
       }, _callee15, null, [[1, 3]]);
     }));
     return function salvaImpostazioni(_x16) {
-      return _ref61.apply(this, arguments);
+      return _ref70.apply(this, arguments);
     };
   }();
 
@@ -4608,9 +4759,10 @@ var Step2Controllo = function Step2Controllo(_ref57) {
   };
   var nuovaAnomalia = function nuovaAnomalia() {
     return setEditor(function (prev) {
-      // L'ultima anomalia vuota si riusa invece di aggiungerne un'altra.
+      // L'ultima anomalia vuota si riusa invece di aggiungerne un'altra. Una misura del report non ha
+      // testo ma non è vuota: riusarla metteva la descrizione nuova sopra la misura di un'altra quota.
       var last = prev.anomalie[prev.anomalie.length - 1];
-      if (last && !last.localId && !last.testo.trim() && !last.files.length) return _objectSpread(_objectSpread({}, prev), {}, {
+      if (last && !anomaliaPiena(last)) return _objectSpread(_objectSpread({}, prev), {}, {
         attiva: prev.anomalie.length - 1
       });
       return _objectSpread(_objectSpread({}, prev), {}, {
@@ -4629,7 +4781,7 @@ var Step2Controllo = function Step2Controllo(_ref57) {
     return !!(a.localId && !a.gestita && a.modificabile && window._AP_ME && a.autoreId === window._AP_ME);
   };
   var dopoAzioneAnom = /*#__PURE__*/function () {
-    var _ref62 = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee16(a, messaggio) {
+    var _ref71 = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee16(a, messaggio) {
       var fresh, fb;
       return _regenerator().w(function (_context16) {
         while (1) switch (_context16.n) {
@@ -4668,11 +4820,11 @@ var Step2Controllo = function Step2Controllo(_ref57) {
       }, _callee16);
     }));
     return function dopoAzioneAnom(_x17, _x18) {
-      return _ref62.apply(this, arguments);
+      return _ref71.apply(this, arguments);
     };
   }();
   var eliminaAnomalia = /*#__PURE__*/function () {
-    var _ref63 = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee17(a) {
+    var _ref72 = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee17(a) {
       var _t13;
       return _regenerator().w(function (_context17) {
         while (1) switch (_context17.p = _context17.n) {
@@ -4709,11 +4861,11 @@ var Step2Controllo = function Step2Controllo(_ref57) {
       }, _callee17, null, [[1, 4]]);
     }));
     return function eliminaAnomalia(_x19) {
-      return _ref63.apply(this, arguments);
+      return _ref72.apply(this, arguments);
     };
   }();
   var tagliaFatta = /*#__PURE__*/function () {
-    var _ref64 = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee18(a, j) {
+    var _ref73 = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee18(a, j) {
       var _t14;
       return _regenerator().w(function (_context18) {
         while (1) switch (_context18.p = _context18.n) {
@@ -4735,7 +4887,7 @@ var Step2Controllo = function Step2Controllo(_ref57) {
       }, _callee18, null, [[0, 2]]);
     }));
     return function tagliaFatta(_x20, _x21) {
-      return _ref64.apply(this, arguments);
+      return _ref73.apply(this, arguments);
     };
   }();
 
@@ -4745,7 +4897,61 @@ var Step2Controllo = function Step2Controllo(_ref57) {
     _useState148 = _slicedToArray(_useState147, 2),
     reportPdfAperto = _useState148[0],
     setReportPdfAperto = _useState148[1];
-  var inserisciDaReport = function inserisciDaReport(scelte) {
+  var inserisciDaReport = function inserisciDaReport(tutteLeScelte) {
+    // Lo stesso S/N scritto in un altro modo nel report («SN5025» / «LCN05025») resta quello del blocco.
+    var tokBlocco = tokensOf(editor.voci);
+    var esatti = new Set(tokBlocco.map(function (t) {
+      return t.toLowerCase();
+    }));
+    var ricondotti = new Set();
+    var conSn = tutteLeScelte.map(function (s) {
+      var sn = String(s.seriale || '').trim();
+      if (!sn || esatti.has(sn.toLowerCase())) return s;
+      var suo = serialeEquivalente(sn, tokBlocco);
+      if (!suo) return s;
+      ricondotti.add("".concat(sn, " \u2192 ").concat(suo));
+      return _objectSpread(_objectSpread({}, s), {}, {
+        seriale: suo
+      });
+    });
+    // Le quote già inserite in questo controllo (stesso S/N, stessa caratteristica, stesso valore) non si ripetono.
+    var presenti = new Set();
+    editor.anomalie.forEach(function (a) {
+      return misureReport(a).forEach(function (m) {
+        return serialiDi(a, tokBlocco).forEach(function (t) {
+          return presenti.add(chiaveMisura(t, m));
+        });
+      });
+    });
+    (controllo && controllo.blocchi || []).filter(function (b) {
+      return b.id !== editor.bloccoId;
+    }).forEach(function (b) {
+      return (b.anomalie || []).forEach(function (a) {
+        var sn = a.tutti !== false ? tokensOf(b.seriali) : tokensOf(a.seriali);
+        misureReport({
+          dett: a.dettaglio
+        }).forEach(function (m) {
+          return sn.forEach(function (t) {
+            return presenti.add(chiaveMisura(t, m));
+          });
+        });
+      });
+    });
+    var scelte = conSn.filter(function (s) {
+      var sn = String(s.seriale || '').trim();
+      if (!sn || !daReport(s.misura)) return true;
+      var k = chiaveMisura(sn, s.misura);
+      if (presenti.has(k)) return false;
+      presenti.add(k);
+      return true;
+    });
+    var saltate = conSn.length - scelte.length;
+    var note = (saltate ? " ".concat(saltate === 1 ? 'Una quota era già inserita: saltata.' : "".concat(saltate, " quote erano gi\xE0 inserite: saltate.")) : '') + (ricondotti.size ? " S/N del report ricondotti a quelli del blocco: ".concat(_toConsumableArray(ricondotti).slice(0, 6).join(', ')).concat(ricondotti.size > 6 ? '…' : '', ".") : '');
+    if (!scelte.length) {
+      setReportPdfAperto(false);
+      setNotice("Nessuna anomalia inserita.".concat(note));
+      return;
+    }
     setEditor(function (prev) {
       var tok = tokensOf(prev.voci);
       var perChiave = new Map(tok.map(function (t) {
@@ -4760,17 +4966,15 @@ var Step2Controllo = function Step2Controllo(_ref57) {
         }
       });
       var totale = tok.length + nuoviSn.length;
-      var tenute = prev.anomalie.filter(function (a) {
-        return a.localId || a.origineId || a.testo.trim() || a.files.length || frasiDett(a.dett).length;
-      }).map(function (a) {
+      var tenute = prev.anomalie.filter(anomaliaPiena).map(function (a) {
         return nuoviSn.length && tok.length && a.tutti && !a.gestita ? _objectSpread(_objectSpread({}, a), {}, {
           tutti: false,
           sel: _toConsumableArray(tok)
         }) : a;
       });
-      var nuove = scelte.map(function (_ref65) {
-        var seriale = _ref65.seriale,
-          misura = _ref65.misura;
+      var nuove = scelte.map(function (_ref74) {
+        var seriale = _ref74.seriale,
+          misura = _ref74.misura;
         var sn = perChiave.get(String(seriale || '').trim().toLowerCase());
         var car = misura.car,
           nome = misura.nome,
@@ -4810,12 +5014,7 @@ var Step2Controllo = function Step2Controllo(_ref57) {
       });
     });
     setReportPdfAperto(false);
-    setNotice("Inserite ".concat(scelte.length, " anomali").concat(scelte.length === 1 ? 'a' : 'e', " dal report CMM: controllale e salva il blocco."));
-  };
-
-  // Anomalia con qualcosa dentro (le vuote si sostituiscono con quelle importate o copiate).
-  var anomaliaPiena = function anomaliaPiena(a) {
-    return !!(a.localId || a.origineId || a.testo.trim() || a.files.length || frasiDett(a.dett).length);
+    setNotice("Inserite ".concat(scelte.length, " anomali").concat(scelte.length === 1 ? 'a' : 'e', " dal report CMM: controllale e salva il blocco.").concat(note, " Queste quote non vanno riscritte a mano."));
   };
 
   /* «Da elenco»: una riga = un'anomalia su tutti i seriali del blocco. */
@@ -4972,7 +5171,7 @@ var Step2Controllo = function Step2Controllo(_ref57) {
     });
   };
   var uploadFiles = /*#__PURE__*/function () {
-    var _ref66 = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee19(localId, files) {
+    var _ref75 = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee19(localId, files) {
       var form, r, j;
       return _regenerator().w(function (_context19) {
         while (1) switch (_context19.n) {
@@ -5014,13 +5213,106 @@ var Step2Controllo = function Step2Controllo(_ref57) {
       }, _callee19);
     }));
     return function uploadFiles(_x22, _x23) {
-      return _ref66.apply(this, arguments);
+      return _ref75.apply(this, arguments);
     };
   }();
   var opNuovoAperto = !!(controllo && controllo.op_nuovo && Object.keys(controllo.op_nuovo).length);
+
+  /* Righe da rivedere prima di salvare: quote già prese dal report e misure uniche per più pezzi. */
+  var _useState153 = useState(null),
+    _useState154 = _slicedToArray(_useState153, 2),
+    confirmDubbi = _useState154[0],
+    setConfirmDubbi = _useState154[1];
+  var _useState155 = useState(false),
+    _useState156 = _slicedToArray(_useState155, 2),
+    salvaDopoDubbi = _useState156[0],
+    setSalvaDopoDubbi = _useState156[1];
+  var dubbiDi = function dubbiDi(ed) {
+    var tok = tokensOf(ed.voci);
+    var doppie = righeDoppie(ed.anomalie, tok).filter(function (d) {
+      return !ed.anomalie[d.i].localId;
+    });
+    var via = new Set(doppie.map(function (d) {
+      return d.i;
+    }));
+    var senzaValori = ed.anomalie.map(function (a, i) {
+      return {
+        i: i,
+        sn: serialiSenzaValore(a, tok)
+      };
+    }).filter(function (x) {
+      return x.sn.length && !via.has(x.i);
+    });
+    var chiave = [].concat(_toConsumableArray(doppie.map(function (d) {
+      return "d".concat(d.key, ":").concat(ed.anomalie[d.i].testo, ":").concat(d.con.join(','));
+    })), _toConsumableArray(senzaValori.map(function (x) {
+      return "v".concat(ed.anomalie[x.i].key, ":").concat(ed.anomalie[x.i].testo, ":").concat(x.sn.join(','));
+    }))).join('|');
+    return {
+      doppie: doppie,
+      senzaValori: senzaValori,
+      chiave: chiave
+    };
+  };
+  var scriviPerPezzo = function scriviPerPezzo(i) {
+    var a = editor.anomalie[i];
+    var mancanti = serialiSenzaValore(a, tokensOf(editor.voci));
+    var gia = a.testo.split('\n').map(function (r) {
+      return r.trim().toLowerCase();
+    });
+    var righe = mancanti.filter(function (t) {
+      return !gia.some(function (r) {
+        return r.startsWith("".concat(t.toLowerCase(), ":"));
+      });
+    }).map(function (t) {
+      return "".concat(t, ": ");
+    });
+    setConfirmDubbi(null);
+    setEditor(function (prev) {
+      return _objectSpread(_objectSpread({}, prev), {}, {
+        attiva: i,
+        anomalie: prev.anomalie.map(function (x, idx) {
+          return idx === i && righe.length ? _objectSpread(_objectSpread({}, x), {}, {
+            testo: [x.testo.trimEnd()].concat(_toConsumableArray(righe)).join('\n')
+          }) : x;
+        })
+      });
+    });
+  };
+  var confermaDubbiESalva = function confermaDubbiESalva() {
+    var chiave = confirmDubbi.chiave;
+    setEditor(function (prev) {
+      return _objectSpread(_objectSpread({}, prev), {}, {
+        confermaDubbi: chiave
+      });
+    });
+    setConfirmDubbi(null);
+    setSalvaDopoDubbi(true);
+  };
+  var togliDoppieESalva = function togliDoppieESalva() {
+    var via = new Set(confirmDubbi.doppie.map(function (d) {
+      return d.key;
+    }));
+    setEditor(function (prev) {
+      return _objectSpread(_objectSpread({}, prev), {}, {
+        anomalie: prev.anomalie.filter(function (a) {
+          return !via.has(a.key) || a.files.length;
+        }),
+        attiva: -1
+      });
+    });
+    setConfirmDubbi(null);
+    setSalvaDopoDubbi(true);
+  };
+  useEffect(function () {
+    if (salvaDopoDubbi) {
+      setSalvaDopoDubbi(false);
+      salvaBlocco();
+    }
+  }, [salvaDopoDubbi]);
   var salvaBlocco = /*#__PURE__*/function () {
-    var _ref67 = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee20() {
-      var ed, anomalie, vuota, edTokens, selDi, parzialeVuota, scoperti, scopertiOk, opNuovo, cid, j, risultati, uploadErrors, i, res, _i2, _res, byKey, fresh, n, restanti, _t15, _t16, _t17;
+    var _ref76 = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee20() {
+      var ed, anomalie, vuota, edTokens, selDi, parzialeVuota, scoperti, scopertiOk, dubbi, opNuovo, cid, j, risultati, uploadErrors, i, res, _i2, _res, byKey, fresh, n, restanti, _t15, _t16, _t17;
       return _regenerator().w(function (_context20) {
         while (1) switch (_context20.p = _context20.n) {
           case 0:
@@ -5088,7 +5380,7 @@ var Step2Controllo = function Step2Controllo(_ref57) {
               });
             };
             parzialeVuota = ed.anomalie.findIndex(function (a) {
-              return !a.gestita && (a.localId || a.testo.trim() || a.files.length) && !a.tutti && edTokens.length > 1 && !selDi(a).length;
+              return !a.gestita && anomaliaPiena(a) && !a.tutti && edTokens.length > 1 && !selDi(a).length;
             });
             if (!(parzialeVuota >= 0)) {
               _context20.n = 6;
@@ -5112,13 +5404,22 @@ var Step2Controllo = function Step2Controllo(_ref57) {
             setConfirmScoperti(scoperti);
             return _context20.a(2, false);
           case 7:
+            dubbi = dubbiDi(ed);
+            if (!(dubbi.chiave && ed.confermaDubbi !== dubbi.chiave)) {
+              _context20.n = 8;
+              break;
+            }
+            setError('');
+            setConfirmDubbi(dubbi);
+            return _context20.a(2, false);
+          case 8:
             setError('');
             setNotice('');
             setSaving(true);
-            _context20.p = 8;
+            _context20.p = 9;
             opNuovo = opNuovoAperto;
             cid = controllo.id;
-            _context20.n = 9;
+            _context20.n = 10;
             return postJson(urlFor(API.controllo_blocco, cid), _objectSpread(_objectSpread({
               blocco_id: ed.bloccoId,
               seriali: ed.voci,
@@ -5144,7 +5445,7 @@ var Step2Controllo = function Step2Controllo(_ref57) {
                 } : {});
               })
             }), 'Salvataggio blocco');
-          case 9:
+          case 10:
             j = _context20.v;
             // Primo blocco su un OP nuovo: il server ha creato l'OP.
             if (j.op_creato) {
@@ -5154,62 +5455,62 @@ var Step2Controllo = function Step2Controllo(_ref57) {
             risultati = j.risultati || [];
             uploadErrors = [];
             i = 0;
-          case 10:
+          case 11:
             if (!(i < anomalie.length)) {
-              _context20.n = 15;
+              _context20.n = 16;
               break;
             }
             res = risultati[i];
             if (!(res && res.ok && res.local_id && anomalie[i].files.length)) {
-              _context20.n = 14;
+              _context20.n = 15;
               break;
             }
-            _context20.p = 11;
-            _context20.n = 12;
+            _context20.p = 12;
+            _context20.n = 13;
             return uploadFiles(res.local_id, anomalie[i].files);
-          case 12:
-            _context20.n = 14;
-            break;
           case 13:
-            _context20.p = 13;
+            _context20.n = 15;
+            break;
+          case 14:
+            _context20.p = 14;
             _t15 = _context20.v;
             uploadErrors.push("anomalia ".concat(i + 1, ": ").concat(_t15.message));
-          case 14:
-            i += 1;
-            _context20.n = 10;
-            break;
           case 15:
-            _i2 = 0;
+            i += 1;
+            _context20.n = 11;
+            break;
           case 16:
+            _i2 = 0;
+          case 17:
             if (!(_i2 < anomalie.length)) {
-              _context20.n = 21;
+              _context20.n = 22;
               break;
             }
             _res = risultati[_i2];
             if (!(_res && _res.ok && _res.local_id && anomalie[_i2].origineId && anomalie[_i2].copiaAllegati)) {
-              _context20.n = 20;
+              _context20.n = 21;
               break;
             }
-            _context20.p = 17;
-            _context20.n = 18;
+            _context20.p = 18;
+            _context20.n = 19;
             return postJson(API.allegati_copia, {
               da: anomalie[_i2].origineId,
               a: _res.local_id
             }, 'Copia allegati');
-          case 18:
-            _context20.n = 20;
-            break;
           case 19:
-            _context20.p = 19;
+            _context20.n = 21;
+            break;
+          case 20:
+            _context20.p = 20;
             _t16 = _context20.v;
             uploadErrors.push("anomalia ".concat(_i2 + 1, ": ").concat(_t16.message));
-          case 20:
-            _i2 += 1;
-            _context20.n = 16;
-            break;
           case 21:
+            _i2 += 1;
+            _context20.n = 17;
+            break;
+          case 22:
             if (j.success) {
-              _context20.n = 22;
+              _context20.n = 23;
               break;
             }
             // Salvataggio parziale: le anomalie riuscite tengono il loro id, così un nuovo
@@ -5232,16 +5533,17 @@ var Step2Controllo = function Step2Controllo(_ref57) {
             setControllo(j.controllo);
             setError("Blocco salvato solo in parte: ".concat(j.error));
             return _context20.a(2, false);
-          case 22:
-            _context20.n = 23;
-            return getJson(urlFor(API.controllo_dettaglio, cid), 'Aggiornamento controllo');
           case 23:
+            _context20.n = 24;
+            return getJson(urlFor(API.controllo_dettaglio, cid), 'Aggiornamento controllo');
+          case 24:
             fresh = _context20.v;
             setControllo(fresh.controllo);
             setDestinatari(fresh.destinatari || null);
             setEditor(ed.bloccoId === null ? editorDopo(coda) : newEditor());
             setConfirmRipetuti(null);
             setConfirmScoperti(null);
+            setConfirmDubbi(null);
             loadSerialiAperti();
             n = anomalie.length;
             restanti = ed.bloccoId === null ? coda.length : 0;
@@ -5250,8 +5552,8 @@ var Step2Controllo = function Step2Controllo(_ref57) {
               return snRef.current && snRef.current.focus();
             }, 50);
             return _context20.a(2, true);
-          case 24:
-            _context20.p = 24;
+          case 25:
+            _context20.p = 25;
             _t17 = _context20.v;
             if (_t17.data && _t17.data.code === 'seriali_ripetuti') {
               setConfirmRipetuti(_t17.data.seriali_ripetuti || []);
@@ -5261,26 +5563,26 @@ var Step2Controllo = function Step2Controllo(_ref57) {
               setError('');
             } else setError(_t17.message);
             return _context20.a(2, false);
-          case 25:
-            _context20.p = 25;
-            setSaving(false);
-            return _context20.f(25);
           case 26:
+            _context20.p = 26;
+            setSaving(false);
+            return _context20.f(26);
+          case 27:
             return _context20.a(2);
         }
-      }, _callee20, null, [[17, 19], [11, 13], [8, 24, 25, 26]]);
+      }, _callee20, null, [[18, 20], [12, 14], [9, 25, 26, 27]]);
     }));
     return function salvaBlocco() {
-      return _ref67.apply(this, arguments);
+      return _ref76.apply(this, arguments);
     };
   }();
 
   // Stesso S/N in un altro blocco: ammesso (es. altra fase o altro stato superficie),
   // ma va confermato esplicitamente; poi si risalva con la conferma.
-  var _useState153 = useState(false),
-    _useState154 = _slicedToArray(_useState153, 2),
-    salvaDopoConferma = _useState154[0],
-    setSalvaDopoConferma = _useState154[1];
+  var _useState157 = useState(false),
+    _useState158 = _slicedToArray(_useState157, 2),
+    salvaDopoConferma = _useState158[0],
+    setSalvaDopoConferma = _useState158[1];
   var confermaESalva = function confermaESalva() {
     setEditor(function (prev) {
       return _objectSpread(_objectSpread({}, prev), {}, {
@@ -5299,14 +5601,14 @@ var Step2Controllo = function Step2Controllo(_ref57) {
 
   // S/N del blocco senza nessuna anomalia: si salva solo dopo conferma, oppure
   // togliendoli dal blocco (non se il capocommessa ha già deciso: i seriali sono fermi).
-  var _useState155 = useState(null),
-    _useState156 = _slicedToArray(_useState155, 2),
-    confirmScoperti = _useState156[0],
-    setConfirmScoperti = _useState156[1];
-  var _useState157 = useState(false),
-    _useState158 = _slicedToArray(_useState157, 2),
-    salvaDopoScoperti = _useState158[0],
-    setSalvaDopoScoperti = _useState158[1];
+  var _useState159 = useState(null),
+    _useState160 = _slicedToArray(_useState159, 2),
+    confirmScoperti = _useState160[0],
+    setConfirmScoperti = _useState160[1];
+  var _useState161 = useState(false),
+    _useState162 = _slicedToArray(_useState161, 2),
+    salvaDopoScoperti = _useState162[0],
+    setSalvaDopoScoperti = _useState162[1];
   var confermaScopertiESalva = function confermaScopertiESalva() {
     var chiave = (confirmScoperti || []).join('|');
     setEditor(function (prev) {
@@ -5341,7 +5643,7 @@ var Step2Controllo = function Step2Controllo(_ref57) {
 
   // «Termina controllo» passa sempre dal riepilogo: l'operatore vede tutto prima della mail.
   var apriRiepilogo = /*#__PURE__*/function () {
-    var _ref68 = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee21(salvaPrima) {
+    var _ref77 = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee21(salvaPrima) {
       var fresh, _t18, _t19;
       return _regenerator().w(function (_context21) {
         while (1) switch (_context21.p = _context21.n) {
@@ -5402,11 +5704,11 @@ var Step2Controllo = function Step2Controllo(_ref57) {
       }, _callee21, null, [[5, 7, 8, 9]]);
     }));
     return function apriRiepilogo(_x24) {
-      return _ref68.apply(this, arguments);
+      return _ref77.apply(this, arguments);
     };
   }();
   var termina = /*#__PURE__*/function () {
-    var _ref69 = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee22() {
+    var _ref78 = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee22() {
       var j, _t20;
       return _regenerator().w(function (_context22) {
         while (1) switch (_context22.p = _context22.n) {
@@ -5439,11 +5741,11 @@ var Step2Controllo = function Step2Controllo(_ref57) {
       }, _callee22, null, [[1, 3, 4, 5]]);
     }));
     return function termina() {
-      return _ref69.apply(this, arguments);
+      return _ref78.apply(this, arguments);
     };
   }();
   var proponiCopilota = /*#__PURE__*/function () {
-    var _ref70 = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee23(a) {
+    var _ref79 = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee23(a) {
       var r, d, _t21;
       return _regenerator().w(function (_context23) {
         while (1) switch (_context23.p = _context23.n) {
@@ -5518,7 +5820,7 @@ var Step2Controllo = function Step2Controllo(_ref57) {
       }, _callee23, null, [[2, 5]]);
     }));
     return function proponiCopilota(_x25) {
-      return _ref70.apply(this, arguments);
+      return _ref79.apply(this, arguments);
     };
   }();
 
@@ -5605,7 +5907,7 @@ var Step2Controllo = function Step2Controllo(_ref57) {
     className: "loading-msg"
   }, "Caricamento\u2026"));
   var cambiaOp = /*#__PURE__*/function () {
-    var _ref71 = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee24(nuovo) {
+    var _ref80 = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee24(nuovo) {
       var b, _t22;
       return _regenerator().w(function (_context24) {
         while (1) switch (_context24.p = _context24.n) {
@@ -5660,7 +5962,7 @@ var Step2Controllo = function Step2Controllo(_ref57) {
       }, _callee24, null, [[3, 6]]);
     }));
     return function cambiaOp(_x26) {
-      return _ref71.apply(this, arguments);
+      return _ref80.apply(this, arguments);
     };
   }();
   var puoCambiareOp = !!onCambiaOp && !saving && !riepilogo && !(controllo && controllo.terminato);
@@ -6223,7 +6525,7 @@ var Step2Controllo = function Step2Controllo(_ref57) {
       spellCheck: true,
       lang: "it",
       "aria-label": "Descrizione anomalia ".concat(i + 1),
-      placeholder: "Cosa hai rilevato, dove si trova sul pezzo, misura rilevata e tolleranza\u2026",
+      placeholder: misureReport(a).length ? 'Nota facoltativa su questa misura del report. Per un altro difetto usa «+ Nuova anomalia».' : 'Cosa hai rilevato, dove si trova sul pezzo, misura rilevata e tolleranza…',
       value: a.testo,
       onChange: function onChange(e) {
         return updAnomalia(i, {
@@ -6246,7 +6548,28 @@ var Step2Controllo = function Step2Controllo(_ref57) {
           testo: [a.testo.trim()].concat(_toConsumableArray(righe)).filter(Boolean).join('\n')
         });
       }
-    }), tokens.length > 1 && function () {
+    }), function () {
+      var doppia = righeDoppie(editor.anomalie, tokens).find(function (d) {
+        return d.i === i;
+      });
+      if (doppia) return /*#__PURE__*/React.createElement("div", {
+        className: "sn-warn",
+        role: "status"
+      }, "\u26A0 Quota gi\xE0 inserita dal report CMM (", doppia.con.length === 1 ? 'anomalia' : 'anomalie', " ", doppia.con.slice(0, 8).map(function (j) {
+        return j + 1;
+      }).join(', '), doppia.con.length > 8 ? '…' : '', "): non serve riscriverla a mano.");
+      var senza = serialiSenzaValore(a, tokens);
+      return senza.length > 0 && /*#__PURE__*/React.createElement("div", {
+        className: "sn-warn",
+        role: "status"
+      }, "\u26A0 Una sola misura per pi\xF9 pezzi: manca il valore di ", comprimiTokens(senza).slice(0, 6).join(', '), comprimiTokens(senza).length > 6 ? '…' : '', ".", ' ', /*#__PURE__*/React.createElement("button", {
+        type: "button",
+        className: "link-btn",
+        onClick: function onClick() {
+          return scriviPerPezzo(i);
+        }
+      }, "Scrivi il valore di ogni pezzo"));
+    }(), tokens.length > 1 && function () {
       var selSet = new Set(a.sel.map(function (t) {
         return t.toLowerCase();
       }));
@@ -6281,10 +6604,10 @@ var Step2Controllo = function Step2Controllo(_ref57) {
           var idx = Number(chip.getAttribute('data-sn-idx'));
           if (idx === d.last) return;
           // Anche i chip saltati con un movimento veloce: tutto il tratto fra l'ultimo e questo.
-          var _ref72 = idx > d.last ? [d.last, idx] : [idx, d.last],
-            _ref73 = _slicedToArray(_ref72, 2),
-            da = _ref73[0],
-            a2 = _ref73[1];
+          var _ref81 = idx > d.last ? [d.last, idx] : [idx, d.last],
+            _ref82 = _slicedToArray(_ref81, 2),
+            da = _ref82[0],
+            a2 = _ref82[1];
           impostaSeriali(i, tokens.slice(da, a2 + 1), d.mode);
           d.last = idx;
         }
@@ -6460,7 +6783,49 @@ var Step2Controllo = function Step2Controllo(_ref57) {
     className: "btn-primary",
     onClick: confermaScopertiESalva,
     disabled: saving
-  }, "Salva comunque"))), confirmRipetuti && /*#__PURE__*/React.createElement("div", {
+  }, "Salva comunque"))), confirmDubbi && /*#__PURE__*/React.createElement("div", {
+    className: "confirm-box",
+    role: "alertdialog",
+    "aria-label": "Righe da rivedere"
+  }, confirmDubbi.doppie.length > 0 && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("strong", null, confirmDubbi.doppie.length === 1 ? 'Una riga scritta a mano ripete' : "".concat(confirmDubbi.doppie.length, " righe scritte a mano ripetono"), " quote gi\xE0 inserite dal report CMM:")), confirmDubbi.doppie.slice(0, 8).map(function (d) {
+    return /*#__PURE__*/React.createElement("div", {
+      key: d.key
+    }, "Anomalia ", d.i + 1, " \xAB", ((editor.anomalie[d.i] || {}).testo || '').trim().split('\n')[0].slice(0, 80), "\xBB \xE8 gi\xE0 nel", d.con.length === 1 ? 'l’anomalia' : 'le anomalie', " ", d.con.slice(0, 8).map(function (j) {
+      return j + 1;
+    }).join(', '), d.con.length > 8 ? '…' : '');
+  }), /*#__PURE__*/React.createElement("div", null, "Se restano, il capocommessa deve decidere pi\xF9 volte sullo stesso difetto.", confirmDubbi.doppie.some(function (d) {
+    return ((editor.anomalie[d.i] || {}).files || []).length;
+  }) ? ' Le righe con allegati non si tolgono da sole: spostali prima sulla riga del report.' : '')), confirmDubbi.senzaValori.length > 0 && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("strong", null, "Una sola misura per pi\xF9 pezzi:"), " chi decide non sa quanto misura ogni S/N."), confirmDubbi.senzaValori.slice(0, 8).map(function (x) {
+    return /*#__PURE__*/React.createElement("div", {
+      key: x.i
+    }, "Anomalia ", x.i + 1, ": manca il valore di ", x.sn.length, " S/N. ", /*#__PURE__*/React.createElement("button", {
+      type: "button",
+      className: "link-btn",
+      onClick: function onClick() {
+        return scriviPerPezzo(x.i);
+      }
+    }, "Scrivi il valore di ogni pezzo"));
+  })), /*#__PURE__*/React.createElement("div", {
+    className: "action-bar"
+  }, /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    className: "btn-secondary",
+    onClick: function onClick() {
+      return setConfirmDubbi(null);
+    }
+  }, "Annulla, correggo"), /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    className: "btn-secondary",
+    onClick: confermaDubbiESalva,
+    disabled: saving
+  }, "Va bene cos\xEC: salva"), confirmDubbi.doppie.some(function (d) {
+    return !((editor.anomalie[d.i] || {}).files || []).length;
+  }) && /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    className: "btn-primary",
+    onClick: togliDoppieESalva,
+    disabled: saving
+  }, "Togli le righe doppie e salva"))), confirmRipetuti && /*#__PURE__*/React.createElement("div", {
     className: "confirm-box",
     role: "alertdialog",
     "aria-label": "Seriali gi\xE0 in un altro blocco"
@@ -6692,26 +7057,26 @@ var Step2Controllo = function Step2Controllo(_ref57) {
 
 /* ── App Root ── */
 var AperturaSegnalazione = function AperturaSegnalazione() {
-  var _useState159 = useState(1),
-    _useState160 = _slicedToArray(_useState159, 2),
-    step = _useState160[0],
-    setStep = _useState160[1];
-  var _useState161 = useState(null),
-    _useState162 = _slicedToArray(_useState161, 2),
-    selectedOp = _useState162[0],
-    setSelectedOp = _useState162[1];
-  var _useState163 = useState(0),
+  var _useState163 = useState(1),
     _useState164 = _slicedToArray(_useState163, 2),
-    formKey = _useState164[0],
-    setFormKey = _useState164[1];
+    step = _useState164[0],
+    setStep = _useState164[1];
   var _useState165 = useState(null),
     _useState166 = _slicedToArray(_useState165, 2),
-    clona = _useState166[0],
-    setClona = _useState166[1];
-  var _useState167 = useState(CLONA_PARAMS ? 'loading' : ''),
+    selectedOp = _useState166[0],
+    setSelectedOp = _useState166[1];
+  var _useState167 = useState(0),
     _useState168 = _slicedToArray(_useState167, 2),
-    clonaStato = _useState168[0],
-    setClonaStato = _useState168[1];
+    formKey = _useState168[0],
+    setFormKey = _useState168[1];
+  var _useState169 = useState(null),
+    _useState170 = _slicedToArray(_useState169, 2),
+    clona = _useState170[0],
+    setClona = _useState170[1];
+  var _useState171 = useState(CLONA_PARAMS ? 'loading' : ''),
+    _useState172 = _slicedToArray(_useState171, 2),
+    clonaStato = _useState172[0],
+    setClonaStato = _useState172[1];
   useEffect(function () {
     if (!CLONA_PARAMS) return;
     getJson("".concat(API.clona, "?op_id=").concat(encodeURIComponent(CLONA_PARAMS.da), "&anomalie=").concat(CLONA_PARAMS.ids.join(',')), 'Anomalie da copiare').then(function (j) {
@@ -6755,15 +7120,15 @@ var AperturaSegnalazione = function AperturaSegnalazione() {
 
   // Link del promemoria (?controllo=<id>): riapre quel controllo; per un OP nuovo
   // non ancora creato l'OP si ricostruisce dai dati salvati nel controllo.
-  var _useState169 = useState(null),
-    _useState170 = _slicedToArray(_useState169, 2),
-    riprendiId = _useState170[0],
-    setRiprendiId = _useState170[1];
+  var _useState173 = useState(null),
+    _useState174 = _slicedToArray(_useState173, 2),
+    riprendiId = _useState174[0],
+    setRiprendiId = _useState174[1];
   useEffect(function () {
     var cid = new URLSearchParams(window.location.search).get('controllo');
     if (!cid || !/^\d+$/.test(cid)) return;
     getJson(urlFor(API.controllo_dettaglio, cid), 'Ripresa controllo').then(/*#__PURE__*/function () {
-      var _ref74 = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee25(j) {
+      var _ref83 = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee25(j) {
         var c, nuovo, opSel, list;
         return _regenerator().w(function (_context25) {
           while (1) switch (_context25.n) {
@@ -6816,7 +7181,7 @@ var AperturaSegnalazione = function AperturaSegnalazione() {
         }, _callee25);
       }));
       return function (_x27) {
-        return _ref74.apply(this, arguments);
+        return _ref83.apply(this, arguments);
       };
     }())["catch"](function () {});
   }, []);
