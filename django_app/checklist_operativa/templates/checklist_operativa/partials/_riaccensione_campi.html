@@ -1,0 +1,6 @@
+{# Campi «chi la riaccende» comuni alla conferma dello spegnimento e alla delega dalla pagina Riapertura. #}
+<label>Collega<select name="delegato" id="{{ prefisso }}-delegato">
+  <option value="">Scegli il collega…</option>
+  {% for p in scelta_form.fields.delegato.queryset %}<option value="{{ p.pk }}">{{ p }}</option>{% endfor %}
+</select></label>
+<p class="co-small co-riga">Riceve la richiesta e deve accettare: fino ad allora la riaccensione non cambia mano. Chi risulta assente quel giorno non si può scegliere.</p>

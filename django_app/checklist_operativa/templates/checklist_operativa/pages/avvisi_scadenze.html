@@ -2,7 +2,7 @@
 {% load static %}
 {% block title %}Allarme delle voci con data · Checklist chiusura{% endblock %}
 {% block extra_head %}
-<link rel="stylesheet" href="{% static 'checklist_operativa/css/checklist.css' %}?v=20261210a">
+<link rel="stylesheet" href="{% static 'checklist_operativa/css/checklist.css' %}?v=20261229a">
 <style>
 .co-imp{display:grid;gap:14px;max-width:860px}
 .co-imp fieldset{border:1px solid var(--border);border-radius:12px;padding:12px 16px;margin:0;display:grid;gap:12px;background:var(--surface)}
@@ -43,7 +43,7 @@
     <legend>Tempi</legend>
     <label class="co-check-row">{{ form.scadenze_attive }} {{ form.scadenze_attive.label }}</label>
     <div class="co-imp-riga">
-      {% for f in form %}{% if f.name in "ora_promemoria ora_se_manca sollecito_dopo_min allarme_dopo_min allarme_ripeti_min allarme_max" %}
+      {% for f in form %}{% if f.name in "ora_promemoria ora_se_manca sollecito_dopo_min allarme_dopo_min allarme_ripeti_min allarme_max riapertura_sollecito_min riapertura_allarme_min" %}
       <label>{{ f.label }}{{ f }}{% if f.help_text %}<span class="co-imp-help">{{ f.help_text }}</span>{% endif %}{% for e in f.errors %}<span class="co-err">{{ e }}</span>{% endfor %}</label>
       {% endif %}{% endfor %}
     </div>

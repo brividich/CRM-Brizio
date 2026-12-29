@@ -6,13 +6,18 @@
       <span class="ma-title">{{ voce.descrizione|linebreaksbr }}</span>
       <span class="ma-meta">
         {% if voce.come_vice %}Titolare: {{ voce.responsabile|default:"non assegnato" }}{% endif %}
-        {% if voce.confermato %}{% if voce.come_vice %} · {% endif %}{{ voce.descrizione_esito }}{% if voce.note %} · {{ voce.note }}{% endif %}{% endif %}
+        {% if voce.confermato %}{% if voce.come_vice %} · {% endif %}{{ voce.descrizione_esito }}{% endif %}{% if voce.note %}{% if voce.confermato or voce.come_vice %} · {% endif %}{{ voce.note }}{% endif %}
+        {% if voce.rientro and not voce.non_serve %}{% if voce.confermato or voce.note or voce.come_vice %} · {% endif %}{% if voce.rientro.fatta %}Già riaccesa{% elif not voce.confermato %}Da riaccendere al rientro{% else %}Al rientro: <b>{{ voce.rientro.responsabile|default:"nessuno" }}</b>{% if voce.rientro.delega_a %}, chiesto a {{ voce.rientro.delega_a }}{% endif %}{% endif %}{% endif %}
       </span>
       {% include "checklist_operativa/partials/_da_fare_il.html" with v=voce %}
     </span>
   </div>
   {% if not evento.is_chiusa %}
   <span class="ma-side co-side-ecc">
+    {% if voce.rientro and not voce.confermato %}
+    <button type="button" class="ma-btn ma-btn--ok" data-co-rientro data-url="{% url 'checklist_operativa:conferma' voce.pk %}"
+            data-voce="{{ voce.descrizione|truncatechars:120 }}" data-testo="{{ voce.rientro.titolo }}" data-entro="{{ voce.rientro.limite|date:'Y-m-d\TH:i' }}">Confermo</button>
+    {% else %}
     <form class="co-row-form" method="post" action="{% url 'checklist_operativa:conferma' voce.pk %}"
           hx-post="{% url 'checklist_operativa:conferma' voce.pk %}" hx-target="#co-main" hx-select="#co-main" hx-swap="outerHTML" hx-disabled-elt="find button">
       {% csrf_token %}
@@ -25,7 +30,9 @@
       <button type="submit" class="ma-btn ma-btn--ok">Confermo</button>
       {% endif %}
     </form>
+    {% endif %}
     {% if not voce.confermato %}
+    <button type="button" class="ma-btn" data-co-rimanda data-url="{% url 'checklist_operativa:conferma' voce.pk %}" data-voce="{{ voce.descrizione|truncatechars:120 }}">Rimanda</button>
     <button type="button" class="ma-btn" data-co-ecc data-url="{% url 'checklist_operativa:conferma' voce.pk %}" data-azione="non_serve"
             data-titolo="Non serve questa volta" data-etichetta="Perché non serve per questa chiusura? (obbligatorio)"
             data-voce="{{ voce.descrizione|truncatechars:120 }}" data-info="La voce si chiude senza risultare fatta. Chi ha creato la chiusura riceve una notifica.">Non serve</button>

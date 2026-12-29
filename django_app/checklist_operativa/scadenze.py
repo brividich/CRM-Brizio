@@ -57,9 +57,12 @@ def _persone(voce, *, vice: bool) -> list:
     return persone
 
 
-def destinatari_allarme(voce, cfg) -> tuple[list, list[str]]:
-    """``(persone dell'anagrafica, indirizzi liberi)`` che ricevono l'allarme della voce."""
-    persone = _persone(voce, vice=True)
+def destinatari_allarme(voce, cfg, persone=None) -> tuple[list, list[str]]:
+    """``(persone dell'anagrafica, indirizzi liberi)`` che ricevono l'allarme della voce.
+
+    ``persone``: chi deve agire, se non sono responsabile e vice della voce (riaccensioni).
+    """
+    persone = _persone(voce, vice=True) if persone is None else list(persone)
     visti = {p.pk for p in persone}
     for p in cfg.allarme_altri.all():
         if p.pk not in visti:
@@ -75,18 +78,20 @@ def destinatari_allarme(voce, cfg) -> tuple[list, list[str]]:
     return persone, indirizzi
 
 
-def _notifica(persone, tipo: str, testo: str, evento) -> int:
+def _notifica(persone, tipo: str, testo: str, evento, *, path: str = "") -> int:
     from core.notifiche import invia_notifica
 
     n = 0
     for p in persone:
         if getattr(p, "utente_id", None):
-            invia_notifica(p.utente_id, tipo, testo[:500], _path(evento))
+            invia_notifica(p.utente_id, tipo, testo[:500], path or _path(evento))
             n += 1
     return n
 
 
-def _mail(evento, tipo: str, oggetto: str, testo: str, persone, indirizzi_extra=(), *, allarme: bool = False) -> int:
+def _mail(evento, tipo: str, oggetto: str, testo: str, persone, indirizzi_extra=(), *, allarme: bool = False,
+          path: str = "", fascia: str = "ALLARME: voce della checklist non confermata",
+          pulsante: str = "Apri la checklist e conferma", n_voci: int = 1) -> int:
     from core.accounts.portal_links import portal_link
     from core.email_utils import email_cta, send_hub_mail, text_to_html
 
@@ -96,7 +101,7 @@ def _mail(evento, tipo: str, oggetto: str, testo: str, persone, indirizzi_extra=
     for p in persone:
         indirizzo = _indirizzo(p)
         if not indirizzo:
-            _registra_invio(evento, tipo, p, "", ChiusuraInvio.ESITO_SENZA_INDIRIZZO, 1)
+            _registra_invio(evento, tipo, p, "", ChiusuraInvio.ESITO_SENZA_INDIRIZZO, n_voci)
             continue
         destinatari.append((str(p), indirizzo))
     destinatari += [(i, i) for i in indirizzi_extra if i.lower() not in {d[1].lower() for d in destinatari}]
@@ -105,11 +110,11 @@ def _mail(evento, tipo: str, oggetto: str, testo: str, persone, indirizzi_extra=
     fragment = ""
     if allarme:
         fragment += (f'<div style="margin:0 0 14px;padding:12px 14px;border-left:6px solid {ROSSO};background:{ROSSO_SFONDO};'
-                     f'border-radius:6px;font-weight:800;font-size:16px;color:{ROSSO};">ALLARME: voce della checklist non confermata</div>')
+                     f'border-radius:6px;font-weight:800;font-size:16px;color:{ROSSO};">{fascia}</div>')
     fragment += text_to_html(testo)
-    link = portal_link(_path(evento))
+    link = portal_link(path or _path(evento))
     if link:
-        fragment += email_cta("Apri la checklist e conferma", link)
+        fragment += email_cta(pulsante, link)
     esito = ChiusuraInvio.ESITO_INVIATA
     try:
         send_hub_mail(oggetto, testo, [d[1] for d in destinatari], title=oggetto, email_type="Checklist Operativa",
@@ -119,11 +124,11 @@ def _mail(evento, tipo: str, oggetto: str, testo: str, persone, indirizzi_extra=
         logger.exception("Checklist: mail «%s» non partita", oggetto)
         esito = ChiusuraInvio.ESITO_ERRORE
     for nome, indirizzo in destinatari:
-        _registra_invio(evento, tipo, nome, indirizzo, esito, 1)
+        _registra_invio(evento, tipo, nome, indirizzo, esito, n_voci)
     return len(destinatari) if esito == ChiusuraInvio.ESITO_INVIATA else 0
 
 
-def _teams(cfg, oggetto: str, testo: str, indirizzi: list[str], evento) -> int:
+def _teams(cfg, oggetto: str, testo: str, indirizzi: list[str], evento, *, path: str = "") -> int:
     """Messaggio sul flusso Teams di Automazioni, come l'allarme degli Asset critici (uno per destinatario)."""
     ep = cfg.teams_endpoint if cfg.teams_endpoint_id else None
     if ep is None or not ep.is_active or not ep.endpoint_url:
@@ -132,7 +137,8 @@ def _teams(cfg, oggetto: str, testo: str, indirizzi: list[str], evento) -> int:
 
     from automazioni.services import _http_response_error, _perform_http_request
 
-    pagina = portal_link(_path(evento)) or _path(evento)
+    path = path or _path(evento)
+    pagina = portal_link(path) or path
     inviati = 0
     for email in indirizzi:
         try:
@@ -249,6 +255,16 @@ def controlla(adesso=None) -> dict:
         except Exception:  # noqa: BLE001 - una voce rotta non ferma le altre
             logger.exception("Checklist: avvisi della voce %s non partiti", voce.pk)
     return esito
+
+
+def assenti_alla_chiusura(evento, voci) -> list:
+    """Responsabili di voci ancora aperte che il primo giorno di chiusura risultano assenti e non hanno un vice."""
+    from .riapertura import assenze_il
+
+    persone = {v.responsabile_id: v.responsabile for v in voci
+               if v.responsabile_id and not v.confermato and not v.vice_responsabili.all()}
+    assenti = assenze_il(evento.data_inizio, persone)
+    return [persone[pk] for pk in persone if assenti.get(pk) == "assente"]
 
 
 def allarmi_attivi_per(legacy_user_id) -> list[ChiusuraVoce]:

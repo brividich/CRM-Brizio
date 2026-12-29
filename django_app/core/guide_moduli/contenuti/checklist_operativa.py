@@ -3,7 +3,7 @@ GUIDA = {
     "titolo": "Checklist operativa",
     "area": "Produzione e operations",
     "sintesi": "La checklist di chiusura aziendale (ferie, Natale): ognuno conferma i compiti che gli sono assegnati.",
-    "parole": "checklist chiusura ferie natale compiti conferma mansioni vice sollecito archiviazione automatica completata pdf invito mail link smartphone telefono avanzamento per conto le mie attività l'ho fatta io non serve questa volta non necessaria eccezione collega in diretta live tempo reale promemoria automatici giorni registro mail inviate destinatari senza indirizzo da fare il data ora orario scadenza in ritardo rosso allarme sollecito cancello sabato teams per giorno soglie",
+    "parole": "checklist chiusura ferie natale compiti conferma mansioni vice sollecito archiviazione automatica completata pdf invito mail link smartphone telefono avanzamento per conto le mie attività l'ho fatta io non serve questa volta non necessaria eccezione collega in diretta live tempo reale promemoria automatici giorni registro mail inviate destinatari senza indirizzo da fare il data ora orario scadenza in ritardo rosso allarme sollecito cancello sabato teams per giorno soglie riapertura rientro riaccendere riaccensione ripartenza a freddo delega delegato rimanda rimandare",
     "url": "checklist_operativa:gestione",
     "prefissi": ("/checklist-operativa/",),
     "uso": [
@@ -41,6 +41,36 @@ GUIDA = {
             ],
         },
         {
+            "id": "riapertura",
+            "titolo": "Riaccendere al rientro (Riapertura)",
+            "blocchi": [
+                ("p", "Le voci che spengono o chiudono qualcosa sono segnate «Da riaccendere al rientro». Quando premi «Confermo» "
+                      "il portale chiede subito chi se ne occupa al rientro."),
+                ("passi", [
+                    "Scegli «Me ne occupo io» oppure «Delego un collega, quel giorno non ci sono» e indica chi.",
+                    "Controlla «Entro quando»: è già compilato con l'orario del rientro meno l'anticipo dell'impianto. Aggiungi una nota se serve.",
+                    "Premi «Confermo». Il collega delegato riceve notifica e mail e risponde «Accetto» o «Non posso»: finché non accetta, resta a te.",
+                    "Al rientro apri «Riapertura» (o la mail) e premi «Riacceso» appena fatto.",
+                ]),
+                ("p", "La pagina «Riapertura» mostra le voci in ordine di orario: in cima, in rosso, le «Scoperte» (nessuno se ne occupa, "
+                      "o chi doveva quel giorno risulta assente), poi «Stato da verificare» (lo spegnimento non è mai stato confermato: "
+                      "controlla se l'impianto è acceso), «Da riaccendere», «Riaccese» e «Rimaste accese» (alla chiusura era «Non serve»)."),
+                ("p", "Su una voce scoperta chiunque può premere «Me ne occupo io». «Riacceso» lo può premere anche un collega: "
+                      "resta scritto chi l'ha fatto e chi doveva occuparsene riceve una notifica."),
+                ("p", "Ricevi un elenco l'ultimo giorno di lavoro prima della chiusura e un promemoria la mattina del rientro, almeno un'ora "
+                      "prima dell'orario. Se non è confermato, di serie dopo 15 minuti parte il sollecito e dopo 30 l'ALLARME."),
+            ],
+        },
+        {
+            "id": "rimanda",
+            "titolo": "Rimandare una voce",
+            "blocchi": [
+                ("p", "La voce va fatta, ma un altro giorno (es. il cancello si chiude sabato)? Premi «Rimanda», scegli il giorno e scrivi "
+                      "il motivo. La voce resta da confermare e quel giorno ricevi promemoria, sollecito e ALLARME. "
+                      "Non usare «Non serve»: la voce risulterebbe a posto e nessuno la controllerebbe più."),
+            ],
+        },
+        {
             "id": "diretta",
             "titolo": "Seguire la chiusura «In diretta»",
             "blocchi": [
@@ -64,8 +94,11 @@ GUIDA = {
                 ("passi", [
                     "Apri «Configurazione» e clicca «+ Nuova mansione».",
                     "Scrivi il compito, scegli il reparto dal catalogo, il responsabile ed eventuali vice.",
+                    "Se spegne o chiude qualcosa spunta «Da riaccendere al rientro», scrivi cosa fare e quanto prima dell'apertura (minuti): "
+                    "120 = pronto 2 ore prima.",
                     "Salva. Il compito sarà copiato in ogni nuova chiusura.",
                 ]),
+                ("p", "Sopra la tabella è scritto quante mansioni attive non hanno un vice: se il responsabile manca, nessuno le conferma."),
             ],
         },
         {
@@ -74,6 +107,8 @@ GUIDA = {
             "blocchi": [
                 ("passi", [
                     "In «Configurazione» clicca «+ Nuovo evento», indica nome e date.",
+                    "«Giorno di riapertura»: vuoto = il primo giorno lavorativo dopo la fine. Con «Ora di riapertura» (di serie 7:30) "
+                    "decide gli orari delle riaccensioni; si cambiano anche dopo, dalla pagina «Riapertura» con «Giorno e ora del rientro».",
                     "Clicca «Crea evento e genera checklist»: i compiti attivi vengono creati subito.",
                     "Per un compito in più usa «+ Aggiungi voce» nella scheda dell'evento.",
                     "A chiusura finita clicca «Chiudi e archivia»: diventa archivio. Si può riaprire con «Riapri».",
@@ -106,7 +141,8 @@ GUIDA = {
                     "l'archiviazione automatica ma nel PDF resta separata. «Rimetti da fare» la riapre.",
                     "Le voci senza responsabile sono segnalate in rosso: nessuno le riceve, assegnale con «Modifica».",
                 ]),
-                ("p", "«Proposte in attesa» raccoglie i compiti proposti dai dipendenti: «Conferma decisione» li accetta o li scarta."),
+                ("p", "«Proposte in attesa» raccoglie i compiti proposti dai dipendenti: «Conferma decisione» li accetta o li scarta. "
+                      "Chi ha creato la chiusura riceve notifica e mail a ogni nuova proposta."),
                 ("p", "«Storico» mostra le chiusure con la percentuale completata e il PDF da archiviare."),
             ],
         },
@@ -122,7 +158,9 @@ GUIDA = {
                     "Clicca «Modifica» nel riquadro: si apre il popup «Mail e avvisi».",
                     "«Promemoria automatici»: accendili o spegnili e scrivi i giorni prima dell'inizio, separati da virgola "
                     "(0 = il giorno stesso, massimo 60). Partono una volta al giorno, al mattino, solo a chi ha voci da fare. "
-                    "Con «Mandali anche ai vice» li ricevono anche i vice.",
+                    "Con «Mandali anche ai vice» li ricevono anche i vice. «Continua anche a chiusura iniziata» li ripete il giorno dopo "
+                    "l'inizio, il giorno del rientro e poi una volta a settimana per 4 settimane. Una chiusura creata il giorno stesso, "
+                    "a giro del mattino già passato, manda comunque il promemoria circa 3 ore dopo.",
                     "«A checklist completa»: chi l'ha creata, tutti i responsabili e i vice, altre persone dell'anagrafica "
                     "(es. direzione o HSE) e altri indirizzi email (caselle condivise), uno per riga o separati da virgola.",
                     "«Salva». Se un giorno o un indirizzo non è valido il popup resta aperto con l'errore accanto al campo.",

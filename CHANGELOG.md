@@ -9,6 +9,15 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Checklist chiusura: riapertura con deleghe, rimandi e promemoria che non si perdono (29/12/2026)
+- **Riapertura** (`/checklist-operativa/riapertura/`): cosa riaccendere al rientro, chi e entro che ora, in ordine di orario; in rosso le voci scoperte, a parte quelle il cui spegnimento non è mai stato confermato (`checklist_operativa/riapertura.py`, `models.py`, `views.py`, `pages/riapertura.html`).
+- **Chi riaccende si decide alla chiusura**: confermando lo spegnimento si sceglie «Me ne occupo io» o si delega un collega, che deve accettare. Chi risulta assente quel giorno (da Assenze, senza mostrare il tipo) non si può delegare.
+- **Avvisi al rientro**: elenco l'ultimo giorno di lavoro, promemoria almeno un'ora prima, sollecito dopo 15 minuti e ALLARME dopo 30 (soglie nelle impostazioni), anche nella striscia rossa (`core/context_processors.py`).
+- **«Rimanda»**: giorno e motivo obbligatori, al posto di chiudere con «Non serve» una voce ancora da fare.
+- **Promemoria**: continuano dopo l'inizio della chiusura e partono anche se la chiusura nasce il giorno stesso dopo le 7:15 (a Natale non ne era partito nessuno).
+- **Chi gestisce viene avvisato** delle nuove proposte, delle voci senza vice e dei responsabili assenti.
+- Migrazioni `checklist_operativa` 0010 e 0011 (spunta 15 mansioni storiche «Da riaccendere»); serve `collectstatic`. Test: `checklist_operativa/tests_riapertura.py`.
+
 ### Audit e MOD.174: osservazioni, responsabile, scadenze e solleciti (29/12/2026)
 - **Osservazioni nel MOD.174**: anche le osservazioni degli audit interni creano la voce del registro (tipo OFI, testo «[Osservazione]»); serve il responsabile, la scadenza è facoltativa (`services/audit.py`, `services/audit_automation.py`).
 - **Il responsabile del rilievo è un utente anche nel MOD.174**: prima arrivava solo il nome, quindi la voce non compariva in «Le mie voci».
