@@ -445,6 +445,9 @@ SEZIONI: list[dict] = [
                 "«@» e il nome avvisano una persona: notifica subito nel portale e mail. Anche chi ha l'anomalia in carico "
                 "riceve la mail: una sola per OP, 10 minuti dopo l'ultimo messaggio (al massimo un'ora), senza quelli che ha già "
                 "letto. Chi non vede l'OP non viene avvisato, e la pagina te lo dice. Le note interne non avvisano nessuno.",
+                "Accanto a «Invia» leggi a chi arriva la mail; i pulsanti «@Nome» sopra il testo propongono chi citare: capocommessa, chi ha segnalato l'anomalia, chi l'ha chiusa.",
+                "Su un'anomalia chiusa la mail va a quelle stesse persone, ma il messaggio non la rimette in lavorazione: "
+                "se c'è ancora da fare premi «Riapri anomalia», se c'è solo da correggere testo o note «Correggi (resta chiusa)».",
                 "«Parlane», accanto a una quota del report CMM o al titolo di una sezione, la cita nel messaggio: chi legge "
                 "apre da lì l'analisi della quota o il punto del dettaglio.",
                 "«Affida come compito», accanto a un messaggio, lo passa a una persona con una scadenza: l'anomalia è in "
@@ -585,6 +588,10 @@ SEZIONI: list[dict] = [
                 "Un'anomalia chiusa si riapre con «Riapri anomalia» nel riquadro verde in alto: il pulsante c'è per il "
                 "capocommessa, il CAR, il controllore che l'ha segnalata e chi può modificare l'OP. Torna aperta e "
                 "«In attesa»; la riapertura resta nella «Cronologia azioni».",
+                "Per correggere un'anomalia chiusa senza riaprirla c'è «✎ Correggi (resta chiusa)» nello stesso riquadro: "
+                "il controllore (chi l'ha inserita o ha fatto il controllo) corregge il testo della segnalazione, il "
+                "capocommessa le note; serve il motivo. L'anomalia resta chiusa e nella «Cronologia azioni» restano "
+                "prima → dopo, chi e il motivo. Gli allegati si aggiungono dal riquadro «Allegati».",
                 "«Elimina» e «✂ Taglia» nella card «Segnalazione»: «Elimina» c'è solo per chi ha inserito l'anomalia, "
                 "«Taglia» anche per chi può modificare l'OP. «Taglia» sposta l'anomalia su un altro S/N dello stesso OP "
                 "o su un altro OP (scrivi OP e S/N; i S/N noti dell'OP vengono proposti). Su un altro OP "
@@ -751,7 +758,8 @@ SEZIONI: list[dict] = [
                  "che apre l'OP."),
                 ("Anomalie affidate", "chi riceve un'anomalia ha subito la notifica; la mail parte dopo 10 minuti senza "
                  "altre affidate ed è una sola per persona e OP."),
-                ("Messaggi della conversazione", "a chi è citato con «@nome» e a chi ha l'anomalia in carico: una mail sola "
+                ("Messaggi della conversazione", "a chi è citato con «@nome» e a chi ha l'anomalia in carico; se è chiusa, al "
+                 "capocommessa, a chi l'ha segnalata e a chi l'ha chiusa. Accanto a «Invia» leggi a chi arriva: una mail sola "
                  "per OP, 10 minuti dopo l'ultimo messaggio, insieme alle anomalie affidate; i messaggi già letti non partono. «Rispondi» apre la conversazione senza accesso. Chi è citato riceve anche la notifica nel portale, pure se le ha spente nelle sue preferenze."),
                 ("Richieste di informazioni e compiti", "mail subito a chi deve rispondere o fare il compito, e a chi ha "
                  "chiesto quando arriva la risposta o il compito è fatto."),

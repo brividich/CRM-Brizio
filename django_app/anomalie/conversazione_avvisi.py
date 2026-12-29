@@ -1,4 +1,5 @@
-"""Avvisi dei messaggi della conversazione: chi è citato con @nome e chi ha l'anomalia in carico.
+"""Avvisi dei messaggi della conversazione: chi è citato con @nome e chi ha l'anomalia in carico
+(da chiusa non è in carico a nessuno: capocommessa, chi l'ha segnalata e chi l'ha chiusa).
 
 La mail è quella unica per persona e OP delle anomalie affidate (``incaricati.invia_affidate_in_attesa``):
 qui si mettono in coda le righe e si scrive il testo. Le note interne non avvisano nessuno.
@@ -80,8 +81,69 @@ def _in_carico(anomalia_id: int, op_id: str, row: dict) -> list[int]:
     return list(dict.fromkeys(out))
 
 
+def _chi_ha_chiuso(anomalia_id: int) -> int | None:
+    from django.db.models import Q
+
+    from .mail_action_models import AnomaliaActionLog
+
+    return (AnomaliaActionLog.objects.filter(anomalia_id=anomalia_id, legacy_user_id__isnull=False)
+            .filter(Q(action="chiudi") | Q(new_status="Chiusa")).exclude(action="corretta")
+            .order_by("-created_at", "-id").values_list("legacy_user_id", flat=True).first())
+
+
+def _interessati(anomalia_id, op_id: str, *, chiusa: bool) -> list[tuple[str, int]]:
+    """``[(ruolo, utenti.id)]`` senza doppioni: capocommessa, chi l'ha segnalata e, se è chiusa, chi l'ha chiusa."""
+    from .qualita_mail import _destinatari_legacy
+
+    ruoli = ["cc", "controllore"] if anomalia_id else ["cc"]
+    out = [(r, int(u.pk)) for r, u in _destinatari_legacy(int(anomalia_id or 0), op_id, ruoli)]
+    if anomalia_id and chiusa:
+        uid = _chi_ha_chiuso(int(anomalia_id))
+        # Può aver cambiato ruolo da quando l'ha chiusa: il testo va solo a chi vede ancora l'OP.
+        if uid is not None and all(uid != x for _r, x in out) and vede_op(uid, op_id):
+            out.append(("chiusura", int(uid)))
+    unici: dict[int, str] = {}
+    for r, uid in out:
+        unici.setdefault(uid, r)
+    return [(r, uid) for uid, r in unici.items()]
+
+
+def _senza_citazione(anomalia_id, op_id: str, row: dict | None) -> list[int]:
+    """``utenti.id`` di chi riceve la mail di un messaggio anche se non è citato."""
+    if not anomalia_id or row is None:
+        return []
+    if row.get("chiudere"):
+        return [uid for _r, uid in _interessati(anomalia_id, op_id, chiusa=True)]
+    return _in_carico(int(anomalia_id), op_id, row)
+
+
+ETICHETTE_INTERESSATI = {"cc": "capocommessa", "controllore": "l'ha segnalata", "chiusura": "l'ha chiusa"}
+
+
+def destinatari(request, anomalia_id, op_id: str, row: dict | None) -> dict:
+    """Per chi sta per scrivere: ``mail`` = nomi di chi riceve comunque la mail, ``suggeriti`` = persone
+    da citare con un clic. Chi scrive non compare."""
+    from .automazioni_service import contatto_operatore
+    from .incaricati import persona, puo_essere_citato
+    from .views import _request_legacy_user_id
+
+    me = _request_legacy_user_id(request)
+    me = int(me) if me is not None else None
+    mail = []
+    for uid in _senza_citazione(anomalia_id, op_id, row):
+        if uid != me and contatto_operatore(uid)[0]:
+            mail.append((persona(uid) or {}).get("nome") or contatto_operatore(uid)[1])
+    suggeriti = []
+    for ruolo, uid in _interessati(anomalia_id, op_id, chiusa=bool((row or {}).get("chiudere"))):
+        p = persona(uid) if uid != me else None
+        if p and p.get("nome") and puo_essere_citato(uid):
+            suggeriti.append({"id": uid, "nome": p["nome"], "ruolo": ETICHETTE_INTERESSATI[ruolo]})
+    return {"mail": [n for n in dict.fromkeys(mail) if n], "suggeriti": suggeriti}
+
+
 def avvisa(request, m, row: dict | None) -> dict:
-    """Notifica subito a chi è citato, riga nella mail unica a citati e a chi ha l'anomalia in carico.
+    """Notifica subito a chi è citato, riga nella mail unica a citati e a chi ha l'anomalia in carico
+    (da chiusa: ``_interessati``). ``nessuno`` = il messaggio non avvisa proprio nessuno.
     Ritorna ``{"citati": [...], "non_vedono": [...]}`` e, se serve, ``solo_mail`` (notifiche
     spente per tutti dall'amministratore) e ``senza_avviso`` (né notifica né indirizzo mail). Mai bloccante."""
     from core.notifiche_meta import notifica_categoria
@@ -118,14 +180,20 @@ def avvisa(request, m, row: dict | None) -> dict:
             except Exception:
                 logger.warning("messaggi: notifica non creata messaggio=%s", m.pk, exc_info=True)
         persone = list(citati)
-        if m.anomalia_id and row is not None:
-            persone += [u for u in _in_carico(int(m.anomalia_id), m.op_id, row) if u not in persone]
+        chiusa = bool((row or {}).get("chiudere"))
+        persone += [u for u in _senza_citazione(m.anomalia_id, m.op_id, row) if u not in persone]
+        in_coda = 0
         for uid in persone:
             if (me is not None and uid == int(me)) or not contatto_operatore(uid)[0]:
                 continue
             AnomaliaAffidataInAttesa.objects.create(
                 legacy_user_id=uid, op_key=m.op_key, op_id=m.op_id, anomalia_id=m.anomalia_id, messaggio_id=m.pk,
-                da=m.autore_display, ruolo="citato" if uid in citati else "", verifica_incarico=False)
+                da=m.autore_display, ruolo="citato" if uid in citati else "chiusa" if chiusa else "",
+                verifica_incarico=False)
+            in_coda += 1
+        # Chi è citato ma non raggiungibile è già in «senza_avviso» o «non_vedono».
+        if not in_coda and not citati and not esito["non_vedono"]:
+            esito["nessuno"] = True
     except Exception:
         logger.warning("messaggi: avvisi non preparati messaggio=%s", m.pk, exc_info=True)
     return esito
@@ -177,17 +245,23 @@ def mail_messaggi(*, email: str, nome: str, op_id: str, righe: list) -> bool:
     cosa = cosa_msg + (f" e {'un’anomalia affidata' if affidate == 1 else f'{affidate} anomalie affidate'} a te" if affidate else "")
     codici = list(dict.fromkeys(x[0] for x in tabella))
     subject = f"[Novicrom Hub] OP {op_id}{' · ' + codici[0] if len(codici) == 1 else ''} — {cosa}"
-    perche = "ti hanno citato" if citato else "hai l'anomalia in carico"
+    # Anomalia chiusa: non è in carico a nessuno, la mail dice perché arriva e come riprenderla.
+    da_chiusa = any(r.ruolo == "chiusa" for r in righe) and all(r.ruolo == "chiusa" for r in righe if r.messaggio_id)
+    perche = ("ti hanno citato" if citato else "l'anomalia è chiusa e tu l'hai seguita" if da_chiusa and not affidate
+              else "hai l'anomalia in carico")
+    riprendi = "Se c'è ancora da lavorarci, aprila in Gestione anomalie e premi «Riapri anomalia»." if da_chiusa else ""
     lines = [f"{cosa[:1].upper() + cosa[1:]} sull'OP {op_id} ({perche}).", ""]
     lines += [f"  • {c} · {da}: {t}" for c, da, t in tabella]
     lines.append("")
+    if riprendi:
+        lines += [riprendi, ""]
     if link:
         lines.append(f"Rispondi qui (senza accesso): {link}")
     if portale:
         lines.append(f"{'Oppure in' if link else 'Leggi e rispondi in'} Gestione anomalie: {portale}")
     html = _render_mail(
         badge="Conversazione", eyebrow=f"OP {op_id}", title=f"{cosa[:1].upper() + cosa[1:]}",
-        intro=f"{'Buongiorno ' + nome + ', ' if nome else ''}{perche}: ecco cosa non hai ancora letto.",
+        intro=f"{'Buongiorno ' + nome + ', ' if nome else ''}{perche}: ecco cosa non hai ancora letto.{' ' + riprendi if riprendi else ''}",
         columns=["Anomalia", "Da", "Messaggio"], rows=tabella,
         cta_url=link or portale, cta_label="Rispondi" if link else "Leggi e rispondi",
         cta2_url=portale if link else "", cta2_label="Apri in Gestione anomalie",

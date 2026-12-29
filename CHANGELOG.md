@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Gestione anomalie: messaggi e correzioni sulle anomalie chiuse (29/12/2026)
+- **Messaggi che non avvisavano nessuno**: su un'anomalia chiusa, senza «@», la mail non partiva perché l'anomalia non è in carico a nessuno. Ora arriva al capocommessa dell'OP, a chi l'ha segnalata e a chi l'ha chiusa (escluso chi scrive), con l'indicazione di come riaprirla (`conversazione_avvisi.py`).
+- **La pagina lo dice prima dell'invio**: accanto a «Invia» c'è chi riceve la mail, o che così non avvisa nessuno; sopra il testo i pulsanti «@Nome» propongono capocommessa, chi ha segnalato e chi ha chiuso (`GET /api/anomalie/conversazione/destinatari`). Su un'anomalia chiusa si ricorda che il messaggio non la riapre.
+- **«Correggi» senza riaprire**: nel riquadro verde delle anomalie chiuse e fra le «Azioni» della conversazione. Il capocommessa (anche affidato) corregge testo e note, il controllore il testo; serve il motivo, l'anomalia resta chiusa e nel registro c'è «prima → dopo» (`correggi_chiusa.py`, `POST /api/anomalie/correggi-chiusa`). Per cambiare la decisione resta «Riapri anomalia».
+- Nessuna migrazione; serve `collectstatic` (bundle). Test: `tests_conversazione_fase2.py`, `tests_correggi_chiusa.py`.
+
 ### Assenze: un rifiuto resta un rifiuto (29/12/2026)
 - **Richieste rifiutate che in calendario risultavano approvate**: dopo l'invio, su SharePoint l'elemento prende lo stato «Approvato» anche se il portale ha mandato un rifiuto, e la lettura successiva riscriveva l'esito. Ora l'esito di una richiesta nata sul portale lo decide solo il portale (`assenze/views/_helpers.py`, `_esito_deciso_sul_portale`).
 - **Ripristino dei rifiuti già persi**: migrazione `assenze 0017` (`assenze/rifiuti_sovrascritti.py`), con riga nello storico della richiesta e senza mail.
