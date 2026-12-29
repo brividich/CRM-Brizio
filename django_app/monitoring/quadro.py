@@ -352,8 +352,6 @@ def _invii() -> Sezione:
         if isinstance(n, int):
             s.voci.append(Voce(etichetta, WARN if n else OK, f"{n} in errore" if n else "niente in sospeso", spieg, url))
 
-    conta("Assenze verso SharePoint", "Le assenze approvate scritte nella lista SharePoint.",
-          lambda: __import__("assenze.models", fromlist=["x"]).AssenzaSharePointOutbox.objects.exclude(ultimo_errore="").count())
     conta("Ticket verso SharePoint", "I cambi di stato dei ticket scritti su SharePoint.",
           lambda: __import__("tickets.models", fromlist=["x"]).TicketSharePointOutbox.objects.exclude(ultimo_errore="").count())
     conta("Notifiche delle anomalie", "Le mail di aggiornamento delle anomalie in attesa di partire.",

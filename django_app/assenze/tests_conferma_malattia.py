@@ -47,7 +47,7 @@ _PATCH_INVIO = [
     patch("assenze.views.richieste._resolve_nome_lookup_id", return_value=77),
     patch("assenze.views.richieste._resolve_request_display_name", return_value="Mario Rossi"),
     patch("assenze.views.richieste._richiedi_calendario"),
-    patch("assenze.views._helpers._sp_enqueue_upsert", return_value={"queued": False}),
+    
     patch("assenze.views._helpers._load_capi_options", return_value=[]),
     patch("assenze.views._helpers._validate_business_rules", return_value=(None, "")),
     patch("assenze.views._helpers._table_exists", return_value=True),

@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
-from django.http import HttpResponse, JsonResponse
+from django.http import HttpResponse
 from django.template.loader import render_to_string
 from django.core import mail
 from django.test import Client, RequestFactory, SimpleTestCase, TestCase, override_settings
@@ -18,10 +18,8 @@ from core.models import UserOnboarding
 from .views import (
     _build_submit_token,
     _certificazione_presenza_dipendenti_attivi,
-    _diagnose_sharepoint_sync_item,
     _fetch_first_row_from_cursor,
     _find_inserted_assenza_id,
-    _graph_delete,
     _insert_assenza,
     _insert_row_and_return_id,
     _load_capi_options,
@@ -32,8 +30,6 @@ from .views import (
     _resolve_capo_local_id_from_anagrafica_hr,
     _resolve_default_capo_for_user,
     _resolve_request_display_name,
-    _sp_fields_from_row,
-    _sp_item_to_local,
     _strip_tipo_metadata_from_motivazione,
     _tipo_for_display,
     _tipo_for_storage,
@@ -41,61 +37,6 @@ from .views import (
 )
 
 User = get_user_model()
-
-
-class SharePointStatusParsingTests(SimpleTestCase):
-    def _make_item(self, *, consenso="In attesa", moderation_status=None):
-        fields = {
-            "Consenso": consenso,
-            "CopiaNome": "Mario Rossi",
-            "emailesterna": "mario.rossi@example.local",
-            "Tipoassenza": "Permesso",
-            "Data_x0020_inizio": "2025-10-22T06:00:00.000Z",
-            "Datafine": "2025-10-23T14:00:00.000Z",
-        }
-        if moderation_status is not None:
-            fields["_ModerationStatus"] = moderation_status
-        return {
-            "id": "321",
-            "fields": fields,
-            "createdDateTime": "2025-10-20T08:00:00Z",
-            "lastModifiedDateTime": "2025-10-20T09:00:00Z",
-        }
-
-    def test_custom_consenso_wins_when_moderation_stays_pending(self):
-        _sp_id, data = _sp_item_to_local(self._make_item(consenso="Approvato", moderation_status="2"))
-        self.assertEqual(data["consenso"], "Approvato")
-        self.assertEqual(data["moderation_status"], 0)
-
-    def test_system_moderation_still_wins_when_it_is_final(self):
-        _sp_id, data = _sp_item_to_local(self._make_item(consenso="Approvato", moderation_status="1"))
-        self.assertEqual(data["consenso"], "Rifiutato")
-        self.assertEqual(data["moderation_status"], 1)
-
-    def test_custom_consenso_is_used_when_moderation_is_missing(self):
-        _sp_id, data = _sp_item_to_local(self._make_item(consenso="Rifiutato", moderation_status=None))
-        self.assertEqual(data["consenso"], "Rifiutato")
-        self.assertEqual(data["moderation_status"], 1)
-
-
-class SharePointDeleteTests(SimpleTestCase):
-    @patch("assenze.views._helpers._graph_headers", return_value={})
-    @patch("assenze.views._helpers._graph_base_url", return_value="https://graph.example/items")
-    @patch("assenze.views.requests.delete")
-    def test_graph_delete_treats_item_not_found_as_success(
-        self,
-        mock_delete,
-        _mock_base_url,
-        _mock_headers,
-    ):
-        mock_delete.return_value.status_code = 404
-        mock_delete.return_value.text = '{"error":{"code":"itemNotFound"}}'
-        mock_delete.return_value.json.return_value = {"error": {"code": "itemNotFound"}}
-
-        ok, err = _graph_delete("4018")
-
-        self.assertTrue(ok)
-        self.assertEqual(err, "")
 
 
 class AssenzeSqlServerInsertTests(SimpleTestCase):
@@ -243,76 +184,6 @@ class AssenzeTipoMappingTests(SimpleTestCase):
         self.assertEqual(_tipo_for_display("Altro", "[CERTIFICA_PRESENZA] Turno mattina"), "Certifica presenza")
         self.assertEqual(_strip_tipo_metadata_from_motivazione("[CERTIFICA_PRESENZA] Turno mattina"), "Turno mattina")
 
-    def test_graph_payload_restores_certifica_presenza_from_local_marker(self):
-        fields = _sp_fields_from_row(
-            {
-                "copia_nome": "Mario Rossi",
-                "email_esterna": "mario@example.com",
-                "tipo_assenza": "Certifica presenza",
-                "motivazione_richiesta": "[CERTIFICA_PRESENZA] Turno mattina",
-                "salta_approvazione": True,
-                "consenso": "Approvato",
-            }
-        )
-
-        self.assertEqual(fields["Tipoassenza"], "Certifica presenza")
-        self.assertEqual(fields["Motivazionerichiesta"], "Turno mattina")
-
-class SharePointSyncDiagnosticsTests(SimpleTestCase):
-    @patch("assenze.views._helpers._graph_get_item")
-    @patch("assenze.views._helpers._get_assenza")
-    def test_diagnostic_flags_sharepoint_pending_conflict(self, mock_get_assenza, mock_graph_get_item):
-        mock_get_assenza.return_value = {
-            "id": 7,
-            "sharepoint_item_id": "321",
-            "copia_nome": "Mario Rossi",
-            "data_inizio": None,
-            "data_fine": None,
-            "consenso": "Approvato",
-            "moderation_status": 0,
-        }
-        mock_graph_get_item.return_value = {
-            "id": "321",
-            "fields": {
-                "Consenso": "Approvato",
-                "_ModerationStatus": "2",
-            },
-        }
-
-        row = _diagnose_sharepoint_sync_item(7)
-
-        self.assertIsNotNone(row)
-        self.assertEqual(row["level"], "warn")
-        self.assertEqual(row["sp_resolved_status"], "Approvato")
-        self.assertIn("_ModerationStatus", row["diagnostic"])
-
-    @patch("assenze.views._helpers._graph_get_item")
-    @patch("assenze.views._helpers._get_assenza")
-    def test_diagnostic_reports_aligned_status(self, mock_get_assenza, mock_graph_get_item):
-        mock_get_assenza.return_value = {
-            "id": 8,
-            "sharepoint_item_id": "654",
-            "copia_nome": "Luca Bova",
-            "data_inizio": None,
-            "data_fine": None,
-            "consenso": "Rifiutato",
-            "moderation_status": 1,
-        }
-        mock_graph_get_item.return_value = {
-            "id": "654",
-            "fields": {
-                "Consenso": "Rifiutato",
-                "_ModerationStatus": "1",
-            },
-        }
-
-        row = _diagnose_sharepoint_sync_item(8)
-
-        self.assertIsNotNone(row)
-        self.assertEqual(row["level"], "ok")
-        self.assertEqual(row["sp_resolved_status"], "Rifiutato")
-
-
 # I cessati (data_cessazione) si leggono dal DB: qui nessuno è cessato.
 @patch("core.persone_tendine.cessati_anagrafica_ids", new=lambda: set())
 class CertificazionePresenzaDipendentiTests(SimpleTestCase):
@@ -393,8 +264,6 @@ class AssenzeSubmitTokenTests(TestCase):
         UserOnboarding.objects.create(user=self.user, completed=True, completed_at=timezone.now())
 
     @patch("assenze.views._helpers._template_perm_context", return_value={})
-    @patch("assenze.views._helpers._load_motivazioni_local", return_value=["Motivo"])
-    @patch("assenze.views._helpers._graph_get_motivazioni", return_value=[])
     @patch("assenze.views._helpers._load_capi_options", return_value=[])
     @patch("assenze.views._helpers._resolve_default_capo_for_user", return_value="")
     @patch("assenze.views._helpers._legacy_identity", return_value=("Mario Rossi", "mario@example.com", 77))
@@ -405,8 +274,6 @@ class AssenzeSubmitTokenTests(TestCase):
         _mock_identity,
         _mock_default_capo,
         _mock_capi,
-        _mock_graph_motivazioni,
-        _mock_local_motivazioni,
         _mock_template_ctx,
     ):
         self.client.force_login(self.user)
@@ -422,8 +289,6 @@ class AssenzeSubmitTokenTests(TestCase):
 
     @patch("assenze.views.richieste._resolve_request_display_name", return_value="Luca Bova")
     @patch("assenze.views._helpers._template_perm_context", return_value={})
-    @patch("assenze.views._helpers._load_motivazioni_local", return_value=["Motivo"])
-    @patch("assenze.views._helpers._graph_get_motivazioni", return_value=[])
     @patch("assenze.views._helpers._load_capi_options", return_value=[])
     @patch("assenze.views._helpers._resolve_default_capo_for_user", return_value="")
     @patch("assenze.views._helpers._legacy_identity", return_value=("L Bova", "l.bova@example.com", 77))
@@ -434,8 +299,6 @@ class AssenzeSubmitTokenTests(TestCase):
         _mock_identity,
         _mock_default_capo,
         _mock_capi,
-        _mock_graph_motivazioni,
-        _mock_local_motivazioni,
         _mock_template_ctx,
         _mock_display_name,
     ):
@@ -447,7 +310,6 @@ class AssenzeSubmitTokenTests(TestCase):
         self.assertContains(response, 'value="Luca Bova"')
 
     @patch("assenze.views.richieste._render_richiesta", return_value=HttpResponse("ok"))
-    @patch("assenze.views._helpers._graph_configured", return_value=False)
     @patch("assenze.views.richieste._insert_assenza", return_value=1)
     @patch("assenze.views.richieste._resolve_capo_local_id", return_value=None)
     @patch("assenze.views.richieste._resolve_capo_lookup_id", return_value=None)
@@ -466,7 +328,6 @@ class AssenzeSubmitTokenTests(TestCase):
         _mock_resolve_capo,
         _mock_resolve_capo_local,
         mock_insert,
-        _mock_graph_configured,
         _mock_render,
     ):
         csrf_client = Client(enforce_csrf_checks=True)
@@ -513,7 +374,6 @@ class AssenzeSubmitTokenTests(TestCase):
         self.assertEqual(response_missing_csrf.status_code, 403)
 
     @patch("assenze.views.richieste._render_richiesta", return_value=HttpResponse("ok"))
-    @patch("assenze.views._helpers._graph_configured", return_value=False)
     @patch("assenze.views.richieste._insert_assenza", return_value=1)
     @patch("assenze.views.richieste._resolve_capo_local_id", return_value=None)
     @patch("assenze.views.richieste._resolve_capo_lookup_id", return_value=None)
@@ -534,7 +394,6 @@ class AssenzeSubmitTokenTests(TestCase):
         _mock_resolve_capo_lookup,
         _mock_resolve_capo_local,
         mock_insert,
-        _mock_graph_configured,
         _mock_render,
     ):
         self.client.force_login(self.user)
@@ -600,7 +459,6 @@ class AssenzeSubmitTokenTests(TestCase):
                 patch("assenze.views.richieste._resolve_capo_lookup_id", return_value=None), \
                 patch("assenze.views.richieste._resolve_capo_local_id", return_value=None) as mock_capo_local, \
                 patch("assenze.views.richieste._insert_assenza", return_value=1), \
-                patch("assenze.views._helpers._graph_configured", return_value=False), \
                 patch("assenze.views.richieste._render_richiesta", return_value=HttpResponse("ok")) as mock_render, \
                 patch("assenze.views._helpers._load_capi_options", return_value=capi), \
                 patch("assenze.views._helpers._resolve_default_capo_for_user", return_value="capo1@example.com"), \
@@ -647,7 +505,6 @@ class AssenzeSubmitTokenTests(TestCase):
         self.assertEqual(mock_render.call_args.kwargs.get("error"), "Caporeparto selezionato non valido.")
 
     @patch("assenze.views.richieste._render_richiesta", return_value=HttpResponse("ok"))
-    @patch("assenze.views._helpers._graph_configured", return_value=False)
     @patch("assenze.views.richieste._insert_assenza", return_value=1)
     @patch("assenze.views.richieste._resolve_capo_local_id", return_value=None)
     @patch("assenze.views.richieste._resolve_capo_lookup_id", return_value=None)
@@ -666,7 +523,6 @@ class AssenzeSubmitTokenTests(TestCase):
         _mock_resolve_capo_lookup,
         _mock_resolve_capo_local,
         mock_insert,
-        _mock_graph_configured,
         _mock_render,
     ):
         self.client.force_login(self.user)
@@ -751,7 +607,6 @@ class AssenzeLegacyTipoSubmitMappingTests(TestCase):
         self.client.force_login(self.user)
 
     @patch("assenze.views.richieste._render_richiesta", return_value=HttpResponse("ok"))
-    @patch("assenze.views._helpers._graph_configured", return_value=False)
     @patch("assenze.views.richieste._insert_assenza", return_value=1)
     @patch("assenze.views.richieste._resolve_capo_local_id", return_value=None)
     @patch("assenze.views.richieste._resolve_capo_lookup_id", return_value=None)
@@ -772,7 +627,6 @@ class AssenzeLegacyTipoSubmitMappingTests(TestCase):
         _mock_resolve_capo_lookup,
         _mock_resolve_capo_local,
         mock_insert,
-        _mock_graph_configured,
         _mock_render,
     ):
         session = self.client.session
@@ -799,7 +653,6 @@ class AssenzeLegacyTipoSubmitMappingTests(TestCase):
         self.assertEqual(payload["motivazione_richiesta"], "Recupero ore")
 
     @patch("assenze.views.richieste._render_richiesta", return_value=HttpResponse("ok"))
-    @patch("assenze.views._helpers._graph_configured", return_value=False)
     @patch("assenze.views.richieste._insert_assenza", return_value=1)
     @patch("assenze.views.richieste._resolve_capo_local_id", return_value=None)
     @patch("assenze.views.richieste._resolve_capo_lookup_id", return_value=None)
@@ -820,7 +673,6 @@ class AssenzeLegacyTipoSubmitMappingTests(TestCase):
         _mock_resolve_capo_lookup,
         _mock_resolve_capo_local,
         mock_insert,
-        _mock_graph_configured,
         _mock_render,
     ):
         session = self.client.session
@@ -847,7 +699,6 @@ class AssenzeLegacyTipoSubmitMappingTests(TestCase):
         self.assertEqual(payload["motivazione_richiesta"], "Turno mattina · Orario 06:00-14:00")
 
     @patch("assenze.views.richieste._render_richiesta", return_value=HttpResponse("ok"))
-    @patch("assenze.views._helpers._graph_configured", return_value=False)
     @patch("assenze.views.richieste._insert_assenza", return_value=1)
     @patch("assenze.views.richieste._resolve_capo_local_id", return_value=None)
     @patch("assenze.views.richieste._resolve_capo_lookup_id", return_value=None)
@@ -1207,49 +1058,8 @@ class GestioneAssenzeDeleteApiTests(TestCase):
             username=username, email=f"{username}@example.com", password="pass12345"
         )
 
-    @patch("assenze.views._helpers._delete_assenza", return_value=True)
-    @patch("assenze.views._helpers._graph_delete", return_value=(True, ""))
-    @patch("assenze.views._helpers._graph_configured", return_value=True)
-    @patch("assenze.views._helpers._legacy_identity", return_value=("Luca Bova", "luca@example.com", 77))
-    @patch("assenze.views._helpers._get_assenza")
-    @patch("assenze.views._helpers._assenze_permissions", return_value={"can_insert": True, "can_delete_any": False})
-    def test_delete_queues_sharepoint_removal_instead_of_calling_graph(
-        self,
-        _mock_perms,
-        mock_get_assenza,
-        _mock_identity,
-        _mock_graph_configured,
-        mock_graph_delete,
-        mock_delete_assenza,
-    ):
-        from .models import AssenzaSharePointOutbox
-
-        mock_get_assenza.return_value = {
-            "id": 42,
-            "sharepoint_item_id": "4018",
-            "copia_nome": "Luca Bova",
-            "email_esterna": "luca@example.com",
-        }
-        self.client.force_login(self._superuser("su-delete-cleanup"))
-
-        response = self.client.post(
-            reverse("assenze_api_evento_delete", args=[42]),
-            content_type="application/json",
-            data="{}",
-        )
-
-        self.assertEqual(response.status_code, 200)
-        self.assertJSONEqual(response.content, {"ok": True, "item_id": 42})
-        # Nessuna chiamata Graph durante la richiesta: l'eliminazione va in coda.
-        mock_graph_delete.assert_not_called()
-        mock_delete_assenza.assert_called_once_with(42)
-        entry = AssenzaSharePointOutbox.objects.get(assenza_id=42)
-        self.assertEqual(entry.azione, AssenzaSharePointOutbox.AZIONE_DELETE)
-        self.assertEqual(entry.sharepoint_item_id, "4018")
-
     @patch("assenze.views._helpers._notify_assenza_deleted")
     @patch("assenze.views._helpers._delete_assenza", return_value=True)
-    @patch("assenze.views._helpers._graph_configured", return_value=False)
     @patch("assenze.views._helpers._legacy_identity", return_value=("Luca Bova", "luca@example.com", 77))
     @patch("assenze.views._helpers._get_assenza")
     @patch("assenze.views._helpers._assenze_permissions", return_value={"can_insert": True, "can_delete_any": True})
@@ -1258,7 +1068,6 @@ class GestioneAssenzeDeleteApiTests(TestCase):
         _mock_perms,
         mock_get_assenza,
         _mock_identity,
-        _mock_graph_configured,
         _mock_delete_assenza,
         mock_notify,
     ):
@@ -1285,7 +1094,6 @@ class GestioneAssenzeDeleteApiTests(TestCase):
 
     @patch("assenze.views._helpers._notify_assenza_deleted")
     @patch("assenze.views._helpers._delete_assenza", return_value=True)
-    @patch("assenze.views._helpers._graph_configured", return_value=False)
     @patch("assenze.views._helpers._legacy_identity", return_value=("Luca Bova", "luca@example.com", 77))
     @patch("assenze.views._helpers._get_assenza")
     @patch("assenze.views._helpers._assenze_permissions", return_value={"can_insert": True, "can_delete_any": True})
@@ -1294,7 +1102,6 @@ class GestioneAssenzeDeleteApiTests(TestCase):
         _mock_perms,
         mock_get_assenza,
         _mock_identity,
-        _mock_graph_configured,
         _mock_delete_assenza,
         mock_notify,
     ):
@@ -1318,7 +1125,6 @@ class GestioneAssenzeDeleteApiTests(TestCase):
         mock_notify.assert_not_called()
 
     @patch("assenze.views._helpers._delete_assenza", return_value=True)
-    @patch("assenze.views._helpers._graph_configured", return_value=False)
     @patch("assenze.views._helpers._legacy_identity", return_value=("Luca Bova", "luca@example.com", 77))
     @patch("assenze.views._helpers._get_assenza")
     @patch("assenze.views._helpers._assenze_permissions", return_value={"can_insert": True, "can_delete_any": True})
@@ -1327,7 +1133,6 @@ class GestioneAssenzeDeleteApiTests(TestCase):
         _mock_perms,
         mock_get_assenza,
         _mock_identity,
-        _mock_graph_configured,
         _mock_delete_assenza,
     ):
         # La notifica e' fail-open: un suo errore non deve ribaltare la delete.
@@ -1361,7 +1166,6 @@ class AssenzeCarConsensoTests(TestCase):
         )
         self.client.force_login(self.user)
 
-    @patch("assenze.views._helpers._graph_configured", return_value=False)
     @patch("assenze.views._helpers._has_assenze_column", return_value=True)
     @patch("assenze.views._helpers._update_assenza", return_value=True)
     @patch("assenze.views._helpers._get_assenza")
@@ -1372,7 +1176,6 @@ class AssenzeCarConsensoTests(TestCase):
         mock_get_assenza,
         mock_update,
         _mock_has_column,
-        _mock_graph_configured,
     ):
         mock_get_assenza.return_value = {
             "id": 42,
@@ -1410,7 +1213,6 @@ class MiaAssenzaUpdateTests(TestCase):
     @patch("assenze.mail_modifica_service._hr_mailbox", return_value="")
     @patch("assenze.views._helpers._load_capi_options",
            return_value=[{"Value": "Capo Uno", "Email": "capo1@example.com", "LookupId": 5}])
-    @patch("assenze.views._helpers._graph_configured", return_value=False)
     @patch("assenze.views._helpers._update_assenza", return_value=True)
     @patch("assenze.views._helpers._validate_business_rules", return_value=(None, ""))
     @patch("assenze.views._helpers._legacy_identity", return_value=("Mario Rossi", "mario@example.com", 77))
@@ -1423,7 +1225,6 @@ class MiaAssenzaUpdateTests(TestCase):
         _mock_identity,
         _mock_validate,
         mock_update,
-        _mock_graph_configured,
         _mock_capi,
         _mock_hr_mailbox,
     ):
@@ -2100,15 +1901,12 @@ class AssenzeBulkConsensoTests(TestCase):
             "_assenze_permissions": {"can_update_any": True, "can_update_owned": True},
             "_get_assenza": {"id": 1, "email_esterna": "x@e.com"},
             "_can_manage_record": True,
-            "_sharepoint_managed_error": None,
             "_applica_moderazione": {"queued": True},
         }
         difetti.update(patches)
         with patch("assenze.views._helpers._assenze_permissions", return_value=difetti["_assenze_permissions"]), patch(
             "assenze.views._helpers._get_assenza", side_effect=lambda i: difetti["_get_assenza"]
         ), patch("assenze.views._helpers._can_manage_record", return_value=difetti["_can_manage_record"]), patch(
-            "assenze.views._helpers._sharepoint_managed_error", return_value=difetti["_sharepoint_managed_error"]
-        ), patch(
             "assenze.views._helpers._applica_moderazione", return_value=difetti["_applica_moderazione"]
         ) as modera, patch("assenze.views._helpers.log_action") as log:
             response = self.client.post(self.url, data=json.dumps(body), content_type="application/json")
@@ -2167,9 +1965,7 @@ class AssenzeBulkConsensoTests(TestCase):
 
         with patch("assenze.views._helpers._assenze_permissions", return_value={"can_update_any": True}), patch(
             "assenze.views._helpers._get_assenza", side_effect=lambda i: None if i == 2 else {"id": i}
-        ), patch("assenze.views._helpers._can_manage_record", side_effect=lambda r, row, **k: row.get("id") != 3), patch(
-            "assenze.views._helpers._sharepoint_managed_error", return_value=None
-        ), patch("assenze.views._helpers._applica_moderazione", return_value={"queued": True}), patch(
+        ), patch("assenze.views._helpers._can_manage_record", side_effect=lambda r, row, **k: row.get("id") != 3), patch("assenze.views._helpers._applica_moderazione", return_value={"queued": True}), patch(
             "assenze.views._helpers.log_action"
         ):
             response = self.client.post(
@@ -2183,16 +1979,6 @@ class AssenzeBulkConsensoTests(TestCase):
         motivi = {x["id"]: x["motivo"] for x in dati["scartate"]}
         self.assertEqual(motivi[2], "record non trovato")
         self.assertEqual(motivi[3], "fuori dal tuo ambito")
-
-    def test_record_gestito_su_sharepoint_scartato(self):
-        response, _, _ = self._post(
-            {"ids": [1], "consenso": "Approvato", "note_gestione": "ok"},
-            _sharepoint_managed_error=JsonResponse({"error": "gestita su SharePoint"}, status=409),
-        )
-        dati = response.json()
-        self.assertEqual(dati["applicate"], 0)
-        self.assertEqual(dati["scartate"][0]["motivo"], "gestita su SharePoint")
-
 
 class AssenzeImpostazioniFlessibilitaViewTests(TestCase):
     """Salvataggio della sezione «Flessibilità» di Impostazioni."""
@@ -2589,8 +2375,6 @@ class AssenzeRichiestaShortcutRenderTests(TestCase):
         UserOnboarding.objects.create(user=self.user, completed=True, completed_at=timezone.now())
 
     @patch("assenze.views._helpers._template_perm_context", return_value={})
-    @patch("assenze.views._helpers._load_motivazioni_local", return_value=["Motivo"])
-    @patch("assenze.views._helpers._graph_get_motivazioni", return_value=[])
     @patch("assenze.views._helpers._load_capi_options", return_value=[])
     @patch("assenze.views._helpers._resolve_default_capo_for_user", return_value="")
     @patch("assenze.views._helpers._legacy_identity", return_value=("Mario Rossi", "mario@example.com", 77))

@@ -431,9 +431,6 @@ def _load_events(
                 "extendedProps": props,
             }
         )
-    managed = _helpers._sharepoint_managed_ids(e.get("id") for e in events)
-    for event in events:
-        event["extendedProps"]["gestita_sp"] = _helpers._as_int(event.get("id")) in managed
     return events
 
 
@@ -643,9 +640,6 @@ def api_evento_update(request, item_id: int | None = None):
         return _helpers._json_error("Record non trovato", status=404)
     if not _helpers._can_manage_record(request, current, require_delete=False):
         return _helpers._json_error("Permessi insufficienti: puoi modificare solo record assegnati a te come capo reparto.", status=403)
-    managed_error = _helpers._sharepoint_managed_error(target_id)
-    if managed_error:
-        return managed_error
 
     requested_tipo = (
         (payload.get("tipo") if payload else None)
@@ -746,12 +740,9 @@ def api_evento_update(request, item_id: int | None = None):
         if nuovo_stato in ("Approvato", "Rifiutato"):
             _helpers._notify_esito_dipendente(request, {**current, **updates}, nuovo_stato, motivo)
 
-    sync_result = _helpers._sp_enqueue_upsert(target_id)
-
     return JsonResponse({
         "ok": True,
         "item_id": target_id,
-        "sync": sync_result,
         "warning": " ".join(x for x in [auto_fine_msg, warn_msg, RIAPPROVAZIONE_MSG if torna_in_attesa else ""] if x),
         "torna_in_attesa": torna_in_attesa,
     })
@@ -797,16 +788,9 @@ def api_evento_delete(request, item_id: int | None = None):
             is_own = _helpers._stesso_nome(rec_nome, name)
         if not is_own:
             return _helpers._json_error("Permessi insufficienti: puoi eliminare solo le tue richieste.", status=403)
-    managed_error = _helpers._sharepoint_managed_error(target_id)
-    if managed_error:
-        return managed_error
 
-    # Stessa transazione: la coda di eliminazione esiste solo se il record e' davvero cancellato.
-    with transaction.atomic():
-        _helpers._sp_enqueue_delete(target_id, current.get("sharepoint_item_id"))
-        if not _helpers._delete_assenza(target_id):
-            transaction.set_rollback(True)
-            return _helpers._json_error("Eliminazione non riuscita", status=500)
+    if not _helpers._delete_assenza(target_id):
+        return _helpers._json_error("Eliminazione non riuscita", status=500)
 
     calcoli_hr.registra(
         target_id, "eliminata", utente=request.user.get_username(),

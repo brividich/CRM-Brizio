@@ -9,10 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
-### Assenze: un rifiuto resta un rifiuto (29/12/2026)
-- **Richieste rifiutate che in calendario risultavano approvate**: dopo l'invio, su SharePoint l'elemento prende lo stato «Approvato» anche se il portale ha mandato un rifiuto, e la lettura successiva riscriveva l'esito. Ora l'esito di una richiesta nata sul portale lo decide solo il portale (`assenze/views/_helpers.py`, `_esito_deciso_sul_portale`).
-- **Ripristino dei rifiuti già persi**: migrazione `assenze 0017` (`assenze/rifiuti_sovrascritti.py`), con riga nello storico della richiesta e senza mail.
-- Nessun `collectstatic`. Test: `assenze/tests_rifiuti_sovrascritti.py`.
+### Assenze staccate da SharePoint, un rifiuto resta un rifiuto (29/12/2026)
+- **Le assenze stanno solo sul portale**: niente più invio né lettura della lista SharePoint, che riscriveva in «Approvato» i rifiuti decisi dal capo. Tolti il lavoro `assenze_sharepoint_sync`, la coda, gli endpoint `/assenze/api/sync/*`, il comando `sync_assenze_sharepoint`, «Sincronizza ora» e l'etichetta «Gestita su SharePoint» (`assenze/views/`, `assenze/tasks.py`, `assenze/solleciti.py`, template, `automazioni/schedules.py`, `monitoring/quadro.py`). La lista SharePoint resta com'era e non si aggiorna più.
+- **Motivazioni della richiesta** ora nel portale (`MOTIVAZIONI_ASSENZA`, `assenze/constants.py`), con gli stessi testi di prima.
+- **Ripristino dei rifiuti già persi**: migrazione `assenze 0017` (`assenze/rifiuti_sovrascritti.py`), con riga nello storico della richiesta e senza mail. Migrazione `assenze 0018`: toglie il lavoro pianificato e svuota la coda.
+- Le tabelle `AssenzaSharePointOutbox` e `AssenzaOrigineSharePoint` si eliminano in un rilascio successivo. Nessun `collectstatic`. Test: `assenze/tests_senza_sharepoint.py`, `assenze/tests_rifiuti_sovrascritti.py`.
 
 ### Setup Wizard: web.config si completa da solo (23/12/2026)
 - **Attivazione release** e nuovo pulsante **«Aggiorna web.config»** in Gestisci server (`deployment/setup_wizard.py`, `aggiorna_webconfig`): aggiungono i blocchi mancanti per le cartelle riservate di `/media/` leggendoli dal modello della release, con copia del file e senza toccare il resto. In produzione mancavano `assets_layouts`, `planimetrie_sorgenti` e `planimetrie_lettura`: le piante si aprivano senza login.

@@ -163,7 +163,7 @@ class OrePermessoCalendarioTests(TestCase):
              "consenso": "Approvato", "moderation_status": 0, "motivazione_richiesta": "", "capo": ""}
             for i, (t, a, b) in enumerate(righe, start=1)
         ]
-        with patch.object(eventi._helpers, "_table_exists", return_value=True),                 patch.object(eventi._helpers, "_has_assenze_column", return_value=False),                 patch.object(eventi._helpers, "_fetch_all_dict", return_value=righe),                 patch.object(eventi._helpers, "_applica_nominativo", side_effect=lambda r: r),                 patch.object(eventi._helpers, "_sharepoint_managed_ids", return_value=set()):
+        with patch.object(eventi._helpers, "_table_exists", return_value=True),                 patch.object(eventi._helpers, "_has_assenze_column", return_value=False),                 patch.object(eventi._helpers, "_fetch_all_dict", return_value=righe),                 patch.object(eventi._helpers, "_applica_nominativo", side_effect=lambda r: r):
             return eventi._load_events()
 
     def test_permesso_mostra_le_ore_ferie_no(self):
@@ -298,8 +298,6 @@ class ModificaApprovataTests(TestCase):
         with patch("assenze.views._helpers._get_assenza", return_value=dict(self.current)), \
                 patch("assenze.views._helpers._update_assenza", return_value=True) as upd, \
                 patch("assenze.views._helpers._validate_business_rules", return_value=("", "")), \
-                patch("assenze.views._helpers._sharepoint_managed_error", return_value=None), \
-                patch("assenze.views._helpers._graph_configured", return_value=False), \
                 patch("assenze.views._helpers._assenze_permissions",
                       return_value={"can_edit_events": True, "can_update_any": True}):
             resp = self.client.post(reverse("assenze_api_evento_update_static"), data=payload,
@@ -419,7 +417,6 @@ class SollecitaRichiestaTests(TestCase):
     def _post(self, riga, capo="capo@example.com"):
         with patch("assenze.views._helpers._get_assenza", return_value=riga), \
                 patch("assenze.views._helpers._legacy_identity", return_value=("Rossi Mario", "", None)), \
-                patch("assenze.views._helpers._sharepoint_managed_ids", return_value=set()), \
                 patch("assenze.views._helpers._capo_email_for_row", return_value=capo):
             return self.client.post(self.url, content_type="application/json", data="{}")
 
@@ -480,11 +477,10 @@ class SollecitaRichiestaTests(TestCase):
             {"id": 1, "moderation_status": 2, "fine_iso": fine},
             {"id": 2, "moderation_status": 2, "fine_iso": fine},
             {"id": 3, "moderation_status": 0, "fine_iso": fine},
-            {"id": 4, "moderation_status": 2, "fine_iso": fine, "gestita_sp": True},
         ]
         AssenzaSollecito.objects.create(assenza_id=2, ultimo_invio=timezone.now(), invii=1)
         solleciti.annota_richieste_personali(righe)
-        self.assertEqual([r["sollecito_visibile"] for r in righe], [True, True, False, False])
+        self.assertEqual([r["sollecito_visibile"] for r in righe], [True, True, False])
         self.assertEqual(righe[0]["sollecito_prossimo"], "")
         self.assertTrue(righe[1]["sollecito_prossimo"])
 
@@ -624,7 +620,6 @@ class AssenzeSpecialiSaltaApprovazioneTests(TestCase):
 @patch("assenze.views.richieste._resolve_capo_lookup_id", return_value=None)
 @patch("assenze.views.richieste._resolve_nome_lookup_id", return_value=77)
 @patch("assenze.views.richieste._resolve_request_display_name", return_value="Mario Rossi")
-@patch("assenze.views._helpers._sp_enqueue_upsert", return_value={"queued": False})
 @patch("assenze.views._helpers._load_capi_options", return_value=[])
 @patch("assenze.views._helpers._validate_business_rules", return_value=(None, ""))
 @patch("assenze.views._helpers._table_exists", return_value=True)
@@ -744,12 +739,11 @@ class SerieMailTests(TestCase):
         stato = {201: {"id": 201, "moderation_status": 0, "consenso": "Approvato"},
                  202: {"id": 202, "moderation_status": 2, "consenso": "In attesa"},
                  203: {"id": 203, "moderation_status": 1, "consenso": "Rifiutato"}}
-        with patch("assenze.views._helpers._get_assenza", side_effect=lambda i: stato[int(i)]),                 patch("assenze.views._helpers._approval_timestamp_update", return_value={}),                 patch("assenze.views._helpers._update_assenza", return_value=True) as upd,                 patch("assenze.views._helpers._sp_enqueue_upsert") as sp,                 patch("assenze.views._helpers._set_automation_queue_skip") as skip:
+        with patch("assenze.views._helpers._get_assenza", side_effect=lambda i: stato[int(i)]),                 patch("assenze.views._helpers._approval_timestamp_update", return_value={}),                 patch("assenze.views._helpers._update_assenza", return_value=True) as upd,                 patch("assenze.views._helpers._set_automation_queue_skip") as skip:
             self.assertEqual(serie.propaga(201), 1)
             self.assertEqual(serie.propaga(202), 0)  # non è la capofila
         self.assertEqual(upd.call_args.args[0], 202)
         self.assertEqual((upd.call_args.args[1]["moderation_status"], upd.call_args.args[1]["consenso"]), (0, "Approvato"))
-        sp.assert_called_once_with(202)
         self.assertEqual([c.args[0] for c in skip.call_args_list], [True, False])
 
     def test_capofila_in_attesa_non_propaga(self):

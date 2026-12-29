@@ -47,7 +47,6 @@ class EsitoDipendenteTests(TestCase):
         self.assertFalse(send_esito_dipendente(_malattia(email_esterna="m.test"), consenso="Approvato", tipo_display="Malattia"))
         self.assertEqual(mail.outbox, [])
 
-    @patch("assenze.views._helpers._sp_enqueue_upsert", return_value={"ok": True})
     @patch("assenze.views._helpers._update_assenza", return_value=True)
     @patch("assenze.views._helpers._legacy_identity", return_value=("Capo Test", "capo@example.com", 9))
     def test_decisione_dal_portale_avvisa_il_dipendente(self, *_):
@@ -61,7 +60,6 @@ class EsitoDipendenteTests(TestCase):
         self.assertEqual(msg.subject, "Richiesta Ferie approvata")
         self.assertIn("Decisa da: Capo Test", msg.body)
 
-    @patch("assenze.views._helpers._sp_enqueue_upsert", return_value={"ok": True})
     @patch("assenze.views._helpers._update_assenza", return_value=True)
     @patch("assenze.views._helpers._legacy_identity", return_value=("Capo Test", "capo@example.com", 9))
     def test_decisione_dal_portale_chiude_il_link_della_mail(self, *_):
@@ -104,8 +102,6 @@ class EsitoDipendenteTests(TestCase):
 @override_settings(LEGACY_AUTH_ENABLED=False, SECURE_SSL_REDIRECT=False)
 @patch("assenze.mail_modifica_service._hr_mailbox", return_value="")
 @patch("assenze.views._helpers._load_capi_options", return_value=[])
-@patch("assenze.views._helpers._sp_enqueue_upsert", return_value={"ok": True})
-@patch("assenze.views._helpers._sharepoint_managed_error", return_value=None)
 @patch("assenze.views._helpers._legacy_identity", return_value=("Mario Test", "mario.test@example.com", 77))
 @patch("assenze.views._helpers._assenze_permissions", return_value={"can_insert": True})
 class CertificatoSuMalattiaApprovataTests(TestCase):

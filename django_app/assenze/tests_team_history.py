@@ -40,7 +40,6 @@ class TeamHistoryTests(TestCase):
         self.area = area
         self.addCleanup(patch.stopall)
         patch("assenze.views._helpers._attach_corsi_conflicts").start()
-        patch("assenze.views._helpers._mark_sharepoint_managed").start()
 
     def insert(self, id, *, user=17, capo=None, status=0, date=None, email=""):
         date = date or datetime(2026, 10, 1, 8)

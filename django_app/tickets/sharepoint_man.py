@@ -1,6 +1,6 @@
 """Sincronizzazione bidirezionale ticket MAN <-> lista SharePoint «Ticket» (CNManutenzioni).
 
-Stesso schema delle assenze (``assenze/views/sharepoint.py``):
+Schema:
 
 - ogni salvataggio di un ticket MAN entra nella coda ``TicketSharePointOutbox``
   (segnale ``post_save``); il giro periodico la invia a SharePoint via Graph;

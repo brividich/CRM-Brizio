@@ -103,10 +103,10 @@ class GuideViewTests(TestCase):
         self.assertNotIn("centro-timbri", centro)  # ha già la sua guida di dettaglio nel registro
         uso = centro["centro-assenze"].testo()
         self.assertIn("Chiedere ferie o un permesso", uso)
-        self.assertNotIn("Convivenza con SharePoint", uso)
+        self.assertNotIn("Comandi utili (sul server)", uso)
         admin = centro["centro-assenze-admin"]
         self.assertTrue(admin.solo_admin)
-        self.assertIn("Convivenza con SharePoint", admin.testo())
+        self.assertIn("Comandi utili (sul server)", admin.testo())
         self.assertIn("La richiesta va al capo sbagliato", admin.testo())
         self.assertIn("centro-timbri-admin", centro)
         self.assertTrue(centro["centro-emergenza"].solo_admin)

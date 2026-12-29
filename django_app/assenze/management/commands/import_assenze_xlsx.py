@@ -16,12 +16,6 @@ fine)``: fra i candidati dello stesso giorno vince prima la riga con orari
 identici, poi quella con lo stesso tipo di assenza, infine la piu' vecchia.
 Ogni riga di DB puo' essere abbinata a una sola riga del file.
 
-NOTA SharePoint: il comando scrive solo sul DB locale. Le righe inserite non
-hanno ``sharepoint_item_id`` e verrebbero quindi CREATE su SharePoint dal push
-di sincronizzazione (``/assenze/api/sync/push``), generando doppioni nella
-lista. Se la lista SharePoint e' ancora attiva, la via corretta e'
-``manage.py sync_assenze_sharepoint --force``.
-
 Esempi:
     python manage.py import_assenze_xlsx assenze.xlsx --dry-run
     python manage.py import_assenze_xlsx assenze.xlsx
@@ -378,7 +372,6 @@ class Command(BaseCommand):
             "errori": 0,
         }
         errors: list[tuple[str, int, str]] = []
-        create_senza_sp = 0
 
         try:
             with transaction.atomic():
@@ -418,7 +411,6 @@ class Command(BaseCommand):
                                         [payload[c] for c in insert_cols],
                                     )
                                     stats["create"] += 1
-                                    create_senza_sp += 1
                                     if verbose:
                                         nome = record["copia_nome"]
                                         self.stdout.write(
@@ -485,15 +477,6 @@ class Command(BaseCommand):
                         "manage.py allinea_tipo_assenza_flessibilita"
                     )
                 )
-
-        if create_senza_sp and not dry_run:
-            self.stdout.write("")
-            self.stdout.write(
-                self.style.WARNING(
-                    f"{create_senza_sp} righe inserite senza sharepoint_item_id: un push di "
-                    "sincronizzazione le creerebbe come nuovi elementi nella lista SharePoint."
-                )
-            )
 
         self.stdout.write("")
         if dry_run:
