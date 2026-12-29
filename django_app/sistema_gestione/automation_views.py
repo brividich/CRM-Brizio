@@ -20,6 +20,8 @@ from .audit_views import _assigned_executor, _rapporto_modificabile, _audit_url
 from .models import (Audit, AuditEsito, AuditAllegato, AuditRapportoVersione, Processo,
                      ChecklistProcesso, ProgrammaAudit, RigaProgramma, CellaProgramma)
 from .services import audit as audit_service
+from .requisiti_views import puo_vedere_specifiche
+from .services import requisiti
 from .services.ripresa import precedenti
 from .services import audit_automation as service
 from .views import _has_perm, _nega, MODULE
@@ -50,6 +52,7 @@ def esito_editor(request, pk, esito_pk):
         "puo_compilare": _assigned_executor(request, audit) and _rapporto_modificabile(audit),
         "mancanti": service.problemi_esito(esito), "evidenza_completa": service.testo_evidenza(esito),
         "precedente": precedenti(audit).get(esito.pk),
+        "requisiti": requisiti.per_audit(audit).get(esito.pk, []), "vede_specifiche": puo_vedere_specifiche(request),
     })
 
 

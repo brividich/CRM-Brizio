@@ -9,6 +9,9 @@ from core.audit import log_action
 from gestione_specifiche.models import RegistroOFI
 from .models import Audit, AuditPreparazione, AzioneCorrettivaAudit, RilevazioneKpi, AuditEsito, AuditVerificaEfficacia
 from .procedure_forms import PreparazioneForm, CarForm, ProrogaForm, KpiForm
+from .requisiti_views import puo_vedere_specifiche
+from .services import requisiti
+from .services.audit_automation import stato_efficacia
 from .services.procedure import problemi_chiusura_car, risultato_kpi
 from .audit_views import _assigned_executor
 from .acl_bootstrap import PERM_AUDIT_VIEW, PERM_AUDIT_EDIT, PERM_AUDIT_APPROVA
@@ -37,8 +40,16 @@ def preparazione(request, pk):
             registra_esito(p, user=request.user)
             return redirect("sistema_gestione:audit_dettaglio", pk=pk)
     precedenti = Audit.objects.filter(processi_catalogo__in=audit.processi_catalogo.all(), stato=Audit.STATO_CHIUSO, data_inizio__lt=audit.data_inizio).distinct().order_by("-data_inizio")[:10]
+    da_riverificare = requisiti.per_audit(audit)
+    verifiche = list(audit.esiti.select_related("domanda").order_by("domanda__sezione__ordine", "domanda__ordine", "pk"))
+    origini = [e.domanda_snapshot.get("followup_di") for e in verifiche if e.domanda_snapshot.get("followup_di")]
+    efficacia = list(AuditEsito.objects.filter(pk__in=origini).select_related("audit", "ofi").prefetch_related("verifiche_efficacia"))
+    for rilievo in efficacia:
+        rilievo.efficacia_label = stato_efficacia(rilievo)
     ai_prep_url = reverse("sistema_gestione:procedura_preparazione_ai", args=[pk]) if modificabile else ""
-    return render(request, "sistema_gestione/pages/procedura_form.html", {"page_title": "Preparazione MT CN 12 - " + audit.numero, "form": form, "modificabile": modificabile, "precedenti": precedenti, "indietro": reverse("sistema_gestione:audit_dettaglio", args=[pk]), "ai_prep_url": ai_prep_url})
+    return render(request, "sistema_gestione/pages/procedura_form.html", {"page_title": "Preparazione MT CN 12 - " + audit.numero, "form": form, "modificabile": modificabile, "precedenti": precedenti, "audit": audit,
+        "da_riverificare": [(e, da_riverificare[e.pk]) for e in verifiche if e.pk in da_riverificare], "efficacia": efficacia,
+        "vede_specifiche": puo_vedere_specifiche(request), "indietro": reverse("sistema_gestione:audit_dettaglio", args=[pk]), "ai_prep_url": ai_prep_url})
 
 
 @login_required

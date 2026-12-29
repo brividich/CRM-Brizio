@@ -22,6 +22,8 @@ GUIDA = {
                      "propone una bozza da verificare e attivare."),
                     ("Checklist per argomento o cliente", "si creano in «Checklist» a mano o da Excel, con requisito ed evidenza "
                      "richiesta, e si scelgono nel piano dell'audit."),
+                    ("Requisiti da riverificare", "i requisiti cambiati nel MOD.133 e collegati a una domanda di checklist: restano "
+                     "in evidenza fino al primo audit che li valuta."),
                     ("Nuovo audit da uno precedente", "«Nuovo audit da questo» riporta norme, processi, team e checklist ma mai gli "
                      "esiti; ogni verifica mostra com'era andata l'ultima volta e se il requisito è cambiato."),
                     ("Audit ISMS", "con «Modulistica: Audit ISMS» nel piano l'audit usa il MOD.171 e il rapporto MOD.168: "

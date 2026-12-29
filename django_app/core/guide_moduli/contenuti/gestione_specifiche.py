@@ -28,6 +28,7 @@ GUIDA = {
                     "Si registra la specifica ricevuta (bozza) con il PDF.",
                     "Si compila la scheda MOD.133: requisiti, documenti interni impattati. L'assistente AI può precompilarla dal PDF: va sempre controllata.",
                     "Chi approva (diverso da chi ha compilato) approva.",
+                    "Se il requisito va controllato in audit, «Checklist audit» sulla riga del MOD.133 lo segna da riverificare.",
                     "Si distribuisce alle funzioni interessate, con le copie tracciate.",
                     "La verifica periodica ricorda di controllare se il cliente ha emesso una nuova revisione.",
                 ]),

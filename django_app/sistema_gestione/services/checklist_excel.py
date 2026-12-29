@@ -8,7 +8,7 @@ from __future__ import annotations
 from django.db import transaction
 
 from ..models import ChecklistDomanda, ChecklistModello, ChecklistSezione
-from .checklist_norme import _verifica_modificabile
+from .checklist_norme import _verifica_modificabile, identita_domande
 
 COLONNE = ["Sezione", "Titolo sezione", "Criteri", "Specifica e revisione", "Paragrafo", "Requisito", "Domanda guida",
            "Evidenza richiesta"]
@@ -80,10 +80,11 @@ def importa(modello: ChecklistModello, file) -> int:
     if errori:
         altri = f" (e altre {len(errori) - 8})" if len(errori) > 8 else ""
         raise FileNonValido("Niente è stato caricato. " + "; ".join(errori[:8]) + altri + ".")
+    chiavi = identita_domande(modello, [(v["Sezione"], v["Paragrafo"], v["Domanda guida"]) for v in voci])
     modello.sezioni.all().delete()
     sezioni: dict[str, ChecklistSezione] = {}
     domande = []
-    for v in voci:
+    for v, identita in zip(voci, chiavi):
         chiave = v["Sezione"].casefold()
         if chiave not in sezioni:
             sezioni[chiave] = ChecklistSezione.objects.create(
@@ -91,6 +92,7 @@ def importa(modello: ChecklistModello, file) -> int:
                 ordine=(len(sezioni) + 1) * 10)
         domande.append(ChecklistDomanda(
             sezione=sezioni[chiave], specifica=v["Specifica e revisione"], punti=v["Paragrafo"], requisito=v["Requisito"],
-            testo=v["Domanda guida"], evidenza_richiesta=v["Evidenza richiesta"], ordine=(len(domande) + 1) * 10))
+            testo=v["Domanda guida"], evidenza_richiesta=v["Evidenza richiesta"], ordine=(len(domande) + 1) * 10,
+            chiave=identita))
     ChecklistDomanda.objects.bulk_create(domande)
     return len(domande)

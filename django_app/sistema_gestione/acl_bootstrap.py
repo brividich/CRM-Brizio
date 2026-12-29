@@ -26,7 +26,7 @@ MODULE = "sistema_gestione"
 # v11: avvio guidato, collegamenti ai processi, indicatori automatici.
 # v12: documenti PDF nel fascicolo degli audit interni ed esterni.
 # v13: checklist per argomento o cliente, con Excel.
-_BOOTSTRAP_CACHE_KEY = "sistema_gestione_acl_bootstrap_v13"
+_BOOTSTRAP_CACHE_KEY = "sistema_gestione_acl_bootstrap_v14"
 
 PERM_VIEW = "sistema_gestione.modulo.view"
 PERM_SOA_VIEW = "sistema_gestione.soa.view"
@@ -216,6 +216,8 @@ _ROUTE_BINDINGS = {
     "sistema_gestione:checklist_argomento_nuova": PERM_AUDIT_EDIT,
     "sistema_gestione:checklist_excel": PERM_AUDIT_VIEW,
     "sistema_gestione:checklist_importa": PERM_AUDIT_EDIT,
+    "sistema_gestione:requisito_collega": PERM_AUDIT_EDIT,
+    "sistema_gestione:requisito_scollega": PERM_AUDIT_EDIT,
     "sistema_gestione:audit_isms_piano": PERM_AUDIT_EDIT,
     "sistema_gestione:audit_isms_testata": PERM_AUDIT_ESEGUI,
     "sistema_gestione:audit_isms_requisito": PERM_AUDIT_ESEGUI,

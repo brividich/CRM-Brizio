@@ -45,7 +45,7 @@ from .models import (
     ProgrammaAudit,
     RigaProgramma,
 )
-from .services import ripresa
+from .services import requisiti, ripresa
 from .services import audit as service
 from .services import audit_automation as automation
 from .services import procedure
@@ -495,9 +495,11 @@ def audit_dettaglio(request, pk: int):
         if sezione:
             by_section.setdefault(sezione, []).append(esito)
     precedenti = ripresa.precedenti(audit)
+    da_riverificare = requisiti.per_audit(audit)
     for gruppo in (esiti_processo, *by_section.values()):
         for esito in gruppo:
             esito.precedente = precedenti.get(esito.pk)
+            esito.requisiti = da_riverificare.get(esito.pk, [])
     car = {c.sezione_id: c for c in audit.car_sezioni.all()}
     for sezione in sorted(by_section, key=ChecklistModello.chiave_sezione):
         gruppi.append({"sezione": sezione, "esiti": by_section[sezione], "car": car.get(sezione.pk)})
@@ -915,12 +917,14 @@ def audit_valuta_rdd(request, pk: int):
     form = ValutazioneRddForm(request.POST, instance=audit)
     if form.is_valid():
         from .services.rapporto import emetti_rapporto
+        from .services.requisiti import registra_verifiche
 
         audit = form.save(commit=False)
         audit.rapporto_valutato_rdd_da = request.user
         audit.rapporto_valutato_rdd_il = timezone.now()
         audit.stato = Audit.STATO_CHIUSO
         audit.save()
+        registra_verifiche(audit)
         emissione = emetti_rapporto(audit, autore=request.user)
         transaction.on_commit(lambda: service.distribuisci_rapporto(audit))
         log_action(request, "audit_chiuso", MODULE, {"versione": emissione.numero, "sha256": emissione.sha256}, oggetto=audit)

@@ -495,6 +495,10 @@ _PAGINE_AUDIT = [
                 "norma senza domande negli audit avviati da quel momento.",
                 "Una revisione attiva o già usata in un audit non si modifica: «Apri una nuova revisione» ne crea una copia "
                 "non attiva, con il motivo. Gli audit già avviati conservano le domande che hanno usato.",
+                "«Requisiti da riverificare»: le righe di MOD.133 collegate a una domanda dalla scheda della specifica. La "
+                "domanda resta «Da riverificare» in checklist, preparazione e audit finché un audit si chiude con un esito "
+                "diverso da N/A dato dopo il collegamento. Vale anche nelle nuove revisioni; una revisione senza quella "
+                "domanda non si attiva. Non crea voci nel MOD.174 e non cambia la scadenza di recepimento.",
             ]),
         ],
     },
