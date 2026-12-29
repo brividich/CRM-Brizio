@@ -913,6 +913,53 @@ def asset_processo_sezione_export(request: HttpRequest, sigla: str, formato: str
     return resp
 
 
+@login_required
+def asset_fascicolo_cliente(request: HttpRequest, sigla: str = "") -> HttpResponse:
+    """Fascicolo per il cliente: periodo, cosa manca e PDF con gli allegati (PART 145 o sezione dedicata)."""
+    from datetime import date, timedelta
+
+    from django.core.exceptions import PermissionDenied
+
+    from ..services import fascicolo_cliente, part145_dossier
+    from ..services.part145 import processi_perimetro
+
+    if not part145_dossier.puo_vedere_personale(request):
+        raise PermissionDenied("Il fascicolo per il cliente richiede i permessi sui processi qualificati (MOD.128).")
+    if sigla:
+        dossier = _sezione_processo(request, sigla)
+        processi, titolo = list(dossier["processi"]), dossier["titolo"]
+        indietro = reverse("assets:processo_sezione", args=[dossier["sigla"]])
+    else:
+        dossier = part145_dossier.costruisci(**part145_dossier.visibilita(request))
+        processi, titolo = list(processi_perimetro().order_by("-regime", "nome")), "PART 145"
+        indietro = reverse("assets:part_145_list")
+
+    def _giorno(nome, predefinito):
+        try:
+            return date.fromisoformat(request.GET.get(nome) or "")
+        except ValueError:
+            return predefinito
+
+    oggi = timezone.localdate()
+    al = min(_giorno("al", oggi), oggi)
+    dal = _giorno("dal", al - timedelta(days=365))
+    if dal > al:
+        dal, al = al, dal
+    dati = fascicolo_cliente.costruisci(processi, titolo=titolo, dal=dal, al=al, oggi=oggi)
+    if request.GET.get("formato") == "pdf":
+        contenuto, nome = fascicolo_cliente.esporta_pdf(dati, con_allegati=request.GET.get("allegati") == "1")
+        resp = HttpResponse(contenuto, content_type="application/pdf")
+        resp["Content-Disposition"] = f'attachment; filename="{nome}"'
+        return resp
+    pronti = next((s for s in dossier["sezioni"] if s.codice == "audit_pronti"), None)
+    return render(request, "assets/pages/fascicolo_cliente.html", {
+        "page_title": f"Fascicolo per il cliente — {titolo}", "titolo": titolo, "indietro": indietro, "dati": dati,
+        "mancano": [r for r in pronti.righe_link if r[0][0] != "Pronto"] if pronti else [],
+        "badge": part145_dossier.BADGE,
+        **_assets_shell_context(request, search_action=reverse("assets:asset_list")),
+    })
+
+
 def _studio_redirect(request: HttpRequest) -> HttpResponse:
     """Dopo un'azione dello «Studio inventario» si torna da dove si e' partiti.
 

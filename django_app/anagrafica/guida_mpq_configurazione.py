@@ -62,10 +62,13 @@ SEZIONI: list[dict] = [
     {"id": "macchine", "titolo": "3. Macchine qualificate (MOD.161)", "blocchi": [
         ("passi", [
             "Riquadro «Macchine qualificate» › «+ Collega attrezzatura»: ogni macchina usata per il processo.",
-            "Per ogni macchina apri la qualifica e premi «Registra verifica»: data, esito, parametri confrontati "
-            "con le tolleranze del processo (MOD.161).",
+            "Per ogni macchina apri la qualifica e premi «Registra verifica»: data, strumento usato e misure "
+            "confrontate con le tolleranze del processo (MOD.161). Il rapporto PDF lo crea il portale.",
+            "Se la verifica è anche una manutenzione programmata, si registra chiudendo la manutenzione: senza "
+            "misure non si chiude.",
             "Riquadro «Cosa serve a una macchina» › «+ Aggiungi»: manutenzioni e controlli richiesti dal processo.",
-            "Dopo un intervento correttivo la macchina torna «Da valutare»: serve una nuova verifica.",
+            "Dopo un intervento (OdL, ticket o rapporto caricato nei Documenti) la macchina va «Da valutare»: "
+            "«Non incide» con il motivo, oppure «Serve la riqualifica» e una nuova verifica.",
         ]),
     ]},
     {"id": "utensili", "titolo": "4. Utensili critici e Technical Plan", "blocchi": [

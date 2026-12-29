@@ -170,7 +170,7 @@ def _misura_senza_taratura(attrezzi) -> list:
     """Macchine di misura (categoria «Controllo») senza un piano di taratura applicato."""
     from assets.services.part145_dossier import CLASSE_TARATURA, _controlli_attrezzi
 
-    misura = [a for a in attrezzi if a.asset_category_id and a.asset_category.name.strip().lower() == "controllo"]
+    misura = [a for a in attrezzi if a.asset_category_id and a.asset_category.label.strip().lower() == "controllo"]
     classi = _controlli_attrezzi([a.pk for a in misura])
     return [a for a in misura if classi[a.pk]["classe"] != CLASSE_TARATURA]
 

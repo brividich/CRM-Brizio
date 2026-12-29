@@ -1,0 +1,60 @@
+{% extends "assets/base_shell.html" %}
+{% load assets_extras %}
+
+{% block title %}Fascicolo per il cliente{% endblock %}
+
+{% block assets_shell_head %}
+<style>
+.fcl { display:grid; gap:14px; }
+.fcl-card { border:1px solid var(--border,#dbe1ea); border-radius:14px; background:var(--surface,#fff); padding:14px 16px; }
+.fcl-card h2 { margin:0 0 10px; font-size:1.05rem; }
+.fcl-form { display:flex; gap:12px; flex-wrap:wrap; align-items:end; }
+.fcl-form label { display:grid; gap:4px; font-size:var(--fs-sm); font-weight:600; }
+.fcl-form .fcl-check { display:flex; align-items:center; gap:7px; padding-bottom:9px; }
+.fcl-form input[type=date] { padding:8px 10px; border:1px solid var(--border,#dbe1ea); border-radius:8px; background:var(--surface,#fff); color:inherit; font:inherit; }
+.fcl-num { display:flex; gap:22px; flex-wrap:wrap; }
+.fcl-num b { display:block; font-size:1.4rem; }
+.fcl-num span { font-size:var(--fs-sm); color:var(--text-light,#64748b); }
+.fcl-tab { width:100%; border-collapse:collapse; font-size:var(--fs-sm); }
+.fcl-tab th, .fcl-tab td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--border,#eef2f7); vertical-align:top; }
+.fcl-badge { display:inline-flex; border-radius:999px; padding:2px 9px; font-size:.72rem; font-weight:800; white-space:nowrap; }
+.fcl-badge.ko { background:#fee2e2; color:#b91c1c; }
+.fcl-badge.warn { background:#fef3c7; color:#92400e; }
+body.theme-dark .fcl-badge.ko { background:rgba(239,68,68,.18); color:#fca5a5; }
+body.theme-dark .fcl-badge.warn { background:rgba(245,158,11,.18); color:#fcd34d; }
+</style>
+{% endblock %}
+
+{% block assets_shell_title %}Fascicolo per il cliente{% endblock %}
+{% block assets_shell_subtitle %}<p>{{ titolo }}</p>{% endblock %}
+{% block assets_shell_toolbar %}
+<a class="btn btn-secondary" href="{{ indietro }}">Torna a {{ titolo }}</a>
+<a class="btn btn-secondary" href="{% url 'assets:guida' %}#fascicolo-cliente">? Guida</a>
+{% endblock %}
+
+{% block assets_shell_content %}
+<section class="fcl">
+  <form class="fcl-card fcl-form" method="get">
+    <label>Dal <input type="date" name="dal" value="{{ dati.dal|date:'Y-m-d' }}"></label>
+    <label>Al <input type="date" name="al" value="{{ dati.al|date:'Y-m-d' }}"></label>
+    <label class="fcl-check"><input type="checkbox" name="allegati" value="1" checked> Allega i rapporti ({{ dati.allegati|length }})</label>
+    <button class="btn btn-secondary" type="submit">Aggiorna</button>
+    <button class="btn" type="submit" name="formato" value="pdf">Scarica PDF</button>
+  </form>
+  <div class="fcl-card fcl-num">
+    {% for etichetta, valore in dati.riepilogo %}<div><b>{{ valore }}</b><span>{{ etichetta }}</span></div>{% endfor %}
+  </div>
+  {% if mancano or dati.senza_rapporto %}
+  <div class="fcl-card">
+    <h2>Prima di inviarlo</h2>
+    {% if dati.senza_rapporto %}<p>{{ dati.senza_rapporto }} manutenzioni del periodo compaiono senza rapporto.</p>{% endif %}
+    {% if mancano %}
+    <table class="fcl-tab" data-fm-table-skip="1">
+      <thead><tr><th scope="col">Esito</th><th scope="col">Requisito</th><th scope="col">Da dove viene</th><th scope="col">Prova nel portale</th></tr></thead>
+      <tbody>{% for riga, asset_id, azione in mancano %}<tr><td><span class="fcl-badge {{ badge|get_item:riga.0 }}">{{ riga.0 }}</span></td><td>{{ riga.1 }}</td><td>{{ riga.2 }}</td><td>{{ riga.3 }}</td></tr>{% endfor %}</tbody>
+    </table>
+    {% endif %}
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

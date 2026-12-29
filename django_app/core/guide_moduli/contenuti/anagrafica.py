@@ -1944,6 +1944,9 @@ GUIDA = {
                       "usa, macchine con verifica MOD.161 e utensili critici con Technical Plan approvati. Sparisce "
                       "quando è tutto a posto. Lo stesso elenco compare nelle sezioni dedicate («Da completare»)."),
                 ("def", [
+                    ("Completa con i dati proposti", "nel riquadro, per P11TF12 e PART 145: il portale propone quello "
+                                                     "che manca. Le voci certe sono già spuntate; contratto, persone, "
+                                                     "processi speciali e tarature li confermi tu."),
                     ("Guida PDF", "«Guida passo passo (PDF)» nel riquadro, nel cruscotto MOD.128 e nelle sezioni "
                                   "dedicate: tutti i passi con le etichette delle pagine."),
                     ("Nuovo processo", "se esiste già un processo con lo stesso nome (o simile, per lo stesso "

@@ -9,6 +9,14 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### PART 145 e P11TF12: prove delle verifiche, riqualifica, fascicolo per il cliente (29/12/2026)
+- **Verifica macchina (MOD.161)**: misure su più punti, strumento con taratura, errori calcolati e rapporto PDF; senza misure o con strumento scaduto non si registra. La manutenzione di qualifica si chiude solo da qui (`services/mpq_macchine.py`, `mpq_rapporto.py`, `maintenance_domain.py`, `views_maintenance.py`).
+- **Riqualifica dopo un intervento**: OdL, ticket o rapporto caricato nei Documenti dopo l'ultima verifica portano la macchina a «Da valutare»; «Non incide» vuole il motivo.
+- **Configurazione proposta** per P11TF12 e PART 145: voci certe già spuntate, quelle dubbie da confermare; da qui anche il rapporto obbligatorio sui piani (`mpq_profili.py`, `mpq_completa.html`).
+- **Pronti per l'audit** nelle due pagine: requisito, procedura, prova nel portale, esito (`assets/services/prontezza_audit.py`).
+- **Fascicolo per il cliente** in PDF, per periodo e con i rapporti in coda; personale solo in numeri (`assets/services/fascicolo_cliente.py`, `fascicolo_cliente.html`).
+- Migrazioni `anagrafica` 0343 e 0344 (dati: completa P11TF12 solo dove manca); nessun `collectstatic`. Test: `assets/tests_prove_cliente.py`.
+
 ### Audit: calendario unico e documenti nel fascicolo (29/12/2026)
 - **Calendario annuale** con audit interni, dei clienti e di enti, filtrabile per tipo; anche quelli con il solo mese, i ricorrenti, le celle del programma e le sorveglianze ancora da pianificare (`services/calendario.py`, `programma_views.py`, `audit_calendario.html`).
 - **Audit esterni**: mese previsto senza giorno, «Si ripete», motivo e storico degli spostamenti (`models.py`, `esterni_forms.py`, `esterni_views.py`); scadenzario, panoramica, ricerca e report usano il periodo previsto.

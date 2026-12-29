@@ -47,6 +47,8 @@ logger = logging.getLogger(__name__)
 # Bump alla v24: emissioni MOD.187 (elenco, firma, PDF → view; emetti → gestisci).
 # Bump alla v25: categorie protette L.68/99 nel Recruiting (permesso anagrafica.recruiting.l68,
 #   registro e quadro d'obbligo → l68; diario e allegati del candidato → view/gestisci).
+# Bump alla v26: rapporto PDF della verifica macchina (mpq_verifica_rapporto → view) e configurazione
+# proposta del processo (mpq_completa → gestisci).
 _BOOTSTRAP_CACHE_KEY = "anagrafica_acl_bootstrap_v26"
 
 # ── ACL v2 canonico — Skill Matrix MOD.187 ─────────────────────────────────────

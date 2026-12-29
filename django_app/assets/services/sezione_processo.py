@@ -37,15 +37,15 @@ BADGE.update({v: "ok" for v in ("Approvata", "In uso")})
 
 PRIORITA_ALTA = "Alta"
 PRIORITA_MEDIA = "Media"
-TIPI_PRIORITA_ALTA = {"Processo scaduto", "Processo non attivo", "Macchina scaduta", "Macchina da valutare",
+TIPI_PRIORITA_ALTA = {"Macchina da qualificare", "Intervento dopo la verifica", "Processo scaduto", "Processo non attivo", "Macchina scaduta", "Macchina da valutare",
                       "Macchina sospesa", "Requisito macchina scaduto", "Utensile al TCP",
                       "Technical Plan senza revisione approvata", "Abilitazione sospesa", "Abilitazione revocata",
                       "Persona non qualificata", "Formazione scaduta"}
 
 # Ordine delle sezioni per pagina: in Asset prima macchine e utensili, in Qualifiche prima le persone.
-ORDINE_ASSET = ["aperte", "scadenze", "macchine", "utensili", "technical_plan", "registro", "processo",
+ORDINE_ASSET = ["aperte", "audit_pronti", "scadenze", "macchine", "utensili", "technical_plan", "registro", "processo",
                 "personale", "formazione", "documenti"]
-ORDINE_QUALIFICHE = ["aperte", "scadenze", "personale", "formazione", "processo", "macchine", "utensili",
+ORDINE_QUALIFICHE = ["aperte", "audit_pronti", "scadenze", "personale", "formazione", "processo", "macchine", "utensili",
                      "technical_plan", "registro", "documenti"]
 
 
@@ -330,6 +330,12 @@ def costruisci(sigla: str, *, oggi=None, con_personale: bool = True, ordine=None
         aperta("Nuova revisione di un documento", r["rif"].codice,
                f"rev. {r['corrente']} (verificata {r['rif'].revisione_vista}): ricontrolla persone e Technical Plan"
                + (f" · {p.nome}" if len(elenco) > 1 else ""), apri(p, "#riferimenti"))
+    def _interventi():
+        from anagrafica.services.mpq_macchine import interventi_dopo
+
+        return {r["qualifica"].pk: interventi_dopo(r["qualifica"]) for _, r in righe_macchine if r["qualifica"] is not None}
+
+    interventi_per_macchina = _sicuro(avvisi, "Interventi dopo la verifica", _interventi, {})
     for p, r in righe_macchine:
         a, st = r["asset"], r["stato"]
         rif = f"{a.asset_tag} — {a.name}"
@@ -342,6 +348,10 @@ def costruisci(sigla: str, *, oggi=None, con_personale: bool = True, ordine=None
             aperta("Macchina sospesa", rif, (r["qualifica"].motivo_stato if r["qualifica"] else "") or p.nome, scheda)
         elif st["codice"] in ("da_qualificare", "non_richiesta"):
             aperta("Macchina da qualificare", rif, "nessuna verifica conforme registrata", scheda)
+        for i in interventi_per_macchina.get(r["qualifica"].pk, []) if r["qualifica"] else []:
+            aperta("Intervento dopo la verifica", rif, f"{_d(i['data'])} · {i['titolo']}: valutare se serve la riqualifica",
+                   ("Apri la qualifica", reverse("anagrafica:mpq_qualifica_macchina", args=[r["qualifica"].pk]))
+                   if con_personale else scheda)
         for x in r["problemi"]:
             aperta("Requisito macchina scaduto", rif, f"{x['nome']}: {x['label']}", scheda)
     for reg in registri:
@@ -397,7 +407,22 @@ def costruisci(sigla: str, *, oggi=None, con_personale: bool = True, ordine=None
                         _d(rev.revision_date)],
                        ("Apri il documento", reverse("procedure_refresh:document_open", args=[rev.pk])))
 
-    per_codice = {s.codice: s for s in (s_aperte, s_scad, s_proc, s_macc, s_ut, s_tp, s_reg, s_pers, s_form, s_doc)}
+    def _prontezza():
+        from . import prontezza_audit
+
+        attive = [a for a in abilitazioni if a.stato == a.STATO_ATTIVA]
+        return prontezza_audit.sezione_processo(
+            processi=elenco, righe_macchine=righe_macchine, processo_url=apri,
+            interventi=sum(len(v) for v in interventi_per_macchina.values()), utensili=len(s_ut.righe),
+            technical_plan=len(s_tp.righe), senza_revisione=len(tp_senza_rev), registri=len(registri),
+            persone=len(attive) if con_personale else None,
+            non_qualificate=sum(1 for a in attive if not (stati_persona.get(a.pk) or {}).get("operativa", True)),
+            corsi=len(formazione) + len(formazione_mancante))
+
+    # Solo i processi con macchine qualificate: per gli altri la MT CN 69 non vale.
+    s_pronti = (_sicuro(avvisi, "Pronti per l'audit", _prontezza, None)
+                if any(p.frequenza_macchine_mesi for p in elenco) else None)
+    per_codice = {s.codice: s for s in (*([s_pronti] if s_pronti else []), s_aperte, s_scad, s_proc, s_macc, s_ut, s_tp, s_reg, s_pers, s_form, s_doc)}
     if not con_personale:
         per_codice.pop("personale")
         per_codice.pop("formazione")
