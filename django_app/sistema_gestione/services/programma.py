@@ -7,7 +7,7 @@ from datetime import date, timedelta
 
 from django.db.models import Q
 
-from ..models import Audit, CellaProgramma, CicloAudit, ProgrammaAudit, Processo
+from ..models import Audit, AuditEsterno, CellaProgramma, CicloAudit, ProgrammaAudit, Processo
 
 CAMPI_NORMA = [
     ("en9100", "punti_9100", "EN 9100"), ("iso45001", "punti_45001", "ISO 45001"),
@@ -113,8 +113,8 @@ def copertura_ciclo(ciclo: CicloAudit) -> dict:
     }
 
 
-def calendario_mese(anno: int, mese: int) -> dict:
-    """Settimane del mese con audit (per giorno) e verifiche programmate senza data (per mese)."""
+def calendario_mese(anno: int, mese: int, parte: str = "") -> dict:
+    """Settimane del mese con audit interni ed esterni (per giorno) e verifiche programmate senza data (per mese)."""
     primo = date(anno, mese, 1)
     ultimo = date(anno, mese, calendar.monthrange(anno, mese)[1])
     audit = list(Audit.objects.filter(
@@ -126,13 +126,27 @@ def calendario_mese(anno: int, mese: int) -> dict:
         while giorno <= min(a.data_fine or a.data_inizio, ultimo):
             per_giorno.setdefault(giorno, []).append(a)
             giorno += timedelta(days=1)
+    if parte and parte != "1P":
+        per_giorno = {}
+    esterni_giorno: dict[date, list] = {}
+    for a in AuditEsterno.objects.filter(
+        Q(data_inizio__lte=ultimo) & (Q(data_fine__gte=primo) | Q(data_fine__isnull=True, data_inizio__gte=primo)),
+        data_da_definire=False,
+    ).order_by("data_inizio", "pk"):
+        if parte and a.parte != parte:
+            continue
+        giorno = max(a.data_inizio, primo)
+        while giorno <= min(a.data_fine or a.data_inizio, ultimo):
+            esterni_giorno.setdefault(giorno, []).append(a)
+            giorno += timedelta(days=1)
     programmi = _programmi_in_vigore([anno])[:1]
     da_pianificare = list(CellaProgramma.objects.filter(
         riga__programma__in=programmi, mese=mese, audit__isnull=True,
     ).select_related("riga"))
     settimane = []
     for settimana in calendar.Calendar(firstweekday=0).monthdatescalendar(anno, mese):
-        settimane.append([{"giorno": g, "nel_mese": g.month == mese, "audit": per_giorno.get(g, [])} for g in settimana])
+        settimane.append([{"giorno": g, "nel_mese": g.month == mese, "audit": per_giorno.get(g, []),
+                           "esterni": esterni_giorno.get(g, [])} for g in settimana])
     precedente = (primo - timedelta(days=1)).replace(day=1)
     successivo = ultimo + timedelta(days=1)
     return {"anno": anno, "mese": mese, "primo": primo, "settimane": settimane, "da_pianificare": da_pianificare,

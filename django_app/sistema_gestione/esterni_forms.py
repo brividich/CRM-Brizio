@@ -1,13 +1,15 @@
 """Form di certificazioni e audit esterni."""
 from __future__ import annotations
 
+from datetime import date
+
 from django import forms
 from django.contrib.auth import get_user_model
 
 from core.upload_limits import DOCUMENT_MAX_BYTES
 from core.upload_mime import UploadMimeValidationError, validate_extension_and_mime
 
-from .models import AuditEsterno, Certificazione
+from .models import AuditDocumento, AuditEsterno, Certificazione
 from .services.audit_esterni import CLASSIFICAZIONI
 
 _DATA = {"type": "date"}
@@ -49,9 +51,16 @@ class CertificazioneForm(forms.ModelForm):
 
 
 class AuditEsternoForm(forms.ModelForm):
+    mese_previsto = forms.CharField(
+        label="oppure mese previsto", required=False, widget=forms.TextInput(attrs={"type": "month"}),
+        help_text="Se il giorno non è ancora fissato. Con «Dal» compilato non serve.")
+    motivo_spostamento = forms.CharField(
+        label="Motivo dello spostamento", max_length=500, required=False,
+        help_text="Obbligatorio se cambi la data o il mese già previsti: resta nello storico.")
+
     class Meta:
         model = AuditEsterno
-        fields = ["tipo", "certificazione", "ente", "data_inizio", "data_fine", "en9100", "iso45001", "iso14001",
+        fields = ["tipo", "certificazione", "ente", "data_inizio", "data_fine", "ricorrenza_mesi", "en9100", "iso45001", "iso14001",
                   "iso27001", "pdr125", "altre_norme", "auditor", "ambito", "stato", "esito", "risposta_entro",
                   "sintesi"]
         widgets = {
@@ -67,6 +76,17 @@ class AuditEsternoForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.fields["certificazione"].queryset = Certificazione.objects.order_by("-attiva", "norma")
         self.fields["certificazione"].required = False
+        self.fields["data_inizio"].required = False
+        self.fields["ricorrenza_mesi"].choices = [("", "Non si ripete"), *AuditEsterno.RICORRENZA_CHOICES]
+        self.spostamento = None
+        self._prima = None
+        if self.instance.pk:
+            self._prima = (self.instance.data_inizio, self.instance.data_da_definire)
+            if self.instance.data_da_definire:
+                self.initial["mese_previsto"] = f"{self.instance.data_inizio:%Y-%m}"
+                self.initial["data_inizio"] = None
+        if not self.instance.pk or self.instance.stato != AuditEsterno.STATO_PIANIFICATO:
+            del self.fields["motivo_spostamento"]
         # La chiusura passa dal pulsante «Chiudi l'audit», che controlla esito, rapporto e NC aperte.
         self.fields["stato"].choices = [c for c in AuditEsterno.STATO_CHOICES if c[0] != AuditEsterno.STATO_CHIUSO]
         if self.instance.pk and self.instance.stato == AuditEsterno.STATO_CHIUSO:
@@ -75,6 +95,7 @@ class AuditEsternoForm(forms.ModelForm):
 
     def clean(self):
         dati = super().clean()
+        self._periodo(dati)
         inizio, fine = dati.get("data_inizio"), dati.get("data_fine")
         if inizio and fine and fine < inizio:
             self.add_error("data_fine", "La fine non può precedere l'inizio.")
@@ -82,6 +103,43 @@ class AuditEsternoForm(forms.ModelForm):
                 and not (dati.get("altre_norme") or "").strip():
             self.add_error("altre_norme", "Indica almeno una norma o un requisito verificato.")
         return dati
+
+    def _periodo(self, dati):
+        """Giorno preciso o solo il mese; uno spostamento di un audit pianificato chiede il motivo."""
+        if "data_inizio" in self.errors:
+            return
+        da_definire = False
+        if not dati.get("data_inizio"):
+            mese = (dati.get("mese_previsto") or "").strip()
+            if not mese:
+                self.add_error("data_inizio", "Indica la data oppure il mese previsto.")
+                return
+            try:
+                dati["data_inizio"] = date.fromisoformat(f"{mese}-01")
+            except ValueError:
+                self.add_error("mese_previsto", "Mese non valido: usa il formato AAAA-MM.")
+                return
+            da_definire = True
+            if dati.get("data_fine"):
+                self.add_error("data_fine", "Con il solo mese previsto la fine non si indica.")
+            if dati.get("stato") != AuditEsterno.STATO_PIANIFICATO:
+                self.add_error("data_inizio", "Per un audit svolto serve la data.")
+        dati["data_da_definire"] = da_definire
+        self.instance.data_da_definire = da_definire
+        if "motivo_spostamento" not in self.fields:
+            return
+        prima, prima_da_definire = self._prima
+        dopo = dati["data_inizio"]
+        stesso_mese = (prima.year, prima.month) == (dopo.year, dopo.month)
+        # Fissare il giorno nel mese già previsto non è uno spostamento.
+        if (prima, prima_da_definire) == (dopo, da_definire) or (prima_da_definire and stesso_mese):
+            return
+        motivo = (dati.get("motivo_spostamento") or "").strip()
+        if not motivo:
+            self.add_error("motivo_spostamento", "Indica perché l'audit si sposta.")
+            return
+        self.spostamento = {"da_data": prima, "da_definire": prima_da_definire, "a_data": dopo,
+                            "a_definire": da_definire, "motivo": motivo}
 
 
 class RilievoEsternoForm(forms.Form):
@@ -119,6 +177,13 @@ class RapportoEsternoForm(forms.Form):
         except UploadMimeValidationError as exc:
             raise forms.ValidationError(str(exc)) from exc
         return caricato
+
+
+class DocumentoAuditForm(RapportoEsternoForm):
+    ETICHETTA = "Documento"
+    tipo = forms.ChoiceField(label="Tipo di documento", choices=AuditDocumento.TIPO_CHOICES,
+                             widget=forms.Select(attrs={"style": "min-width:190px;width:auto"}))
+    file = forms.FileField(label="File (PDF)", widget=forms.ClearableFileInput(attrs={"accept": ".pdf"}))
 
 
 class CertificatoDocumentoForm(RapportoEsternoForm):

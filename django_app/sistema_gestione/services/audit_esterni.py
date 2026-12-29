@@ -110,6 +110,8 @@ def piano_da_inviare(audit: AuditEsterno) -> bool:
 def problemi_chiusura(audit: AuditEsterno) -> list[str]:
     """Cosa manca per chiudere l'audit esterno."""
     problemi = []
+    if audit.data_da_definire:
+        problemi.append("Indica la data dell'audit.")
     if piano_da_inviare(audit) and rilievi(audit).exists():
         problemi.append("Registra l'invio del piano azioni all'ente.")
     if not audit.esito:

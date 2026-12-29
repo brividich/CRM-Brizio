@@ -504,6 +504,7 @@ def audit_dettaglio(request, pk: int):
         "form_domanda": AuditDomandaAggiuntivaForm(audit=audit),
         "form_valutazione": ValutazioneRddForm(instance=audit),
         "form_firmata": CopiaFirmataForm(),
+        **_contesto_fascicolo(request, audit),
         "puo_modificare": _has_perm(request, PERM_AUDIT_EDIT),
         "puo_eseguire": executor_assegnato and not audit.rapporto_firmato_auditor_il,
         "puo_approvare": puo_approvare,
@@ -518,6 +519,15 @@ def audit_dettaglio(request, pk: int):
         "proposte_auditati": _proposte_auditati(request, audit),
         "contatori_isms": _contatori_isms(audit),
     })
+
+
+def _contesto_fascicolo(request, audit) -> dict:
+    from .esterni_forms import DocumentoAuditForm
+    from .fascicolo_views import documenti_attivi, puo_gestire, puo_vedere
+
+    vede = puo_vedere(request, audit)
+    return {"documenti": documenti_attivi(audit) if vede else [], "documenti_visibili": vede,
+            "documento_form": DocumentoAuditForm(), "puo_gestire_documenti": puo_gestire(request, audit)}
 
 
 def _contatori_isms(audit) -> dict | None:

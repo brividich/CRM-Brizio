@@ -570,7 +570,7 @@ def _certificazioni_audit_esterni(params: ReportParams) -> ReportResult:
     result.columns = ["Data", "Tipo", "Ente / cliente", "Norme", "Stato", "Esito", "Rilievi", "NC", "NC aperte"]
     for audit, n_rilievi, nc, aperte in righe:
         tone = TONE_DANGER if aperte else TONE_OK if audit.stato == AuditEsterno.STATO_CHIUSO else TONE_WARN
-        result.add_row([d(audit.data_inizio), audit.get_tipo_display(), audit.ente, ", ".join(audit.norme_sigle),
+        result.add_row([audit.periodo if audit.data_da_definire else d(audit.data_inizio), audit.get_tipo_display(), audit.ente, ", ".join(audit.norme_sigle),
                         audit.get_stato_display(), audit.get_esito_display() or "n/d", n_rilievi, nc, aperte],
                        tone, source=audit)
     result.notes = ["Rilievi e NC sono le voci del Registro OFI MOD.174 originate dall'audit esterno."]

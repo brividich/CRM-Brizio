@@ -21,9 +21,11 @@ from .esterni_forms import (
     AuditEsternoForm,
     CertificatoDocumentoForm,
     CertificazioneForm,
+    DocumentoAuditForm,
     RapportoEsternoForm,
     RilievoEsternoForm,
 )
+from .fascicolo_views import documenti_attivi
 from .models import AuditEsterno, Certificazione, CertificazioneDocumento, Processo
 from .services import audit_esterni as service
 from .services.qualifiche import copertura_qualifiche
@@ -168,12 +170,22 @@ def certificazione_documento(request, pk: int, documento_pk: int):
 
 
 @login_required
+@transaction.atomic
 def audit_modifica(request, pk: int | None = None):
     if not _has_perm(request, PERM_AUDIT_EDIT):
         return _deny(request)
     oggetto = get_object_or_404(AuditEsterno, pk=pk) if pk else None
     iniziale = {}
-    if oggetto is None and request.GET.get("certificazione", "").isdigit():
+    # «Pianifica» dal calendario: il prossimo audit della serie, con i dati di quello precedente.
+    da_audit = request.GET.get("da_audit", "")
+    precedente = (AuditEsterno.objects.filter(pk=int(da_audit)).first()
+                  if oggetto is None and da_audit.isdigit() else None)
+    if precedente:
+        iniziale = {c: getattr(precedente, c) for c in (
+            "tipo", "certificazione", "ente", "ricorrenza_mesi", "en9100", "iso45001", "iso14001", "iso27001",
+            "pdr125", "altre_norme", "ambito")}
+        iniziale["mese_previsto"] = request.GET.get("mese", "")[:7]
+    elif oggetto is None and request.GET.get("certificazione", "").isdigit():
         cert = Certificazione.objects.filter(pk=int(request.GET["certificazione"])).first()
         if cert:
             iniziale = {"certificazione": cert, "ente": cert.ente, "tipo": "SORVEGLIANZA",
@@ -186,7 +198,10 @@ def audit_modifica(request, pk: int | None = None):
         audit = form.save(commit=False)
         if audit.pk is None:
             audit.creato_da = request.user
+            audit.precedente = precedente
         audit.save()
+        if form.spostamento:
+            audit.spostamenti.create(utente=request.user, **form.spostamento)
         log_action(request, "audit_esterno_salvato", MODULE, {"id": audit.pk}, oggetto=audit)
         messages.success(request, "Audit esterno salvato.")
         return redirect("sistema_gestione:esterni_audit", pk=audit.pk)
@@ -220,6 +235,8 @@ def audit_dettaglio(request, pk: int):
         "problemi_chiusura": service.problemi_chiusura(audit),
         "rilievo_form": RilievoEsternoForm(initial={"data_richiesta": audit.risposta_entro}),
         "rapporto_form": RapportoEsternoForm(),
+        "documenti": documenti_attivi(audit), "documento_form": DocumentoAuditForm(),
+        "spostamenti": audit.spostamenti.select_related("utente"),
     })
 
 
@@ -232,6 +249,9 @@ def rilievo_aggiungi(request, pk: int):
     audit = get_object_or_404(AuditEsterno.objects.select_for_update(), pk=pk)
     if audit.stato == AuditEsterno.STATO_CHIUSO:
         messages.error(request, "L'audit è chiuso: non si aggiungono rilievi.")
+        return redirect("sistema_gestione:esterni_audit", pk=pk)
+    if audit.data_da_definire:
+        messages.error(request, "Prima di registrare i rilievi indica la data dell'audit con «Modifica».")
         return redirect("sistema_gestione:esterni_audit", pk=pk)
     form = RilievoEsternoForm(request.POST)
     if not form.is_valid():
