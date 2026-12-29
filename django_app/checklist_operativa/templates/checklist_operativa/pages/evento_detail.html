@@ -8,7 +8,7 @@ Contesto: configurazione_evento_detail() in checklist_operativa/views.py.
 {% block title %}{{ evento.nome }} · Checklist chiusura{% endblock %}
 {% block extra_head %}
 <link rel="stylesheet" href="{% static 'core/css/mie_attivita.css' %}?v=20261208t">
-<link rel="stylesheet" href="{% static 'checklist_operativa/css/checklist.css' %}?v=20261210a">
+<link rel="stylesheet" href="{% static 'checklist_operativa/css/checklist.css' %}?v=20261229a">
 {% endblock %}
 {% block content %}
 <div class="ma co">
@@ -51,6 +51,7 @@ Contesto: configurazione_evento_detail() in checklist_operativa/views.py.
       {% endif %}
       <a class="ma-btn" href="{% url 'checklist_operativa:voce_nuova' evento.pk %}">+ Aggiungi voce</a>
     {% endif %}
+    {% if ha_riapertura %}<a class="ma-btn" href="{% url 'checklist_operativa:riapertura' %}?evento={{ evento.pk }}">Riapertura</a>{% endif %}
     <a class="ma-btn" href="{% url 'checklist_operativa:riepilogo_detail_pdf' evento.pk %}">PDF</a>
     <span class="co-spacer"></span>
     {% if not evento.is_chiusa %}
@@ -69,6 +70,9 @@ Contesto: configurazione_evento_detail() in checklist_operativa/views.py.
   </div>
 
   {% if senza_responsabile %}<div class="co-msg co-msg--bad">{{ senza_responsabile }} voc{{ senza_responsabile|pluralize:"e,i" }} senza responsabile: nessuno le riceve né le può confermare. Assegnale da «Modifica».</div>{% endif %}
+
+  {% if assenti %}<div class="co-msg co-msg--bad">Il {{ evento.data_inizio|date:"d/m" }} risultano assenti e le loro voci non hanno un vice: {% for p in assenti %}{{ p }}{% if not forloop.last %}, {% endif %}{% endfor %}. Aggiungi un vice da «Modifica».</div>{% endif %}
+  {% if senza_vice %}<div class="co-msg co-msg--info">{{ senza_vice }} voc{{ senza_vice|pluralize:"e,i" }} da confermare senza vice: se il responsabile manca, non {{ senza_vice|pluralize:"la,le" }} conferma nessuno.</div>{% endif %}
 
   <section class="ma-group" id="co-mail-box">
     <header class="ma-group-h">
@@ -188,6 +192,7 @@ Contesto: configurazione_evento_detail() in checklist_operativa/views.py.
         <label class="co-check-row">{{ mail_form.promemoria_attivi }} <span>Manda i promemoria a chi ha voci da fare</span></label>
         <label>{{ mail_form.promemoria_giorni.label }} <small>(0 = il giorno stesso; parte una volta al giorno, al mattino)</small>{{ mail_form.promemoria_giorni }}{% if mail_form.promemoria_giorni.errors %}<span class="co-err">{{ mail_form.promemoria_giorni.errors|striptags }}</span>{% endif %}</label>
         <label class="co-check-row">{{ mail_form.promemoria_ai_vice }} <span>{{ mail_form.promemoria_ai_vice.label }}<br><small class="co-small">{{ mail_form.promemoria_ai_vice.help_text }}</small></span></label>
+        <label class="co-check-row">{{ mail_form.solleciti_dopo_inizio }} <span>{{ mail_form.solleciti_dopo_inizio.label }}<br><small class="co-small">{{ mail_form.solleciti_dopo_inizio.help_text }}</small></span></label>
       </fieldset>
       <fieldset>
         <legend>A checklist completa: mail con il PDF a</legend>

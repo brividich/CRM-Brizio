@@ -34,6 +34,7 @@ body.theme-dark .co-hint{color:var(--text-light)}
   {% else %}
   <label>{{ field.label }}{% if field.errors %} — {{ field.errors|striptags }}{% endif %}
     {{ field }}
+    {% if field.name == "riapertura_il" %}<span class="co-hint" style="font-weight:400">{{ field.help_text }} Da qui si contano gli orari delle riaccensioni.</span>{% endif %}
   </label>
   {% endif %}
   {% endfor %}
