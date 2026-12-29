@@ -5,7 +5,7 @@ import unicodedata
 from datetime import timedelta
 from decimal import Decimal
 
-from django.db.models import Q, Sum
+from django.db.models import Count, Q, Sum
 from django.utils import timezone
 
 from ..models import (
@@ -68,6 +68,21 @@ def collega_per_nome(system: PeriodicCheckSystem) -> bool:
     if campi:
         system.save(update_fields=[*campi, "updated_at"])
     return bool(campi)
+
+
+def asset_omonimo(system: PeriodicCheckSystem) -> Asset | None:
+    """L'asset che *e'* l'impianto (stesso nome, es. «Impianto elettrico»): la sua scheda e' quella dell'impianto."""
+    if system.asset_id and chiave_nome(system.asset.name) == chiave_nome(system.name):
+        return system.asset
+    return None
+
+
+def impianto_di_scheda(asset) -> PeriodicCheckSystem | None:
+    """L'impianto rappresentato da questo asset, se c'e'."""
+    for s in PeriodicCheckSystem.objects.filter(asset_id=asset.pk, is_active=True).select_related("asset"):
+        if asset_omonimo(s):
+            return s
+    return None
 
 
 def voci_unite() -> dict[str, dict[int, PeriodicCheckSystem]]:
@@ -145,6 +160,7 @@ def scheda(system: PeriodicCheckSystem, asset_visibili=None) -> dict:
     if asset_visibili is not None:
         visibili = set(asset_visibili.filter(pk__in=asset).values_list("pk", flat=True))
         asset = {pk: a for pk, a in asset.items() if pk in visibili}
+    _conta_documenti_e_ticket(asset)
     stato = stato_impianto(tipi, documenti, oggi)
     ditte = {}
     for tipo in tipi:
@@ -172,6 +188,16 @@ def scheda(system: PeriodicCheckSystem, asset_visibili=None) -> dict:
         "costi": costi(list(asset), dal),
         "oggi": oggi,
     }
+
+
+def _conta_documenti_e_ticket(asset: dict[int, Asset]) -> None:
+    from tickets.models import StatoTicket, Ticket
+
+    documenti = dict(AssetDocument.objects.filter(asset_id__in=asset).order_by().values_list("asset_id").annotate(n=Count("id")))
+    ticket = dict(Ticket.objects.filter(asset_id__in=asset).exclude(stato__in=(StatoTicket.RISOLTO, StatoTicket.CHIUSO))
+                  .order_by().values_list("asset_id").annotate(n=Count("id")))
+    for pk, a in asset.items():
+        a.n_documenti, a.n_ticket_aperti = documenti.get(pk, 0), ticket.get(pk, 0)
 
 
 def _documenti_e_ticket(asset_ids: list[int]) -> dict:

@@ -6,7 +6,7 @@
 {% block title %}{{ asset.asset_tag }}{% endblock %}
 
 {% block assets_shell_head %}
-{% include "assets/components/maintenance_domain_styles.html" %}
+{% if impianto %}{% include "assets/components/periodic_check_styles.html" %}{% else %}{% include "assets/components/maintenance_domain_styles.html" %}{% endif %}
 <link rel="stylesheet" href="{% static 'assets/css/pagine/asset_detail.css' %}?v=20261124b">
 {% if asset.asset_type == "WORK_MACHINE" or asset.asset_type == "CNC" %}
 {# FullCalendar 6 inietta la propria CSS dal bundle JS: nessun file CSS separato. #}
@@ -283,6 +283,9 @@
       {% if asset_costi.contratti %}<p class="af-costi-note">Canone dei contratti attivi, non sommato (periodo non indicato): {% for c in asset_costi.contratti %}{{ c }} € {{ c.periodic_cost_eur|floatformat:"2g" }}{% if not forloop.last %}; {% endif %}{% endfor %}.</p>{% endif %}
     </article>
   </section>
+  {% endif %}
+  {% if impianto.componenti %}
+  <div class="af-impianto" data-af-tab="Panoramica">{% include "assets/partials/impianto_asset.html" with impianto_asset=impianto.componenti system=impianto.system can_configure=impianto.can_configure %}</div>
   {% endif %}
   <section class="af-sections">
     {% for card in detail_section_cards %}
@@ -1424,6 +1427,21 @@
     {% endfor %}
   </section>
 
+  {# L'asset e' un impianto: le sue verifiche stanno qui, non in una pagina a parte. #}
+  {% if impianto.vede_verifiche %}
+  <div class="md-page af-impianto" data-af-tab="Verifiche">
+    {% with system=impianto.system righe=impianto.righe rilievi=impianto.rilievi documenti=impianto.documenti ditte=impianto.ditte storico=impianto.storico can_configure=impianto.can_configure can_register=asset_can_register doc_form=impianto.doc_form %}
+    {% if impianto.url_pianta or can_configure %}<div style="display:flex;gap:8px;flex-wrap:wrap">
+      {% if impianto.url_pianta %}<a class="btn btn-secondary btn-sm" href="{{ impianto.url_pianta }}">Vedi sulla pianta</a>{% endif %}
+      {% if can_configure %}<a class="btn btn-secondary btn-sm" href="{% url 'assets:periodic_check_systems' %}?modifica={{ system.id }}#impianto">Modifica impianto</a>{% endif %}
+    </div>{% endif %}
+    {% include "assets/partials/impianto_verifiche.html" %}
+    {% if documenti %}{% include "assets/partials/impianto_fascicolo.html" with doc_asset=None %}{% endif %}
+    {% include "assets/partials/impianto_storico.html" %}
+    {% endwith %}
+  </div>
+  {% endif %}
+
   {% if asset_upcoming_task_rows %}
     <section class="af-card" style="margin-top:18px;" data-af-tab="Attività">
       <div class="af-card-head">
@@ -1648,6 +1666,8 @@
 {% endblock %}
 
 {% block assets_shell_scripts %}
+{% if impianto.vede_verifiche and asset_can_register %}{% include "assets/partials/periodic_check_form_js.html" %}
+{% include "assets/partials/periodic_check_finestra.html" %}{% endif %}
 <script>
 (function () {
   const tabs = Array.from(document.querySelectorAll("[data-doc-tab]"));

@@ -1,0 +1,26 @@
+{# Verifiche e rilievi di un impianto: scheda asset e pagina impianto. #}
+  <section class="md-section" id="verifiche">
+    <div class="md-section-head"><h2>Verifiche</h2><span class="md-badge badge-muted">{{ righe|length }}</span></div>
+    {% if righe %}
+    <div class="md-scroll"><table class="md-table pc-table" data-fm-table-skip="1">
+      <thead><tr><th>Verifica</th><th>Stato</th><th>Prossima</th><th>Ultima</th><th>Chi la fa</th><th></th></tr></thead>
+      <tbody>{% for r in righe %}
+        <tr>
+          <td><a class="md-asset" href="{% url 'assets:periodic_check_type_detail' r.type.id %}">{{ r.type.name }}</a><span class="md-sub">{{ r.type.frequency_label }}{% if r.type.legal_reference %} · {{ r.type.legal_reference }}{% endif %}</span></td>
+          <td><span class="pc-state is-{{ r.state }}">{{ r.state_label }}</span></td>
+          <td class="md-nowrap">{% if r.type.next_due_date %}{{ r.type.next_due_date|date:"d/m/Y" }}{% else %}—{% endif %}</td>
+          <td class="md-nowrap">{% if r.last %}<a href="{% url 'assets:periodic_check_session_detail' r.last.id %}">{{ r.last.performed_on|date:"d/m/Y" }}</a><span class="md-sub">{{ r.last.get_outcome_display }}</span>{% else %}—{% endif %}</td>
+          <td>{{ r.type.performer_label|default:"—" }}</td>
+          <td class="md-right">{% if can_register %}<a class="btn btn-sm btn-primary" href="{% url 'assets:periodic_check_register' r.type.id %}" data-pc-registra="{{ r.type.name }}">Registra</a>{% endif %}</td>
+        </tr>{% endfor %}
+      </tbody></table></div>
+    {% else %}<p class="md-empty">Nessuna verifica su questo impianto.{% if can_configure %} <a href="{% url 'assets:periodic_check_type_create' %}">Aggiungila</a>.{% endif %}</p>{% endif %}
+  </section>
+  {% if rilievi %}
+  <section class="md-section" id="rilievi">
+    <div class="md-section-head"><h2>Rilievi aperti</h2><span class="md-sub">dall'ultima verifica di ogni tipo</span></div>
+    <div class="md-scroll"><table class="md-table" data-fm-table-skip="1"><tbody>
+      {% for r in rilievi %}<tr><td>{{ r.label }}{% if r.note %}<span class="md-sub">{{ r.note }}</span>{% endif %}</td><td><a href="{% url 'assets:periodic_check_session_detail' r.session_id %}">{{ r.session.check_type.name }}, {{ r.session.performed_on|date:"d/m/Y" }}</a></td></tr>{% endfor %}
+    </tbody></table></div>
+  </section>
+  {% endif %}

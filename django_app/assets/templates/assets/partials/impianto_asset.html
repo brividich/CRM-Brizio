@@ -1,0 +1,9 @@
+  <section class="md-section" id="asset-impianto">
+    <div class="md-section-head"><h2>Asset dell'impianto</h2><span class="md-badge badge-muted">{{ impianto_asset|length }}</span></div>
+    {% if impianto_asset %}
+    <div class="md-scroll"><table class="md-table" data-fm-table-skip="1">
+      <thead><tr><th>Asset</th><th>Reparto</th><th>Stato</th><th>Documenti</th><th>Ticket aperti</th></tr></thead>
+      <tbody>{% for a in impianto_asset %}<tr><td><a class="md-asset" href="{% url 'assets:asset_view' a.pk %}">{% firstof a.asset_tag a.name %}</a><span class="md-sub">{{ a.name }}{% if a.pk == system.asset_id %} · principale{% endif %}</span></td><td>{{ a.reparto|default:"—" }}</td><td>{{ a.get_status_display }}</td><td>{{ a.n_documenti }}</td><td>{{ a.n_ticket_aperti }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% else %}<p class="md-empty">Nessun asset collegato.{% if can_configure %} <a href="{% url 'assets:periodic_check_systems' %}?modifica={{ system.id }}#impianto">Collegali</a>.{% endif %}</p>{% endif %}
+  </section>

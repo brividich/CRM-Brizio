@@ -1414,6 +1414,19 @@ def _collega_ticket(request: HttpRequest, ticket: list) -> None:
         t.url = _asset_ticket_detail_url(request, t, gestibili)
 
 
+def _apre_la_scheda_asset(request: HttpRequest, system: PeriodicCheckSystem) -> bool:
+    """L'impianto che e' un asset si apre sulla scheda dell'asset, se la persona la puo' vedere."""
+    from core.middleware import acl_allows_path
+
+    asset = impianti.asset_omonimo(system) if system.is_active else None
+    return bool(
+        asset
+        and filtra_asset_visibili(request, Asset.objects.filter(pk=asset.pk)).exists()
+        and acl_allows_path(reverse("assets:asset_view", args=[asset.pk]), django_user=request.user,
+                            legacy_user=getattr(request, "legacy_user", None), request=request)
+    )
+
+
 @login_required
 def periodic_check_system_detail(request: HttpRequest, system_id: int) -> HttpResponse:
     system = get_object_or_404(PeriodicCheckSystem.objects.select_related("asset"), pk=system_id)
@@ -1442,6 +1455,8 @@ def periodic_check_system_detail(request: HttpRequest, system_id: int) -> HttpRe
                        oggetto_tipo="assets.periodic_check_system", oggetto_id=system.id)
             messages.success(request, f"Documento «{documento.title}» aggiunto al fascicolo.")
             return redirect("assets:periodic_check_system_detail", system_id=system.id)
+    elif _apre_la_scheda_asset(request, system):
+        return redirect("assets:asset_view", id=system.asset_id)
     dati = impianti.scheda(system, filtra_asset_visibili(request, Asset.objects.all(), MODULO_VERIFICHE))
     _collega_ticket(request, dati["ticket"])
     return _render(request, "periodic_check_system_detail.html", {
