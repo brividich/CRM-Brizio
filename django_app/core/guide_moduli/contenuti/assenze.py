@@ -121,8 +121,6 @@ GUIDA = {
                 ("p", "Quando il capo decide ricevi una notifica (campanella in alto; sul telefono «Notifiche» nella barra in basso) "
                       "e una mail «Richiesta … approvata» o «Richiesta … rifiutata» all'indirizzo della richiesta, sia se decide dal "
                       "link nella mail sia se decide nel portale (con l'eventuale nota del rifiuto)."),
-                ("nota", "Le richieste con l'etichetta «Gestita su SharePoint» sono nate nella vecchia app SharePoint: "
-                         "si vedono qui ma si modificano solo là."),
             ],
         },
         {
@@ -293,7 +291,6 @@ GUIDA = {
                                                        "nello storico della richiesta resta «Certificato medico arrivato (registrato in blocco, "
                                                        "senza mail)». Vale anche per le malattie nate sul vecchio SharePoint, che il certificato "
                                                        "non lo registravano. Le righe che non sono malattie o hanno già il certificato vengono saltate."),
-                    ("Sincronizzazione SharePoint", "coda delle modifiche da mandare alla lista SharePoint, eventuali errori e pulsante «Sincronizza ora»."),
                 ]),
                 ("p", "Le mail del modulo si personalizzano in Automazioni (amministratori): in «Notifiche di sistema» le righe "
                       "«Assenze - esito della richiesta al dipendente», «Assenze - richiesta modificata», «Assenze - richiesta eliminata» e "
@@ -384,23 +381,10 @@ GUIDA = {
             ],
         },
         {
-            "id": "sharepoint",
-            "titolo": "Convivenza con SharePoint",
-            "blocchi": [
-                ("ul", [
-                    "Il lavoro «assenze_sharepoint_sync» gira ogni 5 minuti in background: manda le modifiche del portale "
-                    "alla lista SharePoint e legge quelle fatte su SharePoint.",
-                    "Ogni richiesta la gestisce il sistema dove è nata: quelle nate su SharePoint le approva il flusso Power Automate.",
-                    "Le credenziali Graph e l'ID della lista sono nel file .env (Setup Wizard → Microsoft Graph / SharePoint).",
-                ]),
-            ],
-        },
-        {
             "id": "comandi",
             "titolo": "Comandi utili (sul server)",
             "blocchi": [
                 ("def", [
-                    ("sync_assenze_sharepoint --force", "rilegge tutta la lista SharePoint."),
                     ("import_assenze_xlsx <file> --dry-run", "carica uno storico da Excel; prima prova, poi senza --dry-run."),
                 ]),
                 ("p", "I comandi si lanciano dal terminale del Setup Wizard (Server Dashboard) o con "
@@ -494,7 +478,7 @@ GUIDA = {
                 "caporeparto» è vero (solo assenza@), l'altra negli altri casi (assenza@ + caporeparto in copia).",
                 "«Inserita dal caporeparto» è vero se chi inserisce ha il profilo CAR oppure la sua email è quella "
                 "del caporeparto del dipendente.",
-                "Le richieste importate da SharePoint o dalla Certificazione presenze non hanno l'autore: "
+                "Le richieste importate dal vecchio SharePoint o dalla Certificazione presenze non hanno l'autore: "
                 "vengono trattate come inserite dall'ufficio (caporeparto in copia).",
             ],
         },
@@ -545,17 +529,6 @@ GUIDA = {
             ],
         },
         {
-            "sintomo": "Le assenze non arrivano su SharePoint (o da SharePoint)",
-            "perche": "la sincronizzazione gira in background con il servizio django-q (qcluster).",
-            "fare": [
-                "Apri Assenze → Impostazioni → «Sincronizzazione SharePoint» e leggi l'errore della coda.",
-                "Apri Amministrazione → Monitoring → «Salute degli schedule» e controlla «assenze_sharepoint_sync».",
-                "Se il cluster è fermo segui «Le automazioni non partono» nel Manuale di emergenza.",
-                "Se l'errore parla di autorizzazione (401/403) il segreto dell'app Graph è scaduto: rinnovalo su Entra ID e aggiornalo dal Setup Wizard.",
-                "Clicca «Sincronizza ora».",
-            ],
-        },
-        {
             "sintomo": "Approvo o rifiuto dalla mail e compare «Richiesta già Elaborata»",
             "perche": "fino al 02/11/2026 un secondo clic su «Conferma» o la riapertura del link mostravano «già gestita» "
                       "anche a chi aveva appena deciso. La decisione era registrata.",
@@ -566,12 +539,12 @@ GUIDA = {
         },
         {
             "sintomo": "Una richiesta approvata dalla mail torna «In attesa»",
-            "perche": "prima della correzione del 23/10/2026 l'approvazione dalla mail non arrivava a SharePoint, e la "
-                      "lettura successiva da SharePoint rimetteva la richiesta in attesa.",
+            "perche": "fino al 23/10/2026 la lettura da SharePoint rimetteva in attesa le richieste approvate dalla mail. Dal "
+                      "29/12/2026 le assenze non passano più da SharePoint, quindi non può più succedere.",
             "fare": [
                 "Sul server lancia riallinea_assenze_decise_da_mail: mostra le richieste decise via mail ma ancora in attesa.",
-                "Se l'elenco è giusto rilancialo con --applica: stato e consenso tornano quelli decisi e la modifica va a "
-                "SharePoint. Le mail non ripartono.",
+                "Se l'elenco è giusto rilancialo con --applica: stato e consenso tornano quelli decisi. "
+                "Le mail non ripartono.",
                 "In alternativa, per una sola richiesta: Impostazioni → «Gestione admin · Tutte le assenze» → Approva.",
             ],
         },
@@ -580,9 +553,8 @@ GUIDA = {
             "perche": "fino alla correzione del 29/12/2026 SharePoint segnava «Approvato» anche i rifiuti mandati dal "
                       "portale, e la lettura successiva riscriveva l'esito.",
             "fare": [
-                "Ora l'esito delle richieste nate sul portale non viene più riscritto da SharePoint; i rifiuti già persi "
-                "sono stati ripristinati con l'aggiornamento.",
-                "Sulla lista SharePoint la stessa richiesta può ancora risultare «Approvato»: fa fede il portale.",
+                "Ora le assenze stanno solo sul portale; i rifiuti già persi sono stati ripristinati con l'aggiornamento.",
+                "La vecchia lista SharePoint non si aggiorna più: fa fede il portale.",
             ],
         },
         {
@@ -618,7 +590,6 @@ GUIDA = {
                 "Il capo deve avere un'email in anagrafica: senza email la richiesta viene saltata.",
                 "Oggetto della mail: «Richiesta di assenza da approvare» o «N richieste di assenza da approvare». I pulsanti "
                 "«Approva» e «Rifiuta» compaiono se la richiesta di approvazione è ancora aperta (non scaduta) e il capo è fra i suoi approvatori.",
-                "Le richieste nate su SharePoint non vengono sollecitate: le gestisce il flusso Power Automate.",
                 "Monitoring → «Salute degli schedule»: controlla «assenze_solleciti».",
             ],
         },

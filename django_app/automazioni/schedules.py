@@ -1422,17 +1422,6 @@ SCHEDULES: list[dict] = [
         "kwargs": {},
     },
     {
-        # ASSENZE — convivenza con la lista SharePoint: invia la coda delle
-        # modifiche locali e legge da SharePoint solo gli elementi cambiati
-        # (delta query). No-op se Graph non e' configurato.
-        "name": "assenze_sharepoint_sync",
-        "func": "assenze.tasks.run_assenze_sharepoint_sync",
-        "schedule_type": "I",   # Schedule.MINUTES (django-q2 non supporta SECONDS)
-        "minutes": 5,
-        "repeats": -1,
-        "kwargs": {},
-    },
-    {
         # ASSENZE — le assenze approvate nel calendario Outlook del capo (Graph,
         # Calendars.ReadWrite). No-op finché l'interruttore in Area HR è spento.
         "name": "assenze_outlook_sync",
@@ -1569,6 +1558,7 @@ SCHEDULES: list[dict] = [
 # DB. Togliere una voce da SCHEDULES non basta — il record django-q sopravvive al
 # deploy e il job continuerebbe a girare, invisibile alla Centrale di comando.
 RETIRED_SCHEDULE_NAMES: list[str] = [
+    "assenze_sharepoint_sync",  # 29/12/2026: assenze staccate da SharePoint
     # Sostituito da "assets_generate_occurrences": generava un OdL per asset dalle
     # MaintenanceRule. Se restasse attivo produrrebbe una seconda fonte di scadenze.
     "assets_generate_workorders",

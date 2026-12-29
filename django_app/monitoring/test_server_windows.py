@@ -86,15 +86,14 @@ class CentraleTests(TestCase):
 
     def test_con_fotografia_e_invii(self):
         cache.set(sw.CACHE_KEY, self._foto(), 600)
-        from assenze.models import AssenzaSharePointOutbox
-
-        AssenzaSharePointOutbox.objects.create(assenza_id=1, ultimo_errore="lista non trovata")
-        r = self.client.get(reverse("monitoring_admin:system_status"))
+        with mock.patch("tickets.models.TicketSharePointOutbox.objects") as coda:
+            coda.exclude.return_value.count.return_value = 1
+            r = self.client.get(reverse("monitoring_admin:system_status"))
         problemi = {v.nome: v for _s, v in r.context["problemi"]}
         self.assertIn("QCluster_PROD", problemi["Attività pianificate di Windows"].valore)
         self.assertEqual(problemi["Attività pianificate di Windows"].stato, "fail")
         self.assertIn("3 righe di errore", problemi["Errori nei log (24 h)"].valore)
-        self.assertEqual(problemi["Assenze verso SharePoint"].valore, "1 in errore")
+        self.assertEqual(problemi["Ticket verso SharePoint"].valore, "1 in errore")
         self.assertContains(r, "IIS (sito web)")
 
     def test_pagina_dettaglio_e_aggiorna(self):

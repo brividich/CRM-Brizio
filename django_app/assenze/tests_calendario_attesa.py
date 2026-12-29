@@ -24,7 +24,6 @@ class CalendarioAttesaTests(TestCase):
         self.addCleanup(legacy_table_columns.cache_clear)
         self.addCleanup(patch.stopall)
         patch("assenze.views._helpers._attach_corsi_conflicts").start()
-        patch("assenze.views._helpers._mark_sharepoint_managed").start()
         self.oggi = timezone.localtime().replace(hour=8, minute=0, second=0, microsecond=0, tzinfo=None)
 
     def insert(self, id, nome, *, giorni_al_via, status=2, capo=5, inserita_giorni_fa=2):

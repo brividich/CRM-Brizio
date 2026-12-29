@@ -64,7 +64,7 @@ Valgono per tutti i trattamenti sotto; ogni scheda riporta solo le misure in pi�
 | Interessati | Dipendenti |
 | Categorie di dati | Date, tipo e motivazione dell'assenza, approvatore, certificazioni |
 | Destinatari | Responsabile diretto, HR, amministrazione. Approvazioni anche via mail, Teams e Power Automate |
-| Trasferimenti extra UE | Lista SharePoint delle assenze e flussi Teams/Power Automate (Microsoft 365) |
+| Trasferimenti extra UE | Lista SharePoint delle assenze (ferma dal 29/12/2026, solo storico) e flussi Teams/Power Automate (Microsoft 365) |
 | Termine | 5 anni — *proposta, non ancora applicata* (tabelle legacy) |
 | Moduli | `assenze`, `automazioni` |
 | Note | La mail di cancellazione di un'assenza riporta la motivazione e può arrivare all'indirizzo personale del dipendente (checklist G9: lasciata così per scelta) |

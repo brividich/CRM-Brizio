@@ -46,8 +46,6 @@ _DESCRIZIONI: dict[str, str] = {
     "assenze_eventi_colors": "API: schema colori personalizzato per i tipi di assenza nel calendario.",
     "assenze_evento_update": "API: modifica un evento assenza esistente.",
     "assenze_evento_delete": "API: elimina un evento assenza.",
-    "assenze_sync_push": "API: sincronizza le assenze verso SharePoint (push).",
-    "assenze_sync_pull": "API: importa le assenze da SharePoint (pull).",
 
     # ── ANOMALIE ─────────────────────────────────────────────────────────────
     "anomalie_gestione": "Lista e gestione di tutte le anomalie produzione segnalate.",

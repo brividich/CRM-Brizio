@@ -11,7 +11,6 @@ import re
 from datetime import datetime, timedelta
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.core.cache import cache
 from django.core import signing
 from django.db import transaction
 from django.http import HttpResponseForbidden, JsonResponse
@@ -24,6 +23,7 @@ from core.module_branding import get_module_branding_context
 from core.permessi import decisione, sistema_ruoli_attivo
 
 from ..constants import (
+    MOTIVAZIONI_ASSENZA,
     TIPI_ASSENZA_UI,
 )
 from core import naming
@@ -394,47 +394,6 @@ def _insert_assenza(data: dict) -> int | None:
     return _helpers._find_inserted_assenza_id(row)
 
 
-def _build_sharepoint_sync_diagnostics(item_ids: list[int], limit: int = 12) -> dict:
-    result = {
-        "enabled": _helpers._graph_configured(),
-        "reason": "",
-        "rows": [],
-        "checked_count": 0,
-        "ok_count": 0,
-        "warn_count": 0,
-        "error_count": 0,
-    }
-    if not result["enabled"]:
-        result["reason"] = "not_configured"
-        return result
-
-    unique_ids: list[int] = []
-    seen: set[int] = set()
-    for raw_id in item_ids:
-        parsed = _helpers._as_int(raw_id)
-        if parsed is None or parsed in seen:
-            continue
-        seen.add(parsed)
-        unique_ids.append(parsed)
-        if len(unique_ids) >= max(1, int(limit)):
-            break
-
-    for item_id in unique_ids:
-        row = _helpers._diagnose_sharepoint_sync_item(item_id)
-        if not row:
-            continue
-        result["rows"].append(row)
-        result["checked_count"] += 1
-        if row["level"] == "ok":
-            result["ok_count"] += 1
-        elif row["level"] == "error":
-            result["error_count"] += 1
-        else:
-            result["warn_count"] += 1
-
-    return result
-
-
 def _richiesta_gia_inviata(*, nominativo: str, tipo: str, inizio: datetime, fine: datetime) -> dict | None:
     """Richiesta identica (stessa persona, tipo, inizio e fine) non rifiutata.
 
@@ -474,10 +433,7 @@ def _testo_stato_iniziale(*, salta_approvazione: bool, capo_nome: str) -> str:
 
 
 def _motivazioni_options() -> list[str]:
-    cached = cache.get(_helpers._SP_MOTIVAZIONI_CACHE_KEY)
-    if isinstance(cached, list) and cached:
-        return cached
-    return _helpers._load_motivazioni_local()
+    return list(MOTIVAZIONI_ASSENZA)
 
 
 def _absence_status_bucket(value: str | None) -> str:
@@ -649,7 +605,6 @@ def _load_gestite_for_manager(
             }
         )
     _helpers._attach_corsi_conflicts(out)
-    _helpers._mark_sharepoint_managed(out)
     return out
 
 
@@ -779,7 +734,6 @@ def _load_all_pending(limit: int = 100, *, prima_le_vicine: bool = False) -> lis
             }
         )
     _helpers._attach_corsi_conflicts(out)
-    _helpers._mark_sharepoint_managed(out)
     return out
 
 
@@ -825,7 +779,6 @@ def _load_all_gestite(limit: int = 50, *, offset: int = 0, periodo: str = "tutte
                 "note_gestione": str(row.get("note_gestione") or ""),
             }
         )
-    _helpers._mark_sharepoint_managed(out)
     return out
 
 
@@ -868,12 +821,6 @@ def _load_all_assenze_periodo(date_start: datetime, date_end: datetime, limit: i
     return out
 
 
-def _resolve_capo_email_from_lookup(lookup_id: int | None, capi: list[dict]) -> str:
-    if lookup_id is None:
-        return ""
-    return _helpers._resolve_capo_option_value_from_ids(local_id=None, lookup_id=lookup_id, capi=capi)
-
-
 def _prefill_from_copy(copy_from: str, capi: list[dict]) -> dict | None:
     source = str(copy_from or "").strip()
     if not source:
@@ -892,17 +839,7 @@ def _prefill_from_copy(copy_from: str, capi: list[dict]) -> dict | None:
                 "salta_approvazione": bool(_helpers._as_bool(row.get("salta_approvazione"))),
             }
 
-    sp_item = _helpers._graph_get_item(source)
-    if not sp_item:
-        return None
-    fields = sp_item.get("fields") or {}
-    capo_lookup = _helpers._as_int(fields.get("C_x002e_RepartoLookupId"))
-    return {
-        "tipo": _helpers._tipo_for_display(fields.get("Tipoassenza"), fields.get("Motivazionerichiesta")),
-        "motivazione": _helpers._strip_tipo_metadata_from_motivazione(fields.get("Motivazionerichiesta")),
-        "capo_email": _resolve_capo_email_from_lookup(capo_lookup, capi),
-        "salta_approvazione": bool(_helpers._as_bool(fields.get("Salta_x0020_approvazione"))),
-    }
+    return None
 
 
 def _build_submit_token(request, action: str) -> str:
@@ -1379,11 +1316,6 @@ def car_dashboard(request):
     calcoli_hr.annota_coda(da_gestire)
     _prepare_team_rows(request, da_gestire)
     _prepare_team_rows(request, gestite)
-    sync_diag = None
-    if show_diag:
-        diag_item_ids = [r.get("id") for r in gestite[:8]]
-        diag_item_ids.extend(r.get("id") for r in da_gestire[:4])
-        sync_diag = _build_sharepoint_sync_diagnostics(diag_item_ids, limit=12)
 
     return _helpers.render(
         request,
@@ -1413,7 +1345,6 @@ def car_dashboard(request):
             "team_attivo": bool(team_ids),
             "show_diag": show_diag,
             "capo_diag": capo_diag,
-            "sync_diag": sync_diag,
             **_helpers._template_perm_context(request),
         },
     )
@@ -1433,10 +1364,6 @@ def api_car_aggiorna_consenso(request, item_id: int):
     if _helpers._e_propria_assenza(request, current):
         return _helpers._json_error("Non puoi approvare o rifiutare una tua richiesta: decide un altro responsabile.", status=403)
 
-    managed_error = _helpers._sharepoint_managed_error(item_id)
-    if managed_error:
-        return managed_error
-
     payload = _helpers._request_json(request)
     consenso_raw = (payload.get("consenso") if payload else None) or request.POST.get("consenso") or ""
     consenso = _helpers._norm_consenso(consenso_raw)
@@ -1448,13 +1375,12 @@ def api_car_aggiorna_consenso(request, item_id: int):
         note_raw = request.POST.get("note_gestione", "")
     note_gestione = str(note_raw or "").strip()
 
-    sync_result = _helpers._applica_moderazione(request, item_id, current, consenso, note_gestione)
-    if sync_result is None:
+    if _helpers._applica_moderazione(request, item_id, current, consenso, note_gestione) is None:
         return _helpers._json_error("Aggiornamento non eseguito.", status=500)
     if consenso == "Approvato" and payload and payload.get("calendario") is True:
         _richiedi_calendario_capo(request, item_id)
 
-    return JsonResponse({"ok": True, "item_id": item_id, "consenso": consenso, "note_gestione": note_gestione, "sync": sync_result})
+    return JsonResponse({"ok": True, "item_id": item_id, "consenso": consenso, "note_gestione": note_gestione})
 
 
 @login_required
@@ -1484,17 +1410,13 @@ def _certificato_arrivato_su_approvata(request, item_id: int, current: dict, pay
         return _helpers._json_error(
             "Sulla malattia già approvata si può solo spuntare «Certificato arrivato».", status=400,
         )
-    managed_error = _helpers._sharepoint_managed_error(item_id)
-    if managed_error:
-        return managed_error
     updates = {"certificato_medico": _helpers.CERTIFICATO_ARRIVATO, "modified_datetime": timezone.now()}
     if not _helpers._update_assenza(item_id, updates):
         return _helpers._json_error("Aggiornamento non eseguito", status=500)
     motivo = _helpers.CERTIFICATO_ARRIVATO_MOTIVO
     calcoli_hr.registra(item_id, "modificata", utente=request.user.get_username(), prima=current, dopo=updates, motivo=motivo)
     _helpers._notify_assenza_modificata(request, current, calcoli_hr.differenze(current, updates), motivo=motivo)
-    sync_result = _helpers._sp_enqueue_upsert(item_id)
-    return JsonResponse({"ok": True, "item_id": item_id, "sync": sync_result})
+    return JsonResponse({"ok": True, "item_id": item_id})
 
 
 @login_required
@@ -1528,10 +1450,6 @@ def api_mia_assenza_update(request, item_id: int):
         return _certificato_arrivato_su_approvata(request, item_id, current, payload)
     if mod_status != 2:
         return _helpers._json_error("La richiesta non è più modificabile (non è in stato 'In attesa').", status=400)
-    managed_error = _helpers._sharepoint_managed_error(item_id)
-    if managed_error:
-        return managed_error
-
     requested_tipo = (
         (payload.get("tipo") if payload else None)
         or request.POST.get("tipo")
@@ -1588,13 +1506,10 @@ def api_mia_assenza_update(request, item_id: int):
     calcoli_hr.registra(item_id, "modificata", utente=request.user.get_username(), prima=current, dopo=updates)
     _helpers._notify_assenza_modificata(request, current, calcoli_hr.differenze(current, updates))
 
-    sync_result = _helpers._sp_enqueue_upsert(item_id)
-
     return JsonResponse({
         "ok": True,
         "item_id": item_id,
         "warning": " ".join(x for x in [auto_fine_msg, warn_msg] if x),
-        "sync": sync_result,
     })
 
 
@@ -1658,7 +1573,7 @@ def invio_placeholder(request):
         )
     if tipo_ui == "Certifica presenza":
         # Le righe prima/dopo la pausa pranzo arrivano dai campi nascosti di richiesta.js:
-        # finiscono nella motivazione, così mail, gestione e SharePoint mostrano la pausa.
+        # finiscono nella motivazione, così mail e gestione mostrano la pausa.
         e1 = _ora_hhmm(request.POST.get("pres_entrata_mattina")) or start_local.time()
         u1 = _ora_hhmm(request.POST.get("pres_uscita_mattina")) or end_local.time()
         dopo = str(request.POST.get("pres_turno_pomeriggio") or "") == "1"
@@ -1909,7 +1824,6 @@ def invio_placeholder(request):
     if ripetuto:
         nota = f"Permesso ripetuto: {len(local_ids)} giorni dal {giorni[0]:%d/%m/%Y} al {giorni[-1]:%d/%m/%Y}"
         motivo_storico = f"{motivo_storico}. {nota}" if motivo_storico else nota
-    accodate = 0
     for local_id, (capo_final, capo_escalated, capo_scelto) in zip(local_ids, capi_giorno, strict=True):
         calcoli_hr.registra(local_id, "creata", utente=request.user.get_username(), motivo=motivo_storico)
 
@@ -1945,9 +1859,6 @@ def invio_placeholder(request):
                 {"local_id": local_id, "motivo": "caporeparto assente nel giorno", "capo_effettivo": capo_final},
             )
 
-        if _helpers._sp_enqueue_upsert(local_id).get("queued"):
-            accodate += 1
-
     if ripetuto:
         _helpers.log_action(
             request,
@@ -1976,7 +1887,6 @@ def invio_placeholder(request):
         "ripetuto": ripetuto,
         "avvisi": [a for a in avvisi if a],
         "inviata_alle": timezone.localtime().strftime("%d/%m/%Y %H:%M"),
-        "sharepoint": bool(accodate),
     }
     return redirect("assenze_richiesta")
 
@@ -1986,9 +1896,6 @@ def invio_placeholder(request):
 def aggiorna_consenso_placeholder(request, item_id: int):
     if not _helpers._assenze_permissions(request).get("can_update_any"):
         return _helpers._json_error("Permessi insufficienti: aggiornamento consenso non consentito.", status=403)
-    managed_error = _helpers._sharepoint_managed_error(item_id)
-    if managed_error:
-        return managed_error
     consenso = _helpers._norm_consenso(request.POST.get("consenso"))
     current = _helpers._get_assenza(item_id)
     if current and consenso in ("Approvato", "Rifiutato"):
@@ -2008,8 +1915,6 @@ def aggiorna_consenso_placeholder(request, item_id: int):
         item_id,
         updates,
     )
-    if ok:
-        _helpers._sp_enqueue_upsert(item_id)
     return JsonResponse({"ok": bool(ok), "item_id": item_id, "consenso": consenso})
 
 
@@ -2144,7 +2049,7 @@ def _ora_hhmm(valore):
 
 
 def _testo_orari_presenza(entrata, uscita, entrata_2=None, uscita_2=None) -> str:
-    """Orari di una certificazione in una riga, per mail, gestione e SharePoint.
+    """Orari di una certificazione in una riga, per mail e gestione.
 
     Con la pausa pranzo: «Orario 06:00-12:00 e 12:30-14:00 (pausa pranzo 12:00-12:30)»;
     senza: «Orario 06:00-14:00».
@@ -2333,8 +2238,7 @@ def certificazione_presenza(request):
                     )
                     _helpers.log_action(request, "certifica_presenza_create", {"pk": obj.pk})
 
-                    # --- Auto-approva: inserisce in tabella assenze con consenso=Approvato
-                    #     e tenta push a SharePoint (flusso Power Automate) ---
+                    # --- Auto-approva: inserisce in tabella assenze con consenso=Approvato ---
                     if _helpers._table_exists("assenze"):
                         try:
                             now = timezone.now()
@@ -2367,10 +2271,8 @@ def certificazione_presenza(request):
                             if local_id:
                                 obj.sharepoint_item_id = str(local_id)
                                 obj.save(update_fields=["sharepoint_item_id"])
-                                # Invio a SharePoint in coda, gestito dal job in background.
-                                _helpers._sp_enqueue_upsert(local_id)
                         except Exception as exc:
-                            _helpers.logger.warning("certifica_presenza: errore auto-push assenze: %s", exc)
+                            _helpers.logger.warning("certifica_presenza: riga in assenze non creata: %s", exc)
 
                     # Nata già approvata: nessuna regola delle automazioni scatta,
                     # la conferma al dipendente, a chi inserisce e ad assenza@ parte da qui.

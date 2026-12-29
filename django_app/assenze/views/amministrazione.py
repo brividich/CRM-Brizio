@@ -7,9 +7,7 @@ Spacchettamento di ``assenze/views.py`` (18/10/2026): le funzioni condivise stan
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timezone as dt_timezone
 from django.contrib.auth.decorators import login_required
-from django.core.cache import cache
 from django.db import transaction
 from django.http import HttpResponseForbidden, JsonResponse
 from django.urls import reverse
@@ -176,7 +174,6 @@ def impostazioni_admin(request):
             "admin_tabella_ok": admin_overview.get("tabella_ok", False),
             "admin_stats": admin_overview.get("stats"),
             "admin_by_tipo": admin_overview.get("by_tipo"),
-            "admin_sync_info": admin_overview.get("sync_info"),
             "admin_assenze": admin_overview.get("assenze"),
             "admin_filtri": admin_overview.get("filtri"),
             "admin_paginazione": admin_overview.get("paginazione"),
@@ -607,7 +604,7 @@ def api_admin_bulk_consenso(request):
     """Approva o rifiuta piu' assenze in un colpo solo.
 
     Ogni record passa dagli **stessi controlli** dell'azione singola (permesso
-    sul record, record gestito su SharePoint, esistenza): un'azione in blocco
+    sul record, esistenza): un'azione in blocco
     non deve poter fare quello che l'azione singola vieta. Gli scarti non
     fermano gli altri: la risposta dice quanti sono passati e perche' gli altri
     no, cosi' l'operatore non resta a chiedersi cosa sia successo.
@@ -651,9 +648,6 @@ def api_admin_bulk_consenso(request):
         if _helpers._e_propria_assenza(request, current):
             scartate.append({"id": item_id, "motivo": "è una tua richiesta"})
             continue
-        if _helpers._sharepoint_managed_error(item_id) is not None:
-            scartate.append({"id": item_id, "motivo": "gestita su SharePoint"})
-            continue
         if _helpers._applica_moderazione(request, item_id, current, consenso, note_gestione) is None:
             scartate.append({"id": item_id, "motivo": "aggiornamento non eseguito"})
             continue
@@ -694,8 +688,6 @@ def api_admin_bulk_certificato(request):
     Serve per lo storico (es. malattie nate sul vecchio SharePoint, che il
     certificato non lo registrava): la modifica singola avvisa assenza@ e il capo,
     qui no. Resta tracciata nello storico della richiesta e nel log attivita'.
-    Vale anche sulle richieste nate su SharePoint: il certificato e' un dato solo
-    del portale, SharePoint non lo riceve e non lo sovrascrive.
     """
     perms = _helpers._assenze_permissions(request)
     if not perms.get("can_update_any"):
@@ -771,16 +763,9 @@ def api_admin_assenza_delete(request, item_id: int):
     note_gestione = str(note_raw or "").strip()
     if not note_gestione:
         return _helpers._json_error("La nota è obbligatoria per eliminare un'assenza.", status=400)
-    managed_error = _helpers._sharepoint_managed_error(item_id)
-    if managed_error:
-        return managed_error
 
-    # Stessa transazione: la coda di eliminazione esiste solo se il record e' davvero cancellato.
-    with transaction.atomic():
-        _helpers._sp_enqueue_delete(item_id, current.get("sharepoint_item_id"))
-        if not _helpers._delete_assenza(item_id):
-            transaction.set_rollback(True)
-            return _helpers._json_error("Eliminazione non riuscita.", status=500)
+    if not _helpers._delete_assenza(item_id):
+        return _helpers._json_error("Eliminazione non riuscita.", status=500)
 
     calcoli_hr.registra(item_id, "eliminata", utente=request.user.get_username(), motivo=note_gestione)
 
@@ -887,17 +872,6 @@ def _admin_assenze_overview(
     tabella_ok = _helpers._table_exists("assenze")
     stats = {"total": 0, "in_attesa": 0, "approvate": 0, "rifiutate": 0}
     by_tipo: list[dict] = []
-    from ..models import AssenzaSharePointOutbox
-
-    last_pull_ts = _helpers._as_int(cache.get(_helpers._SYNC_PULL_LAST_TS_KEY))
-    sync_info = {
-        "last_pull": (
-            timezone.localtime(datetime.fromtimestamp(last_pull_ts, tz=dt_timezone.utc)).strftime("%d/%m/%Y %H:%M")
-            if last_pull_ts else None
-        ),
-        "pending": AssenzaSharePointOutbox.objects.count(),
-        "failing": AssenzaSharePointOutbox.objects.filter(tentativi__gt=0).count(),
-    }
 
     stato = str(stato or "").strip().lower()
     if stato == ADMIN_STATO_TUTTI:
@@ -931,7 +905,6 @@ def _admin_assenze_overview(
         "tabella_ok": tabella_ok,
         "stats": stats,
         "by_tipo": by_tipo,
-        "sync_info": sync_info,
         "assenze": [],
         "filtri": {
             "q": q,
@@ -1071,7 +1044,6 @@ def _admin_assenze_overview(
                 if cert_col else None
             ),
         })
-    _helpers._mark_sharepoint_managed(assenze)
 
     risultato["assenze"] = assenze
     risultato["mostra_creata"] = bool(creata_col)

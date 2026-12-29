@@ -5,7 +5,7 @@ cambiava solo ``moderation_status``: SharePoint restava «In attesa» e la lettu
 successiva riportava indietro la richiesta (#9656, #9727). Questo comando trova le
 richieste con una decisione registrata (``AutomationApproval`` approvata o
 rifiutata) che oggi risultano ancora in attesa, e le riallinea: stato, consenso,
-data di approvazione e invio a SharePoint. Le mail non ripartono (sono già state
+data di approvazione. Le mail non ripartono (sono già state
 mandate al momento della decisione).
 
 Senza ``--applica`` mostra soltanto cosa farebbe.
@@ -67,4 +67,4 @@ class Command(BaseCommand):
                     _helpers._set_automation_queue_skip(False)
                 _helpers.allinea_dopo_automazione(pk, ["moderation_status"])
             _helpers.log_action(None, "assenza_riallineata_dopo_mail", "assenze", {"item_id": pk, "moderation_status": nuovo})
-        self.stdout.write(f"Riallineate {len(da_fare)} richieste; l'invio a SharePoint parte col prossimo giro.")
+        self.stdout.write(f"Riallineate {len(da_fare)} richieste.")

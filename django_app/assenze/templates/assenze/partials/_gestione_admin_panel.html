@@ -3,7 +3,7 @@
   Pannello admin unificato del modulo Assenze (ex pagina "Gestione admin").
   Incluso nelle Impostazioni assenze. Richiede in context:
     is_assenze_admin, admin_tabella_ok, admin_stats, admin_by_tipo,
-    admin_sync_info, admin_assenze, admin_q, admin_audit_entries,
+    admin_assenze, admin_q, admin_audit_entries,
     admin_can_moderate, admin_can_delete
   Le azioni chiamano gli endpoint esistenti (moderazione/eliminazione) via fetch.
 {% endcomment %}
@@ -159,23 +159,6 @@ body.theme-dark .ga-btn-confirm.is-danger{background:#dc2626}
         </article></a>
       </section>
 
-      <div class="abs-inline-actions" style="margin-bottom:12px;">
-        <span class="abs-chip">Ultima sync SharePoint</span>
-        {% if admin_sync_info.last_pull %}
-          <span class="abs-chip soft">{{ admin_sync_info.last_pull }}</span>
-        {% else %}
-          <span class="abs-chip soft">Non disponibile</span>
-        {% endif %}
-        <span class="abs-chip soft">In coda verso SharePoint: {{ admin_sync_info.pending|default:0 }}</span>
-        {% if admin_sync_info.failing %}
-          <span class="abs-chip soft">Invii con errori: {{ admin_sync_info.failing }}</span>
-        {% endif %}
-        <form method="post" action="{% url 'assenze_api_sync_pull' %}" style="display:inline;">
-          {% csrf_token %}
-          <button type="submit" class="btn btn-secondary btn-sm">Sincronizza ora</button>
-        </form>
-      </div>
-
       {% comment %}
       Filtri e paginazione sono LATO SERVER: prima la pagina caricava fino a
       5000 righe per poterle filtrare nel browser. La ricerca copre comunque
@@ -285,13 +268,8 @@ body.theme-dark .ga-btn-confirm.is-danger{background:#dc2626}
               <tr>
                 {% if admin_can_moderate %}
                   <td data-label="">
-                    {% comment %}Le richieste nate su SharePoint non si moderano qui, ma il
-                       certificato e' un dato solo del portale: si possono selezionare
-                       se sono malattie ancora senza certificato.{% endcomment %}
-                    {% if not a.gestita_sp or a.certificato is False %}
                       <input type="checkbox" class="ga-check ga-check-row" value="{{ a.id }}"
                              data-dip="{{ a.dipendente }}" aria-label="Seleziona assenza {{ a.id }}">
-                    {% endif %}
                   </td>
                 {% endif %}
                 <td data-label="#"><strong>{{ a.id }}</strong></td>
@@ -315,16 +293,12 @@ body.theme-dark .ga-btn-confirm.is-danger{background:#dc2626}
                 {% if admin_can_moderate or admin_can_delete %}
                   <td data-label="Azioni">
                     <div class="ga-row-actions">
-                      {% if a.gestita_sp %}
-                        <span class="abs-chip soft" title="Nata su SharePoint: si gestisce dall'app SharePoint">Gestita su SharePoint</span>
-                      {% else %}
                       {% if admin_can_moderate %}
                         <button type="button" class="ga-act ga-act-approve" data-act="approva" data-id="{{ a.id }}" data-dip="{{ a.dipendente }}" data-tipo="{{ a.tipo }}" data-periodo="{{ a.inizio_label }} → {{ a.fine_label }}">Approva</button>
                         <button type="button" class="ga-act ga-act-reject" data-act="rifiuta" data-id="{{ a.id }}" data-dip="{{ a.dipendente }}" data-tipo="{{ a.tipo }}" data-periodo="{{ a.inizio_label }} → {{ a.fine_label }}">Rifiuta</button>
                       {% endif %}
                       {% if admin_can_delete %}
                         <button type="button" class="ga-act ga-act-delete" data-act="elimina" data-id="{{ a.id }}" data-dip="{{ a.dipendente }}" data-tipo="{{ a.tipo }}" data-periodo="{{ a.inizio_label }} → {{ a.fine_label }}">Elimina</button>
-                      {% endif %}
                       {% endif %}
                     </div>
                   </td>

@@ -46,7 +46,6 @@ class TeamSenzaColonnaUtenteTests(TestCase):
         self.addCleanup(legacy_table_columns.cache_clear)
         self.addCleanup(patch.stopall)
         patch("assenze.views._helpers._attach_corsi_conflicts").start()
-        patch("assenze.views._helpers._mark_sharepoint_managed").start()
         patch("assenze.views._helpers.sistema_ruoli_attivo", return_value=True).start()
         patch("core.permessi.team.team_di", return_value=frozenset({17, 18})).start()
         patch("core.permessi.team.team_diretto_di", return_value=frozenset({17, 18})).start()

@@ -114,8 +114,6 @@ def _spiegazioni() -> list[Spiegazione]:
         Spiegazione("Permesso", "Assenza a ore nello stesso giorno. Si può ripetere su più giorni con una sola "
                     "richiesta.", f"almeno {PERMESSO_MIN_MINUTES} minuti; ripetibile per al massimo "
                     f"{RIPETI_MAX_GIORNI} giorni di calendario"),
-        Spiegazione("Gestita su SharePoint", "Richiesta nata nell'app SharePoint: si modifica, si elimina "
-                    "e si approva da lì, non dal portale."),
     ]
 
 

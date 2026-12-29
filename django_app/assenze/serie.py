@@ -153,7 +153,7 @@ def propaga(capofila_id) -> int:
     """Porta la decisione della capofila sui giorni della serie ancora in attesa.
 
     Scrive col flag che spegne i trigger delle automazioni (le mail sono già
-    partite per la capofila) e mette ogni giorno in coda verso SharePoint.
+    partite per la capofila).
     Ritorna quanti giorni ha aggiornato. Fail-safe.
     """
     try:
@@ -190,7 +190,6 @@ def propaga(capofila_id) -> int:
                 mid, "approvata" if consenso == "Approvato" else "rifiutata",
                 utente="", prima=membro, dopo=updates, motivo=f"Decisa con il permesso ripetuto #{aid}",
             )
-            _helpers._sp_enqueue_upsert(mid)
             aggiornati += 1
         return aggiornati
     except Exception:

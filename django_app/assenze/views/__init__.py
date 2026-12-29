@@ -85,10 +85,6 @@ from .richieste import (
     richiesta_campo_capo,
     richiesta_controlli,
 )
-from .sharepoint import (
-    api_sync_pull,
-    api_sync_push,
-)
 from .hr_gestione import (
     api_storico,
     api_verifica_richiesta,
@@ -99,9 +95,9 @@ from .hr_gestione import (
     hr_saldi,
 )
 
-from . import _helpers, amministrazione, eventi, hr_gestione, richieste, sharepoint  # noqa: E402
+from . import _helpers, amministrazione, eventi, hr_gestione, richieste  # noqa: E402
 
-_PILASTRI = (_helpers, amministrazione, eventi, richieste, sharepoint, hr_gestione)
+_PILASTRI = (_helpers, amministrazione, eventi, richieste, hr_gestione)
 
 
 def __getattr__(name):

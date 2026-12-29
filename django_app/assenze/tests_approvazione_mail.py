@@ -1,4 +1,4 @@
-"""Approvazione via mail: stato coerente e invio a SharePoint (#9656, #9727)."""
+"""Approvazione via mail: stato e consenso restano coerenti (#9656, #9727)."""
 from io import StringIO
 from unittest.mock import patch
 
@@ -12,26 +12,22 @@ from .views import _helpers
 
 
 class AllineaDopoAutomazioneTests(TestCase):
-    @patch("assenze.views._helpers._sp_enqueue_upsert", return_value={"ok": True, "queued": True})
     @patch("assenze.views._helpers._update_assenza", return_value=True)
     @patch("assenze.views._helpers._has_assenze_column", return_value=True)
     @patch("assenze.views._helpers._get_assenza",
            return_value={"id": 9, "moderation_status": 0, "consenso": "In attesa", "approvazione_datetime": None})
-    def test_approvata_via_mail_consenso_e_coda(self, _get, _col, upd, enq):
+    def test_approvata_via_mail_consenso_coerente(self, _get, _col, upd):
         _helpers.allinea_dopo_automazione(9, ["moderation_status"])
         updates = upd.call_args.args[1]
         self.assertEqual(updates["consenso"], "Approvato")
         self.assertIn("approvazione_datetime", updates)
-        enq.assert_called_once_with(9)
 
-    @patch("assenze.views._helpers._sp_enqueue_upsert", return_value={"ok": True})
     @patch("assenze.views._helpers._update_assenza")
     @patch("assenze.views._helpers._get_assenza",
            return_value={"id": 9, "moderation_status": 1, "consenso": "Rifiutato"})
-    def test_gia_coerente_solo_coda(self, _get, upd, enq):
+    def test_gia_coerente_non_riscrive(self, _get, upd):
         _helpers.allinea_dopo_automazione(9, ["moderation_status"])
         upd.assert_not_called()
-        enq.assert_called_once_with(9)
 
 
 class UpdateTriggerRecordAssenzeTests(TestCase):

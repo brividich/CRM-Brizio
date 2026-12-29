@@ -55,3 +55,26 @@ PERMESSO_MIN_MINUTES = 30
 # Se l'ora di fine non e' successiva a quella di inizio, la fine viene
 # riallineata a inizio + questo scarto, sullo STESSO giorno dell'inizio.
 AUTO_FINE_MINUTI = 30
+
+# Motivazioni proposte nella richiesta e nei contatori HR. Fino al 29/12/2026 si leggevano
+# dalla lista SharePoint: i testi sono gli stessi, refusi compresi, perché lo storico e i
+# contatori confrontano la motivazione per testo.
+MOTIVAZIONI_ASSENZA = (
+    "Personale",
+    "Visita medica",
+    "Donazione sangue",
+    "Per malattia",
+    "Congedo parentale",
+    "Traffico",
+    "Altro",
+    "Legge . n. 104/1992",
+    "Assemblea sindacale",
+    "Allattamento",
+    "Congedo matrimoniale",
+    "Maternità'",
+    "Maternità padre",
+    "Permesso sindacale",
+    "Permesso eventi straordinari",
+    "Flessibilità",
+    "Permesso elettorale",
+)
