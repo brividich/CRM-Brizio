@@ -16,14 +16,14 @@ body.theme-dark .mhs-empty{color:var(--text-light)}
 {% endblock %}
 
 {% block assets_shell_title %}Storico manutenzione aziendale{% endblock %}
-{% block assets_shell_subtitle %}<p>Tutto il lavoro fatto: OdL conclusi, manutenzioni registrate senza OdL, scadenze amministrative svolte e ticket MAN.</p>{% endblock %}
+{% block assets_shell_subtitle %}<p>Tutto il lavoro fatto: interventi conclusi, manutenzioni registrate senza intervento, scadenze amministrative svolte e ticket MAN.</p>{% endblock %}
 {% block assets_shell_toolbar %}{% endblock %}
 
 {% block assets_shell_content %}
 <section class="mhs-page">
   <div class="mhs-summary">
     <a class="mhs-kpi kpi-link" href="{{ history_kpi_links.all }}" title="Apri lo storico: tutte le attività concluse con ricerca e periodo correnti"><strong>{{ history_total }}</strong><span>attivita concluse</span></a>
-    <a class="mhs-kpi kpi-link" href="{{ history_kpi_links.workorders }}" title="Apri lo storico filtrato: solo ordini di lavoro"><strong>{{ history_workorder_count }}</strong><span>ordini di lavoro</span></a>
+    <a class="mhs-kpi kpi-link" href="{{ history_kpi_links.workorders }}" title="Apri lo storico filtrato: solo interventi"><strong>{{ history_workorder_count }}</strong><span>interventi</span></a>
     <a class="mhs-kpi kpi-link" href="{{ history_kpi_links.deadlines }}" title="Apri lo storico filtrato: scadenze amministrative svolte"><strong>{{ history_deadline_count }}</strong><span>scadenze amministrative svolte</span></a>
     <a class="mhs-kpi kpi-link" href="{{ history_kpi_links.tickets }}" title="Apri lo storico filtrato: ticket di manutenzione"><strong>{{ history_ticket_count }}</strong><span>ticket manutenzione</span></a>
     {% comment %}
@@ -53,7 +53,7 @@ body.theme-dark .mhs-empty{color:var(--text-light)}
   </div>
   <form class="mhs-card mhs-filters" method="get">
     <input type="search" name="q" value="{{ q }}" placeholder="Cerca attivita, asset o ticket" aria-label="Cerca nello storico">
-    <select name="source" aria-label="Origine"><option value="all"{% if source == 'all' %} selected{% endif %}>Tutto</option><option value="workorders"{% if source == 'workorders' %} selected{% endif %}>Solo OdL</option><option value="maintenance"{% if source == 'maintenance' %} selected{% endif %}>Manutenzioni senza OdL</option><option value="deadlines"{% if source == 'deadlines' %} selected{% endif %}>Scadenze amministrative svolte</option><option value="tickets"{% if source == 'tickets' %} selected{% endif %}>Solo ticket MAN</option></select>
+    <select name="source" aria-label="Origine"><option value="all"{% if source == 'all' %} selected{% endif %}>Tutto</option><option value="workorders"{% if source == 'workorders' %} selected{% endif %}>Solo interventi</option><option value="maintenance"{% if source == 'maintenance' %} selected{% endif %}>Manutenzioni senza intervento</option><option value="deadlines"{% if source == 'deadlines' %} selected{% endif %}>Scadenze amministrative svolte</option><option value="tickets"{% if source == 'tickets' %} selected{% endif %}>Solo ticket MAN</option></select>
     <input type="date" name="date_from" value="{% if date_from %}{{ date_from|date:'Y-m-d' }}{% endif %}" aria-label="Dal giorno">
     <input type="date" name="date_to" value="{% if date_to %}{{ date_to|date:'Y-m-d' }}{% endif %}" aria-label="Al giorno">
     <button class="btn btn-primary" type="submit">Filtra</button>

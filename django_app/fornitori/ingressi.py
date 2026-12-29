@@ -48,7 +48,7 @@ GIORNI_PROPOSTE_SCADENZE = 30
 ELENCO_MAX_SCADENZE = 200
 GIORNI_DA_COLLEGARE = 30
 FILTRI_TIPO = (
-    (TIPO_TICKET, "Ticket"), (TIPO_ODL, "Straordinarie e OdL"), (TIPO_ORDINARIA, "Ordinarie"),
+    (TIPO_TICKET, "Ticket"), (TIPO_ODL, "Straordinarie e interventi"), (TIPO_ORDINARIA, "Ordinarie"),
     (TIPO_AMMINISTRATIVA, "Scadenze asset"), (TIPO_VERIFICA, "Verifiche impianti"), (TIPO_SCADENZA, "Scadenzario"),
     (TIPO_FORMAZIONE, "Formazione"),
 )
@@ -114,7 +114,7 @@ class Intervento:
 
     @property
     def dove_la_ditta(self) -> str:
-        return {TIPO_TICKET: "delegata", TIPO_ODL: "dell'OdL", TIPO_ORDINARIA: "della manutenzione",
+        return {TIPO_TICKET: "delegata", TIPO_ODL: "dell'intervento", TIPO_ORDINARIA: "della manutenzione",
                 TIPO_VERIFICA: "della verifica"}.get(
             self.tipo, "della scadenza",
         )
@@ -124,7 +124,7 @@ class Intervento:
         if self.tipo == TIPO_TICKET:
             return self.oggetto.numero_ticket or f"Ticket #{self.oggetto.pk}"
         if self.tipo == TIPO_ODL:
-            return f"OdL #{self.oggetto.display_number}"
+            return f"Intervento n. {self.oggetto.display_number}"
         if self.tipo == TIPO_ORDINARIA:
             return self.oggetto.plan.label
         if self.tipo == TIPO_AMMINISTRATIVA:
@@ -140,7 +140,7 @@ class Intervento:
         if self.tipo == TIPO_ODL and self.oggetto.kind == self.oggetto.KIND_CORRECTIVE:
             return "Straordinaria"
         return {
-            TIPO_TICKET: "Ticket", TIPO_ODL: "OdL", TIPO_FORMAZIONE: "Formazione", TIPO_ORDINARIA: "Ordinaria",
+            TIPO_TICKET: "Ticket", TIPO_ODL: "Interventi", TIPO_FORMAZIONE: "Formazione", TIPO_ORDINARIA: "Ordinaria",
             TIPO_AMMINISTRATIVA: "Scadenza asset", TIPO_SCADENZA: "Scadenzario", TIPO_VERIFICA: "Verifica impianto",
         }[self.tipo]
 
@@ -547,7 +547,7 @@ def _imposta_ditta(iv: Intervento, fornitore, *, utente, autore: tuple[str, str]
     WorkOrderLog.objects.create(
         work_order=o, note=nota, author=utente if getattr(utente, "is_authenticated", False) else None,
     )
-    return f"L'OdL ora è eseguito da «{fornitore.ragione_sociale}» (Esterna)."
+    return f"L'intervento ora è eseguito da «{fornitore.ragione_sociale}» (Esterna)."
 
 
 def collega(
@@ -1034,7 +1034,7 @@ def interventi_per_visite(visita_ids: list[int]) -> dict[int, list[tuple[str, st
             voce = (link.ticket.numero_ticket or f"Ticket #{link.ticket_id}",
                     reverse("tickets:gestione_detail", args=[link.ticket_id]))
         elif link.work_order_id:
-            voce = (f"OdL #{link.work_order.display_number}", reverse("assets:wo_view", args=[link.work_order_id]))
+            voce = (f"Intervento n. {link.work_order.display_number}", reverse("assets:wo_view", args=[link.work_order_id]))
         elif link.occorrenza_id or link.scadenza_asset_id or link.scadenza_id or link.verifica_id:
             iv = intervento_del_link(link)
             voce = (f"{iv.tipo_label}: {iv.etichetta}", iv.url)

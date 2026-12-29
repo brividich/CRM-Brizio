@@ -142,7 +142,7 @@ body.theme-dark .pn-item-asset{color:var(--pn-mid)}
       <span class="md-kpi-sub">correttivi compresi</span>
     </a>{% else %}<a class="md-kpi" href="{% url 'tickets:gestione_list' %}?tipo=MAN&amp;vista=fare&amp;registro=1">
       <span class="md-kpi-label">Straordinarie aperte</span><span class="md-kpi-value">{{ headline.straordinarie_aperte }}</span>
-      <span class="md-kpi-sub">ticket di manutenzione{% if headline.interventi_aperti %} · {{ headline.interventi_aperti }} vecchi interventi da sistemare{% endif %}</span>
+      <span class="md-kpi-sub">ticket di manutenzione</span>
     </a>{% endif %}
     <a class="md-kpi {% if headline.puntualita_90_pct != None and headline.puntualita_90_pct < 80 %}is-warn{% endif %}" href="{% url 'assets:maintenance_history' %}?source=all&amp;date_from={{ since_90|date:'Y-m-d' }}" title="Fonte del dato: lavoro concluso negli ultimi 90 giorni nello Storico">
       <span class="md-kpi-label">Puntualità ultimi 90 giorni</span>
@@ -353,21 +353,24 @@ body.theme-dark .pn-item-asset{color:var(--pn-mid)}
 
   {% comment %}Ogni sezione si chiude cliccando il titolo; lo stato resta ricordato su
     questo browser. Ctrl+clic su una riga la seleziona per l'azione massiva.{% endcomment %}
-  {% if odl_attivi or open_workorders %}
+  {% if not odl_attivi and open_workorders and can_bulk_workorders %}
+  <p class="md-sub" id="interventi-da-chiudere">{{ open_workorders|length }} vecch{{ open_workorders|length|pluralize:"io,i" }} intervent{{ open_workorders|length|pluralize:"o,i" }} ancora apert{{ open_workorders|length|pluralize:"o,i" }}: <a href="{% url 'assets:wo_da_sistemare' %}">Sistemali</a> una volta per tutte.</p>
+  {% endif %}
+  {% if odl_attivi %}
   <details class="md-section{% if not open_workorders %} is-empty{% endif %}" id="odl-attivi" open data-md-collapsible>
     <summary class="md-section-head">
       <h2>Interventi aperti</h2>
       <span class="md-badge badge-muted">{{ open_workorders|length }}</span>
       {% if planned_workorders_count %}<span class="md-sub">{{ planned_workorders_count }} da manutenzione programmata</span>{% endif %}
-      {% if can_bulk_workorders and not odl_attivi %}<a class="btn btn-sm btn-primary" style="margin-left:auto" href="{% url 'assets:wo_da_sistemare' %}">Sistemali</a>{% endif %}
+
     </summary>
     <div class="md-scroll">
       <table class="md-table" data-fm-hide-search="1">
-        <thead><tr>{% if can_bulk_workorders %}<th style="width:34px"><input type="checkbox" data-wo-check-all aria-label="Seleziona tutti"></th>{% endif %}<th>OdL</th><th>Titolo</th><th>Asset</th><th>Assegnato a</th><th>Stato</th><th>Aperto il</th></tr></thead>
+        <thead><tr>{% if can_bulk_workorders %}<th style="width:34px"><input type="checkbox" data-wo-check-all aria-label="Seleziona tutti"></th>{% endif %}<th>N.</th><th>Titolo</th><th>Asset</th><th>Assegnato a</th><th>Stato</th><th>Aperto il</th></tr></thead>
         <tbody>
           {% for wo in open_workorders %}
             <tr>
-              {% if can_bulk_workorders %}<td><input type="checkbox" name="workorder_ids" value="{{ wo.pk }}" form="wo-bulk-form" data-wo-check aria-label="Seleziona OdL #{{ wo.pk }}"></td>{% endif %}
+              {% if can_bulk_workorders %}<td><input type="checkbox" name="workorder_ids" value="{{ wo.pk }}" form="wo-bulk-form" data-wo-check aria-label="Seleziona intervento n. {{ wo.pk }}"></td>{% endif %}
               <td><a class="md-asset" href="{% url 'assets:wo_view' wo.pk %}">#{{ wo.pk }}</a></td>
               <td>{{ wo.title }}</td>
               <td>{% firstof wo.asset.asset_tag wo.asset.name %}</td>
@@ -380,7 +383,7 @@ body.theme-dark .pn-item-asset{color:var(--pn-mid)}
               <td class="md-nowrap">{{ wo.opened_at|date:"d/m/Y" }}</td>
             </tr>
           {% empty %}
-            <tr><td colspan="{% if can_bulk_workorders %}7{% else %}6{% endif %}" class="md-empty">Nessun ordine di lavoro aperto sulle manutenzioni programmate.</td></tr>
+            <tr><td colspan="{% if can_bulk_workorders %}7{% else %}6{% endif %}" class="md-empty">Nessun intervento aperto sulle manutenzioni programmate.</td></tr>
           {% endfor %}
         </tbody>
       </table>

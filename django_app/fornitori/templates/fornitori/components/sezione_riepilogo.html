@@ -7,9 +7,9 @@
 <div class="fr-sez">Manutenzione</div>
 {% url 'assets:maintenance_supplier_detail' fornitore.pk as url_scheda_man %}
 <div class="fr-kpis">
-  <a class="ana-metric kpi-link" href="{{ url_scheda_man }}" title="Apri la scheda manutenzione della ditta: interventi conclusi"><div class="ana-metric-val">{{ manutenzione.odl_chiusi }}</div><div class="ana-metric-label">OdL chiusi</div></a>
-  <a class="ana-metric kpi-link" href="{{ url_scheda_man }}" title="Apri la scheda manutenzione della ditta: interventi aperti"><div class="ana-metric-val">{{ manutenzione.odl_aperti }}</div><div class="ana-metric-label">OdL aperti adesso</div></a>
-  <a class="ana-metric kpi-link" href="{{ url_scheda_man }}" title="Apri la scheda manutenzione della ditta: costi e copertura del dato"><div class="ana-metric-val">€ {{ manutenzione.costo|floatformat:2 }}</div><div class="ana-metric-label">Costo su {{ manutenzione.odl_con_costo }} OdL su {{ manutenzione.odl_chiusi }}</div></a>
+  <a class="ana-metric kpi-link" href="{{ url_scheda_man }}" title="Apri la scheda manutenzione della ditta: interventi conclusi"><div class="ana-metric-val">{{ manutenzione.odl_chiusi }}</div><div class="ana-metric-label">Interventi chiusi</div></a>
+  <a class="ana-metric kpi-link" href="{{ url_scheda_man }}" title="Apri la scheda manutenzione della ditta: interventi aperti"><div class="ana-metric-val">{{ manutenzione.odl_aperti }}</div><div class="ana-metric-label">Interventi aperti adesso</div></a>
+  <a class="ana-metric kpi-link" href="{{ url_scheda_man }}" title="Apri la scheda manutenzione della ditta: costi e copertura del dato"><div class="ana-metric-val">€ {{ manutenzione.costo|floatformat:2 }}</div><div class="ana-metric-label">Costo su {{ manutenzione.odl_con_costo }} interventi su {{ manutenzione.odl_chiusi }}</div></a>
   {% if manutenzione.ordinarie is not None %}<a class="ana-metric kpi-link" href="#tab-manutenzione" title="Apri la scheda Manutenzione della ditta"><div class="ana-metric-val">{{ manutenzione.ordinarie }}</div><div class="ana-metric-label">Ordinarie eseguite, {{ manutenzione.ordinarie_in_ritardo }} in ritardo</div></a>{% endif %}
   <a class="ana-metric kpi-link" href="#tab-manutenzione" title="Apri la scheda Manutenzione: ticket delegati alla ditta"><div class="ana-metric-val">{{ manutenzione.ticket }}</div><div class="ana-metric-label">Ticket delegati, {{ manutenzione.ticket_chiusi }} chiusi</div></a>
   {% if manutenzione.verifiche is not None %}<a class="ana-metric kpi-link" href="#tab-manutenzione" title="Apri la scheda Manutenzione: verifiche impianti eseguite"><div class="ana-metric-val">{{ manutenzione.verifiche }}</div><div class="ana-metric-label">Verifiche impianti</div></a>{% endif %}
@@ -47,4 +47,4 @@
 {% if requisiti.esito != "non_richiesto" %}
 <p class="fr-nota"><strong>Documenti di sicurezza, oggi:</strong> {{ requisiti.etichetta }}{% if requisiti.riassunto %} ({{ requisiti.riassunto }}){% endif %}.</p>
 {% endif %}
-<p class="fr-nota">Sono solo conteggi, da guardare qui: il giudizio sulla ditta resta a voi, nella scheda «Valutazioni». Gli OdL e le ordinarie contano nell'anno di chiusura o esecuzione, i ticket nell'anno di apertura. Gli ingressi cancellati dalla pulizia GDPR del GuestPortal non sono nel totale.</p>
+<p class="fr-nota">Sono solo conteggi, da guardare qui: il giudizio sulla ditta resta a voi, nella scheda «Valutazioni». Gli interventi e le ordinarie contano nell'anno di chiusura o esecuzione, i ticket nell'anno di apertura. Gli ingressi cancellati dalla pulizia GDPR del GuestPortal non sono nel totale.</p>

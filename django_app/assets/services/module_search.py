@@ -281,7 +281,7 @@ def search(request, term: str, *, limit: int = DEFAULT_LIMIT, count: bool = True
                 url=reverse("assets:occurrence_complete", args=[occ.id]),
                 subtitle=" · ".join(x for x in (
                     _asset_label(occ.asset),
-                    f"OdL #{occ.work_order_id}" if occ.work_order_id else "da pianificare",
+                    f"Intervento n. {occ.work_order_id}" if occ.work_order_id else "da pianificare",
                 ) if x),
                 badge=badge, badge_class=badge_class, when=occ.due_date,
             )

@@ -809,7 +809,7 @@ def _scadenzario_export(request: HttpRequest, *, rows, renewals, fmt: str, today
     from core.excel_export import build_xlsx_bytes
     from core.table_pdf import render_table_pdf
 
-    headers = ["Scadenza", "Tipologia", "Cosa", "Asset", "Descrizione asset", "Categoria", "Reparto", "Stato", "OdL / fornitore"]
+    headers = ["Scadenza", "Tipologia", "Cosa", "Asset", "Descrizione asset", "Categoria", "Reparto", "Stato", "Interventi / fornitore"]
     table = []
     admin_type = MaintenanceInterventionTemplate.TYPE_ADMINISTRATIVE
     for row in rows:
@@ -824,7 +824,7 @@ def _scadenzario_export(request: HttpRequest, *, rows, renewals, fmt: str, today
             asset.asset_category.label if asset.asset_category_id else "",
             asset.reparto or "",
             row.get("operational_label") or row.get("label") or "",
-            f"OdL #{occ.work_order_id}" if occ.work_order_id else (str(occ.supplier) if occ.supplier_id else ""),
+            f"Intervento n. {occ.work_order_id}" if occ.work_order_id else (str(occ.supplier) if occ.supplier_id else ""),
         ])
     for item in renewals:
         table.append([
@@ -2461,10 +2461,10 @@ def occurrence_create_workorder(request: HttpRequest) -> HttpResponse:
     from .services.odl_dismissione import creazione_attiva
 
     if not creazione_attiva():
-        messages.info(request, "Gli ordini di lavoro non si creano più: registra le manutenzioni con «Registra» o «Registra tutte».")
+        messages.info(request, "Registra le manutenzioni con «Registra» o «Registra tutte».")
         return redirect(back)
     if not can_plan_maintenance(request):
-        return _deny(request, "Non hai i permessi per pianificare gli ordini di lavoro.")
+        return _deny(request, "Non hai i permessi per pianificare gli interventi.")
 
     occurrences = _selected_occurrences(request)
     if not occurrences:
@@ -2479,7 +2479,7 @@ def occurrence_create_workorder(request: HttpRequest) -> HttpResponse:
     form = WorkOrderFromOccurrencesForm(request.POST)
     if not form.is_valid():
         errori = "; ".join(" ".join(errs) for errs in form.errors.values())
-        messages.error(request, f"Dati dell'ordine di lavoro non validi. {errori}".strip())
+        messages.error(request, f"Dati dell'intervento non validi. {errori}".strip())
         return redirect(back)
 
     options = dict(
@@ -2506,14 +2506,14 @@ def occurrence_create_workorder(request: HttpRequest) -> HttpResponse:
     if len(work_orders) > 1:
         messages.success(
             request,
-            f"Creato il gruppo di ordini di lavoro {leader.pk}: "
+            f"Creato il gruppo di interventi {leader.pk}: "
             + ", ".join(f"#{wo.display_number}" for wo in work_orders)
             + f" — uno per asset e giorno, {len(occurrences)} manutenzioni in tutto.",
         )
     else:
         messages.success(
             request,
-            f"Ordine di lavoro #{leader.display_number} creato con {len(occurrences)} manutenzione/i.",
+            f"Intervento #{leader.display_number} creato con {len(occurrences)} manutenzione/i.",
         )
     return redirect("assets:wo_view", id=leader.pk)
 
@@ -2564,13 +2564,13 @@ def _complete_new_workorders(request, work_orders, occurrences, completed_on, ba
 @require_POST
 def workorder_occurrence_add(request: HttpRequest, workorder_id: int) -> HttpResponse:
     if not can_plan_maintenance(request):
-        return _deny(request, "Non hai i permessi per modificare gli ordini di lavoro.")
+        return _deny(request, "Non hai i permessi per modificare gli interventi.")
     work_order = get_object_or_404(WorkOrder, pk=workorder_id)
     occurrences = _selected_occurrences(request)
     _nega_fuori_reparto(request, occurrences)
     added = domain.add_occurrences_to_workorder(work_order, occurrences, user=request.user)
     if added:
-        messages.success(request, f"Aggiunte {added} manutenzioni all'ordine di lavoro.")
+        messages.success(request, f"Aggiunte {added} manutenzioni all'intervento.")
     else:
         messages.info(request, "Nessuna manutenzione aggiunta.")
     return redirect("assets:wo_view", id=work_order.pk)
@@ -2581,7 +2581,7 @@ def workorder_occurrence_add(request: HttpRequest, workorder_id: int) -> HttpRes
 def workorder_occurrence_remove(request: HttpRequest, workorder_id: int, occurrence_id: int) -> HttpResponse:
     """Togliere un asset dall'OdL NON chiude e NON annulla la manutenzione."""
     if not can_plan_maintenance(request):
-        return _deny(request, "Non hai i permessi per modificare gli ordini di lavoro.")
+        return _deny(request, "Non hai i permessi per modificare gli interventi.")
     occurrence = get_object_or_404(
         MaintenanceOccurrence.objects.select_related("asset", "work_order"),
         pk=occurrence_id,
@@ -2593,7 +2593,7 @@ def workorder_occurrence_remove(request: HttpRequest, workorder_id: int, occurre
     )
     messages.success(
         request,
-        f"{occurrence.asset.asset_tag} rimosso dall'ordine di lavoro: la manutenzione resta da pianificare.",
+        f"{occurrence.asset.asset_tag} rimosso dall'intervento: la manutenzione resta da pianificare.",
     )
     return redirect("assets:wo_view", id=workorder_id)
 
@@ -3021,7 +3021,7 @@ def workorder_bulk_action(request: HttpRequest) -> HttpResponse:
     else:
         allowed = can_execute_maintenance(request)
     if not allowed:
-        return _deny(request, "Non hai i permessi per questa azione sugli ordini di lavoro.")
+        return _deny(request, "Non hai i permessi per questa azione sugli interventi.")
 
     ids = {int(value) for value in request.POST.getlist("workorder_ids") if str(value).isdigit()}
     work_orders = list(
@@ -3030,7 +3030,7 @@ def workorder_bulk_action(request: HttpRequest) -> HttpResponse:
         .select_related("asset", "assigned_to")
     )
     if not work_orders:
-        messages.error(request, "Seleziona almeno un ordine di lavoro aperto.")
+        messages.error(request, "Seleziona almeno un intervento aperto.")
         return redirect(back)
     if not can_manage_maintenance_plans(request):
         reparti = {r.strip().casefold() for r in user_reparti(request)}
@@ -3038,7 +3038,7 @@ def workorder_bulk_action(request: HttpRequest) -> HttpResponse:
                  if reparti and str(wo.asset.reparto or "").strip().casefold() not in reparti]
         if fuori:
             raise PermissionDenied(
-                "Puoi gestire solo gli ordini di lavoro degli asset dei reparti che guidi. "
+                "Puoi gestire solo gli interventi degli asset dei reparti che guidi. "
                 f"Fuori dal tuo reparto: {', '.join(sorted({f'#{wo.pk}' for wo in fuori})[:10])}."
             )
 
@@ -3047,7 +3047,7 @@ def workorder_bulk_action(request: HttpRequest) -> HttpResponse:
         form = WorkOrderBulkForm(request.POST, prefix="wob")
         assignee = form.cleaned_data.get("assigned_to") if form.is_valid() else None
         if assignee is None:
-            messages.error(request, "Scegli a chi assegnare gli ordini di lavoro.")
+            messages.error(request, "Scegli a chi assegnare gli interventi.")
             return redirect(back)
         changed = 0
         for wo in work_orders:
@@ -3251,7 +3251,7 @@ def workorder_worksheet(request: HttpRequest, workorder_id: int) -> HttpResponse
         request,
         "assets/pages/work_sheet.html",
         {
-            "page_title": f"Scheda di lavoro — OdL {work_order.display_number}",
+            "page_title": f"Scheda di lavoro — intervento {work_order.display_number}",
             "work_order": work_order,
             "wo_checklist": checklist,
             "items": _worksheet_items(occurrences),

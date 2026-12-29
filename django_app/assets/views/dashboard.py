@@ -529,7 +529,7 @@ def _dashboard_launcher(request: HttpRequest, counters: dict) -> list[dict]:
         ("inventory", "Inventario", "Tutti gli asset, filtri ed export", reverse("assets:asset_list"), counters.get("assets"), ""),
         ("hub", "Centro manutenzione", "Punto di partenza del manutentore", reverse("assets:maintenance_hub"), None, ""),
         ("todo", "Da fare", "Manutenzioni programmate aperte", reverse("assets:maintenance_da_fare"), counters.get("maintenance_overdue"), "red"),
-        ("workorders", "Ordini di lavoro", "Interventi aperti e chiusi", reverse("assets:wo_list"), counters.get("wo_open"), "amber")
+        ("workorders", "Interventi", "Interventi aperti e chiusi", reverse("assets:wo_list"), counters.get("wo_open"), "amber")
         if creazione_attiva()
         else ("workorders", "Storico", "Manutenzioni, interventi e ticket conclusi", reverse("assets:maintenance_history"), None, "amber"),
         ("shift", "Il mio lavoro", "Le manutenzioni e gli interventi tuoi e di nessuno", f"{reverse('assets:maintenance_da_fare')}?mio=1", counters.get("wo_mine"), "blue"),

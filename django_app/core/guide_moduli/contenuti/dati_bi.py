@@ -16,8 +16,8 @@ GUIDA = {
                 ("p", "Il portale non manda dati da nessuna parte da solo: sono Power BI o un'altra applicazione a leggerli, "
                       "in sola lettura, nel momento in cui servono. Non ci sono copie da tenere allineate."),
                 ("def", [
-                    ("Viste bi_*", "tabelle virtuali nel database per Power BI: asset, ordini di lavoro, scadenze di asset/licenze/contratti/verifiche impianti, ticket, consegne DPI, azioni CAPA."),
-                    ("API /api/v1/", "indirizzi web per Power BI (connettore Web), Power Automate o un gestionale: asset, ordini di lavoro, scadenze voce per voce e riepiloghi."),
+                    ("Viste bi_*", "tabelle virtuali nel database per Power BI: asset, interventi, scadenze di asset/licenze/contratti/verifiche impianti, ticket, consegne DPI, azioni CAPA."),
+                    ("API /api/v1/", "indirizzi web per Power BI (connettore Web), Power Automate o un gestionale: asset, interventi, scadenze voce per voce e riepiloghi."),
                 ]),
                 ("nota", "Non escono mai nomi di persone, email o testi liberi. Le scadenze del personale (visite, corsi, qualifiche, contratti) escono solo come numeri per reparto."),
             ],

@@ -113,8 +113,8 @@ registra_modulo(ModuloPermessi(
 
 registra_modulo(ModuloPermessi(
     chiave=MODULO_ODL,
-    nome="Assets · Ordini di lavoro",
-    descrizione="Ordini di lavoro: aprire, seguire, chiudere. Chi è assegnato a un ordine lo vede sempre.",
+    nome="Assets · Interventi",
+    descrizione="Interventi: aprire, seguire, chiudere. Chi è assegnato a un intervento lo vede sempre.",
     area="Produzione",
     app="assets",
     codici_acl=CODICI_ODL,

@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Asset: via gli ordini di lavoro dalle pagine (29/12/2026)
+- **La scritta «OdL / ordine di lavoro» non compare più**: nelle pagine, nei messaggi, nelle guide e nei permessi si legge «intervento» (asset, ticket, fornitori, reception, home, anagrafica, kick-off).
+- **Riquadri tolti** da Dashboard asset, Panoramica, Macchine di lavoro e Impostazioni, anche se resta qualche vecchio intervento aperto: in Panoramica c'è solo una riga con «Sistemali».
+- **L'elenco degli interventi rimanda allo Storico** (`views/workorders.py`); resta raggiungibile solo dai numeri filtrati di ditta, asset e categoria. Dal QR «Interventi» apre lo Storico dell'asset.
+- Lo storico non si cancella: allegati, costi e registro restano in sola lettura. Nessuna migrazione, nessun `collectstatic`. Test: `assets/tests_odl_dismissione.py`.
+
 ### Anomalie: meno errori in inserimento (29/12/2026)
 - **Corretto «+ Nuova anomalia» dopo «Dal report CMM»**: riusava l'ultima misura del report credendola vuota, e la descrizione finiva sopra la misura di un'altra quota (`static/anomalie/js/src/apertura_segnalazione.jsx`). Le righe del report ora contano anche nel controllo dei S/N senza anomalia e nella bozza.
 - **Righe doppie**: avviso mentre si scrive a mano una quota già presa dal report sugli stessi S/N; al salvataggio «Togli le righe doppie e salva» o conferma. Le quote già inserite nel controllo si saltano reinserendo il report.

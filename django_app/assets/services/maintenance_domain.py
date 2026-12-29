@@ -1037,10 +1037,10 @@ def create_workorder_from_occurrences(
     storiche lo usano. L'elenco vero degli asset e' ``work_order.occurrences``.
     """
     if not occurrences:
-        raise ValueError("Serve almeno un'occorrenza per aprire un ordine di lavoro.")
+        raise ValueError("Serve almeno un'occorrenza per aprire un intervento.")
     already_planned = [occ for occ in occurrences if occ.work_order_id]
     if already_planned:
-        raise ValueError("Alcune manutenzioni sono gia' inserite in un altro ordine di lavoro.")
+        raise ValueError("Alcune manutenzioni sono gia' inserite in un altro intervento.")
 
     lead = occurrences[0]
     plan = lead.plan
@@ -1082,7 +1082,7 @@ def create_workorder_from_occurrences(
         occurrence.work_order = work_order
     _log(
         work_order,
-        "Ordine di lavoro creato da {n} manutenzione/i dovute: {assets}.".format(
+        "Intervento creato da {n} manutenzione/i dovute: {assets}.".format(
             n=len(occurrences),
             assets=", ".join(occ.asset.asset_tag or occ.asset.name for occ in occurrences),
         ),
@@ -1110,7 +1110,7 @@ def create_workorders_by_asset_day(
     X-1, X-2, ... dove X e' il capofila.
     """
     if not occurrences:
-        raise ValueError("Serve almeno un'occorrenza per aprire un ordine di lavoro.")
+        raise ValueError("Serve almeno un'occorrenza per aprire un intervento.")
     groups: dict[tuple[int, date], list[MaintenanceOccurrence]] = {}
     for occ in occurrences:
         day = due_at.date() if hasattr(due_at, "date") else (due_at or occ.due_date)
@@ -1193,7 +1193,7 @@ def remove_occurrence_from_workorder(
         work_order.is_massive = False
         work_order.save(update_fields=["is_massive"])
 
-    note = f"{occurrence.asset.asset_tag or occurrence.asset.name} rimosso dall'ordine di lavoro: la manutenzione torna da pianificare."
+    note = f"{occurrence.asset.asset_tag or occurrence.asset.name} rimosso dall'intervento: la manutenzione torna da pianificare."
     if reason:
         note = f"{note} Motivo: {reason.strip()}"
     _log(work_order, note, user)
@@ -1281,7 +1281,7 @@ def _close_workorder_if_complete_locked(work_order: WorkOrder, *, user=None) -> 
     except Exception:  # validazioni del modello: resta aperto, lo si chiude a mano
         import logging
 
-        logging.getLogger(__name__).exception("Chiusura automatica OdL %s non riuscita", work_order.pk)
+        logging.getLogger(__name__).exception("Chiusura automatica intervento %s non riuscita", work_order.pk)
         return False
     _log(work_order, "Chiuso automaticamente: tutte le manutenzioni raccolte sono registrate.", user)
     return True

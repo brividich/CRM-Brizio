@@ -165,7 +165,7 @@ def collegamenti(visita_ids: list[int]) -> dict[int, list]:
         if link.ticket_id:
             link.etichetta = link.ticket.numero_ticket
         elif link.work_order_id:
-            link.etichetta = f"OdL #{link.work_order_id}"
+            link.etichetta = f"Intervento n. {link.work_order_id}"
         else:
             link.etichetta = iv.etichetta
         link.url, link.titolo, link.chiuso = iv.url, iv.titolo, iv.chiuso

@@ -105,7 +105,7 @@
         <div class="rc-field"><label for="n-fine">Alle</label><input class="rc-input" id="n-fine" type="time" name="ora_fine"></div>
         <div class="rc-field rc-field-largo">{% include "reception/_sala_scelta.html" with pfx="n" data_id="n-data" ora_id="n-ini" fine_id="n-fine" riga="" %}</div>
         <div class="rc-field rc-field-largo" id="n-intervento"{% if not motivi_lavoro %} hidden{% endif %}>
-          <label>Ticket o OdL</label>
+          <label>Ticket o intervento</label>
           <div class="rc-collega-form" id="n-int">{% include "reception/_scelta_intervento.html" with proposte=proposte_mie vuota="— nessuno —" %}</div>
         </div>
         <div class="rc-field"><button class="rc-btn rc-btn-p" type="submit" id="n-invia"{% if not nativa or not ha_email %} disabled{% endif %}>Annuncia e invia</button></div>
@@ -118,7 +118,7 @@
     <div class="rc-card-head">Le tue visite</div>
     <div class="rc-wrap">
       <table class="rc-table">
-        <thead><tr><th>Ospite</th><th>Azienda</th><th>Quando</th><th>Motivo</th><th>Stato</th><th>Ticket o OdL</th></tr></thead>
+        <thead><tr><th>Ospite</th><th>Azienda</th><th>Quando</th><th>Motivo</th><th>Stato</th><th>Ticket o intervento</th></tr></thead>
         <tbody>
         {% for p in mie_visite %}
           <tr>

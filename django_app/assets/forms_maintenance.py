@@ -674,10 +674,10 @@ class WorkOrderFromOccurrencesForm(forms.Form):
         widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
     )
     split_by_asset = forms.BooleanField(
-        label="Un OdL per asset e giorno (numerati X-1, X-2...)",
+        label="Un intervento per asset e giorno (numerati X-1, X-2...)",
         required=False,
         initial=True,
-        help_text="Tolto: un unico OdL con tutti gli asset selezionati.",
+        help_text="Tolto: un unico intervento con tutti gli asset selezionati.",
     )
     # Solo per "Crea OdL e chiudi intervento": il giorno in cui il lavoro e'
     # stato fatto. Vuoto = oggi.
@@ -804,9 +804,9 @@ class OccurrenceFilterForm(forms.Form):
         ("EXTERNAL", "Esterne"),
     ]
     PLANNING_CHOICES = [
-        ("", "Con e senza OdL"),
-        ("unplanned", "Senza ordine di lavoro"),
-        ("planned", "Gia in un ordine di lavoro"),
+        ("", "Con e senza interventi"),
+        ("unplanned", "Senza intervento"),
+        ("planned", "Gia in un intervento"),
     ]
 
     q = forms.CharField(label="Cerca", required=False)

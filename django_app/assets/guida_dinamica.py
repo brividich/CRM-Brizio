@@ -180,10 +180,10 @@ class PaginaDaFare(Pagina):
 
         return [
             Spiegazione("Scadute", "Manutenzioni aperte con la data già passata, anche se sono già dentro un "
-                        "ordine di lavoro aperto: il ritardo resta visibile finché non vengono registrate."),
-            Spiegazione("Da fare entro 7 giorni", "Manutenzioni non ancora in un ordine di lavoro che scadono entro "
+                        "intervento aperto: il ritardo resta visibile finché non vengono registrate."),
+            Spiegazione("Da fare entro 7 giorni", "Manutenzioni non ancora in un intervento che scadono entro "
                         "la settimana.", "7 giorni"),
-            Spiegazione("Programmate", "Manutenzioni già dentro un ordine di lavoro aperto (pianificate o in corso) "
+            Spiegazione("Programmate", "Manutenzioni già dentro un intervento aperto (pianificate o in corso) "
                         "e non ancora scadute."),
             Spiegazione(VIEW_STATE_LABELS[Occ.VIEW_TO_PLAN], "La manutenzione è dovuta ma non è ancora in nessun "
                         "intervento: si registra con «Registra» o «✓ Fatta oggi»."),

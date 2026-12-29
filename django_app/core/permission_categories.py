@@ -287,7 +287,7 @@ CATEGORY_RULES: dict[str, tuple[CategoryRule, ...]] = {
          r"maint|manutenz|override|(^|_)plans?(_|$)|piani"),
         ("scadenze", "Scadenze amministrative e contratti", r"deadline|assistance|contratt|calend"),
         ("verifiche", "Verifiche periodiche impianti", r"periodic|verific"),
-        ("odl", "Ordini di lavoro (OdL)", r"(^|_)wo(_|$)|workorder"),
+        ("odl", "Interventi", r"(^|_)wo(_|$)|workorder"),
         ("componenti", "Componenti", r"component"),
         ("inventario", "Inventario asset", r""),
     ),
@@ -553,8 +553,8 @@ _WORDS = {
     "status": "stato", "subtask": "sottotask", "table": "tabella", "task": "attività", "teams": "Teams",
     "template": "modello", "templates": "modelli", "toggle": "attivazione", "topbar": "barra superiore",
     "trigger": "trigger", "user": "utente", "users": "utenti", "utente": "utente", "utenti": "utenti",
-    "voce": "voce", "widget": "widget", "wizard": "procedura guidata", "work": "lavoro", "wo": "OdL",
-    "workorder": "OdL", "worksheet": "foglio di lavoro", "month": "mese", "values": "valori", "field": "campo",
+    "voce": "voce", "widget": "widget", "wizard": "procedura guidata", "work": "lavoro", "wo": "Interventi",
+    "workorder": "Interventi", "worksheet": "foglio di lavoro", "month": "mese", "values": "valori", "field": "campo",
 }
 
 

@@ -275,7 +275,7 @@ def _occurrences(start: date | None, end: date | None, filters: FeedFilters, tod
                 "url": reverse("assets:occurrence_postpone", args=[occ.id]),
             })
         if occ.work_order_id:
-            actions.append({"label": "Apri OdL", "url": reverse("assets:wo_view", args=[occ.work_order_id])})
+            actions.append({"label": "Apri intervento", "url": reverse("assets:wo_view", args=[occ.work_order_id])})
         elif occ.status == MaintenanceOccurrence.STATUS_OPEN:
             # Tutte le scadenze aperte dello stesso asset, da registrare anche insieme.
             actions.append({

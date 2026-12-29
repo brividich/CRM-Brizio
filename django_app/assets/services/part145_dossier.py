@@ -458,7 +458,7 @@ def costruisci(*, oggi=None, con_personale: bool = True, con_audit: bool = False
     # ── Attrezzature ─────────────────────────────────────────────────────────
     s_attr = Sezione("attrezzature", "Attrezzature",
                      ["Asset", "Nome", "Reparto", "Stato", "Seriale", "Processi", "Controllo", "Ente taratura",
-                      "Ultima taratura", "Prossima taratura", "Prossima manutenzione", "Ultimo intervento", "OdL aperti"],
+                      "Ultima taratura", "Prossima taratura", "Prossima manutenzione", "Ultimo intervento", "Interventi aperti"],
                      nota="Asset con la casella «Rientra in PART 145» e asset collegati a un processo del perimetro, "
                           "esclusi i dismessi. «Controllo» come il MOE §2.4: «Taratura» se l'asset ha un piano di "
                           "taratura, «Manutenzione periodica» se ha altri piani, altrimenti «A vista» (esame visivo "
@@ -641,9 +641,9 @@ def costruisci(*, oggi=None, con_personale: bool = True, con_audit: bool = False
             aperta(f"{tipo} scaduta", f"{per_id[asset_id].asset_tag} — {per_id[asset_id].name}",
                    f"{nome} · scaduta il {_d(data)}", ("Apri la scheda", reverse("assets:asset_view", args=[asset_id])))
     for wo in odl_aperti:
-        aperta(f"OdL aperto ({tipi_odl.get(wo.kind, wo.kind)})", f"{wo.asset.asset_tag} — {wo.asset.name}",
+        aperta(f"intervento aperto ({tipi_odl.get(wo.kind, wo.kind)})", f"{wo.asset.asset_tag} — {wo.asset.name}",
                f"{wo.title} · aperto il {timezone.localtime(wo.opened_at):%d/%m/%Y}",
-               ("Apri l'OdL", reverse("assets:wo_view", args=[wo.pk])))
+               ("Apri l'intervento", reverse("assets:wo_view", args=[wo.pk])))
     for ab in abilitazioni:
         if ab.stato != ab.STATO_ATTIVA:
             aperta(f"Abilitazione {stati_ab.get(ab.stato, ab.stato).lower()}", nome_persona(ab), ab.processo.nome,

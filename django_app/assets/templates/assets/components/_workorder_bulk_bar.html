@@ -7,7 +7,7 @@
     {% csrf_token %}
     <input type="hidden" name="next" value="{{ request.get_full_path }}">
     <div class="md-bulk-row">
-      <span class="md-bulk-count" style="align-self:center"><span data-wo-count>0</span> OdL selezionati</span>
+      <span class="md-bulk-count" style="align-self:center"><span data-wo-count>0</span> interventi selezionati</span>
       <div class="md-field"><label for="wo-bulk-closed-on">Chiusi il</label><input type="date" id="wo-bulk-closed-on" name="closed_on" value="{% now 'Y-m-d' %}" max="{% now 'Y-m-d' %}"></div>
       <div class="md-field" style="flex:1 1 260px"><label for="wo-bulk-resolution">Nota di chiusura</label><input type="text" id="wo-bulk-resolution" name="resolution" maxlength="500" placeholder="Facoltativa: vale per tutti quelli senza una risoluzione"></div>
       <button type="submit" class="btn btn-primary" name="action" value="close"
@@ -19,7 +19,7 @@
         <button type="submit" class="btn btn-secondary" name="action" value="assign">Assegna</button>
       {% endif %}
       <button type="submit" class="btn btn-secondary" name="action" value="close_complete"
-              title="Chiude solo gli OdL le cui manutenzioni sono gia' tutte registrate">Chiudi solo i completati</button>
+              title="Chiude solo gli interventi le cui manutenzioni sono gia' tutte registrate">Chiudi solo i completati</button>
       <span class="md-sub" style="align-self:center">Ctrl+clic su una riga per aggiungerla o toglierla.</span>
     </div>
   </form>

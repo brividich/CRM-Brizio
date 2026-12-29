@@ -425,7 +425,7 @@ def _confronta_stato_odl(sender, instance, created=False, raw=False, **kwargs):
                 try:
                     su_odl_chiuso(odl)
                 except Exception:
-                    logger.exception("Qualifiche macchina non aggiornate dopo l'OdL %s", pk)
+                    logger.exception("Qualifiche macchina non aggiornate dopo l'intervento %s", pk)
 
         transaction.on_commit(_dopo)
 
