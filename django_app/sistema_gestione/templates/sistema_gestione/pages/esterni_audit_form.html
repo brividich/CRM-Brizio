@@ -14,6 +14,9 @@
       {% include "core/forms/_field.html" with field=form.auditor %}
       {% include "core/forms/_field.html" with field=form.data_inizio %}
       {% include "core/forms/_field.html" with field=form.data_fine %}
+      {% include "core/forms/_field.html" with field=form.mese_previsto %}
+      {% include "core/forms/_field.html" with field=form.ricorrenza_mesi %}
+      {% if form.motivo_spostamento %}<div class="full">{% include "core/forms/_field.html" with field=form.motivo_spostamento %}</div>{% endif %}
       <div class="full"><label>Norme verificate</label>
         <div class="sg-checks">
           <label>{{ form.en9100 }} EN 9100</label><label>{{ form.iso45001 }} ISO 45001</label><label>{{ form.iso14001 }} ISO 14001</label>

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 
+from django.db.models import Q
 from django.urls import reverse
 from django.utils import timezone
 
@@ -57,10 +58,13 @@ def _certificazioni(oggi) -> list[dict]:
         url = reverse("sistema_gestione:esterni_audit", args=[a.pk])
         voci.append(_voce(ALTA if a.risposta_entro < oggi else MEDIA, f"Piano azioni da inviare a {a.ente}", url,
                           "Apri", a.risposta_entro, a.get_tipo_display()))
-    for a in AuditEsterno.objects.filter(stato=AuditEsterno.STATO_PIANIFICATO, data_inizio__gte=oggi,
+    # Con il solo mese previsto l'audit resta in elenco fino alla fine del mese.
+    vicini = Q(data_da_definire=False, data_inizio__gte=oggi) | Q(data_da_definire=True, data_inizio__gte=oggi.replace(day=1))
+    for a in AuditEsterno.objects.filter(vicini, stato=AuditEsterno.STATO_PIANIFICATO,
                                          data_inizio__lte=oggi + timedelta(days=GIORNI_VICINI)):
         url = reverse("sistema_gestione:esterni_audit", args=[a.pk])
-        voci.append(_voce(BASSA, f"{a.get_tipo_display()}: {a.ente}", url, "Prepara", a.data_inizio))
+        voci.append(_voce(BASSA, f"{a.get_tipo_display()}: {a.ente}", url, "Prepara",
+                          a.data_limite, "Data da definire" if a.data_da_definire else ""))
     senza_copia = [c for c in Certificazione.objects.filter(attiva=True).prefetch_related("documenti")
                    if c.documento_corrente is None]
     if len(senza_copia) > 1:

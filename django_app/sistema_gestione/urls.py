@@ -6,6 +6,7 @@ from django.urls import path
 from . import guida
 from . import audit_views, views, processi_views, automation_views, programma_views, report_views, miei_rilievi_views
 from . import esterni_views
+from . import fascicolo_views
 from . import isms_views
 from . import checklist_views
 from . import rischio_views
@@ -68,6 +69,18 @@ urlpatterns = [
     path("audit/esterni/<int:pk>/preparazione.xlsx", esterni_views.preparazione_export, name="esterni_preparazione_export"),
     path("audit/esterni/<int:pk>/piano-azioni.xlsx", esterni_views.piano_export, name="esterni_piano_export"),
     path("audit/esterni/<int:pk>/piano-inviato/", esterni_views.piano_inviato, name="esterni_piano_inviato"),
+    path("audit/esterni/<int:pk>/documenti/carica/", fascicolo_views.carica, {"origine": "esterno"},
+         name="esterni_documento_carica"),
+    path("audit/esterni/<int:pk>/documenti/<int:documento_pk>/", fascicolo_views.scarica, {"origine": "esterno"},
+         name="esterni_documento"),
+    path("audit/esterni/<int:pk>/documenti/<int:documento_pk>/rimuovi/", fascicolo_views.rimuovi,
+         {"origine": "esterno"}, name="esterni_documento_rimuovi"),
+    path("audit/<int:pk>/documenti/carica/", fascicolo_views.carica, {"origine": "interno"},
+         name="audit_documento_carica"),
+    path("audit/<int:pk>/documenti/<int:documento_pk>/", fascicolo_views.scarica, {"origine": "interno"},
+         name="audit_documento"),
+    path("audit/<int:pk>/documenti/<int:documento_pk>/rimuovi/", fascicolo_views.rimuovi, {"origine": "interno"},
+         name="audit_documento_rimuovi"),
     path("audit/<int:pk>/conferme/aggiorna/", programma_views.audit_conferme_aggiorna, name="audit_conferme_aggiorna"),
 
     path("", views.index, name="index"),

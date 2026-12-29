@@ -24,7 +24,8 @@ MODULE = "sistema_gestione"
 # v9: scheda della certificazione e copie del certificato.
 # v10: verbale di riesame della direzione.
 # v11: avvio guidato, collegamenti ai processi, indicatori automatici.
-_BOOTSTRAP_CACHE_KEY = "sistema_gestione_acl_bootstrap_v11"
+# v12: documenti PDF nel fascicolo degli audit interni ed esterni.
+_BOOTSTRAP_CACHE_KEY = "sistema_gestione_acl_bootstrap_v12"
 
 PERM_VIEW = "sistema_gestione.modulo.view"
 PERM_SOA_VIEW = "sistema_gestione.soa.view"
@@ -192,6 +193,13 @@ _ROUTE_BINDINGS = {
     "sistema_gestione:esterni_preparazione_export": PERM_AUDIT_VIEW,
     "sistema_gestione:esterni_piano_export": PERM_AUDIT_VIEW,
     "sistema_gestione:esterni_piano_inviato": PERM_AUDIT_EDIT,
+    "sistema_gestione:esterni_documento": PERM_AUDIT_VIEW,
+    "sistema_gestione:esterni_documento_carica": PERM_AUDIT_EDIT,
+    "sistema_gestione:esterni_documento_rimuovi": PERM_AUDIT_EDIT,
+    # Audit interni: caricano anche gli auditor del team, controllati nella vista.
+    "sistema_gestione:audit_documento": PERM_AUDIT_VIEW,
+    "sistema_gestione:audit_documento_carica": PERM_AUDIT_VIEW,
+    "sistema_gestione:audit_documento_rimuovi": PERM_AUDIT_VIEW,
     "sistema_gestione:programma_dettaglio": PERM_AUDIT_VIEW,
     "sistema_gestione:programma_export_pdf": PERM_AUDIT_VIEW,
     "sistema_gestione:programma_copia_firmata": PERM_AUDIT_VIEW,

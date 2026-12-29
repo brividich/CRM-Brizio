@@ -1,0 +1,14 @@
+{# Documenti PDF dell'audit. Vuole: documenti, documento_form, puo_gestire_documenti, url_carica, base (nome rotta), audit. #}
+<div class="sg-table-scroll"><table class="sg-table"><thead><tr><th>Tipo</th><th>Documento</th><th>Caricato</th>{% if puo_gestire_documenti %}<th></th>{% endif %}</tr></thead><tbody>
+  {% for d in documenti %}<tr>
+    <td>{{ d.get_tipo_display }}</td>
+    <td>{% if interno %}<a href="{% url 'sistema_gestione:audit_documento' audit.pk d.pk %}">{{ d.nome }}</a>{% else %}<a href="{% url 'sistema_gestione:esterni_documento' audit.pk d.pk %}">{{ d.nome }}</a>{% endif %} <span class="sg-muted" title="SHA-256 {{ d.sha256 }}">{{ d.dimensione|filesizeformat }}</span></td>
+    <td>{{ d.caricato_il|date:"d/m/Y" }}{% if d.caricato_da %} · {% firstof d.caricato_da.get_full_name d.caricato_da.username %}{% endif %}</td>
+    {% if puo_gestire_documenti %}<td><form method="post" action="{% if interno %}{% url 'sistema_gestione:audit_documento_rimuovi' audit.pk d.pk %}{% else %}{% url 'sistema_gestione:esterni_documento_rimuovi' audit.pk d.pk %}{% endif %}">{% csrf_token %}<button class="btn btn-secondary" type="submit" data-hub-confirm="Togliere «{{ d.nome }}» dal fascicolo?">Togli</button></form></td>{% endif %}
+  </tr>{% empty %}<tr><td colspan="4">Nessun documento caricato.</td></tr>{% endfor %}
+</tbody></table></div>
+{% if puo_gestire_documenti %}<form method="post" enctype="multipart/form-data" class="sg-actions sg-upload" action="{% if interno %}{% url 'sistema_gestione:audit_documento_carica' audit.pk %}{% else %}{% url 'sistema_gestione:esterni_documento_carica' audit.pk %}{% endif %}">{% csrf_token %}
+  <label for="{{ documento_form.tipo.id_for_label }}">{{ documento_form.tipo.label }}</label>{{ documento_form.tipo }}
+  <label for="{{ documento_form.file.id_for_label }}">{{ documento_form.file.label }}</label>{{ documento_form.file }}
+  <button class="btn btn-secondary" type="submit">Carica</button>
+</form>{% endif %}
