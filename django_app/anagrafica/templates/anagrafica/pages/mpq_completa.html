@@ -1,0 +1,67 @@
+{% extends "core/base.html" %}
+{% load static %}
+
+{% block title %}Completa la configurazione · {{ processo.nome }} | Anagrafica HR{% endblock %}
+
+{% block extra_head %}
+{% include "anagrafica/components/_hr_restyle.html" %}
+<link rel="stylesheet" href="{% static 'anagrafica/css/formazione_design.css' %}?v=16">
+<style>
+  .mpqp-voce{padding:10px 0;border-bottom:1px solid var(--border,#eef3f8);}
+  .mpqp-voce:last-child{border-bottom:0;}
+  .mpqp-voce label{display:flex;gap:9px;align-items:baseline;cursor:pointer;}
+  .mpqp-det{font-size:12px;margin:2px 0 0;}
+  .mpqp-scelte{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:5px 16px;margin-top:8px;max-height:340px;overflow:auto;}
+  .mpqp-riga{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:8px;}
+  .mpqp-riga input{padding:7px 9px;border:1px solid var(--border,#d7e0ea);border-radius:8px;background:var(--surface,#fff);color:inherit;font:inherit;}
+</style>
+{% endblock %}
+
+{% block subnav %}{% include "anagrafica/components/subnav.html" %}{% endblock %}
+
+{% block content %}
+{% include "anagrafica/components/_fm_icons.html" %}
+<div class="fmd"><div class="fmd-wrap">
+  <form method="post">{% csrf_token %}
+    <section class="fmd-panel fmd-block">
+      <div class="fmd-block-head">
+        <div class="fmd-block-title"><svg class="fmd-ico"><use href="#i-clipboard"/></svg>Completa la configurazione</div>
+        <div class="fmd-block-aside"><a href="{{ back_url }}">{{ processo.nome }}</a> · <a href="{% url 'anagrafica:mpq_guida_pdf' %}">? Guida</a></div>
+      </div>
+      {% if errore %}<div class="fmd-badge fmd-b-red" role="alert">{{ errore }}</div>{% endif %}
+      {% if not certe and not da_confermare %}<div class="fmd-empty">Niente da aggiungere.</div>{% endif %}
+      {% for p in certe %}
+      <div class="mpqp-voce">
+        {% if p.tipo == "voce" %}
+        <label><input type="checkbox" name="voce" value="{{ p.chiave }}"{% if scelte_post is None or p.chiave in scelte_post %} checked{% endif %}><span><strong>{{ p.titolo }}</strong><div class="fmd-muted mpqp-det">{{ p.dettaglio }}</div></span></label>
+        {% else %}
+        <strong>{{ p.titolo }}</strong><div class="fmd-muted mpqp-det">{{ p.dettaglio }}</div>
+        <div class="mpqp-scelte">{% for v, l in p.scelte %}<label><input type="checkbox" name="{{ p.chiave }}" value="{{ v }}" checked><span>{{ l }}</span></label>{% endfor %}</div>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </section>
+    {% if da_confermare %}
+    <section class="fmd-panel fmd-block">
+      <div class="fmd-block-head"><div class="fmd-block-title"><svg class="fmd-ico"><use href="#i-alert-tri"/></svg>Da confermare</div></div>
+      {% for p in da_confermare %}
+      <div class="mpqp-voce">
+        <strong>{{ p.titolo }}</strong><div class="fmd-muted mpqp-det">{{ p.dettaglio }}</div>
+        {% if p.tipo == "contratto" %}
+        <div class="mpqp-riga"><input type="text" name="contratto_nome" maxlength="255" placeholder="Numero e revisione" aria-label="Numero e revisione del contratto" value="{{ post.contratto_nome|default:'' }}" style="flex:1;min-width:240px;"><label>Scade il <input type="date" name="contratto_scadenza" value="{{ post.contratto_scadenza|default:'' }}"></label></div>
+        {% elif p.tipo == "date" %}
+        {% for v, l in p.scelte %}<div class="mpqp-riga"><label><input type="date" name="taratura_{{ v }}" aria-label="Ultima taratura di {{ l }}"><span>{{ l }}</span></label></div>{% endfor %}
+        {% else %}
+        <div class="mpqp-scelte">{% for v, l in p.scelte %}<label><input type="checkbox" name="{{ p.chiave }}" value="{{ v }}"><span>{{ l }}</span></label>{% endfor %}</div>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </section>
+    {% endif %}
+    <div style="display:flex;gap:8px;">
+      {% if certe or da_confermare %}<button type="submit" class="fmd-btn fmd-btn-primary">Applica</button>{% endif %}
+      <a href="{{ back_url }}" class="fmd-btn fmd-btn-ghost">Annulla</a>
+    </div>
+  </form>
+</div></div>
+{% endblock %}

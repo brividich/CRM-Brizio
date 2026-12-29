@@ -30,15 +30,21 @@ body.theme-dark .mpqf-err{color:#fca5a5}
         <div class="fmd-block-title"><svg class="fmd-ico"><use href="#i-check"/></svg>Verifica · {{ asset.asset_tag }} {{ asset.name }}</div>
         <div class="fmd-block-aside">{{ processo.nome }}{% if qm.frequenza_mesi %} · conforme = qualificata per {{ qm.frequenza_mesi }} mesi{% endif %}</div>
       </div>
+      {% if occorrenza %}<p class="fmd-muted" style="margin:0 0 10px;font-size:13px;">Manutenzione «{{ occorrenza.plan.label }}», scadenza {{ occorrenza.due_date|date:"d-m-Y" }}: con la verifica conforme si chiude e si crea la prossima.</p>{% endif %}
       {% for e in errori %}<div class="mpqf-err">{{ e }}</div>{% endfor %}
       <form method="post" enctype="multipart/form-data">
-        {% csrf_token %}
+        {% csrf_token %}{% if occorrenza %}<input type="hidden" name="next" value="{{ ritorno }}">{% endif %}
         <div class="mpqf-grid">
           <div><label class="mpqf-lbl" for="v-tipo">Tipo</label>
             <select id="v-tipo" name="tipo" class="fm-input">{% for k, l in tipi %}<option value="{{ k }}"{% if k == tipo_sel %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
           <div><label class="mpqf-lbl" for="v-data">Data *</label><input id="v-data" type="date" name="data" class="fm-input" value="{{ data_sel }}" required></div>
           <div><label class="mpqf-lbl" for="v-chi">Eseguita da</label><input id="v-chi" type="text" name="eseguita_da" class="fm-input" maxlength="150" value="{{ post.eseguita_da|default:'' }}" placeholder="Es. capo reparto con collaudatore"></div>
-          <div><label class="mpqf-lbl" for="v-doc">Rapporto firmato</label><input id="v-doc" type="file" name="documento" class="fm-input"></div>
+          {% if parametri %}
+          <div><label class="mpqf-lbl" for="v-str">Strumento usato *</label><input id="v-str" type="text" name="strumento" class="fm-input" maxlength="150" value="{{ post.strumento|default:'' }}" placeholder="Es. tachimetro, matricola"></div>
+          <div><label class="mpqf-lbl" for="v-cert">Certificato di taratura</label><input id="v-cert" type="text" name="strumento_certificato" class="fm-input" maxlength="120" value="{{ post.strumento_certificato|default:'' }}"></div>
+          <div><label class="mpqf-lbl" for="v-tar">Taratura valida fino al</label><input id="v-tar" type="date" name="strumento_scadenza" class="fm-input" value="{{ post.strumento_scadenza|default:'' }}"></div>
+          {% endif %}
+          <div><label class="mpqf-lbl" for="v-doc">Rapporto firmato{% if not parametri %} *{% endif %}</label><input id="v-doc" type="file" name="documento" class="fm-input"></div>
         </div>
 
         {% if parametri %}
@@ -46,27 +52,27 @@ body.theme-dark .mpqf-err{color:#fca5a5}
           <table class="fmd-table" data-fm-table-skip="1">
             <thead><tr><th>Voce</th><th>Criterio</th><th>Nominale</th><th>Misurato</th><th>Conforme</th></tr></thead>
             <tbody>
-            {% for p, v in righe_form %}
+            {% for r in righe_form %}{% with p=r.p v=r.v %}
               <tr>
-                <td>{{ p.nome }}</td>
+                <td>{{ p.nome }}{% if r.punto %} <span class="fmd-muted">· punto {{ r.punto }}{% if r.punto > 1 %} (facoltativo){% endif %}</span>{% endif %}</td>
                 <td class="fmd-muted">{{ p.criterio }}</td>
-                <td>{% if p.tipo == "TOLLERANZA" %}<input type="text" inputmode="decimal" name="nom_{{ p.id }}" class="fm-input" style="max-width:130px;" placeholder="{{ p.unita }}" value="{{ v.nominale|default:'' }}">{% else %}<span class="fmd-muted">—</span>{% endif %}</td>
-                <td>{% if p.tipo != "PROVA" %}<input type="text" inputmode="decimal" name="mis_{{ p.id }}" class="fm-input" style="max-width:130px;" placeholder="{{ p.unita }}" value="{{ v.misurato|default:'' }}">{% else %}<span class="fmd-muted">—</span>{% endif %}</td>
-                <td>{% if p.tipo == "PROVA" %}<label style="white-space:nowrap;"><input type="checkbox" name="ok_{{ p.id }}" value="1"{% if v.conforme %} checked{% endif %}> Sì</label>{% else %}<span class="fmd-muted">calcolato</span>{% endif %}</td>
+                <td>{% if p.tipo == "TOLLERANZA" %}<input type="text" inputmode="decimal" name="nom_{{ r.suff }}" aria-label="{{ p.nome }}, nominale" class="fm-input" style="max-width:130px;" placeholder="{{ p.unita }}" value="{{ v.nominale|default:'' }}">{% else %}<span class="fmd-muted">—</span>{% endif %}</td>
+                <td>{% if p.tipo != "PROVA" %}<input type="text" inputmode="decimal" name="mis_{{ r.suff }}" aria-label="{{ p.nome }}, misurato" class="fm-input" style="max-width:130px;" placeholder="{{ p.unita }}" value="{{ v.misurato|default:'' }}">{% else %}<span class="fmd-muted">—</span>{% endif %}</td>
+                <td>{% if p.tipo == "PROVA" %}<label style="white-space:nowrap;"><input type="radio" name="ok_{{ r.suff }}" value="1"{% if v.risposto and v.conforme %} checked{% endif %}> Sì</label> <label style="white-space:nowrap;"><input type="radio" name="ok_{{ r.suff }}" value="0"{% if v.risposto and not v.conforme %} checked{% endif %}> No</label>{% else %}<span class="fmd-muted">calcolato</span>{% endif %}</td>
               </tr>
-            {% endfor %}
+            {% endwith %}{% endfor %}
             </tbody>
           </table>
         </div>
         <div class="fmd-muted" style="font-size:11px;margin-top:6px;">Una sola voce fuori criterio rende la verifica non conforme: la macchina viene sospesa e Qualità riceve una mail.</div>
         {% else %}
-        <div class="fmd-muted" style="margin-top:12px;font-size:12px;">Il processo non ha voci di verifica: si registra l'esito conforme con il rapporto allegato. Le voci (es. giri ±10%) si aggiungono dal processo, «Cosa serve a una macchina».</div>
+        <div class="fmd-muted" style="margin-top:12px;font-size:12px;">Il processo non ha voci di verifica: serve il rapporto allegato. Le voci (es. giri ±10%) si aggiungono dal processo, «Cosa serve a una macchina».</div>
         {% endif %}
 
         <div style="margin-top:14px;"><label class="mpqf-lbl" for="v-note">Note</label><textarea id="v-note" name="note" rows="3" class="fm-input">{{ post.note|default:'' }}</textarea></div>
         <div style="margin-top:18px;display:flex;gap:8px;">
           <button type="submit" class="fmd-btn fmd-btn-primary">Registra verifica</button>
-          <a href="{% url 'anagrafica:mpq_qualifica_macchina' qm.id %}" class="fmd-btn fmd-btn-ghost">Annulla</a>
+          <a href="{{ ritorno }}" class="fmd-btn fmd-btn-ghost">Annulla</a>
         </div>
       </form>
     </section>

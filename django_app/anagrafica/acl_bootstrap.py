@@ -47,7 +47,7 @@ logger = logging.getLogger(__name__)
 # Bump alla v24: emissioni MOD.187 (elenco, firma, PDF → view; emetti → gestisci).
 # Bump alla v25: categorie protette L.68/99 nel Recruiting (permesso anagrafica.recruiting.l68,
 #   registro e quadro d'obbligo → l68; diario e allegati del candidato → view/gestisci).
-_BOOTSTRAP_CACHE_KEY = "anagrafica_acl_bootstrap_v25"
+_BOOTSTRAP_CACHE_KEY = "anagrafica_acl_bootstrap_v26"
 
 # ── ACL v2 canonico — Skill Matrix MOD.187 ─────────────────────────────────────
 # Rende le route Skill Matrix governabili da /admin-portale/acl-canonico/ (e
@@ -164,6 +164,8 @@ _MPQ_ROUTE_BINDINGS = {
     # Persone qualificate e macchine qualificate (13/11/2026)
     "anagrafica:mpq_qualifica_macchina": PERM_MPQ_VIEW,
     "anagrafica:mpq_documento": PERM_MPQ_VIEW,
+    "anagrafica:mpq_verifica_rapporto": PERM_MPQ_VIEW,
+    "anagrafica:mpq_completa": PERM_MPQ_MANAGE,
     "anagrafica:mpq_elenco": PERM_MPQ_VIEW,
     "anagrafica:mpq_ruolo_add": PERM_MPQ_MANAGE,
     "anagrafica:mpq_ruolo_delete": PERM_MPQ_MANAGE,
