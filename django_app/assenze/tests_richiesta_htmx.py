@@ -112,8 +112,6 @@ class PaginaRichiestaTests(TestCase):
 
     @patch("assenze.views.richieste._insertable_dipendenti_for_request", return_value=[{"id": 7, "full_name": "Mario Rossi"}])
     @patch("assenze.views._helpers._template_perm_context", return_value={"assenze_can_insert_for_others": True})
-    @patch("assenze.views._helpers._load_motivazioni_local", return_value=["Motivo"])
-    @patch("assenze.views._helpers._graph_get_motivazioni", return_value=[])
     @patch("assenze.views._helpers._load_capi_options", return_value=CAPI)
     @patch("assenze.views._helpers._resolve_default_capo_for_user", return_value="capo1@example.com")
     @patch("assenze.views._helpers._legacy_identity", return_value=("Mario Rossi", "mario@example.com", 77))

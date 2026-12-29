@@ -4,8 +4,7 @@ Ogni mattina feriale il job ``assenze_solleciti`` cerca le richieste in attesa
 da almeno ``sollecito_dopo_giorni`` e manda **una mail per capo** con l'elenco.
 Una stessa richiesta non viene risollecitata prima di ``sollecito_ripeti_giorni``.
 
-Esclusioni: le richieste nate su SharePoint (le approva il flusso Power
-Automate) e quelle finite da più di una settimana. Il capo è quello che approva
+Esclusione: le richieste finite da più di una settimana. Il capo è quello che approva
 davvero: il capo scelto nella richiesta, se c'è, altrimenti quello
 dell'organigramma.
 
@@ -50,7 +49,7 @@ def _email_capo_scelto(capo_legacy_user_id: int) -> str:
 def richieste_da_sollecitare(now=None, imp=None) -> list[dict]:
     """Richieste in attesa da sollecitare adesso, con l'email del capo in ``capo_email``."""
     from .hr import impostazioni
-    from .models import AssenzaCapoScelto, AssenzaOrigineSharePoint, AssenzaSollecito
+    from .models import AssenzaCapoScelto, AssenzaSollecito
     from .views import _helpers
 
     now = now or timezone.now()
@@ -71,10 +70,6 @@ def richieste_da_sollecitare(now=None, imp=None) -> list[dict]:
     if not rows:
         return []
     ids = [int(r["id"]) for r in rows]
-    gestite_sp = set(
-        AssenzaOrigineSharePoint.objects.filter(assenza_id__in=ids, creata_su_sharepoint=True)
-        .values_list("assenza_id", flat=True)
-    )
     ripeti = now - timedelta(days=max(1, int(imp.sollecito_ripeti_giorni or 1)))
     recenti = set(
         AssenzaSollecito.objects.filter(assenza_id__in=ids, ultimo_invio__gt=ripeti)
@@ -86,7 +81,7 @@ def richieste_da_sollecitare(now=None, imp=None) -> list[dict]:
     out = []
     for r in rows:
         rid = int(r["id"])
-        if rid in gestite_sp or rid in recenti:
+        if rid in recenti:
             continue
         if rid in scelti:
             r["capo_email"] = _email_capo_scelto(scelti[rid])
@@ -243,11 +238,11 @@ def _prossimo_sollecito(ultimo_invio, imp, now):
     return prossimo if prossimo > now else None
 
 
-def _sollecitabile(moderation_status, data_fine, gestita_sp: bool, imp) -> bool:
-    """Richiesta ancora in attesa, non finita da più di una settimana, non di SharePoint, solleciti accesi."""
+def _sollecitabile(moderation_status, data_fine, imp) -> bool:
+    """Richiesta ancora in attesa, non finita da più di una settimana, solleciti accesi."""
     from .hr import _as_dt
 
-    if not imp.sollecito_attivo or gestita_sp:
+    if not imp.sollecito_attivo:
         return False
     if (2 if moderation_status is None else int(moderation_status)) != 2:
         return False
@@ -271,7 +266,7 @@ def annota_richieste_personali(righe: list[dict], now=None) -> None:
         ultimo = ultimi.get(r["id"])
         prossimo = _prossimo_sollecito(ultimo, imp, now)
         r["sollecito_visibile"] = _sollecitabile(
-            r.get("moderation_status"), r.get("fine_iso"), bool(r.get("gestita_sp")), imp,
+            r.get("moderation_status"), r.get("fine_iso"), imp,
         )
         r["sollecito_ultimo"] = _helpers._dt_label(ultimo) if ultimo else ""
         r["sollecito_prossimo"] = _helpers._dt_label(prossimo) if prossimo else ""
@@ -297,8 +292,7 @@ def sollecita_richiesta(riga: dict, now=None) -> tuple[bool, str]:
     now = now or timezone.now()
     imp = impostazioni()
     rid = int(riga["id"])
-    gestita_sp = rid in _helpers._sharepoint_managed_ids([rid])
-    if not _sollecitabile(riga.get("moderation_status"), riga.get("data_fine"), gestita_sp, imp):
+    if not _sollecitabile(riga.get("moderation_status"), riga.get("data_fine"), imp):
         return False, "Questa richiesta non si può sollecitare."
     ultimo = AssenzaSollecito.objects.filter(assenza_id=rid).values_list("ultimo_invio", flat=True).first()
     prossimo = _prossimo_sollecito(ultimo, imp, now)

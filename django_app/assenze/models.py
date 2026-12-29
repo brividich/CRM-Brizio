@@ -78,7 +78,9 @@ class CertificazionePresenza(models.Model):
 
 
 class AssenzaSharePointOutbox(models.Model):
-    """Coda delle modifiche locali alle assenze ancora da inviare a SharePoint.
+    """NON PIÙ USATA dal 29/12/2026 (assenze staccate da SharePoint): si toglie in un rilascio successivo.
+
+    Coda delle modifiche locali alle assenze ancora da inviare a SharePoint.
 
     Una riga per record della tabella legacy ``assenze``: le modifiche successive
     aggiornano la stessa riga e ne incrementano ``versione``. Il job periodico
@@ -110,7 +112,9 @@ class AssenzaSharePointOutbox(models.Model):
 
 
 class AssenzaOrigineSharePoint(models.Model):
-    """Dove e' nata una richiesta collegata alla lista SharePoint.
+    """NON PIÙ USATA dal 29/12/2026 (assenze staccate da SharePoint): si toglie in un rilascio successivo.
+
+    Dove e' nata una richiesta collegata alla lista SharePoint.
 
     Durante la convivenza con le vecchie app, la richiesta la gestisce il sistema
     in cui e' nata: ``creata_su_sharepoint=True`` significa approvata dal flusso

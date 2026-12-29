@@ -10,21 +10,17 @@ import json
 import logging
 import re
 from datetime import datetime, timedelta, timezone as dt_timezone
-import requests
 from django.contrib.auth.decorators import login_required
-from django.core.cache import cache
-from django.db import connections, transaction
+from django.db import connections
 from django.http import JsonResponse
 from django.shortcuts import render
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods
-from config.env_config import get_first_env_value
 from core.csv_export import CSV_CONTENT_TYPE, bom_first, safe_csv_writer
 from core.acl import user_can_modulo_action
 from core.caporeparto_utils import resolve_caporeparto_legacy_user
 
 from core.audit import log_action
-from core.graph_utils import acquire_graph_token, is_placeholder_value
 from core.legacy_utils import get_legacy_user, legacy_table_columns, legacy_table_has_column
 from core.permessi import decisione, sistema_ruoli_attivo
 
@@ -42,12 +38,6 @@ from django.http import StreamingHttpResponse
 logger = logging.getLogger(__name__)
 
 MODULO = "assenze"
-_SYNC_PULL_LAST_TS_KEY = "assenze:sync_pull:last_ts"
-_SP_PUSH_LOCK_KEY = "assenze:sp_push:lock"
-_SP_PUSH_LOCK_TTL = 300
-_SP_PUSH_BATCH = 50
-_SP_MOTIVAZIONI_CACHE_KEY = "assenze:sp_motivazioni"
-_SP_MOTIVAZIONI_CACHE_TTL = 2 * 60 * 60
 _SELECT_RE = re.compile(r"^\s*SELECT\s", re.IGNORECASE)
 _SELECT_DISTINCT_RE = re.compile(r"^\s*SELECT\s+DISTINCT\s", re.IGNORECASE)
 
@@ -76,130 +66,6 @@ def _quoted_columns(columns: list[str], *, alias: str | None = None) -> str:
     if alias:
         return ", ".join(f"{alias}.{_quote_identifier(col)}" for col in columns)
     return ", ".join(_quote_identifier(col) for col in columns)
-
-
-def _graph_settings() -> dict[str, str]:
-    return {
-        "tenant_id": get_first_env_value("GRAPH_TENANT_ID", "AZURE_TENANT_ID"),
-        "client_id": get_first_env_value("GRAPH_CLIENT_ID", "AZURE_CLIENT_ID"),
-        "client_secret": get_first_env_value("GRAPH_CLIENT_SECRET", "AZURE_CLIENT_SECRET"),
-        "site_id": get_first_env_value("GRAPH_SITE_ID"),
-        "list_id_assenze": get_first_env_value("GRAPH_LIST_ID_ASSENZE"),
-    }
-
-
-def _graph_configured() -> bool:
-    gs = _graph_settings()
-    required = ("tenant_id", "client_id", "client_secret", "site_id", "list_id_assenze")
-    return all(not is_placeholder_value(gs.get(k, "")) for k in required)
-
-
-def _graph_base_url() -> str:
-    gs = _graph_settings()
-    return f"https://graph.microsoft.com/v1.0/sites/{gs['site_id']}/lists/{gs['list_id_assenze']}/items"
-
-
-def _graph_token() -> str:
-    if not _graph_configured():
-        raise RuntimeError("Configurazione Graph incompleta")
-    gs = _graph_settings()
-    return acquire_graph_token(gs["tenant_id"], gs["client_id"], gs["client_secret"])
-
-
-def _graph_headers() -> dict[str, str]:
-    return {"Authorization": f"Bearer {_graph_token()}", "Content-Type": "application/json"}
-
-
-def _graph_delta_changes(delta_link: str | None) -> tuple[list[dict], str]:
-    """Elementi della lista cambiati dopo ``delta_link`` (tutti, se assente).
-
-    Ritorna (elementi, nuovo deltaLink). Se il token non e' piu' valido Graph
-    risponde 410: si riparte da un'enumerazione completa.
-    """
-    url = delta_link or f"{_graph_base_url()}/delta?$expand=fields"
-    items: list[dict] = []
-    new_link = ""
-    while url:
-        r = requests.get(url, headers=_graph_headers(), timeout=25)
-        if r.status_code == 410 and delta_link:
-            logger.warning("[assenze:sp_delta] token delta scaduto, enumerazione completa")
-            return _graph_delta_changes(None)
-        if r.status_code != 200:
-            raise RuntimeError(f"Graph delta {r.status_code}: {r.text[:300]}")
-        payload = r.json()
-        items.extend(payload.get("value", []) or [])
-        new_link = payload.get("@odata.deltaLink") or new_link
-        url = payload.get("@odata.nextLink")
-    return items, new_link
-
-
-def _graph_create(fields_payload: dict) -> tuple[bool, dict | str]:
-    r = requests.post(_graph_base_url(), headers=_graph_headers(), json={"fields": fields_payload}, timeout=20)
-    if r.status_code in (200, 201):
-        return True, r.json()
-    return False, r.text
-
-
-def _graph_update(item_id: str, fields_payload: dict) -> tuple[bool, dict | str]:
-    r = requests.patch(f"{_graph_base_url()}/{item_id}/fields", headers=_graph_headers(), json=fields_payload, timeout=20)
-    if r.status_code in (200, 204):
-        if not r.text:
-            return True, {}
-        try:
-            return True, r.json()
-        except Exception:
-            return True, {}
-    return False, r.text
-
-
-def _graph_delete(item_id: str) -> tuple[bool, str]:
-    r = requests.delete(f"{_graph_base_url()}/{item_id}", headers=_graph_headers(), timeout=20)
-    if r.status_code in (200, 202, 204):
-        return True, ""
-    if r.status_code == 404:
-        try:
-            payload = r.json()
-        except ValueError:
-            payload = {}
-        error_code = str((payload.get("error") or {}).get("code") or "").strip()
-        if error_code == "itemNotFound":
-            # DELETE is effectively idempotent: if the remote item is already gone,
-            # keep local cleanup moving instead of blocking the user.
-            return True, ""
-    return False, r.text
-
-
-def _graph_get_item(item_id: str) -> dict | None:
-    if not _graph_configured():
-        return None
-    rid = str(item_id or "").strip()
-    if not rid:
-        return None
-    r = requests.get(f"{_graph_base_url()}/{rid}?expand=fields", headers=_graph_headers(), timeout=20)
-    if r.status_code == 200:
-        return r.json()
-    return None
-
-
-def _graph_get_motivazioni() -> list[str]:
-    if not _graph_configured():
-        return []
-    gs = _graph_settings()
-    url = f"https://graph.microsoft.com/v1.0/sites/{gs['site_id']}/lists/{gs['list_id_assenze']}/columns/Motivazionerichiesta"
-    try:
-        r = requests.get(url, headers=_graph_headers(), timeout=20)
-        if r.status_code != 200:
-            return []
-        payload = r.json()
-        raw = ((payload.get("choice") or {}).get("choices")) or []
-        out: list[str] = []
-        for item in raw:
-            txt = str(item or "").strip()
-            if txt:
-                out.append(txt)
-        return out
-    except Exception:
-        return []
 
 
 def _capo_regola_unica(anagrafica_id) -> int | None:
@@ -349,11 +215,6 @@ def _tipo_for_display(value, motivazione="") -> str:
 
 def _tipo_for_storage(value) -> str:
     tipo_ui = _norm_tipo(value)
-    return tipo_ui if tipo_ui in _TIPI_STORAGE else "Altro"
-
-
-def _tipo_for_graph(value, motivazione="") -> str:
-    tipo_ui = _tipo_for_display(value, motivazione)
     return tipo_ui if tipo_ui in _TIPI_STORAGE else "Altro"
 
 
@@ -1534,13 +1395,9 @@ def _update_assenza(item_id: int, updates: dict) -> bool:
 
 
 def _delete_assenza(item_id: int) -> bool:
-    from ..models import AssenzaOrigineSharePoint
-
     with connections["default"].cursor() as cursor:
         cursor.execute("DELETE FROM assenze WHERE id = %s", [int(item_id)])
         deleted = bool(cursor.rowcount)
-    if deleted:
-        AssenzaOrigineSharePoint.objects.filter(assenza_id=int(item_id)).delete()
     return deleted
 
 
@@ -1577,95 +1434,6 @@ def _get_assenza(item_id: int) -> dict | None:
     return rows[0] if rows else None
 
 
-# ─── Persona e capo su SharePoint (colonne lookup) ────────────────────────────
-# Nella lista assenze «Nome» punta alla lista DIPENDENTI e «Capo Reparto» alla
-# lista Caporeparto: SharePoint vuole l'id dell'elemento, non il nome. Il portale
-# sceglie il capo dall'anagrafica (responsabile dell'area aziendale), quindi l'id
-# si cerca per email nella lista Caporeparto. Le tabelle locali dipendenti /
-# capi_reparto sono copie storiche e non conoscono i responsabili d'area.
-
-_SP_LOOKUP_MAPS_CACHE_KEY = "assenze:sp_lookup_maps:v1"
-_SP_LOOKUP_MAPS_TTL = 60 * 60
-_SP_NOME_LOOKUP_COLUMN = "Nome"
-_SP_CAPO_LOOKUP_COLUMN = "C_x002e_Reparto"
-_SP_CAPO_EMAIL_FIELD = "IndirizozEmail"  # sic: il nome interno della colonna SharePoint ha il refuso
-_SP_DIPENDENTE_USERNAME_FIELD = "USERNAME"
-
-
-def _graph_get_pages(url: str) -> list[dict]:
-    rows: list[dict] = []
-    while url:
-        r = requests.get(url, headers=_graph_headers(), timeout=25)
-        if r.status_code != 200:
-            raise RuntimeError(f"Graph GET {r.status_code}: {r.text[:300]}")
-        payload = r.json()
-        rows.extend(payload.get("value", []) or [])
-        url = payload.get("@odata.nextLink")
-    return rows
-
-
-def _name_tokens_key(value) -> str:
-    """Nominativo come insieme di parole: «BOVA LUCA» e «Luca Bova» coincidono."""
-    return " ".join(sorted(_sync_name_key(value).split()))
-
-
-def _index_unique_sp_items(items: list[dict], key_fn) -> dict[str, int]:
-    """Indice chiave -> id elemento. Una chiave presente su due elementi e' ambigua e si scarta."""
-    index: dict[str, int] = {}
-    ambiguous: set[str] = set()
-    for item in items:
-        item_id = _as_int(item.get("id"))
-        key = key_fn(item.get("fields") or {})
-        if item_id is None or not key:
-            continue
-        if key in index and index[key] != item_id:
-            ambiguous.add(key)
-        index[key] = item_id
-    for key in ambiguous:
-        index.pop(key, None)
-    return index
-
-
-def _sp_lookup_maps() -> dict:
-    """Tabelle email/username/nominativo -> id delle liste Caporeparto e DIPENDENTI.
-
-    Lette da Graph solo durante l'invio (job in background, mai dalle pagine) e
-    tenute in cache un'ora. Le liste si ricavano dalle colonne lookup della lista
-    assenze, senza configurazione. Un errore Graph si propaga: l'invio fallisce e
-    la richiesta resta in coda per il giro successivo.
-    """
-    cached = cache.get(_SP_LOOKUP_MAPS_CACHE_KEY)
-    if isinstance(cached, dict):
-        return cached
-
-    gs = _graph_settings()
-    lists_url = f"https://graph.microsoft.com/v1.0/sites/{gs['site_id']}/lists"
-    columns = _graph_get_pages(f"{lists_url}/{gs['list_id_assenze']}/columns")
-    target = {str(c.get("name") or ""): str((c.get("lookup") or {}).get("listId") or "") for c in columns}
-
-    maps: dict[str, dict[str, int]] = {"capi_email": {}, "dip_username": {}, "dip_nome": {}}
-    capi_list = target.get(_SP_CAPO_LOOKUP_COLUMN)
-    if capi_list:
-        capi = _graph_get_pages(
-            f"{lists_url}/{capi_list}/items?$expand=fields($select={_SP_CAPO_EMAIL_FIELD})&$top=999"
-        )
-        maps["capi_email"] = _index_unique_sp_items(
-            capi, lambda f: str(f.get(_SP_CAPO_EMAIL_FIELD) or "").strip().lower()
-        )
-    nomi_list = target.get(_SP_NOME_LOOKUP_COLUMN)
-    if nomi_list:
-        dipendenti = _graph_get_pages(
-            f"{lists_url}/{nomi_list}/items?$expand=fields($select=Title,{_SP_DIPENDENTE_USERNAME_FIELD})&$top=999"
-        )
-        maps["dip_username"] = _index_unique_sp_items(
-            dipendenti, lambda f: str(f.get(_SP_DIPENDENTE_USERNAME_FIELD) or "").strip().lower()
-        )
-        maps["dip_nome"] = _index_unique_sp_items(dipendenti, lambda f: _name_tokens_key(f.get("Title")))
-
-    cache.set(_SP_LOOKUP_MAPS_CACHE_KEY, maps, timeout=_SP_LOOKUP_MAPS_TTL)
-    return maps
-
-
 def _capo_email_for_row(row: dict) -> str:
     """Email del capo che approva la richiesta, con la stessa regola del form (area aziendale)."""
     capi = _load_capi_options()
@@ -1695,148 +1463,6 @@ def _capo_email_for_row(row: dict) -> str:
     return option if "@" in option else ""
 
 
-def _sp_lookup_ids_for_row(row: dict, maps: dict) -> tuple[int | None, int | None]:
-    """(id DIPENDENTI, id Caporeparto) per la richiesta."""
-    dip_username = maps.get("dip_username") or {}
-    email = str(row.get("email_esterna") or "").strip().lower()
-    candidates = [
-        str(row.get("aliasusername") or "").strip().lower(),
-        email,
-        email.split("@", 1)[0] if "@" in email else "",
-    ]
-    nome_id = next((dip_username[c] for c in candidates if c and c in dip_username), None)
-    if nome_id is None:
-        name_key = _name_tokens_key(row.get("copia_nome"))
-        nome_id = (maps.get("dip_nome") or {}).get(name_key) if name_key else None
-
-    capo_email = _capo_email_for_row(row)
-    capo_id = (maps.get("capi_email") or {}).get(capo_email) if capo_email else None
-    return nome_id, capo_id
-
-
-def _fill_sp_lookups(item_id: int, row: dict) -> list[str]:
-    """Compila persona e capo SharePoint della richiesta prima dell'invio.
-
-    Aggiorna ``row`` e la tabella locale; ritorna i campi rimasti senza
-    corrispondenza ("nome", "capo"), che il Run-log conta.
-    """
-    maps = _sp_lookup_maps()
-    nome_id, capo_id = _sp_lookup_ids_for_row(row, maps)
-    updates: dict = {}
-    if nome_id is not None and nome_id != _as_int(row.get("nome_lookup_id")):
-        updates["nome_lookup_id"] = nome_id
-    if capo_id is not None and capo_id != _as_int(row.get("capo_reparto_lookup_id")):
-        updates["capo_reparto_lookup_id"] = capo_id
-    if updates:
-        row.update(updates)
-        _update_assenza(item_id, updates)
-
-    missing = []
-    if _as_int(row.get("nome_lookup_id")) is None:
-        missing.append("nome")
-    if capo_id is None:
-        missing.append("capo")
-    if missing:
-        logger.warning("[assenze:sp_push] assenza %s: nessuna corrispondenza SharePoint per %s", item_id, ", ".join(missing))
-    return missing
-
-
-def _sp_fields_from_row(row: dict) -> dict:
-    tipo = _tipo_for_graph(row.get("tipo_assenza"), row.get("motivazione_richiesta"))
-    consenso = _norm_consenso(row.get("consenso"))
-    fields = {
-        "CopiaNome": str(row.get("copia_nome") or ""),
-        "emailesterna": str(row.get("email_esterna") or ""),
-        "Tipoassenza": tipo,
-        "Motivazionerichiesta": _strip_tipo_metadata_from_motivazione(row.get("motivazione_richiesta")),
-        "Salta_x0020_approvazione": bool(_as_bool(row.get("salta_approvazione"))),
-        "Consenso": consenso,
-    }
-    nome_lookup = _as_int(row.get("nome_lookup_id"))
-    capo_lookup = _as_int(row.get("capo_reparto_lookup_id"))
-    if nome_lookup is not None:
-        fields["NomeLookupId"] = nome_lookup
-    if capo_lookup is not None:
-        fields["C_x002e_RepartoLookupId"] = capo_lookup
-    dt_start = _to_isoz(row.get("data_inizio"))
-    dt_end = _to_isoz(row.get("data_fine"))
-    if dt_start:
-        fields["Data_x0020_inizio"] = dt_start
-    if dt_end:
-        fields["Datafine"] = dt_end
-    return fields
-
-
-def _sync_one_to_sharepoint(item_id: int, force_update: bool = True) -> dict:
-    row = _get_assenza(item_id)
-    if not row:
-        return {"ok": False, "error": "Record non trovato"}
-    if not _graph_configured():
-        return {"ok": False, "error": "SharePoint non configurato"}
-
-    sp_id = str(row.get("sharepoint_item_id") or "").strip()
-    # Persona e capo ricalcolati a ogni invio; se Graph non risponde l'eccezione
-    # risale e la richiesta resta in coda.
-    lookup_missing = _fill_sp_lookups(item_id, row)
-    fields = _sp_fields_from_row(row)
-
-    if sp_id and force_update:
-        ok, payload = _graph_update(sp_id, fields)
-        if not ok:
-            return {"ok": False, "error": str(payload)}
-        _update_assenza(item_id, {"modified_datetime": timezone.now()})
-        return {"ok": True, "action": "update", "sharepoint_item_id": sp_id, "lookup_missing": lookup_missing}
-
-    ok, payload = _graph_create(fields)
-    if not ok:
-        return {"ok": False, "error": str(payload)}
-    created_sp_id = str((payload or {}).get("id") or "").strip()
-    if not created_sp_id:
-        return {"ok": False, "error": "Risposta SharePoint senza item_id"}
-    _update_assenza(item_id, {"sharepoint_item_id": created_sp_id, "modified_datetime": timezone.now()})
-    # Creata dal portale: la gestisce il portale, il flusso SharePoint la ignora.
-    _record_sp_origin(item_id, created_sp_id, creata_su_sharepoint=False, overwrite=True)
-    return {"ok": True, "action": "create", "sharepoint_item_id": created_sp_id, "lookup_missing": lookup_missing}
-
-def _sp_item_to_local(item: dict) -> tuple[str, dict]:
-    fields = item.get("fields") or {}
-    sp_id = str(item.get("id") or "").strip()
-    if not sp_id:
-        raise ValueError("SharePoint item senza id")
-
-    consenso = _norm_consenso(fields.get("Consenso"))
-    # SharePoint puo restituire un campo custom "Consenso" gia aggiornato mentre
-    # il system field "_ModerationStatus" resta ancora a 2 ("In attesa").
-    # In quel caso il valore esplicito scelto dal CAR deve vincere, altrimenti
-    # il pull successivo rimette la riga tra le richieste pendenti.
-    mod_status = _as_int(fields.get("_ModerationStatus"))
-    if mod_status in {0, 1, 3, 4}:
-        consenso = _MOD_TO_CONSENSO.get(str(mod_status), consenso)
-    elif mod_status == 2 and consenso != "In attesa":
-        mod_status = _CONSENSO_TO_MOD.get(consenso, 2)
-    elif mod_status is None:
-        mod_status = _CONSENSO_TO_MOD.get(consenso, 2)
-
-    raw_tipo = fields.get("Tipoassenza")
-    data = {
-        "sharepoint_item_id": sp_id,
-        "nome_lookup_id": _as_int(fields.get("NomeLookupId")),
-        "copia_nome": str(fields.get("CopiaNome") or "").strip(),
-        "email_esterna": str(fields.get("emailesterna") or "").strip().lower(),
-        "tipo_assenza": _tipo_for_storage(raw_tipo),
-        "capo_reparto_lookup_id": _as_int(fields.get("C_x002e_RepartoLookupId")),
-        "data_inizio": _parse_sp_dt(fields.get("Data_x0020_inizio")),
-        "data_fine": _parse_sp_dt(fields.get("Datafine")),
-        "motivazione_richiesta": _motivazione_for_storage(raw_tipo, fields.get("Motivazionerichiesta")),
-        "salta_approvazione": bool(_as_bool(fields.get("Salta_x0020_approvazione"))),
-        "consenso": consenso,
-        "moderation_status": mod_status,
-        "created_datetime": _parse_sp_dt(item.get("createdDateTime")),
-        "modified_datetime": _parse_sp_dt(item.get("lastModifiedDateTime")),
-    }
-    return sp_id, data
-
-
 def _effective_status(consenso, moderation_status, *, default_pending: bool = False) -> tuple[int | None, str]:
     parsed, label = _status_from_moderation(moderation_status, default_pending=default_pending)
     if label != "N/D":
@@ -1845,101 +1471,9 @@ def _effective_status(consenso, moderation_status, *, default_pending: bool = Fa
     return _CONSENSO_TO_MOD.get(consenso_norm, 2), consenso_norm
 
 
-def _diagnose_sharepoint_sync_item(item_id: int) -> dict | None:
-    current = _get_assenza(item_id)
-    if not current:
-        return None
-
-    local_status, local_label = _effective_status(current.get("consenso"), current.get("moderation_status"), default_pending=True)
-    sp_id = str(current.get("sharepoint_item_id") or "").strip()
-    row = {
-        "id": int(item_id),
-        "sharepoint_item_id": sp_id,
-        "dipendente": str(current.get("copia_nome") or "N/D"),
-        "inizio_label": _dt_label(current.get("data_inizio")),
-        "fine_label": _dt_label(current.get("data_fine")),
-        "local_status_label": local_label,
-        "sp_consenso_field": "-",
-        "sp_moderation_label": "-",
-        "sp_resolved_status": "-",
-        "level": "warn",
-        "diagnostic": "",
-    }
-
-    if not sp_id:
-        row["diagnostic"] = "Record solo locale: sharepoint_item_id assente."
-        return row
-
-    try:
-        item = _graph_get_item(sp_id)
-    except Exception as exc:
-        row["level"] = "error"
-        row["diagnostic"] = f"Errore Graph: {exc}"
-        return row
-
-    if not item:
-        row["level"] = "error"
-        row["diagnostic"] = "Item SharePoint non trovato."
-        return row
-
-    fields = item.get("fields") or {}
-    sp_consenso_field = _norm_consenso(fields.get("Consenso"))
-    sp_moderation_status = _as_int(fields.get("_ModerationStatus"))
-    _, sp_payload = _sp_item_to_local(item)
-    sp_resolved_status, sp_resolved_label = _effective_status(
-        sp_payload.get("consenso"),
-        sp_payload.get("moderation_status"),
-        default_pending=True,
-    )
-
-    row["sp_consenso_field"] = sp_consenso_field
-    row["sp_moderation_label"] = (
-        _MOD_TO_CONSENSO.get(str(sp_moderation_status), "-") if sp_moderation_status is not None else "-"
-    )
-    row["sp_resolved_status"] = sp_resolved_label
-
-    if sp_moderation_status == 2 and sp_consenso_field != "In attesa":
-        row["level"] = "warn"
-        row["diagnostic"] = (
-            f'SharePoint incoerente: "_ModerationStatus" e In attesa ma "Consenso" e {sp_consenso_field}.'
-        )
-    elif sp_resolved_status != local_status or sp_resolved_label != local_label:
-        row["level"] = "warn"
-        row["diagnostic"] = "Locale e SharePoint non sono allineati."
-    else:
-        row["level"] = "ok"
-        row["diagnostic"] = "Allineato."
-
-    return row
-
-
-# ─────────────────────────────────────────────────────────────────────────────
-# Sincronizzazione SharePoint in background
-#
-# Nessuna chiamata Graph durante il caricamento delle pagine. Le modifiche locali
-# entrano nella coda AssenzaSharePointOutbox; il job django-q
-# "assenze_sharepoint_sync" (ogni 5 minuti) prima svuota la coda verso
-# SharePoint, poi legge solo gli elementi cambiati (delta query). Un record con
-# modifiche ancora in coda non viene sovrascritto dalla lettura: vince la
-# modifica locale non ancora inviata.
-# ─────────────────────────────────────────────────────────────────────────────
-
-
-# ─── Chi gestisce la richiesta ───────────────────────────────────────────────
-# Durante la convivenza ogni richiesta la gestisce il sistema in cui e' nata:
-# quelle create su SharePoint le approva il flusso Power Automate (sul portale
-# restano in sola lettura); quelle create sul portale le approva il portale (il
-# flusso le ignora: autore "App di SharePoint"). Le scritture della
-# sincronizzazione non fanno partire le automazioni del portale, altrimenti le
-# mail partirebbero due volte.
-
+# Flag letto dai trigger ``trg_assenze_automation_*``: le scritture interne (giorni di una serie,
+# allineamento dopo una mail, ripristini) non devono far partire le automazioni una seconda volta.
 _AUTOMATION_SKIP_SESSION_KEY = "hub_skip_automation"
-_SP_APP_AUTHOR_NAMES = {"sharepoint app", "app di sharepoint"}
-_SP_MANAGED_ERROR = (
-    "Richiesta nata su SharePoint: approvazione, modifica ed eliminazione si fanno "
-    "dall'app SharePoint. Sul portale è in sola lettura."
-)
-_SQLSERVER_IN_CHUNK = 1000  # SQL Server accetta al massimo 2100 parametri per query
 
 
 def _set_automation_queue_skip(enabled: bool) -> None:
@@ -1957,109 +1491,11 @@ def _set_automation_queue_skip(enabled: bool) -> None:
         )
 
 
-def _sp_item_created_by_portal(item: dict) -> bool:
-    """True se l'elemento SharePoint l'ha creato un'app (il portale), non una persona."""
-    created_by = item.get("createdBy") or {}
-    if created_by.get("application"):
-        return True
-    user_name = str((created_by.get("user") or {}).get("displayName") or "").strip().lower()
-    return user_name in _SP_APP_AUTHOR_NAMES
-
-
-def _record_sp_origin(assenza_id, sharepoint_item_id, *, creata_su_sharepoint: bool, overwrite: bool = False) -> None:
-    """Registra dove e' nata una richiesta. Senza ``overwrite`` non corregge un'origine gia' nota."""
-    from ..models import AssenzaOrigineSharePoint as Origine
-
-    local_id = _as_int(assenza_id)
-    if local_id is None:
-        return
-    values = {
-        "sharepoint_item_id": str(sharepoint_item_id or "")[:64],
-        "creata_su_sharepoint": bool(creata_su_sharepoint),
-    }
-    if overwrite:
-        Origine.objects.update_or_create(assenza_id=local_id, defaults=values)
-    else:
-        Origine.objects.get_or_create(assenza_id=local_id, defaults=values)
-
-
-def _sharepoint_managed_ids(item_ids) -> set[int]:
-    """Id delle richieste nate su SharePoint, in sola lettura sul portale."""
-    from ..models import AssenzaOrigineSharePoint as Origine
-
-    ids = sorted({i for i in (_as_int(x) for x in item_ids) if i is not None})
-    if not ids or not _graph_configured():
-        return set()
-    managed: set[int] = set()
-    for start in range(0, len(ids), _SQLSERVER_IN_CHUNK):
-        chunk = ids[start:start + _SQLSERVER_IN_CHUNK]
-        managed.update(
-            Origine.objects.filter(assenza_id__in=chunk, creata_su_sharepoint=True).values_list("assenza_id", flat=True)
-        )
-    return managed
-
-
-def _mark_sharepoint_managed(rows: list[dict]) -> None:
-    """Aggiunge ``gestita_sp`` a ogni riga: i template nascondono le azioni."""
-    managed = _sharepoint_managed_ids(r.get("id") for r in rows)
-    for row in rows:
-        row["gestita_sp"] = _as_int(row.get("id")) in managed
-
-
-def _sharepoint_managed_error(item_id):
-    """Risposta 409 se la richiesta e' gestita su SharePoint, altrimenti None."""
-    if _as_int(item_id) in _sharepoint_managed_ids([item_id]):
-        return _json_error(_SP_MANAGED_ERROR, status=409)
-    return None
-
-
-def _sp_kick_push() -> None:
-    """Chiede al cluster un invio immediato, a transazione confermata.
-
-    Best-effort: se l'accodamento fallisce la coda la svuota il giro periodico.
-    """
-
-    def _enqueue():
-        try:
-            from django_q.tasks import async_task
-
-            async_task("assenze.tasks.run_assenze_sharepoint_push")
-        except Exception:
-            logger.warning("[assenze:sp_push] invio immediato non accodato, provvede il job periodico", exc_info=True)
-
-    transaction.on_commit(_enqueue)
-
-
-def _sp_enqueue_upsert(item_id) -> dict:
-    """Mette in coda l'invio a SharePoint di un record creato o modificato."""
-    from django.db import IntegrityError
-    from django.db.models import F
-
-    from ..models import AssenzaSharePointOutbox as Outbox
-
-    local_id = _as_int(item_id)
-    if local_id is None or not _graph_configured():
-        return {"ok": False, "reason": "not_configured"}
-
-    bump = {"azione": Outbox.AZIONE_UPSERT, "versione": F("versione") + 1, "updated_at": timezone.now()}
-    if not Outbox.objects.filter(assenza_id=local_id).update(**bump):
-        try:
-            with transaction.atomic():
-                Outbox.objects.create(assenza_id=local_id, azione=Outbox.AZIONE_UPSERT)
-        except IntegrityError:
-            # Accodato in parallelo da un'altra richiesta: basta alzare la versione.
-            Outbox.objects.filter(assenza_id=local_id).update(**bump)
-    _sp_kick_push()
-    return {"ok": True, "queued": True}
-
-
 def allinea_dopo_automazione(item_id, colonne) -> dict:
-    """Un'automazione ha scritto sulla riga (es. approvazione via mail): stato coerente e invio a SharePoint.
+    """Un'automazione ha scritto sulla riga (es. approvazione via mail): stato coerente.
 
     ``update_trigger_record`` cambia solo ``moderation_status``. Senza questo
-    passaggio ``consenso`` restava «In attesa», a SharePoint partiva quel testo
-    (o niente) e la lettura successiva riportava la richiesta «In attesa»
-    sopra l'approvazione (#9656, #9727). L'allineamento di ``consenso`` gira con
+    passaggio ``consenso`` restava «In attesa» (#9656, #9727). L'allineamento di ``consenso`` gira con
     il flag che spegne i trigger delle automazioni: le mail sono già partite.
     """
     local_id = _as_int(item_id)
@@ -2084,212 +1520,11 @@ def allinea_dopo_automazione(item_id, colonne) -> dict:
         from .. import serie
 
         serie.propaga(local_id)
-    return _sp_enqueue_upsert(local_id)
-
-
-def _sp_enqueue_delete(item_id, sharepoint_item_id) -> dict:
-    """Mette in coda l'eliminazione su SharePoint di un record cancellato in locale.
-
-    Va chiamata PRIMA di cancellare il record: se un invio di creazione e' in
-    corso, la riga di coda raccoglie l'id SharePoint appena creato e il giro
-    successivo lo elimina.
-    """
-    from django.db.models import F
-
-    from ..models import AssenzaSharePointOutbox as Outbox
-
-    local_id = _as_int(item_id)
-    sp_id = str(sharepoint_item_id or "").strip()
-    if local_id is None or not _graph_configured():
-        return {"ok": False, "reason": "not_configured"}
-
-    updated = Outbox.objects.filter(assenza_id=local_id).update(
-        azione=Outbox.AZIONE_DELETE,
-        sharepoint_item_id=sp_id,
-        versione=F("versione") + 1,
-        updated_at=timezone.now(),
-    )
-    if not updated:
-        if not sp_id:
-            # Mai arrivato su SharePoint e nessun invio in coda: nulla da fare.
-            return {"ok": True, "queued": False}
-        Outbox.objects.create(assenza_id=local_id, azione=Outbox.AZIONE_DELETE, sharepoint_item_id=sp_id)
-    _sp_kick_push()
-    return {"ok": True, "queued": True}
-
-
-def _sp_push_outbox(limit: int = _SP_PUSH_BATCH) -> dict:
-    """Svuota la coda verso SharePoint. Un solo invio alla volta (lock in cache)."""
-    from django.db.models import F
-
-    from ..models import AssenzaSharePointOutbox as Outbox
-
-    if not _graph_configured():
-        return {"ok": False, "skipped": True, "reason": "not_configured"}
-    if not cache.add(_SP_PUSH_LOCK_KEY, "1", timeout=_SP_PUSH_LOCK_TTL):
-        return {"ok": True, "skipped": True, "reason": "busy"}
-
-    totals = {"created": 0, "updated": 0, "deleted": 0, "dropped": 0, "failed": 0, "senza_nome": 0, "senza_capo": 0}
-    try:
-        _set_automation_queue_skip(True)
-        entries = list(Outbox.objects.order_by("tentativi", "updated_at")[: max(1, int(limit))])
-        for entry in entries:
-            try:
-                if entry.azione == Outbox.AZIONE_DELETE:
-                    if entry.sharepoint_item_id:
-                        ok, err = _graph_delete(entry.sharepoint_item_id)
-                        if not ok:
-                            raise RuntimeError(str(err)[:500])
-                        totals["deleted"] += 1
-                    else:
-                        totals["dropped"] += 1
-                elif _get_assenza(entry.assenza_id) is None:
-                    # Record cancellato senza passare dalla coda: niente da inviare.
-                    totals["dropped"] += 1
-                else:
-                    result = _sync_one_to_sharepoint(entry.assenza_id, force_update=True)
-                    if not result.get("ok"):
-                        raise RuntimeError(str(result.get("error") or "invio fallito")[:500])
-                    for campo in result.get("lookup_missing") or []:
-                        if f"senza_{campo}" in totals:
-                            totals[f"senza_{campo}"] += 1
-                    if result.get("action") == "create":
-                        totals["created"] += 1
-                        # Se nel frattempo e' stata chiesta l'eliminazione, le serve l'id appena nato.
-                        Outbox.objects.filter(
-                            pk=entry.pk, azione=Outbox.AZIONE_DELETE, sharepoint_item_id=""
-                        ).update(sharepoint_item_id=str(result.get("sharepoint_item_id") or ""))
-                    else:
-                        totals["updated"] += 1
-                # Solo se nessuno ha modificato il record durante l'invio.
-                Outbox.objects.filter(pk=entry.pk, versione=entry.versione).delete()
-            except Exception as exc:
-                totals["failed"] += 1
-                Outbox.objects.filter(pk=entry.pk).update(
-                    tentativi=F("tentativi") + 1,
-                    ultimo_errore=str(exc)[:2000],
-                    updated_at=timezone.now(),
-                )
-                logger.warning("[assenze:sp_push] assenza %s: invio fallito: %s", entry.assenza_id, exc)
-    finally:
-        _set_automation_queue_skip(False)
-        cache.delete(_SP_PUSH_LOCK_KEY)
-
-    return {
-        "ok": totals["failed"] == 0,
-        "mode": "outbox_push",
-        "totals": totals,
-        "pending": Outbox.objects.count(),
-    }
-
-
-def _find_assenza_id_by_sp_id(sp_id: str) -> int | None:
-    rows = _fetch_all_dict("SELECT id FROM assenze WHERE sharepoint_item_id = %s", [str(sp_id)])
-    return _as_int(rows[0].get("id")) if rows else None
+    return {"ok": True}
 
 
 def _sync_name_key(value) -> str:
     return re.sub(r"\s+", " ", str(value or "").strip()).upper()
-
-
-def _find_duplicate_assenza_id(payload: dict) -> int | None:
-    """Richiesta gia' presente sul portale con la stessa chiave dell'import Excel.
-
-    Chiave: (nominativo, giorno di inizio, giorno di fine). Serve a scartare gli
-    elementi SharePoint non ancora collegati che il portale ha gia' registrato
-    (import da file, o creati dal portale con collegamento mai salvato).
-    """
-    dt_start = payload.get("data_inizio")
-    dt_end = payload.get("data_fine")
-    name_key = _sync_name_key(payload.get("copia_nome"))
-    if not isinstance(dt_start, datetime) or not isinstance(dt_end, datetime) or not name_key:
-        return None
-    day_start = dt_start.replace(hour=0, minute=0, second=0, microsecond=0)
-    rows = _fetch_all_dict(
-        "SELECT id, copia_nome, data_fine FROM assenze WHERE data_inizio >= %s AND data_inizio < %s",
-        [day_start, day_start + timedelta(days=1)],
-    )
-    for row in sorted(rows, key=lambda r: _as_int(r.get("id")) or 0):
-        row_end = row.get("data_fine")
-        if isinstance(row_end, str):
-            row_end = _parse_input_dt(row_end)
-        if isinstance(row_end, datetime) and timezone.is_aware(row_end):
-            row_end = timezone.localtime(row_end).replace(tzinfo=None)
-        if (
-            isinstance(row_end, datetime)
-            and row_end.date() == dt_end.date()
-            and _sync_name_key(row.get("copia_nome")) == name_key
-        ):
-            return _as_int(row.get("id"))
-    return None
-
-
-def _esito_deciso_sul_portale(assenza_id: int) -> bool:
-    """True se la richiesta è nata sul portale e ha già un esito (approvata o rifiutata).
-
-    L'esito di queste richieste lo decide solo il portale. Sulla lista SharePoint un
-    flusso mette lo stato nativo «Approvato» a tutto ciò che il portale invia, anche ai
-    rifiuti: letto così com'è, trasformava ogni rifiuto in un'approvazione (#10625, #10652).
-    """
-    from ..models import AssenzaOrigineSharePoint as Origine
-
-    if not Origine.objects.filter(assenza_id=assenza_id, creata_su_sharepoint=False).exists():
-        return False
-    current = _get_assenza(assenza_id) or {}
-    return _as_int(current.get("moderation_status")) in (0, 1)
-
-
-def _apply_sp_item_to_local(item: dict, row_id: int | None, *, assenze_cols, has_dip: bool, has_capi: bool) -> str:
-    """Scrive un elemento SharePoint nella tabella locale. Ritorna 'inserted'/'updated'/'skipped'."""
-    sp_id, payload = _sp_item_to_local(item)
-    data = _prepare_row_data(payload)
-    outcome = "updated"
-
-    with connections["default"].cursor() as cursor:
-        if row_id is None:
-            cols = list(data.keys())
-            row_id = _insert_row_and_return_id(cursor, "assenze", cols, [data[c] for c in cols])
-            if row_id is None:
-                row_id = _find_inserted_assenza_id(data)
-            outcome = "inserted"
-        else:
-            updates = dict(data)
-            updates.pop("sharepoint_item_id", None)
-            if _esito_deciso_sul_portale(row_id):
-                updates.pop("consenso", None)
-                updates.pop("moderation_status", None)
-            if updates:
-                sets = ", ".join(f"{_quote_identifier(k)} = %s" for k in updates.keys())
-                cursor.execute(f"UPDATE assenze SET {sets} WHERE id = %s", [*list(updates.values()), row_id])
-
-        if row_id is None:
-            return "skipped"
-
-        _record_sp_origin(row_id, sp_id, creata_su_sharepoint=not _sp_item_created_by_portal(item))
-
-        if has_dip and "dipendente_id" in assenze_cols and "nome_lookup_id" in assenze_cols:
-            nome_lookup = _as_int(payload.get("nome_lookup_id"))
-            if nome_lookup is not None:
-                cursor.execute("SELECT id FROM dipendenti WHERE sharepoint_item_id = %s ORDER BY id DESC", [str(nome_lookup)])
-                drow = cursor.fetchone()
-                if drow and drow[0] is not None:
-                    cursor.execute("UPDATE assenze SET dipendente_id = %s WHERE id = %s", [int(drow[0]), row_id])
-
-        if has_capi and "capo_reparto_id" in assenze_cols and "capo_reparto_lookup_id" in assenze_cols:
-            capo_lookup = _as_int(payload.get("capo_reparto_lookup_id"))
-            if capo_lookup is not None:
-                cursor.execute("SELECT id FROM capi_reparto WHERE sharepoint_item_id = %s ORDER BY id DESC", [str(capo_lookup)])
-                crow = cursor.fetchone()
-                if crow and crow[0] is not None:
-                    cursor.execute("UPDATE assenze SET capo_reparto_id = %s WHERE id = %s", [int(crow[0]), row_id])
-    return outcome
-
-
-def _sp_refresh_motivazioni() -> None:
-    """Aggiorna in cache le motivazioni della lista (lette dal job, non dalle pagine)."""
-    values = _graph_get_motivazioni()
-    if values:
-        cache.set(_SP_MOTIVAZIONI_CACHE_KEY, values, timeout=_SP_MOTIVAZIONI_CACHE_TTL)
 
 
 def _load_personal(name: str, email: str, limit: int = 20, *, prima_aperte: bool = False) -> list[dict]:
@@ -2362,7 +1597,6 @@ def _load_personal(name: str, email: str, limit: int = 20, *, prima_aperte: bool
                 "creata_label": _dt_label(row.get("created_datetime")),
             }
         )
-    _mark_sharepoint_managed(out)
     return out
 
 
@@ -2577,7 +1811,6 @@ def _load_pending_for_manager(
             }
         )
     _attach_corsi_conflicts(out)
-    _mark_sharepoint_managed(out)
     return out
 
 
@@ -3309,7 +2542,7 @@ def _applica_nominativo(rows: list[dict], campo: str = "dipendente") -> list[dic
     """Sostituisce nel campo mostrato il nome salvato sulla richiesta con il
     nominativo nel formato unico.
 
-    ``copia_nome`` resta invariato a DB: è sincronizzato con SharePoint. Qui si
+    ``copia_nome`` resta invariato a DB. Qui si
     cambia solo ciò che si vede; se la richiesta non è collegata a un utente si
     mostra il testo salvato, in MAIUSCOLO."""
     mappa = _nominativi_per_utente(r.get("utente_id") for r in rows)
@@ -3812,26 +3045,6 @@ def _effective_capo_option(
     return (base or ""), False
 
 
-def _load_motivazioni_local(limit: int = 30) -> list[str]:
-    if not _table_exists("assenze"):
-        return []
-    base_sql = f"""
-        SELECT DISTINCT motivazione_richiesta
-        FROM assenze
-        WHERE {_blank_expr('motivazione_richiesta')} IS NOT NULL
-    """
-    sql = _select_limited(base_sql, "ORDER BY motivazione_richiesta ASC", limit)
-    rows = _fetch_all_dict(sql)
-    out: list[str] = []
-    seen: set[str] = set()
-    for row in rows:
-        txt = _strip_tipo_metadata_from_motivazione(row.get("motivazione_richiesta"))
-        if txt and txt not in seen:
-            seen.add(txt)
-            out.append(txt)
-    return out
-
-
 def _request_json(request) -> dict:
     if request.content_type and "application/json" in request.content_type:
         try:
@@ -3870,13 +3083,12 @@ def _resolve_employee_identity_from_anagrafica(anagrafica_id: int) -> tuple[str,
 @login_required
 @require_http_methods(["POST"])
 def _applica_moderazione(request, item_id: int, current: dict, consenso: str, note_gestione: str):
-    """Approva o rifiuta un record: scrittura, audit, notifica, coda SharePoint.
+    """Approva o rifiuta un record: scrittura, audit e notifica.
 
     Estratta da ``api_car_aggiorna_consenso`` perche' la moderazione in blocco
     deve fare **esattamente** le stesse cose: una seconda implementazione
     avrebbe finito per dimenticarsi l'audit o la notifica al richiedente.
-    Ritorna l'esito dell'accodamento SharePoint, oppure ``None`` se la scrittura
-    non e' andata a buon fine.
+    Ritorna ``True``, oppure ``None`` se la scrittura non e' andata a buon fine.
     """
     updates = {
         "consenso": consenso,
@@ -3911,7 +3123,7 @@ def _applica_moderazione(request, item_id: int, current: dict, consenso: str, no
         pass
 
     _notify_esito_dipendente(request, current, consenso, note_gestione)
-    return _sp_enqueue_upsert(item_id)
+    return True
 
 
 def _notify_esito_dipendente(request, record: dict, consenso: str, note: str = "") -> None:

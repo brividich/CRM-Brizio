@@ -680,8 +680,7 @@ body.theme-dark .att-pill{color:#fff}
         colors: "{% url 'assenze_api_eventi_colors' %}",
         update: "{% url 'assenze_api_evento_update_static' %}",
         storico: "/assenze/api/storico/",
-        del: "{% url 'assenze_api_evento_delete_static' %}",
-        syncPull: "{% url 'assenze_api_sync_pull' %}?force=0"
+        del: "{% url 'assenze_api_evento_delete_static' %}"
       };
       const canEditEvents = {{ assenze_can_edit_events|yesno:"true,false" }};
       const canDeleteEvents = {{ assenze_can_delete_events|yesno:"true,false" }};
@@ -959,22 +958,18 @@ body.theme-dark .att-pill{color:#fff}
         const hasRecordId = item.id !== null && item.id !== undefined && String(item.id).trim() !== "";
         saveEventBtn.style.display = canEditEvents ? "" : "none";
         deleteEventBtn.style.display = canDeleteEvents ? "" : "none";
-        // Richiesta nata su SharePoint: la gestisce il flusso, sul portale e' in sola lettura.
-        const gestitaSp = Boolean(item.extendedProps.gestita_sp);
-        saveEventBtn.disabled = !(canEditEvents && hasRecordId) || gestitaSp;
-        deleteEventBtn.disabled = !(canDeleteEvents && hasRecordId) || gestitaSp;
+        saveEventBtn.disabled = !(canEditEvents && hasRecordId);
+        deleteEventBtn.disabled = !(canDeleteEvents && hasRecordId);
         document.querySelectorAll(".event-edit-grid input, .event-edit-grid select, .event-edit-grid textarea").forEach(function(el) {
-          el.disabled = !canEditEvents || gestitaSp;
+          el.disabled = !canEditEvents;
         });
         const approvata = (item.extendedProps.consenso || "") === "Approvato";
-        motivoState.richiesto = canEditEvents && approvata && !gestitaSp;
+        motivoState.richiesto = canEditEvents && approvata;
         motivoState.certIniziale = modalCertificatoInputEl.checked;
         modalMotivoInputEl.value = "";
         syncMotivoModifica();
         loadStorico(hasRecordId && (canEditEvents || canDeleteEvents) ? item.id : null);
-        if (gestitaSp) {
-          modalMessageEl.textContent = "Richiesta nata su SharePoint: si gestisce dall'app SharePoint.";
-        } else if (!canEditEvents && !canDeleteEvents) {
+        if (!canEditEvents && !canDeleteEvents) {
           modalMessageEl.textContent = "Modalita sola lettura.";
         }
         modalBackdrop.hidden = false;
@@ -1232,11 +1227,6 @@ body.theme-dark .att-pill{color:#fff}
         });
       });
       renderAgenda(state.selectedDate);
-
-      const bgSyncIntervalMs = 5 * 60 * 1000;
-      const runBackgroundSync = function() { return fetch(endpoints.syncPull, { credentials: "same-origin" }).catch(function() { return null; }); };
-      window.setTimeout(runBackgroundSync, 1500);
-      window.setInterval(runBackgroundSync, bgSyncIntervalMs);
     })();
   </script>
 {% endblock %}

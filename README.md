@@ -155,7 +155,7 @@ sequenceDiagram
 | 9c | [`gestione_specifiche`](django_app/gestione_specifiche/) | Operations | `/gestione-specifiche/` | **Gestione Specifiche**: Flusso Specifiche + MOD.133 (ciclo di vita, flow-down requisiti, approvazione, distribuzione) per ISO 9001/EN 9100; le righe MOD.133 con impatto alimentano il Registro OFI · [scheda](docs/moduli/gestione_specifiche.md) |
 | 10 | [`tasks`](django_app/tasks/) | Operations | `/tasks/` | Portfolio **KICK-OFF**: progetti, attività, Gantt, timeline, incontri in due tempi con convocazione e minuta (AU52/AU53), «Le mie attività KICK-OFF» (`/tasks/mie-azioni/`) · [scheda](docs/moduli/tasks.md) |
 | 11 | [`planimetria`](django_app/planimetria/) | Operations | `/planimetria/` | Wrapper compat di assets per discoverability layout · [scheda](docs/moduli/planimetria.md) |
-| 12 | [`assenze`](django_app/assenze/) | HR & Workflow | `/assenze/` | Richieste, gestione, calendario, certificazione presenza, **riconciliazione presenze↔assenze**, sync SharePoint · [scheda](docs/moduli/assenze.md) |
+| 12 | [`assenze`](django_app/assenze/) | HR & Workflow | `/assenze/` | Richieste, gestione, calendario, certificazione presenza, **riconciliazione presenze↔assenze** · [scheda](docs/moduli/assenze.md) |
 | 10b | [`produzione`](django_app/produzione/) | Operations | `/produzione/` | **Controllo dimensionale** (già «Ordini di produzione»): scheda dell'OP con documenti di produzione, FAI, programmi CAM/CMM e anomalie · [scheda](docs/moduli/produzione.md) |
 | 10c | [`smo`](django_app/smo/) | Operations | `/smo/` | **SMO** (MOD.003): schede modifica lavorazione con «Da gestire» per CAM specialist e CQU, tre firme, report; collegate a NC e quote CMM · [scheda](docs/moduli/smo.md) |
 | 13 | [`anomalie`](django_app/anomalie/) | HR & Workflow | `/anomalie/` `/anomalie-menu` | Controllo dell'OP a blocchi di seriali: più anomalie per blocco con allegati, decisione del capocommessa, mail di esito · [scheda](docs/moduli/anomalie.md) |
@@ -504,7 +504,7 @@ graph LR
 
 | Integrazione | Uso | File chiave |
 |---|---|---|
-| **Microsoft Graph** | SharePoint sync (assenze, incidenti), Outlook Calendar (scadenze assets), Teams chat flow (approvazioni), mailbox polling | `core/graph_utils.py` (cache cross-process) |
+| **Microsoft Graph** | SharePoint sync (incidenti), Outlook Calendar (scadenze assets), Teams chat flow (approvazioni), mailbox polling | `core/graph_utils.py` (cache cross-process) |
 | **LDAP / Active Directory** | Auth utenti con `LDAPBackend`, sync anagrafica, SSO SPNEGO opzionale | `core/accounts/backends.py`, `core/accounts/windows_sso.py` |
 | **Entra Application Proxy** | Pubblicazione selettiva di `/approval-actions/*` per approvazioni fuori rete: GET mostra conferma, POST registra la decisione | `automazioni/approval_proxy_urls.py` |
 | **SMTP** | Notifiche utente, approvazioni email, reminder procedure | `EMAIL_*` in `.env` |
@@ -541,7 +541,7 @@ Administrators locali e identita `IIS AppPool\PortaleNovicrom-ENV`. La copia
 persistente `ENV/config/.env` resta modificabile dall'AppPool per i pannelli
 admin, mentre le copie dentro le release sono solo leggibili.
 
-La configurazione Graph/SharePoint condivisa (assenze, incidenti, timbri,
+La configurazione Graph/SharePoint condivisa (incidenti, timbri,
 automazioni) si gestisce dal pannello centrale
 `/admin-portale/hub/setup-wizard/#sec-graph`. Il modulo assets non usa piu
 SharePoint: il suo archivio documenti e interamente locale.

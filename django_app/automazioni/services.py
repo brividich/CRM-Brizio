@@ -2238,15 +2238,14 @@ def _execute_update_trigger_record(
             cursor.execute(sql, params)
             rowcount = cursor.rowcount if cursor.rowcount is not None else 0
         if source_code == "assenze" and rowcount:
-            # Assenze: consenso coerente e modifica in coda verso SharePoint, come
-            # quando si approva dal portale; altrimenti la lettura da SharePoint
-            # riporta la richiesta «In attesa». Best-effort: l'UPDATE resta valido.
+            # Assenze: consenso e data di approvazione coerenti con lo stato, come
+            # quando si approva dal portale. Best-effort: l'UPDATE resta valido.
             try:
                 from assenze.views._helpers import allinea_dopo_automazione
 
                 allinea_dopo_automazione(source_pk, [field_map[f]["db_column"] for f in coerced_update_fields])
             except Exception:
-                logger.warning("update_trigger_record: assenza %s non allineata a SharePoint", source_pk, exc_info=True)
+                logger.warning("update_trigger_record: assenza %s non allineata", source_pk, exc_info=True)
         if source_code == "rilevazione_incidenti" and rowcount:
             # Approvazione RLS / chiusura RSPP decise via mail: la data e' quella della decisione.
             from rilevazione_incidenti.models import data_decisioni_dopo_automazione

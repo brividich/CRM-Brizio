@@ -362,8 +362,6 @@
                     <div class="car-row-actions">
                       {% if not r.can_moderate %}
                         <span class="abs-chip soft">Sola consultazione</span>
-                      {% elif r.gestita_sp %}
-                        <span class="abs-chip soft" title="Nata su SharePoint: si approva dall'app SharePoint">Gestita su SharePoint</span>
                       {% else %}
                         <button class="btn-approva" data-id="{{ r.id }}" data-action="Approvato" title="Approva questa richiesta">Approva</button>
                         <button class="btn-rifiuta" data-id="{{ r.id }}" data-action="Rifiutato" title="Inserisci il motivo del rifiuto">Rifiuta</button>
@@ -597,54 +595,6 @@
     </section>
   {% endif %}
 
-  {% if show_diag and sync_diag %}
-    <section class="abs-panel">
-      <div class="abs-panel-head">
-        <div class="abs-panel-title-wrap">
-          <h2 class="abs-panel-title"><svg aria-hidden="true"><use href="#abs-i-sync"></use></svg>Diagnostica sincronizzazione SharePoint</h2>
-          <p class="abs-panel-subtitle">Controllati {{ sync_diag.checked_count }} record. Allineati {{ sync_diag.ok_count }}, avvisi {{ sync_diag.warn_count }}, errori {{ sync_diag.error_count }}.</p>
-        </div>
-      </div>
-      <div class="abs-panel-body">
-        {% if not sync_diag.enabled %}
-          <div class="abs-alert abs-alert-warn">Diagnostica SharePoint non disponibile: sincronizzazione non configurata.</div>
-        {% elif sync_diag.rows %}
-          <div class="abs-table-wrap">
-            <table class="abs-table">
-              <thead>
-                <tr>
-                  <th>ID</th><th>SP ID</th><th>Dipendente</th><th>Locale</th><th>SP Consenso</th><th>SP Moderation</th><th>Stato letto</th><th>Esito</th>
-                </tr>
-              </thead>
-              <tbody>
-                {% for r in sync_diag.rows %}
-                  <tr>
-                    <td data-label="ID">{{ r.id }}</td>
-                    <td data-label="SP ID">{{ r.sharepoint_item_id|default:"-" }}</td>
-                    <td data-label="Dipendente">
-                      <div>{{ r.dipendente }}</div>
-                      <div style="font-size:11px;color:#64748b;">{{ r.inizio_label }} {% if r.fine_label %}- {{ r.fine_label }}{% endif %}</div>
-                    </td>
-                    <td data-label="Locale">{{ r.local_status_label }}</td>
-                    <td data-label="SP Consenso">{{ r.sp_consenso_field }}</td>
-                    <td data-label="SP Moderation">{{ r.sp_moderation_label }}</td>
-                    <td data-label="Stato letto">{{ r.sp_resolved_status }}</td>
-                    <td data-label="Esito"><span class="diag-chip diag-{{ r.level }}">{{ r.diagnostic }}</span></td>
-                  </tr>
-                {% endfor %}
-              </tbody>
-            </table>
-          </div>
-        {% else %}
-          <div class="abs-empty-state">
-            <h3 class="abs-empty-title">Nessun record disponibile</h3>
-            <p class="abs-empty-text">Non ci sono record sufficienti per la diagnostica di sincronizzazione.</p>
-          </div>
-        {% endif %}
-      </div>
-    </section>
-  {% endif %}
-
   <div id="car-status" class="car-status"></div>
 {% endblock %}
 
@@ -757,22 +707,6 @@
         return data;
       }
 
-      function formatSyncStatus(sync) {
-        if (!sync) return "";
-        if (sync.queued) {
-          return " Invio a SharePoint in coda (entro pochi minuti).";
-        }
-        if (sync.ok) {
-          const action = sync.action ? (sync.action + " ") : "";
-          const itemId = sync.sharepoint_item_id ? ("item " + sync.sharepoint_item_id) : "SharePoint";
-          return " Sync " + action + "ok su " + itemId + ".";
-        }
-        if (sync.reason === "not_configured") {
-          return " Sync SharePoint non configurata.";
-        }
-        return " Attenzione: sync SharePoint fallita" + (sync.error ? (": " + sync.error) : ".");
-      }
-
       function removeRow(row) {
         if (!row) return;
         row.style.transition = "opacity 0.3s";
@@ -812,9 +746,8 @@
           this.disabled = true;
           noteRow.querySelector(".btn-annulla").disabled = true;
           try {
-            const data = await postConsenso(itemId, "Rifiutato", note);
-            const syncText = formatSyncStatus(data.sync);
-            setStatus("Richiesta rifiutata correttamente." + syncText, syncText.includes("Attenzione"));
+            await postConsenso(itemId, "Rifiutato", note);
+            setStatus("Richiesta rifiutata correttamente.", false);
             noteRow.remove();
             removeRow(row);
           } catch (err) {
@@ -833,9 +766,8 @@
           const noteRow = row.nextElementSibling;
           if (noteRow && noteRow.classList.contains("note-row")) noteRow.remove();
           try {
-            const data = await postConsenso(itemId, "Approvato", "");
-            const syncText = formatSyncStatus(data.sync);
-            setStatus("Richiesta approvata correttamente." + syncText, syncText.includes("Attenzione"));
+            await postConsenso(itemId, "Approvato", "");
+            setStatus("Richiesta approvata correttamente.", false);
             removeRow(row);
           } catch (err) {
             setStatus("Errore: " + err.message, true);

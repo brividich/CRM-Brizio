@@ -327,7 +327,7 @@
         <div class="meta">
           <div class="mod-area"><span class="badge hr">HR &amp; Workflow</span> <code>assenze</code> · <code>/assenze/</code></div>
           <h2>Assenze</h2>
-          <p class="mod-sub">Richiesta e gestione di ferie/permessi/malattia, calendario, certificazione presenza e riconciliazione presenze↔assenze, con flusso di approvazione del caporeparto e sync SharePoint.</p>
+          <p class="mod-sub">Richiesta e gestione di ferie/permessi/malattia, calendario, certificazione presenza e riconciliazione presenze↔assenze, con flusso di approvazione del caporeparto.</p>
         </div>
       </div>
       <div class="mod-body">
@@ -379,7 +379,7 @@
             <tbody>
               <tr><td><b>Dipendente</b></td><td>Inserire e vedere le <i>proprie</i> richieste; vedere il proprio calendario.</td></tr>
               <tr><td><b>Caporeparto (CAR)</b></td><td>Vedere/gestire le richieste del <i>proprio reparto</i> (scope via <code>caporeparto_legacy_id</code>), approvare/rifiutare, inserire per conto di, export CSV.</td></tr>
-              <tr><td><b>Admin assenze</b></td><td>Gestione globale, riconciliazione, sync SharePoint.</td></tr>
+              <tr><td><b>Admin assenze</b></td><td>Gestione globale, riconciliazione.</td></tr>
             </tbody>
           </table>
           <p class="mod-sub">Le decisioni d'accesso passano per il modulo ACL <code>assenze</code> (<code>core.acl.user_can_modulo_action</code>) e per lo scope reparto risolto ad-hoc nelle view; il dettaglio del confine OWN/TEAM è gestito a livello di vista.</p>
@@ -394,7 +394,6 @@
               <tr><td><code>assenze_calendario</code> · <code>assenze_api_eventi</code></td><td><code>…/calendario</code> · <code>…/api/eventi</code></td><td>Calendario + feed eventi</td></tr>
               <tr><td><code>assenze_gestione</code> · <code>assenze_car_dashboard</code></td><td><code>…/impostazioni/</code> · <code>…/car/dashboard</code></td><td>Gestione / dashboard CAR</td></tr>
               <tr><td><code>assenze_riconciliazione</code></td><td><code>…/riconciliazione/</code></td><td>Riconciliazione presenze↔assenze</td></tr>
-              <tr><td><code>assenze_api_sync_push|pull</code></td><td><code>…/api/sync/…</code></td><td>Sync SharePoint</td></tr>
             </tbody>
           </table>
           <div class="pillrow">

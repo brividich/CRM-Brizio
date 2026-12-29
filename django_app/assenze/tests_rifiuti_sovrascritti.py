@@ -46,36 +46,6 @@ class _Base(TestCase):
             return tuple(c.fetchone())
 
 
-class LetturaSharePointTests(_Base):
-    def _leggi(self, pk, mod_sp, *, app=True, tipo="Permesso"):
-        autore = {"application": {"id": "x"}} if app else {"user": {"displayName": "Mario Rossi"}}
-        item = {
-            "id": str(pk + 1000), "createdBy": autore,
-            "fields": {"CopiaNome": "ROSSI MARIO", "Tipoassenza": tipo, "Consenso": "Rifiutato", "_ModerationStatus": mod_sp},
-        }
-        _helpers._apply_sp_item_to_local(
-            item, pk, assenze_cols=_helpers.legacy_table_columns("assenze"), has_dip=False, has_capi=False
-        )
-
-    def test_rifiuto_del_portale_resta_rifiuto(self):
-        self._riga(1, "Rifiutato", 1)
-        self._leggi(1, 0)
-        self.assertEqual(self._stato(1), ("Rifiutato", 1))
-        with connection.cursor() as c:  # gli altri campi si aggiornano ancora
-            c.execute("SELECT tipo_assenza FROM assenze WHERE id = 1")
-            self.assertEqual(c.fetchone()[0], "Permesso")
-
-    def test_richiesta_ancora_in_attesa_segue_sharepoint(self):
-        self._riga(2, "In attesa", 2)
-        self._leggi(2, 0)
-        self.assertEqual(self._stato(2), ("Approvato", 0))
-
-    def test_richiesta_nata_su_sharepoint_segue_sharepoint(self):
-        self._riga(3, "Approvato", 0, sul_portale=False)
-        self._leggi(3, 1, app=False)
-        self.assertEqual(self._stato(3), ("Rifiutato", 1))
-
-
 class RipristinoTests(_Base):
     def _decisione(self, pk, status):
         rl = AutomationRunLog.objects.create(source_code="assenze", operation_type="insert", status="success")

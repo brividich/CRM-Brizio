@@ -44,8 +44,6 @@ def bootstrap_assenze_acl_endpoints(force: bool = False) -> None:
         {"modulo": "assenze", "codice": "assenze_eventi_colors", "label": "Assenze API Colori Calendario", "url": "/assenze/api/eventi/colors", "allow_acl_match": True},
         {"modulo": "assenze", "codice": "assenze_evento_update", "label": "Assenze API Modifica Evento", "url": "/assenze/api/eventi/update", "allow_acl_match": True},
         {"modulo": "assenze", "codice": "assenze_evento_delete", "label": "Assenze API Elimina Evento", "url": "/assenze/api/eventi/delete", "allow_acl_match": True},
-        {"modulo": "assenze", "codice": "assenze_sync_push", "label": "Assenze Sync Push SharePoint", "url": "/assenze/api/sync/push", "allow_acl_match": True},
-        {"modulo": "assenze", "codice": "assenze_sync_pull", "label": "Assenze Sync Pull SharePoint", "url": "/assenze/api/sync/pull", "allow_acl_match": True},
     ]
 
     changed = False
