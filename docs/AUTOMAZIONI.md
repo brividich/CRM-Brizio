@@ -846,6 +846,12 @@ Ogni automazione è un task periodico gestito da django-q2 e può essere **disat
 - **Task eseguito:** `security.tasks.sostituzioni_pc_task`
 - **Cosa fa:** SOC — PC sostituiti con lo stesso nome: seriale e MAC delle fonti contro l'asset collegato. Solo proposte, da confermare nella scheda del PC (SOC › Dispositivi). Lettura «sostituzioni_pc».
 
+### `registro_ofi_solleciti`
+
+- **Quando gira:** da lun a ven, alle 07:25
+- **Task eseguito:** `gestione_specifiche.tasks.run_registro_ofi_solleciti`
+- **Cosa fa:** REGISTRO OFI (MOD.174) — avviso al responsabile 7 giorni prima della scadenza, poi un sollecito a settimana finché la voce scaduta resta aperta (le CAR hanno il loro job).
+
 ### `sistema_gestione_car_solleciti`
 
 - **Quando gira:** da lun a ven, alle 07:15

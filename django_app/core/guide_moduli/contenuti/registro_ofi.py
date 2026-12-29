@@ -56,7 +56,8 @@ GUIDA = {
                     "In «Evidenze» carica i documenti con «Carica».",
                     "Se la verifica non è superata usa «La verifica non è superata: riapri in PLAN» e scrivi il motivo.",
                 ]),
-                ("nota", "Le voci scadute ricevono un sollecito email: la scadenza è la «DATA REQUIRED»."),
+                ("nota", "Il responsabile riceve un avviso email 7 giorni prima della «DATA REQUIRED» e un sollecito a "
+                         "settimana se la voce scaduta resta aperta."),
             ],
         },
     ],
@@ -72,7 +73,8 @@ GUIDA = {
                     "«Registro OFI - Inserisci/Modifica» (modulo Specifiche): crea e modifica le voci.",
                     "Il responsabile di una voce la vede, la fa avanzare, la riapre e carica evidenze anche senza gli altri permessi.",
                     "Permessi di pagina: Amministrazione → Accessi, modulo Registro OFI / NC.",
-                    "I solleciti vanno al responsabile e agli indirizzi di GESTIONE_SPECIFICHE «OFI_REMINDER_EMAILS».",
+                    "I solleciti vanno al responsabile e agli indirizzi di GESTIONE_SPECIFICHE «OFI_REMINDER_EMAILS» "
+                    "(automazione «registro_ofi_solleciti», giorni feriali alle 07:25).",
                 ]),
             ],
         },

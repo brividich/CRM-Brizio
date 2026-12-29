@@ -240,15 +240,18 @@ class RilieviClassificatiTests(AuditBase):
         self.assertEqual(voce.rif_norma, "8.5.1 c)")
         self.assertTrue(voce.opportunita.startswith("[NC maggiore]"))
 
-    def test_osservazione_e_punto_di_forza_non_vanno_nel_registro(self):
+    def test_osservazione_nel_registro_punto_di_forza_no(self):
         audit = self.make_audit(stato=Audit.STATO_IN_CORSO)
         for codice in (AuditEsito.ESITO_OSSERVAZIONE, AuditEsito.ESITO_PUNTO_FORZA):
             esito = AuditEsito.objects.create(audit=audit, testo_aggiuntivo=codice, punti_aggiuntivi="7.2",
                                               esito=codice, evidenze="Sintetica")
-            self.assertIsNone(service.sincronizza_ofi(esito))
+            voce = service.sincronizza_ofi(esito)
+            self.assertEqual(voce is not None, codice == AuditEsito.ESITO_OSSERVAZIONE)
         conteggi = service.contatori_rilievi(audit)
         self.assertEqual((conteggi["osservazioni"], conteggi["punti_forza"]), (1, 1))
-        self.assertFalse(RegistroOFI.objects.exists())
+        voce = RegistroOFI.objects.get()
+        self.assertEqual(voce.tipo, RegistroOFI.TIPO_OFI)
+        self.assertTrue(voce.opportunita.startswith("[Osservazione]"))
 
     def test_gravita_azzerata_se_non_nc(self):
         from .audit_forms import AuditEsitoForm

@@ -163,7 +163,7 @@ def allegato_carica(request, pk, esito_pk):
     audit.riepilogo_generato = ""
     audit.save(update_fields=["riepilogo_generato"])
     # L'evidenza allegata può essere l'ultimo requisito mancante della NC: il rilievo nasce ora.
-    if esito.esito in {AuditEsito.ESITO_NC, AuditEsito.ESITO_OFI} and not esito.ofi_id and not service.problemi_esito(esito):
+    if esito.esito in AuditEsito.ESITI_RILIEVO and not esito.ofi_id and not service.problemi_esito(esito):
         esito.ofi = audit_service.sincronizza_ofi(esito)
     log_action(request, "audit_evidenza_allegata", MODULE, {"allegato": allegato.pk, "sha256": impronta}, oggetto=audit)
     if json_mode:

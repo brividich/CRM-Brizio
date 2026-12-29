@@ -83,7 +83,7 @@ def car(request, pk):
     form = CarForm(request.POST if request.method == "POST" and azione == "salva" else None, instance=oggetto)
     if not (_has_perm(request, PERM_AUDIT_EDIT) or approva):
         # Il responsabile compila cause e azioni ma non si riassegna la CAR né attesta l'approvazione esterna.
-        for campo in ("responsabile", "origine_esterna", "approvazione_esterna"):
+        for campo in ("responsabile", "origine_esterna", "approvazione_esterna", "scadenza_concordata"):
             form.fields[campo].disabled = True
     proroga = ProrogaForm(request.POST if request.method == "POST" and azione == "proroga" else None)
     if request.method == "POST":
