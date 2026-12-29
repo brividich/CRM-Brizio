@@ -212,9 +212,9 @@ def _sgi_certificazioni(ctx) -> list:
                                    elemento=c.norma, elemento_label=norma))
     for a in AuditEsterno.objects.exclude(stato="CHIUSO"):
         url = _url("sistema_gestione:esterni_audit", a.pk)
-        if a.stato == "PIANIFICATO" and a.data_inizio and a.data_inizio <= ctx.orizzonte:
+        if a.stato == "PIANIFICATO" and a.data_inizio and a.data_limite <= ctx.orizzonte:
             items.append(_item(ctx, SOURCE_SGI, "audit_esterno", f"{a.get_tipo_display()} {a.ente}".strip(), a.ente,
-                               a.data_inizio, url, elemento=a.tipo, elemento_label=a.get_tipo_display()))
+                               a.data_limite, url, elemento=a.tipo, elemento_label=a.get_tipo_display()))
         if a.risposta_entro and not a.piano_inviato_il and a.risposta_entro <= ctx.orizzonte:
             items.append(_item(ctx, SOURCE_SGI, "risposta_ente", f"Risposta a {a.ente}".strip(), a.ente,
                                a.risposta_entro, url, elemento=a.tipo, elemento_label=a.get_tipo_display()))

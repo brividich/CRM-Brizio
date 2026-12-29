@@ -21,7 +21,7 @@ body.theme-dark .est-dl dt{ color:var(--text-light); }
 <div class="rc-wrap">
   <a class="rc-back" href="{% url 'sistema_gestione:esterni_elenco' %}">← Certificazioni e audit esterni</a>
   <div class="page-header"><div class="page-header-main"><div class="page-h">{{ audit.get_tipo_display }} · {{ audit.ente }}</div>
-    <div class="page-sub">{{ audit.data_inizio|date:"d/m/Y" }}{% if audit.data_fine and audit.data_fine != audit.data_inizio %} – {{ audit.data_fine|date:"d/m/Y" }}{% endif %} · {{ audit.norme_sigle|join:", " }}{% if audit.certificazione %} · certificato {{ audit.certificazione }}{% endif %}</div></div>
+    <div class="page-sub">{{ audit.periodo }}{% if audit.data_da_definire %} (data da definire){% endif %} · {{ audit.norme_sigle|join:", " }}{% if audit.certificazione %} · certificato {{ audit.certificazione }}{% endif %}</div></div>
     <div class="sg-actions">
       {% if audit.stato == "CHIUSO" %}<span class="sg-badge ok">Chiuso</span>{% elif audit.stato == "SVOLTO" %}<span class="sg-badge warn">Svolto</span>{% else %}<span class="sg-badge">Pianificato</span>{% endif %}
       {% if puo_modificare %}<a class="btn btn-secondary" href="{% url 'sistema_gestione:esterni_audit_modifica' audit.pk %}">Modifica</a>{% endif %}
@@ -29,6 +29,8 @@ body.theme-dark .est-dl dt{ color:var(--text-light); }
 
   <div class="rc-card est-box">
     <dl class="est-dl">
+      {% if audit.ricorrenza_mesi %}<dt>Si ripete</dt><dd>{{ audit.get_ricorrenza_mesi_display }}</dd>{% endif %}
+      {% if spostamenti %}<dt>Riprogrammazioni</dt><dd>{% for s in spostamenti %}{{ s }}: {{ s.motivo }} <span class="sg-muted">{{ s.creato_il|date:"d/m/Y" }}{% if s.utente %} · {% firstof s.utente.get_full_name s.utente.username %}{% endif %}</span>{% if not forloop.last %}<br>{% endif %}{% endfor %}</dd>{% endif %}
       <dt>Auditor dell'ente</dt><dd>{{ audit.auditor|default:"—" }}</dd>
       <dt>Ambito</dt><dd>{{ audit.ambito|default:"—"|linebreaksbr }}</dd>
       <dt>Esito</dt><dd>{{ audit.get_esito_display|default:"Non ancora registrato" }}</dd>
@@ -43,6 +45,9 @@ body.theme-dark .est-dl dt{ color:var(--text-light); }
     </form>
     {% endif %}
   </div>
+
+  <h2 class="sg-section" id="fascicolo">Documenti dell'audit</h2>
+  <div class="rc-card est-box">{% include "sistema_gestione/components/_fascicolo.html" with puo_gestire_documenti=puo_modificare %}</div>
 
   {% if controlli %}
   <h2 class="sg-section">Preparazione all'audit</h2>
@@ -95,6 +100,7 @@ body.theme-dark .est-dl dt{ color:var(--text-light); }
 
   {% if puo_modificare %}
   <h2 class="sg-section">Registra un rilievo</h2>
+  {% if audit.data_da_definire %}<p class="sg-muted">Prima indica la data dell'audit con «Modifica».</p>{% else %}
   <form method="post" action="{% url 'sistema_gestione:esterni_rilievo' audit.pk %}" class="rc-card sg-form hub-form-stack">{% csrf_token %}
     <div class="sg-form-grid">
       {% include "core/forms/_field.html" with field=rilievo_form.classificazione %}
@@ -107,7 +113,7 @@ body.theme-dark .est-dl dt{ color:var(--text-light); }
     <datalist id="processi-catalogo">{% for p in processi_catalogo %}<option value="{{ p }}"></option>{% endfor %}</datalist>
     <p class="sg-muted">Il rilievo diventa una voce del Registro OFI (fonte «{{ audit.ente }}»): le NC come non conformità, NC maggiore con priorità alta; osservazioni e OFI come opportunità. La CAR si apre dalla voce.</p>
     <div class="sg-actions"><button class="btn" type="submit">Registra il rilievo</button></div>
-  </form>
+  </form>{% endif %}
 
   <h2 class="sg-section">Chiusura</h2>
   <div class="rc-card est-box">

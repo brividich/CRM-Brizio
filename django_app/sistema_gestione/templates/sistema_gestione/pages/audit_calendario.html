@@ -10,13 +10,31 @@
 .sg-cal a.evento{display:block;margin-top:2px;padding:2px 4px;border-radius:4px;background:var(--primary-soft,#e7f1fb);color:inherit;text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 body.theme-dark .sg-cal td.fuori{background:rgba(255,255,255,.03)}
 body.theme-dark .sg-cal a.evento{background:rgba(31,135,205,.22)}
+.sg-cal a.evento.esterno{background:var(--sg-cal-est,#fdeedb)}
+.sg-anno{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:14px}
+.sg-mese{padding:12px 14px;align-content:start}
+.sg-mese.oggi{outline:2px solid var(--primary,#1f87cd);outline-offset:-2px}
+.sg-mese h2{margin:0 0 8px;font-size:.95rem;text-transform:capitalize}
+.sg-mese ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.sg-voce{display:grid;grid-template-columns:auto 1fr;gap:2px 8px;font-size:.85rem}
+.sg-voce>.sg-badge{align-self:start}
+.sg-mese ul,.sg-section ul.sg-anno{padding:0;margin:0}
+.sg-anno li{margin:0;padding:0}
+.sg-voce>div{min-width:0;overflow-wrap:anywhere}
+.sg-voce-riga{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;margin-top:2px}
+body.theme-dark .sg-cal a.evento.esterno{background:rgba(216,150,20,.25)}
+@media (max-width:1100px){.sg-anno{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:600px){.sg-anno{grid-template-columns:1fr}}
 @media (max-width:700px){.sg-cal td{height:64px;font-size:.7rem}.sg-cal a.evento{white-space:normal}}
 </style>{% endblock %}
 {% block content %}{% load sg_guida %}{% sg_menu %}{% sg_guida_link %}<div class="rc-wrap"><a class="rc-back" href="{% url 'sistema_gestione:audit_index' %}">← Audit interni</a>
-<div class="page-header"><div class="page-header-main"><div class="page-h">Calendario audit · {{ cal.primo|date:"F Y" }}</div><div class="page-sub">Audit pianificati nelle loro date e verifiche del programma ancora da pianificare nel mese.</div></div>
-<div class="sg-actions"><a class="btn btn-secondary" href="?anno={{ cal.precedente.year }}&mese={{ cal.precedente.month }}">← {{ cal.precedente|date:"F" }}</a><a class="btn btn-secondary" href="?anno={{ oggi.year }}&mese={{ oggi.month }}">Oggi</a><a class="btn btn-secondary" href="?anno={{ cal.successivo.year }}&mese={{ cal.successivo.month }}">{{ cal.successivo|date:"F" }} →</a></div></div>
-<section class="rc-card sg-section"><div class="sg-table-scroll"><table class="sg-cal" aria-label="Calendario degli audit"><thead><tr><th>Lun</th><th>Mar</th><th>Mer</th><th>Gio</th><th>Ven</th><th>Sab</th><th>Dom</th></tr></thead><tbody>
-{% for settimana in cal.settimane %}<tr>{% for g in settimana %}<td class="{% if not g.nel_mese %}fuori{% endif %}{% if g.giorno == oggi %} oggi{% endif %}"><span class="giorno">{{ g.giorno.day }}</span>{% for a in g.audit %}<a class="evento" href="{% url 'sistema_gestione:audit_dettaglio' a.pk %}" title="{{ a.numero }} · {{ a.processi }}">{{ a.numero }} · {{ a.get_stato_display }}</a>{% endfor %}</td>{% endfor %}</tr>{% endfor %}
+<div class="page-header"><div class="page-header-main"><div class="page-h">Calendario audit · {% if quadro %}{{ anno }}{% else %}{{ cal.primo|date:"F Y" }}{% endif %}</div></div>
+<div class="sg-actions">{% if quadro %}<a class="btn btn-secondary" href="?anno={{ quadro.precedente }}&parte={{ parte }}">← {{ quadro.precedente }}</a><a class="btn btn-secondary" href="?anno={{ oggi.year }}&parte={{ parte }}">Oggi</a><a class="btn btn-secondary" href="?anno={{ quadro.successivo }}&parte={{ parte }}">{{ quadro.successivo }} →</a>{% else %}<a class="btn btn-secondary" href="?anno={{ cal.anno }}&parte={{ parte }}">Tutto il {{ cal.anno }}</a><a class="btn btn-secondary" href="?anno={{ cal.precedente.year }}&mese={{ cal.precedente.month }}&parte={{ parte }}">← {{ cal.precedente|date:"F" }}</a><a class="btn btn-secondary" href="?anno={{ oggi.year }}&mese={{ oggi.month }}&parte={{ parte }}">Oggi</a><a class="btn btn-secondary" href="?anno={{ cal.successivo.year }}&mese={{ cal.successivo.month }}&parte={{ parte }}">{{ cal.successivo|date:"F" }} →</a>{% endif %}</div></div>
+<div class="sg-actions" role="group" aria-label="Filtra per tipo di audit"><a class="btn{% if parte %} btn-secondary{% endif %}" {% if not parte %}aria-current="true" {% endif %}href="?anno={{ anno }}{% if cal %}&mese={{ cal.mese }}{% endif %}">Tutti</a>{% for codice, nome in parti %}<a class="btn{% if parte != codice %} btn-secondary{% endif %}" {% if parte == codice %}aria-current="true" {% endif %}href="?anno={{ anno }}{% if cal %}&mese={{ cal.mese }}{% endif %}&parte={{ codice }}">{{ nome }}</a>{% endfor %}</div>
+{% if quadro %}<div class="sg-anno">{% for m in quadro.mesi %}<section class="rc-card sg-mese{% if m.corrente %} oggi{% endif %}"><h2><a href="?anno={{ anno }}&mese={{ m.primo.month }}&parte={{ parte }}">{{ m.primo|date:"F" }}</a></h2>
+{% if m.voci %}<ul>{% for v in m.voci %}{% include "sistema_gestione/components/_calendario_voce.html" %}{% endfor %}</ul>{% else %}<span class="sg-muted">Nessun audit</span>{% endif %}</section>{% endfor %}</div>
+{% else %}<section class="rc-card sg-section"><div class="sg-table-scroll"><table class="sg-cal" data-fm-table-skip="1" data-mcards-off aria-label="Calendario degli audit"><thead><tr><th>Lun</th><th>Mar</th><th>Mer</th><th>Gio</th><th>Ven</th><th>Sab</th><th>Dom</th></tr></thead><tbody>
+{% for settimana in cal.settimane %}<tr>{% for g in settimana %}<td class="{% if not g.nel_mese %}fuori{% endif %}{% if g.giorno == oggi %} oggi{% endif %}"><span class="giorno">{{ g.giorno.day }}</span>{% for a in g.audit %}<a class="evento" href="{% url 'sistema_gestione:audit_dettaglio' a.pk %}" title="{{ a.numero }} · {{ a.processi }}">{{ a.numero }} · {{ a.get_stato_display }}</a>{% endfor %}{% for a in g.esterni %}<a class="evento esterno" href="{% url 'sistema_gestione:esterni_audit' a.pk %}" title="{{ a }}">{{ a.parte }} · {{ a.ente }}</a>{% endfor %}</td>{% endfor %}</tr>{% endfor %}
 </tbody></table></div></section>
-<section class="rc-card sg-section"><h2>Da pianificare nel mese</h2>{% if cal.da_pianificare %}<ul>{% for cella in cal.da_pianificare %}<li>{{ cella.riga.area }} · {{ cella.get_stato_display }} — <a href="{% url 'sistema_gestione:audit_nuovo' %}?cella={{ cella.pk }}">Pianifica</a></li>{% endfor %}</ul>{% else %}<p class="sg-muted">Nessuna verifica del programma in attesa di data per questo mese.</p>{% endif %}</section>
+<section class="rc-card sg-section"><h2>Senza data nel mese</h2>{% if senza_data %}<ul class="sg-anno">{% for v in senza_data %}{% include "sistema_gestione/components/_calendario_voce.html" %}{% endfor %}</ul>{% else %}<p class="sg-muted">Niente da pianificare in questo mese.</p>{% endif %}</section>{% endif %}
 </div>{% endblock %}

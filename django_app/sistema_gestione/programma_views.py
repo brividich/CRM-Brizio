@@ -17,6 +17,7 @@ from core.audit import log_action
 from .acl_bootstrap import PERM_AUDIT_APPROVA, PERM_AUDIT_EDIT, PERM_AUDIT_VIEW
 from .models import Audit, AuditPersona, CicloAudit, ProgrammaAudit
 from .services import audit as service
+from .services import calendario as calendario_service
 from .services import programma as programma_service
 from .views import MODULE, _has_perm, _nega
 
@@ -105,16 +106,25 @@ def calendario(request):
     if not _has_perm(request, PERM_AUDIT_VIEW):
         return _nega(request, "Non puoi consultare il programma audit.")
     oggi = timezone.localdate()
+    parte = ""
     try:
         anno = int(request.GET.get("anno") or oggi.year)
         mese = int(request.GET.get("mese") or oggi.month)
+        parte = request.GET.get("parte") if request.GET.get("parte") in calendario_service.PARTI else ""
         if not (2000 <= anno <= 2100 and 1 <= mese <= 12):
             raise ValueError
     except (TypeError, ValueError):
         anno, mese = oggi.year, oggi.month
-    return render(request, "sistema_gestione/pages/audit_calendario.html", {
-        "page_title": "Calendario audit", "cal": programma_service.calendario_mese(anno, mese), "oggi": oggi,
-    })
+    # Senza mese si apre l'anno: è la vista del programma, con dentro anche gli audit di clienti ed enti.
+    contesto = {"page_title": "Calendario audit", "oggi": oggi, "anno": anno, "parte": parte,
+                "parti": calendario_service.PARTI.items(), "puo_modificare": _has_perm(request, PERM_AUDIT_EDIT)}
+    if request.GET.get("mese"):
+        contesto["cal"] = programma_service.calendario_mese(anno, mese, parte)
+        contesto["senza_data"] = [v for v in calendario_service.voci_anno(anno, oggi, parte)
+                                  if v["mese"] == mese and v["senza_data"]]
+    else:
+        contesto["quadro"] = calendario_service.calendario_anno(anno, oggi, parte)
+    return render(request, "sistema_gestione/pages/audit_calendario.html", contesto)
 
 
 @login_required

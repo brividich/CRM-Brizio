@@ -18,6 +18,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 - **Chi gestisce viene avvisato** delle nuove proposte, delle voci senza vice e dei responsabili assenti.
 - Migrazioni `checklist_operativa` 0010 e 0011 (spunta 15 mansioni storiche «Da riaccendere»); serve `collectstatic`. Test: `checklist_operativa/tests_riapertura.py`.
 
+### Audit: calendario unico e documenti nel fascicolo (29/12/2026)
+- **Calendario annuale** con audit interni, dei clienti e di enti, filtrabile per tipo; anche quelli con il solo mese, i ricorrenti, le celle del programma e le sorveglianze ancora da pianificare (`services/calendario.py`, `programma_views.py`, `audit_calendario.html`).
+- **Audit esterni**: mese previsto senza giorno, «Si ripete», motivo e storico degli spostamenti (`models.py`, `esterni_forms.py`, `esterni_views.py`); scadenzario, panoramica, ricerca e report usano il periodo previsto.
+- **Documenti dell'audit**: piano, checklist, evidenze e altri PDF nella scheda degli audit interni ed esterni (`fascicolo_views.py`, `_fascicolo.html`, `acl_bootstrap.py` v12).
+- Migrazione `sistema_gestione` 0027; nessun `collectstatic`.
+
 ### Audit e MOD.174: osservazioni, responsabile, scadenze e solleciti (29/12/2026)
 - **Osservazioni nel MOD.174**: anche le osservazioni degli audit interni creano la voce del registro (tipo OFI, testo «[Osservazione]»); serve il responsabile, la scadenza è facoltativa (`services/audit.py`, `services/audit_automation.py`).
 - **Il responsabile del rilievo è un utente anche nel MOD.174**: prima arrivava solo il nome, quindi la voce non compariva in «Le mie voci».

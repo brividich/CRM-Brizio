@@ -12,6 +12,7 @@ come copia.
 """
 from __future__ import annotations
 
+import calendar
 import os
 
 from django.core.exceptions import ValidationError
@@ -1271,6 +1272,15 @@ class AuditEsterno(models.Model):
     ente = models.CharField("Ente / cliente / autorità", max_length=200)
     data_inizio = models.DateField("Dal")
     data_fine = models.DateField("Al", null=True, blank=True)
+    # Mese previsto senza giorno: ``data_inizio`` vale il primo del mese, così ordinamenti e filtri
+    # restano quelli. A video si usa sempre ``periodo``, per le scadenze ``data_limite``.
+    data_da_definire = models.BooleanField("Data da definire", default=False)
+    RICORRENZA_CHOICES = [(6, "Ogni 6 mesi"), (12, "Ogni anno"), (24, "Ogni 2 anni"), (36, "Ogni 3 anni")]
+    ricorrenza_mesi = models.PositiveSmallIntegerField(
+        "Si ripete", choices=RICORRENZA_CHOICES, null=True, blank=True,
+        help_text="Il calendario mostra i prossimi audit previsti, da pianificare con un clic.")
+    precedente = models.ForeignKey("self", null=True, blank=True, on_delete=models.SET_NULL,
+                                   related_name="successivi", verbose_name="Audit precedente della serie")
     en9100 = models.BooleanField("EN 9100", default=False)
     iso45001 = models.BooleanField("ISO 45001", default=False)
     iso14001 = models.BooleanField("ISO 14001", default=False)
@@ -1301,11 +1311,27 @@ class AuditEsterno(models.Model):
         verbose_name_plural = "Audit esterni"
 
     def __str__(self) -> str:
-        return f"{self.get_tipo_display()} {self.ente} {self.data_inizio:%d/%m/%Y}"
+        return f"{self.get_tipo_display()} {self.ente} {self.periodo}"
 
     def clean(self):
-        if self.data_fine and self.data_fine < self.data_inizio:
+        if self.data_fine and self.data_inizio and self.data_fine < self.data_inizio:
             raise ValidationError({"data_fine": "La fine non può precedere l'inizio."})
+
+    @property
+    def parte(self) -> str:
+        """2P = audit del cliente, 3P = ente di certificazione o autorità."""
+        return "2P" if self.tipo == "CLIENTE" else "3P"
+
+    @property
+    def periodo(self) -> str:
+        return etichetta_periodo(self.data_inizio, self.data_da_definire, self.data_fine)
+
+    @property
+    def data_limite(self):
+        """Ultimo giorno utile per iniziare: la data, oppure la fine del mese previsto."""
+        if not self.data_da_definire:
+            return self.data_inizio
+        return self.data_inizio.replace(day=calendar.monthrange(self.data_inizio.year, self.data_inizio.month)[1])
 
     @property
     def norme_sigle(self) -> list[str]:
@@ -1313,6 +1339,97 @@ class AuditEsterno(models.Model):
         if self.altre_norme.strip():
             sigle.append(self.altre_norme.strip())
         return sigle
+
+
+def etichetta_periodo(inizio, da_definire: bool = False, fine=None) -> str:
+    """«14/10/2026», «14/10/2026 – 15/10/2026» oppure «ottobre 2026» se il giorno manca."""
+    if not inizio:
+        return "—"
+    if da_definire:
+        from django.utils.formats import date_format
+        return date_format(inizio, "F Y").lower()
+    if fine and fine != inizio:
+        return f"{inizio:%d/%m/%Y} – {fine:%d/%m/%Y}"
+    return f"{inizio:%d/%m/%Y}"
+
+
+class AuditEsternoSpostamento(models.Model):
+    """Riprogrammazione di un audit esterno: periodo di prima, periodo nuovo e motivo."""
+
+    audit = models.ForeignKey(AuditEsterno, on_delete=models.CASCADE, related_name="spostamenti")
+    da_data = models.DateField()
+    da_definire = models.BooleanField(default=False)
+    a_data = models.DateField()
+    a_definire = models.BooleanField(default=False)
+    motivo = models.CharField(max_length=500)
+    utente = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+                               related_name="+")
+    creato_il = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-creato_il", "-pk"]
+        verbose_name = "Riprogrammazione audit esterno"
+        verbose_name_plural = "Riprogrammazioni audit esterni"
+
+    def __str__(self) -> str:
+        return f"{self.periodo_da} → {self.periodo_a}"
+
+    @property
+    def periodo_da(self) -> str:
+        return etichetta_periodo(self.da_data, self.da_definire)
+
+    @property
+    def periodo_a(self) -> str:
+        return etichetta_periodo(self.a_data, self.a_definire)
+
+
+def upload_to_documento_audit(instance, filename: str) -> str:
+    from django.utils.text import get_valid_filename
+    cartella = f"interni/{instance.audit_id}" if instance.audit_id else f"esterni/{instance.audit_esterno_id}"
+    return f"sistema_gestione/fascicolo/{cartella}/{get_valid_filename(filename)}"
+
+
+class AuditDocumento(models.Model):
+    """Documento PDF del fascicolo di un audit, interno o esterno.
+
+    Il rapporto dell'ente e le copie firmate restano nei loro campi. Un documento tolto
+    resta in archivio con chi e quando, ma non si scarica più.
+    """
+
+    PIANO = "PIANO"
+    CHECKLIST = "CHECKLIST"
+    EVIDENZA = "EVIDENZA"
+    ALTRO = "ALTRO"
+    TIPO_CHOICES = [(PIANO, "Piano di audit"), (CHECKLIST, "Checklist"), (EVIDENZA, "Evidenza"),
+                    (ALTRO, "Altro documento")]
+
+    audit = models.ForeignKey(Audit, null=True, blank=True, on_delete=models.PROTECT, related_name="documenti")
+    audit_esterno = models.ForeignKey(AuditEsterno, null=True, blank=True, on_delete=models.PROTECT,
+                                      related_name="documenti")
+    tipo = models.CharField(max_length=10, choices=TIPO_CHOICES)
+    file = models.FileField(upload_to=upload_to_documento_audit, storage=PrivateSistemaGestioneStorage(),
+                            max_length=255)
+    nome = models.CharField(max_length=200)
+    sha256 = models.CharField(max_length=64)
+    dimensione = models.PositiveIntegerField()
+    caricato_da = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+                                    related_name="+")
+    caricato_il = models.DateTimeField(auto_now_add=True)
+    rimosso_da = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+                                   related_name="+")
+    rimosso_il = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["tipo", "caricato_il", "pk"]
+        constraints = [models.CheckConstraint(
+            condition=(models.Q(audit__isnull=False, audit_esterno__isnull=True)
+                       | models.Q(audit__isnull=True, audit_esterno__isnull=False)),
+            name="sg_documento_un_solo_audit")]
+        verbose_name = "Documento dell'audit"
+        verbose_name_plural = "Documenti degli audit"
+
+    def __str__(self) -> str:
+        return self.nome
 
 
 # ---------------------------------------------------------------------------

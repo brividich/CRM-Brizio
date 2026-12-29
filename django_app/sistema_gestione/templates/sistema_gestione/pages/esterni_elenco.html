@@ -29,7 +29,7 @@
   <section class="rc-card sg-section"><h2>Audit esterni</h2>
   <div class="sg-table-scroll"><table class="sg-table"><thead><tr><th>Date</th><th>Tipo</th><th>Ente / cliente</th><th>Norme</th><th>Stato</th><th>Esito</th><th>Rilievi</th><th>NC aperte</th></tr></thead><tbody>
     {% for a in audit_list %}<tr>
-      <td><a href="{% url 'sistema_gestione:esterni_audit' a.pk %}">{{ a.data_inizio|date:"d/m/Y" }}{% if a.data_fine and a.data_fine != a.data_inizio %} – {{ a.data_fine|date:"d/m/Y" }}{% endif %}</a></td>
+      <td><a href="{% url 'sistema_gestione:esterni_audit' a.pk %}">{{ a.periodo }}</a></td>
       <td>{{ a.get_tipo_display }}</td><td>{{ a.ente }}</td><td>{{ a.norme_sigle|join:", " }}</td>
       <td>{% if a.stato == "CHIUSO" %}<span class="sg-badge ok">Chiuso</span>{% elif a.stato == "SVOLTO" %}<span class="sg-badge warn">Svolto</span>{% else %}<span class="sg-badge">Pianificato</span>{% endif %}</td>
       <td>{{ a.get_esito_display|default:"—" }}</td><td>{{ a.n_rilievi }}</td>

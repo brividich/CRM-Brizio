@@ -250,9 +250,14 @@ _PAGINE_AUDIT = [
         "titolo": "Pagina «Calendario audit»",
         "blocchi": [
             ("ul", [
-                "Mostra un mese alla volta gli audit nelle loro date; i pulsanti con il nome del mese e «Oggi» spostano il calendario.",
-                "Un clic sull'audit apre la scheda.",
-                "«Da pianificare nel mese» elenca le celle del programma ancora senza audit, con «Pianifica».",
+                "Si apre sull'anno: un riquadro per mese con gli audit interni (1P), dei clienti (2P) e di enti e autorità (3P). "
+                "I pulsanti in alto mostrano un solo tipo; il nome del mese apre i giorni.",
+                "Oltre agli audit con la data ci sono quelli con il solo mese («Data da definire») e quelli attesi: le celle del "
+                "programma ancora senza audit, i prossimi audit di quelli che si ripetono e le sorveglianze dei certificati "
+                "senza un audit registrato.",
+                "«Pianifica» crea l'audit atteso con i dati già compilati. «In ritardo» vuol dire che la data o il mese sono passati "
+                "e l'audit non risulta iniziato.",
+                "Nella vista del mese gli audit senza giorno stanno sotto, in «Senza data nel mese».",
             ]),
         ],
     },
@@ -701,9 +706,17 @@ _PAGINE_AUDIT = [
                 "«Nuovo audit esterno»: tipo (certificazione iniziale, sorveglianza, rinnovo, cliente, autorità, speciale), "
                 "ente, date, norme verificate (almeno una), auditor dell'ente, ambito, stato, esito e data entro cui inviare "
                 "il piano azioni all'ente.",
+                "Se il giorno non è fissato lascia vuoto «Dal» e scegli «oppure mese previsto». La data serve per segnare l'audit "
+                "come svolto e per registrare i rilievi.",
+                "«Si ripete» (6 mesi, 1, 2 o 3 anni): il calendario mostra i prossimi audit previsti, da pianificare con un clic.",
+                "Se sposti un audit pianificato indica il «Motivo dello spostamento»: periodo di prima, nuovo e motivo restano "
+                "nella scheda. Fissare il giorno nel mese già previsto non è uno spostamento.",
             ]),
             ("p", "Nella scheda dell'audit:"),
             ("ul", [
+                "«Documenti dell'audit»: piano, checklist, evidenze e altri PDF, cifrati e con impronta SHA-256. «Togli» li leva "
+                "dal fascicolo ma restano in archivio; dopo la chiusura non si cambiano. Lo stesso riquadro è nella scheda degli "
+                "audit interni, dove caricano anche gli auditor del team.",
                 "«Carica il rapporto»: il PDF dell'ente, cifrato, con impronta SHA-256; download registrato.",
                 "«Registra un rilievo»: classificazione (NC maggiore, NC minore, osservazione, OFI), testo dell'ente, "
                 "requisito, processo, responsabile e scadenza. Il rilievo diventa una voce del Registro OFI con fonte l'ente "
