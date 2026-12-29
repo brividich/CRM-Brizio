@@ -1,4 +1,4 @@
-"""«Impianto elettrico» come categoria, asset e impianto: una voce di menu e una scheda sole."""
+"""«Impianto elettrico» come categoria, asset e impianto: una voce di menu e la scheda dell'asset."""
 from __future__ import annotations
 
 import importlib
@@ -66,20 +66,23 @@ class ImpiantiUnitiTests(TestCase):
         prima = [v["label"] for v in self._voci()["children"]]
         self.assertEqual(prima.count("Impianto Anticendio"), 2)
         self._collega()
-        url = reverse("assets:periodic_check_system_detail", args=[self.system.pk])
-        voci = self._voci(reverse("assets:asset_view", args=[self.principale.pk]))["children"]
+        url = reverse("assets:asset_view", args=[self.principale.pk])
+        voci = self._voci(url)["children"]
         uguali = [v for v in voci if impianti.chiave_nome(v["label"]) == "impianto antincendio"]
         self.assertEqual([(v["label"], v["url"], v["active"]) for v in uguali], [("Impianto antincendio", url, True)])
         self.assertIn("Bagni U", [v["label"] for v in voci])
         self.assertIn("Contatori U", [v["label"] for v in voci])
 
-    def test_chi_non_apre_l_impianto_tiene_le_due_voci(self):
+    def test_senza_asset_omonimo_resta_la_categoria(self):
+        self.principale.name = "Centralina U"
+        self.principale.save()
         self._collega()
-        with patch("core.middleware.acl_allows_path", return_value=False):
-            voci = [v["label"] for v in self._voci()["children"]]
-        self.assertEqual(voci.count("Impianto Anticendio"), 2)
+        voci = self._voci()["children"]
+        voce = next(v for v in voci if v["label"] == "Impianto Anticendio")
+        self.assertIn(f"asset_category={self.cat.pk}", voce["url"])
+        self.assertIn("Centralina U", [v["label"] for v in voci])
 
-    def test_scheda_con_asset_ticket_documenti(self):
+    def _dati(self):
         from tickets.models import Ticket
 
         self._collega()
@@ -89,14 +92,49 @@ class ImpiantiUnitiTests(TestCase):
         doc.file.save("certificato-u.pdf", ContentFile(b"%PDF-1.4"), save=True)
         self.addCleanup(doc.file.delete, save=False)
         self.client.force_login(self.admin)
-        pagina = self.client.get(reverse("assets:periodic_check_system_detail", args=[self.system.pk]))
+
+    def test_la_scheda_e_quella_dell_asset(self):
+        self._dati()
+        scheda = reverse("assets:asset_view", args=[self.principale.pk])
+        impianto = reverse("assets:periodic_check_system_detail", args=[self.system.pk])
+        self.assertRedirects(self.client.get(impianto), scheda, fetch_redirect_response=False)
+        pagina = self.client.get(scheda)
         for testo in ("Perdita idrante U", "certificato-u.pdf", "Estintori U", "Prova idranti U",
-                      reverse("assets:asset_view", args=[self.principale.pk])):
+                      'data-af-tab="Verifiche"', 'data-pc-registra="Prova idranti U"', "Asset dell'impianto"):
             self.assertContains(pagina, testo)
+        self.assertNotContains(pagina, "Impianti e verifiche (")
+        self.assertEqual(pagina.context["impianto"]["componenti"], [self.estintori])
         self.assertTrue(impianti.copre(self.system, self.estintori.pk))
         self.assertEqual([g["system"] for g in impianti.impianti_di(self.estintori)], [self.system])
         elenco = self.client.get(reverse("assets:periodic_check_systems"))
         self.assertEqual(next(s for s in elenco.context["systems"] if s.pk == self.system.pk).assets_count, 2)
+
+    def test_chi_non_vede_le_verifiche_ha_la_scheda_con_i_componenti(self):
+        self._dati()
+        with patch("assets.services.deadline_feed.allowed_kinds", return_value=frozenset()):
+            pagina = self.client.get(reverse("assets:asset_view", args=[self.principale.pk]))
+        self.assertContains(pagina, "Estintori U")
+        self.assertNotContains(pagina, 'data-af-tab="Verifiche"')
+
+    def test_chi_non_apre_l_asset_resta_sulla_pagina_impianto(self):
+        self._dati()
+        with patch("core.middleware.acl_allows_path", return_value=False):
+            from assets.views_verifiche import _apre_la_scheda_asset
+
+            request = RequestFactory().get("/")
+            request.user = self.admin
+            self.assertFalse(_apre_la_scheda_asset(request, self.system))
+
+    def test_documento_del_fascicolo_dalla_scheda_asset(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        self._dati()
+        impianto = reverse("assets:periodic_check_system_detail", args=[self.system.pk])
+        r = self.client.post(impianto, {"title": "Dichiarazione U", "file": SimpleUploadedFile("d.pdf", b"%PDF-1.4", "application/pdf")})
+        self.assertEqual(r.status_code, 302)
+        doc = self.system.documents.get()
+        self.addCleanup(doc.file.delete, save=False)
+        self.assertContains(self.client.get(reverse("assets:asset_view", args=[self.principale.pk])), "Dichiarazione U")
 
     def test_impianto_nuovo_si_collega_da_solo(self):
         self.client.force_login(self.admin)
