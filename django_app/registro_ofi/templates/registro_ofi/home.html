@@ -109,23 +109,28 @@ body.theme-dark .ofic-ch{background:#16a34a}
     {# ── Il mio lavoro: per tutti ─────────────────────────────────────────── #}
     <section class="fmd-panel fmd-block" id="mio-lavoro">
       <div class="fmd-block-head">
-        <div class="fmd-block-title"><svg class="fmd-ico"><use href="#i-users"/></svg>Il mio lavoro <span class="fmd-count">{{ mie|length }}</span></div>
+        <div class="fmd-block-title"><svg class="fmd-ico"><use href="#i-users"/></svg>Il mio lavoro <span class="fmd-count">{{ n_mio_lavoro }}</span></div>
         <div class="fmd-block-aside">
           {% if n_mie_scadute %}<span class="fmd-badge fmd-b-red">{{ n_mie_scadute }} scadut{{ n_mie_scadute|pluralize:"a,e" }}</span>{% endif %}
           {% if n_mie_in_scadenza %}<span class="fmd-badge fmd-b-orange">{{ n_mie_in_scadenza }} entro 30 giorni</span>{% endif %}
         </div>
       </div>
-      {% if mie %}
+      {% if n_mio_lavoro %}
       <ul class="ofih-voci">
         {% for v in mie|slice:":8" %}
         <li><a class="ofih-num" href="{% url 'registro_ofi:dettaglio' v.pk %}">{{ v.tipo }} {{ v.numero }}</a>
           <span class="ofih-testo" title="{{ v.opportunita }}">{{ v.get_fase_display }} · {{ v.processo_sgi|default:v.processo|default:"—" }} · {{ v.opportunita|truncatechars:90 }}</span>
           <span class="ofih-data{% if v.is_scaduto %} is-bad{% endif %}">{% if v.data_richiesta %}entro {{ v.data_richiesta|date:"d/m/Y" }}{% else %}senza scadenza{% endif %}</span></li>
         {% endfor %}
+        {% for a in mie_attivita|slice:":8" %}
+        <li><a class="ofih-num" href="{% url 'registro_ofi:dettaglio' a.voce_id %}#attivita">{{ a.voce.tipo }} {{ a.voce.numero }}</a>
+          <span class="ofih-testo" title="{{ a.descrizione }}">Attività · {{ a.descrizione|truncatechars:110 }}</span>
+          <span class="ofih-data{% if a.is_scaduta %} is-bad{% endif %}">{% if a.scadenza %}entro {{ a.scadenza|date:"d/m/Y" }}{% else %}senza scadenza{% endif %}</span></li>
+        {% endfor %}
       </ul>
       <a class="ofih-tutte fmd-data-link" href="{% url 'registro_ofi:mie' %}">Tutte le mie voci →</a>
       {% else %}
-      <p class="ofic-vuoto">Nessuna voce aperta di cui sei responsabile.</p>
+      <p class="ofic-vuoto">Nessuna voce o attività aperta di cui sei responsabile.</p>
       {% endif %}
     </section>
 

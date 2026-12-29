@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Registro OFI: attività con responsabili diversi e vista di reparto (29/12/2026)
+- **Attività nella voce**: ognuna con responsabile e scadenza; chi la riceve la chiude con «Segna fatta». Voce e CAR non si chiudono finché ce n'è una da fare (`gestione_specifiche/models.py`, `registro_ofi.py`, `registro_ofi/views.py`).
+- **«Il mio reparto»**: il capo consulta voci e attività aperte del suo team.
+- **Avvisi**: una sola mail per persona con le attività in scadenza; compaiono anche in Le mie attività, Scadenzario, ricerca ed Excel.
+- Migrazione `gestione_specifiche` 0018; nessun `collectstatic`.
+
 ### Checklist chiusura: avvisi alla persona giusta (29/12/2026)
 - **Notifiche e mail a chi ha creato la chiusura**: «Non serve» e «checklist completata» usavano l'id Django al posto di quello del portale e potevano arrivare a un'altra persona, PDF compreso (`checklist_operativa/services.py`). Senza utente del portale collegato la notifica non parte.
 - **Chi non ha una scheda in anagrafica** non viene più scambiato per il dipendente con lo stesso numero.

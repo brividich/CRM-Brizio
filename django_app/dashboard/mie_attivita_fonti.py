@@ -314,6 +314,19 @@ def _ofi(user) -> list[dict]:
     } for o in qs]
 
 
+def _ofi_attivita(user) -> list[dict]:
+    from gestione_specifiche.models import AttivitaOFI
+
+    return [{
+        "code": f"{a.voce.tipo} {a.voce.numero}",
+        "title": a.descrizione[:140],
+        "meta": _meta("attività del Registro OFI", _entro(a.scadenza)),
+        "status": "Da fare",
+        "due": a.scadenza,
+        "url": _url("registro_ofi:dettaglio", a.voce_id) + "#attivita",
+    } for a in AttivitaOFI.aperte().filter(responsabile=user).select_related("voce").order_by("scadenza", "pk")[:MAX_PER_FONTE]]
+
+
 def _car(user) -> list[dict]:
     from sistema_gestione.models import AzioneCorrettivaAudit
 
@@ -534,6 +547,7 @@ def assegnate(request) -> list[dict]:
             + _sicura("onboarding", _onboarding, request)
             + _sicura("specifiche", _specifiche, user)
             + _sicura("registro OFI", _ofi, user)
+            + _sicura("attività OFI", _ofi_attivita, user)
             + _sicura("CAR", _car, user)
             + _sicura("obiettivi riesame", _obiettivi, user)
             + _sicura("Suggestion Corner", _suggestion, user)

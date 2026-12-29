@@ -5,7 +5,7 @@
 
 {% block extra_head %}
 {% include "anagrafica/components/_hr_restyle.html" %}
-<link rel="stylesheet" href="{% static 'anagrafica/css/formazione_design.css' %}?v=15">
+<link rel="stylesheet" href="{% static 'anagrafica/css/formazione_design.css' %}?v=18">
 {% include "core/components/_hub_formkit.html" %}
 <style>
 .ofi-dl{ display:grid; grid-template-columns:190px 1fr; gap:9px 18px; font-size:13.5px; }
@@ -53,6 +53,13 @@ body.theme-dark .pdca-step.done .pdca-dot{ background:rgba(22,163,74,.14); }
 .ofi-crono time{ font-family:var(--hub-mono,monospace); font-size:11.5px; color:#6b7a90; }
 .ofi-crono .ofi-crono-testo{ white-space:pre-wrap; color:#475569; }
 @media (max-width:640px){ .ofi-crono li{ grid-template-columns:1fr; } }
+.ofi-att-t{ white-space:pre-wrap; }
+.ofi-att-azioni{ display:flex; gap:12px; justify-content:flex-end; flex-wrap:wrap; }
+.ofi-att-azioni form{ margin:0; }
+@media (min-width:761px){ .ofi-att-azioni{ flex-wrap:nowrap; white-space:nowrap; } }
+#attivita .fmd-block-aside .fmd-btn{ font-family:inherit; letter-spacing:normal; text-transform:none; }
+.ofi-att-azioni button{ border:0; background:none; padding:0; font:inherit; font-size:12.5px; cursor:pointer; }
+.fmd-dialogo textarea.fmd-select{ height:auto; min-height:84px; padding:8px 11px; resize:vertical; }
 .ofi-link-grid{ display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:12px; }
 .ofi-link{ display:flex; flex-direction:column; gap:4px; padding:10px 12px; border:1px solid #e2e8f0; border-radius:10px; font-size:13.5px; }
 .ofi-link-l{ font-family:var(--hub-mono,monospace); font-size:10.5px; font-weight:700; letter-spacing:.05em; text-transform:uppercase; color:#6b7a90; }
@@ -151,6 +158,8 @@ body.theme-dark .pdca-now.is-chiuso{background:rgba(56,161,105,.16);color:#86efa
         {% if not voce.is_chiuso %}
           {% if voce.fase_successiva == "CHIUSO" and car_aperta %}
           <div class="ofi-avviso">C'è un'azione correttiva aperta: la voce si chiude chiudendo la CAR, dopo la verifica di efficacia. <a href="{% url 'sistema_gestione:procedura_car' voce.pk %}">Apri la CAR</a></div>
+          {% elif voce.fase_successiva == "CHIUSO" and n_attivita_da_fare %}
+          <div class="ofi-avviso">Per chiudere la voce completa prima le <a href="#attivita">attività da fare</a>.</div>
           {% else %}
           <form method="post" action="{% url 'registro_ofi:avanza' voce.pk %}" class="ofi-azione">
             {% csrf_token %}
@@ -177,6 +186,36 @@ body.theme-dark .pdca-now.is-chiuso{background:rgba(56,161,105,.16);color:#86efa
       </div>
       {% endif %}
     </section>
+
+    {% if attivita or attivita_form %}
+    <section class="fmd-panel fmd-block" id="attivita">
+      <div class="fmd-block-head"><div class="fmd-block-title"><svg class="fmd-ico"><use href="#i-check"/></svg>Attività <span class="fmd-count">{{ attivita|length }}</span></div>
+        {% if attivita_form %}<div class="fmd-block-aside"><button type="button" class="fmd-btn fmd-btn-ghost" data-att-nuova>+ Aggiungi attività</button></div>{% endif %}</div>
+      {% if attivita %}
+      <div class="fmd-tablewrap"><table class="fmd-table" data-fm-table-skip="1">
+        <thead><tr><th>Attività</th><th>Responsabile</th><th class="fmd-nowrap">Scadenza</th><th>Stato</th><th></th></tr></thead>
+        <tbody>
+          {% for a in attivita %}
+          <tr>
+            <td><div class="ofi-att-t">{{ a.descrizione }}</div>{% if a.fatta_il and a.esito %}<div class="ofi-nota ofi-att-t">{{ a.esito }}</div>{% endif %}</td>
+            <td>{% firstof a.responsabile.get_full_name a.responsabile.username "—" %}</td>
+            <td class="fmd-nowrap">{% if a.is_scaduta %}<span class="fmd-badge fmd-b-red">{{ a.scadenza|date:"d/m/Y" }}</span>{% else %}{{ a.scadenza|date:"d/m/Y"|default:"—" }}{% endif %}</td>
+            <td class="fmd-nowrap">{% if a.fatta_il %}<span class="fmd-badge fmd-b-green">Fatta il {{ a.fatta_il|date:"d/m/Y" }}</span>{% else %}<span class="fmd-badge fmd-b-orange">Da fare</span>{% endif %}</td>
+            <td>{% if not voce.is_chiuso %}<div class="ofi-att-azioni">
+              {% if not a.fatta_il %}
+                {% if a.mia or puo_gestire %}<button type="button" class="fmd-data-link" data-att-fatta="{% url 'registro_ofi:attivita_stato' voce.pk a.pk %}" data-testo="{{ a.descrizione }}">Segna fatta</button>{% endif %}
+                {% if puo_gestire %}<button type="button" class="fmd-data-link" data-att-modifica="{{ a.pk }}" data-testo="{{ a.descrizione }}" data-responsabile="{{ a.responsabile_id|default:'' }}" data-scadenza="{{ a.scadenza|date:'Y-m-d' }}">Modifica</button>
+                <form method="post" action="{% url 'registro_ofi:attivita_stato' voce.pk a.pk %}">{% csrf_token %}<input type="hidden" name="azione" value="rimuovi"><button type="submit" class="fmd-data-link" data-hub-confirm="Rimuovere l'attività?">Rimuovi</button></form>{% endif %}
+              {% elif puo_gestire %}
+                <form method="post" action="{% url 'registro_ofi:attivita_stato' voce.pk a.pk %}">{% csrf_token %}<input type="hidden" name="azione" value="riapri"><button type="submit" class="fmd-data-link">Riapri</button></form>
+              {% endif %}</div>{% endif %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table></div>
+      {% else %}<p class="ofi-nota">Nessuna attività.</p>{% endif %}
+    </section>
+    {% endif %}
 
     <section class="fmd-panel fmd-block">
       <div class="fmd-block-head"><div class="fmd-block-title"><svg class="fmd-ico"><use href="#i-clipboard"/></svg>Identificazione</div></div>
@@ -226,7 +265,7 @@ body.theme-dark .pdca-now.is-chiuso{background:rgba(56,161,105,.16);color:#86efa
         {% endfor %}
       </ul>
       {% else %}<p class="ofi-nota">Nessuna evidenza caricata.</p>{% endif %}
-      {% if puo_gestire %}
+      {% if puo_caricare %}
       <form method="post" enctype="multipart/form-data" action="{% url 'registro_ofi:allegato_carica' voce.pk %}" class="ofi-azione-riga" style="margin-top:12px;">
         {% csrf_token %}
         {{ allegato_form.file }}
@@ -264,4 +303,48 @@ body.theme-dark .pdca-now.is-chiuso{background:rgba(56,161,105,.16);color:#86efa
 
   </div>
 </div>
+
+{% if attivita_form %}
+<dialog class="fmd-dialogo" id="att-dialogo" aria-labelledby="att-titolo">
+  <form method="post" action="{% url 'registro_ofi:attivita_salva' voce.pk %}">
+    {% csrf_token %}<input type="hidden" name="id">
+    <h3 id="att-titolo">Nuova attività</h3>
+    {% for campo in attivita_form %}<label>{{ campo.label }}{{ campo }}</label>{% endfor %}
+    <div class="fmd-dialogo-azioni"><button type="button" class="fmd-btn fmd-btn-ghost" data-chiudi>Annulla</button><button type="submit" class="fmd-btn fmd-btn-primary">Salva</button></div>
+  </form>
+</dialog>
+{% endif %}
+<dialog class="fmd-dialogo" id="att-fatta" aria-labelledby="att-fatta-titolo">
+  <form method="post">
+    {% csrf_token %}<input type="hidden" name="azione" value="fatta">
+    <h3 id="att-fatta-titolo">Attività fatta</h3>
+    <div class="ofi-att-t" data-testo></div>
+    <label>Cosa è stato fatto<textarea class="fmd-select" name="esito" rows="3" required></textarea></label>
+    <div class="fmd-dialogo-azioni"><button type="button" class="fmd-btn fmd-btn-ghost" data-chiudi>Annulla</button><button type="submit" class="fmd-btn fmd-btn-primary">Segna fatta</button></div>
+  </form>
+</dialog>
+<script nonce="{{ csp_nonce }}">
+(function () {
+  const dlg = document.getElementById("att-dialogo"), fatta = document.getElementById("att-fatta");
+  function apri(dati) {
+    const f = dlg.querySelector("form"), s = f.elements.responsabile;
+    f.elements.id.value = dati.attModifica || "";
+    f.elements.descrizione.value = dati.testo || "";
+    f.elements.scadenza.value = dati.scadenza || "";
+    if (s.tomselect) s.tomselect.setValue(dati.responsabile || "", true); else s.value = dati.responsabile || "";
+    document.getElementById("att-titolo").textContent = dati.attModifica ? "Modifica attività" : "Nuova attività";
+    dlg.showModal();
+  }
+  document.addEventListener("click", function (e) {
+    const b = e.target.closest("[data-att-nuova],[data-att-modifica],[data-att-fatta]");
+    if (b && b.dataset.attFatta) {
+      const f = fatta.querySelector("form");
+      f.action = b.dataset.attFatta; f.reset();
+      fatta.querySelector("[data-testo]").textContent = b.dataset.testo;
+      fatta.showModal();
+    } else if (b) apri(b.dataset);
+    else if (e.target === dlg || e.target === fatta || e.target.closest("[data-chiudi]")) e.target.closest("dialog").close();
+  });
+})();
+</script>
 {% endblock %}

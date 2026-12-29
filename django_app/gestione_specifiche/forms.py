@@ -5,7 +5,7 @@ from django import forms
 from django.forms import inlineformset_factory
 
 from . import constants as C
-from .models import MOD133, RegistroOFI, RigaMOD133, Specifica
+from .models import MOD133, AttivitaOFI, RegistroOFI, RigaMOD133, Specifica
 
 _TXT = {"class": "gs-input"}
 _AREA = {"class": "gs-input", "rows": 2}
@@ -266,7 +266,9 @@ class RegistroOFIForm(forms.ModelForm):
         if chiusura and apertura and chiusura < apertura:
             self.add_error("data_chiusura", "La chiusura non può precedere l'apertura.")
         if chiude and self.instance.pk and not self.instance.is_chiuso:
-            from .registro_ofi import car_aperta
+            from .registro_ofi import attivita_da_fare, car_aperta
+            if attivita_da_fare(self.instance):
+                self.add_error("fase", "Ci sono attività ancora da fare: completale o rimuovile prima di chiudere.")
             if car_aperta(self.instance) is not None:
                 self.add_error("fase", "C'è un'azione correttiva aperta: la voce si chiude chiudendo la CAR.")
         if chiude and not (dati.get("verifica") or "").strip():
@@ -281,6 +283,23 @@ class RegistroOFIForm(forms.ModelForm):
                 if dati.get("fase") != self.instance.fase or dati.get("data_chiusura") != self.instance.data_chiusura:
                     raise forms.ValidationError("Questa voce ha una CAR: gestisci chiusura e verifica indipendente nella scheda MT CN 11.")
         return dati
+
+
+class AttivitaOFIForm(forms.ModelForm):
+    class Meta:
+        model = AttivitaOFI
+        fields = ["descrizione", "responsabile", "scadenza"]
+        widgets = {"descrizione": forms.Textarea(attrs={"rows": 3, "class": "fmd-select"}),
+                   "responsabile": forms.Select(attrs={"class": "fmd-select"}),
+                   "scadenza": forms.DateInput(attrs={"type": "date", "class": "fmd-select"}, format="%Y-%m-%d")}
+
+    def __init__(self, *args, **kwargs):
+        kwargs.setdefault("auto_id", "att_%s")
+        super().__init__(*args, **kwargs)
+        from core.persone_tendine import tendina_utenti_form
+
+        self.fields["responsabile"].required = True
+        tendina_utenti_form(self, "responsabile")
 
 
 class RegistroOFIAllegatoForm(forms.Form):

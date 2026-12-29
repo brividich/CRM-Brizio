@@ -253,6 +253,7 @@ def invia_reminder_ofi(*, oggi=None, giorni: int = 0, dry_run: bool = False) -> 
     voci = voci_da_sollecitare(oggi=oggi, giorni=giorni)
     if dry_run:
         return {"candidate": len(voci), "inviati": 0, "dry_run": True}
+    _sollecita_attivita(oggi=oggi, giorni=giorni)
 
     inviati = 0
     for v in voci:
@@ -280,6 +281,136 @@ def invia_reminder_ofi(*, oggi=None, giorni: int = 0, dry_run: bool = False) -> 
         registra_evento(v, "SOLLECITO", nota=", ".join(destinatari))
         inviati += 1
     return {"candidate": len(voci), "inviati": inviati, "dry_run": False}
+
+
+def attivita_da_sollecitare(oggi=None, *, giorni: int = 0) -> list:
+    """Stessa regola delle voci: un avviso prima della scadenza, poi uno ogni ``GIORNI_TRA_SOLLECITI``."""
+    from .models import AttivitaOFI
+    oggi = oggi or timezone.localdate()
+    out = []
+    for a in (AttivitaOFI.aperte().filter(voce__reminder_attivo=True, scadenza__lte=oggi + timedelta(days=giorni))
+              .select_related("voce", "responsabile").order_by("scadenza", "pk")):
+        ultima = a.sollecitata_il
+        if ultima is None or (a.scadenza < oggi and (
+                ultima <= a.scadenza or (oggi - ultima).days >= GIORNI_TRA_SOLLECITI)):
+            out.append(a)
+    return out
+
+
+def _sollecita_attivita(*, oggi=None, giorni: int = 0) -> int:
+    """Una mail sola per persona con le sue attività in scadenza o scadute. Ritorna le mail inviate."""
+    from core.email_utils import send_hub_mail
+
+    from .models import AttivitaOFI
+    oggi = oggi or timezone.localdate()
+    per_persona: dict = {}
+    for a in attivita_da_sollecitare(oggi, giorni=giorni):
+        if a.responsabile and a.responsabile.is_active and (a.responsabile.email or "").strip():
+            per_persona.setdefault(a.responsabile, []).append(a)
+    inviate = 0
+    for persona, attivita in per_persona.items():
+        righe = [f"- entro il {a.scadenza:%d/%m/%Y}{' (scaduta)' if a.scadenza < oggi else ''}: {a.descrizione} "
+                 f"({a.voce.tipo} {a.voce.numero})" for a in attivita]
+        try:
+            send_hub_mail(
+                f"[HUB] Attività del Registro OFI in scadenza: {len(attivita)}",
+                "Attività assegnate a te:\n\n" + "\n".join(righe)
+                + "\n\nLe trovi nel portale in Registro OFI › Le mie voci.",
+                [persona.email.strip()], title="Attività in scadenza", email_type="Registro OFI",
+            )
+        except Exception:
+            logger.exception("Sollecito attività OFI non inviato all'utente %s", persona.pk)
+            continue
+        AttivitaOFI.objects.filter(pk__in=[a.pk for a in attivita]).update(sollecitata_il=oggi)
+        inviate += 1
+    return inviate
+
+
+# --- Chi vede cosa ------------------------------------------------------------
+
+def team_utenti(user) -> set[int]:
+    """Id utente (``auth``) delle persone di cui ``user`` è il capo, a cascata."""
+    from core.models import Profile
+    from core.permessi.team import team_di
+    legacy = Profile.objects.filter(user_id=user.pk).values_list("legacy_user_id", flat=True).first()
+    team = team_di(legacy)
+    return set(Profile.objects.filter(legacy_user_id__in=team).values_list("user_id", flat=True)) if team else set()
+
+
+def q_di(utenti) -> models.Q:
+    """Voci di cui le persone ``utenti`` sono responsabili, o che hanno un'attività loro."""
+    from .models import AttivitaOFI
+    return models.Q(responsabile__in=utenti) | models.Q(
+        pk__in=AttivitaOFI.objects.filter(responsabile__in=utenti).values("voce_id"))
+
+
+def q_visibili(user) -> models.Q:
+    """Senza il permesso di consultare il registro: le voci proprie e quelle del proprio reparto."""
+    return q_di({user.pk} | team_utenti(user))
+
+
+# --- Attività della voce --------------------------------------------------------
+
+def attivita_da_fare(voce) -> int:
+    return voce.attivita.filter(fatta_il__isnull=True).count()
+
+
+def _tocca(voce) -> None:
+    """La voce risulta aggiornata: ricerca e assistente rileggono anche le sue attività."""
+    from .models import RegistroOFI
+    RegistroOFI.objects.filter(pk=voce.pk).update(updated_at=timezone.now())
+
+
+def salva_attivita(attivita, *, utente) -> None:
+    """Crea o modifica un'attività; con scadenza o responsabile nuovi il sollecito riparte."""
+    from .models import AttivitaOFI
+    if attivita.voce.is_chiuso:
+        raise AvanzamentoNonValido("La voce è chiusa: riaprila per aggiungere o cambiare attività.")
+    if attivita.fatta_il:
+        raise AvanzamentoNonValido("L'attività è già fatta: riaprila per cambiarla.")
+    prima = AttivitaOFI.objects.filter(pk=attivita.pk).first() if attivita.pk else None
+    if prima and (prima.scadenza, prima.responsabile_id) != (attivita.scadenza, attivita.responsabile_id):
+        attivita.sollecitata_il = None
+    attivita.save()
+    dettagli = f"{_nome_utente(attivita.responsabile)}, entro il {_fmt_data(attivita.scadenza)}" if attivita.scadenza \
+        else _nome_utente(attivita.responsabile)
+    registra_evento(attivita.voce, "ATTIVITA", utente=utente, a="modificata" if prima else "assegnata",
+                    nota=f"{attivita.descrizione}\n{dettagli}")
+    _tocca(attivita.voce)
+
+
+def completa_attivita(attivita, *, utente, esito: str) -> None:
+    esito = (esito or "").strip()
+    if attivita.fatta_il:
+        raise AvanzamentoNonValido("L'attività è già fatta.")
+    if attivita.voce.is_chiuso:
+        raise AvanzamentoNonValido("La voce è chiusa.")
+    if not esito:
+        raise AvanzamentoNonValido("Scrivi cosa è stato fatto.")
+    attivita.esito, attivita.fatta_il, attivita.fatta_da = esito, timezone.now(), utente
+    attivita.save(update_fields=["esito", "fatta_il", "fatta_da"])
+    registra_evento(attivita.voce, "ATTIVITA", utente=utente, a="fatta", nota=f"{attivita.descrizione}\n{esito}")
+    _tocca(attivita.voce)
+
+
+def riapri_attivita(attivita, *, utente) -> None:
+    if attivita.voce.is_chiuso:
+        raise AvanzamentoNonValido("La voce è chiusa: riaprila prima di riaprire l'attività.")
+    if not attivita.fatta_il:
+        return
+    attivita.fatta_il = attivita.fatta_da = attivita.sollecitata_il = None
+    attivita.save(update_fields=["fatta_il", "fatta_da", "sollecitata_il"])
+    registra_evento(attivita.voce, "ATTIVITA", utente=utente, a="riaperta", nota=attivita.descrizione)
+    _tocca(attivita.voce)
+
+
+def rimuovi_attivita(attivita, *, utente) -> None:
+    if attivita.voce.is_chiuso or attivita.fatta_il:
+        raise AvanzamentoNonValido("Si rimuove solo un'attività ancora da fare di una voce aperta.")
+    voce, descrizione = attivita.voce, attivita.descrizione
+    attivita.delete()
+    registra_evento(voce, "ATTIVITA", utente=utente, a="rimossa", nota=descrizione)
+    _tocca(voce)
 
 
 # --- Cronologia, avanzamento PDCA e cruscotto --------------------------------
@@ -374,6 +505,8 @@ def avanza_fase(voce, *, utente, testo: str = "", oggi=None) -> str:
         raise AvanzamentoNonValido(
             "C'è un'azione correttiva aperta: la voce si chiude quando si chiude la CAR, "
             "dopo la verifica di efficacia.")
+    if successiva == RegistroOFI.FASE_CHIUSO and attivita_da_fare(voce):
+        raise AvanzamentoNonValido("Ci sono attività ancora da fare: completale o rimuovile prima di chiudere la voce.")
     prima = voce.get_fase_display()
     voce.fase = successiva
     campi = ["fase", campo, "updated_at"]

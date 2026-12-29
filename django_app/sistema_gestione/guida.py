@@ -777,7 +777,7 @@ _PAGINE_OFI = [
                   "prendono il processo della domanda di checklist, o l'unico processo dell'audit. Le voci collegate compaiono "
                   "nella scheda del processo e pesano sulla priorità dei suoi audit."),
             ("p", "Permessi: «Registro OFI - Consulta registro e dashboard» apre registro, dashboard completa ed export; «Registro "
-                  "OFI - Le mie voci», dato a tutti, apre solo le voci di cui si è responsabili; «Registro OFI - "
+                  "OFI - Le mie voci», dato a tutti, apre le voci proprie, quelle con una propria attività e quelle del proprio reparto; «Registro OFI - "
                   "Inserisci/Modifica» crea e modifica le voci. Chi apriva il registro con il permesso delle specifiche lo apre "
                   "ancora: il permesso nuovo è stato concesso agli stessi ruoli, utenti e gruppi."),
             ("def", [
@@ -811,7 +811,7 @@ _PAGINE_OFI = [
                 "la tappa in corso è cerchiata in arancio.",
                 "Il numero apre la scheda della voce; «Modifica» compare a chi può inserire voci.",
                 "«Esporta Excel» scarica le voci filtrate con le colonne del MOD.174 e i contatori in testa. L'esportazione "
-                "viene registrata nel log.",
+                "viene registrata nel log. Il secondo foglio elenca le attività.",
             ]),
         ],
     },
@@ -859,13 +859,17 @@ _PAGINE_OFI = [
                 "(MOD.133) da cui viene la voce («Inserita a mano» se non viene da altri moduli); «Processo del catalogo» "
                 "apre la scheda del processo, oppure «Scegli il processo» se non è collegata; «Azione correttiva MT CN 11» "
                 "apre la CAR (aperta, chiusa o da aprire): per le NC va aperta di norma, per le OFI è facoltativa.",
-                "La scheda si apre a chi consulta il registro e al responsabile della voce; gli altri ricevono «accesso negato».",
+                "La scheda si apre a chi consulta il registro, al responsabile della voce, a chi ha un'attività al suo interno "
+                "e ai loro capi; gli altri ricevono «accesso negato».",
                 "«Stato PDCA» mostra le tappe completate, quella in corso e quelle da fare.",
                 "Sotto lo stato, chi gestisce il registro e il responsabile della voce scrivono cosa è stato fatto nella fase "
                 "corrente e premono «Passa a …» (in Act il pulsante è «Chiudi la voce»). Senza testo la fase non si chiude. "
                 "Se c'è una CAR aperta, al posto del pulsante compare il collegamento alla CAR: la voce si chiude con la CAR.",
                 "«La verifica non è superata: riapri in PLAN» (in Check, Act o a voce chiusa) riporta la voce in PLAN; il "
                 "motivo è obbligatorio e resta in cronologia.",
+                "«Attività»: chi gestisce la voce la divide in attività con «+ Aggiungi attività», ciascuna con il suo responsabile "
+                "e la sua scadenza. «Segna fatta» è del responsabile dell'attività o di chi gestisce la voce e chiede cosa è stato "
+                "fatto. Finché ce n'è una da fare la voce, o la sua CAR, non si chiude.",
                 "«Evidenze»: file PDF, immagini, Word o Excel caricati con «Carica». Sono cifrati, si scaricano solo dalla "
                 "scheda e ogni caricamento e download è registrato.",
                 "«Cronologia»: chi ha creato la voce, cambiato fase, scadenza o responsabile, caricato evidenze, riaperto la "
@@ -888,6 +892,8 @@ _PAGINE_OFI = [
                 "nella cronologia.",
                 "Se la DATA REQUIRED cambia, per esempio con una proroga della CAR, l'avviso riparte per la nuova data. Senza "
                 "responsabile né indirizzi configurati non parte nulla.",
+                "Le attività seguono la stessa regola: ogni responsabile riceve una sola email con tutte le sue attività in "
+                "scadenza o scadute.",
                 "Le voci scadute con una CAR aperta seguono i solleciti giornalieri della CAR, con l'escalation a RSGI.",
             ]),
         ],
@@ -924,9 +930,11 @@ _PAGINE_OFI = [
         "blocchi": [
             ("p", "Le voci di cui sei «Responsabile (utente)», anche senza il permesso di consultare tutto il registro."),
             ("ul", [
-                "«Aperte»: voce, PDCA (tappe fatte in verde, quella in corso in arancio), processo, descrizione, da dove nasce "
+                "«Voci aperte»: voce, PDCA (tappe fatte in verde, quella in corso in arancio), processo, descrizione, da dove nasce "
                 "e scadenza (in rosso se passata). Le scadenze più vicine sono in alto, le voci senza scadenza in fondo.",
-                "«Chiuse»: le voci già chiuse, dalla più recente.",
+                "«Attività da fare»: quelle assegnate a te, anche in voci di altri; il numero apre la scheda sulle attività.",
+                "«Voci chiuse»: le voci già chiuse, dalla più recente.",
+                "«Il mio reparto» compare a chi è capo di altre persone: le loro voci aperte e attività da fare, da consultare.",
                 "Il numero apre la scheda: lì scrivi cosa hai fatto nella fase in corso, passi alla successiva e carichi le "
                 "evidenze.",
             ]),
@@ -1056,6 +1064,7 @@ PAGE_HELP = {
     "sistema_gestione:audit_impostazioni": ("audit", "pagina-impostazioni"),
     "registro_ofi:home": ("ofi", "ofi-cruscotto"),
     "registro_ofi:mie": ("ofi", "ofi-mie"),
+    "registro_ofi:reparto": ("ofi", "ofi-mie"),
     "registro_ofi:lista": ("ofi", "ofi-lista"),
     "registro_ofi:nuovo": ("ofi", "ofi-inserimento"),
     "registro_ofi:modifica": ("ofi", "ofi-inserimento"),

@@ -105,7 +105,7 @@ TIPI = {
     SOURCE_GDPR: {"ads_revisione": "Revisione amministratore di sistema"},
     SOURCE_PROCEDURE: {"assegnazione": "Presa visione", "campagna": "Campagna di presa visione"},
     SOURCE_FORNITORI: {"documento": "Documento fornitore"},
-    SOURCE_OFI: {"ofi": "Chiusura OFI"},
+    SOURCE_OFI: {"ofi": "Chiusura OFI", "attivita": "Attività OFI"},
     SOURCE_LAVORO: {"attivita": "Attività", "azione_incontro": "Azione da incontro"},
     SOURCE_SUGGESTION: {"esecuzione": "Da eseguire", "controllo": "Da controllare"},
     SOURCE_ATTREZZATURE: {"task": "Attività su attrezzatura"},
@@ -586,8 +586,9 @@ def _legacy_id(ctx):
 
 def collect_ofi(ctx) -> list:
     """Voci aperte del registro MOD.174. Quelle con CAR entrano già dalla fonte Sistema di gestione."""
-    from gestione_specifiche.models import RegistroOFI
+    from gestione_specifiche.models import AttivitaOFI, RegistroOFI
 
+    attivita = AttivitaOFI.aperte().filter(scadenza__lte=ctx.orizzonte).select_related("voce", "responsabile")
     qs = (RegistroOFI.objects.filter(RegistroOFI.q_aperte(), data_richiesta__isnull=False, data_richiesta__lte=ctx.orizzonte,
                                      car_procedurale__isnull=True).select_related("responsabile"))
     if not _apre(ctx, "registro_ofi:home"):
@@ -595,7 +596,11 @@ def collect_ofi(ctx) -> list:
         if not uid:
             return []
         qs = qs.filter(responsabile_id=uid)
-    return [_item(ctx, SOURCE_OFI, "ofi", f"OFI {v.numero} {v.processo or ''}".strip(),
+        attivita = attivita.filter(responsabile_id=uid)
+    return [_item(ctx, SOURCE_OFI, "attivita", f"{a.voce.tipo} {a.voce.numero} · {a.descrizione[:120]}",
+                  _nome_utente(a.responsabile), a.scadenza, _url("registro_ofi:dettaglio", a.voce_id),
+                  extra={"utente_id": a.responsabile_id}) for a in attivita] + [
+            _item(ctx, SOURCE_OFI, "ofi", f"OFI {v.numero} {v.processo or ''}".strip(),
                   _nome_utente(v.responsabile) or v.owner_processo or v.proprietario or "", v.data_richiesta,
                   _url("registro_ofi:dettaglio", v.pk), extra={"utente_id": v.responsabile_id}) for v in qs]
 
