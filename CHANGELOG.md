@@ -15,6 +15,14 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 - **L'elenco degli interventi rimanda allo Storico** (`views/workorders.py`); resta raggiungibile solo dai numeri filtrati di ditta, asset e categoria. Dal QR «Interventi» apre lo Storico dell'asset.
 - Lo storico non si cancella: allegati, costi e registro restano in sola lettura. Nessuna migrazione, nessun `collectstatic`. Test: `assets/tests_odl_dismissione.py`.
 
+### PART 145 e P11TF12: prove delle verifiche, riqualifica, fascicolo per il cliente (29/12/2026)
+- **Verifica macchina (MOD.161)**: misure su più punti, strumento con taratura, errori calcolati e rapporto PDF; senza misure o con strumento scaduto non si registra. La manutenzione di qualifica si chiude solo da qui (`services/mpq_macchine.py`, `mpq_rapporto.py`, `maintenance_domain.py`, `views_maintenance.py`).
+- **Riqualifica dopo un intervento**: OdL, ticket o rapporto caricato nei Documenti dopo l'ultima verifica portano la macchina a «Da valutare»; «Non incide» vuole il motivo.
+- **Configurazione proposta** per P11TF12 e PART 145: voci certe già spuntate, quelle dubbie da confermare; da qui anche il rapporto obbligatorio sui piani (`mpq_profili.py`, `mpq_completa.html`).
+- **Pronti per l'audit** nelle due pagine: requisito, procedura, prova nel portale, esito (`assets/services/prontezza_audit.py`).
+- **Fascicolo per il cliente** in PDF, per periodo e con i rapporti in coda; personale solo in numeri (`assets/services/fascicolo_cliente.py`, `fascicolo_cliente.html`).
+- Migrazioni `anagrafica` 0343 e 0344 (dati: completa P11TF12 solo dove manca); nessun `collectstatic`. Test: `assets/tests_prove_cliente.py`.
+
 ### Audit: checklist per argomento e ripresa dall'audit precedente (29/12/2026)
 - **Checklist per argomento o cliente**, scelte nel piano, con specifica, requisito ed evidenza richiesta; si scaricano e si caricano in Excel (`services/checklist_norme.py`, `services/checklist_excel.py`, `checklist_views.py`).
 - **«Nuovo audit da questo»**: stesse norme, processi, team e checklist, senza esiti (`services/ripresa.py`, `audit_forms.py`, `audit_views.py`).
@@ -1426,7 +1434,6 @@ Un corso di una settimana e un affiancamento di sei mesi nella stessa sessione: 
 - **Controllo `backup_audit_growth`** (`core/db_diagnostics.py`, `audit_growth`): le righe d'audit per mese si contano con un conteggio per mese sull'indice della data (`_audit_righe_per_mese`), non più con un `GROUP BY` sul mese calcolato riga per riga (1,1 s e 4,7 s di CPU a controllo, circa 17 volte al giorno, su 2,8 milioni di righe). Stessi numeri, ora locale compresa. Test in `core/test_db_diagnostics.py`.
 - **Binding rotta → permesso in memoria di processo** (`config/settings/base.py`, `core/acl_v2.py`): `ACL_BINDINGS_CACHE_SECONDS` da 60 a 600. A ogni pagina si rilegge comunque l'impronta dei binding e dei permessi (numero, ultimo id, ultimo salvataggio, somma delle priorità): ogni modifica fatta dal portale o dai comandi fa rileggere la lista subito. I secondi sono solo la rete di sicurezza per le modifiche che l'impronta non vede (SQL a mano). Con 60 secondi e 6 processi web (meno di una pagina al minuto per processo) la lista da 1.700 righe risultava quasi sempre scaduta e si rileggeva lo stesso a ogni pagina (circa 140 ms). Test `core/test_acl_memo.py` (`test_modifiche_in_blocco_viste_dall_impronta`).
 
-
 ### Monitoring: meno rumore — segnalazioni ferme chiuse da sole, controlli a una riga al giorno
 
 - **Perché** (misura del 10/12/2026, scelte dell'utente): 655 segnalazioni aperte di «accesso negato» (300) e «pagina lenta» (355) che nessuno chiudeva; i controlli di salute scrivevano una riga ogni 30 minuti, così un avviso aperto da una settimana risultava «336 errori».
@@ -1450,7 +1457,6 @@ Un corso di una settimana e un affiancamento di sei mesi nella stessa sessione: 
 - **Perché** (misura di produzione del 10/12/2026): i 500 di `assets:asset_qr_image` e `report_conformita:index` comparivano come `HTTP500Response` senza punto del codice. Django trasforma l'eccezione di una view in risposta prima che torni al middleware, quindi il ramo che salvava la traccia non veniva mai eseguito.
 - `django_app/monitoring/middleware.py`: `IssueCaptureMiddleware.process_exception` registra classe, messaggio e traccia; la riga `HTTP500Response` non viene più scritta per la stessa richiesta e resta per le pagine che rispondono 500 senza eccezione. Gravità invariata (alta): nessuna mail in più. `Http404`, `PermissionDenied`, `SuspiciousOperation`, `BadRequest` esclusi.
 - Test `django_app/monitoring/test_middleware_eccezioni.py` (6 casi; senza la correzione il primo fallisce con `'HTTP500Response' != 'RuntimeError'`). Guide: `django_app/core/guide_moduli/contenuti/amministrazione.py`, `docs/moduli/monitoring.md`. Nessuna migrazione.
-
 
 ### Asset › Dalle fonti: dati tecnici e regole imparate dalle scelte
 - **Dati tecnici** (`assets/services/proposte_fonti.py` `_tecnici`, `windows`, `gb`; migrazione assets 0189): sistema operativo (versione principale di Windows da Intune, o dall'agente WatchGuard), RAM (oltre il 10%) e disco (oltre il 15%, GiB contro GB) sui dettagli IT dell'asset; IP dall'agente WatchGuard visto negli ultimi 3 giorni, solo nelle sottoreti dei punti rete già registrati; MAC Ethernet di Intune sull'unico punto rete. Campo vuoto = applicato da solo, il resto da confermare. Stima in produzione al 10/12: 1 sistema, 3 RAM, 7 dischi, 2 IP da cambiare e 2 da scrivere, nessun MAC.
@@ -2201,7 +2207,6 @@ Dall'analisi dei dati di produzione del 10/12/2026: 23 completamenti nel futuro,
 - Scheda PC: utente e asset secondo le fonti, «Fonti in disaccordo», «Assegna l'asset a …», ticket dell'asset (`identita.confronto_pc`, `pc_overview.py`, `views_work.pc_assegna_utente`, `pc_detail.html`); scheda asset: riquadri SOC anche via Intune/WatchGuard/CVE e «Utente del PC» (`assets/services/asset_kpis.py`).
 - Ticket SOC «Apri il ticket per la ditta» (`services/delega_fornitore.py`, `views_cases.case_delega_fornitore`, `case_detail.html`, `SecurityRemediationTicket.ticket_hub`); link inverso nel ticket HUB (`tickets/templates/tickets/pages/detail.html`); attività con link alla scheda PC.
 - Guide: `security/guide/20_PERSONE.md`, `fornitori/guida.py`, `core/guide_moduli/contenuti/security.py` e `fornitori.py`; schede `docs/moduli/security.md`, `fornitori.md`; `hub_tools/schema_db.py`. Test `security/tests/test_identita.py`. Migrazioni: anagrafica 0287, security 0051-0052, assets 0179, rilevazione_incidenti 0010; collectstatic; «Sincronizza schedule».
-
 
 ### Anomalie: «Poi passa a» del capocommessa, richieste della qualità senza doppioni
 - Dopo «Azione di recupero» l'anomalia andava sempre alla qualità: sotto «Avanzamento» c'è «Poi passa a», una riga di pulsanti (capocommessa, CAR dell'OP, controllore, qualità, una persona precisa, «Chiudi l'anomalia» / «Segnala e chiudi l'anomalia»), precompilato dall'avanzamento; chi viene scelto ha l'anomalia in carico e riceve notifica e mail.

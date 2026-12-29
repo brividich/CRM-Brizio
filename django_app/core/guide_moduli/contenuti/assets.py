@@ -266,6 +266,14 @@ GUIDA = {
                     "testa sono rossi, ambra o verdi e portano alla sezione; una sola ricerca filtra tutte le sezioni. "
                     "Il menu «↓ Scarica» ha Dossier PDF ed Excel, «Strumenti tarati» (Excel, da comunicare "
                     "all'organizzazione di manutenzione) e «Controllo semestrale» (PDF per reparto da firmare, MT CN 17).",
+                    "«Pronti per l'audit», nel Dossier PART 145 e nelle sezioni dei processi con macchine qualificate: "
+                    "ogni requisito della procedura con la prova trovata nel portale e l'esito Pronto, Da completare "
+                    "o Manca.",
+                    "«↓ Scarica» › «Fascicolo per il cliente» (permesso MOD.128): PDF di un periodo con stato delle "
+                    "macchine, verifiche con misure, manutenzioni, interventi e rapporti allegati; personale solo in "
+                    "numeri. Prima di inviarlo rileggi titoli degli interventi, motivi e allegati: escono come scritti.",
+                    "Una manutenzione che è la verifica di qualifica di una macchina (MOD.161) si chiude solo con "
+                    "misure e strumento: il portale crea il rapporto, lo allega e aggiorna la qualifica.",
                     "Il Dossier mostra anche, a chi ha il permesso del modulo, la formazione richiesta dai processi "
                     "(MOD.128) e gli audit interni Part 145 (Sistema di gestione).",
                     "Nel Catalogo report, area «Qualità e PART 145»: tarature delle attrezzature, da sistemare, scadenze.",

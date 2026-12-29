@@ -9,13 +9,18 @@ La qualifica di una macchina su un processo ha una scadenza propria
 - Requisiti della macchina (manutenzioni, tarature, controlli): letti dalle
   scadenze del piano di manutenzione sull'asset (nessuna scadenza duplicata).
 - Eventi che chiedono una valutazione (MT CN 07 §6, MT CN 69 §9): chiusura di un
-  OdL non programmato, asset «in riparazione» → «Da valutare»; asset dismesso →
-  «Non più usata nel processo».
+  OdL non programmato o di un ticket straordinario, rapporto d'intervento caricato
+  fra i documenti, asset «in riparazione» → «Da valutare»; asset dismesso →
+  «Non più usata nel processo». Vale anche all'indietro: una verifica registrata in
+  ritardo cerca gli interventi fatti dopo (``interventi_dopo``).
+- Manutenzione programmata di qualifica (requisito «Verifica periodica» con piano):
+  si chiude solo registrando la verifica con le misure (``verifica_della_scadenza``).
 """
 from __future__ import annotations
 
 import logging
-from datetime import timedelta
+import re
+from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
 
 from django.db import transaction
@@ -25,6 +30,11 @@ from django.utils.html import escape
 from automazioni.managed_flows import event_flow
 
 logger = logging.getLogger(__name__)
+
+
+class VerificaNonValida(Exception):
+    """Verifica rifiutata: senza prova (misure o rapporto) non qualifica nessuno."""
+
 
 SOGLIA_IN_SCADENZA = 30
 
@@ -244,18 +254,28 @@ def valuta_misura(parametro, *, nominale=None, misurato=None, conforme=None) -> 
 
 
 def registra_verifica(qm, *, tipo, data, righe, eseguita_da="", note="", documento=None,
-                      user=None):
+                      user=None, strumento="", strumento_certificato="", strumento_scadenza=None,
+                      occorrenza=None):
     """Registra una verifica e aggiorna la qualifica.
 
-    ``righe``: ``[(parametro, {"nominale", "misurato", "conforme"}), ...]``.
-    Esito conforme se tutte le righe sono conformi (nessuna riga = conforme).
+    ``righe``: ``[(parametro, {"nominale", "misurato", "conforme"}), ...]``, anche più righe
+    per lo stesso parametro (più punti di misura). Conforme se tutte le righe sono conformi.
+    Senza righe serve il rapporto allegato. Se conforme chiude anche la manutenzione
+    programmata di qualifica (``occorrenza`` o quella aperta sulla macchina).
     """
     from ..models_mpq import QualificaMacchina, VerificaMacchina, VerificaMacchinaMisura
 
+    righe = list(righe)
+    if not righe and not documento:
+        raise VerificaNonValida("Servono le misure o il rapporto allegato: una verifica vuota non vale come prova.")
+    if strumento_scadenza and strumento_scadenza < data:
+        raise VerificaNonValida(f"La taratura dello strumento era scaduta il {strumento_scadenza:%d-%m-%Y}.")
+    autore = user if getattr(user, "is_authenticated", False) else None
     with transaction.atomic():
         ver = VerificaMacchina.objects.create(
             qualifica=qm, tipo=tipo, data=data, eseguita_da=eseguita_da[:150], note=note,
-            registrato_da=user if getattr(user, "is_authenticated", False) else None,
+            strumento=strumento[:150], strumento_certificato=strumento_certificato[:120],
+            strumento_scadenza=strumento_scadenza, registrato_da=autore,
         )
         if documento:
             ver.documento = documento
@@ -270,33 +290,223 @@ def registra_verifica(qm, *, tipo, data, righe, eseguita_da="", note="", documen
             )
             if not v["conforme"]:
                 esito_ok = False
-                non_conformi.append(par.nome)
+                if par.nome not in non_conformi:
+                    non_conformi.append(par.nome)
         ver.esito = VerificaMacchina.ESITO_OK if esito_ok else VerificaMacchina.ESITO_KO
         ver.save()
 
         precedente_ok = (qm.verifiche.filter(esito=VerificaMacchina.ESITO_OK, data__lt=data)
                          .order_by("-data").values_list("data", flat=True).first())
-        if esito_ok:
-            qm.stato = QualificaMacchina.STATO_QUALIFICATA
-            qm.data_qualifica = data
-            qm.data_scadenza = None
-            if qm.frequenza_mesi is None:
-                qm.frequenza_mesi = qm.processo.frequenza_macchine_mesi
-            qm.motivo_stato = ""
-        else:
-            qm.stato = QualificaMacchina.STATO_SOSPESA
-            qm.motivo_stato = (f"Verifica del {data:%d-%m-%Y} non conforme: "
-                               + ", ".join(non_conformi))[:255]
-        qm.aggiornato_da = user if getattr(user, "is_authenticated", False) else None
-        qm.save()
+        # Una verifica vecchia caricata in ritardo resta nello storico ma non cambia lo stato
+        # deciso da una verifica più recente.
+        superata = qm.verifiche.filter(data__gt=data).exists()
+        if not superata:
+            if esito_ok:
+                qm.stato = QualificaMacchina.STATO_QUALIFICATA
+                qm.data_qualifica = data
+                qm.data_scadenza = None
+                if qm.frequenza_mesi is None:
+                    qm.frequenza_mesi = qm.processo.frequenza_macchine_mesi
+                qm.motivo_stato = ""
+            else:
+                qm.stato = QualificaMacchina.STATO_SOSPESA
+                qm.motivo_stato = (f"Verifica del {data:%d-%m-%Y} non conforme: "
+                                   + ", ".join(non_conformi))[:255]
+            qm.aggiornato_da = autore
+            qm.save()
         _log(qm.processo, f"Verifica macchina {qm.asset.asset_tag}: "
              + ("conforme" if esito_ok else "NON conforme"),
              ver.get_tipo_display() + (f" · {', '.join(non_conformi)}" if non_conformi else ""),
              user=user)
-    if not esito_ok:
+        if esito_ok:
+            _chiudi_scadenza(ver, occorrenza, user=user)
+            if not superata:
+                dopo = interventi_dopo(qm)
+                if dopo:
+                    cambia_stato(qm, QualificaMacchina.STATO_DA_VALUTARE, motivo=_motivo_interventi(dopo),
+                                 sistema=True)
+    if not esito_ok and not superata:
         transaction.on_commit(lambda: _notifica_sicura(
             [(qm.pk, qm.motivo_stato, precedente_ok)]))
     return ver
+
+
+# ── Manutenzione programmata di qualifica ────────────────────────────────────
+
+def piani_di_verifica(processo) -> list[int]:
+    """Piani di manutenzione che SONO la verifica di qualifica (requisito «Verifica periodica»)."""
+    from ..models_mpq import RequisitoMacchina
+
+    return list(processo.requisiti_macchina.filter(attivo=True, tipo=RequisitoMacchina.TIPO_VERIFICA,
+                                                   piano__isnull=False).values_list("piano_id", flat=True))
+
+
+def verifica_della_scadenza(occorrenza):
+    """La qualifica da verificare per chiudere questa manutenzione, o None se è una manutenzione normale."""
+    from ..models_mpq import QualificaMacchina, RequisitoMacchina
+
+    return (QualificaMacchina.objects
+            .filter(asset_id=occorrenza.asset_id, processo__requisiti_macchina__piano_id=occorrenza.plan_id,
+                    processo__requisiti_macchina__attivo=True,
+                    processo__requisiti_macchina__tipo=RequisitoMacchina.TIPO_VERIFICA)
+            .exclude(stato=QualificaMacchina.STATO_RITIRATA)
+            .select_related("processo", "asset").order_by("processo_id").distinct().first())
+
+
+def _chiudi_scadenza(ver, occorrenza, *, user=None):
+    """Collega la verifica conforme alla sua manutenzione programmata e, se aperta, la chiude.
+
+    Verifica di una manutenzione già registrata (caricata in ritardo): si collega soltanto.
+    """
+    from django.core.files.base import ContentFile
+
+    from assets.models import MaintenanceOccurrence, MaintenanceOccurrenceAttachment
+    from assets.services import maintenance_domain
+
+    qm = ver.qualifica
+    if occorrenza is None:
+        base = MaintenanceOccurrence.objects.filter(asset_id=qm.asset_id, plan_id__in=piani_di_verifica(qm.processo))
+        fatte = base.filter(status=MaintenanceOccurrence.STATUS_DONE)
+        occorrenza = fatte.filter(completed_on=ver.data).order_by("-pk").first()
+        if occorrenza is None and not fatte.filter(completed_on__gt=ver.data).exists():
+            occorrenza = (base.filter(status=MaintenanceOccurrence.STATUS_OPEN)
+                          .select_related("plan", "asset", "assignment").order_by("due_date", "pk").first())
+    if occorrenza is None:
+        return
+    ver.occorrenza = occorrenza
+    ver.save(update_fields=["occorrenza"])
+    nome, contenuto = _rapporto(ver)
+    MaintenanceOccurrenceAttachment.objects.create(
+        occurrence=occorrenza, file=ContentFile(contenuto, name=nome), original_name=nome[:255],
+        notes="Verifica di qualifica della macchina",
+        uploaded_by=user if getattr(user, "is_authenticated", False) else None)
+    if occorrenza.status == MaintenanceOccurrence.STATUS_OPEN:
+        maintenance_domain.complete_occurrence(
+            occorrenza, completed_on=ver.data, user=user, con_verifica=True,
+            notes=f"Verifica di qualifica «{qm.processo.nome}» conforme.")
+        if occorrenza.work_order_id:
+            maintenance_domain.close_workorder_if_complete(occorrenza.work_order, user=user)
+
+
+def _rapporto(ver) -> tuple[str, bytes]:
+    """Rapporto firmato se caricato, altrimenti quello generato dal portale."""
+    if ver.documento:
+        ver.documento.open("rb")
+        try:
+            return ver.documento_nome_originale or ver.documento.name.rsplit("/", 1)[-1], ver.documento.read()
+        finally:
+            ver.documento.close()
+    from .mpq_rapporto import pdf_verifica
+
+    contenuto, nome = pdf_verifica(ver)
+    return nome, contenuto
+
+
+# ── Interventi dopo l'ultima verifica ────────────────────────────────────────
+
+_DATA_NEL_NOME = re.compile(r"(?<!\d)(\d{2})[-_.](\d{2})[-_.](\d{4})(?!\d)")
+
+
+def data_rapporto(documento):
+    """Data dell'intervento di un rapporto: quella del documento o l'ultima scritta nel nome del file."""
+    if documento.document_date:
+        return documento.document_date
+    for g, m, a in reversed(_DATA_NEL_NOME.findall(documento.original_name or "")):
+        try:
+            return date(int(a), int(m), int(g))
+        except ValueError:
+            continue
+    return None
+
+
+def base_interventi(qm):
+    """Giorno dopo il quale un intervento non è ancora coperto da una verifica o da una valutazione.
+
+    Senza verifiche registrate vale l'ultima esecuzione della manutenzione di qualifica.
+    """
+    from assets.models import MaintenanceOccurrence
+
+    from ..models_mpq import VerificaMacchina
+
+    ultima = (qm.verifiche.filter(esito=VerificaMacchina.ESITO_OK).order_by("-data")
+              .values_list("data", flat=True).first()) or qm.data_qualifica
+    if ultima is None:
+        ultima = (MaintenanceOccurrence.objects
+                  .filter(asset_id=qm.asset_id, plan_id__in=piani_di_verifica(qm.processo),
+                          status=MaintenanceOccurrence.STATUS_DONE)
+                  .order_by("-completed_on").values_list("completed_on", flat=True).first())
+    date_note = [d for d in (ultima, qm.interventi_valutati_al) if d]
+    return max(date_note) if ultima else None
+
+
+def interventi_dopo(qm, dal=None) -> list[dict]:
+    """Interventi sulla macchina fatti dopo ``dal`` (predefinito: ultima verifica o valutazione).
+
+    OdL non programmati chiusi, ticket straordinari conclusi e rapporti d'intervento caricati
+    fra i documenti dell'asset (con una data: nel documento o nel nome del file).
+    """
+    from assets.models import AssetDocument, WorkOrder
+    from assets.services.lavori_ticket import ticket_straordinari
+
+    dal = dal or base_interventi(qm)
+    if dal is None:
+        return []
+    out = []
+    for odl in WorkOrder.objects.filter(asset_id=qm.asset_id, status=WorkOrder.STATUS_DONE,
+                                        closed_at__isnull=False, closed_at__date__gt=dal):
+        if odl_chiede_valutazione(odl):
+            out.append({"data": timezone.localtime(odl.closed_at).date(), "tipo": "Intervento",
+                        "titolo": odl.title, "oggetto": odl})
+    for t in ticket_straordinari().filter(asset_id=qm.asset_id, closed_at__date__gt=dal):
+        out.append({"data": timezone.localtime(t.closed_at).date(), "tipo": "Ticket",
+                    "titolo": f"{t.numero_ticket} {t.titolo}", "oggetto": t})
+    for doc in AssetDocument.objects.filter(asset_id=qm.asset_id, category=AssetDocument.CATEGORY_INTERVENTI):
+        quando = data_rapporto(doc)
+        if quando and quando > dal:
+            out.append({"data": quando, "tipo": "Rapporto d'intervento", "titolo": doc.original_name, "oggetto": doc})
+    return sorted(out, key=lambda x: x["data"])
+
+
+def _motivo_interventi(interventi) -> str:
+    ultimo = interventi[-1]
+    altri = f" (e altri {len(interventi) - 1})" if len(interventi) > 1 else ""
+    return (f"Intervento del {ultimo['data']:%d-%m-%Y}{altri} dopo la verifica: valutare se serve la "
+            f"riqualifica. {ultimo['tipo']}: {ultimo['titolo']}")[:255]
+
+
+def su_rapporto_caricato(documento):
+    """Rapporto d'intervento caricato su una macchina qualificata → «Da valutare», se più recente della verifica."""
+    from ..models_mpq import QualificaMacchina
+
+    quando = data_rapporto(documento) or timezone.localdate()
+    toccate = []
+    for qm in (QualificaMacchina.objects.filter(asset_id=documento.asset_id,
+                                                stato__in=QualificaMacchina.STATI_OPERATIVI)
+               .select_related("processo", "asset")):
+        # Conta la verifica, non l'ultima valutazione: un rapporto arrivato dopo non è stato valutato.
+        dal = (qm.verifiche.filter(esito="OK").order_by("-data").values_list("data", flat=True).first()
+               or qm.data_qualifica)
+        if dal is None or quando > dal:
+            cambia_stato(qm, QualificaMacchina.STATO_DA_VALUTARE, sistema=True, motivo=_motivo_interventi(
+                [{"data": quando, "tipo": "Rapporto d'intervento", "titolo": documento.original_name}]))
+            toccate.append(qm)
+    return toccate
+
+
+def _documento_salvato(sender, instance, created=False, raw=False, **kwargs):
+    if raw or not created or instance.category != sender.CATEGORY_INTERVENTI:
+        return
+    pk = instance.pk
+
+    def _dopo():
+        doc = sender.objects.filter(pk=pk).first()
+        if doc is not None:
+            try:
+                su_rapporto_caricato(doc)
+            except Exception:
+                logger.exception("Qualifiche macchina non aggiornate dopo il documento %s", pk)
+
+    transaction.on_commit(_dopo)
 
 
 def periodo_da_riesaminare(verifica):
@@ -470,9 +680,10 @@ def _ticket_cambiato(sender, instance, created=False, raw=False, **kwargs):
 def collega_segnali():
     from django.db.models.signals import post_save, pre_save
 
-    from assets.models import WorkOrder
+    from assets.models import AssetDocument, WorkOrder
     from tickets.models import TicketStatoLog
 
+    post_save.connect(_documento_salvato, sender=AssetDocument, dispatch_uid="mpq_rapporto_caricato")
     post_save.connect(_ticket_cambiato, sender=TicketStatoLog, dispatch_uid="mpq_ticket_concluso")
 
     pre_save.connect(_ricorda_stato_odl, sender=WorkOrder, dispatch_uid="mpq_odl_ricorda_stato")

@@ -233,7 +233,7 @@ class VisteTests(_Base):
         par = self.proc.parametri_verifica.get()
         resp = self.client.post(reverse("anagrafica:mpq_verifica_add", args=[self.qm.pk]), {
             "tipo": "INIZIALE", "data": self.oggi.isoformat(),
-            f"nom_{par.pk}": "1000", f"mis_{par.pk}": "1020",
+            f"nom_{par.pk}": "1000", f"mis_{par.pk}": "1020", "strumento": "Tachimetro sintetico",
         })
         self.assertEqual(resp.status_code, 302)
         self.qm.refresh_from_db()
@@ -252,7 +252,7 @@ class VisteTests(_Base):
         self.qm.data_qualifica = self.oggi
         self.qm.save()
         self.client.post(reverse("anagrafica:mpq_qualifica_macchina_stato", args=[self.qm.pk]),
-                         {"azione": "non_incide"})
+                         {"azione": "non_incide", "motivo": "Solo carter esterno"})
         self.qm.refresh_from_db()
         self.assertEqual(self.qm.stato, QualificaMacchina.STATO_QUALIFICATA)
 

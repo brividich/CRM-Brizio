@@ -74,6 +74,7 @@ from .asset_crud import (  # noqa: F401
     asset_list,
     asset_p11tf12,
     asset_processo_sezione,
+    asset_fascicolo_cliente,
     asset_processo_sezione_export,
     asset_part_145_list,
     assignment_set,

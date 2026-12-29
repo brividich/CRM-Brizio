@@ -2733,6 +2733,12 @@ def occurrence_complete(request: HttpRequest, occurrence_id: int) -> HttpRespons
     if occurrence.status != MaintenanceOccurrence.STATUS_OPEN:
         messages.info(request, "Questa manutenzione risulta gia chiusa.")
         return redirect(back_url)
+    qualifica = domain.qualifica_da_verificare(occurrence)
+    if qualifica is not None:
+        # Qualifica della macchina (es. MOD.161): stesso indirizzo, ma si inseriscono le misure.
+        from anagrafica.views_mpq_qualifiche import pagina_verifica
+
+        return pagina_verifica(request, qualifica, occorrenza=occurrence, back_url=back_url)
 
     if request.method == "POST":
         form = OccurrenceCompletionForm(request.POST, request.FILES, occurrence=occurrence)
@@ -2830,6 +2836,8 @@ def occurrence_quick_complete(request: HttpRequest, occurrence_id: int) -> HttpR
             return HttpResponse("Non hai i permessi per registrare le manutenzioni.", status=403)
         raise PermissionDenied("Non hai i permessi per registrare le manutenzioni.")
     reason = occurrence.quick_complete_block_reason
+    if not reason and domain.qualifica_da_verificare(occurrence) is not None:
+        reason = "e' la verifica di qualifica della macchina: servono le misure"
     if reason:
         if _is_htmx(request):
             return HttpResponse(f"«Fatta oggi» non disponibile: la manutenzione {reason}.", status=409)

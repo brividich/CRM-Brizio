@@ -52,7 +52,8 @@ DOCUMENTI_SGI = [
 BADGE = {v: "ko" for v in ("Scaduta", "Alta", "Mai frequentata", "Non qualificata", "Non trovato nel registro SGI")}
 BADGE.update({v: "warn" for v in ("Entro 30 giorni", "Entro 90 giorni", "Media", "Senza scadenza", "In scadenza",
                                    "Incompleta")})
-BADGE.update({v: "ok" for v in ("Valida", "Illimitata", "Qualificata")})
+BADGE.update({v: "ok" for v in ("Valida", "Illimitata", "Qualificata", "Pronto")})
+BADGE.update({"Da completare": "warn", "Manca": "ko"})
 
 PRIORITA_ALTA = "Alta"
 PRIORITA_MEDIA = "Media"
@@ -694,7 +695,28 @@ def costruisci(*, oggi=None, con_personale: bool = True, con_audit: bool = False
             s_doc.aggiungi([rif.codice, f"{tipi_rif.get(rif.tipo, rif.tipo)} · {p.nome}", rif.note, "", ""],
                            apri_mod128(p))
 
-    sezioni = ([s_aperte, s_scad, s_processi, s_req, s_attr] + ([s_pers, s_form] if con_personale else [])
+    def _prontezza():
+        from . import prontezza_audit
+
+        attive = {(a.legacy_anagrafica_id, a.nominativo_esterno) for a in abilitazioni if a.stato == a.STATO_ATTIVA}
+        ko = set()
+        if abilitazioni:
+            from anagrafica.services.mpq_persone import contesto_processo, stato_persona
+
+            for p in processi:
+                sue = [a for a in abilitazioni if a.processo_id == p.pk and a.stato == a.STATO_ATTIVA
+                       and a.legacy_anagrafica_id and not a.nominativo_esterno]
+                ctx = contesto_processo(p, sue) if sue else None
+                ko |= {a.legacy_anagrafica_id for a in sue if not stato_persona(a, oggi=oggi, contesto=ctx)["operativa"]}
+        return prontezza_audit.sezione_part145(
+            processi=processi, requisiti=requisiti, attrezzature=attrezzature, controlli=controlli, oggi=oggi,
+            scadute=sum(1 for m in manutenzioni if m[3] < oggi), processo_url=apri_mod128,
+            persone=len(attive) if con_personale else None, non_in_regola=len(ko),
+            corsi=len(formazione) + len(formazione_mancante),
+            audit_tipi={au.part145 for au in audit_anno} if con_audit else None)
+
+    s_pronti = _sicuro(avvisi, "Pronti per l'audit", _prontezza, None)
+    sezioni = ([s_aperte] + ([s_pronti] if s_pronti else []) + [s_scad, s_processi, s_req, s_attr] + ([s_pers, s_form] if con_personale else [])
                + ([s_audit] if con_audit else []) + [s_doc])
 
     # ── Riepilogo ────────────────────────────────────────────────────────────
@@ -734,6 +756,7 @@ def costruisci(*, oggi=None, con_personale: bool = True, con_audit: bool = False
     if con_audit:
         riepilogo.append((f"Audit Part 145 {oggi.year}", len(audit_anno)))
     return {"oggi": oggi, "riepilogo": riepilogo, "kpi": kpi, "sezioni": sezioni, "con_personale": con_personale,
+            "processo_principale": next((p for p in processi if p.regime == REGIME_PART145), None),
             "avvisi": avvisi, "dismesse": dismesse, "badge": BADGE,
             "attrezzature": attrezzature, "controlli": controlli, "stati_asset": stati_asset}
 
