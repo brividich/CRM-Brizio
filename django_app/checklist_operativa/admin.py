@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from django.contrib import admin
 
-from .models import ChecklistTaskTemplate, ChiusuraEvento, ChiusuraProposta, ChiusuraVoce
+from .models import ChecklistTaskTemplate, ChiusuraEvento, ChiusuraProposta, ChiusuraVoce, Riaccensione
 
 
 @admin.register(ChecklistTaskTemplate)
@@ -32,3 +32,10 @@ class ChiusuraEventoAdmin(admin.ModelAdmin):
 class ChiusuraPropostaAdmin(admin.ModelAdmin):
     list_display = ("descrizione", "evento", "proposto_da", "stato", "proposto_il")
     list_filter = ("stato",)
+
+
+@admin.register(Riaccensione)
+class RiaccensioneAdmin(admin.ModelAdmin):
+    list_display = ("titolo", "voce", "responsabile", "delega_a", "fatta", "fatta_il")
+    list_filter = ("fatta", "voce__evento")
+    raw_id_fields = ("voce",)

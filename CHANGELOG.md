@@ -9,6 +9,15 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Checklist chiusura: riapertura con deleghe, rimandi e promemoria che non si perdono (29/12/2026)
+- **Riapertura** (`/checklist-operativa/riapertura/`): cosa riaccendere al rientro, chi e entro che ora, in ordine di orario; in rosso le voci scoperte, a parte quelle il cui spegnimento non è mai stato confermato (`checklist_operativa/riapertura.py`, `models.py`, `views.py`, `pages/riapertura.html`).
+- **Chi riaccende si decide alla chiusura**: confermando lo spegnimento si sceglie «Me ne occupo io» o si delega un collega, che deve accettare. Chi risulta assente quel giorno (da Assenze, senza mostrare il tipo) non si può delegare.
+- **Avvisi al rientro**: elenco l'ultimo giorno di lavoro, promemoria almeno un'ora prima, sollecito dopo 15 minuti e ALLARME dopo 30 (soglie nelle impostazioni), anche nella striscia rossa (`core/context_processors.py`).
+- **«Rimanda»**: giorno e motivo obbligatori, al posto di chiudere con «Non serve» una voce ancora da fare.
+- **Promemoria**: continuano dopo l'inizio della chiusura e partono anche se la chiusura nasce il giorno stesso dopo le 7:15 (a Natale non ne era partito nessuno).
+- **Chi gestisce viene avvisato** delle nuove proposte, delle voci senza vice e dei responsabili assenti.
+- Migrazioni `checklist_operativa` 0010 e 0011 (spunta 15 mansioni storiche «Da riaccendere»); serve `collectstatic`. Test: `checklist_operativa/tests_riapertura.py`.
+
 ### Anomalie: meno errori in inserimento (29/12/2026)
 - **Corretto «+ Nuova anomalia» dopo «Dal report CMM»**: riusava l'ultima misura del report credendola vuota, e la descrizione finiva sopra la misura di un'altra quota (`static/anomalie/js/src/apertura_segnalazione.jsx`). Le righe del report ora contano anche nel controllo dei S/N senza anomalia e nella bozza.
 - **Righe doppie**: avviso mentre si scrive a mano una quota già presa dal report sugli stessi S/N; al salvataggio «Togli le righe doppie e salva» o conferma. Le quote già inserite nel controllo si saltano reinserendo il report.

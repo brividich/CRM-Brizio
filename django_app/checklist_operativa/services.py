@@ -42,6 +42,16 @@ def dipendente_di(request):
     return AnagraficaDipendente.objects.filter(utente_id=request.user.id).first()
 
 
+def legacy_id_di(user) -> int | None:
+    """Id a cui mandare la campanella: le notifiche usano l'utente legacy, che può differire da quello Django."""
+    from core.legacy_utils import get_legacy_user
+
+    if user is None:
+        return None
+    legacy = get_legacy_user(user)
+    return legacy.id if legacy is not None else user.pk
+
+
 def voci_da_confermare(dipendente):
     """Voci non confermate di cui la persona è responsabile o vice, negli eventi aperti."""
     if dipendente is None:
@@ -58,17 +68,22 @@ def voci_per_mie_attivita(request, limite: int = 20) -> list[dict]:
     """
     from django.urls import reverse
 
+    from .riapertura import righe_mie_attivita
+
     dipendente = dipendente_di(request)
     if dipendente is None:
         return []
-    righe = []
-    voci = (voci_da_confermare(dipendente).select_related("responsabile")
+    # Prima il rientro: ha un orario, e chi è in ritardo riparte a freddo.
+    righe = righe_mie_attivita(request, limite)
+    voci = (voci_da_confermare(dipendente).select_related("responsabile", "riaccensione")
             .order_by("evento__data_inizio", "ordine", "id")[:limite])
     for voce in voci:
         come_vice = voce.responsabile_id != dipendente.pk
         meta = f"{voce.evento.nome} · inizia il {voce.evento.data_inizio:%d/%m/%Y}"
         if come_vice:
             meta += f" · come vice di {voce.responsabile or 'nessun titolare'}"
+        # Le voci da riaccendere chiedono chi se ne occupa al rientro: si confermano dalla pagina.
+        va_riaccesa = getattr(voce, "riaccensione", None) is not None
         righe.append({
             "code": "Vice" if come_vice else "",
             "title": voce.descrizione[:140],
@@ -76,8 +91,9 @@ def voci_per_mie_attivita(request, limite: int = 20) -> list[dict]:
             "status": "Da confermare",
             "due": voce.evento.data_inizio,
             "url": reverse("checklist_operativa:gestione") + f"?evento={voce.evento_id}",
-            "done_url": reverse("checklist_operativa:conferma", args=[voce.pk]),
-            "done_label": "Confermo",
+            **({} if va_riaccesa else {
+                "done_url": reverse("checklist_operativa:conferma", args=[voce.pk]), "done_label": "Confermo",
+            }),
         })
     return righe
 
@@ -179,7 +195,11 @@ def crea_evento_con_voci(evento: ChiusuraEvento, user=None) -> tuple[ChiusuraEve
     Le due scritture stanno o cadono insieme: un evento senza le sue mansioni
     sarebbe una checklist vuota che nessuno si accorge di dover ripopolare.
     """
+    from .riapertura import giorno_riapertura
+
     evento.creato_da = user
+    if evento.riapertura_il is None:
+        evento.riapertura_il = giorno_riapertura(evento.data_fine)
     evento.save()
     return evento, genera_voci_da_template(evento)
 
@@ -219,6 +239,9 @@ def genera_voci_da_template(evento: ChiusuraEvento) -> int:
     if nuove:
         ChiusuraVoce.objects.bulk_create(nuove)
         _copia_vice_dai_template(evento_bloccato, da_istanziare)
+        from .riapertura import crea_riaccensioni
+
+        crea_riaccensioni(evento_bloccato, da_istanziare)
     return len(nuove)
 
 
@@ -261,6 +284,63 @@ def conferma_voce(voce_id: int, dipendente, note: str = "", esito: str = Chiusur
     voce.conferma(dipendente, note=note, esito=esito)
     voce.chiusura_completata = _completa_se_finita(voce.evento_id)
     return voce
+
+
+@transaction.atomic
+def conferma_con_riaccensione(voce_id: int, dipendente, *, note: str = "", scelta: str = "", delegato=None,
+                              nota_riaccensione: str = "", entro=None) -> tuple[ChiusuraVoce, str]:
+    """Conferma del responsabile (o vice). Se la voce va riaccesa, insieme si decide chi: o passano entrambe o nessuna."""
+    from .riapertura import riaccensione_di, scegli_chi_riaccende
+
+    voce = conferma_voce(voce_id, dipendente, note=note)
+    if riaccensione_di(voce) is None:
+        return voce, ""
+    return voce, scegli_chi_riaccende(voce, dipendente, scelta, delegato=delegato, nota=nota_riaccensione, entro=entro)
+
+
+@transaction.atomic
+def rimanda_voce(voce_id: int, dipendente, giorno, ora, motivo: str) -> ChiusuraVoce:
+    """«Rimanda a…»: la voce resta da fare, con un giorno. Da lì valgono promemoria, sollecito e ALLARME.
+
+    Al ponte di dicembre 2026 il cancello era stato chiuso con «Non serve» e la nota «verrà eseguita
+    sabato»: la voce risultava a posto e nessuno l'ha più controllata.
+    """
+    motivo = (motivo or "").strip()
+    voce = ChiusuraVoce.objects.select_for_update().get(pk=voce_id)
+    _assert_aperta(ChiusuraEvento.objects.get(pk=voce.evento_id))
+    if voce.confermato:
+        raise ChecklistStatoError("La voce è già stata chiusa: ricarica la pagina.")
+    if giorno is None:
+        raise ChecklistStatoError("Scegli il giorno in cui la voce verrà fatta: è obbligatorio.")
+    if not motivo:
+        raise ChecklistStatoError("Scrivi il motivo: è obbligatorio.")
+    voce.da_fare_il, voce.entro_le = giorno, ora
+    if voce.scadenza() <= timezone.now():
+        raise ChecklistStatoError("Il giorno e l'ora scelti sono già passati.")
+    voce.azzera_avvisi_scadenza()
+    voce.note = f"Rimandata da {dipendente}: {motivo}"
+    voce.save()
+    transaction.on_commit(lambda: _notifica_rimando(voce, dipendente, motivo))
+    return voce
+
+
+def _notifica_rimando(voce: ChiusuraVoce, dipendente, motivo: str) -> None:
+    import logging
+
+    from core.notifiche import invia_notifica
+
+    evento = ChiusuraEvento.objects.select_related("creato_da").get(pk=voce.evento_id)
+    try:
+        if evento.creato_da_id:
+            limite = timezone.localtime(voce.scadenza())
+            invia_notifica(
+                legacy_id_di(evento.creato_da), "checklist",
+                f"Chiusura '{evento.nome}': {dipendente} ha rimandato «{voce.descrizione[:80]}» "
+                f"al {limite:%d/%m} entro le {limite:%H:%M}. Motivo: {motivo[:120]}",
+                f"/checklist-operativa/?evento={evento.pk}",
+            )
+    except Exception:
+        logging.getLogger(__name__).exception("Checklist: notifica del rimando non inviata (voce %s)", voce.pk)
 
 
 def segna_eccezione(voce_id: int, dipendente, nota: str, esito: str) -> ChiusuraVoce:
@@ -438,6 +518,42 @@ def decidi_proposta(
     return proposta
 
 
+def avvisa_nuova_proposta(proposta: ChiusuraProposta) -> int:
+    """Notifica e mail a chi gestisce la chiusura: prima una proposta restava in coda senza che nessuno lo sapesse.
+
+    Va a chi ha creato la chiusura della proposta (o l'ultima, se la proposta non ne ha una).
+    """
+    import logging
+
+    from core.accounts.portal_links import portal_link
+    from core.email_utils import email_cta, text_to_html
+    from core.legacy_models import AnagraficaDipendente
+    from core.notifiche import invia_notifica
+
+    evento = proposta.evento or ChiusuraEvento.objects.filter(creato_da__isnull=False).order_by("-creato_il").first()
+    gestore = evento.creato_da if evento is not None else None
+    if gestore is None:
+        return 0
+    path = "/checklist-operativa/configurazione/proposte/"
+    testo = f"Nuova proposta per la checklist di chiusura: «{proposta.descrizione[:200]}» (da {proposta.proposto_da.get_full_name() or proposta.proposto_da})."
+    try:
+        legacy_id = legacy_id_di(gestore)
+        invia_notifica(legacy_id, "checklist", testo[:500], path)
+        scheda = AnagraficaDipendente.objects.filter(utente_id=legacy_id).first()
+        indirizzo = _indirizzo(scheda) or (gestore.email or "").strip()
+        if indirizzo:
+            fragment, link = text_to_html(testo), portal_link(path)
+            if link:
+                fragment += email_cta("Valuta la proposta", link)
+            esito = _manda("Checklist chiusura: nuova proposta da valutare", testo, [indirizzo],
+                           "Checklist chiusura aziendale", fragment)
+            _registra_invio(evento, ChiusuraInvio.TIPO_PROPOSTA, scheda, indirizzo, esito, 1)
+    except Exception:
+        logging.getLogger(__name__).exception("Checklist: avviso della proposta %s non inviato", proposta.pk)
+        return 0
+    return 1
+
+
 # ---------------------------------------------------------------------------
 # Solleciti
 # ---------------------------------------------------------------------------
@@ -578,7 +694,49 @@ def promemoria_gia_partito(evento: ChiusuraEvento, giorno) -> bool:
     return evento.invii.filter(tipo=ChiusuraInvio.TIPO_PROMEMORIA, inviata_il__date=giorno).exists()
 
 
-def invia_promemoria_automatici(oggi=None, dry_run: bool = False, solo_notifiche: bool = False, log=None) -> dict:
+RECUPERO_DOPO_ORE = 3   # chiusura creata a giro del mattino già passato: quanto si aspetta prima del promemoria
+SETTIMANE_DOPO = 4      # solleciti settimanali dopo il rientro, poi basta
+
+
+def giorni_dopo_inizio(evento: ChiusuraEvento) -> list:
+    """I giorni in cui si ricorda ancora a chiusura iniziata: l'indomani, il rientro, poi ogni settimana."""
+    from datetime import timedelta
+
+    if not evento.solleciti_dopo_inizio:
+        return []
+    rientro = evento.riapertura_il or (evento.data_fine or evento.data_inizio) + timedelta(days=1)
+    giorni = {evento.data_inizio + timedelta(days=1), rientro}
+    giorni |= {rientro + timedelta(days=7 * n) for n in range(1, SETTIMANE_DOPO + 1)}
+    return sorted(g for g in giorni if g > evento.data_inizio)
+
+
+def _tocca_oggi(evento: ChiusuraEvento, oggi) -> bool:
+    giorni = (evento.data_inizio - oggi).days
+    return giorni in evento.giorni_promemoria if giorni >= 0 else oggi in giorni_dopo_inizio(evento)
+
+
+def recupera_promemoria(adesso=None) -> dict:
+    """Chiusura creata il giorno stesso, dopo il giro delle 7:15: il promemoria parte comunque, qualche ora dopo.
+
+    A Natale 2026 la chiusura è nata alle 12:20 del primo giorno e nessun promemoria è mai partito.
+    """
+    from datetime import timedelta
+
+    adesso = adesso or timezone.now()
+    oggi = timezone.localdate(adesso)
+    creati = [
+        e.pk for e in ChiusuraEvento.objects.filter(
+            stato=ChiusuraEvento.STATO_APERTA, promemoria_attivi=True, creato_il__lte=adesso - timedelta(hours=RECUPERO_DOPO_ORE),
+            creato_il__gte=adesso - timedelta(hours=24))
+        if timezone.localdate(e.creato_il) == oggi
+    ]
+    if not creati:
+        return {"notifiche": 0, "email": 0, "eventi": 0}
+    return invia_promemoria_automatici(oggi=oggi, solo_eventi=creati)
+
+
+def invia_promemoria_automatici(oggi=None, dry_run: bool = False, solo_notifiche: bool = False, log=None,
+                                solo_eventi=None) -> dict:
     """Promemoria del giorno per tutte le chiusure aperte in arrivo, con le regole di ognuna.
 
     Soglie, on/off e «anche ai vice» stanno sull'evento (scheda evento › Mail e
@@ -594,11 +752,13 @@ def invia_promemoria_automatici(oggi=None, dry_run: bool = False, solo_notifiche
     oggi = oggi or timezone.localdate()
     esito = {"notifiche": 0, "email": 0, "eventi": 0}
     eventi = ChiusuraEvento.objects.filter(
-        stato=ChiusuraEvento.STATO_APERTA, data_inizio__gte=oggi, promemoria_attivi=True,
+        stato=ChiusuraEvento.STATO_APERTA, promemoria_attivi=True,
     )
+    if solo_eventi is not None:
+        eventi = eventi.filter(pk__in=solo_eventi)
     for evento in eventi:
         giorni = (evento.data_inizio - oggi).days
-        if giorni not in evento.giorni_promemoria:
+        if not _tocca_oggi(evento, oggi):
             continue
         if not dry_run and promemoria_gia_partito(evento, oggi):
             log(f"{evento}: promemoria di oggi già partito")
@@ -640,7 +800,7 @@ def prossimo_promemoria(evento: ChiusuraEvento, oggi=None):
     if evento.is_chiusa or not evento.promemoria_attivi:
         return None
     oggi = oggi or timezone.localdate()
-    date = sorted(evento.data_inizio - timedelta(days=g) for g in evento.giorni_promemoria)
+    date = sorted([evento.data_inizio - timedelta(days=g) for g in evento.giorni_promemoria] + giorni_dopo_inizio(evento))
     for giorno in date:
         if giorno > oggi or (giorno == oggi and not promemoria_gia_partito(evento, oggi)):
             return giorno

@@ -14,6 +14,9 @@ urlpatterns = [
     path("diretta/", views.diretta, name="diretta"),
     path("diretta/<int:pk>/parziale/", views.diretta_parziale, name="diretta_parziale"),
 
+    path("riapertura/", views.riapertura, name="riapertura"),
+    path("riapertura/<int:pk>/azione/", views.riaccensione_azione, name="riaccensione"),
+
     path("configurazione/", views.configurazione_home, name="configurazione"),
     path("configurazione/task/nuovo/", views.configurazione_task_edit, name="task_nuovo"),
     path("configurazione/task/<int:pk>/modifica/", views.configurazione_task_edit, name="task_modifica"),
@@ -23,6 +26,7 @@ urlpatterns = [
     path("configurazione/eventi/<int:pk>/", views.configurazione_evento_detail, name="evento_detail"),
     path("configurazione/eventi/<int:pk>/chiudi/", views.configurazione_evento_chiudi, name="evento_chiudi"),
     path("configurazione/eventi/<int:pk>/riapri/", views.configurazione_evento_riapri, name="evento_riapri"),
+    path("configurazione/eventi/<int:pk>/riapertura/", views.configurazione_evento_riapertura, name="evento_riapertura"),
     path("configurazione/eventi/<int:pk>/sollecita/", views.configurazione_evento_sollecita, name="evento_sollecita"),
     path("configurazione/eventi/<int:pk>/avvisi/", views.configurazione_evento_avvisi, name="evento_avvisi"),
     path("configurazione/eventi/<int:pk>/invita/", views.configurazione_evento_invita, name="evento_invita"),

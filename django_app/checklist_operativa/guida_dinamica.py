@@ -74,6 +74,10 @@ def _spiegazioni_comuni(evento=None) -> list[Spiegazione]:
                     promemoria),
         Spiegazione("In diretta", "Avanzamento della chiusura in sola lettura, con chi è indietro in cima: si "
                     "aggiorna da solo.", f"ogni {AGGIORNA_DIRETTA} secondi"),
+        Spiegazione("Riapertura", "Cosa riaccendere al rientro, chi e entro che ora. Chi conferma lo spegnimento se ne "
+                    "occupa o delega un collega, che deve accettare. In rosso le voci scoperte."),
+        Spiegazione("Rimanda", "La voce resta da confermare con un nuovo giorno e i suoi avvisi: si usa al posto di "
+                    "«Non serve» quando l'attività va comunque fatta."),
         Spiegazione("Da fare il / ALLARME", "Una voce con giorno e ora riceve il promemoria la mattina; se dopo "
                     "l'orario non è confermata parte il sollecito e poi l'ALLARME (mail con la fascia rossa, notifica "
                     "rossa, striscia rossa in cima a ogni pagina, Teams se impostato). Dall'orario passato la riga è rossa.",
