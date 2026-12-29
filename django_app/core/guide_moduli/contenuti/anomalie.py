@@ -120,8 +120,10 @@ GUIDA = {
                       "messaggio in un compito con scadenza; «Parlane» cita una quota CMM o una sezione. I «Messaggi rapidi» "
                       "scrivono una frase pronta; «Rispondi» nella mail apre la conversazione senza accesso (link personale, "
                       "14 giorni, una risposta)."),
-                ("p", "Il menu «Vista» delle colonne Ordini (Elenco, Coda di lavoro, Per capocommessa, Tabella) e "
+                ("p", "Il menu «Vista» delle colonne Ordini (Elenco, Coda di lavoro, Per capocommessa, Per controllore, Tabella) e "
                       "Anomalie (Per S/N, Per stato, Percorso, Per ruolo, Tabella, Pezzi) cambia il modo di vederle. "
+                      "«Per controllore» raggruppa per chi ha inserito le anomalie, con quante ne ha aperte: aprendo un OP da lì "
+                      "si vedono solo le sue («Solo di … ✕» toglie il filtro). Il nome del controllore si trova anche dalla ricerca. "
                       "«Per S/N» divide l'OP per fase di controllo, la più recente in alto, con controllore e caporeparto; "
                       "«Pezzi» ha una riga per S/N e una colonna per fase. Le sezioni si chiudono con un clic sul titolo. "
                       "«Registro attività» (amministratori e «Supervisori») elenca in frasi chi ha fatto cosa: "

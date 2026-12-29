@@ -348,10 +348,15 @@ SEZIONI: list[dict] = [
                   "nel browser. La linguetta «‹» sul bordo destro delle colonne Ordini e Anomalie le chiude in una "
                   "striscia verticale e il dettaglio si allarga; un clic sulla striscia le riapre (la scelta resta nel "
                   "browser)."),
+            ("p", "La ricerca sopra gli ordini trova anche il nome del controllore, in qualunque ordine (cognome o nome prima): "
+                  "con «Con aperte» conta solo chi ha anomalie aperte su quell'OP. Anche la ricerca della colonna Anomalie trova il "
+                  "nome di chi le ha inserite."),
             ("ul", [
                 "Ordini — «Elenco»: le righe compatte di sempre. «Coda di lavoro»: prima gli OP con anomalie in carico a te, "
                 "dal più fermo (giorni dall'ultima modifica della più vecchia, in arancione da 3 giorni). «Per "
-                "capocommessa»: gli OP raggruppati per capocommessa. «Tabella»: OP, P/N, capocommessa, CAR, da "
+                "capocommessa»: gli OP raggruppati per capocommessa. «Per controllore»: chi ha inserito le anomalie, con quante "
+                "ne ha aperte e da decidere; un clic sul nome apre i suoi OP, e aprendone uno vedi solo le sue anomalie («Solo di "
+                "… ✕» le rimostra tutte). «Tabella»: OP, P/N, capocommessa, CAR, da "
                 "decidere, in corso, chiuse, tue e «Ferma da», ordinabile cliccando l'intestazione.",
                 "Anomalie — «Per S/N»: una sezione per fase di controllo, la più recente in alto («Nuova» finché ha anomalie da "
                 "decidere), con controllore, data e caporeparto; «Senza fase» raccoglie le segnalazioni fatte fuori da un "

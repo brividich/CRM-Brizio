@@ -3548,6 +3548,68 @@ def legacy_apertura_anomalie_redirect(request):
     return redirect(f"{reverse('gestione_anomalie_page')}?view=apertura_anomalie")
 
 
+# Anomalia aperta (alias ``a``) su cui il capocommessa non ha ancora deciso.
+def _sql_caso_da_decidere() -> str:
+    return f"""CASE WHEN a.id IS NOT NULL AND COALESCE(a.chiudere, 0) = 0
+                      AND COALESCE(a.aprire_rdc, 0) = 0 AND COALESCE(a.segnalare_cliente, 0) = 0
+                      AND LOWER(LTRIM(RTRIM(COALESCE(CAST(a.avanzamento AS NVARCHAR(200)), '')))) IN ('', 'in attesa')
+                      AND LTRIM(RTRIM(COALESCE(CAST(a.note_capocommessa AS NVARCHAR(200)), ''))) = ''
+                 THEN 1
+                 WHEN a.id IS NOT NULL AND COALESCE(a.chiudere, 0) = 0
+                      AND LOWER(LTRIM(RTRIM(COALESCE(CAST(a.avanzamento AS NVARCHAR(200)), '')))) = '{_SQL_INFO}'
+                 THEN 1 ELSE 0 END"""
+
+
+def _nomi_utenti_legacy(ids) -> dict[int, str]:
+    ids = {int(i) for i in ids if i}
+    if not ids:
+        return {}
+    return {uid: str(nome or "").strip() for uid, nome in UtenteLegacy.objects.filter(id__in=ids).values_list("id", "nome")}
+
+
+def _controllori_per_op() -> tuple[dict[str, list[dict]], dict[str, list[dict]]]:
+    """Chi ha inserito le anomalie di ogni OP, con quante sono (tutte, aperte, da decidere): per ``op_lookup_id`` e,
+    dove manca, per titolo in minuscolo. Stesso aggancio dei conteggi di ``_ordini_payload``."""
+    per_id: dict[str, list[dict]] = {}
+    per_titolo: dict[str, list[dict]] = {}
+    if "created_by_user_id" not in (legacy_table_columns("anomalie") or set()):
+        return per_id, per_titolo
+    righe = _fetch_all_dict(f"""
+        SELECT t.op_id, t.op, t.uid, COUNT(*) AS totale, SUM(t.aperta) AS aperte, SUM(t.da_decidere) AS da_decidere
+        FROM (
+            SELECT a.op_lookup_id AS op_id,
+                   CASE WHEN a.op_lookup_id IS NULL THEN LOWER(CAST(a.ex_op_nominativo AS NVARCHAR(200))) ELSE '' END AS op,
+                   a.created_by_user_id AS uid,
+                   CASE WHEN COALESCE(a.chiudere, 0) = 0 THEN 1 ELSE 0 END AS aperta,
+                   {_sql_caso_da_decidere()} AS da_decidere
+            FROM anomalie a WHERE a.created_by_user_id IS NOT NULL
+        ) t
+        GROUP BY t.op_id, t.op, t.uid
+    """)
+    nomi = _nomi_utenti_legacy(r.get("uid") for r in righe)
+    for r in righe:
+        nome = nomi.get(int(r["uid"]))
+        if not nome:
+            continue
+        voce = {"id": int(r["uid"]), "nome": nome, "totale": int(r.get("totale") or 0),
+                "aperte": int(r.get("aperte") or 0), "da_decidere": int(r.get("da_decidere") or 0)}
+        if r.get("op_id") is not None:
+            per_id.setdefault(str(r["op_id"]), []).append(voce)
+        else:
+            per_titolo.setdefault(str(r.get("op") or "").strip(), []).append(voce)
+    return per_id, per_titolo
+
+
+def _unisci_controllori(*elenchi) -> list[dict]:
+    """Un controllore una volta sola: sullo stesso OP può avere anomalie agganciate per id e per titolo."""
+    uniti: dict[int, dict] = {}
+    for voce in (v for elenco in elenchi for v in elenco or []):
+        gia = uniti.setdefault(voce["id"], {"id": voce["id"], "nome": voce["nome"], "totale": 0, "aperte": 0, "da_decidere": 0})
+        for k in ("totale", "aperte", "da_decidere"):
+            gia[k] += voce[k]
+    return sorted(uniti.values(), key=lambda v: v["nome"].casefold())
+
+
 def _ordini_payload(request, *, per_apertura: bool):
     """Elenco OP con i conteggi delle anomalie.
 
@@ -3610,14 +3672,7 @@ def _ordini_payload(request, *, per_apertura: bool):
             op.stato,
             COUNT(a.id) AS anomalie_count,
             SUM(CASE WHEN a.id IS NOT NULL AND COALESCE(a.chiudere, 0) = 0 THEN 1 ELSE 0 END) AS anomalie_aperte_count,
-            SUM(CASE WHEN a.id IS NOT NULL AND COALESCE(a.chiudere, 0) = 0
-                      AND COALESCE(a.aprire_rdc, 0) = 0 AND COALESCE(a.segnalare_cliente, 0) = 0
-                      AND LOWER(LTRIM(RTRIM(COALESCE(CAST(a.avanzamento AS NVARCHAR(200)), '')))) IN ('', 'in attesa')
-                      AND LTRIM(RTRIM(COALESCE(CAST(a.note_capocommessa AS NVARCHAR(200)), ''))) = ''
-                 THEN 1
-                 WHEN a.id IS NOT NULL AND COALESCE(a.chiudere, 0) = 0
-                      AND LOWER(LTRIM(RTRIM(COALESCE(CAST(a.avanzamento AS NVARCHAR(200)), '')))) = '{_SQL_INFO}'
-                 THEN 1 ELSE 0 END) AS anomalie_da_decidere_count,
+            SUM({_sql_caso_da_decidere()}) AS anomalie_da_decidere_count,
             SUM(CASE WHEN a.id IS NOT NULL AND COALESCE(a.chiudere, 0) = 0
                       AND (COALESCE(a.aprire_rdc, 0) = 1 OR COALESCE(a.segnalare_cliente, 0) = 1)
                  THEN 1 ELSE 0 END) AS anomalie_rdc_cliente_count,
@@ -3714,6 +3769,15 @@ def _ordini_payload(request, *, per_apertura: bool):
         except Exception:
             logger.warning("anomalie: messaggi non letti per OP non contati", exc_info=True)
 
+    # Chi ha inserito le anomalie: vista «Per controllore» e ricerca per nome (solo Gestione).
+    contr_id: dict[str, list[dict]] = {}
+    contr_titolo: dict[str, list[dict]] = {}
+    if not per_apertura:
+        try:
+            contr_id, contr_titolo = _controllori_per_op()
+        except Exception:
+            logger.warning("anomalie: controllori per OP non letti", exc_info=True)
+
     result = []
     for r in rows:
         capo = _row_capocommessa(r)
@@ -3761,6 +3825,7 @@ def _ordini_payload(request, *, per_apertura: bool):
             item["can_edit"] = True
         if not per_apertura:
             item_id_s = str(r.get("item_id") or "").strip()
+            item["controllori"] = _unisci_controllori(contr_id.get(item_id_s), contr_titolo.get(titolo_l))
             item["can_modifica_op"] = item_id_s in modificabili or _puo_modifica_op(
                 request, {"item_id": item_id_s, "title": r.get("op_title"), "capocomessa": capo, "incaricato": car},
                 extra=modifica_extra, affidati=op_affidati_a_me)
@@ -4221,6 +4286,10 @@ def api_anomalie(request):
         autori = {r.get("id"): r.get("created_by_user_id") for r in unique_rows}
         payload_rows = _serialize_anomalie_rows(unique_rows)
         _arricchisci_con_blocchi(payload_rows)
+        nomi_autori = _nomi_utenti_legacy(autori.values())
+        for r in payload_rows:
+            r["autore_id"] = autori.get(r.get("local_id"))
+            r["inserita_da"] = nomi_autori.get(r["autore_id"], "")
         _segna_riapribili(request, payload_rows, op_title, autori)
         _segna_serve_azione(payload_rows)
         _segna_dove_pezzi_terzista(payload_rows)
