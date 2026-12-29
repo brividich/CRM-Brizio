@@ -47,11 +47,14 @@ class ChecklistTaskTemplateForm(forms.ModelForm):
         model = ChecklistTaskTemplate
         fields = [
             "descrizione", "responsabile", "vice_responsabili",
-            "reparto", "ordine", "attivo", "note",
+            "reparto", "ordine", "attivo",
+            "da_riaccendere", "riaccensione_testo", "riaccensione_anticipo_min", "note",
         ]
         widgets = {
             "descrizione": forms.Textarea(attrs={"rows": 2, "class": "hub-input"}),
             "ordine": forms.NumberInput(attrs={"class": "hub-input"}),
+            "riaccensione_testo": forms.TextInput(attrs={"class": "hub-input", "placeholder": "Es. Riaccendere la caldaia della mensa"}),
+            "riaccensione_anticipo_min": forms.NumberInput(attrs={"class": "hub-input", "min": 0, "max": 2880, "step": 15}),
             "note": forms.Textarea(attrs={"rows": 2, "class": "hub-input"}),
         }
 
@@ -61,6 +64,8 @@ class ChecklistTaskTemplateForm(forms.ModelForm):
         self.fields["responsabile"].required = False
         self.fields["responsabile"].widget.attrs["class"] = "hub-select"
         self.fields["attivo"].widget.attrs["class"] = "hub-checkbox"
+        self.fields["da_riaccendere"].widget.attrs["class"] = "hub-checkbox"
+        self.fields["riaccensione_anticipo_min"].required = False
         _prepara_vice(self)
         # Reparti dal catalogo di anagrafica: i disattivati restano fuori, ma se
         # una mansione ne ha già uno disattivato lo si continua a vedere invece
@@ -74,10 +79,23 @@ class ChecklistTaskTemplateForm(forms.ModelForm):
         self.fields["reparto"].empty_label = "— nessun reparto —"
         self.fields["reparto"].widget.attrs["class"] = "hub-select"
 
+    def clean_riaccensione_anticipo_min(self):
+        minuti = self.cleaned_data.get("riaccensione_anticipo_min") or 0
+        if minuti > 2880:
+            raise forms.ValidationError("Al massimo 2880 minuti (2 giorni).")
+        return minuti
+
     def clean(self):
         cd = super().clean()
         _valida_vice(self)
         return cd
+
+
+def _valida_riapertura(form, data_inizio, data_fine) -> None:
+    giorno = form.cleaned_data.get("riapertura_il")
+    ultimo = data_fine or data_inizio
+    if giorno and ultimo and giorno <= ultimo:
+        form.add_error("riapertura_il", "La riapertura deve venire dopo la fine della chiusura.")
 
 
 class ChiusuraEventoForm(forms.ModelForm):
@@ -88,20 +106,62 @@ class ChiusuraEventoForm(forms.ModelForm):
 
     class Meta:
         model = ChiusuraEvento
-        fields = ["nome", "data_inizio", "data_fine", "note", "avvisa_creatore", "avvisa_coinvolti"]
+        fields = ["nome", "data_inizio", "data_fine", "riapertura_il", "riapertura_ora", "note", "avvisa_creatore", "avvisa_coinvolti"]
         widgets = {
             "nome": forms.TextInput(attrs={"class": "hub-input", "placeholder": "Es. Ferie estive 2026"}),
             "data_inizio": forms.DateInput(attrs={"class": "hub-input", "type": "date"}, format="%Y-%m-%d"),
             "data_fine": forms.DateInput(attrs={"class": "hub-input", "type": "date"}, format="%Y-%m-%d"),
+            "riapertura_il": forms.DateInput(attrs={"class": "hub-input", "type": "date"}, format="%Y-%m-%d"),
+            "riapertura_ora": forms.TimeInput(attrs={"class": "hub-input", "type": "time"}, format="%H:%M"),
             "note": forms.Textarea(attrs={"rows": 2, "class": "hub-input"}),
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["riapertura_ora"].required = False
+
+    def clean_riapertura_ora(self):
+        return self.cleaned_data.get("riapertura_ora") or ChiusuraEvento._meta.get_field("riapertura_ora").default
 
     def clean(self):
         cd = super().clean()
         data_inizio, data_fine = cd.get("data_inizio"), cd.get("data_fine")
         if data_inizio and data_fine and data_fine < data_inizio:
             self.add_error("data_fine", "La data di fine non può precedere la data di inizio.")
+        _valida_riapertura(self, data_inizio, data_fine)
         return cd
+
+
+class RiaperturaForm(forms.ModelForm):
+    """Giorno e ora del rientro, cambiati dalla pagina Riapertura."""
+
+    class Meta:
+        model = ChiusuraEvento
+        fields = ["riapertura_il", "riapertura_ora"]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["riapertura_il"].required = True
+
+    def clean(self):
+        cd = super().clean()
+        _valida_riapertura(self, self.instance.data_inizio, self.instance.data_fine)
+        return cd
+
+
+class SceltaRiaccensioneForm(forms.Form):
+    """Chi riaccende al rientro: alla conferma dello spegnimento e per una delega successiva."""
+
+    riaccende = forms.ChoiceField(choices=[("io", "Me ne occupo io"), ("delega", "Delego un collega")], required=False)
+    delegato = forms.ModelChoiceField(queryset=AnagraficaDipendente.objects.none(), required=False)
+    nota_riaccensione = forms.CharField(required=False, max_length=500)
+    entro = forms.DateTimeField(required=False, input_formats=["%Y-%m-%dT%H:%M"])
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        campo = self.fields["delegato"]
+        campo.queryset = _responsabili_queryset()
+        campo.empty_label = "Scegli il collega…"
 
 
 class ChiusuraMailForm(forms.ModelForm):
@@ -110,7 +170,7 @@ class ChiusuraMailForm(forms.ModelForm):
     class Meta:
         model = ChiusuraEvento
         fields = [
-            "promemoria_attivi", "promemoria_giorni", "promemoria_ai_vice",
+            "promemoria_attivi", "promemoria_giorni", "promemoria_ai_vice", "solleciti_dopo_inizio",
             "avvisa_creatore", "avvisa_coinvolti", "avvisa_altri", "avvisa_indirizzi",
         ]
         widgets = {
@@ -155,6 +215,10 @@ class ChiusuraMailForm(forms.ModelForm):
 
 
 class ChiusuraVoceForm(forms.ModelForm):
+    da_riaccendere = forms.BooleanField(
+        required=False, label="Da riaccendere al rientro (compare nella checklist di riapertura)",
+    )
+
     class Meta:
         model = ChiusuraVoce
         fields = ["descrizione", "responsabile", "vice_responsabili", "ordine", "note"]
@@ -170,6 +234,8 @@ class ChiusuraVoceForm(forms.ModelForm):
         self.fields["responsabile"].required = False
         self.fields["responsabile"].widget.attrs["class"] = "hub-select"
         _prepara_vice(self)
+        if self.instance.pk:
+            self.fields["da_riaccendere"].initial = hasattr(self.instance, "riaccensione")
 
     def clean(self):
         cd = super().clean()
@@ -200,7 +266,7 @@ class ChecklistImpostazioniForm(forms.ModelForm):
         model = ChecklistImpostazioni
         fields = [
             "scadenze_attive", "ora_promemoria", "ora_se_manca", "sollecito_dopo_min", "allarme_dopo_min",
-            "allarme_ripeti_min", "allarme_max", "allarme_al_creatore", "allarme_altri", "allarme_indirizzi",
+            "allarme_ripeti_min", "allarme_max", "riapertura_sollecito_min", "riapertura_allarme_min", "allarme_al_creatore", "allarme_altri", "allarme_indirizzi",
             "teams_endpoint", "telegram_attivo",
         ]
         widgets = {
@@ -209,6 +275,8 @@ class ChecklistImpostazioniForm(forms.ModelForm):
             "sollecito_dopo_min": forms.NumberInput(attrs={"class": "hub-input", "min": 5, "max": 1440}),
             "allarme_dopo_min": forms.NumberInput(attrs={"class": "hub-input", "min": 5, "max": 2880}),
             "allarme_ripeti_min": forms.NumberInput(attrs={"class": "hub-input", "min": 0, "max": 1440}),
+            "riapertura_sollecito_min": forms.NumberInput(attrs={"class": "hub-input", "min": 5, "max": 1440}),
+            "riapertura_allarme_min": forms.NumberInput(attrs={"class": "hub-input", "min": 5, "max": 1440}),
             "allarme_max": forms.NumberInput(attrs={"class": "hub-input", "min": 1, "max": 50}),
             "allarme_indirizzi": forms.Textarea(attrs={"rows": 2, "class": "hub-input", "placeholder": "es. portineria@esempio.it"}),
         }
@@ -222,6 +290,8 @@ class ChecklistImpostazioniForm(forms.ModelForm):
         campo.help_text = "Es. direzione, portineria, HSE. Tieni premuto CTRL per sceglierne più di uno."
         from automazioni.models import AutomationDeliveryEndpoint
 
+        for nome in ("riapertura_sollecito_min", "riapertura_allarme_min"):
+            self.fields[nome].required = False  # vuoto = resta il valore di prima
         ep = self.fields["teams_endpoint"]
         ep.queryset = AutomationDeliveryEndpoint.objects.filter(is_active=True).order_by("name")
         ep.required = False
@@ -230,11 +300,17 @@ class ChecklistImpostazioniForm(forms.ModelForm):
 
     def clean(self):
         cd = super().clean()
+        for nome in ("riapertura_sollecito_min", "riapertura_allarme_min"):
+            if cd.get(nome) is None and nome not in self.errors:
+                cd[nome] = self.initial.get(nome)
         soll, allarme = cd.get("sollecito_dopo_min"), cd.get("allarme_dopo_min")
         if soll is not None and soll < 5:
             self.add_error("sollecito_dopo_min", "Almeno 5 minuti: i controlli girano ogni 10 minuti.")
         if soll is not None and allarme is not None and allarme <= soll:
             self.add_error("allarme_dopo_min", "L'allarme deve partire dopo il sollecito.")
+        r_soll, r_allarme = cd.get("riapertura_sollecito_min"), cd.get("riapertura_allarme_min")
+        if r_soll is not None and r_allarme is not None and r_allarme <= r_soll:
+            self.add_error("riapertura_allarme_min", "L'allarme deve partire dopo il sollecito.")
         if cd.get("allarme_max") is not None and cd["allarme_max"] < 1:
             self.add_error("allarme_max", "Almeno 1 allarme.")
         return cd

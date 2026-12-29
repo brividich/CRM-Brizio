@@ -44,6 +44,19 @@ class ChecklistTaskTemplate(models.Model):
     )
     attivo = models.BooleanField(default=True)
     note = models.TextField(blank=True, default="")
+    # Riapertura: ciò che si spegne va riacceso. Copiati sulla riaccensione di ogni chiusura.
+    da_riaccendere = models.BooleanField(
+        "Da riaccendere al rientro", default=False,
+        help_text="La mansione compare nella checklist di riapertura e, alla conferma, chiede chi la riaccende.",
+    )
+    riaccensione_testo = models.CharField(
+        "Cosa fare al rientro", max_length=200, blank=True, default="",
+        help_text="Es. «Riaccendere la caldaia della mensa». Vuoto = il testo della mansione.",
+    )
+    riaccensione_anticipo_min = models.PositiveIntegerField(
+        "Quanto prima dell'apertura (minuti)", default=0,
+        help_text="Es. 120 = pronta 2 ore prima dell'orario di riapertura. Vale solo per le voci da riaccendere.",
+    )
     creato_da = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+",
     )
@@ -107,6 +120,16 @@ class ChiusuraEvento(models.Model):
         "Mandali anche ai vice", default=False,
         help_text="Di norma il promemoria va solo al responsabile.",
     )
+    solleciti_dopo_inizio = models.BooleanField(
+        "Continua anche a chiusura iniziata", default=True,
+        help_text="Il giorno dopo l'inizio, il giorno del rientro e poi una volta a settimana, finché ci sono voci aperte.",
+    )
+    # Riapertura: quando si torna a lavorare. Da qui si contano gli orari delle riaccensioni.
+    riapertura_il = models.DateField(
+        "Giorno di riapertura", null=True, blank=True,
+        help_text="Vuoto = il primo giorno lavorativo dopo la fine.",
+    )
+    riapertura_ora = models.TimeField("Ora di riapertura", default=datetime.time(7, 30))
 
     class Meta:
         ordering = ["-data_inizio", "-id"]
@@ -312,6 +335,91 @@ class ChiusuraVoce(models.Model):
         self.save(update_fields=["confermato", "confermato_da", "confermato_il", "esito"])
 
 
+class Riaccensione(models.Model):
+    """La contropartita di una voce che spegne qualcosa: chi la riaccende al rientro, ed entro quando.
+
+    Nasce con la voce, quindi esiste anche se lo spegnimento non è mai stato confermato: in quel
+    caso lo stato è «da verificare», non un silenzio. Vive oltre l'archiviazione della chiusura
+    (che scatta da sola all'ultima conferma, cioè prima del rientro).
+    """
+
+    voce = models.OneToOneField(ChiusuraVoce, on_delete=models.CASCADE, related_name="riaccensione")
+    testo = models.CharField("Cosa fare al rientro", max_length=200, blank=True, default="")
+    anticipo_min = models.PositiveIntegerField("Anticipo (minuti)", default=0)
+    entro_il = models.DateTimeField(
+        "Entro quando", null=True, blank=True, help_text="Vuoto = orario di riapertura meno l'anticipo.",
+    )
+    responsabile = models.ForeignKey(
+        "core.AnagraficaDipendente", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="checklist_riaccensioni",
+    )
+    # Delega proposta e non ancora accettata: fino ad allora la riaccensione resta al responsabile.
+    delega_a = models.ForeignKey(
+        "core.AnagraficaDipendente", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="checklist_deleghe_ricevute",
+    )
+    delegata_da = models.ForeignKey(
+        "core.AnagraficaDipendente", on_delete=models.SET_NULL, null=True, blank=True, related_name="+",
+    )
+    nota = models.CharField("Nota per chi riaccende", max_length=500, blank=True, default="")
+    fatta = models.BooleanField(default=False)
+    fatta_da = models.ForeignKey(
+        "core.AnagraficaDipendente", on_delete=models.SET_NULL, null=True, blank=True, related_name="+",
+    )
+    fatta_il = models.DateTimeField(null=True, blank=True)
+    preavviso_il = models.DateTimeField(null=True, blank=True, editable=False)
+    promemoria_il = models.DateTimeField(null=True, blank=True, editable=False)
+    sollecito_il = models.DateTimeField(null=True, blank=True, editable=False)
+    allarme_il = models.DateTimeField(null=True, blank=True, editable=False)
+    allarmi_n = models.PositiveSmallIntegerField(default=0, editable=False)
+
+    class Meta:
+        ordering = ["voce__ordine", "id"]
+        verbose_name = "Riaccensione al rientro"
+        verbose_name_plural = "Riaccensioni al rientro"
+
+    def __str__(self) -> str:
+        return self.titolo[:80]
+
+    @property
+    def titolo(self) -> str:
+        return self.testo or self.voce.descrizione
+
+    @property
+    def limite(self):
+        """Entro quando va riaccesa, o None se la chiusura non ha una data di riapertura."""
+        if self.entro_il:
+            return self.entro_il
+        evento = self.voce.evento
+        if not evento.riapertura_il:
+            return None
+        apertura = timezone.make_aware(
+            datetime.datetime.combine(evento.riapertura_il, evento.riapertura_ora), timezone.get_current_timezone())
+        return apertura - datetime.timedelta(minutes=self.anticipo_min)
+
+    STATO_FATTA = "fatta"
+    STATO_ACCESA = "accesa"
+    STATO_DA_FARE = "da_fare"
+    STATO_DA_VERIFICARE = "da_verificare"
+
+    @property
+    def stato(self) -> str:
+        """Dipende dalla voce di spegnimento: niente copia da tenere allineata."""
+        if self.fatta:
+            return self.STATO_FATTA
+        if self.voce.non_serve:
+            return self.STATO_ACCESA
+        return self.STATO_DA_FARE if self.voce.confermato else self.STATO_DA_VERIFICARE
+
+    @property
+    def aperta(self) -> bool:
+        return self.stato in (self.STATO_DA_FARE, self.STATO_DA_VERIFICARE)
+
+    def azzera_avvisi(self) -> None:
+        self.preavviso_il = self.promemoria_il = self.sollecito_il = self.allarme_il = None
+        self.allarmi_n = 0
+
+
 class ChiusuraProposta(models.Model):
     """Proposta di aggiunta di una voce alla checklist, inviata da un responsabile."""
 
@@ -387,6 +495,15 @@ class ChecklistImpostazioni(models.Model):
         "Allarmi al massimo per voce", default=8,
         help_text="Poi l'allarme resta solo nell'avviso rosso del portale fino alla conferma.",
     )
+    # Al rientro i tempi sono più stretti: un'ora di ritardo sulla caldaia è già una ripartenza a freddo.
+    riapertura_sollecito_min = models.PositiveIntegerField(
+        "Riapertura: sollecito dopo (minuti)", default=15,
+        help_text="Riaccensione non confermata: sollecito a chi deve riaccendere.",
+    )
+    riapertura_allarme_min = models.PositiveIntegerField(
+        "Riapertura: ALLARME dopo (minuti)", default=30,
+        help_text="Riaccensione ancora non confermata. Ripetizioni e destinatari come per le voci.",
+    )
     allarme_al_creatore = models.BooleanField("ALLARME anche a chi ha creato la chiusura", default=True)
     allarme_altri = models.ManyToManyField(
         "core.AnagraficaDipendente", blank=True, related_name="+",
@@ -435,7 +552,15 @@ class ChiusuraInvio(models.Model):
     TIPO_VOCE_PROMEMORIA = "voce_prom"
     TIPO_VOCE_SOLLECITO = "voce_soll"
     TIPO_ALLARME = "allarme"
+    TIPO_RIAPERTURA = "riapertura"
+    TIPO_RIAPERTURA_ALLARME = "riap_allarme"
+    TIPO_DELEGA = "delega"
+    TIPO_PROPOSTA = "proposta"
     TIPO_CHOICES = [
+        (TIPO_RIAPERTURA, "Riapertura: promemoria o sollecito"),
+        (TIPO_RIAPERTURA_ALLARME, "ALLARME: riaccensione non confermata"),
+        (TIPO_DELEGA, "Delega di una riaccensione"),
+        (TIPO_PROPOSTA, "Nuova proposta da valutare"),
         (TIPO_INVITO, "Invito con il link"),
         (TIPO_SOLLECITO, "Sollecito a mano"),
         (TIPO_PROMEMORIA, "Promemoria automatico"),

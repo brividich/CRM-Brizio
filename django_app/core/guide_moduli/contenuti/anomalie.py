@@ -332,6 +332,17 @@ GUIDA = {
             ],
         },
         {
+            "sintomo": "Salvando il blocco esce «righe scritte a mano ripetono quote già inserite dal report CMM» o «Una sola misura per più pezzi»",
+            "perche": "lo stesso difetto scritto due volte obbliga il capocommessa a decidere più volte; un valore unico per "
+                      "più pezzi non dice quanto misura ogni S/N.",
+            "fare": [
+                "Righe doppie: «Togli le righe doppie e salva» tiene quelle del report. Le righe con allegati non si tolgono "
+                "da sole: sposta prima l'allegato sulla riga del report.",
+                "Misura unica: «Scrivi il valore di ogni pezzo» aggiunge una riga per S/N da completare.",
+                "Se sono davvero difetti diversi, «Va bene così: salva».",
+            ],
+        },
+        {
             "sintomo": "«+ Nuovo OP» rifiuta il numero",
             "perche": "dal 04/12/2026 il numero segue lo schema causale/anno/numero: causale fra quelle della "
                       "Configurazione liste («Causali doc.»), anno a quattro cifre, numero solo cifre. Prima passava "

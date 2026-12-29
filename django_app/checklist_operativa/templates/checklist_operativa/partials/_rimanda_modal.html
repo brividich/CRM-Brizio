@@ -1,0 +1,27 @@
+{# «Rimanda a…»: la voce resta da fare con un giorno, invece di chiuderla con «Non serve». Pulsanti con data-co-rimanda. #}
+<div class="co-modal" id="co-rimanda" role="dialog" aria-modal="true" aria-labelledby="co-rimanda-t">
+  <div class="co-modal-card">
+    <div class="co-modal-head"><strong id="co-rimanda-t">Rimanda a un altro giorno</strong><button type="button" class="co-modal-close" data-co-close aria-label="Chiudi">&times;</button></div>
+    <form method="post" action="" class="co-modal-body" id="co-rimanda-form">
+      {% csrf_token %}
+      <input type="hidden" name="azione" value="rimanda">
+      <p class="co-small co-riga" id="co-rimanda-voce"></p>
+      <label>Giorno<input type="date" name="da_fare_il" class="hub-input" required min="{% now 'Y-m-d' %}"></label>
+      <label>Entro le (facoltativo)<input type="time" name="entro_le" class="hub-input"></label>
+      <label>Perché la rimandi? (obbligatorio)<textarea name="note" rows="2" required maxlength="500"></textarea></label>
+      <p class="co-small co-riga">La voce resta da confermare. Quel giorno ricevi un promemoria e, se nessuno la conferma, un sollecito e l'ALLARME.</p>
+      <div class="co-modal-foot"><button type="button" class="ma-btn" data-co-close>Annulla</button><button type="submit" class="ma-btn ma-btn--ok">Rimanda</button></div>
+    </form>
+  </div>
+</div>
+<script>
+document.addEventListener('click', function (e) {
+  var b = e.target.closest('[data-co-rimanda]');
+  if (!b) { return; }
+  var form = document.getElementById('co-rimanda-form');
+  form.reset();
+  form.action = b.dataset.url;
+  document.getElementById('co-rimanda-voce').textContent = '«' + b.dataset.voce + '»';
+  document.getElementById('co-rimanda').classList.add('is-open');
+});
+</script>
