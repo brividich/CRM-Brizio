@@ -90,12 +90,13 @@ def _vede_registro(request) -> bool:
 
 
 def _voci_visibili(request):
-    """Le voci che la scheda farebbe aprire: tutte a chi consulta il registro, altrimenti solo le proprie."""
+    """Le voci che la scheda farebbe aprire: tutte a chi consulta il registro, altrimenti le proprie e quelle del reparto."""
     from .models import RegistroOFI
+    from .registro_ofi import q_visibili
 
     if _vede_registro(request):
         return RegistroOFI.objects.all()
-    return RegistroOFI.objects.filter(responsabile_id=request.user.pk)
+    return RegistroOFI.objects.filter(q_visibili(request.user))
 
 
 def _nome_utente(u) -> str:
@@ -120,15 +121,15 @@ class FonteRegistroOFI(Fonte):
             return set()
         if _vede_registro(request):
             return {f"{self.prefisso}*"}
-        from .models import RegistroOFI
-
-        return {f"{self.prefisso}{pk}" for pk in
-                RegistroOFI.objects.filter(responsabile_id=request.user.pk).values_list("pk", flat=True)}
+        return {f"{self.prefisso}{pk}" for pk in _voci_visibili(request).values_list("pk", flat=True)}
 
     def cerca(self, request, q: str) -> list[dict]:
+        from .models import AttivitaOFI
+
         filtro = Q()
         for parola in parole(q):
-            alternativa = q_parole(parola, _CAMPI_TESTO_OFI)
+            alternativa = q_parole(parola, _CAMPI_TESTO_OFI) | Q(
+                pk__in=AttivitaOFI.objects.filter(q_parole(parola, ("descrizione", "esito"))).values("voce_id"))
             numero = parola.lstrip("#")
             if numero.isdigit():
                 alternativa |= Q(numero=int(numero))
@@ -151,7 +152,7 @@ class FonteRegistroOFI(Fonte):
         from .models import RegistroOFI
 
         voci = (RegistroOFI.objects.select_related("responsabile", "processo_sgi", "content_type")
-                .prefetch_related("azioni", "allegati", "eventi").order_by("-numero"))
+                .prefetch_related("azioni", "allegati", "eventi", "attivita__responsabile").order_by("-numero"))
         for v in voci:
             try:
                 yield self._brano(v)
@@ -206,6 +207,16 @@ class FonteRegistroOFI(Fonte):
             riga("Allegato/link", v.allegato_link if v.allegato_link_sicuro else ""),
             riga("Note", v.note),
         ]
+        attivita = list(v.attivita.all())
+        if attivita:
+            righe.append(f"Attività ({len(attivita)}):")
+            for a in attivita:
+                parti = [a.descrizione, _nome_utente(a.responsabile), "fatta" if a.fatta_il else "da fare"]
+                if a.scadenza:
+                    parti.append(f"scadenza {a.scadenza:%d/%m/%Y}")
+                if a.esito:
+                    parti.append(a.esito)
+                righe.append("- " + " · ".join(p for p in parti if p))
         azioni = list(v.azioni.all())
         if azioni:
             righe.append(f"Azioni collegate ({len(azioni)}):")

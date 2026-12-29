@@ -21,7 +21,8 @@ GUIDA = {
                      "scadenza entro 30 giorni, senza responsabile, origine delle voci, voci per processo del catalogo, "
                      "andamento e attività recente."),
                     ("Registro MOD.174", "tutte le voci con le colonne del modulo Excel, filtri ed «Esporta Excel»."),
-                    ("Le mie voci", "le voci di cui sei responsabile, aperte e chiuse."),
+                    ("Le mie voci", "le voci di cui sei responsabile e le attività assegnate a te."),
+                    ("Il mio reparto", "a chi è capo: voci aperte e attività da fare delle persone del suo team."),
                     ("Porta nel Registro OFI", "pulsante nel dettaglio di segnalazioni di sicurezza e "
                      "suggerimenti: apre la nuova voce già compilata e la collega all'evento."),
                     ("Scheda della voce", "collegamenti (da dove nasce, processo del catalogo, CAR), avanzamento PDCA, "
@@ -54,6 +55,8 @@ GUIDA = {
                     "Apri «Le mie voci» (o «Il mio lavoro» nella dashboard) e clicca il numero della voce.",
                     "In «Stato PDCA» scrivi cosa è stato fatto nella fase in corso e premi «Passa a …» (in Act «Chiudi la voce»).",
                     "In «Evidenze» carica i documenti con «Carica».",
+                    "Per dividere il lavoro usa «+ Aggiungi attività»: ognuna ha il suo responsabile e la sua scadenza. Chi la "
+                    "riceve la trova in «Le mie voci» e la chiude con «Segna fatta».",
                     "Se la verifica non è superata usa «La verifica non è superata: riapri in PLAN» e scrivi il motivo.",
                 ]),
                 ("nota", "Il responsabile riceve un avviso email 7 giorni prima della «DATA REQUIRED» e un sollecito a "
@@ -69,7 +72,7 @@ GUIDA = {
                 ("ul", [
                     "«Registro OFI - Consulta registro e dashboard»: registro, dashboard completa ed export. Alla prima "
                     "installazione è stato dato a chi aveva «Specifiche - Visualizza», che prima apriva il registro.",
-                    "«Registro OFI - Le mie voci»: a tutti i ruoli; apre solo le voci di cui si è responsabili.",
+                    "«Registro OFI - Le mie voci»: a tutti i ruoli; apre le voci proprie, quelle con una propria attività e quelle del proprio reparto.",
                     "«Registro OFI - Inserisci/Modifica» (modulo Specifiche): crea e modifica le voci.",
                     "Il responsabile di una voce la vede, la fa avanzare, la riapre e carica evidenze anche senza gli altri permessi.",
                     "Permessi di pagina: Amministrazione → Accessi, modulo Registro OFI / NC.",
@@ -107,6 +110,7 @@ GUIDA = {
             "fare": [
                 "Il pulsante compare a chi gestisce il registro e al responsabile della voce.",
                 "Per chiudere una fase va scritto cosa è stato fatto in quella fase.",
+                "Se ci sono attività da fare vanno prima completate o rimosse.",
                 "Se c'è una CAR aperta la voce si chiude chiudendo la CAR, dopo la verifica di efficacia.",
             ],
         },

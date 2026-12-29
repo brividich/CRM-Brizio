@@ -17,6 +17,8 @@ Area **Qualità** · URL `/ofi-registro/` · codice [`django_app/registro_ofi/`]
 | `/ofi-registro/` | `registro_ofi:home` | Dashboard: «Il mio lavoro» per tutti; a chi consulta il registro numeri chiave, scadute / in scadenza 30 gg / senza responsabile, origine, voci per processo del catalogo, andamento, analisi e attività recente | `registro_ofi.mie.view` (la vista mostra il resto solo con `registro_ofi.registro.view`) |
 | `/ofi-registro/elenco/` | `registro_ofi:lista` | Registro MOD.174 con filtri (anche origine, processo, `in_scadenza`, `senza_responsabile`) ed export Excel | `registro_ofi.registro.view` |
 | `/ofi-registro/mie/` | `registro_ofi:mie` | Voci di cui si è responsabili | `registro_ofi.mie.view` |
+| `/ofi-registro/reparto/` | `registro_ofi:reparto` | Voci aperte e attività da fare del proprio team (`core.permessi.team`) | `registro_ofi.mie.view` |
+| `/ofi-registro/<id>/attivita/…` | `registro_ofi:attivita_salva`, `attivita_stato` | Attività della voce: aggiungi, modifica, fatta, riapri, rimuovi | `registro_ofi.mie.view` + vista: gestore; «fatta» anche al responsabile dell'attività |
 | `/ofi-registro/<id>/` | `registro_ofi:dettaglio` | Scheda: collegamenti, PDCA, evidenze, cronologia | `registro_ofi.mie.view` + vista: registro o responsabile |
 | `/ofi-registro/nuovo/` (`?processo=<id>`) | `registro_ofi:nuovo` | Inserimento, precompilato dal processo | `gestione_specifiche.registroofi.add` |
 | `/ofi-registro/<id>/modifica/` | `registro_ofi:modifica` | Modifica | `gestione_specifiche.registroofi.add` |
@@ -30,11 +32,12 @@ Area **Qualità** · URL `/ofi-registro/` · codice [`django_app/registro_ofi/`]
 - **Catalogo processi** (`RegistroOFI.processo_sgi` → `sistema_gestione.Processo`, migrazione `gestione_specifiche 0016`): valorizzato dal salvataggio della voce quando «Processo/area» indica un solo processo (codice, nome, «codice - nome» o codice in testa), dal form («Processo del catalogo», che propone anche il responsabile del processo), dalla scheda del processo (`?processo=<id>`) e dai rilievi degli audit interni (processo della domanda di checklist o unico processo dell'audit). La migrazione collega le voci esistenti con lo stesso criterio. La scheda processo ha la scheda «OFI / NC»; `rilievi_esterni_per_processo` usa il processo collegato per la priorità degli audit (regola `priorita-v3`).
 - **Origine** (`collegamenti.origine`): rilievo dell'audit interno (`AuditEsito`), audit dell'ente (`AuditEsterno`), riga MOD.133 (`RigaMOD133`), altrimenti «inserita a mano».
 - **Solleciti**: job `registro_ofi_solleciti` (feriali 07:25), avviso 7 giorni prima e poi uno a settimana sulle voci scadute senza CAR aperta.
+- **Attività** (`AttivitaOFI`, migrazione `gestione_specifiche 0018`): più attività per voce, ciascuna con responsabile e scadenza. Voce e CAR non si chiudono con attività da fare. Visibilità in `registro_ofi.q_visibili`: responsabile, chi ha un'attività, i loro capi. Solleciti nello stesso job, una mail per persona. Compaiono in Le mie attività, Scadenzario, ricerca ed Excel (secondo foglio).
 - **CAR MT CN 11**: `sistema_gestione:procedura_car` dalla scheda; con CAR aperta la voce si chiude chiudendo la CAR.
 
 ## Permessi e deploy
 
-- `registro_ofi/acl_bootstrap.py` (cache `registro_ofi_acl_bootstrap_v1`): permessi `registro_ofi.registro.view` e `registro_ofi.mie.view`, binding di tutte le rotte `registro_ofi:*` (tolti dal bootstrap di `gestione_specifiche`), voce di menu `ofi_registro` → `registro_ofi:home`. Al primo avvio `registro.view` copia i grant attivi di ruolo, utente e gruppo di `gestione_specifiche.specifica.view` (che prima apriva il registro); `mie.view` va a tutti i ruoli. Solo creazione: le modifiche in Admin › ACL restano.
+- `registro_ofi/acl_bootstrap.py` (cache `registro_ofi_acl_bootstrap_v2`): permessi `registro_ofi.registro.view` e `registro_ofi.mie.view`, binding di tutte le rotte `registro_ofi:*` (tolti dal bootstrap di `gestione_specifiche`), voce di menu `ofi_registro` → `registro_ofi:home`. Al primo avvio `registro.view` copia i grant attivi di ruolo, utente e gruppo di `gestione_specifiche.specifica.view` (che prima apriva il registro); `mie.view` va a tutti i ruoli. Solo creazione: le modifiche in Admin › ACL restano.
 - Deploy: `migrate` (gestione_specifiche 0016), riavvio del sito (il bootstrap gira all'avvio), `collectstatic` non necessario (nessun file statico nuovo).
 - Registro attività: le azioni restano sotto il modulo `gestione_specifiche` (`registro_ofi_*`), come prima.
 

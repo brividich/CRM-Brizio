@@ -69,4 +69,7 @@ def problemi_chiusura_car(car, utente):
         problemi.append("La verifica deve essere effettuata da persona distinta dal responsabile dell'azione (MT CN 11).")
     if not all([car.analisi_compilata, car.contenimento.strip(), car.azione.strip(), car.analizzata_il, car.evidenza_attuazione.strip(), car.evidenza_efficacia.strip()]):
         problemi.append("Completa causa, contenimento, azione, data analisi, attuazione e verifica di efficacia.")
+    from gestione_specifiche.registro_ofi import attivita_da_fare
+    if attivita_da_fare(car.registro):
+        problemi.append("La voce del registro ha attività ancora da fare: completale prima di chiudere.")
     return problemi

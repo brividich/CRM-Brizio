@@ -20,6 +20,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 - **Niente notifica «torna in carico a te»** al capocommessa che ha appena salvato (`views.py`).
 - Guide aggiornate. Nessuna migrazione; al deploy `collectstatic`. Test: `anomalie/tests_info_a_chi.py`.
 
+### Registro OFI: attività con responsabili diversi e vista di reparto (29/12/2026)
+- **Attività nella voce**: ognuna con responsabile e scadenza; chi la riceve la chiude con «Segna fatta». Voce e CAR non si chiudono finché ce n'è una da fare (`gestione_specifiche/models.py`, `registro_ofi.py`, `registro_ofi/views.py`).
+- **«Il mio reparto»**: il capo consulta voci e attività aperte del suo team.
+- **Avvisi**: una sola mail per persona con le attività in scadenza; compaiono anche in Le mie attività, Scadenzario, ricerca ed Excel.
+- Migrazione `gestione_specifiche` 0018; nessun `collectstatic`.
+
 ### Asset: via gli ordini di lavoro dalle pagine (29/12/2026)
 - **La scritta «OdL / ordine di lavoro» non compare più**: nelle pagine, nei messaggi, nelle guide e nei permessi si legge «intervento» (asset, ticket, fornitori, reception, home, anagrafica, kick-off).
 - **Riquadri tolti** da Dashboard asset, Panoramica, Macchine di lavoro e Impostazioni, anche se resta qualche vecchio intervento aperto: in Panoramica c'è solo una riga con «Sistemali».

@@ -603,11 +603,12 @@ class RegistroOFIEvento(models.Model):
     TIPO_ALLEGATO = "ALLEGATO"
     TIPO_RIAPERTA = "RIAPERTA"
     TIPO_SOLLECITO = "SOLLECITO"
+    TIPO_ATTIVITA = "ATTIVITA"
     TIPO_CHOICES = [
         (TIPO_CREATA, "Creata"), (TIPO_FASE, "Cambio fase"), (TIPO_SCADENZA, "Cambio scadenza"),
         (TIPO_RESPONSABILE, "Cambio responsabile"), (TIPO_MODIFICA, "Modifica"),
         (TIPO_ALLEGATO, "Allegato"), (TIPO_RIAPERTA, "Riaperta (non efficace)"),
-        (TIPO_SOLLECITO, "Sollecito inviato"),
+        (TIPO_SOLLECITO, "Sollecito inviato"), (TIPO_ATTIVITA, "Attività"),
     ]
 
     voce = models.ForeignKey(RegistroOFI, on_delete=models.CASCADE, related_name="eventi")
@@ -623,6 +624,45 @@ class RegistroOFIEvento(models.Model):
         ordering = ["-quando", "-pk"]
         verbose_name = "Evento registro OFI"
         verbose_name_plural = "Eventi registro OFI"
+
+
+class AttivitaOFI(models.Model):
+    """Attività di una voce del registro, con un responsabile suo.
+
+    Si scrive dal servizio ``registro_ofi``: ogni passaggio resta nella cronologia della voce,
+    che non si chiude finché ha attività da fare.
+    """
+
+    voce = models.ForeignKey(RegistroOFI, on_delete=models.CASCADE, related_name="attivita")
+    descrizione = models.CharField("Attività", max_length=500)
+    responsabile = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="attivita_ofi",
+        verbose_name="Responsabile")
+    scadenza = models.DateField("Scadenza", null=True, blank=True)
+    fatta_il = models.DateTimeField(null=True, blank=True)
+    fatta_da = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                 related_name="+")
+    esito = models.TextField("Cosa è stato fatto", blank=True, default="")
+    sollecitata_il = models.DateField(null=True, blank=True)
+    creata_il = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["pk"]
+        verbose_name = "Attività registro OFI"
+        verbose_name_plural = "Attività registro OFI"
+
+    def __str__(self) -> str:
+        return self.descrizione[:80]
+
+    @classmethod
+    def aperte(cls):
+        """Da fare, su voci ancora aperte."""
+        voci = RegistroOFI.objects.filter(RegistroOFI.q_aperte())
+        return cls.objects.filter(fatta_il__isnull=True, voce__in=voci)
+
+    @property
+    def is_scaduta(self) -> bool:
+        return self.fatta_il is None and self.scadenza is not None and self.scadenza < timezone.localdate()
 
 
 def upload_to_ofi(instance, filename: str) -> str:
