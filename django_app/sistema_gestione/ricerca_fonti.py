@@ -323,6 +323,7 @@ class FonteAzioneCorrettiva(Fonte):
             riga("Richiesta da cliente/ente", car.origine_esterna),
             riga("Riferimento approvazione esterna", car.approvazione_esterna),
             riga("Scadenza analisi delle cause", car.scadenza_analisi),
+            riga("Chiusura richiesta entro (cliente, ente o auditor)", car.scadenza_concordata),
             riga("Scadenza chiusura", car.scadenza_chiusura),
             riga("Prorogata al", car.proroga_al),
             riga("Motivo della proroga", car.motivo_proroga),

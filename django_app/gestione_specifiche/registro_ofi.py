@@ -190,21 +190,41 @@ def conta_pdca_cumulativo(qs=None) -> dict:
     return {"p": tot, "d": d, "c": c, "a": a, "tot": tot, "pct": pct, "over90": pct >= 90}
 
 
+GIORNI_TRA_SOLLECITI = 7
+
+
 def voci_da_sollecitare(oggi=None, *, giorni: int = 0):
-    """Voci aperte con reminder attivo e scadenza entro ``giorni`` (default: già
-    scadute), non ancora sollecitate. Ordinate per scadenza."""
-    from .models import RegistroOFI
+    """Voci aperte con reminder attivo e scadenza entro ``giorni`` (default: già scadute).
+
+    Un avviso quando la scadenza entra nella finestra; una voce scaduta si risollecita ogni
+    ``GIORNI_TRA_SOLLECITI`` giorni finché resta aperta. Con una CAR aperta le voci scadute le
+    sollecita già il job delle CAR. Ordinate per scadenza."""
+    from .models import RegistroOFI, RegistroOFIEvento
     oggi = oggi or timezone.localdate()
     limite = oggi + timedelta(days=giorni)
-    return list(
-        RegistroOFI.objects
-        .select_related("responsabile")
-        .filter(reminder_attivo=True, reminder_inviato=False,
-                data_richiesta__isnull=False, data_richiesta__lte=limite,
-                data_chiusura__isnull=True)
-        .exclude(fase=RegistroOFI.FASE_CHIUSO)
-        .order_by("data_richiesta", "numero")
-    )
+    ultimo = (RegistroOFIEvento.objects
+              .filter(voce=models.OuterRef("pk"), tipo=RegistroOFIEvento.TIPO_SOLLECITO)
+              .order_by("-quando", "-pk").values("quando")[:1])
+    voci = (RegistroOFI.objects
+            .select_related("responsabile")
+            .filter(RegistroOFI.q_aperte(), reminder_attivo=True,
+                    data_richiesta__isnull=False, data_richiesta__lte=limite)
+            .annotate(ultimo_sollecito=models.Subquery(ultimo))
+            .order_by("data_richiesta", "numero"))
+    out = []
+    for v in voci:
+        scaduta = v.data_richiesta < oggi
+        if scaduta and car_aperta(v):
+            continue
+        if v.reminder_inviato:
+            if not scaduta:
+                continue
+            giorno = timezone.localtime(v.ultimo_sollecito).date() if v.ultimo_sollecito else None
+            # L'avviso prima della scadenza non vale come sollecito della voce scaduta.
+            if giorno and giorno > v.data_richiesta and (oggi - giorno).days < GIORNI_TRA_SOLLECITI:
+                continue
+        out.append(v)
+    return out
 
 
 def _destinatari_reminder(voce=None) -> list[str]:
@@ -237,26 +257,27 @@ def invia_reminder_ofi(*, oggi=None, giorni: int = 0, dry_run: bool = False) -> 
     inviati = 0
     for v in voci:
         destinatari = _destinatari_reminder(v)
-        if destinatari:
-            try:
-                from core.email_utils import send_hub_mail
-                send_hub_mail(
-                    f"[HUB] Reminder OFI {v.numero} — {v.processo or 'MOD.174'}",
-                    (f"L'OFI {v.numero} ({v.get_tipo_display()}) è in scadenza o scaduto "
-                     f"(richiesta chiusura entro il {v.data_richiesta:%d/%m/%Y}).\n\n"
-                     f"Processo: {v.processo or '—'}\nFase: {v.get_fase_display()}\n"
-                     f"Priorità: {v.get_priorita_display()}\n"
-                     f"Responsabile: {_nome_utente(v.responsabile) or v.owner_processo or v.proprietario or '—'}"),
-                    destinatari,
-                    title="Reminder OFI", email_type="Registro OFI",
-                )
-            except Exception:
-                # Non inviata: resta da sollecitare al prossimo giro.
-                logger.exception("Reminder OFI non inviato per %s", v.pk)
-                continue
+        if not destinatari:
+            continue  # nessuno da avvisare: la voce resta da sollecitare quando avrà un responsabile
+        try:
+            from core.email_utils import send_hub_mail
+            send_hub_mail(
+                f"[HUB] Reminder OFI {v.numero} — {v.processo or 'MOD.174'}",
+                (f"L'OFI {v.numero} ({v.get_tipo_display()}) è in scadenza o scaduto "
+                 f"(richiesta chiusura entro il {v.data_richiesta:%d/%m/%Y}).\n\n"
+                 f"Processo: {v.processo or '—'}\nFase: {v.get_fase_display()}\n"
+                 f"Priorità: {v.get_priorita_display()}\n"
+                 f"Responsabile: {_nome_utente(v.responsabile) or v.owner_processo or v.proprietario or '—'}"),
+                destinatari,
+                title="Reminder OFI", email_type="Registro OFI",
+            )
+        except Exception:
+            # Non inviata: resta da sollecitare al prossimo giro.
+            logger.exception("Reminder OFI non inviato per %s", v.pk)
+            continue
         v.reminder_inviato = True
         v.save(update_fields=["reminder_inviato", "updated_at"])
-        registra_evento(v, "SOLLECITO", nota=", ".join(destinatari) if destinatari else "nessun destinatario")
+        registra_evento(v, "SOLLECITO", nota=", ".join(destinatari))
         inviati += 1
     return {"candidate": len(voci), "inviati": inviati, "dry_run": False}
 

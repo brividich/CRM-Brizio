@@ -1063,6 +1063,10 @@ class AzioneCorrettivaAudit(models.Model):
 
     registro = models.OneToOneField("gestione_specifiche.RegistroOFI", on_delete=models.PROTECT, related_name="car_procedurale")
     data_richiesta = models.DateField("Data richiesta CAR")
+    scadenza_concordata = models.DateField(
+        "Chiusura richiesta entro", null=True, blank=True,
+        help_text="Data chiesta dal cliente, dall'ente o dall'auditor. Vuota = 3 mesi dalla richiesta (MT CN 11).",
+    )
     responsabile = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="car_assegnate")
     analisi_metodo = models.CharField("Metodo di analisi", max_length=14, choices=METODO_CHOICES, blank=True, default="")
     analisi_perche = models.JSONField(default=list, blank=True)
@@ -1098,12 +1102,14 @@ class AzioneCorrettivaAudit(models.Model):
     @property
     def scadenza_analisi(self):
         from .services.audit_automation import aggiungi_mesi
-        return aggiungi_mesi(self.data_richiesta, 1)
+        entro = aggiungi_mesi(self.data_richiesta, 1)
+        # Se la chiusura è chiesta prima di un mese, l'analisi non può scadere dopo la chiusura.
+        return min(entro, self.scadenza_concordata) if self.scadenza_concordata else entro
 
     @property
     def scadenza_chiusura(self):
         from .services.audit_automation import aggiungi_mesi
-        return self.proroga_al or aggiungi_mesi(self.data_richiesta, 3)
+        return self.proroga_al or self.scadenza_concordata or aggiungi_mesi(self.data_richiesta, 3)
 
 
 class RilevazioneKpi(models.Model):

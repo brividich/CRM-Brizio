@@ -36,7 +36,7 @@ def storico_audit(audit, *, limite_audit: int = 6) -> dict:
         .exclude(pk=audit.pk).distinct().order_by("-data_inizio")[:limite_audit]
     ) if processi else []
     rilievi = []
-    esiti = (AuditEsito.objects.filter(audit__in=precedenti, esito__in=[AuditEsito.ESITO_NC, AuditEsito.ESITO_OFI])
+    esiti = (AuditEsito.objects.filter(audit__in=precedenti, esito__in=AuditEsito.ESITI_RILIEVO)
              .select_related("audit", "processo", "domanda", "ofi").order_by("-audit__data_inizio")[:40])
     for esito in esiti:
         car = None

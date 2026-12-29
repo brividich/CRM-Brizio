@@ -274,7 +274,7 @@ def genera_domande_followup(audit: Audit) -> int:
         ).only("domanda_snapshot")
     } - {None}
     precedenti = AuditEsito.objects.filter(
-        audit__stato=Audit.STATO_CHIUSO, audit__processi_catalogo__in=processi, esito__in=[AuditEsito.ESITO_NC, AuditEsito.ESITO_OFI],
+        audit__stato=Audit.STATO_CHIUSO, audit__processi_catalogo__in=processi, esito__in=AuditEsito.ESITI_RILIEVO,
         audit__data_inizio__lt=audit.data_inizio, audit__data_inizio__gte=audit.data_inizio - timedelta(days=3 * 365),
     ).exclude(audit=audit).select_related("audit", "ofi", "ofi__car_procedurale").prefetch_related("verifiche_efficacia").distinct()
     create = []
@@ -412,11 +412,11 @@ def _prossimo_numero_ofi() -> int:
 
 @transaction.atomic
 def sincronizza_ofi(esito: AuditEsito):
-    """Crea una sola voce MOD.174 per gli esiti OFI/NC e la collega."""
+    """Crea una sola voce MOD.174 per ogni rilievo (NC, osservazione, OFI) e la collega."""
     from gestione_specifiche.models import RegistroOFI
 
     esito = AuditEsito.objects.select_for_update().select_related("audit", "domanda__sezione", "sezione").get(pk=esito.pk)
-    if esito.esito not in {AuditEsito.ESITO_OFI, AuditEsito.ESITO_NC}:
+    if esito.esito not in AuditEsito.ESITI_RILIEVO:
         return esito.ofi
     if esito.ofi_id:
         return esito.ofi
@@ -444,6 +444,8 @@ def sincronizza_ofi(esito: AuditEsito):
         "processo": audit.processi[:200],
         "opportunita": esito.evidenze,
         "proprietario": _nome_utente(esito.responsabile_azione)[:150],
+        # Utente, non solo nome: la voce compare in «Le mie voci» e i solleciti sanno a chi andare.
+        "responsabile": esito.responsabile_azione,
         "data_richiesta": esito.scadenza_azione,
         "modulo_origine": "sistema_gestione",
         "content_type": ct,
@@ -455,6 +457,9 @@ def sincronizza_ofi(esito: AuditEsito):
         dati["processo"] = esito.domanda_snapshot.get("processo", audit.processi)[:200]
     if esito.esito == AuditEsito.ESITO_NC and esito.gravita:
         dati["opportunita"] = f"[{esito.get_gravita_display()}] {dati['opportunita']}"
+    elif esito.esito == AuditEsito.ESITO_OSSERVAZIONE:
+        # Stesso prefisso dei rilievi degli enti: nel MOD.174 l'osservazione è una voce di tipo OFI.
+        dati["opportunita"] = f"[Osservazione] {dati['opportunita']}"
     # Processo del catalogo: quello della domanda di checklist, oppure l'unico processo dell'audit.
     if esito.modello_processo_id:
         dati["processo_sgi_id"] = esito.modello_processo.processo_id
@@ -489,7 +494,7 @@ def salva_esito(esito: AuditEsito, *, utente, genera_rilievo=True, bozza_token: 
     esito.full_clean()
     esito.save()
     Audit.objects.filter(pk=esito.audit_id).update(riepilogo_generato="")
-    if genera_rilievo and esito.esito in {AuditEsito.ESITO_OFI, AuditEsito.ESITO_NC} and not problemi_esito(esito):
+    if genera_rilievo and esito.esito in AuditEsito.ESITI_RILIEVO and not problemi_esito(esito):
         sincronizza_ofi(esito)
     return esito
 
@@ -607,7 +612,7 @@ def verifica_completezza(audit: Audit) -> dict:
         manca(rapporto, not esito.strutturato and not esito.esito, f"{esito.punti}: scegli un esito.", f"esito-{esito.pk}")
         manca(rapporto, not esito.strutturato and bool(esito.esito) and not esito.evidenze.strip(),
               f"{esito.punti}: registra evidenze o motivazione N/A.", f"esito-{esito.pk}")
-        manca(rapporto, esito.esito in {AuditEsito.ESITO_NC, AuditEsito.ESITO_OFI} and not esito.ofi_id,
+        manca(rapporto, esito.esito in AuditEsito.ESITI_RILIEVO and not esito.ofi_id,
               f"{esito.punti}: manca il collegamento al Registro OFI.", f"esito-{esito.pk}")
     totale = len(esiti)
     if audit.is_isms:

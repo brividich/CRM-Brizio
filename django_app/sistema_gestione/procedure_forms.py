@@ -1,6 +1,7 @@
 from django import forms
 from django.utils import timezone
 from .models import AuditPreparazione, AzioneCorrettivaAudit, RilevazioneKpi
+from .services.audit_automation import aggiungi_mesi
 from .services.procedure import risultato_kpi
 
 
@@ -26,9 +27,9 @@ class CarForm(forms.ModelForm):
 
     class Meta:
         model = AzioneCorrettivaAudit
-        fields = ["data_richiesta", "responsabile", "origine_esterna", "approvazione_esterna", "analisi_metodo", "causa", "contenimento", "azione", "analizzata_il", "evidenza_attuazione", "evidenza_efficacia"]
+        fields = ["data_richiesta", "scadenza_concordata", "responsabile", "origine_esterna", "approvazione_esterna", "analisi_metodo", "causa", "contenimento", "azione", "analizzata_il", "evidenza_attuazione", "evidenza_efficacia"]
         widgets = {f: forms.Textarea(attrs={"rows": 3}) for f in ["causa", "contenimento", "azione", "evidenza_attuazione", "evidenza_efficacia"]}
-        widgets.update({f: forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d") for f in ["data_richiesta", "analizzata_il"]})
+        widgets.update({f: forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d") for f in ["data_richiesta", "scadenza_concordata", "analizzata_il"]})
         labels = {"causa": "Causa radice (sintesi o riferimento al documento esterno)"}
 
     def __init__(self, *args, **kwargs):
@@ -39,6 +40,13 @@ class CarForm(forms.ModelForm):
         tendina_utenti_form(self, "responsabile")
         if self.instance.pk:
             self.fields["data_richiesta"].disabled = True
+            # Una data già concordata si sposta solo con la proroga approvata.
+            if self.instance.scadenza_concordata or self.instance.proroga_al:
+                self.fields["scadenza_concordata"].disabled = True
+        elif self.instance.registro_id:
+            self.initial.setdefault("scadenza_concordata", None)
+            if self._data_registro_valida(self.instance.registro.data_richiesta):
+                self.initial["scadenza_concordata"] = self.instance.registro.data_richiesta
         perche = list(self.instance.analisi_perche or []) + [""] * 5
         for n, nome in enumerate(_PERCHE):
             self.fields[nome] = forms.CharField(label=f"Perché {n + 1}", required=False, max_length=500, initial=perche[n])
@@ -48,6 +56,18 @@ class CarForm(forms.ModelForm):
                 label=AzioneCorrettivaAudit.ISHIKAWA[chiave], required=False, max_length=1000,
                 widget=forms.Textarea(attrs={"rows": 2}), initial=(self.instance.analisi_ishikawa or {}).get(chiave, ""),
             )
+
+    @property
+    def _da_ente(self) -> bool:
+        """La voce MOD.174 nasce da un audit di cliente, ente o autorità."""
+        ct = self.instance.registro.content_type if self.instance.registro_id else None
+        return bool(ct and (ct.app_label, ct.model) == ("sistema_gestione", "auditesterno"))
+
+    def _data_registro_valida(self, entro) -> bool:
+        """La data già nel MOD.174 si propone se rispetta le regole della CAR che si sta aprendo."""
+        richiesta = self.instance.data_richiesta
+        return bool(entro and richiesta and entro >= richiesta
+                    and (self._da_ente or self.instance.origine_esterna or entro <= aggiungi_mesi(richiesta, 3)))
 
     def save(self, commit=True):
         car = super().save(commit=False)
@@ -75,6 +95,12 @@ class CarForm(forms.ModelForm):
                 self.add_error(campo, "La data non puo essere futura.")
         if dati.get("analizzata_il") and dati.get("data_richiesta") and dati["analizzata_il"] < dati["data_richiesta"]:
             self.add_error("analizzata_il", "La valutazione non puo precedere la richiesta.")
+        entro, richiesta = dati.get("scadenza_concordata"), dati.get("data_richiesta")
+        if entro and richiesta and not self.fields["scadenza_concordata"].disabled:
+            if entro < richiesta:
+                self.add_error("scadenza_concordata", "La chiusura non puo precedere la richiesta.")
+            elif not (self._da_ente or dati.get("origine_esterna")) and entro > aggiungi_mesi(richiesta, 3):
+                self.add_error("scadenza_concordata", "Oltre 3 mesi serve una proroga approvata (MT CN 11), salvo CAR richiesta da cliente/ente.")
         metodo = dati.get("analisi_metodo")
         if metodo == AzioneCorrettivaAudit.METODO_CINQUE_PERCHE and not any((dati.get(n) or "").strip() for n in _PERCHE):
             self.add_error("perche_1", "Con il metodo 5 perché compila almeno il primo perché.")
@@ -88,7 +114,7 @@ class CarForm(forms.ModelForm):
     @property
     def sezioni(self):
         return sezioni_form(self, [
-            ("1. Richiesta e responsabilita", "data_richiesta responsabile origine_esterna approvazione_esterna"),
+            ("1. Richiesta e responsabilita", "data_richiesta scadenza_concordata responsabile origine_esterna approvazione_esterna"),
             ("2. Analisi delle cause", "analisi_metodo " + " ".join(_PERCHE) + " " + " ".join(_ISHIKAWA) + " causa"),
             ("3. Contenimento e azione correttiva", "contenimento azione analizzata_il"),
             ("4. Prove di attuazione ed efficacia", "evidenza_attuazione evidenza_efficacia"),

@@ -29,6 +29,7 @@ Area **Qualità** · URL `/ofi-registro/` · codice [`django_app/registro_ofi/`]
 - **Dati**: le tabelle restano in `gestione_specifiche` (`RegistroOFI`, `RegistroOFIEvento`, `RegistroOFIAllegato`, servizio `gestione_specifiche/registro_ofi.py`) per continuità con MOD.133 e `AzioneOFI`; questa app contiene viste, template, permessi e i collegamenti (`collegamenti.py`).
 - **Catalogo processi** (`RegistroOFI.processo_sgi` → `sistema_gestione.Processo`, migrazione `gestione_specifiche 0016`): valorizzato dal salvataggio della voce quando «Processo/area» indica un solo processo (codice, nome, «codice - nome» o codice in testa), dal form («Processo del catalogo», che propone anche il responsabile del processo), dalla scheda del processo (`?processo=<id>`) e dai rilievi degli audit interni (processo della domanda di checklist o unico processo dell'audit). La migrazione collega le voci esistenti con lo stesso criterio. La scheda processo ha la scheda «OFI / NC»; `rilievi_esterni_per_processo` usa il processo collegato per la priorità degli audit (regola `priorita-v3`).
 - **Origine** (`collegamenti.origine`): rilievo dell'audit interno (`AuditEsito`), audit dell'ente (`AuditEsterno`), riga MOD.133 (`RigaMOD133`), altrimenti «inserita a mano».
+- **Solleciti**: job `registro_ofi_solleciti` (feriali 07:25), avviso 7 giorni prima e poi uno a settimana sulle voci scadute senza CAR aperta.
 - **CAR MT CN 11**: `sistema_gestione:procedura_car` dalla scheda; con CAR aperta la voce si chiude chiudendo la CAR.
 
 ## Permessi e deploy
