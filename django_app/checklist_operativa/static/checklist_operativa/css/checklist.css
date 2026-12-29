@@ -156,7 +156,7 @@ body.theme-dark .co-row--ritardo .ma-title{color:#fca5a5}
 .co-delega[hidden]{display:none}
 .co .co-scad{justify-self:start;width:fit-content}
 @media (max-width:640px){
-  .co-riap .co-side-ecc{display:flex;flex-wrap:wrap;gap:6px}
+  .co-riap .co-side-ecc{display:flex;flex-direction:row;flex-wrap:wrap;gap:6px}
   .co-riap .co-side-ecc .co-row-form{display:contents}
   .co-riap .co-side-ecc .ma-btn{flex:1 1 40%;width:auto}
 }
