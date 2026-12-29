@@ -1,0 +1,2 @@
+<li class="sg-voce"><span class="sg-badge">{{ v.parte }}</span><div>{% if v.url %}<a href="{{ v.url }}">{{ v.titolo }}</a>{% else %}{{ v.titolo }}{% endif %}
+<div class="sg-voce-riga">{% if v.periodo %}<span class="sg-muted">{{ v.periodo }}</span>{% endif %}<span class="sg-badge {{ v.tono }}">{{ v.stato }}</span>{% if v.pianifica and puo_modificare %}<a href="{{ v.pianifica }}">Pianifica</a>{% endif %}</div></div></li>

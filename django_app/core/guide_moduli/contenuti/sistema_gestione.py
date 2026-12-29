@@ -43,6 +43,9 @@ GUIDA = {
                     ("Scheda del certificato", "dal nome del certificato: date, copia in PDF con storico dei rinnovi, "
                      "qualifiche del personale collegate con il conteggio di valide, in scadenza e scadute, audit del "
                      "certificato e scadenze dello Scadenzario."),
+                    ("Calendario audit", "l'anno in un colpo d'occhio con audit interni (1P), dei clienti (2P) e di enti e autorità "
+                     "(3P): con la data, con il solo mese previsto, ricorrenti e ancora da pianificare."),
+                    ("Documenti dell'audit", "piano, checklist ed evidenze in PDF nella scheda di ogni audit, interno o esterno."),
                     ("Certificazioni e audit esterni", "certificati con scadenze e sorveglianze, audit di enti, clienti e "
                      "autorità con rapporto e rilievi che entrano nel Registro OFI; riepilogo settimanale a RSGI. Prima "
                      "dell'audit, «Preparazione all'audit» controlla copertura delle clausole, programma interno, NC e "

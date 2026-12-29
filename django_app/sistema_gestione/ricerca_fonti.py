@@ -555,7 +555,7 @@ class FonteAuditEsterno(Fonte):
         return [{
             "label": f"Audit esterno {a.ente}",
             "sub": " · ".join(x for x in (
-                a.get_tipo_display(), ", ".join(a.norme_sigle), a.data_inizio.strftime("%d/%m/%Y"),
+                a.get_tipo_display(), ", ".join(a.norme_sigle), a.periodo,
                 a.get_stato_display(),
             ) if x),
             "url": reverse("sistema_gestione:esterni_audit", kwargs={"pk": a.pk}),
@@ -565,14 +565,15 @@ class FonteAuditEsterno(Fonte):
         from .models import AuditEsterno
         from .services import audit_esterni as service
 
-        for a in AuditEsterno.objects.select_related("certificazione", "piano_inviato_da"):
+        for a in AuditEsterno.objects.select_related("certificazione", "piano_inviato_da").prefetch_related(
+                "documenti", "spostamenti"):
             try:
                 righe = [
                     riga("Tipo", a.get_tipo_display()),
                     riga("Ente / cliente / autorità", a.ente),
                     riga("Certificazione", str(a.certificazione) if a.certificazione_id else ""),
-                    riga("Dal", a.data_inizio),
-                    riga("Al", a.data_fine),
+                    riga("Periodo", a.periodo + (" (data da definire)" if a.data_da_definire else "")),
+                    riga("Si ripete", a.get_ricorrenza_mesi_display() if a.ricorrenza_mesi else ""),
                     riga("Norme", a.norme_sigle),
                     riga("Auditor dell'ente", a.auditor),
                     riga("Ambito, siti e processi verificati", a.ambito),
@@ -582,6 +583,9 @@ class FonteAuditEsterno(Fonte):
                     riga("Piano azioni da inviare entro", a.risposta_entro),
                     riga("Piano azioni inviato il", a.piano_inviato_il),
                     riga("Rapporto dell'ente", a.rapporto_nome),
+                    riga("Documenti del fascicolo", [f"{d.get_tipo_display()}: {d.nome}" for d in a.documenti.all()
+                                                     if not d.rimosso_il]),
+                    riga("Riprogrammazioni", [f"{s} ({s.motivo})" for s in a.spostamenti.all()]),
                 ]
                 for voce in service.rilievi(a):
                     righe.append(riga("Rilievo", f"{service.classificazione_di(voce)} · OFI n. {voce.numero}"))
@@ -597,7 +601,7 @@ class FonteAuditEsterno(Fonte):
                         ])
                 yield Brano(
                     chiave=f"{self.prefisso}{a.pk}",
-                    titolo=f"Audit esterno {a.get_tipo_display()} · {a.ente} · {a.data_inizio:%d/%m/%Y}",
+                    titolo=f"Audit esterno {a.get_tipo_display()} · {a.ente} · {a.periodo}",
                     url=reverse("sistema_gestione:esterni_audit", kwargs={"pk": a.pk}),
                     righe=righe,
                     contesto=f"{CONTESTO} · Audit esterno",
