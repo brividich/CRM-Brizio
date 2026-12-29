@@ -1472,6 +1472,16 @@ SCHEDULES: list[dict] = [
         "kwargs": {},
     },
     {
+        # REGISTRO OFI (MOD.174) — avviso al responsabile 7 giorni prima della scadenza, poi un
+        # sollecito a settimana finché la voce scaduta resta aperta (le CAR hanno il loro job).
+        "name": "registro_ofi_solleciti",
+        "func": "gestione_specifiche.tasks.run_registro_ofi_solleciti",
+        "schedule_type": "C",       # Schedule.CRON
+        "cron": "25 7 * * 1-5",     # giorni feriali alle 07:25
+        "repeats": -1,
+        "kwargs": {},
+    },
+    {
         # INDICATORI SGI — misura del mese concluso dai report di Report conformità; a RSGI
         # solo se qualcuno è fuori target.
         "name": "sistema_gestione_indicatori_mensili",
@@ -1611,6 +1621,7 @@ DIGEST_E_PROMEMORIA: dict[str, str] = {
     "assenze_certificato_avviso": "Casella assenze",
     "suggestion_corner_reminders": "Responsabili DO/CHECK",
     "sistema_gestione_car_solleciti": "Responsabili CAR, poi RSGI",
+    "registro_ofi_solleciti": "Responsabili delle voci MOD.174",
     "sistema_gestione_scadenze_esterni": "RSGI",
     "presenti_avvisi_uscite": "Capi (uscite non timbrate)",
 }
@@ -1678,6 +1689,7 @@ DIGEST_OGGETTO: dict[str, tuple[str, ...]] = {
         "[Suggestion Corner] ESCALATION ‹fase› — SC#N",
     ),
     "sistema_gestione_car_solleciti": ("CAR in ritardo oltre N giorni: N",),
+    "registro_ofi_solleciti": ("[HUB] Reminder OFI N — ‹processo›",),
     "sistema_gestione_scadenze_esterni": ("Certificazioni e audit esterni: N scadenze",),
     "presenti_avvisi_uscite": (
         "[NOVICROM HUB] N uscite non timbrate nella tua squadra",

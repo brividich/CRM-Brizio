@@ -479,7 +479,7 @@ def audit_dettaglio(request, pk: int):
     by_section = {}
     for esito in audit.esiti.select_related("domanda__sezione", "sezione", "processo", "ofi").prefetch_related("allegati", "verifiche_efficacia"):
         esito.mancanti = automation.problemi_esito(esito)
-        esito.completo = not esito.mancanti and not (esito.esito in {"NC", "OFI"} and not esito.ofi_id)
+        esito.completo = not esito.mancanti and not (esito.esito in AuditEsito.ESITI_RILIEVO and not esito.ofi_id)
         esito.efficacia_label = automation.stato_efficacia(esito) if esito.ofi_id else ""
         if esito.modello_processo_id or esito.processo_id:
             esiti_processo.append(esito)

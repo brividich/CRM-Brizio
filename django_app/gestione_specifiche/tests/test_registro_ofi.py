@@ -162,8 +162,9 @@ class ReminderTests(RegistroBase):
 
     def test_invio_marca_inviato(self):
         oggi = timezone.localdate()
+        resp = get_user_model().objects.create_user("resp_rem", email="resp@example.com")
         v = RegistroOFI.objects.create(
-            numero=R.prossimo_numero(), data_apertura=oggi,
+            numero=R.prossimo_numero(), data_apertura=oggi, responsabile=resp,
             data_richiesta=oggi - timedelta(days=1))
         res = R.invia_reminder_ofi(oggi=oggi)
         self.assertEqual(res["inviati"], 1)

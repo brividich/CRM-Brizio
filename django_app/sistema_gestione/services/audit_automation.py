@@ -85,6 +85,9 @@ def problemi_esito(esito):
                                  ("responsabile_azione", "responsabile dell'azione"), ("scadenza_azione", "scadenza dell'azione")]:
                 if not getattr(esito, campo):
                     problemi.append("Indica " + label)
+        elif esito.esito == "OSS" and not esito.responsabile_azione_id:
+            # L'osservazione va nel MOD.174: serve chi la segue, la scadenza solo se applicabile.
+            problemi.append("Indica responsabile dell'azione")
     # Requisiti introdotti con il prompt 08: valgono per gli audit ancora in lavorazione. Un audit
     # già chiuso resta com'era (le NC storiche senza gravità non diventano «incomplete»).
     if getattr(esito.audit, "stato", "") == "CHIUSO":

@@ -90,7 +90,7 @@ _GENERALE = [
                 ("PR / RP / ST", "celle della griglia MOD.034: programmato, riprogrammato, straordinario."),
                 ("Conforme", "requisito soddisfatto, con l'evidenza verificata."),
                 ("Punto di forza", "pratica che va oltre il requisito, da citare nel rapporto."),
-                ("Osservazione", "mancanza leggera che non comporta seri rischi (MT CN 12 §5.6): non richiede per forza una CAR."),
+                ("Osservazione", "mancanza leggera che non comporta seri rischi (MT CN 12 §5.6): non richiede per forza una CAR, ma va nel Registro OFI con un responsabile."),
                 ("OFI", "opportunità di miglioramento: osservazione, suggerimento o raccomandazione."),
                 ("NC maggiore / minore", "non conformità con ripercussioni su prodotto, ambiente, sicurezza o politica aziendale; "
                  "richiede trattamento e, di norma, una CAR. Va classificata e documentata con un'evidenza allegata."),
@@ -349,14 +349,15 @@ _PAGINE_AUDIT = [
                 "Registra l'evidenza oggettiva (interviste, documenti, osservazione delle attività), il campione, il documento "
                 "con revisione e la data.",
                 "Per N/A indica il motivo; per NC e OFI completa requisito atteso, scostamento, clausola, responsabile "
-                "dell'azione e scadenza. Una NC va classificata maggiore o minore e richiede un'evidenza allegata.",
+                "dell'azione e scadenza; per un'osservazione basta il responsabile. Una NC va classificata maggiore o minore e richiede un'evidenza allegata.",
                 "«Scatta foto» usa la fotocamera del tablet; «Scegli file (PDF, PNG, JPEG)» carica un documento. Gli allegati "
                 "sono conservati in area privata con impronta SHA-256.",
                 "La bozza si salva da sola e resta sul dispositivo finché il server non la conferma: se cade la rete, il "
                 "salvataggio riprova quando torna. «Registra esito» conferma la verifica.",
             ]),
-            ("p", "Registrando OFI o NC il portale crea una sola voce nel Registro OFI MOD.174 con fonte «Audit interno», norme, "
-                  "clausola, responsabile e scadenza. Una NC maggiore entra con priorità Alta."),
+            ("p", "Registrando un'osservazione, una OFI o una NC il portale crea una sola voce nel Registro OFI MOD.174 con fonte «Audit interno», norme, "
+                  "clausola, responsabile e scadenza: il responsabile la trova in «Le mie voci». L'osservazione è una voce di tipo "
+                  "OFI che inizia con «[Osservazione]». Una NC maggiore entra con priorità Alta."),
         ],
     },
     {
@@ -510,6 +511,8 @@ _PAGINE_AUDIT = [
             ("ul", [
                 "«Scadenze e responsabilità» applica i tempi della MT CN 11: analisi entro 1 mese e chiusura entro 3 mesi dalla "
                 "richiesta, con SCADUTA in evidenza.",
+                "«Chiusura richiesta entro» riporta la data chiesta dal cliente, dall'ente o dall'auditor e sostituisce i 3 mesi. "
+                "Si imposta una volta sola: poi si sposta con la proroga. Oltre 3 mesi è ammessa solo per una CAR di cliente o ente.",
                 "«Approva analisi e azione» (RSGQ/Direzione) richiede analisi, contenimento, azione e data. Se poi si cambia "
                 "l'analisi, l'approvazione decade.",
                 "«Approva proroga» sposta la scadenza con un motivo; la scadenza del MOD.174 si aggiorna e il sollecito riparte.",
@@ -853,12 +856,13 @@ _PAGINE_OFI = [
         "titolo": "Scadenze e solleciti",
         "blocchi": [
             ("ul", [
-                "Le voci aperte con «Reminder scadenza attivo» e DATA REQUIRED passata ricevono un sollecito email al "
+                "Le voci aperte con «Reminder scadenza attivo» ricevono, nei giorni feriali, un avviso email 7 giorni prima della "
+                "DATA REQUIRED e un sollecito a settimana finché restano aperte dopo la scadenza. L'email va al "
                 "responsabile della voce e agli indirizzi configurati (automazione «gs_ofi_reminder»). Il sollecito resta "
                 "nella cronologia.",
-                "Il sollecito parte una volta per scadenza: se la DATA REQUIRED cambia, per esempio con una proroga della CAR, "
-                "riparte per la nuova data.",
-                "Le CAR hanno in più i solleciti giornalieri al responsabile e l'escalation a RSGI.",
+                "Se la DATA REQUIRED cambia, per esempio con una proroga della CAR, l'avviso riparte per la nuova data. Senza "
+                "responsabile né indirizzi configurati non parte nulla.",
+                "Le voci scadute con una CAR aperta seguono i solleciti giornalieri della CAR, con l'escalation a RSGI.",
             ]),
         ],
     },

@@ -29,6 +29,14 @@ def run_specifiche_verifica_periodica() -> dict:
     return scadenze.esegui_verifica_periodica()
 
 
+@system_job_run("registro_ofi_solleciti")
+def run_registro_ofi_solleciti() -> dict:
+    """Registro OFI (MOD.174): voci in scadenza entro 7 giorni o scadute, al responsabile."""
+    from .registro_ofi import invia_reminder_ofi
+
+    return invia_reminder_ofi(giorni=7)
+
+
 @system_job_run("gestione_specifiche_sync_cartelle")
 def run_sync_cartelle() -> dict:
     """Ogni 15 minuti: catalogo allineato alla cartella delle specifiche (sola lettura della share)."""

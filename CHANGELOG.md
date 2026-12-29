@@ -9,6 +9,13 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Audit e MOD.174: osservazioni, responsabile, scadenze e solleciti (29/12/2026)
+- **Osservazioni nel MOD.174**: anche le osservazioni degli audit interni creano la voce del registro (tipo OFI, testo «[Osservazione]»); serve il responsabile, la scadenza è facoltativa (`services/audit.py`, `services/audit_automation.py`).
+- **Il responsabile del rilievo è un utente anche nel MOD.174**: prima arrivava solo il nome, quindi la voce non compariva in «Le mie voci».
+- **Scadenza chiesta dal cliente o dall'ente**: aprendo la CAR la data della voce non viene più sostituita con quella a 3 mesi; nuovo campo «Chiusura richiesta entro» (`models.py`, `procedure_forms.py`, `procedure_views.py`).
+- **Solleciti automatici del MOD.174**: nuovo lavoro `registro_ofi_solleciti`, avviso 7 giorni prima e poi uno a settimana finché la voce resta scaduta; senza destinatari non segna più «inviato» (`registro_ofi.py`, `automazioni/schedules.py`).
+- Migrazione `sistema_gestione` 0026; al deploy `setup_q_schedules`; nessun `collectstatic`. Test: `sistema_gestione/tests_rilievi_mod174.py`.
+
 ### Asset: l'impianto è di nuovo un asset, con le sue verifiche dentro (29/12/2026)
 - **«Impianto elettrico» e «Impianto antincendio» aprono la scheda asset** dal menu, dall'elenco verifiche e da ogni rimando (`views/_helpers_c.py`, `views_verifiche.py`). Dal 23/12 aprivano la pagina delle verifiche, che nascondeva l'asset.
 - **Scheda asset**: nuova linguetta «Verifiche» (verifiche con «Registra», rilievi, ditte, ultime verifiche) e in «Panoramica» gli asset dell'impianto con documenti e ticket aperti (`views/asset_detail.py`, `services/impianti.py`, `partials/impianto_*.html`).

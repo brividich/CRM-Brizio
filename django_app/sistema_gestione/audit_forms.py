@@ -340,7 +340,7 @@ class AuditEsitoForm(forms.ModelForm):
             self.add_error("data_verifica", "La verifica non puo avere una data futura.")
         if dati.get("data_verifica") and dati.get("scadenza_azione") and dati["scadenza_azione"] < dati["data_verifica"]:
             self.add_error("scadenza_azione", "La scadenza non puo precedere la verifica.")
-        if not self.instance.strutturato and dati.get("esito") in {AuditEsito.ESITO_OFI, AuditEsito.ESITO_NC} and not (
+        if not self.instance.strutturato and dati.get("esito") in AuditEsito.ESITI_RILIEVO and not (
             dati.get("evidenze") or ""
         ).strip():
             self.add_error("evidenze", "Descrivi l'evidenza che genera il rilievo.")
