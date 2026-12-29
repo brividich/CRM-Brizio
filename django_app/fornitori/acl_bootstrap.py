@@ -275,7 +275,7 @@ _PULSANTI_DEFINITIONS = [
     {
         "modulo": "fornitori",
         "codice": "ingresso_collega",
-        "label": "Fornitori - Collega ingresso esterno a ticket/OdL",
+        "label": "Fornitori - Collega ingresso esterno a ticket o intervento",
         "url": "route:fornitori:ingresso_collega",
         "visible_topbar": False,
     },

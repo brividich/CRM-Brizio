@@ -6,8 +6,8 @@
     {% endfor %}
   {% else %}
     {% if r.ticket %}<span class="rc-pill" title="Si collega quando l'ospite entra">{{ r.ticket.numero_ticket }}</span>{% endif %}
-    {% if r.ordine_lavoro %}<span class="rc-pill" title="Si collega quando l'ospite entra">OdL #{{ r.ordine_lavoro.pk }}</span>{% endif %}
-    {% if r.ticket or r.ordine_lavoro %}<form method="post" action="{% url 'reception:annuncia_collega' cosa r.pk %}" class="rc-inline">{% csrf_token %}<button class="rc-x" name="azione" value="togli" title="Togli" aria-label="Togli il ticket o l'OdL">×</button></form>{% endif %}
+    {% if r.ordine_lavoro %}<span class="rc-pill" title="Si collega quando l'ospite entra">Intervento n. {{ r.ordine_lavoro.pk }}</span>{% endif %}
+    {% if r.ticket or r.ordine_lavoro %}<form method="post" action="{% url 'reception:annuncia_collega' cosa r.pk %}" class="rc-inline">{% csrf_token %}<button class="rc-x" name="azione" value="togli" title="Togli" aria-label="Togli il ticket o l'intervento">×</button></form>{% endif %}
   {% endif %}
   {% if r.collegabile %}
   <details class="rc-collega">

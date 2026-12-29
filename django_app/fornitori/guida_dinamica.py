@@ -73,7 +73,7 @@ def _spiegazione_avvisi() -> Spiegazione:
     ruoli = SiteConfig.get(CHIAVE_RUOLI, RUOLI_PREDEFINITI) or RUOLI_PREDEFINITI
     return Spiegazione(
         "Ditte attese con i documenti non in regola",
-        "Ditte che lavorano in sede con un intervento aperto (manutenzione, OdL o ticket delegato) e con i "
+        "Ditte che lavorano in sede con un intervento aperto (manutenzione, interventi o ticket delegato) e con i "
         "documenti che non saranno in regola il giorno dell'intervento. Chi ricopre i ruoli indicati riceve una "
         "notifica nel portale (mai una mail) ogni mattina feriale e quando la ditta entra dal GuestPortal.",
         f"interventi entro {GIORNI_DITTE_ATTESE} giorni; avvisati i ruoli {ruoli}; avviso ripetuto dopo "
@@ -284,7 +284,7 @@ class PaginaScheda(Pagina):
 
         return [
             *_spiegazioni_requisiti(),
-            Spiegazione("Riepilogo annuale", "Un anno di lavoro con la ditta: OdL, ordinarie, ticket delegati, "
+            Spiegazione("Riepilogo annuale", "Un anno di lavoro con la ditta: interventi, ordinarie, ticket delegati, "
                         "verifiche, ingressi, ordini, copie e medie delle valutazioni. Si guarda solo nel portale.",
                         f"ultimi {col.ANNI_RIEPILOGO} anni"),
             Spiegazione("Tecnici", "Registro dei tecnici della ditta. Gli ingressi dal GuestPortal li vede solo chi "

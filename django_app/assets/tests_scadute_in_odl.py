@@ -61,7 +61,7 @@ class ScaduteInOdlTests(TestCase):
         self.assertEqual(self._ids(blocks["planned"]["rows"]), {self.future_in_wo.id})
         self.assertEqual(response.context["summary"]["overdue"], 2)
         # Il riferimento all'OdL resta visibile sulla riga.
-        self.assertContains(response, f"OdL n. {self.wo.id}")
+        self.assertContains(response, f"n. {self.wo.id}")
 
     def test_panoramica_conta_le_scadute_in_odl(self):
         response = self.client.get(reverse("assets:maintenance_responsabile"))

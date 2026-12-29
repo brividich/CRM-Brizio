@@ -133,7 +133,7 @@ PROPOSTE: dict[str, list[tuple[str, str]]] = {
     "assets:asset_dashboard": [
         ("Inventario completo", "assets:asset_list"),
         ("Da fare", "assets:maintenance_da_fare"),
-        ("Interventi", "assets:wo_list"),
+        ("Storico manutenzione", "assets:maintenance_history"),
         ("Scadenzario", "assets:maintenance_scadenze"),
         ("Officina", "assets:work_machine_dashboard"),
         ("Segnala guasto", "assets:asset_quick_report"),

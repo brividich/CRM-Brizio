@@ -79,7 +79,7 @@
         <input type="radio" name="mode" value="{{ MODE_DELETE }}" {% if selected_mode == MODE_DELETE or not impact.total %}checked{% endif %}>
         <span>
           <strong>Cancella tutto</strong>
-          {% if impact.total %}Il piano e tutto cio' che e' elencato sopra spariscono, senza possibilita' di recupero. Gli OdL restano.{% else %}Il piano viene cancellato.{% endif %}
+          {% if impact.total %}Il piano e tutto cio' che e' elencato sopra spariscono, senza possibilita' di recupero. Gli interventi restano.{% else %}Il piano viene cancellato.{% endif %}
         </span>
       </label>
     </div>

@@ -79,7 +79,7 @@ _PULSANTI_DEFINITIONS = [
     # Azioni riservate: pianificazione (organizza il lavoro) ed esecuzione
     # (registra, carica rapporti, apre follow-up). Concedibili dal pannello
     # Accessi senza toccare il codice.
-    {"modulo": "assets", "codice": "maintenance_planning", "label": "Assets - Pianifica manutenzioni (crea OdL, distribuisci giornate)", "url": "", "hide": True},
+    {"modulo": "assets", "codice": "maintenance_planning", "label": "Assets - Pianifica manutenzioni (crea interventi, distribuisci giornate)", "url": "", "hide": True},
     {"modulo": "assets", "codice": "maintenance_execute", "label": "Assets - Esegui manutenzioni (registra, allega, follow-up)", "url": "", "hide": True},
     # Link pubblico del QR (senza login): abilitare/revocare/rigenerare e' riservato.
     {"modulo": "assets", "codice": "asset_qr_public", "label": "Assets - Gestisci link pubblico QR", "url": "", "hide": True},

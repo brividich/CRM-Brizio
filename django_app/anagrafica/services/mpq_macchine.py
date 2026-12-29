@@ -455,7 +455,7 @@ def interventi_dopo(qm, dal=None) -> list[dict]:
     for odl in WorkOrder.objects.filter(asset_id=qm.asset_id, status=WorkOrder.STATUS_DONE,
                                         closed_at__isnull=False, closed_at__date__gt=dal):
         if odl_chiede_valutazione(odl):
-            out.append({"data": timezone.localtime(odl.closed_at).date(), "tipo": "Ordine di lavoro",
+            out.append({"data": timezone.localtime(odl.closed_at).date(), "tipo": "Intervento",
                         "titolo": odl.title, "oggetto": odl})
     for t in ticket_straordinari().filter(asset_id=qm.asset_id, closed_at__date__gt=dal):
         out.append({"data": timezone.localtime(t.closed_at).date(), "tipo": "Ticket",
@@ -635,7 +635,7 @@ def _confronta_stato_odl(sender, instance, created=False, raw=False, **kwargs):
                 try:
                     su_odl_chiuso(odl)
                 except Exception:
-                    logger.exception("Qualifiche macchina non aggiornate dopo l'OdL %s", pk)
+                    logger.exception("Qualifiche macchina non aggiornate dopo l'intervento %s", pk)
 
         transaction.on_commit(_dopo)
 

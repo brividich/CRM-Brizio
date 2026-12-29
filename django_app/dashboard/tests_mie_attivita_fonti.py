@@ -99,7 +99,7 @@ class MieAttivitaFontiTests(TasksBaseTestCase):
         pagina = self._pagina()
         self.assertIn("Approvazioni e richieste", pagina)
         self.assertIn("Altre voci assegnate a te", pagina)
-        self.assertIn("Ordini di lavoro", pagina)
+        self.assertIn("Interventi", pagina)
 
 
 class ApprovazioniAssenzeMieTests(TestCase):

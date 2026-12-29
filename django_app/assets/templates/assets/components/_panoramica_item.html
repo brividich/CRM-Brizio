@@ -10,8 +10,8 @@
     <i class="pn-k-{{ row.kind }}" aria-hidden="true"></i>
     <span><b>{{ row.title }}</b><small>{{ row.kind_label }}{% if row.supplier %} · {{ row.supplier }}{% endif %}</small></span>
     <span class="pn-item-asset">{% firstof row.asset_tag row.target_label %}{% if row.asset_tag and row.asset_name %} · {{ row.asset_name }}{% endif %}</span>
-    {% if row.days_late %}<span class="md-badge badge-danger">da {{ row.days_late }} g</span>{% if row.state == "planned" %} <span class="md-badge badge-success">OdL</span>{% endif %}
-    {% elif row.state == "planned" %}<span class="md-badge badge-success">OdL</span>
+    {% if row.days_late %}<span class="md-badge badge-danger">da {{ row.days_late }} g</span>{% if row.state == "planned" %} <span class="md-badge badge-success">Programmata</span>{% endif %}
+    {% elif row.state == "planned" %}<span class="md-badge badge-success">Programmata</span>
     {% elif row.days == 0 %}<span class="md-badge badge-warning">oggi</span>
     {% else %}<span class="md-badge badge-muted">tra {{ row.days }} g</span>{% endif %}
   </a>

@@ -585,8 +585,8 @@ def _costi(filtri: dict) -> RisultatoReport:
         [etichetta, "Interventi", "Preventivi", "Correttivi", "Coperti da contratto", "Ore intervento", "Ore fermo",
          "Manodopera €", "Materiali €", "Totale €"],
         righe, totali, somma=somma,
-        note=["Interventi chiusi nel periodo: ordini di lavoro e ticket di manutenzione risolti o chiusi (correttivi). "
-              "Un ticket con il suo ordine di lavoro si conta una volta. Il totale è il costo indicato in chiusura oppure, se manca, "
+        note=["Interventi chiusi nel periodo e ticket di manutenzione risolti o chiusi (correttivi). "
+              "Un ticket con il suo intervento si conta una volta. Il totale è il costo indicato in chiusura oppure, se manca, "
               "manodopera + materiali."],
     )
 
@@ -956,7 +956,7 @@ def definizioni() -> "OrderedDict[str, DefinizioneReport]":
         DefinizioneReport(
             "part145-da-sistemare", "PART 145 — da sistemare",
             "Le situazioni aperte del Dossier PART 145, prima quelle a priorità alta: tarature e contratti scaduti, "
-            "processi senza scadenza o senza persone, attrezzature in riparazione o incomplete, OdL aperti.",
+            "processi senza scadenza o senza persone, attrezzature in riparazione o incomplete, interventi aperti.",
             "Alta · Taratura scaduta · P145-0007 — Chiave dinamometrica · scaduta il 17/10/2026",
             [Filtro("priorita", "Priorità", "select", PRIORITA_CHOICES), Filtro("tipo", "Tipo contiene")],
             _part145_da_sistemare, "Qualità e PART 145", _sintesi_part145_da_sistemare,
@@ -993,7 +993,7 @@ def definizioni() -> "OrderedDict[str, DefinizioneReport]":
         ),
         DefinizioneReport(
             "costi-manutenzione", "Costi e ore di manutenzione",
-            "Ordini di lavoro chiusi nel periodo raggruppati per asset, reparto, tipo di intervento, fornitore o mese: "
+            "Interventi chiusi nel periodo raggruppati per asset, reparto, tipo di intervento, fornitore o mese: "
             "numero di interventi, ore di intervento e di fermo, costi di manodopera e materiali.",
             "Officina · 14 interventi · 9 preventivi · 5 correttivi · 21,5 ore fermo · 3.240,00 €",
             [Filtro("dal", "Dal", "date"), Filtro("al", "Al", "date"),

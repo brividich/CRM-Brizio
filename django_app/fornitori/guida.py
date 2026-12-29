@@ -37,17 +37,17 @@ SEZIONI = [
         "id": "scheda-collegamenti",
         "titolo": "Manutenzione, copie, scadenze, tecnici e riepilogo della ditta",
         "blocchi": [
-            ("p", "«Riepilogo annuale» mette insieme un anno con la ditta: OdL chiusi e costo, ordinarie eseguite e in "
+            ("p", "«Riepilogo annuale» mette insieme un anno con la ditta: interventi chiusi e costo, ordinarie eseguite e in "
                   "ritardo, ticket delegati, verifiche, ingressi e ore in azienda, ordini, fatture copie e medie delle "
                   "valutazioni. Scegli l'anno dal menu (gli ultimi 5). Si guarda solo nel portale, non si esporta, e non "
                   "dà giudizi: la valutazione resta nella scheda «Valutazioni»."),
             ("p", "Nella scheda del fornitore queste schede raccolgono ciò che esiste già negli altri moduli. Sono "
                   "tutte facoltative: non c'è niente da compilare e una scheda vuota lo dice senza errori."),
             ("def", [
-                ("Manutenzione", "ordini di lavoro aperti e chiusi, ticket delegati alla ditta, contratti di "
-                                 "assistenza, verifiche impianti, ricambi e rinnovi di licenze. «OdL chiusi 12 mesi» "
-                                 "e «Costo OdL 12 mesi» sono gli stessi numeri di «Scheda manutenzione completa»; "
-                                 "la nota sotto dice su quanti OdL il costo è compilato."),
+                ("Manutenzione", "interventi aperti e chiusi, ticket delegati alla ditta, contratti di "
+                                 "assistenza, verifiche impianti, ricambi e rinnovi di licenze. «Interventi chiusi 12 mesi» "
+                                 "e «Costo interventi 12 mesi» sono gli stessi numeri di «Scheda manutenzione completa»; "
+                                 "la nota sotto dice su quanti interventi il costo è compilato."),
                 ("Copie MFC", "macchine e fatture delle copie, con l'esito della Riconciliazione degli ultimi 8 "
                               "trimestri fatturati e i trimestri con letture ma senza fattura della ditta. Gli "
                               "importi in euro non ci sono: il modulo Contatori non li registra."),
@@ -97,10 +97,10 @@ SEZIONI = [
                   "arriva alla persona indicata («Richieste per te») e in Reception → Inviti → «Richieste», dove si accetta o si rifiuta."),
             ("p", "Nella stessa pagina «Le tue visite» elenca i tuoi ospiti attesi, presenti e passati negli ultimi 30 giorni. "
                   "Accanto alla sala delle visite attese c'è lo stato della prenotazione in Outlook: «Sala confermata», «In attesa della risposta della sala», «Sala rifiutata: è già occupata», «Prenotazione cancellata in Outlook: la sala è libera» o «Solo nel portale». «Verifica sala» lo chiede subito a Outlook; comunque il portale lo rilegge ogni 2 ore (dalle 7 alle 19, lunedì-venerdì) e, se la sala è stata rifiutata o cancellata, ti manda una mail una volta sola. Sui tuoi ospiti attesi «Cambia o annulla» apre una finestra: «Cambia giorno» (con «Dalle» e «Alle») rimanda la mail con lo stesso codice e a te l'invito in calendario aggiornato; la sala si riprenota per il nuovo giorno se è libera, altrimenti un avviso dice di sceglierne un'altra. «Annulla la visita» manda all'ospite la mail «Visita annullata» e il codice non vale più. Con un invito per più persone «Vale anche per …» (spuntato) cambia o annulla tutto il gruppo; senza spunta vale solo per quell'ospite, che esce dal gruppo. Sulle visite passate «Invita di nuovo» riapre il modulo con le stesse persone (anche gli altri del gruppo) e lo stesso motivo: scegli solo il nuovo giorno. Per gli inviti di gruppo «Arrivati 2 di 4» dice quanti sono già entrati. "
-                  "Per le visite di lavoro (motivi accesi in Reception → Configurazione → Impostazioni → «Motivi di visita collegabili a ticket e OdL», "
-                  "e le ditte accreditate) «Collega» lega la visita a un ticket IT, a un ticket manutenzione o a un OdL: scegli dall'elenco "
-                  "o scrivi il numero (MAN-2026-0012, IT-2026-0003, 342). Il collegamento compare nel riquadro «Presenze in azienda» del ticket/OdL "
-                  "e conta nelle ore in azienda; «×» lo toglie. Annunciando un ospite con un motivo di lavoro puoi scegliere subito il ticket o l'OdL: "
+                  "Per le visite di lavoro (motivi accesi in Reception → Configurazione → Impostazioni → «Motivi di visita collegabili a ticket e interventi», "
+                  "e le ditte accreditate) «Collega» lega la visita a un ticket IT, a un ticket manutenzione o a un intervento: scegli dall'elenco "
+                  "o scrivi il numero (MAN-2026-0012, IT-2026-0003, 342). Il collegamento compare nel riquadro «Presenze in azienda» del ticket o intervento "
+                  "e conta nelle ore in azienda; «×» lo toglie. Annunciando un ospite con un motivo di lavoro puoi scegliere subito il ticket o l'intervento: "
                   "si collega quando l'ospite entra con il codice."),
         ],
     },
@@ -146,7 +146,7 @@ SEZIONI = [
                 "ogni 10 minuti il portale manda una notifica (mai una mail) a chi ricopre oggi i ruoli RSPP o ASPP "
                 "nell'organigramma, una sola volta per ingresso, con il link alla scheda del fornitore.",
             ]),
-            ("p", "Prima che la ditta entri: se ha una manutenzione aperta entro 30 giorni (anche in ritardo), un OdL o "
+            ("p", "Prima che la ditta entri: se ha una manutenzione aperta entro 30 giorni (anche in ritardo), un intervento o "
                   "un ticket delegato aperti e a quella data i documenti non saranno in regola, ogni mattina dal lunedì "
                   "al venerdì RSPP e ASPP ricevono una notifica. Per la stessa ditta si ripete solo se i problemi cambiano "
                   "o dopo 14 giorni. Lo stesso elenco è in «Ditte attese con i documenti non in regola», nella pagina "

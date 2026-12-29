@@ -51,12 +51,12 @@ GUIDA = {
             "id": "scheda-collegamenti",
             "titolo": "Manutenzione, copie, scadenze, tecnici e riepilogo della ditta",
             "blocchi": [
-                ("p", "«Riepilogo annuale» conta un anno con la ditta (scegli tra gli ultimi 5): OdL chiusi e costo, ordinarie "
+                ("p", "«Riepilogo annuale» conta un anno con la ditta (scegli tra gli ultimi 5): interventi chiusi e costo, ordinarie "
                       "eseguite e in ritardo, ticket delegati, verifiche, ingressi e ore in azienda, ordini, fatture copie, medie "
                       "delle valutazioni. Si guarda solo nel portale, non si esporta, e non dà giudizi. Ogni blocco segue il permesso del suo modulo."),
                 ("p", "Nella scheda del fornitore queste schede mostrano ciò che esiste già negli altri moduli: non c'è niente da compilare e una scheda vuota lo dice senza errori."),
                 ("def", [
-                    ("Manutenzione", "ordini di lavoro, ticket delegati, contratti di assistenza, verifiche impianti, ricambi e rinnovi di licenze. «Scheda manutenzione completa →» apre la pagina di Asset, con gli stessi numeri."),
+                    ("Manutenzione", "interventi, ticket delegati, contratti di assistenza, verifiche impianti, ricambi e rinnovi di licenze. «Scheda manutenzione completa →» apre la pagina di Asset, con gli stessi numeri."),
                     ("Copie MFC", "macchine e fatture delle copie, con l'esito della Riconciliazione e i trimestri senza fattura della ditta."),
                     ("Scadenze", "documenti, contratti, verifiche periodiche e attività dello Scadenzario della ditta, in ordine di data; «In scadenza» = entro 30 giorni."),
                     ("Tecnici", "il registro dei tecnici della ditta: si registrano da soli quando entrano dal GuestPortal o quando un ingresso viene collegato a un intervento, oppure con «+ Nuovo tecnico». Se la ditta non è ancora tra i fornitori, in «Accessi esterni» il pulsante «+ Crea fornitore» crea il fornitore dal nome scritto nel GuestPortal e ci registra la persona. Il tecnico non riceve accesso al portale. «Modifica» per qualifica, contatti e attestati (facoltativi). Con il permesso di «Accessi esterni» si vedono anche ingressi, ore e chi è dentro ora."),
@@ -71,7 +71,7 @@ GUIDA = {
                 ("ul", [
                     "Nell'elenco il filtro «Documenti di sicurezza» mostra le ditte in sede in regola, in scadenza o non in regola.",
                     "«Esporta CSV» scarica tutte le righe filtrate, non solo la pagina che vedi.",
-                    "Nella pagina iniziale «Da guardare» elenca ditte non in regola, documenti e contratti in scadenza, OdL aperti affidati a una ditta: compare solo se c'è qualcosa.",
+                    "Nella pagina iniziale «Da guardare» elenca ditte non in regola, documenti e contratti in scadenza, interventi aperti affidati a una ditta: compare solo se c'è qualcosa.",
                 ]),
             ],
         },
@@ -91,7 +91,7 @@ GUIDA = {
                       "collegato con il tuo utente, senza ridigitare la password, se sei abilitato nel pannello."),
                 ("nota", "I dati si leggono dal GuestPortal ogni volta che apri la pagina e non vengono copiati nell'HUB: "
                          "quando il GuestPortal cancella le visite vecchie (pulizia GDPR) spariscono anche qui."),
-                ("p", "La colonna «Incaricato per» mostra i ticket, gli ordini di lavoro, le manutenzioni, le scadenze e le "
+                ("p", "La colonna «Incaricato per» mostra i ticket, gli interventi, le manutenzioni, le scadenze e le "
                       "verifiche impianti a cui l'ingresso è stato collegato; «Collega…» (o «+ altro») apre la scelta "
                       "dell'intervento, con la ricerca che si aggiorna mentre scrivi e il filtro «Verifiche impianti»."),
             ],
@@ -138,7 +138,7 @@ GUIDA = {
                     ("Gruppi", "Oggi → «Importa elenco»: per una classe o una delegazione scarica il modello Excel (Cognome, Nome, Azienda / scuola, Email, Telefono; obbligatori cognome e nome, al massimo 500 righe), compilalo e collegalo a «Nuovo invito» (capogruppo, referente, giorno; se metti l'email riceve codice e QR), a «Invito già fatto» o a «Chi è già dentro». I partecipanti entrano quando il capogruppo usa il codice o si registra al chiosco con lo stesso nome o email nel giorno dell'invito, ed escono con la sua «Uscita». Di base senza cartellino; «Assegna i cartellini» li dà a tutti. Se una riga ha un errore (cognome o nome mancanti, email non valida o già di un'altra persona) non viene aggiunto nessuno e la pagina elenca le righe da correggere; ricaricando l'elenco aggiornato chi c'è già si salta. In Inviti «+N nel gruppo» e in Oggi «+N con lui» aprono l'elenco; «Togli» toglie una persona (se è dentro registra l'uscita)."),
                     ("Allegati", "nella scheda di una visita (da Storico o da Oggi) «Allegati» → «Allega»: PDF, Excel, Word o immagini fino a 10 MB, per esempio l'elenco di un gruppo. Si scaricano solo dal pannello e si cancellano con la visita alla scadenza della conservazione."),
                     ("Storico", "le visite con i filtri; aprendone una correggi l'uscita, oppure «Riapri» entro 7 giorni. Le correzioni restano scritte nella visita."),
-                    ("Configurazione", "schede Referenti (i dipendenti scelti al chiosco, presi dall'anagrafica Novicrom con «Cerca un dipendente»; «Aggiorna dall'anagrafica» riallinea e disattiva chi non è più in forza), Ditte accreditate (ditte e nominativi del chiosco), Cartellini (stato, «Aggiungi», «Etichette con QR») e Impostazioni (logo del chiosco, «Motivi di visita collegabili a ticket e OdL» per «Le tue visite», avviso «Passa dalla reception» per le ditte non in regola, cancellazione dei dati oltre il termine). Nella scheda di una visita collegata compare «Per» con il numero del ticket o dell'OdL."),
+                    ("Configurazione", "schede Referenti (i dipendenti scelti al chiosco, presi dall'anagrafica Novicrom con «Cerca un dipendente»; «Aggiorna dall'anagrafica» riallinea e disattiva chi non è più in forza), Ditte accreditate (ditte e nominativi del chiosco), Cartellini (stato, «Aggiungi», «Etichette con QR») e Impostazioni (logo del chiosco, «Motivi di visita collegabili a ticket e interventi» per «Le tue visite», avviso «Passa dalla reception» per le ditte non in regola, cancellazione dei dati oltre il termine). Nella scheda di una visita collegata compare «Per» con il numero del ticket o dell'intervento."),
                 ]),
                 ("p", "A fine giornata, dal lunedì al venerdì alle 19, chi ha il ruolo indicato in «reception_usciti_ruoli» (per ora l'Information Technology Manager) riceve una notifica con chi risulta ancora dentro."),
             ],
@@ -159,14 +159,14 @@ GUIDA = {
                 ("p", "In «Richieste per te» trovi le richieste di appuntamento degli esterni che hanno indicato te: «Accetta» (puoi cambiare «Dalle», mettere «Alle», prenotare una sala e aggiungere una nota) "
                       "manda codice e QR, «Rifiuta» manda una mail con la nota. Puoi decidere solo le richieste rivolte a te; le altre le assegna la reception."),
                 ("p", "«Le tue visite» elenca gli ospiti di cui sei il referente: attesi (con il codice), presenti e passati negli ultimi 30 giorni. "
-                      "Le visite di lavoro (motivi accesi in Reception → Impostazioni → «Motivi di visita collegabili a ticket e OdL», e le ditte accreditate) "
-                      "hanno «Collega»: scegli un ticket IT, un ticket manutenzione o un ordine di lavoro dall'elenco, oppure scrivi il numero "
+                      "Le visite di lavoro (motivi accesi in Reception → Impostazioni → «Motivi di visita collegabili a ticket e interventi», e le ditte accreditate) "
+                      "hanno «Collega»: scegli un ticket IT, un ticket manutenzione o un intervento dall'elenco, oppure scrivi il numero "
                       "(MAN-2026-0012, IT-2026-0003, 342), e premi «Collega». È lo stesso collegamento del riquadro «Presenze in azienda della ditta»: "
-                      "lo vedi nel ticket/OdL, conta nelle ore in azienda e nel rapportino e resta anche dopo la cancellazione della visita. "
+                      "lo vedi nel ticket o intervento, conta nelle ore in azienda e nel rapportino e resta anche dopo la cancellazione della visita. "
                       "«×» accanto al numero toglie un collegamento fatto da te."),
-                ("p", "Nell'elenco trovi i ticket aperti da te o assegnati a te, quelli delegati alla ditta dell'ospite se li gestisci, e gli OdL assegnati a te, "
+                ("p", "Nell'elenco trovi i ticket aperti da te o assegnati a te, quelli delegati alla ditta dell'ospite se li gestisci, e gli interventi assegnati a te, "
                       "dei tuoi ticket o della ditta se esegui le manutenzioni. Un ticket che hai solo aperto si collega ma non passa alla ditta: "
-                      "la delega la decide chi lo gestisce. Annunciando un ospite con un motivo di lavoro compare «Ticket o OdL»: "
+                      "la delega la decide chi lo gestisce. Annunciando un ospite con un motivo di lavoro compare «Ticket o intervento»: "
                       "il collegamento si crea quando l'ospite entra con il codice; fino ad allora lo cambi o lo togli dalla riga dell'ospite atteso."),
                 ("p", "Il modulo pubblico per gli esterni è all'indirizzo https://hub.costruzioninovicrom.it/richiesta-visita/: chiede nome, email, chi vogliono incontrare, giorno (da domani a 90 giorni) e motivo. "
                       "La richiesta arriva solo dopo che l'esterno ha confermato l'email entro 48 ore."),
@@ -209,20 +209,20 @@ GUIDA = {
         },
         {
             "id": "presenze-interventi",
-            "titolo": "Collegare l'ingresso della ditta a ticket, OdL, manutenzione o scadenza",
+            "titolo": "Collegare l'ingresso della ditta a ticket, interventi, manutenzione o scadenza",
             "blocchi": [
                 ("p", "Si può partire da due parti: dall'ingresso (Fornitori → «Accessi esterni» → «Collega…» sulla riga "
-                      "dell'esterno: si sceglie il ticket, la manutenzione straordinaria o l'OdL, la manutenzione ordinaria o la scadenza e si clicca «Collega»; "
-                      "i filtri in alto mostrano un tipo solo e valgono anche per ticket e OdL già chiusi) oppure dall'intervento, "
+                      "dell'esterno: si sceglie il ticket, la manutenzione straordinaria o l'intervento, la manutenzione ordinaria o la scadenza e si clicca «Collega»; "
+                      "i filtri in alto mostrano un tipo solo e valgono anche per ticket e interventi già chiusi) oppure dall'intervento, "
                       "oppure dalla visita, da parte del referente («Annuncia una visita» → «Le tue visite» → «Collega»), "
                       "oppure con il riquadro «Presenze in azienda della ditta» nei ticket di manutenzione o delegati, e nei ticket IT con ingressi già collegati (scheda «Interventi» "
-                      "della gestione), negli ordini di lavoro aperti o chiusi, in «Chiudi intervento», in «Registra l'esecuzione» delle manutenzioni ordinarie, "
+                      "della gestione), negli interventi aperti o chiusi, in «Chiudi intervento», in «Registra l'esecuzione» delle manutenzioni ordinarie, "
                       "nella pagina di modifica delle scadenze degli asset e nella scheda delle attività dello Scadenzario."),
                 ("p", "Il collegamento è una prova di presenza: non registra la manutenzione e non rinnova la scadenza. "
                       "Se la manutenzione, la scadenza o l'attività non ha ancora una ditta, prende quella dell'ingresso; "
                       "un ente già scritto a mano su una scadenza dell'asset non viene cambiato. "
-                      "Una manutenzione eseguita, un ticket o un OdL chiusi si possono collegare anche dopo: "
-                      "non si collega solo ciò che è annullato, e un ticket o un OdL chiuso non cambia ditta."),
+                      "Una manutenzione eseguita, un ticket o un intervento chiusi si possono collegare anche dopo: "
+                      "non si collega solo ciò che è annullato, e un ticket o un intervento chiuso non cambia ditta."),
                 ("p", "Una visita può valere per più voci, per esempio più scadenze amministrative controllate lo stesso giorno: in «Collega…» "
                       "spuntale, oppure «Spunta tutte», e premi «Collega le selezionate». Dal riquadro ci arrivi con «Anche su altre…» sulla riga dell'ingresso. "
                       "Le ore in azienda di quella visita valgono per ogni voce; nel «Riepilogo annuale» contano una volta sola."),
@@ -230,23 +230,23 @@ GUIDA = {
                       "azienda bastano per chiudere. In «Chiudi intervento» riempie «Tempo impiegato» e la data di chiusura; "
                       "nel ticket apre «Registra intervento» con tecnico, inizio, fine e ore; in «Registra l'esecuzione» "
                       "riempie «Eseguita il» e aggiunge tecnici e orari alle note. Non salva niente: controlli e salvi tu."),
-                ("p", "Se il ticket o l'OdL non ha ancora una ditta e quella dell'ingresso si riconosce, collegando la si "
-                      "imposta: il ticket diventa «Delegato a fornitore» (con un commento interno), l'OdL passa a esecuzione "
-                      "«Esterna» con quella ditta (scritto nel registro dell'OdL). Una ditta già impostata non viene cambiata. "
+                ("p", "Se il ticket o l'intervento non ha ancora una ditta e quella dell'ingresso si riconosce, collegando la si "
+                      "imposta: il ticket diventa «Delegato a fornitore» (con un commento interno), l'intervento passa a esecuzione "
+                      "«Esterna» con quella ditta (scritto nel registro dell'intervento). Una ditta già impostata non viene cambiata. "
                       "Se la ditta non era ancora tra i fornitori dell'HUB il riquadro lo dice: crea il fornitore (o abbina la ditta in «Ditte GuestPortal»), "
-                      "riapri il ticket/OdL e clicca «Imposta come ditta» nel riquadro, senza ricollegare l'ingresso."),
+                      "riapri il ticket o intervento e clicca «Imposta come ditta» nel riquadro, senza ricollegare l'ingresso."),
                 ("passi", [
-                    "Imposta la ditta: «Delegato a fornitore» nel ticket, il fornitore nell'OdL.",
+                    "Imposta la ditta: «Delegato a fornitore» nel ticket, il fornitore nell'intervento.",
                     "Il riquadro propone gli ingressi della ditta dal giorno prima dell'apertura fino alla chiusura (al massimo 90 giorni): sotto «Ingressi della ditta da collegare» clicca «Collega» su quelli giusti.",
                     "Se la ditta non compare (azienda scritta in modo diverso al chiosco), usa «Collega a mano un ingresso del giorno»: scegli il giorno, «Mostra ingressi», poi «Collega».",
                     "«Togli» annulla un collegamento sbagliato, finché l'intervento non è annullato.",
                 ]),
                 ("def", [
                     ("Totale in azienda", "somma del tempo tra entrata e uscita degli ingressi collegati."),
-                    ("Avviso giallo sulle ore", "nei ticket e negli OdL: le ore registrate negli interventi superano di oltre 15 minuti la presenza in azienda. Controlla il rapportino prima di approvare la fattura."),
+                    ("Avviso giallo sulle ore", "nei ticket e negli interventi: le ore registrate negli interventi superano di oltre 15 minuti la presenza in azienda. Controlla il rapportino prima di approvare la fattura."),
                     ("Ancora dentro", "il tecnico non ha ancora fatto il check-out: l'uscita si completa da sola alla prossima apertura del riquadro."),
                 ]),
-                ("nota", "Al collegamento l'HUB salva giorno, entrata, uscita e nome del tecnico: restano nel ticket/OdL come prova "
+                ("nota", "Al collegamento l'HUB salva giorno, entrata, uscita e nome del tecnico: restano nel ticket o intervento come prova "
                          "dell'intervento anche dopo la pulizia GDPR del GuestPortal. Il riquadro lo usano i gestori del ticket e chi "
                          "esegue le manutenzioni."),
             ],
@@ -365,9 +365,9 @@ GUIDA = {
         },
         {
             "sintomo": "Il riquadro «Presenze in azienda» non propone gli ingressi della ditta",
-            "perche": "Ditta non impostata nel ticket/OdL, fornitore del GuestPortal non abbinato e azienda scritta diversamente al chiosco, oppure ingresso fuori dal periodo dell'intervento.",
+            "perche": "Ditta non impostata nel ticket o intervento, fornitore del GuestPortal non abbinato e azienda scritta diversamente al chiosco, oppure ingresso fuori dal periodo dell'intervento.",
             "fare": [
-                "Imposta «Delegato a fornitore» (ticket) o il fornitore (OdL).",
+                "Imposta «Delegato a fornitore» (ticket) o il fornitore (Interventi).",
                 "Abbina la ditta in Fornitori → «Ditte GuestPortal».",
                 "In alternativa usa «Collega a mano un ingresso del giorno».",
             ],

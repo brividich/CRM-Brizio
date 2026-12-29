@@ -16,7 +16,7 @@ from django.db import models
 # sanitari: il personale c'è solo come conteggi aggregati per reparto.
 AMBITI = {
     "asset": "Anagrafica asset (tag, nome, categoria, reparto, stato)",
-    "manutenzione": "Ordini di lavoro (tipo, stato, date, ore, costi; senza assegnatari)",
+    "manutenzione": "Interventi (tipo, stato, date, ore, costi; senza assegnatari)",
     "scadenze": "Scadenze di asset, licenze, contratti, verifiche impianti, DPI, RENTRI, CAPA (senza nominativi)",
     "personale_aggregato": "Scadenze del personale come soli conteggi per reparto e tipo",
 }

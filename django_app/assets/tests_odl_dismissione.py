@@ -1,4 +1,5 @@
 """Uscita dagli ordini di lavoro: niente nuovi OdL e scelta su quelli aperti. Dati sintetici."""
+import re
 from datetime import timedelta
 from decimal import Decimal
 
@@ -107,6 +108,25 @@ class OdlDismissioneTests(TestCase):
         ), user=self.admin, request_identity=RequestIdentity())
         self.assertEqual(WorkOrder.objects.count(), 1)
         self.assertEqual(Ticket.objects.get().stato, StatoTicket.APERTA)
+
+    def test_elenco_rimanda_allo_storico(self):
+        r = self.client.get(reverse("assets:wo_list"), {"status": "OPEN", "q": "pressa"})
+        self.assertRedirects(r, reverse("assets:maintenance_history") + "?source=workorders&q=pressa")
+        self.assertEqual(self.client.get(reverse("assets:wo_list"), {"category": "1"}).status_code, 200)
+
+    def test_la_scritta_odl_non_compare(self):
+        self._odl()
+        asset = WorkOrder.objects.get().asset
+        pagine = [reverse(f"assets:{n}") for n in (
+            "asset_dashboard", "maintenance_responsabile", "work_machine_dashboard", "maintenance_da_fare",
+            "maintenance_scadenze", "maintenance_history", "gestione_admin", "reports", "guida", "wo_da_sistemare")]
+        pagine += [reverse("assets:asset_view", args=[asset.pk]), reverse("assets:wo_view", args=[WorkOrder.objects.get().pk])]
+        for url in pagine:
+            with self.subTest(url):
+                r = self.client.get(url, follow=True)
+                self.assertEqual(r.status_code, 200)
+                visibile = re.sub(r"(?s)<(script|style)\b.*?</\1>|<!--.*?-->", "", r.content.decode())
+                self.assertNotRegex(visibile, r"\bOdL\b|[Oo]rdin[ei] di lavoro")
 
     def test_pagine_senza_odl(self):
         for nome in ("asset_dashboard", "maintenance_responsabile", "work_machine_dashboard", "maintenance_da_fare"):

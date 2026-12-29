@@ -50,7 +50,7 @@ body.theme-dark .ic-pill-ok { background:rgba(56,161,105,.18); color:#86efac; }
   <div class="ic-top">
     <div>
       <div class="ic-title">Collega l'ingresso a un intervento</div>
-      <div class="ic-sub">Scegli il ticket, la manutenzione straordinaria (OdL) o ordinaria, la scadenza amministrativa, la verifica dell'impianto o l'attività per cui la persona è entrata: anche se è già chiusa, spesso il rapportino arriva dopo. Se è aperta e non ha ancora una ditta, prende quella dell'ingresso.</div>
+      <div class="ic-sub">Scegli il ticket, la manutenzione straordinaria (Interventi) o ordinaria, la scadenza amministrativa, la verifica dell'impianto o l'attività per cui la persona è entrata: anche se è già chiusa, spesso il rapportino arriva dopo. Se è aperta e non ha ancora una ditta, prende quella dell'ingresso.</div>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
       <a class="ic-btn ic-btn-ghost" href="{% url 'guida_modulo' 'fornitori' %}#presenze-interventi">? Guida</a>
@@ -110,9 +110,9 @@ body.theme-dark .ic-pill-ok { background:rgba(56,161,105,.18); color:#86efac; }
       {% for f in filtri_tipo %}<a class="ic-filtro{% if filtro_tipo == f.val %} is-on{% endif %}" href="?tipo={{ f.val }}{% if q %}&amp;q={{ q|urlencode }}{% endif %}">{{ f.label }} <span>{{ f.n }}</span></a>{% endfor %}
     </div>
     {% endif %}
-    <div class="ic-note">Ticket e OdL: quelli aperti e quelli chiusi fino a due mesi dopo l'ingresso. Manutenzioni e scadenze: quelle della ditta e quelle a due mesi dal giorno dell'ingresso. Verifiche impianti: quelle eseguite a tre giorni dall'ingresso e quelle della ditta nel mese. Con la ricerca, tutti.{% if elenco_tagliato %} Per tipo se ne vedono al massimo {{ elenco_max }}: usa la ricerca per trovare le altre.{% endif %}</div>
+    <div class="ic-note">Ticket e interventi: quelli aperti e quelli chiusi fino a due mesi dopo l'ingresso. Manutenzioni e scadenze: quelle della ditta e quelle a due mesi dal giorno dell'ingresso. Verifiche impianti: quelle eseguite a tre giorni dall'ingresso e quelle della ditta nel mese. Con la ricerca, tutti.{% if elenco_tagliato %} Per tipo se ne vedono al massimo {{ elenco_max }}: usa la ricerca per trovare le altre.{% endif %}</div>
     {% if not vede_ticket %}<div class="ic-note">Nessun ticket in elenco: si vedono i ticket IT e di manutenzione dei tipi che gestisci.</div>{% endif %}
-    {% if not puo_odl %}<div class="ic-note">Gli ordini di lavoro non sono elencati: per collegarli serve il permesso di eseguire le manutenzioni.</div>{% endif %}
+    {% if not puo_odl %}<div class="ic-note">Gli interventi non sono elencati: per collegarli serve il permesso di eseguire le manutenzioni.</div>{% endif %}
     {% if righe %}
     <form method="post" id="ic-piu" class="ic-multi">
       {% csrf_token %}

@@ -714,7 +714,7 @@ def get_asset_maintenance_costs(asset_id: int, today: date | None = None) -> dic
                 totale += costo_totale(_ticket_nel(start, end))
             return totale
         except Exception:
-            _kpi_error("costo OdL asset")
+            _kpi_error("costo interventi asset")
             return DecimalNonDisponibile()
 
     def _wo_count(start: date, end: date) -> int:
@@ -726,7 +726,7 @@ def get_asset_maintenance_costs(asset_id: int, today: date | None = None) -> dic
                 closed_at__date__lt=end,
             ).count()) + len(_ticket_nel(start, end))
         except Exception:
-            _kpi_error("conteggio OdL asset")
+            _kpi_error("conteggio interventi asset")
             return KpiNonDisponibile()
 
     def _costo_piani(**periodo) -> Decimal:

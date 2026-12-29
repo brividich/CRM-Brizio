@@ -107,11 +107,11 @@
       if (+d.streak > 1) row(dl, "Di fila", d.streak + " verifiche");
     }
     if (+d.recent > 0) row(dl, "Ultime verifiche", "difettoso " + d.recent + (d.recent === "1" ? " volta" : " volte"));
-    if (d.woLabel) row(dl, "Ordine di lavoro", d.woLabel);
+    if (d.woLabel) row(dl, "Intervento", d.woLabel);
     card.appendChild(dl);
     var actions = el("div", "", "pc-map-actions");
     // Il rilievo resta segnalato: nessun OdL da creare (il link compare solo per gli OdL dello storico).
-    if (d.woUrl) actions.appendChild(link(d.woUrl, "Apri l'OdL", "btn btn-secondary btn-sm"));
+    if (d.woUrl) actions.appendChild(link(d.woUrl, "Apri l'intervento", "btn btn-secondary btn-sm"));
     if (d.sessionUrl) actions.appendChild(link(d.sessionUrl, "Apri la verifica", "btn btn-secondary btn-sm"));
     if (actions.children.length) card.appendChild(actions);
     card.hidden = false;

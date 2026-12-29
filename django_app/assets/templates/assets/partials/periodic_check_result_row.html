@@ -4,6 +4,6 @@
   <td><span class="pc-outcome is-{% if r.result == 'KO' %}KO{% elif r.result == 'OK' %}OK{% else %}ARCHIVE{% endif %}">{{ r.get_result_display }}</span></td>
   <td>{{ r.note|default:"" }}</td>
   {% if has_work_orders %}
-    <td class="md-right">{% if r.work_order %}<a href="{% url 'assets:wo_view' r.work_order.id %}">OdL #{{ r.work_order.id }}</a> <span class="md-sub">{{ r.work_order.get_status_display }}</span>{% endif %}</td>
+    <td class="md-right">{% if r.work_order %}<a href="{% url 'assets:wo_view' r.work_order.id %}">Intervento n. {{ r.work_order.id }}</a> <span class="md-sub">{{ r.work_order.get_status_display }}</span>{% endif %}</td>
   {% endif %}
 </tr>

@@ -260,7 +260,7 @@ HELP_TEXTS: dict[str, tuple[str, ...]] = {
         "Verifiche periodiche sugli impianti (illuminazione di emergenza, quadri, cabine, terra, antincendio...): una riga per tipo di verifica, raggruppate per impianto.",
         "«Apri scheda» porta alla pagina della verifica: in cima «Come funziona questa verifica» dice i passi, cosa manca e il pulsante per farlo.",
         "Verifiche a planimetria: «Stampa foglio» crea il foglio con il QR per il tecnico, poi si carica la scansione. Le altre: «Registra» con il rapportino.",
-        "Nella scheda: stato attuale, statistiche, storico con i rilievi segnalati, documenti. I rilievi non aprono ordini di lavoro.",
+        "Nella scheda: stato attuale, statistiche, storico con i rilievi segnalati, documenti. I rilievi non aprono interventi.",
         "«Cartella scansioni»: i fogli scansionati nella cartella dello scanner tornano da soli alla loro verifica; quelli senza QR si smistano a mano.",
     ),
     'officina': (
@@ -272,12 +272,12 @@ HELP_TEXTS: dict[str, tuple[str, ...]] = {
         "Dal QR della macchina l'asset e' gia' scelto.",
     ),
     'interventi': (
-        'Tutti gli ordini di lavoro aperti: chi li prende, a che punto sono, cosa li blocca.',
+        'Tutti gli interventi aperti: chi li prende, a che punto sono, cosa li blocca.',
         "Un guasto si segnala da «Segnala guasto»; un lavoro straordinario si apre dalla scheda dell'asset con «+ Straordinaria».",
         'Apri un intervento per avviarlo, sospenderlo o chiuderlo con esito e costi.',
     ),
     'storico': (
-        "Tutto il lavoro svolto in un'unica cronologia: ordini di lavoro conclusi, manutenzioni registrate senza OdL, scadenze amministrative svolte e ticket di manutenzione.",
+        "Tutto il lavoro svolto in un'unica cronologia: interventi conclusi, manutenzioni registrate senza intervento, scadenze amministrative svolte e ticket di manutenzione.",
         "Filtra per asset, periodo o testo; «Origine» mostra un solo tipo (es. «Scadenze amministrative svolte»).",
         "Ci arrivi anche da «Svolte →» nelle pagine Scadenze manutenzione e Scadenze amministrative.",
     ),

@@ -1283,7 +1283,7 @@ class AssetsRoutingTests(TestCase):
             f'href="{reverse("assets:maintenance_scadenze")}?window=overdue"',
             html=False,
         )
-        self.assertContains(response, "OdL categoria")
+        self.assertContains(response, "Interventi categoria")
         self.assertEqual(
             response.context["budget_rows"][0]["workorders_url"],
             f'{reverse("assets:wo_list")}?status={WorkOrder.STATUS_DONE}&category={category.id}',

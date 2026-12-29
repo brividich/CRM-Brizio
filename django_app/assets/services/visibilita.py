@@ -33,7 +33,7 @@ MESSAGGI_NEGATO = {
         "vedi le manutenzioni dei beni assegnati a te (o al tuo team) e dei reparti che guidi."
     ),
     "assets_odl": (
-        "Questo ordine di lavoro riguarda un asset che il tuo ruolo non ti consente di vedere: "
+        "Questo intervento riguarda un asset che il tuo ruolo non ti consente di vedere: "
         "vedi gli ordini dei beni assegnati a te (o al tuo team), dei reparti che guidi e quelli assegnati a te."
     ),
     "assets_verifiche": (

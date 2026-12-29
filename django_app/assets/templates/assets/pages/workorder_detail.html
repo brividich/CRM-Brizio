@@ -101,7 +101,7 @@ body.theme-dark .wod-cl-skip-details summary{color:#fcd34d}
   {% if batch_rows %}
     {% comment %}Gruppo di OdL nati da un'unica selezione: X-1, X-2... uno per asset e giorno.{% endcomment %}
     <article class="ux-card wo-batch">
-      <header class="ux-card-head"><div><h3>Gruppo {{ batch_rows.0.wo.id }}</h3><p>Ordini di lavoro creati insieme, uno per asset e giorno di esecuzione.</p></div></header>
+      <header class="ux-card-head"><div><h3>Gruppo {{ batch_rows.0.wo.id }}</h3><p>Interventi creati insieme, uno per asset e giorno di esecuzione.</p></div></header>
       <div class="ux-card-body">
         <div class="wo-batch-list">
           {% for row in batch_rows %}

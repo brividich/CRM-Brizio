@@ -136,7 +136,7 @@ def sistema(odl_id: int, azione: str, *, user, queryset=None) -> dict:
     odl.status = WorkOrder.STATUS_CANCELED
     odl.closed_at = timezone.now()
     odl.save(update_fields=["status", "closed_at", "ticket"])
-    nota = f"Continua nel ticket {ticket.numero_ticket}." if ticket else "Annullato: gli ordini di lavoro non si usano più."
+    nota = f"Continua nel ticket {ticket.numero_ticket}." if ticket else "Annullato: non serve più."
     if scadenze:
         nota += f" {scadenze} manutenzioni tornate nello Scadenzario."
     WorkOrderLog.objects.create(work_order=odl, note=nota, author=user)

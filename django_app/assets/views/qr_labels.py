@@ -764,7 +764,14 @@ def _render_asset_qr_landing(request: HttpRequest, asset: Asset, *, public: bool
     # URL azioni
     detail_url = reverse("assets:asset_view", kwargs={"id": asset.id})
     report_url = f"{reverse('assets:asset_quick_report')}?asset={asset.id}&from=qr"
-    wo_list_url = f"{reverse('assets:wo_list')}?asset={asset.id}"
+    from urllib.parse import urlencode
+
+    from ..services.odl_dismissione import creazione_attiva
+
+    if creazione_attiva():
+        wo_list_url = f"{reverse('assets:wo_list')}?asset={asset.id}"
+    else:
+        wo_list_url = f"{reverse('assets:maintenance_history')}?{urlencode({'q': asset.asset_tag or asset.name})}"
     schedule_url = _maintenance_schedule_page_url(asset_id=asset.id)
 
     context: dict[str, object] = {
@@ -782,6 +789,7 @@ def _render_asset_qr_landing(request: HttpRequest, asset: Asset, *, public: bool
         "detail_url": detail_url,
         "report_url": report_url,
         "wo_list_url": wo_list_url,
+        "odl_attivi": creazione_attiva(),
         "schedule_url": schedule_url,
         "qr_public": public,
         "qr_tickets": qr_tickets,

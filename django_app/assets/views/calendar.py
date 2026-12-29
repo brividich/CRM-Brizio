@@ -87,7 +87,7 @@ def _asset_calendar_events(asset_id: int) -> list[dict]:
             opened = wo.opened_at.date() if wo.opened_at else today
             events.append({
                 "id": f"wo-{wo.pk}",
-                "title": f"OdL: {wo.title}",
+                "title": f"Intervento: {wo.title}",
                 "start": str(opened),
                 "end": str(opened),
                 "kind": "manutenzione",

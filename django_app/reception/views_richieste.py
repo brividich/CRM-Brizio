@@ -311,7 +311,7 @@ def annuncia_collega(request, cosa, pk):
             return torna
         ticket, odl = (None, None) if azione == "togli" else interventi.scelta(request, request.POST)
         if azione != "togli" and ticket is None and odl is None:
-            messages.error(request, "Scegli un ticket o un OdL che puoi collegare.")
+            messages.error(request, "Scegli un ticket o un intervento che puoi collegare.")
             return torna
         riga.ticket, riga.ordine_lavoro = ticket, odl
         riga.save(update_fields=["ticket", "ordine_lavoro"])
@@ -322,14 +322,14 @@ def annuncia_collega(request, cosa, pk):
     if azione == "togli":
         link = IngressoIntervento.objects.filter(pk=request.POST.get("link") or 0, visita_gp_id=riga.pk).first()
         if link is None or link.collegato_da_id != request.user.pk or ingressi.intervento_del_link(link).chiuso:
-            return HttpResponseForbidden("Puoi togliere solo i collegamenti fatti da te, su ticket e OdL non annullati.")
+            return HttpResponseForbidden("Puoi togliere solo i collegamenti fatti da te, su ticket e interventi non annullati.")
         log_action(request, "ingresso_esterno_scollegato", "reception", {"visita": riga.pk, "link": link.pk})
         link.delete()
         messages.success(request, "Collegamento tolto.")
         return torna
     ticket, odl = interventi.scelta(request, request.POST)
     if ticket is None and odl is None:
-        messages.error(request, "Scegli un ticket o un OdL che puoi collegare.")
+        messages.error(request, "Scegli un ticket o un intervento che puoi collegare.")
         return torna
     errori = interventi.collega(riga.pk, ticket=ticket, odl=odl, utente=request.user, autore=_autore_mail(request),
                                 ditta_ticket=ticket is not None and interventi.gestisce_ticket(request, ticket))
@@ -338,7 +338,7 @@ def annuncia_collega(request, cosa, pk):
     if not errori:
         log_action(request, "ingresso_esterno_collegato", "reception",
                    {"visita": riga.pk, "ticket": getattr(ticket, "pk", None), "ordine_lavoro": getattr(odl, "pk", None)})
-        messages.success(request, "Visita collegata: la trovi anche nel riquadro «Presenze in azienda» del ticket/OdL.")
+        messages.success(request, "Visita collegata: la trovi anche nel riquadro «Presenze in azienda» del ticket o intervento.")
     return torna
 
 

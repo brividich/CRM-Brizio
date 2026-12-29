@@ -11,7 +11,7 @@
 
 {% block assets_shell_toolbar %}
   <a class="btn btn-secondary" href="{% url 'assets:occurrence_postpone' occurrence.pk %}?next={{ back_url|urlencode }}">&#9200; Rinvia</a>
-  {% if occurrence.work_order_id %}<a class="btn btn-secondary" href="{% url 'assets:wo_view' occurrence.work_order_id %}">Ordine di lavoro #{{ occurrence.work_order_id }}</a>{% endif %}
+  {% if occurrence.work_order_id %}<a class="btn btn-secondary" href="{% url 'assets:wo_view' occurrence.work_order_id %}">Intervento #{{ occurrence.work_order_id }}</a>{% endif %}
   <a class="btn btn-secondary" href="{% url 'assets:occurrence_worksheet' occurrence.pk %}" target="_blank" rel="noopener">&#128424; Scheda di lavoro</a>
   <a class="btn btn-secondary" href="{% url 'assets:occurrence_followup_create' occurrence.pk %}">{% if odl_attivi %}Apri intervento di verifica{% else %}Segnala anomalia{% endif %}</a>
 {% endblock %}
@@ -55,7 +55,7 @@
               <li>
                 <label class="md-also">
                   <input type="checkbox" name="also_complete" value="{{ other.pk }}" data-md-also>
-                  <span>{{ other.due_date|date:"d/m/Y" }} · <strong>{{ other.plan.label }}</strong>{% if other.work_order_id %} · OdL #{{ other.work_order_id }}{% endif %}{% if other.attachment_required %} · <em>rapporto obbligatorio</em>{% endif %}</span>
+                  <span>{{ other.due_date|date:"d/m/Y" }} · <strong>{{ other.plan.label }}</strong>{% if other.work_order_id %} · Intervento n. {{ other.work_order_id }}{% endif %}{% if other.attachment_required %} · <em>rapporto obbligatorio</em>{% endif %}</span>
                 </label>
                 <a class="md-sub" href="{{ other.register_url }}">apri a parte</a>
               </li>
@@ -76,7 +76,7 @@
               <li data-insieme-days="{{ other.insieme_days }}">
                 <label class="md-also">
                   <input type="checkbox" name="also_complete_assets" value="{{ other.pk }}" data-md-also>
-                  <span>{{ other.due_date|date:"d/m/Y" }}{% if other.due_date < today %} <em>(scaduta)</em>{% endif %} · <strong>{% firstof other.asset.asset_tag other.asset.name %}</strong>{% if other.asset.asset_tag and other.asset.name %} {{ other.asset.name }}{% endif %}{% if other.work_order_id %} · OdL #{{ other.work_order_id }}{% endif %}{% if other.attachment_required %} · <em>rapporto obbligatorio</em>{% endif %}</span>
+                  <span>{{ other.due_date|date:"d/m/Y" }}{% if other.due_date < today %} <em>(scaduta)</em>{% endif %} · <strong>{% firstof other.asset.asset_tag other.asset.name %}</strong>{% if other.asset.asset_tag and other.asset.name %} {{ other.asset.name }}{% endif %}{% if other.work_order_id %} · Intervento n. {{ other.work_order_id }}{% endif %}{% if other.attachment_required %} · <em>rapporto obbligatorio</em>{% endif %}</span>
                 </label>
                 <a class="md-sub" href="{{ other.register_url }}">apri a parte</a>
               </li>

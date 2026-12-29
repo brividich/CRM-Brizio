@@ -102,7 +102,7 @@
               <tr class="tone-{{ row.tone }}">
                 <td>
                   <a class="md-op-title" href="{% url 'assets:wo_view' wo.id %}">{{ wo.title|default:"Intervento" }}</a>
-                  <span class="md-sub">OdL n. {{ wo.display_number }} · {{ wo.get_kind_display }}</span>
+                  <span class="md-sub">Intervento n. {{ wo.display_number }} · {{ wo.get_kind_display }}</span>
                 </td>
                 <td>
                   <a class="md-op-title" href="{% url 'assets:asset_view' wo.asset_id %}">{% firstof wo.asset.asset_tag wo.asset.name %}</a>

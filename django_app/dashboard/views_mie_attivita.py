@@ -133,14 +133,14 @@ def _my_workorders(request_user) -> dict:
             return vuoto
         righe = list(qs.order_by(F("due_at").asc(nulls_last=True), "-id")[:15])
     except Exception:
-        logger.exception("Ordini di lavoro non calcolabili")
+        logger.exception("Interventi non calcolabili")
         return vuoto
     out = []
     for wo in righe:
         due = timezone.localtime(wo.due_at).date() if wo.due_at else None
         asset = getattr(wo, "asset", None)
         out.append({
-            "code": f"OdL {wo.pk}",
+            "code": f"Intervento {wo.pk}",
             "title": wo.title or wo.get_kind_display(),
             "meta": " · ".join(x for x in (
                 str(getattr(asset, "asset_tag", "") or ""), str(getattr(asset, "name", "") or ""),
@@ -671,13 +671,13 @@ def _build_cose_da_gestire(request: HttpRequest, registro: list[dict] | None = N
         },
         {
             "key": "ordini_lavoro",
-            "label": "Ordini di lavoro",
+            "label": "Interventi",
             "tone": "warning",
             "icon": "🛠",
             "items": odl["items"],
             "total": odl["total"],
             "all_url": _safe_url("assets:wo_list") + f"?status=OPEN&assigned={request.user.pk}",
-            "empty": "Nessun ordine di lavoro aperto assegnato a te.",
+            "empty": "Nessun intervento aperto assegnato a te.",
         },
         {
             "key": "approvazioni",

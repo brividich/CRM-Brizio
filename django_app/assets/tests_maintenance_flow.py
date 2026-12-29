@@ -220,7 +220,7 @@ class OdlPerAssetTests(TestCase):
             reverse("assets:occurrence_complete", args=[self.o3.id]), {"completed_on": self.today.isoformat()}
         )
         storico = self.client.get(reverse("assets:maintenance_history"), {"source": "maintenance"})
-        self.assertContains(storico, "Registrata senza OdL")
+        self.assertContains(storico, "Registrata sulla scadenza")
         self.assertContains(storico, "B-02")
 
     def test_scheda_di_lavoro_stampabile(self):
@@ -237,4 +237,4 @@ class OdlPerAssetTests(TestCase):
         detail = self.client.get(reverse("assets:wo_view", kwargs={"id": wo.id}))
         self.assertContains(detail, reverse("assets:workorder_worksheet", args=[wo.id]))
         singola = self.client.get(reverse("assets:occurrence_worksheet", args=[self.o4.id]))
-        self.assertContains(singola, "Manutenzione senza ordine di lavoro")
+        self.assertContains(singola, "Manutenzione senza intervento")
