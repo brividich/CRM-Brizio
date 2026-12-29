@@ -275,6 +275,8 @@ GUIDA = {
                 "Un compito ancora aperto («Tocca a …») la tiene aperta finché non è «Fatto».",
                 "Una richiesta di informazioni ancora aperta o lo stato «In attesa di ulteriori informazioni» tengono "
                 "aperta l'anomalia: prima si risponde.",
+                "Se il capocommessa sceglie «In attesa di ulteriori informazioni» e non si salva: manca, in «Poi passa a», "
+                "la persona a cui chiedere le informazioni.",
                 "Senza RDC, «In attesa risposta cliente/terzista» la tiene aperta finché non scegli lo stato definitivo.",
                 "Prima decisione «Azione di recupero»: si chiude solo registrando l'azione effettuata in «Tempi ed esiti».",
                 "«Chiudi l'anomalia» con una nota chiede lo stato di avanzamento: non si chiude «In attesa».",
