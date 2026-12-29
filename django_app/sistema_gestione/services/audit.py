@@ -308,6 +308,16 @@ def modello_en9100_attivo() -> ChecklistModello | None:
     ).order_by("-revisione").first()
 
 
+def _togli_checklist_non_scelte(audit: Audit, modelli) -> None:
+    """In bozza: via le domande mai compilate delle checklist (o revisioni) non più scelte."""
+    scelti = [m.pk for m in modelli]
+    audit.esiti.filter(domanda__isnull=False, versione=0, esito="", evidenze="", allegati__isnull=True).exclude(
+        domanda__sezione__modello_id__in=scelti).delete()
+    usate = audit.esiti.filter(domanda__isnull=False).values_list("domanda__sezione_id", flat=True)
+    audit.car_sezioni.filter(car_aperta=False).exclude(sezione__modello_id__in=scelti).exclude(
+        sezione_id__in=set(usate)).delete()
+
+
 @transaction.atomic
 def inizializza_checklist(audit: Audit) -> int:
     from .audit_automation import genera_checklist_processi
@@ -316,12 +326,21 @@ def inizializza_checklist(audit: Audit) -> int:
     from .checklist_norme import modelli_per_audit
 
     create = []
-    for modello in modelli_per_audit(audit):
+    modelli = modelli_per_audit(audit)
+    if audit.stato == Audit.STATO_PIANIFICATO:
+        _togli_checklist_non_scelte(audit, modelli)
+    else:
+        # Piano già approvato: vale la revisione approvata, anche se nel frattempo ne è uscita un'altra.
+        caricati = dict(audit.car_sezioni.values_list("sezione__modello__codice", "sezione__modello_id"))
+        modelli = [m for m in modelli if caricati.get(m.codice, m.pk) == m.pk]
+    for modello in modelli:
         for sezione in modello.sezioni.prefetch_related("domande"):
             AuditSezioneCar.objects.get_or_create(audit=audit, sezione=sezione)
             for domanda in sezione.domande.filter(attiva=True):
-                create.append(AuditEsito(audit=audit, domanda=domanda, strutturato=True, domanda_snapshot={
-                    "domanda": domanda.testo, "punti": domanda.punti, "revisione": modello.revisione,
+                create.append(AuditEsito(audit=audit, domanda=domanda, strutturato=True,
+                                         requisito_atteso=domanda.requisito, domanda_snapshot={
+                    "specifica": domanda.specifica or modello.norma, "requisito": domanda.requisito,
+                    "evidenza_richiesta": domanda.evidenza_richiesta, "domanda": domanda.testo, "punti": domanda.punti, "revisione": modello.revisione,
                     "criterio": sezione.criteri, "norma": modello.norma,
                 }))
     if not create:

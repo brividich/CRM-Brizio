@@ -265,7 +265,7 @@ _PAGINE_AUDIT = [
         "id": "pagina-piano",
         "titolo": "Nuovo audit e modifica del piano MOD.035A",
         "blocchi": [
-            ("p", "«Nuovo audit» (o «Pianifica» da una cella del programma) apre il piano in quattro passaggi. Il salvataggio "
+            ("p", "«Nuovo audit» (o «Pianifica» da una cella del programma) apre il piano in cinque passaggi. Il salvataggio "
                   "crea una bozza: prima delle firme il portale mostra esattamente cosa manca."),
             ("def", [
                 ("1. Campo di audit", "programma e righe, tipo (sistema, mandatorio cliente, straordinario), «Modulistica» "
@@ -274,10 +274,13 @@ _PAGINE_AUDIT = [
                  "(EN 9100, ISO 45001, UNI/PdR 125) le domande si caricano all'avvio. «Adotta le revisioni attuali del catalogo» aggiorna le schede copiate nel piano. "
                  "«Perimetro Part 145» (Sì — audit di sistema / Sì — audit di prodotto) porta l'audit e i suoi rilievi "
                  "nel Dossier PART 145: l'anno ne chiede almeno uno di sistema e uno di prodotto (MT CN 70)."),
-                ("2. Criteri e limiti", "punti norma, procedure e criteri (vuoti = quelli delle schede processo) ed esclusioni."),
-                ("3. Team e indipendenza", "Lead Auditor e team. Se il sistema segnala un conflitto di imparzialità serve un "
+                ("2. Checklist", "le checklist per argomento o cliente da aggiungere. Togli «Carica le checklist delle norme "
+                 "spuntate» per un audit con le sole checklist scelte. «Riprendi la checklist di un audit precedente» riporta "
+                 "le stesse checklist, nella revisione attiva, e le domande aggiuntive: mai gli esiti."),
+                ("3. Criteri e limiti", "punti norma, procedure e criteri (vuoti = quelli delle schede processo) ed esclusioni."),
+                ("4. Team e indipendenza", "Lead Auditor e team. Se il sistema segnala un conflitto di imparzialità serve un "
                  "auditor indipendente oppure la motivazione della deroga, da far approvare all'RDD."),
-                ("4. Date e metodo", "date, durata, sede e metodi: intervista, esame documenti, osservazione diretta, "
+                ("5. Date e metodo", "date, durata, sede e metodi: intervista, esame documenti, osservazione diretta, "
                  "verifica delle evidenze."),
             ]),
             ("p", "Il piano non limita la verifica: se durante l'audit servono altre persone o più tempo, si aggiungono "
@@ -320,6 +323,10 @@ _PAGINE_AUDIT = [
                   "menu «Mostra» filtra Tutte le verifiche, Solo da completare o Solo rilievi. Ogni domanda ha «Compila "
                   "verifica» (o «Apri evidenze» in sola lettura). Con l'audit In corso, «Domanda aggiuntiva» e «Aggiungi "
                   "alla checklist» ampliano la lista di controllo, come ammette il §5.5."),
+            ("p", "«Nuovo audit da questo» apre un piano con le stesse norme, processi, team e checklist. In ogni verifica il "
+                  "riquadro «Audit precedente» mostra esito ed evidenza dell'ultimo audit chiuso con la stessa checklist (o di "
+                  "quello ripreso); «Requisito modificato» e «Nuova domanda» segnano cosa è cambiato. È solo da consultare: "
+                  "l'esito va sempre registrato di nuovo."),
             ("p", "Negli audit ISMS il riquadro «Audit ISMS · MOD.171 e MOD.168» riporta controlli valutati, livelli diversi "
                   "dalla SoA, NC, AP e COM, e «Apri il rapporto ISMS» porta alla compilazione. I punti mancanti del "
                   "MOD.168 compaiono anche in «Il prossimo passo» e aprono la riga da completare."),
@@ -465,19 +472,25 @@ _PAGINE_AUDIT = [
     },
     {
         "id": "pagina-checklist-norme",
-        "titolo": "Pagina «Checklist di audit per norma»",
+        "titolo": "Pagina «Checklist di audit»",
         "blocchi": [
             ("p", "Da «Audit interni» › «Checklist per norma». Ogni norma ha le sue revisioni di checklist: quella "
                   "«Attiva» viene caricata all'avvio degli audit che hanno la norma spuntata nel piano (EN 9100, ISO 45001, "
                   "UNI/PdR 125). Più norme spuntate = più checklist nello stesso audit, ognuna con le sue sezioni."),
             ("ul", [
+                "«Per argomento o cliente»: «Nuova checklist» (argomento, specifica e revisione, cliente o ente). Si attiva come "
+                "le altre, ma entra solo negli audit che la scelgono nel piano.",
+                "Ogni domanda ha paragrafo, requisito, domanda guida ed evidenza richiesta; «Specifica e revisione» solo se "
+                "diversa da quella della checklist.",
+                "«Scarica in Excel» dà il file con le colonne giuste, anche vuoto; «Carica da Excel» sostituisce le domande di una "
+                "revisione non attiva. Con una riga sbagliata non carica nulla e dice quale correggere.",
                 "EN 9100: la checklist è il Folder B del MOD.035B. «Carica dal MOD.035B» la legge dalla revisione in vigore "
                 "della libreria CN-SGI, con anteprima.",
                 "ISO 45001 e UNI/PdR 125: non c'è un modulo aziendale. «Crea la bozza di base» propone sezioni per punto "
                 "norma o area, domande guida scritte per il portale e i riferimenti alle procedure MT CN. La bozza nasce "
                 "«Non attiva»: va verificata da RSGI, adattata ai processi e poi attivata.",
                 "Aprendo una revisione non attiva e mai usata si modificano sezioni (codice, titolo, criteri, ordine) e "
-                "domande (punti norma, domanda guida, ordine, attiva), si aggiungono o rimuovono.",
+                "domande, si aggiungono o rimuovono.",
                 "«Attiva questa revisione» la mette in uso e spegne la precedente della stessa norma. «Disattiva» lascia la "
                 "norma senza domande negli audit avviati da quel momento.",
                 "Una revisione attiva o già usata in un audit non si modifica: «Apri una nuova revisione» ne crea una copia "

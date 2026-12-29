@@ -20,6 +20,10 @@ GUIDA = {
                     ("Checklist per norma", "EN 9100, ISO 45001 e UNI/PdR 125 hanno ciascuna una checklist a revisioni; "
                      "quella attiva si carica negli audit con la norma spuntata. Per ISO 45001 e PdR 125 il portale "
                      "propone una bozza da verificare e attivare."),
+                    ("Checklist per argomento o cliente", "si creano in «Checklist» a mano o da Excel, con requisito ed evidenza "
+                     "richiesta, e si scelgono nel piano dell'audit."),
+                    ("Nuovo audit da uno precedente", "«Nuovo audit da questo» riporta norme, processi, team e checklist ma mai gli "
+                     "esiti; ogni verifica mostra com'era andata l'ultima volta e se il requisito è cambiato."),
                     ("Audit ISMS", "con «Modulistica: Audit ISMS» nel piano l'audit usa il MOD.171 e il rapporto MOD.168: "
                      "requisiti ISO/IEC 27001 e i 93 controlli ISO/IEC 27002 con il livello 0-4 già preso dalla SoA "
                      "approvata. NC e AP vanno nel Registro OFI, i COM restano nel rapporto; dopo la chiusura i livelli "
