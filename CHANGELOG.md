@@ -9,6 +9,13 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Audit: i requisiti cambiati nel MOD.133 vanno riverificati (29/12/2026)
+- **«Checklist audit» su ogni riga del MOD.133** (specifica in validità): collega il requisito alla domanda della checklist, o crea la domanda che manca in una nuova revisione da attivare (`sistema_gestione/requisiti_views.py`, `services/requisiti.py`).
+- **«Da riverificare»** in checklist, preparazione, scheda audit e verifica, finché un audit si chiude con un esito; la riga del MOD.133 mostra poi audit ed esito. Nessuna voce nel MOD.174.
+- **Preparazione dell'audit**: anche le verifiche di efficacia pendenti.
+- La domanda conserva la sua identità nelle nuove revisioni e nel caricamento da Excel o MOD.035B (`ChecklistDomanda.chiave`).
+- Migrazione `sistema_gestione` 0029; nessun `collectstatic`. Test: `sistema_gestione/tests_requisiti.py`.
+
 ### Anomalie: la pagina «Rispondi» della mail torna a funzionare (29/12/2026)
 - **Corretto**: un apostrofo nello script bloccava la pagina dal 18/11/2026, non si potevano aprire le anomalie né inviare decisioni (`templates/anomalie/pages/mail_action_form.html`). Un test controlla ora la sintassi dello script.
 - **«A chi chiedi le informazioni?»** con «In attesa di ulteriori informazioni», come in Gestione anomalie: chi viene scelto prende in carico l'anomalia ed è avvisato (`mail_action_views.py`). Solo ruoli, mai l'elenco delle persone: la pagina è senza login.

@@ -11,6 +11,10 @@
     </tbody></table></div>
     {% if puo_modificare %}<details style="margin-top:10px"{% if not argomenti %} open{% endif %}><summary>Nuova checklist</summary><form method="post" action="{% url 'sistema_gestione:checklist_argomento_nuova' %}" class="sg-form-grid">{% csrf_token %}{% for field in form_argomento %}<div>{% include "core/forms/_field.html" with field=field %}</div>{% endfor %}<div class="full"><button class="btn" type="submit">Crea la checklist</button></div></form></details>{% endif %}
   </section>
+  {% if da_riverificare %}<section class="rc-card sg-section" id="da-riverificare"><h2>Requisiti da riverificare</h2>
+    <div class="sg-table-scroll"><table class="sg-table"><thead><tr><th>Specifica</th><th>Requisito modificato</th><th>Domanda di checklist</th><th>Dal</th></tr></thead><tbody>
+      {% for r in da_riverificare %}{% with spec=r.riga.mod133.specifica %}<tr><td>{% if vede_specifiche %}<a href="{% url 'gestione_specifiche:dettaglio' spec.pk %}#mod133">{{ spec.codice }}{% if spec.revisione %} rev. {{ spec.revisione }}{% endif %}</a>{% else %}{{ spec.codice }}{% if spec.revisione %} rev. {{ spec.revisione }}{% endif %}{% endif %}</td><td>{{ r.riga.rif_paragrafo }} {{ r.riga.argomento }}</td><td>{% if r.domanda %}<a href="{% url 'sistema_gestione:checklist_modello' r.domanda.sezione.modello_id %}#dom-{{ r.domanda.pk }}">{{ r.domanda.sezione.modello.titolo }} · {{ r.domanda.punti }}</a>{% if not r.in_uso %} <span class="sg-badge warn">Rev.{{ r.domanda.sezione.modello.revisione }} da attivare</span>{% endif %}{% else %}<span class="sg-badge danger">Domanda tolta dalla checklist</span>{% endif %}</td><td>{{ r.collegato_il|date:"d/m/Y" }}</td></tr>{% endwith %}{% endfor %}
+    </tbody></table></div></section>{% endif %}
   {% for n in norme %}
   <section class="rc-card sg-section" id="norma-{{ n.codice }}"><h2>{{ n.info.titolo }}</h2>
     <p class="sg-muted">{{ n.info.norma }} · {% if n.attiva %}in uso la <strong>Rev.{{ n.attiva.revisione }}</strong>{% else %}nessuna revisione attiva: gli audit con questa norma partono senza domande della norma{% endif %}</p>

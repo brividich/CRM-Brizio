@@ -9,6 +9,7 @@ from . import esterni_views
 from . import fascicolo_views
 from . import isms_views
 from . import checklist_views
+from . import requisiti_views
 from . import rischio_views
 from . import riesame_views
 from . import integrazione_views
@@ -164,6 +165,8 @@ urlpatterns = [
     path("audit/checklist/argomento/nuova/", checklist_views.checklist_argomento_nuova, name="checklist_argomento_nuova"),
     path("audit/checklist/<int:pk>/excel/", checklist_views.checklist_excel, name="checklist_excel"),
     path("audit/checklist/<int:pk>/importa/", checklist_views.checklist_importa, name="checklist_importa"),
+    path("audit/requisito/<int:riga_pk>/collega/", requisiti_views.requisito_collega, name="requisito_collega"),
+    path("audit/requisito/<int:pk>/togli/", requisiti_views.requisito_scollega, name="requisito_scollega"),
     path("audit/<int:pk>/isms/", isms_views.audit_isms, name="audit_isms"),
     path("audit/<int:pk>/isms/piano/", isms_views.audit_isms_piano, name="audit_isms_piano"),
     path("audit/<int:pk>/isms/testata/", isms_views.audit_isms_testata, name="audit_isms_testata"),

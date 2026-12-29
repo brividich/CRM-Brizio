@@ -289,6 +289,14 @@ def dettaglio(request, pk: int):
         AzioneOFI.objects.filter(riga_mod133__mod133=mod).select_related("approvatore", "riga_mod133")
         if mod else []
     )
+    # MOD.133 <-> checklist di audit: dove il requisito è da riverificare e com'è andata.
+    from sistema_gestione.acl_bootstrap import PERM_AUDIT_EDIT, PERM_AUDIT_VIEW
+    from sistema_gestione.services import requisiti as requisiti_audit
+    from sistema_gestione.views import _has_perm
+
+    collegati = requisiti_audit.per_righe(righe) if righe else {}
+    for r in righe:
+        r.requisiti = collegati.get(r.pk, [])
     # Righe a impatto che possono ancora generare un OFI (per la modale di conferma).
     righe_ofi_candidate = [r for r in righe if r.genera_ofi and not r.ofi]
     n_impatto = sum(1 for r in righe if r.impatto_documenti or r.impatto_operativo or r.genera_ofi)
@@ -300,6 +308,8 @@ def dettaglio(request, pk: int):
         "n_impatto": n_impatto,
         "azioni_ofi": azioni_ofi,
         "righe_ofi_candidate": righe_ofi_candidate,
+        "vede_audit": _has_perm(request, PERM_AUDIT_VIEW),
+        "puo_collegare": spec.stato == C.STATO_IN_VALIDITA and _has_perm(request, PERM_AUDIT_EDIT),
         "distribuzioni": spec.distribuzioni.prefetch_related("destinatari"),
         "eventi": eventi_umanizzati(spec, mod, limit=50),
         "C": C,
