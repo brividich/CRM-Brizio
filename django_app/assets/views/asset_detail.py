@@ -146,6 +146,29 @@ def _impianti_dell_asset(request, asset) -> list[dict]:
     return impianti_di(asset) if KIND_CHECK in allowed_kinds(request) else []
 
 
+def _scheda_impianto(request, asset) -> dict | None:
+    """Se l'asset e' un impianto: gli asset che lo compongono e, a chi le vede, le sue verifiche."""
+    from ..forms_verifiche import PeriodicCheckSystemDocumentForm
+    from ..services import impianti
+    from ..services.deadline_feed import KIND_CHECK, allowed_kinds
+    from ..services.visibilita import filtra
+    from ..views_maintenance import can_manage_maintenance_plans
+
+    system = impianti.impianto_di_scheda(asset)
+    if system is None:
+        return None
+    dati = impianti.scheda(system, filtra(request, Asset.objects.all()))
+    return {
+        **dati,
+        "system": system,
+        "componenti": [a for a in dati["asset"] if a.pk != asset.pk],
+        "vede_verifiche": KIND_CHECK in allowed_kinds(request),
+        "can_configure": can_manage_maintenance_plans(request),
+        "doc_form": PeriodicCheckSystemDocumentForm(),
+        "url_pianta": impianti.url_pianta(system),
+    }
+
+
 @login_required
 def asset_detail_layout_admin(request: HttpRequest) -> HttpResponse:
     if not _can_manage_asset_detail_layout(request):
@@ -1723,6 +1746,7 @@ def asset_detail(request: HttpRequest, id: int | None = None) -> HttpResponse:
         stato_cnc = per_scheda(asset.pk)
     from ..views_asset_rete import rete_context, switch_context
 
+    scheda_impianto = _scheda_impianto(request, asset)
     can_edit_asset = _can_edit_asset(request, asset.id)
     rete_ctx = rete_context(request, asset, can_edit=can_edit_asset) if it_presentation is not None else {}
     switch_mappa = switch_context(request, asset, can_edit=can_edit_asset)
@@ -1796,7 +1820,8 @@ def asset_detail(request: HttpRequest, id: int | None = None) -> HttpResponse:
             "asset_timeline_color_choices": _ui_choices(AssetTimelineEntry.COLOR_CHOICES),
             "maintenance_rows": maintenance_rows,
             "deadline_completion_history": deadline_completion_history,
-            "asset_impianti": _impianti_dell_asset(request, asset),
+            "asset_impianti": [] if scheda_impianto and scheda_impianto["vede_verifiche"] else _impianti_dell_asset(request, asset),
+            "impianto": scheda_impianto,
             "asset_maintenance_costs": asset_maintenance_costs,
             "asset_budget_rows": asset_budget_rows,
             "timeline_tech_rows": timeline_tech_rows,

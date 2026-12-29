@@ -320,7 +320,7 @@ GUIDA = {
                     "fascicolo documenti con scadenza, asset collegati, ditte, storico e costi. Verifiche e documenti in "
                     "scadenza arrivano nella mail promemoria; nella scheda asset c'è «Impianti e verifiche».",
                     "Categoria, asset e impianto con lo stesso nome (es. «Impianto elettrico») sono una voce sola nel menu: "
-                    "apre la scheda dell'impianto, con anche ticket e documenti. In «Modifica» la «Categoria di asset» "
+                    "apre la scheda dell'asset, con le verifiche nella linguetta «Verifiche». In «Modifica impianto» la «Categoria di asset» "
                     "porta nell'impianto tutti i suoi asset.",
                     "Registrando una verifica, il campo «Scadenze amministrative da chiudere e rinnovare» chiude e "
                     "rinnova anche altre scadenze (es. certificati dello stesso asset): ognuna prende la data e i documenti "

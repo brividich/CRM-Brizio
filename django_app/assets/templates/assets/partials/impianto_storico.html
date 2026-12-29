@@ -1,0 +1,20 @@
+  {% if ditte %}
+  <section class="md-section" id="ditte">
+    <div class="md-section-head"><h2>Chi fa le verifiche</h2></div>
+    <div class="md-scroll"><table class="md-table" data-fm-table-skip="1"><tbody>
+      {% for d in ditte %}<tr><td><strong>{{ d.nome }}</strong></td><td>{{ d.verifiche|join:", " }}</td></tr>{% endfor %}
+    </tbody></table></div>
+  </section>
+  {% endif %}
+
+  <section class="md-section" id="storico">
+    <div class="md-section-head"><h2>Ultime verifiche fatte</h2></div>
+    {% if storico %}
+    <div class="md-scroll"><table class="md-table" data-fm-table-skip="1">
+      <thead><tr><th>Data</th><th>Verifica</th><th>Esito</th><th>Eseguita da</th><th>Documenti</th></tr></thead>
+      <tbody>{% for s in storico %}<tr>
+        <td class="md-nowrap"><a href="{% url 'assets:periodic_check_session_detail' s.id %}">{{ s.performed_on|date:"d/m/Y" }}</a></td><td>{{ s.check_type.name }}</td><td>{{ s.get_outcome_display }}</td>
+        <td>{% firstof s.supplier s.technician "—" %}</td><td>{{ s.attachments.all|length }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% else %}<p class="md-empty">Nessuna verifica registrata.</p>{% endif %}
+  </section>
