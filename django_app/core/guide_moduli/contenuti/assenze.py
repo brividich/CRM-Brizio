@@ -576,6 +576,16 @@ GUIDA = {
             ],
         },
         {
+            "sintomo": "Una richiesta rifiutata risulta «Approvata» in calendario",
+            "perche": "fino alla correzione del 29/12/2026 SharePoint segnava «Approvato» anche i rifiuti mandati dal "
+                      "portale, e la lettura successiva riscriveva l'esito.",
+            "fare": [
+                "Ora l'esito delle richieste nate sul portale non viene più riscritto da SharePoint; i rifiuti già persi "
+                "sono stati ripristinati con l'aggiornamento.",
+                "Sulla lista SharePoint la stessa richiesta può ancora risultare «Approvato»: fa fede il portale.",
+            ],
+        },
+        {
             "sintomo": "Il saldo stimato non torna con il cedolino",
             "perche": "il portale parte dall'ultimo cedolino in Anagrafica e toglie le richieste non rifiutate dopo quella data "
                       "e le chiusure che scalano le ferie.",

@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Assenze: un rifiuto resta un rifiuto (29/12/2026)
+- **Richieste rifiutate che in calendario risultavano approvate**: dopo l'invio, su SharePoint l'elemento prende lo stato «Approvato» anche se il portale ha mandato un rifiuto, e la lettura successiva riscriveva l'esito. Ora l'esito di una richiesta nata sul portale lo decide solo il portale (`assenze/views/_helpers.py`, `_esito_deciso_sul_portale`).
+- **Ripristino dei rifiuti già persi**: migrazione `assenze 0017` (`assenze/rifiuti_sovrascritti.py`), con riga nello storico della richiesta e senza mail.
+- Nessun `collectstatic`. Test: `assenze/tests_rifiuti_sovrascritti.py`.
+
 ### Setup Wizard: web.config si completa da solo (23/12/2026)
 - **Attivazione release** e nuovo pulsante **«Aggiorna web.config»** in Gestisci server (`deployment/setup_wizard.py`, `aggiorna_webconfig`): aggiungono i blocchi mancanti per le cartelle riservate di `/media/` leggendoli dal modello della release, con copia del file e senza toccare il resto. In produzione mancavano `assets_layouts`, `planimetrie_sorgenti` e `planimetrie_lettura`: le piante si aprivano senza login.
 - `SetupWizard.exe` da rigenerare; nessuna migrazione, nessun `collectstatic`. Test: `core/test_wizard_webconfig.py`.
