@@ -244,6 +244,12 @@ SEZIONI: list[dict] = [
                 "Aggiungi foto e documenti: trascinali nel riquadro, sfogliali, oppure clicca nel riquadro e premi Ctrl+V "
                 "per incollare uno screenshot o una foto copiata.",
                 "Altre anomalie sugli stessi seriali: «+ Nuova anomalia su questi seriali». Le precedenti si comprimono.",
+                "Le quote inserite dal report CMM non vanno riscritte a mano: se scrivi una riga su una quota già presa dal "
+                "report, per gli stessi S/N, compare «Quota già inserita dal report CMM» e al salvataggio puoi scegliere «Togli "
+                "le righe doppie e salva». A mano scrivi solo ciò che il report non contiene (corrosione, ammaccature…). "
+                "Reinserendo lo stesso report, le quote già presenti si saltano.",
+                "Una misura a mano su più pezzi vuole il valore di ognuno: con «Scrivi il valore di ogni pezzo» il portale "
+                "aggiunge una riga per S/N da completare (es. «LCN00005: 0,035»).",
                 "Premi «Salva blocco»: il blocco si congela e se ne apre uno nuovo.",
             ]),
             ("ul", [
