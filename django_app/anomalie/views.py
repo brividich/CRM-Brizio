@@ -3464,6 +3464,10 @@ def _notify_anomalia_event(request, event: str, local_id: int | None, op_id: str
                     capo_user = find_legacy_user_by_name(capo_val)
             except Exception:
                 logger.exception("_notify_anomalia_event: errore ignorato")
+            if capo_user and event == "info_richieste" and request is not None \
+                    and _request_legacy_user_id(request) == int(capo_user.id):
+                # L'ha scelto il capocommessa stesso: niente «torna in carico a te» a chi ha appena salvato.
+                return
             if capo_user and event == "info_richieste":
                 _invia_notifica(
                     legacy_user_id=capo_user.id,

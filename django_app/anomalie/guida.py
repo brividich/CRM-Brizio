@@ -544,7 +544,9 @@ SEZIONI: list[dict] = [
                 "decisione («Capocommessa», «CAR dell'OP», «Controllore», «Qualità», «Altra persona…») oppure "
                 "«Chiudi l'anomalia» / «Segnala e chiudi l'anomalia». Il pulsante proposto è già acceso («Azione di "
                 "recupero» propone il CAR dell'OP); un secondo clic lo spegne e decide la tabella «Chi ha in carico». "
-                "Chi scegli riceve notifica e mail; la qualità resta informata dal riepilogo delle modifiche.",
+                "Chi scegli riceve notifica e mail; la qualità resta informata dal riepilogo delle modifiche. "
+                "Con «In attesa di ulteriori informazioni» il capocommessa deve scegliere a chi le chiede: senza una scelta "
+                "la decisione non si salva («Capocommessa» = resta a te). Non serve se c'è già una domanda aperta.",
                 "Scrivi la «Risposta / note per il reparto». Il «Numero RDC» lo scrive la qualità.",
                 "Un riquadro dice cosa succede al salvataggio: «si chiude», «passa a …» o «resta in attesa "
                 "della risposta».",

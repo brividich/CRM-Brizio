@@ -3435,6 +3435,11 @@ function GestioneAnomalie() {
     if (v === "ruolo:controllore") return `Controllore${sn.controllo_operatore ? ` · ${sn.controllo_operatore}` : ""}`;
     return (PASSA_A_RUOLI.find(([k]) => k === v) || [, ""])[1];
   };
+  // «In attesa di ulteriori informazioni»: dalla qualità rimanda al capocommessa; scelta dal
+  // capocommessa serve sapere a chi chiede, altrimenti resta a lui e nessuno lo sa.
+  const infoAttesa = normalizeChoice(avanzamento) === AVANZAMENTO_INFO_RICHIESTE;
+  const infoDaQualita = infoAttesa && CAN_QUALITA && !peopleMatchCurrentUser(op.capo);
+  const infoSenzaChi = infoAttesa && !infoDaQualita && !chiudere && !passaA && !richiestaAperta(sn);
   const caricaPersonePassa = () => {
     if (personePassa !== null) return;
     setPersonePassa([]);
@@ -4057,6 +4062,13 @@ function GestioneAnomalie() {
       flash({
         ok: false,
         text: RISPOSTA_STATO_MSG
+      }, 7000);
+      return false;
+    }
+    if (infoSenzaChi) {
+      flash({
+        ok: false,
+        text: "Scegli in «Poi passa a» a chi chiedere le informazioni."
       }, 7000);
       return false;
     }
@@ -6529,21 +6541,24 @@ function GestioneAnomalie() {
     anomaliaChiusa: !!sn.chiudere
   }), !sn.chiudere && sn.item_id && (() => {
     // Cosa succede al salvataggio della decisione del capocommessa.
-    const info = normalizeChoice(avanzamento) === AVANZAMENTO_INFO_RICHIESTE;
+    const info = infoAttesa && !chiudere;
+    const infoSalvata = info && !!passaA && passaA === baseline.passaA && normalizeChoice(baseline.avanzamento) === AVANZAMENTO_INFO_RICHIESTE;
     const attesa = STATI_RISPOSTA.includes(statoCanonico(avanzamento));
     const manca = [];
     if (aprireRdc && !String(rdcNum || "").trim()) manca.push("il numero RDC");
     if (segnalare && !segnalati.cliente) manca.push("la segnalazione al cliente");
     if (terzista && !segnalati.terzista) manca.push("la segnalazione al terzista");
     const variante = info ? "info" : chiudere ? "ok" : "aperta";
-    const testo = info ? "⏸ Rimandata al capocommessa: servono ulteriori informazioni" : chiudere ? "✓ Al salvataggio l'anomalia si chiude" : attesa ? "Al salvataggio resta in attesa della risposta: la registra chi ha fatto la segnalazione" : richiestaAperta(sn) ? "C'è una richiesta di informazioni aperta: l'anomalia resta aperta finché non arriva la risposta" : passaA === "persona:" ? "Scegli in «Poi passa a» la persona che prende l'anomalia" : passaA && passaA !== "chiudi" ? `Al salvataggio passa a ${etichettaPassa(passaA)}` : aprireRdc || segnalare || terzista || segnalaCar || baseline.avanzamento !== DEFAULT_AVANZAMENTO || note.trim() ? "Al salvataggio passa alla qualità" : "";
+    const testo = info && infoDaQualita && !passaA ? "Torna al capocommessa: servono ulteriori informazioni" : infoSenzaChi ? "Scegli in «Poi passa a» a chi chiedere le informazioni" : info && passaA === "ruolo:cc" ? "Resta in carico al capocommessa, in attesa di informazioni" : infoSalvata && passaA !== "persona:" ? `In attesa di informazioni da ${etichettaPassa(passaA)}` : chiudere ? "✓ Al salvataggio l'anomalia si chiude" : attesa ? "Al salvataggio resta in attesa della risposta: la registra chi ha fatto la segnalazione" : richiestaAperta(sn) ? "C'è una richiesta di informazioni aperta: l'anomalia resta aperta finché non arriva la risposta" : passaA === "persona:" ? "Scegli in «Poi passa a» la persona che prende l'anomalia" : passaA && passaA !== "chiudi" ? `Al salvataggio passa a ${etichettaPassa(passaA)}` : aprireRdc || segnalare || terzista || segnalaCar || baseline.avanzamento !== DEFAULT_AVANZAMENTO || note.trim() ? "Al salvataggio passa alla qualità" : "";
     if (!testo) return null;
     return /*#__PURE__*/React.createElement("div", {
       className: `ga-chiusura ga-chiusura--${variante}`,
       role: "status"
     }, /*#__PURE__*/React.createElement("div", {
       className: "ga-chiusura__t"
-    }, testo), !chiudere && !info && !attesa && manca.length > 0 && /*#__PURE__*/React.createElement("div", {
+    }, testo), infoSenzaChi && /*#__PURE__*/React.createElement("div", {
+      className: "ga-chiusura__d"
+    }, "Chi scegli prende in carico l'anomalia e riceve le tue note. Senza una scelta la decisione non si salva."), !chiudere && !info && !attesa && manca.length > 0 && /*#__PURE__*/React.createElement("div", {
       className: "ga-chiusura__d"
     }, "La qualit\xE0 completa ", manca.join(", "), "; senza RDC le segnalazioni fatte chiudono l'anomalia."));
   })(), segnalaCar && /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement(FieldLabel, null, "A quale CAR?"), carOpzioni.length === 0 ? /*#__PURE__*/React.createElement("div", {
@@ -6606,7 +6621,7 @@ function GestioneAnomalie() {
     value: String(x.id)
   }, x.nome))), /*#__PURE__*/React.createElement("div", {
     className: "ga-hint ga-passa__hint"
-  }, passaA === "chiudi" ? segnalare || terzista ? "Registra la segnalazione come fatta e chiude l'anomalia al salvataggio." : "Chiude al salvataggio anche se mancano dei passi." : !passaA ? "Nessuna scelta: decide la tabella «Chi ha in carico» di Configurazione (di solito la qualità)." : `${passaA === propostaPassaA(avanzamento) ? `Proposto da «${normalizeChoice(avanzamento)}». ` : ""}Riceve notifica e mail; la qualità vede il riepilogo.`))), notaCongelata ? /*#__PURE__*/React.createElement("div", {
+  }, passaA === "chiudi" ? segnalare || terzista ? "Registra la segnalazione come fatta e chiude l'anomalia al salvataggio." : "Chiude al salvataggio anche se mancano dei passi." : infoSenzaChi ? "Da scegliere: con «In attesa di ulteriori informazioni» serve sapere a chi le chiedi." : !passaA ? "Nessuna scelta: decide la tabella «Chi ha in carico» di Configurazione (di solito la qualità)." : `${passaA === propostaPassaA(avanzamento) ? `Proposto da «${normalizeChoice(avanzamento)}». ` : ""}Riceve notifica e mail; la qualità vede il riepilogo.`))), notaCongelata ? /*#__PURE__*/React.createElement("div", {
     className: "ga-nota-ferma"
   }, /*#__PURE__*/React.createElement(FieldLabel, null, "Note gi\xE0 inviate"), /*#__PURE__*/React.createElement("div", {
     className: "ga-nota-ferma__testo"

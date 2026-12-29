@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Anomalie: «In attesa di ulteriori informazioni» dice a chi si chiede (29/12/2026)
+- **Il capocommessa sceglie a chi chiedere** in «Poi passa a»: senza una scelta non si salva, prima l'anomalia restava a lui e nessuno era avvisato (`static/anomalie/js/src/gestione_anomalie.jsx`).
+- **Messaggio corretto**: via il simbolo di pausa (sembrava «IL») e «Rimandata al capocommessa» quando a scegliere è lui.
+- **Niente notifica «torna in carico a te»** al capocommessa che ha appena salvato (`views.py`).
+- Guide aggiornate. Nessuna migrazione; al deploy `collectstatic`. Test: `anomalie/tests_info_a_chi.py`.
+
 ### Asset: via gli ordini di lavoro dalle pagine (29/12/2026)
 - **La scritta «OdL / ordine di lavoro» non compare più**: nelle pagine, nei messaggi, nelle guide e nei permessi si legge «intervento» (asset, ticket, fornitori, reception, home, anagrafica, kick-off).
 - **Riquadri tolti** da Dashboard asset, Panoramica, Macchine di lavoro e Impostazioni, anche se resta qualche vecchio intervento aperto: in Panoramica c'è solo una riga con «Sistemali».
