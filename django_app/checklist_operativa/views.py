@@ -26,14 +26,19 @@ from .forms import (
     ChiusuraPropostaForm,
     ChiusuraVoceForm,
     ChecklistImpostazioniForm,
+    RiaperturaForm,
+    SceltaRiaccensioneForm,
     VoceDaFareForm,
 )
-from .models import ChecklistImpostazioni, ChecklistTaskTemplate, ChiusuraEvento, ChiusuraProposta, ChiusuraVoce
-from .scadenze import annota
+from .models import ChecklistImpostazioni, ChecklistTaskTemplate, ChiusuraEvento, ChiusuraProposta, ChiusuraVoce, Riaccensione
+from .riapertura import evento_riapertura
+from .scadenze import annota, assenti_alla_chiusura
 from .services import (
     ChecklistStatoError,
     annulla_conferma_voce,
+    avvisa_nuova_proposta,
     chiudi_evento,
+    conferma_con_riaccensione,
     conferma_voce,
     crea_evento_con_voci,
     decidi_proposta,
@@ -44,6 +49,7 @@ from .services import (
     persone_senza_indirizzo,
     prossimo_promemoria,
     riapri_evento,
+    rimanda_voce,
     riepilogo_pdf,
     salva_voce,
     segna_eccezione,
@@ -123,12 +129,16 @@ def _mie_voci(evento, dipendente) -> list:
         return []
     voci = list(
         evento.voci.filter(Q(responsabile=dipendente) | Q(vice_responsabili=dipendente))
-        .select_related("confermato_da", "responsabile")
+        .select_related("confermato_da", "responsabile", "riaccensione", "riaccensione__responsabile", "riaccensione__delega_a")
         .distinct()
         .order_by("ordine", "id")
     )
     for voce in voci:
         voce.come_vice = voce.responsabile_id != dipendente.pk
+        voce.evento = evento  # già in mano: ``riaccensione.limite`` la legge senza un'altra query
+        voce.rientro = getattr(voce, "riaccensione", None)
+        if voce.rientro is not None:
+            voce.rientro.voce = voce
     return annota(voci)
 
 
@@ -170,6 +180,9 @@ def _contesto_gestione(request, evento_id, **extra) -> dict:
             ChiusuraEvento.objects.filter(stato=ChiusuraEvento.STATO_APERTA).order_by("-data_inizio")
         ),
         "proposta_form": ChiusuraPropostaForm(),
+        "scelta_form": SceltaRiaccensioneForm() if any(v.rientro and not v.confermato for v in voci) else None,
+        "riapertura": evento_riapertura(evento.pk) if evento and evento.voci.filter(riaccensione__isnull=False).exists()
+        else (None if evento else evento_riapertura()),
         "can_configure": _can_configure(request),
         "can_impostazioni": impostazioni_o(request, "checklist_operativa", _can_configure),
         **extra,
@@ -229,11 +242,31 @@ def gestione_conferma(request, voce_id: int):
             testo = TESTO_COMPLETATA if confermata.chiusura_completata else "Voce segnata «non serve questa volta»."
             log_action(request, "checklist_voce_non_serve", "checklist_operativa",
                        {"evento_id": voce.evento_id, "voce_id": voce.pk}, oggetto=voce)
+        elif azione == "rimanda":
+            form = VoceDaFareForm(request.POST)
+            form.is_valid()
+            rimandata = rimanda_voce(voce.pk, dipendente, form.cleaned_data.get("da_fare_il"),
+                                     form.cleaned_data.get("entro_le"), request.POST.get("note", ""))
+            limite = timezone.localtime(rimandata.scadenza())
+            testo = f"Voce rimandata: da fare il {limite:%d/%m} entro le {limite:%H:%M}."
+            log_action(request, "checklist_voce_rimandata", "checklist_operativa",
+                       {"evento_id": voce.evento_id, "voce_id": voce.pk, "giorno": str(rimandata.da_fare_il),
+                        "ora": str(rimandata.entro_le or "")}, oggetto=voce)
         else:
-            confermata = conferma_voce(voce.pk, dipendente, note=request.POST.get("note", "").strip())
-            testo = "Voce confermata."
-            if confermata.chiusura_completata:
-                testo = TESTO_COMPLETATA
+            scelta = SceltaRiaccensioneForm(request.POST)
+            if not scelta.is_valid():
+                raise ChecklistStatoError("Riaccensione non valida: controlla collega, orario e nota.")
+            confermata, rientro = conferma_con_riaccensione(
+                voce.pk, dipendente, note=request.POST.get("note", "").strip(),
+                scelta=scelta.cleaned_data["riaccende"], delegato=scelta.cleaned_data["delegato"],
+                nota_riaccensione=scelta.cleaned_data["nota_riaccensione"], entro=scelta.cleaned_data["entro"],
+            )
+            testo = TESTO_COMPLETATA if confermata.chiusura_completata else "Voce confermata."
+            if rientro:
+                testo = f"{testo} {rientro}"
+                log_action(request, "checklist_riaccensione_scelta", "checklist_operativa",
+                           {"evento_id": voce.evento_id, "voce_id": voce.pk, "scelta": scelta.cleaned_data["riaccende"],
+                            "delegato": str(scelta.cleaned_data["delegato"] or "")}, oggetto=voce)
     except ChecklistStatoError as exc:
         errore = str(exc)
 
@@ -322,6 +355,7 @@ def gestione_proposta_nuova(request):
         if evento_id:
             proposta.evento = get_object_or_404(ChiusuraEvento, pk=evento_id)
         proposta.save()
+        avvisa_nuova_proposta(proposta)
         messages.success(request, "Proposta inviata. Verrà valutata da chi gestisce la checklist.")
     else:
         messages.error(request, "Proposta non valida: scrivi che cosa manca nella checklist.")
@@ -330,6 +364,107 @@ def gestione_proposta_nuova(request):
     if evento_id:
         url = f"{url}?evento={evento_id}"
     return redirect(url)
+
+
+# ---------------------------------------------------------------------------
+# Riapertura — chi riaccende cosa, al rientro
+# ---------------------------------------------------------------------------
+
+@login_required
+@require_GET
+def riapertura(request):
+    """Checklist di riapertura: aperta a tutti come quella di chiusura, anche a chiusura archiviata."""
+    from .riapertura import contesto_riapertura
+
+    evento_id = request.GET.get("evento", "")
+    evento = evento_riapertura(int(evento_id) if evento_id.isdigit() else None)
+    dipendente = _current_dipendente(request)
+    gestore = impostazioni_o(request, "checklist_operativa", _can_configure)
+    return render(request, "checklist_operativa/pages/riapertura.html", {
+        "evento": evento, "dipendente": dipendente, "can_impostazioni": gestore,
+        "scelta_form": SceltaRiaccensioneForm(),
+        **contesto_riapertura(evento, dipendente, gestore),
+    })
+
+
+@login_required
+@require_POST
+def riaccensione_azione(request, pk: int):
+    """Le azioni su una riaccensione. JSON per «Le mie attività», altrimenti si torna alla pagina."""
+    from . import riapertura as servizio
+
+    r = get_object_or_404(Riaccensione.objects.select_related("voce"), pk=pk)
+    dipendente = _current_dipendente(request)
+    gestore = impostazioni_o(request, "checklist_operativa", _can_configure)
+    azione = request.POST.get("azione") or {"done": "riacceso", "reopen": "annulla"}.get(request.POST.get("action", ""), "")
+    responsabile = dipendente is not None and r.responsabile_id == dipendente.pk
+    permesso = {
+        "riacceso": dipendente is not None,
+        "prendi": dipendente is not None,
+        "accetta": dipendente is not None and r.delega_a_id == dipendente.pk,
+        "rifiuta": dipendente is not None and r.delega_a_id == dipendente.pk,
+        "delega": responsabile or gestore,
+        "annulla": gestore or (dipendente is not None and r.fatta_da_id == dipendente.pk),
+    }
+    if azione not in permesso or not permesso[azione]:
+        if _vuole_json(request):
+            return JsonResponse({"ok": False, "message": "Non puoi fare questa operazione."}, status=403)
+        return render(request, "core/pages/forbidden.html", status=403)
+    errore = testo = ""
+    try:
+        if azione == "riacceso":
+            servizio.segna_riaccesa(pk, dipendente)
+            testo = "Segnato come riacceso."
+        elif azione == "prendi":
+            servizio.prendi_in_carico(pk, dipendente)
+            testo = "Fatto: te ne occupi tu."
+        elif azione in ("accetta", "rifiuta"):
+            servizio.rispondi_delega(pk, dipendente, azione == "accetta")
+            testo = "Grazie: ora è in carico a te." if azione == "accetta" else "Risposta mandata: resta a chi te l'ha chiesto."
+        elif azione == "delega":
+            form = SceltaRiaccensioneForm(request.POST)
+            if not form.is_valid():
+                raise ChecklistStatoError("Delega non valida: controlla il collega scelto e la nota.")
+            fatta = servizio.delega(pk, dipendente, form.cleaned_data["delegato"], form.cleaned_data["nota_riaccensione"])
+            testo = f"Richiesta mandata a {fatta.delega_a}: finché non accetta, la riaccensione resta dov'è."
+        else:
+            servizio.annulla_riaccesa(pk)
+            testo = "Annullato: torna da riaccendere."
+    except ChecklistStatoError as exc:
+        errore = str(exc)
+    if not errore:
+        log_action(request, f"checklist_riaccensione_{azione}", "checklist_operativa",
+                   {"evento_id": r.voce.evento_id, "voce_id": r.voce_id, "riaccensione_id": r.pk}, oggetto=r.voce)
+    if _vuole_json(request):
+        return JsonResponse({"ok": not errore, "message": errore or testo}, status=409 if errore else 200)
+    (messages.error if errore else messages.success)(request, errore or testo)
+    return redirect(reverse("checklist_operativa:riapertura") + f"?evento={r.voce.evento_id}")
+
+
+@impostazioni_required
+@require_POST
+def configurazione_evento_riapertura(request, pk: int):
+    """Chi gestisce: cambia giorno e ora del rientro, o sollecita chi deve riaccendere."""
+    from .riapertura import sollecita_riapertura, sposta_riapertura
+
+    evento = get_object_or_404(ChiusuraEvento, pk=pk)
+    dettagli = {"evento_id": evento.pk}
+    if request.POST.get("azione") == "sollecita":
+        n = sollecita_riapertura(evento)
+        messages.success(request, f"Sollecito mandato per {n} riaccension{'e' if n == 1 else 'i'}.")
+        log_action(request, "checklist_riapertura_sollecito", "checklist_operativa", {**dettagli, "n": n}, oggetto=evento)
+    else:
+        dettagli["prima"] = f"{evento.riapertura_il or ''} {evento.riapertura_ora}"
+        form = RiaperturaForm(request.POST, instance=evento)
+        if form.is_valid():
+            giorno, ora = form.cleaned_data["riapertura_il"], form.cleaned_data["riapertura_ora"]
+            sposta_riapertura(pk, giorno, ora)
+            messages.success(request, f"Riapertura: {giorno:%d/%m/%Y} alle {ora:%H:%M}. Gli orari si sono spostati di conseguenza.")
+            log_action(request, "checklist_riapertura_data", "checklist_operativa",
+                       {**dettagli, "dopo": f"{giorno} {ora}"}, oggetto=evento)
+        else:
+            messages.error(request, "Riapertura non salvata: " + " ".join(e for errori in form.errors.values() for e in errori))
+    return redirect(reverse("checklist_operativa:riapertura") + f"?evento={pk}")
 
 
 # ---------------------------------------------------------------------------
@@ -389,6 +524,7 @@ def configurazione_home(request):
             stato=ChiusuraProposta.STATO_IN_ATTESA
         ).count(),
         "cfg_avvisi": ChecklistImpostazioni.carica(),
+        "senza_vice": ChecklistTaskTemplate.objects.filter(attivo=True, vice_responsabili__isnull=True).count(),
     }
     return render(request, "checklist_operativa/pages/configurazione.html", context)
 
@@ -451,6 +587,7 @@ def configurazione_evento_nuovo(request):
                 nuovo.promemoria_attivi = precedente.promemoria_attivi
                 nuovo.promemoria_giorni = precedente.promemoria_giorni
                 nuovo.promemoria_ai_vice = precedente.promemoria_ai_vice
+                nuovo.solleciti_dopo_inizio = precedente.solleciti_dopo_inizio
                 nuovo.avvisa_indirizzi = precedente.avvisa_indirizzi
             evento, count = crea_evento_con_voci(nuovo, user=request.user)
             if precedente:
@@ -513,6 +650,9 @@ def configurazione_evento_detail(request, pk: int):
         "n_fatte": sum(1 for v in tutte if v.confermato),
         "persone_mancanti": len({v.responsabile_id for v in tutte if not v.confermato and v.responsabile_id}),
         "senza_responsabile": sum(1 for v in tutte if not v.responsabile_id),
+        "senza_vice": 0 if evento.is_chiusa else sum(1 for v in tutte if not v.confermato and not v.vice_responsabili.all()),
+        "assenti": [] if evento.is_chiusa else assenti_alla_chiusura(evento, tutte),
+        "ha_riapertura": Riaccensione.objects.filter(voce__evento=evento).exists(),
         "stato": stato,
         "cerca": cerca,
         "ritorno": f"?{filtro}" if filtro else "",
@@ -824,6 +964,16 @@ def configurazione_voce_edit(request, evento_pk: int, pk: int | None = None):
             # ``commit=False`` rimanda gli M2M: senza questa riga i vice scelti
             # nel form non verrebbero mai scritti.
             form.save_m2m()
+            voce = form.instance
+            if form.cleaned_data["da_riaccendere"]:
+                Riaccensione.objects.get_or_create(voce=voce, defaults={"responsabile": voce.responsabile})
+                if "responsabile" in form.changed_data:
+                    # Il titolare è cambiato: la riaccensione lo segue, se nessuno l'ha già presa o delegata.
+                    Riaccensione.objects.filter(
+                        voce=voce, fatta=False, delega_a__isnull=True, responsabile_id=form.initial.get("responsabile"),
+                    ).update(responsabile=voce.responsabile)
+            else:
+                Riaccensione.objects.filter(voce=voce, fatta=False).delete()
             messages.success(request, "Voce salvata.")
             return redirect("checklist_operativa:evento_detail", pk=evento.pk)
     else:

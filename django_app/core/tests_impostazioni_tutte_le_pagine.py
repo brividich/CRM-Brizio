@@ -49,6 +49,7 @@ ESCLUSE = {
     "anagrafica:mpq_guida_pdf": "PDF della guida alla configurazione del MOD.128, non una pagina di impostazioni",
     "anagrafica:sessione_online_impostazioni": "POST delle impostazioni di una singola sessione online, dalla sua pagina",
     "checklist_operativa:evento_sollecita": "azione su un evento (sollecito), non configurazione",
+    "checklist_operativa:evento_riapertura": "giorno del rientro e sollecito di un evento, azione dalla pagina Riapertura",
     "checklist_operativa:evento_avvisi": "avvisi di un evento, azione dalla pagina dell'evento",
     "checklist_operativa:evento_invita": "invito su un evento, azione dalla pagina dell'evento",
     "checklist_operativa:voce_per_conto": "spunta di una voce per conto di un altro, azione dalla pagina dell'evento",

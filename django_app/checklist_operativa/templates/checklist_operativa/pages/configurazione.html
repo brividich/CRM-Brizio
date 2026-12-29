@@ -80,8 +80,9 @@ body.theme-dark .co-btn-cancel{background:var(--surface-alt,#1b2738);color:var(-
          hx-get="{% url 'checklist_operativa:task_nuovo' %}" hx-target="#co-modal-body" hx-swap="innerHTML"
          onclick="coModalOpen('Nuova mansione')">+ Nuova mansione</a>
     </h2>
+    {% if senza_vice %}<p class="co-vice">{{ senza_vice }} mansion{{ senza_vice|pluralize:"e,i" }} attiv{{ senza_vice|pluralize:"a,e" }} senza vice: se il responsabile manca, nessuno le conferma.</p>{% endif %}
     <table class="co-table">
-      <tr><th>Ord.</th><th>Descrizione</th><th>Responsabile</th><th>Vice</th><th>Reparto</th><th>Stato</th><th></th></tr>
+      <tr><th>Ord.</th><th>Descrizione</th><th>Responsabile</th><th>Vice</th><th>Reparto</th><th>Al rientro</th><th>Stato</th><th></th></tr>
       {% for t in templates %}
       <tr>
         <td>{{ t.ordine }}</td>
@@ -91,6 +92,7 @@ body.theme-dark .co-btn-cancel{background:var(--surface-alt,#1b2738);color:var(-
           {% for v in t.vice_responsabili.all %}{{ v }}{% if not forloop.last %}, {% endif %}{% empty %}<span class="co-vice-none">—</span>{% endfor %}
         </td>
         <td>{{ t.reparto|default:"—" }}</td>
+        <td class="co-vice">{% if t.da_riaccendere %}{{ t.riaccensione_testo|default:"Da riaccendere" }}{% if t.riaccensione_anticipo_min %} · {{ t.riaccensione_anticipo_min }} min prima{% endif %}{% else %}<span class="co-vice-none">—</span>{% endif %}</td>
         <td>{% if t.attivo %}<span class="co-badge co-badge-on">Attiva</span>{% else %}<span class="co-badge co-badge-off">Disattiva</span>{% endif %}</td>
         <td>
           <a class="co-a" href="{% url 'checklist_operativa:task_modifica' t.pk %}"
@@ -103,7 +105,7 @@ body.theme-dark .co-btn-cancel{background:var(--surface-alt,#1b2738);color:var(-
         </td>
       </tr>
       {% empty %}
-      <tr><td colspan="7">Nessuna mansione configurata.</td></tr>
+      <tr><td colspan="8">Nessuna mansione configurata.</td></tr>
       {% endfor %}
     </table>
   </div>
