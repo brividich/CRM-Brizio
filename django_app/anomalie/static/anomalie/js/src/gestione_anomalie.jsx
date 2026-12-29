@@ -576,7 +576,7 @@
       ["chiusura", "Chiusura / riapertura"], ["segnalazioni", "Segnalazioni e risposte"], ["informazioni", "Richieste di informazioni"],
       ["spostamenti", "«Taglia»"], ["azioni", "Azioni effettuate"], ["incaricati", "Cambi di incaricato"],
       ["allegati", "Allegati"], ["eliminazioni", "Eliminazioni"], ["passi", "Passi aggiunti a mano"]];
-    const STRISCIA_REGISTRO = { crea: "info", aggiorna: "acc", qualita: "qa", chiudi: "ok", riapri: "warn", segnalato: "info",
+    const STRISCIA_REGISTRO = { crea: "info", aggiorna: "acc", qualita: "qa", chiudi: "ok", riapri: "warn", corretta: "acc", segnalato: "info",
       richiesta_info: "warn", risposta_info: "ok", spostata: "warn", aggiorna_avanzamento: "acc", approva: "acc",
       incaricato: "qa", allegato: "info", allegato_tolto: "warn", allegato_ripristinato: "info", elimina: "warn", passo: "acc" };
     const postStoria = async (url, body) => {
@@ -1335,6 +1335,20 @@
       const elenco = liv === "op" && vista === "elenco";
       const ultima = mostrate.length ? mostrate[mostrate.length - 1].chiave : "";
 
+      // Chi riceverà il messaggio e chi conviene citare: lo decide il server, qui si mostra prima dell'invio.
+      const [avvisi, setAvvisi] = useState(null);  // { k, mail: [nomi], suggeriti: [{ id, nome, ruolo }] }
+      const destChiusa = suAnomalia && !!(perId[destinazione] || {}).chiusa;
+      useEffect(() => {
+        if (!opId || !dati || modo !== "msg") return undefined;
+        let vivo = true;
+        fetch(`${API.conversazione}/destinatari?${suAnomalia ? `anomalia_id=${encodeURIComponent(destinazione)}` : `op_id=${encodeURIComponent(opId)}`}`, { credentials: "same-origin" })
+          .then((r) => readJsonOrThrow(r, "Destinatari"))
+          .then((d) => { if (vivo) setAvvisi(d.success ? { k: `${opId}|${destinazione}`, mail: d.mail || [], suggeriti: d.suggeriti || [] } : null); })
+          .catch(() => { if (vivo) setAvvisi(null); });
+        return () => { vivo = false; };
+      }, [opId, destinazione, destChiusa, modo === "msg", !dati, voci.length]);
+      const avvisiQui = avvisi && avvisi.k === `${opId}|${destinazione}` ? avvisi : null;
+
       // Azione aperta al posto del riquadro per scrivere: solo sull'anomalia aperta e finché si può fare.
       const voceAzioni = liv === "an" ? azioni || [] : [];
       const azione = voceAzioni.find((a) => a.k === modo && a.render) || null;
@@ -1397,6 +1411,16 @@
         setTesto(t); setCerca(null);
         setMenzioni((x) => (x.some((y) => y.id === p.id) ? x : [...x, p]));
       };
+      const nelTesto = (p) => testo.toLowerCase().includes(`@${p.nome}`.toLowerCase());
+      const suggeriti = modo === "msg" && avvisiQui ? avvisiQui.suggeriti.filter((p) => !nelTesto(p)) : [];
+      const citaSuggerito = (p) => {
+        const t = `${testo}${testo && !/\s$/.test(testo) ? " " : ""}@${p.nome} `;
+        caretRef.current = t.length;
+        setTesto(t); setCerca(null);
+        setMenzioni((x) => (x.some((y) => y.id === p.id) ? x : [...x, { id: p.id, nome: p.nome }]));
+      };
+      const riceve = avvisiQui ? [...new Set([...menzioni.filter(nelTesto).map((p) => p.nome), ...avvisiQui.mail])] : [];
+      const chiRiceve = !avvisiQui ? "" : riceve.length ? `Mail a ${riceve.join(", ")}` : "Così non avvisa nessuno: cita con «@» chi deve leggerlo";
       const tastoTesto = (e) => {
         if (proposte.length) {
           if (e.key === "ArrowDown" || e.key === "ArrowUp") {
@@ -1460,6 +1484,7 @@
           setErr([(d.errors || []).length ? "Messaggio inviato, file non salvati: " + d.errors.join("; ") : "",
             fuori.length ? `Messaggio inviato. Non vedono questo OP e non sono stati avvisati: ${fuori.join(", ")}.` : "",
             ((d.avvisi || {}).solo_mail || []).length ? `Messaggio inviato. Le notifiche del portale sono spente dall'amministratore: a ${d.avvisi.solo_mail.join(", ")} arriva solo la mail, fra una decina di minuti.` : "",
+            (d.avvisi || {}).nessuno ? "Messaggio inviato, ma nessuno è stato avvisato: cita con «@» chi deve leggerlo." : "",
             ((d.avvisi || {}).senza_avviso || []).length ? `Messaggio inviato, ma senza avviso a ${d.avvisi.senza_avviso.join(", ")}: notifiche spente e nessun indirizzo mail.` : ""].filter(Boolean).join(" "));
           onInviato(d.voce);
         } catch (e) { setErr(e.message); }
@@ -1596,6 +1621,16 @@
                   onClick={() => { caretRef.current = t.length; setTesto(t); }}>{t}</button>)}
               </div>
             )}
+            {modo === "msg" && destChiusa && (
+              <div className="ga-hint">Anomalia chiusa: il messaggio non la rimette in lavorazione. {voceAzioni.some((a) => a.k === "az_riapri")
+                ? "Se c'è ancora da fare, premi «Riapri anomalia»." : "Se c'è ancora da fare, chiedi al capocommessa di riaprirla."}</div>
+            )}
+            {suggeriti.length > 0 && (
+              <div className="cv-rapidi" role="group" aria-label="Persone da citare">
+                {suggeriti.map((p) => <button key={p.id} type="button" disabled={busy} title="Lo cita nel messaggio: riceve subito la notifica"
+                  onClick={() => citaSuggerito(p)}>@{p.nome} · {p.ruolo}</button>)}
+              </div>
+            )}
             {!azione && <div className="cv-scrivi">
               {nessunoCitabile && <div className="cv-persone cv-persone--vuoto">Nessuno con questo nome è abilitato a Gestione anomalie.</div>}
               {proposte.length > 0 && (
@@ -1616,7 +1651,7 @@
             {!azione && <div className="cv-acts">
               <input ref={fileRef} type="file" multiple hidden accept={ALLEGATI_ACCEPT} onChange={(e) => { aggiungi(Array.from(e.target.files || [])); e.target.value = ""; }} />
               {puoAllegare && <button type="button" className="ga-btn ga-btn--ghost-dark ga-btn--xs" onClick={() => fileRef.current && fileRef.current.click()}>Allega</button>}
-              <span className="ga-hint cv-acts__t">{interno ? "La vede solo la qualità, senza avvisi" : modo === "domanda" ? "Parte una mail: l'anomalia passa a chi deve rispondere" : modo === "risposta" ? "L'anomalia torna a chi ha chiesto" : ""}</span>
+              <span className="ga-hint cv-acts__t">{interno ? "La vede solo la qualità, senza avvisi" : modo === "domanda" ? "Parte una mail: l'anomalia passa a chi deve rispondere" : modo === "risposta" ? "L'anomalia torna a chi ha chiesto" : modo === "msg" ? chiRiceve : ""}</span>
               <button type="button" className="ga-btn ga-btn--accent ga-btn--xs cv-destra" title="Ctrl+Invio" disabled={busy || !dati || (!testo.trim() && (modo !== "msg" || !files.length))} onClick={invia}>{busy ? "Invio…" : interno ? "Salva nota" : modo === "risposta" ? "Invia risposta" : modo === "domanda" ? "Invia domanda" : modo === "passo" ? "Registra" : "Invia"}</button>
             </div>}
           </div>
@@ -1787,6 +1822,8 @@
       const [riepilogo, setRiepilogo] = useState(null);  // null | { prossima: bool }
       // «Elimina» / «Taglia» dell'anomalia aperta: { tipo, op, sn, seriali, busy, err }.
       const [azAnom, setAzAnom] = useState(null);
+      // «Correggi» un'anomalia chiusa senza riaprirla (testo: controllore, note: capocommessa).
+      const [correggi, setCorreggi] = useState(null);
       // «Modifica OP»: popup del controllore che ha creato l'OP dal portale.
       const [modOp, setModOp] = useState(null);  // null | { titolo, dati, iniz, motivo, busy, err }
       // Decisioni salvate su questo OP e non ancora partite nel riepilogo (parte dopo
@@ -3019,6 +3056,7 @@
           setAvanzamento("In attesa");
           flash({ ok: true, text: `Anomalia ${codiceAnomalia(sn.local_id)} riaperta · in attesa di decisione` });
           loadOrdini();
+          caricaChat();
         } catch (e) {
           flash({ ok: false, text: "Errore: " + e.message }, 7000);
         }
@@ -3073,6 +3111,34 @@
           flash({ ok: true, text: `${d.numero} salvata in bozza: firmala dalla scheda SMO per mandarla all'esecutore.` }, 7000);
           ricaricaAnomalie().catch(() => {});
         } catch (e) { setSmoModal({ ...m, busy: false, err: e.message }); }
+      };
+
+      const apriCorreggi = () => setCorreggi({ testo: sn.desc || "", note: sn.note || "", motivo: "", busy: false, err: "" });
+      const salvaCorreggi = async () => {
+        if (!correggi || !sn.local_id || !API.correggi_chiusa) return;
+        const puo = sn.correggi_chiusa || {};
+        const body = { local_id: sn.local_id, motivo: correggi.motivo.trim() };
+        if (puo.testo && correggi.testo !== (sn.desc || "")) body.testo = correggi.testo;
+        if (puo.note && correggi.note !== (sn.note || "")) body.note = correggi.note;
+        if (!("testo" in body) && !("note" in body)) { setCorreggi({ ...correggi, err: "Nessuna modifica da salvare." }); return; }
+        if (body.motivo.length < 3) { setCorreggi({ ...correggi, err: "Scrivi il motivo della correzione." }); return; }
+        setCorreggi({ ...correggi, busy: true, err: "" });
+        try {
+          const r = await fetch(API.correggi_chiusa, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "X-CSRFToken": getCsrfToken() },
+            body: JSON.stringify(body),
+            credentials: "same-origin",
+          });
+          const data = await readJsonOrThrow(r, "Correzione anomalia chiusa");
+          if (!data.success) throw new Error(data.error || "risposta non valida");
+          setCorreggi(null);
+          await ricaricaAnomalie();
+          setVersioneEsiti((v) => v + 1);
+          flash({ ok: true, text: `Anomalia ${codiceAnomalia(sn.local_id)} corretta · resta chiusa` });
+        } catch (e) {
+          setCorreggi((c) => (c ? { ...c, busy: false, err: e.message } : c));
+        }
       };
 
       const ricaricaAnomalie = async () => {
@@ -3953,6 +4019,7 @@
         ...(puoQualita ? [{ k: "az_q", label: "Decisione qualità", render: () => <>{!canEditSelected && renderGiro()}{renderQualitaCampi()}{renderQualitaAzioni()}</> }] : []),
         ...(!sn.chiudere && sn.puo_cambiare_incaricato && sn.local_id ? [{ k: "az_inc", label: "Cambia incaricato", subito: () => apriCambiaIncaricato() }] : []),
         ...(sn.chiudere && sn.can_riaprire ? [{ k: "az_riapri", label: saving ? "Riapertura…" : "Riapri anomalia", subito: riapri }] : []),
+        ...(sn.chiudere && sn.correggi_chiusa ? [{ k: "az_corr", label: "Correggi (resta chiusa)", subito: apriCorreggi }] : []),
       ];
       const renderChat = () => {
         const perMe = (sn.richieste_info || []).some((r) => r.aperta && (sn.ruoli_risposta || []).some((x) => (r.destinatari || []).includes(x) && x !== r.mittente_ruolo));
@@ -4246,9 +4313,10 @@
 
                   <div className="ga-det__body">
                     {!canEditCurrentOp && <div className="ga-note ga-note--warn">Sola lettura: puoi consultare ma non decidere su questo OP.</div>}
-                    {isSelectedClosed && (canEditCurrentOp || sn.can_riaprire) && (
+                    {isSelectedClosed && (canEditCurrentOp || sn.can_riaprire || sn.correggi_chiusa) && (
                       <div className="ga-note ga-note--ok ga-note--row">
-                        <span>Anomalia chiusa: i dati restano consultabili ma non modificabili.</span>
+                        <span>{sn.correggi_chiusa ? "Anomalia chiusa: puoi correggerla senza riaprirla, con il motivo." : "Anomalia chiusa: i dati restano consultabili ma non modificabili."}</span>
+                        {sn.correggi_chiusa && <button type="button" className="ga-btn ga-btn--outline ga-btn--xs" onClick={apriCorreggi} disabled={saving}>✎ Correggi (resta chiusa)</button>}
                         {sn.can_riaprire && <button type="button" className="ga-btn ga-btn--outline ga-btn--xs" onClick={riapri} disabled={saving}>{saving ? "Riapertura…" : "Riapri anomalia"}</button>}
                       </div>
                     )}
@@ -4511,6 +4579,40 @@
                   <button type="button" className={`ga-btn ${azAnom.tipo === "elimina" ? "ga-btn--danger" : "ga-btn--accent"}`} disabled={azAnom.busy} onClick={confermaAzione}>
                     {azAnom.busy ? "Attendere…" : (azAnom.tipo === "elimina" ? "Elimina" : "Sposta qui")}
                   </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Correggi un'anomalia chiusa senza riaprirla */}
+          {correggi && sn.local_id && (
+            <div className="ga-modal" role="dialog" aria-modal="true" aria-labelledby="ga-corr-t">
+              <div className="ga-modal__box">
+                <div className="ga-modal__title" id="ga-corr-t">✎ Correggi {codiceAnomalia(sn.local_id)} · resta chiusa</div>
+                <div className="ga-hint ga-az__ctx">S/N {sn.sn || "—"} · stato {sn.avanzamento || "—"}</div>
+                {(sn.correggi_chiusa || {}).testo && (
+                  <label className="ga-field"><span>Testo della segnalazione</span>
+                    <textarea className="ga-input" rows={4} value={correggi.testo} disabled={correggi.busy}
+                      onChange={(e) => setCorreggi({ ...correggi, testo: e.target.value, err: "" })} />
+                  </label>
+                )}
+                {(sn.correggi_chiusa || {}).note && (
+                  <label className="ga-field"><span>Note del capocommessa</span>
+                    <textarea className="ga-input" rows={3} value={correggi.note} disabled={correggi.busy}
+                      onChange={(e) => setCorreggi({ ...correggi, note: e.target.value, err: "" })} />
+                  </label>
+                )}
+                <label className="ga-field"><span>Motivo della correzione</span>
+                  <input className="ga-input" value={correggi.motivo} disabled={correggi.busy} autoFocus
+                    placeholder="Es. errore di battitura, quota scritta male"
+                    onChange={(e) => setCorreggi({ ...correggi, motivo: e.target.value, err: "" })}
+                    onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); salvaCorreggi(); } }} />
+                </label>
+                <div className="ga-hint">Resta chiusa; nel registro restano «prima → dopo», chi e il motivo. Gli allegati si aggiungono dal riquadro «Allegati».</div>
+                {correggi.err && <div className="ga-note ga-note--warn">{correggi.err}</div>}
+                <div className="ga-modal__acts">
+                  <button type="button" className="ga-btn ga-btn--ghost-dark" disabled={correggi.busy} onClick={() => setCorreggi(null)}>Annulla</button>
+                  <button type="button" className="ga-btn ga-btn--accent" disabled={correggi.busy} onClick={salvaCorreggi}>{correggi.busy ? "Salvataggio…" : "Salva correzione"}</button>
                 </div>
               </div>
             </div>
