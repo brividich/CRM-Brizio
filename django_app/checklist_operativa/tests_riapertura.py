@@ -12,13 +12,15 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
+from core.legacy_models import AnagraficaDipendente, UtenteLegacy
 from core.models import Notifica, Profile
 
 from . import riapertura as servizio
 from .models import ChecklistTaskTemplate, ChiusuraEvento, ChiusuraInvio, ChiusuraProposta, ChiusuraVoce, Riaccensione
 from .services import (
-    ChecklistStatoError, conferma_voce, crea_evento_con_voci, giorni_dopo_inizio, invia_promemoria_automatici,
-    recupera_promemoria, rimanda_voce, segna_eccezione,
+    ChecklistStatoError, conferma_voce, crea_evento_con_voci, destinatari_completamento,
+    dipendente_di, giorni_dopo_inizio, invia_promemoria_automatici,
+    legacy_id_di, recupera_promemoria, rimanda_voce, segna_eccezione,
 )
 from .tests_scadenze import _alle, _persona
 
@@ -34,6 +36,8 @@ class Base(TestCase):
         self.user, self.mario = _persona("ri-mario", "Mario", "Rossi", "mario@example.com")
         self.user2, self.anna = _persona("ri-anna", "Anna", "Bianchi", "anna@example.com")
         self.admin = User.objects.create_superuser(username="ri-admin", password="x", email="admin@example.com")
+        UtenteLegacy.objects.create(id=self.admin.id, nome="ri-admin", email="admin@example.com", password="x")
+        Profile.objects.update_or_create(user=self.admin, defaults={"legacy_user_id": self.admin.id})
         ChecklistTaskTemplate.objects.update(attivo=False)
         self.t = ChecklistTaskTemplate.objects.create(
             ordine=1, descrizione="Spegnere caldaia", responsabile=self.mario, da_riaccendere=True,
@@ -303,3 +307,50 @@ class AssenzeTests(TestCase):
         with mock.patch("assenze.availability.disponibilita_per_anagrafica", return_value=righe):
             self.assertEqual(servizio.assenze_il(RIENTRO, [1, 2, 3, None]), {1: "assente", 2: "in_parte"})
         self.assertEqual(servizio.assenze_il(None, [1]), {})
+
+
+class CreatoreConIdDiversoTests(Base):
+    """Id Django e id legacy non coincidono: avvisi e mail vanno a chi ha creato la chiusura, non al suo omonimo di id."""
+
+    def setUp(self):
+        super().setUp()
+        # Chi ha l'id legacy uguale all'id Django di chi ha creato la chiusura: non deve ricevere nulla.
+        UtenteLegacy.objects.filter(id=self.admin.id).delete()
+        UtenteLegacy.objects.create(id=self.admin.id, nome="estraneo", email="estraneo@example.com", password="x")
+        AnagraficaDipendente.objects.create(nome="Paolo", cognome="Gialli", utente_id=self.admin.id, email_notifica="estraneo@example.com")
+        self.legacy_id = self.admin.id + 5000
+        UtenteLegacy.objects.create(id=self.legacy_id, nome="gestore", email="gestore@example.com", password="x")
+        AnagraficaDipendente.objects.create(nome="Gina", cognome="Blu", utente_id=self.legacy_id, email_notifica="gestore@example.com")
+        Profile.objects.update_or_create(user=self.admin, defaults={"legacy_user_id": self.legacy_id})
+
+    def _notifiche(self, legacy_id):
+        return Notifica.objects.filter(legacy_user_id=legacy_id, tipo="checklist").count()
+
+    def test_avvisi_e_mail_alla_persona_giusta(self):
+        with self.captureOnCommitCallbacks(execute=True):
+            segna_eccezione(self.voce.pk, self.mario, "Resta accesa", "non_serve")
+        self.assertEqual(self._notifiche(self.legacy_id), 1)
+        with self.captureOnCommitCallbacks(execute=True):
+            conferma_voce(self.evento.voci.exclude(pk=self.voce.pk).get().pk, self.mario)
+        self.assertEqual((self._notifiche(self.legacy_id), self._notifiche(self.admin.id)), (2, 0))
+        destinatari = {indirizzo for m in mail.outbox for indirizzo in m.to}
+        self.assertIn("gestore@example.com", destinatari)
+        self.assertNotIn("estraneo@example.com", destinatari)
+
+    def test_senza_utente_del_portale_nessuna_notifica_ad_altri(self):
+        Profile.objects.filter(user=self.admin).delete()
+        self.admin = User.objects.get(pk=self.admin.pk)
+        self.assertIsNone(legacy_id_di(self.admin))
+        with self.captureOnCommitCallbacks(execute=True):
+            segna_eccezione(self.voce.pk, self.mario, "Resta accesa", "non_serve")
+        self.assertEqual(self._notifiche(self.admin.id), 0)
+        self.assertEqual(destinatari_completamento(ChiusuraEvento.objects.get(pk=self.evento.pk))[0], "admin@example.com")
+
+    def test_chi_non_ha_scheda_non_agisce_a_nome_di_un_altro(self):
+        AnagraficaDipendente.objects.filter(utente_id=self.legacy_id).delete()
+        request = mock.Mock(user=User.objects.get(pk=self.admin.pk), legacy_user=None)
+        self.assertIsNone(dipendente_di(request))
+        Profile.objects.filter(user=self.admin).delete()
+        request = mock.Mock(user=User.objects.get(pk=self.admin.pk), legacy_user=None)
+        with override_settings(LEGACY_AUTH_ENABLED=True):
+            self.assertIsNone(dipendente_di(request))
