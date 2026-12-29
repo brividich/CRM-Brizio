@@ -7,7 +7,7 @@ evidenze e cronologia. Il modello ``RegistroOFI`` vive in ``gestione_specifiche`
 rilievi degli enti e azioni correttive, e si legano al catalogo processi.
 
 Permessi (``registro_ofi.acl_bootstrap``): ``PERM_OFI_VIEW`` apre registro e dashboard
-completa; ``PERM_OFI_MIE`` (a tutti) apre le sole voci di cui si è responsabili;
+completa; ``PERM_OFI_MIE`` (a tutti) apre le voci proprie, le proprie attività e quelle del reparto;
 ``PERM_OFI_ADD`` inserisce e modifica.
 """
 from __future__ import annotations
@@ -30,8 +30,8 @@ from django.views.decorators.http import require_POST
 from core.acl_v2 import request_has_permission_code
 from core.audit import log_action
 from gestione_specifiche import registro_ofi as reg
-from gestione_specifiche.forms import RegistroOFIAllegatoForm, RegistroOFIForm
-from gestione_specifiche.models import RegistroOFI, RegistroOFIAllegato, RegistroOFIEvento
+from gestione_specifiche.forms import AttivitaOFIForm, RegistroOFIAllegatoForm, RegistroOFIForm
+from gestione_specifiche.models import AttivitaOFI, RegistroOFI, RegistroOFIAllegato, RegistroOFIEvento
 
 from . import collegamenti, da_modulo
 from .acl_bootstrap import PERM_OFI_ADD, PERM_OFI_VIEW
@@ -47,16 +47,26 @@ def _puo_gestire(request, voce) -> bool:
 
 
 def _puo_vedere(request, voce) -> bool:
-    """Chi consulta il registro, oppure il responsabile della voce."""
-    if request_has_permission_code(request, PERM_OFI_VIEW):
+    """Chi consulta il registro, il responsabile, chi ha un'attività nella voce e i loro capi."""
+    if request_has_permission_code(request, PERM_OFI_VIEW) or voce.responsabile_id == request.user.pk:
         return True
-    return voce.responsabile_id is not None and voce.responsabile_id == request.user.pk
+    return RegistroOFI.objects.filter(reg.q_visibili(request.user), pk=voce.pk).exists()
+
+
+def _puo_caricare(request, voce) -> bool:
+    """Evidenze: chi gestisce la voce e chi ha un'attività al suo interno."""
+    return _puo_gestire(request, voce) or voce.attivita.filter(responsabile=request.user).exists()
+
+
+_NON_VISIBILE = ("Questa voce è visibile a chi consulta il registro, al suo responsabile, a chi ha un'attività "
+                 "al suo interno e ai loro capi.")
 
 
 def _ctx(request, **extra) -> dict:
     """Contesto comune a tutte le pagine del modulo (menu interno)."""
     return {"ofi_vede_registro": request_has_permission_code(request, PERM_OFI_VIEW),
-            "can_add": request_has_permission_code(request, PERM_OFI_ADD), **extra}
+            "can_add": request_has_permission_code(request, PERM_OFI_ADD),
+            "ofi_ha_reparto": bool(reg.team_utenti(request.user)), **extra}
 
 
 def _aperte(qs):
@@ -189,6 +199,24 @@ def _export_xlsx(voci, counters):
     for i, w in enumerate(larghezze, start=1):
         ws.column_dimensions[ws.cell(row=3, column=i).column_letter].width = w
     ws.freeze_panes = "A4"
+    fa = wb.create_sheet("Attività")
+    fa.append(["REF", "ATTIVITÀ", "RESPONSABILE", "SCADENZA", "FATTA IL", "COSA È STATO FATTO"])
+    for cella in fa[1]:
+        cella.font = Font(bold=True, color="FFFFFF")
+        cella.fill = PatternFill("solid", fgColor="1F3A5F")
+    numeri = {v.pk for v in voci}
+    for a in AttivitaOFI.objects.select_related("voce", "responsabile").order_by("-voce__numero", "pk"):
+        if a.voce_id in numeri:
+            fa.append([a.voce.numero, a.descrizione, reg._nome_utente(a.responsabile), a.scadenza,
+                       timezone.localtime(a.fatta_il).date() if a.fatta_il else None, a.esito])
+    for riga in fa.iter_rows(min_row=2):
+        for cella in riga:
+            cella.alignment = Alignment(vertical="top", wrap_text=True)
+            if hasattr(cella.value, "year"):
+                cella.number_format = "DD.MM.YYYY"
+    for lettera, w in zip("ABCDEF", (7, 50, 24, 12, 12, 50)):
+        fa.column_dimensions[lettera].width = w
+    fa.freeze_panes = "A2"
     buf = BytesIO()
     wb.save(buf)
     resp = HttpResponse(buf.getvalue(), content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
@@ -342,8 +370,12 @@ def dettaglio(request, pk: int):
         RegistroOFI.objects.select_related("content_type", "responsabile", "processo_sgi")
         .prefetch_related("azioni", "allegati__caricato_da", "eventi__utente"), pk=pk)
     if not _puo_vedere(request, voce):
-        return HttpResponseForbidden("Questa voce è visibile a chi consulta il registro e al suo responsabile.")
+        return HttpResponseForbidden(_NON_VISIBILE)
     car = reg.car_collegata(voce)
+    gestisce = _puo_gestire(request, voce)
+    attivita = _ordina_attivita(voce.attivita.select_related("responsabile", "fatta_da"))
+    for a in attivita:
+        a.mia = a.responsabile_id == request.user.pk
     return render(request, "registro_ofi/dettaglio.html", _ctx(
         request,
         voce=voce,
@@ -352,7 +384,10 @@ def dettaglio(request, pk: int):
         origine=collegamenti.origine(voce),
         processo_link=collegamenti.processo(voce),
         car_link=collegamenti.car(voce),
-        puo_gestire=_puo_gestire(request, voce),
+        puo_gestire=gestisce,
+        puo_caricare=gestisce or any(a.mia for a in attivita),
+        attivita=attivita, n_attivita_da_fare=sum(1 for a in attivita if not a.fatta_il),
+        attivita_form=AttivitaOFIForm() if gestisce and not voce.is_chiuso else None,
         testo_fase=getattr(voce, voce.campo_fase_corrente, "") if voce.campo_fase_corrente else "",
         allegato_form=RegistroOFIAllegatoForm(),
     ))
@@ -395,13 +430,82 @@ def riapri(request, pk: int):
     return redirect("registro_ofi:dettaglio", pk=voce.pk)
 
 
+def _ordina_attivita(attivita) -> list:
+    """Da fare prima, con la scadenza più vicina in alto; poi le fatte."""
+    return sorted(attivita, key=lambda a: (a.fatta_il is not None, a.scadenza or date.max, a.pk))
+
+
+def _alla_scheda(pk: int):
+    return redirect(reverse("registro_ofi:dettaglio", args=[pk]) + "#attivita")
+
+
+@login_required
+@require_POST
+@transaction.atomic
+def attivita_salva(request, pk: int):
+    """Aggiunge o modifica un'attività della voce (gestore o responsabile della voce)."""
+    voce = get_object_or_404(RegistroOFI.objects.select_for_update(), pk=pk)
+    if not _puo_gestire(request, voce):
+        return HttpResponseForbidden("Solo chi gestisce il registro o il responsabile della voce.")
+    attivita_id = request.POST.get("id") or ""
+    attivita = get_object_or_404(AttivitaOFI, pk=int(attivita_id), voce=voce) if attivita_id.isdigit() else AttivitaOFI(voce=voce)
+    attivita.voce = voce
+    form = AttivitaOFIForm(request.POST, instance=attivita)
+    if not form.is_valid():
+        for campo, errori in form.errors.items():
+            etichetta = form.fields[campo].label if campo in form.fields else ""
+            messages.error(request, f"{etichetta}: {' '.join(errori)}" if etichetta else " ".join(errori))
+        return _alla_scheda(pk)
+    try:
+        reg.salva_attivita(form.save(commit=False), utente=request.user)
+    except reg.AvanzamentoNonValido as exc:
+        messages.error(request, str(exc))
+    else:
+        log_action(request, "registro_ofi_attivita", "gestione_specifiche",
+                   {"numero": voce.numero, "attivita": attivita.pk}, oggetto=voce)
+        messages.success(request, "Attività salvata.")
+    return _alla_scheda(pk)
+
+
+@login_required
+@require_POST
+@transaction.atomic
+def attivita_stato(request, pk: int, attivita_id: int):
+    """Fatta: responsabile dell'attività o gestore. Riapri e rimuovi: solo gestore."""
+    voce = get_object_or_404(RegistroOFI.objects.select_for_update(), pk=pk)
+    attivita = get_object_or_404(AttivitaOFI, pk=attivita_id, voce=voce)
+    attivita.voce = voce
+    azione = request.POST.get("azione") or ""
+    if not (_puo_gestire(request, voce) or (azione == "fatta" and attivita.responsabile_id == request.user.pk)):
+        return HttpResponseForbidden("Solo chi gestisce la voce o il responsabile dell'attività.")
+    try:
+        if azione == "fatta":
+            reg.completa_attivita(attivita, utente=request.user, esito=request.POST.get("esito", ""))
+            testo = "Attività completata."
+        elif azione == "riapri":
+            reg.riapri_attivita(attivita, utente=request.user)
+            testo = "Attività riaperta."
+        elif azione == "rimuovi":
+            reg.rimuovi_attivita(attivita, utente=request.user)
+            testo = "Attività rimossa."
+        else:
+            raise reg.AvanzamentoNonValido("Azione non riconosciuta.")
+    except reg.AvanzamentoNonValido as exc:
+        messages.error(request, str(exc))
+    else:
+        log_action(request, f"registro_ofi_attivita_{azione}", "gestione_specifiche",
+                   {"numero": voce.numero, "attivita": attivita_id}, oggetto=voce)
+        messages.success(request, testo)
+    return _alla_scheda(pk)
+
+
 @login_required
 @require_POST
 def allegato_carica(request, pk: int):
-    """Carica un'evidenza nello storage privato cifrato (gestore o responsabile)."""
+    """Carica un'evidenza nello storage privato cifrato (gestore, responsabile o chi ha un'attività)."""
     voce = get_object_or_404(RegistroOFI, pk=pk)
-    if not _puo_gestire(request, voce):
-        return HttpResponseForbidden("Solo chi gestisce il registro o il responsabile della voce.")
+    if not _puo_caricare(request, voce):
+        return HttpResponseForbidden("Solo chi gestisce la voce o ha un'attività al suo interno.")
     form = RegistroOFIAllegatoForm(request.POST, request.FILES)
     if not form.is_valid():
         for errori in form.errors.values():
@@ -430,7 +534,7 @@ def allegato_scarica(request, pk: int, allegato_id: int):
     """Download protetto di un'evidenza (chi può leggere il registro), con traccia."""
     allegato = get_object_or_404(RegistroOFIAllegato.objects.select_related("voce"), pk=allegato_id, voce_id=pk)
     if not _puo_vedere(request, allegato.voce):
-        return HttpResponseForbidden("Questa voce è visibile a chi consulta il registro e al suo responsabile.")
+        return HttpResponseForbidden(_NON_VISIBILE)
     try:
         fh = allegato.file.open("rb")
     except FileNotFoundError as exc:
@@ -461,8 +565,12 @@ def home(request):
                .select_related("processo_sgi").order_by("data_richiesta", "numero"))
     for v in mie:
         v.in_scadenza = bool(v.data_richiesta and oggi <= v.data_richiesta <= limite)
-    ctx = _ctx(request, mie=mie, n_mie_scadute=sum(1 for v in mie if v.is_scaduto),
-               n_mie_in_scadenza=sum(1 for v in mie if v.in_scadenza))
+    mie_attivita = _ordina_attivita(AttivitaOFI.aperte().filter(responsabile=request.user).select_related("voce"))
+    for a in mie_attivita:
+        a.in_scadenza = bool(a.scadenza and oggi <= a.scadenza <= limite)
+    ctx = _ctx(request, mie=mie, mie_attivita=mie_attivita, n_mio_lavoro=len(mie) + len(mie_attivita),
+               n_mie_scadute=sum(1 for v in mie if v.is_scaduto) + sum(1 for a in mie_attivita if a.is_scaduta),
+               n_mie_in_scadenza=sum(1 for v in [*mie, *mie_attivita] if v.in_scadenza))
     if not ctx["ofi_vede_registro"]:
         return render(request, "registro_ofi/home.html", ctx)
 
@@ -509,15 +617,30 @@ def home(request):
     return render(request, "registro_ofi/home.html", ctx)
 
 
-@login_required
-def mie(request):
-    """Le voci di cui l'utente è responsabile: aperte prima, poi le chiuse."""
-    voci = list(RegistroOFI.objects.filter(responsabile=request.user)
-                .select_related("content_type", "processo_sgi"))
+def _elenco(request, utenti, *, del_reparto: bool):
+    """«Le mie voci» e «Il mio reparto»: stessa pagina, persone diverse."""
+    voci = list(RegistroOFI.objects.filter(responsabile__in=utenti)
+                .select_related("content_type", "processo_sgi", "responsabile"))
     # Prima le scadenze più vicine; le voci senza scadenza in fondo.
     aperte = sorted((v for v in voci if not v.is_chiuso),
                     key=lambda v: (v.data_richiesta is None, v.data_richiesta or date.max, v.numero))
-    chiuse = sorted((v for v in voci if v.is_chiuso), key=lambda v: v.data_chiusura or date.min, reverse=True)
-    for v in voci:
+    chiuse = [] if del_reparto else sorted((v for v in voci if v.is_chiuso),
+                                           key=lambda v: v.data_chiusura or date.min, reverse=True)
+    for v in aperte:
         v.link_origine = collegamenti.origine(v)
-    return render(request, "registro_ofi/mie.html", _ctx(request, aperte=aperte, chiuse=chiuse))
+    attivita = _ordina_attivita(AttivitaOFI.aperte().filter(responsabile__in=utenti)
+                                .select_related("voce", "responsabile"))
+    return render(request, "registro_ofi/mie.html", _ctx(
+        request, aperte=aperte, chiuse=chiuse, attivita=attivita, del_reparto=del_reparto))
+
+
+@login_required
+def mie(request):
+    """Le voci e le attività di cui l'utente è responsabile: aperte prima, poi le voci chiuse."""
+    return _elenco(request, {request.user.pk}, del_reparto=False)
+
+
+@login_required
+def reparto(request):
+    """Voci e attività aperte delle persone di cui l'utente è il capo (sola consultazione)."""
+    return _elenco(request, reg.team_utenti(request.user), del_reparto=True)

@@ -23,7 +23,8 @@ logger = logging.getLogger(__name__)
 
 MODULE = "registro_ofi"
 # v1: modulo dedicato (dashboard, le mie voci, permessi propri).
-_BOOTSTRAP_CACHE_KEY = "registro_ofi_acl_bootstrap_v1"
+# v2: attività della voce e «Il mio reparto».
+_BOOTSTRAP_CACHE_KEY = "registro_ofi_acl_bootstrap_v2"
 
 PERM_OFI_VIEW = "registro_ofi.registro.view"
 PERM_OFI_MIE = "registro_ofi.mie.view"
@@ -41,6 +42,9 @@ _ROUTE_BINDINGS = {
     "registro_ofi:home": PERM_OFI_MIE,
     "registro_ofi:mie": PERM_OFI_MIE,
     "registro_ofi:guida": PERM_OFI_MIE,
+    "registro_ofi:reparto": PERM_OFI_MIE,
+    "registro_ofi:attivita_salva": PERM_OFI_MIE,
+    "registro_ofi:attivita_stato": PERM_OFI_MIE,
     "registro_ofi:dettaglio": PERM_OFI_MIE,
     "registro_ofi:avanza": PERM_OFI_MIE,
     "registro_ofi:riapri": PERM_OFI_MIE,
