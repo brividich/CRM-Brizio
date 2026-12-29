@@ -406,10 +406,10 @@ body.theme-dark .mpq-rif-nota{color:var(--text-light)}
           {% for p in parametri_verifica %}
           <div style="display:flex;gap:8px;align-items:baseline;padding:4px 0;border-bottom:1px solid #eef3f8;">
             <span style="flex:1;">{{ p.nome }}</span>
-            <span class="fmd-muted" style="font-size:12px;">{{ p.criterio }}</span>
+            <span class="fmd-muted" style="font-size:12px;">{{ p.criterio }}{% if p.punti > 1 %} · fino a {{ p.punti }} punti{% endif %}</span>
             {% if can_manage %}<form method="post" action="{% url 'anagrafica:mpq_parametro_delete' p.id %}" style="display:inline;" data-hub-confirm="Rimuovere la voce «{{ p.nome }}»?">{% csrf_token %}<button type="submit" title="Rimuovi" style="border:0;background:none;color:#c53030;cursor:pointer;font:inherit;">×</button></form>{% endif %}
           </div>
-          {% empty %}<div class="fmd-muted" style="font-size:12px;">Nessuna: la verifica registra solo esito e rapporto.</div>{% endfor %}
+          {% empty %}<div class="fmd-muted" style="font-size:12px;">Nessuna: la verifica chiede solo il rapporto allegato.</div>{% endfor %}
           {% if can_manage %}
           <form method="post" action="{% url 'anagrafica:mpq_parametro_add' processo.id %}" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">
             {% csrf_token %}
@@ -420,6 +420,7 @@ body.theme-dark .mpq-rif-nota{color:var(--text-light)}
             <input type="text" name="tolleranza_pct" placeholder="Toll. %" inputmode="decimal" style="width:70px;padding:6px 9px;border:1px solid #d7e0ea;border-radius:8px;font:inherit;">
             <input type="text" name="valore_minimo" placeholder="Minimo" inputmode="decimal" style="width:70px;padding:6px 9px;border:1px solid #d7e0ea;border-radius:8px;font:inherit;">
             <input type="text" name="unita" placeholder="Unità" maxlength="20" style="width:60px;padding:6px 9px;border:1px solid #d7e0ea;border-radius:8px;font:inherit;">
+            <input type="number" name="punti" placeholder="Punti" min="1" max="10" title="Quante misure per questa voce" style="width:70px;padding:6px 9px;border:1px solid #d7e0ea;border-radius:8px;font:inherit;">
             <button type="submit" class="fmd-btn fmd-btn-ghost">＋ Voce</button>
           </form>
           {% endif %}

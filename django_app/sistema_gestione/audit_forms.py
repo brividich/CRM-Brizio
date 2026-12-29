@@ -95,6 +95,7 @@ class AuditForm(forms.ModelForm):
         model = Audit
         fields = [
             "numero", "programma", "righe", "tipo", "modulo", "en9100", "iso45001", "iso14001", "iso27001", "pdr125", "part145",
+            "checklist_norme", "checklist_argomenti", "ripresa_da",
             "lead_auditor", "auditor", "processi_catalogo", "processi", "punti_norma", "procedure_criteri", "esclusioni",
             "data_inizio", "data_fine", "durata_stimata", "sede",
             "metodo_intervista", "metodo_esame_documenti", "metodo_osservazione_diretta",
@@ -110,6 +111,7 @@ class AuditForm(forms.ModelForm):
             "imparzialita_deroga_motivo": forms.Textarea(attrs={"rows": 2}),
             "auditor": forms.CheckboxSelectMultiple(),
             "righe": forms.CheckboxSelectMultiple(),
+            "checklist_argomenti": forms.CheckboxSelectMultiple(),
         }
         help_texts = {
             "numero": "Lascia vuoto per la numerazione automatica RAIS-AAAA-NN.",
@@ -119,6 +121,16 @@ class AuditForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["numero"].required = False
+        from .models import ChecklistModello
+        from .services.checklist_norme import argomenti_attivi
+
+        scelte = list(self.instance.checklist_argomenti.values_list("pk", flat=True)) if self.instance.pk else []
+        self.fields["checklist_argomenti"].queryset = ChecklistModello.objects.filter(
+            Q(pk__in=argomenti_attivi().values("pk")) | Q(pk__in=scelte)).order_by("titolo", "revisione")
+        self.fields["ripresa_da"].queryset = Audit.objects.exclude(stato=Audit.STATO_ANNULLATO).exclude(
+            pk=self.instance.pk).order_by("-data_inizio", "-numero")
+        self.fields["ripresa_da"].label_from_instance = lambda a: f"{a.numero} · {a.data_inizio:%d/%m/%Y}"
+        self.fields["ripresa_da"].empty_label = "Nessuno"
         self.fields["modulo"].required = False
         for nome, label in {"en9100": "EN 9100", "iso45001": "ISO 45001", "iso14001": "ISO 14001", "iso27001": "ISO/IEC 27001", "pdr125": "UNI/PdR 125", "righe": "Righe del programma (facoltativo)"}.items():
             self.fields[nome].label = label
@@ -194,11 +206,13 @@ class AuditForm(forms.ModelForm):
         gruppi = [
             ("1. Campo di audit", "Scegli i processi dal catalogo e le norme applicabili.",
              "numero programma righe tipo processi_catalogo aggiorna_schede en9100 iso45001 iso14001 iso27001 pdr125 part145"),
-            ("2. Criteri e limiti", "Lascia i criteri vuoti per usare quelli delle schede processo. Precisa le esclusioni.",
+            ("2. Checklist", "Le norme spuntate e i processi caricano le loro domande; qui aggiungi quelle per argomento o cliente.",
+             "checklist_norme checklist_argomenti ripresa_da"),
+            ("3. Criteri e limiti", "Lascia i criteri vuoti per usare quelli delle schede processo. Precisa le esclusioni.",
              "punti_norma procedure_criteri esclusioni"),
-            ("3. Team e indipendenza", "Assegna il Lead Auditor e il team; motiva eventuali conflitti.",
+            ("4. Team e indipendenza", "Assegna il Lead Auditor e il team; motiva eventuali conflitti.",
              "lead_auditor auditor imparzialita_deroga_motivo"),
-            ("4. Date e metodo", "Salva il piano, poi completa persone e agenda dalla scheda audit.",
+            ("5. Date e metodo", "Salva il piano, poi completa persone e agenda dalla scheda audit.",
              "data_inizio data_fine durata_stimata sede metodo_intervista metodo_esame_documenti metodo_osservazione_diretta metodo_verifica_evidenze"),
         ]
         return [{"titolo": titolo, "aiuto": aiuto, "campi": [self[n] for n in nomi.split()]} for titolo, aiuto, nomi in gruppi]

@@ -9,11 +9,11 @@
     {% for error in form.non_field_errors %}<div class="hub-err">{{ error }}</div>{% endfor %}
     {% for hidden in form.hidden_fields %}{{ hidden }}{% endfor %}
     {% if form.sezioni %}
-    <p class="sg-muted">Compila i quattro passaggi. Il salvataggio prepara una bozza: prima delle firme vedrai esattamente cosa manca.</p>
+    <p class="sg-muted">Compila i cinque passaggi. Il salvataggio prepara una bozza: prima delle firme vedrai esattamente cosa manca.</p>
     <p><a href="{% url 'sistema_gestione:processi_catalogo' %}">Apri il catalogo processi</a></p>
     {% for sezione in form.sezioni %}
     <fieldset class="sg-section"><legend><strong>{{ sezione.titolo }}</strong></legend><p class="sg-muted">{{ sezione.aiuto }}</p>
-      <div class="sg-form-grid">{% for field in sezione.campi %}<div class="{% if field.name == 'processi_catalogo' or field.name == 'righe' or field.name == 'procedure_criteri' %}full{% endif %}">{% include "sistema_gestione/components/_audit_field.html" with field=field %}</div>{% endfor %}</div>
+      <div class="sg-form-grid">{% for field in sezione.campi %}<div class="{% if field.name == 'processi_catalogo' or field.name == 'righe' or field.name == 'procedure_criteri' or field.name == 'checklist_argomenti' %}full{% endif %}">{% include "sistema_gestione/components/_audit_field.html" with field=field %}</div>{% endfor %}</div>
     </fieldset>
     {% endfor %}
     {% else %}<div class="sg-form-grid">

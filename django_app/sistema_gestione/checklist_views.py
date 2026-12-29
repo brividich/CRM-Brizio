@@ -6,16 +6,22 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models import Count, Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils.text import slugify
 from django.views.decorators.http import require_POST
 
 from core.audit import log_action
+from core.excel_export import XLSX_CONTENT_TYPE, make_xlsx_response
+from core.upload_limits import DOCUMENT_MAX_BYTES
+from core.upload_mime import UploadMimeValidationError, validate_extension_and_mime
 
 from .acl_bootstrap import PERM_AUDIT_EDIT, PERM_AUDIT_VIEW
 from .audit_views import _deny
 from .models import ChecklistDomanda, ChecklistModello, ChecklistSezione
+from .services import checklist_excel as excel
 from .services import checklist_norme as service
 from .views import MODULE, _has_perm
 
@@ -31,9 +37,30 @@ class ChecklistSezioneForm(forms.ModelForm):
 class ChecklistDomandaForm(forms.ModelForm):
     class Meta:
         model = ChecklistDomanda
-        fields = ["punti", "testo", "ordine", "attiva"]
-        widgets = {"testo": forms.Textarea(attrs={"rows": 2})}
-        labels = {"punti": "Punti norma", "testo": "Domanda guida"}
+        fields = ["specifica", "punti", "requisito", "testo", "evidenza_richiesta", "ordine", "attiva"]
+        widgets = {campo: forms.Textarea(attrs={"rows": 2}) for campo in ("requisito", "testo", "evidenza_richiesta")}
+        labels = {"punti": "Paragrafo", "testo": "Domanda guida"}
+
+
+class ChecklistTestataForm(forms.ModelForm):
+    class Meta:
+        model = ChecklistModello
+        fields = ["titolo", "norma", "cliente"]
+        labels = {"titolo": "Argomento"}
+
+
+class ChecklistExcelForm(forms.Form):
+    file = forms.FileField(label="File Excel (.xlsx)", widget=forms.ClearableFileInput(attrs={"accept": ".xlsx"}))
+
+    def clean_file(self):
+        caricato = self.cleaned_data["file"]
+        try:
+            validate_extension_and_mime(
+                caricato, allowed_extensions={".xlsx"}, max_bytes=DOCUMENT_MAX_BYTES, label="Checklist", allow_empty=False,
+                allowed_mimes={XLSX_CONTENT_TYPE, "application/zip", "application/octet-stream"})
+        except UploadMimeValidationError as exc:
+            raise forms.ValidationError(str(exc)) from exc
+        return caricato
 
 
 def _url(modello: ChecklistModello, anchor: str = "") -> str:
@@ -55,8 +82,17 @@ def checklist_norme(request):
             "attiva": next((m for m in revisioni if m.attivo), None),
             "bozza_disponibile": codice in service.BOZZE and not revisioni,
         })
+    argomenti: dict[str, dict] = {}
+    for modello in ChecklistModello.objects.filter(codice__startswith=ChecklistModello.PREFISSO_ARGOMENTO).annotate(
+            n_domande=Count("sezioni__domande", filter=Q(sezioni__domande__attiva=True))).order_by("codice", "-revisione"):
+        voce = argomenti.setdefault(modello.codice, {"ultima": modello, "attiva": None, "revisioni": []})
+        voce["revisioni"].append(modello)
+        if modello.attivo:
+            voce["attiva"] = modello
     return render(request, "sistema_gestione/pages/checklist_norme.html", {
-        "page_title": "Checklist di audit per norma", "norme": norme,
+        "page_title": "Checklist di audit", "norme": norme,
+        "argomenti": sorted(argomenti.values(), key=lambda v: (v["ultima"].cliente.lower(), v["ultima"].titolo.lower())),
+        "form_argomento": ChecklistTestataForm(),
         "puo_modificare": _has_perm(request, PERM_AUDIT_EDIT),
     })
 
@@ -75,6 +111,56 @@ def checklist_proponi(request, codice: str):
         return redirect("sistema_gestione:checklist_norme")
     log_action(request, "checklist_bozza_proposta", MODULE, {"codice": codice}, oggetto=modello)
     messages.success(request, "Bozza creata, inattiva: verifica domande e criteri, poi attivala.")
+    return redirect(_url(modello))
+
+
+@login_required
+@require_POST
+def checklist_argomento_nuova(request):
+    if not _has_perm(request, PERM_AUDIT_EDIT):
+        return _deny(request)
+    form = ChecklistTestataForm(request.POST)
+    if not form.is_valid():
+        messages.error(request, "Indica argomento e specifica con la revisione.")
+        return redirect("sistema_gestione:checklist_norme")
+    try:
+        modello = service.nuovo_argomento(utente=request.user, **form.cleaned_data)
+    except service.ChecklistNonModificabile as exc:
+        messages.error(request, str(exc))
+        return redirect("sistema_gestione:checklist_norme")
+    log_action(request, "checklist_argomento_creata", MODULE, {"codice": modello.codice}, oggetto=modello)
+    messages.success(request, "Checklist creata: scrivi le domande o caricale da Excel, poi attivala.")
+    return redirect(_url(modello))
+
+
+@login_required
+def checklist_excel(request, pk: int):
+    if not _has_perm(request, PERM_AUDIT_VIEW):
+        return _deny(request)
+    modello = get_object_or_404(ChecklistModello, pk=pk)
+    log_action(request, "checklist_excel_scaricato", MODULE, {"revisione": modello.revisione}, oggetto=modello)
+    return make_xlsx_response(
+        filename=f"checklist_{slugify(modello.titolo)[:60]}_rev{modello.revisione}.xlsx", columns=excel.COLONNE,
+        rows=excel.righe(modello), sheet_title="Checklist", title=str(modello), subtitle=modello.norma)
+
+
+@login_required
+@require_POST
+def checklist_importa(request, pk: int):
+    if not _has_perm(request, PERM_AUDIT_EDIT):
+        return _deny(request)
+    modello = get_object_or_404(ChecklistModello, pk=pk)
+    form = ChecklistExcelForm(request.POST, request.FILES)
+    if not form.is_valid():
+        messages.error(request, " ".join(sum(form.errors.values(), [])))
+        return redirect(_url(modello, "excel"))
+    try:
+        numero = excel.importa(modello, form.cleaned_data["file"])
+    except (excel.FileNonValido, service.ChecklistNonModificabile) as exc:
+        messages.error(request, str(exc))
+        return redirect(_url(modello, "excel"))
+    log_action(request, "checklist_excel_importato", MODULE, {"domande": numero}, oggetto=modello)
+    messages.success(request, f"Caricate {numero} domande: controllale e attiva la revisione.")
     return redirect(_url(modello))
 
 
@@ -103,7 +189,8 @@ def checklist_modello(request, pk: int):
         })
     return render(request, "sistema_gestione/pages/checklist_modello.html", {
         "page_title": f"{modello.titolo} Rev.{modello.revisione}", "modello": modello, "sezioni": sezioni,
-        "info": service.NORME.get(modello.codice, {}),
+        "info": service.NORME.get(modello.codice, {}), "form_excel": ChecklistExcelForm(),
+        "form_testata": ChecklistTestataForm(instance=modello, prefix="t") if modello.per_argomento else None,
         "nuova_sezione": ChecklistSezioneForm(prefix="ns", initial={"ordine": (modello.sezioni.count() + 1) * 10}),
         "puo_modificare": puo_modificare, "modificabile": modificabile, "usato": service.usato(modello),
     })
@@ -116,6 +203,9 @@ def _salva(request, modello: ChecklistModello):
             sezione = get_object_or_404(ChecklistSezione, pk=request.POST.get("id"), modello=modello)
             form = ChecklistSezioneForm(request.POST, instance=sezione, prefix=f"s{sezione.pk}")
             ancora = f"sez-{sezione.pk}"
+        elif azione == "testata" and modello.per_argomento:
+            form = ChecklistTestataForm(request.POST, instance=modello, prefix="t")
+            ancora = "stato"
         elif azione == "nuova_sezione":
             form = ChecklistSezioneForm(request.POST, instance=ChecklistSezione(modello=modello), prefix="ns")
             ancora = "nuova-sezione"
@@ -148,6 +238,8 @@ def _salva(request, modello: ChecklistModello):
         oggetto = form.save(commit=False)
         if isinstance(oggetto, ChecklistSezione):
             service.salva_sezione(oggetto)
+        elif isinstance(oggetto, ChecklistModello):
+            service.salva_testata(oggetto)
         else:
             service.salva_domanda(oggetto)
     except service.ChecklistNonModificabile as exc:
@@ -179,11 +271,13 @@ def checklist_revisione(request, pk: int):
         if azione == "attiva":
             service.attiva(modello, utente=request.user)
             log_action(request, "checklist_attivata", MODULE, {"revisione": modello.revisione}, oggetto=modello)
-            messages.success(request, "Revisione attiva: verrà caricata negli audit avviati da ora con questa norma.")
+            messages.success(request, "Revisione attiva: si può scegliere nel piano degli audit." if modello.per_argomento else
+                             "Revisione attiva: verrà caricata negli audit avviati da ora con questa norma.")
         elif azione == "disattiva":
             service.disattiva(modello)
             log_action(request, "checklist_disattivata", MODULE, {"revisione": modello.revisione}, oggetto=modello)
-            messages.success(request, "Revisione disattivata: gli audit avviati da ora non caricano domande per questa norma.")
+            messages.success(request, "Revisione disattivata: i nuovi audit non possono sceglierla." if modello.per_argomento else
+                             "Revisione disattivata: gli audit avviati da ora non caricano domande per questa norma.")
         else:
             raise Http404
     except service.ChecklistNonModificabile as exc:

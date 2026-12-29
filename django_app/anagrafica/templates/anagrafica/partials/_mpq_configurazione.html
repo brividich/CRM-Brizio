@@ -7,6 +7,7 @@ Stili propri (mpqc-*): serve sia nelle pagine di anagrafica sia nella pagina Ass
   <div class="mpqc-head">
     <strong>{% if con_nome %}Da completare: <a href="{% url 'anagrafica:mpq_processo_detail' cfg.processo.pk %}">{{ cfg.processo.nome }}</a>{% else %}Configurazione del processo{% endif %}</strong>
     <span class="mpqc-conta">{{ cfg.fatte }} di {{ cfg.totale }} fatti</span>
+    {% if cfg.proposta %}<a class="mpqc-azione" href="{% url 'anagrafica:mpq_completa' cfg.processo.pk %}">Completa con i dati proposti &rarr;</a>{% endif %}
     <a class="mpqc-guida" href="{% url 'anagrafica:mpq_guida_pdf' %}">Guida passo passo (PDF)</a>
   </div>
   <ul class="mpqc-voci">

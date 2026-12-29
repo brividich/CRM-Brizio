@@ -56,10 +56,21 @@
       {% endif %}
       {% if can_manage and qm.stato == "DA_VALUTARE" %}
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
-        <form method="post" action="{% url 'anagrafica:mpq_qualifica_macchina_stato' qm.id %}" class="fmd-act-form">{% csrf_token %}<input type="hidden" name="azione" value="non_incide"><button type="submit" class="fmd-act" title="La manutenzione non ha toccato mandrino, assi o sensori: torna qualificata con la scadenza di prima">Non incide</button></form>
+        <form method="post" action="{% url 'anagrafica:mpq_qualifica_macchina_stato' qm.id %}" class="fmd-act-form">{% csrf_token %}<input type="hidden" name="azione" value="non_incide"><input type="text" name="motivo" required maxlength="255" placeholder="Perché non incide" aria-label="Perché non incide" style="min-width:240px;padding:6px 9px;border:1px solid #d7e0ea;border-radius:8px;font:inherit;"> <button type="submit" class="fmd-act" title="La manutenzione non ha toccato mandrino, assi o sensori: torna qualificata con la scadenza di prima">Non incide</button></form>
         <form method="post" action="{% url 'anagrafica:mpq_qualifica_macchina_stato' qm.id %}" class="fmd-act-form">{% csrf_token %}<input type="hidden" name="azione" value="riqualifica"><button type="submit" class="fmd-act" style="color:#b91c1c;" title="Sospende la macchina finché non registri una verifica conforme">Serve la riqualifica</button></form>
       </div>
       {% endif %}
+    </section>
+    {% endif %}
+
+    {% if interventi %}
+    <section class="fmd-panel fmd-block" id="interventi">
+      <div class="fmd-block-head"><div class="fmd-block-title"><svg class="fmd-ico"><use href="#i-alert-tri"/></svg>Interventi dopo l'ultima verifica <span class="fmd-count">{{ interventi|length }}</span></div></div>
+      <div class="fmd-tablewrap"><table class="fmd-table" data-fm-table-skip="1">
+        <thead><tr><th class="fmd-nowrap">Data</th><th>Tipo</th><th>Intervento</th></tr></thead>
+        <tbody>{% for i in interventi %}<tr><td class="fmd-nowrap">{{ i.data|date:"d-m-Y" }}</td><td>{{ i.tipo }}</td><td>{{ i.titolo }}</td></tr>{% endfor %}</tbody>
+      </table></div>
+      <div class="fmd-muted" style="font-size:12px;margin-top:6px;">Qualità valuta se serve la riqualifica (MT CN 69 §9).</div>
     </section>
     {% endif %}
 
@@ -108,8 +119,10 @@
           <span class="fmd-badge fmd-b-slate">{{ v.get_tipo_display }}</span>
           {% if v.esito == "OK" %}<span class="fmd-badge fmd-b-green">Conforme</span>{% else %}<span class="fmd-badge fmd-b-red">Non conforme</span>{% endif %}
           {% if v.eseguita_da %}<span class="fmd-muted" style="font-size:12px;">· {{ v.eseguita_da }}</span>{% endif %}
-          {% if v.documento %}<a class="fmd-act fmd-act-ghost" href="{% url 'anagrafica:mpq_documento' 'verifica' v.id %}">Rapporto</a>{% endif %}
+          {% if v.documento %}<a class="fmd-act fmd-act-ghost" href="{% url 'anagrafica:mpq_documento' 'verifica' v.id %}">Rapporto firmato</a>{% endif %}
+          {% if v.misure.all %}<a class="fmd-act fmd-act-ghost" href="{% url 'anagrafica:mpq_verifica_rapporto' v.id %}">Rapporto PDF</a>{% endif %}
         </div>
+        {% if v.strumento %}<div class="fmd-muted" style="font-size:12px;margin-top:4px;">Strumento: {{ v.strumento }}{% if v.strumento_certificato %} · certificato {{ v.strumento_certificato }}{% endif %}{% if v.strumento_scadenza %} · taratura valida fino al {{ v.strumento_scadenza|date:"d-m-Y" }}{% endif %}</div>{% endif %}
         {% if v.misure.all %}
         <div class="fmd-tablewrap" style="margin-top:6px;">
           <table class="fmd-table" data-fm-table-skip="1">

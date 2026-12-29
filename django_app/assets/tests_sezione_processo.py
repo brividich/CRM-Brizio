@@ -84,9 +84,9 @@ class SezioneProcessoTests(TestCase):
                          "Technical Plan senza revisione approvata"} <= tipi)
         self.assertEqual(sezioni["aperte"].righe[0][0], "Alta")
         # Ordine delle sezioni: Asset parte dalle macchine, Qualifiche dalle persone.
-        self.assertEqual([s.codice for s in dati["sezioni"]][2], "macchine")
+        self.assertEqual([s.codice for s in dati["sezioni"]][:4], ["aperte", "audit_pronti", "scadenze", "macchine"])
         qualifiche = sezione_processo.costruisci("P11TF12", ordine=sezione_processo.ORDINE_QUALIFICHE)
-        self.assertEqual([s.codice for s in qualifiche["sezioni"]][2], "personale")
+        self.assertEqual([s.codice for s in qualifiche["sezioni"]][3], "personale")
 
     def test_mostra_solo_le_parti_usate(self):
         ProcessoQualificato.objects.filter(pk=self.altro.pk).update(sezione_dedicata=True, sezione_sigla="TS-01")
