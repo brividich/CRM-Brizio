@@ -68,7 +68,7 @@ body.theme-dark .ws-notes{border-bottom-color:var(--border-strong,#465a76)}
       <div>
         <h1 class="ws-title">Scheda di lavoro</h1>
         <p class="ws-sub">
-          {% if work_order %}Ordine di lavoro <strong>#{{ work_order.display_number }}</strong> — {{ work_order.title }}{% else %}Manutenzione senza ordine di lavoro{% endif %}
+          {% if work_order %}Intervento <strong>#{{ work_order.display_number }}</strong> — {{ work_order.title }}{% else %}Manutenzione senza intervento{% endif %}
         </p>
       </div>
       <div class="ws-doc">NOVICROM HUB<br>Stampata il {{ today|date:"d/m/Y" }}</div>

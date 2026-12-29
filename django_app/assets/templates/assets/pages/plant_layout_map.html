@@ -644,7 +644,7 @@
     if (wos.length) {
       var wb = el("div", "pl-box"); wb.style.setProperty("--pl-dot", "var(--pl-workorder)");
       var total = machine.workorders_total || wos.length;
-      wb.appendChild(el("div", "pl-box-title", total + " OdL apert" + (total === 1 ? "o" : "i")));
+      wb.appendChild(el("div", "pl-box-title", total + " intervent" + (total === 1 ? "o" : "i") + " apert" + (total === 1 ? "o" : "i")));
       wos.forEach(function (w) {
         var r = link(w.url, "pl-row");
         r.appendChild(el("span", "pl-row-num", "#" + w.id));

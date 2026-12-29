@@ -1326,7 +1326,7 @@ def asset_detail(request: HttpRequest, id: int | None = None) -> HttpResponse:
         for _wo in _wo_all:
             timeline_tech_rows.append({
                 "tipo": "workorder",
-                "tipo_label": f"OdL — {_kind_label.get(_wo['kind'], _wo['kind'])}",
+                "tipo_label": f"Interventi — {_kind_label.get(_wo['kind'], _wo['kind'])}",
                 "data": _wo["closed_at"] or _wo["opened_at"],
                 "titolo": _wo["title"],
                 "dettaglio": f"#{_wo['id']} · {WorkOrder.STATUS_CHOICES and dict(WorkOrder.STATUS_CHOICES).get(_wo['status'], _wo['status'])}",

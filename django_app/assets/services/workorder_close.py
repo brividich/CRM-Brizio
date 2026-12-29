@@ -123,7 +123,7 @@ def _delete_stored_files(attachments: list) -> None:
         try:
             attachment.file.delete(save=False)
         except Exception:  # pragma: no cover - lo storage non deve mascherare l'errore vero
-            logger.exception("Allegato OdL %s: file non rimosso dopo il rollback", attachment.pk)
+            logger.exception("Allegato intervento %s: file non rimosso dopo il rollback", attachment.pk)
 
 
 def close_workorder(workorder_id: int, *, data: CloseData, user, request_identity: RequestIdentity) -> CloseResult:

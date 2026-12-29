@@ -27,7 +27,7 @@
 {% block assets_shell_content %}
 <div class="md-page">
   {% if not q %}
-    <div class="ms-empty-box">Scrivi nel campo in alto (almeno {{ min_length }} caratteri): targa o nome di un asset, un piano, un numero di OdL, un fornitore, un ticket.</div>
+    <div class="ms-empty-box">Scrivi nel campo in alto (almeno {{ min_length }} caratteri): targa o nome di un asset, un piano, un numero di intervento, un fornitore, un ticket.</div>
   {% elif q|length < min_length %}
     <div class="ms-empty-box">Scrivi almeno {{ min_length }} caratteri.</div>
   {% elif not groups %}

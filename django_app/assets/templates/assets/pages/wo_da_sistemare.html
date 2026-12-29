@@ -7,7 +7,7 @@
 .ods-barra{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 12px}
 </style>{% endblock %}
 {% block assets_shell_title %}Interventi da sistemare{% endblock %}
-{% block assets_shell_subtitle %}<p>Gli ordini di lavoro non si usano più. Per ognuno di quelli ancora aperti scegli cosa farne.</p>{% endblock %}
+{% block assets_shell_subtitle %}<p>Vecchi interventi rimasti aperti: per ognuno scegli cosa farne. Le nuove straordinarie sono ticket.</p>{% endblock %}
 {% block assets_shell_toolbar %}<a class="btn btn-secondary" href="{% url 'assets:guida' %}#odl-da-sistemare">? Guida</a>{% endblock %}
 
 {% block assets_shell_content %}
@@ -56,6 +56,6 @@
 })();
 </script>
 {% else %}
-<div class="md-section"><p class="md-empty">Nessun ordine di lavoro aperto. Quelli conclusi sono nello <a href="{% url 'assets:maintenance_history' %}">Storico</a>.</p></div>
+<div class="md-section"><p class="md-empty">Nessun intervento aperto. Quelli conclusi sono nello <a href="{% url 'assets:maintenance_history' %}">Storico</a>.</p></div>
 {% endif %}
 {% endblock %}

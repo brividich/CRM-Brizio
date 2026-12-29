@@ -153,14 +153,14 @@ def plan_delete_impact(plan: MaintenanceInterventionTemplate) -> PlanDeleteImpac
             "restano sulle loro scadenze", "cancellati",
         ),
         ImpactRow(
-            "workorders", "OdL collegati alle scadenze", workorders,
+            "workorders", "Interventi collegati alle scadenze", workorders,
             "restano collegati", "restano, senza la scadenza collegata",
         ),
         ImpactRow(
             "ingressi", "Visite ditta collegate alle scadenze",
             Ingresso.objects.filter(occorrenza__plan=plan).count() if Ingresso else 0,
             "restano collegate",
-            "passano all'OdL della scadenza se c'e', altrimenti il collegamento si toglie (la visita resta)",
+            "passano all'intervento della scadenza se c'e', altrimenti il collegamento si toglie (la visita resta)",
         ),
         ImpactRow(
             "rules", "Regole del vecchio motore", rules.count(),

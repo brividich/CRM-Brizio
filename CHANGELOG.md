@@ -15,6 +15,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 - **Avvisi**: una sola mail per persona con le attività in scadenza; compaiono anche in Le mie attività, Scadenzario, ricerca ed Excel.
 - Migrazione `gestione_specifiche` 0018; nessun `collectstatic`.
 
+### Asset: via gli ordini di lavoro dalle pagine (29/12/2026)
+- **La scritta «OdL / ordine di lavoro» non compare più**: nelle pagine, nei messaggi, nelle guide e nei permessi si legge «intervento» (asset, ticket, fornitori, reception, home, anagrafica, kick-off).
+- **Riquadri tolti** da Dashboard asset, Panoramica, Macchine di lavoro e Impostazioni, anche se resta qualche vecchio intervento aperto: in Panoramica c'è solo una riga con «Sistemali».
+- **L'elenco degli interventi rimanda allo Storico** (`views/workorders.py`); resta raggiungibile solo dai numeri filtrati di ditta, asset e categoria. Dal QR «Interventi» apre lo Storico dell'asset.
+- Lo storico non si cancella: allegati, costi e registro restano in sola lettura. Nessuna migrazione, nessun `collectstatic`. Test: `assets/tests_odl_dismissione.py`.
+
 ### Checklist chiusura: avvisi alla persona giusta (29/12/2026)
 - **Notifiche e mail a chi ha creato la chiusura**: «Non serve» e «checklist completata» usavano l'id Django al posto di quello del portale e potevano arrivare a un'altra persona, PDF compreso (`checklist_operativa/services.py`). Senza utente del portale collegato la notifica non parte.
 - **Chi non ha una scheda in anagrafica** non viene più scambiato per il dipendente con lo stesso numero.

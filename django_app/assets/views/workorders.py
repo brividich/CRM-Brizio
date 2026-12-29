@@ -436,8 +436,17 @@ def _workorder_kpi_filter_chips(get_params) -> list[dict[str, str]]:
     return chips
 
 
+_FILTRI_ELENCO_STORICO = ("asset", "supplier", "category", "reparto", "kind", "assigned", "ritardo", "chiusi_dal", "tipo_asset")
+
+
 @login_required
 def workorder_list(request: HttpRequest) -> HttpResponse:
+    if not creazione_attiva() and not any(_clean_string(request.GET.get(k)) for k in _FILTRI_ELENCO_STORICO):
+        # Non e' piu' una pagina di lavoro: resta solo dietro i numeri filtrati (ditta, asset, categoria).
+        query = {"source": "workorders"}
+        if _clean_string(request.GET.get("q")):
+            query["q"] = _clean_string(request.GET.get("q"))
+        return redirect(f"{reverse('assets:maintenance_history')}?{urlencode(query)}")
     status = _clean_string(request.GET.get("status"))
     kind = _clean_string(request.GET.get("kind"))
     origin = _clean_string(request.GET.get("origin"))
@@ -508,7 +517,7 @@ def workorder_list(request: HttpRequest) -> HttpResponse:
     group_by = _clean_string(request.GET.get("by"))
     workorder_group_modes = [
         ("", "Nessuno"), ("asset", "Asset"), ("assegnatario", "Assegnatario"), ("stato", "Stato"),
-        ("gruppo", "Gruppo OdL"), ("giorno", "Giorno"),
+        ("gruppo", "Gruppo interventi"), ("giorno", "Giorno"),
     ]
     if group_by not in {key for key, _ in workorder_group_modes}:
         group_by = ""
@@ -527,7 +536,7 @@ def workorder_list(request: HttpRequest) -> HttpResponse:
                 batch = wo.reference_batch or ""
                 wo.group_label = (
                     f"Gruppo {batch[len(WorkOrder.BATCH_REFERENCE_PREFIX):]}"
-                    if batch.startswith(WorkOrder.BATCH_REFERENCE_PREFIX) else "OdL singoli"
+                    if batch.startswith(WorkOrder.BATCH_REFERENCE_PREFIX) else "Interventi singoli"
                 )
             else:
                 day = timezone.localtime(wo.due_at).date() if wo.due_at else None
@@ -754,7 +763,7 @@ def workorder_create(request: HttpRequest, id: int | None = None) -> HttpRespons
     if not creazione_attiva():
         asset = Asset.objects.filter(pk=id or _as_int(request.GET.get("asset"), default=0)).first()
         url = url_nuova_straordinaria(request, asset) if asset is not None else ""
-        messages.info(request, "Gli ordini di lavoro non si creano più: la straordinaria si apre con un ticket.")
+        messages.info(request, "La straordinaria si apre con un ticket.")
         return redirect(url or "assets:maintenance_da_fare")
     if id is None:
         selected_asset_id = _as_int(request.GET.get("asset") or request.POST.get("asset"), default=0)
@@ -1001,7 +1010,7 @@ def workorder_edit(request: HttpRequest, workorder_id: int) -> HttpResponse:
     detail_url = reverse("assets:wo_view", kwargs={"id": workorder.id})
     is_closed = workorder.status != WorkOrder.STATUS_OPEN
     if is_closed and not creazione_attiva():
-        messages.info(request, "Gli ordini di lavoro conclusi sono in sola lettura.")
+        messages.info(request, "Gli interventi conclusi sono in sola lettura.")
         return redirect(detail_url)
     asset = workorder.asset
     form_kwargs = {"asset": asset, "instance": workorder, "is_edit": True}
@@ -1468,7 +1477,7 @@ def _render_checklist_fragment(request: HttpRequest, workorder: WorkOrder) -> Ht
 def workorder_checklist_add(request: HttpRequest, id: int) -> HttpResponse:
     workorder = get_object_or_404(WorkOrder, pk=id)
     if workorder.status != WorkOrder.STATUS_OPEN:
-        return HttpResponseForbidden("OdL non aperto.")
+        return HttpResponseForbidden("Intervento non aperto.")
     if request.method != "POST":
         return HttpResponseForbidden("Metodo non consentito.")
     description = _clean_string(request.POST.get("description"))
@@ -1492,7 +1501,7 @@ def workorder_checklist_add(request: HttpRequest, id: int) -> HttpResponse:
 def workorder_checklist_toggle(request: HttpRequest, id: int, item_id: int) -> HttpResponse:
     workorder = get_object_or_404(WorkOrder, pk=id)
     if workorder.status != WorkOrder.STATUS_OPEN:
-        return HttpResponseForbidden("OdL non aperto.")
+        return HttpResponseForbidden("Intervento non aperto.")
     if request.method != "POST":
         return HttpResponseForbidden("Metodo non consentito.")
     item = get_object_or_404(WorkOrderChecklist, pk=item_id, work_order=workorder)
@@ -1504,7 +1513,7 @@ def workorder_checklist_toggle(request: HttpRequest, id: int, item_id: int) -> H
 def workorder_checklist_delete(request: HttpRequest, id: int, item_id: int) -> HttpResponse:
     workorder = get_object_or_404(WorkOrder, pk=id)
     if workorder.status != WorkOrder.STATUS_OPEN:
-        return HttpResponseForbidden("OdL non aperto.")
+        return HttpResponseForbidden("Intervento non aperto.")
     if request.method != "POST":
         return HttpResponseForbidden("Metodo non consentito.")
     WorkOrderChecklist.objects.filter(pk=item_id, work_order=workorder).delete()
@@ -1516,7 +1525,7 @@ def workorder_checklist_set_value(request: HttpRequest, id: int, item_id: int) -
     """Valorizza uno step Misura o Testo (gli step Sì/No usano il toggle, le Foto l'upload)."""
     workorder = get_object_or_404(WorkOrder, pk=id)
     if workorder.status != WorkOrder.STATUS_OPEN:
-        return HttpResponseForbidden("OdL non aperto.")
+        return HttpResponseForbidden("Intervento non aperto.")
     if request.method != "POST":
         return HttpResponseForbidden("Metodo non consentito.")
     item = get_object_or_404(WorkOrderChecklist, pk=item_id, work_order=workorder)
@@ -1536,7 +1545,7 @@ def workorder_checklist_set_value(request: HttpRequest, id: int, item_id: int) -
 def workorder_checklist_photo(request: HttpRequest, id: int, item_id: int) -> HttpResponse:
     workorder = get_object_or_404(WorkOrder, pk=id)
     if workorder.status != WorkOrder.STATUS_OPEN:
-        return HttpResponseForbidden("OdL non aperto.")
+        return HttpResponseForbidden("Intervento non aperto.")
     if request.method != "POST":
         return HttpResponseForbidden("Metodo non consentito.")
     item = get_object_or_404(WorkOrderChecklist, pk=item_id, work_order=workorder, step_type=WorkOrderChecklist.TYPE_PHOTO)
@@ -1552,7 +1561,7 @@ def workorder_checklist_photo(request: HttpRequest, id: int, item_id: int) -> Ht
 def workorder_checklist_skip(request: HttpRequest, id: int, item_id: int) -> HttpResponse:
     workorder = get_object_or_404(WorkOrder, pk=id)
     if workorder.status != WorkOrder.STATUS_OPEN:
-        return HttpResponseForbidden("OdL non aperto.")
+        return HttpResponseForbidden("Intervento non aperto.")
     if request.method != "POST":
         return HttpResponseForbidden("Metodo non consentito.")
     item = get_object_or_404(WorkOrderChecklist, pk=item_id, work_order=workorder)
@@ -1897,7 +1906,7 @@ def _workorder_foto(workorder: WorkOrder) -> list[dict[str, str]]:
                         "fonte": f"Segnalazione {workorder.ticket.numero_ticket}",
                     })
         except Exception:
-            logger.warning("Foto della segnalazione dell'OdL %s non lette", workorder.pk, exc_info=True)
+            logger.warning("Foto della segnalazione dell'intervento %s non lette", workorder.pk, exc_info=True)
     return foto
 
 

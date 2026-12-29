@@ -117,7 +117,7 @@ def _asset_availability_report(
         conflicts.append({
             "type": "workorder",
             "severity": "block",
-            "title": f"OdL aperto #{wo.id}: {wo.title}",
+            "title": f"Intervento aperto n. {wo.id}: {wo.title}",
             "detail": wo.get_kind_display(),
             "when": wo_start.isoformat() if wo_start else "",
             "url": asset_view_url,

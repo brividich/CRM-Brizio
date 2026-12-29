@@ -67,7 +67,7 @@ SEZIONI: list[dict] = [
             "Se la verifica è anche una manutenzione programmata, si registra chiudendo la manutenzione: senza "
             "misure non si chiude.",
             "Riquadro «Cosa serve a una macchina» › «+ Aggiungi»: manutenzioni e controlli richiesti dal processo.",
-            "Dopo un intervento (OdL, ticket o rapporto caricato nei Documenti) la macchina va «Da valutare»: "
+            "Dopo un intervento (ticket o rapporto caricato nei Documenti) la macchina va «Da valutare»: "
             "«Non incide» con il motivo, oppure «Serve la riqualifica» e una nuova verifica.",
         ]),
     ]},

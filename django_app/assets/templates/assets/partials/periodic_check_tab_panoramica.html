@@ -57,7 +57,7 @@
           <div class="pc-map-filters" role="group" aria-label="Mostra sulla planimetria">
             {% if map.counts.cat0 %}<button type="button" class="pc-chip" data-pc-filter="cat0" aria-pressed="true"><span class="pc-key is-cat0"></span>{{ check_type.category_list.0 }} <b>{{ map.counts.cat0 }}</b></button>{% endif %}
             {% if map.counts.cat1 %}<button type="button" class="pc-chip" data-pc-filter="cat1" aria-pressed="true"><span class="pc-key is-cat1"></span>{{ check_type.category_list.1|default:"Altro" }} <b>{{ map.counts.cat1 }}</b></button>{% endif %}
-            {% if map.counts.fixed %}<button type="button" class="pc-chip" data-pc-filter="fixed" aria-pressed="true"><span class="pc-key is-fixed"></span>Riparato (OdL chiuso) <b>{{ map.counts.fixed }}</b></button>{% endif %}
+            {% if map.counts.fixed %}<button type="button" class="pc-chip" data-pc-filter="fixed" aria-pressed="true"><span class="pc-key is-fixed"></span>Riparato (intervento chiuso) <b>{{ map.counts.fixed }}</b></button>{% endif %}
             {% if map.counts.ok %}<button type="button" class="pc-chip" data-pc-filter="ok" aria-pressed="true"><span class="pc-key is-ok"></span>In ordine <b>{{ map.counts.ok }}</b></button>{% endif %}
             {% if map.counts.unknown %}<span class="pc-chip is-static"><span class="pc-key"></span>Nessuna verifica con esiti: punti grigi</span>{% endif %}
           </div>
@@ -79,7 +79,7 @@
                           style="left:{{ m.left }}%;top:{{ m.top }}%" data-pc-point="{{ m.p.code }}"
                           data-state="{{ m.p.state }}" data-category="{{ m.p.category }}"
                           data-since="{{ m.p.since|date:'d/m/Y' }}" data-streak="{{ m.p.streak }}" data-recent="{{ m.p.recent_count }}"
-                          {% if m.p.work_order %}data-wo-url="{% url 'assets:wo_view' m.p.work_order.id %}" data-wo-label="OdL #{{ m.p.work_order.id }} · {{ m.p.work_order.get_status_display }}"{% endif %}
+                          {% if m.p.work_order %}data-wo-url="{% url 'assets:wo_view' m.p.work_order.id %}" data-wo-label="Intervento n. {{ m.p.work_order.id }} · {{ m.p.work_order.get_status_display }}"{% endif %}
                           {% if m.p.session_id %}data-session-url="{% url 'assets:periodic_check_session_detail' m.p.session_id %}"{% endif %}
                           title="Punto {{ m.p.code }}{% if m.p.category %} · {{ m.p.category }}{% elif m.p.state == 'ok' %} · in ordine{% endif %}"
                           aria-label="Punto {{ m.p.code }}{% if m.p.category %}, {{ m.p.category }}{% elif m.p.state == 'ok' %}, in ordine{% endif %}">

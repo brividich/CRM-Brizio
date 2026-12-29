@@ -81,7 +81,7 @@ def _attach_input_css(form: forms.Form | forms.ModelForm) -> None:
 
 MESSAGGIO_REPARTO_OBBLIGATORIO = (
     "Indica il reparto di installazione: per un asset non IT decide chi ne risponde "
-    "(il caporeparto) e chi ne vede manutenzioni, ordini di lavoro e verifiche."
+    "(il caporeparto) e chi ne vede manutenzioni, interventi e verifiche."
 )
 
 
@@ -1248,7 +1248,7 @@ class MaintenanceRuleForm(forms.ModelForm):
             "execution_mode": "Esecuzione",
             "supplier": "Ditta esterna (se esterna)",
             "assigned_to": "Manutentore responsabile",
-            "auto_generate_workorders": "Genera automaticamente gli OdL",
+            "auto_generate_workorders": "Genera automaticamente gli interventi",
             "sort_order": "Ordine",
             "is_active": "Attiva",
             "notes": "Note",
@@ -1331,7 +1331,7 @@ class MaintenanceRuleForm(forms.ModelForm):
         self.fields["first_due_date"].help_text = "Se vuota, un piano mai eseguito risulta subito da pianificare."
         self.fields["auto_generate_workorders"].required = False
         self.fields["auto_generate_workorders"].help_text = (
-            "Se disattivato, il piano resta nello scadenzario ma l'OdL viene aperto manualmente."
+            "Se disattivato, il piano resta nello scadenzario ma l'intervento viene aperto manualmente."
         )
         self.fields["notes"].help_text = "Note operative o eccezioni della policy standard."
         # Interna/esterna: default INTERNA se non specificato (backward-compatible con i

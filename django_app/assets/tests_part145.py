@@ -109,7 +109,7 @@ class Part145Tests(TestCase):
         self.assertEqual(sezioni["scadenze"].righe[0][1], "Processo")
         tipi = {r[1] for r in sezioni["aperte"].righe}
         self.assertIn("Attrezzatura in riparazione", tipi)
-        self.assertIn("OdL aperto (Correttiva)", tipi)
+        self.assertIn("intervento aperto (Correttiva)", tipi)
         senza = part145_dossier.costruisci(con_personale=False)
         self.assertNotIn("personale", {s.codice for s in senza["sezioni"]})
 
@@ -119,7 +119,7 @@ class Part145Tests(TestCase):
         aperte = {s.codice: s for s in part145_dossier.costruisci()["sezioni"]}["aperte"]
         azioni = {riga[1]: azione for riga, _, azione in aperte.righe_link}
         self.assertEqual(azioni["Attrezzatura in riparazione"][1], reverse("assets:asset_view", args=[self.flag.pk]))
-        self.assertEqual(azioni["OdL aperto (Correttiva)"][1], reverse("assets:wo_view", args=[wo.pk]))
+        self.assertEqual(azioni["intervento aperto (Correttiva)"][1], reverse("assets:wo_view", args=[wo.pk]))
         self.assertEqual(azioni["Processo senza persone abilitate"][1],
                          reverse("anagrafica:mpq_processo_detail", args=[self.p145.pk]))
         # Senza permesso MOD.128 niente link verso MOD.128.

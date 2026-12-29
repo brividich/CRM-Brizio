@@ -87,7 +87,7 @@ def run(request: HttpRequest, code: str) -> HttpResponse:
     definizione = _definizione(code)
     if not report_catalog.accesso_extra(code, request.user):
         return HttpResponse("Serve anche l'accesso alla pagina da cui vengono i dati (Contatori, Licenze o "
-                            "Ordini di lavoro).", status=403)
+                            "Interventi).", status=403)
     salvato = None
     if request.GET.get("salvato"):
         salvato = get_object_or_404(_salvati_visibili(request.user), pk=_pk(request.GET.get("salvato")), report_code=code)

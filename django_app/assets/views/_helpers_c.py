@@ -675,7 +675,7 @@ _PLANT_ALERT_LABELS = {
     "legal": "Verifica o scadenza di legge superata",
     "overdue": "Manutenzione scaduta da oltre 30 giorni",
     "late": "Manutenzione scaduta da poco",
-    "workorder": "OdL aperto",
+    "workorder": "intervento aperto",
     "due_soon": "Manutenzione o verifica in scadenza",
     "repair": "In riparazione",
     "ok": "In ordine",
@@ -712,7 +712,7 @@ def _plant_layout_machine_alerts(assets, *, today=None) -> dict[int, dict[str, o
         if len(row["workorders"]) < 5:
             row["workorders"].append({
                 "id": wo.id,
-                "titolo": wo.title or f"OdL #{wo.id}",
+                "titolo": wo.title or f"Intervento n. {wo.id}",
                 "tipo": wo.get_kind_display(),
                 "scadenza": timezone.localtime(wo.due_at).strftime("%d/%m/%Y") if wo.due_at else "",
                 "in_ritardo": bool(wo.due_at and wo.due_at < now),

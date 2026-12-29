@@ -362,7 +362,7 @@ class AlignmentPlan:
             **dict(sorted(changes.items())),
             "applicazioni di categoria da disattivare": len(self.category_assignments_off),
             "scadenze aperte da annullare": len(self.cancellations),
-            "  di cui dentro un OdL": sum(1 for c in self.cancellations if c.occurrence.work_order_id),
+            "  di cui dentro un intervento": sum(1 for c in self.cancellations if c.occurrence.work_order_id),
             "asset che restano senza piani X-MINE": len(self.assets_left_without_plans),
         }
 
@@ -680,7 +680,7 @@ def write_report(plan: AlignmentPlan, path: str | Path) -> Path:
     add("Coppie asset-piano",
         ["Asset", "Nome asset", "Piano", "Applicazione", "Periodicita' portale", "Periodicita' X-MINE",
          "Ult. esecuz. X-MINE", "Ult. esecuz. portale", "Registra esecuz.", "Scadenza aperta attuale",
-         "Nuova scadenza", "Esito scadenza", "OdL", "Note"],
+         "Nuova scadenza", "Esito scadenza", "Interventi", "Note"],
         [[p.asset.asset_tag, p.asset.name, p.plan.label, p.assignment_change, p.old_recurrence,
           recurrence_text(p.frequency, p.interval), p.row.last_done, p.portal_last_done,
           "si" if p.record_done else "", p.open_occurrence.due_date if p.open_occurrence else None,
@@ -688,7 +688,7 @@ def write_report(plan: AlignmentPlan, path: str | Path) -> Path:
           p.open_occurrence.work_order_id if p.open_occurrence and p.open_occurrence.work_order_id else "",
           p.note] for p in plan.pairs])
     add("Scadenze da annullare",
-        ["Asset", "Nome asset", "Piano", "Scadenza", "OdL", "Motivo"],
+        ["Asset", "Nome asset", "Piano", "Scadenza", "Interventi", "Motivo"],
         [[c.occurrence.asset.asset_tag, c.occurrence.asset.name, c.occurrence.plan.label,
           c.occurrence.due_date, c.occurrence.work_order_id or "", c.reason] for c in plan.cancellations])
     add("Categorie disattivate",

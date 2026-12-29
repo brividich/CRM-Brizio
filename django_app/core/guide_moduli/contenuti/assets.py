@@ -2,7 +2,7 @@ GUIDA = {
     "slug": "assets",
     "titolo": "Asset e manutenzione",
     "area": "Produzione e operations",
-    "sintesi": "Inventario di macchine, impianti e dispositivi IT, ordini di lavoro, manutenzioni e verifiche periodiche.",
+    "sintesi": "Inventario di macchine, impianti e dispositivi IT, interventi, manutenzioni e verifiche periodiche.",
     "parole": "asset macchina macchine inventario manutenzione odl ordine lavoro verifica periodica qr pc stampante",
     "url": "assets:asset_dashboard",
     "prefissi": ("/assets/",),
@@ -34,7 +34,7 @@ GUIDA = {
                       "dopo due asset della stessa categoria scritti con la stessa regola, gli altri passano in «Con proposta». "
                       "«Salva gli acronimi spuntati» scrive solo le righe spuntate e non sovrascrive mai un acronimo già inserito."),
                 ("p", "Se l'acronimo che scrivi è già di un altro asset attivo compare l'avviso «Acronimo già usato da…»: puoi "
-                      "salvare lo stesso. La sigla compare accanto al nome negli ordini di lavoro e Ctrl+K la trova."),
+                      "salvare lo stesso. La sigla compare accanto al nome negli interventi e Ctrl+K la trova."),
                 ("p", "«Da sistemare» (menu a sinistra, per chi può modificare gli asset) conta gli asset con un difetto: senza "
                       "acronimo, senza reparto, reparto fuori elenco, senza categoria, tipo diverso dalla categoria, macchina senza "
                       "scheda macchina, possibili doppioni (anche nomi di computer scritti diversi: «197397_navigato» e «197397_NAVIGATOR»; l'amministratore degli asset li unisce con «Unisci in «…»»: tutto passa all'asset giusto e il doppione viene eliminato). Un clic sul riquadro li elenca. Da lì: «Correggi N asset» per i reparti "
@@ -70,14 +70,14 @@ GUIDA = {
                       "obbligatorio: il chip «Senza reparto» della lista asset elenca quelli da completare, «Reparti da collegare» "
                       "quelli scritti con un codice o un nome che non è un reparto o un'area (si collegano in Impostazioni → «Reparti e capi»)."),
                 ("p", "Chi vede cosa (ruoli attivi): in Ruoli e permessi gli asset sono sei moduli: «Assets · Inventario», "
-                      "«Assets · Manutenzione» (piani, da fare, scadenze, panoramica, calendario), «Assets · Ordini di lavoro», "
+                      "«Assets · Manutenzione» (piani, da fare, scadenze, panoramica, calendario), «Assets · Interventi», "
                       "«Assets · Verifiche e scadenze», «Assets · Fornitori e contratti», ognuno con il suo ambito sull'azione «vedere», "
                       "e «Assets · IT e rete» (indirizzi IP, rack, catalogo software, licenze, riconciliazione), che si concede o no: "
                       "sono pagine di tutta l'azienda e l'ambito non le restringe. «Tutti» vede tutto; «Propri» i beni "
                       "assegnati a te e gli asset dei reparti che guidi; «Propri e del team» anche quelli delle persone che ti riportano. "
                       "Un piano su più reparti (es. tutti i compressori) si vede se tocca almeno un tuo asset, con le sole scadenze tue. "
-                      "Gli ordini di lavoro assegnati a te si vedono sempre. Sulla mappa officina le altre macchine sono punti grigi. "
-                      "Anche i numeri della dashboard Asset (totali, OdL aperti, urgenti, in ritardo, miei, scadenze e verifiche) "
+                      "Gli interventi assegnati a te si vedono sempre. Sulla mappa officina le altre macchine sono punti grigi. "
+                      "Anche i numeri della dashboard Asset (totali, interventi aperti, urgenti, in ritardo, miei, scadenze e verifiche) "
                       "e della dashboard Macchine di lavoro contano solo ciò che vedi, come le liste a cui portano; le "
                       "segnalazioni di manutenzione compaiono solo a chi gestisce i ticket di manutenzione."),
                 ("p", "Sotto il cruscotto della scheda, «Lo stesso apparato in» porta alla stampante in Contatori e al dispositivo nel SOC; "
@@ -156,7 +156,7 @@ GUIDA = {
                 ("ul", [
                     "La mappa officina si aggiorna da sola ogni minuto: va bene anche su un monitor in reparto.",
                     "Colori dal più grave: allarme CNC, ticket, verifica o scadenza di legge superata, manutenzione scaduta "
-                    "da oltre 30 giorni (rosso) o da poco (arancione), OdL aperto, in scadenza, in riparazione.",
+                    "da oltre 30 giorni (rosso) o da poco (arancione), intervento aperto, in scadenza, in riparazione.",
                     "La ricerca trova la macchina anche sulle altre piante («Su altre piante» → apre quella pianta).",
                     "«Stampa A3»: la pianta con le macchine numerate e la legenda per reparto, da appendere.",
                     "Sulla mappa ci sono solo macchine collocate e in servizio; il riquadro sopra la pianta conta quelle da collocare.",
@@ -213,22 +213,22 @@ GUIDA = {
                     "Contatori (ore, km, cicli): si aggiornano dalla scheda asset o dal QR; l'etichetta dice quanto è "
                     "fresca la lettura. Un valore non può scendere: per un azzeramento serve la nota. I piani «a "
                     "contatore» chiedono il valore letto quando si registra la manutenzione.",
-                    "Un ordine di lavoro (OdL) si registra e si chiude dalla sua scheda; si possono chiudere più OdL insieme.",
+                    "Un intervento si registra e si chiude dalla sua scheda; si possono chiudere più interventi insieme.",
                     "Manutenzione straordinaria: «+ Straordinaria» sulla scheda asset apre un ticket con l'asset già scelto "
                     "(ticket IT su PC e server). Ore, costi, fermo e ditta si scrivono nel ticket e, quando è risolto, entrano "
                     "nei costi dell'asset, nei report e nella scheda della ditta come gli interventi.",
-                    "Gli ordini di lavoro (OdL) non si creano più. Quelli rimasti aperti: «Panoramica → Interventi aperti → "
+                    "La straordinaria è un ticket. I vecchi interventi rimasti aperti: «Panoramica → "
                     "Sistemali», una scelta per riga (trasforma in ticket, rimanda allo Scadenzario, annulla, chiudi). Quelli "
                     "conclusi sono in «Storico», in sola lettura.",
-                    "Interventi (OdL) già presenti: «Chi lo esegue» Interno (già scelto: «Assegnato a» propone la "
+                    "Interventi già presenti: «Chi lo esegue» Interno (già scelto: «Assegnato a» propone la "
                     "squadra manutenzione e il manutentore predefinito) o Esterno («Ditta esterna» obbligatoria: scrivi per "
                     "cercare fra i fornitori; se non c'è, «＋ Nuova ditta» la crea in anagrafica al salvataggio). La "
                     "risoluzione si scrive solo in «Chiudi intervento». Le foto scelte in «Allegati» si vedono subito in anteprima. Ogni intervento, anche già chiuso, si corregge "
                     "con «✎ Modifica» (in testa e nel riquadro Panoramica; su un chiuso anche «Cosa è stato fatto»); "
                     "stato ed esito non cambiano e ogni modifica finisce nel registro dell'intervento.",
-                    "Ditte esterne: nell'OdL, anche chiuso, e in «Chiudi intervento» il riquadro «Presenze in azienda della ditta» propone gli "
-                    "ingressi della ditta registrati al chiosco della reception; «Collega» li lega all'OdL come prova "
-                    "dell'intervento e «Usa nel rapportino» riempie «Tempo impiegato» e chiusura con le ore in azienda. Se l'OdL aperto era Interno e la ditta si riconosce, passa a Esterno con quella ditta "
+                    "Ditte esterne: nell'intervento, anche chiuso, e in «Chiudi intervento» il riquadro «Presenze in azienda della ditta» propone gli "
+                    "ingressi della ditta registrati al chiosco della reception; «Collega» li lega all'intervento come prova "
+                    "dell'intervento e «Usa nel rapportino» riempie «Tempo impiegato» e chiusura con le ore in azienda. Se l'intervento aperto era Interno e la ditta si riconosce, passa a Esterno con quella ditta "
                     "(guida Fornitori, «Collegare l'ingresso della ditta»).",
                     "«Scheda di lavoro» stampa macchina, dati dell'intervento, note, checklist dell'intervento e, se chiuso, "
                     "esito e «Cosa è stato fatto». Nello Scadenzario la colonna Asset mostra in grande il nome della macchina.",
@@ -249,7 +249,7 @@ GUIDA = {
                     "Una manutenzione che non si riesce a fare in tempo si rinvia («Rinvia» nella pagina «Registra», "
                     "o trascinandola nel Calendario): la scadenza originale resta e, eseguita, la successiva riparte "
                     "dalla data di esecuzione.",
-                    "Dalle verifiche periodiche i rilievi si segnalano senza creare ordini di lavoro.",
+                    "Dalle verifiche periodiche i rilievi si segnalano senza creare interventi.",
                     "Dalla scheda asset, menu «Altro»: «Dismetti» toglie la macchina dagli elenchi senza perdere lo "
                     "storico (si annulla con «Riattiva»); «Elimina» cancella solo un asset creato per errore, senza storico.",
                     "Le attrezzature PART 145 si marcano con «Rientra in PART 145» nel form dell'asset. La voce "
@@ -435,7 +435,7 @@ GUIDA = {
             "blocchi": [
                 ("ul", [
                     "In Ruoli e permessi → «Matrice dei ruoli» gli asset sono sei righe, ognuna con le sue azioni e il suo "
-                    "ambito: «Assets · Inventario», «Assets · Manutenzione», «Assets · Ordini di lavoro», «Assets · Verifiche e scadenze», "
+                    "ambito: «Assets · Inventario», «Assets · Manutenzione», «Assets · Interventi», «Assets · Verifiche e scadenze», "
                     "«Assets · Fornitori e contratti» (fornitori della manutenzione e contratti di assistenza, con i costi), "
                     "«Assets · IT e rete» (indirizzi IP, rack e switch, catalogo software, licenze, riconciliazione dei dispositivi).",
                     "«IT e rete» sono pagine di tutta l'azienda: l'ambito non le restringe, chi ha la riga le vede intere. A un "
@@ -443,14 +443,14 @@ GUIDA = {
                     "«Fornitori e contratti» parte uguale alla Manutenzione di ogni ruolo.",
                     "L'ambito si sceglie sull'azione «vedere»: «Propri» = beni assegnati alla persona e asset dei reparti che guida; "
                     "«Propri e del team» = in più quelli delle persone che le riportano nell'organigramma; «Tutti» = tutto.",
-                    "Esempio caporeparto: Inventario, Manutenzione, Ordini di lavoro e Verifiche «Propri» (beni, piani, scadenze e "
+                    "Esempio caporeparto: Inventario, Manutenzione, Interventi e Verifiche «Propri» (beni, piani, scadenze e "
                     "interventi solo delle sue macchine), Fornitori e contratti e IT e rete vuoti. Si salva con «Salva matrice».",
                     "Un piano su più reparti (es. tutti i compressori) lo vede chi ha almeno una delle sue macchine, con le sole scadenze sue. "
-                    "Gli ordini di lavoro assegnati a una persona li vede sempre, anche fuori ambito.",
-                    "L'ambito vale anche per allegati delle manutenzioni e degli OdL, documenti e componenti degli asset, "
+                    "Gli interventi assegnati a una persona li vede sempre, anche fuori ambito.",
+                    "L'ambito vale anche per allegati delle manutenzioni e degli interventi, documenti e componenti degli asset, "
                     "Storico, Panoramica (tessere, «Prossime scadenze», sintesi per la direzione) e adempimenti in «Da fare»: "
-                    "un link a un record di un asset fuori ambito risponde «accesso negato». «Togli dall'OdL» e "
-                    "«Distribuisci sul giorno» valgono solo per gli asset del proprio perimetro, come «Aggiungi all'OdL».",
+                    "un link a un record di un asset fuori ambito risponde «accesso negato». «Togli dall'intervento» e "
+                    "«Distribuisci sul giorno» valgono solo per gli asset del proprio perimetro, come «Aggiungi all'intervento».",
                     "Al primo aggiornamento ogni ruolo ha sui tre moduli nuovi le stesse impostazioni che aveva su «Assets e manutenzione»: "
                     "niente cambia finché non modifichi la matrice. Le Impostazioni del modulo restano sulla riga Inventario.",
                     "Il perimetro di un caporeparto viene dal campo «Reparto» degli asset non IT: per questo è obbligatorio. "
@@ -583,11 +583,11 @@ GUIDA = {
                     "i piani allo scadenziario X-MINE c'è il comando riallinea_manutenzioni_xmine (prima in prova, "
                     "poi con --applica).",
                     "Piani → apri il piano → «Elimina piano»: la pagina elenca tutto ciò che è collegato (applicazioni, "
-                    "scadenze aperte, manutenzioni eseguite, documenti, rinvii, OdL, visite ditta, regole del vecchio motore, "
+                    "scadenze aperte, manutenzioni eseguite, documenti, rinvii, interventi, visite ditta, regole del vecchio motore, "
                     "personalizzazioni, requisiti MPQ, checklist) e cosa succede a ognuno. «Sposta tutto su un altro piano» "
                     "passa applicazioni, scadenze e storico al piano scelto (se c'è già la stessa applicazione o la stessa "
                     "scadenza aperta usa quella; si ferma se una manutenzione eseguita o annullata ha stesso asset e data di "
-                    "una del piano scelto). «Cancella tutto» toglie piano e storico; gli OdL restano. Per confermare si "
+                    "una del piano scelto). «Cancella tutto» toglie piano e storico; gli interventi restano. Per confermare si "
                     "scrive il nome del piano.",
                 ]),
                 ("p", "Tutti i dettagli sono nella guida completa (collegamento in cima)."),
@@ -773,7 +773,7 @@ GUIDA = {
                     "le ore attuali) → «Salva». Fatto il lavoro: «Fatto» nell'elenco.",
                 ]),
                 ("p", "L'avviso è solo un'indicazione nell'elenco e nella scheda della macchina (giallo quando mancano meno di un decimo "
-                      "dell'intervallo, rosso quando è superato): non crea scadenze né ordini di lavoro e non blocca niente."),
+                      "dell'intervallo, rosso quando è superato): non crea scadenze né interventi e non blocca niente."),
             ],
         },
         {
@@ -875,16 +875,16 @@ GUIDA = {
             ],
         },
         {
-            "sintomo": "Un OdL conta come «aperto da troppo» su una pagina e non su un'altra",
+            "sintomo": "Un intervento conta come «aperto da troppo» su una pagina e non su un'altra",
             "fare": [
-                'Ora la regola è una sola ovunque (dashboard, Centro manutenzione, Macchine di lavoro, Report, Inventario): conta un OdL aperto da più dei giorni di soglia (21 se non impostati) o con la scadenza superata, se ne ha una.',
+                'Ora la regola è una sola ovunque (dashboard, Centro manutenzione, Macchine di lavoro, Report, Inventario): conta un intervento aperto da più dei giorni di soglia (21 se non impostati) o con la scadenza superata, se ne ha una.',
                 "Report, chip della lista, conformità e indicatori IT contano solo gli asset dell'ambito del ruolo.",
             ],
         },
         {
             "sintomo": "Un caporeparto non vede una macchina, un piano o una scadenza del suo reparto (o vede quelli di altri)",
             "fare": [
-                "Controlla in Ruoli e permessi l'ambito del suo ruolo sulla riga giusta: Inventario, Manutenzione, Ordini di lavoro "
+                "Controlla in Ruoli e permessi l'ambito del suo ruolo sulla riga giusta: Inventario, Manutenzione, Interventi "
                 "o Verifiche e scadenze sono separati.",
                 "Controlla il campo «Reparto» dell'asset: deve essere il reparto (o l'area) di cui è capo in Persone → "
                 "«Reparti, aree e capi», oppure un testo collegato in Impostazioni asset → «Reparti e capi» (chip «Reparti da "
@@ -1016,7 +1016,7 @@ GUIDA = {
             "sintomo": "Un report del catalogo risponde «Serve anche l'accesso alla pagina da cui vengono i dati»",
             "fare": [
                 "MFC, Licenze software e Costi e ore di manutenzione mostrano dati di altre pagine: servono anche "
-                "Consumabili (Contatori IT), Licenze oppure Ordini di lavoro.",
+                "Consumabili (Contatori IT), Licenze oppure Interventi.",
                 "Chiedi il permesso da Amministrazione → Accessi.",
             ],
         },
@@ -1039,15 +1039,15 @@ GUIDA = {
                 "120 giorni (Panoramica), 500 righe nell'elenco dello Storico: oltre, lo dichiarano. Restringi con i filtri.",
                 "Un preavviso di 0 giorni vale 0: la scadenza diventa «in scadenza» solo il giorno stesso.",
                 "Le scadenze di un asset dismesso non compaiono più in Scadenzario, Panoramica e cruscotti.",
-                "«Scadute» conta tutte le manutenzioni con la data passata, anche quelle già in un OdL aperto: "
-                "in Da fare stanno nel blocco «Scadute» (non in «Programmate») con il riferimento «OdL n.». "
+                "«Scadute» conta tutte le manutenzioni con la data passata, anche quelle già in un intervento aperto: "
+                "in Da fare stanno nel blocco «Scadute» (non in «Programmate») con il riferimento «Intervento n.». "
                 "Stesso numero dello Scadenzario.",
             ],
         },
         {
             "sintomo": "Nella scheda asset non c'è più «Genera rapporto» per una manutenzione periodica",
             "fare": [
-                "La manutenzione è già nei piani: si registra o si mette in un OdL da «Da fare» o dalla scheda del piano. "
+                "La manutenzione è già nei piani: si registra o si mette in un intervento da «Da fare» o dalla scheda del piano. "
                 "«Prossima manutenzione» della macchina ora viene dalle scadenze dei piani.",
                 "«Ingloba nei piani ordinari» (Verifiche periodiche) porta subito la verifica nei piani con le sue scadenze.",
             ],
@@ -1077,10 +1077,10 @@ GUIDA = {
             ],
         },
         {
-            "sintomo": "Chiuso un OdL, le manutenzioni non registrate sono sparite dall'intervento",
+            "sintomo": "Chiuso un intervento, le manutenzioni non registrate sono sparite dall'intervento",
             "fare": [
-                "È voluto: chiudendo o annullando l'OdL le manutenzioni non registrate si sganciano, restano aperte "
-                "e tornano «da pianificare» in Da fare, pronte per un altro OdL. La nota dell'intervento le conta.",
+                "È voluto: chiudendo o annullando l'intervento le manutenzioni non registrate si sganciano, restano aperte "
+                "e tornano «da pianificare» in Da fare, pronte per un altro intervento. La nota dell'intervento le conta.",
             ],
         },
         {
@@ -1094,7 +1094,7 @@ GUIDA = {
         {
             "sintomo": "«Elimina» è grigio: «non disponibile: ha storico»",
             "fare": [
-                "L'asset ha già ordini di lavoro, scadenze, documenti o altri collegamenti: il suggerimento li elenca.",
+                "L'asset ha già interventi, scadenze, documenti o altri collegamenti: il suggerimento li elenca.",
                 "Usa «Dismetti»: l'asset esce dagli elenchi e lo storico resta.",
             ],
         },
