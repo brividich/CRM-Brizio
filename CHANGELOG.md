@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Checklist chiusura: avvisi alla persona giusta (29/12/2026)
+- **Notifiche e mail a chi ha creato la chiusura**: «Non serve» e «checklist completata» usavano l'id Django al posto di quello del portale e potevano arrivare a un'altra persona, PDF compreso (`checklist_operativa/services.py`). Senza utente del portale collegato la notifica non parte.
+- **Chi non ha una scheda in anagrafica** non viene più scambiato per il dipendente con lo stesso numero.
+- Nessuna migrazione, nessun `collectstatic`. Test: `checklist_operativa/tests_riapertura.py`.
+
 ### PART 145 e P11TF12: prove delle verifiche, riqualifica, fascicolo per il cliente (29/12/2026)
 - **Verifica macchina (MOD.161)**: misure su più punti, strumento con taratura, errori calcolati e rapporto PDF; senza misure o con strumento scaduto non si registra. La manutenzione di qualifica si chiude solo da qui (`services/mpq_macchine.py`, `mpq_rapporto.py`, `maintenance_domain.py`, `views_maintenance.py`).
 - **Riqualifica dopo un intervento**: OdL, ticket o rapporto caricato nei Documenti dopo l'ultima verifica portano la macchina a «Da valutare»; «Non incide» vuole il motivo.
