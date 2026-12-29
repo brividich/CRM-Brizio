@@ -16,7 +16,7 @@ from django.utils import timezone
 
 from anagrafica.models import Reparto
 from core.legacy_models import AnagraficaDipendente, UtenteLegacy
-from core.models import Notifica, UserOnboarding
+from core.models import Notifica, Profile, UserOnboarding
 
 from .forms import ChecklistTaskTemplateForm
 from .models import ChecklistTaskTemplate, ChiusuraEvento, ChiusuraProposta, ChiusuraVoce
@@ -1141,6 +1141,8 @@ class EccezioniVoceTests(TestCase):
 
     def setUp(self):
         self.admin = User.objects.create_superuser("co-ecc-admin", "a@example.local", "pass12345")
+        UtenteLegacy.objects.create(id=self.admin.id, nome="co-ecc-admin", email="a@example.local", password="x")
+        Profile.objects.update_or_create(user=self.admin, defaults={"legacy_user_id": self.admin.id})
         UserOnboarding.objects.create(user=self.admin, completed=True)
         self.u_mario, self.mario = _crea_utente_con_dipendente("co-ecc-m", "Mario", "Rossi")
         self.u_anna, self.anna = _crea_utente_con_dipendente("co-ecc-a", "Anna", "Bianchi")

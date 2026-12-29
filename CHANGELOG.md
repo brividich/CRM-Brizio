@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Checklist chiusura: avvisi alla persona giusta (29/12/2026)
+- **Notifiche e mail a chi ha creato la chiusura**: «Non serve» e «checklist completata» usavano l'id Django al posto di quello del portale e potevano arrivare a un'altra persona, PDF compreso (`checklist_operativa/services.py`). Senza utente del portale collegato la notifica non parte.
+- **Chi non ha una scheda in anagrafica** non viene più scambiato per il dipendente con lo stesso numero.
+- Nessuna migrazione, nessun `collectstatic`. Test: `checklist_operativa/tests_riapertura.py`.
+
 ### Checklist chiusura: riapertura con deleghe, rimandi e promemoria che non si perdono (29/12/2026)
 - **Riapertura** (`/checklist-operativa/riapertura/`): cosa riaccendere al rientro, chi e entro che ora, in ordine di orario; in rosso le voci scoperte, a parte quelle il cui spegnimento non è mai stato confermato (`checklist_operativa/riapertura.py`, `models.py`, `views.py`, `pages/riapertura.html`).
 - **Chi riaccende si decide alla chiusura**: confermando lo spegnimento si sceglie «Me ne occupo io» o si delega un collega, che deve accettare. Chi risulta assente quel giorno (da Assenze, senza mostrare il tipo) non si può delegare.
