@@ -449,6 +449,8 @@ urlpatterns = [
     path("mod128/macchina/<int:qm_id>/stato/", views_mpq_q.mpq_qualifica_macchina_stato,
          name="mpq_qualifica_macchina_stato"),
     path("mod128/macchina/<int:qm_id>/verifica/", views_mpq_q.mpq_verifica_add, name="mpq_verifica_add"),
+    path("mod128/verifica/<int:ver_id>/rapporto.pdf", views_mpq_q.mpq_verifica_rapporto, name="mpq_verifica_rapporto"),
+    path("mod128/<int:processo_id>/completa/", views_mpq_q.mpq_completa, name="mpq_completa"),
     path("mod128/documento/<str:tipo>/<int:pk>/", views_mpq_q.mpq_documento, name="mpq_documento"),
     path("mod128/<int:processo_id>/elenco/", views_mpq_q.mpq_elenco, name="mpq_elenco"),
 

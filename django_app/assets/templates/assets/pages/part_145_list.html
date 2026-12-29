@@ -126,6 +126,7 @@ body.theme-dark .p145-nomatch{color:var(--text-light)}
 {% block assets_shell_subtitle %}<p>Processi, attrezzature{% if dossier.con_personale %}, personale e formazione{% endif %}{% if dossier.con_audit %}, audit{% endif %} e documenti SGI · aggiornato al {{ dossier.oggi|date:"d/m/Y" }}</p>{% endblock %}
 
 {% block assets_shell_toolbar %}
+{% if dossier.con_personale and dossier.processo_principale %}<a class="btn btn-secondary" href="{% url 'anagrafica:mpq_completa' dossier.processo_principale.pk %}">Completa la configurazione</a>{% endif %}
 <a class="btn btn-secondary" href="{% url 'assets:guida' %}#part145">? Guida</a>
 
 {% endblock %}
@@ -153,7 +154,9 @@ body.theme-dark .p145-nomatch{color:var(--text-light)}
     <details class="p145-menu">
       <summary class="btn">&#8595; Scarica</summary>
       <div class="p145-menu-list" role="menu">
-        <a href="{% url 'assets:part_145_export_pdf' %}" role="menuitem">Dossier in PDF<small>Tutte le sezioni, pronto per l'audit</small></a>
+        {% if dossier.con_personale %}<a href="{% url 'assets:part_145_fascicolo' %}" role="menuitem">Fascicolo per il cliente<small>Periodo a scelta, con rapporti allegati</small></a>
+        <hr>{% endif %}
+        <a href="{% url 'assets:part_145_export_pdf' %}" role="menuitem">Dossier in PDF<small>Tutte le sezioni, uso interno</small></a>
         <a href="{% url 'assets:part_145_export_excel' %}" role="menuitem">Dossier in Excel<small>Riepilogo + un foglio per sezione</small></a>
         <hr>
         <a href="{% url 'assets:part_145_export_tarature' %}" role="menuitem">Strumenti tarati (Excel)<small>Ente, ultima e prossima taratura · MT CN 70 §6.12</small></a>
