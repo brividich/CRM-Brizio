@@ -17,6 +17,13 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 - **Fascicolo per il cliente** in PDF, per periodo e con i rapporti in coda; personale solo in numeri (`assets/services/fascicolo_cliente.py`, `fascicolo_cliente.html`).
 - Migrazioni `anagrafica` 0343 e 0344 (dati: completa P11TF12 solo dove manca); nessun `collectstatic`. Test: `assets/tests_prove_cliente.py`.
 
+### Audit: checklist per argomento e ripresa dall'audit precedente (29/12/2026)
+- **Checklist per argomento o cliente**, scelte nel piano, con specifica, requisito ed evidenza richiesta; si scaricano e si caricano in Excel (`services/checklist_norme.py`, `services/checklist_excel.py`, `checklist_views.py`).
+- **«Nuovo audit da questo»**: stesse norme, processi, team e checklist, senza esiti (`services/ripresa.py`, `audit_forms.py`, `audit_views.py`).
+- **Audit precedente nella verifica**: esito ed evidenza da consultare, con «Requisito modificato» e «Nuova domanda».
+- **Corretto**: le domande di follow-up non comparivano nella scheda dell'audit; una nuova revisione attivata dopo il piano aggiungeva domande doppie.
+- Migrazione `sistema_gestione` 0028; nessun `collectstatic`.
+
 ### Checklist chiusura: riapertura con deleghe, rimandi e promemoria che non si perdono (29/12/2026)
 - **Riapertura** (`/checklist-operativa/riapertura/`): cosa riaccendere al rientro, chi e entro che ora, in ordine di orario; in rosso le voci scoperte, a parte quelle il cui spegnimento non è mai stato confermato (`checklist_operativa/riapertura.py`, `models.py`, `views.py`, `pages/riapertura.html`).
 - **Chi riaccende si decide alla chiusura**: confermando lo spegnimento si sceglie «Me ne occupo io» o si delega un collega, che deve accettare. Chi risulta assente quel giorno (da Assenze, senza mostrare il tipo) non si può delegare.
@@ -25,6 +32,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 - **Promemoria**: continuano dopo l'inizio della chiusura e partono anche se la chiusura nasce il giorno stesso dopo le 7:15 (a Natale non ne era partito nessuno).
 - **Chi gestisce viene avvisato** delle nuove proposte, delle voci senza vice e dei responsabili assenti.
 - Migrazioni `checklist_operativa` 0010 e 0011 (spunta 15 mansioni storiche «Da riaccendere»); serve `collectstatic`. Test: `checklist_operativa/tests_riapertura.py`.
+
+### Anomalie: cercare le segnalazioni per controllore (29/12/2026)
+- **Vista «Per controllore»** in Gestione anomalie: chi ha inserito le anomalie, con aperte e da decidere; aprendo un OP dal gruppo si vedono solo le sue, con «Solo di … ✕» per rivederle tutte (`static/anomalie/js/src/gestione_anomalie.jsx`, `views.py`).
+- **Ricerca**: il nome del controllore si trova sia negli ordini sia nelle anomalie, in qualunque ordine di nome e cognome.
+- Guide aggiornate. Nessuna migrazione; al deploy `collectstatic`. Test: `anomalie/tests_controllori_op.py`.
 
 ### Anomalie: meno errori in inserimento (29/12/2026)
 - **Corretto «+ Nuova anomalia» dopo «Dal report CMM»**: riusava l'ultima misura del report credendola vuota, e la descrizione finiva sopra la misura di un'altra quota (`static/anomalie/js/src/apertura_segnalazione.jsx`). Le righe del report ora contano anche nel controllo dei S/N senza anomalia e nella bozza.

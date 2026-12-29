@@ -45,6 +45,7 @@ from .models import (
     ProgrammaAudit,
     RigaProgramma,
 )
+from .services import ripresa
 from .services import audit as service
 from .services import audit_automation as automation
 from .services import procedure
@@ -433,6 +434,9 @@ def audit_modifica(request, pk: int | None = None):
     if not pk and request.GET.get("cella"):
         cella = get_object_or_404(CellaProgramma.objects.select_related("riga__programma"), pk=request.GET["cella"])
     initial = _initial_da_cella(cella) if cella else None
+    if not pk and not cella and request.GET.get("da_audit", "").isdigit():
+        precedente = get_object_or_404(Audit.objects.exclude(stato=Audit.STATO_ANNULLATO), pk=int(request.GET["da_audit"]))
+        initial = ripresa.dati_iniziali(precedente)
     form = AuditForm(request.POST or None, instance=audit, initial=initial)
     if request.method == "POST" and form.is_valid():
         with transaction.atomic():
@@ -442,8 +446,11 @@ def audit_modifica(request, pk: int | None = None):
             audit.created_by = audit.created_by or request.user
             audit.save()
             form.save_m2m()
+            non_attive = ripresa.riprendi(audit) if audit.ripresa_da_id and (not pk or "ripresa_da" in form.changed_data) else []
             service.prepara_nuovo_audit(audit, cella=cella, nuovo=not pk)
             service.invalida_approvazione_piano(audit)
+        if non_attive:
+            messages.warning(request, "Checklist senza una revisione attiva, non riprese: " + ", ".join(non_attive))
         conflitti = service.conflitti_imparzialita(
             processi=audit.processi, lead=audit.lead_auditor, auditor=audit.auditor.all(),
         )
@@ -481,11 +488,16 @@ def audit_dettaglio(request, pk: int):
         esito.mancanti = automation.problemi_esito(esito)
         esito.completo = not esito.mancanti and not (esito.esito in AuditEsito.ESITI_RILIEVO and not esito.ofi_id)
         esito.efficacia_label = automation.stato_efficacia(esito) if esito.ofi_id else ""
-        if esito.modello_processo_id or esito.processo_id:
-            esiti_processo.append(esito)
         sezione = esito.sezione_effettiva
+        # Anche i follow-up, che non hanno né processo né sezione: prima non comparivano nella scheda.
+        if esito.modello_processo_id or esito.processo_id or not sezione:
+            esiti_processo.append(esito)
         if sezione:
             by_section.setdefault(sezione, []).append(esito)
+    precedenti = ripresa.precedenti(audit)
+    for gruppo in (esiti_processo, *by_section.values()):
+        for esito in gruppo:
+            esito.precedente = precedenti.get(esito.pk)
     car = {c.sezione_id: c for c in audit.car_sezioni.all()}
     for sezione in sorted(by_section, key=ChecklistModello.chiave_sezione):
         gruppi.append({"sezione": sezione, "esiti": by_section[sezione], "car": car.get(sezione.pk)})

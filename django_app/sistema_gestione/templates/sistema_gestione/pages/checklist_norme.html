@@ -1,10 +1,16 @@
 {% extends "core/base.html" %}
 {% block title %}Checklist di audit{% endblock %}
-{% block extra_head %}{% include "sistema_gestione/components/_styles.html" %}{% endblock %}
+{% block extra_head %}{% include "sistema_gestione/components/_styles.html" %}{% include "core/components/_hub_formkit.html" %}{% endblock %}
 {% block content %}{% load sg_guida %}{% sg_menu %}{% sg_guida_link %}
 <div class="rc-wrap">
   <a class="rc-back" href="{% url 'sistema_gestione:audit_index' %}">← Audit interni</a>
-  <div class="page-header"><div class="page-header-main"><div class="page-h">Checklist di audit per norma</div><div class="page-sub">La revisione attiva di ogni norma viene caricata all'avvio degli audit che hanno quella norma spuntata.</div></div></div>
+  <div class="page-header"><div class="page-header-main"><div class="page-h">Checklist di audit</div><div class="page-sub">Quelle per norma si caricano da sole con la norma spuntata; quelle per argomento o cliente si scelgono nel piano.</div></div></div>
+  <section class="rc-card sg-section" id="argomenti"><h2>Per argomento o cliente</h2>
+    <div class="sg-table-scroll"><table class="sg-table"><thead><tr><th>Argomento</th><th>Cliente o ente</th><th>Specifica e revisione</th><th>Domande</th><th>Stato</th><th>Revisioni</th></tr></thead><tbody>
+      {% for a in argomenti %}{% with m=a.attiva|default:a.ultima %}<tr><td><a href="{% url 'sistema_gestione:checklist_modello' m.pk %}">{{ m.titolo }}</a></td><td>{{ m.cliente|default:"—" }}</td><td>{{ m.norma }}</td><td>{{ m.n_domande }}</td><td>{% if a.attiva %}<span class="sg-badge ok">Attiva</span>{% else %}<span class="sg-badge">Non attiva</span>{% endif %}</td><td><span>{% for r in a.revisioni %}<a href="{% url 'sistema_gestione:checklist_modello' r.pk %}">Rev.{{ r.revisione }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</span></td></tr>{% endwith %}{% empty %}<tr><td colspan="6">Nessuna checklist per argomento.</td></tr>{% endfor %}
+    </tbody></table></div>
+    {% if puo_modificare %}<details style="margin-top:10px"{% if not argomenti %} open{% endif %}><summary>Nuova checklist</summary><form method="post" action="{% url 'sistema_gestione:checklist_argomento_nuova' %}" class="sg-form-grid">{% csrf_token %}{% for field in form_argomento %}<div>{% include "core/forms/_field.html" with field=field %}</div>{% endfor %}<div class="full"><button class="btn" type="submit">Crea la checklist</button></div></form></details>{% endif %}
+  </section>
   {% for n in norme %}
   <section class="rc-card sg-section" id="norma-{{ n.codice }}"><h2>{{ n.info.titolo }}</h2>
     <p class="sg-muted">{{ n.info.norma }} · {% if n.attiva %}in uso la <strong>Rev.{{ n.attiva.revisione }}</strong>{% else %}nessuna revisione attiva: gli audit con questa norma partono senza domande della norma{% endif %}</p>
