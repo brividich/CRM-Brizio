@@ -1398,7 +1398,7 @@
   // tutti: l'anomalia vale per tutti i seriali del blocco (default); altrimenti sel = S/N scelti.
   const newAnomalia = () => ({ key: uid(), localId: null, testo: '', files: [], existing: [], gestita: false, avanzamento: '', tutti: true, sel: [], dett: emptyDett() });
   // confermaScoperti: S/N senza anomalia già confermati dall'operatore (chiave = elenco), vale solo se l'elenco non cambia.
-  const newEditor = () => ({ bloccoId: null, voci: [], stati: [], dovePezzi: '', anomalie: [newAnomalia()], attiva: 0, bloccato: false, confermaRipetuti: false, confermaScoperti: '' });
+  const newEditor = () => ({ bloccoId: null, voci: [], stati: [], dovePezzi: '', anomalie: [newAnomalia()], attiva: 0, bloccato: false, confermaRipetuti: false, confermaScoperti: '', confermaDubbi: '' });
   const editorFromBlocco = (b) => ({
     bloccoId: b.id,
     voci: [...(b.seriali || [])],
@@ -1460,9 +1460,94 @@
       daClona: !!bz.daClona,
     };
   };
+  /* == controlli inserimento: inizio (funzioni pure, provate da tests_inserimento_errori.py) == */
+  const senzaSpazi = (v) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().toLowerCase();
+  // Misura presa da un report CMM: il punto comincia con la caratteristica («car. 017,00 · …»).
+  const daReport = (m) => /^car\./i.test(String((m && m.dove) || '').trim());
+  const misureReport = (a) => (a && a.dett && a.dett.tipo === 'misura' ? (a.dett.misure || []).filter(daReport) : []);
+  const chiaveMisura = (sn, m) => [sn, m.dove, m.ril].map(senzaSpazi).join('|');
+  /* «car. 017,00» -> {n: 17, sub: 0}; null se la caratteristica non è un ballone («Dia_Cono1»). */
+  const balloneDi = (m) => {
+    const x = String(m.dove || '').match(/^\s*car\.\s*0*(\d{1,4})(?:[,.](\d{1,2}))?(?![\d.,])/i);
+    return x ? { n: Number(x[1]), sub: x[2] ? Number(x[2]) : 0 } : null;
+  };
+  /* Balloni citati nel testo: «BALLONI 57 E 61», «ballone 8,02», «Ball. 031,01». */
+  const balloniNelTesto = (testo) => {
+    const out = [];
+    const re = /\bball(?:on[ei]|\.)?\s*(?:n[.°]?\s*)?(\d{1,4}(?:[,.]\d{2}(?!\d))?(?:\s*(?:,|;|\be\b|\/)\s*\d{1,4}(?:[,.]\d{2}(?!\d))?(?![,.]?\d))*)/gi;
+    let x;
+    while ((x = re.exec(String(testo || '')))) {
+      x[1].split(/\s*(?:;|\be\b|\/|,(?=\s)|,(?!\d{2}(?!\d)))\s*/i).filter(Boolean).forEach(t => {
+        const y = t.match(/^0*(\d{1,4})(?:[,.](\d{2}))?$/);
+        if (y) out.push({ n: Number(y[1]), sub: y[2] ? Number(y[2]) : 0 });
+      });
+    }
+    return out;
+  };
+  const GEOMETRIE = [
+    ['concentricita', /◎|concentricit/i], ['posizione', /⌖|posizion/i], ['simmetria', /⌯|simmetri/i],
+    ['perpendicolarita', /⊥|perpendicolar/i], ['parallelismo', /∥|parallelis/i], ['planarita', /⏥|planarit/i],
+    ['circolarita', /○|circolarit|rotondit/i], ['oscillazione', /↗|oscillazion/i],
+  ];
+  /* Il testo scritto a mano parla di questa misura del report? Prima il ballone, poi il tipo o il nominale. */
+  const testoCitaMisura = (testo, m) => {
+    const citati = balloniNelTesto(testo);
+    const suo = balloneDi(m);
+    if (citati.length && suo) return citati.some(c => c.n === suo.n && (!c.sub || !suo.sub || c.sub === suo.sub));
+    const geo = GEOMETRIE.filter(([, re]) => re.test(testo || '')).map(([k]) => k);
+    if (geo.length || GEOMETRIE.some(([k]) => k === m.car)) return geo.includes(m.car);
+    const nom = numero(m.nom);
+    if (nom == null || nom === 0 || /rugosit|\bR\.?a\b/i.test(testo || '')) return false;
+    // Il nominale conta solo accanto alla stessa grandezza: «quota 2» non è il raggio 2.
+    const prima = m.car === 'diametro' ? /(?:Ø|diametr\w*|\bdiam\.?|svasatur\w*)[^\d]{0,25}$/i
+      : m.car === 'raggio' ? /(?:\bR|ragg\w*)[^\d]{0,15}$/i
+        : /(?:quota|misura|lunghezz\w*|larghezz\w*|spessor\w*|distanz\w*|altezz\w*|profondit\S*|dimensione)[^\d]{0,25}$/i;
+    return [...String(testo || '').matchAll(/\d+(?:[.,]\d+)?/g)]
+      .some(x => Number(x[0].replace(',', '.')) === Math.abs(nom) && prima.test(testo.slice(0, x.index)));
+  };
+  const serialiDi = (a, tokens) => {
+    if (a.tutti || tokens.length <= 1) return tokens;
+    const k = new Set((a.sel || []).map(t => t.toLowerCase()));
+    return tokens.filter(t => k.has(t.toLowerCase()));
+  };
+  /* Righe scritte a mano su quote che il blocco ha già dal report CMM, sugli stessi S/N. */
+  const righeDoppie = (anomalie, tokens) => {
+    const daCmm = anomalie.map((a, i) => ({ a, i })).filter(({ a }) => misureReport(a).length);
+    if (!daCmm.length) return [];
+    return anomalie.map((a, i) => {
+      if (a.gestita || !(a.testo || '').trim() || misureReport(a).length) return null;
+      const miei = new Set(serialiDi(a, tokens).map(t => t.toLowerCase()));
+      const con = daCmm.filter(({ a: r }) => serialiDi(r, tokens).some(t => miei.has(t.toLowerCase()))
+        && misureReport(r).some(m => testoCitaMisura(a.testo, m))).map(({ i: j }) => j);
+      return con.length ? { i, key: a.key, con } : null;
+    }).filter(Boolean);
+  };
+  const PAROLE_MISURA = /maggiorat|minorat|fuori\s+toll|\bo\.?\s?t\b|fino\s+a\s+[\d,.]/i;
+  /* S/N senza un valore proprio in una riga che dà una sola misura per più pezzi. */
+  const serialiSenzaValore = (a, tokens) => {
+    const miei = serialiDi(a, tokens);
+    if (a.gestita || a.localId || miei.length < 2 || misureReport(a).length) return [];
+    if (!PAROLE_MISURA.test(a.testo || '') || !/\d/.test(a.testo)) return [];
+    const righe = String(a.testo).split('\n').map(r => r.trim().toLowerCase());
+    return miei.filter(t => !righe.some(r => r.startsWith(t.toLowerCase()) && /^\s*[:=]\s*\S*\d/.test(r.slice(t.length))));
+  };
+  /* S/N del report già nel blocco scritto in un altro modo: «SN5025» e «LCN05025» sono lo stesso pezzo.
+     Vale solo se uno dei due non ha un prefisso suo e il numero corrisponde a un solo seriale. */
+  const serialeEquivalente = (seriale, tokens) => {
+    const parti = (t) => { const x = String(t || '').trim().match(/^(.*?)0*(\d+)$/); return x ? { p: x[1].replace(/[\s./_-]/g, '').toLowerCase(), n: x[2] } : null; };
+    const generico = (p) => p === '' || p === 'sn';
+    const s = parti(seriale);
+    if (!s) return '';
+    const uguali = tokens.filter(t => { const x = parti(t); return x && x.n === s.n && (x.p === s.p || generico(x.p) || generico(s.p)); });
+    return uguali.length === 1 ? uguali[0] : '';
+  };
+  // Anomalia con qualcosa dentro: anche le sole misure del report, che non hanno testo.
+  const anomaliaPiena = (a) => !!(a.localId || a.origineId || (a.testo || '').trim() || a.files.length || frasiDett(a.dett).length);
+  /* == controlli inserimento: fine == */
+
   /* S/N del blocco senza nessuna anomalia (stessa regola di controllo_service.seriali_senza_anomalia). */
   const serialiScoperti = (tokens, anomalie) => {
-    const piene = (anomalie || []).filter(a => a.localId || a.testo.trim() || a.files.length);
+    const piene = (anomalie || []).filter(anomaliaPiena);
     if (tokens.length <= 1 || !piene.length || piene.some(a => a.tutti)) return [];
     const coperti = new Set();
     piene.forEach(a => a.sel.forEach(t => coperti.add(t.toLowerCase())));
@@ -1493,7 +1578,7 @@
     ed.bloccoId !== null
     || ed.voci.length > 0
     || ed.stati.length > 0
-    || ed.anomalie.some(a => a.testo.trim() || a.files.length)
+    || ed.anomalie.some(anomaliaPiena)
   );
 
   const StatoPill = ({ a }) => {
@@ -2389,9 +2474,10 @@
     }));
 
     const nuovaAnomalia = () => setEditor(prev => {
-      // L'ultima anomalia vuota si riusa invece di aggiungerne un'altra.
+      // L'ultima anomalia vuota si riusa invece di aggiungerne un'altra. Una misura del report non ha
+      // testo ma non è vuota: riusarla metteva la descrizione nuova sopra la misura di un'altra quota.
       const last = prev.anomalie[prev.anomalie.length - 1];
-      if (last && !last.localId && !last.testo.trim() && !last.files.length) return { ...prev, attiva: prev.anomalie.length - 1 };
+      if (last && !anomaliaPiena(last)) return { ...prev, attiva: prev.anomalie.length - 1 };
       return { ...prev, anomalie: [...prev.anomalie, newAnomalia()], attiva: prev.anomalie.length };
     });
 
@@ -2429,7 +2515,38 @@
     /* Righe spuntate nel pannello del report CMM -> un'anomalia ciascuna, sul S/N del report
        (aggiunto al blocco se manca). Le anomalie già scritte restano sui seriali di prima. */
     const [reportPdfAperto, setReportPdfAperto] = useState(false);
-    const inserisciDaReport = (scelte) => {
+    const inserisciDaReport = (tutteLeScelte) => {
+      // Lo stesso S/N scritto in un altro modo nel report («SN5025» / «LCN05025») resta quello del blocco.
+      const tokBlocco = tokensOf(editor.voci);
+      const esatti = new Set(tokBlocco.map(t => t.toLowerCase()));
+      const ricondotti = new Set();
+      const conSn = tutteLeScelte.map(s => {
+        const sn = String(s.seriale || '').trim();
+        if (!sn || esatti.has(sn.toLowerCase())) return s;
+        const suo = serialeEquivalente(sn, tokBlocco);
+        if (!suo) return s;
+        ricondotti.add(`${sn} → ${suo}`);
+        return { ...s, seriale: suo };
+      });
+      // Le quote già inserite in questo controllo (stesso S/N, stessa caratteristica, stesso valore) non si ripetono.
+      const presenti = new Set();
+      editor.anomalie.forEach(a => misureReport(a).forEach(m => serialiDi(a, tokBlocco).forEach(t => presenti.add(chiaveMisura(t, m)))));
+      ((controllo && controllo.blocchi) || []).filter(b => b.id !== editor.bloccoId).forEach(b => (b.anomalie || []).forEach(a => {
+        const sn = a.tutti !== false ? tokensOf(b.seriali) : tokensOf(a.seriali);
+        misureReport({ dett: a.dettaglio }).forEach(m => sn.forEach(t => presenti.add(chiaveMisura(t, m))));
+      }));
+      const scelte = conSn.filter(s => {
+        const sn = String(s.seriale || '').trim();
+        if (!sn || !daReport(s.misura)) return true;
+        const k = chiaveMisura(sn, s.misura);
+        if (presenti.has(k)) return false;
+        presenti.add(k);
+        return true;
+      });
+      const saltate = conSn.length - scelte.length;
+      const note = (saltate ? ` ${saltate === 1 ? 'Una quota era già inserita: saltata.' : `${saltate} quote erano già inserite: saltate.`}` : '')
+        + (ricondotti.size ? ` S/N del report ricondotti a quelli del blocco: ${[...ricondotti].slice(0, 6).join(', ')}${ricondotti.size > 6 ? '…' : ''}.` : '');
+      if (!scelte.length) { setReportPdfAperto(false); setNotice(`Nessuna anomalia inserita.${note}`); return; }
       setEditor(prev => {
         const tok = tokensOf(prev.voci);
         const perChiave = new Map(tok.map(t => [t.toLowerCase(), t]));
@@ -2440,7 +2557,7 @@
         });
         const totale = tok.length + nuoviSn.length;
         const tenute = prev.anomalie
-          .filter(a => a.localId || a.origineId || a.testo.trim() || a.files.length || frasiDett(a.dett).length)
+          .filter(anomaliaPiena)
           .map(a => (nuoviSn.length && tok.length && a.tutti && !a.gestita ? { ...a, tutti: false, sel: [...tok] } : a));
         const nuove = scelte.map(({ seriale, misura }) => {
           const sn = perChiave.get(String(seriale || '').trim().toLowerCase());
@@ -2456,11 +2573,8 @@
         return { ...prev, voci: [...prev.voci, ...nuoviSn], anomalie: [...tenute, ...nuove], attiva: -1, confermaScoperti: '' };
       });
       setReportPdfAperto(false);
-      setNotice(`Inserite ${scelte.length} anomali${scelte.length === 1 ? 'a' : 'e'} dal report CMM: controllale e salva il blocco.`);
+      setNotice(`Inserite ${scelte.length} anomali${scelte.length === 1 ? 'a' : 'e'} dal report CMM: controllale e salva il blocco.${note} Queste quote non vanno riscritte a mano.`);
     };
-
-    // Anomalia con qualcosa dentro (le vuote si sostituiscono con quelle importate o copiate).
-    const anomaliaPiena = (a) => !!(a.localId || a.origineId || a.testo.trim() || a.files.length || frasiDett(a.dett).length);
 
     /* «Da elenco»: una riga = un'anomalia su tutti i seriali del blocco. */
     const [elencoAperto, setElencoAperto] = useState(false);
@@ -2559,6 +2673,41 @@
 
     const opNuovoAperto = !!(controllo && controllo.op_nuovo && Object.keys(controllo.op_nuovo).length);
 
+    /* Righe da rivedere prima di salvare: quote già prese dal report e misure uniche per più pezzi. */
+    const [confirmDubbi, setConfirmDubbi] = useState(null);
+    const [salvaDopoDubbi, setSalvaDopoDubbi] = useState(false);
+    const dubbiDi = (ed) => {
+      const tok = tokensOf(ed.voci);
+      const doppie = righeDoppie(ed.anomalie, tok).filter(d => !ed.anomalie[d.i].localId);
+      const via = new Set(doppie.map(d => d.i));
+      const senzaValori = ed.anomalie.map((a, i) => ({ i, sn: serialiSenzaValore(a, tok) })).filter(x => x.sn.length && !via.has(x.i));
+      const chiave = [...doppie.map(d => `d${d.key}:${ed.anomalie[d.i].testo}:${d.con.join(',')}`), ...senzaValori.map(x => `v${ed.anomalie[x.i].key}:${ed.anomalie[x.i].testo}:${x.sn.join(',')}`)].join('|');
+      return { doppie, senzaValori, chiave };
+    };
+    const scriviPerPezzo = (i) => {
+      const a = editor.anomalie[i];
+      const mancanti = serialiSenzaValore(a, tokensOf(editor.voci));
+      const gia = a.testo.split('\n').map(r => r.trim().toLowerCase());
+      const righe = mancanti.filter(t => !gia.some(r => r.startsWith(`${t.toLowerCase()}:`))).map(t => `${t}: `);
+      setConfirmDubbi(null);
+      setEditor(prev => ({ ...prev, attiva: i, anomalie: prev.anomalie.map((x, idx) => (idx === i && righe.length ? { ...x, testo: [x.testo.trimEnd(), ...righe].join('\n') } : x)) }));
+    };
+    const confermaDubbiESalva = () => {
+      const chiave = confirmDubbi.chiave;
+      setEditor(prev => ({ ...prev, confermaDubbi: chiave }));
+      setConfirmDubbi(null);
+      setSalvaDopoDubbi(true);
+    };
+    const togliDoppieESalva = () => {
+      const via = new Set(confirmDubbi.doppie.map(d => d.key));
+      setEditor(prev => ({ ...prev, anomalie: prev.anomalie.filter(a => !via.has(a.key) || a.files.length), attiva: -1 }));
+      setConfirmDubbi(null);
+      setSalvaDopoDubbi(true);
+    };
+    useEffect(() => {
+      if (salvaDopoDubbi) { setSalvaDopoDubbi(false); salvaBlocco(); }
+    }, [salvaDopoDubbi]);
+
     const salvaBlocco = async () => {
       const ed = editor;
       const anomalie = ed.anomalie.filter(a => a.localId || testoAnomalia(a) || a.files.length);
@@ -2570,11 +2719,13 @@
       if (vuota >= 0) { setError(`L’anomalia ${vuota + 1} ha allegati ma nessuna descrizione.`); setEditor(prev => ({ ...prev, attiva: vuota })); return false; }
       const edTokens = tokensOf(ed.voci);
       const selDi = (a) => { const k = new Set(a.sel.map(t => t.toLowerCase())); return edTokens.filter(t => k.has(t.toLowerCase())); };
-      const parzialeVuota = ed.anomalie.findIndex(a => !a.gestita && (a.localId || a.testo.trim() || a.files.length) && !a.tutti && edTokens.length > 1 && !selDi(a).length);
+      const parzialeVuota = ed.anomalie.findIndex(a => !a.gestita && anomaliaPiena(a) && !a.tutti && edTokens.length > 1 && !selDi(a).length);
       if (parzialeVuota >= 0) { setError(`${MSG_SN_ANOM} (anomalia ${parzialeVuota + 1}).`); setEditor(prev => ({ ...prev, attiva: parzialeVuota })); return false; }
       const scoperti = serialiScoperti(edTokens, ed.anomalie);
       const scopertiOk = !scoperti.length || ed.confermaScoperti === scoperti.join('|');
       if (!scopertiOk) { setError(''); setConfirmScoperti(scoperti); return false; }
+      const dubbi = dubbiDi(ed);
+      if (dubbi.chiave && ed.confermaDubbi !== dubbi.chiave) { setError(''); setConfirmDubbi(dubbi); return false; }
       setError(''); setNotice(''); setSaving(true);
       try {
         const opNuovo = opNuovoAperto;
@@ -2632,6 +2783,7 @@
         setEditor(ed.bloccoId === null ? editorDopo(coda) : newEditor());
         setConfirmRipetuti(null);
         setConfirmScoperti(null);
+        setConfirmDubbi(null);
         loadSerialiAperti();
         const n = anomalie.length;
         const restanti = ed.bloccoId === null ? coda.length : 0;
@@ -3076,11 +3228,22 @@
                   <textarea ref={testoRef} className="textarea-input" rows={4} autoFocus={!a.gestita} disabled={a.gestita}
                     spellCheck lang="it"
                     aria-label={`Descrizione anomalia ${i + 1}`}
-                    placeholder="Cosa hai rilevato, dove si trova sul pezzo, misura rilevata e tolleranza…"
+                    placeholder={misureReport(a).length ? 'Nota facoltativa su questa misura del report. Per un altro difetto usa «+ Nuova anomalia».' : 'Cosa hai rilevato, dove si trova sul pezzo, misura rilevata e tolleranza…'}
                     value={a.testo} onChange={e => updAnomalia(i, { testo: e.target.value })} />
                   <DettaglioAnomalia dett={a.dett} testo={a.testo} disabled={a.gestita} opId={controllo ? controllo.op_id : ''} fase={controllo ? controllo.fase : ''}
                     onChange={dett => updAnomalia(i, { dett })}
                     onCopiaNelTesto={righe => updAnomalia(i, { testo: [a.testo.trim(), ...righe].filter(Boolean).join('\n') })} />
+                  {(() => {
+                    const doppia = righeDoppie(editor.anomalie, tokens).find(d => d.i === i);
+                    if (doppia) return (
+                      <div className="sn-warn" role="status">⚠ Quota già inserita dal report CMM ({doppia.con.length === 1 ? 'anomalia' : 'anomalie'} {doppia.con.slice(0, 8).map(j => j + 1).join(', ')}{doppia.con.length > 8 ? '…' : ''}): non serve riscriverla a mano.</div>
+                    );
+                    const senza = serialiSenzaValore(a, tokens);
+                    return senza.length > 0 && (
+                      <div className="sn-warn" role="status">⚠ Una sola misura per più pezzi: manca il valore di {comprimiTokens(senza).slice(0, 6).join(', ')}{comprimiTokens(senza).length > 6 ? '…' : ''}.{' '}
+                        <button type="button" className="link-btn" onClick={() => scriviPerPezzo(i)}>Scrivi il valore di ogni pezzo</button></div>
+                    );
+                  })()}
                   {tokens.length > 1 && (() => {
                     const selSet = new Set(a.sel.map(t => t.toLowerCase()));
                     const nSel = tokens.filter(t => selSet.has(t.toLowerCase())).length;
@@ -3207,6 +3370,27 @@
               <button type="button" className="btn-secondary" onClick={() => setConfirmScoperti(null)}>Annulla, correggo</button>
               {!editor.bloccato && <button type="button" className="btn-secondary" onClick={togliScopertiESalva} disabled={saving}>Togli dal blocco e salva</button>}
               <button type="button" className="btn-primary" onClick={confermaScopertiESalva} disabled={saving}>Salva comunque</button>
+            </div>
+          </div>
+        )}
+
+        {confirmDubbi && (
+          <div className="confirm-box" role="alertdialog" aria-label="Righe da rivedere">
+            {confirmDubbi.doppie.length > 0 && (<>
+              <div><strong>{confirmDubbi.doppie.length === 1 ? 'Una riga scritta a mano ripete' : `${confirmDubbi.doppie.length} righe scritte a mano ripetono`} quote già inserite dal report CMM:</strong></div>
+              {confirmDubbi.doppie.slice(0, 8).map(d => <div key={d.key}>Anomalia {d.i + 1} «{((editor.anomalie[d.i] || {}).testo || '').trim().split('\n')[0].slice(0, 80)}» è già nel{d.con.length === 1 ? 'l’anomalia' : 'le anomalie'} {d.con.slice(0, 8).map(j => j + 1).join(', ')}{d.con.length > 8 ? '…' : ''}</div>)}
+              <div>Se restano, il capocommessa deve decidere più volte sullo stesso difetto.{confirmDubbi.doppie.some(d => ((editor.anomalie[d.i] || {}).files || []).length) ? ' Le righe con allegati non si tolgono da sole: spostali prima sulla riga del report.' : ''}</div>
+            </>)}
+            {confirmDubbi.senzaValori.length > 0 && (<>
+              <div><strong>Una sola misura per più pezzi:</strong> chi decide non sa quanto misura ogni S/N.</div>
+              {confirmDubbi.senzaValori.slice(0, 8).map(x => (
+                <div key={x.i}>Anomalia {x.i + 1}: manca il valore di {x.sn.length} S/N. <button type="button" className="link-btn" onClick={() => scriviPerPezzo(x.i)}>Scrivi il valore di ogni pezzo</button></div>
+              ))}
+            </>)}
+            <div className="action-bar">
+              <button type="button" className="btn-secondary" onClick={() => setConfirmDubbi(null)}>Annulla, correggo</button>
+              <button type="button" className="btn-secondary" onClick={confermaDubbiESalva} disabled={saving}>Va bene così: salva</button>
+              {confirmDubbi.doppie.some(d => !((editor.anomalie[d.i] || {}).files || []).length) && <button type="button" className="btn-primary" onClick={togliDoppieESalva} disabled={saving}>Togli le righe doppie e salva</button>}
             </div>
           </div>
         )}
