@@ -10,7 +10,8 @@
 .fcl-card h2 { margin:0 0 10px; font-size:1.05rem; }
 .fcl-form { display:flex; gap:12px; flex-wrap:wrap; align-items:end; }
 .fcl-form label { display:grid; gap:4px; font-size:var(--fs-sm); font-weight:600; }
-.fcl-form .fcl-check { display:flex; align-items:center; gap:7px; padding-bottom:9px; }
+.fcl-form .fcl-check { display:flex; align-items:center; gap:7px; min-height:40px; }
+.fcl-form .fcl-check input { margin:0; }
 .fcl-form input[type=date] { padding:8px 10px; border:1px solid var(--border,#dbe1ea); border-radius:8px; background:var(--surface,#fff); color:inherit; font:inherit; }
 .fcl-num { display:flex; gap:22px; flex-wrap:wrap; }
 .fcl-num b { display:block; font-size:1.4rem; }
@@ -44,10 +45,11 @@ body.theme-dark .fcl-badge.warn { background:rgba(245,158,11,.18); color:#fcd34d
   <div class="fcl-card fcl-num">
     {% for etichetta, valore in dati.riepilogo %}<div><b>{{ valore }}</b><span>{{ etichetta }}</span></div>{% endfor %}
   </div>
-  {% if mancano or dati.senza_rapporto %}
+  {% if mancano or dati.senza_rapporto or dati.interventi_senza_data %}
   <div class="fcl-card">
     <h2>Prima di inviarlo</h2>
     {% if dati.senza_rapporto %}<p>{{ dati.senza_rapporto }} manutenzioni del periodo compaiono senza rapporto.</p>{% endif %}
+    {% if dati.interventi_senza_data %}<p>{{ dati.interventi_senza_data }} rapporti d'intervento nei Documenti non hanno la data e non compaiono nel fascicolo.</p>{% endif %}
     {% if mancano %}
     <table class="fcl-tab" data-fm-table-skip="1">
       <thead><tr><th scope="col">Esito</th><th scope="col">Requisito</th><th scope="col">Da dove viene</th><th scope="col">Prova nel portale</th></tr></thead>

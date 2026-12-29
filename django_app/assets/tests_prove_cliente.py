@@ -292,6 +292,20 @@ class FascicoloTests(_Base):
         dati = fascicolo_cliente.costruisci([self.proc], titolo="Prova", dal=self.oggi, al=self.oggi)
         self.assertEqual(dict(dati["riepilogo"])["Entro la scadenza"], "—")
 
+    def test_rapporto_nei_documenti_e_un_intervento(self):
+        for nome in (f"Mandrino {self.oggi:%d-%m-%Y}.pdf", "Senza data.pdf"):
+            AssetDocument.objects.create(asset=self.asset, category="INTERVENTI", original_name=nome,
+                                         file=ContentFile(self._pdf("RAPPORTO DITTA"), name="i.pdf"))
+        self._verifica(strumento="Tachimetro", occorrenza=self.occ)
+        dati = fascicolo_cliente.costruisci([self.proc], titolo="Prova", dal=self.oggi, al=self.oggi)
+        interventi = next(t for t in dati["tabelle"] if t.titolo == "Interventi non programmati")
+        self.assertEqual([r[2] for r in interventi.righe], [f"Mandrino {self.oggi:%d-%m-%Y}.pdf"])
+        self.assertEqual(dati["interventi_senza_data"], 1)
+        # Rapporto della verifica creato dal portale: un solo allegato, richiamato in tutte e due le tabelle.
+        self.assertEqual(len(dati["allegati"]), 2)
+        self.assertEqual(dati["tabelle"][1].righe[0][-1], "n. 1")
+        self.assertIn("RAPPORTO DITTA", self._testo(fascicolo_cliente.esporta_pdf(dati)[0])[1])
+
     def test_macchina_scaduta_si_vede(self):
         self._verifica(data=self.oggi - timedelta(days=500))
         dati = fascicolo_cliente.costruisci([self.proc], titolo="Prova", dal=self.oggi, al=self.oggi)

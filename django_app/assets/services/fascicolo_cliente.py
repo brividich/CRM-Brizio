@@ -12,6 +12,7 @@ import re
 from dataclasses import dataclass, field
 from xml.sax.saxutils import escape
 
+from django.core.files.base import ContentFile
 from django.utils import timezone
 
 from .part145_dossier import _controlli_attrezzi, _d
@@ -53,9 +54,12 @@ def _attrezzature(processi) -> list:
 
 def costruisci(processi, *, titolo, dal, al, oggi=None) -> dict:
     from anagrafica.models_mpq import AbilitazioneProcesso, MpqStorico, QualificaMacchina, VerificaMacchina
-    from anagrafica.services.mpq_macchine import stato_visuale
+    from anagrafica.services.mpq_macchine import data_rapporto, stato_visuale
     from anagrafica.services.mpq_persone import contesto_processo, stato_persona
 
+    from anagrafica.services.mpq_rapporto import pdf_verifica
+
+    from ..models import AssetDocument
     from ..models import MaintenanceOccurrence as Occ
     from ..models import WorkOrder
     from .lavori_ticket import ticket_straordinari
@@ -106,9 +110,14 @@ def costruisci(processi, *, titolo, dal, al, oggi=None) -> dict:
     for v in (VerificaMacchina.objects.filter(qualifica__processo__in=processi, qualifica__asset_id__in=ids, data__range=(dal, al))
               .select_related("qualifica__asset", "qualifica__processo").prefetch_related("misure").order_by("data", "id")):
         macchina = v.qualifica.asset.asset_tag
-        richiamo = allega(f"Verifica {macchina} del {_d(v.data)}", v.documento, v.documento_nome_originale or v.documento.name) if v.documento else ""
-        if v.occorrenza_id and richiamo:
-            gia_allegati[v.occorrenza_id] = (v.documento_nome_originale, richiamo)
+        if v.documento:
+            file_verifica, nome = v.documento, v.documento_nome_originale or v.documento.name
+        else:
+            contenuto, nome = pdf_verifica(v)
+            file_verifica = ContentFile(contenuto, name=nome)
+        richiamo = allega(f"Verifica {macchina} del {_d(v.data)}", file_verifica, nome)
+        if v.occorrenza_id:
+            gia_allegati[v.occorrenza_id] = (nome, richiamo)
         misure = list(v.misure.all())
         for m in misure:
             verifiche.righe.append([_d(v.data), macchina, v.get_tipo_display(), m.nome, m.criterio, m.nominale_txt, m.misurato_txt,
@@ -146,14 +155,24 @@ def costruisci(processi, *, titolo, dal, al, oggi=None) -> dict:
         manutenzioni.righe.append([_d(o.completed_on), tag[o.asset_id], o.plan.label, scadenza, rispetto, ", ".join(richiami)])
 
     # ── Interventi non programmati e valutazioni ─────────────────────────────
-    interventi = Tabella("Interventi non programmati", ["Data", "Macchina", "Intervento"], [0.13, 0.27, 0.6], vuoto="Nessun intervento nel periodo.")
-    lavori = [(timezone.localtime(w.closed_at).date(), w.asset_id, w.title) for w in
+    interventi = Tabella("Interventi non programmati", ["Data", "Macchina", "Intervento", "Rapporto"], [0.13, 0.25, 0.52, 0.1], vuoto="Nessun intervento nel periodo.")
+    lavori = [(timezone.localtime(w.closed_at).date(), w.asset_id, w.title, None) for w in
               WorkOrder.objects.filter(asset_id__in=ids, status=WorkOrder.STATUS_DONE, closed_at__date__range=(dal, al))
               if w.kind == WorkOrder.KIND_CORRECTIVE or w.origin == WorkOrder.ORIGIN_TICKET]
-    lavori += [(timezone.localtime(t.closed_at).date(), t.asset_id, f"{t.numero_ticket} {t.titolo}") for t in
+    lavori += [(timezone.localtime(t.closed_at).date(), t.asset_id, f"{t.numero_ticket} {t.titolo}", None) for t in
                ticket_straordinari().filter(asset_id__in=ids, closed_at__date__range=(dal, al))]
-    for giorno, asset_id, testo in sorted(lavori):
-        interventi.righe.append([_d(giorno), tag[asset_id], testo])
+    # I rapporti caricati nei Documenti sono spesso l'unica traccia dell'intervento: senza, il PDF
+    # direbbe «nessun intervento» al cliente. Quelli senza data si segnalano prima dell'invio.
+    senza_data = 0
+    for doc in AssetDocument.objects.filter(asset_id__in=ids, category=AssetDocument.CATEGORY_INTERVENTI).order_by("pk"):
+        quando = data_rapporto(doc)
+        if quando is None:
+            senza_data += 1
+        elif dal <= quando <= al:
+            lavori.append((quando, doc.asset_id, doc.original_name, doc))
+    for giorno, asset_id, testo, doc in sorted(lavori, key=lambda x: (x[0], x[1], x[2])):
+        richiamo = allega(f"Intervento {tag[asset_id]} del {_d(giorno)}", doc.file, doc.original_name) if doc else ""
+        interventi.righe.append([_d(giorno), tag[asset_id], testo, richiamo])
     valutazioni = Tabella("Cambi di stato della qualifica", ["Data", "Cambio", "Motivo"], [0.13, 0.42, 0.45])
     for s in (MpqStorico.objects.filter(processo__in=processi, evento__startswith="Macchina ", evento__contains="→",
                                         registrato_il__date__range=(dal, al)).order_by("registrato_il", "id")):
@@ -176,7 +195,7 @@ def costruisci(processi, *, titolo, dal, al, oggi=None) -> dict:
     tabelle = [stato, verifiche, *([strumenti] if strumenti.righe else []), manutenzioni, interventi,
                *([valutazioni] if valutazioni.righe else []), personale]
     return {"titolo": titolo, "dal": dal, "al": al, "oggi": oggi, "riepilogo": riepilogo, "tabelle": tabelle, "allegati": allegati,
-            "senza_rapporto": len(fatte) - con_rapporto}
+            "senza_rapporto": len(fatte) - con_rapporto, "interventi_senza_data": senza_data}
 
 
 def _accoda(corpo: bytes, allegati) -> tuple[bytes, list[Allegato]]:
