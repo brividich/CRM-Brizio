@@ -18,6 +18,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 - **Chi gestisce viene avvisato** delle nuove proposte, delle voci senza vice e dei responsabili assenti.
 - Migrazioni `checklist_operativa` 0010 e 0011 (spunta 15 mansioni storiche «Da riaccendere»); serve `collectstatic`. Test: `checklist_operativa/tests_riapertura.py`.
 
+### Anomalie: cercare le segnalazioni per controllore (29/12/2026)
+- **Vista «Per controllore»** in Gestione anomalie: chi ha inserito le anomalie, con aperte e da decidere; aprendo un OP dal gruppo si vedono solo le sue, con «Solo di … ✕» per rivederle tutte (`static/anomalie/js/src/gestione_anomalie.jsx`, `views.py`).
+- **Ricerca**: il nome del controllore si trova sia negli ordini sia nelle anomalie, in qualunque ordine di nome e cognome.
+- Guide aggiornate. Nessuna migrazione; al deploy `collectstatic`. Test: `anomalie/tests_controllori_op.py`.
+
 ### Anomalie: meno errori in inserimento (29/12/2026)
 - **Corretto «+ Nuova anomalia» dopo «Dal report CMM»**: riusava l'ultima misura del report credendola vuota, e la descrizione finiva sopra la misura di un'altra quota (`static/anomalie/js/src/apertura_segnalazione.jsx`). Le righe del report ora contano anche nel controllo dei S/N senza anomalia e nella bozza.
 - **Righe doppie**: avviso mentre si scrive a mano una quota già presa dal report sugli stessi S/N; al salvataggio «Togli le righe doppie e salva» o conferma. Le quote già inserite nel controllo si saltano reinserendo il report.
