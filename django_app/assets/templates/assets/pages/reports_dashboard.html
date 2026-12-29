@@ -157,12 +157,12 @@ body.theme-dark .rd-budget-status.missing{color:var(--text-light)}
       <div class="rd-kpi-value">{% if pm_kpi.has_compliance %}{{ pm_kpi.compliance_pct }}%{% else %}-{% endif %}</div>
       <span class="rd-empty">{{ pm_kpi.compliant_rules }}/{{ pm_kpi.applicable_rules }} asset in linea</span>
     </a>
-    {% if budget_in_uso %}<a class="rd-kpi" href="{{ budget_workorders_url }}" title="Fonte del dato: OdL eseguiti da inizio anno (il consuntivo e' la somma dei loro costi)">
+    {% if budget_in_uso %}<a class="rd-kpi" href="{{ budget_workorders_url }}" title="Fonte del dato: interventi eseguiti da inizio anno (il consuntivo e' la somma dei loro costi)">
       <div class="rd-kpi-label">Budget usato {{ budget_kpi.year }}</div>
       <div class="rd-kpi-value">{% if budget_kpi.has_percent %}{{ budget_kpi.percent_used }}%{% else %}-{% endif %}</div>
       <span class="rd-empty">{{ budget_kpi.actual_total }} / {{ budget_kpi.budget_total }} EUR</span>
     </a>{% endif %}
-    <a class="rd-kpi" href="{{ open_tickets_url }}" title="Ticket di manutenzione aperti sugli asset di questo ambito, più i vecchi ordini di lavoro non chiusi">
+    <a class="rd-kpi" href="{{ open_tickets_url }}" title="Ticket di manutenzione aperti sugli asset di questo ambito, più i vecchi interventi non chiusi">
       <div class="rd-kpi-label">Interventi aperti</div>
       <div class="rd-kpi-value">{{ open_count }}</div>
       <span class="as-link-subtle">Apri i ticket</span>
@@ -215,7 +215,7 @@ body.theme-dark .rd-budget-status.missing{color:var(--text-light)}
                     </td>{% endif %}
                     <td>
                       {% if row.workorders_url %}
-                        <a class="as-link-subtle" href="{{ row.workorders_url }}">OdL categoria</a>
+                        <a class="as-link-subtle" href="{{ row.workorders_url }}">Interventi categoria</a>
                       {% else %}
                         <span class="rd-empty">&mdash;</span>
                       {% endif %}

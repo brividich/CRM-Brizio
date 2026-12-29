@@ -131,10 +131,10 @@
 
   {% if open_workorders %}
     <section class="md-section">
-      <div class="md-section-head"><h2>Ordini di lavoro aperti</h2><span class="md-badge badge-muted">{{ open_workorders|length }}</span></div>
+      <div class="md-section-head"><h2>Interventi aperti</h2><span class="md-badge badge-muted">{{ open_workorders|length }}</span></div>
       <div class="md-scroll">
         <table class="md-table" data-fm-hide-search="1">
-          <thead><tr><th>OdL</th><th>Titolo</th><th class="md-right">Asset</th><th>Assegnato a</th><th>Aperto il</th></tr></thead>
+          <thead><tr><th>N.</th><th>Titolo</th><th class="md-right">Asset</th><th>Assegnato a</th><th>Aperto il</th></tr></thead>
           <tbody>
             {% for wo in open_workorders %}
               <tr>

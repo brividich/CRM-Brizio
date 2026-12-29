@@ -92,7 +92,7 @@ body.theme-dark .pz-warn { background:rgba(133,77,14,.2); color:#fde68a; }
       {% if iv.formazione %}
         {% if not proposte %}<div class="pz-sub" style="margin-top:8px">Nessun ingresso con il nome del docente o l'azienda dell'ente di formazione tra il {{ dal_al.0|date:"d/m" }} e il {{ dal_al.1|date:"d/m/Y" }}: se il docente ha scritto il nome in modo diverso al chiosco, collegalo a mano dal giorno.</div>{% endif %}
       {% elif not iv.fornitore %}
-        <div class="pz-sub" style="margin-top:8px">Nessuna ditta {{ iv.dove_la_ditta }}: collega a mano un ingresso del giorno{% if iv.puo_prendere_ditta %} (se la ditta si riconosce viene impostata{% if iv.tipo == "odl" %} sull'OdL, che diventa «Esterna»{% elif iv.tipo == "ticket" %} sul ticket{% endif %}){% endif %}, oppure parti da Fornitori → Accessi esterni → «Collega…».</div>
+        <div class="pz-sub" style="margin-top:8px">Nessuna ditta {{ iv.dove_la_ditta }}: collega a mano un ingresso del giorno{% if iv.puo_prendere_ditta %} (se la ditta si riconosce viene impostata{% if iv.tipo == "odl" %} sull'intervento, che diventa «Esterna»{% elif iv.tipo == "ticket" %} sul ticket{% endif %}){% endif %}, oppure parti da Fornitori → Accessi esterni → «Collega…».</div>
       {% endif %}
       {% if proposte %}
         <div class="pz-sez">{% if iv.formazione %}Ingressi del docente o dell'ente da collegare{% else %}Ingressi della ditta da collegare{% endif %} ({{ dal_al.0|date:"d/m" }} – {{ dal_al.1|date:"d/m/Y" }})</div>

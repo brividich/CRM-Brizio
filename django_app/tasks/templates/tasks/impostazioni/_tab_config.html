@@ -77,7 +77,7 @@
     <div class="ts-panel-head">
       <div class="ts-panel-title-wrap">
         <h2 class="ts-panel-title">Verifica disponibilita asset</h2>
-        <p class="ts-panel-subtitle">All'assegnazione di un asset a un'attivita, il portale verifica se nella finestra scelta esistono OdL aperti, verifiche periodiche, ticket manutenzione o altre attivita gia' pianificate su quello stesso asset.</p>
+        <p class="ts-panel-subtitle">All'assegnazione di un asset a un'attivita, il portale verifica se nella finestra scelta esistono interventi aperti, verifiche periodiche, ticket manutenzione o altre attivita gia' pianificate su quello stesso asset.</p>
       </div>
     </div>
     <div class="ts-panel-body">
@@ -88,11 +88,11 @@
         </div>
         <div class="ts-field ts-field-inline">
           <input type="checkbox" id="asset_conflict_block" name="asset_conflict_block" {% if cfg.asset_conflict_block %}checked{% endif %}>
-          <label for="asset_conflict_block">Blocca il salvataggio in presenza di conflitto bloccante (OdL aperto, asset in riparazione, sovrapposizione con altra attivita')</label>
+          <label for="asset_conflict_block">Blocca il salvataggio in presenza di conflitto bloccante (intervento aperto, asset in riparazione, sovrapposizione con altra attivita')</label>
         </div>
       </div>
       <div class="ts-note-box" style="margin-top:12px;">
-        Le verifiche periodiche e i ticket aperti restano sempre in stato <em>warning</em> (solo avviso). I conflitti con OdL aperti, asset in riparazione e sovrapposizioni temporali con altre attivita' sono considerati <em>bloccanti</em> e possono impedire il salvataggio quando l'opzione e' attiva.
+        Le verifiche periodiche e i ticket aperti restano sempre in stato <em>warning</em> (solo avviso). I conflitti con interventi aperti, asset in riparazione e sovrapposizioni temporali con altre attivita' sono considerati <em>bloccanti</em> e possono impedire il salvataggio quando l'opzione e' attiva.
       </div>
     </div>
     <div class="ts-panel-footer">

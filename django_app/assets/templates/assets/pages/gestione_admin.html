@@ -463,8 +463,8 @@ body.theme-dark .cat-preview::backdrop{background:rgba(15,23,42,.38)}
     </div>
     <div class="ga-hero-kpis">
       <a class="ga-hkpi kpi-link" href="{% url 'assets:asset_list' %}" title="Apri l’inventario: tutti gli asset"><div class="ga-hkpi-val">{{ total_assets }}</div><div class="ga-hkpi-label">Asset</div></a>
-      {% if odl_attivi or wo_by_status.OPEN %}<a class="ga-hkpi kpi-link" href="{% url 'assets:wo_list' %}?view=all" title="Apri l’elenco: tutti gli ordini di lavoro"><div class="ga-hkpi-val">{{ total_wo }}</div><div class="ga-hkpi-label">Work order</div></a>{% endif %}
-      {% if odl_attivi or wo_by_status.OPEN %}<a class="ga-hkpi ga-hkpi--accent kpi-link" href="{% url 'assets:wo_list' %}?status=OPEN" title="Apri l’elenco filtrato: OdL aperti"><div class="ga-hkpi-val">{{ wo_by_status.OPEN|default:0 }}</div><div class="ga-hkpi-label">OdL aperti</div></a>{% endif %}
+      {% if odl_attivi %}<a class="ga-hkpi kpi-link" href="{% url 'assets:wo_list' %}?view=all" title="Apri l’elenco: tutti gli interventi"><div class="ga-hkpi-val">{{ total_wo }}</div><div class="ga-hkpi-label">Work order</div></a>{% endif %}
+      {% if odl_attivi %}<a class="ga-hkpi ga-hkpi--accent kpi-link" href="{% url 'assets:wo_list' %}?status=OPEN" title="Apri l’elenco filtrato: interventi aperti"><div class="ga-hkpi-val">{{ wo_by_status.OPEN|default:0 }}</div><div class="ga-hkpi-label">Interventi aperti</div></a>{% endif %}
     </div>
   </div>
 
@@ -492,9 +492,9 @@ body.theme-dark .cat-preview::backdrop{background:rgba(15,23,42,.38)}
     <a class="kpi kpi-link" href="{% url 'assets:asset_list' %}?status=IN_STOCK" title="Apri l’elenco filtrato: asset in magazzino"><div class="kpi-label">In magazzino</div><div class="kpi-val">{{ assets_by_status.IN_STOCK|default:0 }}</div></a>
     <a class="kpi kpi-link" href="{% url 'assets:asset_list' %}?status=IN_REPAIR" title="Apri l’elenco filtrato: asset in riparazione"><div class="kpi-label">In riparazione</div><div class="kpi-val">{{ assets_by_status.IN_REPAIR|default:0 }}</div></a>
     <a class="kpi kpi-link" href="{% url 'assets:asset_list' %}?status=RETIRED" title="Apri l’elenco filtrato: asset dismessi"><div class="kpi-label">Dismessi</div><div class="kpi-val">{{ assets_by_status.RETIRED|default:0 }}</div></a>
-      {% if odl_attivi or wo_by_status.OPEN %}<a class="kpi kpi-link" href="{% url 'assets:wo_list' %}?view=all" title="Apri l’elenco: tutti gli ordini di lavoro"><div class="kpi-label">Work order totali</div><div class="kpi-val">{{ total_wo }}</div></a>{% endif %}
-      {% if odl_attivi or wo_by_status.OPEN %}<a class="kpi kpi-link" href="{% url 'assets:wo_list' %}?status=OPEN" title="Apri l’elenco filtrato: OdL aperti"><div class="kpi-label">WO aperti</div><div class="kpi-val">{{ wo_by_status.OPEN|default:0 }}</div></a>{% endif %}
-      {% if odl_attivi or wo_by_status.OPEN %}<a class="kpi kpi-link" href="{% url 'assets:wo_list' %}?status=DONE" title="Apri l’elenco filtrato: OdL chiusi (eseguiti)"><div class="kpi-label">WO chiusi</div><div class="kpi-val">{{ wo_by_status.DONE|default:0 }}</div></a>{% endif %}
+      {% if odl_attivi %}<a class="kpi kpi-link" href="{% url 'assets:wo_list' %}?view=all" title="Apri l’elenco: tutti gli interventi"><div class="kpi-label">Work order totali</div><div class="kpi-val">{{ total_wo }}</div></a>{% endif %}
+      {% if odl_attivi %}<a class="kpi kpi-link" href="{% url 'assets:wo_list' %}?status=OPEN" title="Apri l’elenco filtrato: interventi aperti"><div class="kpi-label">WO aperti</div><div class="kpi-val">{{ wo_by_status.OPEN|default:0 }}</div></a>{% endif %}
+      {% if odl_attivi %}<a class="kpi kpi-link" href="{% url 'assets:wo_list' %}?status=DONE" title="Apri l’elenco filtrato: interventi chiusi (eseguiti)"><div class="kpi-label">WO chiusi</div><div class="kpi-val">{{ wo_by_status.DONE|default:0 }}</div></a>{% endif %}
   </div>
 
   <div class="section-grid">
@@ -1153,7 +1153,7 @@ body.theme-dark .cat-preview::backdrop{background:rgba(15,23,42,.38)}
               <a class="cat-metric kpi-link" href="{{ row.kpi_links.assets }}" title="Apri l’elenco filtrato: asset di {{ row.category.label }}"><div class="cat-metric-label">Asset</div><div class="cat-metric-value">{{ row.asset_count }}</div></a>
               <a class="cat-metric kpi-link" href="{{ row.kpi_links.in_use }}" title="Apri l’elenco filtrato: asset in uso di {{ row.category.label }}"><div class="cat-metric-label">In uso</div><div class="cat-metric-value">{{ row.in_use_count }}</div></a>
               <a class="cat-metric kpi-link" href="{{ row.kpi_links.in_repair }}" title="Apri l’elenco filtrato: asset in riparazione di {{ row.category.label }}"><div class="cat-metric-label">Riparazione</div><div class="cat-metric-value">{{ row.in_repair_count }}</div></a>
-              <a class="cat-metric kpi-link" href="{{ row.kpi_links.wo_open }}" title="Apri l’elenco filtrato: OdL aperti di {{ row.category.label }}"><div class="cat-metric-label">OdL aperti</div><div class="cat-metric-value">{{ row.open_workorder_count }}</div></a>
+              {% if odl_attivi %}<a class="cat-metric kpi-link" href="{{ row.kpi_links.wo_open }}" title="Apri l’elenco filtrato: interventi aperti di {{ row.category.label }}"><div class="cat-metric-label">Interventi aperti</div><div class="cat-metric-value">{{ row.open_workorder_count }}</div></a>{% endif %}
               <a class="cat-metric kpi-link" href="#asset-category-fields" title="Vai ai campi dinamici qui sotto"><div class="cat-metric-label">Campi attivi</div><div class="cat-metric-value">{{ row.active_field_count }}/{{ row.field_count }}</div></a>
             </div>
 
@@ -1306,7 +1306,7 @@ body.theme-dark .cat-preview::backdrop{background:rgba(15,23,42,.38)}
             <div class="cat-preview-head">
               <div>
                 <h3 class="cat-preview-title">{{ row.category.label }}</h3>
-                <div class="muted-note">{{ row.asset_count }} asset collegati · {{ row.active_field_count }} campi attivi · {{ row.open_workorder_count }} OdL aperti</div>
+                <div class="muted-note">{{ row.asset_count }} asset collegati · {{ row.active_field_count }} campi attivi{% if odl_attivi %} · {{ row.open_workorder_count }} interventi aperti{% endif %}</div>
               </div>
               <button class="btn btn-secondary btn-sm" type="button" data-cat-dialog-close>Chiudi</button>
             </div>

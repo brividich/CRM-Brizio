@@ -193,7 +193,7 @@
       <div class="md-section-head"><h2>Esiti</h2></div>
       <div class="md-scroll">
         <table class="md-table pc-table-auto" data-fm-table-skip="1">
-          <thead><tr><th>Voce / punto / rilievo</th><th>Esito</th><th>Nota</th>{% if has_work_orders %}<th class="md-right">Ordine di lavoro</th>{% endif %}</tr></thead>
+          <thead><tr><th>Voce / punto / rilievo</th><th>Esito</th><th>Nota</th>{% if has_work_orders %}<th class="md-right">Intervento</th>{% endif %}</tr></thead>
           <tbody>
             {% for r in items %}{% include "assets/partials/periodic_check_result_row.html" %}{% endfor %}
             {% for r in points %}{% include "assets/partials/periodic_check_result_row.html" %}{% endfor %}

@@ -231,7 +231,7 @@ body.theme-dark .mc-token-val{color:var(--text,#0f172a)}
         <p class="mc-note" style="grid-column:1/-1">Confronta «Ore» nell'elenco qui sopra con il contaore sul display della CNC: se non tornano, cambia l'unità. Il contatore Ore si ricalcola subito dal valore letto (con una nota nello storico delle letture). Automatica: umati in ore, BasicDataSet in secondi.</p>
       </div>
       <fieldset class="mc-gruppo mc-avviso-ore">
-        <legend class="mc-meta">Avviso a ore (facoltativo): solo un avviso in questa pagina e nella scheda della macchina, niente scadenze né ordini di lavoro</legend>
+        <legend class="mc-meta">Avviso a ore (facoltativo): solo un avviso in questa pagina e nella scheda della macchina, niente scadenze né interventi</legend>
         <label>Ogni (ore di lavoro)<input type="text" name="avviso_ore_ogni" value="{{ form.avviso_ore_ogni }}" placeholder="500" inputmode="decimal" maxlength="12"></label>
         <label>Cosa fare<input type="text" name="avviso_ore_testo" value="{{ form.avviso_ore_testo }}" placeholder="Controllo mandrino" maxlength="120"></label>
         <label>Ultima volta fatto a (ore)<input type="text" name="avviso_ore_da" value="{{ form.avviso_ore_da }}" placeholder="vuoto = ore attuali" inputmode="decimal" maxlength="14"></label>

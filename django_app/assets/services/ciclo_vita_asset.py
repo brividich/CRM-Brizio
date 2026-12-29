@@ -30,7 +30,7 @@ _SENZA_STORICO = {
 
 # Nomi leggibili delle relazioni piu' frequenti (molti modelli non hanno verbose_name italiano).
 _ETICHETTE = {
-    "assets.WorkOrder": "ordini di lavoro",
+    "assets.WorkOrder": "interventi",
     "assets.MaintenanceOccurrence": "scadenze di manutenzione",
     "assets.MaintenancePlanAssignment": "piani di manutenzione applicati",
     "assets.AssetAdministrativeDeadline": "scadenze normative",

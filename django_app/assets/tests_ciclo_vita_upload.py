@@ -139,7 +139,7 @@ class AssetRetireDeleteTests(TestCase):
 
     def test_delete_is_blocked_when_asset_has_history(self):
         WorkOrder.objects.create(asset=self.asset, title="Sostituzione mandrino")
-        self.assertEqual(blocchi_eliminazione(self.asset), ["1 ordini di lavoro"])
+        self.assertEqual(blocchi_eliminazione(self.asset), ["1 interventi"])
         self.client.force_login(self.tech)
         with self._as_maintenance():
             body = self.client.get(self.url).content.decode("utf-8")

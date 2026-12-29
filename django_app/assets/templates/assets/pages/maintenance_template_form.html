@@ -67,7 +67,7 @@ body.theme-dark .mtf-cl-del{color:#94a3b8}
 
     <fieldset class="mtf-checklist">
       <legend>Procedura e controlli</legend>
-      <div class="as-help">Gli step vengono copiati in ogni OdL generato da questo tipo di attivita e registrano chi li completa e quando.</div>
+      <div class="as-help">Gli step vengono copiati in ogni intervento generato da questo tipo di attivita e registrano chi li completa e quando.</div>
       {{ checklist_formset.management_form }}
       {% if checklist_formset.non_form_errors %}
         <div class="as-error">{{ checklist_formset.non_form_errors }}</div>
@@ -93,7 +93,7 @@ body.theme-dark .mtf-cl-del{color:#94a3b8}
           {% endfor %}
         </tbody>
       </table>
-      <div class="as-help">Tipo "Misura": compila Unità e/o Min/Max per segnalare un valore fuori range. "Obbligatorio" blocca la chiusura dell'OdL finché lo step non è completo o saltato con motivazione.</div>
+      <div class="as-help">Tipo "Misura": compila Unità e/o Min/Max per segnalare un valore fuori range. "Obbligatorio" blocca la chiusura dell'intervento finché lo step non è completo o saltato con motivazione.</div>
       <div>
         <button type="button" class="btn btn-secondary" id="add-checklist-row">+ Aggiungi step</button>
       </div>

@@ -956,7 +956,7 @@ body.theme-dark .pv-back-link:hover{color:#93c5fd}
                             </div>
                           </div>
                           <div>
-                            {% if execution.url %}<a class="pv-history-link" href="{{ execution.url }}">OdL #{{ execution.workorder.display_number }}</a>{% endif %}
+                            {% if execution.url %}<a class="pv-history-link" href="{{ execution.url }}">Intervento n. {{ execution.workorder.display_number }}</a>{% endif %}
                           </div>
                         </div>
                       {% endfor %}
@@ -977,7 +977,7 @@ body.theme-dark .pv-back-link:hover{color:#93c5fd}
                       <input type="hidden" name="filter_window" value="{{ execution_window }}">
                       <div class="pv-record-full pv-record-heading">
                         <span class="woc-step">R</span>
-                        <div><h3>Registra esecuzione</h3><p>Un OdL chiuso viene creato per ogni asset selezionato.</p></div>
+                        <div><h3>Registra esecuzione</h3><p>Un intervento chiuso viene creato per ogni asset selezionato.</p></div>
                       </div>
                       <div class="pv-record-full">
                         <label>Asset coinvolti</label>
@@ -990,7 +990,7 @@ body.theme-dark .pv-back-link:hover{color:#93c5fd}
                             <label class="wof-sibling-item"><input type="checkbox" name="execution_asset_ids" value="{{ asset.id }}" checked>{{ asset.asset_tag }} - {{ asset.name }}</label>
                           {% endfor %}
                         </div>
-                        <div class="pv-help">L'esecuzione viene registrata su ogni asset selezionato (un intervento per asset). Se selezioni più asset, gli OdL creati insieme si numerano in serie (es. #342-1, #342-2).</div>
+                        <div class="pv-help">L'esecuzione viene registrata su ogni asset selezionato (un intervento per asset). Se selezioni più asset, gli interventi creati insieme si numerano in serie (es. #342-1, #342-2).</div>
                       </div>
                       <div>
                         <label>Data esecuzione</label>

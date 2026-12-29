@@ -493,7 +493,7 @@ body.theme-dark .qrl-tkt{border-color:var(--border)}
     </div>
   </div>
 
-  {# OdL aperti #}
+  {% if odl_attivi or open_workorders %}
   <div class="qrl-card">
     <div class="qrl-card-title">Interventi aperti{% if open_workorders %} ({{ open_workorders|length }}){% endif %}</div>
     <div class="qrl-card-body">
@@ -535,6 +535,7 @@ body.theme-dark .qrl-tkt{border-color:var(--border)}
       {% endif %}
     </div>
   </div>
+  {% endif %}
 
   {% comment %}
   Documenti — visibili anche dal QR pubblico (funzione voluta: il tecnico in

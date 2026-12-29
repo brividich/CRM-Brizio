@@ -3239,7 +3239,7 @@ def api_asset(request):
     if motivo:
         testo += f" — motivo: {motivo}"
     if odl_spostati:
-        testo += f" (spostati anche {len(odl_spostati)} OdL)"
+        testo += f" (spostati anche {len(odl_spostati)} interventi)"
     if doc_spostati:
         testo += f" (spostati anche {doc_spostati} documenti)"
     TicketCommento.objects.create(
@@ -4252,7 +4252,7 @@ def api_crea_workorder_da_ticket(request):
         return denied
 
     # Dal 22/12/2026 la straordinaria si gestisce nel ticket: gli OdL restano solo come storico.
-    return _json_err("Gli ordini di lavoro non si creano più: registra il lavoro nel ticket, in «Interventi».", status=410)
+    return _json_err("Registra il lavoro nel ticket, in «Interventi».", status=410)
 
 
 def _sla_orario_context() -> dict:

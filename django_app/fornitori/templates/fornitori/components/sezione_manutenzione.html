@@ -1,12 +1,12 @@
 {% if vuota %}
-<div class="ana-empty">Nessun contratto, piano, ordine di lavoro, ticket o ricambio collegato a questa ditta. Si riempie da solo quando la scegli in una manutenzione.</div>
+<div class="ana-empty">Nessun contratto, piano, intervento, ticket o ricambio collegato a questa ditta. Si riempie da solo quando la scegli in una manutenzione.</div>
 {% else %}
 <div class="fr-azioni">
   <a class="ana-btn ana-btn-ghost ana-btn-sm" href="{% url 'assets:maintenance_supplier_detail' fornitore.pk %}">Scheda manutenzione completa →</a>
 </div>
 {% url 'assets:maintenance_supplier_detail' fornitore.pk as url_scheda_man %}
 <div class="fr-kpis">
-  <a class="ana-metric kpi-link" href="{% if r.open_wos %}#fr-man-odl-aperti{% else %}{{ url_scheda_man }}{% endif %}" title="Apri l'elenco: ordini di lavoro aperti affidati a questa ditta"><div class="ana-metric-val">{{ r.open_wos|length }}</div><div class="ana-metric-label">OdL aperti</div></a>
+  <a class="ana-metric kpi-link" href="{% if r.open_wos %}#fr-man-odl-aperti{% else %}{{ url_scheda_man }}{% endif %}" title="Apri l'elenco: interventi aperti affidati a questa ditta"><div class="ana-metric-val">{{ r.open_wos|length }}</div><div class="ana-metric-label">Interventi aperti</div></a>
   <a class="ana-metric kpi-link" href="{{ url_scheda_man }}" title="Apri la scheda manutenzione della ditta: interventi conclusi negli ultimi 12 mesi"><div class="ana-metric-val">{{ r.closed_12m|length }}</div><div class="ana-metric-label">Interventi chiusi 12 mesi</div></a>
   <a class="ana-metric kpi-link" href="{{ url_scheda_man }}" title="Apri la scheda manutenzione della ditta: costo e copertura del dato negli ultimi 12 mesi">
     <div class="ana-metric-val">{% if r.costo_12m_coverage.rows %}€ {{ r.costo_12m|floatformat:0 }}{% else %}—{% endif %}</div>
@@ -21,9 +21,9 @@
 {% endif %}
 
 {% if r.open_wos %}
-<div class="fr-sez" id="fr-man-odl-aperti">Ordini di lavoro aperti</div>
+<div class="fr-sez" id="fr-man-odl-aperti">Interventi aperti</div>
 <div class="ana-table-wrap"><table class="ana-table" data-fm-table-skip="1" data-table-enhanced="0">
-  <thead><tr><th>OdL</th><th>Asset</th><th>Aperto il</th><th>Scadenza</th><th>Assegnato a</th></tr></thead>
+  <thead><tr><th>Interventi</th><th>Asset</th><th>Aperto il</th><th>Scadenza</th><th>Assegnato a</th></tr></thead>
   <tbody>{% for wo in r.open_wos %}
     <tr>
       <td><a class="fr-link" href="{% url 'assets:wo_view' wo.pk %}">{{ wo.title|default:wo.pk }}</a></td>

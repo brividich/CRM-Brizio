@@ -43,7 +43,7 @@
               <td>{{ m.get_kind_display }}</td>
               <td class="md-right">{% if m.kind == "OUT" %}−{% elif m.kind == "IN" %}+{% else %}={% endif %}{{ m.qty|floatformat:"-2" }} {{ part.unit }}</td>
               <td class="md-right">{{ m.stock_after|floatformat:"-2"|default:"—" }}</td>
-              <td>{% if m.work_order_id %}<a href="{% url 'assets:wo_view' m.work_order_id %}">Intervento</a> <span class="md-sub" style="display:inline">OdL n. {{ m.work_order_id }}</span>{% else %}—{% endif %}</td>
+              <td>{% if m.work_order_id %}<a href="{% url 'assets:wo_view' m.work_order_id %}">Intervento</a> <span class="md-sub" style="display:inline">n. {{ m.work_order_id }}</span>{% else %}—{% endif %}</td>
               <td>{{ m.note|default:"—" }}</td>
               <td>{% if m.user %}{% firstof m.user.get_full_name m.user.username %}{% else %}—{% endif %}</td>
             </tr>

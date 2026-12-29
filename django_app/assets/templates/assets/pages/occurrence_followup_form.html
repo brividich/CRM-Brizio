@@ -6,7 +6,7 @@
 
 {% block assets_shell_title %}Intervento di verifica su {% firstof occurrence.asset.asset_tag occurrence.asset.name %}{% endblock %}
 {% block assets_shell_subtitle %}
-  <p>Emerso durante «{{ occurrence.plan.label }}»{% if occurrence.work_order_id %} — ordine di lavoro #{{ occurrence.work_order_id }}{% endif %}.</p>
+  <p>Emerso durante «{{ occurrence.plan.label }}»{% if occurrence.work_order_id %} — intervento #{{ occurrence.work_order_id }}{% endif %}.</p>
 {% endblock %}
 
 {% block assets_shell_content %}
@@ -16,7 +16,7 @@
   <input type="hidden" name="checklist_item" value="{{ checklist_item_id|default:'' }}">
 
   <div class="md-preview">
-    L'intervento di verifica riguarda <strong>questo asset</strong>, non l'intero lotto dell'ordine di lavoro.
+    L'intervento di verifica riguarda <strong>questo asset</strong>, non l'intero lotto dell'intervento.
     La manutenzione programmata resta eseguibile e la sua periodicita' avanza lo stesso: «eseguita» e «problema risolto» sono due domande diverse.
   </div>
 

@@ -1804,7 +1804,7 @@ GUIDA = {
                       "misurato per ogni voce e calcola lo scostamento. Conforme = «Qualificata» fino a data + "
                       "frequenza; una sola voce fuori criterio = «Sospesa», con il periodo delle parti lavorate da "
                       "riesaminare (dall'ultima verifica conforme) e il pulsante «+ Non conformità»."),
-                ("p", "Una macchina qualificata passa da sola a «Da valutare» quando si chiude un OdL correttivo o da "
+                ("p", "Una macchina qualificata passa da sola a «Da valutare» quando si chiude un intervento correttivo o da "
                       "ticket (non le tarature) o quando l'asset va «In riparazione»; dismessa diventa «Non più usata "
                       "nel processo». Qualità riceve una mail e decide nella scheda: «Non incide» (torna qualificata "
                       "con la scadenza di prima) o «Serve la riqualifica» (sospesa fino a una verifica conforme)."),
@@ -1862,7 +1862,7 @@ GUIDA = {
                       "«Processi qualificati MOD.128 - Gestisci». Dopo l'aggiornamento del portale serve «Sincronizza permessi»."),
                 ("p", "Mail: «[MOD.128] Persone e macchine qualificate da sistemare» ogni lunedì alle 07:40 "
                       "(Automazioni › Pianificati, «mpq_qualifiche_scadenze»; dopo l'aggiornamento va installata con "
-                      "setup_q_schedules) e l'avviso «Macchine qualificate MOD.128 da valutare o sospese» quando un OdL o un cambio di "
+                      "setup_q_schedules) e l'avviso «Macchine qualificate MOD.128 da valutare o sospese» quando un intervento o un cambio di "
                       "stato dell'asset la rimette in discussione (Automazioni › Notifiche). Destinatari: quelli MOD.128 "
                       "dei timbri sospesi, modificabili da «Modifica» del flusso."),
             ],
@@ -3118,10 +3118,10 @@ GUIDA = {
         },
         {
             "sintomo": "Una macchina qualificata è passata a «Da valutare» senza che nessuno l'abbia toccata in MOD.128",
-            "perche": "è stato chiuso un OdL correttivo o da ticket su quell'asset, oppure l'asset è stato messo in "
+            "perche": "è stato chiuso un intervento correttivo o da ticket su quell'asset, oppure l'asset è stato messo in "
                       "riparazione (MT CN 07 §6, MT CN 69 §9).",
             "fare": [
-                "Apri la scheda della macchina: il motivo dice quale OdL. «Non incide» la riporta qualificata, "
+                "Apri la scheda della macchina: il motivo dice quale intervento. «Non incide» la riporta qualificata, "
                 "«Serve la riqualifica» la sospende fino a una verifica conforme.",
             ],
         },

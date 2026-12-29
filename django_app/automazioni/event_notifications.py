@@ -131,7 +131,7 @@ EVENT_NOTIFICATIONS: list[dict[str, str]] = [
         "label": "Macchine qualificate MOD.128 da valutare o sospese",
         "module": "Anagrafica HR",
         "trigger": (
-            "Una macchina qualificata passa a «Da valutare» (OdL non programmato chiuso, asset messo in "
+            "Una macchina qualificata passa a «Da valutare» (intervento non programmato chiuso, asset messo in "
             "riparazione) o viene sospesa da una verifica non conforme."
         ),
         "destinatari": "Destinatari MOD.128 configurati nel servizio (gli stessi dei timbri sospesi)",

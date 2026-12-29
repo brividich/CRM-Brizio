@@ -1254,7 +1254,7 @@ def maintenance_history(request: HttpRequest) -> HttpResponse:
             rows.append(
                 {
                     "source": "workorder",
-                    "source_label": "OdL",
+                    "source_label": "Interventi",
                     "date": workorder.closed_at or workorder.opened_at,
                     "title": workorder.title,
                     "asset": workorder.asset,
@@ -1298,7 +1298,7 @@ def maintenance_history(request: HttpRequest) -> HttpResponse:
                     if occ.completed_on else None,
                     "title": occ.plan.label,
                     "asset": occ.asset,
-                    "type_label": "Registrata senza OdL",
+                    "type_label": "Registrata sulla scadenza",
                     "status_label": "Eseguita",
                     "technician": (occ.completed_by.get_full_name() or occ.completed_by.username)
                     if occ.completed_by_id else "-",

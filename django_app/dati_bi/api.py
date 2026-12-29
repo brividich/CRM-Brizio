@@ -183,7 +183,7 @@ class OrdineLavoroOut(Schema):
         return obj.supplier.ragione_sociale if obj.supplier_id else None
 
 
-@api.get("/ordini-lavoro/", response=List[OrdineLavoroOut], summary="Ordini di lavoro (senza assegnatari)")
+@api.get("/ordini-lavoro/", response=List[OrdineLavoroOut], summary="Interventi (senza assegnatari)")
 @paginate(Pagina)
 def elenco_ordini_lavoro(request, dal: Optional[date] = None, al: Optional[date] = None, stato: str = ""):
     _richiede(request, "manutenzione")
@@ -213,7 +213,7 @@ class ManutenzioneEseguitaOut(Schema):
 
 
 @api.get("/manutenzioni/", response=List[ManutenzioneEseguitaOut],
-         summary="Manutenzioni eseguite: piani, ticket e vecchi ordini di lavoro")
+         summary="Manutenzioni eseguite: piani, ticket e vecchi interventi")
 @paginate(Pagina)
 def elenco_manutenzioni(request, dal: Optional[date] = None, al: Optional[date] = None):
     _richiede(request, "manutenzione")

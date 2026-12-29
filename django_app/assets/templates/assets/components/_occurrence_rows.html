@@ -69,7 +69,7 @@
                   {% else %}
                     Nessun assegnatario
                   {% endif %}
-                  · <a href="{% url 'assets:wo_view' occ.work_order_id %}">Intervento</a> <span class="md-sub" style="display:inline">OdL n. {{ occ.work_order_id }}</span>
+                  · <a href="{% url 'assets:wo_view' occ.work_order_id %}">Intervento</a> <span class="md-sub" style="display:inline">n. {{ occ.work_order_id }}</span>
                   {% if occ.execution_day_id %} · {{ occ.execution_day.execution_date|date:"d/m" }}{% endif %}
                 </span>
               {% else %}
@@ -151,7 +151,7 @@
           </td>
           <td class="md-nowrap">
             {% if occ.work_order_id %}
-              <a href="{% url 'assets:wo_view' occ.work_order_id %}">Intervento</a><span class="md-sub">OdL n. {{ occ.work_order_id }}</span>
+              <a href="{% url 'assets:wo_view' occ.work_order_id %}">Intervento</a><span class="md-sub">n. {{ occ.work_order_id }}</span>
               {% if occ.execution_day_id %}<span class="md-sub">{{ occ.execution_day.execution_date|date:"d/m" }}</span>{% endif %}
             {% else %}
               <span class="md-sub">Da pianificare</span>
