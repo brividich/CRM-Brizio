@@ -85,7 +85,7 @@ GUIDA = {
                       "il campo «Allegati» (mail, foto, report), che finiscono fra gli allegati dell'anomalia. Ogni riquadro allegati (segnalazione, decisione, qualità, finestre, pagine dal link della mail) accetta i file trascinati e quelli incollati con Ctrl+V dopo un clic nel riquadro. «In carico a me» mostra "
                       "solo gli OP e le anomalie che toccano a te (capocommessa, qualità, CAR segnalato, controllore a "
                       "cui sono chieste informazioni). Il link della mail fa lo stesso, con le stesse scelte (avanzamenti di "
-                      "Configurazione, «A quale CAR?», «Pezzi precedenti al benestare») e accetta allegati, anche .msg ed "
+                      "Configurazione, «A quale CAR?», «A chi chiedi le informazioni?», «Pezzi precedenti al benestare») e accetta allegati, anche .msg ed "
                       ".eml; un secondo link permette di rispondere alle richieste della qualità senza accesso."),
                 ("p", "La riga «In carico» del dettaglio dice a chi tocca l'anomalia. Capocommessa e CAR dell'OP, i CAR "
                       "segnalati e gli amministratori possono «Cambia incaricato»: scelgono la persona e l'anomalia "

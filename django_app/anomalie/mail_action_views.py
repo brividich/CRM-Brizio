@@ -113,6 +113,8 @@ def mail_action_view(request: HttpRequest, token: str) -> HttpResponse:
             "car_dell_op": _separa_nomi(op_car),
             "car_opzioni": _car_opzioni(op_car, anomalie_live),
             "cc_puo_chiudere": cc_puo_chiudere(),
+            "passa_a_opzioni": _passa_a_opzioni(op_id),
+            "info_da_qualita": _info_da_qualita(token_obj),
             "token": token_obj,
             "anomalie": anomalie_live,
             "gruppi": gruppi,
@@ -173,6 +175,7 @@ def _handle_post(request: HttpRequest, token_obj, anomalie_live: list[dict]) -> 
         from .segnalato_service import STATI_RISPOSTA, stato_canonico
         from .views import MSG_NOTA_STATO_IN_ATTESA, MSG_RISPOSTA_SENZA_STATO, _nota_con_stato_in_attesa
 
+        righe_live = {str(a.get("id")): a for a in anomalie_live}
         stato_live = {str(a.get("id")): str(a.get(_STATO_FIELD) or "") for a in anomalie_live}
         default_avanzamento = nuovo_avanzamento or _ACTION_TO_AVANZAMENTO.get(action, "")
         for anomalia_id, per_riga in aggiornamenti_per_id.items():
@@ -193,6 +196,11 @@ def _handle_post(request: HttpRequest, token_obj, anomalie_live: list[dict]) -> 
                     and not per_riga.get("chiudi_manuale") and stato_canonico(riga_avanzamento) in STATI_RISPOSTA):
                 return _render_error(
                     request, f"Anomalia #{anomalia_id}: {MSG_RISPOSTA_SENZA_STATO} Torna indietro e correggi.", "invalid",
+                )
+            if _manca_a_chi(token_obj, righe_live[str(anomalia_id)], per_riga, riga_avanzamento):
+                return _render_error(
+                    request, f"Anomalia #{anomalia_id}: scegli a chi chiedi le informazioni. Torna indietro e correggi.",
+                    "invalid",
                 )
             # Prima decisione «Azione di recupero»: si chiude solo con l'azione effettuata.
             # Con segnalazioni la chiusura è automatica: lì resta aperta senza errore.
@@ -300,6 +308,81 @@ def _avanzamenti_config() -> list[str]:
         return list(_AVANZAMENTI_DEFAULT)
 
 
+def _passa_a_opzioni(op_id: str) -> list[tuple[str, str]]:
+    """«A chi chiedi le informazioni?»: solo i ruoli dell'OP. La pagina è senza login,
+    quindi l'elenco delle persone non ci va («Altra persona…» resta in Gestione anomalie)."""
+    from .passa_a import RUOLI
+    from .views import _capo_car_di_op
+
+    capo, car = _capo_car_di_op(op_id)
+    nomi = {"cc": capo, "car_op": car}
+    return [(f"ruolo:{r}", f"{nome} · {nomi[r].strip()}" if (nomi.get(r) or "").strip() else nome) for r, nome in RUOLI]
+
+
+def _info_da_qualita(token_obj) -> bool:
+    """Risponde un referente RDC che non è il capocommessa dell'OP: con «In attesa di
+    ulteriori informazioni» l'anomalia torna al capocommessa, senza scegliere a chi."""
+    try:
+        from .views import _capo_car_di_op, _chiave_persona, _load_anomalie_lists
+
+        io = {_chiave_persona(v) for v in (token_obj.recipient_display, token_obj.recipient_email) if v}
+        referenti = {_chiave_persona(v) for v in ((_load_anomalie_lists() or {}).get("referenti_rdc") or []) if v}
+        if not io & referenti:
+            return False
+        capi = {_chiave_persona(n) for n in _separa_nomi(_capo_car_di_op(token_obj.op_id)[0])}
+        return not io & capi
+    except Exception:
+        logger.warning("mail_action: ruolo di chi risponde non letto", exc_info=True)
+        return False
+
+
+def _manca_a_chi(token_obj, anomalia: dict, per_riga: dict, avanzamento: str) -> bool:
+    """Stessa regola della pagina Gestione anomalie: «In attesa di ulteriori informazioni»
+    scelta dal capocommessa vuole sapere a chi le chiede."""
+    from .decisione_qualita import info_per_anomalie
+    from .passa_a import _norm, scelta_attiva
+    from .views import AVANZAMENTO_INFO_RICHIESTE
+
+    if _norm(avanzamento) != _norm(AVANZAMENTO_INFO_RICHIESTE) or per_riga.get("chiudi_manuale"):
+        return False
+    if _passa_a_di(per_riga) or _info_da_qualita(token_obj):
+        return False
+    info = info_per_anomalie([int(anomalia["id"])]).get(int(anomalia["id"]), {})
+    return not (info.get("richiesta_aperta") or scelta_attiva(anomalia, info))
+
+
+def _passa_a_di(per_riga: dict) -> str:
+    """Il ruolo scelto nel form; una persona non è ammessa dalla pagina senza login."""
+    from .passa_a import valida
+
+    dest = str(per_riga.get("passa_a") or "").strip()
+    return dest if dest.startswith("ruolo:") and valida(dest) else ""
+
+
+def _salva_passa_a_mail(request, token_obj, anomalia_id: int, dest: str, nota: str) -> None:
+    """«A chi chiedi le informazioni?» dal link: scheda, registro e avviso. Mai bloccante."""
+    from . import passa_a
+    from .mail_action_models import AnomaliaActionLog
+    from .qualita_service import get_or_create_scheda
+    from .qualita_views import _riga
+
+    try:
+        row = _riga(anomalia_id) or {}
+        scheda, _ = get_or_create_scheda(anomalia_id)
+        chi = token_obj.recipient_display or token_obj.recipient_email or "Capocommessa"
+        avanzamento = str(row.get("avanzamento") or "")
+        salvata = passa_a.salva(scheda, {"passa_a": dest}, avanzamento=avanzamento, chiusa=bool(row.get("chiudere")), chi=chi)
+        if not salvata:
+            return
+        _write_action_log(request=request, token_obj=token_obj, anomalie=[{"id": anomalia_id}], action="passa_a",
+                          note=f"Passa a {passa_a.etichetta(salvata)}", previous_status="", new_status=avanzamento,
+                          source=AnomaliaActionLog.Source.MAIL_ACTION)
+        passa_a.avvisa(local_id=anomalia_id, dest=salvata, chi=chi, nota=nota[:300],
+                       escludi=token_obj.recipient_legacy_user_id)
+    except Exception:
+        logger.warning("mail_action: «passa a» non salvato id=%s", anomalia_id, exc_info=True)
+
+
 def _separa_nomi(raw) -> list[str]:
     from .automazioni_service import separa_car_scelti
 
@@ -335,16 +418,21 @@ def _arricchisci_qualita(righe: list[dict]) -> None:
 
     for a in righe:
         a.update({"avanzamento_qualita": "", "note_qualita": "", "segnala_car": False, "segnalato_car": None,
-                  "car_segnalati": [], "richieste_cc": [], "richiesta_cc_aperta": False, "chiarimenti_aperti": False})
+                  "car_segnalati": [], "richieste_cc": [], "richiesta_cc_aperta": False, "chiarimenti_aperti": False, "passa_a_nome": ""})
     try:
         from .automazioni_service import separa_car_scelti
         from .quality_models import AnomaliaSchedaQualita
 
         ids = [int(a["id"]) for a in righe if a.get("id")]
         schede = {s["anomalia_id"]: s for s in AnomaliaSchedaQualita.objects.filter(anomalia_id__in=ids).values(
-            "anomalia_id", "avanzamento_qualita", "note_qualita", "segnala_car", "car_segnalati", "car_segnalati_il")}
+            "anomalia_id", "avanzamento_qualita", "note_qualita", "segnala_car", "car_segnalati", "car_segnalati_il",
+            "passa_a", "passa_a_nome", "passa_a_avanzamento")}
+        from .passa_a import etichetta, scelta_attiva
+
         for a in righe:
             sc = schede.get(int(a.get("id") or 0)) or {}
+            scelta = scelta_attiva(a, sc)
+            a["passa_a_nome"] = etichetta(scelta, sc.get("passa_a_nome") or "") if scelta else ""
             a["avanzamento_qualita"] = sc.get("avanzamento_qualita") or ""
             a["note_qualita"] = sc.get("note_qualita") or ""
             a["segnala_car"] = bool(sc.get("segnala_car"))
@@ -656,6 +744,8 @@ def _apply_dispositive(request, token_obj, anomalie_live, action, note, nuovo_av
                     sync_da_anomalia(int(anomalia_id))
             except Exception:
                 logger.warning("mail_action: scheda/tempi non aggiornati id=%s", anomalia_id, exc_info=True)
+            if toccata and _passa_a_di(per_riga):
+                _salva_passa_a_mail(request, token_obj, int(anomalia_id), _passa_a_di(per_riga), str(riga_note or ""))
         results.append({
             "id": anomalia_id,
             "ok": ok,
