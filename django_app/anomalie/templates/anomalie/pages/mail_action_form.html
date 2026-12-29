@@ -208,6 +208,14 @@
                     <option value="">— invariato —</option>
                   </select>
                 </div>
+                <div class="field-wide" id="passabox-{{ a.id }}" data-serve="{% if not info_da_qualita and not a.chiarimenti_aperti and not a.passa_a_nome %}1{% endif %}" hidden>
+                  <div class="field-label">A chi chiedi le informazioni?</div>
+                  <select class="field-select" id="passa-{{ a.id }}" onchange="onToggleChange({{ a.id }})">
+                    <option value="">{% if a.passa_a_nome %}Già passata a {{ a.passa_a_nome }}{% elif info_da_qualita %}Torna al capocommessa{% else %}Scegli…{% endif %}</option>
+                    {% for v, nome in passa_a_opzioni %}<option value="{{ v }}">{{ nome }}</option>{% endfor %}
+                  </select>
+                  <div class="field-label" style="margin-top:4px">Prende in carico l'anomalia con le tue note. Per un'altra persona usa Gestione anomalie.</div>
+                </div>
                 {% if a.numero_rdc %}
                 <div>
                   <div class="field-label">N° RDC (qualità)</div>
@@ -458,6 +466,12 @@
     var av = el('av-', id), box = el('passi-', id);
     return String((av && av.value) || (box ? box.dataset.statoSalvato : '') || '').trim();
   }
+  // «In attesa di ulteriori informazioni»: serve sapere a chi si chiedono.
+  function inAttesaInfo(id) { return statoCanonico(statoEffettivoDi(id)) === AVANZAMENTO_INFO.toLowerCase(); }
+  function mancaAChi(id) {
+    var box = el('passabox-', id), sel = el('passa-', id), chk = el('chiudi-', id);
+    return inAttesaInfo(id) && !!box && box.dataset.serve === '1' && !(sel && sel.value) && !(chk && chk.dataset.manuale === '1');
+  }
   function chiusuraAuto(id) {
     var box = el('passi-', id);
     return shouldAutoClose(spunta('rdc-', id), statoEffettivoDi(id), box ? box.dataset.numeroRdc : '',
@@ -515,6 +529,9 @@
     var cdet = el('chiudi-det-', id);
     if (cdet) cdet.textContent = auto ? 'Si chiude da sola con questa decisione.' : 'Chiude anche se mancano dei passi.';
 
+    var passaBox = el('passabox-', id);
+    if (passaBox) passaBox.hidden = !inAttesaInfo(id) || manuale;
+
     // «Segnalato» e cosa succede alla conferma
     var conCli = !!(seg && seg.checked), conTer = spunta('ter-', id), conCar = spunta('car-', id);
     var box = el('passi-', id);
@@ -530,12 +547,13 @@
       carBox.hidden = !conCar;
       var scelti = carScelti(id), cdetCar = el('car-det-', id);
       if (cdetCar) cdetCar.textContent = scelti.length
-        ? 'Alla conferma la mail «Segnala a CAR» va solo a: ' + scelti.join(', ') + ' (chi l'ha già ricevuta non la riceve di nuovo).'
+        ? 'Alla conferma la mail «Segnala a CAR» va solo a: ' + scelti.join(', ') + ' (chi l\'ha già ricevuta non la riceve di nuovo).'
         : 'Scegli almeno un CAR: senza scelta la segnalazione non parte.';
     }
       var attesa = STATI_RISPOSTA.indexOf(statoCanonico(statoEffettivoDi(id))) >= 0;
       var t = el('passi-t-', id);
       if (t) t.textContent = (auto || manuale) ? '✓ Alla conferma l\'anomalia si chiude'
+        : inAttesaInfo(id) ? 'Alla conferma resta in attesa delle informazioni'
         : (attesa ? 'Alla conferma resta in attesa della risposta' : 'Alla conferma passa alla qualità');
     }
 
@@ -698,6 +716,8 @@
       onToggleChange(aid);
       var a = document.getElementById('av-' + aid);
       if (a && av) a.value = av.value;
+      var p0 = el('passa-', id), p1 = el('passa-', aid);
+      if (p0 && p1) p1.value = p0.value;
       var t = document.getElementById('note-' + aid);
       if (t && note) t.value = note.value.trim();
       onToggleChange(aid);
@@ -748,6 +768,16 @@
       return;
     }
 
+    if (mancaAChi(id)) {
+      if (esito) {
+        esito.classList.add('visible', 'is-error');
+        esito.textContent = 'Scegli a chi chiedi le informazioni.';
+      }
+      var passaSel = el('passa-', id);
+      if (passaSel) passaSel.focus();
+      return;
+    }
+
     // Con altre anomalie scelte: prima il riepilogo, poi il salvataggio di tutte.
     var bersagli = daBlocco ? [] : bersagliDi(id);
     var selAmbito = document.getElementById('ambito-' + id);
@@ -760,6 +790,7 @@
     aggiornamenti[id] = {
       avanzamento: av.disabled ? '' : av.value,
       note: note ? note.value.trim() : '',
+      passa_a: inAttesaInfo(id) && !chiudiManuale ? (el('passa-', id) || { value: '' }).value : '',
 
       aprire_rdc: aprireRdc,
       segnalare: segnalare,
