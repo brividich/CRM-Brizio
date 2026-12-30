@@ -1,5 +1,5 @@
 {% extends "core/base.html" %}
-{% block title %}Audit esterno{% endblock %}
+{% block title %}{% if audit.is_self %}Self Audit LPT{% else %}Audit esterno{% endif %}{% endblock %}
 {% block extra_head %}{% include "sistema_gestione/components/_styles.html" %}{% include "core/components/_hub_formkit.html" %}
 <style>
 .est-box{ padding:16px 18px; display:grid; gap:14px; }
@@ -19,9 +19,9 @@ body.theme-dark .est-dl dt{ color:var(--text-light); }
 </style>{% endblock %}
 {% block content %}{% load sg_guida %}{% sg_menu %}{% sg_guida_link %}
 <div class="rc-wrap">
-  <a class="rc-back" href="{% url 'sistema_gestione:esterni_elenco' %}">← Certificazioni e audit esterni</a>
-  <div class="page-header"><div class="page-header-main"><div class="page-h">{{ audit.get_tipo_display }} · {{ audit.ente }}</div>
-    <div class="page-sub">{{ audit.periodo }}{% if audit.data_da_definire %} (data da definire){% endif %} · {{ audit.norme_sigle|join:", " }}{% if audit.certificazione %} · certificato {{ audit.certificazione }}{% endif %}</div></div>
+  {% if audit.is_self %}<a class="rc-back" href="{% url 'sistema_gestione:self_audit_elenco' %}">← Self Audit LPT</a>{% else %}<a class="rc-back" href="{% url 'sistema_gestione:esterni_elenco' %}">← Certificazioni e audit esterni</a>{% endif %}
+  <div class="page-header"><div class="page-header-main"><div class="page-h">{% if audit.is_self %}{{ audit.titolo }}{% else %}{{ audit.get_tipo_display }} · {{ audit.ente }}{% endif %}</div>
+    <div class="page-sub">{{ audit.periodo }}{% if audit.data_da_definire %} (data da definire){% endif %}{% if audit.norme_sigle %} · {{ audit.norme_sigle|join:", " }}{% endif %}{% if audit.certificazione %} · certificato {{ audit.certificazione }}{% endif %}</div></div>
     <div class="sg-actions">
       {% if audit.stato == "CHIUSO" %}<span class="sg-badge ok">Chiuso</span>{% elif audit.stato == "SVOLTO" %}<span class="sg-badge warn">Svolto</span>{% else %}<span class="sg-badge">Pianificato</span>{% endif %}
       {% if puo_modificare %}<a class="btn btn-secondary" href="{% url 'sistema_gestione:esterni_audit_modifica' audit.pk %}">Modifica</a>{% endif %}
@@ -31,23 +31,23 @@ body.theme-dark .est-dl dt{ color:var(--text-light); }
     <dl class="est-dl">
       {% if audit.ricorrenza_mesi %}<dt>Si ripete</dt><dd>{{ audit.get_ricorrenza_mesi_display }}</dd>{% endif %}
       {% if spostamenti %}<dt>Riprogrammazioni</dt><dd>{% for s in spostamenti %}{{ s }}: {{ s.motivo }} <span class="sg-muted">{{ s.creato_il|date:"d/m/Y" }}{% if s.utente %} · {% firstof s.utente.get_full_name s.utente.username %}{% endif %}</span>{% if not forloop.last %}<br>{% endif %}{% endfor %}</dd>{% endif %}
-      <dt>Auditor dell'ente</dt><dd>{{ audit.auditor|default:"—" }}</dd>
+      <dt>{% if audit.is_self %}Auditor del verbale{% else %}Auditor dell'ente{% endif %}</dt><dd>{{ audit.auditor|default:"—" }}</dd>
       <dt>Ambito</dt><dd>{{ audit.ambito|default:"—"|linebreaksbr }}</dd>
-      <dt>Esito</dt><dd>{{ audit.get_esito_display|default:"Non ancora registrato" }}</dd>
-      <dt>Piano azioni all'ente entro</dt><dd>{{ audit.risposta_entro|date:"d/m/Y"|default:"—" }}</dd>
+      {% if not audit.is_self %}<dt>Esito</dt><dd>{{ audit.get_esito_display|default:"Non ancora registrato" }}</dd>
+      <dt>Piano azioni all'ente entro</dt><dd>{{ audit.risposta_entro|date:"d/m/Y"|default:"—" }}</dd>{% endif %}
       <dt>Sintesi</dt><dd>{{ audit.sintesi|default:"—"|linebreaksbr }}</dd>
-      <dt>Rapporto dell'ente</dt><dd>{% if audit.rapporto %}<a href="{% url 'sistema_gestione:esterni_rapporto' audit.pk %}">{{ audit.rapporto_nome }}</a> <span class="sg-muted">SHA-256 {{ audit.rapporto_sha256|slice:":12" }}…</span>{% else %}Non caricato{% endif %}</dd>
+      <dt>{% if audit.is_self %}Verbale{% else %}Rapporto dell'ente{% endif %}</dt><dd>{% if audit.rapporto %}<a href="{% url 'sistema_gestione:esterni_rapporto' audit.pk %}">{{ audit.rapporto_nome }}</a> <span class="sg-muted">SHA-256 {{ audit.rapporto_sha256|slice:":12" }}…</span>{% else %}Non caricato{% endif %}</dd>
     </dl>
-    {% if puo_modificare %}
+    {% if puo_documenti %}
     <form method="post" enctype="multipart/form-data" action="{% url 'sistema_gestione:esterni_rapporto_carica' audit.pk %}" class="sg-inline-form">{% csrf_token %}
-      {{ rapporto_form.file }}<button class="btn btn-secondary" type="submit">{% if audit.rapporto %}Sostituisci il rapporto{% else %}Carica il rapporto{% endif %}</button>
+      {{ rapporto_form.file }}<button class="btn btn-secondary" type="submit">{% if audit.rapporto %}Sostituisci{% else %}Carica{% endif %} il {% if audit.is_self %}verbale{% else %}rapporto{% endif %}</button>
       <span class="sg-muted">PDF, cifrato e scaricabile solo da qui.</span>
     </form>
     {% endif %}
   </div>
 
   <h2 class="sg-section" id="fascicolo">Documenti dell'audit</h2>
-  <div class="rc-card est-box">{% include "sistema_gestione/components/_fascicolo.html" with puo_gestire_documenti=puo_modificare %}</div>
+  <div class="rc-card est-box">{% include "sistema_gestione/components/_fascicolo.html" with puo_gestire_documenti=puo_documenti %}</div>
 
   {% if controlli %}
   <h2 class="sg-section">Preparazione all'audit</h2>
@@ -68,7 +68,7 @@ body.theme-dark .est-dl dt{ color:var(--text-light); }
   {% endif %}
 
   <h2 class="sg-section">Rilievi ({{ rilievi|length }})</h2>
-  <div class="rc-card sg-table-scroll"><table class="sg-table"><thead><tr><th>N. MOD.174</th><th>Tipo</th><th>Rilievo</th><th>Requisito</th><th>Responsabile</th><th>Entro</th><th>Fase</th></tr></thead><tbody>
+  <div class="rc-card sg-table-scroll"><table class="sg-table"><thead><tr><th>N. MOD.174</th><th>Tipo</th><th>Rilievo</th><th>Requisito</th><th>Responsabile</th><th>Entro</th><th>Fase</th><th>CAR</th></tr></thead><tbody>
     {% for v in rilievi %}<tr>
       <td><a href="{% url 'registro_ofi:dettaglio' v.pk %}">{{ v.numero }}</a></td>
       <td>{% if v.tipo == "NC" %}<span class="sg-badge danger">NC</span>{% else %}<span class="sg-badge warn">OFI</span>{% endif %}</td>
@@ -76,10 +76,11 @@ body.theme-dark .est-dl dt{ color:var(--text-light); }
       <td>{% if v.responsabile %}{% firstof v.responsabile.get_full_name v.responsabile.username %}{% else %}—{% endif %}</td>
       <td>{% if v.is_scaduto %}<span class="sg-badge danger">{{ v.data_richiesta|date:"d/m/Y" }}</span>{% else %}{{ v.data_richiesta|date:"d/m/Y"|default:"—" }}{% endif %}</td>
       <td>{% if v.is_chiuso %}<span class="sg-badge ok">Chiuso</span>{% else %}{{ v.get_fase_display }}{% endif %}</td>
-    </tr>{% empty %}<tr><td colspan="7">Nessun rilievo registrato.</td></tr>{% endfor %}
+      <td>{% if v.car_procedurale %}<a href="{% url 'sistema_gestione:procedura_car' v.pk %}">{% if v.car_procedurale.chiusa_il %}Chiusa{% elif v.car_procedurale.approvata_il %}Approvata{% else %}Aperta{% endif %}</a>{% elif v.tipo == "NC" and not v.is_chiuso %}<a href="{% url 'sistema_gestione:procedura_car' v.pk %}">Apri la CAR</a>{% else %}—{% endif %}</td>
+    </tr>{% empty %}<tr><td colspan="8">Nessun rilievo registrato.</td></tr>{% endfor %}
   </tbody></table></div>
 
-  {% if rilievi %}
+  {% if rilievi and not audit.is_self %}
   <h2 class="sg-section">Piano azioni per l'ente</h2>
   <div class="rc-card est-box">
     <p class="sg-muted" style="margin:0">Il piano si compila dalle voci del Registro OFI: analisi e azione (PLAN), attuazione (DO), verifica (CHECK), responsabile e data. Scaricalo, invialo all'ente e registra la data di invio: il promemoria del lunedì si ferma.</p>
@@ -98,7 +99,7 @@ body.theme-dark .est-dl dt{ color:var(--text-light); }
   </div>
   {% endif %}
 
-  {% if puo_modificare %}
+  {% if puo_rilievi %}
   <h2 class="sg-section">Registra un rilievo</h2>
   {% if audit.data_da_definire %}<p class="sg-muted">Prima indica la data dell'audit con «Modifica».</p>{% else %}
   <form method="post" action="{% url 'sistema_gestione:esterni_rilievo' audit.pk %}" class="rc-card sg-form hub-form-stack">{% csrf_token %}
@@ -111,14 +112,16 @@ body.theme-dark .est-dl dt{ color:var(--text-light); }
       {% include "core/forms/_field.html" with field=rilievo_form.data_richiesta %}
     </div>
     <datalist id="processi-catalogo">{% for p in processi_catalogo %}<option value="{{ p }}"></option>{% endfor %}</datalist>
-    <p class="sg-muted">Il rilievo diventa una voce del Registro OFI (fonte «{{ audit.ente }}»): le NC come non conformità, NC maggiore con priorità alta; osservazioni e OFI come opportunità. La CAR si apre dalla voce.</p>
+    <p class="sg-muted">Il rilievo diventa una voce del Registro OFI (fonte «{% if audit.is_self %}{{ audit.titolo }}{% else %}{{ audit.ente }}{% endif %}»): le NC come non conformità, NC maggiore con priorità alta; osservazioni e OFI come opportunità.{% if rilievo_form.regola.apertura == "SEMPRE" %} Per ogni NC la CAR si apre da sola.{% elif rilievo_form.regola.apertura == "MAGGIORI" %} Per le NC maggiori la CAR si apre da sola.{% endif %}</p>
     <div class="sg-actions"><button class="btn" type="submit">Registra il rilievo</button></div>
   </form>{% endif %}
+  {% endif %}
 
+  {% if puo_chiudere %}
   <h2 class="sg-section">Chiusura</h2>
   <div class="rc-card est-box">
     {% if problemi_chiusura %}<p class="sg-muted">Per chiudere l'audit manca:</p><ul>{% for p in problemi_chiusura %}<li>{{ p }}</li>{% endfor %}</ul>
-    {% else %}<form method="post" action="{% url 'sistema_gestione:esterni_chiudi' audit.pk %}">{% csrf_token %}<button class="btn" type="submit" data-hub-confirm="Chiudere l'audit esterno? Dopo la chiusura non si aggiungono rilievi.">Chiudi l'audit</button></form>{% endif %}
+    {% else %}<form method="post" action="{% url 'sistema_gestione:esterni_chiudi' audit.pk %}">{% csrf_token %}<button class="btn" type="submit" data-hub-confirm="Chiudere l'audit? Dopo la chiusura non si aggiungono rilievi.">Chiudi l'audit</button></form>{% endif %}
   </div>
   {% endif %}
 </div>

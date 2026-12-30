@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Audit: CAR e Self Audit LPT si decidono in Impostazioni (30/12/2026)
+- **Impostazioni degli audit a schede** (`sistema_gestione/impostazioni_views.py`): «CAR» con i termini di contenimento, analisi e chiusura, la decorrenza e quando si apre la CAR, generali o per singolo cliente; «Chi fa cosa» con ruoli dell'organigramma, ruoli del portale o persone; «Deleghe» con date e revoca. Senza scelte vale la MT CN 11 e i permessi di oggi.
+- **CAR**: termine e data del contenimento, regola applicata in vista, approvazione, proroga e chiusura affidabili a persone diverse, solleciti e Scadenzario anche sul contenimento. Cambiare una regola non sposta le CAR aperte.
+- **Self Audit LPT** in «Audit interni»: pianificazione e ricorrenza, checklist e verbale PDF, rilievi nel MOD.174, chiusura con CAR approvate. Fuori dai conteggi di clienti ed enti.
+- Migrazione `sistema_gestione` 0030; nessun `collectstatic`. Test: `sistema_gestione/tests_car_self_audit.py`.
+
 ### Audit: i requisiti cambiati nel MOD.133 vanno riverificati (29/12/2026)
 - **«Checklist audit» su ogni riga del MOD.133** (specifica in validità): collega il requisito alla domanda della checklist, o crea la domanda che manca in una nuova revisione da attivare (`sistema_gestione/requisiti_views.py`, `services/requisiti.py`).
 - **«Da riverificare»** in checklist, preparazione, scheda audit e verifica, finché un audit si chiude con un esito; la riga del MOD.133 mostra poi audit ed esito. Nessuna voce nel MOD.174.

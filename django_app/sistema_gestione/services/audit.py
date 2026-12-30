@@ -499,6 +499,8 @@ def sincronizza_ofi(esito: AuditEsito):
     esito.save(update_fields=["ofi", "updated_at"])
     from gestione_specifiche.registro_ofi import registra_evento
     registra_evento(voce, "CREATA", a=voce.get_fase_display(), nota=f"Dal rilievo dell'audit {audit.numero}")
+    from .regole_car import apri_se_prevista
+    apri_se_prevista(voce, gravita=esito.gravita)
     return voce
 
 
@@ -559,11 +561,17 @@ CHIAVE_CHIUSURA_CAR = "sistema_gestione.audit_chiusura_richiede_car_approvate"
 def problemi_chiusura_audit(audit: Audit) -> list[str]:
     if not chiusura_richiede_car_approvate():
         return []
+    from .regole_car import generale
+
+    # «Da sola per le NC maggiori»: per le minori la CAR si decide caso per caso e non blocca la chiusura.
+    solo_maggiori = generale().apertura == "MAGGIORI"
     problemi = []
     for esito in audit.esiti.filter(esito=AuditEsito.ESITO_NC).select_related("ofi", "ofi__car_procedurale"):
         car = getattr(esito.ofi, "car_procedurale", None) if esito.ofi_id else None
         if not esito.ofi_id:
             problemi.append(f"{esito.clausola_effettiva}: la NC non è nel Registro OFI.")
+        elif car is None and solo_maggiori and esito.gravita != AuditEsito.GRAVITA_MAGGIORE:
+            continue
         elif car is None:
             problemi.append(f"{esito.clausola_effettiva}: apri la CAR della NC n. {esito.ofi.numero}.")
         elif not car.approvata_il:

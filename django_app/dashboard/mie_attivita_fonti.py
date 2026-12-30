@@ -334,12 +334,13 @@ def _car(user) -> list[dict]:
     for c in (AzioneCorrettivaAudit.objects.filter(responsabile=user, chiusa_il__isnull=True)
               .select_related("registro").order_by("data_richiesta")[:MAX_PER_FONTE]):
         analisi = c.analizzata_il is None
-        due = c.scadenza_analisi if analisi else c.scadenza_chiusura
+        contenimento = c.contenimento_in_attesa
+        due = c.contenimento_entro if contenimento else c.scadenza_analisi if analisi else c.scadenza_chiusura
         out.append({
             "code": "CAR",
             "title": f"{c.registro}" + (f" · {c.registro.opportunita[:100]}" if c.registro.opportunita else ""),
-            "meta": _meta("analisi da fare" if analisi else "da chiudere", _entro(due)),
-            "status": "Analisi" if analisi else "In corso",
+            "meta": _meta("contenimento da attuare" if contenimento else "analisi da fare" if analisi else "da chiudere", _entro(due)),
+            "status": "Contenimento" if contenimento else "Analisi" if analisi else "In corso",
             "due": due,
             "url": _url("sistema_gestione:procedura_car", c.registro_id),
         })

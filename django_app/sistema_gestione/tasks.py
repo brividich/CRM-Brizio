@@ -49,7 +49,7 @@ def _email_rsgi() -> list[str]:
 
 
 def ritardi_car(oggi=None) -> list[dict]:
-    """CAR aperte in ritardo: analisi oltre 1 mese, chiusura oltre scadenza o proroga,
+    """CAR aperte in ritardo: contenimento e analisi oltre il termine, chiusura oltre scadenza o proroga,
     verifica di efficacia programmata e non eseguita."""
     from .models import AuditVerificaEfficacia, AzioneCorrettivaAudit
 
@@ -57,6 +57,8 @@ def ritardi_car(oggi=None) -> list[dict]:
     out = []
     for car in AzioneCorrettivaAudit.objects.filter(chiusa_il__isnull=True).select_related("registro", "responsabile__profile"):
         motivi = []
+        if car.contenimento_in_attesa and oggi > car.contenimento_entro:
+            motivi.append(("contenimento", car.contenimento_entro))
         if not car.analizzata_il and oggi > car.scadenza_analisi:
             motivi.append(("analisi", car.scadenza_analisi))
         if oggi > car.scadenza_chiusura:
@@ -79,7 +81,7 @@ def ritardi_car(oggi=None) -> list[dict]:
     return out
 
 
-_TESTO = {"analisi": "analisi delle cause scaduta il {d}", "chiusura": "chiusura scaduta il {d}",
+_TESTO = {"contenimento": "contenimento scaduto il {d}", "analisi": "analisi delle cause scaduta il {d}", "chiusura": "chiusura scaduta il {d}",
           "efficacia": "verifica di efficacia prevista il {d}"}
 
 

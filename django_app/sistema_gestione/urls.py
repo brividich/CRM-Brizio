@@ -7,6 +7,7 @@ from . import guida
 from . import audit_views, views, processi_views, automation_views, programma_views, report_views, miei_rilievi_views
 from . import esterni_views
 from . import fascicolo_views
+from . import impostazioni_views
 from . import isms_views
 from . import checklist_views
 from . import requisiti_views
@@ -46,7 +47,13 @@ urlpatterns = [
     path("audit/cicli/", programma_views.cicli, name="programma_cicli"),
     path("audit/cicli/<int:pk>/", programma_views.ciclo_dettaglio, name="programma_ciclo"),
     path("audit/calendario/", programma_views.calendario, name="audit_calendario"),
-    path("audit/impostazioni/", programma_views.impostazioni, name="audit_impostazioni"),
+    path("audit/impostazioni/", impostazioni_views.impostazioni, name="audit_impostazioni"),
+    path("audit/impostazioni/car/nuova/", impostazioni_views.regola_modifica, name="audit_impostazioni_regola_nuova"),
+    path("audit/impostazioni/car/<int:pk>/", impostazioni_views.regola_modifica, name="audit_impostazioni_regola"),
+    path("audit/impostazioni/car/<int:pk>/togli/", impostazioni_views.regola_elimina, name="audit_impostazioni_regola_elimina"),
+    path("audit/impostazioni/deleghe/<int:pk>/revoca/", impostazioni_views.delega_revoca, name="audit_impostazioni_delega_revoca"),
+    path("audit/self-lpt/", esterni_views.self_elenco, name="self_audit_elenco"),
+    path("audit/self-lpt/nuovo/", esterni_views.audit_modifica, {"self_lpt": True}, name="self_audit_nuovo"),
     path("audit/programmi/<int:pk>/respingi/", programma_views.programma_rifiuta, name="programma_rifiuta"),
     path("audit/<int:pk>/deroga-indipendenza/approva/", programma_views.audit_approva_deroga, name="audit_approva_deroga"),
     path("audit/<int:pk>/annulla/", programma_views.audit_annulla, name="audit_annulla"),

@@ -1,0 +1,77 @@
+{% extends "core/base.html" %}
+{% block title %}{{ page_title }}{% endblock %}
+{% block extra_head %}{% include "sistema_gestione/components/_styles.html" %}{% include "core/components/_hub_formkit.html" %}
+<style>
+.sg-imp-card{padding:18px;margin-top:14px;display:grid;gap:14px;max-width:1080px}
+.sg-imp-card h2{margin:0;font-size:var(--fs-md);color:var(--text)}
+.sg-imp-card p{margin:4px 0 0}
+.sg-imp-testa{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.sg-imp-termini{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 18px}
+.sg-imp-termini .hub-field{align-content:start}
+.sg-imp-termini label{min-height:18px}
+.sg-imp-durata{display:grid;grid-template-columns:90px minmax(0,1fr);gap:8px}
+.sg-imp-durata input,.sg-imp-durata select{width:100%;min-width:0}
+.sg-imp-riga{display:grid;grid-template-columns:260px minmax(0,1fr);gap:6px 18px;padding-top:14px;border-top:1px solid var(--border)}
+.sg-imp-riga>label{font-weight:700;font-size:var(--fs-sm);color:var(--text);padding-top:9px}
+.sg-imp-riga>div{min-width:0}
+.sg-imp-riga select{width:100%}
+.sg-imp-scoperto{color:var(--danger);font-size:var(--fs-xs);font-weight:700}
+.sg-imp-ereditato{color:var(--text-light)}
+@media (max-width:760px){.sg-imp-termini,.sg-imp-riga{grid-template-columns:minmax(0,1fr)}.sg-imp-riga>label{padding-top:0}}
+/* ── Tema scuro: gemello generato da tools/gen_dark_block.py (non modificare a mano) ── */
+body.theme-dark .sg-imp-scoperto{color:#fca5a5}
+</style>{% endblock %}
+{% block content %}{% load sg_guida %}{% sg_menu %}{% sg_guida_link %}
+<div class="rc-wrap">
+  {% if form_eccezione %}<a class="rc-back" href="{% url 'sistema_gestione:audit_impostazioni' %}?scheda=car#eccezioni">← Impostazioni CAR</a>{% endif %}
+  <div class="page-header"><div class="page-header-main"><div class="page-h">{% if form_eccezione %}{% if oggetto %}CAR: {{ oggetto.ente }}{% else %}CAR: nuovo cliente o ente{% endif %}{% else %}{{ page_title }}{% endif %}</div></div></div>
+  {% if not form_eccezione %}<div class="sg-actions" role="group" aria-label="Schede delle impostazioni">{% for codice, nome in schede %}<a class="btn{% if codice != scheda %} btn-secondary{% endif %}"{% if codice == scheda %} aria-current="true"{% endif %} href="?scheda={{ codice }}">{{ nome }}</a>{% endfor %}</div>{% endif %}
+
+  {% if form_eccezione %}
+  <form method="post" class="rc-card sg-imp-card">{% csrf_token %}
+    {% include "core/forms/_field.html" with field=form_eccezione.ente %}
+    <datalist id="enti-noti">{% for e in enti_noti %}<option value="{{ e }}"></option>{% endfor %}</datalist>
+    {% include "sistema_gestione/components/_regola_campi.html" with form=form_eccezione %}
+    <div class="sg-actions"><button class="btn" type="submit">Salva</button><a class="btn btn-secondary" href="{% url 'sistema_gestione:audit_impostazioni' %}?scheda=car#eccezioni">Annulla</a></div>
+  </form>
+
+  {% elif scheda == "generali" %}
+  <form method="post" class="rc-card sg-imp-card">{% csrf_token %}
+    <div class="sg-form-grid">{% for field in form.visible_fields %}{% include "core/forms/_field.html" with field=field %}{% endfor %}</div>
+    <div class="sg-actions"><button class="btn" type="submit">Salva</button></div>
+  </form>
+
+  {% elif scheda == "car" %}
+  <form method="post" class="rc-card sg-imp-card">{% csrf_token %}<input type="hidden" name="azione" value="regola">
+    <h2>Regola generale</h2>
+    {% include "sistema_gestione/components/_regola_campi.html" with form=form_regola %}
+    <div class="sg-actions"><button class="btn" type="submit">Salva la regola</button><span class="sg-muted">Le CAR già aperte non cambiano.</span></div>
+  </form>
+  <section class="rc-card sg-imp-card" id="eccezioni">
+    <div class="sg-imp-testa"><h2>Clienti ed enti con regole proprie</h2><a class="btn btn-secondary" href="{% url 'sistema_gestione:audit_impostazioni_regola_nuova' %}">Aggiungi cliente o ente</a></div>
+    {% if eccezioni %}<div class="sg-table-scroll"><table class="sg-table"><thead><tr><th>Cliente o ente</th><th>Contenimento</th><th>Analisi</th><th>Chiusura</th><th>I termini partono</th><th>La CAR si apre</th><th></th></tr></thead><tbody>
+      {% for r in eccezioni %}<tr><td><strong>{{ r.regola.ente }}</strong></td>{% for t in r.termini %}<td{% if t.ereditato %} class="sg-imp-ereditato" title="Dalla regola generale"{% endif %}>{{ t.testo }}</td>{% endfor %}
+        <td{% if r.decorrenza.ereditato %} class="sg-imp-ereditato" title="Dalla regola generale"{% endif %}>{{ r.decorrenza.testo }}</td><td{% if r.apertura.ereditato %} class="sg-imp-ereditato" title="Dalla regola generale"{% endif %}>{{ r.apertura.testo }}</td>
+        <td><div class="sg-actions"><a class="btn btn-secondary" href="{% url 'sistema_gestione:audit_impostazioni_regola' r.regola.pk %}">Modifica</a><form method="post" action="{% url 'sistema_gestione:audit_impostazioni_regola_elimina' r.regola.pk %}">{% csrf_token %}<button class="btn btn-secondary" type="submit" data-hub-confirm="Togliere la regola di {{ r.regola.ente }}? Varrà la regola generale.">Togli</button></form></div></td></tr>{% endfor %}
+    </tbody></table></div>{% else %}<p class="sg-muted">Nessuna: per tutti vale la regola generale.</p>{% endif %}
+  </section>
+  {% include "sistema_gestione/components/_incarichi.html" %}
+
+  {% elif scheda == "self" %}
+  {% include "sistema_gestione/components/_incarichi.html" %}
+
+  {% else %}
+  <form method="post" class="rc-card sg-imp-card">{% csrf_token %}
+    <h2>Nuova delega</h2>
+    <div class="sg-form-grid">{% for field in form.visible_fields %}{% if field.name == "motivo" %}<div class="full">{% include "core/forms/_field.html" with field=field %}</div>{% else %}{% include "core/forms/_field.html" with field=field %}{% endif %}{% endfor %}</div>
+    <div class="sg-actions"><button class="btn" type="submit">Registra la delega</button></div>
+  </form>
+  <section class="rc-card sg-imp-card"><h2>Deleghe</h2>
+    {% if deleghe %}<div class="sg-table-scroll"><table class="sg-table"><thead><tr><th>Persona</th><th>Funzione</th><th>Dal</th><th>Al</th><th>Motivo</th><th>Stato</th><th></th></tr></thead><tbody>
+      {% for r in deleghe %}<tr><td>{% firstof r.delega.delegato.get_full_name r.delega.delegato.username %}</td><td>{{ r.funzione }}</td><td>{{ r.delega.dal|date:"d/m/Y" }}</td><td>{{ r.delega.al|date:"d/m/Y"|default:"fino alla revoca" }}</td><td>{{ r.delega.motivo|default:"—" }}</td>
+        <td><span class="sg-badge{% if r.stato == 'In corso' %} ok{% endif %}">{{ r.stato }}</span></td><td>{% if r.revocabile %}<form method="post" action="{% url 'sistema_gestione:audit_impostazioni_delega_revoca' r.delega.pk %}">{% csrf_token %}<button class="btn btn-secondary" type="submit" data-hub-confirm="Revocare la delega?">Revoca</button></form>{% endif %}</td></tr>{% endfor %}
+    </tbody></table></div>{% else %}<p class="sg-muted">Nessuna delega registrata.</p>{% endif %}
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

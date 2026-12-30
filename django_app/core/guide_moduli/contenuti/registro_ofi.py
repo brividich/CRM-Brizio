@@ -37,7 +37,7 @@ GUIDA = {
                 ("ul", [
                     "Audit interni: ogni OFI o NC registrata in «Compila verifica» crea la voce; la scheda della voce porta "
                     "al rilievo dell'audit.",
-                    "Audit degli enti: ogni rilievo dell'audit esterno è una voce con fonte l'ente.",
+                    "Audit degli enti e Self Audit LPT: ogni rilievo è una voce con fonte l'ente o «Self Audit LPT».",
                     "Specifiche: le righe MOD.133 con impatto creano la voce.",
                     "Catalogo processi: la voce si lega al processo quando il «Processo/area» lo indica (codice, nome o "
                     "«codice - nome») o scegliendo «Processo del catalogo». La scheda del processo ha la scheda «OFI / NC» "

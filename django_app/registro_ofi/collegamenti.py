@@ -11,7 +11,7 @@ from django.urls import NoReverseMatch, reverse
 # Etichette dell'origine per modulo, mostrate nella dashboard e nei filtri.
 ORIGINI = (
     ("audit_interno", "Audit interni"),
-    ("audit_esterno", "Audit degli enti"),
+    ("audit_esterno", "Audit degli enti e Self Audit"),
     ("mod133", "Specifiche / MOD.133"),
     ("incidente", "Segnalazioni di sicurezza"),
     ("suggerimento", "Suggestion Corner"),
@@ -52,7 +52,7 @@ def origine(voce) -> dict | None:
         return {"tipo": tipo, "etichetta": f"Rilievo dell'audit {audit.numero}" + (f" · § {clausola}" if clausola else ""),
                 "url": _url("sistema_gestione:audit_dettaglio", audit.pk, ancora=f"esito-{oggetto.pk}")}
     if tipo == "audit_esterno" and oggetto is not None:
-        return {"tipo": tipo, "etichetta": f"Rilievo dell'ente: {oggetto}",
+        return {"tipo": tipo, "etichetta": f"Rilievo {'del' if oggetto.is_self else 'dell’ente:'} {oggetto}",
                 "url": _url("sistema_gestione:esterni_audit", oggetto.pk)}
     if tipo == "mod133" and oggetto is not None:
         specifica = oggetto.mod133.specifica

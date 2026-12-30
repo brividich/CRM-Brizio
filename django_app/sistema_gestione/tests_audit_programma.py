@@ -8,7 +8,7 @@ from django.utils import timezone
 
 from core.models import SiteConfig
 
-from . import programma_views
+from . import impostazioni_views, programma_views
 from .audit_forms import AuditForm, AuditorForm
 from .models import Audit, AuditEsito, CellaProgramma, CicloAudit, ProgrammaAudit, Processo, RigaProgramma
 from .services import audit as service
@@ -181,11 +181,11 @@ class Iso14001Tests(AuditBase):
         self.assertIn("ISO 14001: 6.1.2", form.cleaned_data["punti_norma"])
         self.assertIn("ISO 14001:2015", Audit(iso14001=True).norme_label)
 
-    @patch("sistema_gestione.programma_views._has_perm", return_value=True)
+    @patch("sistema_gestione.impostazioni_views._has_perm", return_value=True)
     def test_impostazioni_salvate_e_tracciate(self, _perm):
         dati = {"sistema_gestione__audit_chiusura_richiede_car_approvate": "", "sistema_gestione__car_escalation_giorni": "20",
                 "sistema_gestione__audit_email_rsgi": "rsgi@example.test"}
-        programma_views.impostazioni(_request(self.direzione, data=dati))
+        impostazioni_views.impostazioni(_request(self.direzione, data=dati))
         self.assertEqual(SiteConfig.get("sistema_gestione.audit_chiusura_richiede_car_approvate"), "0")
         self.assertEqual(SiteConfig.get("sistema_gestione.car_escalation_giorni"), "20")
         self.assertFalse(service.chiusura_richiede_car_approvate())

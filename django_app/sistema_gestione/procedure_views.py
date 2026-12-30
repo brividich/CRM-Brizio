@@ -10,7 +10,7 @@ from gestione_specifiche.models import RegistroOFI
 from .models import Audit, AuditPreparazione, AzioneCorrettivaAudit, RilevazioneKpi, AuditEsito, AuditVerificaEfficacia
 from .procedure_forms import PreparazioneForm, CarForm, ProrogaForm, KpiForm
 from .requisiti_views import puo_vedere_specifiche
-from .services import requisiti
+from .services import incarichi, regole_car, requisiti
 from .services.audit_automation import stato_efficacia
 from .services.procedure import problemi_chiusura_car, risultato_kpi
 from .audit_views import _assigned_executor
@@ -85,14 +85,24 @@ def car(request, pk):
         (oggetto.pk and oggetto.responsabile_id == request.user.pk)
         or AuditEsito.objects.filter(ofi=registro, responsabile_azione_id=request.user.pk).exists()
     )
-    if not (consulta or responsabile):
+    # Chi approva, proroga e chiude si sceglie nelle Impostazioni; il reparto LPT gestisce le CAR dei suoi Self Audit.
+    approva, puo_prorogare, puo_chiudere = (incarichi.puo(request, c) for c in incarichi.CAR)
+    audit = regole_car.audit_di(registro)
+    da_self = bool(audit and audit.is_self)
+    if not (consulta or responsabile or approva or puo_prorogare or puo_chiudere
+            or (da_self and incarichi.puo_una(request, incarichi.SELF))):
         return _nega(request, "Accesso non consentito.")
-    approva = _has_perm(request, PERM_AUDIT_APPROVA)
-    modifica = _has_perm(request, PERM_AUDIT_EDIT) or approva or (oggetto.pk and oggetto.responsabile_id == request.user.pk)
+    prepara = (_has_perm(request, PERM_AUDIT_EDIT) or approva
+               or (da_self and incarichi.puo_una(request, ("SELF_GESTIONE", "SELF_RILIEVI"))))
+    modifica = prepara or puo_prorogare or puo_chiudere or (oggetto.pk and oggetto.responsabile_id == request.user.pk)
     modificabile = modifica and not oggetto.chiusa_il and not registro.is_chiuso
     azione = request.POST.get("azione", "salva")
     form = CarForm(request.POST if request.method == "POST" and azione == "salva" else None, instance=oggetto)
-    if not (_has_perm(request, PERM_AUDIT_EDIT) or approva):
+    if oggetto.pk and not puo_prorogare:
+        # Aperta la CAR, i termini li sposta solo chi concede le proroghe.
+        for campo in ("contenimento_entro", "analisi_entro"):
+            form.fields[campo].disabled = True
+    if not prepara:
         # Il responsabile compila cause e azioni ma non si riassegna la CAR né attesta l'approvazione esterna.
         for campo in ("responsabile", "origine_esterna", "approvazione_esterna", "scadenza_concordata"):
             form.fields[campo].disabled = True
@@ -101,8 +111,8 @@ def car(request, pk):
         if not modificabile:
             return _nega(request, "CAR non modificabile.")
         if azione != "salva":
-            if not approva:
-                return _nega(request, "Operazione riservata a RSGQ/Direzione.")
+            if not {"approva": approva, "proroga": puo_prorogare, "chiudi": puo_chiudere}.get(azione):
+                return _nega(request, "Operazione riservata a chi ne ha l'incarico (Impostazioni degli audit, scheda CAR).")
             if request.POST.get("versione") != str(oggetto.versione):
                 messages.error(request, "La CAR e cambiata: rileggi i dati aggiornati prima di approvare, prorogare o chiudere.")
                 return redirect("sistema_gestione:procedura_car", pk=pk)
@@ -115,11 +125,9 @@ def car(request, pk):
             oggetto.save()
             registro.data_richiesta = oggetto.scadenza_chiusura
             registro.save(update_fields=["data_richiesta", "updated_at"])
-            log_action(request, "car_salvata", MODULE, {"versione": oggetto.versione}, oggetto=registro)
+            log_action(request, "car_salvata", MODULE, {"versione": oggetto.versione, "campi": form.changed_data}, oggetto=registro)
             return redirect("sistema_gestione:procedura_car", pk=pk)
         elif azione == "approva" and oggetto.pk:
-            if not approva:
-                return _nega(request, "Approvazione riservata a RSGQ/Direzione.")
             if not all([oggetto.analisi_compilata, oggetto.contenimento.strip(), oggetto.azione.strip(), oggetto.analizzata_il]) or (oggetto.origine_esterna and not oggetto.approvazione_esterna.strip()):
                 messages.error(request, "Completa analisi, contenimento, azione, data e l'eventuale approvazione esterna.")
             else:
@@ -130,8 +138,6 @@ def car(request, pk):
                 log_action(request, "car_azione_approvata", MODULE, {}, oggetto=registro)
                 return redirect("sistema_gestione:procedura_car", pk=pk)
         elif azione == "proroga" and oggetto.pk:
-            if not approva:
-                return _nega(request, "La proroga richiede approvazione RSGQ/Direzione.")
             if proroga.is_valid():
                 data = proroga.cleaned_data["proroga_al"]
                 if data <= max(oggetto.scadenza_chiusura, timezone.localdate()):
@@ -150,8 +156,6 @@ def car(request, pk):
                     log_action(request, "car_proroga_approvata", MODULE, {"precedente": precedente, "nuova": data.isoformat(), "motivo": oggetto.motivo_proroga}, oggetto=registro)
                     return redirect("sistema_gestione:procedura_car", pk=pk)
         elif azione == "chiudi" and oggetto.pk:
-            if not approva:
-                return _nega(request, "La verifica richiede il ruolo RSGQ/Direzione.")
             problemi = problemi_chiusura_car(oggetto, request.user)
             if problemi:
                 messages.error(request, " ".join(problemi))
@@ -171,7 +175,7 @@ def car(request, pk):
                     AuditVerificaEfficacia.objects.create(esito=esito, risultato="EFFICACE", metodo="Verifica indipendente CAR MT CN 11", evidenza=oggetto.evidenza_efficacia, data_verifica=timezone.localdate(), verificato_da=request.user)
                 log_action(request, "car_efficacia_verificata", MODULE, {}, oggetto=registro)
                 return redirect("sistema_gestione:procedura_car", pk=pk)
-    return render(request, "sistema_gestione/pages/procedura_form.html", {"page_title": "CAR MT CN 11 - Registro " + str(registro.numero), "form": form, "car": oggetto, "modificabile": modificabile, "approva": approva, "proroga": proroga, "oggi": timezone.localdate(), "indietro": reverse("registro_ofi:dettaglio", args=[pk])})
+    return render(request, "sistema_gestione/pages/procedura_form.html", {"page_title": "CAR MT CN 11 - Registro " + str(registro.numero), "form": form, "car": oggetto, "modificabile": modificabile, "approva": approva, "puo_prorogare": puo_prorogare, "puo_chiudere": puo_chiudere, "proroga": proroga, "oggi": timezone.localdate(), "indietro": reverse("registro_ofi:dettaglio", args=[pk])})
 
 
 @login_required

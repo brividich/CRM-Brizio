@@ -179,7 +179,9 @@ IMPOSTAZIONI: dict[str, PagineImpostazioni] = {
     ),
     "sistema_gestione": PagineImpostazioni(
         codici=("sistema_gestione.impostazioni.manage",),
-        rotte=("sistema_gestione:audit_impostazioni",),
+        rotte=("sistema_gestione:audit_impostazioni", "sistema_gestione:audit_impostazioni_regola_nuova",
+               "sistema_gestione:audit_impostazioni_regola", "sistema_gestione:audit_impostazioni_regola_elimina",
+               "sistema_gestione:audit_impostazioni_delega_revoca"),
         nuovo="Sistema di gestione · impostazioni audit",
         modulo_acl="sistema_gestione",
     ),
