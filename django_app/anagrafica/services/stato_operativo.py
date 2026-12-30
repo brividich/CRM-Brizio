@@ -94,10 +94,10 @@ def _formazione_da_fare(ids: list[int] | None, giorno: date) -> dict[int, list[s
     dello scadenzario) e qualifiche richieste mancanti o non valide (scaduta, sospesa, revocata)."""
     from ..models import DipendenteQualifica
     from ..models_formazione import TrainingDeadline
-    from .in_forza import cessati_ids
+    from .in_forza import mai_candidati_ids
     from .requisiti import qualifiche_richieste
 
-    cessati = cessati_ids(giorno)
+    cessati = mai_candidati_ids(giorno)
     out: dict[int, list[str]] = {}
     qs = (TrainingDeadline.objects.filter(is_required=True, corso__is_active=True)
           .exclude(corso__stato="ARCHIVIATO").select_related("corso"))

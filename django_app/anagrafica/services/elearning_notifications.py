@@ -101,10 +101,11 @@ def iter_corsi_da_completare():
 
     from ..models_formazione import TrainingEmployeeRecord
     from .formazione_completamento import _data_di
+    from .esterni import esterni_ids
     from .training_eligibility import _cessati_ids
 
     oggi = timezone.localdate()
-    cessati = _cessati_ids()
+    cessati = _cessati_ids() | esterni_ids()
     voci = [v for v in voci if v.legacy_anagrafica_id not in cessati]
     ultimo_valido: dict[tuple[int, int], object] = {}
     for cid, lid, dc in (TrainingEmployeeRecord.objects

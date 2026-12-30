@@ -603,13 +603,13 @@ def _tile_kpi_counts(legacy_user, is_admin: bool, request_user=None, request=Non
         try:
             from anagrafica.models import VisitaMedica
             from anagrafica.services.visite import ultime_visite_correnti_ids
-            from anagrafica.views._helpers import _cessati_legacy_ids
+            from anagrafica.views._helpers import _mai_candidati_ids
 
             # Come il cruscotto «Visite mediche» e lo scadenzario a cui porta: solo l'ultima
             # visita per persona e tipo, senza i cessati, finestra di 60 giorni. Prima si
             # contavano anche le visite storiche già rinnovate, su 30 giorni.
             correnti = VisitaMedica.objects.filter(id__in=ultime_visite_correnti_ids()).exclude(
-                legacy_anagrafica_id__in=_cessati_legacy_ids())
+                legacy_anagrafica_id__in=_mai_candidati_ids())
             scadute_v = correnti.filter(data_scadenza__isnull=False, data_scadenza__lt=today).count()
             in_scad_v = correnti.filter(
                 data_scadenza__isnull=False, data_scadenza__range=[today, today + timedelta(days=60)]

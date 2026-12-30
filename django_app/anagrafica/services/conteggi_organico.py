@@ -7,7 +7,8 @@ organico per reparto e indici infortuni. La scelta e' il flag
 l'unico punto da cui i contatori basati sulle righe legacy lo leggono (la
 reportistica lo legge da ``reportistica.dati.Dipendente.escluso_conteggi``).
 
-Le persone escluse restano in elenchi, scadenze, formazione, visite e DPI.
+Le persone escluse restano in elenchi, scadenze, formazione, visite e DPI (i collaboratori
+esterni no: vedi ``services.in_forza.mai_candidati_ids``).
 
 Fuori dall'organico ci sono sempre anche i collaboratori esterni (persone senza
 matricola, vedi ``services.esterni``), con o senza il flag.

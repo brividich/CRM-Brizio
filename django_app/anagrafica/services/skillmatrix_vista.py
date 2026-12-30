@@ -47,7 +47,9 @@ def _persone(ids) -> dict[int, dict]:
 def _cessati() -> set[int]:
     try:
         from core.persone_tendine import cessati_anagrafica_ids
-        return cessati_anagrafica_ids()
+
+        from .esterni import esterni_ids
+        return cessati_anagrafica_ids() | esterni_ids()
     except Exception:  # noqa: BLE001
         logger.warning("Skill Matrix: elenco cessati non letto", exc_info=True)
         return set()

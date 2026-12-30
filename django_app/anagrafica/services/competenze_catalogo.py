@@ -193,9 +193,9 @@ def matrice(reparto_id: int | None = None) -> dict:
         abil = abil.filter(Q(competenza__area__reparto_id=reparto_id)
                            | Q(competenza__area__isnull=True, competenza__reparto_id=reparto_id))
     # Gli ex dipendenti non sono nella matrice: restano in lista solo per lo storico.
-    from .organigramma_albero import cessati_legacy_ids
+    from .in_forza import mai_candidati_ids
 
-    cessati = cessati_legacy_ids()
+    cessati = mai_candidati_ids()
     in_forza = [(pk, lid) for pk, lid in abil.values_list("pk", "legacy_anagrafica_id") if lid not in cessati]
     abil_ids = [pk for pk, _lid in in_forza]
     persone_di: dict[int, set[int]] = {}   # mansione → persone in lista
@@ -227,7 +227,7 @@ def matrice(reparto_id: int | None = None) -> dict:
 
 def persone_da_valutare() -> int:
     """Persone in forza con almeno una competenza chiesta da una loro mansione e mai valutata (Panoramica)."""
-    from .organigramma_albero import cessati_legacy_ids
+    from .in_forza import mai_candidati_ids
 
     chieste: dict[int, set[int]] = {}
     for mid, cat in VoceMacchinaCatalogo.objects.filter(
@@ -243,7 +243,7 @@ def persone_da_valutare() -> int:
     valutate: dict[int, set[int]] = {}
     for lid, cat in LivelloCompetenza.objects.exclude(livello="").values_list("legacy_anagrafica_id", "catalogo_id"):
         valutate.setdefault(lid, set()).add(cat)
-    cessati = cessati_legacy_ids()
+    cessati = mai_candidati_ids()
     return sum(1 for lid, cats in di_persona.items() if lid not in cessati and cats - valutate.get(lid, set()))
 
 

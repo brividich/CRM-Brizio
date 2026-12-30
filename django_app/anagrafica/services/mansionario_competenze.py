@@ -350,10 +350,10 @@ def lacune() -> list[dict]:
     from core import naming
     from core.legacy_anagrafica import fetch_anagrafica_rows
 
-    from .organigramma_albero import cessati_legacy_ids
+    from .in_forza import mai_candidati_ids
 
     config = SkillMatrixConfig.get_instance()
-    cessati = cessati_legacy_ids()
+    cessati = mai_candidati_ids()
     abil = [
         a for a in AbilitazioneMacchina.objects.filter(in_lista=True, competenza__isnull=False, competenza__attiva=True)
         .select_related("competenza__asset", "competenza__reparto")

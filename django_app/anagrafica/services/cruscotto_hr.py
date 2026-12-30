@@ -128,9 +128,9 @@ def calcola(
     ammessi = None if visibili is None else {ctx.canonico(i) for i in visibili}
     if ammessi is not None:
         tutti = [p for p in tutti if p.id in ammessi]
-    in_forza = {p.id: p for p in tutti if p.in_forza_al(oggi)}
+    in_forza = {p.id: p for p in tutti if p.in_forza_al(oggi) and not p.esterno}
     # Persone e reparti contano solo l'organico (senza CEO, RSPP esterno...);
-    # gli obblighi di formazione, visite e qualifiche valgono per tutti.
+    # i collaboratori esterni non hanno obblighi e sono già fuori da ``in_forza``.
     organico = [p for p in in_forza.values() if not p.escluso_conteggi]
     out = Cruscotto(persone=len(organico), reparti=len({p.reparto.casefold() for p in organico if p.reparto}))
     inizio = oggi - timedelta(days=30)

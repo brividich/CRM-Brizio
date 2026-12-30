@@ -911,7 +911,7 @@ def visite_mediche_dashboard(request):
     # tipologia rimandava a SQL la lista degli id correnti e dei cessati (IN con
     # centinaia di valori), 10-20 query da oltre un secondo l'una in prod.
     _ids_correnti = ultime_visite_correnti_ids()
-    _cessati = _helpers._cessati_legacy_ids()
+    _cessati = _helpers._mai_candidati_ids()
     correnti = [
         # Note e prescrizioni (cifrate) non servono al cruscotto: non si decifrano.
         v for v in visite_qs.select_related("tipo").defer("prescrizioni", "note")
@@ -1147,7 +1147,7 @@ def _build_candidati_sessione(tipo: TipoVisitaMedica, oggi) -> list[dict]:
     scadenza (durata 0) è valida per sempre: non viene riproposta.
     """
     soglia = oggi + _timedelta(days=90)
-    cessati = _helpers._cessati_legacy_ids()
+    cessati = _helpers._mai_candidati_ids()
     req = _requisiti_tipo_visita(tipo)
     da_ruoli, da_processi = req["da_ruoli"], req["da_processi"]
 
@@ -1503,7 +1503,7 @@ def visite_mediche_api_cerca_dipendente(request):
             exclude_ids.add(int(s.strip()))
         except (ValueError, TypeError):
             pass
-    exclude_ids |= _helpers._cessati_legacy_ids()
+    exclude_ids |= _helpers._mai_candidati_ids()
 
     pertinenti: set[int] | None = None
     tipo_id_raw = request.GET.get("tipo_id", "").strip()
@@ -1914,7 +1914,7 @@ def _perimetro_conformita(request) -> dict[int, dict]:
     """
     dip_rows = [r for r in fetch_anagrafica_rows(deduplicate=True) if r.get("attivo")]
     dip_map = {int(r["id"]): r for r in dip_rows if r.get("id")}
-    cessati = _helpers._cessati_legacy_ids()
+    cessati = _helpers._mai_candidati_ids()
     visibili = None
     if _helpers._ruoli_attivi():
         from .dipendenti import _schede_visibili
@@ -2182,7 +2182,7 @@ def matrice_competenze(request):
     soglia = oggi + timedelta(days=GIORNI_PREAVVISO)
 
     # Persone in forza (non cessate), nell'ambito del ruolo (come il cruscotto qualifiche).
-    cessati = _helpers._cessati_legacy_ids()
+    cessati = _helpers._mai_candidati_ids()
     visibili = None
     if _helpers._ruoli_attivi():
         from .dipendenti import _schede_visibili

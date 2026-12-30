@@ -5,6 +5,8 @@ import logging
 from collections import defaultdict
 from datetime import timedelta
 
+from anagrafica.services.esterni import esterni_ids
+
 from ..people import cessati_ids
 from ..registry import (
     AREA_SICUREZZA,
@@ -104,7 +106,7 @@ def _dpi(params: ReportParams) -> ReportResult:
     n_periodo = consegne_periodo.count()
     firmate = consegne_periodo.filter(firmato_ricevuta=True).count()
 
-    esclusi = cessati_ids(params.today)
+    esclusi = cessati_ids(params.today) | esterni_ids()
     attive = (
         ConsegnaDPI.objects.filter(sostituita_da__isnull=True, richiesta__stato="CONSEGNATA")
         .exclude(richiesta__richiedente_legacy_id__in=esclusi)
@@ -179,7 +181,7 @@ def _scadenziario_legale(params: ReportParams) -> ReportResult:
     result = ReportResult()
     oggi = params.today
     limite = oggi + timedelta(days=30)
-    esclusi = cessati_ids(oggi)
+    esclusi = cessati_ids(oggi) | esterni_ids()
     voci = []
 
     ctx = in_forza = None
