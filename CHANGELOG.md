@@ -9,6 +9,13 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Portale: avviso quando c'è un aggiornamento in corso (30/12/2026)
+- **Popup sulle pagine aperte** (`core/static/core/js/hub-aggiornamento.js`): «Tra poco il portale si aggiorna» prima delle migrazioni, «Aggiornamento in corso» durante il riavvio, «Portale aggiornato» alla fine, con versione e «Cosa cambia». La pagina non si ricarica da sola: quello che si stava scrivendo resta.
+- **Pagina statica per chi arriva durante il riavvio** (`core/static/core/aggiornamento/pagina.html`), servita da IIS con la regola `AvvisoAggiornamento` di `web.config`; si apre da sola la pagina chiesta appena il portale risponde.
+- **Setup Wizard** (`deployment/setup_wizard.py`): Promuovi Release e Applica Hotfix accendono e spengono l'avviso, aspettano che il portale risponda e aggiungono la regola a `web.config` con una copia. «Cosa cambia» sono i titoli nuovi del CHANGELOG, esclusi quelli su sicurezza e lavori interni perché il file si legge senza login.
+- «Controllo dopo il deploy» non confronta `stato.json`, che il wizard riscrive (`monitoring/controllo_deploy.py`).
+- Nessuna migrazione; al deploy `collectstatic` e `SetupWizard.exe` nuovo. Test: `core/test_wizard_avviso_aggiornamento.py`.
+
 ### Anagrafica: i collaboratori esterni non sono mai candidati (30/12/2026)
 - **Chi non ha matricola (amministratore delegato, RSPP esterno, consulenti) non compare più** tra i candidati e nelle tendine di corsi, edizioni, assegnazioni, qualifiche, visite mediche, DPI, competenze e Refresh procedure. Regola unica `anagrafica/services/in_forza.py` (`mai_candidati_ids`) e `core/persone_tendine.py` (`utenti_candidabili`).
 - **Nessun obbligo, scadenza o sollecito** per loro (`services/requisiti.py`, scadenzari, promemoria, report di sicurezza). Iscrizioni e assegnazioni ai corsi li rifiutano anche dal server.
