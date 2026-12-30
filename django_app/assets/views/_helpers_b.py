@@ -1662,10 +1662,16 @@ def _sidebar_target_label(target_url: str, known_labels: dict[str, str]) -> str:
     return f"Indirizzo {target}"
 
 
-def _dashboard_open_workorder_alert_rows(limit: int = 4) -> list[WorkOrder]:
+def _dashboard_open_workorder_alert_rows(limit: int = 4, *, request: HttpRequest | None = None) -> list[WorkOrder]:
+    """Ultimi interventi aperti; con ``request`` solo quelli nell'ambito della persona (ruolo e reparti che guida)."""
+    from ..services.visibilita import filtra_odl
+
     try:
+        aperti = WorkOrder.objects.select_related("asset")
+        if request is not None:
+            aperti = filtra_odl(request, aperti)
         return list(
-            WorkOrder.objects.select_related("asset")
+            aperti
             .only(
                 "id",
                 "asset_id",
