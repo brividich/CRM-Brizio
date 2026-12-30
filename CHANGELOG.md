@@ -9,6 +9,10 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Setup Wizard: riconosce subito che il portale è ripartito (30/12/2026)
+- **Corretto**: l'attesa dopo il riavvio interrogava IIS in https senza il nome del sito (SNI) e la connessione veniva chiusa: il wizard aspettava sempre 150 secondi e la pagina «Aggiornamento in corso» restava accesa a portale già pronto (`attendi_portale` in `deployment/setup_wizard.py`).
+- Nessuna migrazione né `collectstatic`; serve `SetupWizard.exe` nuovo. Test: `core/test_wizard_avviso_aggiornamento.py`.
+
 ### Asset: «Avvisi recenti» solo per ruolo e reparto (30/12/2026)
 - **Corretto**: il riquadro dell'inventario mostrava a tutti gli interventi aperti e gli asset in riparazione. Ora ognuno vede quelli del suo ruolo e dei reparti che guida, più gli interventi assegnati a lui, come nel resto della pagina (`assets/views/asset_crud.py`, `_helpers_b.py`).
 - Nessuna migrazione né `collectstatic`. Test: `assets/tests_visibilita.py`.

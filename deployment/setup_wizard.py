@@ -1053,12 +1053,13 @@ def attendi_portale(protocollo, porta, host, secondi=150, insieme=12) -> bool:
         while (resta := scadenza - time.monotonic()) > 0:
             conn = None
             try:
+                conn = http.client.HTTPConnection("127.0.0.1", porta, timeout=max(1, resta))
+                conn.connect()
                 if protocollo == "https":
-                    # Solo verso questo stesso server: il certificato è intestato al nome pubblico.
-                    conn = http.client.HTTPSConnection("127.0.0.1", porta, timeout=max(1, resta),
-                                                       context=ssl._create_unverified_context())
-                else:
-                    conn = http.client.HTTPConnection("127.0.0.1", porta, timeout=max(1, resta))
+                    # Il nome del sito va detto già nella stretta di mano (SNI): senza, IIS chiude la
+                    # connessione e il portale sembra spento (deploy del 30/12/2026). Il certificato
+                    # non si verifica: si parla solo con questo stesso server.
+                    conn.sock = ssl._create_unverified_context().wrap_socket(conn.sock, server_hostname=host or None)
                 conn.request("GET", "/healthz", headers={"Host": host or "localhost"})
                 if conn.getresponse().status < 500:
                     return True
