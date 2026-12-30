@@ -90,11 +90,13 @@ try {
     }
     if (-not $pronto) { throw "Windows non ha creato l'invito. Controlla di essere in azienda o in VPN e riprova." }
 
-    $stato = Send-Hub '/assistenza-remota/client/pronta/' @{
-        token = $token; codice = $codice; nome_file = $nome
-        nome_pc = [System.Environment]::MachineName
-        utente = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
-    }
+    $dati = @{}
+    $dati.Add('token', $token)
+    $dati.Add('codice', $codice)
+    $dati.Add('nome_file', $nome)
+    $dati.Add('nome_pc', [System.Environment]::MachineName)
+    $dati.Add('utente', [System.Security.Principal.WindowsIdentity]::GetCurrent().Name)
+    $stato = Send-Hub '/assistenza-remota/client/pronta/' $dati
     switch ($stato) {
         200 { $riuscito = $true }
         409 { throw "Su questo PC c'è già una richiesta aperta." }
@@ -109,7 +111,7 @@ try {
     }
     Show-Avviso $testo
 } finally {
-    $codice = $null; $token = $null
+    $codice = $null; $token = $null; $dati = $null
     if (-not $riuscito) {
         if ($processo) { try { if (-not $processo.HasExited) { $processo.Kill() } } catch { } }
         if ($file) { try { [System.IO.File]::Delete($file) } catch { } }
