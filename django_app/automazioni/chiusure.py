@@ -6,7 +6,8 @@
   (``giorni_saltati``) e i lavori settimanali o mensili caduti nella chiusura partono una volta
   (``recupera_dopo_chiusura``).
 
-Sabati e domeniche fuori da una chiusura non sono giorni di chiusura. Impostazioni in ``SiteConfig``.
+Un sabato o una domenica è giorno di chiusura solo se sta fra due giorni chiusi (chi inserisce le
+chiusure scrive spesso solo i giorni feriali). Impostazioni in ``SiteConfig``.
 """
 from __future__ import annotations
 
@@ -67,13 +68,32 @@ def salva(*, attivo: bool, eccezioni) -> None:
 
 
 def giorni_chiusi(dal: date, al: date) -> dict[date, str]:
-    """Festività (patrono compreso) e chiusure aziendali del periodo, con il nome."""
-    from core.calendario_it import chiusure_tra, festivita_aziendali
+    """Festività (patrono compreso), chiusure aziendali e fine settimana in mezzo, con il nome."""
+    from core.calendario_it import chiusure_tra, festivita_aziendali, sabato_lavorativo
+
+    # Tre giorni in più per lato: bastano a vedere che cosa c'è intorno a un fine settimana.
+    prima, dopo = dal - timedelta(days=3), al + timedelta(days=3)
+    chiusi: dict[date, str] = {}
+    for anno in range(prima.year, dopo.year + 1):
+        chiusi.update(festivita_aziendali(anno))
+    chiusi.update(chiusure_tra(prima, dopo))
+    riposo = {6} if sabato_lavorativo() else {5, 6}
+
+    def _vicino(giorno: date, passo: int) -> str:
+        """Nome del primo giorno non di riposo in quella direzione, "" se è aperto."""
+        while giorno not in chiusi and giorno.weekday() in riposo:
+            giorno += timedelta(days=passo)
+        return chiusi.get(giorno, "")
 
     out: dict[date, str] = {}
-    for anno in range(dal.year, al.year + 1):
-        out.update({g: nome for g, nome in festivita_aziendali(anno).items() if dal <= g <= al})
-    out.update(chiusure_tra(dal, al))
+    giorno = dal
+    while giorno <= al:
+        nome = chiusi.get(giorno, "")
+        if not nome and giorno.weekday() in riposo and _vicino(giorno, -1):
+            nome = _vicino(giorno, 1)
+        if nome:
+            out[giorno] = nome
+        giorno += timedelta(days=1)
     return out
 
 

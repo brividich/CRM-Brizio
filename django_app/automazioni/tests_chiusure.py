@@ -42,6 +42,18 @@ class FermoTests(_Base):
         self.assertEqual(chiusure.fermo_oggi("system_digest", RIENTRO), "")
         self.assertEqual(chiusure.fermo_oggi("system_digest", date(2027, 1, 9)), "")  # sabato qualunque
 
+    def test_fine_settimana_fra_due_giorni_chiusi(self):
+        # Chiusure scritte solo sui feriali: 31/12 e 4-5/1, con l'1 e il 6 festivi.
+        ChiusuraAziendale.objects.all().delete()
+        for dal, al in ((date(2026, 12, 31), date(2026, 12, 31)), (date(2027, 1, 4), date(2027, 1, 5))):
+            ChiusuraAziendale.objects.create(data_inizio=dal, data_fine=al, descrizione="Chiusura")
+        calendario_it.svuota_cache()
+        for g in (2, 3):
+            self.assertEqual(chiusure.fermo_oggi("system_digest", date(2027, 1, g)), "Chiusura")
+        # Domenica 27/12: prima è festa, ma il lunedì si lavora.
+        self.assertEqual(chiusure.fermo_oggi("system_digest", date(2026, 12, 27)), "")
+        self.assertEqual(len(chiusure.calcola_saltati("system_digest", RIENTRO)), 7)  # dal 31/12 al 6/1
+
     def test_eccezioni_altri_lavori_e_interruttore(self):
         giorno = date(2026, 12, 30)
         for codice in (*chiusure.ECCEZIONI_DI_SERIE, "automation_queue", "security_cycle"):
