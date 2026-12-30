@@ -57,22 +57,31 @@ class Filtri:
     # ?giorni=date&dal=&al=: due date a scelta, comprese (``giorni`` resta "date")
     dal: date | None = None
     al: date | None = None
+    # &dalle=&alle=: ora d'inizio (del giorno «dal») e di fine (del giorno «al», compresa); vuote = giorni interi
+    dalle: time | None = None
+    alle: time | None = None
 
     @property
     def periodo_testo(self) -> str:
         if self.giorni == "date":
-            return f"dal {self.dal:%d/%m/%Y} al {self.al:%d/%m/%Y}"
+            dalle = f" ore {self.dalle:%H:%M}" if self.dalle else ""
+            alle = f" ore {self.alle:%H:%M}" if self.alle else ""
+            return f"dal {self.dal:%d/%m/%Y}{dalle} al {self.al:%d/%m/%Y}{alle}"
         return dict(PERIODI)[self.giorni].lower()
 
     def parametri_periodo(self) -> dict:
         if self.giorni == "date":
-            return {"giorni": "date", "dal": self.dal.isoformat(), "al": self.al.isoformat()}
+            ore = {k: v.isoformat() for k, v in (("dalle", self.dalle), ("alle", self.alle)) if v}
+            return {"giorni": "date", "dal": self.dal.isoformat(), "al": self.al.isoformat(), **ore}
         return {"giorni": self.giorni}
 
     def nel_periodo(self, qs):
         if self.giorni == "date":
-            inizio = timezone.make_aware(datetime.combine(self.dal, time.min))
-            fine = timezone.make_aware(datetime.combine(self.al + timedelta(days=1), time.min))
+            inizio = timezone.make_aware(datetime.combine(self.dal, self.dalle or time.min))
+            if self.alle:
+                fine = timezone.make_aware(datetime.combine(self.al, self.alle)) + timedelta(seconds=1)
+            else:
+                fine = timezone.make_aware(datetime.combine(self.al + timedelta(days=1), time.min))
             return qs.filter(quando__gte=inizio, quando__lt=fine)
         return qs.filter(quando__gte=timezone.now() - timedelta(days=int(self.giorni)))
 
@@ -144,6 +153,13 @@ def data_da(valore) -> date | None:
         return None
 
 
+def ora_da(valore) -> time | None:
+    try:
+        return time.fromisoformat(str(valore or "").strip()[:8]).replace(tzinfo=None)
+    except ValueError:
+        return None
+
+
 def filtri_da(get) -> Filtri:
     """I filtri dalla querystring (``request.GET`` o un dict), validati."""
     f = Filtri()
@@ -189,6 +205,7 @@ def filtri_da(get) -> Filtri:
     if giorni == "date" and (dal or al):
         dal, al = dal or al, al or timezone.localdate()
         f.giorni, f.dal, f.al = "date", min(dal, al), max(dal, al)
+        f.dalle, f.alle = ora_da(get.get("dalle")), ora_da(get.get("alle"))
     return f
 
 

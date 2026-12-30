@@ -42,6 +42,8 @@
       <p><label for="f-giorni">Periodo</label><select id="f-giorni" name="giorni">{% for v, l in periodi %}<option value="{{ v }}"{% if v == giorni %} selected{% endif %}>{{ l }}</option>{% endfor %}<option value="date"{% if giorni == "date" %} selected{% endif %}>Date a scelta</option></select></p>
       <p data-date{% if giorni != "date" %} hidden{% endif %}><label for="f-dal">Dal</label><input id="f-dal" type="date" name="dal" value="{{ f.dal|date:'Y-m-d' }}"></p>
       <p data-date{% if giorni != "date" %} hidden{% endif %}><label for="f-al">Al</label><input id="f-al" type="date" name="al" value="{{ f.al|date:'Y-m-d' }}"></p>
+      {% if f.dalle or f.alle %}<p data-date><label for="f-dalle">Dalle</label><input id="f-dalle" type="time" step="1" name="dalle" value="{{ f.dalle|time:'H:i:s' }}"></p>
+      <p data-date><label for="f-alle">Alle</label><input id="f-alle" type="time" step="1" name="alle" value="{{ f.alle|time:'H:i:s' }}"></p>{% endif %}
       {% endif %}
       <button class="sec-button sec-button-primary" type="submit">Cerca</button>
       {% if not tutto %}<button class="sec-button" type="button" id="rl-altri" aria-expanded="{% if altri_filtri %}true{% else %}false{% endif %}" aria-controls="rl-altri-filtri">Altri filtri{% if altri_filtri %} ({{ altri_filtri }}){% endif %}</button>{% endif %}
@@ -101,7 +103,7 @@
   <section class="sec-panel" id="rl-giornata">
     <div class="sec-section-head"><h2>{% if g.giorno == g.oggi %}Oggi{% else %}{{ g.giorno|date:"l d/m/Y"|capfirst }}{% endif %}{% if sezione %} · {{ titolo_sezione }}{% endif %}</h2>
       <form class="rl-giorno-scelta" method="get">
-        <input type="hidden" name="q" value="{{ f.chi }}"><input type="hidden" name="giorni" value="{{ giorni }}">{% if f.dal %}<input type="hidden" name="dal" value="{{ f.dal|date:'Y-m-d' }}"><input type="hidden" name="al" value="{{ f.al|date:'Y-m-d' }}">{% endif %}{% if sezione %}<input type="hidden" name="sezione" value="{{ sezione }}">{% endif %}
+        <input type="hidden" name="q" value="{{ f.chi }}"><input type="hidden" name="giorni" value="{{ giorni }}">{% if f.dal %}<input type="hidden" name="dal" value="{{ f.dal|date:'Y-m-d' }}"><input type="hidden" name="al" value="{{ f.al|date:'Y-m-d' }}">{% if f.dalle %}<input type="hidden" name="dalle" value="{{ f.dalle|time:'H:i:s' }}">{% endif %}{% if f.alle %}<input type="hidden" name="alle" value="{{ f.alle|time:'H:i:s' }}">{% endif %}{% endif %}{% if sezione %}<input type="hidden" name="sezione" value="{{ sezione }}">{% endif %}
         <a class="sec-button sec-button-small" href="?{{ parametri_giorno }}giorno={{ g.giorno_prima|date:'Y-m-d' }}#rl-giornata" aria-label="Giorno prima">&#8592;</a>
         <label for="rl-giorno" class="sr-only">Giorno</label>
         <input id="rl-giorno" type="date" name="giorno" value="{{ g.giorno|date:'Y-m-d' }}" max="{{ g.oggi|date:'Y-m-d' }}" onchange="this.form.submit()">

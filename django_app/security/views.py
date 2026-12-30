@@ -261,6 +261,25 @@ def _alert_cosa_e_chi(request, alert, payload) -> dict:
             "puo_creare_asset": puo_creare_asset}
 
 
+def _alert_tentativi(request, alert):
+    """Provenienze degli accessi non riusciti dal Registro accessi: solo con il suo permesso, e la visione resta scritta."""
+    from registro_log import schede, tentativi
+    from security.permissions import can_view_registro_accessi
+
+    if not can_view_registro_accessi(request):
+        return None
+    try:
+        dati = tentativi.dell_alert(alert)
+    except Exception:  # noqa: BLE001 - il Registro sta su un altro database: la scheda si apre lo stesso
+        import logging
+
+        logging.getLogger(__name__).exception("Tentativi dell'alert %s non letti dal Registro accessi", alert.pk)
+        return None
+    if dati:
+        schede.registra_consultazione(request, "alert", dati["account"])
+    return dati
+
+
 @ensure_csrf_cookie
 def alert_detail(request, pk, ai=None, ai_risoluzione=None):
     alert = get_object_or_404(SecurityAlert.objects.select_related("source", "event"), pk=pk)
@@ -317,6 +336,7 @@ def alert_detail(request, pk, ai=None, ai_risoluzione=None):
     from security.services import incrocio
 
     context["incrocio"] = incrocio.riepilogo(alert)
+    context["falliti"] = _alert_tentativi(request, alert)
     # ISO 27001 5.25 (tempi di presa in carico) e 5.28 (integrità e custodia delle evidenze).
     from security.services import evidenze, triage_tempi
 

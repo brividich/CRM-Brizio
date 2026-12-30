@@ -358,7 +358,9 @@ def classifica_windows(d: dict, privilegiati: set[str] | frozenset = frozenset()
         nome = x.get("TargetUserName", "")
         if not _account_reale(nome):
             return None
-        return Indice("accesso_fallito", "Accesso al dominio non riuscito (Kerberos)", nome,
+        stato = (x.get("Status") or "").lower()
+        motivo = MOTIVI_KERBEROS.get(stato, f"codice {stato}" if stato else "")
+        return Indice("accesso_fallito", "Accesso al dominio non riuscito (Kerberos)" + (f": {motivo}" if motivo else ""), nome,
                       ip_origine=_ip(x.get("IpAddress", "")), esito="ko")
     if eid == 4776:
         if (x.get("Status") or "0x0").lower() in ("0x0", "0"):

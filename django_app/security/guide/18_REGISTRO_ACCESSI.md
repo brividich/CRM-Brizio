@@ -340,6 +340,8 @@ Impostazioni › Avvisi e automatismi, sezione **Registro accessi**: interruttor
 
 Il controllo gira ogni 5 minuti; ogni evento apre al massimo un alert.
 
+**Accessi non riusciti a raffica: tentativi, non eventi.** Con una password sbagliata Windows riprova da solo e ogni controller di dominio registra il suo evento: più eventi dello stesso account dalla stessa provenienza entro **10 secondi** contano come **un tentativo**. L'alert parte alla soglia di tentativi, o al triplo di eventi (password provate da un programma in pochi secondi). Nella scheda dell'alert, con «Consultare il registro accessi», **Da dove arrivano i tentativi** mostra provenienza, motivo e sistema; **Vedi i tentativi** apre Archivi su quell'account e quei 15 minuti, **Tutta la giornata per provenienza** l'intero giorno. Un solo PC a intervalli regolari di solito è una vecchia password salvata.
+
 ## Problemi frequenti
 
 - **Un server ha cambiato nome** (es. un controller di dominio sostituito con lo stesso IP): la fonte resta sul nome vecchio e non arriva più nulla. In Fonti aprire la fonte **esistente**, cambiare nome e server, salvare e premere **Prova**. Non creare una fonte nuova: quella esistente riprende da dove era arrivata.
