@@ -1,18 +1,14 @@
-/* Mappa sopra l'elenco asset: segnaposti numerati come le righe, scelta nei due sensi. */
+/* Popup «Mappa» dell'elenco asset: pianta a sinistra, asset numerati come le righe a destra. */
 (function () {
   "use strict";
-  var radice = document.getElementById("mappaElenco");
-  var dati = document.getElementById("mappa-elenco-dati");
-  if (!radice || !dati) return;
-  var piante = JSON.parse(dati.textContent).piante;
-  var corpo = radice.querySelector(".mel-corpo");
-  var schede = radice.querySelector(".mel-schede");
-  var finestra = radice.querySelector(".mel-finestra");
-  var tela = radice.querySelector(".mel-tela");
-  var lato = radice.querySelector(".mel-lato");
-  var mostra = radice.querySelector("[data-mel-mostra]");
-  var CHIAVE = "assets.list.mappa";
-  var pianta = piante[0], zoom = 1, scelto = null;
+  var popup = document.getElementById("mappaElenco");
+  var apriBtn = document.getElementById("apriMappaElenco");
+  if (!popup || !apriBtn) return;
+  var schede = popup.querySelector(".mel-schede");
+  var finestra = popup.querySelector(".mel-finestra");
+  var tela = popup.querySelector(".mel-tela");
+  var lato = popup.querySelector(".mel-lato");
+  var piante = null, pianta = null, zoom = 1, scelto = null;
 
   function el(tag, cls, testo) {
     var n = document.createElement(tag);
@@ -20,66 +16,41 @@
     if (testo !== undefined) n.textContent = testo;
     return n;
   }
-  function riga(id) { return document.querySelector('tr[data-asset-id="' + id + '"]'); }
-  function pin(id) { return tela.querySelector('[data-id="' + id + '"]'); }
   function collega(url, testo) { var a = el("a", "btn btn-secondary btn-sm", testo); a.href = url; return a; }
 
   function misura() {
-    // a zoom 1 la pianta intera sta nella finestra; a pannello chiuso non c'è niente da misurare
-    if (!finestra.clientWidth) return;
-    var alta = window.innerHeight * 0.62 - 4;
+    // a zoom 1 la pianta intera sta nella finestra
+    if (!pianta || !finestra.clientWidth) return;
+    var alta = window.innerHeight * 0.7 - 4;
     tela.style.width = Math.floor(Math.min(finestra.clientWidth, alta * pianta.rapporto) * zoom) + "px";
   }
   function centra(m) {
     finestra.scrollLeft = tela.offsetLeft + tela.offsetWidth * m.x / 100 - finestra.clientWidth / 2;
     finestra.scrollTop = tela.offsetHeight * m.y / 100 - finestra.clientHeight / 2;
   }
-  function disegnaLato() {
-    lato.textContent = "";
-    if (scelto) {
-      lato.appendChild(el("h4", "", scelto.n + ". " + scelto.nome));
-      lato.appendChild(el("p", "", [scelto.tag, scelto.reparto && "Reparto " + scelto.reparto].filter(Boolean).join(" · ")));
-      var stato = el("p");
-      stato.appendChild(el("span", "mel-punto is-" + scelto.stato)).style.display = "inline-block";
-      stato.appendChild(document.createTextNode(" " + scelto.stato_label));
-      lato.appendChild(stato);
-      var azioni = el("div", "mel-azioni");
-      azioni.appendChild(collega(scelto.url, "Apri scheda"));
-      azioni.appendChild(collega(scelto.mappa, "Mappa completa"));
-      lato.appendChild(azioni);
-      if (!riga(scelto.id)) lato.appendChild(el("p", "", "È in un'altra pagina dell'elenco."));
-    }
-    var conta = {}, ordine = [];
-    pianta.markers.forEach(function (m) {
-      if (!conta[m.stato]) { conta[m.stato] = { n: 0, label: m.stato_label }; ordine.push(m.stato); }
-      conta[m.stato].n += 1;
-    });
-    var ul = el("ul", "mel-legenda");
-    ordine.forEach(function (s) {
-      var li = el("li");
-      li.appendChild(el("span", "mel-punto is-" + s));
-      li.appendChild(el("span", "", conta[s].label));
-      li.appendChild(el("b", "", String(conta[s].n)));
-      ul.appendChild(li);
-    });
-    lato.appendChild(ul);
-  }
-  function scegli(m, daMappa) {
-    document.querySelectorAll(".mel-riga-scelta").forEach(function (r) { r.classList.remove("mel-riga-scelta"); });
-    tela.querySelectorAll(".is-scelto").forEach(function (p) { p.classList.remove("is-scelto"); });
+  function scegli(m) {
     scelto = m;
-    pin(m.id).classList.add("is-scelto");
-    var r = riga(m.id);
-    if (r) r.classList.add("mel-riga-scelta");
-    if (!daMappa) { centra(m); radice.scrollIntoView({ block: "nearest" }); }
-    disegnaLato();
+    tela.querySelectorAll(".mel-pin").forEach(function (p) { p.classList.toggle("is-scelto", p.dataset.id === String(m.id)); });
+    lato.querySelectorAll(".mel-azioni").forEach(function (n) { n.remove(); });
+    lato.querySelectorAll(".mel-voce").forEach(function (v) {
+      var si = v.dataset.id === String(m.id);
+      v.setAttribute("aria-pressed", String(si));
+      if (!si) return;
+      var azioni = el("div", "mel-azioni");
+      azioni.appendChild(collega(m.url, "Apri scheda"));
+      azioni.appendChild(collega(m.mappa, "Mappa completa"));
+      v.parentNode.appendChild(azioni);
+      v.parentNode.scrollIntoView({ block: "nearest" });
+    });
   }
   function disegna() {
     tela.textContent = "";
+    lato.textContent = "";
     var img = el("img");
     img.alt = "Pianta " + pianta.nome;
     img.src = pianta.immagine;
     tela.appendChild(img);
+    var ul = el("ul", "mel-elenco");
     pianta.markers.forEach(function (m) {
       var b = el("button", "mel-pin is-" + m.stato, String(m.n));
       b.type = "button";
@@ -88,38 +59,62 @@
       b.style.top = m.y + "%";
       b.title = m.nome + " · " + m.stato_label;
       b.setAttribute("aria-label", m.n + ". " + b.title);
-      b.addEventListener("click", function () { scegli(m, true); });
+      b.addEventListener("click", function () { scegli(m); });
       tela.appendChild(b);
+      var li = el("li"), v = el("button", "mel-voce");
+      v.type = "button";
+      v.dataset.id = m.id;
+      v.appendChild(el("b", "", String(m.n)));
+      v.appendChild(el("span", "mel-punto is-" + m.stato));
+      v.appendChild(el("span", "", m.nome)).appendChild(el("small", "", m.stato_label));
+      v.addEventListener("click", function () { scegli(m); centra(m); });
+      li.appendChild(v);
+      ul.appendChild(li);
     });
+    lato.appendChild(ul);
     Array.prototype.forEach.call(schede.children, function (b, i) { b.setAttribute("aria-pressed", String(piante[i] === pianta)); });
     misura();
-    disegnaLato();
   }
-  function cerca(id) {
-    var elenco = [pianta].concat(piante);
-    for (var i = 0; i < elenco.length; i += 1) {
-      var m = elenco[i].markers.filter(function (k) { return k.id === id; })[0];
-      if (m) return { pianta: elenco[i], m: m };
-    }
-    return null;
-  }
-  function apri(si) {
-    corpo.hidden = !si;
-    mostra.textContent = si ? "Nascondi mappa" : "Mostra mappa";
-    mostra.setAttribute("aria-expanded", String(si));
-    radice.querySelectorAll("[data-mel-zoom]").forEach(function (b) { b.hidden = !si; });
+  function cambia(p) { pianta = p; scelto = null; zoom = 1; disegna(); }
+  function mostra(id) {
+    if (!piante.length) { lato.textContent = "Nessun asset di questo elenco è sulla pianta."; return; }
+    var dove = id && [pianta].concat(piante).filter(function (p) {
+      return p && p.markers.some(function (m) { return m.id === id; });
+    })[0];
+    if (dove !== pianta || !pianta) cambia(dove || pianta || piante[0]);
     misura();
+    if (!dove) return;
+    var m = dove.markers.filter(function (k) { return k.id === id; })[0];
+    scegli(m);
+    centra(m);
   }
-  function ricorda(si) { try { localStorage.setItem(CHIAVE, si ? "1" : "0"); } catch (e) { /* senza memoria resta aperta */ } }
+  function apri(id) {
+    popup.showModal();
+    if (piante) { mostra(id); return; }
+    lato.textContent = "Carico la mappa…";
+    var url = new URL(window.location.href);
+    url.searchParams.set("mappa", "1");
+    fetch(url, { headers: { Accept: "application/json" } })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (!d.ok) throw new Error(d.error);
+        if (piante) return;
+        piante = d.piante;
+        if (piante.length > 1) piante.forEach(function (p) {
+          var b = el("button", "mel-btn", p.nome + " (" + p.markers.length + ")");
+          b.type = "button";
+          b.addEventListener("click", function () { cambia(p); });
+          schede.appendChild(b);
+        });
+        mostra(id);
+      })
+      .catch(function (e) { lato.textContent = (e && e.name === "Error" && e.message) || "Mappa non caricata: chiudi e riprova."; });
+  }
 
-  if (piante.length > 1) piante.forEach(function (p) {
-    var b = el("button", "mel-btn", p.nome + " (" + p.markers.length + ")");
-    b.type = "button";
-    b.addEventListener("click", function () { pianta = p; scelto = null; zoom = 1; disegna(); });
-    schede.appendChild(b);
-  });
-  mostra.addEventListener("click", function () { var si = corpo.hidden; apri(si); ricorda(si); });
-  radice.querySelectorAll("[data-mel-zoom]").forEach(function (b) {
+  apriBtn.addEventListener("click", function () { apri(0); });
+  popup.querySelector("[data-mel-chiudi]").addEventListener("click", function () { popup.close(); });
+  popup.addEventListener("click", function (ev) { if (ev.target === popup) popup.close(); });
+  popup.querySelectorAll("[data-mel-zoom]").forEach(function (b) {
     b.addEventListener("click", function () {
       zoom = Math.max(1, Math.min(4, zoom + Number(b.dataset.melZoom)));
       misura();
@@ -129,24 +124,8 @@
   document.querySelectorAll(".mel-num").forEach(function (b) {
     b.addEventListener("click", function (ev) {
       ev.stopPropagation(); // la riga apre la scheda
-      var t = cerca(Number(b.dataset.id));
-      if (!t) return;
-      if (corpo.hidden) apri(true);
-      if (t.pianta !== pianta) { pianta = t.pianta; disegna(); }
-      scegli(t.m, false);
-    });
-  });
-  document.querySelectorAll("tr[data-asset-id]").forEach(function (r) {
-    ["mouseenter", "mouseleave"].forEach(function (nome) {
-      r.addEventListener(nome, function () {
-        var p = pin(r.dataset.assetId);
-        if (p) p.classList.toggle("is-vicino", nome === "mouseenter");
-      });
+      apri(Number(b.dataset.id));
     });
   });
   window.addEventListener("resize", misura);
-  var salvata = null;
-  try { salvata = localStorage.getItem(CHIAVE); } catch (e) { /* idem */ }
-  disegna();
-  apri(salvata !== "0");
 })();

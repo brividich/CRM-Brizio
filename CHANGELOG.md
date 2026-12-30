@@ -10,8 +10,8 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 ## [Unreleased]
 
 ### Asset: la mappa insieme all'elenco della categoria (30/12/2026)
-- **Inventario filtrato per categoria** (`/assets/lista/?asset_category=…`): sopra l'elenco compare la pianta con gli stessi asset, numerati come le righe. Clic sul segnaposto = riga evidenziata e «Apri scheda»; clic sul numero della riga = asset centrato sulla pianta. Segue filtri e ricerca, su tutte le pagine; stati e colori della mappa officina; «Nascondi mappa» ricordato nel browser.
-- Compare solo se almeno un asset è collocato e a chi può aprire la mappa; rispetta l'ambito del ruolo.
+- **Inventario filtrato per categoria** (`/assets/lista/?asset_category=…`): il pulsante «Mappa» apre un popup con la pianta e gli stessi asset, numerati come le righe. Il numero nella riga apre il popup centrato su quell'asset; da lì «Apri scheda» e «Mappa completa». Segue filtri e ricerca, su tutte le pagine; stati e colori della mappa officina; piante e stati si caricano solo all'apertura (`?mappa=1`, JSON).
+- Il pulsante compare solo se almeno un asset è collocato e a chi può aprire la mappa; rispetta l'ambito del ruolo.
 - File: `assets/services/mappa_elenco.py`, `assets/views/asset_crud.py`, `asset_list.html`, `assets/js/mappa_elenco.js`, `assets/css/mappa_elenco.css`, guide. Nessuna migrazione; serve `collectstatic`. Test: `assets/tests_mappa_elenco.py`.
 
 ### Audit: i requisiti cambiati nel MOD.133 vanno riverificati (29/12/2026)

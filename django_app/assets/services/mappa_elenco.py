@@ -1,4 +1,4 @@
-"""Mappa sopra l'elenco asset: gli stessi asset del filtro, sulle piante dove sono collocati.
+"""Mappa dell'elenco asset (popup): gli stessi asset del filtro, sulle piante dove sono collocati.
 
 I numeri dei segnaposti seguono l'ordine dell'elenco (tutte le pagine), così la
 riga n. 7 è il segnaposto 7. Lo stato è quello della mappa officina: stesse
@@ -12,8 +12,10 @@ from ..models import Asset, PlantLayoutMarker
 from .planimetria_livelli import dimensioni_immagine, marker_con_livelli, piante_autonome
 
 
-def mappa_elenco(asset_ids: list[int]) -> dict | None:
-    """``{"piante", "numeri", "totale", "collocati", "mancanti"}``; ``None`` se nessuno è su una pianta."""
+def mappa_elenco(asset_ids: list[int], *, dettagli: bool = True) -> dict | None:
+    """``{"piante", "numeri", "totale", "collocati", "mancanti"}``; ``None`` se nessuno è su una pianta.
+
+    ``dettagli=False`` (apertura della pagina): solo i numeri, senza piante né stati."""
     from ..views._helpers_c import (
         _PLANT_ALERT_LABELS,
         _open_tickets_by_asset,
@@ -40,6 +42,14 @@ def mappa_elenco(asset_ids: list[int]) -> dict | None:
     trovate.sort(key=lambda t: -len(t[1]))
 
     collocati = {m.asset_id: m.asset for _layout, punti in trovate for m, _x, _y in punti}
+    riepilogo = {
+        "numeri": {pk: numeri[pk] for pk in collocati},
+        "totale": len(numeri),
+        "collocati": len(collocati),
+        "mancanti": len(numeri) - len(collocati),
+    }
+    if not dettagli:
+        return riepilogo
     # Come sulla mappa: per gli asset IT e la sicurezza fisica contano solo i ticket.
     macchine = set(_plant_layout_machine_queryset().order_by().values_list("id", flat=True))
     allerte = _plant_layout_machine_alerts([a for a in collocati.values() if a.pk in macchine])
@@ -77,10 +87,4 @@ def mappa_elenco(asset_ids: list[int]) -> dict | None:
             "rapporto": round(larghezza / altezza, 4) if larghezza and altezza else 1.414,
             "markers": markers,
         })
-    return {
-        "piante": piante,
-        "numeri": {pk: numeri[pk] for pk in collocati},
-        "totale": len(numeri),
-        "collocati": len(collocati),
-        "mancanti": len(numeri) - len(collocati),
-    }
+    return {"piante": piante, **riepilogo}

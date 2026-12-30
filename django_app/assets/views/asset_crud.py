@@ -15,6 +15,7 @@ from uuid import uuid4
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.contrib.auth.views import redirect_to_login
 from django.core.management import call_command
 from django.core.paginator import Paginator
 from django.db import DatabaseError
@@ -989,8 +990,13 @@ ASSET_HEALTH_GOOD_MIN = 90
 ASSET_HEALTH_WATCH_MIN = 70
 
 
-@login_required
 def asset_list(request: HttpRequest) -> HttpResponse:
+    # ?mappa=1: i dati del popup «Mappa» (JSON 401, mai redirect)
+    solo_mappa = request.method == "GET" and request.GET.get("mappa") == "1"
+    if not request.user.is_authenticated:
+        if solo_mappa:
+            return JsonResponse({"ok": False, "error": "Sessione scaduta: accedi di nuovo."}, status=401)
+        return redirect_to_login(request.get_full_path())
     can_manage_custom_fields = _is_assets_admin(request)
 
     if request.method == "GET" and request.GET.get("category") and not request.GET.get("asset_category"):
@@ -1290,10 +1296,12 @@ def asset_list(request: HttpRequest) -> HttpResponse:
     if selected_asset_category and _acl_consente(request, reverse("assets:plant_layout_map")):
         from ..services.mappa_elenco import mappa_elenco
 
-        mappa = mappa_elenco(list(assets_filtered.values_list("id", flat=True)))
+        mappa = mappa_elenco(list(assets_filtered.values_list("id", flat=True)), dettagli=solo_mappa)
         if mappa:
             for _asset in assets:
                 _asset.numero_mappa = mappa["numeri"].get(_asset.id)
+    if solo_mappa:
+        return JsonResponse({"ok": True, "piante": (mappa or {}).get("piante", [])})
     asset_list_context_key, asset_list_context_label = _asset_list_context(current_asset_type)
     if production_group:
         asset_list_context_label = "Asset produzione"

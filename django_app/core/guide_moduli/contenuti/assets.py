@@ -154,8 +154,8 @@ GUIDA = {
                     "Premi «Salva».",
                 ]),
                 ("ul", [
-                    "Nell'inventario filtrato per categoria la pianta è sopra l'elenco, con i segnaposti numerati come le righe: "
-                    "clicca il numero nella riga per trovare l'asset, «Nascondi mappa» per chiuderla.",
+                    "Nell'inventario filtrato per categoria «Mappa» apre la pianta con gli stessi asset, numerati come le righe: "
+                    "clicca il numero nella riga per aprirla già sull'asset.",
                     "La mappa officina si aggiorna da sola ogni minuto: va bene anche su un monitor in reparto.",
                     "Colori dal più grave: allarme CNC, ticket, verifica o scadenza di legge superata, manutenzione scaduta "
                     "da oltre 30 giorni (rosso) o da poco (arancione), intervento aperto, in scadenza, in riparazione.",
