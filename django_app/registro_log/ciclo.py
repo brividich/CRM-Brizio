@@ -412,17 +412,23 @@ def invia_al_soc() -> dict:
     creati += firebox_soc.invia(source, firewall) + firebox_soc.controlla_stati(source)
     if nuovi:
         EventoRegistro.objects.filter(pk__lte=nuovi[-1].pk, inviato_soc=False).update(inviato_soc=True)
-    # Accessi falliti a raffica sullo stesso account (ultimi 15 minuti)
+    # Accessi falliti a raffica sullo stesso account (ultimi 15 minuti): si contano i tentativi, non gli eventi
     soglia = int(soc_settings.value("registro.alert.falliti_soglia") or 0)
     if soglia and soc_settings.value("registro.alert.falliti"):
-        da = timezone.now() - timedelta(minutes=15)
-        raffiche = (EventoRegistro.objects.filter(categoria="accesso_fallito", quando__gte=da).exclude(account="")
-                    .values("account").annotate(n=Count("id")).filter(n__gte=soglia).order_by("account"))
+        from . import tentativi
+
+        da = timezone.now() - timedelta(minutes=tentativi.MINUTI)
+        recenti = EventoRegistro.objects.filter(categoria="accesso_fallito", quando__gte=da)
+        raffiche = (recenti.exclude(account="").values("account").annotate(n=Count("id")).filter(n__gte=soglia).order_by("account"))
         ora = timezone.localtime()
         for r in raffiche:
-            creati += _evento_soc(source, "falliti", f"{r['n']} accessi non riusciti in 15 minuti per l'account {r['account']}",
+            n = tentativi.conta(recenti.filter(account=r["account"]).order_by("quando", "id").values_list("quando", "ip_origine"))
+            if not tentativi.raffica(n, r["n"], soglia):
+                continue
+            quanti = f"{n} accessi" if n >= soglia else f"{r['n']} eventi di accesso"
+            creati += _evento_soc(source, "falliti", f"{quanti} non riusciti in 15 minuti per l'account {r['account']}",
                                   Severity.MEDIUM, f"raffica|{r['account'].lower()}|{ora:%Y%m%d%H}", timezone.now(),
-                                  {"account": r["account"], "tentativi": r["n"]})
+                                  {"account": r["account"], "tentativi": n, "eventi": r["n"]})
     # Accessi negati a raffica sulla stessa cartella condivisa (ultima ora): permessi sbagliati o qualcuno che prova
     soglia_share = int(soc_settings.value("registro.alert.share_soglia") or 0)
     if soglia_share and soc_settings.value("registro.alert.share_negate"):

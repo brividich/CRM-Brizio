@@ -56,6 +56,8 @@
       {% include "security/partials/alert_incrocio.html" with r=incrocio %}
     {% elif accorpato %}
       {% include "security/partials/alert_accorpato.html" with r=accorpato %}
+    {% elif falliti %}
+      {% include "security/partials/alert_falliti.html" with r=falliti %}
     {% elif perche_righe %}
       <dl class="sec-kv">{% for label, value in perche_righe %}<dt>{{ label }}</dt><dd>{{ value }}</dd>{% endfor %}</dl>
     {% endif %}

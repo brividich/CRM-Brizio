@@ -350,7 +350,8 @@ SECTIONS = [
                    "L'orario di lavoro si imposta nella pagina Fonti del Registro accessi; sabato e domenica sono fuori orario."),
             Option("registro.alert.falliti", True, "Accessi non riusciti a raffica sullo stesso account"),
             Option("registro.alert.falliti_soglia", 10, "Tentativi non riusciti",
-                   "Quanti tentativi non riusciti sullo stesso account in 15 minuti aprono un alert.", "int", min_value=3, max_value=200),
+                   "Quanti tentativi non riusciti sullo stesso account in 15 minuti aprono un alert. Più eventi dalla stessa "
+                   "provenienza entro 10 secondi sono un tentativo solo; il triplo di eventi apre comunque l'alert.", "int", min_value=3, max_value=200),
             Option("registro.alert.file_massivi", True, "File eliminati, modificati o copiati su chiavetta a raffica dallo stesso account",
                    "Possibile furto o cancellazione di dati, o ransomware. L'alert dice solo account e numero di file: "
                    "i file si vedono aprendo un'indagine."),

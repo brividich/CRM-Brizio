@@ -1,0 +1,23 @@
+{# Alert «accessi non riusciti a raffica» (registro_log.tentativi.dell_alert): da dove arrivano e perché. #}
+<h3 class="sec-subhead">Da dove arrivano i tentativi</h3>
+{% if r.eventi %}
+<p style="margin-bottom:12px"><strong>{{ r.tentativi }} tentativ{{ r.tentativi|pluralize:"o,i" }}</strong> ({{ r.eventi }} event{{ r.eventi|pluralize:"o,i" }} di Windows) per l'account <strong>{{ r.account }}</strong>, dalle {{ r.inizio|date:"H:i" }} alle {{ r.fine|date:"H:i" }} del {{ r.fine|date:"d/m/Y" }}.</p>
+<table class="sa-tab" data-fm-table-skip="1">
+  <thead><tr><th scope="col">Da dove</th><th scope="col">Tentativi</th><th scope="col">Motivo</th><th scope="col">Sistema</th></tr></thead>
+  <tbody>
+    {% for g in r.provenienze %}
+    <tr>
+      <td>{% if g.nome %}<a href="{% url 'security:pc_detail' %}?nome={{ g.nome|urlencode }}">{{ g.nome }}</a><small>{{ g.da }}</small>{% else %}{{ g.da|default:"non indicata" }}{% endif %}</td>
+      <td>{{ g.tentativi }}<small>{{ g.eventi }} event{{ g.eventi|pluralize:"o,i" }}, ultimo {{ g.ultimo|date:"H:i:s" }}</small></td>
+      <td>{{ g.motivi|join:"; " }}</td>
+      <td>{{ g.sistemi|join:", "|default:"—" }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% if r.altre %}<p class="sec-muted">Altre {{ r.altre }} provenienze nell'elenco completo.</p>{% endif %}
+<p class="sec-muted sec-small" style="margin-top:12px">Eventi dalla stessa provenienza entro {{ r.secondi }} secondi = un tentativo: Windows riprova da solo e ogni controller di dominio registra il suo.</p>
+{% else %}
+<p class="sec-muted">Nel Registro accessi non ci sono più eventi per {{ r.account }} dalle {{ r.inizio|date:"H:i" }} alle {{ r.fine|date:"H:i" }} del {{ r.fine|date:"d/m/Y" }}.</p>
+{% endif %}
+<p style="margin-top:12px"><a class="sec-button sec-button-primary" href="{{ r.url }}">Vedi i tentativi</a> <a class="sec-button" href="{{ r.url_giorno }}">Tutta la giornata per provenienza</a></p>

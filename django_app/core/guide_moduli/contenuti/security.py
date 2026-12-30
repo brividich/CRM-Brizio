@@ -94,6 +94,9 @@ GUIDA = {
                     "che si chiude da solo dopo 24 ore senza altri cambi; «instabile» con 3 giorni su 7); servizio installato = alert "
                     "solo su DC/server e se mai visto nel parco in 30 giorni; criteri del dominio = un alert unico con servizi, gruppi "
                     "e account dello stesso DC entro un'ora; raccolta interrotta = si chiude quando riprende.",
+                    "Alert «accessi non riusciti»: nella scheda «Da dove arrivano i tentativi» (provenienza, motivo, sistema; serve "
+                    "«Consultare il registro accessi») e «Vedi i tentativi», che apre Archivi su quell'account e quei 15 minuti. Più "
+                    "eventi dalla stessa provenienza entro 10 secondi contano come un tentativo.",
                     "Soppressione appresa: dopo 3 disattivazioni della stessa impronta l'alert non nasce più. Valgono anche per ciclo di vita dei PC "
                     "(controllo e PC), Registro accessi (motivo, macchina, account), accessi e attività Entra, CVE oltre il termine e software nuovo. "
                     "Mai per le categorie del Registro accessi non silenziabili; le sole chiavette bloccate da WatchGuard non contano come minaccia.",
