@@ -109,3 +109,15 @@ class TelegramTests(_AuthedClientMixin, TestCase):
         invia.assert_called_once()
         self.assertContains(r, "Messaggio di prova inviato su Telegram")
         self.assertContains(r, "Avvisi anche su Telegram")
+        self.assertContains(r, "Risposte alle domande nel gruppo")
+
+    @override_settings(TELEGRAM_BOT_TOKEN="123:sintetico", TELEGRAM_CHAT_ID="-100")
+    def test_interruttore_domande_dalle_impostazioni(self):
+        from core import telegram_bot
+
+        with mock.patch("core.telegram.chiama", return_value=(True, True, "")):
+            self.client.post(reverse("contatori:sorveglianza_impostazioni"),
+                             {"destinatari": "it@example.com", "telegram_domande": "1"})
+            self.assertTrue(telegram_bot.attivo())
+            self.client.post(reverse("contatori:sorveglianza_impostazioni"), {"destinatari": "it@example.com"})
+        self.assertFalse(telegram_bot.attivo())
