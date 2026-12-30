@@ -1,0 +1,18 @@
+/* Popup «Aggiornamento in corso» (core/js/hub-aggiornamento.js). La finestra è dialog.hub-finestra di hub-regole.css. */
+.hub-aggiornamento__versione { flex: 0 0 auto; font-size: 12px; font-weight: 700; color: var(--text-mid, #4a5568); }
+.hub-aggiornamento__testo { margin: 0 0 10px; font-size: 14px; line-height: 1.5; }
+.hub-aggiornamento__novita { margin: 12px 0 4px; font-size: 12.5px; font-weight: 800; color: var(--text-mid, #4a5568); }
+.hub-aggiornamento__elenco { margin: 0; padding-left: 18px; font-size: 13.5px; line-height: 1.5; }
+.hub-aggiornamento__altre { margin: 4px 0 0; font-size: 12.5px; color: var(--text-mid, #4a5568); }
+.hub-aggiornamento__barra { height: 4px; margin: 2px 0 12px; border-radius: 4px; background: var(--border, #d7e0ea); overflow: hidden; }
+.hub-aggiornamento__barra span { display: block; width: 35%; height: 100%; border-radius: 4px; background: var(--accent, #f97316); animation: hubAggiornamento 1.5s ease-in-out infinite; }
+@keyframes hubAggiornamento { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
+@media (prefers-reduced-motion: reduce) { .hub-aggiornamento__barra span { width: 100%; animation: none; opacity: .6; } }
+/* Il tour guidato spegne i clic su tutta la pagina: qui devono restare. */
+dialog.hub-aggiornamento, dialog.hub-aggiornamento * { pointer-events: auto; }
+/* hub-formkit.css non è caricato ovunque: il pulsante principale si riconosce comunque. */
+.hub-aggiornamento .hub-btn-primary { border-color: #0c2545; background: #0c2545; color: #fff; }
+.hub-aggiornamento .hub-btn-primary:hover { background: #08142d; color: #fff; }
+body.theme-dark .hub-aggiornamento .hub-btn-primary { border-color: #3267a5; background: #3267a5; color: #fff; }
+body.theme-dark .hub-aggiornamento .hub-btn-primary:hover { background: #3b76bb; color: #fff; }
+dialog.hub-aggiornamento:focus, dialog.hub-aggiornamento:focus-visible { outline: none; }
