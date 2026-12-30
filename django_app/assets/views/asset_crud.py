@@ -1285,6 +1285,15 @@ def asset_list(request: HttpRequest) -> HttpResponse:
     next_page_url = _query_url(request, page=page_obj.next_page_number(), rows=rows) if page_obj.has_next() else ""
     current_asset_type = _clean_string(request.GET.get("asset_type"))
     selected_asset_category = form.cleaned_data.get("asset_category") if form.is_valid() else None
+    # Categoria scelta: gli stessi asset del filtro anche sulla pianta (a chi può aprire la mappa).
+    mappa = None
+    if selected_asset_category and _acl_consente(request, reverse("assets:plant_layout_map")):
+        from ..services.mappa_elenco import mappa_elenco
+
+        mappa = mappa_elenco(list(assets_filtered.values_list("id", flat=True)))
+        if mappa:
+            for _asset in assets:
+                _asset.numero_mappa = mappa["numeri"].get(_asset.id)
     asset_list_context_key, asset_list_context_label = _asset_list_context(current_asset_type)
     if production_group:
         asset_list_context_label = "Asset produzione"
@@ -1497,6 +1506,7 @@ def asset_list(request: HttpRequest) -> HttpResponse:
             "asset_list_context_key": asset_list_context_key,
             "asset_list_context_label": asset_list_context_label,
             "selected_asset_category": selected_asset_category,
+            "mappa_elenco": mappa,
             "asset_list_default_visible_columns": asset_list_default_visible_columns,
             "asset_list_default_visible_columns_json": json.dumps(asset_list_default_visible_columns),
             "asset_table_saved_layout_json": json.dumps(user_asset_table_layout),
