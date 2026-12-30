@@ -60,7 +60,8 @@ try {
     $avvio = New-Object System.Diagnostics.ProcessStartInfo
     $avvio.FileName = [System.IO.Path]::Combine([System.Environment]::SystemDirectory, 'msra.exe')
     $avvio.Arguments = '/openfile "' + $file + '" ' + $codice
-    $avvio.UseShellExecute = $false
+    # msra ha uiAccess nel manifesto: avviato senza la shell di Windows risponde «servono privilegi elevati».
+    $avvio.UseShellExecute = $true
     [void][System.Diagnostics.Process]::Start($avvio)
     $riuscito = $true
 } catch {

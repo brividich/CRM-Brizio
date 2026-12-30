@@ -19,6 +19,7 @@ if (-not $WhatIfPreference -and -not $io.IsInRole([System.Security.Principal.Win
 $cartella = Join-Path $env:ProgramFiles 'CNHub'
 $classi = 'HKLM:\SOFTWARE\Classes'
 $powershell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+$conhost = Join-Path $env:SystemRoot 'System32\conhost.exe'
 $protocolli = [ordered]@{ 'cnassist' = 'cnassist.ps1'; 'cnassist-tech' = 'cnassist-tech.ps1' }
 
 function Remove-Protocollo([string]$Nome) {
@@ -65,7 +66,8 @@ foreach ($p in $daInstallare) {
         Set-ItemProperty -LiteralPath $chiave -Name '(default)' -Value 'URL:CNHub Assistenza'
         Set-ItemProperty -LiteralPath $chiave -Name 'URL Protocol' -Value ''
         # -File: tutto ciò che segue è un argomento dello script, mai un comando.
-        $comando = '"{0}" -NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -WindowStyle Hidden -File "{1}" "%1"' -f $powershell, $destinazione
+        # conhost --headless: nessuna finestra nera, nemmeno per un attimo (-WindowStyle Hidden da solo lampeggia).
+        $comando = '"{2}" --headless "{0}" -NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -WindowStyle Hidden -File "{1}" "%1"' -f $powershell, $destinazione, $conhost
         Set-ItemProperty -LiteralPath "$chiave\shell\open\command" -Name '(default)' -Value $comando
     }
 }
