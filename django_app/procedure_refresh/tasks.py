@@ -198,6 +198,13 @@ def run_assignment_lifecycle(**kwargs) -> dict:
             )
             result["overdue_marked"] += 1
 
+        # Giorni di chiusura: gli stati si aggiornano, promemoria e solleciti aspettano il rientro.
+        from automazioni.chiusure import fermo_oggi, giorni_coperti
+
+        if fermo_oggi("pr_assignment_lifecycle"):
+            result["chiusura"] = True
+            return result
+
         # ── 1b) CN-SGI: sollecito a chi ha in mano una modifica ferma ────────
         try:
             from procedure_refresh.modifiche import solleciti
@@ -298,7 +305,7 @@ def run_assignment_lifecycle(**kwargs) -> dict:
         # ── 4) Digest inadempienti ai gestori ────────────────────────────────
         digest_giorno = cfg["digest_giorno"]
         destinatari = cfg["digest_destinatari"]
-        if digest_giorno and destinatari and _WEEKDAYS[today.weekday()] == digest_giorno:
+        if digest_giorno and destinatari and digest_giorno in {_WEEKDAYS[g.weekday()] for g in giorni_coperti(today)}:
             from core.models import SiteConfig
 
             last = str(SiteConfig.get("pr_reminder_digest_last", "") or "")

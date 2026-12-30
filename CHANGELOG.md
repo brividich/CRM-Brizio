@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Automazioni: digest e promemoria fermi nei giorni di chiusura (30/12/2026)
+- **Nuovo** in Automazioni › Pianificati: «Fermi nei giorni di chiusura e nelle festività», acceso di serie, con l'elenco «Partono comunque» (di serie checklist di chiusura, RENTRI, promemoria delle sessioni). I giorni sono quelli di Assenze › «Calendario aziendale» (`automazioni/chiusure.py`, `managed_flows.py`, `schedules.py`, `views/coda.py`, `pianificati.html`).
+- Si fermano anche resoconto, solleciti e riepilogo delle anomalie, resoconto dei ticket urgenti, promemoria di presa visione; gli stati si aggiornano comunque (`anomalie/tasks.py`, `tickets/tasks.py`, `procedure_refresh/tasks.py`).
+- **Al rientro non si perde niente**: i promemoria a giorno esatto caduti nella chiusura arrivano al primo giro (`core/notifiche.py`, `dpi`, `assets`, `anagrafica`, `presenti/uscite.py`, `tasks/tasks.py`); i riepiloghi settimanali e mensili saltati partono una volta (nuovo lavoro `digest_recupero_chiusura`).
+- Nessuna migrazione né `collectstatic`; serve `setup_q_schedules`. Test: `automazioni/tests_chiusure.py`. Guide aggiornate.
+
 ### Assistenza remota: «Richiedi assistenza» con un clic (30/12/2026)
 - **Nuova app `assistenza_remota`**: il dipendente preme «Richiedi assistenza» (icona con le cuffie, menu laterale o pagina di login), il PC crea l'invito dell'Assistenza remota di Windows e i tecnici ricevono la notifica nel portale e su Teams. «Collegati» prende in carico e apre il collegamento; il dipendente conferma nella finestra di Windows.
 - **Spenta di default** (`ASSISTENZA_REMOTA_ATTIVA`). Senza login solo da LAN e VPN, mai da Entra Application Proxy: `ASSISTENZA_REMOTA_RETI` e `ASSISTENZA_REMOTA_PROXY_IPS`, vuote = chiuso. Nuovi percorsi esenti `/assistenza-remota/richiesta/` e `/assistenza-remota/client/` in `config/settings/base.py`.

@@ -418,11 +418,15 @@ def promemoria(sessione, oggi: date) -> dict | None:
 
 def promemoria_nc(oggi: date) -> list[dict]:
     """Verifiche NC arrivate a scadenza: il primo giorno e poi ogni 30, a chi ha il ruolo MSO."""
+    from automazioni.chiusure import giorni_coperti
+
+    giorni = giorni_coperti(oggi)
     out = []
     chiusi = (S.objects.filter(stato=S.STATO_POSITIVA, percorso__fine_effettiva__isnull=False, percorso__verifica_nc_esito="")
               .select_related("percorso", "richiesta"))
     for s in chiusi:
-        if nc_dovuta(s, oggi) and (oggi - s.percorso.verifica_nc_dovuta_dal).days % 30 == 0:
+        if nc_dovuta(s, oggi) and any((g - s.percorso.verifica_nc_dovuta_dal).days % 30 == 0
+                                      for g in giorni if g >= s.percorso.verifica_nc_dovuta_dal):
             out.append({"sessione": s, "a": set(rq.titolari(rq.SIGLA_COMPETENZE)), "tipo": "nc",
                         "testo": f"{s.codice}: sono passati 6 mesi, registra la verifica di assenza NC del MOD.040."})
     return out

@@ -1450,9 +1450,12 @@ def promemoria(oggi=None) -> list[dict]:
     """
     from django.db.models import Max
 
+    from automazioni.chiusure import scarti_coperti
     from core.notifiche import giorno_di_promemoria
 
     from . import percorsi
+
+    scarti = scarti_coperti()
 
     oggi = oggi or timezone.localdate()
     soglia = int(SkillMatrixConfig.get_instance().sessione_ferma_giorni or 0)
@@ -1477,7 +1480,7 @@ def promemoria(oggi=None) -> list[dict]:
             continue
         ultimo = timezone.localtime(s.ultimo).date() if s.ultimo else timezone.localtime(s.aperta_il).date()
         ferma = (oggi - ultimo).days
-        if soglia and ferma >= soglia and (ferma - soglia) % 7 == 0:
+        if soglia and any(ferma - k >= soglia and (ferma - k - soglia) % 7 == 0 for k in scarti):
             out.append({"sessione": s, "a": chi_tocca(s), "tipo": "ferma",
                         "testo": f"{s.codice}: sessione formativa ferma da {ferma} giorni. {tocca_a(s)}."})
     return out

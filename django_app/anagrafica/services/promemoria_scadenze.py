@@ -50,9 +50,11 @@ def mail_hr_oggi(giorni_mancanti, anticipo: int, oggi) -> bool:
     """La mail di riepilogo all'HR parte oggi? Il lunedì sempre (elenco completo della settimana),
     gli altri giorni solo se almeno una voce è a un giorno di promemoria: prima partiva ogni
     mattina con lo stesso elenco."""
+    from automazioni.chiusure import giorni_coperti
     from core.notifiche import giorno_di_promemoria
 
-    if oggi.weekday() == 0:
+    # Al rientro da una chiusura che comprendeva il lunedì, l'elenco completo parte oggi.
+    if any(g.weekday() == 0 for g in giorni_coperti(oggi)):
         return True
     return any(g is not None and giorno_di_promemoria(int(g), anticipo) for g in giorni_mancanti)
 

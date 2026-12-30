@@ -24,10 +24,17 @@ logger = logging.getLogger(__name__)
 
 def giorno_di_promemoria(giorni_mancanti: int, anticipo: int = 30) -> bool:
     """Giorni in cui ricordare una scadenza alla persona: a ``anticipo``, 14, 7 e 1
-    giorno, il giorno stesso; scaduta, il giorno dopo e poi ogni 7 giorni."""
-    if giorni_mancanti >= 0:
-        return giorni_mancanti in {anticipo, 14, 7, 1, 0}
-    return (-giorni_mancanti) % 7 == 1
+    giorno, il giorno stesso; scaduta, il giorno dopo e poi ogni 7 giorni.
+
+    Al rientro da una chiusura vale anche per i giorni saltati dal lavoro in esecuzione."""
+    from automazioni.chiusure import scarti_coperti
+
+    def _regola(giorni: int) -> bool:
+        if giorni >= 0:
+            return giorni in {anticipo, 14, 7, 1, 0}
+        return (-giorni) % 7 == 1
+
+    return any(_regola(giorni_mancanti + scarto) for scarto in scarti_coperti())
 
 
 def invia_notifica(

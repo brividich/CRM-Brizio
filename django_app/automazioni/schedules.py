@@ -24,6 +24,13 @@ SCHEDULES: list[dict] = [
         "schedule_type": "C", "cron": "0 7-19/2 * * 1-5", "repeats": -1, "kwargs": {},
     },
     {
+        # CHIUSURE — il primo giorno lavorativo dopo una chiusura o festività fa partire una volta i
+        # digest settimanali e mensili che cadevano nei giorni chiusi (automazioni/chiusure.py).
+        "name": "digest_recupero_chiusura",
+        "func": "automazioni.chiusure.recupera_dopo_chiusura",
+        "schedule_type": "C", "cron": "35 8 * * *", "repeats": -1, "kwargs": {},
+    },
+    {
         # Riprende le azioni post-decisione rimaste a meta' (crash/riavvio durante il ramo).
         "name": "approval_branch_recovery",
         "func": "automazioni.approval_links.recover_stuck_branches",
@@ -1880,6 +1887,15 @@ def schedule_rows() -> list[dict]:
     except Exception:
         oggetti_custom = {}
 
+    from django.utils import timezone
+
+    from . import chiusure
+
+    imp = chiusure.impostazioni()
+    eccezioni = imp["eccezioni"] if imp["attivo"] else set()
+    oggi = timezone.localdate()
+    chiuso_oggi = chiusure.giorni_chiusi(oggi, oggi).get(oggi, "") if imp["attivo"] else ""
+
     from .models import ManagedFlow
     bindings = {b.code: b for b in ManagedFlow.objects.select_related("rule").all()}
     descr = schedule_descriptions()
@@ -1912,6 +1928,8 @@ def schedule_rows() -> list[dict]:
             **_oggetto_riga(name, oggetti_custom.get(name, "")),
             "orario": orario_cron(effective),
             "sospeso_fino": sospesi.get(name),
+            "chiuso_oggi": chiuso_oggi if name in DIGEST_E_PROMEMORIA and name not in eccezioni else "",
+            "anche_in_chiusura": name in DIGEST_E_PROMEMORIA and name in eccezioni,
         })
     return rows
 

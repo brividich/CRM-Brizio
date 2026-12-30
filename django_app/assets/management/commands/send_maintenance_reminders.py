@@ -70,7 +70,10 @@ def should_remind_upcoming(days_left: int | None, window_days: int) -> bool:
     window = max(1, int(window_days or 0))
     if days_left >= window:
         return True
-    return (window - days_left) % 7 == 0
+    # Al rientro da una chiusura contano anche i giorni saltati.
+    from automazioni.chiusure import scarti_coperti
+
+    return any(days_left + scarto >= window or (window - days_left - scarto) % 7 == 0 for scarto in scarti_coperti())
 
 
 def _rule_row_line(row: dict) -> str:
