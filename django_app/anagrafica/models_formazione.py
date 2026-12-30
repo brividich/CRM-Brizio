@@ -1374,6 +1374,9 @@ class TrainingLesson(models.Model):
 # ISCRIZIONE (Enrollment)
 # ─────────────────────────────────────────────────────────────
 
+ETICHETTA_NON_IN_TEMPO = "Non fatto in tempo"
+
+
 class TrainingEnrollment(models.Model):
     """Iscrizione di un dipendente a una sessione formativa."""
 
@@ -1459,6 +1462,13 @@ class TrainingEnrollment(models.Model):
 
     def __str__(self) -> str:
         return f"[{self.legacy_anagrafica_id}] → {self.sessione.codice_sessione} ({self.stato})"
+
+    @property
+    def esito_label(self) -> str:
+        """Lo stato da mostrare: «Assente» da un'edizione online (slide + test) è «Non fatto in tempo»."""
+        if self.stato == "ASSENTE" and self.sessione.modalita == "ONLINE":
+            return ETICHETTA_NON_IN_TEMPO
+        return self.get_stato_display()
 
 
 # ─────────────────────────────────────────────────────────────

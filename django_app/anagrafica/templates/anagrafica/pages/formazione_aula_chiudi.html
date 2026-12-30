@@ -73,7 +73,7 @@ body.theme-dark .au-gv-p input:not(:checked)+span{color:#fca5a5}
         <td>{% if r.test_pct is not None %}{{ r.test_pct|floatformat:0 }}% {% if r.test_ok %}<span class="fm-pill fm-pill-valid">superato</span>{% elif r.test_ok is False %}<span class="fm-pill fm-pill-expired">non superato</span>{% endif %}
             {% elif not r.finale and not approvata %}<label class="au-mot">Su carta <input class="au-carta" name="carta_{{ r.enrollment.pk }}" inputmode="decimal" placeholder="%" aria-label="Punteggio su carta di {{ r.nome }}"></label>
             {% else %}—{% endif %}</td>
-        <td>{% if r.finale %}<span class="fm-pill {% if r.proposto == 'COMPLETATO' %}fm-pill-valid{% else %}fm-pill-missing{% endif %}">{{ r.enrollment.get_stato_display }}</span>
+        <td>{% if r.finale %}<span class="fm-pill {% if r.proposto == 'COMPLETATO' %}fm-pill-valid{% else %}fm-pill-missing{% endif %}">{{ r.enrollment.esito_label }}</span>
             {% else %}<select class="au-sel" name="esito_{{ r.enrollment.pk }}" aria-label="Esito di {{ r.nome }}"{% if approvata %} disabled{% endif %}>
               {% for v, l in ESITI %}<option value="{{ v }}"{% if v == r.proposto %} selected{% endif %}>{{ l }}</option>{% endfor %}</select>
               {% if continua and not approvata %}<label class="au-mot" style="display:block;margin-top:4px;">finito il <input class="au-carta" style="width:140px;" type="date" name="data_{{ r.enrollment.pk }}" min="{{ sessione.data_inizio|date:'Y-m-d' }}" max="{{ oggi|date:'Y-m-d' }}" aria-label="Data in cui {{ r.nome }} ha finito"></label>{% endif %}

@@ -14,6 +14,8 @@ scadenza, e si notifica il dipendente.
 - Cessati e persone senza anagrafica attiva esclusi.
 - Chi è già iscritto a un'edizione aperta dello stesso corso (es. «Online: slide + test»)
   non riceve anche l'assegnazione: il corso lo fa dall'edizione (un corso, una voce).
+- Chi non l'ha fatto in tempo (o non l'ha superato) in un'edizione online non viene riassegnato né
+  avvisato: per recuperare lo si iscrive a un'altra edizione (richiesta del 30/12/2026).
 """
 from __future__ import annotations
 
@@ -65,12 +67,18 @@ def sincronizza(legacy_ids=None, *, oggi=None, notifica: bool = True) -> dict:
         persone = {pid: p for pid, p in persone.items() if pid in voluti}
     report["persone"] = len(persone)
     report["gia_iscritti"] = 0
+    report["non_in_tempo"] = 0
     iscritti = iscritti_edizioni_aperte(pubblicati)
+    non_in_tempo = non_completati_online(pubblicati)
     for voce in requisiti.formazione(ctx, persone):
         if voce.corso.pk not in pubblicati or not voce.obbligatorio:
             continue
         if (voce.corso.pk, voce.persona) in iscritti:
             report["gia_iscritti"] += 1
+            continue
+        edizione = non_in_tempo.get((voce.corso.pk, voce.persona))
+        if edizione and (voce.completato is None or voce.completato < edizione):
+            report["non_in_tempo"] += 1
             continue
         in_scadenza = voce.scadenza is not None and voce.scadenza <= finestra
         if voce.stato not in STATI_DA_ASSEGNARE and not in_scadenza:
@@ -108,6 +116,16 @@ def iscritti_edizioni_aperte(corsi_ids=None) -> set[tuple[int, int]]:
     if corsi_ids is not None:
         qs = qs.filter(sessione__corso_id__in=list(corsi_ids))
     return set(qs.values_list("sessione__corso_id", "legacy_anagrafica_id"))
+
+
+def non_completati_online(corsi_ids) -> dict[tuple[int, int], object]:
+    """{(corso, persona): inizio dell'ultima edizione online finita senza completamento}."""
+    from ..models_formazione import TrainingEnrollment
+    return {(c, p): inizio for c, p, inizio in (
+        TrainingEnrollment.objects.filter(stato__in=("ASSENTE", "NON_IDONEO"), sessione__modalita="ONLINE",
+                                          sessione__corso_id__in=list(corsi_ids), sessione__data_inizio__isnull=False)
+        .exclude(sessione__stato="ANNULLATA").order_by("sessione__data_inizio")
+        .values_list("sessione__corso_id", "legacy_anagrafica_id", "sessione__data_inizio"))}
 
 
 def _notifica(corso_id: int, legacy_id: int) -> None:
