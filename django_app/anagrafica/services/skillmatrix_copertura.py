@@ -24,10 +24,10 @@ def _conta_asset(asset_id, livello_minimo) -> int:
     """
     from ..models import SkillMatrixConfig, VoceMacchinaCatalogo
     from .mansionario_competenze import NON_ABILITATO, Requisiti, valuta
-    from .organigramma_albero import cessati_legacy_ids
+    from .in_forza import mai_candidati_ids
 
     soglia_ord = ordinale_livello(livello_minimo)
-    cessati = cessati_legacy_ids()
+    cessati = mai_candidati_ids()
     candidati = [
         ab for ab in (AbilitazioneMacchina.objects.filter(asset_id=asset_id))
         if ab.stato == AbilitazioneMacchina.STATO_ATTIVA and ab.in_lista and ab.conteggiabile_nel_carico
@@ -62,9 +62,9 @@ def _conta_processo(processo_id) -> int:
     """
     from ..models import AbilitazioneProcesso
     from .mpq_persone import qualificati
-    from .organigramma_albero import cessati_legacy_ids
+    from .in_forza import mai_candidati_ids
 
-    cessati = cessati_legacy_ids()
+    cessati = mai_candidati_ids()
     ids_in_forza = {
         int(lid) for lid in AbilitazioneProcesso.objects
         .filter(processo_id=processo_id, stato=AbilitazioneProcesso.STATO_ATTIVA)

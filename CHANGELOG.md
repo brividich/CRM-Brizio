@@ -9,6 +9,13 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Anagrafica: i collaboratori esterni non sono mai candidati (30/12/2026)
+- **Chi non ha matricola (amministratore delegato, RSPP esterno, consulenti) non compare più** tra i candidati e nelle tendine di corsi, edizioni, assegnazioni, qualifiche, visite mediche, DPI, competenze e Refresh procedure. Regola unica `anagrafica/services/in_forza.py` (`mai_candidati_ids`) e `core/persone_tendine.py` (`utenti_candidabili`).
+- **Nessun obbligo, scadenza o sollecito** per loro (`services/requisiti.py`, scadenzari, promemoria, report di sicurezza). Iscrizioni e assegnazioni ai corsi li rifiutano anche dal server.
+- **Assegnazioni e-learning mai iniziate**: diventano «Esonerato» alla prima sincronizzazione (`services/elearning_assegnazioni.py`).
+- Restano in anagrafica, con scheda, documenti, storico, organigramma, ruoli e account.
+- Guide aggiornate. Nessuna migrazione né `collectstatic`. Test: `anagrafica/tests_esterni_mai_candidati.py`.
+
 ### Bot Telegram: domande preimpostate nel gruppo (30/12/2026)
 - **Domande al bot**: nel gruppo Telegram del portale si scrive `/menu` (o `/asset`, `/checklist`, `/soc`, `/backup`) e si tocca un pulsante; la risposta arriva entro un minuto: stato degli asset critici, allarmi e ritardi della checklist chiusura, alert SOC aperti per gravità e letture dei dati non riuscite, backup (controlli della Centrale, Veeam a 7 giorni) e lavori pianificati in ritardo. Solo lettura, solo nel gruppo del `.env` (chat private e altri gruppi ignorati), domande più vecchie di 10 minuti lette senza risposta, codici e conteggi senza IP né nomi; ogni domanda nel registro attività (`telegram_domanda`). Nuovo `core/telegram_bot.py`, task `core.tasks.run_telegram_domande`, schedule `core_telegram_domande` ogni minuto (`automazioni/schedules.py`, `docs/AUTOMAZIONI.md`): legge con `getUpdates`, niente webhook e nessuna pagina aperta da internet.
 - **Interruttore «Risposte alle domande nel gruppo»** in Asset critici › Impostazioni, spento di serie (`SiteConfig` `telegram.domande_attive`, nessuna migrazione); accenderlo registra i comandi nel menu «/» di Telegram (`contatori/views_sorveglianza.py`, `contatori/templates/contatori/sorveglianza.html`).

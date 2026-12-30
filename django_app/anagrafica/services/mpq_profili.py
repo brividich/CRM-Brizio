@@ -155,13 +155,13 @@ def _persone_da_abilitare(processo) -> list[tuple[str, str]]:
     from ..models import TrainingDeadline
     from ..models_mpq import _add_months
     from ..views_mpq import _nomi_map
-    from .in_forza import cessati_ids
+    from .in_forza import mai_candidati_ids
 
     oggi = timezone.localdate()
     fatte = {i for i, quando in TrainingDeadline.objects.filter(
         corso__titolo__icontains="PART 145", data_ultimo_completamento__isnull=False)
         .values_list("legacy_anagrafica_id", "data_ultimo_completamento") if _add_months(quando, 24) >= oggi}
-    fatte -= set(processo.abilitazioni.values_list("legacy_anagrafica_id", flat=True)) | set(cessati_ids())
+    fatte -= set(processo.abilitazioni.values_list("legacy_anagrafica_id", flat=True)) | set(mai_candidati_ids())
     nomi = _nomi_map(fatte)
     return sorted(((str(i), nomi[i]) for i in fatte if nomi.get(i)), key=lambda t: t[1].casefold())
 

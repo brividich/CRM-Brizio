@@ -211,7 +211,8 @@ def _contesto_iscritti(sessione, iscrizioni, lezioni, nomi, divisa: bool) -> dic
     per_id = {c["legacy_id"]: c for c in candidati["idonei"] + candidati["non_idonei"]}
     attuali = {i.legacy_anagrafica_id: i for i in iscrizioni}
     ritirati = set(sessione.iscrizioni.filter(stato="RITIRATO").values_list("legacy_anagrafica_id", flat=True))
-    cessati = cessati_anagrafica_ids()
+    from .services.esterni import esterni_ids
+    cessati = cessati_anagrafica_ids() | esterni_ids()  # gli esterni non sono mai candidati
     ids = set(attuali) | {lid for lid in nomi if lid not in cessati}
     conflitti = prep.conflitti_persone(sessione, lezioni, set(attuali) | {c["legacy_id"] for c in candidati["idonei"]})
     presenze = prep.con_presenze(sessione)

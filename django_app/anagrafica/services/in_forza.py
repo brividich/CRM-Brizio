@@ -48,5 +48,15 @@ def cessati_ids(oggi: date | None = None) -> set[int]:
     return out
 
 
+def mai_candidati_ids(oggi: date | None = None) -> set[int]:
+    """Chi non va mai proposto né sollecitato: ex dipendenti e collaboratori esterni (senza matricola).
+
+    Regola unica per candidati, tendine «scegli la persona», obblighi, scadenze e promemoria di
+    corsi, qualifiche, visite, DPI e competenze. ``cessati_ids`` resta per dire chi è un ex dipendente."""
+    from .esterni import esterni_ids
+
+    return cessati_ids(oggi) | esterni_ids()
+
+
 #: Alias con il nome storico usato nelle viste.
 cessati_legacy_ids = cessati_ids
