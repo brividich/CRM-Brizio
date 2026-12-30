@@ -56,6 +56,7 @@ _SOTTO = {
         ("Elenco", "sistema_gestione:audit_index"),
         ("Priorità e proposte", "sistema_gestione:audit_priorita"),
         ("Calendario", "sistema_gestione:audit_calendario"),
+        ("Self Audit LPT", "sistema_gestione:self_audit_elenco"),
         ("Cicli triennali", "sistema_gestione:programma_cicli"),
         ("Cruscotto", "sistema_gestione:audit_cruscotto"),
         ("I miei rilievi", "sistema_gestione:audit_miei_rilievi"),
@@ -75,10 +76,12 @@ _COLLEGATI = [
 ]
 
 
-def _sezione(nome_vista: str) -> str:
+def _sezione(nome_vista: str, self_lpt: bool = False) -> str:
     nome = nome_vista.split(":")[-1]
     if nome == "index" or nome.startswith("avvio"):
         return "panoramica"
+    if nome.startswith("esterni_audit") and self_lpt:
+        return "audit"
     if nome.startswith("esterni_"):
         return "certificazioni"
     if nome.startswith("riesame_"):
@@ -104,10 +107,16 @@ def sg_menu(context):
     request = context.get("request")
     match = getattr(request, "resolver_match", None)
     vista = match.view_name if match else ""
-    sezione = _sezione(vista)
+    # Il Self Audit LPT usa la scheda degli audit esterni ma sta fra gli audit interni.
+    self_lpt = bool(getattr(context.get("audit") or context.get("oggetto"), "is_self", False))
+    sezione = _sezione(vista, self_lpt)
     permessi: dict[str, bool] = {}
 
     def puo(rotta: str) -> bool:
+        if rotta == "sistema_gestione:self_audit_elenco":
+            from sistema_gestione.esterni_views import vede_self
+
+            return vede_self(request)
         codice = _ROUTE_BINDINGS.get(rotta)
         if not codice:
             return False
@@ -122,7 +131,7 @@ def sg_menu(context):
             return False
 
     sezioni = [{"etichetta": e, "url": reverse(r), "attiva": s == sezione} for s, e, r in _SEZIONI if puo(r)]
-    sotto = [{"etichetta": e, "url": reverse(r), "attiva": r == vista, "destra": e == "Impostazioni"}
+    sotto = [{"etichetta": e, "url": reverse(r), "attiva": r == vista or vista.startswith(f"{r}_regola") or (self_lpt and r == "sistema_gestione:self_audit_elenco"), "destra": e == "Impostazioni"}
              for e, r in _SOTTO.get(sezione, []) if puo(r)]
     collegati = []
     for etichetta, rotta, query in _COLLEGATI:

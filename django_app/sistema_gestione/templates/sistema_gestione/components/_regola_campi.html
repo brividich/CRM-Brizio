@@ -1,0 +1,8 @@
+{# Termini, decorrenza e apertura di una regola CAR. Vuole: form. #}
+{% for err in form.non_field_errors %}<div class="hub-err">{{ err }}</div>{% endfor %}
+<div class="sg-imp-termini">{% for valore, unita in form.termini %}<div class="hub-field">
+  <label for="{{ valore.id_for_label }}">{{ valore.label }}{% if valore.field.required %}<span class="hub-req">*</span>{% endif %}</label>
+  <div class="sg-imp-durata">{{ valore }}<span class="sg-imp-unita">{{ unita }}</span></div>
+  {% if valore.help_text %}<div class="hub-help">{{ valore.help_text }}</div>{% endif %}
+  {% for e in valore.errors %}<div class="hub-err">{{ e }}</div>{% endfor %}</div>{% endfor %}</div>
+<div class="sg-form-grid">{% include "core/forms/_field.html" with field=form.decorrenza %}{% include "core/forms/_field.html" with field=form.apertura %}</div>

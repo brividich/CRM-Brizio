@@ -183,7 +183,8 @@ class VisteTests(AuditBase):
 
         audit = self.make_audit()
         richiesta = type("R", (), {"user": get_user_model().objects.create_user("cal_no", password="x")})()
-        with patch("sistema_gestione.fascicolo_views._has_perm", side_effect=lambda _r, p: p == PERM_AUDIT_VIEW):
+        with patch("sistema_gestione.fascicolo_views._has_perm", side_effect=lambda _r, p: p == PERM_AUDIT_VIEW), \
+                patch("sistema_gestione.esterni_views._has_perm", side_effect=lambda _r, p: p == PERM_AUDIT_VIEW):
             self.assertFalse(puo_vedere(richiesta, audit))
             self.assertFalse(puo_gestire(richiesta, audit))
             self.assertTrue(puo_vedere(richiesta, _esterno()))

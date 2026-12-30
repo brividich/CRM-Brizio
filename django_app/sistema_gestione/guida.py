@@ -63,7 +63,8 @@ _GENERALE = [
                 ("Lead Auditor e team", "approvano il piano come Lead Auditor, eseguono le verifiche, compilano e firmano il rapporto."),
                 ("Responsabile dell'ente verificato", "conferma la data, fornisce le evidenze e convalida il rapporto."),
                 ("Auditato / responsabile dell'azione", "vede i propri rilievi in «I miei rilievi» e compila la propria CAR."),
-                ("RSGQ / Direzione sulla CAR", "approva analisi e azione, concede proroghe motivate e verifica l'efficacia."),
+                ("RSGQ / Direzione sulla CAR", "approva analisi e azione, concede proroghe motivate e verifica l'efficacia. Le persone si scelgono "
+                 "in «Impostazioni» › «CAR»."),
             ]),
             ("p", "I permessi si assegnano da Admin › ACL. Con la configurazione predefinita:"),
             ("def", [
@@ -520,8 +521,9 @@ _PAGINE_AUDIT = [
         "id": "pagina-car",
         "titolo": "Azione correttiva (CAR) MT CN 11",
         "blocchi": [
-            ("p", "Si apre dalla scheda della voce MOD.174 («Azione correttiva MT CN 11…») o da «I miei rilievi». Riproduce "
-                  "i campi del MOD.036 in quattro passaggi."),
+            ("p", "Si apre dalla scheda della voce MOD.174 («Azione correttiva MT CN 11…»), dai rilievi di un audit esterno o "
+                  "Self Audit («Apri la CAR») o da «I miei rilievi». Se la regola lo prevede si apre da sola quando si "
+                  "registra la NC con il suo responsabile. Riproduce i campi del MOD.036 in quattro passaggi."),
             ("def", [
                 ("1. Richiesta e responsabilità", "data della richiesta, responsabile, «CAR richiesta da cliente/ente» con il "
                  "riferimento all'approvazione esterna."),
@@ -531,11 +533,15 @@ _PAGINE_AUDIT = [
                 ("4. Prove di attuazione ed efficacia", "evidenza di attuazione e metodo, campione e risultato della verifica."),
             ]),
             ("ul", [
-                "«Scadenze e responsabilità» applica i tempi della MT CN 11: analisi entro 1 mese e chiusura entro 3 mesi dalla "
-                "richiesta, con SCADUTA in evidenza.",
-                "«Chiusura richiesta entro» riporta la data chiesta dal cliente, dall'ente o dall'auditor e sostituisce i 3 mesi. "
-                "Si imposta una volta sola: poi si sposta con la proroga. Oltre 3 mesi è ammessa solo per una CAR di cliente o ente.",
-                "«Approva analisi e azione» (RSGQ/Direzione) richiede analisi, contenimento, azione e data. Se poi si cambia "
+                "«Scadenze e responsabilità» applica i termini delle «Impostazioni», generali o del cliente: se nessuno li ha "
+                "cambiati, analisi entro 1 mese e chiusura entro 3 mesi dalla richiesta (MT CN 11). Il nome della regola è scritto "
+                "accanto; cambiarla non sposta le CAR già aperte.",
+                "Dopo l'apertura i termini di contenimento e analisi li sposta solo chi concede le proroghe. Il contenimento è "
+                "fatto quando si compila la data in cui è stato attuato.",
+                "«Chiusura richiesta entro» riporta la data chiesta dal cliente, dall'ente o dall'auditor e sostituisce il termine "
+                "della regola. Si imposta una volta sola: poi si sposta con la proroga. Oltre il termine è ammessa solo per una CAR "
+                "di cliente o ente.",
+                "«Approva analisi e azione» richiede analisi, contenimento, azione e data. Se poi si cambia "
                 "l'analisi, l'approvazione decade.",
                 "«Approva proroga» sposta la scadenza con un motivo; la scadenza del MOD.174 si aggiorna e il sollecito riparte.",
                 "«Conferma efficacia e chiudi CAR»: la verifica indipendente chiude la CAR e la voce del registro. Il "
@@ -590,9 +596,24 @@ _PAGINE_AUDIT = [
     },
     {
         "id": "pagina-impostazioni",
-        "titolo": "Impostazioni degli audit interni",
+        "titolo": "Impostazioni degli audit",
         "blocchi": [
-            ("p", "Riservate a RSGI/Direzione (permesso di approvazione). Ogni modifica viene registrata nel log."),
+            ("p", "Riservate a RSGI/Direzione. Ogni modifica viene registrata nel log. Quattro schede: «Generali», «CAR», "
+                  "«Self Audit LPT», «Deleghe»."),
+            ("p", "Scheda «CAR»:"),
+            ("ul", [
+                "«Regola generale»: giorni, giorni lavorativi o mesi per contenimento, analisi e chiusura; da quando partono; "
+                "quando si apre la CAR (a mano, da sola per le NC maggiori, da sola per ogni NC).",
+                "«Clienti ed enti con regole proprie»: «Aggiungi cliente o ente» e scrivi solo ciò che cambia; il resto segue la "
+                "regola generale (in grigio nella tabella). Il nome vale anche se nell'audit è più lungo: «Alfa» copre «Alfa S.p.A.».",
+                "«Chi fa cosa»: per ogni funzione scegli ruoli dell'organigramma, ruoli del portale o persone. Sotto c'è chi è "
+                "incaricato oggi. Vuoto = chi ha il permesso indicato; con una scelta valgono solo gli scelti.",
+            ]),
+            ("p", "Scheda «Self Audit LPT»: chi è di 2° e 3° livello e chi pianifica, carica i PDF, trascrive i rilievi e chiude. "
+                  "Le proposte valgono dopo «Salva gli incarichi»."),
+            ("p", "Scheda «Deleghe»: chi sostituisce un incaricato in una funzione, dal, al (vuoto = fino alla revoca). Il "
+                  "responsabile di una CAR non può comunque chiuderla, neanche con una delega."),
+            ("p", "Scheda «Generali»:"),
             ("def", [
                 ("Chiusura dell'audit solo con il piano azioni approvato per ogni NC", "attiva per impostazione predefinita."),
                 ("Ammetti la deroga motivata all'indipendenza dell'auditor", "spenta per impostazione predefinita; se attiva, "
@@ -603,6 +624,23 @@ _PAGINE_AUDIT = [
                  "compare il suo stato; se è scaduta l'auditor non risulta qualificato. «Non registrata» è solo un avviso."),
                 ("Allegati del MOD.035B", "«Rilievi e azioni», preparazione MT CN 12 e indice delle evidenze con impronta SHA-256."),
             ]),
+        ],
+    },
+    {
+        "id": "pagina-self-audit",
+        "titolo": "Pagina «Self Audit LPT»",
+        "blocchi": [
+            ("p", "Da «Audit interni» › «Self Audit LPT». La vede chi consulta gli audit o ha un incarico in «Impostazioni» › "
+                  "«Self Audit LPT»."),
+            ("ol", [
+                "«Nuovo Self Audit»: data o mese previsto, auditor, requisiti e «Si ripete». Compare nel calendario fra gli "
+                "audit interni (1P).",
+                "Nella scheda carica la checklist compilata in «Documenti dell'audit» e il verbale con «Carica il verbale».",
+                "«Registra un rilievo»: ogni rilievo diventa una voce del MOD.174 con fonte «Self Audit LPT»; per le NC «Apri la "
+                "CAR», se non si è già aperta da sola.",
+                "«Chiudi l'audit»: servono data, checklist PDF, verbale e, per ogni NC, la CAR con il piano approvato.",
+            ]),
+            ("nota", "I rilievi dei Self Audit non contano fra quelli di clienti ed enti."),
         ],
     },
     {
@@ -736,7 +774,7 @@ _PAGINE_AUDIT = [
                 "audit interni, dove caricano anche gli auditor del team.",
                 "«Carica il rapporto»: il PDF dell'ente, cifrato, con impronta SHA-256; download registrato.",
                 "«Registra un rilievo»: classificazione (NC maggiore, NC minore, osservazione, OFI), testo dell'ente, "
-                "requisito, processo, responsabile e scadenza. Il rilievo diventa una voce del Registro OFI con fonte l'ente "
+                "requisito, processo, responsabile e scadenza. La vede chi è incaricato in «Impostazioni» › «CAR». Il rilievo diventa una voce del Registro OFI con fonte l'ente "
                 "e le norme dell'audit; una NC maggiore ha priorità alta. Azioni, CAR ed efficacia si gestiscono dalla voce.",
                 "«Preparazione all'audit» (solo per gli audit pianificati) controlla cosa l'auditor dell'ente guarderà "
                 "per primo: certificato valido, clausole delle norme dell'audit verificate dagli audit interni chiusi nei "
@@ -970,7 +1008,7 @@ _FAQ = {
             ("Il portale non accetta la data dell'audit.", "Serve un preavviso di almeno 5 giorni lavorativi dalla comunicazione, "
              "oppure una motivazione per la deroga."),
             ("Non riesco a chiudere l'audit.", "Leggi «Prima della chiusura»: di solito manca il piano azioni approvato di una NC."),
-            ("Non riesco a chiudere la CAR.", "Serve l'approvazione dell'analisi, tutte le evidenze compilate e una persona diversa "
+            ("Non riesco a chiudere la CAR.", "Serve essere fra chi la chiude («Impostazioni» › «CAR»), l'approvazione dell'analisi, tutte le evidenze compilate e una persona diversa "
              "dal responsabile dell'azione."),
             ("Una OFI va trattata con la CAR?", "Non obbligatoriamente: un'osservazione o un'OFI può essere risolta dal "
              "responsabile di processo nel PDCA della voce (MT CN 12 §5.6)."),
@@ -1066,6 +1104,10 @@ PAGE_HELP = {
     "sistema_gestione:audit_cruscotto": ("audit", "pagina-cruscotto"),
     "sistema_gestione:procedura_kpi": ("audit", "pagina-kpi"),
     "sistema_gestione:audit_impostazioni": ("audit", "pagina-impostazioni"),
+    "sistema_gestione:audit_impostazioni_regola_nuova": ("audit", "pagina-impostazioni"),
+    "sistema_gestione:audit_impostazioni_regola": ("audit", "pagina-impostazioni"),
+    "sistema_gestione:self_audit_elenco": ("audit", "pagina-self-audit"),
+    "sistema_gestione:self_audit_nuovo": ("audit", "pagina-self-audit"),
     "registro_ofi:home": ("ofi", "ofi-cruscotto"),
     "registro_ofi:mie": ("ofi", "ofi-mie"),
     "registro_ofi:reparto": ("ofi", "ofi-mie"),

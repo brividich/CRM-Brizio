@@ -72,6 +72,7 @@ TIPI = {
         "audit_interno": "Audit interno da svolgere",
         "audit_esterno": "Audit esterno",
         "risposta_ente": "Risposta all'ente",
+        "car_contenimento": "Contenimento CAR",
         "car_analisi": "Analisi CAR",
         "car_chiusura": "Chiusura CAR",
         "efficacia": "Verifica di efficacia",
@@ -213,7 +214,7 @@ def _sgi_certificazioni(ctx) -> list:
     for a in AuditEsterno.objects.exclude(stato="CHIUSO"):
         url = _url("sistema_gestione:esterni_audit", a.pk)
         if a.stato == "PIANIFICATO" and a.data_inizio and a.data_limite <= ctx.orizzonte:
-            items.append(_item(ctx, SOURCE_SGI, "audit_esterno", f"{a.get_tipo_display()} {a.ente}".strip(), a.ente,
+            items.append(_item(ctx, SOURCE_SGI, "audit_esterno", a.titolo, a.ente,
                                a.data_limite, url, elemento=a.tipo, elemento_label=a.get_tipo_display()))
         if a.risposta_entro and not a.piano_inviato_il and a.risposta_entro <= ctx.orizzonte:
             items.append(_item(ctx, SOURCE_SGI, "risposta_ente", f"Risposta a {a.ente}".strip(), a.ente,
@@ -258,6 +259,9 @@ def _sgi_audit(ctx) -> list:
         url = _url("sistema_gestione:procedura_car", c.registro_id)
         nome = _nome_utente(c.responsabile)
         titolo = f"CAR {getattr(c.registro, 'numero', '') or c.pk}".strip()
+        if c.contenimento_in_attesa and c.contenimento_entro <= ctx.orizzonte:
+            items.append(_item(ctx, SOURCE_SGI, "car_contenimento", titolo, nome, c.contenimento_entro, url,
+                               extra={"utente_id": c.responsabile_id}))
         if not c.analizzata_il and c.scadenza_analisi <= ctx.orizzonte:
             items.append(_item(ctx, SOURCE_SGI, "car_analisi", titolo, nome, c.scadenza_analisi, url,
                                extra={"utente_id": c.responsabile_id}))

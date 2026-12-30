@@ -51,6 +51,9 @@ GUIDA = {
                      "certificato e scadenze dello Scadenzario."),
                     ("Calendario audit", "l'anno in un colpo d'occhio con audit interni (1P), dei clienti (2P) e di enti e autorità "
                      "(3P): con la data, con il solo mese previsto, ricorrenti e ancora da pianificare."),
+                    ("Self Audit LPT", "in «Audit interni»: pianificazione, checklist e verbale in PDF, rilievi nel MOD.174, chiusura."),
+                    ("CAR", "termini di contenimento, analisi e chiusura generali o del singolo cliente; si apre a mano o da "
+                     "sola, secondo le Impostazioni."),
                     ("Documenti dell'audit", "piano, checklist ed evidenze in PDF nella scheda di ogni audit, interno o esterno."),
                     ("Certificazioni e audit esterni", "certificati con scadenze e sorveglianze, audit di enti, clienti e "
                      "autorità con rapporto e rilievi che entrano nel Registro OFI; riepilogo settimanale a RSGI. Prima "
@@ -72,6 +75,9 @@ GUIDA = {
             "blocchi": [
                 ("ul", [
                     "Auditor interni ed esterni qualificati si gestiscono nell'elenco auditor del modulo.",
+                    "«Impostazioni» › «CAR»: termini generali e per cliente, quando si apre la CAR, chi approva, proroga e "
+                    "chiude, chi trascrive i rilievi di clienti ed enti. «Self Audit LPT»: livelli e funzioni. «Deleghe»: "
+                    "sostituti con date. Finché non si sceglie nessuno vale il permesso indicato sotto la tendina.",
                     "Programma e piano vanno approvati da chi ha il permesso di approvazione (Qualità).",
                     "La scheda processo mostra chi ricopre il ruolo owner e chi è operativo sulle mansioni del processo "
                     "(Struttura organizzativa dell'Anagrafica); il piano di audit propone queste persone come "
@@ -89,6 +95,20 @@ GUIDA = {
         },
     ],
     "problemi": [
+        {
+            "sintomo": "Mancano i pulsanti per approvare, prorogare o chiudere una CAR",
+            "fare": [
+                "In «Impostazioni» › «CAR» › «Chi fa cosa» guarda chi è incaricato oggi: con una scelta il solo permesso non basta.",
+                "Se la persona sostituisce un collega, registra una delega in «Deleghe». Il responsabile non chiude la propria CAR.",
+            ],
+        },
+        {
+            "sintomo": "Una NC non ha aperto la CAR da sola",
+            "fare": [
+                "Controlla in «Impostazioni» › «CAR» la regola del cliente o quella generale; serve anche il responsabile della NC.",
+                "Per le NC degli audit ISMS la CAR si apre a mano dalla voce MOD.174.",
+            ],
+        },
         {
             "sintomo": "Il rilievo di un ente non alza la priorità del processo",
             "fare": [

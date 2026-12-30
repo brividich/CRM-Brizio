@@ -49,7 +49,7 @@ def crea_rilievo(audit: AuditEsterno, *, classificazione: str, descrizione: str,
     dati = {
         "data_apertura": audit.data_fine or audit.data_inizio,
         "tipo": RegistroOFI.TIPO_NC if nc else RegistroOFI.TIPO_OFI,
-        "fonte": audit.ente[:100],
+        "fonte": (audit.get_tipo_display() if audit.is_self else audit.ente)[:100],
         "ref": f"{audit.get_tipo_display()} {audit.data_inizio:%d/%m/%Y}"[:100],
         "rif_norma": rif_norma[:200],
         "processo": processo[:200],
@@ -72,7 +72,9 @@ def crea_rilievo(audit: AuditEsterno, *, classificazione: str, descrizione: str,
             if tentativo:
                 raise
     reg.registra_evento(voce, "CREATA", utente=utente, a=voce.get_fase_display(),
-                        nota=f"Rilievo dell'audit esterno: {audit}")
+                        nota=f"Rilievo dell'audit: {audit}")
+    from .regole_car import apri_se_prevista
+    apri_se_prevista(voce, gravita="MAGGIORE" if classificazione == "NC_MAGGIORE" else "MINORE", utente=utente)
     if audit.stato == AuditEsterno.STATO_PIANIFICATO:
         audit.stato = AuditEsterno.STATO_SVOLTO
         audit.save(update_fields=["stato", "aggiornato_il"])
@@ -102,13 +104,42 @@ def _testo_rilievo(voce) -> str:
 
 def piano_da_inviare(audit: AuditEsterno) -> bool:
     """L'ente aspetta un piano azioni (data fissata o NC registrate) e l'invio non è registrato."""
-    if audit.piano_inviato_il:
+    if audit.piano_inviato_il or audit.is_self:
         return False
     return bool(audit.risposta_entro) or any(v.tipo == "NC" for v in rilievi(audit))
 
 
+def _problemi_chiusura_self(audit: AuditEsterno) -> list[str]:
+    """Come per gli audit interni: documenti completi e piano azioni approvato; l'efficacia si segue sulla CAR."""
+    from ..models import AuditDocumento
+    from .audit import chiusura_richiede_car_approvate
+    from .regole_car import per_ente
+
+    problemi = []
+    if audit.data_da_definire:
+        problemi.append("Indica la data dell'audit.")
+    if not audit.documenti.filter(tipo=AuditDocumento.CHECKLIST, rimosso_il__isnull=True).exists():
+        problemi.append("Carica la checklist in PDF.")
+    if not audit.rapporto:
+        problemi.append("Carica il verbale in PDF.")
+    if not chiusura_richiede_car_approvate():
+        return problemi
+    solo_maggiori = per_ente(audit.ente).apertura == "MAGGIORI"
+    for voce in rilievi(audit).select_related("car_procedurale"):
+        if voce.tipo != "NC" or voce.is_chiuso:
+            continue
+        car = getattr(voce, "car_procedurale", None)
+        if car is None and not (solo_maggiori and voce.priorita != "ALTA"):
+            problemi.append(f"Apri la CAR della NC n. {voce.numero}.")
+        elif car is not None and not car.approvata_il:
+            problemi.append(f"Il piano azioni della NC n. {voce.numero} non è ancora approvato.")
+    return problemi
+
+
 def problemi_chiusura(audit: AuditEsterno) -> list[str]:
     """Cosa manca per chiudere l'audit esterno."""
+    if audit.is_self:
+        return _problemi_chiusura_self(audit)
     problemi = []
     if audit.data_da_definire:
         problemi.append("Indica la data dell'audit.")
@@ -302,13 +333,16 @@ def rilievi_esterni_recenti(oggi=None, giorni: int = 730) -> list[dict]:
     return list(RegistroOFI.objects.filter(
         content_type__app_label=AuditEsterno._meta.app_label, content_type__model=AuditEsterno._meta.model_name,
         data_apertura__gte=oggi - timedelta(days=giorni),
-                                           data_apertura__lte=oggi).values("tipo", "processo", "processo_sgi"))
+                                           data_apertura__lte=oggi)
+        .exclude(object_id__in=AuditEsterno.objects.filter(tipo=AuditEsterno.TIPO_SELF).values("pk"))
+        .values("tipo", "processo", "processo_sgi"))
 
 
 def esterni_anno(anno: int) -> dict:
     """Per il cruscotto: audit esterni dell'anno e loro rilievi per classificazione."""
     from collections import Counter
-    audit_list = list(AuditEsterno.objects.filter(data_inizio__year=anno).select_related("certificazione"))
+    audit_list = list(AuditEsterno.objects.filter(data_inizio__year=anno).exclude(tipo=AuditEsterno.TIPO_SELF)
+                      .select_related("certificazione"))
     conteggi: Counter = Counter()
     nc_aperte = 0
     for a in audit_list:

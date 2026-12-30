@@ -64,6 +64,10 @@ def _ricorrenze(anno: int) -> list[tuple[AuditEsterno, date, bool]]:
     return attese
 
 
+def _titolo(audit: AuditEsterno) -> str:
+    return audit.titolo if audit.is_self else f"{audit.ente} · {audit.get_tipo_display()}"
+
+
 def _esterni(anno: int, oggi: date) -> list[dict]:
     voci = []
     for a in AuditEsterno.objects.filter(data_inizio__year=anno).order_by("data_inizio", "pk"):
@@ -71,18 +75,20 @@ def _esterni(anno: int, oggi: date) -> list[dict]:
         tono = ("ok" if a.stato == AuditEsterno.STATO_CHIUSO else "danger" if in_ritardo
                 else "warn" if a.data_da_definire else "")
         stato = "In ritardo" if in_ritardo else "Data da definire" if a.data_da_definire else a.get_stato_display()
-        voci.append(_voce(a.parte, a.data_inizio, f"{a.ente} · {a.get_tipo_display()}", stato, tono,
+        voci.append(_voce(a.parte, a.data_inizio, _titolo(a), stato, tono,
                           url=reverse("sistema_gestione:esterni_audit", args=[a.pk]),
                           periodo="" if a.data_da_definire else a.periodo, senza_data=a.data_da_definire))
     ricorrenze = _ricorrenze(anno)
     nuovo = reverse("sistema_gestione:esterni_audit_nuovo")
+    nuovo_self = reverse("sistema_gestione:self_audit_nuovo")
     for a, mese, primo_atteso in ricorrenze:
         in_ritardo = aggiungi_mesi(mese, 1) <= oggi
-        voci.append(_voce(a.parte, mese, f"{a.ente} · {a.get_tipo_display()}",
+        voci.append(_voce(a.parte, mese, _titolo(a),
                           "In ritardo" if in_ritardo else "Previsto", "danger" if in_ritardo else "warn",
                           senza_data=True,
                           # Si pianifica in ordine: il successivo si crea dopo il primo atteso.
-                          pianifica=f"{nuovo}?da_audit={a.pk}&mese={mese:%Y-%m}" if primo_atteso else ""))
+                          pianifica=f"{nuovo_self if a.is_self else nuovo}?da_audit={a.pk}&mese={mese:%Y-%m}"
+                          if primo_atteso else ""))
     margine = timedelta(days=GIORNI_COPERTURA_SORVEGLIANZA)
     for c in Certificazione.objects.filter(attiva=True, prossima_sorveglianza__year=anno):
         prevista = c.prossima_sorveglianza
@@ -100,8 +106,7 @@ def _esterni(anno: int, oggi: date) -> list[dict]:
 
 def voci_anno(anno: int, oggi: date, parte: str = "") -> list[dict]:
     voci = _interni(anno, oggi) if parte in ("", "1P") else []
-    if parte != "1P":
-        voci += [v for v in _esterni(anno, oggi) if not parte or v["parte"] == parte]
+    voci += [v for v in _esterni(anno, oggi) if not parte or v["parte"] == parte]
     return sorted(voci, key=lambda v: (v["mese"], v["senza_data"], v["data"], v["parte"], v["titolo"]))
 
 
