@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+## 1.42.0 - 2026-12-30
+
+### Release: versione 1.42.0
+- Bump di versione 1.41.0 → 1.42.0 con `tools/bump_version.py`. Il tag `prod-v1.42.0` va messo al deploy.
+
 ### Audit: CAR e Self Audit LPT si decidono in Impostazioni (30/12/2026)
 - **Impostazioni degli audit a schede** (`sistema_gestione/impostazioni_views.py`): «CAR» con i termini di contenimento, analisi e chiusura, la decorrenza e quando si apre la CAR, generali o per singolo cliente; «Chi fa cosa» con ruoli dell'organigramma, ruoli del portale o persone; «Deleghe» con date e revoca. Senza scelte vale la MT CN 11 e i permessi di oggi.
 - **CAR**: termine e data del contenimento, regola applicata in vista, approvazione, proroga e chiusura affidabili a persone diverse, solleciti e Scadenzario anche sul contenimento. Cambiare una regola non sposta le CAR aperte.
