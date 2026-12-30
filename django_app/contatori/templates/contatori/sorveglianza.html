@@ -342,7 +342,11 @@ body.theme-dark .sv-ok-riga{color:#86efac}
   document.querySelectorAll('[data-sv-riga]').forEach(function(b){
     b.addEventListener('click',function(){
       var g=b.closest('form').querySelector('[data-sv-righe]'); var ultimi=Array.prototype.slice.call(g.children,-4);
-      ultimi.forEach(function(c){ var n=c.cloneNode(true); n.querySelectorAll('input').forEach(function(i){i.value='';}); g.appendChild(n); });
+      ultimi.forEach(function(c){ var n=c.cloneNode(true);
+        // La tendina ricercabile copiata è inerte: si riparte dal select, che il portale trasforma da solo.
+        n.querySelectorAll('.ts-wrapper').forEach(function(w){ w.remove(); });
+        n.querySelectorAll('select').forEach(function(x){ x.classList.remove('tomselected','ts-hidden-accessible'); x.removeAttribute('data-ts-init'); x.removeAttribute('tabindex'); x.removeAttribute('id'); x.selectedIndex=0; });
+        n.querySelectorAll('input').forEach(function(i){i.value='';}); g.appendChild(n); });
     });
   });
   var t=document.querySelector('[data-sv-tutte]');
