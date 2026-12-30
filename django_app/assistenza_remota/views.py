@@ -2,7 +2,7 @@
 
 - ``richiesta/…``: il pulsante. Esente da login (sta anche nella pagina di login) ma con CSRF, solo da LAN/VPN,
   solo la propria richiesta (nessun id nell'indirizzo).
-- ``client/…``: i due script. Solo POST in HTTPS, autenticati dal token monouso, stessa risposta per ogni errore.
+- ``client/…``: i due script. Solo POST (HTTPS imposto da IIS), autenticati dal token monouso, stessa risposta per ogni errore.
 - il resto: tecnici con permesso nominativo.
 """
 from __future__ import annotations
@@ -152,13 +152,18 @@ def _endpoint_script(view):
     def involucro(request, *args, **kwargs):
         if request.method != "POST":
             return _errore("Metodo non ammesso.", 405)
-        if not attiva() or not rete_ammessa(request) or not (request.is_secure() or settings.DEBUG):
+        # HTTPS lo impone IIS (regola «AssistenzaRemotaSoloHttps»): dietro Waitress ``request.is_secure()`` è
+        # sempre falso, quindi qui il controllo rifiuterebbe tutti.
+        if not attiva() or not rete_ammessa(request):
+            logger.warning("Assistenza remota: %s rifiutata (servizio spento o rete non ammessa)", view.__name__)
             return _rifiuto()
         if limiti.troppe_chiamate_script(client_ip(request)):
             return _errore("Troppe chiamate.", 429)
         try:
             return view(request, *args, **kwargs)
-        except servizio.RichiestaNonValida:
+        except servizio.RichiestaNonValida as exc:
+            # Il motivo resta nel log, senza valori: allo script si risponde sempre nello stesso modo.
+            logger.warning("Assistenza remota: %s rifiutata (%s)", view.__name__, exc or "token errato, usato o scaduto")
             return _rifiuto()
         except Exception as exc:
             # Niente traceback: fra le variabili ci sono token e codice.

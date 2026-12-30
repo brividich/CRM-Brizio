@@ -284,13 +284,25 @@ class ScriptTests(Base):
                 self.assertEqual(self.script(token, **{campo: valore}).status_code, 403)
         self.assertEqual(RichiestaAssistenza.objects.get().stato, Stato.IN_ATTESA_CLIENT)
 
-    def test_solo_post_https_e_in_rete(self):
+    def test_solo_post_e_in_rete(self):
         token = self.token_di(self.richiedi(self.browser()))
         url = reverse("assistenza_remota:client_pronta")
         self.assertEqual(Client(REMOTE_ADDR=PC).get(url, secure=True).status_code, 405)
-        self.assertEqual(self.script(token, secure=False).status_code, 403)
         self.assertEqual(self.script(token, ip=CONNETTORE).status_code, 403)
+        self.assertIn("rete non ammessa", self.log.getvalue())
         self.assertEqual(self.script(token).status_code, 200)
+
+    def test_dietro_iis_django_vede_http(self):
+        """In produzione Waitress riceve HTTP da IIS: gli script devono passare lo stesso."""
+        token = self.token_di(self.richiedi(self.browser()))
+        self.assertEqual(self.script(token, secure=False).status_code, 200)
+
+    def test_il_motivo_del_rifiuto_va_nel_log_senza_valori(self):
+        token = self.token_di(self.richiedi(self.browser()))
+        self.script(token, nome_pc="PC SBAGLIATO!")
+        self.assertIn("formato non valido: nome PC", self.log.getvalue())
+        for valore in ("SBAGLIATO", token, CODICE):
+            self.assertNotIn(valore, self.log.getvalue())
 
     def test_limite_di_frequenza_e_cache_giu(self):
         with patch("assistenza_remota.limiti.CLIENT_PER_IP", (3, 600)):

@@ -133,7 +133,7 @@ Questi path bypassano completamente l'`ACLMiddleware`:
 /api/assets/contatori/ingest/  (token per collector + allowlist IP, SOLO rete interna)
 /api/v1/                       (API dati sola lettura: token per applicazione + ambiti + allowlist IP, SOLO rete interna)
 /assistenza-remota/richiesta/  («Richiedi assistenza» anche dal login: CSRF, solo LAN/VPN, MAI su Entra Application Proxy; 404 se spenta)
-/assistenza-remota/client/     (script sui PC: token monouso, solo POST HTTPS, stessa rete)
+/assistenza-remota/client/     (script sui PC: token monouso, solo POST, stessa rete; HTTPS imposto da IIS, regola `AssistenzaRemotaSoloHttps`)
 ```
 
 Allineato a `config/settings/base.py` il 18/10/2026. Il middleware non applica né login né ACL su questi prefissi: la protezione dipende solo dalla view (decoratore ACL, token, allowlist). Il test `core/test_security_audit_fase3.py` elenca in `PUBLIC_VIEWS` quelle che rispondono 200 a un anonimo: una nuova esenzione va aggiunta sia a `MIDDLEWARE_EXEMPT_PREFIXES` sia lì, con motivazione.
