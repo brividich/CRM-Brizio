@@ -1,0 +1,17 @@
+{% extends "core/base.html" %}
+{% load static %}
+{% block title %}Assistenza remota{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'assistenza_remota/css/assistenza.css' %}">{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h1>Assistenza remota</h1>
+  <a class="btn btn-secondary" href="{% url 'guida_modulo' 'assistenza_remota' %}">? Guida</a>
+</div>
+{% if not attiva %}<p class="ar-messaggio">L'assistenza remota è spenta: nessuno vede il pulsante.</p>
+{% elif not in_rete %}<p class="ar-messaggio">Non sei nella rete aziendale o in VPN: «Collegati» non funziona da qui.</p>{% endif %}
+<p class="ar-messaggio" id="ar-messaggio" role="alert" hidden></p>
+<div id="ar-elenco" hx-get="{% url 'assistenza_remota:tabella' %}{% if evidenzia %}?richiesta={{ evidenzia }}{% endif %}" hx-trigger="every 10s, aggiorna" hx-swap="innerHTML">
+  {% include "assistenza_remota/components/tabella.html" %}
+</div>
+{% endblock %}
+{% block extra_scripts %}<script src="{% static 'assistenza_remota/js/tecnici.js' %}" defer></script>{% endblock %}

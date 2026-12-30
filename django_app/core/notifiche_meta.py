@@ -120,6 +120,7 @@ TIPO_META: dict[str, dict[str, str]] = {
     "rentri":                _t("Registro rifiuti", "♻️", "warn", "operativita", "ambiente"),
     # IT e sicurezza
     "it_ingresso":           _t("Nuovo ingresso: accessi IT", "💻", "info", "operativita", "it"),
+    "assistenza_remota":     _t("Richiesta di assistenza remota", "🛟", "warn", "operativita", "it"),
     "it_monitoraggio":       _t("Monitoraggio IT", "🖥️", "warn", "operativita", "it"),
     "monitoring_backup_avviso": _t("Backup e ripristino", "💾", "warn", "operativita", "it"),
     "accesso_nuovo_dispositivo": _t("Accesso da un nuovo dispositivo", "🔐", "warn", "sicurezza", "it"),

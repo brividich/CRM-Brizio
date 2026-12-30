@@ -41,7 +41,7 @@ TABELLE_DA_SVUOTARE = _rx(
     r"^twofa_(twofactorchallenge|usertwofactor)$", r"^dati_bi_apiclient$", r"^assets_meteringestclient$",
     r"sharepointoutbox$", r"^dpi_linkconfermadpi$", r"^anagrafica_dipendenti_recovery_",
     r"^anagrafica_trainingexportlog$", r"^anagrafica_(candidatolog|trainingscanlog)$",
-    r"^automazioni_automationapproval$",
+    r"^automazioni_automationapproval$", r"^assistenza_remota_richiestaassistenza$",
 )
 
 # Cataloghi e configurazione: restano, salvo segreti e indirizzi mail.

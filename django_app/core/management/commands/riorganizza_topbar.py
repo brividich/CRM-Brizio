@@ -115,6 +115,7 @@ VOCI: tuple[Voce, ...] = (
     Voce("security_center", "security:dashboard", "it", "", 71),
     Voce("contatori", "contatori:dashboard", "it", "", 72),
     Voce("accessi", "", "it", "", 73),
+    Voce("assistenza-remota", "assistenza_remota:lista", "it", "", 74),
     # Scadenzario generale: voce diretta, trasversale alle aree.
     Voce("scadenzario", "scadenze_globali", None, "", 78),
     # Suggestion Corner: fuori da «Per me»; la topbar lo mostra come icona a destra.

@@ -20,6 +20,9 @@ from core.route_probe import iter_route_samples
 
 # View che rispondono 200 a un anonimo pur stando sotto un prefisso esente.
 PUBLIC_VIEWS = frozenset({
+    # Pulsante «Richiedi assistenza» nella pagina di login: 404 a un anonimo fuori da LAN/VPN o dal connettore
+    # Entra e con ASSISTENZA_REMOTA_ATTIVA spento; dentro, solo lo stato della propria sessione, senza nomi.
+    "assistenza_remota.views.stato",
     "core.accounts.views.LegacyLoginView",  # pagina di login
     "core.views.health",  # liveness (allowlist IP dentro la view)
     "core.views.version",  # numero di versione

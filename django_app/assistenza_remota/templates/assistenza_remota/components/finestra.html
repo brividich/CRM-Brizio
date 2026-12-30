@@ -1,0 +1,19 @@
+{% load static assistenza_remota_tags %}{% assistenza_remota_visibile as assistenza_visibile %}
+{% if assistenza_visibile %}
+<link rel="stylesheet" href="{% static 'assistenza_remota/css/assistenza.css' %}">
+<dialog class="hub-finestra hub-finestra--stretta" id="assistenza-finestra" aria-labelledby="assistenza-titolo" data-richiedi="{% url 'assistenza_remota:richiedi' %}" data-stato="{% url 'assistenza_remota:stato' %}" data-annulla="{% url 'assistenza_remota:annulla' %}">
+  <div class="hub-finestra__testa">
+    <h2 id="assistenza-titolo">Richiedi assistenza</h2>
+    <button type="button" class="hub-finestra__chiudi" data-hub-chiudi aria-label="Chiudi">×</button>
+  </div>
+  <div class="hub-finestra__corpo ar-stato" role="status" aria-live="polite">
+    <strong data-ar-titolo></strong>
+    <p data-ar-testo></p>
+  </div>
+  <div class="hub-finestra__piede">
+    <button type="button" class="btn btn-secondary" data-ar-annulla hidden>Annulla richiesta</button>
+    <button type="button" class="btn" data-ar-riprova hidden>Riprova</button>
+  </div>
+</dialog>
+<script src="{% static 'assistenza_remota/js/richiedi.js' %}" defer></script>
+{% endif %}

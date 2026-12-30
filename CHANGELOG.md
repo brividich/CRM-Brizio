@@ -9,6 +9,14 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Assistenza remota: «Richiedi assistenza» con un clic (30/12/2026)
+- **Nuova app `assistenza_remota`**: il dipendente preme «Richiedi assistenza» (icona con le cuffie, menu laterale o pagina di login), il PC crea l'invito dell'Assistenza remota di Windows e i tecnici ricevono la notifica nel portale e su Teams. «Collegati» prende in carico e apre il collegamento; il dipendente conferma nella finestra di Windows.
+- **Spenta di default** (`ASSISTENZA_REMOTA_ATTIVA`). Senza login solo da LAN e VPN, mai da Entra Application Proxy: `ASSISTENZA_REMOTA_RETI` e `ASSISTENZA_REMOTA_PROXY_IPS`, vuote = chiuso. Nuovi percorsi esenti `/assistenza-remota/richiesta/` e `/assistenza-remota/client/` in `config/settings/base.py`.
+- **Permesso «Collegarsi ai PC»** solo alla persona (ACL canonico › User Override): ruoli, amministratori e superuser non lo ereditano.
+- Token e codice mai in log, notifiche, pagine o audit: il modello è escluso dall'audit automatico (`core/audit_policy.py`, versione 9) e ogni passaggio ha la sua voce esplicita.
+- Pulizia ogni 5 minuti (`automazioni/schedules.py`). Script per i PC in `client/assistenza-remota/`; istruzioni in `docs/assistenza_remota/`.
+- Migrazione `assistenza_remota` 0001; servono `collectstatic` e `setup_q_schedules`. Test: `assistenza_remota/tests.py`.
+
 ### Setup Wizard: riconosce subito che il portale è ripartito (30/12/2026)
 - **Corretto**: l'attesa dopo il riavvio interrogava IIS in https senza il nome del sito (SNI) e la connessione veniva chiusa: il wizard aspettava sempre 150 secondi e la pagina «Aggiornamento in corso» restava accesa a portale già pronto (`attendi_portale` in `deployment/setup_wizard.py`).
 - Nessuna migrazione né `collectstatic`; serve `SetupWizard.exe` nuovo. Test: `core/test_wizard_avviso_aggiornamento.py`.

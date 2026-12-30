@@ -703,6 +703,7 @@ INSTALLED_APPS = [
     "security.apps.SecurityConfig",
     "checklist_operativa.apps.ChecklistOperativaConfig",
     "dati_bi.apps.DatiBiConfig",
+    "assistenza_remota.apps.AssistenzaRemotaConfig",
     "registro_log.apps.RegistroLogConfig",
     "django_extensions",
     "django_q",
@@ -1236,7 +1237,23 @@ MIDDLEWARE_EXEMPT_PREFIXES = (
     # Nessun dato personale nominativo. Solo rete interna, MAI pubblicata su Entra
     # Application Proxy (docs/ai/05_SECURITY_BOUNDARIES.md, dati_bi/api.py).
     "/api/v1/",
+    # «Richiedi assistenza» anche dalla pagina di login: CSRF, solo LAN/VPN esclusi i connettori
+    # Entra (ASSISTENZA_REMOTA_RETI e _PROXY_IPS, vuote = chiuso), limiti per IP e globale, stato
+    # solo alla sessione che ha chiesto. 404 finché ASSISTENZA_REMOTA_ATTIVA non vale 1.
+    "/assistenza-remota/richiesta/",
+    # Script sul PC del dipendente e del tecnico: token monouso, solo POST HTTPS, stessa rete.
+    "/assistenza-remota/client/",
 )
+
+# Assistenza remota (assistenza_remota/rete.py). Reti dei PC e della VPN (CIDR); IP di TUTTI i connettori
+# Entra Application Proxy e del server del portale: con un elenco vuoto nessuna richiesta passa.
+ASSISTENZA_REMOTA_ATTIVA = env_bool("ASSISTENZA_REMOTA_ATTIVA", False)
+ASSISTENZA_REMOTA_RETI = env_list("ASSISTENZA_REMOTA_RETI", [])
+ASSISTENZA_REMOTA_PROXY_IPS = env_list("ASSISTENZA_REMOTA_PROXY_IPS", [])
+# Cartella degli inviti vista dal server, per la pulizia (la stessa scritta negli script).
+ASSISTENZA_REMOTA_SHARE = env("ASSISTENZA_REMOTA_SHARE", "")
+# Segreto: chi ha l'URL può scrivere nella chat dei tecnici. Solo nel .env, mai nei log.
+ASSISTENZA_REMOTA_TEAMS_WEBHOOK_URL = env("ASSISTENZA_REMOTA_TEAMS_WEBHOOK_URL", "")
 
 CHIOSCO_ALLOWED_IPS = env_list("CHIOSCO_ALLOWED_IPS", [])
 
