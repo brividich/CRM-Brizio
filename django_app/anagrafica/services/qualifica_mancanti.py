@@ -112,8 +112,9 @@ def persone_senza_qualifica(tipo, *, oggi: date | None = None, nomi: dict | None
     if not motivi:
         return []
 
-    in_forza = set(DipendenteAnagraficaAziendale.objects.filter(data_cessazione__isnull=True)
-                   .values_list("legacy_anagrafica_id", flat=True))
+    from .esterni import togli_esterni
+    in_forza = set(togli_esterni(DipendenteAnagraficaAziendale.objects.filter(data_cessazione__isnull=True)
+                                 .values_list("legacy_anagrafica_id", flat=True)))
     correnti: dict[int, tuple] = {}
     for lid, conseguita, scadenza, pk in DipendenteQualifica.objects.filter(tipo=tipo).values_list(
             "legacy_anagrafica_id", "data_conseguimento", "data_scadenza", "pk"):

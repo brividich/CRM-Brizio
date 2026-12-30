@@ -119,6 +119,7 @@ def valutazioni_da_fare(entro: date | None = None, legacy_anagrafica_id: int | N
 
     if entro is None:
         entro = (oggi or _tz.localdate()) + timedelta(days=anticipo_giorni or 0)
+    from .esterni import esterni_ids
     from .training_eligibility import _cessati_ids
 
     # Completamenti annullati ed ex dipendenti: non c'è più nulla da valutare sul campo.
@@ -127,7 +128,7 @@ def valutazioni_da_fare(entro: date | None = None, legacy_anagrafica_id: int | N
         .filter(valutata_il__isnull=True, attesa_dal__lte=entro, record__annullato_il__isnull=True)
         .select_related("record", "record__corso")
     )
-    cessati = _cessati_ids()
+    cessati = _cessati_ids() | esterni_ids()
     if cessati:
         qs = qs.exclude(legacy_anagrafica_id__in=cessati)
     if legacy_anagrafica_id is not None:

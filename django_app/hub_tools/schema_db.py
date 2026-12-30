@@ -259,6 +259,13 @@ CONNESSIONI_ESTERNE: list[dict] = [
         "controllo": "SOC › Configurazione › registro AI (azioni web_ricerca e web_pagina con esito ed errore).",
     },
     {
+        "nome": "Telegram (bot del gruppo del portale)",
+        "cosa": "Avvisi brevi nel gruppo Telegram (asset critici, checklist, SOC) e risposte alle domande preimpostate scritte nel gruppo (/menu). È sempre il server a chiamare api.telegram.org: niente webhook, nessuna pagina aperta da internet. I testi escono dall'azienda: codici, stati e conteggi, IP mascherati, mai nomi di persone.",
+        "chi": "Asset critici (avvisi, «Prova invio», «Risposte alle domande nel gruppo»), Checklist chiusura (ALLARME), SOC (letture ferme, ondate WatchGuard); core/telegram.py e core/telegram_bot.py.",
+        "config": "TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID (vuoti = spento), HTTPS_PROXY se serve; lavoro pianificato core_telegram_domande (ogni minuto); uscita HTTPS verso api.telegram.org e radice Go Daddy G2 nell'archivio certificati del server.",
+        "controllo": "Asset critici › Impostazioni › «Prova invio»: URLError = rete o certificato (CERTIFICATE_VERIFY_FAILED = radice mancante), HTTP 401/404 = token, HTTP 400 = chat.",
+    },
+    {
         "nome": "Active Directory (LDAP)",
         "cosa": "Login con utente e password del PC, import degli utenti, gruppi.",
         "chi": "Accesso al portale, Amministrazione → Utenti.",

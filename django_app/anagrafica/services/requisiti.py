@@ -36,6 +36,13 @@ ORIGINE_PROTOCOLLO = "Protocollo sanitario"
 ORIGINE_OBBLIGATORIO_TUTTI = "Corso obbligatorio per tutti"
 
 
+def _svuota_esterni(persone: dict, richiesti: dict) -> None:
+    """I collaboratori esterni (senza matricola) non hanno obblighi: figure di riferimento, mai candidati."""
+    for pid, p in persone.items():
+        if getattr(p, "esterno", False) and pid in richiesti:
+            richiesti[pid] = {}
+
+
 def _aggiungi(origini: dict, chiave, etichetta: str) -> None:
     voci = origini.setdefault(chiave, [])
     if etichetta not in voci:
@@ -210,7 +217,9 @@ def qualifiche_richieste(legacy_ids, oggi: date | None = None) -> dict[int, dict
     )
 
     oggi = oggi or timezone.localdate()
-    ids = sorted({int(i) for i in legacy_ids if i})
+    from .esterni import togli_esterni
+
+    ids = sorted(togli_esterni({int(i) for i in legacy_ids if i}))  # gli esterni non hanno obblighi
     out: dict[int, dict[int, list[str]]] = {}
     if not ids:
         return out
@@ -468,6 +477,7 @@ def requisiti_formazione(ctx, persone: dict) -> dict[int, dict[int, list[str]]]:
     for (pid, corso_id), (_ciclo, stato) in ultimo_ciclo.items():
         if stato == "ESONERATO" and pid in richiesti:
             richiesti[pid].pop(corso_id, None)
+    _svuota_esterni(persone, richiesti)
     return richiesti
 
 
@@ -759,6 +769,7 @@ def _requisiti_visite_dettaglio(ctx, persone: dict):
         originale = decorrenze.get((pid, cambio["da_tipo"].pk))
         candidati = [d for d in (cambio["data"], originale) if d is not None]
         decorrenze[(pid, scelto_id)] = max(candidati) if candidati and cambio["data"] is not None else None
+    _svuota_esterni(persone, out)
     return out, cambi, decorrenze
 
 

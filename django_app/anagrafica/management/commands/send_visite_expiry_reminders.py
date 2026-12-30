@@ -49,10 +49,10 @@ def _dipendenti_attivi_legacy_ids() -> list[int]:
     )
     if not legacy_ids_con_ruoli:
         return []
-    from anagrafica.services.in_forza import cessati_ids
+    from anagrafica.services.in_forza import mai_candidati_ids
 
     # Regola canonica degli ex dipendenti (cessazione passata e non riassunti).
-    cessati = cessati_ids()
+    cessati = mai_candidati_ids()
     return sorted(legacy_ids_con_ruoli - cessati)
 
 

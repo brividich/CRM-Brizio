@@ -55,10 +55,10 @@ def copertura_qualifiche(tipi) -> list[dict]:
     from anagrafica.models import DipendenteQualifica
     from anagrafica.reportistica.dati import filtra_in
     from anagrafica.services.requisiti import id_qualifiche_correnti
-    from anagrafica.views._helpers import _cessati_legacy_ids
+    from anagrafica.views._helpers import _mai_candidati_ids
 
     righe = {t.pk: {"tipo": t, "valide": 0, "in_scadenza": 0, "scadute": 0} for t in tipi}
-    cessati = _cessati_legacy_ids()
+    cessati = _mai_candidati_ids()
     correnti = filtra_in(DipendenteQualifica.objects.filter(tipo__in=tipi), "pk", id_qualifiche_correnti())
     for q in correnti:
         if q.legacy_anagrafica_id in cessati:

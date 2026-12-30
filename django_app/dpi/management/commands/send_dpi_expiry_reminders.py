@@ -164,8 +164,8 @@ class Command(BaseCommand):
         )
 
         # Ex dipendenti esclusi con la regola canonica (prima ricevevano promemoria i DPI di chi era uscito).
-        from anagrafica.services.in_forza import cessati_ids
-        cessati = cessati_ids(today)
+        from anagrafica.services.in_forza import mai_candidati_ids
+        cessati = mai_candidati_ids(today)
         scaduti = [c for c in scaduti if c.richiesta.richiedente_legacy_id not in cessati]
         in_scadenza = [c for c in in_scadenza if c.richiesta.richiedente_legacy_id not in cessati]
 

@@ -1,10 +1,11 @@
-"""Avvisi su Telegram: SOLO invio, il bot non legge risposte né comandi.
+"""Telegram: avvisi nel gruppo del portale e risposte alle domande preimpostate (``core.telegram_bot``).
 
-Token del bot e chat (gruppo) arrivano dal .env del server: ``TELEGRAM_BOT_TOKEN`` e ``TELEGRAM_CHAT_ID``. Il canale
+Token del bot e chat (gruppo) arrivano dal .env del server: ``TELEGRAM_BOT_TOKEN`` e ``TELEGRAM_CHAT_ID``. Ogni canale
 si accende da chi lo usa (es. Asset critici › Impostazioni «Avvisi anche su Telegram», spento di default).
 I testi escono dall'azienda (cloud di Telegram): chi chiama manda solo codici e stati, mai IP o nomi di persone;
 qui gli indirizzi IP rimasti vengono comunque mascherati. Serve l'uscita del firewall verso api.telegram.org (HTTPS);
-se il server esce da un proxy vale ``HTTPS_PROXY``.
+se il server esce da un proxy vale ``HTTPS_PROXY``. È sempre il server a chiamare Telegram (niente webhook): nessuna
+pagina del portale si apre da internet.
 """
 from __future__ import annotations
 
@@ -17,7 +18,7 @@ from django.conf import settings
 
 logger = logging.getLogger(__name__)
 
-API = "https://api.telegram.org/bot{token}/sendMessage"
+API = "https://api.telegram.org/bot{token}/{metodo}"
 MAX_CARATTERI = 3500
 TIMEOUT_S = 10
 _IPV4 = re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b")
@@ -32,20 +33,35 @@ def pulisci(testo: str) -> str:
     return _IPV4.sub("[IP]", str(testo or "")).strip()[:MAX_CARATTERI]
 
 
-def invia(testo: str) -> tuple[bool, str]:
-    """Manda il messaggio alla chat configurata. Ritorna (inviato, motivo se no). Mai un'eccezione, mai il token nei log."""
+def chiama(metodo: str, dati: dict, *, timeout: int = TIMEOUT_S) -> tuple[bool, object, str]:
+    """Un metodo della Bot API. Ritorna (riuscito, ``result`` di Telegram, motivo se no). Mai un'eccezione, mai il token nei log."""
     if not configurato():
-        return False, "TELEGRAM_BOT_TOKEN e TELEGRAM_CHAT_ID non sono impostati nel .env del server"
-    corpo = json.dumps({"chat_id": settings.TELEGRAM_CHAT_ID, "text": pulisci(testo),
-                        "disable_web_page_preview": True}).encode("utf-8")
-    richiesta = urllib.request.Request(API.format(token=settings.TELEGRAM_BOT_TOKEN), data=corpo,
+        return False, None, "TELEGRAM_BOT_TOKEN e TELEGRAM_CHAT_ID non sono impostati nel .env del server"
+    richiesta = urllib.request.Request(API.format(token=settings.TELEGRAM_BOT_TOKEN, metodo=metodo),
+                                       data=json.dumps(dati).encode("utf-8"),
                                        headers={"Content-Type": "application/json"}, method="POST")
     try:
-        with urllib.request.urlopen(richiesta, timeout=TIMEOUT_S) as risposta:
-            if 200 <= risposta.status < 300:
-                return True, ""
-            return False, f"HTTP {risposta.status}"
+        with urllib.request.urlopen(richiesta, timeout=timeout) as risposta:
+            if not 200 <= risposta.status < 300:
+                return False, None, f"HTTP {risposta.status}"
+            grezzo = risposta.read()
+            try:
+                corpo = json.loads(grezzo) if isinstance(grezzo, (bytes, str)) and grezzo else {}
+            except ValueError:
+                corpo = {}  # HTTP 2xx senza JSON leggibile: inviato, senza risultato
+            return bool(corpo.get("ok", True)), corpo.get("result"), ""
     except Exception as exc:  # noqa: BLE001 - canale in più: email e notifiche sono già partite
         motivo = f"HTTP {exc.code}" if hasattr(exc, "code") else type(exc).__name__
-        logger.warning("Messaggio Telegram non inviato (%s)", motivo)
-        return False, motivo
+        logger.warning("Telegram %s non riuscito (%s)", metodo, motivo)
+        return False, None, motivo
+
+
+def invia(testo: str, *, pulsanti: list | None = None) -> tuple[bool, str]:
+    """Manda il messaggio alla chat configurata. Ritorna (inviato, motivo se no).
+
+    ``pulsanti``: righe di (etichetta, codice) mostrate sotto il messaggio (tastiera «inline»)."""
+    dati = {"chat_id": getattr(settings, "TELEGRAM_CHAT_ID", ""), "text": pulisci(testo), "disable_web_page_preview": True}
+    if pulsanti:
+        dati["reply_markup"] = {"inline_keyboard": [[{"text": e, "callback_data": c} for e, c in riga] for riga in pulsanti]}
+    ok, _, motivo = chiama("sendMessage", dati)
+    return ok, motivo

@@ -280,7 +280,10 @@ def _dipendenti_selezionabili(request) -> list[dict]:
         from core.persone_tendine import anagrafica_in_forza
 
         # Solo chi è in forza (data_cessazione vuota), COGNOME NOME.
-        qs = anagrafica_in_forza()
+        from anagrafica.services.esterni import esterni_ids
+
+        # Niente collaboratori esterni: non ricevono DPI.
+        qs = anagrafica_in_forza().exclude(pk__in=esterni_ids())
         if ids is not None:
             qs = qs.filter(pk__in=list(ids | ({own} if own else set())))
         righe = [
@@ -865,11 +868,12 @@ def _scope_report(request) -> set[int] | None:
 
 def _dipendenti_attivi(request) -> list[dict]:
     """Dipendenti attivi nel perimetro di chi guarda, in ordine di cognome e nome."""
+    from anagrafica.services.esterni import esterni_ids
     from core.persone_tendine import cessati_anagrafica_ids
 
     ensure_anagrafica_schema()
     scope = _scope_report(request)
-    cessati = cessati_anagrafica_ids()
+    cessati = cessati_anagrafica_ids() | esterni_ids()  # gli esterni non hanno DPI da ricevere
     righe = [
         {**row, "nominativo": naming.nome_completo(row.get("nome"), row.get("cognome"))}
         for row in fetch_anagrafica_rows(deduplicate=True)
