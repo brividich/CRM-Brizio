@@ -34,6 +34,12 @@
   .pian-h2 { margin-bottom:4px; }
   .pian-inline { display:flex; gap:6px; align-items:center; flex-wrap:wrap; font-size:13px; }
   .pian-inline input[type=date] { font-size:12px; padding:4px 6px; border:1px solid #cbd5e1; border-radius:8px; }
+  .pian-chiusure { border:1px solid #e2e8f0; border-radius:14px; background:#fff; padding:12px 16px; margin-bottom:16px; }
+  .pian-chiusure .pian-desc { max-width:none; margin:6px 0; }
+  .pian-chiusure summary { cursor:pointer; font-size:13px; font-weight:700; }
+  .pian-chiusure-voci { display:grid; gap:10px 18px; grid-template-columns:repeat(auto-fill, minmax(320px, 1fr)); margin-top:10px; }
+  .pian-chiusure-voci label { display:flex; gap:8px; align-items:flex-start; font-size:13px; }
+  body.theme-dark .pian-chiusure { background:var(--surface); border-color:var(--border); color:var(--text); }
   .pian-pausa { background:#fef3c7; color:#92400e; }
   body.theme-dark .pian-digest h2, body.theme-dark .pian-h2 { color:#e2e8f0; }
   body.theme-dark .pian-pausa { background:rgba(217,119,6,.18); color:#fcd34d; }
@@ -108,6 +114,26 @@ body.theme-dark .pian-note{color:var(--text-light)}
       </div>
     </div>
     <p class="pian-note">La pausa vale per tutti i destinatari e finisce da sola: il giorno dopo la data scelta il digest riparte. «Esegui ora» lo manda comunque.</p>
+    <form method="post" action="{% url 'admin_portale:automazioni_pianificati_action' %}" class="pian-chiusure">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="chiusure">
+      <div class="pian-digest-head">
+        <label class="pian-inline"><input type="checkbox" name="attivo" value="1"{% if chiusure_attivo %} checked{% endif %}> <strong>Fermi nei giorni di chiusura e nelle festività</strong>
+          {% if chiusure_attivo and chiusura_oggi %}<span class="pian-pill pian-pausa">❚❚ Oggi: {{ chiusura_oggi }}</span>{% endif %}</label>
+        <button class="pian-btn ok" type="submit">Salva</button>
+      </div>
+      <p class="pian-desc">Prossimi {{ chiusure_giorni }} giorni:
+        {% for c in chiusure_prossime %}{{ c.nome }} {{ c.dal|date:"d/m" }}{% if c.al != c.dal %}–{{ c.al|date:"d/m" }}{% endif %}{% if not forloop.last %} · {% endif %}{% empty %}nessuna chiusura o festività{% endfor %}.
+        <a href="{% url 'assenze_hr_calendario' %}">Calendario aziendale</a></p>
+      <details>
+        <summary>Partono comunque ({{ chiusure_eccezioni_n }})</summary>
+        <div class="pian-chiusure-voci">
+          {% for v in chiusure_voci %}
+          <label><input type="checkbox" name="eccezioni" value="{{ v.name }}"{% if v.eccezione %} checked{% endif %}> <span><span class="pian-name">{{ v.name }}</span><br><span class="pian-desc">{{ v.a_chi }}</span></span></label>
+          {% endfor %}
+        </div>
+      </details>
+    </form>
     <div class="pian-table-wrap">
       <table class="pian-table">
         <thead>
@@ -129,7 +155,9 @@ body.theme-dark .pian-note{color:var(--text-light)}
             <td>
               {% if not r.enabled %}<span class="pian-pill pian-off">○ Disattivato</span>
               {% elif r.sospeso_fino %}<span class="pian-pill pian-pausa">❚❚ In pausa fino al {{ r.sospeso_fino|date:"d/m/Y" }}</span>
+              {% elif r.chiuso_oggi %}<span class="pian-pill pian-pausa">❚❚ Fermo oggi: {{ r.chiuso_oggi }}</span>
               {% else %}<span class="pian-pill pian-on">● Attivo</span>{% endif %}
+              {% if r.enabled and r.anche_in_chiusura %}<div class="pian-desc">anche nei giorni di chiusura</div>{% endif %}
             </td>
             <td>
               {% if r.last_run %}

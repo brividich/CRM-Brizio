@@ -249,7 +249,9 @@ def esegui(*, oggi: date | None = None, invia: bool = True) -> Riepilogo:
             if _manda_email(email, f"[E-LEARNING] {len(righe)} corsi scaduti nel tuo gruppo", testo, sezioni):
                 rie.email_responsabili += 1
 
-    if cfg.digest_responsabile_giorno == oggi.weekday():
+    from automazioni.chiusure import giorni_coperti
+
+    if cfg.digest_responsabile_giorno in {g.weekday() for g in giorni_coperti(oggi)}:
         rie.digest = _digest_settimanale(voci, responsabili, nomi, oggi, max(prima or [0]), invia=invia)
     return rie
 

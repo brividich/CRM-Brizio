@@ -925,12 +925,15 @@ def registra_completamenti(sessione, user, *, enrollment_ids=None) -> tuple[int,
 
 def promemoria_in_scadenza(oggi=None) -> int:
     """Promemoria automatico: N giorni prima della scadenza, una volta, a chi non ha finito."""
+    from automazioni.chiusure import giorni_coperti
+
     oggi = oggi or timezone.localdate()
+    giorni = giorni_coperti(oggi)  # oggi e, al rientro da una chiusura, i giorni saltati
     n = 0
     for cfg in (TrainingSessionOnline.objects.filter(pubblicata_il__isnull=False, scadenza__gte=oggi,
                                                      promemoria_giorni__gt=0)
                 .select_related("sessione", "sessione__corso")):
-        if cfg.scadenza - timedelta(days=cfg.promemoria_giorni) != oggi or cfg.ultimo_promemoria_il == oggi:
+        if cfg.scadenza - timedelta(days=cfg.promemoria_giorni) not in giorni or cfg.ultimo_promemoria_il == oggi:
             continue
         persone = da_sollecitare(cfg.sessione, cfg)
         if persone:

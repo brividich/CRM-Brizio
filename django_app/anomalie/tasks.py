@@ -126,6 +126,10 @@ def run_anomalie_escalation(*, force_email: bool = False) -> dict:
         send_escalation_resoconto,
     )
 
+    from automazioni.chiusure import fermo_oggi, giorni_coperti
+
+    # Giorni di chiusura: i promemoria in dashboard si aggiornano, solleciti e mail no.
+    chiuso = fermo_oggi("anomalie_escalation")
     cfg = get_escalation_config()
     soglia = int(cfg["soglia_ore"])
     # Solleciti di richieste di informazioni, compiti e risposte attese: uno al giorno per voce,
@@ -135,7 +139,7 @@ def run_anomalie_escalation(*, force_email: bool = False) -> dict:
         from anomalie.flusso import solleciti
 
         adesso = timezone.localtime()
-        if adesso.weekday() < 5 and int(cfg["tempi_ora_inizio"]) <= adesso.hour < int(cfg["tempi_ora_fine"]):
+        if not chiuso and adesso.weekday() < 5 and int(cfg["tempi_ora_inizio"]) <= adesso.hour < int(cfg["tempi_ora_fine"]):
             solleciti_out = solleciti()
     except Exception:
         logger.exception("run_anomalie_escalation: solleciti falliti")
@@ -175,6 +179,7 @@ def run_anomalie_escalation(*, force_email: bool = False) -> dict:
     now = timezone.localtime(timezone.now())
     is_send_window = (
         cfg["attivo"]
+        and not chiuso
         and now.weekday() < 5  # lun(0)..ven(4)
         and now.hour == int(cfg["ora_invio"])
     )
@@ -211,8 +216,9 @@ def run_anomalie_escalation(*, force_email: bool = False) -> dict:
         except Exception:
             logger.exception("run_anomalie_escalation: automazione OP completato fallita")
 
-    # 5) Digest settimanale: lunedi' all'ora del resoconto
-    if cfg["digest_attivo"] and now.weekday() == 0 and now.hour == int(cfg["ora_invio"]):
+    # 5) Digest settimanale: lunedi' all'ora del resoconto (al rientro, se il lunedi' era chiuso)
+    lunedi = any(g.weekday() == 0 for g in giorni_coperti(now.date()))
+    if cfg["digest_attivo"] and not chiuso and lunedi and now.hour == int(cfg["ora_invio"]):
         try:
             out["digest_sent"] = auto.send_digest(soglia_ore=soglia)
         except Exception:

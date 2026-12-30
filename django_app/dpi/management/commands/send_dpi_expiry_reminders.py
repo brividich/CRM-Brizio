@@ -56,10 +56,16 @@ def _get_recipients(override: list[str] | None) -> list[str]:
 
 def _giorno_di_avviso(giorni_mancanti: int, anticipo: int) -> bool:
     """Giorni in cui avvisare dipendente e responsabile: a ``anticipo`` giorni, a 7,
-    a 1, il giorno della scadenza; scaduto, il giorno dopo e poi ogni 7 giorni."""
-    if giorni_mancanti >= 0:
-        return giorni_mancanti in {anticipo, 7, 1, 0}
-    return (-giorni_mancanti) % 7 == 1
+    a 1, il giorno della scadenza; scaduto, il giorno dopo e poi ogni 7 giorni.
+    Al rientro da una chiusura vale anche per i giorni saltati."""
+    from automazioni.chiusure import scarti_coperti
+
+    def _regola(giorni: int) -> bool:
+        if giorni >= 0:
+            return giorni in {anticipo, 7, 1, 0}
+        return (-giorni) % 7 == 1
+
+    return any(_regola(giorni_mancanti + scarto) for scarto in scarti_coperti())
 
 
 def _riga(consegna, today) -> str:

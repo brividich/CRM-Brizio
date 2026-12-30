@@ -59,10 +59,14 @@ def invia_avvisi(oggi: date | None = None) -> dict:
         esito["disattivato"] = True
         return esito
     oggi = oggi or timezone.localdate()
-    righe = elenco(oggi - timedelta(days=GIORNI_INDIETRO), oggi - timedelta(days=1))
+    from automazioni.chiusure import scarti_coperti
+
+    # Al rientro da una chiusura si guarda anche l'ultimo giorno lavorato prima.
+    indietro = GIORNI_INDIETRO + max(scarti_coperti())
+    righe = elenco(oggi - timedelta(days=indietro), oggi - timedelta(days=1))
     esito["trovate"] = len(righe)
     gia = set(AvvisoUscitaMancante.objects.filter(
-        giorno__gte=oggi - timedelta(days=GIORNI_INDIETRO)).values_list("solari_id", "giorno"))
+        giorno__gte=oggi - timedelta(days=indietro)).values_list("solari_id", "giorno"))
     capi = mappa_capi()
     per_capo: dict[int, list[dict]] = {}
     for r in righe:
