@@ -95,6 +95,7 @@ Contesto: sessione, online (views_sessione_online.contesto_gestione), gestore, p
 
     <div class="so-actions" style="margin:16px 0 8px;justify-content:space-between;">
       <div class="so-actions">
+        {% if num.conta.non_in_tempo %}<span class="so-pill danger">Non fatto in tempo {{ num.conta.non_in_tempo }}</span>{% endif %}
         {% if num.conta.non_superata %}<span class="so-pill danger">Non superata {{ num.conta.non_superata }}</span>{% endif %}
         {% if num.conta.test_da_fare %}<span class="so-pill warning">Test da fare {{ num.conta.test_da_fare }}</span>{% endif %}
         {% if num.conta.in_corso %}<span class="so-pill info">Slide in corso {{ num.conta.in_corso }}</span>{% endif %}
@@ -147,10 +148,10 @@ Contesto: sessione, online (views_sessione_online.contesto_gestione), gestore, p
               {% if r.n_tentativi %}<a class="so-link" href="?risposte={{ r.enrollment.pk }}#lezione-online">Risposte</a>{% endif %}
               {% if not sessione.is_approvata %}
               {% if cfg.pubblicata and r.da_sollecitare %}<button class="so-link" form="so-r{{ r.enrollment.pk }}" name="azione" value="sollecita" type="submit">Sollecita</button>{% endif %}
-              {% if cfg.pubblicata and not r.link_inviato and r.stato != "registrata" %}<button class="so-link" form="so-r{{ r.enrollment.pk }}" name="azione" value="invia_link" type="submit">Avvisa</button>{% endif %}
+              {% if cfg.pubblicata and not online.scaduta and not r.link_inviato and r.stato != "registrata" %}<button class="so-link" form="so-r{{ r.enrollment.pk }}" name="azione" value="invia_link" type="submit">Avvisa</button>{% endif %}
               {% if r.stato == "non_superata" %}<button class="so-link" form="so-r{{ r.enrollment.pk }}" name="azione" value="tentativo" type="submit">Tentativo in più</button>{% endif %}
               {% if r.da_registrare %}<button class="so-link" form="so-r{{ r.enrollment.pk }}" name="azione" value="registra" type="submit">Registra</button>{% endif %}
-              {% if r.stato != "registrata" and r.stato != "non_iniziata" %}<button class="so-link danger" form="so-r{{ r.enrollment.pk }}" name="azione" value="azzera" type="submit" data-hub-confirm="Far ripartire {{ r.nome }} dalla prima slide? I tentativi fatti restano a registro.">Azzera</button>{% endif %}
+              {% if r.stato != "registrata" and r.stato != "non_iniziata" and r.stato != "non_in_tempo" %}<button class="so-link danger" form="so-r{{ r.enrollment.pk }}" name="azione" value="azzera" type="submit" data-hub-confirm="Far ripartire {{ r.nome }} dalla prima slide? I tentativi fatti restano a registro.">Azzera</button>{% endif %}
               {% endif %}
             </div></td>
             {% endif %}

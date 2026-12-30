@@ -165,7 +165,10 @@ def sessione_online_impostazioni(request, sessione_id: int):
     cfg.save()
     _audit(request, "impostazioni", sessione, soglia=cfg.soglia_pct, tentativi=cfg.max_tentativi,
            scadenza=str(cfg.scadenza or ""))
-    messages.success(request, "Impostazioni salvate.")
+    from .services.formazione_aula import riapri_non_in_tempo
+    riaperti = riapri_non_in_tempo(sessione, cfg)
+    messages.success(request, "Impostazioni salvate." + (
+        f" Di nuovo iscritti {riaperti} che risultavano «Non fatto in tempo»." if riaperti else ""))
     return _torna(request, sessione_id)
 
 
@@ -378,6 +381,9 @@ def sessione_online_iscritto(request, sessione_id: int):
                                   + " Nessuna email.")
     elif azione == "invia_link":
         persone = list(so.iscrizioni(sessione).filter(pk__in=ids)) if ids else []
+        if so.scaduta(cfg):
+            messages.error(request, "La lezione è scaduta: nessun avviso inviato.")
+            return redirect(torna)
         if not cfg.pubblicata or not persone:
             messages.error(request, "Pubblica la lezione e scegli a chi mandare il link.")
             return redirect(torna)

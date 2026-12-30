@@ -116,7 +116,7 @@ def esiti_in_blocco(sessione, ids, modifiche: dict, user, *, forza=False, prova=
         prima = {"stato": isc.stato, "idoneo": isc.idoneo}
         avvisi = []
         if completa and (isc.idoneo is False or isc.stato in ("NON_IDONEO", "ASSENTE", "RITIRATO")):
-            avvisi.append("oggi è «Non idoneo»" if isc.idoneo is False else f"oggi è «{isc.get_stato_display()}»")
+            avvisi.append("oggi è «Non idoneo»" if isc.idoneo is False else f"oggi è «{isc.esito_label}»")
         if lid in altrove:
             avvisi.append(f"già completato il {altrove[lid].data_completamento:%d/%m/%Y} per altra strada")
         dati = {**dati_attuali(isc), **{k: v for k, v in modifiche.items() if k in CAMPI_BLOCCO}}

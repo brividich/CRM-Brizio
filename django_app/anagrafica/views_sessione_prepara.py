@@ -230,7 +230,7 @@ def _contesto_iscritti(sessione, iscrizioni, lezioni, nomi, divisa: bool) -> dic
             if lid in presenze:
                 conferma = "ha già presenze registrate"
             elif isc.stato != "ISCRITTO":
-                conferma = f"è «{isc.get_stato_display()}»"
+                conferma = f"è «{isc.esito_label}»"
             elif isc.note:
                 conferma = "ha una nota sull'iscrizione"
             elif divisa:
@@ -238,7 +238,7 @@ def _contesto_iscritti(sessione, iscrizioni, lezioni, nomi, divisa: bool) -> dic
         persone.append({
             "id": lid, "nome": nomi.get(lid, f"#{lid}"),
             "reparto": dati.get("reparto", ""), "mansione": dati.get("mansione", ""),
-            "iscritto": isc is not None, "stato": isc.get_stato_display() if isc else "",
+            "iscritto": isc is not None, "stato": isc.esito_label if isc else "",
             "corso": c["stato"] if c else "",
             "scade": c["data_scadenza"].strftime("%d-%m-%Y") if c and c["data_scadenza"] else "",
             "altrove": bool(c and c["gia_iscritto_altrove"]),
