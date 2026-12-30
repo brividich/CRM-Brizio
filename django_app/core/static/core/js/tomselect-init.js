@@ -67,6 +67,14 @@
       ts.positionDropdown = function () {
         posiziona(this.control, this.dropdown);
       };
+      // Dentro una finestra scorre la finestra, non la pagina: la lista segue il campo.
+      var segui = function (evt) {
+        if (!ts.dropdown.contains(evt.target)) ts.positionDropdown();
+      };
+      ts.on("dropdown_open", function () {
+        if (contenitore(ts.control) !== document.body) document.addEventListener("scroll", segui, true);
+      });
+      ts.on("dropdown_close", function () { document.removeEventListener("scroll", segui, true); });
     } catch (e) {
       // Fail-safe: in caso di errore resta il select nativo.
       el.dataset.tsInit = "";
@@ -96,7 +104,20 @@
   // reale con due sonde invece di fidarsi di scrollY. Serve anche al picker multiplo
   // di Anagrafica (window.hubPosizionaLista).
   var LARGA_MIN = 480, LARGA_MAX = 640, MARGINE = 12;
+
+  // Dentro un <dialog> aperto la lista va appesa alla finestra: showModal() mette la finestra
+  // sopra tutta la pagina e rende inerte il resto, quindi una lista nel body resta coperta
+  // e non cliccabile, qualunque z-index abbia (30/12/2026).
+  function contenitore(campo) {
+    return campo.closest("dialog[open]") || document.body;
+  }
+  window.hubContenitoreLista = contenitore;
+
   function posiziona(campo, lista) {
+    var casa = contenitore(campo), inFinestra = casa !== document.body;
+    if (lista.parentNode !== casa) casa.appendChild(lista);
+    // Fissa: non la taglia lo scorrimento interno della finestra.
+    lista.style.position = inFinestra ? "fixed" : "";
     var foglio = (document.documentElement.clientWidth || window.innerWidth) <= FOGLIO_MAX;
     lista.classList.toggle("hub-foglio", foglio);
     if (foglio) {
@@ -105,11 +126,11 @@
     }
     var r = campo.getBoundingClientRect();
     var a = document.createElement("div"), b = document.createElement("div");
-    a.style.cssText = b.style.cssText = "position:absolute;width:0;height:0;left:0;top:0;pointer-events:none;";
+    a.style.cssText = b.style.cssText = "position:" + (inFinestra ? "fixed" : "absolute") + ";width:0;height:0;left:0;top:0;pointer-events:none;";
     b.style.top = "1000px";
-    document.body.appendChild(a); document.body.appendChild(b);
+    casa.appendChild(a); casa.appendChild(b);
     var ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
-    document.body.removeChild(a); document.body.removeChild(b);
+    casa.removeChild(a); casa.removeChild(b);
     var k = (rb.top - ra.top) / 1000 || 1;
     var schermo = document.documentElement.clientWidth || window.innerWidth;
     var larga = Math.max(r.width, Math.min(LARGA_MAX, Math.max(LARGA_MIN, r.width)));
@@ -117,7 +138,14 @@
     var sinistra = Math.min(r.left, schermo - MARGINE - larga);
     sinistra = Math.max(MARGINE, sinistra);
     lista.style.width = (larga / k) + "px";
-    lista.style.top = ((r.bottom - ra.top) / k) + "px";
+    var alto = r.bottom;
+    if (inFinestra) {
+      // La pagina sotto non scorre: se in basso non ci sta, si apre sopra il campo.
+      var h = lista.getBoundingClientRect().height;
+      var fondo = (document.documentElement.clientHeight || window.innerHeight) - MARGINE;
+      if (alto + h > fondo) alto = r.top - h - MARGINE >= MARGINE ? r.top - h - MARGINE : Math.max(MARGINE, fondo - h);
+    }
+    lista.style.top = ((alto - ra.top) / k) + "px";
     lista.style.left = ((sinistra - ra.left) / k) + "px";
   }
   window.hubPosizionaLista = posiziona;
@@ -157,6 +185,8 @@
     ts.refreshOptions = function () {
       var esito = refresh.apply(this, arguments);
       aggiorna();
+      // Cercando la lista si accorcia: aperta sopra il campo, deve restargli attaccata.
+      if (ts.isOpen && ts.dropdown.parentNode !== document.body) ts.positionDropdown();
       return esito;
     };
     ts.on("dropdown_open", aggiorna);

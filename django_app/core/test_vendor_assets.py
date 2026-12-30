@@ -77,6 +77,16 @@ class VendorAssetsTests(SimpleTestCase):
             (DJANGO_APP / "core" / "static" / "core" / "js" / "tomselect-init.js").is_file()
         )
 
+    def test_tendine_dentro_le_finestre(self):
+        """Con showModal() una lista nel body resta coperta e inerte: va appesa alla finestra aperta."""
+        js = (DJANGO_APP / "core" / "static" / "core" / "js" / "tomselect-init.js").read_text(encoding="utf-8")
+        self.assertIn('campo.closest("dialog[open]") || document.body', js)
+        self.assertIn("casa.appendChild(lista)", js)
+        picker = (
+            DJANGO_APP / "anagrafica" / "templates" / "anagrafica" / "components" / "_multiselect_picker.html"
+        ).read_text(encoding="utf-8")
+        self.assertIn("window.hubContenitoreLista(campo)", picker)
+
     def test_tomselect_applied_to_pilot_select(self):
         rc = (
             DJANGO_APP / "dpi" / "templates" / "dpi" / "pages" / "report_conformita.html"
