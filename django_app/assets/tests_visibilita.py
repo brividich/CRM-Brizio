@@ -12,8 +12,9 @@ from core.permessi.cache import invalida_permessi
 from core.permessi.preset import applica_preset
 from core.tests_permessi import PersoneMixin, ensure_anagrafica_table
 
-from .models import Asset
+from .models import Asset, WorkOrder
 from .services import visibilita
+from .views.asset_crud import _avvisi_recenti
 from .views._helpers_c import _plant_layout_ambito
 
 
@@ -73,6 +74,23 @@ class VisibilitaAssetTests(PersoneMixin, TestCase):
         self.assertEqual(vista(self._request(self.car), id=self.cnc_mio.id).status_code, 200)
         self.assertEqual(vista(self._request(self.car), id=self.cnc_altro.id).status_code, 403)
         self.assertEqual(vista(self._request(self.car), id=self.pc_altro.id).status_code, 403)
+
+    def test_avvisi_recenti_solo_del_suo_ambito(self):
+        Asset.objects.filter(pk__in=[self.cnc_mio.pk, self.cnc_altro.pk, self.pc_altro.pk]).update(status=Asset.STATUS_IN_REPAIR)
+        WorkOrder.objects.create(asset=self.cnc_reparto, title="Intervento CN5")
+        WorkOrder.objects.create(asset=self.cnc_altro, title="Intervento CN6")
+
+        def titoli(user):
+            return {a["title"] for a in _avvisi_recenti(self._request(user))}
+
+        # il ruolo non ha gli interventi: vede solo gli asset
+        self.assertEqual(titoli(self.car), {"Asset in riparazione: SYN-CNC-5"})
+        RuoloPermessoModulo.objects.update_or_create(
+            ruolo=AccessGroup.objects.get(code="syn-car"), modulo="assets_odl", azione="vedere", defaults={"ambito": "propri"})
+        invalida_permessi()
+        self.assertEqual(titoli(self.car), {"Intervento CN5", "Asset in riparazione: SYN-CNC-5"})
+        admin = titoli(self.persona("Admin", superuser=True)[0])
+        self.assertTrue({"Intervento CN6", "Asset in riparazione: SYN-CNC-6"} <= admin)
 
     def test_team_vede_anche_i_beni_del_team(self):
         RuoloPermessoModulo.objects.filter(modulo="assets", ruolo__code="syn-car").update(ambito="team")

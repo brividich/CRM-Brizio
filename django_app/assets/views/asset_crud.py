@@ -990,6 +990,49 @@ ASSET_HEALTH_GOOD_MIN = 90
 ASSET_HEALTH_WATCH_MIN = 70
 
 
+def _avvisi_recenti(request: HttpRequest) -> list[dict[str, str]]:
+    """Riquadro «Avvisi recenti»: interventi aperti e asset in riparazione nell'ambito della persona."""
+    from ..services.visibilita import filtra
+
+    recent_alerts: list[dict[str, str]] = []
+    open_wo_alerts = _dashboard_open_workorder_alert_rows(limit=4, request=request)
+    for workorder in open_wo_alerts:
+        is_critical = workorder.opened_at < timezone.now() - timedelta(days=14)
+        recent_alerts.append(
+            {
+                "title": workorder.title or f"Intervento su {workorder.asset.asset_tag}",
+                "message": _coalesce_str(workorder.description, f"Asset {workorder.asset.asset_tag} richiede attenzione."),
+                "time": workorder.opened_at.strftime("%d-%m-%Y %H:%M"),
+                "level": "critical" if is_critical else "warning",
+            }
+        )
+    if len(recent_alerts) < 5:
+        repair_assets = list(
+            filtra(request, Asset.objects.filter(status=Asset.STATUS_IN_REPAIR))
+            .order_by("-updated_at")
+            .values("asset_tag", "name", "updated_at")[: (5 - len(recent_alerts))]
+        )
+        for row in repair_assets:
+            recent_alerts.append(
+                {
+                    "title": f"Asset in riparazione: {row.get('asset_tag')}",
+                    "message": _coalesce_str(row.get("name"), "Asset segnalato in riparazione."),
+                    "time": row["updated_at"].strftime("%d-%m-%Y %H:%M") if row.get("updated_at") else "-",
+                    "level": "warning",
+                }
+            )
+    if not recent_alerts:
+        recent_alerts.append(
+            {
+                "title": "Nessun alert critico",
+                "message": "La situazione asset e stabile.",
+                "time": timezone.now().strftime("%d-%m-%Y %H:%M"),
+                "level": "ok",
+            }
+        )
+    return recent_alerts
+
+
 def asset_list(request: HttpRequest) -> HttpResponse:
     # ?mappa=1: i dati del popup «Mappa» (JSON 401, mai redirect)
     solo_mappa = request.method == "GET" and request.GET.get("mappa") == "1"
@@ -1444,43 +1487,6 @@ def asset_list(request: HttpRequest) -> HttpResponse:
         asset.endpoint_switch_port_display = endpoint_summary["switch_port"]
         asset.endpoint_patch_panel_display = endpoint_summary["patch_panel_port"]
 
-    recent_alerts: list[dict[str, str]] = []
-    open_wo_alerts = _dashboard_open_workorder_alert_rows(limit=4)
-    for workorder in open_wo_alerts:
-        is_critical = workorder.opened_at < timezone.now() - timedelta(days=14)
-        recent_alerts.append(
-            {
-                "title": workorder.title or f"Intervento su {workorder.asset.asset_tag}",
-                "message": _coalesce_str(workorder.description, f"Asset {workorder.asset.asset_tag} richiede attenzione."),
-                "time": workorder.opened_at.strftime("%d-%m-%Y %H:%M"),
-                "level": "critical" if is_critical else "warning",
-            }
-        )
-    if len(recent_alerts) < 5:
-        repair_assets = list(
-            Asset.objects.filter(status=Asset.STATUS_IN_REPAIR)
-            .order_by("-updated_at")
-            .values("asset_tag", "name", "updated_at")[: (5 - len(recent_alerts))]
-        )
-        for row in repair_assets:
-            recent_alerts.append(
-                {
-                    "title": f"Asset in riparazione: {row.get('asset_tag')}",
-                    "message": _coalesce_str(row.get("name"), "Asset segnalato in riparazione."),
-                    "time": row["updated_at"].strftime("%d-%m-%Y %H:%M") if row.get("updated_at") else "-",
-                    "level": "warning",
-                }
-            )
-    if not recent_alerts:
-        recent_alerts.append(
-            {
-                "title": "Nessun alert critico",
-                "message": "La situazione asset e stabile.",
-                "time": timezone.now().strftime("%d-%m-%Y %H:%M"),
-                "level": "ok",
-            }
-        )
-
     return render(
         request,
         "assets/pages/asset_list.html",
@@ -1548,7 +1554,7 @@ def asset_list(request: HttpRequest) -> HttpResponse:
             "lifecycle_phase_1": lifecycle_phase_1,
             "lifecycle_phase_2": lifecycle_phase_2,
             "lifecycle_phase_3": lifecycle_phase_3,
-            "recent_alerts": recent_alerts,
+            "recent_alerts": _avvisi_recenti(request),
             **_assets_shell_context(request, rows=rows),
         },
     )
