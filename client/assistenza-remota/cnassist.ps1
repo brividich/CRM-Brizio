@@ -77,7 +77,8 @@ try {
     $avvio = New-Object System.Diagnostics.ProcessStartInfo
     $avvio.FileName = [System.IO.Path]::Combine([System.Environment]::SystemDirectory, 'msra.exe')
     $avvio.Arguments = '/saveasfile "' + $file + '" ' + $codice
-    $avvio.UseShellExecute = $false
+    # msra ha uiAccess nel manifesto: avviato senza la shell di Windows risponde «servono privilegi elevati».
+    $avvio.UseShellExecute = $true
     $processo = [System.Diagnostics.Process]::Start($avvio)
 
     # L'HUB si contatta solo dopo che il file è sulla share: fuori da LAN e VPN il codice non parte.

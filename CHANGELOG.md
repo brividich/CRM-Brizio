@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Assistenza remota: lo script non riusciva ad aprire msra (30/12/2026)
+- **Corretto**: `cnassist.ps1` e `cnassist-tech.ps1` avviano `msra.exe` tramite la shell di Windows; prima Windows rispondeva «servono privilegi elevati» e compariva «Non riesco a preparare l'assistenza». Provato con il msra vero.
+- Premendo il pulsante non compare più la finestra nera di PowerShell (`registra-protocolli.ps1`).
+- Nuovi `INSTALLA-dipendente.cmd` e `INSTALLA-tecnico.cmd`: installazione con un doppio clic.
+- Solo script dei PC: vanno reinstallati. Nessuna migrazione né `collectstatic`.
+
 ### SOC: accessi non riusciti, da dove arrivano e tentativi contati una volta (30/12/2026)
 - **Scheda dell'alert «accessi non riusciti»**: riquadro «Da dove arrivano i tentativi» (provenienza col nome del PC, motivo, sistema) e pulsanti «Vedi i tentativi» e «Tutta la giornata per provenienza». Vale anche per gli alert già aperti; serve «Consultare il registro accessi» e la visione resta tra le consultazioni (`registro_log/tentativi.py`, `security/views.py`, `alert_detail.html`, `partials/alert_falliti.html`).
 - **La regola conta i tentativi, non gli eventi**: stesso account e stessa provenienza entro 10 secondi = un tentativo (Windows riprova da solo e ogni controller di dominio registra il suo). Il triplo di eventi apre comunque l'alert (`registro_log/ciclo.py`, `soc_settings.py`).
