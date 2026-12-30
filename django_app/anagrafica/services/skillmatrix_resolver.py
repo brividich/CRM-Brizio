@@ -23,7 +23,7 @@ from ..models import (
     SkillMatrixConfig,
     ordinale_livello,
 )
-from .in_forza import cessati_ids
+from .in_forza import mai_candidati_ids
 
 
 def macchine_operatore(legacy_anagrafica_id, *, solo_operative=False, config=None) -> list[dict]:
@@ -101,7 +101,7 @@ def pool_abilitati(asset, livello_min=None, *, includi_riserva=None, config=None
     )
     if not includi_riserva:
         qs = qs.filter(conteggiabile_nel_carico=True)
-    cessati = cessati_ids()
+    cessati = mai_candidati_ids()
     return [lid for lid in qs.values_list("legacy_anagrafica_id", flat=True) if lid not in cessati]
 
 
@@ -129,7 +129,7 @@ def pool_abilitati_bulk(asset_ids, *, livello_min=None, includi_riserva=None, co
     if not includi_riserva:
         qs = qs.filter(conteggiabile_nel_carico=True)
 
-    cessati = cessati_ids()
+    cessati = mai_candidati_ids()
     out: dict[int, list[int]] = {}
     for asset_id, legacy_id in qs.values_list("asset_id", "legacy_anagrafica_id"):
         if legacy_id in cessati:

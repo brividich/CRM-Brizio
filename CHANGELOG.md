@@ -9,6 +9,13 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Anagrafica: i collaboratori esterni non sono mai candidati (30/12/2026)
+- **Chi non ha matricola (amministratore delegato, RSPP esterno, consulenti) non compare più** tra i candidati e nelle tendine di corsi, edizioni, assegnazioni, qualifiche, visite mediche, DPI, competenze e Refresh procedure. Regola unica `anagrafica/services/in_forza.py` (`mai_candidati_ids`) e `core/persone_tendine.py` (`utenti_candidabili`).
+- **Nessun obbligo, scadenza o sollecito** per loro (`services/requisiti.py`, scadenzari, promemoria, report di sicurezza). Iscrizioni e assegnazioni ai corsi li rifiutano anche dal server.
+- **Assegnazioni e-learning mai iniziate**: diventano «Esonerato» alla prima sincronizzazione (`services/elearning_assegnazioni.py`).
+- Restano in anagrafica, con scheda, documenti, storico, organigramma, ruoli e account.
+- Guide aggiornate. Nessuna migrazione né `collectstatic`. Test: `anagrafica/tests_esterni_mai_candidati.py`.
+
 ## 1.42.0 - 2026-12-30
 
 ### Release: versione 1.42.0

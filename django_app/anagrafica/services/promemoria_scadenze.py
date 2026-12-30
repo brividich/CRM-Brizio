@@ -60,10 +60,10 @@ def mail_hr_oggi(giorni_mancanti, anticipo: int, oggi) -> bool:
 def team_per_capo(oggi=None) -> dict[int, set[int]]:
     """``{capo: {persone}}`` con la regola capo/team di «Il mio team» (``build_responsabile_effettivo_map``:
     regola unica capo_team quando è accesa); ex dipendenti esclusi."""
-    from .in_forza import cessati_ids
+    from .in_forza import mai_candidati_ids
     from .reparto_canonico import build_responsabile_effettivo_map
 
-    cessati = cessati_ids(oggi)
+    cessati = mai_candidati_ids(oggi)
     out: dict[int, set[int]] = {}
     for lid, capo in build_responsabile_effettivo_map().items():
         if capo and int(capo) != int(lid) and lid not in cessati:

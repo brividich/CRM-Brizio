@@ -13,7 +13,7 @@ Per un corso (ed eventualmente una sessione/edizione) calcola, in poche query ba
 - **prerequisiti** (soft): prerequisiti ``obbligatorio=True`` non ancora completati
   (nessun :class:`TrainingEmployeeRecord` idoneo) → il candidato resta proponibile ma
   in coda, *non idoneo*, con il motivo, e l'editor può forzare;
-- **esclusioni**: cessati, chi è già a posto (corso ``VALIDO`` / una tantum), chi è già
+- **esclusioni**: cessati, collaboratori esterni (senza matricola), chi è già a posto (corso ``VALIDO`` / una tantum), chi è già
   iscritto a *questa* edizione; **segnala** chi è già iscritto ad altra edizione aperta.
 
 Se il corso non ha alcuna regola di obbligatorietà la pertinenza non è applicabile e il
@@ -57,7 +57,9 @@ def _dipendenti_attivi() -> dict[int, dict[str, str]]:
     """
     from core.legacy_anagrafica import fetch_anagrafica_rows
 
-    cessati = _cessati_ids()
+    from .in_forza import mai_candidati_ids
+
+    cessati = mai_candidati_ids()  # ex dipendenti e collaboratori esterni
     out: dict[int, dict[str, str]] = {}
     for r in fetch_anagrafica_rows():
         try:
@@ -368,7 +370,7 @@ def righe_gap_formativo(
     etichette.setdefault("MAI_FREQUENTATO", "Mai frequentato")
     oggi = timezone.localdate()
     ctx = requisiti.ambito(oggi)
-    persone = {p.id: p for p in ctx._tutti() if p.in_forza_al(oggi)}
+    persone = {p.id: p for p in ctx._tutti() if p.in_forza_al(oggi) and not p.esterno}
     if visibili is not None:
         ammessi = {ctx.canonico(i) for i in visibili}
         persone = {pid: p for pid, p in persone.items() if pid in ammessi}

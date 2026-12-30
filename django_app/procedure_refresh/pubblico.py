@@ -15,12 +15,12 @@ SENZA = "—"
 
 
 def persone() -> list[dict]:
-    """[{id, nome, reparto, mansione, ruoli: [id gruppo]}] delle persone in forza, in ordine di cognome."""
-    from core.persone_tendine import utenti_in_forza
+    """[{id, nome, reparto, mansione, ruoli: [id gruppo]}] delle persone in forza (senza collaboratori esterni), in ordine di cognome."""
+    from core.persone_tendine import utenti_candidabili
 
     from .views import _user_department_map
 
-    users = list(utenti_in_forza(get_user_model().objects.all()).order_by("last_name", "first_name", "username"))
+    users = list(utenti_candidabili(get_user_model().objects.all()).order_by("last_name", "first_name", "username"))
     reparti = _user_department_map(users)
     legacy = _legacy_ids(users)
     mansioni = _mansioni(legacy)

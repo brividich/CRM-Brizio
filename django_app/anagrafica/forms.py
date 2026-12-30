@@ -915,7 +915,7 @@ class TrainingRequirementRuleForm(forms.ModelForm):
         persona.help_text = ""
         try:
             from .views._helpers import _dipendenti_picker_rows
-            scelte = [(r["id"], r["label"]) for r in _dipendenti_picker_rows()]
+            scelte = [(r["id"], r["label"]) for r in _dipendenti_picker_rows(candidabili=True)]
         except Exception:  # pragma: no cover - anagrafica legacy non raggiungibile
             scelte = []
         attuale = self.initial.get("legacy_anagrafica_id") or getattr(self.instance, "legacy_anagrafica_id", None)

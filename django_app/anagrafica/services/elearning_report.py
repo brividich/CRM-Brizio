@@ -32,7 +32,7 @@ def copertura(*, reparto: str = "", corso_id: int | None = None) -> dict:
     if corso_id:
         corsi = {k: v for k, v in corsi.items() if k == corso_id}
     ctx = requisiti.ambito()
-    persone = {d.id: d for d in ctx._tutti() if d.data_cessazione is None and d.attivo_legacy}
+    persone = {d.id: d for d in ctx._tutti() if d.data_cessazione is None and d.attivo_legacy and not d.esterno}
     if reparto:
         persone = {k: p for k, p in persone.items() if (p.reparto or "").casefold() == reparto.casefold()}
     per_reparto: dict[str, Counter] = defaultdict(Counter)

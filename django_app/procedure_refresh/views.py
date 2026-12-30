@@ -1131,10 +1131,10 @@ def campaign_detail(request, pk: int):
         .select_related("document")
         .order_by("document__code")
     )
-    from core.persone_tendine import utenti_in_forza
+    from core.persone_tendine import utenti_candidabili
 
     gia = {r["user"].pk for r in g["righe"]}
-    users = [u for u in utenti_in_forza(User.objects.all()).order_by("last_name", "first_name") if u.pk not in gia]
+    users = [u for u in utenti_candidabili(User.objects.all()).order_by("last_name", "first_name") if u.pk not in gia]
     oggi = timezone.localdate()
     giorni = (campaign.due_date - oggi).days if campaign.due_date else None
     ultimo_sollecito = (

@@ -102,6 +102,20 @@ def utenti_in_forza(qs: QuerySet | None = None) -> QuerySet:
     )
 
 
+def utenti_candidabili(qs: QuerySet | None = None) -> QuerySet:
+    """Come ``utenti_in_forza`` senza i collaboratori esterni (senza matricola): per scegliere chi deve
+    leggere, imparare o ricevere qualcosa. Responsabili e approvatori restano su ``utenti_in_forza``."""
+    from anagrafica.services.esterni import esterni_ids
+    from core.legacy_models import AnagraficaDipendente
+
+    qs = utenti_in_forza(qs)
+    esterni = esterni_ids()
+    if not esterni:
+        return qs
+    return qs.exclude(profile__legacy_user_id__in=AnagraficaDipendente.objects.filter(
+        id__in=esterni, utente_id__isnull=False).values("utente_id"))
+
+
 # ── etichette e ordinamento ────────────────────────────────────────────────
 
 def etichetta_utente(user: Any) -> str:
