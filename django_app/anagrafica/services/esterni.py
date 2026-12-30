@@ -4,10 +4,13 @@
 gestionale paghe: operatori (``0000001234``), impiegati tecnici
 (``000000T123``), amministrativi (``000000A012``), direzione (``0000DIR001``) e
 somministrati (4 cifre). Chi non ha matricola (amministratore delegato, RSPP
-esterno, consulenti) è un **collaboratore esterno**: resta in anagrafica con
-scheda, formazione, scadenze e visite, ma non sta nell'elenco «Dipendenti»
-(ha la sua pagina «Collaboratori esterni»), non entra nei conteggi
-dell'organico e non compare negli elenchi di assenze, presenze e monte ore CCNL.
+esterno, consulenti) è un **collaboratore esterno**: è in anagrafica solo come
+riferimento (scheda, documenti, storico, organigramma, account e servizi esterni).
+Non sta nell'elenco «Dipendenti» (ha la sua pagina «Collaboratori esterni»), non
+entra nei conteggi dell'organico, non compare negli elenchi di assenze, presenze e
+monte ore CCNL e **non è mai candidato** a corsi, qualifiche, visite, DPI o
+competenze, né ha obblighi, scadenze da seguire o solleciti (30/12/2026): per gli
+elenchi di persone da proporre si usa ``in_forza.mai_candidati_ids``.
 
 Questo modulo è l'unico punto da cui leggere il criterio: righe legacy
 (``e_esterno``), id (``esterni_ids``) e SQL grezzo (``sql_con_matricola``).
@@ -56,6 +59,12 @@ def sql_con_matricola(alias: str = "") -> str:
         return "1 = 1"
     colonna = f"{alias}.matricola" if alias else "matricola"
     return f"NULLIF(LTRIM(RTRIM({colonna})), '') IS NOT NULL"
+
+
+def togli_esterni(ids) -> list[int]:
+    """Gli stessi id, nello stesso ordine, senza i collaboratori esterni (controllo prima di iscrivere o assegnare)."""
+    fuori = esterni_ids()
+    return [i for i in ids if int(i) not in fuori]
 
 
 def esterni_ids() -> set[int]:

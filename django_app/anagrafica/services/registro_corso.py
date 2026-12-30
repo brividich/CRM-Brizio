@@ -179,7 +179,12 @@ def fai_ripetere(corso, legacy_ids, *, user, motivo: str, entro: date | None = N
     fatti, saltati = [], []
     oggi = timezone.localdate()
     ultimi = ultimi_record_idonei([corso.pk], list(legacy_ids), oggi=oggi)
+    from .esterni import esterni_ids
+    esterni = esterni_ids()
     for lid in legacy_ids:
+        if lid in esterni:
+            saltati.append((lid, "collaboratore esterno: non si iscrive ai corsi"))
+            continue
         rec = ultimi.get((lid, corso.pk))
         if rec is None:
             saltati.append((lid, "non ha un completamento del corso: assegnalo"))

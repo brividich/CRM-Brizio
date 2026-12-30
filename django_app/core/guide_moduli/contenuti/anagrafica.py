@@ -124,8 +124,9 @@ GUIDA = {
                       "scrive a mano: la registra «Avvia uscita dipendente…». Contratto e livello si cambiano dallo "
                       "storico contratti."),
                 ("p", "«Escludi dai conteggi dell'organico» (pannello «✏ Modifica», scheda «Organico e privacy», con un motivo) serve "
-                      "per chi va tenuto in anagrafica ma non è organico: amministratore, RSPP esterno, consulenti. La "
-                      "persona resta negli elenchi e in formazione, visite, DPI e scadenze, ma non conta in: persone in "
+                      "per chi ha una matricola ma non è organico. La "
+                      "persona resta negli elenchi e in formazione, visite, DPI e scadenze (chi non ha matricola invece "
+                      "ne è fuori, vedi sotto), ma non conta in: persone in "
                       "forza (home e cruscotto), «Attivi» e organico per reparto dell'elenco, report Organico e "
                       "turnover, Assunzioni e cessazioni, Parità di genere, indici infortuni. L'elenco mostra il riquadro "
                       "«Fuori conteggio»; la scheda dice «Escluso» o «Conteggiato»."),
@@ -133,7 +134,9 @@ GUIDA = {
                       "impiegati tecnici «T», amministrativi «A», direzione «DIR», somministrati). Chi non ha matricola "
                       "(amministratore delegato, RSPP esterno, consulenti) è un collaboratore esterno: sta nella pagina "
                       "«Collaboratori esterni» (riquadro nell'elenco e voce di menu in Persone), si trova con la ricerca, "
-                      "ha scheda, formazione, scadenze, visite e DPI, ma è sempre fuori da organico, report del "
+                      "ha scheda, documenti e storico, ma è solo una figura di riferimento: non compare mai tra i "
+                      "candidati a corsi, qualifiche, visite, DPI, competenze e letture di procedure, non ha obblighi "
+                      "né scadenze da seguire e non riceve solleciti. È sempre fuori da organico, report del "
                       "personale (Reportistica), conteggi per mansione, carico mansioni, monte ore CCNL ed elenchi delle "
                       "assenze; l'assistente AI li conta solo se glieli chiedi. Per riportarlo tra i dipendenti basta "
                       "scrivere la matricola nella scheda."),

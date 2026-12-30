@@ -870,7 +870,7 @@ def formazione_dashboard(request):
     # KPI da TrainingEmployeeRecord (non dipende dalla cache): solo persone in forza,
     # gli ex dipendenti restano nello storico ma non sono «dipendenti con formazione».
     # Solo completamenti con esito idoneo (un «non idoneo» non è formazione fatta).
-    cessati = _helpers._cessati_legacy_ids()
+    cessati = _helpers._mai_candidati_ids()
     kpi_dipendenti_formazione = len({
         lid for lid in _helpers._filtra_ambito(
             filtro_centro.applica(TrainingEmployeeRecord.objects.filter(idoneo=True)), visibili)
@@ -2345,6 +2345,8 @@ def formazione_corso_assegna(request, corso_id: int):
             if lid > 0 and lid not in seen:
                 seen.add(lid)
                 ids.append(lid)
+    from ..services.esterni import togli_esterni
+    ids = togli_esterni(ids)  # mai i collaboratori esterni
     if not ids:
         messages.warning(request, "Nessun dipendente selezionato.")
         return redirect("anagrafica:formazione_corso_detail", corso_id=corso_id)
@@ -3030,7 +3032,8 @@ def _iscrivi_preselezione(request, sessione) -> int:
     """Iscrive in blocco (idempotente) i dipendenti preselezionati da «↻ Iscrivi»."""
     pre = request.session.get("rinnovo_preselect") or {}
     n_new = 0
-    for lid in pre.get("ids") or []:
+    from ..services.esterni import togli_esterni
+    for lid in togli_esterni(pre.get("ids") or []):
         _, created = TrainingEnrollment.objects.get_or_create(
             sessione=sessione, legacy_anagrafica_id=lid,
             defaults={"stato": "ISCRITTO", "iscritto_da": request.user},
@@ -4058,7 +4061,9 @@ def formazione_sessione_iscritti(request, sessione_id: int):
     # in forza (data_cessazione valorizzata) non si iscrive a un'edizione.
     from core.persone_tendine import cessati_anagrafica_ids
 
-    _cessati_isc = cessati_anagrafica_ids()
+    from ..services.esterni import esterni_ids
+
+    _cessati_isc = cessati_anagrafica_ids() | esterni_ids()  # gli esterni non si iscrivono ai corsi
     dipendenti_attivi = {
         lid: nome for lid, nome in _helpers._build_nomi_map().items() if lid not in _cessati_isc
     }
@@ -4204,6 +4209,10 @@ def formazione_iscrizione_add(request, sessione_id: int):
         legacy_id = 0
     if not legacy_id:
         messages.error(request, "Selezionare un dipendente valido.")
+        return _dopo_azione(request, "anagrafica:formazione_sessione_iscritti", sessione_id)
+    from ..services.esterni import esterni_ids
+    if legacy_id in esterni_ids():
+        messages.error(request, "È un collaboratore esterno: non si iscrive ai corsi.")
         return _dopo_azione(request, "anagrafica:formazione_sessione_iscritti", sessione_id)
 
     # Enforcement *soft* dei prerequisiti: se mancano e non c'è forzatura esplicita,
@@ -4498,6 +4507,8 @@ def formazione_iscrizione_bulk(request, sessione_id: int):
             if lid > 0 and lid not in seen:
                 seen.add(lid)
                 ids.append(lid)
+    from ..services.esterni import togli_esterni
+    ids = togli_esterni(ids)  # mai i collaboratori esterni
     if not ids:
         messages.warning(request, "Nessun dipendente selezionato.")
         return redirect("anagrafica:formazione_sessione_iscritti", sessione_id=sessione_id)
@@ -6366,6 +6377,8 @@ def formazione_elearning_assign(request, corso_id: int):
             if lid > 0 and lid not in seen:
                 seen.add(lid)
                 ids.append(lid)
+    from ..services.esterni import togli_esterni
+    ids = togli_esterni(ids)  # mai i collaboratori esterni
     if not ids:
         messages.warning(request, "Nessun dipendente selezionato.")
         return redirect("anagrafica:formazione_elearning_manage", corso_id=corso_id)

@@ -96,9 +96,9 @@ def calcola(oggi=None) -> dict:
 
 def _fermi(pubblicati: set[int], mai: set[int]) -> list[dict]:
     """Corsi con slide e assegnazioni aperte che nessuno può fare: online spento o non pubblicato."""
-    from .in_forza import cessati_ids
+    from .in_forza import mai_candidati_ids
 
-    cessati, per_corso = cessati_ids(), {}
+    cessati, per_corso = mai_candidati_ids(), {}
     for a in (TrainingAssignment.objects.filter(stato__in=APERTE, corso__slides__is_active=True)
               .exclude(corso__in=list(pubblicati)).select_related("corso").distinct()):
         if a.legacy_anagrafica_id in cessati:

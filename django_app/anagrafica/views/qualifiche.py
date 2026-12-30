@@ -240,7 +240,7 @@ def _qualifica_nel_perimetro(request):
     from ..services.requisiti import id_qualifiche_correnti
 
     correnti = id_qualifiche_correnti()
-    cessati = _helpers._cessati_legacy_ids()
+    cessati = _helpers._mai_candidati_ids()
     visibili = None
     if _helpers._ruoli_attivi():
         from .dipendenti import _schede_visibili
@@ -1220,7 +1220,7 @@ def _build_candidati_qualifica(tipo, oggi) -> list[dict]:
         ultima_per_id.setdefault(q.legacy_anagrafica_id, q)
     nomi = _helpers._build_nomi_map()
     ordine = _helpers._build_ordine_map()
-    cessati = _helpers._cessati_legacy_ids()
+    cessati = _helpers._mai_candidati_ids()
     out: list[dict] = []
     for lid, q in ultima_per_id.items():
         if lid in cessati:
@@ -1372,7 +1372,7 @@ def qualifica_sessione_create(request):
         "tipi": tipi, "oggi": oggi,
         "pre_tipo": pre_tipo, "candidati": candidati, "n_pre": n_pre,
         "corsi_rinnovo": _corsi_rinnovo(pre_tipo),
-        "dipendenti_picker": _helpers._dipendenti_picker_rows(),
+        "dipendenti_picker": _helpers._dipendenti_picker_rows(candidabili=True),
     })
 
 
@@ -1423,7 +1423,7 @@ def qualifica_sessione_detail(request, sessione_id: int):
         "rows": rows,
         "n_senza_attestato": n_senza_attestato,
         "is_admin": is_admin,
-        "dipendenti_picker": _helpers._dipendenti_picker_rows() if is_admin else [],
+        "dipendenti_picker": _helpers._dipendenti_picker_rows(candidabili=True) if is_admin else [],
     })
 
 
@@ -2374,7 +2374,9 @@ def skm_refresh(request):
     )
     from core.persone_tendine import cessati_anagrafica_ids
 
-    _cessati_opts = cessati_anagrafica_ids() if reparto else set()
+    from ..services.esterni import esterni_ids
+
+    _cessati_opts = cessati_anagrafica_ids() | esterni_ids() if reparto else set()
     persone_opts = sorted(
         ({"id": int(r["id"]), "nome": naming.nome_completo(r.get("nome"), r.get("cognome"))}
          for r in dip_rows

@@ -40,10 +40,10 @@ def stato_di(scadenza: date | None, oggi: date) -> str:
 
 def in_forza_ids() -> set[int]:
     from ..models import DipendenteAnagraficaAziendale
-    from .in_forza import cessati_ids
+    from .in_forza import mai_candidati_ids
 
     tutti = set(DipendenteAnagraficaAziendale.objects.values_list("legacy_anagrafica_id", flat=True))
-    return {int(i) for i in tutti if i} - set(cessati_ids())
+    return {int(i) for i in tutti if i} - mai_candidati_ids()
 
 
 def _aggiungi(motivi: dict, lid, tipo_id: int, testo: str) -> None:

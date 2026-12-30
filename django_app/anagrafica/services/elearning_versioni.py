@@ -158,11 +158,11 @@ def _riassegna(corso) -> int:
     from ..models_formazione import ElearningConfig, TrainingAssignment, TrainingEmployeeRecord
     from .elearning_assegnazioni import _notifica
     from .elearning_fruizione import ciclo_per_nuova_assegnazione
-    from .organigramma_albero import cessati_legacy_ids
+    from .in_forza import mai_candidati_ids
 
     oggi = timezone.localdate()
     entro = oggi + timedelta(days=int(ElearningConfig.get_instance().giorni_entro_default or 30))
-    cessati = cessati_legacy_ids()
+    cessati = mai_candidati_ids()
     ultimi = {}
     for r in (TrainingEmployeeRecord.objects
               .filter(corso=corso, idoneo=True, data_completamento__lte=oggi)
