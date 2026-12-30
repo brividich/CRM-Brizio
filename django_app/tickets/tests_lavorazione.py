@@ -15,8 +15,10 @@ from tickets.models import (
     PrioritaTicket,
     StatoTicket,
     Ticket,
+    TicketImpostazioni,
     TipoTicket,
 )
+from tickets.services.stato import chiudi_risolti_scaduti
 
 User = get_user_model()
 
@@ -251,6 +253,43 @@ class RisolviTests(LavorazioneBase):
         intervento = ticket.interventi.get()
         self.assertEqual(intervento.tecnico_nome, "Ditta Sintetica")
         self.assertEqual(intervento.data_fine - intervento.data_inizio, timedelta(hours=2))
+
+    def test_la_scheda_ha_la_data_intervento(self):
+        page = self.client.get(reverse("tickets:gestione_detail", args=[self._ticket().pk]))
+        self.assertContains(page, '<label for="rv-al">Data intervento</label><input type="datetime-local" id="rv-al"')
+
+    def test_data_intervento_passata_vale_come_risoluzione(self):
+        ticket = self._ticket()
+        Ticket.objects.filter(pk=ticket.pk).update(created_at=timezone.now() - timedelta(days=20))
+        quando = (timezone.localtime() - timedelta(days=12)).replace(second=0, microsecond=0)
+        response = self._api(ticket, azione="risolvi", intervento_svolto="Sintetico",
+                             intervento_quando=quando.strftime("%Y-%m-%dT%H:%M"))
+        self.assertEqual(response.status_code, 200)
+        ticket.refresh_from_db()
+        self.assertEqual(ticket.closed_at, quando)
+        self.assertEqual(ticket.interventi.get().data_fine, quando)
+        self.assertTrue(ticket.commenti.filter(
+            is_interno=False, testo__contains=f"eseguito il {quando:%d/%m/%Y alle %H:%M}: Sintetico").exists())
+
+        # Appena segnato risolto: la chiusura automatica aspetta la conferma del richiedente.
+        cfg = TicketImpostazioni.get_or_create_for(TipoTicket.MAN)
+        cfg.chiusura_auto_giorni = 10
+        cfg.save()
+        chiudi_risolti_scaduti()
+        ticket.refresh_from_db()
+        self.assertEqual(ticket.stato, StatoTicket.RISOLTO)
+        chiudi_risolti_scaduti(adesso=timezone.now() + timedelta(days=11))
+        ticket.refresh_from_db()
+        self.assertEqual(ticket.stato, StatoTicket.CHIUSO)
+
+    def test_data_intervento_futura_non_risolve(self):
+        ticket = self._ticket()
+        domani = (timezone.localtime() + timedelta(days=1)).strftime("%Y-%m-%dT%H:%M")
+        response = self._api(ticket, azione="risolvi", intervento_svolto="Sintetico", intervento_quando=domani)
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("non può essere futura", response.json()["error"])
+        ticket.refresh_from_db()
+        self.assertEqual(ticket.stato, StatoTicket.APERTA)
 
     def test_chiusura_mai_prima_dell_apertura(self):
         ticket = self._ticket()
