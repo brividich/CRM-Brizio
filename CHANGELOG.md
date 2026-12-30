@@ -9,6 +9,12 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Bot Telegram: domande preimpostate nel gruppo (30/12/2026)
+- **Domande al bot**: nel gruppo Telegram del portale si scrive `/menu` (o `/asset`, `/checklist`, `/soc`, `/backup`) e si tocca un pulsante; la risposta arriva entro un minuto: stato degli asset critici, allarmi e ritardi della checklist chiusura, alert SOC aperti per gravità e letture dei dati non riuscite, backup (controlli della Centrale, Veeam a 7 giorni) e lavori pianificati in ritardo. Solo lettura, solo nel gruppo del `.env` (chat private e altri gruppi ignorati), domande più vecchie di 10 minuti lette senza risposta, codici e conteggi senza IP né nomi; ogni domanda nel registro attività (`telegram_domanda`). Nuovo `core/telegram_bot.py`, task `core.tasks.run_telegram_domande`, schedule `core_telegram_domande` ogni minuto (`automazioni/schedules.py`, `docs/AUTOMAZIONI.md`): legge con `getUpdates`, niente webhook e nessuna pagina aperta da internet.
+- **Interruttore «Risposte alle domande nel gruppo»** in Asset critici › Impostazioni, spento di serie (`SiteConfig` `telegram.domande_attive`, nessuna migrazione); accenderlo registra i comandi nel menu «/» di Telegram (`contatori/views_sorveglianza.py`, `contatori/templates/contatori/sorveglianza.html`).
+- `core/telegram.py`: nuovo `chiama(metodo, dati)` per i metodi della Bot API; `invia` accetta pulsanti sotto il messaggio. Test `core/tests_telegram_bot.py`, `contatori/tests_switch_rete.py`. Guide: `contatori/guida.py`, `core/guide_moduli/contenuti/contatori.py`, `docs/moduli/contatori.md`.
+- Dopo il deploy: `setup_q_schedules` e riavvio del qcluster, poi accendere l'interruttore.
+
 ### Audit: i requisiti cambiati nel MOD.133 vanno riverificati (29/12/2026)
 - **«Checklist audit» su ogni riga del MOD.133** (specifica in validità): collega il requisito alla domanda della checklist, o crea la domanda che manca in una nuova revisione da attivare (`sistema_gestione/requisiti_views.py`, `services/requisiti.py`).
 - **«Da riverificare»** in checklist, preparazione, scheda audit e verifica, finché un audit si chiude con un esito; la riga del MOD.133 mostra poi audit ed esito. Nessuna voce nel MOD.174.

@@ -28,6 +28,12 @@ def _telegram_configurato() -> bool:
     return configurato()
 
 
+def _telegram_domande() -> bool:
+    from core.telegram_bot import attivo
+
+    return attivo()
+
+
 def _utente(request) -> str:
     return (request.user.get_username() if request.user.is_authenticated else "")[:150]
 
@@ -79,6 +85,7 @@ def sorveglianza(request):
         "ups": DispositivoSNMP.objects.filter(categoria=DispositivoSNMP.Categoria.UPS, attivo=True).order_by("nome"),
         "giorni_settimana": GIORNI, "confronti": ControlloSNMP.Confronto.choices, "teams": _endpoint_teams(),
         "telegram_configurato": _telegram_configurato(),
+        "telegram_domande": _telegram_domande(),
         "prova": sv.ultima_prova(), "ha_mappa": sv.ha_mappa(),
     })
 
@@ -391,6 +398,12 @@ def sorveglianza_impostazioni(request):
     cfg.save(update_fields=[*(c.removesuffix("_id") for c in campi), "nuovi_dal"])
     dopo = {k: getattr(cfg, k) for k in campi}
     cambi = {k.removesuffix("_id"): [prima[k], dopo[k]] for k in campi if prima[k] != dopo[k]}
+    from core import telegram_bot
+
+    domande_prima, domande = telegram_bot.attivo(), request.POST.get("telegram_domande") == "1"
+    if domande != domande_prima:
+        telegram_bot.imposta_attivo(domande)
+        cambi["telegram_domande"] = [domande_prima, domande]
     if cambi:
         log_action(request, "sorveglianza_impostazioni", "contatori", {"cambi": cambi})
         EventoSorveglianza.objects.create(tipo=EventoSorveglianza.Tipo.MODIFICA, inizio=timezone.now(), utente=_utente(request),
