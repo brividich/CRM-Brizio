@@ -98,22 +98,22 @@ class RisposteTests(TestCase):
     """Le risposte si costruiscono anche a database vuoto e non cadono se una fonte si rompe."""
 
     def test_asset_vuoto(self):
-        self.assertIn("nessun asset", telegram_bot.risposta_asset())
+        self.assertIn("Nessun asset", telegram_bot.risposta_asset())
 
     def test_checklist_vuota(self):
-        self.assertIn("nessuna chiusura aperta", telegram_bot.risposta_checklist())
+        self.assertIn("Nessuna chiusura aperta", telegram_bot.risposta_checklist())
 
     def test_soc_vuoto(self):
         testo = telegram_bot.risposta_soc()
-        self.assertIn("0 alert aperti", testo)
-        self.assertIn("Ultime 24 ore: 0 nuovi, 0 chiusi", testo)
+        self.assertIn("**0 alert aperti**", testo)
+        self.assertIn("ultime 24 ore: 0 nuovi, 0 chiusi", testo)
 
     def test_backup_con_controlli_finti(self):
         finto = mock.Mock(return_value=mock.Mock(status="fail", message="poco spazio"))
         with mock.patch("monitoring.health._resolve_check", return_value=finto):
             testo = telegram_bot.risposta_backup()
-        self.assertIn("Spazio sui dischi: NON OK · poco spazio", testo)
-        self.assertIn("Copia fuori sede: NON OK", testo)
+        self.assertIn("❌ **Spazio sui dischi**: poco spazio", testo)
+        self.assertIn("❌ **Copia fuori sede**", testo)
         self.assertIn("Veeam", testo)
 
     def test_fonte_rotta_non_toglie_la_risposta(self):
@@ -152,10 +152,10 @@ class RisposteConDatiTests(TestCase):
                                     da_fare_il=dt.date(2026, 12, 30), entro_le=dt.time(12, 0))
         Riaccensione.objects.create(voce=fatta, testo="Riaccendere il compressore")
         testo = telegram_bot.risposta_checklist(adesso)
-        self.assertIn("1 di 3 voci fatte (33%)", testo)
-        self.assertIn("30/12 14:32 voce 1: Spegnere il compressore", testo)
-        self.assertIn("voce 2: Chiudere il cancello · entro 30/12 17:00", testo)
-        self.assertIn("voce 3: Staccare le macchine · in ritardo da 3 h 00 min", testo)
+        self.assertIn("1/3 fatte (33%)", testo)
+        self.assertIn("• 14:32 Spegnere il compressore", testo)
+        self.assertIn("• Chiudere il cancello\n   🕒 entro 17:00", testo)
+        self.assertIn("• Staccare le macchine\n   🔴 in ritardo da 3 h (entro 12:00)", testo)
         self.assertIn("Riaccendere il compressore", testo)
         self.assertNotIn("Sinteticoni", testo)
         self.assertNotIn("Ugo", testo)
@@ -171,9 +171,9 @@ class RisposteConDatiTests(TestCase):
         EventoSorveglianza.objects.create(sorveglianza=s, tipo=EventoSorveglianza.Tipo.GIU, inizio=adesso - timedelta(hours=2),
                                           fine=adesso - timedelta(hours=1, minutes=46))
         testo = telegram_bot.risposta_asset(adesso)
-        self.assertIn("Ultime 24 ore:", testo)
-        self.assertIn("TV-SINT-1 Telecamera ingresso non raggiungibile: tornato ok", testo)
-        self.assertIn("durata 14 min", testo)
+        self.assertIn("🕘 **Ultime 24 ore**", testo)
+        self.assertIn("**TV-SINT-1** Telecamera ingresso giù\n   ✅ tornato ok", testo)
+        self.assertIn("(14 min)", testo)
 
     def test_soc_mostra_gli_alert_piu_gravi_senza_account(self):
         from security.models import SecurityAlert, SecuritySource
@@ -183,8 +183,8 @@ class RisposteConDatiTests(TestCase):
                                      dedup_hash="h-sint-1")
         with override_settings(TELEGRAM_BOT_TOKEN="", TELEGRAM_CHAT_ID=""):
             testo = telegram.pulisci(telegram_bot.risposta_soc())
-        self.assertIn("1 alert aperti", testo)
-        self.assertIn("Accessi negati per [account] da [IP] · Fonte sintetica", testo)
+        self.assertIn("**1 alert aperti**", testo)
+        self.assertIn("🟠 Accessi negati per [account] da [IP]\n   Fonte sintetica", testo)
         self.assertNotIn("utente.finto", testo)
 
 
@@ -193,3 +193,26 @@ class PulisciTests(TestCase):
         testo = telegram.pulisci("da 192.168.1.7 per a.b@example.local su \\\\SRV\\backup\\full e D:\\Backup\\x, DOM\\mario")
         for vietato in ("192.168", "example.local", "SRV", "Backup", "mario"):
             self.assertNotIn(vietato, testo)
+
+
+@override_settings(TELEGRAM_BOT_TOKEN="123:sintetico", TELEGRAM_CHAT_ID=GRUPPO)
+class FormatoTests(TestCase):
+    def test_grassetto_in_html_e_resto_protetto(self):
+        with mock.patch("core.telegram.chiama", return_value=(True, {}, "")) as chiama:
+            telegram.invia("**Titolo** a <b> & c", formato=True)
+        dati = chiama.call_args[0][1]
+        self.assertEqual(dati["parse_mode"], "HTML")
+        self.assertEqual(dati["text"], "<b>Titolo</b> a &lt;b&gt; &amp; c")
+
+    def test_html_rifiutato_riparte_semplice(self):
+        with mock.patch("core.telegram.chiama", side_effect=[(False, None, "HTTP 400"), (True, {}, "")]) as chiama:
+            ok, _ = telegram.invia("**Titolo** testo", formato=True)
+        self.assertTrue(ok)
+        dati = chiama.call_args_list[1][0][1]
+        self.assertNotIn("parse_mode", dati)
+        self.assertEqual(dati["text"], "Titolo testo")
+
+    def test_avvisi_senza_formato_restano_testo_semplice(self):
+        with mock.patch("core.telegram.chiama", return_value=(True, {}, "")) as chiama:
+            telegram.invia("**non toccare**")
+        self.assertNotIn("parse_mode", chiama.call_args[0][1])

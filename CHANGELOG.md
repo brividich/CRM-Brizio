@@ -9,6 +9,9 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Bot Telegram: risposte più leggibili (30/12/2026)
+- Titoli in grassetto, icone di stato (🟢🟠🔴, ✅⚠️❌, 🚨 per l'ALLARME), barra di avanzamento della checklist, una riga per voce con stato a capo, solo l'ora per gli orari di oggi; pulsanti con l'icona. `core.telegram.invia(formato=True)` manda come HTML di Telegram (`**grassetto**` → `<b>`, resto protetto); se Telegram rifiuta l'HTML (HTTP 400) riparte come testo semplice. Gli avvisi automatici restano testo semplice. File: `core/telegram.py`, `core/telegram_bot.py`, test `core/tests_telegram_bot.py`, `docs/moduli/contatori.md`. Nessuna migrazione, nessun collectstatic.
+
 ### Assistenza remota: lo script non riusciva ad aprire msra (30/12/2026)
 - **Corretto**: `cnassist.ps1` e `cnassist-tech.ps1` avviano `msra.exe` tramite la shell di Windows; prima Windows rispondeva «servono privilegi elevati» e compariva «Non riesco a preparare l'assistenza». Provato con il msra vero.
 - Premendo il pulsante non compare più la finestra nera di PowerShell (`registra-protocolli.ps1`).
