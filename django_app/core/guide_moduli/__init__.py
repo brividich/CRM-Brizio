@@ -62,6 +62,7 @@ _MODULI = (
     "suggestion_corner",
     "glossario",
     "security",
+    "assistenza_remota",
     "ai_assistant",
     "automazioni",
     "amministrazione",

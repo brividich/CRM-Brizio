@@ -1,0 +1,43 @@
+<section class="ar-sezione">
+  <h2>Richieste aperte</h2>
+  {% if aperte %}
+  <table class="ar-tabella" data-table-enhanced="0">
+    <thead><tr><th>Chi</th><th>PC</th><th>Ora</th><th>Stato</th><th></th></tr></thead>
+    <tbody>
+    {% for r in aperte %}
+      <tr{% if r.pk == evidenzia %} class="is-evidenza"{% endif %}>
+        <td>{% if r.verificata %}{{ r.richiedente_nome }}{% else %}{{ r.utente_windows }}<span class="ar-non-verificato">non verificato (senza login)</span>{% endif %}</td>
+        <td>{{ r.nome_pc }}</td>
+        <td>{{ r.pronta_il|date:"d/m/Y H:i" }}</td>
+        <td>{% if r.stato == "presa_in_carico" %}Presa in carico da {{ r.operatore_nome }}{% else %}{{ r.get_stato_display }}{% endif %}</td>
+        <td><div class="ar-azioni">
+          {% if r.stato == "pronta" %}
+            <button type="button" class="btn" data-ar-azione="{% url 'assistenza_remota:collegati' r.pk %}">Collegati</button>
+          {% elif r.operatore_id == request.user.pk %}
+            {% if r.codice_cifrato %}<button type="button" class="btn btn-secondary" data-ar-azione="{% url 'assistenza_remota:collegati' r.pk %}">Riprova a collegarti</button>{% endif %}
+            <button type="button" class="btn btn-secondary" data-ar-azione="{% url 'assistenza_remota:chiudi' r.pk %}">Chiudi</button>
+          {% endif %}
+        </div></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<p class="ar-vuoto">Nessuna richiesta aperta.</p>{% endif %}
+</section>
+{% if concluse %}
+<section class="ar-sezione">
+  <h2>Ultime concluse</h2>
+  <table class="ar-tabella" data-table-enhanced="0">
+    <thead><tr><th>Chi</th><th>PC</th><th>Richiesta</th><th>Tecnico</th><th>Collegamento</th><th>Esito</th></tr></thead>
+    <tbody>
+    {% for r in concluse %}
+      <tr>
+        <td>{{ r.chi }}</td><td>{{ r.nome_pc|default:"—" }}</td><td>{{ r.creata_il|date:"d/m/Y H:i" }}</td>
+        <td>{{ r.operatore_nome|default:"—" }}</td><td>{{ r.collegata_il|date:"H:i"|default:"—" }}</td>
+        <td>{{ r.get_stato_display }}{% if r.motivo %} · {{ r.motivo }}{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endif %}

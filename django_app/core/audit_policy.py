@@ -29,7 +29,7 @@ from typing import Literal
 
 from .audit_policy_classe_a import APPS_DA_CLASSIFICARE, BUSINESS_FULL_MODELS  # noqa: F401 - parte della politica
 
-AUDIT_POLICY_VERSION = 8
+AUDIT_POLICY_VERSION = 9
 
 # Modelli usciti dall'audit le cui voci GIÀ scritte restano dove sono: ``audit_archive`` non le sposta.
 # Registro accessi (scelta del 22/12/2026): cambia solo ciò che si scrive da lì in avanti.
@@ -41,6 +41,9 @@ _LEGACY_EXCLUDED_MODELS: frozenset[str] = frozenset({
     "core.djangocachestore",              # tabella cache SQL (se presente)
     "anomalie.anomalieemaillog",          # è già una traccia con corpo e destinatari
     "anomalie.anomalieautomazionemarker", # marcatori tecnici di idempotenza
+    # v9: contiene hash dei token e codice cifrato, che devono sparire dopo l'uso. Ogni passaggio ha già
+    # la sua voce esplicita, senza segreti (assistenza_remota/servizio.py).
+    "assistenza_remota.richiestaassistenza",
 })
 
 # Chiavi ammesse anche se il modello non è installato (nessun warning dal check).
