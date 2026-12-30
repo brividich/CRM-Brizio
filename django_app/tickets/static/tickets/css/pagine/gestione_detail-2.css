@@ -17,7 +17,9 @@
   .tkt-barra-scheda .tkt-az-prim{flex:1 1 auto;min-height:48px}
   .tkt-barra-scheda.is-pannello{display:none}
   #tkt-root{padding-bottom:84px}
-  .tkt-risolvi .tkt-barra-az{position:sticky;bottom:calc(61px + env(safe-area-inset-bottom,0px));padding:10px 0;background:var(--surface,#fff)}
+  /* Il pannello è una finestra che scorre: la barra sta sul suo bordo, sopra i campi. */
+  .tkt-risolvi .tkt-barra-az{position:sticky;bottom:-18px;z-index:5;margin:0 -20px -18px;padding:10px 20px;border-top:1px solid var(--border,#cbd5e1);background:var(--surface,#fff)}
+  .tkt-risolvi .tkt-barra-az .tkt-risolvi-nota,.tkt-risolvi .tkt-barra-az .tkt-risolvi-errore:not(:empty){order:1;flex:1 0 100%}
   .tkt-risolvi .tkt-az-prim{flex:1 1 auto;min-height:48px}
 }
 .tkt-barra-az{display:flex;flex-wrap:wrap;align-items:center;gap:10px}

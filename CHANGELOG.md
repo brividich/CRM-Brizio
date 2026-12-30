@@ -9,6 +9,10 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Ticket: barra di «Risolvi» su telefono (30/12/2026)
+- Nel pannello «Risolvi» su telefono i pulsanti restano sul bordo in basso, sopra i campi: la tendina «Tipo di fermo» copriva «Segna risolto» (`tickets/css/pagine/gestione_detail-2.css`).
+- Nessuna migrazione; serve `collectstatic`.
+
 ### Anagrafica: i collaboratori esterni non sono mai candidati (30/12/2026)
 - **Chi non ha matricola (amministratore delegato, RSPP esterno, consulenti) non compare più** tra i candidati e nelle tendine di corsi, edizioni, assegnazioni, qualifiche, visite mediche, DPI, competenze e Refresh procedure. Regola unica `anagrafica/services/in_forza.py` (`mai_candidati_ids`) e `core/persone_tendine.py` (`utenti_candidabili`).
 - **Nessun obbligo, scadenza o sollecito** per loro (`services/requisiti.py`, scadenzari, promemoria, report di sicurezza). Iscrizioni e assegnazioni ai corsi li rifiutano anche dal server.
