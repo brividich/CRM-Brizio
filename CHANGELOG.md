@@ -9,6 +9,9 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Bot Telegram: risposte con il dettaglio (30/12/2026)
+- **Le risposte dicono cosa è stato fatto**: «Checklist» mostra per ogni chiusura aperta l'avanzamento (fatte su totali), le voci fatte con l'ora (le ultime prima, «non serviva» / «fatta da un collega»), le voci da fare con la scadenza, il ritardo e l'ALLARME, le riaccensioni al rientro ancora aperte; senza chiusure aperte, l'ultima chiusa. «Asset critici» aggiunge nome dell'asset, ticket, manutenzioni, cadute delle ultime 24 ore con durata e ultimo controllo. «SOC» aggiunge nuovi e chiusi nelle 24 ore e i 10 alert più gravi con titolo, fonte, ora e stato, e quante letture sono riuscite. «Backup e server» usa il riepilogo del digest (ultimo FULL con ora e dimensione, LOG, FILES, HOST, copia fuori sede, prova di ripristino, integrità, crescita, manutenzione), dischi, job Veeam per nome con esito e riusciti/eseguiti, lavori pianificati in ritardo per nome. Sempre senza nomi di persone (scelta del 30/12: solo l'ora); `core.telegram.pulisci` ora maschera anche email, percorsi di rete e del disco e account `DOMINIO\utente`. File: `core/telegram_bot.py`, `core/telegram.py`, test `core/tests_telegram_bot.py`, guide `contatori/guida.py`, `core/guide_moduli/contenuti/contatori.py`, `docs/moduli/contatori.md`. Nessuna migrazione, nessun collectstatic.
+
 ### Setup Wizard: riconosce subito che il portale è ripartito (30/12/2026)
 - **Corretto**: l'attesa dopo il riavvio interrogava IIS in https senza il nome del sito (SNI) e la connessione veniva chiusa: il wizard aspettava sempre 150 secondi e la pagina «Aggiornamento in corso» restava accesa a portale già pronto (`attendi_portale` in `deployment/setup_wizard.py`).
 - Nessuna migrazione né `collectstatic`; serve `SetupWizard.exe` nuovo. Test: `core/test_wizard_avviso_aggiornamento.py`.
