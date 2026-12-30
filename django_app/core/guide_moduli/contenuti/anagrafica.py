@@ -26,6 +26,8 @@ GUIDA = {
                     "Quando una domanda ha più risposte giuste lo dice sotto il testo: vanno scelte tutte.",
                     "Superi il test con la percentuale indicata (di solito 70%). Se non lo superi puoi riprovare finché "
                     "hai tentativi; finiti quelli, il responsabile della formazione può concedertene un altro.",
+                    "Passata la scadenza la lezione si blocca e risulti «Non fatto in tempo»: per recuperare serve "
+                    "l'iscrizione a un'altra edizione.",
                 ]),
                 ("nota", "Superato il test, presenza ed esito sono registrati sull'edizione; il corso entra nel tuo "
                          "libretto quando il responsabile registra il completamento."),
@@ -1650,6 +1652,9 @@ GUIDA = {
                     "Iscritti: «+ Aggiungi iscritti» (pagina Iscritti, o dal passo 3) apre il pannello per iscrivere più "
                     "persone insieme: «Da formare», «In scadenza entro 90 gg», «Assegnati al corso», filtri per reparto, "
                     "area e mansione, «Seleziona tutti» i filtrati.",
+                    "Il giorno dopo la scadenza chi non ha superato il test risulta da solo «Non fatto in tempo»: nessun "
+                    "sollecito e nessuna riassegnazione automatica. Per il recupero crea un'altra edizione e iscrivi "
+                    "quelle persone. Se invece sposti in avanti la scadenza, tornano «Iscritto».",
                     "Azioni sulla riga: «Risposte» (pannello con ogni tentativo), «Sollecita», «Manda link», "
                     "«Tentativo in più», «Registra», «Azzera» (riparte dalla prima slide; i tentativi restano a registro).",
                     "Chi supera il test va a libretto da solo. Azioni in blocco sopra la tabella: «Sollecita chi non ha finito» e «Registra completamenti» (per chi era bloccato); valgono "

@@ -344,6 +344,7 @@ TONO_STATO_PERSONA = {
 # Etichette di dettaglio per chi non ha (ancora) un completamento: l'ultimo esito.
 _DETTAGLIO_DA_FARE = {
     "NON_IDONEO": "Non idoneo", "ASSENTE": "Assente", "RITIRATO": "Ritirato", "NON_SUPERATO": "Non superato",
+    "NON_IN_TEMPO": "Non fatto in tempo",
 }
 
 
@@ -503,6 +504,7 @@ def stati_persona_corso(corso, legacy_ids, *, iscrizioni=None, oggi=None) -> dic
     # Le iscrizioni di edizioni annullate non contano: né «in corso» né esito.
     from ..models_formazione import TrainingSession
     sess_annullate = set(TrainingSession.objects.filter(corso=corso, stato="ANNULLATA").values_list("pk", flat=True))
+    sess_online = set(TrainingSession.objects.filter(corso=corso, modalita="ONLINE").values_list("pk", flat=True))
     for e in iscrizioni:
         lid = e.legacy_anagrafica_id
         if lid not in ids or e.pk in enr_con_record or e.sessione_id in sess_annullate:
@@ -517,7 +519,7 @@ def stati_persona_corso(corso, legacy_ids, *, iscrizioni=None, oggi=None) -> dic
         elif e.stato in ("ISCRITTO", "IN_CORSO"):
             _segna_aperta(lid, e.stato)
         elif e.stato in _DETTAGLIO_DA_FARE:
-            esito.setdefault(lid, e.stato)
+            esito.setdefault(lid, "NON_IN_TEMPO" if e.stato == "ASSENTE" and e.sessione_id in sess_online else e.stato)
 
     for e in TrainingElearningEnrollment.objects.filter(corso=corso, legacy_anagrafica_id__in=ids).values(
             "legacy_anagrafica_id", "stato", "data_completamento", "record_completamento_id"):

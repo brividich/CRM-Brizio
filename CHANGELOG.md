@@ -17,6 +17,21 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 - Pulizia ogni 5 minuti (`automazioni/schedules.py`). Script per i PC in `client/assistenza-remota/`; istruzioni in `docs/assistenza_remota/`.
 - Migrazione `assistenza_remota` 0001; servono `collectstatic` e `setup_q_schedules`. Test: `assistenza_remota/tests.py`.
 
+### Bot Telegram: risposte con il dettaglio (30/12/2026)
+- **Le risposte dicono cosa è stato fatto**: «Checklist» mostra per ogni chiusura aperta l'avanzamento (fatte su totali), le voci fatte con l'ora (le ultime prima, «non serviva» / «fatta da un collega»), le voci da fare con la scadenza, il ritardo e l'ALLARME, le riaccensioni al rientro ancora aperte; senza chiusure aperte, l'ultima chiusa. «Asset critici» aggiunge nome dell'asset, ticket, manutenzioni, cadute delle ultime 24 ore con durata e ultimo controllo. «SOC» aggiunge nuovi e chiusi nelle 24 ore e i 10 alert più gravi con titolo, fonte, ora e stato, e quante letture sono riuscite. «Backup e server» usa il riepilogo del digest (ultimo FULL con ora e dimensione, LOG, FILES, HOST, copia fuori sede, prova di ripristino, integrità, crescita, manutenzione), dischi, job Veeam per nome con esito e riusciti/eseguiti, lavori pianificati in ritardo per nome. Sempre senza nomi di persone (scelta del 30/12: solo l'ora); `core.telegram.pulisci` ora maschera anche email, percorsi di rete e del disco e account `DOMINIO\utente`. File: `core/telegram_bot.py`, `core/telegram.py`, test `core/tests_telegram_bot.py`, guide `contatori/guida.py`, `core/guide_moduli/contenuti/contatori.py`, `docs/moduli/contatori.md`. Nessuna migrazione, nessun collectstatic.
+
+### Portale: pagina rimasta indietro, l'invio non si perde più (30/12/2026)
+- **Corretto**: dopo un nuovo accesso le pagine già aperte avevano il codice di sicurezza vecchio: il server rifiutava ogni invio e le azioni HTMX (es. «Confermo» nella checklist) restavano mute. Ora, in ogni pagina del portale, il codice si aggiorna da solo prima dell'invio, che prosegue senza ricaricare e senza perdere campi e allegati (`core/static/core/js/hub-codice-scaduto.js`, `core/base.html`).
+- **Sessione scaduta o altra persona collegata** (postazioni condivise): non parte niente, i dati restano nella pagina e un messaggio dice cosa fare. Controllo: `GET /api/sessione/stato/` (`core/views.py`, `core/urls.py`, `core/middleware.py`).
+- **Azioni HTMX non riuscite**: compare sempre un messaggio (permesso, errore, rete).
+- Pagina «Operazione non fatta: la pagina non era aggiornata» (`csrf_failure.html`): «Torna alla pagina» rimette i dati nei campi; le richieste JSON ricevono un errore JSON.
+- Nessuna migrazione; serve `collectstatic`. Test: `core/test_codice_scaduto.py`.
+
+### Formazione: lezione online scaduta = «Non fatto in tempo», senza avvisi dopo (30/12/2026)
+- **Edizioni «Online: slide + test»**: dal giorno dopo la scadenza chi non ha superato il test risulta da solo «Non fatto in tempo» (stato `ASSENTE`, con nota) in iscritti, lezione online, scheda corso e storia della persona (`services/formazione_aula.py`, `sessione_online.py`, `formazione_completamento.py`, `registro_corso.py`, `elearning_corso_gestione.py`).
+- **Nessun avviso a termine passato**: spenti «Sollecita» e «Avvisa»; il corso non viene riassegnato in automatico a chi non l'ha fatto o superato in un'edizione online (`elearning_assegnazioni.py`). Per recuperare si iscrive la persona a un'altra edizione; spostando in avanti la scadenza torna «Iscritto».
+- L'obbligo resta visibile come non coperto in scadenzario e copertura. Nessuna migrazione né `collectstatic`. Test: `anagrafica/tests_online_non_in_tempo.py`. Guide aggiornate.
+
 ### Setup Wizard: riconosce subito che il portale è ripartito (30/12/2026)
 - **Corretto**: l'attesa dopo il riavvio interrogava IIS in https senza il nome del sito (SNI) e la connessione veniva chiusa: il wizard aspettava sempre 150 secondi e la pagina «Aggiornamento in corso» restava accesa a portale già pronto (`attendi_portale` in `deployment/setup_wizard.py`).
 - Nessuna migrazione né `collectstatic`; serve `SetupWizard.exe` nuovo. Test: `core/test_wizard_avviso_aggiornamento.py`.

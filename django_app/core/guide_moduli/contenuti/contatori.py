@@ -173,7 +173,7 @@ GUIDA = {
                     "tipi proposti, nuovi asset in automatico, rapporto mensile, secondo livello e minuti dell'escalation, flusso "
                     "Teams (da Automazioni), Telegram (spento di default; token e chat nel .env: TELEGRAM_BOT_TOKEN, "
                     "TELEGRAM_CHAT_ID; «Prova invio»; «Risposte alle domande nel gruppo» = /menu nel gruppo con le "
-                    "domande preimpostate, risposta entro un minuto, schedule core_telegram_domande), fotogrammi, prova mensile; poi «Prova l'allarme».",
+                    "domande preimpostate, risposta entro un minuto con le voci fatte e da fare, le cadute del giorno, gli alert e i backup per nome, schedule core_telegram_domande), fotogrammi, prova mensile; poi «Prova l'allarme».",
                     "Mappa degli asset critici («Mappa telecamere»: voce nel menu di Contatori IT accanto ad «Asset critici», voce del "
                     "menu principale accanto al Semaforo, pulsante in Asset critici, Ctrl+K «mappa»; permesso del Semaforo): "
                     "clic sul punto = scheda a lato; filtri Tutti / Non funzionano / Attenzione / "
