@@ -422,8 +422,6 @@ body.theme-dark .login-card-meta{color:var(--text-light)}
         <button type="submit" class="login-btn">Accedi</button>
       </form>
 
-      <div class="login-help">Hai bisogno di supporto?</div>
-
       {% if login_sso_visibile %}
         <div class="login-divider"></div>
         <a href="{% url 'windows_sso' %}{% if next %}?next={{ next|urlencode }}{% endif %}" class="login-sso-btn">
@@ -432,6 +430,13 @@ body.theme-dark .login-card-meta{color:var(--text-light)}
           </svg>
           {{ login_sso_label }}
         </a>
+      {% endif %}
+
+      {% load assistenza_remota_tags %}{% assistenza_remota_visibile as assistenza_visibile %}
+      {% if assistenza_visibile %}
+        <button type="button" class="login-sso-btn login-assistenza" data-assistenza-richiedi>Richiedi assistenza</button>
+      {% else %}
+        <div class="login-help">Hai bisogno di supporto?</div>
       {% endif %}
 
       <div class="login-card-meta">{{ portal_branding.portal_name }} &bull; Accesso riservato</div>

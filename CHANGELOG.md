@@ -9,6 +9,14 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Assistenza remota: «Richiedi assistenza» con un clic (30/12/2026)
+- **Nuova app `assistenza_remota`**: il dipendente preme «Richiedi assistenza» (icona con le cuffie, menu laterale o pagina di login), il PC crea l'invito dell'Assistenza remota di Windows e i tecnici ricevono la notifica nel portale e su Teams. «Collegati» prende in carico e apre il collegamento; il dipendente conferma nella finestra di Windows.
+- **Spenta di default** (`ASSISTENZA_REMOTA_ATTIVA`). Senza login solo da LAN e VPN, mai da Entra Application Proxy: `ASSISTENZA_REMOTA_RETI` e `ASSISTENZA_REMOTA_PROXY_IPS`, vuote = chiuso. Nuovi percorsi esenti `/assistenza-remota/richiesta/` e `/assistenza-remota/client/` in `config/settings/base.py`.
+- **Permesso «Collegarsi ai PC»** solo alla persona (ACL canonico › User Override): ruoli, amministratori e superuser non lo ereditano.
+- Token e codice mai in log, notifiche, pagine o audit: il modello è escluso dall'audit automatico (`core/audit_policy.py`, versione 9) e ogni passaggio ha la sua voce esplicita.
+- Pulizia ogni 5 minuti (`automazioni/schedules.py`). Script per i PC in `client/assistenza-remota/`; istruzioni in `docs/assistenza_remota/`.
+- Migrazione `assistenza_remota` 0001; servono `collectstatic` e `setup_q_schedules`. Test: `assistenza_remota/tests.py`.
+
 ### Bot Telegram: risposte con il dettaglio (30/12/2026)
 - **Le risposte dicono cosa è stato fatto**: «Checklist» mostra per ogni chiusura aperta l'avanzamento (fatte su totali), le voci fatte con l'ora (le ultime prima, «non serviva» / «fatta da un collega»), le voci da fare con la scadenza, il ritardo e l'ALLARME, le riaccensioni al rientro ancora aperte; senza chiusure aperte, l'ultima chiusa. «Asset critici» aggiunge nome dell'asset, ticket, manutenzioni, cadute delle ultime 24 ore con durata e ultimo controllo. «SOC» aggiunge nuovi e chiusi nelle 24 ore e i 10 alert più gravi con titolo, fonte, ora e stato, e quante letture sono riuscite. «Backup e server» usa il riepilogo del digest (ultimo FULL con ora e dimensione, LOG, FILES, HOST, copia fuori sede, prova di ripristino, integrità, crescita, manutenzione), dischi, job Veeam per nome con esito e riusciti/eseguiti, lavori pianificati in ritardo per nome. Sempre senza nomi di persone (scelta del 30/12: solo l'ora); `core.telegram.pulisci` ora maschera anche email, percorsi di rete e del disco e account `DOMINIO\utente`. File: `core/telegram_bot.py`, `core/telegram.py`, test `core/tests_telegram_bot.py`, guide `contatori/guida.py`, `core/guide_moduli/contenuti/contatori.py`, `docs/moduli/contatori.md`. Nessuna migrazione, nessun collectstatic.
 

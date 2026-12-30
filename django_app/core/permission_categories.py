@@ -94,6 +94,7 @@ MODULE_LABELS = {
     "anomalie": "Anomalie e non conformità",
     "assenze": "Assenze",
     "assets": "Asset e manutenzione",
+    "assistenza_remota": "Assistenza remota",
     "attrezzature": "Gestione attrezzature",
     "automazioni": "Automazioni",
     "capa": "Azioni correttive (CAPA)",
@@ -362,6 +363,7 @@ CATEGORY_RULES: dict[str, tuple[CategoryRule, ...]] = {
         ("registro_ofi", "Registro OFI", r"ofi"),
         ("specifiche", "Specifiche", r""),
     ),
+    "assistenza_remota": _rules(("collegamenti", "Collegamento ai PC", r"")),
     "glossario_tecnico": _rules(("termini", "Termini e varianti", r"")),
     "hub_tools": _rules(
         ("database", "Database e backup", r"(^|_)db_|database"),

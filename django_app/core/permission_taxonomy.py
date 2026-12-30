@@ -61,6 +61,7 @@ MODULE_AREA = {
     # vedi core.permission_categories.
     "piattaforma": AREA_CORE,
     "glossario_tecnico": AREA_CORE,
+    "assistenza_remota": AREA_CORE,
     # Operations
     "anagrafica": AREA_OPERAZIONI,
     "assets": AREA_OPERAZIONI,

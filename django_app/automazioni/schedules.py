@@ -1570,6 +1570,12 @@ SCHEDULES: list[dict] = [
         "func": "anagrafica.tasks.run_organigramma_foto",
         "schedule_type": "C", "cron": "45 23 * * *", "repeats": -1, "kwargs": {},
     },
+    {
+        # ASSISTENZA REMOTA — richieste scadute, codici da cancellare e file di invito rimasti sulla share.
+        "name": "assistenza_remota_pulizia",
+        "func": "assistenza_remota.tasks.run_pulizia",
+        "schedule_type": "I", "minutes": 5, "repeats": -1, "kwargs": {},
+    },
 ]
 
 

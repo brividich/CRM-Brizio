@@ -1,0 +1,20 @@
+/* Assistenza remota: finestra del pulsante e pagina dei tecnici. Solo variabili del tema (chiaro e scuro). */
+.nav-icon-assistenza{border:0;background:none;cursor:pointer;font:inherit}
+.nav-assistenza-punto{position:absolute;top:5px;right:5px;width:9px;height:9px;border-radius:999px;background:var(--success);box-shadow:0 0 0 2px var(--topnav-bg,var(--primary))}
+.nav-assistenza-punto[hidden]{display:none}
+.ar-stato strong{display:block;color:var(--text);font-size:15px}
+.ar-stato p{margin:6px 0 0;color:var(--text-mid);font-size:13.5px;line-height:1.5}
+.login-assistenza{margin:12px 0 4px}
+.ar-tabella{width:100%;border-collapse:collapse;font-size:13.5px}
+.ar-tabella th,.ar-tabella td{padding:8px 10px;border-bottom:1px solid var(--border);text-align:left;vertical-align:middle;color:var(--text)}
+.ar-tabella th{color:var(--text-light);font-size:12px;font-weight:700}
+.ar-tabella tr.is-evidenza td{background:var(--surface-soft)}
+.ar-azioni{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+.ar-non-verificato{display:block;margin-top:2px;color:var(--warning);font-size:12px;font-weight:700}
+.ar-sezione{margin-top:14px;padding:12px 14px;border:1px solid var(--border);border-radius:12px;background:var(--surface);overflow-x:auto}
+.ar-sezione h2{margin:0 0 8px;font-size:15px;color:var(--text)}
+.ar-vuoto{margin:0;color:var(--text-mid);font-size:13.5px}
+.ar-messaggio{margin:10px 0 0;padding:10px 12px;border-left:4px solid var(--warning);border-radius:8px;background:var(--surface-soft);color:var(--text);font-size:13.5px}
+.ar-messaggio[hidden]{display:none}
+@media (max-width:760px){.nav-icon-assistenza{display:none}}
+#assistenza-finestra [hidden]{display:none}

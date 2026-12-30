@@ -157,6 +157,14 @@
         </a>
       {% endif %}
 
+      {% load assistenza_remota_tags %}{% assistenza_remota_visibile as assistenza_visibile %}
+      {% if assistenza_visibile %}
+        <button type="button" class="nav-icon nav-icon-assistenza" title="Richiedi assistenza: un tecnico IT si collega a questo PC" aria-label="Richiedi assistenza" data-assistenza-richiedi>
+          <svg class="nav-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="2.5" y="13" width="4.5" height="6.5" rx="1.5"/><rect x="17" y="13" width="4.5" height="6.5" rx="1.5"/><path d="M19.5 19.5c0 1.700-2 2.500-5 2.500"/></svg>
+          <span class="nav-assistenza-punto" data-assistenza-punto hidden></span>
+        </button>
+      {% endif %}
+
       {% guida_corrente as guida_nav %}
       <a href="{{ guida_nav.url }}" class="nav-icon nav-icon-guida" title="{{ guida_nav.titolo }}" aria-label="{{ guida_nav.titolo }}">
         <svg class="nav-svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M9.3 9.2a2.8 2.8 0 0 1 5.4 1c0 1.9-2.7 2.4-2.7 4"/><path d="M12 17.3h.01"/></svg>
