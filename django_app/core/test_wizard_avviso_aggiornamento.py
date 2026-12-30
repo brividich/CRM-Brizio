@@ -166,6 +166,49 @@ class AttendiPortaleTests(_ConCartella):
         self.assertEqual(set(chiamate), {"hub.demo"})
         self.assertGreaterEqual(len(chiamate), 3)
 
+    def test_https_dice_il_nome_del_sito(self):
+        import ssl
+        from datetime import timedelta, timezone
+
+        from cryptography import x509
+        from cryptography.hazmat.primitives import hashes, serialization
+        from cryptography.hazmat.primitives.asymmetric import ec
+
+        chiave = ec.generate_private_key(ec.SECP256R1())
+        nome = x509.Name([x509.NameAttribute(x509.NameOID.COMMON_NAME, "hub.demo")])
+        ora = datetime.now(timezone.utc)
+        cert = (x509.CertificateBuilder().subject_name(nome).issuer_name(nome).public_key(chiave.public_key())
+                .serial_number(1).not_valid_before(ora - timedelta(days=1)).not_valid_after(ora + timedelta(days=1))
+                .sign(chiave, hashes.SHA256()))
+        pem = self.ep / "demo.pem"
+        pem.write_bytes(cert.public_bytes(serialization.Encoding.PEM) + chiave.private_bytes(
+            serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()))
+
+        class Finto(BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(403)
+                self.end_headers()
+
+            def log_message(self, *args):
+                pass
+
+        class Server(HTTPServer):
+            def handle_error(self, *args):
+                pass
+
+        contesto = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        contesto.load_cert_chain(pem)
+        # Come IIS: senza il nome giusto la connessione si chiude.
+        contesto.sni_callback = lambda s, n, c: None if n == "hub.demo" else ssl.ALERT_DESCRIPTION_UNRECOGNIZED_NAME
+        server = Server(("127.0.0.1", 0), Finto)
+        server.socket = contesto.wrap_socket(server.socket, server_side=True)
+        self.addCleanup(server.server_close)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.shutdown)
+        attendi = self.w["attendi_portale"]
+        self.assertTrue(attendi("https", server.server_port, "hub.demo", secondi=10, insieme=2))
+        self.assertFalse(attendi("https", server.server_port, "", secondi=2, insieme=1))
+
     def test_portale_fermo(self):
         self.assertFalse(self.w["attendi_portale"]("http", 1, "", secondi=1, insieme=1))
 
