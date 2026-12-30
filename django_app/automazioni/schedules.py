@@ -1654,6 +1654,7 @@ DIGEST_E_PROMEMORIA: dict[str, str] = {
 # Un oggetto personalizzato da «Modifica» (ScheduledMailText) prevale: vedi schedule_rows.
 # Se cambi l'oggetto in un comando, aggiornalo anche qui.
 DIGEST_OGGETTO: dict[str, tuple[str, ...]] = {
+    "sessioni_formative_promemoria": (),
     "system_digest": ("[Portale] Digest stato sistema — tutto ok", "[Portale] Digest stato sistema — attenzioni presenti"),
     "caporeparto_morning_digest": ("[Caporeparto] Riepilogo ‹reparti› - gg-mm-aaaa",),
     "scadenze_digest_personale": ("[SCADENZE] N scadute, N entro N giorni - gg-mm-aaaa",),
