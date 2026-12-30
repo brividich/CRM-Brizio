@@ -76,6 +76,8 @@ _ACL_ONBOARDING_SHARED_ROUTE_NAMES = (
     "push_service_worker",
 )
 _ACL_ONBOARDING_SHARED_PREFIXES = (
+    # Chi è collegato e codice CSRF aggiornato (hub-codice-scaduto.js): serve da ogni pagina, solo dati propri.
+    "/api/sessione/stato/",
     "/api/notifiche/",
     # Postazione condivisa (core.postazioni): l'account del PC sceglie l'operatore qui,
     # prima di qualsiasi wizard; il gate vero è nelle view (sessione della postazione).
