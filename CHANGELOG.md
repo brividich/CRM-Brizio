@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Assistenza remota: l'HUB rifiutava tutti gli script (30/12/2026)
+- **Corretto**: in produzione Django riceve HTTP da IIS e il controllo «solo HTTPS» respingeva ogni script con «La richiesta è scaduta» (`assistenza_remota/views.py`). L'HTTPS lo impone ora IIS con la regola `AssistenzaRemotaSoloHttps` di `web.config` (template aggiornato; sul server va aggiunta).
+- **Ammessi i PC con il trattino basso nel nome**, come quelli delle macchine di misura.
+- Il motivo di un rifiuto va nel log, senza valori. Nessuna migrazione né `collectstatic`.
+
 ### Assistenza remota: lo script non riusciva ad aprire msra (30/12/2026)
 - **Corretto**: `cnassist.ps1` e `cnassist-tech.ps1` avviano `msra.exe` tramite la shell di Windows; prima Windows rispondeva «servono privilegi elevati» e compariva «Non riesco a preparare l'assistenza». Provato con il msra vero.
 - Premendo il pulsante non compare più la finestra nera di PowerShell (`registra-protocolli.ps1`).

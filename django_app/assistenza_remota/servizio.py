@@ -30,7 +30,7 @@ CHIAVE_SESSIONE = "assistenza_remota"
 _TOKEN = re.compile(r"[A-Za-z0-9_-]{43}\Z")
 _CODICE = re.compile(r"[A-Za-z0-9]{12}\Z")
 _NOME_FILE = re.compile(r"cn-[0-9a-f]{32}\.msrcincident\Z")
-_NOME_PC = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]{0,62}\Z")
+_NOME_PC = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,62}\Z")
 _UTENTE = re.compile(r"[\w.@\\' -]{1,120}\Z")
 
 DOPPIA = "Su questo PC c'è già una richiesta aperta."
@@ -149,9 +149,14 @@ def annulla(richiesta: RichiestaAssistenza) -> bool:
 
 def completa_invito(*, token: str, codice: str, nome_pc: str, nome_file: str, utente: str) -> RichiestaAssistenza:
     """Lo script ha creato l'invito: la richiesta diventa «pronta» e partono gli avvisi."""
-    if not (_TOKEN.match(token or "") and _CODICE.match(codice or "") and nome_file_valido(nome_file)
-            and _NOME_PC.match(nome_pc or "") and _UTENTE.match(utente or "")):
-        raise RichiestaNonValida
+    formati = {
+        "token": _TOKEN.match(token or ""), "codice": _CODICE.match(codice or ""),
+        "nome file": nome_file_valido(nome_file), "nome PC": _NOME_PC.match(nome_pc or ""),
+        "utente": _UTENTE.match(utente or ""),
+    }
+    sbagliati = [campo for campo, valido in formati.items() if not valido]
+    if sbagliati:
+        raise RichiestaNonValida("formato non valido: " + ", ".join(sbagliati))
     cifrato = segreti.cifra_codice(codice)
     ora = timezone.now()
     pc = nome_pc.upper()

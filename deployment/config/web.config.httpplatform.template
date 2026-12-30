@@ -127,6 +127,12 @@
           </serverVariables>
           <action type="None" />
         </rule>
+        <!-- Gli script dell'assistenza remota passano solo in HTTPS: Django dietro Waitress non può saperlo. -->
+        <rule name="AssistenzaRemotaSoloHttps" stopProcessing="true">
+          <match url="^assistenza-remota/client/" />
+          <conditions><add input="{HTTPS}" pattern="^off$" /></conditions>
+          <action type="CustomResponse" statusCode="403" statusReason="HTTPS richiesto" statusDescription="HTTPS richiesto" />
+        </rule>
         <!-- Pagina «Aggiornamento in corso»: vale solo finché il Setup Wizard tiene in_corso.html
              (riavvio di una release). Solo pagine intere: HTMX e chiamate JSON aspettano il portale.
              Il cookie lo mette la pagina stessa se il wizard si è interrotto a metà. -->
