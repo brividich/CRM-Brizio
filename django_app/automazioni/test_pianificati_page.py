@@ -128,8 +128,9 @@ class DigestSospensioneTests(TestCase):
 
         from django.utils import timezone
 
-        from automazioni import managed_flows
+        from automazioni import chiusure, managed_flows
 
+        chiusure.salva(attivo=False, eccezioni=[])  # il test vale anche in un giorno festivo
         oggi = timezone.localdate()
         ScheduleControl.objects.create(name="system_digest", sospeso_fino=oggi)
         esito = managed_flows.run_managed_flow("system_digest")

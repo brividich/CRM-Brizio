@@ -127,7 +127,8 @@ def run_managed_flow(code, *, queue_limit=None, ignora_sospensione=False):
     """Scheduled entry point, with durable exclusion and explicit rule state.
 
     Uno schedule sospeso a tempo (ScheduleControl.sospeso_fino) salta i giri fino a
-    quella data compresa; «Esegui ora» passa ``ignora_sospensione=True``.
+    quella data compresa; i digest saltano anche i giorni di chiusura (``chiusure.py``).
+    «Esegui ora» passa ``ignora_sospensione=True``.
     """
     spec = catalog().get(code)
     if not spec or spec["kind"] != "schedule":
@@ -137,6 +138,10 @@ def run_managed_flow(code, *, queue_limit=None, ignora_sospensione=False):
         fino = sospeso_fino(code)
         if fino:
             return {"skipped": True, "reason": "sospeso", "fino": fino.isoformat()}
+        from .chiusure import SOLO_MAIL, fermo_oggi
+        chiusura = "" if code in SOLO_MAIL else fermo_oggi(code)
+        if chiusura:
+            return {"skipped": True, "reason": "chiusura", "giorno": chiusura}
     native_kwargs = dict(spec.get("kwargs", {}))
     # q_options è per django-q (timeout del task), non per la funzione nativa.
     native_kwargs.pop("q_options", None)

@@ -703,6 +703,10 @@ def run_log_ripeti_view(request, run_log_id: int):
 
 # ── Task pianificati (schedule django-q) — riflessi nell'area automazioni ──────
 
+# Quanti giorni avanti la pagina mostra le prossime chiusure e festività.
+CHIUSURE_IN_VISTA_GIORNI = 60
+
+
 @legacy_admin_or_acl_required("automazioni", "pianificati_page")
 @require_GET
 def pianificati_page(request):
@@ -715,7 +719,7 @@ def pianificati_page(request):
     from ..mail_config import is_configurable
     from ..schedules import schedule_rows
 
-    from ..schedules import SOSPENSIONE_MAX_GIORNI
+    from ..schedules import DIGEST_E_PROMEMORIA, SOSPENSIONE_MAX_GIORNI
 
     from ..managed_flows import assicura_installati
 
@@ -741,6 +745,10 @@ def pianificati_page(request):
     # Raccoglitore «Digest e promemoria» in ordine di orario; il resto nell'elenco generale.
     digest_rows = sorted((r for r in rows if r["digest"]), key=lambda r: (r["orario"] or "99", r["name"]))
     oggi = timezone.localdate()
+    from .. import chiusure
+
+    imp_chiusure = chiusure.impostazioni()
+    a_chi = {r["name"]: r["a_chi"] for r in digest_rows} | chiusure.SOLO_MAIL
     from ..flow_health import broker_health
     health = broker_health()
     context = {
@@ -752,6 +760,13 @@ def pianificati_page(request):
         "domani_iso": (oggi + timedelta(days=1)).isoformat(),
         "max_iso": (oggi + timedelta(days=SOSPENSIONE_MAX_GIORNI)).isoformat(),
         "health": health,
+        "chiusure_attivo": imp_chiusure["attivo"],
+        "chiusura_oggi": chiusure.giorni_chiusi(oggi, oggi).get(oggi, ""),
+        "chiusure_prossime": chiusure.periodi_chiusi(oggi, oggi + timedelta(days=CHIUSURE_IN_VISTA_GIORNI)),
+        "chiusure_giorni": CHIUSURE_IN_VISTA_GIORNI,
+        "chiusure_voci": [{"name": n, "a_chi": a_chi.get(n) or DIGEST_E_PROMEMORIA.get(n, ""),
+                           "eccezione": n in imp_chiusure["eccezioni"]} for n in chiusure.sospendibili()],
+        "chiusure_eccezioni_n": len(imp_chiusure["eccezioni"] & set(chiusure.sospendibili())),
         # Totale dalle stesse righe di attivi/disattivi: totale = attivi + disattivi.
         "totale": totale,
         "attivi": enabled_n,
@@ -774,6 +789,8 @@ def pianificati_action(request):
     action = (request.POST.get("action") or "").strip()
     if action in ("sospendi", "riprendi", "sospendi_tutti", "riprendi_tutti"):
         return _pianificati_sospensione(request, action, name)
+    if action == "chiusure":
+        return _pianificati_chiusure(request)
     spec = spec_by_name(name)
     if not spec:
         messages.error(request, "Task pianificato sconosciuto.")
@@ -825,6 +842,20 @@ def pianificati_action(request):
     else:
         messages.error(request, "Azione non riconosciuta.")
     return redirect("admin_portale:automazioni_pianificati")
+
+
+def _pianificati_chiusure(request):
+    """Digest e promemoria fermi nei giorni di chiusura: acceso/spento e quali partono comunque."""
+    from .. import chiusure
+
+    attivo = request.POST.get("attivo") == "1"
+    eccezioni = sorted(set(request.POST.getlist("eccezioni")) & set(chiusure.sospendibili()))
+    chiusure.salva(attivo=attivo, eccezioni=eccezioni)
+    _helpers.log_action(request, "automazioni_digest_chiusure", "automazioni",
+                        {"attivo": attivo, "eccezioni": eccezioni})
+    messages.success(request, "Nei giorni di chiusura i digest e i promemoria si fermano." if attivo
+                     else "I digest e i promemoria partono anche nei giorni di chiusura.")
+    return redirect(reverse("admin_portale:automazioni_pianificati") + "#digest")
 
 
 def _pianificati_sospensione(request, action, name):

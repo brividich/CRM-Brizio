@@ -130,6 +130,15 @@ GUIDA = {
                       "compreso (al massimo 60 giorni) e il giorno dopo ripartono da soli; lo stato diventa «In pausa fino al …». "
                       "«Sospendi tutti fino al» ferma l'intero raccoglitore (ferie, chiusure), «Riprendi» e «Riprendi tutti» "
                       "tolgono la pausa subito. La pausa vale per tutti i destinatari; «Esegui ora» manda il digest comunque."),
+                ("p", "«Fermi nei giorni di chiusura e nelle festività» li ferma da solo, senza ricordarsi della pausa: valgono le "
+                      "festività, il patrono e le chiusure inserite in Assenze → HR → «Calendario aziendale». Quel giorno lo stato è "
+                      "«Fermo oggi: …». Al rientro i promemoria che cadevano nei giorni chiusi (per esempio «mancano 7 giorni») "
+                      "arrivano al primo giro, e i riepiloghi settimanali o mensili saltati partono una volta alle 8:35 del primo "
+                      "giorno lavorativo. Un fine settimana fra due giorni chiusi conta come chiuso, gli altri no."),
+                ("p", "«Partono comunque» elenca quelli da non fermare: di serie la checklist di chiusura, il RENTRI e il promemoria "
+                      "delle sessioni di formazione. Anche il resoconto e i solleciti delle anomalie, il resoconto dei ticket "
+                      "urgenti e i solleciti di presa visione si fermano. Approvazioni, avvisi di sicurezza e mail che nascono "
+                      "da un'azione di una persona partono sempre."),
                 ("p", "Per fermare un digest a tempo indeterminato usa «Disattiva». Per smettere di riceverlo una persona sola, "
                       "toglila dai destinatari con «Modifica»; il riepilogo personale delle scadenze si spegne invece "
                       "da Notifiche → Impostazioni di chi lo riceve."),

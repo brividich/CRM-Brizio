@@ -4,7 +4,7 @@
 > Fonte unica: `django_app/automazioni/schedules.py`. **Non modificare a mano**:
 > si rigenera identico a ogni aggiunta di un'automazione (e a ogni deploy via `setup_q_schedules`).
 
-**Totale automazioni disponibili:** 146
+**Totale automazioni disponibili:** 148
 
 Ogni automazione è un task periodico gestito da django-q2 e può essere **disattivata** dalla Centrale di comando (Monitoring → ScheduleControl) senza toccare il codice.
 
@@ -544,6 +544,12 @@ Ogni automazione è un task periodico gestito da django-q2 e può essere **disat
 - **Task eseguito:** `automazioni.tasks.run_cleanup_run_logs`
 - **Cosa fa:** Retention RunLog automazioni (GDPR): elimina i log oltre la finestra configurata (SiteConfig automazioni_runlog_retention_days, default 90gg).
 
+### `digest_recupero_chiusura`
+
+- **Quando gira:** ogni giorno, alle 08:35
+- **Task eseguito:** `automazioni.chiusure.recupera_dopo_chiusura`
+- **Cosa fa:** CHIUSURE — il primo giorno lavorativo dopo una chiusura o festività fa partire una volta i digest settimanali e mensili che cadevano nei giorni chiusi (automazioni/chiusure.py).
+
 ### `report_scadenze_settimanale`
 
 - **Quando gira:** ogni lun, alle 06:00
@@ -569,6 +575,12 @@ Ogni automazione è un task periodico gestito da django-q2 e può essere **disat
 - **Quando gira:** da lun a ven, alle 08:15
 - **Task eseguito:** `assenze.tasks.run_assenze_solleciti`
 - **Cosa fa:** ASSENZE — promemoria ai capi per le richieste ferme «In attesa» (una mail per capo). Soglie e interruttore in Assenze → HR → Impostazioni.
+
+### `assistenza_remota_pulizia`
+
+- **Quando gira:** ogni 5 minuti
+- **Task eseguito:** `assistenza_remota.tasks.run_pulizia`
+- **Cosa fa:** ASSISTENZA REMOTA — richieste scadute, codici da cancellare e file di invito rimasti sulla share.
 
 ### `checklist_chiusura_reminders`
 

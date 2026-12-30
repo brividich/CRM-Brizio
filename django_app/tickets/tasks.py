@@ -185,6 +185,7 @@ def run_tickets_escalation(*, force_email: bool = False) -> dict:
     """
     from django.utils import timezone
 
+    from automazioni.chiusure import fermo_oggi
     from tickets.escalation_config import get_escalation_config
 
     cfg = get_escalation_config()
@@ -211,6 +212,7 @@ def run_tickets_escalation(*, force_email: bool = False) -> dict:
     now = timezone.localtime(timezone.now())
     is_send_window = (
         cfg["attivo"]
+        and not fermo_oggi("tickets_escalation")  # giorni di chiusura e festività
         and now.weekday() < 5  # lun(0)..ven(4)
         and now.hour == int(cfg["ora_invio"])
     )

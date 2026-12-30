@@ -112,7 +112,10 @@ def run_meetings_digest(**kwargs) -> dict:
     OPEN_STATUSES = (TaskStatus.TODO, TaskStatus.IN_PROGRESS)
 
     today = timezone.localdate()
-    include_overdue_issues = today.weekday() == 0  # lunedi
+    from automazioni.chiusure import giorni_coperti
+
+    # Lunedi', o il primo giro dopo una chiusura che comprendeva il lunedi'.
+    include_overdue_issues = any(g.weekday() == 0 for g in giorni_coperti(today))
     reminder_dates = meeting_reminder_dates(today)
 
     by_email: dict[str, dict] = defaultdict(
