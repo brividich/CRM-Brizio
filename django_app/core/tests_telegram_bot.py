@@ -6,7 +6,11 @@ from unittest import mock
 
 from django.test import TestCase, override_settings
 
-from core import telegram_bot
+from datetime import timedelta
+
+from django.utils import timezone
+
+from core import telegram, telegram_bot
 from core.models import AuditLog, SiteConfig
 
 GRUPPO = "-1001234567890"
@@ -97,17 +101,20 @@ class RisposteTests(TestCase):
         self.assertIn("nessun asset", telegram_bot.risposta_asset())
 
     def test_checklist_vuota(self):
-        self.assertIn("nessuna voce in ritardo", telegram_bot.risposta_checklist())
+        self.assertIn("nessuna chiusura aperta", telegram_bot.risposta_checklist())
 
     def test_soc_vuoto(self):
         testo = telegram_bot.risposta_soc()
         self.assertIn("0 alert aperti", testo)
+        self.assertIn("Ultime 24 ore: 0 nuovi, 0 chiusi", testo)
 
     def test_backup_con_controlli_finti(self):
-        finto = mock.Mock(return_value=mock.Mock(status="fail"))
+        finto = mock.Mock(return_value=mock.Mock(status="fail", message="poco spazio"))
         with mock.patch("monitoring.health._resolve_check", return_value=finto):
             testo = telegram_bot.risposta_backup()
-        self.assertIn("Backup completo del database: NON OK", testo)
+        self.assertIn("Spazio sui dischi: NON OK · poco spazio", testo)
+        self.assertIn("Copia fuori sede: NON OK", testo)
+        self.assertIn("Veeam", testo)
 
     def test_fonte_rotta_non_toglie_la_risposta(self):
         with mock.patch.dict(telegram_bot.RISPOSTE, {"asset": mock.Mock(side_effect=RuntimeError("x"))}):
@@ -121,3 +128,68 @@ class RisposteTests(TestCase):
         self.assertEqual(chiama.call_args[0][0], "setMyCommands")
         telegram_bot.imposta_attivo(False)
         self.assertFalse(telegram_bot.attivo())
+
+
+class RisposteConDatiTests(TestCase):
+    """Le risposte dicono cosa è stato fatto e cosa manca, senza nomi di persone."""
+
+    def test_checklist_fatte_con_ora_da_fare_con_scadenza_e_nessun_nome(self):
+        import datetime as dt
+
+        from checklist_operativa.models import ChiusuraEvento, ChiusuraVoce, Riaccensione
+        from core.legacy_models import AnagraficaDipendente
+
+        adesso = timezone.make_aware(dt.datetime(2026, 12, 30, 15, 0))
+        persona = AnagraficaDipendente.objects.create(nome="Ugo", cognome="Sinteticoni")
+        evento = ChiusuraEvento.objects.create(nome="Chiusura di fine anno", data_inizio=dt.date(2026, 12, 30),
+                                               data_fine=dt.date(2027, 1, 6))
+        fatta = ChiusuraVoce.objects.create(evento=evento, ordine=1, descrizione="Spegnere il compressore", responsabile=persona,
+                                            confermato=True, confermato_da=persona,
+                                            confermato_il=timezone.make_aware(dt.datetime(2026, 12, 30, 14, 32)))
+        ChiusuraVoce.objects.create(evento=evento, ordine=2, descrizione="Chiudere il cancello", responsabile=persona,
+                                    da_fare_il=dt.date(2026, 12, 30), entro_le=dt.time(17, 0))
+        ChiusuraVoce.objects.create(evento=evento, ordine=3, descrizione="Staccare le macchine",
+                                    da_fare_il=dt.date(2026, 12, 30), entro_le=dt.time(12, 0))
+        Riaccensione.objects.create(voce=fatta, testo="Riaccendere il compressore")
+        testo = telegram_bot.risposta_checklist(adesso)
+        self.assertIn("1 di 3 voci fatte (33%)", testo)
+        self.assertIn("30/12 14:32 voce 1: Spegnere il compressore", testo)
+        self.assertIn("voce 2: Chiudere il cancello · entro 30/12 17:00", testo)
+        self.assertIn("voce 3: Staccare le macchine · in ritardo da 3 h 00 min", testo)
+        self.assertIn("Riaccendere il compressore", testo)
+        self.assertNotIn("Sinteticoni", testo)
+        self.assertNotIn("Ugo", testo)
+
+    def test_asset_con_cadute_delle_ultime_24_ore(self):
+        from assets.models import Asset
+        from contatori.models import EventoSorveglianza, SorveglianzaAsset
+
+        adesso = timezone.now()
+        s = SorveglianzaAsset.objects.create(asset=Asset.objects.create(asset_tag="TV-SINT-1", name="Telecamera ingresso",
+                                                                        asset_type="CCTV"),
+                                             stato=SorveglianzaAsset.Stato.OK, stato_dal=adesso)
+        EventoSorveglianza.objects.create(sorveglianza=s, tipo=EventoSorveglianza.Tipo.GIU, inizio=adesso - timedelta(hours=2),
+                                          fine=adesso - timedelta(hours=1, minutes=46))
+        testo = telegram_bot.risposta_asset(adesso)
+        self.assertIn("Ultime 24 ore:", testo)
+        self.assertIn("TV-SINT-1 Telecamera ingresso non raggiungibile: tornato ok", testo)
+        self.assertIn("durata 14 min", testo)
+
+    def test_soc_mostra_gli_alert_piu_gravi_senza_account(self):
+        from security.models import SecurityAlert, SecuritySource
+
+        fonte = SecuritySource.objects.create(name="Fonte sintetica", source_type="email", vendor="demo")
+        SecurityAlert.objects.create(source=fonte, title="Accessi negati per DEMO\\utente.finto da 10.0.0.9", severity="high",
+                                     dedup_hash="h-sint-1")
+        with override_settings(TELEGRAM_BOT_TOKEN="", TELEGRAM_CHAT_ID=""):
+            testo = telegram.pulisci(telegram_bot.risposta_soc())
+        self.assertIn("1 alert aperti", testo)
+        self.assertIn("Accessi negati per [account] da [IP] · Fonte sintetica", testo)
+        self.assertNotIn("utente.finto", testo)
+
+
+class PulisciTests(TestCase):
+    def test_maschera_ip_email_percorsi_e_account(self):
+        testo = telegram.pulisci("da 192.168.1.7 per a.b@example.local su \\\\SRV\\backup\\full e D:\\Backup\\x, DOM\\mario")
+        for vietato in ("192.168", "example.local", "SRV", "Backup", "mario"):
+            self.assertNotIn(vietato, testo)
