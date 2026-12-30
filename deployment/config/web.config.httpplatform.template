@@ -127,6 +127,20 @@
           </serverVariables>
           <action type="None" />
         </rule>
+        <!-- Pagina «Aggiornamento in corso»: vale solo finché il Setup Wizard tiene in_corso.html
+             (riavvio di una release). Solo pagine intere: HTMX e chiamate JSON aspettano il portale.
+             Il cookie lo mette la pagina stessa se il wizard si è interrotto a metà. -->
+        <rule name="AvvisoAggiornamento" stopProcessing="true">
+          <match url="^(?!static/|media/|healthz)" />
+          <conditions>
+            <add input="%%ENV_PATH%%\static\core\aggiornamento\in_corso.html" matchType="IsFile" />
+            <add input="{REQUEST_METHOD}" pattern="^GET$" />
+            <add input="{HTTP_ACCEPT}" pattern="text/html" />
+            <add input="{HTTP_HX_REQUEST}" pattern=".+" negate="true" />
+            <add input="{HTTP_COOKIE}" pattern="hub_entra_comunque=1" negate="true" />
+          </conditions>
+          <action type="Rewrite" url="/static/core/aggiornamento/in_corso.html" appendQueryString="false" />
+        </rule>
       </rules>
     </rewrite>
 
@@ -171,6 +185,16 @@
           <anonymousAuthentication enabled="true" />
         </authentication>
       </security>
+    </system.webServer>
+  </location>
+
+  <!-- Avviso di aggiornamento: mai in cache, altrimenti il browser terrebbe la pagina di
+       cortesia al posto di quella chiesta. -->
+  <location path="static/core/aggiornamento">
+    <system.webServer>
+      <staticContent>
+        <clientCache cacheControlMode="DisableCache" />
+      </staticContent>
     </system.webServer>
   </location>
 

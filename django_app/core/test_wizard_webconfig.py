@@ -5,6 +5,7 @@ Il file si legge senza importarlo (tkinter).
 from __future__ import annotations
 
 import ast
+import re
 import tempfile
 import xml.etree.ElementTree as ET
 from datetime import datetime
@@ -30,8 +31,9 @@ SERVER = (
 
 def _funzioni():
     sorgente = WIZARD.read_text(encoding="utf-8")
-    nomi = {"completa_webconfig", "aggiorna_webconfig"}
-    spazio = {"Path": Path, "datetime": datetime}
+    nomi = {"completa_webconfig", "aggiorna_webconfig", "aggiungi_avviso_webconfig"}
+    spazio = {"Path": Path, "datetime": datetime, "re": re, "_AVVISO_REGOLA": "AvvisoAggiornamento",
+              "_AVVISO_CARTELLA": "static/core/aggiornamento"}
     for nodo in ast.parse(sorgente).body:
         if isinstance(nodo, ast.FunctionDef) and nodo.name in nomi:
             exec(ast.get_source_segment(sorgente, nodo), spazio)
