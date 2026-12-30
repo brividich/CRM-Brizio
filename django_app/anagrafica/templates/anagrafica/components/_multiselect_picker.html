@@ -157,10 +157,12 @@ body.theme-dark .msp-foot a{color:#93c5fd}
       sync(); fire();
     }
     function posiziona() {
-      if (window.hubPosizionaLista && pan.parentNode === document.body) window.hubPosizionaLista(campo, pan);
+      if (window.hubPosizionaLista && pan.parentNode !== wrap) window.hubPosizionaLista(campo, pan);
     }
     function apri(si) {
-      if (si && pan.parentNode !== document.body) document.body.appendChild(pan);
+      // Nel body, o nella finestra <dialog> aperta che lo contiene (sopra il resto non si vede).
+      var casa = window.hubContenitoreLista ? window.hubContenitoreLista(campo) : document.body;
+      if (si && pan.parentNode !== casa) casa.appendChild(pan);
       pan.hidden = !si;
       campo.setAttribute('aria-expanded', si ? 'true' : 'false');
       if (si) {

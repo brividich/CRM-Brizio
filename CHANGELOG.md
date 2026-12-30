@@ -9,6 +9,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Portale: le tendine si aprono anche dentro le finestre (30/12/2026)
+- **Corretto**: in «Asset critici» → «Modifica» la tendina «Switch» non si apriva. La lista finiva sotto la finestra: valeva per le tendine ricercabili in ogni finestra `<dialog>` del portale. Ora si apre dentro la finestra, sopra il campo se in basso non c'è spazio, e lo segue mentre si scorre (`core/static/core/js/tomselect-init.js`, `core/base.html`); stessa correzione per la scelta multipla (`anagrafica/components/_multiselect_picker.html`).
+- **Corretto**: «+ riga» dei controlli SNMP aggiungeva una tendina di confronto che non rispondeva (`contatori/sorveglianza.html`).
+- Nessuna migrazione; serve `collectstatic`. Test: `core/test_vendor_assets.py`.
+
 ### Portale: pagina rimasta indietro, l'invio non si perde più (30/12/2026)
 - **Corretto**: dopo un nuovo accesso le pagine già aperte avevano il codice di sicurezza vecchio: il server rifiutava ogni invio e le azioni HTMX (es. «Confermo» nella checklist) restavano mute. Ora, in ogni pagina del portale, il codice si aggiorna da solo prima dell'invio, che prosegue senza ricaricare e senza perdere campi e allegati (`core/static/core/js/hub-codice-scaduto.js`, `core/base.html`).
 - **Sessione scaduta o altra persona collegata** (postazioni condivise): non parte niente, i dati restano nella pagina e un messaggio dice cosa fare. Controllo: `GET /api/sessione/stato/` (`core/views.py`, `core/urls.py`, `core/middleware.py`).
