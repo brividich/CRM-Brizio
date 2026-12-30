@@ -9,6 +9,7 @@ pagina del portale si apre da internet.
 """
 from __future__ import annotations
 
+import html
 import json
 import logging
 import re
@@ -21,6 +22,7 @@ logger = logging.getLogger(__name__)
 API = "https://api.telegram.org/bot{token}/{metodo}"
 MAX_CARATTERI = 3500
 TIMEOUT_S = 10
+_GRASSETTO = re.compile(r"\*\*(.+?)\*\*")
 _IPV4 = re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b")
 _EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 _UNC = re.compile(r"\\\\[^\s,;)»]+")
@@ -62,12 +64,24 @@ def chiama(metodo: str, dati: dict, *, timeout: int = TIMEOUT_S) -> tuple[bool, 
         return False, None, motivo
 
 
-def invia(testo: str, *, pulsanti: list | None = None) -> tuple[bool, str]:
+def _html(testo: str) -> str:
+    """Testo con **grassetto** → HTML di Telegram, con il resto protetto (<, >, &)."""
+    return _GRASSETTO.sub(r"<b>\1</b>", html.escape(testo, quote=False))
+
+
+def invia(testo: str, *, pulsanti: list | None = None, formato: bool = False) -> tuple[bool, str]:
     """Manda il messaggio alla chat configurata. Ritorna (inviato, motivo se no).
 
-    ``pulsanti``: righe di (etichetta, codice) mostrate sotto il messaggio (tastiera «inline»)."""
-    dati = {"chat_id": getattr(settings, "TELEGRAM_CHAT_ID", ""), "text": pulisci(testo), "disable_web_page_preview": True}
+    ``pulsanti``: righe di (etichetta, codice) mostrate sotto il messaggio (tastiera «inline»).
+    ``formato``: il testo usa **grassetto**, mandato come HTML; se Telegram lo rifiuta, riparte come testo semplice."""
+    pulito = pulisci(testo)
+    dati = {"chat_id": getattr(settings, "TELEGRAM_CHAT_ID", ""), "text": pulito, "disable_web_page_preview": True}
     if pulsanti:
         dati["reply_markup"] = {"inline_keyboard": [[{"text": e, "callback_data": c} for e, c in riga] for riga in pulsanti]}
+    if formato:
+        ok, _, motivo = chiama("sendMessage", {**dati, "text": _html(pulito), "parse_mode": "HTML"})
+        if ok or motivo != "HTTP 400":
+            return ok, motivo
+        dati["text"] = pulito.replace("**", "")
     ok, _, motivo = chiama("sendMessage", dati)
     return ok, motivo
