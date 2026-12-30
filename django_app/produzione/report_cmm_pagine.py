@@ -9,7 +9,7 @@ from datetime import date
 
 from django.db.models import Q
 
-from . import spc
+from . import quote_revisioni, spc
 from .models import AliasQuotaCMM, ReportCMM
 from .report_cmm_indice import analisi_salvata, id_quota, report_primo_articolo, stato_analisi, unilaterale, usata
 
@@ -86,11 +86,13 @@ def righe_report(report: ReportCMM, stato=False) -> dict:
     prima, dopo = vicini(report)
     prec = {}
     if prima:
-        prec = {id_quota(m.chiave, m.nominale): m.misurato for m in prima.misure.all()}
+        id_prima = quote_revisioni.id_del_report(prima)
+        prec = {id_prima(m): m.misurato for m in prima.misure.all()}
     analisi = {a["quota"]["id"]: a for a in analisi_salvata(report.pn, prog=report.programma_base, stato=stato)}
     righe = []
+    id_di = quote_revisioni.id_del_report(report)
     for m in report.misure.all():
-        qid = id_quota(m.chiave, m.nominale)
+        qid = id_di(m)
         lsl, usl = m.nominale + m.tol_inf, m.nominale + m.tol_sup
         u = usata(m.misurato, m.nominale, lsl, usl)
         a = analisi.get(qid)
@@ -197,7 +199,7 @@ def pannello(righe: list[dict], report: ReportCMM) -> list[dict]:
             "cpk": r["cpk"], "cp": r["cp"], "media": r["media"], "sd": r["sd"],
             "ppk": r["ppk"], "indice": r["indice"], "cpk_basso": r["cpk_basso"], "cpk_alto": r["cpk_alto"], "verdetto": r["verdetto"],
             "rischio": r["rischio"], "controllo": r["controllo"],
-            "n_fuori": r["n_fuori"], "n": r["n"], "lsl": r["lsl"], "usl": r["usl"], "chiave": m.chiave,
+            "n_fuori": r["n_fuori"], "n": r["n"], "lsl": r["lsl"], "usl": r["usl"], "chiave": r["id"].rpartition("|")[0],
             "serie": r["serie"], "corrente": report.pk, "pk": r["pk"],
         })
     return out
@@ -583,8 +585,9 @@ def confronta(reports: list[ReportCMM], solo_cambiate: bool = False) -> dict:
         alias.update({(pn,) + k: v for k, v in _mappa_alias(pn).items()})
     righe: dict[tuple, dict] = {}
     for col, r in enumerate(reports):
+        id_di = quote_revisioni.id_del_report(r)
         for m in r.misure.all():
-            qid = id_quota(m.chiave, m.nominale)
+            qid = id_di(m)
             dest = alias.get((r.pn, r.programma_base, qid))
             chiave = dest[1] if dest else qid
             riga = righe.get(chiave)

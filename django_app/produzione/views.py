@@ -30,7 +30,7 @@ from tasks.tech_paths import normalizza_percorso
 
 from . import articoli
 from . import guida as guida_mod
-from . import disegni_ballon, nuovo_op, ordini_report, segnalazioni, services
+from . import disegni_ballon, nuovo_op, ordini_report, quote_revisioni, segnalazioni, services
 from . import report_cmm_indice as cmm
 from . import report_cmm_pagine as pagine_cmm
 from .acl_bootstrap import PERM_ARTICOLI, PERM_DOCUMENTI, PERM_IMPOSTAZIONI, PERM_QUOTE, PERM_VIEW
@@ -382,12 +382,18 @@ def api_quote_candidati(request):
     from .models import MisuraCMM
 
     righe = (MisuraCMM.objects.filter(report__pn=pn, report__righe__gt=0)
-             .values("report__programma_base", "chiave", "nominale").annotate(nome=Max("nome"), tol_sup=Max("tol_sup"),
-                                                                             tol_inf=Max("tol_inf"))
-             .order_by("report__programma_base", "chiave")[:3000])
-    return JsonResponse({"ok": True, "quote": [
-        {"prog": r["report__programma_base"], "id": cmm.id_quota(r["chiave"], r["nominale"]), "nome": r["nome"],
-         "nominale": r["nominale"], "ts": r["tol_sup"], "ti": r["tol_inf"]} for r in righe]})
+             .values("report__programma_base", "report__programma", "chiave", "nominale")
+             .annotate(nome=Max("nome"), tol_sup=Max("tol_sup"), tol_inf=Max("tol_inf"))
+             .order_by("report__programma_base", "chiave", "-report__programma")[:9000])
+    mappe, viste = {}, {}
+    for r in righe:                 # una riga per quota: le revisioni del programma insieme, come in Analisi quote
+        prog, nel_report = r["report__programma_base"], cmm.id_quota(r["chiave"], r["nominale"])
+        if prog not in mappe:
+            mappe[prog] = quote_revisioni.mappa(pn, prog)
+        qid = mappe[prog].get((r["report__programma"].upper(), nel_report), nel_report)
+        if qid == nel_report or (prog, qid) not in viste:
+            viste[(prog, qid)] = {"prog": prog, "id": qid, "nome": r["nome"], "nominale": r["nominale"], "ts": r["tol_sup"], "ti": r["tol_inf"]}
+    return JsonResponse({"ok": True, "quote": list(viste.values())[:3000]})
 
 
 @require_POST
@@ -666,7 +672,7 @@ def _righe_protocollo(report: ReportCMM, st) -> dict:
     for r in righe:
         r["k"] = r["m"].indice
         r["prog_base"], r["report_id"] = report.programma_base, report.pk          # per «Analisi quote» sulle quote scelte
-        r["qid"] = cmm.id_quota(r["m"].chiave, r["m"].nominale)
+        r["qid"] = r["id"]
         r["segnala"], r["gestione"] = dati["url_anomalia"], gestione
         r["segn"] = segnalate.get(r["m"].indice, [])
         r["da_segnalare"] = bool((r["m"].fuori or r["m"].da_verificare) and not r["segn"])
@@ -910,7 +916,7 @@ def api_quota_pannello(request):
     return JsonResponse({"success": True, "quota": quota, "testa": testa, "opzioni": {
         "viva": viva,
         "quota": reverse("produzione:quota", args=[0]),
-        "andamento": f"{reverse('produzione:pn_quote')}?{urlencode({'pn': report.pn, 'prog': report.programma_base, 'r': report.pk, 'q': misura.chiave, 'nom': f'{misura.nominale:.4f}'})}",
+        "andamento": f"{reverse('produzione:pn_quote')}?{urlencode({'pn': report.pn, 'prog': report.programma_base, 'r': report.pk, 'q': righe[0]['id'].rpartition('|')[0], 'nom': f'{misura.nominale:.4f}'})}",
         "gestione": services.url_anomalie(report.op) if op else "",
     }})
 
@@ -1335,8 +1341,7 @@ def modello3d_segnala(request):
     report = get_object_or_404(ReportCMM, pk=request.GET.get("report") if (request.GET.get("report") or "").isdigit() else 0)
     indici = []
     for qid in (request.GET.get("q") or "").split("~")[:50]:
-        chiave, nom = cmm._split_quota(qid)
-        i = (MisuraCMM.objects.filter(report=report, chiave=chiave, nominale__gte=nom - 5e-5, nominale__lte=nom + 5e-5)
+        i = (MisuraCMM.objects.filter(quote_revisioni.filtro_misure(report.pn, report.programma_base, qid), report=report)
              .values_list("indice", flat=True).first())
         if i is not None and i not in indici:
             indici.append(i)

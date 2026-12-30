@@ -559,7 +559,7 @@
     const f = (FILTRI.find(x => x[0] === S.filtro) || FILTRI[0])[2];
     let l = info.filter(x => x.pts.length && f(x));
     const parole = S.cerca.split(/\s+/).filter(Boolean);     // anche più parole, in qualsiasi ordine
-    if (parole.length) l = l.filter(x => { const t = `${x.q.nome} ${x.q.sezione}${uniti() ? ' ' + progDi(x).map(etProg).join(' ') : ''}`.toLowerCase(); return parole.every(p => t.includes(p)); });
+    if (parole.length) l = l.filter(x => { const t = `${x.q.nome} ${(x.q.prima || []).map(p => p.nome).join(' ')} ${x.q.sezione}${uniti() ? ' ' + progDi(x).map(etProg).join(' ') : ''}`.toLowerCase(); return parole.every(p => t.includes(p)); });
     const per = {
       fuori: (a, b) => b.s.nFuori - a.s.nFuori,
       cpk: (a, b) => (a.s.indice ?? 99) - (b.s.indice ?? 99),
@@ -586,6 +586,7 @@
     if (st) return el('span', { class: `aq-badge is-${st.c}`, title: x.s.peggiore !== undefined ? `Il programma peggiore, ${etProg(x.s.peggiore)}: ${st.t}. I programmi non sono allineati, niente Cpk unico` : `Cpk ${num(x.s.cpk, 2)} · Ppk ${num(x.s.ppk, 2)}: ${st.t}` }, `Cpk ${num(x.s.indice, 2)}`);
     return el('span', { class: 'aq-badge' }, `${x.s.n}`);
   }
+  const nomiPrima = q => `Altro nome: ${q.prima.map(p => `${p.nome} in ${p.rev}`).join(', ')}`;
   function disegnaLista() {
     const chips = $('[data-chips]');
     if (chips) chips.replaceChildren(...FILTRI.map(([k, et, f]) => {
@@ -614,7 +615,8 @@
         cb,
         el('div', { class: 'aq-voce-nome' }, el('b', {}, iconaId(x.q.tipo), x.q.nome), el('small', {}, `${S.ord ? (uniti() ? progDi(x).map(etProg).join(' + ') : x.q.sezione || '') + ' · ' : ''}nom. ${num(x.q.nominale)}`,
           x.parti ? el('span', { class: `aq-mini${x.al.allineati ? '' : ' is-warn'}`, text: `${x.parti.length} programmi`, title: testoAllineamento(x) }) : null,
-          x.senza ? el('span', { class: 'aq-mini', text: 'senza toll.', title: 'Valore senza tolleranze nel report: solo andamento' }) : null, x.q.unite && x.q.unite.length ? el('span', { class: 'aq-mini', text: 'unita' }) : null)),
+          x.senza ? el('span', { class: 'aq-mini', text: 'senza toll.', title: 'Valore senza tolleranze nel report: solo andamento' }) : null, x.q.unite && x.q.unite.length ? el('span', { class: 'aq-mini', text: 'unita' }) : null,
+          x.q.prima ? el('span', { class: 'aq-mini', text: 'rinominata', title: nomiPrima(x.q) }) : null)),
         sparkline(x), badge(x));
       box.append(voce);
     });
@@ -957,6 +959,7 @@
         puoQuote ? el('button', { type: 'button', title: 'Separa', 'aria-label': `Separa ${u.nome}`, onclick: async () => {
           try { await posta(root.dataset.apiAlias + `${u.id}/elimina/`); carica(); } catch (e) { errore(e.message); } } }, '×') : null))));
     }
+    if (x.q.prima && !x.parti) card.append(el('div', { class: 'aq-unite', text: `${nomiPrima(x.q)}: stessa descrizione, tipo e nominale, storico unico.` }));
     if (x.parti) card.append(el('div', { class: 'aq-avviso' }, el('span', { class: `aq-badge${x.al.allineati ? ' is-ok' : ' is-warn'}`, text: x.al.allineati ? 'Allineati' : x.al.motivo === 'pochi' ? 'Pochi pezzi' : 'Non allineati' }),
       el('span', { text: `${testoAllineamento(x)}. ${x.al.allineati ? 'Cpk complessivo calcolato, un pezzo conta una volta.' : 'Nessun Cpk complessivo: vale quello di ogni programma.'}` })));
     const tiles = el('div', { class: 'aq-tiles' });

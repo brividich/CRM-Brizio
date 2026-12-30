@@ -273,6 +273,11 @@ SEZIONI: list[dict] = [
                   "posizione, concentricità…) conta da 0 al limite, e il Cpk è (limite − media) / 3σ; per le altre conta "
                   "dal centro della zona di tolleranza. Una quota è il nome scritto nel report col suo nominale: se il "
                   "programma riusa lo stesso nome con un altro nominale sono due quote."),
+            ("p", "Fra le revisioni dello stesso programma (REV0, REV1) i ballon possono cambiare nome. Se tipo, nominale e descrizione "
+                  "sono uguali e la candidata è una sola, è la stessa quota: storico unico sotto il nome più recente, con la scritta "
+                  "«rinominata»; il nome di prima si legge nella scheda della quota e si può cercare. Se invece un ballon è stato riusato "
+                  "per un'altra caratteristica, quella vecchia resta a parte con la revisione nel nome («004,01 (REV0)»). Fori uguali con "
+                  "la stessa descrizione e descrizioni solo simili non si uniscono da soli: usa «Unisci un'altra quota a questa»."),
             ("def", [
                 ("Misure: Ultima per S/N / Tutte", "un S/N rimisurato (es. dopo una rilavorazione) conta una volta sola, con "
                  "l'ultima misura; «Tutte» le mostra tutte. Il riquadro «Rimisurati» dice quanti S/N sono stati misurati più volte."),

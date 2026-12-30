@@ -27,7 +27,7 @@ from django.utils import timezone
 
 from tasks.identity import normalize_part_number
 
-from . import spc
+from . import quote_revisioni, spc
 from .models import AliasQuotaCMM, CartellaReportCMM, MisuraCMM, NotaQuotaCMM, ReportCMM
 
 logger = logging.getLogger(__name__)
@@ -611,7 +611,8 @@ def dati_programma(pn: str, prog: str, da: date | None = None, a: date | None = 
     ``report``: ``[id, S/N, OP, data ISO, file, n fuori, escluso 0/1, programma con revisione, motivo esclusione,
     programma]``
     dal più vecchio (al massimo ``limite``, i più recenti, più i report delle quote unite da altri programmi);
-    ``quote``: ``{id, nome, sezione, tipo, nominale, unite}`` nell'ordine del report più recente;
+    ``quote``: ``{id, nome, sezione, tipo, nominale, unite}`` nell'ordine del report più recente, con ``prima`` = nomi che aveva
+    nelle altre revisioni del programma (``quote_revisioni``);
     ``valori[i]``: per la quota i, ``[indice report, rilevato, tol+, tol-, fuori 0/1, fuori di, da verificare 0/1]``;
     ``note``: eventi scritti a mano; ``anomalie``: per indice report, le segnalazioni dello stesso OP e S/N.
     """
@@ -631,9 +632,8 @@ def dati_programma(pn: str, prog: str, da: date | None = None, a: date | None = 
     alias = list(AliasQuotaCMM.objects.filter(pn=pn, prog_destinazione=prog))
     misure_alias = []
     for al in alias:
-        chiave, nom = _split_quota(al.quota_origine)
-        m = MisuraCMM.objects.filter(report__pn=pn, report__programma_base=al.prog_origine, report__righe__gt=0,
-                                     chiave=chiave, nominale__gte=nom - 5e-5, nominale__lte=nom + 5e-5)
+        m = MisuraCMM.objects.filter(quote_revisioni.filtro_misure(pn, al.prog_origine, al.quota_origine), report__pn=pn,
+                                     report__programma_base=al.prog_origine, report__righe__gt=0)
         if not con_esclusi:
             m = m.filter(report__escluso=False)
         if primo:
@@ -653,6 +653,12 @@ def dati_programma(pn: str, prog: str, da: date | None = None, a: date | None = 
 
     quote: dict[str, dict] = {}
     valori: dict[str, list] = {}
+    # la stessa quota fra le revisioni del programma, anche se il ballon ha cambiato nome (quote_revisioni)
+    fra_revisioni = quote_revisioni.mappa(pn, prog)
+    revisione = {r[0]: r[7].upper() for r in righe} if fra_revisioni else {}
+    nomi_rev = quote_revisioni.etichette(set(revisione.values()))
+    nomi_prima: dict[str, dict] = {}
+    separate: dict[str, str] = {}
 
     def aggiungi(qid, rid, nome, sezione, tipo, ind, x, ts, ti, fuori, fdi, dv, nom):
         ri = indice.get(rid)
@@ -688,9 +694,17 @@ def dati_programma(pn: str, prog: str, da: date | None = None, a: date | None = 
 
         for rid, chiave, nom, nome, sezione, tipo, ind, x, ts, ti, fuori, fdi, dv in misure.values_list(*colonne).order_by(
                 "report__data", "report_id", "indice"):
-            qid = ids.get((chiave, nom))
+            rev = revisione.get(rid)
+            qid = ids.get((rev, chiave, nom))
             if qid is None:
-                qid = ids[(chiave, nom)] = id_quota(chiave, nom)
+                nel_report = id_quota(chiave, nom)
+                qid = ids[(rev, chiave, nom)] = fra_revisioni.get((rev, nel_report), nel_report)
+                if qid != nel_report:
+                    solo = quote_revisioni.nome_separato(qid, nel_report)
+                    if solo:                                    # stesso ballon, altra caratteristica
+                        separate[qid] = solo
+                    else:
+                        nomi_prima.setdefault(qid, {})[rev] = nome
             if qid in origini_stesso_prog:
                 continue          # arriva con l'alias, sotto la destinazione
             ri = get_ri(rid)
@@ -700,7 +714,8 @@ def dati_programma(pn: str, prog: str, da: date | None = None, a: date | None = 
             if lista is None:
                 quote[qid] = {"id": qid, "nominale": round(nom, 6), "unite": []}
                 lista = valori[qid] = []
-            ultimo[qid] = (nome, sezione, tipo, ind)
+            if qid not in ultimo or rev not in nomi_prima.get(qid, ()):      # nome e posto della revisione più recente
+                ultimo[qid] = (nome, sezione, tipo, ind)
             t = tolleranze.get((ts, ti))           # le tolleranze si ripetono: arrotondate una volta
             if t is None:
                 t = tolleranze[(ts, ti)] = (rnd(ts), rnd(ti))
@@ -708,6 +723,10 @@ def dati_programma(pn: str, prog: str, da: date | None = None, a: date | None = 
                           None if fdi is None else rnd(fdi), 1 if dv else 0])
         for qid, (nome, sezione, tipo, ind) in ultimo.items():
             quote[qid].update(nome=nome, sezione=sezione, tipo=tipo, ordine=ind)
+            if qid in separate:
+                quote[qid]["nome"] = f"{nome} ({separate[qid]})"
+            if qid in nomi_prima:
+                quote[qid]["prima"] = [{"rev": nomi_rev[p], "nome": n} for p, n in nomi_prima[qid].items()]
         for al, m in misure_alias:
             dest_chiave, dest_nom = _split_quota(al.quota_destinazione)
             for rid, chiave, nom, nome, sezione, tipo, ind, x, ts, ti, fuori, fdi, dv in m.values_list(*colonne):
@@ -881,7 +900,7 @@ def analisi_pn(pn: str, ultimi: int | None = None, in_cache: bool = True) -> lis
     firma = ReportCMM.objects.filter(pn=pn).aggregate(m=Max("letto_il"), e=Max("escluso_il"))
     basi = _basi_salvate(pn)
     firma_basi = max((b["base_il"] for b in basi.values() if b["base_il"]), default=None)
-    chiave = (f"prod_cmm_analisi7:{pn}:{ultimi}:{giorni_attivo()}:{firma['m']}:{firma['e']}:{firma_basi}:"
+    chiave = (f"prod_cmm_analisi8:{pn}:{ultimi}:{giorni_attivo()}:{firma['m']}:{firma['e']}:{firma_basi}:"
               f"{AliasQuotaCMM.objects.filter(pn=pn).count()}")
     trovato = cache.get(chiave) if in_cache else None
     if trovato is not None:
@@ -1240,9 +1259,10 @@ def capacita_dopo(report: ReportCMM, quante: int = 8) -> list[dict]:
     """Quote del report del primo articolo con il Cpk sui pezzi successivi dello stesso programma (peggiori prima)."""
     righe = []
     analisi = {(a["prog"], a["quota"]["id"]): a for a in analisi_salvata(report.pn, prog=report.programma_base)}
+    id_di = quote_revisioni.id_del_report(report)
     for m in report.misure.all():
-        a = analisi.get((report.programma_base, id_quota(m.chiave, m.nominale)))
+        a = analisi.get((report.programma_base, id_di(m)))
         righe.append({"misura": m, "cpk": a["indice"] if a else None,
-                      "id": id_quota(m.chiave, m.nominale)})
+                      "id": id_di(m)})
     righe.sort(key=lambda r: (not r["misura"].fuori, r["cpk"] if r["cpk"] is not None else 9))
     return righe[:quante]

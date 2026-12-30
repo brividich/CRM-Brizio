@@ -49,14 +49,15 @@ def prima_dopo(smo: SMO) -> dict | None:
     try:
         from produzione import spc
         from produzione.models import MisuraCMM
+        from produzione.quote_revisioni import filtro_misure
         from produzione.report_cmm_indice import _split_quota, statistiche
     except Exception:
         return None
     chiave, nom = _split_quota(smo.cmm_quota)
     giorno = timezone.localtime(smo.eseguita_il).date()
     righe = list(
-        MisuraCMM.objects.filter(report__pn=smo.pn, report__programma_base=smo.cmm_programma, report__escluso=False,
-                                 report__righe__gt=0, chiave=chiave, nominale__gte=nom - 5e-5, nominale__lte=nom + 5e-5)
+        MisuraCMM.objects.filter(filtro_misure(smo.pn, smo.cmm_programma, smo.cmm_quota), report__pn=smo.pn,
+                                 report__programma_base=smo.cmm_programma, report__escluso=False, report__righe__gt=0)
         .order_by("report__data", "report__modificato", "report_id")
         .values_list("report__data", "report__seriale", "misurato", "nominale", "tol_inf", "tol_sup", "nome")
     )

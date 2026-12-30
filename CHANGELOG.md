@@ -9,6 +9,13 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 
 ## [Unreleased]
 
+### Analisi quote: la stessa quota fra le revisioni del programma (30/12/2026)
+- **Ballon rinominati**: fra REV0 e REV1 una quota con tipo, nominale e descrizione uguali e una sola candidata è la stessa quota, con storico e Cpk unici, sotto il nome della revisione più recente. In elenco «rinominata», nella scheda il nome che aveva prima; la ricerca trova anche quello (`produzione/quote_revisioni.py`, `report_cmm_indice.py`, `analisi_quote.js`).
+- **Corretto**: un ballon riusato per un'altra caratteristica finiva nello stesso grafico e nello stesso Cpk di quella vecchia. Ora resta a parte come «004,01 (REV0)». Un titolo solo riscritto o tagliato non divide niente.
+- Fori uguali con la stessa descrizione, descrizioni solo simili e quote in numero diverso **non** si abbinano da soli. Una quota unita a mano vince sulla regola.
+- Seguono la stessa regola protocollo del report, confronto fra report, primo articolo, segnalazione dal 3D, elenco delle quote da unire e confronto prima/dopo delle SMO (`report_cmm_pagine.py`, `views.py`, `smo/cmm.py`). Le misure salvate non cambiano.
+- Migrazione `produzione` 0024 (solo dati): ricalcola i P/N con più revisioni e azzera le basi automatiche dei limiti di controllo di quei programmi; quelle scelte a mano restano. Serve `collectstatic`. Test: `produzione/tests_quote_revisioni.py`.
+
 ### Automazioni: digest e promemoria fermi nei giorni di chiusura (30/12/2026)
 - **Nuovo** in Automazioni › Pianificati: «Fermi nei giorni di chiusura e nelle festività», acceso di serie, con l'elenco «Partono comunque» (di serie checklist di chiusura, RENTRI, promemoria delle sessioni). I giorni sono quelli di Assenze › «Calendario aziendale», più il fine settimana fra due giorni chiusi (`automazioni/chiusure.py`, `managed_flows.py`, `schedules.py`, `views/coda.py`, `pianificati.html`).
 - Si fermano anche resoconto, solleciti e riepilogo delle anomalie, resoconto dei ticket urgenti, promemoria di presa visione; gli stati si aggiornano comunque (`anomalie/tasks.py`, `tickets/tasks.py`, `procedure_refresh/tasks.py`).

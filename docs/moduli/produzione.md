@@ -100,6 +100,13 @@ Un documento cita l'OP col suo titolo, come anomalie e FAI. FAI, programmi e KIC
 - `/produzione/report-cmm/confronta/?r=<id>&r=<id>…`: da 2 a 6 report affiancati, quote allineate per nome e nominale e con le unioni di Analisi quote; `solo=1` solo quote che cambiano oltre il 20% della tolleranza o fuori; `formato=csv` per Excel. Si apre spuntando le righe negli elenchi dei report (scheda P/N, scheda OP, report).
 - Calcoli in `produzione/report_cmm_pagine.py` (`righe_report`, `vicini`, `confronta`, `proposte`). Permesso: `produzione.op.view`.
 
+### La stessa quota fra le revisioni del programma (30/12/2026)
+
+- `produzione/quote_revisioni.py`: `mappa(pn, prog)` = `{(programma con revisione, id nel report): id della quota}`, solo per ciò che cambia, in cache con firma sui report. Chi parte da una misura usa `id_del_report(report)`; chi cerca le misure di una quota usa `filtro_misure(pn, prog, qid)`. Mai `id_quota` da solo per confrontare misure di revisioni diverse.
+- Regola, dalla revisione più recente: (1) stesso tipo, (M), nominale e descrizione, una sola candidata per parte → stessa quota; (2) altrimenti il nome, salvo tipo o lato discordi; dove almeno 3 ballon hanno cambiato numero conta anche la descrizione; (3) nome uguale ma caratteristica diversa → id `004,01(REV0)|0.0000`, nome «004,01 (REV0)».
+- Non automatico: gruppi di fori uguali, descrizioni simili, quantità diverse. `AliasQuotaCMM` ha la precedenza.
+- Nel JSON di `api_quote` la quota rinominata ha `prima` = `[{rev, nome}]`.
+
 ### Più programmi dello stesso P/N insieme (18/12/2026)
 
 - Solo vista, nessun dato salvato e nessuna migrazione: `AliasQuotaCMM`, `QuotaCapacita`, avvisi e catalogo non cambiano.

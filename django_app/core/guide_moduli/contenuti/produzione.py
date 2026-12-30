@@ -245,9 +245,17 @@ GUIDA = {
         },
         {
             "sintomo": "Una quota compare due volte o l'andamento ha pochi punti",
-            "perche": "le quote si uniscono per nome e nominale: se il programma l'ha rinominata o ha cambiato il "
-                      "nominale, o il report è di un altro programma, sono quote diverse.",
-            "fare": ["Controlla il programma scelto e il nome della quota nei report."],
+            "perche": "fra le revisioni dello stesso programma una quota rinominata si riconosce da sola solo se tipo, "
+                      "nominale e descrizione sono uguali e la candidata è una sola. Fori uguali, descrizioni riscritte, "
+                      "nominale cambiato o un altro programma restano quote diverse.",
+            "fare": ["Controlla il programma scelto, il nome e la descrizione della quota nei report.",
+                     "Se è la stessa caratteristica, uniscila con «Unisci un'altra quota a questa» nella scheda della quota."],
+        },
+        {
+            "sintomo": "Una quota ha la revisione nel nome, per esempio «004,01 (REV0)»",
+            "perche": "in quella revisione del programma il ballon indicava un'altra caratteristica (tipo, lato o "
+                      "descrizione diversi): i due storici restano separati per non falsare il Cpk.",
+            "fare": ["Se invece è la stessa caratteristica, uniscila con «Unisci un'altra quota a questa»."],
         },
         {
             "sintomo": "«L'elenco degli OP non è disponibile»",
