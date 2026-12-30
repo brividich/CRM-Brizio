@@ -16,7 +16,7 @@
     {% elif isc.stato == "IN_CORSO" %}<span class="fm-pill fm-pill-warning">In corso</span>
     {% elif isc.stato == "COMPLETATO" %}<span class="fm-pill fm-pill-valid">Completato</span>
     {% elif isc.stato == "NON_IDONEO" %}<span class="fm-pill fm-pill-expired">Non idoneo</span>
-    {% elif isc.stato == "ASSENTE" %}<span class="fm-pill fm-pill-expired">Assente</span>
+    {% elif isc.stato == "ASSENTE" %}<span class="fm-pill fm-pill-expired">{{ isc.esito_label }}</span>
     {% else %}<span class="fm-pill fm-pill-missing">{{ isc.get_stato_display }}</span>{% endif %}
   </td>
   <td style="font-size:12px;color:#475569;">

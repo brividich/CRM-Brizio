@@ -27,7 +27,7 @@ from django.db import models, transaction
 from django.db.models import Max
 from django.utils import timezone
 
-from ..models_formazione import TrainingEnrollment, TrainingSession
+from ..models_formazione import ETICHETTA_NON_IN_TEMPO, TrainingEnrollment, TrainingSession
 from ..models_sessione_online import (
     TrainingSessionAttempt, TrainingSessionOnline, TrainingSessionOption, TrainingSessionProgress,
     TrainingSessionQuestion, TrainingSessionSlide,
@@ -44,8 +44,8 @@ MAX_SECONDI_PER_SLIDE = 600  # oltre, la pagina è rimasta aperta: non è studio
 MAX_RISPOSTE = 8
 
 # Stato della persona nella lezione, nell'ordine in cui si mostra.
-NON_INIZIATA, IN_CORSO, TEST_DA_FARE, SUPERATA, NON_SUPERATA, REGISTRATA = (
-    "non_iniziata", "in_corso", "test_da_fare", "superata", "non_superata", "registrata")
+NON_INIZIATA, IN_CORSO, TEST_DA_FARE, SUPERATA, NON_SUPERATA, REGISTRATA, NON_IN_TEMPO = (
+    "non_iniziata", "in_corso", "test_da_fare", "superata", "non_superata", "registrata", "non_in_tempo")
 ETICHETTE_STATO = {
     NON_INIZIATA: "Non iniziata",
     IN_CORSO: "Slide in corso",
@@ -53,10 +53,12 @@ ETICHETTE_STATO = {
     SUPERATA: "Superata, da registrare",
     NON_SUPERATA: "Non superata",
     REGISTRATA: "Completata a libretto",
+    NON_IN_TEMPO: ETICHETTA_NON_IN_TEMPO,
 }
 TONO_STATO = {
     NON_INIZIATA: "neutral", IN_CORSO: "info", TEST_DA_FARE: "warning",
     SUPERATA: "success", NON_SUPERATA: "danger", REGISTRATA: "success",
+    NON_IN_TEMPO: "danger",
 }
 
 
@@ -427,6 +429,8 @@ def motivo_accesso_negato(sessione, cfg, enrollment, *, anteprima: bool) -> str:
         return "L'edizione è stata annullata."
     if sessione.stato == "COMPLETATA" or sessione.is_approvata:
         return "L'edizione è chiusa: la lezione online non è più disponibile."
+    if enrollment.stato == "ASSENTE" and sessione.modalita == "ONLINE" and scaduta(cfg):
+        return f"Lezione non fatta in tempo: scadeva il {cfg.scadenza:%d-%m-%Y}."
     if enrollment.stato in ESITI_FINALI_NEGATIVI:
         return "Per questa edizione hai già un esito registrato: la lezione online non è più disponibile."
     oggi = timezone.localdate()
@@ -588,6 +592,8 @@ def stato_persona(enrollment, prog, cfg, n_slide: int) -> str:
     n_slide = n_slide_persona(enrollment.sessione_id, prog, n_slide)
     if enrollment.stato == "COMPLETATO":
         return REGISTRATA
+    if enrollment.stato == "ASSENTE" and cfg.sessione.modalita == "ONLINE":
+        return NON_IN_TEMPO
     if prog is None or (not prog.iniziata_il and not prog.n_tentativi):
         return NON_INIZIATA
     if prog.superata_il:
@@ -645,10 +651,10 @@ def righe_gestione(sessione, cfg, n_slide: int) -> list[dict]:
             "link_inviato": prog.link_inviato_il if prog else None,
             "solleciti": prog.solleciti if prog else 0,
             "da_registrare": stato == SUPERATA,
-            "da_sollecitare": stato in (NON_INIZIATA, IN_CORSO, TEST_DA_FARE),
+            "da_sollecitare": not scaduta(cfg) and stato in (NON_INIZIATA, IN_CORSO, TEST_DA_FARE),
         })
     _dati_da_altri_canali(sessione, righe, n_slide)
-    ordine = [NON_SUPERATA, TEST_DA_FARE, IN_CORSO, NON_INIZIATA, SUPERATA, REGISTRATA]
+    ordine = [NON_IN_TEMPO, NON_SUPERATA, TEST_DA_FARE, IN_CORSO, NON_INIZIATA, SUPERATA, REGISTRATA]
     righe.sort(key=lambda x: (ordine.index(x["stato"]), x["nome"]))
     return righe
 
@@ -755,13 +761,14 @@ def numeri(righe: list[dict], cfg) -> dict:
         "conta": conta,
         "finiti": finiti,
         "finiti_pct": round(100 * finiti / tot) if tot else 0,
-        "iniziati": tot - conta[NON_INIZIATA],
+        "iniziati": tot - conta[NON_INIZIATA] - sum(
+            1 for r in righe if r["stato"] == NON_IN_TEMPO and not (r["prog"] and r["prog"].iniziata_il)),
         "media_punteggio": round(sum(punteggi) / len(punteggi)) if punteggi else None,
         "primo_tentativo_pct": round(100 * superati_al_primo / len(tentati)) if tentati else None,
         "media_minuti": round(sum(minuti) / len(minuti)) if minuti else None,
         "giorni_alla_scadenza": giorni,
         "da_registrare": conta[SUPERATA],
-        "da_sollecitare": conta[NON_INIZIATA] + conta[IN_CORSO] + conta[TEST_DA_FARE],
+        "da_sollecitare": sum(1 for r in righe if r["da_sollecitare"]),
         "senza_contatto": sum(1 for r in righe if not r["ha_utente"]),
     }
 
@@ -852,6 +859,8 @@ def sospendi(cfg) -> None:
 
 
 def da_sollecitare(sessione, cfg) -> list:
+    if scaduta(cfg):
+        return []  # a termine passato nessun avviso (richiesta del 30/12/2026)
     n_slide_tot = n_slide(sessione)
     out = []
     for e in iscrizioni_in_forza(sessione).select_related("avanzamento_online"):

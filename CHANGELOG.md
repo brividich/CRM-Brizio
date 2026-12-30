@@ -16,6 +16,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 - Pagina «Operazione non fatta: la pagina non era aggiornata» (`csrf_failure.html`): «Torna alla pagina» rimette i dati nei campi; le richieste JSON ricevono un errore JSON.
 - Nessuna migrazione; serve `collectstatic`. Test: `core/test_codice_scaduto.py`.
 
+### Formazione: lezione online scaduta = «Non fatto in tempo», senza avvisi dopo (30/12/2026)
+- **Edizioni «Online: slide + test»**: dal giorno dopo la scadenza chi non ha superato il test risulta da solo «Non fatto in tempo» (stato `ASSENTE`, con nota) in iscritti, lezione online, scheda corso e storia della persona (`services/formazione_aula.py`, `sessione_online.py`, `formazione_completamento.py`, `registro_corso.py`, `elearning_corso_gestione.py`).
+- **Nessun avviso a termine passato**: spenti «Sollecita» e «Avvisa»; il corso non viene riassegnato in automatico a chi non l'ha fatto o superato in un'edizione online (`elearning_assegnazioni.py`). Per recuperare si iscrive la persona a un'altra edizione; spostando in avanti la scadenza torna «Iscritto».
+- L'obbligo resta visibile come non coperto in scadenzario e copertura. Nessuna migrazione né `collectstatic`. Test: `anagrafica/tests_online_non_in_tempo.py`. Guide aggiornate.
+
 ### Setup Wizard: riconosce subito che il portale è ripartito (30/12/2026)
 - **Corretto**: l'attesa dopo il riavvio interrogava IIS in https senza il nome del sito (SNI) e la connessione veniva chiusa: il wizard aspettava sempre 150 secondi e la pagina «Aggiornamento in corso» restava accesa a portale già pronto (`attendi_portale` in `deployment/setup_wizard.py`).
 - Nessuna migrazione né `collectstatic`; serve `SetupWizard.exe` nuovo. Test: `core/test_wizard_avviso_aggiornamento.py`.
