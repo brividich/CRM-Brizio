@@ -1,6 +1,6 @@
 # Struttura Attuale - NOVICROM HUB
 
-Data snapshot: 2026-12-30 | Versione: 1.42.0
+Data snapshot: 2026-12-30 | Versione: 1.43.0
 
 ---
 
