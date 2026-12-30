@@ -6,6 +6,7 @@ Stessa logica per la scheda, per l'elenco e per «Già risolto» nel form di ape
 from __future__ import annotations
 
 from django.db import transaction
+from django.utils.timezone import localdate, localtime
 
 from ..models import (
     EsitoIntervento,
@@ -108,12 +109,14 @@ def chiudi_con_intervento(
             campi.append("ricorrente")
         ticket.save(update_fields=campi)
 
+        # Registrato dopo: chi legge deve sapere il giorno vero del lavoro.
+        quando = "" if localdate(fine) == localdate() else f" il {localtime(fine):%d/%m/%Y alle %H:%M}"
         # Visibile anche a richiedente e compilatore: vedono solo i commenti non interni.
         TicketCommento.objects.create(
             ticket=ticket,
             autore_nome=nome,
             autore_email=email,
-            testo=f"Intervento eseguito: {lavoro}",
+            testo=f"Intervento eseguito{quando}: {lavoro}",
             is_interno=False,
         )
         cambia_stato_ticket(ticket, stato_finale, utente_nome=nome, utente_email=email, nota=nota)

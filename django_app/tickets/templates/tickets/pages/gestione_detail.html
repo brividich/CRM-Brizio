@@ -106,7 +106,10 @@
           <span class="upl-status" data-upload-status aria-live="polite"></span>
         </div>
         <div class="tkt-risolvi-riga">
+          <div class="tkt-field"><label for="rv-al">Data intervento</label><input type="datetime-local" id="rv-al" max="{% now 'Y-m-d' %}T23:59"><span class="tkt-risolvi-nota">Quando è stato risolto. Vuoto = adesso</span></div>
           <div class="tkt-field"><label for="rv-ore">Ore di lavoro</label><input type="number" id="rv-ore" min="0" step="0.25" value="{{ ore_proposte }}"><span class="tkt-risolvi-nota" id="rv-ore-nota">{% if ore_proposte %}Dalla presa in carico: puoi cambiarle.{% else %}Facoltativo{% endif %}</span></div>
+        </div>
+        <div class="tkt-risolvi-riga">
           <div class="tkt-field"><label for="rv-tipo-fermo">Tipo di fermo</label><select id="rv-tipo-fermo">{% for val, lbl in tipo_fermo_choices %}<option value="{{ val }}"{% if ticket.tipo_fermo == val %} selected{% endif %}>{{ lbl }}</option>{% endfor %}</select><span class="tkt-risolvi-nota">Facoltativo</span></div>
           <div class="tkt-field"><label for="rv-ore-fermo">Ore di fermo</label><input type="number" id="rv-ore-fermo" min="0" step="0.5" value="{{ ticket.ore_fermo_macchina|default_if_none:''|stringformat:'s' }}"><span class="tkt-risolvi-nota">Facoltativo</span></div>
         </div>
@@ -121,7 +124,7 @@
           </div>
           <label class="tkt-risolvi-check"><input type="checkbox" id="rv-ricorrente"{% if ticket.ricorrente %} checked{% endif %}> Problema ricorrente</label>
         </details>
-        <input type="hidden" id="rv-tecnico"><input type="hidden" id="rv-dal"><input type="hidden" id="rv-al">
+        <input type="hidden" id="rv-tecnico"><input type="hidden" id="rv-dal">
         <div class="tkt-barra-az">
           <button type="button" class="tkt-az-prim" id="rv-chiudi">{% if chiude_davvero %}Chiudi ticket{% else %}Segna risolto{% endif %}</button>
           {% if not chiude_davvero %}<span class="tkt-risolvi-nota">Chi ha aperto il ticket riceve una mail e conferma la chiusura.</span>{% endif %}
@@ -489,6 +492,18 @@ document.querySelectorAll(".interv-delete-btn").forEach(btn=>btn.addEventListene
       });
     });
   }
+  var quando = document.getElementById('rv-al');
+  if (quando) {
+    // Data scritta a mano: non valgono più l'inizio della visita né le ore contate fino ad adesso.
+    quando.addEventListener('change', function () {
+      var ore = document.getElementById('rv-ore');
+      document.getElementById('rv-dal').value = '';
+      if (quando.value && ore.defaultValue && ore.value === ore.defaultValue) {
+        ore.value = '';
+        document.getElementById('rv-ore-nota').textContent = 'Facoltativo';
+      }
+    });
+  }
   var chiudi = document.getElementById('rv-chiudi');
   if (chiudi) {
     chiudi.addEventListener('click', function () {
@@ -496,6 +511,11 @@ document.querySelectorAll(".interv-delete-btn").forEach(btn=>btn.addEventListene
       if (!valore('rv-fatto').trim()) {
         esito.textContent = 'Scrivi cosa è stato fatto: è l\'unico dato obbligatorio.';
         document.getElementById('rv-fatto').focus();
+        return;
+      }
+      if (quando.validity.badInput) {
+        esito.textContent = 'Completa la data dell\'intervento (giorno e ora) oppure lasciala vuota.';
+        quando.focus();
         return;
       }
       var fileInput = document.getElementById('rv-file');

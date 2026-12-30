@@ -168,7 +168,8 @@ def chiudi_risolti_scaduti(*, adesso=None) -> dict[str, int]:
     """Chiude i ticket «Risolti» da piu' giorni di quelli impostati per il loro tipo.
 
     I giorni stanno in ``TicketImpostazioni.chiusura_auto_giorni`` (0 = spenta).
-    Si conta da ``closed_at``, che si valorizza al passaggio a «Risolto».
+    Si conta da ``closed_at``, ma mai da prima del passaggio a «Risolto»: con una data
+    d'intervento passata chi ha aperto il ticket ha comunque tutti i giorni per confermare.
     Ritorna ``{tipo: chiusi}``.
     """
     from datetime import timedelta
@@ -179,9 +180,11 @@ def chiudi_risolti_scaduti(*, adesso=None) -> dict[str, int]:
     esito: dict[str, int] = {}
     for cfg in TicketImpostazioni.objects.filter(chiusura_auto_giorni__gt=0):
         giorni = int(cfg.chiusura_auto_giorni)
+        limite = adesso - timedelta(days=giorni)
+        risolti_da_poco = TicketStatoLog.objects.filter(a_stato=StatoTicket.RISOLTO, created_at__gt=limite)
         scaduti = Ticket.objects.filter(
-            tipo=cfg.tipo, stato=StatoTicket.RISOLTO, closed_at__lte=adesso - timedelta(days=giorni),
-        ).order_by("pk")
+            tipo=cfg.tipo, stato=StatoTicket.RISOLTO, closed_at__lte=limite,
+        ).exclude(pk__in=risolti_da_poco.values("ticket_id")).order_by("pk")
         chiusi = 0
         for ticket in scaduti:
             try:

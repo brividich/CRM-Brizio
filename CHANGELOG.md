@@ -22,6 +22,11 @@ Storico archiviato: [dalla 1.4.0 alla 1.6.2 (pre go-live)](docs/changelog/CHANGE
 - `core/telegram.py`: nuovo `chiama(metodo, dati)` per i metodi della Bot API; `invia` accetta pulsanti sotto il messaggio. Test `core/tests_telegram_bot.py`, `contatori/tests_switch_rete.py`. Guide: `contatori/guida.py`, `core/guide_moduli/contenuti/contatori.py`, `docs/moduli/contatori.md`.
 - Dopo il deploy: `setup_q_schedules` e riavvio del qcluster, poi accendere l'interruttore.
 
+### Ticket: data dell'intervento in «Risolvi» (30/12/2026)
+- **«Data intervento»** nel pannello «Risolvi» (`tickets/gestione_detail.html`): giorno e ora in cui il problema è stato risolto, se diversi da quando si chiude il ticket. Vuoto = adesso, mai futura. Vale come data di risoluzione nel ticket e nei report; la conversazione riporta il giorno del lavoro (`services/lavorazione.py`).
+- **Chiusura automatica** (`services/stato.py`): i giorni partono da quando il ticket viene segnato risolto, anche con una data d'intervento passata.
+- Nessuna migrazione, nessun `collectstatic`. Test: `tickets/tests_lavorazione.py`.
+
 ## 1.42.0 - 2026-12-30
 
 ### Release: versione 1.42.0
