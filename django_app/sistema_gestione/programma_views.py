@@ -32,34 +32,6 @@ class CicloForm(forms.ModelForm):
         help_texts = {"nome": "Es. Ciclo di certificazione EN 9100 2026-2028"}
 
 
-class ImpostazioniForm(forms.Form):
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        for chiave, (label, _default, tipo) in programma_service.IMPOSTAZIONI.items():
-            nome = chiave.replace(".", "__")
-            valore = programma_service.impostazione(chiave)
-            if tipo == "bool":
-                self.fields[nome] = forms.BooleanField(label=label, required=False, initial=programma_service.impostazione_attiva(chiave))
-            elif tipo == "int":
-                self.fields[nome] = forms.IntegerField(label=label, min_value=1, max_value=365, initial=int(valore or 0) or None)
-            elif tipo == "qualifica":
-                from anagrafica.models import TipoQualifica
-
-                scelte = [("", "— Nessun collegamento —")]
-                scelte += [(str(pk), n) for pk, n in TipoQualifica.objects.filter(is_active=True)
-                           .order_by("nome").values_list("pk", "nome")]
-                self.fields[nome] = forms.ChoiceField(label=label, required=False, choices=scelte, initial=valore)
-            else:
-                self.fields[nome] = forms.CharField(label=label, required=False, max_length=500, initial=valore)
-
-    def valori(self) -> dict[str, str]:
-        out = {}
-        for chiave, (_label, _default, tipo) in programma_service.IMPOSTAZIONI.items():
-            valore = self.cleaned_data[chiave.replace(".", "__")]
-            out[chiave] = ("1" if valore else "0") if tipo == "bool" else str(valore if valore is not None else "")
-        return out
-
-
 @login_required
 def cicli(request):
     if not _has_perm(request, PERM_AUDIT_VIEW):
@@ -125,30 +97,6 @@ def calendario(request):
     else:
         contesto["quadro"] = calendario_service.calendario_anno(anno, oggi, parte)
     return render(request, "sistema_gestione/pages/audit_calendario.html", contesto)
-
-
-@login_required
-def impostazioni(request):
-    from core.permessi.impostazioni import impostazioni_o
-
-    if not impostazioni_o(request, "sistema_gestione", lambda r: _has_perm(r, PERM_AUDIT_APPROVA)):
-        return _nega(request, "Le impostazioni degli audit sono riservate a RSGI/Direzione.")
-    form = ImpostazioniForm(request.POST or None)
-    if request.method == "POST" and form.is_valid():
-        from core.models import SiteConfig
-
-        prima = {k: programma_service.impostazione(k) for k in programma_service.IMPOSTAZIONI}
-        dopo = form.valori()
-        for chiave, valore in dopo.items():
-            SiteConfig.set(chiave, valore, programma_service.IMPOSTAZIONI[chiave][0][:300])
-        cambiate = {k: {"da": prima[k], "a": v} for k, v in dopo.items() if prima[k] != v}
-        log_action(request, "audit_impostazioni", MODULE, {"cambiate": cambiate})
-        messages.success(request, "Impostazioni degli audit salvate.")
-        return redirect("sistema_gestione:audit_impostazioni")
-    return render(request, "sistema_gestione/pages/audit_form.html", {
-        "page_title": "Impostazioni degli audit interni", "form": form,
-        "indietro": reverse("sistema_gestione:audit_index"),
-    })
 
 
 @login_required

@@ -69,7 +69,8 @@ APP_INFO: dict[str, tuple[str, str, str]] = {
                          "del rischio MOD.165 (sistema_gestione_rischiominaccia, _scenariorischioot); regole reparto → processo "
                          "(sistema_gestione_regolaprocesso, _assegnazioneprocesso) e indicatori mensili "
                          "(sistema_gestione_indicatoresgi, _misuraindicatore); requisiti MOD.133 da riverificare in audit "
-                         "(sistema_gestione_requisitodariverificare)"),
+                         "(sistema_gestione_requisitodariverificare); termini delle CAR per cliente "
+                         "(sistema_gestione_regolacar), incarichi e deleghe (sistema_gestione_incaricoaudit, _delegaincarico)"),
     "gestione_specifiche": ("Qualità", "#4d7c0f", "Specifiche cliente, MOD.133 e tabelle del Registro OFI / NC "
                             "(il modulo con dashboard e viste è registro_ofi)"),
     "suggestion_corner": ("Qualità", "#65a30d", "Segnalazioni di miglioramento PDCA"),

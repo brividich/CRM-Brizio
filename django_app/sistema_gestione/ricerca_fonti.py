@@ -322,6 +322,9 @@ class FonteAzioneCorrettiva(Fonte):
             riga("Responsabile di funzione", _nome_utente(car.responsabile)),
             riga("Richiesta da cliente/ente", car.origine_esterna),
             riga("Riferimento approvazione esterna", car.approvazione_esterna),
+            riga("Termini applicati", car.regola_nome),
+            riga("Scadenza contenimento", car.contenimento_entro),
+            riga("Contenimento attuato il", car.contenuta_il),
             riga("Scadenza analisi delle cause", car.scadenza_analisi),
             riga("Chiusura richiesta entro (cliente, ente o auditor)", car.scadenza_concordata),
             riga("Scadenza chiusura", car.scadenza_chiusura),
@@ -533,6 +536,51 @@ class FonteCertificazione(Fonte):
                 logger.warning("sistema_gestione: brano della certificazione %s non creato", c.pk, exc_info=True)
 
 
+class FonteRegolaCar(Fonte):
+    """Termini delle CAR per cliente o ente (Impostazioni degli audit): «quanti giorni ha X per chiudere?»."""
+
+    chiave = "regolacar"
+    tipo = "audit"
+    etichetta = "Termini delle CAR"
+    modello_firma = ("sistema_gestione.RegolaCAR", "aggiornata_il")
+
+    def puo_vedere(self, request) -> bool:
+        return _gate(request, PERM_AUDIT_VIEW, reverse("sistema_gestione:audit_impostazioni"))
+
+    @staticmethod
+    def _testi(eccezione) -> list[tuple[str, str]]:
+        from .models import RegolaCAR
+        from .services.regole_car import durata_testo, risolvi
+
+        r = risolvi(eccezione)
+        return [("Contenimento entro", durata_testo(r.termini["contenimento"])),
+                ("Analisi delle cause entro", durata_testo(r.termini["analisi"])),
+                ("Chiusura entro", durata_testo(r.termini["chiusura"])),
+                ("I termini partono", dict(RegolaCAR.DECORRENZA_CHOICES)[r.decorrenza]),
+                ("La CAR si apre", dict(RegolaCAR.APERTURA_CHOICES)[r.apertura])]
+
+    def cerca(self, request, q: str) -> list[dict]:
+        from .models import RegolaCAR
+
+        q = _senza(q, {"car", "termini", "scadenze", "regola", "regole"})
+        if not q:
+            return []
+        return [{"label": f"Termini CAR · {r.ente}",
+                 "sub": " · ".join(f"{k}: {v}" for k, v in self._testi(r)[:3]),
+                 "url": f"{reverse('sistema_gestione:audit_impostazioni')}?scheda=car"}
+                for r in RegolaCAR.objects.exclude(ente="").filter(ente__icontains=q)[: self.limite]]
+
+    def brani(self):
+        from .models import RegolaCAR
+
+        for r in [None, *RegolaCAR.objects.exclude(ente="")]:
+            yield Brano(
+                chiave=f"{self.prefisso}{r.pk if r else 'generale'}",
+                titolo=f"Termini delle CAR · {r.ente if r else 'regola generale'}",
+                url=f"{reverse('sistema_gestione:audit_impostazioni')}?scheda=car",
+                righe=[riga(k, v) for k, v in self._testi(r)], contesto=f"{CONTESTO} · Termini delle CAR")
+
+
 class FonteAuditEsterno(Fonte):
     chiave = "auditesterno"
     tipo = "audit"
@@ -545,7 +593,7 @@ class FonteAuditEsterno(Fonte):
     def cerca(self, request, q: str) -> list[dict]:
         from .models import AuditEsterno
 
-        q = _senza(q, {"audit", "esterno", "esterni"})
+        q = _senza(q, {"audit", "esterno", "esterni", "self", "lpt"}) or ("SELF_LPT" if "lpt" in q.casefold() or "self" in q.casefold() else "")
         if not q:
             return []
         qs = AuditEsterno.objects.filter(_q_testo_numeri(q, (
@@ -553,7 +601,7 @@ class FonteAuditEsterno(Fonte):
             "certificazione__norma", "certificazione__descrizione",
         ))).order_by("-data_inizio", "-pk")[: self.limite]
         return [{
-            "label": f"Audit esterno {a.ente}",
+            "label": a.titolo if a.is_self else f"Audit esterno {a.ente}",
             "sub": " · ".join(x for x in (
                 a.get_tipo_display(), ", ".join(a.norme_sigle), a.periodo,
                 a.get_stato_display(),
@@ -601,10 +649,11 @@ class FonteAuditEsterno(Fonte):
                         ])
                 yield Brano(
                     chiave=f"{self.prefisso}{a.pk}",
-                    titolo=f"Audit esterno {a.get_tipo_display()} · {a.ente} · {a.periodo}",
+                    titolo=(f"{a.titolo} · {a.periodo}" if a.is_self
+                            else f"Audit esterno {a.get_tipo_display()} · {a.ente} · {a.periodo}"),
                     url=reverse("sistema_gestione:esterni_audit", kwargs={"pk": a.pk}),
                     righe=righe,
-                    contesto=f"{CONTESTO} · Audit esterno",
+                    contesto=f"{CONTESTO} · {'Self Audit LPT' if a.is_self else 'Audit esterno'}",
                 )
             except Exception:
                 logger.warning("sistema_gestione: brano dell'audit esterno %s non creato", a.pk, exc_info=True)
@@ -855,6 +904,7 @@ FONTI = [
     FonteRiesame(),
     FonteCertificazione(),
     FonteAuditEsterno(),
+    FonteRegolaCar(),
     FonteProcesso(),
     FonteChecklist(),
     FonteAuditIsms(),

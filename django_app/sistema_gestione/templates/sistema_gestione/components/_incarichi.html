@@ -1,0 +1,14 @@
+{# Chi fa cosa: una tendina per funzione. Vuole: form_incarichi. #}
+<form method="post" class="rc-card sg-imp-card" id="incarichi">{% csrf_token %}<input type="hidden" name="azione" value="incarichi">
+  <h2>Chi fa cosa</h2>
+  {% for r in form_incarichi.righe %}<div class="sg-imp-riga">
+    <label for="{{ r.campo.id_for_label }}">{{ r.campo.label }}</label>
+    <div>{{ r.campo }}{% for e in r.campo.errors %}<div class="hub-err">{{ e }}</div>{% endfor %}
+      {% if r.da_salvare %}<p class="sg-muted">Proposta: vale quando salvi.{% if r.permesso %} Oggi: chi ha il permesso «{{ r.permesso }}».{% endif %}</p>
+      {% elif r.scoperto %}<p class="sg-imp-scoperto">Oggi nessuno: il ruolo scelto non ha titolari con un account.</p>
+      {% elif r.configurato %}<p class="sg-muted">Oggi: {{ r.nomi|join:", " }}</p>
+      {% elif r.permesso %}<p class="sg-muted">Vuoto: chi ha il permesso «{{ r.permesso }}»{% if r.nomi %}, più i delegati {{ r.nomi|join:", " }}{% endif %}.</p>
+      {% else %}<p class="sg-muted">Vuoto: nessuno.</p>{% endif %}</div>
+  </div>{% endfor %}
+  <div class="sg-actions"><button class="btn" type="submit">Salva gli incarichi</button></div>
+</form>
